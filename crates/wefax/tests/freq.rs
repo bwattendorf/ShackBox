@@ -14,7 +14,10 @@ fn freq(cfg: TxConfig) -> Vec<i16> {
     cfg.rate = f64::from(FREQ_RATE);
     let mut e = Encoder::new();
     assert!(e.start(cfg));
-    let mut c = Chart { w: cfg.width(), h: cfg.lines as usize };
+    let mut c = Chart {
+        w: cfg.width(),
+        h: cfg.lines as usize,
+    };
     std::iter::from_fn(|| e.next_freq_q15(&mut c)).collect()
 }
 
@@ -56,7 +59,12 @@ fn diff(a: &Got, b: &Got) -> f64 {
 
 #[test]
 fn frequency_and_audio_give_the_same_chart() {
-    for (ioc, lpm, lines) in [(576, 120, 200), (288, 120, 150), (576, 60, 60), (576, 240, 200)] {
+    for (ioc, lpm, lines) in [
+        (576, 120, 200),
+        (288, 120, 150),
+        (576, 60, 60),
+        (576, 240, 200),
+    ] {
         let cfg = TxConfig::new(ioc, lpm, lines);
         let w = cfg.width();
         let by_audio = decode_with(&mut rx(&cfg), &encode(cfg));
@@ -67,8 +75,14 @@ fn frequency_and_audio_give_the_same_chart() {
         assert_eq!((by_freq.ends, by_freq.lost), (1, 0), "{ioc}/{lpm}");
         let d = diff(&by_audio, &by_freq);
         assert!(d < 1.5, "{ioc}/{lpm}: the charts differ by {d:.2} a pixel");
-        let (ea, ef) = (grey_error(&by_audio, w, lines as usize), grey_error(&by_freq, w, lines as usize));
-        assert!(ef < 1.5 && ef < ea + 0.5, "{ioc}/{lpm}: error {ef:.2} (audio {ea:.2})");
+        let (ea, ef) = (
+            grey_error(&by_audio, w, lines as usize),
+            grey_error(&by_freq, w, lines as usize),
+        );
+        assert!(
+            ef < 1.5 && ef < ea + 0.5,
+            "{ioc}/{lpm}: error {ef:.2} (audio {ea:.2})"
+        );
     }
 }
 
@@ -80,8 +94,14 @@ fn the_frequency_stream_has_the_audios_length_and_tones() {
     a.rate = f64::from(FREQ_RATE);
     let mut e = Encoder::new();
     assert!(e.start(a));
-    let mut c = Chart { w: cfg.width(), h: 20 };
-    assert_eq!(f.len(), std::iter::from_fn(|| e.next_sample(&mut c)).count());
+    let mut c = Chart {
+        w: cfg.width(),
+        h: 20,
+    };
+    assert_eq!(
+        f.len(),
+        std::iter::from_fn(|| e.next_sample(&mut c)).count()
+    );
     assert_eq!(f.len(), (cfg.seconds() * 24_000.0).ceil() as usize);
     // Black 1500 Hz to white 2300 Hz, nothing else.
     for &q in &f {
@@ -94,7 +114,9 @@ fn the_frequency_stream_has_the_audios_length_and_tones() {
     let changes = start.windows(2).filter(|w| w[0] != w[1]).count();
     assert!((599..=601).contains(&changes), "{changes}");
     // The last 10 s are black.
-    assert!(f[f.len() - 240_000..].iter().all(|&q| (hz(q) - 1500.0).abs() < 0.07));
+    assert!(f[f.len() - 240_000..]
+        .iter()
+        .all(|&q| (hz(q) - 1500.0).abs() < 0.07));
 }
 
 #[test]
@@ -111,7 +133,10 @@ fn under_noise_and_mistuning_the_frequency_reads_as_the_audio_does() {
         assert_eq!(gf.starts, vec![576], "{snr} dB");
         assert_eq!(gf.lines.len(), 200, "{snr} dB");
         let (ea, ef) = (grey_error(&ga, 1810, 200), grey_error(&gf, 1810, 200));
-        assert!(ef < ea * 1.1 + 1.0, "{snr} dB: error {ef:.2} (audio {ea:.2})");
+        assert!(
+            ef < ea * 1.1 + 1.0,
+            "{snr} dB: error {ef:.2} (audio {ea:.2})"
+        );
         if snr >= 20.0 {
             assert!(ef < 12.0, "{snr} dB: error {ef}");
             assert!(slant(&gf, 1810).abs() < 3.0, "{snr} dB: slant");
@@ -120,7 +145,11 @@ fn under_noise_and_mistuning_the_frequency_reads_as_the_audio_does() {
     // A receiver tuned 80 Hz off measures it and takes it out.
     let mut d = rx(&cfg);
     let g = decode_with(&mut d, &shift(&fm, 80.0));
-    assert!((f64::from(d.tuning_hz()) - 80.0).abs() <= 3.0, "measured {}", d.tuning_hz());
+    assert!(
+        (f64::from(d.tuning_hz()) - 80.0).abs() <= 3.0,
+        "measured {}",
+        d.tuning_hz()
+    );
     let e = grey_error(&g, 1810, 200);
     assert!(e < 1.5, "mistuned: error {e}");
 }

@@ -126,7 +126,11 @@ pub fn encode(data: &[u8], parity: &mut [u8]) -> Result<(), RsError> {
 /// Returns how many bytes were changed.
 pub fn decode(block: &mut [u8], rs_len: usize) -> Result<usize, RsError> {
     let len = block.len();
-    if !(2..=MAX_PARITY).contains(&rs_len) || !rs_len.is_multiple_of(2) || len > 255 || len <= rs_len {
+    if !(2..=MAX_PARITY).contains(&rs_len)
+        || !rs_len.is_multiple_of(2)
+        || len > 255
+        || len <= rs_len
+    {
         return Err(RsError::Length);
     }
     // Syndromes S_j = c(a^(j+f)), j = 0..rs_len, f = fcr(rs_len).
@@ -250,8 +254,14 @@ mod tests {
         (19, "fc1a4d15e1ceb41e"),
         (35, "e158873e55345c55"),
         (67, "a7f3c773a82b39c2d1b1014f597cf261"),
-        (67, "684d5e5f48317418c5c8411b8c111427d063f8132d0020ca1099e697cc1e14c5"),
-        (111, "233653c0b89e2d9d185bbf6eed50337b1d23a326fb35b51fe08c971f4869042354717b6f"),
+        (
+            67,
+            "684d5e5f48317418c5c8411b8c111427d063f8132d0020ca1099e697cc1e14c5",
+        ),
+        (
+            111,
+            "233653c0b89e2d9d185bbf6eed50337b1d23a326fb35b51fe08c971f4869042354717b6f",
+        ),
         (
             131,
             "ddc1b40ae463b64c47b1dc85824d283a020e19ba0d1c732f40f9dca599e2b427\
@@ -262,7 +272,9 @@ mod tests {
     fn unhex(s: &str) -> Vec<u8> {
         let b = s.as_bytes();
         (0..b.len() / 2)
-            .map(|i| u8::from_str_radix(core::str::from_utf8(&b[2 * i..2 * i + 2]).unwrap(), 16).unwrap())
+            .map(|i| {
+                u8::from_str_radix(core::str::from_utf8(&b[2 * i..2 * i + 2]).unwrap(), 16).unwrap()
+            })
             .collect()
     }
 
@@ -291,7 +303,10 @@ mod tests {
     struct Rng(u64);
     impl Rng {
         fn next(&mut self) -> u32 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (self.0 >> 33) as u32
         }
     }
@@ -331,7 +346,16 @@ mod tests {
     fn corrects_up_to_half_the_parity_at_every_ardop_size() {
         let mut rng = Rng(7);
         // (data incl. count and CRC, parity) of the ARDOP blocks
-        for &(k, n) in &[(12usize, 4usize), (19, 4), (19, 8), (35, 8), (67, 16), (67, 32), (111, 36), (131, 64)] {
+        for &(k, n) in &[
+            (12usize, 4usize),
+            (19, 4),
+            (19, 8),
+            (35, 8),
+            (67, 16),
+            (67, 32),
+            (111, 36),
+            (131, 64),
+        ] {
             for trial in 0..40 {
                 let data: Vec<u8> = (0..k).map(|_| rng.next() as u8).collect();
                 let mut par = vec![0u8; n];

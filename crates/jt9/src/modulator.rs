@@ -28,7 +28,11 @@ pub struct Modulator {
 
 impl Modulator {
     pub const fn new() -> Self {
-        Modulator { tones: [0; SYMBOLS], pos: TOTAL_SAMPLES, offset_q15: 0 }
+        Modulator {
+            tones: [0; SYMBOLS],
+            pos: TOTAL_SAMPLES,
+            offset_q15: 0,
+        }
     }
 
     /// The sync tone's offset from the dial frequency, Hz (+-3000).

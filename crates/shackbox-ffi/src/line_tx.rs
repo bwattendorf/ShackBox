@@ -19,11 +19,22 @@ pub fn bytes() -> u32 {
 
 /// # Safety
 /// As `crate::lent::place`.
-pub unsafe fn init(f: Framing, mem: *mut c_void, size: u32, dev_hz: c_int, pre: c_int, post: c_int) -> c_int {
+pub unsafe fn init(
+    f: Framing,
+    mem: *mut c_void,
+    size: u32,
+    dev_hz: c_int,
+    pre: c_int,
+    post: c_int,
+) -> c_int {
     let make = || {
         let mut m = LineModulator::new(f);
-        m.configure(u16::try_from(pre).ok()?, u16::try_from(post).ok()?, u16::try_from(dev_hz).ok()?)
-            .ok()?;
+        m.configure(
+            u16::try_from(pre).ok()?,
+            u16::try_from(post).ok()?,
+            u16::try_from(dev_hz).ok()?,
+        )
+        .ok()?;
         Some(m)
     };
     // SAFETY: the caller's buffer, per the header.

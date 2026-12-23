@@ -214,7 +214,10 @@ impl Book {
             utf_len: 0,
             utf_need: 0,
             utf_at: 0,
-            history: [Mark { start: 0, chapter: 0 }; HISTORY],
+            history: [Mark {
+                start: 0,
+                chapter: 0,
+            }; HISTORY],
             hist_para: [false; HISTORY],
             hist_len: 0,
             resumed_at: None,
@@ -287,8 +290,14 @@ impl Book {
             self.hist_para.copy_within(1.., 0);
             self.hist_len -= 1;
         }
-        if let (Some(h), Some(p)) = (self.history.get_mut(self.hist_len), self.hist_para.get_mut(self.hist_len)) {
-            *h = Mark { start: s.start, chapter: s.chapter };
+        if let (Some(h), Some(p)) = (
+            self.history.get_mut(self.hist_len),
+            self.hist_para.get_mut(self.hist_len),
+        ) {
+            *h = Mark {
+                start: s.start,
+                chapter: s.chapter,
+            };
             *p = self.last_para;
             self.hist_len += 1;
         }
@@ -343,7 +352,9 @@ impl Book {
         // Inside: look from this sentence back; at a start: from the one
         // before it.
         let search_end = if from_para { last } else { last + 1 };
-        let found = (0..search_end).rev().find(|&i| self.hist_para.get(i).copied().unwrap_or(false));
+        let found = (0..search_end)
+            .rev()
+            .find(|&i| self.hist_para.get(i).copied().unwrap_or(false));
         let i = found.unwrap_or(0);
         Some((*self.history.get(i)?, *self.hist_para.get(i)?))
     }
@@ -591,7 +602,13 @@ impl Chapters {
     pub const MAX: usize = 128;
 
     pub const fn new() -> Self {
-        Chapters { starts: [Mark { start: 0, chapter: 0 }; Self::MAX], n: 0 }
+        Chapters {
+            starts: [Mark {
+                start: 0,
+                chapter: 0,
+            }; Self::MAX],
+            n: 0,
+        }
     }
 
     /// Forget every chapter.
@@ -603,7 +620,10 @@ impl Chapters {
     pub fn note(&mut self, s: &Sentence) {
         if s.heading {
             if let Some(m) = self.starts.get_mut(self.n) {
-                *m = Mark { start: s.start, chapter: s.chapter };
+                *m = Mark {
+                    start: s.start,
+                    chapter: s.chapter,
+                };
                 self.n += 1;
             }
         }
@@ -619,7 +639,11 @@ impl Chapters {
 
     /// Where chapter number `chapter` starts.
     pub fn find(&self, chapter: u16) -> Option<Mark> {
-        self.starts.get(..self.n)?.iter().find(|m| m.chapter == chapter).copied()
+        self.starts
+            .get(..self.n)?
+            .iter()
+            .find(|m| m.chapter == chapter)
+            .copied()
     }
 }
 
@@ -700,14 +724,20 @@ Chapter 2\nThe end\u{2026} of #it.\n";
         let mut b = Book::new();
         let all = read(TEXT.as_bytes(), 64, &mut b);
         // Resume at the 4th sentence: the rest come out the same.
-        let m = Mark { start: all[3].start, chapter: all[3].chapter };
+        let m = Mark {
+            start: all[3].start,
+            chapter: all[3].chapter,
+        };
         let mut r = Book::new();
         r.start_at(m.start, m.chapter);
         let rest = read(&TEXT.as_bytes()[m.start as usize..], 7, &mut r);
         assert_eq!(rest, all[3..]);
         // Resuming right at a heading keeps its chapter number.
         for k in [0usize, 1, 5, 6, 7] {
-            let m = Mark { start: all[k].start, chapter: all[k].chapter };
+            let m = Mark {
+                start: all[k].start,
+                chapter: all[k].chapter,
+            };
             let mut r = Book::new();
             r.start_at(m.start, m.chapter);
             let rest = read(&TEXT.as_bytes()[m.start as usize..], 5, &mut r);
@@ -719,7 +749,13 @@ Chapter 2\nThe end\u{2026} of #it.\n";
         let v = read(b"CHAPTER ONE\nHi.", 3, &mut f);
         assert_eq!((v[0].chapter, v[0].heading, v[1].chapter), (1, true, 1));
         // Back: the last taken, then the one before.
-        assert_eq!(b.back(0), Some(Mark { start: all[7].start, chapter: 2 }));
+        assert_eq!(
+            b.back(0),
+            Some(Mark {
+                start: all[7].start,
+                chapter: 2
+            })
+        );
         assert_eq!(b.back(1).unwrap().start, all[6].start);
         assert_eq!(b.back(100), None);
         // Chapter list.
@@ -741,7 +777,9 @@ Chapter 2\nThe end\u{2026} of #it.\n";
         assert_eq!(joined, want);
         for s in &v {
             assert!(s.text.len() <= MAX_SENTENCE);
-            assert!(words[s.start as usize..].starts_with(s.text.as_str().split(' ').next().unwrap()));
+            assert!(
+                words[s.start as usize..].starts_with(s.text.as_str().split(' ').next().unwrap())
+            );
         }
         // One huge word is cut, not lost or a panic.
         let huge = "X".repeat(500);
@@ -789,7 +827,8 @@ Chapter 2\nThe end\u{2026} of #it.\n";
         out
     }
 
-    const PARAS: &str = "Title\n\nOne a. One b.\nOne c.\n\n  Two a. Two b.\r\n\r\nCHAPTER 2\nThree a. Three b.\n";
+    const PARAS: &str =
+        "Title\n\nOne a. One b.\nOne c.\n\n  Two a. Two b.\r\n\r\nCHAPTER 2\nThree a. Three b.\n";
 
     #[test]
     fn paragraph_starts_are_marked() {
@@ -810,11 +849,18 @@ Chapter 2\nThe end\u{2026} of #it.\n";
         assert_eq!(got, want);
         for chunk in 1..12 {
             let mut c = Book::new();
-            assert_eq!(read_para(PARAS.as_bytes(), chunk, &mut c), v, "chunk {chunk}");
+            assert_eq!(
+                read_para(PARAS.as_bytes(), chunk, &mut c),
+                v,
+                "chunk {chunk}"
+            );
         }
         // The old tests' sentences are unchanged by paragraph tracking.
         let mut d = Book::new();
-        let texts: Vec<String> = read_para(TEXT.as_bytes(), 9, &mut d).into_iter().map(|x| x.0).collect();
+        let texts: Vec<String> = read_para(TEXT.as_bytes(), 9, &mut d)
+            .into_iter()
+            .map(|x| x.0)
+            .collect();
         assert_eq!(texts.len(), 8);
     }
 
@@ -894,9 +940,27 @@ Chapter 2\nThe end\u{2026} of #it.\n";
     #[test]
     fn mark_bytes_round_trip_and_refuse_damage() {
         for (m, p) in [
-            (Mark { start: 0, chapter: 0 }, true),
-            (Mark { start: 123_456_789_012, chapter: 77 }, false),
-            (Mark { start: u64::MAX, chapter: u16::MAX }, true),
+            (
+                Mark {
+                    start: 0,
+                    chapter: 0,
+                },
+                true,
+            ),
+            (
+                Mark {
+                    start: 123_456_789_012,
+                    chapter: 77,
+                },
+                false,
+            ),
+            (
+                Mark {
+                    start: u64::MAX,
+                    chapter: u16::MAX,
+                },
+                true,
+            ),
         ] {
             let b = m.to_bytes(p);
             assert_eq!(Mark::from_bytes(&b), Some((m, p)));
@@ -916,7 +980,11 @@ Chapter 2\nThe end\u{2026} of #it.\n";
             d[16..].copy_from_slice(&c.to_le_bytes());
             d
         };
-        let b = Mark { start: 9, chapter: 1 }.to_bytes(false);
+        let b = Mark {
+            start: 9,
+            chapter: 1,
+        }
+        .to_bytes(false);
         let mut newer = b;
         newer[2] = MARK_VERSION + 1;
         assert_eq!(Mark::from_bytes(&reseal(newer)), None);
@@ -936,13 +1004,20 @@ Chapter 2\nThe end\u{2026} of #it.\n";
     fn timing_follows_the_settings_and_fits_the_sidetone() {
         let mut s = Settings::new();
         let t = timing(&s);
-        assert_eq!((t.wpm, t.char_wpm), (s.get(f::WPM), s.get(f::WPM)), "Farnsworth off");
+        assert_eq!(
+            (t.wpm, t.char_wpm),
+            (s.get(f::WPM), s.get(f::WPM)),
+            "Farnsworth off"
+        );
         s.set(f::WPM, 12).unwrap();
         s.set(f::CHAR_WPM, 25).unwrap();
         s.set(f::EXTRA_WORD_GAP, 7).unwrap();
         s.set(f::WEIGHT, 60).unwrap();
         let t2 = timing(&s);
-        assert_eq!((t2.wpm, t2.char_wpm, t2.extra_word_dits, t2.weight), (12, 25, 7, 60));
+        assert_eq!(
+            (t2.wpm, t2.char_wpm, t2.extra_word_dits, t2.weight),
+            (12, 25, 7, 60)
+        );
         assert_eq!(t2.pitch_hz, s.get(f::PITCH_HZ));
         // Every allowed setting gives values the sidetone accepts.
         let mut tone = cw::sidetone::Sidetone::new(8000, 600, 20, 1000).unwrap();
@@ -951,7 +1026,11 @@ Chapter 2\nThe end\u{2026} of #it.\n";
             let mut s = Settings::new();
             let wpm = r.range(5, 60) as u16;
             s.set(f::WPM, wpm).unwrap();
-            let cwpm = if r.below(2) == 0 { 0 } else { r.range(wpm as u32, 60) as u16 };
+            let cwpm = if r.below(2) == 0 {
+                0
+            } else {
+                r.range(wpm as u32, 60) as u16
+            };
             s.set(f::CHAR_WPM, cwpm).unwrap();
             s.set(f::WEIGHT, r.range(25, 75) as u16).unwrap();
             s.set(f::EXTRA_CHAR_GAP, r.range(0, 42) as u16).unwrap();

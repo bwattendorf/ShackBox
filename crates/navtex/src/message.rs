@@ -39,13 +39,25 @@ pub struct Header {
 impl Header {
     /// From the four characters after `ZCZC `: two letters, two digits.
     pub fn parse(b: &[u8; 4]) -> Option<Header> {
-        let ok = b[0].is_ascii_uppercase() && b[1].is_ascii_uppercase() && b[2].is_ascii_digit() && b[3].is_ascii_digit();
-        ok.then(|| Header { station: b[0], subject: b[1], serial: (b[2] - b'0') * 10 + (b[3] - b'0') })
+        let ok = b[0].is_ascii_uppercase()
+            && b[1].is_ascii_uppercase()
+            && b[2].is_ascii_digit()
+            && b[3].is_ascii_digit();
+        ok.then(|| Header {
+            station: b[0],
+            subject: b[1],
+            serial: (b[2] - b'0') * 10 + (b[3] - b'0'),
+        })
     }
 
     /// `B1B2B3B4` as text.
     pub fn id(&self) -> [u8; 4] {
-        [self.station, self.subject, b'0' + self.serial / 10, b'0' + self.serial % 10]
+        [
+            self.station,
+            self.subject,
+            b'0' + self.serial / 10,
+            b'0' + self.serial % 10,
+        ]
     }
 }
 
@@ -91,7 +103,10 @@ pub const ALL: u32 = (1 << 26) - 1;
 
 impl Default for Filter {
     fn default() -> Self {
-        Filter { stations: ALL, subjects: ALL }
+        Filter {
+            stations: ALL,
+            subjects: ALL,
+        }
     }
 }
 
@@ -100,7 +115,13 @@ impl Filter {
         if h.serial == 0 || mandatory(h.subject) {
             return true;
         }
-        let bit = |c: u8| if c.is_ascii_uppercase() { 1u32 << (c - b'A') } else { 0 };
+        let bit = |c: u8| {
+            if c.is_ascii_uppercase() {
+                1u32 << (c - b'A')
+            } else {
+                0
+            }
+        };
         self.stations & bit(h.station) != 0 && self.subjects & bit(h.subject) != 0
     }
 
@@ -138,7 +159,11 @@ impl<const N: usize> Default for Seen<N> {
 
 impl<const N: usize> Seen<N> {
     pub const fn new() -> Self {
-        Seen { ids: [[0; 4]; N], n: 0, at: 0 }
+        Seen {
+            ids: [[0; 4]; N],
+            n: 0,
+            at: 0,
+        }
     }
 
     pub fn has(&self, h: &Header) -> bool {
@@ -360,7 +385,11 @@ mod tests {
     fn a_whole_message() {
         let mut p: Parser<256> = Parser::new();
         let ev = run(&mut p, b"garbage ZCZC OA12\r\nGALE WARNING\r\nNNNN\r\n\n");
-        let h = Header { station: b'O', subject: b'A', serial: 12 };
+        let h = Header {
+            station: b'O',
+            subject: b'A',
+            serial: 12,
+        };
         assert_eq!(ev, vec![Event::Begin(h), Event::End { complete: true }]);
         assert_eq!(p.text(), b"GALE WARNING");
         assert_eq!(p.header(), Some(h));
@@ -370,9 +399,18 @@ mod tests {
     #[test]
     fn a_bad_header_starts_nothing() {
         let mut p: Parser<64> = Parser::new();
-        assert_eq!(run(&mut p, b"ZCZC O*12\r\nTEXT\r\nNNNN"), vec![Event::BadHeader]);
-        assert_eq!(run(&mut p, b"ZCZC OAX2\r\nTEXT\r\nNNNN"), vec![Event::BadHeader]);
-        assert_eq!(run(&mut p, b"ZCZC 1A12\r\nTEXT\r\nNNNN"), vec![Event::BadHeader]);
+        assert_eq!(
+            run(&mut p, b"ZCZC O*12\r\nTEXT\r\nNNNN"),
+            vec![Event::BadHeader]
+        );
+        assert_eq!(
+            run(&mut p, b"ZCZC OAX2\r\nTEXT\r\nNNNN"),
+            vec![Event::BadHeader]
+        );
+        assert_eq!(
+            run(&mut p, b"ZCZC 1A12\r\nTEXT\r\nNNNN"),
+            vec![Event::BadHeader]
+        );
         assert!(!p.in_message());
     }
 
@@ -408,8 +446,15 @@ mod tests {
 
     #[test]
     fn filter_keeps_mandatory_kinds_and_serial_00() {
-        let f = Filter { stations: 1 << (b'O' - b'A'), subjects: 1 << (b'E' - b'A') };
-        let h = |s, k, n| Header { station: s, subject: k, serial: n };
+        let f = Filter {
+            stations: 1 << (b'O' - b'A'),
+            subjects: 1 << (b'E' - b'A'),
+        };
+        let h = |s, k, n| Header {
+            station: s,
+            subject: k,
+            serial: n,
+        };
         assert!(f.shows(&h(b'O', b'E', 3)));
         assert!(!f.shows(&h(b'P', b'E', 3)));
         assert!(!f.shows(&h(b'O', b'C', 3)));
@@ -426,7 +471,11 @@ mod tests {
     #[test]
     fn seen_flags_repeats_of_good_copies_only() {
         let mut s: Seen<2> = Seen::new();
-        let h = |n| Header { station: b'O', subject: b'E', serial: n };
+        let h = |n| Header {
+            station: b'O',
+            subject: b'E',
+            serial: n,
+        };
         assert!(!s.note(&h(1), 10, 100)); // poor copy: not remembered
         assert!(!s.note(&h(1), 0, 100)); // good copy
         assert!(s.note(&h(1), 30, 100)); // a repeat, however received

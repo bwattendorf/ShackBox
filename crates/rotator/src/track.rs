@@ -37,12 +37,20 @@ pub struct Limits {
 
 impl Limits {
     /// A plain 360-degree azimuth rotator (0..=360 deg), elevation 0..=180.
-    pub const AZ360: Limits =
-        Limits { az_min_cdeg: 0, az_max_cdeg: 36000, el_min_cdeg: 0, el_max_cdeg: 18000 };
+    pub const AZ360: Limits = Limits {
+        az_min_cdeg: 0,
+        az_max_cdeg: 36000,
+        el_min_cdeg: 0,
+        el_max_cdeg: 18000,
+    };
     /// A 450-degree azimuth rotator with a 90-degree overlap (0..=450 deg),
     /// elevation 0..=180.
-    pub const AZ450: Limits =
-        Limits { az_min_cdeg: 0, az_max_cdeg: 45000, el_min_cdeg: 0, el_max_cdeg: 18000 };
+    pub const AZ450: Limits = Limits {
+        az_min_cdeg: 0,
+        az_max_cdeg: 45000,
+        el_min_cdeg: 0,
+        el_max_cdeg: 18000,
+    };
 }
 
 /// Why a bearing could not be commanded.
@@ -83,7 +91,11 @@ impl Tracker {
     /// which commands every change).
     pub const fn new(limits: Limits, deadband_cdeg: i32) -> Self {
         let deadband_cdeg = if deadband_cdeg < 0 { 0 } else { deadband_cdeg };
-        Tracker { limits, deadband_cdeg, last: None }
+        Tracker {
+            limits,
+            deadband_cdeg,
+            last: None,
+        }
     }
 
     /// The limits this tracker uses.
@@ -120,7 +132,10 @@ impl Tracker {
         let Some(az) = self.pick_az(b, reference) else {
             return Plan::Blocked(Reason::AzUnreachable);
         };
-        let target = AzEl { az_cdeg: az, el_cdeg };
+        let target = AzEl {
+            az_cdeg: az,
+            el_cdeg,
+        };
         if let Some(prev) = self.last {
             if (target.az_cdeg - prev.az_cdeg).abs() < self.deadband_cdeg
                 && (target.el_cdeg - prev.el_cdeg).abs() < self.deadband_cdeg
@@ -170,8 +185,20 @@ mod tests {
     #[test]
     fn first_step_points_at_bearing() {
         let mut t = Tracker::new(Limits::AZ450, 50);
-        assert_eq!(moved(t.step(12000, 3000)), AzEl { az_cdeg: 12000, el_cdeg: 3000 });
-        assert_eq!(t.last(), Some(AzEl { az_cdeg: 12000, el_cdeg: 3000 }));
+        assert_eq!(
+            moved(t.step(12000, 3000)),
+            AzEl {
+                az_cdeg: 12000,
+                el_cdeg: 3000
+            }
+        );
+        assert_eq!(
+            t.last(),
+            Some(AzEl {
+                az_cdeg: 12000,
+                el_cdeg: 3000
+            })
+        );
     }
 
     #[test]
@@ -183,7 +210,13 @@ mod tests {
         // Still Hold: deadband is measured against the last COMMAND.
         assert_eq!(t.step(12090, 3090), Plan::Hold);
         // 1.0 deg az crosses the deadband.
-        assert_eq!(moved(t.step(12100, 3000)), AzEl { az_cdeg: 12100, el_cdeg: 3000 });
+        assert_eq!(
+            moved(t.step(12100, 3000)),
+            AzEl {
+                az_cdeg: 12100,
+                el_cdeg: 3000
+            }
+        );
     }
 
     #[test]
@@ -258,7 +291,12 @@ mod tests {
     fn az_unreachable_outside_limits() {
         // A narrow azimuth window (100..200 deg only); a bearing of 300 deg
         // is congruent to nothing inside it.
-        let lim = Limits { az_min_cdeg: 10000, az_max_cdeg: 20000, el_min_cdeg: 0, el_max_cdeg: 18000 };
+        let lim = Limits {
+            az_min_cdeg: 10000,
+            az_max_cdeg: 20000,
+            el_min_cdeg: 0,
+            el_max_cdeg: 18000,
+        };
         let mut t = Tracker::new(lim, 10);
         assert_eq!(t.step(30000, 1000), Plan::Blocked(Reason::AzUnreachable));
         // A bearing inside the window is fine.
@@ -282,20 +320,20 @@ mod tests {
     // roughly every 30 s of a ~10 min pass. Approaching the boundary from
     // the high side is where a 450 rotator's overlap earns its keep.
     const PASS: &[(i32, i32)] = &[
-        (31000, 0),    // AOS, NW horizon (310 deg)
+        (31000, 0), // AOS, NW horizon (310 deg)
         (32000, 900),
         (33200, 2000),
         (34400, 3600),
         (35300, 5500),
         (35800, 7200),
-        (100, 8300),   // near north, near zenith (crossed 360 -> 0)
+        (100, 8300), // near north, near zenith (crossed 360 -> 0)
         (900, 8200),
         (2000, 6600),
         (2900, 4700),
         (3600, 3000),
         (4100, 1600),
         (4400, 600),
-        (4500, 0),     // LOS, NE horizon (45 deg)
+        (4500, 0), // LOS, NE horizon (45 deg)
     ];
 
     /// Largest single azimuth move commanded over the pass, centidegrees.

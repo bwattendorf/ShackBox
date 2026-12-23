@@ -10,7 +10,10 @@ fn hx(s: &str) -> Vec<u8> {
     if s == "-" {
         return Vec::new();
     }
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap()).collect()
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+        .collect()
 }
 
 fn a32(s: &str) -> [u8; 32] {
@@ -176,5 +179,8 @@ fn reduce_mod_l() {
     one[0] = 1;
     assert_eq!(reduce(&l1), one);
     // (2^512 - 1) mod L, worked out with Python's integers.
-    assert_eq!(reduce(&[0xffu8; 64]), a32("000f9c44e31106a447938568a71b0ed065bef517d273ecce3d9a307c1b419903"));
+    assert_eq!(
+        reduce(&[0xffu8; 64]),
+        a32("000f9c44e31106a447938568a71b0ed065bef517d273ecce3d9a307c1b419903")
+    );
 }

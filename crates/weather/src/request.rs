@@ -41,7 +41,11 @@ pub fn accept(r: Res) -> &'static str {
 fn coord(w: &mut SliceWriter, e6: i32) {
     // Round to 1e-4 degree (100 microdegrees), halves away from zero.
     let v = i64::from(e6);
-    let t = if v >= 0 { (v + 50) / 100 } else { (v - 50) / 100 };
+    let t = if v >= 0 {
+        (v + 50) / 100
+    } else {
+        (v - 50) / 100
+    };
     let neg = t < 0;
     let a = t.unsigned_abs();
     let (int, mut frac) = (a / 10_000, a % 10_000);
@@ -108,7 +112,11 @@ pub fn url_for(r: Res, w: &Weather, pos: Option<&Pos>, buf: &mut [u8]) -> Option
         Res::Alerts => alerts_url(pos?, buf),
         Res::Forecast | Res::Stations => {
             let p = w.point.as_ref()?;
-            let given = if r == Res::Forecast { p.forecast_url.as_bytes() } else { p.stations_url.as_bytes() };
+            let given = if r == Res::Forecast {
+                p.forecast_url.as_bytes()
+            } else {
+                p.stations_url.as_bytes()
+            };
             let mut wr = SliceWriter::new(buf);
             if given.is_empty() {
                 if p.office.is_empty() {
@@ -117,7 +125,11 @@ pub fn url_for(r: Res, w: &Weather, pos: Option<&Pos>, buf: &mut [u8]) -> Option
                 wr.put(b"https://api.weather.gov/gridpoints/");
                 wr.put(p.office.as_bytes());
                 let _ = write!(wr, "/{},{}/", p.grid_x, p.grid_y);
-                wr.put(if r == Res::Forecast { b"forecast" } else { b"stations" });
+                wr.put(if r == Res::Forecast {
+                    b"forecast"
+                } else {
+                    b"stations"
+                });
             } else {
                 wr.put(given);
             }
@@ -141,10 +153,17 @@ pub fn cache_control_max_age(v: &[u8]) -> Option<u32> {
         if d.eq_ignore_ascii_case(b"no-cache") || d.eq_ignore_ascii_case(b"no-store") {
             return Some(0);
         }
-        let Some(eq) = d.iter().position(|&c| c == b'=') else { continue };
+        let Some(eq) = d.iter().position(|&c| c == b'=') else {
+            continue;
+        };
         let (k, val) = (d.get(..eq).unwrap_or(b""), d.get(eq + 1..).unwrap_or(b""));
         if k.trim_ascii().eq_ignore_ascii_case(b"max-age") {
-            out = seconds(val.trim_ascii().strip_prefix(b"\"").and_then(|s| s.strip_suffix(b"\"")).unwrap_or(val.trim_ascii()));
+            out = seconds(
+                val.trim_ascii()
+                    .strip_prefix(b"\"")
+                    .and_then(|s| s.strip_suffix(b"\""))
+                    .unwrap_or(val.trim_ascii()),
+            );
         }
     }
     out
@@ -161,11 +180,18 @@ pub fn retry_after(v: &[u8]) -> Option<u32> {
 /// anything else (the obsolete forms included).
 pub fn http_date(v: &[u8]) -> Option<u32> {
     let v = v.trim_ascii();
-    if v.len() != 29 || v.get(3) != Some(&b',') || v.get(4) != Some(&b' ') || v.get(25..) != Some(b" GMT".as_slice()) {
+    if v.len() != 29
+        || v.get(3) != Some(&b',')
+        || v.get(4) != Some(&b' ')
+        || v.get(25..) != Some(b" GMT".as_slice())
+    {
         return None;
     }
     const DAYS: [&[u8]; 7] = [b"Mon", b"Tue", b"Wed", b"Thu", b"Fri", b"Sat", b"Sun"];
-    const MONTHS: [&[u8]; 12] = [b"Jan", b"Feb", b"Mar", b"Apr", b"May", b"Jun", b"Jul", b"Aug", b"Sep", b"Oct", b"Nov", b"Dec"];
+    const MONTHS: [&[u8]; 12] = [
+        b"Jan", b"Feb", b"Mar", b"Apr", b"May", b"Jun", b"Jul", b"Aug", b"Sep", b"Oct", b"Nov",
+        b"Dec",
+    ];
     let wd = v.get(..3)?;
     if !DAYS.contains(&wd) {
         return None;
@@ -176,7 +202,13 @@ pub fn http_date(v: &[u8]) -> Option<u32> {
         return None;
     }
     let mon = MONTHS.iter().position(|m| Some(*m) == v.get(8..11))? as u32 + 1;
-    let (d, y, h, mi, s) = (num(5, 7)?, num(12, 16)?, num(17, 19)?, num(20, 22)?, num(23, 25)?);
+    let (d, y, h, mi, s) = (
+        num(5, 7)?,
+        num(12, 16)?,
+        num(17, 19)?,
+        num(20, 22)?,
+        num(23, 25)?,
+    );
     if !(1..=31).contains(&d) || h > 23 || mi > 59 || s > 60 {
         return None;
     }
@@ -213,18 +245,31 @@ impl Host {
 /// `/`, printable ASCII without spaces, quotes, angle brackets, a
 /// backslash or a fragment, and no `.` or `..` segments.
 pub fn safe_path(p: &[u8]) -> bool {
-    if !p.starts_with(b"/") || !p.iter().all(|c| c.is_ascii_graphic() && !matches!(c, b'"' | b'<' | b'>' | b'\\' | b'#' | b'`' | b'{' | b'}' | b'|' | b'^')) {
+    if !p.starts_with(b"/")
+        || !p.iter().all(|c| {
+            c.is_ascii_graphic()
+                && !matches!(
+                    c,
+                    b'"' | b'<' | b'>' | b'\\' | b'#' | b'`' | b'{' | b'}' | b'|' | b'^'
+                )
+        })
+    {
         return false;
     }
     let path = p.split(|&c| c == b'?').next().unwrap_or(p);
-    !path.split(|&c| c == b'/').any(|seg| seg == b"." || seg == b"..")
+    !path
+        .split(|&c| c == b'/')
+        .any(|seg| seg == b"." || seg == b"..")
 }
 
 /// Split `https://host[:443]/path` into the host (one of the two weather
 /// hosts) and the path. `None` for any other scheme, host, port, user
 /// info or an unsafe path.
 pub fn split_url(u: &[u8]) -> Option<(Host, &[u8])> {
-    let rest = u.get(..8).filter(|s| s.eq_ignore_ascii_case(b"https://")).and(u.get(8..))?;
+    let rest = u
+        .get(..8)
+        .filter(|s| s.eq_ignore_ascii_case(b"https://"))
+        .and(u.get(8..))?;
     let slash = rest.iter().position(|&c| c == b'/')?;
     let (auth, path) = (rest.get(..slash)?, rest.get(slash..)?);
     let host = match auth.iter().position(|&c| c == b':') {
@@ -275,32 +320,77 @@ mod tests {
 
     fn url(f: fn(&Pos, &mut [u8]) -> Option<usize>, lat: i32, lon: i32) -> String {
         let mut b = [0u8; 96];
-        let n = f(&Pos { lat_e6: lat, lon_e6: lon, src: PosSrc::Gps }, &mut b).unwrap();
+        let n = f(
+            &Pos {
+                lat_e6: lat,
+                lon_e6: lon,
+                src: PosSrc::Gps,
+            },
+            &mut b,
+        )
+        .unwrap();
         String::from_utf8(b[..n].to_vec()).unwrap()
     }
 
     #[test]
     fn coordinates_four_decimals_no_trailing_zeros() {
-        assert_eq!(url(points_url, 40_500_000, -75_500_000), "https://api.weather.gov/points/40.5,-75.5");
-        assert_eq!(url(points_url, 40_123_456, -75_000_049), "https://api.weather.gov/points/40.1235,-75");
-        assert_eq!(url(points_url, 40_000_000, -75_000_050), "https://api.weather.gov/points/40,-75.0001");
-        assert_eq!(url(points_url, -49, 49), "https://api.weather.gov/points/0,0");
-        assert_eq!(url(points_url, -500, 1_000), "https://api.weather.gov/points/-0.0005,0.001");
-        assert_eq!(url(alerts_url, 40_500_000, -75_500_000), "https://api.weather.gov/alerts/active?point=40.5,-75.5");
+        assert_eq!(
+            url(points_url, 40_500_000, -75_500_000),
+            "https://api.weather.gov/points/40.5,-75.5"
+        );
+        assert_eq!(
+            url(points_url, 40_123_456, -75_000_049),
+            "https://api.weather.gov/points/40.1235,-75"
+        );
+        assert_eq!(
+            url(points_url, 40_000_000, -75_000_050),
+            "https://api.weather.gov/points/40,-75.0001"
+        );
+        assert_eq!(
+            url(points_url, -49, 49),
+            "https://api.weather.gov/points/0,0"
+        );
+        assert_eq!(
+            url(points_url, -500, 1_000),
+            "https://api.weather.gov/points/-0.0005,0.001"
+        );
+        assert_eq!(
+            url(alerts_url, 40_500_000, -75_500_000),
+            "https://api.weather.gov/alerts/active?point=40.5,-75.5"
+        );
         let mut small = [0u8; 20];
-        assert_eq!(points_url(&Pos { lat_e6: 1, lon_e6: 1, src: PosSrc::Gps }, &mut small), None);
+        assert_eq!(
+            points_url(
+                &Pos {
+                    lat_e6: 1,
+                    lon_e6: 1,
+                    src: PosSrc::Gps
+                },
+                &mut small
+            ),
+            None
+        );
         let mut b = [0u8; 80];
         let n = obs_url(b"KXYZ", &mut b).unwrap();
-        assert_eq!(&b[..n], b"https://api.weather.gov/stations/KXYZ/observations/latest");
+        assert_eq!(
+            &b[..n],
+            b"https://api.weather.gov/stations/KXYZ/observations/latest"
+        );
         assert_eq!(obs_url(b"K/../x", &mut b), None);
     }
 
     #[test]
     fn headers() {
-        assert_eq!(cache_control_max_age(b"public, max-age=3600, s-maxage=7200"), Some(3600));
+        assert_eq!(
+            cache_control_max_age(b"public, max-age=3600, s-maxage=7200"),
+            Some(3600)
+        );
         assert_eq!(cache_control_max_age(b"s-maxage=7200"), None);
         assert_eq!(cache_control_max_age(b"no-cache"), Some(0));
-        assert_eq!(cache_control_max_age(b"public, Max-Age = \"120\""), Some(120));
+        assert_eq!(
+            cache_control_max_age(b"public, Max-Age = \"120\""),
+            Some(120)
+        );
         assert_eq!(cache_control_max_age(b"max-age=abc"), None);
         assert_eq!(cache_control_max_age(b"max-age=99999999999"), None);
         assert_eq!(retry_after(b" 5 "), Some(5));
@@ -310,9 +400,24 @@ mod tests {
 
     #[test]
     fn http_dates() {
-        assert_eq!(http_date(b"Wed, 21 Oct 2026 07:28:00 GMT"), Some(1_792_567_680));
-        assert_eq!(http_date(b"Sun, 06 Nov 1994 08:49:37 GMT"), Some(784_111_777));
-        for bad in [&b"Wednesday, 21-Oct-26 07:28:00 GMT"[..], b"Wed Oct 21 07:28:00 2026", b"Wed, 21 Oct 2026 07:28:00 UTC", b"Xyz, 21 Oct 2026 07:28:00 GMT", b"Wed, 21 Foo 2026 07:28:00 GMT", b"Wed, 32 Oct 2026 07:28:00 GMT", b"Wed, 21 Oct 2026 24:28:00 GMT", b""] {
+        assert_eq!(
+            http_date(b"Wed, 21 Oct 2026 07:28:00 GMT"),
+            Some(1_792_567_680)
+        );
+        assert_eq!(
+            http_date(b"Sun, 06 Nov 1994 08:49:37 GMT"),
+            Some(784_111_777)
+        );
+        for bad in [
+            &b"Wednesday, 21-Oct-26 07:28:00 GMT"[..],
+            b"Wed Oct 21 07:28:00 2026",
+            b"Wed, 21 Oct 2026 07:28:00 UTC",
+            b"Xyz, 21 Oct 2026 07:28:00 GMT",
+            b"Wed, 21 Foo 2026 07:28:00 GMT",
+            b"Wed, 32 Oct 2026 07:28:00 GMT",
+            b"Wed, 21 Oct 2026 24:28:00 GMT",
+            b"",
+        ] {
             assert_eq!(http_date(bad), None, "{}", String::from_utf8_lossy(bad));
         }
     }
@@ -320,10 +425,21 @@ mod tests {
     #[test]
     fn requests_carry_nothing_about_the_operator() {
         let mut b = [0u8; 256];
-        let n = build_request(Host::Nws, b"/points/40.5,-75.5", "application/geo+json", &mut b).unwrap();
+        let n = build_request(
+            Host::Nws,
+            b"/points/40.5,-75.5",
+            "application/geo+json",
+            &mut b,
+        )
+        .unwrap();
         let req = core::str::from_utf8(&b[..n]).unwrap();
         assert_eq!(req, format!("GET /points/40.5,-75.5 HTTP/1.1\r\nHost: api.weather.gov\r\nUser-Agent: {USER_AGENT}\r\nAccept: application/geo+json\r\nConnection: close\r\n\r\n"));
-        let names: Vec<_> = req.lines().skip(1).filter(|l| !l.is_empty()).map(|l| l.split(':').next().unwrap()).collect();
+        let names: Vec<_> = req
+            .lines()
+            .skip(1)
+            .filter(|l| !l.is_empty())
+            .map(|l| l.split(':').next().unwrap())
+            .collect();
         assert_eq!(names, ["Host", "User-Agent", "Accept", "Connection"]);
         assert_eq!(build_request(Host::Nws, b"/a b", "*/*", &mut b), None);
         assert_eq!(build_request(Host::Nws, b"/a\r\nX: y", "*/*", &mut b), None);
@@ -332,30 +448,69 @@ mod tests {
 
     #[test]
     fn url_splitting() {
-        assert_eq!(split_url(b"https://api.weather.gov/points/1,2"), Some((Host::Nws, b"/points/1,2".as_slice())));
-        assert_eq!(split_url(b"HTTPS://API.weather.gov:443/x?y=1"), Some((Host::Nws, b"/x?y=1".as_slice())));
+        assert_eq!(
+            split_url(b"https://api.weather.gov/points/1,2"),
+            Some((Host::Nws, b"/points/1,2".as_slice()))
+        );
+        assert_eq!(
+            split_url(b"HTTPS://API.weather.gov:443/x?y=1"),
+            Some((Host::Nws, b"/x?y=1".as_slice()))
+        );
         assert_eq!(split_url(SWPC_KP.as_bytes()).map(|s| s.0), Some(Host::Swpc));
-        for bad in [&b"http://api.weather.gov/x"[..], b"https://api.weather.gov:8443/x", b"https://evil.example/x", b"https://user@api.weather.gov/x", b"https://api.weather.gov.evil/x", b"https://api.weather.gov", b"https://api.weather.gov/a/../b", b"https://api.weather.gov/a/./b", b"https://api.weather.gov/a#f", b"https://api.weather.gov/a b"] {
+        for bad in [
+            &b"http://api.weather.gov/x"[..],
+            b"https://api.weather.gov:8443/x",
+            b"https://evil.example/x",
+            b"https://user@api.weather.gov/x",
+            b"https://api.weather.gov.evil/x",
+            b"https://api.weather.gov",
+            b"https://api.weather.gov/a/../b",
+            b"https://api.weather.gov/a/./b",
+            b"https://api.weather.gov/a#f",
+            b"https://api.weather.gov/a b",
+        ] {
             assert_eq!(split_url(bad), None, "{}", String::from_utf8_lossy(bad));
         }
     }
 
     #[test]
     fn urls_for_each_resource() {
-        let pos = Pos { lat_e6: 40_500_000, lon_e6: -75_500_000, src: PosSrc::Gps };
+        let pos = Pos {
+            lat_e6: 40_500_000,
+            lon_e6: -75_500_000,
+            src: PosSrc::Gps,
+        };
         let mut w = Weather::new();
         let mut b = [0u8; 128];
-        let mut u = |r, w: &Weather, p: Option<&Pos>| url_for(r, w, p, &mut b).map(|n| String::from_utf8(b[..n].to_vec()).unwrap());
+        let mut u = |r, w: &Weather, p: Option<&Pos>| {
+            url_for(r, w, p, &mut b).map(|n| String::from_utf8(b[..n].to_vec()).unwrap())
+        };
         assert_eq!(u(Res::Points, &w, None), None);
         assert_eq!(u(Res::Forecast, &w, Some(&pos)), None);
         assert_eq!(u(Res::Obs, &w, Some(&pos)), None);
         assert_eq!(u(Res::Kp, &w, None).as_deref(), Some(SWPC_KP));
-        let mut pt = crate::nws::Point { office: crate::text::Text::from_plain(b"XYZ"), grid_x: 12, grid_y: 34, ..Default::default() };
+        let mut pt = crate::nws::Point {
+            office: crate::text::Text::from_plain(b"XYZ"),
+            grid_x: 12,
+            grid_y: 34,
+            ..Default::default()
+        };
         w.point = Some(pt);
-        assert_eq!(u(Res::Forecast, &w, None).as_deref(), Some("https://api.weather.gov/gridpoints/XYZ/12,34/forecast"));
-        assert_eq!(u(Res::Stations, &w, None).as_deref(), Some("https://api.weather.gov/gridpoints/XYZ/12,34/stations"));
-        pt.forecast_url = crate::text::Text::from_plain(b"https://api.weather.gov/gridpoints/XYZ/12,34/forecast?x=1");
+        assert_eq!(
+            u(Res::Forecast, &w, None).as_deref(),
+            Some("https://api.weather.gov/gridpoints/XYZ/12,34/forecast")
+        );
+        assert_eq!(
+            u(Res::Stations, &w, None).as_deref(),
+            Some("https://api.weather.gov/gridpoints/XYZ/12,34/stations")
+        );
+        pt.forecast_url = crate::text::Text::from_plain(
+            b"https://api.weather.gov/gridpoints/XYZ/12,34/forecast?x=1",
+        );
         w.point = Some(pt);
-        assert_eq!(u(Res::Forecast, &w, None).as_deref(), Some("https://api.weather.gov/gridpoints/XYZ/12,34/forecast?x=1"));
+        assert_eq!(
+            u(Res::Forecast, &w, None).as_deref(),
+            Some("https://api.weather.gov/gridpoints/XYZ/12,34/forecast?x=1")
+        );
     }
 }

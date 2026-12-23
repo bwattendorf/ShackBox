@@ -35,7 +35,9 @@ const TRAILER_SYMS: usize = 3;
 const AMP: f32 = 26_000.0;
 
 /// Carrier frequencies of the PSK/QAM modes (ardopcf's template list).
-const PSK_FREQ: [f32; 9] = [800.0, 1000.0, 1200.0, 1400.0, 1500.0, 1600.0, 1800.0, 2000.0, 2200.0];
+const PSK_FREQ: [f32; 9] = [
+    800.0, 1000.0, 1200.0, 1400.0, 1500.0, 1600.0, 1800.0, 2000.0, 2200.0,
+];
 
 /// Frequencies of the PSK carriers for a carrier count.
 pub fn psk_carriers(n: u8) -> &'static [usize] {
@@ -130,7 +132,11 @@ impl TxFilter {
     /// (`None` for the first 60).
     fn step(&mut self, x: f32) -> Option<f32> {
         let r2 = FR * FR;
-        let zin = if (self.n as usize) < FN { x } else { x - self.rn * self.hist[self.get] };
+        let zin = if (self.n as usize) < FN {
+            x
+        } else {
+            x - self.rn * self.hist[self.get]
+        };
         self.get = (self.get + 1) % 121;
         let comb = zin - self.zin2 * r2;
         self.zin2 = self.zin1;
@@ -413,7 +419,11 @@ impl Modulator {
     /// Advance each carrier's differential phase by the next symbol's bits.
     fn next_psk_symbol(&mut self) {
         let bps = self.modulation.bits();
-        let step = if self.modulation == Modulation::Psk4 { 2 } else { 1 };
+        let step = if self.modulation == Modulation::Psk4 {
+            2
+        } else {
+            1
+        };
         for c in 0..self.carriers as usize {
             let blk = &self.bytes[2 + c * self.per_carrier..2 + (c + 1) * self.per_carrier];
             let v = read_bits(blk, self.sym * bps, bps);
@@ -445,7 +455,11 @@ impl Modulator {
             Part::FskData => {
                 let byte = self.bytes[2 + self.sym / 4];
                 let s = (byte >> (6 - 2 * (self.sym % 4))) & 3;
-                let f = if self.baud == 50 { FSK50[s as usize] } else { FSK100[s as usize] };
+                let f = if self.baud == 50 {
+                    FSK50[s as usize]
+                } else {
+                    FSK100[s as usize]
+                };
                 let sign = if self.sym & 1 == 0 { 1.0 } else { -1.0 };
                 sign * AMP * 1.1 * sinf(2.0 * PI * f * t)
             }
@@ -453,7 +467,11 @@ impl Modulator {
                 let env = AMP * sinf(PI * k as f32 / 119.0);
                 let mut acc = 0.0f32;
                 for c in 0..self.carriers as usize {
-                    let sym = if self.part == Part::PskRef { 0 } else { self.psk[c] };
+                    let sym = if self.part == Part::PskRef {
+                        0
+                    } else {
+                        self.psk[c]
+                    };
                     let ph = (sym & 7) as f32 * PI / 4.0;
                     let a = if sym & 8 != 0 { 0.5 } else { 1.0 };
                     acc += a * env * sinf(ph + 2.0 * PI * psk_freq(self.carriers, c) * t);

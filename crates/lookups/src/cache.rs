@@ -102,7 +102,12 @@ impl Entry {
             country: text(b, 128, 32)?,
             grid: text(b, 160, 8)?,
             pos: (b.get(6)? & 1 != 0)
-                .then(|| Some(Pos { lat_e6: le32(b, 12)? as i32, lon_e6: le32(b, 16)? as i32 }))
+                .then(|| {
+                    Some(Pos {
+                        lat_e6: le32(b, 12)? as i32,
+                        lon_e6: le32(b, 16)? as i32,
+                    })
+                })
                 .flatten(),
             dmr_id: le32(b, 20)?,
             dxcc: u16::from_le_bytes([*b.get(24)?, *b.get(25)?]),
@@ -112,7 +117,11 @@ impl Entry {
         if rec.call.is_empty() {
             return None;
         }
-        Some(Entry { source, fetched_s: le32(b, 8)?, rec })
+        Some(Entry {
+            source,
+            fetched_s: le32(b, 8)?,
+            rec,
+        })
     }
 }
 
@@ -143,7 +152,11 @@ pub fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         c ^= u32::from(b);
         for _ in 0..8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
         }
     }
     !c
@@ -163,7 +176,10 @@ pub fn find(file: &[u8], svc: Service, call: &str) -> Option<Entry> {
 pub fn slot_for(file: &[u8], slots: usize, svc: Service, call: &str) -> usize {
     let mut oldest = (u32::MAX, 0);
     for i in 0..slots {
-        let Some(e) = file.get(i * RECORD_LEN..(i + 1) * RECORD_LEN).and_then(Entry::unpack) else {
+        let Some(e) = file
+            .get(i * RECORD_LEN..(i + 1) * RECORD_LEN)
+            .and_then(Entry::unpack)
+        else {
             return i;
         };
         if e.source == svc && e.rec.call.as_str().eq_ignore_ascii_case(call) {
@@ -191,7 +207,10 @@ mod tests {
                 state: Text::from_str_lossy("CT"),
                 country: Text::from_str_lossy("United States"),
                 grid: Text::from_str_lossy("FN31ml"),
-                pos: Some(Pos { lat_e6: 41_500_000, lon_e6: -72_500_000 }),
+                pos: Some(Pos {
+                    lat_e6: 41_500_000,
+                    lon_e6: -72_500_000,
+                }),
                 dxcc: 291,
                 cq: 5,
                 itu: 8,
@@ -247,22 +266,45 @@ mod tests {
     fn file_slots_and_find() {
         let slots = 3;
         let mut file = [0u8; RECORD_LEN * 3];
-        assert_eq!(slot_for(&file, slots, Service::Qrz, "K1ABC"), 0, "empty slot");
+        assert_eq!(
+            slot_for(&file, slots, Service::Qrz, "K1ABC"),
+            0,
+            "empty slot"
+        );
         let a = sample();
         file[..RECORD_LEN].copy_from_slice(&a.pack());
         let mut b = sample();
         b.rec.call = Text::from_str_lossy("N0CALL");
         b.fetched_s -= 100;
         file[RECORD_LEN..2 * RECORD_LEN].copy_from_slice(&b.pack());
-        assert_eq!(slot_for(&file, slots, Service::Qrz, "k1abc"), 0, "same call");
-        assert_eq!(slot_for(&file, slots, Service::HamQth, "K1ABC"), 2, "free slot");
+        assert_eq!(
+            slot_for(&file, slots, Service::Qrz, "k1abc"),
+            0,
+            "same call"
+        );
+        assert_eq!(
+            slot_for(&file, slots, Service::HamQth, "K1ABC"),
+            2,
+            "free slot"
+        );
         let mut c = sample();
         c.rec.call = Text::from_str_lossy("N0CALL-1");
         file[2 * RECORD_LEN..].copy_from_slice(&c.pack());
-        assert_eq!(slot_for(&file, slots, Service::HamQth, "K1ABC"), 1, "oldest");
+        assert_eq!(
+            slot_for(&file, slots, Service::HamQth, "K1ABC"),
+            1,
+            "oldest"
+        );
         file[2 * RECORD_LEN + 50] ^= 1;
-        assert_eq!(slot_for(&file, slots, Service::HamQth, "K1ABC"), 2, "damaged slot reused");
-        assert_eq!(find(&file, Service::Qrz, "n0call").map(|e| e.fetched_s), Some(b.fetched_s));
+        assert_eq!(
+            slot_for(&file, slots, Service::HamQth, "K1ABC"),
+            2,
+            "damaged slot reused"
+        );
+        assert_eq!(
+            find(&file, Service::Qrz, "n0call").map(|e| e.fetched_s),
+            Some(b.fetched_s)
+        );
         assert_eq!(find(&file, Service::HamQth, "N0CALL"), None);
         assert_eq!(find(&file, Service::Qrz, "N0CALL-1"), None, "damaged");
     }

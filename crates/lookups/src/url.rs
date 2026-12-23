@@ -39,7 +39,11 @@ pub(crate) struct PathWriter<'a> {
 
 impl<'a> PathWriter<'a> {
     pub fn new(buf: &'a mut [u8]) -> Self {
-        PathWriter { buf, len: 0, err: None }
+        PathWriter {
+            buf,
+            len: 0,
+            err: None,
+        }
     }
 
     pub fn fail(&mut self, e: BuildError) {
@@ -144,7 +148,10 @@ pub fn redact(svc: Service, path: &[u8], out: &mut [u8]) -> usize {
         }
     };
     let (head, query) = match path.iter().position(|&c| c == b'?') {
-        Some(q) => (path.get(..=q).unwrap_or(path), path.get(q + 1..).unwrap_or(&[])),
+        Some(q) => (
+            path.get(..=q).unwrap_or(path),
+            path.get(q + 1..).unwrap_or(&[]),
+        ),
         None => (path, &[][..]),
     };
     put(head, &mut n);
@@ -152,7 +159,10 @@ pub fn redact(svc: Service, path: &[u8], out: &mut [u8]) -> usize {
     let mut i = 0;
     while i < query.len() {
         let rest = query.get(i..).unwrap_or(&[]);
-        let j = rest.iter().position(|&c| c == b'&' || c == b';').unwrap_or(rest.len());
+        let j = rest
+            .iter()
+            .position(|&c| c == b'&' || c == b';')
+            .unwrap_or(rest.len());
         let part = rest.get(..j).unwrap_or(&[]);
         match part.iter().position(|&c| c == b'=') {
             Some(eq) => {
@@ -185,7 +195,11 @@ mod tests {
         let mut w = PathWriter::new(&mut b);
         w.raw("/x?a=");
         w.query_value("p&s=1;x/y z~");
-        assert_eq!(w.finish(), Err(BuildError::BadArgument), "a space is refused");
+        assert_eq!(
+            w.finish(),
+            Err(BuildError::BadArgument),
+            "a space is refused"
+        );
         assert!(b.iter().all(|&c| c == 0));
 
         let mut b = [0u8; 64];
@@ -220,13 +234,19 @@ mod tests {
         let mut o = [0u8; 128];
         let p = b"/xml/current/?username=N0CALL;password=s3cr%26t;agent=ShackBox";
         let n = redact(Service::Qrz, p, &mut o);
-        assert_eq!(&o[..n], b"/xml/current/?username=N0CALL;password=***;agent=ShackBox");
+        assert_eq!(
+            &o[..n],
+            b"/xml/current/?username=N0CALL;password=***;agent=ShackBox"
+        );
         let p = b"/xml.php?id=abc123&callsign=K1ABC&prg=ShackBox";
         let n = redact(Service::HamQth, p, &mut o);
         assert_eq!(&o[..n], b"/xml.php?id=***&callsign=K1ABC&prg=ShackBox");
         let p = b"/api/get?name=K1ABC&what=loc&apikey=12345.abcdef&format=json";
         let n = redact(Service::AprsFi, p, &mut o);
-        assert_eq!(&o[..n], b"/api/get?name=K1ABC&what=loc&apikey=***&format=json");
+        assert_eq!(
+            &o[..n],
+            b"/api/get?name=K1ABC&what=loc&apikey=***&format=json"
+        );
         let p = b"/api/dmr/user/?id=3100001";
         let n = redact(Service::RadioId, p, &mut o);
         assert_eq!(&o[..n], p);

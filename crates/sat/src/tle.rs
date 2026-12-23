@@ -65,7 +65,11 @@ pub struct Tle {
 impl Tle {
     /// The name as text, trailing spaces removed ("" if none).
     pub fn name_str(&self) -> &str {
-        let n = self.name.iter().rposition(|&c| c != b' ').map_or(0, |i| i + 1);
+        let n = self
+            .name
+            .iter()
+            .rposition(|&c| c != b' ')
+            .map_or(0, |i| i + 1);
         core::str::from_utf8(&self.name[..n]).unwrap_or("")
     }
 
@@ -76,7 +80,12 @@ impl Tle {
 
     /// Parse with an optional title line. `check_sum` false skips the
     /// column-69 checksums (some published test sets have edited lines).
-    pub fn parse_opts(title: Option<&str>, line1: &str, line2: &str, check_sum: bool) -> Result<Tle, TleError> {
+    pub fn parse_opts(
+        title: Option<&str>,
+        line1: &str,
+        line2: &str,
+        check_sum: bool,
+    ) -> Result<Tle, TleError> {
         let l1 = trim_end(line1).as_bytes();
         let l2 = trim_end(line2).as_bytes();
         if !l1.is_ascii() || !l2.is_ascii() {
@@ -114,7 +123,14 @@ impl Tle {
         let argp_deg = float(&l2[34..42])?;
         let mean_anomaly_deg = float(&l2[43..51])?;
         let mean_motion = float(&l2[52..63])?;
-        let rev_number = if l2.len() >= 68 { int(&l2[63..68]).ok().and_then(|v| u32::try_from(v).ok()).unwrap_or(0) } else { 0 };
+        let rev_number = if l2.len() >= 68 {
+            int(&l2[63..68])
+                .ok()
+                .and_then(|v| u32::try_from(v).ok())
+                .unwrap_or(0)
+        } else {
+            0
+        };
 
         // Two-digit years: 57..99 are 1957..1999, 00..56 are 2000..2056.
         if !(0..=99).contains(&yy) {
@@ -189,7 +205,9 @@ fn digit(c: u8) -> Result<u8, TleError> {
 }
 
 fn text(f: &[u8]) -> Result<&str, TleError> {
-    core::str::from_utf8(f).map(str::trim).map_err(|_| TleError::NotAscii)
+    core::str::from_utf8(f)
+        .map(str::trim)
+        .map_err(|_| TleError::NotAscii)
 }
 
 fn int(f: &[u8]) -> Result<i64, TleError> {
@@ -206,7 +224,10 @@ fn float(f: &[u8]) -> Result<f64, TleError> {
         return Err(TleError::BadField);
     }
     // Only plain decimal forms ("-.00000084", "15.5", "+.1") are TLE fields.
-    if !t.bytes().all(|c| c.is_ascii_digit() || c == b'.' || c == b'-' || c == b'+') {
+    if !t
+        .bytes()
+        .all(|c| c.is_ascii_digit() || c == b'.' || c == b'-' || c == b'+')
+    {
         return Err(TleError::BadField);
     }
     t.parse::<f64>().map_err(|_| TleError::BadField)
@@ -271,7 +292,10 @@ fn implied(f: &[u8]) -> Result<f64, TleError> {
     if !mant.iter().all(u8::is_ascii_digit) {
         return Err(TleError::BadField);
     }
-    let m: f64 = text(mant)?.parse::<u32>().map_err(|_| TleError::BadField)?.into();
+    let m: f64 = text(mant)?
+        .parse::<u32>()
+        .map_err(|_| TleError::BadField)?
+        .into();
     let scale = libm::pow(10.0, mant.len() as f64);
     Ok(sign * m / scale * libm::pow(10.0, f64::from(e)))
 }
@@ -310,7 +334,12 @@ pub struct CardFile<'a> {
 
 impl<'a> CardFile<'a> {
     pub fn new(text: &'a str) -> Self {
-        CardFile { lines: text.lines(), line_no: 0, check_sum: true, pending: None }
+        CardFile {
+            lines: text.lines(),
+            line_no: 0,
+            check_sum: true,
+            pending: None,
+        }
     }
 
     /// Accept sets whose checksums do not match (test data only).
@@ -345,27 +374,44 @@ impl<'a> Iterator for CardFile<'a> {
         let mut start = self.line_no;
         if !first.starts_with("1 ") {
             if first.starts_with("2 ") {
-                return Some(Entry::Err { line: start, error: TleError::LineNumber });
+                return Some(Entry::Err {
+                    line: start,
+                    error: TleError::LineNumber,
+                });
             }
             title = Some(first);
             first = match self.next_line() {
                 Some(l) => l,
-                None => return Some(Entry::Err { line: start, error: TleError::LineNumber }),
+                None => {
+                    return Some(Entry::Err {
+                        line: start,
+                        error: TleError::LineNumber,
+                    })
+                }
             };
             start = self.line_no;
             if !first.starts_with("1 ") {
                 // Perhaps a name line: let it start the next entry.
                 self.pending = Some((first, self.line_no));
-                return Some(Entry::Err { line: start, error: TleError::LineNumber });
+                return Some(Entry::Err {
+                    line: start,
+                    error: TleError::LineNumber,
+                });
             }
         }
         let Some(second) = self.next_line() else {
-            return Some(Entry::Err { line: start, error: TleError::LineNumber });
+            return Some(Entry::Err {
+                line: start,
+                error: TleError::LineNumber,
+            });
         };
         if !second.starts_with("2 ") {
             // A broken entry: do not let it swallow the next one's lines.
             self.pending = Some((second, self.line_no));
-            return Some(Entry::Err { line: start, error: TleError::LineNumber });
+            return Some(Entry::Err {
+                line: start,
+                error: TleError::LineNumber,
+            });
         }
         // Lines in the test sets carry extra columns after 69 (times):
         // TLE fields stop at 69, so cut there.
@@ -377,9 +423,11 @@ impl<'a> Iterator for CardFile<'a> {
                 s
             }
         };
-        Some(match Tle::parse_opts(title, cut(first), cut(second), self.check_sum) {
-            Ok(t) => Entry::Ok(t),
-            Err(error) => Entry::Err { line: start, error },
-        })
+        Some(
+            match Tle::parse_opts(title, cut(first), cut(second), self.check_sum) {
+                Ok(t) => Entry::Ok(t),
+                Err(error) => Entry::Err { line: start, error },
+            },
+        )
     }
 }

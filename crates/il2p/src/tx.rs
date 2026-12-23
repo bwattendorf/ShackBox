@@ -94,7 +94,10 @@ impl Blocks {
 
 /// Bytes `encode` would write for a payload of `payload` bytes.
 pub fn packet_len(payload: usize, crc: bool) -> usize {
-    3 + HEADER_LEN + HEADER_PARITY + Blocks::for_payload(payload).air_bytes() + if crc { 4 } else { 0 }
+    3 + HEADER_LEN
+        + HEADER_PARITY
+        + Blocks::for_payload(payload).air_bytes()
+        + if crc { 4 } else { 0 }
 }
 
 /// Encode `frame` (an AX.25 frame without FCS) into `out`: sync word,

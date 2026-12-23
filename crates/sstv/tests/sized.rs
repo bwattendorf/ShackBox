@@ -1,7 +1,9 @@
 //! The smaller decoder (`SmallDecoder`, for a caller short of RAM) against
 //! the full one: which modes fit each, and that for every mode that fits,
 //! clean or under noise, both give exactly the same events.
-use sstv::{Decoder, Encoder, Event, Image, Mode, SizedDecoder, SmallDecoder, ALL_MODES, ALL_MODES_MASK};
+use sstv::{
+    Decoder, Encoder, Event, Image, Mode, SizedDecoder, SmallDecoder, ALL_MODES, ALL_MODES_MASK,
+};
 
 struct Ramp(usize);
 impl Image for Ramp {
@@ -27,7 +29,10 @@ fn encode(mode: Mode) -> Vec<i16> {
 }
 
 /// What a decoder reports, in order: (kind, mode or line, line bytes).
-fn events<const B: usize, const W: usize>(d: &mut SizedDecoder<B, W>, x: &[i16]) -> Vec<(u8, u16, Vec<u8>)> {
+fn events<const B: usize, const W: usize>(
+    d: &mut SizedDecoder<B, W>,
+    x: &[i16],
+) -> Vec<(u8, u16, Vec<u8>)> {
     let mut v = Vec::new();
     // Uneven pieces, as audio arrives.
     for c in x.chunks(733) {
@@ -70,7 +75,10 @@ fn the_full_decoder_fits_every_mode_and_the_small_one_the_shorter_320_wide_ones(
         Mode::S4,
         Mode::PD50,
     ];
-    assert_eq!(SmallDecoder::fitting(), small.iter().fold(0, |a, m| a | bit(*m)));
+    assert_eq!(
+        SmallDecoder::fitting(),
+        small.iter().fold(0, |a, m| a | bit(*m))
+    );
     for m in ALL_MODES {
         assert!(Decoder::fits(m), "{}", m.name());
         assert_eq!(SmallDecoder::fits(m), small.contains(&m), "{}", m.name());
@@ -89,7 +97,10 @@ fn the_full_decoder_fits_every_mode_and_the_small_one_the_shorter_320_wide_ones(
 
 #[test]
 fn the_smaller_decoder_is_less_than_half_the_size() {
-    let (full, small) = (core::mem::size_of::<Decoder>(), core::mem::size_of::<SmallDecoder>());
+    let (full, small) = (
+        core::mem::size_of::<Decoder>(),
+        core::mem::size_of::<SmallDecoder>(),
+    );
     assert!(small * 2 < full, "{small} against {full}");
 }
 
@@ -101,7 +112,9 @@ fn every_mode_that_fits_decodes_the_same_in_both() {
         let noisy: Vec<i16> = clean
             .iter()
             .map(|&s| {
-                rng = rng.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                rng = rng
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 let n = ((rng >> 33) % 2000) as i32 - 1000;
                 (i32::from(s) / 2 + n).clamp(-32768, 32767) as i16
             })
@@ -109,7 +122,12 @@ fn every_mode_that_fits_decodes_the_same_in_both() {
         for x in [&clean, &noisy] {
             let a = events(&mut Decoder::new(), x);
             let b = events(&mut SmallDecoder::new(), x);
-            assert_eq!(a.first().map(|e| (e.0, e.1)), Some((0, u16::from(mode.code()))), "{}", mode.name());
+            assert_eq!(
+                a.first().map(|e| (e.0, e.1)),
+                Some((0, u16::from(mode.code()))),
+                "{}",
+                mode.name()
+            );
             assert_eq!(lines(&a), mode.height(), "{}", mode.name());
             assert!(a == b, "{}: the two decoders differ", mode.name());
         }
@@ -122,12 +140,22 @@ fn a_mode_that_does_not_fit_starts_nothing() {
         let x = encode(mode);
         let mut full = Decoder::new();
         full.set_modes(ALL_MODES_MASK);
-        assert_eq!(lines(&events(&mut full, &x)), mode.height(), "{}", mode.name());
+        assert_eq!(
+            lines(&events(&mut full, &x)),
+            mode.height(),
+            "{}",
+            mode.name()
+        );
         let mut small = SmallDecoder::new();
         small.set_modes(ALL_MODES_MASK);
         assert!(events(&mut small, &x).is_empty(), "{}", mode.name());
         // A Martin picture right after is still read.
-        assert_eq!(lines(&events(&mut small, &encode(Mode::M1))), 256, "after {}", mode.name());
+        assert_eq!(
+            lines(&events(&mut small, &encode(Mode::M1))),
+            256,
+            "after {}",
+            mode.name()
+        );
     }
 }
 
@@ -139,7 +167,13 @@ fn a_decoder_made_in_place_decodes_as_one_from_new() {
     let want = events(&mut Decoder::new(), &x);
     let mut slot = Box::new(core::mem::MaybeUninit::<Decoder>::uninit());
     // SAFETY: bytes written over the whole slot, any value.
-    unsafe { core::ptr::write_bytes(slot.as_mut_ptr().cast::<u8>(), 0xa5, core::mem::size_of::<Decoder>()) };
+    unsafe {
+        core::ptr::write_bytes(
+            slot.as_mut_ptr().cast::<u8>(),
+            0xa5,
+            core::mem::size_of::<Decoder>(),
+        )
+    };
     let got = std::thread::Builder::new()
         .stack_size(16 * 1024)
         .spawn(move || {
@@ -154,7 +188,13 @@ fn a_decoder_made_in_place_decodes_as_one_from_new() {
     assert!(!got);
     let mut slot = Box::new(core::mem::MaybeUninit::<Decoder>::uninit());
     // SAFETY: as above.
-    unsafe { core::ptr::write_bytes(slot.as_mut_ptr().cast::<u8>(), 0x5a, core::mem::size_of::<Decoder>()) };
+    unsafe {
+        core::ptr::write_bytes(
+            slot.as_mut_ptr().cast::<u8>(),
+            0x5a,
+            core::mem::size_of::<Decoder>(),
+        )
+    };
     let d = Decoder::init_in(&mut slot);
     assert_eq!(events(d, &x), want);
     assert_eq!(lines(&want), Mode::PD90.height());

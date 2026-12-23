@@ -1,5 +1,5 @@
-use crate::prelude::*;
 use crate::ax25::{CALL_ALPHABET, Call};
+use crate::prelude::*;
 use xara_phy::crc::crc16_genibus;
 use xara_phy::hf::level::{Bandwidth, Record};
 
@@ -66,13 +66,18 @@ pub fn frame(call: &str, bw: Bandwidth) -> Option<Vec<u8>> {
 pub fn parse(frame: &[u8]) -> Option<Cq> {
     let p: [u8; 8] = [&[0, 0], frame.get(..PAYLOAD)?].concat().try_into().ok()?;
     let v = u64::from_be_bytes(p);
-    let call: String =
-        (0..7).filter_map(|k| CALL_ALPHABET.get(((v >> (42 - 6 * k)) & 63) as usize)).map(|&c| c as char).collect();
+    let call: String = (0..7)
+        .filter_map(|k| CALL_ALPHABET.get(((v >> (42 - 6 * k)) & 63) as usize))
+        .map(|&c| c as char)
+        .collect();
     let mut call = call.trim_end().to_string();
     let x = v & 63;
     if x & 15 != 0 {
         call += &format!("-{}", x & 15);
     }
-    let bw = Bandwidth::ALL.into_iter().find(|&b| bw_code(b) == x >> 4).map_or(Bw::Unknown, Bw::Known);
+    let bw = Bandwidth::ALL
+        .into_iter()
+        .find(|&b| bw_code(b) == x >> 4)
+        .map_or(Bw::Unknown, Bw::Known);
     Some(Cq { call, bw: Some(bw) })
 }

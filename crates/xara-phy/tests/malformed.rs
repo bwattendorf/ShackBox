@@ -21,14 +21,21 @@ fn short_frames_need_room_for_a_terminator() {
             for vias in [false, true] {
                 let got = parse_data(record, &f, vias);
                 match payload_len(record, f.len(), vias) {
-                    Some(p) if p > 0 => assert_eq!(got.map(|d| d.data.len()), Some(p - 1), "{len} {record} {vias}"),
+                    Some(p) if p > 0 => assert_eq!(
+                        got.map(|d| d.data.len()),
+                        Some(p - 1),
+                        "{len} {record} {vias}"
+                    ),
                     _ => assert_eq!(got, None, "{len} {record} {vias}"),
                 }
                 assert_eq!(parse_data(record, &f[..f.len().min(2)], vias), None);
             }
         }
     }
-    assert_eq!(parse_data(Record::Start, &sealed(&[0x14, 0, 0]), true), None);
+    assert_eq!(
+        parse_data(Record::Start, &sealed(&[0x14, 0, 0]), true),
+        None
+    );
     assert_eq!(payload_len(Record::Start, 2, true), None);
     assert_eq!(payload_capacity(2, true), 0);
 }
@@ -36,7 +43,10 @@ fn short_frames_need_room_for_a_terminator() {
 #[test]
 fn short_call_field_does_not_unpack() {
     assert_eq!(unpack_call(&[0x39, 0xb0]), None);
-    assert_eq!(unpack_call(&[0x39, 0xb0, 0xc1, 0x30, 0xc0, 0x00]).as_deref(), Some("N0CALL"));
+    assert_eq!(
+        unpack_call(&[0x39, 0xb0, 0xc1, 0x30, 0xc0, 0x00]).as_deref(),
+        Some("N0CALL")
+    );
 }
 
 #[test]
@@ -52,7 +62,12 @@ fn empty_transmission_is_silent_or_lead_in_only() {
             }
             let frame = vec![0; l.frame_bytes() as usize];
             let one = m.transmission(record, &[&frame], &mut |_| 0);
-            assert!(!x.is_empty() && x.len() * 10 < one.len(), "{bw:?} {record}: {} vs {}", x.len(), one.len());
+            assert!(
+                !x.is_empty() && x.len() * 10 < one.len(),
+                "{bw:?} {record}: {} vs {}",
+                x.len(),
+                one.len()
+            );
             assert!(x.iter().all(|v| v.is_finite()));
         }
     }

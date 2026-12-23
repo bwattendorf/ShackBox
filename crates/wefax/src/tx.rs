@@ -3,7 +3,9 @@
 //! held for its share of the line. Or, for Open705's FM-modulated digital
 //! path, the same tones as the transmitter's frequency (`next_freq_q15`).
 
-use crate::{ioc_width, start_tone, Picture, CENTRE_HZ, LPM_MAX, LPM_MIN, MAX_WIDTH, SHIFT_HZ, STOP_HZ};
+use crate::{
+    ioc_width, start_tone, Picture, CENTRE_HZ, LPM_MAX, LPM_MIN, MAX_WIDTH, SHIFT_HZ, STOP_HZ,
+};
 
 /// What to send.
 #[derive(Clone, Copy, Debug)]
@@ -163,7 +165,13 @@ impl Encoder {
         let ph_end = c.start_s + f64::from(c.phasing()) * line_s;
         let img_end = ph_end + f64::from(c.lines) * line_s;
         let stop_end = img_end + c.stop_s;
-        let square = |f: f64| if libm::fmod(t * f, 1.0) < 0.5 { 255.0 } else { 0.0 };
+        let square = |f: f64| {
+            if libm::fmod(t * f, 1.0) < 0.5 {
+                255.0
+            } else {
+                0.0
+            }
+        };
         if t < c.start_s {
             square(f64::from(self.tone))
         } else if t < ph_end {

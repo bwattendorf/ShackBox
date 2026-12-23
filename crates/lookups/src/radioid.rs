@@ -71,7 +71,10 @@ fn join_name(first: &str, last: &str) -> Text<40> {
 fn user_from_json(obj: &[u8]) -> Option<DmrUser> {
     let get = |k: &[u8]| Members::get(obj, k);
     let call: Text<16> = jtext::text(get(b"callsign"));
-    let mut u = CallRecord { call: call_sign(call.as_str())?, ..CallRecord::default() };
+    let mut u = CallRecord {
+        call: call_sign(call.as_str())?,
+        ..CallRecord::default()
+    };
     u.dmr_id = jtext::unsigned(get(b"id")).or_else(|| jtext::unsigned(get(b"radio_id")))?;
     if !(ID_MIN..=ID_MAX).contains(&u.dmr_id) {
         return None;
@@ -94,7 +97,11 @@ fn user_from_json(obj: &[u8]) -> Option<DmrUser> {
 pub fn parse_users(body: &[u8], out: &mut [DmrUser]) -> Result<usize, Fail> {
     let count = jtext::unsigned(Members::get(body, b"count")).ok_or(Fail::Malformed)?;
     let Some(Val::Arr(results)) = Members::get(body, b"results") else {
-        return if count == 0 { Err(Fail::NotFound) } else { Err(Fail::Malformed) };
+        return if count == 0 {
+            Err(Fail::NotFound)
+        } else {
+            Err(Fail::Malformed)
+        };
     };
     let mut n = 0;
     let mut walk = Elems::new(results);
@@ -159,7 +166,10 @@ fn fields(line: &[u8]) -> impl Iterator<Item = &[u8]> {
 /// A field's text: outer quotes removed, `""` made `"`, cut to fit.
 fn unquote<const N: usize>(f: &[u8]) -> Text<N> {
     let f = f.trim_ascii();
-    let inner = f.strip_prefix(b"\"").and_then(|x| x.strip_suffix(b"\"")).unwrap_or(f);
+    let inner = f
+        .strip_prefix(b"\"")
+        .and_then(|x| x.strip_suffix(b"\""))
+        .unwrap_or(f);
     let s = core::str::from_utf8(inner).unwrap_or("");
     let mut t = Text::new();
     let mut prev_quote = false;
@@ -180,7 +190,15 @@ fn unquote<const N: usize>(f: &[u8]) -> Text<N> {
 impl CsvColumns {
     /// From the header line; None without RADIO_ID and CALLSIGN columns.
     pub fn from_header(line: &[u8]) -> Option<CsvColumns> {
-        let mut c = CsvColumns { id: usize::MAX, call: usize::MAX, first: None, last: None, city: None, state: None, country: None };
+        let mut c = CsvColumns {
+            id: usize::MAX,
+            call: usize::MAX,
+            first: None,
+            last: None,
+            city: None,
+            state: None,
+            country: None,
+        };
         for (i, f) in fields(line).enumerate() {
             let name: Text<24> = unquote(f);
             let is = |k: &str| name.as_str().eq_ignore_ascii_case(k);
@@ -209,7 +227,8 @@ impl CsvColumns {
         for (slot, f) in cols.iter_mut().zip(fields(line)) {
             *slot = f;
         }
-        let at = |i: Option<usize>| -> &[u8] { i.and_then(|i| cols.get(i)).copied().unwrap_or(&[]) };
+        let at =
+            |i: Option<usize>| -> &[u8] { i.and_then(|i| cols.get(i)).copied().unwrap_or(&[]) };
         let id_t: Text<12> = unquote(at(Some(self.id)));
         let call_t: Text<16> = unquote(at(Some(self.call)));
         let id = crate::record::small_number::<u32>(id_t.as_bytes())?;
@@ -262,11 +281,29 @@ mod tests {
         assert_eq!(out[1].name.as_str(), "Pat");
         let mut one = [DmrUser::default(); 1];
         assert_eq!(parse_users(TWO, &mut one), Ok(1));
-        assert_eq!(parse_users(br#"{"count":0,"results":[]}"#, &mut out), Err(Fail::NotFound));
-        assert_eq!(parse_users(br#"{"count":0}"#, &mut out), Err(Fail::NotFound));
-        assert_eq!(parse_users(br#"{"results":[]}"#, &mut out), Err(Fail::Malformed));
-        assert_eq!(parse_users(br#"{"count":1,"results":[{"callsign":"bad call","id":5}]}"#, &mut out), Err(Fail::NotFound));
-        assert_eq!(parse_users(b"<html>checking your browser</html>", &mut out), Err(Fail::Malformed));
+        assert_eq!(
+            parse_users(br#"{"count":0,"results":[]}"#, &mut out),
+            Err(Fail::NotFound)
+        );
+        assert_eq!(
+            parse_users(br#"{"count":0}"#, &mut out),
+            Err(Fail::NotFound)
+        );
+        assert_eq!(
+            parse_users(br#"{"results":[]}"#, &mut out),
+            Err(Fail::Malformed)
+        );
+        assert_eq!(
+            parse_users(
+                br#"{"count":1,"results":[{"callsign":"bad call","id":5}]}"#,
+                &mut out
+            ),
+            Err(Fail::NotFound)
+        );
+        assert_eq!(
+            parse_users(b"<html>checking your browser</html>", &mut out),
+            Err(Fail::Malformed)
+        );
         for n in 0..TWO.len() {
             let _ = parse_users(&TWO[..n], &mut out);
         }
@@ -274,18 +311,33 @@ mod tests {
 
     #[test]
     fn csv_by_column_name() {
-        let c = CsvColumns::from_header(b"RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY\r").expect("header");
-        let u = c.row(b"3100001,K1ABC,Pat,Example,Testville,Connecticut,United States\r").expect("row");
-        assert_eq!((u.dmr_id, u.call.as_str(), u.name.as_str()), (3_100_001, "K1ABC", "Pat Example"));
-        assert_eq!((u.qth.as_str(), u.state.as_str(), u.country.as_str()), ("Testville", "Connecticut", "United States"));
-        let u = c.row(b"3100002,n0call,\"Sam, Jr\",\"\"\"Q\"\" Sample\",,,").expect("quoted");
+        let c =
+            CsvColumns::from_header(b"RADIO_ID,CALLSIGN,FIRST_NAME,LAST_NAME,CITY,STATE,COUNTRY\r")
+                .expect("header");
+        let u = c
+            .row(b"3100001,K1ABC,Pat,Example,Testville,Connecticut,United States\r")
+            .expect("row");
+        assert_eq!(
+            (u.dmr_id, u.call.as_str(), u.name.as_str()),
+            (3_100_001, "K1ABC", "Pat Example")
+        );
+        assert_eq!(
+            (u.qth.as_str(), u.state.as_str(), u.country.as_str()),
+            ("Testville", "Connecticut", "United States")
+        );
+        let u = c
+            .row(b"3100002,n0call,\"Sam, Jr\",\"\"\"Q\"\" Sample\",,,")
+            .expect("quoted");
         assert_eq!(u.call.as_str(), "N0CALL");
         assert_eq!(u.name.as_str(), "Sam, Jr \"Q\" Sample");
         assert!(u.qth.is_empty());
 
         let r = CsvColumns::from_header(b"callsign,country,radio_id").expect("reordered");
         let u = r.row(b"K1ABC,United States,3100003").expect("row");
-        assert_eq!((u.dmr_id, u.country.as_str(), u.name.as_str()), (3_100_003, "United States", ""));
+        assert_eq!(
+            (u.dmr_id, u.country.as_str(), u.name.as_str()),
+            (3_100_003, "United States", "")
+        );
 
         assert!(CsvColumns::from_header(b"CALLSIGN,NAME").is_none());
         assert!(c.row(b"").is_none());

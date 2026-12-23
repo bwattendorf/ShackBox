@@ -163,7 +163,10 @@ mod tests {
             assert_eq!(m.index(), i);
             assert_eq!(Mode::from_index(i), Some(*m));
             assert_eq!(Mode::from_name(m.name().as_bytes()), Some(*m));
-            assert_eq!(Mode::from_name(m.name().to_ascii_lowercase().as_bytes()), Some(*m));
+            assert_eq!(
+                Mode::from_name(m.name().to_ascii_lowercase().as_bytes()),
+                Some(*m)
+            );
         }
         assert_eq!(Mode::from_name(b"psk125"), Some(Mode::Psk));
         assert_eq!(Mode::from_name(b"FT8"), None);

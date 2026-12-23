@@ -130,14 +130,29 @@ fn every_frame_type_encodes_as_ardopcf_does() {
     }
     let me = StationId::parse(b"N0CALL").unwrap();
     let them = StationId::parse(b"N1CALL-3").unwrap();
-    let bws = [Bandwidth::B200, Bandwidth::B500, Bandwidth::B1000, Bandwidth::B2000];
+    let bws = [
+        Bandwidth::B200,
+        Bandwidth::B500,
+        Bandwidth::B1000,
+        Bandwidth::B2000,
+    ];
     for i in 0..8 {
-        e.con_req(BandwidthSetting { bandwidth: bws[i % 4], forced: i < 4 }, &me, &them);
+        e.con_req(
+            BandwidthSetting {
+                bandwidth: bws[i % 4],
+                forced: i < 4,
+            },
+            &me,
+            &them,
+        );
         ours.push(line(&format!("conreq {i}"), &e));
     }
     e.ping(&me, &them);
     ours.push(line("ping", &e));
-    e.id(&StationId::parse(b"N0CALL-7").unwrap(), &Grid::parse(b"FN42hl").unwrap());
+    e.id(
+        &StationId::parse(b"N0CALL-7").unwrap(),
+        &Grid::parse(b"FN42hl").unwrap(),
+    );
     ours.push(line("id", &e));
     for (i, bw) in bws.iter().enumerate() {
         e.con_ack(*bw, 250, 0x5A);

@@ -45,11 +45,23 @@ fn spotter_with_node_suffix() {
 #[test]
 fn mode_from_comment_words() {
     assert_eq!(spot("DX de K1ABC: 7030.0 W1XYZ RTTY").mode, ModeClass::Rtty);
-    assert_eq!(spot("DX de K1ABC: 14230.0 W1XYZ SSTV").mode, ModeClass::Digi);
-    assert_eq!(spot("DX de K1ABC: 14070.0 W1XYZ PSK31").mode, ModeClass::Psk);
-    assert_eq!(spot("DX de K1ABC: 7200.0 W1XYZ LSB 59").mode, ModeClass::Phone);
+    assert_eq!(
+        spot("DX de K1ABC: 14230.0 W1XYZ SSTV").mode,
+        ModeClass::Digi
+    );
+    assert_eq!(
+        spot("DX de K1ABC: 14070.0 W1XYZ PSK31").mode,
+        ModeClass::Psk
+    );
+    assert_eq!(
+        spot("DX de K1ABC: 7200.0 W1XYZ LSB 59").mode,
+        ModeClass::Phone
+    );
     assert_eq!(spot("DX de K1ABC: 7025.0 W1XYZ cw").mode, ModeClass::Cw);
-    assert_eq!(spot("DX de K1ABC: 7025.0 W1XYZ loud").mode, ModeClass::Unknown);
+    assert_eq!(
+        spot("DX de K1ABC: 7025.0 W1XYZ loud").mode,
+        ModeClass::Unknown
+    );
 }
 
 #[test]
@@ -119,13 +131,17 @@ fn login_prompts_and_chatter_ignored() {
         "DX de",
         "DX de K1ABC",
         "DX de K1ABC without a colon 14074 W1XYZ",
-        "DX de : 14074.0 W1XYZ",            // empty spotter
-        "DX de K1ABC: notanumber W1XYZ",     // bad freq
-        "DX de K1ABC: 14074.0",              // no dx call
+        "DX de : 14074.0 W1XYZ",         // empty spotter
+        "DX de K1ABC: notanumber W1XYZ", // bad freq
+        "DX de K1ABC: 14074.0",          // no dx call
         "WWV de",
         "To ALL de K1ABC no colon here",
     ] {
-        assert_eq!(parse_line(s.as_bytes()), Line::Ignore, "should ignore {s:?}");
+        assert_eq!(
+            parse_line(s.as_bytes()),
+            Line::Ignore,
+            "should ignore {s:?}"
+        );
     }
 }
 

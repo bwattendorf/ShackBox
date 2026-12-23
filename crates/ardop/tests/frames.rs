@@ -27,7 +27,12 @@ fn every_code_in_the_spec_table_has_parameters() {
     for &(t, car, dl, rl) in table {
         for tt in [t, t + 1] {
             let i = frames::info(tt).unwrap();
-            assert_eq!((i.carriers, i.data_len, i.rs_len), (car, dl, rl), "{:#x}", tt);
+            assert_eq!(
+                (i.carriers, i.data_len, i.rs_len),
+                (car, dl, rl),
+                "{:#x}",
+                tt
+            );
             assert!(frames::is_data(tt));
             assert_eq!(frames::is_odd(tt), tt == t + 1);
             assert!(frames::name(tt).ends_with(if tt == t { ".E" } else { ".O" }));
@@ -54,7 +59,11 @@ fn header_parity_and_session_xor() {
     let x = 0x50 ^ 0x3C; // 0x6C = 01 10 11 00
     assert_eq!(&s[5..9], &[1, 2, 3, 0]);
     assert_eq!(s[4], frames::type_parity(0x50));
-    assert_eq!(s[9], frames::type_parity(0x50), "second parity is of the plain type");
+    assert_eq!(
+        s[9],
+        frames::type_parity(0x50),
+        "second parity is of the plain type"
+    );
     assert_eq!(x, 0x6C);
     // Different frame types differ in at least two of the ten symbols for
     // the same session (the code's minimum distance).
@@ -62,7 +71,10 @@ fn header_parity_and_session_xor() {
     for &a in &all {
         for &b in &all {
             if a < b {
-                let (ha, hb) = (frames::header_symbols(a, 0xFF), frames::header_symbols(b, 0xFF));
+                let (ha, hb) = (
+                    frames::header_symbols(a, 0xFF),
+                    frames::header_symbols(b, 0xFF),
+                );
                 let d = ha.iter().zip(hb.iter()).filter(|(x, y)| x != y).count();
                 assert!(d >= 2, "{a:#x} {b:#x}");
             }
@@ -132,7 +144,10 @@ fn bandwidth_negotiation_follows_the_rules() {
     // Round trip of the ConReq code.
     for bw in [B200, B500, B1000, B2000] {
         for f in [false, true] {
-            assert_eq!(BandwidthSetting::from_con_req(s(bw, f).con_req()), Some(s(bw, f)));
+            assert_eq!(
+                BandwidthSetting::from_con_req(s(bw, f).con_req()),
+                Some(s(bw, f))
+            );
         }
         assert_eq!(Bandwidth::from_con_ack(bw.con_ack()), Some(bw));
     }
@@ -153,7 +168,12 @@ fn bandwidth_negotiation_follows_the_rules() {
 
 #[test]
 fn arq_mode_lists_are_data_frames_most_robust_first() {
-    for bw in [Bandwidth::B200, Bandwidth::B500, Bandwidth::B1000, Bandwidth::B2000] {
+    for bw in [
+        Bandwidth::B200,
+        Bandwidth::B500,
+        Bandwidth::B1000,
+        Bandwidth::B2000,
+    ] {
         let m = frames::arq_modes(bw);
         assert_eq!(m.len(), frames::shift_up_thresholds(bw).len());
         for &t in m {

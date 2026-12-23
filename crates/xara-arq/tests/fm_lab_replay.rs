@@ -14,13 +14,25 @@ fn drain(s: &mut fm::Session) -> Vec<fm::Output> {
 
 fn ctrl_codes(out: &[fm::Output]) -> Vec<u32> {
     out.iter()
-        .filter_map(|o| if let fm::Output::Tx(fm::Tx::Ctrl { code, .. }) = o { Some(*code) } else { None })
+        .filter_map(|o| {
+            if let fm::Output::Tx(fm::Tx::Ctrl { code, .. }) = o {
+                Some(*code)
+            } else {
+                None
+            }
+        })
         .collect()
 }
 
 fn delivered(out: &[fm::Output]) -> Vec<u8> {
     out.iter()
-        .filter_map(|o| if let fm::Output::Host(HostEvent::Data(d)) = o { Some(d.clone()) } else { None })
+        .filter_map(|o| {
+            if let fm::Output::Host(HostEvent::Data(d)) = o {
+                Some(d.clone())
+            } else {
+                None
+            }
+        })
         .flatten()
         .collect()
 }
@@ -34,7 +46,14 @@ fn caller() -> fm::Session {
     assert!(s.connect(0, None, "N1CALL", &[]));
     drain(&mut s);
     s.on_tx_done(secs(8.0));
-    s.on_ctrl(secs(9.0), fm::CtrlIn { code: CONNECT_REPLY_NARROW, lead_row: 1, t_end: secs(9.0) });
+    s.on_ctrl(
+        secs(9.0),
+        fm::CtrlIn {
+            code: CONNECT_REPLY_NARROW,
+            lead_row: 1,
+            t_end: secs(9.0),
+        },
+    );
     assert_eq!(ctrl_codes(&drain(&mut s)), [GO_AHEAD]);
     s.on_tx_done(secs(9.9));
     s
@@ -67,14 +86,27 @@ fn replay(run: &str, polls: &[(u64, u32)], acks: &[u32]) -> (Vec<u8>, Vec<Vec<Ve
         let rule = c["rule"].as_str().unwrap_or("");
         let idx = c["idx"].as_u64().unwrap();
         let fr = frames(c);
-        let lens = c["fields"].as_array().unwrap().iter().map(|f| f["data_len"].as_u64().unwrap() as usize);
-        pay.push(fr.iter().zip(lens).map(|(f, n)| f[..n].to_vec()).collect::<Vec<_>>());
+        let lens = c["fields"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| f["data_len"].as_u64().unwrap() as usize);
+        pay.push(
+            fr.iter()
+                .zip(lens)
+                .map(|(f, n)| f[..n].to_vec())
+                .collect::<Vec<_>>(),
+        );
         let lost = |i: usize| match rule {
             "zero@0.6-5.38" => i == 0,
             "zero@5.38-11" => i == 1,
             _ => false,
         };
-        let frames = fr.into_iter().enumerate().map(|(i, bytes)| fm::FrameIn { ok: !lost(i), bytes, snr_db: 40.0 });
+        let frames = fr.into_iter().enumerate().map(|(i, bytes)| fm::FrameIn {
+            ok: !lost(i),
+            bytes,
+            snr_db: 40.0,
+        });
         let d = fm::DataIn {
             record: Record::from_index(c["record"].as_u64().unwrap() as usize).unwrap(),
             frames: frames.collect(),
@@ -89,7 +121,14 @@ fn replay(run: &str, polls: &[(u64, u32)], acks: &[u32]) -> (Vec<u8>, Vec<Vec<Ve
         s.on_tx_done(t_end + SECOND / 4);
         for &(_, code) in polls.iter().filter(|p| p.0 == idx) {
             let t = t_end + 2 * SECOND;
-            s.on_ctrl(t, fm::CtrlIn { code, lead_row: 1, t_end: t });
+            s.on_ctrl(
+                t,
+                fm::CtrlIn {
+                    code,
+                    lead_row: 1,
+                    t_end: t,
+                },
+            );
             codes.extend(ctrl_codes(&drain(&mut s)));
             s.on_tx_done(t + SECOND / 4);
         }
@@ -101,8 +140,17 @@ fn replay(run: &str, polls: &[(u64, u32)], acks: &[u32]) -> (Vec<u8>, Vec<Vec<Ve
 #[test]
 fn f13_frame_1_resend_reassembles_like_vara() {
     let (got, p) = replay("f13_mute_f1", &[], &[7, 1, 1, 10, 1, 4]);
-    let want =
-        [&p[0][0][..], &p[1][0], &p[2][0], &p[4][0], &p[5][0], &p[5][1][..37], &p[3][1], &p[5][1][37..]].concat();
+    let want = [
+        &p[0][0][..],
+        &p[1][0],
+        &p[2][0],
+        &p[4][0],
+        &p[5][0],
+        &p[5][1][..37],
+        &p[3][1],
+        &p[5][1][37..],
+    ]
+    .concat();
     assert_eq!(want.len(), 3000);
     assert!(got == want);
 }
@@ -110,7 +158,16 @@ fn f13_frame_1_resend_reassembles_like_vara() {
 #[test]
 fn f05_frame_2_resend_reassembles_like_vara() {
     let (got, p) = replay("f05_mute_f2", &[], &[7, 1, 1, 11, 1, 1, 4]);
-    let want = [&p[0][0][..], &p[1][0], &p[2][0], &p[3][0], &p[4][0], &p[5][0], &p[6][0]].concat();
+    let want = [
+        &p[0][0][..],
+        &p[1][0],
+        &p[2][0],
+        &p[3][0],
+        &p[4][0],
+        &p[5][0],
+        &p[6][0],
+    ]
+    .concat();
     assert_eq!(want.len(), 3000);
     assert!(got == want);
 }
@@ -118,7 +175,15 @@ fn f05_frame_2_resend_reassembles_like_vara() {
 #[test]
 fn f04_lost_ack_is_repeated_not_redelivered() {
     let (got, p) = replay("f04_mute_ack", &[(3, 13)], &[7, 1, 1, 1, 6, 4]);
-    let want = [&p[0][0][..], &p[1][0], &p[2][0], &p[3][0], &p[3][1], &p[4][0]].concat();
+    let want = [
+        &p[0][0][..],
+        &p[1][0],
+        &p[2][0],
+        &p[3][0],
+        &p[3][1],
+        &p[4][0],
+    ]
+    .concat();
     assert_eq!(want.len(), 3000);
     assert!(got == want);
 }
@@ -126,7 +191,18 @@ fn f04_lost_ack_is_repeated_not_redelivered() {
 #[test]
 fn f03_lost_data_is_resent_once() {
     let (got, p) = replay("f03_mute_data", &[(4, 12)], &[7, 1, 2, 1, 1, 1, 1, 4]);
-    let want = [&p[0][0][..], &p[1][0], &p[3][0], &p[4][0], &p[5][0], &p[5][1], &p[6][0], &p[6][1], &p[7][0]].concat();
+    let want = [
+        &p[0][0][..],
+        &p[1][0],
+        &p[3][0],
+        &p[4][0],
+        &p[5][0],
+        &p[5][1],
+        &p[6][0],
+        &p[6][1],
+        &p[7][0],
+    ]
+    .concat();
     assert_eq!(want.len(), 3000);
     assert!(got == want);
 }

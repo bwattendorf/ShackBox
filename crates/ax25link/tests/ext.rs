@@ -50,11 +50,20 @@ fn drain(l: &mut Link) -> Vec<u8> {
 }
 
 fn ext() -> Config {
-    Config { extended: true, paclen: 16, window: 7, ..Config::DEFAULT }
+    Config {
+        extended: true,
+        paclen: 16,
+        window: 7,
+        ..Config::DEFAULT
+    }
 }
 
 fn plain() -> Config {
-    Config { paclen: 16, window: 7, ..Config::DEFAULT }
+    Config {
+        paclen: 16,
+        window: 7,
+        ..Config::DEFAULT
+    }
 }
 
 fn pair(ca: Config, cb: Config) -> (Link, Link) {
@@ -123,14 +132,21 @@ fn the_first_frame_is_sabme_and_extended_frames_carry_two_control_bytes() {
     let mut buf = [0u8; 400];
     assert!(a.connect(call("N0CALL"), &[]));
     let n = a.poll_tx(&mut buf).unwrap();
-    assert_eq!(Frame::decode(&buf[..n]).unwrap().control, 0x7F, "SABME with P");
+    assert_eq!(
+        Frame::decode(&buf[..n]).unwrap().control,
+        0x7F,
+        "SABME with P"
+    );
     b.rx_frame(&buf[..n]);
     run(&mut a, &mut b, 500, 0, &mut rng);
     assert!(a.is_extended());
     a.send(b"HELLO");
     let n = a.poll_tx(&mut buf).unwrap();
     // 14 address bytes, control 1 (N(S)=0), control 2 (N(R)=0, P=0), PID F0, data.
-    assert_eq!(&buf[14..n], &[0x00, 0x00, 0xF0, b'H', b'E', b'L', b'L', b'O']);
+    assert_eq!(
+        &buf[14..n],
+        &[0x00, 0x00, 0xF0, b'H', b'E', b'L', b'L', b'O']
+    );
     b.rx_frame(&buf[..n]);
     assert_eq!(drain(&mut b), b"HELLO");
     // b acknowledges with an RR: control 1 = 0x01, control 2 = N(R)=1 << 1.
@@ -147,11 +163,23 @@ fn a_2_0_station_that_answers_sabme_with_frmr_is_called_again_with_sabm() {
     assert_eq!(Frame::decode(&buf[..n]).unwrap().control & !0x10, 0x6F);
     // FRMR from N0CALL to us.
     let (dst, src) = (call("W1BAW-1"), call("N0CALL"));
-    let fr = Fields { dst: &dst, src: &src, digis: &[], cr: CmdResp::Response, control: 0x87 | 0x10, pid: None, info: &[0x6F, 0, 1] };
+    let fr = Fields {
+        dst: &dst,
+        src: &src,
+        digis: &[],
+        cr: CmdResp::Response,
+        control: 0x87 | 0x10,
+        pid: None,
+        info: &[0x6F, 0, 1],
+    };
     let m = encode_frame(&fr, &mut buf).unwrap();
     a.rx_frame(&buf[..m]);
     let n = a.poll_tx(&mut buf).unwrap();
-    assert_eq!(Frame::decode(&buf[..n]).unwrap().control & !0x10, 0x2F, "SABM next");
+    assert_eq!(
+        Frame::decode(&buf[..n]).unwrap().control & !0x10,
+        0x2F,
+        "SABM next"
+    );
     assert_eq!(a.state(), State::Connecting);
 }
 
@@ -164,7 +192,15 @@ fn a_bad_n_r_in_modulo_128_is_answered_with_a_five_byte_frmr() {
     // An RR from a with N(R) = 100: nothing is outstanding, so it is invalid.
     let (dst, src) = (call("N0CALL"), call("W1BAW-1"));
     let mut buf = [0u8; 400];
-    let rr = Fields { dst: &dst, src: &src, digis: &[], cr: CmdResp::Command, control: 0x01, pid: None, info: &[100 << 1] };
+    let rr = Fields {
+        dst: &dst,
+        src: &src,
+        digis: &[],
+        cr: CmdResp::Command,
+        control: 0x01,
+        pid: None,
+        info: &[100 << 1],
+    };
     let m = encode_frame(&rr, &mut buf).unwrap();
     b.rx_frame(&buf[..m]);
     let n = b.poll_tx(&mut buf).unwrap();

@@ -1,6 +1,6 @@
-use crate::prelude::*;
 use crate::bits::{Bits, Reader, vb_val};
 use crate::kiss::Command;
+use crate::prelude::*;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -56,16 +56,31 @@ impl<'a> Call<'a> {
     pub fn parse(call: &'a str) -> Option<Self> {
         let (base, ssid) = call.split_once('-').unwrap_or((call, "0"));
         let ssid = ssid.parse::<u8>().ok().filter(|&s| s <= 15)?;
-        ((1..=7).contains(&base.len()) && base.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
-            .then_some(Call { base, ssid })
+        ((1..=7).contains(&base.len())
+            && base
+                .bytes()
+                .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()))
+        .then_some(Call { base, ssid })
     }
 }
 const LONG: &[u8; 53] = b" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!:#$%&'()*+,-./;";
 const ALIASES: [&str; 5] = ["WIDE", "PNW", "MW", "OR", "WA"];
-const DICTIONARY: [&[u8]; 9] = [b"/A=00", b"VARA", b"PinPoint", b"HF ", b"ack", b"APRS", b"ping{", b"Digi", b"Gate"];
+const DICTIONARY: [&[u8]; 9] = [
+    b"/A=00",
+    b"VARA",
+    b"PinPoint",
+    b"HF ",
+    b"ack",
+    b"APRS",
+    b"ping{",
+    b"Digi",
+    b"Gate",
+];
 const SYMBOL_TABLES: &[u8; 8] = b"/\\IRVTDS";
 const SYMBOL_TABLES_CODED: &[u8] = b"/\\IRVDS";
-const WIDE_TOKENS: [&str; 8] = ["WIDE1-1", "WIDE1", "WIDE1-2", "WIDE1-3", "WIDE2", "WIDE2-1", "WIDE2-2", "WIDE2-3"];
+const WIDE_TOKENS: [&str; 8] = [
+    "WIDE1-1", "WIDE1", "WIDE1-2", "WIDE1-3", "WIDE2", "WIDE2-1", "WIDE2-2", "WIDE2-3",
+];
 const PAIRS: [(u8, &str, usize, usize, usize); 5] = [
     (b'!', "WIDE", 4, 6, 2),
     (b':', "PNW", 3, 5, 1),
@@ -82,8 +97,11 @@ const FIXED: [(&str, u8); 7] = [
     ("APU25N", b'.'),
     ("APVARA", b'/'),
 ];
-const NUMBERED: [(u8, &str, u64, u64, usize); 3] =
-    [(b'(', "APIN", 20, 36, 4), (b')', "APWW", 11, 19, 3), (b'*', "APDR", 16, 48, 5)];
+const NUMBERED: [(u8, &str, u64, u64, usize); 3] = [
+    (b'(', "APIN", 20, 36, 4),
+    (b')', "APWW", 11, 19, 3),
+    (b'*', "APDR", 16, 48, 5),
+];
 
 fn call_len(cmd: Command) -> usize {
     if cmd == Command::Ax25Long { 7 } else { 6 }
@@ -124,9 +142,14 @@ pub fn token_encode(call: &str, call_len: usize, out: &mut Bits) -> Result<(), E
         return Ok(());
     }
     for &(s, name, ni, si, w) in &PAIRS[1..] {
-        if [format!("{name}1-1"), format!("{name}1"), format!("{name}2"), format!("{name}2-1")]
-            .iter()
-            .any(|n| n == call)
+        if [
+            format!("{name}1-1"),
+            format!("{name}1"),
+            format!("{name}2"),
+            format!("{name}2-1"),
+        ]
+        .iter()
+        .any(|n| n == call)
         {
             out.push(sym(s), 6);
             out.push(nbit(ni), 1);
@@ -174,7 +197,11 @@ pub fn token_decode(r: &mut Reader, call_len: usize) -> Option<String> {
     if let Some(&(_, name, _, _, w)) = PAIRS.iter().find(|p| p.0 == ch) {
         let n = if r.bit()? { '2' } else { '1' };
         let nn = vb_val(r.text(w)?.as_bytes());
-        return Some(if nn > 0 { format!("{name}{n}-{nn}") } else { format!("{name}{n}") });
+        return Some(if nn > 0 {
+            format!("{name}{n}-{nn}")
+        } else {
+            format!("{name}{n}")
+        });
     }
     if let Some(&(name, _)) = FIXED.iter().find(|f| f.1 == ch) {
         return Some(name.into());
@@ -215,7 +242,9 @@ fn text_encode(data: &[u8], mut i: usize, mode: AprsType, out: &mut Bits) -> Res
             Some(m) => {
                 out.push_bfi(m as u64 + 1, 7);
                 if m == 0 && i + 8 < data.len() && mode.has_position() {
-                    let alt = core::str::from_utf8(&data[i + 5..i + 9]).ok().and_then(|s| s.trim().parse::<u64>().ok());
+                    let alt = core::str::from_utf8(&data[i + 5..i + 9])
+                        .ok()
+                        .and_then(|s| s.trim().parse::<u64>().ok());
                     out.push_bfi(alt.ok_or(Error::Format)?, 14);
                     i += 4;
                 }
@@ -250,7 +279,9 @@ fn text_decode(r: &mut Reader, mode: AprsType) -> Vec<u8> {
 }
 
 fn latlon_encode(data: &[u8], mut p: usize, mode: AprsType, out: &mut Bits) -> Result<(), Error> {
-    let joined = |a: usize, b: usize, c: usize, d: usize| vb_val(&[slice(data, a, b), slice(data, c, d)].concat());
+    let joined = |a: usize, b: usize, c: usize, d: usize| {
+        vb_val(&[slice(data, a, b), slice(data, c, d)].concat())
+    };
     out.push_bfi(joined(p, p + 4, p + 5, p + 7), 20);
     match at(data, p + 7)? {
         b'N' => out.bit(true),
@@ -261,7 +292,13 @@ fn latlon_encode(data: &[u8], mut p: usize, mode: AprsType, out: &mut Bits) -> R
     let tbl = at(data, p)?;
     if SYMBOL_TABLES_CODED.contains(&tbl) {
         out.bit(true);
-        out.push(SYMBOL_TABLES.iter().position(|&t| t == tbl).map_or(0, |p| p as u64), 3);
+        out.push(
+            SYMBOL_TABLES
+                .iter()
+                .position(|&t| t == tbl)
+                .map_or(0, |p| p as u64),
+            3,
+        );
     } else {
         out.bit(false);
         out.push_bfi(u64::from(tbl), 7);
@@ -278,7 +315,13 @@ fn latlon_encode(data: &[u8], mut p: usize, mode: AprsType, out: &mut Bits) -> R
     text_encode(data, p + 1, mode, out)
 }
 
-fn aprs_encode(mode: AprsType, data: &[u8], p: usize, call_len: usize, out: &mut Bits) -> Result<(), Error> {
+fn aprs_encode(
+    mode: AprsType,
+    data: &[u8],
+    p: usize,
+    call_len: usize,
+    out: &mut Bits,
+) -> Result<(), Error> {
     match mode {
         AprsType::Text => text_encode(data, p, mode, out),
         AprsType::Position => latlon_encode(data, p, mode, out),
@@ -287,7 +330,8 @@ fn aprs_encode(mode: AprsType, data: &[u8], p: usize, call_len: usize, out: &mut
             latlon_encode(data, p + 7, mode, out)
         }
         _ => {
-            let addressee = String::from_utf8_lossy(trim_whitespace(slice(data, p, p + 9))).to_ascii_uppercase();
+            let addressee = String::from_utf8_lossy(trim_whitespace(slice(data, p, p + 9)))
+                .to_ascii_uppercase();
             token_encode(&addressee, call_len, out)?;
             text_encode(data, p + 10, AprsType::Message, out)
         }
@@ -322,7 +366,11 @@ fn aprs_decode(mode: AprsType, r: &mut Reader, call_len: usize) -> Option<Vec<u8
         }
         _ => {
             let addressee = token_decode(r, call_len)?;
-            [format!(":{addressee:<9}:").into_bytes(), text_decode(r, AprsType::Message)].concat()
+            [
+                format!(":{addressee:<9}:").into_bytes(),
+                text_decode(r, AprsType::Message),
+            ]
+            .concat()
         }
     })
 }
@@ -348,7 +396,12 @@ fn trim_whitespace(s: &[u8]) -> &[u8] {
 }
 
 fn addr_call(frame: &[u8], off: usize, n: usize) -> Result<String, Error> {
-    let raw: Vec<u8> = frame.get(off..off + n).ok_or(Error::Short)?.iter().map(|b| b >> 1).collect();
+    let raw: Vec<u8> = frame
+        .get(off..off + n)
+        .ok_or(Error::Short)?
+        .iter()
+        .map(|b| b >> 1)
+        .collect();
     let mut call = String::from_utf8_lossy(trim_whitespace(&raw)).into_owned();
     let ssid = (at(frame, off + n)? & 0x1E) >> 1;
     if ssid != 0 {
@@ -438,7 +491,9 @@ fn classify(f: &[u8], rec: &Record, cmd: Command) -> AprsType {
                     }
                     comma += 1;
                 }
-                b'*' if gt == 1 && comma == 2 && f.get(j + 1) == Some(&b':') => return AprsType::ThirdParty,
+                b'*' if gt == 1 && comma == 2 && f.get(j + 1) == Some(&b':') => {
+                    return AprsType::ThirdParty;
+                }
                 _ => {}
             }
         }
@@ -548,17 +603,30 @@ fn call_bytes(call: &str, l: usize, out: &mut Vec<u8>) {
         s => vb_val(s.as_bytes()),
     };
     let base = base.to_ascii_uppercase();
-    out.extend(format!("{base:<l$}").bytes().take(l).map(|c| c.wrapping_mul(2)));
+    out.extend(
+        format!("{base:<l$}")
+            .bytes()
+            .take(l)
+            .map(|c| c.wrapping_mul(2)),
+    );
     out.push(0x60 | (ss as u8).wrapping_mul(2));
 }
 
 pub fn decode(buf: &[u8]) -> Option<(Command, Vec<u8>)> {
     let hdr = *buf.first()?;
-    let cmd = if hdr & 0x10 != 0 { Command::Ax25Long } else { Command::Ax25 };
+    let cmd = if hdr & 0x10 != 0 {
+        Command::Ax25Long
+    } else {
+        Command::Ax25
+    };
     let l = call_len(cmd);
     let bits = Bits::unpack(&buf[1..]);
     let mut r = Reader::new(&bits.0);
-    let n = if hdr & 8 != 0 { usize::from(hdr & 7) + 1 } else { 0 };
+    let n = if hdr & 8 != 0 {
+        usize::from(hdr & 7) + 1
+    } else {
+        0
+    };
     let h: Vec<bool> = (0..n).map(|_| r.bit()).collect::<Option<_>>()?;
     let dest = token_decode(&mut r, l)?;
     let src = token_decode(&mut r, l)?;
@@ -603,8 +671,12 @@ pub fn decode(buf: &[u8]) -> Option<(Command, Vec<u8>)> {
             let s2 = token_decode(&mut r, l)?;
             let s3 = token_decode(&mut r, l)?;
             out.extend(format!("}}{s1}>{s2},TCPIP,{s3}*:").bytes());
-            let mode = [AprsType::Position, AprsType::TimestampedPosition, AprsType::Message, AprsType::Text]
-                [r.take(2)? as usize];
+            let mode = [
+                AprsType::Position,
+                AprsType::TimestampedPosition,
+                AprsType::Message,
+                AprsType::Text,
+            ][r.take(2)? as usize];
             out.extend(aprs_decode(mode, &mut r, l)?);
         }
     }
@@ -617,9 +689,29 @@ mod tests {
 
     #[test]
     fn call_parse() {
-        assert_eq!(Call::parse("N0CALL-15"), Some(Call { base: "N0CALL", ssid: 15 }));
-        assert_eq!(Call::parse("N0CALL"), Some(Call { base: "N0CALL", ssid: 0 }));
-        for bad in ["N0CALL-16", "N0CALL-", "n0call", "TOOLONG1", "", "-1", "N0C@LL"] {
+        assert_eq!(
+            Call::parse("N0CALL-15"),
+            Some(Call {
+                base: "N0CALL",
+                ssid: 15
+            })
+        );
+        assert_eq!(
+            Call::parse("N0CALL"),
+            Some(Call {
+                base: "N0CALL",
+                ssid: 0
+            })
+        );
+        for bad in [
+            "N0CALL-16",
+            "N0CALL-",
+            "n0call",
+            "TOOLONG1",
+            "",
+            "-1",
+            "N0C@LL",
+        ] {
             assert_eq!(Call::parse(bad), None, "{bad}");
         }
     }

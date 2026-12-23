@@ -76,7 +76,10 @@ impl Receiver {
     }
 
     pub fn stats(&self) -> Stats {
-        Stats { framing: self.framer.stats(), blocks: self.asm.stats() }
+        Stats {
+            framing: self.framer.stats(),
+            blocks: self.asm.stats(),
+        }
     }
 
     /// AM-detected audio in (12 kHz, signed 16-bit); each finished message
@@ -125,7 +128,12 @@ impl Receiver {
         }
         // The best of the last five samples: fewest errors, then the
         // middle of the run of equally good ones.
-        let best = self.found.iter().filter_map(|f| f.map(|s| s.errors)).min().unwrap_or(0);
+        let best = self
+            .found
+            .iter()
+            .filter_map(|f| f.map(|s| s.errors))
+            .min()
+            .unwrap_or(0);
         let mut picks = [0usize; PHASES];
         let mut n = 0;
         for (i, f) in self.found.iter().enumerate() {

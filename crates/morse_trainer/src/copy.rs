@@ -47,7 +47,9 @@ impl Default for Scorer {
 
 impl Scorer {
     pub const fn new() -> Self {
-        Scorer { d: [[0; MAX_TOKENS + 1]; MAX_TOKENS + 1] }
+        Scorer {
+            d: [[0; MAX_TOKENS + 1]; MAX_TOKENS + 1],
+        }
     }
 
     /// Score `got` against `sent`; with `progress`, count each sent
@@ -75,7 +77,12 @@ impl Scorer {
     /// the rest of the copy). For texts that fit in [`MAX_TOKENS`] the
     /// result is the same as [`Scorer::score`]. Text past
     /// [`MAX_LONG_TOKENS`] is not scored.
-    pub fn score_long(&mut self, sent: &str, got: &str, progress: Option<&mut Progress>) -> CopyScore {
+    pub fn score_long(
+        &mut self,
+        sent: &str,
+        got: &str,
+        progress: Option<&mut Progress>,
+    ) -> CopyScore {
         let mut a = [0 as Token; MAX_LONG_TOKENS];
         let mut b = [0 as Token; MAX_LONG_TOKENS];
         let na = tokenize(sent, &mut a);
@@ -175,7 +182,11 @@ impl Scorer {
     }
 
     fn cell(&self, i: usize, j: usize) -> u8 {
-        self.d.get(i).and_then(|r| r.get(j)).copied().unwrap_or(u8::MAX)
+        self.d
+            .get(i)
+            .and_then(|r| r.get(j))
+            .copied()
+            .unwrap_or(u8::MAX)
     }
 
     fn fill(&mut self, a: &[Token], b: &[Token]) {
@@ -213,8 +224,16 @@ fn edit_distance(a: &[Token], b: &[Token]) -> u16 {
             *c = (i + 1) as u16;
         }
         for (j, &tb) in b.iter().enumerate() {
-            let sub = prev.get(j).copied().unwrap_or(u16::MAX).saturating_add(u16::from(ta != tb));
-            let del = prev.get(j + 1).copied().unwrap_or(u16::MAX).saturating_add(1);
+            let sub = prev
+                .get(j)
+                .copied()
+                .unwrap_or(u16::MAX)
+                .saturating_add(u16::from(ta != tb));
+            let del = prev
+                .get(j + 1)
+                .copied()
+                .unwrap_or(u16::MAX)
+                .saturating_add(1);
             let ins = cur.get(j).copied().unwrap_or(u16::MAX).saturating_add(1);
             if let Some(c) = cur.get_mut(j + 1) {
                 *c = sub.min(del).min(ins);
@@ -239,7 +258,11 @@ fn summarise(
         sent: sent_chars,
         errors,
         cer_permille: if sent_chars == 0 {
-            if blank { 0 } else { 1000 }
+            if blank {
+                0
+            } else {
+                1000
+            }
         } else {
             errors as u32 * 1000 / sent_chars as u32
         },
@@ -275,10 +298,16 @@ mod tests {
     fn perfect_and_wrong_copies() {
         let mut s = Scorer::new();
         let r = s.score("CQ DE K1ABC", "cq de k1abc", None);
-        assert_eq!((r.sent, r.errors, r.cer_permille, r.right, r.best_run), (9, 0, 0, 9, 9));
+        assert_eq!(
+            (r.sent, r.errors, r.cer_permille, r.right, r.best_run),
+            (9, 0, 0, 9, 9)
+        );
         // One wrong letter.
         let r = s.score("K1ABC", "K1AVC", None);
-        assert_eq!((r.errors, r.cer_permille, r.right, r.best_run), (1, 200, 4, 3));
+        assert_eq!(
+            (r.errors, r.cer_permille, r.right, r.best_run),
+            (1, 200, 4, 3)
+        );
         // One left out, one added.
         assert_eq!(s.score("PARIS", "PRIS", None).errors, 1);
         assert_eq!(s.score("PARIS", "PARRIS", None).errors, 1);
@@ -303,7 +332,11 @@ mod tests {
         let l = index_of("L").unwrap();
         assert_eq!(p.stats(e), (3, 1));
         assert_eq!(p.stats(l), (3, 0));
-        assert_eq!(p.stats(index_of("F").unwrap()), (0, 0), "only sent characters count");
+        assert_eq!(
+            p.stats(index_of("F").unwrap()),
+            (0, 0),
+            "only sent characters count"
+        );
     }
 
     #[test]
@@ -333,7 +366,11 @@ QTH ELMTON ELMTON HW? K1ABC DE W9XYZ KN";
     fn long_text_scores_like_short_text() {
         let mut s = Scorer::new();
         // Short texts: the same answer as score().
-        for (a, b) in [("CQ DE K1ABC", "CQ DE K1ABD"), ("PARIS", ""), ("AB CD", "ABCD")] {
+        for (a, b) in [
+            ("CQ DE K1ABC", "CQ DE K1ABD"),
+            ("PARIS", ""),
+            ("AB CD", "ABCD"),
+        ] {
             assert_eq!(s.score_long(a, b, None), s.score(a, b, None));
         }
         // A whole over, copied perfectly.
@@ -345,18 +382,29 @@ QTH ELMTON ELMTON HW? K1ABC DE W9XYZ KN";
         // Every added error raises the count by one, wherever it is.
         let mut got = OVER.to_string();
         let mut last = 0;
-        let spots: Vec<usize> = (0..OVER.len()).filter(|&i| &OVER[i..i + 1] != " ").step_by(13).collect();
+        let spots: Vec<usize> = (0..OVER.len())
+            .filter(|&i| &OVER[i..i + 1] != " ")
+            .step_by(13)
+            .collect();
         assert!(spots.len() >= 6);
         for pos in spots {
             got.replace_range(pos..pos + 1, "J");
             let r = s.score_long(OVER, &got, None);
             assert_eq!(r.errors, last + 1, "{got}");
-            assert_eq!(r.right, r.sent - r.errors, "each wrong letter is the one missed");
+            assert_eq!(
+                r.right,
+                r.sent - r.errors,
+                "each wrong letter is the one missed"
+            );
             last = r.errors;
         }
         // A word left out, a word added.
         let dropped = OVER.replacen("NAME BOB ", "", 1);
-        assert_eq!(s.score_long(OVER, &dropped, None).errors, 9, "four letters, three letters, two spaces");
+        assert_eq!(
+            s.score_long(OVER, &dropped, None).errors,
+            9,
+            "four letters, three letters, two spaces"
+        );
         let added = OVER.replacen("HW?", "HW? FB", 1);
         assert_eq!(s.score_long(OVER, &added, None).errors, 3);
         // Nothing copied, or far too much: no panic, errors counted.

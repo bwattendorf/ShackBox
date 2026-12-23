@@ -9,7 +9,10 @@ use std::f64::consts::PI;
 pub struct Rng(pub u64);
 impl Rng {
     pub fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.0 >> 11
     }
     pub fn uniform(&mut self) -> f64 {
@@ -103,7 +106,13 @@ pub fn power(x: &[f64]) -> f64 {
 
 /// Channel: `pre` samples of silence, the frame, `post` of silence, all with
 /// white noise at `snr_db` measured in 3 kHz (None: no noise), to i16.
-pub fn channel(sig: &[f64], pre: usize, post: usize, snr_db: Option<f64>, rng: &mut Rng) -> Vec<i16> {
+pub fn channel(
+    sig: &[f64],
+    pre: usize,
+    post: usize,
+    snr_db: Option<f64>,
+    rng: &mut Rng,
+) -> Vec<i16> {
     let p = power(sig);
     // white noise over 6 kHz; 3 kHz holds half of it
     let sigma = match snr_db {
@@ -112,7 +121,11 @@ pub fn channel(sig: &[f64], pre: usize, post: usize, snr_db: Option<f64>, rng: &
     };
     let mut out = Vec::with_capacity(pre + sig.len() + post);
     for i in 0..pre + sig.len() + post {
-        let s = if i >= pre && i < pre + sig.len() { sig[i - pre] } else { 0.0 };
+        let s = if i >= pre && i < pre + sig.len() {
+            sig[i - pre]
+        } else {
+            0.0
+        };
         let v = s + sigma * rng.gauss();
         out.push(v.round().clamp(-32768.0, 32767.0) as i16);
     }
@@ -129,7 +142,6 @@ pub fn receive(audio: &[i16], sessions: &[u8]) -> Vec<RxFrame> {
     }
     got
 }
-
 
 // ---- frames used by the tests -------------------------------------------
 
@@ -155,10 +167,22 @@ fn every_frame(rng: &mut Rng) -> Vec<(Encoded, Vec<u8>)> {
     }
     let a = StationId::parse(b"W1BAW-7").unwrap();
     let b = StationId::parse(b"N0CALL").unwrap();
-    for bw in [Bandwidth::B200, Bandwidth::B500, Bandwidth::B1000, Bandwidth::B2000] {
+    for bw in [
+        Bandwidth::B200,
+        Bandwidth::B500,
+        Bandwidth::B1000,
+        Bandwidth::B2000,
+    ] {
         for forced in [false, true] {
             let mut e = Encoded::new();
-            e.con_req(BandwidthSetting { bandwidth: bw, forced }, &a, &b);
+            e.con_req(
+                BandwidthSetting {
+                    bandwidth: bw,
+                    forced,
+                },
+                &a,
+                &b,
+            );
             let mut p = a.packed().to_vec();
             p.extend_from_slice(&b.packed());
             v.push((e, p));
@@ -210,8 +234,20 @@ fn every_frame_type_round_trips_clean() {
         let audio = channel(&sig, pre, 3000, None, &mut rng);
         let got = receive(&audio, &[SID]);
         check(&got, e, want, name(e));
-        assert!(got[0].quality >= 90, "{}: quality {}", name(e), got[0].quality);
-        assert_eq!(got[0].session, if e.bytes[0] ^ e.bytes[1] == 0xFF { 0xFF } else { SID });
+        assert!(
+            got[0].quality >= 90,
+            "{}: quality {}",
+            name(e),
+            got[0].quality
+        );
+        assert_eq!(
+            got[0].session,
+            if e.bytes[0] ^ e.bytes[1] == 0xFF {
+                0xFF
+            } else {
+                SID
+            }
+        );
     }
 }
 
@@ -240,7 +276,11 @@ fn tuning_offsets_up_to_200_hz() {
             let got = receive(&audio, &[SID]);
             check(&got, &e, &data, &format!("{} at {hz} Hz", name(&e)));
             let off = got[0].offset_dhz as f64 / 10.0;
-            assert!((off - hz).abs() < 2.0, "{} at {hz} Hz: found {off}", name(&e));
+            assert!(
+                (off - hz).abs() < 2.0,
+                "{} at {hz} Hz: found {off}",
+                name(&e)
+            );
         }
     }
 }
@@ -258,7 +298,12 @@ fn start_anywhere_and_sample_clock_off_100_ppm() {
                 let pre = rng.next_u64() as usize % 9000;
                 let audio = channel(&sig, pre, 2000, None, &mut rng);
                 let got = receive(&audio, &[SID]);
-                check(&got, &e, &data, &format!("{} {ppm} ppm start {pre}", name(&e)));
+                check(
+                    &got,
+                    &e,
+                    &data,
+                    &format!("{} {ppm} ppm start {pre}", name(&e)),
+                );
             }
         }
     }
@@ -275,7 +320,10 @@ fn short_and_long_leaders() {
         let got = receive(&audio, &[SID]);
         check(&got, &e, &data, &format!("leader {leader}"));
         let heard = got[0].leader_ms as i32;
-        assert!(heard >= leader as i32 - 160 && heard <= leader as i32 + 60, "leader {leader}: heard {heard}");
+        assert!(
+            heard >= leader as i32 - 160 && heard <= leader as i32 + 60,
+            "leader {leader}: heard {heard}"
+        );
     }
 }
 
@@ -298,14 +346,19 @@ fn frames_back_to_back() {
     }
     audio.extend(vec![0i16; 2000]);
     let got = receive(&audio, &[SID]);
-    let seen: Vec<(u8, Vec<u8>)> = got.iter().map(|f| (f.frame_type, f.payload().to_vec())).collect();
+    let seen: Vec<(u8, Vec<u8>)> = got
+        .iter()
+        .map(|f| (f.frame_type, f.payload().to_vec()))
+        .collect();
     assert_eq!(seen, want);
 }
 
 #[test]
 fn noise_alone_decodes_nothing() {
     let mut rng = Rng(7);
-    let audio: Vec<i16> = (0..12000 * 60).map(|_| (3000.0 * rng.gauss()).round() as i16).collect();
+    let audio: Vec<i16> = (0..12000 * 60)
+        .map(|_| (3000.0 * rng.gauss()).round() as i16)
+        .collect();
     let mut d = Box::new(Demodulator::new());
     d.set_sessions(&[SID]);
     let mut n = 0;
@@ -319,7 +372,24 @@ fn noise_alone_decodes_nothing() {
 fn moderate_noise_every_data_mode() {
     let mut rng = Rng(8);
     // 3 dB above where each mode decoded 90% in the ignored sweep below.
-    for (t, snr) in [(0x48u8, -2.0), (0x4C, 0.0), (0x4A, -1.0), (0x42, -1.0), (0x40, -1.0), (0x44, 4.0), (0x46, 5.0), (0x50, 2.0), (0x52, 7.0), (0x54, 8.0), (0x60, 5.0), (0x62, 11.0), (0x64, 12.0), (0x70, 8.0), (0x72, 14.0), (0x74, 15.0)] {
+    for (t, snr) in [
+        (0x48u8, -2.0),
+        (0x4C, 0.0),
+        (0x4A, -1.0),
+        (0x42, -1.0),
+        (0x40, -1.0),
+        (0x44, 4.0),
+        (0x46, 5.0),
+        (0x50, 2.0),
+        (0x52, 7.0),
+        (0x54, 8.0),
+        (0x60, 5.0),
+        (0x62, 11.0),
+        (0x64, 12.0),
+        (0x70, 8.0),
+        (0x72, 14.0),
+        (0x74, 15.0),
+    ] {
         let mut ok = 0;
         for _ in 0..5 {
             let mut e = Encoded::new();
@@ -344,7 +414,10 @@ fn noise_sweep() {
     let mut rng = Rng(9);
     let trials = 20;
     println!("mode                 S/N dB at which 50% / 90% of frames decode ({trials} frames a step, 30 Hz off, 240 ms leader)");
-    let modes = [0x48u8, 0x4C, 0x4A, 0x42, 0x40, 0x44, 0x46, 0x50, 0x52, 0x54, 0x60, 0x62, 0x64, 0x70, 0x72, 0x74];
+    let modes = [
+        0x48u8, 0x4C, 0x4A, 0x42, 0x40, 0x44, 0x46, 0x50, 0x52, 0x54, 0x60, 0x62, 0x64, 0x70, 0x72,
+        0x74,
+    ];
     for t in modes {
         let mut p50 = None;
         let mut p90 = None;
@@ -371,7 +444,12 @@ fn noise_sweep() {
             }
             snr += 1.0;
         }
-        println!("{:20} {:>6} {:>6}", ardop::frames::name(t), fmt(p50), fmt(p90));
+        println!(
+            "{:20} {:>6} {:>6}",
+            ardop::frames::name(t),
+            fmt(p50),
+            fmt(p90)
+        );
     }
     // Control frames (header only) and ConReq.
     for (what, t) in [("DataACK", 0xF0u8), ("ConReq500M", 0x32)] {
@@ -384,7 +462,11 @@ fn noise_sweep() {
                 if t == 0x32 {
                     let a = ardop::station::StationId::parse(b"W1BAW").unwrap();
                     let b = ardop::station::StationId::parse(b"N0CALL").unwrap();
-                    e.con_req(ardop::frames::BandwidthSetting::from_con_req(t).unwrap(), &a, &b);
+                    e.con_req(
+                        ardop::frames::BandwidthSetting::from_con_req(t).unwrap(),
+                        &a,
+                        &b,
+                    );
                 } else {
                     e.control(t, SID).unwrap();
                 }
@@ -409,7 +491,6 @@ fn fmt(v: Option<f64>) -> String {
     v.map_or("-".into(), |x| format!("{x:.0}"))
 }
 
-
 /// Host CPU per frame for the modulator and demodulator; prints a table.
 /// `cargo test -p ardop --release --test modem timing -- --ignored --nocapture`
 #[test]
@@ -426,7 +507,11 @@ fn timing() {
         } else if t == 0x32 {
             let a = ardop::station::StationId::parse(b"W1BAW").unwrap();
             let b = ardop::station::StationId::parse(b"N0CALL").unwrap();
-            e.con_req(ardop::frames::BandwidthSetting::from_con_req(t).unwrap(), &a, &b);
+            e.con_req(
+                ardop::frames::BandwidthSetting::from_con_req(t).unwrap(),
+                &a,
+                &b,
+            );
         } else {
             e.control(t, SID).unwrap();
         }
@@ -444,6 +529,13 @@ fn timing() {
         }
         let rx = t0.elapsed().as_secs_f64() / reps as f64;
         let air = audio.len() as f64 / 12000.0;
-        println!("{:20} {:6.2} {:7.2} {:7.2} {:8.2}", ardop::frames::name(t), air, tx * 1e3, rx * 1e3, 100.0 * rx / air);
+        println!(
+            "{:20} {:6.2} {:7.2} {:7.2} {:8.2}",
+            ardop::frames::name(t),
+            air,
+            tx * 1e3,
+            rx * 1e3,
+            100.0 * rx / air
+        );
     }
 }

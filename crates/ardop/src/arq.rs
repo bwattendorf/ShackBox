@@ -54,14 +54,20 @@ pub enum State {
 
 impl State {
     pub fn connected(self) -> bool {
-        matches!(self, State::Iss | State::Idle | State::Irs | State::IrsToIss)
+        matches!(
+            self,
+            State::Iss | State::Idle | State::Irs | State::IrsToIss
+        )
     }
 }
 
 /// Things the host should hear about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
-    Connected { remote: StationId, bandwidth: Bandwidth },
+    Connected {
+        remote: StationId,
+        bandwidth: Bandwidth,
+    },
     /// No answer to the ConReqs or the handshake did not finish.
     ConnectFailed,
     /// The called station refused (ConRejBW or ConRejBusy frame type).
@@ -94,7 +100,14 @@ pub struct Config {
 
 impl Config {
     pub fn new(mycall: StationId, bandwidth: BandwidthSetting) -> Config {
-        Config { mycall, bandwidth, listen: true, conreq_repeats: 5, timeout_ms: 120_000, auto_break: true }
+        Config {
+            mycall,
+            bandwidth,
+            listen: true,
+            conreq_repeats: 5,
+            timeout_ms: 120_000,
+            auto_break: true,
+        }
     }
 }
 
@@ -122,7 +135,11 @@ struct Queue {
 
 impl Queue {
     const fn new() -> Queue {
-        Queue { buf: [0; QUEUE], head: 0, len: 0 }
+        Queue {
+            buf: [0; QUEUE],
+            head: 0,
+            len: 0,
+        }
     }
     fn free(&self) -> usize {
         QUEUE - self.len
@@ -350,7 +367,8 @@ impl Arq {
         }
         self.remote = Some(*target);
         self.session = session_of(&self.cfg.mycall, target);
-        self.tx.con_req(self.cfg.bandwidth, &self.cfg.mycall, target);
+        self.tx
+            .con_req(self.cfg.bandwidth, &self.cfg.mycall, target);
         self.state = State::ConReq;
         self.remote_leader_ms = 0;
         self.activity = now;
@@ -445,7 +463,11 @@ impl Arq {
     fn queue_tx(&mut self, interval: u32, repeats: u8) {
         self.tx_ready = true;
         self.repeat_at = None;
-        self.repeat_ms = if interval == 0 { 0 } else { interval_ms(interval, self.remote_leader_ms) };
+        self.repeat_ms = if interval == 0 {
+            0
+        } else {
+            interval_ms(interval, self.remote_leader_ms)
+        };
         self.repeats_left = repeats;
     }
 
@@ -460,7 +482,10 @@ impl Arq {
     }
 
     fn go_disc(&mut self, e: Option<Event>) {
-        if self.state.connected() || self.state == State::Disconnecting || self.state == State::IssConAck {
+        if self.state.connected()
+            || self.state == State::Disconnecting
+            || self.state == State::IssConAck
+        {
             self.last_session = self.session;
         }
         self.state = State::Disc;
@@ -489,7 +514,10 @@ impl Arq {
         self.last_acked = None;
         self.in_flight = 0;
         if let Some(remote) = self.remote {
-            self.event(Event::Connected { remote, bandwidth: self.bw });
+            self.event(Event::Connected {
+                remote,
+                bandwidth: self.bw,
+            });
         }
     }
 
@@ -506,7 +534,9 @@ impl Arq {
         let t = self.mode() + self.odd as u8;
         let cap = frames::info(t).map_or(0, |i| i.capacity());
         let mut chunk = [0u8; crate::encode::MAX_DATA];
-        let n = self.txq.peek(&mut chunk[..cap.min(crate::encode::MAX_DATA)]);
+        let n = self
+            .txq
+            .peek(&mut chunk[..cap.min(crate::encode::MAX_DATA)]);
         if self.tx.data(t, self.session, &chunk[..n]).is_err() {
             // Not expected (types come from the mode list); send IDLE.
             self.control(frames::IDLE);
@@ -530,7 +560,11 @@ impl Arq {
     }
 
     fn quality_avg(&mut self, q: u32) {
-        self.avg_quality = if self.avg_quality == 0 { q } else { (self.avg_quality + q).div_ceil(2) };
+        self.avg_quality = if self.avg_quality == 0 {
+            q
+        } else {
+            (self.avg_quality + q).div_ceil(2)
+        };
     }
 
     /// ardopcf's `Gearshift_9`. Returns -1, 0 or 1.
@@ -678,7 +712,8 @@ impl Arq {
         let mut b = [0u8; 6];
         a.copy_from_slice(&f.data[..6]);
         b.copy_from_slice(&f.data[6..12]);
-        let (Ok(caller), Ok(target)) = (StationId::from_packed(&a), StationId::from_packed(&b)) else {
+        let (Ok(caller), Ok(target)) = (StationId::from_packed(&a), StationId::from_packed(&b))
+        else {
             return;
         };
         if target != self.cfg.mycall {
@@ -689,7 +724,9 @@ impl Arq {
             self.reply();
             return;
         }
-        let Some(req) = BandwidthSetting::from_con_req(t) else { return };
+        let Some(req) = BandwidthSetting::from_con_req(t) else {
+            return;
+        };
         self.session = session_of(&caller, &target);
         match self.cfg.bandwidth.negotiate(req) {
             Some(bw) => {
@@ -909,7 +946,10 @@ mod tests {
         // data frame makes ardopcf's ISS clear its send queue.
         let a_id = StationId::parse(b"W1BAW").unwrap();
         let b_id = StationId::parse(b"N0CALL").unwrap();
-        let bw = BandwidthSetting { bandwidth: Bandwidth::B500, forced: false };
+        let bw = BandwidthSetting {
+            bandwidth: Bandwidth::B500,
+            forced: false,
+        };
         let mut a = Arq::new(Config::new(a_id, bw));
         let mut b = Arq::new(Config::new(b_id, bw));
         let a_data: Vec<u8> = (0..300).map(|i| (i * 7) as u8).collect();
@@ -945,7 +985,11 @@ mod tests {
             a_got.extend_from_slice(&buf[..n]);
             now += 100;
         }
-        assert!(frames::is_ack(first_reply_to_data.unwrap()), "answered data with {:02x}", first_reply_to_data.unwrap());
+        assert!(
+            frames::is_ack(first_reply_to_data.unwrap()),
+            "answered data with {:02x}",
+            first_reply_to_data.unwrap()
+        );
         assert_eq!(b_got, a_data);
         assert_eq!(a_got, b_data);
         // b's BREAK came only after a's data was all through (on IDLE)
@@ -958,7 +1002,10 @@ mod tests {
         // that END carries session 0xFF (ARQ.c, DISC received as IRS).
         let a_id = StationId::parse(b"W1BAW").unwrap();
         let b_id = StationId::parse(b"N0CALL").unwrap();
-        let bw = BandwidthSetting { bandwidth: Bandwidth::B500, forced: false };
+        let bw = BandwidthSetting {
+            bandwidth: Bandwidth::B500,
+            forced: false,
+        };
         let mut a = Arq::new(Config::new(a_id, bw));
         let mut b = Arq::new(Config::new(b_id, bw));
         assert!(a.connect(&b_id, 0));
@@ -978,21 +1025,33 @@ mod tests {
         }
         while a.next_event().is_some() {}
         a.disconnect(now);
-        assert_eq!(a.poll(now, false).map(|e| e.frame_type()), Some(frames::DISC));
+        assert_eq!(
+            a.poll(now, false).map(|e| e.frame_type()),
+            Some(frames::DISC)
+        );
         a.sent(now + 500);
         let mut end = Encoded::new();
         end.control(frames::END, frames::SESSION_FEC).unwrap();
         a.on_frame(&heard(&end), now + 1500);
         assert_eq!(a.state(), State::Disc);
         assert_eq!(a.next_event(), Some(Event::Disconnected));
-        assert!(a.poll(now + 10_000, false).is_none(), "no DISC repeat after END");
+        assert!(
+            a.poll(now + 10_000, false).is_none(),
+            "no DISC repeat after END"
+        );
     }
 
     #[test]
     fn connect_only_when_disconnected() {
         let me = StationId::parse(b"W1BAW").unwrap();
         let them = StationId::parse(b"N0CALL").unwrap();
-        let mut a = Arq::new(Config::new(me, BandwidthSetting { bandwidth: Bandwidth::B500, forced: false }));
+        let mut a = Arq::new(Config::new(
+            me,
+            BandwidthSetting {
+                bandwidth: Bandwidth::B500,
+                forced: false,
+            },
+        ));
         assert!(a.connect(&them, 0));
         assert!(!a.connect(&them, 0));
         let f = a.poll(0, false).unwrap();

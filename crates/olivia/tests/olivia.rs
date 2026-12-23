@@ -24,7 +24,11 @@ fn all_modes() -> Vec<(Mode, u32)> {
 /// receiver.
 #[test]
 fn transmitted_tones_follow_the_code() {
-    for (mode, centre) in [(Mode::O8_500, 1500u32), (Mode::O32_1000, 1500), (Mode::O4_250, 1200)] {
+    for (mode, centre) in [
+        (Mode::O8_500, 1500u32),
+        (Mode::O32_1000, 1500),
+        (Mode::O4_250, 1200),
+    ] {
         let text = "Olivia!";
         let a = tx(mode, text, 48_000, centre, 10_000);
         let n = mode.symbol_samples(48_000).unwrap() as usize;
@@ -48,7 +52,8 @@ fn transmitted_tones_follow_the_code() {
                 let f = mode.tone_hz(centre as f32, k) as f64;
                 let (mut re, mut im) = (0.0, 0.0);
                 for (i, &v) in seg.iter().enumerate() {
-                    let ph = 2.0 * std::f64::consts::PI * f * ((j * n + n / 2 + i) as f64) / 48_000.0;
+                    let ph =
+                        2.0 * std::f64::consts::PI * f * ((j * n + n / 2 + i) as f64) / 48_000.0;
                     re += v * ph.cos();
                     im += v * ph.sin();
                 }
@@ -67,7 +72,10 @@ fn transmitted_tones_follow_the_code() {
 #[test]
 fn clean_round_trip_every_mode() {
     for (mode, centre) in all_modes() {
-        let a = framed(&to_12k(&tx(mode, TEXT, 48_000, centre, 8000), 48_000.0, 0.0), mode);
+        let a = framed(
+            &to_12k(&tx(mode, TEXT, 48_000, centre, 8000), 48_000.0, 0.0),
+            mode,
+        );
         let mut a = a;
         add_noise(&mut a, 8000.0 * 8000.0 / 2.0, 30.0, 7);
         let mut rx = receiver(mode, centre);
@@ -93,7 +101,11 @@ fn frequency_offsets_within_two_spacings() {
         (Mode::O16_500, 37),
     ] {
         let centre = 1500;
-        let sig = to_12k(&tx(mode, TEXT, 48_000, (centre as i32 + off) as u32, 8000), 48_000.0, 0.0);
+        let sig = to_12k(
+            &tx(mode, TEXT, 48_000, (centre as i32 + off) as u32, 8000),
+            48_000.0,
+            0.0,
+        );
         let ps = power(&sig);
         let mut a = framed(&sig, mode);
         add_noise(&mut a, ps, 0.0, 3);
@@ -102,7 +114,11 @@ fn frequency_offsets_within_two_spacings() {
         assert_eq!(got, TEXT, "{mode:?} {off} Hz");
         let q = mode.baud() / 4.0;
         // reported in quarter spacings, to within one step
-        assert!((rx.offset_hz() - off as f32).abs() <= q + 0.01, "{mode:?} {off}: {}", rx.offset_hz());
+        assert!(
+            (rx.offset_hz() - off as f32).abs() <= q + 0.01,
+            "{mode:?} {off}: {}",
+            rx.offset_hz()
+        );
     }
 }
 
@@ -133,14 +149,22 @@ fn transmitter_rates_8k_and_48k_and_12k() {
     for rate in [8000u32, 12_000, 16_000, 24_000, 48_000] {
         let sig = to_12k(&tx(mode, TEXT, rate, 1500, 8000), rate as f64, 0.0);
         let mut rx = receiver(mode, 1500);
-        assert_eq!(decode(&mut rx, &to_i16(&framed(&sig, mode))), TEXT, "{rate}");
+        assert_eq!(
+            decode(&mut rx, &to_i16(&framed(&sig, mode))),
+            TEXT,
+            "{rate}"
+        );
     }
 }
 
 #[test]
 fn starting_mid_transmission() {
     let text: String = TEXT.repeat(2);
-    for (mode, frac) in [(Mode::O8_500, 0.37), (Mode::O32_1000, 0.52), (Mode::O8_250, 0.211)] {
+    for (mode, frac) in [
+        (Mode::O8_500, 0.37),
+        (Mode::O32_1000, 0.52),
+        (Mode::O8_250, 0.211),
+    ] {
         let sig = to_12k(&tx(mode, &text, 48_000, 1500, 8000), 48_000.0, 0.0);
         let ps = power(&sig);
         let cut = (sig.len() as f64 * frac) as usize;
@@ -156,7 +180,10 @@ fn starting_mid_transmission() {
         let first_block = cut.div_ceil(64 * n);
         let from = first_block * mode.bits();
         let want: String = sent[from..].replace("\r\n", "\n");
-        assert!(got.len() >= want.len() && text.ends_with(&got), "{mode:?} cut at {frac}: {got:?}");
+        assert!(
+            got.len() >= want.len() && text.ends_with(&got),
+            "{mode:?} cut at {frac}: {got:?}"
+        );
     }
 }
 
@@ -165,12 +192,21 @@ fn starting_mid_transmission() {
 /// was written with a margin of about 2 dB.
 #[test]
 fn noise_sweep() {
-    let modes = [Mode::O8_500, Mode::O16_500, Mode::O32_1000, Mode::O8_250, Mode::O4_250];
+    let modes = [
+        Mode::O8_500,
+        Mode::O16_500,
+        Mode::O32_1000,
+        Mode::O8_250,
+        Mode::O4_250,
+    ];
     for mode in modes {
         let sig = to_12k(&tx(mode, TEXT, 48_000, 1500, 8000), 48_000.0, 0.0);
         let ps = power(&sig);
         let mut line = format!("{:>2}/{:<4}", mode.tones(), mode.bandwidth());
-        for (k, snr) in [-6.0, -8.0, -10.0, -12.0, -13.0, -14.0, -15.0, -16.0].into_iter().enumerate() {
+        for (k, snr) in [-6.0, -8.0, -10.0, -12.0, -13.0, -14.0, -15.0, -16.0]
+            .into_iter()
+            .enumerate()
+        {
             let mut total = 0.0;
             for seed in 0..2u64 {
                 let mut a = framed(&sig, mode);
@@ -213,7 +249,11 @@ fn noise_alone_prints_nothing() {
             let k = rx.read(&mut b);
             text.extend_from_slice(&b[..k]);
         }
-        eprintln!("{mode:?}: 5 min of noise, {} blocks, {:?}", rx.stats().blocks, String::from_utf8_lossy(&text));
+        eprintln!(
+            "{mode:?}: 5 min of noise, {} blocks, {:?}",
+            rx.stats().blocks,
+            String::from_utf8_lossy(&text)
+        );
         assert_eq!(rx.stats().blocks, 0, "{mode:?}");
         assert!(text.is_empty());
         assert!(!rx.locked());
@@ -223,8 +263,16 @@ fn noise_alone_prints_nothing() {
 #[test]
 fn two_transmissions_in_a_row_with_a_gap() {
     let mode = Mode::O8_500;
-    let a1 = to_12k(&tx(mode, "FIRST OVER K\n", 48_000, 1500, 8000), 48_000.0, 0.0);
-    let a2 = to_12k(&tx(mode, "SECOND OVER SK\n", 48_000, 1520, 8000), 48_000.0, 0.0);
+    let a1 = to_12k(
+        &tx(mode, "FIRST OVER K\n", 48_000, 1500, 8000),
+        48_000.0,
+        0.0,
+    );
+    let a2 = to_12k(
+        &tx(mode, "SECOND OVER SK\n", 48_000, 1520, 8000),
+        48_000.0,
+        0.0,
+    );
     let mut a = framed(&a1, mode);
     a.extend_from_slice(&silence(3.3));
     a.extend_from_slice(&a2);
@@ -232,5 +280,8 @@ fn two_transmissions_in_a_row_with_a_gap() {
     let ps = power(&a1);
     add_noise(&mut a, ps, -3.0, 21);
     let mut rx = receiver(mode, 1500);
-    assert_eq!(decode(&mut rx, &to_i16(&a)), "FIRST OVER K\nSECOND OVER SK\n");
+    assert_eq!(
+        decode(&mut rx, &to_i16(&a)),
+        "FIRST OVER K\nSECOND OVER SK\n"
+    );
 }

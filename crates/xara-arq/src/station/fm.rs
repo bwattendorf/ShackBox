@@ -1,10 +1,10 @@
 //! The FM modem (ported from XARA's `xara/src/station/fm.rs`, ARQ only:
 //! no digipeater, no broadcast frames).
-use crate::prelude::*;
 use super::scheduler::{Kind, TxFront};
 use super::{Arq, Common, MIN_GAP, Modem, Options, Report};
 use crate::fm;
 use crate::host::HostEvent;
+use crate::prelude::*;
 use crate::rng::XorShift;
 use crate::time::Time;
 use xara_phy::dsp::quantise;
@@ -31,7 +31,11 @@ pub struct Station {
 
 fn bitrate(bw: FmBandwidth, record: Record, tx: bool) -> Report {
     let shown = record.data_level().map_or(1, DataLevel::get);
-    Report::Bitrate { level: shown, bps: bw.level(record).net_bps().fround_ties_even() as u32, tx }
+    Report::Bitrate {
+        level: shown,
+        bps: bw.level(record).net_bps().fround_ties_even() as u32,
+        tx,
+    }
 }
 
 impl Station {
@@ -75,7 +79,14 @@ impl Station {
                 if c.side != Side::Source {
                     return;
                 }
-                self.c.session.on_ctrl(now, fm::CtrlIn { code: d.code, lead_row: d.lead_row, t_end });
+                self.c.session.on_ctrl(
+                    now,
+                    fm::CtrlIn {
+                        code: d.code,
+                        lead_row: d.lead_row,
+                        t_end,
+                    },
+                );
             }
             // Broadcast (unproto) frames are not handled here.
             Event::Tx(t) if t.record == Record::Broadcast => {}
@@ -105,8 +116,16 @@ impl Station {
                 let cb = self.cb.as_ref()?;
                 (alloc::boxed::Box::new(frame_pieces(cb, *code, *lead, d)), 0)
             }
-            fm::Tx::Data { record, frames, lead } => {
-                let bw = if *record == Record::Connect { self.c.cfg.bw } else { self.c.session.bandwidth() };
+            fm::Tx::Data {
+                record,
+                frames,
+                lead,
+            } => {
+                let bw = if *record == Record::Connect {
+                    self.c.cfg.bw
+                } else {
+                    self.c.session.bandwidth()
+                };
                 if self.modm.bw != bw {
                     self.modm = Modulator::new(bw);
                 }
@@ -114,13 +133,26 @@ impl Station {
                 keyed.extend((1..frames.len()).map(|_| bitrate(bw, *record, true)));
                 let refs: Vec<&[u8]> = frames.iter().map(Vec::as_slice).collect();
                 let key = self.c.session.key();
-                let opt = TxOptions { drive_db: d, pre_signal: false };
+                let opt = TxOptions {
+                    drive_db: d,
+                    pre_signal: false,
+                };
                 let rng = &mut self.rng;
                 let mut r = |n: u32| rng.below(n);
-                (alloc::boxed::Box::new(self.modm.transmission_pieces(*record, key, &refs, *lead, opt, &mut r)), DATA_OVERHANG)
+                (
+                    alloc::boxed::Box::new(
+                        self.modm
+                            .transmission_pieces(*record, key, &refs, *lead, opt, &mut r),
+                    ),
+                    DATA_OVERHANG,
+                )
             }
         };
-        Some((xara_phy::stream::Audio::new(x, alloc::boxed::Box::new(quantise)), tail, keyed))
+        Some((
+            xara_phy::stream::Audio::new(x, alloc::boxed::Box::new(quantise)),
+            tail,
+            keyed,
+        ))
     }
 }
 
@@ -156,11 +188,17 @@ impl Modem for Station {
         self.rx.set_bandwidth(l.bw);
         self.rx.set_key(l.key);
         let answering = self.c.listen_on || l.linked || self.c.session.state() != fm::State::Listen;
-        let records: Vec<Record> = if answering { l.records.clone() } else { Vec::new() };
+        let records: Vec<Record> = if answering {
+            l.records.clone()
+        } else {
+            Vec::new()
+        };
         self.rx.expect(&records, Some(l.nframes));
         self.cb = l.ctrl.map(|(d, u)| Codebook::new(d, u));
         match &self.cb {
-            Some(cb) if !l.codes.is_empty() => self.rx.set_ctrl(Side::Source, Some(cb.clone()), &l.codes),
+            Some(cb) if !l.codes.is_empty() => {
+                self.rx.set_ctrl(Side::Source, Some(cb.clone()), &l.codes)
+            }
             _ => self.rx.set_ctrl(Side::Source, None, &[]),
         }
         self.c.listen = Some(l);
@@ -182,7 +220,9 @@ impl Modem for Station {
         for t in txs {
             let earliest = self.c.tx.next_start(now);
             if let Some((samples, tail, keyed)) = self.render(&t) {
-                self.c.tx.push(samples, tail, earliest, keyed, Kind::Session);
+                self.c
+                    .tx
+                    .push(samples, tail, earliest, keyed, Kind::Session);
             }
         }
     }
@@ -198,7 +238,12 @@ impl Modem for Station {
         for ev in self.rx.feed(&fed) {
             self.on_event(ev);
         }
-        if self.c.session.next_deadline().is_some_and(|d| d <= self.c.now) {
+        if self
+            .c
+            .session
+            .next_deadline()
+            .is_some_and(|d| d <= self.c.now)
+        {
             self.c.session.poll(self.c.now);
         }
         self.drain();
@@ -206,13 +251,20 @@ impl Modem for Station {
 
     fn connect(&mut self, mycall: &str, remote: &str) -> bool {
         let linked = self.c.listen.as_ref().is_some_and(|l| l.linked);
-        if self.c.session.state() == fm::State::AwaitGo && !self.c.tx.ptt() && self.c.tx.is_empty() && !linked {
+        if self.c.session.state() == fm::State::AwaitGo
+            && !self.c.tx.ptt()
+            && self.c.tx.is_empty()
+            && !linked
+        {
             self.c.session = fm::Session::new(self.c.cfg.clone());
         }
         if self.c.session.state() != fm::State::Listen {
             return false;
         }
-        let ok = self.c.session.connect(self.c.now, Some(mycall), remote, &[]);
+        let ok = self
+            .c
+            .session
+            .connect(self.c.now, Some(mycall), remote, &[]);
         self.drain();
         ok
     }
@@ -261,5 +313,9 @@ fn data_in(t: &Transmission, t_end: Time) -> fm::DataIn {
             snr_db: f.snr_db,
         })
         .collect();
-    fm::DataIn { record: t.record, frames, t_end }
+    fm::DataIn {
+        record: t.record,
+        frames,
+        t_end,
+    }
 }

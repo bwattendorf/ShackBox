@@ -22,9 +22,21 @@ fn run(fm: &Fm, sent: &[Vec<u8>]) -> (usize, Receiver) {
 fn refuses_bad_settings() {
     assert!(Receiver::new(22050).is_none());
     assert!(Receiver::new(24000).is_some());
-    assert!(Slicer::new(Config { rate: 20000, ..Config::g3ruh(48000) }).is_none());
-    assert!(Slicer::new(Config { kp: 0.5, ..Config::g3ruh(48000) }).is_none());
-    assert!(Slicer::new(Config { baud: 0, ..Config::g3ruh(48000) }).is_none());
+    assert!(Slicer::new(Config {
+        rate: 20000,
+        ..Config::g3ruh(48000)
+    })
+    .is_none());
+    assert!(Slicer::new(Config {
+        kp: 0.5,
+        ..Config::g3ruh(48000)
+    })
+    .is_none());
+    assert!(Slicer::new(Config {
+        baud: 0,
+        ..Config::g3ruh(48000)
+    })
+    .is_none());
 }
 
 #[test]
@@ -99,9 +111,15 @@ fn data_carrier_detect() {
         rx.push(&audio[..audio.len() / 2]);
         assert!(rx.slicer().dcd(), "rate {rate}: eye {}", rx.slicer().eye());
         let mut rng = Rng::new(3);
-        let x: Vec<i16> = (0..rate / 5).map(|_| (rng.gauss() * 4000.0) as i16).collect();
+        let x: Vec<i16> = (0..rate / 5)
+            .map(|_| (rng.gauss() * 4000.0) as i16)
+            .collect();
         rx.push(&x);
-        assert!(!rx.slicer().dcd(), "rate {rate}: eye {} on noise", rx.slicer().eye());
+        assert!(
+            !rx.slicer().dcd(),
+            "rate {rate}: eye {} on noise",
+            rx.slicer().eye()
+        );
     }
 }
 
@@ -110,7 +128,9 @@ fn noise_alone_gives_no_frames() {
     let mut rng = Rng::new(5);
     for rate in [24000u32, 48000] {
         let mut rx = Receiver::new(rate).unwrap();
-        let x: Vec<i16> = (0..rate * 20).map(|_| (rng.gauss() * 4000.0) as i16).collect();
+        let x: Vec<i16> = (0..rate * 20)
+            .map(|_| (rng.gauss() * 4000.0) as i16)
+            .collect();
         assert!(decode(&mut rx, &x).is_empty());
         assert!(!rx.slicer().dcd());
     }
@@ -157,7 +177,10 @@ fn noise_sweep() {
                 fm.dc_hz = 300.0;
                 ok += run(&fm, &sent).0;
             }
-            println!("{rate} Hz, SNR {db:4.1} dB: {ok} of 60 frames ({:.0}%)", ok as f64 / 0.6);
+            println!(
+                "{rate} Hz, SNR {db:4.1} dB: {ok} of 60 frames ({:.0}%)",
+                ok as f64 / 0.6
+            );
             table.push((rate, db, ok));
         }
     }

@@ -39,7 +39,13 @@ pub struct Config {
 impl Config {
     /// G3RUH 9600 defaults for a discriminator at `rate`.
     pub fn g3ruh(rate: u32) -> Self {
-        Config { rate, baud: crate::BAUD, lp_ratio: 0.6, dc_symbols: 200.0, kp: 0.03 }
+        Config {
+            rate,
+            baud: crate::BAUD,
+            lp_ratio: 0.6,
+            dc_symbols: 200.0,
+            kp: 0.03,
+        }
     }
 }
 
@@ -195,7 +201,12 @@ impl Slicer {
         let i0 = libm::floorf(p);
         let mu = p - i0;
         let i0 = i0 as i32;
-        let (ym1, y0, y1, y2) = (self.at(i0 - 1), self.at(i0), self.at(i0 + 1), self.at(i0 + 2));
+        let (ym1, y0, y1, y2) = (
+            self.at(i0 - 1),
+            self.at(i0),
+            self.at(i0 + 1),
+            self.at(i0 + 2),
+        );
         let a = -mu * (mu - 1.0) * (mu - 2.0) / 6.0;
         let b = (mu + 1.0) * (mu - 1.0) * (mu - 2.0) / 2.0;
         let c = -(mu + 1.0) * mu * (mu - 2.0) / 2.0;
@@ -212,7 +223,11 @@ impl Slicer {
         self.hpos = (self.hpos + 1) % self.nt;
         let (new, old) = self.hist.split_at(self.hpos);
         let mut y = 0.0;
-        for (t, v) in self.taps.iter().zip(old.iter().take(self.nt.saturating_sub(self.hpos)).chain(new.iter())) {
+        for (t, v) in self.taps.iter().zip(
+            old.iter()
+                .take(self.nt.saturating_sub(self.hpos))
+                .chain(new.iter()),
+        ) {
             y += t * v;
         }
         self.dc += (y - self.dc) * self.dc_a;

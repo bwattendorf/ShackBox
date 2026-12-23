@@ -759,8 +759,7 @@ impl<'a> Parts<'a> {
             return Ok(0);
         }
         let with_templates = c.templates_left > 0
-            || c
-                .last_templates
+            || c.last_templates
                 .is_none_or(|t| mono.wrapping_sub(t) >= TEMPLATE_REFRESH_S);
         let source = SOURCE_AUTOMATIC | if c.test { SOURCE_TEST } else { 0 };
         let rx = Receiver {
@@ -778,7 +777,11 @@ impl<'a> Parts<'a> {
         let mut fixed = encode::HEADER_LEN + encode::receiver_set_len(&rx);
         if with_templates {
             fixed += encode::receiver_template_len(rx.antenna.is_some());
-            fixed += c.templates().iter().map(|l| l.template_len()).sum::<usize>();
+            fixed += c
+                .templates()
+                .iter()
+                .map(|l| l.template_len())
+                .sum::<usize>();
         }
         let mut per = [0usize; 4];
         let mut take = [false; QUEUE];

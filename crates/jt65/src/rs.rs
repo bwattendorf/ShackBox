@@ -157,11 +157,7 @@ pub struct Decoded {
 /// (0..63, distinct) to treat as erased. `None` when it cannot: too many
 /// erasures, a repeated or out-of-range position, or more errors than the
 /// code can find.
-pub fn decode(
-    r: &[u8; CODE_SYMBOLS],
-    synd: &[u8; NROOTS],
-    erasures: &[u8],
-) -> Option<Decoded> {
+pub fn decode(r: &[u8; CODE_SYMBOLS], synd: &[u8; NROOTS], erasures: &[u8]) -> Option<Decoded> {
     let no_eras = erasures.len();
     if no_eras > NROOTS {
         return None;
@@ -315,7 +311,10 @@ mod tests {
     struct Lcg(u64);
     impl Lcg {
         fn next(&mut self) -> u32 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             (self.0 >> 33) as u32
         }
         fn below(&mut self, n: u32) -> u32 {

@@ -335,7 +335,10 @@ mod tests {
             assert!(after < 2000);
         }
         let since_key = t + after - last_key_tick;
-        assert!((299..=301).contains(&since_key), "{since_key} ms after the last mark");
+        assert!(
+            (299..=301).contains(&since_key),
+            "{since_key} ms after the last mark"
+        );
     }
 
     #[test]
@@ -360,7 +363,14 @@ mod tests {
         // Marks unchanged; character gap 3 + 2 dits; word gap 7 + 2 + 4.
         assert_eq!(
             r,
-            vec![(true, 60), (false, 300), (true, 60), (false, 780), (true, 60), (false, 300)]
+            vec![
+                (true, 60),
+                (false, 300),
+                (true, 60),
+                (false, 780),
+                (true, 60),
+                (false, 300)
+            ]
         );
         // Plain spacing again.
         assert!(k.set_extra_gaps(0, 0));

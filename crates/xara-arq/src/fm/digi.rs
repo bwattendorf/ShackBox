@@ -1,8 +1,8 @@
-use crate::prelude::*;
 use crate::fm::adapt::SNR_OFFSET_DB;
 use crate::fm::session::NO_LEAD_HEARD;
 use crate::fm::timing::watchdog;
 use crate::host::{HostEvent, QRT_RECEIVED};
+use crate::prelude::*;
 use crate::time::Time;
 use alloc::collections::VecDeque;
 use xara_phy::call::call_hash;
@@ -16,8 +16,17 @@ const POLL_CAP: u32 = 99;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum DigiTx {
-    Ctrl { code: u32, lead: usize, side: Side },
-    Data { record: Record, frame: Vec<u8>, lead: usize, side: Side },
+    Ctrl {
+        code: u32,
+        lead: usize,
+        side: Side,
+    },
+    Data {
+        record: Record,
+        frame: Vec<u8>,
+        lead: usize,
+        side: Side,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -69,7 +78,11 @@ pub struct Digi {
 
 fn snr_in(snr_db: f64, chain: u8) -> u8 {
     let s = snr_db + SNR_OFFSET_DB;
-    snr_byte(if chain != 0 { s.min(f64::from(chain) / 7.0) } else { s })
+    snr_byte(if chain != 0 {
+        s.min(f64::from(chain) / 7.0)
+    } else {
+        s
+    })
 }
 
 impl Digi {
@@ -150,7 +163,9 @@ impl Digi {
         if self.call.is_empty() || bytes.len() != RECORD0_LEN {
             return false;
         }
-        let Some(r) = Record0::parse(bytes) else { return false };
+        let Some(r) = Record0::parse(bytes) else {
+            return false;
+        };
         if r.kind != Kind::Connect {
             return false;
         }
@@ -172,7 +187,11 @@ impl Digi {
         };
         let h = |c: &str| call_hash(c.as_bytes());
         self.keys = if hop == 1 {
-            let next = if r.via2.is_empty() { &r.target } else { &r.via2 };
+            let next = if r.via2.is_empty() {
+                &r.target
+            } else {
+                &r.via2
+            };
             [(h(&self.call), h(&r.source)), (h(next), h(&r.via1))]
         } else {
             [(h(&self.call), h(&r.via1)), (h(&r.target), h(&r.via2))]
@@ -185,10 +204,14 @@ impl Digi {
             self.lead = [LeadIn::default(), LeadIn::default()];
             self.heard = [NO_LEAD_HEARD; 2];
             (self.link_up, self.linked, self.quitting, self.polls) = (false, false, false, 0);
-            (self.last_level, self.expected, self.nack_run, self.offer) = (DataLevel::ONE, DataLevel::ONE, 0, None);
+            (self.last_level, self.expected, self.nack_run, self.offer) =
+                (DataLevel::ONE, DataLevel::ONE, 0, None);
             self.bw = self.own_bw;
-            let vias: Vec<&str> =
-                [&r.via1, &r.via2].into_iter().filter(|v| !v.is_empty()).map(String::as_str).collect();
+            let vias: Vec<&str> = [&r.via1, &r.via2]
+                .into_iter()
+                .filter(|v| !v.is_empty())
+                .map(String::as_str)
+                .collect();
             self.path = format!("{} <-> {} <-> {}", r.source, vias.join(" <-> "), r.target);
             self.out.push_back(DigiOutput::Host(HostEvent::Pending));
             self.log(format!("Starting Digipeater: {}", self.path));
@@ -229,7 +252,9 @@ impl Digi {
             self.send_ctrl(RELAY_FAILED, to);
             return;
         }
-        let Some(mut t) = Trailer::read(record, bytes, true) else { return };
+        let Some(mut t) = Trailer::read(record, bytes, true) else {
+            return;
+        };
         let Some(chain) = t.chain_snr else { return };
         self.lead[from.idx()].report(t.lead_report);
         t.lead_report = self.heard[to.idx()];
@@ -237,10 +262,17 @@ impl Digi {
             self.offer = Some(usize::from(t.level)).filter(|&l| l != 0);
         }
         t.chain_snr = Some(snr_in(snr_db, chain));
-        let Some(f) = t.restamp(record, bytes) else { return };
+        let Some(f) = t.restamp(record, bytes) else {
+            return;
+        };
         self.mask_after_frame(record);
         let lead = self.lead[to.idx()].data_symbols();
-        self.out.push_back(DigiOutput::Tx(DigiTx::Data { record, frame: f, lead, side: to }));
+        self.out.push_back(DigiOutput::Tx(DigiTx::Data {
+            record,
+            frame: f,
+            lead,
+            side: to,
+        }));
         self.announce();
     }
 
@@ -272,7 +304,11 @@ impl Digi {
                 self.log(format!("Digipeating: {}", self.path));
             }
             self.linked = true;
-            self.bw = if code == CONNECT_REPLY_WIDE { FmBandwidth::Wide } else { FmBandwidth::Narrow };
+            self.bw = if code == CONNECT_REPLY_WIDE {
+                FmBandwidth::Wide
+            } else {
+                FmBandwidth::Narrow
+            };
         }
         self.send_ctrl(code, to);
         if code == BREAK {
@@ -307,20 +343,25 @@ impl Digi {
 
     fn end(&mut self, timeout: bool) {
         if self.linked {
-            self.log(format!("Digipeater is disconnected{}", if timeout { " (Timeout)" } else { "" }));
+            self.log(format!(
+                "Digipeater is disconnected{}",
+                if timeout { " (Timeout)" } else { "" }
+            ));
         }
         self.active = false;
         self.deadline = None;
         self.quitting = false;
         self.bw = self.own_bw;
         self.keys = [(0, 0); 2];
-        self.out.push_back(DigiOutput::Host(HostEvent::CancelPending));
+        self.out
+            .push_back(DigiOutput::Host(HostEvent::CancelPending));
         self.out.push_back(DigiOutput::Done);
     }
 
     fn send_ctrl(&mut self, code: u32, side: Side) {
         let lead = usize::from(self.lead[side.idx()].len);
-        self.out.push_back(DigiOutput::Tx(DigiTx::Ctrl { code, lead, side }));
+        self.out
+            .push_back(DigiOutput::Tx(DigiTx::Ctrl { code, lead, side }));
     }
 
     fn codes(&self, side: Side) -> &'static [u32] {
@@ -369,11 +410,18 @@ impl Digi {
 
     fn at(&self, l: usize) -> Vec<Record> {
         let l = DataLevel::clamped(l, self.top());
-        if l == DataLevel::ONE { vec![l.into(), Record::Short] } else { vec![l.into()] }
+        if l == DataLevel::ONE {
+            vec![l.into(), Record::Short]
+        } else {
+            vec![l.into()]
+        }
     }
 
     fn mask_after_frame(&mut self, record: Record) {
-        let l = record.data_level().filter(|&l| l <= self.top()).unwrap_or(DataLevel::ONE);
+        let l = record
+            .data_level()
+            .filter(|&l| l <= self.top())
+            .unwrap_or(DataLevel::ONE);
         self.last_level = l;
         self.nack_run = 0;
         if record != Record::Start {
@@ -396,7 +444,8 @@ impl Digi {
             ACK_DOWN => self.at(self.last_level.down().get()),
             GO_AHEAD => {
                 self.expected = DataLevel::ONE;
-                self.offer.map_or_else(|| vec![Record::Start], |l| self.at(l))
+                self.offer
+                    .map_or_else(|| vec![Record::Start], |l| self.at(l))
             }
             NACK => {
                 let e = self.expected.get();
@@ -426,7 +475,11 @@ impl Digi {
     fn announce(&mut self) {
         let ctrl = Side::BOTH.map(|s| {
             let (key_d, key_u) = self.keys[s.idx()];
-            CtrlListen { key_d, key_u, codes: self.codes(s).to_vec() }
+            CtrlListen {
+                key_d,
+                key_u,
+                codes: self.codes(s).to_vec(),
+            }
         });
         self.out.push_back(DigiOutput::Listen(DigiListen {
             bw: self.bw,
@@ -458,7 +511,15 @@ mod tests {
     }
 
     fn txs(o: &[DigiOutput]) -> Vec<DigiTx> {
-        o.iter().filter_map(|x| if let DigiOutput::Tx(t) = x { Some(t.clone()) } else { None }).collect()
+        o.iter()
+            .filter_map(|x| {
+                if let DigiOutput::Tx(t) = x {
+                    Some(t.clone())
+                } else {
+                    None
+                }
+            })
+            .collect()
     }
 
     #[test]
@@ -468,9 +529,20 @@ mod tests {
         let o = drain(&mut d);
         assert!(o.contains(&DigiOutput::Host(HostEvent::Pending)));
         let t = txs(&o);
-        let DigiTx::Data { record: Record::Connect, frame, side: Side::Target, .. } = &t[0] else { panic!("{t:?}") };
+        let DigiTx::Data {
+            record: Record::Connect,
+            frame,
+            side: Side::Target,
+            ..
+        } = &t[0]
+        else {
+            panic!("{t:?}")
+        };
         let r = Record0::parse(frame).unwrap();
-        assert_eq!((r.hop, r.registered, r.source.as_str(), r.target.as_str()), (1, true, "N0CALL", "N1CALL"));
+        assert_eq!(
+            (r.hop, r.registered, r.source.as_str(), r.target.as_str()),
+            (1, true, "N0CALL", "N1CALL")
+        );
         assert_eq!(r.chain_snr, snr_byte(20.0 + SNR_OFFSET_DB));
         assert_eq!(d.key(Side::Source), call_hash(b"N2CALL"));
         assert_eq!(d.key(Side::Target), call_hash(b"N1CALL"));
@@ -478,7 +550,10 @@ mod tests {
         let mut v2 = Digi::new("N3CALL", FmBandwidth::Narrow);
         assert!(!v2.on_record0(0, &connect("N0CALL", "N2CALL", "N3CALL", "N1CALL", 0), 20.0));
         assert!(v2.on_record0(0, &connect("N0CALL", "N2CALL", "N3CALL", "N1CALL", 1), 20.0));
-        assert_eq!((v2.key(Side::Source), v2.key(Side::Target)), (call_hash(b"N3CALL"), call_hash(b"N1CALL")));
+        assert_eq!(
+            (v2.key(Side::Source), v2.key(Side::Target)),
+            (call_hash(b"N3CALL"), call_hash(b"N1CALL"))
+        );
     }
 
     #[test]
@@ -487,12 +562,31 @@ mod tests {
         d.on_record0(0, &connect("N0CALL", "N2CALL", "", "N1CALL", 0), 20.0);
         drain(&mut d);
         d.on_ctrl(1, 23, 1, Side::Target);
-        assert_eq!(txs(&drain(&mut d)), vec![DigiTx::Ctrl { code: 23, lead: 28, side: Side::Source }]);
+        assert_eq!(
+            txs(&drain(&mut d)),
+            vec![DigiTx::Ctrl {
+                code: 23,
+                lead: 28,
+                side: Side::Source
+            }]
+        );
         d.on_ctrl(2, 14, 28, Side::Source);
         let o = drain(&mut d);
-        assert_eq!(txs(&o)[0], DigiTx::Ctrl { code: 14, lead: 28, side: Side::Target });
-        let Some(DigiOutput::Listen(l)) = o.last() else { panic!() };
-        assert_eq!((l.records.clone(), l.data_key), (vec![Record::Start], call_hash(b"N1CALL")));
+        assert_eq!(
+            txs(&o)[0],
+            DigiTx::Ctrl {
+                code: 14,
+                lead: 28,
+                side: Side::Target
+            }
+        );
+        let Some(DigiOutput::Listen(l)) = o.last() else {
+            panic!()
+        };
+        assert_eq!(
+            (l.records.clone(), l.data_key),
+            (vec![Record::Start], call_hash(b"N1CALL"))
+        );
         let len = FmBandwidth::Narrow.level(Record::Start).frame_bytes();
         let f = build_data(
             Record::Start,
@@ -501,28 +595,68 @@ mod tests {
             false,
             3,
             false,
-            Trailer { lead_report: 5, level: 4, chain_snr: Some(0) },
+            Trailer {
+                lead_report: 5,
+                level: 4,
+                chain_snr: Some(0),
+            },
         );
         d.on_data(3, Record::Start, true, &f, 15.0);
         let t = txs(&drain(&mut d));
-        let DigiTx::Data { record: Record::Start, frame, side: Side::Source, .. } = &t[0] else { panic!("{t:?}") };
+        let DigiTx::Data {
+            record: Record::Start,
+            frame,
+            side: Side::Source,
+            ..
+        } = &t[0]
+        else {
+            panic!("{t:?}")
+        };
         let p = parse_data(Record::Start, frame, true).unwrap();
         assert_eq!(p.data, b"hello");
-        assert_eq!(p.trailer, Trailer { lead_report: 28, level: 4, chain_snr: Some(snr_byte(15.0 + SNR_OFFSET_DB)) });
+        assert_eq!(
+            p.trailer,
+            Trailer {
+                lead_report: 28,
+                level: 4,
+                chain_snr: Some(snr_byte(15.0 + SNR_OFFSET_DB))
+            }
+        );
         d.on_data(4, Record::Start, false, &[], 0.0);
-        assert_eq!(txs(&drain(&mut d)), vec![DigiTx::Ctrl { code: 22, lead: 28, side: Side::Source }]);
+        assert_eq!(
+            txs(&drain(&mut d)),
+            vec![DigiTx::Ctrl {
+                code: 22,
+                lead: 28,
+                side: Side::Source
+            }]
+        );
         d.on_ctrl(5, 7, 28, Side::Source);
         let o = drain(&mut d);
-        let Some(DigiOutput::Listen(l)) = o.last() else { panic!() };
+        let Some(DigiOutput::Listen(l)) = o.last() else {
+            panic!()
+        };
         assert_eq!(l.records, vec![rec(2)]);
         d.on_ctrl(6, 4, 28, Side::Source);
         drain(&mut d);
         d.on_ctrl(7, 14, 28, Side::Target);
         let o = drain(&mut d);
-        let Some(DigiOutput::Listen(l)) = o.last() else { panic!() };
-        assert_eq!((l.data_key, l.records.clone()), (call_hash(b"N2CALL"), vec![rec(4)]));
+        let Some(DigiOutput::Listen(l)) = o.last() else {
+            panic!()
+        };
+        assert_eq!(
+            (l.data_key, l.records.clone()),
+            (call_hash(b"N2CALL"), vec![rec(4)])
+        );
         d.on_ctrl(8, 3, 28, Side::Target);
-        assert_eq!(txs(&drain(&mut d)), vec![DigiTx::Ctrl { code: 3, lead: 28, side: Side::Source }]);
+        assert_eq!(
+            txs(&drain(&mut d)),
+            vec![DigiTx::Ctrl {
+                code: 3,
+                lead: 28,
+                side: Side::Source
+            }]
+        );
         d.on_tx_done();
         assert!(!d.active());
         assert!(drain(&mut d).contains(&DigiOutput::Host(HostEvent::CancelPending)));

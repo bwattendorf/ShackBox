@@ -40,7 +40,11 @@ fn winlink_lines_and_messages() {
 fn lzhuf_decompress() {
     let mut z = Box::new(winlink::lzhuf::Lzhuf::new());
     let mut seeds = Vec::new();
-    for text in [&b"Hello Winlink from W1BAW, a made-up message body.\r\n"[..], &[b'A'; 3000], b""] {
+    for text in [
+        &b"Hello Winlink from W1BAW, a made-up message body.\r\n"[..],
+        &[b'A'; 3000],
+        b"",
+    ] {
         let mut out = vec![0u8; 8000];
         if let Ok(n) = winlink::lzhuf::compress(&mut z, text, &mut out) {
             seeds.push(out[..n].to_vec());
@@ -74,10 +78,18 @@ fn winlink_session_on_received_bytes() {
         fuzzkit::Config::new("winlink_session", 10_000),
         {
             let seeds: Vec<Vec<u8>> = seeds.iter().map(|s| s.to_vec()).collect();
-            move |rng: &mut fuzzkit::Rng| (0..rng.range(1, 30)).map(|_| fuzzkit::gen_bytes(rng, &seeds, 600)).collect::<Vec<_>>()
+            move |rng: &mut fuzzkit::Rng| {
+                (0..rng.range(1, 30))
+                    .map(|_| fuzzkit::gen_bytes(rng, &seeds, 600))
+                    .collect::<Vec<_>>()
+            }
         },
         |chunks: &Vec<Vec<u8>>, rng| {
-            let role = if rng.one_in(2) { winlink::session::Role::Client } else { winlink::session::Role::Gateway };
+            let role = if rng.one_in(2) {
+                winlink::session::Role::Client
+            } else {
+                winlink::session::Role::Gateway
+            };
             let mut cfg = winlink::session::Config::new(role, b"W1BAW");
             cfg.set_challenge(b"23753528");
             let mut s = Box::new(winlink::session::Session::new(cfg));
@@ -100,7 +112,13 @@ fn winlink_session_on_received_bytes() {
                 let _ = black_box((s.error_text(), s.remote_call(), s.progress()));
             }
         },
-        |chunks: &Vec<Vec<u8>>| chunks.iter().map(|f| fuzzkit::show_bytes(f)).collect::<Vec<_>>().join("\n"),
+        |chunks: &Vec<Vec<u8>>| {
+            chunks
+                .iter()
+                .map(|f| fuzzkit::show_bytes(f))
+                .collect::<Vec<_>>()
+                .join("\n")
+        },
     );
 }
 
@@ -126,12 +144,18 @@ fn winlink_free_webmic(b: &[u8]) -> bool {
 
 #[test]
 fn small_text_fields() {
-    fuzzkit::text("small_fields", 200_000, &["FN42", "FN42ab", "20261220T123456Z", "W1BAW"], 40, |s| {
-        let _ = black_box(pskreport::grid::Grid::parse(s));
-        let _ = black_box(hamclock::time::parse_tag(s.as_bytes()));
-        let _ = black_box(vara::store::load_seeds(s.as_bytes()));
-        let _ = black_box(weather::time::parse_iso(s.as_bytes()));
-    });
+    fuzzkit::text(
+        "small_fields",
+        200_000,
+        &["FN42", "FN42ab", "20261220T123456Z", "W1BAW"],
+        40,
+        |s| {
+            let _ = black_box(pskreport::grid::Grid::parse(s));
+            let _ = black_box(hamclock::time::parse_tag(s.as_bytes()));
+            let _ = black_box(vara::store::load_seeds(s.as_bytes()));
+            let _ = black_box(weather::time::parse_iso(s.as_bytes()));
+        },
+    );
 }
 
 // ---- call lookups ----
@@ -173,7 +197,14 @@ impl wlgw::json::Sink for Sink {
     fn close(&mut self, depth: usize, _array: bool) {
         self.0 += depth;
     }
-    fn scalar(&mut self, depth: usize, key: &[u8], _kind: wlgw::json::Kind, value: &[u8], _cut: bool) {
+    fn scalar(
+        &mut self,
+        depth: usize,
+        key: &[u8],
+        _kind: wlgw::json::Kind,
+        value: &[u8],
+        _cut: bool,
+    ) {
         self.0 += depth + key.len() + value.len();
     }
 }
@@ -201,8 +232,12 @@ fn gateway_lists() {
         let _ = fr.feed(b, &mut |c| {
             let _ = black_box(c);
         });
-        let _ = black_box(wlgw::file::parse_header(&fuzzkit::arr::<{ wlgw::file::HEADER_LEN }>(b)));
-        let _ = black_box(wlgw::file::decode(&fuzzkit::arr::<{ wlgw::file::RECORD_LEN }>(b)));
+        let _ = black_box(wlgw::file::parse_header(&fuzzkit::arr::<
+            { wlgw::file::HEADER_LEN },
+        >(b)));
+        let _ = black_box(wlgw::file::decode(&fuzzkit::arr::<
+            { wlgw::file::RECORD_LEN },
+        >(b)));
         let _ = black_box(wlgw::catalog::is_item(b));
     });
 }
@@ -309,7 +344,11 @@ fn awards_prefix_table_and_lotw_report() {
 /// Records with a CRC-32 at the end: the CRC made right again after the
 /// mutation, so the field checks behind it are reached.
 fn fix_tail_crc(v: &mut [u8]) {
-    let at = if v.len() == lookups::cache::RECORD_LEN { 188 } else { v.len().saturating_sub(4) };
+    let at = if v.len() == lookups::cache::RECORD_LEN {
+        188
+    } else {
+        v.len().saturating_sub(4)
+    };
     if v.len() >= at + 4 && at > 0 {
         let c = fuzzkit::crc32(&v[..at]).to_le_bytes();
         v[at..at + 4].copy_from_slice(&c);
@@ -329,27 +368,42 @@ fn saved_records_behind_their_crc() {
     let mut pb = [0u8; morse_trainer::progress::Progress::BYTES];
     pr.to_bytes(&mut pb);
     let rec = lookups::qrz::parse_call(b"<QRZDatabase><Callsign><call>W1BAW</call><fname>Test</fname><grid>FN42</grid><lat>42.0</lat><lon>-71.0</lon></Callsign></QRZDatabase>").unwrap();
-    let cb = lookups::cache::Entry { source: lookups::Service::Qrz, fetched_s: 1_766_246_000, rec }.pack();
+    let cb = lookups::cache::Entry {
+        source: lookups::Service::Qrz,
+        fetched_s: 1_766_246_000,
+        rec,
+    }
+    .pack();
     // the fix-up must agree with each record's own CRC, or the test would
     // only ever exercise the CRC check
     for good in [&sb[..], &nb[..], &pb[..], &cb[..]] {
         let mut v = good.to_vec();
         fix_tail_crc(&mut v);
-        assert_eq!(v, good, "the test's CRC fix-up does not match the record's CRC");
+        assert_eq!(
+            v, good,
+            "the test's CRC fix-up does not match the record's CRC"
+        );
     }
     assert!(morse_trainer::progress::Progress::from_bytes(&pb).is_some());
     assert!(lookups::cache::Entry::unpack(&cb).is_some());
-    fuzzkit::bytes_fixed("crc_records", 100_000, &[&sb, &nb, &pb, &cb], 2000, |v: &mut Vec<u8>| fix_tail_crc(v), |b| {
-        let _ = black_box(morse_trainer::settings::Settings::from_bytes(b));
-        let _ = black_box(morse_trainer::settings::Snapshots::from_bytes(b));
-        let _ = black_box(morse_trainer::progress::Progress::from_bytes(b));
-        if let Some(e) = lookups::cache::Entry::unpack(b) {
-            // what unpacks packs to a record that unpacks to the same
-            // (the reserved bytes 7 and 168..188 are not checked on reading,
-            // so the bytes themselves need not come back)
-            let p = e.pack();
-            let again = lookups::cache::Entry::unpack(&p).expect("a packed record unpacks");
-            assert_eq!(again.pack(), p, "cache record does not round-trip");
-        }
-    });
+    fuzzkit::bytes_fixed(
+        "crc_records",
+        100_000,
+        &[&sb, &nb, &pb, &cb],
+        2000,
+        |v: &mut Vec<u8>| fix_tail_crc(v),
+        |b| {
+            let _ = black_box(morse_trainer::settings::Settings::from_bytes(b));
+            let _ = black_box(morse_trainer::settings::Snapshots::from_bytes(b));
+            let _ = black_box(morse_trainer::progress::Progress::from_bytes(b));
+            if let Some(e) = lookups::cache::Entry::unpack(b) {
+                // what unpacks packs to a record that unpacks to the same
+                // (the reserved bytes 7 and 168..188 are not checked on reading,
+                // so the bytes themselves need not come back)
+                let p = e.pack();
+                let again = lookups::cache::Entry::unpack(&p).expect("a packed record unpacks");
+                assert_eq!(again.pack(), p, "cache record does not round-trip");
+            }
+        },
+    );
 }

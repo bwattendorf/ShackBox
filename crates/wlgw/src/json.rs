@@ -384,10 +384,15 @@ mod tests {
     struct Log(Vec<String>);
     impl Sink for Log {
         fn open(&mut self, d: usize, k: &[u8], a: bool) {
-            self.0.push(format!("open {d} {} {}", String::from_utf8_lossy(k), if a { "[" } else { "{" }));
+            self.0.push(format!(
+                "open {d} {} {}",
+                String::from_utf8_lossy(k),
+                if a { "[" } else { "{" }
+            ));
         }
         fn close(&mut self, d: usize, a: bool) {
-            self.0.push(format!("close {d} {}", if a { "]" } else { "}" }));
+            self.0
+                .push(format!("close {d} {}", if a { "]" } else { "}" }));
         }
         fn scalar(&mut self, d: usize, k: &[u8], kind: Kind, v: &[u8], cut: bool) {
             self.0.push(format!(
@@ -409,7 +414,8 @@ mod tests {
 
     #[test]
     fn events_in_order() {
-        let (ev, r) = run(br#" {"a": [1, -2.5e3, "x\"y\u0041\u00e9", true, null, {}], "b": {"c": false}} "#);
+        let (ev, r) =
+            run(br#" {"a": [1, -2.5e3, "x\"y\u0041\u00e9", true, null, {}], "b": {"c": false}} "#);
         assert_eq!(r, Ok(()));
         assert_eq!(
             ev,
@@ -444,7 +450,10 @@ mod tests {
         let t = br#"{"Gateways":[{"Callsign":"N0GATE-10","Latitude":41.5,"GatewayChannels":[{"Frequency":145050000}]}],"x":"long value long value long value long value long value long value long value"}"#;
         let (whole, r) = run(t);
         assert_eq!(r, Ok(()));
-        assert!(whole.iter().any(|e| e.ends_with('+')), "the long value is cut and flagged");
+        assert!(
+            whole.iter().any(|e| e.ends_with('+')),
+            "the long value is cut and flagged"
+        );
         for cut in 0..=t.len() {
             let mut p = Parser::new();
             let mut l = Log::default();
@@ -509,7 +518,9 @@ mod tests {
             let n = (x % 300) as usize;
             let mut v = Vec::new();
             for _ in 0..n {
-                x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                x = x
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 const ALPHA: &[u8] = b"{}[]\",:\\ u0aZ1-e.tn\x00\xff";
                 v.push(ALPHA[(x >> 40) as usize % ALPHA.len()]);
             }

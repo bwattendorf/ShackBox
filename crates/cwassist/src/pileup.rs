@@ -103,7 +103,12 @@ fn clamp_i32(x: i64) -> i32 {
 
 impl PileUp {
     pub const fn new() -> Self {
-        PileUp { m: [Mark { hz: 0, t_ms: 0 }; HISTORY], n: 0, dx_hz: None, max_age_ms: MAX_AGE_MS }
+        PileUp {
+            m: [Mark { hz: 0, t_ms: 0 }; HISTORY],
+            n: 0,
+            dx_hz: None,
+            max_age_ms: MAX_AGE_MS,
+        }
     }
 
     /// Forget every mark (a new DX, a band change).
@@ -122,7 +127,11 @@ impl PileUp {
 
     fn drop_old(&mut self, now_ms: u32) {
         let max = self.max_age_ms;
-        let keep = self.marks().iter().filter(|m| now_ms.wrapping_sub(m.t_ms) < max).count();
+        let keep = self
+            .marks()
+            .iter()
+            .filter(|m| now_ms.wrapping_sub(m.t_ms) < max)
+            .count();
         let from = self.n - keep;
         self.m.copy_within(from..self.n, 0);
         self.n = keep;
@@ -212,7 +221,16 @@ mod tests {
         p.report(7_027_400, 0);
         p.report(7_028_500, 20_000);
         let g = p.guess(21_000).unwrap();
-        assert_eq!(g, Guess { previous_hz: 7_027_400, last_hz: 7_028_500, step_hz: 1_100, next_hz: 7_029_600, pattern: Pattern::Up });
+        assert_eq!(
+            g,
+            Guess {
+                previous_hz: 7_027_400,
+                last_hz: 7_028_500,
+                step_hz: 1_100,
+                next_hz: 7_029_600,
+                pattern: Pattern::Up
+            }
+        );
         p.report(7_027_900, 40_000);
         let g = p.guess(41_000).unwrap();
         assert_eq!((g.pattern, g.next_hz), (Pattern::Down, 7_027_300));
@@ -224,7 +242,10 @@ mod tests {
         p.report(14_027_000, 0);
         p.report(14_027_100, 30_000);
         let g = p.guess(30_000).unwrap();
-        assert_eq!((g.pattern, g.next_hz, g.step_hz), (Pattern::Fixed, 14_027_100, 0));
+        assert_eq!(
+            (g.pattern, g.next_hz, g.step_hz),
+            (Pattern::Fixed, 14_027_100, 0)
+        );
     }
 
     #[test]
@@ -245,7 +266,10 @@ mod tests {
         assert!(!p.report(7_025_030, 0), "the DX's own 5NN");
         assert!(p.report(7_027_000, 1_000));
         assert!(!p.report(7_027_020, 3_000), "the caller repeating it");
-        assert!(p.report(7_027_020, 30_000), "another contact on the same spot later");
+        assert!(
+            p.report(7_027_020, 30_000),
+            "another contact on the same spot later"
+        );
         assert_eq!(p.guess(30_000).map(|g| g.pattern), Some(Pattern::Fixed));
     }
 
@@ -254,12 +278,18 @@ mod tests {
         let mut p = PileUp::new();
         p.report(7_027_000, 0);
         p.report(7_028_000, 10_000);
-        assert!(p.guess(10_000 + MAX_AGE_MS).is_none(), "both too old by then");
+        assert!(
+            p.guess(10_000 + MAX_AGE_MS).is_none(),
+            "both too old by then"
+        );
         for i in 0..10u32 {
             p.report(7_020_000 + i * 1_000, 200_000 + i * 20_000);
         }
         let g = p.guess(400_000).unwrap();
-        assert_eq!((g.previous_hz, g.last_hz, g.next_hz), (7_028_000, 7_029_000, 7_030_000));
+        assert_eq!(
+            (g.previous_hz, g.last_hz, g.next_hz),
+            (7_028_000, 7_029_000, 7_030_000)
+        );
         p.clear();
         assert!(p.guess(400_000).is_none());
     }

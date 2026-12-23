@@ -203,7 +203,10 @@ impl Receiver {
             desc: Descrambler::new(),
             nrzi: NrziDecoder::new(),
             hdlc: hdlc::Receiver::new(),
-            q: [Slot { len: 0, buf: [0; FRAME_MAX] }; QUEUE],
+            q: [Slot {
+                len: 0,
+                buf: [0; FRAME_MAX],
+            }; QUEUE],
             q_head: 0,
             q_n: 0,
             counts: Counts::default(),
@@ -346,7 +349,10 @@ impl Receiver {
         // Matched filter (one symbol long).
         let old_re = self.mf_re.get(self.mf_pos).copied().unwrap_or(0.0);
         let old_im = self.mf_im.get(self.mf_pos).copied().unwrap_or(0.0);
-        if let (Some(a), Some(b)) = (self.mf_re.get_mut(self.mf_pos), self.mf_im.get_mut(self.mf_pos)) {
+        if let (Some(a), Some(b)) = (
+            self.mf_re.get_mut(self.mf_pos),
+            self.mf_im.get_mut(self.mf_pos),
+        ) {
             *a = w_re;
             *b = w_im;
         }
@@ -407,7 +413,10 @@ impl Receiver {
                 self.fll_count = 0;
             }
         }
-        if let (Some(a), Some(b)) = (self.zl_re.get_mut(self.zl_pos), self.zl_im.get_mut(self.zl_pos)) {
+        if let (Some(a), Some(b)) = (
+            self.zl_re.get_mut(self.zl_pos),
+            self.zl_im.get_mut(self.zl_pos),
+        ) {
             *a = z_re;
             *b = z_im;
         }
@@ -465,7 +474,11 @@ impl Receiver {
             self.locked = false;
         }
         let level = (y > 0.0) as u8;
-        let l = if self.scrambled { self.desc.push(level) } else { level };
+        let l = if self.scrambled {
+            self.desc.push(level)
+        } else {
+            level
+        };
         let bit = self.nrzi.push(l);
         if let Some(n) = self.hdlc.push(bit) {
             self.counts.frames = self.counts.frames.wrapping_add(1);

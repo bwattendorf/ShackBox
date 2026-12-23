@@ -40,8 +40,14 @@ pub struct Limits {
 
 pub fn limits(svc: Service) -> Limits {
     match svc {
-        Service::Qrz | Service::HamQth | Service::AprsFi => Limits { gap_s: 10, per_day: 500 },
-        Service::RadioId => Limits { gap_s: 10, per_day: 200 },
+        Service::Qrz | Service::HamQth | Service::AprsFi => Limits {
+            gap_s: 10,
+            per_day: 500,
+        },
+        Service::RadioId => Limits {
+            gap_s: 10,
+            per_day: 200,
+        },
     }
 }
 
@@ -136,9 +142,24 @@ impl Default for Policy {
 impl Policy {
     /// Everything off, nothing heard.
     pub const fn new() -> Policy {
-        const S: SvcState = SvcState { on: false, have_credentials: false, next_s: 0, backoff_s: 0, day: 0, day_count: 0 };
-        const H: Heard = Heard { call: Text::<12>::EMPTY, dmr_id: 0, at_s: 0, used: false };
-        Policy { svc: [S; 4], heard: [H; HEARD_N] }
+        const S: SvcState = SvcState {
+            on: false,
+            have_credentials: false,
+            next_s: 0,
+            backoff_s: 0,
+            day: 0,
+            day_count: 0,
+        };
+        const H: Heard = Heard {
+            call: Text::<12>::EMPTY,
+            dmr_id: 0,
+            at_s: 0,
+            used: false,
+        };
+        Policy {
+            svc: [S; 4],
+            heard: [H; HEARD_N],
+        }
     }
 
     fn st(&mut self, svc: Service) -> &mut SvcState {
@@ -177,11 +198,21 @@ impl Policy {
             Some(i) => i,
             None => match self.heard.iter().position(|h| !h.used) {
                 Some(i) => i,
-                None => self.heard.iter().enumerate().min_by_key(|(_, h)| h.at_s).map_or(0, |(i, _)| i),
+                None => self
+                    .heard
+                    .iter()
+                    .enumerate()
+                    .min_by_key(|(_, h)| h.at_s)
+                    .map_or(0, |(i, _)| i),
             },
         };
         if let Some(h) = self.heard.get_mut(i) {
-            *h = Heard { call, dmr_id, at_s: now_s, used: true };
+            *h = Heard {
+                call,
+                dmr_id,
+                at_s: now_s,
+                used: true,
+            };
         }
     }
 
@@ -190,7 +221,10 @@ impl Policy {
         let recent = |h: &Heard| h.used && now_s >= h.at_s && now_s - h.at_s <= HEARD_WINDOW_S;
         match subject {
             Subject::Call(c) => match call_sign(c) {
-                Some(c) => self.heard.iter().any(|h| recent(h) && h.dmr_id == 0 && h.call == c),
+                Some(c) => self
+                    .heard
+                    .iter()
+                    .any(|h| recent(h) && h.dmr_id == 0 && h.call == c),
                 None => false,
             },
             Subject::DmrId(id) => id != 0 && self.heard.iter().any(|h| recent(h) && h.dmr_id == id),
@@ -199,8 +233,17 @@ impl Policy {
 
     /// May `svc` be asked about `subject` now? `cached` is the card
     /// cache's entry for it from this service, if any.
-    pub fn check(&self, svc: Service, subject: Subject<'_>, now_s: u32, have_tls: bool, cached: Option<&Entry>) -> Decision {
-        let Some(s) = self.svc.get(svc.index()) else { return Decision::Off };
+    pub fn check(
+        &self,
+        svc: Service,
+        subject: Subject<'_>,
+        now_s: u32,
+        have_tls: bool,
+        cached: Option<&Entry>,
+    ) -> Decision {
+        let Some(s) = self.svc.get(svc.index()) else {
+            return Decision::Off;
+        };
         if !s.on {
             return Decision::Off;
         }
@@ -277,44 +320,111 @@ mod tests {
         let mut p = Policy::new();
         p.heard_call("K1ABC", T0);
         for svc in Service::ALL {
-            assert_eq!(p.check(svc, Subject::Call("K1ABC"), T0, true, None), Decision::Off);
+            assert_eq!(
+                p.check(svc, Subject::Call("K1ABC"), T0, true, None),
+                Decision::Off
+            );
         }
         p.configure(Service::Qrz, true, false);
-        assert_eq!(p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, None), Decision::NoCredentials);
+        assert_eq!(
+            p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, None),
+            Decision::NoCredentials
+        );
         p.configure(Service::Qrz, true, true);
-        assert_eq!(p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, None), Decision::Go);
+        assert_eq!(
+            p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, None),
+            Decision::Go
+        );
         p.configure(Service::RadioId, true, false);
-        assert_eq!(p.check(Service::RadioId, Subject::Call("K1ABC"), T0, true, None), Decision::Go, "no account needed");
+        assert_eq!(
+            p.check(Service::RadioId, Subject::Call("K1ABC"), T0, true, None),
+            Decision::Go,
+            "no account needed"
+        );
     }
 
     #[test]
     fn https_only() {
         let p = ready(Service::AprsFi);
-        assert_eq!(p.check(Service::AprsFi, Subject::Call("K1ABC"), T0, false, None), Decision::NoTls);
+        assert_eq!(
+            p.check(Service::AprsFi, Subject::Call("K1ABC"), T0, false, None),
+            Decision::NoTls
+        );
     }
 
     #[test]
     fn only_stations_heard_lately() {
         let mut p = ready(Service::HamQth);
-        assert_eq!(p.check(Service::HamQth, Subject::Call("N0CALL"), T0, true, None), Decision::NotHeard);
-        assert_eq!(p.check(Service::HamQth, Subject::Call("k1abc"), T0 + HEARD_WINDOW_S, true, None), Decision::Go);
-        assert_eq!(p.check(Service::HamQth, Subject::Call("K1ABC"), T0 + HEARD_WINDOW_S + 1, true, None), Decision::NotHeard);
-        assert_eq!(p.check(Service::HamQth, Subject::Call("K1ABC"), T0 - 1, true, None), Decision::NotHeard, "clock back");
-        assert_eq!(p.check(Service::HamQth, Subject::Call("not a call"), T0, true, None), Decision::NotHeard);
+        assert_eq!(
+            p.check(Service::HamQth, Subject::Call("N0CALL"), T0, true, None),
+            Decision::NotHeard
+        );
+        assert_eq!(
+            p.check(
+                Service::HamQth,
+                Subject::Call("k1abc"),
+                T0 + HEARD_WINDOW_S,
+                true,
+                None
+            ),
+            Decision::Go
+        );
+        assert_eq!(
+            p.check(
+                Service::HamQth,
+                Subject::Call("K1ABC"),
+                T0 + HEARD_WINDOW_S + 1,
+                true,
+                None
+            ),
+            Decision::NotHeard
+        );
+        assert_eq!(
+            p.check(Service::HamQth, Subject::Call("K1ABC"), T0 - 1, true, None),
+            Decision::NotHeard,
+            "clock back"
+        );
+        assert_eq!(
+            p.check(Service::HamQth, Subject::Call("not a call"), T0, true, None),
+            Decision::NotHeard
+        );
         p.heard_call("K1ABC", T0 + 1000);
-        assert_eq!(p.check(Service::HamQth, Subject::Call("K1ABC"), T0 + 1500, true, None), Decision::Go, "heard again");
-        assert_eq!(p.check(Service::HamQth, Subject::DmrId(3_100_001), T0, true, None), Decision::NotHeard, "IDs: RadioID only");
+        assert_eq!(
+            p.check(
+                Service::HamQth,
+                Subject::Call("K1ABC"),
+                T0 + 1500,
+                true,
+                None
+            ),
+            Decision::Go,
+            "heard again"
+        );
+        assert_eq!(
+            p.check(Service::HamQth, Subject::DmrId(3_100_001), T0, true, None),
+            Decision::NotHeard,
+            "IDs: RadioID only"
+        );
     }
 
     #[test]
     fn dmr_ids_heard() {
         let mut p = Policy::new();
         p.configure(Service::RadioId, true, false);
-        assert_eq!(p.check(Service::RadioId, Subject::DmrId(3_100_001), T0, true, None), Decision::NotHeard);
+        assert_eq!(
+            p.check(Service::RadioId, Subject::DmrId(3_100_001), T0, true, None),
+            Decision::NotHeard
+        );
         p.heard_id(3_100_001, T0);
         p.heard_id(0, T0);
-        assert_eq!(p.check(Service::RadioId, Subject::DmrId(3_100_001), T0, true, None), Decision::Go);
-        assert_eq!(p.check(Service::RadioId, Subject::DmrId(0), T0, true, None), Decision::NotHeard);
+        assert_eq!(
+            p.check(Service::RadioId, Subject::DmrId(3_100_001), T0, true, None),
+            Decision::Go
+        );
+        assert_eq!(
+            p.check(Service::RadioId, Subject::DmrId(0), T0, true, None),
+            Decision::NotHeard
+        );
     }
 
     #[test]
@@ -326,19 +436,41 @@ mod tests {
             c.push(char::from(b'A' + (i / 26) as u8));
             p.heard_call(c.as_str(), T0 + i);
         }
-        assert!(!p.was_heard(Subject::Call("K1AAA"), T0 + 40), "oldest dropped");
+        assert!(
+            !p.was_heard(Subject::Call("K1AAA"), T0 + 40),
+            "oldest dropped"
+        );
         assert!(p.was_heard(Subject::Call("K1AIB"), T0 + 40), "newest kept");
     }
 
     #[test]
     fn a_fresh_cache_entry_answers_instead() {
         let p = ready(Service::Qrz);
-        let e = Entry { source: Service::Qrz, fetched_s: T0 - 100, rec: CallRecord::default() };
-        assert_eq!(p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, Some(&e)), Decision::Fresh);
-        let old = Entry { fetched_s: T0 - 31 * 86_400, ..e };
-        assert_eq!(p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, Some(&old)), Decision::Go);
-        let other = Entry { source: Service::HamQth, ..e };
-        assert_eq!(p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, Some(&other)), Decision::Go);
+        let e = Entry {
+            source: Service::Qrz,
+            fetched_s: T0 - 100,
+            rec: CallRecord::default(),
+        };
+        assert_eq!(
+            p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, Some(&e)),
+            Decision::Fresh
+        );
+        let old = Entry {
+            fetched_s: T0 - 31 * 86_400,
+            ..e
+        };
+        assert_eq!(
+            p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, Some(&old)),
+            Decision::Go
+        );
+        let other = Entry {
+            source: Service::HamQth,
+            ..e
+        };
+        assert_eq!(
+            p.check(Service::Qrz, Subject::Call("K1ABC"), T0, true, Some(&other)),
+            Decision::Go
+        );
     }
 
     #[test]
@@ -347,7 +479,10 @@ mod tests {
         let q = Subject::Call("K1ABC");
         p.sent(Service::Qrz, T0);
         p.done(Service::Qrz, true, T0);
-        assert_eq!(p.check(Service::Qrz, q, T0 + 3, true, None), Decision::Wait(7));
+        assert_eq!(
+            p.check(Service::Qrz, q, T0 + 3, true, None),
+            Decision::Wait(7)
+        );
         assert_eq!(p.check(Service::Qrz, q, T0 + 10, true, None), Decision::Go);
         // failures double the wait up to the limit, an answer resets it
         let mut waits = std::vec::Vec::new();
@@ -362,7 +497,10 @@ mod tests {
             t += 4000;
             p.heard_call("K1ABC", t);
         }
-        assert_eq!(&waits[..], &[30, 60, 120, 240, 480, 960, 1920, 3600, 3600, 3600]);
+        assert_eq!(
+            &waits[..],
+            &[30, 60, 120, 240, 480, 960, 1920, 3600, 3600, 3600]
+        );
         p.done(Service::Qrz, true, t);
         assert_eq!(p.check(Service::Qrz, q, t + 10, true, None), Decision::Go);
         // the daily cap, reset on the next UTC day
@@ -375,10 +513,16 @@ mod tests {
         }
         let now = day0 + 2010;
         p.heard_call("K1ABC", now);
-        assert_eq!(p.check(Service::RadioId, q, now, true, None), Decision::DailyCap);
+        assert_eq!(
+            p.check(Service::RadioId, q, now, true, None),
+            Decision::DailyCap
+        );
         let tomorrow = day0 + 86_400;
         p.heard_call("K1ABC", tomorrow);
-        assert_eq!(p.check(Service::RadioId, q, tomorrow, true, None), Decision::Go);
+        assert_eq!(
+            p.check(Service::RadioId, q, tomorrow, true, None),
+            Decision::Go
+        );
     }
 
     #[test]
@@ -388,12 +532,24 @@ mod tests {
         p.done(Service::AprsFi, false, T0);
         p.configure(Service::AprsFi, false, true);
         p.configure(Service::AprsFi, true, true);
-        assert_eq!(p.check(Service::AprsFi, Subject::Call("K1ABC"), T0 + 1, true, None), Decision::Go);
+        assert_eq!(
+            p.check(Service::AprsFi, Subject::Call("K1ABC"), T0 + 1, true, None),
+            Decision::Go
+        );
     }
 
     #[test]
     fn decision_codes_are_distinct() {
-        let all = [Decision::Go, Decision::Off, Decision::NoCredentials, Decision::NoTls, Decision::NotHeard, Decision::Fresh, Decision::DailyCap, Decision::Wait(1)];
+        let all = [
+            Decision::Go,
+            Decision::Off,
+            Decision::NoCredentials,
+            Decision::NoTls,
+            Decision::NotHeard,
+            Decision::Fresh,
+            Decision::DailyCap,
+            Decision::Wait(1),
+        ];
         for (i, a) in all.iter().enumerate() {
             assert!(!a.text().is_empty());
             for b in &all[i + 1..] {

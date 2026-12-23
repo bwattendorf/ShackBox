@@ -13,11 +13,19 @@ use dvdir::{Builder, Dir, Entry, Kind};
 
 fn repo_root() -> PathBuf {
     // CARGO_MANIFEST_DIR is .../crates/dvdir
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").canonicalize().unwrap()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .canonicalize()
+        .unwrap()
 }
 
 fn have_python() -> bool {
-    Command::new("python3").arg("--version").output().map(|o| o.status.success()).unwrap_or(false)
+    Command::new("python3")
+        .arg("--version")
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false)
 }
 
 /// Parse a sample file with the parser matching its kind, in the same order
@@ -32,16 +40,24 @@ fn rust_entries(dir: &Path) -> Vec<Entry> {
         ("M17Hosts.txt", |p, l| p.m17_line(l)),
         ("P25Hosts.txt", |p, l| p.p25_line(l)),
         ("NXDNHosts.txt", |p, l| p.nxdn_line(l)),
-        ("DExtra_Hosts.txt", |p, l| p.dstar_reflector_line(l, Kind::DstarXrf)),
-        ("DPlus_Hosts.txt", |p, l| p.dstar_reflector_line(l, Kind::DstarRef)),
-        ("DCS_Hosts.txt", |p, l| p.dstar_reflector_line(l, Kind::DstarDcs)),
+        ("DExtra_Hosts.txt", |p, l| {
+            p.dstar_reflector_line(l, Kind::DstarXrf)
+        }),
+        ("DPlus_Hosts.txt", |p, l| {
+            p.dstar_reflector_line(l, Kind::DstarRef)
+        }),
+        ("DCS_Hosts.txt", |p, l| {
+            p.dstar_reflector_line(l, Kind::DstarDcs)
+        }),
         ("DStarRepeaters.csv", |p, l| p.repeater_line(l)),
         ("TalkGroups.csv", |p, l| p.tg_line(l)),
     ];
     let mut out = Vec::new();
     for (fname, parse) in steps {
         let path = dir.join(fname);
-        let Ok(text) = std::fs::read(&path) else { continue };
+        let Ok(text) = std::fs::read(&path) else {
+            continue;
+        };
         // A fresh parser per file (the CSV header state is per file).
         let mut p = Parser::new();
         for line in text.split(|&b| b == b'\n') {
@@ -101,7 +117,10 @@ fn rust_and_python_write_the_same_card_bytes() {
     assert!(dir.of_kind(Kind::DstarRef).all(|e| !e.supported));
 
     // The sample DMR password never reaches the card file.
-    assert!(!py_bytes.windows(8).any(|w| w == b"S3CR3TPW"), "password leaked");
+    assert!(
+        !py_bytes.windows(8).any(|w| w == b"S3CR3TPW"),
+        "password leaked"
+    );
 
     let _ = std::fs::remove_file(&out);
 }

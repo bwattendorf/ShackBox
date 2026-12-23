@@ -44,7 +44,10 @@ pub struct AzEl {
 impl AzEl {
     /// A target in whole degrees.
     pub const fn from_deg(az: i32, el: i32) -> Self {
-        AzEl { az_cdeg: az * 100, el_cdeg: el * 100 }
+        AzEl {
+            az_cdeg: az * 100,
+            el_cdeg: el * 100,
+        }
     }
 }
 
@@ -74,6 +77,12 @@ mod tests {
 
     #[test]
     fn azel_from_deg() {
-        assert_eq!(AzEl::from_deg(180, 45), AzEl { az_cdeg: 18000, el_cdeg: 4500 });
+        assert_eq!(
+            AzEl::from_deg(180, 45),
+            AzEl {
+                az_cdeg: 18000,
+                el_cdeg: 4500
+            }
+        );
     }
 }

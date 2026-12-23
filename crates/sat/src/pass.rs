@@ -103,7 +103,15 @@ impl Ctx<'_> {
     /// `best` is the highest coarse sample in the pass: the peak is looked
     /// for within one step of it, so a long low pass whose elevation is
     /// not a single smooth hump still gets its highest point.
-    fn finish(&self, aos: f64, los: f64, best: f64, step: f64, up_at_start: bool, up_at_end: bool) -> Result<Pass, Error> {
+    fn finish(
+        &self,
+        aos: f64,
+        los: f64,
+        best: f64,
+        step: f64,
+        up_at_start: bool,
+        up_at_end: bool,
+    ) -> Result<Pass, Error> {
         let (mut tca, mut top) = self.peak((best - step).max(aos), (best + step).min(los))?;
         // A pass cut by the window can peak right at its edge, which the
         // golden-section search only approaches.
@@ -131,14 +139,31 @@ impl Ctx<'_> {
 
 /// Find the passes between `start` and `end` (days since 1970) above
 /// `min_el_deg`, in time order, writing at most `out.len()`.
-pub fn find_passes(sat: &Sgp4, obs: &Observer, start: f64, end: f64, min_el_deg: f64, out: &mut [Pass]) -> Search {
-    let ctx = Ctx { sat, obs, min_el: min_el_deg };
+pub fn find_passes(
+    sat: &Sgp4,
+    obs: &Observer,
+    start: f64,
+    end: f64,
+    min_el_deg: f64,
+    out: &mut [Pass],
+) -> Search {
+    let ctx = Ctx {
+        sat,
+        obs,
+        min_el: min_el_deg,
+    };
     let mut found = 0;
     let stopped = search(&ctx, start, end, out, &mut found).err();
     Search { found, stopped }
 }
 
-fn search(ctx: &Ctx, start: f64, end: f64, out: &mut [Pass], found: &mut usize) -> Result<(), Error> {
+fn search(
+    ctx: &Ctx,
+    start: f64,
+    end: f64,
+    out: &mut [Pass],
+    found: &mut usize,
+) -> Result<(), Error> {
     if end <= start || out.is_empty() {
         return Ok(());
     }
@@ -214,7 +239,14 @@ pub struct TrackPoint {
 
 /// Points from `from` to `to` every `step_s` seconds (the last one at
 /// `to`), at most `out.len()`. Returns how many were written.
-pub fn track(sat: &Sgp4, obs: &Observer, from: f64, to: f64, step_s: f64, out: &mut [TrackPoint]) -> Result<usize, Error> {
+pub fn track(
+    sat: &Sgp4,
+    obs: &Observer,
+    from: f64,
+    to: f64,
+    step_s: f64,
+    out: &mut [TrackPoint],
+) -> Result<usize, Error> {
     if step_s <= 0.0 || to < from {
         return Ok(0);
     }
@@ -228,7 +260,11 @@ pub fn track(sat: &Sgp4, obs: &Observer, from: f64, to: f64, step_s: f64, out: &
             t = to;
         }
         let l = obs.look(sat, t)?;
-        out[n] = TrackPoint { t, az_deg: l.az_deg, el_deg: l.el_deg };
+        out[n] = TrackPoint {
+            t,
+            az_deg: l.az_deg,
+            el_deg: l.el_deg,
+        };
         n += 1;
         i += 1;
         if last {

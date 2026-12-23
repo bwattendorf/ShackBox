@@ -4,10 +4,10 @@
 
 use std::hint::black_box;
 
-#[path = "../../ais/tests/common/mod.rs"]
-mod ais_tx;
 #[path = "../../acars/tests/common/mod.rs"]
 mod acars_tx;
+#[path = "../../ais/tests/common/mod.rs"]
+mod ais_tx;
 #[path = "../../navtex/tests/common/mod.rs"]
 mod navtex_tx;
 #[path = "../../pocsag/tests/common/mod.rs"]
@@ -40,7 +40,10 @@ fn ais_message_decode() {
 #[test]
 fn ais_receiver_audio() {
     let air = ais_tx::Air::new(48_000);
-    let seeds = vec![air.signal(&ais_msgs()), ais_tx::Air::new(24_000).signal(&ais_msgs()[..2])];
+    let seeds = vec![
+        air.signal(&ais_msgs()),
+        ais_tx::Air::new(24_000).signal(&ais_msgs()[..2]),
+    ];
     fuzzkit::audio_from("ais_rx", 1_000_000, seeds, 48_000 * 2, |x, rng| {
         let rate = if x.len() % 2 == 0 { 48_000 } else { 24_000 };
         let mut rx = Box::new(ais::rx::Receiver::new(rate).unwrap());
@@ -77,7 +80,10 @@ fn acars_audio(blocks: &[acars_tx::Blk]) -> Vec<i16> {
 
 #[test]
 fn acars_framer_bits() {
-    let seeds: Vec<Vec<u8>> = acars_blocks().iter().map(|b| b.bits().iter().map(|&x| u8::from(x)).collect()).collect();
+    let seeds: Vec<Vec<u8>> = acars_blocks()
+        .iter()
+        .map(|b| b.bits().iter().map(|&x| u8::from(x)).collect())
+        .collect();
     fuzzkit::bits("acars_bits", 100_000, &seeds, 8000, |bits| {
         let mut hunt = acars::block::Hunt::new();
         let mut framer = acars::block::Framer::new();
@@ -86,7 +92,13 @@ fn acars_framer_bits() {
             let bit = b == 1;
             if framer.inside() {
                 if let Some(blk) = framer.push_bit(bit) {
-                    let _ = black_box((blk.mode(), blk.address(), blk.label(), blk.text().count(), blk.raw().len()));
+                    let _ = black_box((
+                        blk.mode(),
+                        blk.address(),
+                        blk.label(),
+                        blk.text().count(),
+                        blk.raw().len(),
+                    ));
                     asm.block(blk, &mut |m| {
                         let _ = black_box((m.registration(), m.flight(), m.msg_no(), m.position()));
                     });
@@ -199,7 +211,13 @@ fn pocsag_receiver_audio() {
 // ---- NAVTEX ----
 
 fn navtex_bits() -> Vec<bool> {
-    let pairs = navtex_tx::transmission(&[("FA01", "TEST MESSAGE ONE\r\nLINE 2"), ("XB00", "SECOND 123")], 10);
+    let pairs = navtex_tx::transmission(
+        &[
+            ("FA01", "TEST MESSAGE ONE\r\nLINE 2"),
+            ("XB00", "SECOND 123"),
+        ],
+        10,
+    );
     navtex_tx::bits(&navtex_tx::slots(&pairs))
 }
 

@@ -22,8 +22,18 @@ pub enum Mode {
 }
 
 impl Mode {
-    pub const ALL: [Mode; 10] =
-        [Mode::Lsb, Mode::Usb, Mode::Am, Mode::Cw, Mode::Rtty, Mode::Fm, Mode::Wfm, Mode::CwR, Mode::RttyR, Mode::Dv];
+    pub const ALL: [Mode; 10] = [
+        Mode::Lsb,
+        Mode::Usb,
+        Mode::Am,
+        Mode::Cw,
+        Mode::Rtty,
+        Mode::Fm,
+        Mode::Wfm,
+        Mode::CwR,
+        Mode::RttyR,
+        Mode::Dv,
+    ];
 
     pub const fn code(self) -> u8 {
         match self {
@@ -121,9 +131,17 @@ pub enum Command {
     ReadVfoFreq(Vfo),
     SetVfoFreq(Vfo, u64),
     ReadVfoMode(Vfo),
-    SetVfoMode { vfo: Vfo, mode: Mode, data: bool, filter: u8 },
+    SetVfoMode {
+        vfo: Vfo,
+        mode: Mode,
+        data: bool,
+        filter: u8,
+    },
     ReadDataMode,
-    SetDataMode { data: bool, filter: u8 },
+    SetDataMode {
+        data: bool,
+        filter: u8,
+    },
     ReadRfPower,
     /// 0..=255 (the radio clamps it to its power cap).
     SetRfPower(u16),
@@ -132,8 +150,14 @@ pub enum Command {
     Vfo(VfoOp),
     ReadSplit,
     SetSplit(bool),
-    MemRead { group: u16, channel: u16 },
-    MemClear { group: u16, channel: u16 },
+    MemRead {
+        group: u16,
+        channel: u16,
+    },
+    MemClear {
+        group: u16,
+        channel: u16,
+    },
     MemWrite(MemRec),
     Refused(Refused),
     /// Not in the table, or malformed: answered NG.
@@ -188,7 +212,10 @@ fn decode_inner(cmd: u8, p: &[u8]) -> Option<Command> {
             filter: filter(*fl)?,
         },
         (0x1A, [0x06]) => C::ReadDataMode,
-        (0x1A, [0x06, d, fl]) => C::SetDataMode { data: data_flag(*d)?, filter: data_filter(*d, *fl)? },
+        (0x1A, [0x06, d, fl]) => C::SetDataMode {
+            data: data_flag(*d)?,
+            filter: data_filter(*d, *fl)?,
+        },
         (0x14, [0x0A]) => C::ReadRfPower,
         (0x14, [0x0A, l @ ..]) => C::SetRfPower(level(l)?),
         (0x15, [0x02]) => C::ReadSMeter,
@@ -240,29 +267,154 @@ pub struct Entry {
 
 /// Every command handled, with the commands always refused.
 pub const TABLE: &[Entry] = &[
-    Entry { cmd: 0x03, sub: &[], access: Access::Read, what: "operating frequency" },
-    Entry { cmd: 0x04, sub: &[], access: Access::Read, what: "operating mode and filter" },
-    Entry { cmd: 0x05, sub: &[], access: Access::Write, what: "set operating frequency" },
-    Entry { cmd: 0x06, sub: &[], access: Access::Write, what: "set operating mode (and filter)" },
-    Entry { cmd: 0x14, sub: &[0x0A], access: Access::Write, what: "RF POWER level 0000-0255 (read; write clamped to the cap)" },
-    Entry { cmd: 0x15, sub: &[0x02], access: Access::Read, what: "S-meter level" },
-    Entry { cmd: 0x07, sub: &[], access: Access::Write, what: "VFO A / B / A=B / exchange" },
-    Entry { cmd: 0x0F, sub: &[], access: Access::Write, what: "split off / on (read and set; duplex not handled)" },
-    Entry { cmd: 0x19, sub: &[0x00], access: Access::Read, what: "transceiver ID" },
-    Entry { cmd: 0x1A, sub: &[0x00], access: Access::Write, what: "memory contents read / write / clear" },
-    Entry { cmd: 0x1A, sub: &[0x06], access: Access::Write, what: "data mode and filter" },
-    Entry { cmd: 0x1C, sub: &[0x00], access: Access::Read, what: "TX/RX status (read only)" },
-    Entry { cmd: 0x25, sub: &[], access: Access::Write, what: "selected/unselected VFO frequency" },
-    Entry { cmd: 0x26, sub: &[], access: Access::Write, what: "selected/unselected VFO mode, data, filter" },
-    Entry { cmd: 0x1C, sub: &[0x00], access: Access::Refused, what: "set TX/RX (PTT)" },
-    Entry { cmd: 0x1C, sub: &[0x01], access: Access::Refused, what: "antenna tuner / TUNE" },
-    Entry { cmd: 0x17, sub: &[], access: Access::Refused, what: "send CW message" },
-    Entry { cmd: 0x28, sub: &[], access: Access::Refused, what: "send voice memory" },
-    Entry { cmd: 0x16, sub: &[0x46], access: Access::Refused, what: "VOX on/off" },
-    Entry { cmd: 0x24, sub: &[0x00], access: Access::Refused, what: "TX output power setting" },
-    Entry { cmd: 0x1E, sub: &[0x03], access: Access::Refused, what: "user TX band edges" },
-    Entry { cmd: 0x1A, sub: &[0x05], access: Access::Refused, what: "setting writes (transmit switch, power cap...)" },
-    Entry { cmd: 0x22, sub: &[0x00], access: Access::Refused, what: "send DV data" },
-    Entry { cmd: 0x1A, sub: &[0xD0], access: Access::Refused, what: "service block 1A D0..EF (factory reset, service mode, ...)" },
-    Entry { cmd: 0x24, sub: &[0x01], access: Access::Refused, what: "undocumented 24 xx" },
+    Entry {
+        cmd: 0x03,
+        sub: &[],
+        access: Access::Read,
+        what: "operating frequency",
+    },
+    Entry {
+        cmd: 0x04,
+        sub: &[],
+        access: Access::Read,
+        what: "operating mode and filter",
+    },
+    Entry {
+        cmd: 0x05,
+        sub: &[],
+        access: Access::Write,
+        what: "set operating frequency",
+    },
+    Entry {
+        cmd: 0x06,
+        sub: &[],
+        access: Access::Write,
+        what: "set operating mode (and filter)",
+    },
+    Entry {
+        cmd: 0x14,
+        sub: &[0x0A],
+        access: Access::Write,
+        what: "RF POWER level 0000-0255 (read; write clamped to the cap)",
+    },
+    Entry {
+        cmd: 0x15,
+        sub: &[0x02],
+        access: Access::Read,
+        what: "S-meter level",
+    },
+    Entry {
+        cmd: 0x07,
+        sub: &[],
+        access: Access::Write,
+        what: "VFO A / B / A=B / exchange",
+    },
+    Entry {
+        cmd: 0x0F,
+        sub: &[],
+        access: Access::Write,
+        what: "split off / on (read and set; duplex not handled)",
+    },
+    Entry {
+        cmd: 0x19,
+        sub: &[0x00],
+        access: Access::Read,
+        what: "transceiver ID",
+    },
+    Entry {
+        cmd: 0x1A,
+        sub: &[0x00],
+        access: Access::Write,
+        what: "memory contents read / write / clear",
+    },
+    Entry {
+        cmd: 0x1A,
+        sub: &[0x06],
+        access: Access::Write,
+        what: "data mode and filter",
+    },
+    Entry {
+        cmd: 0x1C,
+        sub: &[0x00],
+        access: Access::Read,
+        what: "TX/RX status (read only)",
+    },
+    Entry {
+        cmd: 0x25,
+        sub: &[],
+        access: Access::Write,
+        what: "selected/unselected VFO frequency",
+    },
+    Entry {
+        cmd: 0x26,
+        sub: &[],
+        access: Access::Write,
+        what: "selected/unselected VFO mode, data, filter",
+    },
+    Entry {
+        cmd: 0x1C,
+        sub: &[0x00],
+        access: Access::Refused,
+        what: "set TX/RX (PTT)",
+    },
+    Entry {
+        cmd: 0x1C,
+        sub: &[0x01],
+        access: Access::Refused,
+        what: "antenna tuner / TUNE",
+    },
+    Entry {
+        cmd: 0x17,
+        sub: &[],
+        access: Access::Refused,
+        what: "send CW message",
+    },
+    Entry {
+        cmd: 0x28,
+        sub: &[],
+        access: Access::Refused,
+        what: "send voice memory",
+    },
+    Entry {
+        cmd: 0x16,
+        sub: &[0x46],
+        access: Access::Refused,
+        what: "VOX on/off",
+    },
+    Entry {
+        cmd: 0x24,
+        sub: &[0x00],
+        access: Access::Refused,
+        what: "TX output power setting",
+    },
+    Entry {
+        cmd: 0x1E,
+        sub: &[0x03],
+        access: Access::Refused,
+        what: "user TX band edges",
+    },
+    Entry {
+        cmd: 0x1A,
+        sub: &[0x05],
+        access: Access::Refused,
+        what: "setting writes (transmit switch, power cap...)",
+    },
+    Entry {
+        cmd: 0x22,
+        sub: &[0x00],
+        access: Access::Refused,
+        what: "send DV data",
+    },
+    Entry {
+        cmd: 0x1A,
+        sub: &[0xD0],
+        access: Access::Refused,
+        what: "service block 1A D0..EF (factory reset, service mode, ...)",
+    },
+    Entry {
+        cmd: 0x24,
+        sub: &[0x01],
+        access: Access::Refused,
+        what: "undocumented 24 xx",
+    },
 ];

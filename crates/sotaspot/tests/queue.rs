@@ -25,7 +25,12 @@ fn nothing_while_offline_then_oldest_first() {
 
 #[test]
 fn back_off_doubles_to_the_cap_then_gives_up() {
-    let p = Policy { first_retry_s: 30, max_retry_s: 100, max_tries: 4, max_age_s: 86_400 };
+    let p = Policy {
+        first_retry_s: 30,
+        max_retry_s: 100,
+        max_tries: 4,
+        max_age_s: 86_400,
+    };
     let mut q: Queue<2> = Queue::new(p);
     let h = q.push(&spot(1), 0).unwrap();
     let mut now = 0;
@@ -56,7 +61,10 @@ fn back_off_doubles_to_the_cap_then_gives_up() {
 fn rejected_comes_back_at_once() {
     let mut q: Queue<2> = Queue::default();
     let h = q.push(&spot(5), 0).unwrap();
-    assert_eq!(q.failed(h, 1, Failure::Rejected), Outcome::Lost(spot(5), Lost::Rejected));
+    assert_eq!(
+        q.failed(h, 1, Failure::Rejected),
+        Outcome::Lost(spot(5), Lost::Rejected)
+    );
     assert_eq!(q.stats().rejected, 1);
 }
 
@@ -72,7 +80,10 @@ fn full_queue_hands_the_spot_back() {
 
 #[test]
 fn too_old_waits_for_pop_expired() {
-    let p = Policy { max_age_s: 600, ..Policy::DEFAULT };
+    let p = Policy {
+        max_age_s: 600,
+        ..Policy::DEFAULT
+    };
     let mut q: Queue<3> = Queue::new(p);
     let old = q.push(&spot(1), 1000).unwrap();
     let new = q.push(&spot(2), 1500).unwrap();
@@ -101,7 +112,9 @@ fn clock_wrap_is_fine() {
     let mut q: Queue<2> = Queue::default();
     let start = u32::MAX - 10;
     let h = q.push(&spot(1), start).unwrap();
-    let Outcome::RetryAt(t) = q.failed(h, start, Failure::Retry) else { panic!() };
+    let Outcome::RetryAt(t) = q.failed(h, start, Failure::Retry) else {
+        panic!()
+    };
     assert_eq!(t, start.wrapping_add(30));
     assert_eq!(q.next(start.wrapping_add(29), true), None);
     assert_eq!(q.next(t, true), Some(h));
@@ -113,7 +126,12 @@ fn clock_wrap_is_fine() {
 /// handed back exactly once, or still queued at the end.
 #[test]
 fn every_spot_is_accounted_for() {
-    let mut q: Queue<8> = Queue::new(Policy { first_retry_s: 5, max_retry_s: 40, max_tries: 3, max_age_s: 300 });
+    let mut q: Queue<8> = Queue::new(Policy {
+        first_retry_s: 5,
+        max_retry_s: 40,
+        max_tries: 3,
+        max_age_s: 300,
+    });
     let mut x = 0x1234_5678_9ABC_DEF0u64;
     let mut rnd = || {
         x ^= x << 13;
@@ -140,7 +158,11 @@ fn every_spot_is_accounted_for() {
             }
             2 => {
                 if let Some(h) = q.next(now, true) {
-                    let why = if rnd() % 10 == 0 { Failure::Rejected } else { Failure::Retry };
+                    let why = if rnd() % 10 == 0 {
+                        Failure::Rejected
+                    } else {
+                        Failure::Retry
+                    };
                     if let Outcome::Lost(..) = q.failed(h, now, why) {
                         lost += 1;
                     }

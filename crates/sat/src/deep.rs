@@ -152,7 +152,15 @@ pub struct Mean {
     pub nm: f64,
 }
 
-fn dscom(epoch_1950: f64, ep: f64, argpp: f64, tc: f64, inclp: f64, nodep: f64, np: f64) -> (Com, Per) {
+fn dscom(
+    epoch_1950: f64,
+    ep: f64,
+    argpp: f64,
+    tc: f64,
+    inclp: f64,
+    nodep: f64,
+    np: f64,
+) -> (Com, Per) {
     let mut c = Com::default();
     let nm = np;
     let em = ep;
@@ -219,10 +227,12 @@ fn dscom(epoch_1950: f64, ep: f64, argpp: f64, tc: f64, inclp: f64, nodep: f64, 
         let mut z2 = 6.0 * (a1 * a3 + a2 * a4) + z32 * emsq;
         let mut z3 = 3.0 * (a3 * a3 + a4 * a4) + z33 * emsq;
         let z11 = -6.0 * a1 * a5 + emsq * (-24.0 * x1 * x7 - 6.0 * x3 * x5);
-        let z12 = -6.0 * (a1 * a6 + a3 * a5) + emsq * (-24.0 * (x2 * x7 + x1 * x8) - 6.0 * (x3 * x6 + x4 * x5));
+        let z12 = -6.0 * (a1 * a6 + a3 * a5)
+            + emsq * (-24.0 * (x2 * x7 + x1 * x8) - 6.0 * (x3 * x6 + x4 * x5));
         let z13 = -6.0 * a3 * a6 + emsq * (-24.0 * x2 * x8 - 6.0 * x4 * x6);
         let z21 = 6.0 * a2 * a5 + emsq * (24.0 * x1 * x5 - 6.0 * x3 * x7);
-        let z22 = 6.0 * (a4 * a5 + a2 * a6) + emsq * (24.0 * (x2 * x5 + x1 * x6) - 6.0 * (x4 * x7 + x3 * x8));
+        let z22 = 6.0 * (a4 * a5 + a2 * a6)
+            + emsq * (24.0 * (x2 * x5 + x1 * x6) - 6.0 * (x4 * x7 + x3 * x8));
         let z23 = 6.0 * a4 * a6 + emsq * (24.0 * x2 * x6 - 6.0 * x4 * x8);
         z1 = z1 + z1 + betasq * z31;
         z2 = z2 + z2 + betasq * z32;
@@ -235,7 +245,9 @@ fn dscom(epoch_1950: f64, ep: f64, argpp: f64, tc: f64, inclp: f64, nodep: f64, 
         let s6 = x2 * x3 + x1 * x4;
         let s7 = x2 * x4 - x1 * x3;
         *o = [s1, s2, s3, s4, s5, s6, s7];
-        *zo = [z1, z2, z3, z11, z12, z13, z21, z22, z23, z31, z32, z33, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+        *zo = [
+            z1, z2, z3, z11, z12, z13, z21, z22, z23, z31, z32, z33, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+        ];
 
         if lsflg == 0 {
             // Switch to the moon.
@@ -252,9 +264,12 @@ fn dscom(epoch_1950: f64, ep: f64, argpp: f64, tc: f64, inclp: f64, nodep: f64, 
     let [s1, s2, s3, s4, s5, s6, s7] = out[1];
     let sz = zs[0];
     let z = zs[1];
-    let (sz1, sz2, sz3, sz11, sz12, sz13, sz21, sz22, sz23, sz31, sz32, sz33) =
-        (sz[0], sz[1], sz[2], sz[3], sz[4], sz[5], sz[6], sz[7], sz[8], sz[9], sz[10], sz[11]);
-    let (z1, z2, z3, z11, z12, z13, z21, z22, z23, z31, z32, z33) = (z[0], z[1], z[2], z[3], z[4], z[5], z[6], z[7], z[8], z[9], z[10], z[11]);
+    let (sz1, sz2, sz3, sz11, sz12, sz13, sz21, sz22, sz23, sz31, sz32, sz33) = (
+        sz[0], sz[1], sz[2], sz[3], sz[4], sz[5], sz[6], sz[7], sz[8], sz[9], sz[10], sz[11],
+    );
+    let (z1, z2, z3, z11, z12, z13, z21, z22, z23, z31, z32, z33) = (
+        z[0], z[1], z[2], z[3], z[4], z[5], z[6], z[7], z[8], z[9], z[10], z[11],
+    );
 
     let zmol = libm::fmod(4.719_967_2 + 0.229_971_50 * day - gam, TAU);
     let zmos = libm::fmod(6.256_583_7 + 0.017_201_977 * day, TAU);
@@ -323,7 +338,11 @@ impl Deep {
     pub fn init(e: &Epoch, xke: f64) -> Deep {
         let x2o3 = 2.0 / 3.0;
         let (c, per) = dscom(e.epoch_1950, e.ecco, e.argpo, 0.0, e.inclo, e.nodeo, e.no);
-        let mut d = Deep { per, gsto: e.gsto, ..Deep::default() };
+        let mut d = Deep {
+            per,
+            gsto: e.gsto,
+            ..Deep::default()
+        };
 
         let q22 = 1.789_167_9e-6;
         let q31 = 2.146_074_8e-6;
@@ -429,10 +448,19 @@ impl Deep {
                 let f322 = -1.875 * sinim * (1.0 + 2.0 * cosim - 3.0 * cosisq);
                 let f441 = 35.0 * sini2 * f220;
                 let f442 = 39.3750 * sini2 * sini2;
-                let f522 = 9.84375 * sinim * (sini2 * (1.0 - 2.0 * cosim - 5.0 * cosisq) + 0.33333333 * (-2.0 + 4.0 * cosim + 6.0 * cosisq));
-                let f523 = sinim * (4.92187512 * sini2 * (-2.0 - 4.0 * cosim + 10.0 * cosisq) + 6.56250012 * (1.0 + 2.0 * cosim - 3.0 * cosisq));
-                let f542 = 29.53125 * sinim * (2.0 - 8.0 * cosim + cosisq * (-12.0 + 8.0 * cosim + 10.0 * cosisq));
-                let f543 = 29.53125 * sinim * (-2.0 - 8.0 * cosim + cosisq * (12.0 + 8.0 * cosim - 10.0 * cosisq));
+                let f522 = 9.84375
+                    * sinim
+                    * (sini2 * (1.0 - 2.0 * cosim - 5.0 * cosisq)
+                        + 0.33333333 * (-2.0 + 4.0 * cosim + 6.0 * cosisq));
+                let f523 = sinim
+                    * (4.92187512 * sini2 * (-2.0 - 4.0 * cosim + 10.0 * cosisq)
+                        + 6.56250012 * (1.0 + 2.0 * cosim - 3.0 * cosisq));
+                let f542 = 29.53125
+                    * sinim
+                    * (2.0 - 8.0 * cosim + cosisq * (-12.0 + 8.0 * cosim + 10.0 * cosisq));
+                let f543 = 29.53125
+                    * sinim
+                    * (-2.0 - 8.0 * cosim + cosisq * (12.0 + 8.0 * cosim - 10.0 * cosisq));
                 let xno2 = nm * nm;
                 let ainv2 = aonv * aonv;
                 let mut temp1 = 3.0 * xno2 * ainv2;
@@ -514,7 +542,9 @@ impl Deep {
         let ft;
         loop {
             if self.irez != 2 {
-                xndt = self.del1 * libm::sin(xli - FASX2) + self.del2 * libm::sin(2.0 * (xli - FASX4)) + self.del3 * libm::sin(3.0 * (xli - FASX6));
+                xndt = self.del1 * libm::sin(xli - FASX2)
+                    + self.del2 * libm::sin(2.0 * (xli - FASX4))
+                    + self.del3 * libm::sin(3.0 * (xli - FASX6));
                 xldot = xni + self.xfact;
                 xnddt = self.del1 * libm::cos(xli - FASX2)
                     + 2.0 * self.del2 * libm::cos(2.0 * (xli - FASX4))
@@ -571,7 +601,15 @@ impl Deep {
     /// Lunar-solar long-period periodics at `t` minutes, applied to the
     /// osculating-to-be elements (eccentricity, inclination, node,
     /// argument of perigee, mean anomaly).
-    pub fn periodics(&self, t: f64, ep: &mut f64, inclp: &mut f64, nodep: &mut f64, argpp: &mut f64, mp: &mut f64) {
+    pub fn periodics(
+        &self,
+        t: f64,
+        ep: &mut f64,
+        inclp: &mut f64,
+        nodep: &mut f64,
+        argpp: &mut f64,
+        mp: &mut f64,
+    ) {
         let p = &self.per;
         // Sun.
         let zm = p.zmos + ZNS * t;

@@ -23,7 +23,10 @@ impl Utc {
             2 => 28,
             _ => return false,
         };
-        (2000..=2099).contains(&self.year) && (1..=days).contains(&self.day) && self.hour < 24 && self.minute < 60
+        (2000..=2099).contains(&self.year)
+            && (1..=days).contains(&self.day)
+            && self.hour < 24
+            && self.minute < 60
     }
 }
 
@@ -90,16 +93,27 @@ const TOKENS: [(&[u8], Token); 11] = [
 ];
 
 fn token(name: &[u8]) -> Option<Token> {
-    TOKENS.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|&(_, t)| t)
+    TOKENS
+        .iter()
+        .find(|(n, _)| n.eq_ignore_ascii_case(name))
+        .map(|&(_, t)| t)
 }
 
 fn prosign(name: &[u8]) -> bool {
-    PROSIGNS.iter().any(|p| p.as_bytes().eq_ignore_ascii_case(name))
+    PROSIGNS
+        .iter()
+        .any(|p| p.as_bytes().eq_ignore_ascii_case(name))
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(s.len());
-    let b = s.iter().rposition(|c| !c.is_ascii_whitespace()).map_or(a, |b| b + 1);
+    let a = s
+        .iter()
+        .position(|c| !c.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let b = s
+        .iter()
+        .rposition(|c| !c.is_ascii_whitespace())
+        .map_or(a, |b| b + 1);
     s.get(a..b).unwrap_or(&[])
 }
 
@@ -209,12 +223,17 @@ fn walk(mode: Mode, t: &[u8], ctx: Option<&Context>, o: &mut Out) -> Result<(), 
             }
             b'>' => return Err(Error::Bracket(i)),
             b'<' => {
-                let len = t.get(i + 1..).and_then(|r| r.iter().position(|&c| c == b'>')).ok_or(Error::Bracket(i))?;
+                let len = t
+                    .get(i + 1..)
+                    .and_then(|r| r.iter().position(|&c| c == b'>'))
+                    .ok_or(Error::Bracket(i))?;
                 let name = t.get(i + 1..i + 1 + len).ok_or(Error::Bracket(i))?;
                 if let Some(tok) = token(name) {
                     match ctx {
                         Some(ctx) => put_token(o, tok, ctx, i)?,
-                        None if tok == Token::Nl && !mode.sendable(b'\n') => return Err(Error::NotSendable(i)),
+                        None if tok == Token::Nl && !mode.sendable(b'\n') => {
+                            return Err(Error::NotSendable(i))
+                        }
                         None => {}
                     }
                 } else if mode == Mode::Cw && prosign(name) {
@@ -244,14 +263,29 @@ fn walk(mode: Mode, t: &[u8], ctx: Option<&Context>, o: &mut Out) -> Result<(), 
 /// written in it and its length without the values. Tokens' values are not
 /// known yet, so a template that passes can still fail to expand.
 pub fn check(mode: Mode, template: &[u8]) -> Result<(), Error> {
-    walk(mode, template, None, &mut Out { mode, buf: None, n: 0, cost: 0 })
+    walk(
+        mode,
+        template,
+        None,
+        &mut Out {
+            mode,
+            buf: None,
+            n: 0,
+            cost: 0,
+        },
+    )
 }
 
 /// Fill in `template` for `mode` from `ctx` into `out`; returns the bytes
 /// written. On an error `out` holds nothing usable (the length is not
 /// returned) and nothing is half-sent: this only makes text.
 pub fn expand(mode: Mode, template: &[u8], ctx: &Context, out: &mut [u8]) -> Result<usize, Error> {
-    let mut o = Out { mode, buf: Some(out), n: 0, cost: 0 };
+    let mut o = Out {
+        mode,
+        buf: Some(out),
+        n: 0,
+        cost: 0,
+    };
     walk(mode, template, Some(ctx), &mut o)?;
     Ok(o.n)
 }
@@ -271,7 +305,13 @@ mod tests {
             name: b"Bo",
             rst: b"599",
             serial: 7,
-            utc: Some(Utc { year: 2026, month: 3, day: 4, hour: 5, minute: 6 }),
+            utc: Some(Utc {
+                year: 2026,
+                month: 3,
+                day: 4,
+                hour: 5,
+                minute: 6,
+            }),
         }
     }
 
@@ -284,7 +324,11 @@ mod tests {
     #[test]
     fn every_token_fills_in() {
         assert_eq!(
-            ex(Mode::Psk, "<call> de <MYCALL> <MyName> <QTH> <GRID> <NAME> <RST> <SERIAL> <UTC>z <DATE><NL>").unwrap(),
+            ex(
+                Mode::Psk,
+                "<call> de <MYCALL> <MyName> <QTH> <GRID> <NAME> <RST> <SERIAL> <UTC>z <DATE><NL>"
+            )
+            .unwrap(),
             "K1ABC de N0CALL Al Springfield JJ00 Bo 599 007 0506z 2026-03-04\n"
         );
     }
@@ -304,24 +348,65 @@ mod tests {
     #[test]
     fn empty_values_are_errors_not_gaps() {
         let mut b = [0u8; 64];
-        let c = Context { call: b"  ", serial: 0, utc: None, ..ctx() };
-        assert_eq!(expand(Mode::Cw, b"TU <CALL>", &c, &mut b), Err(Error::Empty(3)));
-        assert_eq!(expand(Mode::Cw, b"NR <SERIAL>", &c, &mut b), Err(Error::Empty(3)));
+        let c = Context {
+            call: b"  ",
+            serial: 0,
+            utc: None,
+            ..ctx()
+        };
+        assert_eq!(
+            expand(Mode::Cw, b"TU <CALL>", &c, &mut b),
+            Err(Error::Empty(3))
+        );
+        assert_eq!(
+            expand(Mode::Cw, b"NR <SERIAL>", &c, &mut b),
+            Err(Error::Empty(3))
+        );
         assert_eq!(expand(Mode::Cw, b"<UTC>", &c, &mut b), Err(Error::Empty(0)));
-        assert_eq!(expand(Mode::Cw, b"<DATE>", &c, &mut b), Err(Error::Empty(0)));
-        let bad = Context { utc: Some(Utc { year: 2026, month: 2, day: 30, hour: 1, minute: 1 }), ..ctx() };
-        assert_eq!(expand(Mode::Cw, b"<DATE>", &bad, &mut b), Err(Error::Empty(0)));
+        assert_eq!(
+            expand(Mode::Cw, b"<DATE>", &c, &mut b),
+            Err(Error::Empty(0))
+        );
+        let bad = Context {
+            utc: Some(Utc {
+                year: 2026,
+                month: 2,
+                day: 30,
+                hour: 1,
+                minute: 1,
+            }),
+            ..ctx()
+        };
+        assert_eq!(
+            expand(Mode::Cw, b"<DATE>", &bad, &mut b),
+            Err(Error::Empty(0))
+        );
     }
 
     #[test]
     fn a_value_the_mode_cannot_send_is_refused_at_its_token() {
         let mut b = [0u8; 64];
-        let c = Context { name: b"Zo\xc3\xab", ..ctx() };
-        assert_eq!(expand(Mode::Psk, b"hi <NAME>", &c, &mut b), Err(Error::NotSendable(3)));
-        let c = Context { qth: b"Bay #3", ..ctx() };
+        let c = Context {
+            name: b"Zo\xc3\xab",
+            ..ctx()
+        };
+        assert_eq!(
+            expand(Mode::Psk, b"hi <NAME>", &c, &mut b),
+            Err(Error::NotSendable(3))
+        );
+        let c = Context {
+            qth: b"Bay #3",
+            ..ctx()
+        };
         assert!(expand(Mode::Rtty, b"<QTH>", &c, &mut b).is_ok());
-        assert_eq!(expand(Mode::Hell, b"<QTH>", &c, &mut b), Err(Error::NotSendable(0)));
-        assert_eq!(expand(Mode::Cw, b"A<NL>B", &ctx(), &mut b), Err(Error::NotSendable(1)));
+        assert_eq!(
+            expand(Mode::Hell, b"<QTH>", &c, &mut b),
+            Err(Error::NotSendable(0))
+        );
+        assert_eq!(
+            expand(Mode::Cw, b"A<NL>B", &ctx(), &mut b),
+            Err(Error::NotSendable(1))
+        );
         assert_eq!(check(Mode::Hell, b"A<NL>B"), Err(Error::NotSendable(1)));
     }
 
@@ -338,19 +423,36 @@ mod tests {
             let fits = "E".repeat(m.max_len());
             assert_eq!(ex(m, &fits).map(|s| s.len()), Ok(m.max_len()), "{m:?}");
             assert_eq!(ex(m, &(fits.clone() + "E")), Err(Error::TooLong), "{m:?}");
-            assert_eq!(check(m, (fits + "E").as_bytes()), Err(Error::TooLong), "{m:?}");
+            assert_eq!(
+                check(m, (fits + "E").as_bytes()),
+                Err(Error::TooLong),
+                "{m:?}"
+            );
         }
         // CR LF: 125 line feeds fill RTTY's 250.
         assert!(ex(Mode::Rtty, &"<NL>".repeat(125)).is_ok());
         assert_eq!(ex(Mode::Rtty, &"<NL>".repeat(126)), Err(Error::TooLong));
         assert!(ex(Mode::Psk, &"<NL>".repeat(250)).is_ok());
         let mut small = [0u8; 4];
-        assert_eq!(expand(Mode::Psk, b"<MYCALL>", &ctx(), &mut small), Err(Error::TooLong));
+        assert_eq!(
+            expand(Mode::Psk, b"<MYCALL>", &ctx(), &mut small),
+            Err(Error::TooLong)
+        );
     }
 
     #[test]
     fn check_agrees_with_expand_whenever_the_values_are_good() {
-        let ts = ["<CALL> de <MYCALL> k", "<<", "<FOO>", "<CALL", "x > y", "A<NL>", "73 <SK>", "a;b", "%"];
+        let ts = [
+            "<CALL> de <MYCALL> k",
+            "<<",
+            "<FOO>",
+            "<CALL",
+            "x > y",
+            "A<NL>",
+            "73 <SK>",
+            "a;b",
+            "%",
+        ];
         for m in ALL {
             for t in ts {
                 let c = check(m, t.as_bytes());
@@ -362,7 +464,13 @@ mod tests {
 
     #[test]
     fn utc_validity() {
-        let ok = Utc { year: 2028, month: 2, day: 29, hour: 23, minute: 59 };
+        let ok = Utc {
+            year: 2028,
+            month: 2,
+            day: 29,
+            hour: 23,
+            minute: 59,
+        };
         assert!(ok.valid());
         assert!(!Utc { year: 2027, ..ok }.valid());
         assert!(!Utc { hour: 24, ..ok }.valid());
@@ -375,7 +483,13 @@ mod tests {
     #[test]
     fn serials_have_at_least_three_digits() {
         let mut b = [0u8; 16];
-        for (s, want) in [(1u32, "001"), (42, "042"), (999, "999"), (1234, "1234"), (u32::MAX, "4294967295")] {
+        for (s, want) in [
+            (1u32, "001"),
+            (42, "042"),
+            (999, "999"),
+            (1234, "1234"),
+            (u32::MAX, "4294967295"),
+        ] {
             let c = Context { serial: s, ..ctx() };
             let n = expand(Mode::Cw, b"<SERIAL>", &c, &mut b).unwrap();
             assert_eq!(&b[..n], want.as_bytes());

@@ -61,6 +61,10 @@ pub fn write_headers(token: &[u8], buf: &mut [u8]) -> Result<usize, AuthError> {
 /// (always eight stars: not even its length or last characters).
 pub fn mask(token: &[u8], buf: &mut [u8]) -> Result<usize, AuthError> {
     let mut o = Out::new(buf);
-    o.put(if token.is_empty() { b"(none)" } else { b"********" });
+    o.put(if token.is_empty() {
+        b"(none)"
+    } else {
+        b"********"
+    });
     o.done().ok_or(AuthError::TooSmall)
 }

@@ -73,8 +73,8 @@ pub const CALL_MAX: usize = 1 + 15 + 3 * BANDS.len() * 11 + 1;
 /// Band names in frequency order, as the feed writes them (the bands of
 /// `logbook::band`, lower case).
 pub const BANDS: [&str; 18] = [
-    "2190m", "630m", "160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "1.25m", "70cm", "33cm",
-    "23cm",
+    "2190m", "630m", "160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m",
+    "2m", "1.25m", "70cm", "33cm", "23cm",
 ];
 
 /// Mode keys in `Mode::code` order.
@@ -232,8 +232,16 @@ fn sums_inner<const N: usize>(log: &Log<N>, now: Option<u32>) -> Sums {
     for (e, &dead) in log.entries.iter().zip(log.dead.iter()).take(log.n) {
         let Some(e) = e else { continue };
         let What::Contact(c) = e.what else { continue };
-        let state = if dead { None } else { Some(!log.earlier_same(e, &c)) };
-        let node = log.nodes().iter().position(|n| n.0 == e.node).and_then(|i| s.nodes.get_mut(i));
+        let state = if dead {
+            None
+        } else {
+            Some(!log.earlier_same(e, &c))
+        };
+        let node = log
+            .nodes()
+            .iter()
+            .position(|n| n.0 == e.node)
+            .and_then(|i| s.nodes.get_mut(i));
         let mut dummy = NodeSum::default();
         let ns = node.unwrap_or(&mut dummy);
         let band = band_index(c.khz);
@@ -250,7 +258,10 @@ fn sums_inner<const N: usize>(log: &Log<N>, now: Option<u32>) -> Sums {
                 }
                 ns.contacts += 1;
                 ns.points += c.mode.points();
-                if let Some(x) = band.and_then(|b| s.grid.get_mut(b)).and_then(|g| g.get_mut(m)) {
+                if let Some(x) = band
+                    .and_then(|b| s.grid.get_mut(b))
+                    .and_then(|g| g.get_mut(m))
+                {
                     *x += 1;
                 }
                 if let Some(now) = now {
@@ -354,7 +365,11 @@ fn claims(h: &Header) -> ([Option<Claim>; 19], [Bonus; 19], usize) {
 }
 
 fn heard_of(h: &Header, node: u8) -> Option<u32> {
-    h.heard.iter().rev().find(|x| x.node == node && node != 0).map(|x| x.utc)
+    h.heard
+        .iter()
+        .rev()
+        .find(|x| x.node == node && node != 0)
+        .map(|x| x.utc)
 }
 
 /// The class text ("3A") of the setup, if its transmitters are 1..=99.
@@ -367,10 +382,18 @@ pub(crate) fn start<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header) {
     let su = &h.setup;
     let _ = write!(w, "{{\"v\":{VERSION},\"utc\":{},\"me\":{}", h.utc, log.me());
     let _ = w.write_str(",\"club\":{");
-    let _ = write!(w, "\"power_mw\":{},\"natural\":{}", su.max_mw, su.source == Source::Natural);
+    let _ = write!(
+        w,
+        "\"power_mw\":{},\"natural\":{}",
+        su.max_mw,
+        su.source == Source::Natural
+    );
     put_text(w, "call", su.call);
     let mut cb = [0u8; 3];
-    if let Some(cs) = class_of(su, &mut cb).and_then(|n| cb.get(..n)).and_then(|c| core::str::from_utf8(c).ok()) {
+    if let Some(cs) = class_of(su, &mut cb)
+        .and_then(|n| cb.get(..n))
+        .and_then(|c| core::str::from_utf8(c).ok())
+    {
         let _ = write!(w, ",\"class\":\"{cs}\"");
     }
     put_text(w, "section", su.section);
@@ -416,7 +439,15 @@ fn head<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header, s: &Sums) {
     let mut shown = 0usize;
     for (i, &(node, have)) in log.nodes().iter().enumerate() {
         let ns = s.nodes.get(i).copied().unwrap_or_default();
-        station(w, shown, node, node == log.me(), have, &ns, heard_of(h, node));
+        station(
+            w,
+            shown,
+            node,
+            node == log.me(),
+            have,
+            &ns,
+            heard_of(h, node),
+        );
         shown += 1;
     }
     for (k, x) in h.heard.iter().enumerate() {
@@ -427,7 +458,15 @@ fn head<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header, s: &Sums) {
         if x.node == 0 || !first || log.nodes().iter().any(|n| n.0 == x.node) {
             continue;
         }
-        station(w, shown, x.node, x.node == log.me(), 0, &NodeSum::default(), heard_of(h, x.node));
+        station(
+            w,
+            shown,
+            x.node,
+            x.node == log.me(),
+            0,
+            &NodeSum::default(),
+            heard_of(h, x.node),
+        );
         shown += 1;
     }
     let _ = w.write_str("]");
@@ -440,7 +479,11 @@ fn head<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header, s: &Sums) {
         }
         let g = s.grid.get(b).copied().unwrap_or_default();
         let d = s.band_dupes.get(b).copied().unwrap_or(0);
-        let _ = write!(w, "{sep}{{\"band\":\"{name}\",\"cw\":{},\"ph\":{},\"dg\":{},\"dupes\":{d}}}", g[0], g[1], g[2]);
+        let _ = write!(
+            w,
+            "{sep}{{\"band\":\"{name}\",\"cw\":{},\"ph\":{},\"dg\":{},\"dupes\":{d}}}",
+            g[0], g[1], g[2]
+        );
         sep = ",";
     }
     let _ = w.write_str("]");
@@ -448,14 +491,33 @@ fn head<const N: usize>(w: &mut Out, log: &Log<N>, h: &Header, s: &Sums) {
     let _ = w.write_str(",\"bonus\":[");
     let mut sep = "";
     for c in by_kind.iter().flatten() {
-        let (Some(b), Some(name)) = (Bonus::from_kind(c.kind, c.count), BONUS_NAMES.get(usize::from(c.kind))) else { continue };
-        let _ = write!(w, "{sep}{{\"kind\":{},\"name\":\"{name}\",\"count\":{},\"points\":{}}}", c.kind, c.count, b.points(su.class));
+        let (Some(b), Some(name)) = (
+            Bonus::from_kind(c.kind, c.count),
+            BONUS_NAMES.get(usize::from(c.kind)),
+        ) else {
+            continue;
+        };
+        let _ = write!(
+            w,
+            "{sep}{{\"kind\":{},\"name\":\"{name}\",\"count\":{},\"points\":{}}}",
+            c.kind,
+            c.count,
+            b.points(su.class)
+        );
         sep = ",";
     }
     let _ = w.write_str("]");
 }
 
-fn station(w: &mut Out, shown: usize, node: u8, me: bool, have: u32, ns: &NodeSum, heard: Option<u32>) {
+fn station(
+    w: &mut Out,
+    shown: usize,
+    node: u8,
+    me: bool,
+    have: u32,
+    ns: &NodeSum,
+    heard: Option<u32>,
+) {
     let sep = if shown == 0 { "" } else { "," };
     let _ = write!(w, "{sep}{{\"node\":{node}");
     if me {
@@ -479,7 +541,13 @@ fn slots<const N: usize>(log: &Log<N>, i: usize, call: &[u8]) -> u64 {
         if dead {
             continue;
         }
-        let Some(crate::Entry { what: What::Contact(c), .. }) = e else { continue };
+        let Some(crate::Entry {
+            what: What::Contact(c),
+            ..
+        }) = e
+        else {
+            continue;
+        };
         if c.call.as_bytes() == call {
             if let Some(b) = band_index(c.khz) {
                 mask |= 1u64 << (b * 3 + usize::from(c.mode.code()));
@@ -494,7 +562,13 @@ fn first_live<const N: usize>(log: &Log<N>, i: usize) -> Option<&[u8]> {
     if log.dead.get(i).copied().unwrap_or(true) {
         return None;
     }
-    let Some(crate::Entry { what: What::Contact(c), .. }) = log.entries.get(i)? else { return None };
+    let Some(crate::Entry {
+        what: What::Contact(c),
+        ..
+    }) = log.entries.get(i)?
+    else {
+        return None;
+    };
     let call = c.call.as_bytes();
     let earlier = log.entries.iter().zip(log.dead.iter()).take(i).any(|(o, &d)| {
         !d && matches!(o, Some(crate::Entry { what: What::Contact(oc), .. }) if oc.call.as_bytes() == call)
@@ -523,8 +597,14 @@ pub fn feed_json<const N: usize>(log: &Log<N>, h: &Header, from: usize, out: &mu
     // The longest ending: `],"next":4294967295}}`.
     const TAIL_MAX: usize = 22;
     let room = out.len().saturating_sub(TAIL_MAX);
-    let Some(body) = out.get_mut(..room) else { return 0 };
-    let mut w = Out { b: body, n: 0, full: false };
+    let Some(body) = out.get_mut(..room) else {
+        return 0;
+    };
+    let mut w = Out {
+        b: body,
+        n: 0,
+        full: false,
+    };
     let s = sums_at(log, h.utc);
     head(&mut w, log, h, &s);
     let from = from.min(log.n);
@@ -535,7 +615,9 @@ pub fn feed_json<const N: usize>(log: &Log<N>, h: &Header, from: usize, out: &mu
     let mut next = None;
     let mut first = true;
     for i in from..log.n {
-        let Some(call) = first_live(log, i) else { continue };
+        let Some(call) = first_live(log, i) else {
+            continue;
+        };
         let mark = w.n;
         worked_item(&mut w, first, call, slots(log, i, call));
         if w.full {
@@ -547,7 +629,11 @@ pub fn feed_json<const N: usize>(log: &Log<N>, h: &Header, from: usize, out: &mu
         first = false;
     }
     let n = w.n;
-    let mut t = Out { b: out, n, full: false };
+    let mut t = Out {
+        b: out,
+        n,
+        full: false,
+    };
     let _ = match next {
         Some(i) => write!(t, "],\"next\":{i}}}}}"),
         None => t.write_str("]}}"),
@@ -572,8 +658,8 @@ mod tests {
     fn every_logbook_band_has_a_feed_name_in_frequency_order() {
         // One frequency inside each band of logbook's table, low to high.
         let inside = [
-            136, 475, 1_850, 3_600, 5_300, 7_100, 10_120, 14_100, 18_100, 21_100, 24_900, 28_500, 50_500, 146_000, 223_000, 432_000,
-            915_000, 1_296_000,
+            136, 475, 1_850, 3_600, 5_300, 7_100, 10_120, 14_100, 18_100, 21_100, 24_900, 28_500,
+            50_500, 146_000, 223_000, 432_000, 915_000, 1_296_000,
         ];
         for (k, &khz) in inside.iter().enumerate() {
             assert_eq!(band_index(khz), Some(k), "{khz} kHz");

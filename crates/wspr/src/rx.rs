@@ -141,7 +141,8 @@ impl Receiver {
                 } else {
                     libm::sinf(2.0 * core::f32::consts::PI * fc * x) / (core::f32::consts::PI * x)
                 };
-                let w = 0.54 - 0.46 * libm::cosf(2.0 * core::f32::consts::PI * k as f32 / (TAPS - 1) as f32);
+                let w = 0.54
+                    - 0.46 * libm::cosf(2.0 * core::f32::consts::PI * k as f32 / (TAPS - 1) as f32);
                 *h = sinc * w;
                 sum += *h;
             }
@@ -257,9 +258,16 @@ impl Receiver {
     /// WSPR's 50 bits: a decode counts when `accept` takes its bits (for
     /// plain WSPR, when they unpack as a type 1 message; `finish` is this
     /// with that test). The bits come back as decoded.
-    pub fn finish_raw(&mut self, accept: impl Fn(Packed) -> bool, out: &mut [Option<RawSpot>; MAX_SPOTS]) -> usize {
+    pub fn finish_raw(
+        &mut self,
+        accept: impl Fn(Packed) -> bool,
+        out: &mut [Option<RawSpot>; MAX_SPOTS],
+    ) -> usize {
         *out = [None; MAX_SPOTS];
-        let last_start = self.frames.saturating_sub(4 * (SYMBOLS - 1) + 1).min(MAX_START);
+        let last_start = self
+            .frames
+            .saturating_sub(4 * (SYMBOLS - 1) + 1)
+            .min(MAX_START);
         if self.frames < 4 * SYMBOLS {
             return 0;
         }
@@ -271,7 +279,8 @@ impl Receiver {
                     let r = &self.spec[s + 4 * i];
                     let p = p as usize;
                     // Tones of the sync parity against tones of the other.
-                    m += r[b + 2 * p] + r[b + 2 * (p + 2)] - r[b + 2 * (1 - p)] - r[b + 2 * (3 - p)];
+                    m +=
+                        r[b + 2 * p] + r[b + 2 * (p + 2)] - r[b + 2 * (1 - p)] - r[b + 2 * (3 - p)];
                 }
                 self.score[s][b] = m;
             }
@@ -303,7 +312,11 @@ impl Receiver {
             let tries = [(0i32, 0i32), (1, 0), (-1, 0), (0, 1), (0, -1)];
             for (ds, db) in tries {
                 let (s, b) = (bs as i32 + ds, bb as i32 + db);
-                if s < 0 || b < 0 || s as usize + 4 * (SYMBOLS - 1) >= self.frames || b as usize > BINS - 7 {
+                if s < 0
+                    || b < 0
+                    || s as usize + 4 * (SYMBOLS - 1) >= self.frames
+                    || b as usize > BINS - 7
+                {
                     continue;
                 }
                 if let Some(spot) = self.try_decode(s as usize, b as usize, noise, &accept) {
@@ -363,7 +376,13 @@ impl Receiver {
         m
     }
 
-    fn try_decode(&self, s: usize, b: usize, noise: f32, accept: &impl Fn(Packed) -> bool) -> Option<RawSpot> {
+    fn try_decode(
+        &self,
+        s: usize,
+        b: usize,
+        noise: f32,
+        accept: &impl Fn(Packed) -> bool,
+    ) -> Option<RawSpot> {
         // Score every drift track; decode the best few. A non-drifting signal
         // scores best at shift 0, so it is tried first and nothing is lost.
         let mut scored = [(0usize, f32::NEG_INFINITY); N_DRIFT];
@@ -395,7 +414,14 @@ impl Receiver {
 
     /// Read the four tone energies of each symbol along the drift track and
     /// decode them.
-    fn try_decode_track(&self, s: usize, b: usize, shift: f32, noise: f32, accept: &impl Fn(Packed) -> bool) -> Option<RawSpot> {
+    fn try_decode_track(
+        &self,
+        s: usize,
+        b: usize,
+        shift: f32,
+        noise: f32,
+        accept: &impl Fn(Packed) -> bool,
+    ) -> Option<RawSpot> {
         let mut e = [[0.0f32; 4]; SYMBOLS];
         for (i, row) in e.iter_mut().enumerate() {
             let off = Self::drift_offset(shift, i);
@@ -415,9 +441,15 @@ impl Receiver {
         }
         // Signal: mean energy at the tone actually sent, less the noise in it.
         let sent = encode(d.packed);
-        let sig = e.iter().zip(&sent).map(|(row, &t)| row[t as usize]).sum::<f32>() / SYMBOLS as f32;
+        let sig = e
+            .iter()
+            .zip(&sent)
+            .map(|(row, &t)| row[t as usize])
+            .sum::<f32>()
+            / SYMBOLS as f32;
         // Tone energy over noise per 1.4648 Hz bin, referred to 2500 Hz.
-        let snr = 10.0 * libm::log10f(((sig - noise) / noise).max(1e-3)) - 10.0 * libm::log10f(2500.0 / 1.4648);
+        let snr = 10.0 * libm::log10f(((sig - noise) / noise).max(1e-3))
+            - 10.0 * libm::log10f(2500.0 / 1.4648);
         Some(RawSpot {
             packed: d.packed,
             freq_hz: 1500.0 + (b as f32 - CENTER as f32) * BIN_HZ,

@@ -1,17 +1,17 @@
-use crate::prelude::*;
-use crate::dsp::Baseband;
 use super::receiver::{Ctx, Decoded, Detection, Hint};
 use super::{FS3, snr};
 use crate::constellation::constellation;
 use crate::decode::FrameDecoder;
 use crate::demap::soft_bits;
+use crate::dsp::Baseband;
 use crate::dsp::{CHI_MIN, Hold, Track, argmax, thin, unit};
 use crate::eq::dpsk_nvar;
 use crate::hf::level::{Bandwidth, Level, Record, Waveform};
 use crate::hf::psk::{pulse_taps, stagger, symbol_map};
 use crate::phasor::Phasors;
-use num_complex::Complex64;
+use crate::prelude::*;
 use core::f64::consts::PI;
+use num_complex::Complex64;
 
 const SPS: i64 = crate::hf::psk::SPS as i64;
 const STEP: i64 = 2;
@@ -63,7 +63,15 @@ pub(crate) struct PskEngine {
 impl PskEngine {
     pub fn new(bw: Bandwidth, record: Record, other: &[u16], phasors: &Phasors) -> Option<Self> {
         let l = bw.level(record);
-        let Waveform::Psk { carriers_hz, pulse, markers, .. } = l.waveform else { return None };
+        let Waveform::Psk {
+            carriers_hz,
+            pulse,
+            markers,
+            ..
+        } = l.waveform
+        else {
+            return None;
+        };
         let nc = carriers_hz.len();
         let nsym = l.data_symbols() as usize;
         let order = 1i32 << l.bps;
@@ -73,7 +81,9 @@ impl PskEngine {
         let taps: Vec<f64> = hp.iter().map(|v| v / hs).collect();
         let delay = (taps.len() as i64 - 1) / 2;
         let pilot = |c: usize, s: usize| s >= 2 && map[c][s - 2];
-        let ndat_all: usize = (0..nc).map(|c| (1..nsym).filter(|&s| !pilot(c, s)).count()).sum();
+        let ndat_all: usize = (0..nc)
+            .map(|c| (1..nsym).filter(|&s| !pilot(c, s)).count())
+            .sum();
         let keep = (MAX_DAT as f64 / ndat_all.max(1) as f64).min(1.0);
         let max_stagger = (0..nc).map(|c| stagger(c, nc) as i64).max().unwrap_or(0);
         let carriers: Vec<Carrier> = carriers_hz
@@ -147,7 +157,10 @@ impl PskEngine {
         let seg = buf.get(a, m_hi + self.delay + 1);
         let keep = self.nsym * SPS as usize + 4096;
         for c in &mut self.carriers {
-            let v: Vec<Complex64> = super::rot(a, seg.len(), c.fc).zip(&seg).map(|(r, &s)| r * s).collect();
+            let v: Vec<Complex64> = super::rot(a, seg.len(), c.fc)
+                .zip(&seg)
+                .map(|(r, &s)| r * s)
+                .collect();
             let n_new = (m_hi - self.filter_next + 1) as usize;
             // XARA's append of the filtered samples, counted.
             if self.filter_next != c.y_end {
@@ -162,9 +175,17 @@ impl PskEngine {
             let mut diff = Vec::with_capacity(n_new);
             for i in 0..n_new {
                 let n = self.filter_next + i as i64;
-                let y: Complex64 = v[i..i + self.taps.len()].iter().zip(&self.taps).map(|(&x, &t)| x * t).sum();
+                let y: Complex64 = v[i..i + self.taps.len()]
+                    .iter()
+                    .zip(&self.taps)
+                    .map(|(&x, &t)| x * t)
+                    .sum();
                 c.filtered.append(n, [y]);
-                diff.push(if n - SPS >= c.y_base { unit(y * c.filtered.at(n - SPS).conj()) } else { Complex64::default() });
+                diff.push(if n - SPS >= c.y_base {
+                    unit(y * c.filtered.at(n - SPS).conj())
+                } else {
+                    Complex64::default()
+                });
             }
             c.diff.append(self.filter_next, diff);
         }
@@ -192,7 +213,9 @@ impl PskEngine {
 
     pub fn step(&mut self, ctx: &Ctx) -> Vec<Detection> {
         self.filter(ctx.buf);
-        let Some(y0) = self.carriers.first() else { return Vec::new() };
+        let Some(y0) = self.carriers.first() else {
+            return Vec::new();
+        };
         let lo_ok = y0.y_base + SPS;
         let hi = y0.y_end - 1 - self.max_stagger - SPS * (self.nsym as i64 - 1);
         let mut lo = self.search_next.unwrap_or(lo_ok).max(lo_ok);
@@ -205,7 +228,11 @@ impl PskEngine {
         while t <= hi {
             let (chi, _) = self.chi(t);
             if let Some((t, _, ())) = self.hold.offer(t, (chi >= CHI_MIN).then_some((chi, ()))) {
-                out.push(Detection { record: self.record, t, hint: Hint::Psk });
+                out.push(Detection {
+                    record: self.record,
+                    t,
+                    hint: Hint::Psk,
+                });
             }
             t += STEP;
         }
@@ -226,11 +253,18 @@ impl PskEngine {
         self.carriers
             .iter()
             .map(|c| {
-                let v: Vec<Complex64> = super::rot(a, seg.len(), c.fc + df).zip(&seg).map(|(r, &s)| r * s).collect();
+                let v: Vec<Complex64> = super::rot(a, seg.len(), c.fc + df)
+                    .zip(&seg)
+                    .map(|(r, &s)| r * s)
+                    .collect();
                 (0..self.nsym)
                     .map(|k| {
                         let i = (idx(c, k) - self.delay - a) as usize;
-                        let y: Complex64 = v[i..i + self.taps.len()].iter().zip(&self.taps).map(|(&x, &t)| x * t).sum();
+                        let y: Complex64 = v[i..i + self.taps.len()]
+                            .iter()
+                            .zip(&self.taps)
+                            .map(|(&x, &t)| x * t)
+                            .sum();
                         y * c.phasors[k]
                     })
                     .collect()
@@ -258,13 +292,22 @@ impl PskEngine {
         snr::phase_error_snr(&prods, self.l, snr::PSK_K_DB)
     }
 
-    pub fn decode(&self, buf: &dyn Baseband, dec: &FrameDecoder, t0: i64, index: usize) -> Option<Decoded> {
+    pub fn decode(
+        &self,
+        buf: &dyn Baseband,
+        dec: &FrameDecoder,
+        t0: i64,
+        index: usize,
+    ) -> Option<Decoded> {
         let refine = 3;
         let y0 = self.carriers.first()?;
-        if t0 + self.max_stagger + SPS * (self.nsym as i64 - 1) + refine > y0.y_end - 1 || t0 - refine - SPS < y0.y_base {
+        if t0 + self.max_stagger + SPS * (self.nsym as i64 - 1) + refine > y0.y_end - 1
+            || t0 - refine - SPS < y0.y_base
+        {
             return None;
         }
-        let cands: Vec<(f64, Complex64)> = (t0 - refine..=t0 + refine).map(|t| self.chi(t)).collect();
+        let cands: Vec<(f64, Complex64)> =
+            (t0 - refine..=t0 + refine).map(|t| self.chi(t)).collect();
         let i = argmax(&cands.iter().map(|c| c.0).collect::<Vec<_>>());
         let t = t0 - refine + i as i64;
         let df = cands[i].1.arg() * FS3 / (2.0 * PI * SPS as f64);
@@ -273,9 +316,15 @@ impl PskEngine {
         let acc = self.coherence(&z);
         let r = unit(acc.conj());
         let df_tot = df - r.arg() * FS3 / (2.0 * PI * SPS as f64);
-        let mut ds: Vec<Vec<Complex64>> =
-            z.iter().map(|zc| zc.windows(2).map(|w| w[1] * w[0].conj() * r).collect()).collect();
-        let marks = self.carriers.iter().enumerate().flat_map(|(i, c)| c.pilots.iter().map(move |&s| (i, s - 1)));
+        let mut ds: Vec<Vec<Complex64>> = z
+            .iter()
+            .map(|zc| zc.windows(2).map(|w| w[1] * w[0].conj() * r).collect())
+            .collect();
+        let marks = self
+            .carriers
+            .iter()
+            .enumerate()
+            .flat_map(|(i, c)| c.pilots.iter().map(move |&s| (i, s - 1)));
         let nvar = dpsk_nvar(&mut ds, 0.0, marks);
         let cst = constellation(self.l.bps);
         let mut llr = Vec::with_capacity(self.l.n() as usize);
@@ -319,8 +368,18 @@ mod tests {
     impl Xara {
         fn new(e: &PskEngine) -> Self {
             let keep = e.nsym * SPS as usize + 4096;
-            let t = || e.carriers.iter().map(|_| Track::new(keep)).collect::<Vec<_>>();
-            Self { next: 0, y: t(), d: t(), dp: t() }
+            let t = || {
+                e.carriers
+                    .iter()
+                    .map(|_| Track::new(keep))
+                    .collect::<Vec<_>>()
+            };
+            Self {
+                next: 0,
+                y: t(),
+                d: t(),
+                dp: t(),
+            }
         }
 
         fn filter(&mut self, e: &PskEngine, buf: &dyn Baseband) {
@@ -337,14 +396,29 @@ mod tests {
             let a = self.next - e.delay;
             let seg = buf.get(a, m_hi + e.delay + 1);
             for (i, c) in e.carriers.iter().enumerate() {
-                let v: Vec<Complex64> = super::super::rot(a, seg.len(), c.fc).zip(&seg).map(|(r, &s)| r * s).collect();
+                let v: Vec<Complex64> = super::super::rot(a, seg.len(), c.fc)
+                    .zip(&seg)
+                    .map(|(r, &s)| r * s)
+                    .collect();
                 let y: Vec<Complex64> = (0..=(m_hi - self.next) as usize)
-                    .map(|i| v[i..i + e.taps.len()].iter().zip(&e.taps).map(|(&x, &t)| x * t).sum())
+                    .map(|i| {
+                        v[i..i + e.taps.len()]
+                            .iter()
+                            .zip(&e.taps)
+                            .map(|(&x, &t)| x * t)
+                            .sum()
+                    })
                     .collect();
                 let f = &mut self.y[i];
                 f.append(self.next, y);
                 let diff: Vec<Complex64> = (self.next..=m_hi)
-                    .map(|n| if n - SPS >= f.base { unit(*f.at(n) * f.at(n - SPS).conj()) } else { Complex64::default() })
+                    .map(|n| {
+                        if n - SPS >= f.base {
+                            unit(*f.at(n) * f.at(n - SPS).conj())
+                        } else {
+                            Complex64::default()
+                        }
+                    })
                     .collect();
                 self.dp[i].append(self.next, diff.iter().map(|p| p.powi(e.order)));
                 self.d[i].append(self.next, diff);
@@ -378,7 +452,10 @@ mod tests {
     fn same(a: &Track<Complex64>, b: &Track<Complex64>) -> bool {
         a.base == b.base
             && a.end() == b.end()
-            && (a.base..a.end()).all(|n| a.at(n).re.to_bits() == b.at(n).re.to_bits() && a.at(n).im.to_bits() == b.at(n).im.to_bits())
+            && (a.base..a.end()).all(|n| {
+                a.at(n).re.to_bits() == b.at(n).re.to_bits()
+                    && a.at(n).im.to_bits() == b.at(n).im.to_bits()
+            })
     }
 
     #[test]
@@ -391,13 +468,19 @@ mod tests {
         let mut checked = 0;
         for bw in Bandwidth::ALL {
             for rec in bw.levels() {
-                let Some(mut e) = PskEngine::new(bw, rec, &crate::hf::tables(bw)[rec.index()].other, crate::hf::psk_phasors())
-                else {
+                let Some(mut e) = PskEngine::new(
+                    bw,
+                    rec,
+                    &crate::hf::tables(bw)[rec.index()].other,
+                    crate::hf::psk_phasors(),
+                ) else {
                     continue;
                 };
                 let mut x = Xara::new(&e);
                 let mut buf: Track<Complex32> = Track::exact(72000);
-                let chunks = [1usize, 7, 300, 4000, 20_000, 2, 60_000, 333, 9000, 1, 45_000, 30_000, 5];
+                let chunks = [
+                    1usize, 7, 300, 4000, 20_000, 2, 60_000, 333, 9000, 1, 45_000, 30_000, 5,
+                ];
                 for (k, &n) in chunks.iter().cycle().take(40).enumerate() {
                     // A gap now and then: the history starts again.
                     let at = if k == 17 { buf.end() + 5000 } else { buf.end() };
@@ -410,14 +493,25 @@ mod tests {
                             let (u, v) = (c.diff.at(n).powi(e.order), *x.dp[i].at(n));
                             u.re.to_bits() == v.re.to_bits() && u.im.to_bits() == v.im.to_bits()
                         });
-                        assert!(pow_same && x.dp[i].base == c.diff.base, "{bw:?} {rec} chunk {k}");
-                        assert_eq!((c.y_base, c.y_end), (x.y[i].base, x.y[i].end()), "{bw:?} {rec} chunk {k}");
+                        assert!(
+                            pow_same && x.dp[i].base == c.diff.base,
+                            "{bw:?} {rec} chunk {k}"
+                        );
+                        assert_eq!(
+                            (c.y_base, c.y_end),
+                            (x.y[i].base, x.y[i].end()),
+                            "{bw:?} {rec} chunk {k}"
+                        );
                     }
                     let lo = x.y[0].base + SPS + 3;
                     let hi_chi = x.y[0].end() - 1 - e.max_stagger - SPS * (e.nsym as i64 - 1);
                     for t in (lo - 3..=hi_chi + 3).step_by(97) {
                         let ((u, a), (v, b)) = (e.chi(t), x.chi(&e, t));
-                        assert!(u.to_bits() == v.to_bits() && a.re.to_bits() == b.re.to_bits() && a.im.to_bits() == b.im.to_bits());
+                        assert!(
+                            u.to_bits() == v.to_bits()
+                                && a.re.to_bits() == b.re.to_bits()
+                                && a.im.to_bits() == b.im.to_bits()
+                        );
                     }
                     let hi = x.y[0].end() - 1 - e.max_stagger - SPS * (e.nsym as i64 - 1) - 3;
                     for t in [lo, (lo + hi) / 2, hi].into_iter().filter(|_| lo <= hi) {
@@ -425,7 +519,10 @@ mod tests {
                         for (i, (c, zc)) in e.carriers.iter().zip(&z).enumerate() {
                             for (k, v) in zc.iter().enumerate() {
                                 let w = *x.y[i].at(t + c.stagger + SPS * k as i64) * c.phasors[k];
-                                assert!(v.re.to_bits() == w.re.to_bits() && v.im.to_bits() == w.im.to_bits());
+                                assert!(
+                                    v.re.to_bits() == w.re.to_bits()
+                                        && v.im.to_bits() == w.im.to_bits()
+                                );
                             }
                         }
                         checked += 1;

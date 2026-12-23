@@ -11,7 +11,10 @@ use dpmr::{Cch, End, Header, CHANNEL_CODES, FS1, FS2, FS3, FS4};
 pub struct Lcg(pub u64);
 impl Lcg {
     pub fn next(&mut self) -> u32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 33) as u32
     }
     pub fn uniform(&mut self) -> f64 {
@@ -38,10 +41,23 @@ pub struct Super {
 }
 
 pub fn superframe(called: u32, calling: u32, mode: u8, sld: u32, r: &mut Lcg) -> Super {
-    let ids = [(called >> 12) & 0xFFF, called & 0xFFF, (calling >> 12) & 0xFFF, calling & 0xFFF];
+    let ids = [
+        (called >> 12) & 0xFFF,
+        called & 0xFFF,
+        (calling >> 12) & 0xFFF,
+        calling & 0xFFF,
+    ];
     let mut cch = [Cch::default(); 4];
     for (i, c) in cch.iter_mut().enumerate() {
-        *c = Cch { frame: i as u8, id12: ids[i] as u16, mode, version: 0, format: 1, emergency: false, sld };
+        *c = Cch {
+            frame: i as u8,
+            id12: ids[i] as u16,
+            mode,
+            version: 0,
+            format: 1,
+            emergency: false,
+            sld,
+        };
     }
     let mut tch = [[0u8; 9]; 16];
     for b in tch.iter_mut().flatten() {
@@ -109,9 +125,12 @@ fn rrc(t: f64, a: f64) -> f64 {
         return 1.0 - a + 4.0 * a / PI;
     }
     if ((4.0 * a * t).abs() - 1.0).abs() < 1e-9 {
-        return a / 2f64.sqrt() * ((1.0 + 2.0 / PI) * (PI / (4.0 * a)).sin() + (1.0 - 2.0 / PI) * (PI / (4.0 * a)).cos());
+        return a / 2f64.sqrt()
+            * ((1.0 + 2.0 / PI) * (PI / (4.0 * a)).sin()
+                + (1.0 - 2.0 / PI) * (PI / (4.0 * a)).cos());
     }
-    ((PI * t * (1.0 - a)).sin() + 4.0 * a * t * (PI * t * (1.0 + a)).cos()) / (PI * t * (1.0 - (4.0 * a * t).powi(2)))
+    ((PI * t * (1.0 - a)).sin() + 4.0 * a * t * (PI * t * (1.0 + a)).cos())
+        / (PI * t * (1.0 - (4.0 * a * t).powi(2)))
 }
 
 pub struct Channel {
@@ -131,7 +150,15 @@ pub struct Channel {
 
 impl Default for Channel {
     fn default() -> Self {
-        Channel { offset_hz: 0.0, gain: 1.0, clock: 0.0, noise_hz: 0.0, lead: 4800, tail: 4800, seed: 1 }
+        Channel {
+            offset_hz: 0.0,
+            gain: 1.0,
+            clock: 0.0,
+            noise_hz: 0.0,
+            lead: 4800,
+            tail: 4800,
+            seed: 1,
+        }
     }
 }
 
@@ -139,12 +166,17 @@ impl Default for Channel {
 pub fn modulate(bits: &[u8], ch: &Channel) -> Vec<i16> {
     let sps = 10.0 * (1.0 + ch.clock);
     let nsym = bits.len() / 2;
-    let syms: Vec<f64> = (0..nsym).map(|k| level(bits[2 * k], bits[2 * k + 1])).collect();
+    let syms: Vec<f64> = (0..nsym)
+        .map(|k| level(bits[2 * k], bits[2 * k + 1]))
+        .collect();
     // Frequency (Hz) at sample n = sum_k 350*s_k * p(n - k*sps), where p is
     // the root raised cosine scaled so a lone symbol held for ever gives
     // its level (unit DC gain per symbol period).
     let span = 6.0;
-    let norm: f64 = (-60..=60).map(|i| rrc(f64::from(i) / 10.0, 0.2)).sum::<f64>() / 10.0;
+    let norm: f64 = (-60..=60)
+        .map(|i| rrc(f64::from(i) / 10.0, 0.2))
+        .sum::<f64>()
+        / 10.0;
     let total = (nsym as f64 * sps) as usize + 200;
     let mut f = vec![0.0f64; total];
     for (k, &s) in syms.iter().enumerate() {

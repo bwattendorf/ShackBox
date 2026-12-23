@@ -29,7 +29,10 @@ pub struct Text {
 
 impl Text {
     pub const fn new() -> Self {
-        Text { buf: [0; 40], len: 0 }
+        Text {
+            buf: [0; 40],
+            len: 0,
+        }
     }
     pub fn as_str(&self) -> &str {
         core::str::from_utf8(&self.buf[..self.len]).unwrap_or("")
@@ -101,7 +104,11 @@ enum Body<'a> {
 
 fn parse_report(s: &str) -> Option<i8> {
     let b = s.as_bytes();
-    if b.len() != 3 || (b[0] != b'+' && b[0] != b'-') || !b[1].is_ascii_digit() || !b[2].is_ascii_digit() {
+    if b.len() != 3
+        || (b[0] != b'+' && b[0] != b'-')
+        || !b[1].is_ascii_digit()
+        || !b[2].is_ascii_digit()
+    {
         return None;
     }
     let n = ((b[1] - b'0') * 10 + (b[2] - b'0')) as i8;
@@ -205,7 +212,8 @@ impl Sequencer {
     /// it moved the contact on.
     pub fn hear(&mut self, text: &str, snr_db: i32) -> bool {
         let mut it = text.split_ascii_whitespace();
-        let (Some(to), Some(from), Some(body), None) = (it.next(), it.next(), it.next(), it.next()) else {
+        let (Some(to), Some(from), Some(body), None) = (it.next(), it.next(), it.next(), it.next())
+        else {
             return false;
         };
         if to != self.me.as_str() {

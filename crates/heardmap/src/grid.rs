@@ -27,7 +27,10 @@ fn pair_value(i: usize, c: u8) -> Option<i64> {
 pub fn valid(g: &[u8]) -> bool {
     matches!(g.len(), 2 | 4 | 6 | 8)
         && g.chunks(2).enumerate().all(|(i, p)| {
-            matches!((pair_value(i, p[0]), pair_value(i, p[1])), (Some(_), Some(_)))
+            matches!(
+                (pair_value(i, p[0]), pair_value(i, p[1])),
+                (Some(_), Some(_))
+            )
         })
 }
 
@@ -87,7 +90,17 @@ mod tests {
 
     #[test]
     fn rejects_bad_grids() {
-        for g in [&b""[..], b"F", b"FN3", b"SN31", b"FN3a", b"FN31py", b"FN31pr0", b"F131", b"0011"] {
+        for g in [
+            &b""[..],
+            b"F",
+            b"FN3",
+            b"SN31",
+            b"FN3a",
+            b"FN31py",
+            b"FN31pr0",
+            b"F131",
+            b"0011",
+        ] {
             assert!(centre(g).is_none(), "{:?}", core::str::from_utf8(g));
         }
     }

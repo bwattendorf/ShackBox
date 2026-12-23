@@ -9,7 +9,10 @@
 //! exactly.
 
 use crate::{ascii_label, clip_param, put_record, put_varint, zigzag, Area, BakeError, Osm};
-use mapfile::tiles::{self, Level, ENTRY_LEN, HEADER2_CRC_AT, HEADER2_LEN, MAX_CREDIT, MAX_LEVELS, MAX_SHIFT, MIN_SHIFT, VERSION_TILED};
+use mapfile::tiles::{
+    self, Level, ENTRY_LEN, HEADER2_CRC_AT, HEADER2_LEN, MAX_CREDIT, MAX_LEVELS, MAX_SHIFT,
+    MIN_SHIFT, VERSION_TILED,
+};
 use mapfile::{crc32, Kind, MAGIC, MAX_POINTS, MAX_RECORD, REC_LABEL, REC_LINE};
 use std::collections::BTreeMap;
 
@@ -56,10 +59,34 @@ impl Default for TileOptions {
     fn default() -> Self {
         TileOptions {
             levels: vec![
-                LevelSpec { min_m_per_px: 0, tile_m: 2_000.0, kinds: K_MINOR | K_MAJOR | K_HWY | K_WATER | K_COAST, labels: L_CITY | L_TOWN | L_VILLAGE | L_HAMLET, tolerance_m: 0.0 },
-                LevelSpec { min_m_per_px: 16, tile_m: 8_000.0, kinds: K_MAJOR | K_HWY | K_WATER | K_COAST, labels: L_CITY | L_TOWN | L_VILLAGE, tolerance_m: 8.0 },
-                LevelSpec { min_m_per_px: 128, tile_m: 64_000.0, kinds: K_MAJOR | K_HWY | K_COAST, labels: L_CITY | L_TOWN, tolerance_m: 64.0 },
-                LevelSpec { min_m_per_px: 1024, tile_m: 1.0e9, kinds: K_HWY | K_COAST, labels: L_CITY, tolerance_m: 512.0 },
+                LevelSpec {
+                    min_m_per_px: 0,
+                    tile_m: 2_000.0,
+                    kinds: K_MINOR | K_MAJOR | K_HWY | K_WATER | K_COAST,
+                    labels: L_CITY | L_TOWN | L_VILLAGE | L_HAMLET,
+                    tolerance_m: 0.0,
+                },
+                LevelSpec {
+                    min_m_per_px: 16,
+                    tile_m: 8_000.0,
+                    kinds: K_MAJOR | K_HWY | K_WATER | K_COAST,
+                    labels: L_CITY | L_TOWN | L_VILLAGE,
+                    tolerance_m: 8.0,
+                },
+                LevelSpec {
+                    min_m_per_px: 128,
+                    tile_m: 64_000.0,
+                    kinds: K_MAJOR | K_HWY | K_COAST,
+                    labels: L_CITY | L_TOWN,
+                    tolerance_m: 64.0,
+                },
+                LevelSpec {
+                    min_m_per_px: 1024,
+                    tile_m: 1.0e9,
+                    kinds: K_HWY | K_COAST,
+                    labels: L_CITY,
+                    tolerance_m: 512.0,
+                },
             ],
             credit: "(c) OpenStreetMap contributors".to_string(),
         }
@@ -86,7 +113,11 @@ const M_PER_E6: f64 = 0.111_195;
 /// Tile shift for a wanted side in metres at this grid step.
 fn shift_for(tile_m: f64, step_e6: u32) -> u8 {
     let units = tile_m / (f64::from(step_e6) * M_PER_E6);
-    let s = if units.is_finite() && units > 1.0 { units.log2().round() } else { 0.0 };
+    let s = if units.is_finite() && units > 1.0 {
+        units.log2().round()
+    } else {
+        0.0
+    };
     s.clamp(f64::from(MIN_SHIFT), f64::from(MAX_SHIFT)) as u8
 }
 
@@ -108,7 +139,11 @@ fn simplify(pts: &[(f64, f64)], tol: f64) -> Vec<(f64, f64)> {
         let len = (dx * dx + dy * dy).sqrt();
         let mut best = (0.0f64, a);
         for (i, r) in pts.iter().enumerate().take(b).skip(a + 1) {
-            let d = if len == 0.0 { ((r.0 - p.0).powi(2) + (r.1 - p.1).powi(2)).sqrt() } else { ((r.0 - p.0) * dy - (r.1 - p.1) * dx).abs() / len };
+            let d = if len == 0.0 {
+                ((r.0 - p.0).powi(2) + (r.1 - p.1).powi(2)).sqrt()
+            } else {
+                ((r.0 - p.0) * dy - (r.1 - p.1) * dx).abs() / len
+            };
             if d > best.0 {
                 best = (d, i);
             }
@@ -119,7 +154,11 @@ fn simplify(pts: &[(f64, f64)], tol: f64) -> Vec<(f64, f64)> {
             stack.push((best.1, b));
         }
     }
-    pts.iter().zip(keep).filter(|(_, k)| *k).map(|(p, _)| *p).collect()
+    pts.iter()
+        .zip(keep)
+        .filter(|(_, k)| *k)
+        .map(|(p, _)| *p)
+        .collect()
 }
 
 /// The point `t` of the way from `a` to `b`; exactly `a` and `b` at the
@@ -171,16 +210,35 @@ struct LevelOut {
 }
 
 /// Make a version 2 file.
-pub fn bake_tiled(osm: &Osm, area: Area, step_e6: Option<u32>, opts: &TileOptions) -> Result<Vec<u8>, BakeError> {
-    if area.min_lat_e6 >= area.max_lat_e6 || area.min_lon_e6 >= area.max_lon_e6 || area.min_lat_e6 < -90_000_000 || area.max_lat_e6 > 90_000_000 || area.min_lon_e6 < -180_000_000 || area.max_lon_e6 > 180_000_000 {
+pub fn bake_tiled(
+    osm: &Osm,
+    area: Area,
+    step_e6: Option<u32>,
+    opts: &TileOptions,
+) -> Result<Vec<u8>, BakeError> {
+    if area.min_lat_e6 >= area.max_lat_e6
+        || area.min_lon_e6 >= area.max_lon_e6
+        || area.min_lat_e6 < -90_000_000
+        || area.max_lat_e6 > 90_000_000
+        || area.min_lon_e6 < -180_000_000
+        || area.max_lon_e6 > 180_000_000
+    {
         return Err(BakeError::BadArea);
     }
     let credit = opts.credit.as_bytes();
-    if opts.levels.is_empty() || opts.levels.len() > MAX_LEVELS || credit.is_empty() || credit.len() > MAX_CREDIT || credit.iter().any(|b| !(0x20..0x7F).contains(b)) {
+    if opts.levels.is_empty()
+        || opts.levels.len() > MAX_LEVELS
+        || credit.is_empty()
+        || credit.len() > MAX_CREDIT
+        || credit.iter().any(|b| !(0x20..0x7F).contains(b))
+    {
         return Err(BakeError::BadOptions);
     }
     let span = (area.max_lat_e6 - area.min_lat_e6).max(area.max_lon_e6 - area.min_lon_e6) as u32;
-    let step = step_e6.unwrap_or_else(|| span.div_ceil(65_000).max(10)).max(span.div_ceil(65_535)).max(1);
+    let step = step_e6
+        .unwrap_or_else(|| span.div_ceil(65_000).max(10))
+        .max(span.div_ceil(65_535))
+        .max(1);
     if step > 100_000 {
         return Err(BakeError::BadArea);
     }
@@ -188,30 +246,60 @@ pub fn bake_tiled(osm: &Osm, area: Area, step_e6: Option<u32>, opts: &TileOption
     let mut levels = [Level::default(); MAX_LEVELS];
     let mut last_shift = MIN_SHIFT;
     for (i, spec) in opts.levels.iter().enumerate() {
-        if spec.kinds & !tiles::KINDS_MASK != 0 || spec.labels & !tiles::LABELS_MASK != 0 || !spec.tolerance_m.is_finite() || spec.tolerance_m < 0.0 {
+        if spec.kinds & !tiles::KINDS_MASK != 0
+            || spec.labels & !tiles::LABELS_MASK != 0
+            || !spec.tolerance_m.is_finite()
+            || spec.tolerance_m < 0.0
+        {
             return Err(BakeError::BadOptions);
         }
-        if (i == 0 && spec.min_m_per_px != 0) || (i > 0 && spec.min_m_per_px <= levels[i - 1].min_m_per_px) {
+        if (i == 0 && spec.min_m_per_px != 0)
+            || (i > 0 && spec.min_m_per_px <= levels[i - 1].min_m_per_px)
+        {
             return Err(BakeError::BadOptions);
         }
         let shift = shift_for(spec.tile_m, step).max(last_shift);
         last_shift = shift;
-        levels[i] = Level { min_m_per_px: spec.min_m_per_px, shift, kinds: spec.kinds, labels: spec.labels };
+        levels[i] = Level {
+            min_m_per_px: spec.min_m_per_px,
+            shift,
+            kinds: spec.kinds,
+            labels: spec.labels,
+        };
     }
-    let units = |lo: i32, hi: i32| -> u32 { ((i64::from(hi) - i64::from(lo) + i64::from(step) - 1) / i64::from(step)).min(65_535) as u32 };
-    let (ux, uy) = (units(area.min_lon_e6, area.max_lon_e6), units(area.min_lat_e6, area.max_lat_e6));
+    let units = |lo: i32, hi: i32| -> u32 {
+        ((i64::from(hi) - i64::from(lo) + i64::from(step) - 1) / i64::from(step)).min(65_535) as u32
+    };
+    let (ux, uy) = (
+        units(area.min_lon_e6, area.max_lon_e6),
+        units(area.min_lat_e6, area.max_lat_e6),
+    );
     // The area in grid units (exact edges, at most 65535).
-    let gx_hi = ((f64::from(area.max_lon_e6) - f64::from(area.min_lon_e6)) / f64::from(step)).min(65_535.0);
-    let gy_hi = ((f64::from(area.max_lat_e6) - f64::from(area.min_lat_e6)) / f64::from(step)).min(65_535.0);
-    let to_grid = |lat: f64, lon: f64| -> (f64, f64) { ((lon * 1e6 - f64::from(area.min_lon_e6)) / f64::from(step), (lat * 1e6 - f64::from(area.min_lat_e6)) / f64::from(step)) };
+    let gx_hi =
+        ((f64::from(area.max_lon_e6) - f64::from(area.min_lon_e6)) / f64::from(step)).min(65_535.0);
+    let gy_hi =
+        ((f64::from(area.max_lat_e6) - f64::from(area.min_lat_e6)) / f64::from(step)).min(65_535.0);
+    let to_grid = |lat: f64, lon: f64| -> (f64, f64) {
+        (
+            (lon * 1e6 - f64::from(area.min_lon_e6)) / f64::from(step),
+            (lat * 1e6 - f64::from(area.min_lat_e6)) / f64::from(step),
+        )
+    };
     let q = |v: f64| -> i64 { (v.round() as i64).clamp(0, 65_535) };
     let step_m = f64::from(step) * M_PER_E6;
 
     // Each kept way, as runs of grid points inside the area.
     let mut runs: Vec<(Kind, Vec<(f64, f64)>)> = Vec::new();
     for way in &osm.ways {
-        let Some(kind) = classify2(&way.tags) else { continue };
-        let pts: Vec<(f64, f64)> = way.nodes.iter().filter_map(|n| osm.nodes.get(n)).map(|&(lat, lon)| to_grid(lat, lon)).collect();
+        let Some(kind) = classify2(&way.tags) else {
+            continue;
+        };
+        let pts: Vec<(f64, f64)> = way
+            .nodes
+            .iter()
+            .filter_map(|n| osm.nodes.get(n))
+            .map(|&(lat, lon)| to_grid(lat, lon))
+            .collect();
         let mut run: Vec<(f64, f64)> = Vec::new();
         for w in pts.windows(2) {
             match clip_param(w[0], w[1], (0.0, 0.0), (gx_hi, gy_hi)) {
@@ -248,7 +336,9 @@ pub fn bake_tiled(osm: &Osm, area: Area, step_e6: Option<u32>, opts: &TileOption
         let shift = levels[li].shift;
         let size = f64::from(1u32 << shift);
         let (nx, ny) = ((ux >> shift) + 1, (uy >> shift) + 1);
-        let mut out = LevelOut { tiles: BTreeMap::new() };
+        let mut out = LevelOut {
+            tiles: BTreeMap::new(),
+        };
         let tol = spec.tolerance_m / step_m;
         for (kind, run) in &runs {
             if spec.kinds & (1 << kind.code()) == 0 {
@@ -276,7 +366,9 @@ pub fn bake_tiled(osm: &Osm, area: Area, step_e6: Option<u32>, opts: &TileOption
                         let t = ty * nx + tx;
                         let lo = (f64::from(tx) * size, f64::from(ty) * size);
                         let hi = (f64::from(tx + 1) * size, f64::from(ty + 1) * size);
-                        let Some((t0, t1)) = clip_param(a, b, lo, hi) else { continue };
+                        let Some((t0, t1)) = clip_param(a, b, lo, hi) else {
+                            continue;
+                        };
                         let (p0, p1) = (lerp(a, b, t0), lerp(a, b, t1));
                         let (g0, g1) = ((q(p0.0), q(p0.1)), (q(p1.0), q(p1.1)));
                         // A piece that does not end where this one starts is finished.
@@ -353,7 +445,12 @@ pub fn bake_tiled(osm: &Osm, area: Area, step_e6: Option<u32>, opts: &TileOption
     h.push(opts.levels.len() as u8);
     h.push(credit.len() as u8);
     h.push(0);
-    for v in [area.min_lat_e6, area.min_lon_e6, area.max_lat_e6, area.max_lon_e6] {
+    for v in [
+        area.min_lat_e6,
+        area.min_lon_e6,
+        area.max_lat_e6,
+        area.max_lon_e6,
+    ] {
         h.extend_from_slice(&v.to_le_bytes());
     }
     h.extend_from_slice(&step.to_le_bytes());
@@ -389,7 +486,8 @@ pub fn tile_sizes(file: &[u8]) -> Result<Vec<Vec<u32>>, mapfile::Error> {
         let n = (nx * ny) as usize;
         let off = |i: usize| -> u32 {
             let p = at + i * ENTRY_LEN;
-            file.get(p..p + 4).map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            file.get(p..p + 4)
+                .map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
         };
         out.push((0..n).map(|i| off(i + 1).saturating_sub(off(i))).collect());
         at += (n + 1) * ENTRY_LEN;
@@ -401,7 +499,10 @@ pub fn tile_sizes(file: &[u8]) -> Result<Vec<Vec<u32>>, mapfile::Error> {
 pub fn summary(file: &[u8]) -> Result<String, mapfile::Error> {
     let map = mapfile::open_map(&mut mapfile::SliceSource(file))?;
     let sizes = tile_sizes(file)?;
-    let mut s = format!("index {} bytes, tile data {} bytes, grid step {} microdegrees\n", map.index_len, map.data_len, map.info.step_e6);
+    let mut s = format!(
+        "index {} bytes, tile data {} bytes, grid step {} microdegrees\n",
+        map.index_len, map.data_len, map.info.step_e6
+    );
     for (l, v) in sizes.iter().enumerate() {
         let (nx, ny) = map.tiles(l);
         let mut used: Vec<u32> = v.iter().copied().filter(|&b| b > 0).collect();

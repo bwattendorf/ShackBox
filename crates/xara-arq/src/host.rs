@@ -1,5 +1,5 @@
-use crate::prelude::*;
 use crate::compression::Compression;
+use crate::prelude::*;
 use xara_phy::fm::level::{FmBandwidth, Record};
 use xara_phy::hf::level::Bandwidth;
 
@@ -31,7 +31,12 @@ pub struct HostSettings {
 
 impl HostSettings {
     pub fn new(mycall: &str, retries: u32) -> Self {
-        Self { mycalls: vec![mycall.into()], chat: false, retries, compression: Compression::Text }
+        Self {
+            mycalls: vec![mycall.into()],
+            chat: false,
+            retries,
+            compression: Compression::Text,
+        }
     }
 
     pub fn primary_call(&self) -> String {
@@ -43,7 +48,12 @@ pub const QRT_RECEIVED: &str = "QRT Received";
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostEvent {
-    Connected { caller: String, answerer: String, vias: Vec<String>, bw: LinkBw },
+    Connected {
+        caller: String,
+        answerer: String,
+        vias: Vec<String>,
+        bw: LinkBw,
+    },
     Disconnected,
     UnableToConnect,
     TimedOut,

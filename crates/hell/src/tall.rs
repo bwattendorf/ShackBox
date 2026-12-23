@@ -29,7 +29,12 @@ pub struct TallDecoder {
 impl TallDecoder {
     /// `sample_rate` of 8000, 12000, 24000 or 48000 Hz; the tone at `tone_hz`.
     pub fn new(sample_rate: u32, tone_hz: f32) -> Self {
-        TallDecoder { dec: Decoder::with_pixel_rate(sample_rate, tone_hz, SLOT_RATE), low: None, slips: 0, drop_next: false }
+        TallDecoder {
+            dec: Decoder::with_pixel_rate(sample_rate, tone_hz, SLOT_RATE),
+            low: None,
+            slips: 0,
+            drop_next: false,
+        }
     }
 
     /// Move the start of a column one slot later (14 slips come back round).

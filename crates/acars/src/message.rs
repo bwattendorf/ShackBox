@@ -65,7 +65,11 @@ impl Message<'_> {
     /// The registration: the address without its leading padding (`.` or
     /// space; padding with dots is how it is commonly shown, assumed here).
     pub fn registration(&self) -> &[u8] {
-        let n = self.address.iter().take_while(|&&c| c == b'.' || c == b' ').count();
+        let n = self
+            .address
+            .iter()
+            .take_while(|&&c| c == b'.' || c == b' ')
+            .count();
         let mut a: &[u8] = &self.address[n..];
         while let [rest @ .., b' '] = a {
             a = rest;
@@ -101,12 +105,16 @@ impl Message<'_> {
             return None;
         }
         let t = self.text;
-        (0..t.len().saturating_sub(2)).filter(|&i| &t[i..i + 3] == b"POS").find_map(|i| parse_pos(t, i + 3))
+        (0..t.len().saturating_sub(2))
+            .filter(|&i| &t[i..i + 3] == b"POS")
+            .find_map(|i| parse_pos(t, i + 3))
     }
 }
 
 fn digits(t: &[u8]) -> Option<i32> {
-    t.iter().try_fold(0i32, |a, &c| c.is_ascii_digit().then(|| a * 10 + (c - b'0') as i32))
+    t.iter().try_fold(0i32, |a, &c| {
+        c.is_ascii_digit().then(|| a * 10 + (c - b'0') as i32)
+    })
 }
 
 /// `[NS]ddddd[EW]dddddd` at `at`.
@@ -127,7 +135,11 @@ fn parse_pos(t: &[u8], at: usize) -> Option<Position> {
     if lat > 90_000 || lon > 180_000 {
         return None;
     }
-    Some(Position { lat_mdeg: ns * lat, lon_mdeg: ew * lon, at })
+    Some(Position {
+        lat_mdeg: ns * lat,
+        lon_mdeg: ew * lon,
+        at,
+    })
 }
 
 /// The block id that follows `id` (our assumption, see the module docs).
@@ -202,7 +214,11 @@ impl Assembler {
             building: false,
             one: [0; TEXT_MAX],
             last_good: None,
-            stats: Stats { good: 0, failed: 0, repeats: 0 },
+            stats: Stats {
+                good: 0,
+                failed: 0,
+                repeats: 0,
+            },
         }
     }
 
@@ -299,7 +315,9 @@ impl Assembler {
     fn append(&mut self, b: &Block) -> bool {
         let p = &mut self.part;
         let n = b.text_len();
-        let Some(dst) = p.text.get_mut(p.len..p.len + n) else { return false };
+        let Some(dst) = p.text.get_mut(p.len..p.len + n) else {
+            return false;
+        };
         for (d, c) in dst.iter_mut().zip(b.text()) {
             *d = c;
         }
@@ -391,18 +409,36 @@ mod tests {
         assert_eq!((p.lat_mdeg, p.lon_mdeg), (43_312, -123_174));
         assert_eq!(&m.text[p.at..p.at + 13], b"N43312W123174");
         let m = msg(b"20", b"POSS38160E077075", b'1');
-        assert_eq!(m.position().map(|p| (p.lat_mdeg, p.lon_mdeg)), Some((-38_160, 77_075)));
+        assert_eq!(
+            m.position().map(|p| (p.lat_mdeg, p.lon_mdeg)),
+            Some((-38_160, 77_075))
+        );
         // The first POS that parses wins.
         let m = msg(b"20", b"POSITION POSN01000E002000", b'1');
-        assert_eq!(m.position().map(|p| (p.lat_mdeg, p.lon_mdeg)), Some((1000, 2000)));
+        assert_eq!(
+            m.position().map(|p| (p.lat_mdeg, p.lon_mdeg)),
+            Some((1000, 2000))
+        );
     }
 
     #[test]
     fn no_position_where_there_is_none() {
-        assert_eq!(msg(b"B9", b"POSN43312W123174", b'1').position(), None, "other label");
-        assert_eq!(msg(b"H1", b"POSN4331W123174", b'1').position(), None, "short");
+        assert_eq!(
+            msg(b"B9", b"POSN43312W123174", b'1').position(),
+            None,
+            "other label"
+        );
+        assert_eq!(
+            msg(b"H1", b"POSN4331W123174", b'1').position(),
+            None,
+            "short"
+        );
         assert_eq!(msg(b"H1", b"POSN43312X123174", b'1').position(), None);
-        assert_eq!(msg(b"H1", b"POSN93312W123174", b'1').position(), None, "range");
+        assert_eq!(
+            msg(b"H1", b"POSN93312W123174", b'1').position(),
+            None,
+            "range"
+        );
         assert_eq!(msg(b"H1", b"POSN43312W1231", b'1').position(), None, "cut");
         assert_eq!(msg(b"H1", b"PO", b'1').position(), None);
         assert_eq!(msg(b"H1", b"", b'1').position(), None);

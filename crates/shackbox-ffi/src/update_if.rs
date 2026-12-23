@@ -76,7 +76,10 @@ fn res(s: &mut Upd, r: Result<(), PlanError>) -> i32 {
 }
 
 fn cond(battery_ok: i32, transmitting: i32) -> Cond {
-    Cond { battery_ok: battery_ok != 0, transmitting: transmitting != 0 }
+    Cond {
+        battery_ok: battery_ok != 0,
+        transmitting: transmitting != 0,
+    }
 }
 
 /// # Safety
@@ -92,7 +95,9 @@ unsafe fn bytes<'a>(p: *const u8, len: u32) -> Option<&'a [u8]> {
 
 /// Copy `s` into `out` (`cap` bytes) with a NUL; false if it does not fit.
 fn put_str(s: &[u8], out: &mut [u8]) -> bool {
-    let Some(d) = out.get_mut(..s.len()) else { return false };
+    let Some(d) = out.get_mut(..s.len()) else {
+        return false;
+    };
     d.copy_from_slice(s);
     if let Some(z) = out.get_mut(s.len()) {
         *z = 0;
@@ -145,7 +150,13 @@ pub unsafe extern "C" fn sbx_upd_work_init(mem: *mut c_void, len: u32) -> i32 {
     unsafe {
         work::place::<Upd>(mem, len, TAG, |p| {
             // SAFETY: place gives a pointer into the caller's memory.
-            core::ptr::write(p, Upd { planner: None, line: 0 });
+            core::ptr::write(
+                p,
+                Upd {
+                    planner: None,
+                    line: 0,
+                },
+            );
         })
     }
 }
@@ -169,9 +180,18 @@ pub unsafe extern "C" fn sbx_upd_work_done(work: *mut c_void) {
 /// # Safety
 /// `work` as for `sbx_upd_work_done`; `keys` points to `nkeys * 32` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_upd_init_in(work: *mut c_void, keys: *const u8, nkeys: i32, installed_seq: u32, channel: i32, auto_check: i32) -> i32 {
+pub unsafe extern "C" fn sbx_upd_init_in(
+    work: *mut c_void,
+    keys: *const u8,
+    nkeys: i32,
+    installed_seq: u32,
+    channel: i32,
+    auto_check: i32,
+) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
     if keys.is_null() || !(1..=update::manifest::MAX_KEYS as i32).contains(&nkeys) {
         return E_ARG;
     }
@@ -181,8 +201,17 @@ pub unsafe extern "C" fn sbx_upd_init_in(work: *mut c_void, keys: *const u8, nke
     for (d, s) in k.iter_mut().zip(src.chunks_exact(32)) {
         d.copy_from_slice(s);
     }
-    let ch = if channel == 1 { Channel::Beta } else { Channel::Release };
-    s.planner = Some(Planner::new(k.get(..nkeys as usize).unwrap_or(&[]), installed_seq, ch, auto_check != 0));
+    let ch = if channel == 1 {
+        Channel::Beta
+    } else {
+        Channel::Release
+    };
+    s.planner = Some(Planner::new(
+        k.get(..nkeys as usize).unwrap_or(&[]),
+        installed_seq,
+        ch,
+        auto_check != 0,
+    ));
     s.line = 0;
     0
 }
@@ -193,13 +222,23 @@ pub unsafe extern "C" fn sbx_upd_init_in(work: *mut c_void, keys: *const u8, nke
 /// # Safety
 /// The pointers point to 32, `len` and 64 bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_upd_ed25519_verify(pk: *const u8, msg: *const u8, len: u32, sig: *const u8) -> i32 {
+pub unsafe extern "C" fn sbx_upd_ed25519_verify(
+    pk: *const u8,
+    msg: *const u8,
+    len: u32,
+    sig: *const u8,
+) -> i32 {
     // SAFETY: as documented.
-    let (Some(pk), Some(m), Some(sig)) = (unsafe { bytes(pk, 32) }, unsafe { bytes(msg, len) }, unsafe { bytes(sig, 64) })
-    else {
+    let (Some(pk), Some(m), Some(sig)) = (
+        unsafe { bytes(pk, 32) },
+        unsafe { bytes(msg, len) },
+        unsafe { bytes(sig, 64) },
+    ) else {
         return 0;
     };
-    let (Ok(pk), Ok(sig)) = (<&[u8; 32]>::try_from(pk), <&[u8; 64]>::try_from(sig)) else { return 0 };
+    let (Ok(pk), Ok(sig)) = (<&[u8; 32]>::try_from(pk), <&[u8; 64]>::try_from(sig)) else {
+        return 0;
+    };
     i32::from(update::ed25519::verify(pk, m, sig))
 }
 
@@ -222,7 +261,9 @@ pub unsafe extern "C" fn sbx_upd_set_auto_in(work: *mut c_void, on: i32) {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_check_due_in(work: *mut c_void, now_s: u32) -> i32 {
     // SAFETY: as documented.
-    unsafe { g(work) }.and_then(|s| s.planner.as_ref()).map_or(0, |p| i32::from(p.check_due(now_s)))
+    unsafe { g(work) }
+        .and_then(|s| s.planner.as_ref())
+        .map_or(0, |p| i32::from(p.check_due(now_s)))
 }
 
 /// A fetched manifest (and the card's INSTALLD.TXT, or NULL). Returns the
@@ -235,12 +276,25 @@ pub unsafe extern "C" fn sbx_upd_check_due_in(work: *mut c_void, now_s: u32) -> 
 /// `work` as for `sbx_upd_work_done`; `m` points to `len` bytes; `inst` is
 /// NULL or points to `ilen` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_upd_offer_in(work: *mut c_void, m: *const u8, len: u32, inst: *const u8, ilen: u32, now_s: u32) -> i32 {
+pub unsafe extern "C" fn sbx_upd_offer_in(
+    work: *mut c_void,
+    m: *const u8,
+    len: u32,
+    inst: *const u8,
+    ilen: u32,
+    now_s: u32,
+) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     // SAFETY: as documented.
-    let Some(m) = (unsafe { bytes(m, len) }) else { return E_ARG };
+    let Some(m) = (unsafe { bytes(m, len) }) else {
+        return E_ARG;
+    };
     // SAFETY: as documented.
     let inst = unsafe { bytes(inst, ilen) };
     s.line = 0;
@@ -278,7 +332,9 @@ pub unsafe extern "C" fn sbx_upd_error_line_in(work: *mut c_void) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_offer_info_in(work: *mut c_void, out: *mut SbxUpdInfo) -> i32 {
     // SAFETY: as documented.
-    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_ref()) else { return E_ARG };
+    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_ref()) else {
+        return E_ARG;
+    };
     if out.is_null() {
         return E_ARG;
     }
@@ -306,14 +362,25 @@ pub unsafe extern "C" fn sbx_upd_offer_info_in(work: *mut c_void, out: *mut SbxU
 /// `work` as for `sbx_upd_work_done`; `path_out` points to 48 bytes,
 /// `size_out` to a uint32_t (or NULL).
 #[no_mangle]
-pub unsafe extern "C" fn sbx_upd_file_info_in(work: *mut c_void, i: u32, path_out: *mut u8, size_out: *mut u32) -> i32 {
+pub unsafe extern "C" fn sbx_upd_file_info_in(
+    work: *mut c_void,
+    i: u32,
+    path_out: *mut u8,
+    size_out: *mut u32,
+) -> i32 {
     // SAFETY: as documented.
-    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_ref()) else { return E_ARG };
+    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_ref()) else {
+        return E_ARG;
+    };
     let Some(m) = p.offered() else { return -2 };
-    let Some(e) = m.files().get(i as usize) else { return E_ARG };
+    let Some(e) = m.files().get(i as usize) else {
+        return E_ARG;
+    };
     if !path_out.is_null() {
         // SAFETY: as documented.
-        put_str(e.path(), unsafe { core::slice::from_raw_parts_mut(path_out, PATH_CAP) });
+        put_str(e.path(), unsafe {
+            core::slice::from_raw_parts_mut(path_out, PATH_CAP)
+        });
     }
     if !size_out.is_null() {
         // SAFETY: as documented.
@@ -328,11 +395,23 @@ pub unsafe extern "C" fn sbx_upd_file_info_in(work: *mut c_void, i: u32, path_ou
 /// # Safety
 /// `work` as for `sbx_upd_work_done`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_upd_start_in(work: *mut c_void, battery_ok: i32, transmitting: i32, consent: i32) -> i32 {
+pub unsafe extern "C" fn sbx_upd_start_in(
+    work: *mut c_void,
+    battery_ok: i32,
+    transmitting: i32,
+    consent: i32,
+) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
-    let c = Consent { older_or_same: consent & 1 != 0, other_channel: consent & 2 != 0 };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    let c = Consent {
+        older_or_same: consent & 1 != 0,
+        other_channel: consent & 2 != 0,
+    };
     let r = p.start(cond(battery_ok, transmitting), c);
     res(s, r)
 }
@@ -344,9 +423,16 @@ pub unsafe extern "C" fn sbx_upd_start_in(work: *mut c_void, battery_ok: i32, tr
 /// `work` as for `sbx_upd_work_done`; `out` points to a `struct
 /// sbx_upd_action`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_upd_next_in(work: *mut c_void, battery_ok: i32, transmitting: i32, out: *mut SbxUpdAction) -> i32 {
+pub unsafe extern "C" fn sbx_upd_next_in(
+    work: *mut c_void,
+    battery_ok: i32,
+    transmitting: i32,
+    out: *mut SbxUpdAction,
+) -> i32 {
     // SAFETY: as documented.
-    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_mut()) else { return E_ARG };
+    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_mut()) else {
+        return E_ARG;
+    };
     if out.is_null() {
         return E_ARG;
     }
@@ -361,7 +447,13 @@ pub unsafe extern "C" fn sbx_upd_next_in(work: *mut c_void, battery_ok: i32, tra
         Kind::SavePending => 6,
         Kind::Restart => 7,
     };
-    let mut x = SbxUpdAction { kind, index: u32::from(a.index), size: a.size, path: [0; PATH_CAP], path2: [0; PATH_CAP] };
+    let mut x = SbxUpdAction {
+        kind,
+        index: u32::from(a.index),
+        size: a.size,
+        path: [0; PATH_CAP],
+        path2: [0; PATH_CAP],
+    };
     put_str(a.path(), &mut x.path);
     put_str(a.path2(), &mut x.path2);
     // SAFETY: as documented.
@@ -376,8 +468,12 @@ pub unsafe extern "C" fn sbx_upd_next_in(work: *mut c_void, battery_ok: i32, tra
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_done_in(work: *mut c_void, ok: i32) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     let r = p.done(ok != 0);
     res(s, r)
 }
@@ -387,12 +483,24 @@ pub unsafe extern "C" fn sbx_upd_done_in(work: *mut c_void, ok: i32) -> i32 {
 /// # Safety
 /// `work` as for `sbx_upd_work_done`; `d` points to `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_upd_data_in(work: *mut c_void, d: *const u8, len: u32, battery_ok: i32, transmitting: i32) -> i32 {
+pub unsafe extern "C" fn sbx_upd_data_in(
+    work: *mut c_void,
+    d: *const u8,
+    len: u32,
+    battery_ok: i32,
+    transmitting: i32,
+) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     // SAFETY: as documented.
-    let Some(d) = (unsafe { bytes(d, len) }) else { return E_ARG };
+    let Some(d) = (unsafe { bytes(d, len) }) else {
+        return E_ARG;
+    };
     let r = p.data(d, cond(battery_ok, transmitting));
     res(s, r)
 }
@@ -404,7 +512,9 @@ pub unsafe extern "C" fn sbx_upd_data_in(work: *mut c_void, d: *const u8, len: u
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_is_downloading_in(work: *mut c_void) -> i32 {
     // SAFETY: as documented.
-    unsafe { g(work) }.and_then(|s| s.planner.as_ref()).map_or(0, |p| i32::from(p.is_downloading()))
+    unsafe { g(work) }
+        .and_then(|s| s.planner.as_ref())
+        .map_or(0, |p| i32::from(p.is_downloading()))
 }
 
 /// The file's download ended (size and SHA-256 are checked now).
@@ -414,8 +524,12 @@ pub unsafe extern "C" fn sbx_upd_is_downloading_in(work: *mut c_void) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_file_end_in(work: *mut c_void) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     let r = p.file_end();
     res(s, r)
 }
@@ -427,8 +541,12 @@ pub unsafe extern "C" fn sbx_upd_file_end_in(work: *mut c_void) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_download_failed_in(work: *mut c_void) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     let r = p.download_failed();
     res(s, r)
 }
@@ -440,8 +558,12 @@ pub unsafe extern "C" fn sbx_upd_download_failed_in(work: *mut c_void) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_abort_in(work: *mut c_void) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     let r = p.abort();
     res(s, r)
 }
@@ -463,10 +585,16 @@ pub unsafe extern "C" fn sbx_upd_rollback_in(
     transmitting: i32,
 ) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     // SAFETY: as documented.
-    let (Some(i), Some(v)) = (unsafe { bytes(inst, ilen) }, unsafe { bytes(prev, plen) }) else { return -8 };
+    let (Some(i), Some(v)) = (unsafe { bytes(inst, ilen) }, unsafe { bytes(prev, plen) }) else {
+        return -8;
+    };
     let r = p.rollback(i, v, cond(battery_ok, transmitting));
     res(s, r)
 }
@@ -488,10 +616,16 @@ pub unsafe extern "C" fn sbx_upd_recover_in(
     prevlen: u32,
 ) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return E_ARG };
-    let Some(p) = s.planner.as_mut() else { return E_ARG };
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
     // SAFETY: as documented.
-    let Some(pd) = (unsafe { bytes(pend, plen) }) else { return E_ARG };
+    let Some(pd) = (unsafe { bytes(pend, plen) }) else {
+        return E_ARG;
+    };
     // SAFETY: as documented.
     let (i, v) = unsafe { (bytes(inst, ilen), bytes(prev, prevlen)) };
     let r = p.recover(pd, i, v);
@@ -506,15 +640,17 @@ pub unsafe extern "C" fn sbx_upd_recover_in(
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_state_in(work: *mut c_void) -> i32 {
     // SAFETY: as documented.
-    (unsafe { g(work) }).and_then(|s| s.planner.as_ref()).map_or(E_ARG, |p| match p.state() {
-        State::Idle => 0,
-        State::Offer => 1,
-        State::Busy => 2,
-        State::Failed => 3,
-        State::Done => 4,
-        State::RolledBack => 5,
-        State::Broken => 6,
-    })
+    (unsafe { g(work) })
+        .and_then(|s| s.planner.as_ref())
+        .map_or(E_ARG, |p| match p.state() {
+            State::Idle => 0,
+            State::Offer => 1,
+            State::Busy => 2,
+            State::Failed => 3,
+            State::Done => 4,
+            State::RolledBack => 5,
+            State::Broken => 6,
+        })
 }
 
 /// 0 none, 1 bad hash, 2 too long, 3 cut, 4 low battery, 5 transmitting,
@@ -525,17 +661,19 @@ pub unsafe extern "C" fn sbx_upd_state_in(work: *mut c_void) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_reason_in(work: *mut c_void) -> i32 {
     // SAFETY: as documented.
-    (unsafe { g(work) }).and_then(|s| s.planner.as_ref()).map_or(0, |p| match p.reason() {
-        Reason::None => 0,
-        Reason::BadHash => 1,
-        Reason::TooLong => 2,
-        Reason::Cut => 3,
-        Reason::LowBattery => 4,
-        Reason::Transmitting => 5,
-        Reason::CardError => 6,
-        Reason::Aborted => 7,
-        Reason::NotRestorable => 8,
-    })
+    (unsafe { g(work) })
+        .and_then(|s| s.planner.as_ref())
+        .map_or(0, |p| match p.reason() {
+            Reason::None => 0,
+            Reason::BadHash => 1,
+            Reason::TooLong => 2,
+            Reason::Cut => 3,
+            Reason::LowBattery => 4,
+            Reason::Transmitting => 5,
+            Reason::CardError => 6,
+            Reason::Aborted => 7,
+            Reason::NotRestorable => 8,
+        })
 }
 
 /// Bytes checked so far and in all.
@@ -546,7 +684,9 @@ pub unsafe extern "C" fn sbx_upd_reason_in(work: *mut c_void) -> i32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_progress_in(work: *mut c_void, done: *mut u32, total: *mut u32) {
     // SAFETY: as documented.
-    let (d, t) = (unsafe { g(work) }).and_then(|s| s.planner.as_ref()).map_or((0, 0), |p| p.progress());
+    let (d, t) = (unsafe { g(work) })
+        .and_then(|s| s.planner.as_ref())
+        .map_or((0, 0), |p| p.progress());
     if !done.is_null() {
         // SAFETY: as documented.
         unsafe { done.write(u32::try_from(d).unwrap_or(u32::MAX)) };

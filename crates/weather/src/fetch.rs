@@ -28,23 +28,103 @@ pub const WORK_SIZE: usize = 16 * 1024;
 
 /// Member names the NWS readers ([`crate::nws`], [`crate::alerts`]) use.
 const NWS_KEYS: &[&[u8]] = &[
-    b"@graph", b"barometricPressure", b"certainty", b"city", b"cwa", b"dewpoint", b"effective", b"endTime", b"ends", b"event", b"expires", b"features", b"forecast", b"forecastHourly", b"generatedAt", b"gridId", b"gridX", b"gridY", b"headline", b"heatIndex", b"isDaytime", b"maxValue", b"messageType", b"minValue", b"name", b"observationStations", b"onset", b"periods", b"probabilityOfPrecipitation", b"properties", b"relativeHumidity", b"relativeLocation", b"seaLevelPressure", b"severity", b"shortForecast", b"startTime", b"state", b"station", b"stationId", b"stationIdentifier", b"status", b"temperature", b"temperatureUnit", b"textDescription", b"timestamp", b"title", b"unitCode", b"updated", b"urgency", b"value", b"visibility", b"windChill", b"windDirection", b"windGust", b"windSpeed",
+    b"@graph",
+    b"barometricPressure",
+    b"certainty",
+    b"city",
+    b"cwa",
+    b"dewpoint",
+    b"effective",
+    b"endTime",
+    b"ends",
+    b"event",
+    b"expires",
+    b"features",
+    b"forecast",
+    b"forecastHourly",
+    b"generatedAt",
+    b"gridId",
+    b"gridX",
+    b"gridY",
+    b"headline",
+    b"heatIndex",
+    b"isDaytime",
+    b"maxValue",
+    b"messageType",
+    b"minValue",
+    b"name",
+    b"observationStations",
+    b"onset",
+    b"periods",
+    b"probabilityOfPrecipitation",
+    b"properties",
+    b"relativeHumidity",
+    b"relativeLocation",
+    b"seaLevelPressure",
+    b"severity",
+    b"shortForecast",
+    b"startTime",
+    b"state",
+    b"station",
+    b"stationId",
+    b"stationIdentifier",
+    b"status",
+    b"temperature",
+    b"temperatureUnit",
+    b"textDescription",
+    b"timestamp",
+    b"title",
+    b"unitCode",
+    b"updated",
+    b"urgency",
+    b"value",
+    b"visibility",
+    b"windChill",
+    b"windDirection",
+    b"windGust",
+    b"windSpeed",
 ];
 /// The station list needs far less (its stations' names and links go).
-const STATION_KEYS: &[&[u8]] = &[b"@graph", b"features", b"properties", b"stationIdentifier", b"observationStations", b"status", b"title"];
+const STATION_KEYS: &[&[u8]] = &[
+    b"@graph",
+    b"features",
+    b"properties",
+    b"stationIdentifier",
+    b"observationStations",
+    b"status",
+    b"title",
+];
 const KP_KEYS: &[&[u8]] = &[b"time_tag", b"Kp"];
 const F107_KEYS: &[&[u8]] = &[b"time_tag", b"frequency", b"flux"];
-const SCALES_KEYS: &[&[u8]] = &[b"DateStamp", b"TimeStamp", b"R", b"S", b"G", b"Scale", b"MinorProb", b"MajorProb", b"Prob"];
+const SCALES_KEYS: &[&[u8]] = &[
+    b"DateStamp",
+    b"TimeStamp",
+    b"R",
+    b"S",
+    b"G",
+    b"Scale",
+    b"MinorProb",
+    b"MajorProb",
+    b"Prob",
+];
 
 /// What is kept of `r`'s answer; `None`: a text file, kept as it is.
 pub fn keep_for(r: Res) -> Option<Keep> {
-    let k = |names| Some(Keep { names, small_numbers: false });
+    let k = |names| {
+        Some(Keep {
+            names,
+            small_numbers: false,
+        })
+    };
     match r {
         Res::Points | Res::Alerts | Res::Forecast | Res::Obs => k(NWS_KEYS),
         Res::Stations => k(STATION_KEYS),
         Res::Kp => k(KP_KEYS),
         Res::F107 => k(F107_KEYS),
-        Res::Scales => Some(Keep { names: SCALES_KEYS, small_numbers: true }),
+        Res::Scales => Some(Keep {
+            names: SCALES_KEYS,
+            small_numbers: true,
+        }),
         Res::Geomag => None,
     }
 }
@@ -82,7 +162,12 @@ pub enum Reply {
     Redirect,
     /// An answer. For 2xx, `body` bytes of the work buffer hold the
     /// reduced body; for any other status `body` is 0.
-    Answer { status: u16, body: usize, max_age: Option<u32>, retry_after: Option<u32> },
+    Answer {
+        status: u16,
+        body: usize,
+        max_age: Option<u32>,
+        retry_after: Option<u32>,
+    },
     /// No answer at all.
     NoAnswer,
     /// An answer that could not be read (bad HTTP, cut short, not JSON,
@@ -104,7 +189,11 @@ impl Reply {
             Reply::NoAnswer => Some(Outcome::NoAnswer),
             Reply::Unreadable(_) => Some(Outcome::Parse),
             Reply::BadRedirect => Some(Outcome::Refused),
-            Reply::Answer { status, retry_after, .. } => match status {
+            Reply::Answer {
+                status,
+                retry_after,
+                ..
+            } => match status {
                 200..=299 => None,
                 404 if r == Res::Points => Some(Outcome::Outside),
                 429 => Some(Outcome::RateLimited { retry_after }),
@@ -214,7 +303,9 @@ impl Fetch {
     }
 
     fn set_path(&mut self, path: &[u8]) -> bool {
-        let Some(d) = self.path.get_mut(..path.len()) else { return false };
+        let Some(d) = self.path.get_mut(..path.len()) else {
+            return false;
+        };
         d.copy_from_slice(path);
         self.path_len = path.len() as u8;
         true
@@ -266,7 +357,13 @@ impl Fetch {
     pub fn feed(&mut self, data: &[u8], work: &mut [u8]) -> Progress {
         match self.st {
             St::Idle => return Progress::Failed,
-            St::Over => return if self.failed() { Progress::Failed } else { Progress::Complete },
+            St::Over => {
+                return if self.failed() {
+                    Progress::Failed
+                } else {
+                    Progress::Complete
+                }
+            }
             St::Open => {}
         }
         if !data.is_empty() {
@@ -282,7 +379,13 @@ impl Fetch {
         }
         if self.resp.head_done() && !self.resp.complete() && !rest.is_empty() {
             let keep_body = (200..=299).contains(&self.resp.status);
-            let Fetch { resp, red, text_len, body_err, .. } = self;
+            let Fetch {
+                resp,
+                red,
+                text_len,
+                body_err,
+                ..
+            } = self;
             let mut sink = |b: &[u8]| -> bool {
                 if !keep_body {
                     return true;
@@ -358,14 +461,21 @@ impl Fetch {
         if self.resp.head_done() && !(200..=299).contains(&status) && !is_redirect(status) {
             // An error answer's status stands once its head is read; its
             // body is not used, so a cut or bad body does not matter.
-            return Reply::Answer { status, body: 0, max_age, retry_after };
+            return Reply::Answer {
+                status,
+                body: 0,
+                max_age,
+                retry_after,
+            };
         }
         if !self.resp.complete() {
             if how == End::NoConnection || !self.got_any {
                 return Reply::NoAnswer;
             }
             // A redirect's head is all that is needed.
-            let redirect_head = self.resp.head_done() && is_redirect(self.resp.status) && self.resp.error().is_none();
+            let redirect_head = self.resp.head_done()
+                && is_redirect(self.resp.status)
+                && self.resp.error().is_none();
             if !redirect_head {
                 if let Some(e) = self.body_err {
                     return Reply::Unreadable(e);
@@ -375,7 +485,11 @@ impl Fetch {
                 }
                 // Closed: an answer running to the close ends here;
                 // anything else ended early.
-                let closed = if how == End::Closed { self.resp.close() } else { Err(http::Error::Cut) };
+                let closed = if how == End::Closed {
+                    self.resp.close()
+                } else {
+                    Err(http::Error::Cut)
+                };
                 if let Err(e) = closed {
                     return Reply::Unreadable(Unreadable::Http(e));
                 }
@@ -399,16 +513,25 @@ impl Fetch {
                 self.text_len
             }
         };
-        Reply::Answer { status, body, max_age, retry_after }
+        Reply::Answer {
+            status,
+            body,
+            max_age,
+            retry_after,
+        }
     }
 
     fn redirect(&mut self) -> Reply {
         if self.redirects >= MAX_REDIRECTS || self.resp.location_bad {
             return Reply::BadRedirect;
         }
-        let Some(loc) = self.resp.location() else { return Reply::BadRedirect };
+        let Some(loc) = self.resp.location() else {
+            return Reply::BadRedirect;
+        };
         let mut buf = [0u8; PATH_CAP];
-        let Some(n) = resolve(self.host, self.path(), loc, &mut buf) else { return Reply::BadRedirect };
+        let Some(n) = resolve(self.host, self.path(), loc, &mut buf) else {
+            return Reply::BadRedirect;
+        };
         let path = buf.get(..n).unwrap_or(&[]);
         let h = fnv(self.host, path);
         let seen = self.seen.get(..=usize::from(self.redirects)).unwrap_or(&[]);
@@ -454,7 +577,10 @@ pub fn resolve(host: Host, base: &[u8], loc: &[u8], out: &mut [u8]) -> Option<us
     } else {
         // A scheme (`https:`, `http:`, `ftp:` ...) comes before any `/`,
         // `?` or `#`.
-        let first = loc.iter().position(|&c| matches!(c, b'/' | b'?')).unwrap_or(loc.len());
+        let first = loc
+            .iter()
+            .position(|&c| matches!(c, b'/' | b'?'))
+            .unwrap_or(loc.len());
         if loc.get(..first)?.contains(&b':') {
             let (h, p) = request::split_url(loc)?;
             if h != host {

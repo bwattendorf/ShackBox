@@ -35,7 +35,10 @@ pub struct Encoded {
 
 impl Encoded {
     pub const fn new() -> Self {
-        Encoded { bytes: [0; MAX_ENCODED], len: 0 }
+        Encoded {
+            bytes: [0; MAX_ENCODED],
+            len: 0,
+        }
     }
 
     pub fn as_slice(&self) -> &[u8] {
@@ -103,7 +106,11 @@ impl Encoded {
     /// tens of ms, three copies).
     pub fn con_ack(&mut self, bw: Bandwidth, leader_ms: u32, session: u8) {
         self.header(bw.con_ack(), session);
-        let t = if leader_ms > 2550 { 0 } else { (leader_ms / 10) as u8 };
+        let t = if leader_ms > 2550 {
+            0
+        } else {
+            (leader_ms / 10) as u8
+        };
         self.bytes[2..5].fill(t);
         self.len = 5;
     }
@@ -111,7 +118,11 @@ impl Encoded {
     /// PingAck with S:N (dB, -10..=21) and quality (30..100).
     pub fn ping_ack(&mut self, sn_db: i32, quality: u8) {
         self.header(frames::PING_ACK, SESSION_FEC);
-        let sn = if sn_db >= 21 { 0xF8 } else { (((sn_db + 10) & 0x1F) << 3) as u8 };
+        let sn = if sn_db >= 21 {
+            0xF8
+        } else {
+            (((sn_db + 10) & 0x1F) << 3) as u8
+        };
         let q = ((quality as i32 - 30).max(0) / 10) as u8 & 7;
         self.bytes[2..5].fill(sn + q);
         self.len = 5;
@@ -265,7 +276,14 @@ mod tests {
         let a = StationId::parse(b"W1BAW-7").unwrap();
         let b = StationId::parse(b"N0CALL").unwrap();
         let mut e = Encoded::new();
-        e.con_req(BandwidthSetting { bandwidth: Bandwidth::B2000, forced: false }, &a, &b);
+        e.con_req(
+            BandwidthSetting {
+                bandwidth: Bandwidth::B2000,
+                forced: false,
+            },
+            &a,
+            &b,
+        );
         assert_eq!(e.len, 18);
         assert_eq!(e.bytes[0], 0x34);
         assert_eq!(e.bytes[1], 0x34 ^ 0xFF);

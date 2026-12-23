@@ -1,6 +1,11 @@
 //! IL2P sent by `aprs::afsk_line` (the library-only modulator) and read
 //! back by this crate's receiver through the APRS AFSK demodulator.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use aprs::afsk::Demod;
 use aprs::afsk_line::{Framing, LineModulator};
@@ -38,7 +43,8 @@ fn bytes(n: usize, seed: u64) -> Vec<u8> {
 }
 
 fn send(m: &mut LineModulator, frame: &[u8], crc: bool, noise_hz: f64, r: &mut Rng) -> Vec<i16> {
-    m.load_with(|buf| encode(frame, crc, buf).ok().map(|e| e.len)).unwrap();
+    m.load_with(|buf| encode(frame, crc, buf).ok().map(|e| e.len))
+        .unwrap();
     let mut out = Vec::new();
     while let Some(v) = m.next_q15() {
         let hz = f64::from(v) / 8.192 + noise_hz * r.gauss();

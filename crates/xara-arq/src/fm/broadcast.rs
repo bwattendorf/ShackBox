@@ -1,6 +1,6 @@
-use crate::prelude::*;
 use crate::ax25;
 use crate::kiss::{self, Command};
+use crate::prelude::*;
 use xara_phy::fm::frame::{Trailer, build_data, parse_data, payload_len};
 use xara_phy::fm::level::{FmBandwidth, Record};
 
@@ -31,7 +31,9 @@ pub fn cq_ax25(call: &str, word: Option<&str>) -> Option<Vec<u8>> {
 }
 
 pub fn cq_buffer(call: &str, word: Option<&str>) -> Option<Vec<u8>> {
-    kiss::encode(Command::Ax25, &cq_ax25(call, word)?).ok().map(|b| b.bytes)
+    kiss::encode(Command::Ax25, &cq_ax25(call, word)?)
+        .ok()
+        .map(|b| b.bytes)
 }
 
 pub fn frame_len(bw: FmBandwidth) -> usize {
@@ -43,8 +45,17 @@ pub fn room(bw: FmBandwidth) -> usize {
 }
 
 pub fn frame(bw: FmBandwidth, field: &[u8]) -> Option<Vec<u8>> {
-    (field.len() <= room(bw))
-        .then(|| build_data(Record::Broadcast, frame_len(bw), field, false, HINT, true, Trailer::default()))
+    (field.len() <= room(bw)).then(|| {
+        build_data(
+            Record::Broadcast,
+            frame_len(bw),
+            field,
+            false,
+            HINT,
+            true,
+            Trailer::default(),
+        )
+    })
 }
 
 pub fn frames(bw: FmBandwidth, buffer: &[u8]) -> Option<Vec<Vec<u8>>> {
@@ -52,7 +63,10 @@ pub fn frames(bw: FmBandwidth, buffer: &[u8]) -> Option<Vec<Vec<u8>>> {
     if buffer.is_empty() || count > kiss::FM_MAX_FRAGMENTS {
         return None;
     }
-    kiss::split_masked(buffer, count, room(bw), kiss::FM_CRC_MASK).iter().map(|f| frame(bw, f)).collect()
+    kiss::split_masked(buffer, count, room(bw), kiss::FM_CRC_MASK)
+        .iter()
+        .map(|f| frame(bw, f))
+        .collect()
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,7 +80,10 @@ pub fn interpret(buffer: &[u8]) -> Option<Received> {
     if cmd == Command::Ax25 {
         let r = ax25::parse(&f, cmd).ok()?;
         if r.dest == CQ_DEST && r.ctrl == ax25::UI_CTRL && r.pid == ax25::PID_NO_L3 {
-            return Some(Received::Cq(crate::cq::Cq { call: r.src, bw: None }));
+            return Some(Received::Cq(crate::cq::Cq {
+                call: r.src,
+                bw: None,
+            }));
         }
     }
     Some(Received::Kiss(cmd, f))
@@ -88,7 +105,12 @@ impl Default for Reassembler {
 impl Reassembler {
     pub fn push(&mut self, frame: &[u8]) -> Option<Received> {
         let d = parse_data(Record::Broadcast, frame, false)?.data;
-        if self.0.first().zip(d.first()).is_some_and(|(a, b)| (a ^ b) & 0x7F != 0) {
+        if self
+            .0
+            .first()
+            .zip(d.first())
+            .is_some_and(|(a, b)| (a ^ b) & 0x7F != 0)
+        {
             self.0.reset();
         }
         match self.0.join(&d, d.len()) {

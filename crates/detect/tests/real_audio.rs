@@ -10,7 +10,9 @@
 use detect::Detector;
 
 fn dir() -> std::path::PathBuf {
-    std::env::var("SHACKBOX_AUDIO_DIR").unwrap_or_else(|_| "/tmp/claude-0/s/760470605523/scratchpad/aud".into()).into()
+    std::env::var("SHACKBOX_AUDIO_DIR")
+        .unwrap_or_else(|_| "/tmp/claude-0/s/760470605523/scratchpad/aud".into())
+        .into()
 }
 
 /// First channel, 8 or 16 bit PCM, resampled (linear) to `to` Hz.
@@ -27,7 +29,13 @@ fn load(name: &str, to: u32) -> Option<Vec<i16>> {
     let frame = ch * (bits as usize / 8);
     let x: Vec<f32> = d
         .chunks_exact(frame)
-        .map(|f| if bits == 16 { i16::from_le_bytes([f[0], f[1]]) as f32 } else { (f[0] as f32 - 128.0) * 256.0 })
+        .map(|f| {
+            if bits == 16 {
+                i16::from_le_bytes([f[0], f[1]]) as f32
+            } else {
+                (f[0] as f32 - 128.0) * 256.0
+            }
+        })
         .collect();
     let n = (x.len() as f64 * to as f64 / rate as f64) as usize;
     Some(
@@ -62,9 +70,16 @@ fn detect(name: &str) -> Vec<detect::Detection> {
             v.push(r);
         }
     }
-    println!("{name}: {:.1} s, {} window(s)", a.len() as f32 / 12_000.0, v.len());
+    println!(
+        "{name}: {:.1} s, {} window(s)",
+        a.len() as f32 / 12_000.0,
+        v.len()
+    );
     for r in &v {
-        println!("    {:?} conf {} at {} Hz shift {}", r.mode, r.confidence, r.freq_hz, r.shift_hz);
+        println!(
+            "    {:?} conf {} at {} Hz shift {}",
+            r.mode, r.confidence, r.freq_hz, r.shift_hz
+        );
     }
     v
 }
@@ -91,22 +106,41 @@ fn survey() {
                 detect(n);
             }
             // RTTY: try 170 and 425 Hz shifts, mark at the detected tone.
-            if let (Some(a), Some(r)) = (load("Sound_Sample_RTTY-45.wav", 8000), detect("Sound_Sample_RTTY-45.wav").first().copied()) {
-                for (mark, reverse) in [(r.freq_hz as f32, false), (r.freq_hz as f32 + r.shift_hz as f32, true)] {
+            if let (Some(a), Some(r)) = (
+                load("Sound_Sample_RTTY-45.wav", 8000),
+                detect("Sound_Sample_RTTY-45.wav").first().copied(),
+            ) {
+                for (mark, reverse) in [
+                    (r.freq_hz as f32, false),
+                    (r.freq_hz as f32 + r.shift_hz as f32, true),
+                ] {
                     for shift in [170.0, r.shift_hz as f32] {
-                        let mut dec = rtty::decoder::Decoder::new(8000, rtty::Baud::B45_45, mark, shift, reverse);
+                        let mut dec = rtty::decoder::Decoder::new(
+                            8000,
+                            rtty::Baud::B45_45,
+                            mark,
+                            shift,
+                            reverse,
+                        );
                         let mut s = String::new();
                         for c in a.chunks(500) {
                             dec.push(c, &mut |ch| s.push(ch as char));
                         }
-                        println!("RTTY mark {mark} shift {shift} reverse {reverse}: {:?}", s.chars().take(100).collect::<String>());
+                        println!(
+                            "RTTY mark {mark} shift {shift} reverse {reverse}: {:?}",
+                            s.chars().take(100).collect::<String>()
+                        );
                     }
                 }
             }
             // Hell at the detected tone.
-            if let (Some(a), Some(r)) = (load("Sound_Sample_FeldHell.wav", 8000), detect("Sound_Sample_FeldHell.wav").first().copied()) {
+            if let (Some(a), Some(r)) = (
+                load("Sound_Sample_FeldHell.wav", 8000),
+                detect("Sound_Sample_FeldHell.wav").first().copied(),
+            ) {
                 for slip in 0..7 {
-                    let mut dec = hell::decoder::Decoder::with_pixel_rate(8000, r.freq_hz as f32, 245.0);
+                    let mut dec =
+                        hell::decoder::Decoder::with_pixel_rate(8000, r.freq_hz as f32, 245.0);
                     for _ in 0..slip {
                         dec.slip_one();
                     }
@@ -118,10 +152,14 @@ fn survey() {
                             lit += col.iter().filter(|&&v| v > 127).count();
                         });
                     }
-                    println!("Hell tone {} slip {slip}: {cols} columns, {lit} lit", r.freq_hz);
+                    println!(
+                        "Hell tone {} slip {slip}: {cols} columns, {lit} lit",
+                        r.freq_hz
+                    );
                     if slip == 0 {
                         let mut rows = vec![String::new(); 7];
-                        let mut d2 = hell::decoder::Decoder::with_pixel_rate(8000, r.freq_hz as f32, 245.0);
+                        let mut d2 =
+                            hell::decoder::Decoder::with_pixel_rate(8000, r.freq_hz as f32, 245.0);
                         for c in a.chunks(500) {
                             d2.push(c, &mut |col| {
                                 for (i, row) in rows.iter_mut().enumerate() {
@@ -132,7 +170,8 @@ fn survey() {
                         for half in 0..2 {
                             println!("  every second column, from {half}:");
                             for row in &rows {
-                                let v: String = row.chars().skip(half).step_by(2).take(110).collect();
+                                let v: String =
+                                    row.chars().skip(half).step_by(2).take(110).collect();
                                 println!("    {v}");
                             }
                         }
@@ -154,7 +193,11 @@ fn survey() {
                     if slip == 0 || slip == 7 {
                         println!("Tall hell slip {slip}: {} columns", cols.len());
                         for r in 0..14 {
-                            let l: String = cols.iter().take(100).map(|c| if c[r] > 127 { '#' } else { '.' }).collect();
+                            let l: String = cols
+                                .iter()
+                                .take(100)
+                                .map(|c| if c[r] > 127 { '#' } else { '.' })
+                                .collect();
                             println!("    {l}");
                         }
                     }
@@ -167,7 +210,11 @@ fn survey() {
                 for c in a.chunks(400) {
                     dec.push(c, &mut |x| t.push_str(x));
                 }
-                println!("CW at 597 Hz ({:.0} wpm): {:?}", dec.wpm(), t.chars().take(150).collect::<String>());
+                println!(
+                    "CW at 597 Hz ({:.0} wpm): {:?}",
+                    dec.wpm(),
+                    t.chars().take(150).collect::<String>()
+                );
             }
             // WSPR.
             if let Some(a) = load("wspr.wav", 12_000) {
@@ -180,7 +227,15 @@ fn survey() {
                 let n = rx.finish(&mut out);
                 println!("WSPR: {n} spot(s)");
                 for s in out.iter().take(n).flatten() {
-                    println!("    {} {} {} dBm  {:.1} Hz  dt {:.1}  snr {:.0}", s.message.call(), core::str::from_utf8(&s.message.grid).unwrap_or("?"), s.message.dbm, s.freq_hz, s.dt_s, s.snr_db);
+                    println!(
+                        "    {} {} {} dBm  {:.1} Hz  dt {:.1}  snr {:.0}",
+                        s.message.call(),
+                        core::str::from_utf8(&s.message.grid).unwrap_or("?"),
+                        s.message.dbm,
+                        s.freq_hz,
+                        s.dt_s,
+                        s.snr_db
+                    );
                 }
             }
         })

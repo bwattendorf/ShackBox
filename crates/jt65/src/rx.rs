@@ -37,7 +37,10 @@
 //! memory is a valid receiver with the settings of [`Receiver::new`].
 
 use crate::message::{unpack, Packed, Text};
-use crate::{deinterleave, gray, interleaved_index, rs, ungray, Submode, CODE_SYMBOLS, DATA_AT, SYMBOLS, SYNC};
+use crate::{
+    deinterleave, gray, interleaved_index, rs, ungray, Submode, CODE_SYMBOLS, DATA_AT, SYMBOLS,
+    SYNC,
+};
 
 pub const SAMPLE_RATE: u32 = 12_000;
 const WIN: usize = 4096;
@@ -321,9 +324,18 @@ impl Receiver {
             let m = ((frame_start(h) + k) as u64) * 480;
             let i = (m / 441) as i64;
             let t = (m % 441) as f32 / 441.0;
-            let (y0, y1, y2, y3) = (self.sample(i - 1), self.sample(i), self.sample(i + 1), self.sample(i + 2));
+            let (y0, y1, y2, y3) = (
+                self.sample(i - 1),
+                self.sample(i),
+                self.sample(i + 1),
+                self.sample(i + 2),
+            );
             self.re[k] = y1
-                + 0.5 * t * (y2 - y0 + t * (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3 + t * (3.0 * (y1 - y2) + y3 - y0)));
+                + 0.5
+                    * t
+                    * (y2 - y0
+                        + t * (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3
+                            + t * (3.0 * (y1 - y2) + y3 - y0)));
         }
         for v in self.re[WIN..].iter_mut() {
             *v = 0.0;
@@ -427,7 +439,11 @@ impl Receiver {
             }
         }
         // Candidates: local peaks over +-3 bins, strongest first.
-        let mut cands = [Candidate { col: 0, t0: 0, score: 0.0 }; MAX_CANDIDATES];
+        let mut cands = [Candidate {
+            col: 0,
+            t0: 0,
+            score: 0.0,
+        }; MAX_CANDIDATES];
         let mut nc = 0;
         for c in lo..=hi {
             let s = self.best[c];
@@ -451,7 +467,11 @@ impl Receiver {
                 cands[j] = cands[j - 1];
                 j -= 1;
             }
-            cands[at] = Candidate { col: c, t0: self.best_t0[c] as usize, score: s };
+            cands[at] = Candidate {
+                col: c,
+                t0: self.best_t0[c] as usize,
+                score: s,
+            };
             nc = (nc + 1).min(MAX_CANDIDATES);
         }
         self.n_cand = nc;
@@ -484,7 +504,9 @@ impl Receiver {
         for i in 0..self.n_dec {
             let o = self.decodes[i];
             let near = (o.freq_hz - d.freq_hz).abs() < width && (o.dt_s - d.dt_s).abs() < 40.0;
-            if o.text == d.text || (near && level.min(self.levels[i]) >= GHOST * level.max(self.levels[i])) {
+            if o.text == d.text
+                || (near && level.min(self.levels[i]) >= GHOST * level.max(self.levels[i]))
+            {
                 if level > self.levels[i] && o.text != d.text {
                     self.decodes[i] = d;
                     self.levels[i] = level;
@@ -540,7 +562,11 @@ impl Receiver {
         }
     }
 
-    fn decode_at(&mut self, col: usize, t0: usize) -> Option<(Decode, [u8; crate::MESSAGE_SYMBOLS], f32)> {
+    fn decode_at(
+        &mut self,
+        col: usize,
+        t0: usize,
+    ) -> Option<(Decode, [u8; crate::MESSAGE_SYMBOLS], f32)> {
         let step = 2 * self.spacing as usize;
         let mut codes_hist = [0u32; 256];
         for (i, &pos) in DATA_AT.iter().enumerate() {
@@ -671,15 +697,19 @@ impl Receiver {
             };
             let snr = 10.0 * libm::log10f((ratio - 1.0).max(1e-3))
                 + 10.0 * libm::log10f(crate::TONE_HZ / 2500.0);
-            return Some((Decode {
-                text,
-                freq_hz: (self.bin0 + col) as f32 * BIN_HZ,
-                dt_s: frame_start(t0) as f32 / 11025.0 - crate::START_S,
-                snr_db: snr,
-                sync: 0.0,
-                erasures: ne as u8,
-                hard_errors: nhard,
-            }, msg, ratio - 1.0));
+            return Some((
+                Decode {
+                    text,
+                    freq_hz: (self.bin0 + col) as f32 * BIN_HZ,
+                    dt_s: frame_start(t0) as f32 / 11025.0 - crate::START_S,
+                    snr_db: snr,
+                    sync: 0.0,
+                    erasures: ne as u8,
+                    hard_errors: nhard,
+                },
+                msg,
+                ratio - 1.0,
+            ));
         }
         None
     }

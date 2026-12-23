@@ -6,7 +6,10 @@
 //! are dropped. Lines are clipped to the area, quantised to the file's grid
 //! and stored as small deltas.
 
-use mapfile::{crc32, tiles, Kind, HEADER_LEN, MAGIC, MAX_LABEL, MAX_POINTS, MAX_RECORD, REC_LABEL, REC_LINE, VERSION};
+use mapfile::{
+    crc32, tiles, Kind, HEADER_LEN, MAGIC, MAX_LABEL, MAX_POINTS, MAX_RECORD, REC_LABEL, REC_LINE,
+    VERSION,
+};
 use std::collections::HashMap;
 
 pub mod pbf;
@@ -83,7 +86,11 @@ fn attr(tag: &str, name: &str) -> Option<String> {
 }
 
 fn unescape(s: &str) -> String {
-    s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    s.replace("&quot;", "\"")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&amp;", "&")
 }
 
 impl Osm {
@@ -108,9 +115,17 @@ impl Osm {
             match name {
                 "node" => {
                     let (id, lat, lon) = (attr(&tag, "id"), attr(&tag, "lat"), attr(&tag, "lon"));
-                    if let (Some(id), Some(lat), Some(lon)) = (id.and_then(|v| v.parse().ok()), lat.and_then(|v| v.parse().ok()), lon.and_then(|v| v.parse().ok())) {
+                    if let (Some(id), Some(lat), Some(lon)) = (
+                        id.and_then(|v| v.parse().ok()),
+                        lat.and_then(|v| v.parse().ok()),
+                        lon.and_then(|v| v.parse().ok()),
+                    ) {
                         osm.nodes.insert(id, (lat, lon));
-                        cur = if selfclose { In::None } else { In::Node(lat, lon, Vec::new()) };
+                        cur = if selfclose {
+                            In::None
+                        } else {
+                            In::Node(lat, lon, Vec::new())
+                        };
                     }
                 }
                 "/node" => {
@@ -119,10 +134,19 @@ impl Osm {
                     }
                 }
                 "way" => {
-                    cur = if selfclose { In::None } else { In::Way(Way { nodes: Vec::new(), tags: Vec::new() }) };
+                    cur = if selfclose {
+                        In::None
+                    } else {
+                        In::Way(Way {
+                            nodes: Vec::new(),
+                            tags: Vec::new(),
+                        })
+                    };
                 }
                 "nd" => {
-                    if let (In::Way(w), Some(r)) = (&mut cur, attr(&tag, "ref").and_then(|v| v.parse().ok())) {
+                    if let (In::Way(w), Some(r)) =
+                        (&mut cur, attr(&tag, "ref").and_then(|v| v.parse().ok()))
+                    {
                         w.nodes.push(r);
                     }
                 }
@@ -156,7 +180,12 @@ impl Osm {
                 "hamlet" => tiles::LABEL_HAMLET,
                 _ => return,
             };
-            self.places.push(Place { lat, lon, name: n.to_string(), class });
+            self.places.push(Place {
+                lat,
+                lon,
+                name: n.to_string(),
+                class,
+            });
         }
     }
 }
@@ -167,8 +196,11 @@ pub(crate) fn classify(tags: &[(String, String)]) -> Option<Kind> {
     if let Some(h) = get("highway") {
         return match h {
             "motorway" | "motorway_link" | "trunk" | "trunk_link" => Some(Kind::Highway),
-            "primary" | "primary_link" | "secondary" | "secondary_link" | "tertiary" | "tertiary_link" => Some(Kind::RoadMajor),
-            "residential" | "unclassified" | "living_street" | "service" | "track" => Some(Kind::RoadMinor),
+            "primary" | "primary_link" | "secondary" | "secondary_link" | "tertiary"
+            | "tertiary_link" => Some(Kind::RoadMajor),
+            "residential" | "unclassified" | "living_street" | "service" | "track" => {
+                Some(Kind::RoadMinor)
+            }
             _ => None,
         };
     }
@@ -179,9 +211,17 @@ pub(crate) fn classify(tags: &[(String, String)]) -> Option<Kind> {
 }
 
 /// Part of a segment inside a box, as parameters 0..=1 along it.
-pub(crate) fn clip_param(p0: (f64, f64), p1: (f64, f64), lo: (f64, f64), hi: (f64, f64)) -> Option<(f64, f64)> {
+pub(crate) fn clip_param(
+    p0: (f64, f64),
+    p1: (f64, f64),
+    lo: (f64, f64),
+    hi: (f64, f64),
+) -> Option<(f64, f64)> {
     let (mut t0, mut t1) = (0.0f64, 1.0f64);
-    for (d, a, l, h) in [(p1.0 - p0.0, p0.0, lo.0, hi.0), (p1.1 - p0.1, p0.1, lo.1, hi.1)] {
+    for (d, a, l, h) in [
+        (p1.0 - p0.0, p0.0, lo.0, hi.0),
+        (p1.1 - p0.1, p0.1, lo.1, hi.1),
+    ] {
         if d == 0.0 {
             if a < l || a > h {
                 return None;
@@ -250,23 +290,44 @@ pub(crate) fn ascii_label(s: &str) -> Vec<u8> {
 /// Make the file. `step_e6` is the grid in microdegrees; `None` picks the
 /// smallest that fits the area in 16 bits (at least 10).
 pub fn bake(osm: &Osm, area: Area, step_e6: Option<u32>) -> Result<Vec<u8>, BakeError> {
-    if area.min_lat_e6 >= area.max_lat_e6 || area.min_lon_e6 >= area.max_lon_e6 || area.min_lat_e6 < -90_000_000 || area.max_lat_e6 > 90_000_000 || area.min_lon_e6 < -180_000_000 || area.max_lon_e6 > 180_000_000 {
+    if area.min_lat_e6 >= area.max_lat_e6
+        || area.min_lon_e6 >= area.max_lon_e6
+        || area.min_lat_e6 < -90_000_000
+        || area.max_lat_e6 > 90_000_000
+        || area.min_lon_e6 < -180_000_000
+        || area.max_lon_e6 > 180_000_000
+    {
         return Err(BakeError::BadArea);
     }
     let span = (area.max_lat_e6 - area.min_lat_e6).max(area.max_lon_e6 - area.min_lon_e6) as u32;
-    let step = step_e6.unwrap_or_else(|| span.div_ceil(65_000).max(10)).max(span.div_ceil(65_535)).max(1);
+    let step = step_e6
+        .unwrap_or_else(|| span.div_ceil(65_000).max(10))
+        .max(span.div_ceil(65_535))
+        .max(1);
     let grid = |lat: f64, lon: f64| -> (i64, i64) {
         let y = ((lat * 1e6 - f64::from(area.min_lat_e6)) / f64::from(step)).round() as i64;
         let x = ((lon * 1e6 - f64::from(area.min_lon_e6)) / f64::from(step)).round() as i64;
         (x.clamp(0, 65_535), y.clamp(0, 65_535))
     };
-    let lo = (f64::from(area.min_lat_e6) / 1e6, f64::from(area.min_lon_e6) / 1e6);
-    let hi = (f64::from(area.max_lat_e6) / 1e6, f64::from(area.max_lon_e6) / 1e6);
+    let lo = (
+        f64::from(area.min_lat_e6) / 1e6,
+        f64::from(area.min_lon_e6) / 1e6,
+    );
+    let hi = (
+        f64::from(area.max_lat_e6) / 1e6,
+        f64::from(area.max_lon_e6) / 1e6,
+    );
     let mut payload = Vec::new();
     let mut records = 0u32;
     for way in &osm.ways {
-        let Some(kind) = classify(&way.tags) else { continue };
-        let pts: Vec<(f64, f64)> = way.nodes.iter().filter_map(|n| osm.nodes.get(n).copied()).collect();
+        let Some(kind) = classify(&way.tags) else {
+            continue;
+        };
+        let pts: Vec<(f64, f64)> = way
+            .nodes
+            .iter()
+            .filter_map(|n| osm.nodes.get(n).copied())
+            .collect();
         // Runs of the way inside the area, cut where it crosses the edge.
         let mut run: Vec<(i64, i64)> = Vec::new();
         let flush = |run: &mut Vec<(i64, i64)>, payload: &mut Vec<u8>, records: &mut u32| {
@@ -279,7 +340,12 @@ pub fn bake(osm: &Osm, area: Area, step_e6: Option<u32>) -> Result<Vec<u8>, Bake
         for w in pts.windows(2) {
             match clip_param(w[0], w[1], lo, hi) {
                 Some((t0, t1)) => {
-                    let at = |t: f64| (w[0].0 + (w[1].0 - w[0].0) * t, w[0].1 + (w[1].1 - w[0].1) * t);
+                    let at = |t: f64| {
+                        (
+                            w[0].0 + (w[1].0 - w[0].0) * t,
+                            w[0].1 + (w[1].1 - w[0].1) * t,
+                        )
+                    };
                     let (a, b) = (at(t0), at(t1));
                     run.push(grid(a.0, a.1));
                     run.push(grid(b.0, b.1));
@@ -316,7 +382,12 @@ pub fn bake(osm: &Osm, area: Area, step_e6: Option<u32>) -> Result<Vec<u8>, Bake
     f.extend_from_slice(&MAGIC);
     f.push(VERSION);
     f.extend_from_slice(&[0, 0, 0]);
-    for v in [area.min_lat_e6, area.min_lon_e6, area.max_lat_e6, area.max_lon_e6] {
+    for v in [
+        area.min_lat_e6,
+        area.min_lon_e6,
+        area.max_lat_e6,
+        area.max_lon_e6,
+    ] {
         f.extend_from_slice(&v.to_le_bytes());
     }
     f.extend_from_slice(&step.to_le_bytes());

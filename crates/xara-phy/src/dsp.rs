@@ -1,8 +1,8 @@
+use crate::fft::{Fft, FftPlanner};
 use crate::fx::F64Ext;
 use crate::prelude::*;
-use num_complex::{Complex32, Complex64};
-use crate::fft::{Fft, FftPlanner};
 use core::f64::consts::PI;
+use num_complex::{Complex32, Complex64};
 
 #[derive(Clone, Debug)]
 /// The last stretch of a stream, indexed by stream position.
@@ -25,7 +25,15 @@ pub struct Track<T> {
 
 impl<T: Clone + Default> Track<T> {
     pub fn new(keep: usize) -> Self {
-        Self { base: 0, ring: Vec::new(), head: 0, len: 0, keep, exact: false, outside: T::default() }
+        Self {
+            base: 0,
+            ring: Vec::new(),
+            head: 0,
+            len: 0,
+            keep,
+            exact: false,
+            outside: T::default(),
+        }
     }
 
     /// A track that always holds the last `keep` items (once it has had
@@ -38,7 +46,10 @@ impl<T: Clone + Default> Track<T> {
     /// unchanged. A read further back than `keep` would find nothing here
     /// where XARA's track might still have held it.
     pub fn exact(keep: usize) -> Self {
-        Self { exact: true, ..Self::new(keep) }
+        Self {
+            exact: true,
+            ..Self::new(keep)
+        }
     }
 
     fn cap(&self) -> usize {
@@ -109,7 +120,10 @@ impl<T: Clone + Default> Track<T> {
     fn slot(&self, i: i64) -> Option<&T> {
         // i far below base (a stream position from before a restart) is
         // outside what is kept, not an overflow
-        let k = i.checked_sub(self.base).and_then(|d| usize::try_from(d).ok()).filter(|&k| k < self.len)?;
+        let k = i
+            .checked_sub(self.base)
+            .and_then(|d| usize::try_from(d).ok())
+            .filter(|&k| k < self.len)?;
         self.ring.get((self.head + k) % self.cap().max(1))
     }
 
@@ -130,7 +144,13 @@ impl<T: Clone + Default> Track<T> {
     }
 
     /// [`Track::fill`], each item converted by `f`.
-    pub fn fill_with<U: Default + Clone>(&self, a: i64, b: i64, out: &mut Vec<U>, f: impl Fn(&T) -> U) {
+    pub fn fill_with<U: Default + Clone>(
+        &self,
+        a: i64,
+        b: i64,
+        out: &mut Vec<U>,
+        f: impl Fn(&T) -> U,
+    ) {
         out.clear();
         let b = b.max(a);
         out.reserve_exact((b - a) as usize);
@@ -195,7 +215,9 @@ impl Baseband for Track<Complex32> {
         Track::end(self)
     }
     fn fill(&self, a: i64, b: i64, out: &mut Vec<Complex64>) {
-        self.fill_with(a, b, out, |z| Complex64::new(f64::from(z.re), f64::from(z.im)));
+        self.fill_with(a, b, out, |z| {
+            Complex64::new(f64::from(z.re), f64::from(z.im))
+        });
     }
 }
 
@@ -209,13 +231,18 @@ impl Window {
     pub fn new(n: usize) -> Self {
         let fft = FftPlanner::new().plan_fft_forward(n);
         let scratch = vec![Complex64::default(); fft.get_inplace_scratch_len()];
-        Self { fft, buf: Vec::with_capacity(n), scratch }
+        Self {
+            fft,
+            buf: Vec::with_capacity(n),
+            scratch,
+        }
     }
 
     pub fn at(&mut self, track: &dyn Baseband, a: i64, len: usize) -> &[Complex64] {
         track.fill(a, a + len as i64, &mut self.buf);
         self.buf.resize(self.fft.len(), Complex64::default());
-        self.fft.process_with_scratch(&mut self.buf, &mut self.scratch);
+        self.fft
+            .process_with_scratch(&mut self.buf, &mut self.scratch);
         &self.buf
     }
 }
@@ -250,7 +277,12 @@ pub struct Hold<X: Copy> {
 
 impl<X: Copy> Hold<X> {
     pub fn new(hold: i64, dead: i64) -> Self {
-        Self { hold, dead, best: None, block: i64::MIN / 2 }
+        Self {
+            hold,
+            dead,
+            best: None,
+            block: i64::MIN / 2,
+        }
     }
 
     fn push(&mut self, pos: i64, metric: f64, extra: X) -> Option<(i64, f64, X)> {
@@ -289,11 +321,19 @@ pub fn median(v: &[f64]) -> f64 {
     if n == 0 {
         return 0.0;
     }
-    if n % 2 == 1 { a[n / 2] } else { 0.5 * (a[n / 2 - 1] + a[n / 2]) }
+    if n % 2 == 1 {
+        a[n / 2]
+    } else {
+        0.5 * (a[n / 2 - 1] + a[n / 2])
+    }
 }
 
 pub fn peak_mid(vals: &[f64], i: usize, rel: f64) -> usize {
-    let tol = if vals.len() > 2 { rel * (vals[i] - median(vals)) } else { 0.0 };
+    let tol = if vals.len() > 2 {
+        rel * (vals[i] - median(vals))
+    } else {
+        0.0
+    };
     let (mut j0, mut j1) = (i, i);
     while j0 > 0 && vals[j0 - 1] >= vals[i] - tol {
         j0 -= 1;
@@ -341,7 +381,11 @@ pub fn kaiser_lowpass(n: usize, cutoff: f64, fs: f64, beta: f64) -> Vec<f64> {
     let h: Vec<f64> = (0..n)
         .map(|i| {
             let m = i as f64 - mid;
-            let sinc = if m == 0.0 { 1.0 } else { (PI * fc * m).fsin() / (PI * fc * m) };
+            let sinc = if m == 0.0 {
+                1.0
+            } else {
+                (PI * fc * m).fsin() / (PI * fc * m)
+            };
             let r = 2.0 * i as f64 / (n - 1) as f64 - 1.0;
             fc * sinc * bessel_i0(beta * (1.0 - r * r).max(0.0).fsqrt()) / bessel_i0(beta)
         })
@@ -363,7 +407,9 @@ mod tests {
 
     /// XARA's sine tables, built as it built them.
     fn xara_sine_table(k: u32, period: usize) -> Vec<f64> {
-        (0..=period).map(|n| (2.0 * PI * f64::from(k) * n as f64 / period as f64).fsin()).collect()
+        (0..=period)
+            .map(|n| (2.0 * PI * f64::from(k) * n as f64 / period as f64).fsin())
+            .collect()
     }
 
     #[test]
@@ -371,7 +417,12 @@ mod tests {
         for period in [512, 1024, 2048] {
             for k in 0..128 {
                 let t = xara_sine_table(k, period);
-                assert!(t.iter().enumerate().all(|(n, v)| sine_at(k, period, n).to_bits() == v.to_bits()), "{k}/{period}");
+                assert!(
+                    t.iter()
+                        .enumerate()
+                        .all(|(n, v)| sine_at(k, period, n).to_bits() == v.to_bits()),
+                    "{k}/{period}"
+                );
             }
         }
     }
@@ -407,19 +458,37 @@ mod tests {
         };
         for keep in [0usize, 1, 7, 64] {
             let mut t = Track::<u32>::new(keep);
-            let mut x = VecTrack { base: 0, buf: Vec::new(), keep };
+            let mut x = VecTrack {
+                base: 0,
+                buf: Vec::new(),
+                keep,
+            };
             let mut next = 0u32;
             for step in 0..400 {
                 let n = rnd(3 * keep as u32 + 4) as usize;
                 let v: Vec<u32> = (0..n).map(|k| next + k as u32).collect();
                 next += n as u32;
-                let m0 = if step % 37 == 36 { x.base + x.buf.len() as i64 + 5 } else { x.base + x.buf.len() as i64 };
+                let m0 = if step % 37 == 36 {
+                    x.base + x.buf.len() as i64 + 5
+                } else {
+                    x.base + x.buf.len() as i64
+                };
                 x.append(m0, &v);
                 t.append(m0, v.iter().copied());
-                assert_eq!((t.base, t.end()), (x.base, x.base + x.buf.len() as i64), "keep {keep} step {step}");
+                assert_eq!(
+                    (t.base, t.end()),
+                    (x.base, x.base + x.buf.len() as i64),
+                    "keep {keep} step {step}"
+                );
                 let (a, b) = (x.base - 3, x.base + x.buf.len() as i64 + 3);
                 let want: Vec<u32> = (a..b)
-                    .map(|i| usize::try_from(i - x.base).ok().and_then(|k| x.buf.get(k)).copied().unwrap_or_default())
+                    .map(|i| {
+                        usize::try_from(i - x.base)
+                            .ok()
+                            .and_then(|k| x.buf.get(k))
+                            .copied()
+                            .unwrap_or_default()
+                    })
                     .collect();
                 assert_eq!(t.get(a, b), want);
                 assert!((a..b).all(|i| *t.at(i) == want[(i - a) as usize]));
@@ -434,7 +503,10 @@ mod tests {
         t.append(0, 0..3);
         assert_eq!((t.base, t.end(), t.get(0, 3)), (0, 3, vec![0, 1, 2]));
         t.append(3, 3..12);
-        assert_eq!((t.base, t.end(), t.get(7, 12)), (7, 12, vec![7, 8, 9, 10, 11]));
+        assert_eq!(
+            (t.base, t.end(), t.get(7, 12)),
+            (7, 12, vec![7, 8, 9, 10, 11])
+        );
         assert_eq!(*t.at(6), 0);
         assert!(t.ring.capacity() <= 5);
         t.append(40, [40]);
@@ -443,9 +515,21 @@ mod tests {
 
     #[test]
     fn quantise_matches_round_ties_even() {
-        let edges = [0.0, -0.0, 1e-300, -1e-300, 1.0, -1.0, 3.0, -3.0, f64::MAX, f64::MIN];
-        let grid = (-140_000..=140_000)
-            .flat_map(|i| [0.0, 1e-9, 0.25, 0.499_999_999, 0.5, 0.75].map(|f| (f64::from(i) + f) / 65_534.0));
+        let edges = [
+            0.0,
+            -0.0,
+            1e-300,
+            -1e-300,
+            1.0,
+            -1.0,
+            3.0,
+            -3.0,
+            f64::MAX,
+            f64::MIN,
+        ];
+        let grid = (-140_000..=140_000).flat_map(|i| {
+            [0.0, 1e-9, 0.25, 0.499_999_999, 0.5, 0.75].map(|f| (f64::from(i) + f) / 65_534.0)
+        });
         for x in edges.into_iter().chain(grid).flat_map(|x| [x, -x]) {
             let want = (x.clamp(-1.0, 1.0) * 32767.0).round_ties_even() / 32767.0;
             assert_eq!(quantise(x).to_bits(), want.to_bits(), "{x}");

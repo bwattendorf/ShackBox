@@ -58,7 +58,16 @@ mod tests {
 
     #[test]
     fn not_locators() {
-        for g in [&b""[..], b"F", b"FN3", b"SN31", b"FNA1", b"FN31ZZ", b"FN31pr1", b"FN31pr123"] {
+        for g in [
+            &b""[..],
+            b"F",
+            b"FN3",
+            b"SN31",
+            b"FNA1",
+            b"FN31ZZ",
+            b"FN31pr1",
+            b"FN31pr123",
+        ] {
             assert_eq!(center_e7(g), None, "{:?}", core::str::from_utf8(g));
         }
     }

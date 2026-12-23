@@ -121,7 +121,11 @@ impl Space {
     /// The reason to show, or `None` when the data is there and fresh.
     pub fn why(&self, utc: u32) -> Option<NoData> {
         if !self.has_any() {
-            return Some(self.problem.unwrap_or(if self.fetched.is_some() { NoData::ParseError } else { NoData::NoRecord }));
+            return Some(self.problem.unwrap_or(if self.fetched.is_some() {
+                NoData::ParseError
+            } else {
+                NoData::NoRecord
+            }));
         }
         let stale = match (self.fetched, utc) {
             (Some(f), u) if u != 0 => u.saturating_sub(f) > STALE_AFTER,
@@ -201,7 +205,13 @@ fn body(w: &mut SliceWriter, sp: &Space, heard: &[Heard; GROUPS.len()], utc: u32
     let inp = sp.inputs(utc);
     let _ = w.write_str(",\"bands\":{\"kind\":\"estimate\",\"basis\":\"");
     let mut sep = "";
-    for (k, on) in [("sfi", inp.sfi_x10.is_some()), ("kp", inp.kp_x100.is_some()), ("a", inp.a.is_some()), ("r", inp.r.is_some()), ("g", inp.g.is_some())] {
+    for (k, on) in [
+        ("sfi", inp.sfi_x10.is_some()),
+        ("kp", inp.kp_x100.is_some()),
+        ("a", inp.a.is_some()),
+        ("r", inp.r.is_some()),
+        ("g", inp.g.is_some()),
+    ] {
         if on {
             let _ = write!(w, "{sep}{k}");
             sep = " ";
@@ -209,8 +219,15 @@ fn body(w: &mut SliceWriter, sp: &Space, heard: &[Heard; GROUPS.len()], utc: u32
     }
     let _ = write!(w, "\",\"window\":{},\"groups\":[", bands::HEARD_WINDOW);
     for (i, (g, h)) in GROUPS.iter().zip(heard).enumerate() {
-        let (d, n) = bands::estimate(g, &inp).map_or(("unknown", "unknown"), |(d, n)| (d.name(), n.name()));
-        let _ = write!(w, "{}{{\"band\":\"{}\",\"day\":\"{d}\",\"night\":\"{n}\",\"heard\":{}", if i == 0 { "" } else { "," }, g.name, h.count);
+        let (d, n) =
+            bands::estimate(g, &inp).map_or(("unknown", "unknown"), |(d, n)| (d.name(), n.name()));
+        let _ = write!(
+            w,
+            "{}{{\"band\":\"{}\",\"day\":\"{d}\",\"night\":\"{n}\",\"heard\":{}",
+            if i == 0 { "" } else { "," },
+            g.name,
+            h.count
+        );
         if let Some(a) = h.newest_age {
             let _ = write!(w, ",\"heard_age\":{a}");
         }

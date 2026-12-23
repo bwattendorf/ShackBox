@@ -62,7 +62,11 @@ fn all_modes() -> Vec<(Mode, u32)> {
 #[test]
 fn frequency_output_decodes_in_every_mode() {
     for (mode, centre) in all_modes() {
-        let sig = to_12k(&synthesise(&tx_freq(mode, TEXT, centre), 8000.0), 24_000.0, 0.0);
+        let sig = to_12k(
+            &synthesise(&tx_freq(mode, TEXT, centre), 8000.0),
+            24_000.0,
+            0.0,
+        );
         let mut a = framed(&sig, mode);
         add_noise(&mut a, 8000.0 * 8000.0 / 2.0, 30.0, 7);
         let mut rx = receiver(mode, centre);
@@ -76,7 +80,11 @@ fn frequency_output_decodes_in_every_mode() {
 
 #[test]
 fn the_frequency_stream_has_the_audios_length_and_symbols() {
-    for (mode, centre) in [(Mode::O8_500, 1500u32), (Mode::O32_1000, 1500), (Mode::O4_250, 1200)] {
+    for (mode, centre) in [
+        (Mode::O8_500, 1500u32),
+        (Mode::O32_1000, 1500),
+        (Mode::O4_250, 1200),
+    ] {
         let f = tx_freq(mode, TEXT, centre);
         let audio = tx(mode, TEXT, FREQ_RATE, centre, 8000);
         assert_eq!(f.len(), audio.len(), "{mode:?}");
@@ -84,16 +92,24 @@ fn the_frequency_stream_has_the_audios_length_and_symbols() {
         // audio burst (one symbol after the burst starts), and is one of
         // the mode's tones.
         let n = mode.symbol_samples(FREQ_RATE).unwrap() as usize;
-        let tones: Vec<f64> = (0..mode.tones()).map(|k| mode.tone_hz(centre as f32, k) as f64).collect();
+        let tones: Vec<f64> = (0..mode.tones())
+            .map(|k| mode.tone_hz(centre as f32, k) as f64)
+            .collect();
         let symbols = f.len() / n - 1;
         for j in 0..symbols {
             let mid = hz(f[(j + 1) * n]);
-            let near = tones.iter().map(|t| (t - mid).abs()).fold(f64::MAX, f64::min);
+            let near = tones
+                .iter()
+                .map(|t| (t - mid).abs())
+                .fold(f64::MAX, f64::min);
             assert!(near < 0.07, "{mode:?} symbol {j}: {mid} Hz");
         }
         // Inside the band (half a spacing in from each edge) all the time.
         let half = mode.bandwidth() as f64 / 2.0;
-        assert!(f.iter().all(|&q| (hz(q) - centre as f64).abs() < half), "{mode:?}");
+        assert!(
+            f.iter().all(|&q| (hz(q) - centre as f64).abs() < half),
+            "{mode:?}"
+        );
     }
 }
 
@@ -123,7 +139,11 @@ fn the_tone_sequence_is_the_audios() {
             }
         }
         let want = mode.tone_hz(centre as f32, best.0) as f64;
-        assert!((hz(f[at]) - want).abs() < 0.07, "symbol {j}: {} Hz, audio {want} Hz", hz(f[at]));
+        assert!(
+            (hz(f[at]) - want).abs() < 0.07,
+            "symbol {j}: {} Hz, audio {want} Hz",
+            hz(f[at])
+        );
     }
 }
 
@@ -132,7 +152,11 @@ fn frequency_output_under_noise_matches_the_audio() {
     // At -8 dB in 3 kHz both copy (the audio's own sweep holds this).
     for mode in [Mode::O8_500, Mode::O32_1000, Mode::O8_250] {
         for seed in 0..2u64 {
-            let sig = to_12k(&synthesise(&tx_freq(mode, TEXT, 1500), 8000.0), 24_000.0, 0.0);
+            let sig = to_12k(
+                &synthesise(&tx_freq(mode, TEXT, 1500), 8000.0),
+                24_000.0,
+                0.0,
+            );
             let ps = power(&sig);
             let mut a = framed(&sig, mode);
             add_noise(&mut a, ps, -8.0, 300 + seed);
@@ -150,7 +174,10 @@ fn the_frequency_moves_smoothly() {
     // from one sample to the next is a small part of the band.
     let (mode, centre) = (Mode::O8_500, 1500u32);
     let f = tx_freq(mode, TEXT, centre);
-    let worst = f.windows(2).map(|w| (hz(w[1]) - hz(w[0])).abs()).fold(0.0, f64::max);
+    let worst = f
+        .windows(2)
+        .map(|w| (hz(w[1]) - hz(w[0])).abs())
+        .fold(0.0, f64::max);
     assert!(worst < mode.bandwidth() as f64 / 50.0, "{worst} Hz");
 }
 

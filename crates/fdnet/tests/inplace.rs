@@ -17,7 +17,14 @@ fn k1abc(time: u32, khz: u32) -> Contact {
 fn use_log(log: &mut Log<1024>) -> (u8, usize, u32, bool, fdnet::Tally, Vec<(u8, u32)>) {
     let e = log.log(k1abc(1000, 14025)).map(|e| e.seq);
     let d = log.log(k1abc(1100, 14030)).map(|e| e.seq);
-    (log.me(), log.len(), e.unwrap_or(0) + d.unwrap_or(0), log.is_dupe(&k1abc(0, 14040)), log.tally(), log.nodes().to_vec())
+    (
+        log.me(),
+        log.len(),
+        e.unwrap_or(0) + d.unwrap_or(0),
+        log.is_dupe(&k1abc(0, 14040)),
+        log.tally(),
+        log.nodes().to_vec(),
+    )
 }
 
 #[test]

@@ -65,8 +65,18 @@ fn every_single_digit_change_is_caught() {
                 let mut b = line.as_bytes().to_vec();
                 b[i] = d;
                 let s = String::from_utf8(b).unwrap();
-                let r = if which == 0 { Tle::parse(&s, L2) } else { Tle::parse(L1, &s) };
-                assert!(r.is_err(), "line {} col {} -> {}", which + 1, i + 1, d as char);
+                let r = if which == 0 {
+                    Tle::parse(&s, L2)
+                } else {
+                    Tle::parse(L1, &s)
+                };
+                assert!(
+                    r.is_err(),
+                    "line {} col {} -> {}",
+                    which + 1,
+                    i + 1,
+                    d as char
+                );
                 n += 1;
             }
         }
@@ -85,14 +95,35 @@ fn bad_input_is_refused_with_the_right_error() {
     let other = fix(&edit(L2, 2, "25545"));
     assert_eq!(Tle::parse(L1, &other), Err(TleError::CatalogMismatch));
     // Out-of-range values, checksums fixed.
-    assert_eq!(Tle::parse(L1, &fix(&edit(L2, 8, "190.0000"))), Err(TleError::OutOfRange));
-    assert_eq!(Tle::parse(L1, &fix(&edit(L2, 52, "00.00000000"))), Err(TleError::OutOfRange));
-    assert_eq!(Tle::parse(L1, &fix(&edit(L2, 17, "361.0000"))), Err(TleError::OutOfRange));
-    assert_eq!(Tle::parse(&fix(&edit(L1, 20, "400.51782528")), L2), Err(TleError::OutOfRange));
+    assert_eq!(
+        Tle::parse(L1, &fix(&edit(L2, 8, "190.0000"))),
+        Err(TleError::OutOfRange)
+    );
+    assert_eq!(
+        Tle::parse(L1, &fix(&edit(L2, 52, "00.00000000"))),
+        Err(TleError::OutOfRange)
+    );
+    assert_eq!(
+        Tle::parse(L1, &fix(&edit(L2, 17, "361.0000"))),
+        Err(TleError::OutOfRange)
+    );
+    assert_eq!(
+        Tle::parse(&fix(&edit(L1, 20, "400.51782528")), L2),
+        Err(TleError::OutOfRange)
+    );
     // Letters where numbers belong.
-    assert_eq!(Tle::parse(L1, &fix(&edit(L2, 8, " 51.64x6"))), Err(TleError::BadField));
-    assert_eq!(Tle::parse(&fix(&edit(L1, 53, "-1160x-4")), L2), Err(TleError::BadField));
-    assert_eq!(Tle::parse(L1, &fix(&edit(L2, 26, "00067a3"))), Err(TleError::BadField));
+    assert_eq!(
+        Tle::parse(L1, &fix(&edit(L2, 8, " 51.64x6"))),
+        Err(TleError::BadField)
+    );
+    assert_eq!(
+        Tle::parse(&fix(&edit(L1, 53, "-1160x-4")), L2),
+        Err(TleError::BadField)
+    );
+    assert_eq!(
+        Tle::parse(L1, &fix(&edit(L2, 26, "00067a3"))),
+        Err(TleError::BadField)
+    );
     // Not ASCII.
     let mut na = L2.to_string();
     na.replace_range(9..10, "é");
@@ -109,7 +140,13 @@ fn trailing_cr_and_spaces_are_fine() {
 
 #[test]
 fn alpha5_catalog_numbers() {
-    for (s, v) in [("A0000", 100000), ("H9999", 179999), ("J0000", 180000), ("P0001", 230001), ("Z9999", 339999)] {
+    for (s, v) in [
+        ("A0000", 100000),
+        ("H9999", 179999),
+        ("J0000", 180000),
+        ("P0001", 230001),
+        ("Z9999", 339999),
+    ] {
         let a = fix(&edit(L1, 2, s));
         let b = fix(&edit(L2, 2, s));
         assert_eq!(Tle::parse(&a, &b).unwrap().catalog, v, "{s}");
@@ -145,12 +182,24 @@ fn card_file_with_names_comments_and_a_broken_set() {
         Entry::Ok(t) => assert_eq!(t.name_str(), "ISS (ZARYA)"),
         e => panic!("{e:?}"),
     }
-    assert_eq!(v[1], Entry::Err { line: 7, error: TleError::Checksum });
+    assert_eq!(
+        v[1],
+        Entry::Err {
+            line: 7,
+            error: TleError::Checksum
+        }
+    );
     match &v[2] {
         Entry::Ok(t) => assert_eq!(t.name_str(), ""),
         e => panic!("{e:?}"),
     }
-    assert!(matches!(v[3], Entry::Err { line: 11, error: TleError::LineNumber }));
+    assert!(matches!(
+        v[3],
+        Entry::Err {
+            line: 11,
+            error: TleError::LineNumber
+        }
+    ));
 }
 
 #[test]
@@ -167,7 +216,13 @@ fn card_file_long_names_are_cut() {
 fn card_file_stray_line_two() {
     let text = format!("{L2}\n{L1}\n{L2}\n");
     let v: Vec<Entry> = CardFile::new(&text).collect();
-    assert_eq!(v[0], Entry::Err { line: 1, error: TleError::LineNumber });
+    assert_eq!(
+        v[0],
+        Entry::Err {
+            line: 1,
+            error: TleError::LineNumber
+        }
+    );
     assert!(matches!(v[1], Entry::Ok(_)));
 }
 
@@ -185,5 +240,11 @@ fn a_broken_entry_does_not_swallow_the_next() {
         })
         .collect();
     assert_eq!(ok, ["GOOD", "NAME2"], "{v:?}");
-    assert_eq!(v[0], Entry::Err { line: 2, error: TleError::LineNumber });
+    assert_eq!(
+        v[0],
+        Entry::Err {
+            line: 2,
+            error: TleError::LineNumber
+        }
+    );
 }

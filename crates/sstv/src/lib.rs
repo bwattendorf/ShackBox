@@ -146,8 +146,17 @@ enum Comp {
 /// the decoder keeps in store `slot`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Part {
-    Tone { hz: u16, ns: u64 },
-    Scan { comp: Comp, line: u16, pair: bool, slot: u8, ns: u64 },
+    Tone {
+        hz: u16,
+        ns: u64,
+    },
+    Scan {
+        comp: Comp,
+        line: u16,
+        pair: bool,
+        slot: u8,
+        ns: u64,
+    },
 }
 
 impl Part {
@@ -169,13 +178,22 @@ struct Seg {
 }
 
 impl Seg {
-    const EMPTY: Seg = Seg { parts: [Part::Tone { hz: 0, ns: 0 }; MAX_PARTS], n: 0 };
+    const EMPTY: Seg = Seg {
+        parts: [Part::Tone { hz: 0, ns: 0 }; MAX_PARTS],
+        n: 0,
+    };
 
     fn tone(&mut self, hz: u16, ns: u64) {
         self.push(Part::Tone { hz, ns });
     }
     fn scan(&mut self, comp: Comp, line: u16, pair: bool, slot: u8, ns: u64) {
-        self.push(Part::Scan { comp, line, pair, slot, ns });
+        self.push(Part::Scan {
+            comp,
+            line,
+            pair,
+            slot,
+            ns,
+        });
     }
     fn push(&mut self, p: Part) {
         if let Some(slot) = self.parts.get_mut(self.n) {
@@ -287,7 +305,9 @@ impl Mode {
             Mode::S1 | Mode::S2 | Mode::SDX | Mode::S3 | Mode::S4 => Family::Scottie,
             Mode::R36 => Family::Robot36,
             Mode::R72 => Family::Robot72,
-            Mode::PD90 | Mode::PD120 | Mode::PD180 | Mode::PD50 | Mode::PD160 | Mode::PD240 => Family::Pd,
+            Mode::PD90 | Mode::PD120 | Mode::PD180 | Mode::PD50 | Mode::PD160 | Mode::PD240 => {
+                Family::Pd
+            }
             Mode::SC2180 => Family::Wraase,
         }
     }
@@ -334,7 +354,9 @@ impl Mode {
     /// longest segment plus the room to find the sync after it.
     fn rx_need(self) -> usize {
         let vis = ns_to_samples(10 * BIT_NS);
-        (0..self.segments()).map(|k| ns_to_samples(self.segment(k).total_ns()) + GUARD).fold(vis, usize::max)
+        (0..self.segments())
+            .map(|k| ns_to_samples(self.segment(k).total_ns()) + GUARD)
+            .fold(vis, usize::max)
     }
 
     /// The parts of segment `k`.
@@ -416,7 +438,10 @@ impl Mode {
     }
     /// Nanoseconds from the end of the VIS code to the end of the picture.
     pub fn picture_ns(self) -> u64 {
-        self.sync_ns() + (0..self.segments()).map(|k| self.segment(k).total_ns()).sum::<u64>()
+        self.sync_ns()
+            + (0..self.segments())
+                .map(|k| self.segment(k).total_ns())
+                .sum::<u64>()
     }
     /// Seconds a whole picture takes (for a progress bar).
     pub fn picture_seconds(self) -> u32 {
@@ -456,7 +481,11 @@ pub fn ycc_to_rgb(y: u8, cr: u8, cb: u8) -> [u8; 3] {
 /// Y, R-Y and B-Y of an R, G, B pixel (rounded), for tests and callers.
 pub fn rgb_to_ycc(rgb: [u8; 3]) -> [u8; 3] {
     let q = |v: f32| (v + 0.5).clamp(0.0, 255.0) as u8;
-    [q(comp_of(&rgb, Comp::Y)), q(comp_of(&rgb, Comp::Cr)), q(comp_of(&rgb, Comp::Cb))]
+    [
+        q(comp_of(&rgb, Comp::Y)),
+        q(comp_of(&rgb, Comp::Cr)),
+        q(comp_of(&rgb, Comp::Cb)),
+    ]
 }
 
 /// Where the encoder gets its picture.
@@ -616,7 +645,13 @@ impl Encoder {
             }
             return Some(match *part {
                 Part::Tone { hz, .. } => f32::from(hz),
-                Part::Scan { comp, line, pair, ns, .. } => {
+                Part::Scan {
+                    comp,
+                    line,
+                    pair,
+                    ns,
+                    ..
+                } => {
                     let p = ((off * w as u64 / ns) as usize).min(w - 1);
                     let v = self.pixel(img, comp, line, pair, p).clamp(0.0, 255.0);
                     F_BLACK + (F_WHITE - F_BLACK) * v / 255.0
@@ -829,7 +864,10 @@ fn fits_in(mode: Mode, buf: usize, w: usize) -> bool {
 
 /// The modes that fit, one bit per code.
 fn fitting_in(buf: usize, w: usize) -> u32 {
-    ALL_MODES.iter().filter(|m| fits_in(**m, buf, w)).fold(0, |a, m| a | 1 << (m.code() - 1))
+    ALL_MODES
+        .iter()
+        .filter(|m| fits_in(**m, buf, w))
+        .fold(0, |a, m| a | 1 << (m.code() - 1))
 }
 
 /// Every mode enabled.
@@ -848,7 +886,7 @@ const fn hilbert_taps() -> [f32; 8] {
     while j < 8 {
         let n = (2 * j + 1) as f64;
         let x = core::f64::consts::PI * n / 16.0; // Hamming: 0.54 + 0.46 cos(pi n / 16)
-        // cos by Taylor series after reducing the argument to -pi..pi.
+                                                  // cos by Taylor series after reducing the argument to -pi..pi.
         let mut a = x;
         while a > core::f64::consts::PI {
             a -= 2.0 * core::f64::consts::PI;
@@ -905,7 +943,11 @@ impl<const BUF: usize, const W: usize> SizedDecoder<BUF, W> {
     pub const fn new() -> Self {
         SizedDecoder(Dec {
             h: Self::HEAD,
-            store: Store { buf: [0; BUF], comp: [[0; W]; 5], rgb: [[0; 3]; W] },
+            store: Store {
+                buf: [0; BUF],
+                comp: [[0; W]; 5],
+                rgb: [[0; 3]; W],
+            },
         })
     }
 
@@ -1026,7 +1068,9 @@ impl Dec<dyn Bufs> {
         let mut h = 0.0;
         for k in (0..HILBERT).step_by(2) {
             let n = k as i32 - (HILBERT as i32 - 1) / 2;
-            h += HILBERT_TAPS[(n.unsigned_abs() as usize - 1) / 2] * if n > 0 { 1.0 } else { -1.0 } * self.h.hist[k];
+            h += HILBERT_TAPS[(n.unsigned_abs() as usize - 1) / 2]
+                * if n > 0 { 1.0 } else { -1.0 }
+                * self.h.hist[k];
         }
         let re = self.h.hist[(HILBERT - 1) / 2];
         // Mix down: (re + j h) * e^{-jwt}.
@@ -1085,12 +1129,20 @@ impl Dec<dyn Bufs> {
         let fraw = f;
         let (f_prev0, f_prev1) = (self.h.prev[0], self.h.prev[1]);
         self.h.prev = [f, f_prev0];
-        let f = if matches!(self.h.state, State::Vis | State::Image) { f } else { self.h.fa };
+        let f = if matches!(self.h.state, State::Vis | State::Image) {
+            f
+        } else {
+            self.h.fa
+        };
         let in_leader = (1800.0..2010.0).contains(&f);
         let in_sync = (1120.0..1290.0).contains(&f);
         match self.h.state {
             State::Search => {
-                self.h.leader_run = if in_leader { self.h.leader_run + 1 } else { self.h.leader_run.saturating_sub(3) };
+                self.h.leader_run = if in_leader {
+                    self.h.leader_run + 1
+                } else {
+                    self.h.leader_run.saturating_sub(3)
+                };
                 if self.h.leader_run >= ns_to_samples(150_000_000) as u32 {
                     self.h.state = State::Leader;
                     self.h.sync_run = 0;
@@ -1251,11 +1303,18 @@ impl Dec<dyn Bufs> {
         self.h.y = y + 1;
         let (comp, rgb) = self.store.comp_rgb();
         for p in 0..w {
-            let (a, b, c) = (comp[s[0] * cw + p], comp[s[1] * cw + p], comp[s[2] * cw + p]);
+            let (a, b, c) = (
+                comp[s[0] * cw + p],
+                comp[s[1] * cw + p],
+                comp[s[2] * cw + p],
+            );
             let px = if ycc { ycc_to_rgb(a, b, c) } else { [a, b, c] };
             rgb[p * 3..p * 3 + 3].copy_from_slice(&px);
         }
-        out(Event::Line { y, rgb: &rgb[..w * 3] });
+        out(Event::Line {
+            y,
+            rgb: &rgb[..w * 3],
+        });
     }
 
     /// A whole segment (and the start of the next sync) is in `buf`: turn it

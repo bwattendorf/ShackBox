@@ -268,7 +268,10 @@ impl Combined {
         }
         let ev = match f? {
             Event::Frame {
-                len, corrected, tag, ..
+                len,
+                corrected,
+                tag,
+                ..
             } => {
                 let fr = &self.fx.frame()[..len];
                 let key = Some((crc16_x25(fr), len));

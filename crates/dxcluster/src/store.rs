@@ -117,10 +117,7 @@ impl<const N: usize> SpotStore<N> {
         for a in 1..k {
             let mut b = a;
             while b > 0 {
-                let (lo, hi) = (
-                    *sorted_slice.get(b - 1)?,
-                    *sorted_slice.get(b)?,
-                );
+                let (lo, hi) = (*sorted_slice.get(b - 1)?, *sorted_slice.get(b)?);
                 let la = self.entries.get(lo)?.as_ref()?.last;
                 let lb = self.entries.get(hi)?.as_ref()?.last;
                 if lb > la {

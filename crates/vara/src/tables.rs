@@ -26,7 +26,9 @@ pub struct Seen {
 
 impl Seen {
     pub const fn new() -> Self {
-        Seen { words: [0; MAX_PERM / 32] }
+        Seen {
+            words: [0; MAX_PERM / 32],
+        }
     }
 
     fn clear(&mut self, n: usize) {
@@ -100,11 +102,15 @@ fn choices(first: u8, last: u8, step: u8) -> u32 {
 /// Advance the generator past everything drawn for one row. False if the
 /// row is malformed or too large.
 pub fn skip_row(rnd: &mut Rnd, row: &Row, seen: &mut Seen) -> bool {
-    if !permutation(rnd, coded_bits(row) as usize, seen, None) || !permutation(rnd, info_bits(row) as usize, seen, None) {
+    if !permutation(rnd, coded_bits(row) as usize, seen, None)
+        || !permutation(rnd, info_bits(row) as usize, seen, None)
+    {
         return false;
     }
     match row.kind {
-        Kind::Fsk { first, last, step, .. } => {
+        Kind::Fsk {
+            first, last, step, ..
+        } => {
             let c = choices(first, last, step);
             for _ in 0..row.symbols.saturating_sub(1) {
                 rnd.draw(c);
@@ -114,7 +120,19 @@ pub fn skip_row(rnd: &mut Rnd, row: &Row, seen: &mut Seen) -> bool {
             }
         }
         Kind::Psk { carriers, markers } => skip_markers(rnd, row.symbols, carriers, markers, None),
-        Kind::Ofdm { carriers, markers, qam, first, .. } => skip_markers(rnd, row.symbols, carriers, markers, if qam { Some(first) } else { None }),
+        Kind::Ofdm {
+            carriers,
+            markers,
+            qam,
+            first,
+            ..
+        } => skip_markers(
+            rnd,
+            row.symbols,
+            carriers,
+            markers,
+            if qam { Some(first) } else { None },
+        ),
     }
     true
 }
@@ -128,7 +146,9 @@ fn skip_markers(rnd: &mut Rnd, symbols: u16, carriers: u8, markers: u8, qam_firs
         let mut n = 0;
         while n < want {
             let v = match qam_first {
-                Some(f) => 3 + (f as u32 + c) % 2 + 8 * rnd.draw((symbols as u32).saturating_sub(3) / 8),
+                Some(f) => {
+                    3 + (f as u32 + c) % 2 + 8 * rnd.draw((symbols as u32).saturating_sub(3) / 8)
+                }
                 None => 5 + rnd.draw((symbols as u32).saturating_sub(8)),
             };
             if !seen[..n].contains(&v) {
@@ -220,7 +240,13 @@ impl Default for FskLevel {
 
 /// Generate level `number` (1-based) of `rows` from the table seed state.
 /// False if that row is not a tone-shift row this receiver can hold.
-pub fn generate(rows: &[Row], number: usize, state: u32, seen: &mut Seen, out: &mut FskLevel) -> bool {
+pub fn generate(
+    rows: &[Row],
+    number: usize,
+    state: u32,
+    seen: &mut Seen,
+    out: &mut FskLevel,
+) -> bool {
     let mut rnd = Rnd::at(state);
     let Some(target) = number.checked_sub(1).and_then(|i| rows.get(i)) else {
         return false;
@@ -235,8 +261,20 @@ pub fn generate(rows: &[Row], number: usize, state: u32, seen: &mut Seen, out: &
 
 /// Generate one tone-shift row from the generator as it stands at the row's
 /// start.
-pub fn generate_row(rnd: &mut Rnd, row: &Row, number: u8, seen: &mut Seen, out: &mut FskLevel) -> bool {
-    let Kind::Fsk { sps, first, last, step } = row.kind else {
+pub fn generate_row(
+    rnd: &mut Rnd,
+    row: &Row,
+    number: u8,
+    seen: &mut Seen,
+    out: &mut FskLevel,
+) -> bool {
+    let Kind::Fsk {
+        sps,
+        first,
+        last,
+        step,
+    } = row.kind
+    else {
         return false;
     };
     let (n, k) = (coded_bits(row) as usize, info_bits(row) as usize);
@@ -257,7 +295,9 @@ pub fn generate_row(rnd: &mut Rnd, row: &Row, number: u8, seen: &mut Seen, out: 
     out.n = n as u16;
     out.k = k as u16;
     out.period = period;
-    if !permutation(rnd, n, seen, Some(&mut out.channel)) || !permutation(rnd, k, seen, Some(&mut out.turbo)) {
+    if !permutation(rnd, n, seen, Some(&mut out.channel))
+        || !permutation(rnd, k, seen, Some(&mut out.turbo))
+    {
         return false;
     }
     let c = choices(first, last, step);
@@ -301,12 +341,18 @@ mod tests {
                 assert!(k > 0);
             }
         }
-        assert_eq!((coded_bits(&ROWS_500[0]), info_bits(&ROWS_500[0])), (300, 96));
+        assert_eq!(
+            (coded_bits(&ROWS_500[0]), info_bits(&ROWS_500[0])),
+            (300, 96)
+        );
     }
 
     #[test]
     fn pilots_are_spread_and_distinct() {
-        for row in ROWS_500.iter().filter(|r| matches!(r.kind, Kind::Fsk { .. })) {
+        for row in ROWS_500
+            .iter()
+            .filter(|r| matches!(r.kind, Kind::Fsk { .. }))
+        {
             let p = pilot_positions(row.symbols);
             assert!(p.windows(2).all(|w| w[0] < w[1]), "{p:?}");
             assert!((p[PILOTS - 1] as usize) < row.symbols as usize - 1);
@@ -318,7 +364,10 @@ mod tests {
         let mut seen = Seen::new();
         let mut lv = FskLevel::new();
         for number in [1usize, 2, 3, 15] {
-            assert!(generate(&ROWS_500, number, 0x123486, &mut seen, &mut lv), "{number}");
+            assert!(
+                generate(&ROWS_500, number, 0x123486, &mut seen, &mut lv),
+                "{number}"
+            );
             let n = lv.n as usize;
             let mut c: std::vec::Vec<u16> = lv.channel[..n].to_vec();
             c.sort_unstable();
@@ -340,7 +389,10 @@ mod tests {
         assert_ne!(other.channel[..300], lv.channel[..300]);
         let mut again = FskLevel::new();
         assert!(generate(&ROWS_500, 15, 0x123486, &mut seen, &mut again));
-        assert_eq!(again.channel[..again.n as usize], lv.channel[..lv.n as usize]);
+        assert_eq!(
+            again.channel[..again.n as usize],
+            lv.channel[..lv.n as usize]
+        );
     }
 
     #[test]
@@ -409,7 +461,10 @@ mod tests {
         let mut w = [0u8; 64];
         whitening(0x123486, &mut w);
         let text: std::string::String = w.iter().map(|&b| (b'0' + b) as char).collect();
-        assert_eq!(text, "1001101101010000100011111010110000010001110111101100001101111001");
+        assert_eq!(
+            text,
+            "1001101101010000100011111010110000010001110111101100001101111001"
+        );
         assert_eq!(Rnd::seeded(1).state, 0x3f_f086);
         assert_eq!(Rnd::seeded(12345).state, 0x5c_4886);
     }

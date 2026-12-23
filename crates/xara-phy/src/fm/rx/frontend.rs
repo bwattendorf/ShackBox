@@ -1,9 +1,9 @@
-use crate::prelude::*;
 use super::DEC;
 use crate::dsp::{Track, kaiser_lowpass};
 use crate::ofdm::FS;
-use num_complex::Complex64;
+use crate::prelude::*;
 use core::f64::consts::PI;
+use num_complex::Complex64;
 
 pub const TAPS: usize = 481;
 const D: i64 = (TAPS as i64 - 1) / 2;
@@ -26,9 +26,15 @@ impl FrontEnd {
         let h = lp
             .iter()
             .enumerate()
-            .map(|(i, &v)| v * Complex64::from_polar(1.0, 2.0 * PI * 3000.0 * (i as f64 - D as f64) / FS))
+            .map(|(i, &v)| {
+                v * Complex64::from_polar(1.0, 2.0 * PI * 3000.0 * (i as f64 - D as f64) / FS)
+            })
             .collect();
-        Self { h, x: Track::new(4 * TAPS), out_next: 0 }
+        Self {
+            h,
+            x: Track::new(4 * TAPS),
+            out_next: 0,
+        }
     }
 
     pub fn process(&mut self, x: &[f64]) -> (i64, Vec<Complex64>) {

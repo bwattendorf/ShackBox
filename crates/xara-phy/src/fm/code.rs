@@ -1,15 +1,15 @@
-use crate::prelude::*;
 use super::level::{Level, Record};
 use crate::dat::{LazyTables, RecordTables, fm_lazy};
 use crate::decode::{FrameOut, decode_frame};
 use crate::fec::{frame_bits, interleave, turbo_encode, whiten};
 use crate::fm::level::FmBandwidth;
+use crate::prelude::*;
 use crate::rnd::VbRnd;
 use crate::seq;
-use crate::turbo::Decoder;
-use num_complex::Complex64;
-use core::f64::consts::PI;
 use crate::sync::{LazyLock, Mutex};
+use crate::turbo::Decoder;
+use core::f64::consts::PI;
+use num_complex::Complex64;
 
 pub const PHASOR_ROWS: usize = 201;
 pub const BINS: usize = 128;
@@ -43,7 +43,9 @@ pub fn phase_indices(key: Option<u32>) -> Vec<[u8; PHASOR_ROWS]> {
             r
         }
     };
-    (0..BINS).map(|_| core::array::from_fn(|_| r.rand_int(32) as u8)).collect()
+    (0..BINS)
+        .map(|_| core::array::from_fn(|_| r.rand_int(32) as u8))
+        .collect()
 }
 
 pub fn phasors(key: Option<u32>) -> Arc<Phasors> {
@@ -52,8 +54,9 @@ pub fn phasors(key: Option<u32>) -> Arc<Phasors> {
     if let Some((_, p)) = c.iter().find(|(k, _)| *k == key) {
         return p.clone();
     }
-    let p: Arc<Phasors> =
-        Arc::new(Phasors::new(&phase_indices(key), |d| Complex64::from_polar(1.0, PI * f64::from(d) / 15.0)));
+    let p: Arc<Phasors> = Arc::new(Phasors::new(&phase_indices(key), |d| {
+        Complex64::from_polar(1.0, PI * f64::from(d) / 15.0)
+    }));
     if c.len() >= 8 {
         c.remove(0);
     }
@@ -73,7 +76,11 @@ pub struct Codec {
 
 impl Codec {
     pub fn new(bw: FmBandwidth) -> Self {
-        Self { bw, turbo: Decoder::default(), early: true }
+        Self {
+            bw,
+            turbo: Decoder::default(),
+            early: true,
+        }
     }
 
     pub fn level(&self, record: Record) -> Level {
@@ -91,7 +98,14 @@ impl Codec {
     pub fn decode(&self, record: Record, llr_tx: &[f64]) -> FrameOut {
         let l = self.level(record);
         let shape = (l.layout.k as usize, l.n(), l.puncture_period() as usize);
-        decode_frame(&self.turbo, self.tables(record), shape, whitening(), self.early, llr_tx)
+        decode_frame(
+            &self.turbo,
+            self.tables(record),
+            shape,
+            whitening(),
+            self.early,
+            llr_tx,
+        )
     }
 }
 
@@ -100,5 +114,8 @@ pub fn encode(bw: FmBandwidth, record: Record, frame: &[u8]) -> Vec<u8> {
     let t = &tables(bw)[record.index()];
     let mut info = frame_bits(frame, l.layout.k as usize);
     whiten(&mut info, whitening());
-    interleave(&turbo_encode(&info, &t.turbo, l.puncture_period(), l.n()), &t.chan)
+    interleave(
+        &turbo_encode(&info, &t.turbo, l.puncture_period(), l.n()),
+        &t.chan,
+    )
 }

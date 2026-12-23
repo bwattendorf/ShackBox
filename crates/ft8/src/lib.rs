@@ -58,7 +58,11 @@ pub fn crc14(data: &[u8], bits: usize) -> u16 {
         if i % 8 == 0 {
             rem ^= (data[i / 8] as u16) << 6;
         }
-        rem = if rem & 0x2000 != 0 { (rem << 1) ^ CRC_POLY } else { rem << 1 };
+        rem = if rem & 0x2000 != 0 {
+            (rem << 1) ^ CRC_POLY
+        } else {
+            rem << 1
+        };
     }
     rem & 0x3FFF
 }

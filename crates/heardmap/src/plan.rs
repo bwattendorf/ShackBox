@@ -48,7 +48,10 @@ impl Default for Planner {
 
 impl Planner {
     pub fn new() -> Planner {
-        Planner { last_wspr: None, last_psk: None }
+        Planner {
+            last_wspr: None,
+            last_psk: None,
+        }
     }
 
     fn last(&self, src: Source) -> Option<i64> {

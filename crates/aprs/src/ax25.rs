@@ -226,9 +226,13 @@ pub fn encode_frame(f: &Fields, out: &mut [u8]) -> Option<usize> {
     if f.digis.len() > MAX_DIGIS || n > out.len() {
         return None;
     }
-    f.dst.encode(&mut out[0..7], false, f.cr == CmdResp::Command);
-    f.src
-        .encode(&mut out[7..14], f.digis.is_empty(), f.cr == CmdResp::Response);
+    f.dst
+        .encode(&mut out[0..7], false, f.cr == CmdResp::Command);
+    f.src.encode(
+        &mut out[7..14],
+        f.digis.is_empty(),
+        f.cr == CmdResp::Response,
+    );
     for (i, d) in f.digis.iter().enumerate() {
         let o = 14 + 7 * i;
         d.encode(&mut out[o..o + 7], i + 1 == f.digis.len(), d.flag);

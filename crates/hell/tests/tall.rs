@@ -6,7 +6,10 @@ use hell::tall::{TallDecoder, SLOT_RATE, TALL_ROWS};
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.0 >> 33
     }
 }
@@ -33,7 +36,10 @@ fn picture(seed: u64, cols: usize) -> Vec<u16> {
 fn audio(p: &[u16], tone: f64, lead_slots: usize, rate_scale: f64) -> Vec<i16> {
     let fs = 8000.0;
     let slot = fs / (SLOT_RATE as f64 * rate_scale);
-    let slots: Vec<bool> = p.iter().flat_map(|&c| (0..14).map(move |k| c >> k & 1 == 1)).collect();
+    let slots: Vec<bool> = p
+        .iter()
+        .flat_map(|&c| (0..14).map(move |k| c >> k & 1 == 1))
+        .collect();
     let n = ((slots.len() + 2 * lead_slots) as f64 * slot) as usize;
     let mut env = 0.0f64;
     (0..n)
@@ -77,7 +83,9 @@ fn wrong(cols: &[[u8; TALL_ROWS]], p: &[u16]) -> usize {
         .map(|o| {
             (0..want.len())
                 .map(|i| match cols.get(o + i) {
-                    Some(c) => (0..14).filter(|&k| (c[k] > 127) != (want[i][k] > 127)).count(),
+                    Some(c) => (0..14)
+                        .filter(|&k| (c[k] > 127) != (want[i][k] > 127))
+                        .count(),
                     None => 14,
                 })
                 .sum()
@@ -95,12 +103,20 @@ fn a_full_resolution_picture_reads_back_at_exactly_one_of_fourteen_slips() {
     padded.extend(vec![0i16; 4000]);
     let total = 60 * 14;
     let results: Vec<usize> = (0..14).map(|s| wrong(&read(&padded, s), &p)).collect();
-    let good: Vec<usize> = (0..14).filter(|&s| results[s] * 100 <= total / 20).collect();
+    let good: Vec<usize> = (0..14)
+        .filter(|&s| results[s] * 100 <= total / 20)
+        .collect();
     // Exactly one slip reads (5% of slots at most wrong), the rest are
     // clearly worse.
     assert_eq!(good.len(), 1, "{results:?}");
     let best = results[good[0]];
-    assert!(results.iter().enumerate().all(|(s, &w)| s == good[0] || w > best * 2 + 20), "{results:?}");
+    assert!(
+        results
+            .iter()
+            .enumerate()
+            .all(|(s, &w)| s == good[0] || w > best * 2 + 20),
+        "{results:?}"
+    );
 }
 
 #[test]
@@ -111,7 +127,11 @@ fn a_sender_clock_half_a_percent_slow_still_reads() {
     padded.extend(&a);
     padded.extend(vec![0i16; 4000]);
     let best = (0..14).map(|s| wrong(&read(&padded, s), &p)).min().unwrap();
-    assert!(best * 100 <= 60 * 14 * 5, "{best} wrong slots of {}", 60 * 14);
+    assert!(
+        best * 100 <= 60 * 14 * 5,
+        "{best} wrong slots of {}",
+        60 * 14
+    );
 }
 
 #[test]
@@ -122,6 +142,11 @@ fn fourteen_slips_come_back_to_where_it_started() {
     padded.extend(&a);
     padded.extend(vec![0i16; 4000]);
     for s in 0..14 {
-        assert_eq!(read(&padded, s), read(&padded, s + 14), "slip {s} and {}", s + 14);
+        assert_eq!(
+            read(&padded, s),
+            read(&padded, s + 14),
+            "slip {s} and {}",
+            s + 14
+        );
     }
 }

@@ -24,7 +24,9 @@ fn sstv_starts() -> Vec<Vec<i16>> {
             let mut e = sstv::Encoder::new();
             assert!(e.start(m, 12_000));
             let mut img = Bars(0);
-            std::iter::from_fn(|| e.next_sample(&mut img)).take(12_000 * 4).collect()
+            std::iter::from_fn(|| e.next_sample(&mut img))
+                .take(12_000 * 4)
+                .collect()
         })
         .collect()
 }
@@ -49,19 +51,45 @@ fn sstv_decoder() {
 fn wefax_and_hell() {
     fuzzkit::audio("wefax_rx", 1_000_000, 12_000 * 8, |x, rng| {
         let mut d = Box::new(wefax::Decoder::new());
-        fuzzkit::feed(x, rng, |c| d.push(c, |e| { let _ = black_box(e); }));
+        fuzzkit::feed(x, rng, |c| {
+            d.push(c, |e| {
+                let _ = black_box(e);
+            })
+        });
     });
     fuzzkit::audio("hell_rx", 1_000_000, 8_000 * 6, |x, rng| {
         let tone = 300.0 + rng.unit() * 2500.0;
         let mut a = hell::decoder::Decoder::new(8000, tone);
         let mut b = hell::tall::TallDecoder::new(8000, tone);
-        let mut c = Box::new(hell::picture::PictureRx::new(8000, tone, hell::picture::Keying::Fsk { blank_hz: tone + 245.0 }));
-        let mut f = hell::fm::FmDecoder::with_speed(245.0, rng.one_in(2), if rng.one_in(2) { hell::Speed::Slow } else { hell::Speed::Feld });
+        let mut c = Box::new(hell::picture::PictureRx::new(
+            8000,
+            tone,
+            hell::picture::Keying::Fsk {
+                blank_hz: tone + 245.0,
+            },
+        ));
+        let mut f = hell::fm::FmDecoder::with_speed(
+            245.0,
+            rng.one_in(2),
+            if rng.one_in(2) {
+                hell::Speed::Slow
+            } else {
+                hell::Speed::Feld
+            },
+        );
         fuzzkit::feed(x, rng, |s| {
-            a.push(s, &mut |col| { let _ = black_box(col); });
-            b.push(s, &mut |col| { let _ = black_box(col); });
-            c.push(s, &mut |col| { let _ = black_box(col); });
-            f.push(s, &mut |col| { let _ = black_box(col); });
+            a.push(s, &mut |col| {
+                let _ = black_box(col);
+            });
+            b.push(s, &mut |col| {
+                let _ = black_box(col);
+            });
+            c.push(s, &mut |col| {
+                let _ = black_box(col);
+            });
+            f.push(s, &mut |col| {
+                let _ = black_box(col);
+            });
         });
     });
 }
@@ -70,15 +98,38 @@ fn wefax_and_hell() {
 fn cw_rtty_psk_olivia() {
     fuzzkit::audio("cw_rx", 1_000_000, 8_000 * 8, |x, rng| {
         let mut d = Box::new(cw::decoder::Decoder::new(8000, 300.0 + rng.unit() * 1500.0));
-        fuzzkit::feed(x, rng, |c| d.push(c, &mut |t| { let _ = black_box(t); }));
+        fuzzkit::feed(x, rng, |c| {
+            d.push(c, &mut |t| {
+                let _ = black_box(t);
+            })
+        });
     });
     fuzzkit::audio("rtty_rx", 1_000_000, 12_000 * 6, |x, rng| {
-        let baud = *rng.pick(&[rtty::Baud::B45_45, rtty::Baud::B50, rtty::Baud::B75, rtty::Baud::B100]).unwrap();
-        let mut d = Box::new(rtty::decoder::Decoder::new(12_000, baud, 2125.0, 170.0, rng.one_in(2)));
-        fuzzkit::feed(x, rng, |c| d.push(c, &mut |ch| { let _ = black_box(ch); }));
+        let baud = *rng
+            .pick(&[
+                rtty::Baud::B45_45,
+                rtty::Baud::B50,
+                rtty::Baud::B75,
+                rtty::Baud::B100,
+            ])
+            .unwrap();
+        let mut d = Box::new(rtty::decoder::Decoder::new(
+            12_000,
+            baud,
+            2125.0,
+            170.0,
+            rng.one_in(2),
+        ));
+        fuzzkit::feed(x, rng, |c| {
+            d.push(c, &mut |ch| {
+                let _ = black_box(ch);
+            })
+        });
     });
     fuzzkit::audio("psk_rx", 1_000_000, 8_000 * 6, |x, rng| {
-        let mode = *rng.pick(&[psk::Mode::Psk31, psk::Mode::Psk63, psk::Mode::Psk125]).unwrap();
+        let mode = *rng
+            .pick(&[psk::Mode::Psk31, psk::Mode::Psk63, psk::Mode::Psk125])
+            .unwrap();
         let mut d = Box::new(psk::rx::Receiver::new(mode, 8000, 1000).unwrap());
         let mut out = [0u8; 64];
         fuzzkit::feed(x, rng, |c| {
@@ -89,7 +140,12 @@ fn cw_rtty_psk_olivia() {
     fuzzkit::audio("olivia_rx", 1_000_000, 8_000 * 10, |x, rng| {
         let mut d = Box::new(olivia::rx::Receiver::new());
         // random modes and centres too: refused ones leave it unconfigured
-        let mode = olivia::Mode::from_c(*rng.pick(&[0i32, 1, 2, 4, 8, 16, 32, 64, 128, 3, -8]).unwrap(), *rng.pick(&[0i32, 125, 250, 500, 1000, 2000, 4000, 7, -1]).unwrap());
+        let mode = olivia::Mode::from_c(
+            *rng.pick(&[0i32, 1, 2, 4, 8, 16, 32, 64, 128, 3, -8])
+                .unwrap(),
+            *rng.pick(&[0i32, 125, 250, 500, 1000, 2000, 4000, 7, -1])
+                .unwrap(),
+        );
         let centre = *rng.pick(&[0u32, 500, 1500, 3000, 5999, u32::MAX]).unwrap();
         if !mode.is_some_and(|m| d.configure(m, centre)) {
             assert!(d.configure(olivia::Mode::O8_500, 1500));
@@ -106,7 +162,9 @@ fn cw_rtty_psk_olivia() {
 fn detector_and_skimmer() {
     fuzzkit::audio("detect", 1_000_000, 12_000 * 8, |x, rng| {
         let mut d = Box::new(detect::Detector::new());
-        fuzzkit::feed(x, rng, |c| { let _ = black_box(d.push(c)); });
+        fuzzkit::feed(x, rng, |c| {
+            let _ = black_box(d.push(c));
+        });
     });
     fuzzkit::audio("skimmer", 1_000_000, 12_000 * 4, |x, rng| {
         let mut d = Box::new(skimmer::Skimmer::new());
@@ -161,7 +219,11 @@ fn vara_and_ardop_receivers() {
     });
     fuzzkit::audio("ardop_rx", 1_000_000, 12_000 * 6, |x, rng| {
         let mut d = Box::new(ardop::rx::Demodulator::new());
-        fuzzkit::feed(x, rng, |c| d.push(c, &mut |f| { let _ = black_box(f); }));
+        fuzzkit::feed(x, rng, |c| {
+            d.push(c, &mut |f| {
+                let _ = black_box(f);
+            })
+        });
     });
 }
 
@@ -171,7 +233,9 @@ fn audio_scope_settings() {
         fuzzkit::Config::new("ascope", 3000),
         |rng: &mut fuzzkit::Rng| {
             let c = ascope::Config {
-                rate: *rng.pick(&[0, 7999, 8000, 12_000, 48_000, 48_001, u32::MAX]).unwrap(),
+                rate: *rng
+                    .pick(&[0, 7999, 8000, 12_000, 48_000, 48_001, u32::MAX])
+                    .unwrap(),
                 span_hz: rng.u32() % 30_000,
                 width: rng.below(600),
                 top_db: rng.u32() as i32 % 200,

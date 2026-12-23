@@ -16,7 +16,11 @@ fn qso(a: &mut Sequencer, b: &mut Sequencer, drop: &[usize]) -> Vec<String> {
     let mut n = 0;
     for _ in 0..40 {
         for turn in 0..2 {
-            let (tx, rx, snr) = if turn == 0 { (&mut *a, &mut *b, -9) } else { (&mut *b, &mut *a, -14) };
+            let (tx, rx, snr) = if turn == 0 {
+                (&mut *a, &mut *b, -9)
+            } else {
+                (&mut *b, &mut *a, -14)
+            };
             if let Some(t) = tx.next_tx() {
                 let t = over_the_air(t.as_str());
                 log.push(t.clone());
@@ -47,9 +51,19 @@ fn a_whole_contact_and_both_sides_agree_on_the_reports() {
     let log = qso(&mut cq, &mut cc, &[]);
     assert_eq!(
         log,
-        ["CQ W1BAW FN42", "W1BAW K1ABC FN31", "K1ABC W1BAW -14", "W1BAW K1ABC R-09", "K1ABC W1BAW RR73", "W1BAW K1ABC 73"]
+        [
+            "CQ W1BAW FN42",
+            "W1BAW K1ABC FN31",
+            "K1ABC W1BAW -14",
+            "W1BAW K1ABC R-09",
+            "K1ABC W1BAW RR73",
+            "W1BAW K1ABC 73"
+        ]
     );
-    let (a, b) = (cq.take_done().expect("cq side logged"), cc.take_done().expect("caller logged"));
+    let (a, b) = (
+        cq.take_done().expect("cq side logged"),
+        cc.take_done().expect("caller logged"),
+    );
     assert_eq!((a.call.as_str(), a.grid.as_str()), ("K1ABC", "FN31"));
     assert_eq!(b.call.as_str(), "W1BAW");
     // What one sent the other received.

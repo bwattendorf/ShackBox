@@ -79,7 +79,9 @@ pub fn chunks(t: &Text) -> Vec<u32> {
             }
         }
     }
-    bits.chunks(20).map(|c| c.iter().fold(0, |a, &b| (a << 1) | b)).collect()
+    bits.chunks(20)
+        .map(|c| c.iter().fold(0, |a, &b| (a << 1) | b))
+        .collect()
 }
 
 /// Codewords (batches with their sync words) for these pages.
@@ -133,7 +135,16 @@ pub struct Fsk {
 
 impl Fsk {
     pub fn new(rate: u32, baud: f64) -> Self {
-        Fsk { rate, baud, ppm: 0.0, dev: 4500.0, dc_hz: 0.0, invert: false, snr: None, seed: 1 }
+        Fsk {
+            rate,
+            baud,
+            ppm: 0.0,
+            dev: 4500.0,
+            dc_hz: 0.0,
+            invert: false,
+            snr: None,
+            seed: 1,
+        }
     }
 
     /// Discriminator samples (5 units a Hz), smoothed over a quarter bit,
@@ -147,7 +158,11 @@ impl Fsk {
             .map(|i| {
                 let b = bits[((i as f64) * baud / fs) as usize];
                 let s = if b == 1 { 1.0 } else { -1.0 };
-                if self.invert { -s } else { s }
+                if self.invert {
+                    -s
+                } else {
+                    s
+                }
             })
             .collect();
         let m = ((fs / self.baud / 4.0) as usize).max(1);
@@ -158,11 +173,19 @@ impl Fsk {
         }
         sig.extend(vec![0.0; lead]);
         let sigma = match self.snr {
-            Some(db) => (self.dev * self.dev / 10f64.powf(db / 10.0) * fs / (2.0 * self.baud)).sqrt(),
+            Some(db) => {
+                (self.dev * self.dev / 10f64.powf(db / 10.0) * fs / (2.0 * self.baud)).sqrt()
+            }
             None => 0.0,
         };
         let mut rng = Rng::new(self.seed);
-        sig.iter().map(|f| ((f + sigma * rng.gauss()) * 5.0).round().clamp(-32768.0, 32767.0) as i16).collect()
+        sig.iter()
+            .map(|f| {
+                ((f + sigma * rng.gauss()) * 5.0)
+                    .round()
+                    .clamp(-32768.0, 32767.0) as i16
+            })
+            .collect()
     }
 }
 

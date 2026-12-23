@@ -48,7 +48,14 @@ struct Chan {
 
 impl Chan {
     const fn new() -> Self {
-        Chan { pc: 1.0, ps: 0.0, wc: 1.0, ws: 0.0, i: 0.0, q: 0.0 }
+        Chan {
+            pc: 1.0,
+            ps: 0.0,
+            wc: 1.0,
+            ws: 0.0,
+            i: 0.0,
+            q: 0.0,
+        }
     }
 
     fn tune(&mut self, hz: f32, rate: f32) {
@@ -152,7 +159,10 @@ impl Decoder {
             shift: Shift::Letters,
             usos: true,
             present: false,
-            stats: Stats { chars: 0, dropped: 0 },
+            stats: Stats {
+                chars: 0,
+                dropped: 0,
+            },
         };
         d.tune(baud, mark_hz, shift_hz, reverse);
         d
@@ -165,8 +175,16 @@ impl Decoder {
         self.a = 1.0 - libm::expf(-1.0 / (TAU_BITS * self.bit));
         self.na = 1.0 - libm::expf(-1.0 / (NOISE_TAU * self.rate));
         let shift = shift_hz.max(10.0);
-        let space = if reverse { mark_hz - shift } else { mark_hz + shift };
-        let (lo, hi) = if space < mark_hz { (space, mark_hz) } else { (mark_hz, space) };
+        let space = if reverse {
+            mark_hz - shift
+        } else {
+            mark_hz + shift
+        };
+        let (lo, hi) = if space < mark_hz {
+            (space, mark_hz)
+        } else {
+            (mark_hz, space)
+        };
         // Reference filters two shifts outside the pair, kept inside the
         // audio passband.
         let top = 0.45 * self.rate;

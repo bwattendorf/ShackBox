@@ -1,7 +1,7 @@
-use crate::prelude::*;
 use crate::hf::adapt::{SN_NORM_DB, step_thr};
 use crate::link;
 use crate::num::NO_SNR;
+use crate::prelude::*;
 use crate::textcomp::fits_frames;
 use xara_phy::hf::ctrl::Fmt;
 use xara_phy::hf::frame::{Control, TERMINATOR};
@@ -19,7 +19,11 @@ pub fn ctrl_thr(fmt: Fmt) -> f64 {
 
 pub fn format_for_level(bw: Bandwidth, level: Record) -> Fmt {
     let thr = step_thr(bw.level(level));
-    Fmt::ALL.into_iter().filter(|&f| ctrl_thr(f) <= thr).max().unwrap_or(Fmt::F0)
+    Fmt::ALL
+        .into_iter()
+        .filter(|&f| ctrl_thr(f) <= thr)
+        .max()
+        .unwrap_or(Fmt::F0)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -30,7 +34,10 @@ pub struct ReplyFormat {
 
 impl Default for ReplyFormat {
     fn default() -> Self {
-        Self { prev_snr: NO_SNR, prev_missed: 0 }
+        Self {
+            prev_snr: NO_SNR,
+            prev_missed: 0,
+        }
     }
 }
 
@@ -77,9 +84,13 @@ pub fn queue_hint_text(bw: Bandwidth, level: Record, queued: &[u8], state: usize
 fn queue_hint_by(bw: Bandwidth, level: Record, fits: impl Fn(Record, usize) -> bool) -> u8 {
     const UP: [(usize, u8); 4] = [(1, 3), (2, 4), (3, 5), (4, 6)];
     let top = bw.top_level();
-    link::queue_hint_by(level.get(), top.get(), [(0, 2, &UP), (0, 1, &UP)], HINT_MAX, |l, k| {
-        Record::new(l).is_some_and(|l| l <= top && fits(l, k))
-    })
+    link::queue_hint_by(
+        level.get(),
+        top.get(),
+        [(0, 2, &UP), (0, 1, &UP)],
+        HINT_MAX,
+        |l, k| Record::new(l).is_some_and(|l| l <= top && fits(l, k)),
+    )
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -95,7 +106,13 @@ pub fn parse(frame: &[u8], marker: u8) -> Option<Parsed> {
     let at = frame.len().checked_sub(3)?;
     let (ctrl, last, full) = Control::from_byte(frame[at]);
     let Some(end) = at.checked_sub(usize::from(last)) else {
-        return Some(Parsed { ctrl, last, full, next_level: None, data: None });
+        return Some(Parsed {
+            ctrl,
+            last,
+            full,
+            next_level: None,
+            data: None,
+        });
     };
     let field = &frame[..end];
     let next_level = last.then(|| frame[end]);
@@ -104,10 +121,17 @@ pub fn parse(frame: &[u8], marker: u8) -> Option<Parsed> {
     } else {
         field.iter().rposition(|&b| b == TERMINATOR).and_then(|i| {
             let after = field.get(i + 1).copied();
-            (after.is_none() || after == Some(marker) || after == Some(0)).then(|| field[..i].to_vec())
+            (after.is_none() || after == Some(marker) || after == Some(0))
+                .then(|| field[..i].to_vec())
         })
     };
-    Some(Parsed { ctrl, last, full, next_level, data })
+    Some(Parsed {
+        ctrl,
+        last,
+        full,
+        next_level,
+        data,
+    })
 }
 
 pub(crate) fn text_cap(max: Record, text: bool) -> Record {

@@ -19,14 +19,30 @@ fn frequency_text() {
     assert_eq!(mhz(28_000_001), "28.000001");
     assert_eq!(mhz(1_296_200_000), "1296.200");
     // Read back by the list reader's parser: the same Hz.
-    for hz in [100_000, 1_840_000, 7_032_500, 14_313_000, 145_500_000, 10_368_100_000, 123_456_789] {
+    for hz in [
+        100_000,
+        1_840_000,
+        7_032_500,
+        14_313_000,
+        145_500_000,
+        10_368_100_000,
+        123_456_789,
+    ] {
         assert_eq!(sotaspot::list::parse_mhz(mhz(hz).as_bytes()), Some(hz));
     }
 }
 
 #[test]
 fn body_has_exactly_the_documented_fields() {
-    let s = SpotRequest::new(b"w1baw/p", b"w1/ha-001", 14_062_000, b"cw", b"QRV now \"5W\"", b"W1BAW").unwrap();
+    let s = SpotRequest::new(
+        b"w1baw/p",
+        b"w1/ha-001",
+        14_062_000,
+        b"cw",
+        b"QRV now \"5W\"",
+        b"W1BAW",
+    )
+    .unwrap();
     let mut b = [0u8; 256];
     let n = s.write_body(&mut b).unwrap();
     let body = std::str::from_utf8(&b[..n]).unwrap();
@@ -40,7 +56,15 @@ fn body_has_exactly_the_documented_fields() {
 fn worst_case_body_fits_body_max() {
     let c = "W1BAW/P/QRP12AB";
     let comment = "\"\\".repeat(31) + "x";
-    let s = SpotRequest::new(c.as_bytes(), b"ZZZZ/AB-999", 299_999_999_999, b"ABCDEFG", comment.as_bytes(), c.as_bytes()).expect("worst case spot");
+    let s = SpotRequest::new(
+        c.as_bytes(),
+        b"ZZZZ/AB-999",
+        299_999_999_999,
+        b"ABCDEFG",
+        comment.as_bytes(),
+        c.as_bytes(),
+    )
+    .expect("worst case spot");
     let mut b = [0u8; BODY_MAX];
     let n = s.write_body(&mut b).unwrap();
     assert!(n > BODY_MAX - 40, "the bound is close, not loose: {n}");
@@ -51,17 +75,88 @@ fn worst_case_body_fits_body_max() {
 
 #[test]
 fn bad_fields_refused() {
-    let ok = |a: &[u8], r: &[u8], f: u64, m: &[u8], c: &[u8], p: &[u8]| SpotRequest::new(a, r, f, m, c, p);
-    assert_eq!(ok(b"WB", b"W1/HA-001", 14_000_000, b"CW", b"", b"W1BAW"), Err(SpotError::BadActivator));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"CW", b"", b"N0 CALL"), Err(SpotError::BadPoster));
-    assert_eq!(ok(b"/W1BAW", b"W1/HA-001", 14_000_000, b"CW", b"", b"W1BAW"), Err(SpotError::BadActivator));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-000", 14_000_000, b"CW", b"", b"W1BAW").map_err(SpotError::code), Err(-6));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 99_999, b"CW", b"", b"W1BAW"), Err(SpotError::BadFrequency));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 300_000_000_001, b"CW", b"", b"W1BAW"), Err(SpotError::BadFrequency));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"", b"", b"W1BAW"), Err(SpotError::BadMode));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"C W", b"", b"W1BAW"), Err(SpotError::BadMode));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"CWCWCWCW", b"", b"W1BAW"), Err(SpotError::BadMode));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"CW", "x".repeat(64).as_bytes(), b"W1BAW"), Err(SpotError::BadComment));
-    assert_eq!(ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"CW", b"line\nbreak", b"W1BAW"), Err(SpotError::BadComment));
-    assert!(ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"FT8", "x".repeat(63).as_bytes(), b"W1BAW").is_ok());
+    let ok = |a: &[u8], r: &[u8], f: u64, m: &[u8], c: &[u8], p: &[u8]| {
+        SpotRequest::new(a, r, f, m, c, p)
+    };
+    assert_eq!(
+        ok(b"WB", b"W1/HA-001", 14_000_000, b"CW", b"", b"W1BAW"),
+        Err(SpotError::BadActivator)
+    );
+    assert_eq!(
+        ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"CW", b"", b"N0 CALL"),
+        Err(SpotError::BadPoster)
+    );
+    assert_eq!(
+        ok(b"/W1BAW", b"W1/HA-001", 14_000_000, b"CW", b"", b"W1BAW"),
+        Err(SpotError::BadActivator)
+    );
+    assert_eq!(
+        ok(b"W1BAW", b"W1/HA-000", 14_000_000, b"CW", b"", b"W1BAW").map_err(SpotError::code),
+        Err(-6)
+    );
+    assert_eq!(
+        ok(b"W1BAW", b"W1/HA-001", 99_999, b"CW", b"", b"W1BAW"),
+        Err(SpotError::BadFrequency)
+    );
+    assert_eq!(
+        ok(
+            b"W1BAW",
+            b"W1/HA-001",
+            300_000_000_001,
+            b"CW",
+            b"",
+            b"W1BAW"
+        ),
+        Err(SpotError::BadFrequency)
+    );
+    assert_eq!(
+        ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"", b"", b"W1BAW"),
+        Err(SpotError::BadMode)
+    );
+    assert_eq!(
+        ok(b"W1BAW", b"W1/HA-001", 14_000_000, b"C W", b"", b"W1BAW"),
+        Err(SpotError::BadMode)
+    );
+    assert_eq!(
+        ok(
+            b"W1BAW",
+            b"W1/HA-001",
+            14_000_000,
+            b"CWCWCWCW",
+            b"",
+            b"W1BAW"
+        ),
+        Err(SpotError::BadMode)
+    );
+    assert_eq!(
+        ok(
+            b"W1BAW",
+            b"W1/HA-001",
+            14_000_000,
+            b"CW",
+            "x".repeat(64).as_bytes(),
+            b"W1BAW"
+        ),
+        Err(SpotError::BadComment)
+    );
+    assert_eq!(
+        ok(
+            b"W1BAW",
+            b"W1/HA-001",
+            14_000_000,
+            b"CW",
+            b"line\nbreak",
+            b"W1BAW"
+        ),
+        Err(SpotError::BadComment)
+    );
+    assert!(ok(
+        b"W1BAW",
+        b"W1/HA-001",
+        14_000_000,
+        b"FT8",
+        "x".repeat(63).as_bytes(),
+        b"W1BAW"
+    )
+    .is_ok());
 }

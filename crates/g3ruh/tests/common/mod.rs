@@ -134,7 +134,11 @@ impl Fm {
                 let l = nrzi.push(b);
                 let l = if self.scrambled { scr.push(l) } else { l };
                 let s = if l == 1 { 1.0 } else { -1.0 };
-                if self.invert { -s } else { s }
+                if self.invert {
+                    -s
+                } else {
+                    s
+                }
             })
             .collect()
     }
@@ -144,7 +148,9 @@ impl Fm {
         let fs = self.rate as f64;
         let baud = self.baud * (1.0 + self.ppm * 1e-6);
         let n = (levels.len() as f64 / baud * fs) as usize;
-        let nrz: Vec<f64> = (0..n).map(|i| levels[((i as f64 / fs) * baud) as usize]).collect();
+        let nrz: Vec<f64> = (0..n)
+            .map(|i| levels[((i as f64 / fs) * baud) as usize])
+            .collect();
         // Windowed-sinc low-pass, about 8 bits long.
         let fc = self.lp * self.baud / fs;
         let nt = ((8.0 * fs / self.baud) as usize) | 1;
@@ -152,7 +158,11 @@ impl Fm {
         let mut taps: Vec<f64> = (0..nt)
             .map(|k| {
                 let x = k as f64 - mid;
-                let s = if x == 0.0 { 1.0 } else { (2.0 * PI * fc * x).sin() / (2.0 * PI * fc * x) };
+                let s = if x == 0.0 {
+                    1.0
+                } else {
+                    (2.0 * PI * fc * x).sin() / (2.0 * PI * fc * x)
+                };
                 s * 2.0 * fc * (0.54 - 0.46 * (2.0 * PI * k as f64 / (nt - 1) as f64).cos())
             })
             .collect();
@@ -164,7 +174,11 @@ impl Fm {
                     .enumerate()
                     .map(|(k, t)| {
                         let j = i as isize + k as isize - mid as isize;
-                        t * if j < 0 { levels[0] } else { nrz.get(j as usize).copied().unwrap_or(1.0) }
+                        t * if j < 0 {
+                            levels[0]
+                        } else {
+                            nrz.get(j as usize).copied().unwrap_or(1.0)
+                        }
                     })
                     .sum()
             })
@@ -185,7 +199,11 @@ impl Fm {
         let mut out = Vec::new();
         let total = lead + shaped.len() + lead;
         for i in 0..total {
-            let s = if i >= lead && i < lead + shaped.len() { shaped[i - lead] } else { 0.0 };
+            let s = if i >= lead && i < lead + shaped.len() {
+                shaped[i - lead]
+            } else {
+                0.0
+            };
             let f = self.dev * s + self.dc_hz + sigma * rng.gauss();
             out.push((f * self.per_hz).round().clamp(-32768.0, 32767.0) as i16);
         }

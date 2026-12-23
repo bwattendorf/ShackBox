@@ -44,7 +44,9 @@ struct Head {
 }
 
 fn counts(queue: c_int, seen: c_int) -> Option<(usize, usize)> {
-    let q = usize::try_from(queue).ok().filter(|&q| (1..=QUEUE).contains(&q))?;
+    let q = usize::try_from(queue)
+        .ok()
+        .filter(|&q| (1..=QUEUE).contains(&q))?;
     let s = usize::try_from(seen)
         .ok()
         .filter(|&s| s >= 1 && s <= SBX_PSK_REP_SEEN_MAX as usize)?;
@@ -53,7 +55,8 @@ fn counts(queue: c_int, seen: c_int) -> Option<(usize, usize)> {
 
 /// Bytes the two arrays take after the head, with room to align each.
 const fn tail(nq: usize, ns: usize) -> usize {
-    nq * size_of::<Spot>() + align_of::<Spot>() - 1 + ns * size_of::<Seen>() + align_of::<Seen>() - 1
+    nq * size_of::<Spot>() + align_of::<Spot>() - 1 + ns * size_of::<Seen>() + align_of::<Seen>()
+        - 1
 }
 
 fn need(nq: usize, ns: usize) -> u32 {
@@ -76,7 +79,9 @@ fn offsets(base: usize, end: usize, nq: usize) -> (usize, usize) {
 /// freed); one task.
 unsafe fn on<R>(work: *mut c_void, bad: R, f: impl FnOnce(&mut Parts<'_>) -> R) -> R {
     // SAFETY: as the caller promises.
-    let Some(head) = (unsafe { work::get::<Head>(work, TAG) }) else { return bad };
+    let Some(head) = (unsafe { work::get::<Head>(work, TAG) }) else {
+        return bad;
+    };
     let (nq, ns) = (usize::from(head.nq), usize::from(head.ns));
     let end = (head as *mut Head as usize) + size_of::<Head>();
     let (qo, so) = offsets(work as usize, end, nq);
@@ -118,7 +123,9 @@ pub unsafe extern "C" fn sbx_psk_rep_work_init(
     seen: c_int,
     seed: u32,
 ) -> c_int {
-    let Some((nq, ns)) = counts(queue, seen) else { return E_ARGS };
+    let Some((nq, ns)) = counts(queue, seen) else {
+        return E_ARGS;
+    };
     if mem.is_null() {
         return work::WORK_NULL;
     }
@@ -211,9 +218,11 @@ pub unsafe extern "C" fn sbx_psk_rep_set_station_in(
     let a = unsafe { text(antenna) }.unwrap_or("");
     // SAFETY: as documented.
     unsafe {
-        on(work, SBX_PSK_REP_BAD_WORK, |p| match p.core().set_station(c, g, a, s) {
-            Ok(()) => 0,
-            Err(e) => code(e),
+        on(work, SBX_PSK_REP_BAD_WORK, |p| {
+            match p.core().set_station(c, g, a, s) {
+                Ok(()) => 0,
+                Err(e) => code(e),
+            }
         })
     }
 }
@@ -363,10 +372,12 @@ pub unsafe extern "C" fn sbx_psk_rep_poll_in(
     let buf = unsafe { core::slice::from_raw_parts_mut(out, cap) };
     // SAFETY: as documented.
     unsafe {
-        on(work, SBX_PSK_REP_BAD_WORK, |p| match p.poll(mono_s, unix_s, buf) {
-            Ok(n) => c_int::try_from(n).unwrap_or(-11),
-            Err(encode::Error::TooSmall) => -11,
-            Err(encode::Error::BadString) => E_ARGS,
+        on(work, SBX_PSK_REP_BAD_WORK, |p| {
+            match p.poll(mono_s, unix_s, buf) {
+                Ok(n) => c_int::try_from(n).unwrap_or(-11),
+                Err(encode::Error::TooSmall) => -11,
+                Err(encode::Error::BadString) => E_ARGS,
+            }
         })
     }
 }
@@ -405,7 +416,10 @@ pub struct SbxPskRepStats {
 /// `work` as for `sbx_psk_rep_work_done`; `out` is NULL or points to an
 /// `sbx_psk_rep_stats`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_psk_rep_stats_in(work: *mut c_void, out: *mut SbxPskRepStats) -> c_int {
+pub unsafe extern "C" fn sbx_psk_rep_stats_in(
+    work: *mut c_void,
+    out: *mut SbxPskRepStats,
+) -> c_int {
     // SAFETY: as documented.
     let Some(s) = (unsafe { on(work, None, |p| Some(p.core().stats())) }) else {
         return SBX_PSK_REP_BAD_WORK;
@@ -468,7 +482,13 @@ mod tests {
 
     #[test]
     fn counts_out_of_range_are_refused_and_sizes_grow_with_them() {
-        for (q, s) in [(0, 10), (10, 0), (-1, 10), (QUEUE as c_int + 1, 10), (10, SBX_PSK_REP_SEEN_MAX + 1)] {
+        for (q, s) in [
+            (0, 10),
+            (10, 0),
+            (-1, 10),
+            (QUEUE as c_int + 1, 10),
+            (10, SBX_PSK_REP_SEEN_MAX + 1),
+        ] {
             assert_eq!(sbx_psk_rep_work_size(q, s), 0, "{q} {s}");
             let mut m = vec![0u8; 100_000];
             let r = unsafe { sbx_psk_rep_work_init(m.as_mut_ptr().cast(), 100_000, q, s, 1) };
@@ -477,7 +497,9 @@ mod tests {
         assert!(sbx_psk_rep_work_size(24, 64) < sbx_psk_rep_work_size(25, 64));
         assert!(sbx_psk_rep_work_size(24, 64) < sbx_psk_rep_work_size(24, 65));
         // The firmware's choice is a fraction of the old static.
-        assert!(sbx_psk_rep_work_size(32, 96) * 2 < (size_of::<pskreport::report::Reporter>() as u32));
+        assert!(
+            sbx_psk_rep_work_size(32, 96) * 2 < (size_of::<pskreport::report::Reporter>() as u32)
+        );
     }
 
     #[test]
@@ -486,42 +508,134 @@ mod tests {
         let mut m = vec![0u8; need + 8];
         for off in 0..4 {
             let p = m[off..].as_mut_ptr().cast::<c_void>();
-            assert_eq!(unsafe { sbx_psk_rep_work_init(p, need as u32 - 1, 8, 16, 1) }, work::WORK_SMALL);
+            assert_eq!(
+                unsafe { sbx_psk_rep_work_init(p, need as u32 - 1, 8, 16, 1) },
+                work::WORK_SMALL
+            );
             // Never initialised: every call refuses it.
             assert_eq!(unsafe { sbx_psk_rep_enabled_in(p) }, 0);
             assert_eq!(unsafe { sbx_psk_rep_due_in_in(p, 0) }, -1);
-            assert_eq!(unsafe { sbx_psk_rep_set_station_in(p, c"N0CALL".as_ptr(), c"FN42".as_ptr(), core::ptr::null(), c"S".as_ptr()) }, SBX_PSK_REP_BAD_WORK);
-            assert_eq!(unsafe { sbx_psk_rep_add_in(p, 0, c"K1ABC".as_ptr(), core::ptr::null(), 14_074_000, 0, -10, T0) }, SBX_PSK_REP_BAD_WORK);
+            assert_eq!(
+                unsafe {
+                    sbx_psk_rep_set_station_in(
+                        p,
+                        c"N0CALL".as_ptr(),
+                        c"FN42".as_ptr(),
+                        core::ptr::null(),
+                        c"S".as_ptr(),
+                    )
+                },
+                SBX_PSK_REP_BAD_WORK
+            );
+            assert_eq!(
+                unsafe {
+                    sbx_psk_rep_add_in(
+                        p,
+                        0,
+                        c"K1ABC".as_ptr(),
+                        core::ptr::null(),
+                        14_074_000,
+                        0,
+                        -10,
+                        T0,
+                    )
+                },
+                SBX_PSK_REP_BAD_WORK
+            );
             let mut out = [0u8; 1400];
-            assert_eq!(unsafe { sbx_psk_rep_poll_in(p, 0, T0, out.as_mut_ptr(), 1400) }, SBX_PSK_REP_BAD_WORK);
-            let mut st = SbxPskRepStats { queued: 9, accepted: 9, duplicates: 9, dropped_full: 9, dropped_old: 9, sent_records: 9, datagrams: 9 };
-            assert_eq!(unsafe { sbx_psk_rep_stats_in(p, &mut st) }, SBX_PSK_REP_BAD_WORK);
+            assert_eq!(
+                unsafe { sbx_psk_rep_poll_in(p, 0, T0, out.as_mut_ptr(), 1400) },
+                SBX_PSK_REP_BAD_WORK
+            );
+            let mut st = SbxPskRepStats {
+                queued: 9,
+                accepted: 9,
+                duplicates: 9,
+                dropped_full: 9,
+                dropped_old: 9,
+                sent_records: 9,
+                datagrams: 9,
+            };
+            assert_eq!(
+                unsafe { sbx_psk_rep_stats_in(p, &mut st) },
+                SBX_PSK_REP_BAD_WORK
+            );
             assert_eq!(st.queued, 9);
             unsafe { sbx_psk_rep_enable_in(p, 1, 0) };
             assert_eq!(unsafe { sbx_psk_rep_enabled_in(p) }, 0);
             // The size asked, at any alignment, works; done refuses it again.
-            assert_eq!(unsafe { sbx_psk_rep_work_init(p, need as u32, 8, 16, 1) }, 0);
-            assert_eq!(unsafe { sbx_psk_rep_set_station_in(p, c"N0CALL".as_ptr(), c"FN42".as_ptr(), core::ptr::null(), c"S".as_ptr()) }, 0);
+            assert_eq!(
+                unsafe { sbx_psk_rep_work_init(p, need as u32, 8, 16, 1) },
+                0
+            );
+            assert_eq!(
+                unsafe {
+                    sbx_psk_rep_set_station_in(
+                        p,
+                        c"N0CALL".as_ptr(),
+                        c"FN42".as_ptr(),
+                        core::ptr::null(),
+                        c"S".as_ptr(),
+                    )
+                },
+                0
+            );
             unsafe { sbx_psk_rep_enable_in(p, 1, 0) };
             assert_eq!(unsafe { sbx_psk_rep_enabled_in(p) }, 1);
             for k in 0..8u32 {
                 let call = std::ffi::CString::new(format!("K{k}ABC")).unwrap();
-                assert_eq!(unsafe { sbx_psk_rep_add_in(p, 0, call.as_ptr(), core::ptr::null(), 14_074_000, 0, -10, T0) }, 0);
+                assert_eq!(
+                    unsafe {
+                        sbx_psk_rep_add_in(
+                            p,
+                            0,
+                            call.as_ptr(),
+                            core::ptr::null(),
+                            14_074_000,
+                            0,
+                            -10,
+                            T0,
+                        )
+                    },
+                    0
+                );
             }
-            assert_eq!(unsafe { sbx_psk_rep_add_in(p, 0, c"K9ABC".as_ptr(), core::ptr::null(), 14_074_000, 0, -10, T0) }, -8);
+            assert_eq!(
+                unsafe {
+                    sbx_psk_rep_add_in(
+                        p,
+                        0,
+                        c"K9ABC".as_ptr(),
+                        core::ptr::null(),
+                        14_074_000,
+                        0,
+                        -10,
+                        T0,
+                    )
+                },
+                -8
+            );
             assert_eq!(unsafe { sbx_psk_rep_stats_in(p, &mut st) }, 0);
             assert_eq!((st.queued, st.dropped_full), (8, 1));
             unsafe { sbx_psk_rep_work_done(p) };
             assert_eq!(unsafe { sbx_psk_rep_enabled_in(p) }, 0);
         }
-        assert_eq!(unsafe { sbx_psk_rep_work_init(core::ptr::null_mut(), 100_000, 8, 16, 1) }, work::WORK_NULL);
+        assert_eq!(
+            unsafe { sbx_psk_rep_work_init(core::ptr::null_mut(), 100_000, 8, 16, 1) },
+            work::WORK_NULL
+        );
         assert_eq!(unsafe { sbx_psk_rep_enabled_in(core::ptr::null_mut()) }, 0);
         unsafe { sbx_psk_rep_work_done(core::ptr::null_mut()) };
     }
 
     #[test]
     fn the_arrays_stay_inside_the_memory_given() {
-        for (q, s) in [(1, 1), (7, 3), (32, 96), (QUEUE as c_int, SBX_PSK_REP_SEEN_MAX)] {
+        for (q, s) in [
+            (1, 1),
+            (7, 3),
+            (32, 96),
+            (QUEUE as c_int, SBX_PSK_REP_SEEN_MAX),
+        ] {
             let need = sbx_psk_rep_work_size(q, s) as usize;
             let mut m = vec![0u8; need + 16];
             for off in 0..8 {

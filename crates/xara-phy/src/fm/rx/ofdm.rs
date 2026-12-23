@@ -5,13 +5,13 @@ use super::{NF, SYMLEN, to48};
 use crate::demap::soft_bits;
 use crate::dsp::{CHI_MIN, Hold, Track, Window, argmax, par_map, peak_mid, thin, unit};
 use crate::eq;
+use crate::fft::{Fft, FftPlanner};
 use crate::fm::code::{Codec, Phasors};
 use crate::fm::constellation::constellation;
 use crate::fm::level::{Level, PILOT_PERIOD, Record, qam_pilot};
 use crate::fm::tx::symbol_map;
-use num_complex::{Complex32, Complex64};
-use crate::fft::{Fft, FftPlanner};
 use crate::sync::LazyLock;
+use num_complex::{Complex32, Complex64};
 
 pub const HOP: i64 = 4;
 pub const SYM: i64 = SYMLEN / HOP;
@@ -63,7 +63,10 @@ impl Stft {
     /// later in a run (never one of the free levels, see the receiver).
     pub fn keep_bins(&mut self, bins: impl IntoIterator<Item = usize>) {
         let mut kept = self.kept.clone();
-        kept.extend(bins.into_iter().filter(|&b| b < NF && self.slot[b] == NOT_KEPT));
+        kept.extend(
+            bins.into_iter()
+                .filter(|&b| b < NF && self.slot[b] == NOT_KEPT),
+        );
         kept.sort_unstable();
         kept.dedup();
         if kept.len() == self.kept.len() {
@@ -77,7 +80,9 @@ impl Stft {
         self.diff.update_each(|row| {
             let mut wide = vec![Complex32::default(); n];
             for (b, &o) in old.iter().enumerate() {
-                if let (Some(&v), Some(w)) = (row.get(usize::from(o)), wide.get_mut(usize::from(slot[b]))) {
+                if let (Some(&v), Some(w)) =
+                    (row.get(usize::from(o)), wide.get_mut(usize::from(slot[b])))
+                {
                     *w = v;
                 }
             }
@@ -89,7 +94,11 @@ impl Stft {
     /// The differential spectrum at row `j`, bin `bin` (0 if not kept).
     pub(crate) fn diff_at(&self, j: i64, bin: usize) -> Complex32 {
         let s = self.slot.get(bin).copied().unwrap_or(NOT_KEPT);
-        self.diff.at(j).get(usize::from(s)).copied().unwrap_or_default()
+        self.diff
+            .at(j)
+            .get(usize::from(s))
+            .copied()
+            .unwrap_or_default()
     }
 
     pub(crate) fn diff_base(&self) -> i64 {
@@ -105,13 +114,19 @@ impl Stft {
         let j0 = self.stft_next.max((buf.base + HOP - 1).div_euclid(HOP));
         for j in j0..=j_hi {
             let seg = self.win.at(buf, j * HOP, NF);
-            let row: Vec<Complex32> = seg.iter().map(|z| Complex32::new(z.re as f32, z.im as f32)).collect();
-            let g: Vec<Complex32> = if j - SYM >= self.spectra.base && j - SYM < self.spectra.end() {
+            let row: Vec<Complex32> = seg
+                .iter()
+                .map(|z| Complex32::new(z.re as f32, z.im as f32))
+                .collect();
+            let g: Vec<Complex32> = if j - SYM >= self.spectra.base && j - SYM < self.spectra.end()
+            {
                 let prev = self.spectra.at(j - SYM);
                 self.kept
                     .iter()
                     .map(|&b| {
-                        let (Some(&a), Some(&c)) = (row.get(b), prev.get(b)) else { return Complex32::default() };
+                        let (Some(&a), Some(&c)) = (row.get(b), prev.get(b)) else {
+                            return Complex32::default();
+                        };
                         let p = a * c.conj();
                         p / (p.norm() + 1e-30)
                     })
@@ -179,16 +194,28 @@ impl OfdmEngine {
     pub fn new(l: Level, other: &[u16], phasors: &Phasors) -> Self {
         let map = symbol_map(&l, other);
         let bins: Vec<usize> = l.bins().collect();
-        let p: Vec<Vec<Complex64>> = (0..l.nsym()).map(|r| bins.iter().map(|&b| phasors.at(b, r)).collect()).collect();
+        let p: Vec<Vec<Complex64>> = (0..l.nsym())
+            .map(|r| bins.iter().map(|&b| phasors.at(b, r)).collect())
+            .collect();
         let q32 = |z: Complex64| Complex32::new(z.re as f32, z.im as f32);
         let (mut markers, mut data) = (Vec::new(), Vec::new());
         for (c, &bin) in bins.iter().enumerate() {
             for r in 1..l.nsym() {
                 let q = p[r][c] * p[r - 1][c].conj();
                 if map[c][r] {
-                    markers.push(Cell { row: r, carrier: c, bin, reference: q32(q) });
+                    markers.push(Cell {
+                        row: r,
+                        carrier: c,
+                        bin,
+                        reference: q32(q),
+                    });
                 } else if !l.is_qam() {
-                    data.push(Cell { row: r, carrier: c, bin, reference: q32(q.powi(4)) });
+                    data.push(Cell {
+                        row: r,
+                        carrier: c,
+                        bin,
+                        reference: q32(q.powi(4)),
+                    });
                 }
             }
         }
@@ -220,14 +247,21 @@ impl OfdmEngine {
             b += st.diff_at(j + SYM * d.row as i64, d.bin).powi(4) * d.reference;
         }
         let marker_chi = f64::from(a.norm_sqr()) / self.markers.len() as f64;
-        let data_chi = if self.data.is_empty() { 0.0 } else { f64::from(b.norm_sqr()) / self.data.len() as f64 };
+        let data_chi = if self.data.is_empty() {
+            0.0
+        } else {
+            f64::from(b.norm_sqr()) / self.data.len() as f64
+        };
         (marker_chi, data_chi)
     }
 
     pub fn step(&mut self, st: &Stft) -> Vec<Detection> {
         let need = SYM * (self.l.nsym() as i64 - 1);
         let hi = st.diff_end() - 1 - need - 2 * REFINE;
-        let lo = self.search_next.unwrap_or(st.diff_base()).max(st.diff_base());
+        let lo = self
+            .search_next
+            .unwrap_or(st.diff_base())
+            .max(st.diff_base());
         let mut out = Vec::new();
         if hi < lo {
             return out;
@@ -242,7 +276,11 @@ impl OfdmEngine {
             let chi = marker_chi + data_chi;
             let candidate = (marker_chi >= marker_min && chi >= CHI_MIN).then_some((chi, ()));
             if let Some((j, metric, ())) = self.hold.offer(j, candidate) {
-                out.push(Detection { record: self.record, t: j * HOP, metric });
+                out.push(Detection {
+                    record: self.record,
+                    t: j * HOP,
+                    metric,
+                });
             }
         }
         self.search_next = Some(hi + 1);
@@ -259,14 +297,20 @@ impl OfdmEngine {
             .map(|(r, ch)| {
                 w.copy_from_slice(&ch[..NF]);
                 self.fft.process_with_scratch(&mut w, &mut scratch);
-                fb.iter().zip(&self.phasors[r]).map(|(&b, &p)| w[b] * p).collect()
+                fb.iter()
+                    .zip(&self.phasors[r])
+                    .map(|(&b, &p)| w[b] * p)
+                    .collect()
             })
             .collect()
     }
 
     fn coherence(&self, c: &[Vec<Complex64>]) -> (f64, Complex64) {
-        let s: Complex64 =
-            self.markers.iter().map(|m| unit(c[m.row - 1][m.carrier].conj() * c[m.row][m.carrier])).sum();
+        let s: Complex64 = self
+            .markers
+            .iter()
+            .map(|m| unit(c[m.row - 1][m.carrier].conj() * c[m.row][m.carrier]))
+            .sum();
         (s.norm() / self.markers.len() as f64, s)
     }
 
@@ -295,7 +339,13 @@ impl OfdmEngine {
             .max_by(f64::total_cmp)
     }
 
-    pub fn decode(&self, buf: &Track<Complex64>, codec: &Codec, t0: i64, index: usize) -> Option<FrameRx> {
+    pub fn decode(
+        &self,
+        buf: &Track<Complex64>,
+        codec: &Codec,
+        t0: i64,
+        index: usize,
+    ) -> Option<FrameRx> {
         if t0 + self.span + REFINE > buf.end() || t0 - REFINE < buf.base {
             return None;
         }
@@ -310,7 +360,11 @@ impl OfdmEngine {
         let i = peak_mid(&vals, argmax(&vals), 0.02);
         let t = t0 - REFINE + i as i64;
         let (c, coh, s) = &cand[i];
-        let (llr, esn0) = if self.l.is_qam() { self.qam_llr(c) } else { self.dpsk_llr(c, *s) };
+        let (llr, esn0) = if self.l.is_qam() {
+            self.qam_llr(c)
+        } else {
+            self.dpsk_llr(c, *s)
+        };
         let out = codec.decode(self.record, &llr);
         let esn0_db = 10.0 * esn0.max(1e-6).flog10();
         let nc = self.l.nc() as f64;
@@ -333,11 +387,18 @@ impl OfdmEngine {
         let nc = self.l.nc();
         let rot = unit(s.conj());
         let mut d = eq::diff(c, c.len(), nc, rot);
-        let nvar = eq::dpsk_nvar(&mut d, 1e-30, self.markers.iter().map(|m| (m.row - 1, m.carrier)));
+        let nvar = eq::dpsk_nvar(
+            &mut d,
+            1e-30,
+            self.markers.iter().map(|m| (m.row - 1, m.carrier)),
+        );
         let cst = constellation(2);
         let mut llr = Vec::with_capacity(self.l.n());
         for (b, marks) in self.map.iter().enumerate().take(nc) {
-            let obs: Vec<Complex64> = (1..c.len()).filter(|&r| !marks[r]).map(|r| d[r - 1][b]).collect();
+            let obs: Vec<Complex64> = (1..c.len())
+                .filter(|&r| !marks[r])
+                .map(|r| d[r - 1][b])
+                .collect();
             soft_bits(&obs, cst, nvar, &mut llr);
         }
         (llr, 2.0 / nvar)
@@ -410,7 +471,10 @@ mod kept_bins_tests {
                 part.keep_bins([11, 13, 100]);
             }
             part.update(&buf);
-            assert_eq!((part.diff_base(), part.diff_end()), (full.diff_base(), full.diff_end()));
+            assert_eq!(
+                (part.diff_base(), part.diff_end()),
+                (full.diff_base(), full.diff_end())
+            );
             for j in part.diff_base()..part.diff_end() {
                 for &b in &few {
                     assert_eq!(part.diff_at(j, b), full.diff_at(j, b));
@@ -418,7 +482,11 @@ mod kept_bins_tests {
                 assert_eq!(part.diff_at(j, 9), Complex32::default());
                 if let Some(w) = widened_at {
                     for b in [11, 13, 100] {
-                        let want = if j >= w { full.diff_at(j, b) } else { Complex32::default() };
+                        let want = if j >= w {
+                            full.diff_at(j, b)
+                        } else {
+                            Complex32::default()
+                        };
                         assert_eq!(part.diff_at(j, b), want);
                     }
                 }

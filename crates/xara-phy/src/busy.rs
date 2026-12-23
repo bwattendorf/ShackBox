@@ -1,11 +1,11 @@
+use crate::fft::{Fft, FftPlanner};
 use crate::fx::F64Ext;
-use crate::prelude::*;
 use crate::hf::level::{Bandwidth, Record, Waveform};
 use crate::hf::rx::frontend::FrontEnd;
-use num_complex::Complex64;
-use crate::fft::{Fft, FftPlanner};
+use crate::prelude::*;
 use alloc::collections::VecDeque;
 use alloc::sync::Arc;
+use num_complex::Complex64;
 
 pub const HANG: u32 = 34;
 pub const TONE_PEAK_RATIO: f64 = 270.0;
@@ -80,7 +80,11 @@ pub fn signatures(bw: Bandwidth) -> Vec<Signature> {
         .filter_map(|record| match bw.level(record).waveform {
             Waveform::Psk { carriers_hz, .. } if carriers_hz.len() >= 2 => {
                 let (carriers, gaps) = signature(carriers_hz);
-                Some(Signature { record, carriers, gaps })
+                Some(Signature {
+                    record,
+                    carriers,
+                    gaps,
+                })
             }
             _ => None,
         })
@@ -98,13 +102,28 @@ pub fn detect_signature(power: &[f64], sig: &Signature, threshold: f64) -> bool 
     let at = |b: usize, sh: i64| power[(b as i64 + sh) as usize];
     let (mut best, mut shift) = (0.0, 0);
     for sh in -1..=1 {
-        let tot: f64 = sig.carriers.iter().filter(|&&c| c > 0).map(|&c| at(c, sh)).sum();
+        let tot: f64 = sig
+            .carriers
+            .iter()
+            .filter(|&&c| c > 0)
+            .map(|&c| at(c, sh))
+            .sum();
         if best <= tot {
             (best, shift) = (tot, sh);
         }
     }
-    let max_gap = sig.gaps.iter().filter(|&&g| g > 0).map(|&g| at(g, shift)).fold(0.0, f64::max);
-    let min_carrier = sig.carriers.iter().filter(|&&c| c > 0).map(|&c| at(c, shift)).fold(f64::INFINITY, f64::min);
+    let max_gap = sig
+        .gaps
+        .iter()
+        .filter(|&&g| g > 0)
+        .map(|&g| at(g, shift))
+        .fold(0.0, f64::max);
+    let min_carrier = sig
+        .carriers
+        .iter()
+        .filter(|&&c| c > 0)
+        .map(|&c| at(c, shift))
+        .fold(f64::INFINITY, f64::min);
     max_gap > 0.0 && min_carrier / max_gap > threshold
 }
 

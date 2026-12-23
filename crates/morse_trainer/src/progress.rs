@@ -123,7 +123,11 @@ impl Progress {
     /// by `boost_level + 1`.
     pub fn weight(&self, i: usize, boost: u64, boost_level: u8) -> u32 {
         let (t, _) = self.stats(i);
-        let base = if t == 0 { 4 } else { 1 + self.error_permille(i) * 16 / 1000 };
+        let base = if t == 0 {
+            4
+        } else {
+            1 + self.error_permille(i) * 16 / 1000
+        };
         if boost >> i & 1 == 1 {
             base * (boost_level as u32 + 1)
         } else {

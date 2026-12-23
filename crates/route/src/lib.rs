@@ -119,16 +119,21 @@ pub fn nearest_approach(route: &[Point], lat_e7: i32, lon_e7: i32) -> Option<App
         if !d_km.is_finite() {
             return None;
         }
-        return Some(Approach { dist_m: m_u32(km_to_m(d_km)), along_m: 0 });
+        return Some(Approach {
+            dist_m: m_u32(km_to_m(d_km)),
+            along_m: 0,
+        });
     }
     let mut best_dist_m: Option<u64> = None;
     let mut best_along_m = 0u64;
     let mut cum_m = 0u64;
     for w in route.windows(2) {
         let (a, b) = (w[0], w[1]);
-        let (d_ab_km, brg_ab) = aprs::stations::distance_bearing(a.lat(), a.lon(), b.lat(), b.lon());
+        let (d_ab_km, brg_ab) =
+            aprs::stations::distance_bearing(a.lat(), a.lon(), b.lat(), b.lon());
         let seg_m = km_to_m(d_ab_km);
-        let (d_ap_km, brg_ap) = aprs::stations::distance_bearing(a.lat(), a.lon(), p.lat(), p.lon());
+        let (d_ap_km, brg_ap) =
+            aprs::stations::distance_bearing(a.lat(), a.lon(), p.lat(), p.lon());
         if d_ap_km.is_finite() && brg_ap.is_finite() && brg_ab.is_finite() {
             let (dist_km, along_in_m) = if d_ab_km < 1e-6 {
                 // A and B are the same point: distance to A.
@@ -144,11 +149,21 @@ pub fn nearest_approach(route: &[Point], lat_e7: i32, lon_e7: i32) -> Option<App
         }
         cum_m = cum_m.saturating_add(seg_m);
     }
-    best_dist_m.map(|d| Approach { dist_m: m_u32(d), along_m: best_along_m })
+    best_dist_m.map(|d| Approach {
+        dist_m: m_u32(d),
+        along_m: best_along_m,
+    })
 }
 
 /// Cross-track solution for one leg. Returns (distance km, along-leg m).
-fn leg_approach(d_ap_km: f64, brg_ap: f64, brg_ab: f64, seg_m: u64, b: Point, p: Point) -> (f64, u64) {
+fn leg_approach(
+    d_ap_km: f64,
+    brg_ap: f64,
+    brg_ab: f64,
+    seg_m: u64,
+    b: Point,
+    p: Point,
+) -> (f64, u64) {
     let delta13 = d_ap_km / R_KM;
     let bdiff = (brg_ap - brg_ab).to_radians();
     // Cross-track angular distance; clamp the asin argument against rounding.
@@ -171,7 +186,11 @@ fn leg_approach(d_ap_km: f64, brg_ap: f64, brg_ab: f64, seg_m: u64, b: Point, p:
     if along_m >= seg_m {
         // Beyond B: distance to B, at the leg's end.
         let (d_bp_km, _) = aprs::stations::distance_bearing(b.lat(), b.lon(), p.lat(), p.lon());
-        let d = if d_bp_km.is_finite() { d_bp_km } else { d_ap_km };
+        let d = if d_bp_km.is_finite() {
+            d_bp_km
+        } else {
+            d_ap_km
+        };
         (d, seg_m)
     } else {
         (libm::fabs(dxt) * R_KM, along_m)
@@ -222,14 +241,25 @@ impl<'a> Collector<'a> {
     /// `max_m` 0 keeps every repeater (sorted by travel order); otherwise
     /// only those within `max_m` metres of the route. `None` for an empty
     /// route or a route with a point off the globe.
-    pub fn new(route: &'a [Point], max_m: u32, hits: &'a mut [Option<Hit>]) -> Option<Collector<'a>> {
+    pub fn new(
+        route: &'a [Point],
+        max_m: u32,
+        hits: &'a mut [Option<Hit>],
+    ) -> Option<Collector<'a>> {
         if route.is_empty() || route.iter().any(|p| !p.valid()) {
             return None;
         }
         for h in hits.iter_mut() {
             *h = None;
         }
-        Some(Collector { route, route_len_m: length_m(route), max_m, hits, reader: repeaters::Reader::new(), matched: 0 })
+        Some(Collector {
+            route,
+            route_len_m: length_m(route),
+            max_m,
+            hits,
+            reader: repeaters::Reader::new(),
+            matched: 0,
+        })
     }
 
     /// The whole route's length, metres.
@@ -253,7 +283,11 @@ impl<'a> Collector<'a> {
             return;
         }
         self.matched = self.matched.wrapping_add(1);
-        self.insert(Hit { rpt: r, dist_m: ap.dist_m, along_m: ap.along_m });
+        self.insert(Hit {
+            rpt: r,
+            dist_m: ap.dist_m,
+            along_m: ap.along_m,
+        });
     }
 
     fn insert(&mut self, hit: Hit) {
@@ -294,7 +328,9 @@ pub fn insert_hit(hits: &mut [Option<Hit>], hit: Hit) {
         }
     }
     // Insert in travel order, dropping the farthest-along when full.
-    let pos = hits.iter().position(|s| s.is_none_or(|x| hit.along_m < x.along_m));
+    let pos = hits
+        .iter()
+        .position(|s| s.is_none_or(|x| hit.along_m < x.along_m));
     let Some(pos) = pos else { return };
     let mut carry = Some(hit);
     for slot in hits.iter_mut().skip(pos) {
@@ -339,7 +375,11 @@ fn resort(hits: &mut [Option<Hit>]) {
 pub fn to_presets<const M: usize>(hits: &[&Hit], out: &mut presets::List<M>) -> usize {
     let mut added = 0;
     for h in hits {
-        let found = repeaters::Found { rpt: h.rpt, dist_m: h.dist_m, bearing: 0 };
+        let found = repeaters::Found {
+            rpt: h.rpt,
+            dist_m: h.dist_m,
+            bearing: 0,
+        };
         if let Some(p) = presets::rpt::from_found(&found) {
             if out.add(p).is_ok() {
                 added += 1;
@@ -363,15 +403,13 @@ pub fn waypoints(text: &[u8], out: &mut [Point]) -> (usize, usize) {
             continue;
         }
         match parse_latlon(line) {
-            Some(p) => {
-                match out.get_mut(written) {
-                    Some(slot) => {
-                        *slot = p;
-                        written += 1;
-                    }
-                    None => skipped += 1,
+            Some(p) => match out.get_mut(written) {
+                Some(slot) => {
+                    *slot = p;
+                    written += 1;
                 }
-            }
+                None => skipped += 1,
+            },
             None => skipped += 1,
         }
     }
@@ -383,7 +421,10 @@ pub fn parse_latlon(line: &[u8]) -> Option<Point> {
     let comma = line.iter().position(|c| *c == b',')?;
     let lat = decimal_e7(trim(line.get(..comma)?))?;
     let lon = decimal_e7(trim(line.get(comma + 1..)?))?;
-    let p = Point { lat_e7: lat, lon_e7: lon };
+    let p = Point {
+        lat_e7: lat,
+        lon_e7: lon,
+    };
     p.valid().then_some(p)
 }
 
@@ -393,7 +434,13 @@ pub(crate) fn decimal_e7(s: &[u8]) -> Option<i32> {
 }
 
 pub(crate) fn trim(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(s.len());
-    let b = s.iter().rposition(|c| !c.is_ascii_whitespace()).map_or(a, |i| i + 1);
+    let a = s
+        .iter()
+        .position(|c| !c.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let b = s
+        .iter()
+        .rposition(|c| !c.is_ascii_whitespace())
+        .map_or(a, |i| i + 1);
     s.get(a..b).unwrap_or(&[])
 }

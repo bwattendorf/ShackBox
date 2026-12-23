@@ -5,7 +5,11 @@ use xara_phy::hf::level::Bandwidth;
 use xara_testkit::json::Value;
 
 fn ints(v: &Value) -> Vec<i64> {
-    v.as_array().unwrap().iter().map(|x| x.as_i64().unwrap()).collect()
+    v.as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_i64().unwrap())
+        .collect()
 }
 
 #[test]
@@ -26,8 +30,16 @@ fn ack_and_ctrl_timing_matches_vara() {
             let a = &st["after"];
             let ctx = format!("{} step {steps} {}", s["name"], st["ev"]);
             assert_eq!(t.ctrl_delay, a["ctrl_delay"].as_i64().unwrap(), "{ctx}");
-            assert_eq!(t.ctrl_allowance(), a["ctrl_allowance"].as_i64().unwrap(), "{ctx}");
-            assert_eq!(t.base_allowance(), a["base_allowance"].as_i64().unwrap(), "{ctx}");
+            assert_eq!(
+                t.ctrl_allowance(),
+                a["ctrl_allowance"].as_i64().unwrap(),
+                "{ctx}"
+            );
+            assert_eq!(
+                t.base_allowance(),
+                a["base_allowance"].as_i64().unwrap(),
+                "{ctx}"
+            );
             assert_eq!(t.ack_delay, ints(&a["ack_delay"]), "{ctx}");
             assert_eq!(t.ack_windows, ints(&a["ack_windows"]), "{ctx}");
             assert_eq!(t.count, ints(&a["count"]), "{ctx}");
@@ -91,7 +103,9 @@ fn adaptive_margin_matches_vara() {
             let ctx = format!("{} event {i} {}", s["name"], e["ev"]);
             let close = |x: f64, k: &str| (x - f[k].as_f64().unwrap()).abs() < 2e-5;
             assert!(
-                close(a.margin, "A") && close(a.margin_decay, "decay") && close(a.margin_prev, "A_prev"),
+                close(a.margin, "A")
+                    && close(a.margin_decay, "decay")
+                    && close(a.margin_prev, "A_prev"),
                 "{ctx}: {a:?} vs {f}"
             );
             assert_eq!(i64::from(a.ok_run), f["n"].as_i64().unwrap(), "{ctx}");
@@ -102,8 +116,16 @@ fn adaptive_margin_matches_vara() {
             };
             assert_eq!(qam, f["qam"].as_i64().unwrap(), "{ctx}");
             assert_eq!(a.last.get() as i64, f["last"].as_i64().unwrap(), "{ctx}");
-            assert_eq!(i64::from(a.failed_climbs), f["climb"].as_i64().unwrap(), "{ctx}");
-            assert_eq!(a.last_good.get() as i64, f["good"].as_i64().unwrap(), "{ctx}");
+            assert_eq!(
+                i64::from(a.failed_climbs),
+                f["climb"].as_i64().unwrap(),
+                "{ctx}"
+            );
+            assert_eq!(
+                a.last_good.get() as i64,
+                f["good"].as_i64().unwrap(),
+                "{ctx}"
+            );
             n += 1;
         }
     }
@@ -121,7 +143,8 @@ fn turn_start_and_hint_minimum_match_vara() {
             answerer_hold: st["is_answerer"].as_bool().unwrap() && st["hold"].as_bool().unwrap(),
             chat: st["chat"].as_bool().unwrap(),
             queued: st["Q"].as_u64().unwrap() as usize,
-            since_header_ms: c["now_ms_since_header"].as_i64().unwrap() - st["t_header_ms"].as_i64().unwrap(),
+            since_header_ms: c["now_ms_since_header"].as_i64().unwrap()
+                - st["t_header_ms"].as_i64().unwrap(),
             kind: match st["kind"].as_u64().unwrap() {
                 0 => TurnKind::Partial,
                 1 => TurnKind::Prompt,
@@ -147,7 +170,12 @@ fn turn_start_and_hint_minimum_match_vara() {
             }
         };
         assert_eq!(got, want, "{}", c["case"]);
-        assert_eq!(held as u64, c["last_held_after"].as_u64().unwrap(), "{}", c["case"]);
+        assert_eq!(
+            held as u64,
+            c["last_held_after"].as_u64().unwrap(),
+            "{}",
+            c["case"]
+        );
     }
     for (b, tabs) in v["hint_table_minimum"].as_object().unwrap() {
         let bw = b.parse::<Bandwidth>().unwrap();
@@ -175,13 +203,22 @@ fn b2f_snoop_and_start_cap_match_vara() {
         let e = &c["expect"];
         let mut s = B2fSnoop::default();
         s.observe(&b);
-        assert_eq!((s.take_quit(), s.fs()), (e["fq_flag_set"] == true, e["fs_flag_set"] == true), "{}", c["name"]);
+        assert_eq!(
+            (s.take_quit(), s.fs()),
+            (e["fq_flag_set"] == true, e["fs_flag_set"] == true),
+            "{}",
+            c["name"]
+        );
     }
     for c in v["start_level_cap"].as_array().unwrap() {
         // Registered start caps are not ported: only VARA's free cap is checked.
         if c["registered"] == true {
             continue;
         }
-        assert_eq!(MAX_LEVEL.get() as u64, c["expect_hi"].as_u64().unwrap(), "{c}");
+        assert_eq!(
+            MAX_LEVEL.get() as u64,
+            c["expect_hi"].as_u64().unwrap(),
+            "{c}"
+        );
     }
 }

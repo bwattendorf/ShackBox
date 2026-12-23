@@ -8,7 +8,10 @@ impl Rng {
     fn gauss(&mut self) -> f32 {
         let mut s = 0.0;
         for _ in 0..12 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s += (self.0 >> 40) as f32 / (1u64 << 24) as f32;
         }
         s - 6.0
@@ -57,7 +60,10 @@ fn receive_passes(a: Vec<f32>, passes: Option<usize>) -> Vec<Spot> {
         .spawn(move || {
             let mut rx = Box::new(Receiver::new());
             rx.start();
-            let i: Vec<i16> = a.iter().map(|&x| x.clamp(-32000.0, 32000.0) as i16).collect();
+            let i: Vec<i16> = a
+                .iter()
+                .map(|&x| x.clamp(-32000.0, 32000.0) as i16)
+                .collect();
             for c in i.chunks(960) {
                 rx.push(c);
             }
@@ -78,7 +84,13 @@ fn slot(signals: &[(&str, f32, f32, f32)], snr_ref: f32, seed: u64) -> Vec<f32> 
     let amp = 3000.0;
     for (t, f, s, db) in signals {
         // weaker signals are scaled down relative to the reference one
-        add(&mut a, t, *f, *s, amp * libm::powf(10.0, (db - snr_ref) / 20.0));
+        add(
+            &mut a,
+            t,
+            *f,
+            *s,
+            amp * libm::powf(10.0, (db - snr_ref) / 20.0),
+        );
     }
     let sg = sigma_for(amp, snr_ref);
     let mut r = Rng(seed);
@@ -92,7 +104,10 @@ fn slot(signals: &[(&str, f32, f32, f32)], snr_ref: f32, seed: u64) -> Vec<f32> 
 fn a_clean_signal_decodes_with_its_frequency_and_timing() {
     let a = slot(&[("CQ W1BAW FN42", 1234.0, 0.5, 0.0)], 0.0, 1);
     let r = receive(a);
-    let s = r.iter().find(|s| s.text.as_str() == "CQ W1BAW FN42").expect("decoded");
+    let s = r
+        .iter()
+        .find(|s| s.text.as_str() == "CQ W1BAW FN42")
+        .expect("decoded");
     assert!((s.freq_hz - 1234.0).abs() < 3.5, "freq {}", s.freq_hz);
     assert!(s.dt_s.abs() < 0.1, "dt {}", s.dt_s);
 }
@@ -102,8 +117,15 @@ fn timing_offsets_in_both_directions_are_found() {
     for (start, want_dt) in [(0.0f32, -0.5f32), (1.3, 0.8), (2.4, 1.9)] {
         let a = slot(&[("W1BAW K1ABC -10", 900.0, start, -5.0)], -5.0, 2);
         let r = receive(a);
-        let s = r.iter().find(|s| s.text.as_str() == "W1BAW K1ABC -10").unwrap_or_else(|| panic!("start {start}"));
-        assert!((s.dt_s - want_dt).abs() < 0.1, "start {start} dt {}", s.dt_s);
+        let s = r
+            .iter()
+            .find(|s| s.text.as_str() == "W1BAW K1ABC -10")
+            .unwrap_or_else(|| panic!("start {start}"));
+        assert!(
+            (s.dt_s - want_dt).abs() < 0.1,
+            "start {start} dt {}",
+            s.dt_s
+        );
     }
 }
 
@@ -111,7 +133,10 @@ fn timing_offsets_in_both_directions_are_found() {
 fn weak_signals_decode_and_report_a_plausible_snr() {
     let a = slot(&[("CQ K1ABC FN42", 1500.0, 0.5, -16.0)], -16.0, 3);
     let r = receive(a);
-    let s = r.iter().find(|s| s.text.as_str() == "CQ K1ABC FN42").expect("decoded at -16 dB");
+    let s = r
+        .iter()
+        .find(|s| s.text.as_str() == "CQ K1ABC FN42")
+        .expect("decoded at -16 dB");
     assert!((s.snr_db + 16.0).abs() < 3.5, "snr {}", s.snr_db);
 }
 
@@ -126,7 +151,11 @@ fn several_signals_at_once_all_decode() {
     let a = slot(&sigs, -8.0, 4);
     let r = receive(a);
     for (t, ..) in sigs {
-        assert!(r.iter().any(|s| s.text.as_str() == t), "missing {t}: {:?}", r.iter().map(|s| s.text.as_str()).collect::<Vec<_>>());
+        assert!(
+            r.iter().any(|s| s.text.as_str() == t),
+            "missing {t}: {:?}",
+            r.iter().map(|s| s.text.as_str()).collect::<Vec<_>>()
+        );
     }
 }
 
@@ -138,19 +167,32 @@ fn receive_early_then_full(a: Vec<f32>, early_s: f32) -> (Vec<String>, Vec<Strin
         .spawn(move || {
             let mut rx = Box::new(Receiver::new());
             rx.start();
-            let i: Vec<i16> = a.iter().map(|&x| x.clamp(-32000.0, 32000.0) as i16).collect();
+            let i: Vec<i16> = a
+                .iter()
+                .map(|&x| x.clamp(-32000.0, 32000.0) as i16)
+                .collect();
             let split = (early_s * RATE) as usize;
             for c in i[..split].chunks(960) {
                 rx.push(c);
             }
             let mut out = [None; MAX_SPOTS];
             let n = rx.finish_early(&mut out);
-            let early: Vec<String> = out.iter().take(n).flatten().map(|s| s.text.as_str().to_string()).collect();
+            let early: Vec<String> = out
+                .iter()
+                .take(n)
+                .flatten()
+                .map(|s| s.text.as_str().to_string())
+                .collect();
             for c in i[split..].chunks(960) {
                 rx.push(c);
             }
             let n = rx.finish(&mut out);
-            let full: Vec<String> = out.iter().take(n).flatten().map(|s| s.text.as_str().to_string()).collect();
+            let full: Vec<String> = out
+                .iter()
+                .take(n)
+                .flatten()
+                .map(|s| s.text.as_str().to_string())
+                .collect();
             (early, full)
         })
         .unwrap()
@@ -171,17 +213,29 @@ fn an_early_pass_part_way_through_the_slot_decodes_and_does_not_weaken_the_full_
     let (early, with_early) = receive_early_then_full(a.clone(), 11.8);
     // The early look (11.8 s in, ~8 symbols short) gets at least the
     // strongest signal, well before the slot ends.
-    assert!(early.contains(&"CQ W1BAW FN42".to_string()), "early got {early:?}");
+    assert!(
+        early.contains(&"CQ W1BAW FN42".to_string()),
+        "early got {early:?}"
+    );
     // The full decode after an early call finds everything, as it would with
     // no early call: the early pass must not take anything out of the audio.
-    let full_only: Vec<String> = receive(a).iter().map(|s| s.text.as_str().to_string()).collect();
+    let full_only: Vec<String> = receive(a)
+        .iter()
+        .map(|s| s.text.as_str().to_string())
+        .collect();
     let mut a1 = with_early.clone();
     let mut a2 = full_only.clone();
     a1.sort();
     a2.sort();
-    assert_eq!(a1, a2, "full decode changed by the early pass: with {with_early:?} vs without {full_only:?}");
+    assert_eq!(
+        a1, a2,
+        "full decode changed by the early pass: with {with_early:?} vs without {full_only:?}"
+    );
     for (t, ..) in sigs {
-        assert!(with_early.contains(&t.to_string()), "full decode missing {t}: {with_early:?}");
+        assert!(
+            with_early.contains(&t.to_string()),
+            "full decode missing {t}: {with_early:?}"
+        );
     }
 }
 
@@ -195,7 +249,11 @@ fn early_decode_rate() {
         let (mut early_hits, mut full_hits) = (0, 0);
         for seed in 0..10u64 {
             let text = "CQ W1BAW FN42";
-            let a = slot(&[(text, 700.0 + seed as f32 * 90.0, 0.5, snr)], snr, 500 + seed);
+            let a = slot(
+                &[(text, 700.0 + seed as f32 * 90.0, 0.5, snr)],
+                snr,
+                500 + seed,
+            );
             let (early, full) = receive_early_then_full(a, 11.8);
             early_hits += early.iter().any(|t| t == text) as i32;
             full_hits += full.iter().any(|t| t == text) as i32;
@@ -224,7 +282,13 @@ fn a_weak_signal_beside_a_stronger_one_decodes_once_the_strong_one_is_taken_out(
     for seed in 0..4 {
         let mut a = vec![0.0f32; 15 * 12_000];
         add(&mut a, "CQ W1BAW FN42", 1000.0, 0.5, 6000.0);
-        add(&mut a, "K1ABC N2XYZ -11", 1025.0, 0.7, 6000.0 * libm::powf(10.0, -15.0 / 20.0));
+        add(
+            &mut a,
+            "K1ABC N2XYZ -11",
+            1025.0,
+            0.7,
+            6000.0 * libm::powf(10.0, -15.0 / 20.0),
+        );
         let mut r = Rng(77 + seed);
         for x in a.iter_mut() {
             *x += 40.0 * r.gauss();
@@ -247,19 +311,33 @@ fn the_quick_look_finds_what_a_clean_slot_holds_and_the_full_decode_finds_more()
     ];
     let quick = receive_passes(slot(&sigs, -8.0, 4), Some(1));
     for (t, ..) in sigs {
-        assert!(quick.iter().any(|s| s.text.as_str() == t), "quick look missed {t}");
+        assert!(
+            quick.iter().any(|s| s.text.as_str() == t),
+            "quick look missed {t}"
+        );
     }
     // A weak signal under a strong one's tones: only after the strong one is
     // taken out does it come, so the full decode finds one more.
     let mut a = vec![0.0f32; 15 * 12_000];
     add(&mut a, "CQ W1BAW FN42", 1000.0, 0.5, 6000.0);
-    add(&mut a, "K1ABC N2XYZ -11", 1025.0, 0.7, 6000.0 * libm::powf(10.0, -15.0 / 20.0));
+    add(
+        &mut a,
+        "K1ABC N2XYZ -11",
+        1025.0,
+        0.7,
+        6000.0 * libm::powf(10.0, -15.0 / 20.0),
+    );
     let mut r = Rng(77);
     for x in a.iter_mut() {
         *x += 40.0 * r.gauss();
     }
     let (quick, full) = (receive_passes(a.clone(), Some(1)), receive(a));
-    assert!(full.len() > quick.len(), "quick {} full {}", quick.len(), full.len());
+    assert!(
+        full.len() > quick.len(),
+        "quick {} full {}",
+        quick.len(),
+        full.len()
+    );
     // Everything the quick look found, the full decode finds too.
     for q in &quick {
         assert!(full.iter().any(|f| f.text == q.text));

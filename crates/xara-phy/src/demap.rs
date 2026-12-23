@@ -1,6 +1,6 @@
 use crate::prelude::*;
-use num_complex::Complex64;
 use crate::sync::Mutex;
+use num_complex::Complex64;
 
 const CAND: usize = 4;
 
@@ -17,12 +17,22 @@ impl Demapper {
         for h in 0..cst.len() {
             for b in 0..bps {
                 let sh = bps - 1 - b;
-                let mut c: Vec<usize> = (0..cst.len()).filter(|&j| ((j ^ h) >> sh) & 1 == 1).collect();
-                c.sort_by(|&x, &y| (cst[x] - cst[h]).norm_sqr().total_cmp(&(cst[y] - cst[h]).norm_sqr()));
+                let mut c: Vec<usize> = (0..cst.len())
+                    .filter(|&j| ((j ^ h) >> sh) & 1 == 1)
+                    .collect();
+                c.sort_by(|&x, &y| {
+                    (cst[x] - cst[h])
+                        .norm_sqr()
+                        .total_cmp(&(cst[y] - cst[h]).norm_sqr())
+                });
                 cand.push(core::array::from_fn(|i| c[i.min(c.len() - 1)] as u8));
             }
         }
-        Self { cst: cst.to_vec(), bps, cand }
+        Self {
+            cst: cst.to_vec(),
+            bps,
+            cand,
+        }
     }
 
     pub fn nearest(&self, z: Complex64) -> (usize, f64) {
@@ -42,7 +52,10 @@ impl Demapper {
             let (h, dh) = self.nearest(zi);
             let s = w.map_or(1.0, |w| w[i]) / nvar;
             for (b, cand) in self.cand[h * bps..(h + 1) * bps].iter().enumerate() {
-                let dalt = cand.iter().map(|&j| (zi - self.cst[j as usize]).norm_sqr()).fold(f64::INFINITY, f64::min);
+                let dalt = cand
+                    .iter()
+                    .map(|&j| (zi - self.cst[j as usize]).norm_sqr())
+                    .fold(f64::INFINITY, f64::min);
                 let v = (dalt - dh) * s;
                 out.push(if (h >> (bps - 1 - b)) & 1 == 0 { v } else { -v });
             }

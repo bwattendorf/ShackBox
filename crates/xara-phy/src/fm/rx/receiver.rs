@@ -1,4 +1,3 @@
-use crate::prelude::*;
 use super::ctrl::{CtrlDetection, CtrlDetector};
 use super::frontend::FrontEnd;
 use super::ofdm::{CP_MID, Detection, FrameRx, HOP, MIN_COHERENCE, OfdmEngine, Stft};
@@ -7,9 +6,10 @@ use crate::dsp::Track;
 use crate::fm::code::{Codec, phasors, record_key, tables};
 use crate::fm::ctrl::{Codebook, Side};
 use crate::fm::level::{FmBandwidth, MAX_SPF, Record};
+use crate::prelude::*;
 use crate::receiver::{Assemble, Assembly, Muted, Pending, continues};
-use num_complex::Complex64;
 use alloc::collections::BTreeMap;
+use num_complex::Complex64;
 
 pub use crate::receiver::DecodeStats;
 
@@ -107,9 +107,17 @@ impl Receiver {
     fn engine(&mut self, record: Record) -> OfdmEngine {
         let l = self.bw.level(record);
         self.stft.keep_bins(l.bins());
-        let mut e = OfdmEngine::new(l, &tables(self.bw)[record.index()].other, &phasors(record_key(record, self.key)));
+        let mut e = OfdmEngine::new(
+            l,
+            &tables(self.bw)[record.index()].other,
+            &phasors(record_key(record, self.key)),
+        );
         let span_hops = e.span / HOP;
-        e.start_at(self.stft.diff_base().max(self.stft.diff_end() - span_hops - (FS6 as i64) / HOP));
+        e.start_at(
+            self.stft
+                .diff_base()
+                .max(self.stft.diff_end() - span_hops - (FS6 as i64) / HOP),
+        );
         e
     }
 
@@ -188,11 +196,19 @@ impl Receiver {
         let mut ev = Vec::new();
         for (side, c) in Side::BOTH.into_iter().zip(&mut self.ctrl) {
             if let Some(c) = c {
-                ev.extend(c.step(&self.buf).into_iter().map(|det| Event::Ctrl(CtrlEvent { det, side })));
+                ev.extend(
+                    c.step(&self.buf)
+                        .into_iter()
+                        .map(|det| Event::Ctrl(CtrlEvent { det, side })),
+                );
             }
         }
         self.stft.update(&self.buf);
-        let mut dets: Vec<Detection> = self.engines.values_mut().flat_map(|e| e.step(&self.stft)).collect();
+        let mut dets: Vec<Detection> = self
+            .engines
+            .values_mut()
+            .flat_map(|e| e.step(&self.stft))
+            .collect();
         dets.sort_by(|a, b| a.t.cmp(&b.t).then(b.metric.total_cmp(&a.metric)));
         for d in dets {
             ev.extend(self.on_det(d.record, d.t, ()));
@@ -206,15 +222,24 @@ impl Receiver {
     }
 
     pub fn noise_floor(&self) -> f64 {
-        self.muted.quiet_blocks(&self.buf, FS6, NOISE_BLOCK).map_or(0.0, |p| p[p.len() / 100])
+        self.muted
+            .quiet_blocks(&self.buf, FS6, NOISE_BLOCK)
+            .map_or(0.0, |p| p[p.len() / 100])
     }
 
     fn continues(&self, end: i64) -> bool {
-        continues(&self.buf, (end + CP, end + CONTINUE_AT), (end - 2 * SYMLEN, end - CP), self.noise_floor())
+        continues(
+            &self.buf,
+            (end + CP, end + CONTINUE_AT),
+            (end - 2 * SYMLEN, end - CP),
+            self.noise_floor(),
+        )
     }
 
     fn pending(&mut self) -> Vec<Event> {
-        let Some(mut cur) = self.asm.cur.take() else { return Vec::new() };
+        let Some(mut cur) = self.asm.cur.take() else {
+            return Vec::new();
+        };
         if !self.engines.contains_key(&cur.record) {
             return self.finish(cur);
         }
@@ -248,7 +273,9 @@ impl Receiver {
             return Vec::new();
         }
         match self.decode(record, t2, 1, ()) {
-            Some(r) if !guessed || r.ok || r.coherence >= MIN_COHERENCE => self.close(r, false, Vec::new()),
+            Some(r) if !guessed || r.ok || r.coherence >= MIN_COHERENCE => {
+                self.close(r, false, Vec::new())
+            }
             _ => self.finalize(),
         }
     }

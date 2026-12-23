@@ -262,7 +262,11 @@ impl Parser<'_> {
     }
 
     fn ws(&mut self) {
-        while self.b.get(self.i).is_some_and(|c| matches!(c, b' ' | b'\t' | b'\n' | b'\r')) {
+        while self
+            .b
+            .get(self.i)
+            .is_some_and(|c| matches!(c, b' ' | b'\t' | b'\n' | b'\r'))
+        {
             self.i += 1;
         }
     }
@@ -349,7 +353,10 @@ impl Parser<'_> {
     }
 
     fn hex4(&mut self) -> Result<u32, Error> {
-        let h = self.b.get(self.i..self.i + 4).ok_or_else(|| self.err("short \\u escape"))?;
+        let h = self
+            .b
+            .get(self.i..self.i + 4)
+            .ok_or_else(|| self.err("short \\u escape"))?;
         let s = std::str::from_utf8(h).map_err(|_| self.err("bad \\u escape"))?;
         let n = u32::from_str_radix(s, 16).map_err(|_| self.err("bad \\u escape"))?;
         self.i += 4;
@@ -433,7 +440,8 @@ impl Parser<'_> {
                 return Err(self.err("bad exponent"));
             }
         }
-        let text = std::str::from_utf8(&self.b[start..self.i]).map_err(|_| self.err("bad number"))?;
+        let text =
+            std::str::from_utf8(&self.b[start..self.i]).map_err(|_| self.err("bad number"))?;
         let n = match (float, neg) {
             (false, false) => text.parse().map(Number::PosInt).ok(),
             (false, true) => text.parse().map(Number::NegInt).ok(),
@@ -466,12 +474,26 @@ mod tests {
         assert_eq!(v["b"], "x\"é😀");
         assert!(v["c"].is_null() && v["missing"].is_null() && v["a"][9].is_null());
         assert_eq!(v.get("c"), Some(&Value::Null));
-        assert_eq!(v.to_string(), r#"{"a":[1,-2,3.5,1000.0,1.8446744073709552e19],"b":"x\"é😀","c":null}"#);
+        assert_eq!(
+            v.to_string(),
+            r#"{"a":[1,-2,3.5,1000.0,1.8446744073709552e19],"b":"x\"é😀","c":null}"#
+        );
         assert_eq!(from_str(&v.to_string()).unwrap(), v);
         assert_eq!(from_str("0.1").unwrap(), 0.1);
         assert_eq!(from_str("0.30000000000000004").unwrap(), 0.1 + 0.2);
         assert_eq!(from_str("9007199254740993.0").unwrap(), 9007199254740992.0);
-        for bad in ["", "[1,]", "{\"a\" 1}", "01", "1.", "-", "\"a", "tru", "[1] x", "\"\\ud800\""] {
+        for bad in [
+            "",
+            "[1,]",
+            "{\"a\" 1}",
+            "01",
+            "1.",
+            "-",
+            "\"a",
+            "tru",
+            "[1] x",
+            "\"\\ud800\"",
+        ] {
             assert!(from_str(bad).is_err(), "{bad}");
         }
     }

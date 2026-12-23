@@ -30,7 +30,11 @@ const FILES: [&str; 12] = [
 /// kept is printable ASCII.
 fn all_readers(b: &[u8]) {
     if let Ok(p) = nws::parse_point(b) {
-        assert!(p.forecast_url.as_bytes().iter().all(|c| c.is_ascii_graphic()));
+        assert!(p
+            .forecast_url
+            .as_bytes()
+            .iter()
+            .all(|c| c.is_ascii_graphic()));
     }
     let mut f: Forecast<14> = Forecast::new();
     if f.parse_into(b).is_ok() {
@@ -45,7 +49,12 @@ fn all_readers(b: &[u8]) {
     let mut a: Alerts<8> = Alerts::new();
     let _ = a.parse_into(b);
     let mut sw = SpaceWx::new();
-    for k in [File::KpJson, File::F107Json, File::GeomagTxt, File::ScalesJson] {
+    for k in [
+        File::KpJson,
+        File::F107Json,
+        File::GeomagTxt,
+        File::ScalesJson,
+    ] {
         let _ = sw.take(k, b);
     }
 }
@@ -70,14 +79,20 @@ fn byte_changes_never_panic() {
         x ^= x << 5;
         x
     };
-    let specials = [b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', b'-', b'0', 0, 0xff, b'u'];
+    let specials = [
+        b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', b'-', b'0', 0, 0xff, b'u',
+    ];
     for name in FILES {
         let d = data(name);
         for _ in 0..1500 {
             let mut m = d.clone();
             for _ in 0..1 + rnd() % 4 {
                 let i = rnd() as usize % m.len();
-                m[i] = if rnd() % 2 == 0 { specials[rnd() as usize % specials.len()] } else { rnd() as u8 };
+                m[i] = if rnd() % 2 == 0 {
+                    specials[rnd() as usize % specials.len()]
+                } else {
+                    rnd() as u8
+                };
             }
             all_readers(&m);
         }
@@ -100,14 +115,22 @@ fn huge_and_deep_input() {
     f.parse_into(s.as_bytes()).unwrap();
     assert_eq!(f.n, 14);
     // A 100 kB string and a very long number.
-    let long = format!(r#"{{"properties":{{"textDescription":"{}","timestamp":"2026-12-20T15:51:00+00:00","temperature":{{"unitCode":"wmoUnit:degC","value":1{}}}}}}}"#, "x".repeat(100_000), "0".repeat(5000));
+    let long = format!(
+        r#"{{"properties":{{"textDescription":"{}","timestamp":"2026-12-20T15:51:00+00:00","temperature":{{"unitCode":"wmoUnit:degC","value":1{}}}}}}}"#,
+        "x".repeat(100_000),
+        "0".repeat(5000)
+    );
     let o = nws::parse_obs(long.as_bytes()).unwrap();
     assert_eq!(o.text.as_bytes().len(), 32);
     assert_eq!(o.temp_c10, None);
     // Nesting deeper than the reader allows.
     let deep = format!("{}{}", "[".repeat(10_000), "]".repeat(10_000));
     all_readers(deep.as_bytes());
-    let deep = format!(r#"{{"properties":{}{}}}"#, "{\"a\":".repeat(5000), "}".repeat(5000));
+    let deep = format!(
+        r#"{{"properties":{}{}}}"#,
+        "{\"a\":".repeat(5000),
+        "}".repeat(5000)
+    );
     all_readers(deep.as_bytes());
     all_readers(&vec![b'{'; 100_000]);
     all_readers(&vec![0xffu8; 10_000]);
@@ -115,7 +138,11 @@ fn huge_and_deep_input() {
 
 fn full_weather() -> Weather {
     let mut w = W::new();
-    w.pos = Some(Pos { lat_e6: 40_500_000, lon_e6: -75_500_000, src: PosSrc::Gps });
+    w.pos = Some(Pos {
+        lat_e6: 40_500_000,
+        lon_e6: -75_500_000,
+        src: PosSrc::Gps,
+    });
     w.point = Some(nws::parse_point(&data("points.json")).unwrap());
     w.point_at = 1_766_246_000;
     w.forecast.parse_into(&data("forecast.json")).unwrap();
@@ -125,10 +152,21 @@ fn full_weather() -> Weather {
     w.obs_at = 1_766_246_200;
     w.alerts.parse_into(&data("alerts.json")).unwrap();
     w.alerts_at = 1_766_246_300;
-    for (k, f) in [(File::KpJson, "kp.json"), (File::F107Json, "f107.json"), (File::GeomagTxt, "geomag.txt"), (File::ScalesJson, "noaa-scales.json")] {
+    for (k, f) in [
+        (File::KpJson, "kp.json"),
+        (File::F107Json, "f107.json"),
+        (File::GeomagTxt, "geomag.txt"),
+        (File::ScalesJson, "noaa-scales.json"),
+    ] {
         assert!(w.space.take(k, &data(f)));
     }
-    w.space.solar.xray = Some(weather::swpc::At { v: weather::swpc::Xray { letter: b'M', tenths: 12 }, t: 1_766_246_400 });
+    w.space.solar.xray = Some(weather::swpc::At {
+        v: weather::swpc::Xray {
+            letter: b'M',
+            tenths: 12,
+        },
+        t: 1_766_246_400,
+    });
     w.space_at = 1_766_246_400;
     w
 }

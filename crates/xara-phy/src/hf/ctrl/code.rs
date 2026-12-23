@@ -52,7 +52,11 @@ pub const fn connect_req(bw: Bandwidth, alias: u32) -> u32 {
 }
 
 pub fn connect_req_alias(code: u32) -> Option<(Bandwidth, u32)> {
-    BANDS.into_iter().find_map(|bw| code.checked_sub(connect_req(bw, 0)).filter(|&k| k < ALIASES).map(|k| (bw, k)))
+    BANDS.into_iter().find_map(|bw| {
+        code.checked_sub(connect_req(bw, 0))
+            .filter(|&k| k < ALIASES)
+            .map(|k| (bw, k))
+    })
 }
 
 pub const fn connect_reply(bw: Bandwidth, q: u32) -> u32 {
@@ -65,9 +69,11 @@ pub const fn connect_reply(bw: Bandwidth, q: u32) -> u32 {
 }
 
 pub fn connect_reply_q(code: u32) -> Option<(Bandwidth, u32)> {
-    BANDS
-        .into_iter()
-        .find_map(|bw| code.checked_sub(connect_reply(bw, 1)).filter(|&k| k < QUALITIES).map(|k| (bw, k + 1)))
+    BANDS.into_iter().find_map(|bw| {
+        code.checked_sub(connect_reply(bw, 1))
+            .filter(|&k| k < QUALITIES)
+            .map(|k| (bw, k + 1))
+    })
 }
 
 pub const fn start_level_code(n: u32) -> u32 {
@@ -75,7 +81,8 @@ pub const fn start_level_code(n: u32) -> u32 {
 }
 
 pub fn start_level(code: u32) -> Option<u32> {
-    code.checked_sub(START_LEVEL).filter(|n| (1..=START_LEVELS).contains(n))
+    code.checked_sub(START_LEVEL)
+        .filter(|n| (1..=START_LEVELS).contains(n))
 }
 
 pub fn connect_reqs(bw: Bandwidth, aliases: u32) -> impl Iterator<Item = u32> {

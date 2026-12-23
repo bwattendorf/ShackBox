@@ -162,7 +162,9 @@ impl Modulator {
         let fcs = crc16_x25(frame).to_le_bytes();
         let (body, tail) = self.frame.split_at_mut(n);
         body.copy_from_slice(frame);
-        tail.get_mut(..2).ok_or(TxError::Length)?.copy_from_slice(&fcs);
+        tail.get_mut(..2)
+            .ok_or(TxError::Length)?
+            .copy_from_slice(&fcs);
         self.len = n + 2;
         self.stage = Stage::Pre;
         self.left = self.pre;

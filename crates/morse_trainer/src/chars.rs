@@ -7,8 +7,8 @@ use cw::morse::{code_of, prosign, Code};
 /// set of them). Letters 0..26, digits 26..36, punctuation 36..50,
 /// prosigns 50..56.
 pub const CHARS: [&str; 56] = [
-    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R",
-    "S", "T", "U", "V", "W", "X", "Y", "Z", //
+    "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S",
+    "T", "U", "V", "W", "X", "Y", "Z", //
     "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", //
     ".", ",", "?", "/", "=", "+", "-", "'", "\"", ":", "@", "(", ")", "!", //
     "<AR>", "<BT>", "<KN>", "<SK>", "<BK>", "<AS>",
@@ -51,8 +51,8 @@ pub const ALL: u64 = (1u64 << N_CHARS) - 1;
 /// digits, punctuation and prosigns. Characters that sound the same as one
 /// already in it (+ = ( sound like <AR> <BT> <KN>) are left out.
 pub const KOCH: [&str; 53] = [
-    "K", "T", "O", "E", "S", "M", "R", "I", "N", "W", "U", "L", "C", "A", "H", "G", "D", "Y",
-    "F", "P", "B", "Q", "V", "J", "X", "Z", //
+    "K", "T", "O", "E", "S", "M", "R", "I", "N", "W", "U", "L", "C", "A", "H", "G", "D", "Y", "F",
+    "P", "B", "Q", "V", "J", "X", "Z", //
     "5", "0", "1", "9", "2", "8", "3", "7", "4", "6", //
     ".", "?", ",", "/", "-", ":", "'", "\"", "@", ")", "!", //
     "<BT>", "<AR>", "<SK>", "<KN>", "<BK>", "<AS>",

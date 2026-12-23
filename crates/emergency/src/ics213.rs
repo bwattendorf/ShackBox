@@ -531,7 +531,10 @@ mod tests {
         set(&mut f.approved_by.name, "John Sample");
         set(&mut f.approved_sig, "/s/ J. Sample");
         let s = render(&f, 40, false);
-        assert!(s.contains("7. Message:\nNeed:\n- 40 cots\n\n- water\n8. "), "{s}");
+        assert!(
+            s.contains("7. Message:\nNeed:\n- 40 cots\n\n- water\n8. "),
+            "{s}"
+        );
         assert!(s.contains("    Signature: /s/ J. Sample\n"), "{s}");
         // A signature with nobody named is refused, as is a reply
         // signature with no reply.

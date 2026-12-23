@@ -39,7 +39,10 @@ pub struct Msg {
 
 impl Msg {
     fn new() -> Self {
-        Msg { buf: [0; 40], len: 0 }
+        Msg {
+            buf: [0; 40],
+            len: 0,
+        }
     }
     fn push(&mut self, s: &[u8]) {
         for &b in s {
@@ -59,7 +62,10 @@ impl Msg {
 pub enum Unpacked {
     Text(Msg),
     /// A message type this module does not read; `i3` and `n3` say which.
-    Unsupported { i3: u8, n3: u8 },
+    Unsupported {
+        i3: u8,
+        n3: u8,
+    },
 }
 
 // ---- character tables ----
@@ -119,7 +125,9 @@ fn pack28(call: &[u8]) -> Result<(u32, u8), Error> {
             return Ok((3 + v, 0));
         }
         if (1..=4).contains(&rest.len()) && rest.iter().all(u8::is_ascii_uppercase) {
-            let m = rest.iter().fold(0u32, |n, c| n * 27 + (c - b'A' + 1) as u32);
+            let m = rest
+                .iter()
+                .fold(0u32, |n, c| n * 27 + (c - b'A' + 1) as u32);
             return Ok((1003 + m, 0));
         }
         return Err(Error::Callsign);
@@ -150,7 +158,11 @@ fn unpack28(n28: u32, ip: u8, i3: u8, out: &mut Msg) -> bool {
             3..=1002 => {
                 out.push(b"CQ ");
                 let v = n28 - 3;
-                out.push(&[b'0' + (v / 100) as u8, b'0' + (v / 10 % 10) as u8, b'0' + (v % 10) as u8]);
+                out.push(&[
+                    b'0' + (v / 100) as u8,
+                    b'0' + (v / 10 % 10) as u8,
+                    b'0' + (v % 10) as u8,
+                ]);
                 true
             }
             1003..=532_443 => {
@@ -250,7 +262,10 @@ fn pack_extra(extra: &[u8]) -> Result<u32, Error> {
         Some(rest) => (1u32, rest),
         None => (0, extra),
     };
-    if rest.len() != 3 || !(rest[0] == b'+' || rest[0] == b'-') || !rest[1..].iter().all(u8::is_ascii_digit) {
+    if rest.len() != 3
+        || !(rest[0] == b'+' || rest[0] == b'-')
+        || !rest[1..].iter().all(u8::is_ascii_digit)
+    {
         return Err(Error::Extra);
     }
     let mag = ((rest[1] - b'0') * 10 + (rest[2] - b'0')) as i32;
@@ -269,7 +284,12 @@ fn unpack_extra(g: u32, ir: u8, out: &mut Msg) -> bool {
         }
         let (a, rest) = (g / 1800, g % 1800);
         let (b, rest) = (rest / 100, rest % 100);
-        out.push(&[b'A' + a as u8, b'A' + b as u8, b'0' + (rest / 10) as u8, b'0' + (rest % 10) as u8]);
+        out.push(&[
+            b'A' + a as u8,
+            b'A' + b as u8,
+            b'0' + (rest / 10) as u8,
+            b'0' + (rest % 10) as u8,
+        ]);
         return a < 18;
     }
     let irpt = g - MAXGRID4;
@@ -284,7 +304,11 @@ fn unpack_extra(g: u32, ir: u8, out: &mut Msg) -> bool {
             }
             let dd = irpt as i32 - 35;
             let mag = dd.unsigned_abs();
-            out.push(&[if dd < 0 { b'-' } else { b'+' }, b'0' + (mag / 10 % 10) as u8, b'0' + (mag % 10) as u8]);
+            out.push(&[
+                if dd < 0 { b'-' } else { b'+' },
+                b'0' + (mag / 10 % 10) as u8,
+                b'0' + (mag % 10) as u8,
+            ]);
         }
     }
     true
@@ -294,7 +318,11 @@ fn unpack_extra(g: u32, ir: u8, out: &mut Msg) -> bool {
 
 fn put_standard(a: u32, b: u32, ir: u32, g: u32, i3: u8) -> [u8; 10] {
     // 29 + 29 + 1 + 15 + 3 = 77 bits, MSB first.
-    let v: u128 = ((a as u128) << 48) | ((b as u128) << 19) | ((ir as u128) << 18) | (((g & 0x7FFF) as u128) << 3) | i3 as u128;
+    let v: u128 = ((a as u128) << 48)
+        | ((b as u128) << 19)
+        | ((ir as u128) << 18)
+        | (((g & 0x7FFF) as u128) << 3)
+        | i3 as u128;
     let v = v << 3; // 77 bits to the top of 80
     let mut p = [0u8; 10];
     for (i, o) in p.iter_mut().enumerate() {

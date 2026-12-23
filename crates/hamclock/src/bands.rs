@@ -95,11 +95,42 @@ impl Base {
 
 /// The rows, lowest bands first.
 pub const GROUPS: [Group; 5] = [
-    Group { name: "160-80m", khz: &[(1_800, 2_000), (3_500, 4_000)], day: Base::Fixed(Cond::Poor), night: Base::Fixed(Cond::Good) },
-    Group { name: "60-40m", khz: &[(5_250, 5_450), (7_000, 7_300)], day: Base::Fixed(Cond::Fair), night: Base::Fixed(Cond::Good) },
-    Group { name: "30-20m", khz: &[(10_100, 10_150), (14_000, 14_350)], day: Base::Sfi { fair: 0, good: 80 }, night: Base::Sfi { fair: 100, good: 0 } },
-    Group { name: "17-15m", khz: &[(18_068, 18_168), (21_000, 21_450)], day: Base::Sfi { fair: 90, good: 120 }, night: Base::Sfi { fair: 150, good: 0 } },
-    Group { name: "12-10m", khz: &[(24_890, 24_990), (28_000, 29_700)], day: Base::Sfi { fair: 110, good: 150 }, night: Base::Sfi { fair: 200, good: 0 } },
+    Group {
+        name: "160-80m",
+        khz: &[(1_800, 2_000), (3_500, 4_000)],
+        day: Base::Fixed(Cond::Poor),
+        night: Base::Fixed(Cond::Good),
+    },
+    Group {
+        name: "60-40m",
+        khz: &[(5_250, 5_450), (7_000, 7_300)],
+        day: Base::Fixed(Cond::Fair),
+        night: Base::Fixed(Cond::Good),
+    },
+    Group {
+        name: "30-20m",
+        khz: &[(10_100, 10_150), (14_000, 14_350)],
+        day: Base::Sfi { fair: 0, good: 80 },
+        night: Base::Sfi { fair: 100, good: 0 },
+    },
+    Group {
+        name: "17-15m",
+        khz: &[(18_068, 18_168), (21_000, 21_450)],
+        day: Base::Sfi {
+            fair: 90,
+            good: 120,
+        },
+        night: Base::Sfi { fair: 150, good: 0 },
+    },
+    Group {
+        name: "12-10m",
+        khz: &[(24_890, 24_990), (28_000, 29_700)],
+        day: Base::Sfi {
+            fair: 110,
+            good: 150,
+        },
+        night: Base::Sfi { fair: 200, good: 0 },
+    },
 ];
 
 /// What the estimate is made from; `None` where unknown or too old.
@@ -119,7 +150,9 @@ pub struct Inputs {
 /// How many levels a geomagnetic storm takes off (both columns).
 fn geo_penalty(i: &Inputs) -> i32 {
     // G from the scale, else from Kp (G1 = Kp 5 ... G5 = Kp 9).
-    let g = i.g.map(i32::from).or_else(|| i.kp_x100.map(|k| (i32::from(k) / 100 - 4).max(0)));
+    let g =
+        i.g.map(i32::from)
+            .or_else(|| i.kp_x100.map(|k| (i32::from(k) / 100 - 4).max(0)));
     let from_g = match g {
         Some(0) | None => 0,
         Some(1 | 2) => 1,
@@ -187,14 +220,37 @@ mod tests {
     use crate::spots::{Source, Spot};
 
     fn inp(sfi: u16, kp: Option<u16>, a: Option<u16>, r: Option<u8>, g: Option<u8>) -> Inputs {
-        Inputs { sfi_x10: Some(sfi * 10), kp_x100: kp, a, r, g }
+        Inputs {
+            sfi_x10: Some(sfi * 10),
+            kp_x100: kp,
+            a,
+            r,
+            g,
+        }
     }
 
     fn all_inputs() -> Vec<Inputs> {
         let mut v = Vec::new();
         for sfi in (60..=260).step_by(10) {
-            for kp in [None, Some(0), Some(300), Some(467), Some(500), Some(633), Some(700), Some(900)] {
-                for a in [None, Some(2), Some(29), Some(30), Some(49), Some(50), Some(200)] {
+            for kp in [
+                None,
+                Some(0),
+                Some(300),
+                Some(467),
+                Some(500),
+                Some(633),
+                Some(700),
+                Some(900),
+            ] {
+                for a in [
+                    None,
+                    Some(2),
+                    Some(29),
+                    Some(30),
+                    Some(49),
+                    Some(50),
+                    Some(200),
+                ] {
                     for r in [None, Some(0), Some(1), Some(2), Some(3), Some(5)] {
                         for g in [None, Some(0), Some(1), Some(3), Some(5)] {
                             v.push(inp(sfi, kp, a, r, g));
@@ -209,7 +265,16 @@ mod tests {
     #[test]
     fn no_flux_no_estimate() {
         for g in &GROUPS {
-            assert_eq!(estimate(g, &Inputs { kp_x100: Some(100), ..Inputs::default() }), None);
+            assert_eq!(
+                estimate(
+                    g,
+                    &Inputs {
+                        kp_x100: Some(100),
+                        ..Inputs::default()
+                    }
+                ),
+                None
+            );
         }
     }
 
@@ -217,10 +282,33 @@ mod tests {
     fn quiet_sun_and_busy_sun() {
         let quiet = inp(70, Some(100), Some(4), Some(0), Some(0));
         let busy = inp(180, Some(100), Some(4), Some(0), Some(0));
-        let e = |i: &Inputs| GROUPS.iter().map(|g| estimate(g, i).unwrap()).collect::<Vec<_>>();
+        let e = |i: &Inputs| {
+            GROUPS
+                .iter()
+                .map(|g| estimate(g, i).unwrap())
+                .collect::<Vec<_>>()
+        };
         use Cond::*;
-        assert_eq!(e(&quiet), [(Poor, Good), (Fair, Good), (Fair, Poor), (Poor, Poor), (Poor, Poor)]);
-        assert_eq!(e(&busy), [(Poor, Good), (Fair, Good), (Good, Fair), (Good, Fair), (Good, Poor)]);
+        assert_eq!(
+            e(&quiet),
+            [
+                (Poor, Good),
+                (Fair, Good),
+                (Fair, Poor),
+                (Poor, Poor),
+                (Poor, Poor)
+            ]
+        );
+        assert_eq!(
+            e(&busy),
+            [
+                (Poor, Good),
+                (Fair, Good),
+                (Good, Fair),
+                (Good, Fair),
+                (Good, Poor)
+            ]
+        );
     }
 
     #[test]
@@ -272,10 +360,19 @@ mod tests {
         let mut g3 = calm;
         g3.g = Some(3);
         for g in &GROUPS {
-            let (c, r, s) = (estimate(g, &calm).unwrap(), estimate(g, &r3).unwrap(), estimate(g, &g3).unwrap());
+            let (c, r, s) = (
+                estimate(g, &calm).unwrap(),
+                estimate(g, &r3).unwrap(),
+                estimate(g, &g3).unwrap(),
+            );
             assert_eq!(r.1, c.1, "R leaves the night alone: {}", g.name);
             assert_eq!(r.0, Cond::Poor, "R3 blacks out the day: {}", g.name);
-            assert_eq!(s, (Cond::Poor, Cond::Poor), "G3 takes two levels: {}", g.name);
+            assert_eq!(
+                s,
+                (Cond::Poor, Cond::Poor),
+                "G3 takes two levels: {}",
+                g.name
+            );
         }
         // Kp alone stands for G when the scale is missing.
         let mut kp7 = calm;
@@ -287,7 +384,11 @@ mod tests {
     #[test]
     fn heard_counts_by_band_and_window() {
         let mut t: Spots<8> = Spots::new();
-        let s = |c: &[u8], khz, at| Spot::at_grid(c, b"FN42", Source::Ft8, at).unwrap().with_signal(khz, None);
+        let s = |c: &[u8], khz, at| {
+            Spot::at_grid(c, b"FN42", Source::Ft8, at)
+                .unwrap()
+                .with_signal(khz, None)
+        };
         t.add(s(b"N0AAA", 14_074, 1000));
         t.add(s(b"N0BBB", 10_136, 900));
         t.add(s(b"N0CCC", 7_074, 100)); // too old at 2000 (1900 s)
@@ -295,9 +396,21 @@ mod tests {
         t.add(s(b"N0EEE", 144_174, 1990)); // 2 m: no HF group
         t.add(Spot::at_grid(b"N0FFF", b"FN42", Source::Wspr, 1990).unwrap()); // no frequency
         let h = heard(&t, 2000);
-        assert_eq!(h[2], Heard { count: 2, newest_age: Some(1000) });
+        assert_eq!(
+            h[2],
+            Heard {
+                count: 2,
+                newest_age: Some(1000)
+            }
+        );
         assert_eq!(h[1], Heard::default());
-        assert_eq!(h[4], Heard { count: 1, newest_age: Some(10) });
+        assert_eq!(
+            h[4],
+            Heard {
+                count: 1,
+                newest_age: Some(10)
+            }
+        );
         assert_eq!(h[0].count + h[3].count, 0);
         // Exactly at the window still counts.
         assert_eq!(heard(&t, 1900)[1].count, 1);

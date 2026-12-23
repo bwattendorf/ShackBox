@@ -1,4 +1,3 @@
-
 //! `no_std` stand-ins for the `std::sync` pieces XARA used: [`OnceLock`],
 //! [`LazyLock`] and [`Mutex`], built on atomics (ShackBox port; not in
 //! XARA). On the radio everything runs from one task, so nothing ever
@@ -33,7 +32,10 @@ impl<T> Default for OnceLock<T> {
 
 impl<T> OnceLock<T> {
     pub const fn new() -> Self {
-        Self { state: AtomicU8::new(EMPTY), val: UnsafeCell::new(MaybeUninit::uninit()) }
+        Self {
+            state: AtomicU8::new(EMPTY),
+            val: UnsafeCell::new(MaybeUninit::uninit()),
+        }
     }
 
     pub fn get(&self) -> Option<&T> {
@@ -48,7 +50,10 @@ impl<T> OnceLock<T> {
     pub fn get_or_init(&self, f: impl FnOnce() -> T) -> &T {
         let mut f = Some(f);
         loop {
-            match self.state.compare_exchange(EMPTY, BUSY, Ordering::Acquire, Ordering::Acquire) {
+            match self
+                .state
+                .compare_exchange(EMPTY, BUSY, Ordering::Acquire, Ordering::Acquire)
+            {
                 Ok(_) => {
                     if let Some(f) = f.take() {
                         let v = f();
@@ -87,7 +92,10 @@ pub struct LazyLock<T, F = fn() -> T> {
 
 impl<T, F: Fn() -> T> LazyLock<T, F> {
     pub const fn new(init: F) -> Self {
-        Self { once: OnceLock::new(), init }
+        Self {
+            once: OnceLock::new(),
+            init,
+        }
     }
 }
 
@@ -111,11 +119,18 @@ unsafe impl<T: Send> Sync for Mutex<T> {}
 
 impl<T> Mutex<T> {
     pub const fn new(v: T) -> Self {
-        Self { held: AtomicBool::new(false), val: UnsafeCell::new(v) }
+        Self {
+            held: AtomicBool::new(false),
+            val: UnsafeCell::new(v),
+        }
     }
 
     pub fn lock(&self) -> MutexGuard<'_, T> {
-        while self.held.compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed).is_err() {
+        while self
+            .held
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
             core::hint::spin_loop();
         }
         MutexGuard { m: self }

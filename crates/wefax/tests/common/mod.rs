@@ -6,7 +6,10 @@ use wefax::{Decoder, Encoder, Event, Picture, TxConfig};
 pub struct Rng(pub u64);
 impl Rng {
     pub fn next(&mut self) -> f64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 11) as f64 / (1u64 << 53) as f64
     }
     pub fn gauss(&mut self) -> f64 {
@@ -47,7 +50,10 @@ impl Picture for Chart {
 pub fn encode(cfg: TxConfig) -> Vec<i16> {
     let mut e = Encoder::new();
     assert!(e.start(cfg));
-    let mut c = Chart { w: cfg.width(), h: cfg.lines as usize };
+    let mut c = Chart {
+        w: cfg.width(),
+        h: cfg.lines as usize,
+    };
     let mut v = Vec::new();
     while let Some(s) = e.next_sample(&mut c) {
         v.push(s);
@@ -70,7 +76,9 @@ pub fn add_noise(x: &[i16], snr_db: f64, seed: u64) -> Vec<i16> {
 
 pub fn noise(n: usize, sd: f64, seed: u64) -> Vec<i16> {
     let mut r = Rng(seed);
-    (0..n).map(|_| (sd * r.gauss()).clamp(-32768.0, 32767.0) as i16).collect()
+    (0..n)
+        .map(|_| (sd * r.gauss()).clamp(-32768.0, 32767.0) as i16)
+        .collect()
 }
 
 #[derive(Default, Debug)]
@@ -184,7 +192,11 @@ pub fn shift(clean: &[i16], shift_hz: f64) -> Vec<i16> {
         .collect();
     (0..clean.len())
         .map(|i| {
-            let re = if i >= 63 { f64::from(clean[i - 63]) } else { 0.0 };
+            let re = if i >= 63 {
+                f64::from(clean[i - 63])
+            } else {
+                0.0
+            };
             let mut im = 0.0;
             for (k, t) in taps.iter().enumerate() {
                 if *t != 0.0 && i >= k {

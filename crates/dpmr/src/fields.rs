@@ -31,7 +31,10 @@ pub struct Header {
 
 impl Header {
     pub fn from_bits(b: &[u8; 72]) -> Self {
-        let mut h = Header { mt: get_bits(b, 0, 4) as u8, ..Default::default() };
+        let mut h = Header {
+            mt: get_bits(b, 0, 4) as u8,
+            ..Default::default()
+        };
         for (i, byte) in h.raw.iter_mut().enumerate() {
             *byte = get_bits(b, i * 8, 8) as u8;
         }

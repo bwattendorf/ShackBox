@@ -36,8 +36,7 @@ pub enum CatalogError {
 pub fn is_item(s: &[u8]) -> bool {
     !s.is_empty()
         && s.len() <= ITEM_MAX
-        && s
-            .iter()
+        && s.iter()
             .all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
 }
 
@@ -71,10 +70,19 @@ mod tests {
         let n = request_body(&[PUB_PACTOR, LIST], &mut b).unwrap();
         assert_eq!(&b[..n], b"PUB_PACTOR\r\nLIST\r\n");
         assert_eq!(request_body(&[], &mut b), Err(CatalogError::Empty));
-        assert_eq!(request_body(&[b"pub_pactor"], &mut b), Err(CatalogError::BadItem));
-        assert_eq!(request_body(&[b"PUB PACTOR"], &mut b), Err(CatalogError::BadItem));
+        assert_eq!(
+            request_body(&[b"pub_pactor"], &mut b),
+            Err(CatalogError::BadItem)
+        );
+        assert_eq!(
+            request_body(&[b"PUB PACTOR"], &mut b),
+            Err(CatalogError::BadItem)
+        );
         assert_eq!(request_body(&[b""], &mut b), Err(CatalogError::BadItem));
-        assert_eq!(request_body(&[PUB_PACTOR], &mut b[..11]), Err(CatalogError::Full));
+        assert_eq!(
+            request_body(&[PUB_PACTOR], &mut b[..11]),
+            Err(CatalogError::Full)
+        );
         assert_eq!(request_body(&[PUB_PACTOR], &mut b[..12]), Ok(12));
     }
 }

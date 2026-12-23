@@ -55,18 +55,16 @@ fn string_end(b: &[u8], i: usize) -> Option<usize> {
     loop {
         match *b.get(j)? {
             b'"' => return Some(j + 1),
-            b'\\' => {
-                match *b.get(j + 1)? {
-                    b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't' => j += 2,
-                    b'u' => {
-                        if !b.get(j + 2..j + 6)?.iter().all(u8::is_ascii_hexdigit) {
-                            return None;
-                        }
-                        j += 6;
+            b'\\' => match *b.get(j + 1)? {
+                b'"' | b'\\' | b'/' | b'b' | b'f' | b'n' | b'r' | b't' => j += 2,
+                b'u' => {
+                    if !b.get(j + 2..j + 6)?.iter().all(u8::is_ascii_hexdigit) {
+                        return None;
                     }
-                    _ => return None,
+                    j += 6;
                 }
-            }
+                _ => return None,
+            },
             c if c < 0x20 => return None,
             _ => j += 1,
         }
@@ -75,7 +73,10 @@ fn string_end(b: &[u8], i: usize) -> Option<usize> {
 
 fn number_end(b: &[u8], i: usize) -> usize {
     let mut j = i;
-    while matches!(b.get(j), Some(b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')) {
+    while matches!(
+        b.get(j),
+        Some(b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')
+    ) {
         j += 1;
     }
     j
@@ -93,7 +94,14 @@ pub fn value(b: &[u8], i: usize) -> Option<(Val<'_>, usize)> {
         b'{' | b'[' => {
             let e = container_end(b, i)?;
             let v = &b[i..e];
-            Some((if b[i] == b'{' { Val::Obj(v) } else { Val::Arr(v) }, e))
+            Some((
+                if b[i] == b'{' {
+                    Val::Obj(v)
+                } else {
+                    Val::Arr(v)
+                },
+                e,
+            ))
         }
         b't' if b[i..].starts_with(b"true") => Some((Val::Bool(true), i + 4)),
         b'f' if b[i..].starts_with(b"false") => Some((Val::Bool(false), i + 5)),
@@ -152,7 +160,13 @@ impl<'a> Elems<'a> {
     pub fn new(text: &'a [u8]) -> Self {
         let i = ws(text, 0);
         let ok = text.get(i) == Some(&b'[');
-        Elems { b: text, i: i + 1, first: true, done: !ok, failed: !ok }
+        Elems {
+            b: text,
+            i: i + 1,
+            first: true,
+            done: !ok,
+            failed: !ok,
+        }
     }
 
     fn fail(&mut self) -> Option<Val<'a>> {
@@ -203,7 +217,13 @@ impl<'a> Members<'a> {
     pub fn new(text: &'a [u8]) -> Self {
         let i = ws(text, 0);
         let ok = text.get(i) == Some(&b'{');
-        Members { b: text, i: i + 1, first: true, done: !ok, failed: !ok }
+        Members {
+            b: text,
+            i: i + 1,
+            first: true,
+            done: !ok,
+            failed: !ok,
+        }
     }
 
     fn fail(&mut self) -> Option<(&'a [u8], Val<'a>)> {
@@ -239,7 +259,9 @@ impl<'a> Iterator for Members<'a> {
         if self.b.get(i) != Some(&b'"') {
             return self.fail();
         }
-        let Some(ke) = string_end(self.b, i) else { return self.fail() };
+        let Some(ke) = string_end(self.b, i) else {
+            return self.fail();
+        };
         let key = &self.b[i + 1..ke - 1];
         let c = ws(self.b, ke);
         if self.b.get(c) != Some(&b':') {
@@ -263,7 +285,9 @@ mod tests {
     fn walks_arrays_and_objects() {
         let doc = br#" [ {"a":1,"b":"x\"y","c":[1,[2]],"d":null,"e":true}, [ "k", -2.5e3 ] , 7 ] "#;
         let mut it = Elems::new(doc);
-        let Some(Val::Obj(o)) = it.next() else { panic!() };
+        let Some(Val::Obj(o)) = it.next() else {
+            panic!()
+        };
         let m: Vec<_> = Members::new(o).collect();
         assert_eq!(m.len(), 5);
         assert_eq!(m[0], (&b"a"[..], Val::Num(b"1")));
@@ -273,7 +297,9 @@ mod tests {
         assert_eq!(m[4].1, Val::Bool(true));
         assert_eq!(Members::get(o, b"e"), Some(Val::Bool(true)));
         assert_eq!(Members::get(o, b"z"), None);
-        let Some(Val::Arr(a)) = it.next() else { panic!() };
+        let Some(Val::Arr(a)) = it.next() else {
+            panic!()
+        };
         let v: Vec<_> = Elems::new(a).collect();
         assert_eq!(v, [Val::Str(b"k"), Val::Num(b"-2.5e3")]);
         assert_eq!(it.next(), Some(Val::Num(b"7")));
@@ -331,7 +357,8 @@ mod tests {
 
     #[test]
     fn every_cut_of_a_document_ends_without_panic() {
-        let doc = br#"[{"time_tag":"2026-12-17T22:00:00","Kp":1.67,"a":[1,2,{"x":"y"}]},["a","b"]]"#;
+        let doc =
+            br#"[{"time_tag":"2026-12-17T22:00:00","Kp":1.67,"a":[1,2,{"x":"y"}]},["a","b"]]"#;
         for n in 0..doc.len() {
             let mut it = Elems::new(&doc[..n]);
             for v in it.by_ref() {

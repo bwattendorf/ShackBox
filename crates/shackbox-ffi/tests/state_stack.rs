@@ -15,7 +15,7 @@ fn first_use_fits_a_small_task_stack() {
     let t = std::thread::Builder::new()
         .stack_size(SMALL_STACK)
         .spawn(|| {
-            sbx_aprs_on_frame(None);   // the first use: the state set up here
+            sbx_aprs_on_frame(None); // the first use: the state set up here
             sbx_aprs_rx_start();
             sbx_aprs_frames_ok()
         })
@@ -62,7 +62,10 @@ fn claiming_the_work_area_for_olivia_fits_a_small_task_stack() {
     let t = std::thread::Builder::new()
         .stack_size(SMALL_STACK)
         .spawn(|| {
-            let mut r = vec![sbx_rxmode_claim(SBX_RXMODE_OLIVIA), sbx_olivia_rx_init(8, 500, 1500)];
+            let mut r = vec![
+                sbx_rxmode_claim(SBX_RXMODE_OLIVIA),
+                sbx_olivia_rx_init(8, 500, 1500),
+            ];
             let z = [0i16; 1200];
             // SAFETY: z holds the 1200 samples given.
             unsafe { sbx_olivia_rx_push(z.as_ptr(), 1200) };
@@ -80,14 +83,22 @@ fn claiming_the_work_area_for_olivia_fits_a_small_task_stack() {
 /// states must not overflow it.
 #[test]
 fn making_the_caller_memory_states_fits_a_small_task_stack() {
-    use shackbox_modes::contest_if::{sbx_contest_count_in, sbx_contest_work_init, sbx_contest_work_size};
-    use shackbox_modes::emergency_if::{sbx_emg_log_count_in, sbx_emg_work_init, sbx_emg_work_size};
+    use shackbox_modes::contest_if::{
+        sbx_contest_count_in, sbx_contest_work_init, sbx_contest_work_size,
+    };
+    use shackbox_modes::emergency_if::{
+        sbx_emg_log_count_in, sbx_emg_work_init, sbx_emg_work_size,
+    };
     use shackbox_modes::sstv_if::{sbx_sstv_rxw_busy, sbx_sstv_rxw_init, sbx_sstv_rxw_size};
     let t = std::thread::Builder::new()
         .stack_size(16 * 1024)
         .spawn(|| {
             let mut r = Vec::new();
-            let (s, c, e) = (sbx_sstv_rxw_size(0x3ff), sbx_contest_work_size(), sbx_emg_work_size());
+            let (s, c, e) = (
+                sbx_sstv_rxw_size(0x3ff),
+                sbx_contest_work_size(),
+                sbx_emg_work_size(),
+            );
             let mut mem = vec![0u8; s.max(c).max(e) as usize];
             let m = mem.as_mut_ptr().cast();
             // SAFETY: m is that many bytes, used for one state at a time.
@@ -126,7 +137,9 @@ fn starting_the_field_day_network_log_fits_a_small_task_stack() {
 /// made in place, and remade in place for another node.
 #[test]
 fn making_the_field_day_network_log_in_caller_memory_fits_a_small_task_stack() {
-    use shackbox_modes::fdnet_if::{sbx_fdnet_init_in, sbx_fdnet_status_in, sbx_fdnet_work_init, sbx_fdnet_work_size};
+    use shackbox_modes::fdnet_if::{
+        sbx_fdnet_init_in, sbx_fdnet_status_in, sbx_fdnet_work_init, sbx_fdnet_work_size,
+    };
     let t = std::thread::Builder::new()
         .stack_size(16 * 1024)
         .spawn(|| {

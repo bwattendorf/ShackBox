@@ -1,8 +1,14 @@
-
 use track::*;
 
 fn fix(t: u32, lat: f64, lon: f64) -> Fix {
-    Fix { t, lat_e7: (lat * 1e7).round() as i32, lon_e7: (lon * 1e7).round() as i32, alt_dm: None, speed_cms: 0, course_cdeg: None }
+    Fix {
+        t,
+        lat_e7: (lat * 1e7).round() as i32,
+        lon_e7: (lon * 1e7).round() as i32,
+        alt_dm: None,
+        speed_cms: 0,
+        course_cdeg: None,
+    }
 }
 
 fn csv(f: &Fix) -> String {
@@ -55,10 +61,30 @@ fn short_distances() {
 
 #[test]
 fn csv_lines() {
-    let f = Fix { t: 1_797_533_683, lat_e7: 423_601_234, lon_e7: -710_589_000, alt_dm: Some(123), speed_cms: 2500, course_cdeg: Some(9050) };
-    assert_eq!(csv(&f), "2026-12-17T18:54:43Z,42.3601234,-71.0589000,12.3,90.0,90.50\n");
-    let f = Fix { t: 0, lat_e7: -5, lon_e7: 7, alt_dm: Some(-5), speed_cms: 100, course_cdeg: None };
-    assert_eq!(csv(&f), "1970-01-01T00:00:00Z,-0.0000005,0.0000007,-0.5,3.6,\n");
+    let f = Fix {
+        t: 1_797_533_683,
+        lat_e7: 423_601_234,
+        lon_e7: -710_589_000,
+        alt_dm: Some(123),
+        speed_cms: 2500,
+        course_cdeg: Some(9050),
+    };
+    assert_eq!(
+        csv(&f),
+        "2026-12-17T18:54:43Z,42.3601234,-71.0589000,12.3,90.0,90.50\n"
+    );
+    let f = Fix {
+        t: 0,
+        lat_e7: -5,
+        lon_e7: 7,
+        alt_dm: Some(-5),
+        speed_cms: 100,
+        course_cdeg: None,
+    };
+    assert_eq!(
+        csv(&f),
+        "1970-01-01T00:00:00Z,-0.0000005,0.0000007,-0.5,3.6,\n"
+    );
     let mut small = [0u8; 10];
     assert_eq!(csv_point(&f, &mut small), None);
     assert_eq!(CSV_HEADER.iter().filter(|&&c| c == b',').count(), 5);
@@ -72,7 +98,14 @@ fn gpx_text() {
     assert!(head.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx version=\"1.1\""));
     assert!(head.contains("<name>Trip &lt;1&gt; &amp; &quot;more&quot;?</name>"));
     assert!(head.ends_with("<trkseg>\n"));
-    let f = Fix { t: 951_782_400, lat_e7: 423_601_000, lon_e7: -710_589_000, alt_dm: Some(150), speed_cms: 0, course_cdeg: None };
+    let f = Fix {
+        t: 951_782_400,
+        lat_e7: 423_601_000,
+        lon_e7: -710_589_000,
+        alt_dm: Some(150),
+        speed_cms: 0,
+        course_cdeg: None,
+    };
     let n = gpx_point(&f, false, &mut b).unwrap();
     assert_eq!(
         std::str::from_utf8(&b[..n]).unwrap(),
@@ -82,7 +115,10 @@ fn gpx_text() {
     let s = std::str::from_utf8(&b[..n]).unwrap();
     assert!(s.starts_with("</trkseg>\n<trkseg>\n<trkpt") && !s.contains("<ele>"));
     let n = gpx_end(&mut b).unwrap();
-    assert_eq!(std::str::from_utf8(&b[..n]).unwrap(), "</trkseg>\n</trk>\n</gpx>\n");
+    assert_eq!(
+        std::str::from_utf8(&b[..n]).unwrap(),
+        "</trkseg>\n</trk>\n</gpx>\n"
+    );
     assert_eq!(gpx_point(&f, false, &mut [0u8; 30]), None);
 }
 
@@ -98,7 +134,9 @@ fn a_drive_then_parked() {
     let mut kinds = vec![];
     let mut s: u64 = 9;
     let mut jitter = || {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        s = s
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((s >> 33) as f64 / 2147483648.0 - 0.5) * 6.0 // +-3 m
     };
     for _ in 0..300 {
@@ -126,16 +164,27 @@ fn a_drive_then_parked() {
         kinds.push(k);
         t += 1;
     }
-    let south = kinds[before_turn..].iter().filter(|k| **k != Keep::Drop).count();
+    let south = kinds[before_turn..]
+        .iter()
+        .filter(|k| **k != Keep::Drop)
+        .count();
     assert!((55..=62).contains(&south), "{south}");
     // Parked: an hour of 1 s fixes jittering +-3 m.
     let parked_from = kinds.len();
     for _ in 0..3600 {
-        let f = fix(t, lat + jitter() / m_per_deg_lat, lon + jitter() / m_per_deg_lon);
+        let f = fix(
+            t,
+            lat + jitter() / m_per_deg_lat,
+            lon + jitter() / m_per_deg_lon,
+        );
         kinds.push(d.offer(&f));
         t += 1;
     }
-    let parked: Vec<Keep> = kinds[parked_from..].iter().copied().filter(|k| *k != Keep::Drop).collect();
+    let parked: Vec<Keep> = kinds[parked_from..]
+        .iter()
+        .copied()
+        .filter(|k| *k != Keep::Drop)
+        .collect();
     assert_eq!(parked.len(), 12, "{parked:?}");
     assert!(parked.iter().all(|k| *k == Keep::Heartbeat));
     assert_eq!(kinds[0], Keep::First);
@@ -151,7 +200,13 @@ fn segments_bad_fixes_and_time() {
     assert_eq!(d.offer(&fix(1000, 42.1, -71.0)), Keep::Drop);
     assert_eq!(d.offer(&fix(900, 42.1, -71.0)), Keep::Drop);
     // Off the globe.
-    assert_eq!(d.offer(&Fix { lat_e7: 950_000_000, ..fix(2000, 0.0, 0.0) }), Keep::Drop);
+    assert_eq!(
+        d.offer(&Fix {
+            lat_e7: 950_000_000,
+            ..fix(2000, 0.0, 0.0)
+        }),
+        Keep::Drop
+    );
     // Moved after a short gap: same segment.
     assert_eq!(d.offer(&fix(1060, 42.01, -71.0)), Keep::Moved);
     assert!(!d.new_segment);

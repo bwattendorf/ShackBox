@@ -61,7 +61,17 @@ pub fn qso_points(mine: Continent, theirs: Continent, same_country: bool) -> u32
 /// each station once per band, no in-log points or multiplier (see the
 /// module note and [`qso_points`]/[`score`]).
 pub fn rules(contest: &str) -> Rules {
-    Rules::fixed(contest, &[Kind::Rst, Kind::Zone], Scope::PerBand, Points { cw: 0, phone: 0, data: 0 }, None)
+    Rules::fixed(
+        contest,
+        &[Kind::Rst, Kind::Zone],
+        Scope::PerBand,
+        Points {
+            cw: 0,
+            phone: 0,
+            data: 0,
+        },
+        None,
+    )
 }
 
 /// CW (Cabrillo `CQ-WW-CW`).

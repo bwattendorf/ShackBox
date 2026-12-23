@@ -70,7 +70,10 @@ fn is_name(c: u8) -> bool {
 }
 
 fn pos(bytes: &[u8], from: usize, c: u8) -> Option<usize> {
-    bytes.get(from..).and_then(|s| s.iter().position(|b| *b == c)).map(|p| from + p)
+    bytes
+        .get(from..)
+        .and_then(|s| s.iter().position(|b| *b == c))
+        .map(|p| from + p)
 }
 
 /// The value of attribute `key` in `attrs` (`key="value"` or `key='value'`),
@@ -111,7 +114,10 @@ fn attr<'a>(attrs: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
             }
         };
         let vstart = j + 1;
-        let vend = attrs.get(vstart..).and_then(|s| s.iter().position(|b| *b == quote)).map(|p| vstart + p)?;
+        let vend = attrs
+            .get(vstart..)
+            .and_then(|s| s.iter().position(|b| *b == quote))
+            .map(|p| vstart + p)?;
         if name == key {
             return attrs.get(vstart..vend);
         }

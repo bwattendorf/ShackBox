@@ -19,11 +19,11 @@
 pub mod band;
 pub mod bands;
 pub mod fade;
-pub mod hotspot;
-mod jstr;
 pub mod feed;
 pub mod grid;
+pub mod hotspot;
 pub mod jscan;
+mod jstr;
 pub mod num;
 pub mod solar;
 pub mod space;

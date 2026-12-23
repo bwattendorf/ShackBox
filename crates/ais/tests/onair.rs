@@ -52,7 +52,10 @@ fn burst_derived_from_the_standard_decodes_as_published() {
     assert_eq!(r.bytes(), &want[..n]);
     let mut out = [0u8; 100];
     let k = to_nmea(r.bytes(), b'B', 0, &mut out).unwrap();
-    assert_eq!(core::str::from_utf8(&out[..k]).unwrap().trim_end(), SENTENCE);
+    assert_eq!(
+        core::str::from_utf8(&out[..k]).unwrap().trim_end(),
+        SENTENCE
+    );
 }
 
 /// The other tests' air maker (tests/common) sends the same bits as the

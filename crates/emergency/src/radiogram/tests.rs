@@ -156,7 +156,10 @@ fn wrong_checks_are_warnings_and_corrections_count() {
     r.check.corrected = Some(count_groups(r.text.as_bytes()));
     assert_eq!(r.warnings(), Warnings(0));
     let s = b(&r, LF);
-    assert!(s.starts_with("NR 207 W HXG W1BAW 19/18 ANYTOWN RI 1830Z DEC 20\n"), "{s}");
+    assert!(
+        s.starts_with("NR 207 W HXG W1BAW 19/18 ANYTOWN RI 1830Z DEC 20\n"),
+        "{s}"
+    );
     // A wrong check still builds and reads back, flagged.
     r.check.corrected = None;
     let (back, w) = match p(&b(&r, LF)) {
@@ -177,9 +180,30 @@ fn wrong_checks_are_warnings_and_corrections_count() {
 #[test]
 fn check_field_reads_its_forms() {
     let c = |s: &str| Check::parse(s.as_bytes());
-    assert_eq!(c("12"), Some(Check { arl: false, count: 12, corrected: None }));
-    assert_eq!(c("arl  12"), Some(Check { arl: true, count: 12, corrected: None }));
-    assert_eq!(c("ARL 13/12"), Some(Check { arl: true, count: 13, corrected: Some(12) }));
+    assert_eq!(
+        c("12"),
+        Some(Check {
+            arl: false,
+            count: 12,
+            corrected: None
+        })
+    );
+    assert_eq!(
+        c("arl  12"),
+        Some(Check {
+            arl: true,
+            count: 12,
+            corrected: None
+        })
+    );
+    assert_eq!(
+        c("ARL 13/12"),
+        Some(Check {
+            arl: true,
+            count: 13,
+            corrected: Some(12)
+        })
+    );
     for bad in ["", "ARL", "12 13", "1/2/3", "X", "12/", "-1", "99999"] {
         assert_eq!(c(bad), None, "{bad}");
     }
@@ -220,7 +244,10 @@ fn every_precedence_with_and_without_test() {
     ] {
         assert_eq!(Precedence::parse(letter.as_bytes()), Some(pr));
         assert_eq!(Precedence::parse(word.as_bytes()), Some(pr));
-        assert_eq!(Precedence::parse(letter.to_lowercase().as_bytes()), Some(pr));
+        assert_eq!(
+            Precedence::parse(letter.to_lowercase().as_bytes()),
+            Some(pr)
+        );
         assert_eq!(pr.text(), letter.as_bytes());
         for test in [false, true] {
             let mut r = rg();
@@ -235,8 +262,14 @@ fn every_precedence_with_and_without_test() {
             assert!(s.starts_with(&want), "{s}");
             assert_eq!(p(&s).map(|x| x.0), Ok(r));
             // Read with the word and in lower case too.
-            let s2 = s.replacen(&format!(" {letter} "), &format!(" {word} "), 1).to_lowercase();
-            assert_eq!(p(&s2).map(|x| (x.0.precedence, x.0.test)), Ok((pr, test)), "{s2}");
+            let s2 = s
+                .replacen(&format!(" {letter} "), &format!(" {word} "), 1)
+                .to_lowercase();
+            assert_eq!(
+                p(&s2).map(|x| (x.0.precedence, x.0.test)),
+                Ok((pr, test)),
+                "{s2}"
+            );
         }
     }
     // MPG 1.1.2: EMERGENCY is always spelled out.
@@ -257,7 +290,12 @@ fn every_handling_instruction() {
     assert_eq!((h.has(Hx::A), h.a_miles), (true, 50));
     let h = one("HXB24");
     assert_eq!((h.has(Hx::B), h.b_hours), (true, 24));
-    for (g, x) in [("HXC", Hx::C), ("HXD", Hx::D), ("HXE", Hx::E), ("HXG", Hx::G)] {
+    for (g, x) in [
+        ("HXC", Hx::C),
+        ("HXD", Hx::D),
+        ("HXE", Hx::E),
+        ("HXG", Hx::G),
+    ] {
         let h = one(g);
         assert!(h.has(x));
         assert_eq!(h.codes.count_ones(), 1);
@@ -267,7 +305,9 @@ fn every_handling_instruction() {
     // 1.1.3: combined with one HX when none carries a number.
     let h = one("HXCE");
     assert!(h.has(Hx::C) && h.has(Hx::E));
-    for bad in ["HX", "HXB", "HXF", "HXC5", "HXAA", "HXH", "HXA0", "HXB0", "HX5", "H", "HXA50C"] {
+    for bad in [
+        "HX", "HXB", "HXF", "HXC5", "HXAA", "HXH", "HXA0", "HXB0", "HX5", "H", "HXA50C",
+    ] {
         let mut h = Handling::default();
         assert!(!h.add_group(bad.as_bytes()), "{bad}");
         assert_eq!(h, Handling::default());
@@ -296,7 +336,10 @@ fn every_handling_instruction() {
     assert_eq!(wr(all), "HXA HXB12 HXC HXD HXE HXF3 HXG");
     // Every subset round-trips through the layout.
     for codes in 0u8..0x80 {
-        let mut h = Handling { codes, ..Handling::default() };
+        let mut h = Handling {
+            codes,
+            ..Handling::default()
+        };
         if h.has(Hx::B) {
             h.b_hours = 6;
         }
@@ -360,11 +403,30 @@ fn round_trips() {
     let text = vec!["GROUPXX"; TEXT_MAX / 8].join(" ");
     assert!(long.set_text(text.as_bytes(), true).is_ok());
     assert_eq!(long.text.len(), TEXT_MAX - 1);
-    for r in [rg(), full(), no_time, no_phone, local, unmarked, one_line, six, hx_call, arl, long] {
+    for r in [
+        rg(),
+        full(),
+        no_time,
+        no_phone,
+        local,
+        unmarked,
+        one_line,
+        six,
+        hx_call,
+        arl,
+        long,
+    ] {
         for groups_per_line in [5u8, 10] {
             for crlf in [false, true] {
                 for nr in [true, false] {
-                    let s = b(&r, BuildOpts { groups_per_line, crlf, nr });
+                    let s = b(
+                        &r,
+                        BuildOpts {
+                            groups_per_line,
+                            crlf,
+                            nr,
+                        },
+                    );
                     match p(&s) {
                         Ok((back, _)) => assert_eq!(back, r, "{s}"),
                         Err(e) => panic!("{e:?}\n{s}"),
@@ -388,7 +450,10 @@ fn reads_around_headers_and_without_ar() {
     );
     assert_eq!(p(&s).map(|x| x.0), Ok(rg()));
     // Number alone (no NR), lower case, extra blank lines and spaces.
-    let s = b(&rg(), LF).replacen("NR ", "", 1).to_lowercase().replace("\nbt\n", "\n\n  bt  \n\n");
+    let s = b(&rg(), LF)
+        .replacen("NR ", "", 1)
+        .to_lowercase()
+        .replace("\nbt\n", "\n\n  bt  \n\n");
     let (r, _) = match p(&s) {
         Ok(x) => x,
         Err(e) => panic!("{e:?}\n{s}"),
@@ -411,42 +476,75 @@ fn parse_errors_name_the_line() {
     assert_eq!(e(""), Some(perr(0, ParseErrorKind::NoPreamble)));
     assert_eq!(e("\n \n"), Some(perr(0, ParseErrorKind::NoPreamble)));
     for (from, to, kind) in [
-        ("NR 207 ", "NR 0207 ", ParseErrorKind::Preamble(Field::Number)),
-        ("NR 207 ", "NR SEVEN ", ParseErrorKind::Preamble(Field::Number)),
+        (
+            "NR 207 ",
+            "NR 0207 ",
+            ParseErrorKind::Preamble(Field::Number),
+        ),
+        (
+            "NR 207 ",
+            "NR SEVEN ",
+            ParseErrorKind::Preamble(Field::Number),
+        ),
         (" TEST P ", " TEST Q ", ParseErrorKind::Precedence),
-        (" W1BAW 5 ", " QQQ 5 ", ParseErrorKind::Preamble(Field::Station)),
+        (
+            " W1BAW 5 ",
+            " QQQ 5 ",
+            ParseErrorKind::Preamble(Field::Station),
+        ),
         (" W1BAW 5 ", " W1BAW SIX ", ParseErrorKind::Check),
-        (" 5 ANYTOWN RI", " 5", ParseErrorKind::Preamble(Field::Place)),
-        ("DEC 20\n", "DEC 32\n", ParseErrorKind::Preamble(Field::Date)),
-        ("DEC 20\n", "XYZ 20\n", ParseErrorKind::Preamble(Field::Date)),
-        ("DEC 20\n", "DEC 05\n", ParseErrorKind::Preamble(Field::Date)),
+        (
+            " 5 ANYTOWN RI",
+            " 5",
+            ParseErrorKind::Preamble(Field::Place),
+        ),
+        (
+            "DEC 20\n",
+            "DEC 32\n",
+            ParseErrorKind::Preamble(Field::Date),
+        ),
+        (
+            "DEC 20\n",
+            "XYZ 20\n",
+            ParseErrorKind::Preamble(Field::Date),
+        ),
+        (
+            "DEC 20\n",
+            "DEC 05\n",
+            ParseErrorKind::Preamble(Field::Date),
+        ),
     ] {
         let s = good.replacen(from, to, 1);
         assert_eq!(e(&s), Some(perr(1, kind)), "{s}");
     }
     // Missing BTs and signature.
     let s: String = good.lines().take(6).map(|l| format!("{l}\n")).collect();
-    assert_eq!(e(&s), Some(perr(6, ParseErrorKind::Missing(Field::Address))));
+    assert_eq!(
+        e(&s),
+        Some(perr(6, ParseErrorKind::Missing(Field::Address)))
+    );
     // With both BTs gone the address block overflows first.
     let s = good.replacen("BT\n", "", 1).replacen("BT\n", "", 1);
     assert!(matches!(ek(&s), Some(ParseErrorKind::Unexpected)));
     let s = good.replacen("\nBT\nBOB", "\nBOB", 1);
     assert!(matches!(ek(&s), Some(ParseErrorKind::Missing(Field::Text))));
     let s: String = good.split("BOB SAMPLE").next().unwrap_or("").to_string();
-    assert!(matches!(ek(&s), Some(ParseErrorKind::Missing(Field::Signature))));
+    assert!(matches!(
+        ek(&s),
+        Some(ParseErrorKind::Missing(Field::Signature))
+    ));
     // A second signature line.
     let s = good.replacen("BOB SAMPLE\n", "BOB SAMPLE\nSECOND LINE\n", 1);
     assert_eq!(e(&s), Some(perr(11, ParseErrorKind::Unexpected)));
     // Seven address lines.
-    let s = good.replacen(
-        "JANE EXAMPLE\n",
-        "A\nB\nC\nD\nE\nJANE EXAMPLE\n",
-        1,
-    );
+    let s = good.replacen("JANE EXAMPLE\n", "A\nB\nC\nD\nE\nJANE EXAMPLE\n", 1);
     assert!(matches!(ek(&s), Some(ParseErrorKind::Unexpected)));
     // An address line too long.
     let s = good.replacen("JANE EXAMPLE", &"J".repeat(61), 1);
-    assert_eq!(e(&s), Some(perr(2, ParseErrorKind::Value(TextError::TooLong))));
+    assert_eq!(
+        e(&s),
+        Some(perr(2, ParseErrorKind::Value(TextError::TooLong)))
+    );
     // A record twice.
     let s = format!("{good}RCVD N0CALL DEC 21\n");
     assert_eq!(e(&s), Some(perr(15, ParseErrorKind::Unexpected)));
@@ -470,11 +568,26 @@ fn validate_refuses_what_would_not_read_back() {
     check(&|r| r.number = NUMBER_MAX + 1, Field::Number);
     check(&|r| r.handling.codes = 1 << Hx::B as u8, Field::Handling);
     check(&|r| r.handling.a_miles = 5, Field::Handling);
-    check(&|r| assert!(r.station.try_set(b"W1 BAW").is_ok()), Field::Station);
-    check(&|r| assert!(r.station.try_set(b"NOCALL").is_ok()), Field::Station);
-    check(&|r| assert!(r.place.try_set(b"ANYTOWN, RI").is_ok()), Field::Place);
-    check(&|r| assert!(r.place.try_set(b" ANYTOWN").is_ok()), Field::Place);
-    check(&|r| assert!(r.place.try_set(b"ROUTE 1830").is_ok()), Field::Place);
+    check(
+        &|r| assert!(r.station.try_set(b"W1 BAW").is_ok()),
+        Field::Station,
+    );
+    check(
+        &|r| assert!(r.station.try_set(b"NOCALL").is_ok()),
+        Field::Station,
+    );
+    check(
+        &|r| assert!(r.place.try_set(b"ANYTOWN, RI").is_ok()),
+        Field::Place,
+    );
+    check(
+        &|r| assert!(r.place.try_set(b" ANYTOWN").is_ok()),
+        Field::Place,
+    );
+    check(
+        &|r| assert!(r.place.try_set(b"ROUTE 1830").is_ok()),
+        Field::Place,
+    );
     check(&|r| r.time = Some(2400), Field::Time);
     check(&|r| assert!(r.zone.try_set(b"edt").is_ok()), Field::Time);
     check(
@@ -493,18 +606,42 @@ fn validate_refuses_what_would_not_read_back() {
         Field::Date,
     );
     check(&|r| r.address.truncate(0), Field::Address);
-    check(&|r| assert!(r.address.lines[1].try_set(b"BT").is_ok()), Field::Address);
-    check(&|r| assert!(r.address.lines[1].try_set(b"op note hi").is_ok()), Field::Address);
-    check(&|r| assert!(r.address.lines[1].try_set(b"123 456").is_ok()), Field::Address);
-    check(&|r| assert!(r.address.lines[1].try_set(b"RCVD X").is_ok()), Field::Address);
-    check(&|r| assert!(r.phone.try_set(b"401-555-0142").is_ok()), Field::Phone);
-    check(&|r| assert!(r.address_note.try_set(b"AR").is_ok()), Field::AddressNote);
+    check(
+        &|r| assert!(r.address.lines[1].try_set(b"BT").is_ok()),
+        Field::Address,
+    );
+    check(
+        &|r| assert!(r.address.lines[1].try_set(b"op note hi").is_ok()),
+        Field::Address,
+    );
+    check(
+        &|r| assert!(r.address.lines[1].try_set(b"123 456").is_ok()),
+        Field::Address,
+    );
+    check(
+        &|r| assert!(r.address.lines[1].try_set(b"RCVD X").is_ok()),
+        Field::Address,
+    );
+    check(
+        &|r| assert!(r.phone.try_set(b"401-555-0142").is_ok()),
+        Field::Phone,
+    );
+    check(
+        &|r| assert!(r.address_note.try_set(b"AR").is_ok()),
+        Field::AddressNote,
+    );
     check(&|r| r.text = Text::new(), Field::Text);
     check(&|r| assert!(r.text.try_set(b"A  B").is_ok()), Field::Text);
     check(&|r| assert!(r.text.try_set(b"A BT B").is_ok()), Field::Text);
     check(&|r| r.signature = Text::new(), Field::Signature);
-    check(&|r| assert!(r.signature.try_set(b"AR").is_ok()), Field::Signature);
-    check(&|r| assert!(r.received.when.try_set(b"DEC 20").is_ok()), Field::Records);
+    check(
+        &|r| assert!(r.signature.try_set(b"AR").is_ok()),
+        Field::Signature,
+    );
+    check(
+        &|r| assert!(r.received.when.try_set(b"DEC 20").is_ok()),
+        Field::Records,
+    );
     // Feb 29 is allowed (no year in a radiogram date).
     let mut r = rg();
     r.month = 2;
@@ -543,7 +680,14 @@ fn build_refusals() {
     let r = rg();
     for g in [0u8, 4, 6, 11] {
         assert_eq!(
-            build(&r, BuildOpts { groups_per_line: g, ..BuildOpts::default() }, &mut buf),
+            build(
+                &r,
+                BuildOpts {
+                    groups_per_line: g,
+                    ..BuildOpts::default()
+                },
+                &mut buf
+            ),
             Err(BuildError::Opts)
         );
     }
@@ -551,10 +695,16 @@ fn build_refusals() {
         Ok(n) => n,
         Err(e) => panic!("{e:?}"),
     };
-    assert_eq!(build(&r, BuildOpts::default(), &mut buf[..n - 1]), Err(BuildError::NoRoom));
+    assert_eq!(
+        build(&r, BuildOpts::default(), &mut buf[..n - 1]),
+        Err(BuildError::NoRoom)
+    );
     let mut t = rg();
     let too_long = "A ".repeat(TEXT_MAX);
-    assert_eq!(t.set_text(too_long.as_bytes(), true), Err(TextError::TooLong));
+    assert_eq!(
+        t.set_text(too_long.as_bytes(), true),
+        Err(TextError::TooLong)
+    );
     assert_eq!(t, rg(), "unchanged after a refusal");
 }
 
@@ -601,7 +751,10 @@ fn junk_never_panics() {
             let mut r2 = Radiogram::EMPTY;
             let w2 = parse(&buf[..n], &mut r2);
             assert_eq!(r2, r, "{:?}", String::from_utf8_lossy(&v));
-            assert_eq!(w2.map(|w| w.0 & !Warnings::NO_AR), Ok(w.0 & !Warnings::NO_AR));
+            assert_eq!(
+                w2.map(|w| w.0 & !Warnings::NO_AR),
+                Ok(w.0 & !Warnings::NO_AR)
+            );
         }
     }
     for len in 0..300 {

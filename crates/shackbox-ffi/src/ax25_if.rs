@@ -127,7 +127,10 @@ pub extern "C" fn sbx_ax25_set_params(
 #[no_mangle]
 pub extern "C" fn sbx_ax25_set_extended(on: c_int) -> c_int {
     let s = st();
-    let cfg = Config { extended: on != 0, ..s.cfg };
+    let cfg = Config {
+        extended: on != 0,
+        ..s.cfg
+    };
     if s.link.set_config(cfg) {
         s.cfg = cfg;
         0
@@ -149,7 +152,10 @@ pub extern "C" fn sbx_ax25_extended() -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_ax25_set_xid(on: c_int) -> c_int {
     let s = st();
-    let cfg = Config { xid: on != 0, ..s.cfg };
+    let cfg = Config {
+        xid: on != 0,
+        ..s.cfg
+    };
     if s.link.set_config(cfg) {
         s.cfg = cfg;
         0
@@ -164,7 +170,10 @@ pub extern "C" fn sbx_ax25_set_xid(on: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_ax25_set_srej(on: c_int) -> c_int {
     let s = st();
-    let cfg = Config { srej: on != 0, ..s.cfg };
+    let cfg = Config {
+        srej: on != 0,
+        ..s.cfg
+    };
     if s.link.set_config(cfg) {
         s.cfg = cfg;
         0

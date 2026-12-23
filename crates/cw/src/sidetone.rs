@@ -212,7 +212,10 @@ mod tests {
             let mut got = runs(&a, rate);
             // The first half of the opening edge is below half level: a
             // quiet run shorter than the edge, not a gap.
-            if got.first().is_some_and(|r| !r.0 && r.1 < rate as usize * 5 / 1000) {
+            if got
+                .first()
+                .is_some_and(|r| !r.0 && r.1 < rate as usize * 5 / 1000)
+            {
                 got.remove(0);
             }
             assert_eq!(got.len(), want.len(), "rate {rate}");
@@ -229,7 +232,10 @@ mod tests {
             // Whole message length: the sum of the expected units.
             let units: usize = want.iter().map(|r| r.1).sum();
             let total = units as f64 * dit;
-            assert!((a.len() as f64 - total).abs() <= rate as f64 * 0.01, "rate {rate}");
+            assert!(
+                (a.len() as f64 - total).abs() <= rate as f64 * 0.01,
+                "rate {rate}"
+            );
         }
     }
 
@@ -324,7 +330,10 @@ mod tests {
             }
         }
         let want = (50 + 4 * 2 + 7) * 480; // dits x 480 samples
-        assert!((n2 as i64 - want as i64).abs() < 100, "{n2} samples, want {want}");
+        assert!(
+            (n2 as i64 - want as i64).abs() < 100,
+            "{n2} samples, want {want}"
+        );
     }
 
     #[test]

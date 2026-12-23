@@ -54,7 +54,10 @@ impl Keep {
             return true;
         }
         let digits = k.strip_prefix(b"-").unwrap_or(k);
-        self.small_numbers && !digits.is_empty() && digits.len() <= 2 && digits.iter().all(u8::is_ascii_digit)
+        self.small_numbers
+            && !digits.is_empty()
+            && digits.len() <= 2
+            && digits.iter().all(u8::is_ascii_digit)
     }
 }
 
@@ -220,7 +223,9 @@ impl Reducer {
             return Ok(());
         }
         let end = self.len.checked_add(b.len()).ok_or(Error::Full)?;
-        out.get_mut(self.len..end).ok_or(Error::Full)?.copy_from_slice(b);
+        out.get_mut(self.len..end)
+            .ok_or(Error::Full)?
+            .copy_from_slice(b);
         self.len = end;
         Ok(())
     }
@@ -309,7 +314,10 @@ impl Reducer {
     }
 
     fn push_lit(&mut self, c: u8) -> Result<(), Error> {
-        let s = self.lit.get_mut(usize::from(self.lit_len)).ok_or(Error::Syntax)?;
+        let s = self
+            .lit
+            .get_mut(usize::from(self.lit_len))
+            .ok_or(Error::Syntax)?;
         *s = c;
         self.lit_len += 1;
         Ok(())
@@ -492,7 +500,11 @@ impl Reducer {
             St::After => match c {
                 _ if is_ws(c) => Ok(()),
                 b',' => {
-                    self.st = if self.in_array() { St::Value } else { St::ObjKey };
+                    self.st = if self.in_array() {
+                        St::Value
+                    } else {
+                        St::ObjKey
+                    };
                     Ok(())
                 }
                 b']' | b'}' => self.close(out, c),
@@ -545,7 +557,10 @@ impl Reducer {
 mod tests {
     use super::*;
 
-    const K: Keep = Keep { names: &[b"a", b"b", b"keep"], small_numbers: false };
+    const K: Keep = Keep {
+        names: &[b"a", b"b", b"keep"],
+        small_numbers: false,
+    };
 
     fn reduce_in(keep: Keep, doc: &[u8], step: usize, cap: usize) -> Result<String, Error> {
         let mut out = vec![0u8; cap];
@@ -567,16 +582,26 @@ mod tests {
             "drop": {"keep": 1}, "keep": {"z": [1,2], "a": {}} } "#;
         let want = r#"{"a":1,"b":[{"keep":true},"t",-1.5e3],"keep":{"a":{}}}"#;
         for step in 1..=doc.len() {
-            assert_eq!(reduce_in(K, doc.as_bytes(), step, 4096).as_deref(), Ok(want), "step {step}");
+            assert_eq!(
+                reduce_in(K, doc.as_bytes(), step, 4096).as_deref(),
+                Ok(want),
+                "step {step}"
+            );
         }
     }
 
     #[test]
     fn the_result_is_valid_json_with_commas_right() {
         // Dropped first, middle and last members.
-        assert_eq!(reduce(r#"{"x":1,"a":2,"y":3,"b":4,"z":5}"#).as_deref(), Ok(r#"{"a":2,"b":4}"#));
+        assert_eq!(
+            reduce(r#"{"x":1,"a":2,"y":3,"b":4,"z":5}"#).as_deref(),
+            Ok(r#"{"a":2,"b":4}"#)
+        );
         assert_eq!(reduce(r#"{"x":1}"#).as_deref(), Ok("{}"));
-        assert_eq!(reduce(r#"[{"x":1},{"a":[]},[],{}]"#).as_deref(), Ok(r#"[{},{"a":[]},[],{}]"#));
+        assert_eq!(
+            reduce(r#"[{"x":1},{"a":[]},[],{}]"#).as_deref(),
+            Ok(r#"[{},{"a":[]},[],{}]"#)
+        );
         assert_eq!(reduce(r#""top""#).as_deref(), Ok(r#""top""#));
         assert_eq!(reduce("  12  ").as_deref(), Ok("12"));
         assert_eq!(reduce("12").as_deref(), Ok("12"));
@@ -589,36 +614,88 @@ mod tests {
         // 42 whole escapes fit in 256 bytes; the string is closed.
         assert_eq!(out, format!(r#"["{}"]"#, "\\u0041".repeat(42)));
         let long = format!(r#"{{"a":"{}","b":1}}"#, "x".repeat(10_000));
-        assert_eq!(reduce(&long).unwrap(), format!(r#"{{"a":"{}","b":1}}"#, "x".repeat(STR_CAP as usize)));
-        assert_eq!(reduce(r#"["a\"b\\c\/\n"]"#).as_deref(), Ok(r#"["a\"b\\c\/\n"]"#));
+        assert_eq!(
+            reduce(&long).unwrap(),
+            format!(r#"{{"a":"{}","b":1}}"#, "x".repeat(STR_CAP as usize))
+        );
+        assert_eq!(
+            reduce(r#"["a\"b\\c\/\n"]"#).as_deref(),
+            Ok(r#"["a\"b\\c\/\n"]"#)
+        );
     }
 
     #[test]
     fn small_number_names() {
-        let k = Keep { names: &[b"R"], small_numbers: true };
+        let k = Keep {
+            names: &[b"R"],
+            small_numbers: true,
+        };
         let doc = br#"{"-1":{"R":1,"T":2},"0":{"R":3},"100":{"R":4},"x":5}"#;
-        assert_eq!(reduce_in(k, doc, 1, 100).as_deref(), Ok(r#"{"-1":{"R":1},"0":{"R":3}}"#));
+        assert_eq!(
+            reduce_in(k, doc, 1, 100).as_deref(),
+            Ok(r#"{"-1":{"R":1},"0":{"R":3}}"#)
+        );
     }
 
     #[test]
     fn refused() {
         for bad in [
-            "", "{", "[1,]", "[,1]", "{\"a\":}", "{\"a\" 1}", "{,}", "{\"a\":1,}", "[1 2]", "01", "1.", "-", "1e", "+1", "tru", "nulll", "[}", "{]", "]", "\"abc", "\"a\x01b\"", "\"\\x\"", "\"\\u12g4\"", "{\"\\q\":1}", "{1:2}", "[1]x", "[1] [2]", "{\"a\":1}}",
+            "",
+            "{",
+            "[1,]",
+            "[,1]",
+            "{\"a\":}",
+            "{\"a\" 1}",
+            "{,}",
+            "{\"a\":1,}",
+            "[1 2]",
+            "01",
+            "1.",
+            "-",
+            "1e",
+            "+1",
+            "tru",
+            "nulll",
+            "[}",
+            "{]",
+            "]",
+            "\"abc",
+            "\"a\x01b\"",
+            "\"\\x\"",
+            "\"\\u12g4\"",
+            "{\"\\q\":1}",
+            "{1:2}",
+            "[1]x",
+            "[1] [2]",
+            "{\"a\":1}}",
         ] {
             assert!(reduce(bad).is_err(), "{bad:?}");
         }
         assert_eq!(reduce(&"[".repeat(33)), Err(Error::TooDeep));
-        assert_eq!(reduce(&format!("{}{}", "[".repeat(32), "]".repeat(32))).as_deref(), Ok(format!("{}{}", "[".repeat(32), "]".repeat(32)).as_str()));
-        assert_eq!(reduce(&format!("[{}]", "1".repeat(100))), Err(Error::Syntax));
-        assert_eq!(reduce_in(K, br#"{"a":[1,2,3,4,5]}"#, 3, 8), Err(Error::Full));
+        assert_eq!(
+            reduce(&format!("{}{}", "[".repeat(32), "]".repeat(32))).as_deref(),
+            Ok(format!("{}{}", "[".repeat(32), "]".repeat(32)).as_str())
+        );
+        assert_eq!(
+            reduce(&format!("[{}]", "1".repeat(100))),
+            Err(Error::Syntax)
+        );
+        assert_eq!(
+            reduce_in(K, br#"{"a":[1,2,3,4,5]}"#, 3, 8),
+            Err(Error::Full)
+        );
         // Deep inside a dropped value is still checked.
         assert_eq!(reduce(r#"{"x":[1,{"y":[2,]}],"a":1}"#), Err(Error::Syntax));
-        assert_eq!(reduce(&format!(r#"{{"x":{}}}"#, "[".repeat(40))), Err(Error::TooDeep));
+        assert_eq!(
+            reduce(&format!(r#"{{"x":{}}}"#, "[".repeat(40))),
+            Err(Error::TooDeep)
+        );
     }
 
     #[test]
     fn fuzz_never_panics_and_output_is_json_when_accepted() {
-        let seed = br#"{"a":[1,2.5,-3e2,true,false,null,"s\u0041\n"],"x":{"b":{"keep":[{}]}},"b":"z"}"#;
+        let seed =
+            br#"{"a":[1,2.5,-3e2,true,false,null,"s\u0041\n"],"x":{"b":{"keep":[{}]}},"b":"z"}"#;
         let mut rng = 0x1234_5678_u32;
         let mut next = || {
             rng ^= rng << 13;
@@ -644,7 +721,10 @@ mod tests {
             let mut out = vec![0u8; 512];
             let mut r = Reducer::new(K);
             let step = (next() % 7 + 1) as usize;
-            if d.chunks(step).try_for_each(|p| r.feed(&mut out, p)).is_err() {
+            if d.chunks(step)
+                .try_for_each(|p| r.feed(&mut out, p))
+                .is_err()
+            {
                 continue;
             }
             if let Ok(n) = r.finish(&mut out) {

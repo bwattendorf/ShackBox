@@ -46,7 +46,9 @@ pub fn turn_start(bw: Bandwidth, t: &TurnState) -> (TurnStart, usize) {
         let s = match t.queued {
             0 if t.since_header_ms < HOLD_EMPTY_MS => TurnStart::Hold,
             0 => TurnStart::Idle,
-            _ if t.since_header_ms < HOLD_QUEUED_MS && t.kind == TurnKind::Partial => TurnStart::Hold,
+            _ if t.since_header_ms < HOLD_QUEUED_MS && t.kind == TurnKind::Partial => {
+                TurnStart::Hold
+            }
             _ if t.kind == TurnKind::Prompt => TurnStart::Data(HintOverride::Off),
             _ => TurnStart::Data(HintOverride::TableMinimum),
         };
@@ -60,5 +62,12 @@ pub fn turn_start(bw: Bandwidth, t: &TurnState) -> (TurnStart, usize) {
     if t.queued <= payload_len(bw, n) && t.offered > cap && t.queued != held {
         return (TurnStart::Hold, t.queued);
     }
-    (TurnStart::Data(if t.next_tx > cap { HintOverride::Max } else { HintOverride::Off }), held)
+    (
+        TurnStart::Data(if t.next_tx > cap {
+            HintOverride::Max
+        } else {
+            HintOverride::Off
+        }),
+        held,
+    )
 }

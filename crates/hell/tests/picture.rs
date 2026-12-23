@@ -15,7 +15,10 @@ use hell::tall::TALL_ROWS;
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.0 >> 33
     }
     /// Gaussian, unit variance.
@@ -60,7 +63,9 @@ fn glyph_cols(c: u8) -> [u16; 5] {
 }
 
 fn columns(text: &[u8]) -> Vec<u16> {
-    text.iter().flat_map(|&c| glyph_cols(c).into_iter().chain([0, 0])).collect()
+    text.iter()
+        .flat_map(|&c| glyph_cols(c).into_iter().chain([0, 0]))
+        .collect()
 }
 
 struct Sig {
@@ -79,7 +84,10 @@ fn audio(s: &Sig, text: &[u8]) -> Vec<i16> {
     let fs = 8000.0;
     let cols = columns(text);
     let slot = fs / (245.0 * s.clock);
-    let slots: Vec<bool> = cols.iter().flat_map(|&c| (0..14).map(move |k| c >> k & 1 == 1)).collect();
+    let slots: Vec<bool> = cols
+        .iter()
+        .flat_map(|&c| (0..14).map(move |k| c >> k & 1 == 1))
+        .collect();
     let mut rng = Rng(s.seed);
     // A start that is not on a slot or sample boundary.
     let lead = fs + (rng.next() % 1000) as f64 * slot / 1000.0 * 14.0;
@@ -137,9 +145,18 @@ fn score(series: &[f64], at: i64, g: &[u16; 5], rot: usize) -> f64 {
     let mut s = 0.0;
     for x in 0..5i64 {
         for k in 0..TALL_ROWS {
-            let want = if g[x as usize] >> k & 1 == 1 { 1.0 } else { -1.0 };
+            let want = if g[x as usize] >> k & 1 == 1 {
+                1.0
+            } else {
+                -1.0
+            };
             let i = at + x * 14 + k as i64 + rot as i64;
-            s += want * if i >= 0 { series.get(i as usize).copied().unwrap_or(0.0) } else { 0.0 };
+            s += want
+                * if i >= 0 {
+                    series.get(i as usize).copied().unwrap_or(0.0)
+                } else {
+                    0.0
+                };
         }
     }
     s
@@ -180,7 +197,12 @@ fn read(cols: &[[u8; TALL_ROWS]], text: &[u8]) -> Reading {
     let glyphs: Vec<(u8, [u16; 5])> = ALPHABET.iter().map(|&c| (c, glyph_cols(c))).collect();
     let one = |c: u8| -> Vec<(u8, [u16; 5])> { vec![(c, glyph_cols(c))] };
     let follow = |start: i64| -> Reading {
-        let mut r = Reading { right: 0, of: 0, rots: vec![], text: String::new() };
+        let mut r = Reading {
+            right: 0,
+            of: 0,
+            rots: vec![],
+            text: String::new(),
+        };
         let mut at = start;
         for &c in text {
             if c != b' ' {
@@ -192,7 +214,11 @@ fn read(cols: &[[u8; TALL_ROWS]], text: &[u8]) -> Reading {
                     f
                 } else {
                     let (sc, _, f) = best_at(&series, &one(c), at, 24);
-                    if sc >= 0.5 * 70.0 { f } else { at }
+                    if sc >= 0.5 * 70.0 {
+                        f
+                    } else {
+                        at
+                    }
                 };
                 // What is read there.
                 let (_, got, found) = best_at(&series, &glyphs, at_c, 1);
@@ -217,20 +243,42 @@ fn read(cols: &[[u8; TALL_ROWS]], text: &[u8]) -> Reading {
     for j in (0..16).filter(|&j| text[j] != b' ' && text[j + 1] != b' ') {
         let (g0, g1) = (glyph_cols(text[j]), glyph_cols(text[j + 1]));
         let mut s: Vec<(f64, i64)> = (-(14 * 14)..series.len() as i64)
-            .map(|at| (score(&series, at, &g0, 0) + score(&series, at + 98, &g1, 0), at - 98 * j as i64))
+            .map(|at| {
+                (
+                    score(&series, at, &g0, 0) + score(&series, at + 98, &g1, 0),
+                    at - 98 * j as i64,
+                )
+            })
             .collect();
         s.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap());
         starts.extend(s.into_iter().take(8));
     }
-    starts.iter().take(40).map(|&(_, at)| follow(at)).max_by_key(|r| r.right).unwrap()
+    starts
+        .iter()
+        .take(40)
+        .map(|&(_, at)| follow(at))
+        .max_by_key(|r| r.right)
+        .unwrap()
 }
 
 fn feld(snr_db: f64, seed: u64) -> Sig {
-    Sig { tone: 980.0, blank: None, clock: 1.0, snr_db, seed }
+    Sig {
+        tone: 980.0,
+        blank: None,
+        clock: 1.0,
+        snr_db,
+        seed,
+    }
 }
 
 fn fsk(snr_db: f64, seed: u64) -> Sig {
-    Sig { tone: 980.0, blank: Some(1225.0), clock: 1.0, snr_db, seed }
+    Sig {
+        tone: 980.0,
+        blank: Some(1225.0),
+        clock: 1.0,
+        snr_db,
+        seed,
+    }
 }
 
 fn legibility(s: &Sig, keying: Keying, auto: bool) -> (f64, Reading) {
@@ -257,9 +305,15 @@ fn feld_hell_reads_through_noise_down_to_a_few_db() {
     for (snr, p) in &table {
         println!("  {snr:>5.1} dB in 3 kHz: {p:5.1}%");
     }
-    assert!(table[0].1 >= 97.0 && table[1].1 >= 97.0 && table[2].1 >= 90.0, "{table:?}");
+    assert!(
+        table[0].1 >= 97.0 && table[1].1 >= 97.0 && table[2].1 >= 90.0,
+        "{table:?}"
+    );
     // Worse noise never reads better (within one character in 3 runs).
-    assert!(table.windows(2).all(|w| w[1].1 <= w[0].1 + 2.0), "{table:?}");
+    assert!(
+        table.windows(2).all(|w| w[1].1 <= w[0].1 + 2.0),
+        "{table:?}"
+    );
 }
 
 #[test]
@@ -276,8 +330,14 @@ fn fsk_hell_reads_through_noise_down_to_a_few_db() {
     for (snr, p) in &table {
         println!("  {snr:>5.1} dB in 3 kHz: {p:5.1}%");
     }
-    assert!(table[0].1 >= 97.0 && table[1].1 >= 97.0 && table[2].1 >= 90.0, "{table:?}");
-    assert!(table.windows(2).all(|w| w[1].1 <= w[0].1 + 2.0), "{table:?}");
+    assert!(
+        table[0].1 >= 97.0 && table[1].1 >= 97.0 && table[2].1 >= 90.0,
+        "{table:?}"
+    );
+    assert!(
+        table.windows(2).all(|w| w[1].1 <= w[0].1 + 2.0),
+        "{table:?}"
+    );
 }
 
 #[test]
@@ -290,7 +350,12 @@ fn auto_stands_the_letters_upright_from_any_start() {
             // upright in the column: no slot up or down.
             let late = &r.rots[r.rots.len() / 4..];
             let upright = late.iter().filter(|&&x| x == 0).count();
-            assert!(p >= 94.0 && upright * 10 >= late.len() * 9, "seed {seed} {k:?}: {p}% {:?} {}", r.rots, r.text);
+            assert!(
+                p >= 94.0 && upright * 10 >= late.len() * 9,
+                "seed {seed} {k:?}: {p}% {:?} {}",
+                r.rots,
+                r.text
+            );
         }
     }
 }
@@ -336,8 +401,17 @@ fn fourteen_slips_go_round_and_each_moves_the_letters_down_a_slot() {
 
 #[test]
 fn a_sender_clock_off_by_half_a_percent_is_found_by_auto() {
-    for (clock, keying) in [(1.005, Keying::Tone), (0.995, Keying::Tone), (1.005, FSK), (0.997, FSK)] {
-        let mut s = if keying == Keying::Tone { feld(15.0, 7) } else { fsk(15.0, 7) };
+    for (clock, keying) in [
+        (1.005, Keying::Tone),
+        (0.995, Keying::Tone),
+        (1.005, FSK),
+        (0.997, FSK),
+    ] {
+        let mut s = if keying == Keying::Tone {
+            feld(15.0, 7)
+        } else {
+            fsk(15.0, 7)
+        };
         s.clock = clock;
         // Twice the text: time to settle.
         let text: Vec<u8> = TEXT.iter().chain(b" ").chain(TEXT).copied().collect();
@@ -356,7 +430,11 @@ fn a_sender_clock_off_by_half_a_percent_is_found_by_auto() {
             late.len()
         );
         assert!(r.right * 100 >= r.of * 97, "{}", r.text);
-        assert!((rx.trim_ppm() - want).abs() <= 1500, "trim {} for {want}", rx.trim_ppm());
+        assert!(
+            (rx.trim_ppm() - want).abs() <= 1500,
+            "trim {} for {want}",
+            rx.trim_ppm()
+        );
         assert!(upright * 10 >= late.len() * 9, "{:?}", r.rots);
     }
 }
@@ -379,13 +457,25 @@ fn a_slanted_picture_without_auto_reads_once_the_trim_is_set() {
     rx.set_trim_ppm(5000);
     let r = read(&receive(&mut rx, &a), TEXT);
     let spread = r.rots.iter().max().unwrap() - r.rots.iter().min().unwrap();
-    assert!(r.right * 100 >= r.of * 98 && spread <= 1, "{}/{} {:?}", r.right, r.of, r.rots);
+    assert!(
+        r.right * 100 >= r.of * 98 && spread <= 1,
+        "{}/{} {:?}",
+        r.right,
+        r.of,
+        r.rots
+    );
 }
 
 #[test]
 fn fsk_needs_the_right_tones_and_polarity() {
     // Ink high (blank below): the receiver told so reads it ...
-    let s = Sig { tone: 1225.0, blank: Some(980.0), clock: 1.0, snr_db: 20.0, seed: 4 };
+    let s = Sig {
+        tone: 1225.0,
+        blank: Some(980.0),
+        clock: 1.0,
+        snr_db: 20.0,
+        seed: 4,
+    };
     let (p, _) = legibility(&s, Keying::Fsk { blank_hz: 980.0 }, true);
     assert!(p >= 98.0, "{p}");
     // ... and the receiver set the other way round reads nothing of it.
@@ -393,7 +483,13 @@ fn fsk_needs_the_right_tones_and_polarity() {
     let mut rx = PictureRx::new(8000, 980.0, Keying::Fsk { blank_hz: 1225.0 });
     rx.set_auto(true);
     let r = read(&receive(&mut rx, &a), TEXT);
-    assert!(r.right * 100 <= r.of * 30, "{}/{} {}", r.right, r.of, r.text);
+    assert!(
+        r.right * 100 <= r.of * 30,
+        "{}/{} {}",
+        r.right,
+        r.of,
+        r.text
+    );
     // A Feld receiver on the ink tone of an FSK signal sees the blank tone
     // leak through: it reads worse than the FSK receiver at 0 dB.
     let s = fsk(0.0, 2);
@@ -407,7 +503,9 @@ fn fsk_needs_the_right_tones_and_polarity() {
 fn noise_alone_draws_next_to_nothing() {
     for seed in 1..=3 {
         let mut rng = Rng(seed);
-        let a: Vec<i16> = (0..8000 * 30).map(|_| (2000.0 * rng.gauss()) as i16).collect();
+        let a: Vec<i16> = (0..8000 * 30)
+            .map(|_| (2000.0 * rng.gauss()) as i16)
+            .collect();
         for k in [Keying::Tone, FSK] {
             let mut rx = PictureRx::new(8000, 980.0, k);
             rx.set_auto(true);
@@ -443,12 +541,16 @@ fn every_rate_reads_the_same_text() {
 #[ignore]
 fn real_recording() {
     let dir = std::env::var("SHACKBOX_AUDIO_DIR").expect("SHACKBOX_AUDIO_DIR");
-    let b = std::fs::read(std::path::Path::new(&dir).join("Sound_Sample_FeldHell.wav")).expect("the recording");
+    let b = std::fs::read(std::path::Path::new(&dir).join("Sound_Sample_FeldHell.wav"))
+        .expect("the recording");
     let mut p = 12;
     while &b[p..p + 4] != b"data" {
         p += 8 + u32::from_le_bytes(b[p + 4..p + 8].try_into().unwrap()) as usize;
     }
-    let a: Vec<i16> = b[p + 8..].chunks_exact(2).map(|x| i16::from_le_bytes([x[0], x[1]])).collect();
+    let a: Vec<i16> = b[p + 8..]
+        .chunks_exact(2)
+        .map(|x| i16::from_le_bytes([x[0], x[1]]))
+        .collect();
     let mut rows = vec![];
     for (auto, slips) in [(true, 0), (false, 0), (false, 7)] {
         let mut rx = PictureRx::new(8000, 1000.0, Keying::Tone);
@@ -457,7 +559,11 @@ fn real_recording() {
             rx.slip_one();
         }
         let cols = receive(&mut rx, &a);
-        println!("auto {auto} slips {slips}: {} columns, trim {} ppm", cols.len(), rx.trim_ppm());
+        println!(
+            "auto {auto} slips {slips}: {} columns, trim {} ppm",
+            cols.len(),
+            rx.trim_ppm()
+        );
         for _copy in 0..2 {
             for k in 0..TALL_ROWS {
                 rows.push(cols.iter().map(|c| c[k]).collect::<Vec<u8>>());
@@ -469,7 +575,11 @@ fn real_recording() {
         let w = rows.iter().map(|r| r.len()).max().unwrap();
         let mut f = format!("P5 {w} {} 255\n", rows.len()).into_bytes();
         for r in &rows {
-            f.extend(r.iter().copied().chain(std::iter::repeat_n(60, w - r.len())));
+            f.extend(
+                r.iter()
+                    .copied()
+                    .chain(std::iter::repeat_n(60, w - r.len())),
+            );
         }
         std::fs::write(path, f).unwrap();
     }

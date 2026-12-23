@@ -14,7 +14,10 @@ pub struct Tmp(pub PathBuf);
 
 impl Tmp {
     pub fn new(tag: &str) -> Tmp {
-        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         let p = std::env::temp_dir().join(format!(
             "shackbox-sign-test-{tag}-{}-{}-{t}",
             std::process::id(),
@@ -49,7 +52,9 @@ pub fn content(seed: u32, len: usize) -> Vec<u8> {
 }
 
 pub fn put(dir: &Path, card_path: &str, data: &[u8]) {
-    let p = card_path.split('/').fold(dir.to_path_buf(), |p, s| p.join(s));
+    let p = card_path
+        .split('/')
+        .fold(dir.to_path_buf(), |p, s| p.join(s));
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
     std::fs::write(p, data).unwrap();
 }
@@ -71,7 +76,11 @@ pub fn run(args: &[&str]) -> Output {
 }
 
 pub fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
 }
 
 /// A release folder, a fresh TEST key pair and a signed manifest, all
@@ -93,20 +102,46 @@ pub fn setup(tag: &str) -> Setup {
     let tmp = Tmp::new(tag);
     let rel = tmp.path("release");
     release_dir(&rel);
-    let (secret, public, man) = (tmp.path("test.secret"), tmp.path("test.pub"), tmp.path("MANIFEST.TXT"));
+    let (secret, public, man) = (
+        tmp.path("test.secret"),
+        tmp.path("test.pub"),
+        tmp.path("MANIFEST.TXT"),
+    );
     let o = run(&["keygen", "--out", s(&secret), "--pub", s(&public)]);
     assert!(o.status.success(), "{}", text(&o));
     let o = run(&[
-        "manifest", "--dir", s(&rel), "--seq", "17", "--version", "0.6.0-beta3", "--channel", "beta", "--min-seq", "12",
-        "--out", s(&man),
+        "manifest",
+        "--dir",
+        s(&rel),
+        "--seq",
+        "17",
+        "--version",
+        "0.6.0-beta3",
+        "--channel",
+        "beta",
+        "--min-seq",
+        "12",
+        "--out",
+        s(&man),
     ]);
     assert!(o.status.success(), "{}", text(&o));
     let o = run(&["sign", "--key", s(&secret), s(&man)]);
     assert!(o.status.success(), "{}", text(&o));
-    Setup { tmp, rel, secret, public, man }
+    Setup {
+        tmp,
+        rel,
+        secret,
+        public,
+        man,
+    }
 }
 
 /// The secret key's hex digits, from the test's own secret file.
 pub fn secret_hex(secret: &Path) -> String {
-    std::fs::read_to_string(secret).unwrap().lines().nth(1).unwrap().to_string()
+    std::fs::read_to_string(secret)
+        .unwrap()
+        .lines()
+        .nth(1)
+        .unwrap()
+        .to_string()
 }

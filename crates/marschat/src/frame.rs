@@ -152,7 +152,11 @@ pub fn crc8(data: &[u8]) -> u8 {
     for &d in data {
         r ^= d;
         for _ in 0..8 {
-            r = if r & 0x80 != 0 { (r << 1) ^ 0x2F } else { r << 1 };
+            r = if r & 0x80 != 0 {
+                (r << 1) ^ 0x2F
+            } else {
+                r << 1
+            };
         }
     }
     !r
@@ -207,9 +211,16 @@ pub fn classify(bits: u64) -> Class {
         kind: Kind::from_bits((bits >> 47) as u8),
         seq: (bits >> 44) as u8 & 7,
         ack: (bits >> 41) as u8 & 7,
-        flags: if bits >> 40 & 1 != 0 { FLAG_ENCRYPTED } else { 0 }
-            | if bits >> 39 & 1 != 0 { FLAG_MORE } else { 0 }
-            | if bits >> 38 & 1 != 0 { FLAG_CYRILLIC } else { 0 },
+        flags: if bits >> 40 & 1 != 0 {
+            FLAG_ENCRYPTED
+        } else {
+            0
+        } | if bits >> 39 & 1 != 0 { FLAG_MORE } else { 0 }
+            | if bits >> 38 & 1 != 0 {
+                FLAG_CYRILLIC
+            } else {
+                0
+            },
         payload: (bits >> 8) as u32 & 0x3FFF_FFFF,
     };
     if f.kind.is_text() && !f.encrypted() && f.codes()[0] == 63 {

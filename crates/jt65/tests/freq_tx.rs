@@ -11,7 +11,14 @@ use jt65::Submode;
 /// One minute at 12 kHz: the transmission 1 s in, sync at `hz`, at
 /// `snr_db` in 2500 Hz, and `other` (text, sync Hz) from the synthesiser
 /// at -15 dB, in noise of standard deviation 1000.
-fn on_air(text: &str, mode: Submode, hz: i32, snr_db: f64, other: (&str, f64), seed: u64) -> Vec<i16> {
+fn on_air(
+    text: &str,
+    mode: Submode,
+    hz: i32,
+    snr_db: f64,
+    other: (&str, f64),
+    seed: u64,
+) -> Vec<i16> {
     let mut m = Modulator::new();
     m.set_offset_hz(hz);
     m.start(&jt65::tones_for(text).expect("packs"), mode);
@@ -26,7 +33,14 @@ fn on_air(text: &str, mode: Submode, hz: i32, snr_db: f64, other: (&str, f64), s
         n += 1;
     }
     assert_eq!(n, TOTAL_SAMPLES as usize);
-    add_signal(&mut buf, other.0, mode, other.1, 1.0, amp_for(-15.0, 1000.0));
+    add_signal(
+        &mut buf,
+        other.0,
+        mode,
+        other.1,
+        1.0,
+        amp_for(-15.0, 1000.0),
+    );
     add_noise(&mut buf, 1000.0, &mut Rng(seed));
     to_i16(&buf)
 }
@@ -41,10 +55,31 @@ fn texts(d: &[jt65::rx::Decode]) -> Vec<&str> {
 fn every_submode_decodes_from_the_frequency_samples() {
     for (mode, hz) in [(Submode::A, 1270), (Submode::B, 900), (Submode::C, 700)] {
         let mut rx = receiver(mode);
-        let d = decode(&mut rx, &on_air("CQ K1ABC FN42", mode, hz, -10.0, ("W9XYZ K1ABC -15", 2000.0), 3));
-        assert_eq!(texts(&d), ["CQ K1ABC FN42", "W9XYZ K1ABC -15"], "{mode:?} {d:?}");
-        let ours = d.iter().find(|x| x.text.as_str() == "CQ K1ABC FN42").expect("decoded");
-        assert!((f64::from(ours.freq_hz) - f64::from(hz)).abs() < 1.5, "{mode:?} {}", ours.freq_hz);
+        let d = decode(
+            &mut rx,
+            &on_air(
+                "CQ K1ABC FN42",
+                mode,
+                hz,
+                -10.0,
+                ("W9XYZ K1ABC -15", 2000.0),
+                3,
+            ),
+        );
+        assert_eq!(
+            texts(&d),
+            ["CQ K1ABC FN42", "W9XYZ K1ABC -15"],
+            "{mode:?} {d:?}"
+        );
+        let ours = d
+            .iter()
+            .find(|x| x.text.as_str() == "CQ K1ABC FN42")
+            .expect("decoded");
+        assert!(
+            (f64::from(ours.freq_hz) - f64::from(hz)).abs() < 1.5,
+            "{mode:?} {}",
+            ours.freq_hz
+        );
         assert!(ours.dt_s.abs() < 0.1, "{mode:?} {}", ours.dt_s);
         assert_eq!(ours.hard_errors, 0, "{mode:?}");
     }
@@ -53,6 +88,16 @@ fn every_submode_decodes_from_the_frequency_samples() {
 #[test]
 fn a_weak_signal_from_the_frequency_samples_still_decodes() {
     let mut rx = receiver(Submode::A);
-    let d = decode(&mut rx, &on_air("K1ABC W9XYZ R-15", Submode::A, 1500, -20.0, ("CQ K1ABC FN42", 600.0), 9));
+    let d = decode(
+        &mut rx,
+        &on_air(
+            "K1ABC W9XYZ R-15",
+            Submode::A,
+            1500,
+            -20.0,
+            ("CQ K1ABC FN42", 600.0),
+            9,
+        ),
+    );
     assert_eq!(texts(&d), ["CQ K1ABC FN42", "K1ABC W9XYZ R-15"], "{d:?}");
 }

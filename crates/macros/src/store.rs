@@ -30,7 +30,8 @@ pub const LABEL_MAX: usize = 8;
 /// Longest template.
 pub const TEXT_MAX: usize = 160;
 
-const HEADER: &[u8] = b"# ShackBox text macros: MODE;SLOT;LABEL;TEXT (slot 1-8, empty TEXT clears)\n";
+const HEADER: &[u8] =
+    b"# ShackBox text macros: MODE;SLOT;LABEL;TEXT (slot 1-8, empty TEXT clears)\n";
 /// Longest line [`Store::write`] makes: "OLIVIA;8;" + label + ";" + text + LF.
 const LINE_MAX: usize = 6 + 3 + LABEL_MAX + 1 + TEXT_MAX + 1;
 /// A buffer this size always holds [`Store::write`]'s file.
@@ -63,7 +64,12 @@ struct Macro {
     text_len: u8,
 }
 
-const EMPTY: Macro = Macro { label: [0; LABEL_MAX], label_len: 0, text: [0; TEXT_MAX], text_len: 0 };
+const EMPTY: Macro = Macro {
+    label: [0; LABEL_MAX],
+    label_len: 0,
+    text: [0; TEXT_MAX],
+    text_len: 0,
+};
 
 /// Default CQ, reply and 73 texts for a mode (slots 1..3).
 fn defaults(mode: Mode) -> [(&'static str, &'static str); 3] {
@@ -113,8 +119,14 @@ fn printable(c: u8) -> bool {
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|&c| c != b' ' && c != b'\t').unwrap_or(s.len());
-    let b = s.iter().rposition(|&c| c != b' ' && c != b'\t').map_or(a, |b| b + 1);
+    let a = s
+        .iter()
+        .position(|&c| c != b' ' && c != b'\t')
+        .unwrap_or(s.len());
+    let b = s
+        .iter()
+        .rposition(|&c| c != b' ' && c != b'\t')
+        .map_or(a, |b| b + 1);
     s.get(a..b).unwrap_or(&[])
 }
 
@@ -128,7 +140,9 @@ fn slot_number(s: &[u8]) -> Option<usize> {
 impl Store {
     /// Every slot empty.
     pub const fn new() -> Store {
-        Store { m: [[EMPTY; SLOTS]; MODES] }
+        Store {
+            m: [[EMPTY; SLOTS]; MODES],
+        }
     }
 
     /// The shipped CQ, REPLY and 73 macros in slots 1..3 of each mode.
@@ -161,12 +175,21 @@ impl Store {
     /// `None` for a slot out of range.
     pub fn get(&self, mode: Mode, slot: usize) -> Option<(&[u8], &[u8])> {
         let m = self.slot(mode, slot)?;
-        Some((m.label.get(..m.label_len as usize)?, m.text.get(..m.text_len as usize)?))
+        Some((
+            m.label.get(..m.label_len as usize)?,
+            m.text.get(..m.text_len as usize)?,
+        ))
     }
 
     /// Put a macro in `slot` (0..8) of `mode`; an empty `text` clears it.
     /// Refused, nothing changed, when the label or text is not acceptable.
-    pub fn set(&mut self, mode: Mode, slot: usize, label: &[u8], text: &[u8]) -> Result<(), LineError> {
+    pub fn set(
+        &mut self,
+        mode: Mode,
+        slot: usize,
+        label: &[u8],
+        text: &[u8],
+    ) -> Result<(), LineError> {
         if slot >= SLOTS {
             return Err(LineError::Slot);
         }
@@ -179,12 +202,22 @@ impl Store {
         if !text.is_empty() {
             check(mode, text).map_err(LineError::Template)?;
         }
-        let m = self.m.get_mut(mode.index()).and_then(|r| r.get_mut(slot)).ok_or(LineError::Slot)?;
+        let m = self
+            .m
+            .get_mut(mode.index())
+            .and_then(|r| r.get_mut(slot))
+            .ok_or(LineError::Slot)?;
         *m = EMPTY;
         if !text.is_empty() {
-            m.label.get_mut(..label.len()).ok_or(LineError::Label)?.copy_from_slice(label);
+            m.label
+                .get_mut(..label.len())
+                .ok_or(LineError::Label)?
+                .copy_from_slice(label);
             m.label_len = label.len() as u8;
-            m.text.get_mut(..text.len()).ok_or(LineError::TooLong)?.copy_from_slice(text);
+            m.text
+                .get_mut(..text.len())
+                .ok_or(LineError::TooLong)?
+                .copy_from_slice(text);
             m.text_len = text.len() as u8;
         }
         Ok(())
@@ -214,12 +247,17 @@ impl Store {
 
     fn line(&mut self, line: &[u8], seen: &mut [[bool; SLOTS]; MODES]) -> Result<(), LineError> {
         let mut f = line.splitn(4, |&c| c == b';');
-        let (Some(mode), Some(slot), Some(label), Some(text)) = (f.next(), f.next(), f.next(), f.next()) else {
+        let (Some(mode), Some(slot), Some(label), Some(text)) =
+            (f.next(), f.next(), f.next(), f.next())
+        else {
             return Err(LineError::Fields);
         };
         let mode = Mode::from_name(trim(mode)).ok_or(LineError::Mode)?;
         let slot = slot_number(trim(slot)).ok_or(LineError::Slot)?;
-        let once = seen.get_mut(mode.index()).and_then(|r| r.get_mut(slot)).ok_or(LineError::Slot)?;
+        let once = seen
+            .get_mut(mode.index())
+            .and_then(|r| r.get_mut(slot))
+            .ok_or(LineError::Slot)?;
         if *once {
             return Err(LineError::Duplicate);
         }
@@ -282,7 +320,10 @@ mod tests {
         let mut z = Store::new();
         z.reset_defaults();
         let (mut a, mut b) = ([0u8; FILE_MAX], [0u8; FILE_MAX]);
-        assert_eq!(z.write(&mut a).map(|n| a[..n].to_vec()), d.write(&mut b).map(|n| b[..n].to_vec()));
+        assert_eq!(
+            z.write(&mut a).map(|n| a[..n].to_vec()),
+            d.write(&mut b).map(|n| b[..n].to_vec())
+        );
     }
 
     #[test]
@@ -302,7 +343,8 @@ mod tests {
                 let (label, text) = s.get(mode, slot).unwrap();
                 assert_eq!(label, want.as_bytes(), "{mode:?}");
                 let mut out = [0u8; 300];
-                let n = expand(mode, text, &ctx, &mut out).unwrap_or_else(|e| panic!("{mode:?} {slot}: {e:?}"));
+                let n = expand(mode, text, &ctx, &mut out)
+                    .unwrap_or_else(|e| panic!("{mode:?} {slot}: {e:?}"));
                 let out = &out[..n];
                 assert!(out.windows(6).any(|w| w == b"N0CALL"), "{mode:?} {slot}");
                 if slot > 0 {
@@ -345,9 +387,15 @@ mod tests {
                 (11, LineError::Template(Error::UnknownToken(6))),
             ]
         );
-        assert_eq!(s.get(Mode::Rtty, 3), Some((&b"RIG"[..], &b"RIG IS IC-705 5W<NL>"[..])));
+        assert_eq!(
+            s.get(Mode::Rtty, 3),
+            Some((&b"RIG"[..], &b"RIG IS IC-705 5W<NL>"[..]))
+        );
         // The text keeps its ';' and the first PSK slot 2 line wins.
-        assert_eq!(s.get(Mode::Psk, 1), Some((&b"tu"[..], &b"tu <CALL> 73; cu"[..])));
+        assert_eq!(
+            s.get(Mode::Psk, 1),
+            Some((&b"tu"[..], &b"tu <CALL> 73; cu"[..]))
+        );
         // "cw;1;;" cleared the default CQ.
         assert_eq!(s.get(Mode::Cw, 0), Some((&b""[..], &b""[..])));
         // A refused line changed nothing: HELL slot 2 is still the default.
@@ -358,7 +406,10 @@ mod tests {
     fn a_long_text_is_refused_by_set_and_by_load() {
         let mut s = Store::new();
         let long = "E".repeat(TEXT_MAX + 1);
-        assert_eq!(s.set(Mode::Psk, 0, b"L", long.as_bytes()), Err(LineError::TooLong));
+        assert_eq!(
+            s.set(Mode::Psk, 0, b"L", long.as_bytes()),
+            Err(LineError::TooLong)
+        );
         assert_eq!(s.set(Mode::Psk, 0, b"L", &long.as_bytes()[1..]), Ok(()));
         let (n, bad) = load(&mut s, &format!("PSK;2;L;{long}\n"));
         assert_eq!((n, bad), (0, vec![(1, LineError::TooLong)]));
@@ -371,7 +422,8 @@ mod tests {
     fn write_then_load_over_the_defaults_gives_the_same_store() {
         let mut a = Store::defaults();
         a.set(Mode::Cw, 0, b"", b"").unwrap();
-        a.set(Mode::Olivia, 7, b"SKED", b"QRV 14.072 <UTC>z; <DATE>").unwrap();
+        a.set(Mode::Olivia, 7, b"SKED", b"QRV 14.072 <UTC>z; <DATE>")
+            .unwrap();
         a.set(Mode::Hell, 5, b"ID", b"DE <MYCALL>").unwrap();
         let mut file = vec![0u8; FILE_MAX];
         let n = a.write(&mut file).unwrap();
@@ -403,7 +455,10 @@ mod tests {
         let mut out = vec![0u8; FILE_MAX];
         let n = s.write(&mut out).unwrap();
         // Only the longest mode name reaches the bound.
-        let short = ALL.iter().map(|m| SLOTS * (6 - m.name().len())).sum::<usize>();
+        let short = ALL
+            .iter()
+            .map(|m| SLOTS * (6 - m.name().len()))
+            .sum::<usize>();
         assert_eq!(n + short, FILE_MAX);
     }
 }

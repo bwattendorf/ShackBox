@@ -165,11 +165,24 @@ mod tests {
 
     #[test]
     fn junk_is_refused() {
-        for t in [&b""[..], b"-", b".", b"1.", b".5", b"1e", b"1e+", b"abc", b"1.2.3", b"1 ", b"--1", b"0x10", b"1,5"] {
+        for t in [
+            &b""[..],
+            b"-",
+            b".",
+            b"1.",
+            b".5",
+            b"1e",
+            b"1e+",
+            b"abc",
+            b"1.2.3",
+            b"1 ",
+            b"--1",
+            b"0x10",
+            b"1,5",
+        ] {
             assert_eq!(scaled(t, 2), None, "{:?}", core::str::from_utf8(t));
         }
         assert_eq!(scaled(b"1e30", 0), None, "too big");
         assert_eq!(scaled(b"99999999999999999999", 0), None);
     }
 }
-

@@ -2,7 +2,6 @@
 //! protocol description (tone numbers from the crate's encoder; the audio
 //! made here, not with the crate's modulator).
 
-
 use jt65::{Submode, SYMBOLS, TONE_HZ};
 
 pub const RATE: f64 = 12_000.0;
@@ -11,7 +10,10 @@ pub const MINUTE: usize = 60 * 12_000;
 pub struct Rng(pub u64);
 impl Rng {
     pub fn next_u32(&mut self) -> u32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 32) as u32
     }
     pub fn uniform(&mut self) -> f64 {
@@ -59,7 +61,9 @@ pub fn add_noise(buf: &mut [f64], sigma: f64, rng: &mut Rng) {
 }
 
 pub fn to_i16(buf: &[f64]) -> Vec<i16> {
-    buf.iter().map(|&v| v.round().clamp(-32768.0, 32767.0) as i16).collect()
+    buf.iter()
+        .map(|&v| v.round().clamp(-32768.0, 32767.0) as i16)
+        .collect()
 }
 
 pub fn receiver(mode: Submode) -> Box<jt65::rx::Receiver> {

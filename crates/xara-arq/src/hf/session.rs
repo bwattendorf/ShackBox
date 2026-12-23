@@ -1,17 +1,20 @@
-use crate::prelude::*;
 use crate::compression::Compression;
-use crate::hf::adapt::{Adaptation, SnrTrend, ack_decision, step, step_count, step_down, step_down_n};
+use crate::hf::adapt::{
+    Adaptation, SnrTrend, ack_decision, step, step_count, step_down, step_down_n,
+};
 use crate::hf::frames::{
     HINT_MAX, MAX_LEVEL, ReplyFormat, format_for_level, hint_table_minimum, parse, payload_len,
     queue_hint, queue_hint_text,
 };
 use crate::hf::timing::{
-    BREAK_BACKOFF_STEP, BREAK_SLACK, DISC_SLACK, FQ_WAIT_REPLIES, IDLE_DATA_WAIT, TICK, TICKS_PER_SEC, Timing,
-    WATCHDOG_LINKED, WATCHDOG_UNLINKED, codeword_ticks, ctrl_ticks, lead_ticks,
+    BREAK_BACKOFF_STEP, BREAK_SLACK, DISC_SLACK, FQ_WAIT_REPLIES, IDLE_DATA_WAIT, TICK,
+    TICKS_PER_SEC, Timing, WATCHDOG_LINKED, WATCHDOG_UNLINKED, codeword_ticks, ctrl_ticks,
+    lead_ticks,
 };
 use crate::hf::turn::{HintOverride, TurnKind, TurnStart, TurnState, turn_start};
 use crate::host::{HostEvent, HostSettings, LinkBw};
 use crate::link::Link;
+use crate::prelude::*;
 use crate::session::Core;
 use crate::textcomp::{START_STATE, compress, fill_frame, turn_compresses};
 use crate::time::{DISC_TIMEOUT_LIMIT, IDLE_POLL, IDLE_POLL_LIMIT, SECOND, Time};
@@ -41,7 +44,14 @@ pub struct Config {
 
 impl Config {
     pub fn new(bw: Bandwidth, mycall: &str) -> Self {
-        Self { bw, host: HostSettings::new(mycall, 15), p2p: false, cwid: false, seed: 1, offer_level: None }
+        Self {
+            bw,
+            host: HostSettings::new(mycall, 15),
+            p2p: false,
+            cwid: false,
+            seed: 1,
+            offer_level: None,
+        }
     }
 }
 
@@ -175,7 +185,12 @@ struct Chunk {
 
 impl Chunk {
     fn raw(q: &[u8], take: usize, last: bool) -> Self {
-        Chunk { data: q[..take].to_vec(), take, last, compressed: false }
+        Chunk {
+            data: q[..take].to_vec(),
+            take,
+            last,
+            compressed: false,
+        }
     }
 }
 
@@ -372,35 +387,57 @@ impl Session {
         let (seed, connect) = match (self.state, self.role) {
             (State::Listen, _) => (0, None),
             (State::Calling, _) => (call_hash(self.remote.as_bytes()), None),
-            (_, Role::Caller) => (call_hash(self.remote.as_bytes()), Some(call_hash(self.mycall.as_bytes()))),
+            (_, Role::Caller) => (
+                call_hash(self.remote.as_bytes()),
+                Some(call_hash(self.mycall.as_bytes())),
+            ),
             (_, Role::Answerer) => (
                 call_hash(self.mycall.as_bytes()),
                 (!self.remote.is_empty()).then(|| call_hash(self.remote.as_bytes())),
             ),
         };
-        let role = if self.state == State::Listen { Role::Answerer } else { self.role };
-        Keys { seed, mycalls, role, connect: connect.map(|h| (h, role)) }
+        let role = if self.state == State::Listen {
+            Role::Answerer
+        } else {
+            self.role
+        };
+        Keys {
+            seed,
+            mycalls,
+            role,
+            connect: connect.map(|h| (h, role)),
+        }
     }
 
     fn accepts(&self) -> Vec<u32> {
         let chat = self.cfg.host.chat;
         match self.state {
             State::Listen => self.request_codes(),
-            State::Answering => {
-                [QRT, ACK_REQ_0, ACK_REQ_1, QRT_NO_CWID].into_iter().chain(self.request_codes()).collect()
-            }
+            State::Answering => [QRT, ACK_REQ_0, ACK_REQ_1, QRT_NO_CWID]
+                .into_iter()
+                .chain(self.request_codes())
+                .collect(),
             State::Calling => match self.bw {
-                Bandwidth::Hz2750 => {
-                    connect_replies(Bandwidth::Hz2300).chain(connect_replies(Bandwidth::Hz2750)).collect()
-                }
+                Bandwidth::Hz2750 => connect_replies(Bandwidth::Hz2300)
+                    .chain(connect_replies(Bandwidth::Hz2750))
+                    .collect(),
                 bw => connect_replies(bw).collect(),
             },
             State::HeaderSent => vec![NACK, QRT, QRT_NO_CWID, BREAK, IDLE],
             State::Receiving => vec![QRT, ACK_REQ_0, ACK_REQ_1, QRT_NO_CWID, BREAK, IDLE],
-            State::Break if chat => vec![QRT, ACK_REQ_0, ACK_REQ_1, GO_AHEAD, QRT_NO_CWID, BREAK, IDLE],
-            State::Break => {
-                [QRT, ACK_REQ_0, ACK_REQ_1, GO_AHEAD, QRT_NO_CWID, IDLE].into_iter().chain(start_levels()).collect()
-            }
+            State::Break if chat => vec![
+                QRT,
+                ACK_REQ_0,
+                ACK_REQ_1,
+                GO_AHEAD,
+                QRT_NO_CWID,
+                BREAK,
+                IDLE,
+            ],
+            State::Break => [QRT, ACK_REQ_0, ACK_REQ_1, GO_AHEAD, QRT_NO_CWID, IDLE]
+                .into_iter()
+                .chain(start_levels())
+                .collect(),
             State::Sending => vec![
                 ACK_STAY,
                 NACK,
@@ -432,7 +469,9 @@ impl Session {
         let k = self.cfg.host.mycalls.len().min(ALIASES as usize) as u32;
         match self.bw {
             Bandwidth::Hz500 => connect_reqs(Bandwidth::Hz500, k).collect(),
-            _ => connect_reqs(Bandwidth::Hz2300, k).chain(connect_reqs(Bandwidth::Hz2750, k)).collect(),
+            _ => connect_reqs(Bandwidth::Hz2300, k)
+                .chain(connect_reqs(Bandwidth::Hz2750, k))
+                .collect(),
         }
     }
 
@@ -453,9 +492,16 @@ impl Session {
             bw: self.bw,
             keys: self.keys(),
             codes: self.accepts(),
-            levels: if receiving { self.expected_levels() } else { Vec::new() },
+            levels: if receiving {
+                self.expected_levels()
+            } else {
+                Vec::new()
+            },
             nframes: self.nframes(),
-            linked: !matches!(self.state, State::Listen | State::Answering | State::Calling | State::HeaderSent),
+            linked: !matches!(
+                self.state,
+                State::Listen | State::Answering | State::Calling | State::HeaderSent
+            ),
         };
         self.core.out.push_back(Output::Listen(l));
     }
@@ -509,7 +555,9 @@ impl Session {
         self.link.idle_timer = None;
         self.core.transmitting = true;
         self.link.deadline = None;
-        self.core.out.push_back(Output::Tx(Tx::Ctrl { code, fmt, extra }));
+        self.core
+            .out
+            .push_back(Output::Tx(Tx::Ctrl { code, fmt, extra }));
     }
 
     fn resend_last(&mut self) {
@@ -520,12 +568,20 @@ impl Session {
 
     fn feed_watchdog(&mut self, now: Time) {
         self.link.watchdog = Some(
-            now + if self.connected || self.state == State::HeaderSent { WATCHDOG_LINKED } else { WATCHDOG_UNLINKED },
+            now + if self.connected || self.state == State::HeaderSent {
+                WATCHDOG_LINKED
+            } else {
+                WATCHDOG_UNLINKED
+            },
         );
     }
 
     fn level_set(&mut self, new: Record) {
-        self.upsteps = if new <= self.upstep_from { 0 } else { self.upsteps + new.get() - self.upstep_from.get() };
+        self.upsteps = if new <= self.upstep_from {
+            0
+        } else {
+            self.upsteps + new.get() - self.upstep_from.get()
+        };
         self.upstep_from = new;
         self.prev_level = self.level;
         self.level = new;
@@ -533,7 +589,11 @@ impl Session {
 
     fn qrt(&mut self) {
         let code = if self.cwid() { QRT } else { QRT_NO_CWID };
-        let fmt = if matches!(self.state, State::Receiving | State::Answering) { self.fmt } else { Fmt::F0 };
+        let fmt = if matches!(self.state, State::Receiving | State::Answering) {
+            self.fmt
+        } else {
+            Fmt::F0
+        };
         self.send_ctrl(code, fmt, 0);
         self.set_state(State::Qrt);
     }
@@ -550,7 +610,9 @@ impl Session {
             let call = self.mycall.split('-').next().unwrap_or("").to_string();
             (self.link.deadline, self.link.watchdog, self.link.idle_timer) = (None, None, None);
             self.core.transmitting = true;
-            self.core.out.push_back(Output::Tx(Tx::CwId { call, blanks }));
+            self.core
+                .out
+                .push_back(Output::Tx(Tx::CwId { call, blanks }));
             self.set_state(State::Closing);
         } else {
             self.core.host(HostEvent::Disconnected);
@@ -576,13 +638,23 @@ impl Session {
         self.feed_watchdog(now);
         let code = connect_req(self.bw, 0);
         self.attempts += 1;
-        self.send_ctrl(code, Fmt::F0, if self.attempts == 1 { CALL_EXTRA_LEAD } else { 0 });
+        self.send_ctrl(
+            code,
+            Fmt::F0,
+            if self.attempts == 1 {
+                CALL_EXTRA_LEAD
+            } else {
+                0
+            },
+        );
     }
 
     pub fn send(&mut self, now: Time, data: &[u8]) {
         if self.hold_from.is_some() && self.role == Role::Answerer {
             let room = payload_len(self.bw, self.next_tx_level.min(self.bw.top_level()));
-            let keep = HOST_SINCE_RX_CAP.saturating_sub(self.host_since_rx.len()).min(data.len());
+            let keep = HOST_SINCE_RX_CAP
+                .saturating_sub(self.host_since_rx.len())
+                .min(data.len());
             self.host_since_rx.extend_from_slice(&data[..keep]);
             let acc = &self.host_since_rx;
             self.host_kind = if data.len() >= 6 && data.ends_with(b">\r") {
@@ -605,7 +677,11 @@ impl Session {
         if self.state == State::FqWait {
             return;
         }
-        let linking = self.connected || matches!(self.state, State::Calling | State::Answering | State::HeaderSent);
+        let linking = self.connected
+            || matches!(
+                self.state,
+                State::Calling | State::Answering | State::HeaderSent
+            );
         if linking && self.buffered() > 0 {
             self.link.disc_after_tx = true;
         } else {
@@ -638,7 +714,9 @@ impl Session {
         } else {
             0
         };
-        self.core.tx_end + (frame + more + (DISC_SLACK * self.carry.timing.base_allowance() as f64) as i64) * TICK
+        self.core.tx_end
+            + (frame + more + (DISC_SLACK * self.carry.timing.base_allowance() as f64) as i64)
+                * TICK
     }
 
     pub fn drop_link(&mut self) {
@@ -670,7 +748,9 @@ impl Session {
                 None => {
                     let f = self.fmt.min(self.carry.reply_fmt);
                     let code = if self.tx.final_sent { BREAK } else { ACK_STAY };
-                    self.carry.timing.ack_window(self.level) + lead_ticks(f, code) + codeword_ticks(f)
+                    self.carry.timing.ack_window(self.level)
+                        + lead_ticks(f, code)
+                        + codeword_ticks(f)
                 }
             }),
             State::Break => {
@@ -711,7 +791,8 @@ impl Session {
         }
         if self.link.files.due(now) {
             self.link.files.flush(&mut self.tx.buf);
-            if self.state == State::Idle && self.link.deadline.is_none() && !self.tx.buf.is_empty() {
+            if self.state == State::Idle && self.link.deadline.is_none() && !self.tx.buf.is_empty()
+            {
                 self.link.deadline = Some(now.max(self.core.tx_end + IDLE_DATA_WAIT * TICK));
             }
         }
@@ -727,8 +808,10 @@ impl Session {
         if !self.link.deadline_fired(now) {
             return;
         }
-        if matches!(self.state, State::HeaderSent | State::Sending | State::Break | State::IdleSent)
-            && self.link.disc_now
+        if matches!(
+            self.state,
+            State::HeaderSent | State::Sending | State::Break | State::IdleSent
+        ) && self.link.disc_now
         {
             self.link.disc_timeouts += 1;
             if self.link.disc_timeouts >= DISC_TIMEOUT_LIMIT {
@@ -748,7 +831,9 @@ impl Session {
             State::HeaderSent | State::Sending => {
                 let f = match self.req_fmt {
                     Some(f) => f.more_robust(),
-                    None if self.state == State::Sending => format_for_level(self.bw, self.level.down()),
+                    None if self.state == State::Sending => {
+                        format_for_level(self.bw, self.level.down())
+                    }
                     None => self.fmt.min(self.carry.reply_fmt),
                 };
                 self.req_fmt = Some(f);
@@ -778,7 +863,11 @@ impl Session {
         self.carry.snr_ref_db = f64::from(snr);
         self.carry.reply_fmt = fmt;
         if QRT_ANY.contains(&c.code) {
-            let blanks = if c.code == QRT { QRT_CWID_BLANKS[c.fmt.index()] } else { 0 };
+            let blanks = if c.code == QRT {
+                QRT_CWID_BLANKS[c.fmt.index()]
+            } else {
+                0
+            };
             self.close(blanks);
             return;
         }
@@ -809,7 +898,9 @@ impl Session {
             _ => false,
         };
         if measured {
-            self.carry.timing.ctrl(self.ticks_since_tx(&c), self.state == State::Calling);
+            self.carry
+                .timing
+                .ctrl(self.ticks_since_tx(&c), self.state == State::Calling);
         }
         match self.state {
             State::Listen => self.on_request(now, c),
@@ -842,7 +933,9 @@ impl Session {
     }
 
     fn on_request(&mut self, now: Time, c: CtrlIn) {
-        let Some((req_bw, alias)) = connect_req_alias(c.code) else { return };
+        let Some((req_bw, alias)) = connect_req_alias(c.code) else {
+            return;
+        };
         let bw = match req_bw {
             Bandwidth::Hz2300 if self.bw == Bandwidth::Hz500 => self.bw,
             Bandwidth::Hz2750 => self.bw,
@@ -852,7 +945,12 @@ impl Session {
         self.mycall = self.cfg.host.mycalls[alias as usize].clone();
         self.role = Role::Answerer;
         let q = self.adapt.level_from_snr(c.snr_norm, ANSWER_LEVEL_MAX, 6.0);
-        (self.level, self.prev_level, self.upstep_from, self.carry.rx_level) = (q, q, q, q);
+        (
+            self.level,
+            self.prev_level,
+            self.upstep_from,
+            self.carry.rx_level,
+        ) = (q, q, q, q);
         self.fallback.clear();
         let reply = connect_reply(self.bw, q.get() as u32);
         if self.state == State::Listen {
@@ -860,7 +958,15 @@ impl Session {
             self.state = State::Answering;
             self.feed_watchdog(now);
         }
-        self.send_ctrl(reply, Fmt::F1, if self.cfg.host.chat { 0 } else { ANSWER_EXTRA_LEAD });
+        self.send_ctrl(
+            reply,
+            Fmt::F1,
+            if self.cfg.host.chat {
+                0
+            } else {
+                ANSWER_EXTRA_LEAD
+            },
+        );
         self.announce();
     }
 
@@ -934,14 +1040,24 @@ impl Session {
     }
 
     fn on_reply(&mut self, c: CtrlIn) {
-        let Some((reply_bw, q)) = connect_reply_q(c.code) else { return };
-        let bw = if reply_bw == Bandwidth::Hz2300 && self.bw == Bandwidth::Hz500 { self.bw } else { reply_bw };
+        let Some((reply_bw, q)) = connect_reply_q(c.code) else {
+            return;
+        };
+        let bw = if reply_bw == Bandwidth::Hz2300 && self.bw == Bandwidth::Hz500 {
+            self.bw
+        } else {
+            reply_bw
+        };
         self.switch_bw(bw);
         let q = Record::clamped(q as usize, Record::MAX);
         self.link.comp = Compression::Off;
         let n = match self.cfg.offer_level {
             Some(o) => o.min(self.start_cap()),
-            None => self.adapt.level_from_snr(f64::from(self.carry.ctrl_snr_held), self.start_cap(), 3.0),
+            None => self.adapt.level_from_snr(
+                f64::from(self.carry.ctrl_snr_held),
+                self.start_cap(),
+                3.0,
+            ),
         };
         self.level = q;
         self.upstep_from = q;
@@ -955,7 +1071,9 @@ impl Session {
     }
 
     fn send_header(&mut self) {
-        let Some(HeaderTx { level: q, offer: n }) = self.header else { return };
+        let Some(HeaderTx { level: q, offer: n }) = self.header else {
+            return;
+        };
         let h = Header {
             call: self.mycall.clone(),
             valid: true,
@@ -964,12 +1082,19 @@ impl Session {
             reply: self.carry.reply_fmt.bits(),
             offer: n.get() as u8,
         };
-        let fb = h.to_frame(self.bw.level(q).frame_bytes() as usize, queue_hint(self.bw, q, 0), self.carry.marker);
+        let fb = h.to_frame(
+            self.bw.level(q).frame_bytes() as usize,
+            queue_hint(self.bw, q, 0),
+            self.carry.marker,
+        );
         self.fmt = format_for_level(self.bw, q);
         self.tx.final_sent = true;
         self.core.transmitting = true;
         self.link.deadline = None;
-        self.core.out.push_back(Output::Tx(Tx::Data { level: q, frames: vec![fb] }));
+        self.core.out.push_back(Output::Tx(Tx::Data {
+            level: q,
+            frames: vec![fb],
+        }));
     }
 
     fn ctrl_header_sent(&mut self, now: Time, c: CtrlIn) {
@@ -1002,8 +1127,17 @@ impl Session {
         self.link.start_files(&mut self.tx.buf);
         self.feed_watchdog(now);
         let (me, peer) = (self.mycall.clone(), self.remote.clone());
-        let (caller, answerer) = if self.role == Role::Caller { (me, peer) } else { (peer, me) };
-        self.core.host(HostEvent::Connected { caller, answerer, vias: Vec::new(), bw: LinkBw::Hf(self.bw) });
+        let (caller, answerer) = if self.role == Role::Caller {
+            (me, peer)
+        } else {
+            (peer, me)
+        };
+        self.core.host(HostEvent::Connected {
+            caller,
+            answerer,
+            vias: Vec::new(),
+            bw: LinkBw::Hf(self.bw),
+        });
     }
 
     fn wants_qrt(&self) -> bool {
@@ -1082,14 +1216,20 @@ impl Session {
         let level = self.level;
         let flen = bw.level(level).frame_bytes() as usize;
         let room = payload_len(bw, level);
-        let nf = if self.tx.resend.is_none() { self.nframes() } else { 1 };
+        let nf = if self.tx.resend.is_none() {
+            self.nframes()
+        } else {
+            1
+        };
         let mut pos = 0;
         let mut frames = Vec::with_capacity(nf);
         self.tx.inflight.clear();
         self.tx.final_sent = false;
         let n = match self.cfg.offer_level {
             Some(o) => o.min(bw.top_level()),
-            None => self.adapt.offer_level(self.carry.snr_ref_db, self.start_cap()),
+            None => self
+                .adapt
+                .offer_level(self.carry.snr_ref_db, self.start_cap()),
         };
         let text = self.link.text();
         let mut state = self.tx.state.max(START_STATE);
@@ -1101,16 +1241,33 @@ impl Session {
             let lastable = nf == 1 || i == 1;
             let raw_last = lastable && rest < room && limit >= rest;
             let q = &self.tx.buf.as_slices().0[pos..];
-            let squeeze = text && nf == 1 && !raw_last && *self.tx.text_turn.get_or_insert_with(|| turn_compresses(q));
-            let Chunk { data, take, last, compressed } = if squeeze {
+            let squeeze = text
+                && nf == 1
+                && !raw_last
+                && *self.tx.text_turn.get_or_insert_with(|| turn_compresses(q));
+            let Chunk {
+                data,
+                take,
+                last,
+                compressed,
+            } = if squeeze {
                 let e = fill_frame(&q[..rest.min(limit)], room, state);
                 state = e.end_state;
                 let last = lastable && e.consumed == rest && e.bytes.len() < room;
-                Chunk { last, compressed: true, take: e.consumed, data: e.bytes }
+                Chunk {
+                    last,
+                    compressed: true,
+                    take: e.consumed,
+                    data: e.bytes,
+                }
             } else if nf == 2 {
                 Chunk::raw(q, rest.min(room), i == 1 && rest == 0)
             } else {
-                Chunk::raw(q, rest.min(if raw_last { room - 1 } else { room }).min(limit), raw_last)
+                Chunk::raw(
+                    q,
+                    rest.min(if raw_last { room - 1 } else { room }).min(limit),
+                    raw_last,
+                )
             };
             let after = &q[take..];
             let hint = if text && self.tx.text_turn == Some(true) {
@@ -1123,8 +1280,18 @@ impl Session {
                 HintOverride::TableMinimum => hint.max(hint_table_minimum(bw, level, text)),
                 HintOverride::Off => hint,
             };
-            let ctrl = Control { reply: self.carry.reply_fmt.bits(), compressed, hint };
-            frames.push(build_frame(flen, &data, ctrl, last.then_some(n.get() as u8), self.carry.marker));
+            let ctrl = Control {
+                reply: self.carry.reply_fmt.bits(),
+                compressed,
+                hint,
+            };
+            frames.push(build_frame(
+                flen,
+                &data,
+                ctrl,
+                last.then_some(n.get() as u8),
+                self.carry.marker,
+            ));
             self.tx.inflight.push(take);
             self.tx.states.push(state);
             self.tx.final_sent |= last;
@@ -1138,7 +1305,9 @@ impl Session {
         self.req_fmt = None;
         self.core.transmitting = true;
         self.link.deadline = None;
-        self.core.out.push_back(Output::Tx(Tx::Data { level, frames }));
+        self.core
+            .out
+            .push_back(Output::Tx(Tx::Data { level, frames }));
     }
 
     fn ctrl_sending(&mut self, c: CtrlIn) {
@@ -1150,8 +1319,11 @@ impl Session {
                     self.core.host(HostEvent::Buffer(n + self.link.files.len()));
                 }
                 let new = Record::clamped((self.level.get() as i64 + d).max(1) as usize, top);
-                self.stays =
-                    Some(if code == ACK_STAY && self.tx.text_turn != Some(true) { stay_bump(self.stays) } else { 0 });
+                self.stays = Some(if code == ACK_STAY && self.tx.text_turn != Some(true) {
+                    stay_bump(self.stays)
+                } else {
+                    0
+                });
                 self.level_set(new);
             }
             (ACK_SECOND_ONLY, _) => {
@@ -1230,12 +1402,22 @@ impl Session {
     fn reply(&mut self, code: u32, new_level: Record) {
         let old = self.level;
         if code == ACK_STAY {
-            self.stays = Some(if self.link.rx.turn_compressed == Some(true) { 0 } else { stay_bump(self.stays) });
-        } else if new_level != old || matches!(code, NACK | ACK_SECOND_ONLY | ACK_FIRST_ONLY | NACK_MISSED) {
+            self.stays = Some(if self.link.rx.turn_compressed == Some(true) {
+                0
+            } else {
+                stay_bump(self.stays)
+            });
+        } else if new_level != old
+            || matches!(code, NACK | ACK_SECOND_ONLY | ACK_FIRST_ONLY | NACK_MISSED)
+        {
             self.stays = Some(0);
         }
         self.level_set(new_level);
-        self.fallback = if code == NACK { fallback_below(old) } else { Vec::new() };
+        self.fallback = if code == NACK {
+            fallback_below(old)
+        } else {
+            Vec::new()
+        };
         if !matches!(code, BREAK | IDLE) {
             self.alt = !self.alt;
         }
@@ -1266,7 +1448,10 @@ impl Session {
         let two = d.frames.len() == 2;
         let good = self.parse_frames(&d.frames);
         if let Some(Some(g)) = good.first() {
-            self.link.rx.turn_compressed.get_or_insert(g.meta.ctrl.compressed);
+            self.link
+                .rx
+                .turn_compressed
+                .get_or_insert(g.meta.ctrl.compressed);
         }
         let ok: Vec<bool> = good.iter().map(Option::is_some).collect();
         let s = self.rx_stats(&d.frames, &ok, l);
@@ -1276,7 +1461,12 @@ impl Session {
         if let Some(s) = s {
             self.carry.snr_ref_db = s;
         }
-        let newest = good.iter().rev().flatten().next().map(|g| (g.meta, g.data == b"FQ\r"));
+        let newest = good
+            .iter()
+            .rev()
+            .flatten()
+            .next()
+            .map(|g| (g.meta, g.data == b"FQ\r"));
         let (Some((lastf, fq_data)), Some(s)) = (newest, s) else {
             self.adapt.frame_lost(l);
             let n = step_count(NACK, self.upsteps, l);
@@ -1290,7 +1480,11 @@ impl Session {
         let skip = payload_len(self.bw, l);
         for (i, g) in good.iter().enumerate() {
             if let Some(g) = g {
-                self.core.deliver(&mut self.link, &g.data, if i == 1 && !ok[0] { skip } else { 0 });
+                self.core.deliver(
+                    &mut self.link,
+                    &g.data,
+                    if i == 1 && !ok[0] { skip } else { 0 },
+                );
             }
         }
         self.level = l;
@@ -1308,7 +1502,12 @@ impl Session {
             .enumerate()
             .map(|(i, f)| {
                 let p = f.ok.then(|| parse(&f.bytes, self.carry.marker)).flatten()?;
-                let meta = FrameMeta { ctrl: p.ctrl, last: p.last, full: p.full, next_level: p.next_level };
+                let meta = FrameMeta {
+                    ctrl: p.ctrl,
+                    last: p.last,
+                    full: p.full,
+                    next_level: p.next_level,
+                };
                 let data = self.link.inflate(i == 1, meta.ctrl.compressed, p.data?)?;
                 Some(Good { meta, data })
             })
@@ -1316,9 +1515,16 @@ impl Session {
     }
 
     fn end_turn(&mut self, lastf: FrameMeta, fq: bool) {
-        self.next_tx_level = Record::clamped(usize::from(lastf.next_level.unwrap_or(1)), self.bw.top_level());
+        self.next_tx_level = Record::clamped(
+            usize::from(lastf.next_level.unwrap_or(1)),
+            self.bw.top_level(),
+        );
         self.offered_by_peer = self.next_tx_level;
-        let code = if self.cfg.host.chat && self.tx.buf.is_empty() { IDLE } else { BREAK };
+        let code = if self.cfg.host.chat && self.tx.buf.is_empty() {
+            IDLE
+        } else {
+            BREAK
+        };
         if code == IDLE {
             self.link.idle_ticks = 0;
         }
@@ -1373,5 +1579,7 @@ fn stay_bump(s: Option<u32>) -> u32 {
 }
 
 fn fallback_below(level: Record) -> Vec<Record> {
-    (1..=3).filter_map(|d| level.get().checked_sub(d).and_then(Record::new)).collect()
+    (1..=3)
+        .filter_map(|d| level.get().checked_sub(d).and_then(Record::new))
+        .collect()
 }

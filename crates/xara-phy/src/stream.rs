@@ -81,7 +81,12 @@ pub struct Each<F: FnMut(usize, &mut Vec<f64>)> {
 impl<F: FnMut(usize, &mut Vec<f64>)> Each<F> {
     /// `len` must be the total number of samples `make` gives.
     pub fn new(count: usize, len: usize, make: F) -> Self {
-        Self { count, len, next: 0, make }
+        Self {
+            count,
+            len,
+            next: 0,
+            make,
+        }
     }
 }
 
@@ -160,7 +165,14 @@ pub struct Audio {
 impl Audio {
     pub fn new(src: Box<dyn Pieces>, post: Box<dyn Fn(f64) -> f64>) -> Self {
         let len = src.len();
-        Self { src, post, buf: Vec::new(), at: 0, len, given: 0 }
+        Self {
+            src,
+            post,
+            buf: Vec::new(),
+            at: 0,
+            len,
+            given: 0,
+        }
     }
 
     /// Samples already made, sent as they are.
@@ -221,16 +233,31 @@ mod tests {
         let got: Vec<f64> = (0..13).map(|_| a.next_sample()).collect();
         let want: Vec<f64> = (0..10).map(|i| 2.0 * i as f64).chain([0.0; 3]).collect();
         assert_eq!(got, want);
-        assert_eq!(collect(Ramp(0, 7)), (0..7).map(|i| i as f64).collect::<Vec<_>>());
+        assert_eq!(
+            collect(Ramp(0, 7)),
+            (0..7).map(|i| i as f64).collect::<Vec<_>>()
+        );
         let mut w = Audio::from_vec(vec![1.5, -2.0]);
-        assert_eq!([w.next_sample(), w.next_sample(), w.next_sample()], [1.5, -2.0, 0.0]);
+        assert_eq!(
+            [w.next_sample(), w.next_sample(), w.next_sample()],
+            [1.5, -2.0, 0.0]
+        );
     }
 
     #[test]
     fn each_chain_and_map_give_their_samples_in_order() {
-        let each = Each::new(3, 6, |i, out: &mut Vec<f64>| out.extend([i as f64, 10.0 + i as f64]));
-        let c = Chain::new(vec![Box::new(Whole::new(vec![-1.0])), Box::new(Map(each, |v| v * 2.0)), Box::new(Ramp(0, 2))]);
+        let each = Each::new(3, 6, |i, out: &mut Vec<f64>| {
+            out.extend([i as f64, 10.0 + i as f64])
+        });
+        let c = Chain::new(vec![
+            Box::new(Whole::new(vec![-1.0])),
+            Box::new(Map(each, |v| v * 2.0)),
+            Box::new(Ramp(0, 2)),
+        ]);
         assert_eq!(c.len(), 9);
-        assert_eq!(collect(c), [-1.0, 0.0, 20.0, 2.0, 22.0, 4.0, 24.0, 0.0, 1.0]);
+        assert_eq!(
+            collect(c),
+            [-1.0, 0.0, 20.0, 2.0, 22.0, 4.0, 24.0, 0.0, 1.0]
+        );
     }
 }

@@ -62,8 +62,14 @@ fn portable_resolves_to_the_dx_location() {
 #[test]
 fn maritime_and_aeronautical_mobile_have_no_entity() {
     let mut out = [0u8; MAX_CALL];
-    assert_eq!(location_prefix(b"W1XYZ/MM", &mut out), Err(SplitError::Mobile));
-    assert_eq!(location_prefix(b"DL1ABC/AM", &mut out), Err(SplitError::Mobile));
+    assert_eq!(
+        location_prefix(b"W1XYZ/MM", &mut out),
+        Err(SplitError::Mobile)
+    );
+    assert_eq!(
+        location_prefix(b"DL1ABC/AM", &mut out),
+        Err(SplitError::Mobile)
+    );
     assert_eq!(loc("W1XYZ/MM"), None);
 }
 
@@ -71,7 +77,10 @@ fn maritime_and_aeronautical_mobile_have_no_entity() {
 fn bad_calls_rejected_not_panicking() {
     let mut out = [0u8; MAX_CALL];
     assert_eq!(location_prefix(b"", &mut out), Err(SplitError::BadCall));
-    assert_eq!(location_prefix(b"W1 XYZ", &mut out), Err(SplitError::BadCall));
+    assert_eq!(
+        location_prefix(b"W1 XYZ", &mut out),
+        Err(SplitError::BadCall)
+    );
     assert_eq!(location_prefix(b"///", &mut out), Err(SplitError::Empty));
     // Over-length.
     assert_eq!(

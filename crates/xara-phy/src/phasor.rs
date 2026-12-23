@@ -39,7 +39,11 @@ impl Phasors {
         if k >= self.width {
             return Complex64::default();
         }
-        self.idx.get(row * self.width + k).and_then(|&d| self.unit.get(usize::from(d))).copied().unwrap_or_default()
+        self.idx
+            .get(row * self.width + k)
+            .and_then(|&d| self.unit.get(usize::from(d)))
+            .copied()
+            .unwrap_or_default()
     }
 }
 
@@ -57,7 +61,10 @@ mod tests {
         for (r, row) in rows.iter().enumerate() {
             for (k, &d) in row.iter().enumerate() {
                 let (a, b) = (p.at(r, k), unit(d));
-                assert_eq!((a.re.to_bits(), a.im.to_bits()), (b.re.to_bits(), b.im.to_bits()));
+                assert_eq!(
+                    (a.re.to_bits(), a.im.to_bits()),
+                    (b.re.to_bits(), b.im.to_bits())
+                );
             }
         }
         assert_eq!(p.at(2, 0), Complex64::default());

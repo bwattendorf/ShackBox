@@ -190,11 +190,21 @@ pub struct Action {
 }
 
 impl Action {
-    const NONE: Action =
-        Action { kind: Kind::None, path: [0; PATH_MAX], plen: 0, path2: [0; PATH_MAX], plen2: 0, index: 0, size: 0 };
+    const NONE: Action = Action {
+        kind: Kind::None,
+        path: [0; PATH_MAX],
+        plen: 0,
+        path2: [0; PATH_MAX],
+        plen2: 0,
+        index: 0,
+        size: 0,
+    };
 
     fn new(kind: Kind, a: &[u8], b: &[u8]) -> Action {
-        let mut x = Action { kind, ..Action::NONE };
+        let mut x = Action {
+            kind,
+            ..Action::NONE
+        };
         if let Some(d) = x.path.get_mut(..a.len()) {
             d.copy_from_slice(a);
             x.plen = a.len() as u8;
@@ -328,7 +338,10 @@ impl Planner {
 
     /// Bytes checked so far and in all, while downloading.
     pub fn progress(&self) -> (u64, u64) {
-        (self.done_bytes + u64::from(self.got), self.new.as_ref().map_or(0, Manifest::total))
+        (
+            self.done_bytes + u64::from(self.got),
+            self.new.as_ref().map_or(0, Manifest::total),
+        )
     }
 
     pub fn set_auto_check(&mut self, on: bool) {
@@ -341,7 +354,9 @@ impl Planner {
     pub fn check_due(&self, now_s: u32) -> bool {
         self.auto
             && !matches!(self.state, State::Busy)
-            && self.last_check.is_none_or(|t| now_s.wrapping_sub(t) >= AUTO_EVERY_S)
+            && self
+                .last_check
+                .is_none_or(|t| now_s.wrapping_sub(t) >= AUTO_EVERY_S)
     }
 
     fn idle(&self) -> bool {
@@ -353,7 +368,12 @@ impl Planner {
     /// any, so a failed swap can remove files the old release did not
     /// have. The signature is checked before anything else; nothing is
     /// downloaded here.
-    pub fn offer(&mut self, bytes: &[u8], installed: Option<&[u8]>, now_s: u32) -> Result<Verdict, PlanError> {
+    pub fn offer(
+        &mut self,
+        bytes: &[u8],
+        installed: Option<&[u8]>,
+        now_s: u32,
+    ) -> Result<Verdict, PlanError> {
         if !self.idle() {
             return Err(PlanError::Busy);
         }
@@ -382,9 +402,15 @@ impl Planner {
     /// The operator touched INSTALL (or RETRY after a failure).
     pub fn start(&mut self, cond: Cond, consent: Consent) -> Result<(), PlanError> {
         if !matches!(self.state, State::Offer | State::Failed) {
-            return Err(if self.state == State::Busy { PlanError::Busy } else { PlanError::NoOffer });
+            return Err(if self.state == State::Busy {
+                PlanError::Busy
+            } else {
+                PlanError::NoOffer
+            });
         }
-        let Some(m) = self.new.as_ref() else { return Err(PlanError::NoOffer) };
+        let Some(m) = self.new.as_ref() else {
+            return Err(PlanError::NoOffer);
+        };
         if cond.transmitting {
             return Err(PlanError::Transmitting);
         }
@@ -486,9 +512,15 @@ impl Planner {
                 if i >= n {
                     return Step::End;
                 }
-                let (Some(c), Some((p, pl)), Some((t, tl))) = (cur(i), prv(i), tmp(i)) else { return Step::End };
+                let (Some(c), Some((p, pl)), Some((t, tl))) = (cur(i), prv(i), tmp(i)) else {
+                    return Step::End;
+                };
                 if step.is_multiple_of(2) {
-                    Step::Act(Action::new(Kind::MoveIfExists, c, p.get(..pl).unwrap_or(&[])))
+                    Step::Act(Action::new(
+                        Kind::MoveIfExists,
+                        c,
+                        p.get(..pl).unwrap_or(&[]),
+                    ))
                 } else {
                     Step::Act(Action::new(Kind::Rename, t.get(..tl).unwrap_or(&[]), c))
                 }
@@ -515,14 +547,22 @@ impl Planner {
             },
             Phase::Rollback => {
                 if step < n {
-                    let (Some(c), Some((p, l))) = (cur(step), prv(step)) else { return Step::End };
-                    Step::Act(Action::new(Kind::MoveIfExists, p.get(..l).unwrap_or(&[]), c))
+                    let (Some(c), Some((p, l))) = (cur(step), prv(step)) else {
+                        return Step::End;
+                    };
+                    Step::Act(Action::new(
+                        Kind::MoveIfExists,
+                        p.get(..l).unwrap_or(&[]),
+                        c,
+                    ))
                 } else if step < 2 * n {
                     let i = step - n;
                     match (cur(i), self.base.as_ref()) {
                         // Only when the release gone back to is known and
                         // did not have the file.
-                        (Some(c), Some(b)) if b.find(c).is_none() => Step::Act(Action::new(Kind::Delete, c, &[])),
+                        (Some(c), Some(b)) if b.find(c).is_none() => {
+                            Step::Act(Action::new(Kind::Delete, c, &[]))
+                        }
                         _ => Step::Skip,
                     }
                 } else if step < 3 * n {
@@ -552,7 +592,11 @@ impl Planner {
             },
             Phase::Cleanup => {
                 // A cleared half-saved PENDING (recover) offers nothing.
-                self.state = if self.new.is_some() { State::Failed } else { State::Idle };
+                self.state = if self.new.is_some() {
+                    State::Failed
+                } else {
+                    State::Idle
+                };
                 self.begin(Phase::Stopped);
             }
             Phase::PreSwap => self.begin(Phase::Swap),
@@ -678,7 +722,9 @@ impl Planner {
     /// the manifest says, low battery or transmitting stops the update at
     /// once (temporary files deleted, nothing installed).
     pub fn data(&mut self, chunk: &[u8], cond: Cond) -> Result<(), PlanError> {
-        let Some(e) = self.downloading() else { return Err(PlanError::Unexpected) };
+        let Some(e) = self.downloading() else {
+            return Err(PlanError::Unexpected);
+        };
         if let Some(r) = cond.refusal() {
             self.fail_download(r);
             return Ok(());
@@ -705,7 +751,9 @@ impl Planner {
 
     /// The file's download ended: its size and SHA-256 are checked now.
     pub fn file_end(&mut self) -> Result<(), PlanError> {
-        let Some(e) = self.downloading() else { return Err(PlanError::Unexpected) };
+        let Some(e) = self.downloading() else {
+            return Err(PlanError::Unexpected);
+        };
         if self.got != e.size {
             self.fail_download(Reason::Cut);
             return Ok(());
@@ -736,7 +784,12 @@ impl Planner {
     /// and `PREVIOUS`); both must verify. First every kept file is
     /// checked to be there (if one is missing, nothing changes), then the
     /// kept files are put back and the radio restarts.
-    pub fn rollback(&mut self, installed: &[u8], previous: &[u8], cond: Cond) -> Result<(), PlanError> {
+    pub fn rollback(
+        &mut self,
+        installed: &[u8],
+        previous: &[u8],
+        cond: Cond,
+    ) -> Result<(), PlanError> {
         if !self.idle() {
             return Err(PlanError::Busy);
         }
@@ -746,8 +799,10 @@ impl Planner {
         if !cond.battery_ok {
             return Err(PlanError::LowBattery);
         }
-        let (Ok(new), Ok(base)) = (manifest::read(installed, self.keys()), manifest::read(previous, self.keys()))
-        else {
+        let (Ok(new), Ok(base)) = (
+            manifest::read(installed, self.keys()),
+            manifest::read(previous, self.keys()),
+        ) else {
             return Err(PlanError::NothingToRollBack);
         };
         self.new = Some(new);
@@ -767,7 +822,12 @@ impl Planner {
     /// `pending` does not verify (it was cut off while being saved, so no
     /// file had been swapped yet) it is only deleted. Runs whatever the
     /// battery: it is short, and another cut is recovered the same way.
-    pub fn recover(&mut self, pending: &[u8], installed: Option<&[u8]>, previous: Option<&[u8]>) -> Result<(), PlanError> {
+    pub fn recover(
+        &mut self,
+        pending: &[u8],
+        installed: Option<&[u8]>,
+        previous: Option<&[u8]>,
+    ) -> Result<(), PlanError> {
         if !self.idle() {
             return Err(PlanError::Busy);
         }

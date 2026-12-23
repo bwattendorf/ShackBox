@@ -34,7 +34,11 @@ const MAX_INFLATED: usize = 50_000;
 
 pub fn files_chunk(data: &[u8]) -> Vec<u8> {
     let z = miniz_oxide::deflate::compress_to_vec(data, 6);
-    let (d, body) = if z.len() < data.len() { (0x80, z.as_slice()) } else { (0, data) };
+    let (d, body) = if z.len() < data.len() {
+        (0x80, z.as_slice())
+    } else {
+        (0, data)
+    };
     let mut out = vec![d | (body.len() >> 8) as u8, body.len() as u8];
     out.extend_from_slice(body);
     out
@@ -116,7 +120,8 @@ impl FilesReader {
             let deflated = f[0] & 0x80 != 0;
             let body: Vec<u8> = self.buf.drain(..2 + len).skip(2).collect();
             let out = if deflated {
-                miniz_oxide::inflate::decompress_to_vec_with_limit(&body, MAX_INFLATED).unwrap_or_default()
+                miniz_oxide::inflate::decompress_to_vec_with_limit(&body, MAX_INFLATED)
+                    .unwrap_or_default()
             } else {
                 body
             };
@@ -132,7 +137,14 @@ mod tests {
     use super::*;
 
     fn chunk(deflated: bool, body: &[u8]) -> Vec<u8> {
-        [vec![u8::from(deflated) << 7 | (body.len() >> 8) as u8, body.len() as u8], body.to_vec()].concat()
+        [
+            vec![
+                u8::from(deflated) << 7 | (body.len() >> 8) as u8,
+                body.len() as u8,
+            ],
+            body.to_vec(),
+        ]
+        .concat()
     }
 
     #[test]

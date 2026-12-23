@@ -23,7 +23,9 @@ use crate::format::{coded_bits, info_bits, Kind, PILOTS, ROWS_500, SEEDED_LOW_BY
 use crate::frame::padding_tidy;
 use crate::fsk::{at_q, geometry, median, Candidate, Cplx, Workspace, MAX_FFT, OVERSAMPLE, STEPS};
 use crate::rng::{smallest_seeding_number, Rnd};
-use crate::tables::{generate, permutation, pilot_positions, skip_row, whitening, FskLevel, Seen, MAX_K, MAX_SYM};
+use crate::tables::{
+    generate, permutation, pilot_positions, skip_row, whitening, FskLevel, Seen, MAX_K, MAX_SYM,
+};
 
 /// Baseband samples a stored stretch of audio spans (7.0 s: room for a
 /// level-1 frame starting up to about 1.7 s from either end).
@@ -72,7 +74,14 @@ pub struct Slot {
 
 impl Slot {
     pub const fn new() -> Self {
-        Slot { audio: [[0; 2]; SLOT_LEN], len: 0, at: 0, usage: Use::Free, tried: false, seq: 0 }
+        Slot {
+            audio: [[0; 2]; SLOT_LEN],
+            len: 0,
+            at: 0,
+            usage: Use::Free,
+            tried: false,
+            seq: 0,
+        }
     }
 
     pub fn samples(&self) -> &[Cplx] {
@@ -184,14 +193,36 @@ impl Learner {
             tied: [0; MAX_TIED],
             ntied: 0,
             overflow: false,
-            frames: [(0, Candidate { start: 0, offset: 0, hits: 0, energy: 0.0 }); SLOTS],
+            frames: [(
+                0,
+                Candidate {
+                    start: 0,
+                    offset: 0,
+                    hits: 0,
+                    energy: 0.0,
+                },
+            ); SLOTS],
             nframes: 0,
             lv: FskLevel::new(),
-            sigs: [Sig { sig: 0, tied: 0, order: 0 }; MAX_SIGS],
+            sigs: [Sig {
+                sig: 0,
+                tied: 0,
+                order: 0,
+            }; MAX_SIGS],
             nsigs: 0,
-            cands: [Cand { tied: 0, order: 0, count: 0, white: 0 }; MAX_CANDS],
+            cands: [Cand {
+                tied: 0,
+                order: 0,
+                count: 0,
+                white: 0,
+            }; MAX_CANDS],
             ncands: 0,
-            answers: [Answer { tidy: 0, top: 0, state: 0, white: 0 }; MAX_CANDS],
+            answers: [Answer {
+                tidy: 0,
+                top: 0,
+                state: 0,
+                white: 0,
+            }; MAX_CANDS],
             nanswers: 0,
             hops: [0; MAX_SYM],
             present: [0; MAX_POS],
@@ -266,10 +297,21 @@ impl Learner {
         self.ntied = 0;
         self.overflow = false;
         self.npos = 0;
-        let Some(row) = ROWS_500.get(level as usize - 1) else { return false };
-        let Kind::Fsk { sps, first, last, .. } = row.kind else { return false };
+        let Some(row) = ROWS_500.get(level as usize - 1) else {
+            return false;
+        };
+        let Kind::Fsk {
+            sps, first, last, ..
+        } = row.kind
+        else {
+            return false;
+        };
         self.pilot_at = pilot_positions(row.symbols);
-        let probe = FskLevel { symbols: row.symbols, sps, ..FskLevel::new() };
+        let probe = FskLevel {
+            symbols: row.symbols,
+            sps,
+            ..FskLevel::new()
+        };
         let (len, n, hop) = geometry(sps);
         let (lo, hi, pass) = band(first, last, sps);
         self.base_q = lo;
@@ -292,7 +334,9 @@ impl Learner {
                 }
             }
             for m in 0..self.nmembers {
-                let Some(slot) = slots.get(self.members[m]) else { continue };
+                let Some(slot) = slots.get(self.members[m]) else {
+                    continue;
+                };
                 let seg = slot.samples();
                 let starts = Workspace::starts(seg.len(), &probe);
                 for start in (0..starts).step_by(POS_STRIDE) {
@@ -314,7 +358,8 @@ impl Learner {
                         by_present[present as usize] += 1;
                         continue;
                     }
-                    let keep = present as usize > threshold || (present as usize == threshold && room_at_threshold > 0);
+                    let keep = present as usize > threshold
+                        || (present as usize == threshold && room_at_threshold > 0);
                     if present < MIN_PRESENT || !keep {
                         continue;
                     }
@@ -329,13 +374,23 @@ impl Learner {
                 }
             }
         }
-        self.phase = if self.npos > 0 { Phase::Scan } else { Phase::Idle };
+        self.phase = if self.npos > 0 {
+            Phase::Scan
+        } else {
+            Phase::Idle
+        };
         self.npos > 0
     }
 
     /// Do up to `budget` units of work (a unit is one table state, 256
     /// whitening states, or decoding the stored frames once).
-    pub fn step(&mut self, slots: &[Slot], ws: &mut Workspace, seen: &mut Seen, budget: u32) -> Outcome {
+    pub fn step(
+        &mut self,
+        slots: &[Slot],
+        ws: &mut Workspace,
+        seen: &mut Seen,
+        budget: u32,
+    ) -> Outcome {
         let mut left = budget.max(1);
         while left > 0 {
             match self.phase {
@@ -362,7 +417,9 @@ impl Learner {
                     }
                     left -= take;
                     if self.next == 65_536 {
-                        let placed = self.best >= MIN_TABLE_PILOTS && !self.overflow && self.place_frames(slots, ws, seen);
+                        let placed = self.best >= MIN_TABLE_PILOTS
+                            && !self.overflow
+                            && self.place_frames(slots, ws, seen);
                         if !placed {
                             if let Some(o) = self.next_level(slots, ws) {
                                 return o;
@@ -450,11 +507,20 @@ impl Learner {
             skip_row(&mut rnd, row, seen);
         }
         let row = &ROWS_500[level - 1];
-        let Kind::Fsk { first, last, step, .. } = row.kind else { return 0 };
+        let Kind::Fsk {
+            first, last, step, ..
+        } = row.kind
+        else {
+            return 0;
+        };
         permutation(&mut rnd, coded_bits(row) as usize, seen, None);
         permutation(&mut rnd, info_bits(row) as usize, seen, None);
         let bins = (last - first) as u32 + 1;
-        let choices = if step > 1 { bins / step as u32 + 1 } else { bins };
+        let choices = if step > 1 {
+            bins / step as u32 + 1
+        } else {
+            bins
+        };
         let used = (row.symbols as usize - 1).min(MAX_SYM);
         for (i, h) in self.hops[..used].iter_mut().enumerate() {
             let odd = (step > 1 && i % 2 == 0) as u32;
@@ -488,7 +554,15 @@ impl Learner {
     /// tables (tied states share hops and pilots). False if fewer than two.
     fn place_frames(&mut self, slots: &[Slot], ws: &mut Workspace, seen: &mut Seen) -> bool {
         self.nframes = 0;
-        if self.ntied == 0 || !generate(&ROWS_500, self.level as usize, self.tied[0], seen, &mut self.lv) {
+        if self.ntied == 0
+            || !generate(
+                &ROWS_500,
+                self.level as usize,
+                self.tied[0],
+                seen,
+                &mut self.lv,
+            )
+        {
             return false;
         }
         for m in 0..self.nmembers {
@@ -507,7 +581,13 @@ impl Learner {
     /// Decode every placed frame with tied state `t` (both bit orders) and
     /// keep each result's checksum signature.
     fn signatures(&mut self, slots: &[Slot], ws: &mut Workspace, seen: &mut Seen, t: usize) {
-        if !generate(&ROWS_500, self.level as usize, self.tied[t], seen, &mut self.lv) {
+        if !generate(
+            &ROWS_500,
+            self.level as usize,
+            self.tied[t],
+            seen,
+            &mut self.lv,
+        ) {
             return;
         }
         let bytes = self.lv.frame_bytes();
@@ -523,7 +603,11 @@ impl Learner {
                 }
                 let mut b = [0u8; MAX_K / 8];
                 pack(&ws.bits, &mut b[..bytes]);
-                self.sigs[self.nsigs] = Sig { sig: signature(&b[..bytes]), tied: t as u8, order };
+                self.sigs[self.nsigs] = Sig {
+                    sig: signature(&b[..bytes]),
+                    tied: t as u8,
+                    order,
+                };
                 self.nsigs += 1;
             }
         }
@@ -544,10 +628,19 @@ impl Learner {
         let mut i = first;
         while i < sigs.len() && sigs[i].sig == sw {
             let (t, o) = (sigs[i].tied, sigs[i].order);
-            let count = sigs[first..].iter().take_while(|s| s.sig == sw).filter(|s| s.tied == t && s.order == o).count();
+            let count = sigs[first..]
+                .iter()
+                .take_while(|s| s.sig == sw)
+                .filter(|s| s.tied == t && s.order == o)
+                .count();
             let dup = sigs[first..i].iter().any(|s| s.tied == t && s.order == o);
             if count >= 2 && !dup && self.ncands < MAX_CANDS {
-                self.cands[self.ncands] = Cand { tied: t, order: o, count: count as u8, white: w };
+                self.cands[self.ncands] = Cand {
+                    tied: t,
+                    order: o,
+                    count: count as u8,
+                    white: w,
+                };
                 self.ncands += 1;
             }
             i += 1;
@@ -560,7 +653,12 @@ impl Learner {
         let mut kept = 0;
         for c in 0..self.ncands {
             let me = self.cands[c];
-            let top = self.cands[..self.ncands].iter().filter(|x| x.tied == me.tied && x.order == me.order).map(|x| x.count).max().unwrap_or(0);
+            let top = self.cands[..self.ncands]
+                .iter()
+                .filter(|x| x.tied == me.tied && x.order == me.order)
+                .map(|x| x.count)
+                .max()
+                .unwrap_or(0);
             if me.count == top {
                 self.cands[kept] = me;
                 kept += 1;
@@ -581,7 +679,9 @@ impl Learner {
         for f in 0..self.nframes {
             let (i, pos) = self.frames[f];
             let Some(slot) = slots.get(i) else { continue };
-            if !ws.read_tones(slot.samples(), &self.lv, pos.start, pos.offset) || !ws.decode_bits(&self.lv, cand.order == 0) {
+            if !ws.read_tones(slot.samples(), &self.lv, pos.start, pos.offset)
+                || !ws.decode_bits(&self.lv, cand.order == 0)
+            {
                 continue;
             }
             if let Some(fr) = ws.frame(&self.lv, &white) {
@@ -591,7 +691,12 @@ impl Learner {
             }
         }
         if self.nanswers < MAX_CANDS {
-            self.answers[self.nanswers] = Answer { tidy, top: cand.count, state, white: cand.white };
+            self.answers[self.nanswers] = Answer {
+                tidy,
+                top: cand.count,
+                state,
+                white: cand.white,
+            };
             self.nanswers += 1;
         }
     }
@@ -610,7 +715,9 @@ impl Learner {
         if a.len() == 1 || first.tidy > a[1].tidy {
             return Some((first.state, first.white));
         }
-        let same = a.iter().filter(|x| (x.tidy, x.top) == (first.tidy, first.top));
+        let same = a
+            .iter()
+            .filter(|x| (x.tidy, x.top) == (first.tidy, first.top));
         if same.clone().any(|x| x.white != first.white) {
             return None;
         }
@@ -640,7 +747,11 @@ pub fn pack(bits: &[u8], out: &mut [u8]) {
 /// checksum (with the CRC of zeros folded into the whitening's side).
 fn signature(b: &[u8]) -> u16 {
     let n = b.len().saturating_sub(2);
-    crc::crc16(&b[..n]) ^ u16::from_be_bytes([b.get(n).copied().unwrap_or(0), b.get(n + 1).copied().unwrap_or(0)])
+    crc::crc16(&b[..n])
+        ^ u16::from_be_bytes([
+            b.get(n).copied().unwrap_or(0),
+            b.get(n + 1).copied().unwrap_or(0),
+        ])
 }
 
 /// Quarter-bin range searched for a level's tones (vara-by-ear's: four bins
@@ -654,7 +765,14 @@ fn band(first: u8, last: u8, sps: u16) -> (i32, i32, i32) {
 
 /// The quarter bin of a clear tone (eight times the band's median) in a
 /// row, if there is one.
-fn clear_tone(power: &[f32; MAX_FFT], n: usize, lo: i32, hi: i32, pass: i32, sps: u16) -> Option<i32> {
+fn clear_tone(
+    power: &[f32; MAX_FFT],
+    n: usize,
+    lo: i32,
+    hi: i32,
+    pass: i32,
+    sps: u16,
+) -> Option<i32> {
     let centre = 2 * sps as i32;
     let (lo, hi) = (lo.max(centre - pass), hi.min(centre + pass + 1));
     let mut vals = [0.0f32; MAX_FFT];

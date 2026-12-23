@@ -16,7 +16,11 @@ use weather::swpc::{File, SpaceWx};
 const NOW: u32 = 1_797_820_000;
 
 fn data(name: &str) -> Vec<u8> {
-    std::fs::read(format!("{}/tests/data/http/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    std::fs::read(format!(
+        "{}/tests/data/http/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
 }
 
 /// The whole body of an answer, framing undone (no reduction).
@@ -120,12 +124,19 @@ fn every_answer_in_every_piece_size_reads_as_the_whole_body() {
         let a = data(name);
         let body = raw_body(&a);
         let whole = read(r, &body);
-        assert!(!whole.contains("Err") || name == "outside.http", "{name}: {whole}");
+        assert!(
+            !whole.contains("Err") || name == "outside.http",
+            "{name}: {whole}"
+        );
         let mut first = None;
         for step in steps(a.len()) {
             let (reply, _) = run(r, url_of(r), &a, step, End::Closed, &mut work);
             match reply {
-                Reply::Answer { status: 200, body: n, .. } => {
+                Reply::Answer {
+                    status: 200,
+                    body: n,
+                    ..
+                } => {
                     assert_eq!(read(r, &work[..n]), whole, "{name} step {step}");
                     assert!(n <= body.len());
                     if first.is_none() {
@@ -133,14 +144,22 @@ fn every_answer_in_every_piece_size_reads_as_the_whole_body() {
                     }
                     assert_eq!(Some(n), first, "{name}: same result at every step");
                 }
-                Reply::Answer { status: 404, body: 0, .. } if name == "outside.http" => {
+                Reply::Answer {
+                    status: 404,
+                    body: 0,
+                    ..
+                } if name == "outside.http" => {
                     assert_eq!(reply.outcome(r), Some(Outcome::Outside));
                 }
                 other => panic!("{name} step {step}: {other:?}"),
             }
         }
         if let Some(n) = first {
-            println!("{name}: {} bytes on the wire, body {} -> {n} reduced", a.len(), body.len());
+            println!(
+                "{name}: {} bytes on the wire, body {} -> {n} reduced",
+                a.len(),
+                body.len()
+            );
         }
     }
 }
@@ -148,12 +167,42 @@ fn every_answer_in_every_piece_size_reads_as_the_whole_body() {
 #[test]
 fn headers_reach_the_planner() {
     let mut work = vec![0u8; fetch::WORK_SIZE];
-    let (reply, _) = run(Res::Forecast, url_of(Res::Forecast), &data("forecast.http"), 4096, End::Closed, &mut work);
-    let Reply::Answer { max_age, retry_after, .. } = reply else { panic!("{reply:?}") };
+    let (reply, _) = run(
+        Res::Forecast,
+        url_of(Res::Forecast),
+        &data("forecast.http"),
+        4096,
+        End::Closed,
+        &mut work,
+    );
+    let Reply::Answer {
+        max_age,
+        retry_after,
+        ..
+    } = reply
+    else {
+        panic!("{reply:?}")
+    };
     assert_eq!((max_age, retry_after), (Some(3600), None));
     // points.http says max-age=62051, s-maxage=86400: max-age is ours.
-    let (reply, _) = run(Res::Points, URL, &data("points.http"), 4096, End::Closed, &mut work);
-    assert!(matches!(reply, Reply::Answer { max_age: Some(62051), .. }), "{reply:?}");
+    let (reply, _) = run(
+        Res::Points,
+        URL,
+        &data("points.http"),
+        4096,
+        End::Closed,
+        &mut work,
+    );
+    assert!(
+        matches!(
+            reply,
+            Reply::Answer {
+                max_age: Some(62051),
+                ..
+            }
+        ),
+        "{reply:?}"
+    );
 }
 
 #[test]
@@ -170,7 +219,11 @@ fn the_request_carries_nothing_but_what_is_needed() {
     );
     assert!(!req.contains("W1BAW") && !req.to_ascii_lowercase().contains("cookie"));
     let mut f = Fetch::new();
-    for bad in [&b"http://api.weather.gov/points/1,2"[..], b"https://example.com/x", b"https://api.weather.gov/a b"] {
+    for bad in [
+        &b"http://api.weather.gov/points/1,2"[..],
+        b"https://example.com/x",
+        b"https://api.weather.gov/a b",
+    ] {
         assert!(!f.begin(Res::Points, bad));
         assert_eq!(f.request(&mut b), None);
         assert_eq!(f.host(), None);
@@ -187,15 +240,24 @@ fn redirects_are_followed_on_the_same_host_only() {
     let mut work = vec![0u8; fetch::WORK_SIZE];
     // The NWS's own redirect for too many decimals (a real answer).
     let mut f = Fetch::new();
-    assert!(f.begin(Res::Points, b"https://api.weather.gov/points/40.123456,-75.5"));
-    assert_eq!(f.feed(&data("redirect_precision.http"), &mut work), Progress::Complete);
+    assert!(f.begin(
+        Res::Points,
+        b"https://api.weather.gov/points/40.123456,-75.5"
+    ));
+    assert_eq!(
+        f.feed(&data("redirect_precision.http"), &mut work),
+        Progress::Complete
+    );
     assert_eq!(f.finish(End::Closed, NOW, &mut work), Reply::Redirect);
     assert_eq!(f.path(), b"/points/40.1235,-75.5");
     let mut b = [0u8; 400];
     let n = f.request(&mut b).unwrap();
     assert!(b[..n].starts_with(b"GET /points/40.1235,-75.5 HTTP/1.1\r\nHost: api.weather.gov\r\n"));
     f.feed(&data("points.http"), &mut work);
-    assert!(matches!(f.finish(End::Closed, NOW, &mut work), Reply::Answer { status: 200, .. }));
+    assert!(matches!(
+        f.finish(End::Closed, NOW, &mut work),
+        Reply::Answer { status: 200, .. }
+    ));
     assert_eq!(f.res(), None);
 
     // The redirect's head is enough even if the server cuts the body.
@@ -208,7 +270,10 @@ fn redirects_are_followed_on_the_same_host_only() {
     let follow = |locs: &[&str]| {
         let mut work = vec![0u8; 1024];
         let mut f = Fetch::new();
-        assert!(f.begin(Res::Forecast, b"https://api.weather.gov/gridpoints/PHI/35,102/forecast"));
+        assert!(f.begin(
+            Res::Forecast,
+            b"https://api.weather.gov/gridpoints/PHI/35,102/forecast"
+        ));
         let mut last = Reply::Idle;
         for l in locs {
             f.feed(&head("302 Found", &format!("Location: {l}\r\n")), &mut work);
@@ -221,14 +286,26 @@ fn redirects_are_followed_on_the_same_host_only() {
     };
     // Relative forms.
     assert_eq!(follow(&["/a/b"]), (Reply::Redirect, b"/a/b".to_vec()));
-    assert_eq!(follow(&["c?x=1#frag"]), (Reply::Redirect, b"/gridpoints/PHI/35,102/c?x=1".to_vec()));
-    assert_eq!(follow(&["//api.weather.gov/d"]), (Reply::Redirect, b"/d".to_vec()));
-    assert_eq!(follow(&["https://API.weather.gov:443/e"]), (Reply::Redirect, b"/e".to_vec()));
+    assert_eq!(
+        follow(&["c?x=1#frag"]),
+        (Reply::Redirect, b"/gridpoints/PHI/35,102/c?x=1".to_vec())
+    );
+    assert_eq!(
+        follow(&["//api.weather.gov/d"]),
+        (Reply::Redirect, b"/d".to_vec())
+    );
+    assert_eq!(
+        follow(&["https://API.weather.gov:443/e"]),
+        (Reply::Redirect, b"/e".to_vec())
+    );
     // Three redirects are followed, the fourth is not.
     assert_eq!(follow(&["/1", "/2", "/3"]).0, Reply::Redirect);
     assert_eq!(follow(&["/1", "/2", "/3", "/4"]).0, Reply::BadRedirect);
     // A loop, back to the start or between two.
-    assert_eq!(follow(&["/gridpoints/PHI/35,102/forecast"]).0, Reply::BadRedirect);
+    assert_eq!(
+        follow(&["/gridpoints/PHI/35,102/forecast"]).0,
+        Reply::BadRedirect
+    );
     assert_eq!(follow(&["/1", "/2", "/1"]).0, Reply::BadRedirect);
     // Other hosts, schemes and ports, downgrades, tricks.
     for bad in [
@@ -253,7 +330,10 @@ fn redirects_are_followed_on_the_same_host_only() {
     f.feed(&head("301 Moved", ""), &mut work);
     assert_eq!(f.finish(End::Closed, NOW, &mut work), Reply::BadRedirect);
     f.begin(Res::Forecast, url_of(Res::Forecast));
-    f.feed(&head("301 Moved", "Location: /a\r\nLocation: /b\r\n"), &mut work);
+    f.feed(
+        &head("301 Moved", "Location: /a\r\nLocation: /b\r\n"),
+        &mut work,
+    );
     assert_eq!(f.finish(End::Closed, NOW, &mut work), Reply::BadRedirect);
 }
 
@@ -266,16 +346,43 @@ fn status_of(a: &[u8], r: Res) -> (Reply, Option<Outcome>) {
 #[test]
 fn rate_limits_and_errors() {
     // 429 with seconds, with a date, without.
-    let (_, o) = status_of(&head("429 Too Many Requests", "Retry-After: 30\r\n"), Res::Alerts);
-    assert_eq!(o, Some(Outcome::RateLimited { retry_after: Some(30) }));
-    let (_, o) = status_of(&head("429 Too Many Requests", "Retry-After: Tue, 22 Dec 2026 00:00:30 GMT\r\n"), Res::Alerts);
+    let (_, o) = status_of(
+        &head("429 Too Many Requests", "Retry-After: 30\r\n"),
+        Res::Alerts,
+    );
+    assert_eq!(
+        o,
+        Some(Outcome::RateLimited {
+            retry_after: Some(30)
+        })
+    );
+    let (_, o) = status_of(
+        &head(
+            "429 Too Many Requests",
+            "Retry-After: Tue, 22 Dec 2026 00:00:30 GMT\r\n",
+        ),
+        Res::Alerts,
+    );
     let at = weather::request::http_date(b"Tue, 22 Dec 2026 00:00:30 GMT").unwrap();
-    assert_eq!(o, Some(Outcome::RateLimited { retry_after: Some(at - NOW) }));
+    assert_eq!(
+        o,
+        Some(Outcome::RateLimited {
+            retry_after: Some(at - NOW)
+        })
+    );
     let (_, o) = status_of(&head("429 Too Many Requests", ""), Res::Kp);
     assert_eq!(o, Some(Outcome::RateLimited { retry_after: None }));
     // 503: rate limited only with Retry-After.
-    let (_, o) = status_of(&head("503 Service Unavailable", "Retry-After: 5\r\n"), Res::Forecast);
-    assert_eq!(o, Some(Outcome::RateLimited { retry_after: Some(5) }));
+    let (_, o) = status_of(
+        &head("503 Service Unavailable", "Retry-After: 5\r\n"),
+        Res::Forecast,
+    );
+    assert_eq!(
+        o,
+        Some(Outcome::RateLimited {
+            retry_after: Some(5)
+        })
+    );
     let (_, o) = status_of(&head("503 Service Unavailable", ""), Res::Forecast);
     assert_eq!(o, Some(Outcome::Refused));
     // 404 is "outside" only for /points.
@@ -283,19 +390,36 @@ fn rate_limits_and_errors() {
     assert_eq!(status_of(p404, Res::Points).1, Some(Outcome::Outside));
     assert_eq!(status_of(p404, Res::Forecast).1, Some(Outcome::Refused));
     // An error answer cut in its body still counts by its status.
-    assert_eq!(status_of(&p404[..p404.len() - 4], Res::Points).1, Some(Outcome::Outside));
+    assert_eq!(
+        status_of(&p404[..p404.len() - 4], Res::Points).1,
+        Some(Outcome::Outside)
+    );
     // A 500 with a problem+json body (its body is never read).
     let p500 = b"HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/problem+json\r\nTransfer-Encoding: chunked\r\n\r\n10\r\n{\"status\": 500}\n\r\n0\r\n\r\n";
     let (reply, o) = status_of(p500, Res::Obs);
     assert_eq!(o, Some(Outcome::Refused));
-    assert!(matches!(reply, Reply::Answer { status: 500, body: 0, .. }));
+    assert!(matches!(
+        reply,
+        Reply::Answer {
+            status: 500,
+            body: 0,
+            ..
+        }
+    ));
     // An HTML error page where JSON was expected.
-    let html = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 15\r\n\r\n<html>oops</ht>";
-    assert_eq!(status_of(html, Res::Kp).0, Reply::Unreadable(Unreadable::Json(jsonr::Error::Syntax)));
+    let html =
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 15\r\n\r\n<html>oops</ht>";
+    assert_eq!(
+        status_of(html, Res::Kp).0,
+        Reply::Unreadable(Unreadable::Json(jsonr::Error::Syntax))
+    );
     assert_eq!(status_of(html, Res::Kp).1, Some(Outcome::Parse));
     // gzip is refused (we never ask for it).
     let gz = b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 3\r\n\r\nabc";
-    assert_eq!(status_of(gz, Res::Kp).0, Reply::Unreadable(Unreadable::Http(http::Error::Unsupported)));
+    assert_eq!(
+        status_of(gz, Res::Kp).0,
+        Reply::Unreadable(Unreadable::Http(http::Error::Unsupported))
+    );
 }
 
 #[test]
@@ -308,13 +432,30 @@ fn no_answer_timeouts_and_cuts() {
     }
     let a = data("forecast.http");
     for how in [End::Timeout, End::Reset, End::Closed] {
-        let (reply, _) = run(Res::Forecast, url_of(Res::Forecast), &a[..a.len() / 2], 512, how, &mut work);
+        let (reply, _) = run(
+            Res::Forecast,
+            url_of(Res::Forecast),
+            &a[..a.len() / 2],
+            512,
+            how,
+            &mut work,
+        );
         assert!(matches!(reply, Reply::Unreadable(_)), "{how:?} {reply:?}");
         assert_eq!(reply.outcome(Res::Forecast), Some(Outcome::Parse));
     }
     // A whole answer and then a time-out is still a whole answer.
-    let (reply, _) = run(Res::Forecast, url_of(Res::Forecast), &a, 512, End::Timeout, &mut work);
-    assert!(matches!(reply, Reply::Answer { status: 200, .. }), "{reply:?}");
+    let (reply, _) = run(
+        Res::Forecast,
+        url_of(Res::Forecast),
+        &a,
+        512,
+        End::Timeout,
+        &mut work,
+    );
+    assert!(
+        matches!(reply, Reply::Answer { status: 200, .. }),
+        "{reply:?}"
+    );
     // finish twice, or without begin.
     let mut f = Fetch::new();
     assert_eq!(f.finish(End::Closed, NOW, &mut work), Reply::Idle);
@@ -334,8 +475,18 @@ fn every_truncation_is_refused() {
                 // head arrived whole counts by its status: its body is
                 // never used.)
                 let head_end = a.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
-                let error_status = matches!(reply, Reply::Answer { status: 400..=599, body: 0, .. }) && cut >= head_end;
-                assert!(error_status || matches!(reply, Reply::NoAnswer | Reply::Unreadable(_)), "{name} cut {cut} {how:?}: {reply:?}");
+                let error_status = matches!(
+                    reply,
+                    Reply::Answer {
+                        status: 400..=599,
+                        body: 0,
+                        ..
+                    }
+                ) && cut >= head_end;
+                assert!(
+                    error_status || matches!(reply, Reply::NoAnswer | Reply::Unreadable(_)),
+                    "{name} cut {cut} {how:?}: {reply:?}"
+                );
             }
         }
     }
@@ -347,12 +498,36 @@ fn answers_running_to_the_close() {
     // JSON without a length: accepted only when the document is whole.
     let whole = b"HTTP/1.1 200 OK\r\n\r\n[{\"time_tag\":\"2026-12-20T00:00:00\",\"Kp\":2.33}]";
     let (reply, _) = run(Res::Kp, url_of(Res::Kp), whole, 5, End::Closed, &mut work);
-    assert!(matches!(reply, Reply::Answer { status: 200, .. }), "{reply:?}");
-    let (reply, _) = run(Res::Kp, url_of(Res::Kp), &whole[..whole.len() - 3], 5, End::Closed, &mut work);
-    assert_eq!(reply, Reply::Unreadable(Unreadable::Json(jsonr::Error::Incomplete)));
+    assert!(
+        matches!(reply, Reply::Answer { status: 200, .. }),
+        "{reply:?}"
+    );
+    let (reply, _) = run(
+        Res::Kp,
+        url_of(Res::Kp),
+        &whole[..whole.len() - 3],
+        5,
+        End::Closed,
+        &mut work,
+    );
+    assert_eq!(
+        reply,
+        Reply::Unreadable(Unreadable::Json(jsonr::Error::Incomplete))
+    );
     // Text without a length: never (a cut file looks whole).
     let txt = b"HTTP/1.1 200 OK\r\n\r\n:Product: Daily Geomagnetic Data\n";
-    assert_eq!(run(Res::Geomag, url_of(Res::Geomag), txt, 5, End::Closed, &mut work).0, Reply::Unreadable(Unreadable::NoLength));
+    assert_eq!(
+        run(
+            Res::Geomag,
+            url_of(Res::Geomag),
+            txt,
+            5,
+            End::Closed,
+            &mut work
+        )
+        .0,
+        Reply::Unreadable(Unreadable::NoLength)
+    );
 }
 
 #[test]
@@ -363,7 +538,9 @@ fn a_small_work_buffer_is_refused_not_overrun() {
         let (reply, _) = run(r, url_of(r), &a, 1000, End::Closed, &mut work);
         match reply {
             Reply::Unreadable(Unreadable::Json(jsonr::Error::Full) | Unreadable::TooBig) => {}
-            Reply::Answer { status: 200, body, .. } => assert!(body <= 64, "{name}"),
+            Reply::Answer {
+                status: 200, body, ..
+            } => assert!(body <= 64, "{name}"),
             Reply::Answer { status: 404, .. } if name == "outside.http" => {}
             other => panic!("{name}: {other:?}"),
         }
@@ -388,8 +565,18 @@ fn garbage_is_never_taken_for_data() {
         let n = rng.next() as usize % 600;
         let g: Vec<u8> = (0..n).map(|_| rng.next() as u8).collect();
         for r in [Res::Points, Res::Kp, Res::Geomag] {
-            let (reply, _) = run(r, url_of(r), &g, (rng.next() % 50 + 1) as usize, End::Closed, &mut work);
-            assert!(matches!(reply, Reply::NoAnswer | Reply::Unreadable(_)), "{reply:?}");
+            let (reply, _) = run(
+                r,
+                url_of(r),
+                &g,
+                (rng.next() % 50 + 1) as usize,
+                End::Closed,
+                &mut work,
+            );
+            assert!(
+                matches!(reply, Reply::NoAnswer | Reply::Unreadable(_)),
+                "{reply:?}"
+            );
         }
     }
 }
@@ -419,7 +606,10 @@ fn damaged_answers_never_panic() {
             }
             let step = (rng.next() % 900 + 1) as usize;
             let (reply, _) = run(r, url_of(r), &d, step, End::Closed, &mut work);
-            if let Reply::Answer { status: 200, body, .. } = reply {
+            if let Reply::Answer {
+                status: 200, body, ..
+            } = reply
+            {
                 // Whatever was taken reads without a panic, and a JSON
                 // body is itself whole JSON.
                 let _ = read(r, &work[..body]);

@@ -42,7 +42,12 @@ fn cw_sends_exactly_the_single_characters_of_the_morse_table() {
 #[test]
 fn hell_sends_exactly_what_the_font_draws() {
     for c in 1u8..128 {
-        assert_eq!(Mode::Hell.sendable(c), hell::font::glyph(c).is_some(), "byte {c} ({:?})", c as char);
+        assert_eq!(
+            Mode::Hell.sendable(c),
+            hell::font::glyph(c).is_some(),
+            "byte {c} ({:?})",
+            c as char
+        );
     }
 }
 
@@ -67,11 +72,15 @@ fn a_full_length_macro_fits_each_idle_transmitter_whole() {
         let t = full(m);
         let taken = match m {
             Mode::Rtty => rtty::modulator::Modulator::new().send(&t),
-            Mode::Psk => psk::modulator::Modulator::new(psk::Mode::Psk31, 12_000, 1500, 8000).unwrap().send(&t),
+            Mode::Psk => psk::modulator::Modulator::new(psk::Mode::Psk31, 12_000, 1500, 8000)
+                .unwrap()
+                .send(&t),
             Mode::Cw => cw::keyer::Keyer::new(1000).send(std::str::from_utf8(&t).unwrap()),
             Mode::Hell => hell::modulator::Modulator::new().send(&t),
             Mode::Olivia => {
-                olivia::modulator::Modulator::new(olivia::Mode::O8_500, 12_000, 1500, 8000).unwrap().send(&t)
+                olivia::modulator::Modulator::new(olivia::Mode::O8_500, 12_000, 1500, 8000)
+                    .unwrap()
+                    .send(&t)
             }
         };
         assert_eq!(taken, t.len(), "{m:?}");

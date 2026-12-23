@@ -68,18 +68,22 @@ fn first_entry(body: &[u8]) -> Result<&[u8], Fail> {
             let d = description(body);
             let lower = d.as_bytes();
             let has = |n: &[u8]| lower.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n));
-            return Err(if has(b"apikey") || has(b"api key") || has(b"authentication") {
-                Fail::BadLogin
-            } else {
-                Fail::Service
-            });
+            return Err(
+                if has(b"apikey") || has(b"api key") || has(b"authentication") {
+                    Fail::BadLogin
+                } else {
+                    Fail::Service
+                },
+            );
         }
         _ => return Err(Fail::Malformed),
     }
     if jtext::unsigned(Members::get(body, b"found")).unwrap_or(0) == 0 {
         return Err(Fail::NotFound);
     }
-    let Some(Val::Arr(entries)) = Members::get(body, b"entries") else { return Err(Fail::Malformed) };
+    let Some(Val::Arr(entries)) = Members::get(body, b"entries") else {
+        return Err(Fail::Malformed);
+    };
     match Elems::new(entries).next() {
         Some(Val::Obj(o)) => Ok(o),
         _ => Err(Fail::Malformed),
@@ -91,13 +95,18 @@ pub fn parse_loc(body: &[u8]) -> Result<AprsLoc, Fail> {
     let e = first_entry(body)?;
     let get = |k: &[u8]| Members::get(e, k);
     let name: Text<16> = jtext::text(get(b"name"));
-    let mut l = AprsLoc { name: call_sign(name.as_str()).ok_or(Fail::Malformed)?, ..AprsLoc::default() };
+    let mut l = AprsLoc {
+        name: call_sign(name.as_str()).ok_or(Fail::Malformed)?,
+        ..AprsLoc::default()
+    };
     let lat: Text<16> = jtext::text(get(b"lat"));
     let lng: Text<16> = jtext::text(get(b"lng"));
     l.pos = position(lat.as_bytes(), lng.as_bytes()).ok_or(Fail::Malformed)?;
     l.time = jtext::unsigned(get(b"time")).unwrap_or(0);
     l.lasttime = jtext::unsigned(get(b"lasttime")).unwrap_or(l.time);
-    l.course = jtext::scaled(get(b"course"), 0).and_then(|c| u16::try_from(c).ok()).filter(|&c| c <= 360);
+    l.course = jtext::scaled(get(b"course"), 0)
+        .and_then(|c| u16::try_from(c).ok())
+        .filter(|&c| c <= 360);
     l.speed_kmh_x10 = jtext::scaled(get(b"speed"), 1).and_then(|s| u32::try_from(s).ok());
     l.alt_m = jtext::scaled(get(b"altitude"), 0);
     l.symbol = jtext::text(get(b"symbol"));
@@ -129,7 +138,11 @@ pub fn parse_wx(body: &[u8]) -> Result<AprsWx, Fail> {
 impl AprsLoc {
     /// The position as a record for the card cache and the map.
     pub fn to_record(&self) -> CallRecord {
-        CallRecord { call: self.name, pos: Some(self.pos), ..CallRecord::default() }
+        CallRecord {
+            call: self.name,
+            pos: Some(self.pos),
+            ..CallRecord::default()
+        }
     }
 }
 
@@ -153,11 +166,24 @@ mod tests {
         let k = ApiKey::parse("12345.abcDEF").expect("key");
         let mut b = [0u8; 128];
         let n = path(What::Loc, &k, "n0call-9", &mut b).expect("built");
-        assert_eq!(&b[..n], b"/api/get?name=N0CALL-9&what=loc&apikey=12345.abcDEF&format=json");
+        assert_eq!(
+            &b[..n],
+            b"/api/get?name=N0CALL-9&what=loc&apikey=12345.abcDEF&format=json"
+        );
         let n = path(What::Wx, &k, "K1ABC-13", &mut b).expect("built");
-        assert_eq!(&b[..n], b"/api/get?name=K1ABC-13&what=wx&apikey=12345.abcDEF&format=json");
-        assert_eq!(path(What::Loc, &k, "K1ABC,N0CALL", &mut b), Err(BuildError::BadArgument), "one station only");
-        assert_eq!(path(What::Loc, &ApiKey::new(), "K1ABC", &mut b), Err(BuildError::BadArgument));
+        assert_eq!(
+            &b[..n],
+            b"/api/get?name=K1ABC-13&what=wx&apikey=12345.abcDEF&format=json"
+        );
+        assert_eq!(
+            path(What::Loc, &k, "K1ABC,N0CALL", &mut b),
+            Err(BuildError::BadArgument),
+            "one station only"
+        );
+        assert_eq!(
+            path(What::Loc, &ApiKey::new(), "K1ABC", &mut b),
+            Err(BuildError::BadArgument)
+        );
     }
 
     #[test]
@@ -166,7 +192,10 @@ mod tests {
         assert_eq!(l.name.as_str(), "N0CALL-9");
         assert_eq!((l.pos.lat_e6, l.pos.lon_e6), (41_250_000, -72_750_000));
         assert_eq!((l.time, l.lasttime), (1_798_000_000, 1_798_000_060));
-        assert_eq!((l.course, l.speed_kmh_x10, l.alt_m), (Some(270), Some(556), Some(12)));
+        assert_eq!(
+            (l.course, l.speed_kmh_x10, l.alt_m),
+            (Some(270), Some(556), Some(12))
+        );
         assert_eq!(l.symbol.as_str(), "/>");
         assert_eq!(l.comment.as_str(), "Made-up test \u{e9} mobile");
         let r = l.to_record();
@@ -181,8 +210,14 @@ mod tests {
         assert_eq!(w.temp_c_x10, Some(-25));
         assert_eq!(w.pressure_mbar_x10, Some(10132));
         assert_eq!(w.humidity_pct, Some(81));
-        assert_eq!((w.wind_dir_deg, w.wind_ms_x10, w.gust_ms_x10), (Some(225), Some(36), Some(72)));
-        assert_eq!((w.rain_1h_mm_x10, w.rain_24h_mm_x10, w.rain_midnight_mm_x10), (Some(0), None, Some(14)));
+        assert_eq!(
+            (w.wind_dir_deg, w.wind_ms_x10, w.gust_ms_x10),
+            (Some(225), Some(36), Some(72))
+        );
+        assert_eq!(
+            (w.rain_1h_mm_x10, w.rain_24h_mm_x10, w.rain_midnight_mm_x10),
+            (Some(0), None, Some(14))
+        );
         assert_eq!(w.luminosity_wm2, None);
     }
 
@@ -190,7 +225,10 @@ mod tests {
     fn failures() {
         let bad = br#"{"command":"get","result":"fail","description":"authentication failed: wrong API key"}"#;
         assert_eq!(parse_loc(bad), Err(Fail::BadLogin));
-        assert_eq!(description(bad).as_str(), "authentication failed: wrong API key");
+        assert_eq!(
+            description(bad).as_str(),
+            "authentication failed: wrong API key"
+        );
         let other = br#"{"result":"fail","description":"rate limit exceeded"}"#;
         assert_eq!(parse_wx(other), Err(Fail::Service));
         let none = br#"{"command":"get","result":"ok","found":0,"entries":[]}"#;

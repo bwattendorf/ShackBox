@@ -216,7 +216,12 @@ pub fn cch_decode(rx: &[u8; 72]) -> Decoded<41> {
     let mut bits = [0u8; 41];
     bits.copy_from_slice(&b[..41]);
     let crc_ok = crc7(&bits) == get_bits(&b, 41, 7) as u8;
-    Decoded { bits, crc_ok, corrected, uncorrectable }
+    Decoded {
+        bits,
+        crc_ok,
+        corrected,
+        uncorrectable,
+    }
 }
 
 /// MI / HI: 72 bits -> CRC8 -> 80 -> 10 x (12,8) -> 120 -> 12 x 10
@@ -243,7 +248,12 @@ pub fn mi_decode(rx: &[u8; 120]) -> Decoded<72> {
     let mut bits = [0u8; 72];
     bits.copy_from_slice(&b[..72]);
     let crc_ok = crc8(&bits) == get_bits(&b, 72, 8) as u8;
-    Decoded { bits, crc_ok, corrected, uncorrectable }
+    Decoded {
+        bits,
+        crc_ok,
+        corrected,
+        uncorrectable,
+    }
 }
 
 /// END: 17 bits -> CRC7 -> 24 -> 3 x (12,8) -> 36, sent twice -> 72 ->
@@ -280,7 +290,12 @@ pub fn end_decode(rx: &[u8; 72]) -> Decoded<17> {
             let mut bits = [0u8; 17];
             bits.copy_from_slice(&b[..17]);
             let crc_ok = crc7(&bits) == get_bits(&b, 17, 7) as u8;
-            let d = Decoded { bits, crc_ok, corrected, uncorrectable };
+            let d = Decoded {
+                bits,
+                crc_ok,
+                corrected,
+                uncorrectable,
+            };
             // Prefer a copy that passes its CRC, then one with fewer
             // uncorrectable and then fewer corrected blocks.
             let rank = |x: &Decoded<17>| (!x.crc_ok, x.uncorrectable, x.corrected);
@@ -289,7 +304,12 @@ pub fn end_decode(rx: &[u8; 72]) -> Decoded<17> {
             }
         }
     }
-    best.unwrap_or(Decoded { bits: [0; 17], crc_ok: false, corrected: 0, uncorrectable: 0 })
+    best.unwrap_or(Decoded {
+        bits: [0; 17],
+        crc_ok: false,
+        corrected: 0,
+        uncorrectable: 0,
+    })
 }
 
 /// Bits of a value, most significant first, into `out` at `at`.

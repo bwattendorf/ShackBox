@@ -68,7 +68,10 @@ impl Letter {
 pub enum Event {
     /// A new letter in this slot: play its Morse.
     Spawn(u8),
-    Cleared { slot: u8, points: u32 },
+    Cleared {
+        slot: u8,
+        points: u32,
+    },
     Landed(u8),
     LevelUp(u16),
     /// [`STREAK`] letters in a row without a slip: a little faster. The
@@ -319,7 +322,9 @@ impl Falling {
         }
         let ms = ms.min(1000);
         for i in 0..MAX_LETTERS {
-            let Some(l) = self.letters.get_mut(i) else { continue };
+            let Some(l) = self.letters.get_mut(i) else {
+                continue;
+            };
             if !l.active {
                 continue;
             }
@@ -348,7 +353,12 @@ impl Falling {
         let ch = self.pick_char();
         let x = self.rng.range(50, 950) as u16;
         if let Some(l) = self.letters.get_mut(slot) {
-            *l = Letter { ch, x, y: 0, active: true };
+            *l = Letter {
+                ch,
+                x,
+                y: 0,
+                active: true,
+            };
         }
         self.until_spawn = self.spawn_ms;
         self.push(Event::Spawn(slot as u8));
@@ -387,7 +397,10 @@ impl Falling {
         self.cleared = self.cleared.saturating_add(1);
         self.hits = self.hits.saturating_add(1);
         self.run = self.run.saturating_add(1);
-        self.push(Event::Cleared { slot: slot as u8, points });
+        self.push(Event::Cleared {
+            slot: slot as u8,
+            points,
+        });
         if self.cleared.is_multiple_of(PER_LEVEL) {
             self.level = self.level.saturating_add(1);
             self.speed = (self.speed + self.speed / 10).min(MAX_SPEED);
@@ -443,7 +456,12 @@ mod tests {
 
     /// Play: key every letter at once when it appears (a perfect player).
     fn clear_all(g: &mut Falling) {
-        let live: Vec<&str> = g.letters().iter().filter(|l| l.active).map(|l| l.text()).collect();
+        let live: Vec<&str> = g
+            .letters()
+            .iter()
+            .filter(|l| l.active)
+            .map(|l| l.text())
+            .collect();
         for t in live {
             g.key(t);
         }
@@ -522,9 +540,19 @@ mod tests {
         assert!(live >= 2);
         assert_eq!(g.key("T"), None);
         assert_eq!(g.key("ET"), None, "one character only");
-        let lowest = g.letters().iter().filter(|l| l.active).map(|l| l.y()).max().unwrap();
+        let lowest = g
+            .letters()
+            .iter()
+            .filter(|l| l.active)
+            .map(|l| l.y())
+            .max()
+            .unwrap();
         g.key("e").unwrap();
-        assert!(g.letters().iter().filter(|l| l.active).all(|l| l.y() <= lowest));
+        assert!(g
+            .letters()
+            .iter()
+            .filter(|l| l.active)
+            .all(|l| l.y() <= lowest));
         assert_eq!(g.letters().iter().filter(|l| l.active).count(), live - 1);
     }
 
@@ -547,7 +575,12 @@ mod tests {
 
     /// Key the lowest falling letter right (one hit). False if none.
     fn hit_one(g: &mut Falling) -> bool {
-        let t = g.letters().iter().filter(|l| l.active).max_by_key(|l| l.y()).map(|l| l.text());
+        let t = g
+            .letters()
+            .iter()
+            .filter(|l| l.active)
+            .max_by_key(|l| l.y())
+            .map(|l| l.text());
         t.is_some_and(|t| g.key(t).is_some())
     }
 
@@ -584,7 +617,11 @@ mod tests {
         assert_eq!(good.level, 1);
         assert_eq!(good.run(), STREAK);
         assert!(good.speed() > slipped.speed(), "the clean run is faster");
-        assert_eq!(slipped.speed(), slipped.base_speed, "a wrong key gives no speed-up");
+        assert_eq!(
+            slipped.speed(),
+            slipped.base_speed,
+            "a wrong key gives no speed-up"
+        );
         assert_eq!((good.wrong(), slipped.wrong()), (0, 1));
         assert_eq!(good.accuracy_permille(), 1000);
         assert!(slipped.accuracy_permille() < 1000);
@@ -638,21 +675,54 @@ mod tests {
         let b = g.save();
         let r = Falling::load(&b).expect("loads");
         assert_eq!(
-            (r.score, r.level, r.cleared, r.lives, r.speed(), r.spawn_ms(), r.base_speed),
-            (g.score, g.level, g.cleared, g.lives, g.speed(), g.spawn_ms(), g.base_speed)
+            (
+                r.score,
+                r.level,
+                r.cleared,
+                r.lives,
+                r.speed(),
+                r.spawn_ms(),
+                r.base_speed
+            ),
+            (
+                g.score,
+                g.level,
+                g.cleared,
+                g.lives,
+                g.speed(),
+                g.spawn_ms(),
+                g.base_speed
+            )
         );
         assert_eq!(
-            (r.hits(), r.wrong(), r.landed(), r.run(), r.accuracy_permille()),
-            (g.hits(), g.wrong(), g.landed(), g.run(), g.accuracy_permille())
+            (
+                r.hits(),
+                r.wrong(),
+                r.landed(),
+                r.run(),
+                r.accuracy_permille()
+            ),
+            (
+                g.hits(),
+                g.wrong(),
+                g.landed(),
+                g.run(),
+                g.accuracy_permille()
+            )
         );
-        assert!(r.letters().iter().all(|l| !l.active), "the screen starts clear");
+        assert!(
+            r.letters().iter().all(|l| !l.active),
+            "the screen starts clear"
+        );
         assert_eq!(r.save(), b, "saving again gives the same bytes");
         // It continues the same game: the next new letter is the one the
         // original would have dropped next.
         let first_spawn = |g: &mut Falling| loop {
             let before = *g.letters();
             g.tick(10);
-            if let Some(i) = (0..MAX_LETTERS).find(|&i| g.letters()[i].active && (!before[i].active || g.letters()[i].y() < before[i].y())) {
+            if let Some(i) = (0..MAX_LETTERS).find(|&i| {
+                g.letters()[i].active && (!before[i].active || g.letters()[i].y() < before[i].y())
+            }) {
                 let l = g.letters()[i];
                 break (l.ch, l.x);
             }
@@ -705,6 +775,9 @@ mod tests {
         let mut fast = b;
         fast[28..32].copy_from_slice(&(MAX_SPEED + 1).to_le_bytes());
         assert!(Falling::load(&reseal(fast)).is_none());
-        assert!(Falling::load(&reseal(b)).is_some(), "resealing alone is fine");
+        assert!(
+            Falling::load(&reseal(b)).is_some(),
+            "resealing alone is fine"
+        );
     }
 }

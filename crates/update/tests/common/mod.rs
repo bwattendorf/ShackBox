@@ -35,7 +35,9 @@ pub fn signed(body: &str, secret: &[u8; 32]) -> Vec<u8> {
 pub type Release = BTreeMap<String, Vec<u8>>;
 
 pub fn body(seq: u32, channel: &str, min_seq: u32, files: &Release) -> String {
-    let mut s = format!("SBXUPD 1\nseq {seq}\nversion 0.{seq}.0-test\nchannel {channel}\nmin-seq {min_seq}\n");
+    let mut s = format!(
+        "SBXUPD 1\nseq {seq}\nversion 0.{seq}.0-test\nchannel {channel}\nmin-seq {min_seq}\n"
+    );
     for (p, c) in files {
         s += &format!("file {p} {} {}\n", c.len(), hexs(&sha256(c)));
     }
@@ -53,7 +55,10 @@ pub fn release(seq: u8, names: &[&str]) -> Release {
         .enumerate()
         .map(|(i, n)| {
             let len = 100 + 37 * i + usize::from(seq) * 3;
-            (n.to_string(), (0..len).map(|k| (k as u8) ^ seq ^ (i as u8 * 31)).collect())
+            (
+                n.to_string(),
+                (0..len).map(|k| (k as u8) ^ seq ^ (i as u8 * 31)).collect(),
+            )
         })
         .collect()
 }
@@ -68,7 +73,10 @@ pub const USER_FILES: [&str; 6] = [
     "SHACKBOX/LOGS/CONTEST.TXT",
 ];
 
-pub const OK: Cond = Cond { battery_ok: true, transmitting: false };
+pub const OK: Cond = Cond {
+    battery_ok: true,
+    transmitting: false,
+};
 
 /// What can go wrong while the driver runs.
 #[derive(Clone, Copy, Debug, Default)]
@@ -112,11 +120,13 @@ impl Card {
             c.files.insert(p.clone(), d.clone());
         }
         if let Some(m) = manifest {
-            c.files.insert("SHACKBOX/UPDATE/INSTALLD.TXT".into(), m.to_vec());
+            c.files
+                .insert("SHACKBOX/UPDATE/INSTALLD.TXT".into(), m.to_vec());
         }
         // The user's own files, which no update may touch.
         for p in USER_FILES {
-            c.files.insert(p.into(), format!("user data of {p}").into_bytes());
+            c.files
+                .insert(p.into(), format!("user data of {p}").into_bytes());
         }
         c
     }
@@ -156,7 +166,9 @@ impl Card {
     }
 
     pub fn user_files_untouched(&self, before: &Card) -> bool {
-        USER_FILES.iter().all(|k| self.files.contains_key(*k) && self.files.get(*k) == before.files.get(*k))
+        USER_FILES
+            .iter()
+            .all(|k| self.files.contains_key(*k) && self.files.get(*k) == before.files.get(*k))
     }
 
     /// The card's copies of the release's files equal `r` exactly (and no
@@ -168,7 +180,11 @@ impl Card {
     pub fn temps(&self) -> Vec<String> {
         self.files
             .keys()
-            .filter(|k| k.rsplit('.').next().is_some_and(|e| e.len() == 3 && e.starts_with('N')))
+            .filter(|k| {
+                k.rsplit('.')
+                    .next()
+                    .is_some_and(|e| e.len() == 3 && e.starts_with('N'))
+            })
             .cloned()
             .collect()
     }
@@ -176,12 +192,26 @@ impl Card {
 
 /// Run the planner until it stops, against `card` and a server holding
 /// `server`'s files (by index of the manifest's sorted paths).
-pub fn drive(pl: &mut Planner, card: &mut Card, server: &Release, pending: &[u8], f: Faults) -> Run {
+pub fn drive(
+    pl: &mut Planner,
+    card: &mut Card,
+    server: &Release,
+    pending: &[u8],
+    f: Faults,
+) -> Run {
     let files: Vec<(&String, &Vec<u8>)> = server.iter().collect();
-    let mut run = Run { actions: vec![], powered_off: false, restarted: false, downloads_started: 0 };
+    let mut run = Run {
+        actions: vec![],
+        powered_off: false,
+        restarted: false,
+        downloads_started: 0,
+    };
     let mut n_card = 0usize;
     for n_all in 0..10_000usize {
-        let cond = Cond { battery_ok: true, transmitting: f.tx_from.is_some_and(|t| n_all >= t) };
+        let cond = Cond {
+            battery_ok: true,
+            transmitting: f.tx_from.is_some_and(|t| n_all >= t),
+        };
         let a = pl.next(cond);
         if a.kind == Kind::None {
             assert_ne!(pl.state(), State::Busy, "None while busy");
@@ -216,7 +246,10 @@ pub fn drive(pl: &mut Planner, card: &mut Card, server: &Release, pending: &[u8]
                 if !pl.is_downloading() {
                     break;
                 }
-                let cond = Cond { battery_ok: true, transmitting: f.tx_from.is_some_and(|t| n_all + 1 >= t) };
+                let cond = Cond {
+                    battery_ok: true,
+                    transmitting: f.tx_from.is_some_and(|t| n_all + 1 >= t),
+                };
                 pl.data(c, cond).unwrap();
             }
             if !pl.is_downloading() {
@@ -228,7 +261,11 @@ pub fn drive(pl: &mut Planner, card: &mut Card, server: &Release, pending: &[u8]
             }
             continue;
         }
-        let ok = if f.card_fail == Some(n_card) { false } else { card.apply(&a, pending) };
+        let ok = if f.card_fail == Some(n_card) {
+            false
+        } else {
+            card.apply(&a, pending)
+        };
         n_card += 1;
         if a.kind == Kind::Restart {
             run.restarted = true;

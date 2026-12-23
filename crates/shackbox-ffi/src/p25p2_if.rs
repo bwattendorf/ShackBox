@@ -128,8 +128,11 @@ pub extern "C" fn sbx_p25p2_init() {
 /// channel that granted the TDMA channel.
 #[no_mangle]
 pub extern "C" fn sbx_p25p2_set_system(wacn: u32, sysid: u32, color: u32) {
-    st().follow
-        .set_system(wacn & 0xF_FFFF, (sysid & 0xFFF) as u16, (color & 0xFFF) as u16);
+    st().follow.set_system(
+        wacn & 0xF_FFFF,
+        (sysid & 0xFFF) as u16,
+        (color & 0xFFF) as u16,
+    );
 }
 
 /// Discriminator polarity: 0/anything = normal, 1 = inverted.

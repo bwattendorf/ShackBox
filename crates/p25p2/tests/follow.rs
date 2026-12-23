@@ -97,9 +97,19 @@ fn superframe_two_slots_mac_and_voice() {
 
     let mut bursts = [[0u8; DIBITS]; 12];
     // burst 0 (slot0): FACCH PTT, clear
-    bursts[0] = sig(0, fec::duid::FACCH, &ptt_bits(mac::ALGID_CLEAR, 0, s0, g0, facch_len), true);
+    bursts[0] = sig(
+        0,
+        fec::duid::FACCH,
+        &ptt_bits(mac::ALGID_CLEAR, 0, s0, g0, facch_len),
+        true,
+    );
     // burst 1 (slot1): FACCH PTT, encrypted (algid 0x84, kid 0x1007)
-    bursts[1] = sig(1, fec::duid::FACCH, &ptt_bits(0x84, 0x1007, s1, g1, facch_len), true);
+    bursts[1] = sig(
+        1,
+        fec::duid::FACCH,
+        &ptt_bits(0x84, 0x1007, s1, g1, facch_len),
+        true,
+    );
     // voice bursts
     for (i, idx) in [2usize, 4, 6, 8].iter().enumerate() {
         bursts[*idx] = voice(*idx, 0x10 + i as u8); // slot0
@@ -108,9 +118,19 @@ fn superframe_two_slots_mac_and_voice() {
         bursts[*idx] = voice(*idx, 0x20 + i as u8); // slot1
     }
     // burst 10 (slot1): SACCH ACTIVE: group voice + network status
-    bursts[10] = sig(10, fec::duid::SACCH, &active_group_net(g1, s1, sacch_len), false);
+    bursts[10] = sig(
+        10,
+        fec::duid::SACCH,
+        &active_group_net(g1, s1, sacch_len),
+        false,
+    );
     // burst 11 (slot0): SACCH ACTIVE: group voice + network status
-    bursts[11] = sig(11, fec::duid::SACCH, &active_group_net(g0, s0, sacch_len), false);
+    bursts[11] = sig(
+        11,
+        fec::duid::SACCH,
+        &active_group_net(g0, s0, sacch_len),
+        false,
+    );
 
     let mut f = Follow::new();
     f.set_system(WACN, SYSID, COLOR);
@@ -129,7 +149,9 @@ fn superframe_two_slots_mac_and_voice() {
                 source,
                 encrypted,
             } => starts.push((slot, group, source, encrypted)),
-            Event::Encrypted { slot, algid, kid, .. } => enc.push((slot, algid, kid)),
+            Event::Encrypted {
+                slot, algid, kid, ..
+            } => enc.push((slot, algid, kid)),
             Event::System { wacn, sysid, color } => {
                 assert_eq!((wacn, sysid, color), (WACN, SYSID, COLOR));
                 system += 1;
@@ -146,14 +168,20 @@ fn superframe_two_slots_mac_and_voice() {
         starts.contains(&(1, g1, s1, true)),
         "slot1 encrypted call start missing: {starts:?}"
     );
-    assert!(enc.contains(&(1, 0x84, 0x1007)), "encrypted event missing: {enc:?}");
+    assert!(
+        enc.contains(&(1, 0x84, 0x1007)),
+        "encrypted event missing: {enc:?}"
+    );
     assert!(system >= 1, "network status not reported");
 
     // slot0 and slot1 each saw 4 voice bursts * 4 frames = 16 frames.
     assert_eq!(sink.count[0], 16, "slot0 voice frames");
     assert_eq!(sink.count[1], 16, "slot1 voice frames");
     // all slot1 frames are flagged encrypted (16); slot0 none.
-    assert_eq!(sink.encrypted, 16, "encrypted voice frames should be slot1's 16");
+    assert_eq!(
+        sink.encrypted, 16,
+        "encrypted voice frames should be slot1's 16"
+    );
 
     // signalling decoded cleanly
     assert_eq!(f.facch_ok, 2);
@@ -205,7 +233,12 @@ fn call_end_stops_voice_in_the_next_superframe() {
     for (i, b) in a.iter_mut().enumerate() {
         *b = idle(i);
     }
-    a[0] = sig(0, fec::duid::FACCH, &ptt_bits(mac::ALGID_CLEAR, 0, s0, g0, 144), true);
+    a[0] = sig(
+        0,
+        fec::duid::FACCH,
+        &ptt_bits(mac::ALGID_CLEAR, 0, s0, g0, 144),
+        true,
+    );
     a[2] = voice(2, 0x30); // slot0 voice while active
     a[11] = sig(11, fec::duid::SACCH, &end_bits(g0, s0, 168), false);
 

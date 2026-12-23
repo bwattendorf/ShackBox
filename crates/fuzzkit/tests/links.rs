@@ -15,9 +15,26 @@ fn ax25_frames() -> Vec<Vec<u8>> {
     let n = encode_ui(&a, &b, &[], b"hello", &mut out).unwrap();
     v.push(out[..n].to_vec());
     // SABM, UA, DISC, RR, an I frame, FRMR: control bytes on a two-address frame
-    for (ctl, info) in [(0x3Fu8, &b""[..]), (0x73, b""), (0x53, b""), (0x21, b""), (0x00, b"L\r"), (0x10, b"R 1\r"), (0x87, b"\x00\x00\x00"), (0x6F, b"")] {
+    for (ctl, info) in [
+        (0x3Fu8, &b""[..]),
+        (0x73, b""),
+        (0x53, b""),
+        (0x21, b""),
+        (0x00, b"L\r"),
+        (0x10, b"R 1\r"),
+        (0x87, b"\x00\x00\x00"),
+        (0x6F, b""),
+    ] {
         let mut out = [0u8; 400];
-        let f = Fields { dst: &a, src: &b, digis: &[], cr: aprs::ax25::CmdResp::Command, control: ctl, pid: if ctl & 1 == 0 { Some(0xF0) } else { None }, info };
+        let f = Fields {
+            dst: &a,
+            src: &b,
+            digis: &[],
+            cr: aprs::ax25::CmdResp::Command,
+            control: ctl,
+            pid: if ctl & 1 == 0 { Some(0xF0) } else { None },
+            info,
+        };
         if let Some(n) = encode_frame(&f, &mut out) {
             v.push(out[..n].to_vec());
         }
@@ -32,7 +49,11 @@ fn ax25_link_and_bbs() {
         fuzzkit::Config::new("ax25link", 20_000),
         {
             let seeds = seeds.clone();
-            move |rng: &mut fuzzkit::Rng| (0..rng.range(1, 40)).map(|_| fuzzkit::gen_bytes(rng, &seeds, 400)).collect::<Vec<_>>()
+            move |rng: &mut fuzzkit::Rng| {
+                (0..rng.range(1, 40))
+                    .map(|_| fuzzkit::gen_bytes(rng, &seeds, 400))
+                    .collect::<Vec<_>>()
+            }
         },
         |frames: &Vec<Vec<u8>>, rng| {
             let me = aprs::ax25::Addr::parse("W1BAW-1").unwrap();
@@ -40,7 +61,10 @@ fn ax25_link_and_bbs() {
             cfg.extended = rng.one_in(2);
             let mut l = Box::new(ax25link::Link::new(me, cfg));
             l.listen(true);
-            let mut bbs = bbs::session::Session::new(bbs::parse_call(b"W1BAW-1").unwrap(), bbs::parse_call(b"W1BAW").unwrap());
+            let mut bbs = bbs::session::Session::new(
+                bbs::parse_call(b"W1BAW-1").unwrap(),
+                bbs::parse_call(b"W1BAW").unwrap(),
+            );
             let mut store = Box::new(bbs::store::MemStore::<8>::new());
             let mut buf = [0u8; 512];
             for f in frames {
@@ -63,30 +87,45 @@ fn ax25_link_and_bbs() {
                 }
             }
         },
-        |frames: &Vec<Vec<u8>>| frames.iter().map(|f| fuzzkit::show_bytes(f)).collect::<Vec<_>>().join("\n"),
+        |frames: &Vec<Vec<u8>>| {
+            frames
+                .iter()
+                .map(|f| fuzzkit::show_bytes(f))
+                .collect::<Vec<_>>()
+                .join("\n")
+        },
     );
 }
 
 #[test]
 fn bbs_commands() {
     let s: &[u8] = b"L\rR 1\rS W1BAW\rSubject here\rText line\r/EX\rK 1\rH\rB\r";
-    fuzzkit::bytes("bbs_feed", 50_000, &[s, b"S K1ABC-15\r\r\r/EX\rR 99999999999\r"], 3000, |b| {
-        let mut bbs = bbs::session::Session::new(bbs::parse_call(b"W1BAW-1").unwrap(), bbs::parse_call(b"W1BAW").unwrap());
-        let mut store = Box::new(bbs::store::MemStore::<4>::new());
-        bbs.start(store.as_ref(), bbs::parse_call(b"K1ABC").unwrap());
-        let mut out = [0u8; 256];
-        let mut at = 0;
-        let mut stuck = 0;
-        while at < b.len() {
-            let n = bbs.feed(store.as_mut(), &b[at..]);
-            at += n;
-            let t = bbs.take_output(&mut out);
-            assert!(t <= out.len());
-            stuck = if n == 0 && t == 0 { stuck + 1 } else { 0 };
-            assert!(stuck < 3, "the BBS takes no input and gives no output");
-        }
-        let _ = black_box(bbs::parse_call(b));
-    });
+    fuzzkit::bytes(
+        "bbs_feed",
+        50_000,
+        &[s, b"S K1ABC-15\r\r\r/EX\rR 99999999999\r"],
+        3000,
+        |b| {
+            let mut bbs = bbs::session::Session::new(
+                bbs::parse_call(b"W1BAW-1").unwrap(),
+                bbs::parse_call(b"W1BAW").unwrap(),
+            );
+            let mut store = Box::new(bbs::store::MemStore::<4>::new());
+            bbs.start(store.as_ref(), bbs::parse_call(b"K1ABC").unwrap());
+            let mut out = [0u8; 256];
+            let mut at = 0;
+            let mut stuck = 0;
+            while at < b.len() {
+                let n = bbs.feed(store.as_mut(), &b[at..]);
+                at += n;
+                let t = bbs.take_output(&mut out);
+                assert!(t <= out.len());
+                stuck = if n == 0 && t == 0 { stuck + 1 } else { 0 };
+                assert!(stuck < 3, "the BBS takes no input and gives no output");
+            }
+            let _ = black_box(bbs::parse_call(b));
+        },
+    );
 }
 
 /// CRC-16/X.25 as fdnet's wire format uses it (written here again, so the
@@ -96,14 +135,28 @@ fn crc16_x25(data: &[u8]) -> u16 {
     for &b in data {
         crc ^= u16::from(b);
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0x8408 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0x8408
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
 }
 
 fn bytes_to_bits(b: &[u8], msb: bool) -> Vec<u8> {
-    b.iter().flat_map(|x| (0..8).map(move |k| if msb { (x >> (7 - k)) & 1 } else { (x >> k) & 1 })).collect()
+    b.iter()
+        .flat_map(|x| {
+            (0..8).map(move |k| {
+                if msb {
+                    (x >> (7 - k)) & 1
+                } else {
+                    (x >> k) & 1
+                }
+            })
+        })
+        .collect()
 }
 
 #[test]
@@ -127,7 +180,10 @@ fn il2p_header_and_receiver() {
     let r: Vec<&[u8]> = headers.iter().map(|v| v.as_slice()).collect();
     fuzzkit::bytes("il2p_header", 200_000, &r, 40, |b| {
         let mut out = [0u8; 1100];
-        let _ = black_box(il2p::header::parse(&fuzzkit::arr::<{ il2p::header::HEADER_LEN }>(b), &mut out));
+        let _ = black_box(il2p::header::parse(
+            &fuzzkit::arr::<{ il2p::header::HEADER_LEN }>(b),
+            &mut out,
+        ));
         let _ = black_box(il2p::hamming::decode_crc(&fuzzkit::arr::<4>(b)));
     });
     fuzzkit::bits("il2p_rx", 20_000, &seeds, 20_000, |bits| {
@@ -169,7 +225,9 @@ fn fx25_receiver_and_rs() {
         }
     });
     fuzzkit::bytes("fx25_rs", 50_000, &[], 260, |b| {
-        let Some((&cfg, rest)) = b.split_first() else { return };
+        let Some((&cfg, rest)) = b.split_first() else {
+            return;
+        };
         let nroots = [0usize, 1, 2, 16, 32, 64, 255, 300][usize::from(cfg & 7)];
         if let Ok(rs) = fx25::rs::Rs::new(nroots, usize::from(cfg >> 3)) {
             let mut block = rest.to_vec();
@@ -235,7 +293,10 @@ fn nmea_sentences() {
     let s = s.as_bytes().to_vec();
     let s: &[u8] = &s;
     let mut a = nmea::Assembler::new();
-    assert!(s.iter().filter_map(|&c| a.push(c)).count() > 0, "the seed sentences give no fix");
+    assert!(
+        s.iter().filter_map(|&c| a.push(c)).count() > 0,
+        "the seed sentences give no fix"
+    );
     fuzzkit::bytes("nmea", 100_000, &[s], 4000, |b| {
         let mut a = nmea::Assembler::new();
         for &c in b {
@@ -281,15 +342,23 @@ fn marschat_frames() {
 
 #[test]
 fn ardop_fields_and_rs() {
-    fuzzkit::bytes("ardop_station", 100_000, &[b"W1BAW-7", b"FN42ab", b"K1ABC"], 40, |b| {
-        if let Ok(s) = ardop::station::StationId::parse(b) {
-            let _ = black_box(s);
-        }
-        let _ = black_box(ardop::station::Grid::parse(b));
-        let _ = black_box(ardop::station::unpack6(&fuzzkit::arr::<6>(b)));
-    });
+    fuzzkit::bytes(
+        "ardop_station",
+        100_000,
+        &[b"W1BAW-7", b"FN42ab", b"K1ABC"],
+        40,
+        |b| {
+            if let Ok(s) = ardop::station::StationId::parse(b) {
+                let _ = black_box(s);
+            }
+            let _ = black_box(ardop::station::Grid::parse(b));
+            let _ = black_box(ardop::station::unpack6(&fuzzkit::arr::<6>(b)));
+        },
+    );
     fuzzkit::bytes("ardop_rs", 50_000, &[], 256, |b| {
-        let Some((&cfg, rest)) = b.split_first() else { return };
+        let Some((&cfg, rest)) = b.split_first() else {
+            return;
+        };
         let mut block = rest.to_vec();
         let before = block.clone();
         if ardop::rs::decode(&mut block, usize::from(cfg)).is_err() {
@@ -315,9 +384,15 @@ fn fdnet_wire() {
 
 #[test]
 fn awards_calls_table_and_sync() {
-    fuzzkit::bytes("awards_call", 200_000, &[b"W1BAW", b"VE3/W1BAW/P", b"KH6/K1ABC/MM"], 40, |b| {
-        let _ = black_box(awards::call::Call::parse(b));
-    });
+    fuzzkit::bytes(
+        "awards_call",
+        200_000,
+        &[b"W1BAW", b"VE3/W1BAW/P", b"KH6/K1ABC/MM"],
+        40,
+        |b| {
+            let _ = black_box(awards::call::Call::parse(b));
+        },
+    );
     fuzzkit::bytes("awards_sync", 100_000, &[], 600, |b| {
         let key = [7u8; 32];
         for k in [None, Some(&key)] {
@@ -327,7 +402,12 @@ fn awards_calls_table_and_sync() {
             }
         }
         use awards::sync::proto as p;
-        let _ = black_box((p::Hello::parse(b), p::Claim::parse(b), p::Offer::parse(b), p::Request::parse(b)));
+        let _ = black_box((
+            p::Hello::parse(b),
+            p::Claim::parse(b),
+            p::Offer::parse(b),
+            p::Request::parse(b),
+        ));
         let _ = black_box((p::parse_records(b), p::parse_ack(b)));
         if let Some(it) = p::parse_confirm(b) {
             let _ = black_box(it.take(10_000).count());

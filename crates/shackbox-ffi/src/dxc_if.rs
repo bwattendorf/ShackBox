@@ -133,7 +133,10 @@ fn needed_code(n: Needed) -> i32 {
     }
 }
 
-fn to_c_spot(ent: &dxcluster::store::Entry, worked_list: &WorkedSet<SBX_DXC_WORKED_MAX>) -> SbxDxcSpot {
+fn to_c_spot(
+    ent: &dxcluster::store::Entry,
+    worked_list: &WorkedSet<SBX_DXC_WORKED_MAX>,
+) -> SbxDxcSpot {
     let s = &ent.spot;
     let mut out = SbxDxcSpot {
         dx: [0; 17],
@@ -245,7 +248,10 @@ fn record(st: &mut St, line: &Line, now: i64) -> bool {
     match line {
         Line::Spot(s) => {
             st.last_kind = KIND_SPOT;
-            matches!(st.store.add(*s, now), AddResult::Added(_) | AddResult::Replaced(_))
+            matches!(
+                st.store.add(*s, now),
+                AddResult::Added(_) | AddResult::Replaced(_)
+            )
         }
         Line::Wwv(s) => {
             st.last_kind = KIND_WWV;
@@ -464,7 +470,10 @@ pub unsafe extern "C" fn sbx_dxc_count_filtered(w: *mut c_void) -> c_int {
     // SAFETY: as the caller promises.
     unsafe {
         on(w, -1, |st| {
-            st.store.iter().filter(|e| st.filter.passes(&e.spot)).count() as c_int
+            st.store
+                .iter()
+                .filter(|e| st.filter.passes(&e.spot))
+                .count() as c_int
         })
     }
 }

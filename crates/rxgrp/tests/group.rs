@@ -8,7 +8,10 @@ fn empty_filter_holds_every_group_but_lets_nothing_slip() {
     assert!(f.is_empty());
     assert!(!f.is_any());
     for g in [0u32, 1, 100, 65535, u32::MAX] {
-        assert_eq!(f.check(Dest::Group(g)), Decision::Held(Held::GroupNotAllowed));
+        assert_eq!(
+            f.check(Dest::Group(g)),
+            Decision::Held(Held::GroupNotAllowed)
+        );
     }
 }
 
@@ -114,7 +117,10 @@ fn reset_clears_everything() {
     assert!(!f.is_any());
     assert!(f.is_empty());
     assert_eq!(f.our_unit(), None);
-    assert_eq!(f.check(Dest::Group(42)), Decision::Held(Held::GroupNotAllowed));
+    assert_eq!(
+        f.check(Dest::Group(42)),
+        Decision::Held(Held::GroupNotAllowed)
+    );
     assert_eq!(f.check(Dest::Unit(9)), Decision::Held(Held::NotOurUnit));
 }
 
@@ -142,7 +148,10 @@ fn nxdn_ran_gates_before_the_group() {
         let d = f.check(ran, Dest::Group(400));
         assert_eq!(d, Decision::Held(Held::RanMismatch));
         assert_eq!(d.reason(), "wrong RAN");
-        assert_eq!(f.check(ran, Dest::Unit(50)), Decision::Held(Held::RanMismatch));
+        assert_eq!(
+            f.check(ran, Dest::Unit(50)),
+            Decision::Held(Held::RanMismatch)
+        );
     }
 }
 
@@ -180,5 +189,8 @@ fn ran_zero_is_a_real_ran_not_a_wildcard() {
     f.groups.set_any(true);
     assert!(f.set_ran(Some(0)));
     assert_eq!(f.check(0, Dest::Group(1)), Decision::Pass);
-    assert_eq!(f.check(1, Dest::Group(1)), Decision::Held(Held::RanMismatch));
+    assert_eq!(
+        f.check(1, Dest::Group(1)),
+        Decision::Held(Held::RanMismatch)
+    );
 }

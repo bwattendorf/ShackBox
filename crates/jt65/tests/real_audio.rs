@@ -27,7 +27,10 @@ fn load(path: &std::path::Path) -> Option<Vec<i16>> {
     }
     let d = data?;
     let x: Vec<f64> = match bits {
-        16 => d.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]]) as f64).collect(),
+        16 => d
+            .chunks_exact(2)
+            .map(|c| i16::from_le_bytes([c[0], c[1]]) as f64)
+            .collect(),
         8 => d.iter().map(|&v| (v as f64 - 128.0) * 256.0).collect(),
         _ => return None,
     };
@@ -57,16 +60,31 @@ fn wsjt_samples() {
         return;
     };
     let dir = std::path::PathBuf::from(dir);
-    let mut files: Vec<_> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    let mut files: Vec<_> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
     files.sort();
     for f in files {
         let Some(a) = load(&f) else { continue };
-        let name = f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-        let mode = if name.starts_with("130610") { Submode::A } else { Submode::B };
+        let name = f
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let mode = if name.starts_with("130610") {
+            Submode::A
+        } else {
+            Submode::B
+        };
         // SAFETY: zero bytes are a valid receiver (all numbers and arrays).
         let mut rx: Box<jt65::rx::Receiver> = unsafe { Box::new_zeroed().assume_init() };
         rx.configure(mode, 200, 2700);
-        if let Some(n) = std::env::var("JT65_SYNC_MIN").ok().and_then(|v| v.parse::<f32>().ok()) {
+        if let Some(n) = std::env::var("JT65_SYNC_MIN")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+        {
             rx.set_sync_min(n);
         }
         let t = std::time::Instant::now();
@@ -76,9 +94,23 @@ fn wsjt_samples() {
         }
         rx.finish();
         let d = rx.decodes();
-        eprintln!("{name} ({:.1} s, {mode:?}): {} decodes, {} candidates, {:?}", a.len() as f64 / 12e3, d.len(), rx.candidates(), t.elapsed());
+        eprintln!(
+            "{name} ({:.1} s, {mode:?}): {} decodes, {} candidates, {:?}",
+            a.len() as f64 / 12e3,
+            d.len(),
+            rx.candidates(),
+            t.elapsed()
+        );
         for x in d {
-            eprintln!("  {:5.1} dB  dt {:5.2}  {:7.1} Hz  {}  (erasures {}, changed {})", x.snr_db, x.dt_s, x.freq_hz, x.text.as_str(), x.erasures, x.hard_errors);
+            eprintln!(
+                "  {:5.1} dB  dt {:5.2}  {:7.1} Hz  {}  (erasures {}, changed {})",
+                x.snr_db,
+                x.dt_s,
+                x.freq_hz,
+                x.text.as_str(),
+                x.erasures,
+                x.hard_errors
+            );
         }
     }
 }

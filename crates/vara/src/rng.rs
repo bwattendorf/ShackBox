@@ -15,7 +15,9 @@ pub struct Rnd {
 impl Rnd {
     /// A generator at a given state.
     pub const fn at(state: u32) -> Self {
-        Rnd { state: state & LCG_MASK }
+        Rnd {
+            state: state & LCG_MASK,
+        }
     }
 
     /// The state the runtime's seeding routine gives for the whole number
@@ -24,7 +26,9 @@ impl Rnd {
     pub fn seeded(n: u32) -> Self {
         let hi = ((n as f64).to_bits() >> 32) as u32;
         let mix = ((hi & 0xFFFF) ^ (hi >> 16)) & 0xFFFF;
-        Rnd { state: (LCG_RESET & 0xFF) | (mix << 8) }
+        Rnd {
+            state: (LCG_RESET & 0xFF) | (mix << 8),
+        }
     }
 
     /// Advance one step.
@@ -74,7 +78,8 @@ mod tests {
         let shift = bits.saturating_sub(24);
         let q = p >> shift;
         let r = p - (q << shift);
-        let up = shift > 0 && (2 * r > (1u128 << shift) || (2 * r == (1u128 << shift) && q & 1 == 1));
+        let up =
+            shift > 0 && (2 * r > (1u128 << shift) || (2 * r == (1u128 << shift) && q & 1 == 1));
         let q = q + up as u128;
         ((q << shift) >> 24) as u32
     }

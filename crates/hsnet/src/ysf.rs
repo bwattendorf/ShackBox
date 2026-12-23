@@ -123,7 +123,9 @@ fn parse_status(p: &[u8]) -> Option<Status> {
         if !d.is_ascii_digit() {
             return None;
         }
-        listeners = listeners.saturating_mul(10).saturating_add(u16::from(d - b'0'));
+        listeners = listeners
+            .saturating_mul(10)
+            .saturating_add(u16::from(d - b'0'));
     }
     Some(Status {
         designator,
@@ -381,7 +383,10 @@ mod tests {
 
     #[test]
     fn fcs_room_names() {
-        assert_eq!(fcs::parse("FCS00401"), Some(fcs::Room { server: 4, room: 1 }));
+        assert_eq!(
+            fcs::parse("FCS00401"),
+            Some(fcs::Room { server: 4, room: 1 })
+        );
         assert_eq!(
             fcs::parse("fcs00310"),
             Some(fcs::Room {

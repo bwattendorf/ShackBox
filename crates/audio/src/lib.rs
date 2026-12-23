@@ -34,7 +34,15 @@ pub struct Resampler {
 
 impl Resampler {
     pub const fn new() -> Self {
-        Resampler { l: 0, m: 0, table: [[0.0; TAPS]; MAX_PHASES], hist: [0.0; TAPS], now: 0, next: 0, ok: false }
+        Resampler {
+            l: 0,
+            m: 0,
+            table: [[0.0; TAPS]; MAX_PHASES],
+            hist: [0.0; TAPS],
+            now: 0,
+            next: 0,
+            ok: false,
+        }
     }
 
     /// Set the two rates. `false` (and no output) if the ratio needs more than
@@ -55,14 +63,27 @@ impl Resampler {
         self.l = l;
         self.m = m;
         // Cutoff in cycles per input sample.
-        let fc = 0.45 * if out_hz < in_hz { out_hz as f32 / in_hz as f32 } else { 1.0 };
+        let fc = 0.45
+            * if out_hz < in_hz {
+                out_hz as f32 / in_hz as f32
+            } else {
+                1.0
+            };
         for d in 0..l as usize {
             let mut sum = 0.0f32;
             for j in 0..TAPS {
                 let u = HALF as f32 - j as f32 + d as f32 / l as f32;
-                let w = if u.abs() < HALF as f32 { 0.5 + 0.5 * libm::cosf(core::f32::consts::PI * u / HALF as f32) } else { 0.0 };
+                let w = if u.abs() < HALF as f32 {
+                    0.5 + 0.5 * libm::cosf(core::f32::consts::PI * u / HALF as f32)
+                } else {
+                    0.0
+                };
                 let x = 2.0 * core::f32::consts::PI * fc * u;
-                let s = if x.abs() < 1e-6 { 1.0 } else { libm::sinf(x) / x };
+                let s = if x.abs() < 1e-6 {
+                    1.0
+                } else {
+                    libm::sinf(x) / x
+                };
                 let v = 2.0 * fc * s * w;
                 self.table[d][j] = v;
                 sum += v;
@@ -125,8 +146,18 @@ pub struct Fanout<const N: usize> {
 
 impl<const N: usize> Fanout<N> {
     pub const fn new() -> Self {
-        const S: Slot = Slot { sink: None, rs: Resampler::new(), convert: false, buf: [0; BLOCK], n: 0, on: false };
-        Fanout { in_hz: 0, slots: [S; N] }
+        const S: Slot = Slot {
+            sink: None,
+            rs: Resampler::new(),
+            convert: false,
+            buf: [0; BLOCK],
+            n: 0,
+            on: false,
+        };
+        Fanout {
+            in_hz: 0,
+            slots: [S; N],
+        }
     }
 
     /// The rate the feed arrives at. Consumers added before are dropped (their

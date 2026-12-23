@@ -40,13 +40,24 @@ pub enum Kind {
     /// Tone shift: one tone per symbol, hopping. `sps` is the symbol length
     /// in samples at 3 kHz; tone bin `b` is `b * 3000 / sps` Hz; the frame
     /// uses bins `first..=last` with hops `step` bins apart.
-    Fsk { sps: u16, first: u8, last: u8, step: u8 },
+    Fsk {
+        sps: u16,
+        first: u8,
+        last: u8,
+        step: u8,
+    },
     /// PSK on several carriers (not received by this crate; listed so the
     /// generator stays in step).
     Psk { carriers: u8, markers: u8 },
     /// OFDM (not received by this crate; listed so the generator stays in
     /// step).
-    Ofdm { carriers: u8, markers: u8, qam: bool, coded: u16, first: u8 },
+    Ofdm {
+        carriers: u8,
+        markers: u8,
+        qam: bool,
+        coded: u16,
+        first: u8,
+    },
 }
 
 /// One row of a bandwidth's level table.
@@ -62,20 +73,73 @@ pub struct Row {
 }
 
 const fn fsk(symbols: u16, sps: u16, first: u8, last: u8, step: u8, bps: u8, rate: u8) -> Row {
-    Row { kind: Kind::Fsk { sps, first, last, step }, symbols, bps, rate }
+    Row {
+        kind: Kind::Fsk {
+            sps,
+            first,
+            last,
+            step,
+        },
+        symbols,
+        bps,
+        rate,
+    }
 }
 
 const fn psk(symbols: u16, carriers: u8, markers: u8, bps: u8, rate: u8) -> Row {
-    Row { kind: Kind::Psk { carriers, markers }, symbols, bps, rate }
+    Row {
+        kind: Kind::Psk { carriers, markers },
+        symbols,
+        bps,
+        rate,
+    }
 }
 
-const fn ofdm(symbols: u16, carriers: u8, markers: u8, bps: u8, rate: u8, coded: u16, first: u8) -> Row {
-    Row { kind: Kind::Ofdm { carriers, markers, qam: false, coded, first }, symbols, bps, rate }
+const fn ofdm(
+    symbols: u16,
+    carriers: u8,
+    markers: u8,
+    bps: u8,
+    rate: u8,
+    coded: u16,
+    first: u8,
+) -> Row {
+    Row {
+        kind: Kind::Ofdm {
+            carriers,
+            markers,
+            qam: false,
+            coded,
+            first,
+        },
+        symbols,
+        bps,
+        rate,
+    }
 }
 
 /// An OFDM row whose cells are QAM (its markers are drawn differently).
-const fn qam(symbols: u16, carriers: u8, markers: u8, bps: u8, rate: u8, coded: u16, first: u8) -> Row {
-    Row { kind: Kind::Ofdm { carriers, markers, qam: true, coded, first }, symbols, bps, rate }
+const fn qam(
+    symbols: u16,
+    carriers: u8,
+    markers: u8,
+    bps: u8,
+    rate: u8,
+    coded: u16,
+    first: u8,
+) -> Row {
+    Row {
+        kind: Kind::Ofdm {
+            carriers,
+            markers,
+            qam: true,
+            coded,
+            first,
+        },
+        symbols,
+        bps,
+        rate,
+    }
 }
 
 /// The 500 Hz table, rows 1 to 17. Every row is listed because the tables
@@ -175,7 +239,9 @@ pub const fn puncture_period(index: u8) -> Option<u16> {
 pub const fn coded_bits(row: &Row) -> u32 {
     match row.kind {
         Kind::Fsk { .. } => (row.symbols as u32 - 1 - PILOTS as u32) * row.bps as u32,
-        Kind::Psk { carriers, markers } => carriers as u32 * (row.symbols as u32 - 2 - markers as u32) * row.bps as u32,
+        Kind::Psk { carriers, markers } => {
+            carriers as u32 * (row.symbols as u32 - 2 - markers as u32) * row.bps as u32
+        }
         Kind::Ofdm { coded, .. } => coded as u32,
     }
 }

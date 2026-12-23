@@ -23,7 +23,12 @@ fn csv(rows: &[(f64, &str, f64, f64)]) -> String {
 }
 
 /// Feed a CSV through a collector over the given route.
-fn collect(route: &[Point], max_m: u32, rows: &[(f64, &str, f64, f64)], out: &mut [Option<Hit>]) -> Vec<(String, u32, u64)> {
+fn collect(
+    route: &[Point],
+    max_m: u32,
+    rows: &[(f64, &str, f64, f64)],
+    out: &mut [Option<Hit>],
+) -> Vec<(String, u32, u64)> {
     let text = csv(rows);
     let mut c = Collector::new(route, max_m, out).expect("route valid");
     for line in text.split('\n') {
@@ -31,8 +36,17 @@ fn collect(route: &[Point], max_m: u32, rows: &[(f64, &str, f64, f64)], out: &mu
     }
     c.hits()
         .map(|h| {
-            let n = h.rpt.call.iter().position(|b| *b == 0).unwrap_or(h.rpt.call.len());
-            (String::from_utf8_lossy(&h.rpt.call[..n]).into_owned(), h.dist_m, h.along_m)
+            let n = h
+                .rpt
+                .call
+                .iter()
+                .position(|b| *b == 0)
+                .unwrap_or(h.rpt.call.len());
+            (
+                String::from_utf8_lossy(&h.rpt.call[..n]).into_owned(),
+                h.dist_m,
+                h.along_m,
+            )
         })
         .collect()
 }
@@ -48,10 +62,18 @@ fn distance_is_to_the_leg_not_only_a_waypoint() {
     let ap = nearest_approach(&leg, e7(0.02), e7(0.10)).unwrap();
     // cross-track ~ 0.02 deg of latitude
     let expect = 0.02 * DEG_M;
-    assert!((ap.dist_m as f64 - expect).abs() < 150.0, "dist {} m, expected ~{expect}", ap.dist_m);
+    assert!(
+        (ap.dist_m as f64 - expect).abs() < 150.0,
+        "dist {} m, expected ~{expect}",
+        ap.dist_m
+    );
     // nearest approach is the middle of the leg, ~0.10 deg along
     let expect_along = 0.10 * DEG_M;
-    assert!((ap.along_m as f64 - expect_along).abs() < 200.0, "along {} m", ap.along_m);
+    assert!(
+        (ap.along_m as f64 - expect_along).abs() < 200.0,
+        "along {} m",
+        ap.along_m
+    );
     // the distance to the nearest *waypoint* is far larger (~11 km)
     let to_wp = nearest_approach(&[p(0.0, 0.0)], e7(0.02), e7(0.10)).unwrap();
     assert!(to_wp.dist_m > 10_000, "to-waypoint {} m", to_wp.dist_m);
@@ -65,14 +87,22 @@ fn just_inside_vs_just_outside_a_leg() {
     let mut buf = [None; 8];
     let kept = collect(&leg, 3000, &rows, &mut buf);
     let names: Vec<&str> = kept.iter().map(|(c, _, _)| c.as_str()).collect();
-    assert_eq!(names, ["INNER"], "only the inner repeater is within 3 km of the leg");
+    assert_eq!(
+        names,
+        ["INNER"],
+        "only the inner repeater is within 3 km of the leg"
+    );
 }
 
 #[test]
 fn travel_order_even_when_fed_out_of_order() {
     let leg = [p(0.0, 0.0), p(0.0, 0.3)];
     // Fed far-to-near; expect near-to-far along the leg.
-    let rows = [(146.0, "LAST", 0.01, 0.25), (146.1, "FIRST", 0.01, 0.05), (146.2, "MID", 0.01, 0.15)];
+    let rows = [
+        (146.0, "LAST", 0.01, 0.25),
+        (146.1, "FIRST", 0.01, 0.05),
+        (146.2, "MID", 0.01, 0.15),
+    ];
     let mut buf = [None; 8];
     let kept = collect(&leg, 0, &rows, &mut buf);
     let names: Vec<&str> = kept.iter().map(|(c, _, _)| c.as_str()).collect();
@@ -106,7 +136,11 @@ fn duplicate_rows_fold_to_the_nearer() {
     let kept = collect(&leg, 0, &rows, &mut buf);
     assert_eq!(kept.len(), 1, "duplicate folded, got {kept:?}");
     let expect = 0.02 * DEG_M;
-    assert!((kept[0].1 as f64 - expect).abs() < 150.0, "kept the nearer copy, dist {} m", kept[0].1);
+    assert!(
+        (kept[0].1 as f64 - expect).abs() < 150.0,
+        "kept the nearer copy, dist {} m",
+        kept[0].1
+    );
 }
 
 #[test]
@@ -114,11 +148,22 @@ fn across_the_date_line() {
     // Equator leg straddling the antimeridian the short way (0.2 deg).
     let leg = [p(0.0, 179.9), p(0.0, -179.9)];
     let len = length_m(&leg) as f64;
-    assert!((len - 0.2 * DEG_M).abs() < 500.0, "date-line leg length {len} m");
+    assert!(
+        (len - 0.2 * DEG_M).abs() < 500.0,
+        "date-line leg length {len} m"
+    );
     // A point just north of the leg, past 180.
     let ap = nearest_approach(&leg, e7(0.02), e7(-179.95)).unwrap();
-    assert!(ap.dist_m < 4000, "cross-date-line distance {} m (naive lon maths would be huge)", ap.dist_m);
-    assert!(ap.along_m > 0 && ap.along_m < len as u64, "along {} within {len}", ap.along_m);
+    assert!(
+        ap.dist_m < 4000,
+        "cross-date-line distance {} m (naive lon maths would be huge)",
+        ap.dist_m
+    );
+    assert!(
+        ap.along_m > 0 && ap.along_m < len as u64,
+        "along {} within {len}",
+        ap.along_m
+    );
 }
 
 #[test]
@@ -223,7 +268,12 @@ fn gpx_feeds_the_collector() {
     let g = br#"<gpx><trkpt lat="0.0" lon="0.0"/><trkpt lat="0.0" lon="0.2"/></gpx>"#;
     let mut pts = [Point::new(0, 0); 16];
     let (n, _) = gpx::parse(g, &mut pts);
-    let kept = collect(&pts[..n], 3000, &[(146.94, "ONE", 0.02, 0.10)], &mut [None; 4]);
+    let kept = collect(
+        &pts[..n],
+        3000,
+        &[(146.94, "ONE", 0.02, 0.10)],
+        &mut [None; 4],
+    );
     assert_eq!(kept.len(), 1);
     assert_eq!(kept[0].0, "ONE");
 }
@@ -273,7 +323,10 @@ fn fuzz_readers_no_panic_no_hang() {
                 }
                 _ => {
                     let i = (xorshift(&mut s) as usize) % b.len();
-                    b[i] = b"<>=\"'/,.\n ".get((xorshift(&mut s) as usize) % 10).copied().unwrap_or(b' ');
+                    b[i] = b"<>=\"'/,.\n "
+                        .get((xorshift(&mut s) as usize) % 10)
+                        .copied()
+                        .unwrap_or(b' ');
                 }
             }
         }

@@ -28,7 +28,17 @@ fn a_clean_block_decodes_with_its_fields() {
     assert_eq!(got.len(), 1, "{st:?}");
     let m = &got[0];
     assert!(m.bcs_ok && m.complete);
-    assert_eq!((m.mode, m.ack, m.label, m.block_id, m.blocks, m.parity_errors), (b'2', 0x15, *b"H1", b'3', 1, 0));
+    assert_eq!(
+        (
+            m.mode,
+            m.ack,
+            m.label,
+            m.block_id,
+            m.blocks,
+            m.parity_errors
+        ),
+        (b'2', 0x15, *b"H1", b'3', 1, 0)
+    );
     assert_eq!(&m.address, REG);
     assert_eq!(m.registration, b"N123AB");
     assert_eq!(m.text, b"M01ADL1234POSN43312W123174,350,1234");
@@ -37,7 +47,10 @@ fn a_clean_block_decodes_with_its_fields() {
     let p = m.position.unwrap();
     assert_eq!((p.lat_mdeg, p.lon_mdeg), (43_312, -123_174));
     assert_eq!(&m.text[p.at..p.at + 13], b"N43312W123174");
-    assert_eq!((st.framing.syncs, st.blocks.good, st.blocks.failed), (1, 1, 0));
+    assert_eq!(
+        (st.framing.syncs, st.blocks.good, st.blocks.failed),
+        (1, 1, 0)
+    );
 }
 
 #[test]
@@ -52,8 +65,15 @@ fn a_block_with_no_text() {
 
 #[test]
 fn any_audio_polarity_level_and_start_phase() {
-    for (k, &(amp, phase)) in [(8000.0, 0.0), (-8000.0, 1.0), (300.0, 2.0), (30000.0, 4.0)].iter().enumerate() {
-        let tx = Tx { amp, phase, ..Tx::default() };
+    for (k, &(amp, phase)) in [(8000.0, 0.0), (-8000.0, 1.0), (300.0, 2.0), (30000.0, 4.0)]
+        .iter()
+        .enumerate()
+    {
+        let tx = Tx {
+            amp,
+            phase,
+            ..Tx::default()
+        };
         let mut a = silence(k * 3 + 1);
         a.extend(air(&[downlink(b"M01ADL1234HELLO")], &tx));
         let (got, _) = decode(&to_i16(&a));
@@ -65,8 +85,14 @@ fn any_audio_polarity_level_and_start_phase() {
 #[test]
 fn tone_offsets_of_50_hz() {
     for off in [-50.0, -25.0, 25.0, 50.0] {
-        let tx = Tx { tone_offset: off, ..Tx::default() };
-        let (got, st) = decode(&to_i16(&air(&[downlink(b"M01ADL1234OFFSET TEST 0123456789")], &tx)));
+        let tx = Tx {
+            tone_offset: off,
+            ..Tx::default()
+        };
+        let (got, st) = decode(&to_i16(&air(
+            &[downlink(b"M01ADL1234OFFSET TEST 0123456789")],
+            &tx,
+        )));
         assert_eq!(got.len(), 1, "{off} Hz: {st:?}");
         assert!(got[0].bcs_ok, "{off} Hz");
     }
@@ -76,7 +102,10 @@ fn tone_offsets_of_50_hz() {
 fn clock_errors_of_half_a_percent_on_a_full_block() {
     let text: Vec<u8> = (0..220).map(|k| b'A' + (k % 26) as u8).collect();
     for clock in [-0.005, -0.002, 0.002, 0.005] {
-        let tx = Tx { clock, ..Tx::default() };
+        let tx = Tx {
+            clock,
+            ..Tx::default()
+        };
         let (got, st) = decode(&to_i16(&air(&[downlink(&text)], &tx)));
         assert_eq!(got.len(), 1, "{clock}: {st:?}");
         assert!(got[0].bcs_ok, "{clock}");
@@ -184,7 +213,10 @@ fn blocks_whose_ids_do_not_follow_are_given_each_on_its_own() {
     let (got, _) = decode(&to_i16(&air(&[b1, b3], &Tx::default())));
     assert_eq!(got.len(), 2);
     assert_eq!(got[0].text, b"M01ADL1234FIRST HALF");
-    assert!(got[0].bcs_ok && !got[0].complete, "cut short, so incomplete");
+    assert!(
+        got[0].bcs_ok && !got[0].complete,
+        "cut short, so incomplete"
+    );
     assert_eq!(got[1].text, b"OTHER");
     assert!(got[1].complete);
 }
@@ -238,11 +270,20 @@ fn good_at(snr_db: f64, n: usize) -> usize {
     let tx = Tx::default();
     let mut good = 0;
     for k in 0..n {
-        let mut a = air(&[downlink(text)], &Tx { phase: k as f64, ..tx });
+        let mut a = air(
+            &[downlink(text)],
+            &Tx {
+                phase: k as f64,
+                ..tx
+            },
+        );
         add_noise(&mut a, tx.amp, snr_db, &mut Noise::new(100 + k as u64));
         let (got, _) = decode(&to_i16(&a));
         good += got.iter().filter(|m| m.bcs_ok && m.text == text).count();
-        assert!(got.iter().all(|m| m.text == text || !m.bcs_ok), "a good BCS on wrong text at {snr_db} dB");
+        assert!(
+            got.iter().all(|m| m.text == text || !m.bcs_ok),
+            "a good BCS on wrong text at {snr_db} dB"
+        );
     }
     good
 }
@@ -258,7 +299,10 @@ fn noise_sweep() {
     println!("SNR (dB in 3 kHz) -> good blocks of 20: {curve:?}");
     let at = |s| curve.iter().find(|c| c.0 == s).map(|c| c.1).unwrap();
     assert_eq!(at(12), 20, "all good at 12 dB when written");
-    assert!(curve.windows(2).all(|w| w[1].1 <= w[0].1), "worse with more noise");
+    assert!(
+        curve.windows(2).all(|w| w[1].1 <= w[0].1),
+        "worse with more noise"
+    );
 }
 
 #[test]

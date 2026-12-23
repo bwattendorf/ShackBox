@@ -9,7 +9,12 @@ const EARTH_R_M: f64 = 6_371_008.8;
 
 /// Great-circle distance (metres, rounded) and initial bearing (degrees
 /// true, 0..=359) from `a` to `b`, both in microdegrees.
-pub fn distance_bearing_e6(a_lat_e6: i32, a_lon_e6: i32, b_lat_e6: i32, b_lon_e6: i32) -> (u32, u16) {
+pub fn distance_bearing_e6(
+    a_lat_e6: i32,
+    a_lon_e6: i32,
+    b_lat_e6: i32,
+    b_lon_e6: i32,
+) -> (u32, u16) {
     let p1 = (f64::from(a_lat_e6) / 1e6).to_radians();
     let p2 = (f64::from(b_lat_e6) / 1e6).to_radians();
     let dp = p2 - p1;
@@ -29,7 +34,11 @@ pub fn distance_bearing_e6(a_lat_e6: i32, a_lon_e6: i32, b_lat_e6: i32, b_lon_e6
     }
 
     let d = libm::round(d_m);
-    let dist = if d.is_finite() && d >= 0.0 && d <= f64::from(u32::MAX) { d as u32 } else { 0 };
+    let dist = if d.is_finite() && d >= 0.0 && d <= f64::from(u32::MAX) {
+        d as u32
+    } else {
+        0
+    };
     let bearing = (libm::round(b) as i64).rem_euclid(360) as u16;
     (dist, bearing)
 }
@@ -69,7 +78,11 @@ mod tests {
 
     #[test]
     fn bearing_is_always_in_range() {
-        for &(la, lo) in &[(10_000_000, 10_000_000), (-45_000_000, 170_000_000), (80_000_000, -179_000_000)] {
+        for &(la, lo) in &[
+            (10_000_000, 10_000_000),
+            (-45_000_000, 170_000_000),
+            (80_000_000, -179_000_000),
+        ] {
             let (_, b) = distance_bearing_e6(0, 0, la, lo);
             assert!(b < 360);
         }

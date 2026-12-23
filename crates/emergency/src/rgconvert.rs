@@ -249,9 +249,10 @@ mod tests {
             let mut out = [0u8; 4096];
             if let Some((n, _)) = to_radiogram_text(&v, Options::default(), &mut out) {
                 let t = &out[..n];
-                assert!(t
-                    .iter()
-                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'/' || *c == b' '));
+                assert!(t.iter().all(|c| c.is_ascii_uppercase()
+                    || c.is_ascii_digit()
+                    || *c == b'/'
+                    || *c == b' '));
                 assert!(!t.ends_with(b" X") && t != b"X");
                 assert!(!t.windows(2).any(|w| w == b"  "));
             }

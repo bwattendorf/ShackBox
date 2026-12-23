@@ -15,7 +15,9 @@ use hamclock::jscan::{Elems, Members, Val};
 
 fn rank(v: Option<&[u8]>, names: &[&[u8]]) -> u8 {
     // Unknown (or missing) sorts after every known value.
-    v.and_then(|v| names.iter().position(|n| *n == v)).and_then(|i| u8::try_from(i).ok()).unwrap_or(u8::try_from(names.len()).unwrap_or(u8::MAX))
+    v.and_then(|v| names.iter().position(|n| *n == v))
+        .and_then(|i| u8::try_from(i).ok())
+        .unwrap_or(u8::try_from(names.len()).unwrap_or(u8::MAX))
 }
 
 /// CAP severity, most severe first.
@@ -69,12 +71,25 @@ pub struct Alert {
 
 impl Alert {
     fn key(&self) -> (Severity, u8, u8, u32) {
-        (self.severity, self.urgency, self.certainty, if self.onset == 0 { u32::MAX } else { self.onset })
+        (
+            self.severity,
+            self.urgency,
+            self.certainty,
+            if self.onset == 0 {
+                u32::MAX
+            } else {
+                self.onset
+            },
+        )
     }
 
     /// Still in force at `now` (no end time given counts as in force).
     pub fn active(&self, now: u32) -> bool {
-        let end = if self.ends != 0 { self.ends } else { self.expires };
+        let end = if self.ends != 0 {
+            self.ends
+        } else {
+            self.expires
+        };
         end == 0 || now < end
     }
 }
@@ -92,9 +107,19 @@ fn parse_alert(o: &[u8]) -> Option<Alert> {
     let t = |k: &[u8]| s(k).and_then(parse_iso).unwrap_or(0);
     Some(Alert {
         severity: Severity::parse(s(b"severity")),
-        urgency: rank(s(b"urgency"), &[b"Immediate", b"Expected", b"Future", b"Past"]),
-        certainty: rank(s(b"certainty"), &[b"Observed", b"Likely", b"Possible", b"Unlikely"]),
-        onset: if t(b"onset") != 0 { t(b"onset") } else { t(b"effective") },
+        urgency: rank(
+            s(b"urgency"),
+            &[b"Immediate", b"Expected", b"Future", b"Past"],
+        ),
+        certainty: rank(
+            s(b"certainty"),
+            &[b"Observed", b"Likely", b"Possible", b"Unlikely"],
+        ),
+        onset: if t(b"onset") != 0 {
+            t(b"onset")
+        } else {
+            t(b"effective")
+        },
         ends: t(b"ends"),
         expires: t(b"expires"),
         event: Text::from_json(event),
@@ -142,7 +167,11 @@ impl<const N: usize> Alerts<N> {
     /// Insert in order; when full, the least important one is dropped.
     pub fn insert(&mut self, a: Alert) {
         let n = usize::from(self.n);
-        let pos = self.as_slice().iter().position(|x| a.key() < x.key()).unwrap_or(n);
+        let pos = self
+            .as_slice()
+            .iter()
+            .position(|x| a.key() < x.key())
+            .unwrap_or(n);
         if pos >= N {
             self.dropped = self.dropped.saturating_add(1);
             return;
@@ -226,7 +255,14 @@ mod tests {
     use super::*;
 
     fn al(sev: Severity, urg: u8, onset: u32, name: &[u8]) -> Alert {
-        Alert { severity: sev, urgency: urg, certainty: 1, onset, event: Text::from_plain(name), ..Alert::default() }
+        Alert {
+            severity: sev,
+            urgency: urg,
+            certainty: 1,
+            onset,
+            event: Text::from_plain(name),
+            ..Alert::default()
+        }
     }
 
     #[test]
@@ -236,7 +272,11 @@ mod tests {
         a.insert(al(Severity::Extreme, 1, 10, b"x"));
         a.insert(al(Severity::Moderate, 1, 10, b"o"));
         a.insert(al(Severity::Severe, 1, 10, b"s"));
-        let names: Vec<_> = a.as_slice().iter().map(|x| x.event.as_bytes().to_vec()).collect();
+        let names: Vec<_> = a
+            .as_slice()
+            .iter()
+            .map(|x| x.event.as_bytes().to_vec())
+            .collect();
         assert_eq!(names, [b"x".to_vec(), b"s".to_vec(), b"o".to_vec()]);
         assert_eq!(a.dropped, 1);
         a.insert(al(Severity::Unknown, 4, 0, b"u"));
@@ -247,13 +287,22 @@ mod tests {
         b.insert(al(Severity::Severe, 2, 5, b"later"));
         b.insert(al(Severity::Severe, 0, 50, b"now"));
         b.insert(al(Severity::Severe, 2, 1, b"early"));
-        let names: Vec<_> = b.as_slice().iter().map(|x| x.event.as_bytes().to_vec()).collect();
-        assert_eq!(names, [b"now".to_vec(), b"early".to_vec(), b"later".to_vec()]);
+        let names: Vec<_> = b
+            .as_slice()
+            .iter()
+            .map(|x| x.event.as_bytes().to_vec())
+            .collect();
+        assert_eq!(
+            names,
+            [b"now".to_vec(), b"early".to_vec(), b"later".to_vec()]
+        );
     }
 
     #[test]
     fn red_is_moderate_and_up() {
-        assert!(Severity::Extreme.is_red() && Severity::Severe.is_red() && Severity::Moderate.is_red());
+        assert!(
+            Severity::Extreme.is_red() && Severity::Severe.is_red() && Severity::Moderate.is_red()
+        );
         assert!(!Severity::Minor.is_red() && !Severity::Unknown.is_red());
         for c in 0..6 {
             assert_eq!(Severity::from_code(c) as u8, c.min(4));
@@ -262,9 +311,16 @@ mod tests {
 
     #[test]
     fn active_by_end_time() {
-        let a = Alert { ends: 100, expires: 50, ..Alert::default() };
+        let a = Alert {
+            ends: 100,
+            expires: 50,
+            ..Alert::default()
+        };
         assert!(a.active(99) && !a.active(100));
-        let b = Alert { expires: 50, ..Alert::default() };
+        let b = Alert {
+            expires: 50,
+            ..Alert::default()
+        };
         assert!(b.active(49) && !b.active(50));
         assert!(Alert::default().active(u32::MAX));
     }

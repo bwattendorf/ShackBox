@@ -10,7 +10,12 @@ use xara_phy::fm::level::{FmBandwidth, Record};
 
 type Link = sim::Link<fm::Session>;
 
-const CLEAN: Channel = Channel { snr: 40.0, frame_loss: 0.0, ctrl_loss: 0.0, miss: 0.0 };
+const CLEAN: Channel = Channel {
+    snr: 40.0,
+    frame_loss: 0.0,
+    ctrl_loss: 0.0,
+    miss: 0.0,
+};
 
 impl Sess for fm::Session {
     type Config = fm::Config;
@@ -38,10 +43,18 @@ impl Sess for fm::Session {
 
     fn golden_line(o: &fm::Output) -> String {
         match o {
-            fm::Output::Tx(fm::Tx::Data { record, frames, lead }) => {
+            fm::Output::Tx(fm::Tx::Data {
+                record,
+                frames,
+                lead,
+            }) => {
                 format!(
                     "Tx(Data {{ record: {record}, frames: [{}], lead: {lead} }})",
-                    frames.iter().map(|f| golden::digest(f)).collect::<Vec<_>>().join(", ")
+                    frames
+                        .iter()
+                        .map(|f| golden::digest(f))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 )
             }
             fm::Output::Host(HostEvent::Data(d)) => format!("Host(Data({}))", golden::digest(d)),
@@ -68,9 +81,14 @@ impl Sess for fm::Session {
     fn airtime(&self, t: &fm::Tx) -> (Time, Time) {
         match t {
             fm::Tx::Ctrl { lead, .. } => (((lead + 10) * 1024) as Time, 0),
-            fm::Tx::Data { record, frames, lead } => {
-                ((((lead + frames.len() * self.bandwidth().level(*record).nsym()) * 1152) as Time), 640)
-            }
+            fm::Tx::Data {
+                record,
+                frames,
+                lead,
+            } => (
+                (((lead + frames.len() * self.bandwidth().level(*record).nsym()) * 1152) as Time),
+                640,
+            ),
         }
     }
 
@@ -79,7 +97,10 @@ impl Sess for fm::Session {
             fm::Tx::Ctrl { code, lead } => format!("c{code}l{lead}"),
             fm::Tx::Data { record, frames, .. } => {
                 let c = if *record == Record::Start { 5 } else { 4 };
-                let z = frames.iter().filter(|f| *record != Record::Connect && f[f.len() - c] & 0x20 != 0).count();
+                let z = frames
+                    .iter()
+                    .filter(|f| *record != Record::Connect && f[f.len() - c] & 0x20 != 0)
+                    .count();
                 format!("L{record}x{}{}", frames.len(), if z > 0 { "z" } else { "" })
             }
         }
@@ -88,9 +109,10 @@ impl Sess for fm::Session {
     fn air(t: fm::Tx) -> Option<Payload> {
         match t {
             fm::Tx::Ctrl { code, lead } => Some(Payload::Ctrl(code, lead)),
-            fm::Tx::Data { record, frames, .. } => {
-                Some(Payload::Data(record.index(), frames.into_iter().map(Some).collect()))
-            }
+            fm::Tx::Data { record, frames, .. } => Some(Payload::Data(
+                record.index(),
+                frames.into_iter().map(Some).collect(),
+            )),
         }
     }
 
@@ -98,13 +120,22 @@ impl Sess for fm::Session {
         if l.st[i].busy.iter().any(|&(a, b)| a < end && b > start) {
             return;
         }
-        let Some(listen) = l.st[i].listen.clone() else { return };
+        let Some(listen) = l.st[i].listen.clone() else {
+            return;
+        };
         let snr = l.ch.snr;
         match p {
             Payload::Ctrl(code, lead) => {
                 if listen.codes.contains(&code) {
                     let lead_row = (29 - lead) as u8;
-                    l.st[i].s.on_ctrl(l.now, fm::CtrlIn { code, lead_row, t_end: end });
+                    l.st[i].s.on_ctrl(
+                        l.now,
+                        fm::CtrlIn {
+                            code,
+                            lead_row,
+                            t_end: end,
+                        },
+                    );
                 }
             }
             Payload::Data(index, frames) => {
@@ -113,14 +144,32 @@ impl Sess for fm::Session {
                     let frames = frames
                         .into_iter()
                         .map(|f| match f {
-                            Some(bytes) => fm::FrameIn { ok: true, bytes, snr_db: snr },
-                            None => fm::FrameIn { ok: false, bytes: Vec::new(), snr_db: 0.0 },
+                            Some(bytes) => fm::FrameIn {
+                                ok: true,
+                                bytes,
+                                snr_db: snr,
+                            },
+                            None => fm::FrameIn {
+                                ok: false,
+                                bytes: Vec::new(),
+                                snr_db: 0.0,
+                            },
                         })
                         .collect();
-                    l.st[i].s.on_data(l.now, fm::DataIn { record, frames, t_end: end });
+                    l.st[i].s.on_data(
+                        l.now,
+                        fm::DataIn {
+                            record,
+                            frames,
+                            t_end: end,
+                        },
+                    );
                 } else {
                     let t = l.now as f64 / SECOND as f64;
-                    l.log.push(format!("{t:8.2} {i} not listening for L{record} ({:?})", listen.records));
+                    l.log.push(format!(
+                        "{t:8.2} {i} not listening for L{record} ({:?})",
+                        listen.records
+                    ));
                 }
             }
         }
@@ -134,7 +183,8 @@ fn cfg(bw: FmBandwidth, call: &str) -> fm::Config {
 }
 
 fn disconnected(l: &Link) -> bool {
-    l.st.iter().all(|s| s.host.contains(&HostEvent::Disconnected) && s.s.state() == fm::State::Listen)
+    l.st.iter()
+        .all(|s| s.host.contains(&HostEvent::Disconnected) && s.s.state() == fm::State::Listen)
 }
 
 struct Run {
@@ -155,20 +205,32 @@ fn transfer(r: Run, a: Vec<u8>, b: Vec<u8>, secs: f64) -> Option<Link> {
     l.flush();
     l.run_until(120.0, connected);
     if !connected(&l) {
-        let lost = l.log.iter().filter(|x| x.ends_with("lost on air") || x.ends_with("corrupted")).count();
+        let lost = l
+            .log
+            .iter()
+            .filter(|x| x.ends_with("lost on air") || x.ends_with("corrupted"))
+            .count();
         assert!(lost >= 2, "no link\n{}", l.log.join("\n"));
         return None;
     }
     let now = l.now;
     l.st[0].s.send(now, &a);
     l.flush();
-    l.run_until(secs, |l| (l.st[1].got >= a.len() && l.st[0].got >= b.len()) || !connected_now(l));
+    l.run_until(secs, |l| {
+        (l.st[1].got >= a.len() && l.st[0].got >= b.len()) || !connected_now(l)
+    });
     let (ra, rb) = (l.st[1].rx(), l.st[0].rx());
     if ra.len() < a.len() || rb.len() < b.len() {
         check(&l, &ra, &a[..ra.len().min(a.len())]);
         check(&l, &rb, &b[..rb.len().min(b.len())]);
-        assert!(r.ch.frame_loss > 0.0 || r.ch.ctrl_loss > 0.0, "clean transfer stalled\n{}", l.tail(80));
-        if std::env::var_os("FM_DEBUG").is_some() && DUMPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3 {
+        assert!(
+            r.ch.frame_loss > 0.0 || r.ch.ctrl_loss > 0.0,
+            "clean transfer stalled\n{}",
+            l.tail(80)
+        );
+        if std::env::var_os("FM_DEBUG").is_some()
+            && DUMPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 3
+        {
             eprintln!("UNFINISHED\n{}", l.tail(60));
         }
         l.slow = true;
@@ -191,15 +253,30 @@ fn connected_now(l: &Link) -> bool {
 }
 
 fn run(bw: FmBandwidth) -> Run {
-    Run { bw, comp: Compression::Off, ch: CLEAN, seed: 1 }
+    Run {
+        bw,
+        comp: Compression::Off,
+        ch: CLEAN,
+        seed: 1,
+    }
 }
 
 #[test]
 fn link_start_matches_lab_sequence() {
     let mut l = up(1);
-    assert_eq!(l.st[0].sent, ["L0x1", "c14l28", "c4l1", "c20l1"], "{}", l.log.join("\n"));
+    assert_eq!(
+        l.st[0].sent,
+        ["L0x1", "c14l28", "c4l1", "c20l1"],
+        "{}",
+        l.log.join("\n")
+    );
     assert_eq!(l.st[1].sent, ["c23l28", "L15x1", "c14l28", "c21l28"]);
-    let t: Vec<_> = l.st[1].host.iter().filter(|h| !matches!(h, HostEvent::Sn(_))).cloned().collect();
+    let t: Vec<_> = l.st[1]
+        .host
+        .iter()
+        .filter(|h| !matches!(h, HostEvent::Sn(_)))
+        .cloned()
+        .collect();
     assert_eq!(
         t[..4],
         [
@@ -219,13 +296,21 @@ fn link_start_matches_lab_sequence() {
     let polls = l.st[0].sent.iter().filter(|c| *c == "c20l1").count();
     assert_eq!(polls, 7, "{:?}", l.st[0].sent);
     assert_eq!(l.st[0].sent[l.st[0].sent.len() - 2..], ["c3l1", "c3l1"]);
-    assert!(l.st[0].host.contains(&HostEvent::Log("stopped sending due to CMS failure".into())));
+    assert!(
+        l.st[0]
+            .host
+            .contains(&HostEvent::Log("stopped sending due to CMS failure".into()))
+    );
 }
 
 #[test]
 fn unregistered_3k_from_target_follows_lab_ladder() {
-    let mut l =
-        Link::new(cfg(FmBandwidth::Narrow, "N0CALL"), cfg(FmBandwidth::Narrow, "N1CALL"), CLEAN, 2);
+    let mut l = Link::new(
+        cfg(FmBandwidth::Narrow, "N0CALL"),
+        cfg(FmBandwidth::Narrow, "N1CALL"),
+        CLEAN,
+        2,
+    );
     let data = payload(3000, 5);
     l.st[1].s.send(0, &data);
     l.st[0].s.connect(0, None, "N1CALL", &[]);
@@ -233,14 +318,26 @@ fn unregistered_3k_from_target_follows_lab_ladder() {
     l.run_until(120.0, |l| l.st[0].got >= 3000);
     l.run_until(3.0, |_| false);
     check(&l, &l.st[0].rx(), &data);
-    assert_eq!(l.st[1].sent[..7], ["c23l28", "L15x1", "L2x1", "L2x1", "L2x2", "L1x1", "c14l28"], "{}", l.tail(40));
-    assert_eq!(l.st[0].sent[1..6], ["c14l28", "c7l1", "c1l1", "c1l1", "c6l1"]);
+    assert_eq!(
+        l.st[1].sent[..7],
+        ["c23l28", "L15x1", "L2x1", "L2x1", "L2x2", "L1x1", "c14l28"],
+        "{}",
+        l.tail(40)
+    );
+    assert_eq!(
+        l.st[0].sent[1..6],
+        ["c14l28", "c7l1", "c1l1", "c1l1", "c6l1"]
+    );
 }
 
 #[test]
 fn small_queue_takes_record_14() {
-    let mut l =
-        Link::new(cfg(FmBandwidth::Narrow, "N0CALL"), cfg(FmBandwidth::Narrow, "N1CALL"), CLEAN, 2);
+    let mut l = Link::new(
+        cfg(FmBandwidth::Narrow, "N0CALL"),
+        cfg(FmBandwidth::Narrow, "N1CALL"),
+        CLEAN,
+        2,
+    );
     l.st[1].s.send(0, &payload(100, 5));
     l.st[0].s.connect(0, None, "N1CALL", &[]);
     l.flush();
@@ -254,9 +351,17 @@ fn clean_links_both_ways() {
     // XARA also ran this registered (levels 11 and 13); not ported.
     for bw in [FmBandwidth::Narrow, FmBandwidth::Wide] {
         let l = transfer(run(bw), payload(40_000, 1), payload(9_000, 2), 3000.0).unwrap();
-        let top = l.st[0].levels().into_iter().filter(|&r| r < 14).max().unwrap();
+        let top = l.st[0]
+            .levels()
+            .into_iter()
+            .filter(|&r| r < 14)
+            .max()
+            .unwrap();
         assert_eq!(top, 2, "{bw:?}\n{:?}", l.st[0].sent);
-        assert!(l.st[0].sent.iter().any(|t| t.ends_with("x2")), "never went two-frame");
+        assert!(
+            l.st[0].sent.iter().any(|t| t.ends_with("x2")),
+            "never went two-frame"
+        );
         assert!(l.st[1].host.contains(&HostEvent::Registered(false)));
     }
 }
@@ -266,15 +371,39 @@ fn lossy_channels_deliver_exactly() {
     let (mut linked, mut slow) = (0, 0);
     for seed in 1..=600 {
         let ch = match seed % 3 {
-            0 => Channel { snr: 25.0, frame_loss: 0.15, ctrl_loss: 0.1, miss: 0.05 },
-            1 => Channel { snr: 15.0, frame_loss: 0.3, ctrl_loss: 0.2, miss: 0.1 },
-            _ => Channel { snr: 40.0, frame_loss: 0.05, ctrl_loss: 0.3, miss: 0.02 },
+            0 => Channel {
+                snr: 25.0,
+                frame_loss: 0.15,
+                ctrl_loss: 0.1,
+                miss: 0.05,
+            },
+            1 => Channel {
+                snr: 15.0,
+                frame_loss: 0.3,
+                ctrl_loss: 0.2,
+                miss: 0.1,
+            },
+            _ => Channel {
+                snr: 40.0,
+                frame_loss: 0.05,
+                ctrl_loss: 0.3,
+                miss: 0.02,
+            },
         };
-        let bw = if seed % 2 == 0 { FmBandwidth::Wide } else { FmBandwidth::Narrow };
+        let bw = if seed % 2 == 0 {
+            FmBandwidth::Wide
+        } else {
+            FmBandwidth::Narrow
+        };
         let sizes = [9_000, 89, 335, 1, 0, 2873, 334 * 4];
         let a = payload(sizes[seed as usize % 7].max(1), seed);
         let b = payload(sizes[(seed as usize / 7) % 7], seed + 1);
-        let r = Run { bw, comp: Compression::Off, ch, seed };
+        let r = Run {
+            bw,
+            comp: Compression::Off,
+            ch,
+            seed,
+        };
         if let Some(l) = transfer(r, a, b, 3000.0) {
             linked += 1;
             slow += usize::from(l.slow);
@@ -282,16 +411,33 @@ fn lossy_channels_deliver_exactly() {
     }
     assert!(linked >= 520, "{linked} of 600 linked");
     eprintln!("lossy: {linked} linked, {slow} unfinished");
-    assert!(slow * 4 <= linked, "{slow} of {linked} transfers unfinished");
+    assert!(
+        slow * 4 <= linked,
+        "{slow} of {linked} transfers unfinished"
+    );
 }
 
 #[test]
 fn mild_loss_completes() {
     let (mut done, mut n) = (0, 0);
     for seed in 1..=200 {
-        let ch = Channel { snr: 30.0, frame_loss: 0.05, ctrl_loss: 0.05, miss: 0.01 };
-        let bw = if seed % 2 == 0 { FmBandwidth::Wide } else { FmBandwidth::Narrow };
-        let r = Run { bw, comp: Compression::Off, ch, seed: seed + 1000 };
+        let ch = Channel {
+            snr: 30.0,
+            frame_loss: 0.05,
+            ctrl_loss: 0.05,
+            miss: 0.01,
+        };
+        let bw = if seed % 2 == 0 {
+            FmBandwidth::Wide
+        } else {
+            FmBandwidth::Narrow
+        };
+        let r = Run {
+            bw,
+            comp: Compression::Off,
+            ch,
+            seed: seed + 1000,
+        };
         let (a, b) = (payload(6000, seed), payload(700, seed + 1));
         if let Some(l) = transfer(r, a.clone(), b.clone(), 3000.0) {
             n += 1;
@@ -302,21 +448,39 @@ fn mild_loss_completes() {
 }
 
 fn text(n: usize, seed: u64) -> Vec<u8> {
-    const W: [&str; 8] = ["the", "message", "Winlink", "station", "N0CALL", "report", "\r\n", "Subject: "];
+    const W: [&str; 8] = [
+        "the",
+        "message",
+        "Winlink",
+        "station",
+        "N0CALL",
+        "report",
+        "\r\n",
+        "Subject: ",
+    ];
     sim::text(&W, n, seed)
 }
 
 #[test]
 fn unregistered_link_never_compresses() {
-    let r = Run { bw: FmBandwidth::Narrow, comp: Compression::Text, ch: CLEAN, seed: 3 };
+    let r = Run {
+        bw: FmBandwidth::Narrow,
+        comp: Compression::Text,
+        ch: CLEAN,
+        seed: 3,
+    };
     let l = transfer(r, text(4000, 1), Vec::new(), 600.0).unwrap();
     assert!(!l.st[0].sent.iter().any(|t| t.ends_with('z')));
 }
 
 #[test]
 fn connect_to_silence_gives_up_on_the_watchdog() {
-    let mut l =
-        Link::new(cfg(FmBandwidth::Narrow, "N0CALL"), cfg(FmBandwidth::Narrow, "N1CALL"), CLEAN, 1);
+    let mut l = Link::new(
+        cfg(FmBandwidth::Narrow, "N0CALL"),
+        cfg(FmBandwidth::Narrow, "N1CALL"),
+        CLEAN,
+        1,
+    );
     l.st[1].deaf = true;
     l.st[0].s.connect(0, None, "N1CALL", &[]);
     l.flush();
@@ -333,7 +497,11 @@ fn unregistered_via_is_refused_at_the_target() {
     let mut r = Record0::connect("N0CALL", "N1CALL", "N9DIG", "", false, false);
     let frame = |r: &Record0| fm::DataIn {
         record: Record::Connect,
-        frames: vec![fm::FrameIn { ok: true, bytes: r.to_bytes().unwrap(), snr_db: 30.0 }],
+        frames: vec![fm::FrameIn {
+            ok: true,
+            bytes: r.to_bytes().unwrap(),
+            snr_db: 30.0,
+        }],
         t_end: SECOND,
     };
     t.on_data(SECOND, frame(&r));
@@ -341,12 +509,21 @@ fn unregistered_via_is_refused_at_the_target() {
     r.hop = 1;
     t.on_data(SECOND, frame(&r));
     let out: Vec<fm::Output> = std::iter::from_fn(|| t.pop()).collect();
-    assert!(out.contains(&fm::Output::Tx(fm::Tx::Ctrl { code: 3, lead: 28 })), "{out:?}");
+    assert!(
+        out.contains(&fm::Output::Tx(fm::Tx::Ctrl { code: 3, lead: 28 })),
+        "{out:?}"
+    );
     assert!(out.contains(&fm::Output::Host(HostEvent::Sn(0.0))));
-    assert!(!out.iter().any(|o| matches!(o, fm::Output::Host(HostEvent::Connected { .. }))));
+    assert!(
+        !out.iter()
+            .any(|o| matches!(o, fm::Output::Host(HostEvent::Connected { .. })))
+    );
     t.on_tx_done(2 * SECOND);
     let out: Vec<fm::Output> = std::iter::from_fn(|| t.pop()).collect();
-    assert!(!out.iter().any(|o| matches!(o, fm::Output::Tx(_))), "{out:?}");
+    assert!(
+        !out.iter().any(|o| matches!(o, fm::Output::Tx(_))),
+        "{out:?}"
+    );
     assert!(out.contains(&fm::Output::Host(HostEvent::CancelPending)));
     assert!(!out.contains(&fm::Output::Host(HostEvent::Disconnected)));
     assert_eq!(t.state(), fm::State::Listen);
@@ -358,11 +535,18 @@ fn caller_via_keys_side_zero_by_via1() {
     assert!(c.connect(0, None, "N1CALL", &["N9DIG".into()]));
     assert_eq!(c.key(), xara_phy::call::call_hash(b"N9DIG"));
     let out: Vec<fm::Output> = std::iter::from_fn(|| c.pop()).collect();
-    let r0 = out
-        .iter()
-        .find_map(|o| if let fm::Output::Tx(fm::Tx::Data { frames, .. }) = o { Some(frames[0].clone()) } else { None });
+    let r0 = out.iter().find_map(|o| {
+        if let fm::Output::Tx(fm::Tx::Data { frames, .. }) = o {
+            Some(frames[0].clone())
+        } else {
+            None
+        }
+    });
     let r0 = Record0::parse(&r0.unwrap()).unwrap();
-    assert_eq!((r0.hop, r0.via1.as_str(), r0.registered), (0, "N9DIG", false));
+    assert_eq!(
+        (r0.hop, r0.via1.as_str(), r0.registered),
+        (0, "N9DIG", false)
+    );
 }
 
 #[test]
@@ -373,7 +557,11 @@ fn watchdog_ends_a_dead_link_without_qrt() {
     l.run_until(60.0, |l| l.st[0].s.state() == fm::State::Listen);
     let dt = (l.now - t0) as f64 / SECOND as f64;
     assert!(dt > 10.0 && dt < 30.0, "{dt}");
-    assert!(l.st[0].host.contains(&HostEvent::TimedOut), "{}", l.tail(20));
+    assert!(
+        l.st[0].host.contains(&HostEvent::TimedOut),
+        "{}",
+        l.tail(20)
+    );
     assert!(!l.st[0].sent.last().is_some_and(|c| c.starts_with("c3")));
 }
 
@@ -410,20 +598,29 @@ fn scripted(
     l.flush();
     match abort {
         Some((who, n)) => {
-            let data = |l: &Link| l.st.iter().flat_map(|s| &s.sent).filter(|t| t.starts_with('L')).count();
+            let data = |l: &Link| {
+                l.st.iter()
+                    .flat_map(|s| &s.sent)
+                    .filter(|t| t.starts_with('L'))
+                    .count()
+            };
             let n = data(&l) + n;
             l.run_until(600.0, |l| data(l) >= n);
             let now = l.now;
             l.st[who].s.abort(now);
         }
         None => {
-            l.run_until(600.0, |l| (l.st[1].got >= a.len() && l.st[0].got >= b.len()) || !connected_now(l));
+            l.run_until(600.0, |l| {
+                (l.st[1].got >= a.len() && l.st[0].got >= b.len()) || !connected_now(l)
+            });
             let now = l.now;
             l.st[0].s.disconnect(now);
         }
     }
     l.flush();
-    l.run_until(300.0, |l| l.st.iter().all(|s| s.s.state() == fm::State::Listen));
+    l.run_until(300.0, |l| {
+        l.st.iter().all(|s| s.s.state() == fm::State::Listen)
+    });
     l
 }
 
@@ -432,7 +629,9 @@ fn up(seed: u64) -> Link {
     let mut l = Link::new(cfg(n, "N0CALL"), cfg(n, "N1CALL"), CLEAN, seed);
     l.st[0].s.connect(0, None, "N1CALL", &[]);
     l.flush();
-    l.run_until(30.0, |l| l.st.iter().all(|s| s.s.state() == fm::State::Idle));
+    l.run_until(30.0, |l| {
+        l.st.iter().all(|s| s.s.state() == fm::State::Idle)
+    });
     l
 }
 
@@ -452,9 +651,24 @@ fn b2f(seed: u64, msgs: &[&[u8]]) -> Link {
 #[test]
 fn golden_transcript() {
     let lossy = |seed: u64| match seed % 3 {
-        0 => Channel { snr: 25.0, frame_loss: 0.15, ctrl_loss: 0.1, miss: 0.05 },
-        1 => Channel { snr: 15.0, frame_loss: 0.3, ctrl_loss: 0.2, miss: 0.1 },
-        _ => Channel { snr: 40.0, frame_loss: 0.05, ctrl_loss: 0.3, miss: 0.02 },
+        0 => Channel {
+            snr: 25.0,
+            frame_loss: 0.15,
+            ctrl_loss: 0.1,
+            miss: 0.05,
+        },
+        1 => Channel {
+            snr: 15.0,
+            frame_loss: 0.3,
+            ctrl_loss: 0.2,
+            miss: 0.1,
+        },
+        _ => Channel {
+            snr: 40.0,
+            frame_loss: 0.05,
+            ctrl_loss: 0.3,
+            miss: 0.02,
+        },
     };
     let n = FmBandwidth::Narrow;
     let mut cases: Vec<(String, Link)> = Vec::new();
@@ -467,9 +681,27 @@ fn golden_transcript() {
     let sizes = [5_000, 89, 335, 1, 0, 2873, 1336];
     for seed in [2, 3, 6, 7u64] {
         let i = seed as usize;
-        let bw = if seed % 2 == 0 { FmBandwidth::Wide } else { FmBandwidth::Narrow };
-        let (a, b) = (payload(sizes[i % 7].max(1), seed), payload(sizes[i * 3 % 7], seed + 1));
-        add(format!("lossy off {seed}"), scripted(cfg(bw, "N0CALL"), cfg(bw, "N1CALL"), lossy(seed), seed, &a, &b, None));
+        let bw = if seed % 2 == 0 {
+            FmBandwidth::Wide
+        } else {
+            FmBandwidth::Narrow
+        };
+        let (a, b) = (
+            payload(sizes[i % 7].max(1), seed),
+            payload(sizes[i * 3 % 7], seed + 1),
+        );
+        add(
+            format!("lossy off {seed}"),
+            scripted(
+                cfg(bw, "N0CALL"),
+                cfg(bw, "N1CALL"),
+                lossy(seed),
+                seed,
+                &a,
+                &b,
+                None,
+            ),
+        );
     }
     let mut l = Link::new(cfg(n, "N0CALL"), cfg(n, "N1CALL"), CLEAN, 1);
     l.st[0].s.connect(0, None, "N1CALL", &[]);

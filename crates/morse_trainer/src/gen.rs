@@ -40,8 +40,18 @@ impl Kind {
     pub fn from_u8(v: u8) -> Option<Kind> {
         use Kind::*;
         [
-            Groups, Abbrevs, Words, Calls, Prefixes, Mixed, Koch, KochAdaptive, Practice, Qso,
-            File, KochNew,
+            Groups,
+            Abbrevs,
+            Words,
+            Calls,
+            Prefixes,
+            Mixed,
+            Koch,
+            KochAdaptive,
+            Practice,
+            Qso,
+            File,
+            KochNew,
         ]
         .get(v as usize)
         .copied()
@@ -208,7 +218,9 @@ impl Generator {
         }
         static EVEN: Progress = Progress::new();
         let p = prog.unwrap_or(&EVEN);
-        let n = self.rng.range(s.get(f::GROUP_MIN) as u32, s.get(f::GROUP_MAX) as u32);
+        let n = self
+            .rng
+            .range(s.get(f::GROUP_MIN) as u32, s.get(f::GROUP_MAX) as u32);
         let boost = s.practice_set();
         let level = s.get(f::BOOST_PRACTICE) as u8;
         let mut t = Item::new();
@@ -299,7 +311,11 @@ impl Generator {
             // Tabs count as spaces.
             self.line_pos = 0;
             let skip = s.get(f::RANDOMIZE_FILE) as u32;
-            let extra = if skip == 0 { 0 } else { self.rng.range(0, skip) as usize };
+            let extra = if skip == 0 {
+                0
+            } else {
+                self.rng.range(0, skip) as usize
+            };
             self.file_line = (self.file_line + 1 + extra) % lines;
         }
         None
@@ -324,7 +340,9 @@ struct QsoScript {
 }
 
 fn rst(rng: &mut Rng) -> &'static str {
-    rng.pick(&["599", "579", "589", "559", "449", "5NN", "569"]).copied().unwrap_or("599")
+    rng.pick(&["599", "579", "589", "559", "449", "5NN", "569"])
+        .copied()
+        .unwrap_or("599")
 }
 
 impl QsoScript {
@@ -361,17 +379,23 @@ impl QsoScript {
         };
         match (self.kind, self.step) {
             // POTA / SOTA: short park-style exchange.
-            (0, 0) => [ "CQ", "POTA", "CQ", "POTA", "DE", a, a, "K"].iter().for_each(|x| w(x)),
+            (0, 0) => ["CQ", "POTA", "CQ", "POTA", "DE", a, a, "K"]
+                .iter()
+                .for_each(|x| w(x)),
             (0, 1) => w(b),
             (0, 2) => {
                 let r = rst(rng);
                 let st = rng.pick(STATES).copied().unwrap_or("RI");
-                [b, "GM", "UR", r, r, st, st, "BK"].iter().for_each(|x| w(x));
+                [b, "GM", "UR", r, r, st, st, "BK"]
+                    .iter()
+                    .for_each(|x| w(x));
             }
             (0, 3) => {
                 let r = rst(rng);
                 let st = rng.pick(STATES).copied().unwrap_or("FL");
-                ["BK", "TU", "UR", r, st, st, "73", "BK"].iter().for_each(|x| w(x));
+                ["BK", "TU", "UR", r, st, st, "73", "BK"]
+                    .iter()
+                    .for_each(|x| w(x));
             }
             (0, _) => ["BK", "TU", "73", b, "E", "E"].iter().for_each(|x| w(x)),
             // Contest.
@@ -393,20 +417,46 @@ impl QsoScript {
             }
             (2, _) => ["TU", a, "TEST"].iter().for_each(|x| w(x)),
             // Ragchew.
-            (_, 0) => ["CQ", "CQ", "CQ", "DE", a, a, a, "K"].iter().for_each(|x| w(x)),
+            (_, 0) => ["CQ", "CQ", "CQ", "DE", a, a, a, "K"]
+                .iter()
+                .for_each(|x| w(x)),
             (_, 1) => [a, "DE", b, b, "K"].iter().for_each(|x| w(x)),
             (_, 2) => {
                 let r = rst(rng);
                 let q = self.qth_a;
-                [b, "DE", a, "GM", "TNX", "FER", "CALL", "UR", "RST", r, r, "NAME", self.name_a,
-                    self.name_a, "QTH", q.as_str(), q.as_str(), "HW?", b, "DE", a, "KN"]
-                    .iter()
-                    .for_each(|x| w(x));
+                [
+                    b,
+                    "DE",
+                    a,
+                    "GM",
+                    "TNX",
+                    "FER",
+                    "CALL",
+                    "UR",
+                    "RST",
+                    r,
+                    r,
+                    "NAME",
+                    self.name_a,
+                    self.name_a,
+                    "QTH",
+                    q.as_str(),
+                    q.as_str(),
+                    "HW?",
+                    b,
+                    "DE",
+                    a,
+                    "KN",
+                ]
+                .iter()
+                .for_each(|x| w(x));
             }
             (_, 3) if self.agn => {
                 self.agn = false;
                 self.step = 2; // the next line repeats the name
-                [a, "DE", b, "QSB", "PSE", "AGN", "NAME?", "KN"].iter().for_each(|x| w(x));
+                [a, "DE", b, "QSB", "PSE", "AGN", "NAME?", "KN"]
+                    .iter()
+                    .for_each(|x| w(x));
                 return t;
             }
             (_, 3) => {
@@ -415,16 +465,59 @@ impl QsoScript {
                 let rig = rng.pick(RIGS).copied().unwrap_or("QRP RIG");
                 let ant = rng.pick(ANTS).copied().unwrap_or("DIPOLE");
                 let wx = rng.pick(WX).copied().unwrap_or("SUNNY");
-                [a, "DE", b, "R", "TNX", self.name_a, "UR", "RST", r, r, "NAME", self.name_b,
-                    "QTH", q.as_str(), "RIG", rig, "ANT", ant, "WX", wx, "HW?", a, "DE", b, "KN"]
-                    .iter()
-                    .for_each(|x| w(x));
+                [
+                    a,
+                    "DE",
+                    b,
+                    "R",
+                    "TNX",
+                    self.name_a,
+                    "UR",
+                    "RST",
+                    r,
+                    r,
+                    "NAME",
+                    self.name_b,
+                    "QTH",
+                    q.as_str(),
+                    "RIG",
+                    rig,
+                    "ANT",
+                    ant,
+                    "WX",
+                    wx,
+                    "HW?",
+                    a,
+                    "DE",
+                    b,
+                    "KN",
+                ]
+                .iter()
+                .for_each(|x| w(x));
             }
-            (_, 4) => [b, "DE", a, "R", "FB", self.name_b, "TNX", "FER", "QSO", "73", "ES", "GL",
-                b, "DE", a, "<SK>"]
+            (_, 4) => [
+                b,
+                "DE",
+                a,
+                "R",
+                "FB",
+                self.name_b,
+                "TNX",
+                "FER",
+                "QSO",
+                "73",
+                "ES",
+                "GL",
+                b,
+                "DE",
+                a,
+                "<SK>",
+            ]
+            .iter()
+            .for_each(|x| w(x)),
+            (_, 5) => [a, "DE", b, "TU", self.name_a, "73", "<SK>", "E", "E"]
                 .iter()
                 .for_each(|x| w(x)),
-            (_, 5) => [a, "DE", b, "TU", self.name_a, "73", "<SK>", "E", "E"].iter().for_each(|x| w(x)),
             (_, _) => w("73"),
         }
         self.step = self.step.saturating_add(1);
@@ -451,7 +544,10 @@ mod tests {
 
     fn take(g: &mut Generator, s: &Settings, n: usize) -> Vec<String> {
         let ctx = Ctx::default();
-        (0..n).map_while(|_| g.next(s, &ctx)).map(|t| t.as_str().to_string()).collect()
+        (0..n)
+            .map_while(|_| g.next(s, &ctx))
+            .map(|t| t.as_str().to_string())
+            .collect()
     }
 
     #[test]
@@ -516,14 +612,21 @@ mod tests {
             }
         }
         // Learn-new-character mode gives lesson 5's new character.
-        assert_eq!(take(&mut Generator::new(Kind::KochNew, 1), &s, 3), ["M", "M", "M"]);
+        assert_eq!(
+            take(&mut Generator::new(Kind::KochNew, 1), &s, 3),
+            ["M", "M", "M"]
+        );
         // Custom order: the practice set.
         s.set(f::KOCH_ORDER, 1).unwrap();
-        s.set_practice_set(1 << index_of("Q").unwrap() | 1 << index_of("Z").unwrap()).unwrap();
+        s.set_practice_set(1 << index_of("Q").unwrap() | 1 << index_of("Z").unwrap())
+            .unwrap();
         for w in take(&mut Generator::new(Kind::Koch, 3), &s, 50) {
             assert!(w.bytes().all(|b| b == b'Q' || b == b'Z'), "{w}");
         }
-        assert_eq!(take(&mut Generator::new(Kind::KochNew, 1), &s, 3), ["Q", "Z", "Q"]);
+        assert_eq!(
+            take(&mut Generator::new(Kind::KochNew, 1), &s, 3),
+            ["Q", "Z", "Q"]
+        );
     }
 
     #[test]
@@ -575,7 +678,11 @@ mod tests {
         s.set(f::CONTEST_EXCH, 1).unwrap();
         let text = take(&mut Generator::new(Kind::Qso, 4), &s, 60).join(" ");
         // Serial numbers are three digits at least.
-        assert!(text.split(' ').any(|w| w.len() == 3 && w.bytes().all(|b| b.is_ascii_digit())), "{text}");
+        assert!(
+            text.split(' ')
+                .any(|w| w.len() == 3 && w.bytes().all(|b| b.is_ascii_digit())),
+            "{text}"
+        );
     }
 
     #[test]
@@ -584,10 +691,19 @@ mod tests {
         let mut ix = FileIndex::new();
         ix.build(data).unwrap();
         let s = Settings::new();
-        let ctx = Ctx { progress: None, file: Some((&ix, data)) };
+        let ctx = Ctx {
+            progress: None,
+            file: Some((&ix, data)),
+        };
         let mut g = Generator::new(Kind::File, 1);
-        let v: Vec<String> = (0..7).filter_map(|_| g.next(&s, &ctx)).map(|t| t.as_str().into()).collect();
-        assert_eq!(v, ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "ALPHA", "BRAVO"]);
+        let v: Vec<String> = (0..7)
+            .filter_map(|_| g.next(&s, &ctx))
+            .map(|t| t.as_str().into())
+            .collect();
+        assert_eq!(
+            v,
+            ["ALPHA", "BRAVO", "CHARLIE", "DELTA", "ECHO", "ALPHA", "BRAVO"]
+        );
         let mut g = Generator::new(Kind::File, 1);
         g.seek_file_line(2);
         assert_eq!(g.next(&s, &ctx).unwrap().as_str(), "DELTA");

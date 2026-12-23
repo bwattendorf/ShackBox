@@ -75,7 +75,9 @@ fn after_a_restart_the_number_goes_on_from_what_the_network_holds() {
     // The restarted node hears node 2's STATUS (node 1: 3 entries) and asks
     // for them; before the answers arrive, it logs a new contact.
     let mut asked = Vec::new();
-    handle(&mut a, &msg_status(&b), &mut |m: &[u8]| asked.push((0, m.to_vec())));
+    handle(&mut a, &msg_status(&b), &mut |m: &[u8]| {
+        asked.push((0, m.to_vec()))
+    });
     assert_eq!(asked.len(), 1, "a REQUEST for node 1's entries");
     let e = a.log(c(400, 7030, "K3DEF")).expect("logged");
     assert_eq!(e.seq, 4, "numbered after the three the others hold");
@@ -156,7 +158,11 @@ fn crc16(data: &[u8]) -> u16 {
     for &b in data {
         crc ^= b as u16;
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0x8408 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0x8408
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -183,7 +189,11 @@ fn a_forged_huge_own_number_from_the_network_is_ignored() {
     // The forged STATUS is a well-formed message.
     assert!(fdnet::wire::parse(&forged_status(2, 1, 5)).is_some());
     handle(&mut a, &forged_status(2, 1, u32::MAX), &mut |_: &[u8]| ());
-    let e = Entry { node: 1, seq: u32::MAX - 1, what: fdnet::What::Void { node: 1, seq: 1 } };
+    let e = Entry {
+        node: 1,
+        seq: u32::MAX - 1,
+        what: fdnet::What::Void { node: 1, seq: 1 },
+    };
     handle(&mut a, &msg_entry(&b, &e), &mut |_: &[u8]| ());
     assert_eq!(a.last_own(), 1);
     assert_eq!(a.log(c(200, 14030, "N0CALL")).expect("still logs").seq, 2);

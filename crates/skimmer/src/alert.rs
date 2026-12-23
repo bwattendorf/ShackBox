@@ -112,7 +112,9 @@ impl AlertInfo {
 
     /// The callsign bytes.
     pub fn call_bytes(&self) -> &[u8] {
-        self.call.get(..(self.call_len as usize).min(CALL_MAX)).unwrap_or(&[])
+        self.call
+            .get(..(self.call_len as usize).min(CALL_MAX))
+            .unwrap_or(&[])
     }
 }
 
@@ -142,7 +144,9 @@ impl Ranked {
 
     /// The callsign bytes.
     pub fn call_bytes(&self) -> &[u8] {
-        self.call.get(..(self.call_len as usize).min(CALL_MAX)).unwrap_or(&[])
+        self.call
+            .get(..(self.call_len as usize).min(CALL_MAX))
+            .unwrap_or(&[])
     }
 }
 
@@ -343,7 +347,9 @@ impl Alert {
             return false;
         }
         let (w, bit) = (dxcc as usize / 32, dxcc as usize % 32);
-        self.worked.get(w).is_some_and(|word| word & (1 << bit) != 0)
+        self.worked
+            .get(w)
+            .is_some_and(|word| word & (1 << bit) != 0)
     }
 
     // --- feeding spots -------------------------------------------------
@@ -382,7 +388,14 @@ impl Alert {
         self.feed(sig, dxcc)
     }
 
-    fn info(&self, kind: AlertKind, call: &[u8; CALL_MAX], len: u8, dxcc: u16, sig: &Signal) -> AlertInfo {
+    fn info(
+        &self,
+        kind: AlertKind,
+        call: &[u8; CALL_MAX],
+        len: u8,
+        dxcc: u16,
+        sig: &Signal,
+    ) -> AlertInfo {
         AlertInfo {
             call: *call,
             call_len: len,
@@ -508,9 +521,8 @@ impl Alert {
             if !r.used || r.visited {
                 continue;
             }
-            let better = best.is_none_or(|b| {
-                r.score(now) > self.rank.get(b).map_or(f32::MIN, |o| o.score(now))
-            });
+            let better = best
+                .is_none_or(|b| r.score(now) > self.rank.get(b).map_or(f32::MIN, |o| o.score(now)));
             if better {
                 best = Some(j);
             }

@@ -62,7 +62,16 @@ const U_CTL: [u8; 8] = [0x2F, 0x43, 0x0F, 0x63, 0x87, 0x03, 0xAF, 0xE3];
 const OP_UI: u8 = 5;
 /// The command bit the opcodes that are always one or the other must
 /// have (SABM, DISC commands; DM, UA, FRMR responses).
-const U_FIXED_C: [Option<u8>; 8] = [Some(1), Some(1), Some(0), Some(0), Some(0), None, None, None];
+const U_FIXED_C: [Option<u8>; 8] = [
+    Some(1),
+    Some(1),
+    Some(0),
+    Some(0),
+    Some(0),
+    None,
+    None,
+    None,
+];
 
 /// A built header and where the payload starts in the frame.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -235,7 +244,11 @@ pub fn parse(h: &[u8; HEADER_LEN], out: &mut [u8]) -> Result<Parsed, HeaderError
                 return Err(HeaderError::Invalid);
             }
             let c = (sub >> 2) & 1;
-            (c, (((sub >> 3) & 7) << 5) | (p << 4) | ((sub & 3) << 2) | 1, None)
+            (
+                c,
+                (((sub >> 3) & 7) << 5) | (p << 4) | ((sub & 3) << 2) | 1,
+                None,
+            )
         }
         (1, 0) => {
             let op = (sub >> 3) & 7;
@@ -253,7 +266,11 @@ pub fn parse(h: &[u8; HEADER_LEN], out: &mut [u8]) -> Result<Parsed, HeaderError
         }
         (code, _) => {
             let pid = pid_from_code(code).ok_or(HeaderError::Invalid)?;
-            (1, (((sub >> 3) & 7) << 5) | (p << 4) | ((sub & 7) << 1), Some(pid))
+            (
+                1,
+                (((sub >> 3) & 7) << 5) | (p << 4) | ((sub & 7) << 1),
+                Some(pid),
+            )
         }
     };
     for i in 0..6 {

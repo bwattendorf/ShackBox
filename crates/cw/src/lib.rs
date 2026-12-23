@@ -21,8 +21,8 @@
 
 pub mod decoder;
 pub mod keyer;
-pub mod matched;
 pub mod keyin;
+pub mod matched;
 pub mod morse;
 pub mod paddle;
 pub mod sidetone;

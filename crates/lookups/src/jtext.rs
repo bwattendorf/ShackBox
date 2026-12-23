@@ -79,9 +79,18 @@ mod tests {
 
     #[test]
     fn escapes() {
-        assert_eq!(unescape::<32>(br#"a\"b\\c\/d"#), Some(Text::from_str_lossy("a\"b\\c/d")));
-        assert_eq!(unescape::<32>(br"caf\u00e9"), Some(Text::from_str_lossy("caf\u{e9}")));
-        assert_eq!(unescape::<32>(br"\ud83d\ude00"), Some(Text::from_str_lossy("\u{1F600}")));
+        assert_eq!(
+            unescape::<32>(br#"a\"b\\c\/d"#),
+            Some(Text::from_str_lossy("a\"b\\c/d"))
+        );
+        assert_eq!(
+            unescape::<32>(br"caf\u00e9"),
+            Some(Text::from_str_lossy("caf\u{e9}"))
+        );
+        assert_eq!(
+            unescape::<32>(br"\ud83d\ude00"),
+            Some(Text::from_str_lossy("\u{1F600}"))
+        );
         assert_eq!(unescape::<32>(br"x\ny"), Some(Text::from_str_lossy("x y")));
         assert!(unescape::<32>(br"\ud83d").is_none());
         assert!(unescape::<32>(br"\ud83dx").is_none());

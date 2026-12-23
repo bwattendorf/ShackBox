@@ -55,7 +55,10 @@ impl Receiver {
             desc: Descrambler::new(),
             nrzi: NrziDecoder::new(),
             hdlc: hdlc::Receiver::new(),
-            q: [Slot { len: 0, buf: [0; FRAME_MAX] }; QUEUE],
+            q: [Slot {
+                len: 0,
+                buf: [0; FRAME_MAX],
+            }; QUEUE],
             q_head: 0,
             q_n: 0,
             counts: Counts::default(),

@@ -3,8 +3,23 @@ use aprs::json::stations_json;
 use aprs::parse::Position;
 use aprs::stations::Table;
 
-fn pos(lat: f64, lon: f64, table: u8, code: u8, knots: Option<f32>, course: Option<u16>) -> Position {
-    Position { lat, lon, symbol_table: table, symbol_code: code, course, speed_knots: knots, altitude_ft: None }
+fn pos(
+    lat: f64,
+    lon: f64,
+    table: u8,
+    code: u8,
+    knots: Option<f32>,
+    course: Option<u16>,
+) -> Position {
+    Position {
+        lat,
+        lon,
+        symbol_table: table,
+        symbol_code: code,
+        course,
+        speed_knots: knots,
+        altitude_ft: None,
+    }
 }
 
 fn json(t: &Table, now: u32, own: Option<(i32, i32)>, cap: usize) -> String {
@@ -27,7 +42,13 @@ fn parse(s: &str) -> Vec<(String, String)> {
         }
         fn eat(&mut self, c: u8) {
             self.ws();
-            assert_eq!(self.0.get(self.1), Some(&c), "expected {} at {}", c as char, self.1);
+            assert_eq!(
+                self.0.get(self.1),
+                Some(&c),
+                "expected {} at {}",
+                c as char,
+                self.1
+            );
             self.1 += 1;
         }
         fn peek(&mut self) -> u8 {
@@ -50,7 +71,9 @@ fn parse(s: &str) -> Vec<(String, String)> {
                             b'u' => {
                                 let h = std::str::from_utf8(&self.0[self.1..self.1 + 4]).unwrap();
                                 self.1 += 4;
-                                o.push(char::from_u32(u32::from_str_radix(h, 16).unwrap()).unwrap());
+                                o.push(
+                                    char::from_u32(u32::from_str_radix(h, 16).unwrap()).unwrap(),
+                                );
                             }
                             _ => panic!("bad escape"),
                         }
@@ -107,7 +130,10 @@ fn parse(s: &str) -> Vec<(String, String)> {
                     while self.1 < self.0.len() && !matches!(self.0[self.1], b',' | b'}' | b']') {
                         self.1 += 1;
                     }
-                    out.push((path.to_string(), String::from_utf8_lossy(&self.0[st..self.1]).to_string()));
+                    out.push((
+                        path.to_string(),
+                        String::from_utf8_lossy(&self.0[st..self.1]).to_string(),
+                    ));
                 }
             }
         }
@@ -121,7 +147,10 @@ fn parse(s: &str) -> Vec<(String, String)> {
 }
 
 fn get<'a>(v: &'a [(String, String)], k: &str) -> Vec<&'a str> {
-    v.iter().filter(|(p, _)| p == k).map(|(_, s)| s.as_str()).collect()
+    v.iter()
+        .filter(|(p, _)| p == k)
+        .map(|(_, s)| s.as_str())
+        .collect()
 }
 
 #[test]
@@ -134,9 +163,24 @@ fn an_empty_table_is_a_valid_empty_list() {
 #[test]
 fn stations_come_out_as_valid_json_with_their_fields_newest_first() {
     let mut t = Table::new();
-    t.update(b"W1AW", pos(41.714775, -72.727260, b'/', b'-', None, None), 5000, false);
-    t.update(b"K1MOV-9", pos(-33.5, 151.25, b'/', b'>', Some(35.0), Some(90)), 5090, false);
-    t.update(b"CAMP", pos(0.000001, -0.000001, b'\\', b'n', None, None), 4000, true);
+    t.update(
+        b"W1AW",
+        pos(41.714775, -72.727260, b'/', b'-', None, None),
+        5000,
+        false,
+    );
+    t.update(
+        b"K1MOV-9",
+        pos(-33.5, 151.25, b'/', b'>', Some(35.0), Some(90)),
+        5090,
+        false,
+    );
+    t.update(
+        b"CAMP",
+        pos(0.000001, -0.000001, b'\\', b'n', None, None),
+        4000,
+        true,
+    );
     let s = json(&t, 5100, Some((42_123_456, -71_000_001)), 2000);
     let v = parse(&s);
     assert_eq!(get(&v, ".now"), ["5100"]);
@@ -144,11 +188,21 @@ fn stations_come_out_as_valid_json_with_their_fields_newest_first() {
     assert_eq!(get(&v, ".own.lon"), ["-71.000001"]);
     // Newest first: the mover, then W1AW, then the object.
     assert_eq!(get(&v, ".stations[].call"), ["K1MOV-9", "W1AW", "CAMP"]);
-    assert_eq!(get(&v, ".stations[].lat"), ["-33.500000", "41.714775", "0.000001"]);
-    assert_eq!(get(&v, ".stations[].lon"), ["151.250000", "-72.727260", "-0.000001"]);
+    assert_eq!(
+        get(&v, ".stations[].lat"),
+        ["-33.500000", "41.714775", "0.000001"]
+    );
+    assert_eq!(
+        get(&v, ".stations[].lon"),
+        ["151.250000", "-72.727260", "-0.000001"]
+    );
     assert_eq!(get(&v, ".stations[].sym"), ["/>", "/-", "\\n"]);
     assert_eq!(get(&v, ".stations[].age"), ["10", "100", "1100"]);
-    assert_eq!(get(&v, ".stations[].spd"), ["350"], "only the mover has a speed");
+    assert_eq!(
+        get(&v, ".stations[].spd"),
+        ["350"],
+        "only the mover has a speed"
+    );
     assert_eq!(get(&v, ".stations[].crs"), ["90"]);
     assert_eq!(get(&v, ".stations[].obj"), ["false", "false", "true"]);
 }
@@ -169,7 +223,19 @@ fn a_small_buffer_gives_whole_stations_only_and_always_valid_json() {
     for i in 0..30u32 {
         let name = format!("W{}AAA", i % 10);
         let name = format!("{name}-{i}");
-        t.update(name.as_bytes(), pos(40.0 + i as f64 * 0.01, -70.0, b'/', b'>', Some(i as f32), Some(1 + i as u16)), 1000 + i, false);
+        t.update(
+            name.as_bytes(),
+            pos(
+                40.0 + i as f64 * 0.01,
+                -70.0,
+                b'/',
+                b'>',
+                Some(i as f32),
+                Some(1 + i as u16),
+            ),
+            1000 + i,
+            false,
+        );
     }
     let full = json(&t, 2000, Some((40_000_000, -70_000_000)), 10_000);
     let all = get(&parse(&full), ".stations[].call").len();
@@ -185,12 +251,22 @@ fn a_small_buffer_gives_whole_stations_only_and_always_valid_json() {
         assert!(n >= last, "more room never gives fewer stations");
         last = n;
         // The newest are the ones kept.
-        let calls = get(&parse(&s), ".stations[].call").iter().map(|c| c.to_string()).collect::<Vec<_>>();
-        let all_calls = get(&parse(&full), ".stations[].call").iter().map(|c| c.to_string()).collect::<Vec<_>>();
+        let calls = get(&parse(&s), ".stations[].call")
+            .iter()
+            .map(|c| c.to_string())
+            .collect::<Vec<_>>();
+        let all_calls = get(&parse(&full), ".stations[].call")
+            .iter()
+            .map(|c| c.to_string())
+            .collect::<Vec<_>>();
         assert_eq!(&calls[..], &all_calls[..calls.len()]);
     }
     assert_eq!(last, 30);
-    assert_eq!(json(&t, 2000, None, 5), "", "no room even for the empty list");
+    assert_eq!(
+        json(&t, 2000, None, 5),
+        "",
+        "no room even for the empty list"
+    );
 }
 
 #[test]
@@ -211,19 +287,37 @@ fn comments_from_real_packets_are_kept_cleaned_and_escaped() {
     let v = parse(&json(&t, 200, None, 4000));
     let calls = get(&v, ".stations[].call");
     assert_eq!(calls, ["NOCMT", "K1MOV-9", "W1AW"]);
-    assert_eq!(get(&v, ".stations[].cmt"), ["Mobile unit", "Home \"quoted\" \\ station"], "none for the station that sent no comment");
+    assert_eq!(
+        get(&v, ".stations[].cmt"),
+        ["Mobile unit", "Home \"quoted\" \\ station"],
+        "none for the station that sent no comment"
+    );
 }
 
 #[test]
 fn a_long_comment_is_cut_and_non_printable_bytes_are_dropped() {
     let mut t = Table::new();
-    let long: Vec<u8> = (0..100u8).map(|i| if i % 10 == 9 { 0x01 } else { b'a' + i % 26 }).collect();
-    t.update_with_comment(b"LONG", pos(1.0, 2.0, b'/', b'>', None, None), 5, false, &long);
+    let long: Vec<u8> = (0..100u8)
+        .map(|i| if i % 10 == 9 { 0x01 } else { b'a' + i % 26 })
+        .collect();
+    t.update_with_comment(
+        b"LONG",
+        pos(1.0, 2.0, b'/', b'>', None, None),
+        5,
+        false,
+        &long,
+    );
     let c = t.nth(0).unwrap().comment().to_vec();
     assert_eq!(c.len(), aprs::stations::COMMENT_MAX);
     assert!(c.iter().all(|b| (0x20..0x7F).contains(b)));
     parse(&json(&t, 10, None, 1000));
     // A newer packet replaces the comment.
-    t.update_with_comment(b"LONG", pos(1.0, 2.0, b'/', b'>', None, None), 6, false, b"new");
+    t.update_with_comment(
+        b"LONG",
+        pos(1.0, 2.0, b'/', b'>', None, None),
+        6,
+        false,
+        b"new",
+    );
     assert_eq!(t.nth(0).unwrap().comment(), b"new");
 }

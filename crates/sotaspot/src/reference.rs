@@ -49,13 +49,23 @@ impl RefError {
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let start = s.iter().position(|b| !b.is_ascii_whitespace()).unwrap_or(s.len());
-    let end = s.iter().rposition(|b| !b.is_ascii_whitespace()).map_or(start, |e| e + 1);
+    let start = s
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let end = s
+        .iter()
+        .rposition(|b| !b.is_ascii_whitespace())
+        .map_or(start, |e| e + 1);
     s.get(start..end).unwrap_or(&[])
 }
 
 fn check_assoc(a: &[u8]) -> Result<Text<4>, RefError> {
-    if a.is_empty() || a.len() > 4 || !a.iter().all(u8::is_ascii_alphanumeric) || !a.iter().any(u8::is_ascii_alphabetic) {
+    if a.is_empty()
+        || a.len() > 4
+        || !a.iter().all(u8::is_ascii_alphanumeric)
+        || !a.iter().any(u8::is_ascii_alphabetic)
+    {
         return Err(RefError::BadAssociation);
     }
     let mut t = Text::new();
@@ -68,10 +78,15 @@ fn check_assoc(a: &[u8]) -> Result<Text<4>, RefError> {
 /// Read `RR-NNN` (the part after the slash; SOTA's lists call it the
 /// summit code).
 fn parse_code(code: &[u8]) -> Result<([u8; 2], u16), RefError> {
-    let dash = code.iter().position(|&b| b == b'-').ok_or(RefError::NoDash)?;
+    let dash = code
+        .iter()
+        .position(|&b| b == b'-')
+        .ok_or(RefError::NoDash)?;
     let (r, rest) = code.split_at(dash);
     let n = rest.get(1..).unwrap_or(&[]);
-    let [r0, r1] = r else { return Err(RefError::BadRegion) };
+    let [r0, r1] = r else {
+        return Err(RefError::BadRegion);
+    };
     if !r0.is_ascii_alphabetic() || !r1.is_ascii_alphabetic() {
         return Err(RefError::BadRegion);
     }
@@ -96,7 +111,11 @@ impl SummitRef {
         let (a, rest) = s.split_at(slash);
         let assoc = check_assoc(a)?;
         let (region, number) = parse_code(rest.get(1..).unwrap_or(&[]))?;
-        Ok(Self { assoc, region, number })
+        Ok(Self {
+            assoc,
+            region,
+            number,
+        })
     }
 
     /// From the two parts a spot list gives (`associationCode` "W1",
@@ -104,7 +123,11 @@ impl SummitRef {
     pub fn from_parts(assoc: &[u8], code: &[u8]) -> Result<Self, RefError> {
         let assoc = check_assoc(trim(assoc))?;
         let (region, number) = parse_code(trim(code))?;
-        Ok(Self { assoc, region, number })
+        Ok(Self {
+            assoc,
+            region,
+            number,
+        })
     }
 
     /// The association prefix ("W1").

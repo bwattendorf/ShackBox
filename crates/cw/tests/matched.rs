@@ -54,7 +54,11 @@ fn audio_at(pitch: f32, key: &[bool], amp: f64, noise: f64, rng: &mut Rng) -> Ve
     key.iter()
         .enumerate()
         .map(|(i, &k)| {
-            env = if k { (env + 1).min(ramp) } else { (env - 1).max(0) };
+            env = if k {
+                (env + 1).min(ramp)
+            } else {
+                (env - 1).max(0)
+            };
             let e = 0.5 - 0.5 * (std::f64::consts::PI * env as f64 / ramp as f64).cos();
             let t = i as f64 / FS as f64;
             let v = amp * e * (2.0 * std::f64::consts::PI * pitch as f64 * t).sin()
@@ -70,16 +74,28 @@ fn audio(key: &[bool], amp: f64, noise: f64, rng: &mut Rng) -> Vec<i16> {
 
 /// Keyed tone with a slow amplitude fade (QSB): the tone amplitude is
 /// multiplied by a sine at `fade_hz` going from `depth` to 1.0.
-fn audio_qsb(key: &[bool], amp: f64, noise: f64, fade_hz: f64, depth: f64, rng: &mut Rng) -> Vec<i16> {
+fn audio_qsb(
+    key: &[bool],
+    amp: f64,
+    noise: f64,
+    fade_hz: f64,
+    depth: f64,
+    rng: &mut Rng,
+) -> Vec<i16> {
     let ramp = (0.005 * FS as f64) as i32;
     let mut env = 0i32;
     key.iter()
         .enumerate()
         .map(|(i, &k)| {
-            env = if k { (env + 1).min(ramp) } else { (env - 1).max(0) };
+            env = if k {
+                (env + 1).min(ramp)
+            } else {
+                (env - 1).max(0)
+            };
             let e = 0.5 - 0.5 * (std::f64::consts::PI * env as f64 / ramp as f64).cos();
             let t = i as f64 / FS as f64;
-            let fade = depth + (1.0 - depth) * 0.5 * (1.0 + (2.0 * std::f64::consts::PI * fade_hz * t).sin());
+            let fade = depth
+                + (1.0 - depth) * 0.5 * (1.0 + (2.0 * std::f64::consts::PI * fade_hz * t).sin());
             let v = amp * fade * e * (2.0 * std::f64::consts::PI * PITCH as f64 * t).sin()
                 + noise * rng.gauss();
             v.clamp(-32767.0, 32767.0) as i16
@@ -146,7 +162,10 @@ fn clean_at_several_speeds() {
             assert_eq!(got, TEXT, "at {wpm} WPM");
         } else {
             // The opening character may be lost; everything after it is exact.
-            assert!(got.ends_with("Q POTA DE W1BAW W1BAW K"), "at {wpm} WPM: {got}");
+            assert!(
+                got.ends_with("Q POTA DE W1BAW W1BAW K"),
+                "at {wpm} WPM: {got}"
+            );
         }
         assert!((est - wpm).abs() / wpm < 0.15, "speed {est} vs {wpm}");
     }
@@ -174,7 +193,10 @@ fn noise_alone_prints_nothing() {
             let quiet = vec![false; 30 * FS as usize];
             junk += decode_matched(&audio(&quiet, 0.0, noise, &mut r)).0.len();
         }
-        assert!(junk <= 10, "{junk} characters from 300 s of noise at {noise}");
+        assert!(
+            junk <= 10,
+            "{junk} characters from 300 s of noise at {noise}"
+        );
     }
 }
 
@@ -275,7 +297,10 @@ fn sensitivity_does_not_depend_on_where_the_pitch_falls_between_bins() {
     let (min, max) = results
         .iter()
         .fold((usize::MAX, 0), |(lo, hi), &(_, b)| (lo.min(b), hi.max(b)));
-    assert!(max <= min + 20, "errors by pitch differ too much: {results:?}");
+    assert!(
+        max <= min + 20,
+        "errors by pitch differ too much: {results:?}"
+    );
 }
 
 /// `cargo test -p cw --release --test matched -- --ignored --nocapture compare`
@@ -283,7 +308,10 @@ fn sensitivity_does_not_depend_on_where_the_pitch_falls_between_bins() {
 #[ignore]
 fn compare_matched_vs_plain() {
     println!("\n  SNR sweep (20 WPM, CER %), matched filter vs plain decoder:");
-    println!("  {:>6}  {:>8}  {:>8}  {:>8}", "noise", "dB/250Hz", "matched", "plain");
+    println!(
+        "  {:>6}  {:>8}  {:>8}  {:>8}",
+        "noise", "dB/250Hz", "matched", "plain"
+    );
     for noise in [1500.0, 2000.0, 2500.0, 3000.0, 3500.0, 4500.0, 6000.0] {
         let (mut bad_m, mut bad_p) = (0, 0);
         for seed in 0..20 {
@@ -328,7 +356,9 @@ fn compare_matched_vs_plain() {
         hm += errors(&decode_matched(&a).0, TEXT);
         hp += errors(&decode_plain(&a), TEXT);
     }
-    println!("\n  hand-sent (18 WPM, 20% jitter): matched {hm} errors, plain {hp} errors (10 runs)");
+    println!(
+        "\n  hand-sent (18 WPM, 20% jitter): matched {hm} errors, plain {hp} errors (10 runs)"
+    );
     // QSB: a slow fade (0.3 Hz) at moderate noise (1500), peak tone 2200,
     // swept by fade depth (the fraction the tone drops to at the bottom).
     println!("\n  QSB fade (0.3 Hz, peak tone 2200, noise 1500, 20 WPM):");
@@ -387,7 +417,9 @@ fn noisestats() {
                 d.push(c, &mut |_t| {});
                 let (hi, lo, open) = d.levels();
                 maxratio = maxratio.max(hi / lo);
-                if open && !was { opens += 1; }
+                if open && !was {
+                    opens += 1;
+                }
                 was = open;
             }
         }
@@ -419,8 +451,12 @@ fn noisejunk() {
 fn cleanout() {
     for wpm in [12.0, 20.0, 30.0, 40.0] {
         let mut r = Rng(7);
-        let (got, est) = decode_matched(&audio(&keying(TEXT, wpm, wpm, 0.0, &mut r), 8000.0, 0.0, &mut r));
+        let (got, est) = decode_matched(&audio(
+            &keying(TEXT, wpm, wpm, 0.0, &mut r),
+            8000.0,
+            0.0,
+            &mut r,
+        ));
         println!("{wpm:>4} WPM (est {est:>4.1}): {got:?}");
     }
 }
-

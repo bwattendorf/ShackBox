@@ -1,13 +1,15 @@
-use xara_testkit::phy_common as common;
 use common::*;
 use xara_phy::hf::level::{Bandwidth, Level, Record, Waveform};
 use xara_phy::hf::tx::Modulator;
 use xara_phy::{hf::fsk, hf::ofdm};
 use xara_testkit::hex;
 use xara_testkit::json::Value;
+use xara_testkit::phy_common as common;
 
 fn num(v: &Value) -> usize {
-    v.as_u64().map(|x| x as usize).unwrap_or_else(|| v.as_str().unwrap().parse().unwrap())
+    v.as_u64()
+        .map(|x| x as usize)
+        .unwrap_or_else(|| v.as_str().unwrap().parse().unwrap())
 }
 
 #[test]
@@ -16,13 +18,28 @@ fn fsk_tone_rows() {
     let mut checked = 0;
     for name in ["frames_500", "frames_2300", "frames_2750", "vara_frames"] {
         for f in load(name)["frames"].as_array().unwrap() {
-            let Some(want) = f.get("fsk_tones_rows_2_S").filter(|v| !v.is_null()) else { continue };
-            let m = mods.iter().find(|m| m.bw.hz() as usize == num(&f["mode"])).unwrap();
+            let Some(want) = f.get("fsk_tones_rows_2_S").filter(|v| !v.is_null()) else {
+                continue;
+            };
+            let m = mods
+                .iter()
+                .find(|m| m.bw.hz() as usize == num(&f["mode"]))
+                .unwrap();
             let record = Record::new(num(&f["level"])).unwrap();
             let frame = hex::decode(f["frame_hex"].as_str().unwrap()).unwrap();
-            let got = fsk::rows(m.bw.level(record), &m.tables[record.index()].other, &m.encode(record, &frame));
+            let got = fsk::rows(
+                m.bw.level(record),
+                &m.tables[record.index()].other,
+                &m.encode(record, &frame),
+            );
             let want = words(want);
-            assert_eq!(got[..want.len()], want[..], "{name} {} L{record} {}", f["mode"], f["kind"]);
+            assert_eq!(
+                got[..want.len()],
+                want[..],
+                "{name} {} L{record} {}",
+                f["mode"],
+                f["kind"]
+            );
             checked += 1;
         }
     }
@@ -36,11 +53,14 @@ fn vara_order(l: &Level, nframes: usize, old: &[u32]) -> Vec<u32> {
         Waveform::Psk { .. } => {
             let (nc, block) = (l.nc() as usize, lead + nframes);
             let refs = (0..nframes).flat_map(|f| (0..nc).map(move |c| old[c * block + lead + f]));
-            refs.chain((0..lead).flat_map(|k| (0..nc).map(move |c| old[c * block + k]))).collect()
+            refs.chain((0..lead).flat_map(|k| (0..nc).map(move |c| old[c * block + k])))
+                .collect()
         }
         Waveform::Ofdm { nc, .. } => {
             let nc = nc as usize;
-            let set: Vec<u32> = (0..nc).flat_map(|b| (0..lead).map(move |r| old[r * nc + b])).collect();
+            let set: Vec<u32> = (0..nc)
+                .flat_map(|b| (0..lead).map(move |r| old[r * nc + b]))
+                .collect();
             set.repeat(if nframes > 1 { 3 } else { 1 })
         }
     }
@@ -70,7 +90,11 @@ fn audio_2300_body() {
         let (skip, tail, (lo, hi)) = match l.waveform {
             Waveform::Fsk { sps, .. } => {
                 assert_eq!(x.len(), n, "{id}");
-                (l.lead_in() as usize * 16 * sps as usize, 16 * sps as usize, (-99.0, -75.0))
+                (
+                    l.lead_in() as usize * 16 * sps as usize,
+                    16 * sps as usize,
+                    (-99.0, -75.0),
+                )
             }
             Waveform::Psk { pulse, .. } => {
                 assert_eq!(x.len(), n, "{id}");
@@ -87,17 +111,26 @@ fn audio_2300_body() {
             }
         };
         let every = num(&r["fingerprint_every"]);
-        let fp: Vec<f64> = r["fingerprint_int16"].as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+        let fp: Vec<f64> = r["fingerprint_int16"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_f64().unwrap())
+            .collect();
         let pts: Vec<(f64, f64)> = (0..fp.len())
             .map(|j| j * every)
             .filter(|&i| i >= skip && i < x.len() - tail)
             .map(|i| (x[i], fp[i / every]))
             .collect();
-        let g = pts.iter().map(|(a, b)| a * b).sum::<f64>() / pts.iter().map(|(a, _)| a * a).sum::<f64>();
-        let err =
-            pts.iter().map(|(a, b)| (b - g * a).powi(2)).sum::<f64>() / pts.iter().map(|(_, b)| b * b).sum::<f64>();
+        let g = pts.iter().map(|(a, b)| a * b).sum::<f64>()
+            / pts.iter().map(|(a, _)| a * a).sum::<f64>();
+        let err = pts.iter().map(|(a, b)| (b - g * a).powi(2)).sum::<f64>()
+            / pts.iter().map(|(_, b)| b * b).sum::<f64>();
         let db = 10.0 * err.log10();
-        assert!(db > lo && db < hi, "{id}: body residual {db:.1} dB against the reference, want {lo}..{hi}");
+        assert!(
+            db > lo && db < hi,
+            "{id}: body residual {db:.1} dB against the reference, want {lo}..{hi}"
+        );
         checked += 1;
     }
     assert_eq!(checked, 10);

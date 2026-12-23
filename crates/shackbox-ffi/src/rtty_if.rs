@@ -37,8 +37,17 @@ struct GlobalTx(UnsafeCell<Tx>);
 unsafe impl Sync for GlobalRx {}
 unsafe impl Sync for GlobalTx {}
 
-static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx { dec: None, ring: [0; RING], head: 0, len: 0, lost: 0 }));
-static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx { m: Modulator::new(), keep_open: false }));
+static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx {
+    dec: None,
+    ring: [0; RING],
+    head: 0,
+    len: 0,
+    lost: 0,
+}));
+static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx {
+    m: Modulator::new(),
+    keep_open: false,
+}));
 
 fn rx() -> &'static mut Rx {
     // SAFETY: single task, no re-entry.
@@ -53,13 +62,31 @@ fn tx() -> &'static mut Tx {
 /// Start (or restart) the receiver. `baud_code` is 0 (45.45 baud), 1 (50), 2 (75) or 3 (100). `reverse` is 1 when space is the lower tone. Returns 0, or
 /// -1 for a value it does not take.
 #[no_mangle]
-pub extern "C" fn sbx_rtty_rx_init(rate_hz: c_int, baud_code: c_int, mark_hz: c_int, shift_hz: c_int, reverse: c_int) -> c_int {
-    let Some(baud) = Baud::from_code(baud_code) else { return -1 };
-    if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || mark_hz < 300 || shift_hz < 20 || mark_hz + shift_hz > rate_hz / 2 - 200 {
+pub extern "C" fn sbx_rtty_rx_init(
+    rate_hz: c_int,
+    baud_code: c_int,
+    mark_hz: c_int,
+    shift_hz: c_int,
+    reverse: c_int,
+) -> c_int {
+    let Some(baud) = Baud::from_code(baud_code) else {
+        return -1;
+    };
+    if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000)
+        || mark_hz < 300
+        || shift_hz < 20
+        || mark_hz + shift_hz > rate_hz / 2 - 200
+    {
         return -1;
     }
     let s = rx();
-    s.dec = Some(Decoder::new(rate_hz as u32, baud, mark_hz as f32, shift_hz as f32, reverse != 0));
+    s.dec = Some(Decoder::new(
+        rate_hz as u32,
+        baud,
+        mark_hz as f32,
+        shift_hz as f32,
+        reverse != 0,
+    ));
     s.head = 0;
     s.len = 0;
     s.lost = 0;
@@ -148,8 +175,15 @@ pub extern "C" fn sbx_rtty_default_squelch() -> c_int {
 /// mark (Hz above the carrier: the offset the audio would have). Same codes
 /// as `rx_init`. Returns 0, or -1.
 #[no_mangle]
-pub extern "C" fn sbx_rtty_tx_config(baud_code: c_int, mark_hz: c_int, shift_hz: c_int, reverse: c_int) -> c_int {
-    let Some(baud) = Baud::from_code(baud_code) else { return -1 };
+pub extern "C" fn sbx_rtty_tx_config(
+    baud_code: c_int,
+    mark_hz: c_int,
+    shift_hz: c_int,
+    reverse: c_int,
+) -> c_int {
+    let Some(baud) = Baud::from_code(baud_code) else {
+        return -1;
+    };
     if !(0..=3900).contains(&mark_hz) || !(20..=1000).contains(&shift_hz) {
         return -1;
     }
@@ -258,7 +292,8 @@ mod tests {
         while unsafe { sbx_rtty_tx_sample(0, out.as_mut_ptr()) } == 1 {
             calls += 1;
             for q in out {
-                phase += 2.0 * std::f64::consts::PI * (1000.0 + q as f64 * 4000.0 / 32768.0) / 24_000.0;
+                phase +=
+                    2.0 * std::f64::consts::PI * (1000.0 + q as f64 * 4000.0 / 32768.0) / 24_000.0;
                 if k.is_multiple_of(2) {
                     audio.push((3000.0 * phase.sin()) as i16);
                 }
@@ -274,7 +309,10 @@ mod tests {
             let n = unsafe { sbx_rtty_rx_read(b.as_mut_ptr(), 64) };
             got.extend(b[..n as usize].iter().map(|&c| c as u8));
         }
-        assert_eq!(String::from_utf8(got).unwrap(), "CQ TEST DE W1BAW 599 K\r\n");
+        assert_eq!(
+            String::from_utf8(got).unwrap(),
+            "CQ TEST DE W1BAW 599 K\r\n"
+        );
         assert_eq!(sbx_rtty_rx_lost(), 0);
         assert_eq!(sbx_rtty_tx_queued(), 0);
     }
@@ -295,7 +333,10 @@ mod tests {
         // Fill the ring by hand, then let the decoder add one: not
         // reachable without a signal, so check the read side drains it.
         let mut b = [0 as c_char; 300];
-        assert_eq!(unsafe { sbx_rtty_rx_read(b.as_mut_ptr(), 300) }, RING as c_int);
+        assert_eq!(
+            unsafe { sbx_rtty_rx_read(b.as_mut_ptr(), 300) },
+            RING as c_int
+        );
         assert_eq!(unsafe { sbx_rtty_rx_read(b.as_mut_ptr(), 300) }, 0);
     }
 

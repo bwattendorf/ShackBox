@@ -25,7 +25,11 @@ fn crc16(data: &[u8]) -> u16 {
     for &b in data {
         crc ^= b as u16;
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0x8408 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0x8408
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -148,16 +152,31 @@ pub fn request(sender: u8, to: u8, of: u8, from: u32, count: u8, out: &mut [u8])
 /// A message, read and checked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Msg {
-    Status { sender: u8, n: usize, nodes: [(u8, u32); MAX_NODES] },
-    Request { sender: u8, to: u8, of: u8, from: u32, count: u8 },
-    Entry { sender: u8, entry: Entry },
+    Status {
+        sender: u8,
+        n: usize,
+        nodes: [(u8, u32); MAX_NODES],
+    },
+    Request {
+        sender: u8,
+        to: u8,
+        of: u8,
+        from: u32,
+        count: u8,
+    },
+    Entry {
+        sender: u8,
+        entry: Entry,
+    },
 }
 
 impl Msg {
     /// The node that sent it.
     pub fn sender(&self) -> u8 {
         match *self {
-            Msg::Status { sender, .. } | Msg::Request { sender, .. } | Msg::Entry { sender, .. } => sender,
+            Msg::Status { sender, .. }
+            | Msg::Request { sender, .. }
+            | Msg::Entry { sender, .. } => sender,
         }
     }
 }
@@ -198,7 +217,13 @@ pub fn parse(b: &[u8]) -> Option<Msg> {
             }
             Msg::Status { sender, n, nodes }
         }
-        REQUEST => Msg::Request { sender, to: r.u8()?, of: r.u8()?, from: r.u32()?, count: r.u8()?.min(REQ_MAX) },
+        REQUEST => Msg::Request {
+            sender,
+            to: r.u8()?,
+            of: r.u8()?,
+            from: r.u32()?,
+            count: r.u8()?.min(REQ_MAX),
+        },
         ENTRY => {
             let node = r.u8()?;
             let seq = r.u32()?;
@@ -211,10 +236,16 @@ pub fn parse(b: &[u8]) -> Option<Msg> {
                     class: r.text()?,
                     section: r.text()?,
                 }),
-                1 => What::Void { node: r.u8()?, seq: r.u32()? },
+                1 => What::Void {
+                    node: r.u8()?,
+                    seq: r.u32()?,
+                },
                 _ => return None,
             };
-            Msg::Entry { sender, entry: Entry { node, seq, what } }
+            Msg::Entry {
+                sender,
+                entry: Entry { node, seq, what },
+            }
         }
         _ => return None,
     };
@@ -261,12 +292,20 @@ pub fn handle<const N: usize>(log: &mut Log<N>, b: &[u8], send: &mut dyn FnMut(&
                 }
             }
         }
-        Msg::Request { to, of, from, count, .. } => {
+        Msg::Request {
+            to,
+            of,
+            from,
+            count,
+            ..
+        } => {
             if to != me {
                 return;
             }
             for k in 0..count as u32 {
-                let Some(e) = log.get(of, from.saturating_add(k)).copied() else { break };
+                let Some(e) = log.get(of, from.saturating_add(k)).copied() else {
+                    break;
+                };
                 if let Some(len) = entry(me, &e, &mut out) {
                     if let Some(msg) = out.get(..len) {
                         send(msg);

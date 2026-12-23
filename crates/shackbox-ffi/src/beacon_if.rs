@@ -294,10 +294,7 @@ mod tests {
 
         // Null and too-small buffers are safe.
         assert_eq!(sbx_beacon_fixed_to_bytes(core::ptr::null_mut(), 9), -1);
-        assert_eq!(
-            sbx_beacon_fixed_to_bytes(buf.as_mut_ptr(), 3),
-            -1
-        );
+        assert_eq!(sbx_beacon_fixed_to_bytes(buf.as_mut_ptr(), 3), -1);
         sbx_beacon_fixed_from_bytes(core::ptr::null(), 0);
         assert_eq!(sbx_beacon_fixed_enabled(), 0);
 

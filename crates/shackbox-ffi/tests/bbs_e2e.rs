@@ -72,7 +72,10 @@ unsafe extern "C" fn set_read(ctx: *mut c_void, i: c_int) -> c_int {
 }
 
 fn cstr(a: &[core::ffi::c_char]) -> String {
-    a.iter().take_while(|&&c| c != 0).map(|&c| c as u8 as char).collect()
+    a.iter()
+        .take_while(|&&c| c != 0)
+        .map(|&c| c as u8 as char)
+        .collect()
 }
 
 #[test]
@@ -84,7 +87,10 @@ fn the_bbs_takes_mail_through_the_modem_and_keeps_its_rules() {
     assert_eq!(unsafe { sbx_bbs_enable(c"W1BAW".as_ptr()) }, 0);
 
     // Messages go to the C-side store.
-    let mut mem = Mem { msgs: Vec::new(), next: 1 };
+    let mut mem = Mem {
+        msgs: Vec::new(),
+        next: 1,
+    };
     let ops = SbxBbsStoreOps {
         ctx: &mut mem as *mut Mem as *mut c_void,
         count: Some(count),
@@ -99,7 +105,8 @@ fn the_bbs_takes_mail_through_the_modem_and_keeps_its_rules() {
 
     // 1. Frequency unknown: refused, whatever the band plan says.
     assert_eq!(sbx_bbs_allowed(), 0);
-    r.link.connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
+    r.link
+        .connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
     run(&mut r, 50);
     assert_eq!(r.link.state(), ax25link::State::Disconnected);
     assert_eq!(sbx_bbs_busy(), 0);
@@ -107,19 +114,23 @@ fn the_bbs_takes_mail_through_the_modem_and_keeps_its_rules() {
     // 2. HF is off by default; 2 m is on.
     sbx_bbs_set_frequency(14_100_000);
     assert_eq!(sbx_bbs_allowed(), 0);
-    r.link.connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
+    r.link
+        .connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
     run(&mut r, 50);
     assert_eq!(r.link.state(), ax25link::State::Disconnected);
     sbx_bbs_set_frequency(145_010_000);
     assert_eq!(sbx_bbs_allowed(), 1);
 
     // 3. A caller connects, leaves a message, lists, and says bye.
-    assert!(r.link.connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]));
+    assert!(r
+        .link
+        .connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]));
     let hello = run(&mut r, 60);
     assert_eq!(r.link.state(), ax25link::State::Connected);
     assert!(hello.contains("W1BAW-1 personal mailbox"), "{hello}");
     assert_eq!(sbx_bbs_busy(), 1);
-    r.link.send(b"S W1BAW Hi from the road\rtesting 1 2 3\r/EX\rB\r");
+    r.link
+        .send(b"S W1BAW Hi from the road\rtesting 1 2 3\r/EX\rB\r");
     let talk = run(&mut r, 400);
     assert!(talk.contains("Message 1 saved"), "{talk}");
     assert!(talk.contains("73 de W1BAW-1"), "{talk}");
@@ -135,15 +146,20 @@ fn the_bbs_takes_mail_through_the_modem_and_keeps_its_rules() {
     assert_eq!(cstr(&mem.msgs[0].body), "testing 1 2 3\r");
 
     // 4. The caller is not the owner and cannot read it back as "to W1BAW".
-    r.link.connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
+    r.link
+        .connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
     run(&mut r, 60);
     r.link.send(b"L\rR 1\rB\r");
     let t = run(&mut r, 400);
-    assert!(t.contains("N0CALL>W1BAW Hi from the road"), "they sent it, so they see it: {t}");
+    assert!(
+        t.contains("N0CALL>W1BAW Hi from the road"),
+        "they sent it, so they see it: {t}"
+    );
     run(&mut r, 100);
 
     // 5. Moving out of the band drops a caller in mid-session.
-    r.link.connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
+    r.link
+        .connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
     run(&mut r, 60);
     assert_eq!(r.link.state(), ax25link::State::Connected);
     sbx_bbs_set_frequency(7_100_000);
@@ -163,7 +179,14 @@ fn the_bbs_takes_mail_through_the_modem_and_keeps_its_rules() {
     // 6b. HF is a separate, deliberate step, and only the 97.221(b) segments.
     sbx_bbs_allow_clear();
     assert_eq!(sbx_bbs_allow_hf_automatic(), 0);
-    for (f, ok) in [(14_097_000, 1), (3_590_000, 1), (28_150_000, 1), (14_100_000, 0), (14_230_000, 0), (145_010_000, 0)] {
+    for (f, ok) in [
+        (14_097_000, 1),
+        (3_590_000, 1),
+        (28_150_000, 1),
+        (14_100_000, 0),
+        (14_230_000, 0),
+        (145_010_000, 0),
+    ] {
         sbx_bbs_set_frequency(f);
         assert_eq!(sbx_bbs_allowed(), ok, "{f}");
     }
@@ -181,11 +204,15 @@ fn the_bbs_takes_mail_through_the_modem_and_keeps_its_rules() {
         .iter()
         .filter(|(from, info)| from == "W1BAW" && info.starts_with(b"BBS W1BAW-1"))
         .count();
-    assert!(ids >= 3, "an ID after each of the three contacts, heard {ids}");
+    assert!(
+        ids >= 3,
+        "an ID after each of the three contacts, heard {ids}"
+    );
 
     // 8. Disabling closes the door.
     sbx_bbs_disable();
-    r.link.connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
+    r.link
+        .connect(aprs::ax25::Addr::parse("W1BAW-1").unwrap(), &[]);
     run(&mut r, 50);
     assert_eq!(r.link.state(), ax25link::State::Disconnected);
 }

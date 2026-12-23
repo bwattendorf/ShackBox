@@ -125,7 +125,12 @@ impl Fec {
             lost_next: false,
             win: 0,
             win_bad: 0,
-            stats: Stats { both: 0, one: 0, none: 0, syncs: 0 },
+            stats: Stats {
+                both: 0,
+                one: 0,
+                none: 0,
+                syncs: 0,
+            },
         }
     }
 
@@ -189,7 +194,10 @@ impl Fec {
                 // a is the group just ended: alpha means it was an RX slot.
                 self.start(inv, a == ALPHA);
                 self.dx = [(REP, 0.0); 4];
-                return Some(Out::Synced { reversed: inv, late: false });
+                return Some(Out::Synced {
+                    reversed: inv,
+                    late: false,
+                });
             }
         }
         if self.nbits as usize >= 7 * LATE_GROUPS {
@@ -204,7 +212,10 @@ impl Fec {
                         let at = (self.dx_at + 4 - j) % 4;
                         self.dx[at] = (self.group(g, inv), self.group_conf(g));
                     }
-                    return Some(Out::Synced { reversed: inv, late: true });
+                    return Some(Out::Synced {
+                        reversed: inv,
+                        late: true,
+                    });
                 }
             }
         }
@@ -257,7 +268,11 @@ impl Fec {
         if self.k < 7 {
             return None;
         }
-        let w = if self.invert { invert(self.word) } else { self.word };
+        let w = if self.invert {
+            invert(self.word)
+        } else {
+            self.word
+        };
         let conf = self.conf;
         self.k = 0;
         self.word = 0;

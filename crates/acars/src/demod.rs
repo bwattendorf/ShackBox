@@ -98,7 +98,6 @@ impl Demod {
         }
     }
 
-
     /// One sample in; at each bit, `Some(true)` for 2400 Hz, `Some(false)`
     /// for 1200 Hz.
     pub fn push(&mut self, x: i16) -> Option<bool> {
@@ -175,15 +174,26 @@ mod tests {
     use super::*;
 
     fn tone(f: f32, n: usize) -> impl Iterator<Item = i16> {
-        (0..n).map(move |k| (8000.0 * sinf(2.0 * core::f32::consts::PI * f * k as f32 / RATE as f32)) as i16)
+        (0..n).map(move |k| {
+            (8000.0 * sinf(2.0 * core::f32::consts::PI * f * k as f32 / RATE as f32)) as i16
+        })
     }
 
     #[test]
     fn steady_tones_give_steady_decisions_at_the_bit_rate() {
-        for (f, want) in [(2400.0, true), (1200.0, false), (2450.0, true), (1150.0, false)] {
+        for (f, want) in [
+            (2400.0, true),
+            (1200.0, false),
+            (2450.0, true),
+            (1150.0, false),
+        ] {
             let mut d = Demod::new();
             let v: Vec<bool> = tone(f, 12_000).filter_map(|x| d.push(x)).collect();
-            assert!((2390..=2410).contains(&v.len()), "{f}: {} decisions", v.len());
+            assert!(
+                (2390..=2410).contains(&v.len()),
+                "{f}: {} decisions",
+                v.len()
+            );
             assert!(v[100..].iter().all(|&b| b == want), "{f} Hz");
         }
     }

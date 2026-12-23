@@ -105,24 +105,48 @@ mod tests {
 
     #[test]
     fn call_takes_the_base_call_in_upper_case() {
-        assert_eq!(Call::new(b"k1abc").map(|c| c.as_str().to_string()), Some("K1ABC".into()));
-        assert_eq!(Call::new(b"K1ABC/P").map(|c| c.as_str().to_string()), Some("K1ABC".into()));
-        assert_eq!(Call::new(b"VE3/N0CALL").map(|c| c.as_str().to_string()), Some("N0CALL".into()));
-        for not_a_call in [&b"5NN"[..], b"599", b"CQ", b"TEST", b"", b"ABCDEFGHIJKLMNOP"] {
+        assert_eq!(
+            Call::new(b"k1abc").map(|c| c.as_str().to_string()),
+            Some("K1ABC".into())
+        );
+        assert_eq!(
+            Call::new(b"K1ABC/P").map(|c| c.as_str().to_string()),
+            Some("K1ABC".into())
+        );
+        assert_eq!(
+            Call::new(b"VE3/N0CALL").map(|c| c.as_str().to_string()),
+            Some("N0CALL".into())
+        );
+        for not_a_call in [
+            &b"5NN"[..],
+            b"599",
+            b"CQ",
+            b"TEST",
+            b"",
+            b"ABCDEFGHIJKLMNOP",
+        ] {
             assert_eq!(Call::new(not_a_call), None, "{:?}", not_a_call);
         }
     }
 
     #[test]
     fn rf_follows_the_offset_from_the_pitch() {
-        let t = Tuning { dial_hz: 7_025_000, pitch_hz: 600, reverse: false };
+        let t = Tuning {
+            dial_hz: 7_025_000,
+            pitch_hz: 600,
+            reverse: false,
+        };
         assert_eq!(t.rf_hz(600.0), 7_025_000);
         assert_eq!(t.rf_hz(850.4), 7_025_250);
         assert_eq!(t.rf_hz(349.6), 7_024_750);
         let r = Tuning { reverse: true, ..t };
         assert_eq!(r.rf_hz(850.0), 7_024_750);
         assert_eq!(t.rf_hz(f32::NAN), 7_025_000);
-        let low = Tuning { dial_hz: 10, pitch_hz: 600, reverse: false };
+        let low = Tuning {
+            dial_hz: 10,
+            pitch_hz: 600,
+            reverse: false,
+        };
         assert_eq!(low.rf_hz(0.0), 0);
     }
 }

@@ -388,7 +388,8 @@ pub fn build_request(out: &mut [u8], transmit: Timestamp) -> Option<usize> {
     let pkt = out.get_mut(..PACKET_LEN)?;
     pkt.iter_mut().for_each(|b| *b = 0);
     *pkt.get_mut(0)? = REQUEST_FIRST_BYTE;
-    pkt.get_mut(40..48)?.copy_from_slice(&transmit.0.to_be_bytes());
+    pkt.get_mut(40..48)?
+        .copy_from_slice(&transmit.0.to_be_bytes());
     Some(PACKET_LEN)
 }
 
@@ -403,12 +404,20 @@ pub fn request(transmit: Timestamp) -> [u8; PACKET_LEN] {
 }
 
 fn be32(b: &[u8], off: usize) -> Result<u32, Error> {
-    let s: [u8; 4] = b.get(off..off + 4).ok_or(Error::Short)?.try_into().map_err(|_| Error::Short)?;
+    let s: [u8; 4] = b
+        .get(off..off + 4)
+        .ok_or(Error::Short)?
+        .try_into()
+        .map_err(|_| Error::Short)?;
     Ok(u32::from_be_bytes(s))
 }
 
 fn be64(b: &[u8], off: usize) -> Result<u64, Error> {
-    let s: [u8; 8] = b.get(off..off + 8).ok_or(Error::Short)?.try_into().map_err(|_| Error::Short)?;
+    let s: [u8; 8] = b
+        .get(off..off + 8)
+        .ok_or(Error::Short)?
+        .try_into()
+        .map_err(|_| Error::Short)?;
     Ok(u64::from_be_bytes(s))
 }
 
@@ -424,7 +433,11 @@ pub fn parse(buf: &[u8]) -> Result<Reply, Error> {
     let precision = *buf.get(3).ok_or(Error::Short)? as i8;
     let root_delay = Short(be32(buf, 4)?);
     let root_dispersion = Short(be32(buf, 8)?);
-    let ref_id: [u8; 4] = buf.get(12..16).ok_or(Error::Short)?.try_into().map_err(|_| Error::Short)?;
+    let ref_id: [u8; 4] = buf
+        .get(12..16)
+        .ok_or(Error::Short)?
+        .try_into()
+        .map_err(|_| Error::Short)?;
     Ok(Reply {
         leap: Leap::from_bits(b0 >> 6),
         version: (b0 >> 3) & 0b111,

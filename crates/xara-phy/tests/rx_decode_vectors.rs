@@ -23,11 +23,16 @@ use xara_phy::hf::rx::ctrl::rx_entries;
 use xara_phy::hf::rx::receiver::{Event, Receiver};
 use xara_phy::hf::tx::Modulator;
 
-const VECTORS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/vectors/hf_rx_decodes.txt");
+const VECTORS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/vectors/hf_rx_decodes.txt"
+);
 
 /// Noise (standard deviation, signal RMS 0.12 at 48 kHz) from clean to
 /// past where every level fails.
-const SIGMAS: [f64; 14] = [0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.3, 1.7, 2.2, 2.8, 3.5, 4.5];
+const SIGMAS: [f64; 14] = [
+    0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.3, 1.7, 2.2, 2.8, 3.5, 4.5,
+];
 
 fn normalise(x: &[f64]) -> Vec<f64> {
     let rms = (x.iter().map(|v| v * v).sum::<f64>() / x.len() as f64).sqrt();
@@ -35,7 +40,9 @@ fn normalise(x: &[f64]) -> Vec<f64> {
 }
 
 fn fnv(b: &[u8]) -> u64 {
-    b.iter().fold(0xcbf2_9ce4_8422_2325, |h, &v| (h ^ u64::from(v)).wrapping_mul(0x0100_0000_01b3))
+    b.iter().fold(0xcbf2_9ce4_8422_2325, |h, &v| {
+        (h ^ u64::from(v)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 /// What a case decoded, and when (timings reported, not asserted).
@@ -45,7 +52,14 @@ fn describe(ev: &[Event]) -> (String, String) {
         match e {
             Event::Frame(f) => {
                 let d = &f.frame;
-                key += &format!(" F{}.{}:{}:{}:{:016x}", d.record, d.index, u8::from(d.ok), d.bytes.len(), fnv(&d.bytes));
+                key += &format!(
+                    " F{}.{}:{}:{}:{:016x}",
+                    d.record,
+                    d.index,
+                    u8::from(d.ok),
+                    d.bytes.len(),
+                    fnv(&d.bytes)
+                );
                 when += &format!(" {}", d.t);
             }
             Event::Ctrl(c) => {
@@ -69,7 +83,12 @@ fn cases() -> Vec<(String, String, String)> {
     let grids = leadin_grids();
     for bw in Bandwidth::ALL {
         let m = Modulator::new(bw);
-        let mut cb = Codebook::new(call_hash(b"N1CALL"), [call_hash(b"N2CALL"), 0, 0, 0, 0], Role::Caller, bw);
+        let mut cb = Codebook::new(
+            call_hash(b"N1CALL"),
+            [call_hash(b"N2CALL"), 0, 0, 0, 0],
+            Role::Caller,
+            bw,
+        );
         cb.set_connect_codes(call_hash(b"N2CALL"), Role::Caller);
         let entries = rx_entries(&cb, 0);
         // The free levels (sessions are capped at record 4).
@@ -101,7 +120,11 @@ fn cases() -> Vec<(String, String, String)> {
                 let x: Vec<f64> = x.iter().map(|v| v + sigma * rng.gauss()).collect();
                 let mut rx = Receiver::new(bw, &[], 1, Some(&entries));
                 let (key, when) = describe(&run(&mut rx, &x));
-                out.push((format!("{bw:?} ctrl {} {code} {sigma}", fmt.index()), key, when));
+                out.push((
+                    format!("{bw:?} ctrl {} {code} {sigma}", fmt.index()),
+                    key,
+                    when,
+                ));
             }
         }
     }
@@ -126,7 +149,10 @@ fn as_station_sees(key: &str) -> String {
 fn hf_receiver_decodes_what_xaras_decoded() {
     let got = cases();
     if std::env::var_os("XARA_WRITE_VECTORS").is_some() {
-        let text: String = got.iter().map(|(c, k, w)| format!("{c} |{k} |{w}\n")).collect();
+        let text: String = got
+            .iter()
+            .map(|(c, k, w)| format!("{c} |{k} |{w}\n"))
+            .collect();
         std::fs::write(VECTORS, text).unwrap();
         return;
     }
@@ -135,7 +161,11 @@ fn hf_receiver_decodes_what_xaras_decoded() {
         .lines()
         .map(|l| {
             let mut p = l.splitn(3, " |");
-            (p.next().unwrap(), p.next().unwrap_or(""), p.next().unwrap_or(""))
+            (
+                p.next().unwrap(),
+                p.next().unwrap_or(""),
+                p.next().unwrap_or(""),
+            )
         })
         .collect();
     assert_eq!(got.len(), want.len(), "number of cases");
@@ -159,5 +189,10 @@ fn hf_receiver_decodes_what_xaras_decoded() {
     );
     assert!(differ.is_empty(), "{}", differ.join("\n"));
     // The sweep must reach both sides of every threshold.
-    assert!(decoded > got.len() / 2 && want.iter().any(|w| !w.1.contains(":1:") && w.0.contains("data")));
+    assert!(
+        decoded > got.len() / 2
+            && want
+                .iter()
+                .any(|w| !w.1.contains(":1:") && w.0.contains("data"))
+    );
 }

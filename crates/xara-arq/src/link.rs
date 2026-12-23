@@ -1,6 +1,6 @@
-use crate::prelude::*;
 use crate::b2f::B2fSnoop;
 use crate::compression::{Compression, FilesReader, FilesStager, chunk_queue};
+use crate::prelude::*;
 use crate::textcomp::decompress;
 use crate::time::Time;
 use alloc::collections::VecDeque;
@@ -37,7 +37,15 @@ fn fired(t: &mut Option<Time>, now: Time) -> bool {
 
 impl Link {
     pub(crate) fn next_deadline(&self) -> Option<Time> {
-        [self.deadline, self.watchdog, self.idle_timer, self.files.deadline()].into_iter().flatten().min()
+        [
+            self.deadline,
+            self.watchdog,
+            self.idle_timer,
+            self.files.deadline(),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     pub(crate) fn watchdog_fired(&mut self, now: Time) -> bool {
@@ -59,7 +67,13 @@ impl Link {
         self.comp == Compression::Text
     }
 
-    pub(crate) fn queue(&mut self, now: Time, connected: bool, data: &[u8], buf: &mut VecDeque<u8>) {
+    pub(crate) fn queue(
+        &mut self,
+        now: Time,
+        connected: bool,
+        data: &[u8],
+        buf: &mut VecDeque<u8>,
+    ) {
         self.b2f.observe(data);
         if connected && self.comp == Compression::Files {
             self.files.push(now, data, buf);
@@ -75,7 +89,11 @@ impl Link {
     }
 
     pub(crate) fn inflate(&self, second: bool, compressed: bool, data: Vec<u8>) -> Option<Vec<u8>> {
-        if self.text() && !second && compressed { decompress(&data).map(|d| d.0) } else { Some(data) }
+        if self.text() && !second && compressed {
+            decompress(&data).map(|d| d.0)
+        } else {
+            Some(data)
+        }
     }
 
     pub(crate) fn turn_quit(&mut self, buf: &mut VecDeque<u8>) {

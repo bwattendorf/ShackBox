@@ -124,22 +124,40 @@ pub fn parse_call(body: &[u8]) -> Result<CallRecord, Fail> {
     let root = element(body, "QRZDatabase").ok_or(Fail::Malformed)?;
     let Some(c) = element(root, "Callsign") else {
         let s = parse_session(body)?;
-        return Err(classify(s.error.as_str()).or(s.fail()).unwrap_or(Fail::Malformed));
+        return Err(classify(s.error.as_str())
+            .or(s.fail())
+            .unwrap_or(Fail::Malformed));
     };
-    let call = field::<16>(c, "call").and_then(|t| call_sign(t.as_str())).ok_or(Fail::Malformed)?;
-    let mut r = CallRecord { call, ..CallRecord::default() };
+    let call = field::<16>(c, "call")
+        .and_then(|t| call_sign(t.as_str()))
+        .ok_or(Fail::Malformed)?;
+    let mut r = CallRecord {
+        call,
+        ..CallRecord::default()
+    };
     r.name = name(c);
     r.qth = field(c, "addr2").unwrap_or_default();
     r.state = field(c, "state").unwrap_or_default();
-    r.country = field(c, "land").filter(|t: &Text<32>| !t.is_empty()).or_else(|| field(c, "country")).unwrap_or_default();
-    r.grid = field::<16>(c, "grid").and_then(|g| grid(g.as_str())).unwrap_or_default();
+    r.country = field(c, "land")
+        .filter(|t: &Text<32>| !t.is_empty())
+        .or_else(|| field(c, "country"))
+        .unwrap_or_default();
+    r.grid = field::<16>(c, "grid")
+        .and_then(|g| grid(g.as_str()))
+        .unwrap_or_default();
     r.pos = match (element(c, "lat"), element(c, "lon")) {
         (Some(a), Some(b)) => position(a.trim_ascii(), b.trim_ascii()),
         _ => None,
     };
-    r.dxcc = element(c, "dxcc").and_then(|t| small_number(t.trim_ascii())).unwrap_or(0);
-    r.cq = element(c, "cqzone").and_then(|t| small_number(t.trim_ascii())).unwrap_or(0);
-    r.itu = element(c, "ituzone").and_then(|t| small_number(t.trim_ascii())).unwrap_or(0);
+    r.dxcc = element(c, "dxcc")
+        .and_then(|t| small_number(t.trim_ascii()))
+        .unwrap_or(0);
+    r.cq = element(c, "cqzone")
+        .and_then(|t| small_number(t.trim_ascii()))
+        .unwrap_or(0);
+    r.itu = element(c, "ituzone")
+        .and_then(|t| small_number(t.trim_ascii()))
+        .unwrap_or(0);
     Ok(r)
 }
 
@@ -193,13 +211,25 @@ mod tests {
         let l = Login::new("N0CALL", "pa;ss&w=rd").expect("login");
         let mut b = [0u8; 128];
         let r = login_path(&l, &mut b);
-        assert_eq!(path_of(r, &b), "/xml/current/?username=N0CALL;password=pa%3Bss%26w%3Drd;agent=ShackBox");
+        assert_eq!(
+            path_of(r, &b),
+            "/xml/current/?username=N0CALL;password=pa%3Bss%26w%3Drd;agent=ShackBox"
+        );
         let k = SessionKey::parse("0a1b2c").expect("key");
         let r = call_path(&k, "k1abc", &mut b);
         assert_eq!(path_of(r, &b), "/xml/current/?s=0a1b2c;callsign=K1ABC");
-        assert_eq!(call_path(&k, "K1ABC;x=1", &mut b), Err(BuildError::BadArgument));
-        assert_eq!(call_path(&SessionKey::new(), "K1ABC", &mut b), Err(BuildError::BadArgument));
-        assert_eq!(login_path(&Login::default(), &mut b), Err(BuildError::BadArgument));
+        assert_eq!(
+            call_path(&k, "K1ABC;x=1", &mut b),
+            Err(BuildError::BadArgument)
+        );
+        assert_eq!(
+            call_path(&SessionKey::new(), "K1ABC", &mut b),
+            Err(BuildError::BadArgument)
+        );
+        assert_eq!(
+            login_path(&Login::default(), &mut b),
+            Err(BuildError::BadArgument)
+        );
         let mut small = [0u8; 20];
         assert_eq!(login_path(&l, &mut small), Err(BuildError::TooLong));
     }
@@ -217,7 +247,10 @@ mod tests {
         assert!(!s.key.is_set());
         assert_eq!(s.error.as_str(), "Username/password incorrect");
         assert_eq!(s.fail(), Some(Fail::BadLogin));
-        assert_eq!(parse_session(b"<html>nope</html>").err(), Some(Fail::Malformed));
+        assert_eq!(
+            parse_session(b"<html>nope</html>").err(),
+            Some(Fail::Malformed)
+        );
     }
 
     #[test]
@@ -229,11 +262,18 @@ mod tests {
         assert_eq!(r.state.as_str(), "CT");
         assert_eq!(r.country.as_str(), "United States");
         assert_eq!(r.grid.as_str(), "FN31ml");
-        assert_eq!(r.pos.map(|p| (p.lat_e6, p.lon_e6)), Some((41_500_000, -72_500_000)));
+        assert_eq!(
+            r.pos.map(|p| (p.lat_e6, p.lon_e6)),
+            Some((41_500_000, -72_500_000))
+        );
         assert_eq!((r.dxcc, r.cq, r.itu), (291, 5, 8));
         // the record type has no place for street, e-mail or birth year
         let dbg = std::format!("{r:?}");
-        assert!(!dbg.contains("Made Up Lane") && !dbg.contains("example.invalid") && !dbg.contains("1950"));
+        assert!(
+            !dbg.contains("Made Up Lane")
+                && !dbg.contains("example.invalid")
+                && !dbg.contains("1950")
+        );
     }
 
     #[test]
@@ -243,7 +283,10 @@ mod tests {
         assert_eq!(parse_call(b).expect("rec").name.as_str(), "Pat Example");
         let b = b"<QRZDatabase><Callsign><call>K1ABC</call><name_fmt>PAT &quot;P&quot; EXAMPLE</name_fmt>\
 <name>Example</name></Callsign></QRZDatabase>";
-        assert_eq!(parse_call(b).expect("rec").name.as_str(), "PAT \"P\" EXAMPLE");
+        assert_eq!(
+            parse_call(b).expect("rec").name.as_str(),
+            "PAT \"P\" EXAMPLE"
+        );
     }
 
     #[test]
@@ -252,11 +295,13 @@ mod tests {
         assert_eq!(parse_call(nf), Err(Fail::NotFound));
         let to = b"<QRZDatabase><Session><Error>Session Timeout</Error></Session></QRZDatabase>";
         assert_eq!(parse_call(to), Err(Fail::SessionExpired));
-        let inv = b"<QRZDatabase><Session><Error>Invalid session key</Error></Session></QRZDatabase>";
+        let inv =
+            b"<QRZDatabase><Session><Error>Invalid session key</Error></Session></QRZDatabase>";
         assert_eq!(parse_call(inv), Err(Fail::SessionExpired));
         let nokey = b"<QRZDatabase><Session><GMTime>x</GMTime></Session></QRZDatabase>";
         assert_eq!(parse_call(nokey), Err(Fail::SessionExpired));
-        let other = b"<QRZDatabase><Session><Error>Connection refused</Error></Session></QRZDatabase>";
+        let other =
+            b"<QRZDatabase><Session><Error>Connection refused</Error></Session></QRZDatabase>";
         assert_eq!(parse_call(other), Err(Fail::Service));
         let badcall = b"<QRZDatabase><Callsign><call>not a call</call></Callsign></QRZDatabase>";
         assert_eq!(parse_call(badcall), Err(Fail::Malformed));

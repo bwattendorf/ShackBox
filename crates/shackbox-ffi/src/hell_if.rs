@@ -33,8 +33,16 @@ struct GlobalTx(UnsafeCell<Tx>);
 unsafe impl Sync for GlobalRx {}
 unsafe impl Sync for GlobalTx {}
 
-static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx { dec: None, ring: [[0; ROWS]; RING], head: 0, len: 0, lost: 0 }));
-static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx { m: Modulator::new() }));
+static RX: GlobalRx = GlobalRx(UnsafeCell::new(Rx {
+    dec: None,
+    ring: [[0; ROWS]; RING],
+    head: 0,
+    len: 0,
+    lost: 0,
+}));
+static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx {
+    m: Modulator::new(),
+}));
 
 fn rx() -> &'static mut Rx {
     // SAFETY: single task, no re-entry.
@@ -57,12 +65,21 @@ pub extern "C" fn sbx_hell_rx_init(rate_hz: c_int, tone_hz: c_int) -> c_int {
 /// at 14 pixels a second). Returns 0, or -1.
 #[no_mangle]
 pub extern "C" fn sbx_hell_rx_init_speed(rate_hz: c_int, tone_hz: c_int, speed: c_int) -> c_int {
-    let Some(speed) = Speed::from_code(speed) else { return -1 };
-    if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000) || !(300..=3000).contains(&tone_hz) || tone_hz > rate_hz / 2 - 300 {
+    let Some(speed) = Speed::from_code(speed) else {
+        return -1;
+    };
+    if !matches!(rate_hz, 8000 | 12_000 | 24_000 | 48_000)
+        || !(300..=3000).contains(&tone_hz)
+        || tone_hz > rate_hz / 2 - 300
+    {
         return -1;
     }
     let s = rx();
-    s.dec = Some(Decoder::with_pixel_rate(rate_hz as u32, tone_hz as f32, speed.pixel_rate()));
+    s.dec = Some(Decoder::with_pixel_rate(
+        rate_hz as u32,
+        tone_hz as f32,
+        speed.pixel_rate(),
+    ));
     s.head = 0;
     s.len = 0;
     s.lost = 0;
@@ -246,11 +263,24 @@ mod tests {
         }
         // Every lit pixel of A and B in the font, less whatever the first
         // column held (it can be lost while the squelch opens).
-        let lit = |c: u8| hell::font::glyph(c).unwrap().iter().map(|r| r.count_ones()).sum::<u32>();
+        let lit = |c: u8| {
+            hell::font::glyph(c)
+                .unwrap()
+                .iter()
+                .map(|r| r.count_ones())
+                .sum::<u32>()
+        };
         let want = lit(b'A') + lit(b'B');
-        let first_column = hell::font::glyph(b'A').unwrap().iter().filter(|&&r| r & 0b10000 != 0).count() as u32;
+        let first_column = hell::font::glyph(b'A')
+            .unwrap()
+            .iter()
+            .filter(|&&r| r & 0b10000 != 0)
+            .count() as u32;
         assert!(cols >= 13, "{cols} columns");
-        assert!(got <= want && got >= want - first_column, "{got} lit pixels, font has {want}");
+        assert!(
+            got <= want && got >= want - first_column,
+            "{got} lit pixels, font has {want}"
+        );
         assert_eq!(sbx_hell_rx_lost(), 0);
         assert_eq!(sbx_hell_tx_queued(), 0);
     }

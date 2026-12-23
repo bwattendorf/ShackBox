@@ -50,7 +50,10 @@ fn clean_dibits_recovered_exactly() {
     let n = sent.len() - 24;
     let end = (24 + n).min(got.len());
     let (off, errs) = best_align(&sent[24..], &got[24..end]);
-    assert_eq!(errs, 0, "clean recovery had {errs} dibit errors (off {off})");
+    assert_eq!(
+        errs, 0,
+        "clean recovery had {errs} dibit errors (off {off})"
+    );
 }
 
 #[test]
@@ -66,7 +69,10 @@ fn noisy_dibits_mostly_recovered() {
     let n = sent.len() - 24;
     let (_, errs) = best_align(&sent[24..], &got[24..(24 + n).min(got.len())]);
     let rate = errs as f32 / n as f32;
-    assert!(rate < 0.02, "dibit error rate {rate} too high under mild noise");
+    assert!(
+        rate < 0.02,
+        "dibit error rate {rate} too high under mild noise"
+    );
 }
 
 #[test]

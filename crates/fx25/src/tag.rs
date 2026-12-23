@@ -161,7 +161,10 @@ mod tests {
                 min = min.min((a.value ^ b.value).count_ones());
             }
         }
-        assert!(min > 2 * crate::rx::DEFAULT_TAG_ERRORS, "min distance {min}");
+        assert!(
+            min > 2 * crate::rx::DEFAULT_TAG_ERRORS,
+            "min distance {min}"
+        );
     }
 
     #[test]

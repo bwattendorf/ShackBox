@@ -48,7 +48,10 @@ fn uint(v: c_int) -> Option<u32> {
 /// frequency of the signal (100 .. rate/2 - 200). 0, or -1 (refused).
 #[no_mangle]
 pub extern "C" fn sbx_psk_rx_init(mode: c_int, rate_hz: c_int, centre_hz: c_int) -> c_int {
-    let (Some(m), Some(r), Some(c)) = (Mode::from_code(mode), uint(rate_hz), uint(centre_hz)) else { return -1 };
+    let (Some(m), Some(r), Some(c)) = (Mode::from_code(mode), uint(rate_hz), uint(centre_hz))
+    else {
+        return -1;
+    };
     match Receiver::new(m, r, c) {
         Some(rx) => {
             st().rx = Some(rx);
@@ -114,7 +117,9 @@ pub extern "C" fn sbx_psk_rx_open() -> c_int {
 /// Signal quality 0 (noise) .. 100 (clean).
 #[no_mangle]
 pub extern "C" fn sbx_psk_rx_quality() -> c_int {
-    st().rx.as_ref().map_or(0, |r| (r.quality() * 100.0 + 0.5).clamp(0.0, 100.0) as c_int)
+    st().rx.as_ref().map_or(0, |r| {
+        (r.quality() * 100.0 + 0.5).clamp(0.0, 100.0) as c_int
+    })
 }
 
 /// The AFC's correction in tenths of a Hz (positive: the signal is above
@@ -138,7 +143,13 @@ pub unsafe extern "C" fn sbx_psk_rx_counts(out: *mut SbxPskCounts) {
     }
     let c = st().rx.as_ref().map_or_else(SbxPskCounts::default, |r| {
         let s = r.stats();
-        SbxPskCounts { symbols: s.symbols, chars: s.chars, bad_codes: s.bad_codes, slips: s.slips, lost: s.lost }
+        SbxPskCounts {
+            symbols: s.symbols,
+            chars: s.chars,
+            bad_codes: s.bad_codes,
+            slips: s.slips,
+            lost: s.lost,
+        }
     });
     unsafe { *out = c };
 }
@@ -147,8 +158,15 @@ pub unsafe extern "C" fn sbx_psk_rx_counts(out: *mut SbxPskCounts) {
 /// output `rate_hz`, carrier at `freq_hz` in the audio, peak `level`
 /// 0..32767. 0, or -1 (refused).
 #[no_mangle]
-pub extern "C" fn sbx_psk_tx_config(mode: c_int, rate_hz: c_int, freq_hz: c_int, level: c_int) -> c_int {
-    let (Some(m), Some(r), Some(f)) = (Mode::from_code(mode), uint(rate_hz), uint(freq_hz)) else { return -1 };
+pub extern "C" fn sbx_psk_tx_config(
+    mode: c_int,
+    rate_hz: c_int,
+    freq_hz: c_int,
+    level: c_int,
+) -> c_int {
+    let (Some(m), Some(r), Some(f)) = (Mode::from_code(mode), uint(rate_hz), uint(freq_hz)) else {
+        return -1;
+    };
     match Modulator::new(m, r, f, level.clamp(0, 32767) as i16) {
         Some(t) => {
             st().tx = Some(t);
@@ -272,7 +290,11 @@ mod tests {
             assert_eq!(sbx_psk_tx_active(), 0);
             assert_eq!(sbx_psk_rx_init(mode, 12_000, 1000), 0);
             assert_eq!(rx_all(&a), "CQ DE W1BAW\nK", "mode {mode}");
-            assert!((sbx_psk_rx_afc_dhz() - 300).abs() < 20, "afc {}", sbx_psk_rx_afc_dhz());
+            assert!(
+                (sbx_psk_rx_afc_dhz() - 300).abs() < 20,
+                "afc {}",
+                sbx_psk_rx_afc_dhz()
+            );
             let mut c = SbxPskCounts::default();
             unsafe { sbx_psk_rx_counts(&mut c) };
             assert_eq!((c.chars, c.bad_codes, c.lost), (14, 0, 0)); // CR counted, not printed
@@ -303,7 +325,11 @@ mod tests {
         assert_eq!(sbx_psk_tx_config(1, 8000, 1000, 100), 0);
         assert_eq!(unsafe { sbx_psk_tx_send(core::ptr::null()) }, 0);
         let mut b = [0i16; 10];
-        assert_eq!(unsafe { sbx_psk_tx_audio(b.as_mut_ptr(), 10) }, 0, "not started");
+        assert_eq!(
+            unsafe { sbx_psk_tx_audio(b.as_mut_ptr(), 10) },
+            0,
+            "not started"
+        );
         sbx_psk_tx_start();
         sbx_psk_tx_stop();
         assert_eq!(sbx_psk_tx_active(), 0);

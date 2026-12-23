@@ -31,9 +31,19 @@ fn syncs_and_channel_codes_use_only_outer_symbols_and_are_distinct() {
             dmin = dmin.min((a ^ b).count_ones());
         }
     }
-    let near_fs2 = CHANNEL_CODES.iter().map(|&a| (a ^ FS2).count_ones()).min().unwrap();
-    let near_fs3 = CHANNEL_CODES.iter().map(|&a| (a ^ FS3).count_ones()).min().unwrap();
-    println!("channel codes: minimum distance {dmin} bits; nearest to FS2 {near_fs2}, to FS3 {near_fs3}");
+    let near_fs2 = CHANNEL_CODES
+        .iter()
+        .map(|&a| (a ^ FS2).count_ones())
+        .min()
+        .unwrap();
+    let near_fs3 = CHANNEL_CODES
+        .iter()
+        .map(|&a| (a ^ FS3).count_ones())
+        .min()
+        .unwrap();
+    println!(
+        "channel codes: minimum distance {dmin} bits; nearest to FS2 {near_fs2}, to FS3 {near_fs3}"
+    );
     assert!(near_fs2 >= 1 && near_fs3 >= 1);
     assert!(dmin >= 2);
     // FS4 is the symbol-wise complement of FS1 (TS 102 658 6.1.4 note).
@@ -45,7 +55,15 @@ fn syncs_and_channel_codes_use_only_outer_symbols_and_are_distinct() {
 
 #[test]
 fn symbol_mapping() {
-    assert_eq!([dibit_to_symbol(0b01), dibit_to_symbol(0b00), dibit_to_symbol(0b10), dibit_to_symbol(0b11)], [3, 1, -1, -3]);
+    assert_eq!(
+        [
+            dibit_to_symbol(0b01),
+            dibit_to_symbol(0b00),
+            dibit_to_symbol(0b10),
+            dibit_to_symbol(0b11)
+        ],
+        [3, 1, -1, -3]
+    );
     for d in 0..4 {
         assert_eq!(symbol_to_dibit(dibit_to_symbol(d)), d);
     }
@@ -58,13 +76,17 @@ fn symbol_mapping() {
 /// Table 7.2 of TS 102 658, typed row by row (C3..C0 of each data bit).
 #[test]
 fn hamming_matches_the_generator_matrix() {
-    let rows = [0b1110, 0b0111, 0b1010, 0b0101, 0b1011, 0b1100, 0b0110, 0b0011];
+    let rows = [
+        0b1110, 0b0111, 0b1010, 0b0101, 0b1011, 0b1100, 0b0110, 0b0011,
+    ];
     for (i, &p) in rows.iter().enumerate() {
         assert_eq!(hamming_parity(0x80 >> i), p, "row {}", i + 1);
     }
     // Linear: the parity of any byte is the XOR of its rows.
     for d in 0..=255u8 {
-        let x = (0..8).filter(|i| d & (0x80 >> i) != 0).fold(0, |a, i| a ^ rows[i]);
+        let x = (0..8)
+            .filter(|i| d & (0x80 >> i) != 0)
+            .fold(0, |a, i| a ^ rows[i]);
         assert_eq!(hamming_parity(d), x);
     }
 }
@@ -75,7 +97,11 @@ fn hamming_corrects_every_single_error() {
         let w = hamming_encode(d);
         assert_eq!(hamming_decode(w), Some((d, false)));
         for b in 0..12 {
-            assert_eq!(hamming_decode(w ^ (1 << b)), Some((d, true)), "byte {d} bit {b}");
+            assert_eq!(
+                hamming_decode(w ^ (1 << b)),
+                Some((d, true)),
+                "byte {d} bit {b}"
+            );
         }
     }
 }
@@ -143,7 +169,10 @@ fn field_codings_round_trip_and_correct() {
             *x ^= 1;
         }
         let d = cch_decode(&c);
-        assert!(d.crc_ok && d.bits == i && d.corrected == 6 && d.uncorrectable == 0, "burst at {at}");
+        assert!(
+            d.crc_ok && d.bits == i && d.corrected == 6 && d.uncorrectable == 0,
+            "burst at {at}"
+        );
 
         let i: [u8; 72] = rand_bits(&mut r);
         let mut c = mi_encode(&i);
@@ -153,7 +182,10 @@ fn field_codings_round_trip_and_correct() {
             *x ^= 1;
         }
         let d = mi_decode(&c);
-        assert!(d.crc_ok && d.bits == i && d.corrected == 10, "burst at {at}");
+        assert!(
+            d.crc_ok && d.bits == i && d.corrected == 10,
+            "burst at {at}"
+        );
 
         let i: [u8; 17] = rand_bits(&mut r);
         let mut c = end_encode(&i);
@@ -208,14 +240,26 @@ fn channel_code_from_frequency() {
     assert_eq!(channel_code_for(146_001_000, false), None);
     assert_eq!(channel_code_for(146_000_000, true), None);
     // Every 6.25 kHz centre gives a code 0..63, each 64 in a row once.
-    let codes: Vec<u8> = (0..64).map(|k| channel_code_for(446_003_125 + 6_250 * k, true).unwrap()).collect();
+    let codes: Vec<u8> = (0..64)
+        .map(|k| channel_code_for(446_003_125 + 6_250 * k, true).unwrap())
+        .collect();
     assert_eq!(codes, (0..64).collect::<Vec<u8>>());
 }
 
 // ---- receiver ----
 
 fn hdr(called: u32, calling: u32, mode: u8) -> Header {
-    Header { mt: 0, called, calling, mode, version: 0, format: 1, mi_type: 0, mi_det: 0, ..Default::default() }
+    Header {
+        mt: 0,
+        called,
+        calling,
+        mode,
+        version: 0,
+        format: 1,
+        mi_type: 0,
+        mi_det: 0,
+        ..Default::default()
+    }
 }
 
 type FrameSeen = (u8, Cch, bool, Option<u8>, [[u8; 9]; 4]);
@@ -231,13 +275,31 @@ struct Heard {
 fn run(x: &[i16], invert: bool, chunk: usize) -> Heard {
     let mut rx = Receiver::new();
     rx.set_invert(invert);
-    let mut h = Heard { headers: vec![], frames: vec![], ids: vec![], ends: vec![], lost: 0 };
+    let mut h = Heard {
+        headers: vec![],
+        frames: vec![],
+        ids: vec![],
+        ends: vec![],
+        lost: 0,
+    };
     for c in x.chunks(chunk) {
         rx.push(c);
         while let Some(e) = rx.pop() {
             match e {
-                Event::Header { kind, header, crc_ok, cc, .. } => h.headers.push((header, crc_ok, cc, kind)),
-                Event::Frame { frame, cch, cch_ok, cc, tch } => h.frames.push((frame, cch, cch_ok, cc, tch)),
+                Event::Header {
+                    kind,
+                    header,
+                    crc_ok,
+                    cc,
+                    ..
+                } => h.headers.push((header, crc_ok, cc, kind)),
+                Event::Frame {
+                    frame,
+                    cch,
+                    cch_ok,
+                    cc,
+                    tch,
+                } => h.frames.push((frame, cch, cch_ok, cc, tch)),
                 Event::Ids { called, calling } => h.ids.push((called, calling)),
                 Event::End { end, crc_ok } => h.ends.push((end, crc_ok)),
                 Event::Lost => h.lost += 1,
@@ -252,8 +314,15 @@ fn test_call(seed: u64, nsf: usize, cc: u8) -> (Header, Vec<Super>, End, Vec<u8>
     let mut r = Lcg(seed);
     let h = hdr(0x00_1234 + seed as u32, 0x0A_BCDE, 0);
     // Slow data numbers the superframes, so each CCH is different.
-    let sfs: Vec<Super> = (0..nsf).map(|i| superframe(h.called, h.calling, 1, i as u32, &mut r)).collect();
-    let e = End { end_type: 0, arq: 0, tx_wait: 0, status: 0 };
+    let sfs: Vec<Super> = (0..nsf)
+        .map(|i| superframe(h.called, h.calling, 1, i as u32, &mut r))
+        .collect();
+    let e = End {
+        end_type: 0,
+        arq: 0,
+        tx_wait: 0,
+        status: 0,
+    };
     let bits = call(&h, cc, &sfs, &e);
     (h, sfs, e, bits)
 }
@@ -263,7 +332,10 @@ fn check_clean(heard: &Heard, h: &Header, sfs: &[Super], cc: u8) {
     let (gh, ok, gcc, kind) = heard.headers[0];
     assert!(ok);
     assert_eq!(kind, HeaderKind::Message);
-    assert_eq!((gh.called, gh.calling, gh.mode, gh.mt), (h.called, h.calling, h.mode, 0));
+    assert_eq!(
+        (gh.called, gh.calling, gh.mode, gh.mt),
+        (h.called, h.calling, h.mode, 0)
+    );
     assert_eq!(gcc, Some(cc));
     assert_eq!(heard.frames.len(), sfs.len() * 4, "frames");
     for (k, f) in heard.frames.iter().enumerate() {
@@ -296,8 +368,24 @@ fn clean_call_decodes_exactly() {
 #[test]
 fn carrier_offset_gain_and_clock_error() {
     let (h, sfs, _, bits) = test_call(7, 6, 5);
-    for (off, gain, clock) in [(-600.0, 1.0, 0.0), (450.0, 1.0, 0.0), (0.0, 0.6, 0.0), (0.0, 1.4, 0.0), (0.0, 1.0, 200e-6), (0.0, 1.0, -200e-6), (300.0, 0.8, 100e-6)] {
-        let x = modulate(&bits, &Channel { offset_hz: off, gain, clock, ..Default::default() });
+    for (off, gain, clock) in [
+        (-600.0, 1.0, 0.0),
+        (450.0, 1.0, 0.0),
+        (0.0, 0.6, 0.0),
+        (0.0, 1.4, 0.0),
+        (0.0, 1.0, 200e-6),
+        (0.0, 1.0, -200e-6),
+        (300.0, 0.8, 100e-6),
+    ] {
+        let x = modulate(
+            &bits,
+            &Channel {
+                offset_hz: off,
+                gain,
+                clock,
+                ..Default::default()
+            },
+        );
         let heard = run(&x, false, 777);
         println!("offset {off} Hz, gain {gain}, clock {clock}");
         check_clean(&heard, &h, &sfs, 5);
@@ -307,7 +395,10 @@ fn carrier_offset_gain_and_clock_error() {
 #[test]
 fn inverted_discriminator() {
     let (h, sfs, _, bits) = test_call(8, 3, 9);
-    let x: Vec<i16> = modulate(&bits, &Channel::default()).iter().map(|&v| v.saturating_neg()).collect();
+    let x: Vec<i16> = modulate(&bits, &Channel::default())
+        .iter()
+        .map(|&v| v.saturating_neg())
+        .collect();
     assert!(run(&x, false, 1000).frames.iter().all(|f| !f.2));
     check_clean(&run(&x, true, 1000), &h, &sfs, 9);
 }
@@ -315,7 +406,12 @@ fn inverted_discriminator() {
 #[test]
 fn end_frame_fields() {
     let (h, sfs, _, _) = test_call(9, 1, 3);
-    let e = End { end_type: 1, arq: 2, tx_wait: 9, status: 21 };
+    let e = End {
+        end_type: 1,
+        arq: 2,
+        tx_wait: 9,
+        status: 21,
+    };
     let bits = call(&h, 3, &sfs, &e);
     let heard = run(&modulate(&bits, &Channel::default()), false, 500);
     assert_eq!(heard.ends, vec![(e, true)]);
@@ -341,7 +437,13 @@ fn late_entry_from_a_later_superframe() {
 
 #[test]
 fn packet_header_by_fs4() {
-    let h = Header { mt: 1, called: 0x123456, calling: 0x654321, mode: 4, ..Default::default() };
+    let h = Header {
+        mt: 1,
+        called: 0x123456,
+        calling: 0x654321,
+        mode: 4,
+        ..Default::default()
+    };
     let mut b = Vec::new();
     header_bits(&mut b, &h, 33, true);
     end_bits(&mut b, &End::default());
@@ -357,7 +459,15 @@ fn packet_header_by_fs4() {
 
 #[test]
 fn connection_request_header_then_end() {
-    let h = Header { mt: 1, called: 77, calling: 88, mode: 6, mi_type: 2, mi_det: 0xA5, ..Default::default() };
+    let h = Header {
+        mt: 1,
+        called: 77,
+        calling: 88,
+        mode: 6,
+        mi_type: 2,
+        mi_det: 0xA5,
+        ..Default::default()
+    };
     let mut b = Vec::new();
     header_bits(&mut b, &h, 0, false);
     end_bits(&mut b, &End::default());
@@ -374,7 +484,17 @@ fn connection_request_header_then_end() {
 fn a_call_cut_off_reports_lost() {
     let (_, _, _, bits) = test_call(11, 4, 1);
     let cut = 384 + 1536 * 2 + 768; // in the middle of superframe 3
-    let heard = run(&modulate(&bits[..cut], &Channel { noise_hz: 300.0, ..Default::default() }), false, 1000);
+    let heard = run(
+        &modulate(
+            &bits[..cut],
+            &Channel {
+                noise_hz: 300.0,
+                ..Default::default()
+            },
+        ),
+        false,
+        1000,
+    );
     assert_eq!(heard.headers.len(), 1);
     assert_eq!(heard.frames.len(), 10);
     assert_eq!(heard.lost, 1);
@@ -386,11 +506,20 @@ fn noise_alone_gives_nothing() {
     let mut r = Lcg(12);
     for sigma in [100.0, 400.0, 1500.0, 4000.0] {
         // 60 s of white discriminator noise.
-        let x: Vec<i16> = (0..24_000 * 60).map(|_| ((r.gauss() * sigma) * 5.0).round().clamp(-32768.0, 32767.0) as i16).collect();
+        let x: Vec<i16> = (0..24_000 * 60)
+            .map(|_| ((r.gauss() * sigma) * 5.0).round().clamp(-32768.0, 32767.0) as i16)
+            .collect();
         let heard = run(&x, false, 4096);
         let ok_frames = heard.frames.iter().filter(|f| f.2).count();
         let ok_headers = heard.headers.iter().filter(|h| h.1).count();
-        println!("noise {sigma} Hz: {} frames ({} CCH ok), {} headers ({} ok), {} ends", heard.frames.len(), ok_frames, heard.headers.len(), ok_headers, heard.ends.len());
+        println!(
+            "noise {sigma} Hz: {} frames ({} CCH ok), {} headers ({} ok), {} ends",
+            heard.frames.len(),
+            ok_frames,
+            heard.headers.len(),
+            ok_headers,
+            heard.ends.len()
+        );
         assert_eq!(ok_frames, 0);
         assert_eq!(ok_headers, 0);
         assert!(heard.frames.is_empty() && heard.headers.is_empty() && heard.ends.is_empty());
@@ -404,13 +533,25 @@ fn noise_alone_gives_nothing() {
 fn noise_sweep() {
     let mut results = vec![];
     for sigma in [200.0, 400.0, 600.0, 800.0, 1000.0, 1200.0] {
-        let (mut hdr_ok, mut frames_ok, mut tch_bits_wrong, mut ends_ok, mut sent_frames) = (0, 0, 0u32, 0, 0);
+        let (mut hdr_ok, mut frames_ok, mut tch_bits_wrong, mut ends_ok, mut sent_frames) =
+            (0, 0, 0u32, 0, 0);
         let calls = 6;
         for c in 0..calls {
             let (h, sfs, _, bits) = test_call(100 + c, 5, 7);
-            let x = modulate(&bits, &Channel { noise_hz: sigma, seed: 1000 + c, ..Default::default() });
+            let x = modulate(
+                &bits,
+                &Channel {
+                    noise_hz: sigma,
+                    seed: 1000 + c,
+                    ..Default::default()
+                },
+            );
             let heard = run(&x, false, 2048);
-            hdr_ok += heard.headers.iter().filter(|x| x.1 && x.0.called == h.called).count();
+            hdr_ok += heard
+                .headers
+                .iter()
+                .filter(|x| x.1 && x.0.called == h.called)
+                .count();
             ends_ok += heard.ends.iter().filter(|e| e.1).count();
             sent_frames += sfs.len() * 4;
             for f in &heard.frames {
@@ -443,7 +584,12 @@ fn noise_sweep() {
     // CCHs at 600 Hz.
     assert!(results[0].1 == 6 && results[0].2 == results[0].3 && results[0].4 == 0.0);
     assert!(results[1].1 == 6 && results[1].2 * 100 >= results[1].3 * 98 && results[1].4 < 0.01);
-    assert!(results[2].2 * 10 >= results[2].3 * 6, "600 Hz: {} of {}", results[2].2, results[2].3);
+    assert!(
+        results[2].2 * 10 >= results[2].3 * 6,
+        "600 Hz: {} of {}",
+        results[2].2,
+        results[2].3
+    );
 }
 
 #[test]

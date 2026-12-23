@@ -93,8 +93,12 @@ fn fft(re: &mut [f32; N], im: &mut [f32; N]) {
             for k in 0..len / 2 {
                 let a = i + k;
                 let b = a + len / 2;
-                let (Some(&br), Some(&bi)) = (re.get(b), im.get(b)) else { return };
-                let (Some(&ar), Some(&ai)) = (re.get(a), im.get(a)) else { return };
+                let (Some(&br), Some(&bi)) = (re.get(b), im.get(b)) else {
+                    return;
+                };
+                let (Some(&ar), Some(&ai)) = (re.get(a), im.get(a)) else {
+                    return;
+                };
                 let tr = br * wr - bi * wi;
                 let ti = br * wi + bi * wr;
                 if let (Some(x), Some(y)) = (re.get_mut(b), im.get_mut(b)) {
@@ -229,7 +233,11 @@ impl Scope {
             }
             self.dcount = 0;
             let (new, old) = self.hist.split_at(self.hpos);
-            self.taps.iter().zip(old.iter().chain(new.iter())).map(|(t, v)| t * v).sum()
+            self.taps
+                .iter()
+                .zip(old.iter().chain(new.iter()))
+                .map(|(t, v)| t * v)
+                .sum()
         };
         if let Some(b) = self.buf.get_mut(self.fill) {
             *b = y;
@@ -244,7 +252,12 @@ impl Scope {
     }
 
     fn spectrum(&mut self) {
-        for ((r, i), (b, w)) in self.re.iter_mut().zip(self.im.iter_mut()).zip(self.buf.iter().zip(self.window.iter())) {
+        for ((r, i), (b, w)) in self
+            .re
+            .iter_mut()
+            .zip(self.im.iter_mut())
+            .zip(self.buf.iter().zip(self.window.iter()))
+        {
             *r = b * w;
             *i = 0.0;
         }
@@ -266,7 +279,11 @@ impl Scope {
             }
             let db = 10.0 * libm::log10f(p.max(1e-20));
             if let Some(av) = self.avg_db.get_mut(col) {
-                *av = if self.primed { *av + (db - *av) * a } else { db };
+                *av = if self.primed {
+                    *av + (db - *av) * a
+                } else {
+                    db
+                };
                 let v = ((*av - (top - range)) / range * 255.0).clamp(0.0, 255.0);
                 if let Some(l) = self.line.get_mut(col) {
                     *l = libm::roundf(v) as u8;

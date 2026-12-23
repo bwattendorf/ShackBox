@@ -32,7 +32,18 @@ fn crc32_files_refuse_random_bodies() {
         f[..4].copy_from_slice(&mapfile::MAGIC);
         f[4..8].copy_from_slice(&[mapfile::VERSION, 0, 0, 0]);
         let payload = (n - mapfile::HEADER_LEN - mapfile::TRAILER_LEN) as u32;
-        for (i, v) in [41_000_000i32, -72_000_000, 42_000_000, -71_000_000, 10, 1, payload as i32].iter().enumerate() {
+        for (i, v) in [
+            41_000_000i32,
+            -72_000_000,
+            42_000_000,
+            -71_000_000,
+            10,
+            1,
+            payload as i32,
+        ]
+        .iter()
+        .enumerate()
+        {
             f[8 + 4 * i..12 + 4 * i].copy_from_slice(&v.to_le_bytes());
         }
         match mapfile::open(&mut mapfile::SliceSource(&f)) {
@@ -56,8 +67,15 @@ fn crc32_files_refuse_random_bodies() {
             Err(_) => {}
         }
     }
-    assert!(map_at_crc > tries * 9 / 10 && tz_at_crc > tries / 2, "shaping: {map_at_crc} map, {tz_at_crc} tz of {tries} reached the CRC");
-    assert_eq!((map, wx, tz), (0, 0, 0), "random files passed a CRC-32 ({tries} tries each)");
+    assert!(
+        map_at_crc > tries * 9 / 10 && tz_at_crc > tries / 2,
+        "shaping: {map_at_crc} map, {tz_at_crc} tz of {tries} reached the CRC"
+    );
+    assert_eq!(
+        (map, wx, tz),
+        (0, 0, 0),
+        "random files passed a CRC-32 ({tries} tries each)"
+    );
 }
 
 #[test]
@@ -73,7 +91,10 @@ fn crc16_and_signatures_refuse_random() {
         }
     }
     // a 16-bit CRC: about 1 in 65536; 20,000 tries should give 0 or 1
-    assert!(fd <= 3, "{fd} of {tries} random Field Day packets passed the CRC");
+    assert!(
+        fd <= 3,
+        "{fd} of {tries} random Field Day packets passed the CRC"
+    );
 
     let key = [9u8; 32];
     let mut sync = 0;

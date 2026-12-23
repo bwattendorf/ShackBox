@@ -122,7 +122,11 @@ impl Modulator {
 
     /// End now.
     pub fn abort(&mut self) {
-        *self = Modulator { w: self.w, speed: self.speed, ..Modulator::new() };
+        *self = Modulator {
+            w: self.w,
+            speed: self.speed,
+            ..Modulator::new()
+        };
     }
 
     pub fn busy(&self) -> bool {
@@ -174,7 +178,11 @@ impl Modulator {
                 Some(v) => self.on = v,
                 None => {
                     self.running = false;
-                    *self = Modulator { w: self.w, speed: self.speed, ..Modulator::new() };
+                    *self = Modulator {
+                        w: self.w,
+                        speed: self.speed,
+                        ..Modulator::new()
+                    };
                     return None;
                 }
             }

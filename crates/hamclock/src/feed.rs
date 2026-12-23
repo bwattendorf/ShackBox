@@ -63,7 +63,13 @@ pub struct Header<'a> {
 /// A microdegree value as a decimal number with six places.
 fn e6(w: &mut impl Write, v: i32) {
     let a = v.unsigned_abs();
-    let _ = write!(w, "{}{}.{:06}", if v < 0 { "-" } else { "" }, a / 1_000_000, a % 1_000_000);
+    let _ = write!(
+        w,
+        "{}{}.{:06}",
+        if v < 0 { "-" } else { "" },
+        a / 1_000_000,
+        a % 1_000_000
+    );
 }
 
 /// A value in hundredths or tenths as a decimal number.
@@ -85,13 +91,19 @@ fn head(w: &mut SliceWriter, h: &Header) {
         let _ = write!(w, ",\"utc\":{u}");
     }
     if let Some(o) = h.own {
-        if (-90_000_000..=90_000_000).contains(&o.lat_e6) && (-180_000_000..=180_000_000).contains(&o.lon_e6) {
+        if (-90_000_000..=90_000_000).contains(&o.lat_e6)
+            && (-180_000_000..=180_000_000).contains(&o.lon_e6)
+        {
             let _ = w.write_str(",\"own\":{\"lat\":");
             e6(w, o.lat_e6);
             let _ = w.write_str(",\"lon\":");
             e6(w, o.lon_e6);
             let made = grid::from_pos(o.lat_e6, o.lon_e6);
-            let g = if grid::valid(o.grid) { Some(o.grid) } else { made.as_ref().map(|g| &g[..]) };
+            let g = if grid::valid(o.grid) {
+                Some(o.grid)
+            } else {
+                made.as_ref().map(|g| &g[..])
+            };
             if let Some(g) = g.and_then(|g| core::str::from_utf8(g).ok()) {
                 let _ = write!(w, ",\"grid\":\"{g}\"");
             }
@@ -155,7 +167,13 @@ fn station(w: &mut SliceWriter, s: &Spot, age: u32, fade: u8) {
     if !s.grid().is_empty() {
         let _ = write!(w, ",\"grid\":\"{}\"", txt(s.grid()));
     }
-    let _ = write!(w, ",\"fix\":\"{}\",\"src\":\"{}\",\"mode\":\"{}\"", s.fix.name(), s.src.name(), txt(s.mode()));
+    let _ = write!(
+        w,
+        ",\"fix\":\"{}\",\"src\":\"{}\",\"mode\":\"{}\"",
+        s.fix.name(),
+        s.src.name(),
+        txt(s.mode())
+    );
     if s.khz != 0 {
         if let Some(b) = band::of_khz(s.khz) {
             let _ = write!(w, ",\"band\":\"{b}\"");
@@ -191,9 +209,13 @@ pub fn feed_json<const N: usize>(h: &Header, spots: &Spots<N>, out: &mut [u8]) -
     let n = spots.newest_first(&mut order);
     let mut first = true;
     for &i in &order[..n] {
-        let Some(s) = spots.get(usize::from(i)) else { continue };
+        let Some(s) = spots.get(usize::from(i)) else {
+            continue;
+        };
         let age = h.now.saturating_sub(s.heard);
-        let Some(fade) = fade::percent(age) else { continue };
+        let Some(fade) = fade::percent(age) else {
+            continue;
+        };
         let mut sb = [0u8; STATION_MAX];
         let mut sw = SliceWriter::new(&mut sb);
         if !first {
@@ -219,27 +241,59 @@ mod tests {
     #[test]
     fn the_widest_head_and_station_fit_their_scratch() {
         let s = Solar {
-            sfi_x10: Some(At { v: u16::MAX, t: u32::MAX }),
-            ssn: Some(At { v: u16::MAX, t: u32::MAX }),
-            a: Some(At { v: u16::MAX, t: u32::MAX }),
-            kp_x100: Some(At { v: u16::MAX, t: u32::MAX }),
-            xray: Some(At { v: Xray { letter: b'X', tenths: u16::MAX }, t: u32::MAX }),
+            sfi_x10: Some(At {
+                v: u16::MAX,
+                t: u32::MAX,
+            }),
+            ssn: Some(At {
+                v: u16::MAX,
+                t: u32::MAX,
+            }),
+            a: Some(At {
+                v: u16::MAX,
+                t: u32::MAX,
+            }),
+            kp_x100: Some(At {
+                v: u16::MAX,
+                t: u32::MAX,
+            }),
+            xray: Some(At {
+                v: Xray {
+                    letter: b'X',
+                    tenths: u16::MAX,
+                },
+                t: u32::MAX,
+            }),
         };
         let h = Header {
             now: u32::MAX,
             utc: Some(u32::MAX),
-            own: Some(Own { lat_e6: -90_000_000, lon_e6: -180_000_000, grid: b"FN31pr00" }),
-            radio: Some(Radio { hz: 449_999_999, mode: b"ABCDEFGH" }),
+            own: Some(Own {
+                lat_e6: -90_000_000,
+                lon_e6: -180_000_000,
+                grid: b"FN31pr00",
+            }),
+            radio: Some(Radio {
+                hz: 449_999_999,
+                mode: b"ABCDEFGH",
+            }),
             solar: Some(&s),
         };
         let mut hb = [0u8; HEAD_MAX];
         let mut hw = SliceWriter::new(&mut hb);
         head(&mut hw, &h);
         assert!(!hw.full && hw.len < HEAD_MAX, "{}", hw.len);
-        let sp = Spot::at_pos(b"VE3/K1ABC/QR", -90_000_000, -180_000_000, Fix::Pos, Source::Wspr, 0)
-            .unwrap()
-            .with_mode(b"ABCDEFGH")
-            .with_signal(449_999, Some(-128));
+        let sp = Spot::at_pos(
+            b"VE3/K1ABC/QR",
+            -90_000_000,
+            -180_000_000,
+            Fix::Pos,
+            Source::Wspr,
+            0,
+        )
+        .unwrap()
+        .with_mode(b"ABCDEFGH")
+        .with_signal(449_999, Some(-128));
         let mut sb = [0u8; STATION_MAX];
         let mut sw = SliceWriter::new(&mut sb);
         sw.put(b",");

@@ -59,7 +59,14 @@ fn ctcss_fm_detects_every_tone_and_no_other() {
         let disc = to_disc(&q);
         let mut d = Ctcss::new(LINK_RATE).unwrap();
         feed_ctcss(&mut d, &disc);
-        assert_eq!(d.tone(), Some(i), "tone {} ({}.{} Hz)", i, dhz / 10, dhz % 10);
+        assert_eq!(
+            d.tone(),
+            Some(i),
+            "tone {} ({}.{} Hz)",
+            i,
+            dhz / 10,
+            dhz % 10
+        );
     }
 }
 
@@ -167,7 +174,10 @@ fn ctcss_deviation_matches_the_request_and_is_sub_audible() {
         let peak = q.iter().map(|&v| i32::from(v).abs()).max().unwrap() as f32;
         let dev_hz = peak / Q15_PER_HZ;
         let want = f32::from(dev_dhz) / 10.0;
-        assert!((dev_hz - want).abs() < 2.0, "dev {dev_hz} Hz, wanted {want}");
+        assert!(
+            (dev_hz - want).abs() < 2.0,
+            "dev {dev_hz} Hz, wanted {want}"
+        );
         assert!(dev_hz <= f32::from(MAX_DEV_DHZ) / 10.0, "above the ceiling");
     }
 }
@@ -183,7 +193,10 @@ fn dcs_deviation_stays_near_the_request() {
     let dev_hz = peak / Q15_PER_HZ;
     let want = f32::from(DEFAULT_DEV_DHZ) / 10.0;
     assert!(dev_hz > 0.5 * want, "peak deviation {dev_hz} Hz too small");
-    assert!(dev_hz < 1.25 * want, "peak deviation {dev_hz} Hz rings too high");
+    assert!(
+        dev_hz < 1.25 * want,
+        "peak deviation {dev_hz} Hz rings too high"
+    );
 }
 
 #[test]

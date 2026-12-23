@@ -100,7 +100,11 @@ impl Out<'_> {
 
 /// `START-OF-LOG: 3.0` and the header tags.
 pub fn write_header(h: &Header, out: &mut [u8]) -> Option<usize> {
-    let mut o = Out { buf: out, len: 0, full: false };
+    let mut o = Out {
+        buf: out,
+        len: 0,
+        full: false,
+    };
     o.bytes(b"START-OF-LOG: 3.0\r\n");
     o.tag("CONTEST", h.contest);
     o.tag("CALLSIGN", h.callsign);
@@ -130,7 +134,11 @@ pub fn write_header(h: &Header, out: &mut [u8]) -> Option<usize> {
 
 /// `END-OF-LOG:`.
 pub fn write_end(out: &mut [u8]) -> Option<usize> {
-    let mut o = Out { buf: out, len: 0, full: false };
+    let mut o = Out {
+        buf: out,
+        len: 0,
+        full: false,
+    };
     o.bytes(b"END-OF-LOG:\r\n");
     o.done()
 }
@@ -170,7 +178,11 @@ fn frequency(o: &mut Out, e: &Entry) {
         }
     }
     let khz = e.freq_hz / 1000;
-    let digits = if khz == 0 { 1 } else { (khz.ilog10() + 1) as usize };
+    let digits = if khz == 0 {
+        1
+    } else {
+        (khz.ilog10() + 1) as usize
+    };
     for _ in digits..5 {
         o.bytes(b" ");
     }
@@ -180,7 +192,11 @@ fn frequency(o: &mut Out, e: &Entry) {
 /// One `QSO:` line for contact `e` made by `mycall`. With `tx`, the
 /// transmitter number (multi-transmitter entries) ends the line.
 pub fn write_qso(e: &Entry, mycall: &str, tx: bool, out: &mut [u8]) -> Option<usize> {
-    let mut o = Out { buf: out, len: 0, full: false };
+    let mut o = Out {
+        buf: out,
+        len: 0,
+        full: false,
+    };
     o.bytes(b"QSO: ");
     frequency(&mut o, e);
     o.bytes(b" ");

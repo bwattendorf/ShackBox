@@ -9,7 +9,10 @@ use sstv::{Decoder, Encoder, Event, Image, Mode, HEIGHT, LINE_BYTES, WIDTH};
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> f32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 40) as f32 / (1u64 << 24) as f32
     }
     fn gauss(&mut self) -> f32 {
@@ -23,7 +26,11 @@ struct Picture;
 impl Picture {
     fn px(x: usize, y: usize) -> [u8; 3] {
         let bars = if (x / 40).is_multiple_of(2) { 40 } else { 215 };
-        [(x * 255 / (WIDTH - 1)) as u8, (y * 255 / (HEIGHT - 1)) as u8, bars]
+        [
+            (x * 255 / (WIDTH - 1)) as u8,
+            (y * 255 / (HEIGHT - 1)) as u8,
+            bars,
+        ]
     }
 }
 impl Image for Picture {
@@ -103,7 +110,11 @@ fn to_12k(x: &[i16], from: u32) -> Vec<i16> {
             for j in (k - 16)..=(k + 16) {
                 let d = t - j as f64;
                 let w = 0.5 + 0.5 * (std::f64::consts::PI * d / 17.0).cos();
-                let sinc = if d == 0.0 { 1.0 } else { (std::f64::consts::PI * cut * d).sin() / (std::f64::consts::PI * cut * d) };
+                let sinc = if d == 0.0 {
+                    1.0
+                } else {
+                    (std::f64::consts::PI * cut * d).sin() / (std::f64::consts::PI * cut * d)
+                };
                 if j >= 0 && (j as usize) < x.len() {
                     s += x[j as usize] as f64 * w * sinc * cut;
                 }
@@ -121,7 +132,12 @@ struct Got {
 }
 
 fn decode(audio: &[i16]) -> Got {
-    let mut g = Got { mode: None, lines: vec![None; HEIGHT], ended: false, lost: false };
+    let mut g = Got {
+        mode: None,
+        lines: vec![None; HEIGHT],
+        ended: false,
+        lost: false,
+    };
     let mut d = Decoder::new();
     // A real transmission does not stop dead: the receive filters lag by a few
     // milliseconds, so the last pixels come out only if the audio goes on.
@@ -171,7 +187,11 @@ fn the_timing_matches_the_published_line_lengths() {
     // The audio length: leaders and break 610 ms, VIS 300 ms, 256 lines.
     let a = encode(Mode::M2, 12_000);
     let want = (610_000_000u64 + 300_000_000 + 256 * 226_798_000) as f64 / 1e9 * 12_000.0;
-    assert!((a.len() as f64 - want).abs() < 12.0, "{} samples, want {want}", a.len());
+    assert!(
+        (a.len() as f64 - want).abs() < 12.0,
+        "{} samples, want {want}",
+        a.len()
+    );
 }
 
 #[test]
@@ -202,7 +222,10 @@ fn the_transmitter_rate_does_not_matter() {
         let g = decode(&at12);
         assert_eq!(g.mode, Some(Mode::M2), "rate {rate}");
         let (e, missing) = error(&g, 6);
-        assert!(missing <= 2 && e < 9.0, "rate {rate}: error {e}, {missing} missing");
+        assert!(
+            missing <= 2 && e < 9.0,
+            "rate {rate}: error {e}, {missing} missing"
+        );
     }
 }
 
@@ -215,11 +238,17 @@ fn a_noisy_picture_still_comes_through() {
         // SNR in 3 kHz of audio.
         let sigma = (p / 10f64.powf(snr / 10.0) * 6000.0 / 3000.0).sqrt() as f32;
         let mut rng = Rng(7);
-        let noisy: Vec<i16> = clean.iter().map(|&v| (v as f32 + sigma * rng.gauss()) as i16).collect();
+        let noisy: Vec<i16> = clean
+            .iter()
+            .map(|&v| (v as f32 + sigma * rng.gauss()) as i16)
+            .collect();
         let g = decode(&noisy);
         assert_eq!(g.mode, Some(Mode::M1), "{snr} dB");
         let (e, missing) = error(&g, 4);
-        assert!(missing <= 4 && e < limit, "{snr} dB: error {e}, {missing} missing");
+        assert!(
+            missing <= 4 && e < limit,
+            "{snr} dB: error {e}, {missing} missing"
+        );
         assert!(e >= last - 0.5, "more noise, not less error");
         last = e;
     }
@@ -231,7 +260,11 @@ fn a_wrong_sample_clock_is_followed_line_by_line() {
         let g = decode(&warp(&encode(Mode::M1, 12_000), ratio));
         assert_eq!(g.mode, Some(Mode::M1), "ratio {ratio}");
         let (e, missing) = error(&g, 5);
-        assert!(missing == 0 && e < 6.0, "ratio {ratio}: error {e}, {missing} missing, ended {}", g.ended);
+        assert!(
+            missing == 0 && e < 6.0,
+            "ratio {ratio}: error {e}, {missing} missing, ended {}",
+            g.ended
+        );
     }
 }
 
@@ -242,11 +275,17 @@ fn a_receiver_tuned_off_is_corrected_from_the_sync_tone() {
         assert_eq!(g.mode, Some(Mode::M1), "shift {shift}");
         let (e, missing) = error(&g, 5);
         // 60 Hz uncorrected would be 19 levels on every pixel.
-        assert!(missing == 0 && e < 6.0, "shift {shift} Hz: error {e}, {missing} missing");
+        assert!(
+            missing == 0 && e < 6.0,
+            "shift {shift} Hz: error {e}, {missing} missing"
+        );
         // The first line is read before any sync pulse can correct the tuning:
         // the VIS bits must have supplied it.
         let l0 = g.lines[0].as_ref().expect("line 0");
-        let e0: f64 = (0..WIDTH).map(|x| (f64::from(l0[x * 3]) - f64::from(Picture::px(x, 0)[0])).abs()).sum::<f64>() / WIDTH as f64;
+        let e0: f64 = (0..WIDTH)
+            .map(|x| (f64::from(l0[x * 3]) - f64::from(Picture::px(x, 0)[0])).abs())
+            .sum::<f64>()
+            / WIDTH as f64;
         assert!(e0 < 9.0, "shift {shift} Hz: first line error {e0}");
     }
 }
@@ -254,11 +293,17 @@ fn a_receiver_tuned_off_is_corrected_from_the_sync_tone() {
 #[test]
 fn noise_and_other_signals_start_no_picture() {
     let mut rng = Rng(3);
-    let noise: Vec<i16> = (0..12_000 * 40).map(|_| (2000.0 * rng.gauss()) as i16).collect();
+    let noise: Vec<i16> = (0..12_000 * 40)
+        .map(|_| (2000.0 * rng.gauss()) as i16)
+        .collect();
     let g = decode(&noise);
     assert!(g.mode.is_none() && g.lines.iter().all(|l| l.is_none()));
     // A steady 1900 Hz tone (a leader with nothing after it).
-    let tone: Vec<i16> = (0..12_000 * 20).map(|i| (6000.0 * (2.0 * std::f64::consts::PI * 1900.0 * i as f64 / 12_000.0).sin()) as i16).collect();
+    let tone: Vec<i16> = (0..12_000 * 20)
+        .map(|i| {
+            (6000.0 * (2.0 * std::f64::consts::PI * 1900.0 * i as f64 / 12_000.0).sin()) as i16
+        })
+        .collect();
     let g = decode(&tone);
     assert!(g.mode.is_none());
     // A different VIS code (here 0x10) is ignored: flip a data bit of the
@@ -268,13 +313,24 @@ fn noise_and_other_signals_start_no_picture() {
     // The start bit begins at 610 ms; bit 3 of the code is slot 4 (30 ms
     // each) from there. Replace it with the opposite tone.
     let t0 = 12_000 * 610 / 1000 + 4 * 360;
-    let flipped: Vec<i16> = (0..360).map(|i| (8000.0 * (2.0 * std::f64::consts::PI * 1100.0 * i as f64 / 12_000.0).sin()) as i16).collect();
+    let flipped: Vec<i16> = (0..360)
+        .map(|i| {
+            (8000.0 * (2.0 * std::f64::consts::PI * 1100.0 * i as f64 / 12_000.0).sin()) as i16
+        })
+        .collect();
     // The bit was 1100 Hz for M1 (44 = 0b0101100: bit 2 and 3 are 1): force 1300 instead.
-    let zero: Vec<i16> = (0..360).map(|i| (8000.0 * (2.0 * std::f64::consts::PI * 1300.0 * i as f64 / 12_000.0).sin()) as i16).collect();
+    let zero: Vec<i16> = (0..360)
+        .map(|i| {
+            (8000.0 * (2.0 * std::f64::consts::PI * 1300.0 * i as f64 / 12_000.0).sin()) as i16
+        })
+        .collect();
     let _ = flipped;
     a[t0..t0 + 360].copy_from_slice(&zero);
     let g = decode(&a);
-    assert!(g.mode.is_none(), "a damaged VIS (parity) must not start a picture");
+    assert!(
+        g.mode.is_none(),
+        "a damaged VIS (parity) must not start a picture"
+    );
 }
 
 #[test]
@@ -283,7 +339,13 @@ fn a_wrong_parity_bit_alone_starts_no_picture() {
     // 30 ms each from the start bit at 610 ms) is turned to the other tone.
     let mut a = encode(Mode::M1, 12_000);
     let t0 = 12_000 * 610 / 1000 + 8 * 360;
-    let tone = |hz: f64| -> Vec<i16> { (0..360).map(|i| (8000.0 * (2.0 * std::f64::consts::PI * hz * i as f64 / 12_000.0).sin()) as i16).collect() };
+    let tone = |hz: f64| -> Vec<i16> {
+        (0..360)
+            .map(|i| {
+                (8000.0 * (2.0 * std::f64::consts::PI * hz * i as f64 / 12_000.0).sin()) as i16
+            })
+            .collect()
+    };
     // 44 = 0b0101100 has three ones: the parity bit is 1 (1100 Hz) to make
     // the count even. Send 1300 instead.
     a[t0..t0 + 360].copy_from_slice(&tone(1300.0));

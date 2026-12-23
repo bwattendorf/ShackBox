@@ -16,7 +16,11 @@ fn length_and_pace() {
     assert!(!m.busy());
     m.start(&symbols_of("CQ W1BAW FN42"));
     assert_eq!(run(&mut m).len() as u32, TOTAL_SAMPLES);
-    assert_eq!(TOTAL_SAMPLES % 3, 0, "must end on a whole call of 3 samples");
+    assert_eq!(
+        TOTAL_SAMPLES % 3,
+        0,
+        "must end on a whole call of 3 samples"
+    );
     assert!(!m.busy() && m.next_sample().is_none());
     assert_eq!(m.symbols_sent(), 79);
 }
@@ -31,7 +35,10 @@ fn the_middle_of_each_symbol_is_its_tone_and_steps_are_6_25_hz() {
         let mid = f[i * SAMPLES_PER_SYMBOL as usize + SAMPLES_PER_SYMBOL as usize / 2] as f64;
         // Q15 of 4000 Hz: 32768 units is 4000 Hz.
         let hz = mid * 4000.0 / 32768.0;
-        assert!((hz - 6.25 * s as f64).abs() < 0.05, "symbol {i}: {hz} Hz for tone {s}");
+        assert!(
+            (hz - 6.25 * s as f64).abs() < 0.05,
+            "symbol {i}: {hz} Hz for tone {s}"
+        );
     }
 }
 

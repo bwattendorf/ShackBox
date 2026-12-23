@@ -22,7 +22,11 @@ struct Writer<'a> {
 
 impl<'a> Writer<'a> {
     fn new(buf: &'a mut [u8]) -> Writer<'a> {
-        Writer { buf, pos: 0, ok: true }
+        Writer {
+            buf,
+            pos: 0,
+            ok: true,
+        }
     }
 
     fn byte(&mut self, b: u8) {
@@ -142,7 +146,13 @@ fn enc_dec(w: &mut Writer<'_>, mut n: u64) {
 ///
 /// Returns the bytes written to `out`, or `None` on a bad call, bad
 /// numbers or a short buffer.
-pub fn pskreporter(call: &[u8], seconds_back: u32, limit: u32, appcontact: &[u8], out: &mut [u8]) -> Option<usize> {
+pub fn pskreporter(
+    call: &[u8],
+    seconds_back: u32,
+    limit: u32,
+    appcontact: &[u8],
+    out: &mut [u8],
+) -> Option<usize> {
     if !(1..=86_400).contains(&seconds_back) || !(1..=1000).contains(&limit) {
         return None;
     }
@@ -180,8 +190,14 @@ mod tests {
         assert!(q.starts_with("/?query="));
         // Call upper-cased and inside the SQL string literal (encoded).
         assert!(q.contains("tx_sign%3D%27W1BAW%27"), "{q}");
-        assert!(q.contains("toIntervalHour(6)") || q.contains("toIntervalHour%286%29"), "{q}");
-        assert!(q.contains("LIMIT%20100") || q.contains("LIMIT+100") || q.contains("LIMIT%20100"), "{q}");
+        assert!(
+            q.contains("toIntervalHour(6)") || q.contains("toIntervalHour%286%29"),
+            "{q}"
+        );
+        assert!(
+            q.contains("LIMIT%20100") || q.contains("LIMIT+100") || q.contains("LIMIT%20100"),
+            "{q}"
+        );
         assert!(q.contains("JSONEachRow"));
     }
 

@@ -58,7 +58,10 @@ impl C {
         C { re, im }
     }
     fn mul(self, o: C) -> C {
-        C::new(self.re * o.re - self.im * o.im, self.re * o.im + self.im * o.re)
+        C::new(
+            self.re * o.re - self.im * o.im,
+            self.re * o.im + self.im * o.re,
+        )
     }
     fn conj(self) -> C {
         C::new(self.re, -self.im)
@@ -266,7 +269,14 @@ impl Demodulator {
             mem_len: [0; 8],
             mem: [[0; 128]; 8],
             out: RxFrame::new(),
-            stats: RxStats { leaders: 0, syncs: 0, headers: 0, header_fails: 0, frames_ok: 0, frames_bad: 0 },
+            stats: RxStats {
+                leaders: 0,
+                syncs: 0,
+                headers: 0,
+                header_fails: 0,
+                frames_ok: 0,
+                frames_bad: 0,
+            },
         }
     }
 
@@ -277,7 +287,11 @@ impl Demodulator {
         let mut sum = 0.0;
         for i in 0..TAPS {
             let m = i as f32 - (TAPS as f32 - 1.0) / 2.0;
-            let s = if m == 0.0 { 2.0 * fc } else { sinf(2.0 * PI * fc * m) / (PI * m) };
+            let s = if m == 0.0 {
+                2.0 * fc
+            } else {
+                sinf(2.0 * PI * fc * m) / (PI * m)
+            };
             let x = 2.0 * PI * i as f32 / (TAPS as f32 - 1.0);
             let w = 0.42 - 0.5 * cosf(x) + 0.08 * cosf(2.0 * x);
             self.taps[i] = s * w;
@@ -372,7 +386,16 @@ impl Demodulator {
 
     fn decimate(&mut self, n: u64, s: i16) {
         // 1500 Hz is 1/8 of the rate: the mixer is an 8-step table.
-        const COS8: [f32; 8] = [1.0, 0.707_106_77, 0.0, -0.707_106_77, -1.0, -0.707_106_77, 0.0, 0.707_106_77];
+        const COS8: [f32; 8] = [
+            1.0,
+            0.707_106_77,
+            0.0,
+            -0.707_106_77,
+            -1.0,
+            -0.707_106_77,
+            0.0,
+            0.707_106_77,
+        ];
         let k = (n % 8) as usize;
         let v = s as f32;
         self.hist[(n % TAPS as u64) as usize] = C::new(v * COS8[k], -v * COS8[(k + 6) % 8]);
@@ -387,7 +410,8 @@ impl Demodulator {
         let d = self.dwritten;
         self.dring[(d % DRING as u64) as usize] = acc;
         self.dwritten = d + 1;
-        if self.st == St::Search && self.dwritten >= WIN as u64 && self.dwritten.is_multiple_of(30) {
+        if self.st == St::Search && self.dwritten >= WIN as u64 && self.dwritten.is_multiple_of(30)
+        {
             self.search();
         }
     }
@@ -428,7 +452,11 @@ impl Demodulator {
         }
         let mut best = (0.0f32, 0i32);
         // 0: not set, the full 200 Hz.
-        let bins = if self.tuning_bins == 0 { 32 } else { self.tuning_bins };
+        let bins = if self.tuning_bins == 0 {
+            32
+        } else {
+            self.tuning_bins
+        };
         let r = bins.min(BINS as i32 - 4);
         for c in -r..=r {
             let a = p[(c - 4 + BINS as i32) as usize];
@@ -558,7 +586,11 @@ impl Demodulator {
         let c = self.corr(self.pos, 240, 1500.0, Some(&win));
         // Early-late timing: |c| goes as |cos(pi tau / 240)| with tau the
         // error, so the two side correlations give tau directly.
-        let early = if self.pos >= EL { sqrtf(self.corr(self.pos - EL, 240, 1500.0, Some(&win)).norm2()) } else { 0.0 };
+        let early = if self.pos >= EL {
+            sqrtf(self.corr(self.pos - EL, 240, 1500.0, Some(&win)).norm2())
+        } else {
+            0.0
+        };
         let late = sqrtf(self.corr(self.pos + EL, 240, 1500.0, Some(&win)).norm2());
         let mut shift = 0i64;
         if early + late > 0.0 {
@@ -592,7 +624,11 @@ impl Demodulator {
             }
             self.good_run += 1;
             self.lead_z = self.lead_z.add(C::new(-d.re, -d.im));
-            self.lead_mag = if self.good_run == 1 { m } else { 0.8 * self.lead_mag + 0.2 * m };
+            self.lead_mag = if self.good_run == 1 {
+                m
+            } else {
+                0.8 * self.lead_mag + 0.2 * m
+            };
         } else if self.good_run >= 2 && s > 0.3 && m > 0.4 * self.lead_mag {
             // Sync symbol: same sign as the one before.
             let corr = self.lead_z.arg() / (2.0 * PI * 0.02);
@@ -711,7 +747,11 @@ impl Demodulator {
             for j in 0..5 {
                 let e = &self.hdr[off + j];
                 let sum: f32 = e.iter().sum::<f32>().max(1e-9);
-                let want = if j < 4 { (byte >> (6 - 2 * j)) & 3 } else { parity };
+                let want = if j < 4 {
+                    (byte >> (6 - 2 * j)) & 3
+                } else {
+                    parity
+                };
                 d += 1.0 - e[want as usize] / sum;
             }
             d / 5.0
@@ -738,7 +778,11 @@ impl Demodulator {
                 continue;
             }
             let t = best1.1;
-            let limit = if frames::is_data(t) || frames::is_con_req(t) || t == frames::PING || t == frames::ID_FRAME {
+            let limit = if frames::is_data(t)
+                || frames::is_con_req(t)
+                || t == frames::PING
+                || t == frames::ID_FRAME
+            {
                 0.4
             } else {
                 0.3
@@ -760,8 +804,14 @@ impl Demodulator {
     }
 
     fn fsk_symbol(&mut self, on_frame: &mut dyn FnMut(&RxFrame)) {
-        let Some(info) = frames::info(self.frame_type) else { return };
-        let (len, tones) = if info.baud == 50 { (240, &FSK50) } else { (120, &FSK100) };
+        let Some(info) = frames::info(self.frame_type) else {
+            return;
+        };
+        let (len, tones) = if info.baud == 50 {
+            (240, &FSK50)
+        } else {
+            (120, &FSK100)
+        };
         let e = self.tone_energies(len, tones);
         let s = argmax(&e);
         self.fsk_quality(&e, s);
@@ -777,7 +827,9 @@ impl Demodulator {
     }
 
     fn psk_symbol(&mut self, on_frame: &mut dyn FnMut(&RxFrame)) {
-        let Some(info) = frames::info(self.frame_type) else { return };
+        let Some(info) = frames::info(self.frame_type) else {
+            return;
+        };
         let n = info.carriers as usize;
         let mut c = [C::ZERO; 8];
         let win = self.win120;
@@ -840,11 +892,23 @@ impl Demodulator {
         self.count += 1;
         if self.count >= self.nsym {
             let step_f = 2.0 * PI / nph as f32;
-            let mean = if self.qn > 0 { self.perr / self.qn as f32 } else { 0.0 };
+            let mean = if self.qn > 0 {
+                self.perr / self.qn as f32
+            } else {
+                0.0
+            };
             let mut q = 100.0 - 200.0 * mean / step_f;
             if info.modulation == Modulation::Qam16 {
-                let ri = if self.mags_in.1 > 0 { self.rad_err_in / self.mags_in.1 as f32 } else { 0.0 };
-                let ro = if self.mags_out.1 > 0 { self.rad_err_out / self.mags_out.1 as f32 } else { 0.0 };
+                let ri = if self.mags_in.1 > 0 {
+                    self.rad_err_in / self.mags_in.1 as f32
+                } else {
+                    0.0
+                };
+                let ro = if self.mags_out.1 > 0 {
+                    self.rad_err_out / self.mags_out.1 as f32
+                } else {
+                    0.0
+                };
                 q *= 1.0 - (ri + ro);
             }
             self.finish(on_frame, q.clamp(0.0, 100.0) as u8);

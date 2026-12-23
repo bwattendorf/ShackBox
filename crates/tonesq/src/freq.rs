@@ -108,8 +108,22 @@ mod tests {
     fn factories_refuse_bad_params() {
         assert!(ctcss_fm(1500, DEFAULT_DEV_DHZ).is_none()); // not a tone
         assert!(ctcss_fm(1000, 0).is_none()); // no deviation
-        assert!(dcs_fm(Code { code: 0o023, inverted: false }, MAX_DEV_DHZ + 1).is_none());
+        assert!(dcs_fm(
+            Code {
+                code: 0o023,
+                inverted: false
+            },
+            MAX_DEV_DHZ + 1
+        )
+        .is_none());
         assert!(ctcss_fm(1000, DEFAULT_DEV_DHZ).is_some());
-        assert!(dcs_fm(Code { code: 0o023, inverted: false }, DEFAULT_DEV_DHZ).is_some());
+        assert!(dcs_fm(
+            Code {
+                code: 0o023,
+                inverted: false
+            },
+            DEFAULT_DEV_DHZ
+        )
+        .is_some());
     }
 }

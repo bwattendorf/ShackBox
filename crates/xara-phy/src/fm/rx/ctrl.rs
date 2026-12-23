@@ -1,7 +1,9 @@
-use crate::prelude::*;
 use super::NF;
 use crate::dsp::{Track, Window};
-use crate::fm::ctrl::{BLOCK, CODE_BLOCK0, CODE_ROWS, Codebook, Codeword, LEAD_IN, LEAD_ROWS, NO_LEAD_ROW};
+use crate::fm::ctrl::{
+    BLOCK, CODE_BLOCK0, CODE_ROWS, Codebook, Codeword, LEAD_IN, LEAD_ROWS, NO_LEAD_ROW,
+};
+use crate::prelude::*;
 use num_complex::Complex64;
 
 pub const HOP: i64 = 16;
@@ -29,7 +31,10 @@ struct Spec {
 
 impl Default for Spec {
     fn default() -> Self {
-        Self { power: [0.0; TOP], peak: [false; TOP] }
+        Self {
+            power: [0.0; TOP],
+            peak: [false; TOP],
+        }
     }
 }
 
@@ -105,7 +110,9 @@ impl CtrlDetector {
     fn correlate(&self, j: i64, cw: &Codeword) -> Option<(usize, f64)> {
         let (mut hits, mut energy) = (0, 0.0);
         for (r, tones) in cw.iter().enumerate() {
-            let Some(s) = self.row(j - ROW * (CODE_ROWS - 1 - r) as i64) else { continue };
+            let Some(s) = self.row(j - ROW * (CODE_ROWS - 1 - r) as i64) else {
+                continue;
+            };
             for &k in tones {
                 energy += f64::from(s.power[k as usize]);
                 hits += usize::from(s.peak[k as usize]);
@@ -118,7 +125,9 @@ impl CtrlDetector {
         let (mut start, mut run) = (0, 0);
         for r in 1..=LEAD_ROWS {
             let jj = j - SPAN - ROW * (i64::from(NO_LEAD_ROW) - r as i64);
-            let ok = self.row(jj).is_some_and(|s| LEAD_IN[r - 1].iter().all(|&k| s.peak[k as usize]));
+            let ok = self
+                .row(jj)
+                .is_some_and(|s| LEAD_IN[r - 1].iter().all(|&k| s.peak[k as usize]));
             if ok {
                 if start == 0 {
                     start = r;
@@ -148,18 +157,31 @@ impl CtrlDetector {
                 if let Some((hits, energy)) = self.correlate(j, self.cb.code(c))
                     && self.best.is_none_or(|b| energy >= b.energy)
                 {
-                    self.best = Some(Best { energy, j, code: c, hits });
+                    self.best = Some(Best {
+                        energy,
+                        j,
+                        code: c,
+                        hits,
+                    });
                     self.hold = HOLD;
                 }
             }
             if self.hold > 0 {
                 self.hold -= 1;
-            } else if let Some(Best { j: jb, code, hits, .. }) = self.best.take() {
+            } else if let Some(Best {
+                j: jb, code, hits, ..
+            }) = self.best.take()
+            {
                 let lead_row = self.lead_row(jb);
                 if lead_row > LEAD_ROWS as u8 && hits < NO_LEAD_HITS {
                     continue;
                 }
-                out.push(CtrlDetection { code, hits, lead_row, t_end: jb * HOP + NF as i64 });
+                out.push(CtrlDetection {
+                    code,
+                    hits,
+                    lead_row,
+                    t_end: jb * HOP + NF as i64,
+                });
                 self.erased = j;
             }
         }

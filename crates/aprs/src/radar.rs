@@ -70,7 +70,15 @@ pub struct Ring {
 impl Radar {
     /// `None` for a position outside the globe, a scale outside 1..=1,000,000
     /// m/px, an empty window, or an expiry not after the fade start.
-    pub fn new(own_lat_e6: i32, own_lon_e6: i32, m_per_px: u32, width: u16, height: u16, fade_after_s: u32, expire_s: u32) -> Option<Radar> {
+    pub fn new(
+        own_lat_e6: i32,
+        own_lon_e6: i32,
+        m_per_px: u32,
+        width: u16,
+        height: u16,
+        fade_after_s: u32,
+        expire_s: u32,
+    ) -> Option<Radar> {
         if own_lat_e6.unsigned_abs() > 90 * DEG as u32
             || own_lon_e6.unsigned_abs() > 180 * DEG as u32
             || !(1..=1_000_000).contains(&m_per_px)
@@ -80,7 +88,15 @@ impl Radar {
         {
             return None;
         }
-        Some(Radar { own_lat_e6, own_lon_e6, m_per_px, width, height, fade_after_s, expire_s })
+        Some(Radar {
+            own_lat_e6,
+            own_lon_e6,
+            m_per_px,
+            width,
+            height,
+            fade_after_s,
+            expire_s,
+        })
     }
 
     pub fn zoom_in(&mut self) {
@@ -111,7 +127,12 @@ impl Radar {
             return None;
         }
         let bearing = (libm::round(b) as u32 % 360) as u16;
-        Some((libm::round(x) as i16, libm::round(y) as i16, d_m as u32, bearing))
+        Some((
+            libm::round(x) as i16,
+            libm::round(y) as i16,
+            d_m as u32,
+            bearing,
+        ))
     }
 
     /// Place the stations that are inside the window and not expired, newest
@@ -121,7 +142,11 @@ impl Radar {
     /// many. `now` is the same clock the table's `heard` uses.
     pub fn place(&self, table: &Table, now: u32, min_dist: u16, out: &mut [Item]) -> usize {
         let mut items = [None::<Item>; MAX_STATIONS];
-        let mut markers = [Marker { x: 0, y: 0, priority: 0 }; MAX_STATIONS];
+        let mut markers = [Marker {
+            x: 0,
+            y: 0,
+            priority: 0,
+        }; MAX_STATIONS];
         let mut n = 0;
         for (i, s) in table.iter().enumerate() {
             let age = now.saturating_sub(s.heard);
@@ -134,7 +159,13 @@ impl Radar {
                 continue;
             };
             let moving = s.pos.speed_knots.is_some_and(|k| k >= 1.0);
-            let priority = if moving { 3 } else if age <= 600 { 2 } else { 1 };
+            let priority = if moving {
+                3
+            } else if age <= 600 {
+                2
+            } else {
+                1
+            };
             items[n] = Some(Item {
                 station: i as u16,
                 x,
@@ -146,7 +177,10 @@ impl Radar {
                 symbol_table: s.pos.symbol_table,
                 symbol_code: s.pos.symbol_code,
                 course_deg: s.pos.course.unwrap_or(0),
-                speed_dkn: s.pos.speed_knots.map_or(0, |k| (k * 10.0).clamp(0.0, 65_535.0) as u16),
+                speed_dkn: s
+                    .pos
+                    .speed_knots
+                    .map_or(0, |k| (k * 10.0).clamp(0.0, 65_535.0) as u16),
                 moving,
                 draw: true,
             });
@@ -214,7 +248,10 @@ impl Radar {
             if r > limit || m > MAX_RANGE_M {
                 break;
             }
-            out[n] = Ring { metres: m as u32, radius_px: r as u16 };
+            out[n] = Ring {
+                metres: m as u32,
+                radius_px: r as u16,
+            };
             n += 1;
             k += 1;
         }
@@ -247,7 +284,10 @@ pub fn format_distance(metres: u32, out: &mut [u8]) -> usize {
     let _ = if metres < 1000 {
         core::fmt::Write::write_fmt(&mut w, format_args!("{} m", metres))
     } else if metres < 10_000 {
-        core::fmt::Write::write_fmt(&mut w, format_args!("{}.{} km", metres / 1000, (metres % 1000) / 100))
+        core::fmt::Write::write_fmt(
+            &mut w,
+            format_args!("{}.{} km", metres / 1000, (metres % 1000) / 100),
+        )
     } else {
         core::fmt::Write::write_fmt(&mut w, format_args!("{} km", metres / 1000))
     };

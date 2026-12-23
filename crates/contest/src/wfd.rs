@@ -21,7 +21,11 @@
 use crate::{Field, Kind, Points, Rules, Scope, MAX_FIELDS};
 
 /// Points per contact: phone 1, CW 2, digital 2 (same as Field Day).
-pub const POINTS: Points = Points { cw: 2, phone: 1, data: 2 };
+pub const POINTS: Points = Points {
+    cw: 2,
+    phone: 1,
+    data: 2,
+};
 
 /// The contest rules for the log (Cabrillo name `WFD`): a class and a
 /// location, one contact per band per mode, no in-log multiplier (the
@@ -32,7 +36,14 @@ pub fn rules() -> Rules {
     exchange[1] = Kind::Section;
     let mut contest = Field::new();
     contest.set(b"WFD");
-    Rules { contest, exchange, fields: 2, dupe: Scope::PerBandMode, points: POINTS, mult: None }
+    Rules {
+        contest,
+        exchange,
+        fields: 2,
+        dupe: Scope::PerBandMode,
+        points: POINTS,
+        mult: None,
+    }
 }
 
 /// Station class letter.

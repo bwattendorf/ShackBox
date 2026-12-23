@@ -12,7 +12,15 @@ fn fleet(seed: u64, n: usize) -> Vec<Vec<u8>> {
             let lon = (rng.next() % 216_000_000) as i32 - 108_000_000;
             let lat = (rng.next() % 108_000_000) as i32 - 54_000_000;
             match k % 5 {
-                0 | 1 => type1(mmsi, lon, lat, (rng.next() % 300) as u16, (rng.next() % 3600) as u16, 77, 33),
+                0 | 1 => type1(
+                    mmsi,
+                    lon,
+                    lat,
+                    (rng.next() % 300) as u16,
+                    (rng.next() % 3600) as u16,
+                    77,
+                    33,
+                ),
                 2 => type18(mmsi, lon, lat, 55, 1234),
                 3 => type24a(mmsi, "SEA SPRITE"),
                 _ => type5(mmsi, 9_000_001, "W1XYZ", "TEST VESSEL ONE", "BOSTON"),
@@ -26,7 +34,10 @@ fn run(air: &Air, sent: &[Vec<u8>]) -> (usize, Receiver) {
     let mut rx = Receiver::new(air.rate).unwrap();
     let got = decode(&mut rx, &x);
     for g in &got {
-        assert!(sent.iter().any(|s| s[..] == *g.bytes()), "a message that was not sent came out");
+        assert!(
+            sent.iter().any(|s| s[..] == *g.bytes()),
+            "a message that was not sent came out"
+        );
     }
     (got.len(), rx)
 }
@@ -40,30 +51,78 @@ fn fields_of_each_type_from_the_air() {
         type18(338_000_111, -lon, -lat, 55, 1234),
         type24a(338_000_111, "SEA SPRITE"),
         type24b(338_000_111, 37, "WDA1234", (12, 3, 2, 2)),
-        type5(366_123_456, 9_123_456, "WXY1234", "TEST VESSEL ONE", "BOSTON"),
+        type5(
+            366_123_456,
+            9_123_456,
+            "WXY1234",
+            "TEST VESSEL ONE",
+            "BOSTON",
+        ),
     ];
     let x = Air::new(48000).signal(&sent);
     let mut rx = Receiver::new(48000).unwrap();
     let got: Vec<Message> = decode(&mut rx, &x).iter().map(|r| r.msg).collect();
     assert_eq!(got.len(), 5);
     let m = &got[0];
-    assert_eq!((m.msg_type, m.mmsi, m.lon, m.lat, m.sog, m.cog, m.heading, m.second), (1, 366_123_456, lon, lat, 123, 2715, 270, 12));
+    assert_eq!(
+        (m.msg_type, m.mmsi, m.lon, m.lat, m.sog, m.cog, m.heading, m.second),
+        (1, 366_123_456, lon, lat, 123, 2715, 270, 12)
+    );
     assert!(m.has_pos && m.accuracy && m.rot == -128);
     let m = &got[1];
-    assert_eq!((m.msg_type, m.mmsi, m.lon, m.lat, m.sog, m.cog, m.heading, m.second), (18, 338_000_111, -lon, -lat, 55, 1234, 511, 42));
+    assert_eq!(
+        (m.msg_type, m.mmsi, m.lon, m.lat, m.sog, m.cog, m.heading, m.second),
+        (18, 338_000_111, -lon, -lat, 55, 1234, 511, 42)
+    );
     assert_eq!((got[2].part, got[2].name.as_str()), (0, "SEA SPRITE"));
     let m = &got[3];
-    assert_eq!((m.part, m.ship_type, m.callsign.as_str()), (1, 37, "WDA1234"));
-    assert_eq!((m.to_bow, m.to_stern, m.to_port, m.to_starboard), (12, 3, 2, 2));
+    assert_eq!(
+        (m.part, m.ship_type, m.callsign.as_str()),
+        (1, 37, "WDA1234")
+    );
+    assert_eq!(
+        (m.to_bow, m.to_stern, m.to_port, m.to_starboard),
+        (12, 3, 2, 2)
+    );
     let m = &got[4];
-    assert_eq!((m.msg_type, m.imo, m.callsign.as_str(), m.name.as_str(), m.destination.as_str()), (5, 9_123_456, "WXY1234", "TEST VESSEL ONE", "BOSTON"));
-    assert_eq!((m.ship_type, m.to_bow, m.to_stern, m.to_port, m.to_starboard, m.draught), (37, 10, 5, 2, 3, 25));
-    assert_eq!((m.eta_month, m.eta_day, m.eta_hour, m.eta_minute), (7, 4, 18, 30));
+    assert_eq!(
+        (
+            m.msg_type,
+            m.imo,
+            m.callsign.as_str(),
+            m.name.as_str(),
+            m.destination.as_str()
+        ),
+        (5, 9_123_456, "WXY1234", "TEST VESSEL ONE", "BOSTON")
+    );
+    assert_eq!(
+        (
+            m.ship_type,
+            m.to_bow,
+            m.to_stern,
+            m.to_port,
+            m.to_starboard,
+            m.draught
+        ),
+        (37, 10, 5, 2, 3, 25)
+    );
+    assert_eq!(
+        (m.eta_month, m.eta_day, m.eta_hour, m.eta_minute),
+        (7, 4, 18, 30)
+    );
 }
 
 #[test]
 fn position_not_available() {
-    let sent = vec![type1(1, ais::msg::LON_NA, ais::msg::LAT_NA, 1023, 3600, 511, 60)];
+    let sent = vec![type1(
+        1,
+        ais::msg::LON_NA,
+        ais::msg::LAT_NA,
+        1023,
+        3600,
+        511,
+        60,
+    )];
     let (_, mut rx) = (0, Receiver::new(48000).unwrap());
     let got = decode(&mut rx, &Air::new(48000).signal(&sent));
     assert_eq!(got.len(), 1);
@@ -77,7 +136,11 @@ fn clean_bursts_at_every_rate() {
         assert_eq!(run(&Air::new(rate), &sent).0, 20, "rate {rate}");
     }
     // A discriminator of the other polarity: NRZI only sees changes.
-    let x: Vec<i16> = Air::new(48000).signal(&sent).iter().map(|v| v.saturating_neg()).collect();
+    let x: Vec<i16> = Air::new(48000)
+        .signal(&sent)
+        .iter()
+        .map(|v| v.saturating_neg())
+        .collect();
     let mut rx = Receiver::new(48000).unwrap();
     assert_eq!(decode(&mut rx, &x).len(), 20);
 }
@@ -107,13 +170,23 @@ fn other_types_give_type_and_mmsi() {
     let mut rx = Receiver::new(48000).unwrap();
     let got = decode(&mut rx, &Air::new(48000).signal(&sent));
     assert_eq!(got.len(), 1);
-    assert_eq!((got[0].msg.msg_type, got[0].msg.mmsi, got[0].msg.has_pos), (21, 993_669_999, false));
+    assert_eq!(
+        (got[0].msg.msg_type, got[0].msg.mmsi, got[0].msg.has_pos),
+        (21, 993_669_999, false)
+    );
 }
 
 #[test]
 fn transmitter_frequency_and_clock_errors() {
     let sent = fleet(2, 15);
-    for (dc, ppm) in [(-800.0, 0.0), (800.0, 0.0), (-500.0, 50.0), (500.0, -50.0), (0.0, 200.0), (300.0, -200.0)] {
+    for (dc, ppm) in [
+        (-800.0, 0.0),
+        (800.0, 0.0),
+        (-500.0, 50.0),
+        (500.0, -50.0),
+        (0.0, 200.0),
+        (300.0, -200.0),
+    ] {
         for rate in [24000, 48000] {
             let mut a = Air::new(rate);
             a.dc_hz = dc;
@@ -146,7 +219,9 @@ fn noise_alone_gives_nothing() {
     let mut rng = Rng::new(4);
     for rate in [24000u32, 48000] {
         let mut rx = Receiver::new(rate).unwrap();
-        let x: Vec<i16> = (0..rate * 20).map(|_| (rng.gauss() * 5000.0) as i16).collect();
+        let x: Vec<i16> = (0..rate * 20)
+            .map(|_| (rng.gauss() * 5000.0) as i16)
+            .collect();
         assert!(decode(&mut rx, &x).is_empty());
     }
 }
@@ -184,7 +259,10 @@ fn noise_sweep() {
                 a.ppm = 30.0;
                 ok += run(&a, &sent).0;
             }
-            println!("{rate} Hz, SNR {db:4.1} dB: {ok} of 80 bursts ({:.0}%)", ok as f64 / 0.8);
+            println!(
+                "{rate} Hz, SNR {db:4.1} dB: {ok} of 80 bursts ({:.0}%)",
+                ok as f64 / 0.8
+            );
             table.push((rate, db, ok));
         }
     }

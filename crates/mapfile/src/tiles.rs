@@ -13,7 +13,10 @@
 //! from the card once). [`open_map`] and [`TileReader`] also take version 1
 //! files, so a caller needs only this one path.
 
-use crate::{crc32, draw_label, draw_line, fetch_into, open, overlaps, Error, Info, Item, Source, HEADER_LEN, MAGIC, MAX_RECORD, REC_LABEL, REC_LINE, V1_MAX_KIND, VERSION};
+use crate::{
+    crc32, draw_label, draw_line, fetch_into, open, overlaps, Error, Info, Item, Source,
+    HEADER_LEN, MAGIC, MAX_RECORD, REC_LABEL, REC_LINE, V1_MAX_KIND, VERSION,
+};
 use aprs::map::View;
 
 /// The tiled version.
@@ -86,7 +89,9 @@ pub struct Map {
 impl Map {
     /// The text to show with the map ("(c) OpenStreetMap contributors").
     pub fn credit(&self) -> &[u8] {
-        self.credit.get(..usize::from(self.credit_len)).unwrap_or(&[])
+        self.credit
+            .get(..usize::from(self.credit_len))
+            .unwrap_or(&[])
     }
 
     /// Grid units across the area (east, north), at most 65535.
@@ -108,7 +113,11 @@ impl Map {
     /// it reaches.
     pub fn level_for(&self, m_per_px: u32) -> usize {
         let n = usize::from(self.nlevels).min(MAX_LEVELS);
-        self.levels.iter().take(n).rposition(|l| l.min_m_per_px <= m_per_px).unwrap_or(0)
+        self.levels
+            .iter()
+            .take(n)
+            .rposition(|l| l.min_m_per_px <= m_per_px)
+            .unwrap_or(0)
     }
 
     fn index_at(&self, level: usize) -> u32 {
@@ -132,7 +141,10 @@ fn units(info: &Info) -> (u32, u32) {
         let s = (i64::from(hi) - i64::from(lo)).max(0);
         ((s + step - 1) / step).min(65_535) as u32
     };
-    (span(info.min_lon_e6, info.max_lon_e6), span(info.min_lat_e6, info.max_lat_e6))
+    (
+        span(info.min_lon_e6, info.max_lon_e6),
+        span(info.min_lat_e6, info.max_lat_e6),
+    )
 }
 
 fn le32(b: &[u8], at: usize) -> Result<u32, Error> {
@@ -160,8 +172,22 @@ pub fn open_map<S: Source>(src: &mut S) -> Result<Map, Error> {
         let info = open(src)?;
         let mut credit = [0u8; MAX_CREDIT];
         credit[..OSM_CREDIT.len()].copy_from_slice(OSM_CREDIT);
-        let level = Level { min_m_per_px: 0, shift: MAX_SHIFT, kinds: 0x0F, labels: 0x01 };
-        return Ok(Map { version: VERSION, info, levels: [level, Level::default(), Level::default(), Level::default()], nlevels: 1, credit, credit_len: OSM_CREDIT.len() as u8, index_len: 0, data_len: 0 });
+        let level = Level {
+            min_m_per_px: 0,
+            shift: MAX_SHIFT,
+            kinds: 0x0F,
+            labels: 0x01,
+        };
+        return Ok(Map {
+            version: VERSION,
+            info,
+            levels: [level, Level::default(), Level::default(), Level::default()],
+            nlevels: 1,
+            credit,
+            credit_len: OSM_CREDIT.len() as u8,
+            index_len: 0,
+            data_len: 0,
+        });
     }
     if h[4] != VERSION_TILED {
         return Err(Error::Version);
@@ -177,7 +203,11 @@ pub fn open_map<S: Source>(src: &mut S) -> Result<Map, Error> {
     }
     let nlevels = h[5];
     let credit_len = h[6];
-    if !(1..=MAX_LEVELS as u8).contains(&nlevels) || credit_len == 0 || usize::from(credit_len) > MAX_CREDIT || h[7] != 0 {
+    if !(1..=MAX_LEVELS as u8).contains(&nlevels)
+        || credit_len == 0
+        || usize::from(credit_len) > MAX_CREDIT
+        || h[7] != 0
+    {
         return Err(Error::Header);
     }
     let info = Info {
@@ -192,21 +222,37 @@ pub fn open_map<S: Source>(src: &mut S) -> Result<Map, Error> {
     let data_len = le32(&h, 28)?;
     let ok_lat = |v: i32| v.unsigned_abs() <= 90_000_000;
     let ok_lon = |v: i32| v.unsigned_abs() <= 180_000_000;
-    if !ok_lat(info.min_lat_e6) || !ok_lat(info.max_lat_e6) || !ok_lon(info.min_lon_e6) || !ok_lon(info.max_lon_e6) || info.min_lat_e6 >= info.max_lat_e6 || info.min_lon_e6 >= info.max_lon_e6 || !(1..=100_000).contains(&info.step_e6) {
+    if !ok_lat(info.min_lat_e6)
+        || !ok_lat(info.max_lat_e6)
+        || !ok_lon(info.min_lon_e6)
+        || !ok_lon(info.max_lon_e6)
+        || info.min_lat_e6 >= info.max_lat_e6
+        || info.min_lon_e6 >= info.max_lon_e6
+        || !(1..=100_000).contains(&info.step_e6)
+    {
         return Err(Error::Header);
     }
     let mut levels = [Level::default(); MAX_LEVELS];
     for (i, l) in levels.iter_mut().enumerate() {
         let at = 32 + i * 8;
         let e = h.get(at..at + 8).ok_or(Error::Header)?;
-        let lv = Level { min_m_per_px: le32(e, 0)?, shift: e[4], kinds: e[5], labels: e[6] };
+        let lv = Level {
+            min_m_per_px: le32(e, 0)?,
+            shift: e[4],
+            kinds: e[5],
+            labels: e[6],
+        };
         if i >= usize::from(nlevels) {
             if e.iter().any(|&b| b != 0) {
                 return Err(Error::Header);
             }
             continue;
         }
-        if e[7] != 0 || !(MIN_SHIFT..=MAX_SHIFT).contains(&lv.shift) || lv.kinds & !KINDS_MASK != 0 || lv.labels & !LABELS_MASK != 0 {
+        if e[7] != 0
+            || !(MIN_SHIFT..=MAX_SHIFT).contains(&lv.shift)
+            || lv.kinds & !KINDS_MASK != 0
+            || lv.labels & !LABELS_MASK != 0
+        {
             return Err(Error::Header);
         }
         *l = lv;
@@ -226,7 +272,16 @@ pub fn open_map<S: Source>(src: &mut S) -> Result<Map, Error> {
         return Err(Error::Header);
     }
     let index_crc = le32(&h, 128)?;
-    let mut map = Map { version: VERSION_TILED, info, levels, nlevels, credit, credit_len, index_len: 0, data_len };
+    let mut map = Map {
+        version: VERSION_TILED,
+        info,
+        levels,
+        nlevels,
+        credit,
+        credit_len,
+        index_len: 0,
+        data_len,
+    };
     let mut index_len = 0u64;
     for l in 0..usize::from(nlevels) {
         let (nx, ny) = map.tiles(l);
@@ -365,12 +420,24 @@ impl<'a> TileReader<'a> {
             return None;
         }
         let (rec, chunk) = work.split_at_mut(MAX_RECORD);
-        Some(TileReader { rec, chunk, chunk_at: 0, chunk_len: 0 })
+        Some(TileReader {
+            rec,
+            chunk,
+            chunk_at: 0,
+            chunk_len: 0,
+        })
     }
 
     fn fetch<S: Source>(&mut self, src: &mut S, at: u32, len: usize) -> Result<(), Error> {
         let dst = self.rec.get_mut(..len).ok_or(Error::Record)?;
-        fetch_into(self.chunk, &mut self.chunk_at, &mut self.chunk_len, src, at, dst)
+        fetch_into(
+            self.chunk,
+            &mut self.chunk_at,
+            &mut self.chunk_len,
+            src,
+            at,
+            dst,
+        )
     }
 
     /// CRC-32 of `len` bytes at `at`, read through the read-ahead (so a tile
@@ -398,8 +465,19 @@ impl<'a> TileReader<'a> {
 
     /// Walk the records in `span`; with a view, draw them. The number of
     /// records.
-    fn walk<S: Source, F: FnMut(Item)>(&mut self, src: &mut S, info: &Info, span: Span, view: Option<&View>, out: &mut F) -> Result<u32, Error> {
-        let Span { start, end, max_kind } = span;
+    fn walk<S: Source, F: FnMut(Item)>(
+        &mut self,
+        src: &mut S,
+        info: &Info,
+        span: Span,
+        view: Option<&View>,
+        out: &mut F,
+    ) -> Result<u32, Error> {
+        let Span {
+            start,
+            end,
+            max_kind,
+        } = span;
         let wh = view.map(|v| (v, i64::from(v.width) - 1, i64::from(v.height) - 1));
         let mut at = start;
         let mut seen = 0u32;
@@ -408,7 +486,10 @@ impl<'a> TileReader<'a> {
                 return Err(Error::Record);
             }
             self.fetch(src, at, 3)?;
-            let (ty, len) = (self.rec[0], usize::from(u16::from_le_bytes([self.rec[1], self.rec[2]])));
+            let (ty, len) = (
+                self.rec[0],
+                usize::from(u16::from_le_bytes([self.rec[1], self.rec[2]])),
+            );
             if len > MAX_RECORD || u64::from(at) + 3 + len as u64 > u64::from(end) {
                 return Err(Error::Record);
             }
@@ -426,7 +507,13 @@ impl<'a> TileReader<'a> {
     }
 
     /// The (offset, end) of tile `idx` at `level`, relative to the data.
-    fn tile_span<S: Source>(&mut self, src: &mut S, map: &Map, level: usize, idx: u32) -> Result<(u32, u32, u32), Error> {
+    fn tile_span<S: Source>(
+        &mut self,
+        src: &mut S,
+        map: &Map,
+        level: usize,
+        idx: u32,
+    ) -> Result<(u32, u32, u32), Error> {
         let at = map.index_at(level) + idx * ENTRY_LEN as u32;
         self.fetch(src, at, 2 * ENTRY_LEN)?;
         let e = self.rec.get(..2 * ENTRY_LEN).ok_or(Error::Record)?;
@@ -438,17 +525,38 @@ impl<'a> TileReader<'a> {
     }
 
     /// Check one tile's CRC, then walk (and with a view draw) it.
-    fn tile<S: Source, F: FnMut(Item)>(&mut self, src: &mut S, map: &Map, (level, idx): (usize, u32), view: Option<&View>, stats: &mut Stats, out: &mut F) -> Result<(), Error> {
+    fn tile<S: Source, F: FnMut(Item)>(
+        &mut self,
+        src: &mut S,
+        map: &Map,
+        (level, idx): (usize, u32),
+        view: Option<&View>,
+        stats: &mut Stats,
+        out: &mut F,
+    ) -> Result<(), Error> {
         let (off, end, want) = self.tile_span(src, map, level, idx)?;
         if off == end {
             return Ok(());
         }
         let base = map.data_at();
-        let (a, b) = (base.checked_add(off).ok_or(Error::Record)?, base.checked_add(end).ok_or(Error::Record)?);
+        let (a, b) = (
+            base.checked_add(off).ok_or(Error::Record)?,
+            base.checked_add(end).ok_or(Error::Record)?,
+        );
         if self.crc_of(src, a, b - a)? != want {
             return Err(Error::Crc);
         }
-        self.walk(src, &map.info, Span { start: a, end: b, max_kind: V2_MAX_KIND }, view, out)?;
+        self.walk(
+            src,
+            &map.info,
+            Span {
+                start: a,
+                end: b,
+                max_kind: V2_MAX_KIND,
+            },
+            view,
+            out,
+        )?;
         stats.tiles += 1;
         stats.bytes += b - a;
         Ok(())
@@ -458,7 +566,13 @@ impl<'a> TileReader<'a> {
     /// `out`, as [`crate::Drawer::draw`] does. Version 2 reads only the
     /// tiles of the level for the window's scale that the window touches,
     /// and refuses a tile whose CRC does not match ([`Error::Crc`]).
-    pub fn draw<S: Source, F: FnMut(Item)>(&mut self, src: &mut S, map: &Map, view: &View, mut out: F) -> Result<Stats, Error> {
+    pub fn draw<S: Source, F: FnMut(Item)>(
+        &mut self,
+        src: &mut S,
+        map: &Map,
+        view: &View,
+        mut out: F,
+    ) -> Result<Stats, Error> {
         // The read-ahead belongs to this call's source only.
         self.chunk_len = 0;
         let mut src = Counting { src, reads: 0 };
@@ -468,7 +582,17 @@ impl<'a> TileReader<'a> {
         }
         if map.version != VERSION_TILED {
             let end = HEADER_LEN as u32 + map.info.payload_len;
-            let n = self.walk(&mut src, &map.info, Span { start: HEADER_LEN as u32, end, max_kind: V1_MAX_KIND }, Some(view), &mut out)?;
+            let n = self.walk(
+                &mut src,
+                &map.info,
+                Span {
+                    start: HEADER_LEN as u32,
+                    end,
+                    max_kind: V1_MAX_KIND,
+                },
+                Some(view),
+                &mut out,
+            )?;
             if n != map.info.records {
                 return Err(Error::Record);
             }
@@ -486,7 +610,14 @@ impl<'a> TileReader<'a> {
         let (ty0, ty1) = ((y0 >> shift).min(ny - 1), (y1 >> shift).min(ny - 1));
         for ty in ty0..=ty1 {
             for tx in tx0..=tx1 {
-                self.tile(&mut src, map, (level, ty * nx + tx), Some(view), &mut stats, &mut out)?;
+                self.tile(
+                    &mut src,
+                    map,
+                    (level, ty * nx + tx),
+                    Some(view),
+                    &mut stats,
+                    &mut out,
+                )?;
             }
         }
         stats.reads = src.reads;
@@ -502,7 +633,17 @@ impl<'a> TileReader<'a> {
         let mut none = |_: Item| {};
         if map.version != VERSION_TILED {
             let end = HEADER_LEN as u32 + map.info.payload_len;
-            let n = self.walk(src, &map.info, Span { start: HEADER_LEN as u32, end, max_kind: V1_MAX_KIND }, None, &mut none)?;
+            let n = self.walk(
+                src,
+                &map.info,
+                Span {
+                    start: HEADER_LEN as u32,
+                    end,
+                    max_kind: V1_MAX_KIND,
+                },
+                None,
+                &mut none,
+            )?;
             if n != map.info.records {
                 return Err(Error::Record);
             }
@@ -523,7 +664,10 @@ impl<'a> TileReader<'a> {
 fn grid_window(map: &Map, view: &View) -> (u32, u32, u32, u32) {
     let (ux, uy) = map.units();
     let (lat_a, lon_a) = view.from_screen(0, 0);
-    let (lat_b, lon_b) = view.from_screen((view.width as i32 - 1).clamp(0, 32_767) as i16, (view.height as i32 - 1).clamp(0, 32_767) as i16);
+    let (lat_b, lon_b) = view.from_screen(
+        (view.width as i32 - 1).clamp(0, 32_767) as i16,
+        (view.height as i32 - 1).clamp(0, 32_767) as i16,
+    );
     let (lon_lo, lon_hi) = (i64::from(lon_a.min(lon_b)), i64::from(lon_a.max(lon_b)));
     let (lat_lo, lat_hi) = (i64::from(lat_a.min(lat_b)), i64::from(lat_a.max(lat_b)));
     if lon_hi - lon_lo > 180_000_000 {
@@ -532,8 +676,17 @@ fn grid_window(map: &Map, view: &View) -> (u32, u32, u32, u32) {
     let step = i64::from(map.info.step_e6.max(1));
     let g = |v: i64, min: i32, max: u32, up: bool| -> u32 {
         let d = v - i64::from(min);
-        let q = if up { d.div_euclid(step) + 2 } else { d.div_euclid(step) - 1 };
+        let q = if up {
+            d.div_euclid(step) + 2
+        } else {
+            d.div_euclid(step) - 1
+        };
         q.clamp(0, i64::from(max)) as u32
     };
-    (g(lon_lo, map.info.min_lon_e6, ux, false), g(lat_lo, map.info.min_lat_e6, uy, false), g(lon_hi, map.info.min_lon_e6, ux, true), g(lat_hi, map.info.min_lat_e6, uy, true))
+    (
+        g(lon_lo, map.info.min_lon_e6, ux, false),
+        g(lat_lo, map.info.min_lat_e6, uy, false),
+        g(lon_hi, map.info.min_lon_e6, ux, true),
+        g(lat_hi, map.info.min_lat_e6, uy, true),
+    )
 }

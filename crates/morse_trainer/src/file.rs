@@ -20,14 +20,25 @@ pub enum FileError {
     Empty,
     TooManyLines,
     /// 1-based line number.
-    LineTooLong { line: u32 },
+    LineTooLong {
+        line: u32,
+    },
     /// A byte that is not printable text (NUL, a control byte, or a byte
     /// above 127).
-    NotText { line: u32, col: u32 },
+    NotText {
+        line: u32,
+        col: u32,
+    },
     /// A printable character Morse has no code for.
-    Unsendable { line: u32, col: u32 },
+    Unsendable {
+        line: u32,
+        col: u32,
+    },
     /// A `<..>` that is not a known prosign.
-    BadProsign { line: u32, col: u32 },
+    BadProsign {
+        line: u32,
+        col: u32,
+    },
 }
 
 impl FileError {
@@ -72,7 +83,11 @@ impl Default for FileIndex {
 
 impl FileIndex {
     pub const fn new() -> Self {
-        FileIndex { start: [0; MAX_LINES], len: [0; MAX_LINES], n: 0 }
+        FileIndex {
+            start: [0; MAX_LINES],
+            len: [0; MAX_LINES],
+            n: 0,
+        }
     }
 
     /// Forget the file (no items).
@@ -100,7 +115,11 @@ impl FileIndex {
             return Err(FileError::TooBig);
         }
         // A UTF-8 byte order mark at the start is allowed and skipped.
-        let skip = if data.starts_with(&[0xEF, 0xBB, 0xBF]) { 3 } else { 0 };
+        let skip = if data.starts_with(&[0xEF, 0xBB, 0xBF]) {
+            3
+        } else {
+            0
+        };
         let mut at = skip;
         let mut line_no = 0u32;
         while at < data.len() {
@@ -170,7 +189,10 @@ fn check_line(body: &[u8], line: u32, lead: u32) -> Result<(), FileError> {
             let end = rest.iter().position(|&c| c == b'>');
             let name = end.and_then(|e| rest.get(..e)).unwrap_or(&[]);
             let ok = end.is_some_and(|e| e <= 4)
-                && core::str::from_utf8(name).ok().and_then(cw::morse::prosign).is_some();
+                && core::str::from_utf8(name)
+                    .ok()
+                    .and_then(cw::morse::prosign)
+                    .is_some();
             if !ok {
                 return Err(FileError::BadProsign { line, col });
             }
@@ -206,11 +228,26 @@ mod tests {
         let mut ix = FileIndex::new();
         assert_eq!(ix.build(b""), Err(FileError::Empty));
         assert_eq!(ix.build(b"# only\n\n  \n"), Err(FileError::Empty));
-        assert_eq!(ix.build(b"ABC\nA#B"), Err(FileError::Unsendable { line: 2, col: 2 }));
-        assert_eq!(ix.build(b"OK\n caf\xC3\xA9"), Err(FileError::NotText { line: 2, col: 5 }));
-        assert_eq!(ix.build(b"A\0B"), Err(FileError::NotText { line: 1, col: 2 }));
-        assert_eq!(ix.build(b"<XX> A"), Err(FileError::BadProsign { line: 1, col: 1 }));
-        assert_eq!(ix.build(b"A <SK"), Err(FileError::BadProsign { line: 1, col: 3 }));
+        assert_eq!(
+            ix.build(b"ABC\nA#B"),
+            Err(FileError::Unsendable { line: 2, col: 2 })
+        );
+        assert_eq!(
+            ix.build(b"OK\n caf\xC3\xA9"),
+            Err(FileError::NotText { line: 2, col: 5 })
+        );
+        assert_eq!(
+            ix.build(b"A\0B"),
+            Err(FileError::NotText { line: 1, col: 2 })
+        );
+        assert_eq!(
+            ix.build(b"<XX> A"),
+            Err(FileError::BadProsign { line: 1, col: 1 })
+        );
+        assert_eq!(
+            ix.build(b"A <SK"),
+            Err(FileError::BadProsign { line: 1, col: 3 })
+        );
         assert_eq!(ix.lines(), 0, "an error leaves nothing indexed");
         let long = vec![b'E'; MAX_LINE + 1];
         assert_eq!(ix.build(&long), Err(FileError::LineTooLong { line: 1 }));

@@ -129,7 +129,14 @@ impl AudioModulator {
 
     /// Begin: sync tone at `base_hz`, samples at `rate` (8000..=96000),
     /// peak `amplitude` (0..=32767).
-    pub fn start(&mut self, tones: &[u8; SYMBOLS], mode: Submode, rate: u32, base_hz: f32, amplitude: i16) {
+    pub fn start(
+        &mut self,
+        tones: &[u8; SYMBOLS],
+        mode: Submode,
+        rate: u32,
+        base_hz: f32,
+        amplitude: i16,
+    ) {
         self.tones = *tones;
         self.spacing = mode.spacing();
         self.rate = rate.clamp(8_000, 96_000);

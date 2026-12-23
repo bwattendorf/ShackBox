@@ -70,7 +70,15 @@ pub struct Block {
 
 impl Block {
     const fn empty() -> Block {
-        Block { raw: [0; RAW_MAX], len: 0, text_at: 0, text_len: 0, bcs: 0, bcs_ok: false, parity_errors: 0 }
+        Block {
+            raw: [0; RAW_MAX],
+            len: 0,
+            text_at: 0,
+            text_len: 0,
+            bcs: 0,
+            bcs_ok: false,
+            parity_errors: 0,
+        }
     }
 
     fn ch(&self, i: usize) -> u8 {
@@ -109,7 +117,9 @@ impl Block {
     /// received, see [`Block::parity_errors`]). Empty for a block with no
     /// text.
     pub fn text(&self) -> impl Iterator<Item = u8> + '_ {
-        self.raw[self.text_at..self.text_at + self.text_len].iter().map(|&c| c & 0x7f)
+        self.raw[self.text_at..self.text_at + self.text_len]
+            .iter()
+            .map(|&c| c & 0x7f)
     }
 
     pub fn text_len(&self) -> usize {
@@ -176,7 +186,10 @@ impl Default for Hunt {
 
 impl Hunt {
     pub const fn new() -> Hunt {
-        Hunt { sreg: 0, last: true }
+        Hunt {
+            sreg: 0,
+            last: true,
+        }
     }
 
     pub fn reset(&mut self) {
@@ -196,7 +209,11 @@ impl Hunt {
         let up = (self.sreg ^ SYNC).count_ones();
         let down = (self.sreg ^ !SYNC & SYNC_MASK).count_ones();
         let errors = up.min(down);
-        (errors <= SYNC_ERRORS).then_some(Sync { errors, invert: down < up, last: bit })
+        (errors <= SYNC_ERRORS).then_some(Sync {
+            errors,
+            invert: down < up,
+            last: bit,
+        })
     }
 }
 
@@ -233,7 +250,11 @@ impl Framer {
             bcs: [0; 2],
             nbcs: 0,
             blk: Block::empty(),
-            stats: Stats { syncs: 0, bad_headers: 0, too_long: 0 },
+            stats: Stats {
+                syncs: 0,
+                bad_headers: 0,
+                too_long: 0,
+            },
         }
     }
 
@@ -349,13 +370,19 @@ mod tests {
     /// A block's bits as sent from the sync on (no pre-key), with the BCS
     /// and DEL.
     fn bits(body: &[u8], bcs: Option<u16>) -> Vec<bool> {
-        let mut chars: Vec<u8> = [b'+', b'*', SYN, SYN, SOH].iter().map(|&c| with_parity(c)).collect();
+        let mut chars: Vec<u8> = [b'+', b'*', SYN, SYN, SOH]
+            .iter()
+            .map(|&c| with_parity(c))
+            .collect();
         let raw: Vec<u8> = body.iter().map(|&c| with_parity(c)).collect();
         let crc = bcs.unwrap_or_else(|| crc::bcs(&raw));
         chars.extend(&raw);
         chars.extend(crc.to_le_bytes());
         chars.push(with_parity(DEL));
-        chars.iter().flat_map(|&c| (0..8).map(move |k| c >> k & 1 == 1)).collect()
+        chars
+            .iter()
+            .flat_map(|&c| (0..8).map(move |k| c >> k & 1 == 1))
+            .collect()
     }
 
     fn run(f: &mut Framer, bits: &[bool], invert: bool) -> Vec<(Vec<u8>, bool, u16)> {

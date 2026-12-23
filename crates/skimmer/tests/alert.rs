@@ -26,7 +26,9 @@ fn watch_list_hit() {
     // A spot not on the list, no entity: nothing.
     assert_eq!(a.feed(&sig("K1ABC", 600.0, 20.0, 22.0, 1000), 0), None);
     // The watched call: a Watch alert, regardless of entity.
-    let al = a.feed(&sig("W1BAW", 700.0, 15.0, 20.0, 2000), 0).expect("alert");
+    let al = a
+        .feed(&sig("W1BAW", 700.0, 15.0, 20.0, 2000), 0)
+        .expect("alert");
     assert_eq!(al.kind, AlertKind::Watch);
     assert_eq!(al.call(), "W1BAW");
     assert_eq!(al.offset_hz, 700.0);
@@ -53,10 +55,12 @@ fn new_entity_detection() {
     a.mark_worked(291); // say the USA is already worked
     assert!(a.is_worked(291));
     assert!(!a.is_worked(1)); // Canada not worked
-    // A worked entity: no alert.
+                              // A worked entity: no alert.
     assert_eq!(a.feed(&sig("K1ABC", 500.0, 18.0, 25.0, 1000), 291), None);
     // A new entity: NewEntity alert.
-    let al = a.feed(&sig("VE3XYZ", 800.0, 12.0, 24.0, 2000), 1).expect("alert");
+    let al = a
+        .feed(&sig("VE3XYZ", 800.0, 12.0, 24.0, 2000), 1)
+        .expect("alert");
     assert_eq!(al.kind, AlertKind::NewEntity);
     assert_eq!(al.dxcc, 1);
     assert_eq!(al.call(), "VE3XYZ");
@@ -69,7 +73,9 @@ fn watch_beats_new_entity() {
     let mut a = Alert::new();
     a.watch_add(b"VE3XYZ");
     // A call that is both watched AND a new entity reports Watch.
-    let al = a.feed(&sig("VE3XYZ", 800.0, 12.0, 24.0, 1000), 1).expect("alert");
+    let al = a
+        .feed(&sig("VE3XYZ", 800.0, 12.0, 24.0, 1000), 1)
+        .expect("alert");
     assert_eq!(al.kind, AlertKind::Watch);
 }
 
@@ -81,19 +87,29 @@ fn rate_limit_window() {
     // First hit alerts.
     assert!(a.feed(&sig("W1BAW", 600.0, 20.0, 20.0, 0), 0).is_some());
     // Again within the window: suppressed.
-    assert!(a.feed(&sig("W1BAW", 605.0, 21.0, 20.0, 60_000), 0).is_none());
+    assert!(a
+        .feed(&sig("W1BAW", 605.0, 21.0, 20.0, 60_000), 0)
+        .is_none());
     // Just before the window closes: still suppressed.
-    assert!(a.feed(&sig("W1BAW", 605.0, 21.0, 20.0, 599_000), 0).is_none());
+    assert!(a
+        .feed(&sig("W1BAW", 605.0, 21.0, 20.0, 599_000), 0)
+        .is_none());
     // After the window: alerts again.
-    assert!(a.feed(&sig("W1BAW", 605.0, 21.0, 20.0, 600_001), 0).is_some());
+    assert!(a
+        .feed(&sig("W1BAW", 605.0, 21.0, 20.0, 600_001), 0)
+        .is_some());
 
     // New-entity is rate limited by ENTITY, not call: a second call of
     // the same new entity within the window is suppressed.
     let mut b = Alert::new();
     assert!(b.feed(&sig("VE3AAA", 700.0, 10.0, 20.0, 0), 1).is_some());
-    assert!(b.feed(&sig("VE3BBB", 710.0, 11.0, 20.0, 5_000), 1).is_none());
+    assert!(b
+        .feed(&sig("VE3BBB", 710.0, 11.0, 20.0, 5_000), 1)
+        .is_none());
     // A different new entity still alerts.
-    assert!(b.feed(&sig("G0ABC", 720.0, 12.0, 20.0, 6_000), 223).is_some());
+    assert!(b
+        .feed(&sig("G0ABC", 720.0, 12.0, 20.0, 6_000), 223)
+        .is_some());
 }
 
 #[test]
@@ -223,8 +239,10 @@ P W K N AA AK
 
     let mut a = Alert::new();
     a.mark_worked(291); // USA already worked
-    // A US call: resolved to 291, worked -> no alert.
-    assert!(a.feed_lookup(&sig("K1ABC", 500.0, 20.0, 25.0, 1000), &table).is_none());
+                        // A US call: resolved to 291, worked -> no alert.
+    assert!(a
+        .feed_lookup(&sig("K1ABC", 500.0, 20.0, 25.0, 1000), &table)
+        .is_none());
     // A Canadian call: resolved to 1, new -> NewEntity alert.
     let al = a
         .feed_lookup(&sig("VE3XYZ", 800.0, 12.0, 24.0, 2000), &table)
@@ -233,6 +251,8 @@ P W K N AA AK
     assert_eq!(al.dxcc, 1);
     // A call the table cannot place: entity 0, no new-one alert, but it
     // still ranks and a watch would still fire.
-    assert!(a.feed_lookup(&sig("5Z4XX", 900.0, 15.0, 20.0, 3000), &table).is_none());
+    assert!(a
+        .feed_lookup(&sig("5Z4XX", 900.0, 15.0, 20.0, 3000), &table)
+        .is_none());
     assert_eq!(a.rank_len(), 3);
 }

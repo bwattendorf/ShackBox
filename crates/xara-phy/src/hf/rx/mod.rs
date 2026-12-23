@@ -7,8 +7,8 @@ pub mod psk;
 pub mod receiver;
 pub mod snr;
 
-use num_complex::Complex64;
 use core::f64::consts::PI;
+use num_complex::Complex64;
 
 pub use crate::ofdm::FS;
 pub const FS3: f64 = 3000.0;

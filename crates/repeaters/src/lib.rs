@@ -70,7 +70,10 @@ pub const BANDS: [(u32, u32); 5] = [
 
 /// Bit of the band `khz` is in, or 0 when in none of [`BANDS`].
 pub fn band_bit(khz: u32) -> u32 {
-    BANDS.iter().position(|&(lo, hi)| (lo..=hi).contains(&khz)).map_or(0, |i| 1 << i)
+    BANDS
+        .iter()
+        .position(|&(lo, hi)| (lo..=hi).contains(&khz))
+        .map_or(0, |i| 1 << i)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,8 +157,14 @@ pub fn fixed(s: &[u8], places: u32) -> Option<i64> {
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(s.len());
-    let b = s.iter().rposition(|c| !c.is_ascii_whitespace()).map_or(a, |i| i + 1);
+    let a = s
+        .iter()
+        .position(|c| !c.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let b = s
+        .iter()
+        .rposition(|c| !c.is_ascii_whitespace())
+        .map_or(a, |i| i + 1);
     s.get(a..b).unwrap_or(&[])
 }
 
@@ -227,7 +236,11 @@ pub struct Reader {
 
 impl Reader {
     pub const fn new() -> Self {
-        Reader { cols: None, lines: 0, errors: 0 }
+        Reader {
+            cols: None,
+            lines: 0,
+            errors: 0,
+        }
     }
 
     /// One line (without its end of line). `Ok(None)` for the header, a
@@ -284,9 +297,15 @@ impl Reader {
             self.cols = Some(c);
             return Ok(None);
         };
-        let get = |col: Option<u8>| col.and_then(|i| fields.get(usize::from(i))).map(|s| trim(s)).unwrap_or(&[]);
+        let get = |col: Option<u8>| {
+            col.and_then(|i| fields.get(usize::from(i)))
+                .map(|s| trim(s))
+                .unwrap_or(&[])
+        };
         let khz = |s: &[u8]| fixed(s, 3).and_then(|v| i32::try_from(v).ok());
-        let out = khz(get(c.freq)).filter(|v| *v > 0).ok_or(LineError::BadValue)?;
+        let out = khz(get(c.freq))
+            .filter(|v| *v > 0)
+            .ok_or(LineError::BadValue)?;
         let offset = if !get(c.offset).is_empty() {
             khz(get(c.offset)).ok_or(LineError::BadValue)?
         } else if !get(c.input).is_empty() {
@@ -298,17 +317,29 @@ impl Reader {
         let tone_dhz = if tone.is_empty() || tone.eq_ignore_ascii_case(b"none") {
             0
         } else {
-            fixed(tone, 1).and_then(|v| u16::try_from(v).ok()).filter(|v| (600..=2600).contains(v)).ok_or(LineError::BadValue)?
+            fixed(tone, 1)
+                .and_then(|v| u16::try_from(v).ok())
+                .filter(|v| (600..=2600).contains(v))
+                .ok_or(LineError::BadValue)?
         };
         let dcs_s = get(c.dcs);
         let dcs = if dcs_s.is_empty() {
             0
         } else {
-            fixed(dcs_s, 0).and_then(|v| u16::try_from(v).ok()).filter(|v| *v <= 777).ok_or(LineError::BadValue)?
+            fixed(dcs_s, 0)
+                .and_then(|v| u16::try_from(v).ok())
+                .filter(|v| *v <= 777)
+                .ok_or(LineError::BadValue)?
         };
-        let lat = fixed(get(c.lat), 7).and_then(|v| i32::try_from(v).ok()).filter(|v| v.abs() <= 900_000_000);
-        let lon = fixed(get(c.lon), 7).and_then(|v| i32::try_from(v).ok()).filter(|v| v.abs() <= 1_800_000_000);
-        let (Some(lat_e7), Some(lon_e7)) = (lat, lon) else { return Err(LineError::BadValue) };
+        let lat = fixed(get(c.lat), 7)
+            .and_then(|v| i32::try_from(v).ok())
+            .filter(|v| v.abs() <= 900_000_000);
+        let lon = fixed(get(c.lon), 7)
+            .and_then(|v| i32::try_from(v).ok())
+            .filter(|v| v.abs() <= 1_800_000_000);
+        let (Some(lat_e7), Some(lon_e7)) = (lat, lon) else {
+            return Err(LineError::BadValue);
+        };
         let mut call = [0u8; CALL_LEN];
         copy_text(&mut call, get(c.call));
         let mut name = [0u8; NAME_LEN];
@@ -372,7 +403,12 @@ pub struct Nearest<const N: usize> {
 
 impl<const N: usize> Nearest<N> {
     pub const fn new(filter: Filter) -> Self {
-        Nearest { filter, best: [None; N], reader: Reader::new(), matched: 0 }
+        Nearest {
+            filter,
+            best: [None; N],
+            reader: Reader::new(),
+            matched: 0,
+        }
     }
 
     /// Feed one CSV line.
@@ -412,9 +448,16 @@ impl<const N: usize> Nearest<N> {
             }
         }
         self.matched = self.matched.wrapping_add(1);
-        let item = Found { rpt: r, dist_m: libm::round(d_km * 1000.0) as u32, bearing };
+        let item = Found {
+            rpt: r,
+            dist_m: libm::round(d_km * 1000.0) as u32,
+            bearing,
+        };
         // Insert in distance order, dropping the farthest when full.
-        let pos = self.best.iter().position(|s| s.is_none_or(|x| item.dist_m < x.dist_m));
+        let pos = self
+            .best
+            .iter()
+            .position(|s| s.is_none_or(|x| item.dist_m < x.dist_m));
         let Some(pos) = pos else { return };
         let mut carry = Some(item);
         for slot in self.best.iter_mut().skip(pos) {

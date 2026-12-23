@@ -101,7 +101,10 @@ pub fn login_response(key: &[u8; 32], challenge: &[u8; 16]) -> [u8; 32] {
 
 /// The MAC of a command.
 pub fn command_mac(key: &[u8; 32], challenge: &[u8; 16], counter: u32, op: Op) -> [u8; MAC_LEN] {
-    let full = hmac(key, &[b"SBX-CMD", challenge, &counter.to_le_bytes(), &[op.code()]]);
+    let full = hmac(
+        key,
+        &[b"SBX-CMD", challenge, &counter.to_le_bytes(), &[op.code()]],
+    );
     let mut m = [0u8; MAC_LEN];
     m.copy_from_slice(full.get(..MAC_LEN).unwrap_or(&[0; MAC_LEN]));
     m
@@ -141,7 +144,12 @@ impl Gate {
     /// `heartbeat_ms` (200..10000): PTT drops this long after the last
     /// command; `max_key_ms` (1000..600000): the longest key-down;
     /// `lockout_ms`: the wait after five wrong logins.
-    pub const fn new(key: Option<[u8; 32]>, heartbeat_ms: u32, max_key_ms: u32, lockout_ms: u32) -> Self {
+    pub const fn new(
+        key: Option<[u8; 32]>,
+        heartbeat_ms: u32,
+        max_key_ms: u32,
+        lockout_ms: u32,
+    ) -> Self {
         Gate {
             key,
             heartbeat_ms: clamp(heartbeat_ms, 200, 10_000),
@@ -225,7 +233,13 @@ impl Gate {
     }
 
     /// A command from the page.
-    pub fn command(&mut self, now: u32, counter: u32, op: u8, mac: &[u8; MAC_LEN]) -> Result<(), Refused> {
+    pub fn command(
+        &mut self,
+        now: u32,
+        counter: u32,
+        op: u8,
+        mac: &[u8; MAC_LEN],
+    ) -> Result<(), Refused> {
         let key = self.key.ok_or(Refused::NoPassword)?;
         let ch = self.challenge.ok_or(Refused::NotLoggedIn)?;
         if !self.logged_in {
@@ -259,7 +273,10 @@ impl Gate {
     /// heartbeat is lost or the key-down limit is reached. The transmit
     /// code must still check the transmit switch and the other limits.
     pub fn ptt(&mut self, now: u32) -> bool {
-        if self.ptt && (since(now, self.last_seen) >= self.heartbeat_ms || since(now, self.key_start) >= self.max_key_ms) {
+        if self.ptt
+            && (since(now, self.last_seen) >= self.heartbeat_ms
+                || since(now, self.key_start) >= self.max_key_ms)
+        {
             self.ptt = false;
         }
         if self.logged_in && since(now, self.last_seen) >= self.heartbeat_ms.saturating_mul(30) {

@@ -36,14 +36,21 @@ fn session(store: &mut dyn Store, caller: &str, text: &str) -> String {
 #[test]
 fn a_caller_leaves_a_message_and_the_owner_reads_and_kills_it() {
     let mut st = MemStore::<8>::new();
-    let r = session(&mut st, "K1ABC-7", "S W1BAW Hello Bruce\rFirst line\rSecond line\r/EX\rB\r");
+    let r = session(
+        &mut st,
+        "K1ABC-7",
+        "S W1BAW Hello Bruce\rFirst line\rSecond line\r/EX\rB\r",
+    );
     assert!(r.contains("Message 1 saved"), "{r}");
     assert!(r.contains("73 de W1BAW-1"));
     assert_eq!(st.count(), 1);
 
     let r = session(&mut st, "W1BAW", "L\r");
     assert!(r.contains("1 N K1ABC-7>W1BAW Hello Bruce"), "{r}");
-    assert!(r.contains("1 new message"), "banner says there is mail: {r}");
+    assert!(
+        r.contains("1 new message"),
+        "banner says there is mail: {r}"
+    );
     let r = session(&mut st, "W1BAW", "R 1\r");
     assert!(r.contains("First line\nSecond line"), "{r}");
     // Read now: the next listing no longer marks it new.
@@ -72,7 +79,10 @@ fn callers_see_only_their_own_mail() {
     assert_eq!(st.count(), 2);
     // The owner sees everything.
     let r = session(&mut st, "W1BAW", "L\r");
-    assert!(r.contains("K1ABC>N0CALL") && r.contains("W2XYZ>K1ABC"), "{r}");
+    assert!(
+        r.contains("K1ABC>N0CALL") && r.contains("W2XYZ>K1ABC"),
+        "{r}"
+    );
 }
 
 #[test]
@@ -90,17 +100,28 @@ fn control_codes_and_long_text_are_made_safe() {
     let r = session(&mut st, "W1BAW", "R 1\r");
     assert!(!r.contains('\x1b') && !r.contains('\x07'));
     // Cut-short messages say so.
-    let r = session(&mut st, "K1ABC", &format!("S W1BAW t\r{long}\r{long}\r/EX\r"));
+    let r = session(
+        &mut st,
+        "K1ABC",
+        &format!("S W1BAW t\r{long}\r{long}\r/EX\r"),
+    );
     assert!(r.contains("too long"), "{r}");
 }
 
 #[test]
 fn bad_input_gets_a_polite_answer_and_a_full_box_says_so() {
     let mut st = MemStore::<2>::new();
-    let r = session(&mut st, "K1ABC", "Q\rS\rS toolongcall1 x\rR\rR abc\rK 99\rH\r");
+    let r = session(
+        &mut st,
+        "K1ABC",
+        "Q\rS\rS toolongcall1 x\rR\rR abc\rK 99\rH\r",
+    );
     assert!(r.matches("? Type H").count() == 1, "{r}");
     assert!(r.contains("Usage: S call"), "{r}");
-    assert!(r.contains("Usage: R number") && r.contains("No such message."), "{r}");
+    assert!(
+        r.contains("Usage: R number") && r.contains("No such message."),
+        "{r}"
+    );
     for _ in 0..3 {
         session(&mut st, "K1ABC", "S W1BAW t\rx\r/EX\r");
     }
@@ -141,14 +162,27 @@ fn band_lock_defaults_to_six_metres_and_up() {
     for f in [50_100_000, 144_390_000, 146_520_000, 446_000_000] {
         assert!(lock.allows(f), "{f}");
     }
-    for f in [7_100_000, 14_100_000, 28_150_000, 29_000_000, 100_000_000, 0] {
+    for f in [
+        7_100_000,
+        14_100_000,
+        28_150_000,
+        29_000_000,
+        100_000_000,
+        0,
+    ] {
         assert!(!lock.allows(f), "{f}");
     }
     // The operator can replace it, and a backwards range is refused.
-    let hf = [Range { low_hz: 14_095_000, high_hz: 14_099_500 }];
+    let hf = [Range {
+        low_hz: 14_095_000,
+        high_hz: 14_099_500,
+    }];
     assert!(lock.set(&hf));
     assert!(lock.allows(14_097_000) && !lock.allows(146_000_000));
-    assert!(!lock.set(&[Range { low_hz: 5, high_hz: 1 }]));
+    assert!(!lock.set(&[Range {
+        low_hz: 5,
+        high_hz: 1
+    }]));
     assert!(lock.allows(14_097_000), "a refused list changes nothing");
 }
 
@@ -157,10 +191,27 @@ fn the_default_stays_inside_where_part_97_allows_data_and_automatic_control() {
     let lock = BandLock::new();
     // CW-only slices, the part of 70 cm that is closed north of Line A, and
     // the gap between 2 m and 1.25 m.
-    for f in [50_000_000, 50_099_999, 144_000_000, 144_099_999, 420_000_000, 429_999_999, 148_000_001, 219_500_000] {
+    for f in [
+        50_000_000,
+        50_099_999,
+        144_000_000,
+        144_099_999,
+        420_000_000,
+        429_999_999,
+        148_000_001,
+        219_500_000,
+    ] {
         assert!(!lock.allows(f), "{f}");
     }
-    for f in [50_100_000, 53_999_999, 144_100_000, 222_000_000, 430_000_000, 446_000_000, 927_000_000] {
+    for f in [
+        50_100_000,
+        53_999_999,
+        144_100_000,
+        222_000_000,
+        430_000_000,
+        446_000_000,
+        927_000_000,
+    ] {
         assert!(lock.allows(f), "{f}");
     }
 }
@@ -170,12 +221,28 @@ fn the_hf_list_is_exactly_the_segments_named_in_97_221_b() {
     let mut lock = BandLock::new();
     assert!(lock.set(&HF_AUTOMATIC));
     // Inside each named segment (the ends included) ...
-    for f in [3_585_000, 3_599_999, 7_100_000, 7_105_000, 10_140_000, 14_097_000, 14_101_000, 14_112_000, 18_107_000, 21_095_000, 24_927_000, 28_150_000, 28_189_000] {
+    for f in [
+        3_585_000, 3_599_999, 7_100_000, 7_105_000, 10_140_000, 14_097_000, 14_101_000, 14_112_000,
+        18_107_000, 21_095_000, 24_927_000, 28_150_000, 28_189_000,
+    ] {
         assert!(lock.allows(f), "{f}");
     }
     // ... and just outside: the 14.0995-14.1005 beacon gap, and the ordinary
     // data and phone parts of the same bands.
-    for f in [3_584_999, 3_600_001, 7_099_999, 7_105_001, 14_099_600, 14_100_400, 14_112_001, 14_200_000, 21_100_001, 28_119_999, 28_189_001, 146_000_000] {
+    for f in [
+        3_584_999,
+        3_600_001,
+        7_099_999,
+        7_105_001,
+        14_099_600,
+        14_100_400,
+        14_112_001,
+        14_200_000,
+        21_100_001,
+        28_119_999,
+        28_189_001,
+        146_000_000,
+    ] {
         assert!(!lock.allows(f), "{f}");
     }
 }
@@ -200,7 +267,16 @@ fn callsigns_parse_sensibly() {
     for ok in ["W1BAW", "w1baw-1", "K1ABC-15", "3DA0XY", "N0CALL"] {
         assert!(parse_call(ok.as_bytes()).is_some(), "{ok}");
     }
-    for bad in ["", "AB", "TOOLONG1", "ABCDEF", "W1BAW-16", "W1BAW-", "W1 BAW", "W1BAW-1-2"] {
+    for bad in [
+        "",
+        "AB",
+        "TOOLONG1",
+        "ABCDEF",
+        "W1BAW-16",
+        "W1BAW-",
+        "W1 BAW",
+        "W1BAW-1-2",
+    ] {
         assert!(parse_call(bad.as_bytes()).is_none(), "{bad}");
     }
 }

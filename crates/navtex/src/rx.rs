@@ -68,7 +68,9 @@ impl Receiver {
     /// the repeat list; a message being read is ended. `false` (and nothing
     /// changed) for a centre [`Demod::new`] refuses.
     pub fn retune(&mut self, center_hz: u32, out: &mut dyn FnMut(Rx)) -> bool {
-        let Some(d) = Demod::new(self.rate, center_hz) else { return false };
+        let Some(d) = Demod::new(self.rate, center_hz) else {
+            return false;
+        };
         self.demod = d;
         self.fec.reset();
         self.end_cut(out);
@@ -116,7 +118,9 @@ impl Receiver {
                     self.end_cut(out);
                 }
             }
-            let Some(bit) = self.demod.sample(v) else { continue };
+            let Some(bit) = self.demod.sample(v) else {
+                continue;
+            };
             let Some(o) = self.fec.bit(bit) else { continue };
             match o {
                 Out::Synced { .. } => {
@@ -141,7 +145,9 @@ impl Receiver {
 
     /// The case shifts applied: the character to print, if any.
     fn letter(&mut self, c: u8) -> Option<u8> {
-        let Some(Sym::Traffic(i)) = lookup(c) else { return None };
+        let Some(Sym::Traffic(i)) = lookup(c) else {
+            return None;
+        };
         let t = TABLE[i as usize];
         let ch = if self.figures { t.figure } else { t.letter };
         match ch {
@@ -175,11 +181,20 @@ impl Receiver {
     }
 
     fn ended(&mut self, complete: bool, out: &mut dyn FnMut(Rx)) {
-        let Some(header) = self.parser.header() else { return };
+        let Some(header) = self.parser.header() else {
+            return;
+        };
         let text = self.parser.text();
         let errors = self.parser.errors();
         let repeat = self.seen.note(&header, errors, text.len());
-        out(Rx::Message(Message { header, text, errors, complete, truncated: self.parser.truncated(), repeat }));
+        out(Rx::Message(Message {
+            header,
+            text,
+            errors,
+            complete,
+            truncated: self.parser.truncated(),
+            repeat,
+        }));
         // A message cut by the next ZCZC: that one's header is read next.
     }
 }

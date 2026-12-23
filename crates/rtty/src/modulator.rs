@@ -85,7 +85,11 @@ impl Modulator {
         let mut taken = 0;
         for &c in text {
             // A line feed goes out as CR LF, so it needs two places.
-            let need = if c == b'\n' && self.last != b'\r' { 2 } else { 1 };
+            let need = if c == b'\n' && self.last != b'\r' {
+                2
+            } else {
+                1
+            };
             if self.len + need > QUEUE {
                 break;
             }
@@ -200,15 +204,19 @@ impl Modulator {
         let half = bit / 2;
         let idx = self.pos / half; // half-bit index 0..15
         let level_mark = match idx {
-            0 | 1 => false,                                // start: space
+            0 | 1 => false,                                    // start: space
             2..=11 => (self.code >> ((idx - 2) / 2)) & 1 == 1, // data, LSB first
-            _ => true,                                     // stop: mark
+            _ => true,                                         // stop: mark
         };
         self.pos += 1;
         if self.pos >= half * HALF_BITS {
             self.in_frame = false;
         }
-        Some(if level_mark { self.mark_q15 } else { self.space_q15 } as i16)
+        Some(if level_mark {
+            self.mark_q15
+        } else {
+            self.space_q15
+        } as i16)
     }
 }
 

@@ -2,7 +2,8 @@
 //! document; there is no transmitter in the crate).
 
 use crate::frame::{
-    classify, crc8, from_bytes, to_bytes, Class, Frame, Kind, FLAG_CYRILLIC, FLAG_ENCRYPTED, FLAG_MORE, OP_PING,
+    classify, crc8, from_bytes, to_bytes, Class, Frame, Kind, FLAG_CYRILLIC, FLAG_ENCRYPTED,
+    FLAG_MORE, OP_PING,
 };
 use crate::monitor::{Monitor, What, LOST, SESSION_LOST_S};
 use crate::text::{render, Text};
@@ -92,7 +93,10 @@ fn hello_is_the_documents_worked_example() {
 /// eight zeros, with the first eight bits inverted (start value all ones)
 /// and the remainder inverted.
 fn crc_by_division(data: &[u8]) -> u8 {
-    let mut bits: Vec<u8> = data.iter().flat_map(|&d| (0..8).rev().map(move |k| d >> k & 1)).collect();
+    let mut bits: Vec<u8> = data
+        .iter()
+        .flat_map(|&d| (0..8).rev().map(move |k| d >> k & 1))
+        .collect();
     for b in bits.iter_mut().take(8) {
         *b ^= 1;
     }
@@ -139,7 +143,10 @@ fn every_field_comes_back() {
             for flags in 0..8 {
                 let codes = [seq * 7 % 62 + 1, flags, 33, 0, 61];
                 let f = frame(encode(kind, seq, 7 - seq, flags, codes));
-                assert_eq!((f.kind, f.seq, f.ack, f.flags, f.codes()), (kind, seq, 7 - seq, flags, codes));
+                assert_eq!(
+                    (f.kind, f.seq, f.ack, f.flags, f.codes()),
+                    (kind, seq, 7 - seq, flags, codes)
+                );
             }
         }
     }
@@ -171,7 +178,10 @@ fn a_later_version_is_dropped_and_code_63_later_is_not() {
     assert_eq!(classify(later), Class::Later);
     assert!(crate::frame::is_marschat(later));
     // Encrypted, the first code is not text: kept.
-    assert!(matches!(classify(encode(Kind::Data, 0, 0, FLAG_ENCRYPTED, [63, 1, 2, 3, 4])), Class::MarsChat(_)));
+    assert!(matches!(
+        classify(encode(Kind::Data, 0, 0, FLAG_ENCRYPTED, [63, 1, 2, 3, 4])),
+        Class::MarsChat(_)
+    ));
     // Not first: kept (a reserved code, nothing shown).
     let f = frame(encode(Kind::Beacon, 0, 0, 0, [1, 63, 2, 0, 0]));
     let mut t: Text<32> = Text::new();
@@ -222,7 +232,10 @@ fn wspr_messages(n: usize, seed: u32) -> Vec<wspr::Packed> {
 fn wspr_spots_are_seldom_read_as_marschat() {
     let msgs = wspr_messages(200_000, 99);
     let top = msgs.iter().filter(|p| p.bits() >> 49 == 1).count();
-    let taken = msgs.iter().filter(|p| crate::frame::is_marschat(p.bits())).count();
+    let taken = msgs
+        .iter()
+        .filter(|p| crate::frame::is_marschat(p.bits()))
+        .count();
     println!(
         "WSPR messages with the first bit set: {top} of {}; taken as MarsChat: {taken} ({:.3}%)",
         msgs.len(),
@@ -230,7 +243,10 @@ fn wspr_spots_are_seldom_read_as_marschat() {
     );
     // The CRC passes about one in 256 of those with the marker bit.
     let expect = top as f64 / 256.0;
-    assert!((taken as f64 - expect).abs() < 5.0 * expect.sqrt() + 5.0, "{taken} vs {expect}");
+    assert!(
+        (taken as f64 - expect).abs() < 5.0 * expect.sqrt() + 5.0,
+        "{taken} vs {expect}"
+    );
 }
 
 #[test]
@@ -243,8 +259,20 @@ fn marschat_frames_often_look_like_wspr_to_a_wspr_receiver() {
         x ^= x << 13;
         x ^= x >> 17;
         x ^= x << 5;
-        let c = [(x & 63) as u8, (x >> 6 & 63) as u8, (x >> 12 & 63) as u8, (x >> 18 & 63) as u8, (x >> 24 & 63) as u8];
-        let bits = encode(Kind::from_bits((x >> 30) as u8), (x >> 3) as u8 & 7, 0, 0, c);
+        let c = [
+            (x & 63) as u8,
+            (x >> 6 & 63) as u8,
+            (x >> 12 & 63) as u8,
+            (x >> 18 & 63) as u8,
+            (x >> 24 & 63) as u8,
+        ];
+        let bits = encode(
+            Kind::from_bits((x >> 30) as u8),
+            (x >> 3) as u8 & 7,
+            0,
+            0,
+            c,
+        );
         valid += wspr::unpack(wspr::Packed::from_bits(bits)).is_some() as u32;
     }
     println!("MarsChat frames that unpack as a WSPR type 1 message: {valid} of {n}");
@@ -321,14 +349,20 @@ fn a_message_over_several_slots_comes_together() {
     let msg = m.message(0).unwrap();
     assert_eq!(msg.text.as_str(), "CQ CQ DE MARS CHAT TEST");
     assert!(msg.complete());
-    assert_eq!((msg.frames, msg.first_s, msg.last_s), (5, 100 * 120, 108 * 120));
+    assert_eq!(
+        (msg.frames, msg.first_s, msg.last_s),
+        (5, 100 * 120, 108 * 120)
+    );
     // The next message is a new one.
     for (i, &b) in text_frames(Kind::Beacon, 3, "73", 0).iter().enumerate() {
         hear(&mut m, b, 15_020, 110 + 2 * i as u32);
     }
     assert_eq!(m.len(), 2);
     assert_eq!(m.message(0).unwrap().text.as_str(), "73");
-    assert_eq!(m.message(1).unwrap().text.as_str(), "CQ CQ DE MARS CHAT TEST");
+    assert_eq!(
+        m.message(1).unwrap().text.as_str(),
+        "CQ CQ DE MARS CHAT TEST"
+    );
     assert_eq!(m.stations().count(), 1);
 }
 
@@ -351,14 +385,24 @@ fn a_lost_slot_leaves_a_gap_and_the_rest_still_reads() {
     hear(&mut m, frames[0], 15_000, 10);
     let next = text_frames(Kind::Beacon, 2, "THREE", 0);
     hear(&mut m, next[0], 15_000, 14);
-    assert_eq!(m.message(0).unwrap().text.as_str(), format!("ONE T{LOST}THREE"));
+    assert_eq!(
+        m.message(0).unwrap().text.as_str(),
+        format!("ONE T{LOST}THREE")
+    );
 }
 
 #[test]
 fn repeats_are_shown_once() {
     let mut m = Monitor::new();
     let frames = text_frames(Kind::Data, 1, "GOOD MORNING", 0);
-    for (slot, b) in [(0, frames[0]), (2, frames[0]), (4, frames[0]), (6, frames[1]), (8, frames[2]), (10, frames[2])] {
+    for (slot, b) in [
+        (0, frames[0]),
+        (2, frames[0]),
+        (4, frames[0]),
+        (6, frames[1]),
+        (8, frames[2]),
+        (10, frames[2]),
+    ] {
         hear(&mut m, b, 14_990, slot);
     }
     let msg = m.message(0).unwrap();
@@ -382,7 +426,10 @@ fn two_sides_of_a_chat_on_one_frequency_are_two_stations() {
         sb = hear(&mut m, b[i], 15_020, 201 + 2 * i as u32);
     }
     assert_ne!(sa, sb);
-    let texts: Vec<(u8, &str)> = (0..m.len()).map(|i| m.message(i).unwrap()).map(|x| (x.station, x.text.as_str())).collect();
+    let texts: Vec<(u8, &str)> = (0..m.len())
+        .map(|i| m.message(i).unwrap())
+        .map(|x| (x.station, x.text.as_str()))
+        .collect();
     assert!(texts.contains(&(sa, "HOW ARE YOU")), "{texts:?}");
     assert!(texts.contains(&(sb, "FINE THANKS")), "{texts:?}");
     let st = m.station(sa).unwrap();
@@ -393,7 +440,10 @@ fn two_sides_of_a_chat_on_one_frequency_are_two_stations() {
 #[test]
 fn a_beacon_in_every_slot_stays_one_station() {
     let mut m = Monitor::new();
-    for (i, &b) in text_frames(Kind::Beacon, 4, "BEACON TEXT HERE", 0).iter().enumerate() {
+    for (i, &b) in text_frames(Kind::Beacon, 4, "BEACON TEXT HERE", 0)
+        .iter()
+        .enumerate()
+    {
         hear(&mut m, b, 15_000, 300 + i as u32);
     }
     assert_eq!(m.stations().count(), 1);
@@ -410,8 +460,13 @@ fn stations_far_apart_in_frequency_are_kept_apart() {
         hear(&mut m, a[i], 14_500, 2 * i as u32);
         hear(&mut m, b[i], 15_500, 2 * i as u32);
     }
-    let texts: Vec<&str> = (0..m.len()).map(|i| m.message(i).unwrap().text.as_str()).collect();
-    assert!(texts.contains(&"AAAAABBBBB") && texts.contains(&"CCCCCDDDDD"), "{texts:?}");
+    let texts: Vec<&str> = (0..m.len())
+        .map(|i| m.message(i).unwrap().text.as_str())
+        .collect();
+    assert!(
+        texts.contains(&"AAAAABBBBB") && texts.contains(&"CCCCCDDDDD"),
+        "{texts:?}"
+    );
 }
 
 #[test]
@@ -454,15 +509,34 @@ fn reports_controls_and_encrypted_frames() {
     assert!(m.is_empty(), "an ACK is not a message");
     // PING with its token.
     let tok = 0x00AB_CDEFu32;
-    let codes = [OP_PING, (tok >> 18) as u8 & 63, (tok >> 12) as u8 & 63, (tok >> 6) as u8 & 63, tok as u8 & 63];
+    let codes = [
+        OP_PING,
+        (tok >> 18) as u8 & 63,
+        (tok >> 12) as u8 & 63,
+        (tok >> 6) as u8 & 63,
+        tok as u8 & 63,
+    ];
     hear(&mut m, encode(Kind::Ctrl, 3, 0, 0, codes), 15_000, 2);
     let msg = m.message(0).unwrap();
-    assert_eq!((msg.what, msg.text.as_str()), (What::Control, "PING 11259375"));
+    assert_eq!(
+        (msg.what, msg.text.as_str()),
+        (What::Control, "PING 11259375")
+    );
     // Unknown opcodes are ignored.
-    hear(&mut m, encode(Kind::Ctrl, 4, 0, 0, [9, 0, 0, 0, 0]), 15_000, 4);
+    hear(
+        &mut m,
+        encode(Kind::Ctrl, 4, 0, 0, [9, 0, 0, 0, 0]),
+        15_000,
+        4,
+    );
     assert_eq!(m.len(), 1);
     // Encrypted text is not shown.
-    hear(&mut m, encode(Kind::Data, 5, 0, FLAG_ENCRYPTED, [1, 2, 3, 4, 5]), 15_000, 6);
+    hear(
+        &mut m,
+        encode(Kind::Data, 5, 0, FLAG_ENCRYPTED, [1, 2, 3, 4, 5]),
+        15_000,
+        6,
+    );
     let msg = m.message(0).unwrap();
     assert_eq!(msg.what, What::Encrypted);
     assert!(msg.text.is_empty());
@@ -473,11 +547,22 @@ fn only_the_newest_messages_are_kept() {
     let mut m = Monitor::new();
     for i in 0..40u32 {
         let t = format!("M{i}");
-        hear(&mut m, text_frames(Kind::Beacon, (i % 8) as u8, &t, 0)[0], 15_000, i);
+        hear(
+            &mut m,
+            text_frames(Kind::Beacon, (i % 8) as u8, &t, 0)[0],
+            15_000,
+            i,
+        );
     }
     assert_eq!(m.len(), crate::monitor::MESSAGES);
     assert_eq!(m.message(0).unwrap().text.as_str(), "M39");
-    assert_eq!(m.message(crate::monitor::MESSAGES - 1).unwrap().text.as_str(), "M24");
+    assert_eq!(
+        m.message(crate::monitor::MESSAGES - 1)
+            .unwrap()
+            .text
+            .as_str(),
+        "M24"
+    );
     assert!(m.message(crate::monitor::MESSAGES).is_none());
 }
 
@@ -527,7 +612,9 @@ mod air {
                 }
             }
         }
-        x.iter().map(|v| v.clamp(-32767.0, 32767.0) as i16).collect()
+        x.iter()
+            .map(|v| v.clamp(-32767.0, 32767.0) as i16)
+            .collect()
     }
 
     /// What the receiver keeps of a slot: MarsChat frames (bits, Hz, SNR)
@@ -568,13 +655,23 @@ mod air {
         let spot = wspr::pack("W1BAW", "FN42", 37).unwrap().bits();
         let mut m = Monitor::new();
         for (i, &b) in frames.iter().enumerate() {
-            let (mc, calls) = receive(audio(&[(b, 1497.0, 1.0, -22.0), (spot, 1560.0, 1.3, -20.0)], 40 + i as u64));
+            let (mc, calls) = receive(audio(
+                &[(b, 1497.0, 1.0, -22.0), (spot, 1560.0, 1.3, -20.0)],
+                40 + i as u64,
+            ));
             assert_eq!(calls, ["W1BAW"], "slot {i}");
             assert_eq!(mc.len(), 1, "slot {i}");
             let (bits, hz, snr) = mc[0];
             assert_eq!(bits, b);
             assert!((hz - 1497.0).abs() < 1.0);
-            m.heard(&frame(bits), bits, (hz * 10.0) as i32, snr as i16, 0, 2 * i as u32 * 120);
+            m.heard(
+                &frame(bits),
+                bits,
+                (hz * 10.0) as i32,
+                snr as i16,
+                0,
+                2 * i as u32 * 120,
+            );
         }
         let msg = m.message(0).unwrap();
         assert_eq!(msg.text.as_str(), "MARS CHAT OVER WSPR");
@@ -593,7 +690,12 @@ mod air {
     #[test]
     #[ignore]
     fn sensitivity() {
-        let frames = text_frames(Kind::Data, 0, "SENSITIVITY TEST FRAMES ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 0);
+        let frames = text_frames(
+            Kind::Data,
+            0,
+            "SENSITIVITY TEST FRAMES ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+            0,
+        );
         for snr in [-20.0, -24.0, -26.0, -27.0, -28.0, -29.0, -30.0] {
             let (mut good, mut wrong) = (0, 0);
             for t in 0..20u64 {

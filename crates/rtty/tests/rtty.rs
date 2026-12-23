@@ -10,7 +10,10 @@ impl Rng {
     fn gauss(&mut self) -> f32 {
         let mut s = 0.0;
         for _ in 0..12 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s += (self.0 >> 40) as f32 / (1u64 << 24) as f32;
         }
         s - 6.0
@@ -24,8 +27,19 @@ fn known_code_values() {
     // The RYRY test pattern is 01010 / 10101 alternating.
     assert_eq!(baudot::encode(b'R'), Some((0b01010, Some(Shift::Letters))));
     assert_eq!(baudot::encode(b'Y'), Some((0b10101, Some(Shift::Letters))));
-    for (c, code) in [(b'E', 0x01), (b'A', 0x03), (b'T', 0x10), (b'Z', 0x11), (b'Q', 0x17)] {
-        assert_eq!(baudot::encode(c), Some((code, Some(Shift::Letters))), "{}", c as char);
+    for (c, code) in [
+        (b'E', 0x01),
+        (b'A', 0x03),
+        (b'T', 0x10),
+        (b'Z', 0x11),
+        (b'Q', 0x17),
+    ] {
+        assert_eq!(
+            baudot::encode(c),
+            Some((code, Some(Shift::Letters))),
+            "{}",
+            c as char
+        );
     }
     // Space, CR and LF are the same in both shifts.
     assert_eq!(baudot::encode(b' '), Some((0x04, None)));
@@ -35,7 +49,12 @@ fn known_code_values() {
     for (i, c) in b"1234567890".iter().enumerate() {
         let top_row = b"QWERTYUIOP"[i];
         let (letter_code, _) = baudot::encode(top_row).unwrap();
-        assert_eq!(baudot::encode(*c), Some((letter_code, Some(Shift::Figures))), "digit {}", *c as char);
+        assert_eq!(
+            baudot::encode(*c),
+            Some((letter_code, Some(Shift::Figures))),
+            "digit {}",
+            *c as char
+        );
     }
     assert_eq!((FIGS, LTRS), (0x1B, 0x1F));
 }
@@ -84,7 +103,18 @@ struct Sig {
 
 impl Sig {
     fn new(rate: u32, baud: Baud) -> Self {
-        Sig { rate, baud, mark: 2125.0, shift: 170.0, reverse: false, ppm: 0.0, offset: 0.0, amp: 3000.0, sigma: 0.0, seed: 1 }
+        Sig {
+            rate,
+            baud,
+            mark: 2125.0,
+            shift: 170.0,
+            reverse: false,
+            ppm: 0.0,
+            offset: 0.0,
+            amp: 3000.0,
+            sigma: 0.0,
+            seed: 1,
+        }
     }
 
     /// A sigma that gives `snr_db` in 2500 Hz for this amplitude.
@@ -134,7 +164,11 @@ impl Sig {
         // Idle on mark for 0.6 s first, longer than the decoder's settling.
         let levels = Self::levels(&Self::codes(text), 0.6 * self.baud.rate(), 10.0);
         let bit = self.rate as f32 / (self.baud.rate() * (1.0 + self.ppm * 1e-6));
-        let space = if self.reverse { self.mark - self.shift } else { self.mark + self.shift };
+        let space = if self.reverse {
+            self.mark - self.shift
+        } else {
+            self.mark + self.shift
+        };
         let mut out = Vec::new();
         let (mut phase, mut t_bits, mut idx) = (0.0f64, 0.0f32, 0usize);
         let mut left = levels[0].1;
@@ -219,7 +253,12 @@ fn unshift_on_space_is_a_setting() {
     // only read right by a receiver that unshifts on space, and a sender
     // that does not unshift only by one that does not.
     let codes = |figs_after_space: bool| {
-        let mut v = vec![LTRS, baudot::encode(b'N').unwrap().0, baudot::encode(b' ').unwrap().0, FIGS];
+        let mut v = vec![
+            LTRS,
+            baudot::encode(b'N').unwrap().0,
+            baudot::encode(b' ').unwrap().0,
+            FIGS,
+        ];
         v.push(baudot::encode(b'5').unwrap().0);
         v.push(baudot::encode(b' ').unwrap().0);
         if figs_after_space {
@@ -262,9 +301,15 @@ fn unshift_on_space_is_a_setting() {
 #[test]
 fn it_prints_nothing_for_noise_and_for_silence() {
     for seed in 1..6u64 {
-        let sig = Sig { sigma: 600.0, seed, ..Sig::new(12_000, Baud::B45_45) };
+        let sig = Sig {
+            sigma: 600.0,
+            seed,
+            ..Sig::new(12_000, Baud::B45_45)
+        };
         let mut rng = Rng(seed);
-        let noise: Vec<i16> = (0..12_000 * 60).map(|_| (sig.sigma * rng.gauss()) as i16).collect();
+        let noise: Vec<i16> = (0..12_000 * 60)
+            .map(|_| (sig.sigma * rng.gauss()) as i16)
+            .collect();
         let mut d = decoder_for(&sig);
         let got = decode(&mut d, &noise);
         assert!(got.len() <= 1, "seed {seed}: {got:?}");
@@ -280,7 +325,11 @@ fn noisy_text_decodes_to_a_good_degree() {
     let mut total = 0;
     let mut wrong = 0;
     for seed in 1..=8u64 {
-        let sig = Sig { seed, ..Sig::new(12_000, Baud::B45_45) }.with_snr(4.0);
+        let sig = Sig {
+            seed,
+            ..Sig::new(12_000, Baud::B45_45)
+        }
+        .with_snr(4.0);
         let got = decode(&mut decoder_for(&sig), &sig.audio(TEXT));
         total += TEXT.len();
         wrong += edit_distance(TEXT.as_bytes(), got.as_bytes());
@@ -309,12 +358,19 @@ fn noise_sweep() {
     for snr in [10.0f32, 6.0, 4.0, 2.0, 0.0, -2.0, -4.0] {
         let (mut total, mut wrong) = (0, 0);
         for seed in 1..=20u64 {
-            let sig = Sig { seed, ..Sig::new(12_000, Baud::B45_45) }.with_snr(snr);
+            let sig = Sig {
+                seed,
+                ..Sig::new(12_000, Baud::B45_45)
+            }
+            .with_snr(snr);
             let got = decode(&mut decoder_for(&sig), &sig.audio(TEXT));
             total += TEXT.len();
             wrong += edit_distance(TEXT.as_bytes(), got.as_bytes());
         }
-        println!("{snr:>5} dB in 2500 Hz: {:.1}% characters wrong", 100.0 * wrong as f32 / total as f32);
+        println!(
+            "{snr:>5} dB in 2500 Hz: {:.1}% characters wrong",
+            100.0 * wrong as f32 / total as f32
+        );
     }
 }
 
@@ -344,7 +400,11 @@ fn a_character_is_a_start_bit_five_data_bits_and_one_and_a_half_stop() {
     let bits: Vec<i32> = (0..7).map(|i| level(1, 2 * i)).collect();
     assert_eq!(bits[0], space, "start bit");
     for (i, expect_mark) in [false, true, false, true, false].iter().enumerate() {
-        assert_eq!(bits[i + 1], if *expect_mark { mark } else { space }, "data bit {i}");
+        assert_eq!(
+            bits[i + 1],
+            if *expect_mark { mark } else { space },
+            "data bit {i}"
+        );
     }
     assert_eq!(bits[6], mark, "stop bit");
     assert_eq!(level(1, 14), mark, "stop is 1.5 bits");
@@ -384,13 +444,20 @@ fn idles_on_mark_until_stopped_and_stop_waits_for_the_queue() {
     assert_eq!(m.next_sample(), None, "silent before start");
     m.start();
     for _ in 0..5000 {
-        assert_eq!(m.next_sample(), Some((2125 * 8192 / 1000) as i16), "idle is mark");
+        assert_eq!(
+            m.next_sample(),
+            Some((2125 * 8192 / 1000) as i16),
+            "idle is mark"
+        );
     }
     m.send(b"E");
     m.stop();
     let rest = run(&mut m);
     assert_eq!(rest.len() % 3960, 0);
-    assert!(rest.len() >= 2 * 3960, "the queued character was sent before stopping");
+    assert!(
+        rest.len() >= 2 * 3960,
+        "the queued character was sent before stopping"
+    );
     assert!(!m.busy());
     // Abort ends at once and empties the queue.
     m.send(b"HELLO");
@@ -416,7 +483,8 @@ fn fm(f: &[i16], carrier_hz: f64, rate: u32) -> Vec<i16> {
     let mut phase = 0.0f64;
     let mut out = Vec::new();
     for (n, &q) in f.iter().enumerate() {
-        phase += 2.0 * std::f64::consts::PI * (carrier_hz + q as f64 * 4000.0 / 32768.0) / RATE as f64;
+        phase +=
+            2.0 * std::f64::consts::PI * (carrier_hz + q as f64 * 4000.0 / 32768.0) / RATE as f64;
         if (n as u32).is_multiple_of(step) {
             out.push((3000.0 * phase.sin()) as i16);
         }
@@ -437,7 +505,9 @@ fn what_the_modulator_sends_the_decoder_reads() {
         let mut lead = Modulator::new();
         lead.configure(baud, 2125 - 1000, 170, false);
         lead.start();
-        let idle: Vec<i16> = (0..RATE as usize).map(|_| lead.next_sample().unwrap()).collect();
+        let idle: Vec<i16> = (0..RATE as usize)
+            .map(|_| lead.next_sample().unwrap())
+            .collect();
         audio.extend(fm(&idle, 1000.0, 12_000));
         let f = run(&mut m);
         audio.extend(fm(&f, 1000.0, 12_000));
@@ -465,7 +535,11 @@ fn reversed_transmission_puts_space_below_mark() {
 fn the_squelch_follows_the_signal_and_not_the_noise() {
     // Present while a signal is there, absent in noise alone: counted over
     // the samples, so it does not depend on the framing checks.
-    let sig = Sig { seed: 3, ..Sig::new(12_000, Baud::B45_45) }.with_snr(10.0);
+    let sig = Sig {
+        seed: 3,
+        ..Sig::new(12_000, Baud::B45_45)
+    }
+    .with_snr(10.0);
     let audio = sig.audio(TEXT);
     let mut d = decoder_for(&sig);
     let (mut on, mut n) = (0usize, 0usize);
@@ -479,7 +553,9 @@ fn the_squelch_follows_the_signal_and_not_the_noise() {
     assert!(on * 10 > n * 9, "present {on} of {n} while signal is up");
 
     let mut rng = Rng(9);
-    let noise: Vec<i16> = (0..12_000 * 30).map(|_| (sig.sigma * rng.gauss()) as i16).collect();
+    let noise: Vec<i16> = (0..12_000 * 30)
+        .map(|_| (sig.sigma * rng.gauss()) as i16)
+        .collect();
     let mut d = decoder_for(&sig);
     let (mut on, mut n) = (0usize, 0usize);
     for (i, c) in noise.chunks(120).enumerate() {

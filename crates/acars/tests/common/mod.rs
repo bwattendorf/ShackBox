@@ -62,8 +62,17 @@ impl Blk {
             // check sees this.
             raw[i] ^= 0x80;
         }
-        let bcs = self.bcs.unwrap_or_else(|| if self.bad_parity_at.is_some() { crc::bcs(&raw) } else { good });
-        let mut out: Vec<u8> = [b'+', b'*', SYN, SYN, SOH].iter().map(|&c| with_parity(c)).collect();
+        let bcs = self.bcs.unwrap_or_else(|| {
+            if self.bad_parity_at.is_some() {
+                crc::bcs(&raw)
+            } else {
+                good
+            }
+        });
+        let mut out: Vec<u8> = [b'+', b'*', SYN, SYN, SOH]
+            .iter()
+            .map(|&c| with_parity(c))
+            .collect();
         out.extend(raw);
         out.extend(bcs.to_le_bytes());
         out.push(with_parity(DEL));
@@ -74,7 +83,11 @@ impl Blk {
     /// first, then a few ones.
     pub fn bits(&self) -> Vec<bool> {
         let mut b = vec![true; 16 * 8];
-        b.extend(self.chars().iter().flat_map(|&c| (0..8).map(move |k| c >> k & 1 == 1)));
+        b.extend(
+            self.chars()
+                .iter()
+                .flat_map(|&c| (0..8).map(move |k| c >> k & 1 == 1)),
+        );
         b.extend([true; 8]);
         b
     }
@@ -95,7 +108,12 @@ pub struct Tx {
 
 impl Default for Tx {
     fn default() -> Self {
-        Tx { tone_offset: 0.0, clock: 0.0, amp: 8000.0, phase: 0.3 }
+        Tx {
+            tone_offset: 0.0,
+            clock: 0.0,
+            amp: 8000.0,
+            phase: 0.3,
+        }
     }
 }
 
@@ -172,7 +190,9 @@ pub fn through_am(x: &[f64], amp: f64, depth: f64, rf_noise: f64, n: &mut Noise)
 }
 
 pub fn to_i16(x: &[f64]) -> Vec<i16> {
-    x.iter().map(|&v| v.round().clamp(-32768.0, 32767.0) as i16).collect()
+    x.iter()
+        .map(|&v| v.round().clamp(-32768.0, 32767.0) as i16)
+        .collect()
 }
 
 pub fn silence(n: usize) -> Vec<f64> {
@@ -247,10 +267,12 @@ pub fn wav_12k_mono(b: &[u8]) -> Vec<i16> {
             fmt_ok = true;
         } else if id == b"data" {
             assert!(fmt_ok);
-            return body.chunks_exact(2).map(|p| i16::from_le_bytes([p[0], p[1]])).collect();
+            return body
+                .chunks_exact(2)
+                .map(|p| i16::from_le_bytes([p[0], p[1]]))
+                .collect();
         }
         at += 8 + len + (len & 1);
     }
     panic!("no data chunk");
 }
-

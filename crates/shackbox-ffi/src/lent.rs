@@ -29,9 +29,17 @@ pub fn bytes<T>() -> u32 {
 /// # Safety
 /// `mem` must be null or point to `size` writable bytes that nothing else
 /// uses while the handle is in use.
-pub unsafe fn place<T>(mem: *mut c_void, size: u32, tag: u32, make: impl FnOnce() -> Option<T>) -> Option<&'static mut T> {
+pub unsafe fn place<T>(
+    mem: *mut c_void,
+    size: u32,
+    tag: u32,
+    make: impl FnOnce() -> Option<T>,
+) -> Option<&'static mut T> {
     let need = core::mem::size_of::<Lent<T>>();
-    if mem.is_null() || (size as usize) < need || !(mem as usize).is_multiple_of(core::mem::align_of::<Lent<T>>()) {
+    if mem.is_null()
+        || (size as usize) < need
+        || !(mem as usize).is_multiple_of(core::mem::align_of::<Lent<T>>())
+    {
         return None;
     }
     let p = mem.cast::<Lent<T>>();

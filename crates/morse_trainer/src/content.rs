@@ -15,32 +15,31 @@ pub const WORDS: &[&str] = &[
     "THE", "AND", "FOR", "ARE", "BUT", "NOT", "YOU", "ALL", "ANY", "CAN", "HAD", "HER", "WAS",
     "ONE", "OUR", "OUT", "DAY", "GET", "HAS", "HIM", "HIS", "HOW", "MAN", "NEW", "NOW", "OLD",
     "SEE", "TWO", "WAY", "WHO", "BOY", "DID", "ITS", "LET", "PUT", "SAY", "SHE", "TOO", "USE",
-    "THAT", "WITH", "HAVE", "THIS", "WILL", "YOUR", "FROM", "THEY", "KNOW", "WANT", "BEEN",
-    "GOOD", "MUCH", "SOME", "TIME", "VERY", "WHEN", "COME", "HERE", "JUST", "LIKE", "LONG",
-    "MAKE", "MANY", "MORE", "ONLY", "OVER", "SUCH", "TAKE", "THAN", "THEM", "WELL", "WERE",
-    "WHAT", "WORK", "YEAR", "BACK", "CALL", "CAME", "EACH", "EVEN", "FIND", "GIVE", "HAND",
-    "HIGH", "KEEP", "LAST", "LEFT", "LIFE", "LIVE", "LOOK", "MOST", "MOVE", "MUST", "NAME",
-    "NEAR", "NEED", "NEXT", "OPEN", "PART", "PLAY", "READ", "ROAD", "SAME", "SEND", "SHOW",
-    "SIDE", "SOON", "STOP", "TELL", "TOLD", "TREE", "TURN", "USED", "WEEK", "WIND", "WORD",
-    "ABOUT", "AFTER", "AGAIN", "BEING", "COULD", "EVERY", "FIRST", "FOUND", "GREAT", "HOUSE",
-    "LARGE", "LEARN", "NEVER", "OTHER", "PLACE", "PLANT", "POINT", "RIGHT", "SMALL", "SOUND",
-    "SPELL", "STILL", "STUDY", "THEIR", "THERE", "THESE", "THING", "THINK", "THREE", "WATER",
-    "WHERE", "WHICH", "WORLD", "WOULD", "WRITE", "RADIO", "NIGHT", "LIGHT", "RIVER", "TRAIN",
-    "SIGNAL", "BEFORE", "LISTEN", "SHOULD", "PEOPLE", "LITTLE", "ANSWER", "AROUND", "FATHER",
-    "MOTHER", "FRIEND", "SUMMER", "WINTER", "MORNING", "EVENING", "WEATHER", "STATION",
-    "ANTENNA", "BETWEEN", "THROUGH", "ANOTHER", "NOTHING", "TOGETHER",
+    "THAT", "WITH", "HAVE", "THIS", "WILL", "YOUR", "FROM", "THEY", "KNOW", "WANT", "BEEN", "GOOD",
+    "MUCH", "SOME", "TIME", "VERY", "WHEN", "COME", "HERE", "JUST", "LIKE", "LONG", "MAKE", "MANY",
+    "MORE", "ONLY", "OVER", "SUCH", "TAKE", "THAN", "THEM", "WELL", "WERE", "WHAT", "WORK", "YEAR",
+    "BACK", "CALL", "CAME", "EACH", "EVEN", "FIND", "GIVE", "HAND", "HIGH", "KEEP", "LAST", "LEFT",
+    "LIFE", "LIVE", "LOOK", "MOST", "MOVE", "MUST", "NAME", "NEAR", "NEED", "NEXT", "OPEN", "PART",
+    "PLAY", "READ", "ROAD", "SAME", "SEND", "SHOW", "SIDE", "SOON", "STOP", "TELL", "TOLD", "TREE",
+    "TURN", "USED", "WEEK", "WIND", "WORD", "ABOUT", "AFTER", "AGAIN", "BEING", "COULD", "EVERY",
+    "FIRST", "FOUND", "GREAT", "HOUSE", "LARGE", "LEARN", "NEVER", "OTHER", "PLACE", "PLANT",
+    "POINT", "RIGHT", "SMALL", "SOUND", "SPELL", "STILL", "STUDY", "THEIR", "THERE", "THESE",
+    "THING", "THINK", "THREE", "WATER", "WHERE", "WHICH", "WORLD", "WOULD", "WRITE", "RADIO",
+    "NIGHT", "LIGHT", "RIVER", "TRAIN", "SIGNAL", "BEFORE", "LISTEN", "SHOULD", "PEOPLE", "LITTLE",
+    "ANSWER", "AROUND", "FATHER", "MOTHER", "FRIEND", "SUMMER", "WINTER", "MORNING", "EVENING",
+    "WEATHER", "STATION", "ANTENNA", "BETWEEN", "THROUGH", "ANOTHER", "NOTHING", "TOGETHER",
 ];
 
 /// Ham radio CW abbreviations and Q-codes in everyday use.
 pub const ABBREVS: &[&str] = &[
-    "ABT", "ADR", "AGN", "ANT", "BCNU", "BK", "B4", "CFM", "CK", "CL", "CPY", "CQ", "CUD",
-    "CUL", "CW", "DE", "DR", "DX", "ES", "FB", "FER", "FM", "GA", "GB", "GD", "GE", "GL", "GM",
-    "GN", "GUD", "HI", "HR", "HV", "HW", "INFO", "K", "LID", "MNI", "MSG", "N", "NIL", "NR",
-    "NW", "OB", "OM", "OP", "OT", "PSE", "PWR", "R", "RCVD", "RFI", "RIG", "RPT", "RST", "RX",
-    "SAE", "SIG", "SKED", "SRI", "SSB", "STN", "T", "TEMP", "TKS", "TNX", "TU", "TX", "U",
-    "UR", "VY", "WID", "WKD", "WPM", "WX", "XYL", "YL", "73", "88", "5NN", "QRL", "QRM", "QRN",
-    "QRO", "QRP", "QRQ", "QRS", "QRT", "QRU", "QRV", "QRX", "QRZ", "QSB", "QSK", "QSL", "QSO",
-    "QSY", "QTH", "QRG", "QTR",
+    "ABT", "ADR", "AGN", "ANT", "BCNU", "BK", "B4", "CFM", "CK", "CL", "CPY", "CQ", "CUD", "CUL",
+    "CW", "DE", "DR", "DX", "ES", "FB", "FER", "FM", "GA", "GB", "GD", "GE", "GL", "GM", "GN",
+    "GUD", "HI", "HR", "HV", "HW", "INFO", "K", "LID", "MNI", "MSG", "N", "NIL", "NR", "NW", "OB",
+    "OM", "OP", "OT", "PSE", "PWR", "R", "RCVD", "RFI", "RIG", "RPT", "RST", "RX", "SAE", "SIG",
+    "SKED", "SRI", "SSB", "STN", "T", "TEMP", "TKS", "TNX", "TU", "TX", "U", "UR", "VY", "WID",
+    "WKD", "WPM", "WX", "XYL", "YL", "73", "88", "5NN", "QRL", "QRM", "QRN", "QRO", "QRP", "QRQ",
+    "QRS", "QRT", "QRU", "QRV", "QRX", "QRZ", "QSB", "QSK", "QSL", "QSO", "QSY", "QTH", "QRG",
+    "QTR",
 ];
 
 /// First names for the QSO bot.
@@ -68,16 +67,18 @@ pub fn town(rng: &mut Rng) -> Text<16> {
 
 /// US state and Canadian province abbreviations (for POTA-style exchanges).
 pub const STATES: &[&str] = &[
-    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA",
-    "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ",
-    "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT",
-    "VA", "WA", "WV", "WI", "WY", "ON", "QC", "BC", "AB",
+    "AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA", "KS",
+    "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ", "NM", "NY",
+    "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT", "VA", "WA", "WV",
+    "WI", "WY", "ON", "QC", "BC", "AB",
 ];
 
 /// Rigs and antennas for ragchew practice (generic descriptions).
 pub const RIGS: &[&str] = &["QRP RIG", "HOMEBREW", "PORTABLE", "OLD TUBE RIG", "SDR"];
 pub const ANTS: &[&str] = &["DIPOLE", "VERTICAL", "END FED", "YAGI", "LOOP", "WIRE"];
-pub const WX: &[&str] = &["SUNNY", "CLOUDY", "RAIN", "SNOW", "WINDY", "FOG", "WARM", "COLD"];
+pub const WX: &[&str] = &[
+    "SUNNY", "CLOUDY", "RAIN", "SNOW", "WINDY", "FOG", "WARM", "COLD",
+];
 
 /// Regions for call signs (the `CALL_REGION` setting, 1..=6).
 pub const REGION_EU: u8 = 1;
@@ -100,10 +101,20 @@ struct Prefix {
 }
 
 const fn p(fixed: &'static str, region: u8, weight: u8) -> Prefix {
-    Prefix { fixed, second: (0, 0), region, weight }
+    Prefix {
+        fixed,
+        second: (0, 0),
+        region,
+        weight,
+    }
 }
 const fn pl(fixed: &'static str, a: u8, b: u8, region: u8, weight: u8) -> Prefix {
-    Prefix { fixed, second: (a, b), region, weight }
+    Prefix {
+        fixed,
+        second: (a, b),
+        region,
+        weight,
+    }
 }
 
 /// Call sign series by country (ITU allocations; a few common blocks per
@@ -226,7 +237,11 @@ pub fn prefix(rng: &mut Rng, region: u8) -> Text<12> {
 /// (0 = no limit; a limit below 3 counts as 3). Suffixes are 1 to 3
 /// letters, 3 most often; a few get "/P".
 pub fn callsign(rng: &mut Rng, region: u8, max_len: u8) -> Text<12> {
-    let max = if max_len == 0 { 12 } else { max_len.max(3) as usize };
+    let max = if max_len == 0 {
+        12
+    } else {
+        max_len.max(3) as usize
+    };
     for _ in 0..32 {
         let mut t = Text::new();
         let Some(q) = pick_prefix(rng, region) else {
@@ -284,7 +299,9 @@ mod tests {
 
     #[test]
     fn lists_are_sendable_and_unique() {
-        for list in [WORDS, ABBREVS, NAMES, STATES, TOWN_A, TOWN_B, RIGS, ANTS, WX] {
+        for list in [
+            WORDS, ABBREVS, NAMES, STATES, TOWN_A, TOWN_B, RIGS, ANTS, WX,
+        ] {
             let mut seen = std::collections::HashSet::new();
             for w in list {
                 assert!(w.bytes().all(|b| b == b' ' || sendable(b)), "{w}");
@@ -314,7 +331,9 @@ mod tests {
         for _ in 0..200 {
             let c = callsign(&mut r, REGION_OC, 0);
             assert!(
-                ["VK", "ZL", "KH6", "DU", "FK", "YJ"].iter().any(|p| c.as_str().starts_with(p)),
+                ["VK", "ZL", "KH6", "DU", "FK", "YJ"]
+                    .iter()
+                    .any(|p| c.as_str().starts_with(p)),
                 "{c:?}"
             );
         }
@@ -324,8 +343,18 @@ mod tests {
             assert!(p.as_bytes().last().unwrap().is_ascii_digit(), "{p:?}");
         }
         // Same seed, same calls.
-        let a: Vec<_> = (0..5).map({ let mut r = Rng::new(1); move |_| callsign(&mut r, 0, 0) }).collect();
-        let b: Vec<_> = (0..5).map({ let mut r = Rng::new(1); move |_| callsign(&mut r, 0, 0) }).collect();
+        let a: Vec<_> = (0..5)
+            .map({
+                let mut r = Rng::new(1);
+                move |_| callsign(&mut r, 0, 0)
+            })
+            .collect();
+        let b: Vec<_> = (0..5)
+            .map({
+                let mut r = Rng::new(1);
+                move |_| callsign(&mut r, 0, 0)
+            })
+            .collect();
         assert_eq!(a, b);
     }
 

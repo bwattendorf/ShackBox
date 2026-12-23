@@ -89,7 +89,11 @@ pub const NEW_GRID: i32 = 20;
 fn is_grid(s: &str) -> bool {
     let b = s.as_bytes();
     s != "RR73"
-        && b.len() == 4 && (b'A'..=b'R').contains(&b[0]) && (b'A'..=b'R').contains(&b[1]) && b[2].is_ascii_digit() && b[3].is_ascii_digit()
+        && b.len() == 4
+        && (b'A'..=b'R').contains(&b[0])
+        && (b'A'..=b'R').contains(&b[1])
+        && b[2].is_ascii_digit()
+        && b[3].is_ascii_digit()
 }
 
 fn text(s: &str) -> Text {
@@ -101,7 +105,8 @@ fn text(s: &str) -> Text {
 /// A directed CQ modifier: `DX`, 1-4 letters, or 3 digits.
 fn is_modifier(s: &str) -> bool {
     let b = s.as_bytes();
-    ((1..=4).contains(&b.len()) && b.iter().all(u8::is_ascii_uppercase)) || (b.len() == 3 && b.iter().all(u8::is_ascii_digit))
+    ((1..=4).contains(&b.len()) && b.iter().all(u8::is_ascii_uppercase))
+        || (b.len() == 3 && b.iter().all(u8::is_ascii_digit))
 }
 
 /// A call we could answer: not hashed, packs into a standard message.
@@ -110,7 +115,11 @@ fn answerable(call: &str, me: &str) -> bool {
 }
 
 /// Pick a message to act on; `None` when nothing qualifies.
-pub fn choose(heard: &[Heard], prefs: &Prefs, worked: impl Fn(&str, Option<&str>) -> Worked) -> Option<Choice> {
+pub fn choose(
+    heard: &[Heard],
+    prefs: &Prefs,
+    worked: impl Fn(&str, Option<&str>) -> Worked,
+) -> Option<Choice> {
     let mut best_me: Option<Choice> = None;
     let mut best_cq: Option<Choice> = None;
     for (index, h) in heard.iter().enumerate() {
@@ -131,7 +140,11 @@ pub fn choose(heard: &[Heard], prefs: &Prefs, worked: impl Fn(&str, Option<&str>
             if !answerable(second, prefs.me) || !fourth.is_empty() {
                 continue;
             }
-            let starts_contact = third.is_empty() || is_grid(third) || third.starts_with('+') || third.starts_with('-') || (third.starts_with("R+") || third.starts_with("R-"));
+            let starts_contact = third.is_empty()
+                || is_grid(third)
+                || third.starts_with('+')
+                || third.starts_with('-')
+                || (third.starts_with("R+") || third.starts_with("R-"));
             if !starts_contact {
                 continue;
             }
@@ -153,7 +166,8 @@ pub fn choose(heard: &[Heard], prefs: &Prefs, worked: impl Fn(&str, Option<&str>
             continue;
         }
         // CQ CALL [GRID] or CQ MOD CALL [GRID].
-        let (call, grid, modifier) = if is_modifier(second) && !third.is_empty() && !is_grid(third) {
+        let (call, grid, modifier) = if is_modifier(second) && !third.is_empty() && !is_grid(third)
+        {
             (third, fourth, Some(second))
         } else {
             if !fourth.is_empty() {
@@ -184,7 +198,15 @@ pub fn choose(heard: &[Heard], prefs: &Prefs, worked: impl Fn(&str, Option<&str>
         if g.is_some() && !wk.grid_on_band {
             score += NEW_GRID;
         }
-        let c = Choice { index, kind: Kind::Cq, call: text(call), grid: text(grid), snr_db: h.snr_db, tx_odd: !h.odd, score };
+        let c = Choice {
+            index,
+            kind: Kind::Cq,
+            call: text(call),
+            grid: text(grid),
+            snr_db: h.snr_db,
+            tx_odd: !h.odd,
+            score,
+        };
         if best_cq.is_none_or(|b| c.score > b.score) {
             best_cq = Some(c);
         }
@@ -204,7 +226,10 @@ pub fn clear_freq(heard: &[Heard], lo: u16, hi: u16, guard: u16) -> Option<u16> 
     let mut busy = [(0u16, 0u16); 64];
     let mut n = 0;
     for h in heard.iter().take(busy.len()) {
-        let iv = (h.freq_hz.saturating_sub(guard), h.freq_hz.saturating_add(50).saturating_add(guard));
+        let iv = (
+            h.freq_hz.saturating_sub(guard),
+            h.freq_hz.saturating_add(50).saturating_add(guard),
+        );
         let at = busy.iter().take(n).position(|p| p.0 > iv.0).unwrap_or(n);
         if let Some(tail) = busy.get_mut(at..=n) {
             tail.rotate_right(1);

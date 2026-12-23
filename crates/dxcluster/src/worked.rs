@@ -106,7 +106,11 @@ impl<const M: usize> WorkedSet<M> {
             return false;
         }
         let triple = (dxcc, band, mode as u8);
-        if self.items.get(..self.len).is_some_and(|s| s.contains(&triple)) {
+        if self
+            .items
+            .get(..self.len)
+            .is_some_and(|s| s.contains(&triple))
+        {
             return false;
         }
         if let Some(slot) = self.items.get_mut(self.len) {

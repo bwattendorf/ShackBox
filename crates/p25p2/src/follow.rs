@@ -170,12 +170,7 @@ impl Follow {
         }
     }
 
-    fn on_burst_internal<S: VoiceSink>(
-        &mut self,
-        raw: &[u8; DIBITS],
-        index: usize,
-        sink: &mut S,
-    ) {
+    fn on_burst_internal<S: VoiceSink>(&mut self, raw: &[u8; DIBITS], index: usize, sink: &mut S) {
         let slot = burst_slot(index);
 
         // Opening ISCH (unscrambled), assembled from the previous burst tail.
@@ -328,7 +323,11 @@ impl Follow {
             }
             Mac::EndPtt { group, .. } => {
                 if self.slots[si].active {
-                    let g = if group != 0 { group } else { self.slots[si].group };
+                    let g = if group != 0 {
+                        group
+                    } else {
+                        self.slots[si].group
+                    };
                     self.slots[si].active = false;
                     self.push_event(Event::CallEnd { slot, group: g });
                 }

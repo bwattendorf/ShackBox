@@ -35,7 +35,16 @@ impl Slicer {
     /// modes run at twice that).
     pub fn with_pixel_rate(sample_rate: u32, pixel_rate: f32) -> Self {
         let nominal = pixel_rate / sample_rate as f32;
-        Slicer { inc: nominal, nominal, p: 0.0, was_on: false, fresh: true, count: 0, slip: 0, col: [0; ROWS] }
+        Slicer {
+            inc: nominal,
+            nominal,
+            p: 0.0,
+            was_on: false,
+            fresh: true,
+            count: 0,
+            slip: 0,
+            col: [0; ROWS],
+        }
     }
 
     /// Move the start of a column one pixel later.

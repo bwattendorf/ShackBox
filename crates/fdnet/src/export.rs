@@ -46,7 +46,8 @@ pub const LOG_HEAD_MAX: usize = 320;
 
 /// One contact item at its widest:
 /// `,[255,4294967295,4294967295,4294967295,"DG","<12>","<4>","<4>",1]`.
-pub const QSO_MAX: usize = 1 + 1 + 3 + 1 + 10 + 1 + 10 + 1 + 10 + 1 + 4 + 1 + 14 + 1 + 6 + 1 + 6 + 1 + 1 + 1;
+pub const QSO_MAX: usize =
+    1 + 1 + 3 + 1 + 10 + 1 + 10 + 1 + 10 + 1 + 4 + 1 + 14 + 1 + 6 + 1 + 6 + 1 + 1 + 1;
 
 /// The longest ending: `],"next":4294967295}`.
 const LOG_TAIL_MAX: usize = 20;
@@ -56,8 +57,14 @@ const LOG_TAIL_MAX: usize = 20;
 /// the ending do not fit.
 pub fn log_json<const N: usize>(log: &Log<N>, h: &Header, from: usize, out: &mut [u8]) -> usize {
     let room = out.len().saturating_sub(LOG_TAIL_MAX);
-    let Some(body) = out.get_mut(..room) else { return 0 };
-    let mut w = Out { b: body, n: 0, full: false };
+    let Some(body) = out.get_mut(..room) else {
+        return 0;
+    };
+    let mut w = Out {
+        b: body,
+        n: 0,
+        full: false,
+    };
     start(&mut w, log, h);
     let from = from.min(log.n);
     if from == 0 {
@@ -70,7 +77,9 @@ pub fn log_json<const N: usize>(log: &Log<N>, h: &Header, from: usize, out: &mut
     let mut next = None;
     let mut first = true;
     for i in from..log.n {
-        let Some((e, c, counts)) = live_at(log, i) else { continue };
+        let Some((e, c, counts)) = live_at(log, i) else {
+            continue;
+        };
         let mark = w.n;
         let _ = write!(
             w,
@@ -100,7 +109,11 @@ pub fn log_json<const N: usize>(log: &Log<N>, h: &Header, from: usize, out: &mut
         first = false;
     }
     let n = w.n;
-    let mut t = Out { b: out, n, full: false };
+    let mut t = Out {
+        b: out,
+        n,
+        full: false,
+    };
     let _ = match next {
         Some(i) => write!(t, "],\"next\":{i}}}"),
         None => t.write_str("]}"),
@@ -123,7 +136,9 @@ fn live_at<const N: usize>(log: &Log<N>, i: usize) -> Option<((u8, u32), Contact
         return None;
     }
     let e = log.entries.get(i).copied().flatten()?;
-    let What::Contact(c) = e.what else { return None };
+    let What::Contact(c) = e.what else {
+        return None;
+    };
     Some(((e.node, e.seq), c, !log.earlier_same(&e, &c)))
 }
 
@@ -148,7 +163,10 @@ pub fn date_time(t: u32) -> (u32, u32) {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + u32::from(m <= 2);
-    (y * 10_000 + m * 100 + d, secs / 3600 * 10_000 + secs / 60 % 60 * 100 + secs % 60)
+    (
+        y * 10_000 + m * 100 + d,
+        secs / 3600 * 10_000 + secs / 60 % 60 * 100 + secs % 60,
+    )
 }
 
 /// The mode written for a mode group: the log holds only the group, so
@@ -230,9 +248,13 @@ fn sent_exchange(h: &Header, buf: &mut [u8; 20]) -> usize {
 /// `None` if it does not fit.
 pub fn write_cabrillo<const N: usize>(log: &Log<N>, h: &Header, out: &mut [u8]) -> Option<usize> {
     let mut cb = [0u8; 12];
-    let call = upper(h.setup.call, &mut cb).and_then(|k| cb.get(..k)).map_or("", text);
+    let call = upper(h.setup.call, &mut cb)
+        .and_then(|k| cb.get(..k))
+        .map_or("", text);
     let mut sb = [0u8; 12];
-    let section = upper(h.setup.section, &mut sb).and_then(|k| sb.get(..k)).map_or("", text);
+    let section = upper(h.setup.section, &mut sb)
+        .and_then(|k| sb.get(..k))
+        .map_or("", text);
     let hd = cabrillo::Header {
         contest: "ARRL-FD",
         callsign: call,
@@ -245,10 +267,16 @@ pub fn write_cabrillo<const N: usize>(log: &Log<N>, h: &Header, out: &mut [u8]) 
     let mut eb = [0u8; 20];
     let en = sent_exchange(h, &mut eb);
     let sent = eb.get(..en).map_or("", text);
-    let mut o = Cat { out, n: 0, ok: true };
+    let mut o = Cat {
+        out,
+        n: 0,
+        ok: true,
+    };
     o.put(|b| cabrillo::write_header(&hd, b));
     for i in 0..log.n {
-        let Some((_, c, _)) = live_at(log, i) else { continue };
+        let Some((_, c, _)) = live_at(log, i) else {
+            continue;
+        };
         let (date, time) = date_time(c.time);
         let mut rcvd = [0u8; 9];
         let rl = {
@@ -263,8 +291,14 @@ pub fn write_cabrillo<const N: usize>(log: &Log<N>, h: &Header, out: &mut [u8]) 
             }
             k
         };
-        let e = contest::Entry::new(text(c.call.as_bytes()), date, time, c.khz.saturating_mul(1000), mode_text(c.mode))
-            .exchange(sent, rcvd.get(..rl).map_or("", text));
+        let e = contest::Entry::new(
+            text(c.call.as_bytes()),
+            date,
+            time,
+            c.khz.saturating_mul(1000),
+            mode_text(c.mode),
+        )
+        .exchange(sent, rcvd.get(..rl).map_or("", text));
         o.put(|b| cabrillo::write_qso(&e, call, false, b));
     }
     o.put(cabrillo::write_end);
@@ -276,11 +310,19 @@ pub fn write_cabrillo<const N: usize>(log: &Log<N>, h: &Header, out: &mut [u8]) 
 /// order, dupes included. `None` if it does not fit.
 pub fn write_adif<const N: usize>(log: &Log<N>, h: &Header, out: &mut [u8]) -> Option<usize> {
     let mut cb = [0u8; 12];
-    let call = upper(h.setup.call, &mut cb).and_then(|k| cb.get(..k)).unwrap_or(&[]);
-    let mut o = Cat { out, n: 0, ok: true };
+    let call = upper(h.setup.call, &mut cb)
+        .and_then(|k| cb.get(..k))
+        .unwrap_or(&[]);
+    let mut o = Cat {
+        out,
+        n: 0,
+        ok: true,
+    };
     o.put(logbook::adif::write_header);
     for i in 0..log.n {
-        let Some((_, c, _)) = live_at(log, i) else { continue };
+        let Some((_, c, _)) = live_at(log, i) else {
+            continue;
+        };
         let mut q = logbook::Qso::new();
         q.call.set(c.call.as_bytes());
         let (date, time) = date_time(c.time);

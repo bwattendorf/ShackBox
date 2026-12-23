@@ -183,7 +183,10 @@ fn station_table() {
 #[test]
 fn encode_frame_round_trips_through_decode() {
     use aprs::ax25::{encode_frame, Addr, CmdResp, Fields, Frame};
-    let (a, b) = (Addr::parse("W1BAW-1").unwrap(), Addr::parse("N0CALL").unwrap());
+    let (a, b) = (
+        Addr::parse("W1BAW-1").unwrap(),
+        Addr::parse("N0CALL").unwrap(),
+    );
     let digi = Addr::parse("WIDE1-1*").unwrap();
     let mut buf = [0u8; 100];
     for (cr, control, pid, info) in [
@@ -192,7 +195,15 @@ fn encode_frame_round_trips_through_decode() {
         (CmdResp::Command, 0x24, Some(0xF0), &b"hello"[..]),
     ] {
         let digis = [digi];
-        let f = Fields { dst: &b, src: &a, digis: &digis, cr, control, pid, info };
+        let f = Fields {
+            dst: &b,
+            src: &a,
+            digis: &digis,
+            cr,
+            control,
+            pid,
+            info,
+        };
         let n = encode_frame(&f, &mut buf).unwrap();
         let d = Frame::decode(&buf[..n]).unwrap();
         // Same stations, whatever the C bits.
@@ -203,6 +214,14 @@ fn encode_frame_round_trips_through_decode() {
         assert_eq!((d.n_digis, d.digis[0]), (1, digi));
     }
     // Too small a buffer is refused, not truncated.
-    let f = Fields { dst: &b, src: &a, digis: &[], cr: CmdResp::Command, control: 0x3F, pid: None, info: &[] };
+    let f = Fields {
+        dst: &b,
+        src: &a,
+        digis: &[],
+        cr: CmdResp::Command,
+        control: 0x3F,
+        pid: None,
+        info: &[],
+    };
     assert!(encode_frame(&f, &mut buf[..10]).is_none());
 }

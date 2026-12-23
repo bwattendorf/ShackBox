@@ -22,17 +22,41 @@ fn fill(t: &str, how: Cut) -> Result<String, Error> {
 
 #[test]
 fn fields_and_cut_numbers() {
-    assert_eq!(fill("{CALL} {RST} {NR}", Cut::None).unwrap(), "K1ABC 599 009");
-    assert_eq!(fill("{CALL} {RST} {NR}", Cut::ZeroNine).unwrap(), "K1ABC 5NN TTN");
-    assert_eq!(fill("{CALL} {RST} {NR}", Cut::All).unwrap(), "K1ABC ENN TTN");
+    assert_eq!(
+        fill("{CALL} {RST} {NR}", Cut::None).unwrap(),
+        "K1ABC 599 009"
+    );
+    assert_eq!(
+        fill("{CALL} {RST} {NR}", Cut::ZeroNine).unwrap(),
+        "K1ABC 5NN TTN"
+    );
+    assert_eq!(
+        fill("{CALL} {RST} {NR}", Cut::All).unwrap(),
+        "K1ABC ENN TTN"
+    );
     assert_eq!(fill("tu {mycall}", Cut::ZeroNine).unwrap(), "TU N0CALL");
-    assert_eq!(fill("{MYCALLS}", Cut::ZeroNine).unwrap_err(), Error::UnknownField(0));
-    assert_eq!(fill("TU {MYCALL} FD", Cut::ZeroNine).unwrap(), "TU N0CALL FD");
+    assert_eq!(
+        fill("{MYCALLS}", Cut::ZeroNine).unwrap_err(),
+        Error::UnknownField(0)
+    );
+    assert_eq!(
+        fill("TU {MYCALL} FD", Cut::ZeroNine).unwrap(),
+        "TU N0CALL FD"
+    );
     // The call itself is never cut (N0CALL keeps its zero).
-    assert_eq!(fill("{MYCALL} {CLASS} {SECT}", Cut::All).unwrap(), "N0CALL 2A RI");
-    assert_eq!(fill("{NAME} {EXCH} {GRID}", Cut::None).unwrap(), "BOB MA EM10");
+    assert_eq!(
+        fill("{MYCALL} {CLASS} {SECT}", Cut::All).unwrap(),
+        "N0CALL 2A RI"
+    );
+    assert_eq!(
+        fill("{NAME} {EXCH} {GRID}", Cut::None).unwrap(),
+        "BOB MA EM10"
+    );
     let mut out = [0u8; 64];
-    let big = Context { serial: 1234, ..ctx() };
+    let big = Context {
+        serial: 1234,
+        ..ctx()
+    };
     let n = expand("{NR}", &big, Cut::All, &mut out).unwrap();
     assert_eq!(&out[..n], b"AUV4");
     let zero = Context { serial: 0, ..ctx() };
@@ -45,7 +69,10 @@ fn spaces_braces_and_prosigns() {
     assert_eq!(fill("  {CALL}   TU  ", Cut::None).unwrap(), "K1ABC TU");
     assert_eq!(fill("{CALL} <AR>", Cut::None).unwrap(), "K1ABC <AR>");
     assert_eq!(fill("{{X}}", Cut::None).unwrap_err(), Error::NotSendable(0));
-    assert_eq!(fill("CQ <ZZ>", Cut::None).unwrap_err(), Error::NotSendable(3));
+    assert_eq!(
+        fill("CQ <ZZ>", Cut::None).unwrap_err(),
+        Error::NotSendable(3)
+    );
     assert_eq!(fill("CQ #", Cut::None).unwrap_err(), Error::NotSendable(3));
     assert_eq!(fill("CQ é", Cut::None).unwrap_err(), Error::NotSendable(3));
 }
@@ -54,12 +81,24 @@ fn spaces_braces_and_prosigns() {
 fn errors_never_give_half_a_message() {
     assert_eq!(fill("{CALL", Cut::None).unwrap_err(), Error::Brace(0));
     assert_eq!(fill("CALL}", Cut::None).unwrap_err(), Error::Brace(4));
-    assert_eq!(fill("{QTH}", Cut::None).unwrap_err(), Error::UnknownField(0));
-    let empty = Context { call: "  ", ..ctx() };
+    assert_eq!(
+        fill("{QTH}", Cut::None).unwrap_err(),
+        Error::UnknownField(0)
+    );
+    let empty = Context {
+        call: "  ",
+        ..ctx()
+    };
     let mut out = [0u8; 64];
-    assert_eq!(expand("TU {CALL}", &empty, Cut::None, &mut out), Err(Error::Empty(3)));
+    assert_eq!(
+        expand("TU {CALL}", &empty, Cut::None, &mut out),
+        Err(Error::Empty(3))
+    );
     let mut small = [0u8; 8];
-    assert_eq!(expand("{CALL} {RST} {NR}", &ctx(), Cut::None, &mut small), Err(Error::TooLong));
+    assert_eq!(
+        expand("{CALL} {RST} {NR}", &ctx(), Cut::None, &mut small),
+        Err(Error::TooLong)
+    );
     assert!(check("{MYCALL} {CALL} {RST} {NR} {EXCH} {NAME} {CLASS} {SECT} {GRID} {{}}").is_ok());
 }
 
@@ -95,11 +134,21 @@ fn memories() {
 fn the_keyer_takes_every_character() {
     // Whatever expands is sendable: every byte is known to cw::morse.
     let mut out = [0u8; 128];
-    for t in ["{CALL} 5NN {NR}", "CQ FD {MYCALL} {MYCALL} K", "{CLASS} {SECT} <BK>", "R {NR} TU 73"] {
+    for t in [
+        "{CALL} 5NN {NR}",
+        "CQ FD {MYCALL} {MYCALL} K",
+        "{CLASS} {SECT} <BK>",
+        "R {NR} TU 73",
+    ] {
         let n = expand(t, &ctx(), Cut::All, &mut out).unwrap();
         let s = std::str::from_utf8(&out[..n]).unwrap();
         let plain = s.replace("<BK>", "");
-        assert!(plain.chars().all(|c| c == ' ' || cw::morse::code_of(c).is_some()), "{s}");
+        assert!(
+            plain
+                .chars()
+                .all(|c| c == ' ' || cw::morse::code_of(c).is_some()),
+            "{s}"
+        );
     }
     // Random junk templates: errors or sendable text, never a panic.
     let mut x = 12345u64;

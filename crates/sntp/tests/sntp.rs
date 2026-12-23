@@ -5,8 +5,9 @@
 //! the 2036 era rollover.
 
 use sntp::{
-    build_request, check, delay, gps_skew_secs, offset, parse, plausible_against_gps, request, timing, Duration, Error,
-    Kiss, Leap, Mode, Reject, Short, Timestamp, ERA1_UNIX_BASE, PACKET_LEN, REQUEST_FIRST_BYTE, UNIX_TO_NTP, VERSION,
+    build_request, check, delay, gps_skew_secs, offset, parse, plausible_against_gps, request,
+    timing, Duration, Error, Kiss, Leap, Mode, Reject, Short, Timestamp, ERA1_UNIX_BASE,
+    PACKET_LEN, REQUEST_FIRST_BYTE, UNIX_TO_NTP, VERSION,
 };
 
 // Exact quarter-second fractions (powers of two) so the arithmetic is exact.
@@ -193,7 +194,7 @@ fn delay_survives_an_era_boundary_between_timestamps() {
     let t2 = Timestamp::from_parts(0, Q25); // 0.25 s after wrap (+1.25 s)
     let t3 = Timestamp::from_parts(0, Q50);
     let t4 = Timestamp::from_parts(0, Q75); // +1.75 s after T1
-    // (T4-T1)=1.75, (T3-T2)=0.25, delay=1.50
+                                            // (T4-T1)=1.75, (T3-T2)=0.25, delay=1.50
     assert_eq!(delay(t1, t2, t3, t4).as_millis(), 1500);
     // offset = ((1.25)+(-0.25))/2 = 0.50
     assert_eq!(offset(t1, t2, t3, t4).as_millis(), 500);
@@ -244,7 +245,7 @@ fn check_accepts_a_good_reply_and_names_each_fault() {
             0,
             [10, 0, 0, 1],
             Timestamp::from_parts(3_899_999_000, 0),
-            sent,                                   // originate echoes our send
+            sent, // originate echoes our send
             Timestamp::from_parts(3_900_000_001, Q25),
             Timestamp::from_parts(3_900_000_001, Q50),
         );
@@ -265,11 +266,17 @@ fn check_accepts_a_good_reply_and_names_each_fault() {
     assert_eq!(check(&v, sent), Err(Reject::BadVersion));
 
     // Originate does not echo our transmit time -> bogus.
-    let bogus = parse(&good(&mut |b| b[24..32].copy_from_slice(&0u64.to_be_bytes()))).unwrap();
+    let bogus = parse(&good(&mut |b| {
+        b[24..32].copy_from_slice(&0u64.to_be_bytes())
+    }))
+    .unwrap();
     assert_eq!(check(&bogus, sent), Err(Reject::Bogus));
 
     // Zero transmit timestamp.
-    let z = parse(&good(&mut |b| b[40..48].copy_from_slice(&0u64.to_be_bytes()))).unwrap();
+    let z = parse(&good(&mut |b| {
+        b[40..48].copy_from_slice(&0u64.to_be_bytes())
+    }))
+    .unwrap();
     assert_eq!(check(&z, sent), Err(Reject::ZeroTransmit));
 
     // Stratum 0 -> kiss of death with its code.
@@ -323,7 +330,10 @@ fn unix_conversion_era0() {
     let unix = 1_766_000_000i64;
     let ts = Timestamp::from_unix(unix, 0);
     assert_eq!(ts.seconds(), (unix + UNIX_TO_NTP as i64) as u32);
-    assert!(ts.seconds() & 0x8000_0000 != 0, "2025 is era 0, top bit set");
+    assert!(
+        ts.seconds() & 0x8000_0000 != 0,
+        "2025 is era 0, top bit set"
+    );
     assert_eq!(ts.to_unix_secs(), unix);
     assert_eq!(ts.to_unix_secs_era(), unix);
 }
@@ -339,11 +349,20 @@ fn era_rollover_2036() {
 
     // The era convention splits at the top bit of the seconds field.
     let last_era0 = Timestamp::from_parts(0x8000_0000, 0); // bit set -> era 0 (1968)
-    assert_eq!(last_era0.to_unix_secs_era(), 0x8000_0000i64 - UNIX_TO_NTP as i64);
-    assert!(last_era0.to_unix_secs_era() < 0, "maps to 1968, before the Unix epoch");
+    assert_eq!(
+        last_era0.to_unix_secs_era(),
+        0x8000_0000i64 - UNIX_TO_NTP as i64
+    );
+    assert!(
+        last_era0.to_unix_secs_era() < 0,
+        "maps to 1968, before the Unix epoch"
+    );
 
     let into_era1 = Timestamp::from_parts(0x7FFF_FFFF, 0); // bit clear -> era 1 (~2104)
-    assert_eq!(into_era1.to_unix_secs_era(), 0x7FFF_FFFFi64 + ERA1_UNIX_BASE);
+    assert_eq!(
+        into_era1.to_unix_secs_era(),
+        0x7FFF_FFFFi64 + ERA1_UNIX_BASE
+    );
 
     // The plain era-0 reading differs for an era-1 timestamp (it would read
     // a 2036+ time as a 1900-era one); the era-aware reading corrects it.

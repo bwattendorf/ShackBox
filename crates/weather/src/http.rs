@@ -208,7 +208,17 @@ impl Response {
 
     /// The head (status and headers) has been read.
     pub fn head_done(&self) -> bool {
-        matches!(self.st, St::Body | St::ChunkSize | St::ChunkExt | St::ChunkData | St::ChunkEnd | St::TrailerStart | St::Trailer | St::Done)
+        matches!(
+            self.st,
+            St::Body
+                | St::ChunkSize
+                | St::ChunkExt
+                | St::ChunkData
+                | St::ChunkEnd
+                | St::TrailerStart
+                | St::Trailer
+                | St::Done
+        )
     }
 
     /// The whole answer has been read (its framing says it is complete).
@@ -278,7 +288,11 @@ impl Response {
     /// Feed bytes. The body (framing undone) goes to `body` in pieces.
     /// Returns how many bytes of `data` were used: all of them, or fewer
     /// when the answer ended inside `data` (the rest is not part of it).
-    pub fn feed<F: FnMut(&[u8]) -> bool>(&mut self, data: &[u8], body: &mut F) -> Result<usize, Error> {
+    pub fn feed<F: FnMut(&[u8]) -> bool>(
+        &mut self,
+        data: &[u8],
+        body: &mut F,
+    ) -> Result<usize, Error> {
         let mut i = 0;
         while let Some(&c) = data.get(i) {
             match self.st {
@@ -288,7 +302,9 @@ impl Response {
                     // Copy as much as the framing allows at once.
                     let rest = data.get(i..).unwrap_or(&[]);
                     let take = match self.framing {
-                        Framing::Length(n) => (n - self.body_len).min(u32::try_from(rest.len()).unwrap_or(u32::MAX)),
+                        Framing::Length(n) => {
+                            (n - self.body_len).min(u32::try_from(rest.len()).unwrap_or(u32::MAX))
+                        }
                         _ => u32::try_from(rest.len()).unwrap_or(u32::MAX),
                     };
                     if self.body_len.saturating_add(take) > MAX_BODY {
@@ -309,7 +325,9 @@ impl Response {
                 }
                 St::ChunkData => {
                     let rest = data.get(i..).unwrap_or(&[]);
-                    let take = self.chunk_left.min(u32::try_from(rest.len()).unwrap_or(u32::MAX));
+                    let take = self
+                        .chunk_left
+                        .min(u32::try_from(rest.len()).unwrap_or(u32::MAX));
                     if self.body_len.saturating_add(take) > MAX_BODY {
                         return self.fail(Error::TooBig);
                     }
@@ -383,7 +401,19 @@ impl Response {
             },
             St::Lf(next) => {
                 if c != b'\n' {
-                    return Err(if matches!(next, AfterLf::ChunkSize | AfterLf::ChunkEnd | AfterLf::TrailerLine | AfterLf::TrailerEnd) { Error::BadChunk } else { Error::BadHeader });
+                    return Err(
+                        if matches!(
+                            next,
+                            AfterLf::ChunkSize
+                                | AfterLf::ChunkEnd
+                                | AfterLf::TrailerLine
+                                | AfterLf::TrailerEnd
+                        ) {
+                            Error::BadChunk
+                        } else {
+                            Error::BadHeader
+                        },
+                    );
                 }
                 match next {
                     AfterLf::Status => self.status_line()?,
@@ -506,7 +536,9 @@ impl Response {
         let ok_version = l.starts_with(b"HTTP/1.1 ") || l.starts_with(b"HTTP/1.0 ");
         let code = l.get(9..12).and_then(parse_u32);
         let after = l.get(12);
-        let Some(code) = code.filter(|c| ok_version && (100..=599).contains(c) && matches!(after, None | Some(b' '))) else {
+        let Some(code) = code.filter(|c| {
+            ok_version && (100..=599).contains(c) && matches!(after, None | Some(b' '))
+        }) else {
             return Err(Error::BadStatus);
         };
         if code == 101 {
@@ -541,7 +573,10 @@ impl Response {
             return Ok(());
         }
         let (long, raw) = (self.val_long, self.val);
-        let v = raw.get(..usize::from(self.val_len)).unwrap_or(&[]).trim_ascii();
+        let v = raw
+            .get(..usize::from(self.val_len))
+            .unwrap_or(&[])
+            .trim_ascii();
         match h {
             Hdr::ContentLength => {
                 // `Content-Length: 5, 5` (a list of the same value) is
@@ -597,7 +632,9 @@ impl Response {
                 }
             }
             Hdr::ContentType => {
-                self.problem = v.len() >= 24 && v.get(..24).is_some_and(|p| p.eq_ignore_ascii_case(b"application/problem+json"));
+                self.problem = v.len() >= 24
+                    && v.get(..24)
+                        .is_some_and(|p| p.eq_ignore_ascii_case(b"application/problem+json"));
             }
             Hdr::Other => {}
         }
@@ -691,7 +728,10 @@ mod tests {
         assert_eq!(body, b"hello");
         assert!(r.complete());
         assert_eq!(used, Ok(a.len() - 5));
-        assert_eq!((r.status, r.max_age, r.retry_after(0), r.problem), (200, Some(60), Some(7), true));
+        assert_eq!(
+            (r.status, r.max_age, r.retry_after(0), r.problem),
+            (200, Some(60), Some(7), true)
+        );
     }
 
     #[test]
@@ -711,8 +751,14 @@ mod tests {
         let (r, _, body) = one(b"HTTP/1.1 200 OK\nContent-Length: 2\n\nok");
         assert!(r.complete());
         assert_eq!(body, b"ok");
-        assert_eq!(one(b"HTTP/1.1 200 OK\rContent-Length: 2\r\n\r\nok").1, Err(Error::BadHeader));
-        assert_eq!(one(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\rok").1, Err(Error::BadChunk));
+        assert_eq!(
+            one(b"HTTP/1.1 200 OK\rContent-Length: 2\r\n\r\nok").1,
+            Err(Error::BadHeader)
+        );
+        assert_eq!(
+            one(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\rok").1,
+            Err(Error::BadChunk)
+        );
     }
 
     #[test]
@@ -721,18 +767,49 @@ mod tests {
         assert_eq!(bad(b"HTTP/2 200 OK\r\n\r\n"), Some(Error::BadStatus));
         assert_eq!(bad(b"HTTP/1.1 2000 OK\r\n\r\n"), Some(Error::BadStatus));
         assert_eq!(bad(b"HTTP/1.1 099 OK\r\n\r\n"), Some(Error::BadStatus));
-        assert_eq!(bad(b"HTTP/1.1 101 Switching\r\n\r\n"), Some(Error::BadStatus));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nX-A: 1\r\n  folded\r\n\r\n"), Some(Error::Folded));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nX-A : 1\r\n\r\n"), Some(Error::BadHeader));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nX-A: a\x01b\r\n\r\n"), Some(Error::BadHeader));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 3\r\n\r\nok"), Some(Error::BadLength));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n"), Some(Error::BadLength));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n"), Some(Error::BadLength));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n"), Some(Error::Unsupported));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n"), Some(Error::Unsupported));
-        assert_eq!(bad(b"HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\n"), Some(Error::TooBig));
+        assert_eq!(
+            bad(b"HTTP/1.1 101 Switching\r\n\r\n"),
+            Some(Error::BadStatus)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nX-A: 1\r\n  folded\r\n\r\n"),
+            Some(Error::Folded)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nX-A : 1\r\n\r\n"),
+            Some(Error::BadHeader)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nX-A: a\x01b\r\n\r\n"),
+            Some(Error::BadHeader)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nContent-Length: 3\r\n\r\nok"),
+            Some(Error::BadLength)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n"),
+            Some(Error::BadLength)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n"),
+            Some(Error::BadLength)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nTransfer-Encoding: gzip, chunked\r\n\r\n"),
+            Some(Error::Unsupported)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n\r\n"),
+            Some(Error::Unsupported)
+        );
+        assert_eq!(
+            bad(b"HTTP/1.1 200 OK\r\nContent-Length: 99999999\r\n\r\n"),
+            Some(Error::TooBig)
+        );
         // Same length twice (or as a list) is fine.
-        let (r, _, _) = one(b"HTTP/1.1 200 OK\r\nContent-Length: 2, 2\r\nContent-Length: 2\r\n\r\nok");
+        let (r, _, _) =
+            one(b"HTTP/1.1 200 OK\r\nContent-Length: 2, 2\r\nContent-Length: 2\r\n\r\nok");
         assert!(r.complete());
     }
 
@@ -774,7 +851,11 @@ mod tests {
     #[test]
     fn cut_and_close() {
         let mut r = Response::new();
-        let _ = read_all(&mut r, b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nshort", 100);
+        let _ = read_all(
+            &mut r,
+            b"HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\nshort",
+            100,
+        );
         assert!(!r.complete());
         assert_eq!(r.close(), Err(Error::Cut));
         let mut r = Response::new();
@@ -782,7 +863,11 @@ mod tests {
         assert!(r.close_delimited() && !r.complete());
         assert_eq!(r.close(), Ok(()));
         let mut r = Response::new();
-        let _ = read_all(&mut r, b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhel", 3);
+        let _ = read_all(
+            &mut r,
+            b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhel",
+            3,
+        );
         assert_eq!(r.close(), Err(Error::Cut));
         let mut r = Response::new();
         let _ = read_all(&mut r, b"HTTP/1.1 200 O", 3);
@@ -802,17 +887,26 @@ mod tests {
 
     #[test]
     fn location_and_retry_after_date() {
-        let (r, _, _) = one(b"HTTP/1.1 301 Moved\r\nLocation: /points/40.1235,-75.5\r\nContent-Length: 0\r\n\r\n");
+        let (r, _, _) = one(
+            b"HTTP/1.1 301 Moved\r\nLocation: /points/40.1235,-75.5\r\nContent-Length: 0\r\n\r\n",
+        );
         assert_eq!(r.location(), Some(b"/points/40.1235,-75.5".as_slice()));
-        let (r, _, _) = one(b"HTTP/1.1 301 Moved\r\nLocation: /a\r\nLocation: /b\r\nContent-Length: 0\r\n\r\n");
+        let (r, _, _) =
+            one(b"HTTP/1.1 301 Moved\r\nLocation: /a\r\nLocation: /b\r\nContent-Length: 0\r\n\r\n");
         assert_eq!(r.location(), None);
-        let long = [b"HTTP/1.1 301 M\r\nLocation: /".as_slice(), &[b'a'; 400], b"\r\n\r\n"].concat();
+        let long = [
+            b"HTTP/1.1 301 M\r\nLocation: /".as_slice(),
+            &[b'a'; 400],
+            b"\r\n\r\n",
+        ]
+        .concat();
         assert_eq!(one(&long).0.location(), None);
         // Wed, 21 Oct 2026 07:28:00 GMT = 1792567680.
         let (r, _, _) = one(b"HTTP/1.1 429 Too Many\r\nRetry-After: Wed, 21 Oct 2026 07:28:00 GMT\r\nContent-Length: 0\r\n\r\n");
         assert_eq!(r.retry_after(1_792_567_680 - 30), Some(30));
         assert_eq!(r.retry_after(1_792_567_680 + 30), Some(0));
-        let (r, _, _) = one(b"HTTP/1.1 429 Too Many\r\nRetry-After: soon\r\nContent-Length: 0\r\n\r\n");
+        let (r, _, _) =
+            one(b"HTTP/1.1 429 Too Many\r\nRetry-After: soon\r\nContent-Length: 0\r\n\r\n");
         assert_eq!(r.retry_after(0), None);
     }
 
@@ -837,7 +931,10 @@ mod tests {
     #[test]
     fn body_refused_by_the_callback() {
         let mut r = Response::new();
-        let e = r.feed(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok", &mut |_: &[u8]| false);
+        let e = r.feed(
+            b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok",
+            &mut |_: &[u8]| false,
+        );
         assert_eq!(e, Err(Error::Body));
         assert_eq!(r.error(), Some(Error::Body));
         // And it stays failed.

@@ -7,8 +7,8 @@
 //! Results differ from `rustfft`'s only by rounding (about 1e-15 of the
 //! largest value); see the tests.
 
-use crate::prelude::*;
 use crate::fx::F64Ext;
+use crate::prelude::*;
 use num_complex::Complex64;
 
 /// One planned transform of a fixed size and direction.
@@ -50,11 +50,18 @@ impl Fft {
             .collect();
         let rev = if n.is_power_of_two() && n > 1 {
             let bits = n.trailing_zeros();
-            (0..n as u32).map(|i| i.reverse_bits() >> (32 - bits)).collect()
+            (0..n as u32)
+                .map(|i| i.reverse_bits() >> (32 - bits))
+                .collect()
         } else {
             Vec::new()
         };
-        Self { n, inverse, tw, rev }
+        Self {
+            n,
+            inverse,
+            tw,
+            rev,
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -144,16 +151,26 @@ mod tests {
         let sign = if inverse { 1.0 } else { -1.0 };
         (0..n)
             .map(|k| {
-                x.iter().enumerate().fold(Complex64::default(), |acc, (j, &v)| {
-                    let a = sign * 2.0 * core::f64::consts::PI * ((j * k) % n) as f64 / n as f64;
-                    acc + v * Complex64::new(a.fcos(), a.fsin())
-                })
+                x.iter()
+                    .enumerate()
+                    .fold(Complex64::default(), |acc, (j, &v)| {
+                        let a =
+                            sign * 2.0 * core::f64::consts::PI * ((j * k) % n) as f64 / n as f64;
+                        acc + v * Complex64::new(a.fcos(), a.fsin())
+                    })
             })
             .collect()
     }
 
     fn signal(n: usize) -> Vec<Complex64> {
-        (0..n).map(|i| Complex64::new((i as f64 * 0.37).fsin() + 0.1 * i as f64, (i as f64 * 1.3).fcos())).collect()
+        (0..n)
+            .map(|i| {
+                Complex64::new(
+                    (i as f64 * 0.37).fsin() + 0.1 * i as f64,
+                    (i as f64 * 1.3).fcos(),
+                )
+            })
+            .collect()
     }
 
     #[test]
@@ -168,7 +185,10 @@ mod tests {
                 f.process_with_scratch(&mut got, &mut scratch);
                 let peak = want.iter().map(|v| v.norm()).fold(0.0, f64::max);
                 for (g, w) in got.iter().zip(&want) {
-                    assert!((g - w).norm() <= 1e-12 * peak.max(1.0), "n {n} inverse {inverse}: {g} vs {w}");
+                    assert!(
+                        (g - w).norm() <= 1e-12 * peak.max(1.0),
+                        "n {n} inverse {inverse}: {g} vs {w}"
+                    );
                 }
             }
         }

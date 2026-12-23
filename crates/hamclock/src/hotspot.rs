@@ -102,18 +102,36 @@ impl Place {
         let (lat_e6, lon_e6) = grid::centre(g)?;
         let mut b = [0u8; 8];
         for (i, (d, s)) in b.iter_mut().zip(g).enumerate() {
-            *d = if i < 2 { s.to_ascii_uppercase() } else { s.to_ascii_lowercase() };
+            *d = if i < 2 {
+                s.to_ascii_uppercase()
+            } else {
+                s.to_ascii_lowercase()
+            };
         }
-        Some(Place { lat_e6, lon_e6, fix: Fix::Grid, grid: b, grid_len: g.len() as u8 })
+        Some(Place {
+            lat_e6,
+            lon_e6,
+            fix: Fix::Grid,
+            grid: b,
+            grid_len: g.len() as u8,
+        })
     }
 
     /// A sent position (`Fix::Pos`, its grid worked out) or a prefix's
     /// point (`Fix::Prefix`).
     pub fn at(lat_e6: i32, lon_e6: i32, fix: Fix) -> Option<Place> {
-        if !(-90_000_000..=90_000_000).contains(&lat_e6) || !(-180_000_000..=180_000_000).contains(&lon_e6) {
+        if !(-90_000_000..=90_000_000).contains(&lat_e6)
+            || !(-180_000_000..=180_000_000).contains(&lon_e6)
+        {
             return None;
         }
-        let mut p = Place { lat_e6, lon_e6, fix, grid: [0; 8], grid_len: 0 };
+        let mut p = Place {
+            lat_e6,
+            lon_e6,
+            fix,
+            grid: [0; 8],
+            grid_len: 0,
+        };
         match fix {
             Fix::Grid => return None,
             Fix::Pos => {
@@ -149,7 +167,14 @@ impl Caller {
     /// `call`: 1-12 of letters, digits, `/`, `-` (raised to upper case);
     /// `mode`: 1-8 of letters, digits, `-` (`DMR`, `YSF`, `D-STAR`, `M17`,
     /// `P25`, `NXDN`). `None` for either not valid.
-    pub fn new(call: &[u8], mode: &[u8], dir: Dir, target: Target, place: Option<Place>, heard: u32) -> Option<Caller> {
+    pub fn new(
+        call: &[u8],
+        mode: &[u8],
+        dir: Dir,
+        target: Target,
+        place: Option<Place>,
+        heard: u32,
+    ) -> Option<Caller> {
         let call_ok = |c: &u8| c.is_ascii_alphanumeric() || *c == b'/' || *c == b'-';
         let mode_ok = |c: &u8| c.is_ascii_alphanumeric() || *c == b'-';
         if call.is_empty() || call.len() > MAX_CALL || !call.iter().all(call_ok) {
@@ -164,7 +189,16 @@ impl Caller {
         }
         let mut m = [0u8; MAX_MODE];
         m[..mode.len()].copy_from_slice(mode);
-        Some(Caller { call: c, call_len: call.len() as u8, mode: m, mode_len: mode.len() as u8, dir, target, place, heard })
+        Some(Caller {
+            call: c,
+            call_len: call.len() as u8,
+            mode: m,
+            mode_len: mode.len() as u8,
+            dir,
+            target,
+            place,
+            heard,
+        })
     }
 
     pub fn call(&self) -> &[u8] {
@@ -273,7 +307,13 @@ pub struct Head<'a> {
 
 fn e6(w: &mut impl Write, v: i32) {
     let a = v.unsigned_abs();
-    let _ = write!(w, "{}{}.{:06}", if v < 0 { "-" } else { "" }, a / 1_000_000, a % 1_000_000);
+    let _ = write!(
+        w,
+        "{}{}.{:06}",
+        if v < 0 { "-" } else { "" },
+        a / 1_000_000,
+        a % 1_000_000
+    );
 }
 
 fn txt(b: &[u8]) -> &str {
@@ -282,7 +322,13 @@ fn txt(b: &[u8]) -> &str {
 
 fn caller(w: &mut SliceWriter, c: &Caller, age: u32, fade: u8) {
     // Call and mode were checked when the caller was made: no escaping.
-    let _ = write!(w, "{{\"call\":\"{}\",\"mode\":\"{}\",\"dir\":\"{}\"", txt(c.call()), txt(c.mode()), c.dir.name());
+    let _ = write!(
+        w,
+        "{{\"call\":\"{}\",\"mode\":\"{}\",\"dir\":\"{}\"",
+        txt(c.call()),
+        txt(c.mode()),
+        c.dir.name()
+    );
     c.target.write(w);
     if let Some(p) = c.place {
         let _ = w.write_str(",\"lat\":");
@@ -292,7 +338,12 @@ fn caller(w: &mut SliceWriter, c: &Caller, age: u32, fade: u8) {
         if !p.grid_text().is_empty() {
             let _ = write!(w, ",\"grid\":\"{}\"", txt(p.grid_text()));
         }
-        let _ = write!(w, ",\"fix\":\"{}\",\"approx\":{}", p.fix.name(), p.fix != Fix::Pos);
+        let _ = write!(
+            w,
+            ",\"fix\":\"{}\",\"approx\":{}",
+            p.fix.name(),
+            p.fix != Fix::Pos
+        );
     }
     let _ = write!(w, ",\"age\":{age},\"fade\":{fade}}}");
 }
@@ -309,7 +360,10 @@ pub fn hotspot_json<const N: usize>(h: &Head, t: &Callers<N>, out: &mut [u8]) ->
     let mut hw = SliceWriter::new(&mut hb);
     let _ = write!(hw, "{{\"v\":1,\"now\":{},\"on\":{}", h.now, h.on);
     let m = h.mode;
-    if !m.is_empty() && m.len() <= MAX_MODE && m.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-') {
+    if !m.is_empty()
+        && m.len() <= MAX_MODE
+        && m.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'-')
+    {
         let _ = write!(hw, ",\"mode\":\"{}\"", txt(m));
     }
     h.target.write(&mut hw);
@@ -326,7 +380,9 @@ pub fn hotspot_json<const N: usize>(h: &Head, t: &Callers<N>, out: &mut [u8]) ->
     let mut first = true;
     for c in order.iter().take(n).flatten() {
         let age = h.now.saturating_sub(c.heard);
-        let Some(f) = fade::percent(age) else { continue };
+        let Some(f) = fade::percent(age) else {
+            continue;
+        };
         let mut cb = [0u8; CALLER_MAX];
         let mut cw = SliceWriter::new(&mut cb);
         if !first {
@@ -358,7 +414,12 @@ mod tests {
         caller(&mut cw, &c, u32::MAX, 100);
         assert!(!cw.full, "{}", cw.len);
         let t: Callers<1> = Callers::new();
-        let h = Head { now: u32::MAX, on: false, mode: b"ABCDEFGH", target: room };
+        let h = Head {
+            now: u32::MAX,
+            on: false,
+            mode: b"ABCDEFGH",
+            target: room,
+        };
         let mut o = [0u8; HEAD_MAX + 2];
         assert!(hotspot_json(&h, &t, &mut o) > 0);
     }

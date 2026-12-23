@@ -99,7 +99,10 @@ fn double_frames() {
             let x = burst(&mut rng, &m, rec, &[&f1, &f2], 0.002);
             let mut rx = Receiver::new(bw, &[rec], 2, None);
             let ev = run(&mut rx, &x);
-            let tx: Vec<_> = ev.iter().filter_map(|e| if let Event::Tx(t) = e { Some(t) } else { None }).collect();
+            let tx: Vec<_> = ev
+                .iter()
+                .filter_map(|e| if let Event::Tx(t) = e { Some(t) } else { None })
+                .collect();
             if decoded(&ev) != [f1.clone(), f2.clone()] || tx.len() != 1 || !tx[0].complete {
                 fails.push((bw, rec, decoded(&ev).len(), tx.len()));
             }
@@ -133,10 +136,16 @@ fn offsets_and_noise() {
         for hz in [-30.0, 25.0] {
             let frame = random_frame(&mut rng, bw.level(rec).frame_bytes() as usize);
             let x = shift(&burst(&mut rng, &m, rec, &[&frame], 0.0), hz);
-            let noise = if bw.level(rec).bps >= 4 && !bw.level(rec).is_fsk() { 0.004 } else { 0.03 };
+            let noise = if bw.level(rec).bps >= 4 && !bw.level(rec).is_fsk() {
+                0.004
+            } else {
+                0.03
+            };
             let x: Vec<f64> = x.iter().map(|v| v + noise * rng.gauss()).collect();
-            let near: Vec<Record> =
-                [rec.get().saturating_sub(1), rec.get(), rec.get() + 1].into_iter().filter_map(Record::new).collect();
+            let near: Vec<Record> = [rec.get().saturating_sub(1), rec.get(), rec.get() + 1]
+                .into_iter()
+                .filter_map(Record::new)
+                .collect();
             let mut rx = Receiver::new(bw, &near, 1, None);
             let ev = run(&mut rx, &x);
             if !decoded(&ev).contains(&frame) {
@@ -155,23 +164,48 @@ fn control_frames() {
     let mut rng = Rng::new(11);
     let grids = leadin_grids();
     for bw in Bandwidth::ALL {
-        let mut cb = Codebook::new(call_hash(b"N1CALL"), [call_hash(b"N2CALL"), 0, 0, 0, 0], Role::Caller, bw);
+        let mut cb = Codebook::new(
+            call_hash(b"N1CALL"),
+            [call_hash(b"N2CALL"), 0, 0, 0, 0],
+            Role::Caller,
+            bw,
+        );
         cb.set_connect_codes(call_hash(b"N2CALL"), Role::Caller);
         let entries = rx_entries(&cb, 0);
-        for (fmt, code, hz) in
-            [(Fmt::F0, 1, 0.0), (Fmt::F1, 7, 30.0), (Fmt::F2, 49, -60.0), (Fmt::F0, 12, 90.0), (Fmt::F2, 5, 0.0)]
-        {
+        for (fmt, code, hz) in [
+            (Fmt::F0, 1, 0.0),
+            (Fmt::F1, 7, 30.0),
+            (Fmt::F2, 49, -60.0),
+            (Fmt::F0, 12, 90.0),
+            (Fmt::F2, 5, 0.0),
+        ] {
             let lead = &grids[fmt.index()][..leadin_symbols(fmt, code, 0) as usize];
             let mut x = vec![0.0; 24000];
             x.extend(normalise(&synth(lead, cb.rx(fmt, code))));
             x.extend(vec![0.0; 24000]);
-            let x: Vec<f64> = shift(&x, hz).iter().map(|v| v + 0.02 * rng.gauss()).collect();
+            let x: Vec<f64> = shift(&x, hz)
+                .iter()
+                .map(|v| v + 0.02 * rng.gauss())
+                .collect();
             let mut rx = Receiver::new(bw, &[], 1, Some(&entries));
             let ev = run(&mut rx, &x);
-            let got: Vec<_> = ev.iter().filter_map(|e| if let Event::Ctrl(c) = e { Some(c) } else { None }).collect();
+            let got: Vec<_> = ev
+                .iter()
+                .filter_map(|e| {
+                    if let Event::Ctrl(c) = e {
+                        Some(c)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
             assert_eq!(got.len(), 1, "{bw:?} fmt {fmt} code {code}: {got:?}");
             assert_eq!((got[0].det.code, got[0].det.fmt), (code, fmt), "{bw:?}");
-            assert!((got[0].afc_hz - hz).abs() < 6.0, "{bw:?} fmt {fmt}: afc {} for {hz}", got[0].afc_hz);
+            assert!(
+                (got[0].afc_hz - hz).abs() < 6.0,
+                "{bw:?} fmt {fmt}: afc {} for {hz}",
+                got[0].afc_hz
+            );
             assert!(got[0].det.hits >= fmt.params().min_hits as usize);
         }
     }
@@ -184,7 +218,12 @@ fn noise_after_a_single_frame_is_not_frame_2() {
     for bw in Bandwidth::ALL {
         let m = Modulator::new(bw);
         for rec in bw.levels() {
-            for (burst_ms, clicks, late_ok) in [(30, 0, false), (100, 0, false), (0, 20, false), (1000, 0, true)] {
+            for (burst_ms, clicks, late_ok) in [
+                (30, 0, false),
+                (100, 0, false),
+                (0, 20, false),
+                (1000, 0, true),
+            ] {
                 let frame = random_frame(&mut rng, bw.level(rec).frame_bytes() as usize);
                 let tx = normalise(&m.transmission(rec, &[&frame], &mut |n| rng.below(n)));
                 let mut x = vec![0.0; 24000];
@@ -192,12 +231,20 @@ fn noise_after_a_single_frame_is_not_frame_2() {
                 let end = x.len();
                 x.extend(vec![0.0; 384000]);
                 let tones: Vec<(f64, f64)> = (6..60)
-                    .map(|k| (k as f64 * 50.0, rng.below(1000) as f64 / 1000.0 * std::f64::consts::TAU))
+                    .map(|k| {
+                        (
+                            k as f64 * 50.0,
+                            rng.below(1000) as f64 / 1000.0 * std::f64::consts::TAU,
+                        )
+                    })
                     .collect();
                 let g = 0.12 / (tones.len() as f64 / 2.0).sqrt();
                 let noise = |i: usize| {
                     let t = i as f64 / 48000.0;
-                    g * tones.iter().map(|&(f, ph)| (std::f64::consts::TAU * f * t + ph).sin()).sum::<f64>()
+                    g * tones
+                        .iter()
+                        .map(|&(f, ph)| (std::f64::consts::TAU * f * t + ph).sin())
+                        .sum::<f64>()
                 };
                 for i in 0..burst_ms * 48 {
                     x[end + i] += noise(i);

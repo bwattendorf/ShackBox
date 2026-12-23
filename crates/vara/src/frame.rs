@@ -9,7 +9,9 @@
 //! The frame after a CQ (row 15) carries only a packed callsign and the
 //! bandwidth the caller is on.
 
-use crate::format::{callsign_bandwidth, callsign_char, CTRL_COMPRESSED, CTRL_FULL, CTRL_NEXT, END_MARK};
+use crate::format::{
+    callsign_bandwidth, callsign_char, CTRL_COMPRESSED, CTRL_FULL, CTRL_NEXT, END_MARK,
+};
 
 /// A callsign as text ("W1BAW-7"), up to 10 bytes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -108,7 +110,11 @@ pub fn data(frame: &[u8]) -> Option<Data<'_>> {
             None => &[],
         };
     }
-    let next_level = if has_next { field.last().copied() } else { None };
+    let next_level = if has_next {
+        field.last().copied()
+    } else {
+        None
+    };
     let mut header = None;
     if payload.len() == 8 && has_next && !compressed && payload[6] == 0 && payload[7] & 0x80 != 0 {
         if let Some(c) = codes(&payload[..6]) {
@@ -134,7 +140,14 @@ pub fn data(frame: &[u8]) -> Option<Data<'_>> {
             });
         }
     }
-    Some(Data { control, payload, full, compressed, next_level, header })
+    Some(Data {
+        control,
+        payload,
+        full,
+        compressed,
+        next_level,
+        header,
+    })
 }
 
 impl Call {
@@ -157,7 +170,9 @@ pub fn padding_tidy(frame: &[u8]) -> bool {
     }
     let limit = n.saturating_sub((control & CTRL_NEXT != 0) as usize);
     match field[..limit].iter().rposition(|&b| b == END_MARK) {
-        Some(end) => field.get(end + 2..limit).is_none_or(|rest| rest.iter().all(|&b| b == 0)),
+        Some(end) => field
+            .get(end + 2..limit)
+            .is_none_or(|rest| rest.iter().all(|&b| b == 0)),
         None => false,
     }
 }
@@ -195,7 +210,9 @@ mod tests {
         let (call, bw) = six.and_then(|s| callsign_frame(&s)).unwrap_or_default();
         assert_eq!(call.as_bytes(), b"W1BAW-7");
         assert_eq!(bw, Some(500));
-        let (call, bw) = pack_callsign(b"K9X", 0, 2).and_then(|s| callsign_frame(&s)).unwrap_or_default();
+        let (call, bw) = pack_callsign(b"K9X", 0, 2)
+            .and_then(|s| callsign_frame(&s))
+            .unwrap_or_default();
         assert_eq!(call.as_bytes(), b"K9X");
         assert_eq!(bw, Some(2300));
         assert!(pack_callsign(b"w1baw", 0, 1).is_none());
@@ -231,6 +248,9 @@ mod tests {
         let d = data(&f);
         let h = d.and_then(|d| d.header);
         assert_eq!(h.map(|h| h.caller.as_bytes() == b"N0CALL-3"), Some(true));
-        assert_eq!(h.map(|h| (h.offered_level, h.registered, h.compression)), Some((9, true, 1)));
+        assert_eq!(
+            h.map(|h| (h.offered_level, h.registered, h.compression)),
+            Some((9, true, 1))
+        );
     }
 }

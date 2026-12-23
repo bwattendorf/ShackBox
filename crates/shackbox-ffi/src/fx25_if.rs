@@ -204,7 +204,16 @@ pub unsafe extern "C" fn sbx_fx25_tx_init(
     post: c_int,
 ) -> c_int {
     // SAFETY: per the header.
-    unsafe { crate::line_tx::init(aprs::afsk_line::Framing::Fx25, mem, bytes, dev_hz, pre, post) }
+    unsafe {
+        crate::line_tx::init(
+            aprs::afsk_line::Framing::Fx25,
+            mem,
+            bytes,
+            dev_hz,
+            pre,
+            post,
+        )
+    }
 }
 
 /// Encode `frame` (`len` bytes, no FCS) with `check` check bytes straight
@@ -220,7 +229,9 @@ pub unsafe extern "C" fn sbx_fx25_tx_send(
     len: c_int,
     check: c_int,
 ) -> c_int {
-    let Some(m) = crate::line_tx::get(aprs::afsk_line::Framing::Fx25, h) else { return -5 };
+    let Some(m) = crate::line_tx::get(aprs::afsk_line::Framing::Fx25, h) else {
+        return -5;
+    };
     if m.busy() {
         return -5;
     }
@@ -258,7 +269,11 @@ pub unsafe extern "C" fn sbx_fx25_tx_send(
 /// # Safety
 /// `out` has room for `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_fx25_tx_read(h: *mut core::ffi::c_void, out: *mut i16, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_fx25_tx_read(
+    h: *mut core::ffi::c_void,
+    out: *mut i16,
+    n: c_int,
+) -> c_int {
     // SAFETY: per the header.
     unsafe { crate::line_tx::read(aprs::afsk_line::Framing::Fx25, h, out, n) }
 }

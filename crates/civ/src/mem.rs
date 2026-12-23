@@ -97,7 +97,11 @@ impl MemRec {
         w.put(&bcd::u16_to_bcd2(self.channel)?);
         w.put(&[self.select]);
         w.put(&bcd::freq_to_bcd(self.freq_hz)?);
-        w.put(&[self.mode.code(), bcd::to_bcd1(self.filter)?, u8::from(self.data)]);
+        w.put(&[
+            self.mode.code(),
+            bcd::to_bcd1(self.filter)?,
+            u8::from(self.data),
+        ]);
         w.put(&[self.duplex_tone, self.dsql]);
         w.put(&self.rtone);
         w.put(&self.tsql);

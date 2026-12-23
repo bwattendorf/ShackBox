@@ -1,5 +1,5 @@
-use crate::fx::F64Ext;
 use crate::fec::puncture_period;
+use crate::fx::F64Ext;
 use crate::ofdm::{BIN_HZ, SYM_RATIO};
 
 use core::fmt;
@@ -14,7 +14,11 @@ impl DataLevel {
     pub const MAX: Self = Self(13);
 
     pub const fn new(n: usize) -> Option<Self> {
-        if n >= 1 && n <= Self::MAX.0 as usize { Some(Self(n as u8)) } else { None }
+        if n >= 1 && n <= Self::MAX.0 as usize {
+            Some(Self(n as u8))
+        } else {
+            None
+        }
     }
 
     pub const fn get(self) -> usize {
@@ -215,50 +219,294 @@ const fn max(a: u32, b: u32) -> u32 {
     if a > b { a } else { b }
 }
 
-const NC14: Layout = Layout { nc: 14, first: 10, step: 4, bps: 0, spf: 0, markers: 0, k: 0 };
-const NC29: Layout = Layout { nc: 29, first: 10, step: 2, bps: 0, spf: 0, markers: 0, k: 0 };
-const NC58: Layout = Layout { nc: 58, first: 10, step: 1, bps: 0, spf: 0, markers: 0, k: 0 };
-const NC98: Layout = Layout { nc: 98, first: 6, step: 1, bps: 0, spf: 0, markers: 0, k: 0 };
-const NC116: Layout = Layout { nc: 116, first: 6, step: 1, bps: 0, spf: 0, markers: 0, k: 0 };
+const NC14: Layout = Layout {
+    nc: 14,
+    first: 10,
+    step: 4,
+    bps: 0,
+    spf: 0,
+    markers: 0,
+    k: 0,
+};
+const NC29: Layout = Layout {
+    nc: 29,
+    first: 10,
+    step: 2,
+    bps: 0,
+    spf: 0,
+    markers: 0,
+    k: 0,
+};
+const NC58: Layout = Layout {
+    nc: 58,
+    first: 10,
+    step: 1,
+    bps: 0,
+    spf: 0,
+    markers: 0,
+    k: 0,
+};
+const NC98: Layout = Layout {
+    nc: 98,
+    first: 6,
+    step: 1,
+    bps: 0,
+    spf: 0,
+    markers: 0,
+    k: 0,
+};
+const NC116: Layout = Layout {
+    nc: 116,
+    first: 6,
+    step: 1,
+    bps: 0,
+    spf: 0,
+    markers: 0,
+    k: 0,
+};
 
 static FM_NARROW: [Layout; RECORDS] = [
-    Layout { bps: 2, spf: 29, markers: 4, k: 316, ..NC14 },
-    Layout { bps: 2, spf: 200, markers: 4, k: 2710, ..NC14 },
-    Layout { bps: 2, spf: 200, markers: 2, k: 5678, ..NC29 },
-    Layout { bps: 2, spf: 200, markers: 1, k: 11420, ..NC58 },
-    Layout { bps: 2, spf: 200, markers: 1, k: 15226, ..NC58 },
-    Layout { bps: 3, spf: 201, markers: 1, k: 20408, ..NC58 },
-    Layout { bps: 4, spf: 201, markers: 1, k: 27212, ..NC58 },
-    Layout { bps: 5, spf: 201, markers: 1, k: 34018, ..NC58 },
-    Layout { bps: 6, spf: 201, markers: 1, k: 40824, ..NC58 },
-    Layout { bps: 6, spf: 201, markers: 1, k: 45927, ..NC58 },
-    Layout { bps: 7, spf: 201, markers: 1, k: 53583, ..NC58 },
-    Layout { bps: 8, spf: 192, markers: 1, k: 58455, ..NC58 },
-    Layout { bps: 2, spf: 50, markers: 1, k: 2720, ..NC58 },
-    Layout { bps: 2, spf: 50, markers: 1, k: 2720, ..NC58 },
-    Layout { bps: 2, spf: 83, markers: 4, k: 1072, ..NC14 },
-    Layout { bps: 2, spf: 18, markers: 6, k: 134, ..NC14 },
-    Layout { bps: 2, spf: 69, markers: 4, k: 876, ..NC14 },
+    Layout {
+        bps: 2,
+        spf: 29,
+        markers: 4,
+        k: 316,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 4,
+        k: 2710,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 2,
+        k: 5678,
+        ..NC29
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 1,
+        k: 11420,
+        ..NC58
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 1,
+        k: 15226,
+        ..NC58
+    },
+    Layout {
+        bps: 3,
+        spf: 201,
+        markers: 1,
+        k: 20408,
+        ..NC58
+    },
+    Layout {
+        bps: 4,
+        spf: 201,
+        markers: 1,
+        k: 27212,
+        ..NC58
+    },
+    Layout {
+        bps: 5,
+        spf: 201,
+        markers: 1,
+        k: 34018,
+        ..NC58
+    },
+    Layout {
+        bps: 6,
+        spf: 201,
+        markers: 1,
+        k: 40824,
+        ..NC58
+    },
+    Layout {
+        bps: 6,
+        spf: 201,
+        markers: 1,
+        k: 45927,
+        ..NC58
+    },
+    Layout {
+        bps: 7,
+        spf: 201,
+        markers: 1,
+        k: 53583,
+        ..NC58
+    },
+    Layout {
+        bps: 8,
+        spf: 192,
+        markers: 1,
+        k: 58455,
+        ..NC58
+    },
+    Layout {
+        bps: 2,
+        spf: 50,
+        markers: 1,
+        k: 2720,
+        ..NC58
+    },
+    Layout {
+        bps: 2,
+        spf: 50,
+        markers: 1,
+        k: 2720,
+        ..NC58
+    },
+    Layout {
+        bps: 2,
+        spf: 83,
+        markers: 4,
+        k: 1072,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 18,
+        markers: 6,
+        k: 134,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 69,
+        markers: 4,
+        k: 876,
+        ..NC14
+    },
 ];
 
 static FM_WIDE: [Layout; RECORDS] = [
-    Layout { bps: 2, spf: 29, markers: 4, k: 316, ..NC14 },
-    Layout { bps: 2, spf: 200, markers: 4, k: 2710, ..NC14 },
-    Layout { bps: 2, spf: 200, markers: 2, k: 5678, ..NC29 },
-    Layout { bps: 2, spf: 200, markers: 1, k: 11420, ..NC58 },
-    Layout { bps: 2, spf: 200, markers: 1, k: 19300, ..NC98 },
-    Layout { bps: 2, spf: 200, markers: 1, k: 25732, ..NC98 },
-    Layout { bps: 3, spf: 201, markers: 1, k: 34488, ..NC98 },
-    Layout { bps: 4, spf: 201, markers: 1, k: 45986, ..NC98 },
-    Layout { bps: 4, spf: 201, markers: 1, k: 54434, ..NC116 },
-    Layout { bps: 5, spf: 165, markers: 1, k: 55672, ..NC116 },
-    Layout { bps: 6, spf: 138, markers: 1, k: 55672, ..NC116 },
-    Layout { bps: 6, spf: 120, markers: 1, k: 54279, ..NC116 },
-    Layout { bps: 7, spf: 102, markers: 1, k: 53583, ..NC116 },
-    Layout { bps: 8, spf: 93, markers: 1, k: 55671, ..NC116 },
-    Layout { bps: 2, spf: 83, markers: 4, k: 1072, ..NC14 },
-    Layout { bps: 2, spf: 18, markers: 6, k: 134, ..NC14 },
-    Layout { bps: 2, spf: 69, markers: 4, k: 876, ..NC14 },
+    Layout {
+        bps: 2,
+        spf: 29,
+        markers: 4,
+        k: 316,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 4,
+        k: 2710,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 2,
+        k: 5678,
+        ..NC29
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 1,
+        k: 11420,
+        ..NC58
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 1,
+        k: 19300,
+        ..NC98
+    },
+    Layout {
+        bps: 2,
+        spf: 200,
+        markers: 1,
+        k: 25732,
+        ..NC98
+    },
+    Layout {
+        bps: 3,
+        spf: 201,
+        markers: 1,
+        k: 34488,
+        ..NC98
+    },
+    Layout {
+        bps: 4,
+        spf: 201,
+        markers: 1,
+        k: 45986,
+        ..NC98
+    },
+    Layout {
+        bps: 4,
+        spf: 201,
+        markers: 1,
+        k: 54434,
+        ..NC116
+    },
+    Layout {
+        bps: 5,
+        spf: 165,
+        markers: 1,
+        k: 55672,
+        ..NC116
+    },
+    Layout {
+        bps: 6,
+        spf: 138,
+        markers: 1,
+        k: 55672,
+        ..NC116
+    },
+    Layout {
+        bps: 6,
+        spf: 120,
+        markers: 1,
+        k: 54279,
+        ..NC116
+    },
+    Layout {
+        bps: 7,
+        spf: 102,
+        markers: 1,
+        k: 53583,
+        ..NC116
+    },
+    Layout {
+        bps: 8,
+        spf: 93,
+        markers: 1,
+        k: 55671,
+        ..NC116
+    },
+    Layout {
+        bps: 2,
+        spf: 83,
+        markers: 4,
+        k: 1072,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 18,
+        markers: 6,
+        k: 134,
+        ..NC14
+    },
+    Layout {
+        bps: 2,
+        spf: 69,
+        markers: 4,
+        k: 876,
+        ..NC14
+    },
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -282,46 +530,208 @@ struct Extra {
     decode_allow: u32,
 }
 
-const C14: Extra = Extra { rate: 3, papr_db: 8.6, amp_norm: 5.29, thr: -0.4, decode_allow: 176 };
+const C14: Extra = Extra {
+    rate: 3,
+    papr_db: 8.6,
+    amp_norm: 5.29,
+    thr: -0.4,
+    decode_allow: 176,
+};
 
 static NARROW: [Extra; RECORDS] = [
     C14,
     C14,
-    Extra { rate: 3, papr_db: 9.3, amp_norm: 7.62, thr: 2.8, decode_allow: 198 },
-    Extra { rate: 3, papr_db: 10.0, amp_norm: 10.77, thr: 5.6, decode_allow: 224 },
-    Extra { rate: 4, papr_db: 10.0, amp_norm: 10.77, thr: 7.6, decode_allow: 245 },
-    Extra { rate: 4, papr_db: 9.9, amp_norm: 9.4844, thr: 9.8, decode_allow: 300 },
-    Extra { rate: 4, papr_db: 9.9, amp_norm: 9.05, thr: 11.8, decode_allow: 335 },
-    Extra { rate: 4, papr_db: 9.9, amp_norm: 10.28, thr: 15.2, decode_allow: 393 },
-    Extra { rate: 4, papr_db: 9.9, amp_norm: 11.2, thr: 17.4, decode_allow: 430 },
-    Extra { rate: 5, papr_db: 9.9, amp_norm: 11.2, thr: 19.0, decode_allow: 465 },
-    Extra { rate: 5, papr_db: 9.9, amp_norm: 11.24, thr: 21.8, decode_allow: 540 },
-    Extra { rate: 5, papr_db: 9.9, amp_norm: 11.18, thr: 24.0, decode_allow: 550 },
-    Extra { rate: 3, papr_db: 10.0, amp_norm: 10.77, thr: 5.6, decode_allow: 0 },
-    Extra { rate: 3, papr_db: 10.0, amp_norm: 10.77, thr: 5.6, decode_allow: 0 },
+    Extra {
+        rate: 3,
+        papr_db: 9.3,
+        amp_norm: 7.62,
+        thr: 2.8,
+        decode_allow: 198,
+    },
+    Extra {
+        rate: 3,
+        papr_db: 10.0,
+        amp_norm: 10.77,
+        thr: 5.6,
+        decode_allow: 224,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 10.0,
+        amp_norm: 10.77,
+        thr: 7.6,
+        decode_allow: 245,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 9.9,
+        amp_norm: 9.4844,
+        thr: 9.8,
+        decode_allow: 300,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 9.9,
+        amp_norm: 9.05,
+        thr: 11.8,
+        decode_allow: 335,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 9.9,
+        amp_norm: 10.28,
+        thr: 15.2,
+        decode_allow: 393,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 9.9,
+        amp_norm: 11.2,
+        thr: 17.4,
+        decode_allow: 430,
+    },
+    Extra {
+        rate: 5,
+        papr_db: 9.9,
+        amp_norm: 11.2,
+        thr: 19.0,
+        decode_allow: 465,
+    },
+    Extra {
+        rate: 5,
+        papr_db: 9.9,
+        amp_norm: 11.24,
+        thr: 21.8,
+        decode_allow: 540,
+    },
+    Extra {
+        rate: 5,
+        papr_db: 9.9,
+        amp_norm: 11.18,
+        thr: 24.0,
+        decode_allow: 550,
+    },
+    Extra {
+        rate: 3,
+        papr_db: 10.0,
+        amp_norm: 10.77,
+        thr: 5.6,
+        decode_allow: 0,
+    },
+    Extra {
+        rate: 3,
+        papr_db: 10.0,
+        amp_norm: 10.77,
+        thr: 5.6,
+        decode_allow: 0,
+    },
     C14,
     C14,
-    Extra { rate: 3, papr_db: 8.6, amp_norm: 5.29, thr: -0.4, decode_allow: 0 },
+    Extra {
+        rate: 3,
+        papr_db: 8.6,
+        amp_norm: 5.29,
+        thr: -0.4,
+        decode_allow: 0,
+    },
 ];
 
 static WIDE: [Extra; RECORDS] = [
     C14,
     C14,
-    Extra { rate: 3, papr_db: 9.3, amp_norm: 7.62, thr: 2.8, decode_allow: 198 },
-    Extra { rate: 3, papr_db: 10.0, amp_norm: 10.77, thr: 5.6, decode_allow: 236 },
-    Extra { rate: 3, papr_db: 10.3, amp_norm: 14.0, thr: 7.4, decode_allow: 289 },
-    Extra { rate: 4, papr_db: 10.3, amp_norm: 14.0, thr: 9.4, decode_allow: 335 },
-    Extra { rate: 4, papr_db: 10.3, amp_norm: 12.32448, thr: 12.0, decode_allow: 415 },
-    Extra { rate: 4, papr_db: 10.2, amp_norm: 11.76, thr: 14.2, decode_allow: 463 },
-    Extra { rate: 4, papr_db: 10.4, amp_norm: 12.79, thr: 15.0, decode_allow: 526 },
-    Extra { rate: 4, papr_db: 10.3, amp_norm: 14.53, thr: 18.2, decode_allow: 551 },
-    Extra { rate: 4, papr_db: 10.3, amp_norm: 15.83, thr: 20.4, decode_allow: 526 },
-    Extra { rate: 5, papr_db: 10.3, amp_norm: 15.83, thr: 22.0, decode_allow: 500 },
-    Extra { rate: 5, papr_db: 10.3, amp_norm: 15.9, thr: 24.8, decode_allow: 528 },
-    Extra { rate: 5, papr_db: 10.3, amp_norm: 15.9, thr: 27.2, decode_allow: 520 },
+    Extra {
+        rate: 3,
+        papr_db: 9.3,
+        amp_norm: 7.62,
+        thr: 2.8,
+        decode_allow: 198,
+    },
+    Extra {
+        rate: 3,
+        papr_db: 10.0,
+        amp_norm: 10.77,
+        thr: 5.6,
+        decode_allow: 236,
+    },
+    Extra {
+        rate: 3,
+        papr_db: 10.3,
+        amp_norm: 14.0,
+        thr: 7.4,
+        decode_allow: 289,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 10.3,
+        amp_norm: 14.0,
+        thr: 9.4,
+        decode_allow: 335,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 10.3,
+        amp_norm: 12.32448,
+        thr: 12.0,
+        decode_allow: 415,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 10.2,
+        amp_norm: 11.76,
+        thr: 14.2,
+        decode_allow: 463,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 10.4,
+        amp_norm: 12.79,
+        thr: 15.0,
+        decode_allow: 526,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 10.3,
+        amp_norm: 14.53,
+        thr: 18.2,
+        decode_allow: 551,
+    },
+    Extra {
+        rate: 4,
+        papr_db: 10.3,
+        amp_norm: 15.83,
+        thr: 20.4,
+        decode_allow: 526,
+    },
+    Extra {
+        rate: 5,
+        papr_db: 10.3,
+        amp_norm: 15.83,
+        thr: 22.0,
+        decode_allow: 500,
+    },
+    Extra {
+        rate: 5,
+        papr_db: 10.3,
+        amp_norm: 15.9,
+        thr: 24.8,
+        decode_allow: 528,
+    },
+    Extra {
+        rate: 5,
+        papr_db: 10.3,
+        amp_norm: 15.9,
+        thr: 27.2,
+        decode_allow: 520,
+    },
     C14,
     C14,
-    Extra { rate: 3, papr_db: 8.6, amp_norm: 5.29, thr: -0.4, decode_allow: 0 },
+    Extra {
+        rate: 3,
+        papr_db: 8.6,
+        amp_norm: 5.29,
+        thr: -0.4,
+        decode_allow: 0,
+    },
 ];
 
 impl Level {

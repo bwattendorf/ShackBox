@@ -359,7 +359,15 @@ impl Link {
         self.rc = 0;
         self.trying_ext = self.cfg.extended;
         self.ext = false;
-        self.queue(if self.trying_ext { Kind::Sabme } else { Kind::Sabm }, true, true);
+        self.queue(
+            if self.trying_ext {
+                Kind::Sabme
+            } else {
+                Kind::Sabm
+            },
+            true,
+            true,
+        );
         self.t1 = Some(self.t1v());
         true
     }
@@ -527,7 +535,12 @@ impl Link {
 
     fn queue(&mut self, kind: Kind, cmd: bool, pf: bool) {
         if self.ctl_n < CTLQ {
-            self.ctl[self.ctl_n] = Ctl { kind, cmd, pf, nr: 0 };
+            self.ctl[self.ctl_n] = Ctl {
+                kind,
+                cmd,
+                pf,
+                nr: 0,
+            };
             self.ctl_n += 1;
         }
     }
@@ -535,7 +548,12 @@ impl Link {
     /// Queue a selective reject naming the frame `nr` to be resent (P = 0).
     fn queue_srej(&mut self, nr: u8) {
         if self.ctl_n < CTLQ {
-            self.ctl[self.ctl_n] = Ctl { kind: Kind::Srej, cmd: false, pf: false, nr };
+            self.ctl[self.ctl_n] = Ctl {
+                kind: Kind::Srej,
+                cmd: false,
+                pf: false,
+                nr,
+            };
             self.ctl_n += 1;
         }
     }
@@ -605,7 +623,9 @@ impl Link {
 
     /// A received frame (FCS removed). Frames not for us are ignored.
     pub fn rx_frame(&mut self, bytes: &[u8]) {
-        let Some(f) = Frame::decode(bytes) else { return };
+        let Some(f) = Frame::decode(bytes) else {
+            return;
+        };
         if !self.matches_us(&f) {
             return;
         }
@@ -619,7 +639,7 @@ impl Link {
             0x6F => return self.on_sabm(&f, u_pf, true),  // SABME
             0x43 => return self.on_disc(&f, u_pf, from_peer), // DISC
             0x63 | 0x0F => return self.on_ua_dm(f.control & !0x10 == 0x63, u_pf, from_peer), // UA, DM
-            0x87 => return self.on_frmr(from_peer, f.info.first().copied()), // FRMR
+            0x87 => return self.on_frmr(from_peer, f.info.first().copied()),                 // FRMR
             _ => {}
         }
         if !from_peer || self.state == State::Disconnected {
@@ -641,10 +661,14 @@ impl Link {
         } else if self.ext {
             if f.control & 1 == 0 {
                 // I: control, control 2 (in `pid`), PID (first info byte).
-                let (Some(c2), Some((_, data))) = (f.pid, f.info.split_first()) else { return };
+                let (Some(c2), Some((_, data))) = (f.pid, f.info.split_first()) else {
+                    return;
+                };
                 (c2 & 1 != 0, c2 >> 1, data)
             } else {
-                let Some((&c2, rest)) = f.info.split_first() else { return };
+                let Some((&c2, rest)) = f.info.split_first() else {
+                    return;
+                };
                 (c2 & 1 != 0, c2 >> 1, rest)
             }
         } else {
@@ -661,7 +685,11 @@ impl Link {
             if info.len() > MAX_PACLEN {
                 self.reject(&f, pf, REJ_Y);
             } else {
-                let ns = if self.ext { (f.control >> 1) & 0x7F } else { (f.control >> 1) & 7 };
+                let ns = if self.ext {
+                    (f.control >> 1) & 0x7F
+                } else {
+                    (f.control >> 1) & 7
+                };
                 self.on_i(&f, ns, nr, pf, info);
             }
         } else if f.control & 3 == 1 {
@@ -697,11 +725,23 @@ impl Link {
             // Modulo 128: the rejected control field is two bytes (the second
             // as the decoder gave it: the PID of an I frame, the first
             // information byte of an S frame), then V(S) and C/R, V(R), flags.
-            let c2 = if f.control & 1 == 0 { f.pid.unwrap_or(0) } else if f.control & 3 == 1 { f.info.first().copied().unwrap_or(0) } else { 0 };
+            let c2 = if f.control & 1 == 0 {
+                f.pid.unwrap_or(0)
+            } else if f.control & 3 == 1 {
+                f.info.first().copied().unwrap_or(0)
+            } else {
+                0
+            };
             self.frmr = [f.control, c2, (self.vs << 1) | cmd as u8, self.vr << 1, why];
             self.frmr_len = 5;
         } else {
-            self.frmr = [f.control, (self.vr << 5) | if cmd { 0x10 } else { 0 } | (self.vs << 1), why, 0, 0];
+            self.frmr = [
+                f.control,
+                (self.vr << 5) | if cmd { 0x10 } else { 0 } | (self.vs << 1),
+                why,
+                0,
+                0,
+            ];
             self.frmr_len = 3;
         }
         self.in_reject = true;
@@ -735,7 +775,11 @@ impl Link {
         self.state = State::Connecting;
         self.rc = 0;
         self.trying_ext = self.ext; // a reset keeps what was agreed
-        let kind = if self.trying_ext { Kind::Sabme } else { Kind::Sabm };
+        let kind = if self.trying_ext {
+            Kind::Sabme
+        } else {
+            Kind::Sabm
+        };
         self.queue(kind, true, true);
         self.t1 = Some(self.t1v());
     }
@@ -1172,7 +1216,15 @@ impl Link {
         }
         match self.state {
             State::Connecting => {
-                self.queue(if self.trying_ext { Kind::Sabme } else { Kind::Sabm }, true, true);
+                self.queue(
+                    if self.trying_ext {
+                        Kind::Sabme
+                    } else {
+                        Kind::Sabm
+                    },
+                    true,
+                    true,
+                );
                 self.t1 = Some(self.t1v());
             }
             State::Disconnecting => {

@@ -1,6 +1,11 @@
 //! G3RUH transmit, checked against this crate's own receiver and against
 //! the shape a 9600 baud signal must have.
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use g3ruh::rx::Receiver;
 use g3ruh::tx::{Modulator, ROLLOFF};
@@ -120,7 +125,12 @@ fn round_trip_with_noise_and_clock_error() {
             assert!(frames.contains(g), "a wrong frame");
         }
         println!("noise {noise} Hz rms: {} of {}", got.len(), frames.len());
-        assert!(got.len() >= need, "noise {noise}: {} of {}", got.len(), frames.len());
+        assert!(
+            got.len() >= need,
+            "noise {noise}: {} of {}",
+            got.len(),
+            frames.len()
+        );
     }
 }
 
@@ -173,7 +183,10 @@ fn baseband_ends_at_the_raised_cosine_edge() {
     }
     assert!(inside > 0.0);
     let db = 10.0 * (outside_peak / inside_peak).log10();
-    println!("highest bin above {:.0} Hz: {db:.1} dB below the highest inside", edge + 1200.0);
+    println!(
+        "highest bin above {:.0} Hz: {db:.1} dB below the highest inside",
+        edge + 1200.0
+    );
     assert!(db < -40.0, "{db:.1} dB");
 }
 
@@ -190,5 +203,8 @@ fn deviation_is_the_set_one() {
     assert!(peak > full && peak < full * 1.5);
     assert!(rms > full * 0.6 && rms < full * 1.05);
     let mean = x.iter().map(|v| f64::from(*v)).sum::<f64>() / x.len() as f64;
-    assert!(mean.abs() < full * 0.05, "scrambled data has little DC: {mean}");
+    assert!(
+        mean.abs() < full * 0.05,
+        "scrambled data has little DC: {mean}"
+    );
 }

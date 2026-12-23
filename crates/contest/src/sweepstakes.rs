@@ -22,16 +22,32 @@
 use crate::{Kind, Points, Rules, Scope};
 
 /// Points per contact (the same for every mode).
-pub const POINTS: Points = Points { cw: 2, phone: 2, data: 2 };
+pub const POINTS: Points = Points {
+    cw: 2,
+    phone: 2,
+    data: 2,
+};
 
 /// The exchange fields, in order: serial, precedence, call, check, section.
-pub const EXCHANGE: [Kind; 5] = [Kind::Serial, Kind::Precedence, Kind::Call, Kind::Check, Kind::Section];
+pub const EXCHANGE: [Kind; 5] = [
+    Kind::Serial,
+    Kind::Precedence,
+    Kind::Call,
+    Kind::Check,
+    Kind::Section,
+];
 
 /// Sweepstakes rules under the Cabrillo name `contest` (use [`rules_cw`] or
 /// [`rules_ssb`] for the standard names).
 pub fn rules(contest: &str) -> Rules {
     // Index 4 (the section) is the multiplier, counted once for the contest.
-    Rules::fixed(contest, &EXCHANGE, Scope::Once, POINTS, Some((4, Scope::Once)))
+    Rules::fixed(
+        contest,
+        &EXCHANGE,
+        Scope::Once,
+        POINTS,
+        Some((4, Scope::Once)),
+    )
 }
 
 /// CW Sweepstakes (Cabrillo `ARRL-SS-CW`).

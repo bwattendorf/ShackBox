@@ -7,7 +7,10 @@ use detect::{Detection, Detector, Mode, WINDOW};
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> f32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 40) as f32 / (1u64 << 24) as f32
     }
     fn gauss(&mut self) -> f32 {
@@ -60,7 +63,12 @@ fn cw(freq: f64, wpm: f32) -> Vec<i16> {
 
 fn rtty(mark: f64, shift: f64) -> Vec<i16> {
     let mut m = rtty::modulator::Modulator::new();
-    m.configure(rtty::Baud::B45_45, (mark - 1000.0) as i32, shift as i32, false);
+    m.configure(
+        rtty::Baud::B45_45,
+        (mark - 1000.0) as i32,
+        shift as i32,
+        false,
+    );
     m.send(b"RYRYRY CQ CQ CQ DE W1BAW W1BAW K THE QUICK BROWN FOX 0123456789\r\n");
     m.start();
     m.stop();
@@ -119,7 +127,9 @@ fn afsk() -> Vec<i16> {
 fn ft8(base: f64) -> Vec<i16> {
     let payload = ft8::message::pack("CQ W1BAW FN42").unwrap();
     let sym = ft8::symbols(&payload);
-    let f = sym.iter().flat_map(|&s| std::iter::repeat_n(base + 6.25 * s as f64, (0.16 * FS) as usize));
+    let f = sym
+        .iter()
+        .flat_map(|&s| std::iter::repeat_n(base + 6.25 * s as f64, (0.16 * FS) as usize));
     tone_audio(f, 6000.0)
 }
 
@@ -143,10 +153,22 @@ fn psk(freq: f64, baud: f64, idle: bool) -> Vec<i16> {
         let next = if zero { -sign } else { sign };
         for i in 0..sym {
             let t = i as f64 / sym as f64;
-            let amp = if zero { (std::f64::consts::PI * t).cos() * 0.5 + 0.5 } else { 1.0 };
+            let amp = if zero {
+                (std::f64::consts::PI * t).cos() * 0.5 + 0.5
+            } else {
+                1.0
+            };
             // Reversal: the amplitude comes down to zero at the symbol edge
             // and goes up with the new sign.
-            let level = if zero { if t < 0.5 { sign * (std::f64::consts::PI * t).cos() } else { next * -(std::f64::consts::PI * t).cos() } } else { sign };
+            let level = if zero {
+                if t < 0.5 {
+                    sign * (std::f64::consts::PI * t).cos()
+                } else {
+                    next * -(std::f64::consts::PI * t).cos()
+                }
+            } else {
+                sign
+            };
             let _ = (amp, prev);
             ph += 2.0 * std::f64::consts::PI * freq / FS;
             out.push((6000.0 * level * ph.sin()) as i16);
@@ -161,7 +183,9 @@ fn wspr(base: f64) -> Vec<i16> {
     let p = wspr::pack("W1BAW", "FN42", 30).unwrap();
     let sym = wspr::encode(p);
     let n = (0.6827 * FS) as usize;
-    let f = sym.iter().flat_map(|&s| std::iter::repeat_n(base + 1.4648 * s as f64, n));
+    let f = sym
+        .iter()
+        .flat_map(|&s| std::iter::repeat_n(base + 1.4648 * s as f64, n));
     tone_audio(f, 6000.0)
 }
 
@@ -176,7 +200,13 @@ fn at_snr(sig: &[i16], snr_db: f64, seed: u64, skip: usize) -> Vec<i16> {
     // Noise power per sample is sigma^2 over 6000 Hz; in 2500 Hz it is scaled.
     let sigma = (p / 10f64.powf(snr_db / 10.0) * 6000.0 / 2500.0).sqrt();
     let mut rng = Rng(seed);
-    let mut v: Vec<i16> = sig.iter().cycle().skip(skip).take(WINDOW).map(|&x| (x as f64 + sigma * rng.gauss() as f64) as i16).collect();
+    let mut v: Vec<i16> = sig
+        .iter()
+        .cycle()
+        .skip(skip)
+        .take(WINDOW)
+        .map(|&x| (x as f64 + sigma * rng.gauss() as f64) as i16)
+        .collect();
     v.truncate(WINDOW);
     v
 }
@@ -260,9 +290,16 @@ fn every_mode_is_named_right_at_ten_db_and_zero_db() {
                 // neighbouring tones and look like a carrier: those may be
                 // "carrier" or "unknown", but most are named.
                 let named = rs.iter().filter(|r| r.mode == Mode::Wspr).count();
-                assert!(named * 2 >= rs.len(), "{name} at {snr} dB named in {named} of {}: {rs:?}", rs.len());
+                assert!(
+                    named * 2 >= rs.len(),
+                    "{name} at {snr} dB named in {named} of {}: {rs:?}",
+                    rs.len()
+                );
                 for r in &rs {
-                    assert!(matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown), "{name} at {snr} dB: {r:?}");
+                    assert!(
+                        matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown),
+                        "{name} at {snr} dB: {r:?}"
+                    );
                 }
                 continue;
             }
@@ -281,7 +318,9 @@ fn a_weak_signal_is_never_called_another_mode() {
     for snr in [-5.0, -10.0, -15.0, -20.0] {
         for (name, want, sig) in signals() {
             for r in windows(&sig, snr) {
-                let ok = r.mode == want || matches!(r.mode, Mode::Unknown | Mode::Noise) || (want == Mode::Wspr && r.mode == Mode::Carrier);
+                let ok = r.mode == want
+                    || matches!(r.mode, Mode::Unknown | Mode::Noise)
+                    || (want == Mode::Wspr && r.mode == Mode::Carrier);
                 assert!(ok, "{name} at {snr} dB read as {r:?}");
             }
         }
@@ -294,18 +333,33 @@ fn it_reports_where_the_signal_is() {
     let r = run(&at_snr(&cw(900.0, 25.0), 20.0, 1, 0));
     assert!(near(r.freq_hz, 900.0, 12.0), "{r:?}");
     let r = run(&at_snr(&rtty(2125.0, 170.0), 20.0, 1, 0));
-    assert!(near(r.freq_hz, 2125.0, 12.0) && near(r.shift_hz, 170.0, 14.0), "{r:?}");
+    assert!(
+        near(r.freq_hz, 2125.0, 12.0) && near(r.shift_hz, 170.0, 14.0),
+        "{r:?}"
+    );
     let r = run(&at_snr(&rtty(1500.0, 425.0), 20.0, 1, 0));
-    assert!(near(r.freq_hz, 1500.0, 12.0) && near(r.shift_hz, 425.0, 14.0), "{r:?}");
+    assert!(
+        near(r.freq_hz, 1500.0, 12.0) && near(r.shift_hz, 425.0, 14.0),
+        "{r:?}"
+    );
     let r = run(&at_snr(&afsk(), 20.0, 1, 0));
-    assert!(near(r.freq_hz, 1200.0, 60.0) && near(r.shift_hz, 1000.0, 60.0), "{r:?}");
+    assert!(
+        near(r.freq_hz, 1200.0, 60.0) && near(r.shift_hz, 1000.0, 60.0),
+        "{r:?}"
+    );
     let r = run(&at_snr(&ft8(1500.0), 20.0, 1, 0));
     assert!(near(r.freq_hz, 1520.0, 40.0), "{r:?}");
     // And the same signals moved elsewhere in the passband.
     let r = run(&at_snr(&hell(1800.0), 20.0, 1, 0));
-    assert!(r.mode == Mode::Hell && near(r.freq_hz, 1800.0, 15.0), "{r:?}");
+    assert!(
+        r.mode == Mode::Hell && near(r.freq_hz, 1800.0, 15.0),
+        "{r:?}"
+    );
     let r = run(&at_snr(&rtty(1300.0, 200.0), 20.0, 1, 0));
-    assert!(r.mode == Mode::Rtty && near(r.shift_hz, 200.0, 14.0), "{r:?}");
+    assert!(
+        r.mode == Mode::Rtty && near(r.shift_hz, 200.0, 14.0),
+        "{r:?}"
+    );
 }
 
 #[test]
@@ -338,7 +392,19 @@ fn voice_like_sound_is_not_taken_for_a_digital_mode() {
             })
             .collect();
         let r = run(&sig);
-        assert!(!matches!(r.mode, Mode::Rtty | Mode::Cw | Mode::Ft8 | Mode::Afsk1200 | Mode::Hell | Mode::Psk31 | Mode::Wspr), "pitch {pitch}: {r:?}");
+        assert!(
+            !matches!(
+                r.mode,
+                Mode::Rtty
+                    | Mode::Cw
+                    | Mode::Ft8
+                    | Mode::Afsk1200
+                    | Mode::Hell
+                    | Mode::Psk31
+                    | Mode::Wspr
+            ),
+            "pitch {pitch}: {r:?}"
+        );
     }
 }
 
@@ -347,11 +413,21 @@ fn the_answer_comes_once_every_six_seconds_and_not_before() {
     let sig = cw(800.0, 20.0);
     let mut d = Detector::new();
     let mut answers = 0;
-    for (i, c) in sig.iter().cycle().take(WINDOW * 2 + 5000).collect::<Vec<_>>().chunks(1000).enumerate() {
+    for (i, c) in sig
+        .iter()
+        .cycle()
+        .take(WINDOW * 2 + 5000)
+        .collect::<Vec<_>>()
+        .chunks(1000)
+        .enumerate()
+    {
         let chunk: Vec<i16> = c.iter().map(|&&v| v).collect();
         if d.push(&chunk).is_some() {
             answers += 1;
-            assert!((i + 1) * 1000 >= WINDOW * answers, "answered early at chunk {i}");
+            assert!(
+                (i + 1) * 1000 >= WINDOW * answers,
+                "answered early at chunk {i}"
+            );
         }
     }
     assert_eq!(answers, 2);
@@ -377,7 +453,10 @@ fn a_plain_carrier_is_never_called_wspr_and_wspr_is_never_called_a_data_mode() {
     let mut named = 0;
     for k in 0..12 {
         let r = run(&at_snr(&w, 10.0, k, k as usize * 71_993));
-        assert!(matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown), "offset {k}: {r:?}");
+        assert!(
+            matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown),
+            "offset {k}: {r:?}"
+        );
         named += (r.mode == Mode::Wspr) as usize;
     }
     assert!(named >= 4, "named WSPR in only {named} of 12 windows");
@@ -403,7 +482,11 @@ fn mains_hum_below_the_passband_does_not_hide_the_signal() {
     let cwa = cw(600.0, 20.0);
     for hum in [100.0, 120.0, 180.0] {
         let h = tone_audio(std::iter::repeat_n(hum, cwa.len()), 3800.0);
-        let mixed: Vec<i16> = cwa.iter().zip(&h).map(|(&a, &b)| a.saturating_add(b)).collect();
+        let mixed: Vec<i16> = cwa
+            .iter()
+            .zip(&h)
+            .map(|(&a, &b)| a.saturating_add(b))
+            .collect();
         let r = run(&mixed[..WINDOW]);
         assert_eq!(r.mode, Mode::Cw, "hum at {hum} Hz: {r:?}");
     }
@@ -420,16 +503,27 @@ fn narrow_lines_among_other_stations_and_noise_are_not_called_hell_or_cw() {
     let b = wspr(1510.0);
     let c = wspr(1590.0);
     let n = a.len().min(b.len()).min(c.len());
-    let sum: Vec<i16> = (0..n).map(|i| (a[i] as i32 / 2 + b[i] as i32 / 2 + c[i] as i32 / 3) as i16).collect();
+    let sum: Vec<i16> = (0..n)
+        .map(|i| (a[i] as i32 / 2 + b[i] as i32 / 2 + c[i] as i32 / 3) as i16)
+        .collect();
     let mut steady = 0;
     for seed in 0..6 {
         let r = run(&at_snr(&sum, 5.0, seed, 12_000 * seed as usize));
-        assert!(matches!(r.mode, Mode::Wspr | Mode::Carrier | Mode::Unknown | Mode::Noise), "never a keyed or data mode: {r:?}");
+        assert!(
+            matches!(
+                r.mode,
+                Mode::Wspr | Mode::Carrier | Mode::Unknown | Mode::Noise
+            ),
+            "never a keyed or data mode: {r:?}"
+        );
         if matches!(r.mode, Mode::Wspr | Mode::Carrier) {
             steady += 1;
         }
     }
-    assert!(steady >= 4, "{steady} of 6 windows named as a steady signal");
+    assert!(
+        steady >= 4,
+        "{steady} of 6 windows named as a steady signal"
+    );
 }
 
 #[test]
@@ -480,7 +574,10 @@ fn sstv_is_named_and_other_wide_or_tonal_signals_are_not() {
     // Weak: never another mode.
     for snr in [0.0, -5.0, -10.0, -20.0] {
         let r = run(&at_snr(&sstv(9), snr, 4, 0));
-        assert!(matches!(r.mode, Mode::Sstv | Mode::Unknown | Mode::Noise), "sstv at {snr} dB: {r:?}");
+        assert!(
+            matches!(r.mode, Mode::Sstv | Mode::Unknown | Mode::Noise),
+            "sstv at {snr} dB: {r:?}"
+        );
     }
     // The other modes are not SSTV (also covered by every_mode_...).
     for (name, _, sig) in signals() {

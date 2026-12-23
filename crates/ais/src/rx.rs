@@ -71,7 +71,12 @@ struct Phase {
 
 impl Phase {
     const fn new() -> Self {
-        Phase { hi: 0.0, lo: 0.0, last_level: 0, hdlc: aprs::hdlc::Receiver::new() }
+        Phase {
+            hi: 0.0,
+            lo: 0.0,
+            last_level: 0,
+            hdlc: aprs::hdlc::Receiver::new(),
+        }
     }
 
     /// One point in; the frame length when a good frame ends.
@@ -220,7 +225,12 @@ impl Receiver {
         let i0 = libm::floorf(p);
         let mu = p - i0;
         let i0 = i0 as i32;
-        let (ym1, y0, y1, y2) = (self.at(i0 - 1), self.at(i0), self.at(i0 + 1), self.at(i0 + 2));
+        let (ym1, y0, y1, y2) = (
+            self.at(i0 - 1),
+            self.at(i0),
+            self.at(i0 + 1),
+            self.at(i0 + 2),
+        );
         let a = -mu * (mu - 1.0) * (mu - 2.0) / 6.0;
         let b = (mu + 1.0) * (mu - 1.0) * (mu - 2.0) / 2.0;
         let c = -(mu + 1.0) * mu * (mu - 2.0) / 2.0;
@@ -243,7 +253,11 @@ impl Receiver {
         self.hpos = (self.hpos + 1) % self.nt;
         let (new, old) = self.hist.split_at(self.hpos);
         let mut y = 0.0;
-        for (t, v) in self.taps.iter().zip(old.iter().take(self.nt.saturating_sub(self.hpos)).chain(new.iter())) {
+        for (t, v) in self.taps.iter().zip(
+            old.iter()
+                .take(self.nt.saturating_sub(self.hpos))
+                .chain(new.iter()),
+        ) {
             y += t * v;
         }
         self.dc += (y - self.dc) * self.dc_a;
@@ -268,8 +282,14 @@ impl Receiver {
     }
 
     fn frame(&mut self, k: usize, n: usize) {
-        let Some(src) = self.phases.get(k).and_then(|p| p.hdlc.frame().get(..n)) else { return };
-        let mut r = Received { msg: Message::default(), len: 0, bytes: [0; MSG_MAX] };
+        let Some(src) = self.phases.get(k).and_then(|p| p.hdlc.frame().get(..n)) else {
+            return;
+        };
+        let mut r = Received {
+            msg: Message::default(),
+            len: 0,
+            bytes: [0; MSG_MAX],
+        };
         let len = n.min(MSG_MAX);
         for (d, s) in r.bytes.iter_mut().zip(src.iter()).take(len) {
             *d = *s;

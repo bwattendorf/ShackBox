@@ -49,9 +49,9 @@ pub struct Decoder {
     n: usize,
     block_s: f32,
     // Levels
-    lo: f32,      // noise floor (low percentile of the smoothed level)
-    hi: f32,      // tone level (high percentile)
-    open: bool,   // squelch: a signal is present
+    lo: f32,    // noise floor (low percentile of the smoothed level)
+    hi: f32,    // tone level (high percentile)
+    open: bool, // squelch: a signal is present
     // Key state and timing (blocks)
     down: bool,
     pending: u32,   // blocks the candidate new state has lasted
@@ -155,7 +155,11 @@ impl Decoder {
     /// Feed one tone level (see [`Decoder::from_levels`]); decoded text
     /// goes to `out` as with [`Decoder::push`].
     pub fn push_level(&mut self, level: f32, out: &mut dyn FnMut(&str)) {
-        let level = if level.is_finite() { level.max(0.0) } else { 0.0 };
+        let level = if level.is_finite() {
+            level.max(0.0)
+        } else {
+            0.0
+        };
         self.level(level, out);
     }
 

@@ -28,18 +28,34 @@
 use crate::{count_distinct_per_band, Kind, Points, Rules, Scope};
 
 /// Points per contact (every mode, both sides).
-pub const POINTS: Points = Points { cw: 3, phone: 3, data: 3 };
+pub const POINTS: Points = Points {
+    cw: 3,
+    phone: 3,
+    data: 3,
+};
 
 /// The W/VE side: works DX, receives a report and the DX station's power.
 /// No in-log multiplier (DXCC entities are counted with [`dxcc_mult`]).
 pub fn rules_wve(contest: &str) -> Rules {
-    Rules::fixed(contest, &[Kind::Rst, Kind::Power], Scope::PerBand, POINTS, None)
+    Rules::fixed(
+        contest,
+        &[Kind::Rst, Kind::Power],
+        Scope::PerBand,
+        POINTS,
+        None,
+    )
 }
 
 /// The DX side: works W/VE, receives a report and a state or province.
 /// The state or province (field 1) is the multiplier, once per band.
 pub fn rules_dx(contest: &str) -> Rules {
-    Rules::fixed(contest, &[Kind::Rst, Kind::WveLoc], Scope::PerBand, POINTS, Some((1, Scope::PerBand)))
+    Rules::fixed(
+        contest,
+        &[Kind::Rst, Kind::WveLoc],
+        Scope::PerBand,
+        POINTS,
+        Some((1, Scope::PerBand)),
+    )
 }
 
 /// W/VE entrant, CW (Cabrillo `ARRL-DX-CW`).

@@ -47,16 +47,27 @@ struct Case {
 }
 
 fn cases() -> Vec<Case> {
-    let lines: Vec<&str> = TLES.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).collect();
+    let lines: Vec<&str> = TLES
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .collect();
     let mut v = Vec::new();
     for pair in lines.chunks(2) {
         let (l1, l2) = (pair[0], pair[1]);
         assert!(l1.starts_with("1 ") && l2.starts_with("2 "), "{l1} / {l2}");
-        let extra: Vec<f64> = l2[69..].split_whitespace().map(|s| s.parse().unwrap()).collect();
+        let extra: Vec<f64> = l2[69..]
+            .split_whitespace()
+            .map(|s| s.parse().unwrap())
+            .collect();
         // Some of these hand-edited test sets do not carry valid
         // checksums (see `checksums_of_verification_sets`).
-        let tle = Tle::parse_opts(None, &l1[..69.min(l1.len())], &l2[..69], false).unwrap_or_else(|e| panic!("{e:?}: {l1}"));
-        v.push(Case { tle, stop: extra[1], step: extra[2] });
+        let tle = Tle::parse_opts(None, &l1[..69.min(l1.len())], &l2[..69], false)
+            .unwrap_or_else(|e| panic!("{e:?}: {l1}"));
+        v.push(Case {
+            tle,
+            stop: extra[1],
+            step: extra[2],
+        });
     }
     v
 }
@@ -73,7 +84,11 @@ fn reference() -> Vec<(u32, Vec<Point>)> {
             blocks.push((f[0].parse().unwrap(), Vec::new()));
         } else if f.len() >= 7 {
             let n: Vec<f64> = f[..7].iter().map(|s| s.parse().unwrap()).collect();
-            blocks.last_mut().unwrap().1.push((n[0], [n[1], n[2], n[3]], [n[4], n[5], n[6]]));
+            blocks
+                .last_mut()
+                .unwrap()
+                .1
+                .push((n[0], [n[1], n[2], n[3]], [n[4], n[5], n[6]]));
         }
     }
     blocks
@@ -122,7 +137,9 @@ fn matches_published_output() {
         n_sats += 1;
         let (mut sat_dr, mut sat_dv) = (0.0f64, 0.0f64);
         for (t, r, v) in pts {
-            let st = sat.propagate(*t).unwrap_or_else(|e| panic!("{cat} at {t}: {e:?}"));
+            let st = sat
+                .propagate(*t)
+                .unwrap_or_else(|e| panic!("{cat} at {t}: {e:?}"));
             for k in 0..3 {
                 let dr = (st.r[k] - r[k]).abs();
                 let dv = (st.v[k] - v[k]).abs();
@@ -140,14 +157,20 @@ fn matches_published_output() {
         let last = pts.last().map_or(0.0, |p| p.0);
         if last + c.step <= c.stop + 1e-9 {
             let r = sat.propagate(last + c.step);
-            assert!(r.is_err(), "{cat}: expected an error after t={last}, got {r:?}");
+            assert!(
+                r.is_err(),
+                "{cat}: expected an error after t={last}, got {r:?}"
+            );
             println!("{cat}: error after t={last} as published: {:?}", r.err());
             errors.push((*cat, r.err()));
         }
     }
     println!("{n_sats} satellites ({deep} deep space), {n_points} points, max |dr| {max_dr:.3e} km, max |dv| {max_dv:.3e} km/s; refused at the epoch: {refused}");
     for (cat, dr, dv) in worst {
-        assert!(dr < POS_TOL && dv < VEL_TOL, "{cat}: |dr| beyond the drift allowance {dr:e} km, |dv| {dv:e} km/s");
+        assert!(
+            dr < POS_TOL && dv < VEL_TOL,
+            "{cat}: |dr| beyond the drift allowance {dr:e} km, |dv| {dv:e} km/s"
+        );
     }
     assert!(n_sats >= 30 && deep >= 20);
     // The seven error cases of the published set, by the paper's codes:
@@ -170,7 +193,10 @@ fn checksums_of_verification_sets() {
     // Report which published test sets have valid column-69 checksums
     // (they were edited by hand for the paper); the checker must accept
     // the valid ones and reject only with Checksum.
-    let lines: Vec<&str> = TLES.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty()).collect();
+    let lines: Vec<&str> = TLES
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .collect();
     let (mut good, mut bad) = (0, 0);
     for pair in lines.chunks(2) {
         match Tle::parse(&pair[0][..69.min(pair[0].len())], &pair[1][..69]) {

@@ -63,12 +63,17 @@ impl Scales {
 }
 
 fn small(v: Option<Val>, max: i64) -> Option<u8> {
-    v.filter(|v| *v != Val::Null).and_then(|v| v.scaled(0)).filter(|n| (0..=max).contains(n)).and_then(|n| u8::try_from(n).ok())
+    v.filter(|v| *v != Val::Null)
+        .and_then(|v| v.scaled(0))
+        .filter(|n| (0..=max).contains(n))
+        .and_then(|n| u8::try_from(n).ok())
 }
 
 fn day(o: &[u8]) -> Option<Day> {
     let date = Members::get(o, b"DateStamp").and_then(Val::str)?;
-    let time = Members::get(o, b"TimeStamp").and_then(Val::str).unwrap_or(b"");
+    let time = Members::get(o, b"TimeStamp")
+        .and_then(Val::str)
+        .unwrap_or(b"");
     let t = parse_date_time(date, time)?;
     let sub = |k: &[u8]| match Members::get(o, k) {
         Some(Val::Obj(x)) => Some(x),
@@ -120,7 +125,10 @@ pub struct SpaceWx {
 
 impl SpaceWx {
     pub const fn new() -> Self {
-        SpaceWx { solar: Solar::new(), scales: None }
+        SpaceWx {
+            solar: Solar::new(),
+            scales: None,
+        }
     }
 
     /// Read one whole file and keep what is newer. False if it does not
@@ -131,7 +139,9 @@ impl SpaceWx {
             File::F107Json => hamclock::solar::f107_json(body),
             File::GeomagTxt => hamclock::solar::daily_geomag_txt(body),
             File::ScalesJson => {
-                let Some(s) = scales_json(body) else { return false };
+                let Some(s) = scales_json(body) else {
+                    return false;
+                };
                 if self.scales.is_none_or(|old| s.t() >= old.t()) {
                     self.scales = Some(s);
                 }
@@ -150,7 +160,14 @@ impl SpaceWx {
     /// The oldest time among the values the page shows (flux, Kp, A,
     /// scales); 0 if any of them is missing.
     pub fn oldest(&self) -> u32 {
-        let ts = [self.solar.sfi_x10.map(|a| a.t), self.solar.kp_x100.map(|a| a.t), self.solar.a.map(|a| a.t), self.scales.map(|s| s.t())];
-        ts.iter().try_fold(u32::MAX, |m, t| t.map(|t| m.min(t))).unwrap_or(0)
+        let ts = [
+            self.solar.sfi_x10.map(|a| a.t),
+            self.solar.kp_x100.map(|a| a.t),
+            self.solar.a.map(|a| a.t),
+            self.scales.map(|s| s.t()),
+        ];
+        ts.iter()
+            .try_fold(u32::MAX, |m, t| t.map(|t| m.min(t)))
+            .unwrap_or(0)
     }
 }

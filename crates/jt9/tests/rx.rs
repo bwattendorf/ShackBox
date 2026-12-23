@@ -17,7 +17,10 @@ fn a_clean_signal_decodes_with_its_frequency_time_and_snr() {
 fn very_strong_signals_give_one_decode() {
     let mut rx = receiver();
     for (i, snr) in [5.0, 20.0, 40.0].iter().enumerate() {
-        let a = minute(&[("W9XYZ K1ABC -15", 1300.0 + 333.3 * i as f64, 1.0, *snr)], 2);
+        let a = minute(
+            &[("W9XYZ K1ABC -15", 1300.0 + 333.3 * i as f64, 1.0, *snr)],
+            2,
+        );
         assert_eq!(decode(&mut rx, &a), ["W9XYZ K1ABC -15"], "{snr} dB");
     }
 }
@@ -25,7 +28,16 @@ fn very_strong_signals_give_one_decode() {
 #[test]
 fn offsets_in_frequency_and_time() {
     let mut rx = receiver();
-    for (i, (f, dt)) in [(1050.0, -0.9), (1333.33, 0.0), (1777.7, 0.37), (2222.2, 1.9), (2600.4, 4.5)].iter().enumerate() {
+    for (i, (f, dt)) in [
+        (1050.0, -0.9),
+        (1333.33, 0.0),
+        (1777.7, 0.37),
+        (2222.2, 1.9),
+        (2600.4, 4.5),
+    ]
+    .iter()
+    .enumerate()
+    {
         let a = minute(&[("K1ABC W9XYZ EN37", *f, 1.0 + dt, -18.0)], 10 + i as u64);
         assert_eq!(decode(&mut rx, &a), ["K1ABC W9XYZ EN37"], "{f} {dt}");
         let d = rx.decodes()[0];
@@ -56,11 +68,17 @@ fn several_signals_at_once_even_close_together() {
 fn noise_alone_decodes_nothing() {
     let mut rx = receiver();
     for seed in 0..20 {
-        assert!(decode(&mut rx, &minute(&[], 100 + seed)).is_empty(), "seed {seed}");
+        assert!(
+            decode(&mut rx, &minute(&[], 100 + seed)).is_empty(),
+            "seed {seed}"
+        );
     }
     rx.set_sync_min(0.0);
     for seed in 0..4 {
-        assert!(decode(&mut rx, &minute(&[], 200 + seed)).is_empty(), "gate off, seed {seed}");
+        assert!(
+            decode(&mut rx, &minute(&[], 200 + seed)).is_empty(),
+            "gate off, seed {seed}"
+        );
     }
     assert!(decode(&mut rx, &vec![0; MINUTE]).is_empty());
 }
@@ -73,7 +91,13 @@ fn noise_sweep() {
         let mut ok = 0;
         for t in 0..10u64 {
             let msg = "K1ABC W9XYZ EN37";
-            let got = decode(&mut rx, &minute(&[(msg, 1100.0 + 131.7 * t as f64, 1.0 + 0.05 * t as f64, snr)], 300 + t));
+            let got = decode(
+                &mut rx,
+                &minute(
+                    &[(msg, 1100.0 + 131.7 * t as f64, 1.0 + 0.05 * t as f64, snr)],
+                    300 + t,
+                ),
+            );
             assert!(got.iter().all(|g| g == msg), "wrong at {snr}: {got:?}");
             ok += usize::from(!got.is_empty());
         }
@@ -94,14 +118,20 @@ fn false_decode_survey() {
         found.extend(decode(&mut rx, &minute(&[], 50_000 + seed)));
         cands += rx.candidates();
     }
-    eprintln!("100 noise minutes, default gate: {cands} candidates, {} decodes", found.len());
+    eprintln!(
+        "100 noise minutes, default gate: {cands} candidates, {} decodes",
+        found.len()
+    );
     rx.set_sync_min(0.0);
     let mut cands = 0;
     for seed in 0..30 {
         found.extend(decode(&mut rx, &minute(&[], 60_000 + seed)));
         cands += rx.candidates();
     }
-    eprintln!("30 noise minutes, gate off: {cands} candidates, {} decodes in all: {found:?}", found.len());
+    eprintln!(
+        "30 noise minutes, gate off: {cands} candidates, {} decodes in all: {found:?}",
+        found.len()
+    );
     assert!(found.is_empty(), "{found:?}");
 }
 #[test]
@@ -111,7 +141,13 @@ fn the_snr_estimate_follows_the_signal() {
     let mut rx = receiver();
     for snr in [0.0, -6.0, -12.0, -18.0, -23.0] {
         for t in 0..3u64 {
-            let got = decode(&mut rx, &minute(&[("K1ABC W9XYZ EN37", 1100.0 + 131.7 * t as f64, 1.0, snr)], 300 + t));
+            let got = decode(
+                &mut rx,
+                &minute(
+                    &[("K1ABC W9XYZ EN37", 1100.0 + 131.7 * t as f64, 1.0, snr)],
+                    300 + t,
+                ),
+            );
             assert_eq!(got.len(), 1, "{snr}");
             let e = rx.decodes()[0].snr_db as f64;
             if snr <= -18.0 {

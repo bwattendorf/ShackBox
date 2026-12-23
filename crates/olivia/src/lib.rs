@@ -52,19 +52,40 @@ pub struct Mode {
 
 impl Mode {
     /// Olivia 8/500.
-    pub const O8_500: Mode = Mode { tones: 8, bandwidth: 500 };
+    pub const O8_500: Mode = Mode {
+        tones: 8,
+        bandwidth: 500,
+    };
     /// Olivia 16/500.
-    pub const O16_500: Mode = Mode { tones: 16, bandwidth: 500 };
+    pub const O16_500: Mode = Mode {
+        tones: 16,
+        bandwidth: 500,
+    };
     /// Olivia 32/1000.
-    pub const O32_1000: Mode = Mode { tones: 32, bandwidth: 1000 };
+    pub const O32_1000: Mode = Mode {
+        tones: 32,
+        bandwidth: 1000,
+    };
     /// Olivia 8/250.
-    pub const O8_250: Mode = Mode { tones: 8, bandwidth: 250 };
+    pub const O8_250: Mode = Mode {
+        tones: 8,
+        bandwidth: 250,
+    };
     /// Olivia 4/250.
-    pub const O4_250: Mode = Mode { tones: 4, bandwidth: 250 };
+    pub const O4_250: Mode = Mode {
+        tones: 4,
+        bandwidth: 250,
+    };
     /// Olivia 16/1000.
-    pub const O16_1000: Mode = Mode { tones: 16, bandwidth: 1000 };
+    pub const O16_1000: Mode = Mode {
+        tones: 16,
+        bandwidth: 1000,
+    };
     /// Olivia 32/2000.
-    pub const O32_2000: Mode = Mode { tones: 32, bandwidth: 2000 };
+    pub const O32_2000: Mode = Mode {
+        tones: 32,
+        bandwidth: 2000,
+    };
 
     /// A mode from its tones (2, 4, .. 64) and bandwidth (125, 250, 500,
     /// 1000 or 2000 Hz), or `None` when the pair is not supported: the

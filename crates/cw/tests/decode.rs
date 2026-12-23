@@ -189,7 +189,10 @@ fn noise_alone_prints_nothing() {
             let quiet = vec![false; 30 * FS as usize];
             junk += decode(&audio(&quiet, 0.0, noise, &mut r)).0.len();
         }
-        assert!(junk <= 10, "{junk} characters from 300 s of noise at {noise}");
+        assert!(
+            junk <= 10,
+            "{junk} characters from 300 s of noise at {noise}"
+        );
     }
 }
 
@@ -250,7 +253,9 @@ fn sensitivity_does_not_depend_on_where_the_pitch_falls_between_filter_bins() {
         }
         results.push((pitch, bad));
     }
-    let (min, max) = results.iter().fold((usize::MAX, 0), |(lo, hi), &(_, b)| (lo.min(b), hi.max(b)));
+    let (min, max) = results
+        .iter()
+        .fold((usize::MAX, 0), |(lo, hi), &(_, b)| (lo.min(b), hi.max(b)));
     assert!(
         max <= min + 20,
         "errors by pitch differ too much: {results:?}"

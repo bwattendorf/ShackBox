@@ -6,10 +6,15 @@
 mod common;
 use common::*;
 use update::plan::{INSTALLED, PENDING, PREVIOUS};
-use update::{Channel, Consent, Cond, Kind, PlanError, Planner, Reason, State, Verdict};
+use update::{Channel, Cond, Consent, Kind, PlanError, Planner, Reason, State, Verdict};
 
-const NAMES: [&str; 5] =
-    ["IC-705/APP.BIN", "IC-705/BOOT.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "IC-705/APPS/XARA.BIN"];
+const NAMES: [&str; 5] = [
+    "IC-705/APP.BIN",
+    "IC-705/BOOT.BIN",
+    "IC-705/DSPPROG.BIN",
+    "IC-705/WORLD.MAP",
+    "IC-705/APPS/XARA.BIN",
+];
 
 struct World {
     old: Release,
@@ -29,7 +34,13 @@ fn world() -> World {
     let old_m = manifest(4, &old);
     let new_m = manifest(5, &new);
     let card = Card::with_release(&old, Some(&old_m));
-    World { old, new, old_m, new_m, card }
+    World {
+        old,
+        new,
+        old_m,
+        new_m,
+        card,
+    }
 }
 
 fn planner() -> Planner {
@@ -38,7 +49,16 @@ fn planner() -> Planner {
 
 fn offered(w: &World) -> Planner {
     let mut p = planner();
-    assert_eq!(p.offer(&w.new_m, w.card.get("SHACKBOX/UPDATE/INSTALLD.TXT").map(Vec::as_slice), 0), Ok(Verdict::Newer));
+    assert_eq!(
+        p.offer(
+            &w.new_m,
+            w.card
+                .get("SHACKBOX/UPDATE/INSTALLD.TXT")
+                .map(Vec::as_slice),
+            0
+        ),
+        Ok(Verdict::Newer)
+    );
     p
 }
 
@@ -52,7 +72,11 @@ fn whole(card: &Card, before: &Card, r: &Release, m: &[u8], others_gone: &Releas
     assert!(card.holds(r), "files are not one whole release");
     assert_eq!(card.get(&s(INSTALLED)).map(Vec::as_slice), Some(m));
     assert!(card.get(&s(PENDING)).is_none(), "PENDING left");
-    assert!(card.temps().is_empty(), "temporary files left: {:?}", card.temps());
+    assert!(
+        card.temps().is_empty(),
+        "temporary files left: {:?}",
+        card.temps()
+    );
     assert!(card.user_files_untouched(before));
     for p in others_gone.keys().filter(|p| !r.contains_key(*p)) {
         assert!(card.get(p).is_none(), "{p} left from the other release");
@@ -77,7 +101,11 @@ fn a_clean_update_installs_everything_and_keeps_the_old() {
         assert_eq!(w.card.get(&kept), Some(d), "{kept}");
     }
     // Every file was downloaded before the first card change.
-    let first_card = run.actions.iter().position(|a| a.kind != Kind::Download).unwrap();
+    let first_card = run
+        .actions
+        .iter()
+        .position(|a| a.kind != Kind::Download)
+        .unwrap();
     assert_eq!(first_card, w.new.len());
 }
 
@@ -88,7 +116,10 @@ fn nothing_starts_without_a_touch_and_a_valid_signature() {
     assert_eq!(p.next(OK).kind, Kind::None);
     // A manifest by another key: refused before any download.
     let bad = signed(&body(5, "release", 0, &w.new), &other_secret());
-    assert!(matches!(p.offer(&bad, None, 0), Err(PlanError::Manifest(_))));
+    assert!(matches!(
+        p.offer(&bad, None, 0),
+        Err(PlanError::Manifest(_))
+    ));
     assert_eq!(p.state(), State::Idle);
     assert_eq!(p.start(OK, Consent::default()), Err(PlanError::NoOffer));
     assert_eq!(p.next(OK).kind, Kind::None);
@@ -108,7 +139,10 @@ fn a_single_bad_byte_anywhere_installs_nothing() {
             let before = w.card.clone();
             let mut p = offered(&w);
             p.start(OK, Consent::default()).unwrap();
-            let f = Faults { corrupt: Some((fi, off)), ..Faults::default() };
+            let f = Faults {
+                corrupt: Some((fi, off)),
+                ..Faults::default()
+            };
             let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
             assert_eq!(p.state(), State::Failed, "file {fi} byte {off}");
             assert_eq!(p.reason(), Reason::BadHash);
@@ -127,9 +161,18 @@ fn a_cut_or_long_download_installs_nothing() {
     let n = w0.new.len();
     for fi in 0..n {
         for f in [
-            Faults { cut: Some((fi, 0)), ..Faults::default() },
-            Faults { cut: Some((fi, 50)), ..Faults::default() },
-            Faults { long: Some(fi), ..Faults::default() },
+            Faults {
+                cut: Some((fi, 0)),
+                ..Faults::default()
+            },
+            Faults {
+                cut: Some((fi, 50)),
+                ..Faults::default()
+            },
+            Faults {
+                long: Some(fi),
+                ..Faults::default()
+            },
         ] {
             let mut w = world();
             let before = w.card.clone();
@@ -172,7 +215,16 @@ fn retry_after_a_failure_installs() {
     let before = w.card.clone();
     let mut p = offered(&w);
     p.start(OK, Consent::default()).unwrap();
-    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults { corrupt: Some((2, 9)), ..Faults::default() });
+    drive(
+        &mut p,
+        &mut w.card,
+        &w.new,
+        &w.new_m,
+        Faults {
+            corrupt: Some((2, 9)),
+            ..Faults::default()
+        },
+    );
     assert_eq!(p.state(), State::Failed);
     p.start(OK, Consent::default()).unwrap();
     drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
@@ -184,8 +236,26 @@ fn retry_after_a_failure_installs() {
 fn low_battery_or_transmitting_refuses_to_start() {
     let w = world();
     let mut p = offered(&w);
-    assert_eq!(p.start(Cond { battery_ok: false, transmitting: false }, Consent::default()), Err(PlanError::LowBattery));
-    assert_eq!(p.start(Cond { battery_ok: true, transmitting: true }, Consent::default()), Err(PlanError::Transmitting));
+    assert_eq!(
+        p.start(
+            Cond {
+                battery_ok: false,
+                transmitting: false
+            },
+            Consent::default()
+        ),
+        Err(PlanError::LowBattery)
+    );
+    assert_eq!(
+        p.start(
+            Cond {
+                battery_ok: true,
+                transmitting: true
+            },
+            Consent::default()
+        ),
+        Err(PlanError::Transmitting)
+    );
     assert_eq!(p.state(), State::Offer);
     assert_eq!(p.next(OK).kind, Kind::None);
 }
@@ -198,8 +268,21 @@ fn transmitting_during_the_download_stops_it() {
         let before = w.card.clone();
         let mut p = offered(&w);
         p.start(OK, Consent::default()).unwrap();
-        drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults { tx_from: Some(t), ..Faults::default() });
-        assert_eq!((p.state(), p.reason()), (State::Failed, Reason::Transmitting), "tx from {t}");
+        drive(
+            &mut p,
+            &mut w.card,
+            &w.new,
+            &w.new_m,
+            Faults {
+                tx_from: Some(t),
+                ..Faults::default()
+            },
+        );
+        assert_eq!(
+            (p.state(), p.reason()),
+            (State::Failed, Reason::Transmitting),
+            "tx from {t}"
+        );
         assert_eq!(w.card, before);
     }
 }
@@ -212,7 +295,14 @@ fn low_battery_during_the_download_stops_it() {
     p.start(OK, Consent::default()).unwrap();
     let a = p.next(OK);
     w.card.files.insert(s(a.path()), vec![0; 10]);
-    p.data(&[0; 10], Cond { battery_ok: false, transmitting: false }).unwrap();
+    p.data(
+        &[0; 10],
+        Cond {
+            battery_ok: false,
+            transmitting: false,
+        },
+    )
+    .unwrap();
     loop {
         let a = p.next(OK);
         if a.kind == Kind::None {
@@ -246,22 +336,62 @@ fn downgrade_same_and_other_channel_need_the_operators_choice() {
     // Older.
     let mut p = Planner::new(&[test_pk()], 9, Channel::Release, false);
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Older));
-    assert_eq!(p.start(OK, Consent::default()), Err(PlanError::NeedsOlderConsent));
-    assert!(p.start(OK, Consent { older_or_same: true, other_channel: false }).is_ok());
+    assert_eq!(
+        p.start(OK, Consent::default()),
+        Err(PlanError::NeedsOlderConsent)
+    );
+    assert!(p
+        .start(
+            OK,
+            Consent {
+                older_or_same: true,
+                other_channel: false
+            }
+        )
+        .is_ok());
     // Same.
     let mut p = Planner::new(&[test_pk()], 5, Channel::Release, false);
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Same));
-    assert_eq!(p.start(OK, Consent::default()), Err(PlanError::NeedsOlderConsent));
+    assert_eq!(
+        p.start(OK, Consent::default()),
+        Err(PlanError::NeedsOlderConsent)
+    );
     // Other channel.
     let mut p = Planner::new(&[test_pk()], 4, Channel::Beta, false);
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::OtherChannel));
-    assert_eq!(p.start(OK, Consent { older_or_same: true, other_channel: false }), Err(PlanError::NeedsChannelConsent));
-    assert!(p.start(OK, Consent { older_or_same: false, other_channel: true }).is_ok());
+    assert_eq!(
+        p.start(
+            OK,
+            Consent {
+                older_or_same: true,
+                other_channel: false
+            }
+        ),
+        Err(PlanError::NeedsChannelConsent)
+    );
+    assert!(p
+        .start(
+            OK,
+            Consent {
+                older_or_same: false,
+                other_channel: true
+            }
+        )
+        .is_ok());
     // Too old to update from: refused whatever the operator says.
     let too = signed(&body(9, "release", 6, &w.new), &test_secret());
     let mut p = planner();
     assert_eq!(p.offer(&too, None, 0), Ok(Verdict::TooOld));
-    assert_eq!(p.start(OK, Consent { older_or_same: true, other_channel: true }), Err(PlanError::TooOld));
+    assert_eq!(
+        p.start(
+            OK,
+            Consent {
+                older_or_same: true,
+                other_channel: true
+            }
+        ),
+        Err(PlanError::TooOld)
+    );
 }
 
 #[test]
@@ -301,13 +431,25 @@ fn a_card_error_at_any_step_leaves_one_whole_release() {
         let before = w.card.clone();
         let mut p = offered(&w);
         p.start(OK, Consent::default()).unwrap();
-        drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults { card_fail: Some(k), ..Faults::default() });
+        drive(
+            &mut p,
+            &mut w.card,
+            &w.new,
+            &w.new_m,
+            Faults {
+                card_fail: Some(k),
+                ..Faults::default()
+            },
+        );
         match p.state() {
             State::Done => whole(&w.card, &before, &w.new, &w.new_m, &w.old),
             State::Failed | State::RolledBack => {
                 assert!(w.card.holds(&w.old), "step {k}: not the old release");
                 assert!(w.card.get(&s(PENDING)).is_none(), "step {k}");
-                assert!(w.card.temps().is_empty() || p.state() == State::Failed, "step {k}");
+                assert!(
+                    w.card.temps().is_empty() || p.state() == State::Failed,
+                    "step {k}"
+                );
                 assert!(w.card.user_files_untouched(&before));
                 for path in w.new.keys().filter(|x| !w.old.contains_key(*x)) {
                     assert!(w.card.get(path).is_none(), "step {k}: {path} left");
@@ -326,7 +468,9 @@ fn a_power_cut_at_any_step_is_recovered() {
     let mut w = world();
     let mut p = offered(&w);
     p.start(OK, Consent::default()).unwrap();
-    let total = drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default()).actions.len();
+    let total = drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default())
+        .actions
+        .len();
     let mut saw_new = false;
     let mut saw_old = false;
     for k in 0..total {
@@ -334,7 +478,16 @@ fn a_power_cut_at_any_step_is_recovered() {
         let before = w.card.clone();
         let mut p = offered(&w);
         p.start(OK, Consent::default()).unwrap();
-        let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults { power_cut: Some(k), ..Faults::default() });
+        let run = drive(
+            &mut p,
+            &mut w.card,
+            &w.new,
+            &w.new_m,
+            Faults {
+                power_cut: Some(k),
+                ..Faults::default()
+            },
+        );
         assert!(run.powered_off);
         // Next start.
         let mut q = planner();
@@ -385,12 +538,30 @@ fn a_power_cut_during_recovery_is_recovered() {
         let mut w = world();
         let mut p = offered(&w);
         p.start(OK, Consent::default()).unwrap();
-        drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults { power_cut: Some(mid_swap), ..Faults::default() });
+        drive(
+            &mut p,
+            &mut w.card,
+            &w.new,
+            &w.new_m,
+            Faults {
+                power_cut: Some(mid_swap),
+                ..Faults::default()
+            },
+        );
         let pend = w.card.get(&s(PENDING)).cloned().unwrap();
         let inst = w.card.get(&s(INSTALLED)).cloned();
         let mut q = planner();
         q.recover(&pend, inst.as_deref(), None).unwrap();
-        let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults { power_cut: Some(k), ..Faults::default() });
+        let r = drive(
+            &mut q,
+            &mut w.card,
+            &w.new,
+            &w.new_m,
+            Faults {
+                power_cut: Some(k),
+                ..Faults::default()
+            },
+        );
         if r.powered_off {
             let pend = w.card.get(&s(PENDING)).cloned();
             let inst = w.card.get(&s(INSTALLED)).cloned();
@@ -414,7 +585,8 @@ fn a_half_saved_pending_is_only_deleted() {
     let half = &w.new_m[..w.new_m.len() / 2];
     w.card.files.insert(s(PENDING), half.to_vec());
     let mut q = planner();
-    q.recover(half, w.card.get(&s(INSTALLED)).map(Vec::as_slice), None).unwrap();
+    q.recover(half, w.card.get(&s(INSTALLED)).map(Vec::as_slice), None)
+        .unwrap();
     let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
     assert_eq!(q.state(), State::Idle);
     assert!(!r.restarted);
@@ -433,8 +605,28 @@ fn rollback_puts_the_previous_release_back() {
     let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
     let inst = w.card.get(&s(INSTALLED)).cloned().unwrap();
     let prev = w.card.get(&s(PREVIOUS)).cloned().unwrap();
-    assert_eq!(q.rollback(&inst, &prev, Cond { battery_ok: false, transmitting: false }), Err(PlanError::LowBattery));
-    assert_eq!(q.rollback(&inst, &prev, Cond { battery_ok: true, transmitting: true }), Err(PlanError::Transmitting));
+    assert_eq!(
+        q.rollback(
+            &inst,
+            &prev,
+            Cond {
+                battery_ok: false,
+                transmitting: false
+            }
+        ),
+        Err(PlanError::LowBattery)
+    );
+    assert_eq!(
+        q.rollback(
+            &inst,
+            &prev,
+            Cond {
+                battery_ok: true,
+                transmitting: true
+            }
+        ),
+        Err(PlanError::Transmitting)
+    );
     q.rollback(&inst, &prev, OK).unwrap();
     let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
     assert!(r.restarted);
@@ -456,12 +648,23 @@ fn rollback_power_cut_at_any_step_is_recovered() {
     let mut q = planner();
     q.rollback(&inst, &prev, OK).unwrap();
     let mut c = updated.clone();
-    let total = drive(&mut q, &mut c, &w0.new, &w0.new_m, Faults::default()).actions.len();
+    let total = drive(&mut q, &mut c, &w0.new, &w0.new_m, Faults::default())
+        .actions
+        .len();
     for k in 0..total {
         let mut card = updated.clone();
         let mut q = planner();
         q.rollback(&inst, &prev, OK).unwrap();
-        drive(&mut q, &mut card, &w0.new, &w0.new_m, Faults { power_cut: Some(k), ..Faults::default() });
+        drive(
+            &mut q,
+            &mut card,
+            &w0.new,
+            &w0.new_m,
+            Faults {
+                power_cut: Some(k),
+                ..Faults::default()
+            },
+        );
         if let Some(pend) = card.get(&s(PENDING)).cloned() {
             let i = card.get(&s(INSTALLED)).cloned();
             let pv = card.get(&s(PREVIOUS)).cloned();
@@ -495,7 +698,10 @@ fn rollback_refused_when_a_kept_file_is_missing() {
     let mut q = planner();
     q.rollback(&inst, &prev, OK).unwrap();
     let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
-    assert_eq!((q.state(), q.reason()), (State::Idle, Reason::NotRestorable));
+    assert_eq!(
+        (q.state(), q.reason()),
+        (State::Idle, Reason::NotRestorable)
+    );
     assert!(!r.restarted);
     assert_eq!(w.card, after);
 }
@@ -504,9 +710,15 @@ fn rollback_refused_when_a_kept_file_is_missing() {
 fn rollback_needs_two_signed_manifests() {
     let w = world();
     let mut q = planner();
-    assert_eq!(q.rollback(&w.new_m, b"junk", OK), Err(PlanError::NothingToRollBack));
+    assert_eq!(
+        q.rollback(&w.new_m, b"junk", OK),
+        Err(PlanError::NothingToRollBack)
+    );
     let forged = signed(&body(4, "release", 0, &w.old), &other_secret());
-    assert_eq!(q.rollback(&w.new_m, &forged, OK), Err(PlanError::NothingToRollBack));
+    assert_eq!(
+        q.rollback(&w.new_m, &forged, OK),
+        Err(PlanError::NothingToRollBack)
+    );
     assert_eq!(q.state(), State::Idle);
 }
 
@@ -523,5 +735,9 @@ fn calls_out_of_turn_are_refused() {
     assert_eq!(p.start(OK, Consent::default()), Err(PlanError::Busy));
     let a = p.next(OK);
     assert_eq!(p.next(OK), a, "the same action while outstanding");
-    assert_eq!(p.done(true), Err(PlanError::Unexpected), "a download ends with file_end");
+    assert_eq!(
+        p.done(true),
+        Err(PlanError::Unexpected),
+        "a download ends with file_end"
+    );
 }

@@ -79,18 +79,36 @@ pub fn parse_session(body: &[u8]) -> Result<SessionKey, (Fail, Text<96>)> {
         return Ok(k);
     }
     let e: Text<96> = field(s, "error").unwrap_or_default();
-    Err((if e.is_empty() { Fail::Malformed } else { classify(e.as_str()) }, e))
+    Err((
+        if e.is_empty() {
+            Fail::Malformed
+        } else {
+            classify(e.as_str())
+        },
+        e,
+    ))
 }
 
 /// A search's answer: the record, or why there is none.
 pub fn parse_call(body: &[u8]) -> Result<CallRecord, Fail> {
     let root = element(body, "HamQTH").ok_or(Fail::Malformed)?;
     let Some(s) = element(root, "search") else {
-        let e: Text<96> = element(root, "session").and_then(|s| field(s, "error")).unwrap_or_default();
-        return Err(if e.is_empty() { Fail::Malformed } else { classify(e.as_str()) });
+        let e: Text<96> = element(root, "session")
+            .and_then(|s| field(s, "error"))
+            .unwrap_or_default();
+        return Err(if e.is_empty() {
+            Fail::Malformed
+        } else {
+            classify(e.as_str())
+        });
     };
-    let call = field::<16>(s, "callsign").and_then(|t| call_sign(t.as_str())).ok_or(Fail::Malformed)?;
-    let mut r = CallRecord { call, ..CallRecord::default() };
+    let call = field::<16>(s, "callsign")
+        .and_then(|t| call_sign(t.as_str()))
+        .ok_or(Fail::Malformed)?;
+    let mut r = CallRecord {
+        call,
+        ..CallRecord::default()
+    };
     r.name = field::<40>(s, "nick")
         .filter(|t| !t.is_empty())
         .or_else(|| field(s, "adr_name"))
@@ -98,14 +116,22 @@ pub fn parse_call(body: &[u8]) -> Result<CallRecord, Fail> {
     r.qth = field(s, "qth").unwrap_or_default();
     r.state = field(s, "us_state").unwrap_or_default();
     r.country = field(s, "country").unwrap_or_default();
-    r.grid = field::<16>(s, "grid").and_then(|g| grid(g.as_str())).unwrap_or_default();
+    r.grid = field::<16>(s, "grid")
+        .and_then(|g| grid(g.as_str()))
+        .unwrap_or_default();
     r.pos = match (element(s, "latitude"), element(s, "longitude")) {
         (Some(a), Some(b)) => position(a.trim_ascii(), b.trim_ascii()),
         _ => None,
     };
-    r.dxcc = element(s, "adif").and_then(|t| small_number(t.trim_ascii())).unwrap_or(0);
-    r.cq = element(s, "cq").and_then(|t| small_number(t.trim_ascii())).unwrap_or(0);
-    r.itu = element(s, "itu").and_then(|t| small_number(t.trim_ascii())).unwrap_or(0);
+    r.dxcc = element(s, "adif")
+        .and_then(|t| small_number(t.trim_ascii()))
+        .unwrap_or(0);
+    r.cq = element(s, "cq")
+        .and_then(|t| small_number(t.trim_ascii()))
+        .unwrap_or(0);
+    r.itu = element(s, "itu")
+        .and_then(|t| small_number(t.trim_ascii()))
+        .unwrap_or(0);
     Ok(r)
 }
 
@@ -121,7 +147,8 @@ mod tests {
     // Hand-written in the shape of hamqth.com/developers.php (made up).
     const LOGIN_OK: &[u8] = b"<?xml version=\"1.0\"?>\n<HamQTH version=\"2.8\" xmlns=\"https://www.hamqth.com\">\n\
 <session>\n<session_id>5f4e3d2c1b0a99887766554433221100aabbccdd</session_id>\n</session>\n</HamQTH>\n";
-    const LOGIN_BAD: &[u8] = b"<?xml version=\"1.0\"?>\n<HamQTH version=\"2.8\" xmlns=\"https://www.hamqth.com\">\n\
+    const LOGIN_BAD: &[u8] =
+        b"<?xml version=\"1.0\"?>\n<HamQTH version=\"2.8\" xmlns=\"https://www.hamqth.com\">\n\
 <session>\n<error>Wrong user name or password</error>\n</session>\n</HamQTH>\n";
     const RECORD: &[u8] = b"<?xml version=\"1.0\"?>\n<HamQTH version=\"2.8\" xmlns=\"https://www.hamqth.com\">\n<search>\n\
 <callsign>n0call</callsign>\n<nick>Sam</nick>\n<qth>Madeup Springs</qth>\n<country>United States</country>\n\
@@ -148,7 +175,10 @@ mod tests {
         let (f, e) = parse_session(LOGIN_BAD).expect_err("refused");
         assert_eq!(f, Fail::BadLogin);
         assert_eq!(e.as_str(), "Wrong user name or password");
-        assert_eq!(parse_session(b"<x/>").err().map(|e| e.0), Some(Fail::Malformed));
+        assert_eq!(
+            parse_session(b"<x/>").err().map(|e| e.0),
+            Some(Fail::Malformed)
+        );
     }
 
     #[test]
@@ -159,10 +189,15 @@ mod tests {
         assert_eq!(r.qth.as_str(), "Madeup Springs");
         assert_eq!(r.state.as_str(), "NE");
         assert_eq!(r.grid.as_str(), "EN10ab");
-        assert_eq!(r.pos.map(|p| (p.lat_e6, p.lon_e6)), Some((40_500_000, -99_500_000)));
+        assert_eq!(
+            r.pos.map(|p| (p.lat_e6, p.lon_e6)),
+            Some((40_500_000, -99_500_000))
+        );
         assert_eq!((r.dxcc, r.cq, r.itu), (291, 4, 7));
         let dbg = std::format!("{r:?}");
-        assert!(!dbg.contains("Nowhere") && !dbg.contains("example.invalid") && !dbg.contains("1960"));
+        assert!(
+            !dbg.contains("Nowhere") && !dbg.contains("example.invalid") && !dbg.contains("1960")
+        );
     }
 
     #[test]

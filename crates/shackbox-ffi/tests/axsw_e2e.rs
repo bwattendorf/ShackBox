@@ -22,7 +22,8 @@ fn step(rs: &mut [Remote]) {
         samples.extend([0i16; 600]);
         for r in rs.iter_mut() {
             let link = &mut r.link;
-            r.modem.rx_samples(&samples, &mut |frame| link.rx_frame(frame));
+            r.modem
+                .rx_samples(&samples, &mut |frame| link.rx_frame(frame));
         }
     }
     for r in rs.iter_mut() {
@@ -51,12 +52,19 @@ fn two_callers_and_one_call_out_at_once_each_with_its_own_data() {
     sbx_aprs_rx_start();
     // The switch's links live in memory we lend it, kept to the end.
     let mut area = vec![0u8; sbx_axsw_work_size() as usize];
-    assert_eq!(unsafe { sbx_axsw_work_init(area.as_mut_ptr().cast(), area.len() as u32) }, 0);
+    assert_eq!(
+        unsafe { sbx_axsw_work_init(area.as_mut_ptr().cast(), area.len() as u32) },
+        0
+    );
     assert_eq!(unsafe { sbx_axsw_set_call(c"W1BAW-1".as_ptr()) }, 0);
     assert_eq!(unsafe { sbx_axsw_set_call(c"not a call".as_ptr()) }, -1);
     assert_eq!(sbx_axsw_links(), 4);
     sbx_axsw_listen(1);
-    let (a, b, c) = (aprs::ax25::Addr::parse("N0CALL").unwrap(), aprs::ax25::Addr::parse("N0CALL-2").unwrap(), aprs::ax25::Addr::parse("N0CALL-3").unwrap());
+    let (a, b, c) = (
+        aprs::ax25::Addr::parse("N0CALL").unwrap(),
+        aprs::ax25::Addr::parse("N0CALL-2").unwrap(),
+        aprs::ax25::Addr::parse("N0CALL-3").unwrap(),
+    );
     let me = aprs::ax25::Addr::parse("W1BAW-1").unwrap();
     let mut rs = [Remote::new(), Remote::new(), Remote::new()];
     rs[0].link.set_call(a);
@@ -92,7 +100,11 @@ fn two_callers_and_one_call_out_at_once_each_with_its_own_data() {
     rs[2].link.listen(true);
     let lc = unsafe { sbx_axsw_connect(c"N0CALL-3".as_ptr(), core::ptr::null()) };
     assert!(lc >= 0 && lc != la && lc != lb, "{lc}");
-    assert_eq!(unsafe { sbx_axsw_connect(c"N0CALL-3".as_ptr(), core::ptr::null()) }, -1, "already linked");
+    assert_eq!(
+        unsafe { sbx_axsw_connect(c"N0CALL-3".as_ptr(), core::ptr::null()) },
+        -1,
+        "already linked"
+    );
     for _ in 0..200 {
         step(&mut rs);
     }
@@ -119,12 +131,24 @@ fn two_callers_and_one_call_out_at_once_each_with_its_own_data() {
             let n = r.link.read(&mut buf);
             v.extend_from_slice(&buf[..n]);
         }
-        if [&ga, &gb, &gc, &ra, &rb, &rc].iter().all(|v| !v.is_empty()) && (0..4).all(|i| sbx_axsw_state(i) != 2 || sbx_axsw_idle(i) == 1) {
+        if [&ga, &gb, &gc, &ra, &rb, &rc].iter().all(|v| !v.is_empty())
+            && (0..4).all(|i| sbx_axsw_state(i) != 2 || sbx_axsw_idle(i) == 1)
+        {
             break;
         }
     }
-    assert_eq!((ga.as_slice(), gb.as_slice(), gc.as_slice()), (&b"hello from A"[..], &b"hello from B"[..], &b"hello from C"[..]));
-    assert_eq!((ra.as_slice(), rb.as_slice(), rc.as_slice()), (&b"to A"[..], &b"to B"[..], &b"to C"[..]));
+    assert_eq!(
+        (ga.as_slice(), gb.as_slice(), gc.as_slice()),
+        (
+            &b"hello from A"[..],
+            &b"hello from B"[..],
+            &b"hello from C"[..]
+        )
+    );
+    assert_eq!(
+        (ra.as_slice(), rb.as_slice(), rc.as_slice()),
+        (&b"to A"[..], &b"to B"[..], &b"to C"[..])
+    );
 
     // One link closes; the others stay.
     sbx_axsw_disconnect(lb);
@@ -147,7 +171,11 @@ fn two_callers_and_one_call_out_at_once_each_with_its_own_data() {
     sbx_axsw_set_channel_busy(1);
     unsafe { sbx_axsw_send(la, b"held".as_ptr(), 4) };
     assert_eq!(sbx_axsw_has_tx(), 0);
-    assert_eq!(sbx_aprs_tx_pending(), 0, "the modem does not take it while the channel is busy");
+    assert_eq!(
+        sbx_aprs_tx_pending(),
+        0,
+        "the modem does not take it while the channel is busy"
+    );
     sbx_axsw_set_channel_busy(0);
     assert_eq!(sbx_axsw_has_tx(), 1);
     assert_eq!(sbx_aprs_tx_pending(), 1);

@@ -73,9 +73,18 @@ pub extern "C" fn sbx_heard_psk_host() -> *const core::ffi::c_char {
 /// # Safety
 /// `call` is `call_len` readable bytes; `out` is `out_cap` writable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_heard_wspr_query(call: *const u8, call_len: u32, hours: u32, limit: u32, out: *mut u8, out_cap: u32) -> i32 {
+pub unsafe extern "C" fn sbx_heard_wspr_query(
+    call: *const u8,
+    call_len: u32,
+    hours: u32,
+    limit: u32,
+    out: *mut u8,
+    out_cap: u32,
+) -> i32 {
     // SAFETY: as the caller promises.
-    let (Some(call), Some(out)) = (unsafe { in_bytes(call, call_len) }, unsafe { out_bytes(out, out_cap) }) else {
+    let (Some(call), Some(out)) = (unsafe { in_bytes(call, call_len) }, unsafe {
+        out_bytes(out, out_cap)
+    }) else {
         return SBX_HEARD_BAD_ARG;
     };
     if !heardmap::callsign::is_valid(call) {
@@ -110,7 +119,9 @@ pub unsafe extern "C" fn sbx_heard_psk_query(
     out_cap: u32,
 ) -> i32 {
     // SAFETY: as the caller promises.
-    let (Some(call), Some(out)) = (unsafe { in_bytes(call, call_len) }, unsafe { out_bytes(out, out_cap) }) else {
+    let (Some(call), Some(out)) = (unsafe { in_bytes(call, call_len) }, unsafe {
+        out_bytes(out, out_cap)
+    }) else {
         return SBX_HEARD_BAD_ARG;
     };
     let contact: &[u8] = if appcontact.is_null() || appcontact_len == 0 {
@@ -199,7 +210,9 @@ pub unsafe extern "C" fn sbx_heard_parse_wspr(
     out_cap: u32,
 ) -> i32 {
     // SAFETY: as the caller promises.
-    let (Some(body), Some(out)) = (unsafe { in_bytes(body, body_len) }, unsafe { spots_out(out, out_cap) }) else {
+    let (Some(body), Some(out)) = (unsafe { in_bytes(body, body_len) }, unsafe {
+        spots_out(out, out_cap)
+    }) else {
         return SBX_HEARD_BAD_ARG;
     };
     let mut c = Collector::new(out, own_lat_e6, own_lon_e6, now_utc, max_age_s);
@@ -223,7 +236,9 @@ pub unsafe extern "C" fn sbx_heard_parse_psk(
     out_cap: u32,
 ) -> i32 {
     // SAFETY: as the caller promises.
-    let (Some(body), Some(out)) = (unsafe { in_bytes(body, body_len) }, unsafe { spots_out(out, out_cap) }) else {
+    let (Some(body), Some(out)) = (unsafe { in_bytes(body, body_len) }, unsafe {
+        spots_out(out, out_cap)
+    }) else {
         return SBX_HEARD_BAD_ARG;
     };
     let mut c = Collector::new(out, own_lat_e6, own_lon_e6, now_utc, max_age_s);

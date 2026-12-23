@@ -25,7 +25,11 @@ impl<const N: usize> core::fmt::Debug for Text<N> {
 impl<const N: usize> Text<N> {
     /// Empty.
     pub const fn new() -> Self {
-        Self { buf: [0; N], len: 0, cut: false }
+        Self {
+            buf: [0; N],
+            len: 0,
+            cut: false,
+        }
     }
 
     /// Built from `s` (see [`Text::push`]).
@@ -96,7 +100,11 @@ pub struct Out<'a> {
 impl<'a> Out<'a> {
     /// Write into `buf` from its start.
     pub fn new(buf: &'a mut [u8]) -> Self {
-        Self { buf, pos: 0, full: false }
+        Self {
+            buf,
+            pos: 0,
+            full: false,
+        }
     }
 
     /// Add bytes; marks the writer full if they do not all fit.

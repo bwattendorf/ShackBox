@@ -37,7 +37,11 @@ pub fn weekday(days: i64) -> u32 {
 }
 
 fn days_in_month(y: i32, m: u32) -> u32 {
-    let next = if m == 12 { days_from_civil(y + 1, 1, 1) } else { days_from_civil(y, m + 1, 1) };
+    let next = if m == 12 {
+        days_from_civil(y + 1, 1, 1)
+    } else {
+        days_from_civil(y, m + 1, 1)
+    };
     (next - days_from_civil(y, m, 1)) as u32
 }
 
@@ -66,7 +70,10 @@ pub fn transitions(z: Zone, year: i32) -> Option<(i64, i64)> {
             nth_sunday(year, 3, 2) * DAY + 2 * 3600 - std,
             nth_sunday(year, 11, 1) * DAY + 2 * 3600 - std - 3600,
         ),
-        Rule::Eu => (last_sunday(year, 3) * DAY + 3600, last_sunday(year, 10) * DAY + 3600),
+        Rule::Eu => (
+            last_sunday(year, 3) * DAY + 3600,
+            last_sunday(year, 10) * DAY + 3600,
+        ),
         Rule::Au => (
             nth_sunday(year, 10, 1) * DAY + 2 * 3600 - std,
             nth_sunday(year, 4, 1) * DAY + 3 * 3600 - std - 3600,
@@ -99,5 +106,9 @@ pub fn offset_at(z: Zone, unix: i64) -> Offset {
         Some((start, end)) if start < end => unix >= start && unix < end,
         Some((start, end)) => unix < end || unix >= start,
     };
-    Offset { minutes: z.std_min.saturating_add(if dst { 60 } else { 0 }), dst, known }
+    Offset {
+        minutes: z.std_min.saturating_add(if dst { 60 } else { 0 }),
+        dst,
+        known,
+    }
 }

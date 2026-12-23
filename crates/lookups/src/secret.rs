@@ -13,7 +13,10 @@ pub struct Secret<const N: usize> {
 
 impl<const N: usize> Default for Secret<N> {
     fn default() -> Self {
-        Secret { buf: [0; N], len: 0 }
+        Secret {
+            buf: [0; N],
+            len: 0,
+        }
     }
 }
 
@@ -75,7 +78,11 @@ impl<const N: usize> Drop for Secret<N> {
 
 impl<const N: usize> fmt::Debug for Secret<N> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(if self.is_set() { "Secret(***)" } else { "Secret(unset)" })
+        f.write_str(if self.is_set() {
+            "Secret(***)"
+        } else {
+            "Secret(unset)"
+        })
     }
 }
 
@@ -99,7 +106,10 @@ impl Login {
         if u.is_empty() || u.len() > 32 || !u.bytes().all(|c| c.is_ascii_graphic()) {
             return None;
         }
-        Some(Login { user: crate::text::Text::from_str_lossy(u), pass: Secret::parse(pass)? })
+        Some(Login {
+            user: crate::text::Text::from_str_lossy(u),
+            pass: Secret::parse(pass)?,
+        })
     }
 
     pub fn is_set(&self) -> bool {
@@ -109,7 +119,10 @@ impl Login {
 
 impl fmt::Debug for Login {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Login").field("user", &self.user).field("pass", &self.pass).finish()
+        f.debug_struct("Login")
+            .field("user", &self.user)
+            .field("pass", &self.pass)
+            .finish()
     }
 }
 

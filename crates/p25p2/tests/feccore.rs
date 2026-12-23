@@ -188,10 +188,16 @@ fn rs_reports_failure_beyond_capacity() {
         }
         match rs::decode(&mut c, &[]) {
             None => saw_failure = true,
-            Some(_) => assert_eq!(c, good, "decoder claimed success but produced a wrong codeword"),
+            Some(_) => assert_eq!(
+                c, good,
+                "decoder claimed success but produced a wrong codeword"
+            ),
         }
     }
-    assert!(saw_failure, "expected some uncorrectable cases to report None");
+    assert!(
+        saw_failure,
+        "expected some uncorrectable cases to report None"
+    );
 }
 
 // --- CRC-12 ---
@@ -246,5 +252,8 @@ fn scrambler_is_its_own_inverse_and_restarts() {
     // The all-zero seed must not produce an all-zero (dead) stream.
     let mut sz = scramble::Scrambler::new(0, 0, 0);
     let any = (0..100).any(|_| sz.next_bit() == 1);
-    assert!(any, "all-zero seed must become all-ones, not a dead register");
+    assert!(
+        any,
+        "all-zero seed must become all-ones, not a dead register"
+    );
 }

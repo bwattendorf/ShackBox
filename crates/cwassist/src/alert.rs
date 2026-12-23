@@ -48,7 +48,11 @@ impl<const V: usize, const P: usize, const S: usize, const A: usize> NewOne
     for AwardsCheck<'_, V, P, S, A>
 {
     fn new_bits(&self, call: &[u8], band: Option<usize>) -> u32 {
-        let c = Candidate { call, band, ..Candidate::default() };
+        let c = Candidate {
+            call,
+            band,
+            ..Candidate::default()
+        };
         self.awards.new_one(&c, self.table)
     }
 }
@@ -108,7 +112,13 @@ impl Default for Alerts {
 
 impl Alerts {
     pub const fn new() -> Self {
-        const E: Seen = Seen { call: Call { b: [0; CALL_MAX], n: 0 }, last_ms: 0 };
+        const E: Seen = Seen {
+            call: Call {
+                b: [0; CALL_MAX],
+                n: 0,
+            },
+            last_ms: 0,
+        };
         Alerts {
             wanted: [E; WANTED],
             heard_mask: 0,
@@ -127,7 +137,10 @@ impl Alerts {
             return Ok(());
         }
         let slot = self.wanted.get_mut(self.n_wanted).ok_or(WantError::Full)?;
-        *slot = Seen { call: c, last_ms: 0 };
+        *slot = Seen {
+            call: c,
+            last_ms: 0,
+        };
         self.heard_mask &= !(1u32 << self.n_wanted);
         self.n_wanted += 1;
         Ok(())
@@ -135,8 +148,12 @@ impl Alerts {
 
     /// Remove a wanted call; was it there?
     pub fn unwant(&mut self, word: &[u8]) -> bool {
-        let Some(c) = Call::new(word) else { return false };
-        let Some(i) = self.wanted_index(&c) else { return false };
+        let Some(c) = Call::new(word) else {
+            return false;
+        };
+        let Some(i) = self.wanted_index(&c) else {
+            return false;
+        };
         // Shift the rest down, keeping their heard bits with them.
         self.wanted.copy_within(i + 1..self.n_wanted, i);
         let below = self.heard_mask & ((1u32 << i) - 1);
@@ -162,16 +179,26 @@ impl Alerts {
     }
 
     fn wanted_index(&self, c: &Call) -> Option<usize> {
-        self.wanted.iter().take(self.n_wanted).position(|s| s.call == *c)
+        self.wanted
+            .iter()
+            .take(self.n_wanted)
+            .position(|s| s.call == *c)
     }
 
     /// Is wanted call `word` being heard now (decoded within the quiet
     /// time before `now_ms`)? For a blinking marker on the screen.
     pub fn live(&self, word: &[u8], now_ms: u32) -> bool {
-        let Some(c) = Call::new(word) else { return false };
-        let Some(i) = self.wanted_index(&c) else { return false };
+        let Some(c) = Call::new(word) else {
+            return false;
+        };
+        let Some(i) = self.wanted_index(&c) else {
+            return false;
+        };
         self.heard_mask >> i & 1 == 1
-            && self.wanted.get(i).is_some_and(|s| now_ms.wrapping_sub(s.last_ms) < self.quiet_ms)
+            && self
+                .wanted
+                .get(i)
+                .is_some_and(|s| now_ms.wrapping_sub(s.last_ms) < self.quiet_ms)
     }
 
     /// A call was decoded at `freq_hz` (time `t_ms`, increasing). The
@@ -193,13 +220,23 @@ impl Alerts {
             let fresh = !was_heard || t_ms.wrapping_sub(s.last_ms) >= quiet;
             s.last_ms = t_ms;
             self.heard_mask |= 1 << i;
-            return fresh.then_some(Alert { call, freq_hz, t_ms, why: Why::Wanted });
+            return fresh.then_some(Alert {
+                call,
+                freq_hz,
+                t_ms,
+                why: Why::Wanted,
+            });
         }
         let bits = check.new_bits(call.as_bytes(), band) & self.new_mask;
         if bits == 0 {
             return None;
         }
-        let fresh = match self.recent.iter().take(self.n_recent).position(|s| s.call == call) {
+        let fresh = match self
+            .recent
+            .iter()
+            .take(self.n_recent)
+            .position(|s| s.call == call)
+        {
             Some(i) => {
                 let s = self.recent.get_mut(i)?;
                 let f = t_ms.wrapping_sub(s.last_ms) >= quiet;
@@ -211,7 +248,12 @@ impl Alerts {
                 true
             }
         };
-        fresh.then_some(Alert { call, freq_hz, t_ms, why: Why::New(bits) })
+        fresh.then_some(Alert {
+            call,
+            freq_hz,
+            t_ms,
+            why: Why::New(bits),
+        })
     }
 
     /// Remember a new-one call, replacing the one heard longest ago when
@@ -228,7 +270,10 @@ impl Alerts {
                 .map_or(0, |(i, _)| i)
         };
         if let Some(s) = self.recent.get_mut(i) {
-            *s = Seen { call, last_ms: t_ms };
+            *s = Seen {
+                call,
+                last_ms: t_ms,
+            };
         }
     }
 }
@@ -251,12 +296,17 @@ mod tests {
         assert_eq!(first.call.as_str(), "K1ABC");
         // Heard again and again within the quiet time: no new alert.
         for k in 1..20 {
-            assert_eq!(a.heard(b"K1ABC/P", 7_025_100, t0 + k * 5_000, None, &NoAwards), None);
+            assert_eq!(
+                a.heard(b"K1ABC/P", 7_025_100, t0 + k * 5_000, None, &NoAwards),
+                None
+            );
         }
         assert!(a.live(b"K1ABC", t0 + 100_000));
         let last = t0 + 19 * 5_000;
         assert!(!a.live(b"K1ABC", last + QUIET_MS));
-        assert!(a.heard(b"K1ABC", 7_026_000, last + QUIET_MS, None, &NoAwards).is_some());
+        assert!(a
+            .heard(b"K1ABC", 7_026_000, last + QUIET_MS, None, &NoAwards)
+            .is_some());
     }
 
     #[test]
@@ -265,7 +315,10 @@ mod tests {
         a.want(b"K1ABC").unwrap();
         assert_eq!(a.heard(b"N0CALL", 1, 1, None, &NoAwards), None);
         assert_eq!(a.heard(b"5NN", 1, 1, None, &NoAwards), None);
-        assert!(!a.live(b"K1ABC", 0), "never heard is not live, even at time 0");
+        assert!(
+            !a.live(b"K1ABC", 0),
+            "never heard is not live, even at time 0"
+        );
     }
 
     #[test]
@@ -317,10 +370,14 @@ mod tests {
         let mut a = Alerts::new();
         // A new zone only does not alert with the default mask.
         assert_eq!(a.heard(b"K1ABC", 1, 1, None, &Fixed(NEW_ZONE)), None);
-        let al = a.heard(b"K1ABC", 1, 2, None, &Fixed(NEW_DXCC | NEW_ZONE)).unwrap();
+        let al = a
+            .heard(b"K1ABC", 1, 2, None, &Fixed(NEW_DXCC | NEW_ZONE))
+            .unwrap();
         assert_eq!(al.why, Why::New(NEW_DXCC));
         assert_eq!(a.heard(b"K1ABC", 1, 3, None, &Fixed(NEW_DXCC)), None);
-        assert!(a.heard(b"K1ABC", 1, 3 + QUIET_MS, None, &Fixed(NEW_DXCC)).is_some());
+        assert!(a
+            .heard(b"K1ABC", 1, 3 + QUIET_MS, None, &Fixed(NEW_DXCC))
+            .is_some());
         a.new_mask = NEW_ZONE;
         assert!(a.heard(b"N0CALL", 1, 4, None, &Fixed(NEW_ZONE)).is_some());
     }
@@ -328,13 +385,22 @@ mod tests {
     #[test]
     fn the_recent_list_forgets_the_oldest_when_full() {
         let mut a = Alerts::new();
-        let calls: Vec<Vec<u8>> = (0..=RECENT).map(|i| format!("K{}A{}", i % 10, (b'A' + (i / 10) as u8) as char).into_bytes()).collect();
+        let calls: Vec<Vec<u8>> = (0..=RECENT)
+            .map(|i| format!("K{}A{}", i % 10, (b'A' + (i / 10) as u8) as char).into_bytes())
+            .collect();
         for (t, c) in calls.iter().enumerate() {
-            assert!(a.heard(c, 1, t as u32, None, &Fixed(NEW_DXCC)).is_some(), "{:?}", c);
+            assert!(
+                a.heard(c, 1, t as u32, None, &Fixed(NEW_DXCC)).is_some(),
+                "{:?}",
+                c
+            );
         }
         // The first was pushed out, so it alerts again; the last does not.
         assert!(a.heard(&calls[0], 1, 100, None, &Fixed(NEW_DXCC)).is_some());
-        assert_eq!(a.heard(&calls[RECENT], 1, 101, None, &Fixed(NEW_DXCC)), None);
+        assert_eq!(
+            a.heard(&calls[RECENT], 1, 101, None, &Fixed(NEW_DXCC)),
+            None
+        );
     }
 
     #[test]
@@ -353,14 +419,20 @@ mod tests {
         q.base.set_freq(7_025_000);
         q.base.mode.set(b"CW");
         aw.add(&q, Some(&table));
-        let check = AwardsCheck { awards: &aw, table: Some(&table) };
+        let check = AwardsCheck {
+            awards: &aw,
+            table: Some(&table),
+        };
         let mut a = Alerts::new();
         // Same entity as a worked one: nothing; another entity: alert.
         assert_eq!(a.heard(b"N0CALL", 1, 1, None, &check), None);
         let al = a.heard(b"VE3ABC", 1, 2, None, &check).unwrap();
         assert_eq!(al.why, Why::New(NEW_DXCC));
         // No table: nothing is known, nothing alerts.
-        let none = AwardsCheck { awards: &aw, table: None };
+        let none = AwardsCheck {
+            awards: &aw,
+            table: None,
+        };
         assert_eq!(Alerts::new().heard(b"VE3ABC", 1, 2, None, &none), None);
     }
 }

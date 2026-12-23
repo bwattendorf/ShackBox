@@ -13,12 +13,24 @@ pub const RATE: f32 = 12_000.0;
 
 /// A frame of `level` (500 Hz table row) carrying `field_and_control`
 /// (all the frame's bytes but the checksum), as 12 kHz audio.
-pub fn frame_audio(table: u32, white: u32, level: usize, field_and_control: &[u8], offset_hz: f32, amp: f32) -> Vec<i16> {
+pub fn frame_audio(
+    table: u32,
+    white: u32,
+    level: usize,
+    field_and_control: &[u8],
+    offset_hz: f32,
+    amp: f32,
+) -> Vec<i16> {
     let mut seen = Seen::new();
     let mut lv = FskLevel::new();
     assert!(generate(&ROWS_500, level, table, &mut seen, &mut lv));
     let len = lv.frame_bytes();
-    assert_eq!(field_and_control.len(), len - 2, "level {level} takes {} bytes before the checksum", len - 2);
+    assert_eq!(
+        field_and_control.len(),
+        len - 2,
+        "level {level} takes {} bytes before the checksum",
+        len - 2
+    );
     let mut frame = field_and_control.to_vec();
     let c = vara::crc::crc16(&frame);
     frame.extend_from_slice(&c.to_be_bytes());

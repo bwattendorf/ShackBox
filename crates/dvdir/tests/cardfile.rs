@@ -41,10 +41,7 @@ fn round_trip_every_field() {
     let mut rpt = repeater("W1ABC", 420_000_000, -715_000_000);
     rpt.number = 145_670;
     rpt.flags = u16::from(b'B');
-    let entries = [
-        ysf(12345, "TEST ROOM", "ysf.example.org", "Testland"),
-        rpt,
-    ];
+    let entries = [ysf(12345, "TEST ROOM", "ysf.example.org", "Testland"), rpt];
     let bytes = build(&entries, 1_765_000_000);
     let dir = Dir::open(&bytes).unwrap();
     assert_eq!(dir.len(), 2);
@@ -64,7 +61,11 @@ fn round_trip_every_field() {
 
 #[test]
 fn support_flag_defaults_per_kind() {
-    let entries = [Entry::new(Kind::DstarXrf), Entry::new(Kind::DstarRef), Entry::new(Kind::DstarDcs)];
+    let entries = [
+        Entry::new(Kind::DstarXrf),
+        Entry::new(Kind::DstarRef),
+        Entry::new(Kind::DstarDcs),
+    ];
     let bytes = build(&entries, 0);
     let dir = Dir::open(&bytes).unwrap();
     assert!(dir.get(0).unwrap().supported);
@@ -101,7 +102,12 @@ fn search_by_name_number_country_and_kind() {
     assert_eq!(dir.of_kind(Kind::YsfReflector).count(), 2);
 
     // Compound query.
-    let q = Query { kinds: Kind::YsfReflector.bit(), name: b"link", country: b"", supported_only: true };
+    let q = Query {
+        kinds: Kind::YsfReflector.bit(),
+        name: b"link",
+        country: b"",
+        supported_only: true,
+    };
     assert_eq!(dir.find(&q).count(), 1);
 }
 
@@ -147,7 +153,10 @@ fn open_rejects_oversized_count() {
     let mut bytes = build(&entries, 0);
     // Claim a huge count: the file is then far too short.
     bytes[12..16].copy_from_slice(&0xFFFF_FFFFu32.to_le_bytes());
-    assert!(matches!(Dir::open(&bytes), Err(Error::Short) | Err(Error::Header)));
+    assert!(matches!(
+        Dir::open(&bytes),
+        Err(Error::Short) | Err(Error::Header)
+    ));
 }
 
 #[test]
@@ -174,7 +183,10 @@ fn builder_refuses_overflow_without_corrupting() {
     let mut buf = vec![0u8; dvdir::HEADER_LEN + dvdir::REC_LEN + dvdir::TRAILER_LEN];
     let mut b = Builder::new(&mut buf, 0).unwrap();
     assert!(b.push(&ysf(1, "A", "a.example.org", "X")));
-    assert!(!b.push(&ysf(2, "B", "b.example.org", "Y")), "no room for a second");
+    assert!(
+        !b.push(&ysf(2, "B", "b.example.org", "Y")),
+        "no room for a second"
+    );
     assert!(b.is_full());
     assert_eq!(b.count(), 1);
     let bytes = b.finish().unwrap().to_vec();
@@ -248,7 +260,10 @@ fn favourites_file_round_trip() {
     let written = f.write(&mut buf).unwrap().to_vec();
     let back = Favourites::<8>::load(&written).unwrap();
     assert_eq!(back.len(), 2);
-    assert!(back.contains(&ysf(91, "WW", "other.example.org", "Z")), "matched by number, not host");
+    assert!(
+        back.contains(&ysf(91, "WW", "other.example.org", "Z")),
+        "matched by number, not host"
+    );
     // A corrupt favourites file is refused.
     let mut bad = written.clone();
     let n = bad.len();
@@ -280,12 +295,21 @@ fn end_to_end_parse_then_build_then_read_drops_password() {
     // password never appears anywhere in the card bytes.
     let mut p = Parser::new();
     let entries = vec![
-        p.dmr_line(b"BM_3100 3100 bm.example.org MYsecretPW 62031").unwrap().unwrap(),
-        p.ysf_line(b"12345;ROOM;Place;ysf.example.org;42000;0").unwrap().unwrap(),
-        p.dstar_reflector_auto(b"XRF999 xrf.example.org").unwrap().unwrap(),
+        p.dmr_line(b"BM_3100 3100 bm.example.org MYsecretPW 62031")
+            .unwrap()
+            .unwrap(),
+        p.ysf_line(b"12345;ROOM;Place;ysf.example.org;42000;0")
+            .unwrap()
+            .unwrap(),
+        p.dstar_reflector_auto(b"XRF999 xrf.example.org")
+            .unwrap()
+            .unwrap(),
     ];
     let bytes = build(&entries, 1_765_000_000);
-    assert!(!bytes.windows(8).any(|w| w == b"MYsecret"), "password leaked into the card file");
+    assert!(
+        !bytes.windows(8).any(|w| w == b"MYsecret"),
+        "password leaked into the card file"
+    );
     let dir = Dir::open(&bytes).unwrap();
     assert_eq!(dir.len(), 3);
     assert_eq!(dir.of_kind(Kind::DmrMaster).next().unwrap().number, 3100);

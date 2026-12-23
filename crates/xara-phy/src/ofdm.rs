@@ -1,10 +1,10 @@
+use crate::constellation::take_bits;
+use crate::fft::{Fft, FftPlanner};
 use crate::fx::F64Ext;
 use crate::prelude::*;
-use crate::constellation::take_bits;
-use num_complex::Complex64;
-use crate::fft::{Fft, FftPlanner};
-use core::f64::consts::PI;
 use crate::sync::LazyLock;
+use core::f64::consts::PI;
+use num_complex::Complex64;
 
 pub const NFFT: usize = 1024;
 pub const NCP: usize = 128;
@@ -14,12 +14,18 @@ pub const BIN_HZ: f64 = FS / NFFT as f64;
 pub const SYM_RATIO: f64 = (NFFT + NCP) as f64 / NFFT as f64;
 
 pub fn fall(n: usize) -> Vec<f64> {
-    (1..=n).map(|k| 0.5 * (1.0 + ((k as f64 - 0.5) * PI / n as f64).fcos())).collect()
+    (1..=n)
+        .map(|k| 0.5 * (1.0 + ((k as f64 - 0.5) * PI / n as f64).fcos()))
+        .collect()
 }
 
 static IFFT: LazyLock<Arc<Fft>> = LazyLock::new(|| FftPlanner::new().plan_fft_inverse(NFFT));
 
-pub(crate) fn synth<'a>(first: usize, rows: impl ExactSizeIterator<Item = &'a [Complex64]>, scale: f64) -> Vec<f64> {
+pub(crate) fn synth<'a>(
+    first: usize,
+    rows: impl ExactSizeIterator<Item = &'a [Complex64]>,
+    scale: f64,
+) -> Vec<f64> {
     let mut s = Synth::new(first, rows.len(), scale);
     let mut out = Vec::with_capacity(rows.len() * (NFFT + NCP));
     for row in rows {
@@ -60,13 +66,21 @@ impl Synth {
         self.buf.fill(Complex64::default());
         // ShackBox port: a row past the last bin is cut (XARA panicked).
         let end = (self.first + row.len()).min(NFFT);
-        if let (Some(dst), Some(src)) = (self.buf.get_mut(self.first..end), row.get(..end.saturating_sub(self.first))) {
+        if let (Some(dst), Some(src)) = (
+            self.buf.get_mut(self.first..end),
+            row.get(..end.saturating_sub(self.first)),
+        ) {
             dst.copy_from_slice(src);
         }
         IFFT.process_with_scratch(&mut self.buf, &mut self.scratch);
         let start = out.len();
         let scale = self.scale;
-        out.extend(self.buf[NFFT - NCP..].iter().chain(&self.buf).map(|z| 2.0 * z.re * scale));
+        out.extend(
+            self.buf[NFFT - NCP..]
+                .iter()
+                .chain(&self.buf)
+                .map(|z| 2.0 * z.re * scale),
+        );
         let piece = &mut out[start..];
         for (k, v) in piece.iter_mut().enumerate().take(NWIN) {
             *v = self.fall[NWIN - 1 - k] * *v + self.fall[k] * self.saved[k];
@@ -110,7 +124,11 @@ impl Layout<'_> {
                     cell = if pilot(b, s) {
                         one
                     } else if marker {
-                        if cell.norm() > 0.0 { cell / cell.norm() } else { one }
+                        if cell.norm() > 0.0 {
+                            cell / cell.norm()
+                        } else {
+                            one
+                        }
                     } else {
                         self.cst[take_bits(tx, &mut ptr, self.bps)]
                     };

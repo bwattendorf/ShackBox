@@ -1,12 +1,14 @@
-use crate::prelude::*;
-use crate::dsp::Baseband;
 use super::ctrl::{HB_HZ, HOP, NBLK, NFFT, NS, ROWS, Stft, clamp_bin};
-use crate::hf::ctrl::code::{self, BREAK, CONNECT_REPLY_2750, CONNECT_REQ_2300, KISS_L1, KISS_L2, KISS_L4};
+use crate::dsp::Baseband;
+use crate::hf::ctrl::code::{
+    self, BREAK, CONNECT_REPLY_2750, CONNECT_REQ_2300, KISS_L1, KISS_L2, KISS_L4,
+};
 use crate::hf::ctrl::{
-    COMB, Codebook, Fmt, Role, SEED_OFF, SEED_OFF_LEVEL, SEED_OFF_REPLY_2750, book_off, bw_family, connect_off, family,
-    family_comb, gen_code, req_seed_off,
+    COMB, Codebook, Fmt, Role, SEED_OFF, SEED_OFF_LEVEL, SEED_OFF_REPLY_2750, book_off, bw_family,
+    connect_off, family, family_comb, gen_code, req_seed_off,
 };
 use crate::hf::level::Bandwidth;
+use crate::prelude::*;
 use crate::rnd::VbRnd;
 use crate::sync::OnceLock;
 
@@ -29,8 +31,18 @@ struct Tuning {
 }
 
 const TUNING: [Tuning; 2] = [
-    Tuning { fmt: Fmt::F0, gate: 0.42, min_hits: 18, strong_hits: 22 },
-    Tuning { fmt: Fmt::F1, gate: 0.5, min_hits: 11, strong_hits: 13 },
+    Tuning {
+        fmt: Fmt::F0,
+        gate: 0.42,
+        min_hits: 18,
+        strong_hits: 22,
+    },
+    Tuning {
+        fmt: Fmt::F1,
+        gate: 0.5,
+        min_hits: 11,
+        strong_hits: 13,
+    },
 ];
 
 #[derive(Clone, Debug)]
@@ -67,7 +79,9 @@ impl Gate {
         }
         match &mut self.best {
             Some(b) if metric > b.2 => *b = (j, o, metric),
-            Some(b) if metric >= b.2 - 0.5 / (self.tuning.fmt.params().nsym - 1) as f64 => *b = (j, o, b.2),
+            Some(b) if metric >= b.2 - 0.5 / (self.tuning.fmt.params().nsym - 1) as f64 => {
+                *b = (j, o, b.2)
+            }
             Some(_) => {}
             None => self.best = Some((j, o, metric)),
         }
@@ -131,7 +145,10 @@ impl BlindDetector {
                 })
             })
             .collect();
-        Self { stft: Stft::new(ROWS as usize * 80), gates }
+        Self {
+            stft: Stft::new(ROWS as usize * 80),
+            gates,
+        }
     }
 
     pub fn start_at(&mut self, start: i64) {
@@ -168,10 +185,14 @@ impl BlindDetector {
             let (tuning, v) = (self.gates[gi].tuning, self.gates[gi].family);
             let fmt = tuning.fmt;
             let nd = fmt.params().nsym as i64 - 1;
-            let lo = self.gates[gi].next.unwrap_or(base + ROWS * (nd + 1)).max(base + ROWS * (nd + 1));
+            let lo = self.gates[gi]
+                .next
+                .unwrap_or(base + ROWS * (nd + 1))
+                .max(base + ROWS * (nd + 1));
             for j in lo..end - 16 {
-                let Some(best) =
-                    (-OFFSETS..=OFFSETS).map(|o| (self.tones(fmt, v, j, o).1, o)).max_by(|a, b| a.0.total_cmp(&b.0))
+                let Some(best) = (-OFFSETS..=OFFSETS)
+                    .map(|o| (self.tones(fmt, v, j, o).1, o))
+                    .max_by(|a, b| a.0.total_cmp(&b.0))
                 else {
                     continue;
                 };
@@ -229,7 +250,12 @@ fn hits_from(state: u32, tones: &[u32], nd: usize, v: u32, max_miss: usize) -> O
         .flat_map(|t| (0..NSHIFT).map(move |d| (t, d)))
         .map(|(t, d)| (t, d, usize::from(hits[t][d])))
         .max_by_key(|x| x.2)?;
-    Some(Found { state, hits: h, dt_sym: tau as i64 - TAU as i64, df_bins: d as i64 - SHIFT })
+    Some(Found {
+        state,
+        hits: h,
+        dt_sym: tau as i64 - TAU as i64,
+        df_bins: d as i64 - SHIFT,
+    })
 }
 
 pub fn match_state(state: u32, tones: &[u32], fmt: Fmt, v: u32, min_hits: usize) -> Option<Found> {
@@ -246,7 +272,9 @@ pub fn search_states(tones: &[u32], fmt: Fmt, v: u32, min_hits: usize) -> Vec<Fo
     let max_miss = nd.saturating_sub(min_hits);
     // XARA split the states between threads; one after another here, and
     // the sort below makes the order the same.
-    let mut found: Vec<Found> = (0..STATES).filter_map(|s| hits_from(s, tones, nd, v, max_miss)).collect();
+    let mut found: Vec<Found> = (0..STATES)
+        .filter_map(|s| hits_from(s, tones, nd, v, max_miss))
+        .collect();
     found.sort_by_key(|f| (core::cmp::Reverse(f.hits), f.state));
     let near = |a: u32, b: u32| {
         let (mut x, mut y) = (VbRnd::from_state(a), VbRnd::from_state(a));
@@ -268,7 +296,9 @@ pub fn search_states(tones: &[u32], fmt: Fmt, v: u32, min_hits: usize) -> Vec<Fo
 fn seeded_states() -> &'static [(u32, u32)] {
     static TAB: OnceLock<Vec<(u32, u32)>> = OnceLock::new();
     TAB.get_or_init(|| {
-        let mut t: Vec<(u32, u32)> = (0..32768u32).map(|r| (VbRnd::stream(f64::from(r)).state(), r)).collect();
+        let mut t: Vec<(u32, u32)> = (0..32768u32)
+            .map(|r| (VbRnd::stream(f64::from(r)).state(), r))
+            .collect();
         t.sort_unstable();
         t
     })
@@ -283,7 +313,12 @@ pub fn seed_preimages(targets: &[u32]) -> Vec<(usize, u32)> {
             g.retreat();
             let s = g.state();
             let lo = tab.partition_point(|e| e.0 < s);
-            out.extend(tab[lo..].iter().take_while(|e| e.0 == s).map(|&(_, r)| (i, r + 32768 * k)));
+            out.extend(
+                tab[lo..]
+                    .iter()
+                    .take_while(|e| e.0 == s)
+                    .map(|&(_, r)| (i, r + 32768 * k)),
+            );
         }
     }
     out
@@ -338,14 +373,23 @@ pub fn hypotheses(state: u32, fmt: Fmt, v: u32, bw: Bandwidth) -> Vec<Hypothesis
         }
         if k <= 1 && v == bw_family(bw) {
             for sender in [Role::Caller, Role::Answerer] {
-                add(BREAK + k, sender, x.checked_sub(f + connect_off(sender)).map(Key::Caller));
+                add(
+                    BREAK + k,
+                    sender,
+                    x.checked_sub(f + connect_off(sender)).map(Key::Caller),
+                );
             }
         }
         for (c0, seed_add, last) in ANCHORS {
             let code = c0 + k;
             if code <= last && code != KISS_L1 && family(code, bw) == v {
                 for sender in [Role::Caller, Role::Answerer] {
-                    add(code, sender, x.checked_sub(seed_add + f + book_off(sender)).map(Key::Answerer));
+                    add(
+                        code,
+                        sender,
+                        x.checked_sub(seed_add + f + book_off(sender))
+                            .map(Key::Answerer),
+                    );
                 }
             }
         }
@@ -405,7 +449,14 @@ mod tests {
         assert_eq!(found.len(), 1);
         assert_eq!((found[0].dt_sym, found[0].df_bins), (0, 2));
         let hs = hypotheses(found[0].state, Fmt::F0, 2, bw);
-        assert!(hs.contains(&Hypothesis { code: 26, sender: Role::Caller, key: Key::Answerer(a) }), "{hs:?}");
+        assert!(
+            hs.contains(&Hypothesis {
+                code: 26,
+                sender: Role::Caller,
+                key: Key::Answerer(a)
+            }),
+            "{hs:?}"
+        );
     }
 
     #[test]
@@ -413,7 +464,12 @@ mod tests {
         let bw = Bandwidth::Hz2300;
         let (a, c) = (call_hash(b"N1CALL"), call_hash(b"N0CALL"));
         let ans = Codebook::new(a, [0; 5], Role::Answerer, bw);
-        let f = search_states(&observe(ans.tx(Fmt::F1, 18), 0, 1), Fmt::F1, 2, TUNING[1].min_hits)[0];
+        let f = search_states(
+            &observe(ans.tx(Fmt::F1, 18), 0, 1),
+            Fmt::F1,
+            2,
+            TUNING[1].min_hits,
+        )[0];
         assert_eq!((f.dt_sym, f.df_bins), (1, 0));
         let s = f.state;
         assert!(hypotheses(s, Fmt::F1, 2, bw).contains(&Hypothesis {
@@ -424,7 +480,13 @@ mod tests {
         let mut cal = Codebook::new(a, [0; 5], Role::Caller, bw);
         cal.set_connect_codes(c, Role::Caller);
         for code in [49, 50] {
-            let s = search_states(&observe(cal.tx(Fmt::F0, code), 0, -1), Fmt::F0, 2, TUNING[0].min_hits)[0].state;
+            let s = search_states(
+                &observe(cal.tx(Fmt::F0, code), 0, -1),
+                Fmt::F0,
+                2,
+                TUNING[0].min_hits,
+            )[0]
+            .state;
             assert!(hypotheses(s, Fmt::F0, 2, bw).contains(&Hypothesis {
                 code,
                 sender: Role::Caller,
@@ -435,14 +497,23 @@ mod tests {
 
     #[test]
     fn seed_preimages_match_forward_scan() {
-        let mut targets: Vec<u32> = [0u64, 1, 292, 32767, 32768, 50 + 41 * 32768, 1_000_000, 32768 * 513 - 1]
-            .iter()
-            .map(|&x| {
-                let mut g = VbRnd::new();
-                g.seed_rnd_wide(x);
-                g.state()
-            })
-            .collect();
+        let mut targets: Vec<u32> = [
+            0u64,
+            1,
+            292,
+            32767,
+            32768,
+            50 + 41 * 32768,
+            1_000_000,
+            32768 * 513 - 1,
+        ]
+        .iter()
+        .map(|&x| {
+            let mut g = VbRnd::new();
+            g.seed_rnd_wide(x);
+            g.state()
+        })
+        .collect();
         targets.extend([0x000000, 0x123456, 0xFFFFFF, 0x395886]);
         let mut want = Vec::new();
         for r in 0..32768u32 {

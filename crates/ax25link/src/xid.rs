@@ -92,8 +92,14 @@ impl XidParams {
         // Classes of Procedures: half duplex, balanced.
         put(&mut n, &[PI_CLASSES, 2, 0x21, 0x00])?;
         // HDLC Optional Functions.
-        let opt1 = OPT1_BASE | if self.rej { OPT1_REJ } else { 0 } | if self.srej { OPT1_SREJ } else { 0 };
-        let opt2 = OPT2_BASE | if self.modulo128 { OPT2_MOD128 } else { OPT2_MOD8 };
+        let opt1 =
+            OPT1_BASE | if self.rej { OPT1_REJ } else { 0 } | if self.srej { OPT1_SREJ } else { 0 };
+        let opt2 = OPT2_BASE
+            | if self.modulo128 {
+                OPT2_MOD128
+            } else {
+                OPT2_MOD8
+            };
         put(&mut n, &[PI_HDLC_OPT, 3, opt1, opt2, OPT3])?;
         // I field length receive, in bits.
         let bits = (self.rx_paclen as u32).saturating_mul(8);

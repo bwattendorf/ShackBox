@@ -113,7 +113,14 @@ fn spec_examples_decode() {
         p.extend_from_slice(&il);
         let ev = run(&mut rx(true), &bits_of(&p, 4));
         assert_eq!(ev.len(), 1);
-        assert!(matches!(ev[0].0, Event::Frame { type1: true, corrected: 0, .. }));
+        assert!(matches!(
+            ev[0].0,
+            Event::Frame {
+                type1: true,
+                corrected: 0,
+                ..
+            }
+        ));
         assert_eq!(ev[0].1, ax);
     }
 }
@@ -137,10 +144,15 @@ fn text(len: usize, seed: u64) -> Vec<u8> {
 #[test]
 fn every_size_round_trips_both_types() {
     for crc in [false, true] {
-        for len in [0usize, 1, 2, 100, 238, 239, 240, 241, 477, 478, 479, 700, 956, 1007, 1023] {
+        for len in [
+            0usize, 1, 2, 100, 238, 239, 240, 241, 477, 478, 479, 700, 956, 1007, 1023,
+        ] {
             // Type 1 (no path) carries up to 1023 info bytes; type 0 (with
             // a path, 30-byte header) up to 993.
-            for (digis, max) in [(&[][..], 1023usize), (&["WIDE1-1", "WIDE2-1"][..], 1023 - 30)] {
+            for (digis, max) in [
+                (&[][..], 1023usize),
+                (&["WIDE1-1", "WIDE2-1"][..], 1023 - 30),
+            ] {
                 if len > max {
                     continue;
                 }
@@ -163,12 +175,18 @@ fn back_to_back_packets() {
     let mut bits = Vec::new();
     let mut want = Vec::new();
     for i in 0..6 {
-        let f = ui(if i % 2 == 0 { &[] } else { &["WIDE2-2"] }, &text(i * 90, i as u64));
+        let f = ui(
+            if i % 2 == 0 { &[] } else { &["WIDE2-2"] },
+            &text(i * 90, i as u64),
+        );
         // Preamble only before the first, as the specification allows.
         bits.extend(bits_of(&tx(&f, false), if i == 0 { 4 } else { 0 }));
         want.push(f);
     }
-    let got: Vec<Vec<u8>> = run(&mut rx(false), &bits).into_iter().map(|e| e.1).collect();
+    let got: Vec<Vec<u8>> = run(&mut rx(false), &bits)
+        .into_iter()
+        .map(|e| e.1)
+        .collect();
     assert_eq!(got, want);
 }
 
@@ -324,7 +342,10 @@ fn noise_alone_gives_no_frame() {
         let mut r = rx(crc);
         for _ in 0..3_000_000 {
             let e = r.push((g.next_u32() & 1) as u8);
-            assert!(!matches!(e, Some(Event::Frame { .. })), "a frame from noise");
+            assert!(
+                !matches!(e, Some(Event::Frame { .. })),
+                "a frame from noise"
+            );
         }
         let c = r.counts();
         println!(
@@ -386,7 +407,10 @@ fn through_the_afsk_modem_against_plain_ax25() {
         for &s in &audio {
             if let Some(b) = d.push(s) {
                 if let Some(Event::Frame { len, .. }) = rxr.push(lv.push(b)) {
-                    assert!(frames.iter().any(|f| f[..] == rxr.frame()[..len]), "wrong frame");
+                    assert!(
+                        frames.iter().any(|f| f[..] == rxr.frame()[..len]),
+                        "wrong frame"
+                    );
                     il += 1;
                 }
             }
@@ -407,7 +431,10 @@ fn through_the_afsk_modem_against_plain_ax25() {
                 }
             }
         }
-        println!("noise {noise} Hz rms: IL2P {il}, AX.25 {ax} of {}", frames.len());
+        println!(
+            "noise {noise} Hz rms: IL2P {il}, AX.25 {ax} of {}",
+            frames.len()
+        );
         if noise == 0.0 {
             assert_eq!(il, frames.len());
             assert_eq!(ax, frames.len());

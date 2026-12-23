@@ -33,7 +33,13 @@ pub struct Rule {
 }
 
 const fn r(cmd: u8, sub: Option<(u8, u8)>, min_data: u8, why: Refused, what: &'static str) -> Rule {
-    Rule { cmd, sub, min_data, why, what }
+    Rule {
+        cmd,
+        sub,
+        min_data,
+        why,
+        what,
+    }
 }
 
 /// Every refused command, first match wins.
@@ -60,7 +66,9 @@ impl Rule {
         match self.sub {
             None => payload.len() >= usize::from(self.min_data),
             Some((lo, hi)) => match payload.split_first() {
-                Some((s, rest)) => (lo..=hi).contains(s) && rest.len() >= usize::from(self.min_data),
+                Some((s, rest)) => {
+                    (lo..=hi).contains(s) && rest.len() >= usize::from(self.min_data)
+                }
                 None => false,
             },
         }
@@ -78,8 +86,12 @@ pub fn forbidden(cmd: u8, payload: &[u8]) -> Option<&'static Rule> {
 /// one well-formed frame counts as forbidden (`Err(None)`): a tool sends
 /// only frames it can account for.
 pub fn check_bytes(bytes: &[u8]) -> Result<(), Option<&'static Rule>> {
-    let [0xFE, 0xFE, _to, _from, cmd, rest @ ..] = bytes else { return Err(None) };
-    let Some((&0xFD, payload)) = rest.split_last() else { return Err(None) };
+    let [0xFE, 0xFE, _to, _from, cmd, rest @ ..] = bytes else {
+        return Err(None);
+    };
+    let Some((&0xFD, payload)) = rest.split_last() else {
+        return Err(None);
+    };
     if payload.iter().any(|&b| (0xFC..=0xFE).contains(&b)) || (*cmd >= 0xFC && *cmd != 0xFF) {
         return Err(None);
     }

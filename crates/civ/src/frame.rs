@@ -46,7 +46,13 @@ impl Frame {
         }
         let mut buf = [0u8; MAX_PAYLOAD];
         buf.get_mut(..payload.len())?.copy_from_slice(payload);
-        Some(Frame { to, from, cmd, len: payload.len() as u8, buf })
+        Some(Frame {
+            to,
+            from,
+            cmd,
+            len: payload.len() as u8,
+            buf,
+        })
     }
 
     /// Sub command and data.
@@ -69,12 +75,24 @@ impl Frame {
 
     /// OK reply to `req`, from `me`.
     pub fn ok(me: u8, to: u8) -> Self {
-        Frame { to, from: me, cmd: OK, len: 0, buf: [0; MAX_PAYLOAD] }
+        Frame {
+            to,
+            from: me,
+            cmd: OK,
+            len: 0,
+            buf: [0; MAX_PAYLOAD],
+        }
     }
 
     /// NG reply.
     pub fn ng(me: u8, to: u8) -> Self {
-        Frame { to, from: me, cmd: NG, len: 0, buf: [0; MAX_PAYLOAD] }
+        Frame {
+            to,
+            from: me,
+            cmd: NG,
+            len: 0,
+            buf: [0; MAX_PAYLOAD],
+        }
     }
 }
 
@@ -113,7 +131,12 @@ impl Default for Parser {
 
 impl Parser {
     pub const fn new() -> Self {
-        Parser { st: St::Idle, n: 0, buf: [0; MAX_PAYLOAD + 3], overflow: false }
+        Parser {
+            st: St::Idle,
+            n: 0,
+            buf: [0; MAX_PAYLOAD + 3],
+            overflow: false,
+        }
     }
 
     /// Forget any partial frame.
@@ -217,7 +240,12 @@ impl Default for EchoCheck {
 
 impl EchoCheck {
     pub const fn new() -> Self {
-        EchoCheck { sent: [0; MAX_FRAME], len: 0, pos: 0, active: false }
+        EchoCheck {
+            sent: [0; MAX_FRAME],
+            len: 0,
+            pos: 0,
+            active: false,
+        }
     }
 
     /// Start checking `bytes` (the encoded frame just sent). Returns false

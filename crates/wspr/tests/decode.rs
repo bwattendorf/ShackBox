@@ -37,7 +37,12 @@ const STEPS: u32 = 200_000;
 
 #[test]
 fn a_clean_message_decodes_to_itself() {
-    for (call, grid, dbm) in [("AJ4VD", "EL89", 3), ("W1BAW", "FN42", 37), ("K1ABC", "FN31", 0), ("G4ABC", "IO91", 60)] {
+    for (call, grid, dbm) in [
+        ("AJ4VD", "EL89", 3),
+        ("W1BAW", "FN42", 37),
+        ("K1ABC", "FN31", 0),
+        ("G4ABC", "IO91", 60),
+    ] {
         let sent = symbols(call, grid, dbm).unwrap();
         let mut rng = Rng(1);
         let e = channel(&sent, 40.0, &mut rng);
@@ -79,16 +84,27 @@ fn the_edge_of_copy_is_where_the_theory_puts_it_and_nothing_wrong_comes_out() {
             let mut rng = Rng(seed + 100);
             let e = channel(&sent, a, &mut rng);
             if let Some(d) = decode(&soft_from_energies(&e), STEPS) {
-                assert_eq!(d.message.call(), "W1BAW", "wrong message at amplitude {a}, seed {seed}");
+                assert_eq!(
+                    d.message.call(),
+                    "W1BAW",
+                    "wrong message at amplitude {a}, seed {seed}"
+                );
                 good += 1;
             }
         }
         println!("amplitude {a}: {good} of 30 decoded");
         right.push(good);
     }
-    assert!(right.windows(2).all(|w| w[0] <= w[1] + 3), "more signal should not decode less: {right:?}");
+    assert!(
+        right.windows(2).all(|w| w[0] <= w[1] + 3),
+        "more signal should not decode less: {right:?}"
+    );
     assert!(right[3] >= 27, "amplitude 2.4 (-28 dB): {} of 30", right[3]);
-    assert!(right[0] <= 3, "amplitude 1.2 (-31 dB) should be out of reach: {}", right[0]);
+    assert!(
+        right[0] <= 3,
+        "amplitude 1.2 (-31 dB) should be out of reach: {}",
+        right[0]
+    );
 }
 
 #[test]

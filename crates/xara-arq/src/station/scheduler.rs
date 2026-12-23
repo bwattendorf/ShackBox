@@ -1,9 +1,9 @@
 //! Transmit queue and PTT timing (ported from XARA's
 //! `xara/src/station/scheduler.rs`; the tune tone is left out).
-use crate::prelude::*;
-use alloc::collections::VecDeque;
 use super::{Modem, Report};
+use crate::prelude::*;
 use crate::time::Time;
+use alloc::collections::VecDeque;
 use xara_phy::stream::Audio;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,7 +24,12 @@ struct Burst {
 pub enum Next {
     Idle,
     Sample(f64),
-    Last { sample: f64, kind: Kind, start: Time, end: Time },
+    Last {
+        sample: f64,
+        kind: Kind,
+        start: Time,
+        end: Time,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -45,7 +50,11 @@ pub struct TxScheduler {
 
 impl TxScheduler {
     pub fn new(latency: Time, lag: Time) -> Self {
-        Self { latency, lag, ..Self::default() }
+        Self {
+            latency,
+            lag,
+            ..Self::default()
+        }
     }
 
     pub fn latency(&self) -> Time {
@@ -69,11 +78,29 @@ impl TxScheduler {
     }
 
     pub fn next_start(&self, now: Time) -> Time {
-        if !self.bursts.is_empty() || (self.ptt && self.unkey.is_none()) { now } else { self.after_hold(now) }
+        if !self.bursts.is_empty() || (self.ptt && self.unkey.is_none()) {
+            now
+        } else {
+            self.after_hold(now)
+        }
     }
 
-    pub fn push(&mut self, samples: Audio, tail: usize, earliest: Time, keyed: Vec<Report>, kind: Kind) {
-        self.bursts.push_back(Burst { samples, tail, pos: 0, earliest, keyed, kind });
+    pub fn push(
+        &mut self,
+        samples: Audio,
+        tail: usize,
+        earliest: Time,
+        keyed: Vec<Report>,
+        kind: Kind,
+    ) {
+        self.bursts.push_back(Burst {
+            samples,
+            tail,
+            pos: 0,
+            earliest,
+            keyed,
+            kind,
+        });
     }
 
     pub fn key(&mut self, reports: &mut VecDeque<Report>) {
@@ -90,7 +117,10 @@ impl TxScheduler {
             self.ptt = false;
             reports.insert(mark, Report::Ptt(false));
         } else {
-            self.unkey = Some(Unkey { at: end + hold, ready: mark });
+            self.unkey = Some(Unkey {
+                at: end + hold,
+                ready: mark,
+            });
         }
     }
 
@@ -118,19 +148,32 @@ impl TxScheduler {
             }
         }
         self.key(reports);
-        let Some(b) = self.bursts.front_mut() else { return Next::Idle };
+        let Some(b) = self.bursts.front_mut() else {
+            return Next::Idle;
+        };
         if b.pos == 0 {
             reports.extend(b.keyed.drain(..));
         }
-        let sample = if b.pos < b.samples.len() { b.samples.next_sample() } else { 0.0 };
+        let sample = if b.pos < b.samples.len() {
+            b.samples.next_sample()
+        } else {
+            0.0
+        };
         let len = b.samples.len() + b.tail;
         b.pos += 1;
         if b.pos < len {
             return Next::Sample(sample);
         }
-        let Some(b) = self.bursts.pop_front() else { return Next::Idle };
+        let Some(b) = self.bursts.pop_front() else {
+            return Next::Idle;
+        };
         let end = t + 1;
-        Next::Last { sample, kind: b.kind, start: end - len as Time, end }
+        Next::Last {
+            sample,
+            kind: b.kind,
+            start: end - len as Time,
+            end,
+        }
     }
 
     pub fn release(&mut self, end: Time, reports: &mut VecDeque<Report>, mark: usize) {
@@ -155,7 +198,12 @@ pub(crate) trait TxFront: Modem {
                     continue;
                 }
                 Next::Sample(v) => v,
-                Next::Last { sample, kind, start, end } => {
+                Next::Last {
+                    sample,
+                    kind,
+                    start,
+                    end,
+                } => {
                     self.burst_done(kind, start, end);
                     sample
                 }

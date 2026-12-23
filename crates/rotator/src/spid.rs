@@ -61,7 +61,10 @@ impl Res {
 /// Clamp to the az/el a rotator can take, so the scaled value fits its
 /// digit field: azimuth 0..=450 degrees, elevation 0..=180 degrees.
 fn clamp(t: AzEl) -> AzEl {
-    AzEl { az_cdeg: t.az_cdeg.clamp(0, 45000), el_cdeg: t.el_cdeg.clamp(0, 18000) }
+    AzEl {
+        az_cdeg: t.az_cdeg.clamp(0, 45000),
+        el_cdeg: t.el_cdeg.clamp(0, 18000),
+    }
 }
 
 /// Scaled field value `(deg + 360) * scale` from centidegrees, rounded to
@@ -224,10 +227,7 @@ mod tests {
         let mut b = [0u8; 13];
         let n = stop(&mut b).unwrap();
         assert_eq!(n, 13);
-        assert_eq!(
-            &b[..],
-            &[0x57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0F, 0x20]
-        );
+        assert_eq!(&b[..], &[0x57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x0F, 0x20]);
     }
 
     #[test]
@@ -246,13 +246,18 @@ mod tests {
     #[test]
     fn set_std_matches_document_example() {
         let mut b = [0u8; 13];
-        set(AzEl { az_cdeg: 550, el_cdeg: 1000 }, Res::STD, &mut b).unwrap();
+        set(
+            AzEl {
+                az_cdeg: 550,
+                el_cdeg: 1000,
+            },
+            Res::STD,
+            &mut b,
+        )
+        .unwrap();
         assert_eq!(
             &b[..],
-            &[
-                0x57, b'3', b'6', b'5', b'5', 0x0A, b'3', b'7', b'0', b'0', 0x0A, 0x2F,
-                0x20
-            ]
+            &[0x57, b'3', b'6', b'5', b'5', 0x0A, b'3', b'7', b'0', b'0', 0x0A, 0x2F, 0x20]
         );
     }
 
@@ -261,34 +266,47 @@ mod tests {
     #[test]
     fn set_hi_matches_document_example() {
         let mut b = [0u8; 13];
-        set(AzEl { az_cdeg: 554, el_cdeg: 0 }, Res::Hi, &mut b).unwrap();
+        set(
+            AzEl {
+                az_cdeg: 554,
+                el_cdeg: 0,
+            },
+            Res::Hi,
+            &mut b,
+        )
+        .unwrap();
         assert_eq!(
             &b[..],
-            &[
-                0x57, b'3', b'6', b'5', b'5', b'4', b'3', b'6', b'0', b'0', b'0', 0x5F,
-                0x20
-            ]
+            &[0x57, b'3', b'6', b'5', b'5', b'4', b'3', b'6', b'0', b'0', b'0', 0x5F, 0x20]
         );
     }
 
     // The Onsala worked example reply, with raw (not ASCII) digit bytes.
     #[test]
     fn parse_hi_matches_document_example() {
-        let frame = [
-            0x58u8, 3, 6, 5, 5, 4, 3, 6, 0, 0, 0, 0x20,
-        ];
+        let frame = [0x58u8, 3, 6, 5, 5, 4, 3, 6, 0, 0, 0, 0x20];
         let p = parse(&frame).unwrap();
-        assert_eq!(p, AzEl { az_cdeg: 554, el_cdeg: 0 });
+        assert_eq!(
+            p,
+            AzEl {
+                az_cdeg: 554,
+                el_cdeg: 0
+            }
+        );
     }
 
     #[test]
     fn parse_std_raw_digits() {
         // 36.0 deg az, 10.0 deg el at resolution 10: values 3960 and 3700.
-        let frame = [
-            RESP_START_STD, 3, 9, 6, 0, 10, 3, 7, 0, 0, 10, END,
-        ];
+        let frame = [RESP_START_STD, 3, 9, 6, 0, 10, 3, 7, 0, 0, 10, END];
         let p = parse(&frame).unwrap();
-        assert_eq!(p, AzEl { az_cdeg: 3600, el_cdeg: 1000 });
+        assert_eq!(
+            p,
+            AzEl {
+                az_cdeg: 3600,
+                el_cdeg: 1000
+            }
+        );
     }
 
     #[test]
@@ -296,7 +314,13 @@ mod tests {
         // ph = pv = 1: value = deg + 360. 123 deg -> 483, 45 deg -> 405.
         let frame = [RESP_START_STD, 0, 4, 8, 3, 1, 0, 4, 0, 5, 1, END];
         let p = parse(&frame).unwrap();
-        assert_eq!(p, AzEl { az_cdeg: 12300, el_cdeg: 4500 });
+        assert_eq!(
+            p,
+            AzEl {
+                az_cdeg: 12300,
+                el_cdeg: 4500
+            }
+        );
     }
 
     #[test]
@@ -304,7 +328,15 @@ mod tests {
         for &az in &[0, 550, 9000, 18000, 35900, 45000] {
             for &el in &[0, 100, 4500, 9000, 18000] {
                 let mut cmd = [0u8; 13];
-                set(AzEl { az_cdeg: az, el_cdeg: el }, Res::STD, &mut cmd).unwrap();
+                set(
+                    AzEl {
+                        az_cdeg: az,
+                        el_cdeg: el,
+                    },
+                    Res::STD,
+                    &mut cmd,
+                )
+                .unwrap();
                 // Build the matching reply (same digits, raw, start 0x57).
                 let mut rep = [0u8; 12];
                 rep[0] = RESP_START_STD;
@@ -327,7 +359,15 @@ mod tests {
         for &az in &[0, 554, 9012, 18000, 44999, 45000] {
             for &el in &[0, 1, 4500, 18000] {
                 let mut cmd = [0u8; 13];
-                set(AzEl { az_cdeg: az, el_cdeg: el }, Res::Hi, &mut cmd).unwrap();
+                set(
+                    AzEl {
+                        az_cdeg: az,
+                        el_cdeg: el,
+                    },
+                    Res::Hi,
+                    &mut cmd,
+                )
+                .unwrap();
                 let mut rep = [0u8; 12];
                 rep[0] = RESP_START_HI;
                 for i in 0..5 {
@@ -346,13 +386,41 @@ mod tests {
     fn set_clamps_to_rotator_range() {
         let mut b = [0u8; 13];
         // Over-range az/el clamp to 450/180; no failure.
-        set(AzEl { az_cdeg: 99999, el_cdeg: 99999 }, Res::Hi, &mut b).unwrap();
+        set(
+            AzEl {
+                az_cdeg: 99999,
+                el_cdeg: 99999,
+            },
+            Res::Hi,
+            &mut b,
+        )
+        .unwrap();
         let p = parse_cmd_as_reply_hi(&b);
-        assert_eq!(p, AzEl { az_cdeg: 45000, el_cdeg: 18000 });
+        assert_eq!(
+            p,
+            AzEl {
+                az_cdeg: 45000,
+                el_cdeg: 18000
+            }
+        );
         // Negatives clamp to zero.
-        set(AzEl { az_cdeg: -500, el_cdeg: -1 }, Res::Hi, &mut b).unwrap();
+        set(
+            AzEl {
+                az_cdeg: -500,
+                el_cdeg: -1,
+            },
+            Res::Hi,
+            &mut b,
+        )
+        .unwrap();
         let p = parse_cmd_as_reply_hi(&b);
-        assert_eq!(p, AzEl { az_cdeg: 0, el_cdeg: 0 });
+        assert_eq!(
+            p,
+            AzEl {
+                az_cdeg: 0,
+                el_cdeg: 0
+            }
+        );
     }
 
     // Helper: read a Hi SET command's digits back as a position.
@@ -370,8 +438,28 @@ mod tests {
     #[test]
     fn set_rejects_zero_resolution() {
         let mut b = [0u8; 13];
-        assert_eq!(set(AzEl { az_cdeg: 0, el_cdeg: 0 }, Res::Std { ph: 0, pv: 10 }, &mut b), None);
-        assert_eq!(set(AzEl { az_cdeg: 0, el_cdeg: 0 }, Res::Std { ph: 10, pv: 0 }, &mut b), None);
+        assert_eq!(
+            set(
+                AzEl {
+                    az_cdeg: 0,
+                    el_cdeg: 0
+                },
+                Res::Std { ph: 0, pv: 10 },
+                &mut b
+            ),
+            None
+        );
+        assert_eq!(
+            set(
+                AzEl {
+                    az_cdeg: 0,
+                    el_cdeg: 0
+                },
+                Res::Std { ph: 10, pv: 0 },
+                &mut b
+            ),
+            None
+        );
     }
 
     #[test]
@@ -392,6 +480,16 @@ mod tests {
     fn buffer_too_small() {
         let mut b = [0u8; 12];
         assert_eq!(stop(&mut b), None);
-        assert_eq!(set(AzEl { az_cdeg: 0, el_cdeg: 0 }, Res::Hi, &mut b), None);
+        assert_eq!(
+            set(
+                AzEl {
+                    az_cdeg: 0,
+                    el_cdeg: 0
+                },
+                Res::Hi,
+                &mut b
+            ),
+            None
+        );
     }
 }

@@ -162,11 +162,20 @@ pub struct Config {
 
 impl Config {
     /// 1x gain, 100 ms prefill, 300 ms gap, 2 minutes an over.
-    pub const DEFAULT: Config = Config { gain_q8: 256, prefill_ms: 100, gap_ms: 300, max_over_ms: 120_000 };
+    pub const DEFAULT: Config = Config {
+        gain_q8: 256,
+        prefill_ms: 100,
+        gap_ms: 300,
+        max_over_ms: 120_000,
+    };
 
     const fn clamped(self) -> Config {
         Config {
-            gain_q8: if self.gain_q8 > 1024 { 1024 } else { self.gain_q8 },
+            gain_q8: if self.gain_q8 > 1024 {
+                1024
+            } else {
+                self.gain_q8
+            },
             prefill_ms: clamp(self.prefill_ms, 20, 1000),
             gap_ms: clamp(self.gap_ms, 60, 2000),
             max_over_ms: clamp(self.max_over_ms, 1000, 120_000),
@@ -214,7 +223,12 @@ pub fn build_packet(
     let body = HDR_LEN + 2 * n;
     let total = body + MAC_LEN;
     let out = out.get_mut(..total)?;
-    let h = Header { flags, seq, index, n: n as u16 };
+    let h = Header {
+        flags,
+        seq,
+        index,
+        n: n as u16,
+    };
     out.get_mut(..HDR_LEN)?.copy_from_slice(&h.bytes());
     for (d, s) in out.get_mut(HDR_LEN..body)?.chunks_exact_mut(2).zip(samples) {
         d.copy_from_slice(&s.to_le_bytes());
@@ -235,7 +249,12 @@ pub fn parse(p: &[u8]) -> Result<(Header, &[u8], &[u8]), Refused> {
         return Err(Refused::Format);
     }
     let u32_at = |i: usize| u32::from_le_bytes([b(i), b(i + 1), b(i + 2), b(i + 3)]);
-    let h = Header { flags: b(3), seq: u32_at(4), index: u32_at(8), n: u16::from_le_bytes([b(12), b(13)]) };
+    let h = Header {
+        flags: b(3),
+        seq: u32_at(4),
+        index: u32_at(8),
+        n: u16::from_le_bytes([b(12), b(13)]),
+    };
     let n = usize::from(h.n);
     if n == 0 || n > MAX_SAMPLES {
         return Err(Refused::Count);
@@ -454,7 +473,10 @@ impl<const N: usize> Stream<N> {
         }
         let samples = signed.get(HDR_LEN..).unwrap_or(&[]);
         for c in samples.chunks_exact(2) {
-            self.put(i16::from_le_bytes([c.first().copied().unwrap_or(0), c.get(1).copied().unwrap_or(0)]));
+            self.put(i16::from_le_bytes([
+                c.first().copied().unwrap_or(0),
+                c.get(1).copied().unwrap_or(0),
+            ]));
         }
         self.next_index = h.index.wrapping_add(h.n as u32);
         if h.flags & FLAG_END != 0 {

@@ -1,5 +1,5 @@
-use crate::prelude::*;
 use crate::num::rint;
+use crate::prelude::*;
 use crate::time::{SECOND, Time};
 use xara_phy::hf::ctrl::{Fmt, leadin_symbols};
 use xara_phy::hf::level::{Bandwidth, Record};
@@ -15,10 +15,15 @@ pub(crate) const FQ_WAIT_REPLIES: i64 = 9;
 pub(crate) const IDLE_DATA_WAIT: i64 = 201;
 pub(crate) const BREAK_BACKOFF_STEP: i64 = 1024;
 
-const DECODE_ALLOW_500: [i64; 13] = [168, 135, 154, 142, 150, 150, 199, 204, 204, 212, 230, 236, 259];
-const DECODE_ALLOW_2300: [i64; 16] = [162, 140, 148, 148, 150, 164, 172, 176, 190, 263, 303, 319, 365, 415, 480, 556];
-const DECODE_ALLOW_2750: [i64; 17] =
-    [150, 118, 140, 136, 136, 144, 152, 164, 172, 180, 276, 315, 340, 415, 450, 535, 636];
+const DECODE_ALLOW_500: [i64; 13] = [
+    168, 135, 154, 142, 150, 150, 199, 204, 204, 212, 230, 236, 259,
+];
+const DECODE_ALLOW_2300: [i64; 16] = [
+    162, 140, 148, 148, 150, 164, 172, 176, 190, 263, 303, 319, 365, 415, 480, 556,
+];
+const DECODE_ALLOW_2750: [i64; 17] = [
+    150, 118, 140, 136, 136, 144, 152, 164, 172, 180, 276, 315, 340, 415, 450, 535, 636,
+];
 
 fn decode_allow_at(bw: Bandwidth, i: usize) -> i64 {
     let t: &[i64] = match bw {
@@ -46,7 +51,10 @@ pub(crate) fn ctrl_ticks(fmt: Fmt, code: u32) -> i64 {
 }
 
 fn rint_frac(bits: u64, k: i64) -> i64 {
-    let (m, e) = ((bits & ((1 << 52) - 1)) | (1 << 52), 1075 - ((bits >> 52) & 0x7ff) as i64);
+    let (m, e) = (
+        (bits & ((1 << 52) - 1)) | (1 << 52),
+        1075 - ((bits >> 52) & 0x7ff) as i64,
+    );
     let x = i128::from(m) * i128::from(k);
     let (q, r) = (x >> e, x & ((1i128 << e) - 1));
     let half = 1i128 << (e - 1);
@@ -113,7 +121,11 @@ impl Timing {
     fn wait(&self, l: usize) -> i64 {
         let d = self.ack_delay[l];
         let w = d + 400;
-        if self.ctrl_delay < d { w + rint_frac(0.45f64.to_bits(), d - self.ctrl_delay) } else { w }
+        if self.ctrl_delay < d {
+            w + rint_frac(0.45f64.to_bits(), d - self.ctrl_delay)
+        } else {
+            w
+        }
     }
 
     pub fn ctrl(&mut self, t: i64, calling: bool) {
@@ -149,7 +161,8 @@ impl Timing {
             if self.count[l] != 0 {
                 break;
             }
-            self.ack_delay[l] = self.ack_delay[i] + decode_allow_at(self.bw, l) - decode_allow(self.bw, level);
+            self.ack_delay[l] =
+                self.ack_delay[i] + decode_allow_at(self.bw, l) - decode_allow(self.bw, level);
         }
         for l in 0..self.ack_windows.len() {
             self.ack_windows[l] = self.wait(l);
@@ -169,7 +182,12 @@ impl Timing {
         }
         self.bw = bw;
         let n = bw.num_levels();
-        for v in [&mut self.ack_delay, &mut self.ack_windows, &mut self.sum, &mut self.count] {
+        for v in [
+            &mut self.ack_delay,
+            &mut self.ack_windows,
+            &mut self.sum,
+            &mut self.count,
+        ] {
             v.resize(n, 0);
         }
         for l in 0..n {

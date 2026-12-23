@@ -45,7 +45,10 @@ impl Chain {
 
     fn grow(&mut self) {
         let k = self.rng.below(self.pool.count_ones());
-        let ch = (0..N_CHARS).filter(|&i| self.pool >> i & 1 == 1).nth(k as usize).unwrap_or(0);
+        let ch = (0..N_CHARS)
+            .filter(|&i| self.pool >> i & 1 == 1)
+            .nth(k as usize)
+            .unwrap_or(0);
         if let Some(s) = self.seq.get_mut(self.len) {
             *s = ch as u8;
             self.len += 1;
@@ -144,6 +147,9 @@ mod tests {
             }
         }
         assert_eq!(r, ChainResult::Over(MAX_LEN as u8));
-        assert_eq!(Chain::new(7, koch_mask(30)).prompt(), Chain::new(7, koch_mask(30)).prompt());
+        assert_eq!(
+            Chain::new(7, koch_mask(30)).prompt(),
+            Chain::new(7, koch_mask(30)).prompt()
+        );
     }
 }

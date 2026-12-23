@@ -257,7 +257,10 @@ pub fn pack_text(text: &str) -> Result<Packed, Error> {
     let mut v = [36u32; TEXT_CHARS]; // spaces
     for (o, &c) in v.iter_mut().zip(t) {
         let c = c.to_ascii_uppercase();
-        *o = ALPHABET.iter().position(|&a| a == c).ok_or(Error::BadText)? as u32;
+        *o = ALPHABET
+            .iter()
+            .position(|&a| a == c)
+            .ok_or(Error::BadText)? as u32;
     }
     let base = |s: &[u32]| s.iter().fold(0u32, |a, &d| a * 42 + d);
     let (mut nc1, mut nc2, mut nc3) = (base(&v[..5]), base(&v[5..10]), base(&v[10..]));
@@ -284,7 +287,10 @@ pub struct Text {
 
 impl Text {
     /// No text.
-    pub const EMPTY: Text = Text { buf: [0; 24], len: 0 };
+    pub const EMPTY: Text = Text {
+        buf: [0; 24],
+        len: 0,
+    };
 
     const fn new() -> Self {
         Self::EMPTY
@@ -421,7 +427,12 @@ pub fn unpack(p: Packed) -> Result<Text, Error> {
             let (a, d1) = ((179 - hi) / 10, (179 - hi) % 10);
             let (b, d2) = (lo / 10, lo % 10);
             out.push(b' ');
-            out.push_str(&[b'A' + a as u8, b'A' + b as u8, b'0' + d1 as u8, b'0' + d2 as u8]);
+            out.push_str(&[
+                b'A' + a as u8,
+                b'A' + b as u8,
+                b'0' + d1 as u8,
+                b'0' + d2 as u8,
+            ]);
         }
         _ if ng == NGBASE + 1 => {}
         _ if (NGBASE + 2..=NGBASE + 31).contains(&ng) => {
@@ -506,7 +517,14 @@ mod tests {
 
     #[test]
     fn free_text_round_trips() {
-        for s in ["TNX BOB 73 GL", "HELLO", "A", "0123456789ABC", "+-./? XYZ", "TU 5W"] {
+        for s in [
+            "TNX BOB 73 GL",
+            "HELLO",
+            "A",
+            "0123456789ABC",
+            "+-./? XYZ",
+            "TU 5W",
+        ] {
             let p = pack(s).unwrap();
             assert!(p.is_text(), "{s}");
             assert_eq!(round(s), s);
@@ -525,22 +543,42 @@ mod tests {
 
     #[test]
     fn the_72_bits_fill_the_symbols_in_order() {
-        let p = Packed { nc1: 0x0FFF_FFFF, nc2: 0, ng: 0 };
+        let p = Packed {
+            nc1: 0x0FFF_FFFF,
+            nc2: 0,
+            ng: 0,
+        };
         let s = p.symbols();
         assert_eq!(&s[..4], &[63, 63, 63, 63]);
         assert_eq!(s[4], 0b111100);
         assert!(s[5..].iter().all(|&v| v == 0));
-        let p = Packed { nc1: 0, nc2: 0, ng: 0xFFFF };
+        let p = Packed {
+            nc1: 0,
+            nc2: 0,
+            ng: 0xFFFF,
+        };
         assert_eq!(&p.symbols()[9..], &[0b001111, 63, 63]);
     }
 
     #[test]
     fn unknown_field_values_are_unsupported_not_misread() {
-        let p = Packed { nc1: NBASE + 2000, nc2: 5, ng: NGBASE + 1 };
+        let p = Packed {
+            nc1: NBASE + 2000,
+            nc2: 5,
+            ng: NGBASE + 1,
+        };
         assert_eq!(unpack(p), Err(Error::Unsupported));
-        let p = Packed { nc1: 5, nc2: NBASE + 1, ng: NGBASE + 1 };
+        let p = Packed {
+            nc1: 5,
+            nc2: NBASE + 1,
+            ng: NGBASE + 1,
+        };
         assert_eq!(unpack(p), Err(Error::Unsupported));
-        let p = Packed { nc1: 5, nc2: 5, ng: NGBASE + 65 };
+        let p = Packed {
+            nc1: 5,
+            nc2: 5,
+            ng: NGBASE + 65,
+        };
         assert_eq!(unpack(p), Err(Error::Unsupported));
     }
 

@@ -94,7 +94,11 @@ impl Kind {
     pub fn accepts(self, t: &[u8]) -> bool {
         let digits = !t.is_empty() && t.iter().all(u8::is_ascii_digit);
         let letters = !t.is_empty() && t.iter().all(u8::is_ascii_uppercase);
-        let num = || t.iter().fold(0u32, |n, d| n.saturating_mul(10).saturating_add(u32::from(d - b'0')));
+        let num = || {
+            t.iter().fold(0u32, |n, d| {
+                n.saturating_mul(10).saturating_add(u32::from(d - b'0'))
+            })
+        };
         match self {
             Kind::Rst => {
                 digits
@@ -160,11 +164,14 @@ impl Kind {
 /// carry, so that split is not made here (see docs/cloud/contest-more.md).
 pub fn is_wve_loc(tok: &[u8]) -> bool {
     const US48_DC: &[&[u8]] = &[
-        b"AL", b"AZ", b"AR", b"CA", b"CO", b"CT", b"DE", b"FL", b"GA", b"ID", b"IL", b"IN", b"IA", b"KS", b"KY", b"LA", b"ME",
-        b"MD", b"MA", b"MI", b"MN", b"MS", b"MO", b"MT", b"NE", b"NV", b"NH", b"NJ", b"NM", b"NY", b"NC", b"ND", b"OH", b"OK",
-        b"OR", b"PA", b"RI", b"SC", b"SD", b"TN", b"TX", b"UT", b"VT", b"VA", b"WA", b"WV", b"WI", b"WY", b"DC",
+        b"AL", b"AZ", b"AR", b"CA", b"CO", b"CT", b"DE", b"FL", b"GA", b"ID", b"IL", b"IN", b"IA",
+        b"KS", b"KY", b"LA", b"ME", b"MD", b"MA", b"MI", b"MN", b"MS", b"MO", b"MT", b"NE", b"NV",
+        b"NH", b"NJ", b"NM", b"NY", b"NC", b"ND", b"OH", b"OK", b"OR", b"PA", b"RI", b"SC", b"SD",
+        b"TN", b"TX", b"UT", b"VT", b"VA", b"WA", b"WV", b"WI", b"WY", b"DC",
     ];
-    const VE: &[&[u8]] = &[b"AB", b"BC", b"MB", b"NB", b"NL", b"NS", b"NT", b"NU", b"ON", b"PE", b"QC", b"SK", b"YT"];
+    const VE: &[&[u8]] = &[
+        b"AB", b"BC", b"MB", b"NB", b"NL", b"NS", b"NT", b"NU", b"ON", b"PE", b"QC", b"SK", b"YT",
+    ];
     US48_DC.contains(&tok) || VE.contains(&tok)
 }
 
@@ -241,28 +248,56 @@ pub struct Rules {
 impl Rules {
     /// Rules with the received exchange `exchange` (at most [`MAX_FIELDS`]
     /// fields; `None` if longer or if the multiplier field is not in it).
-    pub fn new(contest: &str, exchange: &[Kind], dupe: Scope, points: Points, mult: Option<(u8, Scope)>) -> Option<Rules> {
-        if exchange.len() > MAX_FIELDS || mult.is_some_and(|(i, _)| usize::from(i) >= exchange.len()) {
+    pub fn new(
+        contest: &str,
+        exchange: &[Kind],
+        dupe: Scope,
+        points: Points,
+        mult: Option<(u8, Scope)>,
+    ) -> Option<Rules> {
+        if exchange.len() > MAX_FIELDS
+            || mult.is_some_and(|(i, _)| usize::from(i) >= exchange.len())
+        {
             return None;
         }
         let mut ex = [Kind::Any; MAX_FIELDS];
         ex[..exchange.len()].copy_from_slice(exchange);
         let mut name = Field::new();
         name.set_upper(contest.as_bytes());
-        Some(Rules { contest: name, exchange: ex, fields: exchange.len() as u8, dupe, points, mult })
+        Some(Rules {
+            contest: name,
+            exchange: ex,
+            fields: exchange.len() as u8,
+            dupe,
+            points,
+            mult,
+        })
     }
 
     /// Build rules from an exchange known at compile time to fit (at most
     /// [`MAX_FIELDS`] fields). For the in-crate contest definitions, so they
     /// need no panic path: a longer slice is clamped rather than refused
     /// (it never is in practice). Prefer [`Rules::new`] for caller input.
-    pub(crate) fn fixed(contest: &str, exchange: &[Kind], dupe: Scope, points: Points, mult: Option<(u8, Scope)>) -> Rules {
+    pub(crate) fn fixed(
+        contest: &str,
+        exchange: &[Kind],
+        dupe: Scope,
+        points: Points,
+        mult: Option<(u8, Scope)>,
+    ) -> Rules {
         let n = exchange.len().min(MAX_FIELDS);
         let mut ex = [Kind::Any; MAX_FIELDS];
         ex[..n].copy_from_slice(&exchange[..n]);
         let mut name = Field::new();
         name.set_upper(contest.as_bytes());
-        Rules { contest: name, exchange: ex, fields: n as u8, dupe, points, mult }
+        Rules {
+            contest: name,
+            exchange: ex,
+            fields: n as u8,
+            dupe,
+            points,
+            mult,
+        }
     }
 
     /// The fields of the exchange each station receives.
@@ -325,7 +360,12 @@ impl Entry {
     /// A contact from its parts (text cleaned to printable ASCII, upper
     /// case); add the exchange with [`Entry::exchange`].
     pub fn new(call: &str, date: u32, time: u32, freq_hz: u32, mode: &str) -> Entry {
-        let mut e = Entry { date, time, freq_hz, ..Entry::default() };
+        let mut e = Entry {
+            date,
+            time,
+            freq_hz,
+            ..Entry::default()
+        };
         e.call.set_upper(call.as_bytes());
         e.band.set(logbook::band::name(freq_hz).as_bytes());
         e.mode.set_upper(mode.as_bytes());
@@ -426,7 +466,9 @@ pub fn seconds(date: u32, time: u32) -> u32 {
     let days = era_days(yy) + (153 * mm + 2) / 5 + d - 1;
     let base = era_days(1999) + (153 * 10 + 2) / 5; // 2000-01-01
     let day_s = (time / 10_000) * 3600 + (time / 100 % 100) * 60 + time % 100;
-    days.saturating_sub(base).saturating_mul(86_400).saturating_add(day_s)
+    days.saturating_sub(base)
+        .saturating_mul(86_400)
+        .saturating_add(day_s)
 }
 
 /// What adding a contact found.
@@ -473,7 +515,14 @@ pub struct ContestLog<const N: usize> {
 
 impl<const N: usize> ContestLog<N> {
     pub fn new(rules: Rules) -> Self {
-        ContestLog { rules, items: [Entry::default(); N], outcome: [Outcome::default(); N], len: 0, points: 0, mults: 0 }
+        ContestLog {
+            rules,
+            items: [Entry::default(); N],
+            outcome: [Outcome::default(); N],
+            len: 0,
+            points: 0,
+            mults: 0,
+        }
     }
 
     /// Make the same log as `new` in `slot`, in place: `new` builds the
@@ -526,23 +575,30 @@ impl<const N: usize> ContestLog<N> {
     }
 
     pub fn get(&self, i: usize) -> Option<(&Entry, &Outcome)> {
-        Some((self.items[..self.len].get(i)?, self.outcome[..self.len].get(i)?))
+        Some((
+            self.items[..self.len].get(i)?,
+            self.outcome[..self.len].get(i)?,
+        ))
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&Entry, &Outcome)> {
-        self.items[..self.len].iter().zip(self.outcome[..self.len].iter())
+        self.items[..self.len]
+            .iter()
+            .zip(self.outcome[..self.len].iter())
     }
 
     /// Would this contact be a dupe (the live check while typing a call)?
     /// Only contacts that counted are checked against: a contact with a bad
     /// exchange may be logged again with the right one.
     pub fn is_dupe(&self, e: &Entry) -> bool {
-        self.iter().any(|(x, o)| o.counts() && x.same(e, self.rules.dupe))
+        self.iter()
+            .any(|(x, o)| o.counts() && x.same(e, self.rules.dupe))
     }
 
     /// Would a contact with this exchange bring a new multiplier?
     pub fn is_new_mult(&self, e: &Entry) -> bool {
-        self.mult_of(e).is_some_and(|m| !self.mult_seen(e, m, self.len))
+        self.mult_of(e)
+            .is_some_and(|m| !self.mult_seen(e, m, self.len))
     }
 
     fn mult_of<'a>(&self, e: &'a Entry) -> Option<&'a [u8]> {
@@ -555,26 +611,41 @@ impl<const N: usize> ContestLog<N> {
         let Some((_, scope)) = self.rules.mult else {
             return false;
         };
-        self.items[..upto].iter().zip(self.outcome[..upto].iter()).any(|(x, o)| {
-            o.counts()
-                && self.mult_of(x) == Some(m)
-                && match scope {
-                    Scope::Once => true,
-                    Scope::PerBand => x.band == e.band,
-                    Scope::PerBandMode => x.band == e.band && x.group() == e.group(),
-                }
-        })
+        self.items[..upto]
+            .iter()
+            .zip(self.outcome[..upto].iter())
+            .any(|(x, o)| {
+                o.counts()
+                    && self.mult_of(x) == Some(m)
+                    && match scope {
+                        Scope::Once => true,
+                        Scope::PerBand => x.band == e.band,
+                        Scope::PerBandMode => x.band == e.band && x.group() == e.group(),
+                    }
+            })
     }
 
     /// Work out what the contact at `i` scores given those before it.
     fn judge(&self, i: usize) -> Outcome {
         let e = &self.items[i];
-        let dupe = self.items[..i].iter().zip(self.outcome[..i].iter()).any(|(x, o)| o.counts() && x.same(e, self.rules.dupe));
+        let dupe = self.items[..i]
+            .iter()
+            .zip(self.outcome[..i].iter())
+            .any(|(x, o)| o.counts() && x.same(e, self.rules.dupe));
         let bad_exchange = !self.rules.exchange_ok(e.rcvd.as_bytes());
         let scores = !dupe && !bad_exchange;
-        let points = if scores { self.rules.points.of(e.group()) } else { 0 };
+        let points = if scores {
+            self.rules.points.of(e.group())
+        } else {
+            0
+        };
         let new_mult = scores && self.mult_of(e).is_some_and(|m| !self.mult_seen(e, m, i));
-        Outcome { dupe, bad_exchange, points, new_mult }
+        Outcome {
+            dupe,
+            bad_exchange,
+            points,
+            new_mult,
+        }
     }
 
     /// Log a contact. A dupe or a bad exchange is kept (it happened) but
@@ -638,8 +709,22 @@ impl<const N: usize> ContestLog<N> {
             }
         }
         self.items[..self.len].sort_unstable_by(|a, b| {
-            (a.seconds(), a.station, a.call.as_bytes(), a.freq_hz, a.mode.as_bytes(), a.rcvd.as_bytes())
-                .cmp(&(b.seconds(), b.station, b.call.as_bytes(), b.freq_hz, b.mode.as_bytes(), b.rcvd.as_bytes()))
+            (
+                a.seconds(),
+                a.station,
+                a.call.as_bytes(),
+                a.freq_hz,
+                a.mode.as_bytes(),
+                a.rcvd.as_bytes(),
+            )
+                .cmp(&(
+                    b.seconds(),
+                    b.station,
+                    b.call.as_bytes(),
+                    b.freq_hz,
+                    b.mode.as_bytes(),
+                    b.rcvd.as_bytes(),
+                ))
         });
         self.rejudge();
         r

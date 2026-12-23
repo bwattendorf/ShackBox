@@ -19,7 +19,10 @@ impl C {
         C { re, im }
     }
     pub fn scale(self, k: f32) -> C {
-        C { re: self.re * k, im: self.im * k }
+        C {
+            re: self.re * k,
+            im: self.im * k,
+        }
     }
     pub fn norm2(self) -> f32 {
         self.re * self.re + self.im * self.im
@@ -29,21 +32,30 @@ impl C {
 impl core::ops::Mul for C {
     type Output = C;
     fn mul(self, o: C) -> C {
-        C { re: self.re * o.re - self.im * o.im, im: self.re * o.im + self.im * o.re }
+        C {
+            re: self.re * o.re - self.im * o.im,
+            im: self.re * o.im + self.im * o.re,
+        }
     }
 }
 
 impl core::ops::Add for C {
     type Output = C;
     fn add(self, o: C) -> C {
-        C { re: self.re + o.re, im: self.im + o.im }
+        C {
+            re: self.re + o.re,
+            im: self.im + o.im,
+        }
     }
 }
 
 impl core::ops::Sub for C {
     type Output = C;
     fn sub(self, o: C) -> C {
-        C { re: self.re - o.re, im: self.im - o.im }
+        C {
+            re: self.re - o.re,
+            im: self.im - o.im,
+        }
     }
 }
 
@@ -56,7 +68,10 @@ pub struct Fft {
 impl Fft {
     /// An unset FFT (size 0); call [`Fft::set_size`].
     pub const fn empty() -> Fft {
-        Fft { n: 0, tw: [C::ZERO; MAX / 2] }
+        Fft {
+            n: 0,
+            tw: [C::ZERO; MAX / 2],
+        }
     }
 
     /// Make an unset FFT (as [`Fft::empty`]) at `p` in place, without
@@ -136,7 +151,9 @@ mod tests {
         assert!(!f.set_size(2048));
         for n in [16usize, 64, 256] {
             assert!(f.set_size(n));
-            let mut x: Vec<C> = (0..n).map(|i| C::new((i * 7 % 13) as f32 - 6.0, (i * 3 % 5) as f32)).collect();
+            let mut x: Vec<C> = (0..n)
+                .map(|i| C::new((i * 7 % 13) as f32 - 6.0, (i * 3 % 5) as f32))
+                .collect();
             let orig = x.clone();
             f.run(&mut x);
             for (k, got) in x.iter().enumerate() {
@@ -145,7 +162,10 @@ mod tests {
                     let a = -2.0 * core::f64::consts::PI * (k * i) as f64 / n as f64;
                     want = want + *v * C::new(a.cos() as f32, a.sin() as f32);
                 }
-                assert!((*got - want).norm2().sqrt() < 1e-2 * n as f32, "n {n} k {k}");
+                assert!(
+                    (*got - want).norm2().sqrt() < 1e-2 * n as f32,
+                    "n {n} k {k}"
+                );
             }
         }
     }

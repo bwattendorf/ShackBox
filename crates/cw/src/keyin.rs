@@ -90,7 +90,9 @@ impl KeyDecoder {
         if self.code.len == 0 {
             return;
         }
-        let o = text_of(self.code).map(KeyOut::Text).unwrap_or(KeyOut::Unknown);
+        let o = text_of(self.code)
+            .map(KeyOut::Text)
+            .unwrap_or(KeyOut::Unknown);
         self.push(o);
         self.code = Code { len: 0, bits: 0 };
         self.in_word = true;

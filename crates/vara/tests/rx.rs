@@ -44,7 +44,11 @@ fn decodes_each_level_with_known_seeds() {
     assert!(rx.set_seeds(t, w));
     let ev = run(&mut rx, &audio);
     let f = frames(&ev);
-    assert_eq!(f.iter().map(|d| d.level).collect::<Vec<_>>(), [1, 2, 3, 15], "{ev:?}");
+    assert_eq!(
+        f.iter().map(|d| d.level).collect::<Vec<_>>(),
+        [1, 2, 3, 15],
+        "{ev:?}"
+    );
     assert_eq!(&f[0].frame.as_slice()[..10], &l1[..]);
     assert_eq!(&f[1].frame.as_slice()[..23], &l2[..]);
     assert_eq!(&f[2].frame.as_slice()[..35], &l3[..]);
@@ -52,8 +56,18 @@ fn decodes_each_level_with_known_seeds() {
     assert!(f.iter().all(|d| d.checksum_ok && d.pilots >= 22));
     // Tuning, tenths of a hertz, within a quarter bin.
     for (d, want) in f.iter().zip([0, 200, -250, 100]) {
-        let step = if d.level == 2 || d.level == 3 { 117 } else { 59 };
-        assert!((d.offset_dhz as i32 - want).abs() <= step, "level {} offset {} want {}", d.level, d.offset_dhz, want);
+        let step = if d.level == 2 || d.level == 3 {
+            117
+        } else {
+            59
+        };
+        assert!(
+            (d.offset_dhz as i32 - want).abs() <= step,
+            "level {} offset {} want {}",
+            d.level,
+            d.offset_dhz,
+            want
+        );
     }
     // The callsign frame reads as a callsign.
     let (c, bw) = vara::frame::callsign_frame(f[3].frame.as_slice()).unwrap_or_default();
@@ -76,7 +90,11 @@ fn bursts_are_reported_without_seeds_and_without_decoding() {
     assert_eq!(b[0].guess, Guess::Level1);
     let ms = b[0].samples as u64 * 1000 / 750;
     assert!((5100..5500).contains(&ms), "{ms}");
-    assert!((b[0].offset_dhz as i32 - 300).abs() <= 60, "{}", b[0].offset_dhz);
+    assert!(
+        (b[0].offset_dhz as i32 - 300).abs() <= 60,
+        "{}",
+        b[0].offset_dhz
+    );
     assert!(b[0].tones >= 15);
     assert!(frames(&ev).is_empty());
     // One frame is not enough to learn from.
@@ -118,7 +136,10 @@ fn learns_both_seeds_from_three_level1_frames_then_decodes_them() {
     let f = frames(&ev);
     assert_eq!(f.len(), 3, "{ev:?}");
     for (d, t) in f.iter().zip(texts) {
-        assert_eq!(vara::frame::data(d.frame.as_slice()).map(|x| x.payload), Some(t));
+        assert_eq!(
+            vara::frame::data(d.frame.as_slice()).map(|x| x.payload),
+            Some(t)
+        );
     }
 }
 
@@ -157,19 +178,27 @@ fn noise_and_a_carrier_decode_nothing() {
     let mut audio = silence(20.0);
     add_noise(&mut audio, 2000.0, 5);
     let carrier = tones(&[64; 140], 128, 0.0, 8000.0); // 6 s at 1500 Hz
-    audio[24_000..24_000 + carrier.len()].iter_mut().zip(&carrier).for_each(|(a, c)| *a = a.saturating_add(*c));
+    audio[24_000..24_000 + carrier.len()]
+        .iter_mut()
+        .zip(&carrier)
+        .for_each(|(a, c)| *a = a.saturating_add(*c));
     let mut rx = new_rx();
     let (t, w) = seeds();
     assert!(rx.set_seeds(t, w));
     let ev = run(&mut rx, &audio);
     assert!(frames(&ev).is_empty(), "{ev:?}");
     // The carrier is heard as a burst but uses one tone: never kept as a frame.
-    assert!(bursts(&ev).iter().all(|b| b.tones < vara::rx::MIN_TONES), "{ev:?}");
+    assert!(
+        bursts(&ev).iter().all(|b| b.tones < vara::rx::MIN_TONES),
+        "{ev:?}"
+    );
     assert_eq!(rx.stats().undecoded, 0);
     // And without seeds, noise teaches nothing.
     let mut rx = new_rx();
     let ev = run(&mut rx, &audio);
-    assert!(!ev.iter().any(|e| matches!(e, Event::Seeds(..) | Event::Frame(_))));
+    assert!(!ev
+        .iter()
+        .any(|e| matches!(e, Event::Seeds(..) | Event::Frame(_))));
 }
 
 #[test]
@@ -189,7 +218,10 @@ fn decodes_in_noise_and_reports_the_limit() {
             let ev = run(&mut rx, &audio);
             let f = frames(&ev);
             good += f.iter().any(|d| d.frame.as_slice()[..10] == text[..]) as u32;
-            assert!(f.iter().all(|d| d.frame.as_slice()[..10] == text[..]), "wrong frame at {snr} dB");
+            assert!(
+                f.iter().all(|d| d.frame.as_slice()[..10] == text[..]),
+                "wrong frame at {snr} dB"
+            );
         }
         println!("level 1 at {snr:+} dB SNR in 2500 Hz: {good} of 4 decoded");
         ok_at.push((snr, good));
@@ -231,7 +263,10 @@ fn real_recording_survey() {
         p += 8 + u32::from_le_bytes([b[p + 4], b[p + 5], b[p + 6], b[p + 7]]) as usize;
     }
     let d = &b[(p + 8).min(b.len())..];
-    let x: Vec<f32> = d.chunks_exact(2 * ch).map(|f| i16::from_le_bytes([f[0], f[1]]) as f32).collect();
+    let x: Vec<f32> = d
+        .chunks_exact(2 * ch)
+        .map(|f| i16::from_le_bytes([f[0], f[1]]) as f32)
+        .collect();
     let n = (x.len() as f64 * 12_000.0 / rate as f64) as usize;
     let audio: Vec<i16> = (0..n)
         .map(|i| {
@@ -245,15 +280,22 @@ fn real_recording_survey() {
     println!("{path}: {:.1} s at {rate} Hz", x.len() as f64 / rate as f64);
     let mut rx = new_rx();
     if let Ok(s) = std::env::var("VARA_SEEDS") {
-        let v: Vec<u32> = s.split(',').filter_map(|h| u32::from_str_radix(h.trim().trim_start_matches("0x"), 16).ok()).collect();
-        assert!(v.len() == 2 && rx.set_seeds(v[0], v[1]), "VARA_SEEDS=TABLE,WHITE in hex");
+        let v: Vec<u32> = s
+            .split(',')
+            .filter_map(|h| u32::from_str_radix(h.trim().trim_start_matches("0x"), 16).ok())
+            .collect();
+        assert!(
+            v.len() == 2 && rx.set_seeds(v[0], v[1]),
+            "VARA_SEEDS=TABLE,WHITE in hex"
+        );
     }
     let start = std::time::Instant::now();
     // As `run`, but showing the seed search's way through the levels.
     let mut ev = Vec::new();
     let mut shown = None;
     let mut last = rx.search_state();
-    let note = |st: (vara::seeds::Phase, u8, u16, u8), last: &mut (vara::seeds::Phase, u8, u16, u8)| {
+    let note = |st: (vara::seeds::Phase, u8, u16, u8),
+                last: &mut (vara::seeds::Phase, u8, u16, u8)| {
         if (st.0, st.1) != (last.0, last.1) {
             println!(
                 "  {:6.2} s: search {:?} level {} (best so far {}/24) -> {:?} level {}",
@@ -304,7 +346,11 @@ fn real_recording_survey() {
                     d.level,
                     d.offset_dhz as f32 / 10.0,
                     d.pilots,
-                    if d.checksum_ok { "checksum valid" } else { "re-encodes exactly, checksum rule differs" }
+                    if d.checksum_ok {
+                        "checksum valid"
+                    } else {
+                        "re-encodes exactly, checksum rule differs"
+                    }
                 );
                 for x in s {
                     print!("{x:02x}");
@@ -312,11 +358,29 @@ fn real_recording_survey() {
                 println!();
                 if d.level == 15 {
                     if let Some((c, bw)) = vara::frame::callsign_frame(s) {
-                        println!("      callsign {} on {:?} Hz", String::from_utf8_lossy(c.as_bytes()), bw);
+                        println!(
+                            "      callsign {} on {:?} Hz",
+                            String::from_utf8_lossy(c.as_bytes()),
+                            bw
+                        );
                     }
                 } else if let Some(data) = vara::frame::data(s) {
-                    let text: String = data.payload.iter().map(|&c| if (0x20..0x7f).contains(&c) { c as char } else { '.' }).collect();
-                    println!("      payload {} bytes{}: {text}", data.payload.len(), if data.compressed { " (compressed)" } else { "" });
+                    let text: String = data
+                        .payload
+                        .iter()
+                        .map(|&c| {
+                            if (0x20..0x7f).contains(&c) {
+                                c as char
+                            } else {
+                                '.'
+                            }
+                        })
+                        .collect();
+                    println!(
+                        "      payload {} bytes{}: {text}",
+                        data.payload.len(),
+                        if data.compressed { " (compressed)" } else { "" }
+                    );
                 }
             }
         }

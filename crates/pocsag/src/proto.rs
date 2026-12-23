@@ -114,7 +114,13 @@ impl Decoder {
             q: [None; QUEUE],
             q_head: 0,
             q_n: 0,
-            counts: Counts { batches: 0, codewords: 0, bad_codewords: 0, messages: 0, dropped: 0 },
+            counts: Counts {
+                batches: 0,
+                codewords: 0,
+                bad_codewords: 0,
+                messages: 0,
+                dropped: 0,
+            },
         }
     }
 
@@ -251,7 +257,9 @@ impl Decoder {
                         let nib = ((d >> (16 - 4 * k)) & 0xF) as u8;
                         // Each digit is sent least significant bit first.
                         let v = nib.reverse_bits() >> 4;
-                        if let (Some(t), Some(&c)) = (m.text.get_mut(m.len), NUMERIC.get(v as usize)) {
+                        if let (Some(t), Some(&c)) =
+                            (m.text.get_mut(m.len), NUMERIC.get(v as usize))
+                        {
                             *t = c;
                             m.len += 1;
                         }

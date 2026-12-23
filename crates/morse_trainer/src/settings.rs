@@ -23,13 +23,34 @@ pub struct Spec {
 }
 
 const fn s(name: &'static str, min: u16, max: u16, default: u16) -> Spec {
-    Spec { name, min, max, step: 1, default, zero: false }
+    Spec {
+        name,
+        min,
+        max,
+        step: 1,
+        default,
+        zero: false,
+    }
 }
 const fn z(name: &'static str, min: u16, max: u16, default: u16) -> Spec {
-    Spec { name, min, max, step: 1, default, zero: true }
+    Spec {
+        name,
+        min,
+        max,
+        step: 1,
+        default,
+        zero: true,
+    }
 }
 const fn st(name: &'static str, min: u16, max: u16, step: u16, default: u16, zero: bool) -> Spec {
-    Spec { name, min, max, step, default, zero }
+    Spec {
+        name,
+        min,
+        max,
+        step,
+        default,
+        zero,
+    }
 }
 
 /// Setting numbers (the index into [`SPECS`]; also the C interface's ids).
@@ -273,16 +294,23 @@ impl Settings {
     }
 
     pub fn set_name(&mut self, name: &str) -> Result<(), SetError> {
-        set_field(&mut self.name, name, |b| b.is_ascii_uppercase() || b == b' ')
+        set_field(&mut self.name, name, |b| {
+            b.is_ascii_uppercase() || b == b' '
+        })
     }
 
     /// Check every value (used after loading).
     fn valid(&self) -> bool {
-        self.vals.iter().zip(SPECS.iter()).all(|(&v, s)| s.allows(v))
+        self.vals
+            .iter()
+            .zip(SPECS.iter())
+            .all(|(&v, s)| s.allows(v))
             && self.consistent()
             && self.practice & ALL != 0
             && self.practice & !ALL == 0
-            && valid_field(&self.call, |b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/')
+            && valid_field(&self.call, |b| {
+                b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'/'
+            })
             && valid_field(&self.name, |b| b.is_ascii_uppercase() || b == b' ')
     }
 
@@ -412,7 +440,9 @@ impl Snapshots {
     pub const BYTES: usize = Self::SLOTS * (1 + Settings::BYTES) + 4;
 
     pub const fn new() -> Self {
-        Snapshots { slots: [None; Self::SLOTS] }
+        Snapshots {
+            slots: [None; Self::SLOTS],
+        }
     }
 
     /// Store `s` in slot 0..8; false for a bad slot.
@@ -508,7 +538,11 @@ mod tests {
         assert_eq!(s.set(f::WPM, 61), Err(SetError::OutOfRange));
         assert_eq!(s.set(f::WPM, 4), Err(SetError::OutOfRange));
         assert_eq!(s.get(f::WPM), 20);
-        assert_eq!(s.set(f::PITCH_HZ, 605), Err(SetError::OutOfRange), "step 10");
+        assert_eq!(
+            s.set(f::PITCH_HZ, 605),
+            Err(SetError::OutOfRange),
+            "step 10"
+        );
         assert_eq!(s.set(f::PITCH_HZ, 610), Ok(()));
         assert_eq!(s.set(f::MAX_WORDS, 7), Err(SetError::OutOfRange));
         assert_eq!(s.set(f::MAX_WORDS, 0), Ok(()));
@@ -548,12 +582,19 @@ mod tests {
             for bit in 0..8 {
                 let mut c = b;
                 c[i] ^= 1 << bit;
-                assert_eq!(Settings::from_bytes(&c).1, Load::Defaults, "byte {i} bit {bit}");
+                assert_eq!(
+                    Settings::from_bytes(&c).1,
+                    Load::Defaults,
+                    "byte {i} bit {bit}"
+                );
             }
         }
         // Every truncation, and an empty file.
         for n in 0..b.len() {
-            assert_eq!(Settings::from_bytes(&b[..n]), (Settings::new(), Load::Defaults));
+            assert_eq!(
+                Settings::from_bytes(&b[..n]),
+                (Settings::new(), Load::Defaults)
+            );
         }
         // A good CRC over an out-of-range value still loads as defaults.
         let mut c = b;
@@ -569,7 +610,11 @@ mod tests {
         let n = 10usize;
         let mut v = vec![b'M', b'T', 1, n as u8];
         for (i, sp) in SPECS.iter().enumerate().take(n) {
-            let val = if i == f::WPM as usize { 33u16 } else { sp.default };
+            let val = if i == f::WPM as usize {
+                33u16
+            } else {
+                sp.default
+            };
             v.extend_from_slice(&val.to_le_bytes());
         }
         v.extend_from_slice(&0xFFu64.to_le_bytes());

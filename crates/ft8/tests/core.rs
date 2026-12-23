@@ -86,10 +86,19 @@ fn what_cannot_be_packed_is_refused_not_mangled() {
     assert_eq!(pack_standard("W1BAW", "K1ABC", "ZZ99"), Err(Error::Extra));
     assert_eq!(pack_standard("W1BAW", "K1ABC", "+123"), Err(Error::Extra));
     assert_eq!(pack_standard("W1BAW", "K1ABC", "-31"), Err(Error::Extra));
-    assert_eq!(pack_standard("W1BAW", "PJ4/K1ABC", "-07"), Err(Error::Callsign));
+    assert_eq!(
+        pack_standard("W1BAW", "PJ4/K1ABC", "-07"),
+        Err(Error::Callsign)
+    );
     assert_eq!(pack_standard("W1BAW", "AB", "-07"), Err(Error::Callsign));
-    assert_eq!(pack_standard("W1BAW", "VERYLONGCALL", ""), Err(Error::Callsign));
-    assert_eq!(pack_standard("K1ABC/R", "W1BAW/P", ""), Err(Error::Callsign));
+    assert_eq!(
+        pack_standard("W1BAW", "VERYLONGCALL", ""),
+        Err(Error::Callsign)
+    );
+    assert_eq!(
+        pack_standard("K1ABC/R", "W1BAW/P", ""),
+        Err(Error::Callsign)
+    );
     assert!(pack("this is not a message at all and too long").is_err());
 }
 
@@ -99,7 +108,10 @@ fn different_messages_have_different_payloads_and_same_message_the_same() {
     assert_eq!(a, pack("CQ W1BAW FN42").unwrap());
     assert_ne!(a, pack("CQ W1BAW FN43").unwrap());
     assert_ne!(a, pack("CQ K1ABC FN42").unwrap());
-    assert_ne!(pack("W1BAW K1ABC -07").unwrap(), pack("W1BAW K1ABC R-07").unwrap());
+    assert_ne!(
+        pack("W1BAW K1ABC -07").unwrap(),
+        pack("W1BAW K1ABC R-07").unwrap()
+    );
 }
 
 #[test]
@@ -107,7 +119,11 @@ fn unsupported_types_are_reported_as_such() {
     // i3 = 5 (and an arbitrary body).
     let mut p = [0x12u8; 10];
     p[9] = 5 << 3; // i3 = 5 in bits 74..76
-    assert!(matches!(unpack(&p), Unpacked::Unsupported { i3: 5, .. }), "{:?}", unpack(&p));
+    assert!(
+        matches!(unpack(&p), Unpacked::Unsupported { i3: 5, .. }),
+        "{:?}",
+        unpack(&p)
+    );
 }
 
 #[test]
@@ -135,7 +151,11 @@ fn every_codeword_satisfies_every_parity_check() {
         p[9] &= 0xF8;
         let cw = codeword(&add_crc(&p));
         assert_eq!(failed_checks(&cw), 0);
-        assert_eq!(message_bits(&cw), add_crc(&p), "the message bits come first");
+        assert_eq!(
+            message_bits(&cw),
+            add_crc(&p),
+            "the message bits come first"
+        );
     }
     // One bit wrong breaks at least one check (every bit is in three).
     let mut cw = codeword(&add_crc(&pack("CQ W1BAW FN42").unwrap()));
@@ -165,7 +185,12 @@ fn symbols_have_the_costas_blocks_and_the_data_gray_coded() {
     assert_eq!(bits, codeword(&add_crc(&p)).to_vec());
     // Neighbouring tones differ in one bit (that is what Gray coding is for).
     for t in 0..7 {
-        assert_eq!((GRAY.iter().position(|&g| g == t).unwrap() ^ GRAY.iter().position(|&g| g == t + 1).unwrap()).count_ones(), 1);
+        assert_eq!(
+            (GRAY.iter().position(|&g| g == t).unwrap()
+                ^ GRAY.iter().position(|&g| g == t + 1).unwrap())
+            .count_ones(),
+            1
+        );
     }
 }
 
@@ -186,9 +211,14 @@ fn ldpc_corrects_noise_that_flips_many_bits_and_returns_the_codeword() {
         // Noise 1.2 against a signal of 2: about 9 of 174 hard decisions wrong.
         for _ in 0..30 {
             let l = llr_of(&cw, 2.0, 1.2, &mut rng);
-            let hard_errors = l.iter().zip(&cw).filter(|(&l, &b)| (l > 0.0) as u8 != b).count();
+            let hard_errors = l
+                .iter()
+                .zip(&cw)
+                .filter(|(&l, &b)| (l > 0.0) as u8 != b)
+                .count();
             assert!(hard_errors >= 2, "this test needs real errors to correct");
-            let bits = decode(&l, 50).unwrap_or_else(|| panic!("{name}: {hard_errors} hard errors not corrected"));
+            let bits = decode(&l, 50)
+                .unwrap_or_else(|| panic!("{name}: {hard_errors} hard errors not corrected"));
             assert_eq!(bits, cw, "{name}: decoded to a different codeword");
         }
         // At 1.5 (about 16 wrong) most still decode, and none wrongly.
@@ -219,7 +249,11 @@ fn ldpc_gives_up_on_noise_and_refuses_the_all_zero_word() {
             }
         }
         assert_eq!(found, 0, "{name}: noise decoded to a codeword");
-        assert_eq!(decode(&[-5.0; N], 50), None, "{name}: all zeros is not a message");
+        assert_eq!(
+            decode(&[-5.0; N], 50),
+            None,
+            "{name}: all zeros is not a message"
+        );
     }
 }
 
@@ -234,14 +268,21 @@ fn ldpc_threshold() {
             let (mut ok, mut wrong, mut hard) = (0, 0, 0);
             for _ in 0..100 {
                 let l = llr_of(&cw, 2.0, noise, &mut rng);
-                hard += l.iter().zip(&cw).filter(|(&l, &b)| (l > 0.0) as u8 != b).count();
+                hard += l
+                    .iter()
+                    .zip(&cw)
+                    .filter(|(&l, &b)| (l > 0.0) as u8 != b)
+                    .count();
                 match decode(&l, 50) {
                     Some(b) if b == cw => ok += 1,
                     Some(_) => wrong += 1,
                     None => {}
                 }
             }
-            println!("{name} noise {noise}: {ok} of 100, {wrong} wrong, {:.1} hard errors a word", hard as f32 / 100.0);
+            println!(
+                "{name} noise {noise}: {ok} of 100, {wrong} wrong, {:.1} hard errors a word",
+                hard as f32 / 100.0
+            );
         }
     }
 }

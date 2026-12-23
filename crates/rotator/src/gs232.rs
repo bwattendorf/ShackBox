@@ -185,7 +185,10 @@ pub fn parse(reply: &[u8]) -> Reply {
     let az = tagged(reply, *b"AZ");
     let el = tagged(reply, *b"EL");
     if az.is_some() || el.is_some() {
-        return Reply { az_cdeg: az, el_cdeg: el };
+        return Reply {
+            az_cdeg: az,
+            el_cdeg: el,
+        };
     }
     // Untagged GS-232A form: numbers each introduced by '+'.
     let mut nums = [None, None];
@@ -204,7 +207,10 @@ pub fn parse(reply: &[u8]) -> Reply {
         }
         i += 1;
     }
-    Reply { az_cdeg: nums[0], el_cdeg: nums[1] }
+    Reply {
+        az_cdeg: nums[0],
+        el_cdeg: nums[1],
+    }
 }
 
 #[cfg(test)]
@@ -268,10 +274,19 @@ mod tests {
 
     #[test]
     fn set_azel_formats_both() {
-        assert_eq!(built(|o| set_azel(AzEl::from_deg(123, 45), o)).as_str(), "W123 045\r");
-        assert_eq!(built(|o| set_azel(AzEl::from_deg(360, 90), o)).as_str(), "W360 090\r");
+        assert_eq!(
+            built(|o| set_azel(AzEl::from_deg(123, 45), o)).as_str(),
+            "W123 045\r"
+        );
+        assert_eq!(
+            built(|o| set_azel(AzEl::from_deg(360, 90), o)).as_str(),
+            "W360 090\r"
+        );
         // Elevation clamped to 180.
-        assert_eq!(built(|o| set_azel(AzEl::from_deg(5, 200), o)).as_str(), "W005 180\r");
+        assert_eq!(
+            built(|o| set_azel(AzEl::from_deg(5, 200), o)).as_str(),
+            "W005 180\r"
+        );
     }
 
     #[test]

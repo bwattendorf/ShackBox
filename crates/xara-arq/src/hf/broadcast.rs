@@ -1,7 +1,7 @@
-use crate::prelude::*;
 use crate::cq;
 use crate::hf::frames::queue_hint;
 use crate::kiss::{self, BW, Command, MAX_QUEUED_BYTES, Push, Reassembler};
+use crate::prelude::*;
 use crate::rng::XorShift;
 use crate::time::{SECOND, Time};
 use alloc::collections::VecDeque;
@@ -136,7 +136,11 @@ impl Broadcast {
             return;
         }
         if let Some(f) = self.cq.take() {
-            self.start(Plan { code: CQ, level: cq::RECORD, frames: vec![f] });
+            self.start(Plan {
+                code: CQ,
+                level: cq::RECORD,
+                frames: vec![f],
+            });
             return;
         }
         if self.queue.is_empty() || now < self.next_try {
@@ -153,15 +157,31 @@ impl Broadcast {
         }
         while let Some((cmd, data)) = self.queue.pop_front() {
             self.queued -= data.len();
-            let Ok((level, fields)) = kiss::encode(cmd, &data).and_then(|b| kiss::fragments(&b)) else { continue };
+            let Ok((level, fields)) = kiss::encode(cmd, &data).and_then(|b| kiss::fragments(&b))
+            else {
+                continue;
+            };
             let frames = fields
                 .iter()
                 .map(|f| {
                     let hint = queue_hint(BW, level, ctx.queued.saturating_sub(f.len()));
-                    kiss::frame(f, level, Control { reply: ctx.reply.bits(), compressed: false, hint }, ctx.marker)
+                    kiss::frame(
+                        f,
+                        level,
+                        Control {
+                            reply: ctx.reply.bits(),
+                            compressed: false,
+                            hint,
+                        },
+                        ctx.marker,
+                    )
                 })
                 .collect();
-            self.start(Plan { code: kiss::code_for_level(level), level, frames });
+            self.start(Plan {
+                code: kiss::code_for_level(level),
+                level,
+                frames,
+            });
             return;
         }
     }
@@ -195,13 +215,18 @@ impl Broadcast {
             _ => return false,
         };
         self.reasm.reset();
-        self.phase = Phase::Rx { level, until: t_end + window(level) };
+        self.phase = Phase::Rx {
+            level,
+            until: t_end + window(level),
+        };
         self.out.push_back(Event::Expect(Some(level)));
         true
     }
 
     pub fn on_frame(&mut self, level: Record, bytes: &[u8], snr_db: f64, t_end: Time) {
-        let Phase::Rx { level: want, .. } = self.phase else { return };
+        let Phase::Rx { level: want, .. } = self.phase else {
+            return;
+        };
         if level != want {
             return;
         }
@@ -213,7 +238,12 @@ impl Broadcast {
             return self.end_rx();
         }
         match self.reasm.push(bytes, level) {
-            Push::More => self.phase = Phase::Rx { level, until: t_end + window(level) },
+            Push::More => {
+                self.phase = Phase::Rx {
+                    level,
+                    until: t_end + window(level),
+                }
+            }
             Push::Done(b) => {
                 if let Some((cmd, data)) = kiss::decode(&b) {
                     self.out.push_back(Event::Kiss(cmd, data));

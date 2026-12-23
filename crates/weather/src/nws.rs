@@ -54,7 +54,9 @@ fn props(body: &[u8]) -> Result<&[u8], Error> {
         return Ok(p);
     }
     if title && status.is_some() {
-        return Err(Error::Problem(status.and_then(|s| u16::try_from(s).ok()).unwrap_or(0)));
+        return Err(Error::Problem(
+            status.and_then(|s| u16::try_from(s).ok()).unwrap_or(0),
+        ));
     }
     Ok(body)
 }
@@ -85,12 +87,17 @@ fn get_obj<'a>(o: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
 /// A quantitative value's unit and number (`value`, else `maxValue`).
 fn qv<'a>(o: &'a [u8]) -> Option<(&'a [u8], Val<'a>)> {
     let unit = get_str(o, b"unitCode").unwrap_or(b"");
-    let v = get(o, b"value").filter(|v| *v != Val::Null).or_else(|| get(o, b"maxValue")).filter(|v| *v != Val::Null)?;
+    let v = get(o, b"value")
+        .filter(|v| *v != Val::Null)
+        .or_else(|| get(o, b"maxValue"))
+        .filter(|v| *v != Val::Null)?;
     Some((unit, v))
 }
 
 fn strip_unit(u: &[u8]) -> &[u8] {
-    u.strip_prefix(b"wmoUnit:").or_else(|| u.strip_prefix(b"unit:")).unwrap_or(u)
+    u.strip_prefix(b"wmoUnit:")
+        .or_else(|| u.strip_prefix(b"unit:"))
+        .unwrap_or(u)
 }
 
 /// A temperature in tenths of °C, from a number and its unit.
@@ -135,7 +142,10 @@ fn qv_temp(o: &[u8]) -> Option<i16> {
 
 /// Degrees of a 16-point compass name (`NNW`), rounded.
 pub fn compass_deg(name: &[u8]) -> Option<u16> {
-    const NAMES: [&[u8]; 16] = [b"N", b"NNE", b"NE", b"ENE", b"E", b"ESE", b"SE", b"SSE", b"S", b"SSW", b"SW", b"WSW", b"W", b"WNW", b"NW", b"NNW"];
+    const NAMES: [&[u8]; 16] = [
+        b"N", b"NNE", b"NE", b"ENE", b"E", b"ESE", b"SE", b"SSE", b"S", b"SSW", b"SW", b"WSW",
+        b"W", b"WNW", b"NW", b"NNW",
+    ];
     let i = NAMES.iter().position(|n| *n == name)?;
     // i * 22.5, rounded half up.
     u16::try_from((i * 45).div_ceil(2)).ok()
@@ -143,7 +153,10 @@ pub fn compass_deg(name: &[u8]) -> Option<u16> {
 
 /// The 16-point compass name of a direction in degrees.
 pub fn compass_name(deg: u16) -> &'static str {
-    const NAMES: [&str; 16] = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+    const NAMES: [&str; 16] = [
+        "N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW",
+        "NW", "NNW",
+    ];
     let i = ((u32::from(deg % 360) * 2 + 22) / 45) % 16;
     NAMES.get(i as usize).copied().unwrap_or("N")
 }
@@ -151,7 +164,14 @@ pub fn compass_name(deg: u16) -> &'static str {
 /// A URL the NWS gave, kept only if it is on the API's host and plain.
 fn api_url<const N: usize>(u: Option<&[u8]>) -> Text<N> {
     match u {
-        Some(u) if u.starts_with(API_BASE) && u.len() <= Text::<N>::cap() && u.iter().all(|c| c.is_ascii_graphic() && !matches!(c, b'"' | b'\\' | b'<' | b'>')) => Text::from_plain(u),
+        Some(u)
+            if u.starts_with(API_BASE)
+                && u.len() <= Text::<N>::cap()
+                && u.iter()
+                    .all(|c| c.is_ascii_graphic() && !matches!(c, b'"' | b'\\' | b'<' | b'>')) =>
+        {
+            Text::from_plain(u)
+        }
         _ => Text::new(),
     }
 }
@@ -179,9 +199,17 @@ pub struct Point {
 /// Read a `/points` answer. `Missing` if it has no office and grid.
 pub fn parse_point(body: &[u8]) -> Result<Point, Error> {
     let p = props(body)?;
-    let office = get_str(p, b"gridId").or_else(|| get_str(p, b"cwa")).ok_or(Error::Missing)?;
-    let gx = get(p, b"gridX").and_then(|v| v.scaled(0)).and_then(|v| u16::try_from(v).ok()).ok_or(Error::Missing)?;
-    let gy = get(p, b"gridY").and_then(|v| v.scaled(0)).and_then(|v| u16::try_from(v).ok()).ok_or(Error::Missing)?;
+    let office = get_str(p, b"gridId")
+        .or_else(|| get_str(p, b"cwa"))
+        .ok_or(Error::Missing)?;
+    let gx = get(p, b"gridX")
+        .and_then(|v| v.scaled(0))
+        .and_then(|v| u16::try_from(v).ok())
+        .ok_or(Error::Missing)?;
+    let gy = get(p, b"gridY")
+        .and_then(|v| v.scaled(0))
+        .and_then(|v| u16::try_from(v).ok())
+        .ok_or(Error::Missing)?;
     if office.is_empty() || office.len() > 4 || !office.iter().all(u8::is_ascii_alphanumeric) {
         return Err(Error::Missing);
     }
@@ -194,8 +222,14 @@ pub fn parse_point(body: &[u8]) -> Result<Point, Error> {
         forecast_url: api_url(get_str(p, b"forecast")),
         hourly_url: api_url(get_str(p, b"forecastHourly")),
         stations_url: api_url(get_str(p, b"observationStations")),
-        city: rel.and_then(|r| get_str(r, b"city")).map(Text::from_json).unwrap_or_default(),
-        state: rel.and_then(|r| get_str(r, b"state")).map(Text::from_json).unwrap_or_default(),
+        city: rel
+            .and_then(|r| get_str(r, b"city"))
+            .map(Text::from_json)
+            .unwrap_or_default(),
+        state: rel
+            .and_then(|r| get_str(r, b"state"))
+            .map(Text::from_json)
+            .unwrap_or_default(),
     })
 }
 
@@ -243,13 +277,22 @@ fn wind_text(s: &[u8]) -> Option<(u16, u16)> {
         }
     }
     let lo = speed_kmh10(unit, *nums.first()?)?;
-    let hi = if n == 2 { speed_kmh10(unit, *nums.get(1)?)? } else { lo };
+    let hi = if n == 2 {
+        speed_kmh10(unit, *nums.get(1)?)?
+    } else {
+        lo
+    };
     (n > 0).then_some((lo.min(hi), lo.max(hi)))
 }
 
 fn wind_qv(o: &[u8]) -> Option<(u16, u16)> {
     let u = get_str(o, b"unitCode").unwrap_or(b"");
-    let one = |k: &[u8]| get(o, k).filter(|v| *v != Val::Null).and_then(|v| v.scaled(3)).and_then(|m| speed_kmh10(u, m));
+    let one = |k: &[u8]| {
+        get(o, k)
+            .filter(|v| *v != Val::Null)
+            .and_then(|v| v.scaled(3))
+            .and_then(|m| speed_kmh10(u, m))
+    };
     match (one(b"minValue"), one(b"maxValue"), one(b"value")) {
         (Some(a), Some(b), _) => Some((a.min(b), a.max(b))),
         (_, _, Some(v)) => Some((v, v)),
@@ -285,7 +328,9 @@ fn parse_period(o: &[u8]) -> Option<Period> {
         wind_hi: wind.map(|w| w.1),
         wind_dir: get_str(o, b"windDirection").and_then(compass_deg),
         name: get_str(o, b"name").map(Text::from_json).unwrap_or_default(),
-        short: get_str(o, b"shortForecast").map(Text::from_json).unwrap_or_default(),
+        short: get_str(o, b"shortForecast")
+            .map(Text::from_json)
+            .unwrap_or_default(),
     })
 }
 
@@ -333,7 +378,9 @@ impl<const N: usize> Forecast<N> {
     /// Periods that cannot be read are skipped; `Missing` if none can.
     pub fn parse_into(&mut self, body: &[u8]) -> Result<(), Error> {
         let p = props(body)?;
-        let Some(Val::Arr(list)) = get(p, b"periods") else { return Err(Error::Missing) };
+        let Some(Val::Arr(list)) = get(p, b"periods") else {
+            return Err(Error::Missing);
+        };
         // First pass: is the list whole, and does it hold a usable period?
         let mut it = Elems::new(list);
         let mut usable = 0usize;
@@ -348,11 +395,16 @@ impl<const N: usize> Forecast<N> {
         if usable == 0 {
             return Err(Error::Missing);
         }
-        self.updated = get_str(p, b"updated").or_else(|| get_str(p, b"generatedAt")).and_then(parse_iso).unwrap_or(0);
+        self.updated = get_str(p, b"updated")
+            .or_else(|| get_str(p, b"generatedAt"))
+            .and_then(parse_iso)
+            .unwrap_or(0);
         let mut n = 0usize;
         for o in Elems::new(list).filter_map(|v| if let Val::Obj(o) = v { Some(o) } else { None }) {
             let Some(per) = parse_period(o) else { continue };
-            let Some(slot) = self.periods.get_mut(n) else { break };
+            let Some(slot) = self.periods.get_mut(n) else {
+                break;
+            };
             *slot = per;
             n += 1;
         }
@@ -391,7 +443,9 @@ pub fn parse_stations(body: &[u8]) -> Result<Text<8>, Error> {
         return Err(Error::NotJson);
     }
     match found {
-        Some(id) if !id.is_empty() && id.len() <= 8 && id.iter().all(u8::is_ascii_alphanumeric) => Ok(Text::from_plain(id)),
+        Some(id) if !id.is_empty() && id.len() <= 8 && id.iter().all(u8::is_ascii_alphanumeric) => {
+            Ok(Text::from_plain(id))
+        }
         _ => match status {
             Some(s) => Err(Error::Problem(u16::try_from(s).unwrap_or(0))),
             None => Err(Error::Missing),
@@ -428,7 +482,9 @@ fn qv_pressure(o: &[u8]) -> Option<u16> {
         b"hPa" => v.scaled(1)?,
         _ => return None,
     };
-    u16::try_from(hpa10).ok().filter(|p| (5000..=12000).contains(p))
+    u16::try_from(hpa10)
+        .ok()
+        .filter(|p| (5000..=12000).contains(p))
 }
 
 fn qv_metres(o: &[u8]) -> Option<u32> {
@@ -444,21 +500,39 @@ fn qv_metres(o: &[u8]) -> Option<u32> {
 /// Read an observation answer. `Missing` if it has no time.
 pub fn parse_obs(body: &[u8]) -> Result<Obs, Error> {
     let p = props(body)?;
-    let time = get_str(p, b"timestamp").and_then(parse_iso).ok_or(Error::Missing)?;
+    let time = get_str(p, b"timestamp")
+        .and_then(parse_iso)
+        .ok_or(Error::Missing)?;
     let o = |k: &[u8]| get_obj(p, k);
-    let station = get_str(p, b"stationId").or_else(|| get_str(p, b"station").map(last_segment)).filter(|s| s.len() <= 8 && s.iter().all(u8::is_ascii_alphanumeric));
+    let station = get_str(p, b"stationId")
+        .or_else(|| get_str(p, b"station").map(last_segment))
+        .filter(|s| s.len() <= 8 && s.iter().all(u8::is_ascii_alphanumeric));
     Ok(Obs {
         time,
         station: station.map(Text::from_plain).unwrap_or_default(),
-        text: get_str(p, b"textDescription").map(Text::from_json).unwrap_or_default(),
+        text: get_str(p, b"textDescription")
+            .map(Text::from_json)
+            .unwrap_or_default(),
         temp_c10: o(b"temperature").and_then(qv_temp),
         dew_c10: o(b"dewpoint").and_then(qv_temp),
-        feels_c10: o(b"windChill").and_then(qv_temp).or_else(|| o(b"heatIndex").and_then(qv_temp)),
-        wind_dir: o(b"windDirection").and_then(qv).and_then(|(_, v)| v.scaled(0)).and_then(|d| u16::try_from(d).ok()).filter(|d| *d <= 360),
+        feels_c10: o(b"windChill")
+            .and_then(qv_temp)
+            .or_else(|| o(b"heatIndex").and_then(qv_temp)),
+        wind_dir: o(b"windDirection")
+            .and_then(qv)
+            .and_then(|(_, v)| v.scaled(0))
+            .and_then(|d| u16::try_from(d).ok())
+            .filter(|d| *d <= 360),
         wind_kmh10: o(b"windSpeed").and_then(qv_speed),
         gust_kmh10: o(b"windGust").and_then(qv_speed),
-        press_hpa10: o(b"barometricPressure").and_then(qv_pressure).or_else(|| o(b"seaLevelPressure").and_then(qv_pressure)),
-        rh: o(b"relativeHumidity").and_then(qv).and_then(|(_, v)| v.scaled(0)).and_then(|v| u8::try_from(v).ok()).filter(|v| *v <= 100),
+        press_hpa10: o(b"barometricPressure")
+            .and_then(qv_pressure)
+            .or_else(|| o(b"seaLevelPressure").and_then(qv_pressure)),
+        rh: o(b"relativeHumidity")
+            .and_then(qv)
+            .and_then(|(_, v)| v.scaled(0))
+            .and_then(|v| u8::try_from(v).ok())
+            .filter(|v| *v <= 100),
         vis_m: o(b"visibility").and_then(qv_metres),
     })
 }
@@ -509,7 +583,12 @@ mod tests {
     fn urls_off_the_api_host_are_dropped() {
         let ok: Text<96> = api_url(Some(b"https://api.weather.gov/gridpoints/BOX/1,2/forecast"));
         assert!(!ok.is_empty());
-        for bad in [&b"http://api.weather.gov/x"[..], b"https://api.weather.gov.evil.example/x", b"https://evil.example/", b"https://api.weather.gov/a b"] {
+        for bad in [
+            &b"http://api.weather.gov/x"[..],
+            b"https://api.weather.gov.evil.example/x",
+            b"https://evil.example/",
+            b"https://api.weather.gov/a b",
+        ] {
             let t: Text<96> = api_url(Some(bad));
             assert!(t.is_empty(), "{:?}", core::str::from_utf8(bad));
         }

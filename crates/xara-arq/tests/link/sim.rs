@@ -74,13 +74,22 @@ impl<S: Sess> Station<S> {
     pub fn rx(&self) -> Vec<u8> {
         self.host
             .iter()
-            .filter_map(|h| if let HostEvent::Data(d) = h { Some(d.clone()) } else { None })
+            .filter_map(|h| {
+                if let HostEvent::Data(d) = h {
+                    Some(d.clone())
+                } else {
+                    None
+                }
+            })
             .flatten()
             .collect()
     }
 
     pub fn levels(&self) -> Vec<usize> {
-        self.sent.iter().filter_map(|t| t.strip_prefix('L')?.split('x').next()?.parse().ok()).collect()
+        self.sent
+            .iter()
+            .filter_map(|t| t.strip_prefix('L')?.split('x').next()?.parse().ok())
+            .collect()
     }
 
     pub fn busy_until(&self) -> Time {
@@ -135,7 +144,8 @@ impl<S: Sess> Link<S> {
     pub fn flush(&mut self) {
         for i in 0..2 {
             while let Some(o) = self.st[i].s.next() {
-                self.trace.push(format!("{} {i} {}", self.now, S::golden_line(&o)));
+                self.trace
+                    .push(format!("{} {i} {}", self.now, S::golden_line(&o)));
                 let t = self.now as f64 / SECOND as f64;
                 match S::split(o) {
                     Out::Listen(l) => self.st[i].listen = Some(l),
@@ -165,20 +175,32 @@ impl<S: Sess> Link<S> {
         self.push(done, Ev::TxDone(i));
         let what = S::what(&tx);
         let st = self.st[i].s.st();
-        self.log.push(format!("{:8.2} {i} TX {what} ({st:?})", start as f64 / SECOND as f64));
+        self.log.push(format!(
+            "{:8.2} {i} TX {what} ({st:?})",
+            start as f64 / SECOND as f64
+        ));
         self.st[i].sent.push(what);
         let p = match S::air(tx) {
-            Some(Payload::Ctrl(code, x)) if self.rng.uniform() >= self.ch.ctrl_loss => Some(Payload::Ctrl(code, x)),
+            Some(Payload::Ctrl(code, x)) if self.rng.uniform() >= self.ch.ctrl_loss => {
+                Some(Payload::Ctrl(code, x))
+            }
             Some(Payload::Data(level, frames)) if self.rng.uniform() >= self.ch.miss => {
                 let fl = self.ch.frame_loss;
-                Some(Payload::Data(level, frames.into_iter().map(|f| f.filter(|_| self.rng.uniform() >= fl)).collect()))
+                Some(Payload::Data(
+                    level,
+                    frames
+                        .into_iter()
+                        .map(|f| f.filter(|_| self.rng.uniform() >= fl))
+                        .collect(),
+                ))
             }
             _ => None,
         };
         match &p {
-            Some(Payload::Data(_, f)) if f.iter().any(Option::is_none) => self
-                .log
-                .push(format!("         {i}    {} frame(s) corrupted", f.iter().filter(|x| x.is_none()).count())),
+            Some(Payload::Data(_, f)) if f.iter().any(Option::is_none) => self.log.push(format!(
+                "         {i}    {} frame(s) corrupted",
+                f.iter().filter(|x| x.is_none()).count()
+            )),
             None => self.log.push(format!("         {i}    lost on air")),
             _ => {}
         }
@@ -188,7 +210,9 @@ impl<S: Sess> Link<S> {
     }
 
     pub fn step(&mut self, limit: Time) -> bool {
-        let dl = (0..2).filter_map(|i| self.st[i].s.deadline().map(|t| (t, i))).min();
+        let dl = (0..2)
+            .filter_map(|i| self.st[i].s.deadline().map(|t| (t, i)))
+            .min();
         let ev = self.q.keys().next().copied();
         match (ev, dl) {
             (Some((te, _)), d) if d.is_none_or(|(td, _)| te <= td) && te <= limit => {
@@ -226,7 +250,12 @@ impl<S: Sess> Link<S> {
 pub fn check<S: Sess>(l: &Link<S>, got: &[u8], want: &[u8]) {
     if got != want {
         let i = got.iter().zip(want).take_while(|(a, b)| a == b).count();
-        panic!("got {} of {} bytes, first difference at {i}\n{}", got.len(), want.len(), l.tail(150));
+        panic!(
+            "got {} of {} bytes, first difference at {i}\n{}",
+            got.len(),
+            want.len(),
+            l.tail(150)
+        );
     }
 }
 
@@ -247,7 +276,11 @@ pub fn text(words: &[&str], n: usize, seed: u64) -> Vec<u8> {
 }
 
 pub fn connected<S: Sess>(l: &Link<S>) -> bool {
-    l.st.iter().all(|s| s.host.iter().any(|h| matches!(h, HostEvent::Connected { .. })))
+    l.st.iter().all(|s| {
+        s.host
+            .iter()
+            .any(|h| matches!(h, HostEvent::Connected { .. }))
+    })
 }
 
 pub fn transcript<S: Sess>(cases: &[(String, Link<S>)]) -> String {

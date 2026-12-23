@@ -32,7 +32,9 @@ impl VbRnd {
     }
 
     pub const fn from_state(state: u32) -> Self {
-        Self { state: state & MASK }
+        Self {
+            state: state & MASK,
+        }
     }
 
     pub fn stream(seed: f64) -> Self {
@@ -103,8 +105,8 @@ impl VbRnd {
 
 #[cfg(test)]
 mod tests {
-    use crate::prelude::*;
     use super::*;
+    use crate::prelude::*;
 
     #[test]
     fn spec_examples() {
@@ -116,7 +118,12 @@ mod tests {
         assert_eq!(r.state(), 0x395886);
         let mut t = VbRnd::stream(292.0);
         let first: Vec<u32> = (0..16).map(|_| t.rand_int(128)).collect();
-        assert_eq!(first, [78, 83, 81, 38, 79, 22, 91, 52, 72, 100, 103, 82, 71, 125, 123, 26]);
+        assert_eq!(
+            first,
+            [
+                78, 83, 81, 38, 79, 22, 91, 52, 72, 100, 103, 82, 71, 125, 123, 26
+            ]
+        );
         assert_eq!(VbRnd::stream(43.0).state(), 0xC04586);
     }
 

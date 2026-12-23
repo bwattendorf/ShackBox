@@ -33,7 +33,12 @@ pub struct Policy {
 
 impl Policy {
     /// 30 s, doubling to at most 10 min, 6 tries, spots kept 1 hour.
-    pub const DEFAULT: Policy = Policy { first_retry_s: 30, max_retry_s: 600, max_tries: 6, max_age_s: 3600 };
+    pub const DEFAULT: Policy = Policy {
+        first_retry_s: 30,
+        max_retry_s: 600,
+        max_tries: 6,
+        max_age_s: 3600,
+    };
 
     /// The policy with each value kept within sane bounds (first retry
     /// 5..=3600 s, longest wait first..=3600 s, 1..=20 tries, age
@@ -173,7 +178,13 @@ impl<const N: usize> Queue<N> {
 
     /// Empty, with `policy` (clamped, see [`Policy::clamped`]).
     pub fn new(policy: Policy) -> Self {
-        Self { slots: [None; N], gen: 0, seq: 0, policy: policy.clamped(), stats: Stats::default() }
+        Self {
+            slots: [None; N],
+            gen: 0,
+            seq: 0,
+            policy: policy.clamped(),
+            stats: Stats::default(),
+        }
     }
 
     /// The policy in use.
@@ -207,7 +218,11 @@ impl<const N: usize> Queue<N> {
     }
 
     fn next_gen(&mut self) -> u32 {
-        self.gen = if self.gen >= 0x7F_FFFF { 1 } else { self.gen + 1 };
+        self.gen = if self.gen >= 0x7F_FFFF {
+            1
+        } else {
+            self.gen + 1
+        };
         self.gen
     }
 
@@ -221,7 +236,14 @@ impl<const N: usize> Queue<N> {
         };
         let gen = self.next_gen();
         self.seq = self.seq.wrapping_add(1);
-        let e = Entry { spot: *spot, gen, queued_at: now, next_at: now, tries: 0, seq: self.seq };
+        let e = Entry {
+            spot: *spot,
+            gen,
+            queued_at: now,
+            next_at: now,
+            tries: 0,
+            seq: self.seq,
+        };
         let Some(slot) = self.slots.get_mut(i) else {
             self.stats.full = self.stats.full.saturating_add(1);
             return Err(Lost::Full);
@@ -232,7 +254,10 @@ impl<const N: usize> Queue<N> {
     }
 
     fn entry(&self, h: Handle) -> Option<&Entry> {
-        self.slots.get(h.slot())?.as_ref().filter(|e| e.gen == h.gen())
+        self.slots
+            .get(h.slot())?
+            .as_ref()
+            .filter(|e| e.gen == h.gen())
     }
 
     fn take(&mut self, h: Handle) -> Option<Entry> {
@@ -285,7 +310,13 @@ impl<const N: usize> Queue<N> {
         self.slots
             .iter()
             .flatten()
-            .map(|e| if at_or_after(now, e.next_at) { now } else { e.next_at })
+            .map(|e| {
+                if at_or_after(now, e.next_at) {
+                    now
+                } else {
+                    e.next_at
+                }
+            })
             .min_by_key(|t| t.wrapping_sub(now))
     }
 
@@ -302,7 +333,12 @@ impl<const N: usize> Queue<N> {
     /// A try failed: keep it with a longer wait, or hand it back.
     pub fn failed(&mut self, h: Handle, now: u32, why: Failure) -> Outcome {
         let p = self.policy;
-        let Some(e) = self.slots.get_mut(h.slot()).and_then(Option::as_mut).filter(|e| e.gen == h.gen()) else {
+        let Some(e) = self
+            .slots
+            .get_mut(h.slot())
+            .and_then(Option::as_mut)
+            .filter(|e| e.gen == h.gen())
+        else {
             return Outcome::Unknown;
         };
         self.stats.failures = self.stats.failures.saturating_add(1);
@@ -322,7 +358,10 @@ impl<const N: usize> Queue<N> {
             return Outcome::Lost(spot, l);
         }
         let shift = u32::from(e.tries.saturating_sub(1)).min(16);
-        let wait = p.first_retry_s.saturating_mul(1 << shift).min(p.max_retry_s);
+        let wait = p
+            .first_retry_s
+            .saturating_mul(1 << shift)
+            .min(p.max_retry_s);
         e.next_at = now.wrapping_add(wait);
         Outcome::RetryAt(e.next_at)
     }

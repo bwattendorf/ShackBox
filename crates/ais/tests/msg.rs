@@ -4,7 +4,11 @@ use ais::msg::{from_armoured, nmea_checksum, to_nmea, Bits, Message};
 /// Split a sentence into (payload, fill) after checking its checksum.
 fn sentence(s: &str) -> (Vec<u8>, usize) {
     let (body, sum) = s.trim_start_matches('!').split_once('*').unwrap();
-    assert_eq!(nmea_checksum(body.as_bytes()), u8::from_str_radix(sum, 16).unwrap(), "{s}");
+    assert_eq!(
+        nmea_checksum(body.as_bytes()),
+        u8::from_str_radix(sum, 16).unwrap(),
+        "{s}"
+    );
     let f: Vec<&str> = body.split(',').collect();
     (f[5].as_bytes().to_vec(), f[6].parse().unwrap())
 }
@@ -57,8 +61,14 @@ fn published_type_5_two_sentences() {
     assert_eq!(m.callsign.as_str(), "3FOF8");
     assert_eq!(m.name.as_str(), "EVER DIADEM");
     assert_eq!(m.ship_type, 70);
-    assert_eq!((m.to_bow, m.to_stern, m.to_port, m.to_starboard), (225, 70, 1, 31));
-    assert_eq!((m.eta_month, m.eta_day, m.eta_hour, m.eta_minute), (5, 15, 14, 0));
+    assert_eq!(
+        (m.to_bow, m.to_stern, m.to_port, m.to_starboard),
+        (225, 70, 1, 31)
+    );
+    assert_eq!(
+        (m.eta_month, m.eta_day, m.eta_hour, m.eta_minute),
+        (5, 15, 14, 0)
+    );
     assert_eq!(m.draught, 122);
     assert_eq!(m.destination.as_str(), "NEW YORK");
 }

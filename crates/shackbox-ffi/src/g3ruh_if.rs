@@ -53,7 +53,9 @@ fn round(v: f32) -> i32 {
 /// `rate_hz` (24000 or more). 0, or -1 (refused).
 #[no_mangle]
 pub extern "C" fn sbx_g3ruh_init(rate_hz: c_int) -> c_int {
-    let Ok(r) = u32::try_from(rate_hz) else { return -1 };
+    let Ok(r) = u32::try_from(rate_hz) else {
+        return -1;
+    };
     match Receiver::new(r) {
         Some(rx) => {
             *st() = Some(rx);
@@ -119,9 +121,13 @@ pub unsafe extern "C" fn sbx_g3ruh_read_tnc2(out: *mut c_char, cap: c_int) -> c_
     }
     let Some(r) = st().as_mut() else { return 0 };
     let mut buf = [0u8; FRAME_MAX];
-    let Some(n) = r.read_frame(&mut buf) else { return 0 };
+    let Some(n) = r.read_frame(&mut buf) else {
+        return 0;
+    };
     let o = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
-    let Some((last, text)) = o.split_last_mut() else { return -1 };
+    let Some((last, text)) = o.split_last_mut() else {
+        return -1;
+    };
     *last = 0;
     let Some(f) = buf.get(..n).and_then(Frame::decode) else {
         if let Some(b) = text.first_mut() {
@@ -204,8 +210,12 @@ pub unsafe extern "C" fn sbx_g3ruh_tx_init(
 ) -> c_int {
     let make = || {
         let mut m = g3ruh::tx::Modulator::new(u32::try_from(rate_hz).ok()?)?;
-        m.configure(u16::try_from(pre).ok()?, u16::try_from(post).ok()?, u16::try_from(dev_hz).ok()?)
-            .ok()?;
+        m.configure(
+            u16::try_from(pre).ok()?,
+            u16::try_from(post).ok()?,
+            u16::try_from(dev_hz).ok()?,
+        )
+        .ok()?;
         Some(m)
     };
     // SAFETY: the caller's buffer, per the header.
@@ -223,9 +233,15 @@ fn g3ruh_tx<'a>(h: *mut core::ffi::c_void) -> Option<&'a mut g3ruh::tx::Modulato
 /// # Safety
 /// `frame` points to `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_g3ruh_tx_send(h: *mut core::ffi::c_void, frame: *const u8, len: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_g3ruh_tx_send(
+    h: *mut core::ffi::c_void,
+    frame: *const u8,
+    len: c_int,
+) -> c_int {
     let Some(m) = g3ruh_tx(h) else { return 0 };
-    let Ok(n) = usize::try_from(len) else { return 0 };
+    let Ok(n) = usize::try_from(len) else {
+        return 0;
+    };
     if frame.is_null() || n == 0 {
         return 0;
     }
@@ -240,7 +256,11 @@ pub unsafe extern "C" fn sbx_g3ruh_tx_send(h: *mut core::ffi::c_void, frame: *co
 /// # Safety
 /// `out` has room for `n` samples.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_g3ruh_tx_read(h: *mut core::ffi::c_void, out: *mut i16, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_g3ruh_tx_read(
+    h: *mut core::ffi::c_void,
+    out: *mut i16,
+    n: c_int,
+) -> c_int {
     let Some(m) = g3ruh_tx(h) else { return 0 };
     let Ok(n) = usize::try_from(n) else { return 0 };
     if out.is_null() || n == 0 {

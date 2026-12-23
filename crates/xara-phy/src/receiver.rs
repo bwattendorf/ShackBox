@@ -1,5 +1,5 @@
-use crate::prelude::*;
 use crate::dsp::Baseband;
+use crate::prelude::*;
 
 #[derive(Clone, Debug, Default)]
 pub struct DecodeStats {
@@ -19,7 +19,12 @@ fn mean_power(buf: &dyn Baseband, (a, b): (i64, i64)) -> f64 {
     v.iter().map(|z| z.norm_sqr()).sum::<f64>() / v.len().max(1) as f64
 }
 
-pub(crate) fn continues(buf: &dyn Baseband, after: (i64, i64), frame: (i64, i64), noise: f64) -> bool {
+pub(crate) fn continues(
+    buf: &dyn Baseband,
+    after: (i64, i64),
+    frame: (i64, i64),
+    noise: f64,
+) -> bool {
     let (after, frame) = (mean_power(buf, after), mean_power(buf, frame));
     after - noise > 0.3 * (frame - noise).max(1e-30) && frame > 4.0 * noise
 }
@@ -107,7 +112,12 @@ pub(crate) struct Assembly<F: Frame, W> {
 
 impl<F: Frame, W> Assembly<F, W> {
     pub fn new(nframes: usize) -> Self {
-        Self { nframes, cur: None, done_until: i64::MIN / 2, tx_end48: None }
+        Self {
+            nframes,
+            cur: None,
+            done_until: i64::MIN / 2,
+            tx_end48: None,
+        }
     }
 }
 
@@ -130,7 +140,13 @@ pub(crate) trait Assemble: Sized {
     fn track(&self) -> &dyn Baseband;
     fn has(&self, record: Self::Record) -> bool;
     fn span(&self, record: Self::Record) -> i64;
-    fn decode(&mut self, record: Self::Record, t: i64, index: usize, hint: Self::Hint) -> Option<Self::Frame>;
+    fn decode(
+        &mut self,
+        record: Self::Record,
+        t: i64,
+        index: usize,
+        hint: Self::Hint,
+    ) -> Option<Self::Frame>;
     fn pairs(&self, cur: &Cur<Self>, record: Self::Record) -> bool;
     fn frame1_end(&self, cur: &Cur<Self>) -> i64;
     fn lost(&self, record: Self::Record, back: i64, t: i64, span: i64) -> Option<Self::Frame>;
@@ -157,14 +173,19 @@ pub(crate) trait Assemble: Sized {
         let span = self.span(record);
         let mut ev = Vec::new();
         if let Some(cur) = &self.asm().cur {
-            if cur.record == record && (t - (cur.t + span)).abs() <= Self::PAIR_TOL && self.pairs(cur, record) {
+            if cur.record == record
+                && (t - (cur.t + span)).abs() <= Self::PAIR_TOL
+                && self.pairs(cur, record)
+            {
                 return self.frame2(record, t, hint, ev);
             }
             if t < self.frame1_end(cur) - 64 {
                 if cur.frames[0].ok() {
                     return ev;
                 }
-                let Some(r) = self.decode(record, t, 0, hint) else { return ev };
+                let Some(r) = self.decode(record, t, 0, hint) else {
+                    return ev;
+                };
                 if r.ok() || Self::EMIT_BAD {
                     ev.push(Event::Frame(r.clone()));
                 }
@@ -199,7 +220,9 @@ pub(crate) trait Assemble: Sized {
                 }
             }
         }
-        let Some(r) = self.decode(record, t, 0, hint) else { return ev };
+        let Some(r) = self.decode(record, t, 0, hint) else {
+            return ev;
+        };
         if !self.keep(&r) {
             return ev;
         }
@@ -210,7 +233,13 @@ pub(crate) trait Assemble: Sized {
         ev
     }
 
-    fn begin(&mut self, record: Self::Record, r: Self::Frame, hint: Self::Hint, ev: &mut Out<Self>) {
+    fn begin(
+        &mut self,
+        record: Self::Record,
+        r: Self::Frame,
+        hint: Self::Hint,
+        ev: &mut Out<Self>,
+    ) {
         let settled = self.settled(&r);
         self.start(record, r, hint);
         if settled {
@@ -221,10 +250,22 @@ pub(crate) trait Assemble: Sized {
     fn start(&mut self, record: Self::Record, r: Self::Frame, hint: Self::Hint) {
         let wait = self.wait(record, &r, hint);
         let a = self.asm_mut();
-        a.cur = Some(Pending { record, t: r.t(), frames: vec![r], two: a.nframes == 2, wait });
+        a.cur = Some(Pending {
+            record,
+            t: r.t(),
+            frames: vec![r],
+            two: a.nframes == 2,
+            wait,
+        });
     }
 
-    fn frame2(&mut self, record: Self::Record, t: i64, hint: Self::Hint, mut ev: Out<Self>) -> Out<Self> {
+    fn frame2(
+        &mut self,
+        record: Self::Record,
+        t: i64,
+        hint: Self::Hint,
+        mut ev: Out<Self>,
+    ) -> Out<Self> {
         match self.decode(record, t, 1, hint) {
             Some(r) => self.close(r, true, ev),
             None if Self::CLOSE_ON_MISS => {
@@ -236,7 +277,9 @@ pub(crate) trait Assemble: Sized {
     }
 
     fn close(&mut self, r: Self::Frame, emit_bad: bool, mut ev: Out<Self>) -> Out<Self> {
-        let Some(mut cur) = self.asm_mut().cur.take() else { return ev };
+        let Some(mut cur) = self.asm_mut().cur.take() else {
+            return ev;
+        };
         if r.ok() || emit_bad {
             ev.push(Event::Frame(r.clone()));
         }
@@ -260,7 +303,13 @@ pub(crate) trait Assemble: Sized {
         let expected = self.expected_frames(&cur);
         let complete = cur.frames.iter().all(|f| f.ok()) && cur.frames.len() >= expected;
         self.finished(&cur.frames);
-        vec![Event::Tx(Transmission { record: cur.record, expected, complete, t_end, frames: cur.frames })]
+        vec![Event::Tx(Transmission {
+            record: cur.record,
+            expected,
+            complete,
+            t_end,
+            frames: cur.frames,
+        })]
     }
 }
 
@@ -291,7 +340,11 @@ mod quiet_tests {
         };
         let mut t: Track<Complex32> = Track::exact(72000);
         let mut m = Muted::default();
-        for (n, fs, block) in [(1000, 3000.0, 30), (25_000, 3000.0, 30), (40_007, 6000.0, 64)] {
+        for (n, fs, block) in [
+            (1000, 3000.0, 30),
+            (25_000, 3000.0, 30),
+            (40_007, 6000.0, 64),
+        ] {
             let end = t.end();
             t.append(end, (0..n).map(|_| Complex32::new(rnd(), rnd())));
             m.mute(&t, fs, t.end() - 900, t.end() - 400);
@@ -300,7 +353,9 @@ mod quiet_tests {
             let b = m.quiet_blocks(&t, fs, block).unwrap_or_default();
             assert_eq!(a.len() >= 4, !b.is_empty());
             if !b.is_empty() {
-                assert!(a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()) && a.len() == b.len());
+                assert!(
+                    a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()) && a.len() == b.len()
+                );
             }
         }
     }

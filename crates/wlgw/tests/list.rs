@@ -73,7 +73,15 @@ fn reads_every_field_of_the_answer() {
     let names: Vec<String> = v.iter().map(call).collect();
     assert_eq!(
         names,
-        ["N0GATE-10", "N0GATE-10", "K1ABC", "N0FAR-5", "N0FAR-5", "N0OLD", "N0NOPOS"]
+        [
+            "N0GATE-10",
+            "N0GATE-10",
+            "K1ABC",
+            "N0FAR-5",
+            "N0FAR-5",
+            "N0OLD",
+            "N0NOPOS"
+        ]
     );
 
     let a = v[0];
@@ -101,7 +109,10 @@ fn reads_every_field_of_the_answer() {
     assert_eq!(c.mode_code, 54);
 
     assert_eq!((v[3].family, v[3].param), (Family::VaraFm, 1));
-    assert_eq!((v[4].family, v[4].param, v[4].flags), (Family::Pactor, 4, 0));
+    assert_eq!(
+        (v[4].family, v[4].param, v[4].flags),
+        (Family::Pactor, 4, 0)
+    );
     assert_eq!(v[4].dial_hz(), 10_143_500);
     assert_eq!(v[5].flags, FLAG_PUBLIC | FLAG_FM);
     assert_eq!(v[5].dial_hz(), 145_510_000);
@@ -136,10 +147,14 @@ fn api_errors_and_wrong_answers() {
     )
     .unwrap();
     assert_eq!(r.finish(), Err(StatusError::Api));
-    assert_eq!(r.api_error(), (&b"Unauthorized"[..], &b"Invalid access key"[..]));
+    assert_eq!(
+        r.api_error(),
+        (&b"Unauthorized"[..], &b"Invalid access key"[..])
+    );
 
     let mut r = StatusReader::new();
-    r.feed(br#"{"Something":[]}"#, &mut |_: &Channel| {}).unwrap();
+    r.feed(br#"{"Something":[]}"#, &mut |_: &Channel| {})
+        .unwrap();
     assert_eq!(r.finish(), Err(StatusError::NoList));
 
     // cut short: the channels of complete gateways were handed out, but
@@ -147,7 +162,8 @@ fn api_errors_and_wrong_answers() {
     let text = ANSWER.as_bytes();
     let mut r = StatusReader::new();
     let mut n = 0;
-    r.feed(&text[..text.len() / 2], &mut |_: &Channel| n += 1).unwrap();
+    r.feed(&text[..text.len() / 2], &mut |_: &Channel| n += 1)
+        .unwrap();
     assert!(r.finish().is_err());
 
     let mut r = StatusReader::new();
@@ -156,12 +172,17 @@ fn api_errors_and_wrong_answers() {
 
 #[test]
 fn too_many_channels_on_one_gateway_are_counted() {
-    let mut t = String::from(r#"{"Gateways":[{"Callsign":"N0BIG","Latitude":40,"Longitude":-70,"GatewayChannels":["#);
+    let mut t = String::from(
+        r#"{"Gateways":[{"Callsign":"N0BIG","Latitude":40,"Longitude":-70,"GatewayChannels":["#,
+    );
     for i in 0..60 {
         if i > 0 {
             t.push(',');
         }
-        t.push_str(&format!(r#"{{"SupportedModes":"Packet 1200","Frequency":{}}}"#, 144_900_000 + i * 10_000));
+        t.push_str(&format!(
+            r#"{{"SupportedModes":"Packet 1200","Frequency":{}}}"#,
+            144_900_000 + i * 10_000
+        ));
     }
     t.push_str("]}]}");
     let (v, r) = read_answer(t.as_bytes(), 100);
@@ -210,9 +231,21 @@ fn nearest_first_from_the_card_file() {
             f64::from(x.ch.lat_e7) / 1e7,
             f64::from(x.ch.lon_e7) / 1e7,
         );
-        assert!((f64::from(x.dist_m) - d * 1000.0).abs() < 2.0, "{} {} {}", call(&x.ch), x.dist_m, d);
+        assert!(
+            (f64::from(x.dist_m) - d * 1000.0).abs() < 2.0,
+            "{} {} {}",
+            call(&x.ch),
+            x.dist_m,
+            d
+        );
         let db = (f64::from(x.bearing) - b).abs();
-        assert!(db.min(360.0 - db) <= 0.51, "{} {} {}", call(&x.ch), x.bearing, b);
+        assert!(
+            db.min(360.0 - db) <= 0.51,
+            "{} {} {}",
+            call(&x.ch),
+            x.bearing,
+            b
+        );
         assert!(x.dist_m >= last);
         last = x.dist_m;
     }
@@ -226,27 +259,67 @@ fn filters() {
     let (v, _) = read_answer(ANSWER.as_bytes(), 300);
     let f = to_file(&v);
     let at = Filter::at(RADIO.0, RADIO.1);
-    let calls = |q: &Nearest<16>| q.found().map(|x| (call(&x.ch), x.ch.freq_hz)).collect::<Vec<_>>();
+    let calls = |q: &Nearest<16>| {
+        q.found()
+            .map(|x| (call(&x.ch), x.ch.freq_hz))
+            .collect::<Vec<_>>()
+    };
 
     // 2 m only
-    let q = search::<16>(&f, Filter { bands: 1 << 11, ..at });
+    let q = search::<16>(
+        &f,
+        Filter {
+            bands: 1 << 11,
+            ..at
+        },
+    );
     assert_eq!(
         calls(&q),
-        [("N0GATE-10".into(), 145_050_000), ("N0OLD".into(), 145_510_000), ("N0FAR-5".into(), 145_220_000)]
+        [
+            ("N0GATE-10".into(), 145_050_000),
+            ("N0OLD".into(), 145_510_000),
+            ("N0FAR-5".into(), 145_220_000)
+        ]
     );
     // HF ARDOP and VARA
-    let q = search::<16>(&f, Filter { families: Family::Ardop.bit() | Family::VaraHf.bit(), ..at });
-    assert_eq!(calls(&q), [("N0GATE-10".into(), 7_101_500), ("N0OLD".into(), 145_510_000), ("K1ABC".into(), 14_108_500)]);
+    let q = search::<16>(
+        &f,
+        Filter {
+            families: Family::Ardop.bit() | Family::VaraHf.bit(),
+            ..at
+        },
+    );
+    assert_eq!(
+        calls(&q),
+        [
+            ("N0GATE-10".into(), 7_101_500),
+            ("N0OLD".into(), 145_510_000),
+            ("K1ABC".into(), 14_108_500)
+        ]
+    );
     // within 100 km
     let q = search::<16>(&f, Filter { max_km: 100, ..at });
     assert_eq!(q.count(), 3);
     assert!(q.found().all(|x| x.dist_m <= 100_000));
     // heard in the last day (N0OLD last reported 11 days earlier)
-    let q = search::<16>(&f, Filter { now: NOW, max_age_s: 86_400, ..at });
+    let q = search::<16>(
+        &f,
+        Filter {
+            now: NOW,
+            max_age_s: 86_400,
+            ..at
+        },
+    );
     assert!(q.found().all(|x| call(&x.ch) != "N0OLD"));
     assert_eq!(q.count(), 5);
     // public only drops the EMCOMM Pactor channel
-    let q = search::<16>(&f, Filter { public_only: true, ..at });
+    let q = search::<16>(
+        &f,
+        Filter {
+            public_only: true,
+            ..at
+        },
+    );
     assert!(q.found().all(|x| x.ch.family != Family::Pactor));
     assert_eq!(q.count(), 5);
     // only the two nearest kept
@@ -259,10 +332,19 @@ fn filters() {
 fn a_big_made_up_list_matches_a_full_sort() {
     let mut seed = 99u64;
     let mut rnd = |m: u64| {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (seed >> 33) % m
     };
-    let modes = ["Packet 1200", "ARDOP 2000", "VARA", "VARA FM", "Pactor 3", "Robust Packet"];
+    let modes = [
+        "Packet 1200",
+        "ARDOP 2000",
+        "VARA",
+        "VARA FM",
+        "Pactor 3",
+        "Robust Packet",
+    ];
     let mut t = String::from(r#"{"Gateways":["#);
     for g in 0..2000 {
         if g > 0 {
@@ -270,15 +352,25 @@ fn a_big_made_up_list_matches_a_full_sort() {
         }
         let lat = rnd(160_000) as f64 / 1000.0 - 80.0;
         let lon = rnd(360_000) as f64 / 1000.0 - 180.0;
-        t.push_str(&format!(r#"{{"Callsign":"N{}X{}","Latitude":{lat},"Longitude":{lon},"GatewayChannels":["#, g % 10, g));
+        t.push_str(&format!(
+            r#"{{"Callsign":"N{}X{}","Latitude":{lat},"Longitude":{lon},"GatewayChannels":["#,
+            g % 10,
+            g
+        ));
         let n = 1 + rnd(3);
         for c in 0..n {
             if c > 0 {
                 t.push(',');
             }
             let m = modes[rnd(modes.len() as u64) as usize];
-            let fq = if m.starts_with("Packet") || m == "VARA FM" { 144_000_000 + rnd(4000) * 1000 } else { 7_000_000 + rnd(300) * 1000 };
-            t.push_str(&format!(r#"{{"SupportedModes":"{m}","Frequency":{fq},"ServiceCode":"PUBLIC"}}"#));
+            let fq = if m.starts_with("Packet") || m == "VARA FM" {
+                144_000_000 + rnd(4000) * 1000
+            } else {
+                7_000_000 + rnd(300) * 1000
+            };
+            t.push_str(&format!(
+                r#"{{"SupportedModes":"{m}","Frequency":{fq},"ServiceCode":"PUBLIC"}}"#
+            ));
         }
         t.push_str("]}");
     }
@@ -288,14 +380,22 @@ fn a_big_made_up_list_matches_a_full_sort() {
     assert!(v.len() > 3000);
     let f = to_file(&v);
     assert_eq!(f.len(), file::HEADER_LEN + v.len() * file::RECORD_LEN);
-    let filt = Filter { families: Family::Ardop.bit() | Family::VaraHf.bit(), ..Filter::at(RADIO.0, RADIO.1) };
+    let filt = Filter {
+        families: Family::Ardop.bit() | Family::VaraHf.bit(),
+        ..Filter::at(RADIO.0, RADIO.1)
+    };
     let q = search::<20>(&f, filt);
     // the same twenty by a full sort with the reference formula
     let mut all: Vec<(f64, &Channel)> = v
         .iter()
         .filter(|c| matches!(c.family, Family::Ardop | Family::VaraHf))
         .map(|c| {
-            let (d, _) = reference(41.5, -71.5, f64::from(c.lat_e7) / 1e7, f64::from(c.lon_e7) / 1e7);
+            let (d, _) = reference(
+                41.5,
+                -71.5,
+                f64::from(c.lat_e7) / 1e7,
+                f64::from(c.lon_e7) / 1e7,
+            );
             (d, c)
         })
         .collect();
@@ -313,7 +413,13 @@ fn catalog_request_is_a_valid_message() {
     let mut out = [0u8; 1024];
     let head = Head {
         mid: b"CATREQ000001",
-        date: Date { year: 2026, month: 12, day: 18, hour: 12, minute: 0 },
+        date: Date {
+            year: 2026,
+            month: 12,
+            day: 18,
+            hour: 12,
+            minute: 0,
+        },
         from: b"N0CALL",
         subject: wlgw::catalog::SUBJECT,
         mbo: b"N0CALL",

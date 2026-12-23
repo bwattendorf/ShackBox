@@ -47,10 +47,7 @@ fn on_passes_only_our_own_call() {
         assert_eq!(got.reason(), "not addressed to our call");
         assert!(!got.passed());
     }
-    assert_eq!(
-        d.check_ur(&CQCQCQ),
-        DsqlDecision::Held(DsqlHeld::NotForUs)
-    );
+    assert_eq!(d.check_ur(&CQCQCQ), DsqlDecision::Held(DsqlHeld::NotForUs));
 }
 
 #[test]
@@ -85,10 +82,7 @@ fn cq_opens_only_when_allowed() {
     d.set_on(true);
     // Default: CQ held.
     assert!(!d.opens_on_cq());
-    assert_eq!(
-        d.check_ur(&CQCQCQ),
-        DsqlDecision::Held(DsqlHeld::NotForUs)
-    );
+    assert_eq!(d.check_ur(&CQCQCQ), DsqlDecision::Held(DsqlHeld::NotForUs));
     // Allowed: CQ opens, our own call still opens, a stranger still held.
     d.set_open_on_cq(true);
     assert!(d.opens_on_cq());

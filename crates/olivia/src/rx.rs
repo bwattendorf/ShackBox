@@ -71,7 +71,8 @@ pub const SQUELCH_MIN_TENTHS: u16 = 30;
 /// True for a sync threshold and squelch the receiver takes (see
 /// [`Receiver::set_thresholds`]).
 pub fn thresholds_ok(sync_tenths: u16, squelch_tenths: u16) -> bool {
-    SYNC_TENTHS.contains(&sync_tenths) && (SQUELCH_MIN_TENTHS..=sync_tenths).contains(&squelch_tenths)
+    SYNC_TENTHS.contains(&sync_tenths)
+        && (SQUELCH_MIN_TENTHS..=sync_tenths).contains(&squelch_tenths)
 }
 
 /// A block score `tenths` / 10 standard deviations of a block's mean over
@@ -203,7 +204,12 @@ impl Receiver {
             out: [0; OUT],
             out_head: 0,
             out_len: 0,
-            stats: Stats { blocks: 0, chars: 0, misses: 0, lost: 0 },
+            stats: Stats {
+                blocks: 0,
+                chars: 0,
+                misses: 0,
+                lost: 0,
+            },
             sync_tenths: DEFAULT_SYNC_TENTHS,
             squelch_tenths: DEFAULT_SQUELCH_TENTHS,
         }
@@ -282,7 +288,11 @@ impl Receiver {
         let mut sum = 0.0;
         for (k, h) in self.taps.iter_mut().enumerate() {
             let x = k as f32 - mid;
-            let s = if x == 0.0 { 2.0 * fc } else { libm::sinf(2.0 * PI * fc * x) / (PI * x) };
+            let s = if x == 0.0 {
+                2.0 * fc
+            } else {
+                libm::sinf(2.0 * PI * fc * x) / (PI * x)
+            };
             let a = 2.0 * PI * k as f32 / (TAPS - 1) as f32;
             let w = 0.42 - 0.5 * libm::cosf(a) + 0.08 * libm::cosf(2.0 * a);
             *h = s * w;
@@ -435,7 +445,12 @@ impl Receiver {
     fn try_block(&self, o: usize) -> Cand {
         let bits = self.mode.bits();
         let t = self.t;
-        let mut c = Cand { t, o, score: 0.0, chars: [0; MAX_BITS] };
+        let mut c = Cand {
+            t,
+            o,
+            score: 0.0,
+            chars: [0; MAX_BITS],
+        };
         let mut sum = 0.0;
         for i in 0..bits {
             let d = decode_char(i, bits, |n, b| {
@@ -462,7 +477,9 @@ impl Receiver {
                     }
                 }
                 if let Some(c) = best {
-                    if c.score >= threshold(self.mode.bits(), self.sync_tenths) && self.pend.is_none_or(|p| c.score > p.score) {
+                    if c.score >= threshold(self.mode.bits(), self.sync_tenths)
+                        && self.pend.is_none_or(|p| c.score > p.score)
+                    {
                         self.pend = Some(c);
                     }
                 }
@@ -470,7 +487,11 @@ impl Receiver {
                     if t >= p.t + QBLOCK / 2 {
                         self.emit(&p);
                         self.pend = None;
-                        self.lock = Lock::Track { expect: p.t + QBLOCK, o: p.o, misses: 0 };
+                        self.lock = Lock::Track {
+                            expect: p.t + QBLOCK,
+                            o: p.o,
+                            misses: 0,
+                        };
                     }
                 }
             }
@@ -491,14 +512,22 @@ impl Receiver {
                     match got {
                         Some(c) if c.score >= threshold(self.mode.bits(), self.squelch_tenths) => {
                             self.emit(&c);
-                            self.lock = Lock::Track { expect: c.t + QBLOCK, o: c.o, misses: 0 };
+                            self.lock = Lock::Track {
+                                expect: c.t + QBLOCK,
+                                o: c.o,
+                                misses: 0,
+                            };
                         }
                         _ => {
                             self.stats.misses += 1;
                             self.lock = if misses + 1 >= 2 {
                                 Lock::Search
                             } else {
-                                Lock::Track { expect: expect + QBLOCK, o, misses: misses + 1 }
+                                Lock::Track {
+                                    expect: expect + QBLOCK,
+                                    o,
+                                    misses: misses + 1,
+                                }
                             };
                         }
                     }
@@ -596,7 +625,8 @@ mod tests {
                 }
             }
             let m = confs.iter().sum::<f32>() / confs.len() as f32;
-            let sd = (confs.iter().map(|c| (c - m) * (c - m)).sum::<f32>() / confs.len() as f32).sqrt();
+            let sd =
+                (confs.iter().map(|c| (c - m) * (c - m)).sum::<f32>() / confs.len() as f32).sqrt();
             assert!((m - NOISE_MEAN).abs() < 0.005, "{tones}: mean {m}");
             assert!((sd - NOISE_SD).abs() < 0.002, "{tones}: sd {sd}");
         }
@@ -610,14 +640,21 @@ mod tests {
     fn made_in_place_over_junk_is_the_same_as_new() {
         let mut slot: Box<MaybeUninit<Receiver>> = Box::new(MaybeUninit::uninit());
         // SAFETY: the slot is its own memory; bytes, not a Receiver yet.
-        unsafe { slot.as_mut_ptr().cast::<u8>().write_bytes(0xA5, core::mem::size_of::<Receiver>()) };
+        unsafe {
+            slot.as_mut_ptr()
+                .cast::<u8>()
+                .write_bytes(0xA5, core::mem::size_of::<Receiver>())
+        };
         let a = Receiver::init_in(&mut slot);
         let mut b = Box::new(Receiver::new());
         assert_eq!(a.mode(), b.mode());
         assert_eq!(a.locked(), b.locked());
         assert_eq!(a.stats(), b.stats());
         assert_eq!(a.thresholds(), b.thresholds());
-        assert_eq!(a.thresholds(), (DEFAULT_SYNC_TENTHS, DEFAULT_SQUELCH_TENTHS));
+        assert_eq!(
+            a.thresholds(),
+            (DEFAULT_SYNC_TENTHS, DEFAULT_SQUELCH_TENTHS)
+        );
 
         let mut t = crate::modulator::Modulator::new(Mode::O16_500, RATE, 1530, 8000).unwrap();
         t.send(b"CQ DE K1ABC K\n");
@@ -655,7 +692,10 @@ mod tests {
         let mut r = Box::new(Receiver::new());
         assert!(!r.configure(Mode::O8_500, 5600));
         assert!(!r.configure(Mode::O32_1000, 300));
-        assert!(!r.configure(Mode::O32_2000, 1500), "image too close for 2000 Hz at 1500");
+        assert!(
+            !r.configure(Mode::O32_2000, 1500),
+            "image too close for 2000 Hz at 1500"
+        );
         assert!(r.configure(Mode::O32_2000, 1800));
         assert!(r.configure(Mode::O8_500, 1500));
         assert_eq!(r.mode(), Some(Mode::O8_500));

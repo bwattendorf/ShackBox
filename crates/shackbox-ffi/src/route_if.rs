@@ -176,7 +176,9 @@ fn add_point(s: &mut State, lat_e7: i32, lon_e7: i32) -> bool {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_route_point_in(work: *mut c_void, lat_e7: i32, lon_e7: i32) -> c_int {
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_ROUTE_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_ROUTE_BAD_WORK;
+    };
     if s.npts >= SBX_ROUTE_MAX_PTS {
         return -2;
     }
@@ -193,9 +195,15 @@ pub unsafe extern "C" fn sbx_route_point_in(work: *mut c_void, lat_e7: i32, lon_
 /// # Safety
 /// `work` as above; `bytes` points to `n` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_route_gpx_in(work: *mut c_void, bytes: *const c_char, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_route_gpx_in(
+    work: *mut c_void,
+    bytes: *const c_char,
+    n: c_int,
+) -> c_int {
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_ROUTE_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_ROUTE_BAD_WORK;
+    };
     if bytes.is_null() || n < 0 {
         return 0;
     }
@@ -210,9 +218,15 @@ pub unsafe extern "C" fn sbx_route_gpx_in(work: *mut c_void, bytes: *const c_cha
 /// # Safety
 /// `work` as above; `bytes` points to `n` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_route_waypoints_in(work: *mut c_void, bytes: *const c_char, n: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_route_waypoints_in(
+    work: *mut c_void,
+    bytes: *const c_char,
+    n: c_int,
+) -> c_int {
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_ROUTE_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_ROUTE_BAD_WORK;
+    };
     if bytes.is_null() || n < 0 {
         return 0;
     }
@@ -225,7 +239,9 @@ pub unsafe extern "C" fn sbx_route_waypoints_in(work: *mut c_void, bytes: *const
 fn append(s: &mut State, parse: impl FnOnce(&mut [Point]) -> (usize, usize)) -> c_int {
     s.searching = false;
     let start = s.npts;
-    let Some(tail) = s.pts.get_mut(start..) else { return 0 };
+    let Some(tail) = s.pts.get_mut(start..) else {
+        return 0;
+    };
     let (n, _) = parse(tail);
     s.npts = start + n;
     n as c_int
@@ -240,7 +256,9 @@ fn append(s: &mut State, parse: impl FnOnce(&mut [Point]) -> (usize, usize)) -> 
 #[no_mangle]
 pub unsafe extern "C" fn sbx_route_begin_in(work: *mut c_void, max_m: u32) -> c_int {
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_ROUTE_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_ROUTE_BAD_WORK;
+    };
     if s.npts == 0 {
         return -1;
     }
@@ -261,20 +279,33 @@ pub unsafe extern "C" fn sbx_route_begin_in(work: *mut c_void, max_m: u32) -> c_
 #[no_mangle]
 pub unsafe extern "C" fn sbx_route_line_in(work: *mut c_void, line: *const c_char, n: c_int) {
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return };
+    let Some(s) = (unsafe { g(work) }) else {
+        return;
+    };
     if !s.searching || line.is_null() || n < 0 {
         return;
     }
     // SAFETY: n bytes at line.
     let b = unsafe { core::slice::from_raw_parts(line as *const u8, n as usize) };
     let b = b.strip_suffix(b"\r").unwrap_or(b);
-    let Ok(Some(r)) = s.reader.line(b) else { return };
-    let Some(ap) = nearest_approach(s.route(), r.lat_e7, r.lon_e7) else { return };
+    let Ok(Some(r)) = s.reader.line(b) else {
+        return;
+    };
+    let Some(ap) = nearest_approach(s.route(), r.lat_e7, r.lon_e7) else {
+        return;
+    };
     if s.max_m != 0 && ap.dist_m > s.max_m {
         return;
     }
     s.matched = s.matched.wrapping_add(1);
-    insert_hit(&mut s.hits, Hit { rpt: r, dist_m: ap.dist_m, along_m: ap.along_m });
+    insert_hit(
+        &mut s.hits,
+        Hit {
+            rpt: r,
+            dist_m: ap.dist_m,
+            along_m: ap.along_m,
+        },
+    );
 }
 
 /// How many repeaters are kept (at most `SBX_ROUTE_MAX`).
@@ -306,9 +337,16 @@ pub unsafe extern "C" fn sbx_route_len_m_in(work: *mut c_void) -> u64 {
 /// # Safety
 /// `work` as above; each out pointer is NULL or points to an int.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_route_stats_in(work: *mut c_void, lines: *mut c_int, errors: *mut c_int, matched: *mut c_int) {
+pub unsafe extern "C" fn sbx_route_stats_in(
+    work: *mut c_void,
+    lines: *mut c_int,
+    errors: *mut c_int,
+    matched: *mut c_int,
+) {
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return };
+    let Some(s) = (unsafe { g(work) }) else {
+        return;
+    };
     if !lines.is_null() {
         unsafe { *lines = s.reader.lines as c_int };
     }
@@ -333,12 +371,18 @@ fn get_hit(s: &State, i: c_int) -> Option<&Hit> {
 /// # Safety
 /// `work` as above; `out` points to a `struct sbx_route_rpt`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_route_get_in(work: *mut c_void, i: c_int, out: *mut SbxRouteRpt) -> c_int {
+pub unsafe extern "C" fn sbx_route_get_in(
+    work: *mut c_void,
+    i: c_int,
+    out: *mut SbxRouteRpt,
+) -> c_int {
     if out.is_null() {
         return -1;
     }
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_ROUTE_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_ROUTE_BAD_WORK;
+    };
     let Some(h) = get_hit(s, i) else { return -1 };
     let r = h.rpt;
     let mut o = SbxRouteRpt {
@@ -373,15 +417,28 @@ pub unsafe extern "C" fn sbx_route_get_in(work: *mut c_void, i: c_int, out: *mut
 /// # Safety
 /// `work` as above; `out` points to `cap` writable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_route_preset_line_in(work: *mut c_void, i: c_int, out: *mut c_char, cap: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_route_preset_line_in(
+    work: *mut c_void,
+    i: c_int,
+    out: *mut c_char,
+    cap: c_int,
+) -> c_int {
     if out.is_null() || cap <= 0 {
         return 0;
     }
     // SAFETY: as the caller promises.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_ROUTE_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_ROUTE_BAD_WORK;
+    };
     let Some(h) = get_hit(s, i) else { return -1 };
-    let found = repeaters::Found { rpt: h.rpt, dist_m: h.dist_m, bearing: 0 };
-    let Some(p) = presets::rpt::from_found(&found) else { return 0 };
+    let found = repeaters::Found {
+        rpt: h.rpt,
+        dist_m: h.dist_m,
+        bearing: 0,
+    };
+    let Some(p) = presets::rpt::from_found(&found) else {
+        return 0;
+    };
     // SAFETY: cap bytes at out.
     let buf = unsafe { core::slice::from_raw_parts_mut(out as *mut u8, cap as usize) };
     match p.write(buf) {

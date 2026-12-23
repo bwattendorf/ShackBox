@@ -14,7 +14,8 @@ mod common;
 #[test]
 #[ignore = "needs the Commons recording converted to 12 kHz WAV (see the file's docs)"]
 fn the_commons_sample_decodes_with_a_good_bcs() {
-    let path = std::env::var("ACARS_WAV").unwrap_or_else(|_| "/root/acars-fixture/acars_12k.wav".into());
+    let path =
+        std::env::var("ACARS_WAV").unwrap_or_else(|_| "/root/acars-fixture/acars_12k.wav".into());
     let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
     let audio = common::wav_12k_mono(&bytes);
     // Feed it as a stream, then a little silence.
@@ -28,7 +29,10 @@ fn the_commons_sample_decodes_with_a_good_bcs() {
     }
     assert_eq!(got.len(), 1, "{:?}", rx.stats());
     let m = &got[0];
-    assert!(m.bcs_ok, "the BCS (CRC-16/KERMIT over Mode..ETX with parity) must pass");
+    assert!(
+        m.bcs_ok,
+        "the BCS (CRC-16/KERMIT over Mode..ETX with parity) must pass"
+    );
     assert_eq!(m.parity_errors, 0);
     assert_eq!(m.mode, b'2');
     assert_eq!(&m.address, b"B-18722");
@@ -37,7 +41,11 @@ fn the_commons_sample_decodes_with_a_good_bcs() {
     assert_eq!(m.block_id, b'2');
     assert_eq!(m.msg_no.as_deref(), Some(&b"L05A"[..]));
     assert_eq!(m.flight.as_deref(), Some(&b"CI5118"[..]));
-    assert!(m.text.starts_with(b"L05ACI5118/"), "{}", String::from_utf8_lossy(&m.text));
+    assert!(
+        m.text.starts_with(b"L05ACI5118/"),
+        "{}",
+        String::from_utf8_lossy(&m.text)
+    );
     assert!(m.complete);
     assert_eq!(rx.stats().blocks.failed, 0);
 
@@ -45,8 +53,11 @@ fn the_commons_sample_decodes_with_a_good_bcs() {
     // down (the decoder must not depend on either).
     for skip in 1..10 {
         for flip in [false, true] {
-            let a: Vec<i16> =
-                audio[skip..].iter().map(|&v| if flip { v.saturating_neg() } else { v }).chain([0i16; 1200]).collect();
+            let a: Vec<i16> = audio[skip..]
+                .iter()
+                .map(|&v| if flip { v.saturating_neg() } else { v })
+                .chain([0i16; 1200])
+                .collect();
             let (got, st) = common::decode(&a);
             assert_eq!(got.len(), 1, "skip {skip} flip {flip}: {st:?}");
             assert!(got[0].bcs_ok && got[0].address == *b"B-18722" && got[0].label == *b"B9");

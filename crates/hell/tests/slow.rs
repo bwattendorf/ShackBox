@@ -7,7 +7,15 @@ use hell::modulator::{Modulator, RATE};
 use hell::{Speed, CELL_COLS, PIXEL_RATE, ROWS, SLOW_PIXEL_RATE};
 
 fn lit(text: &str) -> u32 {
-    text.bytes().map(|c| glyph(c).unwrap().iter().map(|r| r.count_ones()).sum::<u32>()).sum()
+    text.bytes()
+        .map(|c| {
+            glyph(c)
+                .unwrap()
+                .iter()
+                .map(|r| r.count_ones())
+                .sum::<u32>()
+        })
+        .sum()
 }
 
 fn transmit(text: &str, speed: Speed) -> Vec<i16> {
@@ -89,10 +97,17 @@ fn slow_hell_reads_back_through_the_tone_receiver() {
     }
     // Every lit pixel of H and I, less what the first column held (it can
     // be lost while the receiver opens).
-    let first = glyph(b'H').unwrap().iter().filter(|&&r| r & 0b10000 != 0).count() as u32;
+    let first = glyph(b'H')
+        .unwrap()
+        .iter()
+        .filter(|&&r| r & 0b10000 != 0)
+        .count() as u32;
     let want = lit("HI");
     assert!(cols >= 13, "{cols} columns");
-    assert!(got <= want && got >= want - first, "{got} lit pixels, font has {want}");
+    assert!(
+        got <= want && got >= want - first,
+        "{got} lit pixels, font has {want}"
+    );
 }
 
 #[test]
@@ -103,7 +118,10 @@ fn slow_hell_reads_back_through_the_fm_receiver_and_not_at_feld_speed() {
         m.send(b"HI");
         m.start();
         let mut disc = vec![-612i16; 12_000];
-        disc.extend(std::iter::from_fn(|| m.next_sample()).map(|q| (q as f32 * 4000.0 / 32768.0 * 5.0) as i16));
+        disc.extend(
+            std::iter::from_fn(|| m.next_sample())
+                .map(|q| (q as f32 * 4000.0 / 32768.0 * 5.0) as i16),
+        );
         disc.extend(vec![-612i16; 12_000]);
         let mut d = FmDecoder::with_speed(245.0, false, rx);
         let (mut cols, mut got) = (0, 0u32);
@@ -115,11 +133,18 @@ fn slow_hell_reads_back_through_the_fm_receiver_and_not_at_feld_speed() {
         }
         (cols, got)
     };
-    let first = glyph(b'H').unwrap().iter().filter(|&&r| r & 0b10000 != 0).count() as u32;
+    let first = glyph(b'H')
+        .unwrap()
+        .iter()
+        .filter(|&&r| r & 0b10000 != 0)
+        .count() as u32;
     let want = lit("HI");
     let (cols, got) = read(Speed::Slow);
     assert!((13..=16).contains(&cols), "{cols} columns");
-    assert!(got <= want && got >= want - first, "{got} lit pixels, font has {want}");
+    assert!(
+        got <= want && got >= want - first,
+        "{got} lit pixels, font has {want}"
+    );
     // A receiver left at Feld speed makes about 8.75 times as many columns:
     // the speed setting matters on both ends.
     let (feld_cols, _) = read(Speed::Feld);

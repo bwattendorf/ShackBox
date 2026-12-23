@@ -209,14 +209,20 @@ impl Reader {
 
     /// More of the file; `out` gets each record (not yet known to be
     /// good: wait for [`Reader::finish`]).
-    pub fn feed<F: FnMut(&Channel)>(&mut self, mut data: &[u8], out: &mut F) -> Result<(), FileError> {
+    pub fn feed<F: FnMut(&Channel)>(
+        &mut self,
+        mut data: &[u8],
+        out: &mut F,
+    ) -> Result<(), FileError> {
         if let Some(e) = self.err {
             return Err(e);
         }
         while !data.is_empty() {
             let Some(h) = self.header else {
                 let n = (HEADER_LEN - self.hgot).min(data.len());
-                if let (Some(d), Some(s)) = (self.hbuf.get_mut(self.hgot..self.hgot + n), data.get(..n)) {
+                if let (Some(d), Some(s)) =
+                    (self.hbuf.get_mut(self.hgot..self.hgot + n), data.get(..n))
+                {
                     d.copy_from_slice(s);
                 }
                 self.hgot += n;
@@ -237,7 +243,8 @@ impl Reader {
                 return Err(FileError::TooLong);
             }
             let n = (RECORD_LEN - self.rgot).min(data.len());
-            if let (Some(d), Some(s)) = (self.rbuf.get_mut(self.rgot..self.rgot + n), data.get(..n)) {
+            if let (Some(d), Some(s)) = (self.rbuf.get_mut(self.rgot..self.rgot + n), data.get(..n))
+            {
                 d.copy_from_slice(s);
             }
             self.rgot += n;
@@ -319,7 +326,10 @@ mod tests {
         for piece in [1, 3, 31, 32, 33, 44, 45, 1000] {
             let (v, h) = read(&f, piece);
             let h = h.unwrap();
-            assert_eq!((h.count, h.fetched, h.source), (25, 1_797_000_000, SOURCE_API));
+            assert_eq!(
+                (h.count, h.fetched, h.source),
+                (25, 1_797_000_000, SOURCE_API)
+            );
             assert_eq!(v.len(), 25);
             for (i, c) in v.iter().enumerate() {
                 assert_eq!(*c, sample(i as u32));
@@ -341,7 +351,10 @@ mod tests {
         assert_eq!(&rec[20..24], &145_050_000u32.to_le_bytes());
         assert_eq!(&rec[36..42], b"QF56od");
         assert_eq!(&rec[42..44], &[0, 0]);
-        assert_eq!(u32::from_le_bytes(f[24..28].try_into().unwrap()), crc32(0, rec));
+        assert_eq!(
+            u32::from_le_bytes(f[24..28].try_into().unwrap()),
+            crc32(0, rec)
+        );
     }
 
     #[test]

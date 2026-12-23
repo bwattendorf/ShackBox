@@ -1,11 +1,11 @@
-use crate::fx::F64Ext;
-use crate::prelude::*;
-use crate::dsp::Baseband;
 use super::FS3;
 use super::snr::SNR_REF_DB;
+use crate::dsp::Baseband;
 use crate::dsp::{Hold, Track, Window};
+use crate::fx::F64Ext;
 use crate::hf::ctrl::{COMB, Codeword, Fmt, family, family_comb};
 use crate::hf::level::Bandwidth;
+use crate::prelude::*;
 
 pub const HOP: i64 = 16;
 pub const NS: usize = 128;
@@ -105,7 +105,11 @@ pub(crate) struct Stft {
 
 impl Stft {
     pub fn new(keep: usize) -> Self {
-        Self { win: Window::new(NFFT), spec: Track::new(keep), stft_next: 0 }
+        Self {
+            win: Window::new(NFFT),
+            spec: Track::new(keep),
+            stft_next: 0,
+        }
     }
 
     pub fn start_at(&mut self, start: i64) {
@@ -118,7 +122,9 @@ impl Stft {
         if j_hi < self.stft_next {
             return;
         }
-        let rows: Vec<Spectra> = (self.stft_next..=j_hi).map(|j| spectra(&mut self.win, buf, j)).collect();
+        let rows: Vec<Spectra> = (self.stft_next..=j_hi)
+            .map(|j| spectra(&mut self.win, buf, j))
+            .collect();
         self.spec.append(self.stft_next, rows);
         self.stft_next = j_hi + 1;
     }
@@ -126,7 +132,9 @@ impl Stft {
 
 fn spectra(win: &mut Window, buf: &dyn Baseband, j: i64) -> Spectra {
     let seg = win.at(buf, j * HOP, NS);
-    Spectra { power: core::array::from_fn(|k| seg[k].norm_sqr() as f32) }
+    Spectra {
+        power: core::array::from_fn(|k| seg[k].norm_sqr() as f32),
+    }
 }
 
 /// Rows XARA's detector kept: `ROWS * 40` (up to twice that).
@@ -166,7 +174,13 @@ struct Rows {
 
 impl Rows {
     fn new() -> Self {
-        Self { win: Window::new(NFFT), held: Track::exact(READ_ROWS), base: 0, end: 0, stft_next: 0 }
+        Self {
+            win: Window::new(NFFT),
+            held: Track::exact(READ_ROWS),
+            base: 0,
+            end: 0,
+            stft_next: 0,
+        }
     }
 
     fn at(&self, i: i64) -> &Spectra {
@@ -244,29 +258,50 @@ impl CtrlDetector {
                             v
                         })
                         .collect();
-                    if seen.iter().any(|(c, seen_tones)| *c == e.code && *seen_tones == tones) {
+                    if seen
+                        .iter()
+                        .any(|(c, seen_tones)| *c == e.code && *seen_tones == tones)
+                    {
                         continue;
                     }
                     seen.push((e.code, tones.clone()));
                     let comb0 = family_comb(family(e.code, self.bw)).1 as usize;
                     let blocks: Vec<Vec<usize>> = tones
                         .iter()
-                        .map(|s| s.iter().map(|&k| comb0 + COMB_TONES * ((k - comb0) / COMB_TONES)).collect())
+                        .map(|s| {
+                            s.iter()
+                                .map(|&k| comb0 + COMB_TONES * ((k - comb0) / COMB_TONES))
+                                .collect()
+                        })
                         .collect();
                     let cells = (0..tones.len())
                         .flat_map(|k| (0..tones[k].len()).map(move |i| (k, i)))
                         .map(|(k, i)| (k, 2 * tones[k][i] as i64, 2 * blocks[k][i] as i64))
                         .collect();
-                    list.push(Entry { code: e.code, tag: e.tag, tones, blocks, cells });
+                    list.push(Entry {
+                        code: e.code,
+                        tag: e.tag,
+                        tones,
+                        blocks,
+                        cells,
+                    });
                 }
-                Table { symbols: fm.nsym as usize - 1, tones: fm.ntones, min_hits: fm.min_hits as usize, entries: list }
+                Table {
+                    symbols: fm.nsym as usize - 1,
+                    tones: fm.ntones,
+                    min_hits: fm.min_hits as usize,
+                    entries: list,
+                }
             })
             .collect();
         for (f, tb) in old.iter().enumerate() {
             let new = &self.tabs[f].entries;
             self.holds[f].retain(|x| {
                 let e = &tb.entries[x.entry];
-                match new.iter().position(|n| n.code == e.code && n.tones == e.tones) {
+                match new
+                    .iter()
+                    .position(|n| n.code == e.code && n.tones == e.tones)
+                {
                     Some(i) => {
                         x.entry = i;
                         true
@@ -327,8 +362,9 @@ impl CtrlDetector {
         let max_offset = if linked { 3 } else { 10 };
         let f = fmt.index();
         let tb = &self.tabs[f];
-        let rows: Vec<&Spectra> =
-            (0..tb.symbols).map(|k| self.rows.at(j - ROWS * (tb.symbols - 1 - k) as i64)).collect();
+        let rows: Vec<&Spectra> = (0..tb.symbols)
+            .map(|k| self.rows.at(j - ROWS * (tb.symbols - 1 - k) as i64))
+            .collect();
         let mut best: Option<(f64, Held)> = None;
         for offset in -max_offset..=max_offset {
             for (index, e) in tb.entries.iter().enumerate() {
@@ -337,7 +373,14 @@ impl CtrlDetector {
                 }
                 let (sc, hits, _) = score(&self.rows, tb, j, offset, e);
                 if hits >= tb.min_hits && sc >= MIN_SCORE && best.is_none_or(|b| sc > b.0) {
-                    best = Some((sc, Held { offset, entry: index, hits }));
+                    best = Some((
+                        sc,
+                        Held {
+                            offset,
+                            entry: index,
+                            hits,
+                        },
+                    ));
                 }
             }
         }
@@ -373,9 +416,15 @@ impl RowsAt for Track<Spectra> {
 
 fn detection(rows: &impl RowsAt, tb: &Table, f: Fmt, (j, _, x): (i64, f64, Held)) -> CtrlDetection {
     let (offset, e) = (x.offset, &tb.entries[x.entry]);
-    let y: Vec<f64> = (offset - 1..=offset + 1).map(|trial| score(rows, tb, j, trial, e).2).collect();
+    let y: Vec<f64> = (offset - 1..=offset + 1)
+        .map(|trial| score(rows, tb, j, trial, e).2)
+        .collect();
     let den = y[0] - 2.0 * y[1] + y[2];
-    let dlt = if den < 0.0 { 0.5 * (y[0] - y[2]) / den } else { 0.0 };
+    let dlt = if den < 0.0 {
+        0.5 * (y[0] - y[2]) / den
+    } else {
+        0.0
+    };
     let df = (offset as f64 + dlt.clamp(-0.5, 0.5)) * HB_HZ;
     let mut ratio = 0.0;
     for k in 0..tb.symbols {
@@ -387,8 +436,10 @@ fn detection(rows: &impl RowsAt, tb: &Table, f: Fmt, (j, _, x): (i64, f64, Held)
         }
     }
     ratio /= (tb.symbols * tb.tones) as f64;
-    let snr =
-        10.0 * ratio.max(1e-12).flog10() + 10.0 * (tb.tones as f64).flog10() + 10.0 * 0.5f64.flog10() - REF_2500_DB;
+    let snr = 10.0 * ratio.max(1e-12).flog10()
+        + 10.0 * (tb.tones as f64).flog10()
+        + 10.0 * 0.5f64.flog10()
+        - REF_2500_DB;
     CtrlDetection {
         code: e.code,
         fmt: f,
@@ -469,17 +520,29 @@ mod tests {
         for n in 0..300 {
             let mut v = || {
                 let r = rnd();
-                if n % 3 == 0 && r % 7 == 0 { odd[r as usize % odd.len()] } else { (r % 64) as f32 / 16.0 }
+                if n % 3 == 0 && r % 7 == 0 {
+                    odd[r as usize % odd.len()]
+                } else {
+                    (r % 64) as f32 / 16.0
+                }
             };
-            let row = Spectra { power: core::array::from_fn(|_| v()) };
+            let row = Spectra {
+                power: core::array::from_fn(|_| v()),
+            };
             for h in 0..NBLK {
                 // XARA's: summed once as the row was made, then kept.
                 let (sum, max) = (0..COMB_TONES)
                     .map(|i| row.power[h + 2 * i])
-                    .fold((0.0f32, f32::NEG_INFINITY), |(su, mx), v| (su + v, mx.max(v)));
+                    .fold((0.0f32, f32::NEG_INFINITY), |(su, mx), v| {
+                        (su + v, mx.max(v))
+                    });
                 assert_eq!(sum.to_bits(), row.comb_sum(h).to_bits(), "{h}");
                 for x in row.power.iter().copied().chain(odd).chain([max, sum, v()]) {
-                    assert_eq!(x >= max && x > 1e-9, x > 1e-9 && row.at_comb_max(h, x), "{h} {x} {max}");
+                    assert_eq!(
+                        x >= max && x > 1e-9,
+                        x > 1e-9 && row.at_comb_max(h, x),
+                        "{h} {x} {max}"
+                    );
                     tried += 1;
                 }
             }
@@ -526,8 +589,9 @@ mod tests {
                     continue;
                 }
                 for j in lo..=hi {
-                    let rows: Vec<&Spectra> =
-                        (0..tb.symbols).map(|k| self.stft.spec.at(j - ROWS * (tb.symbols - 1 - k) as i64)).collect();
+                    let rows: Vec<&Spectra> = (0..tb.symbols)
+                        .map(|k| self.stft.spec.at(j - ROWS * (tb.symbols - 1 - k) as i64))
+                        .collect();
                     let mut best: Option<(f64, Held)> = None;
                     for offset in -max_offset..=max_offset {
                         for (index, e) in tb.entries.iter().enumerate() {
@@ -535,8 +599,18 @@ mod tests {
                                 continue;
                             }
                             let (sc, hits, _) = score(&self.stft.spec, tb, j, offset, e);
-                            if hits >= tb.min_hits && sc >= MIN_SCORE && best.is_none_or(|b| sc > b.0) {
-                                best = Some((sc, Held { offset, entry: index, hits }));
+                            if hits >= tb.min_hits
+                                && sc >= MIN_SCORE
+                                && best.is_none_or(|b| sc > b.0)
+                            {
+                                best = Some((
+                                    sc,
+                                    Held {
+                                        offset,
+                                        entry: index,
+                                        hits,
+                                    },
+                                ));
                             }
                         }
                     }
@@ -546,7 +620,10 @@ mod tests {
                 }
                 self.search_next[f] = Some(hi + 1);
             }
-            found.into_iter().map(|(f, e)| detection(&self.stft.spec, &tabs[f.index()], f, e)).collect()
+            found
+                .into_iter()
+                .map(|(f, e)| detection(&self.stft.spec, &tabs[f.index()], f, e))
+                .collect()
         }
     }
 
@@ -560,11 +637,23 @@ mod tests {
         let grids = leadin_grids();
         let mut total = 0;
         for bw in Bandwidth::ALL {
-            let mut cb = Codebook::new(call_hash(b"N1CALL"), [call_hash(b"N2CALL"), 0, 0, 0, 0], Role::Caller, bw);
+            let mut cb = Codebook::new(
+                call_hash(b"N1CALL"),
+                [call_hash(b"N2CALL"), 0, 0, 0, 0],
+                Role::Caller,
+                bw,
+            );
             cb.set_connect_codes(call_hash(b"N2CALL"), Role::Caller);
             let entries = rx_entries(&cb, 0);
             let mut x = vec![0.0; 30000];
-            let frames = [(Fmt::F0, 1), (Fmt::F1, 7), (Fmt::F2, 49), (Fmt::F0, 12), (Fmt::F2, 5), (Fmt::F1, 3)];
+            let frames = [
+                (Fmt::F0, 1),
+                (Fmt::F1, 7),
+                (Fmt::F2, 49),
+                (Fmt::F0, 12),
+                (Fmt::F2, 5),
+                (Fmt::F1, 3),
+            ];
             for (fmt, code) in frames.into_iter().cycle().take(5 * frames.len()) {
                 let lead = &grids[fmt.index()][..leadin_symbols(fmt, code, 0) as usize];
                 let y = synth(lead, cb.rx(fmt, code));
@@ -591,8 +680,11 @@ mod tests {
                 .min(x.len() - at);
                 let (m0, b3) = fe.process(&x[at..at + n]);
                 let w = -2.0 * core::f64::consts::PI * 12.0 / FS3;
-                let v: Vec<Complex64> =
-                    b3.iter().enumerate().map(|(k, &b)| b * Complex64::from_polar(1.0, w * (m0 + k as i64) as f64)).collect();
+                let v: Vec<Complex64> = b3
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &b)| b * Complex64::from_polar(1.0, w * (m0 + k as i64) as f64))
+                    .collect();
                 if i == 140 {
                     gap = 3000;
                 }

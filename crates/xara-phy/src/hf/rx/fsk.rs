@@ -1,17 +1,17 @@
-use crate::fx::F64Ext;
-use crate::prelude::*;
-use crate::dsp::Baseband;
 use super::receiver::{Ctx, Decoded, Detection, Hint};
 use super::{FS3, rot, snr};
 use crate::decode::FrameDecoder;
 use crate::demap::energy_llrs;
+use crate::dsp::Baseband;
 use crate::dsp::{Hold, Window, argmax, median};
+use crate::fft::{Fft, FftPlanner};
+use crate::fx::F64Ext;
 use crate::hf::fsk::{GRAY, Grid};
 use crate::hf::level::{Bandwidth, FSK_PILOTS, Level, Record};
-use num_complex::Complex64;
-use crate::fft::{Fft, FftPlanner};
+use crate::prelude::*;
 use alloc::collections::VecDeque;
 use alloc::sync::Arc;
+use num_complex::Complex64;
 
 const HOP: i64 = 4;
 const MIN_HITS: usize = 14;
@@ -60,8 +60,14 @@ impl FskEngine {
         let is_pilot: Vec<bool> = (0..nrow).map(|i| pairs[2 * i] != 0).collect();
         let pval: Vec<u16> = (0..nrow).map(|i| pairs[2 * i + 1]).collect();
         let pilot_rows: Vec<usize> = (0..nrow).filter(|&i| is_pilot[i]).collect();
-        let pilot_bins = pilot_rows.iter().map(|&i| bin(base[i], u32::from(pval[i]))).collect();
-        let pilot_tones = pilot_rows.iter().map(|&i| (0..tones as u32).map(|t| bin(base[i], t)).collect()).collect();
+        let pilot_bins = pilot_rows
+            .iter()
+            .map(|&i| bin(base[i], u32::from(pval[i])))
+            .collect();
+        let pilot_tones = pilot_rows
+            .iter()
+            .map(|&i| (0..tones as u32).map(|t| bin(base[i], t)).collect())
+            .collect();
         let hop_rows = sps as i64 / HOP;
         Some(Self {
             record,
@@ -95,7 +101,6 @@ impl FskEngine {
         self.search_next = self.stft_next;
     }
 
-
     fn stft(&mut self, buf: &dyn Baseband) {
         let j_hi = (buf.end() - self.sps as i64).div_euclid(HOP);
         if j_hi < self.stft_next {
@@ -119,7 +124,12 @@ impl FskEngine {
         let mut row = Vec::with_capacity(self.sps);
         for j in m0..=j_hi {
             row.clear();
-            row.extend(self.win.at(buf, j * HOP, self.sps).iter().map(|v| v.norm_sqr()));
+            row.extend(
+                self.win
+                    .at(buf, j * HOP, self.sps)
+                    .iter()
+                    .map(|v| v.norm_sqr()),
+            );
             self.add_row(j, &row);
         }
         self.stft_next = j_hi + 1;
@@ -137,8 +147,12 @@ impl FskEngine {
             if j < first {
                 continue;
             }
-            let (Some(&pb), Some(tones)) = (self.pilot_bins.get(n), self.pilot_tones.get(n)) else { continue };
-            let Some(at) = self.sums.slot(j) else { continue };
+            let (Some(&pb), Some(tones)) = (self.pilot_bins.get(n), self.pilot_tones.get(n)) else {
+                continue;
+            };
+            let Some(at) = self.sums.slot(j) else {
+                continue;
+            };
             for di in 0..self.sums.width() {
                 let d = di as i64 - w;
                 let clip = |k: usize| (k as i64 + d).clamp(0, last) as usize;
@@ -191,7 +205,11 @@ impl FskEngine {
                 }
             }
             if let Some((j, _, d)) = self.hold.offer(j, best.filter(|b| b.0 > 0.0)) {
-                out.push(Detection { record: self.record, t: j * HOP, hint: Hint::Fsk(d) });
+                out.push(Detection {
+                    record: self.record,
+                    t: j * HOP,
+                    hint: Hint::Fsk(d),
+                });
             }
         }
         self.search_next = c_hi + 1;
@@ -204,7 +222,13 @@ impl FskEngine {
     /// each look (several hundred kB); a row is made here when read, from
     /// the same samples and rotation (`rot` is by sample position), so it
     /// is the same row to the bit.
-    fn row(&self, at: (&dyn Baseband, i64, f64), r: usize, seg: &mut Vec<Complex64>, out: &mut Vec<f64>) {
+    fn row(
+        &self,
+        at: (&dyn Baseband, i64, f64),
+        r: usize,
+        seg: &mut Vec<Complex64>,
+        out: &mut Vec<f64>,
+    ) {
         let (buf, t, shift_hz) = at;
         let a = t + (r * self.sps) as i64;
         buf.fill(a, a + self.sps as i64, seg);
@@ -270,15 +294,22 @@ impl FskEngine {
             .map(|(n, &i)| {
                 self.row(at, i, &mut seg, &mut row);
                 let p = row[self.pilot_bins[n]];
-                let other =
-                    (self.pilot_tones[n].iter().map(|&k| row[k]).sum::<f64>() - p) / (self.tones - 1) as f64;
+                let other = (self.pilot_tones[n].iter().map(|&k| row[k]).sum::<f64>() - p)
+                    / (self.tones - 1) as f64;
                 if other > 0.0 { p / other } else { 0.0 }
             })
             .collect();
         10.0 * snr::lg(median(&ratios)) + 10.0 * snr::lg(64.0 / self.sps as f64) - snr::FSK_K_DB
     }
 
-    pub fn decode(&self, buf: &dyn Baseband, dec: &FrameDecoder, t0: i64, d: i64, index: usize) -> Option<Decoded> {
+    pub fn decode(
+        &self,
+        buf: &dyn Baseband,
+        dec: &FrameDecoder,
+        t0: i64,
+        d: i64,
+        index: usize,
+    ) -> Option<Decoded> {
         let refine = HOP;
         if t0 + self.span + refine > buf.end() || t0 - refine < buf.base() {
             return None;
@@ -299,8 +330,11 @@ impl FskEngine {
         let out = dec.decode(self.record, &llr);
         let raw = self.raw_snr((buf, t, sh));
         let norm = |r: f64| snr::normalise(r, self.l);
-        let sv: f64 =
-            [-2, -1, 1].iter().map(|&dd| norm(self.raw_snr((buf, t + dd, sh)))).sum::<f64>() + norm(raw);
+        let sv: f64 = [-2, -1, 1]
+            .iter()
+            .map(|&dd| norm(self.raw_snr((buf, t + dd, sh))))
+            .sum::<f64>()
+            + norm(raw);
         Some(Decoded {
             record: self.record,
             index,
@@ -337,7 +371,13 @@ struct Sums {
 
 impl Sums {
     fn new(w: i64) -> Self {
-        Self { w: w.max(0) as usize, first: i64::MIN, pe: VecDeque::new(), ce: VecDeque::new(), hits: VecDeque::new() }
+        Self {
+            w: w.max(0) as usize,
+            first: i64::MIN,
+            pe: VecDeque::new(),
+            ce: VecDeque::new(),
+            hits: VecDeque::new(),
+        }
     }
 
     fn started(&self) -> bool {
@@ -371,7 +411,9 @@ impl Sums {
 
     fn get(&self, j: i64, d: i64) -> Option<(f64, f64, u16)> {
         let k = usize::try_from(j - self.first).ok()?;
-        let di = usize::try_from(d + self.w as i64).ok().filter(|&di| di < self.width())?;
+        let di = usize::try_from(d + self.w as i64)
+            .ok()
+            .filter(|&di| di < self.width())?;
         let i = k * self.width() + di;
         Some((*self.pe.get(i)?, *self.ce.get(i)?, *self.hits.get(i)?))
     }
@@ -381,7 +423,9 @@ impl Sums {
         if !self.started() || j <= self.first {
             return;
         }
-        let n = usize::try_from(j - self.first).unwrap_or(0).saturating_mul(self.width());
+        let n = usize::try_from(j - self.first)
+            .unwrap_or(0)
+            .saturating_mul(self.width());
         if n >= self.pe.len() {
             self.pe.clear();
             self.ce.clear();
@@ -424,7 +468,10 @@ impl FskEngine {
     }
 
     fn demap_rows(&self, rows: &[Vec<f64>]) -> Vec<f64> {
-        let below: Vec<f64> = rows.iter().flat_map(|r| r[..self.grid.first as usize].iter().copied()).collect();
+        let below: Vec<f64> = rows
+            .iter()
+            .flat_map(|r| r[..self.grid.first as usize].iter().copied())
+            .collect();
         let noise = median(&below) + 1e-12;
         let mut llr = Vec::with_capacity(self.l.n() as usize);
         let mut m = vec![0.0; self.tones];
@@ -447,14 +494,13 @@ impl FskEngine {
             .enumerate()
             .map(|(n, &i)| {
                 let p = rows[i][self.pilot_bins[n]];
-                let other =
-                    (self.pilot_tones[n].iter().map(|&k| rows[i][k]).sum::<f64>() - p) / (self.tones - 1) as f64;
+                let other = (self.pilot_tones[n].iter().map(|&k| rows[i][k]).sum::<f64>() - p)
+                    / (self.tones - 1) as f64;
                 if other > 0.0 { p / other } else { 0.0 }
             })
             .collect();
         10.0 * snr::lg(median(&ratios)) + 10.0 * snr::lg(64.0 / self.sps as f64) - snr::FSK_K_DB
     }
-
 }
 
 #[cfg(test)]
@@ -494,12 +540,24 @@ mod tests {
         for bw in Bandwidth::ALL {
             for r in 1..=4 {
                 let Some(rec) = Record::new(r) else { continue };
-                let Some(mut e) = FskEngine::new(bw, rec, &crate::hf::tables(bw)[rec.index()].other) else { continue };
+                let Some(mut e) =
+                    FskEngine::new(bw, rec, &crate::hf::tables(bw)[rec.index()].other)
+                else {
+                    continue;
+                };
                 let need = (e.nrow as i64 - 1) * e.hop_rows;
                 let n = (need + 40) as usize;
                 // Some strong pilots so hits are counted too.
-                let rows: Vec<Vec<f64>> =
-                    (0..n).map(|_| (0..e.sps).map(|_| { let x = rnd(); if x > 0.9 { 50.0 * x } else { x } }).collect()).collect();
+                let rows: Vec<Vec<f64>> = (0..n)
+                    .map(|_| {
+                        (0..e.sps)
+                            .map(|_| {
+                                let x = rnd();
+                                if x > 0.9 { 50.0 * x } else { x }
+                            })
+                            .collect()
+                    })
+                    .collect();
                 e.sums.restart(0);
                 for (r, row) in rows.iter().enumerate() {
                     e.add_row(r as i64, row);
@@ -508,7 +566,10 @@ mod tests {
                 for j in 0..=(n as i64 - 1 - need) {
                     for d in -w..=w {
                         let (a, b) = (xara_metric(&e, &rows, j, d), e.metric(j, d));
-                        assert!(a.0.to_bits() == b.0.to_bits() && a.1 == b.1, "{bw:?} {r} j {j} d {d}");
+                        assert!(
+                            a.0.to_bits() == b.0.to_bits() && a.1 == b.1,
+                            "{bw:?} {r} j {j} d {d}"
+                        );
                     }
                 }
                 e.sums.drop_below(5);
@@ -528,19 +589,37 @@ mod tests {
             f64::from(seed >> 8) / f64::from(1u32 << 24) - 0.5
         };
         let mut buf: Track<num_complex::Complex32> = Track::exact(72000);
-        buf.append(0, (0..60_000).map(|_| num_complex::Complex32::new(rnd() as f32, rnd() as f32)));
+        buf.append(
+            0,
+            (0..60_000).map(|_| num_complex::Complex32::new(rnd() as f32, rnd() as f32)),
+        );
         let mut checked = 0;
         for bw in Bandwidth::ALL {
             for r in 1..=4 {
                 let Some(rec) = Record::new(r) else { continue };
-                let Some(e) = FskEngine::new(bw, rec, &crate::hf::tables(bw)[rec.index()].other) else { continue };
+                let Some(e) = FskEngine::new(bw, rec, &crate::hf::tables(bw)[rec.index()].other)
+                else {
+                    continue;
+                };
                 for (t, sh) in [(100, 0.0), (2345, 11.7), (7000, -36.25)] {
                     let rows = e.rows_at(&buf, t, sh);
                     let at = (&buf as &dyn Baseband, t, sh);
-                    assert_eq!(e.pilot_frac(at).to_bits(), e.pilot_frac_rows(&rows).to_bits(), "{bw:?} {r}");
-                    assert_eq!(e.raw_snr(at).to_bits(), e.raw_snr_rows(&rows).to_bits(), "{bw:?} {r}");
+                    assert_eq!(
+                        e.pilot_frac(at).to_bits(),
+                        e.pilot_frac_rows(&rows).to_bits(),
+                        "{bw:?} {r}"
+                    );
+                    assert_eq!(
+                        e.raw_snr(at).to_bits(),
+                        e.raw_snr_rows(&rows).to_bits(),
+                        "{bw:?} {r}"
+                    );
                     let (a, b) = (e.demap(at), e.demap_rows(&rows));
-                    assert!(a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()), "{bw:?} {r}");
+                    assert!(
+                        a.len() == b.len()
+                            && a.iter().zip(&b).all(|(x, y)| x.to_bits() == y.to_bits()),
+                        "{bw:?} {r}"
+                    );
                     checked += 1;
                 }
             }

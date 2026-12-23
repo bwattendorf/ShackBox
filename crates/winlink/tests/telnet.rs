@@ -45,7 +45,10 @@ fn exact_bytes_of_a_login_and_an_empty_session() {
     let mut st = store_with(b"FOOBAR");
     l.start(&s, 0);
     assert_eq!(l.state(&s), LoginState::Login);
-    assert!(drain(&mut l, &mut s, &mut st).is_empty(), "nothing before a prompt");
+    assert!(
+        drain(&mut l, &mut s, &mut st).is_empty(),
+        "nothing before a prompt"
+    );
 
     l.rx(&mut s, b"Callsign :\r", &mut st);
     assert_eq!(drain(&mut l, &mut s, &mut st), b"N0CALL\r");
@@ -66,7 +69,10 @@ fn exact_bytes_of_a_login_and_an_empty_session() {
     assert_eq!(lines[4], "; WL2K DE N0CALL (FN31)");
     assert_eq!(lines[5], "FF");
     assert_eq!(st.password_asked_for, vec![b"N0CALL".to_vec()]);
-    assert!(!text.contains("FOOBAR"), "the account password never goes out");
+    assert!(
+        !text.contains("FOOBAR"),
+        "the account password never goes out"
+    );
 
     l.rx(&mut s, b"FQ\r", &mut st);
     assert_eq!(l.state(&s), LoginState::Session(State::Done));

@@ -12,7 +12,10 @@ const AJ4VD: &str = "\
 
 #[test]
 fn known_symbols() {
-    let want: Vec<u8> = AJ4VD.split_whitespace().map(|s| s.parse().unwrap()).collect();
+    let want: Vec<u8> = AJ4VD
+        .split_whitespace()
+        .map(|s| s.parse().unwrap())
+        .collect();
     assert_eq!(want.len(), SYMBOLS);
     assert_eq!(symbols("AJ4VD", "EL89", 3).unwrap().to_vec(), want);
 }

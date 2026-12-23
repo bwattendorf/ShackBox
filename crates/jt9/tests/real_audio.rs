@@ -16,7 +16,11 @@ fn load(path: &str) -> Option<Vec<i16>> {
         let len = u32::from_le_bytes([b[i + 4], b[i + 5], b[i + 6], b[i + 7]]) as usize;
         if id == b"data" {
             let body = &b[i + 8..(i + 8 + len).min(b.len())];
-            return Some(body.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect());
+            return Some(
+                body.chunks_exact(2)
+                    .map(|c| i16::from_le_bytes([c[0], c[1]]))
+                    .collect(),
+            );
         }
         i += 8 + len + (len & 1);
     }
@@ -48,9 +52,21 @@ fn wsjt_sample() {
         }
         let t = std::time::Instant::now();
         rx.finish();
-        eprintln!("{lo}..{hi} Hz: {} decodes, {} candidates, {:?}", rx.decodes().len(), rx.candidates(), t.elapsed());
+        eprintln!(
+            "{lo}..{hi} Hz: {} decodes, {} candidates, {:?}",
+            rx.decodes().len(),
+            rx.candidates(),
+            t.elapsed()
+        );
         for x in rx.decodes() {
-            eprintln!("  {:5.1} dB  dt {:5.2}  {:7.1} Hz  {}  (score {:.2})", x.snr_db, x.dt_s, x.freq_hz, x.text.as_str(), x.score);
+            eprintln!(
+                "  {:5.1} dB  dt {:5.2}  {:7.1} Hz  {}  (score {:.2})",
+                x.snr_db,
+                x.dt_s,
+                x.freq_hz,
+                x.text.as_str(),
+                x.score
+            );
         }
         total += rx.decodes().len();
     }

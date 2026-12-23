@@ -42,16 +42,19 @@ pub enum Loc<'a> {
 /// All 50 US states and DC (upper case).
 pub fn is_us_state(t: &[u8]) -> bool {
     const S: &[&[u8]] = &[
-        b"AL", b"AK", b"AZ", b"AR", b"CA", b"CO", b"CT", b"DE", b"FL", b"GA", b"HI", b"ID", b"IL", b"IN", b"IA", b"KS", b"KY",
-        b"LA", b"ME", b"MD", b"MA", b"MI", b"MN", b"MS", b"MO", b"MT", b"NE", b"NV", b"NH", b"NJ", b"NM", b"NY", b"NC", b"ND",
-        b"OH", b"OK", b"OR", b"PA", b"RI", b"SC", b"SD", b"TN", b"TX", b"UT", b"VT", b"VA", b"WA", b"WV", b"WI", b"WY", b"DC",
+        b"AL", b"AK", b"AZ", b"AR", b"CA", b"CO", b"CT", b"DE", b"FL", b"GA", b"HI", b"ID", b"IL",
+        b"IN", b"IA", b"KS", b"KY", b"LA", b"ME", b"MD", b"MA", b"MI", b"MN", b"MS", b"MO", b"MT",
+        b"NE", b"NV", b"NH", b"NJ", b"NM", b"NY", b"NC", b"ND", b"OH", b"OK", b"OR", b"PA", b"RI",
+        b"SC", b"SD", b"TN", b"TX", b"UT", b"VT", b"VA", b"WA", b"WV", b"WI", b"WY", b"DC",
     ];
     S.contains(&t)
 }
 
 /// Canadian provinces and territories (upper case).
 pub fn is_ve_province(t: &[u8]) -> bool {
-    const S: &[&[u8]] = &[b"AB", b"BC", b"MB", b"NB", b"NL", b"NS", b"NT", b"NU", b"ON", b"PE", b"QC", b"SK", b"YT"];
+    const S: &[&[u8]] = &[
+        b"AB", b"BC", b"MB", b"NB", b"NL", b"NS", b"NT", b"NU", b"ON", b"PE", b"QC", b"SK", b"YT",
+    ];
     S.contains(&t)
 }
 
@@ -75,7 +78,18 @@ pub struct Party<'a> {
 /// A party with the common defaults: phone 1 / CW 2 / digital 2 points,
 /// multipliers once for the contest, each station once per band per mode.
 pub fn party<'a>(contest: &'a str, in_state: bool, counties: &'a [&'a [u8]]) -> Party<'a> {
-    Party { contest, in_state, counties, points: Points { cw: 2, phone: 1, data: 2 }, mult_scope: Scope::Once, dupe: Scope::PerBandMode }
+    Party {
+        contest,
+        in_state,
+        counties,
+        points: Points {
+            cw: 2,
+            phone: 1,
+            data: 2,
+        },
+        mult_scope: Scope::Once,
+        dupe: Scope::PerBandMode,
+    }
 }
 
 impl<'a> Party<'a> {
@@ -120,7 +134,13 @@ impl<'a> Party<'a> {
     /// counted with [`count_mults`](Party::count_mults) because a party can
     /// have several kinds at once).
     pub fn rules(&self) -> Rules {
-        Rules::fixed(self.contest, &[Kind::Rst, Kind::Any], self.dupe, self.points, None)
+        Rules::fixed(
+            self.contest,
+            &[Kind::Rst, Kind::Any],
+            self.dupe,
+            self.points,
+            None,
+        )
     }
 
     /// The multiplier a received location adds for this entrant, as a
@@ -146,14 +166,18 @@ impl<'a> Party<'a> {
             if !oi.counts() {
                 continue;
             }
-            let Some(mi) = self.mult_of(self.classify(Self::loc_token(ei))) else { continue };
+            let Some(mi) = self.mult_of(self.classify(Self::loc_token(ei))) else {
+                continue;
+            };
             let mut seen = false;
             for j in 0..i {
                 let Some((ej, oj)) = log.get(j) else { continue };
                 if !oj.counts() {
                     continue;
                 }
-                let Some(mj) = self.mult_of(self.classify(Self::loc_token(ej))) else { continue };
+                let Some(mj) = self.mult_of(self.classify(Self::loc_token(ej))) else {
+                    continue;
+                };
                 if mj == mi && self.same_mult_scope(ei, ej) {
                     seen = true;
                     break;

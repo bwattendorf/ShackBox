@@ -25,7 +25,9 @@ const MAGIC: [u8; 4] = *b"VSD1";
 /// Write the seeds into `out`. Returns the bytes written, or 0 if `out` is
 /// too short.
 pub fn save_seeds(table: u32, white: u32, out: &mut [u8]) -> usize {
-    let Some(o) = out.get_mut(..SEEDS_BYTES) else { return 0 };
+    let Some(o) = out.get_mut(..SEEDS_BYTES) else {
+        return 0;
+    };
     o[..4].copy_from_slice(&MAGIC);
     o[4..6].copy_from_slice(&FORMAT_GENERATION.to_le_bytes());
     o[6..8].fill(0);
@@ -58,7 +60,10 @@ mod tests {
     #[test]
     fn seeds_come_back_and_damage_is_refused() {
         let mut b = [0u8; SEEDS_BYTES + 3];
-        assert_eq!(save_seeds(0xC0_4586, 0x00_7286, &mut b[..SEEDS_BYTES - 1]), 0);
+        assert_eq!(
+            save_seeds(0xC0_4586, 0x00_7286, &mut b[..SEEDS_BYTES - 1]),
+            0
+        );
         assert_eq!(save_seeds(0xC0_4586, 0x00_7286, &mut b), SEEDS_BYTES);
         assert_eq!(load_seeds(&b), Some((0xC0_4586, 0x00_7286)));
         assert_eq!(load_seeds(&b[..SEEDS_BYTES - 1]), None);

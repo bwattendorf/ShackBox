@@ -161,7 +161,9 @@ fn fill<const N: usize>(dst: &mut [u8; N], src: &[u8]) {
 /// `out` is null or `len` writable bytes.
 unsafe fn write_c(out: *mut c_char, len: u32, f: impl FnOnce(&mut [u8]) -> Option<usize>) -> c_int {
     // SAFETY: as the caller promises.
-    let Some(buf) = (unsafe { out_buf(out, len) }) else { return SBX_SOTA_BAD_ARG };
+    let Some(buf) = (unsafe { out_buf(out, len) }) else {
+        return SBX_SOTA_BAD_ARG;
+    };
     let room = buf.len() - 1;
     let n = match buf.get_mut(..room).and_then(f) {
         Some(n) => n,
@@ -222,7 +224,9 @@ pub unsafe extern "C" fn sbx_sota_work_done(work: *mut c_void) {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sota_ref_check(r: *const c_char, out: *mut c_char, len: u32) -> c_int {
     // SAFETY: as documented.
-    let Some(r) = (unsafe { ctext(r, 64) }) else { return SBX_SOTA_BAD_ARG };
+    let Some(r) = (unsafe { ctext(r, 64) }) else {
+        return SBX_SOTA_BAD_ARG;
+    };
     match SummitRef::parse(r) {
         Ok(s) => {
             let t = s.full();
@@ -245,9 +249,17 @@ pub unsafe extern "C" fn sbx_sota_ref_check(r: *const c_char, out: *mut c_char, 
 /// # Safety
 /// `work` as for `sbx_sota_work_done`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_set_policy_in(work: *mut c_void, first_s: u32, max_s: u32, tries: u32, max_age_s: u32) -> c_int {
+pub unsafe extern "C" fn sbx_sota_set_policy_in(
+    work: *mut c_void,
+    first_s: u32,
+    max_s: u32,
+    tries: u32,
+    max_age_s: u32,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     s.q.set_policy(Policy {
         first_retry_s: first_s,
         max_retry_s: max_s,
@@ -277,18 +289,26 @@ pub unsafe extern "C" fn sbx_sota_queue_in(
     now_s: u32,
 ) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     // SAFETY: as documented.
     let texts = unsafe {
         (
             ctext(activator, 64),
             ctext(summit, 64),
             ctext(mode, 64),
-            if comments.is_null() { Some(&b""[..]) } else { ctext(comments, 256) },
+            if comments.is_null() {
+                Some(&b""[..])
+            } else {
+                ctext(comments, 256)
+            },
             ctext(poster, 64),
         )
     };
-    let (Some(a), Some(r), Some(m), Some(c), Some(p)) = texts else { return SBX_SOTA_BAD_ARG };
+    let (Some(a), Some(r), Some(m), Some(c), Some(p)) = texts else {
+        return SBX_SOTA_BAD_ARG;
+    };
     let spot = match SpotRequest::new(a, r, freq_hz, m, c, p) {
         Ok(sp) => sp,
         Err(e) => return e.code(),
@@ -307,7 +327,9 @@ pub unsafe extern "C" fn sbx_sota_queue_in(
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sota_next_in(work: *mut c_void, now_s: u32, online: c_int) -> i32 {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     s.q.next(now_s, online != 0).map_or(0, |h| h.raw() as i32)
 }
 
@@ -316,9 +338,15 @@ pub unsafe extern "C" fn sbx_sota_next_in(work: *mut c_void, now_s: u32, online:
 /// # Safety
 /// `work` as for `sbx_sota_work_done`; `at` null or writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_next_due_in(work: *mut c_void, now_s: u32, at: *mut u32) -> c_int {
+pub unsafe extern "C" fn sbx_sota_next_due_in(
+    work: *mut c_void,
+    now_s: u32,
+    at: *mut u32,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     match s.q.next_due(now_s) {
         Some(t) => {
             if !at.is_null() {
@@ -341,10 +369,19 @@ fn handle(h: i32) -> Option<Handle> {
 /// # Safety
 /// `work` as for `sbx_sota_work_done`; `out` null or `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_body_in(work: *mut c_void, h: i32, out: *mut c_char, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_sota_body_in(
+    work: *mut c_void,
+    h: i32,
+    out: *mut c_char,
+    len: u32,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
-    let Some(spot) = handle(h).and_then(|h| s.q.get(h)) else { return SBX_SOTA_NO_SPOT };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
+    let Some(spot) = handle(h).and_then(|h| s.q.get(h)) else {
+        return SBX_SOTA_NO_SPOT;
+    };
     // SAFETY: as documented.
     unsafe { write_c(out, len, |b| spot.write_body(b).ok()) }
 }
@@ -356,9 +393,16 @@ pub unsafe extern "C" fn sbx_sota_body_in(work: *mut c_void, h: i32, out: *mut c
 /// # Safety
 /// `token` null or `token_len` bytes; `out` null or `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_auth_headers(token: *const u8, token_len: u32, out: *mut c_char, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_sota_auth_headers(
+    token: *const u8,
+    token_len: u32,
+    out: *mut c_char,
+    len: u32,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(t) = (unsafe { bytes(token, token_len) }) else { return SBX_SOTA_BAD_ARG };
+    let Some(t) = (unsafe { bytes(token, token_len) }) else {
+        return SBX_SOTA_BAD_ARG;
+    };
     if !auth::token_ok(t) {
         return SBX_SOTA_BAD_TOKEN;
     }
@@ -371,7 +415,12 @@ pub unsafe extern "C" fn sbx_sota_auth_headers(token: *const u8, token_len: u32,
 /// # Safety
 /// `token` null or `token_len` bytes; `out` null or `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_mask(token: *const u8, token_len: u32, out: *mut c_char, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_sota_mask(
+    token: *const u8,
+    token_len: u32,
+    out: *mut c_char,
+    len: u32,
+) -> c_int {
     // SAFETY: as documented.
     let t = unsafe { bytes(token, token_len) }.unwrap_or(&[]);
     // SAFETY: as documented.
@@ -386,7 +435,9 @@ pub unsafe extern "C" fn sbx_sota_mask(token: *const u8, token_len: u32, out: *m
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sota_sent_in(work: *mut c_void, h: i32) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     match handle(h) {
         Some(h) if s.q.sent(h) => 0,
         _ => SBX_SOTA_NO_SPOT,
@@ -394,7 +445,12 @@ pub unsafe extern "C" fn sbx_sota_sent_in(work: *mut c_void, h: i32) -> c_int {
 }
 
 fn lost_rec(spot: &SpotRequest, why: Lost, tries: u32) -> SbxSotaLost {
-    let mut l = SbxSotaLost { freq_hz: spot.freq_hz, reason: why.code(), tries, ..SbxSotaLost::default() };
+    let mut l = SbxSotaLost {
+        freq_hz: spot.freq_hz,
+        reason: why.code(),
+        tries,
+        ..SbxSotaLost::default()
+    };
     fill(&mut l.activator, spot.activator.as_bytes());
     fill(&mut l.summit, spot.summit.full().as_bytes());
     l
@@ -417,10 +473,18 @@ pub unsafe extern "C" fn sbx_sota_failed_in(
     lost: *mut SbxSotaLost,
 ) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
-    let Some(h) = handle(h) else { return SBX_SOTA_NO_SPOT };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
+    let Some(h) = handle(h) else {
+        return SBX_SOTA_NO_SPOT;
+    };
     let tries = s.q.tries(h).map_or(0, |t| u32::from(t) + 1);
-    let why = if rejected != 0 { Failure::Rejected } else { Failure::Retry };
+    let why = if rejected != 0 {
+        Failure::Rejected
+    } else {
+        Failure::Retry
+    };
     match s.q.failed(h, now_s, why) {
         Outcome::RetryAt(t) => {
             if !retry_at.is_null() {
@@ -446,9 +510,15 @@ pub unsafe extern "C" fn sbx_sota_failed_in(
 /// # Safety
 /// `work` as for `sbx_sota_work_done`; `lost` null or writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_expired_in(work: *mut c_void, now_s: u32, lost: *mut SbxSotaLost) -> c_int {
+pub unsafe extern "C" fn sbx_sota_expired_in(
+    work: *mut c_void,
+    now_s: u32,
+    lost: *mut SbxSotaLost,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     match s.q.pop_expired(now_s) {
         Some((spot, tries)) => {
             if !lost.is_null() {
@@ -468,7 +538,9 @@ pub unsafe extern "C" fn sbx_sota_expired_in(work: *mut c_void, now_s: u32, lost
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sota_cancel_in(work: *mut c_void, h: i32) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     match handle(h).and_then(|h| s.q.cancel(h)) {
         Some(_) => 0,
         None => SBX_SOTA_NO_SPOT,
@@ -482,7 +554,9 @@ pub unsafe extern "C" fn sbx_sota_cancel_in(work: *mut c_void, h: i32) -> c_int 
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sota_stats_in(work: *mut c_void, out: *mut SbxSotaStats) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     if out.is_null() {
         return SBX_SOTA_BAD_ARG;
     }
@@ -511,13 +585,22 @@ pub unsafe extern "C" fn sbx_sota_stats_in(work: *mut c_void, out: *mut SbxSotaS
 /// `work` as for `sbx_sota_work_done`; `token` null or `token_len` bytes;
 /// `out` null or `len` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_status_in(work: *mut c_void, token: *const u8, token_len: u32, out: *mut c_char, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_sota_status_in(
+    work: *mut c_void,
+    token: *const u8,
+    token_len: u32,
+    out: *mut c_char,
+    len: u32,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     // SAFETY: as documented.
     let t = unsafe { bytes(token, token_len) }.unwrap_or(&[]);
     let st = s.q.stats();
-    let lost = u64::from(st.full) + u64::from(st.rejected) + u64::from(st.gave_up) + u64::from(st.expired);
+    let lost =
+        u64::from(st.full) + u64::from(st.rejected) + u64::from(st.gave_up) + u64::from(st.expired);
     let waiting = s.q.len() as u64;
     // SAFETY: as documented.
     unsafe {
@@ -555,9 +638,13 @@ pub unsafe extern "C" fn sbx_sota_list_read_in(
     more: *mut u32,
 ) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     // SAFETY: as documented.
-    let Some(j) = (unsafe { bytes(json, len) }) else { return SBX_SOTA_BAD_ARG };
+    let Some(j) = (unsafe { bytes(json, len) }) else {
+        return SBX_SOTA_BAD_ARG;
+    };
     match list::read(j, &mut s.spots) {
         Ok(sum) => {
             s.sum = sum;
@@ -585,9 +672,15 @@ pub unsafe extern "C" fn sbx_sota_list_read_in(
 /// # Safety
 /// `work` as for `sbx_sota_work_done`; `out` null or writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_sota_list_get_in(work: *mut c_void, i: u32, out: *mut SbxSotaSpot) -> c_int {
+pub unsafe extern "C" fn sbx_sota_list_get_in(
+    work: *mut c_void,
+    i: u32,
+    out: *mut SbxSotaSpot,
+) -> c_int {
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else { return SBX_SOTA_BAD_WORK };
+    let Some(s) = (unsafe { g(work) }) else {
+        return SBX_SOTA_BAD_WORK;
+    };
     if out.is_null() {
         return SBX_SOTA_BAD_ARG;
     }
@@ -595,7 +688,9 @@ pub unsafe extern "C" fn sbx_sota_list_get_in(work: *mut c_void, i: u32, out: *m
     if i >= s.sum.count {
         return SBX_SOTA_NO_SPOT;
     }
-    let Some(sp) = s.spots.get(i) else { return SBX_SOTA_NO_SPOT };
+    let Some(sp) = s.spots.get(i) else {
+        return SBX_SOTA_NO_SPOT;
+    };
     let mut c = SbxSotaSpot {
         id: sp.id,
         freq_hz: sp.freq_hz,

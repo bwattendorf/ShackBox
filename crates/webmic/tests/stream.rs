@@ -1,4 +1,7 @@
-use webmic::{build_packet, parse, Config, EndWhy, Refused, State, Stream, FLAG_END, LIMIT, MAX_PACKET, MAX_SAMPLES};
+use webmic::{
+    build_packet, parse, Config, EndWhy, Refused, State, Stream, FLAG_END, LIMIT, MAX_PACKET,
+    MAX_SAMPLES,
+};
 use webptt::{key_from_password, Gate};
 
 const SALT: [u8; 16] = *b"0123456789abcdef";
@@ -26,7 +29,10 @@ fn pkt(seq: u32, index: u32, samples: &[i16], flags: u8) -> Vec<u8> {
 struct Lcg(u64);
 impl Lcg {
     fn next(&mut self) -> u32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 33) as u32
     }
     fn below(&mut self, n: u32) -> u32 {
@@ -61,7 +67,12 @@ fn nothing_plays_until_the_prefill_is_in() {
 fn a_gap_longer_than_the_limit_always_ends_the_over() {
     let mut r = Lcg(7);
     for trial in 0..200 {
-        let cfg = Config { gain_q8: 256, prefill_ms: 20 + r.below(200), gap_ms: 60 + r.below(1000), max_over_ms: 120_000 };
+        let cfg = Config {
+            gain_q8: 256,
+            prefill_ms: 20 + r.below(200),
+            gap_ms: 60 + r.below(1000),
+            max_over_ms: 120_000,
+        };
         let mut s = S::new(cfg);
         s.set_session(Some((key(), CH)));
         let mut now = r.next(); // any start, the clock may wrap
@@ -86,12 +97,19 @@ fn a_gap_longer_than_the_limit_always_ends_the_over() {
             now = now.wrapping_add(1 + r.below(40));
             let (_, st) = s.pull(now, true, &mut out);
             if now.wrapping_sub(last) >= gap {
-                assert!(matches!(st, State::Ended(_)), "trial {trial}: {st:?} after {} ms", now.wrapping_sub(last));
+                assert!(
+                    matches!(st, State::Ended(_)),
+                    "trial {trial}: {st:?} after {} ms",
+                    now.wrapping_sub(last)
+                );
                 break;
             }
         }
         // And it stays ended while PTT is held: a new packet is refused.
-        assert_eq!(s.push(now, true, &pkt(seq, idx, &[1; 80], 0)), Err(Refused::Ended));
+        assert_eq!(
+            s.push(now, true, &pkt(seq, idx, &[1; 80], 0)),
+            Err(Refused::Ended)
+        );
         // Releasing PTT clears it; a new over may begin.
         assert_eq!(s.pull(now, false, &mut out).1, State::Idle);
         assert_eq!(s.push(now, true, &pkt(seq + 1, 0, &[1; 80], 0)), Ok(80));
@@ -106,9 +124,15 @@ fn replayed_packets_are_refused() {
     assert_eq!(s.push(0, true, &p), Ok(160));
     assert_eq!(s.push(1, true, &p), Err(Refused::OldSeq));
     // An older sequence number with new samples too.
-    assert_eq!(s.push(2, true, &pkt(4, 160, &[7; 160], 0)), Err(Refused::OldSeq));
+    assert_eq!(
+        s.push(2, true, &pkt(4, 160, &[7; 160], 0)),
+        Err(Refused::OldSeq)
+    );
     // Same index (a copy) with a new number: late.
-    assert_eq!(s.push(3, true, &pkt(6, 0, &[7; 160], 0)), Err(Refused::Late));
+    assert_eq!(
+        s.push(3, true, &pkt(6, 0, &[7; 160], 0)),
+        Err(Refused::Late)
+    );
     assert_eq!(s.buffered(), 160);
 }
 
@@ -140,7 +164,10 @@ fn forged_packets_are_refused_and_end_the_over() {
     assert_eq!(s.push(0, true, &b[..n]), Err(Refused::Wrong));
     // No session: nothing taken.
     let mut s = S::new(Config::DEFAULT);
-    assert_eq!(s.push(0, true, &pkt(1, 0, &[1; 80], 0)), Err(Refused::NoSession));
+    assert_eq!(
+        s.push(0, true, &pkt(1, 0, &[1; 80], 0)),
+        Err(Refused::NoSession)
+    );
 }
 
 #[test]
@@ -184,7 +211,10 @@ fn a_lost_packet_is_filled_with_silence_a_big_jump_ends_it() {
     assert!(out[800..960].iter().all(|&x| x == 0));
     assert!(out[960..1120].iter().all(|&x| x == 1000));
     // A jump by more than the gap limit (300 ms = 2400 samples).
-    assert_eq!(s.push(30, true, &pkt(3, 1120 + 2401, &[1; 80], 0)), Err(Refused::Ended));
+    assert_eq!(
+        s.push(30, true, &pkt(3, 1120 + 2401, &[1; 80], 0)),
+        Err(Refused::Ended)
+    );
     assert_eq!(s.state(), State::Ended(EndWhy::Lost));
 }
 
@@ -194,7 +224,13 @@ fn ptt_dropped_by_the_gate_ends_the_over_at_once() {
     let mut g = Gate::new(Some(key), 500, 60_000, 30_000);
     let ch = g.challenge(0, CH).unwrap();
     g.login(0, &webptt::login_response(&key, &ch)).unwrap();
-    g.command(0, 1, 1, &webptt::command_mac(&key, &ch, 1, webptt::Op::PttOn)).unwrap();
+    g.command(
+        0,
+        1,
+        1,
+        &webptt::command_mac(&key, &ch, 1, webptt::Op::PttOn),
+    )
+    .unwrap();
     let mut s = S::new(Config::DEFAULT);
     s.set_session(g.session());
     let mut b = [0u8; MAX_PACKET];
@@ -226,7 +262,10 @@ fn ptt_dropped_by_the_gate_ends_the_over_at_once() {
 
 #[test]
 fn the_over_ends_at_its_longest_time_even_with_audio_flowing() {
-    let cfg = Config { max_over_ms: 5_000, ..Config::DEFAULT };
+    let cfg = Config {
+        max_over_ms: 5_000,
+        ..Config::DEFAULT
+    };
     let mut s = S::new(cfg);
     s.set_session(Some((key(), CH)));
     let mut out = [0i16; 160];
@@ -242,14 +281,20 @@ fn the_over_ends_at_its_longest_time_even_with_audio_flowing() {
     }
     assert_eq!(ended_at, Some(5000));
     // The 2-minute ceiling cannot be raised.
-    let s = S::new(Config { max_over_ms: 10_000_000, ..Config::DEFAULT });
+    let s = S::new(Config {
+        max_over_ms: 10_000_000,
+        ..Config::DEFAULT
+    });
     assert_eq!(s.config().max_over_ms, 120_000);
 }
 
 #[test]
 fn limiter_and_level_meter() {
     let mut r = Lcg(11);
-    let mut s = S::new(Config { gain_q8: 1024, ..Config::DEFAULT });
+    let mut s = S::new(Config {
+        gain_q8: 1024,
+        ..Config::DEFAULT
+    });
     s.set_session(Some((key(), CH)));
     let loud: Vec<i16> = (0..1600).map(|_| r.next() as i16).collect();
     s.push(0, true, &pkt(1, 0, &loud, FLAG_END)).unwrap();
@@ -285,6 +330,10 @@ fn shared_vector_with_the_page_script() {
     // web/test/webmic.vectors: the page script must build the same bytes.
     let p = pkt(7, 1234, &[0, 1, -1, 32767, -32768, 1000], FLAG_END);
     let hex: String = p.iter().map(|b| format!("{b:02x}")).collect();
-    let file = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/test/webmic.vectors")).unwrap();
+    let file = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../web/test/webmic.vectors"
+    ))
+    .unwrap();
     assert_eq!(file.trim(), hex);
 }

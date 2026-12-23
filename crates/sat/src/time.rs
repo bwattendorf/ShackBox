@@ -47,7 +47,10 @@ pub fn days_to_unix_ms(days: f64) -> i64 {
 /// T in Julian centuries of UT1 from J2000.0.
 pub fn gmst(days_since_1970: f64) -> f64 {
     let t = (days_since_1970 + JD_UNIX_EPOCH - 2_451_545.0) / 36_525.0;
-    let secs = -6.2e-6 * t * t * t + 0.093_104 * t * t + (876_600.0 * 3600.0 + 8_640_184.812_866) * t + 67_310.548_41;
+    let secs = -6.2e-6 * t * t * t
+        + 0.093_104 * t * t
+        + (876_600.0 * 3600.0 + 8_640_184.812_866) * t
+        + 67_310.548_41;
     // 240 seconds of time per degree.
     let g = libm::fmod(secs * (TAU / 86_400.0), TAU);
     if g < 0.0 {

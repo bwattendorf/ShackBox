@@ -15,7 +15,11 @@ fn rx(cfg: &TxConfig) -> Decoder {
 }
 
 fn check_complete(g: &Got, lines: u32, width: usize) {
-    assert_eq!(g.lines.len() as u32, lines, "every line, and no stop-tone line");
+    assert_eq!(
+        g.lines.len() as u32,
+        lines,
+        "every line, and no stop-tone line"
+    );
     for (i, (y, l)) in g.lines.iter().enumerate() {
         assert_eq!(*y as usize, i, "lines in order from 0");
         assert_eq!(l.len(), width);
@@ -95,7 +99,10 @@ fn noise_makes_it_grainier_not_broken() {
         assert_eq!(g.starts, vec![576], "{snr} dB");
         check_complete(&g, 200, 1810);
         let e = grey_error(&g, 1810, 200);
-        assert!(e > last, "{snr} dB: error {e} should grow as the SNR falls (was {last})");
+        assert!(
+            e > last,
+            "{snr} dB: error {e} should grow as the SNR falls (was {last})"
+        );
         last = e;
         if snr >= 20.0 {
             assert!(e < 12.0, "{snr} dB: error {e}");
@@ -115,7 +122,11 @@ fn tuning_offset_is_measured_and_removed() {
         let mut d = rx(&cfg);
         let g = decode_with(&mut d, &shift(&clean, off));
         check_complete(&g, 150, 1810);
-        assert!((f64::from(d.tuning_hz()) - off).abs() <= 3.0, "{off} Hz: measured {}", d.tuning_hz());
+        assert!(
+            (f64::from(d.tuning_hz()) - off).abs() <= 3.0,
+            "{off} Hz: measured {}",
+            d.tuning_hz()
+        );
         let e = grey_error(&g, 1810, 150);
         assert!(e < 1.5, "{off} Hz: error {e}");
     }
@@ -133,7 +144,10 @@ fn a_wrong_shift_is_corrected_by_the_setting() {
     let g = decode_with(&mut d, &x);
     check_complete(&g, 100, 1810);
     let right = grey_error(&g, 1810, 100);
-    assert!(right < 1.0 && right * 3.0 < wrong, "850 Hz shift: {right} set, {wrong} not");
+    assert!(
+        right < 1.0 && right * 3.0 < wrong,
+        "850 Hz shift: {right} set, {wrong} not"
+    );
     assert!(!d.set_shift(50) && !d.set_shift(2000));
 }
 
@@ -159,8 +173,15 @@ fn slant_from_a_wrong_clock_is_measured_and_corrected() {
         let g = decode_with(&mut on, &x);
         check_complete(&g, 300, 1810);
         let after = slant(&g, 1810);
-        assert!((f64::from(on.slant_ppm()) - ppm).abs() < 10.0, "{ppm} ppm: measured {}", on.slant_ppm());
-        assert!(after.abs() < 2.0 && after.abs() * 10.0 < before.abs(), "{ppm} ppm: slant {before} -> {after}");
+        assert!(
+            (f64::from(on.slant_ppm()) - ppm).abs() < 10.0,
+            "{ppm} ppm: measured {}",
+            on.slant_ppm()
+        );
+        assert!(
+            after.abs() < 2.0 && after.abs() * 10.0 < before.abs(),
+            "{ppm} ppm: slant {before} -> {after}"
+        );
         assert!(grey_error(&g, 1810, 300) < 1.0);
         // Or given by the caller.
         let mut given = rx(&cfg);
@@ -181,8 +202,16 @@ fn slant_is_corrected_under_noise() {
     let mut d = rx(&cfg);
     let g = decode_with(&mut d, &x);
     check_complete(&g, 300, 1810);
-    assert!((f64::from(d.slant_ppm()) - 200.0).abs() < 15.0, "measured {}", d.slant_ppm());
-    assert!(slant(&g, 1810).abs() < 5.0, "slant {} (108 px uncorrected)", slant(&g, 1810));
+    assert!(
+        (f64::from(d.slant_ppm()) - 200.0).abs() < 15.0,
+        "measured {}",
+        d.slant_ppm()
+    );
+    assert!(
+        slant(&g, 1810).abs() < 5.0,
+        "slant {} (108 px uncorrected)",
+        slant(&g, 1810)
+    );
 }
 
 #[test]
@@ -193,12 +222,21 @@ fn the_stop_tone_ends_the_chart_without_junk_lines() {
         let g = decode_with(&mut rx(&cfg), &x);
         check_complete(&g, 60, 1810);
         // The last line is the chart's last line, not stop tone.
-        let last = Got { lines: vec![g.lines[59].clone()], ..Got::default() };
-        assert!(grey_error(&last, 1810, 60) < 2.0, "{lpm} LPM: the last line is picture");
+        let last = Got {
+            lines: vec![g.lines[59].clone()],
+            ..Got::default()
+        };
+        assert!(
+            grey_error(&last, 1810, 60) < 2.0,
+            "{lpm} LPM: the last line is picture"
+        );
         // End comes during the stop tone, not after the black.
         let stop_at = (cfg.start_s + f64::from(lpm / 2 + 60) * 60.0 / f64::from(lpm)) * 12_000.0;
         let end_at = g.end_at.unwrap_or(0) as f64;
-        assert!(end_at > stop_at && end_at < stop_at + cfg.stop_s * 12_000.0, "{lpm}: End at {end_at}, stop {stop_at}");
+        assert!(
+            end_at > stop_at && end_at < stop_at + cfg.stop_s * 12_000.0,
+            "{lpm}: End at {end_at}, stop {stop_at}"
+        );
     }
 }
 
@@ -247,7 +285,11 @@ fn noise_alone_starts_nothing() {
     for (sd, seed) in [(30.0, 1), (1000.0, 2), (8000.0, 3), (25_000.0, 4)] {
         let mut d = Decoder::new();
         let g = decode_with(&mut d, &noise(12_000 * 180, sd, seed));
-        assert!(g.starts.is_empty() && g.lines.is_empty(), "noise {sd}: {:?}", g.starts);
+        assert!(
+            g.starts.is_empty() && g.lines.is_empty(),
+            "noise {sd}: {:?}",
+            g.starts
+        );
         assert!(!d.busy());
     }
     // Silence and a steady carrier.
@@ -267,17 +309,27 @@ fn a_cut_transmission_ends_as_lost() {
     let x = encode(cfg);
     // 150 picture lines in: start tone, 60 phasing lines, 150 lines.
     let cut = ((5.0 + 210.0 * 0.5) * 12_000.0) as usize;
-    for (what, tail) in [("silence", vec![0i16; 12_000 * 10]), ("noise", noise(12_000 * 10, 3000.0, 9))] {
+    for (what, tail) in [
+        ("silence", vec![0i16; 12_000 * 10]),
+        ("noise", noise(12_000 * 10, 3000.0, 9)),
+    ] {
         let mut y = x[..cut].to_vec();
         y.extend(&tail);
         let mut d = rx(&cfg);
         let g = decode_with(&mut d, &y);
         assert_eq!((g.ends, g.lost), (0, 1), "{what}");
-        assert!((148..=150).contains(&g.lines.len()), "{what}: {} lines", g.lines.len());
+        assert!(
+            (148..=150).contains(&g.lines.len()),
+            "{what}: {} lines",
+            g.lines.len()
+        );
         let e = grey_error(&g, 1810, 300);
         assert!(e < 1.0, "{what}: lines before the cut are good ({e})");
         let lost_after = g.end_at.unwrap_or(0) as f64 / 12_000.0 - cut as f64 / 12_000.0;
-        assert!((2.5..=4.0).contains(&lost_after), "{what}: Lost {lost_after} s after the cut");
+        assert!(
+            (2.5..=4.0).contains(&lost_after),
+            "{what}: Lost {lost_after} s after the cut"
+        );
         assert!(!d.busy());
     }
     // Cut during phasing: Lost, no lines.
@@ -324,7 +376,10 @@ fn a_start_tone_without_phasing_gives_up() {
     x.extend(noise(12_000 * 100, 2000.0, 3));
     let mut d = Decoder::new();
     let g = decode_with(&mut d, &x);
-    assert_eq!((g.starts.len(), g.lines.len(), g.ends, g.lost), (1, 0, 0, 1));
+    assert_eq!(
+        (g.starts.len(), g.lines.len(), g.ends, g.lost),
+        (1, 0, 0, 1)
+    );
     assert!(!d.busy());
 }
 
@@ -348,7 +403,10 @@ fn reset_drops_a_chart_in_progress() {
     d.reset();
     assert!(!d.busy());
     let g = decode_with(&mut d, &x[half..]);
-    assert!(g.lines.is_empty() && g.ends == 0, "nothing more from the cut chart");
+    assert!(
+        g.lines.is_empty() && g.ends == 0,
+        "nothing more from the cut chart"
+    );
     assert_eq!(d.ioc(), 576);
 }
 
@@ -387,7 +445,18 @@ fn black_lines_right_after_phasing_read_as_phasing() {
     }
     let g = decode_with(&mut rx(&cfg), &x);
     assert_eq!((g.ends, g.lost), (1, 0));
-    assert_eq!(g.lines.len(), 80, "the 20 black lines are taken for phasing");
-    let mid: f64 = g.lines[0].1[900..1000].iter().map(|&v| f64::from(v)).sum::<f64>() / 100.0;
-    assert!((mid - 50.0).abs() < 3.0, "the first line given is dark grey: {mid}");
+    assert_eq!(
+        g.lines.len(),
+        80,
+        "the 20 black lines are taken for phasing"
+    );
+    let mid: f64 = g.lines[0].1[900..1000]
+        .iter()
+        .map(|&v| f64::from(v))
+        .sum::<f64>()
+        / 100.0;
+    assert!(
+        (mid - 50.0).abs() < 3.0,
+        "the first line given is dark grey: {mid}"
+    );
 }

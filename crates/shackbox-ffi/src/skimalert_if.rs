@@ -363,7 +363,10 @@ mod tests {
         let mut s = SbxSkimAlertSig::default();
         assert_eq!(unsafe { sbx_skimalert_next(0, core::ptr::null_mut()) }, -1);
         assert_eq!(unsafe { sbx_skimalert_ranked(-1, 0, &mut s) }, -1);
-        assert_eq!(unsafe { sbx_skimalert_ranked(RANK_MAX as c_int, 0, &mut s) }, -1);
+        assert_eq!(
+            unsafe { sbx_skimalert_ranked(RANK_MAX as c_int, 0, &mut s) },
+            -1
+        );
         reset_all();
     }
 

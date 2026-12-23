@@ -7,7 +7,15 @@ use update::manifest::{allowed, read, MAX_FILES, MAX_LEN};
 use update::{Channel, MfError};
 
 fn rel() -> Release {
-    release(1, &["IC-705/APP.BIN", "IC-705/BOOT.BIN", "IC-705/DSPPROG.BIN", "IC-705/APPS/XARA.BIN"])
+    release(
+        1,
+        &[
+            "IC-705/APP.BIN",
+            "IC-705/BOOT.BIN",
+            "IC-705/DSPPROG.BIN",
+            "IC-705/APPS/XARA.BIN",
+        ],
+    )
 }
 
 fn hdr() -> &'static str {
@@ -25,7 +33,11 @@ fn with(lines: &str) -> Vec<u8> {
 #[test]
 fn a_good_manifest_reads_back() {
     let r = rel();
-    let m = read(&signed(&body(9, "beta", 4, &r), &test_secret()), &[test_pk()]).unwrap();
+    let m = read(
+        &signed(&body(9, "beta", 4, &r), &test_secret()),
+        &[test_pk()],
+    )
+    .unwrap();
     assert_eq!((m.seq, m.min_seq, m.channel), (9, 4, Channel::Beta));
     assert_eq!(m.label(), b"0.9.0-test");
     assert_eq!(m.files().len(), r.len());
@@ -78,7 +90,10 @@ fn every_cut_is_refused() {
 
 #[test]
 fn unknown_format_version_is_refused() {
-    let b = signed(&body(5, "release", 0, &rel()).replace("SBXUPD 1", "SBXUPD 2"), &test_secret());
+    let b = signed(
+        &body(5, "release", 0, &rel()).replace("SBXUPD 1", "SBXUPD 2"),
+        &test_secret(),
+    );
     assert_eq!(read(&b, &[test_pk()]), Err(MfError::UnknownFormat));
 }
 
@@ -96,8 +111,14 @@ fn bad_header_lines_are_refused() {
         "SBXUPD 1\nseq 7\nversion x\nchannel beta\n",
         "SBXUPD 1\r\nseq 7\nversion x\nchannel beta\nmin-seq 3\n",
     ] {
-        let b = signed(&format!("{bad}{}end\n", line("IC-705/APP.BIN", 5)), &test_secret());
-        assert!(matches!(read(&b, &[test_pk()]), Err(MfError::Format(_))), "{bad:?}");
+        let b = signed(
+            &format!("{bad}{}end\n", line("IC-705/APP.BIN", 5)),
+            &test_secret(),
+        );
+        assert!(
+            matches!(read(&b, &[test_pk()]), Err(MfError::Format(_))),
+            "{bad:?}"
+        );
     }
 }
 
@@ -138,7 +159,13 @@ fn forbidden_paths_are_refused() {
         "IC-705/SAT/TLE.TXT",
     ] {
         assert!(!allowed(p.as_bytes()), "{p}");
-        assert!(matches!(read(&with(&line(p, 5)), &[test_pk()]), Err(MfError::Forbidden(_))), "{p}");
+        assert!(
+            matches!(
+                read(&with(&line(p, 5)), &[test_pk()]),
+                Err(MfError::Forbidden(_))
+            ),
+            "{p}"
+        );
     }
 }
 
@@ -188,7 +215,10 @@ fn allowed_paths() {
 #[test]
 fn duplicates_and_clashing_temp_names_are_refused() {
     let l = line("IC-705/APP.BIN", 5) + &line("IC-705/APP.BIN", 6);
-    assert!(matches!(read(&with(&l), &[test_pk()]), Err(MfError::Duplicate(_))));
+    assert!(matches!(
+        read(&with(&l), &[test_pk()]),
+        Err(MfError::Duplicate(_))
+    ));
     // JA.TXT and JA.FNT are fine (JA.NTX, JA.NFN) ...
     let l = line("SHACKBOX/LANG/JA.TXT", 5) + &line("SHACKBOX/LANG/JA.FNT", 6);
     assert!(read(&with(&l), &[test_pk()]).is_ok());
@@ -196,24 +226,45 @@ fn duplicates_and_clashing_temp_names_are_refused() {
 
 #[test]
 fn sizes_are_checked() {
-    assert!(matches!(read(&with(&line("IC-705/APP.BIN", 0)), &[test_pk()]), Err(MfError::FileSize(_))));
     assert!(matches!(
-        read(&with(&line("IC-705/APP.BIN", 16 * 1024 * 1024 + 1)), &[test_pk()]),
+        read(&with(&line("IC-705/APP.BIN", 0)), &[test_pk()]),
         Err(MfError::FileSize(_))
     ));
-    assert!(read(&with(&line("IC-705/APP.BIN", 16 * 1024 * 1024)), &[test_pk()]).is_ok());
+    assert!(matches!(
+        read(
+            &with(&line("IC-705/APP.BIN", 16 * 1024 * 1024 + 1)),
+            &[test_pk()]
+        ),
+        Err(MfError::FileSize(_))
+    ));
+    assert!(read(
+        &with(&line("IC-705/APP.BIN", 16 * 1024 * 1024)),
+        &[test_pk()]
+    )
+    .is_ok());
     let mut l = String::new();
     for i in 0..5 {
         l += &line(&format!("IC-705/APPS/A{i}.BIN"), 16 * 1024 * 1024);
     }
-    assert!(matches!(read(&with(&l), &[test_pk()]), Err(MfError::FileSize(_))));
+    assert!(matches!(
+        read(&with(&l), &[test_pk()]),
+        Err(MfError::FileSize(_))
+    ));
 }
 
 #[test]
 fn bad_hash_text_is_refused() {
-    for h in ["AB".repeat(32), "ab".repeat(31), "ab".repeat(33), "zz".repeat(32)] {
+    for h in [
+        "AB".repeat(32),
+        "ab".repeat(31),
+        "ab".repeat(33),
+        "zz".repeat(32),
+    ] {
         let l = format!("file IC-705/APP.BIN 5 {h}\n");
-        assert!(matches!(read(&with(&l), &[test_pk()]), Err(MfError::Format(_))), "{h}");
+        assert!(
+            matches!(read(&with(&l), &[test_pk()]), Err(MfError::Format(_))),
+            "{h}"
+        );
     }
     let l = format!("file IC-705/APP.BIN 5 {} extra\n", "ab".repeat(32));
     assert!(read(&with(&l), &[test_pk()]).is_err());
@@ -221,7 +272,15 @@ fn bad_hash_text_is_refused() {
 
 #[test]
 fn anything_after_end_or_too_long_is_refused() {
-    let b = signed(&format!("{}{}end\n{}end\n", hdr(), line("IC-705/APP.BIN", 5), line("IC-705/BOOT.BIN", 5)), &test_secret());
+    let b = signed(
+        &format!(
+            "{}{}end\n{}end\n",
+            hdr(),
+            line("IC-705/APP.BIN", 5),
+            line("IC-705/BOOT.BIN", 5)
+        ),
+        &test_secret(),
+    );
     assert!(read(&b, &[test_pk()]).is_err());
     let big = vec![b'\n'; MAX_LEN + 1];
     assert_eq!(read(&big, &[test_pk()]), Err(MfError::Size));

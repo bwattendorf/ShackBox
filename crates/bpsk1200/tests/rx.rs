@@ -156,7 +156,9 @@ fn noise_alone_gives_no_frames() {
     let mut rng = Rng::new(77);
     for rate in [12000u32, 48000] {
         let mut rx = Receiver::new(rate, 1500, true).unwrap();
-        let audio: Vec<i16> = (0..rate * 30).map(|_| (rng.gauss() * 3000.0) as i16).collect();
+        let audio: Vec<i16> = (0..rate * 30)
+            .map(|_| (rng.gauss() * 3000.0) as i16)
+            .collect();
         assert!(decode(&mut rx, &audio).is_empty());
         assert_eq!(rx.counts().frames, 0);
     }
@@ -195,7 +197,10 @@ fn noise_sweep() {
             sig.drift = 30.0;
             ok += run(&sig, &sent).0;
         }
-        println!("Eb/N0 {db:4.1} dB: {ok} of 60 frames ({:.0}%)", ok as f64 / 0.6);
+        println!(
+            "Eb/N0 {db:4.1} dB: {ok} of 60 frames ({:.0}%)",
+            ok as f64 / 0.6
+        );
         table.push((db, ok));
     }
     let at = |d: f64| table.iter().find(|t| t.0 == d).unwrap().1;

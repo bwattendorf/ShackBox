@@ -62,7 +62,12 @@ pub enum Service {
 }
 
 impl Service {
-    pub const ALL: [Service; 4] = [Service::Qrz, Service::HamQth, Service::RadioId, Service::AprsFi];
+    pub const ALL: [Service; 4] = [
+        Service::Qrz,
+        Service::HamQth,
+        Service::RadioId,
+        Service::AprsFi,
+    ];
 
     pub fn from_u8(v: u8) -> Option<Service> {
         Service::ALL.get(usize::from(v)).copied()

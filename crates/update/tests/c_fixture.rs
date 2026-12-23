@@ -33,10 +33,17 @@ fn fixture() -> String {
 
 #[test]
 fn c_fixture_is_current() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../shackbox-ffi/c/test_update_fixture.h");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../shackbox-ffi/c/test_update_fixture.h"
+    );
     let want = fixture();
     if std::env::var_os("UPDATE_FIXTURE_WRITE").is_some() {
         std::fs::write(path, &want).unwrap();
     }
-    assert_eq!(std::fs::read_to_string(path).unwrap(), want, "run with UPDATE_FIXTURE_WRITE=1");
+    assert_eq!(
+        std::fs::read_to_string(path).unwrap(),
+        want,
+        "run with UPDATE_FIXTURE_WRITE=1"
+    );
 }

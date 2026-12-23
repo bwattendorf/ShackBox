@@ -78,16 +78,18 @@ impl Pileup {
         for i in 0..self.n {
             let mut call = content::callsign(&mut self.rng, self.region, 0);
             // No two the same in one pileup.
-            while self.callers.get(..i).is_some_and(|c| c.iter().any(|x| x.call == call)) {
+            while self
+                .callers
+                .get(..i)
+                .is_some_and(|c| c.iter().any(|x| x.call == call))
+            {
                 call = content::callsign(&mut self.rng, self.region, 0);
             }
             let spread = 4 + self.round.min(8);
-            let wpm = self
-                .rng
-                .range(
-                    self.base_wpm.saturating_sub(spread).max(5) as u32,
-                    (self.base_wpm + spread).min(60) as u32,
-                ) as u16;
+            let wpm = self.rng.range(
+                self.base_wpm.saturating_sub(spread).max(5) as u32,
+                (self.base_wpm + spread).min(60) as u32,
+            ) as u16;
             if let Some(c) = self.callers.get_mut(i) {
                 *c = Caller {
                     call,
@@ -131,7 +133,11 @@ impl Pileup {
                 .enumerate()
                 .filter(|(_, c)| !c.worked && c.call.as_str().contains(part))
                 .fold(0u8, |m, (i, _)| m | 1 << i);
-            return if m == 0 { Answer::Nil } else { Answer::Again(m) };
+            return if m == 0 {
+                Answer::Nil
+            } else {
+                Answer::Again(m)
+            };
         }
         let mut want = [0 as Token; 16];
         let nw = tokens(t, &mut want);
@@ -141,7 +147,8 @@ impl Pileup {
             !c.worked && nc == nw && ct.get(..nc) == want.get(..nw)
         });
         let Some(i) = hit else { return Answer::Nil };
-        let points = 10 + 2 * self.round as u32 + self.callers().get(i).map_or(0, |c| c.wpm as u32 / 5);
+        let points =
+            10 + 2 * self.round as u32 + self.callers().get(i).map_or(0, |c| c.wpm as u32 / 5);
         if let Some(c) = self.callers.get_mut(i) {
             c.worked = true;
         }
@@ -150,7 +157,10 @@ impl Pileup {
             self.round += 1;
             self.new_round();
         }
-        Answer::Worked { caller: i as u8, points }
+        Answer::Worked {
+            caller: i as u8,
+            points,
+        }
     }
 
     /// Offer the score to the high scores; true for a new best.
@@ -177,8 +187,11 @@ mod tests {
         let mut p = Pileup::new(5, 20, 0);
         let mut sizes = vec![p.callers().len()];
         for _ in 0..8 {
-            let calls: Vec<String> =
-                p.callers().iter().map(|c| c.call.as_str().to_lowercase()).collect();
+            let calls: Vec<String> = p
+                .callers()
+                .iter()
+                .map(|c| c.call.as_str().to_lowercase())
+                .collect();
             for c in calls {
                 assert!(matches!(p.answer(&c), Answer::Worked { .. }), "{c}");
             }
@@ -207,7 +220,10 @@ mod tests {
         assert_eq!(p.answer("N0CALLX"), Answer::Nil);
         assert_eq!(p.answer("ZZZZ?"), Answer::Nil);
         let before = p.left();
-        assert!(matches!(p.answer(first.as_str()), Answer::Worked { caller: 0, .. }));
+        assert!(matches!(
+            p.answer(first.as_str()),
+            Answer::Worked { caller: 0, .. }
+        ));
         assert_eq!(p.left(), before & !1);
         // Working the same one again: nothing.
         assert_eq!(p.answer(first.as_str()), Answer::Nil);

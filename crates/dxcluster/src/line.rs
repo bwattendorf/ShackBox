@@ -133,9 +133,9 @@ fn parse_freq_khz(tok: &[u8]) -> Option<u32> {
     if !frac_part.is_empty() && !frac_part.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    let khz = int_part
-        .iter()
-        .try_fold(0u32, |n, &b| n.checked_mul(10)?.checked_add((b - b'0') as u32))?;
+    let khz = int_part.iter().try_fold(0u32, |n, &b| {
+        n.checked_mul(10)?.checked_add((b - b'0') as u32)
+    })?;
     let hz = khz.checked_mul(1000)?;
     // Up to three fractional digits -> Hz within a kHz (".5" = 500 Hz).
     let mut frac = 0u32;
@@ -150,10 +150,7 @@ fn parse_freq_khz(tok: &[u8]) -> Option<u32> {
 /// Parse the leading run of digits of `tok` as a non-negative integer,
 /// capped at 32767. `None` if it does not start with a digit.
 fn parse_leading_int(tok: &[u8]) -> Option<i16> {
-    let digits = tok
-        .iter()
-        .take_while(|b| b.is_ascii_digit())
-        .count();
+    let digits = tok.iter().take_while(|b| b.is_ascii_digit()).count();
     if digits == 0 {
         return None;
     }

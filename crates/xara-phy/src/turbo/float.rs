@@ -84,10 +84,19 @@ impl Kernel for Float {
         a
     }
 
-    fn beta(&self, x: &[f64], p: &[f64], mut b: [f64; 8], cells: &[[f64; 8]], out: &mut [f64]) -> [f64; 8] {
+    fn beta(
+        &self,
+        x: &[f64],
+        p: &[f64],
+        mut b: [f64; 8],
+        cells: &[[f64; 8]],
+        out: &mut [f64],
+    ) -> [f64; 8] {
         for t in (0..cells.len()).rev() {
             let g = gam(x[t], p[t]);
-            let bs: [[f64; 2]; 8] = core::array::from_fn(|s| [b[NEXT[s][0]] + g[GI[s][0]], b[NEXT[s][1]] + g[GI[s][1]]]);
+            let bs: [[f64; 2]; 8] = core::array::from_fn(|s| {
+                [b[NEXT[s][0]] + g[GI[s][0]], b[NEXT[s][1]] + g[GI[s][1]]]
+            });
             if t < out.len() {
                 let a = &cells[t];
                 let (mut m0, mut m1) = (f64::NEG_INFINITY, f64::NEG_INFINITY);

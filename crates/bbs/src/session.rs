@@ -403,7 +403,9 @@ trait MsgExt {
 }
 impl MsgExt for Message {
     fn is_to(&self, s: &Session) -> bool {
-        self.to.as_bytes().eq_ignore_ascii_case(base_call(&s.caller))
+        self.to
+            .as_bytes()
+            .eq_ignore_ascii_case(base_call(&s.caller))
     }
     fn is_from(&self, s: &Session) -> bool {
         base_call(&self.from).eq_ignore_ascii_case(base_call(&s.caller))

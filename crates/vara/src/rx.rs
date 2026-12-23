@@ -25,7 +25,9 @@
 
 use crate::dsp::FrontEnd;
 use crate::format::{CALLSIGN_ROW, PILOTS, ROWS_500};
-use crate::fsk::{geometry, median, tune_span, Candidate, Cplx, FrameBytes, Workspace, BB_RATE, MAX_FFT};
+use crate::fsk::{
+    geometry, median, tune_span, Candidate, Cplx, FrameBytes, Workspace, BB_RATE, MAX_FFT,
+};
 use crate::seeds::{offset_from_hist, Learner, Outcome, Phase, Slot, Use, SLOTS, SLOT_LEN};
 use crate::tables::{generate, whitening, FskLevel, Seen, MAX_K};
 
@@ -68,7 +70,13 @@ const EVENTS: usize = 16;
 /// The levels this receiver decodes: rows 1, 2, 3 and 15 of the 500 Hz table.
 pub const LEVELS: [u8; 4] = [1, 2, 3, CALLSIGN_ROW as u8];
 /// An empty event slot (all zero bytes, as the rest of the receiver).
-const NO_EVENT: Event = Event::Burst(Burst { at: 0, samples: 0, offset_dhz: 0, tones: 0, guess: Guess::Level1 });
+const NO_EVENT: Event = Event::Burst(Burst {
+    at: 0,
+    samples: 0,
+    offset_dhz: 0,
+    tones: 0,
+    guess: Guess::Level1,
+});
 /// Frames remembered to drop the same frame found again in an overlapping slot.
 const RECENT: usize = 8;
 
@@ -236,7 +244,12 @@ impl Receiver {
             start: 0,
             last_clear: 0,
             hist: [0; DET_BINS],
-            win: Window { from: 0, rows: 0, clear: 0, tones: 0 },
+            win: Window {
+                from: 0,
+                rows: 0,
+                clear: 0,
+                tones: 0,
+            },
             kept_to: 0,
             due: 0,
             slots: [Slot::new(), Slot::new(), Slot::new(), Slot::new()],
@@ -247,14 +260,26 @@ impl Receiver {
             has_seeds: false,
             table_seed: 0,
             white_seed: 0,
-            levels: [FskLevel::new(), FskLevel::new(), FskLevel::new(), FskLevel::new()],
+            levels: [
+                FskLevel::new(),
+                FskLevel::new(),
+                FskLevel::new(),
+                FskLevel::new(),
+            ],
             white: [0; MAX_K],
             recent: [(0, 0); RECENT],
             recent_at: 0,
             events: [NO_EVENT; EVENTS],
             ev_head: 0,
             ev_len: 0,
-            stats: Stats { bursts: 0, kept: 0, frames: 0, dropped: 0, undecoded: 0, events_lost: 0 },
+            stats: Stats {
+                bursts: 0,
+                kept: 0,
+                frames: 0,
+                dropped: 0,
+                undecoded: 0,
+                events_lost: 0,
+            },
         }
     }
 
@@ -297,11 +322,21 @@ impl Receiver {
     /// they cannot be seeded states.
     pub fn set_seeds(&mut self, table: u32, white: u32) -> bool {
         let low = crate::format::SEEDED_LOW_BYTE;
-        if table & !0xFF_FFFF != 0 || white & !0xFF_FFFF != 0 || table & 0xFF != low || white & 0xFF != low {
+        if table & !0xFF_FFFF != 0
+            || white & !0xFF_FFFF != 0
+            || table & 0xFF != low
+            || white & 0xFF != low
+        {
             return false;
         }
         for (i, &n) in LEVELS.iter().enumerate() {
-            if !generate(&ROWS_500, n as usize, table, &mut self.seen, &mut self.levels[i]) {
+            if !generate(
+                &ROWS_500,
+                n as usize,
+                table,
+                &mut self.seen,
+                &mut self.levels[i],
+            ) {
                 return false;
             }
         }
@@ -329,7 +364,12 @@ impl Receiver {
     /// The seed search's phase, level, progress (0 to 1000) and best pilot
     /// agreement so far (of 24).
     pub fn search_state(&self) -> (Phase, u8, u16, u8) {
-        (self.learner.phase(), self.learner.level(), self.learner.progress(), self.learner.best_pilots())
+        (
+            self.learner.phase(),
+            self.learner.level(),
+            self.learner.progress(),
+            self.learner.best_pilots(),
+        )
     }
 
     /// Next event, oldest first.
@@ -385,7 +425,11 @@ impl Receiver {
             let n = self.written - DET_LEN as u64 + i as u64;
             *w = self.ring[(n % RING as u64) as usize];
         }
-        if !self.ws.fft().power(&self.window, 0, DET_LEN, DET_FFT, &mut self.row) {
+        if !self
+            .ws
+            .fft()
+            .power(&self.window, 0, DET_LEN, DET_FFT, &mut self.row)
+        {
             return;
         }
         let (mut arg, mut top) = (0i32, -1.0f32);
@@ -420,12 +464,17 @@ impl Receiver {
             }
             self.active = true;
             let oldest = 15 - self.clear_bits.leading_zeros() as u64;
-            self.start = self.written.saturating_sub(oldest * DET_HOP + DET_LEN as u64);
+            self.start = self
+                .written
+                .saturating_sub(oldest * DET_HOP + DET_LEN as u64);
             self.hist.fill(0);
             // The last burst's tail is cut short by this one.
             self.keep_due();
             let oldest_kept = self.written.saturating_sub(RING as u64 - 1);
-            self.win = Window { from: self.start.saturating_sub(LEAD).max(oldest_kept), ..Window::default() };
+            self.win = Window {
+                from: self.start.saturating_sub(LEAD).max(oldest_kept),
+                ..Window::default()
+            };
         }
         self.win.rows += 1;
         self.win.clear += clear as u32;
@@ -446,7 +495,10 @@ impl Receiver {
             // Still going after a slot's worth: keep that much, go on.
             let to = self.written;
             self.keep_window(to.saturating_sub(SLOT_LEN as u64), to);
-            self.win = Window { from: self.win.from + LONG_STEP, ..Window::default() };
+            self.win = Window {
+                from: self.win.from + LONG_STEP,
+                ..Window::default()
+            };
         }
     }
 
@@ -487,7 +539,13 @@ impl Receiver {
         let offset_q = offset_from_hist(&self.hist, DET_CENTRE - DET_PASS, 54, 74, tune_span(128));
         let offset_dhz = (offset_q * 7500 / 128) as i16;
         self.stats.bursts += 1;
-        self.emit(Event::Burst(Burst { at: start, samples, offset_dhz, tones, guess: Guess::from_ms(ms) }));
+        self.emit(Event::Burst(Burst {
+            at: start,
+            samples,
+            offset_dhz,
+            tones,
+            guess: Guess::from_ms(ms),
+        }));
         self.due = end + TAIL;
     }
 
@@ -539,8 +597,11 @@ impl Receiver {
         if let Some(i) = self.slots.iter().position(|s| s.usage == Use::Free) {
             return Some(i);
         }
-        let busy = |i: usize| self.learner.phase() != Phase::Idle && self.learner.members().contains(&i);
-        let victim = (0..SLOTS).filter(|&i| !busy(i)).max_by_key(|&i| self.seq.wrapping_sub(self.slots[i].seq));
+        let busy =
+            |i: usize| self.learner.phase() != Phase::Idle && self.learner.members().contains(&i);
+        let victim = (0..SLOTS)
+            .filter(|&i| !busy(i))
+            .max_by_key(|&i| self.seq.wrapping_sub(self.slots[i].seq));
         if victim.is_some() {
             self.stats.dropped += 1;
         }
@@ -554,7 +615,9 @@ impl Receiver {
             self.reset();
         }
         if self.has_seeds {
-            let next = (0..SLOTS).filter(|&i| self.slots[i].usage == Use::Queued).max_by_key(|&i| self.seq.wrapping_sub(self.slots[i].seq));
+            let next = (0..SLOTS)
+                .filter(|&i| self.slots[i].usage == Use::Queued)
+                .max_by_key(|&i| self.seq.wrapping_sub(self.slots[i].seq));
             if let Some(i) = next {
                 self.decode_slot(i);
                 self.slots[i].usage = Use::Free;
@@ -564,7 +627,10 @@ impl Receiver {
         if self.learner.phase() == Phase::Idle && !self.learner.start(&self.slots, &mut self.ws) {
             return false;
         }
-        match self.learner.step(&self.slots, &mut self.ws, &mut self.seen, budget) {
+        match self
+            .learner
+            .step(&self.slots, &mut self.ws, &mut self.seen, budget)
+        {
             Outcome::Found(t, w) => {
                 self.emit(Event::Seeds(t, w));
                 self.set_seeds(t, w);
@@ -578,7 +644,12 @@ impl Receiver {
                 }
                 // Audio kept while the search ran: try again with all of it.
                 let members = self.learner.members();
-                if self.slots.iter().enumerate().any(|(i, s)| s.usage == Use::Held && !members.contains(&i)) {
+                if self
+                    .slots
+                    .iter()
+                    .enumerate()
+                    .any(|(i, s)| s.usage == Use::Held && !members.contains(&i))
+                {
                     for s in self.slots.iter_mut() {
                         s.tried = false;
                     }
@@ -606,7 +677,9 @@ impl Receiver {
                 self.ws.search(slot.samples(), lv, 0, starts, &mut cands)
             };
             for c in &cands[..n] {
-                let Some(d) = self.try_candidate(i, li, c) else { continue };
+                let Some(d) = self.try_candidate(i, li, c) else {
+                    continue;
+                };
                 let (_, _, hop) = geometry(self.levels[li].sps);
                 let span = (self.levels[li].used_symbols() * hop * 8) as u64;
                 let (a, b) = (d.at, d.at + span);
@@ -631,7 +704,11 @@ impl Receiver {
 
     /// Not the same frame as one already reported (overlapping slots).
     fn is_new(&mut self, at: u64, level: u8) -> bool {
-        if self.recent.iter().any(|&(t, l)| l == level && t != 0 && t.abs_diff(at + 1) < 32) {
+        if self
+            .recent
+            .iter()
+            .any(|&(t, l)| l == level && t != 0 && t.abs_diff(at + 1) < 32)
+        {
             return false;
         }
         self.recent[self.recent_at] = (at + 1, level);
@@ -643,7 +720,9 @@ impl Receiver {
         let slot = &self.slots[i];
         let lv = &self.levels[li];
         let exact = lv.number as usize == CALLSIGN_ROW;
-        let (frame, ok) = self.ws.decode_at(slot.samples(), lv, c, &self.white, exact)?;
+        let (frame, ok) = self
+            .ws
+            .decode_at(slot.samples(), lv, c, &self.white, exact)?;
         let (_, _, hop) = geometry(lv.sps);
         Some(Decoded {
             at: slot.at + (c.start * hop) as u64,

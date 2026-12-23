@@ -44,7 +44,12 @@ struct Burst {
     hz: f32,
 }
 
-const NO_BURST: Burst = Burst { on: false, phase: 0.0, step: 0.0, hz: 0.0 };
+const NO_BURST: Burst = Burst {
+    on: false,
+    phase: 0.0,
+    step: 0.0,
+    hz: 0.0,
+};
 
 /// The transmitter.
 pub struct Modulator {
@@ -208,14 +213,23 @@ impl Modulator {
         let k = self.block[self.sym] as usize;
         self.sym += 1;
         let f = self.mode.tone_hz(self.centre, k);
-        let quarter = if self.random_bit() { PI / 2.0 } else { -PI / 2.0 };
+        let quarter = if self.random_bit() {
+            PI / 2.0
+        } else {
+            -PI / 2.0
+        };
         let mut phase = self.prev.phase + quarter;
         if phase > PI {
             phase -= 2.0 * PI;
         } else if phase < -PI {
             phase += 2.0 * PI;
         }
-        self.cur = Burst { on: true, phase, step: 2.0 * PI * f / self.rate as f32, hz: f };
+        self.cur = Burst {
+            on: true,
+            phase,
+            step: 2.0 * PI * f / self.rate as f32,
+            hz: f,
+        };
     }
 
     fn sample(&self) -> f32 {
@@ -258,13 +272,16 @@ impl Modulator {
     /// True when the frequency output may be used: the rate is
     /// [`FREQ_RATE`] and the band's top is at most [`FREQ_MAX_HZ`].
     pub fn freq_fits(&self) -> bool {
-        self.rate == FREQ_RATE && self.centre + self.mode.bandwidth() as f32 / 2.0 <= FREQ_MAX_HZ as f32
+        self.rate == FREQ_RATE
+            && self.centre + self.mode.bandwidth() as f32 / 2.0 <= FREQ_MAX_HZ as f32
     }
 
     /// Fill `out` with audio; returns the samples written (fewer than
     /// `out.len()` only at the end, 0 when not active).
     pub fn fill(&mut self, out: &mut [i16]) -> usize {
-        self.run(out, |m| libm::roundf(m.sample()).clamp(-32768.0, 32767.0) as i16)
+        self.run(out, |m| {
+            libm::roundf(m.sample()).clamp(-32768.0, 32767.0) as i16
+        })
     }
 
     /// Fill `out` with frequency samples instead of audio, as Open705's
@@ -283,7 +300,9 @@ impl Modulator {
         if !self.freq_fits() {
             return 0;
         }
-        self.run(out, |m| libm::roundf(m.freq_hz() * 8.192).clamp(-32768.0, 32767.0) as i16)
+        self.run(out, |m| {
+            libm::roundf(m.freq_hz() * 8.192).clamp(-32768.0, 32767.0) as i16
+        })
     }
 
     /// Step through the symbols, a sample at a time, writing `value` of

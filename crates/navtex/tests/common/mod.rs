@@ -18,7 +18,11 @@ pub struct Pair {
 pub const PHASING: Pair = Pair { dx: REP, rx: ALPHA };
 
 fn shift_code(which: u8) -> u8 {
-    TABLE.iter().find(|t| t.letter == which).map(|t| t.code).unwrap()
+    TABLE
+        .iter()
+        .find(|t| t.letter == which)
+        .map(|t| t.code)
+        .unwrap()
 }
 
 /// Text to codes, with LTRS/FIGS where the case changes (starting with a
@@ -26,7 +30,9 @@ fn shift_code(which: u8) -> u8 {
 pub fn codes(text: &[u8], figures: &mut bool) -> Vec<u8> {
     let mut v = Vec::new();
     for &c in text {
-        let Some((code, case)) = find(c) else { continue };
+        let Some((code, case)) = find(c) else {
+            continue;
+        };
         if let Some(f) = case {
             if f != *figures {
                 v.push(shift_code(if f { FIGS } else { LTRS }));
@@ -49,7 +55,10 @@ pub fn transmission(messages: &[(&str, &str)], phasing: usize) -> Vec<Pair> {
     let mut v = Vec::new();
     for (id, body) in messages {
         v.extend(std::iter::repeat_n(PHASING, phasing));
-        v.push(Pair { dx: shift_code(LTRS), rx: shift_code(LTRS) });
+        v.push(Pair {
+            dx: shift_code(LTRS),
+            rx: shift_code(LTRS),
+        });
         let mut figs = false;
         for c in codes(&framed(id, body), &mut figs) {
             v.push(Pair { dx: c, rx: c });
@@ -79,7 +88,10 @@ pub fn slots(pairs: &[Pair]) -> Vec<(u8, bool, i64)> {
 
 /// Bits, first emitted first, B = true.
 pub fn bits(slots: &[(u8, bool, i64)]) -> Vec<bool> {
-    slots.iter().flat_map(|&(c, _, _)| (0..7).rev().map(move |k| c >> k & 1 == 1)).collect()
+    slots
+        .iter()
+        .flat_map(|&(c, _, _)| (0..7).rev().map(move |k| c >> k & 1 == 1))
+        .collect()
 }
 
 pub struct Fsk {
@@ -96,7 +108,14 @@ pub struct Fsk {
 
 impl Default for Fsk {
     fn default() -> Self {
-        Fsk { rate: 8000, center: 1000.0, offset: 0.0, clock: 1.0, reverse: false, amp: 8000.0 }
+        Fsk {
+            rate: 8000,
+            center: 1000.0,
+            offset: 0.0,
+            clock: 1.0,
+            reverse: false,
+            amp: 8000.0,
+        }
     }
 }
 
@@ -161,7 +180,9 @@ pub fn add_noise(a: &mut [f64], amp: f64, snr_db: f64, rate: u32, seed: u64) {
 }
 
 pub fn to_i16(a: &[f64]) -> Vec<i16> {
-    a.iter().map(|&v| v.round().clamp(-32768.0, 32767.0) as i16).collect()
+    a.iter()
+        .map(|&v| v.round().clamp(-32768.0, 32767.0) as i16)
+        .collect()
 }
 
 /// Edit distance (characters inserted, dropped or changed).
@@ -170,7 +191,9 @@ pub fn distance(a: &[u8], b: &[u8]) -> usize {
     for (i, &x) in a.iter().enumerate() {
         let mut cur = vec![i + 1; b.len() + 1];
         for (j, &y) in b.iter().enumerate() {
-            cur[j + 1] = (prev[j] + (x != y) as usize).min(prev[j + 1] + 1).min(cur[j] + 1);
+            cur[j + 1] = (prev[j] + (x != y) as usize)
+                .min(prev[j + 1] + 1)
+                .min(cur[j] + 1);
         }
         prev = cur;
     }
@@ -180,13 +203,39 @@ pub fn distance(a: &[u8], b: &[u8]) -> usize {
 /// Made-up message text, the kind NAVTEX carries.
 pub fn sample_text(r: &mut Rng, len: usize) -> String {
     const WORDS: [&str; 24] = [
-        "GALE", "WARNING", "WIND", "SOUTHWEST", "7", "TO", "SEVERE", "GALE", "9", "SEA", "STATE", "ROUGH", "VISIBILITY",
-        "MODERATE", "LIGHT", "BUOY", "UNLIT", "POSITION", "41-12.5N", "070-31.0W", "(AREA", "ALPHA)", "CANCEL", "1200UTC.",
+        "GALE",
+        "WARNING",
+        "WIND",
+        "SOUTHWEST",
+        "7",
+        "TO",
+        "SEVERE",
+        "GALE",
+        "9",
+        "SEA",
+        "STATE",
+        "ROUGH",
+        "VISIBILITY",
+        "MODERATE",
+        "LIGHT",
+        "BUOY",
+        "UNLIT",
+        "POSITION",
+        "41-12.5N",
+        "070-31.0W",
+        "(AREA",
+        "ALPHA)",
+        "CANCEL",
+        "1200UTC.",
     ];
     let mut s = String::new();
     while s.len() < len {
         if !s.is_empty() {
-            s.push(if r.next().is_multiple_of(9) { '\n' } else { ' ' });
+            s.push(if r.next().is_multiple_of(9) {
+                '\n'
+            } else {
+                ' '
+            });
         }
         s.push_str(WORDS[(r.next() % WORDS.len() as u64) as usize]);
     }

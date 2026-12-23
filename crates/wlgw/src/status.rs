@@ -131,7 +131,11 @@ impl StatusReader {
     }
 
     /// More of the answer; `out` gets each channel as its gateway ends.
-    pub fn feed<F: FnMut(&Channel)>(&mut self, data: &[u8], out: &mut F) -> Result<(), StatusError> {
+    pub fn feed<F: FnMut(&Channel)>(
+        &mut self,
+        data: &[u8],
+        out: &mut F,
+    ) -> Result<(), StatusError> {
         let mut b = Bridge {
             acc: &mut self.acc,
             out,
@@ -158,7 +162,10 @@ impl StatusReader {
     /// The API's `ErrorCode` and `Message` (empty when none).
     pub fn api_error(&self) -> (&[u8], &[u8]) {
         (
-            self.acc.err_code.get(..self.acc.err_code_len).unwrap_or(&[]),
+            self.acc
+                .err_code
+                .get(..self.acc.err_code_len)
+                .unwrap_or(&[]),
             self.acc.msg.get(..self.acc.msg_len).unwrap_or(&[]),
         )
     }
@@ -325,9 +332,15 @@ fn chan_field(a: &mut Acc, key: &[u8], kind: Kind, v: &[u8], cut: bool) {
 
 /// Family, parameter and "FM" from the `SupportedModes` text.
 pub fn classify(t: &[u8]) -> (Family, u16, bool) {
-    let mut words = t.split(|&c| c == b' ' || c == b',').filter(|w| !w.is_empty());
+    let mut words = t
+        .split(|&c| c == b' ' || c == b',')
+        .filter(|w| !w.is_empty());
     let first = words.next().unwrap_or(&[]);
-    let rest = || t.split(|&c| c == b' ' || c == b',').filter(|w| !w.is_empty()).skip(1);
+    let rest = || {
+        t.split(|&c| c == b' ' || c == b',')
+            .filter(|w| !w.is_empty())
+            .skip(1)
+    };
     let number = || rest().find_map(|w| fixed(w, 0).and_then(|n| u16::try_from(n).ok()));
     let has = |s: &[u8]| rest().any(|w| w.eq_ignore_ascii_case(s));
     let fm = has(b"FM");
@@ -444,9 +457,7 @@ pub fn fixed(s: &[u8], places: u32) -> Option<i64> {
         Some(i) => (mant.get(..i)?, mant.get(i + 1..)?),
         None => (mant, &[][..]),
     };
-    if (int.is_empty() && frac.is_empty())
-        || !int.iter().chain(frac).all(u8::is_ascii_digit)
-    {
+    if (int.is_empty() && frac.is_empty()) || !int.iter().chain(frac).all(u8::is_ascii_digit) {
         return None;
     }
     // digits as one integer, then shift the decimal point
@@ -485,7 +496,16 @@ mod tests {
         assert_eq!(fixed(b"12", 7), Some(120_000_000));
         assert_eq!(fixed(b"4.15e1", 7), Some(415_000_000));
         assert_eq!(fixed(b"1e-3", 7), Some(10_000));
-        for bad in [&b""[..], b"-", b".", b"1.2.3", b"abc", b"1e", b"1e1234", b"99999999999999999999"] {
+        for bad in [
+            &b""[..],
+            b"-",
+            b".",
+            b"1.2.3",
+            b"abc",
+            b"1e",
+            b"1e1234",
+            b"99999999999999999999",
+        ] {
             assert_eq!(fixed(bad, 7), None, "{:?}", core::str::from_utf8(bad));
         }
     }
@@ -512,7 +532,10 @@ mod tests {
     #[test]
     fn dates_and_hours() {
         assert_eq!(dotnet_date_s(b"/Date(1796576100000)/"), Some(1_796_576_100));
-        assert_eq!(dotnet_date_s(b"/Date(1796576100999+0000)/"), Some(1_796_576_100));
+        assert_eq!(
+            dotnet_date_s(b"/Date(1796576100999+0000)/"),
+            Some(1_796_576_100)
+        );
         assert_eq!(dotnet_date_s(b"/Date()/"), None);
         assert_eq!(dotnet_date_s(b"yesterday"), None);
         assert_eq!(hours(b"00-23"), Some([0, 23]));

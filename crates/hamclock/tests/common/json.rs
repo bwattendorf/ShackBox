@@ -49,7 +49,9 @@ pub fn parse(s: &str) -> Option<J> {
             }
         }
         fn lit(&mut self, l: &str) -> Option<()> {
-            self.0[self.1..].starts_with(l.as_bytes()).then(|| self.1 += l.len())
+            self.0[self.1..]
+                .starts_with(l.as_bytes())
+                .then(|| self.1 += l.len())
         }
         fn string(&mut self) -> Option<String> {
             (*self.0.get(self.1)? == b'"').then_some(())?;
@@ -166,4 +168,3 @@ pub fn parse(s: &str) -> Option<J> {
     p.ws();
     (p.1 == s.len()).then_some(v)
 }
-

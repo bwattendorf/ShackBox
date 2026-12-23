@@ -141,7 +141,14 @@ pub extern "C" fn sbx_lookup_work_size() -> u32 {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_lookup_work_init(mem: *mut c_void, len: u32) -> c_int {
     // SAFETY: the caller's memory; the state is written whole.
-    unsafe { work::place::<State>(mem, len, TAG, |p| p.write(State { policy: Policy::new(), csv: None })) }
+    unsafe {
+        work::place::<State>(mem, len, TAG, |p| {
+            p.write(State {
+                policy: Policy::new(),
+                csv: None,
+            })
+        })
+    }
 }
 
 /// Mark `work` unused (later calls with it are refused); the caller may
@@ -192,7 +199,9 @@ fn svc(s: c_int) -> Option<Service> {
 /// Build into `out` leaving room for the NUL; the length or a negative
 /// SBX_LOOKUP_B_* code.
 fn build(out: Option<&mut [u8]>, f: impl FnOnce(&mut [u8]) -> Result<usize, BuildError>) -> c_int {
-    let Some(out) = out else { return BuildError::TooLong.code() };
+    let Some(out) = out else {
+        return BuildError::TooLong.code();
+    };
     let room = out.len() - 1;
     let r = match out.get_mut(..room) {
         Some(b) => f(b),
@@ -265,7 +274,10 @@ fn from_c(c: &SbxLookupRec) -> Option<Entry> {
             state: read_text(&c.state),
             country: read_text(&c.country),
             grid: read_text(&c.grid),
-            pos: (c.has_pos != 0).then_some(Pos { lat_e6: c.lat_e6, lon_e6: c.lon_e6 }),
+            pos: (c.has_pos != 0).then_some(Pos {
+                lat_e6: c.lat_e6,
+                lon_e6: c.lon_e6,
+            }),
             dmr_id: c.dmr_id,
             dxcc: c.dxcc,
             cq: c.cq,
@@ -322,7 +334,13 @@ pub extern "C" fn sbx_lookup_aprsfi_credit() -> *const c_char {
 /// # Safety
 /// Strings NUL-terminated or null; `out` valid for `size` bytes or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_login_path(service: c_int, user: *const c_char, pass: *const c_char, out: *mut c_char, size: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_login_path(
+    service: c_int,
+    user: *const c_char,
+    pass: *const c_char,
+    out: *mut c_char,
+    size: u32,
+) -> c_int {
     // SAFETY: caller's contract.
     let (user, pass, out) = unsafe { (cstr(user), cstr(pass), out_buf(out, size)) };
     let login = match (user, pass) {
@@ -343,9 +361,16 @@ pub unsafe extern "C" fn sbx_lookup_login_path(service: c_int, user: *const c_ch
 /// # Safety
 /// Strings NUL-terminated or null; `out` valid for `size` bytes or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_call_path(service: c_int, secret: *const c_char, call: *const c_char, out: *mut c_char, size: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_call_path(
+    service: c_int,
+    secret: *const c_char,
+    call: *const c_char,
+    out: *mut c_char,
+    size: u32,
+) -> c_int {
     // SAFETY: caller's contract.
-    let (secret, call, out) = unsafe { (cstr(secret), cstr(call).unwrap_or(""), out_buf(out, size)) };
+    let (secret, call, out) =
+        unsafe { (cstr(secret), cstr(call).unwrap_or(""), out_buf(out, size)) };
     let key = secret.and_then(SessionKey::parse).unwrap_or_default();
     match svc(service) {
         Some(Service::Qrz) => build(out, |b| qrz::call_path(&key, call, b)),
@@ -361,7 +386,12 @@ pub unsafe extern "C" fn sbx_lookup_call_path(service: c_int, secret: *const c_c
 /// # Safety
 /// As `sbx_lookup_call_path`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_wx_path(api_key: *const c_char, call: *const c_char, out: *mut c_char, size: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_wx_path(
+    api_key: *const c_char,
+    call: *const c_char,
+    out: *mut c_char,
+    size: u32,
+) -> c_int {
     // SAFETY: caller's contract.
     let (key, call, out) = unsafe { (cstr(api_key), cstr(call).unwrap_or(""), out_buf(out, size)) };
     let key = key.and_then(ApiKey::parse).unwrap_or_default();
@@ -386,12 +416,21 @@ pub unsafe extern "C" fn sbx_lookup_id_path(dmr_id: u32, out: *mut c_char, size:
 /// # Safety
 /// `path` NUL-terminated or null; `out` valid for `size` bytes or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_redact(service: c_int, path: *const c_char, out: *mut c_char, size: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_redact(
+    service: c_int,
+    path: *const c_char,
+    out: *mut c_char,
+    size: u32,
+) -> c_int {
     // SAFETY: caller's contract.
     let (path, out) = unsafe { (cstr(path), out_buf(out, size)) };
-    let (Some(s), Some(path), Some(out)) = (svc(service), path, out) else { return -1 };
+    let (Some(s), Some(path), Some(out)) = (svc(service), path, out) else {
+        return -1;
+    };
     let room = out.len() - 1;
-    let n = out.get_mut(..room).map_or(0, |b| url::redact(s, path.as_bytes(), b));
+    let n = out
+        .get_mut(..room)
+        .map_or(0, |b| url::redact(s, path.as_bytes(), b));
     if let Some(z) = out.get_mut(n) {
         *z = 0;
     }
@@ -405,14 +444,34 @@ pub unsafe extern "C" fn sbx_lookup_redact(service: c_int, path: *const c_char, 
 /// # Safety
 /// `body` valid for `len` bytes; `key`/`msg` valid for their sizes or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_parse_session(service: c_int, body: *const u8, len: u32, key: *mut c_char, key_size: u32, msg: *mut c_char, msg_size: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_parse_session(
+    service: c_int,
+    body: *const u8,
+    len: u32,
+    key: *mut c_char,
+    key_size: u32,
+    msg: *mut c_char,
+    msg_size: u32,
+) -> c_int {
     // SAFETY: caller's contract.
-    let (body, key, msg) = unsafe { (bytes(body, len), out_buf(key, key_size), out_buf(msg, msg_size)) };
-    let Some(body) = body else { return Fail::Malformed.code() };
+    let (body, key, msg) = unsafe {
+        (
+            bytes(body, len),
+            out_buf(key, key_size),
+            out_buf(msg, msg_size),
+        )
+    };
+    let Some(body) = body else {
+        return Fail::Malformed.code();
+    };
     let (r, words): (Result<SessionKey, Fail>, Text<96>) = match svc(service) {
         Some(Service::Qrz) => match qrz::parse_session(body) {
             Ok(s) => {
-                let words = if s.error.is_empty() { s.message } else { s.error };
+                let words = if s.error.is_empty() {
+                    s.message
+                } else {
+                    s.error
+                };
                 match s.fail() {
                     None => (Ok(s.key), words),
                     Some(f) => (Err(f), words),
@@ -457,10 +516,18 @@ pub unsafe extern "C" fn sbx_lookup_parse_session(service: c_int, body: *const u
 /// # Safety
 /// `body` valid for `len` bytes; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_parse_call(service: c_int, body: *const u8, len: u32, now: u32, out: *mut SbxLookupRec) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_parse_call(
+    service: c_int,
+    body: *const u8,
+    len: u32,
+    now: u32,
+    out: *mut SbxLookupRec,
+) -> c_int {
     // SAFETY: caller's contract.
     let body = unsafe { bytes(body, len) };
-    let (Some(body), Some(s)) = (body, svc(service)) else { return Fail::Malformed.code() };
+    let (Some(body), Some(s)) = (body, svc(service)) else {
+        return Fail::Malformed.code();
+    };
     if out.is_null() {
         return Fail::Malformed.code();
     }
@@ -488,9 +555,15 @@ pub unsafe extern "C" fn sbx_lookup_parse_call(service: c_int, body: *const u8, 
 /// # Safety
 /// `body` valid for `len` bytes; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_parse_aprs_loc(body: *const u8, len: u32, out: *mut SbxLookupAprs) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_parse_aprs_loc(
+    body: *const u8,
+    len: u32,
+    out: *mut SbxLookupAprs,
+) -> c_int {
     // SAFETY: caller's contract.
-    let Some(body) = (unsafe { bytes(body, len) }) else { return Fail::Malformed.code() };
+    let Some(body) = (unsafe { bytes(body, len) }) else {
+        return Fail::Malformed.code();
+    };
     if out.is_null() {
         return Fail::Malformed.code();
     }
@@ -511,7 +584,10 @@ fn aprs_to_c(l: &AprsLoc) -> SbxLookupAprs {
         time: l.time,
         lasttime: l.lasttime,
         course: l.course.map_or(-1, i32::from),
-        speed_kmh_x10: l.speed_kmh_x10.and_then(|s| i32::try_from(s).ok()).unwrap_or(-1),
+        speed_kmh_x10: l
+            .speed_kmh_x10
+            .and_then(|s| i32::try_from(s).ok())
+            .unwrap_or(-1),
         alt_m: l.alt_m.unwrap_or(0),
         has_alt: i32::from(l.alt_m.is_some()),
         name: [0; 13],
@@ -529,9 +605,15 @@ fn aprs_to_c(l: &AprsLoc) -> SbxLookupAprs {
 /// # Safety
 /// `body` valid for `len` bytes; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_parse_aprs_wx(body: *const u8, len: u32, out: *mut SbxLookupWx) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_parse_aprs_wx(
+    body: *const u8,
+    len: u32,
+    out: *mut SbxLookupWx,
+) -> c_int {
     // SAFETY: caller's contract.
-    let Some(body) = (unsafe { bytes(body, len) }) else { return Fail::Malformed.code() };
+    let Some(body) = (unsafe { bytes(body, len) }) else {
+        return Fail::Malformed.code();
+    };
     if out.is_null() {
         return Fail::Malformed.code();
     }
@@ -558,7 +640,10 @@ fn wx_to_c(w: &AprsWx) -> SbxLookupWx {
         w.rain_midnight_mm_x10,
         w.luminosity_wm2,
     ];
-    let have = vals.iter().enumerate().fold(0u32, |h, (i, v)| h | (u32::from(v.is_some()) << i));
+    let have = vals
+        .iter()
+        .enumerate()
+        .fold(0u32, |h, (i, v)| h | (u32::from(v.is_some()) << i));
     let mut c = SbxLookupWx {
         time: w.time,
         have,
@@ -585,9 +670,15 @@ fn wx_to_c(w: &AprsWx) -> SbxLookupWx {
 /// `work` as for `sbx_lookup_work_done`; `line` valid for `len` bytes or
 /// null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_csv_header_in(work: *mut c_void, line: *const u8, len: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_csv_header_in(
+    work: *mut c_void,
+    line: *const u8,
+    len: u32,
+) -> c_int {
     // SAFETY: caller's contract.
-    let Some(st) = (unsafe { g(work) }) else { return -1 };
+    let Some(st) = (unsafe { g(work) }) else {
+        return -1;
+    };
     // SAFETY: caller's contract.
     let line = unsafe { bytes(line, len) };
     st.csv = line.and_then(CsvColumns::from_header);
@@ -605,12 +696,21 @@ pub unsafe extern "C" fn sbx_lookup_csv_header_in(work: *mut c_void, line: *cons
 /// `work` as for `sbx_lookup_work_done`; `line` valid for `len` bytes or
 /// null; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_csv_row_in(work: *mut c_void, line: *const u8, len: u32, out: *mut SbxLookupRec) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_csv_row_in(
+    work: *mut c_void,
+    line: *const u8,
+    len: u32,
+    out: *mut SbxLookupRec,
+) -> c_int {
     // SAFETY: caller's contract.
-    let Some(st) = (unsafe { g(work) }) else { return -1 };
+    let Some(st) = (unsafe { g(work) }) else {
+        return -1;
+    };
     // SAFETY: caller's contract.
     let line = unsafe { bytes(line, len) };
-    let (Some(cols), Some(line)) = (st.csv, line) else { return -1 };
+    let (Some(cols), Some(line)) = (st.csv, line) else {
+        return -1;
+    };
     if out.is_null() {
         return -1;
     }
@@ -629,12 +729,18 @@ pub unsafe extern "C" fn sbx_lookup_csv_row_in(work: *mut c_void, line: *const u
 /// # Safety
 /// `rec` valid or null; `buf` valid for `size` bytes or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_cache_pack(rec: *const SbxLookupRec, buf: *mut u8, size: u32) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_cache_pack(
+    rec: *const SbxLookupRec,
+    buf: *mut u8,
+    size: u32,
+) -> c_int {
     if rec.is_null() || buf.is_null() || (size as usize) < cache::RECORD_LEN {
         return -1;
     }
     // SAFETY: checked non-null; caller's contract.
-    let Some(e) = from_c(unsafe { &*rec }) else { return -1 };
+    let Some(e) = from_c(unsafe { &*rec }) else {
+        return -1;
+    };
     if e.rec.call.is_empty() {
         return -1;
     }
@@ -649,9 +755,15 @@ pub unsafe extern "C" fn sbx_lookup_cache_pack(rec: *const SbxLookupRec, buf: *m
 /// # Safety
 /// `buf` valid for `len` bytes or null; `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_cache_unpack(buf: *const u8, len: u32, out: *mut SbxLookupRec) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_cache_unpack(
+    buf: *const u8,
+    len: u32,
+    out: *mut SbxLookupRec,
+) -> c_int {
     // SAFETY: caller's contract.
-    let Some(b) = (unsafe { bytes(buf, len) }) else { return -1 };
+    let Some(b) = (unsafe { bytes(buf, len) }) else {
+        return -1;
+    };
     if out.is_null() {
         return -1;
     }
@@ -685,10 +797,18 @@ pub unsafe extern "C" fn sbx_lookup_cache_fresh(rec: *const SbxLookupRec, now: u
 /// `file` valid for `len` bytes or null; `call` NUL-terminated or null;
 /// `out` valid or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_cache_find(file: *const u8, len: u32, service: c_int, call: *const c_char, out: *mut SbxLookupRec) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_cache_find(
+    file: *const u8,
+    len: u32,
+    service: c_int,
+    call: *const c_char,
+    out: *mut SbxLookupRec,
+) -> c_int {
     // SAFETY: caller's contract.
     let (file, call) = unsafe { (bytes(file, len), cstr(call)) };
-    let (Some(file), Some(call), Some(s)) = (file, call, svc(service)) else { return -1 };
+    let (Some(file), Some(call), Some(s)) = (file, call, svc(service)) else {
+        return -1;
+    };
     if out.is_null() {
         return -1;
     }
@@ -708,10 +828,18 @@ pub unsafe extern "C" fn sbx_lookup_cache_find(file: *const u8, len: u32, servic
 /// # Safety
 /// `file` valid for `len` bytes or null; `call` NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_cache_slot(file: *const u8, len: u32, slots: u32, service: c_int, call: *const c_char) -> c_int {
+pub unsafe extern "C" fn sbx_lookup_cache_slot(
+    file: *const u8,
+    len: u32,
+    slots: u32,
+    service: c_int,
+    call: *const c_char,
+) -> c_int {
     // SAFETY: caller's contract.
     let (file, call) = unsafe { (bytes(file, len).unwrap_or(&[]), cstr(call)) };
-    let (Some(call), Some(s)) = (call, svc(service)) else { return -1 };
+    let (Some(call), Some(s)) = (call, svc(service)) else {
+        return -1;
+    };
     if slots == 0 {
         return -1;
     }
@@ -737,7 +865,12 @@ pub unsafe extern "C" fn sbx_lookup_reset_in(work: *mut c_void) {
 /// # Safety
 /// `work` as for `sbx_lookup_work_done`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_configure_in(work: *mut c_void, service: c_int, on: c_int, have_credentials: c_int) {
+pub unsafe extern "C" fn sbx_lookup_configure_in(
+    work: *mut c_void,
+    service: c_int,
+    on: c_int,
+    have_credentials: c_int,
+) {
     // SAFETY: caller's contract.
     if let (Some(st), Some(s)) = (unsafe { g(work) }, svc(service)) {
         st.policy.configure(s, on != 0, have_credentials != 0);
@@ -749,7 +882,11 @@ pub unsafe extern "C" fn sbx_lookup_configure_in(work: *mut c_void, service: c_i
 /// # Safety
 /// `work` as for `sbx_lookup_work_done`; `call` NUL-terminated or null.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_heard_call_in(work: *mut c_void, call: *const c_char, now: u32) {
+pub unsafe extern "C" fn sbx_lookup_heard_call_in(
+    work: *mut c_void,
+    call: *const c_char,
+    now: u32,
+) {
     // SAFETY: caller's contract.
     if let (Some(st), Some(c)) = (unsafe { g(work) }, unsafe { cstr(call) }) {
         st.policy.heard_call(c, now);
@@ -792,16 +929,26 @@ pub unsafe extern "C" fn sbx_lookup_check_in(
         unsafe { *wait_s = 0 };
     }
     // SAFETY: caller's contract.
-    let Some(st) = (unsafe { g(work) }) else { return Decision::Off.code() };
-    let Some(s) = svc(service) else { return Decision::Off.code() };
+    let Some(st) = (unsafe { g(work) }) else {
+        return Decision::Off.code();
+    };
+    let Some(s) = svc(service) else {
+        return Decision::Off.code();
+    };
     // SAFETY: caller's contract.
     let subject = match unsafe { cstr(call) } {
         Some(c) => Subject::Call(c),
         None => Subject::DmrId(dmr_id),
     };
     // SAFETY: caller's contract.
-    let entry = if cached.is_null() { None } else { from_c(unsafe { &*cached }) };
-    let d = st.policy.check(s, subject, now, have_tls != 0, entry.as_ref());
+    let entry = if cached.is_null() {
+        None
+    } else {
+        from_c(unsafe { &*cached })
+    };
+    let d = st
+        .policy
+        .check(s, subject, now, have_tls != 0, entry.as_ref());
     if !wait_s.is_null() {
         // SAFETY: checked non-null.
         unsafe { *wait_s = if let Decision::Wait(w) = d { w } else { 0 } };
@@ -844,7 +991,12 @@ pub unsafe extern "C" fn sbx_lookup_sent_in(work: *mut c_void, service: c_int, n
 /// # Safety
 /// `work` as for `sbx_lookup_work_done`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_lookup_done_in(work: *mut c_void, service: c_int, answered: c_int, now: u32) {
+pub unsafe extern "C" fn sbx_lookup_done_in(
+    work: *mut c_void,
+    service: c_int,
+    answered: c_int,
+    now: u32,
+) {
     // SAFETY: caller's contract.
     if let (Some(st), Some(s)) = (unsafe { g(work) }, svc(service)) {
         st.policy.done(s, answered != 0, now);
@@ -869,7 +1021,16 @@ mod tests {
         assert_eq!(s(sbx_lookup_host(9)), "");
         assert_eq!(s(sbx_lookup_user_agent()), lookups::USER_AGENT);
         assert_eq!(s(sbx_lookup_aprsfi_credit()), aprsfi::CREDIT);
-        for d in [Decision::Go, Decision::Off, Decision::NoCredentials, Decision::NoTls, Decision::NotHeard, Decision::Fresh, Decision::DailyCap, Decision::Wait(3)] {
+        for d in [
+            Decision::Go,
+            Decision::Off,
+            Decision::NoCredentials,
+            Decision::NoTls,
+            Decision::NotHeard,
+            Decision::Fresh,
+            Decision::DailyCap,
+            Decision::Wait(3),
+        ] {
             assert_eq!(s(sbx_lookup_decision_text(d.code())), d.text());
         }
     }
@@ -879,7 +1040,10 @@ mod tests {
         let r = CallRecord {
             call: Text::from_str_lossy("K1ABC"),
             name: Text::from_str_lossy("Pat \u{e9}xample with a long name over forty"),
-            pos: Some(Pos { lat_e6: 1, lon_e6: -2 }),
+            pos: Some(Pos {
+                lat_e6: 1,
+                lon_e6: -2,
+            }),
             ..CallRecord::default()
         };
         let c = to_c(&r, Service::HamQth, 77);
@@ -896,8 +1060,14 @@ mod tests {
         let need = sbx_lookup_work_size();
         let mut m = vec![0u8; need as usize + 3];
         let p = m[3..].as_mut_ptr().cast::<c_void>();
-        assert_eq!(unsafe { sbx_lookup_work_init(core::ptr::null_mut(), need) }, work::WORK_NULL);
-        assert_eq!(unsafe { sbx_lookup_work_init(p, need - 1) }, work::WORK_SMALL);
+        assert_eq!(
+            unsafe { sbx_lookup_work_init(core::ptr::null_mut(), need) },
+            work::WORK_NULL
+        );
+        assert_eq!(
+            unsafe { sbx_lookup_work_init(p, need - 1) },
+            work::WORK_SMALL
+        );
         let q = Service::HamQth as c_int;
         let t = 1_798_000_000u32;
         let mut wait = 9u32;
@@ -909,20 +1079,83 @@ mod tests {
                 sbx_lookup_heard_id_in(w, 3_100_000, t);
                 sbx_lookup_sent_in(w, q, t);
                 sbx_lookup_done_in(w, q, 1, t);
-                assert_eq!(sbx_lookup_check_in(w, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Off.code());
+                assert_eq!(
+                    sbx_lookup_check_in(
+                        w,
+                        q,
+                        c"K1ABC".as_ptr(),
+                        0,
+                        t,
+                        1,
+                        core::ptr::null(),
+                        &mut wait
+                    ),
+                    Decision::Off.code()
+                );
                 assert_eq!(wait, 0);
-                assert_eq!(sbx_lookup_csv_header_in(w, b"RADIO_ID,CALLSIGN".as_ptr(), 17), -1);
+                assert_eq!(
+                    sbx_lookup_csv_header_in(w, b"RADIO_ID,CALLSIGN".as_ptr(), 17),
+                    -1
+                );
             }
         }
         assert_eq!(unsafe { sbx_lookup_work_init(p, need) }, 0);
         unsafe {
-            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Off.code());
+            assert_eq!(
+                sbx_lookup_check_in(
+                    p,
+                    q,
+                    c"K1ABC".as_ptr(),
+                    0,
+                    t,
+                    1,
+                    core::ptr::null(),
+                    &mut wait
+                ),
+                Decision::Off.code()
+            );
             sbx_lookup_configure_in(p, q, 1, 1);
-            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::NotHeard.code());
+            assert_eq!(
+                sbx_lookup_check_in(
+                    p,
+                    q,
+                    c"K1ABC".as_ptr(),
+                    0,
+                    t,
+                    1,
+                    core::ptr::null(),
+                    &mut wait
+                ),
+                Decision::NotHeard.code()
+            );
             sbx_lookup_heard_call_in(p, c"K1ABC".as_ptr(), t);
-            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Go.code());
+            assert_eq!(
+                sbx_lookup_check_in(
+                    p,
+                    q,
+                    c"K1ABC".as_ptr(),
+                    0,
+                    t,
+                    1,
+                    core::ptr::null(),
+                    &mut wait
+                ),
+                Decision::Go.code()
+            );
             sbx_lookup_work_done(p);
-            assert_eq!(sbx_lookup_check_in(p, q, c"K1ABC".as_ptr(), 0, t, 1, core::ptr::null(), &mut wait), Decision::Off.code());
+            assert_eq!(
+                sbx_lookup_check_in(
+                    p,
+                    q,
+                    c"K1ABC".as_ptr(),
+                    0,
+                    t,
+                    1,
+                    core::ptr::null(),
+                    &mut wait
+                ),
+                Decision::Off.code()
+            );
         }
     }
 

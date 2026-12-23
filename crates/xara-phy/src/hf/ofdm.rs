@@ -1,9 +1,9 @@
-use crate::prelude::*;
 use crate::constellation::constellation;
 use crate::hf::level::{Level, Waveform};
 use crate::hf::psk::symbol_map;
 use crate::ofdm::{self, Layout};
 use crate::phasor::Phasors;
+use crate::prelude::*;
 use num_complex::Complex64;
 
 pub use crate::ofdm::{NCP, NFFT, NWIN, fall};
@@ -11,16 +11,24 @@ pub use crate::ofdm::{NCP, NFFT, NWIN, fall};
 pub const PILOT_PERIOD: u32 = 8;
 
 pub const fn qam_pilot(bin: u32, s: u32) -> bool {
-    if bin.is_multiple_of(2) { s % PILOT_PERIOD == 2 } else { s % PILOT_PERIOD == 3 }
+    if bin.is_multiple_of(2) {
+        s % PILOT_PERIOD == 2
+    } else {
+        s % PILOT_PERIOD == 3
+    }
 }
 
 fn bins(l: &Level) -> Option<(u32, usize)> {
-    let Waveform::Ofdm { first, nc, .. } = l.waveform else { return None };
+    let Waveform::Ofdm { first, nc, .. } = l.waveform else {
+        return None;
+    };
     Some((first, nc as usize))
 }
 
 pub fn frame_rows(l: &Level, other: &[u16], phasors: &Phasors, tx: &[u8]) -> Vec<Vec<Complex64>> {
-    let Some((first, nc)) = bins(l) else { return Vec::new() };
+    let Some((first, nc)) = bins(l) else {
+        return Vec::new();
+    };
     let map = symbol_map(l, other);
     let layout = Layout {
         spf: l.spf() as usize,
@@ -33,7 +41,9 @@ pub fn frame_rows(l: &Level, other: &[u16], phasors: &Phasors, tx: &[u8]) -> Vec
     let mut rows = vec![vec![Complex64::default(); nc]; layout.spf - 1];
     let bins = (0..nc).map(|bi| first as usize + bi);
     let pilot = |b: usize, s: usize| qam_pilot(b as u32, s as u32);
-    layout.cells(bins, pilot, tx, |bi, b, r, cell| rows[r][bi] = cell * phasors.at(b, r).conj());
+    layout.cells(bins, pilot, tx, |bi, b, r, cell| {
+        rows[r][bi] = cell * phasors.at(b, r).conj()
+    });
     rows
 }
 
@@ -48,7 +58,9 @@ pub fn modulate(
     txs: &[Vec<u8>],
     rand: &mut dyn FnMut(u32) -> u32,
 ) -> Vec<f64> {
-    let Some((first, nc)) = bins(l) else { return Vec::new() };
+    let Some((first, nc)) = bins(l) else {
+        return Vec::new();
+    };
     let cst = constellation(l.bps);
     let lead = l.lead_in() as usize;
     let mut draw = || {
@@ -60,7 +72,9 @@ pub fn modulate(
         }
         rows
     };
-    let mut sets: Vec<_> = (0..if txs.len() > 1 { 3 } else { 1 }).map(|_| draw()).collect();
+    let mut sets: Vec<_> = (0..if txs.len() > 1 { 3 } else { 1 })
+        .map(|_| draw())
+        .collect();
     let mut rows = sets.swap_remove(sets.len() / 2);
     for tx in txs {
         rows.extend(frame_rows(l, other, phasors, tx));

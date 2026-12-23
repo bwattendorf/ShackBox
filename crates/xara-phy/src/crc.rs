@@ -3,7 +3,11 @@ pub fn crc16_genibus(data: &[u8]) -> u16 {
     for &b in data {
         c ^= u16::from(b) << 8;
         for _ in 0..8 {
-            c = if c & 0x8000 != 0 { (c << 1) ^ 0x1021 } else { c << 1 };
+            c = if c & 0x8000 != 0 {
+                (c << 1) ^ 0x1021
+            } else {
+                c << 1
+            };
         }
     }
     c ^ 0xFFFF

@@ -43,7 +43,12 @@ pub fn used_len(k: usize, p: usize) -> usize {
 pub fn split(llr: &[f64], perm: &[u32], p: usize) -> Split {
     let k = perm.len();
     let t_len = k + 3;
-    let mut s = Split { ls: vec![0.0; t_len], lp1: vec![0.0; t_len], ls2: vec![0.0; t_len], lp2: vec![0.0; t_len] };
+    let mut s = Split {
+        ls: vec![0.0; t_len],
+        lp1: vec![0.0; t_len],
+        ls2: vec![0.0; t_len],
+        lp2: vec![0.0; t_len],
+    };
     let mut it = llr.iter().map(|&v| if v.is_finite() { v } else { 0.0 });
     // ShackBox port: missing LLRs read as erasures (0) instead of a panic.
     let mut next = || it.next().unwrap_or(0.0);
@@ -83,7 +88,11 @@ impl CrcCheck<'_> {
         bits[..self.nbytes * 8]
             .chunks(8)
             .zip(self.white.chunks(8))
-            .map(|(b, w)| b.iter().zip(w).fold(0u8, |v, (&x, &y)| (v << 1) | ((x ^ y) & 1)))
+            .map(|(b, w)| {
+                b.iter()
+                    .zip(w)
+                    .fold(0u8, |v, (&x, &y)| (v << 1) | ((x ^ y) & 1))
+            })
             .collect()
     }
 
@@ -99,7 +108,11 @@ pub enum Kind {
 }
 
 impl Kind {
-    pub const DEFAULT: Kind = if cfg!(fixed_turbo) { Kind::Fixed } else { Kind::Float };
+    pub const DEFAULT: Kind = if cfg!(fixed_turbo) {
+        Kind::Fixed
+    } else {
+        Kind::Float
+    };
 }
 
 pub struct Decoder {
@@ -127,7 +140,13 @@ impl Decoder {
     ) -> Decoded {
         match self.kind {
             Kind::Float => engine::run(&float::Float { scale }, sp, perm, iters, early),
-            Kind::Fixed => engine::run(&fixed::Fixed::<simd::Native>::new(sp, scale), sp, perm, iters, early),
+            Kind::Fixed => engine::run(
+                &fixed::Fixed::<simd::Native>::new(sp, scale),
+                sp,
+                perm,
+                iters,
+                early,
+            ),
         }
     }
 }

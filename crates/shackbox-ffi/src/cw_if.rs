@@ -209,7 +209,11 @@ pub(crate) mod tests {
             quiet = if sbx_cw_busy() == 0 { quiet + 1 } else { 0 };
             for _ in 0..per {
                 ph += 2.0 * core::f32::consts::PI * 700.0 / rate as f32;
-                out.push(if key == 1 { (8000.0 * ph.sin()) as i16 } else { 0 });
+                out.push(if key == 1 {
+                    (8000.0 * ph.sin()) as i16
+                } else {
+                    0
+                });
             }
         }
         out

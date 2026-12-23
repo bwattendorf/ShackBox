@@ -11,7 +11,10 @@ use ardop::tx::Modulator;
 struct Rng(u64);
 impl Rng {
     fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.0 >> 11
     }
     fn uniform(&mut self) -> f64 {
@@ -38,7 +41,13 @@ impl Station {
     fn new(call: &str, bw: Bandwidth, forced: bool) -> Station {
         let id = StationId::parse(call.as_bytes()).unwrap();
         Station {
-            arq: Arq::new(Config::new(id, BandwidthSetting { bandwidth: bw, forced })),
+            arq: Arq::new(Config::new(
+                id,
+                BandwidthSetting {
+                    bandwidth: bw,
+                    forced,
+                },
+            )),
             tx: Box::new(Modulator::new()),
             rx: Box::new(Demodulator::new()),
             sending: false,
@@ -68,7 +77,13 @@ fn sigma_for(snr_db: f64) -> f64 {
 }
 
 /// Run until `done` or `max_s` seconds of channel time.
-fn run(a: &mut Station, b: &mut Station, ch: &mut Channel, max_s: u64, done: &mut dyn FnMut(&mut Station, &mut Station) -> bool) {
+fn run(
+    a: &mut Station,
+    b: &mut Station,
+    ch: &mut Channel,
+    max_s: u64,
+    done: &mut dyn FnMut(&mut Station, &mut Station) -> bool,
+) {
     let mut out_a = [0i16; BLOCK];
     let mut out_b = [0i16; BLOCK];
     while ch.now_ms < max_s * 1000 {
@@ -111,7 +126,9 @@ fn run(a: &mut Station, b: &mut Station, ch: &mut Channel, max_s: u64, done: &mu
             let mut buf = [0i16; BLOCK];
             for (i, v) in buf.iter_mut().enumerate() {
                 let s = if lost { 0.0 } else { out[i] as f64 };
-                *v = (s + ch.sigma * ch.rng.gauss()).round().clamp(-32768.0, 32767.0) as i16;
+                *v = (s + ch.sigma * ch.rng.gauss())
+                    .round()
+                    .clamp(-32768.0, 32767.0) as i16;
             }
             let mut frames = vec![];
             rx.rx.push(&buf, &mut |f| frames.push(f.clone()));
@@ -137,7 +154,12 @@ fn run(a: &mut Station, b: &mut Station, ch: &mut Channel, max_s: u64, done: &mu
 }
 
 fn channel(seed: u64, snr_db: f64, loss: f64) -> Channel {
-    Channel { rng: Rng(seed), sigma: sigma_for(snr_db), loss, now_ms: 0 }
+    Channel {
+        rng: Rng(seed),
+        sigma: sigma_for(snr_db),
+        loss,
+        now_ms: 0,
+    }
 }
 
 fn data(seed: u64, n: usize) -> Vec<u8> {
@@ -155,13 +177,22 @@ fn connected(s: &Station) -> Option<Bandwidth> {
 fn connect(a: &mut Station, b: &mut Station, ch: &mut Channel) {
     let target = b.arq.config().mycall;
     assert!(a.arq.connect(&target, ch.now_ms));
-    run(a, b, ch, ch.now_ms / 1000 + 60, &mut |a, b| a.arq.state().connected() && b.arq.state().connected());
-    assert!(a.arq.state().connected() && b.arq.state().connected(), "not connected: {:?} {:?}", a.events, b.events);
+    run(a, b, ch, ch.now_ms / 1000 + 60, &mut |a, b| {
+        a.arq.state().connected() && b.arq.state().connected()
+    });
+    assert!(
+        a.arq.state().connected() && b.arq.state().connected(),
+        "not connected: {:?} {:?}",
+        a.events,
+        b.events
+    );
 }
 
 fn disconnect(a: &mut Station, b: &mut Station, ch: &mut Channel) {
     a.arq.disconnect(ch.now_ms);
-    run(a, b, ch, ch.now_ms / 1000 + 60, &mut |a, b| a.arq.state() == State::Disc && b.arq.state() == State::Disc);
+    run(a, b, ch, ch.now_ms / 1000 + 60, &mut |a, b| {
+        a.arq.state() == State::Disc && b.arq.state() == State::Disc
+    });
     assert_eq!(a.arq.state(), State::Disc);
     assert_eq!(b.arq.state(), State::Disc);
     assert!(a.events.contains(&Event::Disconnected));
@@ -179,7 +210,9 @@ fn connect_send_disconnect_2000_hz() {
     let msg = data(10, 4000);
     assert_eq!(a.arq.send(&msg), msg.len());
     let t0 = ch.now_ms;
-    run(&mut a, &mut b, &mut ch, 400, &mut |_, b| b.got.len() >= 4000);
+    run(&mut a, &mut b, &mut ch, 400, &mut |_, b| {
+        b.got.len() >= 4000
+    });
     assert_eq!(b.got, msg);
     let st = a.arq.stats();
     println!("4000 bytes in {} s, {:?}", (ch.now_ms - t0) / 1000, st);
@@ -198,11 +231,15 @@ fn both_ways_with_losses_and_noise_500_hz() {
     let ab = data(20, 1500);
     let ba = data(21, 700);
     a.arq.send(&ab);
-    run(&mut a, &mut b, &mut ch, 900, &mut |_, b| b.got.len() >= 1500);
+    run(&mut a, &mut b, &mut ch, 900, &mut |_, b| {
+        b.got.len() >= 1500
+    });
     assert_eq!(b.got, ab);
     // B now has data: it BREAKs and sends it back.
     b.arq.send(&ba);
-    run(&mut a, &mut b, &mut ch, 1500, &mut |a, _| a.got.len() >= 700);
+    run(&mut a, &mut b, &mut ch, 1500, &mut |a, _| {
+        a.got.len() >= 700
+    });
     assert_eq!(a.got, ba);
     assert!(b.events.contains(&Event::NowIss), "{:?}", b.events);
     assert!(a.events.contains(&Event::NowIrs), "{:?}", a.events);
@@ -219,7 +256,9 @@ fn bandwidth_negotiation_and_refusal() {
     let mut ch = channel(3, 30.0, 0.0);
     let target = b.arq.config().mycall;
     assert!(a.arq.connect(&target, 0));
-    run(&mut a, &mut b, &mut ch, 30, &mut |a, _| a.arq.state() == State::Disc);
+    run(&mut a, &mut b, &mut ch, 30, &mut |a, _| {
+        a.arq.state() == State::Disc
+    });
     assert_eq!(a.events, vec![Event::Rejected(ardop::frames::CON_REJ_BW)]);
     assert_eq!(b.arq.state(), State::Disc);
     // forced 1000 against a 2000 maximum: 1000
@@ -240,7 +279,9 @@ fn nobody_answers() {
     let mut ch = channel(4, 30.0, 0.0);
     let target = b.arq.config().mycall;
     assert!(a.arq.connect(&target, 0));
-    run(&mut a, &mut b, &mut ch, 60, &mut |a, _| a.arq.state() == State::Disc);
+    run(&mut a, &mut b, &mut ch, 60, &mut |a, _| {
+        a.arq.state() == State::Disc
+    });
     assert_eq!(a.events, vec![Event::ConnectFailed]);
     assert_eq!(a.arq.stats().frames_sent, 5);
     // a call to someone else is not answered either
@@ -249,7 +290,9 @@ fn nobody_answers() {
     let other = StationId::parse(b"N0CALL").unwrap();
     let mut ch = channel(5, 30.0, 0.0);
     assert!(c.arq.connect(&other, 0));
-    run(&mut c, &mut d, &mut ch, 60, &mut |c, _| c.arq.state() == State::Disc);
+    run(&mut c, &mut d, &mut ch, 60, &mut |c, _| {
+        c.arq.state() == State::Disc
+    });
     assert_eq!(c.events, vec![Event::ConnectFailed]);
     assert_eq!(d.arq.stats().frames_sent, 0);
 }
@@ -268,7 +311,9 @@ fn other_station_vanishes() {
     // B goes silent for good: every transmission lost from now on
     ch.loss = 1.0;
     let t0 = ch.now_ms;
-    run(&mut a, &mut b, &mut ch, t0 / 1000 + 60, &mut |a, b| a.arq.state() == State::Disc && b.arq.state() == State::Disc);
+    run(&mut a, &mut b, &mut ch, t0 / 1000 + 60, &mut |a, b| {
+        a.arq.state() == State::Disc && b.arq.state() == State::Disc
+    });
     assert!(a.events.contains(&Event::TimedOut), "{:?}", a.events);
     assert!(b.events.contains(&Event::TimedOut), "{:?}", b.events);
     assert!(ch.now_ms - t0 >= 20_000);

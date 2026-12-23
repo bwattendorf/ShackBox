@@ -187,7 +187,10 @@ pub unsafe extern "C" fn sbx_satup_bird(i: u32, out: *mut CBird) -> c_int {
 /// The first table entry with this catalog number, or `E_INDEX`.
 #[no_mangle]
 pub extern "C" fn sbx_satup_bird_find(norad: u32) -> c_int {
-    BIRDS.iter().position(|b| b.norad == norad).map_or(E_INDEX, |i| i as c_int)
+    BIRDS
+        .iter()
+        .position(|b| b.norad == norad)
+        .map_or(E_INDEX, |i| i as c_int)
 }
 
 fn set(r: Result<Planner, PlanError>) -> c_int {
@@ -214,13 +217,26 @@ pub extern "C" fn sbx_satup_use_bird(i: u32, step_hz: u32) -> c_int {
 /// Plan for an FM bird given by hand. `ctcss_dhz` 0 for no tone.
 #[no_mangle]
 pub extern "C" fn sbx_satup_use_fm(up_hz: u32, dn_hz: u32, ctcss_dhz: u16, step_hz: u32) -> c_int {
-    set(Planner::fm(u64::from(up_hz), u64::from(dn_hz), ctcss_dhz, step_hz))
+    set(Planner::fm(
+        u64::from(up_hz),
+        u64::from(dn_hz),
+        ctcss_dhz,
+        step_hz,
+    ))
 }
 
 /// Plan for a linear transponder given by hand, worked at `point_hz` in
 /// the downlink passband (satellite frame). `inverting` 0 or 1.
 #[no_mangle]
-pub extern "C" fn sbx_satup_use_linear(up_lo_hz: u32, up_hi_hz: u32, dn_lo_hz: u32, dn_hi_hz: u32, inverting: u8, point_hz: u32, step_hz: u32) -> c_int {
+pub extern "C" fn sbx_satup_use_linear(
+    up_lo_hz: u32,
+    up_hi_hz: u32,
+    dn_lo_hz: u32,
+    dn_hi_hz: u32,
+    inverting: u8,
+    point_hz: u32,
+    step_hz: u32,
+) -> c_int {
     if inverting > 1 {
         return E_ARG;
     }
@@ -240,7 +256,9 @@ pub extern "C" fn sbx_satup_use_linear(up_lo_hz: u32, up_hi_hz: u32, dn_lo_hz: u
 #[no_mangle]
 pub extern "C" fn sbx_satup_set_point(point_hz: u32) -> c_int {
     match planner().as_mut() {
-        Some(p) => p.set_point(u64::from(point_hz)).map_or_else(plan_err, |()| 0),
+        Some(p) => p
+            .set_point(u64::from(point_hz))
+            .map_or_else(plan_err, |()| 0),
         None => E_NO_PLAN,
     }
 }
@@ -252,7 +270,11 @@ pub extern "C" fn sbx_satup_set_point(point_hz: u32) -> c_int {
 /// # Safety
 /// `point_hz` is writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_satup_point_from_heard(heard_hz: u32, range_rate_mm_s: i32, point_hz: *mut u32) -> c_int {
+pub unsafe extern "C" fn sbx_satup_point_from_heard(
+    heard_hz: u32,
+    range_rate_mm_s: i32,
+    point_hz: *mut u32,
+) -> c_int {
     if point_hz.is_null() {
         return E_ARG;
     }
@@ -268,7 +290,9 @@ pub unsafe extern "C" fn sbx_satup_point_from_heard(heard_hz: u32, range_rate_mm
 /// The plan's CTCSS tone, tenths of a hertz (0: none), or `E_NO_PLAN`.
 #[no_mangle]
 pub extern "C" fn sbx_satup_ctcss_dhz() -> c_int {
-    planner().as_ref().map_or(E_NO_PLAN, |p| c_int::from(p.ctcss_dhz()))
+    planner()
+        .as_ref()
+        .map_or(E_NO_PLAN, |p| c_int::from(p.ctcss_dhz()))
 }
 
 /// The frequencies for satellite `sat_idx` (from `sbx_sat_*`) at
@@ -306,7 +330,14 @@ pub unsafe extern "C" fn sbx_satup_at(sat_idx: u32, unix_ms: i64, out: *mut CFre
 /// # Safety
 /// `out` has room for `cap` entries.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_satup_plan(sat_idx: u32, from_ms: i64, to_ms: i64, step_ms: u32, out: *mut CFreqs, cap: u32) -> c_int {
+pub unsafe extern "C" fn sbx_satup_plan(
+    sat_idx: u32,
+    from_ms: i64,
+    to_ms: i64,
+    step_ms: u32,
+    out: *mut CFreqs,
+    cap: u32,
+) -> c_int {
     if out.is_null() || step_ms < 100 || to_ms < from_ms {
         return E_ARG;
     }
@@ -374,14 +405,35 @@ mod tests {
         assert!(i >= 0);
         let mut b = CBird::default();
         assert_eq!(unsafe { sbx_satup_bird(i as u32, &mut b) }, 0);
-        let name: Vec<u8> = b.name.iter().take_while(|&&c| c != 0).map(|&c| c as u8).collect();
+        let name: Vec<u8> = b
+            .name
+            .iter()
+            .take_while(|&&c| c != 0)
+            .map(|&c| c as u8)
+            .collect();
         assert_eq!(name, b"SO-50");
-        assert_eq!((b.kind, b.ctcss_dhz, b.arm_ctcss_dhz, b.ic705_ok, b.plannable), (0, 670, 744, 1, 1));
+        assert_eq!(
+            (
+                b.kind,
+                b.ctcss_dhz,
+                b.arm_ctcss_dhz,
+                b.ic705_ok,
+                b.plannable
+            ),
+            (0, 670, 744, 1, 1)
+        );
         assert_eq!(unsafe { sbx_satup_bird(n as u32, &mut b) }, E_INDEX);
         let ao7b = (0..n as u32).find(|&k| {
             let mut x = CBird::default();
             unsafe { sbx_satup_bird(k, &mut x) };
-            x.name.starts_with(&[b'A' as c_char, b'O' as c_char, b'-' as c_char, b'7' as c_char, b' ' as c_char, b'B' as c_char])
+            x.name.starts_with(&[
+                b'A' as c_char,
+                b'O' as c_char,
+                b'-' as c_char,
+                b'7' as c_char,
+                b' ' as c_char,
+                b'B' as c_char,
+            ])
         });
         let ao7b = ao7b.unwrap();
         unsafe { sbx_satup_bird(ao7b, &mut b) };
@@ -396,12 +448,25 @@ mod tests {
         assert_eq!(sbx_satup_ctcss_dhz(), 670);
         assert_eq!(sbx_satup_set_point(436_795_000), E_PASSBAND);
 
-        assert_eq!(unsafe { sbx_sat_load(SO50.as_ptr().cast(), SO50.len() as u32) }, 1);
+        assert_eq!(
+            unsafe { sbx_sat_load(SO50.as_ptr().cast(), SO50.len() as u32) },
+            1
+        );
         assert_eq!(sbx_sat_set_observer(42_360_000, -71_060_000, 20), 0);
         // 2026-12-21 00:00 UTC, one day.
         let t0 = 1_797_811_200_000i64;
         let mut ps = [CPass::default(); 8];
-        let k = unsafe { sbx_sat_passes(0, t0, 86_400, 2000, ps.as_mut_ptr(), 8, core::ptr::null_mut()) };
+        let k = unsafe {
+            sbx_sat_passes(
+                0,
+                t0,
+                86_400,
+                2000,
+                ps.as_mut_ptr(),
+                8,
+                core::ptr::null_mut(),
+            )
+        };
         assert!(k >= 1, "{k}");
         let p = ps[0];
         let mut pts = [CFreqs::default(); 200];
@@ -417,7 +482,10 @@ mod tests {
         assert!(first.dn_hz > 436_795_000 && first.up_hz < 145_850_000);
         assert!(last.dn_hz < 436_795_000 && last.up_hz > 145_850_000);
         for q in &pts[..m as usize] {
-            assert!(q.up_err_mhz.abs() <= 500 && q.dn_err_mhz.abs() <= 501, "{q:?}");
+            assert!(
+                q.up_err_mhz.abs() <= 500 && q.dn_err_mhz.abs() <= 501,
+                "{q:?}"
+            );
             assert_eq!(q.ctcss_dhz, 670);
         }
         // The same numbers as the library.
@@ -426,28 +494,85 @@ mod tests {
         assert_eq!((f.up_hz, f.dn_hz), lib);
 
         // Linear by hand (RS-44's passbands), point moved, then by ear.
-        assert_eq!(sbx_satup_use_linear(145_935_000, 145_995_000, 435_610_000, 435_670_000, 1, 435_640_000, 10), 0);
+        assert_eq!(
+            sbx_satup_use_linear(
+                145_935_000,
+                145_995_000,
+                435_610_000,
+                435_670_000,
+                1,
+                435_640_000,
+                10
+            ),
+            0
+        );
         assert_eq!(sbx_satup_ctcss_dhz(), 0);
         assert_eq!(sbx_satup_set_point(435_600_000), E_PASSBAND);
         assert_eq!(sbx_satup_set_point(435_620_000), 0);
         assert_eq!(unsafe { sbx_satup_at(0, p.aos_ms, &mut f) }, 0);
         assert_eq!(f.dn_hz % 10, 0);
         let mut pt = 0u32;
-        assert_eq!(unsafe { sbx_satup_point_from_heard(f.dn_hz, f.range_rate_mm_s, &mut pt) }, 0);
+        assert_eq!(
+            unsafe { sbx_satup_point_from_heard(f.dn_hz, f.range_rate_mm_s, &mut pt) },
+            0
+        );
         assert!(pt.abs_diff(435_620_000) <= 6, "{pt}");
-        assert_eq!(unsafe { sbx_satup_point_from_heard(f.dn_hz, 25_000_000, &mut pt) }, E_RANGE_RATE);
+        assert_eq!(
+            unsafe { sbx_satup_point_from_heard(f.dn_hz, 25_000_000, &mut pt) },
+            E_RANGE_RATE
+        );
 
         // Refusals.
-        assert_eq!(sbx_satup_use_fm(146_520_000, 436_795_000, 0, 1), E_OUTSIDE_UP);
-        assert_eq!(sbx_satup_use_fm(145_850_000, 446_000_000, 0, 1), E_OUTSIDE_DOWN);
+        assert_eq!(
+            sbx_satup_use_fm(146_520_000, 436_795_000, 0, 1),
+            E_OUTSIDE_UP
+        );
+        assert_eq!(
+            sbx_satup_use_fm(145_850_000, 446_000_000, 0, 1),
+            E_OUTSIDE_DOWN
+        );
         assert_eq!(sbx_satup_use_fm(145_850_000, 436_795_000, 671, 1), E_TONE);
-        assert_eq!(sbx_satup_use_fm(145_850_000, 436_795_000, 0, 200_000), E_STEP);
-        assert_eq!(sbx_satup_use_linear(145_935_000, 145_995_000, 435_610_000, 435_660_000, 1, 435_640_000, 1), E_BAD_PASSBAND);
-        assert_eq!(sbx_satup_use_linear(145_935_000, 145_995_000, 435_610_000, 435_670_000, 2, 435_640_000, 1), E_ARG);
+        assert_eq!(
+            sbx_satup_use_fm(145_850_000, 436_795_000, 0, 200_000),
+            E_STEP
+        );
+        assert_eq!(
+            sbx_satup_use_linear(
+                145_935_000,
+                145_995_000,
+                435_610_000,
+                435_660_000,
+                1,
+                435_640_000,
+                1
+            ),
+            E_BAD_PASSBAND
+        );
+        assert_eq!(
+            sbx_satup_use_linear(
+                145_935_000,
+                145_995_000,
+                435_610_000,
+                435_670_000,
+                2,
+                435_640_000,
+                1
+            ),
+            E_ARG
+        );
         unsafe {
-            assert_eq!(sbx_satup_plan(0, p.aos_ms, p.los_ms, 99, pts.as_mut_ptr(), 10), E_ARG);
-            assert_eq!(sbx_satup_plan(0, p.los_ms, p.aos_ms, 1000, pts.as_mut_ptr(), 10), E_ARG);
-            assert_eq!(sbx_satup_plan(5, p.aos_ms, p.los_ms, 1000, pts.as_mut_ptr(), 10), E_INDEX);
+            assert_eq!(
+                sbx_satup_plan(0, p.aos_ms, p.los_ms, 99, pts.as_mut_ptr(), 10),
+                E_ARG
+            );
+            assert_eq!(
+                sbx_satup_plan(0, p.los_ms, p.aos_ms, 1000, pts.as_mut_ptr(), 10),
+                E_ARG
+            );
+            assert_eq!(
+                sbx_satup_plan(5, p.aos_ms, p.los_ms, 1000, pts.as_mut_ptr(), 10),
+                E_INDEX
+            );
             assert_eq!(sbx_satup_at(0, p.aos_ms, core::ptr::null_mut()), E_ARG);
         }
         assert_eq!(sbx_satup_c_m_s(), 299_792_458);

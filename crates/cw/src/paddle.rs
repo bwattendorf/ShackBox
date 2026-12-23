@@ -51,9 +51,17 @@ impl PaddleMode {
 enum State {
     Idle,
     /// Sending an element; `t` ticks done of `len`.
-    Mark { dah: bool, t: u32, len: u32 },
+    Mark {
+        dah: bool,
+        t: u32,
+        len: u32,
+    },
     /// The gap after an element.
-    Gap { dah: bool, t: u32, len: u32 },
+    Gap {
+        dah: bool,
+        t: u32,
+        len: u32,
+    },
 }
 
 pub struct Paddle {
@@ -170,7 +178,11 @@ impl Paddle {
     }
 
     fn mark_len(&self, dah: bool) -> u32 {
-        let base = if dah { self.dit as i64 * 3 } else { self.dit as i64 };
+        let base = if dah {
+            self.dit as i64 * 3
+        } else {
+            self.dit as i64
+        };
         (base + self.weight_ticks()).max(1) as u32
     }
 
@@ -267,7 +279,10 @@ impl Paddle {
                     return false;
                 }
                 let held = self.sampled;
-                let next = self.mem.take().or_else(|| self.choose(held.0, held.1, Some(cur)));
+                let next = self
+                    .mem
+                    .take()
+                    .or_else(|| self.choose(held.0, held.1, Some(cur)));
                 self.state = State::Idle;
                 if let Some(e) = next {
                     self.state = State::Mark {
@@ -397,7 +412,10 @@ mod tests {
         // ...but one past half the dit is remembered.
         let mut b50 = keyer(PaddleMode::IambicB);
         assert!(b50.set_latch_pct(50, 50));
-        assert_eq!(play(&mut b50, 1500, |i| (i < 50, (35..45).contains(&i))), ".-");
+        assert_eq!(
+            play(&mut b50, 1500, |i| (i < 50, (35..45).contains(&i))),
+            ".-"
+        );
         assert!(!b50.set_latch_pct(101, 0));
     }
 

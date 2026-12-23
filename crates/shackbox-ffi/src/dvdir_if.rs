@@ -178,7 +178,9 @@ pub unsafe extern "C" fn sbx_dvdir_get(i: c_int, out: *mut SbxDvEntry) -> c_int 
         return -1;
     }
     let Some(dir) = g().dir else { return -1 };
-    let Some(e) = dir.get(i as usize) else { return -1 };
+    let Some(e) = dir.get(i as usize) else {
+        return -1;
+    };
     let mut o = SbxDvEntry::default();
     fill(&mut o, &e);
     unsafe { *out = o };
@@ -269,7 +271,9 @@ pub unsafe extern "C" fn sbx_dvdir_filtered_get(j: c_int, out: *mut SbxDvEntry) 
     let Some(&idx) = st.matches.get(..st.match_n).and_then(|m| m.get(j as usize)) else {
         return -1;
     };
-    let Some(e) = dir.get(idx as usize) else { return -1 };
+    let Some(e) = dir.get(idx as usize) else {
+        return -1;
+    };
     let mut o = SbxDvEntry::default();
     fill(&mut o, &e);
     unsafe { *out = o };
@@ -284,7 +288,10 @@ pub extern "C" fn sbx_dvdir_filtered_index(j: c_int) -> c_int {
         return -1;
     }
     let st = g();
-    st.matches.get(..st.match_n).and_then(|m| m.get(j as usize)).map_or(-1, |&i| i as c_int)
+    st.matches
+        .get(..st.match_n)
+        .and_then(|m| m.get(j as usize))
+        .map_or(-1, |&i| i as c_int)
 }
 
 /// Find the nearest D-STAR repeaters to a position (1e-7 degrees). Returns
@@ -312,7 +319,9 @@ pub unsafe extern "C" fn sbx_dvdir_nearest_get(i: c_int, out: *mut SbxDvEntry) -
     if out.is_null() || i < 0 {
         return -1;
     }
-    let Some(f) = g().near.get(i as usize) else { return -1 };
+    let Some(f) = g().near.get(i as usize) else {
+        return -1;
+    };
     let mut o = SbxDvEntry::default();
     fill(&mut o, &f.entry);
     o.dist_m = f.dist_m;
@@ -367,7 +376,9 @@ pub extern "C" fn sbx_dvfav_contains(i: c_int) -> c_int {
     }
     let st = g();
     let Some(dir) = st.dir else { return -1 };
-    let Some(e) = dir.get(i as usize) else { return -1 };
+    let Some(e) = dir.get(i as usize) else {
+        return -1;
+    };
     i32::from(st.fav.contains(&e))
 }
 
@@ -380,7 +391,9 @@ pub extern "C" fn sbx_dvfav_toggle(i: c_int) -> c_int {
     }
     let st = g();
     let Some(dir) = st.dir else { return -1 };
-    let Some(e) = dir.get(i as usize) else { return -1 };
+    let Some(e) = dir.get(i as usize) else {
+        return -1;
+    };
     if !st.fav.contains(&e) && st.fav.is_full() {
         return -1;
     }

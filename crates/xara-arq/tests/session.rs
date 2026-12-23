@@ -18,7 +18,12 @@ impl Sim {
     fn caller() -> Self {
         let mut cfg = Config::new(Bandwidth::Hz2300, "N0CALL");
         cfg.cwid = true;
-        Self { s: Session::new(cfg), now: 0, host: Vec::new(), txq: Vec::new() }
+        Self {
+            s: Session::new(cfg),
+            now: 0,
+            host: Vec::new(),
+            txq: Vec::new(),
+        }
     }
 
     fn drain(&mut self) -> Vec<Tx> {
@@ -49,7 +54,16 @@ impl Sim {
         self.now += SECOND / 5;
         let hits = [31, 15, 14][fmt];
         let fmt = Fmt::from_index(fmt).unwrap();
-        self.s.on_ctrl(self.now, CtrlIn { code, fmt, hits, snr_norm: 20.0, t_end: self.now });
+        self.s.on_ctrl(
+            self.now,
+            CtrlIn {
+                code,
+                fmt,
+                hits,
+                snr_norm: 20.0,
+                t_end: self.now,
+            },
+        );
     }
 
     fn wait(&mut self, secs: f64) {
@@ -73,15 +87,32 @@ fn rec(n: usize) -> Record {
 }
 
 fn ctrl(code: u32, fmt: usize) -> Tx {
-    Tx::Ctrl { code, fmt: Fmt::from_index(fmt).unwrap(), extra: 0 }
+    Tx::Ctrl {
+        code,
+        fmt: Fmt::from_index(fmt).unwrap(),
+        extra: 0,
+    }
 }
 
 fn handshake(sim: &mut Sim) {
-    let n = if sim.s.max_start_level() > rec(4) { 56 } else { 54 };
+    let n = if sim.s.max_start_level() > rec(4) {
+        56
+    } else {
+        54
+    };
     sim.s.connect(0, None, "N1CALL");
-    assert_eq!(sim.tx(), Tx::Ctrl { code: 26, fmt: Fmt::F0, extra: 9 });
+    assert_eq!(
+        sim.tx(),
+        Tx::Ctrl {
+            code: 26,
+            fmt: Fmt::F0,
+            extra: 9
+        }
+    );
     sim.ctrl(18, 1);
-    let Tx::Data { level, frames } = sim.tx() else { panic!() };
+    let Tx::Data { level, frames } = sim.tx() else {
+        panic!()
+    };
     assert_eq!(level, rec(4));
     assert_eq!(frames[0][..7], [0x39, 0xb0, 0xc1, 0x30, 0xc0, 0x00, 0x00]);
     assert_eq!(frames[0][7] & 0xfe, 0x80);
@@ -112,7 +143,9 @@ fn caller_handshake_follows_session_2300() {
     assert_eq!(sim.tx(), ctrl(49, 0));
     assert_eq!(sim.s.state(), State::Break);
     sim.ctrl(14, 2);
-    let Tx::Data { level, frames } = sim.tx() else { panic!() };
+    let Tx::Data { level, frames } = sim.tx() else {
+        panic!()
+    };
     assert_eq!((level, frames.len()), (rec(4), 1));
     let p = parse(&frames[0], term_marker(b"N0CALL")).unwrap();
     assert_eq!(p.data.as_deref(), Some(&b"hello"[..]));
@@ -131,7 +164,10 @@ fn break_backoff_uses_the_supplied_draw() {
         sim.s.set_break_draw(r);
         sim.now += SECOND;
         sim.s.on_tx_done(sim.now);
-        assert_eq!(sim.s.next_deadline(), Some(sim.now + (657 + (i64::from(r) + 1) * 1024) * 64));
+        assert_eq!(
+            sim.s.next_deadline(),
+            Some(sim.now + (657 + (i64::from(r) + 1) * 1024) * 64)
+        );
     }
 }
 
@@ -145,14 +181,18 @@ fn bulk_transfer_end_and_disconnect_follow_text_2300_chatoff() {
     assert_eq!(sim.tx(), ctrl(49, 0));
     sim.ctrl(14, 2);
     let marker = term_marker(b"N0CALL");
-    let Tx::Data { level, frames } = sim.tx() else { panic!() };
+    let Tx::Data { level, frames } = sim.tx() else {
+        panic!()
+    };
     assert_eq!(level, rec(4));
     let p = parse(&frames[0], marker).unwrap();
     assert_eq!((p.full, p.last, p.ctrl.hint), (true, false, 2));
     assert_eq!(frames[0][frames[0].len() - 3], 0x89);
     assert_eq!(p.data.as_ref().unwrap()[..], data[..89]);
     sim.ctrl(1, 2);
-    let Tx::Data { level, frames } = sim.tx() else { panic!() };
+    let Tx::Data { level, frames } = sim.tx() else {
+        panic!()
+    };
     assert_eq!(level, rec(4));
     let p = parse(&frames[0], marker).unwrap();
     assert_eq!(frames[0][frames[0].len() - 3], 0x82);
@@ -182,9 +222,21 @@ fn bulk_transfer_end_and_disconnect_follow_text_2300_chatoff() {
 fn connect_retries_then_gives_up() {
     let mut cfg = Config::new(Bandwidth::Hz2300, "N0CALL");
     cfg.host.retries = 3;
-    let mut sim = Sim { s: Session::new(cfg), now: 0, host: Vec::new(), txq: Vec::new() };
+    let mut sim = Sim {
+        s: Session::new(cfg),
+        now: 0,
+        host: Vec::new(),
+        txq: Vec::new(),
+    };
     sim.s.connect(0, None, "N1CALL");
-    assert_eq!(sim.tx(), Tx::Ctrl { code: 26, fmt: Fmt::F0, extra: 9 });
+    assert_eq!(
+        sim.tx(),
+        Tx::Ctrl {
+            code: 26,
+            fmt: Fmt::F0,
+            extra: 9
+        }
+    );
     let t0 = sim.now;
     sim.wait(1.26);
     sim.none();
@@ -204,7 +256,12 @@ fn connect_retries_then_gives_up() {
 fn data_session() -> Sim {
     let mut cfg = Config::new(Bandwidth::Hz2300, "N0CALL");
     cfg.host.compression = Compression::Off;
-    let mut sim = Sim { s: Session::new(cfg), now: 0, host: Vec::new(), txq: Vec::new() };
+    let mut sim = Sim {
+        s: Session::new(cfg),
+        now: 0,
+        host: Vec::new(),
+        txq: Vec::new(),
+    };
     handshake(&mut sim);
     sim.s.send(sim.now, &vec![0x55; 200_000]);
     sim.ctrl(50, 2);
@@ -236,7 +293,11 @@ fn sender_polls_with_alternating_req() {
 
 fn data_frame(level: Record, data: &[u8], hint: u8, last: bool) -> Vec<u8> {
     let len = Bandwidth::Hz2300.level(level).frame_bytes() as usize;
-    let ctrl = xara_phy::hf::frame::Control { reply: 2, compressed: false, hint };
+    let ctrl = xara_phy::hf::frame::Control {
+        reply: 2,
+        compressed: false,
+        hint,
+    };
     xara_phy::hf::frame::build_frame(len, data, ctrl, last.then_some(4), term_marker(b"N0CALL"))
 }
 
@@ -245,8 +306,19 @@ fn receiver_nacks_and_answers_polls() {
     let mut sim = Sim::caller();
     handshake(&mut sim);
     sim.now += SECOND;
-    let fr = FrameIn { ok: false, bytes: Vec::new(), snr_db: 0.0 };
-    sim.s.on_data(sim.now, DataIn { level: rec(4), frames: vec![fr], t_end: sim.now });
+    let fr = FrameIn {
+        ok: false,
+        bytes: Vec::new(),
+        snr_db: 0.0,
+    };
+    sim.s.on_data(
+        sim.now,
+        DataIn {
+            level: rec(4),
+            frames: vec![fr],
+            t_end: sim.now,
+        },
+    );
     assert_eq!(sim.tx(), ctrl(2, 0));
     assert_eq!(sim.s.level(), rec(3));
     sim.ctrl(12, 0);
@@ -272,7 +344,9 @@ fn receiver_abort_waits_for_the_frame_window() {
     sim.wait(4.0);
     sim.none();
     sim.wait(4.0);
-    let Tx::Ctrl { code: 3, .. } = sim.tx() else { panic!() };
+    let Tx::Ctrl { code: 3, .. } = sim.tx() else {
+        panic!()
+    };
 }
 
 #[test]
@@ -281,9 +355,21 @@ fn receiver_abort_answers_the_next_frame_with_qrt() {
     handshake(&mut sim);
     sim.s.abort(sim.now);
     sim.now += 2 * SECOND;
-    let fr = FrameIn { ok: true, bytes: data_frame(rec(4), b"hello", 6, false), snr_db: 10.0 };
-    sim.s.on_data(sim.now, DataIn { level: rec(4), frames: vec![fr], t_end: sim.now });
-    let Tx::Ctrl { code: 3, .. } = sim.tx() else { panic!() };
+    let fr = FrameIn {
+        ok: true,
+        bytes: data_frame(rec(4), b"hello", 6, false),
+        snr_db: 10.0,
+    };
+    sim.s.on_data(
+        sim.now,
+        DataIn {
+            level: rec(4),
+            frames: vec![fr],
+            t_end: sim.now,
+        },
+    );
+    let Tx::Ctrl { code: 3, .. } = sim.tx() else {
+        panic!()
+    };
     assert!(!sim.host.iter().any(|h| matches!(h, HostEvent::Data(_))));
 }
-

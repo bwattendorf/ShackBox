@@ -432,12 +432,7 @@ enum Step<'a> {
 }
 
 /// Run `what` against `store`: a count for the Tx steps, else 0.
-fn step<S: Store>(
-    sn: &mut Session,
-    login: Option<&mut Login>,
-    store: &mut S,
-    what: Step,
-) -> c_int {
+fn step<S: Store>(sn: &mut Session, login: Option<&mut Login>, store: &mut S, what: Step) -> c_int {
     match (what, login) {
         (Step::Start, _) => sn.start(0, store),
         (Step::Rx(d), _) => sn.on_rx(d, store),

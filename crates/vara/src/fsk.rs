@@ -86,7 +86,9 @@ impl Fft {
 
     /// All zeros (for static placement); call [] before use.
     pub const fn zeroed() -> Self {
-        Fft { tw: [(0.0, 0.0); MAX_FFT / 2] }
+        Fft {
+            tw: [(0.0, 0.0); MAX_FFT / 2],
+        }
     }
 
     /// Fill in the twiddles.
@@ -100,7 +102,14 @@ impl Fft {
     /// Power of the `len` samples of `seg` from `at`, zero padded to `n`
     /// points (a power of two up to [`MAX_FFT`]), into `out[..n]`. False if
     /// the samples are not all there.
-    pub fn power(&self, seg: &[Cplx], at: usize, len: usize, n: usize, out: &mut [f32; MAX_FFT]) -> bool {
+    pub fn power(
+        &self,
+        seg: &[Cplx],
+        at: usize,
+        len: usize,
+        n: usize,
+        out: &mut [f32; MAX_FFT],
+    ) -> bool {
         let Some(x) = seg.get(at..at + len) else {
             return false;
         };
@@ -233,7 +242,14 @@ impl Workspace {
     /// Search starts `lo..hi` (rows) and the tuning range for the frame
     /// positions whose pilots line up best. The best few, best first, go to
     /// `out`; returns how many (all with at least [`MIN_PILOTS`]).
-    pub fn search(&mut self, seg: &[Cplx], lv: &FskLevel, lo: usize, hi: usize, out: &mut [Candidate]) -> usize {
+    pub fn search(
+        &mut self,
+        seg: &[Cplx],
+        lv: &FskLevel,
+        lo: usize,
+        hi: usize,
+        out: &mut [Candidate],
+    ) -> usize {
         let (len, n, hop) = geometry(lv.sps);
         let span = tune_span(lv.sps);
         let values = 1usize << lv.bps;
@@ -265,10 +281,16 @@ impl Workspace {
                         }
                     }
                     hits += (arg == want) as u8;
-                    energy += at_q(r, n, OVERSAMPLE * lv.tone(s, want) as i32 + offset) / (sum + 1e-20);
+                    energy +=
+                        at_q(r, n, OVERSAMPLE * lv.tone(s, want) as i32 + offset) / (sum + 1e-20);
                 }
                 if hits > best.hits || (hits == best.hits && energy > best.energy) {
-                    best = Candidate { start, offset, hits, energy };
+                    best = Candidate {
+                        start,
+                        offset,
+                        hits,
+                        energy,
+                    };
                 }
             }
             if best.hits < MIN_PILOTS {
@@ -294,7 +316,11 @@ impl Workspace {
                 return false;
             }
             for b in 0..nb {
-                self.bins[s][b] = at_q(&self.row, n, OVERSAMPLE * (lv.first as i32 + b as i32) + offset);
+                self.bins[s][b] = at_q(
+                    &self.row,
+                    n,
+                    OVERSAMPLE * (lv.first as i32 + b as i32) + offset,
+                );
             }
         }
         // What is always there in a bin (a carrier, a birdie) is its median
@@ -368,7 +394,12 @@ impl Workspace {
             self.coded[lv.channel[i] as usize] = self.soft[i];
         }
         let k = lv.k as usize;
-        self.turbo.decode(&self.coded[..n], &lv.turbo[..k], lv.period as usize, &mut self.bits[..k])
+        self.turbo.decode(
+            &self.coded[..n],
+            &lv.turbo[..k],
+            lv.period as usize,
+            &mut self.bits[..k],
+        )
     }
 
     /// Whether re-encoding [`Self::bits`] gives every on-air bit's sign as
@@ -376,7 +407,14 @@ impl Workspace {
     pub fn reencodes_exactly(&mut self, lv: &FskLevel) -> bool {
         let (n, k) = (lv.n as usize, lv.k as usize);
         let mut coded = [0u8; MAX_N];
-        if turbo::encode(&self.bits[..k], &lv.turbo[..k], lv.period as usize, &mut coded[..n]).is_none() {
+        if turbo::encode(
+            &self.bits[..k],
+            &lv.turbo[..k],
+            lv.period as usize,
+            &mut coded[..n],
+        )
+        .is_none()
+        {
             return false;
         }
         for i in 0..n {
@@ -392,7 +430,10 @@ impl Workspace {
         if len > MAX_FRAME || white.len() < len * 8 {
             return None;
         }
-        let mut f = FrameBytes { bytes: [0; MAX_FRAME], len: len as u8 };
+        let mut f = FrameBytes {
+            bytes: [0; MAX_FRAME],
+            len: len as u8,
+        };
         for (i, byte) in f.bytes[..len].iter_mut().enumerate() {
             for b in 0..8 {
                 *byte = (*byte << 1) | ((self.bits[i * 8 + b] ^ white[i * 8 + b]) & 1);
@@ -405,7 +446,14 @@ impl Workspace {
     /// frame if its checksum passes in either bit order. With
     /// `accept_exact`, a frame whose checksum fails but which re-encodes to
     /// exactly what was received is returned too, with `false`.
-    pub fn decode_at(&mut self, seg: &[Cplx], lv: &FskLevel, c: &Candidate, white: &[u8], accept_exact: bool) -> Option<(FrameBytes, bool)> {
+    pub fn decode_at(
+        &mut self,
+        seg: &[Cplx],
+        lv: &FskLevel,
+        c: &Candidate,
+        white: &[u8],
+        accept_exact: bool,
+    ) -> Option<(FrameBytes, bool)> {
         if !self.read_tones(seg, lv, c.start, c.offset) {
             return None;
         }
@@ -434,8 +482,12 @@ impl Default for Workspace {
 /// Keep `out` sorted best first (pilots, then energy), one entry per start
 /// within two rows.
 fn insert(out: &mut [Candidate], found: &mut usize, c: Candidate) {
-    let better = |a: &Candidate, b: &Candidate| a.hits > b.hits || (a.hits == b.hits && a.energy > b.energy);
-    if let Some(i) = out[..*found].iter().position(|o| o.start.abs_diff(c.start) <= 2) {
+    let better =
+        |a: &Candidate, b: &Candidate| a.hits > b.hits || (a.hits == b.hits && a.energy > b.energy);
+    if let Some(i) = out[..*found]
+        .iter()
+        .position(|o| o.start.abs_diff(c.start) <= 2)
+    {
         if better(&c, &out[i]) {
             // Remove it, then insert below.
             out.copy_within(i + 1..*found, i);
@@ -465,14 +517,24 @@ mod tests {
     fn candidates_stay_sorted_and_merge_near_starts() {
         let mut out = [Candidate::default(); 3];
         let mut n = 0;
-        let c = |start, hits| Candidate { start, offset: 0, hits, energy: 0.0 };
+        let c = |start, hits| Candidate {
+            start,
+            offset: 0,
+            hits,
+            energy: 0.0,
+        };
         insert(&mut out, &mut n, c(10, 15));
         insert(&mut out, &mut n, c(50, 20));
         insert(&mut out, &mut n, c(11, 18)); // replaces start 10
         insert(&mut out, &mut n, c(90, 14));
         insert(&mut out, &mut n, c(130, 16));
         assert_eq!(n, 3);
-        assert_eq!(out.iter().map(|c| (c.start, c.hits)).collect::<std::vec::Vec<_>>(), [(50, 20), (11, 18), (130, 16)]);
+        assert_eq!(
+            out.iter()
+                .map(|c| (c.start, c.hits))
+                .collect::<std::vec::Vec<_>>(),
+            [(50, 20), (11, 18), (130, 16)]
+        );
     }
 
     #[test]
@@ -484,12 +546,18 @@ mod tests {
         use crate::tables::{generate, Seen};
         let mut seen = Seen::new();
         let mut lv = FskLevel::new();
-        for (number, want) in [(1usize, 0x041e_5c12_cb4c_aaa9u64), (3, 0x6bdb_95f7_4060_9085), (15, 0x13cf_e1ca_1d42_8c78)] {
+        for (number, want) in [
+            (1usize, 0x041e_5c12_cb4c_aaa9u64),
+            (3, 0x6bdb_95f7_4060_9085),
+            (15, 0x13cf_e1ca_1d42_8c78),
+        ] {
             assert!(generate(&ROWS_500, number, 0x123486, &mut seen, &mut lv));
             let (n, k) = (lv.n as usize, lv.k as usize);
             let info: std::vec::Vec<u8> = (0..k).map(|i| ((i * 7 + 3) % 5 < 2) as u8).collect();
             let mut coded = [0u8; MAX_N];
-            assert!(turbo::encode(&info, &lv.turbo[..k], lv.period as usize, &mut coded[..n]).is_some());
+            assert!(
+                turbo::encode(&info, &lv.turbo[..k], lv.period as usize, &mut coded[..n]).is_some()
+            );
             let mut h = 0xcbf2_9ce4_8422_2325u64;
             for i in 0..n {
                 h ^= coded[lv.channel[i] as usize] as u64;
@@ -507,7 +575,10 @@ mod tests {
         let seg: std::vec::Vec<Cplx> = (0..64)
             .map(|i| {
                 let a = 2.0 * core::f32::consts::PI * f * i as f32 / 750.0;
-                [(1000.0 * libm::cosf(a)) as i16, (1000.0 * libm::sinf(a)) as i16]
+                [
+                    (1000.0 * libm::cosf(a)) as i16,
+                    (1000.0 * libm::sinf(a)) as i16,
+                ]
             })
             .collect();
         let mut p = [0.0; MAX_FFT];

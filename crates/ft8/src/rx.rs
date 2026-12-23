@@ -136,7 +136,11 @@ pub static FT8: Proto = Proto {
     tones: 8,
     bits: 3,
     symbols: crate::SYMBOLS,
-    sync: &[(SYNC_AT[0], &COSTAS), (SYNC_AT[1], &COSTAS), (SYNC_AT[2], &COSTAS)],
+    sync: &[
+        (SYNC_AT[0], &COSTAS),
+        (SYNC_AT[1], &COSTAS),
+        (SYNC_AT[2], &COSTAS),
+    ],
     gray: &GRAY,
     data_sym: ft8_data_sym,
     tones_of: ft8_tones,
@@ -434,9 +438,20 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
         let passes = passes.clamp(1, PASSES);
         for pass in 0..passes {
             let before = n_out;
-            let mut top = [Candidate { start: 0, bin: 0, score: i32::MIN }; MAX_CANDIDATES];
+            let mut top = [Candidate {
+                start: 0,
+                bin: 0,
+                score: i32::MIN,
+            }; MAX_CANDIDATES];
             let n_top = self.candidates(p, &mut top);
-            let mut found = [(Candidate { start: 0, bin: 0, score: 0 }, [0u8; 10]); MAX_SPOTS];
+            let mut found = [(
+                Candidate {
+                    start: 0,
+                    bin: 0,
+                    score: 0,
+                },
+                [0u8; 10],
+            ); MAX_SPOTS];
             let mut n_found = 0;
             for c in &top[..n_top] {
                 let llr = self.soft_bits(p, c);
@@ -655,7 +670,8 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
         }
         let sig = sum / n as f32;
         let noise = libm::powf(10.0, noise_db / 10.0);
-        10.0 * libm::log10f(((sig - noise) / noise).max(1e-3)) - 10.0 * libm::log10f(2500.0 / p.tone_hz())
+        10.0 * libm::log10f(((sig - noise) / noise).max(1e-3))
+            - 10.0 * libm::log10f(2500.0 / p.tone_hz())
     }
 }
 
@@ -664,7 +680,13 @@ impl<const S: usize, const F: usize, const B: usize, const FN: usize> Rx<S, F, B
 /// `e^{-2 pi j k / n}` for the whole length.
 fn fft(re: &mut [f32], im: &mut [f32], tw: &[(f32, f32)], n1: usize, n2: usize) {
     let n = n1 * n2;
-    if n > MAX_FFT || n1 > MAX_N1 || re.len() != n || im.len() != n || tw.len() != n || !n1.is_power_of_two() {
+    if n > MAX_FFT
+        || n1 > MAX_N1
+        || re.len() != n
+        || im.len() != n
+        || tw.len() != n
+        || !n1.is_power_of_two()
+    {
         return;
     }
     let mut yr = [0.0f32; MAX_FFT];
@@ -752,7 +774,8 @@ mod tests {
                 let t = i as f64;
                 let v = (2.0 * std::f64::consts::PI * 37.0 * t / n as f64).sin()
                     + 0.5 * (2.0 * std::f64::consts::PI * 411.0 * t / n as f64).cos()
-                    + ((i * 7919) % 101) as f64 / 101.0 - 0.5;
+                    + ((i * 7919) % 101) as f64 / 101.0
+                    - 0.5;
                 let w = if i < sym { 1.0 } else { 0.0 };
                 ((v * w) as f32, ((i % 13) as f64 * 0.1 * w) as f32)
             })
@@ -761,7 +784,10 @@ mod tests {
         let mut im: Vec<f32> = x.iter().map(|p| p.1).collect();
         fft(&mut re, &mut im, &tw, n1, n2);
         let mut worst = 0.0f64;
-        for k in (0..n).step_by(97).chain([0, 1, 37, 411 % n, sym - 1, sym, n - 1]) {
+        for k in (0..n)
+            .step_by(97)
+            .chain([0, 1, 37, 411 % n, sym - 1, sym, n - 1])
+        {
             let (mut sr, mut si) = (0.0f64, 0.0f64);
             for (i, (a, b)) in x.iter().enumerate() {
                 let ang = -2.0 * std::f64::consts::PI * ((i * k) % n) as f64 / n as f64;
@@ -828,7 +854,10 @@ mod tests {
                 rx.start_as(&FT8);
                 rx.push(&audio);
                 assert_eq!(rx.finish(&mut out), 1);
-                assert_eq!(out[0].map(|s| s.text).as_ref().map(|t| t.as_str()), Some("CQ K1ABC FN42"));
+                assert_eq!(
+                    out[0].map(|s| s.text).as_ref().map(|t| t.as_str()),
+                    Some("CQ K1ABC FN42")
+                );
             })
             .unwrap()
             .join()

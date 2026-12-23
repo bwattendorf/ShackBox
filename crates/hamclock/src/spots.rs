@@ -111,7 +111,11 @@ impl Spot {
         s.grid[..g.len()].copy_from_slice(g);
         // Field letters upper, subsquare letters lower: FN31pr.
         for (i, c) in s.grid[..g.len()].iter_mut().enumerate() {
-            *c = if i < 2 { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() };
+            *c = if i < 2 {
+                c.to_ascii_uppercase()
+            } else {
+                c.to_ascii_lowercase()
+            };
         }
         s.grid_len = g.len() as u8;
         Some(s)
@@ -119,7 +123,14 @@ impl Spot {
 
     /// A station at a position (`fix` [`Fix::Pos`] or [`Fix::Prefix`]).
     /// Its grid is worked out from the position for `Pos`.
-    pub fn at_pos(call: &[u8], lat_e6: i32, lon_e6: i32, fix: Fix, src: Source, heard: u32) -> Option<Spot> {
+    pub fn at_pos(
+        call: &[u8],
+        lat_e6: i32,
+        lon_e6: i32,
+        fix: Fix,
+        src: Source,
+        heard: u32,
+    ) -> Option<Spot> {
         if fix == Fix::Grid {
             return None;
         }
@@ -132,8 +143,19 @@ impl Spot {
         Some(s)
     }
 
-    fn blank(call: &[u8], src: Source, heard: u32, lat_e6: i32, lon_e6: i32, fix: Fix) -> Option<Spot> {
-        if call.is_empty() || call.len() > MAX_CALL || !call.iter().all(|&c| call_ok(c)) || !pos_ok(lat_e6, lon_e6) {
+    fn blank(
+        call: &[u8],
+        src: Source,
+        heard: u32,
+        lat_e6: i32,
+        lon_e6: i32,
+        fix: Fix,
+    ) -> Option<Spot> {
+        if call.is_empty()
+            || call.len() > MAX_CALL
+            || !call.iter().all(|&c| call_ok(c))
+            || !pos_ok(lat_e6, lon_e6)
+        {
             return None;
         }
         let mut c = [0u8; MAX_CALL];
@@ -225,7 +247,12 @@ impl<const N: usize> Spots<N> {
     /// (unless this report is older than the one kept); otherwise a free
     /// place, else the oldest entry is given up.
     pub fn add(&mut self, spot: Spot) {
-        if let Some(e) = self.s.iter_mut().flatten().find(|e| e.call() == spot.call() && e.src == spot.src) {
+        if let Some(e) = self
+            .s
+            .iter_mut()
+            .flatten()
+            .find(|e| e.call() == spot.call() && e.src == spot.src)
+        {
             if spot.heard >= e.heard {
                 *e = spot;
             }
@@ -301,12 +328,33 @@ mod tests {
         assert!(Spot::at_grid(b"K1ABC", b"ZZ00", Source::Ft8, 0).is_none());
         assert!(Spot::at_pos(b"K1ABC", 91_000_000, 0, Fix::Pos, Source::Aprs, 0).is_none());
         assert!(Spot::at_pos(b"K1ABC", 0, 0, Fix::Grid, Source::Aprs, 0).is_none());
-        let p = Spot::at_pos(b"N0CALL-9", 41_500_000, -73_000_000, Fix::Pos, Source::Aprs, 0).unwrap();
+        let p = Spot::at_pos(
+            b"N0CALL-9",
+            41_500_000,
+            -73_000_000,
+            Fix::Pos,
+            Source::Aprs,
+            0,
+        )
+        .unwrap();
         assert_eq!(p.grid(), b"FN31mm");
-        let d = Spot::at_pos(b"K1ABC", 41_500_000, -73_000_000, Fix::Prefix, Source::Dv, 0).unwrap().with_mode(b"D-STAR");
+        let d = Spot::at_pos(
+            b"K1ABC",
+            41_500_000,
+            -73_000_000,
+            Fix::Prefix,
+            Source::Dv,
+            0,
+        )
+        .unwrap()
+        .with_mode(b"D-STAR");
         assert_eq!(d.grid(), b"");
         assert_eq!(d.mode(), b"D-STAR");
-        assert_eq!(d.with_mode(b"bad mode").mode(), b"D-STAR", "an odd mode text is left out");
+        assert_eq!(
+            d.with_mode(b"bad mode").mode(),
+            b"D-STAR",
+            "an odd mode text is left out"
+        );
     }
 
     #[test]
@@ -316,7 +364,11 @@ mod tests {
         t.add(ft8(b"K1ABC", b"FN43", 20));
         assert_eq!(t.len(), 1);
         t.add(ft8(b"K1ABC", b"FN44", 15));
-        assert_eq!(t.get(0).unwrap().grid(), b"FN43", "an older report does not replace a newer one");
+        assert_eq!(
+            t.get(0).unwrap().grid(),
+            b"FN43",
+            "an older report does not replace a newer one"
+        );
         // Same call, another source: its own entry.
         t.add(Spot::at_grid(b"K1ABC", b"FN42", Source::Wspr, 30).unwrap());
         assert_eq!(t.len(), 2);
@@ -331,7 +383,10 @@ mod tests {
         t.add(ft8(b"N0DDD", b"FN42", 40));
         let mut o = [0u16; 3];
         let n = t.newest_first(&mut o);
-        let calls: Vec<&[u8]> = o[..n].iter().map(|&i| t.get(usize::from(i)).unwrap().call()).collect();
+        let calls: Vec<&[u8]> = o[..n]
+            .iter()
+            .map(|&i| t.get(usize::from(i)).unwrap().call())
+            .collect();
         assert_eq!(calls, [&b"N0DDD"[..], b"N0AAA", b"N0CCC"]);
         // A report older than everything kept is not let in.
         t.add(ft8(b"N0EEE", b"FN42", 5));

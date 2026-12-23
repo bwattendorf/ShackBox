@@ -106,7 +106,14 @@ impl Table {
 
     /// Like `update`, with the packet's comment (kept as printable ASCII, up
     /// to `COMMENT_MAX` bytes).
-    pub fn update_with_comment(&mut self, name: &[u8], pos: Position, now: u32, is_object: bool, comment: &[u8]) {
+    pub fn update_with_comment(
+        &mut self,
+        name: &[u8],
+        pos: Position,
+        now: u32,
+        is_object: bool,
+        comment: &[u8],
+    ) {
         let found = self
             .list
             .iter()
@@ -133,7 +140,11 @@ impl Table {
         n[..l].copy_from_slice(&name[..l]);
         let mut cmt = [0u8; COMMENT_MAX];
         let mut cl = 0;
-        for &b in comment.iter().filter(|b| (0x20..0x7F).contains(*b)).take(COMMENT_MAX) {
+        for &b in comment
+            .iter()
+            .filter(|b| (0x20..0x7F).contains(*b))
+            .take(COMMENT_MAX)
+        {
             cmt[cl] = b;
             cl += 1;
         }

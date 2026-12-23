@@ -8,7 +8,10 @@ const SIGMA: f64 = 1000.0;
 pub struct Rng(pub u64);
 impl Rng {
     fn uniform(&mut self) -> f64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((self.0 >> 32) as f64 + 0.5) / 4294967296.0
     }
     pub fn gauss(&mut self) -> f64 {
@@ -37,7 +40,9 @@ pub fn minute(signals: &[(&str, f64, f64, f64)], seed: u64) -> Vec<i16> {
         }
     }
     let mut rng = Rng(seed);
-    buf.iter().map(|&v| (v + SIGMA * rng.gauss()).round().clamp(-32768.0, 32767.0) as i16).collect()
+    buf.iter()
+        .map(|&v| (v + SIGMA * rng.gauss()).round().clamp(-32768.0, 32767.0) as i16)
+        .collect()
 }
 
 pub fn receiver() -> Box<jt9::rx::Receiver> {
@@ -51,5 +56,8 @@ pub fn decode(rx: &mut jt9::rx::Receiver, audio: &[i16]) -> Vec<String> {
         rx.push(c);
     }
     rx.finish();
-    rx.decodes().iter().map(|d| d.text.as_str().to_string()).collect()
+    rx.decodes()
+        .iter()
+        .map(|d| d.text.as_str().to_string())
+        .collect()
 }

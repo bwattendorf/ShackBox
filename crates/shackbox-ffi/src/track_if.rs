@@ -21,13 +21,21 @@ fn g() -> &'static mut Decimator {
 /// Start a track. Each value below 0 takes the default (25 m, 300 s,
 /// 20 degrees, new segment after 600 s).
 #[no_mangle]
-pub extern "C" fn sbx_track_init(min_dist_m: c_int, max_gap_s: c_int, turn_deg: c_int, segment_gap_s: c_int) {
+pub extern "C" fn sbx_track_init(
+    min_dist_m: c_int,
+    max_gap_s: c_int,
+    turn_deg: c_int,
+    segment_gap_s: c_int,
+) {
     let d = Policy::DEFAULT;
     let pick = |v: c_int, def: u32| u32::try_from(v).unwrap_or(def);
     let p = Policy {
         min_dist_m: pick(min_dist_m, d.min_dist_m),
         max_gap_s: pick(max_gap_s, d.max_gap_s),
-        turn_deg: u16::try_from(turn_deg).ok().filter(|t| *t <= 180).unwrap_or(d.turn_deg),
+        turn_deg: u16::try_from(turn_deg)
+            .ok()
+            .filter(|t| *t <= 180)
+            .unwrap_or(d.turn_deg),
         segment_gap_s: pick(segment_gap_s, d.segment_gap_s),
         ..d
     };
@@ -75,8 +83,14 @@ pub unsafe extern "C" fn sbx_track_offer(
     if d.offer(&f) == Keep::Drop {
         return 0;
     }
-    let Some(o) = out_slice(out, cap) else { return -1 };
-    let n = if gpx != 0 { gpx_point(&f, d.new_segment && d.kept > 1, o) } else { csv_point(&f, o) };
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
+    let n = if gpx != 0 {
+        gpx_point(&f, d.new_segment && d.kept > 1, o)
+    } else {
+        csv_point(&f, o)
+    };
     n.map_or(-1, |n| n as c_int)
 }
 
@@ -86,14 +100,27 @@ pub unsafe extern "C" fn sbx_track_offer(
 /// # Safety
 /// `name` is NULL or NUL-terminated; `out` points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_track_begin(gpx: c_int, name: *const c_char, out: *mut u8, cap: c_int) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
+pub unsafe extern "C" fn sbx_track_begin(
+    gpx: c_int,
+    name: *const c_char,
+    out: *mut u8,
+    cap: c_int,
+) -> c_int {
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     if gpx == 0 {
-        let Some(d) = o.get_mut(..CSV_HEADER.len()) else { return -1 };
+        let Some(d) = o.get_mut(..CSV_HEADER.len()) else {
+            return -1;
+        };
         d.copy_from_slice(CSV_HEADER);
         return CSV_HEADER.len() as c_int;
     }
-    let nm = if name.is_null() { &b"ShackBox track"[..] } else { unsafe { CStr::from_ptr(name) }.to_bytes() };
+    let nm = if name.is_null() {
+        &b"ShackBox track"[..]
+    } else {
+        unsafe { CStr::from_ptr(name) }.to_bytes()
+    };
     gpx_begin(nm, o).map_or(-1, |n| n as c_int)
 }
 
@@ -106,7 +133,9 @@ pub unsafe extern "C" fn sbx_track_end(gpx: c_int, out: *mut u8, cap: c_int) -> 
     if gpx == 0 {
         return 0;
     }
-    let Some(o) = out_slice(out, cap) else { return -1 };
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     gpx_end(o).map_or(-1, |n| n as c_int)
 }
 

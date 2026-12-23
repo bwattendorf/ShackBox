@@ -110,7 +110,11 @@ impl<const N: usize> Store for MemStore<N> {
             return false;
         };
         m.number = self.next;
-        self.next = if self.next == u16::MAX { 1 } else { self.next + 1 };
+        self.next = if self.next == u16::MAX {
+            1
+        } else {
+            self.next + 1
+        };
         self.msgs[s] = *m;
         self.used[s] = true;
         true

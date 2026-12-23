@@ -9,7 +9,14 @@ use std::hint::black_box;
 fn ui(src: &str, dst: &str, digis: &[&str], info: &str) -> Vec<u8> {
     let d: Vec<Addr> = digis.iter().map(|p| Addr::parse(p).unwrap()).collect();
     let mut out = vec![0u8; 512];
-    let n = encode_ui(&Addr::parse(dst).unwrap(), &Addr::parse(src).unwrap(), &d, info.as_bytes(), &mut out).unwrap();
+    let n = encode_ui(
+        &Addr::parse(dst).unwrap(),
+        &Addr::parse(src).unwrap(),
+        &d,
+        info.as_bytes(),
+        &mut out,
+    )
+    .unwrap();
     out.truncate(n);
     out
 }
@@ -17,20 +24,40 @@ fn ui(src: &str, dst: &str, digis: &[&str], info: &str) -> Vec<u8> {
 /// Made-up stations and positions (W1BAW is Bruce's own call).
 fn seeds() -> Vec<Vec<u8>> {
     vec![
-        ui("W1BAW-9", "APRS", &["WIDE1-1", "WIDE2-2"], "!4203.00N/07100.00W>Test comment"),
+        ui(
+            "W1BAW-9",
+            "APRS",
+            &["WIDE1-1", "WIDE2-2"],
+            "!4203.00N/07100.00W>Test comment",
+        ),
         ui("W1BAW", "APRS", &[], "=4203.00N/07100.00W-PHG2360/home"),
-        ui("K1ABC-7", "APRS", &["WIDE2-1"], "@092345z4203.00N/07100.00W_090/005g010t045"),
+        ui(
+            "K1ABC-7",
+            "APRS",
+            &["WIDE2-1"],
+            "@092345z4203.00N/07100.00W_090/005g010t045",
+        ),
         ui("K1ABC", "APRS", &[], "/092345h4203.00N/07100.00W>"),
         ui("K1ABC", "APRS", &[], "!/5L!!<*e7>7P["),
         ui("K1ABC-9", "S32U6T", &["WIDE1-1"], "`(_fn\"Oj/]Mic-E text"),
         ui("K1ABC-9", "T2TP5U", &[], "'c-Rl!x>/"),
-        ui("K1ABC", "APRS", &[], ";LEADER   *092345z4203.00N/07100.00W>object"),
+        ui(
+            "K1ABC",
+            "APRS",
+            &[],
+            ";LEADER   *092345z4203.00N/07100.00W>object",
+        ),
         ui("K1ABC", "APRS", &[], ")AIDV#2!4203.00N/07100.00WA"),
         ui("K1ABC", "APRS", &[], ":W1BAW    :Hello there{12"),
         ui("K1ABC", "APRS", &[], ":W1BAW    :ack12"),
         ui("K1ABC", "APRS", &[], ">Status text"),
         ui("K1ABC", "APRS", &[], "T#005,199,000,255,073,123,01101001"),
-        ui("K1ABC", "APRS", &["WIDE1*", "W1XYZ-1*"], "!4203.00N/07100.00W>/A=001234"),
+        ui(
+            "K1ABC",
+            "APRS",
+            &["WIDE1*", "W1XYZ-1*"],
+            "!4203.00N/07100.00W>/A=001234",
+        ),
     ]
 }
 
@@ -88,7 +115,9 @@ fn info_field_parse() {
             let dst = Addr::parse(dsts[*d]).unwrap();
             let src = Addr::parse("K1ABC-9").unwrap();
             let mut out = [0u8; 400];
-            let Some(n) = encode_ui(&dst, &src, &[], info, &mut out) else { return };
+            let Some(n) = encode_ui(&dst, &src, &[], info, &mut out) else {
+                return;
+            };
             let f = Frame::decode(&out[..n]).expect("own frame decodes");
             if let Some(p) = aprs::parse::parse(&f) {
                 let _ = black_box(format!("{p:?}"));
@@ -102,17 +131,23 @@ fn info_field_parse() {
 
 #[test]
 fn addr_parse() {
-    fuzzkit::text("aprs_addr", 200_000, &["W1BAW-9", "WIDE2-2", "WIDE1*", "APRS", "K1ABC-15"], 40, |s| {
-        if let Some(a) = Addr::parse(s) {
-            let _ = black_box(a.call_str());
-            // a parsed address encodes into a frame and decodes back
-            let mut out = [0u8; 64];
-            if let Some(n) = encode_ui(&a, &a, &[], b"x", &mut out) {
-                let f = Frame::decode(&out[..n]).expect("own frame decodes");
-                assert_eq!(f.src.call_str(), a.call_str());
+    fuzzkit::text(
+        "aprs_addr",
+        200_000,
+        &["W1BAW-9", "WIDE2-2", "WIDE1*", "APRS", "K1ABC-15"],
+        40,
+        |s| {
+            if let Some(a) = Addr::parse(s) {
+                let _ = black_box(a.call_str());
+                // a parsed address encodes into a frame and decodes back
+                let mut out = [0u8; 64];
+                if let Some(n) = encode_ui(&a, &a, &[], b"x", &mut out) {
+                    let f = Frame::decode(&out[..n]).expect("own frame decodes");
+                    assert_eq!(f.src.call_str(), a.call_str());
+                }
             }
-        }
-    });
+        },
+    );
 }
 
 #[test]
@@ -134,17 +169,46 @@ fn station_table_json_and_radar() {
             for b in frames {
                 if let Some(f) = Frame::decode(b) {
                     table.heard(&f, now);
-                    if let Some(aprs::parse::Packet::Position { pos, .. }) = aprs::parse::parse(&f) {
-                        let _ = black_box(aprs::stations::distance_bearing(42.0, -71.0, pos.lat, pos.lon));
+                    if let Some(aprs::parse::Packet::Position { pos, .. }) = aprs::parse::parse(&f)
+                    {
+                        let _ = black_box(aprs::stations::distance_bearing(
+                            42.0, -71.0, pos.lat, pos.lon,
+                        ));
                     }
                 }
                 now = now.wrapping_add(rng.below(4000) as u32);
             }
             let mut out = vec![0u8; rng.range(0, 3000)];
-            let n = aprs::json::stations_json(&table, now, Some((42_000_000, -71_000_000)), &mut out);
+            let n =
+                aprs::json::stations_json(&table, now, Some((42_000_000, -71_000_000)), &mut out);
             assert!(n <= out.len());
-            if let Some(r) = aprs::radar::Radar::new(42_000_000, -71_000_000, rng.range(1, 100_000) as u32, 480, 272, 600, 3600) {
-                let mut items = vec![aprs::radar::Item { station: 0, x: 0, y: 0, dist_m: 0, bearing_deg: 0, age_s: 0, fade: 0, symbol_table: 0, symbol_code: 0, course_deg: 0, speed_dkn: 0, moving: false, draw: false }; 32];
+            if let Some(r) = aprs::radar::Radar::new(
+                42_000_000,
+                -71_000_000,
+                rng.range(1, 100_000) as u32,
+                480,
+                272,
+                600,
+                3600,
+            ) {
+                let mut items = vec![
+                    aprs::radar::Item {
+                        station: 0,
+                        x: 0,
+                        y: 0,
+                        dist_m: 0,
+                        bearing_deg: 0,
+                        age_s: 0,
+                        fade: 0,
+                        symbol_table: 0,
+                        symbol_code: 0,
+                        course_deg: 0,
+                        speed_dkn: 0,
+                        moving: false,
+                        draw: false
+                    };
+                    32
+                ];
                 let k = r.place(&table, now, 8, &mut items);
                 assert!(k <= items.len());
                 for s in table.iter() {
@@ -152,7 +216,13 @@ fn station_table_json_and_radar() {
                 }
             }
         },
-        |frames: &Vec<Vec<u8>>| frames.iter().map(|f| fuzzkit::show_bytes(f)).collect::<Vec<_>>().join("\n"),
+        |frames: &Vec<Vec<u8>>| {
+            frames
+                .iter()
+                .map(|f| fuzzkit::show_bytes(f))
+                .collect::<Vec<_>>()
+                .join("\n")
+        },
     );
     eprintln!("aprs_table: {st:?}");
 }
@@ -165,12 +235,18 @@ fn digipeater() {
         d.enabled = true;
         d.max_n = 7;
         let mut out = [0u8; 400];
-        for (i, mode) in [aprs::digi::Mode::FillIn, aprs::digi::Mode::Wide].into_iter().enumerate() {
+        for (i, mode) in [aprs::digi::Mode::FillIn, aprs::digi::Mode::Wide]
+            .into_iter()
+            .enumerate()
+        {
             d.mode = mode;
             if let Some(n) = d.process(b, 100 + i as u32 * 40, &mut out) {
                 assert!(n <= out.len());
                 // what we would send must itself decode
-                assert!(Frame::decode(&out[..n]).is_some(), "digipeated frame does not decode");
+                assert!(
+                    Frame::decode(&out[..n]).is_some(),
+                    "digipeated frame does not decode"
+                );
             }
         }
     });

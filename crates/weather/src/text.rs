@@ -22,7 +22,11 @@ impl<const N: usize> Default for Text<N> {
 
 impl<const N: usize> fmt::Debug for Text<N> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{:?}", core::str::from_utf8(self.as_bytes()).unwrap_or("?"))
+        write!(
+            f,
+            "{:?}",
+            core::str::from_utf8(self.as_bytes()).unwrap_or("?")
+        )
     }
 }
 
@@ -30,7 +34,8 @@ fn hex(b: &[u8]) -> Option<u32> {
     if b.len() != 4 {
         return None;
     }
-    b.iter().try_fold(0u32, |a, &c| Some(a * 16 + char::from(c).to_digit(16)?))
+    b.iter()
+        .try_fold(0u32, |a, &c| Some(a * 16 + char::from(c).to_digit(16)?))
 }
 
 impl<const N: usize> Text<N> {
@@ -109,12 +114,17 @@ impl<const N: usize> Text<N> {
                     match e {
                         b'n' | b'r' | b't' | b'b' | b'f' => t.push(b' '),
                         b'u' => {
-                            let Some(v) = raw.get(i..i + 4).and_then(hex) else { break };
+                            let Some(v) = raw.get(i..i + 4).and_then(hex) else {
+                                break;
+                            };
                             i += 4;
                             // A surrogate pair is one character: skip the low half.
                             if (0xd800..0xdc00).contains(&v)
                                 && raw.get(i..i + 2) == Some(b"\\u")
-                                && raw.get(i + 2..i + 6).and_then(hex).is_some_and(|l| (0xdc00..0xe000).contains(&l))
+                                && raw
+                                    .get(i + 2..i + 6)
+                                    .and_then(hex)
+                                    .is_some_and(|l| (0xdc00..0xe000).contains(&l))
                             {
                                 i += 6;
                             }
@@ -145,7 +155,9 @@ impl<const N: usize> Text<N> {
 
     /// Copy into a C buffer of `n` bytes, NUL-terminated (cut to fit).
     pub fn copy_c(&self, out: &mut [u8]) {
-        let Some(last) = out.len().checked_sub(1) else { return };
+        let Some(last) = out.len().checked_sub(1) else {
+            return;
+        };
         let s = self.as_bytes();
         let n = s.len().min(last);
         for (d, &c) in out.iter_mut().zip(s.iter().take(n)) {
@@ -186,7 +198,8 @@ mod tests {
 
     #[test]
     fn escapes_and_utf8_are_cleaned() {
-        let t: Text<40> = Text::from_json(br#"Snow \"heavy\"\nat 5\u00b0F \ud83c\udf28 caf\u00e9 \/ x"#);
+        let t: Text<40> =
+            Text::from_json(br#"Snow \"heavy\"\nat 5\u00b0F \ud83c\udf28 caf\u00e9 \/ x"#);
         assert_eq!(t.as_bytes(), b"Snow \"heavy\" at 5?F ? caf? / x");
         let t: Text<40> = Text::from_plain("Dégel 3°".as_bytes());
         assert_eq!(t.as_bytes(), b"D?gel 3?");

@@ -25,7 +25,15 @@ pub fn bits(text: &str, pre: usize, tail: usize) -> Vec<bool> {
 /// Audio at `rate`, symbol rate `baud * (1 + clock)`, carrier `freq`,
 /// peak `amp`, starting with `lead` seconds of silence and ending with
 /// `trail`. The amplitude between symbol centres follows the cosine rule.
-pub fn synth(bits: &[bool], baud: f64, rate: f64, freq: f64, amp: f64, clock: f64, pad: (f64, f64)) -> Vec<f64> {
+pub fn synth(
+    bits: &[bool],
+    baud: f64,
+    rate: f64,
+    freq: f64,
+    amp: f64,
+    clock: f64,
+    pad: (f64, f64),
+) -> Vec<f64> {
     let (lead, trail) = pad;
     // symbol signs
     let mut s = vec![1.0f64];
@@ -49,7 +57,11 @@ pub fn synth(bits: &[bool], baud: f64, rate: f64, freq: f64, amp: f64, clock: f6
             let f = u - k as f64;
             if k + 1 >= s.len() {
                 // fade out over half a symbol
-                if f < 0.5 { s[s.len() - 1] * (PI * f).cos() } else { 0.0 }
+                if f < 0.5 {
+                    s[s.len() - 1] * (PI * f).cos()
+                } else {
+                    0.0
+                }
             } else if s[k] == s[k + 1] {
                 s[k]
             } else {
@@ -65,7 +77,11 @@ pub fn synth(bits: &[bool], baud: f64, rate: f64, freq: f64, amp: f64, clock: f6
 pub struct Noise(u64);
 impl Noise {
     pub fn new(seed: u64) -> Self {
-        Noise(seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) | 1)
+        Noise(
+            seed.wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407)
+                | 1,
+        )
     }
     fn u(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
@@ -92,7 +108,9 @@ pub fn add_noise(x: &mut [f64], rate: f64, amp: f64, snr_db: f64, seed: u64) {
 }
 
 pub fn to_i16(x: &[f64]) -> Vec<i16> {
-    x.iter().map(|&v| v.round().clamp(-32768.0, 32767.0) as i16).collect()
+    x.iter()
+        .map(|&v| v.round().clamp(-32768.0, 32767.0) as i16)
+        .collect()
 }
 
 /// Run a receiver over audio in blocks; all text out.
@@ -133,4 +151,5 @@ pub fn cer(sent: &str, got: &str) -> f64 {
     lev(sent, got) as f64 / sent.len() as f64
 }
 
-pub const TEXT: &str = "CQ CQ DE W1BAW W1BAW PSE K. The quick brown fox jumps over the lazy dog 0123456789 / ?! = ";
+pub const TEXT: &str =
+    "CQ CQ DE W1BAW W1BAW PSE K. The quick brown fox jumps over the lazy dog 0123456789 / ?! = ";

@@ -96,7 +96,10 @@ impl<const N: usize> Text<N> {
         if s.is_empty() || s.len() > N {
             return None;
         }
-        let mut t = Text { len: s.len() as u8, b: [0; N] };
+        let mut t = Text {
+            len: s.len() as u8,
+            b: [0; N],
+        };
         for (d, &c) in t.b.iter_mut().zip(s) {
             let c = c.to_ascii_uppercase();
             if !(c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'/') {
@@ -143,7 +146,10 @@ impl Contact {
 pub enum What {
     Contact(Contact),
     /// Strike out entry `seq` of node `node`.
-    Void { node: u8, seq: u32 },
+    Void {
+        node: u8,
+        seq: u32,
+    },
 }
 
 /// An entry: entry number `seq` (1, 2, ...) of node `node`.
@@ -344,7 +350,10 @@ impl<const N: usize> Log<N> {
         // count past them.
         let mut held = e.seq;
         if e.node == self.me {
-            while let Some(next) = held.checked_add(1).filter(|&k| self.index_of(e.node, k).is_some()) {
+            while let Some(next) = held
+                .checked_add(1)
+                .filter(|&k| self.index_of(e.node, k).is_some())
+            {
                 held = next;
             }
         }
@@ -373,7 +382,13 @@ impl<const N: usize> Log<N> {
                 }
                 false
             }
-            What::Contact(_) => self.entries().any(|o| o.what == What::Void { node: e.node, seq: e.seq }),
+            What::Contact(_) => self.entries().any(|o| {
+                o.what
+                    == What::Void {
+                        node: e.node,
+                        seq: e.seq,
+                    }
+            }),
         };
         if let Some(d) = self.dead.get_mut(self.n) {
             *d = dead_now;
@@ -385,7 +400,11 @@ impl<const N: usize> Log<N> {
     fn add_own(&mut self, what: What) -> Result<Entry, Error> {
         let have = self.have(self.me);
         let seq = self.last_own().checked_add(1).ok_or(Error::Invalid)?;
-        let e = Entry { node: self.me, seq, what };
+        let e = Entry {
+            node: self.me,
+            seq,
+            what,
+        };
         if seq == have.saturating_add(1) {
             self.take(e)?;
         } else {
@@ -420,16 +439,27 @@ impl<const N: usize> Log<N> {
 
     /// Live contacts (not struck out) with their entries.
     fn live(&self) -> impl Iterator<Item = (&Entry, &Contact)> {
-        self.entries.iter().zip(self.dead.iter()).take(self.n).filter_map(|(e, &d)| match e {
-            Some(e @ Entry { what: What::Contact(c), .. }) if !d => Some((e, c)),
-            _ => None,
-        })
+        self.entries
+            .iter()
+            .zip(self.dead.iter())
+            .take(self.n)
+            .filter_map(|(e, &d)| match e {
+                Some(
+                    e @ Entry {
+                        what: What::Contact(c),
+                        ..
+                    },
+                ) if !d => Some((e, c)),
+                _ => None,
+            })
     }
 
     /// Whether a contact entry counts (`Some(true)`), is a dupe
     /// (`Some(false)`), or is struck out or not a contact (`None`).
     pub fn counts(&self, e: &Entry) -> Option<bool> {
-        let What::Contact(c) = e.what else { return None };
+        let What::Contact(c) = e.what else {
+            return None;
+        };
         let i = self.index_of(e.node, e.seq)?;
         if self.dead.get(i).copied().unwrap_or(true) {
             return None;
@@ -439,7 +469,8 @@ impl<const N: usize> Log<N> {
 
     fn earlier_same(&self, e: &Entry, c: &Contact) -> bool {
         let key = (c.time, e.node, e.seq);
-        self.live().any(|(o, oc)| (oc.time, o.node, o.seq) < key && oc.same_slot(c))
+        self.live()
+            .any(|(o, oc)| (oc.time, o.node, o.seq) < key && oc.same_slot(c))
     }
 
     /// Would this contact be a dupe now?
@@ -454,7 +485,11 @@ impl<const N: usize> Log<N> {
         for (e, &dead) in self.entries.iter().zip(self.dead.iter()).take(self.n) {
             let Some(e) = e else { continue };
             let What::Contact(c) = e.what else { continue };
-            let state = if dead { None } else { Some(!self.earlier_same(e, &c)) };
+            let state = if dead {
+                None
+            } else {
+                Some(!self.earlier_same(e, &c))
+            };
             match state {
                 Some(true) => {
                     t.contacts += 1;

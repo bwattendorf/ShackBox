@@ -10,7 +10,8 @@ use std::hint::black_box;
 mod update_common;
 
 fn lines(b: &[u8]) -> impl Iterator<Item = &[u8]> {
-    b.split(|&c| c == b'\n').map(|l| l.strip_suffix(b"\r").unwrap_or(l))
+    b.split(|&c| c == b'\n')
+        .map(|l| l.strip_suffix(b"\r").unwrap_or(l))
 }
 
 // ---- presets ----
@@ -23,22 +24,33 @@ fn presets_file() {
         seed.push('\n');
     }
     let extra = "Rpt;146940000;FM;1;MAIN;duplex=-;offset=600000;tone=1000\nX;7074000;USB;9;FT8;ft8off=99999;wpm=99;path=A,B,C,D,E,F,G,H,I,J";
-    fuzzkit::bytes("presets_file", 100_000, &[seed.as_bytes(), extra.as_bytes()], 4000, |b| {
-        let mut list = Box::new(presets::List::<16>::new());
-        for l in lines(b) {
-            if let Ok(Some(p)) = presets::Preset::parse(l) {
-                // what we write back must read back as the same preset
-                let mut out = [0u8; 400];
-                let n = p.write(&mut out).expect("a parsed preset writes");
-                let again = presets::Preset::parse(&out[..n]);
-                assert_eq!(again, Ok(Some(p)), "write: {:?}", String::from_utf8_lossy(&out[..n]));
-                let _ = black_box(p.check(&[]));
+    fuzzkit::bytes(
+        "presets_file",
+        100_000,
+        &[seed.as_bytes(), extra.as_bytes()],
+        4000,
+        |b| {
+            let mut list = Box::new(presets::List::<16>::new());
+            for l in lines(b) {
+                if let Ok(Some(p)) = presets::Preset::parse(l) {
+                    // what we write back must read back as the same preset
+                    let mut out = [0u8; 400];
+                    let n = p.write(&mut out).expect("a parsed preset writes");
+                    let again = presets::Preset::parse(&out[..n]);
+                    assert_eq!(
+                        again,
+                        Ok(Some(p)),
+                        "write: {:?}",
+                        String::from_utf8_lossy(&out[..n])
+                    );
+                    let _ = black_box(p.check(&[]));
+                }
+                let _ = list.load_line(l);
             }
-            let _ = list.load_line(l);
-        }
-        assert!(list.iter().count() <= 16);
-        let _ = black_box(list.reports().count());
-    });
+            assert!(list.iter().count() <= 16);
+            let _ = black_box(list.reports().count());
+        },
+    );
 }
 
 // ---- repeater directory ----
@@ -49,9 +61,17 @@ fn repeater_csv() {
 146.940,-0.600,100.0,FM,TEST1,Hilltop,42.3601,-71.0589\n\
 145.670,,,DSTAR,TEST2,\"Town, Main St\",42.0,-71.5\n\
 442.100,+5.000,88.5,DMR,W1BAW,\"Quoted \"\"name\"\"\",41.5,-70.9\n";
-    let seed2: &[u8] = b"Name,Lon,Lat,Call,Mode,Frequency,Input,DCS\nX,-71,42,K1ABC,FM,147.000,147.600,023\n";
+    let seed2: &[u8] =
+        b"Name,Lon,Lat,Call,Mode,Frequency,Input,DCS\nX,-71,42,K1ABC,FM,147.000,147.600,023\n";
     fuzzkit::bytes("repeaters_csv", 100_000, &[seed, seed2], 4000, |b| {
-        let filter = repeaters::Filter { lat_e7: 420_000_000, lon_e7: -710_000_000, max_km: 0, bands: 0, modes: 0, ahead: Some((90, 45)) };
+        let filter = repeaters::Filter {
+            lat_e7: 420_000_000,
+            lon_e7: -710_000_000,
+            max_km: 0,
+            bands: 0,
+            modes: 0,
+            ahead: Some((90, 45)),
+        };
         let mut near = repeaters::Nearest::<8>::new(filter);
         for l in lines(b) {
             near.line(l);
@@ -67,7 +87,11 @@ fn repeater_csv() {
 // ---- weather ----
 
 fn wx_data(name: &str) -> Vec<u8> {
-    std::fs::read(format!("{}/../weather/tests/data/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    std::fs::read(format!(
+        "{}/../weather/tests/data/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
 }
 
 const WX_FILES: [&str; 12] = [
@@ -99,7 +123,12 @@ fn wx_readers(b: &[u8]) {
     let _ = a.parse_into(b);
     let _ = black_box(a.active_count(1_766_246_000));
     let mut sw = Box::new(SpaceWx::new());
-    for k in [File::KpJson, File::F107Json, File::GeomagTxt, File::ScalesJson] {
+    for k in [
+        File::KpJson,
+        File::F107Json,
+        File::GeomagTxt,
+        File::ScalesJson,
+    ] {
         let _ = sw.take(k, b);
     }
     let _ = black_box(weather::swpc::scales_json(b));
@@ -116,13 +145,22 @@ fn weather_answers() {
 fn full_weather() -> Box<weather::Weather> {
     use weather::swpc::File;
     let mut w = Box::new(weather::Weather::new());
-    w.pos = Some(weather::store::Pos { lat_e6: 40_500_000, lon_e6: -75_500_000, src: weather::store::PosSrc::Gps });
+    w.pos = Some(weather::store::Pos {
+        lat_e6: 40_500_000,
+        lon_e6: -75_500_000,
+        src: weather::store::PosSrc::Gps,
+    });
     w.point = weather::nws::parse_point(&wx_data("points.json")).ok();
     w.forecast.parse_into(&wx_data("forecast.json")).unwrap();
     w.station = weather::nws::parse_stations(&wx_data("stations.json")).unwrap();
     w.obs = weather::nws::parse_obs(&wx_data("obs.json")).ok();
     w.alerts.parse_into(&wx_data("alerts.json")).unwrap();
-    for (k, f) in [(File::KpJson, "kp.json"), (File::F107Json, "f107.json"), (File::GeomagTxt, "geomag.txt"), (File::ScalesJson, "noaa-scales.json")] {
+    for (k, f) in [
+        (File::KpJson, "kp.json"),
+        (File::F107Json, "f107.json"),
+        (File::GeomagTxt, "geomag.txt"),
+        (File::ScalesJson, "noaa-scales.json"),
+    ] {
         w.space.take(k, &wx_data(f));
     }
     w
@@ -140,17 +178,30 @@ fn fix_wx_crc(v: &mut [u8]) {
 fn weather_cache_record() {
     let w = full_weather();
     let mut full = vec![0u8; weather::cache::SIZE];
-    assert_eq!(weather::cache::save(&w, &mut full), Some(weather::cache::SIZE));
+    assert_eq!(
+        weather::cache::save(&w, &mut full),
+        Some(weather::cache::SIZE)
+    );
     let mut empty = vec![0u8; weather::cache::SIZE];
     weather::cache::save(&weather::Weather::new(), &mut empty).unwrap();
-    fuzzkit::bytes_fixed("weather_cache", 100_000, &[&full, &empty], weather::cache::SIZE + 8, |v: &mut Vec<u8>| fix_wx_crc(v), |b| {
-        if let Some(w) = weather::cache::load(b) {
-            // a record that loads saves again to a record that loads
-            let mut again = vec![0u8; weather::cache::SIZE];
-            assert_eq!(weather::cache::save(&w, &mut again), Some(weather::cache::SIZE));
-            assert!(weather::cache::load(&again).is_some());
-        }
-    });
+    fuzzkit::bytes_fixed(
+        "weather_cache",
+        100_000,
+        &[&full, &empty],
+        weather::cache::SIZE + 8,
+        |v: &mut Vec<u8>| fix_wx_crc(v),
+        |b| {
+            if let Some(w) = weather::cache::load(b) {
+                // a record that loads saves again to a record that loads
+                let mut again = vec![0u8; weather::cache::SIZE];
+                assert_eq!(
+                    weather::cache::save(&w, &mut again),
+                    Some(weather::cache::SIZE)
+                );
+                assert!(weather::cache::load(&again).is_some());
+            }
+        },
+    );
 }
 
 // ---- ADIF ----
@@ -215,7 +266,14 @@ fn tle_file_and_propagation() {
                     }
                     let _ = black_box(obs.look(&s, t.epoch_unix_days + 0.3));
                     let mut passes = [sat::pass::Pass::default(); 4];
-                    let _ = black_box(sat::pass::find_passes(&s, &obs, t.epoch_unix_days, t.epoch_unix_days + 0.25, 10.0, &mut passes));
+                    let _ = black_box(sat::pass::find_passes(
+                        &s,
+                        &obs,
+                        t.epoch_unix_days,
+                        t.epoch_unix_days + 0.25,
+                        10.0,
+                        &mut passes,
+                    ));
                 }
             }
         }
@@ -227,7 +285,12 @@ fn tle_file_and_propagation() {
 const OSM: &str = include_str!("../../../tools/mapbake/tests/fixture.osm");
 
 fn map_file() -> Vec<u8> {
-    let area = mapbake::Area { min_lat_e6: 41_999_000, min_lon_e6: -71_001_000, max_lat_e6: 42_011_000, max_lon_e6: -70_986_000 };
+    let area = mapbake::Area {
+        min_lat_e6: 41_999_000,
+        min_lon_e6: -71_001_000,
+        max_lat_e6: 42_011_000,
+        max_lon_e6: -70_986_000,
+    };
     mapbake::bake(&mapbake::Osm::parse(OSM), area, Some(10)).unwrap()
 }
 
@@ -258,38 +321,61 @@ impl mapfile::Source for FlakySrc<'_> {
 #[test]
 fn map_file_reader() {
     let f = map_file();
-    fuzzkit::bytes_fixed("mapfile", 50_000, &[&f], 64 * 1024, |v: &mut Vec<u8>| fix_map(v), |b| {
-        let mut src = mapfile::SliceSource(b);
-        let Ok(info) = mapfile::open(&mut src) else { return };
-        let _ = black_box(mapfile::pick(&[Some(info), None], 42_005_000, -70_990_000));
-        let views = [
-            aprs::map::View::new((info.min_lat_e6 / 2).saturating_add(info.max_lat_e6 / 2), (info.min_lon_e6 / 2).saturating_add(info.max_lon_e6 / 2), 2, 480, 272),
-            aprs::map::View::new(42_005_000, -70_990_000, 1_000_000, 1, 1),
-            aprs::map::View::new(-89_000_000, 179_000_000, 50, 480, 272),
-        ];
-        let mut d = Box::new(mapfile::Drawer::new());
-        for v in views.into_iter().flatten() {
-            let mut items = 0usize;
-            let r = d.draw(&mut src, &info, &v, |it| {
-                items += 1;
-                if let mapfile::Item::Label { text, .. } = it {
-                    let _ = black_box(text.len());
-                }
-            });
-            let _ = black_box(r);
-            // the same file through a card that stops answering half way
-            let mut flaky = FlakySrc(fuzzkit::Flaky { data: b, cut: b.len() / 2 });
-            let _ = black_box(d.draw(&mut flaky, &info, &v, |_| {}));
-            assert!(items <= 10 * b.len() + 10);
-        }
-    });
+    fuzzkit::bytes_fixed(
+        "mapfile",
+        50_000,
+        &[&f],
+        64 * 1024,
+        |v: &mut Vec<u8>| fix_map(v),
+        |b| {
+            let mut src = mapfile::SliceSource(b);
+            let Ok(info) = mapfile::open(&mut src) else {
+                return;
+            };
+            let _ = black_box(mapfile::pick(&[Some(info), None], 42_005_000, -70_990_000));
+            let views = [
+                aprs::map::View::new(
+                    (info.min_lat_e6 / 2).saturating_add(info.max_lat_e6 / 2),
+                    (info.min_lon_e6 / 2).saturating_add(info.max_lon_e6 / 2),
+                    2,
+                    480,
+                    272,
+                ),
+                aprs::map::View::new(42_005_000, -70_990_000, 1_000_000, 1, 1),
+                aprs::map::View::new(-89_000_000, 179_000_000, 50, 480, 272),
+            ];
+            let mut d = Box::new(mapfile::Drawer::new());
+            for v in views.into_iter().flatten() {
+                let mut items = 0usize;
+                let r = d.draw(&mut src, &info, &v, |it| {
+                    items += 1;
+                    if let mapfile::Item::Label { text, .. } = it {
+                        let _ = black_box(text.len());
+                    }
+                });
+                let _ = black_box(r);
+                // the same file through a card that stops answering half way
+                let mut flaky = FlakySrc(fuzzkit::Flaky {
+                    data: b,
+                    cut: b.len() / 2,
+                });
+                let _ = black_box(d.draw(&mut flaky, &info, &v, |_| {}));
+                assert!(items <= 10 * b.len() + 10);
+            }
+        },
+    );
 }
 
 #[test]
 fn osm_xml_reader() {
     fuzzkit::text("mapbake_osm", 5_000, &[OSM], 20_000, |s| {
         let o = mapbake::Osm::parse(s);
-        let area = mapbake::Area { min_lat_e6: 41_999_000, min_lon_e6: -71_001_000, max_lat_e6: 42_011_000, max_lon_e6: -70_986_000 };
+        let area = mapbake::Area {
+            min_lat_e6: 41_999_000,
+            min_lon_e6: -71_001_000,
+            max_lat_e6: 42_011_000,
+            max_lon_e6: -70_986_000,
+        };
         let _ = black_box(mapbake::bake(&o, area, Some(10)));
     });
 }
@@ -309,14 +395,30 @@ fn fix_tz(v: &mut [u8]) {
 #[test]
 fn tz_table() {
     // the whole table is large: mutate it in place rather than splice
-    fuzzkit::bytes_fixed("tz_table", 3_000, &[TZ], TZ.len() + 64, |v: &mut Vec<u8>| fix_tz(v), |b| {
-        let mut src: &[u8] = b;
-        let Ok(t) = tz::file::Table::open(&mut src) else { return };
-        for (lat, lon) in [(0, 0), (42_000_000, -71_000_000), (90_000_000, 180_000_000), (-90_000_000, -180_000_000), (i32::MAX, i32::MIN), (35_000_000, 139_000_000)] {
+    fuzzkit::bytes_fixed(
+        "tz_table",
+        3_000,
+        &[TZ],
+        TZ.len() + 64,
+        |v: &mut Vec<u8>| fix_tz(v),
+        |b| {
             let mut src: &[u8] = b;
-            let _ = black_box(t.lookup(&mut src, lat, lon));
-        }
-    });
+            let Ok(t) = tz::file::Table::open(&mut src) else {
+                return;
+            };
+            for (lat, lon) in [
+                (0, 0),
+                (42_000_000, -71_000_000),
+                (90_000_000, 180_000_000),
+                (-90_000_000, -180_000_000),
+                (i32::MAX, i32::MIN),
+                (35_000_000, 139_000_000),
+            ] {
+                let mut src: &[u8] = b;
+                let _ = black_box(t.lookup(&mut src, lat, lon));
+            }
+        },
+    );
 }
 
 // ---- update manifest (signed with the test key, as the update tests do) ----
@@ -350,7 +452,10 @@ fn update_manifest() {
         move |b: &Vec<u8>, _| {
             if let Ok(m) = update::manifest::read(b, &[pk]) {
                 for e in m.files() {
-                    assert!(update::manifest::allowed(e.path()), "a manifest path that is not allowed was accepted");
+                    assert!(
+                        update::manifest::allowed(e.path()),
+                        "a manifest path that is not allowed was accepted"
+                    );
                     let _ = black_box((e.temp_path(), e.prev_path()));
                 }
                 let _ = black_box((m.total(), m.label()));

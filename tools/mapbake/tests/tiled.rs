@@ -12,7 +12,12 @@ const OCEAN: &str = include_str!("ocean.osm");
 const FIXTURE: &str = include_str!("fixture.osm");
 
 fn area() -> Area {
-    Area { min_lat_e6: 30_000_000, min_lon_e6: -40_060_000, max_lat_e6: 30_060_000, max_lon_e6: -40_000_000 }
+    Area {
+        min_lat_e6: 30_000_000,
+        min_lon_e6: -40_060_000,
+        max_lat_e6: 30_060_000,
+        max_lon_e6: -40_000_000,
+    }
 }
 
 fn ocean() -> Osm {
@@ -40,7 +45,13 @@ fn draw_with(f: &[u8], view: &View, work: usize) -> (Vec<Got>, Stats) {
     let mut got = Vec::new();
     let st = r
         .draw(&mut SliceSource(f), &m, view, |it| match it {
-            Item::Segment { kind, x0, y0, x1, y1 } => got.push(Got::Seg(kind, x0, y0, x1, y1)),
+            Item::Segment {
+                kind,
+                x0,
+                y0,
+                x1,
+                y1,
+            } => got.push(Got::Seg(kind, x0, y0, x1, y1)),
             Item::Label { kind, x, y, text } => got.push(Got::Label(kind, x, y, text.to_vec())),
         })
         .unwrap();
@@ -78,13 +89,21 @@ fn decode(f: &[u8]) -> Decoded {
     assert_eq!(f[4], 2);
     let nlev = usize::from(f[5]);
     let step = i64::from(u32le(f, 24));
-    let span = |lo: usize, hi: usize| ((i64::from(u32le(f, hi) as i32) - i64::from(u32le(f, lo) as i32) + step - 1) / step).min(65_535) as u32;
+    let span = |lo: usize, hi: usize| {
+        ((i64::from(u32le(f, hi) as i32) - i64::from(u32le(f, lo) as i32) + step - 1) / step)
+            .min(65_535) as u32
+    };
     let (ux, uy) = (span(12, 20), span(8, 16));
     let data_len = u32le(f, 28) as usize;
     assert_eq!(crc32(0, &f[..132]), u32le(f, 132), "header CRC");
     let mut at = HEADER2_LEN;
     let mut idx = Vec::new();
-    let mut d = Decoded { lines: vec![], labels: vec![], shifts: vec![], nx: vec![] };
+    let mut d = Decoded {
+        lines: vec![],
+        labels: vec![],
+        shifts: vec![],
+        nx: vec![],
+    };
     for l in 0..nlev {
         let shift = f[32 + l * 8 + 4];
         let (nx, ny) = ((ux >> shift) + 1, (uy >> shift) + 1);
@@ -101,13 +120,19 @@ fn decode(f: &[u8]) -> Decoded {
         let mut lv_lines = Vec::new();
         let mut lv_labels = Vec::new();
         for t in 0..n {
-            let (a, b) = (u32le(f, iat + t * 8) as usize, u32le(f, iat + t * 8 + 8) as usize);
+            let (a, b) = (
+                u32le(f, iat + t * 8) as usize,
+                u32le(f, iat + t * 8 + 8) as usize,
+            );
             let tile = &data[a..b];
             assert_eq!(crc32(0, tile), u32le(f, iat + t * 8 + 4));
             let (mut ls, mut lb) = (Vec::new(), Vec::new());
             let mut p = 0;
             while p < tile.len() {
-                let (ty, len) = (tile[p], usize::from(u16::from_le_bytes([tile[p + 1], tile[p + 2]])));
+                let (ty, len) = (
+                    tile[p],
+                    usize::from(u16::from_le_bytes([tile[p + 1], tile[p + 2]])),
+                );
                 let r = &tile[p + 3..p + 3 + len];
                 assert!(len <= 1024);
                 if ty == 1 {
@@ -137,7 +162,12 @@ fn decode(f: &[u8]) -> Decoded {
                     ls.push((r[0], pts));
                 } else if ty == 2 {
                     let tl = usize::from(r[5]);
-                    lb.push((r[0], u16::from_le_bytes([r[1], r[2]]), u16::from_le_bytes([r[3], r[4]]), r[6..6 + tl].to_vec()));
+                    lb.push((
+                        r[0],
+                        u16::from_le_bytes([r[1], r[2]]),
+                        u16::from_le_bytes([r[3], r[4]]),
+                        r[6..6 + tl].to_vec(),
+                    ));
                 }
                 p += 3 + len;
             }
@@ -172,17 +202,29 @@ fn every_point_is_inside_its_tile_and_lines_meet_at_tile_edges() {
             for (_, pts) in lines {
                 assert!(pts.len() >= 2);
                 for &(x, y) in pts {
-                    assert!((x0..=x0 + (1 << s)).contains(&x) && (y0..=y0 + (1 << s)).contains(&y), "level {l} tile {t}: {x},{y}");
+                    assert!(
+                        (x0..=x0 + (1 << s)).contains(&x) && (y0..=y0 + (1 << s)).contains(&y),
+                        "level {l} tile {t}: {x},{y}"
+                    );
                 }
                 // An end on a tile edge (not the area's edge) is matched
                 // exactly by an end of a piece in the neighbouring tile.
                 for &(x, y) in [pts[0], *pts.last().unwrap()].iter() {
-                    let on_edge = (x == x0 || x == x0 + (1 << s)) && x > 0 && x < 6000 || (y == y0 || y == y0 + (1 << s)) && y > 0 && y < 6000;
+                    let on_edge = (x == x0 || x == x0 + (1 << s)) && x > 0 && x < 6000
+                        || (y == y0 || y == y0 + (1 << s)) && y > 0 && y < 6000;
                     if !on_edge {
                         continue;
                     }
-                    let elsewhere = tiles.iter().enumerate().filter(|(u, _)| *u != t).flat_map(|(_, ls)| ls.iter()).any(|(_, q)| q[0] == (x, y) || *q.last().unwrap() == (x, y));
-                    assert!(elsewhere, "level {l} tile {t}: cut end {x},{y} has no partner");
+                    let elsewhere = tiles
+                        .iter()
+                        .enumerate()
+                        .filter(|(u, _)| *u != t)
+                        .flat_map(|(_, ls)| ls.iter())
+                        .any(|(_, q)| q[0] == (x, y) || *q.last().unwrap() == (x, y));
+                    assert!(
+                        elsewhere,
+                        "level {l} tile {t}: cut end {x},{y} has no partner"
+                    );
                     cuts += 1;
                 }
             }
@@ -194,14 +236,31 @@ fn every_point_is_inside_its_tile_and_lines_meet_at_tile_edges() {
 #[test]
 fn coarser_levels_hold_fewer_points_fewer_kinds_and_fewer_labels() {
     let d = decode(&tiled());
-    let points: Vec<usize> = d.lines.iter().map(|t| t.iter().flatten().map(|(_, p)| p.len()).sum()).collect();
+    let points: Vec<usize> = d
+        .lines
+        .iter()
+        .map(|t| t.iter().flatten().map(|(_, p)| p.len()).sum())
+        .collect();
     for w in points.windows(2) {
         assert!(w[1] < w[0], "points per level {points:?}");
     }
     // The same kind (the winding primary road) has fewer points at each
     // coarser level: simplified, not only filtered.
-    let major: Vec<usize> = d.lines.iter().map(|t| t.iter().flatten().filter(|(k, _)| *k == 1).map(|(_, p)| p.len()).sum()).collect();
-    assert!(major[1] * 2 < major[0] && major[2] < major[1], "major-road points per level {major:?}");
+    let major: Vec<usize> = d
+        .lines
+        .iter()
+        .map(|t| {
+            t.iter()
+                .flatten()
+                .filter(|(k, _)| *k == 1)
+                .map(|(_, p)| p.len())
+                .sum()
+        })
+        .collect();
+    assert!(
+        major[1] * 2 < major[0] && major[2] < major[1],
+        "major-road points per level {major:?}"
+    );
     let kinds = |l: usize| -> Vec<u8> {
         let mut k: Vec<u8> = d.lines[l].iter().flatten().map(|(k, _)| *k).collect();
         k.sort_unstable();
@@ -213,11 +272,23 @@ fn coarser_levels_hold_fewer_points_fewer_kinds_and_fewer_labels() {
     assert_eq!(kinds(2), vec![1, 2, 4]);
     assert_eq!(kinds(3), vec![2, 4]);
     let labels = |l: usize| -> Vec<(u8, Vec<u8>)> {
-        let mut v: Vec<_> = d.labels[l].iter().flatten().map(|(k, _, _, t)| (*k, t.clone())).collect();
+        let mut v: Vec<_> = d.labels[l]
+            .iter()
+            .flatten()
+            .map(|(k, _, _, t)| (*k, t.clone()))
+            .collect();
         v.sort();
         v
     };
-    assert_eq!(labels(0), vec![(2, b"Port Nowhere".to_vec()), (3, b"Driftwood".to_vec()), (4, b"Gull & Tern".to_vec()), (5, b"Isla Ficticia".to_vec())]);
+    assert_eq!(
+        labels(0),
+        vec![
+            (2, b"Port Nowhere".to_vec()),
+            (3, b"Driftwood".to_vec()),
+            (4, b"Gull & Tern".to_vec()),
+            (5, b"Isla Ficticia".to_vec())
+        ]
+    );
     assert_eq!(labels(1).len(), 3);
     assert_eq!(labels(3), vec![(2, b"Port Nowhere".to_vec())]);
 }
@@ -229,20 +300,39 @@ fn simplification_keeps_lines_within_tolerance() {
     let f = tiled();
     let d = decode(&f);
     let m = map(&f);
-    let tol_units = TileOptions::default().levels[1].tolerance_m / (f64::from(m.info.step_e6) * 0.111_195) + 1.0;
-    let lines = |l: usize| -> Vec<Vec<(i64, i64)>> { d.lines[l].iter().flatten().filter(|(k, _)| *k == 1).map(|(_, p)| p.clone()).collect() };
+    let tol_units = TileOptions::default().levels[1].tolerance_m
+        / (f64::from(m.info.step_e6) * 0.111_195)
+        + 1.0;
+    let lines = |l: usize| -> Vec<Vec<(i64, i64)>> {
+        d.lines[l]
+            .iter()
+            .flatten()
+            .filter(|(k, _)| *k == 1)
+            .map(|(_, p)| p.clone())
+            .collect()
+    };
     let coarse = lines(1);
     let dist = |p: (i64, i64), a: (i64, i64), b: (i64, i64)| -> f64 {
-        let (px, py, ax, ay, bx, by) = (p.0 as f64, p.1 as f64, a.0 as f64, a.1 as f64, b.0 as f64, b.1 as f64);
+        let (px, py, ax, ay, bx, by) = (
+            p.0 as f64, p.1 as f64, a.0 as f64, a.1 as f64, b.0 as f64, b.1 as f64,
+        );
         let (dx, dy) = (bx - ax, by - ay);
         let l2 = dx * dx + dy * dy;
-        let t = if l2 == 0.0 { 0.0 } else { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) };
+        let t = if l2 == 0.0 {
+            0.0
+        } else {
+            (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0)
+        };
         ((px - ax - t * dx).powi(2) + (py - ay - t * dy).powi(2)).sqrt()
     };
     let mut checked = 0;
     for fine in lines(0) {
         for p in fine {
-            let best = coarse.iter().flat_map(|c| c.windows(2)).map(|w| dist(p, w[0], w[1])).fold(f64::MAX, f64::min);
+            let best = coarse
+                .iter()
+                .flat_map(|c| c.windows(2))
+                .map(|w| dist(p, w[0], w[1]))
+                .fold(f64::MAX, f64::min);
             assert!(best <= tol_units, "{p:?} is {best} units off");
             checked += 1;
         }
@@ -258,14 +348,34 @@ fn source_lines(kind: &str) -> Vec<Vec<(i32, i32)>> {
     for l in OCEAN.lines() {
         if let Some(r) = l.trim().strip_prefix("<node id=\"") {
             let id: u32 = r.split('"').next().unwrap().parse().unwrap();
-            let get = |k: &str| -> f64 { l.split(&format!(" {k}=\"")).nth(1).unwrap().split('"').next().unwrap().parse().unwrap() };
-            nodes.insert(id, ((get("lat") * 1e6).round() as i32, (get("lon") * 1e6).round() as i32));
+            let get = |k: &str| -> f64 {
+                l.split(&format!(" {k}=\""))
+                    .nth(1)
+                    .unwrap()
+                    .split('"')
+                    .next()
+                    .unwrap()
+                    .parse()
+                    .unwrap()
+            };
+            nodes.insert(
+                id,
+                (
+                    (get("lat") * 1e6).round() as i32,
+                    (get("lon") * 1e6).round() as i32,
+                ),
+            );
         }
     }
     OCEAN
         .lines()
         .filter(|l| l.contains("<way ") && l.contains(kind))
-        .map(|l| l.split("<nd ref=\"").skip(1).map(|s| nodes[&s.split('"').next().unwrap().parse::<u32>().unwrap()]).collect())
+        .map(|l| {
+            l.split("<nd ref=\"")
+                .skip(1)
+                .map(|s| nodes[&s.split('"').next().unwrap().parse::<u32>().unwrap()])
+                .collect()
+        })
         .collect()
 }
 
@@ -273,27 +383,62 @@ fn source_lines(kind: &str) -> Vec<Vec<(i32, i32)>> {
 fn drawn_segments_lie_on_the_projected_source_lines() {
     let f = tiled();
     // A street view (level 0, nothing simplified) and a wider one.
-    for view in [View::new(30_020_000, -40_040_000, 2, 480, 272).unwrap(), View::new(30_030_000, -40_030_000, 14, 480, 272).unwrap()] {
+    for view in [
+        View::new(30_020_000, -40_040_000, 2, 480, 272).unwrap(),
+        View::new(30_030_000, -40_030_000, 14, 480, 272).unwrap(),
+    ] {
         let got = draw(&f, &view);
-        let src: Vec<Vec<(i64, i64)>> = source_lines("\"highway\"").into_iter().chain(source_lines("\"river\"")).chain(source_lines("coastline")).map(|l| l.into_iter().map(|(a, b)| view.to_screen_unclipped(a, b).unwrap()).collect()).collect();
+        let src: Vec<Vec<(i64, i64)>> = source_lines("\"highway\"")
+            .into_iter()
+            .chain(source_lines("\"river\""))
+            .chain(source_lines("coastline"))
+            .map(|l| {
+                l.into_iter()
+                    .map(|(a, b)| view.to_screen_unclipped(a, b).unwrap())
+                    .collect()
+            })
+            .collect();
         let near = |x: i16, y: i16| -> f64 {
             let (px, py) = (f64::from(x), f64::from(y));
             src.iter()
                 .flat_map(|l| l.windows(2))
                 .map(|w| {
-                    let (ax, ay, bx, by) = (w[0].0 as f64, w[0].1 as f64, w[1].0 as f64, w[1].1 as f64);
+                    let (ax, ay, bx, by) =
+                        (w[0].0 as f64, w[0].1 as f64, w[1].0 as f64, w[1].1 as f64);
                     let (dx, dy) = (bx - ax, by - ay);
                     let l2 = dx * dx + dy * dy;
-                    let t = if l2 == 0.0 { 0.0 } else { (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0) };
+                    let t = if l2 == 0.0 {
+                        0.0
+                    } else {
+                        (((px - ax) * dx + (py - ay) * dy) / l2).clamp(0.0, 1.0)
+                    };
                     ((px - ax - t * dx).powi(2) + (py - ay - t * dy).powi(2)).sqrt()
                 })
                 .fold(f64::MAX, f64::min)
         };
-        let segs: Vec<_> = got.iter().filter_map(|g| if let Got::Seg(_, a, b, c, d) = g { Some((*a, *b, *c, *d)) } else { None }).collect();
+        let segs: Vec<_> = got
+            .iter()
+            .filter_map(|g| {
+                if let Got::Seg(_, a, b, c, d) = g {
+                    Some((*a, *b, *c, *d))
+                } else {
+                    None
+                }
+            })
+            .collect();
         assert!(segs.len() > 50);
         for (a, b, c, d) in segs {
-            assert!(near(a, b) <= 1.5 && near(c, d) <= 1.5, "{a},{b} {c},{d} off the source at {} m/px", view.m_per_px);
-            assert!((0..480).contains(&a) && (0..272).contains(&b) && (0..480).contains(&c) && (0..272).contains(&d));
+            assert!(
+                near(a, b) <= 1.5 && near(c, d) <= 1.5,
+                "{a},{b} {c},{d} off the source at {} m/px",
+                view.m_per_px
+            );
+            assert!(
+                (0..480).contains(&a)
+                    && (0..272).contains(&b)
+                    && (0..480).contains(&c)
+                    && (0..272).contains(&d)
+            );
         }
     }
 }
@@ -316,7 +461,10 @@ fn level_zero_draws_like_a_version_1_file_of_the_same_extract() {
                 }
                 let n = (x1 - x0).abs().max((y1 - y0).abs()).max(1);
                 for i in 0..=n {
-                    s.insert((i32::from(x0) + i32::from(x1 - x0) * i32::from(i) / i32::from(n), i32::from(y0) + i32::from(y1 - y0) * i32::from(i) / i32::from(n)));
+                    s.insert((
+                        i32::from(x0) + i32::from(x1 - x0) * i32::from(i) / i32::from(n),
+                        i32::from(y0) + i32::from(y1 - y0) * i32::from(i) / i32::from(n),
+                    ));
                 }
             }
         }
@@ -325,12 +473,23 @@ fn level_zero_draws_like_a_version_1_file_of_the_same_extract() {
     let a = raster(&draw(&v1, &view));
     let b = raster(&draw(&v2, &view));
     assert!(a.len() > 2000);
-    let within = |p: &(i32, i32), s: &std::collections::HashSet<(i32, i32)>| (-1..=1).any(|dx| (-1..=1).any(|dy| s.contains(&(p.0 + dx, p.1 + dy))));
+    let within = |p: &(i32, i32), s: &std::collections::HashSet<(i32, i32)>| {
+        (-1..=1).any(|dx| (-1..=1).any(|dy| s.contains(&(p.0 + dx, p.1 + dy))))
+    };
     assert!(a.iter().all(|p| within(p, &b)));
     assert!(b.iter().all(|p| within(p, &a)));
     // And the same labels.
     let labels = |v: Vec<Got>| -> Vec<Vec<u8>> {
-        let mut l: Vec<_> = v.into_iter().filter_map(|g| if let Got::Label(_, _, _, t) = g { Some(t) } else { None }).collect();
+        let mut l: Vec<_> = v
+            .into_iter()
+            .filter_map(|g| {
+                if let Got::Label(_, _, _, t) = g {
+                    Some(t)
+                } else {
+                    None
+                }
+            })
+            .collect();
         l.sort();
         l
     };
@@ -341,15 +500,30 @@ fn level_zero_draws_like_a_version_1_file_of_the_same_extract() {
 fn the_level_follows_the_scale_and_only_the_window_s_tiles_are_read() {
     let f = tiled();
     let m = map(&f);
-    let total: u32 = tile_sizes(&f).unwrap()[0].iter().filter(|&&b| b > 0).count() as u32;
+    let total: u32 = tile_sizes(&f).unwrap()[0]
+        .iter()
+        .filter(|&&b| b > 0)
+        .count() as u32;
     assert!(total >= 6, "level 0 should have several tiles ({total})");
-    for (mpp, level) in [(1, 0), (15, 0), (16, 1), (127, 1), (128, 2), (1024, 3), (100_000, 3)] {
+    for (mpp, level) in [
+        (1, 0),
+        (15, 0),
+        (16, 1),
+        (127, 1),
+        (128, 2),
+        (1024, 3),
+        (100_000, 3),
+    ] {
         assert_eq!(m.level_for(mpp), level);
         let (_, st) = draw_with(&f, &whole(mpp), 4096);
         assert_eq!(usize::from(st.level), level, "{mpp} m/px");
     }
     // A street view in one corner reads one or two tiles, not the level.
-    let (_, st) = draw_with(&f, &View::new(30_002_000, -40_058_000, 1, 480, 272).unwrap(), 4096);
+    let (_, st) = draw_with(
+        &f,
+        &View::new(30_002_000, -40_058_000, 1, 480, 272).unwrap(),
+        4096,
+    );
     assert!(st.tiles <= 2 && st.tiles < total, "{st:?}");
     // The whole area at street scale reads every tile with data.
     let (_, st) = draw_with(&f, &whole(12), 4096);
@@ -377,8 +551,14 @@ fn credit_levels_and_header_come_back() {
     assert_eq!(m.nlevels, 4);
     assert_eq!(m.levels[0].min_m_per_px, 0);
     assert!(m.levels.windows(2).all(|w| w[1].shift >= w[0].shift));
-    assert_eq!((m.info.min_lat_e6, m.info.max_lon_e6, m.info.step_e6), (30_000_000, -40_000_000, 10));
-    let opts = TileOptions { credit: "Map data (c) OpenStreetMap contributors, ODbL".into(), ..TileOptions::default() };
+    assert_eq!(
+        (m.info.min_lat_e6, m.info.max_lon_e6, m.info.step_e6),
+        (30_000_000, -40_000_000, 10)
+    );
+    let opts = TileOptions {
+        credit: "Map data (c) OpenStreetMap contributors, ODbL".into(),
+        ..TileOptions::default()
+    };
     let g = bake_tiled(&ocean(), area(), Some(10), &opts).unwrap();
     assert_eq!(map(&g).credit(), opts.credit.as_bytes());
 }
@@ -392,20 +572,58 @@ fn bad_options_are_refused() {
         bake_tiled(&o, area(), Some(10), &t)
     };
     assert_eq!(mk(&|t| t.credit.clear()), Err(BakeError::BadOptions));
-    assert_eq!(mk(&|t| t.credit = "x".repeat(65)), Err(BakeError::BadOptions));
-    assert_eq!(mk(&|t| t.credit = "caf\u{e9}".into()), Err(BakeError::BadOptions));
+    assert_eq!(
+        mk(&|t| t.credit = "x".repeat(65)),
+        Err(BakeError::BadOptions)
+    );
+    assert_eq!(
+        mk(&|t| t.credit = "caf\u{e9}".into()),
+        Err(BakeError::BadOptions)
+    );
     assert_eq!(mk(&|t| t.levels.clear()), Err(BakeError::BadOptions));
-    assert_eq!(mk(&|t| t.levels.push(LevelSpec { min_m_per_px: 9000, ..t.levels[0].clone() })), Err(BakeError::BadOptions));
-    assert_eq!(mk(&|t| t.levels[0].min_m_per_px = 1), Err(BakeError::BadOptions));
-    assert_eq!(mk(&|t| t.levels[2].min_m_per_px = 16), Err(BakeError::BadOptions));
-    assert_eq!(mk(&|t| t.levels[1].kinds = 0x20), Err(BakeError::BadOptions));
-    assert_eq!(mk(&|t| t.levels[1].tolerance_m = f64::NAN), Err(BakeError::BadOptions));
+    assert_eq!(
+        mk(&|t| t.levels.push(LevelSpec {
+            min_m_per_px: 9000,
+            ..t.levels[0].clone()
+        })),
+        Err(BakeError::BadOptions)
+    );
+    assert_eq!(
+        mk(&|t| t.levels[0].min_m_per_px = 1),
+        Err(BakeError::BadOptions)
+    );
+    assert_eq!(
+        mk(&|t| t.levels[2].min_m_per_px = 16),
+        Err(BakeError::BadOptions)
+    );
+    assert_eq!(
+        mk(&|t| t.levels[1].kinds = 0x20),
+        Err(BakeError::BadOptions)
+    );
+    assert_eq!(
+        mk(&|t| t.levels[1].tolerance_m = f64::NAN),
+        Err(BakeError::BadOptions)
+    );
     // One level is fine.
     assert!(mk(&|t| t.levels.truncate(1)).is_ok());
-    let empty = Area { min_lat_e6: 10_000_000, min_lon_e6: 10_000_000, max_lat_e6: 10_010_000, max_lon_e6: 10_010_000 };
-    assert_eq!(bake_tiled(&o, empty, None, &TileOptions::default()), Err(BakeError::Empty));
-    let bad = Area { max_lat_e6: 29_000_000, ..area() };
-    assert_eq!(bake_tiled(&o, bad, None, &TileOptions::default()), Err(BakeError::BadArea));
+    let empty = Area {
+        min_lat_e6: 10_000_000,
+        min_lon_e6: 10_000_000,
+        max_lat_e6: 10_010_000,
+        max_lon_e6: 10_010_000,
+    };
+    assert_eq!(
+        bake_tiled(&o, empty, None, &TileOptions::default()),
+        Err(BakeError::Empty)
+    );
+    let bad = Area {
+        max_lat_e6: 29_000_000,
+        ..area()
+    };
+    assert_eq!(
+        bake_tiled(&o, bad, None, &TileOptions::default()),
+        Err(BakeError::BadArea)
+    );
 }
 
 // ---- damaged files -----------------------------------------------------------
@@ -424,7 +642,10 @@ fn the_good_file_verifies() {
     check_all(&f).unwrap();
     let m = map(&f);
     let mut buf = vec![0u8; MIN_WORK];
-    let st = TileReader::new(&mut buf).unwrap().verify(&mut SliceSource(&f), &m).unwrap();
+    let st = TileReader::new(&mut buf)
+        .unwrap()
+        .verify(&mut SliceSource(&f), &m)
+        .unwrap();
     assert_eq!(st.bytes, m.data_len);
 }
 
@@ -450,7 +671,13 @@ fn damage_to_the_header_or_index_is_refused_by_open_alone() {
         let mut g = f.clone();
         g[i] ^= 0x04;
         let e = open_map(&mut SliceSource(&g));
-        assert!(matches!(e, Err(Error::Crc | Error::Header | Error::Version | Error::Magic | Error::Short)), "byte {i}: {e:?}");
+        assert!(
+            matches!(
+                e,
+                Err(Error::Crc | Error::Header | Error::Version | Error::Magic | Error::Short)
+            ),
+            "byte {i}: {e:?}"
+        );
     }
 }
 
@@ -467,7 +694,11 @@ fn every_flipped_byte_inside_a_tile_is_refused_when_drawn() {
         let mut g = f.clone();
         g[i] ^= 0x10;
         let mut r = TileReader::new(&mut buf).unwrap();
-        assert_eq!(r.draw(&mut SliceSource(&g), &m, &whole(12), |_| {}), Err(Error::Crc), "byte {i}");
+        assert_eq!(
+            r.draw(&mut SliceSource(&g), &m, &whole(12), |_| {}),
+            Err(Error::Crc),
+            "byte {i}"
+        );
     }
 }
 
@@ -487,7 +718,11 @@ fn every_truncation_and_an_extra_byte_are_refused() {
 fn reseal(g: &mut [u8]) {
     let nlev = usize::from(g[5]);
     let step = i64::from(u32le(g, 24));
-    let span = |lo: usize, hi: usize| ((i64::from(u32le(g, hi) as i32) - i64::from(u32le(g, lo) as i32) + step.max(1) - 1) / step.max(1)).clamp(0, 65_535) as u32;
+    let span = |lo: usize, hi: usize| {
+        ((i64::from(u32le(g, hi) as i32) - i64::from(u32le(g, lo) as i32) + step.max(1) - 1)
+            / step.max(1))
+        .clamp(0, 65_535) as u32
+    };
     let (ux, uy) = (span(12, 20), span(8, 16));
     let mut at = HEADER2_LEN;
     let mut ok = true;
@@ -531,7 +766,14 @@ fn random_damage_under_good_checksums_never_panics() {
         seed ^= seed << 17;
         (seed % n as u64) as usize
     };
-    let views = [whole(1), whole(12), whole(16), whole(200), whole(5000), View::new(30_010_000, -40_050_000, 3, 480, 272).unwrap()];
+    let views = [
+        whole(1),
+        whole(12),
+        whole(16),
+        whole(200),
+        whole(5000),
+        View::new(30_010_000, -40_050_000, 3, 480, 272).unwrap(),
+    ];
     let (mut refused, mut accepted) = (0, 0);
     for round in 0..6000 {
         let mut g = f.clone();
@@ -562,7 +804,10 @@ fn random_damage_under_good_checksums_never_panics() {
             }
         }
     }
-    assert!(refused > 1000 && accepted > 100, "refused {refused}, accepted {accepted}");
+    assert!(
+        refused > 1000 && accepted > 100,
+        "refused {refused}, accepted {accepted}"
+    );
 }
 
 #[test]
@@ -598,7 +843,12 @@ fn a_source_that_fails_part_way_is_an_error() {
 #[test]
 fn version_1_files_open_and_draw_as_before() {
     let osm = Osm::parse(FIXTURE);
-    let a = Area { min_lat_e6: 41_999_000, min_lon_e6: -71_001_000, max_lat_e6: 42_011_000, max_lon_e6: -70_986_000 };
+    let a = Area {
+        min_lat_e6: 41_999_000,
+        min_lon_e6: -71_001_000,
+        max_lat_e6: 42_011_000,
+        max_lon_e6: -70_986_000,
+    };
     let v1 = bake(&osm, a, Some(10)).unwrap();
     let m = map(&v1);
     assert_eq!(m.version, 1);
@@ -608,7 +858,13 @@ fn version_1_files_open_and_draw_as_before() {
     let mut old = Vec::new();
     Drawer::new()
         .draw(&mut SliceSource(&v1), &m.info, &view, |it| match it {
-            Item::Segment { kind, x0, y0, x1, y1 } => old.push(Got::Seg(kind, x0, y0, x1, y1)),
+            Item::Segment {
+                kind,
+                x0,
+                y0,
+                x1,
+                y1,
+            } => old.push(Got::Seg(kind, x0, y0, x1, y1)),
             Item::Label { kind, x, y, text } => old.push(Got::Label(kind, x, y, text.to_vec())),
         })
         .unwrap();
@@ -627,7 +883,12 @@ fn version_1_files_open_and_draw_as_before() {
 fn a_version_1_file_may_not_hold_a_coastline() {
     // Kind 4 is version 2's; a version 1 file carrying it is refused.
     let osm = Osm::parse(FIXTURE);
-    let a = Area { min_lat_e6: 41_999_000, min_lon_e6: -71_001_000, max_lat_e6: 42_011_000, max_lon_e6: -70_986_000 };
+    let a = Area {
+        min_lat_e6: 41_999_000,
+        min_lon_e6: -71_001_000,
+        max_lat_e6: 42_011_000,
+        max_lon_e6: -70_986_000,
+    };
     let mut v1 = bake(&osm, a, Some(10)).unwrap();
     // The first record is a line; its kind byte follows type and length.
     assert_eq!(v1[36], 1);
@@ -639,31 +900,68 @@ fn a_version_1_file_may_not_hold_a_coastline() {
     let mut buf = vec![0u8; MIN_WORK];
     let mut r = TileReader::new(&mut buf).unwrap();
     assert_eq!(r.verify(&mut SliceSource(&v1), &m), Err(Error::Record));
-    assert_eq!(Drawer::new().draw(&mut SliceSource(&v1), &m.info, &View::new(42_005_000, -70_993_500, 3, 480, 272).unwrap(), |_| {}), Err(Error::Record));
+    assert_eq!(
+        Drawer::new().draw(
+            &mut SliceSource(&v1),
+            &m.info,
+            &View::new(42_005_000, -70_993_500, 3, 480, 272).unwrap(),
+            |_| {}
+        ),
+        Err(Error::Record)
+    );
 }
 
 #[test]
 fn the_version_1_baker_leaves_the_coast_out() {
     let v1 = bake(&ocean(), area(), Some(10)).unwrap();
     let got = draw(&v1, &whole(14));
-    assert!(got.iter().all(|g| !matches!(g, Got::Seg(Kind::Coastline, ..))));
-    assert!(draw(&tiled(), &whole(14)).iter().any(|g| matches!(g, Got::Seg(Kind::Coastline, ..))));
+    assert!(got
+        .iter()
+        .all(|g| !matches!(g, Got::Seg(Kind::Coastline, ..))));
+    assert!(draw(&tiled(), &whole(14))
+        .iter()
+        .any(|g| matches!(g, Got::Seg(Kind::Coastline, ..))));
 }
 
 // ---- .osm.pbf input ----------------------------------------------------------
 
 #[test]
 fn pbf_extracts_bake_to_the_same_bytes_as_the_xml() {
-    let fx = Area { min_lat_e6: 41_999_000, min_lon_e6: -71_001_000, max_lat_e6: 42_011_000, max_lon_e6: -70_986_000 };
+    let fx = Area {
+        min_lat_e6: 41_999_000,
+        min_lon_e6: -71_001_000,
+        max_lat_e6: 42_011_000,
+        max_lon_e6: -70_986_000,
+    };
     for (xml, pbfs, a) in [
-        (OCEAN, [&include_bytes!("ocean.osm.pbf")[..], &include_bytes!("ocean-raw-plain.osm.pbf")[..]], area()),
-        (FIXTURE, [&include_bytes!("fixture.osm.pbf")[..], &include_bytes!("fixture-raw-plain.osm.pbf")[..]], fx),
+        (
+            OCEAN,
+            [
+                &include_bytes!("ocean.osm.pbf")[..],
+                &include_bytes!("ocean-raw-plain.osm.pbf")[..],
+            ],
+            area(),
+        ),
+        (
+            FIXTURE,
+            [
+                &include_bytes!("fixture.osm.pbf")[..],
+                &include_bytes!("fixture-raw-plain.osm.pbf")[..],
+            ],
+            fx,
+        ),
     ] {
         let from_xml = Osm::parse(xml);
         for p in pbfs {
             let from_pbf = Osm::from_pbf(p).unwrap();
-            assert_eq!(bake(&from_pbf, a, None).unwrap(), bake(&from_xml, a, None).unwrap());
-            assert_eq!(bake_tiled(&from_pbf, a, None, &TileOptions::default()).unwrap(), bake_tiled(&from_xml, a, None, &TileOptions::default()).unwrap());
+            assert_eq!(
+                bake(&from_pbf, a, None).unwrap(),
+                bake(&from_xml, a, None).unwrap()
+            );
+            assert_eq!(
+                bake_tiled(&from_pbf, a, None, &TileOptions::default()).unwrap(),
+                bake_tiled(&from_xml, a, None, &TileOptions::default()).unwrap()
+            );
         }
     }
 }
@@ -702,13 +1000,21 @@ fn damaged_pbf_files_are_errors_not_panics() {
 #[test]
 #[ignore]
 fn measure_reads_for_a_window() {
-    let Ok(path) = std::env::var("SBX_MAP") else { return };
+    let Ok(path) = std::env::var("SBX_MAP") else {
+        return;
+    };
     let f = std::fs::read(path).unwrap();
     let m = map(&f);
     let (lat, lon) = std::env::var("SBX_AT")
         .ok()
-        .and_then(|s| s.split_once(',').map(|(a, b)| (a.parse().unwrap(), b.parse().unwrap())))
-        .unwrap_or(((m.info.min_lat_e6 + m.info.max_lat_e6) / 2, (m.info.min_lon_e6 + m.info.max_lon_e6) / 2));
+        .and_then(|s| {
+            s.split_once(',')
+                .map(|(a, b)| (a.parse().unwrap(), b.parse().unwrap()))
+        })
+        .unwrap_or((
+            (m.info.min_lat_e6 + m.info.max_lat_e6) / 2,
+            (m.info.min_lon_e6 + m.info.max_lon_e6) / 2,
+        ));
     println!("file {} bytes, index {} bytes", f.len(), m.index_len);
     for mpp in [2, 4, 8, 15, 16, 60, 127, 128, 500, 2000] {
         let view = View::new(lat, lon, mpp, 480, 272).unwrap();
@@ -727,25 +1033,53 @@ fn lines_with_long_jumps_split_into_records_that_fit() {
     for i in 0..240 {
         // Each step jumps about 9.4 degrees east-west and 0.95 north-south:
         // 3 + 2 bytes a point, about 1,200 bytes for the line.
-        let (lat, lon) = (10.0 + 0.95 * f64::from(i % 2) + 0.0001 * f64::from(i), if i % 2 == 0 { -44.7 } else { -35.3 });
-        xml += &format!(" <node id=\"{}\" lat=\"{lat:.4}\" lon=\"{lon:.4}\"/>\n", i + 1);
+        let (lat, lon) = (
+            10.0 + 0.95 * f64::from(i % 2) + 0.0001 * f64::from(i),
+            if i % 2 == 0 { -44.7 } else { -35.3 },
+        );
+        xml += &format!(
+            " <node id=\"{}\" lat=\"{lat:.4}\" lon=\"{lon:.4}\"/>\n",
+            i + 1
+        );
     }
     xml += " <way id=\"1\">";
     for i in 0..240 {
         xml += &format!("<nd ref=\"{}\"/>", i + 1);
     }
     xml += "<tag k=\"highway\" v=\"motorway\"/></way>\n</osm>\n";
-    let a = Area { min_lat_e6: 10_000_000, min_lon_e6: -45_000_000, max_lat_e6: 11_000_000, max_lon_e6: -35_000_000 };
-    let one = TileOptions { levels: vec![LevelSpec { min_m_per_px: 0, tile_m: 1.0e9, kinds: 0x1F, labels: 0x3F, tolerance_m: 0.0 }], ..TileOptions::default() };
+    let a = Area {
+        min_lat_e6: 10_000_000,
+        min_lon_e6: -45_000_000,
+        max_lat_e6: 11_000_000,
+        max_lon_e6: -35_000_000,
+    };
+    let one = TileOptions {
+        levels: vec![LevelSpec {
+            min_m_per_px: 0,
+            tile_m: 1.0e9,
+            kinds: 0x1F,
+            labels: 0x3F,
+            tolerance_m: 0.0,
+        }],
+        ..TileOptions::default()
+    };
     let f = bake_tiled(&Osm::parse(&xml), a, None, &one).unwrap();
     check_all(&f).unwrap();
     let d = decode(&f);
     let lines = &d.lines[0][0];
     // Split by bytes (it fits 250 points), and only there: a run must not
     // break where two segments meet (it once did, by float rounding).
-    assert!((2..=3).contains(&lines.len()), "split into {} records", lines.len());
+    assert!(
+        (2..=3).contains(&lines.len()),
+        "split into {} records",
+        lines.len()
+    );
     assert_eq!(lines.iter().map(|(_, p)| p.len() - 1).sum::<usize>(), 239);
     for w in lines.windows(2) {
-        assert_eq!(w[0].1.last(), w[1].1.first(), "pieces share their end points");
+        assert_eq!(
+            w[0].1.last(),
+            w[1].1.first(),
+            "pieces share their end points"
+        );
     }
 }

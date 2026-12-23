@@ -82,7 +82,15 @@ impl Heard {
     /// speed (WPM).
     pub fn from_parts(offset_hz: f32, snr_db: f32, wpm: f32, t: &Tuning) -> Heard {
         // Add or take a half, then `as` cuts towards zero: rounding.
-        let half = |x: f32| if !x.is_finite() { 0.0 } else if x >= 0.0 { x + 0.5 } else { x - 0.5 };
+        let half = |x: f32| {
+            if !x.is_finite() {
+                0.0
+            } else if x >= 0.0 {
+                x + 0.5
+            } else {
+                x - 0.5
+            }
+        };
         let snr = half(snr_db);
         let wpm = half(wpm);
         Heard {
@@ -115,7 +123,10 @@ impl<const N: usize> Default for SpotList<N> {
 impl<const N: usize> SpotList<N> {
     pub const fn new() -> Self {
         const E: Entry = Entry {
-            call: Call { b: [0; crate::CALL_MAX], n: 0 },
+            call: Call {
+                b: [0; crate::CALL_MAX],
+                n: 0,
+            },
             freq_hz: 0,
             snr_db: 0,
             wpm: 0,
@@ -126,7 +137,11 @@ impl<const N: usize> SpotList<N> {
             worked: false,
             given: false,
         };
-        SpotList { e: [E; N], n: 0, max_age_ms: MAX_AGE_MS }
+        SpotList {
+            e: [E; N],
+            n: 0,
+            max_age_ms: MAX_AGE_MS,
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -150,7 +165,9 @@ impl<const N: usize> SpotList<N> {
     /// ignored (false). When the list is full, the station heard longest
     /// ago makes room.
     pub fn heard(&mut self, word: &[u8], h: &Heard, t_ms: u32) -> bool {
-        let Some(call) = Call::new(word) else { return false };
+        let Some(call) = Call::new(word) else {
+            return false;
+        };
         let i = match self.entries().iter().position(|e| e.call == call) {
             Some(i) => i,
             None => {
@@ -164,12 +181,18 @@ impl<const N: usize> SpotList<N> {
                     }
                 };
                 if let Some(e) = self.e.get_mut(i) {
-                    *e = Entry { call, first_ms: t_ms, ..Entry::default() };
+                    *e = Entry {
+                        call,
+                        first_ms: t_ms,
+                        ..Entry::default()
+                    };
                 }
                 i
             }
         };
-        let Some(e) = self.e.get_mut(i) else { return false };
+        let Some(e) = self.e.get_mut(i) else {
+            return false;
+        };
         e.freq_hz = h.freq_hz;
         e.snr_db = h.snr_db;
         e.wpm = h.wpm;
@@ -218,7 +241,8 @@ impl<const N: usize> SpotList<N> {
     fn ahead(order: Order, a: &Entry, b: &Entry) -> bool {
         // Ties: stronger, then newer, then the lower frequency, so the
         // ranking never depends on the list's order.
-        let tie = (a.snr_db, a.first_ms, u32::MAX - a.freq_hz) > (b.snr_db, b.first_ms, u32::MAX - b.freq_hz);
+        let tie = (a.snr_db, a.first_ms, u32::MAX - a.freq_hz)
+            > (b.snr_db, b.first_ms, u32::MAX - b.freq_hz);
         let key = |e: &Entry| -> u8 {
             if e.wanted {
                 3
@@ -232,7 +256,10 @@ impl<const N: usize> SpotList<N> {
         };
         match order {
             Order::Strongest => tie,
-            Order::Newest => (a.first_ms, a.snr_db, u32::MAX - a.freq_hz) > (b.first_ms, b.snr_db, u32::MAX - b.freq_hz),
+            Order::Newest => {
+                (a.first_ms, a.snr_db, u32::MAX - a.freq_hz)
+                    > (b.first_ms, b.snr_db, u32::MAX - b.freq_hz)
+            }
             Order::Unworked => match key(a).cmp(&key(b)) {
                 core::cmp::Ordering::Equal => tie,
                 o => o == core::cmp::Ordering::Greater,
@@ -290,7 +317,9 @@ impl<const N: usize> SpotList<N> {
             if e.given {
                 continue;
             }
-            let better = best.and_then(|b| self.e.get(b)).is_none_or(|b| Self::ahead(order, e, b));
+            let better = best
+                .and_then(|b| self.e.get(b))
+                .is_none_or(|b| Self::ahead(order, e, b));
             if better {
                 best = Some(i);
             }
@@ -314,11 +343,19 @@ mod tests {
     use super::*;
 
     fn h(freq: u32, snr: i16) -> Heard {
-        Heard { freq_hz: freq, snr_db: snr, wpm: 22, ..Heard::default() }
+        Heard {
+            freq_hz: freq,
+            snr_db: snr,
+            wpm: 22,
+            ..Heard::default()
+        }
     }
 
     fn calls(l: &mut SpotList<8>, order: Order, now: u32, n: usize) -> Vec<String> {
-        (0..n).filter_map(|_| l.next(order, now)).map(|e| e.call.as_str().to_string()).collect()
+        (0..n)
+            .filter_map(|_| l.next(order, now))
+            .map(|e| e.call.as_str().to_string())
+            .collect()
     }
 
     #[test]
@@ -328,7 +365,10 @@ mod tests {
         assert!(l.heard(b"N0CALL", &h(7_026_000, 25), 10));
         assert!(l.heard(b"W1BAW", &h(7_027_000, 3), 20));
         assert!(!l.heard(b"5NN", &h(7_028_000, 30), 30), "not a call");
-        assert_eq!(calls(&mut l, Order::Strongest, 100, 4), ["N0CALL", "K1ABC", "W1BAW", "N0CALL"]);
+        assert_eq!(
+            calls(&mut l, Order::Strongest, 100, 4),
+            ["N0CALL", "K1ABC", "W1BAW", "N0CALL"]
+        );
     }
 
     #[test]
@@ -336,32 +376,69 @@ mod tests {
         let mut l = SpotList::<8>::new();
         l.heard(b"K1ABC", &h(7_025_000, 10), 0);
         l.heard(b"N0CALL", &h(7_026_000, 25), 10);
-        assert_eq!(l.next(Order::Newest, 20).map(|e| e.call), Call::new(b"N0CALL"));
+        assert_eq!(
+            l.next(Order::Newest, 20).map(|e| e.call),
+            Call::new(b"N0CALL")
+        );
         // A newer station appears: it is next, before the walk's rest.
         l.heard(b"W1BAW", &h(7_027_000, 3), 30);
         assert_eq!(calls(&mut l, Order::Newest, 40, 2), ["W1BAW", "K1ABC"]);
         // Hearing a station again does not make it "new" again.
         l.heard(b"K1ABC", &h(7_025_100, 40), 50);
-        assert_eq!(calls(&mut l, Order::Newest, 60, 3), ["W1BAW", "N0CALL", "K1ABC"]);
+        assert_eq!(
+            calls(&mut l, Order::Newest, 60, 3),
+            ["W1BAW", "N0CALL", "K1ABC"]
+        );
     }
 
     #[test]
     fn unworked_order_puts_wanted_then_new_then_unworked_first() {
         let mut l = SpotList::<8>::new();
-        l.heard(b"K1ABC", &Heard { worked: true, ..h(1, 30) }, 0);
+        l.heard(
+            b"K1ABC",
+            &Heard {
+                worked: true,
+                ..h(1, 30)
+            },
+            0,
+        );
         l.heard(b"K2ABC", &h(2, 5), 0);
-        l.heard(b"K3ABC", &Heard { new_bits: 1, ..h(3, 1) }, 0);
-        l.heard(b"K4ABC", &Heard { wanted: true, worked: true, ..h(4, -5) }, 0);
+        l.heard(
+            b"K3ABC",
+            &Heard {
+                new_bits: 1,
+                ..h(3, 1)
+            },
+            0,
+        );
+        l.heard(
+            b"K4ABC",
+            &Heard {
+                wanted: true,
+                worked: true,
+                ..h(4, -5)
+            },
+            0,
+        );
         l.heard(b"K5ABC", &h(5, 9), 0);
-        assert_eq!(calls(&mut l, Order::Unworked, 1, 5), ["K4ABC", "K3ABC", "K5ABC", "K2ABC", "K1ABC"]);
+        assert_eq!(
+            calls(&mut l, Order::Unworked, 1, 5),
+            ["K4ABC", "K3ABC", "K5ABC", "K2ABC", "K1ABC"]
+        );
         let mut idx = [0usize; 8];
         let n = l.ranked(Order::Strongest, &mut idx);
-        let r: Vec<&str> = idx[..n].iter().map(|&i| l.entries()[i].call.as_str()).collect();
+        let r: Vec<&str> = idx[..n]
+            .iter()
+            .map(|&i| l.entries()[i].call.as_str())
+            .collect();
         assert_eq!(r, ["K1ABC", "K5ABC", "K2ABC", "K3ABC", "K4ABC"]);
         // Logging one moves it down.
         l.set_worked(b"K5ABC", true);
         l.restart();
-        assert_eq!(calls(&mut l, Order::Unworked, 2, 3), ["K4ABC", "K3ABC", "K2ABC"]);
+        assert_eq!(
+            calls(&mut l, Order::Unworked, 2, 3),
+            ["K4ABC", "K3ABC", "K2ABC"]
+        );
     }
 
     #[test]
@@ -391,7 +468,10 @@ mod tests {
         v.sort();
         assert_eq!(v, ["K1ABC", "K3ABC", "K4ABC"]);
         // At 1250 K3ABC (200) is over a second old; K1ABC (300) is not.
-        let got: Vec<String> = (0..3).filter_map(|_| l.next(Order::Strongest, 1_250)).map(|e| e.call.as_str().to_string()).collect();
+        let got: Vec<String> = (0..3)
+            .filter_map(|_| l.next(Order::Strongest, 1_250))
+            .map(|e| e.call.as_str().to_string())
+            .collect();
         assert_eq!(got, ["K4ABC", "K1ABC", "K4ABC"]);
         assert_eq!(l.next(Order::Strongest, 10_000), None);
         assert!(l.is_empty());
@@ -404,12 +484,19 @@ mod tests {
         l.heard(b"k1abc/p", &h(7_025_300, 12), 50);
         assert_eq!(l.len(), 1);
         let e = l.entries()[0];
-        assert_eq!((e.freq_hz, e.snr_db, e.first_ms, e.last_ms), (7_025_300, 12, 0, 50));
+        assert_eq!(
+            (e.freq_hz, e.snr_db, e.first_ms, e.last_ms),
+            (7_025_300, 12, 0, 50)
+        );
     }
 
     #[test]
     fn from_a_skimmer_spots_numbers() {
-        let t = Tuning { dial_hz: 14_025_000, pitch_hz: 600, reverse: false };
+        let t = Tuning {
+            dial_hz: 14_025_000,
+            pitch_hz: 600,
+            reverse: false,
+        };
         let s = Heard::from_parts(700.0, 12.6, 24.4, &t);
         assert_eq!((s.freq_hz, s.snr_db, s.wpm), (14_025_100, 13, 24));
         let s = Heard::from_parts(600.0, -3.6, -1.0, &t);

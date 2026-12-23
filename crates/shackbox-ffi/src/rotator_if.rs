@@ -37,8 +37,15 @@ fn ret(n: Option<usize>) -> c_int {
 /// # Safety
 /// `out` points to `cap` bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_rot_gs232_set(az_cdeg: i32, el_cdeg: i32, out: *mut u8, cap: c_int) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
+pub unsafe extern "C" fn sbx_rot_gs232_set(
+    az_cdeg: i32,
+    el_cdeg: i32,
+    out: *mut u8,
+    cap: c_int,
+) -> c_int {
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     ret(gs232::set_azel(AzEl { az_cdeg, el_cdeg }, o))
 }
 
@@ -48,7 +55,9 @@ pub unsafe extern "C" fn sbx_rot_gs232_set(az_cdeg: i32, el_cdeg: i32, out: *mut
 /// `out` points to `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_rot_gs232_set_az(az_cdeg: i32, out: *mut u8, cap: c_int) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     ret(gs232::set_az(az_cdeg, o))
 }
 
@@ -58,7 +67,9 @@ pub unsafe extern "C" fn sbx_rot_gs232_set_az(az_cdeg: i32, out: *mut u8, cap: c
 /// `out` points to `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_rot_gs232_speed(n: c_int, out: *mut u8, cap: c_int) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     ret(gs232::speed(n.clamp(1, 4) as u8, o))
 }
 
@@ -69,7 +80,9 @@ pub unsafe extern "C" fn sbx_rot_gs232_speed(n: c_int, out: *mut u8, cap: c_int)
 /// `out` points to `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_rot_gs232_cmd(code: c_int, out: *mut u8, cap: c_int) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     let n = match code {
         0 => gs232::stop(o),
         1 => gs232::stop_az(o),
@@ -103,7 +116,9 @@ pub unsafe extern "C" fn sbx_rot_gs232_parse(
     az_cdeg: *mut i32,
     el_cdeg: *mut i32,
 ) -> c_int {
-    let Some(r) = in_slice(reply, len) else { return 0 };
+    let Some(r) = in_slice(reply, len) else {
+        return 0;
+    };
     let p = gs232::parse(r);
     let mut flags = 0;
     if let Some(az) = p.az_cdeg {
@@ -129,7 +144,10 @@ pub unsafe extern "C" fn sbx_rot_gs232_parse(
 fn spid_res(res: c_int, ph: c_int, pv: c_int) -> spid::Res {
     if res == 0 {
         let d = |v: c_int| u8::try_from(v).ok().filter(|p| *p != 0).unwrap_or(10);
-        spid::Res::Std { ph: d(ph), pv: d(pv) }
+        spid::Res::Std {
+            ph: d(ph),
+            pv: d(pv),
+        }
     } else {
         spid::Res::Hi
     }
@@ -151,8 +169,14 @@ pub unsafe extern "C" fn sbx_rot_spid_set(
     out: *mut u8,
     cap: c_int,
 ) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
-    ret(spid::set(AzEl { az_cdeg, el_cdeg }, spid_res(res, ph, pv), o))
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
+    ret(spid::set(
+        AzEl { az_cdeg, el_cdeg },
+        spid_res(res, ph, pv),
+        o,
+    ))
 }
 
 /// Build a SPID ROT2PROG `STOP` frame. Length (13) or -1.
@@ -161,7 +185,9 @@ pub unsafe extern "C" fn sbx_rot_spid_set(
 /// `out` points to `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_rot_spid_stop(out: *mut u8, cap: c_int) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     ret(spid::stop(o))
 }
 
@@ -172,7 +198,9 @@ pub unsafe extern "C" fn sbx_rot_spid_stop(out: *mut u8, cap: c_int) -> c_int {
 /// `out` points to `cap` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_rot_spid_status(res: c_int, out: *mut u8, cap: c_int) -> c_int {
-    let Some(o) = out_slice(out, cap) else { return -1 };
+    let Some(o) = out_slice(out, cap) else {
+        return -1;
+    };
     ret(spid::status(spid_res(res, 10, 10), o))
 }
 
@@ -190,7 +218,9 @@ pub unsafe extern "C" fn sbx_rot_spid_parse(
     az_cdeg: *mut i32,
     el_cdeg: *mut i32,
 ) -> c_int {
-    let Some(f) = in_slice(frame, len) else { return 0 };
+    let Some(f) = in_slice(frame, len) else {
+        return 0;
+    };
     match spid::parse(f) {
         Some(p) => {
             if !az_cdeg.is_null() {

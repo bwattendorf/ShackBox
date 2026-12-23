@@ -1,7 +1,7 @@
 //! Helpers for xara-phy's tests (from XARA's `crates/xara-phy/tests/common`).
-use std::path::PathBuf;
 use crate::hex;
 use crate::json::Value;
+use std::path::PathBuf;
 
 pub fn vectors_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../xara-phy/vectors")
@@ -24,7 +24,11 @@ pub fn captures_dir() -> PathBuf {
 }
 
 pub fn hex_frames(v: &Value) -> Vec<Vec<u8>> {
-    v.as_array().expect("array").iter().map(|h| hex::decode(h.as_str().expect("hex string")).expect("hex")).collect()
+    v.as_array()
+        .expect("array")
+        .iter()
+        .map(|h| hex::decode(h.as_str().expect("hex string")).expect("hex"))
+        .collect()
 }
 
 pub fn hex_u32(v: &Value) -> u32 {
@@ -33,11 +37,19 @@ pub fn hex_u32(v: &Value) -> u32 {
 }
 
 pub fn u32s(v: &Value) -> Vec<u32> {
-    v.as_array().expect("array").iter().map(|x| x.as_u64().expect("uint") as u32).collect()
+    v.as_array()
+        .expect("array")
+        .iter()
+        .map(|x| x.as_u64().expect("uint") as u32)
+        .collect()
 }
 
 pub fn words(v: &Value) -> Vec<u32> {
-    v.as_str().expect("string").split_whitespace().map(|w| w.parse().expect("int")).collect()
+    v.as_str()
+        .expect("string")
+        .split_whitespace()
+        .map(|w| w.parse().expect("int"))
+        .collect()
 }
 
 pub fn bw_of(v: &Value) -> xara_phy::hf::level::Bandwidth {
@@ -90,7 +102,9 @@ pub fn random_frame(rng: &mut Rng, nbytes: usize) -> Vec<u8> {
 pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     let next = AtomicUsize::new(0);
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    let threads = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(items.len());
     let mut out: Vec<(usize, R)> = std::thread::scope(|s| {
         let workers: Vec<_> = (0..threads)
             .map(|_| {
@@ -104,7 +118,10 @@ pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
                 })
             })
             .collect();
-        workers.into_iter().flat_map(|w| w.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        workers
+            .into_iter()
+            .flat_map(|w| w.join().unwrap_or_else(|e| std::panic::resume_unwind(e)))
+            .collect()
     });
     out.sort_by_key(|p| p.0);
     out.into_iter().map(|p| p.1).collect()
@@ -127,7 +144,10 @@ pub fn read_wav(path: &std::path::Path) -> Vec<f64> {
             fmt = Some(ch);
         } else if id == b"data" {
             let ch = fmt.expect("fmt before data");
-            return body.chunks_exact(2 * ch).map(|s| f64::from(i16::from_le_bytes([s[0], s[1]])) / 32768.0).collect();
+            return body
+                .chunks_exact(2 * ch)
+                .map(|s| f64::from(i16::from_le_bytes([s[0], s[1]])) / 32768.0)
+                .collect();
         }
         i += 8 + n + (n & 1);
     }

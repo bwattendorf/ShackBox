@@ -20,7 +20,10 @@ struct Global(UnsafeCell<Rx>);
 // One task only.
 unsafe impl Sync for Global {}
 
-static RX: Global = Global(UnsafeCell::new(Rx { spots: [None; MAX_SPOTS], n: 0 }));
+static RX: Global = Global(UnsafeCell::new(Rx {
+    spots: [None; MAX_SPOTS],
+    n: 0,
+}));
 
 fn st() -> &'static mut Rx {
     // SAFETY: single task, no re-entry.
@@ -215,7 +218,8 @@ mod tests {
         let mut a = vec![0i16; 90_000];
         let mut phase = 0.0f64;
         for (k, &t) in sym.iter().enumerate() {
-            let w = 2.0 * std::f64::consts::PI * (1000.0 + ft8::ft4::TONE_HZ as f64 * t as f64) / 12_000.0;
+            let w = 2.0 * std::f64::consts::PI * (1000.0 + ft8::ft4::TONE_HZ as f64 * t as f64)
+                / 12_000.0;
             for i in 0..576 {
                 a[6000 + k * 576 + i] = (3000.0 * phase.sin()) as i16;
                 phase += w;
@@ -226,7 +230,9 @@ mod tests {
 
     #[test]
     fn receive_through_the_c_functions_only_while_ft4_holds_the_area() {
-        let _g = rxmode_if::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = rxmode_if::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let audio = cycle("CQ K1ABC FN42");
         std::thread::Builder::new()
             .stack_size(16 << 20)
@@ -240,7 +246,10 @@ mod tests {
                 assert_eq!(sbx_ft4_finish(), -1);
                 // FT8 holding it is no better.
                 assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT8), 0);
-                assert_eq!(rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT4), rxmode_if::SBX_RXMODE_BUSY);
+                assert_eq!(
+                    rxmode_if::sbx_rxmode_claim(rxmode_if::SBX_RXMODE_FT4),
+                    rxmode_if::SBX_RXMODE_BUSY
+                );
                 assert_eq!(sbx_ft4_start(), -1);
                 assert_eq!(rxmode_if::sbx_rxmode_release(rxmode_if::SBX_RXMODE_FT8), 0);
 
@@ -269,14 +278,19 @@ mod tests {
 
     #[test]
     fn transmit_through_the_c_functions() {
-        let _g = rxmode_if::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = rxmode_if::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         let mut out = [0i16; LINK_TX_PER];
         // Nothing set: nothing sent.
         sbx_ft4_tx_stop();
         sbx_ft4_tx_start();
         assert_eq!(sbx_ft4_tx_pending(), 0);
         assert_eq!(unsafe { sbx_ft4_tx_sample(0, out.as_mut_ptr()) }, 0);
-        assert_eq!(unsafe { sbx_ft4_set_message(c"NOT A MESSAGE AT ALL".as_ptr()) }, -1);
+        assert_eq!(
+            unsafe { sbx_ft4_set_message(c"NOT A MESSAGE AT ALL".as_ptr()) },
+            -1
+        );
         assert_eq!(unsafe { sbx_ft4_set_message(core::ptr::null()) }, -1);
 
         assert_eq!(unsafe { sbx_ft4_set_message(c"CQ N0XYZ FN42".as_ptr()) }, 0);

@@ -1,6 +1,6 @@
-use crate::prelude::*;
 use crate::call::{pack_call, unpack_call};
 use crate::crc::crc16_genibus;
+use crate::prelude::*;
 
 pub use crate::crc::crc_ok;
 
@@ -15,11 +15,23 @@ pub struct Control {
 
 impl Control {
     pub const fn byte(self, last: bool, full: bool) -> u8 {
-        (self.reply << 6) | ((self.compressed as u8) << 5) | ((self.hint & 7) << 2) | ((last as u8) << 1) | full as u8
+        (self.reply << 6)
+            | ((self.compressed as u8) << 5)
+            | ((self.hint & 7) << 2)
+            | ((last as u8) << 1)
+            | full as u8
     }
 
     pub const fn from_byte(b: u8) -> (Self, bool, bool) {
-        (Self { reply: b >> 6, compressed: b & 0x20 != 0, hint: (b >> 2) & 7 }, b & 2 != 0, b & 1 != 0)
+        (
+            Self {
+                reply: b >> 6,
+                compressed: b & 0x20 != 0,
+                hint: (b >> 2) & 7,
+            },
+            b & 2 != 0,
+            b & 1 != 0,
+        )
     }
 }
 
@@ -34,7 +46,13 @@ pub const fn payload_capacity(frame_len: usize, last: bool) -> usize {
     frame_len.saturating_sub(3 + last as usize)
 }
 
-pub fn build_frame(frame_len: usize, data: &[u8], ctrl: Control, last: Option<u8>, marker: u8) -> Vec<u8> {
+pub fn build_frame(
+    frame_len: usize,
+    data: &[u8],
+    ctrl: Control,
+    last: Option<u8>,
+    marker: u8,
+) -> Vec<u8> {
     let room = payload_capacity(frame_len, last.is_some());
     let full = data.len() >= room;
     let mut out = Vec::with_capacity(frame_len);
@@ -74,8 +92,18 @@ impl Header {
     }
 
     pub fn to_frame(&self, frame_len: usize, hint: u8, marker: u8) -> Vec<u8> {
-        let ctrl = Control { reply: self.reply, compressed: false, hint };
-        build_frame(frame_len, &header_payload(self.call.as_bytes(), self.flags()), ctrl, Some(self.offer), marker)
+        let ctrl = Control {
+            reply: self.reply,
+            compressed: false,
+            hint,
+        };
+        build_frame(
+            frame_len,
+            &header_payload(self.call.as_bytes(), self.flags()),
+            ctrl,
+            Some(self.offer),
+            marker,
+        )
     }
 
     pub fn parse(b: &[u8]) -> Option<Self> {

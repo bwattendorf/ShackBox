@@ -70,8 +70,22 @@ pub struct FrameInfo {
 }
 
 impl FrameInfo {
-    const fn new(modulation: Modulation, carriers: u8, baud: u16, data_len: u16, rs_len: u16, q: u8) -> Self {
-        FrameInfo { modulation, carriers, baud, data_len, rs_len, quality_threshold: q }
+    const fn new(
+        modulation: Modulation,
+        carriers: u8,
+        baud: u16,
+        data_len: u16,
+        rs_len: u16,
+        q: u8,
+    ) -> Self {
+        FrameInfo {
+            modulation,
+            carriers,
+            baud,
+            data_len,
+            rs_len,
+            quality_threshold: q,
+        }
     }
 
     /// Bytes sent on each carrier after the header. Data frames add a byte
@@ -102,7 +116,9 @@ pub fn info(frame_type: u8) -> Option<FrameInfo> {
     let t = frame_type;
     let i = match t {
         DATA_NAK_MIN..=DATA_NAK_MAX | DATA_ACK_MIN..=0xFF => FrameInfo::new(Fsk4, 1, 50, 0, 0, 60),
-        BREAK | IDLE | DISC | END | CON_REJ_BUSY | CON_REJ_BW => FrameInfo::new(Fsk4, 1, 50, 0, 0, 60),
+        BREAK | IDLE | DISC | END | CON_REJ_BUSY | CON_REJ_BW => {
+            FrameInfo::new(Fsk4, 1, 50, 0, 0, 60)
+        }
         ID_FRAME | CON_REQ_MIN..=CON_REQ_MAX | PING => FrameInfo::new(Fsk4, 1, 50, 12, 4, 50),
         CON_ACK_MIN..=CON_ACK_MAX | PING_ACK => FrameInfo::new(Fsk4, 1, 50, 3, 0, 50),
         0x40 | 0x41 => FrameInfo::new(Psk4, 1, 100, 64, 32, 30),
@@ -143,7 +159,10 @@ pub fn is_supported(frame_type: u8) -> bool {
 pub fn is_short_control(frame_type: u8) -> bool {
     frame_type <= DATA_NAK_MAX
         || frame_type >= DATA_ACK_MIN
-        || matches!(frame_type, BREAK | IDLE | DISC | END | CON_REJ_BUSY | CON_REJ_BW)
+        || matches!(
+            frame_type,
+            BREAK | IDLE | DISC | END | CON_REJ_BUSY | CON_REJ_BW
+        )
 }
 
 pub fn is_ack(frame_type: u8) -> bool {
@@ -271,7 +290,10 @@ impl BandwidthSetting {
     pub fn from_con_req(frame_type: u8) -> Option<BandwidthSetting> {
         is_con_req(frame_type).then(|| {
             let k = frame_type - CON_REQ_MIN;
-            BandwidthSetting { bandwidth: Bandwidth::from_index(k & 3), forced: k >= 4 }
+            BandwidthSetting {
+                bandwidth: Bandwidth::from_index(k & 3),
+                forced: k >= 4,
+            }
         })
     }
 
@@ -284,7 +306,11 @@ impl BandwidthSetting {
         if self.forced {
             // Ours is fixed: they must allow it (their max at or above ours)
             // or force exactly ours.
-            let ok = if request.forced { theirs == mine } else { theirs.index() >= mine.index() };
+            let ok = if request.forced {
+                theirs == mine
+            } else {
+                theirs.index() >= mine.index()
+            };
             return ok.then_some(mine);
         }
         if mine == Bandwidth::B200 {

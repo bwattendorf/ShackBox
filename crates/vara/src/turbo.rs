@@ -44,7 +44,12 @@ pub fn encode(info: &[u8], perm: &[u16], period: usize, coded: &mut [u8]) -> Opt
     let mut s2 = [0u8; STEPS];
     let mut p2 = [0u8; STEPS];
     constituent(|t| info[t], k, &mut s1, &mut p1);
-    constituent(|t| info.get(perm[t] as usize).copied().unwrap_or(0), k, &mut s2, &mut p2);
+    constituent(
+        |t| info.get(perm[t] as usize).copied().unwrap_or(0),
+        k,
+        &mut s2,
+        &mut p2,
+    );
     let mut at = 0;
     let mut put = |b: u8, coded: &mut [u8]| -> Option<()> {
         *coded.get_mut(at)? = b;
@@ -71,10 +76,19 @@ pub fn encode(info: &[u8], perm: &[u16], period: usize, coded: &mut [u8]) -> Opt
     Some(used)
 }
 
-fn constituent(input: impl Fn(usize) -> u8, k: usize, sys: &mut [u8; STEPS], par: &mut [u8; STEPS]) {
+fn constituent(
+    input: impl Fn(usize) -> u8,
+    k: usize,
+    sys: &mut [u8; STEPS],
+    par: &mut [u8; STEPS],
+) {
     let mut s = 0usize;
     for t in 0..k + TAIL_STEPS {
-        let u = if t < k { (input(t) & 1) as usize } else { (s & 1) ^ ((s >> 1) & 1) };
+        let u = if t < k {
+            (input(t) & 1) as usize
+        } else {
+            (s & 1) ^ ((s >> 1) & 1)
+        };
         let (n, p) = trellis(s, u);
         sys[t] = u as u8;
         par[t] = p as u8;
@@ -141,7 +155,9 @@ impl Turbo {
             }
         }
         for (j, t2) in tail2.iter_mut().enumerate() {
-            let (Some(a), Some(b), Some(c), Some(d)) = (take(&mut at), take(&mut at), take(&mut at), take(&mut at)) else {
+            let (Some(a), Some(b), Some(c), Some(d)) =
+                (take(&mut at), take(&mut at), take(&mut at), take(&mut at))
+            else {
                 return false;
             };
             self.sys[k + j] = a;
@@ -157,14 +173,26 @@ impl Turbo {
         for _ in 0..ITERATIONS {
             self.prior[..k].copy_from_slice(&self.ext[..k]);
             self.prior[k..steps].fill(0.0);
-            siso(&mut self.alpha, &self.sys[..steps], &self.par1[..steps], &self.prior[..steps], &mut self.out1[..steps]);
+            siso(
+                &mut self.alpha,
+                &self.sys[..steps],
+                &self.par1[..steps],
+                &self.prior[..steps],
+                &mut self.out1[..steps],
+            );
             // Hand the first decoder's new information to the second, in its order.
             for (j, &p) in perm.iter().enumerate().take(k) {
                 let t = p as usize;
                 self.prior[j] = EXTRINSIC_SCALE * (self.out1[t] - self.sys[t] - self.ext[t]);
             }
             self.prior[k..steps].fill(0.0);
-            siso(&mut self.alpha, &self.sys2[..steps], &self.par2[..steps], &self.prior[..steps], &mut self.out2[..steps]);
+            siso(
+                &mut self.alpha,
+                &self.sys2[..steps],
+                &self.par2[..steps],
+                &self.prior[..steps],
+                &mut self.out2[..steps],
+            );
             for (j, &p) in perm.iter().enumerate().take(k) {
                 let t = p as usize;
                 self.ext[t] = EXTRINSIC_SCALE * (self.out2[j] - self.sys2[j] - self.prior[j]);
@@ -185,7 +213,13 @@ impl Default for Turbo {
 
 /// Max-log BCJR over one terminated constituent code: `out[t]` is the full
 /// value of step `t`'s input bit.
-fn siso(alpha: &mut [[f32; 8]; STEPS + 1], sys: &[f32], par: &[f32], prior: &[f32], out: &mut [f32]) {
+fn siso(
+    alpha: &mut [[f32; 8]; STEPS + 1],
+    sys: &[f32],
+    par: &[f32],
+    prior: &[f32],
+    out: &mut [f32],
+) {
     let steps = sys.len();
     alpha[0] = [NEG; 8];
     alpha[0][0] = 0.0;
@@ -268,7 +302,12 @@ mod tests {
         let p = puncture_period(row.rate).unwrap_or(1) as usize;
         let mut perm = [0u16; MAX_K];
         let mut seen = Seen::new();
-        assert!(permutation(&mut Rnd::at(1234), k, &mut seen, Some(&mut perm)));
+        assert!(permutation(
+            &mut Rnd::at(1234),
+            k,
+            &mut seen,
+            Some(&mut perm)
+        ));
         let mut r = Rnd::at(99);
         let mut t = Turbo::new();
         let mut good = 0;

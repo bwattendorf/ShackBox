@@ -55,12 +55,27 @@ fn plan_refuses_what_is_out_of_bounds() {
         Err(Error::OutsideAllowed)
     );
     // Nothing allowed means nothing sent.
-    assert_eq!(Plan::new(144_000_000, 146_000_000, 41, 30, &[]), Err(Error::OutsideAllowed));
+    assert_eq!(
+        Plan::new(144_000_000, 146_000_000, 41, 30, &[]),
+        Err(Error::OutsideAllowed)
+    );
     // Bad shape, and too much carrier.
-    assert_eq!(Plan::new(146_000_000, 144_000_000, 41, 30, &ALLOWED), Err(Error::BadShape));
-    assert_eq!(Plan::new(144_000_000, 146_000_000, 1, 30, &ALLOWED), Err(Error::BadShape));
-    assert_eq!(Plan::new(144_000_000, 146_000_000, 102, 30, &ALLOWED), Err(Error::BadShape));
-    assert_eq!(Plan::new(144_000_000, 146_000_000, 101, 100, &ALLOWED), Err(Error::TooLong));
+    assert_eq!(
+        Plan::new(146_000_000, 144_000_000, 41, 30, &ALLOWED),
+        Err(Error::BadShape)
+    );
+    assert_eq!(
+        Plan::new(144_000_000, 146_000_000, 1, 30, &ALLOWED),
+        Err(Error::BadShape)
+    );
+    assert_eq!(
+        Plan::new(144_000_000, 146_000_000, 102, 30, &ALLOWED),
+        Err(Error::BadShape)
+    );
+    assert_eq!(
+        Plan::new(144_000_000, 146_000_000, 101, 100, &ALLOWED),
+        Err(Error::TooLong)
+    );
     let p = Plan::new(144_000_000, 146_000_000, 100, 100, &ALLOWED).unwrap();
     assert!(p.points as u32 * p.settle_ms as u32 <= MAX_ON_AIR_MS);
 }
@@ -84,7 +99,9 @@ fn sweep_keys_every_point_inside_the_plan_and_ends_unkeyed() {
         .filter_map(|c| if let Cmd::Key(f) = c { Some(*f) } else { None })
         .collect();
     assert_eq!(keys.len(), 21);
-    assert!(keys.iter().all(|&f| (144_000_000..=146_000_000).contains(&f)));
+    assert!(keys
+        .iter()
+        .all(|&f| (144_000_000..=146_000_000).contains(&f)));
     assert!(keys.windows(2).all(|w| w[1] > w[0]));
     assert_eq!(cmds.iter().filter(|c| **c == Cmd::Unkey).count(), 1);
     assert_eq!(cmds.last(), Some(&Cmd::Unkey));
@@ -123,7 +140,11 @@ fn no_antenna_stops_the_sweep_early_and_unkeys() {
     let plan = Plan::new(144_000_000, 148_000_000, 81, 30, &ALLOWED).unwrap();
     let (s, cmds) = run(plan, |_| 999);
     assert_eq!(s.state(), State::Tripped);
-    assert!(s.readings().len() < 10, "stopped after {}", s.readings().len());
+    assert!(
+        s.readings().len() < 10,
+        "stopped after {}",
+        s.readings().len()
+    );
     assert_eq!(cmds.last(), Some(&Cmd::Unkey));
 }
 

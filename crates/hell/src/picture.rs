@@ -171,7 +171,10 @@ impl PictureRx {
             Keying::Tone => (
                 Chan::new(fs, tone_hz, 0.653 * SLOT_RATE, 2),
                 Chan::new(fs, tone_hz, 0.653 * SLOT_RATE, 0),
-                [Chan::new(fs, tone_hz, 1.0, 0), Chan::new(fs, tone_hz, 1.0, 0)],
+                [
+                    Chan::new(fs, tone_hz, 1.0, 0),
+                    Chan::new(fs, tone_hz, 1.0, 0),
+                ],
             ),
             // Two tones a shift apart, each with the slot's own bandwidth
             // (the other tone leaks through about 10 dB down at 245 Hz;
@@ -183,7 +186,10 @@ impl PictureRx {
                 (
                     Chan::new(fs, tone_hz, cut, 2),
                     Chan::new(fs, blank_hz, cut, 2),
-                    [Chan::new(fs, tone_hz - d, cut, 2), Chan::new(fs, blank_hz + d, cut, 2)],
+                    [
+                        Chan::new(fs, tone_hz - d, cut, 2),
+                        Chan::new(fs, blank_hz + d, cut, 2),
+                    ],
                 )
             }
         };
@@ -317,8 +323,16 @@ impl PictureRx {
                 // it (text is ink a fifth to a third of the time), the low
                 // one where 20% are below. Noise alone puts them about 3.2
                 // apart.
-                self.hi *= if e > self.hi { 1.0 + 0.9 * u } else { 1.0 - 0.1 * u };
-                self.lo *= if e > self.lo { 1.0 + 0.2 * u } else { 1.0 - 0.8 * u };
+                self.hi *= if e > self.hi {
+                    1.0 + 0.9 * u
+                } else {
+                    1.0 - 0.1 * u
+                };
+                self.lo *= if e > self.lo {
+                    1.0 + 0.2 * u
+                } else {
+                    1.0 - 0.8 * u
+                };
                 // A tone appearing out of nothing: do not wait for the climb.
                 if e > 4.0 * self.hi {
                     self.hi += (e - self.hi) * self.up_a;
@@ -406,7 +420,11 @@ impl PictureRx {
     fn column(&mut self, out: &mut dyn FnMut(&[u8; TALL_ROWS])) {
         let mut col = [0u8; TALL_ROWS];
         for k in 0..TALL_ROWS {
-            let m = if self.cnt[k] > 0 { self.acc[k] / self.cnt[k] as f32 } else { 0.0 };
+            let m = if self.cnt[k] > 0 {
+                self.acc[k] / self.cnt[k] as f32
+            } else {
+                0.0
+            };
             // Slot 0 is the bottom and comes first.
             col[TALL_ROWS - 1 - k] = (m * 255.0 + 0.5) as u8;
         }
@@ -478,7 +496,8 @@ impl PictureRx {
         let step = if self.cols_open == ACQUIRE_COLS {
             err // the first time: all of it
         } else if self.cols_open > ACQUIRE_COLS {
-            self.trim = (self.trim - AUTO_KI * err).clamp(-(TRIM_MAX_PPM as f32) * 1e-6, TRIM_MAX_PPM as f32 * 1e-6);
+            self.trim = (self.trim - AUTO_KI * err)
+                .clamp(-(TRIM_MAX_PPM as f32) * 1e-6, TRIM_MAX_PPM as f32 * 1e-6);
             AUTO_KP * err
         } else {
             0.0

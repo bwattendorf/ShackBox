@@ -56,7 +56,11 @@ impl<'a> Bits<'a> {
             return Some(v as i32);
         }
         let sign = 1u32 << (n - 1);
-        Some(if v & sign != 0 { (v as i64 - (1i64 << n)) as i32 } else { v as i32 })
+        Some(if v & sign != 0 {
+            (v as i64 - (1i64 << n)) as i32
+        } else {
+            v as i32
+        })
     }
 
     /// Six-bit text of `chars` characters; trailing '@' and spaces cut.
@@ -72,7 +76,10 @@ impl<'a> Bits<'a> {
             }
         }
         let s = out.get(..n)?;
-        let end = s.iter().rposition(|&c| c != b'@' && c != b' ').map_or(0, |p| p + 1);
+        let end = s
+            .iter()
+            .rposition(|&c| c != b'@' && c != b' ')
+            .map_or(0, |p| p + 1);
         // Text after the first '@' is padding.
         let end = s.iter().take(end).position(|&c| c == b'@').unwrap_or(end);
         Some(end)
@@ -159,7 +166,10 @@ impl Message {
         let lat = bits.i(lon_at + 28, 27)?;
         self.lon = lon;
         self.lat = lat;
-        self.has_pos = lon != LON_NA && lat != LAT_NA && lon.abs() <= 180 * 600_000 && lat.abs() <= 90 * 600_000;
+        self.has_pos = lon != LON_NA
+            && lat != LAT_NA
+            && lon.abs() <= 180 * 600_000
+            && lat.abs() <= 90 * 600_000;
         Some(())
     }
 
@@ -296,7 +306,11 @@ pub fn to_nmea(msg: &[u8], channel: u8, seq: u8, out: &mut [u8]) -> Option<usize
             put(armour(v as u8), &mut w, out)?;
         }
         put(b',', &mut w, out)?;
-        put(b'0' + if p + 1 == parts { fill as u8 } else { 0 }, &mut w, out)?;
+        put(
+            b'0' + if p + 1 == parts { fill as u8 } else { 0 },
+            &mut w,
+            out,
+        )?;
         let sum = nmea_checksum(out.get(start + 1..w)?);
         put(b'*', &mut w, out)?;
         const HEX: &[u8; 16] = b"0123456789ABCDEF";

@@ -3,7 +3,9 @@
 //! coding both ways, and what is refused. Both ends are ours: this shows
 //! they agree with each other and the document's example, not that mcHF
 //! would read them.
-use marschat::frame::{classify, to_bytes, Class, Frame, Kind, FLAG_CYRILLIC, FLAG_ENCRYPTED, FLAG_MORE};
+use marschat::frame::{
+    classify, to_bytes, Class, Frame, Kind, FLAG_CYRILLIC, FLAG_ENCRYPTED, FLAG_MORE,
+};
 use marschat::monitor::Monitor;
 use marschat::tx::{code_of, encode, symbols, Beacon, TxError, MAX_FRAMES, MAX_TEXT};
 
@@ -123,10 +125,27 @@ fn what_cannot_be_sent_is_refused() {
         payload: 0,
     };
     assert_eq!(encode(&f), Err(TxError::Encrypted));
-    assert_eq!(encode(&Frame { seq: 8, flags: 0, ..f }), Err(TxError::Field));
-    assert_eq!(encode(&Frame { payload: 1 << 30, flags: 0, ..f }), Err(TxError::Field));
+    assert_eq!(
+        encode(&Frame {
+            seq: 8,
+            flags: 0,
+            ..f
+        }),
+        Err(TxError::Field)
+    );
+    assert_eq!(
+        encode(&Frame {
+            payload: 1 << 30,
+            flags: 0,
+            ..f
+        }),
+        Err(TxError::Field)
+    );
     assert_eq!(Beacon::new(b"", 0).err(), Some(TxError::Length));
-    assert_eq!(Beacon::new(&[b'A'; MAX_TEXT + 1], 0).err(), Some(TxError::Length));
+    assert_eq!(
+        Beacon::new(&[b'A'; MAX_TEXT + 1], 0).err(),
+        Some(TxError::Length)
+    );
     assert_eq!(Beacon::new(b"HI!", 0).err(), Some(TxError::Character(b'!')));
     assert_eq!(Beacon::new(b"HI", 8).err(), Some(TxError::Field));
     assert_eq!(MAX_FRAMES, 8);

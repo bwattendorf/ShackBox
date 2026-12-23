@@ -1,14 +1,14 @@
-use crate::fx::F64Ext;
-use crate::prelude::*;
 use crate::constellation::{constellation, take_bits};
 use crate::dat::marker_map;
-use crate::stream::{Each, Pieces, Whole, collect};
-use alloc::boxed::Box;
+use crate::fx::F64Ext;
 use crate::hf::level::{Level, Pulse, Waveform};
 use crate::phasor::Phasors;
-use num_complex::Complex64;
+use crate::prelude::*;
+use crate::stream::{Each, Pieces, Whole, collect};
+use alloc::boxed::Box;
 use core::f32::consts::TAU;
 use core::f64::consts::PI;
+use num_complex::Complex64;
 
 pub const SPS: usize = 32;
 pub const SCALE: f64 = 178.0;
@@ -44,7 +44,9 @@ pub fn pulse_taps(p: Pulse) -> Vec<f64> {
                     f32r(if n == 0.0 {
                         4.0 / PI
                     } else if n.abs() == t / 4.0 {
-                        1.0 / 2f64.fsqrt() * ((1.0 + 2.0 / PI) * (PI / 4.0).fsin() + (1.0 - 2.0 / PI) * (PI / 4.0).fcos())
+                        1.0 / 2f64.fsqrt()
+                            * ((1.0 + 2.0 / PI) * (PI / 4.0).fsin()
+                                + (1.0 - 2.0 / PI) * (PI / 4.0).fcos())
                     } else {
                         let x = n / t;
                         4.0 * x * (PI * x * 2.0).fcos() / (PI * x * (1.0 - (4.0 * x).fpowi(2)))
@@ -67,7 +69,11 @@ pub fn interp16_taps() -> [f64; 32] {
     let f2 = 125.0 / 48000.0;
     core::array::from_fn(|i| {
         let m = i as f64 - 16.0;
-        let h = if m == 0.0 { 2.0 * f2 } else { (2.0 * PI * f2 * m).fsin() / (PI * m) };
+        let h = if m == 0.0 {
+            2.0 * f2
+        } else {
+            (2.0 * PI * f2 * m).fsin() / (PI * m)
+        };
         let w = f32r(0.54 - 0.46 * (2.0 * PI * i as f64 / 32.0).fcos());
         f32r(h * w)
     })
@@ -98,7 +104,12 @@ pub fn nco_phase(fc: u32, n: usize) -> Vec<f32> {
 }
 
 pub fn symbol_map(l: &Level, other: &[u16]) -> Vec<Vec<bool>> {
-    marker_map(other, l.nc() as usize, l.markers() as usize, l.spf() as usize - 1)
+    marker_map(
+        other,
+        l.nc() as usize,
+        l.markers() as usize,
+        l.spf() as usize - 1,
+    )
 }
 
 /// Each carrier's symbols, as XARA's modulator made them (the random
@@ -110,20 +121,29 @@ fn carrier_symbols(
     txs: &[Vec<u8>],
     rand: &mut dyn FnMut(u32) -> u32,
 ) -> Vec<Vec<Complex64>> {
-    let Waveform::Psk { carriers_hz, .. } = l.waveform else { return Vec::new() };
+    let Waveform::Psk { carriers_hz, .. } = l.waveform else {
+        return Vec::new();
+    };
     let cst = constellation(l.bps);
     let m = cst.len() as u32;
     let nsym = l.data_symbols() as usize;
     let map = symbol_map(l, other);
     let nc = carriers_hz.len();
-    let refs: Vec<Vec<Complex64>> = txs.iter().map(|_| (0..nc).map(|_| cst[rand(m) as usize]).collect()).collect();
-    let lead: Vec<Vec<Complex64>> =
-        (0..l.lead_in()).map(|_| (0..nc).map(|_| cst[rand(m) as usize]).collect()).collect();
+    let refs: Vec<Vec<Complex64>> = txs
+        .iter()
+        .map(|_| (0..nc).map(|_| cst[rand(m) as usize]).collect())
+        .collect();
+    let lead: Vec<Vec<Complex64>> = (0..l.lead_in())
+        .map(|_| (0..nc).map(|_| cst[rand(m) as usize]).collect())
+        .collect();
     let mut ptrs = vec![0usize; txs.len()];
     let xs = (0..nc)
         .map(|c| {
-            let mut x: Vec<Complex64> =
-                lead.iter().enumerate().map(|(k, v)| v[c] * phasors.at(c, k).conj() * SCALE).collect();
+            let mut x: Vec<Complex64> = lead
+                .iter()
+                .enumerate()
+                .map(|(k, v)| v[c] * phasors.at(c, k).conj() * SCALE)
+                .collect();
             for ((tx, ptr), d0) in txs.iter().zip(ptrs.iter_mut()).zip(&refs) {
                 let mut d = d0[c];
                 x.push(d * phasors.at(c, 0).conj() * SCALE);
@@ -167,12 +187,20 @@ pub fn modulate_pieces(
     txs: &[Vec<u8>],
     rand: &mut dyn FnMut(u32) -> u32,
 ) -> Box<dyn Pieces> {
-    let Waveform::Psk { carriers_hz, pulse, .. } = l.waveform else { return Box::new(Whole::new(Vec::new())) };
+    let Waveform::Psk {
+        carriers_hz, pulse, ..
+    } = l.waveform
+    else {
+        return Box::new(Whole::new(Vec::new()));
+    };
     let xs = carrier_symbols(l, other, phasors, txs, rand);
     let (hp, hi) = (tx_pulse_taps(pulse), interp16_taps());
     let nc = xs.len();
-    let carriers: Vec<Carrier> =
-        xs.into_iter().enumerate().map(|(c, x)| Carrier::new(x, carriers_hz[c], stagger(c, nc), hp.len())).collect();
+    let carriers: Vec<Carrier> = xs
+        .into_iter()
+        .enumerate()
+        .map(|(c, x)| Carrier::new(x, carriers_hz[c], stagger(c, nc), hp.len()))
+        .collect();
     let len = carriers.iter().map(|c| c.n).max().unwrap_or(0);
     let mut t = 0;
     let count = len.div_ceil(BLOCK);
@@ -214,18 +242,31 @@ impl Carrier {
         // 32: the interpolator's taps (interp16_taps).
         let n = ylen * 16 + 32 - 1;
         let step = (2.0 * PI * f64::from(fc) / 48000.0) as f32;
-        Self { x, delay, ylen, n, step, phi: 0.0, y: alloc::collections::VecDeque::new(), base: 0 }
+        Self {
+            x,
+            delay,
+            ylen,
+            n,
+            step,
+            phi: 0.0,
+            y: alloc::collections::VecDeque::new(),
+            base: 0,
+        }
     }
 
     /// XARA's `scatter`: y3[i] is the sum, over the symbols k in rising
     /// order that are not zero, of x[k] * hp[i - delay - k * SPS].
     fn y3(&self, i: usize, hp: &[f64]) -> Complex64 {
         let mut v = Complex64::default();
-        let Some(r) = i.checked_sub(self.delay) else { return v };
+        let Some(r) = i.checked_sub(self.delay) else {
+            return v;
+        };
         let k_lo = (r + 1).saturating_sub(hp.len()).div_ceil(SPS);
         let k_hi = (r / SPS).min(self.x.len().saturating_sub(1));
         for k in k_lo..=k_hi {
-            let (Some(&xk), Some(&h)) = (self.x.get(k), hp.get(r - k * SPS)) else { continue };
+            let (Some(&xk), Some(&h)) = (self.x.get(k), hp.get(r - k * SPS)) else {
+                continue;
+            };
             if xk != Complex64::default() {
                 v += xk * h;
             }
@@ -253,7 +294,9 @@ impl Carrier {
         }
         let mut v = Complex64::default();
         for i in lo..=top {
-            let (Some(&y), Some(&h)) = (self.y.get(i - self.base), hi.get(t - 16 * i)) else { continue };
+            let (Some(&y), Some(&h)) = (self.y.get(i - self.base), hi.get(t - 16 * i)) else {
+                continue;
+            };
             if y != Complex64::default() {
                 v += y * h;
             }
@@ -283,7 +326,13 @@ mod tests {
         y
     }
 
-    fn carrier_audio(symbols: &[Complex64], fc: u32, delay: usize, hp: &[f64], hi: &[f64]) -> Vec<f64> {
+    fn carrier_audio(
+        symbols: &[Complex64],
+        fc: u32,
+        delay: usize,
+        hp: &[f64],
+        hi: &[f64],
+    ) -> Vec<f64> {
         let len3 = symbols.len() * SPS + delay;
         let mut y3 = scatter(symbols, SPS, delay, hp);
         y3.resize(len3 + hp.len() - 1, Complex64::default());
@@ -293,7 +342,8 @@ mod tests {
             .enumerate()
             .map(|(t, p)| {
                 let mut v = Complex64::default();
-                for i in (t + 1).saturating_sub(hi.len()).div_ceil(16)..=(t / 16).min(y3.len() - 1) {
+                for i in (t + 1).saturating_sub(hi.len()).div_ceil(16)..=(t / 16).min(y3.len() - 1)
+                {
                     if y3[i] != Complex64::default() {
                         v += y3[i] * hi[t - 16 * i];
                     }
@@ -304,12 +354,28 @@ mod tests {
     }
 
     /// XARA's whole-burst PSK modulator, as it was.
-    fn xara_modulate(l: &Level, other: &[u16], phasors: &Phasors, txs: &[Vec<u8>], rand: &mut dyn FnMut(u32) -> u32) -> Vec<f64> {
-        let Waveform::Psk { carriers_hz, pulse, .. } = l.waveform else { return Vec::new() };
-        let xs: Vec<(usize, Vec<Complex64>)> = carrier_symbols(l, other, phasors, txs, rand).into_iter().enumerate().collect();
+    fn xara_modulate(
+        l: &Level,
+        other: &[u16],
+        phasors: &Phasors,
+        txs: &[Vec<u8>],
+        rand: &mut dyn FnMut(u32) -> u32,
+    ) -> Vec<f64> {
+        let Waveform::Psk {
+            carriers_hz, pulse, ..
+        } = l.waveform
+        else {
+            return Vec::new();
+        };
+        let xs: Vec<(usize, Vec<Complex64>)> = carrier_symbols(l, other, phasors, txs, rand)
+            .into_iter()
+            .enumerate()
+            .collect();
         let nc = xs.len();
         let (hp, hi) = (tx_pulse_taps(pulse), interp16_taps());
-        let sigs = par_map(&xs, |(c, x)| carrier_audio(x, carriers_hz[*c], stagger(*c, nc), &hp, &hi));
+        let sigs = par_map(&xs, |(c, x)| {
+            carrier_audio(x, carriers_hz[*c], stagger(*c, nc), &hp, &hi)
+        });
         let mut total: Vec<f64> = Vec::new();
         for sig in sigs {
             if sig.len() > total.len() {
@@ -334,18 +400,35 @@ mod tests {
                     continue;
                 }
                 let other = &tables[rec.index()].other;
-                let txs: Vec<Vec<u8>> = (0..2).map(|f| (0..l.n()).map(|i| ((i * 7 + f * 3) % 5 % 2) as u8).collect()).collect();
+                let txs: Vec<Vec<u8>> = (0..2)
+                    .map(|f| {
+                        (0..l.n())
+                            .map(|i| ((i * 7 + f * 3) % 5 % 2) as u8)
+                            .collect()
+                    })
+                    .collect();
                 let mut s1 = 1u32;
                 let mut s2 = 1u32;
-                let mut r1 = |n: u32| { s1 = s1.wrapping_mul(69069).wrapping_add(1); (s1 >> 16) % n };
-                let mut r2 = |n: u32| { s2 = s2.wrapping_mul(69069).wrapping_add(1); (s2 >> 16) % n };
+                let mut r1 = |n: u32| {
+                    s1 = s1.wrapping_mul(69069).wrapping_add(1);
+                    (s1 >> 16) % n
+                };
+                let mut r2 = |n: u32| {
+                    s2 = s2.wrapping_mul(69069).wrapping_add(1);
+                    (s2 >> 16) % n
+                };
                 let ph = crate::hf::psk_phasors();
                 let want = xara_modulate(l, other, ph, &txs, &mut r1);
                 let p = modulate_pieces(l, other, ph, &txs, &mut r2);
                 assert_eq!(p.len(), want.len());
                 let got = collect(p);
                 assert_eq!(got.len(), want.len());
-                assert!(got.iter().zip(&want).all(|(a, b)| a.to_bits() == b.to_bits()), "{bw:?} {r}");
+                assert!(
+                    got.iter()
+                        .zip(&want)
+                        .all(|(a, b)| a.to_bits() == b.to_bits()),
+                    "{bw:?} {r}"
+                );
                 checked += 1;
             }
         }

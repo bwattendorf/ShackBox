@@ -38,7 +38,11 @@ pub fn parse(body: &[u8], c: &mut Collector<'_>) -> usize {
                 }
             }
             b"snr" => snr = parse_i64(val).and_then(|v| i16::try_from(v).ok()),
-            b"band" => band = parse_i64(val).and_then(|v| i16::try_from(v).ok()).unwrap_or(0),
+            b"band" => {
+                band = parse_i64(val)
+                    .and_then(|v| i16::try_from(v).ok())
+                    .unwrap_or(0)
+            }
             b"frequency" => freq = parse_u64(val).unwrap_or(0),
             _ => {}
         });

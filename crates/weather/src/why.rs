@@ -9,12 +9,21 @@ use crate::store::{Pos, PosSrc};
 /// globe is treated as no fix.
 pub fn position(fix: Option<(i32, i32)>, grid: &[u8]) -> Option<Pos> {
     if let Some((lat, lon)) = fix {
-        if (-90_000_000..=90_000_000).contains(&lat) && (-180_000_000..=180_000_000).contains(&lon) {
-            return Some(Pos { lat_e6: lat, lon_e6: lon, src: PosSrc::Gps });
+        if (-90_000_000..=90_000_000).contains(&lat) && (-180_000_000..=180_000_000).contains(&lon)
+        {
+            return Some(Pos {
+                lat_e6: lat,
+                lon_e6: lon,
+                src: PosSrc::Gps,
+            });
         }
     }
     let (lat, lon) = hamclock::grid::centre(grid)?;
-    Some(Pos { lat_e6: lat, lon_e6: lon, src: PosSrc::Grid })
+    Some(Pos {
+        lat_e6: lat,
+        lon_e6: lon,
+        src: PosSrc::Grid,
+    })
 }
 
 /// How the last request went.
@@ -106,7 +115,11 @@ pub struct Status {
 /// the last request said, then stale or waiting.
 pub fn diagnose(i: &Inputs) -> Status {
     let age = i.last_good.map(|t| i.now.saturating_sub(t));
-    let st = |reason| Status { reason, age, pos_src: i.pos.map(|p| p.src) };
+    let st = |reason| Status {
+        reason,
+        age,
+        pos_src: i.pos.map(|p| p.src),
+    };
     let fresh = age.is_some_and(|a| a <= i.stale_after);
     if fresh && i.last_err != LastErr::Outside {
         return st(Reason::Ok);
@@ -137,10 +150,22 @@ mod tests {
 
     const NOW: u32 = 1_800_000_000;
     // A made-up place (not anybody's home): 40.5 N, 75.5 W.
-    const POS: Pos = Pos { lat_e6: 40_500_000, lon_e6: -75_500_000, src: PosSrc::Gps };
+    const POS: Pos = Pos {
+        lat_e6: 40_500_000,
+        lon_e6: -75_500_000,
+        src: PosSrc::Gps,
+    };
 
     fn base() -> Inputs {
-        Inputs { now: NOW, wifi_on: true, joined: true, pos: Some(POS), last_err: LastErr::None, last_good: Some(NOW - 600), stale_after: STALE_AFTER }
+        Inputs {
+            now: NOW,
+            wifi_on: true,
+            joined: true,
+            pos: Some(POS),
+            last_err: LastErr::None,
+            last_good: Some(NOW - 600),
+            stale_after: STALE_AFTER,
+        }
     }
 
     fn why(f: impl Fn(&mut Inputs)) -> Status {
@@ -158,23 +183,71 @@ mod tests {
         assert_eq!(why(|i| i.last_good = old).age, Some(STALE_AFTER + 1));
         assert_eq!(why(|i| i.last_good = None).reason, Reason::Waiting);
         assert_eq!(why(|i| i.last_good = None).age, None);
-        assert_eq!(why(|i| { i.last_good = old; i.wifi_on = false }).reason, Reason::WifiOff);
-        assert_eq!(why(|i| { i.last_good = old; i.joined = false }).reason, Reason::NotJoined);
-        assert_eq!(why(|i| { i.last_good = None; i.pos = None }).reason, Reason::NoPosition);
-        assert_eq!(why(|i| { i.last_good = None; i.pos = None }).pos_src, None);
-        let e = |err| why(move |i| { i.last_good = old; i.last_err = err }).reason;
+        assert_eq!(
+            why(|i| {
+                i.last_good = old;
+                i.wifi_on = false
+            })
+            .reason,
+            Reason::WifiOff
+        );
+        assert_eq!(
+            why(|i| {
+                i.last_good = old;
+                i.joined = false
+            })
+            .reason,
+            Reason::NotJoined
+        );
+        assert_eq!(
+            why(|i| {
+                i.last_good = None;
+                i.pos = None
+            })
+            .reason,
+            Reason::NoPosition
+        );
+        assert_eq!(
+            why(|i| {
+                i.last_good = None;
+                i.pos = None
+            })
+            .pos_src,
+            None
+        );
+        let e = |err| {
+            why(move |i| {
+                i.last_good = old;
+                i.last_err = err
+            })
+            .reason
+        };
         assert_eq!(e(LastErr::NoInternet), Reason::NoInternet);
         assert_eq!(e(LastErr::RateLimited), Reason::RateLimited);
         assert_eq!(e(LastErr::Refused), Reason::Refused);
         assert_eq!(e(LastErr::Outside), Reason::OutsideCoverage);
         assert_eq!(e(LastErr::Parse), Reason::ParseError);
         // Outside shows even with a fresh forecast from the last place.
-        assert_eq!(why(|i| i.last_err = LastErr::Outside).reason, Reason::OutsideCoverage);
+        assert_eq!(
+            why(|i| i.last_err = LastErr::Outside).reason,
+            Reason::OutsideCoverage
+        );
         // Fresh data is fine even with Wi-Fi off or a failed refresh.
         assert_eq!(why(|i| i.wifi_on = false).reason, Reason::Ok);
         assert_eq!(why(|i| i.last_err = LastErr::NoInternet).reason, Reason::Ok);
         // Every reason has a line, and only Ok's is empty.
-        for r in [Reason::WifiOff, Reason::NotJoined, Reason::NoPosition, Reason::NoInternet, Reason::RateLimited, Reason::Refused, Reason::OutsideCoverage, Reason::ParseError, Reason::Stale, Reason::Waiting] {
+        for r in [
+            Reason::WifiOff,
+            Reason::NotJoined,
+            Reason::NoPosition,
+            Reason::NoInternet,
+            Reason::RateLimited,
+            Reason::Refused,
+            Reason::OutsideCoverage,
+            Reason::ParseError,
+            Reason::Stale,
+            Reason::Waiting,
+        ] {
             assert!(!r.text().is_empty() && r.text().is_ascii());
         }
         assert!(Reason::Ok.text().is_empty());
@@ -202,12 +275,18 @@ mod tests {
 
     #[test]
     fn position_falls_back_to_the_grid_centre() {
-        assert_eq!(position(Some((40_500_000, -75_500_000)), b"FN20"), Some(POS));
+        assert_eq!(
+            position(Some((40_500_000, -75_500_000)), b"FN20"),
+            Some(POS)
+        );
         let g = position(None, b"FN20").unwrap();
         assert_eq!(g.src, PosSrc::Grid);
         // FN20 spans 40-41 N, 76-74 W: its middle is 40.5 N, 75 W.
         assert_eq!((g.lat_e6, g.lon_e6), (40_500_000, -75_000_000));
-        assert_eq!(position(Some((91_000_000, 0)), b"FN20").map(|p| p.src), Some(PosSrc::Grid));
+        assert_eq!(
+            position(Some((91_000_000, 0)), b"FN20").map(|p| p.src),
+            Some(PosSrc::Grid)
+        );
         assert_eq!(position(None, b""), None);
         assert_eq!(position(None, b"ZZ99"), None);
     }

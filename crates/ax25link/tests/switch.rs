@@ -72,7 +72,10 @@ fn three_callers_each_get_a_link_and_their_own_data() {
     }
     // Each caller's text arrives on a different link, and the reply to each
     // goes only to that caller.
-    for (c, msg) in cs.iter_mut().zip([&b"from one"[..], b"from two", b"from three"]) {
+    for (c, msg) in cs
+        .iter_mut()
+        .zip([&b"from one"[..], b"from two", b"from three"])
+    {
         assert_eq!(c.send(msg), msg.len());
     }
     run(&mut sw, &mut cs, 3000);
@@ -104,7 +107,12 @@ fn three_callers_each_get_a_link_and_their_own_data() {
 #[test]
 fn a_fourth_caller_is_refused_and_a_freed_link_is_used_again() {
     let mut sw = server();
-    let mut cs = [caller("N1AAA"), caller("N2BBB"), caller("N3CCC"), caller("N4DDD")];
+    let mut cs = [
+        caller("N1AAA"),
+        caller("N2BBB"),
+        caller("N3CCC"),
+        caller("N4DDD"),
+    ];
     for c in cs.iter_mut().take(3) {
         c.connect(call("W1BAW-1"), &[]);
     }
@@ -155,7 +163,11 @@ fn outgoing_connects_use_free_links_and_not_the_same_station_twice() {
     let mut cs = [caller("N9XXX")];
     cs[0].listen(true);
     let i = sw.connect(call("N9XXX"), &[]).expect("a free link");
-    assert_eq!(sw.connect(call("N9XXX"), &[]), None, "already linked to that station");
+    assert_eq!(
+        sw.connect(call("N9XXX"), &[]),
+        None,
+        "already linked to that station"
+    );
     run(&mut sw, &mut cs, 3000);
     assert_eq!(sw.link(i).unwrap().state(), State::Connected);
     assert!(sw.connect(call("N8YYY"), &[]).is_some());
@@ -177,7 +189,9 @@ fn transmit_takes_the_links_in_turn() {
     // Plenty queued on two links, each with room for several frames: they
     // must alternate, not send one link's frames first.
     let big = [b'x'; 600];
-    let who: Vec<usize> = (0..3).filter(|&i| sw.link(i).unwrap().peer().call_str() != "N2BBB").collect();
+    let who: Vec<usize> = (0..3)
+        .filter(|&i| sw.link(i).unwrap().peer().call_str() != "N2BBB")
+        .collect();
     for &i in &who {
         sw.link_mut(i).unwrap().send(&big);
     }
@@ -185,7 +199,13 @@ fn transmit_takes_the_links_in_turn() {
     let mut order = Vec::new();
     for _ in 0..4 {
         let n = sw.poll_tx(&mut buf).expect("a frame");
-        order.push(aprs::ax25::Frame::decode(&buf[..n]).unwrap().dst.call_str().to_string());
+        order.push(
+            aprs::ax25::Frame::decode(&buf[..n])
+                .unwrap()
+                .dst
+                .call_str()
+                .to_string(),
+        );
     }
     assert_ne!(order[0], order[1], "{order:?}");
     assert_ne!(order[1], order[2], "{order:?}");
@@ -208,9 +228,16 @@ fn settings_refused_while_busy_change_nothing_on_the_idle_links() {
     assert_eq!(sw.in_use(), 1);
     assert_eq!(sw.link(2).unwrap().state(), State::Connected);
     assert!(!sw.set_call(call("K1ABC")));
-    assert!(!sw.set_config(Config { window: 2, ..Config::DEFAULT }));
+    assert!(!sw.set_config(Config {
+        window: 2,
+        ..Config::DEFAULT
+    }));
     for i in 0..3 {
-        assert_eq!(sw.link(i).unwrap().local().call_str(), "W1BAW", "link {i} kept our call");
+        assert_eq!(
+            sw.link(i).unwrap().local().call_str(),
+            "W1BAW",
+            "link {i} kept our call"
+        );
     }
     // Once idle, the change applies to every link.
     cs[2].disconnect();
@@ -225,8 +252,15 @@ fn settings_refused_while_busy_change_nothing_on_the_idle_links() {
 #[test]
 fn a_switch_made_in_place_over_junk_works_as_a_new_one() {
     // The memory holds junk first, as a lent work area may.
-    let mut mem: Box<core::mem::MaybeUninit<Switch<3>>> = Box::new(core::mem::MaybeUninit::uninit());
-    unsafe { core::ptr::write_bytes(mem.as_mut_ptr().cast::<u8>(), 0xA5, core::mem::size_of::<Switch<3>>()) };
+    let mut mem: Box<core::mem::MaybeUninit<Switch<3>>> =
+        Box::new(core::mem::MaybeUninit::uninit());
+    unsafe {
+        core::ptr::write_bytes(
+            mem.as_mut_ptr().cast::<u8>(),
+            0xA5,
+            core::mem::size_of::<Switch<3>>(),
+        )
+    };
     unsafe { Switch::init_at(mem.as_mut_ptr()) };
     let made = unsafe { mem.assume_init_mut() };
     let mut new = Switch::<3>::new();

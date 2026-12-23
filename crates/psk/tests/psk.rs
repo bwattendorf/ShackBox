@@ -144,7 +144,8 @@ fn power_at(a: &[f64], rate: f64, f: f64) -> f64 {
 fn spectrum_stays_narrow() {
     // Random text: the power more than 4 baud from the carrier is at least
     // 40 dB below the peak (cosine shaping: no splatter).
-    let text = "the five boxing wizards jump quickly 0123456789 PACK MY BOX WITH FIVE DOZEN LIQUOR JUGS";
+    let text =
+        "the five boxing wizards jump quickly 0123456789 PACK MY BOX WITH FIVE DOZEN LIQUOR JUGS";
     for mode in MODES {
         let a = mod_audio(mode, 12_000, 1500, text);
         let x: Vec<f64> = a[6000..a.len() - 6000].iter().map(|&v| v as f64).collect();
@@ -169,7 +170,15 @@ fn spectrum_stays_narrow() {
 fn clean_independent_signal_all_modes() {
     for mode in MODES {
         let b = bits(TEXT, 40, 20);
-        let x = synth(&b, mode.baud() as f64, 12_000.0, 1200.0, 6000.0, 0.0, (0.7, 0.5));
+        let x = synth(
+            &b,
+            mode.baud() as f64,
+            12_000.0,
+            1200.0,
+            6000.0,
+            0.0,
+            (0.7, 0.5),
+        );
         let mut rx = Receiver::new(mode, 12_000, 1200).unwrap();
         let got = decode(&mut rx, &to_i16(&x));
         assert!(got.contains(TEXT), "{mode:?}: {got:?}");
@@ -181,11 +190,23 @@ fn frequency_offset_within_50_hz() {
     for mode in MODES {
         for off in [-50.0, -35.0, -20.0, -7.0, 7.0, 20.0, 35.0, 50.0] {
             let b = bits(TEXT, 64, 20);
-            let x = synth(&b, mode.baud() as f64, 12_000.0, 1500.0 + off, 6000.0, 0.0, (0.3, 0.3));
+            let x = synth(
+                &b,
+                mode.baud() as f64,
+                12_000.0,
+                1500.0 + off,
+                6000.0,
+                0.0,
+                (0.3, 0.3),
+            );
             let mut rx = Receiver::new(mode, 12_000, 1500).unwrap();
             let got = decode(&mut rx, &to_i16(&x));
             assert!(got.contains(&TEXT[4..]), "{mode:?} {off} Hz: {got:?}");
-            assert!((rx.afc_hz() as f64 - off).abs() < 2.0, "{mode:?} {off}: afc {}", rx.afc_hz());
+            assert!(
+                (rx.afc_hz() as f64 - off).abs() < 2.0,
+                "{mode:?} {off}: afc {}",
+                rx.afc_hz()
+            );
         }
     }
 }
@@ -196,7 +217,15 @@ fn clock_error() {
     for mode in MODES {
         for clock in [-0.005, -0.001, 0.001, 0.005] {
             let b = bits(TEXT, 40, 20);
-            let x = synth(&b, mode.baud() as f64, 12_000.0, 1000.0, 6000.0, clock, (0.3, 0.3));
+            let x = synth(
+                &b,
+                mode.baud() as f64,
+                12_000.0,
+                1000.0,
+                6000.0,
+                clock,
+                (0.3, 0.3),
+            );
             let mut rx = Receiver::new(mode, 12_000, 1000).unwrap();
             let got = decode(&mut rx, &to_i16(&x));
             assert!(got.contains(TEXT), "{mode:?} clock {clock}: {got:?}");
@@ -219,7 +248,15 @@ fn noise_alone_prints_nothing() {
 
 #[test]
 fn strong_carrier_alone_prints_nothing() {
-    let x = synth(&vec![true; 400], 31.25, 12_000.0, 1500.0, 8000.0, 0.0, (0.2, 0.2));
+    let x = synth(
+        &vec![true; 400],
+        31.25,
+        12_000.0,
+        1500.0,
+        8000.0,
+        0.0,
+        (0.2, 0.2),
+    );
     let mut rx = Receiver::new(Mode::Psk31, 12_000, 1500).unwrap();
     assert!(decode(&mut rx, &to_i16(&x)).is_empty());
 }
@@ -236,7 +273,15 @@ fn sweep(mode: Mode, snrs: &[f64]) -> Vec<(f64, f64)> {
             let body = TEXT.repeat(2);
             let text = format!("{TEXT}{body}");
             let b = bits(&text, 48, 20);
-            let mut x = synth(&b, mode.baud() as f64, 12_000.0, 1500.0, 3000.0, 0.0, (0.3, 0.3));
+            let mut x = synth(
+                &b,
+                mode.baud() as f64,
+                12_000.0,
+                1500.0,
+                3000.0,
+                0.0,
+                (0.3, 0.3),
+            );
             add_noise(&mut x, 12_000.0, 3000.0, snr, 100 + seed as u64);
             let mut rx = Receiver::new(mode, 12_000, 1500).unwrap();
             if let Ok(v) = std::env::var("PSKSQ") {
@@ -246,7 +291,14 @@ fn sweep(mode: Mode, snrs: &[f64]) -> Vec<(f64, f64)> {
             if std::env::var("PSKDBG").is_ok() {
                 println!("{snr} {got:?}");
             }
-            let tail: String = got.chars().rev().take(body.len()).collect::<Vec<_>>().into_iter().rev().collect();
+            let tail: String = got
+                .chars()
+                .rev()
+                .take(body.len())
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
             tot += cer(&body, &tail).min(1.0);
         }
         r.push((snr, tot / runs as f64));
@@ -259,14 +311,29 @@ fn noise_sweep() {
     // Report and guard: each mode copies well 3 dB above where its symbol
     // rate makes it a little harder (PSK63 = PSK31 + 3 dB, PSK125 + 6 dB).
     let cases = [
-        (Mode::Psk31, [-14.0, -13.0, -12.0, -11.0, -10.0, -9.0, -8.0], -9.0),
-        (Mode::Psk63, [-11.0, -10.0, -9.0, -8.0, -7.0, -6.0, -5.0], -5.0),
-        (Mode::Psk125, [-8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0], -2.0),
+        (
+            Mode::Psk31,
+            [-14.0, -13.0, -12.0, -11.0, -10.0, -9.0, -8.0],
+            -9.0,
+        ),
+        (
+            Mode::Psk63,
+            [-11.0, -10.0, -9.0, -8.0, -7.0, -6.0, -5.0],
+            -5.0,
+        ),
+        (
+            Mode::Psk125,
+            [-8.0, -7.0, -6.0, -5.0, -4.0, -3.0, -2.0],
+            -2.0,
+        ),
     ];
     for (mode, snrs, good) in cases {
         let r = sweep(mode, &snrs);
         for (snr, c) in &r {
-            println!("{mode:?} SNR {snr:+.0} dB in 2500 Hz: CER {:.2} %", c * 100.0);
+            println!(
+                "{mode:?} SNR {snr:+.0} dB in 2500 Hz: CER {:.2} %",
+                c * 100.0
+            );
         }
         let at_good = r.iter().find(|p| p.0 == good).unwrap().1;
         assert!(at_good < 0.02, "{mode:?} at {good} dB: CER {at_good}");

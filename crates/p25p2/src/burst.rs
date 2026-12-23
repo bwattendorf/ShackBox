@@ -163,7 +163,11 @@ pub fn decode_signalling(dibits: &[u8; DIBITS], is_facch: bool) -> Pdu {
     let n = signalling_hexbits(dibits, is_facch, &mut hb);
     // FACCH: RS(54,26), 9 parity punctured, 45 symbols, 26 info.
     // SACCH: RS(58,30), 6 parity punctured, 52 symbols, 30 info.
-    let (k, punct) = if is_facch { (26usize, 9usize) } else { (30usize, 6usize) };
+    let (k, punct) = if is_facch {
+        (26usize, 9usize)
+    } else {
+        (30usize, 6usize)
+    };
     let mut info = [0u8; 30];
     let mut pdu = Pdu {
         bits: [0u8; 168],

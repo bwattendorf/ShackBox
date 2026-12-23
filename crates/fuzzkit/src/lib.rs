@@ -131,7 +131,12 @@ fn env_u64(key: &str) -> Option<u64> {
 }
 
 fn env_f64(key: &str) -> Option<f64> {
-    std::env::var(key).ok()?.trim().parse().ok().filter(|x: &f64| x.is_finite() && *x > 0.0)
+    std::env::var(key)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|x: &f64| x.is_finite() && *x > 0.0)
 }
 
 fn fnv(s: &str) -> u64 {
@@ -221,7 +226,9 @@ where
                 };
                 let mut done = 0;
                 for case in first..last {
-                    if stop.load(Ordering::Relaxed) || (cfg.only.is_none() && start.elapsed() > budget && done > 0) {
+                    if stop.load(Ordering::Relaxed)
+                        || (cfg.only.is_none() && start.elapsed() > budget && done > 0)
+                    {
                         break;
                     }
                     current.store(case, Ordering::SeqCst);
@@ -262,15 +269,32 @@ where
     loop {
         match rx.recv_timeout(Duration::from_millis(50)) {
             Ok(Msg::Done(n)) => {
-                let st = Stats { cases: n, elapsed: start.elapsed() };
-                eprintln!("fuzz `{}`: {} cases in {:.2} s (seed {:#x})", cfg.name, st.cases, st.elapsed.as_secs_f64(), cfg.seed);
+                let st = Stats {
+                    cases: n,
+                    elapsed: start.elapsed(),
+                };
+                eprintln!(
+                    "fuzz `{}`: {} cases in {:.2} s (seed {:#x})",
+                    cfg.name,
+                    st.cases,
+                    st.elapsed.as_secs_f64(),
+                    cfg.seed
+                );
                 return st;
             }
             Ok(Msg::Panic(case, msg)) => {
-                panic!("{}\n  panic: {}\n  input: {}", replay(case), msg, describe(case));
+                panic!(
+                    "{}\n  panic: {}\n  input: {}",
+                    replay(case),
+                    msg,
+                    describe(case)
+                );
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => {
-                panic!("fuzz test `{}`: the worker ended without a report", cfg.name);
+                panic!(
+                    "fuzz test `{}`: the worker ended without a report",
+                    cfg.name
+                );
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 let t = ticks.load(Ordering::SeqCst);
@@ -294,9 +318,9 @@ where
 
 /// Bytes that often break parsers.
 pub const INTERESTING: &[u8] = &[
-    0, 1, 2, 7, 8, 9, 0x0A, 0x0D, 0x10, 0x1F, 0x20, 0x22, 0x27, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x39, 0x3A, 0x3B, 0x3C,
-    0x3D, 0x3E, 0x40, 0x5B, 0x5C, 0x5D, 0x7B, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0xC0, 0xC3, 0xDB, 0xDC, 0xDD, 0xFD, 0xFE,
-    0xFF,
+    0, 1, 2, 7, 8, 9, 0x0A, 0x0D, 0x10, 0x1F, 0x20, 0x22, 0x27, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x39,
+    0x3A, 0x3B, 0x3C, 0x3D, 0x3E, 0x40, 0x5B, 0x5C, 0x5D, 0x7B, 0x7D, 0x7E, 0x7F, 0x80, 0x81, 0xC0,
+    0xC3, 0xDB, 0xDC, 0xDD, 0xFD, 0xFE, 0xFF,
 ];
 
 const NUMBERS: &[&[u8]] = &[
@@ -340,7 +364,11 @@ pub fn mutate_once(v: &mut Vec<u8>, rng: &mut Rng, others: &[Vec<u8>], max: usiz
         }
         3 => {
             let i = rng.below(len + 1);
-            let b = if rng.one_in(2) { rng.u8() } else { *rng.pick(INTERESTING).unwrap_or(&0) };
+            let b = if rng.one_in(2) {
+                rng.u8()
+            } else {
+                *rng.pick(INTERESTING).unwrap_or(&0)
+            };
             v.insert(i, b);
         }
         4 if len > 0 => {
@@ -402,7 +430,11 @@ pub fn mutate_once(v: &mut Vec<u8>, rng: &mut Rng, others: &[Vec<u8>], max: usiz
             // overwrite a run with one byte
             let i = rng.below(len);
             let n = rng.range(1, (len - i).min(128));
-            let b = if rng.one_in(2) { rng.u8() } else { *rng.pick(INTERESTING).unwrap_or(&0) };
+            let b = if rng.one_in(2) {
+                rng.u8()
+            } else {
+                *rng.pick(INTERESTING).unwrap_or(&0)
+            };
             for x in &mut v[i..i + n] {
                 *x = b;
             }
@@ -431,7 +463,11 @@ pub fn mutate_once(v: &mut Vec<u8>, rng: &mut Rng, others: &[Vec<u8>], max: usiz
         14 if len > 0 => {
             // a byte +- 1 (off-by-one lengths and counts)
             let i = rng.below(len);
-            v[i] = if rng.one_in(2) { v[i].wrapping_add(1) } else { v[i].wrapping_sub(1) };
+            v[i] = if rng.one_in(2) {
+                v[i].wrapping_add(1)
+            } else {
+                v[i].wrapping_sub(1)
+            };
         }
         _ => {
             if len > 0 {
@@ -462,7 +498,11 @@ pub fn gen_bytes(rng: &mut Rng, seeds: &[Vec<u8>], max: usize) -> Vec<u8> {
         // the plain sample now and then
         return v;
     }
-    let n = if rng.one_in(4) { rng.range(1, 32) } else { rng.range(1, 6) };
+    let n = if rng.one_in(4) {
+        rng.range(1, 32)
+    } else {
+        rng.range(1, 6)
+    };
     for _ in 0..n {
         mutate_once(&mut v, rng, seeds, max);
     }
@@ -523,7 +563,11 @@ pub fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         c ^= u32::from(b);
         for _ in 0..8 {
-            c = if c & 1 != 0 { (c >> 1) ^ 0xEDB8_8320 } else { c >> 1 };
+            c = if c & 1 != 0 {
+                (c >> 1) ^ 0xEDB8_8320
+            } else {
+                c >> 1
+            };
         }
     }
     !c
@@ -540,7 +584,9 @@ pub struct Flaky<'a> {
 impl Flaky<'_> {
     pub fn read(&self, offset: u32, buf: &mut [u8]) -> usize {
         let o = offset as usize;
-        let Some(src) = self.data.get(o..) else { return 0 };
+        let Some(src) = self.data.get(o..) else {
+            return 0;
+        };
         let mut n = src.len().min(buf.len());
         if o + n > self.cut {
             n = self.cut.saturating_sub(o);
@@ -563,7 +609,9 @@ where
             if rng.one_in(8) {
                 // multi-byte characters where single bytes are expected
                 let i = rng.below(v.len() + 1);
-                let c = *rng.pick(&["é", "€", "😀", "\u{0}", "\u{FEFF}", "ß"]).unwrap_or(&"é");
+                let c = *rng
+                    .pick(&["é", "€", "😀", "\u{0}", "\u{FEFF}", "ß"])
+                    .unwrap_or(&"é");
                 v.splice(i..i, c.bytes());
             }
             String::from_utf8_lossy(&v).into_owned()
@@ -600,13 +648,19 @@ where
 
 /// Bytes to bits, most significant first, one bit a byte.
 pub fn to_bits_msb(b: &[u8]) -> Vec<u8> {
-    b.iter().flat_map(|x| (0..8).rev().map(move |k| (x >> k) & 1)).collect()
+    b.iter()
+        .flat_map(|x| (0..8).rev().map(move |k| (x >> k) & 1))
+        .collect()
 }
 
 /// Audio-like samples: noise, tones, sweeps, square waves, clipping, DC,
 /// silence and bursts, mixed, at random levels.
 pub fn gen_audio(rng: &mut Rng, max: usize) -> Vec<i16> {
-    let n = if rng.one_in(10) { rng.below(64) } else { rng.below(max + 1) };
+    let n = if rng.one_in(10) {
+        rng.below(64)
+    } else {
+        rng.below(max + 1)
+    };
     let mut out = vec![0i16; n];
     let mut i = 0;
     while i < n {
@@ -660,7 +714,11 @@ pub fn gen_audio(rng: &mut Rng, max: usize) -> Vec<i16> {
                 }
                 _ => {
                     // two-tone FSK at a random rate
-                    let f = if (k / (1 + (f1 * 400.0) as usize)).is_multiple_of(3) { f0 } else { f1 };
+                    let f = if (k / (1 + (f1 * 400.0) as usize)).is_multiple_of(3) {
+                        f0
+                    } else {
+                        f1
+                    };
                     ph += core::f32::consts::TAU * f;
                     ph.sin()
                 }
@@ -692,7 +750,12 @@ where
         Config::new(name, cases),
         move |rng: &mut Rng| gen_audio(rng, max),
         move |x: &Vec<i16>, rng| f(x, rng),
-        |x: &Vec<i16>| format!("{} audio samples (regenerate with the seed and case)", x.len()),
+        |x: &Vec<i16>| {
+            format!(
+                "{} audio samples (regenerate with the seed and case)",
+                x.len()
+            )
+        },
     )
 }
 
@@ -762,7 +825,12 @@ where
         Config::new(name, cases),
         move |rng: &mut Rng| gen_audio_from(rng, &seeds, max),
         move |x: &Vec<i16>, rng| f(x, rng),
-        |x: &Vec<i16>| format!("{} audio samples (regenerate with the seed and case)", x.len()),
+        |x: &Vec<i16>| {
+            format!(
+                "{} audio samples (regenerate with the seed and case)",
+                x.len()
+            )
+        },
     )
 }
 
@@ -786,7 +854,16 @@ pub fn gen_soft(rng: &mut Rng, n: usize) -> Vec<f32> {
             0 => rng.unit() * 2.0 - 1.0,
             1 => (rng.unit() * 2.0 - 1.0) * 1e30,
             2 => 0.0,
-            3 => *rng.pick(&[f32::NAN, f32::INFINITY, f32::NEG_INFINITY, f32::MAX, f32::MIN, -0.0]).unwrap_or(&0.0),
+            3 => *rng
+                .pick(&[
+                    f32::NAN,
+                    f32::INFINITY,
+                    f32::NEG_INFINITY,
+                    f32::MAX,
+                    f32::MIN,
+                    -0.0,
+                ])
+                .unwrap_or(&0.0),
             4 => f32::from_bits(rng.u32()),
             _ => {
                 if rng.one_in(10) {
@@ -854,13 +931,19 @@ mod tests {
         });
         let e = r.expect_err("the harness must fail the test");
         let msg = panic_text(e.as_ref());
-        assert!(msg.contains("found it") && msg.contains("FUZZ_ONLY="), "{msg}");
+        assert!(
+            msg.contains("found it") && msg.contains("FUZZ_ONLY="),
+            "{msg}"
+        );
     }
 
     #[test]
     fn a_hang_is_reported() {
         std::env::remove_var("FUZZ_HANG");
-        let cfg = Config { hang_secs: 0.3, ..Config::new("selftest_hang", 100) };
+        let cfg = Config {
+            hang_secs: 0.3,
+            ..Config::new("selftest_hang", 100)
+        };
         let r = std::panic::catch_unwind(|| {
             run(
                 cfg,

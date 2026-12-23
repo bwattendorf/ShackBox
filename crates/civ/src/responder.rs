@@ -81,7 +81,19 @@ pub struct Responder {
 
 impl Responder {
     pub const fn new(addr: u8) -> Self {
-        Responder { addr, counts: Counts { frames: 0, ok: 0, unsupported: 0, refused: 0, failed: 0, ignored: 0, collisions: 0, junk: 0 } }
+        Responder {
+            addr,
+            counts: Counts {
+                frames: 0,
+                ok: 0,
+                unsupported: 0,
+                refused: 0,
+                failed: 0,
+                ignored: 0,
+                collisions: 0,
+                junk: 0,
+            },
+        }
     }
 
     /// Handle one frame. Returns the reply, or `None` when the frame is
@@ -106,44 +118,58 @@ impl Responder {
                 self.counts.refused = self.counts.refused.wrapping_add(1);
                 return Some(ng);
             }
-            Command::ReadFreq => radio.freq(Vfo::Selected).and_then(bcd::freq_to_bcd).and_then(|b| data(0x03, &b)),
-            Command::ReadMode => {
-                radio.mode(Vfo::Selected).and_then(|(m, _, fl)| data(0x04, &[m.code(), bcd::to_bcd1(fl)?]))
-            }
+            Command::ReadFreq => radio
+                .freq(Vfo::Selected)
+                .and_then(bcd::freq_to_bcd)
+                .and_then(|b| data(0x03, &b)),
+            Command::ReadMode => radio
+                .mode(Vfo::Selected)
+                .and_then(|(m, _, fl)| data(0x04, &[m.code(), bcd::to_bcd1(fl)?])),
             Command::SetFreq(hz) => radio.set_freq(Vfo::Selected, hz).then_some(ok),
             Command::SetMode(m, fl) => radio.set_mode(Vfo::Selected, m, None, fl).then_some(ok),
             Command::ReadId => data(0x19, &[0x00, me]),
-            Command::ReadPtt => radio.transmitting().and_then(|t| data(0x1C, &[0x00, u8::from(t)])),
-            Command::ReadVfoFreq(v) => {
-                radio.freq(v).and_then(bcd::freq_to_bcd).and_then(|b| {
-                    let mut p = [0u8; 6];
-                    p[0] = v.byte();
-                    p[1..].copy_from_slice(&b);
-                    data(0x25, &p)
-                })
-            }
+            Command::ReadPtt => radio
+                .transmitting()
+                .and_then(|t| data(0x1C, &[0x00, u8::from(t)])),
+            Command::ReadVfoFreq(v) => radio.freq(v).and_then(bcd::freq_to_bcd).and_then(|b| {
+                let mut p = [0u8; 6];
+                p[0] = v.byte();
+                p[1..].copy_from_slice(&b);
+                data(0x25, &p)
+            }),
             Command::SetVfoFreq(v, hz) => radio.set_freq(v, hz).then_some(ok),
-            Command::ReadVfoMode(v) => {
-                radio.mode(v).and_then(|(m, d, fl)| data(0x26, &[v.byte(), m.code(), u8::from(d), bcd::to_bcd1(fl)?]))
-            }
-            Command::SetVfoMode { vfo, mode, data: d, filter } => {
-                radio.set_mode(vfo, mode, Some(d), Some(filter)).then_some(ok)
-            }
-            Command::ReadDataMode => {
-                radio.mode(Vfo::Selected).and_then(|(_, d, fl)| {
-                    let fl = if d { bcd::to_bcd1(fl)? } else { 0 };
-                    data(0x1A, &[0x06, u8::from(d), fl])
-                })
-            }
+            Command::ReadVfoMode(v) => radio.mode(v).and_then(|(m, d, fl)| {
+                data(0x26, &[v.byte(), m.code(), u8::from(d), bcd::to_bcd1(fl)?])
+            }),
+            Command::SetVfoMode {
+                vfo,
+                mode,
+                data: d,
+                filter,
+            } => radio
+                .set_mode(vfo, mode, Some(d), Some(filter))
+                .then_some(ok),
+            Command::ReadDataMode => radio.mode(Vfo::Selected).and_then(|(_, d, fl)| {
+                let fl = if d { bcd::to_bcd1(fl)? } else { 0 };
+                data(0x1A, &[0x06, u8::from(d), fl])
+            }),
             Command::SetDataMode { data: d, filter } => {
                 radio.mode(Vfo::Selected).and_then(|(m, _, cur)| {
                     let fl = if d { filter } else { cur };
-                    radio.set_mode(Vfo::Selected, m, Some(d), Some(fl)).then_some(ok)
+                    radio
+                        .set_mode(Vfo::Selected, m, Some(d), Some(fl))
+                        .then_some(ok)
                 })
             }
-            Command::ReadRfPower => radio.rf_power().and_then(|l| bcd::u16_to_bcd2(l.min(255))).and_then(|b| data(0x14, &[0x0A, b[0], b[1]])),
+            Command::ReadRfPower => radio
+                .rf_power()
+                .and_then(|l| bcd::u16_to_bcd2(l.min(255)))
+                .and_then(|b| data(0x14, &[0x0A, b[0], b[1]])),
             Command::SetRfPower(l) => radio.set_rf_power(l).then_some(ok),
-            Command::ReadSMeter => radio.s_meter().and_then(|l| bcd::u16_to_bcd2(l.min(255))).and_then(|b| data(0x15, &[0x02, b[0], b[1]])),
+            Command::ReadSMeter => radio
+                .s_meter()
+                .and_then(|l| bcd::u16_to_bcd2(l.min(255)))
+                .and_then(|b| data(0x15, &[0x02, b[0], b[1]])),
             Command::MemRead { group, channel } => match radio.mem_read(group, channel) {
                 MemRead::Found(rec) => {
                     let mut body = [0u8; RECORD_LEN];
@@ -185,7 +211,12 @@ impl Responder {
 
     /// The transceive frame for a mode change (command 01).
     pub fn transceive_mode(&self, mode: Mode, filter: u8) -> Option<Frame> {
-        Frame::new(BROADCAST, self.addr, 0x01, &[mode.code(), bcd::to_bcd1(filter)?])
+        Frame::new(
+            BROADCAST,
+            self.addr,
+            0x01,
+            &[mode.code(), bcd::to_bcd1(filter)?],
+        )
     }
 }
 
@@ -206,7 +237,14 @@ pub struct Station {
 
 impl Station {
     pub const fn new(addr: u8) -> Self {
-        Station { parser: Parser::new(), responder: Responder::new(addr), out: [0; OUT_CAP], head: 0, len: 0, dropped: 0 }
+        Station {
+            parser: Parser::new(),
+            responder: Responder::new(addr),
+            out: [0; OUT_CAP],
+            head: 0,
+            len: 0,
+            dropped: 0,
+        }
     }
 
     /// Feed received bytes; replies go to the output queue.
@@ -219,9 +257,12 @@ impl Station {
                     }
                 }
                 Some(Event::Collision) => {
-                    self.responder.counts.collisions = self.responder.counts.collisions.wrapping_add(1)
+                    self.responder.counts.collisions =
+                        self.responder.counts.collisions.wrapping_add(1)
                 }
-                Some(Event::Junk) => self.responder.counts.junk = self.responder.counts.junk.wrapping_add(1),
+                Some(Event::Junk) => {
+                    self.responder.counts.junk = self.responder.counts.junk.wrapping_add(1)
+                }
                 None => {}
             }
         }
@@ -231,7 +272,9 @@ impl Station {
     /// fit (nothing is queued then).
     pub fn queue(&mut self, f: &Frame) -> bool {
         let mut tmp = [0u8; MAX_FRAME];
-        let Some(n) = f.encode(&mut tmp) else { return false };
+        let Some(n) = f.encode(&mut tmp) else {
+            return false;
+        };
         if self.len + n > OUT_CAP {
             self.dropped = self.dropped.wrapping_add(1);
             return false;

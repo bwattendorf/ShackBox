@@ -3,7 +3,8 @@
 //! ours (from the QEX 2020 paper): this shows they agree, not that another
 //! FT4 program would read it.
 use ft8::ft4::{
-    self, ms_to_cycle, tone_q15, Modulator, Receiver, SYMBOLS, TONE_HZ, TX_SAMPLES_PER_SYMBOL, TX_TOTAL_SAMPLES,
+    self, ms_to_cycle, tone_q15, Modulator, Receiver, SYMBOLS, TONE_HZ, TX_SAMPLES_PER_SYMBOL,
+    TX_TOTAL_SAMPLES,
 };
 use ft8::rx::MAX_SPOTS;
 
@@ -25,8 +26,15 @@ fn length_and_pace() {
     let f = run(&mut m);
     assert_eq!(f.len() as u32, TX_TOTAL_SAMPLES);
     // 105 symbols of 48 ms: 5.04 s at 24 kHz.
-    assert_eq!(f.len(), (SYMBOLS as f64 * 0.048 * 24_000.0).round() as usize);
-    assert_eq!(TX_TOTAL_SAMPLES % 3, 0, "must end on a whole call of 3 samples");
+    assert_eq!(
+        f.len(),
+        (SYMBOLS as f64 * 0.048 * 24_000.0).round() as usize
+    );
+    assert_eq!(
+        TX_TOTAL_SAMPLES % 3,
+        0,
+        "must end on a whole call of 3 samples"
+    );
     assert!(!m.busy() && m.next_sample().is_none());
     assert_eq!(m.symbols_sent(), SYMBOLS);
 }
@@ -35,7 +43,10 @@ fn length_and_pace() {
 fn the_tones_are_the_papers_spacing_to_a_twentieth_of_a_hertz() {
     for k in 0..4u32 {
         let hz = tone_q15(k) as f64 / UNITS_PER_HZ;
-        assert!((hz - k as f64 * TONE_HZ as f64).abs() < 0.05, "tone {k}: {hz} Hz");
+        assert!(
+            (hz - k as f64 * TONE_HZ as f64).abs() < 0.05,
+            "tone {k}: {hz} Hz"
+        );
     }
 }
 
@@ -51,7 +62,10 @@ fn the_middle_of_each_symbol_is_its_tone() {
         let want = TONE_HZ as f64 * s as f64;
         // BT = 1 lets a little of each neighbour into the middle of a
         // symbol: at most a few hertz of a 20.8 Hz step.
-        assert!((mid - want).abs() < 0.2 * TONE_HZ as f64, "symbol {i}: {mid} Hz for tone {s}");
+        assert!(
+            (mid - want).abs() < 0.2 * TONE_HZ as f64,
+            "symbol {i}: {mid} Hz for tone {s}"
+        );
     }
 }
 
@@ -88,7 +102,9 @@ fn offset_shifts_every_sample_and_abort_stops() {
     // Never past 3 kHz at the top tone.
     b.set_offset_hz(5000);
     b.start(&[3u8; SYMBOLS]);
-    assert!(run(&mut b).iter().all(|&v| (v as f64) / UNITS_PER_HZ <= 3000.0));
+    assert!(run(&mut b)
+        .iter()
+        .all(|&v| (v as f64) / UNITS_PER_HZ <= 3000.0));
     b.start(&syms);
     b.next_sample();
     b.abort();
@@ -97,7 +113,9 @@ fn offset_shifts_every_sample_and_abort_stops() {
 
 #[test]
 fn cycles_start_every_seven_and_a_half_seconds() {
-    for ms in [0u32, 1, 7_499, 7_500, 7_501, 14_999, 15_000, 59_999, 86_399_999] {
+    for ms in [
+        0u32, 1, 7_499, 7_500, 7_501, 14_999, 15_000, 59_999, 86_399_999,
+    ] {
         let w = ms_to_cycle(ms);
         assert!(w < 7_500);
         assert_eq!((ms + w) % 7_500, 0, "{ms}");
@@ -144,7 +162,11 @@ fn what_the_modulator_sends_the_receiver_decodes() {
                 assert_eq!(n, 1, "{text}");
                 let s = out[0].unwrap();
                 assert_eq!(s.text.as_str(), text);
-                assert!((s.freq_hz - offset as f32).abs() < 10.5, "{text}: {}", s.freq_hz);
+                assert!(
+                    (s.freq_hz - offset as f32).abs() < 10.5,
+                    "{text}: {}",
+                    s.freq_hz
+                );
                 assert!(s.dt_s.abs() < 0.025, "{text}: {}", s.dt_s);
             })
             .unwrap()

@@ -33,7 +33,11 @@ pub fn crc32(data: &[u8]) -> u32 {
     for &b in data {
         c ^= u32::from(b);
         for _ in 0..8 {
-            c = if c & 1 != 0 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xedb8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
         }
     }
     !c
@@ -220,9 +224,19 @@ fn put_day(w: &mut W, d: &Day) {
 
 fn get_day(r: &mut R) -> Option<Day> {
     let t = r.u32()?;
-    let d = Day { t, r: r.ou8()?, s: r.ou8()?, g: r.ou8()?, r_minor_pct: r.ou8()?, r_major_pct: r.ou8()?, s_pct: r.ou8()? };
+    let d = Day {
+        t,
+        r: r.ou8()?,
+        s: r.ou8()?,
+        g: r.ou8()?,
+        r_minor_pct: r.ou8()?,
+        r_major_pct: r.ou8()?,
+        s_pct: r.ou8()?,
+    };
     let scale_ok = [d.r, d.s, d.g].iter().all(|v| v.is_none_or(|v| v <= 5));
-    let pct_ok = [d.r_minor_pct, d.r_major_pct, d.s_pct].iter().all(|v| v.is_none_or(|v| v <= 100));
+    let pct_ok = [d.r_minor_pct, d.r_major_pct, d.s_pct]
+        .iter()
+        .all(|v| v.is_none_or(|v| v <= 100));
     (scale_ok && pct_ok).then_some(d)
 }
 
@@ -230,7 +244,11 @@ fn get_day(r: &mut R) -> Option<Day> {
 /// `None` if `out` is too small.
 pub fn save(wx: &Weather, out: &mut [u8]) -> Option<usize> {
     let out = out.get_mut(..SIZE)?;
-    let mut w = W { b: out, i: 0, ok: true };
+    let mut w = W {
+        b: out,
+        i: 0,
+        ok: true,
+    };
     w.put(MAGIC);
     w.u8(VERSION);
     w.u8(0);
@@ -320,8 +338,16 @@ pub fn load(b: &[u8]) -> Option<Weather> {
     let (lat, lon) = (r.i32()?, r.i32()?);
     wx.pos = match src {
         0 => None,
-        1 => Some(Pos { lat_e6: lat, lon_e6: lon, src: PosSrc::Gps }),
-        2 => Some(Pos { lat_e6: lat, lon_e6: lon, src: PosSrc::Grid }),
+        1 => Some(Pos {
+            lat_e6: lat,
+            lon_e6: lon,
+            src: PosSrc::Gps,
+        }),
+        2 => Some(Pos {
+            lat_e6: lat,
+            lon_e6: lon,
+            src: PosSrc::Grid,
+        }),
         _ => return None,
     };
     let have_point = r.bool()?;
@@ -387,7 +413,10 @@ pub fn load(b: &[u8]) -> Option<Weather> {
     if have_x && !matches!(letter, b'A' | b'B' | b'C' | b'M' | b'X') {
         return None;
     }
-    s.xray = have_x.then_some(At { v: Xray { letter, tenths }, t });
+    s.xray = have_x.then_some(At {
+        v: Xray { letter, tenths },
+        t,
+    });
     let have_scales = r.bool()?;
     let mut sc = Scales::default();
     for d in sc.days.iter_mut() {

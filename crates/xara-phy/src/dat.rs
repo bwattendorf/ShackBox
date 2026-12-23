@@ -1,7 +1,7 @@
-use crate::prelude::*;
 use crate::crc::crc16_genibus;
 use crate::fm::level::{FmBandwidth, Layout, Record};
 use crate::hf::level::{Bandwidth, FSK_PILOTS, Level, Waveform};
+use crate::prelude::*;
 use crate::rnd::VbRnd;
 use crate::sync::OnceLock;
 
@@ -19,7 +19,11 @@ pub struct RecordTables {
 }
 
 pub(crate) fn marker_map(other: &[u16], nc: usize, markers: usize, nsym: usize) -> Vec<Vec<bool>> {
-    other[nc * markers..].chunks(nsym).take(nc).map(|r| r.iter().map(|&v| v != 0).collect()).collect()
+    other[nc * markers..]
+        .chunks(nsym)
+        .take(nc)
+        .map(|r| r.iter().map(|&v| v != 0).collect())
+        .collect()
 }
 
 fn perm(r: &mut VbRnd, n: u32) -> Vec<u32> {
@@ -35,11 +39,21 @@ fn perm(r: &mut VbRnd, n: u32) -> Vec<u32> {
 }
 
 fn fsk_other(r: &mut VbRnd, l: &Level) -> Vec<u16> {
-    let Waveform::Fsk { symbols: s, first, last, step, .. } = l.waveform else { return Vec::new() };
+    let Waveform::Fsk {
+        symbols: s,
+        first,
+        last,
+        step,
+        ..
+    } = l.waveform
+    else {
+        return Vec::new();
+    };
     let nb = last - first + 1;
     let m = if step > 1 { nb / step + 1 } else { nb };
-    let mut out: Vec<u16> =
-        (0..s - 1).map(|i| (first + u32::from(step > 1 && i % 2 == 0) + step * r.draw(m)) as u16).collect();
+    let mut out: Vec<u16> = (0..s - 1)
+        .map(|i| (first + u32::from(step > 1 && i % 2 == 0) + step * r.draw(m)) as u16)
+        .collect();
     let inc = (s - 2) as f32 / FSK_PILOTS as f32;
     let mut acc = 1.0f32;
     let rows: Vec<u32> = (0..FSK_PILOTS)
@@ -99,7 +113,13 @@ fn psk_other(r: &mut VbRnd, l: &Level) -> Vec<u16> {
     let rows = marker_rows(
         l.nc(),
         l.markers(),
-        |c| if qam { 3 + (first + c) % 2 + HF_PP * r.draw((spf - 3) / HF_PP) } else { 5 + r.draw(spf - 8) },
+        |c| {
+            if qam {
+                3 + (first + c) % 2 + HF_PP * r.draw((spf - 3) / HF_PP)
+            } else {
+                5 + r.draw(spf - 8)
+            }
+        },
         0,
     );
     carrier_other(rows, spf)
@@ -129,7 +149,11 @@ pub fn hf_tables(bw: Bandwidth) -> Vec<RecordTables> {
         .map(|l| {
             let chan = perm(&mut r, l.n());
             let turbo = perm(&mut r, l.k);
-            let other = if l.is_fsk() { fsk_other(&mut r, l) } else { psk_other(&mut r, l) };
+            let other = if l.is_fsk() {
+                fsk_other(&mut r, l)
+            } else {
+                psk_other(&mut r, l)
+            };
             debug_assert_eq!(other.len() as u32, l.other_len());
             RecordTables { chan, turbo, other }
         })
@@ -160,7 +184,9 @@ fn skip_perm(r: &mut VbRnd, n: u32) {
     let mut left = n as usize;
     while left > 0 {
         let v = r.draw(n) as usize;
-        let Some(w) = used.get_mut(v / 64) else { continue };
+        let Some(w) = used.get_mut(v / 64) else {
+            continue;
+        };
         let bit = 1u64 << (v % 64);
         if *w & bit == 0 {
             *w |= bit;
@@ -188,7 +214,11 @@ impl Family {
                     let l = &bw.table()[i];
                     skip_perm(&mut r, l.n());
                     skip_perm(&mut r, l.k);
-                    let _ = if l.is_fsk() { fsk_other(&mut r, l) } else { psk_other(&mut r, l) };
+                    let _ = if l.is_fsk() {
+                        fsk_other(&mut r, l)
+                    } else {
+                        psk_other(&mut r, l)
+                    };
                 }
                 Family::Fm(bw) => {
                     if i == Record::Broadcast.index() {
@@ -211,7 +241,11 @@ impl Family {
                 let l = &bw.table()[i];
                 let chan = perm(&mut r, l.n());
                 let turbo = perm(&mut r, l.k);
-                let other = if l.is_fsk() { fsk_other(&mut r, l) } else { psk_other(&mut r, l) };
+                let other = if l.is_fsk() {
+                    fsk_other(&mut r, l)
+                } else {
+                    psk_other(&mut r, l)
+                };
                 RecordTables { chan, turbo, other }
             }
             Family::Fm(bw) => {
@@ -226,7 +260,11 @@ impl Family {
 }
 
 const RECORDS: usize = crate::hf::level::RECORDS;
-static NO_TABLES: RecordTables = RecordTables { chan: Vec::new(), turbo: Vec::new(), other: Vec::new() };
+static NO_TABLES: RecordTables = RecordTables {
+    chan: Vec::new(),
+    turbo: Vec::new(),
+    other: Vec::new(),
+};
 
 /// One bandwidth's record tables, each made the first time it is asked for
 /// (ShackBox port). XARA made all 17 records' tables at once and kept them;
@@ -242,14 +280,22 @@ pub struct LazyTables {
 
 impl LazyTables {
     const fn new(family: Family) -> Self {
-        Self { family, starts: OnceLock::new(), cells: [const { OnceLock::new() }; RECORDS] }
+        Self {
+            family,
+            starts: OnceLock::new(),
+            cells: [const { OnceLock::new() }; RECORDS],
+        }
     }
 
     pub fn get(&self, i: usize) -> &RecordTables {
-        let Some(cell) = self.cells.get(i) else { return &NO_TABLES };
+        let Some(cell) = self.cells.get(i) else {
+            return &NO_TABLES;
+        };
         cell.get_or_init(|| {
             let starts = self.starts.get_or_init(|| self.family.starts());
-            starts.get(i).map_or_else(|| NO_TABLES.clone(), |&r| self.family.make(i, r))
+            starts
+                .get(i)
+                .map_or_else(|| NO_TABLES.clone(), |&r| self.family.make(i, r))
         })
     }
 
@@ -272,8 +318,10 @@ static HF_LAZY: [LazyTables; 3] = [
     LazyTables::new(Family::Hf(Bandwidth::Hz2300)),
     LazyTables::new(Family::Hf(Bandwidth::Hz2750)),
 ];
-static FM_LAZY: [LazyTables; 2] =
-    [LazyTables::new(Family::Fm(FmBandwidth::Narrow)), LazyTables::new(Family::Fm(FmBandwidth::Wide))];
+static FM_LAZY: [LazyTables; 2] = [
+    LazyTables::new(Family::Fm(FmBandwidth::Narrow)),
+    LazyTables::new(Family::Fm(FmBandwidth::Wide)),
+];
 
 /// The HF tables for `bw`, made record by record as used.
 pub fn hf_lazy(bw: Bandwidth) -> &'static LazyTables {

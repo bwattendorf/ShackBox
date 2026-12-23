@@ -16,7 +16,9 @@ fn faster_means_more_often_and_parked_means_rarely() {
     };
     let (parked, slow, mid, fast) = (gaps(0.0), gaps(20.0), gaps(50.0), gaps(120.0));
     let first = |v: &Vec<u32>| v[0];
-    assert!(first(&parked) > first(&slow) && first(&slow) > first(&mid) && first(&mid) > first(&fast));
+    assert!(
+        first(&parked) > first(&slow) && first(&slow) > first(&mid) && first(&mid) > first(&fast)
+    );
     // Beyond the fast speed it does not get any quicker, and parked it is
     // the slow rate.
     assert_eq!(first(&fast), p.fast_rate as u32);

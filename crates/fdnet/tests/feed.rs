@@ -3,7 +3,10 @@
 //! out here straight from the contacts, at every buffer size and page.
 
 use contest::fieldday::{Class, Source};
-use fdnet::feed::{feed_json, rate_age, rate_in, sums, sums_at, Claim, Header, Heard, Setup, BANDS, HEAD_MAX, RATE_SKEW};
+use fdnet::feed::{
+    feed_json, rate_age, rate_in, sums, sums_at, Claim, Header, Heard, Setup, BANDS, HEAD_MAX,
+    RATE_SKEW,
+};
 use fdnet::{Contact, Entry, Log, Mode, Text, What, MAX_NODES};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,7 +57,9 @@ fn parse(s: &str) -> Option<J> {
             }
         }
         fn lit(&mut self, l: &str) -> Option<()> {
-            self.0[self.1..].starts_with(l.as_bytes()).then(|| self.1 += l.len())
+            self.0[self.1..]
+                .starts_with(l.as_bytes())
+                .then(|| self.1 += l.len())
         }
         fn string(&mut self) -> Option<String> {
             (*self.0.get(self.1)? == b'"').then_some(())?;
@@ -206,20 +211,34 @@ fn c(time: u32, khz: u32, mode: Mode, call: &str) -> Contact {
 }
 
 fn setup() -> Setup<'static> {
-    Setup { call: b"n0call", transmitters: 3, class: Class::A, section: b"CT", max_mw: 100_000, source: Source::Commercial }
+    Setup {
+        call: b"n0call",
+        transmitters: 3,
+        class: Class::A,
+        section: b"CT",
+        max_mw: 100_000,
+        source: Source::Commercial,
+    }
 }
 
 /// The documented example: node 1 (this one) and node 2, a dupe, a void.
 fn example() -> Box<Log<64>> {
     let mut log = Box::new(Log::<64>::new(1));
-    log.log(c(1_797_596_000, 14_030, Mode::Cw, "K1ABC")).unwrap();
-    log.log(c(1_797_597_000, 7_200, Mode::Phone, "K1ABC")).unwrap();
-    log.log(c(1_797_598_000, 14_031, Mode::Cw, "K1ABC")).unwrap(); // dupe
-    log.log(c(1_797_598_500, 14_250, Mode::Phone, "N0CALL")).unwrap();
+    log.log(c(1_797_596_000, 14_030, Mode::Cw, "K1ABC"))
+        .unwrap();
+    log.log(c(1_797_597_000, 7_200, Mode::Phone, "K1ABC"))
+        .unwrap();
+    log.log(c(1_797_598_000, 14_031, Mode::Cw, "K1ABC"))
+        .unwrap(); // dupe
+    log.log(c(1_797_598_500, 14_250, Mode::Phone, "N0CALL"))
+        .unwrap();
     log.void(1, 4).unwrap();
     let theirs = [
         (1, What::Contact(c(1_797_598_800, 7_040, Mode::Cw, "K3ABC"))),
-        (2, What::Contact(c(1_797_599_100, 14_074, Mode::Digital, "K2XYZ"))),
+        (
+            2,
+            What::Contact(c(1_797_599_100, 14_074, Mode::Digital, "K2XYZ")),
+        ),
         (3, What::Contact(c(1_797_599_400, 7_045, Mode::Cw, "K2XYZ"))),
     ];
     for (seq, what) in theirs {
@@ -234,10 +253,25 @@ const CLAIMS: [Claim; 4] = [
     Claim { kind: 5, count: 12 }, // replaces 3: capped at 10 messages
     Claim { kind: 18, count: 0 }, // site responsibilities: not for class A
 ];
-const HEARD: [Heard; 3] = [Heard { node: 2, utc: 1_797_599_990 }, Heard { node: 0, utc: 5 }, Heard { node: 4, utc: 1_797_599_000 }];
+const HEARD: [Heard; 3] = [
+    Heard {
+        node: 2,
+        utc: 1_797_599_990,
+    },
+    Heard { node: 0, utc: 5 },
+    Heard {
+        node: 4,
+        utc: 1_797_599_000,
+    },
+];
 
 fn header() -> Header<'static> {
-    Header { utc: 1_797_600_000, setup: setup(), bonus: &CLAIMS, heard: &HEARD }
+    Header {
+        utc: 1_797_600_000,
+        setup: setup(),
+        bonus: &CLAIMS,
+        heard: &HEARD,
+    }
 }
 
 fn feed<const N: usize>(log: &Log<N>, h: &Header, from: usize, cap: usize) -> String {
@@ -246,7 +280,10 @@ fn feed<const N: usize>(log: &Log<N>, h: &Header, from: usize, cap: usize) -> St
     String::from_utf8(b[..n].to_vec()).unwrap()
 }
 
-const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/test/fieldday_feed.json");
+const FIXTURE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../web/test/fieldday_feed.json"
+);
 
 #[test]
 fn the_documented_example_comes_out_exactly() {
@@ -262,7 +299,10 @@ fn the_documented_example_comes_out_exactly() {
     assert_eq!(j.u("v"), 1);
     assert_eq!(j.u("me"), 1);
     let club = j.obj("club");
-    assert_eq!((club.s("call"), club.s("class"), club.s("section")), ("N0CALL", "3A", "CT"));
+    assert_eq!(
+        (club.s("call"), club.s("class"), club.s("section")),
+        ("N0CALL", "3A", "CT")
+    );
     let s = j.obj("score");
     // Live: K1ABC 20 CW, K1ABC 40 PH, K1ABC 20 CW (dupe), K3ABC 40 CW, K2XYZ 20 DG,
     // K2XYZ 40 CW; N0CALL struck out.
@@ -276,22 +316,49 @@ fn the_documented_example_comes_out_exactly() {
     assert_eq!(s.u("entries"), 8);
     assert_eq!(s.u("last_qso"), 1_797_599_400);
     let st = j.arr("stations");
-    assert_eq!(st.len(), 3, "node 1, node 2, and node 4 heard only; node 0 left out");
+    assert_eq!(
+        st.len(),
+        3,
+        "node 1, node 2, and node 4 heard only; node 0 left out"
+    );
     assert_eq!(st[0].get("me"), Some(&J::Bool(true)));
     assert_eq!(st[1].get("me"), None);
-    assert_eq!((st[0].u("contacts"), st[0].u("dupes"), st[0].u("voided"), st[0].u("points")), (2, 1, 1, 3));
-    assert_eq!((st[1].u("entries"), st[1].u("contacts"), st[1].u("points")), (3, 3, 6));
+    assert_eq!(
+        (
+            st[0].u("contacts"),
+            st[0].u("dupes"),
+            st[0].u("voided"),
+            st[0].u("points")
+        ),
+        (2, 1, 1, 3)
+    );
+    assert_eq!(
+        (st[1].u("entries"), st[1].u("contacts"), st[1].u("points")),
+        (3, 3, 6)
+    );
     assert_eq!(st[1].u("heard"), 1_797_599_990);
     assert_eq!(st[0].get("heard"), None);
-    assert_eq!((st[2].u("node"), st[2].u("entries"), st[2].u("heard")), (4, 0, 1_797_599_000));
+    assert_eq!(
+        (st[2].u("node"), st[2].u("entries"), st[2].u("heard")),
+        (4, 0, 1_797_599_000)
+    );
     assert_eq!(st[2].get("last_qso"), None);
     let g = j.arr("grid");
     let bands: Vec<&str> = g.iter().map(|b| b.s("band")).collect();
     assert_eq!(bands, ["40m", "20m"]);
-    assert_eq!((g[0].u("cw"), g[0].u("ph"), g[0].u("dg"), g[0].u("dupes")), (2, 1, 0, 0));
-    assert_eq!((g[1].u("cw"), g[1].u("ph"), g[1].u("dg"), g[1].u("dupes")), (1, 0, 1, 1));
+    assert_eq!(
+        (g[0].u("cw"), g[0].u("ph"), g[0].u("dg"), g[0].u("dupes")),
+        (2, 1, 0, 0)
+    );
+    assert_eq!(
+        (g[1].u("cw"), g[1].u("ph"), g[1].u("dg"), g[1].u("dupes")),
+        (1, 0, 1, 1)
+    );
     let bonus = j.arr("bonus");
-    let kinds: Vec<(u64, u64, u64)> = bonus.iter().map(|b| (b.u("kind"), b.u("count"), b.u("points"))).collect();
+    let kinds: Vec<(u64, u64, u64)> = bonus
+        .iter()
+        .map(|b| (b.u("kind"), b.u("count"), b.u("points")))
+        .collect();
     assert_eq!(kinds, [(1, 0, 100), (5, 12, 100), (18, 0, 0)]);
     let w = j.obj("worked");
     assert_eq!(w.u("from"), 0);
@@ -300,11 +367,27 @@ fn the_documented_example_comes_out_exactly() {
         .arr("calls")
         .iter()
         .map(|c| match c {
-            J::Arr(a) => a.iter().map(|x| if let J::Str(s) = x { s.clone() } else { panic!() }).collect(),
+            J::Arr(a) => a
+                .iter()
+                .map(|x| {
+                    if let J::Str(s) = x {
+                        s.clone()
+                    } else {
+                        panic!()
+                    }
+                })
+                .collect(),
             o => panic!("{o:?}"),
         })
         .collect();
-    assert_eq!(calls, [vec!["K1ABC", "40m PH", "20m CW"], vec!["K3ABC", "40m CW"], vec!["K2XYZ", "40m CW", "20m DG"]]);
+    assert_eq!(
+        calls,
+        [
+            vec!["K1ABC", "40m PH", "20m CW"],
+            vec!["K3ABC", "40m CW"],
+            vec!["K2XYZ", "40m CW", "20m DG"]
+        ]
+    );
 }
 
 /// A random shared log: several nodes, a small pool of calls (dupes),
@@ -312,16 +395,26 @@ fn the_documented_example_comes_out_exactly() {
 fn random_log(seed: u64, n: usize) -> Box<Log<512>> {
     let mut rng = Rng(seed);
     let mut log = Box::new(Log::<512>::new(1));
-    let khz = [1_810, 3_550, 7_040, 14_050, 21_050, 28_050, 50_100, 144_200, 222_100, 432_100];
+    let khz = [
+        1_810, 3_550, 7_040, 14_050, 21_050, 28_050, 50_100, 144_200, 222_100, 432_100,
+    ];
     let mut seqs = [0u32; 6];
     for t in 0..n {
         let node = 1 + rng.below(5) as u8;
         let what = if t > 5 && rng.below(10) == 0 {
             let vn = 1 + rng.below(5) as u8;
-            What::Void { node: vn, seq: 1 + rng.below(u64::from(seqs[vn as usize].max(1))) as u32 }
+            What::Void {
+                node: vn,
+                seq: 1 + rng.below(u64::from(seqs[vn as usize].max(1))) as u32,
+            }
         } else {
             let k = rng.below(30);
-            What::Contact(c(1_000 + rng.below(5_000) as u32, khz[rng.below(10) as usize], Mode::from_code(rng.below(3) as u8).unwrap(), &format!("K{}AB{}", k % 10, "C".repeat((k / 10) as usize))))
+            What::Contact(c(
+                1_000 + rng.below(5_000) as u32,
+                khz[rng.below(10) as usize],
+                Mode::from_code(rng.below(3) as u8).unwrap(),
+                &format!("K{}AB{}", k % 10, "C".repeat((k / 10) as usize)),
+            ))
         };
         if node == 1 {
             match what {
@@ -330,7 +423,13 @@ fn random_log(seed: u64, n: usize) -> Box<Log<512>> {
             };
         } else {
             seqs[node as usize] += 1;
-            assert!(log.take(Entry { node, seq: seqs[node as usize], what }).unwrap());
+            assert!(log
+                .take(Entry {
+                    node,
+                    seq: seqs[node as usize],
+                    what
+                })
+                .unwrap());
         }
         if node == 1 {
             seqs[1] += 1;
@@ -354,7 +453,10 @@ fn sums_agree_with_the_tally_and_add_up_by_node_and_band() {
             assert_eq!(s.grid.iter().map(|g| g[m]).sum::<u32>(), s.tally.by_mode[m]);
         }
         assert_eq!(s.band_dupes.iter().sum::<u32>(), s.tally.dupes);
-        assert_eq!(s.band_used.iter().sum::<u32>(), s.tally.contacts + s.tally.dupes + s.tally.voided);
+        assert_eq!(
+            s.band_used.iter().sum::<u32>(),
+            s.tally.contacts + s.tally.dupes + s.tally.voided
+        );
         // The feed's numbers are these.
         let j = parse(&feed(&log, &header(), 0, 1 << 16)).unwrap();
         let sc = j.obj("score");
@@ -379,16 +481,22 @@ fn sheet<const N: usize>(log: &Log<N>) -> Vec<(String, BTreeSet<(usize, u8)>)> {
             continue; // struck out
         }
         let call = String::from_utf8(ct.call.as_bytes().to_vec()).unwrap();
-        let band = BANDS.iter().position(|b| b.eq_ignore_ascii_case(ct.band())).unwrap();
+        let band = BANDS
+            .iter()
+            .position(|b| b.eq_ignore_ascii_case(ct.band()))
+            .unwrap();
         if !m.contains_key(&call) {
             order.push(call.clone());
         }
         m.entry(call).or_default().insert((band, ct.mode.code()));
     }
-    order.into_iter().map(|c| {
-        let s = m[&c].clone();
-        (c, s)
-    }).collect()
+    order
+        .into_iter()
+        .map(|c| {
+            let s = m[&c].clone();
+            (c, s)
+        })
+        .collect()
 }
 
 fn slot_text((b, m): (usize, u8)) -> String {
@@ -409,7 +517,17 @@ fn all_pages<const N: usize>(log: &Log<N>, cap: usize) -> Option<Vec<Vec<String>
         assert_eq!(w.u("from") as usize, from);
         for c in w.arr("calls") {
             let J::Arr(a) = c else { panic!() };
-            out.push(a.iter().map(|x| if let J::Str(s) = x { s.clone() } else { panic!() }).collect());
+            out.push(
+                a.iter()
+                    .map(|x| {
+                        if let J::Str(s) = x {
+                            s.clone()
+                        } else {
+                            panic!()
+                        }
+                    })
+                    .collect(),
+            );
         }
         match w.get("next") {
             None => return Some(out),
@@ -432,7 +550,11 @@ fn the_dupe_sheet_comes_out_whole_over_pages_at_any_buffer_size() {
         let log = random_log(seed, 400);
         let want: Vec<Vec<String>> = sheet(&log)
             .into_iter()
-            .map(|(c, s)| std::iter::once(c).chain(s.into_iter().map(slot_text)).collect())
+            .map(|(c, s)| {
+                std::iter::once(c)
+                    .chain(s.into_iter().map(slot_text))
+                    .collect()
+            })
             .collect();
         assert!(want.len() > 20);
         let one = all_pages(&log, 1 << 16).unwrap();
@@ -477,7 +599,10 @@ fn every_buffer_size_gives_whole_json_or_nothing() {
 fn the_head_at_its_widest_fits_head_max() {
     // Every node, every band and mode, every bonus kind, numbers at their widest.
     let mut log = Box::new(Log::<1024>::new(255));
-    let khz = [136, 475, 1_850, 3_600, 5_300, 7_100, 10_120, 14_100, 18_100, 21_100, 24_900, 28_500, 50_500, 146_000, 223_000, 432_000, 915_000, 1_296_000];
+    let khz = [
+        136, 475, 1_850, 3_600, 5_300, 7_100, 10_120, 14_100, 18_100, 21_100, 24_900, 28_500,
+        50_500, 146_000, 223_000, 432_000, 915_000, 1_296_000,
+    ];
     let mut seq = [0u32; 256];
     let nodes: Vec<u8> = (0..MAX_NODES as u8).map(|i| 255 - i).collect();
     let mut k = 0;
@@ -490,17 +615,39 @@ fn the_head_at_its_widest_fits_head_max() {
                     log.log(ct).unwrap();
                 } else {
                     seq[node as usize] += 1;
-                    log.take(Entry { node, seq: seq[node as usize], what: What::Contact(ct) }).unwrap();
+                    log.take(Entry {
+                        node,
+                        seq: seq[node as usize],
+                        what: What::Contact(ct),
+                    })
+                    .unwrap();
                 }
             }
         }
     }
     log.refused = u32::MAX;
-    let claims: Vec<Claim> = (0..19).map(|kind| Claim { kind, count: u16::MAX }).collect();
-    let heard: Vec<Heard> = (0..=255u8).map(|node| Heard { node, utc: u32::MAX }).collect();
+    let claims: Vec<Claim> = (0..19)
+        .map(|kind| Claim {
+            kind,
+            count: u16::MAX,
+        })
+        .collect();
+    let heard: Vec<Heard> = (0..=255u8)
+        .map(|node| Heard {
+            node,
+            utc: u32::MAX,
+        })
+        .collect();
     let h = Header {
         utc: u32::MAX,
-        setup: Setup { call: b"N0CALL/MM123", transmitters: 99, class: Class::F, section: b"WWWW", max_mw: u32::MAX, source: Source::Natural },
+        setup: Setup {
+            call: b"N0CALL/MM123",
+            transmitters: 99,
+            class: Class::F,
+            section: b"WWWW",
+            max_mw: u32::MAX,
+            source: Source::Natural,
+        },
         bonus: &claims,
         heard: &heard,
     };
@@ -515,7 +662,11 @@ fn the_head_at_its_widest_fits_head_max() {
     assert_eq!(j.arr("bonus").len(), 19);
     // And with every call (one call in every slot): one item at its widest.
     let s = feed(&log, &h, 0, 1 << 16);
-    assert!(s.len() <= head_len + fdnet::feed::CALL_MAX, "item {} bytes", s.len() - head_len);
+    assert!(
+        s.len() <= head_len + fdnet::feed::CALL_MAX,
+        "item {} bytes",
+        s.len() - head_len
+    );
     let j = parse(&s).unwrap();
     let calls = j.obj("worked").arr("calls");
     assert_eq!(calls.len(), 1);
@@ -580,7 +731,12 @@ fn power_multiplier_and_bonus_follow_the_setup() {
 #[test]
 fn an_empty_log_gives_an_empty_board() {
     let log = Box::new(Log::<16>::new(7));
-    let h = Header { utc: 0, setup: setup(), bonus: &[], heard: &[] };
+    let h = Header {
+        utc: 0,
+        setup: setup(),
+        bonus: &[],
+        heard: &[],
+    };
     let s = feed(&log, &h, 0, 4096);
     let j = parse(&s).unwrap();
     assert_eq!(j.obj("score").u("contacts"), 0);
@@ -598,15 +754,30 @@ fn the_rate_meter_counts_each_contact_in_the_windows_it_falls_in() {
     let now = 1_797_600_000u32;
     let min = 60u32;
     let mut log = Box::new(Log::<64>::new(1));
-    log.log(c(now - 9 * min, 14_030, Mode::Cw, "K1ABC")).unwrap(); // 10 and 60
-    log.log(c(now - 11 * min, 14_031, Mode::Phone, "K2ABC")).unwrap(); // 60 only
-    log.log(c(now - 61 * min, 7_030, Mode::Cw, "K3ABC")).unwrap(); // neither
-    log.log(c(now - 5 * min, 14_032, Mode::Cw, "K1ABC")).unwrap(); // a dupe: not counted
-    log.log(c(now - 2 * min, 21_030, Mode::Cw, "K4ABC")).unwrap(); // struck out below
+    log.log(c(now - 9 * min, 14_030, Mode::Cw, "K1ABC"))
+        .unwrap(); // 10 and 60
+    log.log(c(now - 11 * min, 14_031, Mode::Phone, "K2ABC"))
+        .unwrap(); // 60 only
+    log.log(c(now - 61 * min, 7_030, Mode::Cw, "K3ABC"))
+        .unwrap(); // neither
+    log.log(c(now - 5 * min, 14_032, Mode::Cw, "K1ABC"))
+        .unwrap(); // a dupe: not counted
+    log.log(c(now - 2 * min, 21_030, Mode::Cw, "K4ABC"))
+        .unwrap(); // struck out below
     log.void(1, 5).unwrap();
-    let theirs = [c(now - 30, 7_200, Mode::Phone, "K5ABC"), c(now + RATE_SKEW, 7_201, Mode::Phone, "K6ABC"), c(now + RATE_SKEW + 1, 7_202, Mode::Phone, "K7ABC")];
+    let theirs = [
+        c(now - 30, 7_200, Mode::Phone, "K5ABC"),
+        c(now + RATE_SKEW, 7_201, Mode::Phone, "K6ABC"),
+        c(now + RATE_SKEW + 1, 7_202, Mode::Phone, "K7ABC"),
+    ];
     for (k, ct) in theirs.into_iter().enumerate() {
-        assert!(log.take(Entry { node: 2, seq: k as u32 + 1, what: What::Contact(ct) }).unwrap());
+        assert!(log
+            .take(Entry {
+                node: 2,
+                seq: k as u32 + 1,
+                what: What::Contact(ct)
+            })
+            .unwrap());
     }
     let s = sums_at(&log, now);
     // Node 1: K1ABC in both, K2ABC in 60. Node 2: K5ABC 30 s ago and K6ABC
@@ -627,11 +798,30 @@ fn the_rate_meter_counts_each_contact_in_the_windows_it_falls_in() {
     assert_eq!(rate_in(now, now - 3600), [false, false]);
     assert_eq!(rate_in(now, now), [true, true]);
     // The feed carries them, per station and overall.
-    let j = parse(&feed(&log, &Header { utc: now, setup: setup(), bonus: &[], heard: &[] }, 0, 8192)).unwrap();
+    let j = parse(&feed(
+        &log,
+        &Header {
+            utc: now,
+            setup: setup(),
+            bonus: &[],
+            heard: &[],
+        },
+        0,
+        8192,
+    ))
+    .unwrap();
     let sc = j.obj("score");
     assert_eq!((sc.u("rate10"), sc.u("rate60")), (3, 4));
     let st = j.arr("stations");
-    assert_eq!((st[0].u("rate10"), st[0].u("rate60"), st[1].u("rate10"), st[1].u("rate60")), (1, 2, 2, 2));
+    assert_eq!(
+        (
+            st[0].u("rate10"),
+            st[0].u("rate60"),
+            st[1].u("rate10"),
+            st[1].u("rate60")
+        ),
+        (1, 2, 2, 2)
+    );
 }
 
 #[test]
@@ -639,7 +829,14 @@ fn the_rate_meter_never_wraps_or_counts_a_contact_twice() {
     // Clock near zero, contacts near u32::MAX (a wrapped or bad clock): far
     // in the future, counted nowhere, no panic.
     for now in [0u32, 1, 59, 60, 61, 600, 3600] {
-        for t in [u32::MAX, u32::MAX - 1, u32::MAX - 600, now.wrapping_sub(1), now.wrapping_add(RATE_SKEW), now.wrapping_add(RATE_SKEW + 1)] {
+        for t in [
+            u32::MAX,
+            u32::MAX - 1,
+            u32::MAX - 600,
+            now.wrapping_sub(1),
+            now.wrapping_add(RATE_SKEW),
+            now.wrapping_add(RATE_SKEW + 1),
+        ] {
             let got = rate_in(now, t);
             match rate_age(now, t) {
                 Some(a) => {
@@ -673,7 +870,9 @@ fn the_rate_meter_never_wraps_or_counts_a_contact_twice() {
             let mut want = [0u32; 2];
             for e in log.entries() {
                 if log.counts(e) == Some(true) {
-                    let What::Contact(ct) = e.what else { unreachable!() };
+                    let What::Contact(ct) = e.what else {
+                        unreachable!()
+                    };
                     let w = rate_in(now, ct.time);
                     want[0] += u32::from(w[0]);
                     want[1] += u32::from(w[1]);
@@ -690,7 +889,10 @@ fn the_widest_head_with_the_rate_meter_still_fits_head_max() {
     // every contact is in both windows, and room counted for every rate
     // number at ten digits.
     let mut log = Box::new(Log::<1024>::new(255));
-    let khz = [136, 475, 1_850, 3_600, 5_300, 7_100, 10_120, 14_100, 18_100, 21_100, 24_900, 28_500, 50_500, 146_000, 223_000, 432_000, 915_000, 1_296_000];
+    let khz = [
+        136, 475, 1_850, 3_600, 5_300, 7_100, 10_120, 14_100, 18_100, 21_100, 24_900, 28_500,
+        50_500, 146_000, 223_000, 432_000, 915_000, 1_296_000,
+    ];
     let mut seq = [0u32; 256];
     let nodes: Vec<u8> = (0..MAX_NODES as u8).map(|i| 255 - i).collect();
     let mut k = 0;
@@ -703,17 +905,39 @@ fn the_widest_head_with_the_rate_meter_still_fits_head_max() {
                     log.log(ct).unwrap();
                 } else {
                     seq[node as usize] += 1;
-                    log.take(Entry { node, seq: seq[node as usize], what: What::Contact(ct) }).unwrap();
+                    log.take(Entry {
+                        node,
+                        seq: seq[node as usize],
+                        what: What::Contact(ct),
+                    })
+                    .unwrap();
                 }
             }
         }
     }
     log.refused = u32::MAX;
-    let claims: Vec<Claim> = (0..19).map(|kind| Claim { kind, count: u16::MAX }).collect();
-    let heard: Vec<Heard> = (0..=255u8).map(|node| Heard { node, utc: u32::MAX }).collect();
+    let claims: Vec<Claim> = (0..19)
+        .map(|kind| Claim {
+            kind,
+            count: u16::MAX,
+        })
+        .collect();
+    let heard: Vec<Heard> = (0..=255u8)
+        .map(|node| Heard {
+            node,
+            utc: u32::MAX,
+        })
+        .collect();
     let h = Header {
         utc: u32::MAX,
-        setup: Setup { call: b"N0CALL/MM123", transmitters: 99, class: Class::F, section: b"WWWW", max_mw: u32::MAX, source: Source::Natural },
+        setup: Setup {
+            call: b"N0CALL/MM123",
+            transmitters: 99,
+            class: Class::F,
+            section: b"WWWW",
+            max_mw: u32::MAX,
+            source: Source::Natural,
+        },
         bonus: &claims,
         heard: &heard,
     };
@@ -728,5 +952,9 @@ fn the_widest_head_with_the_rate_meter_still_fits_head_max() {
     for x in st {
         slack += widen(x.u("rate10")) + widen(x.u("rate60"));
     }
-    assert!(s.len() + slack + 64 <= HEAD_MAX, "head {} + {slack}", s.len());
+    assert!(
+        s.len() + slack + 64 <= HEAD_MAX,
+        "head {} + {slack}",
+        s.len()
+    );
 }

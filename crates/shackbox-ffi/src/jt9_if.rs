@@ -27,7 +27,12 @@ pub struct Jt9Decode {
     pub dt_cs: i16,
 }
 
-const EMPTY: Jt9Decode = Jt9Decode { text: [0; 24], freq_dhz: 0, snr_db: 0, dt_cs: 0 };
+const EMPTY: Jt9Decode = Jt9Decode {
+    text: [0; 24],
+    freq_dhz: 0,
+    snr_db: 0,
+    dt_cs: 0,
+};
 
 struct Results {
     d: [Jt9Decode; MAX_DECODES],
@@ -45,8 +50,14 @@ struct GlobalTx(UnsafeCell<Tx>);
 unsafe impl Sync for GlobalResults {}
 unsafe impl Sync for GlobalTx {}
 
-static RESULTS: GlobalResults = GlobalResults(UnsafeCell::new(Results { d: [EMPTY; MAX_DECODES], n: 0 }));
-static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx { freq: Modulator::new(), audio: AudioModulator::new() }));
+static RESULTS: GlobalResults = GlobalResults(UnsafeCell::new(Results {
+    d: [EMPTY; MAX_DECODES],
+    n: 0,
+}));
+static TX: GlobalTx = GlobalTx(UnsafeCell::new(Tx {
+    freq: Modulator::new(),
+    audio: AudioModulator::new(),
+}));
 
 fn res() -> &'static mut Results {
     // SAFETY: single task, no re-entry.
@@ -262,7 +273,12 @@ pub extern "C" fn sbx_jt9_tx_abort() {
 /// # Safety
 /// `text` is a NUL-terminated string.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_jt9_audio_start(text: *const c_char, rate_hz: c_int, base_dhz: c_int, amplitude: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_jt9_audio_start(
+    text: *const c_char,
+    rate_hz: c_int,
+    base_dhz: c_int,
+    amplitude: c_int,
+) -> c_int {
     if rate_hz <= 0 || rate_hz % 12_000 != 0 || rate_hz > 96_000 {
         return -2;
     }
@@ -270,7 +286,9 @@ pub unsafe extern "C" fn sbx_jt9_audio_start(text: *const c_char, rate_hz: c_int
         return -1;
     };
     let amp = amplitude.clamp(0, 32767) as i16;
-    txs().audio.start(&t, (rate_hz / 12_000) as u32, base_dhz as f32 / 10.0, amp);
+    txs()
+        .audio
+        .start(&t, (rate_hz / 12_000) as u32, base_dhz as f32 / 10.0, amp);
     0
 }
 
@@ -326,8 +344,14 @@ mod tests {
         let results = core::mem::size_of::<GlobalResults>();
         let tx = core::mem::size_of::<GlobalTx>();
         let rx = core::mem::size_of::<Jt9Rx>();
-        assert!(results + tx <= 1024, "results {results} B, transmitters {tx} B");
-        assert!((results + tx) * 512 < rx, "{results} + {tx} B against the receiver's {rx} B");
+        assert!(
+            results + tx <= 1024,
+            "results {results} B, transmitters {tx} B"
+        );
+        assert!(
+            (results + tx) * 512 < rx,
+            "{results} + {tx} B against the receiver's {rx} B"
+        );
     }
 
     #[test]
@@ -356,8 +380,14 @@ mod tests {
         free();
         let mut a = vec![0i16; 60 * 12_000];
         let m = c("CQ K1ABC FN20");
-        assert_eq!(unsafe { sbx_jt9_audio_start(m.as_ptr(), 11_000, 15000, 3000) }, -2);
-        assert_eq!(unsafe { sbx_jt9_audio_start(m.as_ptr(), 12_000, 15000, 2000) }, 0);
+        assert_eq!(
+            unsafe { sbx_jt9_audio_start(m.as_ptr(), 11_000, 15000, 3000) },
+            -2
+        );
+        assert_eq!(
+            unsafe { sbx_jt9_audio_start(m.as_ptr(), 12_000, 15000, 2000) },
+            0
+        );
         let mut k = 12_000;
         let mut buf = [0i16; 700];
         loop {
@@ -396,10 +426,19 @@ mod tests {
     #[test]
     fn encode_and_frequency_samples() {
         let mut t = [0u8; 85];
-        assert_eq!(unsafe { sbx_jt9_encode(c("CQ K1ABC FN42").as_ptr(), t.as_mut_ptr()) }, 0);
+        assert_eq!(
+            unsafe { sbx_jt9_encode(c("CQ K1ABC FN42").as_ptr(), t.as_mut_ptr()) },
+            0
+        );
         assert_eq!(t, jt9::tones_for("CQ K1ABC FN42").unwrap());
-        assert_eq!(unsafe { sbx_jt9_encode(c("BAD@").as_ptr(), t.as_mut_ptr()) }, -1);
-        assert_eq!(unsafe { sbx_jt9_tx_start(c("CQ K1ABC FN42").as_ptr(), 1000) }, 0);
+        assert_eq!(
+            unsafe { sbx_jt9_encode(c("BAD@").as_ptr(), t.as_mut_ptr()) },
+            -1
+        );
+        assert_eq!(
+            unsafe { sbx_jt9_tx_start(c("CQ K1ABC FN42").as_ptr(), 1000) },
+            0
+        );
         let mut buf = vec![0i16; 5000];
         let (mut total, mut first) = (0usize, None);
         loop {
@@ -414,7 +453,10 @@ mod tests {
         assert_eq!(first, Some(8192)); // symbol 0 is sync: the offset alone
         assert_eq!(sbx_jt9_tx_busy(), 0);
         assert_eq!(sbx_jt9_tx_symbols(), 85);
-        assert_eq!(unsafe { sbx_jt9_tx_start(c("CQ K1ABC FN42").as_ptr(), 0) }, 0);
+        assert_eq!(
+            unsafe { sbx_jt9_tx_start(c("CQ K1ABC FN42").as_ptr(), 0) },
+            0
+        );
         sbx_jt9_tx_abort();
         assert_eq!(unsafe { sbx_jt9_tx_next(buf.as_mut_ptr(), 10) }, 0);
     }

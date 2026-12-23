@@ -79,7 +79,14 @@ pub struct Decode {
     pub score: f32,
 }
 
-const EMPTY: Decode = Decode { text: Text::EMPTY, freq_hz: 0.0, dt_s: 0.0, snr_db: 0.0, sync: 0.0, score: 0.0 };
+const EMPTY: Decode = Decode {
+    text: Text::EMPTY,
+    freq_hz: 0.0,
+    dt_s: 0.0,
+    snr_db: 0.0,
+    sync: 0.0,
+    score: 0.0,
+};
 
 #[derive(Clone, Copy)]
 struct Candidate {
@@ -267,9 +274,18 @@ impl Receiver {
             let m = ((frame_start(h) + k) as u64) * 27;
             let i = (m / 32) as i64;
             let t = (m % 32) as f32 / 32.0;
-            let (y0, y1, y2, y3) = (self.sample(i - 1), self.sample(i), self.sample(i + 1), self.sample(i + 2));
+            let (y0, y1, y2, y3) = (
+                self.sample(i - 1),
+                self.sample(i),
+                self.sample(i + 1),
+                self.sample(i + 2),
+            );
             self.re[k] = y1
-                + 0.5 * t * (y2 - y0 + t * (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3 + t * (3.0 * (y1 - y2) + y3 - y0)));
+                + 0.5
+                    * t
+                    * (y2 - y0
+                        + t * (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3
+                            + t * (3.0 * (y1 - y2) + y3 - y0)));
         }
         for v in self.re[WIN..].iter_mut() {
             *v = 0.0;
@@ -372,7 +388,11 @@ impl Receiver {
             }
         }
         // Candidates.
-        let mut cands = [Candidate { col: 0, t0: 0, score: 0.0 }; MAX_CANDIDATES];
+        let mut cands = [Candidate {
+            col: 0,
+            t0: 0,
+            score: 0.0,
+        }; MAX_CANDIDATES];
         let mut nc = 0;
         for c in lo..=hi {
             let s = self.best[c];
@@ -396,12 +416,19 @@ impl Receiver {
                 cands[j] = cands[j - 1];
                 j -= 1;
             }
-            cands[at] = Candidate { col: c, t0: self.best_t0[c] as usize, score: s };
+            cands[at] = Candidate {
+                col: c,
+                t0: self.best_t0[c] as usize,
+                score: s,
+            };
             nc = (nc + 1).min(MAX_CANDIDATES);
         }
         self.n_cand = nc;
         for cand in cands.iter().take(nc) {
-            let cleared = SYNC_AT.iter().filter(|&&k| self.wf[cand.t0 + PER_SYM * k as usize][cand.col] == 0).count();
+            let cleared = SYNC_AT
+                .iter()
+                .filter(|&&k| self.wf[cand.t0 + PER_SYM * k as usize][cand.col] == 0)
+                .count();
             if 2 * cleared > SYNC_AT.len() {
                 continue;
             }
@@ -425,7 +452,9 @@ impl Receiver {
         for i in 0..self.n_dec {
             let o = self.decodes[i];
             let near = (o.freq_hz - d.freq_hz).abs() < width && (o.dt_s - d.dt_s).abs() < 40.0;
-            if o.text == d.text || (near && level.min(self.levels[i]) >= GHOST * level.max(self.levels[i])) {
+            if o.text == d.text
+                || (near && level.min(self.levels[i]) >= GHOST * level.max(self.levels[i]))
+            {
                 if level > self.levels[i] && o.text != d.text {
                     self.decodes[i] = d;
                     self.levels[i] = level;
@@ -540,7 +569,8 @@ impl Receiver {
         }
         let noise = self.lin[med] / core::f32::consts::LN_2;
         let level = s / DATA_SYMBOLS as f32 / noise - 1.0;
-        let snr = 10.0 * libm::log10f(level.max(1e-3)) + 10.0 * libm::log10f(crate::TONE_HZ / 2500.0);
+        let snr =
+            10.0 * libm::log10f(level.max(1e-3)) + 10.0 * libm::log10f(crate::TONE_HZ / 2500.0);
         Some((
             Decode {
                 text,

@@ -32,7 +32,12 @@ fn a_hand_scored_field_day_log() {
     let mut log: ContestLog<64> = ContestLog::new(fieldday::rules());
     for (e, pts, dupe, bad) in hand_log() {
         let o = log.add(e).expect("a good record");
-        assert_eq!((o.points, o.dupe, o.bad_exchange), (pts, dupe, bad), "{}", e.call.as_str());
+        assert_eq!(
+            (o.points, o.dupe, o.bad_exchange),
+            (pts, dupe, bad),
+            "{}",
+            e.call.as_str()
+        );
         assert!(!o.new_mult, "Field Day has no multipliers");
     }
     // CW: K1ABC 20 m 2, K1ABC 40 m 2, K4BAD (second try) 2, DL1XX 2 = 8.
@@ -84,15 +89,33 @@ fn power_multiplier_edges() {
 #[test]
 fn bonus_caps_and_corrections() {
     // 25 transmitters on emergency power: capped at 20.
-    assert_eq!(fieldday::bonus_points(Class::A, &[Bonus::EmergencyPower { transmitters: 25 }]), 2000);
+    assert_eq!(
+        fieldday::bonus_points(Class::A, &[Bonus::EmergencyPower { transmitters: 25 }]),
+        2000
+    );
     // Class D cannot claim emergency power.
-    assert_eq!(fieldday::bonus_points(Class::D, &[Bonus::EmergencyPower { transmitters: 1 }]), 0);
+    assert_eq!(
+        fieldday::bonus_points(Class::D, &[Bonus::EmergencyPower { transmitters: 1 }]),
+        0
+    );
     // A one-time bonus claimed twice counts once; a count claimed again
     // replaces the first claim.
-    assert_eq!(fieldday::bonus_points(Class::A, &[Bonus::Media, Bonus::Media]), 100);
-    assert_eq!(fieldday::bonus_points(Class::A, &[Bonus::Youth { count: 1 }, Bonus::Youth { count: 4 }]), 80);
+    assert_eq!(
+        fieldday::bonus_points(Class::A, &[Bonus::Media, Bonus::Media]),
+        100
+    );
+    assert_eq!(
+        fieldday::bonus_points(
+            Class::A,
+            &[Bonus::Youth { count: 1 }, Bonus::Youth { count: 4 }]
+        ),
+        80
+    );
     // GOTA contacts have no cap.
-    assert_eq!(fieldday::bonus_points(Class::F, &[Bonus::GotaContacts { count: 300 }]), 1500);
+    assert_eq!(
+        fieldday::bonus_points(Class::F, &[Bonus::GotaContacts { count: 300 }]),
+        1500
+    );
     // Every kind number maps back to a bonus, and the ones past the list do not.
     for k in 0..19u8 {
         assert!(Bonus::from_kind(k, 1).is_some(), "kind {k}");
@@ -114,32 +137,72 @@ fn class_text_and_exchange_checks() {
     for good in ["3A CT", "12F ENY", "1B DX", "  2E   EPA "] {
         assert!(r.exchange_ok(good.as_bytes()), "{good}");
     }
-    for bad in ["3A", "3A CT X", "0A CT", "3G CT", "100A CT", "A CT", "3A C", "3A CT5"] {
+    for bad in [
+        "3A", "3A CT X", "0A CT", "3G CT", "100A CT", "A CT", "3A C", "3A CT5",
+    ] {
         assert!(!r.exchange_ok(bad.as_bytes()), "{bad}");
     }
-    assert!(Kind::Rst.accepts(b"599") && Kind::Rst.accepts(b"59") && !Kind::Rst.accepts(b"609") && !Kind::Rst.accepts(b"590"));
-    assert!(Kind::Serial.accepts(b"1") && Kind::Serial.accepts(b"99999") && !Kind::Serial.accepts(b"0") && !Kind::Serial.accepts(b"100000"));
-    assert!(Kind::Grid.accepts(b"FN42") && !Kind::Grid.accepts(b"FZ42") && !Kind::Grid.accepts(b"FN4"));
+    assert!(
+        Kind::Rst.accepts(b"599")
+            && Kind::Rst.accepts(b"59")
+            && !Kind::Rst.accepts(b"609")
+            && !Kind::Rst.accepts(b"590")
+    );
+    assert!(
+        Kind::Serial.accepts(b"1")
+            && Kind::Serial.accepts(b"99999")
+            && !Kind::Serial.accepts(b"0")
+            && !Kind::Serial.accepts(b"100000")
+    );
+    assert!(
+        Kind::Grid.accepts(b"FN42") && !Kind::Grid.accepts(b"FZ42") && !Kind::Grid.accepts(b"FN4")
+    );
     assert!(Kind::Zone.accepts(b"5") && !Kind::Zone.accepts(b"0") && !Kind::Zone.accepts(b"91"));
 }
 
 #[test]
 fn a_bad_record_is_refused_and_a_full_log_says_so() {
     let mut log: ContestLog<2> = ContestLog::new(fieldday::rules());
-    assert_eq!(log.add(fd("XX", 180000, 14025, "CW", "3A CT")), Err(Reject::BadCall));
-    assert_eq!(log.add(Entry::new("K1ABC", 20260231, 180000, 14_025_000, "CW").exchange("1B CT", "3A CT")), Err(Reject::BadDate));
-    assert_eq!(log.add(fd("K1ABC", 186000, 14025, "CW", "3A CT")), Err(Reject::BadTime));
-    assert_eq!(log.add(fd("K1ABC", 180000, 14025, "", "3A CT")), Err(Reject::NoMode));
+    assert_eq!(
+        log.add(fd("XX", 180000, 14025, "CW", "3A CT")),
+        Err(Reject::BadCall)
+    );
+    assert_eq!(
+        log.add(Entry::new("K1ABC", 20260231, 180000, 14_025_000, "CW").exchange("1B CT", "3A CT")),
+        Err(Reject::BadDate)
+    );
+    assert_eq!(
+        log.add(fd("K1ABC", 186000, 14025, "CW", "3A CT")),
+        Err(Reject::BadTime)
+    );
+    assert_eq!(
+        log.add(fd("K1ABC", 180000, 14025, "", "3A CT")),
+        Err(Reject::NoMode)
+    );
     assert!(log.add(fd("K1ABC", 180000, 14025, "CW", "3A CT")).is_ok());
     assert!(log.add(fd("K1ABD", 180100, 14025, "CW", "3A CT")).is_ok());
-    assert_eq!(log.add(fd("K1ABE", 180200, 14025, "CW", "3A CT")), Err(Reject::Full));
+    assert_eq!(
+        log.add(fd("K1ABE", 180200, 14025, "CW", "3A CT")),
+        Err(Reject::Full)
+    );
     assert_eq!(log.len(), 2);
 }
 
 /// A made-up contest: RST and state, a multiplier for each state once per
 /// band, every station once per band, CW 3 points, phone 1, data 2.
 fn party() -> Rules {
-    Rules::new("TEST-QP", &[Kind::Rst, Kind::State], Scope::PerBand, Points { cw: 3, phone: 1, data: 2 }, Some((1, Scope::PerBand))).expect("rules")
+    Rules::new(
+        "TEST-QP",
+        &[Kind::Rst, Kind::State],
+        Scope::PerBand,
+        Points {
+            cw: 3,
+            phone: 1,
+            data: 2,
+        },
+        Some((1, Scope::PerBand)),
+    )
+    .expect("rules")
 }
 
 fn qp(call: &str, time: u32, khz: u32, mode: &str, rcvd: &str) -> Entry {
@@ -154,7 +217,7 @@ fn the_generic_engine_counts_points_and_multipliers() {
         (qp("W1AA", 140000, 14030, "CW", "599 MA"), 3, false, true),
         (qp("W1AB", 140100, 14031, "CW", "599 MA"), 3, false, false), // MA again, same band
         (qp("W1AA", 140200, 14250, "SSB", "59 MA"), 0, true, false), // same band: dupe whatever the mode
-        (qp("W1AA", 140300, 7030, "CW", "599 MA"), 3, false, true), // MA new on 40 m
+        (qp("W1AA", 140300, 7030, "CW", "599 MA"), 3, false, true),  // MA new on 40 m
         (qp("K2BB", 140400, 7040, "RTTY", "599 NY"), 2, false, true),
         (qp("K2BC", 140500, 7200, "SSB", "59 NY"), 1, false, false),
         (qp("K2BD", 140600, 7210, "SSB", "59 NYC"), 0, false, false), // bad state: nothing
@@ -162,7 +225,12 @@ fn the_generic_engine_counts_points_and_multipliers() {
     for (e, pts, dupe, mult) in steps {
         assert_eq!(log.is_dupe(&e), dupe, "{} live check", e.call.as_str());
         let o = log.add(e).expect("record");
-        assert_eq!((o.points, o.dupe, o.new_mult), (pts, dupe, mult), "{}", e.call.as_str());
+        assert_eq!(
+            (o.points, o.dupe, o.new_mult),
+            (pts, dupe, mult),
+            "{}",
+            e.call.as_str()
+        );
     }
     assert_eq!(log.qso_points(), 3 + 3 + 3 + 2 + 1);
     assert_eq!(log.mults(), 3);
@@ -180,8 +248,30 @@ fn the_generic_engine_counts_points_and_multipliers() {
 
 #[test]
 fn rules_refuse_a_multiplier_outside_the_exchange() {
-    assert!(Rules::new("X", &[Kind::Rst], Scope::Once, Points { cw: 1, phone: 1, data: 1 }, Some((1, Scope::Once))).is_none());
-    assert!(Rules::new("X", &[Kind::Any; 7], Scope::Once, Points { cw: 1, phone: 1, data: 1 }, None).is_none());
+    assert!(Rules::new(
+        "X",
+        &[Kind::Rst],
+        Scope::Once,
+        Points {
+            cw: 1,
+            phone: 1,
+            data: 1
+        },
+        Some((1, Scope::Once))
+    )
+    .is_none());
+    assert!(Rules::new(
+        "X",
+        &[Kind::Any; 7],
+        Scope::Once,
+        Points {
+            cw: 1,
+            phone: 1,
+            data: 1
+        },
+        None
+    )
+    .is_none());
 }
 
 #[test]
@@ -205,7 +295,14 @@ fn rates_over_the_last_10_and_60() {
         let h = t / 3600 % 24;
         let m = t / 60 % 60;
         let s = t % 60;
-        let e = Entry::new(&format!("K{}AA", n % 10), 20260627, h * 10_000 + m * 100 + s, 14_000_000 + n * 1000, "CW").exchange("1B CT", "1A CT");
+        let e = Entry::new(
+            &format!("K{}AA", n % 10),
+            20260627,
+            h * 10_000 + m * 100 + s,
+            14_000_000 + n * 1000,
+            "CW",
+        )
+        .exchange("1B CT", "1A CT");
         n += 1;
         log.add(e).expect("record");
     };
@@ -265,9 +362,15 @@ fn merged_station_logs_share_one_dupe_list() {
     assert!(times.windows(2).all(|w| w[0] <= w[1]));
     // Station 2's K1ABC came first and counts; station 1's is the dupe.
     let (first, o) = log.get(0).expect("one");
-    assert_eq!((first.call.as_str(), first.station, o.dupe), ("K1ABC", 2, false));
+    assert_eq!(
+        (first.call.as_str(), first.station, o.dupe),
+        ("K1ABC", 2, false)
+    );
     let (second, o) = log.get(1).expect("two");
-    assert_eq!((second.call.as_str(), second.station, o.dupe), ("K1ABC", 1, true));
+    assert_eq!(
+        (second.call.as_str(), second.station, o.dupe),
+        ("K1ABC", 1, true)
+    );
     // K1ABC 2, W2XYZ 1 (once), N3QQ 2, VE3AAA 2.
     assert_eq!(log.qso_points(), 7);
     assert_eq!(log.counted(), 4);
@@ -324,14 +427,30 @@ fn cabrillo_header_and_lines() {
     let n = cabrillo::write_header(&h, &mut buf).expect("fits");
     let text = std::str::from_utf8(&buf[..n]).expect("ascii");
     assert!(text.starts_with("START-OF-LOG: 3.0\r\n"));
-    for tag in ["CONTEST: ARRL-FD\r\n", "CALLSIGN: W1BAW\r\n", "LOCATION: CT\r\n", "CATEGORY-POWER: QRP\r\n", "CLAIMED-SCORE: 605\r\n", "CREATED-BY: ShackBox contest\r\n"] {
+    for tag in [
+        "CONTEST: ARRL-FD\r\n",
+        "CALLSIGN: W1BAW\r\n",
+        "LOCATION: CT\r\n",
+        "CATEGORY-POWER: QRP\r\n",
+        "CLAIMED-SCORE: 605\r\n",
+        "CREATED-BY: ShackBox contest\r\n",
+    ] {
         assert!(text.contains(tag), "{tag:?} in {text}");
     }
     // Empty fields are left out, and a value cannot add a line of its own.
     assert!(!text.contains("CLUB"));
-    assert_eq!(text.matches("CLAIMED-SCORE").count(), 1 + 1, "once as a tag, once inside the soapbox text");
-    assert!(text.lines().all(|l| !l.starts_with("CLAIMED-SCORE: 999999")));
-    assert!(text.lines().filter(|l| l.starts_with("SOAPBOX: ")).all(|l| l.len() <= 9 + 75));
+    assert_eq!(
+        text.matches("CLAIMED-SCORE").count(),
+        1 + 1,
+        "once as a tag, once inside the soapbox text"
+    );
+    assert!(text
+        .lines()
+        .all(|l| !l.starts_with("CLAIMED-SCORE: 999999")));
+    assert!(text
+        .lines()
+        .filter(|l| l.starts_with("SOAPBOX: "))
+        .all(|l| l.len() <= 9 + 75));
     // Too small a buffer: None.
     assert!(cabrillo::write_header(&h, &mut buf[..40]).is_none());
 
@@ -347,12 +466,30 @@ fn cabrillo_header_and_lines() {
         let n = cabrillo::write_qso(e, "w1baw", false, &mut buf).expect("fits");
         lines.push(String::from_utf8(buf[..n].to_vec()).expect("ascii"));
     }
-    assert_eq!(lines[0], "QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n");
-    assert_eq!(lines[3], "QSO: 14250 PH 2026-06-27 1810 W1BAW         1B CT K1ABC         3A CT\r\n");
-    assert_eq!(lines[4], "QSO: 14074 DG 2026-06-27 1815 W1BAW         1B CT W2XYZ         1D ENY\r\n");
-    assert_eq!(lines[5], "QSO: 14080 RY 2026-06-27 1820 W1BAW         1B CT W2XYZ         1D ENY\r\n");
-    assert_eq!(lines[6], "QSO:   144 FM 2026-06-27 1825 W1BAW         1B CT N3QQ          2E EPA\r\n");
-    assert_eq!(lines[2], "QSO:  7030 CW 2026-06-27 1805 W1BAW         1B CT K1ABC         3A CT\r\n");
+    assert_eq!(
+        lines[0],
+        "QSO: 14025 CW 2026-06-27 1801 W1BAW         1B CT K1ABC         3A CT\r\n"
+    );
+    assert_eq!(
+        lines[3],
+        "QSO: 14250 PH 2026-06-27 1810 W1BAW         1B CT K1ABC         3A CT\r\n"
+    );
+    assert_eq!(
+        lines[4],
+        "QSO: 14074 DG 2026-06-27 1815 W1BAW         1B CT W2XYZ         1D ENY\r\n"
+    );
+    assert_eq!(
+        lines[5],
+        "QSO: 14080 RY 2026-06-27 1820 W1BAW         1B CT W2XYZ         1D ENY\r\n"
+    );
+    assert_eq!(
+        lines[6],
+        "QSO:   144 FM 2026-06-27 1825 W1BAW         1B CT N3QQ          2E EPA\r\n"
+    );
+    assert_eq!(
+        lines[2],
+        "QSO:  7030 CW 2026-06-27 1805 W1BAW         1B CT K1ABC         3A CT\r\n"
+    );
     // Every line: QSO:, then frequency, mode, date, time, call, 2 sent, call,
     // 2 received: 11 fields.
     for l in &lines {
@@ -364,12 +501,23 @@ fn cabrillo_header_and_lines() {
     let mut e = fd("K1ABC", 180100, 14025, "CW", "3A CT");
     e.tx = 1;
     let n = cabrillo::write_qso(&e, "W1BAW", true, &mut buf).expect("fits");
-    assert!(std::str::from_utf8(&buf[..n]).expect("ascii").ends_with("3A CT 1\r\n"));
+    assert!(std::str::from_utf8(&buf[..n])
+        .expect("ascii")
+        .ends_with("3A CT 1\r\n"));
     assert!(cabrillo::write_qso(&e, "W1BAW", true, &mut buf[..30]).is_none());
     let n = cabrillo::write_end(&mut buf).expect("fits");
     assert_eq!(&buf[..n], b"END-OF-LOG:\r\n");
     // Band designators from 50 MHz, kHz below.
-    for (khz, want) in [(50_125, "50"), (144_200, "144"), (222_100, "222"), (432_100, "432"), (902_100, "902"), (1_296_100, "1.2G"), (1_840, "1840"), (28_400, "28400")] {
+    for (khz, want) in [
+        (50_125, "50"),
+        (144_200, "144"),
+        (222_100, "222"),
+        (432_100, "432"),
+        (902_100, "902"),
+        (1_296_100, "1.2G"),
+        (1_840, "1840"),
+        (28_400, "28400"),
+    ] {
         let e = fd("K1ABC", 180100, khz, "SSB", "3A CT");
         let n = cabrillo::write_qso(&e, "W1BAW", false, &mut buf).expect("fits");
         let l = std::str::from_utf8(&buf[..n]).expect("ascii");
@@ -386,7 +534,15 @@ fn a_logbook_record_becomes_a_contest_contact() {
     q.set_freq(14_025_000);
     q.mode.set_upper(b"cw");
     let e = Entry::from_qso(&q, "1B CT", "3a  ct");
-    assert_eq!((e.call.as_str(), e.band.as_str(), e.mode.as_str(), e.rcvd.as_str()), ("K1ABC", "20M", "CW", "3A CT"));
+    assert_eq!(
+        (
+            e.call.as_str(),
+            e.band.as_str(),
+            e.mode.as_str(),
+            e.rcvd.as_str()
+        ),
+        ("K1ABC", "20M", "CW", "3A CT")
+    );
     let mut log: ContestLog<4> = ContestLog::new(fieldday::rules());
     assert_eq!(log.add(e).map(|o| o.points), Ok(2));
 }

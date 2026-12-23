@@ -21,7 +21,13 @@ use core::fmt::Write;
 /// A microdegree value as a decimal number with six places.
 fn e6(w: &mut impl Write, v: i64) {
     let a = v.unsigned_abs();
-    let _ = write!(w, "{}{}.{:06}", if v < 0 { "-" } else { "" }, a / 1_000_000, a % 1_000_000);
+    let _ = write!(
+        w,
+        "{}{}.{:06}",
+        if v < 0 { "-" } else { "" },
+        a / 1_000_000,
+        a % 1_000_000
+    );
 }
 
 /// A JSON string body: quotes, backslashes and anything outside printable
@@ -102,7 +108,9 @@ pub fn stations_json(table: &Table, now: u32, own: Option<(i32, i32)>, out: &mut
     }
     let mut first = true;
     for &i in &order[..n] {
-        let Some(s) = table.nth(i as usize) else { continue };
+        let Some(s) = table.nth(i as usize) else {
+            continue;
+        };
         let mut tmp = [0u8; 320];
         let mut t = SliceWriter::new(&mut tmp);
         station(&mut t, s, now);

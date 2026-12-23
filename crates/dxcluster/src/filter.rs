@@ -7,9 +7,9 @@
 //! a continent mask is set (so an unknown station is never kept by a
 //! continent filter, and never dropped when no continent filter is on).
 
+use crate::band;
 use crate::line::Spot;
 use crate::mode::ModeClass;
-use crate::band;
 use crate::prefix::{self, Continent};
 
 /// A band/mode/continent filter.

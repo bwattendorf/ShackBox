@@ -62,16 +62,28 @@ pub struct C {
 impl C {
     const ZERO: C = C { re: 0.0, im: 0.0 };
     fn mul(self, o: C) -> C {
-        C { re: self.re * o.re - self.im * o.im, im: self.re * o.im + self.im * o.re }
+        C {
+            re: self.re * o.re - self.im * o.im,
+            im: self.re * o.im + self.im * o.re,
+        }
     }
     fn conj(self) -> C {
-        C { re: self.re, im: -self.im }
+        C {
+            re: self.re,
+            im: -self.im,
+        }
     }
     fn scale(self, k: f32) -> C {
-        C { re: self.re * k, im: self.im * k }
+        C {
+            re: self.re * k,
+            im: self.im * k,
+        }
     }
     fn add(self, o: C) -> C {
-        C { re: self.re + o.re, im: self.im + o.im }
+        C {
+            re: self.re + o.re,
+            im: self.im + o.im,
+        }
     }
     fn norm2(self) -> f32 {
         self.re * self.re + self.im * self.im
@@ -202,7 +214,11 @@ impl Receiver {
         let mut s = 0.0;
         for (i, h) in r.cap_h.iter_mut().enumerate() {
             let k = i as f32 - (CF as f32 - 1.0) / 2.0;
-            let sinc = if k == 0.0 { 2.0 * fc } else { libm::sinf(2.0 * PI * fc * k) / (PI * k) };
+            let sinc = if k == 0.0 {
+                2.0 * fc
+            } else {
+                libm::sinf(2.0 * PI * fc * k) / (PI * k)
+            };
             let w = 0.54 - 0.46 * libm::cosf(2.0 * PI * i as f32 / (CF as f32 - 1.0));
             *h = sinc * w;
             s += *h;
@@ -287,7 +303,10 @@ impl Receiver {
         for &s in x {
             let v = s as f32 * (1.0 / 32768.0);
             let a = 2.0 * PI * self.lo;
-            let bb = C { re: v * libm::cosf(a), im: -v * libm::sinf(a) };
+            let bb = C {
+                re: v * libm::cosf(a),
+                im: -v * libm::sinf(a),
+            };
             self.lo += step;
             if self.lo >= 1.0 {
                 self.lo -= 1.0;
@@ -352,7 +371,10 @@ impl Receiver {
         let mut s = C::ZERO;
         for (p, &b) in self.bins.iter().enumerate() {
             let a = -2.0 * PI * p as f32 / P as f32;
-            s = s.add(C { re: b * libm::cosf(a), im: b * libm::sinf(a) });
+            s = s.add(C {
+                re: b * libm::cosf(a),
+                im: b * libm::sinf(a),
+            });
         }
         let mut c = -s.arg() / (2.0 * PI) * P as f32;
         if c < 0.0 {
@@ -459,4 +481,3 @@ impl Receiver {
         n
     }
 }
-

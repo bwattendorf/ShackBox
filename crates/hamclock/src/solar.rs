@@ -36,7 +36,10 @@ impl Xray {
         };
         // Tenths of the class, rounded down as the class letters are.
         let t = v / unit;
-        Some(Xray { letter, tenths: u16::try_from(t).unwrap_or(u16::MAX) })
+        Some(Xray {
+            letter,
+            tenths: u16::try_from(t).unwrap_or(u16::MAX),
+        })
     }
 }
 
@@ -78,7 +81,13 @@ fn pick_newest<T: Copy>(best: &mut Option<At<T>>, v: T, t: u32) {
 
 impl Solar {
     pub const fn new() -> Self {
-        Solar { sfi_x10: None, ssn: None, a: None, kp_x100: None, xray: None }
+        Solar {
+            sfi_x10: None,
+            ssn: None,
+            a: None,
+            kp_x100: None,
+            xray: None,
+        }
     }
 
     /// Take each of `other`'s values that is newer than (or as new as) ours.
@@ -125,7 +134,12 @@ pub fn kp_json(text: &[u8]) -> Option<Solar> {
             },
             _ => return None,
         };
-        let (Some(t), Some(k)) = (tag.and_then(Val::str).and_then(time::parse_tag), kp.and_then(|k| k.scaled(2))) else { continue };
+        let (Some(t), Some(k)) = (
+            tag.and_then(Val::str).and_then(time::parse_tag),
+            kp.and_then(|k| k.scaled(2)),
+        ) else {
+            continue;
+        };
         if (0..=900).contains(&k) {
             pick_newest(&mut best, k as u16, t);
         }
@@ -133,7 +147,10 @@ pub fn kp_json(text: &[u8]) -> Option<Solar> {
     if it.failed {
         return None;
     }
-    best.map(|b| Solar { kp_x100: Some(b), ..Solar::new() })
+    best.map(|b| Solar {
+        kp_x100: Some(b),
+        ..Solar::new()
+    })
 }
 
 /// `json/f107_cm_flux.json`: the newest 10.7 cm flux (objects with
@@ -143,11 +160,18 @@ pub fn f107_json(text: &[u8]) -> Option<Solar> {
     let mut it = Elems::new(text);
     for row in it.by_ref() {
         let Val::Obj(o) = row else { return None };
-        if Members::get(o, b"frequency").and_then(|f| f.scaled(0)).is_some_and(|f| f != 2800) {
+        if Members::get(o, b"frequency")
+            .and_then(|f| f.scaled(0))
+            .is_some_and(|f| f != 2800)
+        {
             continue;
         }
-        let t = Members::get(o, b"time_tag").and_then(Val::str).and_then(time::parse_tag);
-        let f = Members::get(o, b"flux").and_then(|f| f.scaled(1)).and_then(u16_of);
+        let t = Members::get(o, b"time_tag")
+            .and_then(Val::str)
+            .and_then(time::parse_tag);
+        let f = Members::get(o, b"flux")
+            .and_then(|f| f.scaled(1))
+            .and_then(u16_of);
         if let (Some(t), Some(f)) = (t, f) {
             if f > 0 {
                 pick_newest(&mut best, f, t);
@@ -157,7 +181,10 @@ pub fn f107_json(text: &[u8]) -> Option<Solar> {
     if it.failed {
         return None;
     }
-    best.map(|b| Solar { sfi_x10: Some(b), ..Solar::new() })
+    best.map(|b| Solar {
+        sfi_x10: Some(b),
+        ..Solar::new()
+    })
 }
 
 /// `json/goes/primary/xrays-6-hour.json` (and the 1-day / 3-day files):
@@ -170,8 +197,12 @@ pub fn xray_json(text: &[u8]) -> Option<Solar> {
         if Members::get(o, b"energy") != Some(Val::Str(b"0.1-0.8nm")) {
             continue;
         }
-        let t = Members::get(o, b"time_tag").and_then(Val::str).and_then(time::parse_tag);
-        let x = Members::get(o, b"flux").and_then(|f| f.scaled(10)).and_then(Xray::from_e10);
+        let t = Members::get(o, b"time_tag")
+            .and_then(Val::str)
+            .and_then(time::parse_tag);
+        let x = Members::get(o, b"flux")
+            .and_then(|f| f.scaled(10))
+            .and_then(Xray::from_e10);
         if let (Some(t), Some(x)) = (t, x) {
             pick_newest(&mut best, x, t);
         }
@@ -179,7 +210,10 @@ pub fn xray_json(text: &[u8]) -> Option<Solar> {
     if it.failed {
         return None;
     }
-    best.map(|b| Solar { xray: Some(b), ..Solar::new() })
+    best.map(|b| Solar {
+        xray: Some(b),
+        ..Solar::new()
+    })
 }
 
 /// Splits a text line into fields at white space, and also before a `-`
@@ -227,8 +261,13 @@ fn line_date(f: &[&[u8]]) -> Option<u32> {
 /// The data lines: not `:` or `#` lines, not blank, and only whole lines
 /// (a last line with no newline may be cut short, so it is not read).
 fn data_lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
-    let whole = text.iter().rposition(|&c| c == b'\n').map_or(&text[..0], |p| &text[..p]);
-    whole.split(|&c| c == b'\n').filter(|l| !l.is_empty() && l[0] != b':' && l[0] != b'#' && l.iter().any(|c| !c.is_ascii_whitespace()))
+    let whole = text
+        .iter()
+        .rposition(|&c| c == b'\n')
+        .map_or(&text[..0], |p| &text[..p]);
+    whole.split(|&c| c == b'\n').filter(|l| {
+        !l.is_empty() && l[0] != b':' && l[0] != b'#' && l.iter().any(|c| !c.is_ascii_whitespace())
+    })
 }
 
 /// `text/daily-solar-indices.txt`: the newest day's 10.7 cm flux and
@@ -305,13 +344,34 @@ mod tests {
     fn fields_split_run_together_negatives() {
         let mut f = [&b""[..]; 40];
         let n = fields(b"  1 1 2 0 1-1-1-1   -1.00\r", &mut f);
-        assert_eq!(&f[..n], [&b"1"[..], b"1", b"2", b"0", b"1", b"-1", b"-1", b"-1", b"-1.00"]);
+        assert_eq!(
+            &f[..n],
+            [
+                &b"1"[..],
+                b"1",
+                b"2",
+                b"0",
+                b"1",
+                b"-1",
+                b"-1",
+                b"-1",
+                b"-1.00"
+            ]
+        );
     }
 
     #[test]
     fn merge_keeps_the_newer() {
-        let mut a = Solar { kp_x100: Some(At { v: 100, t: 10 }), sfi_x10: Some(At { v: 900, t: 50 }), ..Solar::new() };
-        let b = Solar { kp_x100: Some(At { v: 300, t: 20 }), sfi_x10: Some(At { v: 800, t: 40 }), ..Solar::new() };
+        let mut a = Solar {
+            kp_x100: Some(At { v: 100, t: 10 }),
+            sfi_x10: Some(At { v: 900, t: 50 }),
+            ..Solar::new()
+        };
+        let b = Solar {
+            kp_x100: Some(At { v: 300, t: 20 }),
+            sfi_x10: Some(At { v: 800, t: 40 }),
+            ..Solar::new()
+        };
         a.merge(&b);
         assert_eq!(a.kp_x100, Some(At { v: 300, t: 20 }));
         assert_eq!(a.sfi_x10, Some(At { v: 900, t: 50 }));

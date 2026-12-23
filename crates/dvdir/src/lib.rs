@@ -294,10 +294,16 @@ fn put_i32(b: &mut [u8], v: i32) {
     put_u32(b, v as u32);
 }
 fn get_u16(b: &[u8]) -> u16 {
-    b.get(..2).and_then(|s| s.try_into().ok()).map(u16::from_le_bytes).unwrap_or(0)
+    b.get(..2)
+        .and_then(|s| s.try_into().ok())
+        .map(u16::from_le_bytes)
+        .unwrap_or(0)
 }
 fn get_u32(b: &[u8]) -> u32 {
-    b.get(..4).and_then(|s| s.try_into().ok()).map(u32::from_le_bytes).unwrap_or(0)
+    b.get(..4)
+        .and_then(|s| s.try_into().ok())
+        .map(u32::from_le_bytes)
+        .unwrap_or(0)
 }
 fn get_i32(b: &[u8]) -> i32 {
     get_u32(b) as i32
@@ -312,7 +318,11 @@ const fn crc_table() -> [u32; 256] {
         let mut c = i as u32;
         let mut k = 0;
         while k < 8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
             k += 1;
         }
         t[i] = c;
@@ -353,7 +363,13 @@ impl<'a> Builder<'a> {
         if buf.len() < HEADER_LEN + TRAILER_LEN {
             return None;
         }
-        Some(Builder { buf, len: HEADER_LEN, count: 0, built_unix, full: false })
+        Some(Builder {
+            buf,
+            len: HEADER_LEN,
+            count: 0,
+            built_unix,
+            full: false,
+        })
     }
 
     /// Add one entry. Returns `false` (and keeps the file consistent) if
@@ -447,7 +463,10 @@ impl<'a> Dir<'a> {
         let count = get_u32(head.get(12..16).ok_or(Error::Short)?);
         let built_unix = get_u32(head.get(8..12).ok_or(Error::Short)?);
         let body = (count as usize).checked_mul(REC_LEN).ok_or(Error::Header)?;
-        let total = HEADER_LEN.checked_add(body).and_then(|v| v.checked_add(TRAILER_LEN)).ok_or(Error::Header)?;
+        let total = HEADER_LEN
+            .checked_add(body)
+            .and_then(|v| v.checked_add(TRAILER_LEN))
+            .ok_or(Error::Header)?;
         if bytes.len() < total {
             return Err(Error::Short);
         }
@@ -464,7 +483,11 @@ impl<'a> Dir<'a> {
                 return Err(Error::Record);
             }
         }
-        Ok(Dir { data: bytes, count, built_unix })
+        Ok(Dir {
+            data: bytes,
+            count,
+            built_unix,
+        })
     }
 
     /// Reopen a buffer that [`Dir::open`] has already accepted, without
@@ -483,7 +506,11 @@ impl<'a> Dir<'a> {
         if bytes.len() < HEADER_LEN + body + TRAILER_LEN {
             return None;
         }
-        Some(Dir { data: bytes, count, built_unix })
+        Some(Dir {
+            data: bytes,
+            count,
+            built_unix,
+        })
     }
 
     /// Number of entries.
@@ -523,7 +550,8 @@ impl<'a> Dir<'a> {
     /// Entries whose name contains `sub` (ASCII case-insensitive). An empty
     /// `sub` matches everything.
     pub fn search_name<'s>(&'s self, sub: &'s [u8]) -> impl Iterator<Item = Entry> + 's {
-        self.iter().filter(move |e| contains_ci(e.name_bytes(), sub))
+        self.iter()
+            .filter(move |e| contains_ci(e.name_bytes(), sub))
     }
 
     /// Entries whose location/country/description contains `sub`.
@@ -534,7 +562,8 @@ impl<'a> Dir<'a> {
     /// Entries with this number (reflector/master/TG number), optionally of
     /// one kind.
     pub fn by_number(&self, number: u32, kind: Option<Kind>) -> impl Iterator<Item = Entry> + '_ {
-        self.iter().filter(move |e| e.number == number && kind.is_none_or(|k| e.kind == k))
+        self.iter()
+            .filter(move |e| e.number == number && kind.is_none_or(|k| e.kind == k))
     }
 
     /// Entries matching a [`Query`].
@@ -584,7 +613,10 @@ pub fn contains_ci(hay: &[u8], needle: &[u8]) -> bool {
         return false;
     }
     let last = hay.len() - needle.len();
-    (0..=last).any(|i| hay.get(i..i + needle.len()).is_some_and(|w| w.eq_ignore_ascii_case(needle)))
+    (0..=last).any(|i| {
+        hay.get(i..i + needle.len())
+            .is_some_and(|w| w.eq_ignore_ascii_case(needle))
+    })
 }
 
 // --- Nearest D-STAR repeaters -------------------------------------------
@@ -609,7 +641,12 @@ pub struct Nearest<const N: usize> {
 
 impl<const N: usize> Nearest<N> {
     pub const fn new(lat_e7: i32, lon_e7: i32) -> Self {
-        Nearest { lat_e7, lon_e7, best: [None; N], matched: 0 }
+        Nearest {
+            lat_e7,
+            lon_e7,
+            best: [None; N],
+            matched: 0,
+        }
     }
 
     /// Consider one entry (only D-STAR repeaters with a position count).
@@ -633,7 +670,10 @@ impl<const N: usize> Nearest<N> {
             dist_m: libm::round(d_km * 1000.0).max(0.0).min(f64::from(u32::MAX)) as u32,
             bearing: (libm::round(b) as i64).rem_euclid(360) as u16,
         };
-        let pos = self.best.iter().position(|s| s.is_none_or(|x| item.dist_m < x.dist_m));
+        let pos = self
+            .best
+            .iter()
+            .position(|s| s.is_none_or(|x| item.dist_m < x.dist_m));
         let Some(pos) = pos else { return };
         let mut carry = Some(item);
         for slot in self.best.iter_mut().skip(pos) {
@@ -687,9 +727,17 @@ impl FavKey {
     /// The key for an entry: its number when it has one, else a name hash.
     pub fn of(e: &Entry) -> FavKey {
         if e.number != 0 {
-            FavKey { kind: e.kind, number: e.number, name_hash: 0 }
+            FavKey {
+                kind: e.kind,
+                number: e.number,
+                name_hash: 0,
+            }
         } else {
-            FavKey { kind: e.kind, number: 0, name_hash: fnv1a(e.name_bytes()) }
+            FavKey {
+                kind: e.kind,
+                number: 0,
+                name_hash: fnv1a(e.name_bytes()),
+            }
         }
     }
 }
@@ -819,7 +867,11 @@ impl<const N: usize> Favourites<N> {
         if bytes.len() < total {
             return Err(Error::Short);
         }
-        let want = get_u32(bytes.get(FAV_HEADER_LEN + body..total).ok_or(Error::Short)?);
+        let want = get_u32(
+            bytes
+                .get(FAV_HEADER_LEN + body..total)
+                .ok_or(Error::Short)?,
+        );
         if crc32(0, bytes.get(..FAV_HEADER_LEN + body).ok_or(Error::Short)?) != want {
             return Err(Error::Crc);
         }

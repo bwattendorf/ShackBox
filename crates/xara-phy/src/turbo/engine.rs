@@ -1,5 +1,5 @@
-use crate::prelude::*;
 use super::{CrcCheck, Decoded, Split};
+use crate::prelude::*;
 use alloc::borrow::Cow;
 
 pub(crate) const LEN: usize = 1024;
@@ -15,7 +15,14 @@ pub(crate) trait Kernel {
     fn quant<'a>(&self, v: &'a [f64]) -> Cow<'a, [Self::V]>;
     fn add(&self, a: Self::V, b: Self::V) -> Self::V;
     fn alpha(&self, x: &[Self::V], p: &[Self::V], a: Self::S, cells: &mut [Self::C]) -> Self::S;
-    fn beta(&self, x: &[Self::V], p: &[Self::V], b: Self::S, cells: &[Self::C], out: &mut [Self::V]) -> Self::S;
+    fn beta(
+        &self,
+        x: &[Self::V],
+        p: &[Self::V],
+        b: Self::S,
+        cells: &[Self::C],
+        out: &mut [Self::V],
+    ) -> Self::S;
 }
 
 /// One stretch of the trellis for [`segment`]: the window ends it reads
@@ -29,14 +36,32 @@ struct Seg<'a, K: Kernel> {
     cells: &'a mut [K::C],
 }
 
-fn segment<K: Kernel>(kern: &K, k: usize, t_len: usize, (s0, s1): (usize, usize), mut a: K::S, io: Seg<'_, K>) -> K::S {
-    let Seg { x, lp, pb_old, pb_new, out, cells } = io;
+fn segment<K: Kernel>(
+    kern: &K,
+    k: usize,
+    t_len: usize,
+    (s0, s1): (usize, usize),
+    mut a: K::S,
+    io: Seg<'_, K>,
+) -> K::S {
+    let Seg {
+        x,
+        lp,
+        pb_old,
+        pb_new,
+        out,
+        cells,
+    } = io;
     let mut s = s0;
     while s < s1 {
         let e = (s + LEN).min(s1);
         let (xw, pw, cw) = (&x[s - s0..e - s0], &lp[s - s0..e - s0], &mut cells[..e - s]);
         let next = kern.alpha(xw, pw, a, cw);
-        let b = if e == t_len { kern.term() } else { pb_old[e / LEN] };
+        let b = if e == t_len {
+            kern.term()
+        } else {
+            pb_old[e / LEN]
+        };
         let o = (s - s0).min(out.len());
         let kk = k.min(e).saturating_sub(s);
         pb_new[(s - s0) / LEN] = kern.beta(xw, pw, b, cw, &mut out[o..o + kk]);
@@ -84,8 +109,10 @@ pub(crate) fn run<K: Kernel>(
     let mut ext = [vec![zero; k], vec![zero; k]];
     let mut le21 = vec![zero; k];
     let mut bits = vec![0u8; k];
-    let mut pb: [[Vec<K::S>; 2]; 2] = core::array::from_fn(|_| core::array::from_fn(|_| vec![kern.zero(); nwin + 1]));
-    let mut ap: [[Vec<K::S>; 2]; 2] = core::array::from_fn(|_| core::array::from_fn(|_| vec![kern.zero(); nseg + 1]));
+    let mut pb: [[Vec<K::S>; 2]; 2] =
+        core::array::from_fn(|_| core::array::from_fn(|_| vec![kern.zero(); nwin + 1]));
+    let mut ap: [[Vec<K::S>; 2]; 2] =
+        core::array::from_fn(|_| core::array::from_fn(|_| vec![kern.zero(); nseg + 1]));
     let mut x = vec![zero; seg];
     let mut cells = vec![kern.cell(); LEN];
     let mut ran = 0;
@@ -131,10 +158,14 @@ pub(crate) fn run<K: Kernel>(
             *bt = b;
         }
         ran = it;
-        let done = early.is_some_and(|(min, check)| it >= min && it < iters && !changed && check.ok(&bits));
+        let done = early
+            .is_some_and(|(min, check)| it >= min && it < iters && !changed && check.ok(&bits));
         if done {
             break;
         }
     }
-    Decoded { bits, iterations: ran }
+    Decoded {
+        bits,
+        iterations: ran,
+    }
 }

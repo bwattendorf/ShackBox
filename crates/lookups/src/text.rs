@@ -12,13 +12,19 @@ pub struct Text<const N: usize> {
 
 impl<const N: usize> Default for Text<N> {
     fn default() -> Self {
-        Text { buf: [0; N], len: 0 }
+        Text {
+            buf: [0; N],
+            len: 0,
+        }
     }
 }
 
 impl<const N: usize> Text<N> {
     pub const CAPACITY: usize = N;
-    pub const EMPTY: Self = Text { buf: [0; N], len: 0 };
+    pub const EMPTY: Self = Text {
+        buf: [0; N],
+        len: 0,
+    };
 
     pub fn new() -> Self {
         Self::default()

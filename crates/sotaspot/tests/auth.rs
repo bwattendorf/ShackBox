@@ -12,7 +12,9 @@ fn fake_token(seed: u64) -> String {
         x ^= x << 13;
         x ^= x >> 7;
         x ^= x << 17;
-        s.push(char::from(b"abcdefghijklmnopqrstuvwxyz0123456789"[(x % 36) as usize]));
+        s.push(char::from(
+            b"abcdefghijklmnopqrstuvwxyz0123456789"[(x % 36) as usize],
+        ));
     }
     s
 }
@@ -24,15 +26,27 @@ fn headers_carry_token_twice() {
     let n = write_headers(t.as_bytes(), &mut b).unwrap();
     let h = std::str::from_utf8(&b[..n]).unwrap();
     assert_eq!(h, format!("Authorization: Bearer {t}\r\nid_token: {t}\r\n"));
-    assert_eq!(write_headers(t.as_bytes(), &mut b[..n - 1]), Err(AuthError::TooSmall));
+    assert_eq!(
+        write_headers(t.as_bytes(), &mut b[..n - 1]),
+        Err(AuthError::TooSmall)
+    );
 }
 
 #[test]
 fn tokens_that_could_change_the_request_are_refused() {
     let t = fake_token(2);
-    for bad in [String::new(), format!("{t}\r\nX-Evil: 1"), format!("{t} x"), format!("{t}\u{e9}"), "x".repeat(4097)] {
+    for bad in [
+        String::new(),
+        format!("{t}\r\nX-Evil: 1"),
+        format!("{t} x"),
+        format!("{t}\u{e9}"),
+        "x".repeat(4097),
+    ] {
         assert!(!token_ok(bad.as_bytes()));
-        assert_eq!(write_headers(bad.as_bytes(), &mut [0u8; 9000]), Err(AuthError::BadToken));
+        assert_eq!(
+            write_headers(bad.as_bytes(), &mut [0u8; 9000]),
+            Err(AuthError::BadToken)
+        );
     }
     assert!(token_ok("x".repeat(4096).as_bytes()));
 }
@@ -63,5 +77,8 @@ fn nothing_the_queue_or_body_writes_holds_the_token() {
     let n = q.get(h).unwrap().write_body(&mut b).unwrap();
     assert!(!std::str::from_utf8(&b[..n]).unwrap().contains(&t));
     assert!(!format!("{:?}", q.get(h)).contains("TOKEN"));
-    assert!(matches!(q.failed(h, 1, Failure::Retry), Outcome::RetryAt(_)));
+    assert!(matches!(
+        q.failed(h, 1, Failure::Retry),
+        Outcome::RetryAt(_)
+    ));
 }

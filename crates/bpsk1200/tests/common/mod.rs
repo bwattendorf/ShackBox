@@ -134,7 +134,11 @@ impl Sig {
                 let l = nrzi.push(b);
                 let l = if self.scrambled { scr.push(l) } else { l };
                 let s = if l == 1 { 1.0 } else { -1.0 };
-                if self.invert { -s } else { s }
+                if self.invert {
+                    -s
+                } else {
+                    s
+                }
             })
             .collect();
         // A few idle symbols after.

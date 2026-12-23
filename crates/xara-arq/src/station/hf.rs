@@ -1,9 +1,12 @@
 //! The HF modem (ported from XARA's `xara/src/station/hf.rs`, ARQ only).
-use crate::prelude::*;
 use super::scheduler::{Kind, TxFront};
 use super::{Arq, Common, MIN_GAP, Modem, Options, Report};
-use crate::hf::session::{Config, CtrlIn, DataIn, FrameIn, Keys, Listen, Output, Session, State, Tx};
+use crate::hf::session::{
+    Config, CtrlIn, DataIn, FrameIn, Keys, Listen, Output, Session, State, Tx,
+};
+use crate::prelude::*;
 use crate::time::Time;
+use alloc::boxed::Box;
 use xara_phy::cwid;
 use xara_phy::dsp::quantise;
 use xara_phy::fx::F64Ext;
@@ -15,7 +18,6 @@ use xara_phy::hf::rx::receiver::{Event, Receiver, Transmission};
 use xara_phy::hf::tx::{CWID_BACKOFF_DB, Modulator};
 use xara_phy::rnd::VbRnd;
 use xara_phy::stream::{Audio, Chain, Pieces, Whole};
-use alloc::boxed::Box;
 
 pub struct Station {
     c: Common<Session>,
@@ -75,9 +77,16 @@ impl Station {
         match ev {
             Event::Ctrl(c) => {
                 let d = c.det;
-                self.c
-                    .session
-                    .on_ctrl(now, CtrlIn { code: d.code, fmt: d.fmt, hits: d.hits, snr_norm: d.snr_norm, t_end });
+                self.c.session.on_ctrl(
+                    now,
+                    CtrlIn {
+                        code: d.code,
+                        fmt: d.fmt,
+                        hits: d.hits,
+                        snr_norm: d.snr_norm,
+                        t_end,
+                    },
+                );
             }
             Event::Tx(t) => {
                 let was = self.c.session.state();
@@ -87,7 +96,10 @@ impl Station {
                 }
                 self.c.session.on_data(now, data_in(&t, t_end));
                 self.drain();
-                if was == State::Receiving && decoded.last() == Some(&true) && self.c.session.state() != State::Qrt {
+                if was == State::Receiving
+                    && decoded.last() == Some(&true)
+                    && self.c.session.state() != State::Qrt
+                {
                     self.report_bitrate(t.record, false);
                 }
             }
@@ -111,18 +123,37 @@ impl Station {
                     self.c.session.set_break_draw(r);
                 }
                 let cb = self.cb.as_ref()?;
-                (Box::new(frame_pieces(&self.grids, cb, *fmt, *code, *extra)), ctrl::gain(*fmt, d))
+                (
+                    Box::new(frame_pieces(&self.grids, cb, *fmt, *code, *extra)),
+                    ctrl::gain(*fmt, d),
+                )
             }
             Tx::Data { level, frames } => {
                 self.report_bitrate(*level, true);
                 keyed.extend((1..frames.len()).map(|_| self.bitrate(*level, true)));
                 let refs: Vec<&[u8]> = frames.iter().map(Vec::as_slice).collect();
                 let rnd = &mut self.tx_rnd;
-                (Box::new(self.modm.transmission_pieces(*level, &refs, &mut |m| rnd.draw(m))), self.modm.gain(*level, d))
+                (
+                    Box::new(
+                        self.modm
+                            .transmission_pieces(*level, &refs, &mut |m| rnd.draw(m)),
+                    ),
+                    self.modm.gain(*level, d),
+                )
             }
             Tx::CwId { call, blanks } => {
-                let gap: Box<dyn Pieces> = Box::new(Whole::new(if *blanks == 0 { vec![0.0; cwid::UNIT] } else { Vec::new() }));
-                (Box::new(Chain::new(vec![gap, Box::new(cwid::pieces(call, *blanks, false))])), 10f64.fpowf((d - CWID_BACKOFF_DB) / 20.0))
+                let gap: Box<dyn Pieces> = Box::new(Whole::new(if *blanks == 0 {
+                    vec![0.0; cwid::UNIT]
+                } else {
+                    Vec::new()
+                }));
+                (
+                    Box::new(Chain::new(vec![
+                        gap,
+                        Box::new(cwid::pieces(call, *blanks, false)),
+                    ])),
+                    10f64.fpowf((d - CWID_BACKOFF_DB) / 20.0),
+                )
             }
         };
         Some((Audio::new(x, Box::new(move |v| quantise(v * g))), keyed))
@@ -130,7 +161,11 @@ impl Station {
 
     fn bitrate(&self, level: Record, tx: bool) -> Report {
         let bps = self.c.session.bandwidth().level(level).net_bps().fround() as u32;
-        Report::Bitrate { level: level.get(), bps, tx }
+        Report::Bitrate {
+            level: level.get(),
+            bps,
+            tx,
+        }
     }
 
     fn report_bitrate(&mut self, level: Record, tx: bool) {
@@ -179,9 +214,14 @@ impl Modem for Station {
             self.keys = Some(l.keys.clone());
         }
         let answering = self.c.listen_on || self.c.session.state() != State::Listen;
-        let entries: Vec<CtrlEntry> =
-            self.entries.iter().filter(|e| answering && l.codes.contains(&e.code)).cloned().collect();
-        self.rx.set_ctrl_entries((!entries.is_empty()).then_some(&entries[..]));
+        let entries: Vec<CtrlEntry> = self
+            .entries
+            .iter()
+            .filter(|e| answering && l.codes.contains(&e.code))
+            .cloned()
+            .collect();
+        self.rx
+            .set_ctrl_entries((!entries.is_empty()).then_some(&entries[..]));
         self.rx.expect(&l.levels, Some(l.nframes));
         self.rx.linked = l.linked;
         self.c.listen = Some(l);
@@ -201,7 +241,11 @@ impl Modem for Station {
             }
         }
         for t in txs {
-            let earliest = if matches!(t, Tx::CwId { .. }) { now } else { self.c.tx.next_start(now) };
+            let earliest = if matches!(t, Tx::CwId { .. }) {
+                now
+            } else {
+                self.c.tx.next_start(now)
+            };
             if let Some((samples, keyed)) = self.render(&t) {
                 self.c.tx.push(samples, 0, earliest, keyed, Kind::Session);
             }
@@ -219,7 +263,12 @@ impl Modem for Station {
         for ev in self.rx.feed(&fed) {
             self.on_event(ev);
         }
-        if self.c.session.next_deadline().is_some_and(|d| d <= self.c.now) {
+        if self
+            .c
+            .session
+            .next_deadline()
+            .is_some_and(|d| d <= self.c.now)
+        {
             self.c.session.poll(self.c.now);
         }
         self.drain();
@@ -279,9 +328,17 @@ fn data_in(t: &Transmission, t_end: Time) -> DataIn {
         .iter()
         .map(|f| FrameIn {
             ok: f.frame.ok && !f.missing,
-            bytes: if f.frame.ok { f.frame.bytes.clone() } else { Vec::new() },
+            bytes: if f.frame.ok {
+                f.frame.bytes.clone()
+            } else {
+                Vec::new()
+            },
             snr_db: f.frame.snr_avg_db.unwrap_or(f.frame.snr_db),
         })
         .collect();
-    DataIn { level: t.record, frames, t_end }
+    DataIn {
+        level: t.record,
+        frames,
+        t_end,
+    }
 }

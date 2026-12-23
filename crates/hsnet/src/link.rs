@@ -473,7 +473,10 @@ mod tests {
         l.poll(near, true);
         l.accepted(near + 10);
         // Tick wraps past zero; keepalive interval not yet elapsed.
-        assert_eq!(l.poll(near.wrapping_add(10).wrapping_add(100), true), Action::None);
+        assert_eq!(
+            l.poll(near.wrapping_add(10).wrapping_add(100), true),
+            Action::None
+        );
         // Now the keepalive interval has elapsed across the wrap.
         assert_eq!(
             l.poll(near.wrapping_add(10).wrapping_add(5000), true),

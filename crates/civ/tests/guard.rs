@@ -5,7 +5,7 @@
 //! the PC tools' copy of the list (tools/civ_guard.py) is the same list.
 
 use civ::command::{decode, Command, Mode, Refused, Vfo, VfoOp};
-use civ::frame::{Frame, Parser, Event, NG};
+use civ::frame::{Event, Frame, Parser, NG};
 use civ::guard::{check_bytes, forbidden, RULES};
 use civ::mem::MemRec;
 use civ::model::RadioModel;
@@ -20,38 +20,89 @@ struct Spy {
 }
 impl Spy {
     fn new() -> Self {
-        Spy { m: RadioModel::new(), calls: Cell::new(0) }
+        Spy {
+            m: RadioModel::new(),
+            calls: Cell::new(0),
+        }
     }
     fn hit(&self) {
         self.calls.set(self.calls.get() + 1);
     }
 }
 impl Radio for Spy {
-    fn freq(&self, v: Vfo) -> Option<u64> { self.hit(); self.m.freq(v) }
-    fn set_freq(&mut self, v: Vfo, hz: u64) -> bool { self.hit(); self.m.set_freq(v, hz) }
-    fn mode(&self, v: Vfo) -> Option<(Mode, bool, u8)> { self.hit(); self.m.mode(v) }
-    fn set_mode(&mut self, v: Vfo, m: Mode, d: Option<bool>, f: Option<u8>) -> bool { self.hit(); self.m.set_mode(v, m, d, f) }
-    fn transmitting(&self) -> Option<bool> { self.hit(); self.m.transmitting() }
-    fn rf_power(&self) -> Option<u16> { self.hit(); self.m.rf_power() }
-    fn set_rf_power(&mut self, l: u16) -> bool { self.hit(); self.m.set_rf_power(l) }
-    fn s_meter(&self) -> Option<u16> { self.hit(); self.m.s_meter() }
-    fn vfo_op(&mut self, op: VfoOp) -> bool { self.hit(); self.m.vfo_op(op) }
-    fn split(&self) -> Option<bool> { self.hit(); self.m.split() }
-    fn set_split(&mut self, on: bool) -> bool { self.hit(); self.m.set_split(on) }
-    fn mem_read(&self, g: u16, c: u16) -> MemRead { self.hit(); self.m.mem_read(g, c) }
-    fn mem_write(&mut self, r: &MemRec) -> bool { self.hit(); self.m.mem_write(r) }
-    fn mem_clear(&mut self, g: u16, c: u16) -> bool { self.hit(); self.m.mem_clear(g, c) }
+    fn freq(&self, v: Vfo) -> Option<u64> {
+        self.hit();
+        self.m.freq(v)
+    }
+    fn set_freq(&mut self, v: Vfo, hz: u64) -> bool {
+        self.hit();
+        self.m.set_freq(v, hz)
+    }
+    fn mode(&self, v: Vfo) -> Option<(Mode, bool, u8)> {
+        self.hit();
+        self.m.mode(v)
+    }
+    fn set_mode(&mut self, v: Vfo, m: Mode, d: Option<bool>, f: Option<u8>) -> bool {
+        self.hit();
+        self.m.set_mode(v, m, d, f)
+    }
+    fn transmitting(&self) -> Option<bool> {
+        self.hit();
+        self.m.transmitting()
+    }
+    fn rf_power(&self) -> Option<u16> {
+        self.hit();
+        self.m.rf_power()
+    }
+    fn set_rf_power(&mut self, l: u16) -> bool {
+        self.hit();
+        self.m.set_rf_power(l)
+    }
+    fn s_meter(&self) -> Option<u16> {
+        self.hit();
+        self.m.s_meter()
+    }
+    fn vfo_op(&mut self, op: VfoOp) -> bool {
+        self.hit();
+        self.m.vfo_op(op)
+    }
+    fn split(&self) -> Option<bool> {
+        self.hit();
+        self.m.split()
+    }
+    fn set_split(&mut self, on: bool) -> bool {
+        self.hit();
+        self.m.set_split(on)
+    }
+    fn mem_read(&self, g: u16, c: u16) -> MemRead {
+        self.hit();
+        self.m.mem_read(g, c)
+    }
+    fn mem_write(&mut self, r: &MemRec) -> bool {
+        self.hit();
+        self.m.mem_write(r)
+    }
+    fn mem_clear(&mut self, g: u16, c: u16) -> bool {
+        self.hit();
+        self.m.mem_clear(g, c)
+    }
 }
 
 /// Everything in the model that a frame could change.
 fn snapshot(m: &RadioModel) -> String {
-    format!("{:?} {} {} {} {} {:?} {:?}", m.vfo, m.active, m.split, m.transmitting, m.rf_power, m.protected, m.mem)
+    format!(
+        "{:?} {} {} {} {} {:?} {:?}",
+        m.vfo, m.active, m.split, m.transmitting, m.rf_power, m.protected, m.mem
+    )
 }
 
 struct Lcg(u64);
 impl Lcg {
     fn byte(&mut self) -> u8 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 33) as u8
     }
     /// A byte a frame may carry (not FC..FE).
@@ -93,14 +144,22 @@ fn every_service_sub_is_refused_whatever_follows() {
         }
         for p in payloads {
             let f = Frame::new(RIG, PC, 0x1A, &p).unwrap();
-            assert_eq!(decode(&f), Command::Refused(Refused::Service), "1A {p:02X?}");
+            assert_eq!(
+                decode(&f),
+                Command::Refused(Refused::Service),
+                "1A {p:02X?}"
+            );
             let reply = r.handle(&f, &mut radio).unwrap();
             assert_eq!(reply.cmd, NG, "1A {p:02X?}");
             assert_eq!(forbidden(0x1A, &p).map(|r| r.why), Some(Refused::Service));
             n += 1;
         }
     }
-    assert_eq!(radio.calls.get(), 0, "the radio was asked about a service command");
+    assert_eq!(
+        radio.calls.get(),
+        0,
+        "the radio was asked about a service command"
+    );
     assert_eq!(snapshot(&radio.m), before);
     assert_eq!(r.counts.refused, n);
     assert_eq!(r.counts.ok, 0);
@@ -117,7 +176,10 @@ fn the_service_block_is_exactly_d0_to_ef() {
     // The same sub byte under other commands is not the service block.
     for cmd in (0..=0xFBu8).filter(|&c| c != 0x1A) {
         let p = [0xD0, 0x00];
-        assert!(forbidden(cmd, &p).is_none_or(|r| r.why != Refused::Service), "{cmd:02X}");
+        assert!(
+            forbidden(cmd, &p).is_none_or(|r| r.why != Refused::Service),
+            "{cmd:02X}"
+        );
     }
 }
 
@@ -132,7 +194,12 @@ fn each_rule_is_refused_by_the_responder_without_asking_the_radio() {
         let f = Frame::new(RIG, PC, rule.cmd, &p).unwrap();
         // First match wins, so a rule may sit behind an earlier one.
         let first = forbidden(rule.cmd, &p).unwrap();
-        assert_eq!(decode(&f), Command::Refused(first.why), "{:02X} {p:02X?}", rule.cmd);
+        assert_eq!(
+            decode(&f),
+            Command::Refused(first.why),
+            "{:02X} {p:02X?}",
+            rule.cmd
+        );
         assert_eq!(ask(&mut r, &mut radio, rule.cmd, &p).cmd, NG);
     }
     assert_eq!(radio.calls.get(), 0);
@@ -143,7 +210,13 @@ fn each_rule_is_refused_by_the_responder_without_asking_the_radio() {
 fn decode_refuses_exactly_what_the_guard_forbids() {
     // Every command x every sub x a few data shapes: the radio side and
     // the tools' check never disagree.
-    let tails: [&[u8]; 5] = [&[], &[0x00], &[0x01, 0x02], &[0x00, 0x00, 0x00], &[0x09; 10]];
+    let tails: [&[u8]; 5] = [
+        &[],
+        &[0x00],
+        &[0x01, 0x02],
+        &[0x00, 0x00, 0x00],
+        &[0x09; 10],
+    ];
     for cmd in 0..=0xFBu8 {
         let mut ps: Vec<Vec<u8>> = vec![vec![]];
         for sub in 0..=0xFBu8 {
@@ -158,7 +231,10 @@ fn decode_refuses_exactly_what_the_guard_forbids() {
             let d = decode(&f);
             match forbidden(cmd, &p) {
                 Some(rule) => assert_eq!(d, Command::Refused(rule.why), "{cmd:02X} {p:02X?}"),
-                None => assert!(!matches!(d, Command::Refused(_)), "{cmd:02X} {p:02X?} {d:?}"),
+                None => assert!(
+                    !matches!(d, Command::Refused(_)),
+                    "{cmd:02X} {p:02X?} {d:?}"
+                ),
             }
         }
     }
@@ -191,9 +267,16 @@ fn no_rule_can_be_answered_ok_and_the_list_covers_the_task() {
     }
     // Ordinary reads and tuning are not on it.
     let fine: &[(u8, &[u8])] = &[
-        (0x03, &[]), (0x04, &[]), (0x05, &[0, 0, 0, 0x14, 0]), (0x1C, &[0x00]),
-        (0x15, &[0x02]), (0x19, &[0x00]), (0x1A, &[0x00, 0, 0, 0, 1]), (0x1A, &[0x06]),
-        (0x14, &[0x0A]), (0x1E, &[0x01]),
+        (0x03, &[]),
+        (0x04, &[]),
+        (0x05, &[0, 0, 0, 0x14, 0]),
+        (0x1C, &[0x00]),
+        (0x15, &[0x02]),
+        (0x19, &[0x00]),
+        (0x1A, &[0x00, 0, 0, 0, 1]),
+        (0x1A, &[0x06]),
+        (0x14, &[0x0A]),
+        (0x1E, &[0x01]),
     ];
     for (cmd, p) in fine {
         assert!(forbidden(*cmd, p).is_none(), "{cmd:02X} {p:02X?}");
@@ -219,7 +302,9 @@ fn check_bytes_on_whole_frames() {
         &[][..],
         &[0xFE, 0xFE, 0xA4, 0xE0, 0x03][..],
         &[0xFE, 0xA4, 0xE0, 0x03, 0xFD][..],
-        &[0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD, 0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0xD0, 0xFD][..],
+        &[
+            0xFE, 0xFE, 0xA4, 0xE0, 0x03, 0xFD, 0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0xD0, 0xFD,
+        ][..],
         &[0xFE, 0xFE, 0xA4, 0xE0, 0x1A, 0xFC, 0xFD][..],
     ] {
         assert_eq!(check_bytes(bad), Err(None), "{bad:02X?}");
@@ -231,7 +316,10 @@ fn check_bytes_on_whole_frames() {
     assert!(check_bytes(&two).is_err());
     // A good frame parses back to the same command.
     let mut p = Parser::new();
-    let ev: Vec<Event> = enc(0x15, &[0x02]).into_iter().filter_map(|b| p.push(b)).collect();
+    let ev: Vec<Event> = enc(0x15, &[0x02])
+        .into_iter()
+        .filter_map(|b| p.push(b))
+        .collect();
     assert!(matches!(ev.as_slice(), [Event::Frame(f)] if f.cmd == 0x15));
 }
 
@@ -243,7 +331,9 @@ fn python_tools_copy_matches() {
     let mut py = Vec::new();
     for line in src.lines() {
         let l = line.trim();
-        let Some(rest) = l.strip_prefix("Rule(") else { continue };
+        let Some(rest) = l.strip_prefix("Rule(") else {
+            continue;
+        };
         let args: Vec<&str> = rest.split(',').map(str::trim).take(5).collect();
         let num = |s: &str| -> Option<u8> { u8::from_str_radix(s.strip_prefix("0x")?, 16).ok() };
         let cmd = num(args[0]).unwrap();
@@ -255,8 +345,14 @@ fn python_tools_copy_matches() {
         let why = args[4].trim_matches('"').to_string();
         py.push((cmd, sub, min_data, why));
     }
-    let rs: Vec<_> = RULES.iter().map(|r| (r.cmd, r.sub, r.min_data, format!("{:?}", r.why))).collect();
-    assert_eq!(py, rs, "tools/civ_guard.py RULES differ from crates/civ/src/guard.rs");
+    let rs: Vec<_> = RULES
+        .iter()
+        .map(|r| (r.cmd, r.sub, r.min_data, format!("{:?}", r.why)))
+        .collect();
+    assert_eq!(
+        py, rs,
+        "tools/civ_guard.py RULES differ from crates/civ/src/guard.rs"
+    );
 }
 
 #[test]
@@ -266,7 +362,11 @@ fn random_frames_never_change_the_protected_settings_or_key() {
     let mut radio = Spy::new();
     let prot = radio.m.protected;
     for _ in 0..200_000 {
-        let cmd = if rng.byte() & 1 == 0 { 0x1A } else { rng.data() };
+        let cmd = if rng.byte() & 1 == 0 {
+            0x1A
+        } else {
+            rng.data()
+        };
         let len = usize::from(rng.byte() % 12);
         let p: Vec<u8> = (0..len).map(|_| rng.data()).collect();
         let f = Frame::new(RIG, PC, cmd, &p).unwrap();

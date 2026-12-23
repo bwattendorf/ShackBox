@@ -91,7 +91,10 @@ pub fn element<'a>(b: &'a [u8], name: &str) -> Option<&'a [u8]> {
 /// holds markup or a bad reference.
 pub fn text_into<const N: usize>(raw: &[u8], out: &mut Text<N>) -> bool {
     out.clear();
-    let raw = match raw.strip_prefix(b"<![CDATA[").and_then(|r| r.strip_suffix(b"]]>")) {
+    let raw = match raw
+        .strip_prefix(b"<![CDATA[")
+        .and_then(|r| r.strip_suffix(b"]]>"))
+    {
         Some(inner) => return plain(inner, out),
         None => raw,
     };
@@ -104,7 +107,9 @@ pub fn text_into<const N: usize>(raw: &[u8], out: &mut Text<N>) -> bool {
         let c = raw.get(i).copied().unwrap_or(0);
         if c == b'&' {
             let rest = raw.get(i + 1..).unwrap_or(&[]);
-            let Some(semi) = rest.iter().take(10).position(|&x| x == b';') else { return false };
+            let Some(semi) = rest.iter().take(10).position(|&x| x == b';') else {
+                return false;
+            };
             let ent = rest.get(..semi).unwrap_or(&[]);
             let ch = match ent {
                 b"amp" => Some('&'),
@@ -124,7 +129,10 @@ pub fn text_into<const N: usize>(raw: &[u8], out: &mut Text<N>) -> bool {
         // one UTF-8 character (a bad byte becomes U+FFFD)
         let len = utf8_len(c);
         let chunk = raw.get(i..i + len).unwrap_or(&[]);
-        match core::str::from_utf8(chunk).ok().and_then(|s| s.chars().next()) {
+        match core::str::from_utf8(chunk)
+            .ok()
+            .and_then(|s| s.chars().next())
+        {
             Some(ch) if len > 0 => {
                 if !ch.is_control() || ch == ' ' {
                     out.push(ch);
@@ -166,7 +174,10 @@ fn utf8_len(c: u8) -> usize {
 
 fn numeric(ent: &[u8]) -> Option<char> {
     let digits = ent.strip_prefix(b"#")?;
-    let (radix, ds) = match digits.strip_prefix(b"x").or_else(|| digits.strip_prefix(b"X")) {
+    let (radix, ds) = match digits
+        .strip_prefix(b"x")
+        .or_else(|| digits.strip_prefix(b"X"))
+    {
         Some(h) => (16, h),
         None => (10, digits),
     };
@@ -175,7 +186,9 @@ fn numeric(ent: &[u8]) -> Option<char> {
     }
     let mut v: u32 = 0;
     for &d in ds {
-        v = v.checked_mul(radix)?.checked_add(char::from(d).to_digit(radix)?)?;
+        v = v
+            .checked_mul(radix)?
+            .checked_add(char::from(d).to_digit(radix)?)?;
     }
     char::from_u32(v)
 }
@@ -205,8 +218,14 @@ mod tests {
         assert_eq!(element(rec, "empty"), Some(&b""[..]));
         assert_eq!(element(rec, "attr"), Some(&b"v"[..]));
         assert_eq!(element(rec, "missing"), None);
-        assert_eq!(field::<32>(rec, "fname"), Some(Text::from_str_lossy("Ann & Bo")));
-        assert_eq!(field::<32>(rec, "name"), Some(Text::from_str_lossy("Caf\u{e9} \u{e9}")));
+        assert_eq!(
+            field::<32>(rec, "fname"),
+            Some(Text::from_str_lossy("Ann & Bo"))
+        );
+        assert_eq!(
+            field::<32>(rec, "name"),
+            Some(Text::from_str_lossy("Caf\u{e9} \u{e9}"))
+        );
     }
 
     #[test]

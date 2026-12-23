@@ -147,14 +147,17 @@ fn is_report(w: &str) -> bool {
     let b = w.as_bytes();
     b.len() == 3
         && b.first().is_some_and(|c| (b'1'..=b'5').contains(c))
-        && b.iter().skip(1).all(|c| (b'1'..=b'9').contains(c) || *c == b'N')
+        && b.iter()
+            .skip(1)
+            .all(|c| (b'1'..=b'9').contains(c) || *c == b'N')
 }
 
 /// Is `w` a contest number (zone or serial: 1 to 4 digits, cut numbers T
 /// for 0 and N for 9 allowed)?
 fn is_number(w: &str) -> bool {
     (1..=4).contains(&w.len())
-        && w.bytes().all(|c| c.is_ascii_digit() || c == b'T' || c == b'N')
+        && w.bytes()
+            .all(|c| c.is_ascii_digit() || c == b'T' || c == b'N')
         && w.bytes().any(|c| c.is_ascii_digit())
 }
 
@@ -250,7 +253,12 @@ impl QsoBot {
     /// character error rate against the whole over. With `progress`, each
     /// character of the over is counted right or missed. Call it while the
     /// over is current, before [`QsoBot::hear`] moves on.
-    pub fn check_copy(&self, copied: &str, scorer: &mut Scorer, progress: Option<&mut Progress>) -> CopyCheck {
+    pub fn check_copy(
+        &self,
+        copied: &str,
+        scorer: &mut Scorer,
+        progress: Option<&mut Progress>,
+    ) -> CopyCheck {
         let mut up = Text::<256>::new();
         for b in copied.bytes().take(256) {
             up.push(b.to_ascii_uppercase());
@@ -292,7 +300,11 @@ impl QsoBot {
     }
 
     fn rst(&mut self) -> &'static str {
-        let r = self.rng.pick(&["599", "579", "589", "559", "449", "569"]).copied().unwrap_or("599");
+        let r = self
+            .rng
+            .pick(&["599", "579", "589", "559", "449", "569"])
+            .copied()
+            .unwrap_or("599");
         self.last_rst = r;
         r
     }
@@ -391,14 +403,26 @@ impl QsoBot {
                         self.facts = fact::RST | fact::EXCH;
                     }
                     _ => {
-                        let tnx = self.one(&["TNX FER CALL", "TNX FER THE CALL", "FB TNX FER CALL"]);
+                        let tnx =
+                            self.one(&["TNX FER CALL", "TNX FER THE CALL", "FB TNX FER CALL"]);
                         let hw = self.one(&["HW?", "HW CPY?", "SO HW?"]);
                         let mut w = [""; 32];
                         let mut k = 0;
                         for x in [uc, "DE", bc, gm]
                             .into_iter()
                             .chain(tnx.split(' '))
-                            .chain(["UR", "RST", r, r, "NAME", n, n, "QTH", q.as_str(), q.as_str()])
+                            .chain([
+                                "UR",
+                                "RST",
+                                r,
+                                r,
+                                "NAME",
+                                n,
+                                n,
+                                "QTH",
+                                q.as_str(),
+                                q.as_str(),
+                            ])
                             .chain(hw.split(' '))
                             .chain([uc, "DE", bc, "KN"])
                         {
@@ -431,7 +455,11 @@ impl QsoBot {
                         let gl = self.one(&["73", "GL 73", "72 73"]);
                         let mut w = [""; 6];
                         let mut k = 0;
-                        for x in ["TU", uc].into_iter().chain(gl.split(' ')).chain(["E", "E"]) {
+                        for x in ["TU", uc]
+                            .into_iter()
+                            .chain(gl.split(' '))
+                            .chain(["E", "E"])
+                        {
                             if let Some(s) = w.get_mut(k) {
                                 *s = x;
                                 k += 1;
@@ -485,10 +513,25 @@ impl QsoBot {
                         let hw = self.one(&["HW?", "HW CPY?", "BK"]);
                         let mut w = [""; 24];
                         let mut k = 0;
-                        for x in [uc, "DE", bc, "R", "TNX", un, "UR", "RST", r, r, "NAME", n, "QTH", q.as_str()]
-                            .into_iter()
-                            .chain(hw.split(' '))
-                            .chain([uc, "DE", bc, "KN"])
+                        for x in [
+                            uc,
+                            "DE",
+                            bc,
+                            "R",
+                            "TNX",
+                            un,
+                            "UR",
+                            "RST",
+                            r,
+                            r,
+                            "NAME",
+                            n,
+                            "QTH",
+                            q.as_str(),
+                        ]
+                        .into_iter()
+                        .chain(hw.split(' '))
+                        .chain([uc, "DE", bc, "KN"])
                         {
                             if let Some(s) = w.get_mut(k) {
                                 *s = x;
@@ -538,7 +581,14 @@ impl QsoBot {
     }
 
     /// What an over still lacks at this level, as the word to ask for.
-    fn missing(&self, report: bool, name: bool, qth: bool, state: bool, number: bool) -> Option<&'static str> {
+    fn missing(
+        &self,
+        report: bool,
+        name: bool,
+        qth: bool,
+        state: bool,
+        number: bool,
+    ) -> Option<&'static str> {
         if self.level == 0 {
             return None;
         }
@@ -602,7 +652,9 @@ mod tests {
         // No name: asked for it.
         let r = b.hear("R TNX UR RST 579 579 HW?", None).to_string();
         assert!(r.contains("NAME?"), "{r}");
-        let r = b.hear("UR RST 579 NAME JIM QTH OAKTON HW?", None).to_string();
+        let r = b
+            .hear("UR RST 579 NAME JIM QTH OAKTON HW?", None)
+            .to_string();
         assert!(r.contains("JIM") && r.contains("<SK>"), "{r}");
         assert_eq!(b.outcome(), Outcome::Going);
         let r = b.hear("TNX 73 <SK>", None).to_string();
@@ -622,9 +674,13 @@ mod tests {
             let r = b.hear("CQ CQ DE K1ABC K", None).to_string();
             assert!(r.contains(b.call()), "kind {kind}: {r}");
             let r = match kind {
-                0 => b.hear(&format!("{} UR 5NN RI RI BK", b.call()), None).to_string(),
+                0 => b
+                    .hear(&format!("{} UR 5NN RI RI BK", b.call()), None)
+                    .to_string(),
                 2 => b.hear(&format!("{} 5NN 5", b.call()), None).to_string(),
-                _ => b.hear("R TNX UR RST 599 NAME ANN QTH ELMTON", None).to_string(),
+                _ => b
+                    .hear("R TNX UR RST 599 NAME ANN QTH ELMTON", None)
+                    .to_string(),
             };
             assert!(!r.is_empty(), "kind {kind}");
             if kind == 1 {
@@ -692,7 +748,9 @@ mod tests {
         let mut s = Settings::new();
         s.set(f::QSO_KIND, 1).unwrap();
         let mut b = QsoBot::new(&s, 6, true);
-        let r = b.hear(&format!("{} DE N0CALL K", b.call()), None).to_string();
+        let r = b
+            .hear(&format!("{} DE N0CALL K", b.call()), None)
+            .to_string();
         assert!(r.starts_with("N0CALL DE"), "{r}");
         assert!(is_report("5NN") && is_report("579") && !is_report("609") && !is_report("TNX"));
         assert!(is_number("14") && is_number("0T1") && !is_number("NN"));
@@ -718,14 +776,20 @@ mod tests {
         let over = b.reply().to_string();
         assert_eq!(b.facts(), fact::CALL | fact::RST | fact::NAME | fact::QTH);
         for bit in [fact::CALL, fact::RST, fact::NAME, fact::QTH] {
-            assert!(over.split(' ').any(|w| w == b.fact_text(bit)), "{bit} in {over}");
+            assert!(
+                over.split(' ').any(|w| w == b.fact_text(bit)),
+                "{bit} in {over}"
+            );
         }
         // A perfect copy: every fact, no errors.
         let mut p = Progress::new();
         let c = b.check_copy(&over.to_lowercase(), &mut sc, Some(&mut p));
         assert_eq!(c.right, c.sent);
         assert_eq!((c.score.errors, c.score.cer_permille), (0, 0));
-        assert!(p.stats(crate::chars::index_of("K").unwrap()).0 > 0, "stats counted");
+        assert!(
+            p.stats(crate::chars::index_of("K").unwrap()).0 > 0,
+            "stats counted"
+        );
         // Only the facts, as a log entry: all right, but a high error rate.
         let log = format!(
             "{} {} {} {}",
@@ -740,7 +804,10 @@ mod tests {
         // The name copied wrong: that fact alone is missed, and the error
         // rate is higher than the perfect copy's.
         let name = b.fact_text(fact::NAME).to_string();
-        let wrong: Vec<&str> = over.split(' ').map(|w| if w == name { "ZZZ" } else { w }).collect();
+        let wrong: Vec<&str> = over
+            .split(' ')
+            .map(|w| if w == name { "ZZZ" } else { w })
+            .collect();
         let wrong = wrong.join(" ");
         let c3 = b.check_copy(&wrong, &mut sc, None);
         assert_eq!(c3.right, c3.sent & !fact::NAME);
@@ -764,7 +831,11 @@ mod tests {
         // "599" for 5NN, the serial with cut zeros or without them.
         let cut: String = nr.chars().map(|c| if c == '0' { 'T' } else { c }).collect();
         let plain = nr.trim_start_matches('0');
-        for copy in [format!("599 {cut}"), format!("5nn {plain}"), format!("5NN {nr}")] {
+        for copy in [
+            format!("599 {cut}"),
+            format!("5nn {plain}"),
+            format!("5NN {nr}"),
+        ] {
             let c = b.check_copy(&copy, &mut sc, None);
             assert_eq!(c.right, fact::RST | fact::EXCH, "{copy}");
         }
@@ -778,11 +849,19 @@ mod tests {
     fn wording_varies_but_a_seed_repeats() {
         assert_eq!(replies(1, 0..20), replies(1, 0..20));
         let r = replies(1, 0..40);
-        let greet: std::collections::HashSet<&str> = r.iter().map(|x| x.split(' ').nth(3).unwrap()).collect();
+        let greet: std::collections::HashSet<&str> =
+            r.iter().map(|x| x.split(' ').nth(3).unwrap()).collect();
         assert!(greet.len() >= 2, "{greet:?}");
         let distinct: std::collections::HashSet<String> = r
             .iter()
-            .map(|x| x.split(' ').filter(|w| ["TNX", "FER", "THE", "CALL", "FB", "HW?", "HW", "CPY?", "SO"].contains(w)).collect::<Vec<_>>().join(" "))
+            .map(|x| {
+                x.split(' ')
+                    .filter(|w| {
+                        ["TNX", "FER", "THE", "CALL", "FB", "HW?", "HW", "CPY?", "SO"].contains(w)
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            })
             .collect();
         assert!(distinct.len() >= 3, "{distinct:?}");
         for x in &r {
@@ -794,7 +873,10 @@ mod tests {
             let mut b = QsoBot::new(&settings(0, 0), seed, true);
             b.hear("K1ABC", None);
             let r = b.hear("TU 5NN MA", None).to_string();
-            assert!(r.starts_with("TU K1ABC") && r.contains("73") && r.ends_with("E E"), "{r}");
+            assert!(
+                r.starts_with("TU K1ABC") && r.contains("73") && r.ends_with("E E"),
+                "{r}"
+            );
             ends.insert(r);
         }
         assert!(ends.len() >= 2);

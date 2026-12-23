@@ -282,13 +282,29 @@ pub fn build(form: &Ics213, opts: BuildOpts, out: &mut [u8]) -> Result<usize, Bu
     let mut t = [0u8; 4];
     field(&mut o, Label::Time, hhmm_text(form.time, &mut t));
     body(&mut o, Label::Message, &form.message, END_MESSAGE);
-    field(&mut o, Label::ApprovedName, form.approved_by.name.as_bytes());
-    field(&mut o, Label::ApprovedPosition, form.approved_by.position.as_bytes());
-    field(&mut o, Label::ApprovedSignature, form.approved_sig.as_bytes());
+    field(
+        &mut o,
+        Label::ApprovedName,
+        form.approved_by.name.as_bytes(),
+    );
+    field(
+        &mut o,
+        Label::ApprovedPosition,
+        form.approved_by.position.as_bytes(),
+    );
+    field(
+        &mut o,
+        Label::ApprovedSignature,
+        form.approved_sig.as_bytes(),
+    );
     if !form.reply.is_blank() {
         body(&mut o, Label::Reply, &form.reply, END_REPLY);
         field(&mut o, Label::RepliedName, form.replied_by.name.as_bytes());
-        field(&mut o, Label::RepliedPosition, form.replied_by.position.as_bytes());
+        field(
+            &mut o,
+            Label::RepliedPosition,
+            form.replied_by.position.as_bytes(),
+        );
         field(&mut o, Label::RepliedSignature, form.replied_sig.as_bytes());
         let mut d = [0u8; 10];
         field(&mut o, Label::ReplyDate, date_text(form.reply_date, &mut d));
@@ -321,10 +337,7 @@ fn digits(s: &[u8]) -> Option<u32> {
     if s.is_empty() || s.len() > 9 || !s.iter().all(u8::is_ascii_digit) {
         return None;
     }
-    Some(
-        s.iter()
-            .fold(0u32, |n, &b| n * 10 + u32::from(b - b'0')),
-    )
+    Some(s.iter().fold(0u32, |n, &b| n * 10 + u32::from(b - b'0')))
 }
 
 /// A date as `YYYY-MM-DD`, `YYYYMMDD` or the paper form's month/day/year
@@ -408,7 +421,8 @@ pub fn parse(src: &[u8], form: &mut Ics213) -> Result<(), ParseError> {
             *s = true;
         }
         let set = |t: &mut Text<NAME_MAX>| {
-            t.try_set(value).map_err(|e| bad(n, ParseErrorKind::Value(e)))
+            t.try_set(value)
+                .map_err(|e| bad(n, ParseErrorKind::Value(e)))
         };
         match label {
             Label::Incident => set(&mut f.incident)?,
@@ -500,7 +514,8 @@ pub fn wrap_body(src: &[u8], width: u8, body: &mut Body<MESSAGE_MAX>) -> Result<
         return Err(TextError::TooLong);
     }
     let mut buf = [0u8; MESSAGE_MAX];
-    let n = crate::wrap::wrap(src, usize::from(width), 0, b"\n", &mut buf).ok_or(TextError::TooLong)?;
+    let n =
+        crate::wrap::wrap(src, usize::from(width), 0, b"\n", &mut buf).ok_or(TextError::TooLong)?;
     let text = buf.get(..n).unwrap_or(&[]);
     // wrap() ends every line with LF; the body keeps no final one.
     body.try_set(text.strip_suffix(b"\n").unwrap_or(text))
@@ -542,7 +557,10 @@ mod tests {
         set(&mut f.approved_by.name, "John Sample");
         set(&mut f.approved_by.position, "Shelter Manager");
         set(&mut f.approved_sig, "/s/ J. Sample");
-        setb(&mut f.reply, "Cots and water on the way, ETA 1900.\nGenerator tomorrow.");
+        setb(
+            &mut f.reply,
+            "Cots and water on the way, ETA 1900.\nGenerator tomorrow.",
+        );
         set(&mut f.replied_by.name, "Jane Example");
         set(&mut f.replied_by.position, "EOC Logistics Chief");
         set(&mut f.replied_sig, "/s/ Jane Example");
@@ -574,7 +592,9 @@ mod tests {
                     // Every label line within 80, body lines within the width.
                     for line in s.split(|&c| c == b'\n') {
                         assert!(line.len() <= 81, "{line:?}");
-                        assert!(line.iter().all(|c| (0x20..=0x7E).contains(c) || *c == b'\r'));
+                        assert!(line
+                            .iter()
+                            .all(|c| (0x20..=0x7E).contains(c) || *c == b'\r'));
                     }
                 }
             }
@@ -583,8 +603,14 @@ mod tests {
 
     #[test]
     fn layout_is_as_documented() {
-        let s = String::from_utf8(b(&full(), BuildOpts { body_width: 80, crlf: false }))
-            .unwrap_or_default();
+        let s = String::from_utf8(b(
+            &full(),
+            BuildOpts {
+                body_width: 80,
+                crlf: false,
+            },
+        ))
+        .unwrap_or_default();
         let want = "ICS-213 GENERAL MESSAGE\n\
 INCIDENT: Test County Flood Exercise\n\
 TO NAME: Jane Example\n\
@@ -639,7 +665,13 @@ END ICS-213\n";
         let body = vec![line.as_str(); MESSAGE_MAX / 48].join("\n");
         setb(&mut f.message, &body);
         setb(&mut f.reply, &body);
-        let s = b(&f, BuildOpts { body_width: 48, crlf: true });
+        let s = b(
+            &f,
+            BuildOpts {
+                body_width: 48,
+                crlf: true,
+            },
+        );
         for l in s.split(|&c| c == b'\n') {
             assert!(l.len() <= 81);
         }
@@ -681,14 +713,32 @@ END ICS-213\n";
 
     #[test]
     fn parse_errors_name_the_line() {
-        let good = b(&form(), BuildOpts { body_width: 80, crlf: false });
+        let good = b(
+            &form(),
+            BuildOpts {
+                body_width: 80,
+                crlf: false,
+            },
+        );
         let good = String::from_utf8(good).unwrap_or_default();
         let e = |s: &str| p(s.as_bytes()).err();
         assert_eq!(e("hello\n"), Some(bad(0, ParseErrorKind::NoStart)));
         let cut = good.replace("END ICS-213\n", "");
-        assert!(matches!(e(&cut), Some(ParseError { kind: ParseErrorKind::NoEnd, .. })));
+        assert!(matches!(
+            e(&cut),
+            Some(ParseError {
+                kind: ParseErrorKind::NoEnd,
+                ..
+            })
+        ));
         let no_end_msg = good.replace("END MESSAGE\n", "");
-        assert!(matches!(e(&no_end_msg), Some(ParseError { kind: ParseErrorKind::NoEnd, .. })));
+        assert!(matches!(
+            e(&no_end_msg),
+            Some(ParseError {
+                kind: ParseErrorKind::NoEnd,
+                ..
+            })
+        ));
         let unknown = good.replace("SUBJECT:", "TOPIC:");
         assert_eq!(e(&unknown), Some(bad(7, ParseErrorKind::UnknownLabel)));
         let twice = good.replace("TIME: 1553\n", "TIME: 1553\nTIME: 1554\n");
@@ -706,7 +756,10 @@ END ICS-213\n";
         assert!(matches!(
             e(&nosubj),
             Some(ParseError {
-                kind: ParseErrorKind::Form(FormError { block: Block::Subject, problem: Problem::Missing }),
+                kind: ParseErrorKind::Form(FormError {
+                    block: Block::Subject,
+                    problem: Problem::Missing
+                }),
                 ..
             })
         ));
@@ -738,7 +791,14 @@ END ICS-213\n";
         let f = form();
         for w in [39u8, 121] {
             assert_eq!(
-                build(&f, BuildOpts { body_width: w, crlf: true }, &mut buf),
+                build(
+                    &f,
+                    BuildOpts {
+                        body_width: w,
+                        crlf: true
+                    },
+                    &mut buf
+                ),
                 Err(BuildError::Width)
             );
         }
@@ -747,10 +807,16 @@ END ICS-213\n";
             Err(e) => panic!("{e:?}"),
         };
         let mut small = vec![0u8; n - 1];
-        assert_eq!(build(&f, BuildOpts::default(), &mut small), Err(BuildError::NoRoom));
+        assert_eq!(
+            build(&f, BuildOpts::default(), &mut small),
+            Err(BuildError::NoRoom)
+        );
         let mut g = form();
         g.subject = Text::new();
-        assert!(matches!(build(&g, BuildOpts::default(), &mut buf), Err(BuildError::Form(_))));
+        assert!(matches!(
+            build(&g, BuildOpts::default(), &mut buf),
+            Err(BuildError::Form(_))
+        ));
     }
 
     #[test]
@@ -759,7 +825,13 @@ END ICS-213\n";
         let long = "Water is needed at the north shelter before dark. ".repeat(12);
         let src = format!("{long}\n\nThanks.");
         assert!(wrap_body(src.as_bytes(), 60, &mut f.message).is_ok());
-        let s = b(&f, BuildOpts { body_width: 60, crlf: true });
+        let s = b(
+            &f,
+            BuildOpts {
+                body_width: 60,
+                crlf: true,
+            },
+        );
         assert_eq!(p(&s), Ok(f));
         let a: Vec<&str> = f.message.as_str().split_whitespace().collect();
         let b2: Vec<&str> = src.split_whitespace().collect();

@@ -1,7 +1,7 @@
-use crate::fx::F64Ext;
 use super::Split;
 use super::engine::Kernel;
 use super::simd::Lanes;
+use crate::fx::F64Ext;
 use alloc::borrow::Cow;
 use core::marker::PhantomData;
 
@@ -18,9 +18,19 @@ pub(crate) struct Fixed<B> {
 impl<B> Fixed<B> {
     pub fn new(sp: &Split, scale: f64) -> Self {
         let n = sp.ls.len() + sp.lp1.len() + sp.lp2.len();
-        let sum: f64 = sp.ls.iter().chain(&sp.lp1).chain(&sp.lp2).map(|v| v.abs()).sum();
+        let sum: f64 = sp
+            .ls
+            .iter()
+            .chain(&sp.lp1)
+            .chain(&sp.lp2)
+            .map(|v| v.abs())
+            .sum();
         let mean = sum / n.max(1) as f64 + 1e-12;
-        Self { sc: TARGET / mean, es: (scale * 64.0).fround() as i32, _b: PhantomData }
+        Self {
+            sc: TARGET / mean,
+            es: (scale * 64.0).fround() as i32,
+            _b: PhantomData,
+        }
     }
 
     #[inline(always)]
@@ -47,7 +57,9 @@ impl<B: Lanes + Sync> Kernel for Fixed<B> {
     }
 
     fn quant<'a>(&self, v: &'a [f64]) -> Cow<'a, [i16]> {
-        v.iter().map(|&x| (x * self.sc).fround().clamp(-127.0, 127.0) as i16).collect()
+        v.iter()
+            .map(|&x| (x * self.sc).fround().clamp(-127.0, 127.0) as i16)
+            .collect()
     }
 
     fn add(&self, a: i16, b: i16) -> i16 {
@@ -64,7 +76,14 @@ impl<B: Lanes + Sync> Kernel for Fixed<B> {
         a.store()
     }
 
-    fn beta(&self, x: &[i16], _p: &[i16], b: [i16; 8], cells: &[(B, B)], out: &mut [i16]) -> [i16; 8] {
+    fn beta(
+        &self,
+        x: &[i16],
+        _p: &[i16],
+        b: [i16; 8],
+        cells: &[(B, B)],
+        out: &mut [i16],
+    ) -> [i16; 8] {
         let mut b = B::load(b);
         for t in (out.len()..cells.len()).rev() {
             let g = cells[t].1;
@@ -82,10 +101,10 @@ impl<B: Lanes + Sync> Kernel for Fixed<B> {
 
 #[cfg(test)]
 mod tests {
-    use crate::prelude::*;
     use super::super::simd::{Native, SIGN_A, SIGN_B, Scalar, U1};
     use super::super::{CrcCheck, NEXT, PAR, Split, engine};
     use super::*;
+    use crate::prelude::*;
 
     #[test]
     fn lane_tables_match_trellis() {
@@ -127,12 +146,36 @@ mod tests {
             for i in (1..k).rev() {
                 perm.swap(i, (r.next() % (i as u64 + 1)) as usize);
             }
-            let mut v = || (0..k + 3).map(|_| amp + 2.0 * r.gauss()).collect::<Vec<f64>>();
-            let sp = Split { ls: v(), lp1: v(), ls2: v(), lp2: v() };
+            let mut v = || {
+                (0..k + 3)
+                    .map(|_| amp + 2.0 * r.gauss())
+                    .collect::<Vec<f64>>()
+            };
+            let sp = Split {
+                ls: v(),
+                lp1: v(),
+                ls2: v(),
+                lp2: v(),
+            };
             let white = vec![0u8; k];
-            let check = CrcCheck { white: &white, nbytes: k / 8 };
-            let a = engine::run(&Fixed::<Native>::new(&sp, 0.7), &sp, &perm, 6, Some((2, &check)));
-            let b = engine::run(&Fixed::<Scalar>::new(&sp, 0.7), &sp, &perm, 6, Some((2, &check)));
+            let check = CrcCheck {
+                white: &white,
+                nbytes: k / 8,
+            };
+            let a = engine::run(
+                &Fixed::<Native>::new(&sp, 0.7),
+                &sp,
+                &perm,
+                6,
+                Some((2, &check)),
+            );
+            let b = engine::run(
+                &Fixed::<Scalar>::new(&sp, 0.7),
+                &sp,
+                &perm,
+                6,
+                Some((2, &check)),
+            );
             assert_eq!(a.bits, b.bits, "k {k}");
             assert_eq!(a.iterations, b.iterations, "k {k}");
         }

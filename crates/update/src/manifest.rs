@@ -71,7 +71,12 @@ pub struct Entry {
 }
 
 impl Entry {
-    const EMPTY: Entry = Entry { path: [0; PATH_MAX], plen: 0, size: 0, sha256: [0; 32] };
+    const EMPTY: Entry = Entry {
+        path: [0; PATH_MAX],
+        plen: 0,
+        size: 0,
+        sha256: [0; 32],
+    };
 
     /// The card path, `/` between folders, from the card's root
     /// (e.g. `IC-705/APP.BIN`).
@@ -98,7 +103,8 @@ impl Entry {
         let Some(dot) = p.iter().rposition(|&b| b == b'.') else {
             return (o, 0);
         };
-        let (Some(head), Some(e1), Some(e2)) = (p.get(..=dot), p.get(dot + 1), p.get(dot + 2)) else {
+        let (Some(head), Some(e1), Some(e2)) = (p.get(..=dot), p.get(dot + 1), p.get(dot + 2))
+        else {
             return (o, 0);
         };
         let n = head.len() + 3;
@@ -155,7 +161,10 @@ pub fn read(bytes: &[u8], keys: &[[u8; 32]]) -> Result<Manifest, MfError> {
     if bytes.is_empty() || bytes.len() > MAX_LEN {
         return Err(MfError::Size);
     }
-    let body_len = bytes.len().checked_sub(SIG_LINE).ok_or(MfError::NoSignature)?;
+    let body_len = bytes
+        .len()
+        .checked_sub(SIG_LINE)
+        .ok_or(MfError::NoSignature)?;
     let (body, sig_line) = bytes.split_at(body_len);
     if !body.ends_with(b"\nend\n") || !sig_line.starts_with(b"sig ") || !sig_line.ends_with(b"\n") {
         return Err(MfError::NoSignature);
@@ -164,7 +173,11 @@ pub fn read(bytes: &[u8], keys: &[[u8; 32]]) -> Result<Manifest, MfError> {
     if !hex(sig_line.get(4..132).unwrap_or(&[]), &mut sig) {
         return Err(MfError::NoSignature);
     }
-    if !keys.iter().take(MAX_KEYS).any(|k| ed25519::verify(k, body, &sig)) {
+    if !keys
+        .iter()
+        .take(MAX_KEYS)
+        .any(|k| ed25519::verify(k, body, &sig))
+    {
         return Err(MfError::Signature);
     }
     parse(body)
@@ -181,8 +194,12 @@ fn hex(s: &[u8], out: &mut [u8]) -> bool {
         _ => None,
     };
     for (o, pair) in out.iter_mut().zip(s.chunks_exact(2)) {
-        let (Some(&h), Some(&l)) = (pair.first(), pair.get(1)) else { return false };
-        let (Some(h), Some(l)) = (nib(h), nib(l)) else { return false };
+        let (Some(&h), Some(&l)) = (pair.first(), pair.get(1)) else {
+            return false;
+        };
+        let (Some(h), Some(l)) = (nib(h), nib(l)) else {
+            return false;
+        };
         *o = (h << 4) | l;
     }
     true
@@ -214,7 +231,10 @@ fn field<'a>(line: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
 }
 
 fn name_ok(s: &[u8], max: usize) -> bool {
-    !s.is_empty() && s.len() <= max && s.iter().all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_' || c == b'-')
+    !s.is_empty()
+        && s.len() <= max
+        && s.iter()
+            .all(|&c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_' || c == b'-')
 }
 
 /// Card path check: 2 or 3 parts, `/` between, folders 8 characters at
@@ -237,7 +257,9 @@ fn path_ok(p: &[u8]) -> bool {
     if n < 2 {
         return false;
     }
-    let dirs = p.get(..p.len().saturating_sub(last.len() + 1)).unwrap_or(&[]);
+    let dirs = p
+        .get(..p.len().saturating_sub(last.len() + 1))
+        .unwrap_or(&[]);
     if !dirs.split(|&c| c == b'/').all(|d| name_ok(d, 8)) {
         return false;
     }
@@ -252,8 +274,20 @@ fn path_ok(p: &[u8]) -> bool {
 /// settings, EEPROM backups, Wi-Fi and network passwords, logs, the DMR
 /// ID list.
 const NEVER_BASE: [&[u8]; 14] = [
-    b"SETTINGS", b"SETBAK", b"WIFI", b"EEPROM", b"EECHECK", b"EEPR705", b"EEPR706", b"IDS", b"LOG", b"LOG1", b"LOG2",
-    b"LOG3", b"HOTSPOT", b"WINLINK",
+    b"SETTINGS",
+    b"SETBAK",
+    b"WIFI",
+    b"EEPROM",
+    b"EECHECK",
+    b"EEPR705",
+    b"EEPR706",
+    b"IDS",
+    b"LOG",
+    b"LOG1",
+    b"LOG2",
+    b"LOG3",
+    b"HOTSPOT",
+    b"WINLINK",
 ];
 
 /// The files an update may replace. `*` is any 8.3 name with that
@@ -284,21 +318,32 @@ pub fn allowed(p: &[u8]) -> bool {
     if ext.eq_ignore_ascii_case(b"DAT") || NEVER_BASE.contains(&base) {
         return false;
     }
-    ALLOWED.iter().any(|a| match a.iter().position(|&c| c == b'*') {
-        None => *a == p,
-        Some(star) => {
-            let (pre, post) = (a.get(..star).unwrap_or(&[]), a.get(star + 1..).unwrap_or(&[]));
-            // Same folder only: no further '/' in what '*' stands for.
-            p.len() > pre.len() + post.len()
-                && p.starts_with(pre)
-                && p.ends_with(post)
-                && !p.get(pre.len()..p.len() - post.len()).unwrap_or(b"/").contains(&b'/')
-        }
-    })
+    ALLOWED
+        .iter()
+        .any(|a| match a.iter().position(|&c| c == b'*') {
+            None => *a == p,
+            Some(star) => {
+                let (pre, post) = (
+                    a.get(..star).unwrap_or(&[]),
+                    a.get(star + 1..).unwrap_or(&[]),
+                );
+                // Same folder only: no further '/' in what '*' stands for.
+                p.len() > pre.len() + post.len()
+                    && p.starts_with(pre)
+                    && p.ends_with(post)
+                    && !p
+                        .get(pre.len()..p.len() - post.len())
+                        .unwrap_or(b"/")
+                        .contains(&b'/')
+            }
+        })
 }
 
 fn parse(body: &[u8]) -> Result<Manifest, MfError> {
-    if !body.iter().all(|&c| c == b'\n' || (0x20..0x7f).contains(&c)) {
+    if !body
+        .iter()
+        .all(|&c| c == b'\n' || (0x20..0x7f).contains(&c))
+    {
         return Err(MfError::Format(0));
     }
     let mut m = Manifest {
@@ -323,7 +368,11 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
         match i {
             0 => {
                 if line != MAGIC {
-                    return Err(if line.starts_with(b"SBXUPD ") { MfError::UnknownFormat } else { bad });
+                    return Err(if line.starts_with(b"SBXUPD ") {
+                        MfError::UnknownFormat
+                    } else {
+                        bad
+                    });
                 }
             }
             1 => m.seq = field(line, b"seq").and_then(num).ok_or(bad)?,
@@ -354,7 +403,9 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
             _ => {
                 let rest = line.strip_prefix(b"file ").ok_or(bad)?;
                 let mut it = rest.split(|&c| c == b' ');
-                let (Some(p), Some(sz), Some(h), None) = (it.next(), it.next(), it.next(), it.next()) else {
+                let (Some(p), Some(sz), Some(h), None) =
+                    (it.next(), it.next(), it.next(), it.next())
+                else {
                     return Err(bad);
                 };
                 if !path_ok(p) {
@@ -388,7 +439,10 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
                 if clash {
                     return Err(MfError::Duplicate(no));
                 }
-                let slot = m.files.get_mut(usize::from(m.nfiles)).ok_or(MfError::FileCount)?;
+                let slot = m
+                    .files
+                    .get_mut(usize::from(m.nfiles))
+                    .ok_or(MfError::FileCount)?;
                 *slot = e;
                 m.nfiles += 1;
             }

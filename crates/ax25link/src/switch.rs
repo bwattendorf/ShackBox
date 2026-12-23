@@ -33,7 +33,11 @@ impl<const N: usize> Default for Switch<N> {
 impl<const N: usize> Switch<N> {
     /// `N` links with no callsign yet (call [`Switch::set_call`]), not listening.
     pub const fn new() -> Self {
-        Switch { links: [IDLE_LINK; N], next_tx: 0, next_ev: 0 }
+        Switch {
+            links: [IDLE_LINK; N],
+            next_tx: 0,
+            next_ev: 0,
+        }
     }
 
     /// Make the same switch as [`Switch::new`] at `p` without building it
@@ -94,7 +98,10 @@ impl<const N: usize> Switch<N> {
 
     /// Links in use (not disconnected).
     pub fn in_use(&self) -> usize {
-        self.links.iter().filter(|l| l.state() != State::Disconnected).count()
+        self.links
+            .iter()
+            .filter(|l| l.state() != State::Disconnected)
+            .count()
     }
 
     /// Start a connection on a free link; its number. `None` when all are in
@@ -103,10 +110,17 @@ impl<const N: usize> Switch<N> {
         if digis.len() > MAX_DIGIS {
             return None;
         }
-        if self.links.iter().any(|l| l.state() != State::Disconnected && same(l.peer(), &peer)) {
+        if self
+            .links
+            .iter()
+            .any(|l| l.state() != State::Disconnected && same(l.peer(), &peer))
+        {
             return None;
         }
-        let i = self.links.iter().position(|l| l.state() == State::Disconnected)?;
+        let i = self
+            .links
+            .iter()
+            .position(|l| l.state() == State::Disconnected)?;
         if self.links[i].connect(peer, digis) {
             Some(i)
         } else {
@@ -116,12 +130,18 @@ impl<const N: usize> Switch<N> {
 
     /// A received frame (FCS removed).
     pub fn rx_frame(&mut self, bytes: &[u8]) {
-        let Some(f) = Frame::decode(bytes) else { return };
+        let Some(f) = Frame::decode(bytes) else {
+            return;
+        };
         let i = self
             .links
             .iter()
             .position(|l| l.state() != State::Disconnected && same(l.peer(), &f.src))
-            .or_else(|| self.links.iter().position(|l| l.state() == State::Disconnected))
+            .or_else(|| {
+                self.links
+                    .iter()
+                    .position(|l| l.state() == State::Disconnected)
+            })
             .unwrap_or(0);
         if let Some(l) = self.links.get_mut(i) {
             l.rx_frame(bytes);

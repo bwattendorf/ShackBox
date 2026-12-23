@@ -3,7 +3,12 @@ const DIGITS: &[u8; 16] = b"0123456789abcdef";
 pub fn encode(data: impl AsRef<[u8]>) -> String {
     data.as_ref()
         .iter()
-        .flat_map(|&b| [DIGITS[usize::from(b >> 4)] as char, DIGITS[usize::from(b & 15)] as char])
+        .flat_map(|&b| {
+            [
+                DIGITS[usize::from(b >> 4)] as char,
+                DIGITS[usize::from(b & 15)] as char,
+            ]
+        })
         .collect()
 }
 
@@ -18,5 +23,8 @@ pub fn decode(text: impl AsRef<[u8]>) -> Result<Vec<u8>, String> {
         c @ b'A'..=b'F' => Ok(c - b'A' + 10),
         c => Err(format!("bad hex digit {:?} at {i}", c as char)),
     };
-    (0..t.len()).step_by(2).map(|i| Ok(nibble(i)? << 4 | nibble(i + 1)?)).collect()
+    (0..t.len())
+        .step_by(2)
+        .map(|i| Ok(nibble(i)? << 4 | nibble(i + 1)?))
+        .collect()
 }

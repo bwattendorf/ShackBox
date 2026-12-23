@@ -103,7 +103,11 @@ pub extern "C" fn sbx_wefax_work_done() {
 
 /// Set the receive callbacks (any may be NULL). Does not reset a chart.
 #[no_mangle]
-pub extern "C" fn sbx_wefax_rx_set(start: Option<StartCb>, line: Option<LineCb>, end: Option<EndCb>) {
+pub extern "C" fn sbx_wefax_rx_set(
+    start: Option<StartCb>,
+    line: Option<LineCb>,
+    end: Option<EndCb>,
+) {
     if let Some(s) = st() {
         s.on_start = start;
         s.on_line = line;
@@ -242,7 +246,13 @@ fn tx_cfg(ioc: c_int, lpm: c_int, lines: u32, rate: u32) -> Option<TxConfig> {
 /// audio at `rate` (8000..48000). `picture(y, grey)` fills line y with
 /// `sbx_wefax_width(ioc)` grey bytes (0 black) when asked. 1 if started.
 #[no_mangle]
-pub extern "C" fn sbx_wefax_tx_start(ioc: c_int, lpm: c_int, lines: u32, rate: u32, picture: Option<PicCb>) -> c_int {
+pub extern "C" fn sbx_wefax_tx_start(
+    ioc: c_int,
+    lpm: c_int,
+    lines: u32,
+    rate: u32,
+    picture: Option<PicCb>,
+) -> c_int {
     let (Some(cfg), Some(p)) = (tx_cfg(ioc, lpm, lines, rate), picture) else {
         return 0;
     };
@@ -314,7 +324,10 @@ pub unsafe extern "C" fn sbx_wefax_tx_read(out: *mut i16, n: u32) -> u32 {
 #[no_mangle]
 pub extern "C" fn sbx_wefax_tx_seconds(ioc: c_int, lpm: c_int, lines: u32) -> u32 {
     match tx_cfg(ioc, lpm, lines, 12_000) {
-        Some(c) if wefax::start_tone(c.ioc).is_some() && (wefax::LPM_MIN..=wefax::LPM_MAX).contains(&c.lpm) => {
+        Some(c)
+            if wefax::start_tone(c.ioc).is_some()
+                && (wefax::LPM_MIN..=wefax::LPM_MAX).contains(&c.lpm) =>
+        {
             libm::ceil(c.seconds()) as u32
         }
         _ => 0,
@@ -334,7 +347,10 @@ mod tests {
     /// must outlive every call, so the caller keeps it).
     fn lend() -> Vec<u8> {
         let mut mem = vec![0u8; sbx_wefax_work_size() as usize];
-        assert_eq!(unsafe { sbx_wefax_work_init(mem.as_mut_ptr().cast(), mem.len() as u32) }, 0);
+        assert_eq!(
+            unsafe { sbx_wefax_work_init(mem.as_mut_ptr().cast(), mem.len() as u32) },
+            0
+        );
         mem
     }
 
@@ -342,7 +358,7 @@ mod tests {
     fn with_no_work_area_every_call_does_nothing() {
         let _g = LOCK.lock().unwrap();
         sbx_wefax_work_done(); // clear any area a previous test left
-        // Pure functions (no state) still work.
+                               // Pure functions (no state) still work.
         assert_eq!(sbx_wefax_width(288), 905);
         // State calls give their "none" value and touch no memory.
         assert_eq!(sbx_wefax_rx_busy(), 0);
@@ -363,14 +379,26 @@ mod tests {
     fn work_init_refuses_a_second_area_and_small_or_null_memory() {
         let _g = LOCK.lock().unwrap();
         sbx_wefax_work_done();
-        assert_eq!(unsafe { sbx_wefax_work_init(core::ptr::null_mut(), 1 << 20) }, -1);
+        assert_eq!(
+            unsafe { sbx_wefax_work_init(core::ptr::null_mut(), 1 << 20) },
+            -1
+        );
         let need = sbx_wefax_work_size();
         let mut small = vec![0u8; (need - 1) as usize];
-        assert_eq!(unsafe { sbx_wefax_work_init(small.as_mut_ptr().cast(), small.len() as u32) }, -2);
+        assert_eq!(
+            unsafe { sbx_wefax_work_init(small.as_mut_ptr().cast(), small.len() as u32) },
+            -2
+        );
         let mut mem = vec![0u8; need as usize];
-        assert_eq!(unsafe { sbx_wefax_work_init(mem.as_mut_ptr().cast(), mem.len() as u32) }, 0);
+        assert_eq!(
+            unsafe { sbx_wefax_work_init(mem.as_mut_ptr().cast(), mem.len() as u32) },
+            0
+        );
         let mut mem2 = vec![0u8; need as usize];
-        assert_eq!(unsafe { sbx_wefax_work_init(mem2.as_mut_ptr().cast(), mem2.len() as u32) }, -3);
+        assert_eq!(
+            unsafe { sbx_wefax_work_init(mem2.as_mut_ptr().cast(), mem2.len() as u32) },
+            -3
+        );
         sbx_wefax_work_done();
     }
 
@@ -418,7 +446,14 @@ mod tests {
         let mut _mem = lend();
         // Settings first (one test: the state is shared).
         assert_eq!((sbx_wefax_width(576), sbx_wefax_width(288)), (1810, 905));
-        assert_eq!((sbx_wefax_width(0), sbx_wefax_width(-1), sbx_wefax_width(1000)), (0, 0, 0));
+        assert_eq!(
+            (
+                sbx_wefax_width(0),
+                sbx_wefax_width(-1),
+                sbx_wefax_width(1000)
+            ),
+            (0, 0, 0)
+        );
         assert_eq!(sbx_wefax_tx_seconds(576, 300, 10), 0);
         assert_eq!(sbx_wefax_rx_set_shift(850), 1);
         assert_eq!(sbx_wefax_rx_set_shift(-5), 0);
@@ -427,9 +462,21 @@ mod tests {
         assert_eq!(sbx_wefax_rx_set_clock_ppm(0), 1);
         sbx_wefax_rx_auto_slant(1);
         sbx_wefax_rx_set_width(0);
-        assert_eq!(sbx_wefax_tx_start(352, 120, 10, 12_000, Some(picture)), 0, "no start tone for IOC 352");
-        assert_eq!(sbx_wefax_tx_start(576, 30, 10, 12_000, Some(picture)), 0, "too slow");
-        assert_eq!(sbx_wefax_tx_start(576, 120, 10, 12_000, None), 0, "no picture callback");
+        assert_eq!(
+            sbx_wefax_tx_start(352, 120, 10, 12_000, Some(picture)),
+            0,
+            "no start tone for IOC 352"
+        );
+        assert_eq!(
+            sbx_wefax_tx_start(576, 30, 10, 12_000, Some(picture)),
+            0,
+            "too slow"
+        );
+        assert_eq!(
+            sbx_wefax_tx_start(576, 120, 10, 12_000, None),
+            0,
+            "no picture callback"
+        );
         assert_eq!(sbx_wefax_tx_start(288, 120, 100, 12_000, Some(picture)), 1);
         assert_eq!(sbx_wefax_tx_seconds(288, 120, 100), 5 + 30 + 50 + 5 + 10);
         assert_eq!(sbx_wefax_rx_set_lpm(30), 0);
@@ -499,7 +546,10 @@ mod tests {
         // Black 1500 Hz (12288) to white 2300 Hz (18842).
         assert_eq!((lo, hi), (12_288, 18_842));
         // SAFETY: null is refused.
-        assert_eq!(unsafe { sbx_wefax_tx_read_freq(core::ptr::null_mut(), 4) }, 0);
+        assert_eq!(
+            unsafe { sbx_wefax_tx_read_freq(core::ptr::null_mut(), 4) },
+            0
+        );
         assert_eq!(STARTS.load(Relaxed), 1);
         assert_eq!(LINES.load(Relaxed), 100);
         assert_eq!(ENDS.load(Relaxed), 1);

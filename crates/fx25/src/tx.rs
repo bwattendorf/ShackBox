@@ -165,7 +165,10 @@ mod tests {
         assert_eq!(encode(&[0; 20], 8, &mut out), Err(TxError::BadCheck));
         assert_eq!(encode(&[0; 10], 16, &mut out), Err(TxError::TooShort));
         assert_eq!(encode(&[0xFF; 239], 16, &mut out), Err(TxError::TooLong));
-        assert_eq!(encode(&[0; 20], 16, &mut out[..40]), Err(TxError::OutTooSmall));
+        assert_eq!(
+            encode(&[0; 20], 16, &mut out[..40]),
+            Err(TxError::OutTooSmall)
+        );
     }
 
     #[test]

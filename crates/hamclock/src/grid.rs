@@ -23,7 +23,10 @@ fn pair_value(i: usize, c: u8) -> Option<i64> {
 
 /// True if `g` is a locator of 2, 4, 6 or 8 characters (any letter case).
 pub fn valid(g: &[u8]) -> bool {
-    matches!(g.len(), 2 | 4 | 6 | 8) && g.chunks(2).enumerate().all(|(i, p)| pair_value(i, p[0]).is_some() && pair_value(i, p[1]).is_some())
+    matches!(g.len(), 2 | 4 | 6 | 8)
+        && g.chunks(2)
+            .enumerate()
+            .all(|(i, p)| pair_value(i, p[0]).is_some() && pair_value(i, p[1]).is_some())
 }
 
 fn units_to_e6(u: i64) -> i32 {
@@ -54,7 +57,9 @@ pub fn centre(g: &[u8]) -> Option<(i32, i32)> {
 /// The 6-character locator (`FN31pr` style: field and subsquare letters in
 /// upper and lower case) of a position; `None` off the globe.
 pub fn from_pos(lat_e6: i32, lon_e6: i32) -> Option<[u8; 6]> {
-    if !(-90_000_000..=90_000_000).contains(&lat_e6) || !(-180_000_000..=180_000_000).contains(&lon_e6) {
+    if !(-90_000_000..=90_000_000).contains(&lat_e6)
+        || !(-180_000_000..=180_000_000).contains(&lon_e6)
+    {
         return None;
     }
     // To 1/2400 degree, floor, kept inside the last cell at +90 / +180.
@@ -64,7 +69,8 @@ pub fn from_pos(lat_e6: i32, lon_e6: i32) -> Option<[u8; 6]> {
     };
     let lon = to_units(lon_e6, 180);
     let lat = to_units(lat_e6, 90);
-    let digit = |u: i64, cell: i64, modulo: i64| -> u8 { u8::try_from((u / cell) % modulo).unwrap_or(0) };
+    let digit =
+        |u: i64, cell: i64, modulo: i64| -> u8 { u8::try_from((u / cell) % modulo).unwrap_or(0) };
     Some([
         b'A' + digit(lon, LON_CELL[0], 18),
         b'A' + digit(lat, LAT_CELL[0], 18),
@@ -100,7 +106,18 @@ mod tests {
 
     #[test]
     fn invalid_locators() {
-        for g in [&b""[..], b"F", b"FN3", b"SN31", b"FN3a", b"FN31py", b"FN31pr0", b"FN31pr0a", b"FN31prab", b"F131"] {
+        for g in [
+            &b""[..],
+            b"F",
+            b"FN3",
+            b"SN31",
+            b"FN3a",
+            b"FN31py",
+            b"FN31pr0",
+            b"FN31pr0a",
+            b"FN31prab",
+            b"F131",
+        ] {
             assert!(centre(g).is_none(), "{:?}", core::str::from_utf8(g));
         }
     }
@@ -111,7 +128,14 @@ mod tests {
             for f1 in 0..18u8 {
                 for s in [0u8, 5, 9] {
                     for ss in [0u8, 11, 23] {
-                        let g = [b'A' + f0, b'A' + f1, b'0' + s, b'0' + (9 - s), b'a' + ss, b'a' + (23 - ss)];
+                        let g = [
+                            b'A' + f0,
+                            b'A' + f1,
+                            b'0' + s,
+                            b'0' + (9 - s),
+                            b'a' + ss,
+                            b'a' + (23 - ss),
+                        ];
                         let (la, lo) = centre(&g).unwrap();
                         assert_eq!(from_pos(la, lo), Some(g), "{:?}", core::str::from_utf8(&g));
                     }

@@ -22,10 +22,20 @@ fn main() {
     // so the radio (armv7a-none-eabihf) gets it.
     let target_default = arch == "aarch64" || arch == "arm";
     if fixed && float {
-        let kind = if target_default { "fixed-point" } else { "floating-point" };
-        println!("cargo::warning=fixed-turbo and float-turbo are both enabled; using the target's {kind} default");
+        let kind = if target_default {
+            "fixed-point"
+        } else {
+            "floating-point"
+        };
+        println!(
+            "cargo::warning=fixed-turbo and float-turbo are both enabled; using the target's {kind} default"
+        );
     }
-    let use_fixed = if fixed == float { target_default } else { fixed };
+    let use_fixed = if fixed == float {
+        target_default
+    } else {
+        fixed
+    };
     if use_fixed {
         println!("cargo::rustc-cfg=fixed_turbo");
     }

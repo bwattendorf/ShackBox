@@ -43,19 +43,36 @@ fn main() {
     };
     let e6 = |d: f64| (d * 1e6).round() as i32;
     let (area, step_at) = if bbox {
-        (Area { min_lat_e6: e6(num(4)), min_lon_e6: e6(num(5)), max_lat_e6: e6(num(6)), max_lon_e6: e6(num(7)) }, 8)
+        (
+            Area {
+                min_lat_e6: e6(num(4)),
+                min_lon_e6: e6(num(5)),
+                max_lat_e6: e6(num(6)),
+                max_lon_e6: e6(num(7)),
+            },
+            8,
+        )
     } else {
         (Area::around(num(3), num(4), num(5) * 1000.0), 6)
     };
     let step = a.get(step_at).and_then(|s| s.parse().ok());
-    let made = if tiles { bake_tiled(&osm, area, step, &TileOptions::default()) } else { bake(&osm, area, step) };
+    let made = if tiles {
+        bake_tiled(&osm, area, step, &TileOptions::default())
+    } else {
+        bake(&osm, area, step)
+    };
     match made {
         Ok(bytes) => {
             if let Err(e) = std::fs::write(&a[2], &bytes) {
                 eprintln!("{}: {e}", a[2]);
                 std::process::exit(1);
             }
-            println!("{}: {} bytes in {:.2} s. Show \"(c) OpenStreetMap contributors\" with this map.", a[2], bytes.len(), t0.elapsed().as_secs_f64());
+            println!(
+                "{}: {} bytes in {:.2} s. Show \"(c) OpenStreetMap contributors\" with this map.",
+                a[2],
+                bytes.len(),
+                t0.elapsed().as_secs_f64()
+            );
             if tiles {
                 if let Ok(s) = mapbake::tiled::summary(&bytes) {
                     print!("{s}");

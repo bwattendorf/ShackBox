@@ -50,7 +50,11 @@ pub fn decode(soft: &[f32; CHANNEL_BITS], max_steps: u32) -> Option<Decoded> {
     let mut nb = [0u8; INPUT_BITS];
     let mut pick = [0u8; INPUT_BITS];
 
-    let prepare = |d: usize, reg: &[u32], bit: &mut [[u8; 2]; INPUT_BITS], bm: &mut [[f32; 2]; INPUT_BITS], nb: &mut [u8; INPUT_BITS]| {
+    let prepare = |d: usize,
+                   reg: &[u32],
+                   bit: &mut [[u8; 2]; INPUT_BITS],
+                   bm: &mut [[f32; 2]; INPUT_BITS],
+                   nb: &mut [u8; INPUT_BITS]| {
         let branch = |b: u32| -> f32 {
             let r = (reg[d] << 1) | b;
             m[2 * d][parity(r & POLY[0]) as usize] + m[2 * d + 1][parity(r & POLY[1]) as usize]
@@ -131,7 +135,10 @@ mod tests {
     impl Lcg {
         fn gauss(&mut self) -> f32 {
             let mut u = || {
-                self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                self.0 = self
+                    .0
+                    .wrapping_mul(6364136223846793005)
+                    .wrapping_add(1442695040888963407);
                 ((self.0 >> 32) as f64 + 0.5) / 4294967296.0
             };
             let (a, b) = (u(), u());

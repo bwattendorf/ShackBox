@@ -546,7 +546,9 @@ fn lent_parts_send_what_the_whole_reporter_sends() {
     let mut queue = [Spot::NONE; 24];
     let mut seen = [Seen::NONE; 48];
     let mut p = Parts::new(&mut core, &mut queue, &mut seen);
-    p.core().set_station("n0call", "fn42", "", "ShackBox 0.1.0").unwrap();
+    p.core()
+        .set_station("n0call", "fn42", "", "ShackBox 0.1.0")
+        .unwrap();
     whole.enable(true, 0);
     p.enable(true, 0);
     for k in 0..20u32 {
@@ -574,7 +576,9 @@ fn a_lent_queue_holds_as_many_as_it_was_given() {
         let mut queue = vec![Spot::NONE; len];
         let mut seen = vec![Seen::NONE; 1000];
         let mut p = Parts::new(&mut core, &mut queue, &mut seen);
-        p.core().set_station("N0CALL", "FN42", "", "ShackBox").unwrap();
+        p.core()
+            .set_station("N0CALL", "FN42", "", "ShackBox")
+            .unwrap();
         p.enable(true, 0);
         let mut took = 0;
         for k in 0..(holds as u32 + 5) {
@@ -591,13 +595,17 @@ fn a_lent_queue_holds_as_many_as_it_was_given() {
     let mut core = Core::new(3);
     let mut seen = [Seen::NONE; 4];
     let mut p = Parts::new(&mut core, &mut [], &mut seen);
-    p.core().set_station("N0CALL", "FN42", "", "ShackBox").unwrap();
+    p.core()
+        .set_station("N0CALL", "FN42", "", "ShackBox")
+        .unwrap();
     p.enable(true, 0);
     assert_eq!(p.add(0, &heard("K1ABC", 14_074_000)), Err(Refused::Full));
     let mut core = Core::new(3);
     let mut queue = [Spot::NONE; 4];
     let mut p = Parts::new(&mut core, &mut queue, &mut []);
-    p.core().set_station("N0CALL", "FN42", "", "ShackBox").unwrap();
+    p.core()
+        .set_station("N0CALL", "FN42", "", "ShackBox")
+        .unwrap();
     p.enable(true, 0);
     assert_eq!(p.add(0, &heard("K1ABC", 14_074_000)), Err(Refused::Full));
     let mut out = [0u8; 1400];

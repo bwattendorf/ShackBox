@@ -150,7 +150,16 @@ impl Sgp4 {
 
     /// Set up from mean elements.
     pub fn init(el: &Elements) -> Result<Sgp4, Error> {
-        let Elements { epoch, bstar, ecc: ecco, argp: argpo, incl: inclo, mean_anomaly: mo, no_kozai, raan: nodeo } = *el;
+        let Elements {
+            epoch,
+            bstar,
+            ecc: ecco,
+            argp: argpo,
+            incl: inclo,
+            mean_anomaly: mo,
+            no_kozai,
+            raan: nodeo,
+        } = *el;
         let xke = xke();
         let ss = 78.0 / RE + 1.0;
         let qzms2t = libm::pow((120.0 - 78.0) / RE, 4.0);
@@ -212,7 +221,11 @@ impl Sgp4 {
             * (ao * (1.0 + 1.5 * etasq + eeta * (4.0 + etasq))
                 + 0.375 * J2 * tsi / psisq * con41 * (8.0 + 3.0 * etasq * (8.0 + etasq)));
         let cc1 = bstar * cc2;
-        let cc3 = if ecco > 1.0e-4 { -2.0 * coef * tsi * J3OJ2 * no * sinio / ecco } else { 0.0 };
+        let cc3 = if ecco > 1.0e-4 {
+            -2.0 * coef * tsi * J3OJ2 * no * sinio / ecco
+        } else {
+            0.0
+        };
         let x1mth2 = 1.0 - cosio2;
         let cc4 = 2.0
             * no
@@ -222,19 +235,30 @@ impl Sgp4 {
             * (eta * (2.0 + 0.5 * etasq) + ecco * (0.5 + 2.0 * etasq)
                 - J2 * tsi / (ao * psisq)
                     * (-3.0 * con41 * (1.0 - 2.0 * eeta + etasq * (1.5 - 0.5 * eeta))
-                        + 0.75 * x1mth2 * (2.0 * etasq - eeta * (1.0 + etasq)) * libm::cos(2.0 * argpo)));
+                        + 0.75
+                            * x1mth2
+                            * (2.0 * etasq - eeta * (1.0 + etasq))
+                            * libm::cos(2.0 * argpo)));
         let cc5 = 2.0 * coef1 * ao * omeosq * (1.0 + 2.75 * (etasq + eeta) + eeta * etasq);
         let cosio4 = cosio2 * cosio2;
         let temp1 = 1.5 * J2 * pinvsq * no;
         let temp2 = 0.5 * temp1 * J2 * pinvsq;
         let temp3 = -0.46875 * J4 * pinvsq * pinvsq * no;
-        let mdot = no + 0.5 * temp1 * rteosq * con41 + 0.0625 * temp2 * rteosq * (13.0 - 78.0 * cosio2 + 137.0 * cosio4);
-        let argpdot =
-            -0.5 * temp1 * con42 + 0.0625 * temp2 * (7.0 - 114.0 * cosio2 + 395.0 * cosio4) + temp3 * (3.0 - 36.0 * cosio2 + 49.0 * cosio4);
+        let mdot = no
+            + 0.5 * temp1 * rteosq * con41
+            + 0.0625 * temp2 * rteosq * (13.0 - 78.0 * cosio2 + 137.0 * cosio4);
+        let argpdot = -0.5 * temp1 * con42
+            + 0.0625 * temp2 * (7.0 - 114.0 * cosio2 + 395.0 * cosio4)
+            + temp3 * (3.0 - 36.0 * cosio2 + 49.0 * cosio4);
         let xhdot1 = -temp1 * cosio;
-        let nodedot = xhdot1 + (0.5 * temp2 * (4.0 - 19.0 * cosio2) + 2.0 * temp3 * (3.0 - 7.0 * cosio2)) * cosio;
+        let nodedot = xhdot1
+            + (0.5 * temp2 * (4.0 - 19.0 * cosio2) + 2.0 * temp3 * (3.0 - 7.0 * cosio2)) * cosio;
         let omgcof = bstar * cc3 * libm::cos(argpo);
-        let xmcof = if ecco > 1.0e-4 { -X2O3 * coef * bstar / eeta } else { 0.0 };
+        let xmcof = if ecco > 1.0e-4 {
+            -X2O3 * coef * bstar / eeta
+        } else {
+            0.0
+        };
         let nodecf = 3.5 * omeosq * xhdot1 * cc1;
         let t2cof = 1.5 * cc1;
         // Avoid a divide by zero at 180 degrees inclination.
@@ -270,7 +294,8 @@ impl Sgp4 {
             None
         };
 
-        let (mut d2, mut d3, mut d4, mut t3cof, mut t4cof, mut t5cof) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let (mut d2, mut d3, mut d4, mut t3cof, mut t4cof, mut t5cof) =
+            (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         if !isimp {
             let cc1sq = cc1 * cc1;
             d2 = 4.0 * ao * tsi * cc1sq;
@@ -279,7 +304,8 @@ impl Sgp4 {
             d4 = 0.5 * temp * ao * tsi * (221.0 * ao + 31.0 * sfour) * cc1;
             t3cof = d2 + 2.0 * cc1sq;
             t4cof = 0.25 * (3.0 * d3 + cc1 * (12.0 * d2 + 10.0 * cc1sq));
-            t5cof = 0.2 * (3.0 * d4 + 12.0 * cc1 * d3 + 6.0 * d2 * d2 + 15.0 * cc1sq * (2.0 * d2 + cc1sq));
+            t5cof = 0.2
+                * (3.0 * d4 + 12.0 * cc1 * d3 + 6.0 * d2 * d2 + 15.0 * cc1sq * (2.0 * d2 + cc1sq));
         }
 
         let s = Sgp4 {
@@ -369,7 +395,14 @@ impl Sgp4 {
         let mut em = self.ecco;
         let mut inclm = self.inclo;
         if let Some(d) = &self.deep {
-            let mut m = Mean { em, argpm, inclm, mm, nodem, nm };
+            let mut m = Mean {
+                em,
+                argpm,
+                inclm,
+                mm,
+                nodem,
+                nm,
+            };
             d.secular(t, &mut m, self.no, self.argpo, self.argpdot);
             (em, argpm, inclm, mm, nodem, nm) = (m.em, m.argpm, m.inclm, m.mm, m.nodem, m.nm);
         }
@@ -416,7 +449,11 @@ impl Sgp4 {
             // The periodics moved the inclination: the terms that hang on
             // it are worked out again.
             aycof = -0.5 * J3OJ2 * sinip;
-            let den = if libm::fabs(cosip + 1.0) > 1.5e-12 { 1.0 + cosip } else { 1.5e-12 };
+            let den = if libm::fabs(cosip + 1.0) > 1.5e-12 {
+                1.0 + cosip
+            } else {
+                1.5e-12
+            };
             xlcof = -0.25 * J3OJ2 * sinip * (3.0 + 5.0 * cosip) / den;
             let cosisq = cosip * cosip;
             con41 = 3.0 * cosisq - 1.0;

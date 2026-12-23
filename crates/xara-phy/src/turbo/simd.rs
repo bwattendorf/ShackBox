@@ -18,18 +18,27 @@ pub(crate) const SIGN_A: [i16; 8] = [1, -1, 0, 0, 0, 0, -1, 1];
 pub(crate) const SIGN_B: [i16; 8] = [0, 0, 1, -1, -1, 1, 0, 0];
 pub(crate) const U1: [bool; 8] = [false, true, false, true, true, false, true, false];
 
-#[cfg(any(test, not(any(target_arch = "x86_64", target_arch = "aarch64", arm_simd32))))]
+#[cfg(any(
+    test,
+    not(any(target_arch = "x86_64", target_arch = "aarch64", arm_simd32))
+))]
 #[derive(Clone, Copy)]
 pub(crate) struct Scalar([i16; 8]);
 
-#[cfg(any(test, not(any(target_arch = "x86_64", target_arch = "aarch64", arm_simd32))))]
+#[cfg(any(
+    test,
+    not(any(target_arch = "x86_64", target_arch = "aarch64", arm_simd32))
+))]
 impl Scalar {
     fn map2(self, o: Self, f: impl Fn(i16, i16) -> i16) -> Self {
         Self(core::array::from_fn(|i| f(self.0[i], o.0[i])))
     }
 }
 
-#[cfg(any(test, not(any(target_arch = "x86_64", target_arch = "aarch64", arm_simd32))))]
+#[cfg(any(
+    test,
+    not(any(target_arch = "x86_64", target_arch = "aarch64", arm_simd32))
+))]
 impl Lanes for Scalar {
     fn load(v: [i16; 8]) -> Self {
         Self(v)
@@ -64,8 +73,13 @@ impl Lanes for Scalar {
     }
 
     fn pairmax(self, o: Self) -> Self {
-        let v =
-            |j: usize| if j < 4 { self.0[2 * j].max(self.0[2 * j + 1]) } else { o.0[2 * j - 8].max(o.0[2 * j - 7]) };
+        let v = |j: usize| {
+            if j < 4 {
+                self.0[2 * j].max(self.0[2 * j + 1])
+            } else {
+                o.0[2 * j - 8].max(o.0[2 * j - 7])
+            }
+        };
         Self(core::array::from_fn(v))
     }
 
@@ -76,7 +90,11 @@ impl Lanes for Scalar {
     fn llr(v0: Self, v1: Self) -> i32 {
         let (mut p, mut q) = (i16::MIN, i16::MIN);
         for (i, &u) in U1.iter().enumerate() {
-            let (a, b) = if u { (v1.0[i], v0.0[i]) } else { (v0.0[i], v1.0[i]) };
+            let (a, b) = if u {
+                (v1.0[i], v0.0[i])
+            } else {
+                (v0.0[i], v1.0[i])
+            };
             p = p.max(a);
             q = q.max(b);
         }
@@ -110,8 +128,12 @@ mod sse2 {
         fn gamma(a: i16, b: i16) -> Self {
             unsafe {
                 let ab = _mm_set1_epi32((u32::from(b as u16) << 16 | u32::from(a as u16)) as i32);
-                let v = _mm_shufflehi_epi16::<0b00_00_01_01>(_mm_shufflelo_epi16::<0b01_01_00_00>(ab));
-                Self(_mm_mullo_epi16(v, _mm_setr_epi16(1, -1, 1, -1, -1, 1, -1, 1)))
+                let v =
+                    _mm_shufflehi_epi16::<0b00_00_01_01>(_mm_shufflelo_epi16::<0b01_01_00_00>(ab));
+                Self(_mm_mullo_epi16(
+                    v,
+                    _mm_setr_epi16(1, -1, 1, -1, -1, 1, -1, 1),
+                ))
             }
         }
 
@@ -143,8 +165,12 @@ mod sse2 {
         #[inline(always)]
         fn pairmax(self, o: Self) -> Self {
             unsafe {
-                let m =
-                    |v: __m128i| _mm_max_epi16(_mm_srai_epi32::<16>(_mm_slli_epi32::<16>(v)), _mm_srai_epi32::<16>(v));
+                let m = |v: __m128i| {
+                    _mm_max_epi16(
+                        _mm_srai_epi32::<16>(_mm_slli_epi32::<16>(v)),
+                        _mm_srai_epi32::<16>(v),
+                    )
+                };
                 Self(_mm_packs_epi32(m(self.0), m(o.0)))
             }
         }
@@ -175,7 +201,8 @@ mod sse2 {
                 let h = _mm_max_epi16(_mm_unpacklo_epi64(p, q), _mm_unpackhi_epi64(p, q));
                 let h = _mm_max_epi16(h, _mm_shuffle_epi32::<0b10_11_00_01>(h));
                 let h = _mm_max_epi16(h, _mm_srli_epi32::<16>(h));
-                i32::from(_mm_extract_epi16::<0>(h) as i16) - i32::from(_mm_extract_epi16::<4>(h) as i16)
+                i32::from(_mm_extract_epi16::<0>(h) as i16)
+                    - i32::from(_mm_extract_epi16::<4>(h) as i16)
             }
         }
     }
@@ -215,7 +242,13 @@ mod neon {
 
         #[inline(always)]
         fn gamma(a: i16, b: i16) -> Self {
-            unsafe { Self(vmlaq_n_s16(vmulq_n_s16(vld1q_s16(SIGN_A.as_ptr()), a), vld1q_s16(SIGN_B.as_ptr()), b)) }
+            unsafe {
+                Self(vmlaq_n_s16(
+                    vmulq_n_s16(vld1q_s16(SIGN_A.as_ptr()), a),
+                    vld1q_s16(SIGN_B.as_ptr()),
+                    b,
+                ))
+            }
         }
 
         #[inline(always)]
@@ -350,7 +383,9 @@ mod simd32 {
     impl Lanes for Simd32 {
         #[inline(always)]
         fn load(v: [i16; 8]) -> Self {
-            Self(core::array::from_fn(|i| u32::from(v[2 * i] as u16) | u32::from(v[2 * i + 1] as u16) << 16))
+            Self(core::array::from_fn(|i| {
+                u32::from(v[2 * i] as u16) | u32::from(v[2 * i + 1] as u16) << 16
+            }))
         }
 
         #[inline(always)]
@@ -436,8 +471,22 @@ mod tests {
         }
 
         fn value(&mut self) -> i16 {
-            const EDGE: [i16; 9] = [i16::MIN, i16::MIN + 1, -16384, -1, 0, 1, 16384, i16::MAX - 1, i16::MAX];
-            if self.next().is_multiple_of(3) { EDGE[(self.next() % 9) as usize] } else { self.next() as i16 }
+            const EDGE: [i16; 9] = [
+                i16::MIN,
+                i16::MIN + 1,
+                -16384,
+                -1,
+                0,
+                1,
+                16384,
+                i16::MAX - 1,
+                i16::MAX,
+            ];
+            if self.next().is_multiple_of(3) {
+                EDGE[(self.next() % 9) as usize]
+            } else {
+                self.next() as i16
+            }
         }
 
         fn lanes(&mut self) -> [i16; 8] {
@@ -450,18 +499,31 @@ mod tests {
         let mut r = Rng(0x9e37_79b9_7f4a_7c15);
         for _ in 0..200_000 {
             let (x, y) = (r.lanes(), r.lanes());
-            let (sx, sy, nx, ny) = (Scalar::load(x), Scalar::load(y), Native::load(x), Native::load(y));
+            let (sx, sy, nx, ny) = (
+                Scalar::load(x),
+                Scalar::load(y),
+                Native::load(x),
+                Native::load(y),
+            );
             assert_eq!(nx.store(), x);
             assert_eq!(nx.adds(ny).store(), sx.adds(sy).store(), "adds {x:?} {y:?}");
             assert_eq!(nx.subs(ny).store(), sx.subs(sy).store(), "subs {x:?} {y:?}");
             assert_eq!(nx.max(ny).store(), sx.max(sy).store(), "max {x:?} {y:?}");
             assert_eq!(nx.zip_lo().store(), sx.zip_lo().store(), "zip_lo {x:?}");
             assert_eq!(nx.zip_hi().store(), sx.zip_hi().store(), "zip_hi {x:?}");
-            assert_eq!(nx.pairmax(ny).store(), sx.pairmax(sy).store(), "pairmax {x:?} {y:?}");
+            assert_eq!(
+                nx.pairmax(ny).store(),
+                sx.pairmax(sy).store(),
+                "pairmax {x:?} {y:?}"
+            );
             assert_eq!(nx.norm().store(), sx.norm().store(), "norm {x:?}");
             assert_eq!(Native::llr(nx, ny), Scalar::llr(sx, sy), "llr {x:?} {y:?}");
             let (a, b) = (r.value().max(-i16::MAX), r.value().max(-i16::MAX));
-            assert_eq!(Native::gamma(a, b).store(), Scalar::gamma(a, b).store(), "gamma {a} {b}");
+            assert_eq!(
+                Native::gamma(a, b).store(),
+                Scalar::gamma(a, b).store(),
+                "gamma {a} {b}"
+            );
         }
     }
 }

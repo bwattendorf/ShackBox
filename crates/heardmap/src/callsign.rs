@@ -57,7 +57,15 @@ mod tests {
 
     #[test]
     fn accepts_plain_calls() {
-        for c in [&b"W1BAW"[..], b"w1baw", b"K1ABC", b"VE3XYZ", b"W1BAW/P", b"2E0ABC", b"W1AW"] {
+        for c in [
+            &b"W1BAW"[..],
+            b"w1baw",
+            b"K1ABC",
+            b"VE3XYZ",
+            b"W1BAW/P",
+            b"2E0ABC",
+            b"W1AW",
+        ] {
             assert!(is_valid(c), "{:?}", core::str::from_utf8(c));
         }
     }
@@ -80,9 +88,9 @@ mod tests {
             b"<script>",
             b"W1BAW\n",
             b"W1BAW\"",
-            b"ABCDE",   // no digit
-            b"12345",   // no letter
-            b"W1",      // too short
+            b"ABCDE", // no digit
+            b"12345", // no letter
+            b"W1",    // too short
             b"///",
             b"W1BAWTOOLONGX", // 13 chars
             b"",

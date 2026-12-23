@@ -41,7 +41,16 @@ fn off_by_default() {
 #[test]
 fn fill_in_repeats_wide1_1_and_marks_it_used_after_itself() {
     let mut d = digi(Mode::FillIn);
-    let out = run(&mut d, &ui("K1ABC-9", &["WIDE1-1", "WIDE2-1"], b"!4903.50N/07201.75W-hi"), 100).unwrap();
+    let out = run(
+        &mut d,
+        &ui(
+            "K1ABC-9",
+            &["WIDE1-1", "WIDE2-1"],
+            b"!4903.50N/07201.75W-hi",
+        ),
+        100,
+    )
+    .unwrap();
     // Our call in front, used; WIDE1 counted to 0 and used; WIDE2-1 untouched.
     assert_eq!(path_of(&out), ["W1BAW-3*", "WIDE1*", "WIDE2-1"]);
     let f = Frame::decode(&out).unwrap();
@@ -80,8 +89,14 @@ fn a_frame_is_repeated_once_in_thirty_seconds_and_never_our_own() {
     let mut d = digi(Mode::Wide);
     let f = ui("K1ABC", &["WIDE2-2"], b"same");
     assert!(run(&mut d, &f, 100).is_some());
-    assert!(run(&mut d, &f, 100 + DUPE_SECONDS - 1).is_none(), "duplicate");
-    assert!(run(&mut d, &f, 100 + DUPE_SECONDS).is_some(), "forgotten after the window");
+    assert!(
+        run(&mut d, &f, 100 + DUPE_SECONDS - 1).is_none(),
+        "duplicate"
+    );
+    assert!(
+        run(&mut d, &f, 100 + DUPE_SECONDS).is_some(),
+        "forgotten after the window"
+    );
     // Different text is a different frame.
     assert!(run(&mut d, &ui("K1ABC", &["WIDE2-2"], b"other"), 101).is_some());
     // Our own transmissions are never repeated.
@@ -91,8 +106,13 @@ fn a_frame_is_repeated_once_in_thirty_seconds_and_never_our_own() {
 #[test]
 fn a_full_path_cannot_grow_and_non_ui_frames_are_ignored() {
     let mut d = digi(Mode::Wide);
-    let eight = ["A1A*", "B2B*", "C3C*", "D4D*", "E5E*", "F6F*", "G7G*", "WIDE2-1"];
-    assert!(run(&mut d, &ui("K1ABC", &eight, b"x"), 100).is_none(), "no room to add our call");
+    let eight = [
+        "A1A*", "B2B*", "C3C*", "D4D*", "E5E*", "F6F*", "G7G*", "WIDE2-1",
+    ];
+    assert!(
+        run(&mut d, &ui("K1ABC", &eight, b"x"), 100).is_none(),
+        "no room to add our call"
+    );
     // An I frame (control 0x00) is not for the digipeater.
     let mut f = ui("K1ABC", &["WIDE1-1"], b"x");
     let ctl = 14 + 7; // after dst, src and the one digipeater

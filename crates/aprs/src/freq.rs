@@ -47,9 +47,9 @@ pub const MICROWAVE: [(u8, u32); 15] = [
 /// The standard CTCSS tones in tenths of a Hz. The spec sends only the
 /// whole hertz ("T107" for 107.2); each whole number belongs to one tone.
 pub const CTCSS_DHZ: [u16; 50] = [
-    670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148, 1188, 1230, 1273,
-    1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738, 1773, 1799, 1835, 1862, 1899, 1928,
-    1966, 1995, 2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541,
+    670, 693, 719, 744, 770, 797, 825, 854, 885, 915, 948, 974, 1000, 1035, 1072, 1109, 1148, 1188,
+    1230, 1273, 1318, 1365, 1413, 1462, 1514, 1567, 1598, 1622, 1655, 1679, 1713, 1738, 1773, 1799,
+    1835, 1862, 1899, 1928, 1966, 1995, 2035, 2065, 2107, 2181, 2257, 2291, 2336, 2418, 2503, 2541,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,7 +93,16 @@ pub struct FreqInfo {
 
 impl FreqInfo {
     const fn at(khz: u32) -> Self {
-        FreqInfo { khz, rx_khz: None, tone: Tone::None, narrow: false, offset_khz: None, range: None, dstar: false, dstar_rpt: None }
+        FreqInfo {
+            khz,
+            rx_khz: None,
+            tone: Tone::None,
+            narrow: false,
+            offset_khz: None,
+            range: None,
+            dstar: false,
+            dstar_rpt: None,
+        }
     }
 }
 
@@ -114,10 +123,15 @@ pub enum Source<'a> {
     /// A position report's comment.
     Comment,
     /// A frequency object, or an object with a frequency in its comment.
-    Object { name: &'a [u8] },
+    Object {
+        name: &'a [u8],
+    },
     Status,
     /// A `QSY` message to `addressee`.
-    QsyMessage { addressee: &'a [u8], mode: Qsy },
+    QsyMessage {
+        addressee: &'a [u8],
+        mode: Qsy,
+    },
 }
 
 fn digit(c: u8) -> Option<u32> {
@@ -182,7 +196,11 @@ fn rx_field(t: &[u8]) -> Option<u32> {
 }
 
 fn tone_dhz(hz: u16) -> u16 {
-    CTCSS_DHZ.iter().copied().find(|&t| t / 10 == hz).unwrap_or(hz.saturating_mul(10))
+    CTCSS_DHZ
+        .iter()
+        .copied()
+        .find(|&t| t / 10 == hz)
+        .unwrap_or(hz.saturating_mul(10))
 }
 
 /// One optional field; false if `t` is not one.
@@ -199,7 +217,9 @@ fn field(t: &[u8], fi: &mut FreqInfo) -> bool {
             fi.narrow = l.is_ascii_lowercase();
             true
         }
-        [l, a, b, c] if matches!(l, b'D' | b'd') && [a, b, c].iter().all(|x| x.is_ascii_digit()) => {
+        [l, a, b, c]
+            if matches!(l, b'D' | b'd') && [a, b, c].iter().all(|x| x.is_ascii_digit()) =>
+        {
             fi.tone = Tone::Dcs(num(&[*a, *b, *c]).unwrap_or(0) as u16);
             fi.narrow = *l == b'd';
             true
@@ -217,13 +237,18 @@ fn field(t: &[u8], fi: &mut FreqInfo) -> bool {
             }
             None => false,
         },
-        [b'R', d @ .., u] if !d.is_empty() && d.len() <= 4 && matches!(u, b'm' | b'k') => match num(d) {
-            Some(v) => {
-                fi.range = Some(Range { value: v as u16, km: *u == b'k' });
-                true
+        [b'R', d @ .., u] if !d.is_empty() && d.len() <= 4 && matches!(u, b'm' | b'k') => {
+            match num(d) {
+                Some(v) => {
+                    fi.range = Some(Range {
+                        value: v as u16,
+                        km: *u == b'k',
+                    });
+                    true
+                }
+                None => false,
             }
-            None => false,
-        },
+        }
         _ => match rx_field(t) {
             Some(rx) => {
                 fi.rx_khz = Some(rx);
@@ -244,7 +269,10 @@ fn fields(mut b: &[u8], fi: &mut FreqInfo) {
         if b.is_empty() {
             return;
         }
-        if b.len() >= 6 && b.get(..6).is_some_and(|s| s.eq_ignore_ascii_case(b"D-STAR")) {
+        if b.len() >= 6
+            && b.get(..6)
+                .is_some_and(|s| s.eq_ignore_ascii_case(b"D-STAR"))
+        {
             fi.dstar = true;
             b = b.get(6..).unwrap_or(&[]);
             if let (Some(b'>'), Some(call)) = (b.first(), b.get(1..9)) {
@@ -271,15 +299,22 @@ fn skip_extension(c: &[u8]) -> &[u8] {
         None => return c,
     };
     let is_cse = ext.get(3) == Some(&b'/')
-        && ext.iter().enumerate().all(|(i, x)| i == 3 || x.is_ascii_digit() || *x == b'.' || *x == b' ');
+        && ext
+            .iter()
+            .enumerate()
+            .all(|(i, x)| i == 3 || x.is_ascii_digit() || *x == b'.' || *x == b' ');
     let is_tag = [b"PHG", b"DFS", b"RNG"].iter().any(|t| ext.starts_with(*t))
-        && ext.get(3..).is_some_and(|d| d.iter().all(|x| x.is_ascii_alphanumeric()));
+        && ext
+            .get(3..)
+            .is_some_and(|d| d.iter().all(|x| x.is_ascii_alphanumeric()));
     if !(is_cse || is_tag) {
         return c;
     }
     let rest = c.get(7..).unwrap_or(&[]);
     match rest.first() {
-        Some(b'/') | Some(b' ') if freq10(rest.get(1..).unwrap_or(&[])).is_some() => rest.get(1..).unwrap_or(&[]),
+        Some(b'/') | Some(b' ') if freq10(rest.get(1..).unwrap_or(&[])).is_some() => {
+            rest.get(1..).unwrap_or(&[])
+        }
         _ => rest,
     }
 }
@@ -333,14 +368,18 @@ pub fn from_packet<'a>(p: &Packet<'a>) -> Option<(FreqInfo, Source<'a>)> {
         Packet::Status { text } => {
             // An optional DDHHMMz timestamp first.
             let t = match text.get(..7) {
-                Some(ts) if ts.get(6) == Some(&b'z') && ts.iter().take(6).all(u8::is_ascii_digit) => {
+                Some(ts)
+                    if ts.get(6) == Some(&b'z') && ts.iter().take(6).all(u8::is_ascii_digit) =>
+                {
                     text.get(7..).unwrap_or(&[])
                 }
                 _ => text,
             };
             from_comment(t).map(|f| (f, Source::Status))
         }
-        Packet::Message { addressee, text, .. } => qsy_message(text).map(|(fi, mode)| (fi, Source::QsyMessage { addressee, mode })),
+        Packet::Message {
+            addressee, text, ..
+        } => qsy_message(text).map(|(fi, mode)| (fi, Source::QsyMessage { addressee, mode })),
         Packet::Other { .. } => None,
     }
 }

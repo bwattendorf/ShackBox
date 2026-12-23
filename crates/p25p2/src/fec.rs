@@ -33,7 +33,7 @@ pub mod duid {
 pub fn duid_encode(value: u8) -> [u8; 8] {
     let v = value & 0x0F;
     let d = [(v >> 3) & 1, (v >> 2) & 1, (v >> 1) & 1, v & 1]; // d3..d0
-    // q_j = XOR of all data bits except d_j (extended Hamming (8,4,4)).
+                                                               // q_j = XOR of all data bits except d_j (extended Hamming (8,4,4)).
     let q = [
         d[1] ^ d[2] ^ d[3],
         d[0] ^ d[2] ^ d[3],

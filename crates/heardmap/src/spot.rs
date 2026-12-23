@@ -80,13 +80,21 @@ impl Spot {
 
     /// The receiver callsign as bytes (without the NUL padding).
     pub fn call(&self) -> &[u8] {
-        let n = self.call.iter().position(|&c| c == 0).unwrap_or(self.call.len());
+        let n = self
+            .call
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(self.call.len());
         self.call.get(..n).unwrap_or(&[])
     }
 
     /// The receiver grid as bytes (without the NUL padding).
     pub fn grid(&self) -> &[u8] {
-        let n = self.grid.iter().position(|&c| c == 0).unwrap_or(self.grid.len());
+        let n = self
+            .grid
+            .iter()
+            .position(|&c| c == 0)
+            .unwrap_or(self.grid.len());
         self.grid.get(..n).unwrap_or(&[])
     }
 }
@@ -127,7 +135,13 @@ impl<'a> Collector<'a> {
     /// A collector writing into `out`, measuring from `own_lat_e6`/
     /// `own_lon_e6`, with `now_utc` the current UTC second and `max_age_s`
     /// the oldest spot to keep (0 = keep all).
-    pub fn new(out: &'a mut [Spot], own_lat_e6: i32, own_lon_e6: i32, now_utc: i64, max_age_s: u32) -> Collector<'a> {
+    pub fn new(
+        out: &'a mut [Spot],
+        own_lat_e6: i32,
+        own_lon_e6: i32,
+        now_utc: i64,
+        max_age_s: u32,
+    ) -> Collector<'a> {
         Collector {
             out,
             len: 0,
@@ -203,7 +217,11 @@ impl<'a> Collector<'a> {
         // If the buffer is full and this spot is not newer than the oldest
         // kept, drop it.
         if self.len == self.out.len() {
-            let last = self.out.get(self.len - 1).map(|x| x.time_utc).unwrap_or(i64::MIN);
+            let last = self
+                .out
+                .get(self.len - 1)
+                .map(|x| x.time_utc)
+                .unwrap_or(i64::MIN);
             if s.time_utc <= last {
                 return false;
             }
@@ -275,7 +293,15 @@ mod tests {
     use super::*;
 
     fn raw<'a>(call: &'a [u8], grid: &'a [u8], t: i64) -> Raw<'a> {
-        Raw { call, grid, freq_hz: 14_097_000, time_utc: Some(t), snr_db: Some(-10), band: 14, source: Source::WsprLive }
+        Raw {
+            call,
+            grid,
+            freq_hz: 14_097_000,
+            time_utc: Some(t),
+            snr_db: Some(-10),
+            band: 14,
+            source: Source::WsprLive,
+        }
     }
 
     #[test]

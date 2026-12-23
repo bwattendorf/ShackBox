@@ -6,10 +6,10 @@
 //! (`rxmode_if`): claim it for FT8 first. Integers and pointers only; one
 //! task.
 
+use crate::rxmode_if;
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
 use ft8::modulator::{self, Modulator};
-use crate::rxmode_if;
 use ft8::rx::{Spot, MAX_SPOTS};
 
 /// Frequency samples per mic sample (Open705 `LINK_TX_PER`).
@@ -308,10 +308,19 @@ mod tests {
     #[test]
     fn encode_then_receive_through_the_c_functions() {
         let mut sym = [0u8; 79];
-        assert_eq!(unsafe { sbx_ft8_encode(c"CQ W1BAW FN42".as_ptr(), sym.as_mut_ptr()) }, 0);
+        assert_eq!(
+            unsafe { sbx_ft8_encode(c"CQ W1BAW FN42".as_ptr(), sym.as_mut_ptr()) },
+            0
+        );
         assert!(sym.iter().all(|&s| s < 8));
-        assert_eq!(unsafe { sbx_ft8_encode(c"THIS IS WAY TOO LONG FOR FT8".as_ptr(), sym.as_mut_ptr()) }, -1);
-        assert_eq!(unsafe { sbx_ft8_encode(core::ptr::null(), sym.as_mut_ptr()) }, -1);
+        assert_eq!(
+            unsafe { sbx_ft8_encode(c"THIS IS WAY TOO LONG FOR FT8".as_ptr(), sym.as_mut_ptr()) },
+            -1
+        );
+        assert_eq!(
+            unsafe { sbx_ft8_encode(core::ptr::null(), sym.as_mut_ptr()) },
+            -1
+        );
 
         unsafe { sbx_ft8_encode(c"CQ W1BAW FN42".as_ptr(), sym.as_mut_ptr()) };
         let mut audio = vec![0i16; 15 * 12_000];
@@ -323,7 +332,9 @@ mod tests {
                 phase += w;
             }
         }
-        let _g = rxmode_if::TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _g = rxmode_if::TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         std::thread::Builder::new()
             .stack_size(16 << 20)
             .spawn(move || {
@@ -371,7 +382,10 @@ mod tests {
     fn transmit_sends_the_message_and_ends() {
         let _g = TX_LOCK.lock().unwrap();
         sbx_ft8_tx_stop();
-        assert_eq!(unsafe { sbx_ft8_set_message(c"THIS IS WAY TOO LONG FOR FT8".as_ptr()) }, -1);
+        assert_eq!(
+            unsafe { sbx_ft8_set_message(c"THIS IS WAY TOO LONG FOR FT8".as_ptr()) },
+            -1
+        );
         assert_eq!(unsafe { sbx_ft8_set_message(c"CQ W1BAW FN42".as_ptr()) }, 0);
         sbx_ft8_tx_start();
         assert_eq!(sbx_ft8_tx_pending(), 1);

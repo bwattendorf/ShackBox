@@ -126,7 +126,11 @@ pub fn decode_soft(s: &[f32; 64]) -> Decoded {
             best = k;
         }
     }
-    let ch = if f[best] >= 0.0 { best as u8 } else { best as u8 | 64 };
+    let ch = if f[best] >= 0.0 {
+        best as u8
+    } else {
+        best as u8 | 64
+    };
     let conf = if e > 0.0 { bmag / libm::sqrtf(e) } else { 0.0 };
     Decoded { ch, conf }
 }
@@ -149,7 +153,13 @@ mod tests {
     use super::*;
 
     fn hard_soft(tones: &[u8; BLOCK]) -> impl Fn(usize, usize) -> f32 + '_ {
-        move |n, b| if ungray(tones[n]) >> b & 1 == 1 { -1.0 } else { 1.0 }
+        move |n, b| {
+            if ungray(tones[n]) >> b & 1 == 1 {
+                -1.0
+            } else {
+                1.0
+            }
+        }
     }
 
     #[test]
@@ -245,8 +255,16 @@ mod tests {
         assert!(encode_block(b"Ok!", bits, &mut t));
         for i in 0..bits {
             let d = decode_char(i, bits, |n, b| {
-                let v = if ungray(t[n]) >> b & 1 == 1 { -1.0 } else { 1.0 };
-                if n < 15 { -v } else { v }
+                let v = if ungray(t[n]) >> b & 1 == 1 {
+                    -1.0
+                } else {
+                    1.0
+                };
+                if n < 15 {
+                    -v
+                } else {
+                    v
+                }
             });
             assert_eq!(d.ch, b"Ok!"[i]);
             assert!(d.conf < 1.0);

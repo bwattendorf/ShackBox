@@ -48,11 +48,21 @@ fn digits(b: &[u8]) -> Option<u32> {
 /// optionally with `Z`, fractional seconds, a space for the `T`, or no
 /// seconds. `None` for anything else.
 pub fn parse_tag(t: &[u8]) -> Option<u32> {
-    if t.len() < 16 || t[4] != b'-' || t[7] != b'-' || !(t[10] == b'T' || t[10] == b' ') || t[13] != b':' {
+    if t.len() < 16
+        || t[4] != b'-'
+        || t[7] != b'-'
+        || !(t[10] == b'T' || t[10] == b' ')
+        || t[13] != b':'
+    {
         return None;
     }
     let y = i32::try_from(digits(&t[0..4])?).ok()?;
-    let (mo, d, h, mi) = (digits(&t[5..7])?, digits(&t[8..10])?, digits(&t[11..13])?, digits(&t[14..16])?);
+    let (mo, d, h, mi) = (
+        digits(&t[5..7])?,
+        digits(&t[8..10])?,
+        digits(&t[11..13])?,
+        digits(&t[14..16])?,
+    );
     let mut rest = &t[16..];
     let mut s = 0;
     if let Some(r) = rest.strip_prefix(b":") {
@@ -114,7 +124,15 @@ mod tests {
         assert_eq!(parse_tag(b"2026-12-17 22:00:00"), Some(1_797_544_800));
         assert_eq!(parse_tag(b"2026-12-17T22:00"), Some(1_797_544_800));
         assert_eq!(parse_tag(b"2026-12-17T22:00:07.000Z"), Some(1_797_544_807));
-        for bad in [&b"2026-12-17"[..], b"2026-12-17T24:00:00", b"2026-12-17T22:00:00X", b"2026/12/17T22:00:00", b"2026-12-17T22:00:", b"2026-12-17T22:00:00.Z", b"20x6-12-17T22:00:00"] {
+        for bad in [
+            &b"2026-12-17"[..],
+            b"2026-12-17T24:00:00",
+            b"2026-12-17T22:00:00X",
+            b"2026/12/17T22:00:00",
+            b"2026-12-17T22:00:",
+            b"2026-12-17T22:00:00.Z",
+            b"20x6-12-17T22:00:00",
+        ] {
             assert_eq!(parse_tag(bad), None, "{:?}", core::str::from_utf8(bad));
         }
     }

@@ -113,7 +113,10 @@ impl SpotRequest {
         if !(FREQ_MIN_HZ..=FREQ_MAX_HZ).contains(&freq_hz) {
             return Err(SpotError::BadFrequency);
         }
-        if mode.is_empty() || mode.len() > MODE_MAX || !mode.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'-') {
+        if mode.is_empty()
+            || mode.len() > MODE_MAX
+            || !mode.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'-')
+        {
             return Err(SpotError::BadMode);
         }
         if comments.len() > COMMENT_MAX || !comments.iter().all(|b| (0x20..=0x7E).contains(b)) {
@@ -123,7 +126,14 @@ impl SpotRequest {
         for &b in mode {
             m.push(b.to_ascii_uppercase());
         }
-        Ok(Self { activator, summit, freq_hz, mode: m, comments: Text::from_bytes(comments), poster })
+        Ok(Self {
+            activator,
+            summit,
+            freq_hz,
+            mode: m,
+            comments: Text::from_bytes(comments),
+            poster,
+        })
     }
 
     /// The JSON request body into `buf`; its length. Refused (nothing

@@ -1,7 +1,7 @@
-use crate::prelude::*;
 use crate::ax25::{self, AprsType};
 use crate::bits::{Bits, Reader};
 use crate::cq;
+use crate::prelude::*;
 use xara_phy::crc::crc16_genibus;
 use xara_phy::hf::ctrl::code::{CQ, KISS, KISS_L1, KISS_L2, KISS_L4};
 use xara_phy::hf::ctrl::{Codebook, Fmt, Role};
@@ -23,7 +23,12 @@ pub fn unproto_entries(cb: &Codebook) -> Vec<CtrlEntry> {
     Fmt::ALL
         .into_iter()
         .flat_map(|fmt| KISS.into_iter().chain([CQ]).map(move |code| (fmt, code)))
-        .map(|(fmt, code)| CtrlEntry { code, fmt, tag: 0, codeword: cb.tx(fmt, code).clone() })
+        .map(|(fmt, code)| CtrlEntry {
+            code,
+            fmt,
+            tag: 0,
+            codeword: cb.tx(fmt, code).clone(),
+        })
         .collect()
 }
 pub const MAX_QUEUED_BYTES: usize = 5000;
@@ -54,11 +59,15 @@ pub fn generic_encode(data: &[u8]) -> Vec<u8> {
 }
 
 pub fn generic_decode(buf: &[u8]) -> Vec<u8> {
-    let Some((&hdr, body)) = buf.split_first() else { return Vec::new() };
+    let Some((&hdr, body)) = buf.split_first() else {
+        return Vec::new();
+    };
     if hdr & 1 == 0 {
         return body.to_vec();
     }
-    Reader::new(&Bits::unpack(body).0).text7().unwrap_or_default()
+    Reader::new(&Bits::unpack(body).0)
+        .text7()
+        .unwrap_or_default()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,9 +102,15 @@ pub fn encode(cmd: Command, data: &[u8]) -> Result<Buffer, Error> {
     match cmd {
         Command::Ax25 | Command::Ax25Long => {
             let (bytes, rec) = ax25::encode(data, cmd)?;
-            Ok(Buffer { bytes, aprs_type: rec.aprs_type })
+            Ok(Buffer {
+                bytes,
+                aprs_type: rec.aprs_type,
+            })
         }
-        Command::Generic => Ok(Buffer { bytes: generic_encode(data), aprs_type: AprsType::Text }),
+        Command::Generic => Ok(Buffer {
+            bytes: generic_encode(data),
+            aprs_type: AprsType::Text,
+        }),
     }
 }
 
@@ -128,7 +143,11 @@ pub const fn level_for_code(code: u32) -> Option<Record> {
 }
 
 pub fn payload_field(level: Record) -> usize {
-    if level == cq::RECORD { cq::PAYLOAD } else { BW.level(level).payload() as usize }
+    if level == cq::RECORD {
+        cq::PAYLOAD
+    } else {
+        BW.level(level).payload() as usize
+    }
 }
 
 pub fn frame_len(level: Record) -> usize {
@@ -141,7 +160,10 @@ fn frags_needed(total: usize, field: usize) -> usize {
 
 pub fn choose_level(total: usize, aprs_type: AprsType) -> Record {
     let limit = if aprs_type.has_position() { 3 } else { 2 };
-    [Record::ONE, L2].into_iter().find(|&l| frags_needed(total, payload_field(l)) <= limit).unwrap_or(L4)
+    [Record::ONE, L2]
+        .into_iter()
+        .find(|&l| frags_needed(total, payload_field(l)) <= limit)
+        .unwrap_or(L4)
 }
 
 pub fn fragment_count(total: usize, level: Record) -> usize {
@@ -149,7 +171,11 @@ pub fn fragment_count(total: usize, level: Record) -> usize {
 }
 
 pub fn count_for_field(total: usize, field: usize) -> usize {
-    if total <= field { 1 } else { frags_needed(total, field) }
+    if total <= field {
+        1
+    } else {
+        frags_needed(total, field)
+    }
 }
 
 pub const HF_CRC_MASK: u8 = 0xF0;
@@ -178,14 +204,19 @@ pub fn split(b: &[u8], count: usize, field: usize) -> Vec<Vec<u8>> {
 }
 
 pub fn split_masked(b: &[u8], count: usize, field: usize, crc_mask: u8) -> Vec<Vec<u8>> {
-    let Some((&hdr, mut rest)) = b.split_first() else { return Vec::new() };
+    let Some((&hdr, mut rest)) = b.split_first() else {
+        return Vec::new();
+    };
     let mut out = Vec::with_capacity(count);
     while out.is_empty() || !rest.is_empty() {
         let mut f = vec![hdr | 0x80];
         if out.is_empty() && count > 1 {
             f.push((count as u8).wrapping_sub(2) | crc_bits(b, crc_mask));
         }
-        let Some(room) = field.checked_sub(f.len()).filter(|&r| r > 0 || rest.is_empty()) else {
+        let Some(room) = field
+            .checked_sub(f.len())
+            .filter(|&r| r > 0 || rest.is_empty())
+        else {
             return Vec::new();
         };
         let n = rest.len().min(room);
@@ -227,7 +258,13 @@ pub enum Push {
 
 impl Reassembler {
     pub fn with_crc_mask(crc_mask: u8) -> Self {
-        Reassembler { buf: Vec::new(), nfrag: 0, count: 0, crc_mask, overflow: false }
+        Reassembler {
+            buf: Vec::new(),
+            nfrag: 0,
+            count: 0,
+            crc_mask,
+            overflow: false,
+        }
     }
 
     pub fn push(&mut self, f: &[u8], level: Record) -> Push {
@@ -236,12 +273,21 @@ impl Reassembler {
             return Push::Dropped;
         }
         let (_, _, full) = Control::from_byte(f[f.len() - 3]);
-        let n = if full { field } else { f[..field].iter().rposition(|&b| b == TERMINATOR).unwrap_or(0) };
+        let n = if full {
+            field
+        } else {
+            f[..field]
+                .iter()
+                .rposition(|&b| b == TERMINATOR)
+                .unwrap_or(0)
+        };
         self.join(f, n)
     }
 
     pub fn join(&mut self, f: &[u8], n: usize) -> Push {
-        let Some(d) = f.get(..n).filter(|d| !d.is_empty()) else { return Push::Dropped };
+        let Some(d) = f.get(..n).filter(|d| !d.is_empty()) else {
+            return Push::Dropped;
+        };
         let more = d[0] & 0x80 != 0;
         if self.overflow {
             self.overflow = more;
@@ -250,7 +296,9 @@ impl Reassembler {
         let mut start = 1;
         if self.buf.is_empty() {
             if more {
-                let Some(&c) = f.get(1) else { return Push::Dropped };
+                let Some(&c) = f.get(1) else {
+                    return Push::Dropped;
+                };
                 start = 2;
                 self.count = c;
             }

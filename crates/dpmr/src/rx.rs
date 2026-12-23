@@ -70,8 +70,14 @@ pub enum Event {
     },
     /// The called and calling IDs from a superframe whose four CCHs all
     /// passed their CRC (late entry).
-    Ids { called: u32, calling: u32 },
-    End { end: End, crc_ok: bool },
+    Ids {
+        called: u32,
+        calling: u32,
+    },
+    End {
+        end: End,
+        crc_ok: bool,
+    },
     /// The call's next frame was not found.
     Lost,
 }
@@ -123,12 +129,20 @@ struct Candidate {
 enum State {
     Hunt,
     /// Reading `need` symbols, the next centred at `next`.
-    Read { job: Job, next: u64 },
+    Read {
+        job: Job,
+        next: u64,
+    },
     /// Waiting to test FS2/FS3 whose last symbol should be centred at `t`.
-    Predict { t: u64, in_call: bool },
+    Predict {
+        t: u64,
+        in_call: bool,
+    },
     /// Mid-pair: re-time on the channel code whose last symbol should be
     /// centred at `t`.
-    AlignCc { t: u64 },
+    AlignCc {
+        t: u64,
+    },
 }
 
 struct Pattern {
@@ -140,7 +154,12 @@ struct Pattern {
 
 impl Pattern {
     const fn empty() -> Self {
-        Pattern { sym: [0.0; 24], len: 1, mean: 0.0, var: 0.0 }
+        Pattern {
+            sym: [0.0; 24],
+            len: 1,
+            mean: 0.0,
+            var: 0.0,
+        }
     }
 
     fn new(v: u64, bits: u32) -> Self {
@@ -152,8 +171,17 @@ impl Pattern {
             *d = f32::from(x);
         }
         let mean = sym.iter().take(len).sum::<f32>() / len as f32;
-        let var = sym.iter().take(len).map(|x| (x - mean) * (x - mean)).sum::<f32>();
-        Pattern { sym, len, mean, var }
+        let var = sym
+            .iter()
+            .take(len)
+            .map(|x| (x - mean) * (x - mean))
+            .sum::<f32>();
+        Pattern {
+            sym,
+            len,
+            mean,
+            var,
+        }
     }
 }
 
@@ -239,7 +267,16 @@ impl Receiver {
             ev: [None; EVQ],
             ev_head: 0,
             ev_len: 0,
-            stats: Stats { headers: 0, frames: 0, cch_bad: 0, ends: 0, lost: 0, corrected: 0, uncorrectable: 0, dropped: 0 },
+            stats: Stats {
+                headers: 0,
+                frames: 0,
+                cch_bad: 0,
+                ends: 0,
+                lost: 0,
+                corrected: 0,
+                uncorrectable: 0,
+                dropped: 0,
+            },
         }
     }
 
@@ -315,7 +352,10 @@ impl Receiver {
     }
 
     fn at(&self, t: u64) -> f32 {
-        self.ring.get((t % RING as u64) as usize).copied().unwrap_or(0.0)
+        self.ring
+            .get((t % RING as u64) as usize)
+            .copied()
+            .unwrap_or(0.0)
     }
 
     /// Correlation of the pattern against symbol-spaced samples whose last
@@ -399,8 +439,18 @@ impl Receiver {
         let mut consider = |sync: Sync, r: Option<(f32, f32, f32)>, thr: f32, sign: f32| {
             if let Some((r, g, c)) = r {
                 let (r, g) = (r * sign, g * sign);
-                if r >= thr && (GAIN_MIN..=GAIN_MAX).contains(&g) && best.is_none_or(|b| r > b.score) {
-                    best = Some(Candidate { sync, score: r, t, gain: g, offset: c, age: 0 });
+                if r >= thr
+                    && (GAIN_MIN..=GAIN_MAX).contains(&g)
+                    && best.is_none_or(|b| r > b.score)
+                {
+                    best = Some(Candidate {
+                        sync,
+                        score: r,
+                        t,
+                        gain: g,
+                        offset: c,
+                        age: 0,
+                    });
                 }
             }
         };
@@ -436,7 +486,10 @@ impl Receiver {
         // For FS4 (FS1 with every symbol negated) `hunt` already turned the
         // fit's sign round, so the gain is the signal's own.
         self.got = 0;
-        self.state = State::Read { job, next: c.t + SPS as u64 };
+        self.state = State::Read {
+            job,
+            next: c.t + SPS as u64,
+        };
     }
 
     fn decide(&self, x: f32) -> i8 {
@@ -465,11 +518,16 @@ impl Receiver {
         };
         if job == Job::Pair && self.got == 180 {
             // End of the FS2 frame: the CC frame starts with the code.
-            self.state = State::AlignCc { t: next + (SPS * 12) as u64 };
+            self.state = State::AlignCc {
+                t: next + (SPS * 12) as u64,
+            };
             return;
         }
         if self.got < need {
-            self.state = State::Read { job, next: next + SPS as u64 };
+            self.state = State::Read {
+                job,
+                next: next + SPS as u64,
+            };
             return;
         }
         // The last symbol read is centred at `next`.
@@ -477,11 +535,17 @@ impl Receiver {
             Job::Header(kind) => {
                 self.finish_header(kind);
                 // A superframe or an END may follow at once.
-                self.state = State::Predict { t: next + (SPS * 12) as u64, in_call: self.in_call };
+                self.state = State::Predict {
+                    t: next + (SPS * 12) as u64,
+                    in_call: self.in_call,
+                };
             }
             Job::Pair => {
                 self.state = if self.finish_pair() {
-                    State::Predict { t: next + (SPS * 12) as u64, in_call: true }
+                    State::Predict {
+                        t: next + (SPS * 12) as u64,
+                        in_call: true,
+                    }
                 } else {
                     State::Hunt
                 };
@@ -507,7 +571,10 @@ impl Receiver {
             for dt in 0..7u64 {
                 let t = tp + dt - 3;
                 if let Some((r, g, c)) = self.corr(&p, t) {
-                    if r >= THR_PRED && (GAIN_MIN..=GAIN_MAX).contains(&g) && best.is_none_or(|b| r > b.0) {
+                    if r >= THR_PRED
+                        && (GAIN_MIN..=GAIN_MAX).contains(&g)
+                        && best.is_none_or(|b| r > b.0)
+                    {
                         best = Some((r, t, g, c, i as u8));
                     }
                 }
@@ -529,7 +596,10 @@ impl Receiver {
             }
         }
         self.got = 192;
-        self.state = State::Read { job: Job::Pair, next: t_end + SPS as u64 };
+        self.state = State::Read {
+            job: Job::Pair,
+            next: t_end + SPS as u64,
+        };
     }
 
     fn predict(&mut self, tp: u64, in_call: bool) {
@@ -538,7 +608,10 @@ impl Receiver {
             let t = tp + dt - 3;
             for (sync, p) in [(Sync::Fs2, &self.fs2), (Sync::Fs3, &self.fs3)] {
                 if let Some((r, g, c)) = self.corr(p, t) {
-                    if r >= THR_PRED && (GAIN_MIN..=GAIN_MAX).contains(&g) && best.is_none_or(|b| r > b.1) {
+                    if r >= THR_PRED
+                        && (GAIN_MIN..=GAIN_MAX).contains(&g)
+                        && best.is_none_or(|b| r > b.1)
+                    {
                         best = Some((sync, r, t, g, c));
                     }
                 }
@@ -546,7 +619,14 @@ impl Receiver {
         }
         match best {
             Some((sync, score, t, gain, offset)) => {
-                self.start(Candidate { sync, score, t, gain, offset, age: 0 });
+                self.start(Candidate {
+                    sync,
+                    score,
+                    t,
+                    gain,
+                    offset,
+                    age: 0,
+                });
             }
             None => {
                 if in_call {
@@ -601,7 +681,11 @@ impl Receiver {
             self.stats.uncorrectable = self.stats.uncorrectable.wrapping_add(d.uncorrectable);
         }
         let copies_ok = u8::from(da.crc_ok) + u8::from(db.crc_ok);
-        let use_bits = if da.crc_ok || !db.crc_ok { da.bits } else { db.bits };
+        let use_bits = if da.crc_ok || !db.crc_ok {
+            da.bits
+        } else {
+            db.bits
+        };
         let header = Header::from_bits(&use_bits);
         self.stats.headers = self.stats.headers.wrapping_add(1);
         if copies_ok > 0 && kind == HeaderKind::Message && header.mt == 0 {
@@ -611,7 +695,13 @@ impl Receiver {
         self.ids_have = 0;
         // A header neither copy of which passes is most likely noise.
         if copies_ok > 0 {
-            self.emit(Event::Header { kind, header, crc_ok: true, copies_ok, cc });
+            self.emit(Event::Header {
+                kind,
+                header,
+                crc_ok: true,
+                copies_ok,
+                cc,
+            });
         }
     }
 
@@ -652,7 +742,13 @@ impl Receiver {
                 self.ids_have |= 1 << frame;
             }
         }
-        self.emit(Event::Frame { frame, cch, cch_ok: d.crc_ok, cc, tch });
+        self.emit(Event::Frame {
+            frame,
+            cch,
+            cch_ok: d.crc_ok,
+            cc,
+            tch,
+        });
         if frame == 3 && self.ids_have == 0xF {
             let called = (u32::from(self.ids[0]) << 12) | u32::from(self.ids[1]);
             let calling = (u32::from(self.ids[2]) << 12) | u32::from(self.ids[3]);
@@ -702,7 +798,10 @@ impl Receiver {
         self.ids_have = 0;
         // Outside a call, an END that fails its CRC is most likely noise.
         if d.crc_ok || self.in_call {
-            self.emit(Event::End { end: End::from_bits(&d.bits), crc_ok: d.crc_ok });
+            self.emit(Event::End {
+                end: End::from_bits(&d.bits),
+                crc_ok: d.crc_ok,
+            });
         }
     }
 }

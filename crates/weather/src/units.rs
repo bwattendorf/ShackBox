@@ -59,9 +59,19 @@ pub struct Units {
 
 impl Units {
     /// The US default: °F, mph, inHg, miles.
-    pub const US: Units = Units { temp: Temp::F, speed: Speed::Mph, press: Press::InHg, dist: Dist::Miles };
+    pub const US: Units = Units {
+        temp: Temp::F,
+        speed: Speed::Mph,
+        press: Press::InHg,
+        dist: Dist::Miles,
+    };
     /// Metric: °C, km/h, hPa, km.
-    pub const METRIC: Units = Units { temp: Temp::C, speed: Speed::Kmh, press: Press::HPa, dist: Dist::Km };
+    pub const METRIC: Units = Units {
+        temp: Temp::C,
+        speed: Speed::Kmh,
+        press: Press::HPa,
+        dist: Dist::Km,
+    };
 
     /// The settings byte: bit 0 °C, bit 1 km/h, bit 2 hPa, bit 3 km; 0 is
     /// the US default (so a settings file from before this byte existed,
@@ -76,7 +86,10 @@ impl Units {
     }
 
     pub fn to_byte(self) -> u8 {
-        u8::from(self.temp == Temp::C) | u8::from(self.speed == Speed::Kmh) << 1 | u8::from(self.press == Press::HPa) << 2 | u8::from(self.dist == Dist::Km) << 3
+        u8::from(self.temp == Temp::C)
+            | u8::from(self.speed == Speed::Kmh) << 1
+            | u8::from(self.press == Press::HPa) << 2
+            | u8::from(self.dist == Dist::Km) << 3
     }
 
     /// A temperature (tenths of °C) in tenths of the chosen unit.
@@ -165,7 +178,7 @@ mod tests {
         assert_eq!(f10_to_c10(2120), 1000);
         assert_eq!(f10_to_c10(-400), -400);
         assert_eq!(f10_to_c10(340), 11); // 34 F is 1.1 C
-        // F -> C -> F returns the same tenth across the usual range.
+                                         // F -> C -> F returns the same tenth across the usual range.
         for f10 in (-600..=1300).step_by(10) {
             let c10 = i16::try_from(f10_to_c10(f10)).unwrap();
             assert!((i64::from(us.temp_x10(c10)) - f10).abs() <= 1, "{f10}");

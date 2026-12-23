@@ -28,7 +28,10 @@ const BANDS: [(u32, u32, &str); 17] = [
 
 /// The band of a frequency in kHz, or `None` outside them.
 pub fn of_khz(khz: u32) -> Option<&'static str> {
-    BANDS.iter().find(|(lo, hi, _)| (*lo..=*hi).contains(&khz)).map(|b| b.2)
+    BANDS
+        .iter()
+        .find(|(lo, hi, _)| (*lo..=*hi).contains(&khz))
+        .map(|b| b.2)
 }
 
 /// The band of a frequency in Hz.

@@ -69,7 +69,12 @@ pub struct Entry {
 }
 
 const fn e(ita: &[u8; 5], sig: &[u8; 7], letter: u8, figure: u8) -> Entry {
-    Entry { code: code(sig), ita2: ita2(ita), letter, figure }
+    Entry {
+        code: code(sig),
+        ita2: ita2(ita),
+        letter,
+        figure,
+    }
 }
 
 /// Table 1, in combination-number order (index 0 is combination No. 1).
@@ -246,7 +251,12 @@ mod tests {
                 c => assert_eq!(decode(t.ita2, Shift::Letters), c, "letter {}", c as char),
             }
             if t.figure.is_ascii_digit() {
-                assert_eq!(decode(t.ita2, Shift::Figures), t.figure, "figure {}", t.figure as char);
+                assert_eq!(
+                    decode(t.ita2, Shift::Figures),
+                    t.figure,
+                    "figure {}",
+                    t.figure as char
+                );
             }
         }
     }
@@ -259,7 +269,9 @@ mod tests {
         assert_eq!(find(b'#'), None);
         for c in (b'A'..=b'Z').chain(b'0'..=b'9') {
             let (code, _) = find(c).unwrap();
-            let Some(Sym::Traffic(i)) = lookup(code) else { panic!() };
+            let Some(Sym::Traffic(i)) = lookup(code) else {
+                panic!()
+            };
             let t = TABLE[i as usize];
             assert!(t.letter == c || t.figure == c);
         }

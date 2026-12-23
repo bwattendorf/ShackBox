@@ -18,11 +18,20 @@ fn part(t: &[u8], a: usize, b: usize) -> Option<u32> {
 /// seconds and fractional seconds (`2026-12-20T23:51:00.123+00:00`).
 /// `None` for anything else.
 pub fn parse_iso(t: &[u8]) -> Option<u32> {
-    if t.get(4) != Some(&b'-') || t.get(7) != Some(&b'-') || !matches!(t.get(10), Some(b'T' | b' ')) || t.get(13) != Some(&b':') {
+    if t.get(4) != Some(&b'-')
+        || t.get(7) != Some(&b'-')
+        || !matches!(t.get(10), Some(b'T' | b' '))
+        || t.get(13) != Some(&b':')
+    {
         return None;
     }
     let y = i32::try_from(part(t, 0, 4)?).ok()?;
-    let (mo, d, h, mi) = (part(t, 5, 7)?, part(t, 8, 10)?, part(t, 11, 13)?, part(t, 14, 16)?);
+    let (mo, d, h, mi) = (
+        part(t, 5, 7)?,
+        part(t, 8, 10)?,
+        part(t, 11, 13)?,
+        part(t, 14, 16)?,
+    );
     let mut rest = t.get(16..)?;
     let mut s = 0;
     if let Some(r) = rest.strip_prefix(b":") {
@@ -38,7 +47,8 @@ pub fn parse_iso(t: &[u8]) -> Option<u32> {
     }
     let off: i64 = match rest {
         b"" | b"Z" => 0,
-        [sign @ (b'+' | b'-'), oh1, oh2, b':', om1, om2] | [sign @ (b'+' | b'-'), oh1, oh2, om1, om2] => {
+        [sign @ (b'+' | b'-'), oh1, oh2, b':', om1, om2]
+        | [sign @ (b'+' | b'-'), oh1, oh2, om1, om2] => {
             let oh = digits(&[*oh1, *oh2])?;
             let om = digits(&[*om1, *om2])?;
             if oh > 23 || om > 59 {
@@ -94,7 +104,17 @@ mod tests {
 
     #[test]
     fn junk_is_refused() {
-        for bad in [&b""[..], b"2026-12-20", b"2026-13-20T00:00:00Z", b"2026-12-20T25:00:00Z", b"2026-12-20T00:00:00-5:00", b"2026-12-20T00:00:00+24:00", b"2026-12-20T00:00:00ZZ", b"2026-12-20T00:00:00.Z", b"x026-12-20T00:00:00Z"] {
+        for bad in [
+            &b""[..],
+            b"2026-12-20",
+            b"2026-13-20T00:00:00Z",
+            b"2026-12-20T25:00:00Z",
+            b"2026-12-20T00:00:00-5:00",
+            b"2026-12-20T00:00:00+24:00",
+            b"2026-12-20T00:00:00ZZ",
+            b"2026-12-20T00:00:00.Z",
+            b"x026-12-20T00:00:00Z",
+        ] {
             assert_eq!(parse_iso(bad), None, "{:?}", core::str::from_utf8(bad));
         }
         // Before 1970 after the offset.
@@ -103,9 +123,18 @@ mod tests {
 
     #[test]
     fn swpc_stamps() {
-        assert_eq!(parse_date_time(b"2026-12-20", b"00:00:00"), parse_iso(b"2026-12-20T00:00:00Z"));
-        assert_eq!(parse_date_time(b"2026-12-19", b"17:19:00"), parse_iso(b"2026-12-19T17:19:00Z"));
-        assert_eq!(parse_date_time(b"2026-12-19", b""), parse_iso(b"2026-12-19T00:00:00Z"));
+        assert_eq!(
+            parse_date_time(b"2026-12-20", b"00:00:00"),
+            parse_iso(b"2026-12-20T00:00:00Z")
+        );
+        assert_eq!(
+            parse_date_time(b"2026-12-19", b"17:19:00"),
+            parse_iso(b"2026-12-19T17:19:00Z")
+        );
+        assert_eq!(
+            parse_date_time(b"2026-12-19", b""),
+            parse_iso(b"2026-12-19T00:00:00Z")
+        );
         assert_eq!(parse_date_time(b"2026-12-19", b"17:19"), None);
         assert_eq!(parse_date_time(b"2026/12/19", b"17:19:00"), None);
     }

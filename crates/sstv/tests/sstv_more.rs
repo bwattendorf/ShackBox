@@ -9,13 +9,24 @@
 use sstv::{Decoder, Encoder, Event, Image, Mode};
 
 /// The modes this file covers.
-const MORE: [Mode; 8] =
-    [Mode::M3, Mode::M4, Mode::S3, Mode::S4, Mode::SC2180, Mode::PD50, Mode::PD160, Mode::PD240];
+const MORE: [Mode; 8] = [
+    Mode::M3,
+    Mode::M4,
+    Mode::S3,
+    Mode::S4,
+    Mode::SC2180,
+    Mode::PD50,
+    Mode::PD160,
+    Mode::PD240,
+];
 
 struct Rng(u64);
 impl Rng {
     fn next(&mut self) -> f32 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (self.0 >> 40) as f32 / (1u64 << 24) as f32
     }
     fn gauss(&mut self) -> f32 {
@@ -30,11 +41,22 @@ struct Picture {
 }
 impl Picture {
     fn of(m: Mode) -> Picture {
-        Picture { w: m.width(), h: m.height() }
+        Picture {
+            w: m.width(),
+            h: m.height(),
+        }
     }
     fn px(&self, x: usize, y: usize) -> [u8; 3] {
-        let bars = if (x / (self.w / 8)).is_multiple_of(2) { 40 } else { 215 };
-        [(x * 255 / (self.w - 1)) as u8, (y * 255 / (self.h - 1)) as u8, bars]
+        let bars = if (x / (self.w / 8)).is_multiple_of(2) {
+            40
+        } else {
+            215
+        };
+        [
+            (x * 255 / (self.w - 1)) as u8,
+            (y * 255 / (self.h - 1)) as u8,
+            bars,
+        ]
     }
 }
 impl Image for Picture {
@@ -103,7 +125,10 @@ fn noisy(clean: &[i16], snr_db: f64, seed: u64) -> Vec<i16> {
     // SNR in 3 kHz of the 6 kHz audio band.
     let sigma = (p / 10f64.powf(snr_db / 10.0) * 2.0).sqrt() as f32;
     let mut rng = Rng(seed);
-    clean.iter().map(|&v| (v as f32 + sigma * rng.gauss()) as i16).collect()
+    clean
+        .iter()
+        .map(|&v| (v as f32 + sigma * rng.gauss()) as i16)
+        .collect()
 }
 
 struct Got {
@@ -115,7 +140,13 @@ struct Got {
 }
 
 fn decode(audio: &[i16]) -> Got {
-    let mut g = Got { mode: None, lines: vec![None; 496], order_ok: true, ended: false, lost: false };
+    let mut g = Got {
+        mode: None,
+        lines: vec![None; 496],
+        order_ok: true,
+        ended: false,
+        lost: false,
+    };
     let mut d = Decoder::new();
     let mut audio = audio.to_vec();
     audio.extend(std::iter::repeat_n(0i16, 600));
@@ -216,7 +247,12 @@ fn the_new_timing_matches_the_published_line_lengths() {
     for m in MORE {
         let a = encode(m, 12_000);
         let want = (910_000_000 + m.picture_ns()) as f64 / 1e9 * 12_000.0;
-        assert!((a.len() as f64 - want).abs() < 2.0, "{}: {} samples, want {want}", m.name(), a.len());
+        assert!(
+            (a.len() as f64 - want).abs() < 2.0,
+            "{}: {} samples, want {want}",
+            m.name(),
+            a.len()
+        );
     }
 }
 
@@ -263,7 +299,11 @@ fn a_noisy_new_picture_still_comes_through() {
             assert_eq!(g.mode, Some(m), "{} {snr} dB", m.name());
             let (e, missing) = error(m, &g, skip(m));
             println!("{} {snr} dB: error {e:.2}, {missing} missing", m.name());
-            assert!(missing <= 4 && e < limit, "{} {snr} dB: error {e}, {missing} missing", m.name());
+            assert!(
+                missing <= 4 && e < limit,
+                "{} {snr} dB: error {e}, {missing} missing",
+                m.name()
+            );
             assert!(e >= last - 0.5, "more noise, not less error");
             last = e;
         }
@@ -277,7 +317,11 @@ fn the_noise_floor_where_vis_is_missed() {
     for m in MORE {
         let clean = encode(m, 12_000);
         let g = decode(&noisy(&clean, 10.0, 5));
-        assert!(g.mode.is_none() || g.mode == Some(m), "{}: wrong mode under noise", m.name());
+        assert!(
+            g.mode.is_none() || g.mode == Some(m),
+            "{}: wrong mode under noise",
+            m.name()
+        );
     }
 }
 
@@ -290,7 +334,11 @@ fn a_wrong_sample_clock_is_followed_line_by_line() {
             assert_eq!(g.mode, Some(m), "{} ratio {ratio}", m.name());
             let (e, missing) = error(m, &g, skip(m) + 1);
             println!("{} ratio {ratio}: error {e:.2}", m.name());
-            assert!(missing == 0 && g.ended && e < 7.0, "{} ratio {ratio}: error {e}, {missing} missing", m.name());
+            assert!(
+                missing == 0 && g.ended && e < 7.0,
+                "{} ratio {ratio}: error {e}, {missing} missing",
+                m.name()
+            );
         }
     }
 }
@@ -304,7 +352,11 @@ fn a_receiver_tuned_off_is_corrected() {
             assert_eq!(g.mode, Some(m), "{} {hz} Hz", m.name());
             let (e, missing) = error(m, &g, skip(m));
             println!("{} shift {hz}: error {e:.2}", m.name());
-            assert!(missing == 0 && e < 6.0, "{} shift {hz} Hz: error {e}, {missing} missing", m.name());
+            assert!(
+                missing == 0 && e < 6.0,
+                "{} shift {hz} Hz: error {e}, {missing} missing",
+                m.name()
+            );
         }
     }
 }
@@ -312,7 +364,12 @@ fn a_receiver_tuned_off_is_corrected() {
 #[test]
 fn the_transmitter_rate_does_not_matter() {
     // One mode per family at a different rate, resampled to 12 kHz.
-    for (m, rate) in [(Mode::M3, 8_000u32), (Mode::S4, 48_000), (Mode::SC2180, 24_000), (Mode::PD160, 24_000)] {
+    for (m, rate) in [
+        (Mode::M3, 8_000u32),
+        (Mode::S4, 48_000),
+        (Mode::SC2180, 24_000),
+        (Mode::PD160, 24_000),
+    ] {
         let x = encode(m, rate);
         let ratio = rate as f64 / 12_000.0;
         let cut = (1.0 / ratio).min(1.0) * 0.9;
@@ -325,7 +382,11 @@ fn the_transmitter_rate_does_not_matter() {
                 for j in (k - 16)..=(k + 16) {
                     let d = t - j as f64;
                     let w = 0.5 + 0.5 * (std::f64::consts::PI * d / 17.0).cos();
-                    let sinc = if d == 0.0 { 1.0 } else { (std::f64::consts::PI * cut * d).sin() / (std::f64::consts::PI * cut * d) };
+                    let sinc = if d == 0.0 {
+                        1.0
+                    } else {
+                        (std::f64::consts::PI * cut * d).sin() / (std::f64::consts::PI * cut * d)
+                    };
                     if j >= 0 && (j as usize) < x.len() {
                         s += x[j as usize] as f64 * w * sinc * cut;
                     }
@@ -336,7 +397,11 @@ fn the_transmitter_rate_does_not_matter() {
         let g = decode(&at12);
         assert_eq!(g.mode, Some(m), "{} at {rate}", m.name());
         let (e, missing) = error(m, &g, skip(m) + 1);
-        assert!(missing <= 2 && e < 8.0, "{} at {rate}: error {e}, {missing} missing", m.name());
+        assert!(
+            missing <= 2 && e < 8.0,
+            "{} at {rate}: error {e}, {missing} missing",
+            m.name()
+        );
     }
 }
 

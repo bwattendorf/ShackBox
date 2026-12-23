@@ -1,6 +1,3 @@
-use crate::fx::F64Ext;
-use crate::prelude::*;
-use crate::dsp::Baseband;
 use super::ctrl::{CtrlDetection, CtrlDetector, CtrlEntry};
 use super::frontend::FrontEnd;
 use super::fsk::FskEngine;
@@ -9,14 +6,17 @@ use super::psk::PskEngine;
 use super::{DEC, FS3};
 use crate::dat::RecordTables;
 use crate::decode::FrameDecoder;
+use crate::dsp::Baseband;
 use crate::dsp::Track;
+use crate::fx::F64Ext;
 use crate::hf;
 use crate::hf::level::{Bandwidth, Record, Waveform};
-use crate::receiver::{Assemble, Assembly, Muted, Pending, continues};
 use crate::phasor::Phasors;
-use num_complex::{Complex32, Complex64};
+use crate::prelude::*;
+use crate::receiver::{Assemble, Assembly, Muted, Pending, continues};
 use alloc::collections::BTreeMap;
 use core::f64::consts::PI;
+use num_complex::{Complex32, Complex64};
 
 pub use crate::receiver::DecodeStats;
 
@@ -24,7 +24,11 @@ const BUF_SECONDS: f64 = 24.0;
 const SEARCH_HZ_LINKED: f64 = 30.0;
 const SEARCH_HZ_UNLINKED: f64 = 117.0;
 /// The widest search: the FSK engines keep sums for this many bins.
-pub(crate) const SEARCH_HZ_MAX: f64 = if SEARCH_HZ_LINKED > SEARCH_HZ_UNLINKED { SEARCH_HZ_LINKED } else { SEARCH_HZ_UNLINKED };
+pub(crate) const SEARCH_HZ_MAX: f64 = if SEARCH_HZ_LINKED > SEARCH_HZ_UNLINKED {
+    SEARCH_HZ_LINKED
+} else {
+    SEARCH_HZ_UNLINKED
+};
 const GRACE: i64 = (0.04 * FS3) as i64;
 const CONFIRM_GAP: i64 = 8;
 const CONFIRM_GAP_PSK: i64 = 48;
@@ -161,7 +165,11 @@ impl Engine {
     }
 
     fn ofdm(&self) -> Option<&OfdmEngine> {
-        if let Engine::Ofdm(e) = self { Some(e) } else { None }
+        if let Engine::Ofdm(e) = self {
+            Some(e)
+        } else {
+            None
+        }
     }
 
     fn is_psk(&self) -> bool {
@@ -184,11 +192,26 @@ impl Engine {
         }
     }
 
-    fn decode(&self, buf: &dyn Baseband, dec: &FrameDecoder, t: i64, index: usize, k: Hint) -> Option<Decoded> {
+    fn decode(
+        &self,
+        buf: &dyn Baseband,
+        dec: &FrameDecoder,
+        t: i64,
+        index: usize,
+        k: Hint,
+    ) -> Option<Decoded> {
         match self {
-            Engine::Fsk(e) => e.decode(buf, dec, t, if let Hint::Fsk(d) = k { d } else { 0 }, index),
+            Engine::Fsk(e) => {
+                e.decode(buf, dec, t, if let Hint::Fsk(d) = k { d } else { 0 }, index)
+            }
             Engine::Psk(e) => e.decode(buf, dec, t, index),
-            Engine::Ofdm(e) => e.decode(buf, dec, t, if let Hint::Ofdm(fh) = k { fh } else { 0.0 }, index),
+            Engine::Ofdm(e) => e.decode(
+                buf,
+                dec,
+                t,
+                if let Hint::Ofdm(fh) = k { fh } else { 0.0 },
+                index,
+            ),
         }
     }
 }
@@ -230,7 +253,12 @@ impl Receiver {
         Self::new(bw, &[], 1, None)
     }
 
-    pub fn new(bw: Bandwidth, records: &[Record], nframes: usize, ctrl: Option<&[CtrlEntry]>) -> Self {
+    pub fn new(
+        bw: Bandwidth,
+        records: &[Record],
+        nframes: usize,
+        ctrl: Option<&[CtrlEntry]>,
+    ) -> Self {
         let mut rx = Self {
             bw,
             fe: FrontEnd::new(),
@@ -253,17 +281,27 @@ impl Receiver {
     }
 
     pub fn search_hz(&self) -> f64 {
-        if self.linked { SEARCH_HZ_LINKED } else { SEARCH_HZ_UNLINKED }
+        if self.linked {
+            SEARCH_HZ_LINKED
+        } else {
+            SEARCH_HZ_UNLINKED
+        }
     }
 
     pub fn expect(&mut self, records: &[Record], nframes: Option<usize>) {
         for &r in records {
             if !self.engines.contains_key(&r) {
-                let Some(mut e) = Engine::new(self.bw, r, &self.dec.tables[r.index()], hf::psk_phasors(), hf::ofdm_phasors())
-                else {
+                let Some(mut e) = Engine::new(
+                    self.bw,
+                    r,
+                    &self.dec.tables[r.index()],
+                    hf::psk_phasors(),
+                    hf::ofdm_phasors(),
+                ) else {
                     continue;
                 };
-                let back = (self.buf.end() - e.span() - FS3 as i64).max(self.asm.done_until - 64 - FS3 as i64 / 4);
+                let back = (self.buf.end() - e.span() - FS3 as i64)
+                    .max(self.asm.done_until - 64 - FS3 as i64 / 4);
                 e.start_at(self.buf.base.max(back));
                 self.engines.insert(r, e);
             }
@@ -307,10 +345,17 @@ impl Receiver {
         if !b3.is_empty() {
             let w = -2.0 * PI * self.afc_hz / FS3;
             let ph0 = self.ph;
-            let v: Vec<Complex64> =
-                b3.iter().enumerate().map(|(n, &b)| b * Complex64::from_polar(1.0, ph0 + w * n as f64)).collect();
+            let v: Vec<Complex64> = b3
+                .iter()
+                .enumerate()
+                .map(|(n, &b)| b * Complex64::from_polar(1.0, ph0 + w * n as f64))
+                .collect();
             self.ph = (ph0 + w * b3.len() as f64).frem_euclid(2.0 * PI);
-            self.buf.append(m0, v.into_iter().map(|z| Complex32::new(z.re as f32, z.im as f32)));
+            self.buf.append(
+                m0,
+                v.into_iter()
+                    .map(|z| Complex32::new(z.re as f32, z.im as f32)),
+            );
         }
         let mut ev = Vec::new();
         let linked = self.linked;
@@ -319,20 +364,40 @@ impl Receiver {
                 if self.ctrl_afc {
                     self.afc_hz += if linked { d.df_hz / 2.0 } else { d.df_hz };
                 }
-                ev.push(Event::Ctrl(CtrlEvent { det: d, afc_hz: self.afc_hz }));
+                ev.push(Event::Ctrl(CtrlEvent {
+                    det: d,
+                    afc_hz: self.afc_hz,
+                }));
             }
         }
         let nh = if linked { 1 } else { HYPOTHESES.len() };
         for (i, st) in self.ofdm_stfts.iter_mut().enumerate().take(nh) {
-            let need = self.engines.values().filter_map(|e| e.ofdm()?.rows_needed(i, &self.buf));
+            let need = self
+                .engines
+                .values()
+                .filter_map(|e| e.ofdm()?.rows_needed(i, &self.buf));
             if let Some(r) = need.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))) {
                 st.update(&self.buf, r);
             }
         }
-        let ctx = Ctx { buf: &self.buf, linked, search_hz: self.search_hz(), ofdm: &self.ofdm_stfts };
-        let mut dets: Vec<Detection> = self.engines.values_mut().flat_map(|e| e.step(&ctx)).collect();
+        let ctx = Ctx {
+            buf: &self.buf,
+            linked,
+            search_hz: self.search_hz(),
+            ofdm: &self.ofdm_stfts,
+        };
+        let mut dets: Vec<Detection> = self
+            .engines
+            .values_mut()
+            .flat_map(|e| e.step(&ctx))
+            .collect();
         for (i, st) in self.ofdm_stfts.iter_mut().enumerate() {
-            st.keep_from(self.engines.values().filter_map(|e| Some(e.ofdm()?.rows_kept(i))).min());
+            st.keep_from(
+                self.engines
+                    .values()
+                    .filter_map(|e| Some(e.ofdm()?.rows_kept(i)))
+                    .min(),
+            );
         }
         dets.sort_by_key(|d| d.t);
         for d in dets {
@@ -361,13 +426,18 @@ impl Receiver {
             } else {
                 self.lead_samples(r)
             };
-            ext = ext.max((e.span() as f64 + e.tail() as f64 + lead - e0.span() as f64 - e0.tail() as f64) as i64);
+            ext = ext.max(
+                (e.span() as f64 + e.tail() as f64 + lead - e0.span() as f64 - e0.tail() as f64)
+                    as i64,
+            );
         }
         ext
     }
 
     pub fn noise_floor(&self) -> f64 {
-        self.muted.quiet_blocks(&self.buf, FS3, 30).map_or(0.0, |p| percentile_sorted(&p, 5.0))
+        self.muted
+            .quiet_blocks(&self.buf, FS3, 30)
+            .map_or(0.0, |p| percentile_sorted(&p, 5.0))
     }
 
     fn continues(&self, cur: &Pending<FrameRx, Wait>, (a, b): (i64, i64)) -> bool {
@@ -376,8 +446,12 @@ impl Receiver {
     }
 
     fn pending(&mut self) -> Vec<Event> {
-        let Some(mut cur) = self.asm.cur.take() else { return Vec::new() };
-        let Some(e) = self.engines.get(&cur.record) else { return self.finish(cur) };
+        let Some(mut cur) = self.asm.cur.take() else {
+            return Vec::new();
+        };
+        let Some(e) = self.engines.get(&cur.record) else {
+            return self.finish(cur);
+        };
         let (span, tail) = (e.span(), e.tail());
         if let Some((mut a, b)) = cur.wait.confirm {
             while a < b && a + CONFIRM_LEN <= self.buf.end() {
@@ -451,7 +525,11 @@ impl Assemble for Receiver {
         let e = self.engines.get(&record)?;
         let r = e.decode(&self.buf, &self.dec, t, index, k)?;
         self.stats.decode.count(r.ok);
-        Some(FrameRx { frame: r, afc_hz: self.afc_hz, missing: false })
+        Some(FrameRx {
+            frame: r,
+            afc_hz: self.afc_hz,
+            missing: false,
+        })
     }
 
     fn pairs(&self, cur: &Pending<FrameRx, Wait>, _: Record) -> bool {
@@ -469,7 +547,13 @@ impl Assemble for Receiver {
     fn lost(&self, record: Record, back: i64, t: i64, _: i64) -> Option<FrameRx> {
         let te = self.asm.tx_end48? as f64 / DEC as f64;
         (back as f64 >= te + self.lead_samples(record) - 16.0).then(|| FrameRx {
-            frame: Decoded { record, index: 0, t: back, t_end: t, ..Default::default() },
+            frame: Decoded {
+                record,
+                index: 0,
+                t: back,
+                t_end: t,
+                ..Default::default()
+            },
             afc_hz: self.afc_hz,
             missing: true,
         })
@@ -485,12 +569,28 @@ impl Assemble for Receiver {
         let t = r.frame.t;
         let nframes = self.asm.nframes;
         let body = if nframes == 2 { 2 * span } else { span };
-        let deadline = t + body + tail + GRACE + if r.frame.ok { 0 } else { self.max_extra(record) };
+        let deadline = t
+            + body
+            + tail
+            + GRACE
+            + if r.frame.ok {
+                0
+            } else {
+                self.max_extra(record)
+            };
         let confirm = (r.frame.ok && nframes == 1 && self.confirm_end).then(|| {
             let g = if psk { CONFIRM_GAP_PSK } else { CONFIRM_GAP };
-            (r.frame.t_end + g, r.frame.t_end + g + CONFIRM_WINDOWS * CONFIRM_LEN)
+            (
+                r.frame.t_end + g,
+                r.frame.t_end + g + CONFIRM_WINDOWS * CONFIRM_LEN,
+            )
         });
-        Wait { t1_end: t + span, hyp: k, deadline, confirm }
+        Wait {
+            t1_end: t + span,
+            hyp: k,
+            deadline,
+            confirm,
+        }
     }
 
     fn expected_frames(&self, _: &Pending<FrameRx, Wait>) -> usize {
@@ -498,7 +598,11 @@ impl Assemble for Receiver {
     }
 
     fn finished(&mut self, frames: &[FrameRx]) {
-        let good: Vec<f64> = frames.iter().filter(|f| f.frame.ok).map(|f| f.frame.afc_res).collect();
+        let good: Vec<f64> = frames
+            .iter()
+            .filter(|f| f.frame.ok)
+            .map(|f| f.frame.afc_res)
+            .collect();
         if !good.is_empty() {
             let res = good.iter().sum::<f64>() / good.len() as f64;
             self.afc_hz += if self.linked { res / 2.0 } else { res };
@@ -511,5 +615,9 @@ fn percentile_sorted(p: &[f64], q: f64) -> f64 {
     let pos = q / 100.0 * (p.len() - 1) as f64;
     let i = pos.ffloor() as usize;
     let f = pos - i as f64;
-    if i + 1 < p.len() { p[i] * (1.0 - f) + p[i + 1] * f } else { p[i] }
+    if i + 1 < p.len() {
+        p[i] * (1.0 - f) + p[i + 1] * f
+    } else {
+        p[i]
+    }
 }

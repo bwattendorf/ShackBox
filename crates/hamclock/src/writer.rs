@@ -14,7 +14,11 @@ pub struct SliceWriter<'a> {
 
 impl<'a> SliceWriter<'a> {
     pub fn new(buf: &'a mut [u8]) -> Self {
-        SliceWriter { buf, len: 0, full: false }
+        SliceWriter {
+            buf,
+            len: 0,
+            full: false,
+        }
     }
 
     /// The bytes written.

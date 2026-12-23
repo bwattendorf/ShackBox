@@ -1,7 +1,12 @@
 //! FX.25 sent by `aprs::afsk_line` (the library-only modulator) and read
 //! back by this crate's receiver through the APRS AFSK demodulator, and by
 //! a plain AX.25 receiver (FX.25 must stay readable to one).
-#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic
+)]
 
 use aprs::afsk::Demod;
 use aprs::afsk_line::{Framing, LineModulator};
@@ -28,7 +33,14 @@ fn ui(info: &[u8]) -> Vec<u8> {
     let dst = Addr::parse("APZ705").unwrap();
     let src = Addr::parse("W1BAW-9").unwrap();
     let mut out = vec![0u8; 400];
-    let n = encode_ui(&dst, &src, &[Addr::parse("WIDE1-1").unwrap()], info, &mut out).unwrap();
+    let n = encode_ui(
+        &dst,
+        &src,
+        &[Addr::parse("WIDE1-1").unwrap()],
+        info,
+        &mut out,
+    )
+    .unwrap();
     out.truncate(n);
     out
 }
@@ -42,7 +54,8 @@ fn text(n: usize, seed: u64) -> Vec<u8> {
 /// sees them (5 units a Hz), with noise of `noise_hz` rms; and `bad`
 /// line bits flipped by sending the wrong tone for one bit.
 fn send(m: &mut LineModulator, frame: &[u8], check: usize, noise_hz: f64, r: &mut Rng) -> Vec<i16> {
-    m.load_with(|buf| encode(frame, check, buf).ok().map(|e| e.len)).unwrap();
+    m.load_with(|buf| encode(frame, check, buf).ok().map(|e| e.len))
+        .unwrap();
     let mut out = Vec::new();
     while let Some(v) = m.next_q15() {
         let hz = f64::from(v) / 8.192 + noise_hz * r.gauss();
@@ -74,7 +87,9 @@ fn every_check_size_round_trips() {
     m.configure(30, 3, 3000).unwrap();
     let mut r = Rng(1);
     for check in [16usize, 32, 64] {
-        let frames: Vec<Vec<u8>> = (0..6).map(|i| ui(&text(10 + i * 30, check as u64 + i as u64))).collect();
+        let frames: Vec<Vec<u8>> = (0..6)
+            .map(|i| ui(&text(10 + i * 30, check as u64 + i as u64)))
+            .collect();
         let mut x = Vec::new();
         for f in &frames {
             x.extend(send(&mut m, f, check, 0.0, &mut r));
@@ -101,7 +116,12 @@ fn fx25_repairs_what_plain_loses() {
         for f in plain.iter().chain(fx.iter()) {
             assert!(frames.contains(f), "a wrong frame");
         }
-        println!("noise {noise}: plain {} + FX.25 {} of {}", plain.len(), fx.len(), frames.len());
+        println!(
+            "noise {noise}: plain {} + FX.25 {} of {}",
+            plain.len(),
+            fx.len(),
+            frames.len()
+        );
         plain_n += plain.len();
         fx_n += fx.len();
     }

@@ -32,7 +32,10 @@ pub fn frame_ticks(bw: FmBandwidth, record: impl Into<Record>) -> i64 {
 }
 
 pub fn qam_cap(bw: FmBandwidth) -> DataLevel {
-    bw.levels().filter(|&l| bw.level(l).layout.bps < 7).max().unwrap_or(DataLevel::ONE)
+    bw.levels()
+        .filter(|&l| bw.level(l).layout.bps < 7)
+        .max()
+        .unwrap_or(DataLevel::ONE)
 }
 
 pub fn as_level(record: Record) -> DataLevel {
@@ -43,16 +46,32 @@ pub const HINT_MAX: u8 = 7;
 
 fn hint_by(bw: FmBandwidth, record: Record, fits: impl Fn(Record, usize) -> bool) -> u8 {
     const UP: [(usize, u8); 4] = [(1, 4), (2, 5), (3, 6), (6, 7)];
-    let i = if record == Record::Start { 1 } else { record.index() };
+    let i = if record == Record::Start {
+        1
+    } else {
+        record.index()
+    };
     let fits = |i, k| Record::from_index(i).is_some_and(|r| fits(r, k));
-    queue_hint_by(i, bw.num_levels(), [(0, 2, &UP), (1, 3, &UP[..3])], HINT_MAX, fits)
+    queue_hint_by(
+        i,
+        bw.num_levels(),
+        [(0, 2, &UP), (1, 3, &UP[..3])],
+        HINT_MAX,
+        fits,
+    )
 }
 
 pub fn queue_hint(bw: FmBandwidth, record: Record, q: usize, vias: bool) -> u8 {
     hint_by(bw, record, |l, k| q <= k * payload(bw, l, vias))
 }
 
-pub fn queue_hint_text(bw: FmBandwidth, record: Record, queued: &[u8], state: usize, vias: bool) -> u8 {
+pub fn queue_hint_text(
+    bw: FmBandwidth,
+    record: Record,
+    queued: &[u8],
+    state: usize,
+    vias: bool,
+) -> u8 {
     hint_by(bw, record, |l, k| {
         let p = payload(bw, l, vias);
         fits_frames(queued, k, p, p, state)
@@ -74,13 +93,25 @@ const MARGIN: [f64; 4] = [1.0, 0.5, 0.0, 0.0];
 
 impl Default for Adaptation {
     fn default() -> Self {
-        Self { hist: [f64::from(NO_SNR); 4], n_good: 0, climb_fail: false, max_level: 0, prev_max: 0, good: 0, lost: 0 }
+        Self {
+            hist: [f64::from(NO_SNR); 4],
+            n_good: 0,
+            climb_fail: false,
+            max_level: 0,
+            prev_max: 0,
+            good: 0,
+            lost: 0,
+        }
     }
 }
 
 impl Adaptation {
     pub fn ratio(&self) -> f64 {
-        if self.lost == 0 { 100.0 } else { f64::from(self.good) / f64::from(self.lost) }
+        if self.lost == 0 {
+            100.0
+        } else {
+            f64::from(self.good) / f64::from(self.lost)
+        }
     }
 
     pub fn frame_ok(&mut self, snr: f64, l: DataLevel, n: usize) -> f64 {
@@ -116,7 +147,11 @@ const PEN: [f64; 5] = [0.5, 0.5, 1.0, 2.0, 3.0];
 pub fn margins(bw: FmBandwidth, ad: &Adaptation, l: DataLevel, s: f64) -> Margins {
     let n = bw.num_levels();
     let l = if l.get() > n { DataLevel::ONE } else { l };
-    let a = if ad.n_good > 0 { MARGIN[ad.n_good - 1] } else { MARGIN[3] };
+    let a = if ad.n_good > 0 {
+        MARGIN[ad.n_good - 1]
+    } else {
+        MARGIN[3]
+    };
     let mut m = [0.0; 5];
     for (i, &d) in STEPS.iter().enumerate() {
         let room = match d {
@@ -126,7 +161,11 @@ pub fn margins(bw: FmBandwidth, ad: &Adaptation, l: DataLevel, s: f64) -> Margin
         };
         let v = match l.up(d).filter(|_| room) {
             Some(up) => {
-                let pen = if d > 0 { wide_penalty(bw, up) - wide_penalty(bw, l) } else { 0.0 };
+                let pen = if d > 0 {
+                    wide_penalty(bw, up) - wide_penalty(bw, l)
+                } else {
+                    0.0
+                };
                 s - thr(bw, up) - PEN[i] - pen
             }
             None => 0.0,
@@ -188,14 +227,32 @@ pub fn frame_ok_and_decide(bw: FmBandwidth, ad: &mut Adaptation, h: Heard, snr: 
 }
 
 pub fn decide(bw: FmBandwidth, ad: &Adaptation, h: Heard, s: f64) -> Decision {
-    let Heard { record, hint, complete } = h;
+    let Heard {
+        record,
+        hint,
+        complete,
+    } = h;
     let top = MAX_LEVEL;
     let was15 = record == Record::Start;
     let l = as_level(record);
     let m = margins(bw, ad, l, s);
-    let d = |code, level: Record, stay_reset| Decision { code, level, stay_reset, held: s, m };
-    for (i, code, need) in [(4, ACK_UP6, 7), (3, ACK_UP3, 6), (2, ACK_UP2, 5), (1, ACK_UP1, 4)] {
-        if let Some(up) = l.up(STEPS[i]).filter(|&up| complete && up <= top && m[i] > 0.0 && hint >= need) {
+    let d = |code, level: Record, stay_reset| Decision {
+        code,
+        level,
+        stay_reset,
+        held: s,
+        m,
+    };
+    for (i, code, need) in [
+        (4, ACK_UP6, 7),
+        (3, ACK_UP3, 6),
+        (2, ACK_UP2, 5),
+        (1, ACK_UP1, 4),
+    ] {
+        if let Some(up) = l
+            .up(STEPS[i])
+            .filter(|&up| complete && up <= top && m[i] > 0.0 && hint >= need)
+        {
             return d(code, up.into(), true);
         }
     }
@@ -208,7 +265,11 @@ pub fn decide(bw: FmBandwidth, ad: &Adaptation, h: Heard, s: f64) -> Decision {
     if l > DataLevel::ONE && (hint == 1 || m[0] < 0.0) {
         return d(ACK_DOWN, l.down().into(), false);
     }
-    d(ACK_STAY, if was15 { Record::Short } else { l.into() }, hint == 2)
+    d(
+        ACK_STAY,
+        if was15 { Record::Short } else { l.into() },
+        hint == 2,
+    )
 }
 
 pub fn sender_level_after(record: Record, code: u32) -> Record {
@@ -240,5 +301,7 @@ pub fn recommend_level(bw: FmBandwidth, ad: &Adaptation) -> Option<DataLevel> {
         top = top.min(qam_cap(bw));
     }
     let one = DataLevel::ONE;
-    DataLevel::range(one, top).rev().find(|&l| s - thr(bw, l) - (wide_penalty(bw, l) - wide_penalty(bw, one)) > 3.0)
+    DataLevel::range(one, top)
+        .rev()
+        .find(|&l| s - thr(bw, l) - (wide_penalty(bw, l) - wide_penalty(bw, one)) > 3.0)
 }

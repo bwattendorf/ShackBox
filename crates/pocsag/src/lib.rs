@@ -40,7 +40,10 @@ impl Receiver {
         if !matches!(baud, 512 | 1200 | 2400) {
             return None;
         }
-        Some(Receiver { demod: demod::Demod::new(rate, baud)?, proto: proto::Decoder::new() })
+        Some(Receiver {
+            demod: demod::Demod::new(rate, baud)?,
+            proto: proto::Decoder::new(),
+        })
     }
 
     /// Start again (messages waiting are dropped).

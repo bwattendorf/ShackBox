@@ -1,8 +1,8 @@
-use crate::prelude::*;
 use crate::dsp::{Track, kaiser_lowpass};
 use crate::ofdm::FS;
-use num_complex::Complex64;
+use crate::prelude::*;
 use core::f64::consts::PI;
+use num_complex::Complex64;
 
 pub struct FrontEnd {
     h1: Vec<f64>,
@@ -32,7 +32,11 @@ struct Taps {
 
 impl Taps {
     fn new(taps: usize) -> Self {
-        Self { held: Track::exact(taps), base: 0, end: 0 }
+        Self {
+            held: Track::exact(taps),
+            base: 0,
+            end: 0,
+        }
     }
 
     /// Counts `n` more inputs into XARA's range, as its append did.
@@ -158,12 +162,17 @@ mod tests {
         fn process(&mut self, f: &FrontEnd, x: &[f64]) -> (i64, Vec<Complex64>) {
             let n0 = self.n_in;
             self.n_in += x.len() as i64;
-            let z = x.iter().enumerate().map(|(i, &v)| f.mix[((n0 + i as i64) % 32) as usize] * v);
+            let z = x
+                .iter()
+                .enumerate()
+                .map(|(i, &v)| f.mix[((n0 + i as i64) % 32) as usize] * v);
             let end = self.z.end();
             self.z.append(end, z);
             let k_hi = (self.n_in - 1 - D1).div_euclid(4);
             if k_hi >= self.stage1_next {
-                let u: Vec<Complex64> = (self.stage1_next..=k_hi).map(|k| fir(&self.z, &f.h1, 4 * k - D1)).collect();
+                let u: Vec<Complex64> = (self.stage1_next..=k_hi)
+                    .map(|k| fir(&self.z, &f.h1, 4 * k - D1))
+                    .collect();
                 self.u.append(self.stage1_next, u);
                 self.stage1_next = k_hi + 1;
             }
@@ -172,8 +181,9 @@ mod tests {
             if m_hi < m0 {
                 return (m0, Vec::new());
             }
-            let b3 =
-                (m0..=m_hi).map(|m| fir(&self.u, &f.h2, 4 * m - D2) * if m % 2 == 1 { -2.0 } else { 2.0 }).collect();
+            let b3 = (m0..=m_hi)
+                .map(|m| fir(&self.u, &f.h2, 4 * m - D2) * if m % 2 == 1 { -2.0 } else { 2.0 })
+                .collect();
             self.out_next = m_hi + 1;
             (m0, b3)
         }
@@ -187,18 +197,32 @@ mod tests {
             f64::from(seed >> 8) / f64::from(1u32 << 24) - 0.5
         };
         let mut f = FrontEnd::new();
-        let mut x = Xara { n_in: 0, z: Track::new(KEEP), stage1_next: 0, u: Track::new(KEEP), out_next: 0 };
+        let mut x = Xara {
+            n_in: 0,
+            z: Track::new(KEEP),
+            stage1_next: 0,
+            u: Track::new(KEEP),
+            out_next: 0,
+        };
         // Calls of 0 to 300 000 samples: past both tracks' trims (z at
         // 16 384 inputs, u at 65 536), where XARA dropped filter inputs.
         let mut outputs = 0;
-        for (i, n) in [0, 1, 3, 16, 17, 480, 4800, 20_000, 7, 70_000, 960, 300_000, 33, 4096, 1, 12_000].into_iter().enumerate() {
+        for (i, n) in [
+            0, 1, 3, 16, 17, 480, 4800, 20_000, 7, 70_000, 960, 300_000, 33, 4096, 1, 12_000,
+        ]
+        .into_iter()
+        .enumerate()
+        {
             let a: Vec<f64> = (0..n).map(|_| rnd()).collect();
             let (m0, y) = f.process(&a);
             let (w0, w) = x.process(&f, &a);
             assert_eq!(m0, w0, "call {i}");
             assert_eq!(y.len(), w.len(), "call {i}");
             for (k, (p, q)) in y.iter().zip(&w).enumerate() {
-                assert!(p.re.to_bits() == q.re.to_bits() && p.im.to_bits() == q.im.to_bits(), "call {i} out {k}");
+                assert!(
+                    p.re.to_bits() == q.re.to_bits() && p.im.to_bits() == q.im.to_bits(),
+                    "call {i} out {k}"
+                );
             }
             outputs += y.len();
         }

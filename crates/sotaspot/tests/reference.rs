@@ -16,7 +16,10 @@ fn good_references_round_trip() {
         // Printing and reading again gives the same reference.
         assert_eq!(SummitRef::parse(r.full().as_bytes()), Ok(r));
         // The two parts a spot list gives make the same reference.
-        assert_eq!(SummitRef::from_parts(r.association().as_bytes(), r.code().as_bytes()), Ok(r));
+        assert_eq!(
+            SummitRef::from_parts(r.association().as_bytes(), r.code().as_bytes()),
+            Ok(r)
+        );
     }
 }
 
@@ -68,7 +71,10 @@ fn every_short_input_is_handled() {
                 k /= alpha.len();
             }
             if let Ok(r) = SummitRef::parse(&buf) {
-                assert_eq!(r.full().as_str(), String::from_utf8_lossy(&buf).trim().to_uppercase());
+                assert_eq!(
+                    r.full().as_str(),
+                    String::from_utf8_lossy(&buf).trim().to_uppercase()
+                );
             }
         }
     }

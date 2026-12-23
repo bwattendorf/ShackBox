@@ -39,7 +39,10 @@ fn ui(info: &[u8]) -> Vec<u8> {
 fn ui_path(info: &[u8], ndigis: usize) -> Vec<u8> {
     let dst = Addr::parse("APZ705").unwrap();
     let src = Addr::parse("W1BAW-9").unwrap();
-    let all = [Addr::parse("WIDE1-1").unwrap(), Addr::parse("WIDE2-1").unwrap()];
+    let all = [
+        Addr::parse("WIDE1-1").unwrap(),
+        Addr::parse("WIDE2-1").unwrap(),
+    ];
     let digis = &all[..ndigis];
     let mut out = vec![0u8; 400];
     let n = encode_ui(&dst, &src, digis, info, &mut out).unwrap();
@@ -123,7 +126,10 @@ fn frame_for_each_code() -> Vec<(Vec<u8>, usize, u8)> {
         for len in 0..=max_frame(check) - 30 {
             // No digipeaters for the shortest, so the 32-byte codes are
             // reached too.
-            let f = ui_path(&info_text(len, len as u64 * 7 + check as u64), 2 * (len > 4) as usize);
+            let f = ui_path(
+                &info_text(len, len as u64 * 7 + check as u64),
+                2 * (len > 4) as usize,
+            );
             let (_, code) = tx(&f, check);
             if !found.iter().any(|x| x.2 == code.tag) {
                 found.push((f, check, code.tag));
@@ -335,7 +341,9 @@ fn tag_found_with_bit_errors_up_to_the_threshold() {
             if flips <= fx25::rx::DEFAULT_TAG_ERRORS {
                 assert_eq!(ev.len(), 1, "{flips} flips");
                 assert_eq!(ev[0].1, frame);
-                assert!(matches!(ev[0].0, Event::Frame { tag_errors, .. } if tag_errors as u32 == flips));
+                assert!(
+                    matches!(ev[0].0, Event::Frame { tag_errors, .. } if tag_errors as u32 == flips)
+                );
             } else {
                 assert!(ev.is_empty(), "{flips} flips found");
             }

@@ -41,9 +41,17 @@ fn audio(sigs: &[Sig], seed: u64) -> Vec<i16> {
     let mut rng = Rng(seed);
     let mut x: Vec<f64> = (0..SLOT).map(|_| sigma * rng.gauss()).collect();
     for s in sigs {
-        add_signal(&mut x, &symbols(s.call, s.grid, s.dbm).unwrap(), s.f0, s.start, s.snr_db);
+        add_signal(
+            &mut x,
+            &symbols(s.call, s.grid, s.dbm).unwrap(),
+            s.f0,
+            s.start,
+            s.snr_db,
+        );
     }
-    x.iter().map(|v| v.clamp(-32767.0, 32767.0) as i16).collect()
+    x.iter()
+        .map(|v| v.clamp(-32767.0, 32767.0) as i16)
+        .collect()
 }
 
 /// Add the symbols `sym` to noise of 1000 rms at `snr_db` in 2500 Hz.
@@ -92,7 +100,14 @@ fn find<'a>(spots: &'a [Spot], call: &str) -> Option<&'a Spot> {
 #[test]
 fn a_strong_signal_is_decoded_with_its_time_and_frequency() {
     let spots = receive(audio(
-        &[Sig { call: "W1BAW", grid: "FN42", dbm: 37, f0: 1497.3, start: 2.4, snr_db: -10.0 }],
+        &[Sig {
+            call: "W1BAW",
+            grid: "FN42",
+            dbm: 37,
+            f0: 1497.3,
+            start: 2.4,
+            snr_db: -10.0,
+        }],
         1,
     ));
     let s = find(&spots, "W1BAW").expect("not decoded");
@@ -106,7 +121,14 @@ fn a_strong_signal_is_decoded_with_its_time_and_frequency() {
 #[test]
 fn a_weak_signal_in_the_middle_of_the_band_is_decoded() {
     let spots = receive(audio(
-        &[Sig { call: "AJ4VD", grid: "EL89", dbm: 3, f0: 1551.6, start: 1.0, snr_db: -24.0 }],
+        &[Sig {
+            call: "AJ4VD",
+            grid: "EL89",
+            dbm: 3,
+            f0: 1551.6,
+            start: 1.0,
+            snr_db: -24.0,
+        }],
         2,
     ));
     let s = find(&spots, "AJ4VD").expect("not decoded at -24 dB");
@@ -118,9 +140,30 @@ fn a_weak_signal_in_the_middle_of_the_band_is_decoded() {
 fn several_signals_at_once_each_come_out() {
     let spots = receive(audio(
         &[
-            Sig { call: "W1BAW", grid: "FN42", dbm: 37, f0: 1420.0, start: 1.0, snr_db: -15.0 },
-            Sig { call: "K1ABC", grid: "FN31", dbm: 10, f0: 1480.0, start: 1.6, snr_db: -20.0 },
-            Sig { call: "G4ABC", grid: "IO91", dbm: 23, f0: 1560.0, start: 0.4, snr_db: -22.0 },
+            Sig {
+                call: "W1BAW",
+                grid: "FN42",
+                dbm: 37,
+                f0: 1420.0,
+                start: 1.0,
+                snr_db: -15.0,
+            },
+            Sig {
+                call: "K1ABC",
+                grid: "FN31",
+                dbm: 10,
+                f0: 1480.0,
+                start: 1.6,
+                snr_db: -20.0,
+            },
+            Sig {
+                call: "G4ABC",
+                grid: "IO91",
+                dbm: 23,
+                f0: 1560.0,
+                start: 0.4,
+                snr_db: -22.0,
+            },
         ],
         3,
     ));
@@ -140,8 +183,17 @@ fn bits_that_are_not_a_wspr_message_come_out_raw_only() {
     let mut rng = Rng(7);
     let mut x: Vec<f64> = (0..SLOT).map(|_| 1000.0 * rng.gauss()).collect();
     add_signal(&mut x, &encode(odd), 1460.0, 1.0, -18.0);
-    add_signal(&mut x, &symbols("W1BAW", "FN42", 37).unwrap(), 1540.0, 1.0, -18.0);
-    let audio: Vec<i16> = x.iter().map(|v| v.clamp(-32767.0, 32767.0) as i16).collect();
+    add_signal(
+        &mut x,
+        &symbols("W1BAW", "FN42", 37).unwrap(),
+        1540.0,
+        1.0,
+        -18.0,
+    );
+    let audio: Vec<i16> = x
+        .iter()
+        .map(|v| v.clamp(-32767.0, 32767.0) as i16)
+        .collect();
     let (spots, raw) = std::thread::Builder::new()
         .stack_size(16 << 20)
         .spawn(move || {
@@ -157,11 +209,21 @@ fn bits_that_are_not_a_wspr_message_come_out_raw_only() {
                     // strong signal, all zeros decodes): the test is the
                     // caller's.
                     let n = rx.finish_raw(|p| p == odd || wspr::unpack(p).is_some(), &mut out);
-                    (Vec::new(), out.iter().take(n).flatten().copied().collect::<Vec<RawSpot>>())
+                    (
+                        Vec::new(),
+                        out.iter()
+                            .take(n)
+                            .flatten()
+                            .copied()
+                            .collect::<Vec<RawSpot>>(),
+                    )
                 } else {
                     let mut out = [None; MAX_SPOTS];
                     let n = rx.finish(&mut out);
-                    (out.iter().take(n).flatten().copied().collect::<Vec<Spot>>(), Vec::new())
+                    (
+                        out.iter().take(n).flatten().copied().collect::<Vec<Spot>>(),
+                        Vec::new(),
+                    )
                 }
             };
             let (spots, _) = run(false);
@@ -204,7 +266,14 @@ fn a_signal_below_the_edge_gives_nothing_not_a_wrong_message() {
     let mut wrong = 0;
     for seed in 0..3 {
         let spots = receive(audio(
-            &[Sig { call: "W1BAW", grid: "FN42", dbm: 37, f0: 1500.0, start: 1.0, snr_db: -33.0 }],
+            &[Sig {
+                call: "W1BAW",
+                grid: "FN42",
+                dbm: 37,
+                f0: 1500.0,
+                start: 1.0,
+                snr_db: -33.0,
+            }],
             10 + seed,
         ));
         wrong += spots.iter().filter(|s| s.message.call() != "W1BAW").count();
@@ -214,14 +283,31 @@ fn a_signal_below_the_edge_gives_nothing_not_a_wrong_message() {
 
 #[test]
 fn band_edges_and_the_extremes_of_the_time_window() {
-    for (f0, start) in [(1402.0, 1.0), (1596.0, 1.0), (1500.0, 0.05), (1500.0, 7.6), (1450.0, 4.3)] {
+    for (f0, start) in [
+        (1402.0, 1.0),
+        (1596.0, 1.0),
+        (1500.0, 0.05),
+        (1500.0, 7.6),
+        (1450.0, 4.3),
+    ] {
         let spots = receive(audio(
-            &[Sig { call: "K1ABC", grid: "FN31", dbm: 10, f0, start, snr_db: -18.0 }],
+            &[Sig {
+                call: "K1ABC",
+                grid: "FN31",
+                dbm: 10,
+                f0,
+                start,
+                snr_db: -18.0,
+            }],
             20,
         ));
         let s = find(&spots, "K1ABC").unwrap_or_else(|| panic!("f0 {f0} start {start}: {spots:?}"));
         assert!((s.freq_hz - f0 as f32).abs() < 1.0, "{f0}: {}", s.freq_hz);
-        assert!((s.dt_s - (start as f32 - 1.0)).abs() < 0.3, "{start}: {}", s.dt_s);
+        assert!(
+            (s.dt_s - (start as f32 - 1.0)).abs() < 0.3,
+            "{start}: {}",
+            s.dt_s
+        );
     }
 }
 
@@ -229,7 +315,14 @@ fn band_edges_and_the_extremes_of_the_time_window() {
 /// transmission, centred so the mean frequency is `f0` (lowest tone). The
 /// instantaneous frequency of symbol `i` is `f0 + drift_hz * (i/161 - 0.5)`
 /// plus the tone offset.
-fn add_signal_drift(x: &mut [f64], sym: &[u8; 162], f0: f64, start: f64, snr_db: f64, drift_hz: f64) {
+fn add_signal_drift(
+    x: &mut [f64],
+    sym: &[u8; 162],
+    f0: f64,
+    start: f64,
+    snr_db: f64,
+    drift_hz: f64,
+) {
     let sigma = 1000.0;
     let amp = (2.0 * sigma * sigma * 2500.0 / 6000.0 * 10f64.powf(snr_db / 10.0)).sqrt();
     let start = (start * FS) as usize;
@@ -251,8 +344,17 @@ fn add_signal_drift(x: &mut [f64], sym: &[u8; 162], f0: f64, start: f64, snr_db:
 fn audio_drift(s: &Sig, drift_hz: f64, seed: u64) -> Vec<i16> {
     let mut rng = Rng(seed);
     let mut x: Vec<f64> = (0..SLOT).map(|_| 1000.0 * rng.gauss()).collect();
-    add_signal_drift(&mut x, &symbols(s.call, s.grid, s.dbm).unwrap(), s.f0, s.start, s.snr_db, drift_hz);
-    x.iter().map(|v| v.clamp(-32767.0, 32767.0) as i16).collect()
+    add_signal_drift(
+        &mut x,
+        &symbols(s.call, s.grid, s.dbm).unwrap(),
+        s.f0,
+        s.start,
+        s.snr_db,
+        drift_hz,
+    );
+    x.iter()
+        .map(|v| v.clamp(-32767.0, 32767.0) as i16)
+        .collect()
 }
 
 /// Decode rate against a linear frequency drift, at a workable SNR. WSPR
@@ -291,7 +393,14 @@ fn sensitivity() {
         let mut good = 0;
         for seed in 0..10 {
             let spots = receive(audio(
-                &[Sig { call: "W1BAW", grid: "FN42", dbm: 37, f0: 1500.0 + seed as f64 * 3.7, start: 1.0 + seed as f64 * 0.31, snr_db: snr }],
+                &[Sig {
+                    call: "W1BAW",
+                    grid: "FN42",
+                    dbm: 37,
+                    f0: 1500.0 + seed as f64 * 3.7,
+                    start: 1.0 + seed as f64 * 0.31,
+                    snr_db: snr,
+                }],
                 100 + seed,
             ));
             good += find(&spots, "W1BAW").is_some() as u32;
@@ -306,7 +415,14 @@ fn decodes_every_time_at_minus_26_db_wherever_the_signal_sits() {
     for seed in 0..6 {
         let f0 = 1410.0 + seed as f64 * 31.7;
         let spots = receive(audio(
-            &[Sig { call: "W1BAW", grid: "FN42", dbm: 37, f0, start: 0.5 + seed as f64 * 1.3, snr_db: -26.0 }],
+            &[Sig {
+                call: "W1BAW",
+                grid: "FN42",
+                dbm: 37,
+                f0,
+                start: 0.5 + seed as f64 * 1.3,
+                snr_db: -26.0,
+            }],
             200 + seed,
         ));
         good += find(&spots, "W1BAW").is_some() as u32;
@@ -322,12 +438,23 @@ fn the_snr_estimate_is_within_a_couple_of_db_and_never_reads_high() {
     for snr in [-26.0, -22.0, -18.0, -14.0, -10.0] {
         for seed in 0..6 {
             let spots = receive(audio(
-                &[Sig { call: "W1BAW", grid: "FN42", dbm: 37, f0: 1450.0 + seed as f64 * 13.1, start: 1.0 + seed as f64 * 0.37, snr_db: snr }],
+                &[Sig {
+                    call: "W1BAW",
+                    grid: "FN42",
+                    dbm: 37,
+                    f0: 1450.0 + seed as f64 * 13.1,
+                    start: 1.0 + seed as f64 * 0.37,
+                    snr_db: snr,
+                }],
                 300 + seed,
             ));
             let s = find(&spots, "W1BAW").unwrap_or_else(|| panic!("{snr} dB seed {seed}"));
             let err = s.snr_db as f64 - snr;
-            assert!((-1.6..=0.5).contains(&err), "{snr} dB seed {seed}: estimate {} ({err:+.1})", s.snr_db);
+            assert!(
+                (-1.6..=0.5).contains(&err),
+                "{snr} dB seed {seed}: estimate {} ({err:+.1})",
+                s.snr_db
+            );
         }
     }
 }

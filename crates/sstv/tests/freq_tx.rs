@@ -12,11 +12,22 @@ struct Picture {
 }
 impl Picture {
     fn of(m: Mode) -> Picture {
-        Picture { w: m.width(), h: m.height() }
+        Picture {
+            w: m.width(),
+            h: m.height(),
+        }
     }
     fn px(&self, x: usize, y: usize) -> [u8; 3] {
-        let bars = if (x / (self.w / 8)).is_multiple_of(2) { 40 } else { 215 };
-        [(x * 255 / (self.w - 1)) as u8, (y * 255 / (self.h - 1)) as u8, bars]
+        let bars = if (x / (self.w / 8)).is_multiple_of(2) {
+            40
+        } else {
+            215
+        };
+        [
+            (x * 255 / (self.w - 1)) as u8,
+            (y * 255 / (self.h - 1)) as u8,
+            bars,
+        ]
     }
 }
 impl Image for Picture {
@@ -72,7 +83,10 @@ fn read_back(mode: Mode, audio: &[i16]) -> (f64, usize) {
     assert!(ended, "{}", mode.name());
     let skip = 10;
     let bar = pic.w / 8;
-    let ycc = matches!(mode, Mode::R36 | Mode::R72 | Mode::PD90 | Mode::PD120 | Mode::PD180);
+    let ycc = matches!(
+        mode,
+        Mode::R36 | Mode::R72 | Mode::PD90 | Mode::PD120 | Mode::PD180
+    );
     let (mut sum, mut n, mut missing) = (0.0, 0usize, 0);
     for (y, l) in lines.iter().enumerate() {
         let Some(l) = l else {
@@ -135,15 +149,27 @@ fn the_frequency_is_the_audio_outputs_tone_sample_by_sample() {
 fn every_sample_is_an_sstv_tone_the_path_can_carry() {
     for mode in [Mode::M2, Mode::S2, Mode::R72] {
         let f = freq(mode);
-        let (lo, hi) = (*f.iter().min().unwrap() as f64, *f.iter().max().unwrap() as f64);
+        let (lo, hi) = (
+            *f.iter().min().unwrap() as f64,
+            *f.iter().max().unwrap() as f64,
+        );
         // VIS bits 1100/1300, sync 1200, black 1500 .. white 2300.
-        assert!(lo / UNITS_PER_HZ > 1099.9 && hi / UNITS_PER_HZ < 2300.1, "{}: {lo}..{hi}", mode.name());
+        assert!(
+            lo / UNITS_PER_HZ > 1099.9 && hi / UNITS_PER_HZ < 2300.1,
+            "{}: {lo}..{hi}",
+            mode.name()
+        );
         // Under the path's 4000 Hz full scale.
         assert!(hi < 32767.0);
         // As long as the audio of the same picture.
         let mut e = Encoder::new();
         assert!(e.start(mode, 24_000));
         let mut p = Picture::of(mode);
-        assert_eq!(std::iter::from_fn(|| e.next_sample(&mut p)).count(), f.len(), "{}", mode.name());
+        assert_eq!(
+            std::iter::from_fn(|| e.next_sample(&mut p)).count(),
+            f.len(),
+            "{}",
+            mode.name()
+        );
     }
 }

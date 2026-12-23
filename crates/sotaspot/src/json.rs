@@ -131,13 +131,20 @@ impl<'a> Reader<'a> {
         self.ws();
         let start = self.pos;
         while let Some(&c) = self.b.get(self.pos) {
-            if matches!(c, b',' | b']' | b'}' | b':' | b'"' | b'[' | b'{' | b' ' | b'\t' | b'\r' | b'\n') {
+            if matches!(
+                c,
+                b',' | b']' | b'}' | b':' | b'"' | b'[' | b'{' | b' ' | b'\t' | b'\r' | b'\n'
+            ) {
                 break;
             }
             self.pos += 1;
         }
         if self.pos == start {
-            return Err(if start >= self.b.len() { JsonError::Eof } else { JsonError::Unexpected(start) });
+            return Err(if start >= self.b.len() {
+                JsonError::Eof
+            } else {
+                JsonError::Unexpected(start)
+            });
         }
         Ok(self.b.get(start..self.pos).unwrap_or(&[]))
     }

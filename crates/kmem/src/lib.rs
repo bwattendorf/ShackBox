@@ -130,7 +130,10 @@ pub fn check(template: &str) -> Result<(), Error> {
             b'{' if t.get(i + 1) == Some(&b'{') => i += 2,
             b'}' if t.get(i + 1) == Some(&b'}') => i += 2,
             b'{' => {
-                let end = t.get(i + 1..).and_then(|r| r.iter().position(|&c| c == b'}')).ok_or(Error::Brace(i))?;
+                let end = t
+                    .get(i + 1..)
+                    .and_then(|r| r.iter().position(|&c| c == b'}'))
+                    .ok_or(Error::Brace(i))?;
                 let name = t.get(i + 1..i + 1 + end).ok_or(Error::Brace(i))?;
                 field(name).ok_or(Error::UnknownField(i))?;
                 i += end + 2;
@@ -161,8 +164,14 @@ pub fn expand(template: &str, ctx: &Context, how: Cut, out: &mut [u8]) -> Result
             i += 1;
             continue;
         }
-        let end = t.get(i + 1..).and_then(|r| r.iter().position(|&c| c == b'}')).ok_or(Error::Brace(i))?;
-        let f = t.get(i + 1..i + 1 + end).and_then(field).ok_or(Error::UnknownField(i))?;
+        let end = t
+            .get(i + 1..)
+            .and_then(|r| r.iter().position(|&c| c == b'}'))
+            .ok_or(Error::Brace(i))?;
+        let f = t
+            .get(i + 1..i + 1 + end)
+            .and_then(field)
+            .ok_or(Error::UnknownField(i))?;
         let at = i;
         i += end + 2;
         let (text, cut_it): (&[u8], bool) = match f {
@@ -203,8 +212,14 @@ pub fn expand(template: &str, ctx: &Context, how: Cut, out: &mut [u8]) -> Result
     let mut k = 0;
     while let Some(&c) = s.get(k) {
         if c == b'<' {
-            let close = s.get(k..).and_then(|r| r.iter().position(|&c| c == b'>')).ok_or(Error::NotSendable(k))?;
-            let name = s.get(k + 1..k + close).and_then(|n| core::str::from_utf8(n).ok()).ok_or(Error::NotSendable(k))?;
+            let close = s
+                .get(k..)
+                .and_then(|r| r.iter().position(|&c| c == b'>'))
+                .ok_or(Error::NotSendable(k))?;
+            let name = s
+                .get(k + 1..k + close)
+                .and_then(|n| core::str::from_utf8(n).ok())
+                .ok_or(Error::NotSendable(k))?;
             cw::morse::prosign(name).ok_or(Error::NotSendable(k))?;
             k += close + 1;
             continue;
@@ -262,7 +277,10 @@ impl Default for Memories {
 
 impl Memories {
     pub const fn new() -> Self {
-        Memories { text: [[0; MEM_LEN]; MEMS], len: [0; MEMS] }
+        Memories {
+            text: [[0; MEM_LEN]; MEMS],
+            len: [0; MEMS],
+        }
     }
 
     /// The usual contest set: CQ, exchange, TU, my call, repeat, his call,
@@ -292,20 +310,34 @@ impl Memories {
             return Err(Error::TooLong);
         }
         check(template)?;
-        let (Some(dst), Some(l)) = (self.text.get_mut(i), self.len.get_mut(i)) else { return Err(Error::TooLong) };
-        dst.get_mut(..template.len()).ok_or(Error::TooLong)?.copy_from_slice(template.as_bytes());
+        let (Some(dst), Some(l)) = (self.text.get_mut(i), self.len.get_mut(i)) else {
+            return Err(Error::TooLong);
+        };
+        dst.get_mut(..template.len())
+            .ok_or(Error::TooLong)?
+            .copy_from_slice(template.as_bytes());
         *l = template.len() as u8;
         Ok(())
     }
 
     /// A stored template ("" if empty or out of range).
     pub fn get(&self, i: usize) -> &str {
-        let (Some(t), Some(&l)) = (self.text.get(i), self.len.get(i)) else { return "" };
-        t.get(..l as usize).and_then(|b| core::str::from_utf8(b).ok()).unwrap_or("")
+        let (Some(t), Some(&l)) = (self.text.get(i), self.len.get(i)) else {
+            return "";
+        };
+        t.get(..l as usize)
+            .and_then(|b| core::str::from_utf8(b).ok())
+            .unwrap_or("")
     }
 
     /// Fill in memory `i`.
-    pub fn expand(&self, i: usize, ctx: &Context, how: Cut, out: &mut [u8]) -> Result<usize, Error> {
+    pub fn expand(
+        &self,
+        i: usize,
+        ctx: &Context,
+        how: Cut,
+        out: &mut [u8],
+    ) -> Result<usize, Error> {
         expand(self.get(i), ctx, how, out)
     }
 }

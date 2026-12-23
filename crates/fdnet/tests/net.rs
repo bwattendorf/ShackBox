@@ -42,7 +42,14 @@ struct Net {
 
 impl Net {
     fn new(n: usize, loss: u64, seed: u64) -> Self {
-        Net { logs: (1..=n as u8).map(Log::new).collect(), queue: Vec::new(), now: 0, loss, up: vec![true; n], rng: Rng(seed | 1) }
+        Net {
+            logs: (1..=n as u8).map(Log::new).collect(),
+            queue: Vec::new(),
+            now: 0,
+            loss,
+            up: vec![true; n],
+            rng: Rng(seed | 1),
+        }
     }
     fn send(&mut self, from: usize, b: &[u8]) {
         let delay = 1 + self.rng.below(5);
@@ -85,7 +92,9 @@ impl Net {
                     continue;
                 }
                 let mut replies = Vec::new();
-                handle(&mut self.logs[to], &b, &mut |m: &[u8]| replies.push(m.to_vec()));
+                handle(&mut self.logs[to], &b, &mut |m: &[u8]| {
+                    replies.push(m.to_vec())
+                });
                 for r in replies {
                     self.send(to, &r);
                 }
@@ -125,9 +134,15 @@ impl Net {
 
 /// Reference score computed directly from all the contacts.
 fn reference(all: &[(u8, u32, Contact)], voided: &[(u8, u32)]) -> Tally {
-    let mut live: Vec<&(u8, u32, Contact)> = all.iter().filter(|e| !voided.contains(&(e.0, e.1))).collect();
+    let mut live: Vec<&(u8, u32, Contact)> = all
+        .iter()
+        .filter(|e| !voided.contains(&(e.0, e.1)))
+        .collect();
     live.sort_by_key(|e| (e.2.time, e.0, e.1));
-    let mut t = Tally { voided: (all.len() - live.len()) as u32, ..Tally::default() };
+    let mut t = Tally {
+        voided: (all.len() - live.len()) as u32,
+        ..Tally::default()
+    };
     let mut seen: Vec<(Vec<u8>, &str, Mode)> = Vec::new();
     for (_, _, c) in live {
         let k = (c.call.as_bytes().to_vec(), c.band(), c.mode);
@@ -258,9 +273,17 @@ fn limits() {
     // Seventeen nodes: the last is refused.
     let mut c: Log<64> = Log::new(1);
     for n in 1..=17u8 {
-        let e = Entry { node: n, seq: 1, what: What::Void { node: 99, seq: 1 } };
+        let e = Entry {
+            node: n,
+            seq: 1,
+            what: What::Void { node: 99, seq: 1 },
+        };
         let r = c.take(e);
-        if n <= 16 { assert_eq!(r, Ok(true)) } else { assert_eq!(r, Err(Error::TooManyNodes)) }
+        if n <= 16 {
+            assert_eq!(r, Ok(true))
+        } else {
+            assert_eq!(r, Err(Error::TooManyNodes))
+        }
     }
 }
 
@@ -273,7 +296,13 @@ fn messages_round_trip_and_damage_is_ignored() {
     let mut out = [0u8; MSG_MAX];
     for x in [e, v] {
         let n = entry(5, &x, &mut out).unwrap();
-        assert_eq!(parse(&out[..n]), Some(Msg::Entry { sender: 5, entry: x }));
+        assert_eq!(
+            parse(&out[..n]),
+            Some(Msg::Entry {
+                sender: 5,
+                entry: x
+            })
+        );
         // Every single-bit change and every cut is refused.
         for i in 0..n {
             for bit in 0..8 {
@@ -285,9 +314,25 @@ fn messages_round_trip_and_damage_is_ignored() {
         }
     }
     let n = status(&a, &mut out).unwrap();
-    assert!(matches!(parse(&out[..n]), Some(Msg::Status { sender: 5, n: 1, .. })));
+    assert!(matches!(
+        parse(&out[..n]),
+        Some(Msg::Status {
+            sender: 5,
+            n: 1,
+            ..
+        })
+    ));
     let n = request(5, 6, 5, 1, 200, &mut out).unwrap();
-    assert_eq!(parse(&out[..n]), Some(Msg::Request { sender: 5, to: 6, of: 5, from: 1, count: 32 }));
+    assert_eq!(
+        parse(&out[..n]),
+        Some(Msg::Request {
+            sender: 5,
+            to: 6,
+            of: 5,
+            from: 1,
+            count: 32
+        })
+    );
     // Random junk never panics and never changes the log.
     let before = a.len();
     for _ in 0..20000 {

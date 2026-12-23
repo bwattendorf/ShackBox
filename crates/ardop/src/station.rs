@@ -39,7 +39,8 @@ pub fn pack6(text: &[u8; PACKED_CHARS]) -> ([u8; 6], bool) {
 pub fn unpack6(b: &[u8; 6]) -> [u8; PACKED_CHARS] {
     let mut out = [0u8; PACKED_CHARS];
     for half in 0..2 {
-        let word = ((b[half * 3] as u32) << 16) | ((b[half * 3 + 1] as u32) << 8) | b[half * 3 + 2] as u32;
+        let word =
+            ((b[half * 3] as u32) << 16) | ((b[half * 3 + 1] as u32) << 8) | b[half * 3 + 2] as u32;
         for k in 0..4 {
             out[half * 4 + k] = ((word >> (18 - 6 * k)) & 0x3F) as u8 + 32;
         }
@@ -91,7 +92,11 @@ impl StationId {
             None => b'0',
             Some(s) => ssid_char(s).ok_or(StationError::Ssid)?,
         };
-        Ok(StationId { call: c, call_len: call.len() as u8, ssid })
+        Ok(StationId {
+            call: c,
+            call_len: call.len() as u8,
+            ssid,
+        })
     }
 
     /// The six bytes sent for this station.
@@ -118,7 +123,11 @@ impl StationId {
         }
         let mut call = [0u8; 7];
         call[..len].copy_from_slice(&t[..len]);
-        Ok(StationId { call, call_len: len as u8, ssid })
+        Ok(StationId {
+            call,
+            call_len: len as u8,
+            ssid,
+        })
     }
 
     /// The call sign without the SSID.
@@ -188,7 +197,10 @@ pub struct Grid {
 }
 
 impl Grid {
-    pub const NONE: Grid = Grid { text: [0; 8], len: 0 };
+    pub const NONE: Grid = Grid {
+        text: [0; 8],
+        len: 0,
+    };
 
     pub fn parse(s: &[u8]) -> Result<Grid, StationError> {
         if s.len() > 8 || !s.len().is_multiple_of(2) {
@@ -204,9 +216,16 @@ impl Grid {
             if !ok {
                 return Err(StationError::Grid);
             }
-            text[i] = if i / 2 == 2 { c.to_ascii_lowercase() } else { c.to_ascii_uppercase() };
+            text[i] = if i / 2 == 2 {
+                c.to_ascii_lowercase()
+            } else {
+                c.to_ascii_uppercase()
+            };
         }
-        Ok(Grid { text, len: s.len() as u8 })
+        Ok(Grid {
+            text,
+            len: s.len() as u8,
+        })
     }
 
     pub fn as_bytes(&self) -> &[u8] {

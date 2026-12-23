@@ -27,7 +27,9 @@ impl Source for &[u8] {
         <[u8]>::len(self).min(u32::MAX as usize) as u32
     }
     fn read(&mut self, offset: u32, buf: &mut [u8]) -> usize {
-        let Some(src) = self.get(offset as usize..) else { return 0 };
+        let Some(src) = self.get(offset as usize..) else {
+            return 0;
+        };
         let n = src.len().min(buf.len());
         if let (Some(d), Some(s)) = (buf.get_mut(..n), src.get(..n)) {
             d.copy_from_slice(s);
@@ -68,7 +70,11 @@ fn crc32_update(mut crc: u32, data: &[u8]) -> u32 {
     for &b in data {
         crc ^= b as u32;
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
         }
     }
     crc
@@ -83,7 +89,10 @@ fn read_exact(src: &mut dyn Source, at: u32, buf: &mut [u8]) -> Result<(), Error
 }
 
 fn u16_at(b: &[u8], i: usize) -> u16 {
-    u16::from_le_bytes([b.get(i).copied().unwrap_or(0), b.get(i + 1).copied().unwrap_or(0)])
+    u16::from_le_bytes([
+        b.get(i).copied().unwrap_or(0),
+        b.get(i + 1).copied().unwrap_or(0),
+    ])
 }
 
 impl Table {
@@ -135,18 +144,29 @@ impl Table {
         let mut c = [0u8; 4];
         read_exact(src, body, &mut c)?;
         if !crc == u32::from_le_bytes(c) {
-            Ok(Table { runs_at, runs_len: body - runs_at, ..t })
+            Ok(Table {
+                runs_at,
+                runs_len: body - runs_at,
+                ..t
+            })
         } else {
             Err(Error::Crc)
         }
     }
 
     /// The zone at a position (microdegrees, north and east positive).
-    pub fn lookup(&self, src: &mut dyn Source, lat_udeg: i32, lon_udeg: i32) -> Result<Zone, Error> {
+    pub fn lookup(
+        &self,
+        src: &mut dyn Source,
+        lat_udeg: i32,
+        lon_udeg: i32,
+    ) -> Result<Zone, Error> {
         let lat = (lat_udeg as i64).clamp(-90_000_000, 90_000_000);
         let lon = (lon_udeg as i64).clamp(-180_000_000, 180_000_000);
-        let row = ((90_000_000 - lat) / (self.row_cdeg as i64 * 10_000)).clamp(0, self.rows as i64 - 1) as u32;
-        let col = ((lon + 180_000_000) / (self.col_cdeg as i64 * 10_000)).clamp(0, self.cols as i64 - 1) as u16;
+        let row = ((90_000_000 - lat) / (self.row_cdeg as i64 * 10_000))
+            .clamp(0, self.rows as i64 - 1) as u32;
+        let col = ((lon + 180_000_000) / (self.col_cdeg as i64 * 10_000))
+            .clamp(0, self.cols as i64 - 1) as u16;
         let mut o = [0u8; 8];
         read_exact(src, HEAD + 3 * self.entries as u32 + 4 * row, &mut o)?;
         let start = u32::from_le_bytes([o[0], o[1], o[2], o[3]]);

@@ -10,7 +10,7 @@
 mod common;
 
 use awards::sync::{confirm, lotw};
-use awards::tracker::{Awards, Award, Slot};
+use awards::tracker::{Award, Awards, Slot};
 use awards::{AwardQso, QSL_CARD, QSL_EQSL, QSL_LOTW};
 use common::{qso, table};
 
@@ -70,7 +70,12 @@ fn mode_family_match() {
     let conf_data = "x<EOH>\n<CALL:5>K1ABC<BAND:3>20M<MODE:4>MFSK<SUBMODE:3>FT4\
 <QSO_DATE:8>20261201<TIME_ON:6>150200<QSL_RCVD:1>Y<EOR>\n";
     let mut log = vec![logged];
-    assert_eq!(lotw::apply(conf_data.as_bytes(), &mut log).unwrap().confirmed, 1);
+    assert_eq!(
+        lotw::apply(conf_data.as_bytes(), &mut log)
+            .unwrap()
+            .confirmed,
+        1
+    );
 
     // A phone confirmation of the same call/band/time does not match a
     // data contact.

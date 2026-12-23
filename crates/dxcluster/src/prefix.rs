@@ -93,7 +93,7 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"AI", Na, 291),
     (b"AJ", Na, 291),
     (b"AK", Na, 291),
-    (b"KL", Na, 6),   // Alaska
+    (b"KL", Na, 6), // Alaska
     (b"AL", Na, 6),
     (b"NL", Na, 6),
     (b"WL", Na, 6),
@@ -143,7 +143,7 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"6D", Na, 50),
     (b"XF4", Na, 204), // Revillagigedo
     // --- Caribbean & Central America ---
-    (b"CO", Na, 70),  // Cuba
+    (b"CO", Na, 70), // Cuba
     (b"CM", Na, 70),
     (b"C6", Na, 60),  // Bahamas
     (b"8P", Na, 62),  // Barbados
@@ -189,23 +189,23 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"CA", Sa, 112),
     (b"CB", Sa, 112),
     (b"CC", Sa, 112),
-    (b"CE0", Sa, 0),   // Chilean islands (split)
-    (b"HK", Sa, 116),  // Colombia
+    (b"CE0", Sa, 0),  // Chilean islands (split)
+    (b"HK", Sa, 116), // Colombia
     (b"HJ", Sa, 116),
-    (b"HC", Sa, 120),  // Ecuador
+    (b"HC", Sa, 120), // Ecuador
     (b"HD", Sa, 120),
-    (b"HC8", Sa, 71),  // Galapagos
-    (b"OA", Sa, 136),  // Peru
-    (b"CP", Sa, 104),  // Bolivia
+    (b"HC8", Sa, 71), // Galapagos
+    (b"OA", Sa, 136), // Peru
+    (b"CP", Sa, 104), // Bolivia
     (b"CX", Sa, 144), // Uruguay
-    (b"ZP", Sa, 132),  // Paraguay
-    (b"YV", Sa, 148),  // Venezuela
+    (b"ZP", Sa, 132), // Paraguay
+    (b"YV", Sa, 148), // Venezuela
     (b"YW", Sa, 148),
-    (b"8R", Sa, 129),  // Guyana
-    (b"PZ", Sa, 140),  // Suriname
-    (b"FY", Sa, 63),   // French Guiana
+    (b"8R", Sa, 129), // Guyana
+    (b"PZ", Sa, 140), // Suriname
+    (b"FY", Sa, 63),  // French Guiana
     // --- Europe ---
-    (b"G", Eu, 223),  // England
+    (b"G", Eu, 223), // England
     (b"M", Eu, 223),
     (b"2E", Eu, 223),
     (b"GM", Eu, 279), // Scotland
@@ -239,9 +239,9 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"DP", Eu, 230),
     (b"DQ", Eu, 230),
     (b"DR", Eu, 230),
-    (b"F", Eu, 227),  // France
+    (b"F", Eu, 227), // France
     (b"TM", Eu, 227),
-    (b"I", Eu, 248),  // Italy
+    (b"I", Eu, 248), // Italy
     (b"IK", Eu, 248),
     (b"IZ", Eu, 248),
     (b"IS", Eu, 225), // Sardinia
@@ -256,7 +256,7 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"CU", Eu, 149),  // Azores
     (b"CT3", Af, 256), // Madeira
     (b"CT9", Af, 256),
-    (b"PA", Eu, 263),  // Netherlands
+    (b"PA", Eu, 263), // Netherlands
     (b"PB", Eu, 263),
     (b"PC", Eu, 263),
     (b"PD", Eu, 263),
@@ -264,7 +264,7 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"PF", Eu, 263),
     (b"PG", Eu, 263),
     (b"PH", Eu, 263),
-    (b"ON", Eu, 209),  // Belgium
+    (b"ON", Eu, 209), // Belgium
     (b"OO", Eu, 209),
     (b"OT", Eu, 209),
     (b"LX", Eu, 254),  // Luxembourg
@@ -273,33 +273,33 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"OE", Eu, 206),  // Austria
     (b"OK", Eu, 503),  // Czech Republic
     (b"OL", Eu, 503),
-    (b"OM", Eu, 504),  // Slovak Republic
-    (b"SP", Eu, 269),  // Poland
+    (b"OM", Eu, 504), // Slovak Republic
+    (b"SP", Eu, 269), // Poland
     (b"SN", Eu, 269),
     (b"SQ", Eu, 269),
-    (b"HA", Eu, 239),  // Hungary
+    (b"HA", Eu, 239), // Hungary
     (b"HG", Eu, 239),
-    (b"OH", Eu, 224),  // Finland
+    (b"OH", Eu, 224), // Finland
     (b"OF", Eu, 224),
     (b"OH0", Eu, 5),   // Aland Is
     (b"OJ0", Eu, 167), // Market Reef
     (b"SM", Eu, 284),  // Sweden
     (b"SA", Eu, 284),
     (b"SK", Eu, 284),
-    (b"LA", Eu, 266),  // Norway
+    (b"LA", Eu, 266), // Norway
     (b"LB", Eu, 266),
     (b"LN", Eu, 266),
-    (b"OZ", Eu, 221),  // Denmark
+    (b"OZ", Eu, 221), // Denmark
     (b"OU", Eu, 221),
     (b"OV", Eu, 221),
-    (b"OX", Na, 237),  // Greenland
-    (b"OY", Eu, 222),  // Faroe Is
-    (b"TF", Eu, 242),  // Iceland
+    (b"OX", Na, 237), // Greenland
+    (b"OY", Eu, 222), // Faroe Is
+    (b"TF", Eu, 242), // Iceland
     (b"EA", Eu, 281),
-    (b"LY", Eu, 146),  // Lithuania
-    (b"YL", Eu, 145),  // Latvia
-    (b"ES", Eu, 52),   // Estonia
-    (b"UA", Eu, 54),   // European Russia
+    (b"LY", Eu, 146), // Lithuania
+    (b"YL", Eu, 145), // Latvia
+    (b"ES", Eu, 52),  // Estonia
+    (b"UA", Eu, 54),  // European Russia
     (b"UB", Eu, 54),
     (b"UC", Eu, 54),
     (b"UD", Eu, 54),
@@ -312,48 +312,48 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"RX", Eu, 54),
     (b"RZ", Eu, 54),
     (b"R", Eu, 54),
-    (b"UA9", As, 15),  // Asiatic Russia
+    (b"UA9", As, 15), // Asiatic Russia
     (b"UA0", As, 15),
     (b"RA9", As, 15),
     (b"RA0", As, 15),
     (b"R9", As, 15),
     (b"R0", As, 15),
-    (b"UR", Eu, 288),  // Ukraine
+    (b"UR", Eu, 288), // Ukraine
     (b"US", Eu, 288),
     (b"UT", Eu, 288),
     (b"UU", Eu, 288),
     (b"UW", Eu, 288),
     (b"UX", Eu, 288),
-    (b"EU", Eu, 27),   // Belarus
+    (b"EU", Eu, 27), // Belarus
     (b"EV", Eu, 27),
     (b"EW", Eu, 27),
-    (b"LZ", Eu, 212),  // Bulgaria
-    (b"YO", Eu, 275),  // Romania
+    (b"LZ", Eu, 212), // Bulgaria
+    (b"YO", Eu, 275), // Romania
     (b"YP", Eu, 275),
     (b"YR", Eu, 275),
-    (b"YT", Eu, 296),  // Serbia
+    (b"YT", Eu, 296), // Serbia
     (b"YU", Eu, 296),
-    (b"9A", Eu, 497),  // Croatia
-    (b"S5", Eu, 499),  // Slovenia
-    (b"T7", Eu, 278),  // San Marino
-    (b"SV", Eu, 236),  // Greece
+    (b"9A", Eu, 497), // Croatia
+    (b"S5", Eu, 499), // Slovenia
+    (b"T7", Eu, 278), // San Marino
+    (b"SV", Eu, 236), // Greece
     (b"SW", Eu, 236),
     (b"SX", Eu, 236),
     (b"SZ", Eu, 236),
-    (b"SV5", Eu, 45),  // Dodecanese
-    (b"SV9", Eu, 40),  // Crete
-    (b"SY", Eu, 180),  // Mount Athos
-    (b"9H", Eu, 257),  // Malta
-    (b"ZA", Eu, 7),    // Albania
-    (b"Z3", Eu, 502),  // North Macedonia
-    (b"Z6", Eu, 522),  // Kosovo
-    (b"E7", Eu, 501),  // Bosnia-Herzegovina
-    (b"4O", Eu, 514),  // Montenegro
-    (b"TK", Eu, 214),  // Corsica
-    (b"3A", Eu, 260),  // Monaco
+    (b"SV5", Eu, 45), // Dodecanese
+    (b"SV9", Eu, 40), // Crete
+    (b"SY", Eu, 180), // Mount Athos
+    (b"9H", Eu, 257), // Malta
+    (b"ZA", Eu, 7),   // Albania
+    (b"Z3", Eu, 502), // North Macedonia
+    (b"Z6", Eu, 522), // Kosovo
+    (b"E7", Eu, 501), // Bosnia-Herzegovina
+    (b"4O", Eu, 514), // Montenegro
+    (b"TK", Eu, 214), // Corsica
+    (b"3A", Eu, 260), // Monaco
     // --- Asia ---
-    (b"JA", As, 339),  // Japan
-    (b"JD1", Oc, 0),   // Ogasawara / Minami Torishima (two entities)
+    (b"JA", As, 339), // Japan
+    (b"JD1", Oc, 0),  // Ogasawara / Minami Torishima (two entities)
     (b"JE", As, 339),
     (b"JF", As, 339),
     (b"JG", As, 339),
@@ -375,13 +375,13 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"7M", As, 339),
     (b"7N", As, 339),
     (b"8J", As, 339),
-    (b"HL", As, 137),  // South Korea
+    (b"HL", As, 137), // South Korea
     (b"DS", As, 137),
     (b"DT", As, 137),
     (b"6K", As, 137),
     (b"6L", As, 137),
     (b"6M", As, 137),
-    (b"BY", As, 318),  // China
+    (b"BY", As, 318), // China
     (b"BA", As, 318),
     (b"BG", As, 318),
     (b"BD", As, 318),
@@ -392,7 +392,7 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"VU", As, 324),  // India
     (b"VU4", As, 11),  // Andaman & Nicobar
     (b"VU7", As, 142), // Lakshadweep
-    (b"AP", As, 372), // Pakistan
+    (b"AP", As, 372),  // Pakistan
     (b"S2", As, 305),  // Bangladesh
     (b"4S", As, 315),  // Sri Lanka
     (b"8Q", As, 159),  // Maldives
@@ -402,18 +402,18 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"A9", As, 304),  // Bahrain
     (b"HZ", As, 378),  // Saudi Arabia
     (b"7Z", As, 378),
-    (b"YK", As, 384),  // Syria
-    (b"YI", As, 333),  // Iraq
-    (b"EP", As, 330),  // Iran
+    (b"YK", As, 384), // Syria
+    (b"YI", As, 333), // Iraq
+    (b"EP", As, 330), // Iran
     (b"EQ", As, 330),
-    (b"4X", As, 336),  // Israel
+    (b"4X", As, 336), // Israel
     (b"4Z", As, 336),
-    (b"JY", As, 342),  // Jordan
-    (b"OD", As, 354),  // Lebanon
-    (b"TA", As, 390),  // Turkey (Asia; whole country treated AS)
+    (b"JY", As, 342), // Jordan
+    (b"OD", As, 354), // Lebanon
+    (b"TA", As, 390), // Turkey (Asia; whole country treated AS)
     (b"YM", As, 390),
-    (b"9K", As, 348),  // Kuwait
-    (b"HS", As, 387),  // Thailand
+    (b"9K", As, 348), // Kuwait
+    (b"HS", As, 387), // Thailand
     (b"E2", As, 387),
     (b"XV", As, 293),  // Vietnam
     (b"XW", As, 143),  // Laos
@@ -424,26 +424,26 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"YB", Oc, 327),  // Indonesia (OC)
     (b"YC", Oc, 327),
     (b"YD", Oc, 327),
-    (b"DU", Oc, 375),  // Philippines (OC)
+    (b"DU", Oc, 375), // Philippines (OC)
     (b"DV", Oc, 375),
     (b"DW", Oc, 375),
     (b"DX", Oc, 375),
     (b"DZ", Oc, 375),
-    (b"UN", As, 130),  // Kazakhstan
-    (b"EX", As, 135),  // Kyrgyzstan
-    (b"EY", As, 262),  // Tajikistan
-    (b"EZ", As, 280),  // Turkmenistan
-    (b"UK", As, 292),  // Uzbekistan
-    (b"4J", As, 18),   // Azerbaijan
+    (b"UN", As, 130), // Kazakhstan
+    (b"EX", As, 135), // Kyrgyzstan
+    (b"EY", As, 262), // Tajikistan
+    (b"EZ", As, 280), // Turkmenistan
+    (b"UK", As, 292), // Uzbekistan
+    (b"4J", As, 18),  // Azerbaijan
     (b"4K", As, 18),
-    (b"EK", As, 14),   // Armenia
-    (b"4L", As, 75),   // Georgia
-    (b"JT", As, 363),  // Mongolia
-    (b"XZ", As, 309),  // Myanmar
-    (b"9N", As, 369),  // Nepal
-    (b"A5", As, 306),  // Bhutan
+    (b"EK", As, 14),  // Armenia
+    (b"4L", As, 75),  // Georgia
+    (b"JT", As, 363), // Mongolia
+    (b"XZ", As, 309), // Myanmar
+    (b"9N", As, 369), // Nepal
+    (b"A5", As, 306), // Bhutan
     // --- Africa ---
-    (b"ZS", Af, 462),  // South Africa
+    (b"ZS", Af, 462), // South Africa
     (b"ZR", Af, 462),
     (b"ZT", Af, 462),
     (b"ZU", Af, 462),
@@ -495,11 +495,11 @@ const TABLE: &[(&[u8], Continent, u16)] = &[
     (b"S7", Af, 379),  // Seychelles
     (b"5T", Af, 444),  // Mauritania
     // --- Oceania ---
-    (b"VK", Oc, 150),  // Australia
+    (b"VK", Oc, 150), // Australia
     (b"AX", Oc, 150),
-    (b"VK9", Oc, 0),   // Australian islands (split)
-    (b"VK0", An, 0),   // Heard/Macquarie (split; treated AN)
-    (b"ZL", Oc, 170),  // New Zealand
+    (b"VK9", Oc, 0),  // Australian islands (split)
+    (b"VK0", An, 0),  // Heard/Macquarie (split; treated AN)
+    (b"ZL", Oc, 170), // New Zealand
     (b"ZK", Oc, 170),
     (b"ZM", Oc, 170),
     (b"E5", Oc, 0),    // Cook Is (split N/S)

@@ -1,10 +1,10 @@
-use crate::fx::F64Ext;
-use crate::prelude::*;
 use crate::dat::LazyTables;
 use crate::dsp::db_amp;
 use crate::fec::{frame_bits, interleave, turbo_encode, whiten};
+use crate::fx::F64Ext;
 use crate::hf::level::{Bandwidth, Record, Waveform};
 use crate::hf::{self, fsk, ofdm, psk};
+use crate::prelude::*;
 use crate::stream::{Map, Pieces, Whole};
 use alloc::boxed::Box;
 use core::f64::consts::PI;
@@ -23,7 +23,9 @@ pub fn gain(u: f64, drive_db: f64) -> f64 {
 pub fn tune_symbol(drive_db: f64) -> Vec<f64> {
     let a = core::f64::consts::SQRT_2 * db_amp(drive_db - TUNE_BACKOFF_DB);
     let n = crate::hf::ctrl::SYMBOL_SAMPLES;
-    (0..n).map(|i| a * (2.0 * PI * f64::from(crate::hf::ctrl::TONE_BIN) * i as f64 / n as f64).fsin()).collect()
+    (0..n)
+        .map(|i| a * (2.0 * PI * f64::from(crate::hf::ctrl::TONE_BIN) * i as f64 / n as f64).fsin())
+        .collect()
 }
 
 pub struct Modulator {
@@ -33,7 +35,10 @@ pub struct Modulator {
 
 impl Modulator {
     pub fn new(bw: Bandwidth) -> Self {
-        Self { bw, tables: hf::tables(bw) }
+        Self {
+            bw,
+            tables: hf::tables(bw),
+        }
     }
 
     pub fn encode(&self, record: Record, frame: &[u8]) -> Vec<u8> {
@@ -41,14 +46,22 @@ impl Modulator {
         let t = &self.tables[record.index()];
         let mut info = frame_bits(frame, l.k as usize);
         whiten(&mut info, hf::whitening());
-        interleave(&turbo_encode(&info, &t.turbo, l.puncture_period(), l.n() as usize), &t.chan)
+        interleave(
+            &turbo_encode(&info, &t.turbo, l.puncture_period(), l.n() as usize),
+            &t.chan,
+        )
     }
 
     pub fn gain(&self, record: Record, drive_db: f64) -> f64 {
         gain(f64::from(self.bw.level(record).papr_db), drive_db)
     }
 
-    pub fn transmission(&self, record: Record, frames: &[&[u8]], rand: &mut dyn FnMut(u32) -> u32) -> Vec<f64> {
+    pub fn transmission(
+        &self,
+        record: Record,
+        frames: &[&[u8]],
+        rand: &mut dyn FnMut(u32) -> u32,
+    ) -> Vec<f64> {
         crate::stream::collect(self.transmission_pieces(record, frames, rand))
     }
 
@@ -68,7 +81,13 @@ impl Modulator {
         let x: Box<dyn Pieces> = match l.waveform {
             Waveform::Fsk { .. } => fsk::modulate_pieces(l, other, &txs, rand),
             Waveform::Psk { .. } => psk::modulate_pieces(l, other, hf::psk_phasors(), &txs, rand),
-            Waveform::Ofdm { .. } => Box::new(Whole::new(ofdm::modulate(l, other, hf::ofdm_phasors(), &txs, rand))),
+            Waveform::Ofdm { .. } => Box::new(Whole::new(ofdm::modulate(
+                l,
+                other,
+                hf::ofdm_phasors(),
+                &txs,
+                rand,
+            ))),
         };
         let norm = self.bw.amp_norm(record);
         Map(x, move |v| v / norm)

@@ -17,11 +17,18 @@ fn noisy_llrs_decode_on_every_level() {
             let l = bw.level(rec);
             let frame = random_frame(&mut rng, l.frame_bytes() as usize);
             let tx = m.encode(rec, &frame);
-            let llr: Vec<f64> = tx.iter().map(|&b| (1.0 - 2.0 * f64::from(b)) * 2.0 + rng.gauss()).collect();
+            let llr: Vec<f64> = tx
+                .iter()
+                .map(|&b| (1.0 - 2.0 * f64::from(b)) * 2.0 + rng.gauss())
+                .collect();
             let out = d.decode(rec, &llr);
             assert!(out.ok, "{bw:?} record {rec}");
             assert_eq!(out.bytes, frame, "{bw:?} record {rec}");
-            assert!(out.iterations < 10, "{bw:?} record {rec}: {} iterations", out.iterations);
+            assert!(
+                out.iterations < 10,
+                "{bw:?} record {rec}: {} iterations",
+                out.iterations
+            );
         }
     }
 }
@@ -57,7 +64,10 @@ fn both_kinds_decode_every_level() {
                 soft[c as usize] = (1.0 - 2.0 * f64::from(tx[i])) * 2.0 + rng.gauss();
             }
             let sp = split(&soft[..used_len(k, p)], &t.turbo, p);
-            let check = CrcCheck { white: &white, nbytes: k / 8 };
+            let check = CrcCheck {
+                white: &white,
+                nbytes: k / 8,
+            };
             for kind in [Kind::Float, Kind::Fixed] {
                 let out = Decoder::new(kind).decode(
                     &sp,
@@ -66,8 +76,16 @@ fn both_kinds_decode_every_level() {
                     EXTRINSIC_SCALE,
                     Some((MIN_ITERATIONS, &check)),
                 );
-                assert_eq!(check.bytes(&out.bits), frame, "{kind:?} {bw:?} record {rec}");
-                assert!(out.iterations < ITERATIONS, "{kind:?} {bw:?} record {rec}: {} iterations", out.iterations);
+                assert_eq!(
+                    check.bytes(&out.bits),
+                    frame,
+                    "{kind:?} {bw:?} record {rec}"
+                );
+                assert!(
+                    out.iterations < ITERATIONS,
+                    "{kind:?} {bw:?} record {rec}: {} iterations",
+                    out.iterations
+                );
             }
         }
     }

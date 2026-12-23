@@ -216,7 +216,11 @@ impl Modulator {
                 }
             }
             Phase::Tail(n) => {
-                self.phase = if n <= 1 { Phase::FadeOut } else { Phase::Tail(n - 1) };
+                self.phase = if n <= 1 {
+                    Phase::FadeOut
+                } else {
+                    Phase::Tail(n - 1)
+                };
             }
             Phase::FadeOut => {
                 self.phase = Phase::Done;

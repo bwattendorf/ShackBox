@@ -38,7 +38,11 @@ fn bch_corrects_one_and_two_errors_and_refuses_three() {
 
 fn pages() -> Vec<(u32, u8, Text<'static>)> {
     vec![
-        (1_234_567, 3, Text::Alpha("CQ DE N0CALL: NET TONIGHT 2000 LOCAL ON 146.52")),
+        (
+            1_234_567,
+            3,
+            Text::Alpha("CQ DE N0CALL: NET TONIGHT 2000 LOCAL ON 146.52"),
+        ),
         (8, 0, Text::Numeric("5551234 U-(12)")),
         (2_097_151, 1, Text::Tone),
         (200, 3, Text::Alpha("x")),
@@ -47,11 +51,20 @@ fn pages() -> Vec<(u32, u8, Text<'static>)> {
 
 fn check(got: &[pocsag::Message]) {
     assert_eq!(got.len(), 4, "{} messages", got.len());
-    assert_eq!((got[0].ric, got[0].function, got[0].kind), (1_234_567, 3, Kind::Alpha));
-    assert_eq!(got[0].text(), b"CQ DE N0CALL: NET TONIGHT 2000 LOCAL ON 146.52");
+    assert_eq!(
+        (got[0].ric, got[0].function, got[0].kind),
+        (1_234_567, 3, Kind::Alpha)
+    );
+    assert_eq!(
+        got[0].text(),
+        b"CQ DE N0CALL: NET TONIGHT 2000 LOCAL ON 146.52"
+    );
     assert_eq!((got[1].ric, got[1].kind), (8, Kind::Numeric));
     assert_eq!(got[1].text(), b"5551234 U-(12)");
-    assert_eq!((got[2].ric, got[2].kind, got[2].len), (2_097_151, Kind::Tone, 0));
+    assert_eq!(
+        (got[2].ric, got[2].kind, got[2].len),
+        (2_097_151, Kind::Tone, 0)
+    );
     assert_eq!(got[3].text(), b"x");
 }
 
@@ -66,7 +79,9 @@ fn every_rate_and_both_polarities() {
                 let mut rx = Receiver::new(rate, baud).unwrap();
                 let got = decode(&mut rx, &f.signal(&b));
                 check(&got);
-                assert!(got.iter().all(|m| m.bad_codewords == 0 && m.fixed_bits == 0));
+                assert!(got
+                    .iter()
+                    .all(|m| m.bad_codewords == 0 && m.fixed_bits == 0));
             }
         }
     }
@@ -75,7 +90,13 @@ fn every_rate_and_both_polarities() {
 #[test]
 fn frequency_and_clock_errors() {
     let b = bits(&batches(&pages()), 576);
-    for (dc, ppm) in [(-1500.0, 0.0), (1500.0, 0.0), (0.0, -1000.0), (0.0, 1000.0), (800.0, 500.0)] {
+    for (dc, ppm) in [
+        (-1500.0, 0.0),
+        (1500.0, 0.0),
+        (0.0, -1000.0),
+        (0.0, 1000.0),
+        (800.0, 500.0),
+    ] {
         for baud in [512u32, 2400] {
             let mut f = Fsk::new(24000, baud as f64);
             f.dc_hz = dc;
@@ -125,7 +146,9 @@ fn noise_alone_gives_nothing() {
     let mut rng = Rng::new(5);
     for baud in [512u32, 1200, 2400] {
         let mut rx = Receiver::new(24000, baud).unwrap();
-        let x: Vec<i16> = (0..24000 * 20).map(|_| (rng.gauss() * 8000.0) as i16).collect();
+        let x: Vec<i16> = (0..24000 * 20)
+            .map(|_| (rng.gauss() * 8000.0) as i16)
+            .collect();
         let got = decode(&mut rx, &x);
         assert!(got.is_empty(), "{baud}: {}", got.len());
     }
@@ -153,8 +176,15 @@ fn refusals_and_queue() {
 /// with --nocapture for the table.
 #[test]
 fn noise_sweep() {
-    let p: Vec<(u32, u8, Text)> =
-        (0..10).map(|k| (1000 + 7 * k, 3, Text::Alpha("TEST PAGE 0123456789 ABCDEFGHIJ"))).collect();
+    let p: Vec<(u32, u8, Text)> = (0..10)
+        .map(|k| {
+            (
+                1000 + 7 * k,
+                3,
+                Text::Alpha("TEST PAGE 0123456789 ABCDEFGHIJ"),
+            )
+        })
+        .collect();
     let b = bits(&batches(&p), 576);
     let mut table = Vec::new();
     for baud in [512u32, 1200, 2400] {

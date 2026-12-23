@@ -51,7 +51,11 @@ pub fn encode(f: &Frame) -> Result<u64, TxError> {
     if f.flags & FLAG_ENCRYPTED != 0 {
         return Err(TxError::Encrypted);
     }
-    if f.seq > 7 || f.ack > 7 || f.payload > 0x3FFF_FFFF || f.flags & !(FLAG_MORE | FLAG_CYRILLIC) != 0 {
+    if f.seq > 7
+        || f.ack > 7
+        || f.payload > 0x3FFF_FFFF
+        || f.flags & !(FLAG_MORE | FLAG_CYRILLIC) != 0
+    {
         return Err(TxError::Field);
     }
     let mut v: u64 = 1; // the marker

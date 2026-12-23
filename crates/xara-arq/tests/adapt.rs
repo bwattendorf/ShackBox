@@ -36,7 +36,10 @@ fn replays_recorded_ack_decisions() {
                 "margins" => {
                     let m = ad.margins(f(&op["sn"]), common::recv(&op["level"]));
                     let want: Vec<f64> = op["m"].as_array().unwrap().iter().map(f).collect();
-                    assert!(m.iter().zip(&want).all(|(&a, &b)| close(a, b)), "{at}: {m:?}");
+                    assert!(
+                        m.iter().zip(&want).all(|(&a, &b)| close(a, b)),
+                        "{at}: {m:?}"
+                    );
                 }
                 "decide" => {
                     let m: Vec<f64> = op["m"].as_array().unwrap().iter().map(f).collect();
@@ -61,7 +64,11 @@ fn replays_recorded_ack_decisions() {
         let vara = run["vara"].as_array().unwrap();
         assert_eq!(codes.len(), vara.len(), "{name}");
         decisions += vara.iter().filter(|c| !c.is_null()).count();
-        agree += codes.iter().zip(vara).filter(|(c, w)| w.as_u64() == Some(u64::from(**c))).count();
+        agree += codes
+            .iter()
+            .zip(vara)
+            .filter(|(c, w)| w.as_u64() == Some(u64::from(**c)))
+            .count();
     }
     assert_eq!((decisions, agree), (235, 234));
 }

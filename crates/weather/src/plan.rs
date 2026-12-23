@@ -39,7 +39,17 @@ pub enum Res {
     Geomag = 9,
 }
 
-pub const ALL: [Res; 9] = [Res::Points, Res::Alerts, Res::Forecast, Res::Stations, Res::Obs, Res::Scales, Res::Kp, Res::F107, Res::Geomag];
+pub const ALL: [Res; 9] = [
+    Res::Points,
+    Res::Alerts,
+    Res::Forecast,
+    Res::Stations,
+    Res::Obs,
+    Res::Scales,
+    Res::Kp,
+    Res::F107,
+    Res::Geomag,
+];
 
 impl Res {
     pub fn from_code(c: i32) -> Option<Res> {
@@ -47,7 +57,10 @@ impl Res {
     }
 
     pub fn is_nws(self) -> bool {
-        matches!(self, Res::Points | Res::Alerts | Res::Forecast | Res::Stations | Res::Obs)
+        matches!(
+            self,
+            Res::Points | Res::Alerts | Res::Forecast | Res::Stations | Res::Obs
+        )
     }
 
     /// How long an answer is used before asking again, with the page open.
@@ -171,7 +184,12 @@ fn backoff(fails: u8) -> u32 {
 impl Planner {
     pub const fn new() -> Self {
         Planner {
-            slots: [Slot { last_ok: 0, not_before: 0, fresh_until: 0, fails: 0 }; 9],
+            slots: [Slot {
+                last_ok: 0,
+                not_before: 0,
+                fresh_until: 0,
+                fails: 0,
+            }; 9],
             in_flight: None,
             last_request: None,
             nws_hold: 0,
@@ -204,7 +222,10 @@ impl Planner {
         };
         seed(Res::Points, if w.point.is_some() { w.point_at } else { 0 });
         seed(Res::Forecast, w.forecast_at);
-        seed(Res::Stations, if w.station.is_empty() { 0 } else { w.point_at });
+        seed(
+            Res::Stations,
+            if w.station.is_empty() { 0 } else { w.point_at },
+        );
         seed(Res::Obs, w.obs_at);
         seed(Res::Alerts, w.alerts_at);
         for r in [Res::Scales, Res::Kp, Res::F107, Res::Geomag] {
@@ -237,7 +258,11 @@ impl Planner {
         if now < s.not_before {
             return false;
         }
-        let hold = if r.is_nws() { self.nws_hold } else { self.swpc_hold };
+        let hold = if r.is_nws() {
+            self.nws_hold
+        } else {
+            self.swpc_hold
+        };
         if now < hold {
             return false;
         }
@@ -278,10 +303,15 @@ impl Planner {
             }
             self.in_flight = None;
         }
-        if self.last_request.is_some_and(|t| now.saturating_sub(t) < MIN_GAP) {
+        if self
+            .last_request
+            .is_some_and(|t| now.saturating_sub(t) < MIN_GAP)
+        {
             return None;
         }
-        ALL.iter().copied().find(|r| self.due(*r, now, page_open, pos))
+        ALL.iter()
+            .copied()
+            .find(|r| self.due(*r, now, page_open, pos))
     }
 
     /// The firmware has sent the request for `r` (asked for `pos`).
@@ -312,7 +342,9 @@ impl Planner {
                 }
                 match r {
                     Res::Points => {
-                        place_changed = self.point_pos.is_none() || self.moved(self.point_pos, asked_pos.as_ref()) || !self.have_point;
+                        place_changed = self.point_pos.is_none()
+                            || self.moved(self.point_pos, asked_pos.as_ref())
+                            || !self.have_point;
                         if asked_pos.is_some() {
                             self.point_pos = asked_pos;
                         }
@@ -398,9 +430,21 @@ mod tests {
     const T0: u32 = 1_800_000_000;
     // Made-up positions (nobody's home): 40.5 N 75.5 W, and 1 km / 20 km
     // north of it.
-    const A: Pos = Pos { lat_e6: 40_500_000, lon_e6: -75_500_000, src: PosSrc::Gps };
-    const NEAR: Pos = Pos { lat_e6: 40_509_000, lon_e6: -75_500_000, src: PosSrc::Gps };
-    const FAR: Pos = Pos { lat_e6: 40_680_000, lon_e6: -75_500_000, src: PosSrc::Gps };
+    const A: Pos = Pos {
+        lat_e6: 40_500_000,
+        lon_e6: -75_500_000,
+        src: PosSrc::Gps,
+    };
+    const NEAR: Pos = Pos {
+        lat_e6: 40_509_000,
+        lon_e6: -75_500_000,
+        src: PosSrc::Gps,
+    };
+    const FAR: Pos = Pos {
+        lat_e6: 40_680_000,
+        lon_e6: -75_500_000,
+        src: PosSrc::Gps,
+    };
 
     /// Run the planner like the firmware would, every second from `from`
     /// for `secs`, answering every request with `outcome`; returns the
@@ -412,7 +456,14 @@ mod tests {
         p
     }
 
-    fn run(p: &mut Planner, from: u32, secs: u32, open: bool, pos: Option<&Pos>, outcome: Outcome) -> Vec<(Res, u32)> {
+    fn run(
+        p: &mut Planner,
+        from: u32,
+        secs: u32,
+        open: bool,
+        pos: Option<&Pos>,
+        outcome: Outcome,
+    ) -> Vec<(Res, u32)> {
         let mut out = vec![];
         for t in from..from + secs {
             if let Some(r) = p.next(t, open, pos) {
@@ -432,7 +483,10 @@ mod tests {
             let mut p = Planner::new();
             p.background = true;
             p.set_net(on, joined);
-            assert!(run(&mut p, T0, 2 * 3600, true, Some(&A), OK).is_empty(), "wifi {on} joined {joined}");
+            assert!(
+                run(&mut p, T0, 2 * 3600, true, Some(&A), OK).is_empty(),
+                "wifi {on} joined {joined}"
+            );
             assert!(run(&mut p, T0 + 2 * 3600, 2 * 3600, false, Some(&A), OK).is_empty());
         }
         // Up: everything is asked for; down again: nothing more.
@@ -447,8 +501,16 @@ mod tests {
     fn distances() {
         assert!((990..=1010).contains(&distance_m(&A, &NEAR)));
         assert!((19_900..=20_100).contains(&distance_m(&A, &FAR)));
-        let w = Pos { lat_e6: 0, lon_e6: 179_990_000, src: PosSrc::Gps };
-        let e = Pos { lat_e6: 0, lon_e6: -179_990_000, src: PosSrc::Gps };
+        let w = Pos {
+            lat_e6: 0,
+            lon_e6: 179_990_000,
+            src: PosSrc::Gps,
+        };
+        let e = Pos {
+            lat_e6: 0,
+            lon_e6: -179_990_000,
+            src: PosSrc::Gps,
+        };
         assert!(distance_m(&w, &e) < 3_000, "across the date line");
     }
 
@@ -473,7 +535,10 @@ mod tests {
     #[test]
     fn no_position_fetches_only_space_weather() {
         let mut p = up();
-        let got: Vec<_> = run(&mut p, T0, 120, true, None, OK).iter().map(|g| g.0).collect();
+        let got: Vec<_> = run(&mut p, T0, 120, true, None, OK)
+            .iter()
+            .map(|g| g.0)
+            .collect();
         assert_eq!(got, [Res::Scales, Res::Kp, Res::F107, Res::Geomag]);
     }
 
@@ -490,7 +555,10 @@ mod tests {
             let most = 6 * 3600 / r.interval() + 1;
             assert!(n >= 1 && n as u32 <= most, "{r:?}: {n}");
             let times: Vec<_> = got.iter().filter(|g| g.0 == r).map(|g| g.1).collect();
-            assert!(times.windows(2).all(|w| w[1] - w[0] >= r.interval()), "{r:?}");
+            assert!(
+                times.windows(2).all(|w| w[1] - w[0] >= r.interval()),
+                "{r:?}"
+            );
         }
         // Alerts more often than the forecast, the forecast more often
         // than the grid lookup.
@@ -506,7 +574,10 @@ mod tests {
         for r in ALL {
             let times: Vec<_> = got.iter().filter(|g| g.0 == r).map(|g| g.1).collect();
             assert!(!times.is_empty(), "{r:?}");
-            assert!(times.windows(2).all(|w| w[1] - w[0] >= BACKGROUND_INTERVAL), "{r:?}");
+            assert!(
+                times.windows(2).all(|w| w[1] - w[0] >= BACKGROUND_INTERVAL),
+                "{r:?}"
+            );
         }
         // The page open fetches more often than the background.
         let mut q = up();
@@ -527,8 +598,20 @@ mod tests {
         assert!(run(&mut p, T0 + 120, 120, true, Some(&NEAR), OK).is_empty());
         // 20 km: the grid, alerts, then forecast, stations and current
         // conditions for the new place.
-        let got: Vec<_> = run(&mut p, T0 + 240, 120, true, Some(&FAR), OK).iter().map(|g| g.0).collect();
-        assert_eq!(got, [Res::Points, Res::Alerts, Res::Forecast, Res::Stations, Res::Obs]);
+        let got: Vec<_> = run(&mut p, T0 + 240, 120, true, Some(&FAR), OK)
+            .iter()
+            .map(|g| g.0)
+            .collect();
+        assert_eq!(
+            got,
+            [
+                Res::Points,
+                Res::Alerts,
+                Res::Forecast,
+                Res::Stations,
+                Res::Obs
+            ]
+        );
         // And settled there: nothing more for a few minutes.
         assert!(run(&mut p, T0 + 360, 150, true, Some(&FAR), OK).is_empty());
         // Farther moves trigger, nearer ones do not, whatever the move_m.
@@ -541,7 +624,9 @@ mod tests {
     #[test]
     fn max_age_is_honoured_and_capped() {
         let mut p = up();
-        let long = Outcome::Ok { max_age: Some(3 * 3600) };
+        let long = Outcome::Ok {
+            max_age: Some(3 * 3600),
+        };
         run(&mut p, T0, 120, true, None, long);
         // The scales' interval is an hour, but the answer said 3 h.
         let got = run(&mut p, T0 + 120, 3 * 3600 - 200, true, None, long);
@@ -550,7 +635,16 @@ mod tests {
         assert_eq!(count(&got, Res::Scales), 1);
         // A silly max-age is cut to a day.
         let mut q = up();
-        run(&mut q, T0, 120, true, None, Outcome::Ok { max_age: Some(u32::MAX) });
+        run(
+            &mut q,
+            T0,
+            120,
+            true,
+            None,
+            Outcome::Ok {
+                max_age: Some(u32::MAX),
+            },
+        );
         assert!(run(&mut q, T0 + MAX_FRESH - 200, 120, true, None, OK).is_empty());
         let got = run(&mut q, T0 + MAX_FRESH, 120, true, None, OK);
         assert_eq!(count(&got, Res::Scales), 1);
@@ -561,7 +655,13 @@ mod tests {
         let mut p = up();
         assert_eq!(p.next(T0, true, Some(&A)), Some(Res::Points));
         p.started(Res::Points, T0, Some(&A));
-        p.done(Res::Points, T0, Outcome::RateLimited { retry_after: Some(300) });
+        p.done(
+            Res::Points,
+            T0,
+            Outcome::RateLimited {
+                retry_after: Some(300),
+            },
+        );
         assert_eq!(p.last_err, LastErr::RateLimited);
         // Only SWPC until the hold ends.
         let got = run(&mut p, T0 + 1, 298, true, Some(&A), OK);
@@ -573,7 +673,13 @@ mod tests {
         let mut q = up();
         q.next(T0, true, Some(&A));
         q.started(Res::Points, T0, Some(&A));
-        q.done(Res::Points, T0, Outcome::RateLimited { retry_after: Some(0) });
+        q.done(
+            Res::Points,
+            T0,
+            Outcome::RateLimited {
+                retry_after: Some(0),
+            },
+        );
         assert_eq!(q.next(T0 + 4, true, Some(&A)).map(Res::is_nws), Some(false));
     }
 
@@ -581,7 +687,11 @@ mod tests {
     fn failures_back_off_and_grow() {
         let mut p = up();
         let got = run(&mut p, T0, 3 * 3600, true, None, Outcome::NoAnswer);
-        let times: Vec<_> = got.iter().filter(|g| g.0 == Res::Scales).map(|g| g.1).collect();
+        let times: Vec<_> = got
+            .iter()
+            .filter(|g| g.0 == Res::Scales)
+            .map(|g| g.1)
+            .collect();
         let gaps: Vec<_> = times.windows(2).map(|w| w[1] - w[0]).collect();
         assert!(gaps.len() >= 4);
         assert!(gaps.windows(2).all(|w| w[1] >= w[0]), "{gaps:?}");

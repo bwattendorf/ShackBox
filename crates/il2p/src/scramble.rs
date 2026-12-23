@@ -109,7 +109,11 @@ mod tests {
         scramble(&data, &mut s);
         s[5] ^= 0x10;
         unscramble(&mut s);
-        let wrong: u32 = s.iter().zip(data.iter()).map(|(a, b)| (a ^ b).count_ones()).sum();
+        let wrong: u32 = s
+            .iter()
+            .zip(data.iter())
+            .map(|(a, b)| (a ^ b).count_ones())
+            .sum();
         assert_eq!(wrong, 3);
     }
 }

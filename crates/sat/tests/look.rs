@@ -38,13 +38,22 @@ fn matches_skyfield() {
     }
     let sats: Vec<(&str, Sgp4)> = lines
         .chunks(2)
-        .map(|p| (p[0].0, Sgp4::new(&Tle::parse(p[0].1, p[1].1).unwrap()).unwrap()))
+        .map(|p| {
+            (
+                p[0].0,
+                Sgp4::new(&Tle::parse(p[0].1, p[1].1).unwrap()).unwrap(),
+            )
+        })
         .collect();
     assert_eq!(sats.len(), 4);
     assert!(sats.iter().filter(|s| s.1.period_min() >= 225.0).count() == 2);
-    assert_eq!(Sgp4::new(&Tle::parse(ISS1, ISS2).unwrap()).unwrap(), sats[0].1);
+    assert_eq!(
+        Sgp4::new(&Tle::parse(ISS1, ISS2).unwrap()).unwrap(),
+        sats[0].1
+    );
     let (mut n, mut up) = (0, 0);
-    let (mut d_az, mut d_el, mut d_r, mut d_rr, mut d_ll, mut d_alt) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let (mut d_az, mut d_el, mut d_r, mut d_rr, mut d_ll, mut d_alt) =
+        (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
     for l in REF.lines().filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = l.split(',').collect();
         let v: Vec<f64> = f[2..].iter().map(|s| s.parse().unwrap()).collect();
@@ -60,19 +69,45 @@ fn matches_skyfield() {
             d_az = d_az.max(ang_diff(lk.az_deg, az) * el.to_radians().cos());
         }
         d_r = d_r.max((lk.range_km - range).abs() / range);
-        d_ll = d_ll.max((lk.sat_lat_deg - slat).abs()).max(ang_diff(lk.sat_lon_deg, slon) * slat.to_radians().cos());
+        d_ll = d_ll
+            .max((lk.sat_lat_deg - slat).abs())
+            .max(ang_diff(lk.sat_lon_deg, slon) * slat.to_radians().cos());
         d_alt = d_alt.max((lk.sat_alt_km - salt).abs());
         if el > 0.0 {
             up += 1;
             d_rr = d_rr.max((lk.range_rate_km_s - rr).abs());
             assert!((lk.el_deg - el).abs() < 0.05, "{l}: el {}", lk.el_deg);
-            assert!(ang_diff(lk.az_deg, az) * el.to_radians().cos() < 0.05, "{l}: az {}", lk.az_deg);
-            assert!((lk.range_km - range).abs() < 1.0, "{l}: range {}", lk.range_km);
-            assert!((lk.range_rate_km_s - rr).abs() < 0.002, "{l}: range rate {}", lk.range_rate_km_s);
+            assert!(
+                ang_diff(lk.az_deg, az) * el.to_radians().cos() < 0.05,
+                "{l}: az {}",
+                lk.az_deg
+            );
+            assert!(
+                (lk.range_km - range).abs() < 1.0,
+                "{l}: range {}",
+                lk.range_km
+            );
+            assert!(
+                (lk.range_rate_km_s - rr).abs() < 0.002,
+                "{l}: range rate {}",
+                lk.range_rate_km_s
+            );
         }
-        assert!((lk.sat_alt_km - salt).abs() < 0.1, "{l}: alt {}", lk.sat_alt_km);
-        assert!((lk.sat_lat_deg - slat).abs() < 0.05, "{l}: lat {}", lk.sat_lat_deg);
-        assert!(ang_diff(lk.sat_lon_deg, slon) < 0.05, "{l}: lon {}", lk.sat_lon_deg);
+        assert!(
+            (lk.sat_alt_km - salt).abs() < 0.1,
+            "{l}: alt {}",
+            lk.sat_alt_km
+        );
+        assert!(
+            (lk.sat_lat_deg - slat).abs() < 0.05,
+            "{l}: lat {}",
+            lk.sat_lat_deg
+        );
+        assert!(
+            ang_diff(lk.sat_lon_deg, slon) < 0.05,
+            "{l}: lon {}",
+            lk.sat_lon_deg
+        );
         n += 1;
     }
     println!(
@@ -91,10 +126,18 @@ fn geodetic_round_trip_everywhere() {
             for h in [-0.4, 0.0, 2.8, 400.0, 35786.0f64] {
                 let e = geodetic_to_ecef(lat.to_radians(), lon.to_radians(), h);
                 let (la, lo, hh) = ecef_to_geodetic(e);
-                assert!((la.to_degrees() - lat).abs() < 1e-9, "{lat} {lon} {h}: lat {}", la.to_degrees());
+                assert!(
+                    (la.to_degrees() - lat).abs() < 1e-9,
+                    "{lat} {lon} {h}: lat {}",
+                    la.to_degrees()
+                );
                 assert!((hh - h).abs() < 1e-6, "{lat} {lon} {h}: h {hh}");
                 if lat.abs() < 90.0 {
-                    assert!(ang_diff(lo.to_degrees(), lon) < 1e-9, "{lat} {lon}: lon {}", lo.to_degrees());
+                    assert!(
+                        ang_diff(lo.to_degrees(), lon) < 1e-9,
+                        "{lat} {lon}: lon {}",
+                        lo.to_degrees()
+                    );
                 }
             }
         }
@@ -106,8 +149,15 @@ fn geodetic_round_trip_everywhere() {
 fn fixed_point(ecef: [f64; 3], t: f64) -> State {
     let g = gmst(t);
     let (s, c) = (g.sin(), g.cos());
-    let r = [c * ecef[0] - s * ecef[1], s * ecef[0] + c * ecef[1], ecef[2]];
-    State { r, v: [-OMEGA_E * r[1], OMEGA_E * r[0], 0.0] }
+    let r = [
+        c * ecef[0] - s * ecef[1],
+        s * ecef[0] + c * ecef[1],
+        ecef[2],
+    ];
+    State {
+        r,
+        v: [-OMEGA_E * r[1], OMEGA_E * r[0], 0.0],
+    }
 }
 
 fn offset(obs: &Observer, north: f64, east: f64, up: f64) -> [f64; 3] {
@@ -123,7 +173,14 @@ fn offset(obs: &Observer, north: f64, east: f64, up: f64) -> [f64; 3] {
 #[test]
 fn geometry_of_points_placed_around_the_observer() {
     let t = 20_000.25;
-    for (lat, lon) in [(42.36, -71.06), (-17.8, 179.99), (-17.8, -179.99), (89.9, 0.0), (-89.9, 120.0), (0.0, 0.0)] {
+    for (lat, lon) in [
+        (42.36, -71.06),
+        (-17.8, 179.99),
+        (-17.8, -179.99),
+        (89.9, 0.0),
+        (-89.9, 120.0),
+        (0.0, 0.0),
+    ] {
         let obs = Observer::new(lat, lon, 50.0).unwrap();
         let cases = [
             (0.0, 0.0, 500.0, None, 90.0),
@@ -135,9 +192,17 @@ fn geometry_of_points_placed_around_the_observer() {
         for (n, e, u, az, el) in cases {
             let st = fixed_point(offset(&obs, n, e, u), t);
             let lk = obs.look_at(&st, t);
-            assert!((lk.el_deg - el).abs() < 1e-6, "{lat},{lon} {n},{e},{u}: el {}", lk.el_deg);
+            assert!(
+                (lk.el_deg - el).abs() < 1e-6,
+                "{lat},{lon} {n},{e},{u}: el {}",
+                lk.el_deg
+            );
             if let Some(az) = az {
-                assert!(ang_diff(lk.az_deg, az) < 1e-6, "{lat},{lon}: az {}", lk.az_deg);
+                assert!(
+                    ang_diff(lk.az_deg, az) < 1e-6,
+                    "{lat},{lon}: az {}",
+                    lk.az_deg
+                );
             }
             let range = (n * n + e * e + u * u).sqrt();
             assert!((lk.range_km - range).abs() < 1e-6);
@@ -168,7 +233,10 @@ fn range_rate_is_the_derivative_of_range() {
             receding += 1;
         }
     }
-    println!("range rate vs numeric derivative: worst {:.3} mm/s", worst * 1e6);
+    println!(
+        "range rate vs numeric derivative: worst {:.3} mm/s",
+        worst * 1e6
+    );
     // SGP4's velocity is its own analytic formula, not exactly the time
     // derivative of its position: for this set they differ by up to about
     // 2 cm/s in TEME (measured with the same five-point difference). So
@@ -205,9 +273,16 @@ fn doppler_sign_and_size() {
         }
     }
     let limit = f * 8.1 / C_KM_S;
-    println!("ISS at 437.8 MHz: {:+.0} .. {:+.0} Hz (limit {limit:.0})", lo - f, hi - f);
+    println!(
+        "ISS at 437.8 MHz: {:+.0} .. {:+.0} Hz (limit {limit:.0})",
+        lo - f,
+        hi - f
+    );
     assert!(hi - f < limit && f - lo < limit);
-    assert!(hi - f > 5000.0 && f - lo > 5000.0, "passes should show several kHz");
+    assert!(
+        hi - f > 5000.0 && f - lo > 5000.0,
+        "passes should show several kHz"
+    );
 }
 
 #[test]

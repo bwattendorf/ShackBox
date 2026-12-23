@@ -166,7 +166,10 @@ impl LineModulator {
     /// Queue a packet written by `fill` straight into the modulator's
     /// buffer (no second copy): `fill` returns the length written, or
     /// `None` to refuse.
-    pub fn load_with(&mut self, fill: impl FnOnce(&mut [u8]) -> Option<usize>) -> Result<(), LineError> {
+    pub fn load_with(
+        &mut self,
+        fill: impl FnOnce(&mut [u8]) -> Option<usize>,
+    ) -> Result<(), LineError> {
         if self.busy() {
             return Err(LineError::Busy);
         }
@@ -406,6 +409,9 @@ mod tests {
         assert_eq!(m.bits_sent(), want / SAMPLES_PER_BIT);
         // 2500 Hz of 4000 at full scale, within one table step
         let full = 2500 * 32768 / 4000;
-        assert!(peak <= full && peak > full * 99 / 100, "peak {peak} vs {full}");
+        assert!(
+            peak <= full && peak > full * 99 / 100,
+            "peak {peak} vs {full}"
+        );
     }
 }

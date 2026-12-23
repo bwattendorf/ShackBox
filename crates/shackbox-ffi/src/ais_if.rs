@@ -110,7 +110,9 @@ fn flat(m: &Message) -> SbxAisMsg {
 /// `rate_hz` (24000 to 192000). 0, or -1 (refused).
 #[no_mangle]
 pub extern "C" fn sbx_ais_init(rate_hz: c_int) -> c_int {
-    let Ok(r) = u32::try_from(rate_hz) else { return -1 };
+    let Ok(r) = u32::try_from(rate_hz) else {
+        return -1;
+    };
     match Receiver::new(r) {
         Some(rx) => {
             *st() = Some(rx);
@@ -197,7 +199,11 @@ pub unsafe extern "C" fn sbx_ais_counts(out: *mut SbxAisCounts) {
     }
     let v = st().as_ref().map_or(SbxAisCounts::default(), |r| {
         let c = r.counts();
-        SbxAisCounts { frames: c.frames, short_frames: c.short, dropped: c.dropped }
+        SbxAisCounts {
+            frames: c.frames,
+            short_frames: c.short,
+            dropped: c.dropped,
+        }
     });
     unsafe { *out = v };
 }

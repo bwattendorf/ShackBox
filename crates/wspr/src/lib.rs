@@ -220,7 +220,12 @@ pub fn unpack(p: Packed) -> Option<Message> {
     Some(Message {
         call,
         call_len,
-        grid: [b'A' + a as u8, b'A' + b as u8, b'0' + d1 as u8, b'0' + d2 as u8],
+        grid: [
+            b'A' + a as u8,
+            b'A' + b as u8,
+            b'0' + d1 as u8,
+            b'0' + d2 as u8,
+        ],
         dbm: dbm as i8,
     })
 }

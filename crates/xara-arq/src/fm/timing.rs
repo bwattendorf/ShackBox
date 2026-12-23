@@ -12,7 +12,11 @@ pub(crate) const FQ_WAIT_REPLIES: i64 = 4;
 
 const VIA_ACK_ADD: [f64; 3] = [250.0, 353.553_390_593_273_8, 433.012_701_892_219_3];
 const VIA_CTRL_ADD: [f64; 3] = [75.0, 433.012_701_892_219_3, 559.016_994_374_947_4];
-const VIA_SPAN: [f64; 3] = [246.499_999_999_999_97, 739.499_999_999_999_9, 1_232.499_999_999_999_8];
+const VIA_SPAN: [f64; 3] = [
+    246.499_999_999_999_97,
+    739.499_999_999_999_9,
+    1_232.499_999_999_999_8,
+];
 const VIA_GATES: [f64; 3] = [80.0, 160.0, 240.0];
 const DIRECT_CONNECT_SPAN: f64 = 326.5;
 const SYNC_SLACK: f64 = 520.0;
@@ -33,17 +37,29 @@ pub(crate) fn state2_backoff(vias: usize, mult: u64) -> i64 {
 }
 
 pub fn caller_connect_window(bw: FmBandwidth, vias: usize, active_scan: bool) -> i64 {
-    let (u, f) = ((decode_allow(bw, Record::Connect) - CODE_GATE) as f64, frame_ticks(bw, Record::Connect) as f64);
+    let (u, f) = (
+        (decode_allow(bw, Record::Connect) - CODE_GATE) as f64,
+        frame_ticks(bw, Record::Connect) as f64,
+    );
     let x = match vias {
         0 => u + DIRECT_CONNECT_SPAN,
         1 => 2.0 * u + f + VIA_SPAN[1] + VIA_GATES[1],
         _ => 3.0 * u + 2.0 * f + VIA_SPAN[2] + VIA_GATES[2],
     };
-    rint(x + if active_scan { ACTIVE_SCAN_SLACK } else { SYNC_SLACK })
+    rint(
+        x + if active_scan {
+            ACTIVE_SCAN_SLACK
+        } else {
+            SYNC_SLACK
+        },
+    )
 }
 
 pub fn receiver_sync_window(bw: FmBandwidth, record: Record, vias: usize, two: bool) -> (f64, f64) {
-    let (f, u) = (frame_ticks(bw, record) as f64, decode_allow(bw, record) as f64);
+    let (f, u) = (
+        frame_ticks(bw, record) as f64,
+        decode_allow(bw, record) as f64,
+    );
     if two {
         return (f - 40.0, 2.0 * f + VIA_SPAN[0] + SYNC_SLACK);
     }
@@ -103,12 +119,20 @@ impl Timing {
     }
 
     fn ack_window(&self, mean: i64) -> i64 {
-        if self.vias == 0 { mean + 250 } else { rint(mean as f64 + VIA_ACK_ADD[self.vias]) }
+        if self.vias == 0 {
+            mean + 250
+        } else {
+            rint(mean as f64 + VIA_ACK_ADD[self.vias])
+        }
     }
 
     pub fn ack(&mut self, ticks: i64, record: Record) {
         let (bw, v, i) = (self.bw, self.vias, record.index());
-        let ticks = if record == Record::Connect && v > 0 { rint(ticks as f64 + 40.0 * v as f64) } else { ticks };
+        let ticks = if record == Record::Connect && v > 0 {
+            rint(ticks as f64 + 40.0 * v as f64)
+        } else {
+            ticks
+        };
         self.count[i] += 1;
         self.mean[i] = self.recent[i].push(ticks);
         self.misses = 0;
@@ -143,9 +167,17 @@ impl Timing {
     pub fn ctrl(&mut self, ticks: i64) {
         let (bw, v) = (self.bw, self.vias);
         self.ctrl_n += 1;
-        self.ctrl_mean = if self.ctrl_n == 1 { ticks } else { self.ctrl_recent.push(ticks) };
+        self.ctrl_mean = if self.ctrl_n == 1 {
+            ticks
+        } else {
+            self.ctrl_recent.push(ticks)
+        };
         self.misses = 0;
-        self.ctrl_win = if v == 0 { self.ctrl_mean + 75 } else { rint(self.ctrl_mean as f64 + VIA_CTRL_ADD[v]) };
+        self.ctrl_win = if v == 0 {
+            self.ctrl_mean + 75
+        } else {
+            rint(self.ctrl_mean as f64 + VIA_CTRL_ADD[v])
+        };
         if self.ctrl_n != 1 {
             return;
         }
@@ -154,7 +186,10 @@ impl Timing {
             if self.window[i] != 0 {
                 break;
             }
-            let (u, f) = ((decode_allow(bw, l) - 80) as f64, (frame_ticks(bw, l) - 80) as f64);
+            let (u, f) = (
+                (decode_allow(bw, l) - 80) as f64,
+                (frame_ticks(bw, l) - 80) as f64,
+            );
             self.mean[i] = rint([u, 2.0 * u + f, 3.0 * u + 2.0 * f][v] + self.ctrl_mean as f64);
             self.window[i] = self.ack_window(self.mean[i]);
         }
@@ -171,14 +206,20 @@ impl Timing {
 
     pub fn data_window(&self, record: Record) -> i64 {
         let w = match self.window[record.index()] {
-            0 => self.ack_window(decode_allow(self.bw, record.level().map_or(record, Record::Data)) + 300),
+            0 => self.ack_window(
+                decode_allow(self.bw, record.level().map_or(record, Record::Data)) + 300,
+            ),
             w => w,
         };
         w + self.misses * MISS_TICKS
     }
 
     pub fn ctrl_window(&self) -> i64 {
-        (if self.ctrl_win == 0 { 500 } else { self.ctrl_win }) + self.misses * MISS_TICKS
+        (if self.ctrl_win == 0 {
+            500
+        } else {
+            self.ctrl_win
+        }) + self.misses * MISS_TICKS
     }
 }
 
@@ -225,7 +266,10 @@ mod tests {
         t.miss();
         t.miss();
         assert_eq!(t.ctrl_window(), base + 2 * MISS_TICKS);
-        assert_eq!(t.data_window(Record::Start), t.window[Record::Start.index()] + 2 * MISS_TICKS);
+        assert_eq!(
+            t.data_window(Record::Start),
+            t.window[Record::Start.index()] + 2 * MISS_TICKS
+        );
         t.ctrl(200);
         assert_eq!(t.ctrl_window(), base);
     }

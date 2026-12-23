@@ -10,7 +10,10 @@ impl Rng {
     fn gauss(&mut self) -> f32 {
         let mut s = 0.0;
         for _ in 0..12 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
             s += (self.0 >> 40) as f32 / (1u64 << 24) as f32;
         }
         s - 6.0
@@ -51,7 +54,11 @@ fn columns(rate: u32, audio: &[i16]) -> Vec<[u8; 7]> {
 /// A picture as text, top row first, for failure messages.
 fn show(cols: &[[u8; 7]]) -> String {
     (0..ROWS)
-        .map(|r| cols.iter().map(|c| if c[r] > 127 { '#' } else { '.' }).collect::<String>())
+        .map(|r| {
+            cols.iter()
+                .map(|c| if c[r] > 127 { '#' } else { '.' })
+                .collect::<String>()
+        })
         .collect::<Vec<_>>()
         .join("\n")
 }
@@ -63,9 +70,19 @@ fn the_font_has_a_distinct_glyph_for_every_character_and_none_for_the_rest() {
         if a != b' ' {
             assert!(ga.iter().any(|&r| r != 0), "{} is blank", a as char);
         }
-        assert!(ga.iter().all(|&r| r < 32), "{} uses more than 5 columns", a as char);
+        assert!(
+            ga.iter().all(|&r| r < 32),
+            "{} uses more than 5 columns",
+            a as char
+        );
         for &b in &CHARS[i + 1..] {
-            assert_ne!(ga, glyph(b).unwrap(), "{} and {} look alike", a as char, b as char);
+            assert_ne!(
+                ga,
+                glyph(b).unwrap(),
+                "{} and {} look alike",
+                a as char,
+                b as char
+            );
         }
     }
     assert_eq!(glyph(b'q'), glyph(b'Q'));
@@ -88,7 +105,11 @@ fn the_transmitter_keys_the_pixels_in_order_at_the_right_speed() {
     // Length: whole pixels at 122.5 a second, plus the tail.
     let px = RATE as f32 / PIXEL_RATE;
     let expect = (want.len() as f32 + 4.0) * px;
-    assert!((audio.len() as f32 - expect).abs() < 3.0 * px, "{} vs {expect}", audio.len());
+    assert!(
+        (audio.len() as f32 - expect).abs() < 3.0 * px,
+        "{} vs {expect}",
+        audio.len()
+    );
     // The tone is on in the middle of each "on" pixel and gone in the middle
     // of each "off" one. Look at the peak over the middle third of a pixel.
     for (k, &on) in want.iter().enumerate() {
@@ -152,9 +173,16 @@ fn mismatches(rate: u32, audio: &[i16], text: &str) -> Vec<usize> {
             for c in audio.chunks(211) {
                 d.push(c, &mut |col| cols.push(*col));
             }
-            let bin: Vec<[u8; 7]> = cols.iter().map(|c| c.map(|v| if v > 127 { 255 } else { 0 })).collect();
+            let bin: Vec<[u8; 7]> = cols
+                .iter()
+                .map(|c| c.map(|v| if v > 127 { 255 } else { 0 }))
+                .collect();
             (0..bin.len().saturating_sub(want.len()) + 1)
-                .map(|o| (0..want.len()).filter(|&i| bin.get(o + i) != Some(&want[i])).count())
+                .map(|o| {
+                    (0..want.len())
+                        .filter(|&i| bin.get(o + i) != Some(&want[i]))
+                        .count()
+                })
                 .min()
                 .unwrap_or(want.len())
         })
@@ -163,7 +191,10 @@ fn mismatches(rate: u32, audio: &[i16], text: &str) -> Vec<usize> {
 
 fn find_text(rate: u32, audio: &[i16], text: &str) -> Vec<usize> {
     let m = mismatches(rate, audio, text);
-    assert!(m.iter().filter(|&&x| x == 0).count() <= 1 && m.iter().min().unwrap() < &3, "mismatches per slip: {m:?}");
+    assert!(
+        m.iter().filter(|&&x| x == 0).count() <= 1 && m.iter().min().unwrap() < &3,
+        "mismatches per slip: {m:?}"
+    );
     (0..ROWS).filter(|&s| m[s] == 0).collect()
 }
 
@@ -178,7 +209,12 @@ fn the_receiver_draws_what_was_sent_at_every_sample_rate() {
         a.extend(audio);
         a.extend(vec![0i16; rate as usize / 2]);
         let hits = find_text(rate, &a, text);
-        assert_eq!(hits.len(), 1, "rate {rate}: slips that read it: {hits:?}\n{}", show(&columns(rate, &a)[..60.min(columns(rate, &a).len())]));
+        assert_eq!(
+            hits.len(),
+            1,
+            "rate {rate}: slips that read it: {hits:?}\n{}",
+            show(&columns(rate, &a)[..60.min(columns(rate, &a).len())])
+        );
     }
 }
 
@@ -210,14 +246,19 @@ fn the_picture_survives_noise_and_a_slow_sender_clock() {
     let mut noisy = vec![0i16; 24_000];
     noisy.extend(audio24.iter().copied());
     noisy.extend(vec![0i16; 24_000]);
-    let noisy: Vec<i16> = noisy.iter().map(|&v| (v as f32 + 3000.0 * rng.gauss()) as i16).collect();
+    let noisy: Vec<i16> = noisy
+        .iter()
+        .map(|&v| (v as f32 + 3000.0 * rng.gauss()) as i16)
+        .collect();
     assert_eq!(find_text(24_000, &noisy, text).len(), 1);
 }
 
 #[test]
 fn noise_alone_draws_nothing_and_signal_present_follows_the_tone() {
     let mut rng = Rng(11);
-    let noise: Vec<i16> = (0..24_000 * 20).map(|_| (3000.0 * rng.gauss()) as i16).collect();
+    let noise: Vec<i16> = (0..24_000 * 20)
+        .map(|_| (3000.0 * rng.gauss()) as i16)
+        .collect();
     let cols = columns(24_000, &noise);
     assert!(cols.len() < 20, "{} columns from noise", cols.len());
     let mut d = Decoder::new(24_000, 980.0);

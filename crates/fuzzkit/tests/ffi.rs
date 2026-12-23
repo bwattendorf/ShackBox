@@ -20,7 +20,12 @@ unsafe extern "C" fn emit(_ctx: *mut c_void, p: *const u8, n: c_int) {
 /// The lengths C could pass for a buffer of `len` bytes: right, zero,
 /// negative, and NULL with a length.
 fn lens(len: usize) -> [(bool, c_int); 4] {
-    [(true, len as c_int), (true, 0), (true, -1), (false, len as c_int)]
+    [
+        (true, len as c_int),
+        (true, 0),
+        (true, -1),
+        (false, len as c_int),
+    ]
 }
 
 /// Lent work memory for a library page that keeps its state in memory the
@@ -37,10 +42,19 @@ fn lent(size: u32, init: unsafe extern "C" fn(*mut c_void, u32) -> c_int) -> usi
 #[test]
 fn byte_entry_points() {
     let wx = lent(weather_if::sbx_wx_work_size(), weather_if::sbx_wx_work_init);
-    let mac = lent(macro_if::sbx_macro_work_size(), macro_if::sbx_macro_work_init);
-    let pre = lent(preset_if::sbx_preset_work_size(), preset_if::sbx_preset_work_init);
+    let mac = lent(
+        macro_if::sbx_macro_work_size(),
+        macro_if::sbx_macro_work_init,
+    );
+    let pre = lent(
+        preset_if::sbx_preset_work_size(),
+        preset_if::sbx_preset_work_init,
+    );
     // the Morse trainer reaches its lent area through a pointer kept at init
-    lent(morse_if::sbx_morse_work_size(), morse_if::sbx_morse_work_init);
+    lent(
+        morse_if::sbx_morse_work_size(),
+        morse_if::sbx_morse_work_init,
+    );
     // so does the AX.25 switch
     lent(axsw_if::sbx_axsw_work_size(), axsw_if::sbx_axsw_work_init);
     let seeds: Vec<&[u8]> = vec![
@@ -90,10 +104,32 @@ fn byte_entry_points() {
             let mut key = [0 as c_char; 8];
             let mut msg = [0 as c_char; 3];
             for svc in [-1, 0, 1, 2, 3, 99] {
-                lookup_if::sbx_lookup_parse_session(svc, p, if ptr { u } else { 5 }, key.as_mut_ptr(), key.len() as u32, msg.as_mut_ptr(), msg.len() as u32);
-                lookup_if::sbx_lookup_parse_session(svc, p, if ptr { u } else { 5 }, null_mut(), 100, null_mut(), 100);
+                lookup_if::sbx_lookup_parse_session(
+                    svc,
+                    p,
+                    if ptr { u } else { 5 },
+                    key.as_mut_ptr(),
+                    key.len() as u32,
+                    msg.as_mut_ptr(),
+                    msg.len() as u32,
+                );
+                lookup_if::sbx_lookup_parse_session(
+                    svc,
+                    p,
+                    if ptr { u } else { 5 },
+                    null_mut(),
+                    100,
+                    null_mut(),
+                    100,
+                );
                 let mut rec: lookup_if::SbxLookupRec = core::mem::zeroed();
-                lookup_if::sbx_lookup_parse_call(svc, p, if ptr { u } else { 5 }, 1_766_246_000, &mut rec);
+                lookup_if::sbx_lookup_parse_call(
+                    svc,
+                    p,
+                    if ptr { u } else { 5 },
+                    1_766_246_000,
+                    &mut rec,
+                );
                 lookup_if::sbx_lookup_parse_call(svc, p, if ptr { u } else { 5 }, 0, null_mut());
             }
             let mut loc: lookup_if::SbxLookupAprs = core::mem::zeroed();
@@ -104,8 +140,22 @@ fn byte_entry_points() {
             lookup_if::sbx_lookup_cache_unpack(p, if ptr { u } else { 5 }, &mut rec);
             let mut f = [0 as c_char; 10];
             let h = fuzzkit::arr::<41>(b);
-            dstar_if::sbx_dstar_parse(h.as_ptr(), f.as_mut_ptr(), f.as_mut_ptr(), f.as_mut_ptr(), f.as_mut_ptr(), f.as_mut_ptr());
-            dstar_if::sbx_dstar_parse(null(), null_mut(), null_mut(), null_mut(), null_mut(), null_mut());
+            dstar_if::sbx_dstar_parse(
+                h.as_ptr(),
+                f.as_mut_ptr(),
+                f.as_mut_ptr(),
+                f.as_mut_ptr(),
+                f.as_mut_ptr(),
+                f.as_mut_ptr(),
+            );
+            dstar_if::sbx_dstar_parse(
+                null(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+            );
             let mut tnc2 = [0 as c_char; 2];
             let mut frame = [0u8; 3];
             for (o, cap) in [(true, 2), (true, 1), (true, 0), (true, -5), (false, 100)] {

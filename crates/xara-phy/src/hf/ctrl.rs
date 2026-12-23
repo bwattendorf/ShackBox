@@ -31,9 +31,33 @@ pub struct Format {
 }
 
 const FORMATS: [Format; 3] = [
-    Format { nsym: 32, ntones: 1, lead_long_ms: 40.0, lead_short_ms: 40.0, min_hits: 19, snr_db: -15.5, k_db: 3.0 },
-    Format { nsym: 16, ntones: 1, lead_long_ms: 80.0, lead_short_ms: 40.0, min_hits: 13, snr_db: -7.5, k_db: 3.0 },
-    Format { nsym: 8, ntones: 2, lead_long_ms: 160.0, lead_short_ms: 40.0, min_hits: 12, snr_db: -3.5, k_db: 6.0 },
+    Format {
+        nsym: 32,
+        ntones: 1,
+        lead_long_ms: 40.0,
+        lead_short_ms: 40.0,
+        min_hits: 19,
+        snr_db: -15.5,
+        k_db: 3.0,
+    },
+    Format {
+        nsym: 16,
+        ntones: 1,
+        lead_long_ms: 80.0,
+        lead_short_ms: 40.0,
+        min_hits: 13,
+        snr_db: -7.5,
+        k_db: 3.0,
+    },
+    Format {
+        nsym: 8,
+        ntones: 2,
+        lead_long_ms: 160.0,
+        lead_short_ms: 40.0,
+        min_hits: 12,
+        snr_db: -3.5,
+        k_db: 6.0,
+    },
 ];
 
 impl Format {
@@ -222,7 +246,10 @@ pub fn gen_code(r: &mut VbRnd, fmt: Fmt, v: u32) -> Codeword {
                     bases.push(b);
                 }
             }
-            bases.iter().map(|&b| b + u32::from(s % 2 == 0 && v != 1) + 2 * r.rand_int(6)).collect()
+            bases
+                .iter()
+                .map(|&b| b + u32::from(s % 2 == 0 && v != 1) + 2 * r.rand_int(6))
+                .collect()
         })
         .collect()
 }
@@ -247,18 +274,30 @@ impl Codebook {
                 r.seed_rnd_wide(seed + u64::from(SEED_OFF) + fo);
                 for c in 1..=NUM_CODES as u32 {
                     if let Some((b, k)) = code::connect_req_alias(c) {
-                        let peer = if u == 1 && k == 0 { seed_value } else { mycall_hashes[k as usize] };
+                        let peer = if u == 1 && k == 0 {
+                            seed_value
+                        } else {
+                            mycall_hashes[k as usize]
+                        };
                         r.seed_rnd_wide(u64::from(peer) + fo + u64::from(req_seed_off(b)));
                     }
                     match c {
-                        code::CONNECT_REPLY_2750 => r.seed_rnd_wide(seed + u64::from(SEED_OFF_REPLY_2750) + fo),
+                        code::CONNECT_REPLY_2750 => {
+                            r.seed_rnd_wide(seed + u64::from(SEED_OFF_REPLY_2750) + fo)
+                        }
                         code::KISS_L2 => r.seed_rnd_wide(0xCD80A4 + fo),
                         code::CQ => r.seed_rnd_wide(0xA3CE37 + fo),
                         code::KISS_L4 => r.seed_rnd_wide(0x49E730 + fo),
-                        _ if c == code::start_level_code(1) => r.seed_rnd_wide(seed + u64::from(SEED_OFF_LEVEL) + fo),
+                        _ if c == code::start_level_code(1) => {
+                            r.seed_rnd_wide(seed + u64::from(SEED_OFF_LEVEL) + fo)
+                        }
                         _ => {}
                     }
-                    let v = if c == code::KISS_L1 { bw_family(bw) } else { family(c, bw) };
+                    let v = if c == code::KISS_L1 {
+                        bw_family(bw)
+                    } else {
+                        family(c, bw)
+                    };
                     book.push(gen_code(&mut r, f, v));
                 }
                 r.seed_rnd_wide(KISS_L1_SEED + fo);
@@ -315,7 +354,11 @@ pub fn leadin_grids() -> [Vec<Symbol>; 3] {
 
 pub fn leadin_symbols(fmt: Fmt, code: u32, extra: u32) -> u32 {
     let f = fmt.params();
-    let ms = if code::LONG_LEADIN.contains(&code) { f.lead_long_ms } else { f.lead_short_ms };
+    let ms = if code::LONG_LEADIN.contains(&code) {
+        f.lead_long_ms
+    } else {
+        f.lead_short_ms
+    };
     (ms / (SYMBOL_SAMPLES as f64 / 48.0)).fceil() as u32 + extra
 }
 
@@ -323,8 +366,13 @@ pub fn synth(lead: &[Symbol], codeword: &[Symbol]) -> Vec<f64> {
     lead.iter()
         .chain(codeword)
         .flat_map(|tones| {
-            (0..SYMBOL_SAMPLES)
-                .map(move |n| tones.iter().map(|&k| sine_at(k, SYMBOL_SAMPLES, n)).sum::<f64>() / tones.len() as f64)
+            (0..SYMBOL_SAMPLES).map(move |n| {
+                tones
+                    .iter()
+                    .map(|&k| sine_at(k, SYMBOL_SAMPLES, n))
+                    .sum::<f64>()
+                    / tones.len() as f64
+            })
         })
         .collect()
 }
@@ -333,7 +381,13 @@ pub fn gain(fmt: Fmt, drive_db: f64) -> f64 {
     tx::gain(f64::from(fmt.params().k_db), drive_db)
 }
 
-pub fn frame_audio(grids: &[Vec<Symbol>; 3], cb: &Codebook, fmt: Fmt, code: u32, extra: u32) -> Vec<f64> {
+pub fn frame_audio(
+    grids: &[Vec<Symbol>; 3],
+    cb: &Codebook,
+    fmt: Fmt,
+    code: u32,
+    extra: u32,
+) -> Vec<f64> {
     crate::stream::collect(frame_pieces(grids, cb, fmt, code, extra))
 }
 
@@ -352,18 +406,35 @@ pub fn frame_pieces(
     let grid = &grids[fmt.index()];
     // ShackBox port: a lead-in longer than the grid is cut to the grid
     // (XARA's slice panicked).
-    let lead = grid.get(..leadin_symbols(fmt, code, extra) as usize).unwrap_or(grid);
+    let lead = grid
+        .get(..leadin_symbols(fmt, code, extra) as usize)
+        .unwrap_or(grid);
     let symbols: Vec<Symbol> = lead.iter().chain(cb.tx(fmt, code)).copied().collect();
-    crate::stream::Each::new(symbols.len(), symbols.len() * SYMBOL_SAMPLES, move |i, out: &mut Vec<f64>| {
-        let Some(tones) = symbols.get(i) else { return };
-        out.extend((0..SYMBOL_SAMPLES).map(|n| {
-            tones.iter().map(|&k| sine_at(k, SYMBOL_SAMPLES, n)).sum::<f64>() / tones.len() as f64 * scale
-        }));
-    })
+    crate::stream::Each::new(
+        symbols.len(),
+        symbols.len() * SYMBOL_SAMPLES,
+        move |i, out: &mut Vec<f64>| {
+            let Some(tones) = symbols.get(i) else { return };
+            out.extend((0..SYMBOL_SAMPLES).map(|n| {
+                tones
+                    .iter()
+                    .map(|&k| sine_at(k, SYMBOL_SAMPLES, n))
+                    .sum::<f64>()
+                    / tones.len() as f64
+                    * scale
+            }));
+        },
+    )
 }
 
 pub fn atu_tone(fmt: Fmt) -> Vec<f64> {
     let tone = synth(&[[TONE_BIN].into_iter().collect(); ATU_SYMBOLS], &[]);
     let scale = 1.0 / fmt.params().norm();
-    tone.iter().map(|v| v * scale).chain(core::iter::repeat_n(0.0, ATU_SILENT_SYMBOLS * SYMBOL_SAMPLES)).collect()
+    tone.iter()
+        .map(|v| v * scale)
+        .chain(core::iter::repeat_n(
+            0.0,
+            ATU_SILENT_SYMBOLS * SYMBOL_SAMPLES,
+        ))
+        .collect()
 }

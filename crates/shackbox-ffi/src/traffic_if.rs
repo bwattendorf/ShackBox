@@ -14,12 +14,13 @@ use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};
 use emergency::ics213::{Ics213, Problem, RenderError, RenderOpts, MESSAGE_MAX};
 use emergency::ics213_text::{
-    self, parse_date as ics_date, parse_time as ics_time, BuildError as IcsBuildError, BuildOpts as IcsOpts,
-    Label, ParseErrorKind as IcsKind,
+    self, parse_date as ics_date, parse_time as ics_time, BuildError as IcsBuildError,
+    BuildOpts as IcsOpts, Label, ParseErrorKind as IcsKind,
 };
 use emergency::radiogram::{
-    self, parse_date as rg_date, time_token, write_date, BuildError as RgBuildError, BuildOpts as RgOpts,
-    Check, Field, Handling, ParseErrorKind as RgKind, Precedence, Radiogram, Record,
+    self, parse_date as rg_date, time_token, write_date, BuildError as RgBuildError,
+    BuildOpts as RgOpts, Check, Field, Handling, ParseErrorKind as RgKind, Precedence, Radiogram,
+    Record,
 };
 use emergency::rgconvert::{self, Options};
 use emergency::text::{trim, Body, Out, Text, TextError};
@@ -263,7 +264,11 @@ pub unsafe extern "C" fn sbx_ics213_get(field: u8, buf: *mut c_char, cap: u32) -
     match l {
         Label::Subject => unsafe { give(f.subject.as_bytes(), buf, cap) },
         Label::Date | Label::ReplyDate => {
-            let d = if l == Label::Date { f.date } else { f.reply_date };
+            let d = if l == Label::Date {
+                f.date
+            } else {
+                f.reply_date
+            };
             unsafe {
                 give_with(buf, cap, |o| {
                     if d != 0 {
@@ -277,8 +282,16 @@ pub unsafe extern "C" fn sbx_ics213_get(field: u8, buf: *mut c_char, cap: u32) -
             }
         }
         _ => {
-            let t = if l == Label::Time { f.time } else { f.reply_time };
-            let set = if l == Label::Time { f.date != 0 } else { f.reply_date != 0 };
+            let t = if l == Label::Time {
+                f.time
+            } else {
+                f.reply_time
+            };
+            let set = if l == Label::Time {
+                f.date != 0
+            } else {
+                f.reply_date != 0
+            };
             unsafe {
                 give_with(buf, cap, |o| {
                     if set || t != 0 {
@@ -309,7 +322,8 @@ pub extern "C" fn sbx_ics213_wrap(field: u8, width: u8) -> c_int {
         return SBX_TR_TEXT;
     };
     d.copy_from_slice(b.as_bytes());
-    ics213_text::wrap_body(src.get(..n).unwrap_or(&[]), width, b).map_or_else(text_err, |()| SBX_TR_OK)
+    ics213_text::wrap_body(src.get(..n).unwrap_or(&[]), width, b)
+        .map_or_else(text_err, |()| SBX_TR_OK)
 }
 
 fn ics_form_kind(p: Problem) -> u8 {
@@ -414,7 +428,11 @@ pub unsafe extern "C" fn sbx_ics213_view(
 /// # Safety
 /// `data` is null or `len` readable bytes; `err` null or a struct.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_ics213_parse(data_: *const u8, len: u32, err: *mut SbxTrafficError) -> c_int {
+pub unsafe extern "C" fn sbx_ics213_parse(
+    data_: *const u8,
+    len: u32,
+    err: *mut SbxTrafficError,
+) -> c_int {
     // SAFETY: the caller's bytes.
     let src = unsafe { data(data_, len) };
     match ics213_text::parse(src, ics()) {
@@ -671,7 +689,11 @@ pub unsafe extern "C" fn sbx_rgram_get(field: u8, buf: *mut c_char, cap: u32) ->
             RG_SIGNATURE => give(r.signature.as_bytes(), buf, cap),
             RG_SIGNATURE_NOTE => give(r.signature_note.as_bytes(), buf, cap),
             RG_RCVD | RG_SENT => {
-                let rec = if field == RG_RCVD { &r.received } else { &r.sent };
+                let rec = if field == RG_RCVD {
+                    &r.received
+                } else {
+                    &r.sent
+                };
                 give_with(buf, cap, |o| {
                     o.bytes(rec.station.as_bytes());
                     if !rec.when.is_empty() {
@@ -771,7 +793,12 @@ pub unsafe extern "C" fn sbx_rgram_build(
 /// # Safety
 /// As `sbx_rgram_build`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_rgram_view(width: u8, buf: *mut c_char, cap: u32, err: *mut SbxTrafficError) -> c_int {
+pub unsafe extern "C" fn sbx_rgram_view(
+    width: u8,
+    buf: *mut c_char,
+    cap: u32,
+    err: *mut SbxTrafficError,
+) -> c_int {
     // SAFETY: the caller's buffer.
     let Some(out) = (unsafe { room(buf, cap) }) else {
         return -3;
@@ -796,7 +823,11 @@ pub unsafe extern "C" fn sbx_rgram_view(width: u8, buf: *mut c_char, cap: u32, e
 /// # Safety
 /// `data` is null or `len` readable bytes; `err` null or a struct.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_rgram_parse(data_: *const u8, len: u32, err: *mut SbxTrafficError) -> c_int {
+pub unsafe extern "C" fn sbx_rgram_parse(
+    data_: *const u8,
+    len: u32,
+    err: *mut SbxTrafficError,
+) -> c_int {
     // SAFETY: the caller's bytes.
     let src = unsafe { data(data_, len) };
     match radiogram::parse(src, rg()) {
@@ -956,7 +987,12 @@ mod tests {
         ] {
             has(name, i64::from(v));
         }
-        for (name, v) in [("SBX_TR_OK", SBX_TR_OK), ("SBX_TR_BAD_FIELD", SBX_TR_BAD_FIELD), ("SBX_TR_TEXT", SBX_TR_TEXT), ("SBX_TR_VALUE", SBX_TR_VALUE)] {
+        for (name, v) in [
+            ("SBX_TR_OK", SBX_TR_OK),
+            ("SBX_TR_BAD_FIELD", SBX_TR_BAD_FIELD),
+            ("SBX_TR_TEXT", SBX_TR_TEXT),
+            ("SBX_TR_VALUE", SBX_TR_VALUE),
+        ] {
             has(name, i64::from(v));
         }
     }

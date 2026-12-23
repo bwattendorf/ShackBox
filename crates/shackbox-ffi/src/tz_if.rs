@@ -82,7 +82,9 @@ fn code(e: Error) -> c_int {
 /// `src` points to a `struct sbx_tzsrc` whose callbacks work.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_tz_open(src: *const CSource) -> c_int {
-    let Some(s) = (unsafe { src.as_ref() }) else { return -3 };
+    let Some(s) = (unsafe { src.as_ref() }) else {
+        return -3;
+    };
     *st() = None;
     match Table::open(&mut Wrap(s)) {
         Ok(t) => {
@@ -100,12 +102,24 @@ pub unsafe extern "C" fn sbx_tz_open(src: *const CSource) -> c_int {
 /// `src` as for `sbx_tz_open` (the same file); `out` points to one
 /// `struct sbx_tz_zone`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_tz_lookup(src: *const CSource, lat_udeg: i32, lon_udeg: i32, out: *mut SbxTzZone) -> c_int {
-    let (Some(s), false) = (unsafe { src.as_ref() }, out.is_null()) else { return -3 };
+pub unsafe extern "C" fn sbx_tz_lookup(
+    src: *const CSource,
+    lat_udeg: i32,
+    lon_udeg: i32,
+    out: *mut SbxTzZone,
+) -> c_int {
+    let (Some(s), false) = (unsafe { src.as_ref() }, out.is_null()) else {
+        return -3;
+    };
     let Some(t) = st().as_ref() else { return -5 };
     match t.lookup(&mut Wrap(s), lat_udeg, lon_udeg) {
         Ok(z) => {
-            unsafe { *out = SbxTzZone { std_min: z.std_min as i32, rule: z.rule.code() as i32 } };
+            unsafe {
+                *out = SbxTzZone {
+                    std_min: z.std_min as i32,
+                    rule: z.rule.code() as i32,
+                }
+            };
             0
         }
         Err(e) => code(e),
@@ -118,15 +132,30 @@ pub unsafe extern "C" fn sbx_tz_lookup(src: *const CSource, lat_udeg: i32, lon_u
 /// # Safety
 /// `zone` and `out` point to one struct each.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_tz_offset(zone: *const SbxTzZone, unix: i64, out: *mut SbxTzOffset) -> c_int {
-    let (Some(z), false) = (unsafe { zone.as_ref() }, out.is_null()) else { return -1 };
-    let (Ok(std_min), Some(rule)) = (i16::try_from(z.std_min), u8::try_from(z.rule).ok().and_then(Rule::from_code)) else {
+pub unsafe extern "C" fn sbx_tz_offset(
+    zone: *const SbxTzZone,
+    unix: i64,
+    out: *mut SbxTzOffset,
+) -> c_int {
+    let (Some(z), false) = (unsafe { zone.as_ref() }, out.is_null()) else {
+        return -1;
+    };
+    let (Ok(std_min), Some(rule)) = (
+        i16::try_from(z.std_min),
+        u8::try_from(z.rule).ok().and_then(Rule::from_code),
+    ) else {
         return -1;
     };
     if !(-12 * 60..=14 * 60).contains(&std_min) {
         return -1;
     }
     let o = offset_at(Zone { std_min, rule }, unix);
-    unsafe { *out = SbxTzOffset { minutes: o.minutes as i32, dst: o.dst as i32, known: o.known as i32 } };
+    unsafe {
+        *out = SbxTzOffset {
+            minutes: o.minutes as i32,
+            dst: o.dst as i32,
+            known: o.known as i32,
+        }
+    };
     0
 }

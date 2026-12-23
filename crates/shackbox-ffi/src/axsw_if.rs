@@ -192,7 +192,13 @@ pub unsafe extern "C" fn sbx_axsw_set_call(call: *const c_char) -> c_int {
 /// Window (1..7), bytes per frame, retries, T1 and T3 in ms, for every link.
 /// Only while all are disconnected. 0 or -1.
 #[no_mangle]
-pub extern "C" fn sbx_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, t1_ms: c_int, t3_ms: c_int) -> c_int {
+pub extern "C" fn sbx_axsw_set_params(
+    window: c_int,
+    paclen: c_int,
+    n2: c_int,
+    t1_ms: c_int,
+    t3_ms: c_int,
+) -> c_int {
     let Some(s) = st() else { return -1 };
     let cfg = Config {
         window: window.clamp(1, 7) as u8,
@@ -213,7 +219,10 @@ pub extern "C" fn sbx_axsw_set_params(window: c_int, paclen: c_int, n2: c_int, t
 #[no_mangle]
 pub extern "C" fn sbx_axsw_set_extended(on: c_int) -> c_int {
     let Some(s) = st() else { return -1 };
-    let cfg = Config { extended: on != 0, ..s.cfg };
+    let cfg = Config {
+        extended: on != 0,
+        ..s.cfg
+    };
     set_cfg(s, cfg)
 }
 
@@ -222,7 +231,10 @@ pub extern "C" fn sbx_axsw_set_extended(on: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_axsw_set_xid(on: c_int) -> c_int {
     let Some(s) = st() else { return -1 };
-    let cfg = Config { xid: on != 0, ..s.cfg };
+    let cfg = Config {
+        xid: on != 0,
+        ..s.cfg
+    };
     set_cfg(s, cfg)
 }
 
@@ -232,7 +244,10 @@ pub extern "C" fn sbx_axsw_set_xid(on: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_axsw_set_srej(on: c_int) -> c_int {
     let Some(s) = st() else { return -1 };
-    let cfg = Config { srej: on != 0, ..s.cfg };
+    let cfg = Config {
+        srej: on != 0,
+        ..s.cfg
+    };
     set_cfg(s, cfg)
 }
 
@@ -264,7 +279,11 @@ pub unsafe extern "C" fn sbx_axsw_connect(peer: *const c_char, path: *const c_ch
     };
     let mut digis = [Addr::default(); MAX_DIGIS];
     let mut n = 0;
-    for part in unsafe { cstr(path) }.unwrap_or("").split(',').filter(|t| !t.is_empty()) {
+    for part in unsafe { cstr(path) }
+        .unwrap_or("")
+        .split(',')
+        .filter(|t| !t.is_empty())
+    {
         if n == MAX_DIGIS {
             return -1;
         }
@@ -300,14 +319,18 @@ pub unsafe extern "C" fn sbx_axsw_send(i: c_int, data: *const u8, n: c_int) -> c
         return 0;
     }
     let d = unsafe { core::slice::from_raw_parts(data, n as usize) };
-    link_index(i).and_then(|i| s.sw.link_mut(i)).map_or(0, |l| l.send(d) as c_int)
+    link_index(i)
+        .and_then(|i| s.sw.link_mut(i))
+        .map_or(0, |l| l.send(d) as c_int)
 }
 
 /// Room for more bytes on link `i`.
 #[no_mangle]
 pub extern "C" fn sbx_axsw_send_room(i: c_int) -> c_int {
     let Some(s) = st() else { return 0 };
-    link_index(i).and_then(|i| s.sw.link(i)).map_or(0, |l| l.send_room() as c_int)
+    link_index(i)
+        .and_then(|i| s.sw.link(i))
+        .map_or(0, |l| l.send_room() as c_int)
 }
 
 /// Read bytes received on link `i`, in order. Returns how many.
@@ -321,14 +344,18 @@ pub unsafe extern "C" fn sbx_axsw_read(i: c_int, out: *mut u8, max: c_int) -> c_
         return 0;
     }
     let o = unsafe { core::slice::from_raw_parts_mut(out, max as usize) };
-    link_index(i).and_then(|i| s.sw.link_mut(i)).map_or(0, |l| l.read(o) as c_int)
+    link_index(i)
+        .and_then(|i| s.sw.link_mut(i))
+        .map_or(0, |l| l.read(o) as c_int)
 }
 
 /// Bytes waiting on link `i`.
 #[no_mangle]
 pub extern "C" fn sbx_axsw_available(i: c_int) -> c_int {
     let Some(s) = st() else { return 0 };
-    link_index(i).and_then(|i| s.sw.link(i)).map_or(0, |l| l.available() as c_int)
+    link_index(i)
+        .and_then(|i| s.sw.link(i))
+        .map_or(0, |l| l.available() as c_int)
 }
 
 /// 0 disconnected, 1 connecting, 2 connected, 3 disconnecting (-1 for a bad
@@ -349,7 +376,9 @@ pub extern "C" fn sbx_axsw_state(i: c_int) -> c_int {
 #[no_mangle]
 pub extern "C" fn sbx_axsw_idle(i: c_int) -> c_int {
     let Some(s) = st() else { return 0 };
-    link_index(i).and_then(|i| s.sw.link(i)).is_some_and(|l| l.idle()) as c_int
+    link_index(i)
+        .and_then(|i| s.sw.link(i))
+        .is_some_and(|l| l.idle()) as c_int
 }
 
 /// Links in use (not disconnected).
@@ -368,7 +397,9 @@ pub extern "C" fn sbx_axsw_in_use() -> c_int {
 #[no_mangle]
 pub unsafe extern "C" fn sbx_axsw_poll_event(link: *mut c_int) -> c_int {
     let Some(s) = st() else { return 0 };
-    let Some((i, e)) = s.sw.poll_event() else { return 0 };
+    let Some((i, e)) = s.sw.poll_event() else {
+        return 0;
+    };
     if !link.is_null() {
         unsafe { *link = i as c_int };
     }
@@ -394,7 +425,9 @@ pub unsafe extern "C" fn sbx_axsw_peer(i: c_int, out: *mut c_char, max: c_int) -
     if out.is_null() || max < 2 {
         return 0;
     }
-    let Some(l) = link_index(i).and_then(|i| s.sw.link(i)) else { return 0 };
+    let Some(l) = link_index(i).and_then(|i| s.sw.link(i)) else {
+        return 0;
+    };
     if l.state() == State::Disconnected {
         return 0;
     }
@@ -462,7 +495,10 @@ mod tests {
         }
         assert_eq!(sbx_axsw_in_use(), 0);
         assert_eq!(sbx_axsw_has_tx(), 0);
-        assert!(out.iter().all(|&c| c == 0x55) && buf.iter().all(|&b| b == 0x55) && which == 77, "an output written with no work area");
+        assert!(
+            out.iter().all(|&c| c == 0x55) && buf.iter().all(|&b| b == 0x55) && which == 77,
+            "an output written with no work area"
+        );
         // The glue the APRS modem and the BBS call: nothing in, nothing out.
         on_rx_frame(&[0x96; 20]);
         let mut frame = [0u8; 400];
@@ -490,14 +526,23 @@ mod tests {
         let n = sbx_axsw_work_size() as usize;
         assert!(n > core::mem::size_of::<Switch<LINKS>>());
         let mut mem = vec![0u8; n + 1];
-        assert_eq!(unsafe { sbx_axsw_work_init(core::ptr::null_mut(), n as u32) }, -1);
-        assert_eq!(unsafe { sbx_axsw_work_init(mem.as_mut_ptr().cast(), n as u32 - 1) }, -2);
+        assert_eq!(
+            unsafe { sbx_axsw_work_init(core::ptr::null_mut(), n as u32) },
+            -1
+        );
+        assert_eq!(
+            unsafe { sbx_axsw_work_init(mem.as_mut_ptr().cast(), n as u32 - 1) },
+            -2
+        );
         refuses_everything();
         // Any alignment: an odd address works.
         let p = mem[1..].as_mut_ptr().cast::<c_void>();
         assert_eq!(unsafe { sbx_axsw_work_init(p, n as u32) }, 0);
         let mut other = vec![0u8; n];
-        assert_eq!(unsafe { sbx_axsw_work_init(other.as_mut_ptr().cast(), n as u32) }, -3);
+        assert_eq!(
+            unsafe { sbx_axsw_work_init(other.as_mut_ptr().cast(), n as u32) },
+            -3
+        );
         // Works: a call set, a connect queued and its SABM sent.
         assert_eq!(unsafe { sbx_axsw_set_call(c"W1BAW-1".as_ptr()) }, 0);
         assert_eq!(sbx_axsw_set_xid(1), 0);
@@ -514,10 +559,18 @@ mod tests {
         mem.fill(0xEE);
         refuses_everything();
         sbx_axsw_work_done(); // twice: nothing
-        // A fresh area starts from the defaults (no call, nothing linked).
-        assert_eq!(unsafe { sbx_axsw_work_init(other.as_mut_ptr().cast(), n as u32) }, 0);
+                              // A fresh area starts from the defaults (no call, nothing linked).
+        assert_eq!(
+            unsafe { sbx_axsw_work_init(other.as_mut_ptr().cast(), n as u32) },
+            0
+        );
         assert_eq!(sbx_axsw_in_use(), 0);
-        assert_eq!((0..LINKS as c_int).map(|i| sbx_axsw_state(i)).collect::<Vec<_>>(), vec![0; LINKS]);
+        assert_eq!(
+            (0..LINKS as c_int)
+                .map(|i| sbx_axsw_state(i))
+                .collect::<Vec<_>>(),
+            vec![0; LINKS]
+        );
         assert_eq!(sbx_axsw_has_tx(), 0);
         assert!(!take_tx_flag());
         sbx_axsw_work_done();
@@ -542,10 +595,16 @@ mod tests {
             if uses > 0 {
                 assert_eq!(uses, 1, "{name}: the state asked for more than once");
                 let first = body.trim_start();
-                assert!(first.starts_with("let Some(s) = st() else"), "{name}: the state used without the check first");
+                assert!(
+                    first.starts_with("let Some(s) = st() else"),
+                    "{name}: the state used without the check first"
+                );
                 checked += 1;
             }
-            assert!(!body.contains("WORK.load"), "{name}: the area reached around st()");
+            assert!(
+                !body.contains("WORK.load"),
+                "{name}: the area reached around st()"
+            );
         }
         assert!(checked >= 20, "only {checked} functions checked");
     }

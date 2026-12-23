@@ -139,7 +139,11 @@ pub fn decode_raw(soft: &[f32; SYMBOLS], max_steps: u32) -> Option<RawDecoded> {
     let mut pick = [0u8; INPUT_BITS]; // which one the path is on
 
     // Fill in the branch table for depth d from reg[d].
-    let prepare = |d: usize, reg: &[u32], bit: &mut [[u8; 2]; INPUT_BITS], bm: &mut [[f32; 2]; INPUT_BITS], nb: &mut [u8; INPUT_BITS]| {
+    let prepare = |d: usize,
+                   reg: &[u32],
+                   bit: &mut [[u8; 2]; INPUT_BITS],
+                   bm: &mut [[f32; 2]; INPUT_BITS],
+                   nb: &mut [u8; INPUT_BITS]| {
         let branch = |b: u32| -> f32 {
             let r = (reg[d] << 1) | b;
             m[2 * d][parity(r & POLY[0]) as usize] + m[2 * d + 1][parity(r & POLY[1]) as usize]
@@ -219,7 +223,10 @@ pub fn decode_raw(soft: &[f32; SYMBOLS], max_steps: u32) -> Option<RawDecoded> {
         gp = (gp << 1) | b as u32;
     }
     Some(RawDecoded {
-        packed: Packed { call, grid_power: gp },
+        packed: Packed {
+            call,
+            grid_power: gp,
+        },
         score: score[INPUT_BITS] / INPUT_BITS as f32,
         steps,
     })

@@ -9,7 +9,11 @@ const fn table() -> [u16; 256] {
         let mut c = (i as u16) << 8;
         let mut b = 0;
         while b < 8 {
-            c = if c & 0x8000 != 0 { (c << 1) ^ CRC_POLY } else { c << 1 };
+            c = if c & 0x8000 != 0 {
+                (c << 1) ^ CRC_POLY
+            } else {
+                c << 1
+            };
             b += 1;
         }
         t[i] = c;
@@ -23,7 +27,9 @@ static TABLE: [u16; 256] = table();
 /// The register after `data`, from `start`, before the final XOR.
 #[inline]
 pub fn update(start: u16, data: &[u8]) -> u16 {
-    data.iter().fold(start, |c, &b| (c << 8) ^ TABLE[((c >> 8) as u8 ^ b) as usize])
+    data.iter().fold(start, |c, &b| {
+        (c << 8) ^ TABLE[((c >> 8) as u8 ^ b) as usize]
+    })
 }
 
 /// CRC-16/GENIBUS of `data`.

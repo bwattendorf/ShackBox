@@ -44,7 +44,12 @@ struct Nco {
 
 impl Nco {
     const fn new() -> Self {
-        Nco { c: 1.0, s: 0.0, wc: 1.0, ws: 0.0 }
+        Nco {
+            c: 1.0,
+            s: 0.0,
+            wc: 1.0,
+            ws: 0.0,
+        }
     }
 
     fn tune(&mut self, hz: f32, rate: f32) {
@@ -83,7 +88,12 @@ struct Tone {
 
 impl Tone {
     const fn new() -> Self {
-        Tone { nco: Nco::new(), ring: [(0.0, 0.0); MAX_BIT], sum: (0.0, 0.0), last: (0.0, 0.0) }
+        Tone {
+            nco: Nco::new(),
+            ring: [(0.0, 0.0); MAX_BIT],
+            sum: (0.0, 0.0),
+            last: (0.0, 0.0),
+        }
     }
 
     #[inline]
@@ -258,7 +268,8 @@ impl Demod {
                 // about 2 x lateness / bit; its sign by the way it went.
                 let late = -mid * (self.s_last - s) / 2.0 * self.period / 2.0;
                 self.t += 0.08 * late;
-                self.drift = (self.drift - 0.002 * late).clamp(-0.02 * self.period, 0.02 * self.period);
+                self.drift =
+                    (self.drift - 0.002 * late).clamp(-0.02 * self.period, 0.02 * self.period);
             }
         }
         self.s_last = s;

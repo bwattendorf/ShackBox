@@ -91,7 +91,10 @@ pub fn degrees_e6(text: &[u8], is_lon: bool) -> Option<i32> {
 /// Both halves of a position, or None if either is missing or bad, or the
 /// place is exactly 0,0 (what an empty profile often holds).
 pub fn position(lat: &[u8], lon: &[u8]) -> Option<Pos> {
-    let p = Pos { lat_e6: degrees_e6(lat, false)?, lon_e6: degrees_e6(lon, true)? };
+    let p = Pos {
+        lat_e6: degrees_e6(lat, false)?,
+        lon_e6: degrees_e6(lon, true)?,
+    };
     (p != Pos::default()).then_some(p)
 }
 
@@ -112,7 +115,11 @@ pub fn grid(s: &str) -> Option<Text<8>> {
         if !ok {
             return None;
         }
-        let c = if i < 2 { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() };
+        let c = if i < 2 {
+            c.to_ascii_uppercase()
+        } else {
+            c.to_ascii_lowercase()
+        };
         t.push(char::from(c));
     }
     Some(t)

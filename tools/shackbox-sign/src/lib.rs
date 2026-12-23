@@ -66,7 +66,8 @@ impl Secret {
     /// A new secret from the operating system's random source.
     pub fn random() -> Result<Self, Error> {
         let mut b = [0u8; 32];
-        getrandom::getrandom(&mut b).map_err(|e| Error(format!("no random numbers from the system: {e}")))?;
+        getrandom::getrandom(&mut b)
+            .map_err(|e| Error(format!("no random numbers from the system: {e}")))?;
         Ok(Secret(b))
     }
 
@@ -109,7 +110,9 @@ fn unhex32(s: &str) -> Option<[u8; 32]> {
     let nib = |c: u8| (c as char).to_digit(16).and_then(|d| u8::try_from(d).ok());
     let mut o = [0u8; 32];
     for (d, pair) in o.iter_mut().zip(s.chunks_exact(2)) {
-        let (Some(&h), Some(&l)) = (pair.first(), pair.get(1)) else { return None };
+        let (Some(&h), Some(&l)) = (pair.first(), pair.get(1)) else {
+            return None;
+        };
         *d = (nib(h)? << 4) | nib(l)?;
     }
     Some(o)
@@ -119,7 +122,11 @@ fn unhex32(s: &str) -> Option<[u8; 32]> {
 /// initialiser of 32 bytes; up to 4 keys are given to `sbx_upd_init_in`).
 pub fn firmware_line(pk: &[u8; 32]) -> String {
     let bytes: Vec<String> = pk.iter().map(|b| format!("0x{b:02x}")).collect();
-    format!("{{ {} }}, /* ShackBox release key {} */", bytes.join(", "), hex(pk.get(..8).unwrap_or(&[])))
+    format!(
+        "{{ {} }}, /* ShackBox release key {} */",
+        bytes.join(", "),
+        hex(pk.get(..8).unwrap_or(&[]))
+    )
 }
 
 fn create_new(path: &Path, secret: bool) -> Result<File, Error> {
@@ -134,7 +141,10 @@ fn create_new(path: &Path, secret: bool) -> Result<File, Error> {
     let _ = secret; // no Unix modes here: keep the file on the offline stick
     o.open(path).map_err(|e| {
         if e.kind() == std::io::ErrorKind::AlreadyExists {
-            Error(format!("{} already exists: refusing to overwrite it", path.display()))
+            Error(format!(
+                "{} already exists: refusing to overwrite it",
+                path.display()
+            ))
         } else {
             io("cannot create", path, &e)
         }
@@ -142,7 +152,9 @@ fn create_new(path: &Path, secret: bool) -> Result<File, Error> {
 }
 
 fn write_all(f: &mut File, path: &Path, text: &[u8]) -> Result<(), Error> {
-    f.write_all(text).and_then(|()| f.sync_all()).map_err(|e| io("cannot write", path, &e))
+    f.write_all(text)
+        .and_then(|()| f.sync_all())
+        .map_err(|e| io("cannot write", path, &e))
 }
 
 /// Make a key pair: the secret file (mode 0600 on Unix) and the public
@@ -156,7 +168,10 @@ pub fn keygen(secret_path: &Path, public_path: &Path) -> Result<[u8; 32], Error>
         return err("the secret and public files must be different files");
     }
     if public_path.exists() {
-        return err(format!("{} already exists: refusing to overwrite it", public_path.display()));
+        return err(format!(
+            "{} already exists: refusing to overwrite it",
+            public_path.display()
+        ));
     }
     let s = Secret::random()?;
     let pk = s.public()?;
@@ -173,8 +188,13 @@ pub fn keygen(secret_path: &Path, public_path: &Path) -> Result<[u8; 32], Error>
         let _ = fs::remove_file(secret_path);
         return Err(e);
     }
-    let made = create_new(public_path, false)
-        .and_then(|mut p| write_all(&mut p, public_path, format!("{PUBLIC_HEADER}\n{}\n", hex(&pk)).as_bytes()));
+    let made = create_new(public_path, false).and_then(|mut p| {
+        write_all(
+            &mut p,
+            public_path,
+            format!("{PUBLIC_HEADER}\n{}\n", hex(&pk)).as_bytes(),
+        )
+    });
     if let Err(e) = made {
         let _ = fs::remove_file(secret_path);
         return Err(e);
@@ -183,14 +203,20 @@ pub fn keygen(secret_path: &Path, public_path: &Path) -> Result<[u8; 32], Error>
 }
 
 fn read_key_file(path: &Path, header: &str, what: &str) -> Result<[u8; 32], Error> {
-    let mut f = File::open(path).map_err(|e| io(&format!("cannot open the {what} key file"), path, &e))?;
+    let mut f =
+        File::open(path).map_err(|e| io(&format!("cannot open the {what} key file"), path, &e))?;
     let mut buf = Vec::new();
     // Key files are 92 bytes; read at most a little more.
-    Read::by_ref(&mut f).take(256).read_to_end(&mut buf).map_err(|e| io(&format!("cannot read the {what} key file"), path, &e))?;
+    Read::by_ref(&mut f)
+        .take(256)
+        .read_to_end(&mut buf)
+        .map_err(|e| io(&format!("cannot read the {what} key file"), path, &e))?;
     let parsed = std::str::from_utf8(&buf).ok().and_then(|t| {
         let mut l = t.split('\n');
         match (l.next(), l.next(), l.next(), l.next()) {
-            (Some(h), Some(k), Some(""), None) if h.trim_end_matches('\r') == header => unhex32(k.trim_end_matches('\r')),
+            (Some(h), Some(k), Some(""), None) if h.trim_end_matches('\r') == header => {
+                unhex32(k.trim_end_matches('\r'))
+            }
             _ => None,
         }
     });
@@ -199,7 +225,12 @@ fn read_key_file(path: &Path, header: &str, what: &str) -> Result<[u8; 32], Erro
         unsafe { core::ptr::write_volatile(b, 0) };
     }
     // The message never quotes the file: it may be a secret.
-    parsed.ok_or_else(|| Error(format!("{} is not a shackbox-sign {what} key file", path.display())))
+    parsed.ok_or_else(|| {
+        Error(format!(
+            "{} is not a shackbox-sign {what} key file",
+            path.display()
+        ))
+    })
 }
 
 /// Read a secret key file. On Unix, warns (on stderr) when others may
@@ -209,7 +240,10 @@ pub fn read_secret(path: &Path) -> Result<Secret, Error> {
     if let Ok(m) = fs::metadata(path) {
         use std::os::unix::fs::PermissionsExt;
         if m.permissions().mode() & 0o077 != 0 {
-            eprintln!("warning: {} can be read by other users of this computer", path.display());
+            eprintln!(
+                "warning: {} can be read by other users of this computer",
+                path.display()
+            );
         }
     }
     read_key_file(path, SECRET_HEADER, "secret").map(Secret)
@@ -225,14 +259,22 @@ pub fn mf_reason(e: MfError) -> String {
     match e {
         MfError::Size => format!("empty or longer than {MAX_LEN} bytes (signature line included)"),
         MfError::NoSignature => "no valid `end` line and `sig` line at the end".into(),
-        MfError::Signature => "the signature is not by a trusted key (wrong key, or the text was changed)".into(),
+        MfError::Signature => {
+            "the signature is not by a trusted key (wrong key, or the text was changed)".into()
+        }
         MfError::UnknownFormat => "unknown format version (first line is not `SBXUPD 1`)".into(),
         MfError::Format(n) => format!("line {n} is not what the format says at that place"),
-        MfError::BadPath(n) => format!("line {n}: not a card path (8.3 names, capitals, digits, _ and -)"),
+        MfError::BadPath(n) => {
+            format!("line {n}: not a card path (8.3 names, capitals, digits, _ and -)")
+        }
         MfError::Forbidden(n) => format!("line {n}: a file an update may never write"),
-        MfError::Duplicate(n) => format!("line {n}: the same file twice, or two whose temporary names clash"),
+        MfError::Duplicate(n) => {
+            format!("line {n}: the same file twice, or two whose temporary names clash")
+        }
         MfError::FileCount => format!("no files, or more than {MAX_FILES}"),
-        MfError::FileSize(n) => format!("line {n}: size 0, over {MAX_FILE} bytes, or too much in all"),
+        MfError::FileSize(n) => {
+            format!("line {n}: size 0, over {MAX_FILE} bytes, or too much in all")
+        }
     }
 }
 
@@ -271,7 +313,11 @@ pub fn hash_file(path: &Path) -> Result<(u32, [u8; 32]), Error> {
 /// sorted. Symbolic links are refused.
 pub fn walk(dir: &Path) -> Result<Vec<String>, Error> {
     fn go(base: &Path, rel: &str, out: &mut Vec<String>) -> Result<(), Error> {
-        let here = if rel.is_empty() { base.to_path_buf() } else { base.join(rel) };
+        let here = if rel.is_empty() {
+            base.to_path_buf()
+        } else {
+            base.join(rel)
+        };
         let rd = fs::read_dir(&here).map_err(|e| io("cannot list", &here, &e))?;
         for ent in rd {
             let ent = ent.map_err(|e| io("cannot list", &here, &e))?;
@@ -279,10 +325,18 @@ pub fn walk(dir: &Path) -> Result<Vec<String>, Error> {
             let Some(name) = name.to_str() else {
                 return err(format!("{}: a file name that is not text", here.display()));
             };
-            let r = if rel.is_empty() { name.to_string() } else { format!("{rel}/{name}") };
-            let t = ent.file_type().map_err(|e| io("cannot read", &ent.path(), &e))?;
+            let r = if rel.is_empty() {
+                name.to_string()
+            } else {
+                format!("{rel}/{name}")
+            };
+            let t = ent
+                .file_type()
+                .map_err(|e| io("cannot read", &ent.path(), &e))?;
             if t.is_symlink() {
-                return err(format!("{r}: a symbolic link (not allowed in a release folder)"));
+                return err(format!(
+                    "{r}: a symbolic link (not allowed in a release folder)"
+                ));
             } else if t.is_dir() {
                 go(base, &r, out)?;
             } else if t.is_file() {
@@ -300,7 +354,9 @@ pub fn walk(dir: &Path) -> Result<Vec<String>, Error> {
 }
 
 fn on_disk(dir: &Path, card_path: &str) -> PathBuf {
-    card_path.split('/').fold(dir.to_path_buf(), |p, part| p.join(part))
+    card_path
+        .split('/')
+        .fold(dir.to_path_buf(), |p, part| p.join(part))
 }
 
 /// The unsigned manifest (ending with the `end` line) for `files` (card
@@ -311,7 +367,11 @@ fn on_disk(dir: &Path, card_path: &str) -> PathBuf {
 /// is then run through the firmware's own reader (signed with a throw-away
 /// random key that is dropped at once), so a manifest this returns is one
 /// the radio would accept once signed.
-pub fn build_manifest(dir: &Path, rel: &Release, files: Option<&[String]>) -> Result<String, Error> {
+pub fn build_manifest(
+    dir: &Path,
+    rel: &Release,
+    files: Option<&[String]>,
+) -> Result<String, Error> {
     let list = match files {
         Some(f) => {
             let mut v = f.to_vec();
@@ -323,7 +383,10 @@ pub fn build_manifest(dir: &Path, rel: &Release, files: Option<&[String]>) -> Re
     if list.is_empty() {
         return err(format!("no files in {}", dir.display()));
     }
-    let refused: Vec<&String> = list.iter().filter(|p| !manifest::allowed(p.as_bytes())).collect();
+    let refused: Vec<&String> = list
+        .iter()
+        .filter(|p| !manifest::allowed(p.as_bytes()))
+        .collect();
     if !refused.is_empty() {
         let names: Vec<&str> = refused.iter().map(|s| s.as_str()).collect();
         return err(format!(
@@ -332,8 +395,10 @@ pub fn build_manifest(dir: &Path, rel: &Release, files: Option<&[String]>) -> Re
             names.join(", ")
         ));
     }
-    let mut body =
-        format!("SBXUPD 1\nseq {}\nversion {}\nchannel {}\nmin-seq {}\n", rel.seq, rel.version, rel.channel, rel.min_seq);
+    let mut body = format!(
+        "SBXUPD 1\nseq {}\nversion {}\nchannel {}\nmin-seq {}\n",
+        rel.seq, rel.version, rel.channel, rel.min_seq
+    );
     for p in &list {
         let (size, h) = hash_file(&on_disk(dir, p))?;
         body += &format!("file {p} {size} {}\n", hex(&h));
@@ -343,7 +408,8 @@ pub fn build_manifest(dir: &Path, rel: &Release, files: Option<&[String]>) -> Re
     let probe = Secret::random()?;
     let pk = probe.public()?;
     let signed = with_sig(&body, &probe.sign(body.as_bytes())?);
-    manifest::read(signed.as_bytes(), &[pk]).map_err(|e| Error(format!("the manifest would be refused: {}", mf_reason(e))))?;
+    manifest::read(signed.as_bytes(), &[pk])
+        .map_err(|e| Error(format!("the manifest would be refused: {}", mf_reason(e))))?;
     Ok(body)
 }
 
@@ -358,15 +424,21 @@ pub fn sign_manifest(secret: &Secret, text: &[u8]) -> Result<Vec<u8>, Error> {
     let Ok(body) = std::str::from_utf8(text) else {
         return err("the manifest is not plain text");
     };
-    if body.split('\n').any(|l| l.starts_with("sig ") || l == "sig") {
-        return err("the manifest is already signed (it has a `sig` line); sign the unsigned manifest");
+    if body
+        .split('\n')
+        .any(|l| l.starts_with("sig ") || l == "sig")
+    {
+        return err(
+            "the manifest is already signed (it has a `sig` line); sign the unsigned manifest",
+        );
     }
     if !body.ends_with("\nend\n") {
         return err("the manifest does not end with the `end` line (LF line ends only)");
     }
     let pk = secret.public()?;
     let signed = with_sig(body, &secret.sign(body.as_bytes())?);
-    manifest::read(signed.as_bytes(), &[pk]).map_err(|e| Error(format!("refused, not signed: {}", mf_reason(e))))?;
+    manifest::read(signed.as_bytes(), &[pk])
+        .map_err(|e| Error(format!("refused, not signed: {}", mf_reason(e))))?;
     Ok(signed.into_bytes())
 }
 
@@ -413,7 +485,9 @@ pub fn verify(keys: &[[u8; 32]], dir: &Path, signed: &[u8]) -> Result<Manifest, 
         } else {
             match hash_file(&disk) {
                 Ok((n, h)) if u64::from(n) == u64::from(e.size) && h == e.sha256 => {}
-                Ok((n, _)) if u64::from(n) != u64::from(e.size) => bad.push(Problem::Size(p, e.size, u64::from(n))),
+                Ok((n, _)) if u64::from(n) != u64::from(e.size) => {
+                    bad.push(Problem::Size(p, e.size, u64::from(n)))
+                }
                 Ok(_) => bad.push(Problem::Hash(p)),
                 Err(_) => bad.push(Problem::Missing(p)),
             }

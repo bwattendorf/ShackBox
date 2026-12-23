@@ -198,7 +198,14 @@ impl Monitor {
         self.msgs[k].as_mut().filter(|m| m.id == id)
     }
 
-    fn new_message(&mut self, station: u8, what: What, slot_s: u32, freq_dhz: i32, snr_db: i16) -> u32 {
+    fn new_message(
+        &mut self,
+        station: u8,
+        what: What,
+        slot_s: u32,
+        freq_dhz: i32,
+        snr_db: i16,
+    ) -> u32 {
         self.ids += 1;
         let id = self.ids;
         self.msgs[(id - 1) as usize % MESSAGES] = Some(Message {
@@ -235,7 +242,11 @@ impl Monitor {
             for (i, s) in self.stations.iter().enumerate() {
                 if let Some(s) = s {
                     let follows = bits == s.last_bits || f.seq == (s.last_seq + 1) & 7;
-                    if near(s) && s.last_kind == Kind::Beacon && follows && age(s.last_s, slot_s) <= SESSION_LOST_S {
+                    if near(s)
+                        && s.last_kind == Kind::Beacon
+                        && follows
+                        && age(s.last_s, slot_s) <= SESSION_LOST_S
+                    {
                         best = Some((i, 0));
                         break;
                     }
@@ -263,7 +274,11 @@ impl Monitor {
                 }
             }
         }
-        self.labels = if self.labels == u8::MAX { 1 } else { self.labels + 1 };
+        self.labels = if self.labels == u8::MAX {
+            1
+        } else {
+            self.labels + 1
+        };
         self.stations[k] = Some(Station {
             label: self.labels,
             freq_dhz,
@@ -290,7 +305,15 @@ impl Monitor {
     /// day), at audio `freq_dhz` (tenths of a hertz), `snr_db`, `dt_ds`
     /// (tenths of a second); `bits` its 50 bits. Returns the station's
     /// label.
-    pub fn heard(&mut self, f: &Frame, bits: u64, freq_dhz: i32, snr_db: i16, dt_ds: i16, slot_s: u32) -> u8 {
+    pub fn heard(
+        &mut self,
+        f: &Frame,
+        bits: u64,
+        freq_dhz: i32,
+        snr_db: i16,
+        dt_ds: i16,
+        slot_s: u32,
+    ) -> u8 {
         let k = self.station_for(f, bits, freq_dhz, slot_s);
         self.changes = self.changes.wrapping_add(1);
         let Some(st) = self.stations[k].as_mut() else {
@@ -366,7 +389,9 @@ impl Monitor {
             }
             Kind::Beacon | Kind::Data => {
                 // Carry on the open message, unless this cannot belong to it.
-                let mut id = open.filter(|_| in_session && !same_seq).filter(|&id| self.find(id).is_some());
+                let mut id = open
+                    .filter(|_| in_session && !same_seq)
+                    .filter(|&id| self.find(id).is_some());
                 if id.is_none() {
                     id = Some(self.new_message(label, What::Text, slot_s, freq_dhz, snr_db));
                 }

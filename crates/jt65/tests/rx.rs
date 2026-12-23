@@ -23,7 +23,10 @@ fn texts(d: &[jt65::rx::Decode]) -> Vec<String> {
 #[test]
 fn a_clean_signal_decodes_with_its_frequency_time_and_snr() {
     let mut rx = receiver(Submode::A);
-    let d = decode(&mut rx, &minute(&[("CQ K1ABC FN42", Submode::A, 1270.5, 1.0, -10.0)], 1));
+    let d = decode(
+        &mut rx,
+        &minute(&[("CQ K1ABC FN42", Submode::A, 1270.5, 1.0, -10.0)], 1),
+    );
     assert_eq!(texts(&d), ["CQ K1ABC FN42"], "{d:?}");
     assert!((d[0].freq_hz - 1270.5).abs() < 1.5, "{}", d[0].freq_hz);
     assert!(d[0].dt_s.abs() < 0.1, "{}", d[0].dt_s);
@@ -35,7 +38,10 @@ fn a_clean_signal_decodes_with_its_frequency_time_and_snr() {
 fn very_strong_signals_give_one_decode_and_no_ghosts() {
     let mut rx = receiver(Submode::A);
     for (snr, f) in [(10.0, 800.0), (25.0, 1270.5), (40.0, 2100.3)] {
-        let d = decode(&mut rx, &minute(&[("W9XYZ K1ABC -15", Submode::A, f, 1.0, snr)], 2));
+        let d = decode(
+            &mut rx,
+            &minute(&[("W9XYZ K1ABC -15", Submode::A, f, 1.0, snr)], 2),
+        );
         assert_eq!(texts(&d), ["W9XYZ K1ABC -15"], "{snr} dB: {d:?}");
     }
 }
@@ -43,11 +49,21 @@ fn very_strong_signals_give_one_decode_and_no_ghosts() {
 #[test]
 fn every_kind_of_message_decodes() {
     let mut rx = receiver(Submode::A);
-    for (i, m) in ["K1ABC W9XYZ R-07", "W9XYZ K1ABC RRR", "K1ABC W9XYZ 73", "TNX BOB 73 GL", "QRZ G4ABC IO91", "CQ 010 JA1ABC PM95"]
-        .iter()
-        .enumerate()
+    for (i, m) in [
+        "K1ABC W9XYZ R-07",
+        "W9XYZ K1ABC RRR",
+        "K1ABC W9XYZ 73",
+        "TNX BOB 73 GL",
+        "QRZ G4ABC IO91",
+        "CQ 010 JA1ABC PM95",
+    ]
+    .iter()
+    .enumerate()
     {
-        let d = decode(&mut rx, &minute(&[(m, Submode::A, 1500.0, 1.0, -15.0)], 10 + i as u64));
+        let d = decode(
+            &mut rx,
+            &minute(&[(m, Submode::A, 1500.0, 1.0, -15.0)], 10 + i as u64),
+        );
         assert_eq!(texts(&d), [*m]);
     }
 }
@@ -56,17 +72,36 @@ fn every_kind_of_message_decodes() {
 fn frequency_offsets_between_bins_and_across_the_band() {
     let mut rx = receiver(Submode::A);
     for (i, f) in [350.0, 1000.37, 1500.67, 2001.0, 2499.9].iter().enumerate() {
-        let d = decode(&mut rx, &minute(&[("CQ K1ABC FN20", Submode::A, *f, 1.0, -18.0)], 20 + i as u64));
+        let d = decode(
+            &mut rx,
+            &minute(
+                &[("CQ K1ABC FN20", Submode::A, *f, 1.0, -18.0)],
+                20 + i as u64,
+            ),
+        );
         assert_eq!(texts(&d), ["CQ K1ABC FN20"], "{f} Hz");
-        assert!((d[0].freq_hz as f64 - f).abs() < 1.0, "{f}: {}", d[0].freq_hz);
+        assert!(
+            (d[0].freq_hz as f64 - f).abs() < 1.0,
+            "{f}: {}",
+            d[0].freq_hz
+        );
     }
 }
 
 #[test]
 fn time_offsets_from_early_to_late() {
     let mut rx = receiver(Submode::A);
-    for (i, dt) in [-0.95, -0.5, -0.1, 0.0, 0.25, 0.6, 1.3, 2.5, 3.3, 4.1].iter().enumerate() {
-        let d = decode(&mut rx, &minute(&[("K1ABC W9XYZ EN37", Submode::A, 1200.0, 1.0 + dt, -18.0)], 30 + i as u64));
+    for (i, dt) in [-0.95, -0.5, -0.1, 0.0, 0.25, 0.6, 1.3, 2.5, 3.3, 4.1]
+        .iter()
+        .enumerate()
+    {
+        let d = decode(
+            &mut rx,
+            &minute(
+                &[("K1ABC W9XYZ EN37", Submode::A, 1200.0, 1.0 + dt, -18.0)],
+                30 + i as u64,
+            ),
+        );
         assert_eq!(texts(&d), ["K1ABC W9XYZ EN37"], "dt {dt}");
         // Starts are read to the nearest third of a symbol (0.124 s).
         assert!((d[0].dt_s as f64 - dt).abs() < 0.07, "{dt}: {}", d[0].dt_s);
@@ -77,10 +112,16 @@ fn time_offsets_from_early_to_late() {
 fn submodes_b_and_c_decode_with_their_own_spacing_only() {
     for mode in [Submode::B, Submode::C] {
         let mut rx = receiver(mode);
-        let d = decode(&mut rx, &minute(&[("CQ K1ABC FN42", mode, 1100.0, 1.0, -18.0)], 40));
+        let d = decode(
+            &mut rx,
+            &minute(&[("CQ K1ABC FN42", mode, 1100.0, 1.0, -18.0)], 40),
+        );
         assert_eq!(texts(&d), ["CQ K1ABC FN42"], "{mode:?}");
         let mut ra = receiver(Submode::A);
-        let d = decode(&mut ra, &minute(&[("CQ K1ABC FN42", mode, 1100.0, 1.0, -18.0)], 41));
+        let d = decode(
+            &mut ra,
+            &minute(&[("CQ K1ABC FN42", mode, 1100.0, 1.0, -18.0)], 41),
+        );
         assert!(d.is_empty(), "{mode:?} read as A: {d:?}");
     }
 }
@@ -130,8 +171,23 @@ fn noise_sweep() {
         let mut ok = 0;
         for t in 0..10u64 {
             let msg = "K1ABC W9XYZ EN37";
-            let d = decode(&mut rx, &minute(&[(msg, Submode::A, 800.0 + 97.3 * t as f64, 1.0 + 0.07 * t as f64, snr)], 2000 + t));
-            assert!(d.iter().all(|x| x.text.as_str() == msg), "wrong decode at {snr}: {d:?}");
+            let d = decode(
+                &mut rx,
+                &minute(
+                    &[(
+                        msg,
+                        Submode::A,
+                        800.0 + 97.3 * t as f64,
+                        1.0 + 0.07 * t as f64,
+                        snr,
+                    )],
+                    2000 + t,
+                ),
+            );
+            assert!(
+                d.iter().all(|x| x.text.as_str() == msg),
+                "wrong decode at {snr}: {d:?}"
+            );
             if !d.is_empty() {
                 ok += 1;
             }
@@ -140,7 +196,10 @@ fn noise_sweep() {
         table.push((snr, ok));
     }
     // Everything at -21 dB and above; a cliff, not a slope down to zero.
-    assert!(table.iter().filter(|t| t.0 >= -21.0).all(|t| t.1 == 10), "{table:?}");
+    assert!(
+        table.iter().filter(|t| t.0 >= -21.0).all(|t| t.1 == 10),
+        "{table:?}"
+    );
     assert!(table.windows(2).all(|w| w[1].1 <= w[0].1 + 1), "{table:?}");
 }
 
@@ -165,7 +224,19 @@ fn starts_between_frames_lose_little() {
     let mut rx = receiver(Submode::A);
     for dt in [0.031, 0.062, 0.093, 0.124] {
         for t in 0..4u64 {
-            let d = decode(&mut rx, &minute(&[("K1ABC W9XYZ EN37", Submode::A, 800.0 + 97.3 * t as f64, 1.0 + dt, -21.0)], 7000 + t));
+            let d = decode(
+                &mut rx,
+                &minute(
+                    &[(
+                        "K1ABC W9XYZ EN37",
+                        Submode::A,
+                        800.0 + 97.3 * t as f64,
+                        1.0 + dt,
+                        -21.0,
+                    )],
+                    7000 + t,
+                ),
+            );
             assert_eq!(texts(&d), ["K1ABC W9XYZ EN37"], "dt {dt} t {t}");
         }
     }
@@ -181,7 +252,19 @@ fn submode_sweep() {
             let mut ok = 0;
             for t in 0..10u64 {
                 let msg = "K1ABC W9XYZ EN37";
-                let d = decode(&mut rx, &minute(&[(msg, mode, 800.0 + 67.3 * t as f64, 1.0 + 0.07 * t as f64, snr)], 4000 + t));
+                let d = decode(
+                    &mut rx,
+                    &minute(
+                        &[(
+                            msg,
+                            mode,
+                            800.0 + 67.3 * t as f64,
+                            1.0 + 0.07 * t as f64,
+                            snr,
+                        )],
+                        4000 + t,
+                    ),
+                );
                 assert!(d.iter().all(|x| x.text.as_str() == msg), "{d:?}");
                 ok += usize::from(!d.is_empty());
             }
@@ -200,13 +283,19 @@ fn false_decode_survey() {
         found.extend(texts(&decode(&mut rx, &minute(&[], 10_000 + seed))));
         cands += rx.candidates();
     }
-    eprintln!("200 noise minutes, default gate: {cands} candidates, {} decodes", found.len());
+    eprintln!(
+        "200 noise minutes, default gate: {cands} candidates, {} decodes",
+        found.len()
+    );
     rx.set_sync_min(0.0);
     let mut cands = 0;
     for seed in 0..30 {
         found.extend(texts(&decode(&mut rx, &minute(&[], 20_000 + seed))));
         cands += rx.candidates();
     }
-    eprintln!("30 noise minutes, gate off: {cands} candidates, {} decodes in all", found.len());
+    eprintln!(
+        "30 noise minutes, gate off: {cands} candidates, {} decodes in all",
+        found.len()
+    );
     assert!(found.is_empty(), "{found:?}");
 }

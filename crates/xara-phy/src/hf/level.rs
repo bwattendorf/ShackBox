@@ -1,7 +1,7 @@
+use crate::fec::{puncture_period, punctured_len};
 use crate::fx::F32Ext;
 use crate::fx::F64Ext;
 use crate::prelude::*;
-use crate::fec::{puncture_period, punctured_len};
 
 use core::fmt;
 
@@ -15,7 +15,11 @@ impl Record {
     pub const MAX: Self = Self(RECORDS as u8);
 
     pub const fn new(n: usize) -> Option<Self> {
-        if n >= 1 && n <= Self::MAX.0 as usize { Some(Self(n as u8)) } else { None }
+        if n >= 1 && n <= Self::MAX.0 as usize {
+            Some(Self(n as u8))
+        } else {
+            None
+        }
     }
 
     pub const fn get(self) -> usize {
@@ -133,26 +137,47 @@ impl core::str::FromStr for Bandwidth {
     type Err = String;
 
     fn from_str(b: &str) -> Result<Self, String> {
-        Bandwidth::ALL.into_iter().find(|w| w.hz().to_string() == b).ok_or_else(|| format!("bad bandwidth {b}"))
+        Bandwidth::ALL
+            .into_iter()
+            .find(|w| w.hz().to_string() == b)
+            .ok_or_else(|| format!("bad bandwidth {b}"))
     }
 }
 
-const AMP_NORM_500: [f32; RECORDS] =
-    [1.41, 1.41, 1.41, 0.61, 0.61, 1.22, 4.9678, 4.9678, 4.9678, 4.9678, 4.9678, 4.21, 4.67, 0.61, 1.41, 4.67, 4.67];
+const AMP_NORM_500: [f32; RECORDS] = [
+    1.41, 1.41, 1.41, 0.61, 0.61, 1.22, 4.9678, 4.9678, 4.9678, 4.9678, 4.9678, 4.21, 4.67, 0.61,
+    1.41, 4.67, 4.67,
+];
 const AMP_NORM_2300: [f32; RECORDS] = [
-    1.41, 1.41, 1.41, 1.41, 0.75, 0.86, 1.73, 2.0, 2.23, 10.44435, 10.44435, 10.44435, 10.44435, 10.44435, 8.82035,
-    10.01805, 4.67,
+    1.41, 1.41, 1.41, 1.41, 0.75, 0.86, 1.73, 2.0, 2.23, 10.44435, 10.44435, 10.44435, 10.44435,
+    10.44435, 8.82035, 10.01805, 4.67,
 ];
 const AMP_NORM_2750: [f32; RECORDS] = [
-    1.41, 1.41, 1.41, 1.41, 0.75, 0.86, 1.73, 2.0, 2.23, 2.5422, 11.4219, 11.4219, 11.4219, 11.4219, 11.4219, 9.6459,
-    10.9557,
+    1.41, 1.41, 1.41, 1.41, 0.75, 0.86, 1.73, 2.0, 2.23, 2.5422, 11.4219, 11.4219, 11.4219,
+    11.4219, 11.4219, 9.6459, 10.9557,
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Waveform {
-    Fsk { symbols: u32, sps: u32, first: u32, last: u32, step: u32 },
-    Psk { spf: u32, markers: u32, carriers_hz: &'static [u32], pulse: Pulse },
-    Ofdm { spf: u32, markers: u32, nc: u32, first: u32 },
+    Fsk {
+        symbols: u32,
+        sps: u32,
+        first: u32,
+        last: u32,
+        step: u32,
+    },
+    Psk {
+        spf: u32,
+        markers: u32,
+        carriers_hz: &'static [u32],
+        pulse: Pulse,
+    },
+    Ofdm {
+        spf: u32,
+        markers: u32,
+        nc: u32,
+        first: u32,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -233,7 +258,8 @@ impl Level {
         match self.waveform {
             Waveform::Fsk { .. } => spf - 1 - FSK_PILOTS,
             _ if self.is_qam() => {
-                self.nc() * (spf - 1 - self.markers() - ((spf - 3) / crate::hf::ofdm::PILOT_PERIOD + 1))
+                self.nc()
+                    * (spf - 1 - self.markers() - ((spf - 3) / crate::hf::ofdm::PILOT_PERIOD + 1))
             }
             _ => self.nc() * (spf - 2 - self.markers()),
         }
@@ -288,7 +314,8 @@ impl Level {
     }
 
     pub fn airtime(&self) -> f64 {
-        f64::from(self.lead_in() + self.data_symbols() + self.flush_symbols()) * self.symbol_period()
+        f64::from(self.lead_in() + self.data_symbols() + self.flush_symbols())
+            * self.symbol_period()
     }
 
     pub fn net_bps(&self) -> f64 {
@@ -307,7 +334,10 @@ pub fn dat_offsets(bw: Bandwidth) -> [u32; RECORDS] {
 }
 
 pub fn qam_limit(bw: Bandwidth) -> Record {
-    Record::all().filter(|&r| !bw.level(r).is_qam()).max().unwrap_or(Record::ONE)
+    Record::all()
+        .filter(|&r| !bw.level(r).is_qam())
+        .max()
+        .unwrap_or(Record::ONE)
 }
 
 pub const fn start_level_max(bw: Bandwidth) -> Record {
@@ -355,17 +385,69 @@ struct Ofdm {
     k: u32,
 }
 
-const FSK: Fsk = Fsk { symbols: 0, bps: 0, rate: 0, sps: 0, first: 0, last: 0, step: 0, thr: 0.0, skip: false, k: 0 };
-const PSK: Psk = Psk { spf: 0, bps: 0, markers: 0, fc: &[], pulse: RC, thr: 0.0, papr: 0.0, skip: false, k: 0 };
-const OFDM: Ofdm =
-    Ofdm { spf: 150, bps: 0, rate: 0, markers: 0, nc: 0, first: 0, thr: 0.0, papr: 0.0, skip: false, k: 0 };
-const O500: Ofdm = Ofdm { markers: 4, nc: 11, first: 27, ..OFDM };
-const O2300: Ofdm = Ofdm { markers: 1, nc: 49, first: 8, ..OFDM };
-const O2750: Ofdm = Ofdm { markers: 1, nc: 59, first: 3, ..OFDM };
+const FSK: Fsk = Fsk {
+    symbols: 0,
+    bps: 0,
+    rate: 0,
+    sps: 0,
+    first: 0,
+    last: 0,
+    step: 0,
+    thr: 0.0,
+    skip: false,
+    k: 0,
+};
+const PSK: Psk = Psk {
+    spf: 0,
+    bps: 0,
+    markers: 0,
+    fc: &[],
+    pulse: RC,
+    thr: 0.0,
+    papr: 0.0,
+    skip: false,
+    k: 0,
+};
+const OFDM: Ofdm = Ofdm {
+    spf: 150,
+    bps: 0,
+    rate: 0,
+    markers: 0,
+    nc: 0,
+    first: 0,
+    thr: 0.0,
+    papr: 0.0,
+    skip: false,
+    k: 0,
+};
+const O500: Ofdm = Ofdm {
+    markers: 4,
+    nc: 11,
+    first: 27,
+    ..OFDM
+};
+const O2300: Ofdm = Ofdm {
+    markers: 1,
+    nc: 49,
+    first: 8,
+    ..OFDM
+};
+const O2750: Ofdm = Ofdm {
+    markers: 1,
+    nc: 59,
+    first: 3,
+    ..OFDM
+};
 
 const fn fsk(f: Fsk) -> Level {
     Level {
-        waveform: Waveform::Fsk { symbols: f.symbols, sps: f.sps, first: f.first, last: f.last, step: f.step },
+        waveform: Waveform::Fsk {
+            symbols: f.symbols,
+            sps: f.sps,
+            first: f.first,
+            last: f.last,
+            step: f.step,
+        },
         bps: f.bps,
         rate: f.rate,
         snr_thr_db: f.thr,
@@ -379,7 +461,12 @@ const fn fsk(f: Fsk) -> Level {
 
 const fn psk(p: Psk) -> Level {
     Level {
-        waveform: Waveform::Psk { spf: p.spf, markers: p.markers, carriers_hz: p.fc, pulse: p.pulse },
+        waveform: Waveform::Psk {
+            spf: p.spf,
+            markers: p.markers,
+            carriers_hz: p.fc,
+            pulse: p.pulse,
+        },
         bps: p.bps,
         rate: 3,
         snr_thr_db: p.thr,
@@ -393,7 +480,12 @@ const fn psk(p: Psk) -> Level {
 
 const fn ofdm(o: Ofdm) -> Level {
     Level {
-        waveform: Waveform::Ofdm { spf: o.spf, markers: o.markers, nc: o.nc, first: o.first },
+        waveform: Waveform::Ofdm {
+            spf: o.spf,
+            markers: o.markers,
+            nc: o.nc,
+            first: o.first,
+        },
         bps: o.bps,
         rate: o.rate,
         snr_thr_db: o.thr,
@@ -413,15 +505,78 @@ const fn snr_corr(l: Level, snr_corr_db: f32) -> Level {
     Level { snr_corr_db, ..l }
 }
 
-const OFDM_500_X: Level =
-    extra(snr_corr(ofdm(Ofdm { spf: 51, bps: 5, rate: 6, thr: 5.4, papr: 8.7, k: 1704, ..O500 }), -0.4));
+const OFDM_500_X: Level = extra(snr_corr(
+    ofdm(Ofdm {
+        spf: 51,
+        bps: 5,
+        rate: 6,
+        thr: 5.4,
+        papr: 8.7,
+        k: 1704,
+        ..O500
+    }),
+    -0.4,
+));
 
 static BW500: [Level; RECORDS] = [
-    fsk(Fsk { symbols: 125, bps: 3, rate: 2, sps: 128, first: 54, last: 74, step: 2, thr: -13.6, k: 96, ..FSK }),
-    fsk(Fsk { symbols: 229, bps: 3, rate: 2, sps: 64, first: 27, last: 37, step: 1, thr: -11.2, skip: true, k: 200 }),
-    fsk(Fsk { symbols: 227, bps: 3, rate: 3, sps: 64, first: 27, last: 37, step: 1, thr: -10.4, k: 297, ..FSK }),
-    psk(Psk { spf: 394, bps: 1, markers: 18, fc: &[1350, 1650], pulse: RC, thr: -8.4, papr: 4.4, k: 368, ..PSK }),
-    psk(Psk { spf: 395, bps: 2, markers: 18, fc: &[1350, 1650], pulse: RC, thr: -5.4, papr: 4.4, k: 744, ..PSK }),
+    fsk(Fsk {
+        symbols: 125,
+        bps: 3,
+        rate: 2,
+        sps: 128,
+        first: 54,
+        last: 74,
+        step: 2,
+        thr: -13.6,
+        k: 96,
+        ..FSK
+    }),
+    fsk(Fsk {
+        symbols: 229,
+        bps: 3,
+        rate: 2,
+        sps: 64,
+        first: 27,
+        last: 37,
+        step: 1,
+        thr: -11.2,
+        skip: true,
+        k: 200,
+    }),
+    fsk(Fsk {
+        symbols: 227,
+        bps: 3,
+        rate: 3,
+        sps: 64,
+        first: 27,
+        last: 37,
+        step: 1,
+        thr: -10.4,
+        k: 297,
+        ..FSK
+    }),
+    psk(Psk {
+        spf: 394,
+        bps: 1,
+        markers: 18,
+        fc: &[1350, 1650],
+        pulse: RC,
+        thr: -8.4,
+        papr: 4.4,
+        k: 368,
+        ..PSK
+    }),
+    psk(Psk {
+        spf: 395,
+        bps: 2,
+        markers: 18,
+        fc: &[1350, 1650],
+        pulse: RC,
+        thr: -5.4,
+        papr: 4.4,
+        k: 744,
+        ..PSK
+    }),
     psk(Psk {
         spf: 376,
         bps: 2,
@@ -433,13 +588,71 @@ static BW500: [Level; RECORDS] = [
         k: 1080,
         ..PSK
     }),
-    ofdm(Ofdm { bps: 2, rate: 3, thr: -1.2, papr: 8.3, k: 1578, ..O500 }),
-    ofdm(Ofdm { bps: 2, rate: 4, thr: 0.6, papr: 8.3, k: 2104, ..O500 }),
-    ofdm(Ofdm { bps: 2, rate: 6, thr: 2.6, papr: 8.3, k: 2524, ..O500 }),
-    ofdm(Ofdm { bps: 3, rate: 4, thr: 5.0, papr: 8.2, skip: true, k: 3160, ..O500 }),
-    ofdm(Ofdm { bps: 3, rate: 6, thr: 6.4, papr: 8.2, k: 3792, ..O500 }),
-    snr_corr(ofdm(Ofdm { spf: 155, bps: 4, rate: 7, thr: 8.0, papr: 8.2, k: 4755, ..O500 }), -1.59),
-    snr_corr(ofdm(Ofdm { spf: 155, bps: 5, rate: 6, thr: 10.6, papr: 8.2, k: 5708, ..O500 }), -0.4),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 3,
+        thr: -1.2,
+        papr: 8.3,
+        k: 1578,
+        ..O500
+    }),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 4,
+        thr: 0.6,
+        papr: 8.3,
+        k: 2104,
+        ..O500
+    }),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 6,
+        thr: 2.6,
+        papr: 8.3,
+        k: 2524,
+        ..O500
+    }),
+    ofdm(Ofdm {
+        bps: 3,
+        rate: 4,
+        thr: 5.0,
+        papr: 8.2,
+        skip: true,
+        k: 3160,
+        ..O500
+    }),
+    ofdm(Ofdm {
+        bps: 3,
+        rate: 6,
+        thr: 6.4,
+        papr: 8.2,
+        k: 3792,
+        ..O500
+    }),
+    snr_corr(
+        ofdm(Ofdm {
+            spf: 155,
+            bps: 4,
+            rate: 7,
+            thr: 8.0,
+            papr: 8.2,
+            k: 4755,
+            ..O500
+        }),
+        -1.59,
+    ),
+    snr_corr(
+        ofdm(Ofdm {
+            spf: 155,
+            bps: 5,
+            rate: 6,
+            thr: 10.6,
+            papr: 8.2,
+            k: 5708,
+            ..O500
+        }),
+        -0.4,
+    ),
     extra(psk(Psk {
         spf: 451,
         bps: 2,
@@ -451,17 +664,82 @@ static BW500: [Level; RECORDS] = [
         k: 856,
         ..PSK
     })),
-    extra(fsk(Fsk { symbols: 93, bps: 3, rate: 2, sps: 128, first: 54, last: 74, step: 2, thr: -13.6, k: 64, ..FSK })),
+    extra(fsk(Fsk {
+        symbols: 93,
+        bps: 3,
+        rate: 2,
+        sps: 128,
+        first: 54,
+        last: 74,
+        step: 2,
+        thr: -13.6,
+        k: 64,
+        ..FSK
+    })),
     OFDM_500_X,
     OFDM_500_X,
 ];
 
 static BW2300: [Level; RECORDS] = [
-    fsk(Fsk { symbols: 125, bps: 3, rate: 2, sps: 128, first: 33, last: 96, step: 2, thr: -13.6, k: 96, ..FSK }),
-    fsk(Fsk { symbols: 229, bps: 3, rate: 2, sps: 64, first: 17, last: 48, step: 2, thr: -11.2, k: 200, ..FSK }),
-    fsk(Fsk { symbols: 229, bps: 4, rate: 3, sps: 64, first: 17, last: 48, step: 2, thr: -9.4, k: 402, ..FSK }),
-    fsk(Fsk { symbols: 396, bps: 4, rate: 3, sps: 32, first: 9, last: 24, step: 1, thr: -6.6, k: 736, ..FSK }),
-    psk(Psk { spf: 376, bps: 2, markers: 12, fc: &[900, 1500, 2100], pulse: RC, thr: -3.6, papr: 6.1, k: 1080, ..PSK }),
+    fsk(Fsk {
+        symbols: 125,
+        bps: 3,
+        rate: 2,
+        sps: 128,
+        first: 33,
+        last: 96,
+        step: 2,
+        thr: -13.6,
+        k: 96,
+        ..FSK
+    }),
+    fsk(Fsk {
+        symbols: 229,
+        bps: 3,
+        rate: 2,
+        sps: 64,
+        first: 17,
+        last: 48,
+        step: 2,
+        thr: -11.2,
+        k: 200,
+        ..FSK
+    }),
+    fsk(Fsk {
+        symbols: 229,
+        bps: 4,
+        rate: 3,
+        sps: 64,
+        first: 17,
+        last: 48,
+        step: 2,
+        thr: -9.4,
+        k: 402,
+        ..FSK
+    }),
+    fsk(Fsk {
+        symbols: 396,
+        bps: 4,
+        rate: 3,
+        sps: 32,
+        first: 9,
+        last: 24,
+        step: 1,
+        thr: -6.6,
+        k: 736,
+        ..FSK
+    }),
+    psk(Psk {
+        spf: 376,
+        bps: 2,
+        markers: 12,
+        fc: &[900, 1500, 2100],
+        pulse: RC,
+        thr: -3.6,
+        papr: 6.1,
+        k: 1080,
+        ..PSK
+    }),
     psk(Psk {
         spf: 365,
         bps: 2,
@@ -506,22 +784,138 @@ static BW2300: [Level; RECORDS] = [
         k: 3424,
         ..PSK
     }),
-    ofdm(Ofdm { bps: 2, rate: 3, thr: 5.4, papr: 9.4, k: 7197, ..O2300 }),
-    ofdm(Ofdm { bps: 2, rate: 4, thr: 7.2, papr: 9.4, skip: true, k: 9596, ..O2300 }),
-    ofdm(Ofdm { bps: 2, rate: 6, thr: 8.5, papr: 9.4, k: 11512, ..O2300 }),
-    ofdm(Ofdm { bps: 3, rate: 4, thr: 11.2, papr: 9.4, k: 14398, ..O2300 }),
-    snr_corr(ofdm(Ofdm { bps: 3, rate: 6, thr: 13.2, papr: 9.4, skip: true, k: 17276, ..O2300 }), -1.7),
-    snr_corr(ofdm(Ofdm { spf: 155, bps: 4, rate: 7, thr: 14.2, papr: 9.3, k: 21710, ..O2300 }), -1.59),
-    snr_corr(ofdm(Ofdm { spf: 155, bps: 5, rate: 6, thr: 17.2, papr: 9.3, k: 26056, ..O2300 }), -0.4),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 3,
+        thr: 5.4,
+        papr: 9.4,
+        k: 7197,
+        ..O2300
+    }),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 4,
+        thr: 7.2,
+        papr: 9.4,
+        skip: true,
+        k: 9596,
+        ..O2300
+    }),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 6,
+        thr: 8.5,
+        papr: 9.4,
+        k: 11512,
+        ..O2300
+    }),
+    ofdm(Ofdm {
+        bps: 3,
+        rate: 4,
+        thr: 11.2,
+        papr: 9.4,
+        k: 14398,
+        ..O2300
+    }),
+    snr_corr(
+        ofdm(Ofdm {
+            bps: 3,
+            rate: 6,
+            thr: 13.2,
+            papr: 9.4,
+            skip: true,
+            k: 17276,
+            ..O2300
+        }),
+        -1.7,
+    ),
+    snr_corr(
+        ofdm(Ofdm {
+            spf: 155,
+            bps: 4,
+            rate: 7,
+            thr: 14.2,
+            papr: 9.3,
+            k: 21710,
+            ..O2300
+        }),
+        -1.59,
+    ),
+    snr_corr(
+        ofdm(Ofdm {
+            spf: 155,
+            bps: 5,
+            rate: 6,
+            thr: 17.2,
+            papr: 9.3,
+            k: 26056,
+            ..O2300
+        }),
+        -0.4,
+    ),
     OFDM_500_X,
 ];
 
 static BW2750: [Level; RECORDS] = [
-    fsk(Fsk { symbols: 125, bps: 3, rate: 2, sps: 128, first: 24, last: 103, step: 2, thr: -13.6, k: 96, ..FSK }),
-    fsk(Fsk { symbols: 229, bps: 3, rate: 2, sps: 64, first: 12, last: 51, step: 2, thr: -11.2, k: 200, ..FSK }),
-    fsk(Fsk { symbols: 229, bps: 4, rate: 3, sps: 64, first: 12, last: 51, step: 2, thr: -9.4, k: 402, ..FSK }),
-    fsk(Fsk { symbols: 396, bps: 4, rate: 3, sps: 32, first: 6, last: 25, step: 1, thr: -6.6, k: 736, ..FSK }),
-    psk(Psk { spf: 376, bps: 2, markers: 12, fc: &[600, 1500, 2400], pulse: RC, thr: -3.6, papr: 6.1, k: 1080, ..PSK }),
+    fsk(Fsk {
+        symbols: 125,
+        bps: 3,
+        rate: 2,
+        sps: 128,
+        first: 24,
+        last: 103,
+        step: 2,
+        thr: -13.6,
+        k: 96,
+        ..FSK
+    }),
+    fsk(Fsk {
+        symbols: 229,
+        bps: 3,
+        rate: 2,
+        sps: 64,
+        first: 12,
+        last: 51,
+        step: 2,
+        thr: -11.2,
+        k: 200,
+        ..FSK
+    }),
+    fsk(Fsk {
+        symbols: 229,
+        bps: 4,
+        rate: 3,
+        sps: 64,
+        first: 12,
+        last: 51,
+        step: 2,
+        thr: -9.4,
+        k: 402,
+        ..FSK
+    }),
+    fsk(Fsk {
+        symbols: 396,
+        bps: 4,
+        rate: 3,
+        sps: 32,
+        first: 6,
+        last: 25,
+        step: 1,
+        thr: -6.6,
+        k: 736,
+        ..FSK
+    }),
+    psk(Psk {
+        spf: 376,
+        bps: 2,
+        markers: 12,
+        fc: &[600, 1500, 2400],
+        pulse: RC,
+        thr: -3.6,
+        papr: 6.1,
+        k: 1080,
+        ..PSK
+    }),
     psk(Psk {
         spf: 365,
         bps: 2,
@@ -570,18 +964,82 @@ static BW2750: [Level; RECORDS] = [
         spf: 349,
         bps: 2,
         markers: 3,
-        fc: &[240, 450, 660, 870, 1080, 1290, 1500, 1710, 1920, 2130, 2340, 2550, 2760],
+        fc: &[
+            240, 450, 660, 870, 1080, 1290, 1500, 1710, 1920, 2130, 2340, 2550, 2760,
+        ],
         pulse: RRC1,
         thr: 2.3,
         papr: 8.8,
         k: 4466,
         ..PSK
     }),
-    ofdm(Ofdm { bps: 2, rate: 3, thr: 6.0, papr: 9.3, k: 8667, ..O2750 }),
-    ofdm(Ofdm { bps: 2, rate: 4, thr: 8.0, papr: 9.3, skip: true, k: 11556, ..O2750 }),
-    ofdm(Ofdm { bps: 2, rate: 6, thr: 9.3, papr: 9.4, k: 13864, ..O2750 }),
-    ofdm(Ofdm { bps: 3, rate: 4, thr: 11.8, papr: 9.5, k: 17338, ..O2750 }),
-    snr_corr(ofdm(Ofdm { bps: 3, rate: 6, thr: 14.0, papr: 9.5, skip: true, k: 20804, ..O2750 }), -1.7),
-    snr_corr(ofdm(Ofdm { spf: 155, bps: 4, rate: 7, thr: 15.0, papr: 9.3, k: 26145, ..O2750 }), -1.59),
-    snr_corr(ofdm(Ofdm { spf: 155, bps: 5, rate: 6, thr: 18.0, papr: 9.3, k: 31376, ..O2750 }), -0.4),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 3,
+        thr: 6.0,
+        papr: 9.3,
+        k: 8667,
+        ..O2750
+    }),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 4,
+        thr: 8.0,
+        papr: 9.3,
+        skip: true,
+        k: 11556,
+        ..O2750
+    }),
+    ofdm(Ofdm {
+        bps: 2,
+        rate: 6,
+        thr: 9.3,
+        papr: 9.4,
+        k: 13864,
+        ..O2750
+    }),
+    ofdm(Ofdm {
+        bps: 3,
+        rate: 4,
+        thr: 11.8,
+        papr: 9.5,
+        k: 17338,
+        ..O2750
+    }),
+    snr_corr(
+        ofdm(Ofdm {
+            bps: 3,
+            rate: 6,
+            thr: 14.0,
+            papr: 9.5,
+            skip: true,
+            k: 20804,
+            ..O2750
+        }),
+        -1.7,
+    ),
+    snr_corr(
+        ofdm(Ofdm {
+            spf: 155,
+            bps: 4,
+            rate: 7,
+            thr: 15.0,
+            papr: 9.3,
+            k: 26145,
+            ..O2750
+        }),
+        -1.59,
+    ),
+    snr_corr(
+        ofdm(Ofdm {
+            spf: 155,
+            bps: 5,
+            rate: 6,
+            thr: 18.0,
+            papr: 9.3,
+            k: 31376,
+            ..O2750
+        }),
+        -0.4,
+    ),
 ];

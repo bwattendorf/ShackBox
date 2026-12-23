@@ -1,6 +1,8 @@
 pub use crate::link::Margins;
 use crate::num::{NO_SNR, dec1};
-use xara_phy::hf::ctrl::code::{ACK_DOWN, ACK_SECOND_ONLY, ACK_STAY, ACK_UP1, ACK_UP2, ACK_UP3, ACK_UP4, NACK_MISSED};
+use xara_phy::hf::ctrl::code::{
+    ACK_DOWN, ACK_SECOND_ONLY, ACK_STAY, ACK_UP1, ACK_UP2, ACK_UP3, ACK_UP4, NACK_MISSED,
+};
 use xara_phy::hf::level::{Bandwidth, Level, Record, qam_limit};
 
 pub const DISABLED: f64 = -100.0;
@@ -11,7 +13,11 @@ pub fn step_thr(l: &Level) -> f64 {
 }
 
 fn skip_down(bw: Bandwidth, lv: Record) -> Record {
-    if lv > Record::ONE && bw.level(lv).skip_on_step_down { lv.down() } else { lv }
+    if lv > Record::ONE && bw.level(lv).skip_on_step_down {
+        lv.down()
+    } else {
+        lv
+    }
 }
 
 pub fn step_down(bw: Bandwidth, level: Record) -> Record {
@@ -25,13 +31,19 @@ pub struct SnrTrend {
 
 impl Default for SnrTrend {
     fn default() -> Self {
-        Self { prev: f64::from(NO_SNR) }
+        Self {
+            prev: f64::from(NO_SNR),
+        }
     }
 }
 
 impl SnrTrend {
     pub fn push(&mut self, snr_db: f64) -> f64 {
-        let out = if snr_db > self.prev { 0.5 * (self.prev + snr_db) } else { snr_db };
+        let out = if snr_db > self.prev {
+            0.5 * (self.prev + snr_db)
+        } else {
+            snr_db
+        };
         self.prev = snr_db;
         out
     }
@@ -76,8 +88,13 @@ impl Adaptation {
 
     pub fn reset(&mut self) {
         (self.margin, self.margin_decay, self.margin_prev) = (2.0, 0.5 / 15.0, 0.0);
-        (self.ok_run, self.qam, self.last, self.failed_climbs, self.last_good) =
-            (1, Qam::None, Record::ONE, 0, Record::ONE);
+        (
+            self.ok_run,
+            self.qam,
+            self.last,
+            self.failed_climbs,
+            self.last_good,
+        ) = (1, Qam::None, Record::ONE, 0, Record::ONE);
     }
 
     pub fn frame_ok(&mut self, level: Record) {
@@ -136,10 +153,18 @@ impl Adaptation {
 
     pub fn offer_level(&mut self, snr_db: f64, hi: Record) -> Record {
         let good = self.last_good.get();
-        self.climb_from_snr(snr_db, hi, 3.0, |l| l.get().saturating_sub(good).saturating_sub(1).min(3) as f64)
+        self.climb_from_snr(snr_db, hi, 3.0, |l| {
+            l.get().saturating_sub(good).saturating_sub(1).min(3) as f64
+        })
     }
 
-    fn climb_from_snr(&mut self, snr_db: f64, hi: Record, margin: f64, extra: impl Fn(Record) -> f64) -> Record {
+    fn climb_from_snr(
+        &mut self,
+        snr_db: f64,
+        hi: Record,
+        margin: f64,
+        extra: impl Fn(Record) -> f64,
+    ) -> Record {
         let m = self.margin.max(margin);
         self.margin = self.margin.max(2.0);
         let mut out = Record::ONE;
@@ -160,10 +185,29 @@ pub struct Decision {
     pub stay_reset: bool,
 }
 
-pub fn ack_decision(bw: Bandwidth, level: Record, m: &Margins, hint: u8, complete: bool, max: Record) -> Decision {
-    let d = |code, level| Decision { code, level, stay_reset: false };
-    for (s, code, need) in [(4, ACK_UP4, 6), (3, ACK_UP3, 5), (2, ACK_UP2, 4), (1, ACK_UP1, 3)] {
-        if let Some(up) = level.up(s).filter(|&up| complete && up <= max && m[s] > 0.0 && hint >= need) {
+pub fn ack_decision(
+    bw: Bandwidth,
+    level: Record,
+    m: &Margins,
+    hint: u8,
+    complete: bool,
+    max: Record,
+) -> Decision {
+    let d = |code, level| Decision {
+        code,
+        level,
+        stay_reset: false,
+    };
+    for (s, code, need) in [
+        (4, ACK_UP4, 6),
+        (3, ACK_UP3, 5),
+        (2, ACK_UP2, 4),
+        (1, ACK_UP1, 3),
+    ] {
+        if let Some(up) = level
+            .up(s)
+            .filter(|&up| complete && up <= max && m[s] > 0.0 && hint >= need)
+        {
             return d(code, up);
         }
     }
@@ -173,7 +217,11 @@ pub fn ack_decision(bw: Bandwidth, level: Record, m: &Margins, hint: u8, complet
     if level > Record::ONE && (m[0] < 0.0 || hint == 0) {
         return d(ACK_DOWN, level.down());
     }
-    Decision { code: ACK_STAY, level, stay_reset: hint == 2 }
+    Decision {
+        code: ACK_STAY,
+        level,
+        stay_reset: hint == 2,
+    }
 }
 
 pub(crate) fn step(code: u32) -> Option<i64> {
@@ -198,5 +246,12 @@ pub(crate) fn step_count(code: u32, upsteps: usize, level: Record) -> usize {
 }
 
 pub(crate) fn step_down_n(bw: Bandwidth, level: Record, n: usize) -> Record {
-    skip_down(bw, if n <= level.get() { Record::clamped(level.get() - n, level) } else { level })
+    skip_down(
+        bw,
+        if n <= level.get() {
+            Record::clamped(level.get() - n, level)
+        } else {
+            level
+        },
+    )
 }

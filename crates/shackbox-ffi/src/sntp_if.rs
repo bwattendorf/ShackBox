@@ -168,7 +168,9 @@ pub extern "C" fn sbx_sntp_from_unix(unix: i64, frac: u32) -> u64 {
 /// `reply` points to one `struct sbx_sntp_reply`.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sntp_check(reply: *const CReply, sent_transmit: u64) -> c_int {
-    let Some(c) = (unsafe { reply.as_ref() }) else { return -8 };
+    let Some(c) = (unsafe { reply.as_ref() }) else {
+        return -8;
+    };
     match sntp::check(&c.as_reply(), Timestamp(sent_transmit)) {
         Ok(()) => 0,
         Err(Reject::BadMode) => -1,
@@ -191,8 +193,12 @@ pub unsafe extern "C" fn sbx_sntp_check(reply: *const CReply, sent_transmit: u64
 /// points to four writable bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sntp_kiss(reply: *const CReply, code4: *mut u8) -> c_int {
-    let Some(c) = (unsafe { reply.as_ref() }) else { return -1 };
-    let Some(k) = c.as_reply().kiss() else { return -1 };
+    let Some(c) = (unsafe { reply.as_ref() }) else {
+        return -1;
+    };
+    let Some(k) = c.as_reply().kiss() else {
+        return -1;
+    };
     if !code4.is_null() {
         let out = unsafe { core::slice::from_raw_parts_mut(code4, 4) };
         out.copy_from_slice(&k.code());
@@ -212,6 +218,8 @@ pub unsafe extern "C" fn sbx_sntp_kiss(reply: *const CReply, code4: *mut u8) -> 
 /// `reply` points to one `struct sbx_sntp_reply`.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_sntp_gps_skew_s(reply: *const CReply, gps_unix: i64) -> i64 {
-    let Some(c) = (unsafe { reply.as_ref() }) else { return i64::MAX };
+    let Some(c) = (unsafe { reply.as_ref() }) else {
+        return i64::MAX;
+    };
     sntp::gps_skew_secs(&c.as_reply(), gps_unix)
 }

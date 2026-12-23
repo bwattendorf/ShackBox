@@ -18,7 +18,11 @@ const TEXTS: &[&str] = &[
 ];
 
 fn payloads() -> Vec<Vec<u8>> {
-    TEXTS.iter().filter_map(|t| ft8::message::pack(t).ok()).map(|p| p.to_vec()).collect()
+    TEXTS
+        .iter()
+        .filter_map(|t| ft8::message::pack(t).ok())
+        .map(|p| p.to_vec())
+        .collect()
 }
 
 #[test]
@@ -52,7 +56,10 @@ fn ft8_crc_rejects_random() {
             pass += 1;
         }
     }
-    assert!(pass < n / 2000, "{pass} of {n} random blocks passed the CRC");
+    assert!(
+        pass < n / 2000,
+        "{pass} of {n} random blocks passed the CRC"
+    );
 }
 
 #[test]
@@ -94,11 +101,29 @@ fn ft8_sequencer_and_picker_on_heard_text() {
             let _ = black_box(q.partner());
         }
         let heard = [
-            ft8::pick::Heard { text: s, snr_db: -5, freq_hz: 1500, odd: false },
-            ft8::pick::Heard { text: "CQ K1ABC FN31", snr_db: -20, freq_hz: 900, odd: true },
+            ft8::pick::Heard {
+                text: s,
+                snr_db: -5,
+                freq_hz: 1500,
+                odd: false,
+            },
+            ft8::pick::Heard {
+                text: "CQ K1ABC FN31",
+                snr_db: -20,
+                freq_hz: 900,
+                odd: true,
+            },
         ];
-        let prefs = ft8::pick::Prefs { me: "W1BAW", min_snr_db: -24, dx_ok: true, directed_ok: true, cq_ok: true };
-        let _ = black_box(ft8::pick::choose(&heard, &prefs, |_, _| ft8::pick::Worked::default()));
+        let prefs = ft8::pick::Prefs {
+            me: "W1BAW",
+            min_snr_db: -24,
+            dx_ok: true,
+            directed_ok: true,
+            cq_ok: true,
+        };
+        let _ = black_box(ft8::pick::choose(&heard, &prefs, |_, _| {
+            ft8::pick::Worked::default()
+        }));
         let _ = black_box(ft8::pick::clear_freq(&heard, 200, 3000, 50));
     });
 }
@@ -131,8 +156,14 @@ fn wspr_unpack_and_fano() {
         let call = u32::from_le_bytes([w[0], w[1], w[2], w[3]]);
         let gp = u32::from_le_bytes([w[4], w[5], w[6], w[7]]);
         for p in [
-            wspr::Packed { call, grid_power: gp },
-            wspr::Packed { call: call % 262_177_560, grid_power: gp % (1 << 22) },
+            wspr::Packed {
+                call,
+                grid_power: gp,
+            },
+            wspr::Packed {
+                call: call % 262_177_560,
+                grid_power: gp % (1 << 22),
+            },
         ] {
             if let Some(m) = wspr::unpack(p) {
                 let _ = black_box(format!("{m:?}"));
@@ -166,7 +197,11 @@ fn jt65_unpack_and_rs() {
         let ng = u32::from_le_bytes([w[8], w[9], w[10], w[11]]);
         for p in [
             jt65::message::Packed { nc1, nc2, ng },
-            jt65::message::Packed { nc1: nc1 >> 4, nc2: nc2 >> 4, ng: ng & 0xFFFF },
+            jt65::message::Packed {
+                nc1: nc1 >> 4,
+                nc2: nc2 >> 4,
+                ng: ng & 0xFFFF,
+            },
         ] {
             if let Ok(t) = jt65::message::unpack(p) {
                 let _ = black_box(format!("{t:?}"));
@@ -183,7 +218,12 @@ fn jt65_unpack_and_rs() {
         let _ = black_box(jt65::rs::decode(&r, &synd, &eras));
         // positions as the receiver would give them: in range, distinct
         let mut seen = [false; 63];
-        let eras2: Vec<u8> = eras.iter().map(|e| e % 63).filter(|&e| !std::mem::replace(&mut seen[e as usize], true)).take(51).collect();
+        let eras2: Vec<u8> = eras
+            .iter()
+            .map(|e| e % 63)
+            .filter(|&e| !std::mem::replace(&mut seen[e as usize], true))
+            .take(51)
+            .collect();
         let _ = black_box(jt65::rs::decode(&r, &synd, &eras2));
     });
 }

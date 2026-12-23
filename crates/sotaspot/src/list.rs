@@ -72,10 +72,17 @@ pub fn parse_mhz(s: &[u8]) -> Option<u64> {
         Some(p) => (s.get(..p)?, s.get(p + 1..)?),
         None => (s, &[][..]),
     };
-    if int.is_empty() || int.len() > 6 || !int.iter().all(u8::is_ascii_digit) || !frac.iter().all(u8::is_ascii_digit) {
+    if int.is_empty()
+        || int.len() > 6
+        || !int.iter().all(u8::is_ascii_digit)
+        || !frac.iter().all(u8::is_ascii_digit)
+    {
         return None;
     }
-    let mut hz = int.iter().fold(0u64, |a, d| a * 10 + u64::from(d - b'0')).checked_mul(1_000_000)?;
+    let mut hz = int
+        .iter()
+        .fold(0u64, |a, d| a * 10 + u64::from(d - b'0'))
+        .checked_mul(1_000_000)?;
     let mut scale = 100_000u64;
     for d in frac.iter().take(6) {
         hz += u64::from(d - b'0') * scale;
@@ -171,7 +178,11 @@ fn read_spot(r: &mut Reader<'_>, s: &mut ListedSpot) -> Result<(), JsonError> {
             b"frequency" => {
                 let mut t: Text<24> = Text::new();
                 text_into(r, &mut t)?;
-                s.freq_hz = if t.cut() { 0 } else { parse_mhz(t.as_bytes()).unwrap_or(0) };
+                s.freq_hz = if t.cut() {
+                    0
+                } else {
+                    parse_mhz(t.as_bytes()).unwrap_or(0)
+                };
             }
             b"mode" => text_into(r, &mut s.mode)?,
             b"comments" => text_into(r, &mut s.comments)?,

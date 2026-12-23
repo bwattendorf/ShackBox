@@ -52,7 +52,12 @@ pub struct Parser {
 
 impl Parser {
     pub const fn new() -> Self {
-        Parser { lines: 0, errors: 0, repeater_cols: None, tg_cols: None }
+        Parser {
+            lines: 0,
+            errors: 0,
+            repeater_cols: None,
+            tg_cols: None,
+        }
     }
 
     fn track<T>(&mut self, r: Result<Option<T>, LineError>) -> Result<Option<T>, LineError> {
@@ -103,7 +108,11 @@ impl Parser {
 
     /// A D-STAR reflector host line: `name host` (whitespace). `kind` must
     /// be one of [`Kind::DstarXrf`], [`Kind::DstarRef`], [`Kind::DstarDcs`].
-    pub fn dstar_reflector_line(&mut self, raw: &[u8], kind: Kind) -> Result<Option<Entry>, LineError> {
+    pub fn dstar_reflector_line(
+        &mut self,
+        raw: &[u8],
+        kind: Kind,
+    ) -> Result<Option<Entry>, LineError> {
         let r = dstar_reflector_inner(raw, kind);
         self.track(r)
     }
@@ -117,7 +126,9 @@ impl Parser {
             return Ok(None);
         }
         let kind = {
-            let up = |p: &[u8]| line.len() >= 3 && line.get(..3).is_some_and(|s| s.eq_ignore_ascii_case(p));
+            let up = |p: &[u8]| {
+                line.len() >= 3 && line.get(..3).is_some_and(|s| s.eq_ignore_ascii_case(p))
+            };
             if up(b"XRF") {
                 Kind::DstarXrf
             } else if up(b"REF") {
@@ -192,7 +203,11 @@ impl Parser {
             self.repeater_cols = Some(c);
             return Ok(None);
         };
-        let get = |col: Option<u8>| col.and_then(|i| fields.get(usize::from(i))).map(|s| trim(s)).unwrap_or(&[]);
+        let get = |col: Option<u8>| {
+            col.and_then(|i| fields.get(usize::from(i)))
+                .map(|s| trim(s))
+                .unwrap_or(&[])
+        };
         let mut e = Entry::new(Kind::DstarRepeater);
         let call = get(c.call);
         if call.is_empty() {
@@ -208,11 +223,15 @@ impl Parser {
         }
         let freq = get(c.freq);
         if !freq.is_empty() {
-            e.number = fixed3(freq).and_then(|v| u32::try_from(v).ok()).ok_or(LineError::BadValue)?;
+            e.number = fixed3(freq)
+                .and_then(|v| u32::try_from(v).ok())
+                .ok_or(LineError::BadValue)?;
         }
         let lat = fixed7(get(c.lat)).filter(|v| v.abs() <= 900_000_000);
         let lon = fixed7(get(c.lon)).filter(|v| v.abs() <= 1_800_000_000);
-        let (Some(lat), Some(lon)) = (lat, lon) else { return Err(LineError::BadValue) };
+        let (Some(lat), Some(lon)) = (lat, lon) else {
+            return Err(LineError::BadValue);
+        };
         e.lat_e7 = lat;
         e.lon_e7 = lon;
         Ok(Some(e))
@@ -246,7 +265,11 @@ impl Parser {
             self.tg_cols = Some(c);
             return Ok(None);
         };
-        let get = |col: Option<u8>| col.and_then(|i| fields.get(usize::from(i))).map(|s| trim(s)).unwrap_or(&[]);
+        let get = |col: Option<u8>| {
+            col.and_then(|i| fields.get(usize::from(i)))
+                .map(|s| trim(s))
+                .unwrap_or(&[])
+        };
         let mut e = Entry::new(Kind::TalkGroup);
         e.number = u32_dec(get(c.number)).ok_or(LineError::BadValue)?;
         let name = get(c.name);
@@ -418,8 +441,14 @@ fn strip_comment(raw: &[u8]) -> &[u8] {
 }
 
 fn trim(s: &[u8]) -> &[u8] {
-    let a = s.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(s.len());
-    let b = s.iter().rposition(|c| !c.is_ascii_whitespace()).map_or(a, |i| i + 1);
+    let a = s
+        .iter()
+        .position(|c| !c.is_ascii_whitespace())
+        .unwrap_or(s.len());
+    let b = s
+        .iter()
+        .rposition(|c| !c.is_ascii_whitespace())
+        .map_or(a, |i| i + 1);
     s.get(a..b).unwrap_or(&[])
 }
 
@@ -568,8 +597,12 @@ pub fn grid_to_pos(grid: &[u8]) -> Option<(i32, i32)> {
     if g.len() != 4 && g.len() != 6 {
         return None;
     }
-    let a = (g.first()?.to_ascii_uppercase()).checked_sub(b'A').filter(|v| *v < 18)?;
-    let b = (g.get(1)?.to_ascii_uppercase()).checked_sub(b'A').filter(|v| *v < 18)?;
+    let a = (g.first()?.to_ascii_uppercase())
+        .checked_sub(b'A')
+        .filter(|v| *v < 18)?;
+    let b = (g.get(1)?.to_ascii_uppercase())
+        .checked_sub(b'A')
+        .filter(|v| *v < 18)?;
     let c = g.get(2)?.checked_sub(b'0').filter(|v| *v <= 9)?;
     let d = g.get(3)?.checked_sub(b'0').filter(|v| *v <= 9)?;
     // Longitude: 20 deg per field, 2 deg per square; latitude half that.
@@ -577,8 +610,12 @@ pub fn grid_to_pos(grid: &[u8]) -> Option<(i32, i32)> {
     let mut lat_deg = f64::from(b) * 10.0 + f64::from(d) * 1.0 - 90.0;
     let (mut lon_sq, mut lat_sq) = (2.0, 1.0);
     if g.len() == 6 {
-        let e = (g.get(4)?.to_ascii_uppercase()).checked_sub(b'A').filter(|v| *v < 24)?;
-        let f = (g.get(5)?.to_ascii_uppercase()).checked_sub(b'A').filter(|v| *v < 24)?;
+        let e = (g.get(4)?.to_ascii_uppercase())
+            .checked_sub(b'A')
+            .filter(|v| *v < 24)?;
+        let f = (g.get(5)?.to_ascii_uppercase())
+            .checked_sub(b'A')
+            .filter(|v| *v < 24)?;
         lon_deg += f64::from(e) * (2.0 / 24.0);
         lat_deg += f64::from(f) * (1.0 / 24.0);
         lon_sq = 2.0 / 24.0;

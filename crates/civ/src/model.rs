@@ -48,7 +48,10 @@ impl Default for RadioModel {
 impl RadioModel {
     pub fn new() -> Self {
         RadioModel {
-            vfo: [(14_074_000, Mode::Usb, true, 1), (7_074_000, Mode::Usb, false, 2)],
+            vfo: [
+                (14_074_000, Mode::Usb, true, 1),
+                (7_074_000, Mode::Usb, false, 2),
+            ],
             active: 0,
             split: false,
             transmitting: false,
@@ -73,7 +76,9 @@ impl RadioModel {
     }
 
     fn slot_mut(&mut self, group: u16, channel: u16) -> Option<&mut Option<MemRec>> {
-        self.mem.get_mut(usize::from(group))?.get_mut(usize::from(channel))
+        self.mem
+            .get_mut(usize::from(group))?
+            .get_mut(usize::from(channel))
     }
 
     /// Index into `vfo` of the selected or unselected VFO.
@@ -115,7 +120,9 @@ impl Radio for RadioModel {
             return false;
         }
         let i = self.idx(vfo);
-        let Some(v) = self.vfo.get_mut(i) else { return false };
+        let Some(v) = self.vfo.get_mut(i) else {
+            return false;
+        };
         // Data mode only for SSB, AM and FM.
         let d = data.unwrap_or(v.2) && matches!(mode, Mode::Lsb | Mode::Usb | Mode::Am | Mode::Fm);
         if data == Some(true) && !d {

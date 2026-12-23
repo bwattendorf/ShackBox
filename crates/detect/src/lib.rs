@@ -147,7 +147,8 @@ impl Detector {
             self.tw[k] = (libm::cosf(a), libm::sinf(a));
         }
         for i in 0..NFFT {
-            self.win[i] = 0.5 - 0.5 * libm::cosf(2.0 * core::f32::consts::PI * i as f32 / NFFT as f32);
+            self.win[i] =
+                0.5 - 0.5 * libm::cosf(2.0 * core::f32::consts::PI * i as f32 / NFFT as f32);
         }
         self.ready = true;
     }
@@ -158,13 +159,28 @@ impl Detector {
         self.spectrum();
         let floor = self.noise_floor();
         self.noise_floor_cached = floor;
-        let mut peaks = [Peak { bin: 0, power: 0.0, width_hz: 0.0, centre_hz: 0.0 }; MAX_PEAKS];
+        let mut peaks = [Peak {
+            bin: 0,
+            power: 0.0,
+            width_hz: 0.0,
+            centre_hz: 0.0,
+        }; MAX_PEAKS];
         let np = self.find_peaks(floor, &mut peaks);
         if np == 0 {
-            return Detection { mode: Mode::Noise, confidence: 80, freq_hz: 0, shift_hz: 0 };
+            return Detection {
+                mode: Mode::Noise,
+                confidence: 80,
+                freq_hz: 0,
+                shift_hz: 0,
+            };
         }
         if self.sstv_shape(floor) {
-            return Detection { mode: Mode::Sstv, confidence: 55, freq_hz: 1500, shift_hz: 0 };
+            return Detection {
+                mode: Mode::Sstv,
+                confidence: 55,
+                freq_hz: 1500,
+                shift_hz: 0,
+            };
         }
         // Pairs: FSK needs two peaks of similar strength.
         for i in 0..np {
@@ -180,7 +196,12 @@ impl Detector {
         for q in &peaks[1..np] {
             let far = (q.centre_hz - peaks[0].centre_hz).abs() > OTHER_TONE_HZ;
             if far && q.power * OTHER_TONE_RATIO >= peaks[0].power {
-                return Detection { mode: Mode::Unknown, confidence: 40, freq_hz: peaks[0].centre_hz as u16, shift_hz: 0 };
+                return Detection {
+                    mode: Mode::Unknown,
+                    confidence: 40,
+                    freq_hz: peaks[0].centre_hz as u16,
+                    shift_hz: 0,
+                };
             }
         }
         // PSK31 idling (a reversal every symbol) is two lines 31.25 Hz apart.
@@ -280,7 +301,12 @@ impl Detector {
             while r < HI && self.psd[r + 1] > 0.1 * p && r - k < 150 {
                 r += 1;
             }
-            let pk = Peak { bin: k, power: p, width_hz: (r - l + 1) as f32 * BIN_HZ, centre_hz: (l + r) as f32 * 0.5 * BIN_HZ };
+            let pk = Peak {
+                bin: k,
+                power: p,
+                width_hz: (r - l + 1) as f32 * BIN_HZ,
+                centre_hz: (l + r) as f32 * 0.5 * BIN_HZ,
+            };
             // Insert by power, keeping the strongest MAX_PEAKS.
             let mut at = n.min(MAX_PEAKS);
             for (i, q) in out.iter().enumerate().take(n.min(MAX_PEAKS)) {
@@ -306,11 +332,16 @@ impl Detector {
         let fs = RATE as f32;
         let w = 2.0 * core::f32::consts::PI * f_hz / fs;
         let (wc, ws) = (libm::cosf(w), libm::sinf(w));
-        let a = 1.0 - libm::expf(-2.0 * core::f32::consts::PI * (bw_hz * 0.5).clamp(20.0, 300.0) / fs);
+        let a =
+            1.0 - libm::expf(-2.0 * core::f32::consts::PI * (bw_hz * 0.5).clamp(20.0, 300.0) / fs);
         let (mut c, mut s) = (1.0f32, 0.0f32);
         let (mut i1, mut q1, mut i2, mut q2) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
         let dec = RATE as usize / ENV_RATE;
-        let out = if second { &mut self.env_b } else { &mut self.env_a };
+        let out = if second {
+            &mut self.env_b
+        } else {
+            &mut self.env_a
+        };
         for (n, &x) in self.audio.iter().enumerate() {
             let v = x as f32;
             i1 += (v * c - i1) * a;
@@ -348,7 +379,8 @@ impl Detector {
             let mut win = 0.0f32;
             for (n, &x) in self.audio.iter().enumerate() {
                 if n % 64 == 0 {
-                    win = 0.5 - 0.5 * libm::cosf(2.0 * core::f32::consts::PI * n as f32 / WINDOW as f32);
+                    win = 0.5
+                        - 0.5 * libm::cosf(2.0 * core::f32::consts::PI * n as f32 / WINDOW as f32);
                 }
                 let v = x as f32 * win;
                 re += v * c;
@@ -386,7 +418,8 @@ impl Detector {
             .step_by(7)
             .find(|&k| {
                 let far = k.abs_diff(peak_bin) > 140;
-                far && (LO + 20..HI - 20).contains(&k) && (k.saturating_sub(15)..=k + 15).all(|j| self.psd[j] < 2.0 * floor)
+                far && (LO + 20..HI - 20).contains(&k)
+                    && (k.saturating_sub(15)..=k + 15).all(|j| self.psd[j] < 2.0 * floor)
             })
             .map(|k| k as f32 * BIN_HZ)
     }
@@ -404,7 +437,12 @@ impl Detector {
             // Bell 202: 1200 and 2200 Hz.
             let near = (f_lo - 1200.0).abs() < 120.0;
             let conf = if near { 85 } else { 55 };
-            return Some(Detection { mode: Mode::Afsk1200, confidence: conf, freq_hz: f_lo as u16, shift_hz: d as u16 });
+            return Some(Detection {
+                mode: Mode::Afsk1200,
+                confidence: conf,
+                freq_hz: f_lo as u16,
+                shift_hz: d as u16,
+            });
         }
         let mut best: Option<f32> = None;
         for &sh in &[170.0f32, 200.0, 425.0, 850.0] {
@@ -420,7 +458,12 @@ impl Detector {
         let c = correlation(&self.env_a, &self.env_b);
         if c < RTTY_CORR {
             let conf = ((-c) * 100.0).clamp(30.0, 95.0) as u8;
-            return Some(Detection { mode: Mode::Rtty, confidence: conf, freq_hz: f_lo as u16, shift_hz: d as u16 });
+            return Some(Detection {
+                mode: Mode::Rtty,
+                confidence: conf,
+                freq_hz: f_lo as u16,
+                shift_hz: d as u16,
+            });
         }
         None
     }
@@ -432,11 +475,20 @@ impl Detector {
         let f = p.centre_hz;
         // A narrow line (CW, carrier, WSPR) is followed in a narrower band, so
         // that neighbouring stations are not in its envelope.
-        let bw = if p.width_hz < NARROW_HZ { 100.0 } else { (p.width_hz + 60.0).clamp(200.0, 400.0) };
+        let bw = if p.width_hz < NARROW_HZ {
+            100.0
+        } else {
+            (p.width_hz + 60.0).clamp(200.0, 400.0)
+        };
         self.envelope(f, bw, false);
         let st = run_stats(&self.env_a);
         let freq = f as u16;
-        let mk = |mode, confidence| Detection { mode, confidence, freq_hz: freq, shift_hz: 0 };
+        let mk = |mode, confidence| Detection {
+            mode,
+            confidence,
+            freq_hz: freq,
+            shift_hz: 0,
+        };
         // Steady or keyed can only be told when the signal stands well above
         // what the same filter gives on a quiet part of the spectrum.
         if let Some(fr) = self.quiet_frequency(p.bin) {
@@ -608,7 +660,11 @@ fn run_stats(e: &[f32; ENV_N]) -> Stats {
     }
     let rate = changes as f32 / (ENV_N as f32 / ENV_RATE as f32);
     // Shortest typical mark: the 20th percentile of the marks.
-    let short = if nm > 0 { kth(&mut marks[..nm], nm / 5) as f32 } else { 0.0 };
+    let short = if nm > 0 {
+        kth(&mut marks[..nm], nm / 5) as f32
+    } else {
+        0.0
+    };
     // Morse: marks near one or three of the shortest (a dot and a dah).
     let mut near = 0;
     for &m in &marks[..nm] {
@@ -618,8 +674,18 @@ fn run_stats(e: &[f32; ENV_N]) -> Stats {
             near += 1;
         }
     }
-    let morse = if nm >= 6 { near as f32 / nm as f32 } else { 0.0 };
-    Stats { p95, depth, rate, morse, short }
+    let morse = if nm >= 6 {
+        near as f32 / nm as f32
+    } else {
+        0.0
+    };
+    Stats {
+        p95,
+        depth,
+        rate,
+        morse,
+        short,
+    }
 }
 
 /// The `k`-th smallest (0-based) by repeated selection; small arrays only.

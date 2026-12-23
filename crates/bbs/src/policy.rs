@@ -16,11 +16,26 @@ pub struct Range {
 /// text of Part 97 as published on eCFR (read 2026-12-15, see
 /// docs/PART97.md); the operator still has to check their own licence.
 pub const DEFAULT_ALLOWED: [Range; 5] = [
-    Range { low_hz: 50_100_000, high_hz: 54_000_000 },
-    Range { low_hz: 144_100_000, high_hz: 148_000_000 },
-    Range { low_hz: 222_000_000, high_hz: 225_000_000 },
-    Range { low_hz: 430_000_000, high_hz: 450_000_000 },
-    Range { low_hz: 902_000_000, high_hz: 928_000_000 },
+    Range {
+        low_hz: 50_100_000,
+        high_hz: 54_000_000,
+    },
+    Range {
+        low_hz: 144_100_000,
+        high_hz: 148_000_000,
+    },
+    Range {
+        low_hz: 222_000_000,
+        high_hz: 225_000_000,
+    },
+    Range {
+        low_hz: 430_000_000,
+        high_hz: 450_000_000,
+    },
+    Range {
+        low_hz: 902_000_000,
+        high_hz: 928_000_000,
+    },
 ];
 
 /// The HF segments 97.221(b) names for automatically controlled data, to be
@@ -28,15 +43,42 @@ pub const DEFAULT_ALLOWED: [Range; 5] = [
 /// control operator's licence class allows data there is for the operator to
 /// check (97.301, 97.305).
 pub const HF_AUTOMATIC: [Range; 9] = [
-    Range { low_hz: 3_585_000, high_hz: 3_600_000 },
-    Range { low_hz: 7_100_000, high_hz: 7_105_000 },
-    Range { low_hz: 10_140_000, high_hz: 10_150_000 },
-    Range { low_hz: 14_095_000, high_hz: 14_099_500 },
-    Range { low_hz: 14_100_500, high_hz: 14_112_000 },
-    Range { low_hz: 18_105_000, high_hz: 18_110_000 },
-    Range { low_hz: 21_090_000, high_hz: 21_100_000 },
-    Range { low_hz: 24_925_000, high_hz: 24_930_000 },
-    Range { low_hz: 28_120_000, high_hz: 28_189_000 },
+    Range {
+        low_hz: 3_585_000,
+        high_hz: 3_600_000,
+    },
+    Range {
+        low_hz: 7_100_000,
+        high_hz: 7_105_000,
+    },
+    Range {
+        low_hz: 10_140_000,
+        high_hz: 10_150_000,
+    },
+    Range {
+        low_hz: 14_095_000,
+        high_hz: 14_099_500,
+    },
+    Range {
+        low_hz: 14_100_500,
+        high_hz: 14_112_000,
+    },
+    Range {
+        low_hz: 18_105_000,
+        high_hz: 18_110_000,
+    },
+    Range {
+        low_hz: 21_090_000,
+        high_hz: 21_100_000,
+    },
+    Range {
+        low_hz: 24_925_000,
+        high_hz: 24_930_000,
+    },
+    Range {
+        low_hz: 28_120_000,
+        high_hz: 28_189_000,
+    },
 ];
 
 /// Most ranges the operator can set.
@@ -51,7 +93,10 @@ pub struct BandLock {
 
 impl BandLock {
     pub const fn new() -> Self {
-        let mut ranges = [Range { low_hz: 0, high_hz: 0 }; MAX_RANGES];
+        let mut ranges = [Range {
+            low_hz: 0,
+            high_hz: 0,
+        }; MAX_RANGES];
         let mut i = 0;
         while i < DEFAULT_ALLOWED.len() {
             ranges[i] = DEFAULT_ALLOWED[i];

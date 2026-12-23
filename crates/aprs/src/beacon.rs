@@ -424,7 +424,8 @@ impl WsprTxSettings {
 
     /// Check both fields against their documented ranges.
     pub fn validate(&self) -> Result<(), Error> {
-        if self.interval_min > 120 || (self.interval_min != 0 && !self.interval_min.is_multiple_of(2))
+        if self.interval_min > 120
+            || (self.interval_min != 0 && !self.interval_min.is_multiple_of(2))
         {
             return Err(Error::Interval);
         }
@@ -490,14 +491,8 @@ mod tests {
         assert!(FixedPos::from_latlon_e6(90_000_000, 180_000_000).is_ok());
         assert!(FixedPos::from_latlon_e6(-90_000_000, -180_000_000).is_ok());
         // Just past the edges is refused, never clamped.
-        assert_eq!(
-            FixedPos::from_latlon_e6(90_000_001, 0),
-            Err(Error::Lat)
-        );
-        assert_eq!(
-            FixedPos::from_latlon_e6(0, -180_000_001),
-            Err(Error::Lon)
-        );
+        assert_eq!(FixedPos::from_latlon_e6(90_000_001, 0), Err(Error::Lat));
+        assert_eq!(FixedPos::from_latlon_e6(0, -180_000_001), Err(Error::Lon));
     }
 
     #[test]
@@ -510,7 +505,9 @@ mod tests {
         let q = FixedPos::from_grid("fn42li").unwrap();
         assert!((q.lat_e6() - 42_360_000).abs() < 1_000_000);
         assert!((q.lon_e6() + 71_060_000).abs() < 2_000_000);
-        for bad in ["", "FN4", "FN42h", "SN42", "FNA2", "FN42hy", "FN42hn1", "zz99"] {
+        for bad in [
+            "", "FN4", "FN42h", "SN42", "FNA2", "FN42hy", "FN42hn1", "zz99",
+        ] {
             assert_eq!(FixedPos::from_grid(bad), Err(Error::Grid), "{bad}");
         }
     }
@@ -603,7 +600,10 @@ mod tests {
     #[test]
     fn smartbeacon_old_bytes_default_safely() {
         // Empty buffer -> CAR default, no panic.
-        assert_eq!(SmartBeaconSettings::from_bytes(&[]), SmartBeaconSettings::CAR);
+        assert_eq!(
+            SmartBeaconSettings::from_bytes(&[]),
+            SmartBeaconSettings::CAR
+        );
         // A 9-byte buffer (an older layout without turn_slope) loads the
         // first fields and defaults turn_time/turn_slope safely.
         let s = SmartBeaconSettings::new(8, 100, 1200, 30, 30, 255, 15).unwrap();
@@ -619,7 +619,10 @@ mod tests {
         assert_eq!(old.turn_slope, SmartBeaconSettings::CAR.turn_slope);
         // A corrupt stored block loads the whole default.
         let bad = [0u8; SmartBeaconSettings::BYTES + 2];
-        assert_eq!(SmartBeaconSettings::from_bytes(&bad), SmartBeaconSettings::CAR);
+        assert_eq!(
+            SmartBeaconSettings::from_bytes(&bad),
+            SmartBeaconSettings::CAR
+        );
     }
 
     #[test]

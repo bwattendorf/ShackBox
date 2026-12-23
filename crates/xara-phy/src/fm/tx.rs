@@ -1,15 +1,15 @@
-use crate::fx::F64Ext;
-use crate::prelude::*;
 use super::code::{BINS, Codec, Phasors, phasors, record_key, tables};
 use super::constellation::constellation;
 use super::ctrl::data_lead_in;
 use super::level::{Level, Record, qam_pilot};
 use crate::dat::marker_map;
 use crate::fm::level::FmBandwidth;
+use crate::fx::F64Ext;
 use crate::ofdm::{self, Layout};
-use num_complex::Complex64;
+use crate::prelude::*;
 use crate::stream::Pieces;
 use alloc::sync::Arc;
+use num_complex::Complex64;
 
 pub use crate::ofdm::{NCP, NFFT, NWIN};
 pub const PRE_SIGNAL_SYMBOLS: usize = 42;
@@ -34,7 +34,9 @@ pub fn frame_rows(l: &Level, other: &[u16], p: &Phasors, tx: &[u8]) -> Vec<Row> 
         map: &map,
     };
     let mut rows = vec![[Complex64::default(); BINS]; l.nsym()];
-    layout.cells(l.bins(), qam_pilot, tx, |_, b, r, cell| rows[r][b] = cell * p.at(b, r).conj());
+    layout.cells(l.bins(), qam_pilot, tx, |_, b, r, cell| {
+        rows[r][b] = cell * p.at(b, r).conj()
+    });
     rows
 }
 
@@ -61,7 +63,9 @@ pub fn synth(rows: &[Row], scale: f64) -> Vec<f64> {
 
 pub fn tune_block(drive_db: f64) -> Vec<f64> {
     let a = core::f64::consts::SQRT_2 * crate::dsp::db_amp(drive_db - TUNE_BACKOFF_DB);
-    (0..NFFT).map(|n| a * (2.0 * core::f64::consts::PI * (TUNE_BIN * n) as f64 / NFFT as f64).fcos()).collect()
+    (0..NFFT)
+        .map(|n| a * (2.0 * core::f64::consts::PI * (TUNE_BIN * n) as f64 / NFFT as f64).fcos())
+        .collect()
 }
 
 pub const CONNECT_LEAD_IN: usize = data_lead_in(23);
@@ -75,7 +79,10 @@ pub struct TxOptions {
 
 impl Default for TxOptions {
     fn default() -> Self {
-        Self { drive_db: 0.0, pre_signal: false }
+        Self {
+            drive_db: 0.0,
+            pre_signal: false,
+        }
     }
 }
 
@@ -86,7 +93,10 @@ pub struct Modulator {
 
 impl Modulator {
     pub fn new(bw: FmBandwidth) -> Self {
-        Self { bw, codec: Codec::new(bw) }
+        Self {
+            bw,
+            codec: Codec::new(bw),
+        }
     }
 
     pub fn level(&self, record: Record) -> Level {
@@ -101,7 +111,10 @@ impl Modulator {
         let l = self.level(record);
         let p = phasors(record_key(record, key));
         let other = &tables(self.bw)[record.index()].other;
-        frames.iter().flat_map(|f| frame_rows(&l, other, &p, &self.encode(record, f))).collect()
+        frames
+            .iter()
+            .flat_map(|f| frame_rows(&l, other, &p, &self.encode(record, f)))
+            .collect()
     }
 
     pub fn transmission(
@@ -130,7 +143,11 @@ impl Modulator {
         rand: &mut dyn FnMut(u32) -> u32,
     ) -> crate::stream::Map<RowPieces, fn(f64) -> f64> {
         let l = self.level(record);
-        let mut head = if opt.pre_signal { pre_signal_rows() } else { Vec::new() };
+        let mut head = if opt.pre_signal {
+            pre_signal_rows()
+        } else {
+            Vec::new()
+        };
         head.extend(lead_rows(&l, lead, rand));
         let txs: Vec<Vec<u8>> = frames.iter().map(|f| self.encode(record, f)).collect();
         let g = l.gain(opt.drive_db) / f64::from(l.amp_norm);
@@ -191,7 +208,10 @@ impl Pieces for RowPieces {
         let (f, r) = ((i - self.head_len) / nsym, (i - self.head_len) % nsym);
         if r == 0 {
             self.head = Vec::new();
-            self.frame = self.txs.get(f).map_or_else(Vec::new, |tx| frame_rows(&self.l, self.other, &self.p, tx));
+            self.frame = self
+                .txs
+                .get(f)
+                .map_or_else(Vec::new, |tx| frame_rows(&self.l, self.other, &self.p, tx));
         }
         let zero = [Complex64::default(); BINS];
         self.synth.row(self.frame.get(r).unwrap_or(&zero), out);
@@ -200,5 +220,7 @@ impl Pieces for RowPieces {
 }
 
 pub fn to_i16(x: &[f64]) -> Vec<i16> {
-    x.iter().map(|&v| (v * 32767.0).fround_ties_even() as i16).collect()
+    x.iter()
+        .map(|&v| (v * 32767.0).fround_ties_even() as i16)
+        .collect()
 }

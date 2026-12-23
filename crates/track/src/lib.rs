@@ -43,8 +43,14 @@ pub struct Policy {
 
 impl Policy {
     /// 25 m, 5 min heartbeat, 20 degree turns over 5 m, 1 m/s, 10 min.
-    pub const DEFAULT: Policy =
-        Policy { min_dist_m: 25, max_gap_s: 300, turn_deg: 20, turn_min_dist_m: 5, still_cms: 100, segment_gap_s: 600 };
+    pub const DEFAULT: Policy = Policy {
+        min_dist_m: 25,
+        max_gap_s: 300,
+        turn_deg: 20,
+        turn_min_dist_m: 5,
+        still_cms: 100,
+        segment_gap_s: 600,
+    };
 }
 
 impl Default for Policy {
@@ -94,7 +100,13 @@ pub struct Decimator {
 
 impl Decimator {
     pub const fn new(policy: Policy) -> Self {
-        Decimator { policy, last: None, new_segment: false, kept: 0, offered: 0 }
+        Decimator {
+            policy,
+            last: None,
+            new_segment: false,
+            kept: 0,
+            offered: 0,
+        }
     }
 
     /// Offer a fix; out-of-range or backwards-in-time fixes are dropped.
@@ -242,9 +254,15 @@ fn xml_text(w: &mut W, s: &[u8]) {
 /// Start of a GPX 1.1 file with one track named `name`. `None` if `out`
 /// is too small.
 pub fn gpx_begin(name: &[u8], out: &mut [u8]) -> Option<usize> {
-    let mut w = W { out, n: 0, full: false };
+    let mut w = W {
+        out,
+        n: 0,
+        full: false,
+    };
     w.s(b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    w.s(b"<gpx version=\"1.1\" creator=\"ShackBox\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n");
+    w.s(
+        b"<gpx version=\"1.1\" creator=\"ShackBox\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n",
+    );
     w.s(b"<trk><name>");
     xml_text(&mut w, name);
     w.s(b"</name>\n<trkseg>\n");
@@ -254,7 +272,11 @@ pub fn gpx_begin(name: &[u8], out: &mut [u8]) -> Option<usize> {
 /// One track point; with `new_segment`, the current segment is closed and
 /// another opened first.
 pub fn gpx_point(f: &Fix, new_segment: bool, out: &mut [u8]) -> Option<usize> {
-    let mut w = W { out, n: 0, full: false };
+    let mut w = W {
+        out,
+        n: 0,
+        full: false,
+    };
     if new_segment {
         w.s(b"</trkseg>\n<trkseg>\n");
     }
@@ -276,7 +298,11 @@ pub fn gpx_point(f: &Fix, new_segment: bool, out: &mut [u8]) -> Option<usize> {
 
 /// End of the file.
 pub fn gpx_end(out: &mut [u8]) -> Option<usize> {
-    let mut w = W { out, n: 0, full: false };
+    let mut w = W {
+        out,
+        n: 0,
+        full: false,
+    };
     w.s(b"</trkseg>\n</trk>\n</gpx>\n");
     w.done()
 }
@@ -287,7 +313,11 @@ pub const CSV_HEADER: &[u8] = b"time_utc,lat,lon,alt_m,speed_kmh,course_deg\n";
 /// One CSV line; empty fields for unknown altitude or course. A file cut
 /// off by a power loss loses at most its last line.
 pub fn csv_point(f: &Fix, out: &mut [u8]) -> Option<usize> {
-    let mut w = W { out, n: 0, full: false };
+    let mut w = W {
+        out,
+        n: 0,
+        full: false,
+    };
     w.time(f.t);
     w.s(b",");
     w.fixed(i64::from(f.lat_e7), 7);

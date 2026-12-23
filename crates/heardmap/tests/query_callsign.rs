@@ -15,7 +15,9 @@ fn calls_in(q: &str) -> Vec<String> {
         // A token of [A-Z0-9/]
         if bytes[i].is_ascii_uppercase() || bytes[i].is_ascii_digit() {
             let start = i;
-            while i < bytes.len() && (bytes[i].is_ascii_uppercase() || bytes[i].is_ascii_digit() || bytes[i] == b'/') {
+            while i < bytes.len()
+                && (bytes[i].is_ascii_uppercase() || bytes[i].is_ascii_digit() || bytes[i] == b'/')
+            {
                 i += 1;
             }
             let tok = &q[start..i];
@@ -41,7 +43,10 @@ fn wspr_query_has_only_our_call() {
     // The SQL is URL-encoded, so decode the %XX back for the scan.
     let decoded = urldecode(q);
     let calls = calls_in(&decoded);
-    assert!(calls.contains(&"W1BAW".to_string()), "no W1BAW in {decoded}");
+    assert!(
+        calls.contains(&"W1BAW".to_string()),
+        "no W1BAW in {decoded}"
+    );
     // Nothing that looks like a different call.
     for c in &calls {
         assert_eq!(c, "W1BAW", "unexpected call-like token {c:?} in {decoded}");
@@ -57,7 +62,10 @@ fn psk_query_has_only_our_call() {
     let q = core::str::from_utf8(&out[..n]).unwrap();
     let decoded = urldecode(q);
     let calls = calls_in(&decoded);
-    assert!(calls.contains(&"W1BAW".to_string()), "no W1BAW in {decoded}");
+    assert!(
+        calls.contains(&"W1BAW".to_string()),
+        "no W1BAW in {decoded}"
+    );
     for c in &calls {
         assert_eq!(c, "W1BAW", "unexpected call-like token {c:?} in {decoded}");
     }

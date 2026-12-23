@@ -17,10 +17,10 @@ pub mod fm;
 pub mod hf;
 pub mod scheduler;
 
-use crate::prelude::*;
-use alloc::collections::VecDeque;
 use crate::host::{HostEvent, HostSettings};
+use crate::prelude::*;
 use crate::time::Time;
+use alloc::collections::VecDeque;
 use scheduler::TxScheduler;
 
 /// XARA's default drive: transmit audio peaks this many dB below full scale.
@@ -42,7 +42,12 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Self { drive_db: DEFAULT_DRIVE_DB, tx_latency: 0, rx_lag: 0, ptt_tail: 0 }
+        Self {
+            drive_db: DEFAULT_DRIVE_DB,
+            tx_latency: 0,
+            rx_lag: 0,
+            ptt_tail: 0,
+        }
     }
 }
 

@@ -51,10 +51,12 @@ pub fn sym(code: u8) -> Sym {
 /// layout as Latin `c` (A..=Z), or `None`.
 pub fn cyrillic(c: u8) -> Option<char> {
     const KEYS: [char; 26] = [
-        'А', 'Б', 'Ц', 'Д', 'Е', 'Ф', 'Г', 'Х', 'И', 'Й', 'К', 'Л', 'М', 'Н', 'О', 'П', 'Я', 'Р', 'С', 'Т', 'У', 'Ж',
-        'В', 'Ь', 'Ъ', 'З',
+        'А', 'Б', 'Ц', 'Д', 'Е', 'Ф', 'Г', 'Х', 'И', 'Й', 'К', 'Л', 'М', 'Н', 'О', 'П', 'Я', 'Р',
+        'С', 'Т', 'У', 'Ж', 'В', 'Ь', 'Ъ', 'З',
     ];
-    c.checked_sub(b'A').and_then(|i| KEYS.get(i as usize)).copied()
+    c.checked_sub(b'A')
+        .and_then(|i| KEYS.get(i as usize))
+        .copied()
 }
 
 /// Text in a fixed buffer, UTF-8, cut short (never mid-character) when
@@ -135,7 +137,12 @@ impl<const N: usize> Default for Text<N> {
 /// One fragment's five codes to text, added to `out`. `cyrillic_flag` is
 /// the frame's flag; with `show_cyrillic` false the letters stay Latin
 /// whatever the flag (for a screen without Cyrillic glyphs).
-pub fn render<const N: usize>(codes: &[u8; 5], cyrillic_flag: bool, show_cyrillic: bool, out: &mut Text<N>) {
+pub fn render<const N: usize>(
+    codes: &[u8; 5],
+    cyrillic_flag: bool,
+    show_cyrillic: bool,
+    out: &mut Text<N>,
+) {
     let mut i = 0;
     while i < codes.len() {
         match sym(codes[i]) {

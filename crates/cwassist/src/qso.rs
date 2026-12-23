@@ -93,7 +93,11 @@ impl Default for Script {
 
 impl Script {
     pub const fn new() -> Self {
-        Script { t: [[0; kmem::MEM_LEN]; STEPS], len: [0; STEPS], n: 0 }
+        Script {
+            t: [[0; kmem::MEM_LEN]; STEPS],
+            len: [0; STEPS],
+            n: 0,
+        }
     }
 
     /// Add a step (checked: braces and field names).
@@ -103,7 +107,9 @@ impl Script {
         let (Some(dst), Some(l)) = (self.t.get_mut(self.n), self.len.get_mut(self.n)) else {
             return Err(Error::ScriptFull);
         };
-        dst.get_mut(..b.len()).ok_or(Error::ScriptFull)?.copy_from_slice(b);
+        dst.get_mut(..b.len())
+            .ok_or(Error::ScriptFull)?
+            .copy_from_slice(b);
         *l = u8::try_from(b.len()).map_err(|_| Error::ScriptFull)?;
         self.n += 1;
         Ok(())
@@ -119,11 +125,15 @@ impl Script {
 
     /// Template `i` ("" when there is none).
     pub fn step(&self, i: usize) -> &str {
-        let (Some(t), Some(&l)) = (self.t.get(i), self.len.get(i)) else { return "" };
+        let (Some(t), Some(&l)) = (self.t.get(i), self.len.get(i)) else {
+            return "";
+        };
         if i >= self.n {
             return "";
         }
-        t.get(..l as usize).and_then(|b| core::str::from_utf8(b).ok()).unwrap_or("")
+        t.get(..l as usize)
+            .and_then(|b| core::str::from_utf8(b).ok())
+            .unwrap_or("")
     }
 
     /// The default script for a kind of contact.
@@ -206,7 +216,10 @@ impl QsoHelper {
             name: Field::new(),
             serial: 0,
             cut: Cut::None,
-            call: Call { b: [0; crate::CALL_MAX], n: 0 },
+            call: Call {
+                b: [0; crate::CALL_MAX],
+                n: 0,
+            },
         }
     }
 
@@ -218,9 +231,19 @@ impl QsoHelper {
     /// (up to 3 of digits and N), name (letters and spaces), the contest
     /// serial number and how digits are cut. Refused as a whole if any
     /// is unusable.
-    pub fn set_station(&mut self, mycall: &[u8], rst: &[u8], name: &[u8], serial: u32, cut: Cut) -> Result<(), Error> {
-        let ok_call = !mycall.is_empty() && plain(mycall, 15, |c| c.is_ascii_alphanumeric() || c == b'/');
-        let ok_rst = plain(rst, 3, |c| c.is_ascii_digit() || c.eq_ignore_ascii_case(&b'n'));
+    pub fn set_station(
+        &mut self,
+        mycall: &[u8],
+        rst: &[u8],
+        name: &[u8],
+        serial: u32,
+        cut: Cut,
+    ) -> Result<(), Error> {
+        let ok_call =
+            !mycall.is_empty() && plain(mycall, 15, |c| c.is_ascii_alphanumeric() || c == b'/');
+        let ok_rst = plain(rst, 3, |c| {
+            c.is_ascii_digit() || c.eq_ignore_ascii_case(&b'n')
+        });
         let ok_name = plain(name, 15, |c| c.is_ascii_alphabetic() || c == b' ');
         if !(ok_call && ok_rst && ok_name) {
             return Err(Error::BadSetting);
@@ -314,7 +337,8 @@ impl QsoHelper {
             name: self.name.as_str(),
             ..Context::default()
         };
-        let len = kmem::expand(self.script.step(self.step), &ctx, self.cut, out).map_err(Error::Macro)?;
+        let len =
+            kmem::expand(self.script.step(self.step), &ctx, self.cut, out).map_err(Error::Macro)?;
         Ok(Prepared {
             len,
             step: self.step,
@@ -361,7 +385,10 @@ impl QsoHelper {
             if crate::pileup::is_report(w) {
                 h |= HEARD_REPORT;
             }
-            if [&b"73"[..], b"TU", b"SK"].iter().any(|e| w.eq_ignore_ascii_case(e)) {
+            if [&b"73"[..], b"TU", b"SK"]
+                .iter()
+                .any(|e| w.eq_ignore_ascii_case(e))
+            {
                 h |= HEARD_END;
             }
         }
@@ -410,7 +437,10 @@ mod tests {
         let s = q.confirm(p.ticket, &mut out).unwrap();
         assert_eq!(text(&out, &s), "CQ CQ DE W1BAW W1BAW K");
         // Step 2 needs their call: an error, not a half message.
-        assert_eq!(q.prepare(&mut out), Err(Error::Macro(kmem::Error::Empty(0))));
+        assert_eq!(
+            q.prepare(&mut out),
+            Err(Error::Macro(kmem::Error::Empty(0)))
+        );
         q.set_call(b"k1abc").unwrap();
         let p = q.prepare(&mut out).unwrap();
         assert_eq!(text(&out, &p), "K1ABC DE W1BAW TNX CALL UR 599 599 BK");
@@ -436,7 +466,11 @@ mod tests {
         }
         assert_eq!(q.step(), 0);
         // A press with any other ticket is refused and moves nothing.
-        for bad in [0, first.ticket.wrapping_sub(1), first.ticket.wrapping_add(1)] {
+        for bad in [
+            0,
+            first.ticket.wrapping_sub(1),
+            first.ticket.wrapping_add(1),
+        ] {
             assert_eq!(q.confirm(bad, &mut out), Err(Error::Stale));
             assert_eq!(q.step(), 0);
         }
@@ -456,7 +490,8 @@ mod tests {
         q.set_call(b"N0CALL").unwrap();
         assert_eq!(q.confirm(shown.ticket, &mut out), Err(Error::Stale));
         let shown = q.prepare(&mut out).unwrap();
-        q.set_station(b"W1BAW/P", b"579", b"", 7, Cut::None).unwrap();
+        q.set_station(b"W1BAW/P", b"579", b"", 7, Cut::None)
+            .unwrap();
         assert_eq!(q.confirm(shown.ticket, &mut out), Err(Error::Stale));
         let shown = q.prepare(&mut out).unwrap();
         assert_eq!(text(&out, &shown), "N0CALL DE W1BAW/P W1BAW/P K");
@@ -486,11 +521,24 @@ mod tests {
     fn fields_come_only_from_the_settings() {
         let mut q = QsoHelper::new();
         // Junk refused as a whole, earlier settings kept.
-        q.set_station(b"W1BAW", b"599", b"PAT", 1, Cut::None).unwrap();
-        assert_eq!(q.set_station(b"W1BAW {CALL}", b"599", b"", 1, Cut::None), Err(Error::BadSetting));
-        assert_eq!(q.set_station(b"", b"599", b"", 1, Cut::None), Err(Error::BadSetting));
-        assert_eq!(q.set_station(b"W1BAW", b"5999", b"", 1, Cut::None), Err(Error::BadSetting));
-        assert_eq!(q.set_station(b"W1BAW", b"599", b"{MYCALL}", 1, Cut::None), Err(Error::BadSetting));
+        q.set_station(b"W1BAW", b"599", b"PAT", 1, Cut::None)
+            .unwrap();
+        assert_eq!(
+            q.set_station(b"W1BAW {CALL}", b"599", b"", 1, Cut::None),
+            Err(Error::BadSetting)
+        );
+        assert_eq!(
+            q.set_station(b"", b"599", b"", 1, Cut::None),
+            Err(Error::BadSetting)
+        );
+        assert_eq!(
+            q.set_station(b"W1BAW", b"5999", b"", 1, Cut::None),
+            Err(Error::BadSetting)
+        );
+        assert_eq!(
+            q.set_station(b"W1BAW", b"599", b"{MYCALL}", 1, Cut::None),
+            Err(Error::BadSetting)
+        );
         // A decoded word that is not a call never becomes {CALL}.
         assert_eq!(q.set_call(b"{MYCALL}"), Err(Error::BadCall));
         assert_eq!(q.set_call(b"5NN"), Err(Error::BadCall));
@@ -504,19 +552,29 @@ mod tests {
         assert_eq!(text(&out, &p), "K1ABC PAT 599 W1BAW");
         q.confirm(p.ticket, &mut out).unwrap();
         // A field the helper is never given is empty: an error.
-        assert!(matches!(q.prepare(&mut out), Err(Error::Macro(kmem::Error::Empty(_)))));
+        assert!(matches!(
+            q.prepare(&mut out),
+            Err(Error::Macro(kmem::Error::Empty(_)))
+        ));
         // An empty name is an error too, never "K1ABC  599".
         q.set_station(b"W1BAW", b"599", b"", 1, Cut::None).unwrap();
         q.back();
-        assert!(matches!(q.prepare(&mut out), Err(Error::Macro(kmem::Error::Empty(_)))));
+        assert!(matches!(
+            q.prepare(&mut out),
+            Err(Error::Macro(kmem::Error::Empty(_)))
+        ));
         // Unknown fields are refused when the script is built.
-        assert!(matches!(Script::new().push("{PASSWORD}"), Err(Error::Macro(kmem::Error::UnknownField(0)))));
+        assert!(matches!(
+            Script::new().push("{PASSWORD}"),
+            Err(Error::Macro(kmem::Error::UnknownField(0)))
+        ));
     }
 
     #[test]
     fn contest_serial_and_cut_numbers() {
         let mut q = QsoHelper::new();
-        q.set_station(b"W1BAW", b"599", b"", 9, Cut::ZeroNine).unwrap();
+        q.set_station(b"W1BAW", b"599", b"", 9, Cut::ZeroNine)
+            .unwrap();
         q.start(Script::defaults(Kind::Contest));
         let mut out = [0u8; 96];
         let p = q.prepare(&mut out).unwrap();
@@ -532,7 +590,8 @@ mod tests {
         // The next contact: the caller logged it and bumps the serial.
         q.again();
         assert!(q.call().is_empty());
-        q.set_station(b"W1BAW", b"599", b"", 10, Cut::ZeroNine).unwrap();
+        q.set_station(b"W1BAW", b"599", b"", 10, Cut::ZeroNine)
+            .unwrap();
         let p = q.prepare(&mut out).unwrap();
         q.confirm(p.ticket, &mut out).unwrap();
         q.set_call(b"N0CALL").unwrap();
@@ -565,7 +624,10 @@ mod tests {
         assert_eq!(q.heard(b"CQ CQ DE K1ABC K"), 0);
         q.set_call(b"K1ABC").unwrap();
         assert_eq!(q.heard(b"CQ CQ DE K1ABC K"), HEARD_THEIR_CALL);
-        assert_eq!(q.heard(b"W1BAW DE K1ABC UR 5NN"), HEARD_MY_CALL | HEARD_THEIR_CALL | HEARD_REPORT);
+        assert_eq!(
+            q.heard(b"W1BAW DE K1ABC UR 5NN"),
+            HEARD_MY_CALL | HEARD_THEIR_CALL | HEARD_REPORT
+        );
         assert_eq!(q.heard(b"TU 73"), HEARD_END);
         assert_eq!(q.heard(b"W1BAW/P"), HEARD_MY_CALL);
     }

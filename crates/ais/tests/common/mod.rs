@@ -58,15 +58,28 @@ impl W {
     }
     pub fn bytes(&self) -> Vec<u8> {
         assert_eq!(self.0.len() % 8, 0, "{} bits", self.0.len());
-        self.0.chunks(8).map(|c| c.iter().fold(0u8, |a, &b| (a << 1) | b)).collect()
+        self.0
+            .chunks(8)
+            .map(|c| c.iter().fold(0u8, |a, &b| (a << 1) | b))
+            .collect()
     }
 }
 
 /// A type 1 position report.
 pub fn type1(mmsi: u32, lon: i32, lat: i32, sog: u16, cog: u16, hdg: u16, sec: u8) -> Vec<u8> {
     let mut w = W::default();
-    w.u(1, 6).u(0, 2).u(mmsi as u64, 30).u(0, 4).i(-128, 8).u(sog as u64, 10).u(1, 1);
-    w.i(lon as i64, 28).i(lat as i64, 27).u(cog as u64, 12).u(hdg as u64, 9).u(sec as u64, 6);
+    w.u(1, 6)
+        .u(0, 2)
+        .u(mmsi as u64, 30)
+        .u(0, 4)
+        .i(-128, 8)
+        .u(sog as u64, 10)
+        .u(1, 1);
+    w.i(lon as i64, 28)
+        .i(lat as i64, 27)
+        .u(cog as u64, 12)
+        .u(hdg as u64, 9)
+        .u(sec as u64, 6);
     w.u(0, 2).u(0, 3).u(0, 1).u(0x1234, 19);
     w.bytes()
 }
@@ -74,9 +87,26 @@ pub fn type1(mmsi: u32, lon: i32, lat: i32, sog: u16, cog: u16, hdg: u16, sec: u
 /// A type 18 class B position report.
 pub fn type18(mmsi: u32, lon: i32, lat: i32, sog: u16, cog: u16) -> Vec<u8> {
     let mut w = W::default();
-    w.u(18, 6).u(0, 2).u(mmsi as u64, 30).u(0, 8).u(sog as u64, 10).u(0, 1);
-    w.i(lon as i64, 28).i(lat as i64, 27).u(cog as u64, 12).u(511, 9).u(42, 6);
-    w.u(0, 2).u(1, 1).u(0, 1).u(1, 1).u(1, 1).u(1, 1).u(0, 1).u(0, 1).u(0b1100000000000000110, 20);
+    w.u(18, 6)
+        .u(0, 2)
+        .u(mmsi as u64, 30)
+        .u(0, 8)
+        .u(sog as u64, 10)
+        .u(0, 1);
+    w.i(lon as i64, 28)
+        .i(lat as i64, 27)
+        .u(cog as u64, 12)
+        .u(511, 9)
+        .u(42, 6);
+    w.u(0, 2)
+        .u(1, 1)
+        .u(0, 1)
+        .u(1, 1)
+        .u(1, 1)
+        .u(1, 1)
+        .u(0, 1)
+        .u(0, 1)
+        .u(0b1100000000000000110, 20);
     w.bytes()
 }
 
@@ -89,9 +119,16 @@ pub fn type24a(mmsi: u32, name: &str) -> Vec<u8> {
 
 pub fn type24b(mmsi: u32, ship_type: u8, call: &str, dims: (u16, u16, u8, u8)) -> Vec<u8> {
     let mut w = W::default();
-    w.u(24, 6).u(0, 2).u(mmsi as u64, 30).u(1, 2).u(ship_type as u64, 8);
+    w.u(24, 6)
+        .u(0, 2)
+        .u(mmsi as u64, 30)
+        .u(1, 2)
+        .u(ship_type as u64, 8);
     w.t("ABC", 3).u(5, 4).u(12345, 20).t(call, 7);
-    w.u(dims.0 as u64, 9).u(dims.1 as u64, 9).u(dims.2 as u64, 6).u(dims.3 as u64, 6);
+    w.u(dims.0 as u64, 9)
+        .u(dims.1 as u64, 9)
+        .u(dims.2 as u64, 6)
+        .u(dims.3 as u64, 6);
     w.u(0, 6);
     w.bytes()
 }
@@ -99,9 +136,22 @@ pub fn type24b(mmsi: u32, ship_type: u8, call: &str, dims: (u16, u16, u8, u8)) -
 /// Type 5 static and voyage data.
 pub fn type5(mmsi: u32, imo: u32, call: &str, name: &str, dest: &str) -> Vec<u8> {
     let mut w = W::default();
-    w.u(5, 6).u(0, 2).u(mmsi as u64, 30).u(0, 2).u(imo as u64, 30).t(call, 7).t(name, 20);
+    w.u(5, 6)
+        .u(0, 2)
+        .u(mmsi as u64, 30)
+        .u(0, 2)
+        .u(imo as u64, 30)
+        .t(call, 7)
+        .t(name, 20);
     w.u(37, 8).u(10, 9).u(5, 9).u(2, 6).u(3, 6).u(1, 4);
-    w.u(7, 4).u(4, 5).u(18, 5).u(30, 6).u(25, 8).t(dest, 20).u(0, 1).u(0, 1);
+    w.u(7, 4)
+        .u(4, 5)
+        .u(18, 5)
+        .u(30, 6)
+        .u(25, 8)
+        .t(dest, 20)
+        .u(0, 1)
+        .u(0, 1);
     w.bytes()
 }
 
@@ -159,7 +209,16 @@ pub struct Air {
 
 impl Air {
     pub fn new(rate: u32) -> Self {
-        Air { rate, ppm: 0.0, dc_hz: 0.0, dev: 2400.0, bt: 0.4, snr: None, seed: 1, gap: 0.02 }
+        Air {
+            rate,
+            ppm: 0.0,
+            dc_hz: 0.0,
+            dev: 2400.0,
+            bt: 0.4,
+            snr: None,
+            seed: 1,
+            gap: 0.02,
+        }
     }
 
     /// Discriminator samples (5 units a Hz) for these bursts in turn.
@@ -170,7 +229,9 @@ impl Air {
         // Gaussian pulse, +-2 bits.
         let sigma = (2f64.ln()).sqrt() / (2.0 * PI * self.bt) * fs / 9600.0;
         let half = (2.0 * fs / 9600.0) as isize;
-        let g: Vec<f64> = (-half..=half).map(|k| (-(k as f64).powi(2) / (2.0 * sigma * sigma)).exp()).collect();
+        let g: Vec<f64> = (-half..=half)
+            .map(|k| (-(k as f64).powi(2) / (2.0 * sigma * sigma)).exp())
+            .collect();
         let gs: f64 = g.iter().sum();
         let mut freq: Vec<f64> = vec![0.0; (self.gap * fs) as usize];
         let mut sig_power = 0.0;
@@ -194,7 +255,11 @@ impl Air {
                 let mut a = 0.0;
                 for (k, gk) in g.iter().enumerate() {
                     let j = i as isize + k as isize - half;
-                    let v = if j < 0 { 0.0 } else { nrz.get(j as usize).copied().unwrap_or(0.0) };
+                    let v = if j < 0 {
+                        0.0
+                    } else {
+                        nrz.get(j as usize).copied().unwrap_or(0.0)
+                    };
                     a += gk * v;
                 }
                 let f = self.dev * a / gs;
@@ -211,7 +276,11 @@ impl Air {
         };
         let mut rng = Rng::new(self.seed);
         freq.iter()
-            .map(|f| ((f + sigma_n * rng.gauss()) * 5.0).round().clamp(-32768.0, 32767.0) as i16)
+            .map(|f| {
+                ((f + sigma_n * rng.gauss()) * 5.0)
+                    .round()
+                    .clamp(-32768.0, 32767.0) as i16
+            })
             .collect()
     }
 }

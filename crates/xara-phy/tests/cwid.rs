@@ -16,6 +16,13 @@ fn blanks_are_silent_until_first_key_down() {
     let w = 2.0 * std::f64::consts::PI / UNIT as f64;
     assert!((x[63 * UNIT] - 1.6 * (64.0 * w).sin() - 0.8 * (32.0 * w).sin()).abs() < 1e-12);
     let gap = &x[(63 + 5) * UNIT..(63 + 6) * UNIT];
-    assert!(gap.iter().any(|&v| v != 0.0), "750 Hz carries on between elements");
-    assert!(synth("N1CALL", 0, true)[5 * UNIT..6 * UNIT].iter().all(|&v| v == 0.0));
+    assert!(
+        gap.iter().any(|&v| v != 0.0),
+        "750 Hz carries on between elements"
+    );
+    assert!(
+        synth("N1CALL", 0, true)[5 * UNIT..6 * UNIT]
+            .iter()
+            .all(|&v| v == 0.0)
+    );
 }

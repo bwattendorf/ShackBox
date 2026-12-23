@@ -27,7 +27,11 @@ fn reads_the_made_up_list() {
     let b = &out[1];
     assert_eq!(b.freq_hz, 145_500_000, "a number frequency reads too");
     assert!(b.comments.is_empty(), "null reads as empty");
-    assert_eq!(b.activator_name.as_str(), "J?rg ?", "non-ASCII becomes one ? each");
+    assert_eq!(
+        b.activator_name.as_str(),
+        "J?rg ?",
+        "non-ASCII becomes one ? each"
+    );
     assert_eq!(b.summit().unwrap().full().as_str(), "W2/ZZ-042");
     assert_eq!(b.time_utc(), Some(1_797_865_445 + 355));
 
@@ -54,12 +58,25 @@ fn not_a_list_is_an_error() {
     assert!(read(b"{\"spots\":[]}", &mut out).is_err());
     assert_eq!(read(b"[]", &mut out).map(|s| s.count), Ok(0));
     assert_eq!(read(b" [ ] ", &mut out).map(|s| s.count), Ok(0));
-    assert!(matches!(read(b"[] x", &mut out), Err(JsonError::Unexpected(_))));
-    assert_eq!(read(b"[{\"activatorCallsign\":\"W1BAW\"", &mut out), Err(JsonError::Eof));
+    assert!(matches!(
+        read(b"[] x", &mut out),
+        Err(JsonError::Unexpected(_))
+    ));
+    assert_eq!(
+        read(b"[{\"activatorCallsign\":\"W1BAW\"", &mut out),
+        Err(JsonError::Eof)
+    );
     let deep = "[".repeat(100) + &"]".repeat(100);
-    assert_eq!(read(format!("[{deep}]").as_bytes(), &mut out), Err(JsonError::TooDeep));
+    assert_eq!(
+        read(format!("[{deep}]").as_bytes(), &mut out),
+        Err(JsonError::TooDeep)
+    );
     // A control character inside a string is refused.
-    assert!(read(b"[{\"comments\":\"a\x01b\",\"activatorCallsign\":\"W1BAW\"}]", &mut out).is_err());
+    assert!(read(
+        b"[{\"comments\":\"a\x01b\",\"activatorCallsign\":\"W1BAW\"}]",
+        &mut out
+    )
+    .is_err());
 }
 
 struct Rng(u64);
@@ -85,7 +102,9 @@ fn fuzz_never_panics_or_loops() {
     let mut buf = MADE_UP.to_vec();
     for i in 0..buf.len() {
         let keep = buf[i];
-        for v in [b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', 0, 0xFF, b'u'] {
+        for v in [
+            b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', 0, 0xFF, b'u',
+        ] {
             buf[i] = v;
             if let Ok(s) = read(&buf, &mut out) {
                 assert!(s.count <= out.len());
@@ -109,13 +128,19 @@ fn fuzz_never_panics_or_loops() {
         }
         if round % 4 == 0 {
             let len = (rng.next() % 300) as usize;
-            b = (0..len).map(|_| alphabet[(rng.next() as usize) % alphabet.len()]).collect();
+            b = (0..len)
+                .map(|_| alphabet[(rng.next() as usize) % alphabet.len()])
+                .collect();
         }
         if let Ok(s) = read(&b, &mut out) {
             assert!(s.count <= out.len());
             for spot in &out[..s.count] {
                 assert!(!spot.activator.is_empty());
-                assert!(spot.activator.as_bytes().iter().all(|c| (0x20..=0x7E).contains(c)));
+                assert!(spot
+                    .activator
+                    .as_bytes()
+                    .iter()
+                    .all(|c| (0x20..=0x7E).contains(c)));
             }
         }
     }

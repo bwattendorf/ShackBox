@@ -34,7 +34,13 @@ impl FrontEnd {
 
     /// All zeros (for static placement); call [`Self::init`] before use.
     pub const fn zeroed() -> Self {
-        FrontEnd { re: [0.0; TAPS], im: [0.0; TAPS], hist: [0.0; TAPS], head: 0, phase: 0 }
+        FrontEnd {
+            re: [0.0; TAPS],
+            im: [0.0; TAPS],
+            hist: [0.0; TAPS],
+            head: 0,
+            phase: 0,
+        }
     }
 
     /// Design the filter.
@@ -47,7 +53,11 @@ impl FrontEnd {
         let mut sum = 0.0;
         for (i, v) in h.iter_mut().enumerate() {
             let x = i as f32 - m;
-            let sinc = if x == 0.0 { 2.0 * fc } else { libm::sinf(2.0 * pi * fc * x) / (pi * x) };
+            let sinc = if x == 0.0 {
+                2.0 * fc
+            } else {
+                libm::sinf(2.0 * pi * fc * x) / (pi * x)
+            };
             let a = 2.0 * pi * i as f32 / (TAPS - 1) as f32;
             let w = 0.42 - 0.5 * libm::cosf(a) + 0.08 * libm::cosf(2.0 * a);
             *v = sinc * w;
@@ -74,7 +84,11 @@ impl FrontEnd {
     #[inline]
     pub fn push(&mut self, x: i16) -> Option<Cplx> {
         self.hist[self.head] = x as f32;
-        self.head = if self.head + 1 == TAPS { 0 } else { self.head + 1 };
+        self.head = if self.head + 1 == TAPS {
+            0
+        } else {
+            self.head + 1
+        };
         self.phase += 1;
         if self.phase < DECIM {
             return None;
@@ -82,7 +96,11 @@ impl FrontEnd {
         self.phase = 0;
         // hist[head - 1] is the newest sample (tap 0).
         let (mut re, mut im) = (0.0f32, 0.0f32);
-        let newest = if self.head == 0 { TAPS - 1 } else { self.head - 1 };
+        let newest = if self.head == 0 {
+            TAPS - 1
+        } else {
+            self.head - 1
+        };
         let (a, b) = self.hist.split_at(newest + 1);
         // Taps 0..=newest run backwards through `a`, the rest through `b`.
         for (i, x) in a.iter().rev().chain(b.iter().rev()).enumerate() {
@@ -117,7 +135,11 @@ mod tests {
             }
         }
         let tail = &out[out.len() - 400..];
-        let p: f32 = tail.iter().map(|s| (s[0] as f32).powi(2) + (s[1] as f32).powi(2)).sum::<f32>() / tail.len() as f32;
+        let p: f32 = tail
+            .iter()
+            .map(|s| (s[0] as f32).powi(2) + (s[1] as f32).powi(2))
+            .sum::<f32>()
+            / tail.len() as f32;
         // Phase step of the baseband tone between outputs.
         let (a, b) = (tail[100], tail[101]);
         let ang = libm::atan2f(

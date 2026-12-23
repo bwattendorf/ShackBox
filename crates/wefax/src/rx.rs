@@ -24,7 +24,10 @@
 //!    amplitude no longer steady, or silence) for 3 s, the chart ends as
 //!    Lost.
 
-use crate::{ioc_width, CENTRE_HZ, LPM_MAX, LPM_MIN, MAX_WIDTH, SHIFT_HZ, START_288_HZ, START_576_HZ, STOP_HZ};
+use crate::{
+    ioc_width, CENTRE_HZ, LPM_MAX, LPM_MIN, MAX_WIDTH, SHIFT_HZ, START_288_HZ, START_576_HZ,
+    STOP_HZ,
+};
 
 const FS: f64 = 12_000.0;
 const NT: usize = 31;
@@ -470,7 +473,8 @@ impl Decoder {
         match self.st {
             St::Idle => {
                 for (j, &ti) in [0usize, 2].iter().enumerate() {
-                    let (Some(run), Some(sum)) = (self.run.get_mut(j), self.run_sum.get_mut(j)) else {
+                    let (Some(run), Some(sum)) = (self.run.get_mut(j), self.run_sum.get_mut(j))
+                    else {
                         continue;
                     };
                     if tone(ti) && present {
@@ -551,7 +555,11 @@ impl Decoder {
         let nominal = FS * 60.0 / f64::from(self.lpm);
         self.l0 = nominal * (1.0 + f64::from(self.clock_ppm) * 1e-6);
         self.w = libm::round(self.l0 / 20.0) as u64;
-        self.width = if self.width_cfg == 0 { ioc_width(self.ioc) } else { usize::from(self.width_cfg) };
+        self.width = if self.width_cfg == 0 {
+            ioc_width(self.ioc)
+        } else {
+            usize::from(self.width_cfg)
+        };
         self.st = St::Phasing;
         self.npts = 0;
         self.fit = None;
@@ -560,7 +568,9 @@ impl Decoder {
         self.k = 0;
         self.stop = 0;
         let n0 = self.n + 1;
-        self.boxsum = (n0.saturating_sub(self.w)..n0).map(|m| self.q(self.ring_at(m))).sum();
+        self.boxsum = (n0.saturating_sub(self.w)..n0)
+            .map(|m| self.q(self.ring_at(m)))
+            .sum();
         self.exp = n0 as f64 + self.l0 / 2.0 - self.w as f64 + 1.0;
         self.win_start = n0;
         self.win_end = n0 + self.l0 as u64 - 1;
@@ -569,7 +579,11 @@ impl Decoder {
 
     fn phasing_sample<F: FnMut(Event)>(&mut self, n: u64, f: &mut F) {
         let q_in = self.q(self.ring_at(n));
-        let q_out = if n >= self.w { self.q(self.ring_at(n - self.w)) } else { 0 };
+        let q_out = if n >= self.w {
+            self.q(self.ring_at(n - self.w))
+        } else {
+            0
+        };
         self.boxsum += q_in - q_out;
         if n >= self.win_start && self.boxsum > self.best {
             self.best = self.boxsum;
@@ -594,7 +608,11 @@ impl Decoder {
         let rest = if rc > 0 { rs / rc } else { 0 };
         let smean = self.best / self.w.max(1) as i64;
         let near = self.fit.is_none() || libm::fabs(a - self.exp) < self.l0 / 8.0;
-        let base = if self.rest_n >= 3 { Some(self.rest_sum / self.rest_n) } else { None };
+        let base = if self.rest_n >= 3 {
+            Some(self.rest_sum / self.rest_n)
+        } else {
+            None
+        };
         let black = base.map_or(rest < PHASING_FIRST, |b| rest < b + PHASING_MORE);
         if smean > 600 && black && near && self.npts < MAX_PTS {
             self.rest_sum += rest;
@@ -625,7 +643,10 @@ impl Decoder {
             return;
         }
         self.k += 1;
-        self.exp = match (self.fit, self.npts.checked_sub(1).and_then(|i| self.pts.get(i))) {
+        self.exp = match (
+            self.fit,
+            self.npts.checked_sub(1).and_then(|i| self.pts.get(i)),
+        ) {
             (Some((c, s)), _) => c + s * f64::from(self.k),
             (None, Some(&(kl, al))) => al + f64::from(self.k - kl) * self.l0,
             (None, None) => self.exp + self.l0,
@@ -735,7 +756,11 @@ impl Decoder {
         let wdt = self.width;
         let mut last = None;
         if let Some(out) = self.pend.get_mut(slot) {
-            for (o, (s, c)) in out.iter_mut().zip(self.sums.iter().zip(self.cnt.iter())).take(wdt) {
+            for (o, (s, c)) in out
+                .iter_mut()
+                .zip(self.sums.iter().zip(self.cnt.iter()))
+                .take(wdt)
+            {
                 if *c > 0 {
                     let v = libm::roundf(*s / f32::from(*c)).clamp(0.0, 255.0) as u8;
                     *o = v;

@@ -20,7 +20,12 @@ pub(crate) struct Core<T, L> {
 
 impl<T, L> Core<T, L> {
     pub(crate) fn new(seed: u64) -> Self {
-        Self { out: VecDeque::new(), rng: XorShift::new(seed), transmitting: false, tx_end: 0 }
+        Self {
+            out: VecDeque::new(),
+            rng: XorShift::new(seed),
+            transmitting: false,
+            tx_end: 0,
+        }
     }
 
     pub(crate) fn pop(&mut self) -> Option<Output<T, L>> {
@@ -40,6 +45,8 @@ impl<T, L> Core<T, L> {
 
     pub(crate) fn deliver(&mut self, link: &mut Link, data: &[u8], skip: usize) {
         let out = &mut self.out;
-        link.deliver(data, skip, |d| out.push_back(Output::Host(HostEvent::Data(d))));
+        link.deliver(data, skip, |d| {
+            out.push_back(Output::Host(HostEvent::Data(d)))
+        });
     }
 }

@@ -43,14 +43,23 @@ impl Default for FmModulator {
 
 impl FmModulator {
     pub const fn new() -> Self {
-        FmModulator { m: Modulator::new(), shift_hz: DEFAULT_SHIFT_HZ, centre_hz: 0.0, f: 0.0, ink_low: false }
+        FmModulator {
+            m: Modulator::new(),
+            shift_hz: DEFAULT_SHIFT_HZ,
+            centre_hz: 0.0,
+            f: 0.0,
+            ink_low: false,
+        }
     }
 
     /// Shift between ink and blank (20..=1000 Hz) and the middle of the two
     /// (Hz from the carrier). False, nothing changed, when the pair would not
     /// fit in +-3900 Hz or while sending.
     pub fn configure(&mut self, shift_hz: f32, centre_hz: f32) -> bool {
-        if self.m.busy() || !(20.0..=1000.0).contains(&shift_hz) || centre_hz.abs() + shift_hz / 2.0 > 3900.0 {
+        if self.m.busy()
+            || !(20.0..=1000.0).contains(&shift_hz)
+            || centre_hz.abs() + shift_hz / 2.0 > 3900.0
+        {
             return false;
         }
         self.shift_hz = shift_hz;
@@ -84,7 +93,11 @@ impl FmModulator {
 
     /// Begin sending the queue and end when it is out.
     pub fn start(&mut self) {
-        let blank = if self.ink_low { self.shift_hz / 2.0 } else { -self.shift_hz / 2.0 };
+        let blank = if self.ink_low {
+            self.shift_hz / 2.0
+        } else {
+            -self.shift_hz / 2.0
+        };
         self.f = (self.centre_hz + blank) * Q15_PER_HZ;
         self.m.start();
         self.m.stop();
@@ -230,7 +243,11 @@ impl FmDecoder {
             } else if !self.open && fits && self.allowed && self.settled > self.warm {
                 self.open = true;
             }
-            let mut level = if self.open { ((e - self.vl) / (self.pk - self.vl).max(1.0)).clamp(0.0, 1.0) } else { 0.0 };
+            let mut level = if self.open {
+                ((e - self.vl) / (self.pk - self.vl).max(1.0)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
             if self.reverse {
                 level = 1.0 - level;
             }

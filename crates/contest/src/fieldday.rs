@@ -21,7 +21,18 @@ pub fn rules() -> Rules {
     exchange[1] = Kind::Section;
     let mut contest = Field::new();
     contest.set(b"ARRL-FD");
-    Rules { contest, exchange, fields: 2, dupe: Scope::PerBandMode, points: Points { cw: 2, phone: 1, data: 2 }, mult: None }
+    Rules {
+        contest,
+        exchange,
+        fields: 2,
+        dupe: Scope::PerBandMode,
+        points: Points {
+            cw: 2,
+            phone: 1,
+            data: 2,
+        },
+        mult: None,
+    }
 }
 
 /// Entry class letter.
@@ -46,7 +57,9 @@ impl Class {
         b"ABCDEF"[self as usize]
     }
     pub fn from_letter(l: u8) -> Option<Class> {
-        [Class::A, Class::B, Class::C, Class::D, Class::E, Class::F].into_iter().find(|c| c.letter() == l.to_ascii_uppercase())
+        [Class::A, Class::B, Class::C, Class::D, Class::E, Class::F]
+            .into_iter()
+            .find(|c| c.letter() == l.to_ascii_uppercase())
     }
 }
 
@@ -177,9 +190,20 @@ impl Bonus {
         use Class::*;
         let any = |cs: &[Class]| cs.contains(&class);
         match self {
-            Bonus::EmergencyPower { transmitters } if any(&[A, B, C, E, F]) => 100 * u32::from(transmitters.min(20)),
-            Bonus::Media | Bonus::MessageToSm | Bonus::Bulletin | Bonus::ElectedOfficial | Bonus::AgencyVisit | Bonus::SocialMedia => 100,
-            Bonus::PublicLocation | Bonus::InformationTable | Bonus::Satellite if any(&[A, B, F]) => 100,
+            Bonus::EmergencyPower { transmitters } if any(&[A, B, C, E, F]) => {
+                100 * u32::from(transmitters.min(20))
+            }
+            Bonus::Media
+            | Bonus::MessageToSm
+            | Bonus::Bulletin
+            | Bonus::ElectedOfficial
+            | Bonus::AgencyVisit
+            | Bonus::SocialMedia => 100,
+            Bonus::PublicLocation | Bonus::InformationTable | Bonus::Satellite
+                if any(&[A, B, F]) =>
+            {
+                100
+            }
             Bonus::Messages { count } => 10 * u32::from(count.min(10)),
             Bonus::AlternatePower if any(&[A, B, E, F]) => 100,
             Bonus::Educational if any(&[A, D, E, F]) => 100,

@@ -1,11 +1,14 @@
-use xara_testkit::phy_common as common;
 use common::*;
 use xara_phy::hf::level::{Bandwidth, Record, Waveform, dat_offsets};
 use xara_testkit::json::Value;
+use xara_testkit::phy_common as common;
 
 fn close(a: f64, b: &Value, what: &str) {
     let b = b.as_f64().unwrap_or_else(|| panic!("{what}: null"));
-    assert!((a - b).abs() < 1e-6 * b.abs().max(1.0), "{what}: {a} vs {b}");
+    assert!(
+        (a - b).abs() < 1e-6 * b.abs().max(1.0),
+        "{what}: {a} vs {b}"
+    );
 }
 
 #[test]
@@ -13,7 +16,10 @@ fn all_records() {
     let c = load("levels");
     for bw in Bandwidth::ALL {
         let key = bw.hz().to_string();
-        assert_eq!(bw.num_levels() as u64, c["num_levels"][&key].as_u64().unwrap());
+        assert_eq!(
+            bw.num_levels() as u64,
+            c["num_levels"][&key].as_u64().unwrap()
+        );
         let offs = dat_offsets(bw);
         for r in Record::all() {
             let l = bw.level(r);
@@ -21,7 +27,13 @@ fn all_records() {
             let w = format!("{key} L{r}");
             let u = |k: &str| v[k].as_u64().unwrap_or_else(|| panic!("{w} {k}")) as u32;
             match l.waveform {
-                Waveform::Fsk { symbols, sps, first, last, step } => {
+                Waveform::Fsk {
+                    symbols,
+                    sps,
+                    first,
+                    last,
+                    step,
+                } => {
                     assert_eq!(v["kind"], "FSK", "{w}");
                     assert_eq!(
                         (symbols, sps, first, last, step),
@@ -29,19 +41,41 @@ fn all_records() {
                         "{w}"
                     );
                 }
-                Waveform::Psk { spf, markers, carriers_hz, pulse } => {
+                Waveform::Psk {
+                    spf,
+                    markers,
+                    carriers_hz,
+                    pulse,
+                } => {
                     assert_eq!(v["kind"], "PSK", "{w}");
-                    assert_eq!((spf, markers, l.nc()), (u("spf"), u("markers"), u("nc")), "{w}");
+                    assert_eq!(
+                        (spf, markers, l.nc()),
+                        (u("spf"), u("markers"), u("nc")),
+                        "{w}"
+                    );
                     assert_eq!(carriers_hz, u32s(&v["fc"]), "{w}");
                     close(f64::from(pulse.span()), &v["pulse_span"], &w);
                 }
-                Waveform::Ofdm { spf, markers, nc, first } => {
+                Waveform::Ofdm {
+                    spf,
+                    markers,
+                    nc,
+                    first,
+                } => {
                     assert_eq!(v["kind"], "OFDM", "{w}");
-                    assert_eq!((spf, markers, nc, first), (u("spf"), u("markers"), u("nc"), u("first")), "{w}");
+                    assert_eq!(
+                        (spf, markers, nc, first),
+                        (u("spf"), u("markers"), u("nc"), u("first")),
+                        "{w}"
+                    );
                 }
             }
             assert_eq!(l.sps(), u("sps"), "{w}");
-            assert_eq!((l.bps, l.rate, l.extra), (u("bps"), u("rate"), v["extra"].as_bool().unwrap()), "{w}");
+            assert_eq!(
+                (l.bps, l.rate, l.extra),
+                (u("bps"), u("rate"), v["extra"].as_bool().unwrap()),
+                "{w}"
+            );
             assert_eq!(l.skip_on_step_down as u32, u("skip_on_step_down"), "{w}");
             close(f64::from(l.snr_thr_db), &v["thr"], &w);
             close(f64::from(l.papr_db), &v["papr_db"], &w);
@@ -88,7 +122,11 @@ fn dat_record_offsets() {
             assert_eq!(offs[r.index()], hex_or_u(&rec["offset"]));
             assert_eq!(
                 (l.n(), l.k, l.other_len()),
-                (hex_or_u(&rec["N"]), hex_or_u(&rec["K"]), hex_or_u(&rec["other_len"]))
+                (
+                    hex_or_u(&rec["N"]),
+                    hex_or_u(&rec["K"]),
+                    hex_or_u(&rec["other_len"])
+                )
             );
         }
     }

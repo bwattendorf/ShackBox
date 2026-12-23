@@ -37,7 +37,10 @@ fn east_west_shrinks_with_the_cosine_of_latitude() {
         last = px;
         // Compare with the exact value: 111,195 m * cos(lat) / 100.
         let exact = 111_195.0 * (lat as f64).to_radians().cos() / 100.0;
-        assert!((px as f64 - exact).abs() <= 1.5, "lat {lat}: {px} vs {exact}");
+        assert!(
+            (px as f64 - exact).abs() <= 1.5,
+            "lat {lat}: {px} vs {exact}"
+        );
     }
 }
 
@@ -64,7 +67,10 @@ fn a_pixel_maps_back_to_within_a_pixel_of_where_it_came_from() {
             for y in (0..240).step_by(29) {
                 let (la, lo) = v.from_screen(x, y);
                 let (bx, by) = v.to_screen(la, lo).unwrap();
-                assert!((bx - x).abs() <= 1 && (by - y).abs() <= 1, "{x},{y} -> {bx},{by}");
+                assert!(
+                    (bx - x).abs() <= 1 && (by - y).abs() <= 1,
+                    "{x},{y} -> {bx},{by}"
+                );
             }
         }
     }
@@ -135,7 +141,10 @@ fn distances_agree_with_the_view_and_with_known_values() {
     // One degree of latitude.
     assert_eq!(distance_m(0, 0, DEG, 0), 111_195);
     // Symmetric, zero to itself.
-    assert_eq!(distance_m(42 * DEG, -71 * DEG, 43 * DEG, -70 * DEG), distance_m(43 * DEG, -70 * DEG, 42 * DEG, -71 * DEG));
+    assert_eq!(
+        distance_m(42 * DEG, -71 * DEG, 43 * DEG, -70 * DEG),
+        distance_m(43 * DEG, -70 * DEG, 42 * DEG, -71 * DEG)
+    );
     assert_eq!(distance_m(5, 5, 5, 5), 0);
     // Boston to Providence is about 66 km (great circle 66.6 km).
     let d = distance_m(42_360_000, -71_058_000, 41_824_000, -71_413_000);
@@ -171,8 +180,14 @@ fn scale_bars_are_one_two_five_and_fit() {
                 2 => m / 2 * 5,
                 _ => m * 2,
             };
-            assert!(u64::from(next) > u64::from(m_per_px) * u64::from(max_px), "{m_per_px} {max_px}");
-            assert!((u32::from(px) * m_per_px).abs_diff(m) < m_per_px, "pixel length matches");
+            assert!(
+                u64::from(next) > u64::from(m_per_px) * u64::from(max_px),
+                "{m_per_px} {max_px}"
+            );
+            assert!(
+                (u32::from(px) * m_per_px).abs_diff(m) < m_per_px,
+                "pixel length matches"
+            );
         }
     }
     assert!(scale_bar(0, 100).is_none());
@@ -186,7 +201,12 @@ fn mk(x: i16, y: i16, priority: u8) -> Marker {
 
 #[test]
 fn declutter_keeps_the_important_one_of_a_pile() {
-    let m = [mk(100, 100, 1), mk(103, 102, 5), mk(300, 200, 0), mk(104, 99, 3)];
+    let m = [
+        mk(100, 100, 1),
+        mk(103, 102, 5),
+        mk(300, 200, 0),
+        mk(104, 99, 3),
+    ];
     let mut keep = [false; 4];
     assert_eq!(declutter(&m, 10, &mut keep), 2);
     assert_eq!(keep, [false, true, true, false]);
@@ -209,23 +229,35 @@ fn declutter_never_leaves_two_close_markers_and_never_drops_without_cause() {
         (seed >> 8) as i32
     };
     let markers: Vec<Marker> = (0..120)
-        .map(|_| mk((next() % 320) as i16, (next() % 240) as i16, (next() % 4) as u8))
+        .map(|_| {
+            mk(
+                (next() % 320) as i16,
+                (next() % 240) as i16,
+                (next() % 4) as u8,
+            )
+        })
         .collect();
     let mut keep = vec![false; markers.len()];
     let d = 14u16;
     let kept = declutter(&markers, d, &mut keep);
     assert_eq!(kept, keep.iter().filter(|&&k| k).count());
     let near = |a: &Marker, b: &Marker| {
-        (i32::from(a.x) - i32::from(b.x)).abs() < i32::from(d) && (i32::from(a.y) - i32::from(b.y)).abs() < i32::from(d)
+        (i32::from(a.x) - i32::from(b.x)).abs() < i32::from(d)
+            && (i32::from(a.y) - i32::from(b.y)).abs() < i32::from(d)
     };
     for i in 0..markers.len() {
         for j in 0..i {
-            assert!(!(keep[i] && keep[j] && near(&markers[i], &markers[j])), "{i} {j} both kept and close");
+            assert!(
+                !(keep[i] && keep[j] && near(&markers[i], &markers[j])),
+                "{i} {j} both kept and close"
+            );
         }
         if !keep[i] {
             // Dropped only because a kept marker of at least its priority is close.
             assert!(
-                (0..markers.len()).any(|j| keep[j] && near(&markers[i], &markers[j]) && markers[j].priority >= markers[i].priority),
+                (0..markers.len()).any(|j| keep[j]
+                    && near(&markers[i], &markers[j])
+                    && markers[j].priority >= markers[i].priority),
                 "marker {i} dropped for no reason"
             );
         }

@@ -32,11 +32,27 @@ fn no_source_names_a_transmit_call_or_foreign_code() {
     // Words that would mean a way to the transmitter: the firmware's
     // request, the C keyer and mode transmit calls, PTT, extern code.
     let banned = [
-        "radio_tx", "tx_ask", "sbx_", "ptt", "extern", "unsafe", "asm!", "keyer", "modulator", "use rtty", "use psk",
-        "use cw", "use hell", "use olivia",
+        "radio_tx",
+        "tx_ask",
+        "sbx_",
+        "ptt",
+        "extern",
+        "unsafe",
+        "asm!",
+        "keyer",
+        "modulator",
+        "use rtty",
+        "use psk",
+        "use cw",
+        "use hell",
+        "use olivia",
     ];
     for (name, src) in SOURCES {
-        let code: String = src.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+        let code: String = src
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("//"))
+            .collect::<Vec<_>>()
+            .join("\n");
         let low = code.to_ascii_lowercase();
         for b in banned {
             assert!(!low.contains(b), "{name} contains {b:?}");
@@ -47,8 +63,10 @@ fn no_source_names_a_transmit_call_or_foreign_code() {
 #[test]
 fn every_source_file_is_checked() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut on_disk: Vec<String> =
-        std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    let mut on_disk: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
     on_disk.sort();
     let mut listed: Vec<String> = SOURCES.iter().map(|(n, _)| n.to_string()).collect();
     listed.sort();

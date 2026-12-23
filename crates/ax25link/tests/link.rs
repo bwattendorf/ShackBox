@@ -278,7 +278,11 @@ fn raw(from: &str, to: &str, control: u8, cmd: bool, pid: Option<u8>, info: &[u8
             dst: &dst,
             src: &src,
             digis: &[],
-            cr: if cmd { CmdResp::Command } else { CmdResp::Response },
+            cr: if cmd {
+                CmdResp::Command
+            } else {
+                CmdResp::Response
+            },
             control,
             pid,
             info,
@@ -317,9 +321,27 @@ fn each_kind_of_bad_frame_is_answered_with_frmr_and_the_right_reason() {
     // (control, pid, info, reason bits, what)
     type Case = (u8, Option<u8>, Vec<u8>, u8, &'static str);
     let cases: [Case; 5] = [
-        (0x01 | (5 << 5), None, vec![], 8, "RR with N(R) 5 when nothing is outstanding (Z)"),
-        (0x00, Some(0xF0), vec![b'x'; 300], 4, "I frame with too long an information field (Y)"),
-        (0x01, None, vec![b'x'], 2, "RR with an information field (X)"),
+        (
+            0x01 | (5 << 5),
+            None,
+            vec![],
+            8,
+            "RR with N(R) 5 when nothing is outstanding (Z)",
+        ),
+        (
+            0x00,
+            Some(0xF0),
+            vec![b'x'; 300],
+            4,
+            "I frame with too long an information field (Y)",
+        ),
+        (
+            0x01,
+            None,
+            vec![b'x'],
+            2,
+            "RR with an information field (X)",
+        ),
         (0x07, None, vec![], 1, "undefined U frame (W)"),
         (0x0D, None, vec![], 1, "SREJ, not in version 2.0 (W)"),
     ];

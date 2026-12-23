@@ -214,7 +214,10 @@ impl Handling {
     /// False (and nothing changed) if the group is not one.
     pub fn add_group(&mut self, g: &[u8]) -> bool {
         let mut next = *self;
-        let Some(rest) = g.get(..2).filter(|p| p.eq_ignore_ascii_case(b"HX")).and(g.get(2..))
+        let Some(rest) = g
+            .get(..2)
+            .filter(|p| p.eq_ignore_ascii_case(b"HX"))
+            .and(g.get(2..))
         else {
             return false;
         };
@@ -239,7 +242,10 @@ impl Handling {
             last = h;
         }
         if !ds.is_empty() {
-            let Some(n) = number_of(ds).and_then(|n| u16::try_from(n).ok()).filter(|&n| n > 0) else {
+            let Some(n) = number_of(ds)
+                .and_then(|n| u16::try_from(n).ok())
+                .filter(|&n| n > 0)
+            else {
                 return false;
             };
             match last {
@@ -315,7 +321,10 @@ impl Check {
 
     fn number(w: &[u8]) -> Option<(u16, Option<u16>)> {
         let mut parts = w.split(|&b| b == b'/');
-        let a = parts.next().and_then(number_of).and_then(|n| u16::try_from(n).ok())?;
+        let a = parts
+            .next()
+            .and_then(number_of)
+            .and_then(|n| u16::try_from(n).ok())?;
         let b = match parts.next() {
             Some(p) => Some(number_of(p).and_then(|n| u16::try_from(n).ok())?),
             None => None,
@@ -345,7 +354,8 @@ pub fn has_arl(text: &[u8]) -> bool {
 
 /// The groups of a text.
 pub fn groups(text: &[u8]) -> impl Iterator<Item = &[u8]> {
-    text.split(|b| b.is_ascii_whitespace()).filter(|g| !g.is_empty())
+    text.split(|b| b.is_ascii_whitespace())
+        .filter(|g| !g.is_empty())
 }
 
 fn number_of(s: &[u8]) -> Option<u32> {
@@ -542,7 +552,8 @@ fn is_phone(s: &[u8]) -> bool {
 
 fn starts_op_note(s: &[u8]) -> bool {
     let t = trim(s);
-    t.get(..7).is_some_and(|p| p.eq_ignore_ascii_case(b"OP NOTE"))
+    t.get(..7)
+        .is_some_and(|p| p.eq_ignore_ascii_case(b"OP NOTE"))
         && t.get(7).is_none_or(|&b| b == b' ')
 }
 
@@ -673,8 +684,12 @@ impl Radiogram {
         let place = self.place.as_bytes();
         if trim(place).is_empty()
             || trim(place).len() != place.len()
-            || !place.iter().all(|b| b.is_ascii_alphanumeric() || *b == b' ')
-            || groups(place).last().is_some_and(|g| place_tail(g).is_some())
+            || !place
+                .iter()
+                .all(|b| b.is_ascii_alphanumeric() || *b == b' ')
+            || groups(place)
+                .last()
+                .is_some_and(|g| place_tail(g).is_some())
         {
             return Err(Field::Place);
         }
@@ -745,7 +760,10 @@ impl Radiogram {
         if !counted.arl && self.check.arl {
             w |= Warnings::ARL_EXTRA;
         }
-        if groups(t).last().is_some_and(|g| g.eq_ignore_ascii_case(b"X")) {
+        if groups(t)
+            .last()
+            .is_some_and(|g| g.eq_ignore_ascii_case(b"X"))
+        {
             w |= Warnings::ENDS_WITH_X;
         }
         if !t
@@ -758,7 +776,8 @@ impl Radiogram {
             w |= Warnings::LONG_TEXT;
         }
         if self.test
-            && !groups(t).any(|g| g.eq_ignore_ascii_case(b"TEST") || g.eq_ignore_ascii_case(b"EXERCISE"))
+            && !groups(t)
+                .any(|g| g.eq_ignore_ascii_case(b"TEST") || g.eq_ignore_ascii_case(b"EXERCISE"))
         {
             w |= Warnings::TEST_NOT_IN_TEXT;
         }
@@ -882,8 +901,14 @@ pub fn view(r: &Radiogram, width: u8, out: &mut [u8]) -> Result<usize, BuildErro
         },
         &mut tmp,
     )?;
-    crate::wrap::wrap(tmp.get(..n).unwrap_or(&[]), usize::from(width), 2, b"\n", out)
-        .ok_or(BuildError::NoRoom)
+    crate::wrap::wrap(
+        tmp.get(..n).unwrap_or(&[]),
+        usize::from(width),
+        2,
+        b"\n",
+        out,
+    )
+    .ok_or(BuildError::NoRoom)
 }
 
 /// Why [`parse`] refused, with the 1-based input line.
@@ -1211,7 +1236,9 @@ pub fn parse(src: &[u8], r: &mut Radiogram) -> Result<Warnings, ParseError> {
                     return Err(perr(n, ParseErrorKind::Unexpected));
                 }
                 let mut ws = groups(l).skip(1);
-                let st = ws.next().ok_or(perr(n, ParseErrorKind::Field(Field::Records)))?;
+                let st = ws
+                    .next()
+                    .ok_or(perr(n, ParseErrorKind::Field(Field::Records)))?;
                 set_upper(&mut rec.station, st).map_err(val(n))?;
                 let when = trim(l.get(4..).unwrap_or(&[]));
                 let when = trim(when.get(st.len()..).unwrap_or(&[]));
@@ -1224,7 +1251,8 @@ pub fn parse(src: &[u8], r: &mut Radiogram) -> Result<Warnings, ParseError> {
         1 => warn |= Warnings::NO_AR,
         _ => {}
     }
-    g.validate().map_err(|f| perr(0, ParseErrorKind::Field(f)))?;
+    g.validate()
+        .map_err(|f| perr(0, ParseErrorKind::Field(f)))?;
     let w = Warnings(g.warnings().0 | warn);
     *r = g;
     Ok(w)

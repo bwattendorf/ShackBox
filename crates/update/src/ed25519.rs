@@ -26,8 +26,8 @@ const ONE: Fe = {
 /// The group order L = 2^252 + 27742317777372353535851937790883648493,
 /// little endian.
 pub const L: [u8; 32] = [
-    0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10,
+    0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9, 0xde, 0x14,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x10,
 ];
 
 fn carry(o: &mut Fe) {
@@ -201,7 +201,12 @@ struct Point {
     t: Fe,
 }
 
-const IDENTITY: Point = Point { x: ZERO, y: ONE, z: ONE, t: ZERO };
+const IDENTITY: Point = Point {
+    x: ZERO,
+    y: ONE,
+    z: ONE,
+    t: ZERO,
+};
 
 fn padd(p: &Point, q: &Point, k: &Consts) -> Point {
     let a = mul(&sub(&p.y, &p.x), &sub(&q.y, &q.x));
@@ -213,7 +218,12 @@ fn padd(p: &Point, q: &Point, k: &Consts) -> Point {
     let f = sub(&d, &c);
     let g = add(&d, &c);
     let h = add(&b, &a);
-    Point { x: mul(&e, &f), y: mul(&g, &h), z: mul(&f, &g), t: mul(&e, &h) }
+    Point {
+        x: mul(&e, &f),
+        y: mul(&g, &h),
+        z: mul(&f, &g),
+        t: mul(&e, &h),
+    }
 }
 
 /// [s]P for a little-endian 256-bit scalar.
@@ -320,7 +330,9 @@ pub fn reduce(n: &[u8]) -> [u8; 32] {
             if ge {
                 let mut borrow = 0u64;
                 for i in 0..9 {
-                    let d = u64::from(r[i]).wrapping_sub(u64::from(lw[i])).wrapping_sub(borrow);
+                    let d = u64::from(r[i])
+                        .wrapping_sub(u64::from(lw[i]))
+                        .wrapping_sub(borrow);
                     r[i] = d as u32;
                     borrow = (d >> 63) & 1;
                 }

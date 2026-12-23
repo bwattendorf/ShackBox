@@ -9,7 +9,12 @@ use p25p2::fec::{self, Isch};
 
 #[test]
 fn duid_roundtrip_and_one_error() {
-    for v in [fec::duid::VOICE_4V, fec::duid::VOICE_2V, fec::duid::FACCH, fec::duid::SACCH] {
+    for v in [
+        fec::duid::VOICE_4V,
+        fec::duid::VOICE_2V,
+        fec::duid::FACCH,
+        fec::duid::SACCH,
+    ] {
         let mut buf = [0u8; DIBITS];
         // place DUID only
         let b = common::signalling_burst(v, &[0u8; 168], false);
@@ -102,7 +107,11 @@ fn isch_field_assembly_across_bursts() {
 }
 
 fn check_signalling(is_facch: bool) {
-    let duid = if is_facch { fec::duid::FACCH } else { fec::duid::SACCH };
+    let duid = if is_facch {
+        fec::duid::FACCH
+    } else {
+        fec::duid::SACCH
+    };
     let payload_len = if is_facch { 144 } else { 168 };
     let mut rng = Rng(if is_facch { 0xF00D } else { 0x5ACC });
     for _ in 0..40 {
@@ -123,7 +132,8 @@ fn check_signalling(is_facch: bool) {
         for _ in 0..6 {
             // pick a payload symbol that is not DUID/sync
             loop {
-                let s = burst::PAYLOAD_FIRST + rng.below(burst::PAYLOAD_LAST - burst::PAYLOAD_FIRST);
+                let s =
+                    burst::PAYLOAD_FIRST + rng.below(burst::PAYLOAD_LAST - burst::PAYLOAD_FIRST);
                 if burst::DUID_SYMS.contains(&s) {
                     continue;
                 }
@@ -138,7 +148,10 @@ fn check_signalling(is_facch: bool) {
             }
         }
         let pdu = burst::decode_signalling(&noisy, is_facch);
-        assert!(pdu.rs_ok && pdu.crc_ok, "RS/CRC should correct a few errors");
+        assert!(
+            pdu.rs_ok && pdu.crc_ok,
+            "RS/CRC should correct a few errors"
+        );
         assert_eq!(&pdu.bits[..payload_len], &payload[..payload_len]);
     }
 }

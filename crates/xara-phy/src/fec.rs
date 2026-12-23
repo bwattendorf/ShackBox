@@ -1,6 +1,9 @@
 use crate::prelude::*;
 pub fn frame_bits(frame: &[u8], k: usize) -> Vec<u8> {
-    let mut bits: Vec<u8> = frame.iter().flat_map(|&b| (0..8).rev().map(move |i| (b >> i) & 1)).collect();
+    let mut bits: Vec<u8> = frame
+        .iter()
+        .flat_map(|&b| (0..8).rev().map(move |i| (b >> i) & 1))
+        .collect();
     bits.resize(k, 0);
     bits
 }

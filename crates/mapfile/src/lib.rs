@@ -121,12 +121,14 @@ pub struct Info {
 impl Info {
     /// Is the position inside the file's area?
     pub fn covers(&self, lat_e6: i32, lon_e6: i32) -> bool {
-        (self.min_lat_e6..=self.max_lat_e6).contains(&lat_e6) && (self.min_lon_e6..=self.max_lon_e6).contains(&lon_e6)
+        (self.min_lat_e6..=self.max_lat_e6).contains(&lat_e6)
+            && (self.min_lon_e6..=self.max_lon_e6).contains(&lon_e6)
     }
 
     /// Area in square microdegrees (to compare files, not to measure).
     pub fn area(&self) -> u64 {
-        (i64::from(self.max_lat_e6) - i64::from(self.min_lat_e6)) as u64 * (i64::from(self.max_lon_e6) - i64::from(self.min_lon_e6)) as u64
+        (i64::from(self.max_lat_e6) - i64::from(self.min_lat_e6)) as u64
+            * (i64::from(self.max_lon_e6) - i64::from(self.min_lon_e6)) as u64
     }
 }
 
@@ -151,7 +153,11 @@ const fn crc_table() -> [u32; 256] {
         let mut c = i as u32;
         let mut k = 0;
         while k < 8 {
-            c = if c & 1 != 0 { 0xEDB8_8320 ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                0xEDB8_8320 ^ (c >> 1)
+            } else {
+                c >> 1
+            };
             k += 1;
         }
         t[i] = c;
@@ -255,9 +261,20 @@ pub fn open<S: Source>(src: &mut S) -> Result<Info, Error> {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Item<'a> {
     /// A line segment, clipped to the window.
-    Segment { kind: Kind, x0: i16, y0: i16, x1: i16, y1: i16 },
+    Segment {
+        kind: Kind,
+        x0: i16,
+        y0: i16,
+        x1: i16,
+        y1: i16,
+    },
     /// A text label whose position is inside the window.
-    Label { kind: u8, x: i16, y: i16, text: &'a [u8] },
+    Label {
+        kind: u8,
+        x: i16,
+        y: i16,
+        text: &'a [u8],
+    },
 }
 
 const CHUNK: usize = 256;
@@ -278,13 +295,24 @@ impl Default for Drawer {
 
 impl Drawer {
     pub const fn new() -> Self {
-        Drawer { chunk: [0; CHUNK], chunk_at: 0, chunk_len: 0, rec: [0; MAX_RECORD] }
+        Drawer {
+            chunk: [0; CHUNK],
+            chunk_at: 0,
+            chunk_len: 0,
+            rec: [0; MAX_RECORD],
+        }
     }
 
     /// Draw the file as seen through `view`: every visible piece goes to
     /// `out`. The file must have been checked with `open` (its `info`).
     /// A file that does not overlap the window is not read at all.
-    pub fn draw<S: Source, F: FnMut(Item)>(&mut self, src: &mut S, info: &Info, view: &View, mut out: F) -> Result<(), Error> {
+    pub fn draw<S: Source, F: FnMut(Item)>(
+        &mut self,
+        src: &mut S,
+        info: &Info,
+        view: &View,
+        mut out: F,
+    ) -> Result<(), Error> {
         if !overlaps(info, view) {
             return Ok(());
         }
@@ -297,13 +325,27 @@ impl Drawer {
             if end - at < 3 {
                 return Err(Error::Record);
             }
-            fetch_into(&mut self.chunk, &mut self.chunk_at, &mut self.chunk_len, src, at, &mut fr)?;
+            fetch_into(
+                &mut self.chunk,
+                &mut self.chunk_at,
+                &mut self.chunk_len,
+                src,
+                at,
+                &mut fr,
+            )?;
             let len = usize::from(u16::from_le_bytes([fr[1], fr[2]]));
             if len > MAX_RECORD || at + 3 + len as u32 > end {
                 return Err(Error::Record);
             }
             let head = &mut self.rec[..len];
-            fetch_into(&mut self.chunk, &mut self.chunk_at, &mut self.chunk_len, src, at + 3, head)?;
+            fetch_into(
+                &mut self.chunk,
+                &mut self.chunk_at,
+                &mut self.chunk_len,
+                src,
+                at + 3,
+                head,
+            )?;
             let p = &self.rec[..len];
             match fr[0] {
                 REC_LINE => draw_line(p, info, Some((view, w, h)), V1_MAX_KIND, &mut out)?,
@@ -325,7 +367,14 @@ impl Drawer {
 pub(crate) const V1_MAX_KIND: u8 = 3;
 
 /// Fill `dst` from `offset` through the chunk buffer.
-pub(crate) fn fetch_into<S: Source>(chunk: &mut [u8], chunk_at: &mut u32, chunk_len: &mut usize, src: &mut S, offset: u32, dst: &mut [u8]) -> Result<(), Error> {
+pub(crate) fn fetch_into<S: Source>(
+    chunk: &mut [u8],
+    chunk_at: &mut u32,
+    chunk_len: &mut usize,
+    src: &mut S,
+    offset: u32,
+    dst: &mut [u8],
+) -> Result<(), Error> {
     let mut done = 0;
     while done < dst.len() {
         let at = offset + done as u32;
@@ -348,14 +397,20 @@ pub(crate) fn fetch_into<S: Source>(chunk: &mut [u8], chunk_at: &mut u32, chunk_
 /// Does any of the window fall inside the file's area?
 pub(crate) fn overlaps(info: &Info, view: &View) -> bool {
     let (lat_a, lon_a) = view.from_screen(0, 0);
-    let (lat_b, lon_b) = view.from_screen((view.width as i32 - 1).clamp(0, 32_767) as i16, (view.height as i32 - 1).clamp(0, 32_767) as i16);
+    let (lat_b, lon_b) = view.from_screen(
+        (view.width as i32 - 1).clamp(0, 32_767) as i16,
+        (view.height as i32 - 1).clamp(0, 32_767) as i16,
+    );
     let (lat_lo, lat_hi) = (lat_a.min(lat_b), lat_a.max(lat_b));
     let (lon_lo, lon_hi) = (lon_a.min(lon_b), lon_a.max(lon_b));
     // A window that wraps the date line is not rejected early.
     if lon_hi - lon_lo > 180_000_000 {
         return true;
     }
-    lat_hi >= info.min_lat_e6 && lat_lo <= info.max_lat_e6 && lon_hi >= info.min_lon_e6 && lon_lo <= info.max_lon_e6
+    lat_hi >= info.min_lat_e6
+        && lat_lo <= info.max_lat_e6
+        && lon_hi >= info.min_lon_e6
+        && lon_lo <= info.max_lon_e6
 }
 
 /// A variable-length number: 7 bits a byte, low first, top bit means more.
@@ -384,13 +439,22 @@ fn to_px(info: &Info, view: &View, x: i64, y: i64) -> Option<(i64, i64)> {
 
 /// A line record: checked, and when `view` is given drawn (clipped to
 /// 0..=w, 0..=h). Kinds above `max_kind` are refused.
-pub(crate) fn draw_line<F: FnMut(Item)>(p: &[u8], info: &Info, view: Option<(&View, i64, i64)>, max_kind: u8, out: &mut F) -> Result<(), Error> {
+pub(crate) fn draw_line<F: FnMut(Item)>(
+    p: &[u8],
+    info: &Info,
+    view: Option<(&View, i64, i64)>,
+    max_kind: u8,
+    out: &mut F,
+) -> Result<(), Error> {
     let code = *p.first().ok_or(Error::Record)?;
     if code > max_kind {
         return Err(Error::Record);
     }
     let kind = Kind::from_code(code).ok_or(Error::Record)?;
-    let n = usize::from(u16::from_le_bytes([*p.get(1).ok_or(Error::Record)?, *p.get(2).ok_or(Error::Record)?]));
+    let n = usize::from(u16::from_le_bytes([
+        *p.get(1).ok_or(Error::Record)?,
+        *p.get(2).ok_or(Error::Record)?,
+    ]));
     if !(2..=MAX_POINTS).contains(&n) {
         return Err(Error::Record);
     }
@@ -414,7 +478,13 @@ pub(crate) fn draw_line<F: FnMut(Item)>(p: &[u8], info: &Info, view: Option<(&Vi
         let cur = to_px(info, view, gx, gy).ok_or(Error::Record)?;
         if let Some(q) = prev {
             if let Some((x0, y0, x1, y1)) = clip(q.0, q.1, cur.0, cur.1, w, h) {
-                out(Item::Segment { kind, x0: x0 as i16, y0: y0 as i16, x1: x1 as i16, y1: y1 as i16 });
+                out(Item::Segment {
+                    kind,
+                    x0: x0 as i16,
+                    y0: y0 as i16,
+                    x1: x1 as i16,
+                    y1: y1 as i16,
+                });
             }
         }
         prev = Some(cur);
@@ -426,11 +496,22 @@ pub(crate) fn draw_line<F: FnMut(Item)>(p: &[u8], info: &Info, view: Option<(&Vi
 }
 
 /// A label record: checked, and when `view` is given passed on if inside.
-pub(crate) fn draw_label<F: FnMut(Item)>(p: &[u8], info: &Info, view: Option<&View>, out: &mut F) -> Result<(), Error> {
+pub(crate) fn draw_label<F: FnMut(Item)>(
+    p: &[u8],
+    info: &Info,
+    view: Option<&View>,
+    out: &mut F,
+) -> Result<(), Error> {
     // kind, x u16, y u16, len u8, text
     let kind = *p.first().ok_or(Error::Record)?;
-    let x = u16::from_le_bytes([*p.get(1).ok_or(Error::Record)?, *p.get(2).ok_or(Error::Record)?]);
-    let y = u16::from_le_bytes([*p.get(3).ok_or(Error::Record)?, *p.get(4).ok_or(Error::Record)?]);
+    let x = u16::from_le_bytes([
+        *p.get(1).ok_or(Error::Record)?,
+        *p.get(2).ok_or(Error::Record)?,
+    ]);
+    let y = u16::from_le_bytes([
+        *p.get(3).ok_or(Error::Record)?,
+        *p.get(4).ok_or(Error::Record)?,
+    ]);
     let len = usize::from(*p.get(5).ok_or(Error::Record)?);
     if len > MAX_LABEL || p.len() != 6 + len {
         return Err(Error::Record);
@@ -439,14 +520,28 @@ pub(crate) fn draw_label<F: FnMut(Item)>(p: &[u8], info: &Info, view: Option<&Vi
     let Some(view) = view else { return Ok(()) };
     let (px, py) = to_px(info, view, i64::from(x), i64::from(y)).ok_or(Error::Record)?;
     if (0..i64::from(view.width)).contains(&px) && (0..i64::from(view.height)).contains(&py) {
-        out(Item::Label { kind, x: px as i16, y: py as i16, text });
+        out(Item::Label {
+            kind,
+            x: px as i16,
+            y: py as i16,
+            text,
+        });
     }
     Ok(())
 }
 
 /// Cohen-Sutherland: the part of the segment inside 0..=w, 0..=h, if any.
-pub fn clip(mut x0: i64, mut y0: i64, mut x1: i64, mut y1: i64, w: i64, h: i64) -> Option<(i64, i64, i64, i64)> {
-    let code = |x: i64, y: i64| -> u8 { (x < 0) as u8 | (((x > w) as u8) << 1) | (((y < 0) as u8) << 2) | (((y > h) as u8) << 3) };
+pub fn clip(
+    mut x0: i64,
+    mut y0: i64,
+    mut x1: i64,
+    mut y1: i64,
+    w: i64,
+    h: i64,
+) -> Option<(i64, i64, i64, i64)> {
+    let code = |x: i64, y: i64| -> u8 {
+        (x < 0) as u8 | (((x > w) as u8) << 1) | (((y < 0) as u8) << 2) | (((y > h) as u8) << 3)
+    };
     let (mut c0, mut c1) = (code(x0, y0), code(x1, y1));
     // Each pass moves one end onto an edge; four edges are enough.
     for _ in 0..8 {

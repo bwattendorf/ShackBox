@@ -10,25 +10,32 @@ pub mod tx;
 
 use crate::dat::{LazyTables, hf_lazy};
 use crate::seq;
-use level::Bandwidth;
-use core::f64::consts::PI;
 use crate::sync::LazyLock;
+use core::f64::consts::PI;
+use level::Bandwidth;
 
 pub use crate::phasor::Phasors;
 
 /// ShackBox port: XARA kept all 150 000 whitening bits (one a byte); a
 /// frame reads only its first `k` (its information bits), so only as many
 /// as the longest level's are made.
-static WHITE: LazyLock<Vec<u8>> = LazyLock::new(|| seq::whitening_prefix(seq::HF_SEED, longest_k()));
+static WHITE: LazyLock<Vec<u8>> =
+    LazyLock::new(|| seq::whitening_prefix(seq::HF_SEED, longest_k()));
 
 fn longest_k() -> usize {
-    Bandwidth::ALL.iter().flat_map(|&bw| bw.levels().map(move |r| bw.level(r).k as usize)).max().unwrap_or(0)
+    Bandwidth::ALL
+        .iter()
+        .flat_map(|&bw| bw.levels().map(move |r| bw.level(r).k as usize))
+        .max()
+        .unwrap_or(0)
 }
 static PSK_PHASORS: LazyLock<Phasors> = LazyLock::new(|| phasors(seq::psk_phasor_index()));
 static OFDM_PHASORS: LazyLock<Phasors> = LazyLock::new(|| phasors(seq::ofdm_phasor_index()));
 
 fn phasors<const N: usize>(idx: Vec<[u8; N]>) -> Phasors {
-    Phasors::new(&idx, |d| num_complex::Complex64::from_polar(1.0, 2.0 * PI * f64::from(d) / 128.0))
+    Phasors::new(&idx, |d| {
+        num_complex::Complex64::from_polar(1.0, 2.0 * PI * f64::from(d) / 128.0)
+    })
 }
 
 /// The record tables for `bw`; each record's are made when first used

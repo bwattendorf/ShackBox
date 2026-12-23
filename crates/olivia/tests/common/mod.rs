@@ -6,7 +6,8 @@ use olivia::rx::Receiver;
 use olivia::Mode;
 use std::f64::consts::PI;
 
-pub const TEXT: &str = "CQ CQ DE K1ABC K1ABC PSE K\nThe quick brown fox jumps over the lazy dog 0123456789 / ?! = ";
+pub const TEXT: &str =
+    "CQ CQ DE K1ABC K1ABC PSE K\nThe quick brown fox jumps over the lazy dog 0123456789 / ?! = ";
 
 /// The transmitter's whole output for `text` at `rate`.
 pub fn tx(mode: Mode, text: &str, rate: u32, centre: u32, level: i16) -> Vec<f64> {
@@ -52,7 +53,11 @@ pub fn silence(secs: f64) -> Vec<f64> {
 pub struct Noise(u64);
 impl Noise {
     pub fn new(seed: u64) -> Self {
-        Noise(seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407) | 1)
+        Noise(
+            seed.wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407)
+                | 1,
+        )
     }
     fn u(&mut self) -> f64 {
         self.0 ^= self.0 << 13;
@@ -83,7 +88,9 @@ pub fn add_noise(x: &mut [f64], ps: f64, snr_db: f64, seed: u64) {
 }
 
 pub fn to_i16(x: &[f64]) -> Vec<i16> {
-    x.iter().map(|&v| v.round().clamp(-32768.0, 32767.0) as i16).collect()
+    x.iter()
+        .map(|&v| v.round().clamp(-32768.0, 32767.0) as i16)
+        .collect()
 }
 
 /// Run a receiver over audio in blocks; all text out.

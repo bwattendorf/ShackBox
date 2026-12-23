@@ -21,7 +21,10 @@ fn samples(path: &std::path::Path) -> Vec<i16> {
     assert_eq!(&b[..4], b"RIFF");
     // 44-byte canonical header, 16-bit mono 12 kHz.
     assert_eq!(u32::from_le_bytes(b[24..28].try_into().unwrap()), 12_000);
-    b[44..].chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect()
+    b[44..]
+        .chunks_exact(2)
+        .map(|c| i16::from_le_bytes([c[0], c[1]]))
+        .collect()
 }
 
 /// Messages WSJT-X decoded: the text after the "~", up to two spaces.
@@ -109,5 +112,8 @@ fn compare_with_wsjtx() {
     for (b, (h, n)) in &by_snr {
         println!("WSJT-X SNR {b:>3}..{:>3} dB: {h}/{n}", b + 2);
     }
-    println!("TOTAL {got_right} of {want} ({:.0}%), {extra} messages WSJT-X did not report", 100.0 * got_right as f64 / want as f64);
+    println!(
+        "TOTAL {got_right} of {want} ({:.0}%), {extra} messages WSJT-X did not report",
+        100.0 * got_right as f64 / want as f64
+    );
 }

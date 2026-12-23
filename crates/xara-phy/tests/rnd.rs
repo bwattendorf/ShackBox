@@ -1,6 +1,6 @@
-use xara_testkit::phy_common as common;
 use common::*;
 use xara_phy::rnd::VbRnd;
+use xara_testkit::phy_common as common;
 
 fn setup(steps: &xara_testkit::json::Value) -> VbRnd {
     let mut r = VbRnd::new();
@@ -9,7 +9,13 @@ fn setup(steps: &xara_testkit::json::Value) -> VbRnd {
             "rnd(-1)" => {
                 r.rnd(-1.0);
             }
-            s => r.randomize(s.strip_prefix("randomize(").and_then(|s| s.strip_suffix(')')).expect(s).parse().unwrap()),
+            s => r.randomize(
+                s.strip_prefix("randomize(")
+                    .and_then(|s| s.strip_suffix(')'))
+                    .expect(s)
+                    .parse()
+                    .unwrap(),
+            ),
         }
     }
     r
@@ -27,7 +33,12 @@ fn sequences() {
             assert_eq!(r.state(), hex_u32(&d[1]), "{name}");
         }
         for (key, want) in seq.as_object().unwrap() {
-            let Some(n) = key.strip_prefix("randint_").and_then(|k| k.strip_suffix("_x48")) else { continue };
+            let Some(n) = key
+                .strip_prefix("randint_")
+                .and_then(|k| k.strip_suffix("_x48"))
+            else {
+                continue;
+            };
             let mut r = r0;
             let got: Vec<u32> = (0..48).map(|_| r.rand_int(n.parse().unwrap())).collect();
             assert_eq!(got, u32s(want), "{name} {key}");
@@ -56,7 +67,11 @@ fn negative_and_zero() {
 fn randomize() {
     let c = load("rnd");
     for (d, want) in c["randomize_after_rnd_minus1"].as_object().unwrap() {
-        assert_eq!(VbRnd::stream(d.parse().unwrap()).state(), hex_u32(want), "randomize({d})");
+        assert_eq!(
+            VbRnd::stream(d.parse().unwrap()).state(),
+            hex_u32(want),
+            "randomize({d})"
+        );
     }
 }
 

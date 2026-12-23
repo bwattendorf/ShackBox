@@ -33,18 +33,23 @@ fn ss(call: &str, time: u32, khz: u32, rcvd: &str) -> Entry {
 #[test]
 fn sweepstakes_exchange_validation() {
     let r = sweepstakes::rules_cw();
-    for good in ["1 B W1AW 72 CT", "123 Q K9XYZ 99 ENY", "5 U N3QQ 01 EPA", "  7 M W4AA 70 EMA "] {
+    for good in [
+        "1 B W1AW 72 CT",
+        "123 Q K9XYZ 99 ENY",
+        "5 U N3QQ 01 EPA",
+        "  7 M W4AA 70 EMA ",
+    ] {
         assert!(r.exchange_ok(good.as_bytes()), "{good}");
     }
     for bad in [
-        "1 B W1AW 72",       // missing section
-        "1 Z W1AW 72 CT",    // precedence not Q/A/B/U/M/S
-        "1 B W1AW 7 CT",     // check is one digit
-        "1 B W1AW 072 CT",   // check is three digits
-        "1 B W 72 CT",       // not a call
-        "1 B W1AW 72 CT X",  // a field too many
-        "A B W1AW 72 CT",    // serial not a number
-        "1 BB W1AW 72 CT",   // precedence must be one letter
+        "1 B W1AW 72",      // missing section
+        "1 Z W1AW 72 CT",   // precedence not Q/A/B/U/M/S
+        "1 B W1AW 7 CT",    // check is one digit
+        "1 B W1AW 072 CT",  // check is three digits
+        "1 B W 72 CT",      // not a call
+        "1 B W1AW 72 CT X", // a field too many
+        "A B W1AW 72 CT",   // serial not a number
+        "1 BB W1AW 72 CT",  // precedence must be one letter
     ] {
         assert!(!r.exchange_ok(bad.as_bytes()), "{bad}");
     }
@@ -58,17 +63,58 @@ fn sweepstakes_hand_scored_log() {
     // band; the multiplier is each ARRL/RAC section once.
     let steps = [
         // (contact, points, dupe, bad exchange, new section)
-        (ss("K1ABC", 210000, 14030, "3 A K1ABC 95 EMA"), 2, false, false, true),
-        (ss("W2XYZ", 210100, 14031, "12 B W2XYZ 88 WNY"), 2, false, false, true),
-        (ss("K1ABC", 210200, 7030, "9 A K1ABC 95 EMA"), 0, true, false, false), // same call, other band
-        (ss("N3QQ", 210300, 14032, "5 U N3QQ 01 EPA"), 2, false, false, true),
-        (ss("W4AA", 210400, 14033, "7 M W4AA 70 EMA"), 2, false, false, false), // EMA already
-        (ss("K5XX", 210500, 14034, "1 X K5XX 99 CT"), 0, false, true, false),   // bad precedence
+        (
+            ss("K1ABC", 210000, 14030, "3 A K1ABC 95 EMA"),
+            2,
+            false,
+            false,
+            true,
+        ),
+        (
+            ss("W2XYZ", 210100, 14031, "12 B W2XYZ 88 WNY"),
+            2,
+            false,
+            false,
+            true,
+        ),
+        (
+            ss("K1ABC", 210200, 7030, "9 A K1ABC 95 EMA"),
+            0,
+            true,
+            false,
+            false,
+        ), // same call, other band
+        (
+            ss("N3QQ", 210300, 14032, "5 U N3QQ 01 EPA"),
+            2,
+            false,
+            false,
+            true,
+        ),
+        (
+            ss("W4AA", 210400, 14033, "7 M W4AA 70 EMA"),
+            2,
+            false,
+            false,
+            false,
+        ), // EMA already
+        (
+            ss("K5XX", 210500, 14034, "1 X K5XX 99 CT"),
+            0,
+            false,
+            true,
+            false,
+        ), // bad precedence
     ];
     let mut log: ContestLog<32> = ContestLog::new(sweepstakes::rules_cw());
     for (e, pts, dupe, bad, newm) in steps {
         let o = log.add(e).expect("record");
-        assert_eq!((o.points, o.dupe, o.bad_exchange, o.new_mult), (pts, dupe, bad, newm), "{}", e.call.as_str());
+        assert_eq!(
+            (o.points, o.dupe, o.bad_exchange, o.new_mult),
+            (pts, dupe, bad, newm),
+            "{}",
+            e.call.as_str()
+        );
     }
     assert_eq!(log.qso_points(), 8);
     assert_eq!(log.counted(), 4);
@@ -80,11 +126,23 @@ fn sweepstakes_hand_scored_log() {
 fn sweepstakes_cabrillo_round_trip() {
     use contest::cabrillo::{self, Header};
     let mut log: ContestLog<8> = ContestLog::new(sweepstakes::rules_cw());
-    log.add(ss("K1ABC", 210000, 14030, "3 A K1ABC 95 EMA")).expect("ok");
-    log.add(ss("W2XYZ", 210100, 7031, "12 B W2XYZ 88 WNY")).expect("ok");
+    log.add(ss("K1ABC", 210000, 14030, "3 A K1ABC 95 EMA"))
+        .expect("ok");
+    log.add(ss("W2XYZ", 210100, 7031, "12 B W2XYZ 88 WNY"))
+        .expect("ok");
     let mut buf = [0u8; 1024];
     let mut n = 0;
-    let h = Header { contest: "ARRL-SS-CW", callsign: "W1BAW", location: "CT", category_operator: "SINGLE-OP", category_power: "LOW", claimed_score: Some(log.score()), name: "Made Up", created_by: "ShackBox", ..Header::default() };
+    let h = Header {
+        contest: "ARRL-SS-CW",
+        callsign: "W1BAW",
+        location: "CT",
+        category_operator: "SINGLE-OP",
+        category_power: "LOW",
+        claimed_score: Some(log.score()),
+        name: "Made Up",
+        created_by: "ShackBox",
+        ..Header::default()
+    };
     n += cabrillo::write_header(&h, &mut buf[n..]).expect("header");
     for (e, _) in log.iter() {
         n += cabrillo::write_qso(e, "W1BAW", false, &mut buf[n..]).expect("qso");
@@ -100,10 +158,17 @@ fn sweepstakes_cabrillo_round_trip() {
     assert_eq!(find("CLAIMED-SCORE").as_deref(), Some("8")); // 4 points (2 QSOs x 2) x 2 sections
     assert!(tags.iter().any(|(t, _)| t == "END-OF-LOG:"));
     // The first QSO line carries the SS exchange, call and all.
-    let qso = core::str::from_utf8(&buf[..n]).unwrap().lines().find(|l| l.starts_with("QSO:")).unwrap();
+    let qso = core::str::from_utf8(&buf[..n])
+        .unwrap()
+        .lines()
+        .find(|l| l.starts_with("QSO:"))
+        .unwrap();
     assert!(qso.contains("W1BAW"), "own call: {qso}");
     assert!(qso.contains("K1ABC 95 EMA"), "received exchange: {qso}");
-    assert!(qso.contains("3 A K1ABC 95 EMA") || qso.contains("3 A"), "sent exchange: {qso}");
+    assert!(
+        qso.contains("3 A K1ABC 95 EMA") || qso.contains("3 A"),
+        "sent exchange: {qso}"
+    );
 }
 
 // ---- CQ WW DX ------------------------------------------------------------
@@ -146,11 +211,46 @@ fn cqww_hand_scored_log() {
         same: bool,
     }
     let log_in = [
-        C { call: "K1ABC", khz: 14030, rcvd: "599 05", cont: Continent::NorthAmerica, country: b"USA", same: true },
-        C { call: "VE3AAA", khz: 14031, rcvd: "599 05", cont: Continent::NorthAmerica, country: b"CAN", same: false },
-        C { call: "DL1XX", khz: 14032, rcvd: "599 14", cont: Continent::Europe, country: b"DEU", same: false },
-        C { call: "K2BBB", khz: 7030, rcvd: "599 05", cont: Continent::NorthAmerica, country: b"USA", same: true },
-        C { call: "K1ABC", khz: 14033, rcvd: "599 05", cont: Continent::NorthAmerica, country: b"USA", same: true }, // dupe
+        C {
+            call: "K1ABC",
+            khz: 14030,
+            rcvd: "599 05",
+            cont: Continent::NorthAmerica,
+            country: b"USA",
+            same: true,
+        },
+        C {
+            call: "VE3AAA",
+            khz: 14031,
+            rcvd: "599 05",
+            cont: Continent::NorthAmerica,
+            country: b"CAN",
+            same: false,
+        },
+        C {
+            call: "DL1XX",
+            khz: 14032,
+            rcvd: "599 14",
+            cont: Continent::Europe,
+            country: b"DEU",
+            same: false,
+        },
+        C {
+            call: "K2BBB",
+            khz: 7030,
+            rcvd: "599 05",
+            cont: Continent::NorthAmerica,
+            country: b"USA",
+            same: true,
+        },
+        C {
+            call: "K1ABC",
+            khz: 14033,
+            rcvd: "599 05",
+            cont: Continent::NorthAmerica,
+            country: b"USA",
+            same: true,
+        }, // dupe
     ];
     let mut log: ContestLog<16> = ContestLog::new(cqww::rules_cw());
     let dupes = [false, false, false, false, true];
@@ -189,7 +289,9 @@ fn cqww_hand_scored_log() {
 fn arrldx_dx_side_scores_states() {
     // A DX station (DL1XX) working W/VE stations: 3 points, state/province
     // multiplier per band.
-    let dx = |call: &str, time: u32, khz: u32, rcvd: &str| Entry::new(call, 20260221, time, khz * 1000, "CW").exchange("599 KW", rcvd);
+    let dx = |call: &str, time: u32, khz: u32, rcvd: &str| {
+        Entry::new(call, 20260221, time, khz * 1000, "CW").exchange("599 KW", rcvd)
+    };
     let steps = [
         (dx("K1ABC", 0, 14030, "599 MA"), 3, false, false, true),
         (dx("W2XYZ", 1, 14031, "599 NY"), 3, false, false, true),
@@ -197,12 +299,17 @@ fn arrldx_dx_side_scores_states() {
         (dx("K1ABC", 3, 7030, "599 MA"), 3, false, false, true), // MA new on 40 m
         (dx("K1ABC", 4, 14033, "599 MA"), 0, true, false, false), // same band dupe
         (dx("KL7AK", 5, 14034, "599 AK"), 0, false, true, false), // Alaska is DX, not a state
-        (dx("N0QQ", 6, 14035, "599 ZZ"), 0, false, true, false),  // not a state/province
+        (dx("N0QQ", 6, 14035, "599 ZZ"), 0, false, true, false), // not a state/province
     ];
     let mut log: ContestLog<16> = ContestLog::new(arrldx::rules_dx_cw());
     for (e, pts, dupe, bad, newm) in steps {
         let o = log.add(e).expect("record");
-        assert_eq!((o.points, o.dupe, o.bad_exchange, o.new_mult), (pts, dupe, bad, newm), "{}", e.call.as_str());
+        assert_eq!(
+            (o.points, o.dupe, o.bad_exchange, o.new_mult),
+            (pts, dupe, bad, newm),
+            "{}",
+            e.call.as_str()
+        );
     }
     assert_eq!(log.qso_points(), 12);
     assert_eq!(log.counted(), 4);
@@ -222,10 +329,30 @@ fn arrldx_wve_side_counts_dxcc_from_supplied_labels() {
         entity: &'static [u8],
     }
     let steps = [
-        C { call: "DL1XX", khz: 14030, rcvd: "599 100", entity: b"DEU" },
-        C { call: "JA1AA", khz: 14031, rcvd: "599 KW", entity: b"JPN" },
-        C { call: "DL1XX", khz: 7030, rcvd: "599 100", entity: b"DEU" }, // DEU new on 40 m
-        C { call: "DL1XX", khz: 14032, rcvd: "599 100", entity: b"DEU" }, // same band dupe
+        C {
+            call: "DL1XX",
+            khz: 14030,
+            rcvd: "599 100",
+            entity: b"DEU",
+        },
+        C {
+            call: "JA1AA",
+            khz: 14031,
+            rcvd: "599 KW",
+            entity: b"JPN",
+        },
+        C {
+            call: "DL1XX",
+            khz: 7030,
+            rcvd: "599 100",
+            entity: b"DEU",
+        }, // DEU new on 40 m
+        C {
+            call: "DL1XX",
+            khz: 14032,
+            rcvd: "599 100",
+            entity: b"DEU",
+        }, // same band dupe
     ];
     let mut log: ContestLog<16> = ContestLog::new(arrldx::rules_wve_cw());
     let dupes = [false, false, false, true];
@@ -264,7 +391,9 @@ fn arrldx_exchange_validation() {
         assert!(!d.exchange_ok(bad.as_bytes()), "dx {bad}");
     }
     assert!(contest::is_wve_loc(b"MA") && contest::is_wve_loc(b"ON") && contest::is_wve_loc(b"DC"));
-    assert!(!contest::is_wve_loc(b"AK") && !contest::is_wve_loc(b"HI") && !contest::is_wve_loc(b"ZZ"));
+    assert!(
+        !contest::is_wve_loc(b"AK") && !contest::is_wve_loc(b"HI") && !contest::is_wve_loc(b"ZZ")
+    );
 }
 
 // ---- Winter Field Day ----------------------------------------------------
@@ -290,7 +419,12 @@ fn wfd_exchange_and_classes() {
     assert_eq!(&b[..n], b"12M");
     assert!(wfd::class_text(0, wfd::Class::Home, &mut b).is_none());
     assert!(wfd::class_text(100, wfd::Class::Home, &mut b).is_none());
-    for c in [wfd::Class::Home, wfd::Class::Indoor, wfd::Class::Outdoor, wfd::Class::Mobile] {
+    for c in [
+        wfd::Class::Home,
+        wfd::Class::Indoor,
+        wfd::Class::Outdoor,
+        wfd::Class::Mobile,
+    ] {
         assert_eq!(wfd::Class::from_letter(c.letter()), Some(c));
     }
     assert!(wfd::Class::from_letter(b'X').is_none());
@@ -300,7 +434,19 @@ fn wfd_exchange_and_classes() {
 fn wfd_objectives_and_score() {
     use wfd::Objective::*;
     // Every objective completed gives the maximum multiplier.
-    let all = [AlternatePower, AwayFromHome, MultipleAntennas, SatelliteFm, SatelliteSsbCw, Winlink, Bulletin, SixBands, MultipleModes, Qrp, SixHours];
+    let all = [
+        AlternatePower,
+        AwayFromHome,
+        MultipleAntennas,
+        SatelliteFm,
+        SatelliteSsbCw,
+        Winlink,
+        Bulletin,
+        SixBands,
+        MultipleModes,
+        Qrp,
+        SixHours,
+    ];
     assert_eq!(wfd::objective_mult(&all), wfd::MAX_OBJECTIVE_MULT);
     assert_eq!(wfd::MAX_OBJECTIVE_MULT, 26);
     // Each kind counts once; order and repeats do not matter.
@@ -324,7 +470,12 @@ fn wfd_objectives_and_score() {
     let mut log: ContestLog<16> = ContestLog::new(wfd::rules());
     for (e, pts, dupe, bad) in steps {
         let o = log.add(e).expect("record");
-        assert_eq!((o.points, o.dupe, o.bad_exchange), (pts, dupe, bad), "{}", e.call.as_str());
+        assert_eq!(
+            (o.points, o.dupe, o.bad_exchange),
+            (pts, dupe, bad),
+            "{}",
+            e.call.as_str()
+        );
     }
     assert_eq!(log.qso_points(), 7); // 2 + 1 + 2 + 1 + 1
     let om = wfd::objective_mult(&[SixBands, Qrp, SixHours]); // 6 + 4 + 2
@@ -358,7 +509,9 @@ fn state_party_classify() {
 #[test]
 fn state_party_out_of_state_counts_counties() {
     let p = stateqso::party("XX-QSO-PARTY", false, COUNTIES);
-    let qp = |call: &str, t: u32, khz: u32, mode: &str, rcvd: &str| Entry::new(call, 20260411, t, khz * 1000, mode).exchange("599 CT", rcvd);
+    let qp = |call: &str, t: u32, khz: u32, mode: &str, rcvd: &str| {
+        Entry::new(call, 20260411, t, khz * 1000, mode).exchange("599 CT", rcvd)
+    };
     let steps = [
         (qp("K1ABC", 0, 14030, "CW", "599 AAA"), 2, false),
         (qp("K2DEF", 1, 14031, "CW", "599 BBB"), 2, false),
@@ -378,7 +531,9 @@ fn state_party_out_of_state_counts_counties() {
 #[test]
 fn state_party_in_state_counts_states_provinces_dx_and_counties() {
     let p = stateqso::party("XX-QSO-PARTY", true, COUNTIES);
-    let qp = |call: &str, t: u32, khz: u32, rcvd: &str| Entry::new(call, 20260411, t, khz * 1000, "CW").exchange("599 AAA", rcvd);
+    let qp = |call: &str, t: u32, khz: u32, rcvd: &str| {
+        Entry::new(call, 20260411, t, khz * 1000, "CW").exchange("599 AAA", rcvd)
+    };
     let steps = [
         qp("K1ABC", 0, 14030, "599 AAA"), // county
         qp("W2XYZ", 1, 14031, "599 NY"),  // state
@@ -404,13 +559,24 @@ fn parsers_never_panic_on_junk() {
     // not panic or hang.
     let mut state: u64 = 0x1234_5678_9abc_def0;
     let mut next = || {
-        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         (state >> 33) as u32
     };
     const CHARS: &[u8] = b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/   QABUMSHIOMDX\xff\x00\t";
     let party = stateqso::party("XX-QSO-PARTY", true, COUNTIES);
     let party2 = stateqso::party("XX-QSO-PARTY", false, COUNTIES);
-    let kinds = [Kind::Precedence, Kind::Check, Kind::Call, Kind::WfdClass, Kind::WveLoc, Kind::Serial, Kind::Rst, Kind::Zone];
+    let kinds = [
+        Kind::Precedence,
+        Kind::Check,
+        Kind::Call,
+        Kind::WfdClass,
+        Kind::WveLoc,
+        Kind::Serial,
+        Kind::Rst,
+        Kind::Zone,
+    ];
     for _ in 0..30_000 {
         let len = (next() % 40) as usize;
         let mut v = vec![0u8; len];
@@ -439,7 +605,13 @@ fn parsers_never_panic_on_junk() {
 fn distinct_counters() {
     assert_eq!(contest::count_distinct(&[b"A", b"B", b"A", b"", b"C"]), 3);
     assert_eq!(contest::count_distinct(&[]), 0);
-    let items: &[(&[u8], &[u8])] = &[(b"20M", b"05"), (b"20M", b"05"), (b"40M", b"05"), (b"20M", b"14"), (b"40M", b"")];
+    let items: &[(&[u8], &[u8])] = &[
+        (b"20M", b"05"),
+        (b"20M", b"05"),
+        (b"40M", b"05"),
+        (b"20M", b"14"),
+        (b"40M", b""),
+    ];
     assert_eq!(contest::count_distinct_per_band(items), 3);
     assert_eq!(Scope::Once, Scope::Once); // keep the import used
 }

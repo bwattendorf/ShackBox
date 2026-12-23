@@ -1,5 +1,7 @@
 use tz::file::{Error, Source, Table};
-use tz::rules::{civil_from_days, days_from_civil, last_sunday, nth_sunday, offset_at, transitions, weekday};
+use tz::rules::{
+    civil_from_days, days_from_civil, last_sunday, nth_sunday, offset_at, transitions, weekday,
+};
 use tz::{Rule, Zone};
 
 const TABLE: &[u8] = include_bytes!("../data/TZ.BIN");
@@ -105,9 +107,21 @@ fn places_elsewhere() {
 #[test]
 fn open_sea_has_nautical_or_polygon_zones() {
     // Mid-Atlantic at 40 W: UTC-3 (nautical band 37.5-52.5 W).
-    assert_eq!(zone(35.0, -40.0), Zone { std_min: -180, rule: Rule::None });
+    assert_eq!(
+        zone(35.0, -40.0),
+        Zone {
+            std_min: -180,
+            rule: Rule::None
+        }
+    );
     // Poles and the date line still answer.
-    for (lat, lon) in [(90.0, 0.0), (-90.0, 0.0), (0.0, 180.0), (0.0, -180.0), (89.99, 179.99)] {
+    for (lat, lon) in [
+        (90.0, 0.0),
+        (-90.0, 0.0),
+        (0.0, 180.0),
+        (0.0, -180.0),
+        (89.99, 179.99),
+    ] {
         let z = zone(lat, lon);
         assert!((-720..=840).contains(&z.std_min), "{lat} {lon}: {z:?}");
     }
@@ -130,26 +144,68 @@ fn civil_dates() {
 // Published change-over dates (as generally known) for 2024.
 #[test]
 fn changeover_instants_2024() {
-    let us = Zone { std_min: -300, rule: Rule::Us };
-    assert_eq!(transitions(us, 2024), Some((unix(2024, 3, 10, 7, 0), unix(2024, 11, 3, 6, 0))));
-    let pac = Zone { std_min: -480, rule: Rule::Us };
-    assert_eq!(transitions(pac, 2024), Some((unix(2024, 3, 10, 10, 0), unix(2024, 11, 3, 9, 0))));
-    let eu = Zone { std_min: 60, rule: Rule::Eu };
-    assert_eq!(transitions(eu, 2024), Some((unix(2024, 3, 31, 1, 0), unix(2024, 10, 27, 1, 0))));
-    let au = Zone { std_min: 600, rule: Rule::Au };
+    let us = Zone {
+        std_min: -300,
+        rule: Rule::Us,
+    };
+    assert_eq!(
+        transitions(us, 2024),
+        Some((unix(2024, 3, 10, 7, 0), unix(2024, 11, 3, 6, 0)))
+    );
+    let pac = Zone {
+        std_min: -480,
+        rule: Rule::Us,
+    };
+    assert_eq!(
+        transitions(pac, 2024),
+        Some((unix(2024, 3, 10, 10, 0), unix(2024, 11, 3, 9, 0)))
+    );
+    let eu = Zone {
+        std_min: 60,
+        rule: Rule::Eu,
+    };
+    assert_eq!(
+        transitions(eu, 2024),
+        Some((unix(2024, 3, 31, 1, 0), unix(2024, 10, 27, 1, 0)))
+    );
+    let au = Zone {
+        std_min: 600,
+        rule: Rule::Au,
+    };
     // Starts 6 Oct 02:00 AEST (5 Oct 16:00 UTC); ends 7 Apr 03:00 AEDT
     // (6 Apr 16:00 UTC).
-    assert_eq!(transitions(au, 2024), Some((unix(2024, 10, 5, 16, 0), unix(2024, 4, 6, 16, 0))));
-    let nz = Zone { std_min: 720, rule: Rule::Nz };
+    assert_eq!(
+        transitions(au, 2024),
+        Some((unix(2024, 10, 5, 16, 0), unix(2024, 4, 6, 16, 0)))
+    );
+    let nz = Zone {
+        std_min: 720,
+        rule: Rule::Nz,
+    };
     // Starts 29 Sep 02:00 NZST (28 Sep 14:00 UTC); ends 7 Apr 03:00 NZDT
     // (6 Apr 14:00 UTC).
-    assert_eq!(transitions(nz, 2024), Some((unix(2024, 9, 28, 14, 0), unix(2024, 4, 6, 14, 0))));
-    assert_eq!(transitions(Zone { std_min: -420, rule: Rule::None }, 2024), None);
+    assert_eq!(
+        transitions(nz, 2024),
+        Some((unix(2024, 9, 28, 14, 0), unix(2024, 4, 6, 14, 0)))
+    );
+    assert_eq!(
+        transitions(
+            Zone {
+                std_min: -420,
+                rule: Rule::None
+            },
+            2024
+        ),
+        None
+    );
 }
 
 #[test]
 fn offsets_through_the_year() {
-    let east = Zone { std_min: -300, rule: Rule::Us };
+    let east = Zone {
+        std_min: -300,
+        rule: Rule::Us,
+    };
     // Today (17 Dec 2026): EST, -5 h.
     let o = offset_at(east, unix(2026, 12, 17, 18, 0));
     assert_eq!((o.minutes, o.dst, o.known), (-300, false, true));
@@ -157,22 +213,41 @@ fn offsets_through_the_year() {
     // 02:00 EST = 07:00 UTC).
     assert_eq!(offset_at(east, unix(2027, 3, 14, 7, 0) - 1).minutes, -300);
     assert_eq!(offset_at(east, unix(2027, 3, 14, 7, 0)).minutes, -240);
-    assert_eq!(offset_at(east, unix(2027, 3, 8, 12, 0)).minutes, -300, "8 March 2027 is still EST");
+    assert_eq!(
+        offset_at(east, unix(2027, 3, 8, 12, 0)).minutes,
+        -300,
+        "8 March 2027 is still EST"
+    );
     // Back on 7 Nov 2027 at 02:00 EDT = 06:00 UTC.
     assert_eq!(offset_at(east, unix(2027, 11, 7, 6, 0) - 1).minutes, -240);
     assert_eq!(offset_at(east, unix(2027, 11, 7, 6, 0)).minutes, -300);
     // Arizona never changes.
-    let az = Zone { std_min: -420, rule: Rule::None };
+    let az = Zone {
+        std_min: -420,
+        rule: Rule::None,
+    };
     assert_eq!(offset_at(az, unix(2027, 7, 1, 0, 0)).minutes, -420);
     // Sydney: summer in January, winter in July.
-    let syd = Zone { std_min: 600, rule: Rule::Au };
+    let syd = Zone {
+        std_min: 600,
+        rule: Rule::Au,
+    };
     assert_eq!(offset_at(syd, unix(2027, 1, 10, 0, 0)).minutes, 660);
     assert_eq!(offset_at(syd, unix(2027, 7, 10, 0, 0)).minutes, 600);
     // New Year in Auckland (31 Dec 11:00 UTC) is in summer time.
-    let akl = Zone { std_min: 720, rule: Rule::Nz };
+    let akl = Zone {
+        std_min: 720,
+        rule: Rule::Nz,
+    };
     assert!(offset_at(akl, unix(2026, 12, 31, 11, 0)).dst);
     // A rule not built in gives the standard offset, marked unknown.
-    let o = offset_at(Zone { std_min: -240, rule: Rule::Unknown }, unix(2027, 1, 1, 0, 0));
+    let o = offset_at(
+        Zone {
+            std_min: -240,
+            rule: Rule::Unknown,
+        },
+        unix(2027, 1, 1, 0, 0),
+    );
     assert_eq!((o.minutes, o.dst, o.known), (-240, false, false));
 }
 
@@ -204,7 +279,11 @@ fn damaged_tables_are_refused() {
         fn read(&mut self, offset: u32, buf: &mut [u8]) -> usize {
             let mut s = self.0;
             let n = s.read(offset, buf);
-            if self.1 { n / 2 } else { n }
+            if self.1 {
+                n / 2
+            } else {
+                n
+            }
         }
     }
     let mut s = Short(TABLE, false);

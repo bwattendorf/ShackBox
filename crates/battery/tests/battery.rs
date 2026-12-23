@@ -126,7 +126,10 @@ fn heavy_transmit_duty_stays_sane() {
                 let true_min = remaining / blended * 60.0;
                 if true_min >= 15.0 {
                     let err = (m as f64 - true_min).abs() / true_min;
-                    assert!(err < 0.25, "got {m} min vs true {true_min:.0}, err {err:.2}");
+                    assert!(
+                        err < 0.25,
+                        "got {m} min vs true {true_min:.0}, err {err:.2}"
+                    );
                 }
                 assert!(matches!(shown, Status::Ok(_)));
                 last_min = Some(m);
@@ -241,7 +244,10 @@ fn charging_is_refused() {
         }
         t += 1_000;
     }
-    assert!(saw_charging, "a sustained voltage rise was not flagged as charging");
+    assert!(
+        saw_charging,
+        "a sustained voltage rise was not flagged as charging"
+    );
 }
 
 #[test]
@@ -298,7 +304,8 @@ fn internal_resistance_is_learned() {
         t += 1_000;
     }
     for _ in 0..20 {
-        est.push(t, measured_mv(soc, 2_000, R), 2_000, true).unwrap();
+        est.push(t, measured_mv(soc, 2_000, R), 2_000, true)
+            .unwrap();
         t += 1_000;
     }
     let r = est.r_mohm();
@@ -339,5 +346,8 @@ fn a_clock_gap_does_not_count_as_load() {
         t += 1_000;
     }
     let after = est.average_ma().unwrap();
-    assert!((before - 400).abs() < 30 && (after - 400).abs() < 30, "{before} {after}");
+    assert!(
+        (before - 400).abs() < 30 && (after - 400).abs() < 30,
+        "{before} {after}"
+    );
 }

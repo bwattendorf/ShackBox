@@ -14,7 +14,9 @@ pub enum Verdict {
     Right,
     /// Wrong; the item is sent again. `left`: further tries after this one
     /// (`u8::MAX` = until right).
-    Again { left: u8 },
+    Again {
+        left: u8,
+    },
     /// Wrong and out of tries: move on to the next item.
     Missed,
     /// No item was waiting for an answer.
@@ -80,7 +82,12 @@ impl Echo {
     }
 
     /// Judge the operator's answer.
-    pub fn answer(&mut self, s: &Settings, answer: &str, progress: Option<&mut Progress>) -> Verdict {
+    pub fn answer(
+        &mut self,
+        s: &Settings,
+        answer: &str,
+        progress: Option<&mut Progress>,
+    ) -> Verdict {
         if !self.waiting {
             return Verdict::NoPrompt;
         }
@@ -127,7 +134,9 @@ impl Echo {
             self.waiting = false;
             Verdict::Missed
         } else {
-            Verdict::Again { left: repeats - self.misses }
+            Verdict::Again {
+                left: repeats - self.misses,
+            }
         }
     }
 }

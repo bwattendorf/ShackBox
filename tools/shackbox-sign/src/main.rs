@@ -5,8 +5,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use shackbox_sign::{
-    build_manifest, firmware_line, hex, keygen, read_public, read_secret, replace, sign_manifest, verify, write_new,
-    Error, Release,
+    build_manifest, firmware_line, hex, keygen, read_public, read_secret, replace, sign_manifest,
+    verify, write_new, Error, Release,
 };
 
 const HELP: &str = "\
@@ -55,14 +55,19 @@ struct Args {
 
 impl Args {
     fn parse(it: impl Iterator<Item = String>, known: &[&str]) -> Result<Args, Fail> {
-        let mut a = Args { opts: Vec::new(), plain: Vec::new() };
+        let mut a = Args {
+            opts: Vec::new(),
+            plain: Vec::new(),
+        };
         let mut it = it.peekable();
         while let Some(s) = it.next() {
             if let Some(name) = s.strip_prefix("--") {
                 if !known.contains(&name) {
                     return Err(Fail::Usage(format!("unknown option --{name}")));
                 }
-                let v = it.next().ok_or_else(|| Fail::Usage(format!("--{name} needs a value")))?;
+                let v = it
+                    .next()
+                    .ok_or_else(|| Fail::Usage(format!("--{name} needs a value")))?;
                 a.opts.push((name.to_string(), v));
             } else {
                 a.plain.push(s);
@@ -72,7 +77,11 @@ impl Args {
     }
 
     fn one(&self, name: &str) -> Result<Option<String>, Fail> {
-        let mut v = self.opts.iter().filter(|(n, _)| n == name).map(|(_, v)| v.clone());
+        let mut v = self
+            .opts
+            .iter()
+            .filter(|(n, _)| n == name)
+            .map(|(_, v)| v.clone());
         let first = v.next();
         if v.next().is_some() {
             return Err(Fail::Usage(format!("--{name} given twice")));
@@ -81,16 +90,22 @@ impl Args {
     }
 
     fn need(&self, name: &str) -> Result<String, Fail> {
-        self.one(name)?.ok_or_else(|| Fail::Usage(format!("--{name} is needed")))
+        self.one(name)?
+            .ok_or_else(|| Fail::Usage(format!("--{name} is needed")))
     }
 
     fn all(&self, name: &str) -> Vec<String> {
-        self.opts.iter().filter(|(n, _)| n == name).map(|(_, v)| v.clone()).collect()
+        self.opts
+            .iter()
+            .filter(|(n, _)| n == name)
+            .map(|(_, v)| v.clone())
+            .collect()
     }
 }
 
 fn number(name: &str, s: &str) -> Result<u32, Fail> {
-    s.parse::<u32>().map_err(|_| Fail::Usage(format!("--{name} must be a whole number 0..4294967295")))
+    s.parse::<u32>()
+        .map_err(|_| Fail::Usage(format!("--{name} must be a whole number 0..4294967295")))
 }
 
 fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
@@ -100,7 +115,10 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
             if !a.plain.is_empty() {
                 return Err(Fail::Usage("keygen takes no plain arguments".into()));
             }
-            let pk = keygen(&PathBuf::from(a.need("out")?), &PathBuf::from(a.need("pub")?))?;
+            let pk = keygen(
+                &PathBuf::from(a.need("out")?),
+                &PathBuf::from(a.need("pub")?),
+            )?;
             println!("public key: {}", hex(&pk));
             println!("firmware trusted-key line:");
             println!("{}", firmware_line(&pk));
@@ -108,7 +126,10 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
             Ok(())
         }
         "manifest" => {
-            let a = Args::parse(rest, &["dir", "seq", "version", "channel", "min-seq", "out"])?;
+            let a = Args::parse(
+                rest,
+                &["dir", "seq", "version", "channel", "min-seq", "out"],
+            )?;
             let rel = Release {
                 seq: number("seq", &a.need("seq")?)?,
                 version: a.need("version")?,
@@ -119,10 +140,18 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
                 return Err(Fail::Usage("--channel must be release or beta".into()));
             }
             let out = PathBuf::from(a.need("out")?);
-            let files = if a.plain.is_empty() { None } else { Some(a.plain.as_slice()) };
+            let files = if a.plain.is_empty() {
+                None
+            } else {
+                Some(a.plain.as_slice())
+            };
             let body = build_manifest(&PathBuf::from(a.need("dir")?), &rel, files)?;
             write_new(&out, body.as_bytes())?;
-            println!("wrote {} (unsigned, {} files)", out.display(), body.lines().filter(|l| l.starts_with("file ")).count());
+            println!(
+                "wrote {} (unsigned, {} files)",
+                out.display(),
+                body.lines().filter(|l| l.starts_with("file ")).count()
+            );
             Ok(())
         }
         "sign" => {
@@ -131,7 +160,8 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
                 return Err(Fail::Usage("sign needs exactly one manifest file".into()));
             };
             let mpath = PathBuf::from(m);
-            let text = std::fs::read(&mpath).map_err(|e| Fail::Refused(format!("cannot read {}: {e}", mpath.display())))?;
+            let text = std::fs::read(&mpath)
+                .map_err(|e| Fail::Refused(format!("cannot read {}: {e}", mpath.display())))?;
             let secret = read_secret(&PathBuf::from(a.need("key")?))?;
             let signed = sign_manifest(&secret, &text)?;
             drop(secret);
@@ -151,9 +181,13 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
             if pubs.is_empty() || pubs.len() > update::manifest::MAX_KEYS {
                 return Err(Fail::Usage("give 1 to 4 --pub files".into()));
             }
-            let keys = pubs.iter().map(|p| read_public(&PathBuf::from(p))).collect::<Result<Vec<_>, _>>()?;
+            let keys = pubs
+                .iter()
+                .map(|p| read_public(&PathBuf::from(p)))
+                .collect::<Result<Vec<_>, _>>()?;
             let mpath = PathBuf::from(m);
-            let text = std::fs::read(&mpath).map_err(|e| Fail::Refused(format!("cannot read {}: {e}", mpath.display())))?;
+            let text = std::fs::read(&mpath)
+                .map_err(|e| Fail::Refused(format!("cannot read {}: {e}", mpath.display())))?;
             match verify(&keys, &PathBuf::from(a.need("dir")?), &text) {
                 Ok(man) => {
                     println!(
