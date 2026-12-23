@@ -542,6 +542,11 @@ export TEST_SRC_hc_app := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL)
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c
+# test_world_card: WORLD.MAP into the caller's own buffers (no heap; the
+# HamClock app's reader) from a card image: good, missing, cut, flipped,
+# too long, a read error, no card
+TESTS += world_card
+export TEST_SRC_world_card := app/world_card.c app/world_map.c app/sun.c app/maiden.c
 # test_call_log: the RX HISTORY's file on a card image
 TESTS += call_log
 export TEST_SRC_call_log := fs/fat.c fs/sd_paths.c
