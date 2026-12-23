@@ -43,6 +43,7 @@
 #include "mmu.h"
 #include "pins.h"
 #include "power.h"
+#include "spin_wait.h"
 #include "wdt.h"
 
 #define STBCR10     REG8(0xFCFE043C)
@@ -99,24 +100,16 @@ static void delay_us(uint32_t us)
 }
 
 /* wait until (@reg & @mask) == @want, at most @ms; 1 if it came */
+/* The waits below: SPIN_UNTIL (spin_wait.h), so that a task switch in
+ * the middle cannot make a wait time out after its condition came true. */
 static int wait16(volatile uint16_t *reg, uint16_t mask, uint16_t want, uint32_t ms)
 {
-    uint32_t t0 = ticks();
-
-    while ((*reg & mask) != want)
-        if (ticks() - t0 > ms * TICKS_PER_MS)
-            return 0;
-    return 1;
+    return SPIN_UNTIL((*reg & mask) == want, ms * TICKS_PER_MS, ticks());
 }
 
 static int wait_rx(uint32_t base, unsigned n)
 {
-    uint32_t t0 = ticks();
-
-    while (RX_COUNT(base) < n)
-        if (ticks() - t0 > 10 * TICKS_PER_MS)
-            return 0;
-    return 1;
+    return SPIN_UNTIL(RX_COUNT(base) >= n, 10 * TICKS_PER_MS, ticks());
 }
 
 static void out_pin(int port, uint16_t bit, int level)
@@ -534,22 +527,12 @@ int dsp_has_data(void)
 
 int dsp_wait_data(uint32_t us)
 {
-    uint32_t t0 = ticks();
-
-    while (!(PPR(7) & HSK0))
-        if (ticks() - t0 > us * TICKS_PER_US)
-            return 0;
-    return 1;
+    return SPIN_UNTIL(PPR(7) & HSK0, us * TICKS_PER_US, ticks());
 }
 
 int dsp_wait_idle(uint32_t us)
 {
-    uint32_t t0 = ticks();
-
-    while (PPR(7) & HSK0)
-        if (ticks() - t0 > us * TICKS_PER_US)
-            return 0;
-    return 1;
+    return SPIN_UNTIL(!(PPR(7) & HSK0), us * TICKS_PER_US, ticks());
 }
 
 void dsp_pause_us(uint32_t us)
@@ -617,16 +600,12 @@ static uint32_t stream_word(const uint8_t *p, uint32_t i)
  * 0 if RSPI3 never finished it. */
 static int fast_word(uint32_t w)
 {
-    uint32_t t0 = ticks();
-
     wdt_kick();                         /* interrupts are off (fast_send): the kicks here */
     SPDR32(RSPI3) = w;
-    while (!RX_COUNT(RSPI3))
-        if (ticks() - t0 > 10 * TICKS_PER_MS)
-            return 0;
-    while (!(SPSR(RSPI3) & 0x40))       /* TEND: the word is out */
-        if (ticks() - t0 > 10 * TICKS_PER_MS)
-            return 0;
+    if (!SPIN_UNTIL(RX_COUNT(RSPI3), 10 * TICKS_PER_MS, ticks()))
+        return 0;
+    if (!SPIN_UNTIL(SPSR(RSPI3) & 0x40, 10 * TICKS_PER_MS, ticks()))
+        return 0;                       /* TEND: the word is out (each wait 10 ms at most) */
     while (RX_COUNT(RSPI3))
         (void)SPDR32(RSPI3);
     return 1;
@@ -635,13 +614,8 @@ static int fast_word(uint32_t w)
 /* wait until P7_6 is @level, at most @ms; 1 if it came */
 static int wait_hsk0(int level, uint32_t ms)
 {
-    uint32_t t0 = ticks();
-
     wdt_kick();                         /* at most 100 ms each, under the WDT's 131 */
-    while (!!(PPR(7) & HSK0) != level)
-        if (ticks() - t0 > ms * TICKS_PER_MS)
-            return 0;
-    return 1;
+    return SPIN_UNTIL(!!(PPR(7) & HSK0) == level, ms * TICKS_PER_MS, ticks());
 }
 
 /* RSPI3 set up for the stream after the kernel, and on, before the SHARC
