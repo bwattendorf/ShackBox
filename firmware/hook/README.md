@@ -299,8 +299,9 @@ on again holding POWER to start the stock firmware.
 
 The deep-standby path (no POWER wake, USB cable in) runs from flash with
 the MMU and caches off, as `start_program` leaves them, and writes only the
-registers ShackBox's switch-off writes on every switch-off. Not yet run on
-a radio. Should the chip fail to enter deep standby, it waits in WFI: the
+registers ShackBox's switch-off writes on every switch-off. Run on the
+radio 2026-12-23: three switch-offs with the cable in, each tap of POWER
+started ShackBox (docs/BOOT_USB.md). Should the chip fail to enter deep standby, it waits in WFI: the
 radio looks off and POWER does nothing. Then unplug the USB cable and take
 the battery off for 30 s: without the cable a cold start goes to the stock
 firmware, as before, and SET > SD Card > Firmware Update with

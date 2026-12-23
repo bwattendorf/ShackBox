@@ -200,8 +200,19 @@ runs.
 
 ## Not tested yet
 
-- Not run on a radio. The bench procedure is in `hook/README.md` and
-  below.
+- Run on the radio: see "On the radio" below. Not yet: the diagnostic
+  hook's three flashes, a radio left switched off on USB for hours.
+
+## On the radio
+
+On the radio 2026-12-23 (Bruce present; hook 9152 bytes, 705SDB40.dat
+sha256 502f781e..., installed with stock's Firmware Update; card int16.3):
+ShackBox switched off with the USB cable in, 30 s, a tap of POWER:
+ShackBox, 3 times of 3. POWER held: the stock firmware. The stock
+firmware switched off with the cable in still keeps the next press
+(it never fully switches off on USB power; the hook cannot run until
+the cable is out once), as expected. The deep-standby path has not
+hung once.
 
 ## Bench procedure (Bruce, at the radio)
 

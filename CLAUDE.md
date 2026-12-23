@@ -1044,6 +1044,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   with him present after an emulator test); branch hook-usb-wake. Also
   check why the start log says "wake sources armed at the last switch-off:
   none".
+  FIXED (hook 8469f47f6 on master, from hookfix f20ecfe7; emulator 12-20)
+  and RETESTED ON THE RADIO 2026-12-23 (Bruce present, new hook installed
+  by Firmware Update, sha256 502f781e): ShackBox switched off with USB in,
+  30 s, tap: ShackBox 3 of 3; POWER held: stock. Stock switched off on
+  USB still keeps the press until the cable is out once (stock's own
+  behaviour). Added; issue #1 closed. The release still ships the old
+  hook until beta.1 is packaged from this master.
 - Fix: the Wi-Fi task calls float-using library code (web PTT) without a
   FreeRTOS floating-point context, which can corrupt other tasks' FPU
   registers (found 2026-12-20 by reading, web-ptt-tx work). Being fixed in
