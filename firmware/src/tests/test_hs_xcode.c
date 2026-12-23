@@ -1096,6 +1096,41 @@ static void net_to_rf(void)
         hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 5);
         CHECK(air.xc_mem == 0);
         CHECK_EQ((int)lent_now, 0);
+        /* #107: the next call begins while the voc task is still inside the
+           last call's take (its memory not back yet): the same codecs, so
+           that memory is used again, not "no memory to transcode" */
+        heap_left = one;                /* room for one block only */
+        CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 10000), HSA_OK);
+        keyed = TXG_SRC_HOTSPOT;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+        hs_air_frame(&air, fa[0], &fl, t_now += 20);
+        hs_air_take(&air, HSC_DSTAR, o);
+        keyed = -1;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        CHECK_EQ(air.state, HSA_IDLE);
+        air.voc_in = 1;                 /* still inside its take */
+        {
+            void *held = air.xc_mem;
+            uint32_t calls = air.calls;
+
+            CHECK(held != 0);
+            CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 20), HSA_OK);
+            CHECK(air.xc_mem == held);  /* the same block */
+            CHECK_EQ((int)lent_now, (int)one);  /* not a second one */
+            CHECK_EQ(air.calls, calls + 1);
+            air.voc_in = 0;
+            keyed = TXG_SRC_HOTSPOT;
+            hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now);
+            hs_air_frame(&air, fa[0], &fl, t_now += 20);
+            hs_air_take(&air, HSC_DSTAR, o);
+            CHECK_EQ((int)air_xl.id, (int)air.calls);  /* set up afresh for the new call */
+        }
+        keyed = -1;
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        hs_air_poll(&air, &c, &rd, &me, &fl, &ops, t_now += 20);
+        CHECK(air.xc_mem == 0);
+        CHECK_EQ((int)lent_now, 0);
+        CHECK_EQ(key_asks, 4);           /* both calls asked to key */
         /* the floor refused after the memory was taken: back at once */
         hs_floor_init(&fl, 3000);
         CHECK(hs_floor_take(&fl, HS_SIDE_RF, t_now));
@@ -1103,7 +1138,7 @@ static void net_to_rf(void)
         CHECK_EQ(hs_air_begin(&air, &c, &rd, &me, &fl, &k, &ops, t_now += 20), HSA_FLOOR);
         CHECK(air.xc_mem == 0);
         CHECK_EQ((int)lent_now, 0);
-        CHECK_EQ(key_asks, 2);
+        CHECK_EQ(key_asks, 4);           /* the two calls above asked; the refused one did not */
     }
     /* a network codec with a longer frame than the ring's (none exists:
        P25 has no network) is taken as lost, never read past the ring's 9 */

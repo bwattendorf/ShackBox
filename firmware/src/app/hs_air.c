@@ -76,6 +76,7 @@ static void xc_give_back(struct hs_air *a)
     if (a->voc_in)
         return;                         /* still in its last take: the next poll */
     a->xc_mem = 0;
+    a->xc_pair = 0;
     if (a->xc_give)
         a->xc_give(p);
 }
@@ -133,11 +134,19 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     if (rd->other_tx)
         return refuse(a, HSA_BUSY);
     if (r.how == HSR_TRANSCODE) {       /* the transcoder's memory taken here, before any ask */
-        if (!a->xc || !a->xc_take || a->xc_mem ||
-            !(a->xc_mem = a->xc_take(hs_codec_of(hs_net_mode(cfg->net)), hs_codec_of(r.to_mode)))) {
+        int from = hs_codec_of(hs_net_mode(cfg->net)), to = hs_codec_of(r.to_mode);
+        uint16_t pair = (uint16_t)(from << 8 | to);
+
+        /* the last call's still held (the voc task was inside its last
+           take, #107): the same codecs, so the same size: used again (the
+           voc task sets it up afresh for the new a->calls; nothing here
+           writes in it) */
+        if (a->xc_mem && a->xc_pair == pair && a->xc) {
+        } else if (!a->xc || !a->xc_take || a->xc_mem || !(a->xc_mem = a->xc_take(from, to))) {
             a->xc_refused++;
             return refuse(a, HSA_XC_MEM);
         }
+        a->xc_pair = pair;
     }
     if (!hs_floor_take(fl, HS_SIDE_NET, now)) {
         xc_give_back(a);                /* still HSA_IDLE: back at once */

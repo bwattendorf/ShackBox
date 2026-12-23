@@ -134,6 +134,7 @@ struct hs_air {
     void *(*xc_take)(int from, int to);
     void (*xc_give)(void *p);
     void *volatile xc_mem;              /* lent for the call (or the last one's, not given back yet) */
+    uint16_t xc_pair;                   /* xc_mem's codecs, from << 8 | to (its size: hs_xc_size) */
     volatile uint8_t voc_in;            /* the voc task inside hs_air_take */
     struct dv_feed feed;
     uint8_t ring[HS_AIR_RING][HS_AIR_NET_FRAME];
