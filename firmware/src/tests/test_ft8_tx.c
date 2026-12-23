@@ -282,6 +282,55 @@ static void others_kept(void)
     page_ft4 = page_jt65 = 0;
 }
 
+/* #109 A5: CQ or REPLY with no UTC time (no GPS fix) is refused at the
+ * press with the reason, on the page's TX line too, in FT8, FT4 and
+ * JT65; nothing armed, the BBS's AUTO kept (it used to arm and then never
+ * key, next_slot having no time, with nothing said) */
+static void no_utc(void)
+{
+    static const int kinds[] = { GEN_TX_FT8, GEN_TX_FT4, GEN_TX_JT65 };
+    struct ft8_line l;
+    char st[96];
+
+    for (int k = 0; k < 3; k++) {
+        reset();
+        page_ft4 = k == 1;
+        page_jt65 = k == 2;
+        CHECK_EQ(gen_tx_unlock(kinds[k], 1, 1), 0);
+        CHECK_EQ(gen_tx_unlock(GEN_TX_BBS, 1, 1), 0);
+        tx_guard_operator();
+        CHECK_EQ(gen_tx_arm(GEN_TX_BBS), TXG_OK);
+        utc = -1;
+        CHECK_EQ(ft8_tx_cq(), -1);
+        CHECK(has(last_note, "no UTC time"));
+        CHECK_EQ(gen_tx_armed(kinds[k]), 0);
+        CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 1);
+        ft8_tx_status(st, sizeof st);
+        CHECK(has(st, "no UTC time"));
+        memset(&l, 0, sizeof l);
+        format(l.text, sizeof l.text, "CQ K9XYZ EN52");
+        l.mode = k == 1 ? FT8_M_FT4 : k == 2 ? FT8_M_JT65 : FT8_M_FT8;
+        last_note[0] = 0;
+        CHECK_EQ(ft8_tx_answer(&l), -1);
+        CHECK(has(last_note, "no UTC time"));
+        CHECK_EQ(gen_tx_armed(kinds[k]), 0);
+        CHECK_EQ(gen_tx_armed(GEN_TX_BBS), 1);
+        /* Transmit OFF is still said first */
+        tx_guard_set_enabled(0);
+        CHECK_EQ(ft8_tx_cq(), -1);
+        CHECK(has(last_note, "transmit is off"));
+        tx_guard_set_enabled(1);
+        tx_guard_operator();
+        /* the time back: armed as before */
+        utc = 10000;
+        CHECK_EQ(ft8_tx_cq(), 0);
+        CHECK_EQ(gen_tx_armed(kinds[k]), 1);
+        ft8_tx_stop();
+        CHECK_EQ(asks, 0);
+    }
+    page_ft4 = page_jt65 = 0;
+}
+
 /* run the voc task's side of the transmission now on: samples and the
    tones' spread, milli-Hz */
 static long voc_run(long *lo, long *hi)
@@ -657,6 +706,7 @@ int main(void)
     cycles();
     locks();
     others_kept();
+    no_utc();
     cq_ft4();
     cq_ft8();
     answer();

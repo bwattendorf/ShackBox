@@ -304,6 +304,18 @@ static int can_ask(int mode)
     /* what would refuse it, before arming: arming disarms every other
        mode (the BBS's AUTO, the APRS timer; #109 A4) */
     why = gen_tx_check(mode_of(mode), radio.hz, radio.mode);
+    if (why == TXG_OK && ft8_rx_utc_ms() < 0) {
+        /* no UTC time (no GPS fix): no slot could ever be keyed
+           (next_slot), so say so now, on the page too, and arm nothing
+           (#109 A5, as WSPR does) */
+        format(n, sizeof n, "%s: no UTC time: the GPS on", name_of(mode));
+        menu_ui_note(n);
+        lock();
+        if (!t.active)
+            format(t.note, sizeof t.note, "no UTC time: the GPS on");
+        unlock();
+        return -1;
+    }
     if (why == TXG_OK)
         why = gen_tx_arm(kind_of(mode));
     if (why != TXG_OK) {
