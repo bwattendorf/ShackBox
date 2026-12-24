@@ -28,6 +28,7 @@
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "cp_card.h"
 #include "dig_cfg2.h"
 #include "duplex.h"
 #include "tx_guard.h"
@@ -400,6 +401,7 @@ static int cmd_ids(int argc, char **argv)
 
     if (argc < 1) {
         ids_report();
+        cp_card_report();               /* CODEPLUG.BIN, which takes IDS.BIN's place when it has people */
         return CMD_OK;
     }
     id = parse_number(argv[0], 10, &ok);
@@ -1081,7 +1083,7 @@ const struct remote_command ui_commands[] = {
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
-    { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
+    { "ids", "[ID]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN (ids.c, cp_card.c)", cmd_ids },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,
