@@ -389,6 +389,26 @@ Status: In progress.
   for offline use with its age shown; a page nearest-first by GPS with
   band/mode filters, distance/bearing and TUNE (as the repeater directory).
 
+### Sleep and battery saving
+
+Bruce, 2026-12-24: "we also need sleep to conserve battery". Issue #127.
+In progress.
+
+There today: SET > Display's backlight (a level or AUTO) and Screen Saver,
+SET > Function's Auto Power OFF. Wanted:
+- Sleep: screen off, audio and receive kept (or power-saved), woken by a
+  touch, key, dial, PTT or the squelch opening; a SLEEP key and a timer.
+- Receiver power save like stock's: the receiver duty-cycled while the
+  channel stays quiet (off, 1:1, 1:4, 1:8), never during scan, FT8 or a
+  decoder that needs every sample, off while transmitting.
+- The ARM idling between ticks (FreeRTOS idle, WFI), and the SHARC and
+  FPGA kept from busy work while asleep, where that is known to be safe.
+- Wi-Fi, Bluetooth and GPS off on battery when nothing uses them (each a
+  setting), and a backlight dim after N seconds without a touch.
+- The radio's current draw measured before and after each step (bench,
+  receive only). Never wakes the transmitter; Transmit OFF at every start
+  and tx_guard unchanged.
+
 ### DV code plugs
 
 Bruce, 2026-12-24: "do we have any manual and software on building code

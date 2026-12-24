@@ -1027,6 +1027,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- Sleep and battery saving (Bruce, 2026-12-24: "we also need sleep to
+  conserve battery"; issue #127; [details](docs/IDEAS.md#sleep-and-battery-saving)):
+  sleep (screen off, wake on touch/key/dial/PTT/squelch), receiver power
+  save, ARM idle, Wi-Fi/BT/GPS off on battery, backlight dim timer; the
+  current draw measured on the radio. In progress.
+
 - DV code plugs (Bruce, 2026-12-24: "do we have any manual and software on
   building code plugs for all of the dv modes we need this as well"; issue
   #126; [details](docs/IDEAS.md#dv-code-plugs)): per-channel DV fields,
