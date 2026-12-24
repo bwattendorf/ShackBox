@@ -127,7 +127,7 @@ int main(void)
     CHECK_EQ(turns(1), CPC_READY);
     CHECK_EQ(cp_card_percent(), 100);
     CHECK(cp_card_reader() != 0);
-    CHECK(host_heap_used > heap0 && host_heap_used - heap0 < 2048);   /* one block, about 1.5 KB */
+    CHECK_EQ(host_heap_used, heap0);    /* nothing from the heap: the reader's buffers are its own */
     CHECK_EQ(cp_card_count(SBX_CP_S_CHANNELS), 14u);
     CHECK(cp_card_count(SBX_CP_S_PEOPLE) > 0);
 
@@ -224,7 +224,7 @@ int main(void)
     CHECK_EQ(turns(1), CPC_NONE);
     CHECK(!cp_card_reader());
     CHECK(sd_reads > before);
-    CHECK_EQ(host_heap_used, heap0);    /* its block given back */
+    CHECK_EQ(host_heap_used, heap0);    /* still nothing from the heap */
 
     /* looked at no more often than CP_CARD_LOOK_MS */
     sd_reads = 0;

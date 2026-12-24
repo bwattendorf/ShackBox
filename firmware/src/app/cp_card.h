@@ -6,9 +6,8 @@
  * and the section table, about 0.7 KB), one block to read the card into
  * (sd_read wants it aligned) and a few places in the file's cluster chain
  * (so a read far into a big file does not walk the chain from its start),
- * about 1.5 KB in one block from the heap, taken when a CODEPLUG.BIN is
- * found and given back when it goes (APP.BIN's own RAM is full:
- * CLAUDE.md "APP.BIN IS FULL"). Nothing is taken per lookup.
+ * about 1.3 KB of its own (.bss). Nothing is taken from the heap, per
+ * lookup or at all.
  *
  * The card is the remote task's: cp_card_poll() looks at the file at most
  * every CP_CARD_LOOK_MS; a new or changed file (its first cluster, size or

@@ -11,14 +11,14 @@
 
 #define BLOCK 512
 
-/* One block from the heap while there is a file (given back when it goes):
- * nothing in APP.BIN's .bss but this pointer, nothing taken per lookup */
-struct cp_work {
+/* the reader's buffers, its own (.bss, about 1.3 KB): nothing taken from
+ * the heap, at a lookup or at all */
+static struct cp_work {
     uint8_t block[BLOCK] __attribute__((aligned(4)));   /* sd_read's */
     uint32_t marks[CP_CARD_MARKS];      /* the cluster at index k * step */
     uint8_t mem[CP_CARD_MEM];           /* the reader (sbx_cp_open) while one is open */
-};
-static struct cp_work *w;
+} work;
+static struct cp_work *w;               /* &work while there is a file; 0 none */
 static int open_;                       /* w->mem holds an open reader */
 
 /* the file as last looked at */
@@ -129,8 +129,7 @@ static void look(void)
         r = fat_find_stamp(dir, CODEPLUG_FILE, 0, &c, &s, &t);
     if (r) {
         close_reader();
-        vPortFree(w);                   /* no file: its block back */
-        w = 0;
+        w = 0;                          /* no file */
         f_cluster = f_size = f_stamp = 0;
         if (r == E_NOFILE || r == E_NOCARD) {
             state = CPC_NONE;
@@ -144,11 +143,7 @@ static void look(void)
     if (c == f_cluster && s == f_size && t == f_stamp && state != CPC_NONE)
         return;                         /* as it was */
     close_reader();
-    if (!w && !(w = pvPortMalloc(sizeof *w))) {
-        state = CPC_NONE;               /* tried again at the next look */
-        LOGW("%s: no heap for its reader", CODEPLUG_FILE);
-        return;
-    }
+    w = &work;
     f_cluster = c;
     f_size = s;
     f_stamp = t;
