@@ -1552,6 +1552,33 @@ default): ShackBox's D-STAR frames through the chip should be near
 +2 dB and LSD 9-12 (was +16 dB, 19-20), the chip's frames through
 ShackBox near 0 dB, LSD 7-8. Ten power-on starts (#91, #110 splash).
 
+### Step 10 results (2026-12-24 morning, fixed2, TX on Test FPGA allowed, 1 %)
+
+Bruce at the bench; 50 dB attenuator as the load, tinySA Ultra on it;
+Transmit ON on the screen for each key-up and OFF after it (scratch
+script; readings in the bench log, not in the repo).
+
+| # | Result |
+|---|---|
+| 10a | PASS: 146.940 FM, Auto DUP-: carrier 146.3400 MHz -28.4 dBm; log "TX on: 146.340000", "DUP- 600 kHz (Auto Repeater), RX 146.940000"; SWR 1.0, Po 0.24 W; receiver back on 146.940 |
+| 10b | PASS: 147.990 DUP+: "TX refused: DUP+ 600 kHz: TX 148.590000 MHz outside the band plan", no RF (floor -76 dBm) |
+| 10c | PASS: 444.100 Auto DUP+: carrier 449.1000 MHz -30.1 dBm, "DUP+ 5000 kHz" |
+| 10d | PASS: no LO-timing refusal on 10a or 10c |
+| 10e | PARTLY: CTCSS 100.0 on: carrier -28 -> -37 dBm, energy flat over +-300 Hz (the tone modulates); 200 Hz RBW cannot resolve 100 Hz lines. Decoding radio not tried |
+| 10f-10h | NOT DONE (needs the AnyTone and the mic) |
+| 10i | PASS: 14.200 DSB, 1 kHz half scale: +-1 kHz both -41.5 dBm, carrier -93 dBm (51.5 dB down), +-3 kHz -81.5; no-audio carrier -69 dBm; 14.348 refused "outside the amateur band" (cosmetic: the reason could name DSB's edge) |
+| 10j | PASS: 2600 Hz full-scale clip -26 dB width 16.5 kHz (17.5 kHz on 12-23 before pre-emphasis); 1 kHz full scale carrier -9.5 dB (-13.5 dB on 12-23). Voice deviation with a mic: with 10n |
+| 10k | PASS: dTX +1.00: TX 14.201 (tone 14.2020); SPLIT at 14.210 with the dial on 14.200: TX 14.210 (tone 14.2110); RIT +1.00 alone: TX 14.200 |
+| 10l, 10m, 10n | NOT DONE (AnyTone, a D-STAR receiver, the mic) |
+| 10o | Receiving 146.520 FM: average 67 % of a frame, peaks 174-203 % after a clear (692 % once, right after the key-ups), inside the rings |
+| ThumbDV | D-STAR chip frames through ShackBox +0.13/+0.17 dB, LSD 8.18/7.39; ShackBox frames through the chip +4.28/+3.18 dB, LSD 12.44/10.05 (was +15.5/+17.3, 19.6/19.9); DMR reference +0.92/+0.84, 9.60/7.59; bit order air 0 corrections |
+
+Seen on the way: the FUNCTION screen's tiles move with the mode
+(tap by screenshot); the console's `ui key RIT` tap does not toggle RIT
+(too short for the key's press/hold logic); the SPLIT tag overlaps the
+dTX/RIT text on the tag row (the layout question for Bruce).
+Then Bruce's decisions (CLAUDE.md, 2026-12-24): every feature ON, full power.
+
 Not in v0.6.0 (reasons in docs/IDEAS.md): CW full break-in (#122: the
 HF T/R relays latch, no QSK), the AH-705 tuner start (#124: needs 5-10 W
 and the [TUNER] jack traced first).
