@@ -2,8 +2,9 @@
 
 The checks to run with Bruce at the radio before v0.6.0 is called a release
 candidate. **Nothing here runs without Bruce present.** Every transmit check
-goes into the 50 Ω dummy load, at 1 % (the Max TX Power default), with no
-SDR cabled to the radio (there is no attenuator yet). The laptop may drive
+goes into the 50 Ω dummy load, at 1 % (set Max TX Power to 1 % for the
+bench; it now starts at 100 %), with no SDR cabled to the radio (there is
+no attenuator yet). The laptop may drive
 the screen, set the mode, turn Transmit ON and key with `tx on S`; it turns
 **Transmit OFF at the end of every block**, and says which FPGA is running
 before every step.
@@ -17,7 +18,8 @@ block, with the build (APP.BIN md5) and the FPGA.
 1. Load the RC card (Bruce's OK for the load): APP, BOOT, DSPPROG,
    WORLD.MAP, APPS\XARA.BIN. Record the md5 of each.
 2. `info`, `region` (expect band plan us, code f1 4f 70), `tx guard`
-   (expect Transmit OFF, 1 % ceiling, test FPGA refused).
+   (expect Transmit OFF, 100 % ceiling (the default; set 1 % before any
+   key-up), test FPGA refused).
 3. Full UI self-test (`C:\open705\nightly\ui_selftest.py`, 3600 s
    timeout). Expect 0 failed; any failure is retested once on its own,
    then becomes a Fix item.

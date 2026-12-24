@@ -62,7 +62,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | FT8 in Background | SET > Function | OFF | S `ft8_bg` | ft8_bg | |
 | JT9 | - | - | - | - | - | not in the firmware |
 | WSPR | call, grid | the FT8 ones | | S `ft8_call/grid` | wspr_tx | |
-| | reported power | nowhere: from Max TX Power | 20 dBm at 1 % | - | wspr_tx | right by design |
+| | reported power | nowhere: from Max TX Power | 40 dBm at 100 % | - | wspr_tx | right by design |
 | | TX offset | nowhere | 1500 | - | | missing (laptop: touches the TX audio frequency; left alone here) |
 | APRS | call | the FT8 call | | S `ft8_call` | aprs_tx | |
 | | SSID | nowhere: APRS_TX_SSID 7 | 7 | - | aprs_tx | built here (dig_cfg2, page key not yet: console `aprs set`) |
@@ -144,7 +144,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | TX on Test FPGA | SET > Function | refused | RAM until restart (by design) | tx_guard | |
 | | chip watchdog | console `wdt` | off | S 349 | wdt | |
 | Transmit | Transmit | SET > Function | OFF | S 344 | tx_guard | **audited only, not changed** |
-| | Max TX Power | SET > Function | 1 % | S 345 | tx_guard | **audited only, not changed** |
+| | Max TX Power | SET > Function | 100 % | S 345 | tx_guard | default raised to 100 % for v0.6.0 (Bruce, 2026-12-24); a saved value is kept |
 | | Time-Out Timer, region, PTT Lock | SET > Function | 3 min, US, OFF each start | S 276, 313; RAM | tx_guard | audited only |
 | Antenna sweep | range, steps, power, ID WPM | nowhere (compile time) | 25 pts, 5 % cap, 20 WPM | - | sweep_tx | missing; bench-locked, laptop |
 | D-STAR DR | UR, R1, R2, MY, note | DR keys, MENU > CS | CQCQCQ, DIRECT | S 180..211 | dr_ui | duplex/offset: missing |
