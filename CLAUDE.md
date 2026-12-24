@@ -1370,8 +1370,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 - Call sign in the repo (Bruce, 2026-12-19): W1BAW may appear in test
   fixtures, docs and posts, also beside a made-up grid (e.g. FN42) or
-  test position; "anybody can find my info". Still private: his real grid,
-  home position, address, email, serial numbers, BT addresses, USB IDs,
+  test position; "anybody can find my info". Grid FN41 (Bruce, 2026-12-24:
+  "it is fine you can leave mine my address is known from my call sign.
+  It is my email that is ruff"): FN41 in existing tests may stay; new
+  fixtures still use a made-up grid. His EMAIL is the one that must never
+  appear (commits, files, site). Still private: his exact home position, address, email, serial numbers, BT addresses, USB IDs,
   Wi-Fi name and IPs. The W1BCD fixture swap was cancelled.
 
 - Fix (HIGH, found by reading, 2026-12-20, cloud/civ-safety; not on a
