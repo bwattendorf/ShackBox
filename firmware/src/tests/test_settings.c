@@ -69,6 +69,7 @@ static void restart(void)
     counts[0] = counts[1] = 0;
     dirty = 0;
     held = 0;
+    ready = 0;
 }
 
 static uint32_t starts(void)
@@ -504,6 +505,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, pad900), 900);    /* free for dsbsq (SETTINGS_MAP.md) */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 39); /* 900..938 */
+    CHECK_EQ((int)offsetof(struct settings, setup_done), 939);        /* the setup wizard seen (setup_wiz.h) */
     CHECK_EQ((int)offsetof(struct settings, dtx_on), 940);    /* dTX / XIT (txfreq.h) */
     CHECK_EQ((int)offsetof(struct settings, split_on), 941);  /* SPLIT */
     CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
@@ -2203,7 +2206,7 @@ static void test_vox_bytes(void)
         CHECK_EQ(vox_anti_of(s.vox_anti), 100 - v);
         CHECK_EQ(vox_delay_of(s.vox_delay), v * VOX_DELAY_MAX / 100);
         CHECK_EQ(s.heard | s.rx800_on | s.pad874[0] | s.pad874[1] | s.pad899, 0);
-        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[39], 0);  /* the neighbours untouched */
+        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[38] | s.setup_done, 0);  /* the neighbours untouched */
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
     vox_init();
@@ -3219,6 +3222,67 @@ static void test_field_access(void)
     held = 0;
 }
 
+/* The setup wizard's byte 939 (setup_done, app/setup_wiz.h): taken from
+ * the end of the free range 900..939, so the bytes from 900 stay free for
+ * the branch that takes them (dsbsq). Every file before it (shorter, or
+ * 940 and 972 bytes with 0 there), a reset and any other value read "not
+ * seen" (the wizard shown once); exactly SETUP_DONE_SAVED (0x5A) saved
+ * reads back seen, its neighbours untouched; Transmit stays OFF
+ * throughout. settings_ready(): 0 until settings_load has read the card,
+ * 1 after (the wizard waits for it). */
+static void test_setup_done_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 728, 899, 900, 939, 940, 972 };
+    struct settings s;
+
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        memset(old, 0, sizeof old);
+        for (int k = 900; k < sizes[i] && k < 939; k++)
+            old[k] = 1;                 /* another branch's bytes in 900..938 */
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2700 + (int)i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        CHECK_EQ(settings_ready(), 0);
+        settings_load();
+        CHECK_EQ(settings_ready(), 1);
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK(s.setup_done != SETUP_DONE_SAVED);
+        CHECK_EQ(s.setup_done, 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* a byte there that is not exactly 0x5A: not seen either */
+    memset(old, 0, sizeof old);
+    old[939] = 1;
+    put_file("SETTINGS.BIN", 2800, old, sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK(s.setup_done != SETUP_DONE_SAVED);
+    /* a reset: not seen; seen saved and read back, neighbours untouched */
+    put_version = 1;
+    make_card();
+    restart();
+    CHECK_EQ(settings_ready(), 0);
+    settings_load();
+    CHECK_EQ(settings_ready(), 1);
+    settings_get(&s);
+    CHECK_EQ(s.setup_done, 0);
+    s.setup_done = SETUP_DONE_SAVED;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.setup_done, SETUP_DONE_SAVED);
+    for (int k = 0; k < (int)sizeof s.pad900; k++)
+        CHECK_EQ(s.pad900[k], 0);
+    CHECK_EQ(s.dtx_on | s.split_on | s.vox_gain | s.vox_anti | s.vox_delay | s.pad899, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -3264,6 +3328,8 @@ int main(void)
     test_fdv_mode_byte();
     make_card();
     test_xitbcl_bytes();
+    make_card();
+    test_setup_done_byte();
     make_card();
     test_xcode_byte();
     make_card();
