@@ -487,7 +487,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, fdv_mode), 871);  /* FreeDV's sub-mode (VA3BPF's #71; 864 on upstream-1222) */
     CHECK_EQ((int)offsetof(struct settings, rx800_on), 872);  /* SET > Function > 800 MHz RX (rx800.h) */
     CHECK_EQ((int)offsetof(struct settings, heard), 873);     /* SET > Function > Heard Map (heard.h, 864 on its branch) */
-    CHECK_EQ((int)sizeof(struct settings), 876);        /* rx800_on 872, heard 873 + padding 874..875 */
+    CHECK_EQ((int)offsetof(struct settings, pad874), 874);
+    CHECK_EQ((int)offsetof(struct settings, dup_dir), 876);   /* FM/DV duplex: DUP (duplex.h) */
+    CHECK_EQ((int)offsetof(struct settings, dup_auto), 877);  /* ... the Auto Repeater */
+    CHECK_EQ((int)offsetof(struct settings, dup_offset_khz), 878);    /* ... the offsets, 10 m .. 70 cm */
+    CHECK_EQ((int)offsetof(struct settings, pad886), 886);
+    CHECK_EQ((int)sizeof(struct settings), 888);        /* duplex 876..885 + padding 886..887 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -2148,6 +2153,55 @@ static void test_heard_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* FM/DV duplex (bytes 876..887, drivers/duplex.h): the file before them
+ * (876 bytes, Heard Map ON in it) reads them 0 (SIMPLEX, the Auto
+ * Repeater's default, the default offsets: duplex_load's to say, tested in
+ * test_duplex) with its own bytes kept; DUP-, Auto OFF and the offsets
+ * saved and read back where the map says, the bytes round them untouched,
+ * Transmit still OFF */
+static void test_dup_bytes(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    memset(old, 0, sizeof old);
+    old[873] = 0x5A;                    /* Heard Map ON in the older file */
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2520, old, 876, 1);
+    put_file("SETTINGS.BAK", 0, "", 0, 0);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(s.heard, 0x5A);            /* its own, read */
+    CHECK_EQ(s.dup_dir | s.dup_auto, 0);
+    for (int b = 0; b < 4; b++)
+        CHECK_EQ(s.dup_offset_khz[b], 0);
+    CHECK_EQ(s.pad886[0] | s.pad886[1], 0);
+    CHECK_EQ(s.tx_enable, 0);
+    /* saved and read back */
+    s.dup_dir = 0xD1;                   /* DUP_SAVED_MINUS */
+    s.dup_auto = 0xA0;                  /* DUP_AUTO_SAVED_OFF */
+    s.dup_offset_khz[0] = 100;
+    s.dup_offset_khz[1] = 500;
+    s.dup_offset_khz[2] = 1600;
+    s.dup_offset_khz[3] = 7600;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dup_dir, 0xD1);
+    CHECK_EQ(s.dup_auto, 0xA0);
+    CHECK_EQ(s.dup_offset_khz[0], 100);
+    CHECK_EQ(s.dup_offset_khz[1], 500);
+    CHECK_EQ(s.dup_offset_khz[2], 1600);
+    CHECK_EQ(s.dup_offset_khz[3], 7600);
+    CHECK_EQ(s.heard, 0x5A);
+    CHECK_EQ(s.pad874[0] | s.pad874[1] | s.pad886[0] | s.pad886[1], 0);
+    CHECK_EQ(s.tx_enable, 0);
+}
+
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
  * app/dig_cfg.h): every older file, int16's layouts included, whatever it
  * holds, reads them 0, each page's default, and Transmit stays OFF; a full
@@ -2944,6 +2998,7 @@ int main(void)
     test_pskrep_byte();
     test_rx800_byte();
     test_heard_byte();
+    test_dup_bytes();
     test_fdv_mode_byte();
     make_card();
     test_xcode_byte();

@@ -3,8 +3,11 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 876 bytes of data (896 with the header; the file buffer is
-1024 bytes, checked at build time; 876 is a multiple of 4). Before the
+**version 3**, 888 bytes of data (908 with the header; the file buffer is
+1024 bytes, checked at build time; 888 is a multiple of 4). Before FM/DV
+duplex's bytes 876..887 it wrote 876 (896 with the header): such a file
+reads them 0, SIMPLEX, the Auto Repeater's default and each band's default
+offset. Before the
 800 MHz option's byte 872 it wrote 864 (884 with the header); the SHARC's
 receive options (sharc-rx, 864..869) read 0 from such a file, each its default. int17 itself
 wrote 860 (the same version 3, before WEATHER's byte 860 and PSKReporter's
@@ -32,6 +35,7 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 868..869 | SET > Voice Modes, NR's level 868 (the level + 1, 0..15; docs/SHARC_RX.md), the transmit monitor 869 (exactly 1 ON; its level MULTI's `monitor`) | sharc-rx | 0: level 4, stock's default (46000004); monitor OFF |
 | 870..871 | DV GW > SETUP > RF > XCODE 870 (`hsx_xcode`: exactly `HSX_XCODE_ON` 0x5A ON, anything else OFF; other-codec hotspot calls transcoded and so put on the air through tx_guard, docs/HOTSPOT.md "Transcoding"), FreeDV's sub-mode 871 (`fdv_mode`, modes/fdv.h FDV_*: 0 700D, 1 700E, 2 1600; FIL in FreeDV, console `voc fdv`; radio_fdv_mode takes only 0..2, anything else 700D; only which modem: FreeDV transmit stays bench-locked in tx_guard; upstream-1222 had it at 864, moved 2026-12-22 at its merge, `test_settings` `test_fdv_mode_byte`) | hs-transcode (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF (nothing transcoded, other-codec calls refused as before; P25 not a TX MODE). The hs-transcode branch's own files (868 bytes, 1 at 864) read OFF too |
 | 872..875 | SET > Function > 800 MHz RX 872 (drivers/rx800.h: exactly 0x5A ON, anything else OFF; only read by an `RX800=1` build), SET > Function > Heard Map 873 (`heard`, app/heard.h: exactly `HEARD_SAVED_ON` 0x5A ON, anything else OFF; who heard our call, fetched over Wi-Fi, receive only), padding 874..875 | cloud/rx800-build (864 there; moved 2026-12-22 by the review, rx800-fix); Heard Map: cloud/heard-fetch (864 there, ON as 1; moved 2026-12-22 at its merge with libs-1222) | 0: OFF. The heard-fetch branch's own files (868 bytes, 1 at 864) read Heard Map OFF (`test_settings` `test_heard_byte`) |
+| 876..887 | FM/DV duplex (drivers/duplex.h): the DUP setting 876 (exactly `DUP_SAVED_MINUS` 0xD1 DUP-, exactly `DUP_SAVED_PLUS` 0xD2 DUP+, anything else SIMPLEX), the Auto Repeater 877 (exactly 0xA0 OFF, exactly 0xA1 ON, anything else the default: ON on the US plan, OFF elsewhere), each band's offset in kHz 878..885 (u16 each: 10 m, 6 m, 2 m, 70 cm; 0 or over the band's most, its default 100 kHz, 1 MHz, 600 kHz, 5 MHz), padding 886..887. Only where FM/DV voice transmits: tx_guard judges the transmit frequency | duplex (2026-12-23, on bench-1223) | 0: SIMPLEX, the Auto Repeater's default, the default offsets (`test_duplex` `saved`, `test_settings` `test_dup_bytes`) |
 
 
 **Merge order for the bytes after 863 (2026-12-22):** rx800-fix keeps its

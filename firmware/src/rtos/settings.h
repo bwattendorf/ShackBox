@@ -593,6 +593,22 @@ struct settings {
      * keep 0x5A as ON. */
     uint8_t heard;
     uint8_t pad874[2];                  /* 874..875: padding, saved as 0 (struct a multiple of 4) */
+    /* 876: FM/DV duplex, the DUP setting (drivers/duplex.h): exactly
+     * DUP_SAVED_MINUS (0xD1) DUP-, exactly DUP_SAVED_PLUS (0xD2) DUP+;
+     * anything else SIMPLEX: the default, a reset, every shorter file, and
+     * any byte another branch wrote here. Changes where FM/DV voice
+     * transmits (the TRANSMIT frequency, which tx_guard checks); never
+     * turns transmit on. */
+    uint8_t dup_dir;
+    /* 877: the Auto Repeater (duplex.h): exactly DUP_AUTO_SAVED_OFF
+     * (0xA0) OFF, exactly DUP_AUTO_SAVED_ON (0xA1) ON; anything else the
+     * default, ON on the US band plan and OFF on every other */
+    uint8_t dup_auto;
+    /* 878..885: each band's offset, kHz: 10 m, 6 m, 2 m, 70 cm
+     * (DUP_BAND_*); 0, or more than duplex_offset_max, the band's default
+     * (100 kHz, 1 MHz, 600 kHz, 5 MHz) */
+    uint16_t dup_offset_khz[4];
+    uint8_t pad886[2];                  /* 886..887: padding, saved as 0 (struct a multiple of 4) */
 };
 
 
