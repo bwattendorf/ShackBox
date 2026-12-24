@@ -47,14 +47,15 @@ class FakeSerial:
 class FakeChip:
     """Answers like the manual says the chip does; frames are a made-up function of the speech (not a vocoder)."""
 
-    def __init__(self, prodid=b"AMBE3000R", baud=460800, corrupt=None):
+    def __init__(self, prodid=b"AMBE3000R", baud=460800, corrupt=None, parity=True):
         self.prodid = prodid
         self.baud = baud
+        self.parity = parity  # False: a chip set up with parity off (DVMEGA's DVstick 33, seen 2026-12-23)
         self.corrupt = corrupt  # None, "parity", "start", "short"
         self.rate = None
 
     def answer(self, ptype, fields):
-        pkt = A.build_packet(ptype, fields)
+        pkt = A.build_packet(ptype, fields, self.parity)
         if self.corrupt == "parity":
             pkt = pkt[:-1] + bytes([pkt[-1] ^ 0x55])
         elif self.corrupt == "start":
@@ -66,7 +67,9 @@ class FakeChip:
     def __call__(self, data, baud):
         if baud != self.baud:
             return b""  # wrong speed: the chip sees garbage and says nothing
-        ptype, body = A.read_packet(_Buf(data))  # the fake checks our packets' framing and parity too
+        # the fake checks our packets' framing and parity too; with parity off it takes either form, as the
+        # DVstick 33 did (a trailing parity field is then just two more bytes the control loop skips)
+        ptype, body = A.read_packet(_Buf(data), self.parity)
         if ptype == A.T_CONTROL:
             out = b""
             i = 0
@@ -231,6 +234,32 @@ class WithFakeChip(unittest.TestCase):
         args.baud = 460800
         with self.assertRaisesRegex(A.ChipError, "no answer at 460800"):
             A.open_chip(args, opener)
+
+    def test_chip_with_parity_off(self):
+        # DVMEGA's DVstick 33 answers with no parity field (its chip is set up with parity off): open_chip must
+        # fall back to packets without parity at the same speed, not report "no answer"
+        fake = FakeChip(parity=False)
+
+        def opener(port, baud, timeout, rtscts):
+            return FakeSerial(fake, baud=baud)
+
+        args = A.argparse.Namespace(port="FAKE", baud=460800, timeout=0.01, rtscts=False, any_chip=False)
+        chip, ser, baud, prod, _ = A.open_chip(args, opener)
+        self.assertEqual((baud, prod, chip.parity), (460800, "AMBE3000R", False))
+        chip.set_rate("dmr")
+        self.assertEqual(fake.rate, ("t", 33))
+        s = [((k * 37) % 2000) - 1000 for k in range(160 * 2)]
+        self.assertEqual(len(A.run_enc(chip, "dmr", "air", s)), 2)
+
+    def test_parity_on_chip_still_uses_parity(self):
+        fake = FakeChip()
+
+        def opener(port, baud, timeout, rtscts):
+            return FakeSerial(fake, baud=baud)
+
+        args = A.argparse.Namespace(port="FAKE", baud=460800, timeout=0.01, rtscts=False, any_chip=False)
+        chip, _, _, _, _ = A.open_chip(args, opener)
+        self.assertTrue(chip.parity)
 
     def test_main_enc_dec_files(self):
         fake = FakeChip()

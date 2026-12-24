@@ -446,14 +446,24 @@ def open_chip(args, opener):
         ser = opener(args.port, baud, args.timeout, args.rtscts)
         chip = Chip(ser)
         try:
-            try:
-                chip.reset()
-            except ChipError as e:
-                if not str(e).startswith("timeout"):
-                    raise
-                # no PKT_READY: the chip may already be up; the ID query below decides
-            prod, ver = chip.info(check=not args.any_chip)
-            return chip, ser, baud, prod, ver
+            for parity in (True, False):
+                # Parity on is the chip's default after reset ([M] 6.5.5), but a board may set it off: DVMEGA's
+                # DVstick 33 answers with no parity field (seen 2026-12-23). Such a chip takes packets either
+                # way, so on "parity field missing" talk to it without parity at the same speed.
+                chip = Chip(ser, parity)
+                try:
+                    try:
+                        chip.reset()
+                    except ChipError as e:
+                        if not str(e).startswith("timeout"):
+                            raise
+                        # no PKT_READY: the chip may already be up; the ID query below decides
+                    prod, ver = chip.info(check=not args.any_chip)
+                    return chip, ser, baud, prod, ver
+                except ChipError as e:
+                    if not (parity and str(e).startswith("parity field missing")):
+                        raise
+                    ser.reset_input_buffer()
         except ChipError as e:
             last = e
             ser.close()
