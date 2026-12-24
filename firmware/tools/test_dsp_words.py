@@ -59,6 +59,8 @@ UPSTREAM = {}
 REPLAY_WORD = 0x65
 # ShackBox's: FM's tone squelch, 5C cc cc cc (dsp/tonesq.h)
 TSQ_WORD = 0x5C
+# ours: VOX's levels on or off, 5B 00 00 0e (dsp/voxlvl.h, #118)
+VOX_WORD = 0x5B
 
 checks = failed = 0
 
@@ -240,6 +242,25 @@ def main():
     ok(re.search(r"if \(radio\.mode == RADIO_FM\) \{.*open = fm_sql_step\(&fm_sq, radio\.sql, q,", sqb) is not None,
        "drivers/radio.c: squelch() asks fm_sql_step() in FM")
     ok("open = open && radio.smeter >= 0" in sqb, "drivers/radio.c: from 50 % the S-meter's test as well, not instead")
+
+    # VOX's levels (ShackBox, #118; tests/test_vox_lvl.c has the levels):
+    # both sides name 5B; measured once a frame from the microphone's slot
+    # as it comes and the speaker's sound, changing nothing; answered in
+    # status.c after the version and the debug answers, before the rest
+    vh = strip_comments((ROOT / "dsp/voxlvl.h").read_text())
+    m = re.search(r"#define\s+VOX_LVL_WORD\s+0x([0-9A-Fa-f]{2})", vh)
+    ok(m is not None and int(m.group(1), 16) == VOX_WORD, "dsp/voxlvl.h: VOX_LVL_WORD is %02X" % VOX_WORD)
+    ok(seen.get(VOX_WORD) == "vox_lvl_word", "dsp/main.c: word %02X goes to vox_lvl_word" % VOX_WORD)
+    ok(VOX_WORD not in stock, "VOX's word %02X is one stock sends at start" % VOX_WORD)
+    ok(flat.count("vox_lvl_frame(") == 1 and
+       "vox_lvl_frame((float)buf_m[mic_at + 1] * (1.0f / 2147483648.0f), audio_out & 1 ? l * speaker_gain : 0.0f);"
+       in flat, "dsp/main.c: vox_lvl_frame() once, the mic's slot and the speaker's sound")
+    ok(0 <= flat.find("if (!phones) l = 0.5f * (l + r);") < flat.find("vox_lvl_frame(") < flat.find("buf_s[wr] ="),
+       "dsp/main.c: VOX's speaker level from what the speaker plays")
+    st = re.sub(r"\s+", " ", body(strip_comments((ROOT / "dsp/status.c").read_text()), "status_command"))
+    ok(0 <= st.find("} else if (dbg_left) {") < st.find("} else if (vox_lvl_poll(&f[0])) { arm_send(f, 1);")
+       < st.find("} else if (keyer_hold() >= 0) {"),
+       "dsp/status.c: VOX's answer after the version and debug answers, before BK-IN, COMP and the S-meter")
 
     up = None
     for ref in ("upclone/develop", "up/develop"):

@@ -73,6 +73,7 @@
 #include "mon.h"
 #include "sqramp.h"
 #include "tonesq.h"
+#include "voxlvl.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -420,6 +421,8 @@ static void command(int w)
     tx_tone(w);                 /* and its tone */
   else if (top == 0x7F)
     link_audio_word(w);         /* ours: the remote audio (armlink.h) */
+  else if (top == 0x5B)         /* VOX_LVL_WORD */
+    vox_lvl_word(w);            /* ShackBox: VOX's levels on or off (voxlvl.h, #118) */
   else if (top == 0x6A)
     tx_comp(w);                 /* ours: COMP (tx.c) */
   else if (top == 0x6F)
@@ -732,6 +735,11 @@ int main(void)
        the speaker's, without (the 66 word) */
     if (!phones)
       l = 0.5f * (l + r);
+    /* VOX's levels (ShackBox, voxlvl.h, #118): the microphone's slot as
+       it comes, and what the speaker plays (its side tone left out);
+       measured only, nothing changed */
+    vox_lvl_frame((float)buf_m[mic_at + 1] * (1.0f / 2147483648.0f),
+                  audio_out & 1 ? l * speaker_gain : 0.0f);
     buf_s[wr] = to_word(audio_out & 1 ? clamp(l * speaker_gain + side) : 0.0f);
     buf_s[wr + 1] = to_word(audio_out & 1 ? clamp(r * speaker_gain + side) : 0.0f);
     t3 = cycles();

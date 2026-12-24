@@ -28,7 +28,14 @@
    decoder on, every TSQ_POLL_EVERY-th answer that would be the
    S-meter's is the type-2 word 2C 00 rr rr instead, bits 14..0 what
    the decoders hear (tsq_reading); never in place of the version, the
-   debug, BK-IN's or COMP's answers, never with no decoder on. */
+   debug, BK-IN's or COMP's answers, never with no decoder on.
+
+   VOX's levels (ours, #118, voxlvl.h): while the ARM's 5B word has them
+   on, every 4th poll is answered with the type-2 word 2A 00 mm ss (the
+   microphone's level, the speaker's) instead of any of the above but
+   the version and the debug answers (the tone reading's too: VOX's is
+   asked first, so with both on each keeps its own every-4th count of
+   the polls it reaches); off (every start), never. */
 
 #include "board.h"
 #include "arm.h"
@@ -41,6 +48,7 @@
 #include "cwkey.h"
 #include "keyer.h"
 #include "tonesq.h"
+#include "voxlvl.h"
 
 #define SM_FRAMES 480           /* frames per reading: 10 ms */
 #define SM_PER_DB 5.184f        /* 103.68 per decade of amplitude [stock] */
@@ -274,6 +282,8 @@ int status_command(int w)
       dbg_left--;
       f[0] = dbg_word;
       arm_send(f, 1);
+    } else if (vox_lvl_poll(&f[0])) {
+      arm_send(f, 1);           /* VOX's levels, every 4th poll while on (voxlvl.h, #118) */
     } else if (keyer_hold() >= 0) {
       f[0] = 0x18000000 | keyer_hold() << 16;
       arm_send(f, 1);

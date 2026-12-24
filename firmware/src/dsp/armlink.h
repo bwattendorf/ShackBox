@@ -58,7 +58,21 @@
                      Stock's program sends type 2 only as its COMP meter
                      (20 mm 00 00, tag 0), and the ARM takes 2C only from
                      our program (dsp_from_sd); with stock's, no reading
-                     ever comes, and TSQL / DTCS stay shut. */
+                     ever comes, and TSQL / DTCS stay shut.
+
+   VOX's levels (ours, #118, voxlvl.h), asked for by the ARM's word
+   5B 00 00 0e (e 1 on, 0 off; off at every start), answered on every
+   4th status poll while on, receiving or transmitting, in place of the
+   S-meter's word (or COMP's, BK-IN's):
+       2A 00 mm ss   type 2 (a type that ends a frame, drivers/dsp.c
+                     dsp_frame_ends; nothing else of ours sends tag A:
+                     the tone reading above is tag C), tag A;
+                     mm the microphone's peak since the last (its slot as
+                     it comes, before MIC GAIN), ss the speaker's (what it
+                     plays, a follower falling to 1/e in 0.3 s), each in
+                     0.5 dB, 255 = 0 dBFS, 0 at -127.5 dBFS and under
+   The ARM's VOX (drivers/vox.c) decides on them; with no such word for
+   250 ms it never keys. */
 #ifndef ARMLINK_H
 #define ARMLINK_H
 

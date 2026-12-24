@@ -715,6 +715,8 @@ TESTS += fm_sql
 export TEST_SRC_fm_sql := dsp/tonesq.c
 # test_vox: VOX (#118), drivers/vox.c with tx_guard.c (#included)
 TESTS += vox
+# test_vox_lvl: VOX's levels on the SHARC (dsp/voxlvl.c, #included), its 5B word and 2A answer
+TESTS += vox_lvl
 # test_fm_pre: FM's transmit audio, the 750 us pre-emphasis and high-pass (#117)
 TESTS += fm_pre
 export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c
