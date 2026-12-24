@@ -88,7 +88,7 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
         return "bad port";
     memcpy(f->host, host, (unsigned)n + 1);
     if (e->port)
-        format(f->port, sizeof f->port, "%d", e->port);
+        format(f->port, sizeof f->port, "%d", (int)e->port);
     return 0;
 }
 
