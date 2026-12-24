@@ -36,6 +36,17 @@
 #define HEARD_SAVED_ON 0x5A
 int heard_on_of(int saved);
 
+/* THE FETCH WIRED: 0 while heard_run.c's HTTPS fetch is a stub (nothing
+ * is ever fetched or drawn). Until it is 1, SET > Function > Heard Map is
+ * greyed "not yet" and cannot be turned ON, and an ON already saved acts
+ * as OFF (heard_active): the row never says the map shows what it cannot. */
+#ifndef HEARD_FETCH_WIRED
+#define HEARD_FETCH_WIRED 0
+#endif
+/* the saved byte as it acts: heard_on_of(@saved), and only when the
+ * fetch is wired */
+int heard_active(int saved);
+
 /* how many receiving stations the map keeps and draws */
 #define HEARD_MAX 48
 

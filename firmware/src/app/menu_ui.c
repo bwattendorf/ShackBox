@@ -639,6 +639,9 @@ static const uint16_t func_not_yet[] = {
 #if !PSKREP_BUILD
     [F_PSKREP] = STR_MENU_PSKREPORTER,         /* not linked until there is RAM for it (pskrep.h) */
 #endif
+#if !HEARD_FETCH_WIRED
+    [F_HEARD] = STR_MENU_HEARD_MAP,            /* the fetch is a stub: nothing would show (heard.h) */
+#endif
 };
 
 /* TIME SET's rows: where the offset comes from (Manual, or Auto from the
@@ -1823,10 +1826,12 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", rx800_on_of(s.rx800_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
 #endif
+#if HEARD_FETCH_WIRED
     case F_HEARD:                       /* who heard our call, on the CLOCK map over Wi-Fi (heard.h) */
         *name = tr(STR_MENU_HEARD_MAP);
         lv_snprintf(t, size, "%s", heard_on_of(s.heard) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+#endif
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -2062,6 +2067,7 @@ static void func_open(int i)
             menu_ui_note("800 MHz RX: receive only, 851 MHz up to where an image would reach cellular");
         break;
 #endif
+#if HEARD_FETCH_WIRED
     case F_HEARD:                       /* the value only: heard_run_poll reads it */
         s.heard = heard_on_of(s.heard) ? 0 : HEARD_SAVED_ON;
         settings_set(&s);
@@ -2069,6 +2075,7 @@ static void func_open(int i)
         if (heard_on_of(s.heard))
             menu_ui_note(tr(STR_MENU_HEARD_MAP_NOTE));
         break;
+#endif
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int to = fpga_choice_toggle(&s.fpga_choice);
 
