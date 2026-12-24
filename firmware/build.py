@@ -147,6 +147,7 @@ APPS = (
     ("XARA.BIN", "sbx_xara_heap_add", "XARA's heap"),
     ("HAMCLOCK.BIN", "sbx_lookup_cache_find", "the lookup cache"),
     ("FREEDV.BIN", None, "FreeDV (codec2, built into the app)"),
+    ("JS8.BIN", "sbx_js8_init", "the JS8 receiver"),
 )
 
 
