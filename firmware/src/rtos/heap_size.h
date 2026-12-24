@@ -11,9 +11,11 @@
  *                    tasks made at start take about 277 KB (FT8's 160 KB
  *                    stack, the screen's and the vocoders' 32 KB each, the
  *                    rest 4-8 KB each), so 320 KB; 304 KB since ramfree
- *                    (2026-12-23), the 16 KB moved to the gap below.
+ *                    (2026-12-23), 288 KB since the online update
+ *                    (2026-12-24), each 16 KB moved to the gap below.
  *   HEAP_GAP_BYTES   the .bootgap section (rtos/app.ld): BOOT.BIN's
- *                    megabyte from 0x2074C000 (0x20750000 until ramfree)
+ *                    megabyte from 0x20748000 (0x2074C000 until the
+ *                    online update, 0x20750000 until ramfree)
  *                    to its end, unused while
  *                    APP.BIN runs (boot_gap.h). Taken at start only when
  *                    BOOT.BIN in RAM ends below it; otherwise the heap is
@@ -23,7 +25,7 @@
  * simulator and the host tests count that much). */
 #ifndef HEAP_SIZE_H
 #define HEAP_SIZE_H
-#define HEAP_LOW_BYTES (304 * 1024)
-#define HEAP_GAP_BYTES (720 * 1024)     /* app.ld's BOOTGAP, all of it */
+#define HEAP_LOW_BYTES (288 * 1024)
+#define HEAP_GAP_BYTES (736 * 1024)     /* app.ld's BOOTGAP, all of it */
 #define HEAP_BYTES     (HEAP_LOW_BYTES + HEAP_GAP_BYTES)
 #endif

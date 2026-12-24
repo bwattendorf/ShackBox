@@ -96,6 +96,11 @@ void upd_end(void);
  * restart already asked for when the files changed); < 0 an error (the
  * card left for the next start to try again). Runs whatever the battery. */
 int upd_recover(void);
+/* 1 if the card holds a cut update, download or rollback for upd_recover
+ * to mend (\SHACKBOX\UPDBUSY.TXT, DOWNLOAD.TXT or PENDING.TXT there): only
+ * looks, needs no upd_init and no library (the start's cheap test before
+ * the work memory and the update's task are taken). The card mounted. */
+int upd_recovery_needed(void);
 
 /* Fetch the manifest and offer it: the planner's verdict (0 newer, 1 same,
  * 2 older, 3 other channel, 4 too old) or < 0. Nothing on the card
@@ -120,6 +125,16 @@ int upd_rollback(void);
 
 /* the planner's state and reason (sbx_upd_state, sbx_upd_reason), and the
  * last card action's FAT error (0 none, E_FULL ...) */
+struct sbx_upd_info;
+/* what upd_check offered (shackbox_update.h): 0, or UPD_E_STATE none */
+int upd_offer(struct sbx_upd_info *out);
+/* the offered manifest's notes line (docs/UPDATE_MANIFEST.md) into @out:
+ * its length, 0 none, -1 nothing offered */
+int upd_notes(char *out, int room);
+/* 1 when upd_get has every file downloaded and checked, the swap not begun */
+int upd_downloaded(void);
+/* the planner's bytes checked so far and in all, while downloading */
+void upd_progress(uint32_t *done, uint32_t *total);
 int upd_state(void);
 int upd_reason(void);
 int upd_card_error(void);

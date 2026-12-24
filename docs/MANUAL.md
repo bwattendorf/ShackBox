@@ -675,6 +675,31 @@ After a USB or Wi-Fi update the radio restarts by itself. If it then shows
 Icom's firmware, or nothing,
 [power down fully and tap POWER](#power-down-fully-then-power-up-into-shackbox).
 
+### Online update (radio check pending)
+
+**Not yet checked on a radio, and no update is published yet.**
+SET > Online Update updates ShackBox over Wi-Fi from shackbox.app, only
+when you touch it:
+
+1. Join Wi-Fi (SET > WLAN Set) and turn Transmit OFF (SET > Function >
+   Transmit): the page refuses to download, install or go back while
+   Transmit is ON or the radio is keyed, or on a low battery, and says why.
+2. **CHECK** shows what shackbox.app offers: its version, size, whether it
+   is newer than yours, and a line of notes.
+3. **DOWNLOAD** fetches the files to temporary names on the card, with
+   progress. Every file is checked against the signed list before
+   anything changes; a download that is cut (Wi-Fi lost, the server)
+   or does not match is removed and your version keeps running.
+4. **INSTALL** swaps the files in and restarts. The version before is
+   kept on the card.
+5. **GO BACK** puts the kept version back and restarts.
+
+Only ShackBox's own files are changed (APP.BIN, BOOT.BIN, DSPPROG.BIN,
+WORLD.MAP, its apps): never the radio's flash or EEPROM, Icom's files,
+your settings, backups, WIFI.TXT or logs. If the radio is switched off
+in the middle, the next start mends the card and says so. Updates are
+signed by ShackBox's release key; anything else is refused.
+
 ### Going back to stock
 
 - **For one session:** switch on holding POWER, or take the card out.

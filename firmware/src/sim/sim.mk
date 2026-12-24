@@ -23,10 +23,11 @@ SIM_NOT := app/main.c
 # the library's ARDOP memory, by the firmware's linker script (sim/fake_modes.c
 # clears nothing)
 SIM_NOT += app/ardop_mem.c
-# the online update's radio side (app/update.c and friends): the ARM build
-# links them only with UPDATE=1 (src/Makefile), and nothing stands in for
-# their library (sbx_upd_*), so leave them out here as the ARM build does
-SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c
+# the online update's radio side (app/update.c and friends, the Wi-Fi
+# transport and its task): no card or Wi-Fi to run them on here;
+# sim/fake_update.c stands in for upd_run.h (idle, nothing offered), and
+# SET > Online Update's page (upd_ui.c, upd_view.c) is the real one
+SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_run.c app/upd_net.c
 # FreeDV (VA3BPF's, on codec2 fetched into third_party/codec2 and built for
 # the radio only): sim/fake_fdv.c stands in
 SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c

@@ -49,6 +49,9 @@ SECTIONS {
     .highram (NOLOAD) : { *(.highram*) } > HIGH
     __kit_high_start = ORIGIN(HIGH);
     __kit_high_end = ORIGIN(HIGH) + LENGTH(HIGH);
+    /* rtos/start.S clears APP.BIN's .midbss (rtos/app.ld MID); an app has none */
+    __midbss_start = 0;
+    __midbss_end = 0;
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
 ASSERT(__kit_free_end > __kit_free_start, "the app does not fit below BOOT.BIN")

@@ -95,6 +95,7 @@
 #include "fox_card.h"
 #include "track_card.h"
 #include "eebackup.h"
+#include "upd_run.h"
 #include "call_ui.h"
 #include "dsp_files.h"
 #include "display.h"
@@ -838,6 +839,8 @@ static void card_ready(void)
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
+    upd_run_start();                    /* a cut online update mended (and a restart) before anything else
+                                           writes the card (upd_run.h); nothing taken when none */
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {
@@ -900,6 +903,7 @@ static void card_poll(void)
     contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
     apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
+    upd_run_poll();                     /* SET > Online Update's CHECK, DOWNLOAD, INSTALL, GO BACK (upd_run.h) */
 }
 
 

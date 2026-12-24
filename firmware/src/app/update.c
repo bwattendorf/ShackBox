@@ -588,6 +588,11 @@ static int need_recovery(void)
     return exists(p);
 }
 
+int upd_recovery_needed(void)
+{
+    return need_recovery();
+}
+
 int upd_check(uint32_t now_s)
 {
     char p[UPD_PATH];
@@ -855,6 +860,53 @@ int upd_recover(void)
     if (mended && u.io->restart)
         u.io->restart(u.io->ctx);
     return 1;
+}
+
+int upd_offer(struct sbx_upd_info *out)
+{
+    if (!u.ready || !u.offered)
+        return UPD_E_STATE;
+    return sbx_upd_offer_info_in(u.plan, out) ? UPD_E_STATE : 0;
+}
+
+int upd_downloaded(void)
+{
+    return u.ready && u.got;
+}
+
+void upd_progress(uint32_t *done, uint32_t *total)
+{
+    *done = *total = 0;
+    if (u.ready)
+        sbx_upd_progress_in(u.plan, done, total);
+}
+
+int upd_notes(char *out, int room)
+{
+    static const char key[] = "\nnotes ";
+
+    if (room < 1)
+        return -1;
+    out[0] = 0;
+    if (!u.ready || !u.offered)
+        return -1;
+    /* the signed manifest the planner took: the notes line, if any, comes
+     * right after min-seq, before the first file line */
+    for (uint32_t i = 0; i + sizeof key - 1 < u.mf_len; i++) {
+        if (u.mf[i] != '\n')
+            continue;
+        if (i + 6 <= u.mf_len && !memcmp(u.mf + i, "\nfile ", 6))
+            break;
+        if (!memcmp(u.mf + i, key, sizeof key - 1)) {
+            int n = 0;
+
+            for (uint32_t k = i + sizeof key - 1; k < u.mf_len && u.mf[k] != '\n' && n < room - 1; k++)
+                out[n++] = (char)u.mf[k];
+            out[n] = 0;
+            return n;
+        }
+    }
+    return 0;
 }
 
 int upd_state(void)

@@ -34,7 +34,7 @@ MENU_NOT_YET=%s: 未対応
 - **Empty text:** `KEY=` shows the English.
 - **Line ends and size:** CR LF or LF, and an optional byte-order mark. A
   line may be at most 480 bytes, and the whole file at most 256 KB.
-- **Room:** a translation may have up to 63 KB of text (`LANG_ARENA`
+- **Room:** a translation may have up to 88 KB of text (`LANG_ARENA`
   in `src/ui/lang.h`, each string's bytes plus one). The English is about
   18 KB key by key, and Japanese runs about 1.3 to 1.8 times that.
 - **Memory:** with no file, none. With one, the radio reads it twice:

@@ -286,6 +286,9 @@ pub struct Release {
     /// `release` or `beta`.
     pub channel: String,
     pub min_seq: u32,
+    /// The optional `notes` line (docs/UPDATE_MANIFEST.md): one line of
+    /// what the release changes, shown on the radio's update page.
+    pub notes: Option<String>,
 }
 
 /// Size and SHA-256 of a file, streamed; refuses one over [`MAX_FILE`].
@@ -399,6 +402,9 @@ pub fn build_manifest(
         "SBXUPD 1\nseq {}\nversion {}\nchannel {}\nmin-seq {}\n",
         rel.seq, rel.version, rel.channel, rel.min_seq
     );
+    if let Some(n) = &rel.notes {
+        body += &format!("notes {n}\n");
+    }
     for p in &list {
         let (size, h) = hash_file(&on_disk(dir, p))?;
         body += &format!("file {p} {size} {}\n", hex(&h));

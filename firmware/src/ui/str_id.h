@@ -137,6 +137,7 @@ enum str_id {
     STR_MENU_BATTERY,
     STR_MENU_VOICE_MODES,
     STR_MENU_SETUP_WIZARD,
+    STR_MENU_ONLINE_UPDATE,
     STR_MENU_MENU,
     STR_MENU_RX_HISTORY,
     STR_MENU_CALL_DISPLAY,
@@ -283,6 +284,7 @@ enum str_id {
     STR_NAV_SET_DV_MY_STATION,
     STR_NAV_SET_VOICE_MODES,
     STR_NAV_SET_SETUP_WIZARD,
+    STR_NAV_SET_ONLINE_UPDATE,
     STR_NAV_DIGI_FT8,
     STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED,
     STR_NAV_DIGI_CW,
@@ -2595,6 +2597,78 @@ enum str_id {
     STR_MENU_AUTO_REPEATER,
     STR_MENU_DUPLEX_OFFSET,
     STR_MENU_DUPLEX_OFFSET_SET,
+    STR_UPD_L_RUNNING,
+    STR_UPD_L_OFFERED,
+    STR_UPD_L_NOTES,
+    STR_UPD_L_STATUS,
+    STR_UPD_K_CHECK,
+    STR_UPD_K_DOWNLOAD,
+    STR_UPD_K_INSTALL,
+    STR_UPD_K_BACK,
+    STR_UPD_RUNNING,
+    STR_UPD_CH_RELEASE,
+    STR_UPD_CH_BETA,
+    STR_UPD_NOT_CHECKED,
+    STR_UPD_CHECKING,
+    STR_UPD_OFFER,
+    STR_UPD_V_NEWER,
+    STR_UPD_V_SAME,
+    STR_UPD_V_OLDER,
+    STR_UPD_V_CHANNEL,
+    STR_UPD_V_TOO_OLD,
+    STR_UPD_NO_NOTES,
+    STR_UPD_IDLE,
+    STR_UPD_DOWNLOADING,
+    STR_UPD_DOWNLOADED,
+    STR_UPD_INSTALLING,
+    STR_UPD_INSTALLED,
+    STR_UPD_GOING_BACK,
+    STR_UPD_WENT_BACK,
+    STR_UPD_OFFER_READY,
+    STR_UPD_UP_TO_DATE,
+    STR_UPD_E_FETCH,
+    STR_UPD_E_SIG,
+    STR_UPD_E_MANIFEST,
+    STR_UPD_E_TOO_OLD,
+    STR_UPD_E_BATTERY,
+    STR_UPD_E_TX,
+    STR_UPD_E_NOTHING_BACK,
+    STR_UPD_E_KEPT_MISSING,
+    STR_UPD_E_FULL,
+    STR_UPD_E_RECOVER,
+    STR_UPD_E_NOMEM,
+    STR_UPD_E_NOKEY,
+    STR_UPD_E_CARD,
+    STR_UPD_E_BROKEN,
+    STR_UPD_E_OTHER,
+    STR_UPD_R_HASH,
+    STR_UPD_R_LONG,
+    STR_UPD_R_CUT,
+    STR_UPD_R_BATTERY,
+    STR_UPD_R_TX,
+    STR_UPD_R_CARD,
+    STR_UPD_R_ABORTED,
+    STR_UPD_H_TX,
+    STR_UPD_H_WIFI,
+    STR_UPD_H_BATTERY,
+    STR_UPD_H_MENDED,
+    STR_UPD_H_START_ERR,
+    STR_UPD_H_CHECKED,
+    STR_UPD_N_NO_WIFI,
+    STR_UPD_N_BUSY,
+    STR_UPD_N_NO_MEM,
+    STR_UPD_N_NO_HOST,
+    STR_UPD_N_REFUSED,
+    STR_UPD_N_TLS,
+    STR_UPD_N_TIMEOUT,
+    STR_UPD_N_LOST,
+    STR_UPD_N_HTTP,
+    STR_UPD_N_REDIRECT,
+    STR_UPD_N_TOO_BIG,
+    STR_UPD_N_SIZE,
+    STR_UPD_N_SHORT,
+    STR_UPD_N_BAD_ANSWER,
+    STR_UPD_N_UNKNOWN,
     STR_N
 };
 
@@ -2731,6 +2805,7 @@ enum str_id {
 #define STR_MENU_BATTERY_EN "BATTERY"
 #define STR_MENU_VOICE_MODES_EN "VOICE MODES"
 #define STR_MENU_SETUP_WIZARD_EN "SETUP WIZARD"
+#define STR_MENU_ONLINE_UPDATE_EN "ONLINE UPDATE"
 #define STR_MENU_MENU_EN "MENU"
 #define STR_MENU_RX_HISTORY_EN "RX History"
 #define STR_MENU_CALL_DISPLAY_EN "Call Display"
@@ -2877,6 +2952,7 @@ enum str_id {
 #define STR_NAV_SET_DV_MY_STATION_EN "DV My Station"
 #define STR_NAV_SET_VOICE_MODES_EN "Voice Modes"
 #define STR_NAV_SET_SETUP_WIZARD_EN "Setup Wizard"
+#define STR_NAV_SET_ONLINE_UPDATE_EN "Online Update"
 #define STR_NAV_DIGI_FT8_EN "FT8"
 #define STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED_EN "receive; send locked"
 #define STR_NAV_DIGI_CW_EN "CW"
@@ -5189,6 +5265,78 @@ enum str_id {
 #define STR_MENU_AUTO_REPEATER_EN "Auto Repeater"
 #define STR_MENU_DUPLEX_OFFSET_EN "Duplex Offset"
 #define STR_MENU_DUPLEX_OFFSET_SET_EN "USB console: dup offset 2m 600"
+#define STR_UPD_L_RUNNING_EN "Running"
+#define STR_UPD_L_OFFERED_EN "Offered"
+#define STR_UPD_L_NOTES_EN "Notes"
+#define STR_UPD_L_STATUS_EN "Status"
+#define STR_UPD_K_CHECK_EN "CHECK"
+#define STR_UPD_K_DOWNLOAD_EN "DOWNLOAD"
+#define STR_UPD_K_INSTALL_EN "INSTALL"
+#define STR_UPD_K_BACK_EN "GO BACK"
+#define STR_UPD_RUNNING_EN "%s (release %u, %s)"
+#define STR_UPD_CH_RELEASE_EN "release"
+#define STR_UPD_CH_BETA_EN "beta"
+#define STR_UPD_NOT_CHECKED_EN "Not checked: touch CHECK (over Wi-Fi, shackbox.app)"
+#define STR_UPD_CHECKING_EN "Checking shackbox.app ..."
+#define STR_UPD_OFFER_EN "%s (release %u, %u files, %u KB): %s"
+#define STR_UPD_V_NEWER_EN "newer"
+#define STR_UPD_V_SAME_EN "the same as this one"
+#define STR_UPD_V_OLDER_EN "older than this one"
+#define STR_UPD_V_CHANNEL_EN "on the other channel"
+#define STR_UPD_V_TOO_OLD_EN "cannot update this one"
+#define STR_UPD_NO_NOTES_EN "(no notes)"
+#define STR_UPD_IDLE_EN "Nothing under way"
+#define STR_UPD_DOWNLOADING_EN "Downloading: %u of %u KB"
+#define STR_UPD_DOWNLOADED_EN "Downloaded and checked: touch INSTALL (the radio restarts)"
+#define STR_UPD_INSTALLING_EN "Installing: do not switch off"
+#define STR_UPD_INSTALLED_EN "Installed: restarting"
+#define STR_UPD_GOING_BACK_EN "Going back to the kept version: do not switch off"
+#define STR_UPD_WENT_BACK_EN "Back to the kept version: restarting"
+#define STR_UPD_OFFER_READY_EN "DOWNLOAD fetches it; nothing changes until INSTALL"
+#define STR_UPD_UP_TO_DATE_EN "This is the newest: nothing to do"
+#define STR_UPD_E_FETCH_EN "No manifest: %s"
+#define STR_UPD_E_SIG_EN "Refused: the manifest is not signed by ShackBox's release key"
+#define STR_UPD_E_MANIFEST_EN "Refused: the manifest is not valid (%d)"
+#define STR_UPD_E_TOO_OLD_EN "Refused: it cannot update this release; use a card reader"
+#define STR_UPD_E_BATTERY_EN "Refused: the battery is low; charge it or connect power"
+#define STR_UPD_E_TX_EN "Refused: Transmit is ON or keyed; turn Transmit OFF first"
+#define STR_UPD_E_NOTHING_BACK_EN "Nothing to go back to: no earlier version is kept"
+#define STR_UPD_E_KEPT_MISSING_EN "Cannot go back: a kept file is missing; nothing changed"
+#define STR_UPD_E_FULL_EN "Not enough room on the card for this update"
+#define STR_UPD_E_RECOVER_EN "A cut update is on the card: restart the radio to mend it"
+#define STR_UPD_E_NOMEM_EN "Not enough memory now: close other pages and try again"
+#define STR_UPD_E_NOKEY_EN "This build has no release key: nothing can be accepted"
+#define STR_UPD_E_CARD_EN "Card error %d: nothing installed"
+#define STR_UPD_E_BROKEN_EN "The card may hold a mix of versions: copy it with a card reader"
+#define STR_UPD_E_OTHER_EN "Stopped (%d): the old version is kept"
+#define STR_UPD_R_HASH_EN "Stopped: a file did not match the signed manifest; old version kept"
+#define STR_UPD_R_LONG_EN "Stopped: a file was longer than the manifest says; old version kept"
+#define STR_UPD_R_CUT_EN "Stopped: the download was cut (%s); old version kept"
+#define STR_UPD_R_BATTERY_EN "Stopped: the battery got low; old version kept"
+#define STR_UPD_R_TX_EN "Stopped: Transmit came ON; old version kept"
+#define STR_UPD_R_CARD_EN "Stopped: card error %d; the old version is kept"
+#define STR_UPD_R_ABORTED_EN "Stopped; the old version is kept"
+#define STR_UPD_H_TX_EN "Transmit is ON: turn it OFF (SET > Function > Transmit) to update"
+#define STR_UPD_H_WIFI_EN "Wi-Fi is not joined: SET > WLAN Set"
+#define STR_UPD_H_BATTERY_EN "Battery low: charge it or connect power to update"
+#define STR_UPD_H_MENDED_EN "This start mended a cut update: the old version runs"
+#define STR_UPD_H_START_ERR_EN "A cut update could not be mended (%d): copy the card"
+#define STR_UPD_H_CHECKED_EN "Every file is checked against the signed manifest before install"
+#define STR_UPD_N_NO_WIFI_EN "Wi-Fi is not joined"
+#define STR_UPD_N_BUSY_EN "the Wi-Fi link is in use by another page"
+#define STR_UPD_N_NO_MEM_EN "no memory for the connection"
+#define STR_UPD_N_NO_HOST_EN "shackbox.app not found (DNS)"
+#define STR_UPD_N_REFUSED_EN "the connection to shackbox.app failed"
+#define STR_UPD_N_TLS_EN "the secure connection failed"
+#define STR_UPD_N_TIMEOUT_EN "no answer in time"
+#define STR_UPD_N_LOST_EN "the connection was lost"
+#define STR_UPD_N_HTTP_EN "the server refused the request"
+#define STR_UPD_N_REDIRECT_EN "the server sent us to another site"
+#define STR_UPD_N_TOO_BIG_EN "the answer was too long"
+#define STR_UPD_N_SIZE_EN "a file on the server is not the size the manifest says"
+#define STR_UPD_N_SHORT_EN "the download was cut short"
+#define STR_UPD_N_BAD_ANSWER_EN "the server's answer was not understood"
+#define STR_UPD_N_UNKNOWN_EN "no reason given"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5325,6 +5473,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_BATTERY",
     "MENU_VOICE_MODES",
     "MENU_SETUP_WIZARD",
+    "MENU_ONLINE_UPDATE",
     "MENU_MENU",
     "MENU_RX_HISTORY",
     "MENU_CALL_DISPLAY",
@@ -5471,6 +5620,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_SET_DV_MY_STATION",
     "NAV_SET_VOICE_MODES",
     "NAV_SET_SETUP_WIZARD",
+    "NAV_SET_ONLINE_UPDATE",
     "NAV_DIGI_FT8",
     "NAV_DIGI_FT8_RECEIVE_SEND_LOCKED",
     "NAV_DIGI_CW",
@@ -7783,6 +7933,78 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_AUTO_REPEATER",
     "MENU_DUPLEX_OFFSET",
     "MENU_DUPLEX_OFFSET_SET",
+    "UPD_L_RUNNING",
+    "UPD_L_OFFERED",
+    "UPD_L_NOTES",
+    "UPD_L_STATUS",
+    "UPD_K_CHECK",
+    "UPD_K_DOWNLOAD",
+    "UPD_K_INSTALL",
+    "UPD_K_BACK",
+    "UPD_RUNNING",
+    "UPD_CH_RELEASE",
+    "UPD_CH_BETA",
+    "UPD_NOT_CHECKED",
+    "UPD_CHECKING",
+    "UPD_OFFER",
+    "UPD_V_NEWER",
+    "UPD_V_SAME",
+    "UPD_V_OLDER",
+    "UPD_V_CHANNEL",
+    "UPD_V_TOO_OLD",
+    "UPD_NO_NOTES",
+    "UPD_IDLE",
+    "UPD_DOWNLOADING",
+    "UPD_DOWNLOADED",
+    "UPD_INSTALLING",
+    "UPD_INSTALLED",
+    "UPD_GOING_BACK",
+    "UPD_WENT_BACK",
+    "UPD_OFFER_READY",
+    "UPD_UP_TO_DATE",
+    "UPD_E_FETCH",
+    "UPD_E_SIG",
+    "UPD_E_MANIFEST",
+    "UPD_E_TOO_OLD",
+    "UPD_E_BATTERY",
+    "UPD_E_TX",
+    "UPD_E_NOTHING_BACK",
+    "UPD_E_KEPT_MISSING",
+    "UPD_E_FULL",
+    "UPD_E_RECOVER",
+    "UPD_E_NOMEM",
+    "UPD_E_NOKEY",
+    "UPD_E_CARD",
+    "UPD_E_BROKEN",
+    "UPD_E_OTHER",
+    "UPD_R_HASH",
+    "UPD_R_LONG",
+    "UPD_R_CUT",
+    "UPD_R_BATTERY",
+    "UPD_R_TX",
+    "UPD_R_CARD",
+    "UPD_R_ABORTED",
+    "UPD_H_TX",
+    "UPD_H_WIFI",
+    "UPD_H_BATTERY",
+    "UPD_H_MENDED",
+    "UPD_H_START_ERR",
+    "UPD_H_CHECKED",
+    "UPD_N_NO_WIFI",
+    "UPD_N_BUSY",
+    "UPD_N_NO_MEM",
+    "UPD_N_NO_HOST",
+    "UPD_N_REFUSED",
+    "UPD_N_TLS",
+    "UPD_N_TIMEOUT",
+    "UPD_N_LOST",
+    "UPD_N_HTTP",
+    "UPD_N_REDIRECT",
+    "UPD_N_TOO_BIG",
+    "UPD_N_SIZE",
+    "UPD_N_SHORT",
+    "UPD_N_BAD_ANSWER",
+    "UPD_N_UNKNOWN",
 };
 #endif
 

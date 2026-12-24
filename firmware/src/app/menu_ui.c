@@ -42,6 +42,7 @@
 #include "log_ui.h"
 #include "station_ui.h"
 #include "setup_ui.h"
+#include "upd_ui.h"
 #include "conn_ui.h"
 #include "tone_ui.h"
 #include "voice_ui.h"
@@ -1298,6 +1299,12 @@ static void wiz_open(enum page p)
 {
     pg.wiz_to = p;
     want(p);
+}
+
+static void build_update(void)
+{
+    pg.root = frame(0, tr(STR_MENU_ONLINE_UPDATE));
+    upd_ui_build(pg.root, BAR_H, go_back);            /* its return: back to SET */
 }
 
 static void build_setup(void)
@@ -2975,6 +2982,8 @@ void menu_ui_update(int dv)
             station_ui_closed();
         if (pg.at == P_SETUP)
             setup_ui_closed();          /* seen, unless it handed over to a page */
+        if (pg.at == P_UPDATE)
+            upd_ui_closed();
         if (pg.at == P_AUDIO)
             audio_ui_closed();
         if (pg.at == P_REC)
@@ -3122,6 +3131,8 @@ void menu_ui_update(int dv)
                 build_station();
             else if (pg.at == P_SETUP)
                 build_setup();
+            else if (pg.at == P_UPDATE)
+                build_update();
             else if (pg.at == P_AUDIO)
                 build_audio();
             else if (pg.at == P_REC)
@@ -3272,6 +3283,8 @@ void menu_ui_update(int dv)
         station_ui_update();
     if (pg.at == P_SETUP)
         setup_ui_update();
+    if (pg.at == P_UPDATE)
+        upd_ui_update();
     if (pg.at == P_AUDIO)
         audio_ui_update();
     if (pg.at == P_REC)

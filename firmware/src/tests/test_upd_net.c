@@ -1,0 +1,368 @@
+/* app/upd_net.c, the online update's Wi-Fi transport, against a fake
+ * Wi-Fi stream and a fake shackbox.app (tests/upd_fake_net.h):
+ *  - the requests: GET /update/<channel>/MANIFEST.TXT and the files at
+ *    their card paths, HTTP/1.0 to shackbox.app on 443 over the module's
+ *    TLS (unchecked until #108: nothing secret goes, the planner checks
+ *    every byte), the User-Agent "ShackBox" and nothing personal;
+ *  - the answers: the body whole in odd pieces, the headers' tail carried;
+ *    a file's Content-Length must be the manifest's size; none: to the
+ *    close; the manifest at most its room;
+ *  - redirects to the same host only (absolute or a path), 3 at most;
+ *  - every failure a clean -1 with its reason, the link always closed
+ *    after: Wi-Fi not joined, the link busy, DNS, refused, TLS, no answer
+ *    (opening, sending, quiet), Wi-Fi lost mid-file, cut short, 404,
+ *    another host, too long, chunked, headers too long, a bad card path. */
+#include "host.h"
+#include "upd_fake_net.h"
+#include "../app/https_get.c"
+#include "../app/upd_net.c"
+
+static uint8_t body[70000];
+static uint32_t body_len = 5000;
+static struct fs_answer answer;         /* what fs_route gives every path but the redirects' */
+static const char *redirect_from, *redirect_loc;
+
+static void route(const char *path, struct fs_answer *a)
+{
+    if (redirect_from && !strcmp(path, redirect_from)) {
+        a->status = 302;
+        a->location = redirect_loc;
+        a->len = 0;
+        return;
+    }
+    *a = answer;
+}
+
+static struct upd_net net;
+
+static void fresh(int channel)
+{
+    fs_reset();
+    fs_route = route;
+    memset(&answer, 0, sizeof answer);
+    answer.status = 200;
+    answer.body = body;
+    answer.len = body_len;
+    redirect_from = redirect_loc = 0;
+    upd_net_init(&net, channel, 1797600000u, fs_now, fs_nap);
+}
+
+/* the link let go after the call */
+static int closed(void)
+{
+    return fs.state != TCPS_OPEN && fs.state != TCPS_OPENING && fs.opens == fs.closes;
+}
+
+/* read the open file whole into @out: its length, or -1 */
+static long read_all(uint8_t *out, uint32_t room, int piece)
+{
+    uint32_t have = 0;
+
+    for (;;) {
+        int k = upd_net_read(&net, out + have, (uint32_t)piece < room - have ? (uint32_t)piece : room - have);
+
+        if (k < 0)
+            return -1;
+        if (k == 0)
+            return have;
+        have += (uint32_t)k;
+        if (have > room)
+            return -2;
+    }
+}
+
+static void test_manifest(void)
+{
+    uint8_t buf[4096];
+    uint32_t len = 1;
+
+    body_len = 777;
+    fresh(1);
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), 0);
+    CHECK_EQ(len, 777);
+    CHECK(!memcmp(buf, body, 777));
+    CHECK_STR(fs.path, "/update/beta/MANIFEST.TXT");
+    CHECK_STR(fs.host, "shackbox.app");
+    CHECK_EQ(fs.port, 443);
+    CHECK_EQ(fs.secure, TCP_STREAM_TLS_UNCHECKED);
+    CHECK(net.unchecked);
+    CHECK(fs_strstr(fs.req, "GET /update/beta/MANIFEST.TXT HTTP/1.0\r\n") == fs.req);
+    CHECK(fs_strstr(fs.req, "\r\nHost: shackbox.app\r\n") != 0);
+    CHECK(fs_strstr(fs.req, "\r\nUser-Agent: ShackBox\r\n") != 0);
+    CHECK(fs_strstr(fs.req, "\r\nConnection: close\r\n") != 0);
+    CHECK(!fs_strstr(fs.req, "Cookie") && !fs_strstr(fs.req, "Authorization"));
+    CHECK(closed());
+    CHECK_EQ(net.err, UPN_OK);
+
+    /* the release channel's folder */
+    fresh(0);
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), 0);
+    CHECK_STR(fs.path, "/update/release/MANIFEST.TXT");
+
+    /* no Content-Length: to the close */
+    fresh(1);
+    answer.no_length = 1;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), 0);
+    CHECK_EQ(len, 777);
+    CHECK(closed());
+
+    /* longer than the room: said by Content-Length, or found at the close */
+    body_len = 5000;
+    fresh(1);
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_TOO_BIG);
+    CHECK_EQ(len, 0);
+    CHECK(closed());
+    fresh(1);
+    answer.no_length = 1;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_TOO_BIG);
+    CHECK(closed());
+    /* exactly the room: taken */
+    body_len = 4096;
+    fresh(1);
+    answer.no_length = 1;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), 0);
+    CHECK_EQ(len, 4096);
+
+    /* an empty answer */
+    body_len = 0;
+    fresh(1);
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_SHORT);
+    CHECK(closed());
+
+    /* 404: none published */
+    body_len = 100;
+    fresh(1);
+    answer.status = 404;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_HTTP);
+    CHECK_EQ(net.http, 404);
+    CHECK(closed());
+    CHECK(strlen(upd_net_why(&net)) > 5);
+}
+
+static void test_files(void)
+{
+    static uint8_t got[70000];
+
+    for (uint32_t i = 0; i < sizeof body; i++)
+        body[i] = (uint8_t)(i * 13 + (i >> 9));
+    body_len = 65537;
+    fresh(1);
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+    CHECK_STR(fs.path, "/update/beta/IC-705/APP.BIN");
+    CHECK_EQ(read_all(got, sizeof got, 4096), (long)body_len);
+    CHECK(!memcmp(got, body, body_len));
+    CHECK_EQ(net.got, body_len);
+    CHECK_EQ(upd_net_read(&net, got, 100), 0);  /* the end, again */
+    upd_net_close(&net);
+    CHECK(closed());
+
+    /* a second file at once: the first link's rings come back a turn later */
+    CHECK_EQ(upd_net_open(&net, 1, "IC-705/APPS/XARA.BIN", body_len), 0);
+    CHECK_STR(fs.path, "/update/beta/IC-705/APPS/XARA.BIN");
+    CHECK_EQ(read_all(got, sizeof got, 1000), (long)body_len);
+    CHECK_EQ(net.got_all, 2 * body_len);
+    upd_net_close(&net);
+    CHECK(closed());
+    CHECK_EQ(fs.opens, 2);
+
+    /* no Content-Length: to the close, never past the manifest's size */
+    fresh(1);
+    answer.no_length = 1;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+    CHECK_EQ(read_all(got, sizeof got, 4096), (long)body_len);
+    upd_net_close(&net);
+    CHECK(closed());
+
+    /* Content-Length not the manifest's size: refused before a byte */
+    for (int d = -1; d <= 1; d += 2) {
+        fresh(1);
+        answer.length_delta = d;
+        CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+        CHECK_EQ(net.err, UPN_SIZE);
+        CHECK(closed());
+    }
+
+    /* cut short: the server closes early */
+    fresh(1);
+    fs.close_at = 2000;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+    CHECK_EQ(read_all(got, sizeof got, 4096), -1);
+    CHECK_EQ(net.err, UPN_SHORT);
+    CHECK(closed());
+
+    /* Wi-Fi lost mid-file, the link broken mid-file */
+    {
+        static const int lost[2] = { TCPS_NO_NET, TCPS_BROKEN };
+
+        for (int i = 0; i < 2; i++) {
+            fresh(1);
+            fs.lose_at = 30000;
+            fs.lose_state = lost[i];
+            CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+            CHECK_EQ(read_all(got, sizeof got, 4096), -1);
+            CHECK_EQ(net.err, i ? UPN_LOST : UPN_NO_WIFI);
+            CHECK(net.got > 0 && net.got < body_len);
+            CHECK(closed());
+        }
+    }
+
+    /* the server stops sending: a time-out, not a hang */
+    fresh(1);
+    fs.stall_at = 10000;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+    {
+        uint32_t t0 = fs_ms;
+
+        CHECK_EQ(read_all(got, sizeof got, 4096), -1);
+        CHECK_EQ(net.err, UPN_TIMEOUT);
+        CHECK(fs_ms - t0 >= UPD_NET_QUIET_MS && fs_ms - t0 < UPD_NET_QUIET_MS + 1000);
+    }
+    CHECK(closed());
+
+    /* a chunked answer, headers past the client's room: not taken */
+    fresh(1);
+    answer.chunked = 1;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+    CHECK_EQ(net.err, UPN_BAD_ANSWER);
+    CHECK(closed());
+    fresh(1);
+    answer.long_headers = 1;
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+    CHECK_EQ(net.err, UPN_BAD_ANSWER);
+    CHECK(closed());
+
+    /* only the planner's card paths go in a URL: nothing opened else */
+    {
+        static const char *const bad[] = { "", "/IC-705/APP.BIN", "ic-705/app.bin", "IC-705/A B.BIN",
+                                           "IC-705/APP.BIN?x=1", "IC-705/%2e%2e/X.BIN",
+                                           "IC-705/APPS/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.BIN" };
+
+        for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+            fresh(1);
+            CHECK_EQ(upd_net_open(&net, 0, bad[i], 100), -1);
+            CHECK_EQ(fs.opens, 0);
+        }
+    }
+}
+
+static void test_redirects(void)
+{
+    static uint8_t got[8000];
+
+    body_len = 3000;
+    /* to the same host, by a path and by an absolute URL */
+    fresh(1);
+    redirect_from = "/update/beta/IC-705/APP.BIN";
+    redirect_loc = "/update/beta/v2/IC-705/APP.BIN";
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), 0);
+    CHECK_STR(fs.path, "/update/beta/v2/IC-705/APP.BIN");
+    CHECK_EQ(read_all(got, sizeof got, 512), (long)body_len);
+    upd_net_close(&net);
+    CHECK(closed());
+    CHECK_EQ(fs.requests, 2);
+    fresh(1);
+    redirect_from = "/update/beta/MANIFEST.TXT";
+    redirect_loc = "https://shackbox.app/update/beta/MANIFEST.TXT?v=2";
+    {
+        uint32_t len;
+
+        CHECK_EQ(upd_net_manifest(&net, got, 4096, &len), 0);
+        CHECK_STR(fs.path, "/update/beta/MANIFEST.TXT?v=2");
+        CHECK(closed());
+    }
+    /* anywhere else: refused, nothing fetched from there */
+    {
+        static const char *const away[] = { "https://evil.example.org/update/beta/IC-705/APP.BIN",
+                                            "https://shackbox.app.example.org/x", "//evil.example.org/x",
+                                            "http://shackbox.app/update/beta/IC-705/APP.BIN",
+                                            "update/beta/x", "https://shackbox.app", "/a b" };
+
+        for (unsigned i = 0; i < sizeof away / sizeof away[0]; i++) {
+            fresh(1);
+            redirect_from = "/update/beta/IC-705/APP.BIN";
+            redirect_loc = away[i];
+            CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+            CHECK_EQ(net.err, UPN_REDIRECT);
+            CHECK_EQ(fs.requests, 1);
+            CHECK(closed());
+        }
+    }
+    /* a loop: 3 followed, then refused */
+    fresh(1);
+    redirect_from = "/update/beta/IC-705/APP.BIN";
+    redirect_loc = "/update/beta/IC-705/APP.BIN";
+    CHECK_EQ(upd_net_open(&net, 0, "IC-705/APP.BIN", body_len), -1);
+    CHECK_EQ(net.err, UPN_REDIRECT);
+    CHECK_EQ(fs.requests, UPD_NET_REDIRECTS + 1);
+    CHECK(closed());
+}
+
+static void test_link(void)
+{
+    uint8_t buf[4096];
+    uint32_t len, t0;
+    static const struct { int state, err; } opens[] = {
+        { TCPS_NO_NET, UPN_NO_WIFI }, { TCPS_NO_HOST, UPN_NO_HOST }, { TCPS_REFUSED, UPN_REFUSED },
+        { TCPS_NO_SOCKET, UPN_REFUSED }, { TCPS_NOT_VERIFIED, UPN_TLS }, { TCPS_TIMEOUT, UPN_TIMEOUT },
+        { TCPS_BROKEN, UPN_LOST },
+    };
+
+    body_len = 500;
+    for (unsigned i = 0; i < sizeof opens / sizeof opens[0]; i++) {
+        fresh(1);
+        fs.open_fails = opens[i].state;
+        CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+        CHECK_EQ(net.err, opens[i].err);
+        CHECK(closed());
+        CHECK_EQ(fs.requests, 0);       /* nothing sent */
+    }
+    /* never opens: the time-out */
+    fresh(1);
+    fs.never_opens = 1;
+    t0 = fs_ms;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_TIMEOUT);
+    CHECK(fs_ms - t0 >= UPD_NET_OPEN_MS && fs_ms - t0 < UPD_NET_OPEN_MS + 1000);
+    CHECK(closed());
+    /* the one link held by another page: tried a while, then "busy" */
+    fresh(1);
+    fs.refuse_open = 1;
+    fs.refuse_state = TCPS_IDLE;
+    t0 = fs_ms;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_BUSY);
+    CHECK(fs_ms - t0 >= UPD_NET_REOPEN_MS && fs_ms - t0 < UPD_NET_REOPEN_MS + 1000);
+    CHECK_EQ(fs.opens, 0);
+    /* no heap for the rings: at once */
+    fresh(1);
+    fs.refuse_open = 1;
+    fs.refuse_state = TCPS_NO_MEM;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_NO_MEM);
+    /* lost while the headers come */
+    fresh(1);
+    fs.lose_at = 10;
+    fs.lose_state = TCPS_BROKEN;
+    CHECK_EQ(upd_net_manifest(&net, buf, sizeof buf, &len), -1);
+    CHECK_EQ(net.err, UPN_LOST);
+    CHECK(closed());
+    /* every reason has words */
+    for (int e = 1; e < UPN_N; e++) {
+        net.err = e;
+        CHECK(strlen(upd_net_why(&net)) > 5);
+    }
+}
+
+int main(void)
+{
+    test_manifest();
+    test_files();
+    test_redirects();
+    test_link();
+    fs_reset();
+    return check_done("test_upd_net");
+}

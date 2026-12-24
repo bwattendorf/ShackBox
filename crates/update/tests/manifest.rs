@@ -361,3 +361,56 @@ fn fuzz_unsigned_garbage() {
         assert!(read(&b, &[test_pk()]).is_err());
     }
 }
+
+#[test]
+fn an_optional_notes_line_after_min_seq_is_signed_text() {
+    // One line of what the release changes, shown on the radio's update
+    // page: right after min-seq, 1..NOTES_MAX printable ASCII, single
+    // spaces between words. Signed with the rest, so a fake server cannot
+    // change it either.
+    let good = with(&format!(
+        "notes Fixes: FM squelch, D-STAR level. 70 cm still in testing.\n{}",
+        line("IC-705/APP.BIN", 5)
+    ));
+    let m = read(&good, &[test_pk()]).unwrap();
+    assert_eq!(m.files().len(), 1);
+    assert_eq!(update::manifest::NOTES_MAX, 64);
+    let max = format!("notes {}\n", "a".repeat(64));
+    assert!(read(
+        &with(&format!("{max}{}", line("IC-705/APP.BIN", 5))),
+        &[test_pk()]
+    )
+    .is_ok());
+    // Without notes it reads as before (a_good_manifest_reads_back).
+    for bad in [
+        format!("notes {}\n", "a".repeat(65)),
+        "notes \n".to_string(),
+        "notes  two spaces\n".to_string(),
+        "notes a  b\n".to_string(),
+        "notes trailing \n".to_string(),
+        "notes\n".to_string(),
+        "note x\n".to_string(),
+    ] {
+        let b = with(&format!("{bad}{}", line("IC-705/APP.BIN", 5)));
+        assert!(
+            matches!(read(&b, &[test_pk()]), Err(MfError::Format(6))),
+            "{bad:?}"
+        );
+    }
+    // Only in its place, and once.
+    let twice = with(&format!("notes a\nnotes b\n{}", line("IC-705/APP.BIN", 5)));
+    assert_eq!(read(&twice, &[test_pk()]), Err(MfError::Format(7)));
+    let late = with(&format!("{}notes a\n", line("IC-705/APP.BIN", 5)));
+    assert_eq!(read(&late, &[test_pk()]), Err(MfError::Format(7)));
+    let early = signed(
+        &format!(
+            "SBXUPD 1\nseq 7\nnotes a\nversion x\nchannel beta\nmin-seq 3\n{}end\n",
+            line("IC-705/APP.BIN", 5)
+        ),
+        &test_secret(),
+    );
+    assert!(matches!(
+        read(&early, &[test_pk()]),
+        Err(MfError::Format(_))
+    ));
+}

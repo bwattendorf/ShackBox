@@ -1,10 +1,42 @@
 # The update manifest and how an online update runs
 
-Status (2026-12-20): the format, its reader and the planner are built and
+Status (2026-12-24): the format, its reader and the planner are built and
 PC-tested in `crates/update` (C interface `shackbox_update.h`,
-`sbx_upd_*`). Nothing is in the firmware, nothing ran on a radio, no
-release key exists yet and nothing is published. Publishing updates
-needs Bruce's OK.
+`sbx_upd_*`); since 2026-12-24 the firmware has it too: the Wi-Fi
+transport, the start-up recovery and the page SET > Online Update
+(docs/cloud/update-radio.md). The release key exists (Bruce's, made
+2026-12-24; its public half is the firmware's only trusted key).
+**Nothing ran on a radio yet and nothing is published**: publishing a
+signed manifest needs Bruce's OK and his key (docs/RELEASE_CHECKLIST.md
+"Online update").
+
+## Where the radio looks
+
+Only when the operator touches CHECK (no background check):
+
+    https://shackbox.app/update/<channel>/MANIFEST.TXT     channel: release or beta
+    https://shackbox.app/update/<channel>/<card path>      e.g. .../beta/IC-705/APP.BIN
+
+HTTP/1.0 GET to shackbox.app port 443, `User-Agent: ShackBox`, nothing
+else about the radio or its owner. Redirects are followed only to
+shackbox.app itself (3 at most). Each file's Content-Length must be the
+manifest's size for it; the manifest is at most 4096 bytes; a quiet link
+for 20 s, a connection that does not open in 35 s, Wi-Fi lost or a body
+cut short all stop the download cleanly ("cut": the old version runs, the
+partial file is removed, and the next start finds nothing to mend).
+`tools/site_update.py` lays a release out like this (unsigned).
+
+**TLS for now.** The Wi-Fi chip holds no root certificates yet (#108), so
+the connection is TLS that the module does not check against a
+certificate (`TCP_STREAM_TLS_UNCHECKED`, as the weather fetch;
+CLAUDE.md "WEATHER TLS FOR NOW"). That is acceptable for the update
+because the transport is not what is trusted: every manifest must carry a
+valid Ed25519 signature by a key built into the firmware, and every file
+must match that manifest's size and SHA-256, before anything is
+installed. A server or network in the middle can stop an update or offer
+an old signed one (refused unless the operator agrees to go older, and
+never below the manifest's `min-seq`), but cannot make the radio install
+anything Bruce did not sign. Nothing secret is sent.
 
 ## What it is for
 
@@ -26,6 +58,7 @@ seq 17
 version 0.6.0-beta3
 channel beta
 min-seq 12
+notes Fixes: FM squelch, D-STAR level. 70 cm still in testing.
 file IC-705/APP.BIN 1698496 bef7a4e0...  (64 lowercase hex digits)
 file IC-705/BOOT.BIN 245760 197bcb95...
 file IC-705/APPS/XARA.BIN 901120 7a1aded8...
@@ -42,6 +75,10 @@ sig 3f2a...  (128 lowercase hex digits)
 - `min-seq`: the oldest installed release this one may update from (at
   most `seq`). A radio below it is refused, whatever the operator says;
   it needs an intermediate release (or a card reader).
+- `notes <text>` (optional, 2026-12-24): one line on the radio's update
+  page saying what the release changes, only right after `min-seq`: 1 to
+  64 printable ASCII characters, single spaces, none at either end. It is
+  signed with the rest, so a fake server cannot change it either.
 - `file <path> <size> <sha256>`: one line per file, 1 to 32 files, 1 byte
   to 16 MiB each, 64 MiB in all. The path is from the card's root, `/`
   between folders, capitals, digits, `_` and `-`, 8.3 names (the FAT code
@@ -142,13 +179,12 @@ release, never a mix, and the user's files are never touched.
 
 ## Not decided or not built
 
-- The release key itself (docs/RELEASE_KEY.md: how it could be made and
-  kept; Bruce decides), and where the
-  manifest lives on shackbox.app (e.g. `card/MANIFEST.TXT` beside
-  `VERSION.txt`, and one per channel).
-- The firmware: the HTTPS client, the card actions, the SET page (switch
-  and the offer, progress, retry and rollback screens), the recovery call
-  at start, the release number and channel built into each APP.BIN.
+- A radio test of all of it (docs/cloud/update-radio.md "Still needs a
+  radio"), and the first signed manifest on shackbox.app (Bruce's step).
+- The daily background check (`sbx_upd_set_auto`): not used; Bruce chose
+  a manual CHECK only (2026-12-24).
+- Root certificates on the Wi-Fi chip (#108): then the connection is
+  checked too (the signature stays the trust).
 - BOOT.BIN is swapped like the others; whether a new BOOT.BIN needs any
   extra care at start (the hook loads it from `\IC-705`) must be checked
   on the radio before an update replaces it.

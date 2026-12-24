@@ -12,12 +12,14 @@
  *   0x20010200 - 0x206FFFFF   APP.BIN (linked at 0x20100000), code sent with "load";
  *                             APP.BIN keeps its .lowram buffers under 0x20100000
  *   0x20700000 - 0x207FFFFF   BOOT.BIN (it ends near 0x20745000, .bss included);
- *                             while APP.BIN runs 0x2074C000 up is the bulk of its
+ *                             while APP.BIN runs 0x20748000 up is the bulk of its
  *                             heap (rtos/heap.c, boot_gap.h)
  *   0x20800000 - 0x2083FBFF   the LCD frame buffer, 480 x 272 RGB565
  *   0x20840000 - 0x209BFFFF   BOOT.BIN: files as they arrive
  *   0x209C0000 - 0x209C01FF   BOOT.BIN: the copy loop that starts a new one
  *   0x209C0200 - 0x209C02FF   the hand-over between ShackBox and an app (lib/handover.h)
+ *   0x209C0400 - 0x209C7FFF   APP.BIN's .midbss (rtos/app.ld MID): the web server's
+ *                             connections and the online update's state, cleared at start
  *   0x209C8000 - 0x209D003F   the log (lib/log.c), kept from program to program
  *   0x209D1000 - 0x209E7FFF   APP.BIN's .highram (rtos/app.ld HIGH): ARDOP's session
  *                             and rings, not cleared at start; then 32 KB unused

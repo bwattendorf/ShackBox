@@ -23,6 +23,9 @@ pub const MAX_TOTAL: u64 = 64 * 1024 * 1024;
 pub const LABEL_MAX: usize = 32;
 /// Most trusted keys (an old and a new release key while changing over).
 pub const MAX_KEYS: usize = 4;
+/// Longest `notes` text (the optional line after `min-seq`: what the
+/// release changes, one line on the radio's update page).
+pub const NOTES_MAX: usize = 64;
 
 const SIG_LINE: usize = 4 + 128 + 1; // "sig " + hex + LF
 
@@ -230,6 +233,16 @@ fn field<'a>(line: &'a [u8], key: &[u8]) -> Option<&'a [u8]> {
     }
 }
 
+/// The notes text: 1..[`NOTES_MAX`] printable ASCII (the whole body is
+/// checked for that already), no space at either end, none doubled.
+fn notes_ok(t: &[u8]) -> bool {
+    !t.is_empty()
+        && t.len() <= NOTES_MAX
+        && t.first() != Some(&b' ')
+        && t.last() != Some(&b' ')
+        && !t.windows(2).any(|w| w == b"  ")
+}
+
 fn name_ok(s: &[u8], max: usize) -> bool {
     !s.is_empty()
         && s.len() <= max
@@ -396,6 +409,13 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
             4 => {
                 m.min_seq = field(line, b"min-seq").and_then(num).ok_or(bad)?;
                 if m.min_seq > m.seq {
+                    return Err(bad);
+                }
+            }
+            // The optional notes: only right after min-seq, so at most once.
+            5 if line.starts_with(b"notes") && !line.starts_with(b"notes-") => {
+                let t = line.strip_prefix(b"notes ").ok_or(bad)?;
+                if !notes_ok(t) {
                     return Err(bad);
                 }
             }

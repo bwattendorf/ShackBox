@@ -26,14 +26,17 @@
 /* the most text a translation may have, every string's bytes with its
  * NUL. The English is about 18 KB key by key; Japanese, 3 bytes a
  * character in UTF-8 and about half the characters, runs 1.3 to 1.8 times
- * that. 63 KB: every branch's strings together came to 53 KB of
- * Japanese on 2026-12-18 (48 KB until then), and room for strings still to
- * come (docs/LANGUAGES.md). Under 64 KB: the table keeps 16-bit offsets. */
-#define LANG_ARENA     (63 * 1024)
+ * that. 88 KB: every branch's strings together came to 53 KB of
+ * Japanese on 2026-12-18 (48 KB until then), 63 KB on 2026-12-24 when the
+ * online update's page came (66 KB with it), and room for strings still to
+ * come (docs/LANGUAGES.md). 63 KB until then, under 64 KB for the table's
+ * 16-bit offsets; 32-bit since (2 bytes more a string, in the heap only
+ * while a translation is in use). */
+#define LANG_ARENA     (88 * 1024)
 /* the memory a translation with @text bytes of text takes: its table (an
  * offset a string) and its text; taken from the heap only when there is
  * one (app/lang_card.c), none at all with no file */
-#define LANG_MEM(text) ((uint32_t)STR_N * 2u + (uint32_t)(text))
+#define LANG_MEM(text) ((uint32_t)STR_N * 4u + (uint32_t)(text))
 #define LANG_LINE_MAX  480              /* a line of the file, its end not counted */
 #define LANG_KEY_MAX   40               /* a key's characters */
 
@@ -72,7 +75,7 @@ int lang_utf8_ok(const uint8_t *s, uint32_t n);
 struct lang_load {
     char line[LANG_LINE_MAX + 1];
     uint8_t seen[(STR_N + 7) / 8];      /* the keys taken */
-    uint16_t *at;                       /* where it goes; 0: only counted */
+    uint32_t *at;                       /* where it goes; 0: only counted */
     char *text;
     uint32_t room;                      /* text's bytes */
     uint32_t len, lineno, used;
@@ -83,7 +86,7 @@ struct lang_load {
 };
 /* A file is read twice: with @mem 0, only counted (lang_end's answer and
  * l->used, the text's bytes, at most LANG_ARENA); then into @mem,
- * LANG_MEM(l->used) bytes, 2-byte aligned, which lang_end() makes the
+ * LANG_MEM(l->used) bytes, 4-byte aligned, which lang_end() makes the
  * translation in use: it is kept for good. 0, or -1 if a translation is
  * already in use (it is never replaced) or @mem is too small for the
  * table. */

@@ -466,7 +466,7 @@ A program is linked from its own directory and whatever it needs of
 | Address | Use |
 |---|---|
 | `0x20010200` – `0x206FFFFF` | `APP.BIN` (linked at `0x20100000`; the program with its heap ends near `0x20191000`), code sent with `load` |
-| `0x20700000` – `0x207FFFFF` | `BOOT.BIN` (code, data and `.bss` end near `0x20745000`); while `APP.BIN` runs, `0x2074C000` up is the bulk of its heap, used only when `BOOT.BIN` in RAM is seen to end below it (`rtos/boot_gap.h`): the `BOOT.BIN` that a recovery without the card jumps to stays whole |
+| `0x20700000` – `0x207FFFFF` | `BOOT.BIN` (code, data and `.bss` end near `0x20745000`); while `APP.BIN` runs, `0x20748000` up is the bulk of its heap, used only when `BOOT.BIN` in RAM is seen to end below it (`rtos/boot_gap.h`): the `BOOT.BIN` that a recovery without the card jumps to stays whole |
 | `0x20800000` | the LCD frame buffer |
 | `0x20840000` – `0x209BFFFF` | received files (at most 1.5 MB whole; a bigger `put` passes through a megabyte at a time) |
 | `0x209C0000` | the copy loop for `boot`, and at `+0x100` the word that keeps the new `BOOT.BIN` in remote mode |

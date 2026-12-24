@@ -15,9 +15,10 @@ ENTRY(_start)
  * cleared at start: for buffers filled before they are read (.lowram).
  * BOOTGAP: the end of BOOT.BIN's megabyte, past BOOT.BIN's code, data and
  * .bss (it ends near 0x20745000), unused while APP.BIN runs: the bulk of
- * the FreeRTOS heap (rtos/heap.c, boot_gap.h). From 0x2074C000 (ramfree,
- * 2026-12-23; 0x20750000 before): 16 KB more of it there and 16 KB less in
- * .bss, the heap's size the same, about 28 KB left for BOOT.BIN to grow. Not cleared by start.S:
+ * the FreeRTOS heap (rtos/heap.c, boot_gap.h). From 0x20748000 (the online
+ * update, 2026-12-24; 0x2074C000 from ramfree, 2026-12-23; 0x20750000
+ * before): each time 16 KB more of it there and 16 KB less in .bss, the
+ * heap's size the same, about 12 KB left for BOOT.BIN to grow. Not cleared by start.S:
  * heap.c clears it once it knows BOOT.BIN in RAM ends below it, and
  * tools/boot_gap.py fails the build if the BOOT.BIN built with this one
  * does not. Same cached mapping as RAM (lib/mmu.c).
@@ -27,10 +28,16 @@ ENTRY(_start)
  * it before they read it. The library's ARDOP session (about 38 KB,
  * shackbox-modes ardop_if's static S, all zero at the start) is placed
  * here by its section's name, and app/ardop_mem.c clears it before the
- * library's first call; it is listed before .bss so .bss does not take it. */
+ * library's first call; it is listed before .bss so .bss does not take it.
+ * MID: the RAM between the handover block and the log (board.h), unused
+ * before 2026-12-24: .midbss, cleared by start.S like .bss, holds the web
+ * server's connections (wifi/web.c, 28.9 KB) and the online update's state
+ * (app/upd_run.c, upd_ui.c), out of the program's RAM; listed before .bss
+ * too. */
 MEMORY { RAM (rwx) : ORIGIN = 0x20100000, LENGTH = 6M
          LOW (rw)  : ORIGIN = 0x20010200, LENGTH = 0x20100000 - 0x20010200
-         BOOTGAP (rw) : ORIGIN = 0x2074C000, LENGTH = 0x20800000 - 0x2074C000
+         BOOTGAP (rw) : ORIGIN = 0x20748000, LENGTH = 0x20800000 - 0x20748000
+         MID (rw)  : ORIGIN = 0x209C0400, LENGTH = 0x209C8000 - 0x209C0400
          HIGH (rw) : ORIGIN = 0x209D1000, LENGTH = 0x209E8000 - 0x209D1000 }
 SECTIONS {
     __image_start = ORIGIN(RAM);
@@ -43,6 +50,15 @@ SECTIONS {
         *(.highram*)
         . = ALIGN(4);
     } > HIGH
+    .midbss (NOLOAD) : {
+        . = ALIGN(8);
+        __midbss_start = .;
+        *wifi/web.o(.bss.conns)
+        *app/upd_run.o(.bss .bss.*)
+        *app/upd_ui.o(.bss .bss.*)
+        . = ALIGN(4);
+        __midbss_end = .;
+    } > MID
     .text : { KEEP(*(.vectors)) *(.text*) *(.rodata*) . = ALIGN(4); } > RAM
     .data : { *(.data*) . = ALIGN(4); } > RAM
     .bss (NOLOAD) : {

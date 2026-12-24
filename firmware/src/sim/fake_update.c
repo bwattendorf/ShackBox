@@ -222,3 +222,40 @@ void sbx_upd_progress_in(void *work, uint32_t *done, uint32_t *total)
     if (total)
         *total = 0;
 }
+
+/* upd_run.h for SET > Online Update's page: idle, nothing checked yet,
+ * this build release 0 on the beta channel with the release key */
+#include "upd_run.h"
+
+int upd_run_ask(int op, int consent)
+{
+    return -1;                          /* no card or Wi-Fi here */
+}
+
+void upd_run_status(struct upd_run_status *out)
+{
+    memset(out, 0, sizeof *out);
+}
+
+void upd_run_poll(void)
+{
+}
+
+void upd_run_start(void)
+{
+}
+
+uint32_t upd_run_seq(void)
+{
+    return 0;
+}
+
+int upd_run_channel(void)
+{
+    return 1;
+}
+
+int upd_run_keys(void)
+{
+    return 1;
+}

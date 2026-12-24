@@ -115,10 +115,15 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_set_page(SET_VOICE), P_VOICE);   /* SET > Voice Modes */
     CHECK_EQ(menu_nav_back(P_VOICE), P_SET);
     CHECK_EQ(menu_nav_back_row(P_VOICE), SET_VOICE);
-    /* SET > Setup Wizard, the last group, after Voice Modes (setup_ui.h) */
+    /* SET > Setup Wizard, after Voice Modes (setup_ui.h) */
     CHECK_EQ(menu_nav_set_page(SET_SETUP), P_SETUP);
-    CHECK_EQ(SET_SETUP, MENU_SET_N - 1);
     CHECK_EQ(SET_VOICE, SET_SETUP - 1);
+    /* SET > Online Update, the last group, after the wizard (upd_ui.h) */
+    CHECK_EQ(menu_nav_set_page(SET_UPDATE), P_UPDATE);
+    CHECK_EQ(SET_UPDATE, MENU_SET_N - 1);
+    CHECK_EQ(SET_SETUP, SET_UPDATE - 1);
+    CHECK_EQ(menu_nav_back(P_UPDATE), P_SET);
+    CHECK_EQ(menu_nav_back_row(P_UPDATE), SET_UPDATE);
     CHECK_EQ(menu_nav_back(P_SETUP), P_SET);
     CHECK_EQ(menu_nav_back_row(P_SETUP), SET_SETUP);
     CHECK_EQ(menu_nav_back_row(P_DMM), 11);         /* DIGITAL's DMM row */
@@ -212,10 +217,13 @@ static void names(void)
     CHECK_STR(menu_nav_name(P_VOICE), "VOICE MODES");
     CHECK_STR(tr_id(menu_set_groups[SET_SETUP]), "Setup Wizard");
     CHECK_STR(menu_nav_name(P_SETUP), "SETUP WIZARD");
+    CHECK_STR(tr_id(menu_set_groups[SET_UPDATE]), "Online Update");
+    CHECK_STR(menu_nav_name(P_UPDATE), "ONLINE UPDATE");
     {
         int digi;
 
         CHECK_EQ(menu_nav_find("setup_wizard", &digi), P_SETUP);      /* the console's `ui open setup_wizard` */
+        CHECK_EQ(menu_nav_find("online_update", &digi), P_UPDATE);    /* `ui open online_update` */
     }
     CHECK_STR(tr_id(menu_digi_modes[3].name), "PSK");
     CHECK_STR(tr_id(menu_digi_modes[10].name), "CLOCK");
