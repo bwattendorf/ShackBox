@@ -347,6 +347,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "js8jsc"
+version = "0.1.0"
+dependencies = [
+ "js8",
+]
+
+[[package]]
 name = "jt65"
 version = "0.1.0"
 dependencies = [
