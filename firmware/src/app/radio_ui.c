@@ -208,21 +208,23 @@ static int tuned_mode(void)
     return radio_want_mode >= 0 ? radio_want_mode : radio.rx ? radio.mode : radio_ui_start_mode();
 }
 
+/* the two read as fields: no struct settings (876 bytes) on the caller's
+ * stack, twice over in radio_ui_start_mode (the dsp task's deepest path) */
 uint32_t radio_ui_start_hz(void)
 {
-    struct settings s;
+    uint32_t hz;
 
-    settings_get(&s);
-    return s.hz && radio_can_tune(s.hz) ? s.hz : RADIO_UI_START_HZ;
+    SETTINGS_FIELD(hz, &hz);
+    return hz && radio_can_tune(hz) ? hz : RADIO_UI_START_HZ;
 }
 
 int radio_ui_start_mode(void)
 {
-    struct settings s;
+    uint8_t mode;
     uint32_t hz = radio_ui_start_hz();
 
-    settings_get(&s);
-    return s.mode && radio_mode_ok(s.mode - 1, hz) ? s.mode - 1 : default_mode(hz);
+    SETTINGS_FIELD(mode, &mode);
+    return mode && radio_mode_ok(mode - 1, hz) ? mode - 1 : default_mode(hz);
 }
 
 void radio_ui_remember(struct settings *s)
