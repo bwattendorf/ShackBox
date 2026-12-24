@@ -42,6 +42,12 @@ int main(void) {
     CHECK(sbx_batt_resting_mv(&e) > 7000 && sbx_batt_resting_mv(&e) < 8400);
     CHECK(sbx_batt_r_mohm(&e) > 0);
 
+    /* A produced number gets a confidence of low/med/high. */
+    int conf = sbx_batt_confidence(&e);
+    CHECK(conf >= SBX_BATT_CONF_LOW && conf <= SBX_BATT_CONF_HIGH);
+    CHECK(sbx_batt_confidence(NULL) == INT32_MIN);
+    CHECK(sbx_batt_push_external(NULL, 0, 13800, 1500) == -1);
+
     /* The shown value cannot jump: drive it each second at a lighter draw
      * and watch the step stay small. */
     int prev = sbx_batt_minutes(&e, 26000);
@@ -61,6 +67,14 @@ int main(void) {
     for (uint32_t t = 0; t <= 25000; t += 1000)
         sbx_batt_push(&e, t, 7900, -200, 0);
     CHECK(sbx_batt_minutes(&e, 25000) == -SBX_BATT_E_CHARGING);
+
+    /* External DC: no pack runtime, no confidence. */
+    CHECK(sbx_batt_init(&e, SBX_BATT_BP272_MAH, SBX_BATT_CUTOFF_MV) == 0);
+    CHECK(sbx_batt_push_external(&e, 0, 3000, 500) == -2);   /* below the range */
+    for (uint32_t t = 0; t <= 25000; t += 1000)
+        CHECK(sbx_batt_push_external(&e, t, 13800, 1500) == 0);
+    CHECK(sbx_batt_minutes(&e, 25000) == -SBX_BATT_E_EXTERNAL);
+    CHECK(sbx_batt_confidence(&e) == SBX_BATT_CONF_NONE);
 
     /* Reset clears the history. */
     sbx_batt_reset(&e);
