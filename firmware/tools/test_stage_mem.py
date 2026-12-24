@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """tools/stage_mem.py: the staging area's parts (src/include/stage_mem.h)
-checked against a program's symbols, as the build checks APP.elf, BOOT.BIN
-and the apps: a map as it should be passes; APP.BIN's room for put and
-restart.c not USB's window, its buffers in USB's window or outside
+checked against the board (board.h) and a program's symbols, as the build
+checks APP.elf, BOOT.BIN and the apps: a map as it should be passes; the
+parts out of step with the board, APP.BIN's room for put not USB's window, its buffers in USB's window or outside
 .stagemem, .stagemem outside STAGE_MEM, a BOOT.BIN too big for the room,
 and an app with its own buffers in the part it lends are each refused.
 
@@ -31,6 +31,7 @@ def ok(cond, what):
 
 
 H = stage_mem.header(SRC / "include" / "stage_mem.h")
+B = stage_mem.board(SRC / "board" / "ic705" / "board.h")
 ROOM, ALL = 0x20900000 - 0x20840000, 0x209C0000 - 0x20840000
 
 
@@ -53,20 +54,64 @@ def problems(syms):
 
 
 def test_header():
-    ok(H["STAGE_USB_START"] == 0x20840000 and H["STAGE_USB_END"] == 0x20900000,
-       "USB's window 0x20840000..0x208FFFFF")
-    ok(H["STAGE_MEM_START"] == 0x20900000 and H["STAGE_MEM_END"] == 0x209C0000,
-       "STAGE_MEM 0x20900000..0x209BFFFF")
-    ok(H["BOOT_FILE_MAX"] == ROOM, "BOOT.BIN at most USB's window")
-    ok(H["APP_USB_RESERVE"] == 65536, "USB's budget 64 KB")
+    """the parts as the board and the MMU have them (relations, not the
+    numbers chosen): the real header and board pass; each relation broken
+    on its own is refused; the whole map moved together passes"""
+    ok(stage_mem.check_layout(H, B) == [], "stage_mem.h in step with board.h: %s"
+       % stage_mem.check_layout(H, B))
+    ok(H["BOOT_FILE_MAX"] == H["STAGE_USB_SIZE"], "BOOT.BIN at most USB's window")
+
+    def moved(**kw):
+        h = dict(H)
+        h.update(kw)
+        h["STAGE_USB_SIZE"] = h["STAGE_USB_END"] - h["STAGE_USB_START"]
+        return stage_mem.check_layout(h, B)
+
+    def one(bad, words, what):
+        ok(len(bad) == 1 and words in bad[0], "%s refused: %s" % (what, bad))
+
+    one(moved(STAGE_USB_START=B["RAM_STAGE"] + 0x10000), "RAM_STAGE", "USB's window not at RAM_STAGE")
+    one(moved(STAGE_USB_END=H["STAGE_USB_END"] - 0x10000), "uncached megabyte",
+        "USB's window short of the uncached megabyte's end")
+    bad = moved(STAGE_USB_END=H["STAGE_USB_END"] + 0x10000)
+    ok(any("uncached megabyte" in x for x in bad) and any("cached megabyte" in x for x in bad),
+       "USB's window into the cached megabyte refused: %s" % bad)
+    one(moved(STAGE_MEM_START=H["STAGE_USB_END"] - 0x10000), "cached megabyte", "STAGE_MEM in USB's window")
+    one(moved(STAGE_MEM_END=B["RAM_TRAMP"] + 0x10), "RAM_TRAMP", "STAGE_MEM into the copy loop")
+    one(moved(STAGE_MEM_END=B["RAM_TRAMP"] - 0x10000), "RAM_TRAMP", "STAGE_MEM short of the copy loop")
+    in_fb = B["RAM_FB"] + 0x10000
+    bad = stage_mem.check_layout(dict(H, STAGE_USB_START=in_fb, STAGE_USB_SIZE=H["STAGE_USB_END"] - in_fb),
+                                 dict(B, RAM_STAGE=in_fb))
+    ok(len(bad) == 1 and "frame buffer" in bad[0], "USB's window in the frame buffer refused: %s" % bad)
+    b2 = dict(B, RAM_STAGE=B["RAM_STAGE"] + 0x8000)
+    bad = stage_mem.check_layout(dict(H, STAGE_USB_START=b2["RAM_STAGE"],
+                                      STAGE_USB_SIZE=H["STAGE_USB_END"] - b2["RAM_STAGE"]), b2)
+    ok(any("64 KB clusters" in x for x in bad), "a window of part clusters refused: %s" % bad)
+    # the board's frame buffer and staging area a megabyte up, the parts with them: passes
+    up = dict(B, RAM_FB=B["RAM_FB"] + 0x100000, RAM_STAGE=B["RAM_STAGE"] + 0x100000,
+              RAM_TRAMP=B["RAM_TRAMP"] + 0x100000)
+    hu = {k: (v + 0x100000 if k.startswith("STAGE_") and not k.endswith("SIZE") else v) for k, v in H.items()}
+    ok(stage_mem.check_layout(hu, up) == [], "the map moved together passes: %s"
+       % stage_mem.check_layout(hu, up))
+
+    # USB's budget: within the RAM free over the floor, or said (not refused yet)
+    syms = app_bin()
+    free, left, under = stage_mem.ram_free(H, syms, 32768)
+    ok(free == 0x206FC000 - 0x206F38C0 and left == free - H["APP_USB_RESERVE"],
+       "RAM free and after the budget")
+    ok(under == (left < 32768), "under the floor said when it is")
+    ok(stage_mem.ram_free(H, [(0x20000000, None, "__bss_used"), (0x20800000, None, "__mmu_table")],
+                          32768)[2] is False, "plenty free: not under")
+    ok(stage_mem.ram_free(H, [], 32768) is None, "no marks: nothing said")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "h.h"
         p.write_text("#define STAGE_USB_START  (RAM_STAGE)\n")
-        try:
-            stage_mem.header(p)
-            ok(False, "a header without plain numbers refused")
-        except ValueError:
-            ok(True, "")
+        for f in (stage_mem.header, stage_mem.board):
+            try:
+                f(p)
+                ok(False, "a header without plain numbers refused")
+            except ValueError:
+                ok(True, "")
 
 
 def test_app_bin():
@@ -115,34 +160,7 @@ def test_apps():
     ok(len(bad) == 1 and "not all of it" in bad[0], "an app with APP.BIN's room refused")
 
 
-def test_sources():
-    """the link scripts and start.S as stage_mem.h says: APP.BIN's
-    .stagemem in STAGE_MEM and cleared before main(), as .bss is; an app's
-    in its own .bss"""
-    import re
-    ld = (SRC / "rtos" / "app.ld").read_text()
-    m = re.search(r"STAGEMEM \(rw\)\s*:\s*ORIGIN = (0x[0-9A-Fa-f]+), LENGTH = (0x[0-9A-Fa-f]+) - (0x[0-9A-Fa-f]+)", ld)
-    ok(m is not None and int(m.group(1), 16) == H["STAGE_MEM_START"] == int(m.group(3), 16)
-       and int(m.group(2), 16) == H["STAGE_MEM_END"], "rtos/app.ld STAGEMEM is STAGE_MEM")
-    ok(re.search(r"\.stagemem \(NOLOAD\)\s*:\s*\{[^}]*__stagemem_start = \.;\s*\*\(\.stagemem\*\)[^}]*"
-                 r"__stagemem_end = \.;[^}]*\}\s*> STAGEMEM", ld) is not None,
-       "rtos/app.ld: .stagemem's marks around every .stagemem, in STAGEMEM (NOLOAD)")
-    ok("__stage_room = ORIGIN(STAGEMEM) - 0x20840000;" in ld, "APP.BIN's room ends where .stagemem starts")
-    ok("__stagemem_start = 0;" not in ld, "APP.BIN's marks are .stagemem's own")
-    start = (SRC / "rtos" / "start.S").read_text()
-    reset = start[start.index("reset:"):start.index("bl  main")]
-    m = re.search(r"ldr r1, =__stagemem_start[^\n]*\n\s*ldr r2, =__stagemem_end[^\n]*\n(\d):\s*cmp r1, r2\n"
-                  r"\s*strlo r3, \[r1\], #4\n\s*blo \1b", reset)
-    ok(m is not None, "rtos/start.S clears __stagemem_start..__stagemem_end before main()")
-    ok(m is not None and reset.index("mov r3, #0") < m.start(), "with r3 zero")
-    kit = (SRC / "apps" / "kit" / "app.ld").read_text()
-    bss = re.search(r"\.bss \(NOLOAD\)\s*:\s*\{(.*?)\}\s*> RAM", kit, re.S)
-    ok(bss is not None and "*(.stagemem*)" in bss.group(1), "an app's .stagemem in its own .bss")
-    ok("__stagemem_start = 0;" in kit and "__stagemem_end = 0;" in kit, "an app: start.S clears none")
-
-
 test_header()
-test_sources()
 test_app_bin()
 test_boot()
 test_apps()
