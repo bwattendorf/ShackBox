@@ -2462,7 +2462,8 @@ static int bias_group(int band)
     return band == 28 ? 4 : -1;
 }
 
-/* The drive for @band at @pct percent: the power table's points, MIN for
+/* The drive for @band at @pct percent: the power table's points (with
+ * the bench's per-band cuts, tx_cal_drive_table), MIN for
  * 0 %, straight lines between them; radio_tx_drive instead when set; never
  * above the ceiling (tx_guard.h, TX_GUARD_POWER_MAX_PCT). The antenna
  * sweep's own keying (tx_guard_sweep_keyed: its sources, inside an open
@@ -2471,10 +2472,12 @@ static int bias_group(int band)
 static uint8_t tx_drive_of(int band, int pct)
 {
     int g = bias_group(band);
+    uint8_t t[8];
+    const uint8_t *p = g < 0 ? 0 : tx_cal_drive_table(band, cal_power[g], t);  /* the bench's cuts (tx_cal.h) */
 
     if (tx_guard_sweep_keyed())
-        return tx_guard_sweep_drive(g < 0 ? 0 : cal_power[g]);
-    return tx_guard_drive_target(g < 0 ? 0 : cal_power[g], pct, radio_tx_drive);
+        return tx_guard_sweep_drive(p);
+    return tx_guard_drive_target(p, pct, radio_tx_drive);
 }
 
 static int alc_sent = -1;               /* the 6F word's last level; -1 none */
@@ -2731,7 +2734,7 @@ static void tx_on(void)
     }
     {   /* the drive from the MIN point up, a step a poll (tx_poll) */
         int g = bias_group(band);
-        uint8_t to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : cal_power[g][0];
+        uint8_t t[8], to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : tx_cal_drive_table(band, cal_power[g], t)[0];
 
         radio_tx.drive = min < to ? min : to;
     }

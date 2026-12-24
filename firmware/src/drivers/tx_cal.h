@@ -20,4 +20,14 @@
  * table (@t 0, its 10 W point 0, or no point calibrated). */
 int tx_cal_po_mw(const uint16_t *t, int forl);
 
+/* The drive table for band record @band: the group's factory table @t (8
+ * points: MIN 1 5 10 25 50 100 % and TUNE, radio.c CAL_POWER) with the
+ * bench's corrections for that band (tx_cal.c), into @out; @out, or 0 for
+ * @t 0. A correction only ever lowers a point: never above @t's, never
+ * under the point before it, and made only where the bench measured the
+ * factory's drive over its power on that band. Neither the build's cap
+ * (TX_GUARD_POWER_MAX_PCT) nor Max TX Power changes: tx_guard takes its
+ * ceiling from this table, so a lowered point can only lower it. */
+const uint8_t *tx_cal_drive_table(int band, const uint8_t *t, uint8_t out[8]);
+
 #endif

@@ -12,7 +12,9 @@
  * power. */
 #include "host.h"
 #include "lib.h"
+#include <math.h>
 #include "../drivers/tx_cal.c"
+#include "../drivers/tx_guard.c"
 
 static const uint16_t hf[7]  = { 0, 0, 131, 223, 402, 600, 895 };
 static const uint16_t vhf[7] = { 0, 1, 85, 157, 308, 482, 734 };
@@ -52,7 +54,7 @@ static void bench_1pct(void)
     CHECK(within_1db(tx_cal_po_mw(uhf, 56), 120));     /* 70 cm 441.000 */
     /* not 160 m (FORL 66, 248 mW on the tinySA): the attenuator's loss
      * was measured from 10 MHz up only, so that reading waits for the
-     * session's 2 MHz loss (docs/BENCH_TINYSA.md, "Calibration session") */
+     * session's 2 MHz loss (docs/BENCH_TINYSA.md, step 11, C0) */
 }
 
 /* from the first calibrated point up, nothing changed */
@@ -122,11 +124,98 @@ static void tables(void)
     CHECK(tx_cal_po_mw(one, 1000) > 10000);
 }
 
+/* -- the drive table. This radio's factory tables (EEPROM CAL_POWER, as
+ * `tx st` showed them on the bench: drive 28, 71, 95, cc on HF) */
+static const uint8_t t_hf[8]  = { 0x28, 0x28, 0x3d, 0x4f, 0x71, 0x95, 0xcc, 0xcd };
+static const uint8_t t_6m[8]  = { 0x27, 0x27, 0x3c, 0x4e, 0x6f, 0x95, 0xcc, 0xcc };
+static const uint8_t t_vhf[8] = { 0x21, 0x21, 0x32, 0x40, 0x5d, 0x7e, 0xad, 0xd7 };
+static const uint8_t t_uhf[8] = { 0x27, 0x27, 0x3b, 0x49, 0x67, 0x87, 0xb6, 0xd7 };
+
+/* the bench's power (mW) at @d on a straight line in amplitude (sqrt of
+ * the power) through two measured points */
+static double chord_mw(double d0, double p0, double d1, double p1, double d)
+{
+    double a = sqrt(p0) + (sqrt(p1) - sqrt(p0)) * (d - d0) / (d1 - d0);
+
+    return a * a;
+}
+
+/* 160 m (band record 1, 1.6-2.0 MHz): the one correction the bench
+ * supports. At the factory's 100 % drive (cc) the tinySA saw 11.09 W on
+ * 1.910 MHz (FORL 842), over the point's 10 W; at its 1 % drive (28)
+ * 0.248 W. Lowered so that 10 W is not passed on either reading of the
+ * curve between them: the straight line in amplitude through 160 m's
+ * own two points, and 20 m's measured top (4.23 W at 95, 6.70 W at cc:
+ * the amplitude's slope there a 0.374 % of the top's a step), scaled to
+ * 160 m's 11.09 W. */
+static void drive_160m(void)
+{
+    uint8_t o[8];
+    const uint8_t *t = tx_cal_drive_table(1, t_hf, o);
+    double flat, a_top = sqrt(11092.0);
+
+    CHECK(t == o);
+    CHECK_EQ(o[6], 0xbe);
+    CHECK(chord_mw(0x28, 248, 0xcc, 11092, o[6]) <= 10000);
+    CHECK(chord_mw(0x28, 248, 0xcc, 11092, o[6]) >= 9000);         /* landed on the point, not far under */
+    flat = a_top * (1 - (sqrt(6703.0) - sqrt(4229.0)) / (0xcc - 0x95) / sqrt(6703.0) * (0xcc - o[6]));
+    CHECK(flat * flat <= 10000);
+    CHECK(flat * flat >= 9500);
+    for (int k = 0; k < 6; k++)                         /* the points the bench did not reach on 160 m */
+        CHECK_EQ(o[k], t_hf[k]);
+    CHECK_EQ(o[7], t_hf[7]);                            /* TUNE: tx_guard never uses it */
+    CHECK_EQ(tx_guard_drive_of(o, 100), 0xbe);
+    CHECK_EQ(tx_guard_drive_of(o, 75), 0x95 + (0xbe - 0x95) * 25 / 50);
+}
+
+/* every band, every RF POWER: never more drive than the factory's, and
+ * nothing at or under the build's cap (TX_GUARD_POWER_MAX_PCT, the
+ * release's 10 %) changed at all */
+static void drive_never_up(void)
+{
+    const uint8_t *tab[4] = { t_hf, t_6m, t_vhf, t_uhf };
+
+    CHECK_EQ(tx_cal_drive_table(1, 0, 0), 0);
+    for (int g = 0; g < 4; g++)
+        for (int band = -1; band <= 28; band++) {
+            uint8_t o[8];
+
+            tx_cal_drive_table(band, tab[g], o);
+            for (int pct = 0; pct <= 100; pct++) {
+                CHECK(tx_guard_drive_of(o, pct) <= tx_guard_drive_of(tab[g], pct));
+                if (pct <= TX_GUARD_POWER_MAX_PCT)
+                    CHECK_EQ(tx_guard_drive_of(o, pct), tx_guard_drive_of(tab[g], pct));
+            }
+            for (int k = 1; k < 7; k++)
+                CHECK(o[k] >= o[k - 1]);
+            for (int k = 0; k < 8; k++)
+                if (band != 1)                          /* only 160 m is corrected */
+                    CHECK_EQ(o[k], tab[g][k]);
+        }
+}
+
+/* a factory table whose 100 % point sits close over its 50 %: the cut
+ * stops at the 50 % point, and never goes over the factory's own */
+static void drive_order(void)
+{
+    static const uint8_t close[8] = { 0x28, 0x28, 0x3d, 0x4f, 0x71, 0x95, 0x98, 0x98 };
+    static const uint8_t odd[8]   = { 0x28, 0x28, 0x3d, 0x4f, 0x71, 0x95, 0x10, 0x10 };
+    uint8_t o[8];
+
+    tx_cal_drive_table(1, close, o);
+    CHECK_EQ(o[6], 0x95);
+    tx_cal_drive_table(1, odd, o);
+    CHECK_EQ(o[6], 0x10);                               /* out of order already: the factory's, never the 50 % point's */
+}
+
 int main(void)
 {
     bench_1pct();
     upper_unchanged();
     lower_part();
     tables();
+    drive_160m();
+    drive_never_up();
+    drive_order();
     return check_done("test_tx_cal");
 }
