@@ -1911,9 +1911,10 @@ void radio_sub_apply(void)
  * has, DUP_SEND_MS at most, then LO_LOCK_MS more, the margin UNLK is
  * trusted after everywhere else (radio_lo_bad: the sub-CPU takes the
  * frequency over its link first, the LMX2571 locks in well under a
- * millisecond), beating tx_guard every 50 ms, and reads its UNLK. Transmitting on 146.340 is then what transmitting simplex on
- * 146.340 is; the sub-CPU's transmit (sub_tx, tx_on) comes after, on the
- * same link, so behind the frequency. 1: ready to key. 0: not (not sent
+ * millisecond), beating tx_guard every 50 ms, and reads its UNLK.
+ * Transmitting on 146.340 is then what transmitting simplex on 146.340
+ * is; the sub-CPU's transmit (sub_tx, tx_on) comes after, on the same
+ * link, so behind the frequency. 1: ready to key. 0: not (not sent
  * in time, unlocked, another band record): nothing is keyed, the caller
  * refuses and tunes back (rx_retune). */
 #define DUP_SEND_MS   200
@@ -2459,7 +2460,7 @@ static uint32_t tot_at, tot_frac;       /* the time-out timer's last poll (ticks
 static int tx_dup;                      /* keyed in duplex (tx_retune): the receiver back at unkey */
 static uint32_t tx_dup_rx;              /* ... to here (duplex_plan's rx_hz) */
 static char dup_refused[48];            /* duplex's refusal, for the screen (radio_tx_refused) */
-#define TX_TAIL_MAX_MS 800             /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
+#define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
 volatile int radio_hold, radio_held;    /* radio.h: the DSP link left alone */
 struct radio_tx_state radio_tx;
@@ -3285,7 +3286,7 @@ static int tx_poll(void)
         rx_retune(tx_dup_rx);
         tx_dup = 0;
     }
-    if (tx_cw) {                      /* after the transmit bit is off: CW steady again */
+    if (tx_cw) {                        /* after the transmit bit is off: CW steady again */
         cmd(CW_KEY_GATE_OFF);
         cw_key_stop();
         tx_cw = 0;
