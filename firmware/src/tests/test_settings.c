@@ -2780,6 +2780,132 @@ static void test_dv_call(void)
     make_card();
 }
 
+/* settings_read / SETTINGS_FIELD and settings_update (ramfree, 2026-12-23):
+ * the pages' one-field reads and read-modify-writes without a whole struct
+ * settings. A read gives what settings_get gives, the bytes past the struct
+ * never; an update that changes nothing writes nothing, one that changes a
+ * field is saved after the delay as settings_set's change is and reads back
+ * after a restart; the DV call follows after it as after settings_set; and
+ * while the copy is held the update is not even called, as settings_set
+ * takes nothing then */
+static int calls;
+
+static int set_fd(struct settings *s, void *arg)
+{
+    const uint32_t *v = arg;
+
+    calls++;
+    if (s->fd_node == 7 && s->fd_last == *v)
+        return 0;
+    s->fd_node = 7;
+    s->fd_last = *v;
+    return 1;
+}
+
+static int set_ft8_call(struct settings *s, void *arg)
+{
+    calls++;
+    memcpy(s->ft8_call, arg, sizeof s->ft8_call);
+    return 1;
+}
+
+static void test_field_access(void)
+{
+    struct settings s, g;
+    uint8_t node = 0xEE, fpga = 0xEE;
+    char call[sizeof s.ft8_call], grid[sizeof s.ft8_grid];
+    uint8_t tail[8];
+    uint32_t v = 1234;
+    static const char k1abc[12] = "K1ABC";
+
+    restart();
+    settings_load();
+    host_rtos_ticks = 1000;
+    settings_get(&s);
+    s.fd_node = 3;
+    s.fd_last = 99;
+    memcpy(s.ft8_call, "W1AW", 5);
+    memcpy(s.ft8_grid, "FN31", 5);
+    settings_set(&s);
+    settings_get(&g);
+    SETTINGS_FIELD(fd_node, &node);
+    SETTINGS_FIELD(fpga_choice, &fpga);
+    SETTINGS_FIELD(ft8_call, &call);
+    SETTINGS_FIELD(ft8_grid, &grid);
+    CHECK_EQ(node, g.fd_node);
+    CHECK_EQ(node, 3);
+    CHECK_EQ(fpga, g.fpga_choice);
+    CHECK(!memcmp(call, g.ft8_call, sizeof call));
+    CHECK(!memcmp(grid, g.ft8_grid, sizeof grid));
+    {
+        uint32_t last = 0;
+
+        settings_read(offsetof(struct settings, fd_last), &last, sizeof last);
+        CHECK_EQ(last, 99);
+    }
+    /* never past the struct: the last bytes only, then nothing */
+    memset(tail, 0xA5, sizeof tail);
+    settings_read(sizeof(struct settings) - 2, tail, sizeof tail);
+    CHECK(!memcmp(tail, (const uint8_t *)&g + sizeof g - 2, 2));
+    CHECK_EQ(tail[2], 0xA5);
+    memset(tail, 0xA5, sizeof tail);
+    settings_read(sizeof(struct settings), tail, sizeof tail);
+    CHECK_EQ(tail[0], 0xA5);
+
+    /* saved as settings_set's change is: after the delay, then nothing more */
+    host_rtos_ticks = 1000 + 2 * SETTINGS_SAVE_DELAY_MS;
+    settings_poll();
+    CHECK_EQ(from, 0);
+    CHECK_EQ(counts[0], 1);
+    calls = 0;
+    settings_update(set_fd, &v);
+    CHECK_EQ(calls, 1);
+    settings_get(&s);
+    CHECK_EQ(s.fd_node, 7);
+    CHECK_EQ(s.fd_last, 1234);
+    g.fd_node = 7;
+    g.fd_last = 1234;
+    CHECK(!memcmp(&s, &g, sizeof s));   /* those two fields, nothing else */
+    host_rtos_ticks += SETTINGS_SAVE_DELAY_MS - 1;
+    settings_poll();
+    CHECK_EQ(counts[1], 0);             /* not yet */
+    host_rtos_ticks++;
+    settings_poll();
+    CHECK_EQ(counts[1], 2);             /* the other file, counted on */
+    settings_update(set_fd, &v);        /* the same again: nothing to save */
+    CHECK_EQ(calls, 2);
+    host_rtos_ticks += 2 * SETTINGS_SAVE_DELAY_MS;
+    settings_poll();
+    CHECK_EQ(counts[0], 1);
+    CHECK_EQ(counts[1], 2);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fd_node, 7);
+    CHECK_EQ(s.fd_last, 1234);
+
+    /* the DV call follows ft8_call after an update, as after settings_set */
+    settings_get(&s);
+    CHECK_EQ(s.dv_call_own, 0);
+    settings_update(set_ft8_call, (void *)k1abc);
+    settings_get(&g);
+    memcpy(s.ft8_call, k1abc, sizeof s.ft8_call);
+    settings_set(&s);
+    settings_get(&s);
+    CHECK(!memcmp(&s, &g, sizeof s));
+    CHECK(!strcmp(g.my_call, "K1ABC"));
+
+    /* held (the copy loaded): not called, nothing taken */
+    held = 1;
+    calls = 0;
+    v = 777;
+    settings_update(set_fd, &v);
+    CHECK_EQ(calls, 0);
+    settings_get(&s);
+    CHECK_EQ(s.fd_last, 1234);
+    held = 0;
+}
+
 int main(void)
 {
     make_card();
@@ -2847,5 +2973,7 @@ int main(void)
     test_dv_call();
     make_card();
     test_second_read_fails();
+    make_card();
+    test_field_access();
     return check_done("test_settings");
 }

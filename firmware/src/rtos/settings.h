@@ -3,6 +3,7 @@
 #ifndef SETTINGS_H
 #define SETTINGS_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include "sd_paths.h"
 
@@ -623,6 +624,24 @@ void settings_get(struct settings *s);  /* any task */
 /* any task; a change is saved SAVE_DELAY_MS after the last one
  * (settings_poll), and when the program stops */
 void settings_set(const struct settings *s);
+/* Any task: @n bytes of the settings from byte @off into @dst, under
+ * settings_get's lock: one field read without a whole struct settings
+ * (960 bytes) on the caller's stack or kept static for it. Bytes past the
+ * struct are not read. SETTINGS_FIELD names the field, its size checked
+ * against @dst's at compile time: SETTINGS_FIELD(fd_node, &node). */
+void settings_read(size_t off, void *dst, size_t n);
+#define SETTINGS_FIELD(field, dst) do { \
+        _Static_assert(sizeof *(dst) == sizeof ((struct settings *)0)->field, \
+                       "SETTINGS_FIELD: " #field " and its copy differ in size"); \
+        settings_read(offsetof(struct settings, field), (dst), sizeof *(dst)); \
+    } while (0)
+/* Any task: @fn(the settings, @arg) under settings_get's lock, a
+ * read-modify-write without a copy of the struct. @fn returns nonzero when
+ * it changed something: saved then as after settings_set. It must be short
+ * and call nothing (interrupts are off). The DV call then follows as after
+ * settings_set; while the copy is held (settings_held) @fn is not called
+ * and nothing changes, as settings_set takes nothing then. */
+void settings_update(int (*fn)(struct settings *s, void *arg), void *arg);
 /* the remote task, between transfers: a change left alone that long
  * goes to the card */
 void settings_poll(void);

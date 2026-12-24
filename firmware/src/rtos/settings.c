@@ -211,6 +211,28 @@ void settings_get(struct settings *s)
     taskEXIT_CRITICAL();
 }
 
+void settings_read(size_t off, void *dst, size_t n)
+{
+    if (off >= sizeof now)
+        return;
+    if (n > sizeof now - off)
+        n = sizeof now - off;           /* never past the struct */
+    taskENTER_CRITICAL();
+    memcpy(dst, (const char *)&now + off, n);
+    taskEXIT_CRITICAL();
+}
+
+void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
+{
+    taskENTER_CRITICAL();
+    if (!held && fn(&now, arg)) {
+        settings_dv_call_follow(&now);  /* the DV call as settings_set leaves it */
+        dirty = 1;
+        changed = xTaskGetTickCount();
+    }
+    taskEXIT_CRITICAL();
+}
+
 /* @ft8_call (up to 11 characters + NUL) as a DV call into @out (9 bytes):
  * it when 1 to 8 characters, a DV call being at most 8; else "" */
 static void dv_follow(const char *ft8_call, char *out)
