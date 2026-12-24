@@ -1658,7 +1658,9 @@ int radio_smeter_db(int m)
 static struct fm_sql fm_sq;             /* FM's noise squelch (fm_sql.h) */
 struct tone_cfg radio_tone = { TONE_OFF, TONE_CTCSS_DEFAULT, TONE_DCS_DEFAULT, 0 };
 volatile int radio_tone_burst, radio_tone_reading, radio_tone_open = 1;
+volatile int radio_tone_scan, radio_tone_found = -1;    /* tone scan (#120) */
 static struct tone_gate tone_g;
+static struct tone_scan tone_sc;
 static int tone_shut;                   /* the last squelch() was closed by the tone alone */
 
 /* milliseconds that do not jump when ticks() wraps (every 716 s): the
@@ -1726,9 +1728,20 @@ static void squelch(void)
         if (!r)                         /* held stale: ticks() wrapping never makes an old one new */
             tone_at = ticks() - TONE_STALE_MS * TICKS_PER_MS;
         radio_tone_open = tone_gate(&tone_g, &radio_tone, r, now_ms);
+        /* tone scan (#120): which CTCSS tone is heard, from the same
+           reading; receive only, the gate above is not changed by it */
+        static int scan_was;
+
+        if (radio_tone_scan != scan_was) {
+            scan_was = radio_tone_scan;
+            tone_scan_reset(&tone_sc);
+        }
+        if (radio_tone_scan)
+            radio_tone_found = tone_scan_step(&tone_sc, r, now_ms);
     } else {
         tone_gate_reset(&tone_g);
         radio_tone_open = 1;
+        radio_tone_scan = 0;            /* tone scan: FM only */
     }
     tone_shut = open && !radio_tone_open;
     open = open && radio_tone_open;
@@ -2271,6 +2284,9 @@ static void tone_send(void)
     }
     int burst_on = b > 0;
     uint32_t w = tone_word(&radio_tone, burst_on && radio.mode == RADIO_FM);
+
+    if (radio_tone_scan && radio.mode == RADIO_FM && tone_scan_ok(&radio_tone))
+        w = tone_word_scan(w);          /* tone scan: the CTCSS decoder on as well (receive only) */
 
     if (key_resend || w != tone_sent) {
         tone_sent = w;

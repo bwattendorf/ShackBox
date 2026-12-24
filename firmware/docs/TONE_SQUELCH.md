@@ -26,6 +26,14 @@ normal or reversed) and the 1750 Hz tone burst. Built 2026-12-23 (branch
   `tone dcs 023 n|r` set and save. `tone burst [MS]` sends 1750 Hz for MS
   ms (1 s if no MS given, 3 s at most) on an FM transmission that is
   already going. It starts no transmission.
+- Tone scan (#120, console, USB only): `tone scan` listens for the CTCSS
+  tone a repeater or station sends (FM, any tone mode but DTCS: the
+  SHARC's CTCSS decoder is turned on as well, what is transmitted does
+  not change); `tone scan` again says the tone heard once the same one
+  has been read for 300 ms; `tone scan set` makes it the tone TONE and
+  TSQL use (saved, the mode left as it is) and ends the scan; `tone scan
+  stop` ends it. Leaving FM ends it. CTCSS only: no DCS scan yet. It
+  never transmits. Not on FUNCTION: FM's popup already has 8 tiles.
 - One CTCSS tone is used for both TONE and TSQL. Stock keeps a repeater
   tone and a T-SQL tone apart; ShackBox has only one for now.
 

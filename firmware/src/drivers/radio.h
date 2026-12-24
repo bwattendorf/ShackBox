@@ -317,6 +317,10 @@ extern volatile int radio_tone_burst;  /* ms of the 1750 Hz burst asked (0 none)
 #define TONE_BURST_MAX_MS 3000
 extern volatile int radio_tone_reading;
 extern volatile int radio_tone_open;    /* the tone squelch's gate now (1 with OFF/TONE) */
+/* tone scan (#120, tone_sql.h): 1 while scanning (the console starts and
+ * stops it; leaving FM stops it); the CTCSS tone found (its index), -1
+ * none yet. Receive only: nothing here keys the radio. */
+extern volatile int radio_tone_scan, radio_tone_found;
 /* headphones in the [SP] jack (the sub-CPU's EXTSPK): the speaker is off */
 int radio_phones(void);
 /* the radio task, every 2 ms: the KEY jack read, to the DSP; BK-IN */

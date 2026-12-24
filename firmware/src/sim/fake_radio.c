@@ -402,6 +402,7 @@ volatile int radio_comp_on, radio_comp_level = 5;   /* COMP (radio.h): FUNCTION 
 /* FM's tone squelch (radio.h): FUNCTION and MULTI set it; no SHARC here, so no reading */
 struct tone_cfg radio_tone = { TONE_OFF, TONE_CTCSS_DEFAULT, TONE_DCS_DEFAULT, 0 };
 volatile int radio_tone_burst, radio_tone_reading, radio_tone_open = 1;
+volatile int radio_tone_scan, radio_tone_found = -1;
 
 void radio_tx_ask(int seconds, int src)
 {

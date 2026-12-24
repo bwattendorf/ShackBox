@@ -78,8 +78,8 @@ ok(src.count("radio_tone_reading =") == 1, "file_word is the reading's one write
 
 sq = body(src, "squelch")
 ok(sq != "", "squelch() found")
-g = re.search(r"if\s*\(radio\.mode\s*==\s*RADIO_FM\)\s*\{(.*?)radio_tone_open\s*=\s*tone_gate\(&tone_g,\s*&radio_tone,\s*r,\s*now_ms\);\s*\}"
-              r"\s*else\s*\{\s*tone_gate_reset\(&tone_g\);\s*radio_tone_open\s*=\s*1;\s*\}", sq[sq.find("tone_ms()"):], flags=re.S)
+g = re.search(r"if\s*\(radio\.mode\s*==\s*RADIO_FM\)\s*\{(.*?)radio_tone_open\s*=\s*tone_gate\(&tone_g,\s*&radio_tone,\s*r,\s*now_ms\);(?:(?!\}\s*else).)*\}"
+              r"\s*else\s*\{\s*tone_gate_reset\(&tone_g\);\s*radio_tone_open\s*=\s*1;", sq[sq.find("tone_ms()"):], flags=re.S)
 ok(g, "squelch: the gate in FM (whatever the DSP program), reset and open in every other mode")
 ok(g and "dsp_from_sd" not in g.group(0), "squelch: the gate not skipped with stock's DSP program (TSQL stays shut)")
 ok(g and re.search(r"int\s+r\s*=\s*age\s*<\s*TONE_STALE_MS\s*\*\s*TICKS_PER_MS\s*\?\s*radio_tone_reading\s*:\s*0\s*;", g.group(1)),
@@ -111,6 +111,34 @@ i_t, i_k = kp.find("tone_send();"), kp.find("key_words(")
 ok(0 <= i_t < i_k, "radio_key_poll: tone_send() before key_words() clears key_resend")
 ok(src.count("tone_send();") == 1, "tone_send has one caller")
 ok(not re.search(r"0x5C[0-9A-Fa-f]{6}", src), "radio.c spells no 5C word of its own (tone_sql.c builds it)")
+
+# tone scan (#120): the decoder bit only by tone_word_scan, only while
+# scanning in FM and not in DTCS; the scan fed from the gate's own reading
+# in FM, stopped elsewhere; nothing about the gate changes; the console's
+# command keys nothing and sets only the tone (radio_ui_tone_save)
+ok(re.search(r"if\s*\(radio_tone_scan\s*&&\s*radio\.mode\s*==\s*RADIO_FM\s*&&\s*tone_scan_ok\(&radio_tone\)\)\s*"
+             r"w\s*=\s*tone_word_scan\(w\);", ts), "tone_send: the scan's decoder bit only in FM, not in DTCS")
+i_w, i_scan, i_cmd = ts.find("tone_word(&radio_tone"), ts.find("tone_word_scan(w)"), ts.find("cmd(w)")
+ok(0 <= i_w < i_scan < i_cmd, "tone_send: the scan's bit added before the word is sent")
+ok(re.search(r"if\s*\(radio_tone_scan\)\s*radio_tone_found\s*=\s*tone_scan_step\(&tone_sc,\s*r,\s*now_ms\);", sq),
+   "squelch: the scan fed from the gate's reading (r), in FM")
+g2 = sq[sq.find("tone_gate(&tone_g"):sq.find("tone_gate_reset(&tone_g)")]
+ok("tone_scan_step(" in g2 and "radio_tone_open" not in g2[g2.find("tone_scan_step("):],
+   "squelch: the scan after the gate, and it does not change the gate")
+ok(re.search(r"tone_gate_reset\(&tone_g\);\s*radio_tone_open\s*=\s*1;\s*radio_tone_scan\s*=\s*0;", sq),
+   "squelch: the scan stopped outside FM")
+ok(len(re.findall(r"\bradio_tone_found\s*=[^=]", src)) == 2 and "radio_tone_found = -1;" in src and
+   len(re.findall(r"\bradio_tone_found\s*=[^=]", sq)) == 1,
+   "radio.c: the found tone set only in squelch() (and its -1 at the start)")
+cmdsrc = strip_comments((root / "app" / "ui_cmd.c").read_text(errors="replace"))
+sc = body(cmdsrc, "tone_scan_cmd")
+ok(sc != "", "ui_cmd.c: tone_scan_cmd() found")
+for bad in ("radio_tx_ask", "key_tx_want", "tx_guard", "radio_tx_on", "radio_tone_burst"):
+    ok(bad not in sc, "tone_scan_cmd: nothing about transmitting (%s)" % bad)
+ok(re.search(r"c\.ctcss\s*=\s*f;\s*radio_ui_tone_save\(&c\);", sc) and "c.mode" not in sc.replace("tone_mode_name(c.mode)", ""),
+   "tone_scan_cmd: set takes the found tone only, the mode left as it is")
+ok(re.search(r"if\s*\(radio\.mode\s*!=\s*RADIO_FM\)", sc) and "tone_scan_ok(&radio_tone)" in sc,
+   "tone_scan_cmd: FM only, not in DTCS")
 
 for name, b in (("tone_send", ts), ("squelch", sq)):
     for bad in ("radio_tx_ask", "key_tx_want", "tx_guard", "radio_tx_on", "0x58", "0x69"):

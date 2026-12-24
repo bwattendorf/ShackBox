@@ -251,6 +251,75 @@ static void test_tag(void)
     CHECK(!strcmp(tone_mode_name(-1), "OFF"));
 }
 
+/* tone scan (#120): what tone a repeater or station sends, by listening.
+ * The 5C word gets the CTCSS decoder on (bit 21) whatever the mode sends,
+ * except in DTCS (its DCS decoder's reading would hide the tone): the
+ * transmitted part never changes. The tone is reported only after the
+ * same one has been read TONE_SCAN_MS, never on noise, a DCS reading, a
+ * tone out of the table or a shorter one; the last found is kept through
+ * a fade, and a new one replaces it. */
+static void test_scan(void)
+{
+    struct tone_cfg c = { TONE_OFF, TONE_CTCSS_DEFAULT, 023, 0 };
+    struct tone_scan s;
+    uint32_t t = 1000;
+    int i;
+
+    /* the word: only the decoder bit added, the rest as tone_word's */
+    CHECK_EQ(tone_word_scan(tone_word(&c, 0)), tone_word(&c, 0) | 1u << 21);
+    CHECK_EQ(tone_word_scan(tone_word(&c, 0)), 0x5C200000u);   /* OFF: nothing sent, the decoder on */
+    c.mode = TONE_TONE;
+    CHECK_EQ(tone_word_scan(tone_word(&c, 0)), tone_word(&c, 0) | 1u << 21);
+    CHECK_EQ(tone_word_scan(tone_word(&c, 0)) & 0x00C00FFFu, tone_word(&c, 0) & 0x00C00FFFu); /* TX unchanged */
+    CHECK_EQ(tone_word_scan(tone_word(&c, 1)) & 1u << 19, 1u << 19);    /* the burst kept */
+    c.mode = TONE_TSQL;
+    CHECK_EQ(tone_word_scan(tone_word(&c, 0)), tone_word(&c, 0));       /* already decoding */
+    c.mode = TONE_DTCS;
+    CHECK_EQ(tone_word_scan(tone_word(&c, 0)), tone_word(&c, 0));       /* DTCS: no CTCSS scan */
+    CHECK(!tone_scan_ok(&c));
+    for (int m = TONE_OFF; m < TONE_DTCS; m++) {
+        c.mode = m;
+        CHECK(tone_scan_ok(&c));
+    }
+
+    /* nothing heard: nothing found */
+    tone_scan_reset(&s);
+    for (i = 0; i < 100; i++, t += 20)
+        CHECK_EQ(tone_scan_step(&s, 0, t), -1);
+    /* 100.0 Hz (index 12) read for less than TONE_SCAN_MS: not yet */
+    for (i = 0; i * 20 < TONE_SCAN_MS; i++, t += 20)
+        CHECK_EQ(tone_scan_step(&s, 12 + 1, t), -1);
+    /* held: found, and kept */
+    CHECK_EQ(tone_scan_step(&s, 12 + 1, t), 12);
+    CHECK_EQ(tone_ctcss_dhz[12], 1000);
+    t += 20;
+    for (i = 0; i < 50; i++, t += 20)
+        CHECK_EQ(tone_scan_step(&s, 0, t), 12);                         /* through a fade or the end of the over */
+    /* a reverse burst (bit 6) with the same tone: still that tone */
+    CHECK_EQ(tone_scan_step(&s, 12 + 1 | 1 << 6, t), 12);
+    /* another tone, 131.8 Hz (index 20), flickering: not taken */
+    for (i = 0; i < 40; i++, t += 20)
+        CHECK_EQ(tone_scan_step(&s, (i & 1) ? 0 : 20 + 1, t), 12);   /* ends on a gap */
+    /* held: it replaces the first */
+    for (i = 0; i * 20 < TONE_SCAN_MS; i++, t += 20)
+        CHECK_EQ(tone_scan_step(&s, 20 + 1, t), 12);
+    CHECK_EQ(tone_scan_step(&s, 20 + 1, t), 20);
+    CHECK_EQ(tone_ctcss_dhz[20], 1318);
+    /* a DCS reading and out-of-table numbers are no tone */
+    tone_scan_reset(&s);
+    for (i = 0; i < 100; i++, t += 20) {
+        CHECK_EQ(tone_scan_step(&s, 1 << 14 | 1 << 13 | 023, t), -1);
+        CHECK_EQ(tone_scan_step(&s, TONE_CTCSS_N + 1, t), -1);
+        CHECK_EQ(tone_scan_step(&s, 0x3F, t), -1);
+    }
+    /* ticks across the wrap: the time is a difference */
+    tone_scan_reset(&s);
+    t = 0xFFFFFF00u;
+    for (i = 0; i * 20 <= TONE_SCAN_MS; i++, t += 20)
+        tone_scan_step(&s, 5 + 1, t);
+    CHECK_EQ(tone_scan_step(&s, 5 + 1, t), 5);
+}
+
 int main(void)
 {
     test_tables();
@@ -258,5 +327,6 @@ int main(void)
     test_bytes();
     test_gate();
     test_tag();
+    test_scan();
     return check_done("test_tone");
 }

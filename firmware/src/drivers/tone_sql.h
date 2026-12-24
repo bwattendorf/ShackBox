@@ -78,6 +78,27 @@ void tone_gate_reset(struct tone_gate *g);
  * always when @c's mode decodes nothing (OFF, TONE). */
 int tone_gate(struct tone_gate *g, const struct tone_cfg *c, int reading, uint32_t now_ms);
 
+/* Tone scan (#120): which CTCSS tone a repeater or station sends, by
+ * listening; receive only, it never transmits or keys. While scanning,
+ * the 5C word also has the CTCSS decoder on (tone_word_scan: bit 21 added,
+ * what is transmitted unchanged), except in DTCS, whose DCS decoder's
+ * reading would hide the tone (tone_scan_ok 0: refused). A tone is found
+ * once the same one has been read TONE_SCAN_MS; the last found is kept
+ * through a fade and replaced by another held as long. CTCSS only (no DCS
+ * scan). radio.c runs it (radio_tone_scan), the console starts it and
+ * can set the tone found ("tone scan"). */
+#define TONE_SCAN_MS 300
+struct tone_scan {
+    int cand;                           /* the tone being read now, -1 none */
+    uint32_t since;                     /* since when */
+    int found;                          /* the last tone found, -1 none */
+};
+int tone_scan_ok(const struct tone_cfg *c);
+uint32_t tone_word_scan(uint32_t w);
+void tone_scan_reset(struct tone_scan *s);
+/* a reading at @now_ms; the tone found (its index), or -1 none yet */
+int tone_scan_step(struct tone_scan *s, int reading, uint32_t now_ms);
+
 /* "OFF", "TONE", "TSQL", "DTCS" */
 const char *tone_mode_name(int mode);
 

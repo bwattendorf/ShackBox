@@ -789,11 +789,61 @@ static int tone_dhz(const char *s)
     return *s ? -1 : v;
 }
 
+/* tone scan (#120, tone_sql.h): "tone scan" starts listening for the
+ * CTCSS tone a station sends (FM, not in DTCS), or says what was found;
+ * "tone scan stop" ends it; "tone scan set" makes the tone found the one
+ * TONE and TSQL use (saved; the mode is left as it is) and ends it.
+ * Receive only: it never transmits or keys. */
+static int tone_scan_cmd(const char *arg)
+{
+    struct tone_cfg c = radio_tone;
+    int f = radio_tone_found, dhz = f >= 0 && f < TONE_CTCSS_N ? tone_ctcss_dhz[f] : 0;
+
+    if (arg && same_text(arg, "stop")) {
+        radio_tone_scan = 0;
+        say("tone scan: stopped\n");
+        return CMD_OK;
+    }
+    if (arg && same_text(arg, "set")) {
+        if (!dhz) {
+            say("tone scan: no tone found yet\n");
+            return CMD_OK;
+        }
+        radio_tone_scan = 0;
+        c.ctcss = f;
+        radio_ui_tone_save(&c);
+        say("tone scan: CTCSS %d.%d Hz set (mode %s, as it was)\n", dhz / 10, dhz % 10, tone_mode_name(c.mode));
+        return CMD_OK;
+    }
+    if (arg)
+        return CMD_USAGE;
+    if (!radio_tone_scan) {
+        if (radio.mode != RADIO_FM) {
+            say("tone scan: FM only\n");
+            return CMD_OK;
+        }
+        if (!tone_scan_ok(&radio_tone)) {
+            say("tone scan: CTCSS only, not in DTCS\n");
+            return CMD_OK;
+        }
+        radio_tone_found = -1;
+        radio_tone_scan = 1;
+        say("tone scan: listening for a CTCSS tone (receive only)%s; \"tone scan\" again for the result\n",
+            dsp_from_sd ? "" : ", but not our DSP program: none will be heard");
+        return CMD_OK;
+    }
+    if (dhz)
+        say("tone scan: %d.%d Hz heard; \"tone scan set\" takes it\n", dhz / 10, dhz % 10);
+    else
+        say("tone scan: listening, no tone yet\n");
+    return CMD_OK;
+}
+
 /* FM's tone squelch (drivers/tone_sql.h; FUNCTION > TONE and MULTI set it
  * too): its state; the mode, the CTCSS tone, the DCS code and polarity
  * (saved); the 1750 Hz burst for MS (not saved, only on an FM
- * transmission tx_guard allowed). Changes from the USB console only. It
- * keys nothing. */
+ * transmission tx_guard allowed); tone scan (above). Changes from the USB
+ * console only. It keys nothing. */
 static int cmd_tone(int argc, char **argv)
 {
     struct tone_cfg c = radio_tone;
@@ -834,6 +884,8 @@ static int cmd_tone(int argc, char **argv)
                 return CMD_USAGE;
             c.dcs = code;
             c.dcs_inv = argc == 3 && same_text(argv[2], "r");
+        } else if ((argc == 1 || argc == 2) && same_text(argv[0], "scan")) {
+            return tone_scan_cmd(argc == 2 ? argv[1] : 0);
         } else if ((argc == 1 || argc == 2) && same_text(argv[0], "burst")) {
             int ok = 1, ms = argc == 2 ? (int)parse_number(argv[1], 10, &ok) : 1000;
 
@@ -1016,8 +1068,8 @@ const struct remote_command ui_commands[] = {
       "the DV modes' TX settings: what a PTT sends now (the fixed values while locked); unlock for the bench (USB only, not saved, NOT bench-tested) (dv_tx_cmd.c)", dv_tx_cmd },
     { "pskrep", "", 0, "PSKReporter (SET > Function): on or off, our call and 4-character grid, the socket, the next report, the spots (pskrep_run.c)", cmd_pskrep },
     { "heard", "", 0, "who heard my call (SET > Function > Heard Map): on or off, ready, the stations on the map, the next query; the HTTPS fetch is not wired yet (heard_run.c)", cmd_heard },
-    { "tone", "[off|tone|tsql|dtcs|ctcss HZ|dcs NNN [n|r]|burst [MS]]", 0,
-      "FM's tone squelch: its state; the mode, CTCSS tone, DCS code (saved); the 1750 Hz burst on a transmission going (USB only; keys nothing) (drivers/tone_sql.h)", cmd_tone },
+    { "tone", "[off|tone|tsql|dtcs|ctcss HZ|dcs NNN [n|r]|burst [MS]|scan [stop|set]]", 0,
+      "FM's tone squelch: its state; the mode, CTCSS tone, DCS code (saved); the 1750 Hz burst on a transmission going; tone scan: the CTCSS tone heard, set it (USB only; keys nothing) (drivers/tone_sql.h)", cmd_tone },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
     { "hotspot", "[unlock|lock]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock (USB console, never saved) (hotspot.c)", cmd_hotspot },
     { "netterm", "[on|off|unlock|lock]", 0,

@@ -94,6 +94,37 @@ int tone_shut_now(const struct tone_cfg *c, int reading)
     return 0;
 }
 
+int tone_scan_ok(const struct tone_cfg *c)
+{
+    return c->mode != TONE_DTCS;
+}
+
+uint32_t tone_word_scan(uint32_t w)
+{
+    return w & 1u << 20 ? w : w | 1u << 21;     /* DCS decoding: left as it is */
+}
+
+void tone_scan_reset(struct tone_scan *s)
+{
+    s->cand = s->found = -1;
+    s->since = 0;
+}
+
+int tone_scan_step(struct tone_scan *s, int reading, uint32_t now_ms)
+{
+    int t = !(reading & 1 << 14) ? (reading & 0x3F) - 1 : -1;
+
+    if (t >= TONE_CTCSS_N)
+        t = -1;
+    if (t != s->cand) {
+        s->cand = t;
+        s->since = now_ms;
+    }
+    if (t >= 0 && now_ms - s->since >= TONE_SCAN_MS)
+        s->found = t;
+    return s->found;
+}
+
 void tone_gate_reset(struct tone_gate *g)
 {
     g->open = 0;
