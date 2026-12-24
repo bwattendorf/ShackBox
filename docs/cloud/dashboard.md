@@ -120,3 +120,11 @@ No third-party source or spec was read or copied. The protocol was learned
 by reading ShackBox's own firmware (firmware/src/wifi, app/ui_cmd.c,
 drivers/keys.c, drivers/radio.h) read-only. No vendor names, no GPL/LGPL/
 AGPL code. No real call signs or personal data (none are used).
+
+## cloud-rest (2026-12-24)
+
+The console command is built: "band NAME|FREQ" (app/band_cmd.c,
+tests/test_band_cmd.c) tunes a band key or a frequency, refused while
+transmitting, never Transmit or the power; every console link needs its
+password or login. The dashboard's band row is buttons sending it
+(web/test/dashboard.test.js passes). Not on a radio.

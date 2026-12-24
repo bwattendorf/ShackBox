@@ -92,3 +92,12 @@ made-up grid `FN41bp`). `W1BAW` is Bruce's own public callsign.
   caught by the by-key net; the grid trim and the by-value net cover the
   normal cases. Noted so the firmware writes positions in a shape the nets
   know, or lists them as secret values.
+
+## cloud-rest (2026-12-24)
+
+The on-radio side is built behind BUGRPT=1 (off by default: it costs about
+5.5 KB of RAM): SET > SD Card > Bug report writes \SHACKBOX\BUGS\BUGRPT.TXT
+(app/bug_report.c, app/bug_card.c; tests/test_bug_report.c, 62 checks).
+The scrubber drops passwords, keys, tokens, WIFI.TXT, EEPROM names,
+serials, BT and MAC addresses, IPs and grid squares / position. Not on a
+radio.

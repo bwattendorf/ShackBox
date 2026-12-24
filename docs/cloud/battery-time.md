@@ -118,3 +118,9 @@ and smoothing, not real sensor error, temperature or ageing.
 - Nothing is wired into the firmware and nothing ran on a radio; the
   sub-CPU's voltage/current readings, their units, and the power-source
   flag must be confirmed on the radio before any of this is believed.
+
+## cloud-rest (2026-12-24)
+
+Pack health is still not done: the estimator learns the pack's resistance
+only from receive-to-transmit sag, and with receive-side loads only (never
+keying) there is no load step big enough in the data to measure it.

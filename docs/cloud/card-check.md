@@ -143,3 +143,12 @@ passes `abi_guard`): `fill`, `read`, `plan` (+ `plan_offset`, `plan_count`,
   `BadBlocks`, not `FakeCapacity`, but is still flagged as not to be trusted.
 - The free-space check trusts the card's FSInfo free count (sanity-capped);
   an exFAT or non-FAT32 card is rejected by `parse_boot_sector`, not handled.
+
+## cloud-rest (2026-12-24)
+
+The firmware side is built: app/card_check.c (pure; tests/test_card_check.c,
+75 checks) reads the card at start-up, read-only (sector 0, the FAT32 boot
+sector, FSInfo, then a doubling ladder of sectors compared with sector 0,
+and the last sector), using this crate's sbx_cardck_fat32 for the boot
+sector. A fake shows STR_CARD_FAKE on screen and a LOGW in the log; it never
+writes and never formats. Not on a radio.

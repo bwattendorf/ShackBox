@@ -129,3 +129,9 @@ reflectors --all-targets -- -D warnings` (clean), and a `no_std` build for
 - No REFLECT.CSV builder/validator CLI tool. The DVRef fetch and the
   browsable directory live in the separate issue #104 work.
 - No radio test (no radio in a cloud session).
+
+## cloud-rest (2026-12-24)
+
+REFLECT.CSV is wired into the hotspot (app/refl_list.c, on master since
+2026-12-23), and now a bare name typed in DExtra's HOST is looked up too
+(#93; test_refl_list 119/0, reflectors 36/0). Not on a radio.

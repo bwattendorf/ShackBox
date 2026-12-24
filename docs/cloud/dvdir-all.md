@@ -97,3 +97,12 @@ host-file generator, so no DVRef source was added or changed.
   that is firmware/ work for the laptop; FCS stays greyed out until a link is
   built.
 - Real FCS/XLX/DVRef data is never committed; all samples are made up.
+
+## cloud-rest (2026-12-24)
+
+Live DVRef fetch: tools/dvdir_fetch.py already fetches DVRef's documented
+list endpoints when asked (--fetch --enable ..., 6-hour limit per list,
+cached, credited, OFF unless asked), but it was not run live: DVRef's API
+guide refused the fetch tool (HTTP 403) so the endpoints could not be
+checked again, and a live run needs Bruce's callsign and contact. No
+fetch on the radio (its TLS is not proven there).

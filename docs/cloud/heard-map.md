@@ -170,3 +170,9 @@ NOT run / not done:
   returned spots (the radar/map code already draws points from lat/lon).
 - No site/workbench entry and no CLAUDE.md change (this branch does not
   touch `site/` or `CLAUDE.md`; the laptop adds those at merge).
+
+## cloud-rest (2026-12-24)
+
+Heard Map's settings byte is 873 (OFF by default, 0x5A ON); sharc-rx uses
+864..869, so there is no clash. The firmware builds with it. The HTTPS
+fetch on the radio is still not wired.
