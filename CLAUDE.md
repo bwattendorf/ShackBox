@@ -1501,6 +1501,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   transmitting; (7) on the radio: a real FT8 session reported to the test
   port, then (with Bruce's OK) the real server; check the station shows
   on the map with the right grid, mode and band.
+  ANSWERED (Philip Gladstone, PSKReporter, by email to Bruce, 2026-12-24;
+  Bruce pasted it here): "I'm happy for ShackBox to report to
+  PSKReporter." Test against port 14739 first ("the right way to go").
+  SNR without IMD: "just send a template that does not include the IMD
+  attribute" (so the SNR template simply leaves the IMD field out; no
+  made-up IMD). Who heard me: rather than polling the retrieve interface,
+  "connect to mqtt.pskreporter.info and subscribe to all reports of your
+  callsign" (see https://mqtt.pskreporter.info; read it before building);
+  the 5-minute retrieve query is "perfectly reasonable as well". So (1)
+  and (2) above are settled; the feature still ships OFF until the user
+  turns it on, and the real server is used only after a test-port session
+  on the radio passes. Recorded in docs/SERVICES.md and site/services/.
 
 - From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
   details in that branch's firmware/docs/SETTINGS_VOICE.md "What
