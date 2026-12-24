@@ -157,6 +157,15 @@ t('AnyTone export as Rust', () => {
   assert.ok(whys.every((w) => w >= 40), 'AnyTone round trip refused a row: ' + whys.join(','));
 });
 
+t('DVRef reflector lists into DESTINATIONS as Rust', () => {
+  const r = importText((b, s) => {
+    cp.dvref(data('dvref/YSFHosts.txt'), 'ysf', b, s);
+    cp.dvref(data('dvref/P25Hosts.txt'), 'p25', b, s);
+    cp.dvref(data('dvref/NXDNHosts.txt'), 'nxdn', b, s);
+  });
+  sameText('dvref.txt', r.text, golden('dvref.txt'));
+});
+
 t('every source merged into one book as Rust', () => {
   const r = importText((b, s) => {
     cp.anytone({

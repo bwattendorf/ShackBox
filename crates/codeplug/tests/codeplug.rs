@@ -484,6 +484,20 @@ fn anytone_export() {
     assert_eq!(data_lines, exported, "AnyTone channel count");
 }
 
+#[test]
+fn dvref_import() {
+    use codeplug::dvref::{self, Source};
+    let ysf = data("dvref/YSFHosts.txt");
+    let p25 = data("dvref/P25Hosts.txt");
+    let nxdn = data("dvref/NXDNHosts.txt");
+    let (t, _) = import_text(|b, _r, s| {
+        dvref::import(&ysf, Source::Ysf, b, s);
+        dvref::import(&p25, Source::P25, b, s);
+        dvref::import(&nxdn, Source::Nxdn, b, s);
+    });
+    golden("dvref.txt", &t);
+}
+
 /// Every source into one book: what merged with what.
 #[test]
 fn merged_import() {

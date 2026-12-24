@@ -9,3 +9,4 @@ authors.workspace = true
 [dependencies]
 chirp = { path = "../chirp" }
 tonesq = { path = "../tonesq" }
+dvdir = { path = "../dvdir" }

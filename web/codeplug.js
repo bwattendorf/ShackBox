@@ -1275,6 +1275,73 @@
     });
   }
 
+  // ---------------------------------------------------------------- DVRef reflector lists (via the dvdir line formats)
+  var WS_RE = /[\t\n\x0b\x0c\r ]+/g;
+  function dvTrim(s) { return s.replace(/^[\t\n\x0b\x0c\r ]+/, '').replace(/[\t\n\x0b\x0c\r ]+$/, ''); }
+  function u32dec(s) {
+    if (s === '' || !/^[0-9]+$/.test(s)) return null;
+    var v = parseInt(s, 10);
+    return v > 4294967295 ? null : v;
+  }
+  function dvPort(s) {
+    if (s === '') return 0;
+    var v = u32dec(s);
+    return (v === null || v > 65535) ? null : v;
+  }
+  function dvHostOk(h) { return !(h === '' || /[\t\n\x0b\x0c\r ]/.test(h) || h.length > 64); }
+  // parse one already-trimmed, comment-stripped line; null = dvdir would refuse it
+  function dvParse(source, line) {
+    if (source === 'ysf') {
+      var f = line.split(';');
+      if (f.length > 12 || f.length < 5) return null;
+      var host = dvTrim(f[3]);
+      if (!dvHostOk(host)) return null;
+      var port = dvPort(dvTrim(f[4]));
+      if (port === null) return null;
+      var num = u32dec(dvTrim(f[0]));
+      return { number: num === null ? 0 : num, name: dvTrim(f[1]), host: host, port: port };
+    }
+    // P25 / NXDN: number host port (whitespace)
+    var g = line.split(WS_RE);
+    if (g.length > 12 || g.length < 2) return null;
+    var number = u32dec(g[0]);
+    if (number === null) return null;
+    if (!dvHostOk(g[1])) return null;
+    var p = g.length > 2 ? dvPort(g[2]) : 0;
+    if (p === null) return null;
+    return { number: number, name: '' + number, host: g[1], port: p };
+  }
+  function dvRow(source, e) {
+    var row = new Row(DEST_HEADS.length);
+    row.set(D.NAME, name16(e.name)[0]);
+    row.set(D.HOST, e.host);
+    if (e.port !== 0) row.set(D.PORT, String(e.port));
+    var num = String(e.number);
+    if (source === 'ysf') { row.set(D.MODE, 'YSF'); row.set(D.ID, num); row.set(D.NETWORK, 'YSF'); }
+    else if (source === 'p25') { row.set(D.MODE, 'P25'); row.set(D.TYPE, 'REFLECTOR'); row.set(D.ID, num); row.set(D.NETWORK, 'P25'); }
+    else { row.set(D.MODE, 'NXDN'); row.set(D.TYPE, 'REFLECTOR'); row.set(D.ID, num); row.set(D.NETWORK, 'NXDN'); }
+    return row;
+  }
+  // source: 'ysf' | 'p25' | 'nxdn'
+  function dvref(text, source, book, sink) {
+    var lines = text.split('\n'), ln = 0;
+    lines.forEach(function (raw) {
+      ln++;
+      raw = raw.replace(/\r$/, '');
+      var hash = raw.indexOf('#');
+      if (hash >= 0) raw = raw.slice(0, hash);
+      raw = dvTrim(raw);
+      if (raw === '') return;
+      var e = dvParse(source, raw);
+      if (e === null) { sink.put(F.Destinations, ln, W.Fields); return; }
+      var row = dvRow(source, e);
+      var a = attempt(function () { return addDestMerging(book, row); });
+      if (a.w) { sink.put(F.Destinations, ln, a.w); return; }
+      if (a.ok.merged) sink.put(F.Destinations, ln, W.Merged, a.ok.i + 1);
+      else sink.sum.dests++;
+    });
+  }
+
   // ---------------------------------------------------------------- CHIRP
   var CH_HEADS = ['Location', 'Name', 'Frequency', 'Duplex', 'Offset', 'Tone', 'rToneFreq', 'cToneFreq', 'DtcsCode',
     'DtcsPolarity', 'RxDtcsCode', 'CrossMode', 'Mode', 'Skip', 'Comment', 'URCALL', 'RPT1CALL', 'RPT2CALL'];
@@ -1561,6 +1628,9 @@
     if (hasAll('tglistname') || (/tg_?lists?/.test(n) && hasAll('contact1'))) return 'gd_tglists';
     if (hasAll('zonename') && (hasAll('channel1') || /zones/.test(n))) return 'gd_zones';
     if ((hasAll('contactname') || hasAll('name')) && (hasAll('idtype') || hasAll('id', 'type') || hasAll('callid'))) return 'contacts';
+    if (/ysfhosts/.test(n)) return 'dvref_ysf';
+    if (/p25hosts/.test(n)) return 'dvref_p25';
+    if (/nxdnhosts/.test(n)) return 'dvref_nxdn';
     if (hasAll('chno', 'frequency') && !hasAll('repeatercallsign') && (hasAll('tsqlfrequency') || hasAll('dtcspolarity'))) return 'icommem';
     if (hasAll('frequency') && (hasAll('repeatercallsign') || hasAll('gatewaycallsign') || hasAll('groupname', 'dup'))) return 'icom';
     if (hasAll('callsign', 'firstname')) return /nxdn/.test(n) ? 'people_nxdn' : 'people_dmr';
@@ -1571,7 +1641,7 @@
     people: 'ShackBox PEOPLE', chirp: 'CHIRP CSV', at_channel: 'AnyTone Channel', at_zone: 'AnyTone Zone',
     at_contacts: 'AnyTone DigitalContactList', at_talkgroups: 'AnyTone TalkGroups', gd_channels: 'OpenGD77 Channels',
     gd_tglists: 'OpenGD77 TG_Lists', gd_zones: 'OpenGD77 Zones', contacts: 'DMR contact list', icom: 'Icom repeater list',
-    icommem: 'Icom memory channels',
+    icommem: 'Icom memory channels', dvref_ysf: 'DVRef YSF list', dvref_p25: 'DVRef P25 list', dvref_nxdn: 'DVRef NXDN list',
     people_dmr: 'DMR ID list (RadioID style)', people_nxdn: 'NXDN ID list (RadioID style)'
   };
 
@@ -1609,6 +1679,9 @@
     (by.contacts || []).forEach(function (d) { cur = d.name; importDests(d.text, book, sink); });
     (by.icom || []).forEach(function (d) { cur = d.name; icom(d.text, book, opts, sink); });
     (by.icommem || []).forEach(function (d) { cur = d.name; icomMem(d.text, book, opts, sink); });
+    (by.dvref_ysf || []).forEach(function (d) { cur = d.name; dvref(d.text, 'ysf', book, sink); });
+    (by.dvref_p25 || []).forEach(function (d) { cur = d.name; dvref(d.text, 'p25', book, sink); });
+    (by.dvref_nxdn || []).forEach(function (d) { cur = d.name; dvref(d.text, 'nxdn', book, sink); });
     (by.chirp || []).forEach(function (d) { cur = d.name; chirp(d.text, book, opts, sink); });
     (by.at_contacts || []).forEach(function (d) { cur = d.name; importPeople(d.text, 'dmr', book, sink); });
     (by.people_dmr || []).forEach(function (d) { cur = d.name; importPeople(d.text, 'dmr', book, sink); });
@@ -1696,7 +1769,7 @@
 
   var api = {
     Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
-    importPeople: importPeople, importDests: importDests, compile: compile, size: size, sharedIds: sharedIds,
+    importPeople: importPeople, importDests: importDests, dvref: dvref, compile: compile, size: size, sharedIds: sharedIds,
     writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp, anytoneChannels: anytoneChannels, anytoneTalkgroups: anytoneTalkgroups, anytoneZones: anytoneZones,
     writePeople: writePeople, problemText: problemText, summaryText: summaryText, whyText: whyText, FILES: FILES,
     toBytes: toBytes, fromBytes: fromBytes, crc32: crc32, sniffDelim: sniffDelim, classify: classify, build: build,
