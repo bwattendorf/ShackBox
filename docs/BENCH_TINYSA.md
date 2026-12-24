@@ -696,6 +696,35 @@ original's FM mirror, about 13 dB down, may show as unequal pairs;
 occupied width within about 16 kHz (Carson, 5 kHz deviation, 3 kHz
 audio). Compare with Stock (2R).
 
+### 2e. AM: double sideband with carrier (Bruce, 2026-12-23 evening)
+
+Bruce asked for a dual-sideband test tonight. ShackBox transmits no
+DSB-SC mode (DSB and ISB are receive-only, the QUICK menu's SSB RX), so
+the double-sideband signal it can send is AM: carrier plus both
+sidebands. On each FPGA (Stock, VA3BPF's original, fixed2), 1 %:
+29.000 AM, 50.400 AM, 144.400 AM (HF, 6 m, 2 m).
+
+```
+--cmd "fm 29.000 am"
+  Transmit ON
+--cmd "dsp w 7D0003E8" --cmd "dsp w 7E014000"   (1000 Hz, half scale)
+--cmd "tx on 15" ... --cmd "dsp w 7E000000"
+  Transmit OFF
+```
+
+**tinySA.** Span 10 kHz, RBW 300 Hz. Markers on the carrier and on
+carrier +- 1000 Hz (and +- 2000 Hz for distortion).
+
+**Read.** Upper and lower sideband in dBc: equal within 1 dB on a clean
+transmitter (an I/Q fault shows as unequal sidebands); modulation depth
+from the sideband level (m = 2 x 10^(dBc/20)); 2nd-order lines at
++- 2000 Hz; AM never past 100 % (VA3BPF's ALC note).
+
+**DSB/ISB receive** needs a source into the radio (the tinySA's own
+generator, AM): only with Transmit OFF, its output cabled by hand as a
+step of its own, never in the same session as a key-up without the
+cable swapped back. Not tonight unless Bruce asks.
+
 ### End of step 2
 
 `dsp w 7E000000`, Transmit OFF, `tx guard` reads OFF. Screenshot:
