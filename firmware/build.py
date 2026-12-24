@@ -148,6 +148,7 @@ APPS = (
     ("HAMCLOCK.BIN", "sbx_lookup_cache_find", "the lookup cache"),
     ("FREEDV.BIN", None, "FreeDV (codec2, built into the app)"),
     ("WEFAX.BIN", "sbx_wefax_work_init", "the WEFAX receiver"),
+    ("MSK144.BIN", "sbx_fst4w_finish", "the MSK144, JT9 and FST4W receivers"),
     ("CWSKIM.BIN", "sbx_skimalert_feed", "the CW skimmer's alerts"),
 )
 

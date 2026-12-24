@@ -552,7 +552,13 @@ def main():
                  "apps/cwskim/cwskim_app.c",
                  "apps/wefax/wefax_run.c",
                  "apps/wefax/wefax_run.h",
-                 "apps/wefax/wefax_app.c"):
+                 "apps/wefax/wefax_app.c",
+                 "apps/weak/weak_run.c",
+                 "apps/weak/weak_run.h",
+                 "apps/weak/weak_app.c",
+                 "apps/weak/weak_kit.c",
+                 "apps/rxkit/rx_clock.c",
+                 "apps/rxkit/rx_clock.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
