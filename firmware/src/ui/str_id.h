@@ -580,6 +580,10 @@ enum str_id {
     STR_DISP_NOW_PWM_LIGHT_SENSOR,
     STR_DISP_THEME,
     STR_DISP_EDIT,
+    STR_DISP_LANGUAGE,
+    STR_DISP_ENGLISH,
+    STR_DISP_LANG_NONE,
+    STR_DISP_LANG_NEXT,
     STR_DISP_THEME_CARD,
     STR_DISP_THEME_READING,
     STR_DISP_STARTUP_CW,
@@ -3270,6 +3274,10 @@ enum str_id {
 #define STR_DISP_NOW_PWM_LIGHT_SENSOR_EN "Now: %d%% (PWM %u), light sensor %u"
 #define STR_DISP_THEME_EN "Theme"
 #define STR_DISP_EDIT_EN "EDIT"
+#define STR_DISP_LANGUAGE_EN "Language"
+#define STR_DISP_ENGLISH_EN "English"
+#define STR_DISP_LANG_NONE_EN "no LANG.TXT"
+#define STR_DISP_LANG_NEXT_EN "Language: at the next start"
 #define STR_DISP_THEME_CARD_EN "%s (card)"
 #define STR_DISP_THEME_READING_EN "reading %s"
 #define STR_DISP_STARTUP_CW_EN "Start-up Morse"
@@ -5960,6 +5968,10 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_NOW_PWM_LIGHT_SENSOR",
     "DISP_THEME",
     "DISP_EDIT",
+    "DISP_LANGUAGE",
+    "DISP_ENGLISH",
+    "DISP_LANG_NONE",
+    "DISP_LANG_NEXT",
     "DISP_THEME_CARD",
     "DISP_THEME_READING",
     "DISP_STARTUP_CW",

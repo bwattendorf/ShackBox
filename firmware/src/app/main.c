@@ -851,7 +851,7 @@ static void card_ready(void)
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {
-        int rebuild = lang_card_load(); /* LANG.TXT (lang_card.h) */
+        int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* LANG.TXT if chosen (lang_card.h) */
 
         rebuild |= theme_card_start(&s);    /* SET > Display > Theme (theme_card.h) */
         ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */

@@ -192,6 +192,35 @@ static int read_in(struct lang_load *l, uint32_t cluster, uint32_t size, uint32_
     return r;
 }
 
+static int state;                       /* LANG_C_*, this start's */
+
+int lang_card_state(void)
+{
+    return state;
+}
+
+int lang_card_chosen(int saved)
+{
+    return saved == LANG_SAVED_CARD;
+}
+
+int lang_card_pick(int state_now, int card, int saved)
+{
+    if (!card)
+        return 0;
+    return state_now == LANG_C_NONE ? saved : LANG_SAVED_CARD;
+}
+
+int lang_card_load_if(int use)
+{
+    uint32_t cluster, size;
+
+    if (use)
+        return lang_card_load();
+    state = ic705_dir && !fat_find_in(ic705_dir, LANG_CARD_NAME, 0, &cluster, &size) ? LANG_C_OFF : LANG_C_NONE;
+    return 0;
+}
+
 int lang_card_load(void)
 {
     uint32_t cluster, size, need;
@@ -200,8 +229,10 @@ int lang_card_load(void)
     uint8_t *buf;
     int max, r = -1;
 
+    state = LANG_C_NONE;
     if (!ic705_dir || fat_find_in(ic705_dir, LANG_CARD_NAME, 0, &cluster, &size))
         return 0;                       /* no file: English, nothing to say, nothing taken */
+    state = LANG_C_BAD;                 /* until it is read and used */
     if (!size || size > LANG_CARD_MAX) {
         LOGW(LANG_CARD_NAME ": %lu bytes (at most %d): not used, English shown", (unsigned long)size,
              LANG_CARD_MAX);
@@ -222,5 +253,7 @@ int lang_card_load(void)
     vPortFree(buf);
     vPortFree(lba);
     vPortFree(l);
+    if (r > 0)
+        state = LANG_C_ON;
     return r > 0;
 }

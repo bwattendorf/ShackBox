@@ -1083,8 +1083,10 @@ USB Audio lines: PC-tested, radio check pending.
 LCD Backlight (a level, or AUTO from the light sensor), Screen Saver (OFF,
 15, 30, 60 min), Opening Msg., **Start screen** (shows `SPLASH.BMP` for 2 s
 at start; OFF leaves it out), Meter Peak Hold, **Theme** with EDIT (see
-[Themes](#themes)), and **Start-up Morse**. Status: **Tested on the radio**
-(earlier build); themes: PC-tested, radio check pending.
+[Themes](#themes)), **Start-up Morse**, and **Language** (English, or the
+card's `LANG.TXT`: see [Japanese language pack](#japanese-language-pack)).
+Status: **Tested on the radio** (earlier build); themes and Language:
+PC-tested, radio check pending.
 
 **Start-up Morse** (ON by default): on 24 and 25 December only (the
 radio's local date, from the GPS), a greeting in Morse at switch-on,
@@ -2526,8 +2528,12 @@ ShackBox's screens can be shown in Japanese. Every screen string comes from
 one table, and a translation file on the card replaces it.
 
 - Copy the language file to `\IC-705\LANG.TXT` and its font to
-  `\IC-705\LANG.FNT`, then restart. Remove both for English. One language
-  at a time.
+  `\IC-705\LANG.FNT`, pick it in **SET > Display > Language** (the
+  key reads `LANG.TXT`, or "no LANG.TXT" and stays English when the file
+  is missing), then switch off and on. **English** there goes back to
+  English at the next start. One language at a time.
+- English is the default, also after updating from an earlier beta: if
+  you used Japanese before, pick it once in SET > Display > Language.
 - The Japanese text (`src/ui/lang/ja.txt` in the firmware source) is
   **machine-drafted** and needs a native speaker's review. Mode names and
   ham terms (FT8, SWR, CW, SSB, CI-V) stay in English letters.

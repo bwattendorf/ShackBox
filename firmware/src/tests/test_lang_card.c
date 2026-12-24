@@ -253,8 +253,50 @@ static void fonts(void)
     english("the card failed");
 }
 
+/* SET > Display > Language (lang_card_load_if, _state, _pick, _chosen):
+ * English chosen reads nothing and takes nothing, but says whether a file
+ * is there; chosen, the file is read as lang_card_load reads it; the row
+ * cannot pick a language with no file */
+static void chooser(void)
+{
+    CHECK_EQ(lang_card_chosen(LANG_SAVED_CARD), 1);
+    CHECK_EQ(lang_card_chosen(0), 0);
+    CHECK_EQ(lang_card_chosen(1), 0);
+    CHECK_EQ(lang_card_chosen(0xA5), 0);
+    CHECK_EQ(lang_card_pick(LANG_C_NONE, 1, 0), 0);                 /* no file: English stays */
+    CHECK_EQ(lang_card_pick(LANG_C_OFF, 1, 0), LANG_SAVED_CARD);
+    CHECK_EQ(lang_card_pick(LANG_C_BAD, 1, 0), LANG_SAVED_CARD);    /* a fixed file at the next start */
+    CHECK_EQ(lang_card_pick(LANG_C_ON, 0, LANG_SAVED_CARD), 0);     /* English, always */
+    CHECK_EQ(lang_card_pick(LANG_C_NONE, 0, LANG_SAVED_CARD), 0);
+
+    make_card();                        /* no file */
+    reset();
+    CHECK_EQ(lang_card_load_if(0), 0);
+    CHECK_EQ(lang_card_state(), LANG_C_NONE);
+    reset();
+    CHECK_EQ(lang_card_load_if(1), 0);
+    CHECK_EQ(lang_card_state(), LANG_C_NONE);
+    CHECK_EQ(heap_calls, 0);
+
+    put(good);                          /* a file, English chosen: looked for, not read */
+    reset();
+    CHECK_EQ(lang_card_load_if(0), 0);
+    CHECK_EQ(lang_card_state(), LANG_C_OFF);
+    CHECK_EQ(heap_calls, 0);
+    CHECK_EQ(warnings + infos, 0);
+    CHECK(!lang_active());
+    CHECK_STR(tr(STR_MENU_TILE_SET), "SET");
+
+    reset();                            /* chosen: read and used */
+    CHECK_EQ(lang_card_load_if(1), 1);
+    CHECK_EQ(lang_card_state(), LANG_C_ON);
+    CHECK_STR(tr(STR_MENU_TILE_SET), "SETTE");
+    reset();
+}
+
 int main(void)
 {
+    chooser();
     /* no card open: nothing read, no memory, nothing said */
     ic705_dir = 0;
     CHECK_EQ(load(), 0);

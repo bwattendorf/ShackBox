@@ -635,10 +635,16 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..933: free, saved as 0. Kept for the branches that take bytes
+    /* 900..932: free, saved as 0. Kept for the branches that take bytes
      * after VOX's (dsbsq): each takes its bytes from this padding at its
      * merge, so the bytes below never move */
-    uint8_t pad900[34];
+    uint8_t pad900[33];
+    /* 933 SET > Display > Language (app/lang_card.h): exactly
+     * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
+     * anything else (every file before it, a reset, another branch's
+     * byte) English. Taken from the end of the free range, below the
+     * sleep branch's 934..938 */
+    uint8_t lang_card;
     /* 934..938 SET > Function's power save rows (app/sleep.h, issue
      * #127), taken from the END of the free range, before the setup
      * wizard's 939. Every file
@@ -706,6 +712,8 @@ static inline int settings_hsx_xcode_on(const struct settings *s)
     return s->hsx_xcode == HSX_XCODE_ON;
 }
 
+/* byte 933 (lang_card): the card's language chosen, exactly this value */
+#define LANG_SAVED_CARD 0x5A
 /* byte 939 (setup_done): the setup wizard seen, exactly this value */
 #define SETUP_DONE_SAVED 0x5A
 
