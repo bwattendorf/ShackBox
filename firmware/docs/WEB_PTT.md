@@ -37,7 +37,7 @@ radio serves is linked there and named in a document.
    transmission stops.
 6. Every keying is `radio_tx_ask(30, TXG_SRC_WEB)`, so `radio.c tx_poll`
    asks `tx_guard_may_key` like every other source: the power ceiling
-   (SET > Function > Max TX Power, 1 % by default), the band plan, the SWR
+   (SET > Function > Max TX Power, 100 % by default), the band plan, the SWR
    trip, the time-out timer and the PA protection all hold.
 
 ## When it stops

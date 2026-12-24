@@ -72,7 +72,7 @@ through a connection (a connection is ended when one stops holding):
    caller, 60 s keyed in a rolling hour; frames of at most 128 bytes of
    text, 2 frames before an acknowledgement; at most 4 frames and 5 s a
    transmission (fixed).
-3. **tx_guard's** (every keying): Transmit ON, Max TX Power (1 % by
+3. **tx_guard's** (every keying): Transmit ON, Max TX Power (100 % by
    default), the band plan, the region hold, the SWR trip, the time-out
    timer, TXG_SRC_BBS's rule (10 s key-down, 5 key-ups without a reply,
    30 key-ups an hour, 3 s apart). **The automatic-transmit watchdog

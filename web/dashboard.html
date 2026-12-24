@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+<title>ShackBox dashboard</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: #0a0e14; color: #d6e0ea; }
+  header { padding: 10px 16px; background: #121826; border-bottom: 1px solid #223; display: flex; align-items: baseline; gap: 12px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .3px; }
+  header .sub { color: #7a8aa0; font-size: 13px; }
+  #state { margin-left: auto; color: #9fb0c4; font-size: 13px; }
+  main { max-width: 880px; margin: 0 auto; padding: 16px; }
+  .card { background: #121826; border: 1px solid #223; border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+  #login { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #login label { color: #9fb0c4; }
+  input[type=password] { background: #0a0e14; color: #d6e0ea; border: 1px solid #334; border-radius: 6px; padding: 7px 9px; min-width: 180px; }
+  button { background: #1d2740; color: #d6e0ea; border: 1px solid #33466a; border-radius: 6px; padding: 7px 11px; cursor: pointer; font: inherit; }
+  button:hover { background: #26345a; }
+  button:active { background: #33466a; }
+  #panel { display: none; }
+  .top { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; }
+  #freq { font-size: 42px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #eef4fb; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+  .chip { background: #0a0e14; border: 1px solid #334; border-radius: 5px; padding: 3px 8px; font-size: 13px; color: #9fb0c4; }
+  .chip b { color: #d6e0ea; font-weight: 600; }
+  .leds { display: flex; gap: 10px; }
+  .led { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: #7a8aa0; }
+  .led i { width: 16px; height: 16px; border-radius: 50%; background: #1a2436; border: 1px solid #334; display: block; }
+  .led.on i { box-shadow: 0 0 8px; }
+  #rx.on i { background: #36e04a; color: #36e04a; }
+  #tx.on i { background: #ff4040; color: #ff4040; }
+  #chg.on i { background: #ffb000; color: #ffb000; }
+  #stereo.on i { background: #3ad; color: #3ad; }
+  .meter { margin-top: 14px; }
+  .meter .lab { display: flex; justify-content: space-between; font-size: 13px; color: #9fb0c4; margin-bottom: 4px; }
+  .track { height: 16px; background: #0a0e14; border: 1px solid #334; border-radius: 8px; overflow: hidden; }
+  #sbar { height: 100%; width: 0; background: linear-gradient(90deg, #2a7, #3ad 60%, #ff4040); transition: width .15s; }
+  #scope { width: 100%; height: 150px; display: block; background: #060a10; border: 1px solid #223; border-radius: 6px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: #7a8aa0; margin: 0 0 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .tune button { min-width: 54px; font-size: 18px; }
+  select { background: #0a0e14; color: #d6e0ea; border: 1px solid #334; border-radius: 6px; padding: 6px; }
+  .dials { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; }
+  .dials .d { display: flex; gap: 4px; align-items: center; }
+  .dials .d span { color: #9fb0c4; font-size: 13px; min-width: 42px; }
+  #keys { display: flex; gap: 6px; flex-wrap: wrap; }
+  .key { font-size: 12px; }
+  #bands { display: flex; gap: 6px; flex-wrap: wrap; }
+  .band { background: #0a0e14; border: 1px solid #334; border-radius: 5px; padding: 4px 8px; font-size: 12px; color: #7a8aa0; }
+  .band.on { background: #26345a; border-color: #3ad; color: #eef4fb; }
+  .note { color: #7a8aa0; font-size: 12px; margin-top: 8px; }
+  #log { white-space: pre-wrap; word-break: break-word; height: 120px; overflow: auto; background: #060a10; border: 1px solid #223; border-radius: 6px; padding: 8px; font: 12px/1.35 ui-monospace, monospace; color: #9fb0c4; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ShackBox</h1>
+  <span class="sub">control dashboard</span>
+  <span id="state">not connected</span>
+</header>
+<main>
+  <div class="card" id="login">
+    <label for="pw">Console password</label>
+    <input type="password" id="pw" autocomplete="current-password">
+    <button id="connect">Connect</button>
+    <span class="note">Served by the radio's Wi-Fi web server. Set a CONSOLE_PASSWORD on the card first.</span>
+  </div>
+
+  <div id="panel">
+    <div class="card">
+      <div class="top">
+        <div>
+          <div id="freq">—</div>
+          <div class="chips">
+            <span class="chip">Mode <b id="mode">—</b></span>
+            <span class="chip">Band <b id="band">—</b></span>
+            <span class="chip" id="pass"></span>
+            <span class="chip" id="fpga"></span>
+          </div>
+        </div>
+        <div class="leds">
+          <div class="led" id="rx"><i></i>RX</div>
+          <div class="led" id="tx"><i></i>TX</div>
+          <div class="led" id="chg"><i></i>CHG</div>
+          <div class="led" id="stereo"><i></i>STEREO</div>
+        </div>
+      </div>
+      <div class="meter">
+        <div class="lab"><span>S-meter</span><span><b id="sval">--</b> &nbsp;<span id="sdb"></span></span></div>
+        <div class="track"><div id="sbar"></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Signal scope — S-meter over time</h2>
+      <canvas id="scope" width="840" height="150"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>Tuning</h2>
+      <div class="row tune">
+        <button id="down">−</button>
+        <button id="up">+</button>
+        <label for="step" class="note">step</label>
+        <select id="step">
+          <option value="1">1</option>
+          <option value="10" selected>10</option>
+          <option value="100">100</option>
+        </select>
+        <span class="note">MAIN dial steps</span>
+      </div>
+      <div class="dials">
+        <div class="d"><span>MULTI</span><button id="muld">−</button><button id="mulu">+</button></div>
+        <div class="d"><span>PBT</span><button id="pbtd">−</button><button id="pbtu">+</button></div>
+        <div class="d"><span>AF/SQL</span><button id="afd">−</button><button id="afu">+</button></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Bands</h2>
+      <div id="bands"></div>
+      <div class="note">Lit: the band the radio is on. Tap one to go there (where that band was left, as the radio's BAND popup); refused while transmitting.</div>
+    </div>
+
+    <div class="card">
+      <h2>Keys</h2>
+      <div id="keys"></div>
+    </div>
+
+    <div class="card">
+      <h2>Console</h2>
+      <div id="log"></div>
+    </div>
+  </div>
+</main>
+<script src="dashboard.js"></script>
+</body>
+</html>

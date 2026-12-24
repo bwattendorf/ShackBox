@@ -1245,6 +1245,25 @@ static bool band_typed(uint32_t hz)
     return true;
 }
 
+int radio_ui_band_named(const char *name)
+{
+    for (int i = 0; i < UI_BAND_KEYS; i++) {
+        const char *a = keys[i].name, *b = name;
+
+        while (*a && *b && (*b >= 'a' && *b <= 'z' ? *b - 'a' + 'A' : *b) == *a)
+            a++, b++;
+        if (!*a && !*b)
+            return i;
+    }
+    return -1;
+}
+
+void radio_ui_band_go(int k)
+{
+    if (k >= 0 && k < UI_BAND_KEYS)
+        band_chosen(k);
+}
+
 static void open_band_popup(void)
 {
     static const struct ui_band_cbs cbs = { band_chosen, band_typed };

@@ -5,8 +5,8 @@
 //! This crate does three things, all offline and with no allocation:
 //!
 //! - [`parse`]: read the published reflector and master host-file formats
-//!   (DMR masters, XLX, YSF, M17, P25, NXDN, D-STAR DExtra/XRF, DPlus/REF,
-//!   DCS) one line at a time, and a user CSV for D-STAR repeaters and
+//!   (DMR masters, XLX, YSF, FCS, M17, P25, NXDN, D-STAR DExtra/XRF,
+//!   DPlus/REF, DCS) one line at a time, and a user CSV for D-STAR repeaters and
 //!   talk-group names, into [`Entry`] records. A master's *password* is
 //!   never kept: the DMR parser reads past it and drops it, so no password
 //!   is ever written to the card file (the operator types it at link time).
@@ -85,6 +85,13 @@ pub enum Kind {
     /// A talk-group name: `number` is the TG, `name` its name, `loc` the
     /// network it belongs to.
     TalkGroup = 10,
+    /// An FCS (C4FM) reflector room. `name` is the `FCS…` designator (server
+    /// and room, e.g. `FCS00199` = FCS001 room 99), `number` the digits after
+    /// `FCS`, `loc` the room name/description. The host and port are **not**
+    /// stored: they are derived from the room ID at link time (see
+    /// docs/DVDIR_FORMAT.md). Carried but not linkable yet (ShackBox builds
+    /// no FCS link), so [`Kind::supported`] is false.
+    FcsReflector = 11,
 }
 
 impl Kind {
@@ -107,6 +114,7 @@ impl Kind {
             8 => Kind::DstarDcs,
             9 => Kind::DstarRepeater,
             10 => Kind::TalkGroup,
+            11 => Kind::FcsReflector,
             _ => return None,
         })
     }
@@ -120,7 +128,7 @@ impl Kind {
     /// DCS are listed but their link handshakes are not built, so they are
     /// greyed out in the picker.
     pub const fn supported(self) -> bool {
-        !matches!(self, Kind::DstarRef | Kind::DstarDcs)
+        !matches!(self, Kind::DstarRef | Kind::DstarDcs | Kind::FcsReflector)
     }
 
     /// A short label for the picker.
@@ -137,6 +145,7 @@ impl Kind {
             Kind::DstarDcs => "DCS",
             Kind::DstarRepeater => "DSTAR RPT",
             Kind::TalkGroup => "TG",
+            Kind::FcsReflector => "FCS",
         }
     }
 }

@@ -43,16 +43,32 @@ function town() {
   const want = await mm.make([{ open: () => new Uint8Array(file) }], mm.bbox(35, -100, 35.198, -99.802), { credit: true });
 
   const root = path.join(__dirname, '..');
+  // Serve under a strict policy: connect-src 'none' forbids every network
+  // fetch, so the "nothing is uploaded" promise is proven, not just claimed.
+  const CSP = "connect-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
   const srv = http.createServer((q, s) => {
     const f = path.join(root, decodeURIComponent(q.url.split('?')[0]));
     if (!f.startsWith(root) || !fs.existsSync(f)) { s.writeHead(404); s.end(); return; }
-    s.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : 'text/javascript' }); s.end(fs.readFileSync(f));
+    s.writeHead(200, { 'Content-Type': f.endsWith('.html') ? 'text/html' : 'text/javascript', 'Content-Security-Policy': CSP }); s.end(fs.readFileSync(f));
   }).listen(0);
-  const url = 'http://127.0.0.1:' + srv.address().port + '/mapmake.html';
+  const base = 'http://127.0.0.1:' + srv.address().port;
+  const url = base + '/mapmake.html';
   const br = await chromium.launch({ args: ['--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   const pg = await br.newPage({ viewport: { width: 1000, height: 900 } });
+  await pg.addInitScript(() => {
+    window.__csp = [];
+    document.addEventListener('securitypolicyviolation', function (e) {
+      window.__csp.push(e.effectiveDirective + ' blocked ' + (e.blockedURI || '(inline)'));
+    });
+  });
   const errs = []; pg.on('pageerror', (e) => errs.push(e.message));
+  const reqs = []; pg.on('request', (r) => reqs.push(r.url()));
   await pg.goto(url);
+  const metaCsp = await pg.evaluate(() => {
+    const m = document.querySelector('meta[http-equiv="Content-Security-Policy" i]');
+    return m ? m.getAttribute('content') : null;
+  });
+  if (!metaCsp || !/connect-src\s+'none'/.test(metaCsp)) { console.error('page lacks connect-src \'none\' CSP meta:', metaCsp); process.exit(1); }
   await pg.setInputFiles('#pick', pbfPath);
   await pg.waitForFunction(() => document.getElementById('s').value !== '');
   const box = await pg.evaluate(() => ['s', 'w', 'nn', 'e'].map((i) => document.getElementById(i).value));
@@ -69,12 +85,23 @@ function town() {
   await pg.screenshot({ path: path.join(out, 'mapmake_desktop.png'), fullPage: true });
   await pg.setViewportSize({ width: 390, height: 844 });
   await pg.screenshot({ path: path.join(out, 'mapmake_phone.png'), fullPage: true });
+  const csp = await pg.evaluate(() => window.__csp);
   await br.close(); srv.close();
+  // Nothing fetched: the only network requests are the page and its scripts.
+  const net = reqs.filter((u) => u.startsWith('http://') || u.startsWith('https://'));
+  const allowed = new Set([url, base + '/osmpbf.js', base + '/mapmake.js', base + '/o7map.js']);
+  const stray = net.filter((u) => !allowed.has(u));
   console.log('box filled from the header:', box.join(', '));
   console.log('extract', (file.length / 1048576).toFixed(1), 'MB,', d.nodes.length, 'nodes,', d.ways.length, 'ways');
   console.log('page:', ok);
   console.log('time', ms, 'ms (click to result, incl. preview); JS heap before', (heap0 / 1048576).toFixed(1), 'MB, peak seen', (peak / 1048576).toFixed(1), 'MB');
   console.log('same bytes as mapmake.js in node:', same, '; page errors:', errs.length ? errs : 'none');
+  console.log('network requests:', net.length, net.map((u) => u.replace(base, '')).join(' '));
+  console.log('CSP violations:', csp.length ? csp : 'none');
   console.log('screenshots in', out);
-  if (!same || errs.length) process.exit(1);
+  if (!same || errs.length || csp.length || stray.length) {
+    if (csp.length) console.error('CSP violations:', csp.join('; '));
+    if (stray.length) console.error('unexpected network requests:', stray.join(', '));
+    process.exit(1);
+  }
 })().catch((e) => { console.error(e); process.exit(1); });

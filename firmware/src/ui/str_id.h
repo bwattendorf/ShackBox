@@ -14,6 +14,8 @@ enum str_id {
     STR_BANDPOP_CLR,
     STR_LOWBATT_WARN,
     STR_LOWBATT_OFF,
+    STR_CARD_FAKE,
+    STR_CARD_UNREADABLE,
     STR_ENTRY_DEL,
     STR_ENTRY_ENT,
     STR_ENTRY_SPACE,
@@ -628,6 +630,10 @@ enum str_id {
     STR_SD_NO_YET_SAVE_COPY,
     STR_SD_LOADED_SWITCH_OFF_AND,
     STR_SD_SETTINGS_SAVED_TO,
+    STR_SD_BUG_REPORT,
+    STR_SD_BUG_WRITING,
+    STR_SD_BUG_SAVED,
+    STR_SD_BUG_NOT_SAVED,
     STR_SD_SPEED_TEST_DONE_DATA,
     STR_SD_NO_CARD,
     STR_SD_COUNTING,
@@ -1223,6 +1229,10 @@ enum str_id {
     STR_HOTSPOT_LIST_DOWN,
     STR_HOTSPOT_LIST_SEARCH_PROMPT,
     STR_HOTSPOT_LIST_PICKED,
+    STR_HOTSPOT_LIST_XLX_DMR,
+    STR_HOTSPOT_LIST_FCS_NOT_BUILT,
+    STR_HOTSPOT_LIST_NOT_BUILT,
+    STR_HOTSPOT_LIST_LINKED_TO,
     STR_HOTSPOT_NOT_LINKED,
     STR_HOTSPOT_SET_MY_CALL_FIRST,
     STR_HOTSPOT_CHOOSE_A_REFLECTOR,
@@ -2682,6 +2692,8 @@ enum str_id {
 #define STR_BANDPOP_CLR_EN "CLR"
 #define STR_LOWBATT_WARN_EN "Battery low: charge it or connect external power soon."
 #define STR_LOWBATT_OFF_EN "Battery nearly empty: saving the settings and the log, switching off."
+#define STR_CARD_FAKE_EN "This SD card may be FAKE: it says %u MB but repeats after %u MB. Copy your files off and use another card."
+#define STR_CARD_UNREADABLE_EN "This SD card does not read %u MB in: it may be fake or failing. Copy your files off."
 #define STR_ENTRY_DEL_EN "DEL"
 #define STR_ENTRY_ENT_EN "ENT"
 #define STR_ENTRY_SPACE_EN "SPACE"
@@ -3296,6 +3308,10 @@ enum str_id {
 #define STR_SD_NO_YET_SAVE_COPY_EN "No %s yet: Save copy makes it"
 #define STR_SD_LOADED_SWITCH_OFF_AND_EN "%s loaded: switch off and on to use it"
 #define STR_SD_SETTINGS_SAVED_TO_EN "Settings saved to %s"
+#define STR_SD_BUG_REPORT_EN "Bug report"
+#define STR_SD_BUG_WRITING_EN "Writing the bug report..."
+#define STR_SD_BUG_SAVED_EN "Bug report saved: %s (no passwords, grid or addresses in it)"
+#define STR_SD_BUG_NOT_SAVED_EN "Bug report not saved: %s"
 #define STR_SD_SPEED_TEST_DONE_DATA_EN "Speed test done: data checked, no file left"
 #define STR_SD_NO_CARD_EN "No card"
 #define STR_SD_COUNTING_EN "counting %d%%"
@@ -3891,6 +3907,10 @@ enum str_id {
 #define STR_HOTSPOT_LIST_DOWN_EN "PG DN"
 #define STR_HOTSPOT_LIST_SEARCH_PROMPT_EN "Search: part of a name, or of a number, then OK"
 #define STR_HOTSPOT_LIST_PICKED_EN "%s picked"
+#define STR_HOTSPOT_LIST_XLX_DMR_EN "XLX: not on the DMR link yet"
+#define STR_HOTSPOT_LIST_FCS_NOT_BUILT_EN "FCS link not built yet"
+#define STR_HOTSPOT_LIST_NOT_BUILT_EN "link not built yet"
+#define STR_HOTSPOT_LIST_LINKED_TO_EN "; linked: %s"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
 #define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
 #define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
@@ -5350,6 +5370,8 @@ static const char *const lang_key_names[STR_N] = {
     "BANDPOP_CLR",
     "LOWBATT_WARN",
     "LOWBATT_OFF",
+    "CARD_FAKE",
+    "CARD_UNREADABLE",
     "ENTRY_DEL",
     "ENTRY_ENT",
     "ENTRY_SPACE",
@@ -5964,6 +5986,10 @@ static const char *const lang_key_names[STR_N] = {
     "SD_NO_YET_SAVE_COPY",
     "SD_LOADED_SWITCH_OFF_AND",
     "SD_SETTINGS_SAVED_TO",
+    "SD_BUG_REPORT",
+    "SD_BUG_WRITING",
+    "SD_BUG_SAVED",
+    "SD_BUG_NOT_SAVED",
     "SD_SPEED_TEST_DONE_DATA",
     "SD_NO_CARD",
     "SD_COUNTING",
@@ -6559,6 +6585,10 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LIST_DOWN",
     "HOTSPOT_LIST_SEARCH_PROMPT",
     "HOTSPOT_LIST_PICKED",
+    "HOTSPOT_LIST_XLX_DMR",
+    "HOTSPOT_LIST_FCS_NOT_BUILT",
+    "HOTSPOT_LIST_NOT_BUILT",
+    "HOTSPOT_LIST_LINKED_TO",
     "HOTSPOT_NOT_LINKED",
     "HOTSPOT_SET_MY_CALL_FIRST",
     "HOTSPOT_CHOOSE_A_REFLECTOR",

@@ -1,0 +1,9 @@
+# Made-up RX group lists.
+GROUP,DEST
+LOCAL,Local 9
+LOCAL,Test TG 99901
+LOCAL,Q1AAA
+LOCAL,Nobody
+LOCAL,P25 Tac 2
+P25 GRP,P25 Tac 2
+REFS,REF999 C

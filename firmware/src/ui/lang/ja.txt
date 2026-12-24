@@ -24,6 +24,10 @@ BANDPOP_CLR=クリア
 LOWBATT_WARN=バッテリー残量低下: 早めに充電するか外部電源を接続してください。
 LOWBATT_OFF=バッテリー残量がほとんどありません: 設定とログを保存して電源を切ります。
 
+# src/app/card_boot.c: the SD card's start-up check (app/card_check.h)
+CARD_FAKE=このSDカードは偽物の可能性があります: %u MB と表示されますが %u MB で繰り返します。ファイルを退避し、別のカードを使ってください。
+CARD_UNREADABLE=このSDカードは %u MB の位置が読めません: 偽物か故障の可能性があります。ファイルを退避してください。
+
 # src/ui/entry.c
 ENTRY_DEL=削除
 ENTRY_ENT=決定
@@ -675,6 +679,10 @@ SD_IS_NOT_A_SETTINGS=%s は設定ファイルではありません: そのまま
 SD_NO_YET_SAVE_COPY=%s はまだありません: コピー保存で作成
 SD_LOADED_SWITCH_OFF_AND=%s を読込: 電源を入れ直すと有効
 SD_SETTINGS_SAVED_TO=設定を %s に保存
+SD_BUG_REPORT=不具合報告
+SD_BUG_WRITING=不具合報告を書き込み中...
+SD_BUG_SAVED=不具合報告を保存: %s (パスワード・グリッド・アドレスは含みません)
+SD_BUG_NOT_SAVED=不具合報告を保存できません: %s
 SD_SPEED_TEST_DONE_DATA=速度テスト完了: データ確認済み、ファイルは残りません
 SD_NO_CARD=カードなし
 SD_COUNTING=計算中 %d%%
@@ -1310,6 +1318,10 @@ HOTSPOT_REFLECTOR_NAME_NOT_FOUND=リフレクター名が見つかりません
 HOTSPOT_LINKING=リンク中...
 HOTSPOT_LINKED=リンク済
 HOTSPOT_LIST_PICKED=%s を選択
+HOTSPOT_LIST_XLX_DMR=XLX: DMRリンクは未対応
+HOTSPOT_LIST_FCS_NOT_BUILT=FCSリンクは未実装
+HOTSPOT_LIST_NOT_BUILT=リンクは未実装
+HOTSPOT_LIST_LINKED_TO=; リンク済: %s
 HOTSPOT_LIST_SEARCH_PROMPT=検索: 名前か番号の一部、そして OK
 HOTSPOT_LIST_DOWN=次頁
 HOTSPOT_LIST_UP=前頁

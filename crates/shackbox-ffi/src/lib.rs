@@ -26,8 +26,11 @@ pub mod axsw_if;
 pub mod battery_if;
 pub mod bbs_if;
 pub mod beacon_if;
+pub mod bugreport_if;
+pub mod cardcheck_if;
 pub mod chirp_if;
 pub mod civ_if;
+pub mod codeplug_if;
 pub mod contest_if;
 pub mod crossmode_if;
 pub mod cw_if;
@@ -36,6 +39,7 @@ pub mod dpmr_if;
 pub mod dvdir_if;
 pub mod eq_if;
 pub mod heard_if;
+pub mod iax2_if;
 pub mod logsync_if;
 pub mod morse_if;
 pub mod msk144_if;
@@ -670,6 +674,7 @@ mod abi_guard {
             include_str!("sstv_if.rs"),
             include_str!("wefax_if.rs"),
             include_str!("bbs_if.rs"),
+            include_str!("bugreport_if.rs"),
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
             include_str!("aprsfreq_if.rs"),
@@ -700,6 +705,9 @@ mod abi_guard {
             include_str!("net_if.rs"),
             include_str!("heard_if.rs"),
             include_str!("msk144_if.rs"),
+            include_str!("iax2_if.rs"),
+            include_str!("cardcheck_if.rs"),
+            include_str!("codeplug_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -721,6 +729,7 @@ mod abi_guard {
         }
         let hs = [
             include_str!("../include/shackbox_aprs.h"),
+            include_str!("../include/shackbox_codeplug.h"),
             include_str!("../include/shackbox_aprsmsg.h"),
             include_str!("../include/shackbox_cw.h"),
             include_str!("../include/shackbox_morse.h"),
@@ -808,6 +817,8 @@ mod abi_guard {
             include_str!("../include/shackbox_sntp.h"),
             include_str!("../include/shackbox_heard.h"),
             include_str!("../include/shackbox_msk144.h"),
+            include_str!("../include/shackbox_iax2.h"),
+            include_str!("../include/shackbox_cardcheck.h"),
         ];
         for line in hs
             .iter()

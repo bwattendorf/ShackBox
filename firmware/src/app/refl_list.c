@@ -228,11 +228,11 @@ int refl_pick(const char *text, int net, const char *typed, const char *name, ch
     if (size > 0)
         host[0] = 0;
     if (typed && typed[0]) {
-        if (net == HSN_DEXTRA || strchr(typed, '.')) {
+        if (strchr(typed, '.')) {         /* a host or IPv4: as typed */
             format(host, size, "%s", typed);
             return REFL_TYPED;
         }
-        key = typed;                    /* DMR / YSF / M17: a bare name */
+        key = typed;                    /* a bare name: DMR / YSF / M17's SERVER, DExtra's HOST (#93) */
     } else if (net != HSN_DEXTRA) {
         return REFL_NONE;               /* no name field there */
     }

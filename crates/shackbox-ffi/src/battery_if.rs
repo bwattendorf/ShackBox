@@ -66,6 +66,30 @@ pub unsafe extern "C" fn sbx_batt_push(
     }
 }
 
+/// Feed one reading taken on external DC (the 13.8 V jack or USB-C power),
+/// not the pack: `t_ms` a monotonic clock, `mv` the supply voltage, `ma` the
+/// draw (kept for symmetry, not used). Marks the source external. Returns 0,
+/// -1 for a NULL pointer, or -2 if the voltage is outside the external range
+/// (the reading is then ignored).
+///
+/// # Safety
+/// `e` points to a `struct sbx_battery`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_batt_push_external(
+    e: *mut SbxBattery,
+    t_ms: u32,
+    mv: c_int,
+    ma: c_int,
+) -> c_int {
+    let Some(e) = (unsafe { e.as_mut() }) else {
+        return -1;
+    };
+    match e.push_external(t_ms, mv, ma) {
+        Ok(()) => 0,
+        Err(_) => -2,
+    }
+}
+
 /// The rate-limited minutes left to show at `now_ms`: a value >= 0, or a
 /// negated reason code (-SBX_BATT_E_*). INT32_MIN if `e` is NULL.
 ///
@@ -119,6 +143,23 @@ pub unsafe extern "C" fn sbx_batt_r_mohm(e: *const SbxBattery) -> c_int {
     }
 }
 
+/// Confidence in the current estimate: 0 low, 1 medium, 2 high, or -1 when
+/// there is no number to rate (the estimate is a refusal). INT32_MIN if `e`
+/// is NULL.
+///
+/// # Safety
+/// `e` points to a `struct sbx_battery`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_batt_confidence(e: *const SbxBattery) -> c_int {
+    let Some(e) = (unsafe { e.as_ref() }) else {
+        return c_int::MIN;
+    };
+    match e.confidence() {
+        Some(c) => c.to_code(),
+        None => -1,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,6 +194,35 @@ mod tests {
         let soc = unsafe { sbx_batt_soc_permille(&e) };
         assert!((0..=1_000).contains(&soc));
         assert!(unsafe { sbx_batt_resting_mv(&e) } > 7_000);
+        // A produced number gets a confidence of 0..2.
+        let conf = unsafe { sbx_batt_confidence(&e) };
+        assert!((0..=2).contains(&conf), "conf {conf}");
         assert_eq!(unsafe { sbx_batt_push(&mut e, t, 3_000, 300, 0) }, -2);
+    }
+
+    #[test]
+    fn external_dc_through_the_c_interface() {
+        let mut e = Estimator::bp272();
+        let null: *mut SbxBattery = core::ptr::null_mut();
+        assert_eq!(
+            unsafe { sbx_batt_push_external(null, 0, 13_800, 1_500) },
+            -1
+        );
+        assert_eq!(
+            unsafe { sbx_batt_confidence(core::ptr::null()) },
+            c_int::MIN
+        );
+        // Out of the external range is ignored.
+        assert_eq!(unsafe { sbx_batt_push_external(&mut e, 0, 3_000, 500) }, -2);
+        let mut t = 0u32;
+        while t <= 25_000 {
+            assert_eq!(
+                unsafe { sbx_batt_push_external(&mut e, t, 13_800, 1_500) },
+                0
+            );
+            t += 1_000;
+        }
+        assert_eq!(unsafe { sbx_batt_minutes(&mut e, t) }, -6); // external
+        assert_eq!(unsafe { sbx_batt_confidence(&e) }, -1); // no number to rate
     }
 }

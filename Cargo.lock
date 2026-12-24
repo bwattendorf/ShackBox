@@ -92,6 +92,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bugreport"
+version = "0.1.0"
+
+[[package]]
+name = "cardcheck"
+version = "0.1.0"
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -108,6 +116,15 @@ dependencies = [
 [[package]]
 name = "civ"
 version = "0.1.0"
+
+[[package]]
+name = "codeplug"
+version = "0.1.0"
+dependencies = [
+ "chirp",
+ "dvdir",
+ "tonesq",
+]
 
 [[package]]
 name = "contest"
@@ -306,6 +323,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "gsm610"
+version = "0.1.0"
+
+[[package]]
 name = "hamclock"
 version = "0.1.0"
 
@@ -325,6 +346,10 @@ dependencies = [
 
 [[package]]
 name = "hsnet"
+version = "0.1.0"
+
+[[package]]
+name = "iax2"
 version = "0.1.0"
 
 [[package]]
@@ -550,6 +575,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "reflectors"
+version = "0.1.0"
+
+[[package]]
 name = "repeaters"
 version = "0.1.0"
 dependencies = [
@@ -609,8 +638,11 @@ dependencies = [
  "battery",
  "bbs",
  "bpsk1200",
+ "bugreport",
+ "cardcheck",
  "chirp",
  "civ",
+ "codeplug",
  "contest",
  "crossmode",
  "cw",
@@ -630,6 +662,7 @@ dependencies = [
  "hamclock",
  "heardmap",
  "hell",
+ "iax2",
  "ids",
  "il2p",
  "jt65",

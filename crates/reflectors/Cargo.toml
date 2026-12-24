@@ -1,0 +1,9 @@
+[package]
+name = "reflectors"
+description = "no_std reflector host list for the ShackBox hotspot: the operator's own REFLECT.CSV on the card (reflector name to host, port and network for DExtra/D-STAR, DMR, YSF and M17) read one line at a time, with lookup by name and the host picked the way the firmware does. No list is shipped and there is no network code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

@@ -1,0 +1,5 @@
+Channel Number;Channel Name;Channel Type;Rx Frequency;Tx Frequency;Bandwidth (kHz);Colour Code;Timeslot;Contact;TG List;DMR ID;TS1_TA_Tx ID;TS2_TA_Tx ID;RX Tone;TX Tone;Squelch;Power;Rx Only;Zone Skip;All Skip;TOT;VOX;No Beep;No Eco;Lat;Long;APRS
+1;Q1RPT TG9;Digital;442,01250;447,01250;;1;2;Local 9;LOCAL;None;Off;Off;;;;Master;No;No;No;0;Off;No;No;10,5;-30,25;None
+2;Q1RPT FM;Analogue;146,94000;146,34000;25;;;;;;;;100,0;100,0;Disabled;Master;No;No;No;0;Off;No;No;10,5;-30,25;None
+3;Hotspot;Digital;434,00000;434,00000;;1;1;Nobody;Nolist;None;Off;Off;;;;P1;No;No;No;0;Off;No;No;0;0;None
+4;Listen 2m;Analogue;145,50000;145,50000;12,5;;;;;;;;D023N;D023N;Disabled;Master;Yes;No;No;0;Off;No;No;0;0;None

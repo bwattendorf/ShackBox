@@ -135,18 +135,18 @@ radio: not the microphone's or a headset's PTT, the console, FT8 or any
 other feature. The screen says "transmit is off" instead.
 
 To transmit, turn it on at the radio: SET > Function > Transmit, touch
-the row so it reads ON. It stays ON (it is kept on the card) until you
-turn it OFF there again.
+the row so it reads ON. It is OFF again at every start, whatever was
+saved: turn it on, on the radio, each time. Max TX Power is kept.
 
 Next to it, SET > Function > Max TX Power is a ceiling on the output
-for every feature and for the RF POWER knob. It starts at 1 %: just
-enough for an SDR on the bench to hear the signal. Touch the row to
-raise it a step (1, 2, 5, 10, 25, 50, 100 %). Power above RF POWER 10 %
-is untested: power control and ALC are not finished and have not been
-checked with a power meter, so this build holds every transmission to
-10 % whatever the row says. Test into a dummy load first, and keep an
-SDR far enough away (or attenuated) that its front end is not
-overloaded.
+for every feature and for the RF POWER knob. It starts at 100 % (full
+power, the radio's 10 W) on a new install or a settings reset; a value
+you set before is kept. Touch the row to step it (1, 2, 5, 10, 25, 50,
+100 %). For a first test on the bench, set 1 %: just enough for an SDR
+to hear the signal. Earlier betas held every transmission to 10 %; this
+build does not. Power by band is not yet calibrated. Test into a dummy
+load first, and keep an SDR far enough away (or attenuated) that its
+front end is not overloaded.
 
 Through the beta, Transmit stays OFF by default.
 
@@ -156,9 +156,9 @@ Turning transmit on (at your own risk)
 ShackBox is beta test firmware, provided as is with no warranty (MIT
 licence). You transmit at your own risk. You need an amateur licence and
 must keep to your country's bands and power limits; you are responsible
-for your signal. Power control above RF POWER 10 % has not been
-verified, and Open705's test FPGA has not yet been checked for harmonics
-and spurs against stock's.
+for your signal. This build allows full power (10 W); power by band is
+not yet calibrated, and Open705's test FPGA has not yet been checked for
+harmonics and spurs against stock's.
 
 1. Test first into a dummy load at 1 %, with an SDR or spectrum analyser
    (attenuated) watching. Never leave it transmitting unattended.
@@ -166,9 +166,9 @@ and spurs against stock's.
 3. SET > Function > PTT Lock is OFF at every power-up (since int16.1);
    touch it to ON to keep the microphone's PTT from keying. Transmit OFF
    (step 2) is still the master switch.
-4. SET > Function > Max TX Power starts at 1 % (see above). On the test
-   FPGA, also allow SET > Function > TX on Test FPGA (asked again at
-   every start).
+4. SET > Function > Max TX Power starts at 100 % (see above); set it to
+   1 % for a first bench test. On the test FPGA, also allow SET >
+   Function > TX on Test FPGA (asked again at every start).
 5. To stop: SET > Function > Transmit back to OFF.
 
 While it is ON the band plan, the SWR trip (fold-back over 3:1, latched

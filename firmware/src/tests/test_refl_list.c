@@ -132,6 +132,11 @@ static void picks(void)
     CHECK_EQ(port, 0);
     CHECK_EQ(refl_pick(list, HSN_DEXTRA, "typedname", "XRF901", h, sizeof h, &port), REFL_TYPED);
     CHECK(!strcmp(h, "typedname"));
+    /* #93: a bare name typed in HOST (no dot) is a reflector name: looked
+     * up in the list, any case, its host and port taken */
+    CHECK_EQ(refl_pick(list, HSN_DEXTRA, "xrf903", "XRF901", h, sizeof h, &port), REFL_LIST);
+    CHECK(!strcmp(h, "xrf903.example.net"));
+    CHECK_EQ(port, 40000);
     /* an empty HOST: the REFL looked up */
     CHECK_EQ(refl_pick(list, HSN_DEXTRA, "", "XRF903", h, sizeof h, &port), REFL_LIST);
     CHECK(!strcmp(h, "xrf903.example.net"));

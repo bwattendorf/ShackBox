@@ -6,7 +6,7 @@ radio transmits. Every transmission still goes through the same safety
 stack:
 
 - SET > Function > Transmit (OFF by default);
-- the Max TX Power ceiling (1 % by default) on the drive DAC;
+- the Max TX Power ceiling (100 % by default) on the drive DAC;
 - the SWR trip and fold-back;
 - the time-out timer and the transmit watchdog (docs/TX_WATCHDOG.md).
 
@@ -29,8 +29,8 @@ took them in with these changes (see docs/PROVENANCE.md):
   half the peak around a carrier of half the peak (never past 100 %).
 - **The peak under Max TX Power.** The ARM's peak comes from RF POWER
   clamped to the Max TX Power ceiling (`alc_peak`, through
-  `tx_guard_power`), as the drive DAC is. At the 1 % default no RF POWER
-  setting on any band gets a bigger peak than 1 %'s.
+  `tx_guard_power`), as the drive DAC is. At the Max TX Power ceiling no
+  RF POWER setting on any band gets a bigger peak than the ceiling's.
 - **COMP on the microphone only**, USB and LSB only; never on the ARM's
   sound (FT8, the data modes, replay), nor on the 7E test tones. COMP is
   OFF by default (FUNCTION), level 5 when first turned on.
@@ -78,7 +78,7 @@ Upstream's method, at ShackBox's power cap. Setup:
 
 - the radio into a 50-ohm dummy load rated for the full power, with a
   wattmeter (PEP if there is one);
-- SET > Function > Transmit ON, Max TX Power **1 %** (the default);
+- SET > Function > Transmit ON, Max TX Power **1 %** (set for the bench);
 - an SDR on the dummy load's sampler (or a tee) through **50 dB of
   attenuation**;
 - the USB console open (`log`), with short key-downs.

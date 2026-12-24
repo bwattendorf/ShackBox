@@ -8,8 +8,9 @@ or on the air.** Every piece is behind the existing transmit safety
 - **SET > Function > Transmit** is OFF at every start, whatever was
   saved; while it is OFF nothing below keys (each entry point refuses
   first, and the radio task refuses and cuts again).
-- **Max TX Power** is 1 % by default; the drive DAC never goes above its
-  point on the radio's calibrated table, whatever the mode.
+- **Max TX Power** is 100 % by default (a saved value is kept); the drive
+  DAC never goes above its point on the radio's calibrated table, whatever
+  the mode.
 - The SWR fold-back (3:1) and trip (5:1, latched), the PA protection, the
   time-out timer, each source's key-down limit, the heartbeat watchdog and
   the automatic-transmit watchdog all hold.
