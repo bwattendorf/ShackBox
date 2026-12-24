@@ -65,7 +65,7 @@ int apps_state(void)
 int apps_icon(const char *file)
 {
     static const struct { const char *file; int icon; } known[] = {
-        { "XARA.BIN", APPS_ICON_XARA }, { "HAMCLOCK.BIN", APPS_ICON_HAMCLOCK }, { "FREEDV.BIN", APPS_ICON_FREEDV },
+        { SDP_APP_XARA, APPS_ICON_XARA }, { SDP_APP_HAMCLOCK, APPS_ICON_HAMCLOCK }, { SDP_APP_FREEDV, APPS_ICON_FREEDV },
     };
 
     for (unsigned i = 0; file && i < sizeof known / sizeof known[0]; i++)
