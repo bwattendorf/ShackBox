@@ -492,7 +492,13 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, dup_auto), 877);  /* ... the Auto Repeater */
     CHECK_EQ((int)offsetof(struct settings, dup_offset_khz), 878);    /* ... the offsets, 10 m .. 70 cm */
     CHECK_EQ((int)offsetof(struct settings, pad886), 886);
-    CHECK_EQ((int)sizeof(struct settings), 888);        /* duplex 876..885 + padding 886..887 */
+    CHECK_EQ((int)offsetof(struct settings, pad888), 888);    /* free for ctcss, dsbsq (SETTINGS_MAP.md) */
+    CHECK_EQ((int)offsetof(struct settings, dtx_on), 940);    /* dTX / XIT (txfreq.h) */
+    CHECK_EQ((int)offsetof(struct settings, split_on), 941);  /* SPLIT */
+    CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
+    CHECK_EQ((int)offsetof(struct settings, bcl_on), 948);    /* Busy Lockout (tx_guard.h) */
+    CHECK_EQ((int)offsetof(struct settings, dstar_tx_msg), 952);      /* D-STAR TX message, 20 characters */
+    CHECK_EQ((int)sizeof(struct settings), 972);        /* ... dstar_tx_msg 952..971 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -2202,6 +2208,68 @@ static void test_dup_bytes(void)
     CHECK_EQ(s.tx_enable, 0);
 }
 
+/* dTX 940, SPLIT 941, its frequency 944, Busy Lockout 948, D-STAR's TX
+ * message 952..971 (xitbcl): every shorter file, and every branch that
+ * wrote other bytes there, reads them OFF / none; only 0x5A is ON; ON
+ * and the values saved read back with their neighbours untouched, and
+ * Transmit stays OFF throughout */
+static void test_xitbcl_bytes(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 728, 864, 876, 888, 940, 941, 948, 952 };
+    struct settings s;
+
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        memset(old, 0, sizeof old);
+        for (int k = 876; k < sizes[i]; k++)
+            old[k] = 1;                 /* another branch's bytes, all 1 */
+        old[(int)offsetof(struct settings, wlgw_fam)] = 3;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2500 + (int)i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.wlgw_fam, sizes[i] > 859 ? 3 : 0);
+        CHECK(s.dtx_on != 0x5A);
+        CHECK(s.split_on != 0x5A);
+        CHECK(s.bcl_on != 0x5A);
+        if (sizes[i] <= 944)            /* longer: its raw bytes, read only with SPLIT ON (test_txfreq) */
+            CHECK_EQ(s.split_hz, 0u);
+        CHECK_EQ(s.dstar_tx_msg[0], 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* a reset: all OFF; ON saved and read back, neighbours untouched */
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dtx_on | s.split_on | s.bcl_on, 0);
+    CHECK_EQ(s.split_hz, 0u);
+    s.dtx_on = 0x5A;
+    s.split_on = 0x5A;
+    s.split_hz = 14195000u;
+    s.bcl_on = 0x5A;
+    memcpy(s.dstar_tx_msg, "73 DE N0CALL ON 705!", 20);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.dtx_on, 0x5A);
+    CHECK_EQ(s.split_on, 0x5A);
+    CHECK_EQ(s.split_hz, 14195000u);
+    CHECK_EQ(s.bcl_on, 0x5A);
+    CHECK(!memcmp(s.dstar_tx_msg, "73 DE N0CALL ON 705!", 20));
+    for (int k = 0; k < (int)sizeof s.pad888; k++)
+        CHECK_EQ(s.pad888[k], 0);
+    CHECK_EQ(s.pad942[0] | s.pad942[1] | s.pad949[0] | s.pad949[1] | s.pad949[2], 0);
+    CHECK_EQ(s.heard | s.rx800_on, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
  * app/dig_cfg.h): every older file, int16's layouts included, whatever it
  * holds, reads them 0, each page's default, and Transmit stays OFF; a full
@@ -3000,6 +3068,8 @@ int main(void)
     test_heard_byte();
     test_dup_bytes();
     test_fdv_mode_byte();
+    make_card();
+    test_xitbcl_bytes();
     make_card();
     test_xcode_byte();
     make_card();

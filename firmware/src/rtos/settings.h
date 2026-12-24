@@ -608,7 +608,37 @@ struct settings {
      * (DUP_BAND_*); 0, or more than duplex_offset_max, the band's default
      * (100 kHz, 1 MHz, 600 kHz, 5 MHz) */
     uint16_t dup_offset_khz[4];
-    uint8_t pad886[2];                  /* 886..887: padding, saved as 0 (struct a multiple of 4) */
+    uint8_t pad886[2];                  /* 886..887: padding, saved as 0 */
+    /* 888..939: free, saved as 0. Kept for the branches that take bytes
+     * after duplex's (ctcss, dsbsq): each takes its bytes from this
+     * padding at its merge, so the bytes below never move */
+    uint8_t pad888[52];
+    /* 940 dTX (XIT, drivers/txfreq.h): exactly TXF_SAVED_ON (0x5A) ON,
+     * the transmitter moved by the RIT/dTX offset; anything else OFF: the
+     * default, a reset, every shorter file and any byte another branch
+     * wrote here. Moves where the operator's keying transmits (the
+     * frequency tx_guard checks); never turns transmit on. The shared
+     * offset itself is not saved (RIT's never was): 0 at each start */
+    uint8_t dtx_on;
+    /* 941 SPLIT (txfreq.h): exactly TXF_SAVED_ON (0x5A) ON, the
+     * transmitter on split_hz; anything else OFF */
+    uint8_t split_on;
+    uint8_t pad942[2];                  /* 942..943: padding, saved as 0 */
+    /* 944 .. SPLIT's transmit frequency, Hz (the other VFO); 0, or over
+     * TXF_SPLIT_HZ_MAX, not set (SPLIT on starts it at the shown
+     * frequency). tx_guard checks it at each key-up */
+    uint32_t split_hz;
+    /* 948 SET > Function > Busy Lockout (tx_guard.h tx_guard_set_bcl):
+     * exactly TXG_BCL_SAVED_ON (0x5A) ON: in FM and the DV modes a key-up
+     * is refused while the squelch is open or a call is received;
+     * anything else OFF. Only ever refuses */
+    uint8_t bcl_on;
+    uint8_t pad949[3];                  /* 949..951: padding, saved as 0 */
+    /* 952..971 SET > DV My Station > TX Message: D-STAR's 20-character
+     * slow-data text message (modes/dstar.c), printable ASCII, space or
+     * NUL padded, not NUL-ended when all 20 are used; all 0 (every
+     * shorter file, a reset): none sent */
+    char dstar_tx_msg[20];
 };
 
 
