@@ -457,6 +457,77 @@ static void power_on(void)
     CHECK_EQ(duplex_offset(DUP_BAND_2M), KHZ(600));
 }
 
+/* the console's "dup" words (ui_cmd.c, the USB console only): each
+ * changes only what it names, a bad word or number changes nothing */
+static int run(const char *a0, const char *a1, const char *a2)
+{
+    char b0[16], b1[16], b2[16];
+    char *argv[3] = { b0, b1, b2 };
+    int argc = 0;
+
+    if (a0)
+        strcpy(b0, a0), argc = 1;
+    if (a1)
+        strcpy(b1, a1), argc = 2;
+    if (a2)
+        strcpy(b2, a2), argc = 3;
+    return duplex_cmd(argc, argv);
+}
+
+static void console(void)
+{
+    fresh();
+    CHECK_EQ(run(0, 0, 0), DUP_CMD_SHOW);
+    CHECK_EQ(run("+", 0, 0), DUP_CMD_SET);
+    CHECK_EQ(duplex_get(), DUP_PLUS);
+    CHECK_EQ(run("minus", 0, 0), DUP_CMD_SET);
+    CHECK_EQ(duplex_get(), DUP_MINUS);
+    CHECK_EQ(run("simplex", 0, 0), DUP_CMD_SET);
+    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
+    CHECK_EQ(run("sideways", 0, 0), DUP_CMD_USAGE);
+    CHECK_EQ(run("+", "x", 0), DUP_CMD_USAGE);      /* nothing after a direction */
+    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
+
+    /* offset BAND kHz: 0 the default; outside 1..max or not whole kHz refused */
+    CHECK_EQ(run("offset", "2m", "500"), DUP_CMD_SET);
+    CHECK_EQ(duplex_offset(DUP_BAND_2M), KHZ(500));
+    CHECK_EQ(duplex_offset(DUP_BAND_70CM), MHZ(5));
+    CHECK_EQ(run("offset", "70cm", "7600"), DUP_CMD_SET);
+    CHECK_EQ(duplex_offset(DUP_BAND_70CM), KHZ(7600));
+    CHECK_EQ(run("offset", "10M", "100"), DUP_CMD_SET);
+    CHECK_EQ(run("offset", "6m", "1700"), DUP_CMD_SET);
+    CHECK_EQ(duplex_offset(DUP_BAND_6M), KHZ(1700));
+    CHECK_EQ(run("offset", "2m", "4001"), DUP_CMD_REFUSED);         /* over 4 MHz */
+    CHECK_EQ(run("offset", "2m", "4000"), DUP_CMD_SET);
+    CHECK_EQ(duplex_offset(DUP_BAND_2M), KHZ(4000));
+    CHECK_EQ(run("offset", "2m", "0"), DUP_CMD_SET);                /* back to 600 kHz */
+    CHECK_EQ(duplex_offset(DUP_BAND_2M), KHZ(600));
+    CHECK_EQ(run("offset", "2m", "-600"), DUP_CMD_REFUSED);
+    CHECK_EQ(run("offset", "2m", "6x0"), DUP_CMD_REFUSED);
+    CHECK_EQ(run("offset", "2m", ""), DUP_CMD_REFUSED);
+    CHECK_EQ(run("offset", "2m", "99999999999"), DUP_CMD_REFUSED);  /* no wrap to a small number */
+    CHECK_EQ(run("offset", "10m", "1701"), DUP_CMD_REFUSED);
+    CHECK_EQ(run("offset", "70cm", "10001"), DUP_CMD_REFUSED);
+    CHECK_EQ(run("offset", "1.25m", "1600"), DUP_CMD_REFUSED);      /* no such band here */
+    CHECK_EQ(run("offset", "2m", 0), DUP_CMD_USAGE);
+    CHECK_EQ(duplex_offset(DUP_BAND_2M), KHZ(600));                 /* the refusals changed nothing */
+    CHECK_EQ(duplex_offset(DUP_BAND_10M), KHZ(100));
+
+    /* auto on|off|default */
+    CHECK_EQ(run("auto", "off", 0), DUP_CMD_SET);
+    CHECK_EQ(duplex_auto_setting(), DUP_AUTO_OFF);
+    CHECK_EQ(run("auto", "ON", 0), DUP_CMD_SET);
+    CHECK_EQ(duplex_auto_setting(), DUP_AUTO_ON);
+    CHECK_EQ(run("auto", "default", 0), DUP_CMD_SET);
+    CHECK_EQ(duplex_auto_setting(), DUP_AUTO_DEFAULT);
+    CHECK_EQ(run("auto", "maybe", 0), DUP_CMD_USAGE);
+    CHECK_EQ(run("auto", 0, 0), DUP_CMD_USAGE);
+    CHECK_EQ(duplex_auto_setting(), DUP_AUTO_DEFAULT);
+
+    /* none of it touches Transmit */
+    CHECK(!tx_guard_enabled());
+}
+
 int main(void)
 {
     names();
@@ -472,5 +543,6 @@ int main(void)
     reverse();
     saved();
     power_on();
+    console();
     return check_done("test_duplex");
 }

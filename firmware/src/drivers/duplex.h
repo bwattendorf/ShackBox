@@ -138,6 +138,20 @@ int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir);
 void duplex_load(const struct settings *s);
 void duplex_store(struct settings *s);
 
+/* -- the console's "dup" (ui_cmd.c; set from the USB console only, which
+ * it checks before calling this): @argc words after "dup":
+ *   (none)                      DUP_CMD_SHOW, nothing changed
+ *   simplex|off|-|+|minus|plus  the direction (duplex_of_name)
+ *   offset 10m|6m|2m|70cm KHZ   that band's offset; 0 the default, else
+ *                               1..duplex_offset_max in whole kHz
+ *   auto on|off|default         the Auto Repeater
+ * DUP_CMD_SET: changed in RAM (the caller saves: duplex_store);
+ * DUP_CMD_USAGE: not words it knows; DUP_CMD_REFUSED: a number or band
+ * refused. USAGE and REFUSED change nothing. Never keys or touches
+ * Transmit; REV (it tunes) is the caller's, through duplex_reverse. */
+enum { DUP_CMD_SHOW, DUP_CMD_SET, DUP_CMD_USAGE, DUP_CMD_REFUSED };
+int duplex_cmd(int argc, char **argv);
+
 /* the power-on state (SIMPLEX, the defaults); also the tests' fresh start */
 void duplex_init(void);
 

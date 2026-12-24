@@ -29,6 +29,9 @@
 #include "call_rx.h"
 #include "ids.h"
 #include "dig_cfg2.h"
+#include "duplex.h"
+#include "tx_guard.h"
+#include "settings.h"
 #include "board.h"
 #include "adc.h"
 #include "dials.h"
@@ -436,6 +439,70 @@ static int cmd_aprs(int argc, char **argv)
     return CMD_OK;
 }
 
+/* "dup [simplex|-|+|offset BAND KHZ|auto on|off|default|rev]": FM/DV
+ * repeater duplex (drivers/duplex.h): the direction, each band's offset,
+ * the Auto Repeater; rev listens on the input (tunes, not saved). Set from
+ * the USB console only; saved in the settings (bytes 876..887). Only
+ * where a key-up would transmit: none of it keys, or changes Transmit, the
+ * power cap or the band plan, which judges that frequency (tx_guard_freq) */
+static int cmd_dup(int argc, char **argv)
+{
+    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+    int mode = radio.mode, from_auto = 0, dir, r;
+    uint32_t off, tx;
+
+    if (argc && !remote_local()) {
+        say("dup: refused; the USB console only (not Wi-Fi or Bluetooth)\n");
+        return CMD_OK;
+    }
+    if (argc == 1 && same_text(argv[0], "rev")) {
+        uint32_t to;
+
+        if (duplex_reverse(mode, hz, &to, &dir) < 0) {
+            say("dup rev: refused, not in duplex here (or the input leaves the band)\n");
+            return CMD_OK;
+        }
+        duplex_set(dir);                /* not saved: as stock's REV, for now */
+        radio_request(to, -1);
+        say("dup rev: listening on %lu.%06lu MHz, %s (not saved; \"dup simplex\" or tune back)\n",
+            (unsigned long)(to / 1000000), (unsigned long)(to % 1000000), duplex_name(dir));
+        hz = to;
+    } else {
+        r = duplex_cmd(argc, argv);
+        if (r == DUP_CMD_USAGE)
+            return CMD_USAGE;
+        if (r == DUP_CMD_REFUSED) {
+            say("dup: refused (nothing changed): offset BAND is 10m, 6m, 2m or 70cm; KHZ 0 (the default) or "
+                "1..%lu, %lu, %lu, %lu\n",
+                (unsigned long)(duplex_offset_max(DUP_BAND_10M) / 1000), (unsigned long)(duplex_offset_max(DUP_BAND_6M) / 1000),
+                (unsigned long)(duplex_offset_max(DUP_BAND_2M) / 1000), (unsigned long)(duplex_offset_max(DUP_BAND_70CM) / 1000));
+            return CMD_OK;
+        }
+        if (r == DUP_CMD_SET) {
+            struct settings s;
+
+            settings_get(&s);
+            duplex_store(&s);
+            settings_set(&s);
+        }
+    }
+    say("Duplex: %s; Auto Repeater %s (%s)\n", duplex_name(duplex_get()),
+        duplex_auto_on() ? "ON" : "OFF", duplex_auto_setting() == DUP_AUTO_DEFAULT ? "default" : "set");
+    say("  offsets:");
+    for (int b = 0; b < DUP_BANDS; b++)
+        say(" %s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
+    say("\n");
+    dir = duplex_dir_at(mode, hz, &from_auto);
+    off = dir == DUP_SIMPLEX ? 0 : duplex_offset(duplex_band(hz));
+    tx = dir == DUP_MINUS ? hz - off : hz + off;        /* shown only: radio.c's key-up plans its own */
+    say("  here (%lu.%06lu MHz): %s%s, the mic would transmit on %lu.%06lu MHz: %s\n",
+        (unsigned long)(hz / 1000000), (unsigned long)(hz % 1000000), duplex_name(dir),
+        from_auto ? " (Auto Repeater)" : "", (unsigned long)(tx / 1000000), (unsigned long)(tx % 1000000),
+        tx_guard_why_text(tx_guard_freq(tx, mode, 0)));
+    say("  FM and DV voice only (mic, BT, the web PTT, voice memories, DTMF); data and CW stay simplex\n");
+    return CMD_OK;
+}
+
 /* "refcal": the reference's calibration (refcal.h) */
 static int cmd_refcal(int argc, char **argv)
 {
@@ -838,6 +905,8 @@ const struct remote_command ui_commands[] = {
     { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
       "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
+    { "dup", "[simplex|-|+|offset 10m|6m|2m|70cm KHZ|auto on|off|default|rev]", 0,
+      "FM/DV repeater duplex: the direction, offsets, Auto Repeater, where a key-up would transmit; set from USB only (drivers/duplex.h)", cmd_dup },
     { "refcal", "[start|stop|meas]", 0, "the reference's calibration; meas: a carrier near here, measured (refcal.c)", cmd_refcal },
     { "coldstart", "", 0, "the DSP's start: the radio's rails (PWRS) and how long the image flash's ID took (drivers/flash_wait.h)", cmd_coldstart },
     { "region", "", 0, "E (export) or J (Japan) radio: the sub-CPU's version, the EEPROM tag, the destination code, the transmit lock (radio_region.c)", cmd_region },

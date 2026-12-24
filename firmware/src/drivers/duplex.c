@@ -269,3 +269,68 @@ void duplex_init(void)
     for (int b = 0; b < DUP_BANDS; b++)
         offset_set[b] = 0;
 }
+
+/* a band by its console name: "10m", "6m", "2m", "70cm" (any case) */
+static int band_of_word(const char *w)
+{
+    static const char *const words[DUP_BANDS] = {
+        [DUP_BAND_10M] = "10m", [DUP_BAND_6M] = "6m", [DUP_BAND_2M] = "2m", [DUP_BAND_70CM] = "70cm",
+    };
+
+    for (int b = 0; b < DUP_BANDS; b++)
+        if (same(w, words[b]))
+            return b;
+    return -1;
+}
+
+/* whole kHz, digits only, at most 99999: -1 anything else */
+static long khz_of_word(const char *w)
+{
+    long v = 0;
+    int n = 0;
+
+    for (; *w; w++, n++) {
+        if (*w < '0' || *w > '9' || n >= 5)
+            return -1;
+        v = v * 10 + (*w - '0');
+    }
+    return n ? v : -1;
+}
+
+int duplex_cmd(int argc, char **argv)
+{
+    int d;
+
+    if (argc == 0)
+        return DUP_CMD_SHOW;
+    if (same(argv[0], "offset")) {
+        int b;
+        long khz;
+
+        if (argc != 3)
+            return DUP_CMD_USAGE;
+        b = band_of_word(argv[1]);
+        khz = khz_of_word(argv[2]);
+        if (b < 0 || khz < 0 || duplex_set_offset(b, (uint32_t)khz * DUP_OFFSET_STEP) < 0)
+            return DUP_CMD_REFUSED;
+        return DUP_CMD_SET;
+    }
+    if (same(argv[0], "auto")) {
+        if (argc != 2)
+            return DUP_CMD_USAGE;
+        if (same(argv[1], "on"))
+            duplex_set_auto(DUP_AUTO_ON);
+        else if (same(argv[1], "off"))
+            duplex_set_auto(DUP_AUTO_OFF);
+        else if (same(argv[1], "default"))
+            duplex_set_auto(DUP_AUTO_DEFAULT);
+        else
+            return DUP_CMD_USAGE;
+        return DUP_CMD_SET;
+    }
+    d = duplex_of_name(argv[0]);
+    if (d < 0 || argc != 1)
+        return DUP_CMD_USAGE;
+    duplex_set(d);
+    return DUP_CMD_SET;
+}
