@@ -2669,6 +2669,12 @@ enum str_id {
     STR_UPD_N_SHORT,
     STR_UPD_N_BAD_ANSWER,
     STR_UPD_N_UNKNOWN,
+    STR_MENU_JS8,
+    STR_NAV_DIGI_JS8,
+    STR_NAV_DIGI_JS8_RECEIVE_SEND,
+    STR_JS8_GO_ABOUT,
+    STR_JS8_GO_START,
+    STR_JS8_GO_STARTING,
     STR_N
 };
 
@@ -5337,6 +5343,12 @@ enum str_id {
 #define STR_UPD_N_SHORT_EN "the download was cut short"
 #define STR_UPD_N_BAD_ANSWER_EN "the server's answer was not understood"
 #define STR_UPD_N_UNKNOWN_EN "no reason given"
+#define STR_MENU_JS8_EN "JS8"
+#define STR_NAV_DIGI_JS8_EN "JS8"
+#define STR_NAV_DIGI_JS8_RECEIVE_SEND_EN "JS8 receive (card app); send TX-locked"
+#define STR_JS8_GO_ABOUT_EN "JS8 runs as a card app, JS8.BIN in the card's APPS folder (its receiver needs more memory than ShackBox has free). START hands the radio to it; EXIT there comes back here. Radio in USB; slots need the GPS's time. Receive PC-tested only; TX locked (bench check first)."
+#define STR_JS8_GO_START_EN "START"
+#define STR_JS8_GO_STARTING_EN "Starting JS8.BIN ..."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8005,6 +8017,12 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_N_SHORT",
     "UPD_N_BAD_ANSWER",
     "UPD_N_UNKNOWN",
+    "MENU_JS8",
+    "NAV_DIGI_JS8",
+    "NAV_DIGI_JS8_RECEIVE_SEND",
+    "JS8_GO_ABOUT",
+    "JS8_GO_START",
+    "JS8_GO_STARTING",
 };
 #endif
 

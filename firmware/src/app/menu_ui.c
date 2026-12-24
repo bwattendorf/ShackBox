@@ -25,6 +25,7 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "olivia_ui.h"
+#include "js8_go.h"
 #include "sstv_ui.h"
 #include "navtex_ui.h"
 #include "dmm_ui.h"
@@ -127,7 +128,7 @@ enum icon {
     /* MENU > DIGITAL's */
     I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
-    I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
+    I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD, I_JS8,
 };
 
 static lv_layer_t *ilayer;
@@ -224,6 +225,14 @@ static void draw_digi_icon(enum icon ic)
         arc(19, 15, 6, 0, 180, 2);
         arc(32, 15, 6, 0, 180, 2);
         ln(26, 4, 26, 26, 1);
+        break;
+    case I_JS8:                         /* a chat bubble, three tones stepping inside */
+        rect(2, 2, 36, 20, 4, 0);
+        ln(9, 21, 6, 29, 2);
+        ln(6, 29, 16, 21, 2);
+        ln(8, 16, 16, 16, 2);
+        ln(16, 12, 24, 12, 2);
+        ln(24, 8, 32, 8, 2);
         break;
     case I_OLIVIA:                      /* tones scattered in time */
         for (int i = 0; i < 8; i++)
@@ -1086,6 +1095,13 @@ static void build_fd(void)
     fd_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > JS8: the card app JS8.BIN started (js8_go.h) */
+static void build_js8(void)
+{
+    pg.root = frame(0, tr(STR_MENU_JS8));
+    js8_go_build(pg.root, BAR_H, go_back);     /* START: the card app JS8.BIN; back to the tiles */
+}
+
 /* MENU > DIGITAL > OLIVIA: receive, and a typed line sent (TX-locked) */
 static void build_olivia(void)
 {
@@ -1436,6 +1452,7 @@ static enum icon digi_icon(enum page p)
     case P_RTTY: return I_RTTY;
     case P_PSK: return I_PSK;
     case P_OLIVIA: return I_OLIVIA;
+    case P_JS8: return I_JS8;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_PICTURE;
@@ -3056,6 +3073,8 @@ void menu_ui_update(int dv)
             morse_ui_closed();          /* saved, the paddle back to the keyer */
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
+        if (pg.at == P_JS8)
+            js8_go_closed();
         if (pg.at == P_OLIVIA)
             olivia_ui_closed();         /* a line being sent stopped, the work area let go */
         pg.root = 0;
@@ -3207,6 +3226,8 @@ void menu_ui_update(int dv)
                 build_fd();
             else if (pg.at == P_OLIVIA)
                 build_olivia();
+            else if (pg.at == P_JS8)
+                build_js8();
             else if (pg.at == P_DIGI)
                 build_digi();
             else
@@ -3359,5 +3380,7 @@ void menu_ui_update(int dv)
         fd_ui_update();
     if (pg.at == P_OLIVIA)
         olivia_ui_update();
+    if (pg.at == P_JS8)
+        js8_go_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }
