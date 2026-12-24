@@ -41,8 +41,14 @@ ok(rows >= 20, 'at least 20 rows (' + rows + ')');
 
 // Every Ask-first row must say what was asked; none may claim Granted
 // without a date.
-for (const l of md.split('\n').filter(l => /\|\s*Granted/.test(l)))
-  ok(/Granted \(?\d{4}-\d{2}-\d{2}/.test(l), 'a Granted status carries its date: ' + l.slice(0, 60));
+let granted = 0;
+for (const l of md.split('\n').filter(l => l.startsWith('|') && /\bGranted\b/.test(l.split('|').slice(-2)[0] || ''))) {
+  granted++;
+  ok(/\bGranted \(?\d{4}-\d{2}-\d{2}/.test(l), 'a Granted status carries its date: ' + l.slice(0, 60));
+}
+// Every Asked status carries its date too.
+for (const l of md.split('\n').filter(l => l.startsWith('|') && /\bAsked\b/.test(l.split('|').slice(-2)[0] || '')))
+  ok(/\bAsked \(?\d{4}-\d{2}-\d{2}/.test(l), 'an Asked status carries its date: ' + l.slice(0, 60));
 
 // Linked from the home page's credits and the contact page.
 const home = readFileSync(join(root, 'site', 'index.html'), 'utf8');
