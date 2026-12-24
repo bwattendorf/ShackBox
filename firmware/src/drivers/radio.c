@@ -3023,6 +3023,12 @@ static int tx_poll(void)
         if (dsp_reload(0) == DSP_OK)
             radio_restart(radio.hz, radio.mode);
     }
+    /* Busy Lockout's channel state, before tx_guard is asked (tx_guard.h):
+       the receiver's (for a repeater, its output; XFC held, the TX
+       frequency): FM, the squelch open; DV, a call coming in. Keyed, it
+       is not asked. */
+    tx_guard_set_busy(!radio_tx.on && radio.rx &&
+                      (RADIO_MODE_DV(radio.mode) ? call_rx_active() : radio.squelch_open));
     if (want >= 0) {
         int why = TXG_OK;
         /* for the source that would key (tx_guard_may_key's below): D-STAR's

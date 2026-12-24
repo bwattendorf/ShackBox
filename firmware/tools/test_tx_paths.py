@@ -370,6 +370,25 @@ def main():
        "radio.c xfc_poll(): receive only, keys nothing")
     ok(re.search(r"if \(!radio\.rx \|\| radio_tx\.on\)\s*return;", xp) is not None,
        "radio.c xfc_poll(): never retunes while keyed (set_at would move the transmitter)")
+    # -- Busy Lockout (#121): radio.c tells tx_guard the channel's state
+    # before any key-up is asked about; only the loaders and the menu row
+    # set the setting; nothing else says busy
+    tp = body(radio, "tx_poll")
+    b = tp.find("tx_guard_set_busy(")
+    ok(b >= 0 and b < tp.find("tx_guard_may_key("),
+       "radio.c tx_poll(): the channel's busy state given to tx_guard before the key-up is asked about")
+    ok(re.search(r"tx_guard_set_busy\(!radio_tx\.on && radio\.rx &&\s*\(RADIO_MODE_DV\(radio\.mode\) \? "
+                 r"call_rx_active\(\) : radio\.squelch_open\)\)", tp) is not None,
+       "radio.c tx_poll(): busy = FM's squelch open, DV's call coming in, not while keyed")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("drivers/radio.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_set_busy\(", s), "%s says the channel is busy (radio.c only)" % rel)
+        if rel not in ("drivers/tx_guard.c", "app/main.c", "apps/kit/app_kit.c", "sim/sim_main.c", "app/menu_ui.c"):
+            ok(not re.search(r"\btx_guard_set_bcl\(", s), "%s sets Busy Lockout (the settings and its menu row only)" % rel)
+    for rel in ("app/main.c", "apps/kit/app_kit.c", "sim/sim_main.c"):
+        ok("tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));" in strip_comments((root / rel).read_text(encoding="utf-8")),
+           "%s: Busy Lockout read from the settings at start, OFF unless saved ON" % rel)
     ok("xfc_poll();" in body(radio, "radio_poll"), "radio_poll(): XFC followed while receiving")
     kx = body(rui2, "key_xfc")
     ok("radio_want_xfc = xfc_held" in kx and not re.search(r"radio_tx_ask|radio_want_tx|no_transmit|tx_guard", kx),

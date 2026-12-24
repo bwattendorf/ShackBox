@@ -190,6 +190,7 @@ static void card_ready(void)
     tx_enable_load(&s);
     duplex_load(&s);                    /* as main.c card_ready */
     txfreq_load(&s);
+    tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));
     dvmode_ui_load(&s);
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
      * simulator starts on stock's; script "fpga ours" as if on Open705's */

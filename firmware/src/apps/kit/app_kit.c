@@ -300,6 +300,7 @@ static void card_ready(void)
     tx_carried = handover_tx_take(HANDOVER);
     tx_enable_load_carried(&s, tx_carried);
     txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */
+    tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* Busy Lockout too */
     if (tx_carried & TX_CARRY_ON)
         LOGW("Transmit ON, as the operator left it in ShackBox");
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);

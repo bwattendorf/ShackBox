@@ -59,7 +59,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 
 FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
-Time-Out Timer, **Auto TX minutes**, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
+**Busy Lockout**, Time-Out Timer, **Auto TX minutes**, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode
 Labels on Scope, SSB Filter Shape, CW Filter Shape, **Instant Replay**,
 **CI-V USB**, **CI-V Address**, **USB Audio**, **Web PTT**, **FPGA**,
 **FPGA Running**, **TX on Test FPGA**, **Emergency Key**, **GPS Logger**,
