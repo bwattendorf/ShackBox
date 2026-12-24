@@ -9,7 +9,7 @@
 /* The tests here were written for transmit allowed: each fresh start
  * also turns SET > Function > Transmit ON and Max TX Power to 100 %, so
  * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force.
- * test_tx_enable.c checks the switch OFF and the 1 % default themselves. */
+ * test_tx_enable.c checks the switch OFF and the default (100 %) themselves. */
 static void init_transmit_on(void)
 {
     tx_guard_init();

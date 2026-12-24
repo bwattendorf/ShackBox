@@ -2,7 +2,7 @@
  *
  * A call from the network put on the air to the handheld is an automatic
  * transmission: tx_guard.h's TXG_SRC_HOTSPOT, under every rule an
- * automatic source has (Transmit OFF by default, 1 % power by default, the
+ * automatic source has (Transmit OFF by default, Max TX Power, the
  * band plan, the time-out, the SWR trip, 2 min a call, 10 calls with
  * nobody heard on RF, 60 an hour). Bruce (2026-12-18, 2026-12-21): after
  * the bench check it may key unattended with those limits

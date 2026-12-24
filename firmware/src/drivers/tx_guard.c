@@ -613,7 +613,7 @@ static volatile struct {
 } st;
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 /* off at power-on (Bruce 2026-12-19: PTT Lock OFF by default; Transmit OFF
- * remains the master switch, and the 1 % Max TX Power stays) */
+ * remains the master switch, and Max TX Power still holds the drive) */
 static volatile int ptt_lock = 0;
 
 
@@ -1589,7 +1589,7 @@ void tx_guard_init(void)
     chosen = -1;
     region_update();
     hold = TXG_HOLD_NONE;
-    tx_enabled = 0;                     /* Transmit OFF, 1 % until the settings say otherwise */
+    tx_enabled = 0;                     /* Transmit OFF; Max TX Power the default until the settings say otherwise */
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     test_fpga = test_fpga_ok = 0;
     rx_only = 0;

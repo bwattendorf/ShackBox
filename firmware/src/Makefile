@@ -157,12 +157,12 @@ endif
 # DRIVERS (COMMON) in every build, so BOOT, APP and the apps (KIT_SRC) all
 # link it; without RX800=1 nothing calls it and --gc-sections drops it.
 # The SET item (SET > Function > 800 MHz RX) is OFF by default.
-# Bench builds only (Bruce, 2026-12-23: full-power tests at the bench,
-# dummy load, 50 dB attenuator): TXCAP=25, 50 or 100 builds the transmit
-# power cap TX_GUARD_POWER_MAX_PCT (drivers/tx_guard.h) at that point of
-# the drive table instead of 10, one point at a time as the bench passes
-# (make clean first). Never in a release: tx_guard.h refuses any other
-# value, and SET > Function > Max TX Power still starts at 1 %.
+# Bench builds only (Bruce, 2026-12-23): TXCAP=10, 25 or 50 builds the
+# transmit power cap TX_GUARD_POWER_MAX_PCT (drivers/tx_guard.h) at that
+# lower point of the drive table instead of the release's 100 % (Bruce,
+# 2026-12-24: full power for v0.6.0) (make clean first). tx_guard.h
+# refuses any other value; SET > Function > Max TX Power starts at 100 %
+# (TX_GUARD_MAX_POWER_DEFAULT) and holds the drive under the cap either way.
 TXCAP ?=
 ifneq ($(TXCAP),)
 CFLAGS += -DTX_GUARD_POWER_MAX_PCT=$(TXCAP)

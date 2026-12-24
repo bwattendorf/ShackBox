@@ -5,7 +5,7 @@
  * TX_AUDIO_ARM_ENABLED is 1 (src/dsp/TX_AUDIO.md) and then
  * GEN_TX_BENCH_XARA (gen_tx.h, 0) locks it until its own bench check
  * (docs/TX_STATUS.md; the console's "gen_tx unlock xara" for that check).
- * Transmit is OFF at power-on and Max TX Power 1 % (tx_enable.h), as in
+ * Transmit is OFF at power-on and Max TX Power 100 % (tx_enable.h), as in
  * ShackBox: the app reads the same settings.
  *
  * ARQ answers by itself: once the operator's CONNECT has armed it (a

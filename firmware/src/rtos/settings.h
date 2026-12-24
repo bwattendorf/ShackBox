@@ -200,7 +200,7 @@ struct settings {
      * and reads 0: OFF; so does a reset (no file, the defaults) */
     uint8_t tx_enable;
     /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
-     * a reset) or out of range: 1 %, TX_GUARD_MAX_POWER_DEFAULT */
+     * a reset) or out of range: TX_GUARD_MAX_POWER_DEFAULT (100 %) */
     uint8_t tx_max_pct;
     /* SET > Function > Auto TX minutes (app/tx_enable.h; Bruce,
      * 2026-12-23, #109): the automatic-transmit watchdog's minutes with no

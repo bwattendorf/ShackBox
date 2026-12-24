@@ -745,7 +745,7 @@ Next steps (INSTALL.md has them in full, with pictures):
      (\IC-705\EEPR705.BIN, EEPR706.BIN) off the card (INSTALL.md, step 4).
 
 After every update by card reader: power down fully and tap POWER again.
-Transmit starts OFF, Max TX Power 1 % (INSTALL.md, step 9, before you
+Transmit starts OFF, Max TX Power 100 % (INSTALL.md, step 9, before you
 turn it on). ShackBox starts on its FPGA (FPGATEST.BIN: ShackBox's fixed2
 build of VA3BPF's Open705 FPGA): transmit on it is refused until you allow
 it at SET > Function > TX on Test FPGA. To transmit on stock's FPGA, choose

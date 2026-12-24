@@ -295,7 +295,7 @@ static void card_ready(void)
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer */
     tx_guard_load_region(s.tx_region);  /* the operator's band plan, if chosen */
     /* Transmit: OFF at every start, unless ShackBox handed over with it
-       ON (RAM only, this start only); Max TX Power: 1 % and Auto TX
+       ON (RAM only, this start only); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
     tx_enable_load_carried(&s, tx_carried);

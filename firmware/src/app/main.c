@@ -821,7 +821,7 @@ static void card_ready(void)
     apo_load(s.apo_min);
     tx_guard_set_tot(s.tx_tot_min);     /* SET > Function > Time-Out Timer (tx_guard.h) */                /* SET > Function > Auto Power OFF (apo.h) */
     tx_guard_load_region(s.tx_region);  /* "tx region": the operator's band plan, if chosen (tx_guard.h) */
-    tx_enable_load(&s);                 /* SET > Function > Transmit: OFF at every start; Max TX Power: 1 % unless
+    tx_enable_load(&s);                 /* SET > Function > Transmit: OFF at every start; Max TX Power: 100 % unless
                                            saved; Auto TX minutes: 10 unless saved */
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */

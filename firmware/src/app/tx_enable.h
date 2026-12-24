@@ -7,8 +7,9 @@
 
 #include "settings.h"
 
-/* the saved settings into tx_guard, at start: OFF and 1 % unless the
- * file holds exactly ON and a percentage 1..100 */
+/* the saved settings into tx_guard, at start: Transmit OFF whatever the
+ * file holds; Max TX Power the file's percentage 1..100, else
+ * TX_GUARD_MAX_POWER_DEFAULT (100 %) */
 void tx_enable_load(const struct settings *s);
 /* the menu row Transmit chosen: OFF <-> ON, into tx_guard and @s (the
  * caller saves @s) */
@@ -27,8 +28,8 @@ int tx_enable_auto_of(int saved);
 void tx_enable_next_auto(struct settings *s);
 /* the row's value: "10 min" */
 void tx_enable_auto_text(char *t, int size);
-/* the rows' values: "OFF" / "ON"; "1%", or "50% (10% max)" when the
- * build's ceiling is lower */
+/* the rows' values: "OFF" / "ON"; "100%", or "50% (1% max)" when the
+ * ceiling in force is lower (the 4 m bench check, a TXCAP bench build) */
 void tx_enable_text(char *t, int size);
 void tx_enable_max_text(char *t, int size);
 
