@@ -13,6 +13,9 @@ nothing. The checks (the pages and icons audit, 2026-12-24):
   - MENU 1's VOICE tile opens VOICE MEM (the voice memories: REC MIC and
     SEND, stock's TX voice memories' place), not a dimmed "not yet"; and
     every MENU tile either opens something or is dimmed on purpose.
+  - Two tiles (MENU 1, 2, 3, the CW tile in VOICE's place, DIGITAL's)
+    with the same name (as en.txt shows it) open the same page: KEYER
+    SET and KEYER's CW memories are KEY SET and CW MEM.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -121,11 +124,63 @@ def check_voice(src):
     check(not dim, "no MENU tile left dimmed with nothing behind it: %s" % ", ".join(dim))
 
 
+def english(src):
+    """en.txt's KEY=text, keyed by STR_KEY"""
+    out = {}
+    for line in read(src, "ui/lang/en.txt").splitlines():
+        if line and not line.startswith("#") and "=" in line:
+            k, v = line.split("=", 1)
+            out["STR_" + k] = v
+    return out
+
+
+ACT_PAGE = {"A_SET": "P_SET", "A_GPS": "P_GPS", "A_MEMORY": "P_MEM", "A_SCAN": "P_SCAN", "A_FT8": "P_FT8",
+            "A_DIGI": "P_DIGI", "A_METER": "P_METER", "A_SWR": "P_SWR", "A_MPAD": "P_MPAD",
+            "A_AUDIO": "P_AUDIO", "A_RECORD": "P_REC", "A_CS": "P_CS", "A_DVMEM": "P_DVMEM",
+            "A_REPLY": "P_REPLY", "A_DTMF": "P_DTMF", "A_PICTURE": "P_PIC", "A_HOTSPOT": "P_HOTSPOT",
+            "A_MYST": "P_MYST", "A_KEYSET": "P_KEYSET"}
+
+
+def all_tiles(src):
+    """every tile: [(where, name key, icon, what it opens)]; DIGITAL's
+    names by digi_tile_name, icons by digi_icon"""
+    menu = nocomment(read(src, "app/menu_ui.c"))
+    nav = nocomment(read(src, "app/menu_nav.c"))
+    tiles, keyer = menu_tiles(menu)
+    out = []
+    for i, (name, icon, act, page) in enumerate(tiles + keyer):
+        where = "MENU %d" % (i // 10 + 1) if i < len(tiles) else "MENU 1 in CW"
+        out.append((where, name, icon, page if act == "A_OPEN" else ACT_PAGE.get(act, act)))
+    icons = dict(re.findall(r"case\s+(P_\w+):\s*return\s+(I_\w+);",
+                            block_of(menu, "static enum icon digi_icon(", "\n}")))
+    names = dict(re.findall(r"p\s*==\s*(P_\w+)\s*\?\s*tr\((STR_\w+)\)",
+                            block_of(menu, "digi_tile_name(int r)", "\n}")))
+    modes = re.findall(r"\{\s*(STR_\w+),\s*STR_\w+,\s*(P_\w+)\s*\}", block_of(nav, "menu_digi_modes[MENU_DIGI_N] = {", "};"))
+    check(len(modes) == 36, "36 DIGITAL modes read (%d)" % len(modes))
+    for name, page in modes:
+        out.append(("DIGITAL", names.get(page, name), icons.get(page, "(default)"), page))
+    return out
+
+
+def check_names(src):
+    en = english(src)
+    seen = {}
+    for where, name, icon, page in all_tiles(src):
+        text = en.get(name, name)
+        if text in seen and seen[text][1] != page:
+            check(False, "%s's %r opens %s, but %s's %r opens %s" % (where, text, page, seen[text][0], text,
+                                                                  seen[text][1]))
+        else:
+            check(True, "")
+            seen.setdefault(text, (where, page))
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
     check_heard(src)
     check_voice(src)
+    check_names(src)
     print("test_menu_tiles: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 
