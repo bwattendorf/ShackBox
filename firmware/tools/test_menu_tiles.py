@@ -21,6 +21,8 @@ nothing. The checks (the pages and icons audit, 2026-12-24):
     picture a tile uses has its own drawing (a case in draw_icon or
     draw_digi_icon), and every DIGITAL mode has its own case in
     digi_icon, none left to the default.
+  - The APPS list draws a picture by each row's app (menu_ui_app_icon): a
+    picture a known app (APPS_ICON_* in apps.h), each different and drawn.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -198,6 +200,26 @@ def check_icons(src):
             check(icon in drawn, "the picture %s has its own drawing (a case in draw_icon/draw_digi_icon)" % icon)
 
 
+def check_apps(src):
+    menu = nocomment(read(src, "app/menu_ui.c"))
+    apps_h = nocomment(read(src, "app/apps.h"))
+    apps_ui = nocomment(read(src, "app/apps_ui.c"))
+    m = re.search(r"enum\s*\{\s*(APPS_ICON_\w+(?:\s*,\s*APPS_ICON_\w+)*)\s*\}", apps_h)
+    check(m is not None, "apps.h lists the APPS_ICON_* pictures")
+    names = [n.strip() for n in m.group(1).split(",")] if m else []
+    t = re.search(r"pic\[\]\s*=\s*\{([^}]*)\}", block_of(menu, "static void on_app_icon_draw(", "\n}"))
+    check(t is not None, "on_app_icon_draw has its table of pictures")
+    pics = [p.strip() for p in t.group(1).split(",") if p.strip()] if t else []
+    check(len(pics) == len(names) and len(names) >= 2,
+          "a picture for each APPS_ICON_* (%d pictures, %d icons)" % (len(pics), len(names)))
+    check(len(set(pics)) == len(pics), "the apps' pictures all differ: %s" % ", ".join(pics))
+    drawn = set(re.findall(r"case\s+(I_\w+)\s*:", menu))
+    for p in pics:
+        check(p in drawn, "the app picture %s has its own drawing" % p)
+    check("menu_ui_app_icon(" in apps_ui and "apps_icon(" in apps_ui,
+          "apps_ui.c draws each row's picture by its app (menu_ui_app_icon(apps_icon(...)))")
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
@@ -205,6 +227,7 @@ def main():
     check_voice(src)
     check_names(src)
     check_icons(src)
+    check_apps(src)
     print("test_menu_tiles: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 
