@@ -96,6 +96,12 @@ the `tx_guard_feature("CW keyer")` refusal it had; no console command keys CW.
   board).
 - **Full break-in (QSK)**: the T/R relays' timing on HF is stock's 10 ms
   sequence; switching per element needs bench measurement of the relays.
+  Checked again 2026-12-23 (#122): VA3BPF's docs (docs/ic705/DSP.md) show
+  the HF path switched by latching relays pulsed through 74HC4094 on the
+  PA unit, and stock's key-up (docs/TX_SAFETY.md 1.9) takes about 35 ms
+  with a ~10 ms set-coil pulse; nothing shows a solid-state T/R switch. So
+  full break-in stays not offered: only semi break-in (BK-IN with its
+  delay) keys CW from the paddle.
 - **TXG_SRC_CW's watchdog rules** are the ones already in `tx_guard_rules`
   (60 s key-down, 5 sends without an operator touch, 12 an hour, 60 s
   between key-ups). They suit a beacon or memory; for a keyboard contact the

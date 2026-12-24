@@ -164,6 +164,40 @@ never saved: it is **OFF at every start**, and Transmit OFF and Max TX
 Power still hold the microphone back. If it reads ON, turn it off at SET >
 Function > PTT Lock when you mean to transmit with the microphone.
 
+### VOX: the VOX key
+
+**Status: built and tested on a computer only (2026-12-23); not yet tried
+on a radio.** VOX keys the radio when you talk into the hand microphone,
+and lets go when you stop. It needs ShackBox's own DSP program
+(DSPPROG.BIN), which measures the microphone and the speaker for it.
+
+- Press **VOX** to turn it on or off. It turns on only with Transmit ON,
+  in LSB, USB, AM or FM, and not while a data page (FT8, RTTY, ...) is
+  sending; otherwise the screen says why ("VOX: voice modes only").
+- While it is on, **VOX** shows in amber on the status bar, after the
+  battery and power icons.
+- It is **OFF at every start** and never saved on. It also turns itself
+  off, and the screen says why, when: Transmit is turned OFF; you change to
+  a mode VOX may not key in; a transmission is refused; a transmission is
+  cut (the time-out timer, the SWR trip, the PA protection and the rest);
+  or the DSP stops sending its levels for a quarter of a second. Turn it
+  on again when you mean to.
+- The time-out timer (SET > Function > Time-Out Timer) ends a VOX
+  transmission as it ends a held PTT. PTT Lock holds VOX back too. Max TX
+  Power holds it to the same ceiling as everything else.
+- **SET > Function > VOX Gain** (0..100 %, default 50): how quiet your
+  voice may be and still key. Each press steps 10 %. At 50 % the microphone
+  must reach about -30 dB of full scale.
+- **SET > Function > Anti VOX** (0..100 %, default 50): keeps the
+  speaker's sound from keying the radio. Your voice must be this much
+  louder at the microphone than the speaker's sound; 0 % turns it off.
+- **SET > Function > VOX Delay** (0.0..2.0 s, default 0.2): how long a
+  pause may be before the transmission ends.
+
+These levels have not been set against a real microphone yet: check on the
+bench (dummy load, 1 %) that normal speech keys it, that the room's noise
+and the speaker do not, and that it lets go after the delay.
+
 ### What else protects the transmitter
 
 These hold for every transmission, whatever page started it:
