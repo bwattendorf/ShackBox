@@ -27,6 +27,8 @@
 #define SDP_DSPPROG_MAX (256u * 1024u)  /* DSPPROG.BIN: read at most (dsp_files.c); the flash keeps 0x40000 */
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 #define SDP_APP_HAMCLOCK "HAMCLOCK.BIN" /* APPS\HAMCLOCK.BIN: the HamClock app (apps/hamclock) */
+#define SDP_APP_XARA    "XARA.BIN"      /* APPS\XARA.BIN: the XARA ARQ modem app (apps/xara); its picture on APPS */
+#define SDP_APP_FREEDV  "FREEDV.BIN"    /* APPS\FREEDV.BIN: the FreeDV app (apps/freedv); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
