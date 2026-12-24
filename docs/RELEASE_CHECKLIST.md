@@ -114,11 +114,23 @@ never in the repository, the site, a cloud machine or a chat.
    (M: the oldest release that may update straight to this one). It
    writes `site/update/beta/` with the card files and `MANIFEST.TXT`, and
    refuses a folder already in use: move the old one out first.
-3. Sign, on Bruce's PC, with his secret key file:
-   `target/release/shackbox-sign sign --key <his secret key file> site/update/beta/MANIFEST.TXT`
-4. Check it as the radio will:
-   `target/release/shackbox-sign verify --pub <the public key file> --dir site/update/beta site/update/beta/MANIFEST.TXT`
-   (exit 0 only if the signature and every file's size and SHA-256 pass).
+3. Sign and check, on Bruce's PC, in one command (Bruce types it; the
+   version he types is his "yes, sign this one"):
+   `sh tools/sign_update.sh X.Y.Z` (add `release` for the release channel).
+   It refuses a manifest that is already signed or is for another version
+   or channel, a public key not built into the firmware, and a secret key
+   file inside the repository; prints what it signs; signs with
+   `shackbox-sign` (the only program that reads the secret); then checks
+   it as the radio will (signature, every file's size and SHA-256) and
+   leaves the unsigned manifest untouched if anything fails. Keys default
+   to ShackBoxKey\ in the Windows user folder (SBX_KEY / SBX_PUB to
+   change). From Git Bash it runs itself in WSL. Tests:
+   `sh tools/test_sign_update.sh` (throwaway key, never the real one).
+   Claude prepares everything up to this command but never runs it: the
+   release key can make every ShackBox radio install anything, so a
+   person signs each release.
+4. (Done by step 3.) By hand, the same check:
+   `shackbox-sign verify --pub <the public key file> --dir site/update/beta site/update/beta/MANIFEST.TXT`.
 5. Commit `site/update/beta/` and merge so the site deploys; then on a
    radio on Wi-Fi: SET > Online Update > CHECK shows the new version and
    its notes.
