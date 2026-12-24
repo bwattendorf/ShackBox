@@ -63,6 +63,14 @@ licence: never read or use them). The planning agent's measured move
 list and design may be finished now (design only, no code). Beta.3
 carries what is already built: the merges, the memory change, JS8 and
 the CWSKIM/WEFAX/JT9 card apps.
+Move plan accepted (Bruce, 2026-12-24, after the SSTV trade-off: SSTV as
+an app has no background picture receive): "This works and will help for
+moving to the ic7110". So the measured plan (docs/APP_PLATFORM_PLAN.md on
+beta4) stands, SSTV moves in batch 2. Portability is a goal of the app
+kit: apps reach the radio ONLY through the kit (tune, mode, audio feeds,
+gen_tx/tx_guard, settings, card, screen), never radio registers, FPGA
+words or IC-705 board details, so an IC-7110 port (docs/RADIO_RESEARCH.md,
+docs/PORTING.md) ports the base radio and the kit and reuses the apps.
 Beta.4 branch (Bruce, 2026-12-24: "And a new branch and a lot of radio
 testing o feel"): beta.4 work goes on branch `beta4` (from bench-1223;
 rebased onto beta.3 once it is released), never on bench-1223 or master
