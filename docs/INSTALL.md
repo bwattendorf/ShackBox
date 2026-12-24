@@ -21,9 +21,9 @@ zip. You do not need to be a programmer. Read it all once before you start.
 > [What is tested](#what-is-tested-and-what-is-not) and
 > [Release blockers](#release-blockers) at the end.
 >
-> **Transmit starts OFF.** No ShackBox build has been bench-checked for
-> transmit yet. Transmit is OFF at every start, and Max TX Power is
-> 1 % after a fresh install. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
+> **Transmit starts OFF.** Transmit is OFF at every start. When you turn
+> it on the radio can send its full 10 W: Max TX Power is 100 % after a
+> fresh install, and power by band is not yet calibrated. See [step 9, Safety](#9-safety-and-the-rules) before you turn it on.
 
 ![The ShackBox start screen](images/start-screen.png)
 
@@ -305,8 +305,8 @@ hook (step 8) blinks why it did not start the card.
 2. **Check your way back once:** switch off, then switch on holding POWER
    for about half a second: Icom's firmware starts. Then power down fully
    and tap POWER again to return to ShackBox.
-3. **Transmit is OFF** (SET > Function > Transmit), and Max TX Power is
-   1 %. Leave them so until you have read step 9.
+3. **Transmit is OFF** (SET > Function > Transmit); Max TX Power is
+   100 % (full power). Leave Transmit OFF until you have read step 9.
 4. **Copy your EEPROM backup off the card** (step 0, point 3):
    `\IC-705\EEPR705.BIN` and `EEPR706.BIN`, made at this first start.
    Optional second copy over USB, with ShackBox running and the USB cable
@@ -490,7 +490,7 @@ The codes come from `firmware/hook/README.md` (Open705's hook). Install
 ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
 `SETTINGS.BAK`, written in turn. At start it reads both and uses the
 newer good one; if neither is good, it starts with the defaults
-(Transmit OFF, Max TX Power 1 %). It saves the settings only when it
+(Transmit OFF, Max TX Power 100 %). It saves the settings only when it
 switches off normally, so a crash or a battery pull loses the changes
 made since the last switch-off, not the file. To restore:
 
@@ -540,8 +540,8 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
   bench-checked for transmit (low power into a dummy load, deviation and
   spectrum measured). SET > Function > Transmit is OFF at every start,
   whatever was saved: you turn it on, on the radio, each time. While it
-  is OFF nothing keys the radio. Max TX Power starts at 1 %, and the build holds every
-  transmission to 10 % whatever the settings say. PTT Lock (SET >
+  is OFF nothing keys the radio. Max TX Power starts at 100 % (full
+  power, 10 W) on a new install; a saved value is kept. PTT Lock (SET >
   Function) is OFF at every start in the newer test builds and ON at
   every start in older ones. Some of ShackBox's own transmit features
   (FT8 replies, the SWR sweep, the BBS, the hotspot's transmit and others)
@@ -560,9 +560,8 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 > is, with no warranty (MIT licence). **You transmit at your own risk.**
 > You need an amateur licence, and you must keep to your country's bands
 > and power limits. You are the control operator and responsible for your
-> signal. Power control above RF POWER 10 % has not been verified
-> (Open705's own note), so this build holds every transmission to 10 %
-> whatever the settings say. On Open705's FPGA, harmonics and spurs
+> signal. This release allows full power (10 W). Power by band is not
+> yet calibrated: see [Bench results](MANUAL.md#bench-results-for-this-release). On Open705's FPGA, harmonics and spurs
 > have not yet been checked against stock's. VA3BPF's original has a known
 > sideband fault (the opposite sideband only 14 to 34 dB down on SSB and
 > data). The card's default, fixed2, fixes it in simulation; its bench
@@ -570,8 +569,8 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 
 **Before you go on the air**
 
-- Transmit first into a **dummy load**, at the lowest power (Max TX Power
-  1 %).
+- Transmit first into a **dummy load**, at the lowest power: set Max TX
+  Power to 1 % (it starts at 100 % on a new install).
 - Watch the signal with an SDR or a spectrum analyser: deviation,
   bandwidth and spurs. Keep it attenuated, or far enough away, that its
   front end is not overloaded.
@@ -583,11 +582,10 @@ numbers, EEPROM files) and never paste WIFI.TXT or a password.
 2. SET > Function > **PTT Lock**: OFF at every start in the newer test
    builds, ON at every start in older ones. If it reads ON, touch it to
    OFF to use the microphone's or a Bluetooth headset's PTT.
-3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
+3. SET > Function > **Max TX Power** starts at 100 % (full power) on a
+   new install; a value you saved before is kept. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
-   2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
-   untested: the build holds it to 10 %, and the row then shows, for
-   example, "50% (10% max)".
+   2, 5, 10, 25, 50, 100 %, then round to 1 % again.
 4. **Transmit on stock's FPGA** (SET > Function > FPGA: Stock, then
    restart). In builds from 2026-12-20 the radio starts on Open705's FPGA
    when `FPGATEST.BIN` is on the card. On Open705's FPGA every keying is
@@ -631,8 +629,8 @@ feature tables mark them **TX LOCKED**.
 **Turning it off again**
 
 SET > Function > Transmit: touch the row so it reads OFF. Turning it off
-during a transmission ends the transmission. Step Max TX Power round to
-1 % again.
+during a transmission ends the transmission. For bench work, step Max
+TX Power round to 1 % again.
 
 If anything looks wrong (the power, spurs, a refusal you did not expect,
 a transmission that did not stop), turn Transmit OFF and report it with
@@ -672,7 +670,7 @@ The README has the full list:
 | `705E141.dat` 1.41 (export radios) | **Untested: checked on a computer, not yet installed on a radio with ShackBox.** Refused unless you add `--untested`. Known by SHA-256 (`707d4010...74c6`); its bootstrap is the stock one and its `FPGA.BIN`, aux, DSP and WLAN parts are byte-identical to 1.40's, only Icom's main program differs; its `705SDB40.dat` passes the hook package check, and the web installer's files are byte-identical to `shackbox-setup`'s. Other 1.41 files are refused. |
 | `705J140.dat` 1.40 (Japanese radios) | **Never tried on a radio.** Refused unless you add `--untested` (or its old name `--japanese-untested`). With it, `shackbox-setup` builds the card on a computer (known by SHA-256; its `705SDB40.dat` differs from `705J140.dat` only at the hook's places, checked; its `FPGA.BIN` is the same as from `705E140.dat`). Other Japanese versions are refused. |
 | EEPROM backup tool | Run on a real radio over USB (2026-12-16): both chips read, the same bytes as ShackBox's own backup on the card. |
-| Transmit on ShackBox builds | **Partly checked on the bench** (December 2026, into a dummy load at 1 %): the switch, the 1 % cap and the time-out timer held. Spectrum, deviation and spurs **not measured yet**. OFF by default, Max TX Power 1 %, held to 10 % by the build. |
+| Transmit on ShackBox builds | **Partly checked on the bench** (December 2026, into a dummy load at 1 %): the switch, the 1 % cap and the time-out timer held. The signal was measured on a tinySA ([Bench results](MANUAL.md#bench-results-for-this-release)). OFF at every start; Max TX Power 100 % (full power) on a new install; power by band not yet calibrated. |
 
 ## Release blockers
 
