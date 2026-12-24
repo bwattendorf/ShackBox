@@ -379,6 +379,7 @@ enum tx_guard_src {
     TXG_SRC_USBAUDIO,                   /* the PC's sound by USB (app/usb_tx.c, on gen_tx: one touch, one) */
     TXG_SRC_XARA,                       /* XARA's ARQ frames (XARA.BIN, apps/xara/xara_tx.c, on gen_tx) */
     TXG_SRC_HOTSPOT,                    /* the hotspot: a network call relayed on the air (HS_TX_LOCKED, app/hotspot_tx.h) */
+    TXG_SRC_JS8,                        /* JS8, a frame a slot of the operator's message (app/js8_tx.c, on gen_tx) */
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
