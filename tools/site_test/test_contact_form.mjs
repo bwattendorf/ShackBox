@@ -55,6 +55,8 @@ ok(!/<script\b(?![^>]*\bsrc=)/.test(html), 'no inline script');
 const placeholder = action && /PLACEHOLDER/.test(action[1]);
 ok(!placeholder || /\bhidden\b/.test(tag), 'a form with the placeholder ID is hidden');
 ok(!placeholder || /id="feedback-soon"/.test(html), 'and the page says where to write meanwhile');
+ok(placeholder || !/\bhidden\b/.test(tag), 'a form with its real ID is shown (not hidden)');
+ok(placeholder || !/id="feedback-soon"/.test(html), 'and the "opens soon" note is gone');
 
 // 4. no personal address
 const mails = html.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g) || [];
