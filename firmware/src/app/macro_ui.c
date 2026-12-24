@@ -69,11 +69,18 @@ static void copy(char *to, int size, const char *from, int n)
 
 void macro_ui_ctx(struct sbx_macro_ctx *c, const char *call, const char *rst, uint32_t serial)
 {
-    static struct settings s;           /* the gui task's: off its stack */
+    /* the three fields, not a whole struct settings kept for them; my_call
+     * zero-padded to ft8_call's size, as copy() reads that many at most */
+    char ft8_call[sizeof ((struct settings *)0)->ft8_call];
+    char my_call[sizeof ft8_call] = { 0 };
+    char ft8_grid[sizeof ((struct settings *)0)->ft8_grid];
 
-    settings_get(&s);
-    copy(mycall, sizeof mycall, s.ft8_call[0] ? s.ft8_call : s.my_call, sizeof s.ft8_call);
-    copy(grid, sizeof grid, s.ft8_grid, sizeof s.ft8_grid);
+    _Static_assert(sizeof ((struct settings *)0)->my_call <= sizeof my_call, "my_call fits");
+    SETTINGS_FIELD(ft8_call, &ft8_call);
+    settings_read(offsetof(struct settings, my_call), my_call, sizeof ((struct settings *)0)->my_call);
+    SETTINGS_FIELD(ft8_grid, &ft8_grid);
+    copy(mycall, sizeof mycall, ft8_call[0] ? ft8_call : my_call, sizeof ft8_call);
+    copy(grid, sizeof grid, ft8_grid, sizeof ft8_grid);
     macro_set_ctx(c, mycall, grid, call, rst, serial, utc_now());
 }
 

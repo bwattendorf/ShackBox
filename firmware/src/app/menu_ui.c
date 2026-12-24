@@ -2752,11 +2752,11 @@ static void open_asked(enum page p, int digi)
  * says once picked, FPGATEST.BIN as last looked for (fpga_look_for) */
 static void fpga_say(int item)
 {
-    static struct settings s;           /* the GUI task's: off its stack */
+    uint8_t choice;                     /* the one field, not a whole struct settings */
     int restart, chosen;
 
-    settings_get(&s);
-    chosen = fpga_choice_decode(s.fpga_choice);
+    SETTINGS_FIELD(fpga_choice, &choice);
+    chosen = fpga_choice_decode(choice);
     if (item == F_FPGA) {
         const char *say = fpga_choice_prompt(chosen, fpga_running(), dsp_files_ours_present(), &restart);
 

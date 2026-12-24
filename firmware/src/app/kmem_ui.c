@@ -72,9 +72,21 @@ static lv_obj_t *key(int top, int which, lv_event_cb_t cb, const char *name)
     return l;
 }
 
-static void ctx(struct sbx_kmem_ctx *c, struct settings *s)
+/* the station's call and grid from the settings, each field with a NUL
+ * after it, for a ctx's pointers: these three fields, not the whole struct
+ * settings kept for them */
+struct own {
+    char ft8_call[sizeof ((struct settings *)0)->ft8_call], end1;
+    char my_call[sizeof ((struct settings *)0)->my_call], end2;
+    char ft8_grid[sizeof ((struct settings *)0)->ft8_grid], end3;
+};
+
+static void ctx(struct sbx_kmem_ctx *c, struct own *s)
 {
-    settings_get(s);
+    memset(s, 0, sizeof *s);
+    SETTINGS_FIELD(ft8_call, &s->ft8_call);
+    SETTINGS_FIELD(my_call, &s->my_call);
+    SETTINGS_FIELD(ft8_grid, &s->ft8_grid);
     memset(c, 0, sizeof *c);
     c->mycall = s->ft8_call[0] ? s->ft8_call : s->my_call;
     c->call = call;
@@ -128,7 +140,7 @@ static void show_macros(void)
 
 static void show(void)
 {
-    static struct settings s;           /* the GUI task's: off its stack */
+    static struct own s;
     struct sbx_kmem_ctx c;
     char t[KMEM_LEN * 2], line[KMEM_LEN * 2 + 16];
     const char *cuts[] = { tr(STR_KMEM_CUT_NONE), "0=T 9=N", tr(STR_KMEM_CUT_ALL) };
@@ -263,7 +275,7 @@ static int macro_text(char *t, int cap)
 
 static void on_send(lv_event_t *e)
 {
-    static struct settings s;
+    static struct own s;
     static char t[SBX_MACRO_TEXT_MAX + 1];
     struct sbx_kmem_ctx c;
     char line[160];

@@ -1,4 +1,5 @@
 /* MENU > DIGITAL > FIELD DAY: see fd_ui.h. Receive only. */
+#include <stddef.h>
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -28,33 +29,45 @@ enum { K_NODE, K_CHECK, K_LOG, K_STRIKE, K_N };
 
 /* this node's last entry number, kept in the settings (bytes 400..407,
  * written to the card within SETTINGS_SAVE_DELAY_MS) */
+struct last { int node; uint32_t last; };
+
+/* settings_update's: the two fields set together, a change only if they differ */
+static int put_last(struct settings *s, void *arg)
+{
+    const struct last *l = arg;
+
+    if (s->fd_node == l->node && s->fd_last == l->last)
+        return 0;
+    s->fd_node = (uint8_t)l->node;
+    s->fd_last = l->last;
+    return 1;
+}
+
+/* the two fields read and written in place: no copy of the whole settings */
 static void save_last(int node, uint32_t last)
 {
-    static struct settings s;           /* the GUI task's: off its stack */
+    struct last l = { node, last };
 
-    settings_get(&s);
-    if (s.fd_node == node && s.fd_last == last)
-        return;
-    s.fd_node = (uint8_t)node;
-    s.fd_last = last;
-    settings_set(&s);
+    settings_update(put_last, &l);
 }
 
 static uint32_t load_last(int node)
 {
-    static struct settings s;
+    struct fd_saved { uint8_t node; uint8_t pad[3]; uint32_t last; } f;     /* bytes 400..407 */
 
-    settings_get(&s);
-    return s.fd_node == node ? s.fd_last : 0;
+    _Static_assert(offsetof(struct settings, fd_last) - offsetof(struct settings, fd_node) ==
+                   offsetof(struct fd_saved, last), "fd_node and fd_last read as one");
+    settings_read(offsetof(struct settings, fd_node), &f, sizeof f);
+    return f.node == node ? f.last : 0;
 }
 
 /* the node kept in the settings, 0 none */
 static int saved_node(void)
 {
-    static struct settings s;
+    uint8_t node;
 
-    settings_get(&s);
-    return s.fd_node;
+    SETTINGS_FIELD(fd_node, &node);
+    return node;
 }
 
 static const struct fd_net_io io = { udp_bcast_send, udp_bcast_recv, save_last, load_last };
