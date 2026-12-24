@@ -4,6 +4,10 @@
  * - the pitch codes: the chip's decoder plays b0 43 at 218.4 Hz, 48 at
  *   202.4 Hz and 85 at 116.2 Hz (its harmonics measured in its own output);
  * - L, the harmonics, follows from that pitch as AMBE+2's does;
+ * - the spectral amplitudes' prediction from the frame before: the chip's
+ *   decoder matched best with 0.79 times the previous frame (0.785-0.795),
+ *   where AMBE+2 has 0.65; tested as the steady state of one frame
+ *   repeated, whose shape is 1 / (1 - rho) times the frame's own residual;
  * - the encoder: a 200 Hz voice is sent as b0 48 or 49, the chip's codes
  *   nearest 200 Hz.
  * The frames here are made up (codes picked by hand, a synthetic voice). */
@@ -60,6 +64,39 @@ static void test_harmonics(void)
     }
 }
 
+/* spread of log2 Ml about its mean */
+static double spread(const ambe_parms *p)
+{
+    double m = 0, s = 0;
+
+    for (int l = 1; l <= p->L; l++)
+        m += p->log2Ml[l];
+    m /= p->L;
+    for (int l = 1; l <= p->L; l++)
+        s += (p->log2Ml[l] - m) * (p->log2Ml[l] - m);
+    return sqrt(s / p->L);
+}
+
+static void test_prediction(void)
+{
+    ambe_parms cur, prev;
+    uint8_t d49[49];
+    double first = 0;
+
+    ambe_parms_init(&cur);
+    ambe_parms_init(&prev);  /* log2 Ml all 0: the first frame's shape is its own residual */
+    frame_of(60, d49);
+    for (int k = 0; k < 60; k++) {
+        CHECK_EQ(ambe_dstar_decode_parms(d49, &cur, &prev), 0);
+        if (k == 0)
+            first = spread(&cur);
+        prev = cur;
+    }
+    CHECK(first > 0.1);
+    double ratio = spread(&cur) / first;    /* 1 / (1 - rho) */
+    CHECK(ratio > 4.6 && ratio < 4.95);
+}
+
 static void test_encoder_pitch(void)
 {
     static ambe_encoder e;
@@ -97,6 +134,7 @@ int main(void)
 {
     test_pitch_codes();
     test_harmonics();
+    test_prediction();
     test_encoder_pitch();
     return check_done("voc_dstar");
 }

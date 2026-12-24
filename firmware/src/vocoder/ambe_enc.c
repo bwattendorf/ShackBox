@@ -1087,7 +1087,7 @@ static void quantize_a(ambe_encoder *e, int b0, const int *vl, const float *log2
         float fl = ((float)prev->L / L) * l;
         int ki = (int)fl;
         float dd = fl - ki;
-        r[l] = log2ml[l] - 0.65 * ((1 - dd) * lm[ki] + dd * lm[ki + 1]);
+        r[l] = log2ml[l] - (dstar_rate ? AMBE_DSTAR_RHO : AMBE_RHO) * ((1 - dd) * lm[ki] + dd * lm[ki + 1]);
     }
     /* the HOC of each block's DCT as a start (the targets of weighted(), which picks b3, b4 and then the HOC) */
     float C[4][17], bv = 0;

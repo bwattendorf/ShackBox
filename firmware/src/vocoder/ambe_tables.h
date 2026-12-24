@@ -26,4 +26,12 @@ extern const short DstarHOCb8Q12[16][4];
 extern const unsigned char DstarLtable[126];
 extern const unsigned int DstarW0Q32[126]; /* w0 as a phase step, 2^32 = 2 pi */
 
+/* The spectral amplitudes' prediction from the frame before (the decoder's spectrum() and the encoder's
+   residual): log2 Ml = T + rho (pred - mean pred) + ...  AMBE+2: 0.65. D-STAR's AMBE: 0.79, measured against a
+   DVSI AMBE-3000F on 2026-12-23 (docs/PROVENANCE.md): decoding the chip's frames matched its sound best at
+   0.785-0.795; at 0.65 the voice came out 7-9 dB quiet and its highs 10-12 dB too strong. Plain literals, so
+   AMBE+2's expressions keep the type and value they had */
+#define AMBE_RHO 0.65
+#define AMBE_DSTAR_RHO 0.79
+
 #endif

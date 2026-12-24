@@ -37,9 +37,10 @@ static const float *hoc_row(int i, int b)
 }
 
 /* From the codebook rows (cur->L, cur->gamma set): the prediction residuals, then log2 Ml and Ml against the previous
-   frame. The same for AMBE+2 and D-STAR's AMBE; only the codebooks differ. hoc[i]: block i + 1's row (k = 3..6) */
+   frame. The same for AMBE+2 and D-STAR's AMBE but for the codebooks and the prediction (dstar: AMBE_DSTAR_RHO,
+   else AMBE_RHO). hoc[i]: block i + 1's row (k = 3..6) */
 static void spectrum(ambe_parms *cur, ambe_parms *prev, const float prba24[3], const float prba58[4],
-                     const float *const hoc[4])
+                     const float *const hoc[4], int dstar)
 {
     int L = cur->L;
     ambe_real Gm[9] = {0};
@@ -106,10 +107,10 @@ static void spectrum(ambe_parms *cur, ambe_parms *prev, const float prba24[3], c
         psum += pred[l];
         tsum += Tl[l];
     }
-    ambe_real sum43 = 0.65 / Lc * psum;
+    ambe_real sum43 = (dstar ? AMBE_DSTAR_RHO : AMBE_RHO) / Lc * psum;
     ambe_real big_gamma = cur->gamma - 0.5 * vm_log2((ambe_real)Lc) - tsum / Lc;
     for (int l = 1; l <= Lc; l++) {
-        cur->log2Ml[l] = Tl[l] + 0.65 * pred[l] - sum43 + big_gamma;
+        cur->log2Ml[l] = Tl[l] + (dstar ? AMBE_DSTAR_RHO : AMBE_RHO) * pred[l] - sum43 + big_gamma;
         cur->Ml[l] = vm_exp(0.693 * cur->log2Ml[l]);
     }
 }
@@ -150,7 +151,7 @@ int ambe_decode_parms(const uint8_t d49[49], ambe_parms *cur, ambe_parms *prev)
     cur->gamma = AmbeDg[b[2]] + 0.5 * prev->gamma;
 
     const float *hoc[4] = {hoc_row(1, b[5]), hoc_row(2, b[6]), hoc_row(3, b[7]), hoc_row(4, b[8])};
-    spectrum(cur, prev, AmbePRBA24[b[3]], AmbePRBA58[b[4]], hoc);
+    spectrum(cur, prev, AmbePRBA24[b[3]], AmbePRBA58[b[4]], hoc, 0);
     return 0;
 }
 
@@ -235,6 +236,6 @@ int ambe_dstar_decode_parms(const uint8_t d49[49], ambe_parms *cur, ambe_parms *
     q12(DstarHOCb7Q12[field(d49, DSTAR_B7, 4)], h[2], 4);
     q12(DstarHOCb8Q12[field(d49, DSTAR_B8, 3) << 1], h[3], 4);
     const float *hoc[4] = {h[0], h[1], h[2], h[3]};
-    spectrum(cur, prev, p24, p58, hoc);
+    spectrum(cur, prev, p24, p58, hoc, 1);
     return 0;
 }
