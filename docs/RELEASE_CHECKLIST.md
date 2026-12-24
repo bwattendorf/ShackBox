@@ -96,3 +96,29 @@ Pick the version before making anything: the release's tag is
 4. Commit `site/card/` and merge, so the site deploys with the release.
    Open https://shackbox.app/#get and check the version, the SHA-256 lines
    and the zip link.
+
+## Online update (with Bruce's OK; Bruce's key)
+
+The radio's SET > Online Update fetches `https://shackbox.app/update/<channel>/`
+(docs/UPDATE_MANIFEST.md). Nothing there is accepted unless the manifest is
+signed with the release key, whose secret half is on Bruce's own PC only:
+never in the repository, the site, a cloud machine or a chat.
+
+1. Build the release with its number and channel:
+   in `firmware/`: `make -C src clean`, then `UPD_SEQ=N UPD_CHANNEL=1 python3 build.py`
+   (beta; `UPD_CHANNEL=0` for a release; N one more than the last
+   published), then `make_release.py` as above.
+2. Lay it out, unsigned, from the repository's top level:
+   `cargo build --release -p shackbox-sign`, then
+   `python3 tools/site_update.py --seq N --min-seq M --channel beta --notes "one line" firmware/dist/ShackBox-X.Y.Z.zip`
+   (M: the oldest release that may update straight to this one). It
+   writes `site/update/beta/` with the card files and `MANIFEST.TXT`, and
+   refuses a folder already in use: move the old one out first.
+3. Sign, on Bruce's PC, with his secret key file:
+   `target/release/shackbox-sign sign --key <his secret key file> site/update/beta/MANIFEST.TXT`
+4. Check it as the radio will:
+   `target/release/shackbox-sign verify --pub <the public key file> --dir site/update/beta site/update/beta/MANIFEST.TXT`
+   (exit 0 only if the signature and every file's size and SHA-256 pass).
+5. Commit `site/update/beta/` and merge so the site deploys; then on a
+   radio on Wi-Fi: SET > Online Update > CHECK shows the new version and
+   its notes.
