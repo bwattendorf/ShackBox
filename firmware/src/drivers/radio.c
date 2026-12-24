@@ -1246,6 +1246,8 @@ uint32_t radio_rx_hz(uint32_t hz)
  * receiver is (radio_set: radio_rx_hz), or, with XFC held, where the
  * transmitter would go (xfc_poll). A key-up's retune is tx_retune's (the
  * DSP's word and the LO only) */
+static uint32_t hw_hz;                  /* where set_at, tx_retune or rx_retune last put the radio (XFC's) */
+
 static int set_at(uint32_t shown, uint32_t hz, int mode)
 {
     struct radio_route route;
@@ -1280,6 +1282,7 @@ static int set_at(uint32_t shown, uint32_t hz, int mode)
     radio.rx = 1;
     radio.hz = shown;
     sub_hz = route.sub_hz;
+    hw_hz = hz;
     radio_band_tuned(shown, hz);
     if (radio.scope_khz > radio_scope_max_khz())     /* stock's FPGA: the scope */
         radio_scope_span(radio_scope_max_khz());     /* to what it has */
@@ -1967,6 +1970,7 @@ static int tx_retune(uint32_t hz)
         return 0;
     cmd(0x13000000 | (hz / 100 & 0xFFFFFF));    /* in 100 Hz, as radio_set */
     sub_hz = route.sub_hz;
+    hw_hz = hz;                         /* XFC held: tuned back to its frequency after the key-up */
     for (t0 = ticks(); sub_sent != route.sub_hz && ticks() - t0 < DUP_SEND_MS * TICKS_PER_MS;)
         ;                               /* the gui task's turn (it runs above us), as tx_on's wait */
     tx_guard_beat();
@@ -1995,6 +1999,7 @@ static void rx_retune(uint32_t rx_hz)
     }
     cmd(0x13000000 | (rx_hz / 100 & 0xFFFFFF));
     sub_hz = route.sub_hz;
+    hw_hz = rx_hz;
 }
 
 /* Requests from other tasks (console, dials); the task that owns RSPI3
@@ -2009,6 +2014,7 @@ volatile int radio_want_scope_khz = -1;
 volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;
 volatile int radio_want_scope_fix = -1;
 volatile int radio_want_rit_on = -1;
+volatile int radio_want_xfc;
 volatile int radio_want_rit = RADIO_RIT_NONE;
 volatile int radio_want_filter = -1;
 volatile int radio_want_agc = -1;
@@ -3389,6 +3395,29 @@ static void rx800_watch(void)
 }
 #endif
 
+/* XFC (radio_want_xfc), every poll while receiving: held, the receiver
+ * where a key-up would transmit (radio_tx_freq for the operator's PTT:
+ * dTX, SPLIT; followed as SPLIT's frequency or the offset moves, and put
+ * back after a key-up or a retune); let go, back to the receive
+ * frequency (RIT included). The display keeps the station shown.
+ * Receive only: it keys nothing. */
+static void xfc_poll(void)
+{
+    static int on;
+    uint32_t t;
+
+    if (!radio.rx || radio_tx.on)       /* keyed: set_at would move the transmitter */
+        return;
+    if (radio_want_xfc) {
+        if (radio_tx_freq(TXG_SRC_MIC, &t, 0) == TXF_OK && t != hw_hz && set_at(radio.hz, t, radio.mode) == 0)
+            on = 1;
+    } else if (on) {
+        on = 0;
+        if (hw_hz != radio_rx_hz(radio.hz))
+            radio_set(radio.hz, radio.mode);
+    }
+}
+
 void radio_poll(void)
 {
     static unsigned done;
@@ -3456,6 +3485,7 @@ void radio_poll(void)
         radio_want_rit = RADIO_RIT_NONE;
         radio_rit(on, hz != RADIO_RIT_NONE ? hz : radio.rit);
     }
+    xfc_poll();
     /* SSB RX HPF / LPF, PBT or the shape changed: the passband again */
     if (radio_want_passband) {
         int mode = radio.mode, f = filter_of(mode);

@@ -2342,7 +2342,34 @@ static int key_exit(void)               /* a popup closed; none open: the scope 
 
 /* -- the keys beside the screen and on top */
 static int key_auto_tune(void) { return no_transmit(tr(STR_RADIO_AUTO_TUNE)); }        /* an external tuner's tuning */
-static int key_xfc(void) { return no_transmit(tr(STR_RADIO_XFC)); }              /* listening on the TX frequency */
+/* XFC, as stock: while held, the receiver on the transmit frequency
+ * (dTX, SPLIT; radio.c xfc_poll) and, with SPLIT on, the MAIN dial moves
+ * SPLIT's frequency; let go, back. Receive only. */
+static int xfc_held;
+
+static void key_xfc(int down)
+{
+    xfc_held = down != 0;
+    radio_want_xfc = xfc_held;
+    if (!down)
+        txfreq_keep();                  /* SPLIT's frequency as the dial left it */
+}
+
+/* XFC held with SPLIT on: SPLIT's frequency @cycles steps on, in this band
+ * (txfreq_plan refuses another band at the key-up; here it just stops) */
+static void split_by(int cycles)
+{
+    int mode = tuned_mode();
+    uint32_t hz = txfreq_split_hz();
+    int64_t to;
+
+    if (!cycles || !hz)
+        return;
+    to = step_from(hz, cycles, mode, 0);
+    if (to <= 0 || to > TXF_SPLIT_HZ_MAX)
+        return;
+    txfreq_set_split_hz((uint32_t)to);
+}
 static int key_vox(void) { return no_transmit(tr(STR_RADIO_VOX)); }              /* VOX on / off */
 /* SPEECH: stock's speaks the frequency and mode; ours is instant replay
  * (replay.h): let go within 1 s it plays the last seconds heard, or stops
@@ -2471,7 +2498,7 @@ static int key_mic_4(void) { return not_yet(KEY_MIC_4); }       /* the fourth le
 static int (*const key_fn[KEY_COUNT])(void) = {
     [KEY_MENU] = key_menu,         [KEY_FUNCTION] = key_function, [KEY_MSCOPE] = key_mscope,
     [KEY_QUICK] = key_quick,       [KEY_EXIT] = key_exit,         [KEY_AUTO_TUNE] = key_auto_tune,
-    [KEY_XFC] = key_xfc,           [KEY_VOX] = key_vox,
+    [KEY_VOX] = key_vox,
     [KEY_CALL] = key_call,         [KEY_MPAD] = key_mpad,
     [KEY_SCAN] = key_scan,         [KEY_PBT_PUSH] = key_pbt_push, [KEY_MULTI_PUSH] = key_multi_push,
     [KEY_AF_PUSH] = key_af_push,   [KEY_MIC_UP] = key_mic_up,     [KEY_MIC_DN] = key_mic_dn,
@@ -2512,7 +2539,10 @@ int radio_ui_input(const struct input_event *e)
     case INPUT_DIAL:
         if (e->id == DIAL_MAIN) {
             counts += e->value;
-            tune_by(counts / 4);
+            if (xfc_held && txfreq_split())
+                split_by(counts / 4);   /* XFC held in SPLIT: the TX frequency, as stock */
+            else
+                tune_by(counts / 4);
             counts %= 4;
         } else if (e->id == DIAL_AF) {
             knob_turn(e->value);
@@ -2537,6 +2567,10 @@ int radio_ui_input(const struct input_event *e)
         }
         if (e->id == KEY_RIT) {         /* down and up both: held, dTX */
             key_rit(e->value);
+            return 1;
+        }
+        if (e->id == KEY_XFC) {         /* down and up both: listening while held */
+            key_xfc(e->value);
             return 1;
         }
         if (e->id == KEY_MULTI_PUSH && ui_span_popup_is_open()) {

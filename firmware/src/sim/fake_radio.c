@@ -37,6 +37,7 @@ volatile int radio_want_scope_khz = -1;
 volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;
 volatile int radio_want_scope_fix = -1;
 volatile int radio_want_rit_on = -1;
+volatile int radio_want_xfc;
 volatile int radio_want_rit = RADIO_RIT_NONE;
 volatile int radio_want_filter = -1;
 volatile int radio_want_agc = -1;

@@ -327,11 +327,13 @@ page, except CLOCK (the radio's screen).
 |---|---|
 | MENU / QUICK / FUNCTION / M.SCOPE / EXIT | MENU, QUICK MENU, the FUNCTION popup, the scope on or off; EXIT closes a popup, otherwise hides the scope. While an instant replay plays, EXIT stops it first, on any page, and does nothing else |
 | SCAN, MPAD | open the SCAN and MPAD pages |
-| RIT, MULTI push, AF push, MIC UP/DN | RIT, the MULTI popup, RF/SQL, a tuning step |
+| RIT/dTX | let go within 1 s: RIT on/off; held 1 s: dTX (XIT) on/off, saved. While either is on, MULTI moves their shared offset (+-9.99 kHz) and MULTI held 1 s clears it; the label says RIT, dTX or R+dTX |
+| MULTI push, AF push, MIC UP/DN | the MULTI popup, RF/SQL, a tuning step |
+| XFC | held: the receiver on the transmit frequency (dTX, SPLIT), back when let go; with SPLIT on the MAIN dial moves SPLIT's TX frequency meanwhile. Receive only |
 | SPEECH | instant replay (docs/REPLAY.md): let go within 1 s, plays the last seconds heard, or stops them; held 1 s, saves them to the card as a RECORD recording. A note says what came of it (OFF, nothing heard, transmitting, a digital voice mode) |
 | CALL | "not yet" note; with SET > Function > Emergency Key set, its quick presses open EMERGENCY's confirm screen (docs/EMERGENCY_MODE.md) |
 | TWIN PBT push, MIC V/M, MIC 4th key | "not yet" note |
-| AUTO TUNE, XFC, VOX | transmit features: refused, locked |
+| AUTO TUNE, VOX | transmit features: refused, locked |
 
 ## Bluetooth Set's loose ends (2026-12-16)
 

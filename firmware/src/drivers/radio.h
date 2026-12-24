@@ -152,6 +152,10 @@ extern volatile int radio_want_scope_khz;   /* the band scope's span, kHz across
 extern volatile uint32_t radio_want_scope_lo, radio_want_scope_hi;  /* FIX edges by hand */
 extern volatile int radio_want_scope_fix;   /* 0 CENTER, 1 FIX; -1 nothing asked */
 extern volatile int radio_want_rit_on;      /* 0/1; -1 nothing asked */
+/* XFC held (radio_ui.c): 1, the receiver on the transmit frequency
+ * (radio_tx_freq: duplex, dTX, SPLIT) while it is held, as stock; 0 back to the
+ * receive frequency. Receive only: nothing keys. */
+extern volatile int radio_want_xfc;
 extern volatile int radio_want_rit;         /* the offset, Hz; RADIO_RIT_NONE nothing asked */
 /* taken by radio_poll() once, then -1 again */
 extern volatile int radio_want_filter, radio_want_agc, radio_want_preamp;

@@ -359,6 +359,25 @@ def main():
     for fn in ("txfreq_keep", "key_rit", "func_tapped"):
         ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_set_enabled|tx_on\(",
                          body(rui2, fn)), "radio_ui.c %s(): sets dTX/SPLIT only, keys nothing" % fn)
+    # -- XFC (#119): held, the receiver on the transmit frequency the
+    # operator's PTT would use (radio_tx_freq), back once let go; receive
+    # only, from the screen's key alone
+    xp = body(radio, "xfc_poll")
+    ok(re.search(r"radio_tx_freq\(TXG_SRC_MIC,\s*&t,\s*0\)\s*==\s*TXF_OK", xp) is not None and
+       "set_at(radio.hz, t, radio.mode)" in xp and "radio_set(radio.hz, radio.mode)" in xp,
+       "radio.c xfc_poll(): held, the receiver at radio_tx_freq's; let go, back to the receive frequency")
+    ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_on\(|tx_retune\(", xp),
+       "radio.c xfc_poll(): receive only, keys nothing")
+    ok(re.search(r"if \(!radio\.rx \|\| radio_tx\.on\)\s*return;", xp) is not None,
+       "radio.c xfc_poll(): never retunes while keyed (set_at would move the transmitter)")
+    ok("xfc_poll();" in body(radio, "radio_poll"), "radio_poll(): XFC followed while receiving")
+    kx = body(rui2, "key_xfc")
+    ok("radio_want_xfc = xfc_held" in kx and not re.search(r"radio_tx_ask|radio_want_tx|no_transmit|tx_guard", kx),
+       "radio_ui.c key_xfc(): only the XFC request (receive only), no longer refused as a transmit key")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("drivers/radio.c", "app/radio_ui.c") and "sim" not in p.parts:
+            ok(not re.search(r"\bradio_want_xfc\b", s), "%s sets XFC (the screen's key only)" % rel)
 
     # -- Transmit OFF in the transmit code itself
     chain = tx_poll[tx_poll.find("if (want >= 0)"):]
