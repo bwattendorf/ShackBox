@@ -1,8 +1,9 @@
 //! The data side of ShackBox's WEATHER page (and the CLOCK page's solar
-//! panel): readers for the US National Weather Service API's answers and
-//! NOAA SWPC's space-weather files, display units, a fixed-layout cache
-//! record for the SD card, the "why is there no data" reason, and a fetch
-//! planner that says what to ask for next and when.
+//! panel): readers for the US National Weather Service API's answers,
+//! MET Norway's Locationforecast answers (global, for outside the US; see
+//! [`metno`]) and NOAA SWPC's space-weather files, display units, a
+//! fixed-layout cache record for the SD card, the "why is there no data"
+//! reason, and a fetch planner that says what to ask for next and when.
 //!
 //! This crate has no network code. The firmware does the HTTPS request
 //! (with [`request::USER_AGENT`] and nothing that names the operator),
@@ -20,6 +21,7 @@ pub mod cache;
 pub mod fetch;
 pub mod http;
 pub mod jsonr;
+pub mod metno;
 pub mod nws;
 pub mod plan;
 pub mod request;
