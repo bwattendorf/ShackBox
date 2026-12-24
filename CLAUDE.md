@@ -74,6 +74,14 @@ moves to tomorrow morning, before the 10:00 merge. Splash (Bruce, same
 time): "the splash screen is not showing up on startup ... fix this for
 the AM build": #110, site cards had no SPLASH.BMP since 12-19.
 
+**RELEASE WAITS (Bruce, 2026-12-24 ~07:50):** "can we also update the web
+site and wait for js8call and the quick setup before we build so we can test
+and the. Release". No 10:00 merge: the site is updated; JS8Call (#125,
+research first: GPL, a clean published description or stop and report) and
+the setup wizard (branch setup-wizard) are finished first; then ONE build
+from bench-1223 with everything (full power included), Bruce tests it on the
+radio later today, then the merge and the release with his OK.
+
 **RELEASE 2026-12-24 DECISIONS (Bruce, ~07:05-07:15, replacing "anything
 that misses its bench check ships OFF" and "full-power cards are never in a
 release" for THIS release):** "Sorry no turn them on for release we will
