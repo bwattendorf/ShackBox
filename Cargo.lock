@@ -306,6 +306,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "gsm610"
+version = "0.1.0"
+
+[[package]]
 name = "hamclock"
 version = "0.1.0"
 
