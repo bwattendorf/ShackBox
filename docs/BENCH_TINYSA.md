@@ -1556,6 +1556,137 @@ Not in v0.6.0 (reasons in docs/IDEAS.md): CW full break-in (#122: the
 HF T/R relays latch, no QSK), the AH-705 tuner start (#124: needs 5-10 W
 and the [TUNER] jack traced first).
 
+## Step 11: power calibration session (branch power-cal)
+
+Bruce asked for it (2026-12-24, after step 9's findings). Not in
+v0.6.0; nothing here goes on the air. Bruce at the bench for every
+key-up; the 50 dB attenuator as the load; nothing on an antenna. Read
+the RF safety reminders at the top again, in full, before the first
+key-up.
+
+**What power-cal changes** (firmware/src/drivers/tx_cal.c):
+
+- The Po meter. The radio's Po table has no 0.1 W point on HF and 6 m
+  (FORL 0) or on 2 m and 70 cm (FORL 1), and the old meter drew its line
+  to 0.5 W from 0.1 W at FORL 0: at 1 % it read about twice the power
+  (0.30 W on 10 m for 0.15 W). Below the table's first real point it now
+  follows FORL^1.5 from 0; from 0.5 W up it is the table as before.
+- One drive cut: 160 m's 100 % point, 14 steps lower (cc -> be on this
+  radio), because step 9 measured 11.1 W there. No other band and no
+  other point is changed, and nothing at or under the 10 % build cap.
+  The build cap, Max TX Power (1 % at start), the SWR fold-back and trip
+  and every tx_guard refusal are as on bench-1223.
+
+**Step 9's figures** (fixed2, FM carrier, tinySA plus 49.7 dB, 12 V
+supply, W; the meter's reading worked out from FORL with the radio's
+table, as the log has FORL only):
+
+| Band | 1 % (target 0.1) | 25 % (2.5) | 50 % (5) | 100 % (10) | FORL at 100 % | Po meter at 100 % |
+|---|---|---|---|---|---|---|
+| 160 m | 0.248 | not run | not run | **11.09** | 842 | 9.1 |
+| 80 m | 0.154 | not run | not run | **5.48** | 754 | 7.6 |
+| 40 m | 0.151 | not run | not run | 7.58 | 889 | 9.9 |
+| 30 m | 0.151 | 2.12 | 3.80 | 7.58 | 886 | 9.8 |
+| 20 m | 0.150 | 2.10 | 4.23 | 6.70 | 849 | 9.2 |
+| 17 m | 0.150 | not run | not run | 6.70 | 841 | 9.1 |
+| 15 m | 0.149 | not run | not run | 7.47 | 874 | 9.6 |
+| 12 m | 0.118 | not run | not run | **4.20** | 646 | 5.8 |
+| 10 m | 0.149 | 2.09 | 4.20 | 7.47 | 889 | 9.9 |
+| 6 m | 0.132 | not run | not run | 7.41 | 891 | 9.9 |
+| 2 m | 0.144 | 2.02 | 4.05 | 6.42 | 657 | 8.5 |
+
+Not measured at all: the 5 % and 10 % points (10 % is the release's
+cap), Stock's FPGA above 1 %, the attenuator's loss under 10 MHz, the
+supply voltage at each key-up, the radio's own Po and SWR lines at
+25-100 % (`tx st` was logged, not `tx`).
+
+**Two open questions the session settles first:**
+
+1. *Is the tinySA right at high level?* From 2.5 W up every band but
+   160 m reads 0.8..1.4 dB under its point, while the radio's FORL sits
+   near the factory's figure for that power (889 on 10 m against 895 at
+   10 W). The tinySA's own figures: +/-2 dB level accuracy, best below
+   -25 dBm; at 10 W it saw -10 dBm. The 1 % readings, at -28 dBm, agree
+   with the meter. Until a padded reading says otherwise, no drive is
+   raised on the tinySA's figure alone: if the radio is right, raising
+   would put it over 10 W.
+2. *Is 160 m really over?* The loss was measured from 10 MHz up; 160 m
+   is the only band under that, and its FORL (842) is like the other
+   bands'. The 160 m cut lowers power either way; it is checked here.
+
+**Gear:** 13.8 V supply (step 9 ran on 12 V; Icom's 10 W is at 13.8 V).
+A 20 dB low-power SMA/BNC pad for the tinySA side (it sees at most
+-10 dBm, so any 1 W pad will do). A UHF-rated 50-ohm load (10 W or more,
+specified to 450 MHz or above) for C7. Useful, not needed: a NanoVNA or
+analyser covering 450 MHz (load and cable match, radio disconnected), a
+wattmeter known to be accurate.
+
+**Cards:** the normal card and the TXCAP=25/50/100 bench cards, built
+from power-cal (`tx guard` names the cap). Max TX Power back to 1 %
+between cards.
+
+**Order, one band and one table point at a time:**
+
+- **C0. Loss, no radio** (1a's method). CAL at 2 MHz and 4 MHz, L0 - L1
+  through the attenuator. Then the 20 dB pad alone at 2, 10 and 30 MHz.
+  Pass: within 0.5 dB of the 10 MHz figure (50.4 dB). If 2 MHz differs,
+  correct step 9's 160 m figures by the difference before C4.
+- **C1. The Po meter at 1 %** (normal card): 10 m 29.600, 20 m 14.250,
+  2 m 146.520, 70 cm 441.000, 160 m 1.910, FM, 5 s each. `tx` after each
+  key-up: "highest: Po" within 1 dB of the tinySA (10 m about 0.17 W for
+  0.15 W; it read 0.30 W before).
+- **C2. The tinySA at high level** (normal card, Max TX Power 10 %):
+  20 m 14.250 FM, 5 s, twice: through the 50 dB alone, then with the
+  20 dB pad after it. Both, with their losses, within 0.5 dB of each
+  other: the tinySA is right. If not, the padded one is right: use the
+  pad for every reading above 10 % from here on, and Bruce decides
+  whether any 25-100 % drive changes follow.
+- **C3. The 10 % point, every band** (normal card, Max TX Power 10 %):
+  160 .. 10 m, 6 m, 2 m. Target 1 W. Record the tinySA, FORL, Po, SWR,
+  supply volts, h2 and h3. This is the release's cap; it has never been
+  read through the attenuator.
+- **C4. 160 m.** At 1 %: `tx expert on`, then `tx drive 28`, `24`, `20`,
+  `1c` (hex; held under the ceiling anyway), 5 s each: the drive that
+  gives 0.1 W comes from these, a cut for the MIN and 1 % points if one
+  is needed. `tx expert off`. Then 25 % (txcap25 card), 50 %, 100 %
+  (txcap100: expect 9.5-10 W with the cut).
+- **C5. 80 m and 12 m at 100 %** (txcap100, 13.8 V): fixed2, then Stock's
+  FPGA. Stock reaches 10 W where fixed2 does not: the FPGA's transmit
+  level (its IF is 0.742 of full scale, about 2.6 dB under Stock's), a
+  finding for the FPGA, not the drive table. Neither reaches it: the
+  radio on those bands; no drive above the factory's 100 % point.
+- **C6. 25 % and 50 % on the bands step 9 skipped** (160, 80, 40, 17, 15,
+  12, 6 m), txcap25 then txcap50.
+- **C7. 70 cm again, on the UHF-rated load.** The log says V/UHF went
+  through the attenuator only (19:20), so check the cabling first: which
+  load, which adapters. Stock's FPGA first, then fixed2; 1 %, 10 %, then
+  25 % (txcap25); 446.000 FM, 5 s. Record FORL, REFL and the `tx` SWR
+  line: the radio's own |G|, which takes the UHF bridge's 50-ohm REFL off
+  (REFL 126 at FORL 353 is under that line: |G| 0 by the radio's
+  calibration; "SWR about 2" came from REFL / FORL). Read h2 near
+  892 MHz with both FPGAs on the same set-up: above 800 MHz the Ultra
+  is past its normal range and the loss there is unmeasured, so judge
+  fixed2 against Stock's figure, not against an absolute. With a NanoVNA,
+  the load, cable and adapters at 446 MHz, radio disconnected: return
+  loss better than 20 dB (SWR 1.2).
+
+**Stop at once on** any of: a fold-back ("TX: folding back" in `log`),
+SWR over 1.5 on the `tx` line, a harmonic over its limit (-43 dBc on
+160-10 m, -56 dBc on 6 m and 2 m, on 70 cm more than 3 dB worse than
+Stock's on the same set-up), a level more than 0.5 dB above the point
+(after C2's check), a hot load or attenuator, the supply's alarm or the
+PA current over 2.6 A. Transmit OFF, note it, Max TX Power 1 %, back to
+the normal card.
+
+**Record** each key-up: band, frequency, card and FPGA, Max TX Power,
+drive (`tx st`), FORL, REFL, Po and SWR (`tx`), supply volts, tinySA
+dBm, the losses used, watts, h2 and h3 dBc.
+
+**After:** the figures go into tx_cal.c's table only as cuts measured on
+a band, each with a failing-first test (test_tx_cal.c). A raise, on any
+band and any point, waits for C2 and Bruce's OK; at the 10 % point
+(the release cap) it is Bruce's call alone.
+
 ## Not in this plan
 
 From docs/RELEASE_CHECKLIST.md and the TX docs, still open after
