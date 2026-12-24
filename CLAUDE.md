@@ -1074,6 +1074,23 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   MEMORY.OLD and wrote them. Still not on a radio: POTA SPOT, scanner AUTO,
   hotspot linking (needs WIFI.TXT, which Bruce writes).
 
+- Missing transmit features (Bruce asked 2026-12-23: "add to the fixes
+  list ... all the transmitting features we are missing like repeater
+  offset CTSS, tone squelch dual sideband and any others you find";
+  2 m FM receive and transmit poor in general; [details](docs/IDEAS.md#missing-transmit-features-bruce-2026-12-23)):
+  a table of 14 against a stock IC-705, issues #111-#124. Being built for
+  v0.6.0 (Bruce, 2026-12-23), In progress: repeater offset/duplex with
+  auto repeater (#111, branch duplex), CTCSS/DCS encode (#112), tone
+  squelch decode (#113), 1750 Hz burst (#114, all three branch ctcss);
+  DSB-SC transmit (#115) and FM noise squelch (#116) after the FM fixes.
+  Planned: FM pre-emphasis 750 us and TX deviation (#117), VOX (#118),
+  split/XFC/XIT (#119), tone scan (#120), busy channel lockout (#121),
+  CW full break-in (#122), D-STAR TX message and D-PRS position (#123),
+  AH-705 tuner start (#124). Every one goes through tx_guard (Transmit ON,
+  Max TX Power cap, SWR trip, watchdog) and a bench check at 1 % into the
+  dummy load before any on-air use; duplex and split retune at PTT, so
+  tx_guard checks the TRANSMIT frequency.
+
 - Where my signal went (Bruce, 2026-12-22): after sending WSPR (and FT8),
   fetch the spots of OUR call ("who heard me") from the public spot sites
   over Wi-Fi and plot them on the CLOCK/HamClock world map: a marker per
@@ -2714,6 +2731,11 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
 
 #### Radio basics
 
+- In progress: [Missing transmit features (Bruce, 2026-12-23)](docs/IDEAS.md#missing-transmit-features-bruce-2026-12-23)
+  - Every one goes through tx_guard (Transmit ON, Max TX Power cap, SWR
+    trip, watchdog); bench check at 1 % into the dummy load before any
+    on-air use; duplex and split retune at PTT, so tx_guard checks the
+    TRANSMIT frequency.
 - In progress: [Transmit audio EQ presets (K9EID)](docs/IDEAS.md#transmit-audio-eq-presets-k9eid)
   - Bruce (2026-12-18): the punchy preset is named "K9EID" after Bob Heil's
     call sign (not "Heil", the company trademark). Bob Heil became a Silent

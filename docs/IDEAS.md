@@ -201,6 +201,60 @@ Status: Planned.
 
 ## Radio basics
 
+### Missing transmit features (Bruce, 2026-12-23)
+
+Bruce, 2026-12-23: "add to the fixes list ... all the transmitting
+features we are missing like repeater offset CTSS, tone squelch dual
+sideband and any others you find and can think of". Prompted by 2 m FM
+working poorly in general (receive and transmit). A survey of the
+firmware (bench-1223, c8ca4d76) against a stock IC-705's transmit
+features. Bruce wants the first six for the release: being built for
+v0.6.0 (Bruce, 2026-12-23) on branches duplex (offset/duplex, auto
+repeater) and ctcss (CTCSS/DCS encode, tone squelch, 1750 Hz burst);
+DSB-SC transmit and the FM noise squelch after the FM fixes land. The
+rest are Planned.
+
+Safety, for every row: each one goes through tx_guard like every
+transmission (Transmit ON, the Max TX Power cap, the SWR trip, the
+watchdog, the time-out timer); a bench check at 1 % into the dummy load
+comes before any use on the air. Duplex and split retune at PTT, so
+tx_guard checks the TRANSMIT frequency (the repeater's input) against the
+band plan and the region's plan, not the receive one; a repeater offset
+that would land outside the band is refused, never clamped. Receive-only
+rows (tone squelch, noise squelch, tone scan) never key.
+
+New items (site status, issue):
+
+| Feature | Stock IC-705 | ShackBox today | Notes | Status, issue |
+|---|---|---|---|---|
+| Repeater offset and duplex (DUP-/DUP+, 600 kHz on 2 m, 5 MHz on 70 cm, auto repeater by band plan, reverse) | yes | missing: DR refuses a repeater with an input offset (firmware/src/app/dr.h:57); memories keep no offset or tone (firmware/src/app/memory.h:18), CHIRP import drops them; crates/repeaters reads the offset | memories, CHIRP and the repeater directory should keep and use offset and tone | being built for v0.6.0, In progress, #111 |
+| CTCSS and DCS encode | yes | missing for voice: only DTMF adds its own CTCSS (firmware/src/app/dtmf_tx.h:52); FM modulator has no tone path (firmware/src/dsp/tx.c:349); library encoders in crates/tonesq/src/encode.rs, no caller | tone deviation about 500-700 Hz, checked on the bench; tone after the pre-emphasis | being built for v0.6.0, In progress, #112 |
+| Tone squelch (CTCSS/DCS decode, TSQL/DTCS) | yes | missing in the firmware; decoders in crates/tonesq (ctcss.rs, dcs.rs); squelch is S-meter only (firmware/src/drivers/radio.c:1597) | receive only | being built for v0.6.0, In progress, #113 |
+| 1750 Hz tone burst | yes (EU) | missing (DTMF only, firmware/src/app/dtmf_tx.c) | about 0.5 s at the start of an over | being built for v0.6.0, In progress, #114 |
+| DSB-SC transmit | no (stock has none) | missing: DSB/ISB receive only, tx_guard TXG_RX_ONLY (firmware/src/drivers/radio.c:3034); library sideband::Tx, sbx_dsb_tx_init, no hook (docs/SETTINGS_TX_MATRIX.md:93) | twice SSB's bandwidth; carrier suppression checked on the SDR; see [DSB and ISB](#dsb-and-isb) (#65) | being built for v0.6.0 after the FM fixes, In progress, #115 |
+| FM noise squelch | yes | missing: SQL is an S-meter squelch as stock does in WFM (firmware/src/drivers/radio.c:1590-1611); the DSP gets no squelch word (firmware/src/dsp/nfm.c:52) | listed with the FM work; receive only | being built for v0.6.0 after the FM fixes, In progress, #116 |
+| FM pre-emphasis (750 us) and TX deviation setting | fixed / no | partly: a fixed first-order lift (a - 0.9 a[n-1], firmware/src/dsp/tx.c:349), not the 750 us curve; deviation fixed 5 kHz, FM-N 2.5 kHz (firmware/src/dsp/tx.c:274) | measure deviation on the tinySA/SDR first | Planned, #117 |
+| VOX (gain, anti-VOX, delay) | yes | missing: VOX key refused (firmware/src/app/radio_ui.c:2249, tx_guard_feature, firmware/src/drivers/tx_guard.h:627) | a VOX key-up is the operator's (TXG source of its own) | Planned, #118 |
+| Split, XFC and XIT (delta TX) | yes | missing: SPLIT tag empty (firmware/src/app/radio_ui.c:1844), XFC refused (:2248); RIT exists (firmware/src/drivers/radio.c:1286), no XIT | satellite split is #27 | Planned, #119 |
+| Tone scan | yes | missing | needs tone squelch decode; receive only | Planned, #120 |
+| Busy channel lockout | not sure (not checked in the manual) | missing | stricter only: refuses, never keys | Planned, #121 |
+| CW full break-in (QSK) | yes | partly: semi break-in and delay exist (firmware/src/rtos/settings.h:326) | T/R relay speed on the bench | Planned, #122 |
+| D-STAR TX message and GPS position (D-PRS) | yes | partly: the slow-data encoder takes a message (firmware/src/modes/dstar_core.h:113) but the voice path sends none (firmware/src/modes/dstar.c:394); D-PRS decoded only (firmware/src/modes/dprs.h) | position OFF by default; never a stored position in the repo | Planned, #123 |
+| AH-705 tuner start (TUNE) | yes | missing: AUTO TUNE refused (firmware/src/app/radio_ui.c:2247) | a short low-power carrier, its own tx_guard limit | Planned, #124 |
+
+Already on the list (not added again): TX EQ, bass/treble (Mic EQ
+presets, #78; crates/eq, no hook); speech compressor (#67, built:
+firmware/src/drivers/radio.c:1954); RF power control and ALC (#69);
+transmit monitor (#9, MONITOR level saved, used only while
+transmitting); voice memory TX, the voice keyer (#61, built and
+bench-locked: firmware/src/app/vmem_send.h:11); CW keyer memories (#32);
+HF CW keying (#66); satellite split uplink (#27); web PTT (#72); every
+mode's transmit hook (#41). There already: SSB TX bandwidth (TBW,
+firmware/src/drivers/radio.c:980), mic gain (:1953), RF POWER, time-out
+timer (firmware/src/drivers/tx_guard.h:612, SET > Function), PTT Lock
+(tx_guard.h:38), DV automatic reply (built, bench-locked,
+firmware/src/app/dv_send.h), DTMF send (firmware/src/app/dtmf_tx.c).
+
 ### Transmit audio EQ presets (K9EID)
 
 Status: In progress.
