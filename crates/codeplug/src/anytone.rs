@@ -185,3 +185,230 @@ pub fn import(files: &Files, book: &mut Book, opts: &Options, rec: &mut Record, 
     );
     import_people(files.digital_contacts, IdIs::Dmr, book, rec, sink);
 }
+
+// ---------------------------------------------------------------- export
+
+use crate::{Channel, Code, Kind, Mode, Out, Target};
+
+/// AnyTone CPS column headers for the three files this module writes. Only
+/// the publicly documented columns are written; a channel's receive group
+/// list is written as `None` (AnyTone keeps the group membership in a
+/// separate file this crate does not read).
+pub const AT_CHANNEL_HEADS: [&str; 15] = [
+    "No.",
+    "Channel Name",
+    "Receive Frequency",
+    "Transmit Frequency",
+    "Channel Type",
+    "Band Width",
+    "CTCSS/DCS Decode",
+    "CTCSS/DCS Encode",
+    "Contact",
+    "Contact Call Type",
+    "Contact TG/DMR ID",
+    "Color Code",
+    "Slot",
+    "Receive Group List",
+    "PTT Prohibit",
+];
+pub const AT_TALKGROUP_HEADS: [&str; 5] = ["No.", "Radio ID", "Name", "Call Type", "Call Alert"];
+pub const AT_ZONE_HEADS: [&str; 3] = [
+    "Zone Name",
+    "Zone Channel Member",
+    "Zone Channel Member RX Frequency",
+];
+
+fn heads(o: &mut Out, hs: &[&str]) {
+    for (i, h) in hs.iter().enumerate() {
+        if i > 0 {
+            o.put(b",");
+        }
+        o.put(h.as_bytes());
+    }
+    o.put(b"\r\n");
+}
+
+/// A squelch as AnyTone writes it: "Off", a CTCSS tone or a DCS code.
+fn at_tone(o: &mut Out, s: crate::Sq) {
+    if s == crate::Sq::None {
+        o.put(b"Off");
+    } else {
+        o.sq(s);
+    }
+}
+
+/// The AnyTone call-type word for a destination kind.
+fn at_call_type(kind: Kind) -> &'static [u8] {
+    match kind {
+        Kind::Private => b"Private Call",
+        Kind::All => b"All Call",
+        _ => b"Group Call",
+    }
+}
+
+/// Is a channel one AnyTone can hold (analog FM or DMR)?
+fn at_channel_mode(c: &Channel) -> bool {
+    matches!(c.mode, Mode::Fm | Mode::Dmr)
+}
+
+/// Write Channel.CSV (analog FM and DMR channels; the digital-voice modes
+/// AnyTone cannot hold, and WFM/AM/SSB/CW/RTTY, are left out). Bytes
+/// written, or `None` if `out` is too small.
+pub fn write_channels(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    heads(&mut o, &AT_CHANNEL_HEADS);
+    let mut n = 0u32;
+    for c in book.channels() {
+        if !at_channel_mode(c) {
+            continue;
+        }
+        n += 1;
+        o.num(n);
+        o.put(b",");
+        o.field(c.name.as_bytes());
+        o.put(b",");
+        o.mhz(c.rx_hz);
+        o.put(b",");
+        // AnyTone always carries a transmit frequency; PTT Prohibit marks
+        // receive-only, so a TX-off channel keeps its receive frequency here.
+        o.mhz(if c.tx_hz == 0 { c.rx_hz } else { c.tx_hz });
+        o.put(b",");
+        let digital = c.mode == Mode::Dmr;
+        o.put(if digital { b"D-Digital" } else { b"A-Analog" });
+        o.put(b",");
+        o.put(if c.narrow || digital {
+            b"12.5K"
+        } else {
+            b"25K"
+        });
+        o.put(b",");
+        // CTCSS/DCS Decode (receive), then Encode (transmit)
+        at_tone(&mut o, c.rx_sq);
+        o.put(b",");
+        at_tone(&mut o, c.tx_sq);
+        o.put(b",");
+        // Contact, Contact Call Type, Contact TG/DMR ID
+        if digital {
+            match c.dest {
+                Target::Dest(i) => {
+                    if let Some(d) = book.dests().get(i as usize) {
+                        o.field(d.name.as_bytes());
+                        o.put(b",");
+                        o.put(at_call_type(d.kind));
+                        o.put(b",");
+                        o.num(d.id);
+                    } else {
+                        o.put(b",,");
+                    }
+                }
+                Target::Number(v) => {
+                    o.num(v);
+                    o.put(b",Group Call,");
+                    o.num(v);
+                }
+                _ => o.put(b",,"),
+            }
+        } else {
+            o.put(b",,");
+        }
+        o.put(b",");
+        // Color Code, Slot
+        if let Code::Dmr { cc, ts } = c.code {
+            o.num(cc.into());
+            o.put(b",");
+            o.num(ts.into());
+        } else {
+            o.put(b",");
+        }
+        o.put(b",");
+        // Receive Group List (kept in a file we don't read): None
+        o.put(b"None,");
+        // PTT Prohibit
+        o.put(if c.tx_hz == 0 { b"On" } else { b"Off" });
+        o.put(b"\r\n");
+    }
+    o.done()
+}
+
+/// Write TalkGroups.CSV (the DMR talk groups and private/all contacts).
+pub fn write_talkgroups(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    heads(&mut o, &AT_TALKGROUP_HEADS);
+    let mut n = 0u32;
+    for d in book.dests() {
+        if d.mode != Mode::Dmr || d.kind == Kind::Reflector {
+            continue;
+        }
+        n += 1;
+        o.num(n);
+        o.put(b",");
+        o.num(d.id);
+        o.put(b",");
+        o.field(d.name.as_bytes());
+        o.put(b",");
+        o.put(at_call_type(d.kind));
+        o.put(b",");
+        o.put(b"None");
+        o.put(b"\r\n");
+    }
+    o.done()
+}
+
+/// Write Zone.CSV (members and their RX frequencies joined with `|`; only
+/// the channels AnyTone holds are listed).
+pub fn write_zones(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    heads(&mut o, &AT_ZONE_HEADS);
+    for z in book.zones() {
+        let members: &[u16] = z.chans();
+        let shown = || {
+            members
+                .iter()
+                .filter_map(|&ch| book.channel(ch))
+                .filter(|c| at_channel_mode(c))
+        };
+        if shown().next().is_none() {
+            continue;
+        }
+        o.field(z.name.as_bytes());
+        o.put(b",");
+        // the members joined with `|`, as one CSV field (quoted if any name
+        // holds a comma or quote, the whole field doubling its quotes)
+        let q = shown().any(|c| c.name.as_bytes().iter().any(|&b| b == b',' || b == b'"'));
+        if q {
+            o.put(b"\"");
+        }
+        let mut first = true;
+        for c in shown() {
+            if !first {
+                o.put(b"|");
+            }
+            first = false;
+            if q {
+                for &b in c.name.as_bytes() {
+                    if b == b'"' {
+                        o.put(b"\"\"");
+                    } else {
+                        o.put(&[b]);
+                    }
+                }
+            } else {
+                o.put(c.name.as_bytes());
+            }
+        }
+        if q {
+            o.put(b"\"");
+        }
+        o.put(b",");
+        let mut first = true;
+        for c in shown() {
+            if !first {
+                o.put(b"|");
+            }
+            first = false;
+            o.mhz(c.rx_hz);
+        }
+        o.put(b"\r\n");
+    }
+    o.done()
+}

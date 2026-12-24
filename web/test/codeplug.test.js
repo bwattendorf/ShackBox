@@ -142,6 +142,21 @@ t('CHIRP export as Rust', () => {
   assert.ok(whys.every((w) => w >= 40), 'CHIRP round trip refused a row: ' + whys.join(','));
 });
 
+t('AnyTone export as Rust', () => {
+  const book = new cp.Book();
+  cp.load(ownFiles(), book, opts, () => {});
+  const chan = cp.anytoneChannels(book), tg = cp.anytoneTalkgroups(book), zone = cp.anytoneZones(book);
+  const out = '==> Channel.CSV\r\n' + chan + '==> TalkGroups.CSV\r\n' + tg + '==> Zone.CSV\r\n' + zone;
+  sameText('own.anytone.txt', out, golden('own.anytone.txt'));
+  // round trip: re-import refuses nothing (notes >= 40 ok)
+  const b2 = new cp.Book();
+  const whys = [];
+  const sink = new cp.Sink((p) => whys.push(p.why));
+  cp.anytone({ channel: chan, talkgroups: tg, zone: zone, digital_contacts: '' }, b2, opts, sink);
+  b2.finish(sink);
+  assert.ok(whys.every((w) => w >= 40), 'AnyTone round trip refused a row: ' + whys.join(','));
+});
+
 t('every source merged into one book as Rust', () => {
   const r = importText((b, s) => {
     cp.anytone({

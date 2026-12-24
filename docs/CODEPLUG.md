@@ -258,7 +258,19 @@ CrossMode, Mode, Skip, Comment, URCALL/RPT1CALL/RPT2CALL), the reverse of
 the CHIRP importer, so a round trip through this crate keeps every field.
 The digital-voice network modes (DMR, YSF, P25, NXDN, M17) have no CHIRP
 representation and are left out; analog and D-STAR channels are written.
-AnyTone export and Icom's repeater/memory export are not built yet.
+
+`anytone::write_channels` / `write_talkgroups` / `write_zones` (JS
+`anytoneChannels` / `anytoneTalkgroups` / `anytoneZones`) write AnyTone
+CPS files: Channel.CSV (the documented columns: name, RX/TX frequency,
+A-Analog/D-Digital, band width, the CTCSS/DCS decode and encode tones,
+Contact + Call Type + TG/DMR ID, Color Code, Slot, PTT Prohibit = TX
+OFF), TalkGroups.CSV (the DMR talk groups and private/all contacts) and
+Zone.CSV (members and RX frequencies joined with `|`). AnyTone holds
+analog FM and DMR, so the D-STAR/YSF/P25/NXDN/M17 channels are left out
+(CHIRP export carries the D-STAR ones); the receive group list is written
+`None` (AnyTone keeps it in a file this crate does not read). A round trip
+through our own AnyTone importer keeps every field. Icom's
+repeater/memory export is not built.
 
 ## The card file CODEPLUG.BIN
 

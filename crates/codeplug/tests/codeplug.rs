@@ -420,6 +420,70 @@ fn chirp_export() {
     assert!(exported < book.channels().len(), "some modes were skipped");
 }
 
+#[test]
+fn anytone_export() {
+    let mut sp = Space::new(1000);
+    let mut book = sp.book();
+    load_own(&mut book, &own_files());
+    type W = fn(&Book, &mut [u8]) -> Option<usize>;
+    let ws: [(&str, W); 3] = [
+        ("Channel.CSV", anytone::write_channels),
+        ("TalkGroups.CSV", anytone::write_talkgroups),
+        ("Zone.CSV", anytone::write_zones),
+    ];
+    let mut buf = vec![0u8; 1 << 20];
+    let mut out = Vec::new();
+    let mut files: [Vec<u8>; 3] = Default::default();
+    for (i, (name, w)) in ws.iter().enumerate() {
+        let n = w(&book, &mut buf).expect("fits");
+        out.extend_from_slice(format!("==> {name}\r\n").as_bytes());
+        out.extend_from_slice(&buf[..n]);
+        files[i] = buf[..n].to_vec();
+    }
+    golden("own.anytone.txt", &out);
+
+    // round trip: AnyTone export read back refuses nothing (notes >= 40 ok)
+    let mut sp2 = Space::new(1000);
+    let mut b2 = sp2.book();
+    let mut rec = Box::new(Record::new());
+    let mut whys: Vec<u8> = Vec::new();
+    {
+        let mut put = |p: Problem| whys.push(p.why as u8);
+        let mut sink = Sink::new(&mut put);
+        anytone::import(
+            &anytone::Files {
+                channel: &files[0],
+                talkgroups: &files[1],
+                zone: &files[2],
+                digital_contacts: &[],
+            },
+            &mut b2,
+            &opts(),
+            &mut rec,
+            &mut sink,
+        );
+        b2.finish(&mut sink);
+    }
+    assert!(
+        whys.iter().all(|&w| w >= 40),
+        "AnyTone round trip refused a row: {whys:?}"
+    );
+    // only analog FM and DMR are written
+    use chirp::Mode;
+    let exported = book
+        .channels()
+        .iter()
+        .filter(|c| matches!(c.mode, Mode::Fm | Mode::Dmr))
+        .count();
+    let data_lines = String::from_utf8(files[0].clone())
+        .unwrap()
+        .split("\r\n")
+        .filter(|l| !l.is_empty())
+        .count()
+        - 1;
+    assert_eq!(data_lines, exported, "AnyTone channel count");
+}
+
 /// Every source into one book: what merged with what.
 #[test]
 fn merged_import() {

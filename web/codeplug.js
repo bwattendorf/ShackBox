@@ -818,6 +818,56 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- export: AnyTone
+  var AT_CHANNEL_HEADS = ['No.', 'Channel Name', 'Receive Frequency', 'Transmit Frequency', 'Channel Type', 'Band Width',
+    'CTCSS/DCS Decode', 'CTCSS/DCS Encode', 'Contact', 'Contact Call Type', 'Contact TG/DMR ID', 'Color Code', 'Slot',
+    'Receive Group List', 'PTT Prohibit'];
+  var AT_TALKGROUP_HEADS = ['No.', 'Radio ID', 'Name', 'Call Type', 'Call Alert'];
+  var AT_ZONE_HEADS = ['Zone Name', 'Zone Channel Member', 'Zone Channel Member RX Frequency'];
+  function atTone(s) { return s === null ? 'Off' : sqText(s); }
+  function atCallType(kind) { return kind === 2 ? 'Private Call' : kind === 3 ? 'All Call' : 'Group Call'; }
+  function atChannelMode(c) { return c.mode === M.FM || c.mode === M.DMR; }
+  function anytoneChannels(book) {
+    var out = AT_CHANNEL_HEADS.join(',') + '\r\n', n = 0;
+    book.chans.forEach(function (c) {
+      if (!atChannelMode(c)) return;
+      n++;
+      var digital = c.mode === M.DMR;
+      var contact = '', callType = '', id = '';
+      if (digital) {
+        if (c.dest.k === 'dest') { var d = book.dests[c.dest.i]; contact = field(d.name); callType = atCallType(d.kind); id = String(d.id); }
+        else if (c.dest.k === 'num') { contact = String(c.dest.v); callType = 'Group Call'; id = String(c.dest.v); }
+      }
+      var cc = '', ts = '';
+      if (c.code.k === 'dmr') { cc = String(c.code.a); ts = String(c.code.b); }
+      out += [n, field(c.name), mhz(c.rx), mhz(c.tx === 0 ? c.rx : c.tx), digital ? 'D-Digital' : 'A-Analog',
+        (c.narrow || digital) ? '12.5K' : '25K', atTone(c.rxSq), atTone(c.txSq), contact, callType, id, cc, ts,
+        'None', c.tx === 0 ? 'On' : 'Off'].join(',') + '\r\n';
+    });
+    return out;
+  }
+  function anytoneTalkgroups(book) {
+    var out = AT_TALKGROUP_HEADS.join(',') + '\r\n', n = 0;
+    book.dests.forEach(function (d) {
+      if (d.mode !== M.DMR || d.kind === 4) return;
+      n++;
+      out += [n, String(d.id), field(d.name), atCallType(d.kind), 'None'].join(',') + '\r\n';
+    });
+    return out;
+  }
+  function anytoneZones(book) {
+    var out = AT_ZONE_HEADS.join(',') + '\r\n';
+    book.zones.forEach(function (z) {
+      var shown = z.chans.map(function (ch) { return book.channel(ch); }).filter(function (c) { return c && atChannelMode(c); });
+      if (shown.length === 0) return;
+      var names = shown.map(function (c) { return c.name; }).join('|');
+      var freqs = shown.map(function (c) { return mhz(c.rx); }).join('|');
+      var memberField = /[",]/.test(names) ? '"' + names.replace(/"/g, '""') + '"' : names;
+      out += [field(z.name), memberField, freqs].join(',') + '\r\n';
+    });
+    return out;
+  }
+
   // ---------------------------------------------------------------- importers: shared
   function unset(s) {
     s = trim(s);
@@ -1647,7 +1697,7 @@
   var api = {
     Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, compile: compile, size: size, sharedIds: sharedIds,
-    writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp,
+    writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp, anytoneChannels: anytoneChannels, anytoneTalkgroups: anytoneTalkgroups, anytoneZones: anytoneZones,
     writePeople: writePeople, problemText: problemText, summaryText: summaryText, whyText: whyText, FILES: FILES,
     toBytes: toBytes, fromBytes: fromBytes, crc32: crc32, sniffDelim: sniffDelim, classify: classify, build: build,
     loadInto: loadInto
