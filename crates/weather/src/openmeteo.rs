@@ -438,7 +438,9 @@ mod tests {
     #[test]
     fn urls_round_coordinates_and_carry_no_operator_data() {
         let u = url_str(51_507_400, -127_900);
-        assert!(u.starts_with("https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1279&"));
+        assert!(u.starts_with(
+            "https://api.open-meteo.com/v1/forecast?latitude=51.5074&longitude=-0.1279&"
+        ));
         assert!(u.contains("&forecast_days=7&timeformat=unixtime&timezone=GMT"));
         assert!(u.contains("current=temperature_2m"));
         assert!(u.contains("daily=weather_code"));
@@ -451,6 +453,8 @@ mod tests {
         // forecast_days is clamped to 1..=16.
         let mut b = [0u8; 512];
         let n = url(0, 0, 200, &mut b).unwrap();
-        assert!(core::str::from_utf8(&b[..n]).unwrap().contains("forecast_days=16"));
+        assert!(core::str::from_utf8(&b[..n])
+            .unwrap()
+            .contains("forecast_days=16"));
     }
 }

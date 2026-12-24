@@ -200,7 +200,9 @@ fn symbol_of(block: Option<&[u8]>) -> Option<&[u8]> {
 
 /// Parse one timeseries element; `None` if it has no readable time.
 fn entry(o: &[u8]) -> Option<Entry<'_>> {
-    let time = Members::get(o, b"time").and_then(Val::str).and_then(parse_iso)?;
+    let time = Members::get(o, b"time")
+        .and_then(Val::str)
+        .and_then(parse_iso)?;
     let data = obj(o, b"data")?;
     let inst = obj(data, b"instant").and_then(|i| obj(i, b"details"));
     let g = |k: &[u8]| inst.and_then(|d| Members::get(d, k));
@@ -276,9 +278,20 @@ impl<const N: usize> Forecast<N> {
         let (mut lon_e6, mut lat_e6, mut alt_m) = (0i32, 0i32, None);
         if let Some(c) = coords {
             let mut it = Elems::new(c);
-            lon_e6 = it.next().and_then(|v| v.scaled(6)).and_then(|v| i32::try_from(v).ok()).unwrap_or(0);
-            lat_e6 = it.next().and_then(|v| v.scaled(6)).and_then(|v| i32::try_from(v).ok()).unwrap_or(0);
-            alt_m = it.next().and_then(|v| v.scaled(0)).and_then(|v| i32::try_from(v).ok());
+            lon_e6 = it
+                .next()
+                .and_then(|v| v.scaled(6))
+                .and_then(|v| i32::try_from(v).ok())
+                .unwrap_or(0);
+            lat_e6 = it
+                .next()
+                .and_then(|v| v.scaled(6))
+                .and_then(|v| i32::try_from(v).ok())
+                .unwrap_or(0);
+            alt_m = it
+                .next()
+                .and_then(|v| v.scaled(0))
+                .and_then(|v| i32::try_from(v).ok());
         }
 
         let mut current: Option<Current> = None;

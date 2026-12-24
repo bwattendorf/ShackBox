@@ -204,13 +204,22 @@ mod tests {
     fn external_dc_through_the_c_interface() {
         let mut e = Estimator::bp272();
         let null: *mut SbxBattery = core::ptr::null_mut();
-        assert_eq!(unsafe { sbx_batt_push_external(null, 0, 13_800, 1_500) }, -1);
-        assert_eq!(unsafe { sbx_batt_confidence(core::ptr::null()) }, c_int::MIN);
+        assert_eq!(
+            unsafe { sbx_batt_push_external(null, 0, 13_800, 1_500) },
+            -1
+        );
+        assert_eq!(
+            unsafe { sbx_batt_confidence(core::ptr::null()) },
+            c_int::MIN
+        );
         // Out of the external range is ignored.
         assert_eq!(unsafe { sbx_batt_push_external(&mut e, 0, 3_000, 500) }, -2);
         let mut t = 0u32;
         while t <= 25_000 {
-            assert_eq!(unsafe { sbx_batt_push_external(&mut e, t, 13_800, 1_500) }, 0);
+            assert_eq!(
+                unsafe { sbx_batt_push_external(&mut e, t, 13_800, 1_500) },
+                0
+            );
             t += 1_000;
         }
         assert_eq!(unsafe { sbx_batt_minutes(&mut e, t) }, -6); // external

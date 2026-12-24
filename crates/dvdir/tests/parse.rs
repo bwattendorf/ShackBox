@@ -117,7 +117,10 @@ fn fcs_designator_name_no_host() {
     assert_eq!(b.number, 205);
     assert!(b.loc_bytes().is_empty());
     // Case-insensitive prefix.
-    assert_eq!(name(&p.fcs_line(b"fcs00301;x").unwrap().unwrap()), "fcs00301");
+    assert_eq!(
+        name(&p.fcs_line(b"fcs00301;x").unwrap().unwrap()),
+        "fcs00301"
+    );
 }
 
 #[test]

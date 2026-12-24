@@ -150,7 +150,9 @@ fn every_cut_and_byte_change_never_panics() {
         x ^= x << 5;
         x
     };
-    let specials = [b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', b'-', b'.', 0, 0xff];
+    let specials = [
+        b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', b'-', b'.', 0, 0xff,
+    ];
     for name in files {
         let d = data(name);
         for _ in 0..3000 {

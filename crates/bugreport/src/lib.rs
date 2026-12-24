@@ -221,14 +221,22 @@ struct Out<'a> {
 
 impl<'a> Out<'a> {
     fn new(buf: &'a mut [u8]) -> Self {
-        Out { buf, n: 0, ok: true }
+        Out {
+            buf,
+            n: 0,
+            ok: true,
+        }
     }
 
     fn put(&mut self, s: &[u8]) {
         if !self.ok {
             return;
         }
-        match self.n.checked_add(s.len()).and_then(|end| self.buf.get_mut(self.n..end)) {
+        match self
+            .n
+            .checked_add(s.len())
+            .and_then(|end| self.buf.get_mut(self.n..end))
+        {
             Some(d) => {
                 d.copy_from_slice(s);
                 self.n += s.len();
@@ -462,12 +470,7 @@ pub const SECTION_SCREENSHOT: &[u8] = b"SCREENSHOT";
 ///
 /// `kv` chooses the treatment: `true` for a settings line (grid keys are
 /// trimmed), `false` for free text (only secret-keyed lines are dropped).
-pub fn redact_line(
-    line: &[u8],
-    secrets: &Secrets,
-    kv: bool,
-    out: &mut [u8],
-) -> Option<usize> {
+pub fn redact_line(line: &[u8], secrets: &Secrets, kv: bool, out: &mut [u8]) -> Option<usize> {
     let mut o = Out::new(out);
     if kv {
         let (key, value) = split_kv(line)?;

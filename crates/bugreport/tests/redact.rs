@@ -77,7 +77,12 @@ fn secret_keys_drop_the_whole_line() {
         b"longitude: -71.4",
         b"position: 41.8,-71.4",
     ] {
-        assert_eq!(kv(line), None, "should have dropped: {:?}", core::str::from_utf8(line));
+        assert_eq!(
+            kv(line),
+            None,
+            "should have dropped: {:?}",
+            core::str::from_utf8(line)
+        );
     }
 }
 
@@ -92,8 +97,14 @@ fn ordinary_keys_are_kept() {
     assert_eq!(key_rule(b"Winlink gateway"), KeyRule::Keep); // route info, not the key
     assert_eq!(key_rule(b"Winlink route"), KeyRule::Keep);
     assert_eq!(key_rule(b"Mode"), KeyRule::Keep);
-    assert_eq!(kv(b"SSB passband: 2.4 kHz").as_deref(), Some("SSB passband: 2.4 kHz"));
-    assert_eq!(kv(b"KEYER macro 1: CQ CQ").as_deref(), Some("KEYER macro 1: CQ CQ"));
+    assert_eq!(
+        kv(b"SSB passband: 2.4 kHz").as_deref(),
+        Some("SSB passband: 2.4 kHz")
+    );
+    assert_eq!(
+        kv(b"KEYER macro 1: CQ CQ").as_deref(),
+        Some("KEYER macro 1: CQ CQ")
+    );
 }
 
 // --------------------------------------------------------------- by value
@@ -102,7 +113,10 @@ fn ordinary_keys_are_kept() {
 fn a_secret_value_is_scrubbed_even_without_a_secret_key() {
     // A bare serial in a non-secret-keyed line (the PC scrubber's blind
     // spot): the value net still removes it.
-    assert_eq!(kv(b"note: radio 31002233 acting up").as_deref(), Some("note: radio *** acting up"));
+    assert_eq!(
+        kv(b"note: radio 31002233 acting up").as_deref(),
+        Some("note: radio *** acting up")
+    );
     // A password that leaked into a free-text log line.
     assert_eq!(
         text(b"tried to join with hunter2-wifi and failed").as_deref(),
@@ -111,7 +125,10 @@ fn a_secret_value_is_scrubbed_even_without_a_secret_key() {
     // The EEPROM tag in a line whose key is NOT a secret key (a "note"):
     // the value net still removes the tag. (A line keyed "EEPROM ..." is
     // instead dropped whole by key -- see secret_keys_drop_the_whole_line.)
-    assert_eq!(kv(b"note: backup A261217 on card").as_deref(), Some("note: backup *** on card"));
+    assert_eq!(
+        kv(b"note: backup A261217 on card").as_deref(),
+        Some("note: backup *** on card")
+    );
 }
 
 #[test]
@@ -141,8 +158,14 @@ fn grid_key_trims_to_four() {
 #[test]
 fn grid_value_is_trimmed_wherever_it_appears() {
     // Not a grid key, but the listed grid value is cut to four chars.
-    assert_eq!(text(b"beaconing from FN41bp now").as_deref(), Some("beaconing from FN41 now"));
-    assert_eq!(kv(b"my station: W1BAW FN41bp").as_deref(), Some("my station: W1BAW FN41"));
+    assert_eq!(
+        text(b"beaconing from FN41bp now").as_deref(),
+        Some("beaconing from FN41 now")
+    );
+    assert_eq!(
+        kv(b"my station: W1BAW FN41bp").as_deref(),
+        Some("my station: W1BAW FN41")
+    );
 }
 
 #[test]
@@ -255,7 +278,10 @@ fn empty_and_junk_inputs_never_panic() {
 
 #[test]
 fn empty_secret_value_is_ignored_no_infinite_loop() {
-    let s = Secrets { values: &[b""], grid: None };
+    let s = Secrets {
+        values: &[b""],
+        grid: None,
+    };
     let mut buf = [0u8; 64];
     let n = redact_line(b"hello: world", &s, true, &mut buf).unwrap();
     assert_eq!(&buf[..n], b"hello: world");
@@ -263,7 +289,10 @@ fn empty_secret_value_is_ignored_no_infinite_loop() {
 
 #[test]
 fn no_grid_listed_still_trims_grid_keys() {
-    let s = Secrets { values: &[], grid: None };
+    let s = Secrets {
+        values: &[],
+        grid: None,
+    };
     let mut buf = [0u8; 64];
     let n = redact_line(b"grid: FN41bp12", &s, true, &mut buf).unwrap();
     assert_eq!(&buf[..n], b"grid: FN41");
@@ -278,9 +307,7 @@ fn append_tracks_offset_like_the_builder() {
     let s = secrets();
     let mut buf = [0u8; 512];
     let mut n = 0usize;
-    let steps: &[Append] = &[
-        append_section(SECTION_SETTINGS, &mut buf[n..]),
-    ];
+    let steps: &[Append] = &[append_section(SECTION_SETTINGS, &mut buf[n..])];
     if let Append::Wrote(w) = steps[0] {
         n += w;
     }
@@ -290,7 +317,10 @@ fn append_tracks_offset_like_the_builder() {
         other => panic!("{other:?}"),
     }
     // a dropped (secret) setting writes nothing
-    assert_eq!(append_setting(b"Wi-Fi password", WIFI_PASS, &s, &mut buf[n..]), Append::Dropped);
+    assert_eq!(
+        append_setting(b"Wi-Fi password", WIFI_PASS, &s, &mut buf[n..]),
+        Append::Dropped
+    );
     // a grid setting trims
     match append_setting(b"grid", GRID6, &s, &mut buf[n..]) {
         Append::Wrote(w) => n += w,
@@ -318,8 +348,14 @@ fn append_tracks_offset_like_the_builder() {
 fn append_reports_no_room_without_writing_garbage_offset() {
     let s = secrets();
     let mut buf = [0u8; 4];
-    assert_eq!(append_info(b"a long line that will not fit", &s, &mut buf), Append::NoRoom);
-    assert_eq!(append_setting(b"key", b"a value too long for four bytes", &s, &mut buf), Append::NoRoom);
+    assert_eq!(
+        append_info(b"a long line that will not fit", &s, &mut buf),
+        Append::NoRoom
+    );
+    assert_eq!(
+        append_setting(b"key", b"a value too long for four bytes", &s, &mut buf),
+        Append::NoRoom
+    );
     assert_eq!(append_section(SECTION_VERSION, &mut buf), Append::NoRoom);
 }
 
@@ -327,6 +363,12 @@ fn append_reports_no_room_without_writing_garbage_offset() {
 fn append_info_drops_a_secret_keyed_line() {
     let s = secrets();
     let mut buf = [0u8; 128];
-    assert_eq!(append_info(b"serial: 31002233", &s, &mut buf), Append::Dropped);
-    assert_eq!(append_log(b"console password: letmein-console", &s, &mut buf), Append::Dropped);
+    assert_eq!(
+        append_info(b"serial: 31002233", &s, &mut buf),
+        Append::Dropped
+    );
+    assert_eq!(
+        append_log(b"console password: letmein-console", &s, &mut buf),
+        Append::Dropped
+    );
 }

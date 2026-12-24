@@ -22,9 +22,7 @@
 //! is cut to four characters. Nothing here keys the radio or touches a
 //! setting; it only reads what the caller passes and writes the file.
 
-use bugreport::{
-    append_info, append_log, append_section, append_setting, Append, Secrets, MAGIC,
-};
+use bugreport::{append_info, append_log, append_section, append_setting, Append, Secrets, MAGIC};
 use core::ffi::c_int;
 use core::slice;
 

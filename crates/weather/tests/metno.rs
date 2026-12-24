@@ -114,7 +114,9 @@ fn every_cut_and_byte_change_never_panics() {
         x ^= x << 5;
         x
     };
-    let specials = [b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', b'-', b'.', 0, 0xff];
+    let specials = [
+        b'"', b'\\', b'{', b'}', b'[', b']', b',', b':', b'-', b'.', 0, 0xff,
+    ];
     for _ in 0..6000 {
         let mut m = d.clone();
         for _ in 0..1 + rnd() % 4 {
