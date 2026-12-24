@@ -3,10 +3,11 @@
 
     python3 tools/voc_wav/test_voc_wav.py [path/to/voc_wav]
 
-Round-trips a synthetic voiced signal through enc, dec, both and check for dmr and dstar, and checks: the frame
+Round-trips a synthetic voiced signal through enc, dec, both, check and params for dmr and dstar, and checks: the frame
 count (ceil(samples / 160)), the frames file's size, the output WAV's header field by field and its size, that
 dec of enc's frames gives the same samples as both, that our own frames need no FEC corrections, that the
-decoded sound has the input's level within 10 dB and follows its loudness, and that a 16 kHz file, a stereo file,
+decoded sound has the input's level within 10 dB and follows its loudness, that params prints a row a frame with
+the voiced frames' pitch in the input's range, and that a 16 kHz file, a stereo file,
 a non-WAV file and a cut frames file are refused with a message. Also checks tools/ambe_ref.py's "cw" bit order
 on real frames: C0 (the chip's first 24 bits in that order) has even parity, and cw there and back is the same.
 Prints "test_voc_wav: N checks, M failed"; exit 1 on a failure.
@@ -106,6 +107,19 @@ def main():
             rc, out = run("check", mode, d / "a.frames")
             check(rc == 0 and ", 0 with corrections" in out and "looks like ShackBox" in out,
                   "%s own frames need no corrections: %s" % (mode, out))
+            # params: one line a frame after the header (frame number, 0 corrections, b0..b8, f0, L, voiced
+            # harmonics, gamma, mean log2 Ml); the voiced frames' pitch follows the input's 80-140 Hz glide
+            rc, out = run("params", mode, d / "a.frames")
+            rows = [r.split() for r in out.splitlines() if r and not r.startswith("#")]
+            check(rc == 0 and out.startswith("# frame errs b0 b1") and len(rows) == nf,
+                  "%s params: rc %d, %d rows of %d" % (mode, rc, len(rows), nf))
+            check(all(len(r) == 16 and r[0] == str(i) and r[1] == "0" for i, r in enumerate(rows)),
+                  "%s params rows numbered, 16 fields, no corrections" % mode)
+            f0s = sorted(float(r[11]) for r in rows if len(r) == 16 and r[11] != "-" and int(r[13]) * 2 > int(r[12]))
+            inside = sum(75 < f < 150 for f in f0s)
+            check(len(f0s) > nf // 4 and inside >= 0.8 * len(f0s) and 95 < f0s[len(f0s) // 2] < 135,
+                  "%s params pitch: %d voiced frames, %d in 75-150 Hz, median %s" %
+                  (mode, len(f0s), inside, f0s[len(f0s) // 2] if f0s else None))
             # a frames file in another order is noticed (here: every byte's bits reversed)
             fr = (d / "a.frames").read_bytes()
             (d / "rev.frames").write_bytes(bytes(int("{:08b}".format(x)[::-1], 2) for x in fr))

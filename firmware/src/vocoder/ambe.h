@@ -28,6 +28,7 @@ void ambe_dstar_encode_frame(const uint8_t d49[49], uint8_t out9[9]);
 int ambe_dstar_decode_frame(const uint8_t in9[9], uint8_t d49[49]);
 /* b[0..8] (b0 7 bits, b1 4, b2 6, b3 9, b4 7, b5 - b7 4, b8 3) -> D-STAR's 49 bits */
 void ambe_dstar_pack_b(const int b[9], uint8_t d49[49]);
+void ambe_dstar_unpack_b(const uint8_t d49[49], int b[9]);
 
 /* ---- parameters (shared by the decoder and the encoder's decoder mirror) ---- */
 

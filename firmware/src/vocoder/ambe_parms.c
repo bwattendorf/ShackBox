@@ -190,6 +190,16 @@ void ambe_dstar_pack_b(const int b[9], uint8_t d49[49])
     }
 }
 
+void ambe_dstar_unpack_b(const uint8_t d49[49], int b[9])
+{
+    static const uint8_t *const pos[9] = {DSTAR_B0, DSTAR_B1, DSTAR_B2, DSTAR_B3, DSTAR_B4,
+                                          DSTAR_B5, DSTAR_B6, DSTAR_B7, DSTAR_B8};
+    static const uint8_t len[9] = {7, 4, 6, 9, 7, 4, 4, 4, 3};
+    for (int f = 0; f < 9; f++) {
+        b[f] = field(d49, pos[f], len[f]);
+    }
+}
+
 /* @n Q12 values as floats */
 static void q12(const short *q, float *f, int n)
 {

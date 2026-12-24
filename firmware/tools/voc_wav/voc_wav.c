@@ -6,6 +6,7 @@
  *   voc_wav dec   dmr|dstar in.frames out.wav          frames -> speech
  *   voc_wav both  dmr|dstar in.wav out.wav [out.frames] speech -> frames -> speech
  *   voc_wav check dmr|dstar in.frames                  the bit errors our FEC decoder corrects in each frame
+ *   voc_wav params dmr|dstar in.frames                 each frame's parameter indices b0..b8 and what they decode to
  *
  * dmr: AMBE+2 3600x2450 (DMR, YSF DN, NXDN, dPMR). dstar: D-STAR's AMBE 3600x2400.
  *
@@ -254,7 +255,8 @@ static int usage(void)
     fprintf(stderr, "usage: voc_wav enc   dmr|dstar in.wav out.frames\n"
                     "       voc_wav dec   dmr|dstar in.frames out.wav\n"
                     "       voc_wav both  dmr|dstar in.wav out.wav [out.frames]\n"
-                    "       voc_wav check dmr|dstar in.frames\n");
+                    "       voc_wav check dmr|dstar in.frames\n"
+                    "       voc_wav params dmr|dstar in.frames\n");
     return 2;
 }
 
@@ -309,6 +311,49 @@ int main(int argc, char **argv)
         int16_t *o = decode(dstar, fr, nf, kinds);
         print_kinds(nf, kinds);
         return wav_write(argv[4], o, nf * AMBE_N);
+    }
+    if (!strcmp(cmd, "params")) {
+        if (argc != 4) {
+            return usage();
+        }
+        long nf;
+        uint8_t *fr = frames_read(argv[3], &nf);
+        if (!fr) {
+            return 1;
+        }
+        static ambe_parms cur, prev;
+        ambe_parms_init(&cur);
+        ambe_parms_init(&prev);
+        printf("# frame errs b0 b1 b2 b3 b4 b5 b6 b7 b8 f0_Hz L voiced gamma mean_log2Ml\n");
+        for (long k = 0; k < nf; k++) {
+            uint8_t d49[49];
+            int b[9];
+            int e = dstar ? ambe_dstar_decode_frame(fr + 9 * k, d49) : ambe_decode_frame(fr + 9 * k, d49);
+            if (dstar) {
+                ambe_dstar_unpack_b(d49, b);
+            } else {
+                ambe_unpack_b(d49, b);
+            }
+            int r = dstar ? ambe_dstar_decode_parms(d49, &cur, &prev) : ambe_decode_parms(d49, &cur, &prev);
+            printf("%ld %d", k, e);
+            for (int i = 0; i < 9; i++) {
+                printf(" %d", b[i]);
+            }
+            if (r == 0) {
+                int nv = 0;
+                double m = 0;
+                for (int l = 1; l <= cur.L; l++) {
+                    nv += cur.Vl[l] != 0;
+                    m += cur.log2Ml[l];
+                }
+                printf(" %.1f %d %d %.3f %.3f\n", cur.w0 * RATE / (2 * 3.14159265358979), cur.L, nv,
+                       (double)cur.gamma, m / cur.L);
+                prev = cur;
+            } else {
+                printf(" - - - - - kind%d\n", r);
+            }
+        }
+        return 0;
     }
     if (!strcmp(cmd, "check")) {
         if (argc != 4) {
