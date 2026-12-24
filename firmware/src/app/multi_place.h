@@ -18,7 +18,8 @@
     X(M_KEY_SPEED,  key_wpm,   1)       \
     X(M_CW_PITCH,   cw_pitch,  1)       \
     X(M_TPF,        tpf,       1)       \
-    X(M_BKIN_DELAY, key_delay, 1)
+    X(M_BKIN_DELAY, key_delay, 1)       \
+    X(M_TONE,       tone_ctcss, 1)
 
 #define MULTI_PLACE_ENUM(p, f, l) p,
 enum { M_NONE, MULTI_PLACES(MULTI_PLACE_ENUM) M_PLACES };

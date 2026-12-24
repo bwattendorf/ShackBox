@@ -126,6 +126,13 @@ int tone_gate(struct tone_gate *g, const struct tone_cfg *c, int reading, uint32
     return g->open;
 }
 
+const char *tone_mode_name(int mode)
+{
+    static const char *const names[TONE_MODES] = { "OFF", "TONE", "TSQL", "DTCS" };
+
+    return mode > TONE_OFF && mode < TONE_MODES ? names[mode] : names[TONE_OFF];
+}
+
 void tone_tag(const struct tone_cfg *c, char *buf, int n)
 {
     int t = ctcss_ok(c) ? tone_ctcss_dhz[c->ctcss] : 0;

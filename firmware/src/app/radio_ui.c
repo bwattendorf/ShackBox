@@ -574,7 +574,7 @@ static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
     [RADIO_CWR]  = { M_RF_POWER, M_KEY_SPEED, M_CW_PITCH, M_BKIN_DELAY },
     [RADIO_RTTY] = { M_RF_POWER, M_TPF, M_NONE, M_MONITOR },
     [RADIO_AM]   = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
-    [RADIO_FM]   = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
+    [RADIO_FM]   = { M_RF_POWER, M_MIC_GAIN, M_TONE, M_MONITOR },     /* TONE: ours (tone_sql.h) */
     [RADIO_WFM]  = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
     [RADIO_DV]     = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
     [RADIO_DMR]    = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
@@ -587,6 +587,19 @@ static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
 };
 
 static struct ui_multi_item multi[UI_MULTI_PLACES];
+
+/* FM's tone squelch (drivers/tone_sql.h): saved (settings 952..956) and
+ * to the DSP (radio.c tone_send). It sets what an FM transmission carries
+ * and when FM's audio opens; it keys nothing. */
+void radio_ui_tone_save(const struct tone_cfg *c)
+{
+    struct settings s;
+
+    settings_get(&s);
+    tone_cfg_store(c, &s.tone_mode, &s.tone_ctcss, &s.tone_dcs, &s.tone_dcs_inv);
+    settings_set(&s);
+    radio_tone = *c;
+}
 static int multi_mode;                  /* the mode the open popup's places are for */
 
 /* the settings, with stock's defaults when none are saved */
@@ -666,6 +679,20 @@ static void multi_values(void)
             it->name = tr(STR_RADIO_TPF);
             format(it->value, sizeof it->value, "%s", s.tpf == 1 ? tr(STR_RADIO_ON) : tr(STR_RADIO_OFF));
             break;
+        case M_TONE:                    /* FM's CTCSS tone, or DTCS's code (tone_sql.h); the mode: FUNCTION */
+            it->name = "TONE";
+            format(it->left, sizeof it->left, "%s", tone_mode_name(radio_tone.mode));
+            if (radio_tone.mode == TONE_DTCS) {
+                tone_tag(&radio_tone, it->value, sizeof it->value);
+                memmove(it->value, it->value + 5, strlen(it->value + 5) + 1);   /* "DTCS 023N": "023N" */
+                it->level = tone_dcs_index(radio_tone.dcs) * 100 / (TONE_DCS_N - 1);
+            } else {
+                int t = tone_ctcss_dhz[radio_tone.ctcss];
+
+                format(it->value, sizeof it->value, "%d.%dHz", t / 10, t % 10);
+                it->level = radio_tone.ctcss * 100 / (TONE_CTCSS_N - 1);
+            }
+            break;
         }
     }
 }
@@ -697,6 +724,21 @@ static void multi_adjust(int k, int steps)
         radio_ui_keyer_save();
         multi_values();
         return;
+    case M_TONE: {                      /* the tone, or in DTCS the code: N codes then R */
+        struct tone_cfg c = radio_tone;
+
+        if (c.mode == TONE_DTCS) {
+            int k = clamp(tone_dcs_index(c.dcs) + (c.dcs_inv ? TONE_DCS_N : 0) + steps, 0, 2 * TONE_DCS_N - 1);
+
+            c.dcs = tone_dcs_codes[k % TONE_DCS_N];
+            c.dcs_inv = k >= TONE_DCS_N;
+        } else {
+            c.ctcss = clamp(c.ctcss + steps, 0, TONE_CTCSS_N - 1);
+        }
+        radio_ui_tone_save(&c);
+        multi_values();
+        return;
+    }
     default:          return;
     }
     s.multi_saved = 1;
@@ -978,8 +1020,9 @@ static void open_filter_popup(void)
  * modes P.AMP, CALL and HISTORY (NB, NR, NOTCH and COMP are not theirs);
  * SPLIT after them outside the DV modes (txfreq.h). In FM and the DV modes
  * DUP and REV after those (drivers/duplex.h): DUP steps SIMPLEX -> DUP- ->
- * DUP+ (saved), REV listens on the input */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_COUNT };
+ * DUP+ (saved), REV listens on the input. In FM TONE in COMP's place
+ * (drivers/tone_sql.h): OFF -> TONE -> TSQL -> DTCS (saved) */
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
@@ -988,7 +1031,7 @@ static void func_item(int i, struct ui_func_item *it)
 {
     static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_COMP,
                                              STR_RADIO_CALL, STR_RADIO_HISTORY, STR_RADIO_BK_IN, STR_RADIO_SPLIT,
-                                             STR_RADIO_DUP, STR_RADIO_REV };
+                                             STR_RADIO_DUP, STR_RADIO_REV, STR_NONE };
     static char comp[24];
     static const int func[F_NOTCH + 1] = { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR,
                                            RADIO_FUNC_NOTCH };
@@ -1011,6 +1054,13 @@ static void func_item(int i, struct ui_func_item *it)
             format(comp, sizeof comp, "%s %d", tr(STR_RADIO_ON), s.comp);
         it->value = v ? comp : tr(STR_RADIO_OFF);
         it->on = v;
+        return;
+    }
+    if (i == F_TONE) {                  /* FM, our DSP's tone squelch (tone_sql.h): OFF TONE TSQL DTCS */
+        it->name = "TONE";
+        it->enabled = radio.rx && dsp_from_sd && radio.mode == RADIO_FM;
+        it->value = v ? tone_mode_name(v) : tr(STR_RADIO_OFF);
+        it->on = v != TONE_OFF;
         return;
     }
     if (i == F_BKIN) {                  /* CW, our DSP's keyer: semi break-in */
@@ -1085,6 +1135,12 @@ static void func_tapped(int tile)
     } else if (i == F_PREAMP) {
         func_state[i] = (func_state[i] + 1) % RADIO_PREAMPS;
         radio_want_preamp = func_state[i];
+    } else if (i == F_TONE) {           /* OFF -> TONE -> TSQL -> DTCS -> OFF */
+        struct tone_cfg c = radio_tone;
+
+        c.mode = (c.mode + 1) % TONE_MODES;
+        radio_ui_tone_save(&c);
+        func_state[i] = c.mode;
     } else {
         func_state[i] = !func_state[i];
         if (i == F_NB)
@@ -1131,6 +1187,7 @@ static void open_func_popup(void)
     func_state[F_CALL] = call_ui_show();
     func_state[F_DUP] = duplex_get();
     func_state[F_SPLIT] = txfreq_split();
+    func_state[F_TONE] = radio_tone.mode;
     func_n = 0;
     if (RADIO_MODE_DV(tuned_mode())) {
         func_tiles[func_n++] = F_PREAMP;
@@ -1139,7 +1196,7 @@ static void open_func_popup(void)
     } else {
         for (int i = F_PREAMP; i <= F_COMP; i++)
             func_tiles[func_n++] = i == F_COMP && (tuned_mode() == RADIO_CW || tuned_mode() == RADIO_CWR)
-                                   ? F_BKIN : i;
+                                   ? F_BKIN : i == F_COMP && tuned_mode() == RADIO_FM ? F_TONE : i;
         func_tiles[func_n++] = F_SPLIT;
     }
     if (duplex_mode_ok(tuned_mode())) { /* FM and DV: after the rest, so their places stay */
@@ -1658,14 +1715,14 @@ enum { B_STATUS, B_SMETER, B_FREQ, B_BAND_MODE, B_FILTER, B_OTHER_VFO, B_OTHER, 
        B_METER, B_TX_ROW, B_M_PO, B_M_SWR, B_M_ID, B_M_VD, B_M_ALC,
        B_VFO, B_TAG_PAMP, B_TAG_NB, B_TAG_NR, B_TAG_ATT, B_TAG_AGC, B_TAG_SPLIT,
        B_FREQ_TEXT, B_S_TEXT, B_SCOPE_NORMAL, B_SCOPE_EXPD, B_KEY_SCOPE_VIEW, B_BAND, B_MODE_NAME,
-       B_RDS_PS, B_RDS_RT, B_COUNT };
+       B_RDS_PS, B_RDS_RT, B_TAG_TONE, B_COUNT };
 static const char *const binds[B_COUNT] = {
     "status", "smeter", "freq", "band_mode", "filter", "other_vfo", "other", "step", "rit",
     "key_mode", "key_filter", "key_agc", "key_nbnr", "key_span", "key_vfo", "key_scope",
     "meter", "tx_row", "m_po", "m_swr", "m_id", "m_vd", "m_alc",
     "vfo", "tag_pamp", "tag_nb", "tag_nr", "tag_att", "tag_agc", "tag_split",
     "freq_text", "s_text", "scope_normal", "scope_expd", "key_scope_view", "band", "mode_name",
-    "rds_ps", "rds_rt",
+    "rds_ps", "rds_rt", "tag_tone",
 };
 
 /* what "tap" (and a soft key's "hold") may name */
@@ -1931,6 +1988,13 @@ static void get(int bind, struct ui_value *v)
         }
         break;
     }
+    case B_TAG_TONE:                    /* FM's tone squelch (tone_sql.h): "T 88.5", "TSQL 88.5", "DTCS 023N" */
+        if (radio.rx && tuned_mode() == RADIO_FM)    /* with stock's DSP too: TSQL / DTCS then stay shut */
+            tone_tag(&radio_tone, text, sizeof text);
+        else
+            text[0] = 0;
+        v->text = text;
+        break;
     case B_VFO:                         /* SPLIT: where it transmits (the other VFO), else VFO A */
         if (txfreq_split() && txfreq_split_hz()) {
             uint32_t t = txfreq_split_hz();

@@ -35,6 +35,10 @@ void radio_ui_remember(struct settings *s);
 /* the CW keyer's settings (radio_key, drivers/radio.h) into the saved
  * settings, all of them (keyer_saved) */
 void radio_ui_keyer_save(void);
+/* FM's tone squelch (drivers/tone_sql.h): saved and to the DSP (radio.c);
+ * it keys nothing */
+struct tone_cfg;
+void radio_ui_tone_save(const struct tone_cfg *c);
 
 void radio_ui_create(void);             /* the main screen, built-in layout, not shown */
 /* "ui warn" (ui_cmd.c): the PA protection's bubble for five seconds with

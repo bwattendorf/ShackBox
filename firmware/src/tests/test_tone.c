@@ -243,6 +243,12 @@ static void test_tag(void)
     CHECK(!strcmp(b, "DTCS 754R"));
     tone_tag(&c, b, 5);
     CHECK_EQ((int)strlen(b), 4);
+    CHECK(!strcmp(tone_mode_name(TONE_OFF), "OFF"));
+    CHECK(!strcmp(tone_mode_name(TONE_TONE), "TONE"));
+    CHECK(!strcmp(tone_mode_name(TONE_TSQL), "TSQL"));
+    CHECK(!strcmp(tone_mode_name(TONE_DTCS), "DTCS"));
+    CHECK(!strcmp(tone_mode_name(7), "OFF"));
+    CHECK(!strcmp(tone_mode_name(-1), "OFF"));
 }
 
 int main(void)

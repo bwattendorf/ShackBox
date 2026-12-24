@@ -313,7 +313,8 @@ extern int radio_wfm_mono;
  * opens only on the tone (squelch()). Nothing here keys the radio. */
 #include "tone_sql.h"
 extern struct tone_cfg radio_tone;
-extern volatile int radio_tone_burst;
+extern volatile int radio_tone_burst;  /* ms of the 1750 Hz burst asked (0 none); radio.c clears it */
+#define TONE_BURST_MAX_MS 3000
 extern volatile int radio_tone_reading;
 extern volatile int radio_tone_open;    /* the tone squelch's gate now (1 with OFF/TONE) */
 /* headphones in the [SP] jack (the sub-CPU's EXTSPK): the speaker is off */

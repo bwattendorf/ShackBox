@@ -77,6 +77,7 @@ Colours: `"#RRGGBB"`, a name from `"colors"`, or one of the theme's:
 | `status` | status_bar | voltage, the icons, clock |
 | `vfo` | label | "VFO A" |
 | `tag_pamp`, `tag_nb`, `tag_nr`, `tag_att`, `tag_agc`, `tag_split` | label | the function's tag ("P.AMP1", "AGC-M") while it is on; empty when off |
+| `tag_tone` | label | FM's tone squelch (drivers/tone_sql.h): "T 88.5", "TSQL 88.5", "DTCS 023N"; empty when OFF or not in FM |
 | `band`, `mode_name` | label | the band key's name; the mode |
 | `freq_text`, `s_text` | label | the frequency on one line, "438.500.00"; the signal, "S9+20" |
 | `scope_normal`, `scope_expd` | panel | on while the scope is at its normal size (or hidden), or enlarged |

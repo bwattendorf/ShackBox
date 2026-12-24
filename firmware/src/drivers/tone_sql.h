@@ -78,6 +78,9 @@ void tone_gate_reset(struct tone_gate *g);
  * always when @c's mode decodes nothing (OFF, TONE). */
 int tone_gate(struct tone_gate *g, const struct tone_cfg *c, int reading, uint32_t now_ms);
 
+/* "OFF", "TONE", "TSQL", "DTCS" */
+const char *tone_mode_name(int mode);
+
 /* the main screen's tag: "" (OFF), "T 88.5", "TSQL 88.5", "DTCS 023N" */
 void tone_tag(const struct tone_cfg *c, char *buf, int n);
 

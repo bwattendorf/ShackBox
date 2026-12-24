@@ -399,6 +399,9 @@ void radio_init(void)
  * transmit, tx_guard answers as in radio.c tx_poll (its note goes on the
  * screen: "transmit is off" while SET > Function > Transmit is OFF) */
 volatile int radio_comp_on, radio_comp_level = 5;   /* COMP (radio.h): FUNCTION and MULTI set them; no SHARC here */
+/* FM's tone squelch (radio.h): FUNCTION and MULTI set it; no SHARC here, so no reading */
+struct tone_cfg radio_tone = { TONE_OFF, TONE_CTCSS_DEFAULT, TONE_DCS_DEFAULT, 0 };
+volatile int radio_tone_burst, radio_tone_reading, radio_tone_open = 1;
 
 void radio_tx_ask(int seconds, int src)
 {

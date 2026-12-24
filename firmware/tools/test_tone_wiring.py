@@ -16,7 +16,8 @@ tests/test_tone.c's. Checked:
     shut, never open it over the other two;
   - the 5C word goes out from tone_send(), called by radio_key_poll before
     key_words() (which clears key_resend: the word again after a mode
-    change), and only as tone_word(): the burst bit only in FM;
+    change), and only as tone_word(): the burst bit only in FM, for at most
+    TONE_BURST_MAX_MS, ending by itself;
   - tone_send and squelch ask for no transmission (no radio_tx_ask, no
     key_tx_want, no tx_guard call, no 58/69 word): the tone keys nothing.
 
@@ -93,8 +94,12 @@ ok(not re.search(r"\bopen\s*=\s*1\s*;", sq[i_and:]), "squelch: nothing opens it 
 
 ts = body(src, "tone_send")
 ok(ts != "", "tone_send() found")
-ok(re.search(r"tone_word\(&radio_tone,\s*radio_tone_burst\s*&&\s*radio\.mode\s*==\s*RADIO_FM\)", ts),
+ok(re.search(r"tone_word\(&radio_tone,\s*burst_on\s*&&\s*radio\.mode\s*==\s*RADIO_FM\)", ts),
    "tone_send: the word is tone_word(), the burst only in FM")
+ok(re.search(r"if\s*\(b\s*>\s*TONE_BURST_MAX_MS\)\s*b\s*=\s*TONE_BURST_MAX_MS;", ts),
+   "tone_send: the burst at most TONE_BURST_MAX_MS")
+ok(re.search(r"\(int32_t\)\(now\s*-\s*burst_end\)\s*>=\s*0\)\)\s*\{\s*radio_tone_burst\s*=\s*b\s*=\s*0;", ts),
+   "tone_send: the burst ends by itself when its time is up")
 ok(re.search(r"if\s*\(key_resend\s*\|\|\s*w\s*!=\s*tone_sent\)", ts),
    "tone_send: on a change and after a mode change")
 ok(len(re.findall(r"\bcmd\(", ts)) == 1 and "cmd(w)" in ts, "tone_send: one word, its own")

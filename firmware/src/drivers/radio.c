@@ -2245,12 +2245,29 @@ static struct rx_dsp rx_dsp_sent = { -1, 0, 0, 0, 0 };
 /* FM's tone squelch, the 5C word (tone_sql.h): on a change (the burst's
  * too, at once) and after a mode change (key_resend). It sets up the next
  * FM transmission's sub-audible tone and the receive decoder; it keys
- * nothing. The burst only in FM. */
+ * nothing. The burst only in FM, for the milliseconds asked
+ * (radio_tone_burst, at most TONE_BURST_MAX_MS), then off by itself. */
 static uint32_t tone_sent;
 
 static void tone_send(void)
 {
-    uint32_t w = tone_word(&radio_tone, radio_tone_burst && radio.mode == RADIO_FM);
+    static uint32_t burst_end;
+    static int burst_was;
+    int b = radio_tone_burst;
+    uint32_t now = tone_ms();
+
+    if (b > TONE_BURST_MAX_MS)
+        b = TONE_BURST_MAX_MS;
+    if (b > 0 && !burst_was) {
+        burst_end = now + (uint32_t)b;
+        burst_was = 1;
+    }
+    if (burst_was && (b <= 0 || (int32_t)(now - burst_end) >= 0)) {
+        radio_tone_burst = b = 0;
+        burst_was = 0;
+    }
+    int burst_on = b > 0;
+    uint32_t w = tone_word(&radio_tone, burst_on && radio.mode == RADIO_FM);
 
     if (key_resend || w != tone_sent) {
         tone_sent = w;
