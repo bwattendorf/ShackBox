@@ -12,4 +12,8 @@ int status_command(int w);
    machine's (rx.h, power), full scale 1. */
 void status_frame(float p);
 
+/* FM's noise squelch reading (nfm.c nfm_quiet(), 0..255) for the
+   S-meter's word, or -1: none (not FM, or transmitting). */
+void status_quiet(int q);
+
 #endif

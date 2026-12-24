@@ -19,7 +19,10 @@
    with COMP, its meter in dB x 10 in bits 25..16 (tx.c) instead;
    subtype 2 while transmitting with BK-IN, bit 16 keyer_hold(): 1 the
    keyer still wants the transmitter, 0 done (keyer.c). In the S-meter's
-   word, bit 15 (ours): WFM stereo, the pilot locked (wfm.c). */
+   word, bit 15 (ours): WFM stereo, the pilot locked (wfm.c); bit 14
+   (ours, #116): FM's noise squelch reading follows in bits 7..0 (nfm.c
+   nfm_quiet(): 0.5 dB of quieting, 0 an empty channel); bit 14 clear,
+   none (not FM, or transmitting). armlink.h has the word. */
 
 #include "board.h"
 #include "arm.h"
@@ -52,6 +55,7 @@
 static float p_iq;              /* the power summed over the reading */
 static int n_frames;
 static int smeter;              /* the field, 0..0x3FF */
+static int quiet = -1;          /* FM's noise reading, -1 none (status_quiet) */
 static int version = -1;        /* the version word to send next, -1: none */
 #define DBG_POLLS 2000          /* polls answered with a debug number */
 static int dbg_left, dbg_word;  /* polls left answering dbg_word */
@@ -270,13 +274,19 @@ int status_command(int w)
       f[0] = 0x14000000 | tx_comp_meter() << 16;
       arm_send(f, 1);
     } else {
-      f[0] = 0x1C000000 | smeter << 16 | (wfm_stereo() ? 0x8000 : 0);
+      f[0] = 0x1C000000 | smeter << 16 | (wfm_stereo() ? 0x8000 : 0) |
+             (quiet >= 0 ? 0x4000 | (quiet & 0xFF) : 0);
       arm_send(f, 1);
     }
     status_frames++;
     return 1;
   }
   return 0;
+}
+
+void status_quiet(int q)
+{
+  quiet = q;
 }
 
 void status_frame(float p)

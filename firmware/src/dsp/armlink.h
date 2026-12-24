@@ -31,7 +31,18 @@
        17......  in stereo only, after each 1A: its right channel
    in slot 0's frames the others leave free; kk 0 stops it. The words
    wait in a short queue (link_audio_take) so that a pair stays a pair
-   when RDS's words take frames. */
+   when RDS's words take frames.
+
+   FM's noise squelch reading (ours, #116), in the S-meter's status word
+   (status.c), the answer to the ARM's poll:
+       1C ss ss rr   bits 25..16 the S-meter, bit 15 WFM stereo,
+                     bit 14 set: bits 7..0 the reading (nfm.c
+                     nfm_quiet()): how far the discriminator's power
+                     above 6 kHz is under an empty channel's, in 0.5 dB
+                     (0 an empty channel, about 15 at 7 dB SINAD, 20 at
+                     20 dB, up to 90 a strong carrier); bit 14 clear:
+                     none (not FM, or transmitting)
+   The ARM's squelch (drivers/fm_sql.c) opens on it. */
 #ifndef ARMLINK_H
 #define ARMLINK_H
 

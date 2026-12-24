@@ -1,0 +1,65 @@
+/* FM's noise squelch (ShackBox, #116): the decision alone, from our
+ * SHARC program's quieting reading (src/dsp/nfm.c nfm_quiet(), sent in
+ * the S-meter's status word, dsp/armlink.h), so it runs under the host
+ * tests (tests/test_fm_sql.c). radio.c's squelch() asks it in FM.
+ *
+ * Stock's FM: SQL up to 30 % always open, 30..50 % a noise squelch, from
+ * 50 % up the S-meter squelch with the tightest noise test as well
+ * (docs/ic705/DSP.md, "FM squelch"). Before this, ShackBox had only the
+ * S-meter squelch (stock's WFM rule) in FM: always open below 50 %.
+ * Here, with our program:
+ *   SQL 0            open (as before)
+ *   SQL 1 .. 126     (to 49 %) the noise squelch: open once the reading
+ *                    is at the threshold or above in FM_SQL_OPEN_N polls
+ *                    running; the threshold from FM_SQL_T_LO (2 dB of
+ *                    quieting, at 1) to FM_SQL_T_HI (10 dB, at 126) in a
+ *                    straight line; closed once it is more than
+ *                    FM_SQL_HYST (3 dB) under the threshold for
+ *                    FM_SQL_HANG_MS (150 ms) running
+ *   SQL 127 .. 255   (50 % up) the noise test at FM_SQL_T_HI, and the
+ *                    S-meter squelch too (radio.c), as stock
+ * No reading (stock's SHARC program, or not FM: @quiet -1): open, the
+ * S-meter squelch alone above 50 % as before.
+ *
+ * Measured on the host (nfm.c on synthetic FM, a 1 kHz tone at 3 kHz
+ * deviation, FIL1; the reading in dB): an empty channel 0 (at most 1 dB
+ * over 1 s); C/N 6 dB (SINAD about 7 dB) 7.6; C/N 8 dB (SINAD about 20)
+ * 10.5; a strong signal at 5 kHz deviation 13 dB for a 3 kHz tone (the
+ * channel filter's distortion above 6 kHz), 16.5 at 2.1 kHz, 30 and more
+ * from 1.2 kHz down. So the tightest threshold, 10 dB, opens on about
+ * 20 dB SINAD, and a strong station's speech never takes the reading
+ * under its 7 dB closing point.
+ *
+ * TSQL (tone squelch, the ctcss branch) is ANDed with this in radio.c's
+ * squelch(), where it says so. Any task; one state per receiver. */
+#ifndef FM_SQL_H
+#define FM_SQL_H
+
+#include <stdint.h>
+
+#define FM_SQL_T_LO 4                   /* the reading's units (0.5 dB) at SQL 1: 2 dB */
+#define FM_SQL_T_HI 20                  /* ... at SQL 126 and up: 10 dB */
+#define FM_SQL_HYST 6                   /* 3 dB */
+#define FM_SQL_OPEN_N 2                 /* polls (about 10 ms each) at the threshold to open */
+#define FM_SQL_HANG_MS 150              /* under the closing point this long to close */
+
+struct fm_sql {
+    uint8_t open;                       /* the noise test passes */
+    uint8_t above;                      /* polls in a row at the threshold, while closed */
+    uint16_t below_ms;                  /* ms in a row under the closing point, while open */
+    uint8_t live;                       /* a reading was judged since the last reset */
+};
+
+/* the opening threshold for @sql (0..255), in the reading's units; 0 for
+ * SQL 0 (none) */
+int fm_sql_threshold(int sql);
+
+/* One poll: @sql 0..255, @quiet the reading 0..255 or -1 none, @dt_ms
+ * since the last poll. 1 the noise test passes (open), 0 closed. */
+int fm_sql_step(struct fm_sql *s, int sql, int quiet, uint32_t dt_ms);
+
+/* open, as at the start or a new frequency; the first reading after it
+ * decides at once (an empty channel closes without the hang) */
+void fm_sql_reset(struct fm_sql *s);
+
+#endif

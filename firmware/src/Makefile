@@ -79,6 +79,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/bt_frames.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c
+DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
            remote/restart.c remote/dsp_cmd.c remote/guard.c remote/tramp.S
@@ -700,6 +701,8 @@ export TEST_SRC_fm_tx := dsp/keyer.c
 # test_dsb_tx: DSB-SC transmit (#115), the same tx.c in the DSB code (RX_DSB)
 TESTS += dsb_tx
 export TEST_SRC_dsb_tx := dsp/keyer.c
+# test_fm_sql: FM's noise squelch (#116), nfm.c's reading and drivers/fm_sql.c
+TESTS += fm_sql
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
 # test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)

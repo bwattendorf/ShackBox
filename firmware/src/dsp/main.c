@@ -69,6 +69,7 @@
 #include "nr.h"
 #include "tpf.h"
 #include "mon.h"
+#include "sqramp.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -108,6 +109,7 @@ static const struct rx_machine *rx = &rx_wfm;   /* the machine running */
 static struct rx_setup setup = { RX_WFM, 0.0f, 0.0f, 0.0f, 0.0f, LP_SHARP };
 static int setup_changed = 1;   /* the machine to pick and reset */
 static int squelch_open = 1;    /* the 01 word's bit 11 */
+static float g_sq = 1.0f;       /* the squelch's fade, 0..1 (sqramp.h) */
 static float speaker_gain;      /* 0 (off) until the ARM's AF word */
 
 /* The 23 word's AGC byte: the time constant's index in Icom's list,
@@ -669,8 +671,13 @@ int main(void)
     if (t > frame_max)
       frame_max = t;
     status_frame(rx->power());  /* the S-meter */
-    if (!squelch_open)
-      a = d = 0.0f;
+    /* FM's noise squelch reading for the ARM (#116, armlink.h) */
+    status_quiet(rx == &rx_nfm && !transmitting && !loopback ? nfm_quiet() : -1);
+    /* the squelch (the ARM's, the 01 word): faded over 5 ms (sqramp.h),
+       not cut, so its closing makes no click */
+    g_sq = sq_ramp(g_sq, squelch_open);
+    a *= g_sq;
+    d *= g_sq;
     l = clamp(a + d);           /* stereo's left and right; both a in mono */
     r = clamp(a - d);
     if (side_test) {            /* the test tone (the 67 word) in their place */

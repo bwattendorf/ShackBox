@@ -684,7 +684,7 @@ the scanner.
 |---|---|
 | MAIN dial | Tunes; on a list page, moves the selection or a value |
 | MULTI dial | Push: the MULTI popup (RF POWER, MIC GAIN, COMP, KEY SPEED, CW PITCH, BK-IN delay and the like, by mode); turn: the value picked. **MONITOR** and RTTY's **TPF** show "not yet" and do not change: there is no audio path for them yet. With the scope's REF or grid picked, it sets them |
-| AF knob | Volume. Push: RF GAIN / SQL. It works on the menu pages too |
+| AF knob | Volume. Push: RF GAIN / SQL (see [The squelch](#the-squelch)). It works on the menu pages too |
 | MENU | The MENU pages (three pages of tiles) |
 | FUNCTION | The FUNCTION popup (or closes a popup) |
 | M.SCOPE | The band scope on or off |
@@ -1056,6 +1056,27 @@ it to `\SHACKBOX\CONFIG`), was imported: the preview named channels
 and wrote them. Not yet tried with a file from a real CHIRP.
 
 ![MEMORY > CHIRP: what IMPORT would do, before anything is written](../site/manual/img/chirp-import.png)
+
+#### The squelch
+
+SQL is 0 to 100 %. In FM (FM and FM-N), with ShackBox's own SHARC program
+(DSPPROG.BIN), it is a noise squelch, as stock's: the SHARC measures the
+noise above the voice band (the hiss of an empty channel) and the squelch
+opens when a signal quiets it.
+
+- 0 %: always open.
+- 1 to 49 %: the noise squelch alone. Low settings open on weak, noisy
+  signals; at 49 % it wants a fairly clean signal (about 20 dB SINAD). It
+  opens about 30 ms after a signal comes and closes about 150 ms after
+  it goes, with 3 dB between the opening and closing points so a weak
+  signal does not chatter. A strong station's speech never closes it.
+- 50 % and up: the noise squelch at its tightest and the S-meter squelch
+  too: 50 % any S-meter reading, about 75 % S9, 100 % about S9+60 dB.
+
+The audio fades out over 5 ms when it closes, with no click. In WFM, AM,
+SSB and CW, SQL is the S-meter squelch only (open below 50 %). With
+stock's SHARC program FM is the same (no noise reading). Built and tested
+on the PC on synthetic FM; not yet checked on the radio.
 
 #### SCAN
 

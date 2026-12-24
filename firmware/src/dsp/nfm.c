@@ -14,6 +14,17 @@
 
        z --> low-pass SOFT 0.57 BW --> angle(y y'*) --> low-pass 3 kHz
            --> de-emphasis --> DC blocker --> x K_GAIN
+                                       \--> high-pass 6 kHz --> power:
+                                            the noise squelch's reading
+
+   The noise squelch's reading (ShackBox, #116; nfm_quiet(), rx.h): the
+   discriminator's power above 6 kHz, before the audio low-pass, where
+   speech never is (the transmitter's 3 kHz low-pass). With no signal
+   the discriminator gives the angle of noise: a fixed, loud output
+   whatever the noise's level; a carrier quiets it by its C/N (FM's
+   quieting). The reading is how far under the empty channel's that
+   power is (QUIET_REF, by the width), in 0.5 dB, 0..255, averaged over
+   10 ms, every 1 ms. The ARM's squelch (drivers/fm_sql.c) opens on it.
 
    The S-meter (power()): the carrier's power, not the channel's noise.
    The IQ's power after the channel low-pass is the carrier's plus all
@@ -32,6 +43,7 @@
 
 #include "rx.h"
 #include "filt.h"
+#include "fmath.h"
 
 /* ShackBox (2026-12-23): FM's speech high-pass, nfm_voice() (rx.h), for
    the speaker, the headphones and the headset alone (main.c); the PC's
@@ -78,6 +90,25 @@ float nfm_voice(float a)
 #define SM_EVERY 48                     /* frames between meter estimates: 1 ms */
 #define NOISE_REF_HZ 500.0f             /* the noise shown: as much as CW's filter passes */
 
+/* The reading's high-pass: Butterworth, order 4, 6 kHz (-25.5 dB at
+   3 kHz, -39.8 at 2 kHz):
+       scipy.signal.butter(4, 6000, 'high', fs=48000, output='sos')
+   two sections b0 b1 b2 a1 a2 (a0 = 1), run by lp_run() */
+static const float noise_c[2][5] = {
+  { 0.34682181f, -0.69364362f, 0.34682181f, -0.85539793f, 0.20971536f },
+  { 1.0f, -2.0f, 1.0f, -1.11302985f, 0.57406192f },
+};
+#define K_NQ (1.0f / 480.0f)    /* the reading's average: 10 ms */
+/* An empty channel's power above 6 kHz, by the width: the angle of
+   noise, whatever its level, through the channel filter. Measured on
+   the host (complex white noise, this file): 0.977 at 15 kHz, 0.468 at
+   10, 0.240 at 7; (bw / 15 kHz)^2 x 0.98 is within 0.5 dB of each */
+#define QUIET_REF(bw) (0.98f * ((bw) / 15000.0f) * ((bw) / 15000.0f))
+static struct lp noise_hp;
+static float pn;                /* the power above 6 kHz, averaged */
+static float pn_ref;            /* an empty channel's at this width (reset) */
+static int quiet;               /* the reading, 0.5 dB under pn_ref, 0..255 */
+
 static struct lp lp_i, lp_q, lp_a;
 static float pa, pb;            /* y[n-1] */
 static float d, x1, h;          /* de-emphasis, DC blocker */
@@ -110,6 +141,24 @@ static void nfm_reset(const struct rx_setup *s)
   gate = 8.0f / sqrt_(0.2f * bw);       /* 4 spreads of noise's estimate */
   noise_k = bw > NOISE_REF_HZ ? NOISE_REF_HZ / bw : 1.0f;
   voice_reset();                /* ShackBox: the speaker's high-pass (top) */
+  {
+    int k, j;
+
+    noise_hp.n = 2;
+    for (k = 0; k < 2; k++) {
+      for (j = 0; j < 5; j++)
+        noise_hp.c[k][j] = noise_c[k][j];
+      noise_hp.s1[k] = noise_hp.s2[k] = 0.0f;
+    }
+  }
+  pn_ref = QUIET_REF(bw);
+  pn = pn_ref;                  /* as an empty channel until measured */
+  quiet = 0;
+}
+
+int nfm_quiet(void)
+{
+  return quiet;
 }
 
 /* the carrier's power from the averages, plus the share of the noise
@@ -140,14 +189,20 @@ static float nfm_frame(const struct rx_frame *f)
   v = a * a + b * b;
   m2 += K_SM * (v - m2);
   m4 += K_SM * (v * v - m4);
-  if (++sm_n >= SM_EVERY) {
-    sm_n = 0;
-    meter = meter_now();
-  }
   /* angle of (a + jb)(pa - j pb) */
   v = atan2_(b * pa - a * pb, a * pa + b * pb) * K_DEV;
   pa = a;
   pb = b;
+  a = lp_run(&noise_hp, v);     /* the noise squelch's band (top) */
+  pn += K_NQ * (a * a - pn);
+  if (++sm_n >= SM_EVERY) {
+    float q;
+
+    sm_n = 0;
+    meter = meter_now();
+    q = 6.0206f * log2f_(pn_ref / (pn + 1e-20f));       /* 2 x dB */
+    quiet = q <= 0.0f ? 0 : q >= 255.0f ? 255 : (int)(q + 0.5f);
+  }
   v = lp_run(&lp_a, v);
   d += K_DEEMPH * (v - d);
   h = d - x1 + K_DC * h;

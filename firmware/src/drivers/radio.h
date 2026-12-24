@@ -55,6 +55,7 @@ struct radio_state {
     /* from the DSP's status words (radio_poll), once the receiver is up */
     volatile int smeter;                /* S-meter, 0..0x3FF (0x100 about S9); -1 none yet */
     volatile int stereo;                /* WFM: our DSP has the stereo pilot */
+    volatile int quiet;                 /* FM: our DSP's noise squelch reading, 0..255; -1 none (fm_sql.h) */
     volatile int ovf;                   /* the ADC overloads (type 9) */
     volatile int squelch_open;          /* the audio is on (radio.c, squelch()) */
     volatile int scope_khz;             /* the band scope's span, kHz across; 0 none */

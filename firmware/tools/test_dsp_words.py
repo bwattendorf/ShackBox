@@ -18,7 +18,12 @@ came to use 0x6F (va3bpf/Open705 bf75c78). This checks:
   - REPLAY_WORD is none of the words the stock firmware sends at start
     (drivers/dsp.c startup_words) nor one upstream's SHARC program takes;
   - FM's speech high-pass (nfm_voice) reaches the speaker and headset
-    alone, not the PC's USB slot or the ARM's feed.
+    alone, not the PC's USB slot or the ARM's feed;
+  - FM's noise squelch (#116): the SHARC's reading goes out in the
+    S-meter's word only from the FM machine while receiving, the
+    squelch fades the audio (sqramp.h) before every output takes it, no
+    hard cut; radio.c reads bit 14 and bits 7..0 from our program only
+    and asks fm_sql_step() in FM.
 
 Prints "test_dsp_words: N checks, M failed"; exit 1 on a failure.
 """
@@ -185,6 +190,26 @@ def main():
     ok("buf_o[wr + 1] = to_word(a);" in flat, "dsp/main.c: the PC's USB slot keeps the machine's audio")
     ok(re.search(r"buf_o\[wr\] = to_word\(audio_out & 2 \? clamp\(v \*", flat) is not None,
        "dsp/main.c: the headset gets the high-passed v")
+    # FM's noise squelch (ShackBox, #116; tests/test_fm_sql.c has the
+    # reading and the decision)
+    ok(re.search(r"status_quiet\(rx == &rx_nfm && !transmitting && !loopback \? nfm_quiet\(\) : -1\);",
+                 flat) is not None, "dsp/main.c: the noise reading only from rx_nfm, receiving")
+    sq = flat.find("g_sq = sq_ramp(g_sq, squelch_open);")
+    ok(sq >= 0 and flat.find("a *= g_sq; d *= g_sq;") > sq, "dsp/main.c: the squelch fades a and d (sqramp.h)")
+    ok(0 <= sq < flat.find("link_audio(l, r,") and sq < flat.find("buf_o[wr + 1] = to_word(a);"),
+       "dsp/main.c: the fade before the ARM's feed and the PC's slot")
+    ok(re.search(r"if \(!squelch_open\) a = d = 0\.0f;", flat) is None, "dsp/main.c: no hard cut at the squelch")
+    status_c = re.sub(r"\s+", " ", strip_comments((ROOT / "dsp/status.c").read_text()))
+    ok("(quiet >= 0 ? 0x4000 | (quiet & 0xFF) : 0)" in status_c,
+       "dsp/status.c: the reading in bits 7..0 with bit 14, in the S-meter's word")
+    radio_c = re.sub(r"\s+", " ", strip_comments((ROOT / "drivers/radio.c").read_text()))
+    ok("radio.quiet = type == 1 && dsp_from_sd && (w & 0x4000) ? (int)(w & 0xFF) : -1;" in radio_c,
+       "drivers/radio.c: the reading from our program only (bit 14)")
+    sqb = re.sub(r"\s+", " ", body(strip_comments((ROOT / "drivers/radio.c").read_text()), "squelch"))
+    ok(re.search(r"if \(radio\.mode == RADIO_FM\) \{.*open = fm_sql_step\(&fm_sq, radio\.sql, q,", sqb) is not None,
+       "drivers/radio.c: squelch() asks fm_sql_step() in FM")
+    ok("open = open && radio.smeter >= 0" in sqb, "drivers/radio.c: from 50 % the S-meter's test as well, not instead")
+
     up = None
     for ref in ("upclone/develop", "up/develop"):
         try:

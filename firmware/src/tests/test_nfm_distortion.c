@@ -22,6 +22,7 @@
 #include <stdio.h>
 #include "../dsp/filt.c"
 #include "../dsp/agc.c"
+#include "../dsp/fmath.c"          /* nfm.c's noise squelch reading (log2f_) */
 #include "../dsp/nfm.c"
 
 #define N_SKIP 9600                     /* 200 ms: the filters, the DC blocker */

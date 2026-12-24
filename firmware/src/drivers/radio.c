@@ -44,6 +44,7 @@
 #include "../app/morse_play.h"
 #include "ptt_route.h"
 #include "settings.h"
+#include "fm_sql.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -346,6 +347,7 @@ void radio_init(void)
     radio.rf_gain = 255;                /* as 2300FF03 above */
     radio.bt_volume = 0x33;             /* as 52808033 above */
     radio.smeter = -1;                  /* no status word yet */
+    radio.quiet = -1;
 }
 
 /* ------------------------------------------------------------ the front end */
@@ -1362,6 +1364,7 @@ int radio_restart(uint32_t hz, int mode)
     scope_force = 1;
     radio.rx = 0;                       /* radio_set: every mode word again */
     radio.smeter = -1;
+    radio.quiet = -1;
     if (radio_set(hz, mode) < 0)
         return -1;
     radio_volume(radio.volume);
@@ -1433,7 +1436,7 @@ void radio_rf_gain(int v)
 
 /* The squelch level, as the stock firmware's SQL byte (DSP.md, "FM
  * squelch"). The DSP gets no word for it; squelch() below opens and closes
- * the audio from the S-meter. */
+ * the audio from the S-meter and, in FM, our SHARC's noise reading. */
 void radio_sql(int v)
 {
     radio.sql = v < 0 ? 0 : v > 255 ? 255 : v;
@@ -1478,6 +1481,8 @@ static void file_word(uint32_t w)
         radio.smeter = (int)(w >> 16 & 0x3FF);
         radio.ovf = type == 9;
         radio.stereo = type == 1 && dsp_from_sd && (w & 0x8000) != 0;  /* ours: WFM's pilot */
+        /* ours: FM's noise squelch reading (dsp/armlink.h, #116) */
+        radio.quiet = type == 1 && dsp_from_sd && (w & 0x4000) ? (int)(w & 0xFF) : -1;
     }
 }
 
@@ -1593,10 +1598,35 @@ int radio_smeter_db(int m)
  *   - from 127: open while S > S_T, S_T = (SQL - 127) * 16383 / 128, and
  *     S_T + 364 to open again once closed. S is radio_smeter_scaled().
  * So 50% opens on any signal, about 75% needs S9, 100% about S9+60 dB.
- * Closed: bit 11 of the 01 word clear (audio_word). */
+ * In FM with our SHARC program, the noise squelch too (fm_sql.h, #116):
+ * SQL 1..126 the noise test alone, from 127 the noise test at its
+ * tightest and the S-meter's; SQL 0 open. With stock's program (no
+ * reading) as WFM.
+ * Closed: bit 11 of the 01 word clear (audio_word); our SHARC fades the
+ * audio over 5 ms (dsp/sqramp.h). */
+static struct fm_sql fm_sq;             /* FM's noise squelch (fm_sql.h) */
+
 static void squelch(void)
 {
     int open = 1;
+    static uint32_t sq_at;              /* ticks() at the last call */
+    static uint32_t sq_hz;
+    static int sq_mode = -1;
+    uint32_t dt = (ticks() - sq_at) / TICKS_PER_MS;
+
+    sq_at = ticks();
+    if (radio.hz != sq_hz || radio.mode != sq_mode) {
+        fm_sql_reset(&fm_sq);           /* a new channel: its first reading decides */
+        sq_hz = radio.hz;
+        sq_mode = radio.mode;
+    }
+    if (radio.mode == RADIO_FM) {
+        int q = radio.quiet;
+
+        if (dsp_from_sd && q < 0 && radio.smeter < 0)
+            q = 0;                      /* ours, no word yet: as an empty channel */
+        open = fm_sql_step(&fm_sq, radio.sql, q, dt > 1000 ? 1000 : dt);
+    }
 
     /* Not in the digital voice modes: there the audio is the vocoders'
      * (voc_cmd.c), silence without a call. DMR direct sends in one
@@ -1608,8 +1638,10 @@ static void squelch(void)
 
         if (!radio.squelch_open)
             t += 364;
-        open = radio.smeter >= 0 && radio_smeter_scaled(radio.smeter) > t;
+        open = open && radio.smeter >= 0 && radio_smeter_scaled(radio.smeter) > t;
     }
+    /* TSQL (the tone squelch, ctcss branch) goes here: open = open && the
+     * tone heard, in FM only, after the noise and S-meter tests */
     /* Sent on a change, and again every second: a lost 01 word left our
        SHARC's squelch open with the ARM's closed, full FM noise on the
        USB audio until the next PTT [HW, 2026-12-11]. */

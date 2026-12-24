@@ -110,6 +110,11 @@ extern const struct rx_machine rx_nfm;          /* nfm.c */
    through it, for the speaker, headphones and headset only (main.c);
    reset with rx_nfm */
 float nfm_voice(float a);
+/* FM's noise squelch reading (ShackBox, #116, nfm.c): how far the
+   discriminator's power above 6 kHz is under an empty channel's, in
+   0.5 dB, 0..255 (0 the empty channel's or louder); every 1 ms, over
+   10 ms. status.c sends it in the S-meter's word (armlink.h) */
+int nfm_quiet(void);
 extern const struct rx_machine rx_dsb;          /* dsb.c */
 extern const struct rx_machine rx_isb;          /* isb.c: RX_ISB, RX_ISB_U, RX_ISB_L */
 /* ISB's two sides' last samples, before the AGC (isb.c) */
