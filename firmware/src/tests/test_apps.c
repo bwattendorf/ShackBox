@@ -305,8 +305,25 @@ static void test_back(void)
     CHECK_EQ(apps_back(&h), 0);
 }
 
+/* the APPS list's pictures (apps_icon): each known app its own, any other
+ * file (and none) the generic one */
+static void test_icons(void)
+{
+    CHECK_EQ(apps_icon("XARA.BIN"), APPS_ICON_XARA);
+    CHECK_EQ(apps_icon("HAMCLOCK.BIN"), APPS_ICON_HAMCLOCK);
+    CHECK_EQ(apps_icon("FREEDV.BIN"), APPS_ICON_FREEDV);
+    CHECK(apps_icon("XARA.BIN") != apps_icon("HAMCLOCK.BIN"));
+    CHECK(apps_icon("HAMCLOCK.BIN") != apps_icon("FREEDV.BIN"));
+    CHECK(apps_icon("FREEDV.BIN") != apps_icon("XARA.BIN"));
+    CHECK_EQ(apps_icon("MYAPP.BIN"), APPS_ICON_APP);
+    CHECK_EQ(apps_icon("XARA.BI"), APPS_ICON_APP);
+    CHECK_EQ(apps_icon(""), APPS_ICON_APP);
+    CHECK_EQ(apps_icon(0), APPS_ICON_APP);
+}
+
 int main(void)
 {
+    test_icons();
     test_list();
     test_start();
     test_back();

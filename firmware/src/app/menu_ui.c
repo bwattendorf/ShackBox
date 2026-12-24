@@ -624,6 +624,28 @@ static void on_icon_draw(lv_event_t *e)
     draw_icon((enum icon)ic);
 }
 
+/* the APPS list's rows (apps_ui.c): an app's picture at the row's left */
+static void on_app_icon_draw(lv_event_t *e)
+{
+    static const uint8_t pic[] = { I_APPS, I_ARQ, I_CLOCK, I_VOICE };     /* APPS_ICON_* (apps.h) */
+    lv_obj_t *o = lv_event_get_target(e);
+    unsigned ic = (unsigned)(uintptr_t)lv_event_get_user_data(e);
+    lv_area_t a;
+
+    lv_obj_get_coords(o, &a);
+    ilayer = lv_event_get_layer(e);
+    ix = a.x1 + 4;
+    iy = a.y1 + (lv_area_get_height(&a) - 30) / 2;
+    icol = ui_c(UI_CYAN);
+    draw_icon((enum icon)pic[ic < sizeof pic ? ic : 0]);
+}
+
+void menu_ui_app_icon(lv_obj_t *o, int icon)
+{
+    lv_obj_remove_event_cb(o, on_app_icon_draw);        /* the row's app before, if any */
+    lv_obj_add_event_cb(o, on_app_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(uintptr_t)icon);
+}
+
 /* ------------------------------------------------------------ what the pages hold */
 
 enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,

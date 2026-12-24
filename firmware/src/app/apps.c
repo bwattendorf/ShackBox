@@ -62,6 +62,18 @@ int apps_state(void)
     return s.state;
 }
 
+int apps_icon(const char *file)
+{
+    static const struct { const char *file; int icon; } known[] = {
+        { "XARA.BIN", APPS_ICON_XARA }, { "HAMCLOCK.BIN", APPS_ICON_HAMCLOCK }, { "FREEDV.BIN", APPS_ICON_FREEDV },
+    };
+
+    for (unsigned i = 0; file && i < sizeof known / sizeof known[0]; i++)
+        if (!strcmp(file, known[i].file))
+            return known[i].icon;
+    return APPS_ICON_APP;
+}
+
 int apps_list(struct apps_entry *out, int max)
 {
     int n;

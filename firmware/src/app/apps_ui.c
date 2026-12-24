@@ -102,7 +102,7 @@ void apps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         l = ui_text(b, &ui_font_semi_14, UI_FG, "");
-        lv_obj_align(l, LV_ALIGN_LEFT_MID, 6, 0);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 50, 0);      /* the app's picture before it (show) */
         lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
         u.row[i] = l;
     }
@@ -127,6 +127,8 @@ static void show(void)
             continue;
         }
         lv_obj_remove_flag(box, LV_OBJ_FLAG_HIDDEN);
+        menu_ui_app_icon(box, apps_icon(e->file));     /* the picture of the app now on this row */
+        lv_obj_invalidate(box);
         if (e->why) {
             char r[64];
 
