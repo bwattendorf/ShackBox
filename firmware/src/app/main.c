@@ -71,6 +71,7 @@
 #include "cfg_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
+#include "card_boot.h"
 #include "splash.h"
 #include "start_why.h"
 #include "wdt.h"
@@ -430,6 +431,10 @@ static void gui_task(void *arg)
 
                 if (tx_guard_note(t, sizeof t))
                     menu_ui_note(t);
+            }
+            if (card_boot_note && radio_ui_shown()) {   /* a fake or failing SD card, once (card_boot.h) */
+                radio_ui_toast(card_boot_note);
+                card_boot_note = 0;
             }
             if (fpga_start_note && radio_ui_shown()) {  /* the FPGA's start, once (fpga_choice.h) */
                 radio_ui_toast(fpga_start_note);
@@ -838,6 +843,7 @@ static void card_ready(void)
      * Function > FPGA says so (settings_load ran before this: remote_task.c) */
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
+    card_boot_check();                  /* a fake-capacity card named, before anything writes it; reads only (card_boot.h) */
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
     upd_run_start();                    /* a cut online update mended (and a restart) before anything else
                                            writes the card (upd_run.h); nothing taken when none */

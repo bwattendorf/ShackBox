@@ -16,6 +16,10 @@ BANDPOP_CLR=CLR
 LOWBATT_WARN=Battery low: charge it or connect external power soon.
 LOWBATT_OFF=Battery nearly empty: saving the settings and the log, switching off.
 
+# src/app/card_boot.c: the SD card's start-up check (app/card_check.h)
+CARD_FAKE=This SD card may be FAKE: it says %u MB but repeats after %u MB. Copy your files off and use another card.
+CARD_UNREADABLE=This SD card does not read %u MB in: it may be fake or failing. Copy your files off.
+
 # src/ui/entry.c
 ENTRY_DEL=DEL
 ENTRY_ENT=ENT

@@ -14,6 +14,8 @@ enum str_id {
     STR_BANDPOP_CLR,
     STR_LOWBATT_WARN,
     STR_LOWBATT_OFF,
+    STR_CARD_FAKE,
+    STR_CARD_UNREADABLE,
     STR_ENTRY_DEL,
     STR_ENTRY_ENT,
     STR_ENTRY_SPACE,
@@ -2682,6 +2684,8 @@ enum str_id {
 #define STR_BANDPOP_CLR_EN "CLR"
 #define STR_LOWBATT_WARN_EN "Battery low: charge it or connect external power soon."
 #define STR_LOWBATT_OFF_EN "Battery nearly empty: saving the settings and the log, switching off."
+#define STR_CARD_FAKE_EN "This SD card may be FAKE: it says %u MB but repeats after %u MB. Copy your files off and use another card."
+#define STR_CARD_UNREADABLE_EN "This SD card does not read %u MB in: it may be fake or failing. Copy your files off."
 #define STR_ENTRY_DEL_EN "DEL"
 #define STR_ENTRY_ENT_EN "ENT"
 #define STR_ENTRY_SPACE_EN "SPACE"
@@ -5350,6 +5354,8 @@ static const char *const lang_key_names[STR_N] = {
     "BANDPOP_CLR",
     "LOWBATT_WARN",
     "LOWBATT_OFF",
+    "CARD_FAKE",
+    "CARD_UNREADABLE",
     "ENTRY_DEL",
     "ENTRY_ENT",
     "ENTRY_SPACE",
