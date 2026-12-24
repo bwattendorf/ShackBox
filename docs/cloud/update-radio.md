@@ -11,6 +11,73 @@ only: a new module, its tests and tooling, a console command, sd_paths
 entries. Not wired into start-up, menus or the Wi-Fi task; built only
 with `make UPDATE=1` (see RAM below).
 
+## 2026-12-24: built in, over Wi-Fi (branch online-update)
+
+The laptop session of 2026-12-24 (Bruce: "lets fix the online upgrade")
+did items 1 to 7 below. **PC-tested and ARM-built only; nothing ran on a
+radio.**
+
+- **In every build** (no `UPDATE=1` any more). RAM: the web server's
+  connections (28.9 KB) and the update's own state moved to the unused
+  RAM between the hand-over block and the log (`MID`, 0x209C0400, rtos/app.ld
+  `.midbss`, cleared by start.S), and the heap's BOOT-gap part starts
+  16 KB lower (0x20748000; `HEAP_LOW_BYTES` 288 KB, the heap's size the
+  same; BOOT.BIN keeps ~12 KB to grow, boot_gap.py checks it). The build:
+  34848 bytes free (32768 needed).
+- **Wi-Fi transport** `app/upd_net.c`: `struct upd_io` over the module's
+  TLS stream (tcp_stream.h), docs/UPDATE_MANIFEST.md "Where the radio
+  looks". It runs in the `updnet` task (24 KB stack) while the remote
+  task, which owns the card, waits and feeds the watchdog; nothing at
+  interrupt time.
+- **Start-up** `app/upd_run.c`: `upd_run_start()` in main.c's card_ready,
+  right after `sdp_start()` and before the settings, logs and moves use
+  the card: a cut update is mended (and the radio restarts) or a broken
+  card reported. `upd_run_poll()` in card_poll runs the page's jobs.
+- **The page** SET > Online Update (`app/upd_ui.c`, its words and keys
+  from `app/upd_view.c`): the running version, release and channel;
+  CHECK (manual only); the offer (version, release, files, size, newer /
+  same / older / other channel / cannot update) and its signed notes line;
+  DOWNLOAD with progress (files to temporary names, each checked); INSTALL
+  (restarts); GO BACK (the kept version; restarts); a status line that
+  always says why, and a hint (Transmit ON, Wi-Fi not joined, the battery
+  low, a mended start). DOWNLOAD, INSTALL and GO BACK are refused while
+  keyed, while Transmit is ON (SET > Function > Transmit) or on a low
+  battery; CHECK writes nothing and is allowed.
+- **Keys**: `app/update_keys.h` holds only Bruce's release public key
+  (34cc2203...cf8007); `tools/test_update_keys.py` fails if it is not
+  exactly that key or if the tests' TEST key is there.
+- **Release number and channel**: `make UPD_SEQ=N UPD_CHANNEL=0|1`
+  (0 release, 1 beta; default 0 and beta: any signed beta release is
+  newer).
+- **Release side**: `tools/site_update.py` lays a release zip out as
+  `site/update/<channel>/` with an UNSIGNED `MANIFEST.TXT`
+  (`shackbox-sign manifest`); docs/RELEASE_CHECKLIST.md "Online update"
+  has Bruce's sign, verify and publish steps. The manifest gained an
+  optional signed `notes` line (`shackbox-sign manifest --notes`).
+
+Tests (2026-12-24, WSL): test_upd_net 193/0 (good, redirects, every
+failure; 7 failed before a fix of its carry length), test_update 16008/0
+with the new Wi-Fi cases (a good install; a manifest changed after
+signing: refused before any file, nothing written; a file not matching its
+SHA-256: reason 1; cut short and Wi-Fi lost mid-file: reason 3; each time
+R1 kept, no leftovers, the card clean and the next start with nothing to
+mend; the notes line; a download left at power-off seen at start),
+test_upd_view 187/0, test_menu_nav 5529/0, test_update_keys 8/0 (3
+failed on the old empty table), test_upd_start 3/0 (3 failed on the old
+main.c), test_site_update 15/0, cargo test for update and shackbox-sign.
+
+### Still needs a radio
+
+- A CHECK, DOWNLOAD, INSTALL and GO BACK against a real signed manifest
+  on shackbox.app (none is published yet), over the module's TLS.
+- Wi-Fi switched off, and the battery pulled, in the middle of a
+  download and of an install; the start after it.
+- A new BOOT.BIN installed this way (whether the hook is happy with it).
+- The page's layout and words on the screen (the Japanese ones too).
+- Other card writers (log_card, the power task's settings save) are not
+  paused while an update runs: only the remote task's card work is.
+  Not seen to clash on the PC; watch for it on the radio.
+
 The format and the planner are `docs/UPDATE_MANIFEST.md` and
 `crates/update` (cloud/online-update, merged). **No change to
 crates/update or the ffi** was needed.
