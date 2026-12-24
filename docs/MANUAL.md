@@ -1414,11 +1414,11 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, DR, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS, JS8 |
 
 Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
-OLIVIA, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
+OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
 radio yet: treat them as coming (see their sections below). Anything on
 them that could transmit goes through the same transmit guard (Transmit
 OFF by default, the 1 % cap), is locked in this release, and is for the
@@ -1927,6 +1927,42 @@ TX is **locked** in this release ("Olivia TX: locked (bench check
 first)"). Our transmitter sends its own constant-envelope waveform, and
 receiver and transmitter have been tested only against each other, not
 against other Olivia programs. Status: **PC-tested, radio check
+pending**; TX: **Transmit: bench only** (locked).
+
+#### JS8
+
+DIGITAL > JS8 (page 4, Tools): JS8 keyboard chat. JS8 runs as a card
+app, `\IC-705\APPS\JS8.BIN`, because its receiver needs 0.2 to 1.6 MB
+of memory, more than ShackBox has free. The page says so; **START** hands
+the radio over to JS8.BIN (checked whole first, as APPS does), and
+**EXIT** in JS8.BIN brings ShackBox back on this page, band and mode.
+JS8.BIN is built with the firmware (`build/apps/JS8.BIN`); copy it to
+`\IC-705\APPS` on the card.
+
+In JS8.BIN: put the radio in USB. Slots follow the GPS's UTC time (none
+without it). Each slot's frames are listed, newest at the bottom: the
+time, SNR, audio Hz and the text; a message's last frame shows the whole
+message. The top line shows the speed, the band searched and the TX
+offset.
+
+- **SPEED** steps Normal (15 s slots), Fast (10 s), Turbo (6 s) and Slow
+  (30 s).
+- **OFFSET** puts the TX offset back at 1500 Hz; MULTI moves it 10 Hz a
+  step (300 to 2650 Hz).
+- **CLEAR** empties the list.
+- **TX** opens a keyboard for one message (up to 40 characters), sent a
+  frame a slot, USB and HF only. **STOP** ends it; EXIT does too.
+
+Heartbeats, CQs, directed commands, compound calls and plain text are
+read. JSC-compressed text needs JS8's dictionary, which is not on the
+radio yet (its third-party rights are being reviewed): such frames show
+as not readable, and only Normal can send plain text.
+
+Our own JS8, ported from JS8Core (MIT): it decodes our frames and
+JS8Core's on a PC (about 1.5 to 2 dB less sensitive than JS8Core's
+decoder); Turbo follows JS8Core's test tool only. Not tried on the air or
+against other JS8 programs yet. TX is **locked** in this release ("JS8
+TX: locked (bench check first)"). Status: **PC-tested, radio check
 pending**; TX: **Transmit: bench only** (locked).
 
 #### ARDOP

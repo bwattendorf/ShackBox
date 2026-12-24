@@ -5,8 +5,8 @@ layer, ported from [JS8Core](https://github.com/JS8Call-improved/JS8Core)
 (MIT, commit 3d9fc41150a8b0225aa2abeca8fe5957cc0def2a; licence and
 credits in `crates/js8/LICENSE-js8core`, sources per table in
 `docs/PROVENANCE.md`). Nothing in it keys a radio: the transmit side makes
-frames, tones and audio samples only. It is not wired into the firmware
-yet (plan below).
+frames, tones and audio samples only. On the radio it runs in the card
+app JS8.BIN (below), its transmit locked.
 
 ## What is there
 
@@ -118,29 +118,35 @@ decode in the sweep (it fails on one) or in noise alone.
   JS8CORE=...`). No recording of a real JS8 signal has been tried: the
   receiver is unverified on off-air audio.
 
-## Receive-only page plan (not done)
+## On the radio: the card app JS8.BIN
 
-A first firmware step, receive only, nothing keyed:
+JS8 does not fit in APP.BIN: built inside it (receiver in the shared
+receiver area, page, sender) the link failed, its `.bss` ending 50,112
+bytes past the MMU table that ends APP.BIN's RAM (measured, ARM link of
+this branch; the floor is 32,768 bytes free, so about 83 kB short). So it
+is a card app, `\IC-705\APPS\JS8.BIN` (firmware/src/apps/js8/js8_app.c,
+on the app kit, docs/APPS.md), started from MENU 2 > DIGITAL > JS8 (page
+4, Tools, its own icon: a chat bubble with three stepping tones; the page
+is app/js8_go.c). APP.BIN keeps 33,056 bytes free with the launcher page
+(measured).
 
-1. Memory: add `SBX_RXMODE_JS8` to the shared receiver area
-   (`shackbox_rxmode.h`); JS8 Normal with the audio kept needs about
-   820 kB; the area is as large as its largest user (WSPR, "most of a
-   megabyte" in shackbox_rxmode.h): check `sbx_rxmode_bytes()` before
-   relying on it. Slow needs 1.6 MB, so
-   Slow either runs without the audio kept (one pass) or with a narrower
-   band. The receiver takes caller memory, so the area can lend it bytes
-   (`sbx_js8_init` on the area).
-2. Audio: the FT8 task's 12 kHz feed (`sbx_audio_add(12000, ...)`); start
-   each slot on the UTC second (GPS or SNTP time), push, then
-   `sbx_js8_finish` from the low-priority task after the slot, as FT8.
-   The decode time on the ARM is not measured.
-3. Page: a list of decodes (time, frequency offset, SNR, text), a
-   "messages" view of joined messages and directed calls to the operator's
-   call, the band (frequency presets 7.078, 14.078 MHz and so on, checked
-   against the JS8 calling frequencies before use) and submode selection.
-4. Dictionary: if `JS8JSC.BIN` is on the card, read through
-   `sbx_js8_set_dict` with an SD read callback (a block cache of a few
-   sectors); otherwise show JSC frames as not readable.
-5. Transmit stays out until the receive page has heard real stations:
-   frames come from `sbx_js8_frames`, and keying must go through the
-   transmit switch, power cap and watchdog like every other mode.
+- Receive (app/js8_rx.c): the app's js8 task (VFP) takes the 16 kHz
+  receive audio, converts it to 12 kHz (`sbx_audio_add`), feeds each slot
+  on the GPS's UTC and decodes it at the slot's end (`sbx_js8_finish`).
+  The receiver lives in the app's free RAM (`app_kit_spans`, 5.4 MB in
+  the biggest span), so every speed runs with the slot's audio kept
+  (three passes). The decode time on the ARM is not measured yet.
+- Screen (app/js8_ui.c): SPEED, OFFSET (MULTI 10 Hz a step), CLEAR, TX,
+  STOP, EXIT; the frames heard, newest at the bottom. English only in the
+  app; the launcher page has English and Japanese.
+- Transmit (app/js8_tx.c): frames from `sbx_js8_frames`, tones from
+  `sbx_js8_tones`, sent as the FREQ carrier (Q15 of 4000 Hz at 24 kHz),
+  one frame a slot from its start (plus the radio's keying time, not
+  measured), on gen_tx with its own source `TXG_SRC_JS8` (27 s, 5
+  key-ups a touch, 60 an hour, 3 s gap) and its own lock
+  `GEN_TX_BENCH_JS8 0`. Never keyed: nothing in this branch unlocks it.
+  `tests/test_js8_tx.c` checks the refusals, the slot timing, that each
+  frame's values are the library's tones, and that our receiver reads
+  every frame back from those values (host build of the library).
+- Not on the radio yet: the JSC dictionary (rights review pending), so
+  JSC frames show as not readable and only Normal sends plain text.

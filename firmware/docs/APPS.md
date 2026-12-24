@@ -12,7 +12,9 @@ shackbox-modes, which needs about 6 MB of heap, more than ShackBox can
 spare beside everything else it runs. The next one planned is a
 full-screen HamClock (HAMCLOCK.BIN) that also runs the hotspot.
 **FREEDV.BIN** (docs/FREEDV.md) is FreeDV 700D/700E/1600 with codec2,
-too big for APP.BIN's RAM.
+too big for APP.BIN's RAM. **JS8.BIN** (docs/JS8.md) is JS8 (our own,
+from JS8Core, MIT), started from MENU 2 > DIGITAL > JS8; its transmit
+is locked (`GEN_TX_BENCH_JS8` 0).
 
 ## On the card
 

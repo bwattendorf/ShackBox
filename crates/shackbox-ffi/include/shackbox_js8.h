@@ -17,8 +17,8 @@
  * frame that ends one has complete = 1 and sbx_js8_message gives it.
  * JSC text needs the dictionary file (JS8JSC.BIN from tools/js8jsc), read
  * through sbx_js8_set_dict's callback a block at a time. Decodes our own
- * synthetic audio on a PC; NOT tried on a radio or on real off-air audio,
- * and nothing feeds it audio yet.
+ * synthetic audio on a PC; NOT tried on a radio or on real off-air audio;
+ * on the radio the card app JS8.BIN (firmware/src/apps/js8) feeds it.
  *
  * Transmit: frames and tones only, nothing here keys a radio; anything
  * that keys must go through the transmit switch, the power cap and the
