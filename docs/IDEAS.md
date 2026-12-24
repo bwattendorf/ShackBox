@@ -703,7 +703,8 @@ Status: In progress (found 2026-12-23 testing the hotspot on the radio;
 issue #93). Built on master 2026-12-23 (abe42c60f..3e6dc3344):
 \SHACKBOX\CONFIG\REFLECT.CSV (NAME,HOST[,PORT][,NETWORK]; 8.3 name), read
 when the hotspot starts; an empty HOST (DExtra) or a SERVER without a dot
-(DMR/YSF/M17) is looked up there; a typed host always wins
+(DMR/YSF/M17) is looked up there, and (2026-12-24, cloud-rest) so is a bare
+name typed in DExtra's HOST ("XRF757"); a typed host with a dot always wins
 (firmware/docs/HOTSPOT.md; test_refl_list 111 checks). Not yet: the radio
 test, updating the list over Wi-Fi, the host's source on the screen.
 

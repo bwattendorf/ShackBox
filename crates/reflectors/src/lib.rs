@@ -3,7 +3,8 @@
 //! reflectors are, because the old `XRFnnn.xreflector.net` names no longer
 //! resolve (seen on the radio 2026-12-23) and no single domain covers the
 //! XRF reflectors now. The user types each host today; this list lets them
-//! name one instead. A typed host always wins.
+//! name one instead. A typed host with a dot always wins; a bare name is
+//! looked up.
 //!
 //! This is the PC-testable twin of the firmware's reader
 //! (`firmware/src/app/refl_list.c`): the same format, re-derived in Rust so
@@ -391,11 +392,11 @@ pub fn find(text: &[u8], name: &str, net: Net) -> Option<Entry> {
 /// The host to link to on network `net`, choosing as the firmware's
 /// `refl_pick` does:
 ///
-/// - A `typed` host that is a DExtra host, or any host containing `.`,
-///   always wins ([`From::Typed`]).
-/// - On DMR/YSF/M17 a `typed` value that is a bare name (no `.`, e.g.
-///   `M17-M17`) is looked up in the list by that name; if it is not found
-///   it is kept as typed.
+/// - A `typed` host containing `.` (a name or IPv4) always wins
+///   ([`From::Typed`]).
+/// - A `typed` value that is a bare name (no `.`, e.g. `M17-M17`, or
+///   `XRF757` typed in DExtra's HOST) is looked up in the list by that
+///   name; if it is not found it is kept as typed.
 /// - On DExtra an empty `typed` means the reflector name (`name`, e.g.
 ///   `XRF757`) is looked up.
 /// - On DMR/YSF/M17 an empty `typed` means there is no host: [`From::None`].
@@ -414,12 +415,12 @@ pub fn pick(text: &[u8], net: Net, typed: &str, name: &str) -> Pick {
     let key: &str;
     let key_from_typed: bool;
     if !typed.is_empty() {
-        if net == Net::Dextra || typed.contains('.') {
+        if typed.contains('.') {
             p.host_len = copy_into(&mut p.host, typed.as_bytes());
             p.from = From::Typed;
             return p;
         }
-        key = typed; // DMR / YSF / M17: a bare name to look up
+        key = typed; // a bare name to look up (DExtra's HOST too, #93)
         key_from_typed = true;
     } else if net != Net::Dextra {
         return p; // no name field there

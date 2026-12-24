@@ -57,8 +57,10 @@ and counted. In a lookup the first fitting line wins.
 
 Which host `pick` uses:
 
-- **DExtra**: a typed host always wins; an empty one means the reflector
-  name (`XRF757`) is looked up.
+- **DExtra**: a typed host with a `.` always wins; a bare name typed in
+  HOST (`XRF757`) is looked up (kept as typed if not in the list; added
+  2026-12-24 on cloud-rest, firmware and crate together); an empty one
+  means the reflector name (`XRF757`) is looked up.
 - **DMR / YSF / M17** (no reflector-name field): a typed SERVER with a `.`
   (a host or IPv4) is kept as typed; a bare name (`M17-M17`) is looked up
   for that network, and if it is not found it is kept as typed. An empty

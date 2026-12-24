@@ -242,6 +242,19 @@ fn pick_dextra_empty_typed_looks_up_name() {
 }
 
 #[test]
+fn pick_dextra_typed_bare_name_looked_up() {
+    // #93: a bare name typed in HOST (no '.') is a reflector name, looked
+    // up as the firmware's refl_pick does; one not in the list stays typed
+    let p = pick(SAMPLE.as_bytes(), Net::Dextra, "xrf757", "XRF001");
+    assert_eq!(p.from, From::List);
+    assert_eq!(p.host(), "xrf757.example.net");
+    assert_eq!(p.port, 30001);
+    let p = pick(SAMPLE.as_bytes(), Net::Dextra, "lanhost", "XRF757");
+    assert_eq!(p.from, From::Typed);
+    assert_eq!(p.host(), "lanhost");
+}
+
+#[test]
 fn pick_dextra_name_not_in_list_is_none() {
     let p = pick(SAMPLE.as_bytes(), Net::Dextra, "", "XRF999");
     assert_eq!(p.from, From::None);
