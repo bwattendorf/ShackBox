@@ -59,11 +59,13 @@ FST4W (~1 MB), WEFAX (+11 KB), IL2P/FX.25/9600 (+20 KB) and P25 trunk
 (+18 KB) cannot go into APP.BIN. Bruce asked to "keep going" with the
 proposed defaults (2026-12-24): heavy modes become card apps
 (APPS\NAME.BIN via the app kit, like XARA/HAMCLOCK) launched from DIGITAL
-tiles, JS8 too if it does not fit; NO change to APP.BIN's memory map in
-this release (the proposed move of LVGL/rec/spectrum buffers into the
-staging area's cached tail, ~660 KB, needs Bruce's explicit OK, a
-high-effort review and a full radio test; planned right after the
-release). NTP over Wi-Fi and a DX cluster page: OFF by default, the user
+tiles, JS8 too if it does not fit; the memory map change: Bruce OK'd it (2026-12-24: "Yes the memory
+should change") for this release: move LVGL's memory, rec.c's buffers and
+the scope's spectrum picture (~660 KB) into the staging area's cached
+tail (0x20900000-0x209BFFFF), with a high-effort review, failing-first
+tests and a full radio test (start-up, put over USB, restart/BOOT.BIN,
+card apps, FT8, recording, every page in the self-test) before the
+release. NTP over Wi-Fi and a DX cluster page: OFF by default, the user
 types the server, a Services row each. The VARA receive-only monitor
 waits for EA5HVK's reply. Never lower RAM_MARGIN to make room.
 
