@@ -1,9 +1,10 @@
 /* The FM receive machine (rx.h): narrow FM, 5 kHz deviation (FM-N 2.5).
 
    The 21 word's passband (FIL1 15 kHz, FIL2 10, FIL3 7 wide) sets the
-   low-pass on the IQ, to half of it. The frequency is the phase step from
-   one sample to the next, the angle of y[n] conj(y[n-1]): radians per
-   sample, 2 pi 5000 / 48000 = 0.654 at 5 kHz deviation. Then
+   low-pass on the IQ: SOFT, cut at 0.57 of it (ShackBox; reset()). The
+   frequency is the phase step from one sample to the next, the angle of
+   y[n] conj(y[n-1]): radians per sample, 2 pi 5000 / 48000 = 0.654 at
+   5 kHz deviation. Then
    - the audio low-pass at 3 kHz (speech: the rest is noise),
    - a de-emphasis of 750 us (one pole at 212 Hz, -6 dB per octave),
      as amateur FM transmitters pre-emphasise,
@@ -11,7 +12,7 @@
      the discriminator an offset.
    No AGC: the discriminator does not follow the signal's level.
 
-       z --> low-pass BW/2 --> angle(y y'*) --> low-pass 3 kHz
+       z --> low-pass SOFT 0.57 BW --> angle(y y'*) --> low-pass 3 kHz
            --> de-emphasis --> DC blocker --> x K_GAIN
 
    The S-meter (power()): the carrier's power, not the channel's noise.
@@ -56,7 +57,15 @@ static void nfm_reset(const struct rx_setup *s)
 {
   float bw = s->hi - s->lo;
 
-  lp_design(&lp_i, bw > 0.0f ? 0.5f * bw : 7500.0f);
+  /* ShackBox (2026-12-23): the SOFT shape at 0.57 of the width, not the
+     SHARP elliptic at half of it. FM at 5 kHz deviation fills about
+     +-8 kHz; SHARP's edge at 7.5 kHz (FIL1) and its group delay there
+     distorted it: THD+N of 1 kHz at 5 kHz deviation -29.5 dB on
+     frequency, -23.4 dB 1.5 kHz off; now -35, -28. About the same
+     noise let through (its noise bandwidth +0.5 dB over the width,
+     SHARP's +0.3) and 80 dB down from 1.51 x 0.57 = 0.86 of the width
+     off the centre (SHARP: 0.66). tests/test_nfm_distortion.c */
+  lp_design_shape(&lp_i, bw > 0.0f ? 0.57f * bw : 8550.0f, LP_SOFT);
   lp_copy(&lp_q, &lp_i);
   lp_design(&lp_a, 3000.0f);
   pa = pb = d = x1 = h = 0.0f;
