@@ -1186,3 +1186,29 @@ unchanged.
 - **Transmit:** refused on it until allowed on the radio at every start
   (SET > Function > TX on Test FPGA): its harmonics and spurs are not
   bench-checked yet.
+
+## FM's tone squelch on the SHARC (`src/dsp/tonesq.c`, `src/tests/test_tone_dsp.c`)
+
+CTCSS and DCS encode and decode, and the 1750 Hz tone burst, in our DSP
+program (the 5C word).
+
+- **Source:** a C port of ShackBox's own library crate `crates/tonesq`
+  (MIT, ours; its sources are the rows for it in the top-level
+  `docs/PROVENANCE.md`): the same front end, CTCSS detector, DCS
+  detector, Golay (23,12) code (generator 0xC75, 12 data bits with the
+  100 marker, 11 check bits, bit 0 sent first) and generators, with the
+  crate's thresholds. The 50 tones are the crate's list.
+- **Test data:** twenty Normal / Inverse DCS code pairs (023 / 047,
+  025 / 244 ... 662 / 466) from the WAVECOM decoder's DCS help page
+  (https://cartoonman.github.io/WAVECOM/wavecomhtm/dcsselcal.htm, read
+  2026-12-23), facts used as the reference our construction must meet
+  (each pair the same 23-bit stream, turned); no table of codewords was
+  copied. DCS deviation 500 to 800 Hz: qsl.net/kb8qeu "DCS (Digital
+  Coded Squelch)" (read 2026-12-23); the CTCSS level of 10 to 20 % of
+  the system's deviation: Wikipedia, "Continuous Tone-Coded Squelch
+  System" (read 2026-12-23). The 600 Hz (FM) and 350 Hz (FM-N) defaults
+  and the burst's 70 % are our own choices inside those.
+- **Not checked against:** TIA-603 (paywalled), any other radio. DCS's
+  sense on the air (a 1 bit as the higher frequency) is the crate's
+  choice, to be checked against another radio on the bench.
+- No program's source was read. **Licence:** MIT, as ShackBox.

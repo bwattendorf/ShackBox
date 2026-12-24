@@ -427,6 +427,7 @@ TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd d
 # test_nfm_distortion: the FM receiver's THD+N and its channel filter's
 # noise bandwidth (dsp/nfm.c, #included)
 TESTS += nfm_distortion
+export TEST_SRC_nfm_distortion := dsp/tonesq.c
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c
@@ -439,6 +440,7 @@ export TEST_SRC_radio_band := drivers/radio_band.c drivers/rx800.c
 export TEST_SRC_radio_band800 := -DSBX_RX800 drivers/radio_band.c drivers/rx800.c
 # test_nfm_voice: FM's speech high-pass for the speaker (dsp/nfm.c nfm_voice)
 TESTS += nfm_voice
+export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
 export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=all
@@ -655,7 +657,7 @@ export TEST_SRC_contest := app/contest.c app/contest_lib.c app/pota.c $(LANG_SRC
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_contest.c -DCONTEST_FAKE_LIB)
 # test_cw_key: the keyer's timing through shackbox-modes' host build when
 # it is there (as test_acars_rx), else the test's stand-in, and says so
-export TEST_SRC_cw_key := drivers/tx_guard.c dsp/keyer.c \
+export TEST_SRC_cw_key := drivers/tx_guard.c dsp/keyer.c dsp/tonesq.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DCW_FAKE_LIB)
 export TEST_SRC_contest_card := app/contest.c app/pota.c $(LANG_SRC)
 # test_emg: emergency mode's logic on shackbox-modes' own emergency
@@ -699,19 +701,26 @@ export TEST_SRC_rptdir_sim := sim/fake_rptdir.c
 export TEST_SRC_rptdir_lib := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_rptdir.c -DRPTDIR_NO_LIB)
 # test_ssb_tx, test_ssb_comp: the SHARC's transmitter (dsp/tx.c) takes
 # CW's envelope from upstream's keyer (dsp/keyer.c), its own unit here
-export TEST_SRC_ssb_tx := dsp/keyer.c
-export TEST_SRC_ssb_comp := dsp/keyer.c
+export TEST_SRC_ssb_tx := dsp/keyer.c dsp/tonesq.c
+export TEST_SRC_ssb_comp := dsp/keyer.c dsp/tonesq.c
 # test_fm_tx: FM's peak deviation, the same tx.c (dsp/tx.c's second clamp)
 TESTS += fm_tx
-export TEST_SRC_fm_tx := dsp/keyer.c
+export TEST_SRC_fm_tx := dsp/keyer.c dsp/tonesq.c
 # test_dsb_tx: DSB-SC transmit (#115), the same tx.c in the DSB code (RX_DSB)
 TESTS += dsb_tx
-export TEST_SRC_dsb_tx := dsp/keyer.c
+export TEST_SRC_dsb_tx := dsp/keyer.c dsp/tonesq.c
 # test_fm_sql: FM's noise squelch (#116), nfm.c's reading and drivers/fm_sql.c
 TESTS += fm_sql
+export TEST_SRC_fm_sql := dsp/tonesq.c
 # test_fm_pre: FM's transmit audio, the 750 us pre-emphasis and high-pass (#117)
 TESTS += fm_pre
-export TEST_SRC_fm_pre := dsp/keyer.c
+export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c
+# FM's tone squelch on the SHARC (dsp/tonesq.c, the 5C word): test_nfm_meter
+# runs FM's receiver, which feeds it; test_tone_dsp its CTCSS / DCS / burst
+# through tx.c's FM (#included) and nfm.c's receiver (its own unit, with agc.c)
+export TEST_SRC_nfm_meter := dsp/tonesq.c
+TESTS += tone_dsp
+export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
 # test_duplex: FM/DV repeater duplex, the transmit frequency tx_guard judges (drivers/duplex.c, #included)

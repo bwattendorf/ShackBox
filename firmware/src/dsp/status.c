@@ -22,7 +22,13 @@
    word, bit 15 (ours): WFM stereo, the pilot locked (wfm.c); bit 14
    (ours, #116): FM's noise squelch reading follows in bits 7..0 (nfm.c
    nfm_quiet(): 0.5 dB of quieting, 0 an empty channel); bit 14 clear,
-   none (not FM, or transmitting). armlink.h has the word. */
+   none (not FM, or transmitting). armlink.h has the word.
+
+   FM's tone squelch (ours, tonesq.h): while the ARM's 5C word has a
+   decoder on, every TSQ_POLL_EVERY-th answer that would be the
+   S-meter's is the type-2 word 2C 00 rr rr instead, bits 14..0 what
+   the decoders hear (tsq_reading); never in place of the version, the
+   debug, BK-IN's or COMP's answers, never with no decoder on. */
 
 #include "board.h"
 #include "arm.h"
@@ -34,6 +40,7 @@
 #include "txsrc.h"
 #include "cwkey.h"
 #include "keyer.h"
+#include "tonesq.h"
 
 #define SM_FRAMES 480           /* frames per reading: 10 ms */
 #define SM_PER_DB 5.184f        /* 103.68 per decade of amplitude [stock] */
@@ -273,6 +280,8 @@ int status_command(int w)
     } else if (tx_comp_meter() >= 0) {
       f[0] = 0x14000000 | tx_comp_meter() << 16;
       arm_send(f, 1);
+    } else if (tsq_poll(&f[0])) {
+      arm_send(f, 1);           /* FM's tone squelch reading, 2C 00 rr rr (tonesq.h) */
     } else {
       f[0] = 0x1C000000 | smeter << 16 | (wfm_stereo() ? 0x8000 : 0) |
              (quiet >= 0 ? 0x4000 | (quiet & 0xFF) : 0);

@@ -42,7 +42,23 @@
                      (0 an empty channel, about 15 at 7 dB SINAD, 20 at
                      20 dB, up to 90 a strong carrier); bit 14 clear:
                      none (not FM, or transmitting)
-   The ARM's squelch (drivers/fm_sql.c) opens on it. */
+   The ARM's squelch (drivers/fm_sql.c) opens on it.
+
+   FM's tone squelch reading (ours, tonesq.h; integ 2026-12-23), its own
+   word so that the S-meter's keeps #116's bits:
+       2C 00 rr rr   type 2 (it ends a frame, drivers/dsp.c
+                     dsp_frame_ends), tag C; bits 14..0 what the CTCSS /
+                     DCS decoders hear (tonesq.h tsq_reading: bit 14 0,
+                     CTCSS, bits 5..0 the tone's index + 1, bit 6 a
+                     reverse burst; bit 14 1, DCS, bit 13 the code there,
+                     bit 12 the turn-off code, bits 9..0 the code asked
+                     for). Sent only while the 5C word has a decoder on,
+                     in place of every TSQ_POLL_EVERY-th S-meter answer;
+                     never with no decoder (so the answers are as before).
+                     Stock's program sends type 2 only as its COMP meter
+                     (20 mm 00 00, tag 0), and the ARM takes 2C only from
+                     our program (dsp_from_sd); with stock's, no reading
+                     ever comes, and TSQL / DTCS stay shut. */
 #ifndef ARMLINK_H
 #define ARMLINK_H
 

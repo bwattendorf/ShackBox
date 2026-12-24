@@ -97,6 +97,7 @@
 #include "txlim.h"
 #include "cwkey.h"
 #include "keyer.h"
+#include "tonesq.h"
 
 #define PI 3.14159265f
 #define FM_LEVEL 0.25f
@@ -325,6 +326,7 @@ static void tx_reset(int mode)
   fdv = mode == RX_FDV;
   if (dv || fdv)
     link_tx_start();
+  tsq_tx_start(mode_now, data_src);     /* FM's CTCSS / DCS / burst (tonesq.h) */
 }
 
 /* FM: the carrier's phase advanced by @turns, the sample in *zi, *zq */
@@ -333,6 +335,8 @@ static void fm_phase(float turns, float *zi, float *zq)
   float p;
 
   phase += turns;
+  if (!dv)
+    phase += tsq_tx_turns();    /* FM's sub-audible tone, after the speech's low-pass (tonesq.h) */
   phase -= (float)(int)phase;   /* to (-1, 1) turns */
   p = 2.0f * PI * phase;
   if (p > PI)

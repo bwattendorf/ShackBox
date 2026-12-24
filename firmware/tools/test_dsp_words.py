@@ -49,6 +49,7 @@ SHARC_ONLY = {
     0x5D: "rxopt_word",         # the receive options (dsp/rxopt.h; sent by drivers/rx_dsp.c)
     0x24: "nb_word",            # stock's NB settings word, ShackBox's blanker (dsp/nb.h)
     0x46: "nr_word",            # stock's NR level word, ShackBox's noise reduction (dsp/nr.h)
+    0x5C: "tsq_word",           # FM's CTCSS / DCS / 1750 Hz burst (dsp/tonesq.h; sent by drivers/radio.c tone_send)
 }
 CWKEY_WORD = 0x64
 # ours: the SHARC's receive options, 5D kk vv vv (dsp/rxopt.h, drivers/rx_dsp.h)
@@ -56,6 +57,8 @@ RXOPT_WORD = 0x5D
 # upstream's numbers (va3bpf/Open705): free here, or taken by its handler
 UPSTREAM = {}
 REPLAY_WORD = 0x65
+# ShackBox's: FM's tone squelch, 5C cc cc cc (dsp/tonesq.h)
+TSQ_WORD = 0x5C
 
 checks = failed = 0
 
@@ -160,6 +163,10 @@ def main():
     ok(len(stock) > 20, "drivers/dsp.c: startup_words found")
     ok(REPLAY_WORD not in stock, "the replay word %02X is one stock sends at start" % REPLAY_WORD)
     ok(RXOPT_WORD not in stock, "the receive options' word %02X is one stock sends at start" % RXOPT_WORD)
+    ok(TSQ_WORD not in stock, "the tone squelch's word %02X is one stock sends at start" % TSQ_WORD)
+    tsh = strip_comments((ROOT / "dsp/tonesq.h").read_text())
+    m = re.search(r"#define\s+TSQ_WORD\s+0x([0-9A-Fa-f]{2})", tsh)
+    ok(m is not None and int(m.group(1), 16) == TSQ_WORD, "dsp/tonesq.h: TSQ_WORD is %02X" % TSQ_WORD)
 
     # the transmit monitor (5D 03, dsp/mon.h): its sample is made once and
     # goes into the speaker codec's l and r alone; nothing the transmitter,
@@ -202,6 +209,30 @@ def main():
     status_c = re.sub(r"\s+", " ", strip_comments((ROOT / "dsp/status.c").read_text()))
     ok("(quiet >= 0 ? 0x4000 | (quiet & 0xFF) : 0)" in status_c,
        "dsp/status.c: the reading in bits 7..0 with bit 14, in the S-meter's word")
+    # FM's tone squelch reading (integ 2026-12-23): NOT in the S-meter's
+    # word (whose bit 14 and bits 7..0 are #116's) but its own type-2 word
+    # 2C 00 rr rr, only while a decoder is on, only in place of an S-meter
+    # answer; type 2 ends a frame on the ARM (drivers/dsp.c), and stock's
+    # type 2 is the COMP meter with tag 0 (DSP.md), so tag C is never stock's
+    ok("tsq_reading()" not in status_c, "dsp/status.c: the tone reading kept out of the S-meter's word (#116's bits)")
+    tsc = re.sub(r"\s+", " ", strip_comments((ROOT / "dsp/tonesq.h").read_text()))
+    m = re.search(r"#define TSQ_READING_WORD 0x([0-9A-Fa-f]{8})", tsc)
+    rw = int(m.group(1), 16) if m else 0
+    ok(rw >> 28 == 2 and (rw >> 24 & 0xF) not in (0, 0xA) and rw & 0xFFFFFF == 0,
+       "dsp/tonesq.h: the reading's word is type 2, a tag of its own (not stock's 0, not VOX's A): %08X" % rw)
+    dsp_c = strip_comments((ROOT / "drivers/dsp.c").read_text())
+    ok(re.search(r"t == 2\b", body(dsp_c, "dsp_frame_ends")) is not None, "drivers/dsp.c: type 2 ends a frame")
+    order = [status_c.find(s) for s in ("keyer_hold() >= 0", "tx_comp_meter() >= 0", "tsq_poll(&f[0])", "f[0] = 0x1C000000")]
+    ok(all(x >= 0 for x in order) and order == sorted(order),
+       "dsp/status.c: BK-IN's, COMP's, then the tone reading, then the S-meter's: %s" % order)
+    tq = strip_comments((ROOT / "dsp/tonesq.c").read_text())
+    ok(re.search(r"if \(!rx_on\) \{\s*n = 0;\s*return 0;\s*\}", body(tq, "tsq_poll")) is not None,
+       "dsp/tonesq.c: tsq_poll() answers nothing with no decoder on (stock's answers as before)")
+    nfm_c = re.sub(r"\s+", " ", strip_comments((ROOT / "dsp/nfm.c").read_text()))
+    ok(0 <= nfm_c.find("tsq_rx(v);") < nfm_c.find("v = lp_run(&lp_a, v);")
+       and nfm_c.find("pb = b;") < nfm_c.find("tsq_rx(v);"),
+       "dsp/nfm.c: the tone decoders take the discriminator itself, before the audio low-pass and de-emphasis")
+    ok("tsq_" not in flat[flat.find("nfm_voice("):], "dsp/main.c: nothing of the tone squelch after nfm_voice()'s high-pass")
     radio_c = re.sub(r"\s+", " ", strip_comments((ROOT / "drivers/radio.c").read_text()))
     ok("radio.quiet = type == 1 && dsp_from_sd && (w & 0x4000) ? (int)(w & 0xFF) : -1;" in radio_c,
        "drivers/radio.c: the reading from our program only (bit 14)")
@@ -224,6 +255,7 @@ def main():
         ok(REPLAY_WORD not in up_tops, "the replay word %02X is taken by upstream's SHARC program" % REPLAY_WORD)
         ok(CWKEY_WORD not in up_tops, "the keyer memories' word %02X is taken by upstream's SHARC program" % CWKEY_WORD)
         ok(RXOPT_WORD not in up_tops, "the receive options' word %02X is taken by upstream's SHARC program" % RXOPT_WORD)
+        ok(TSQ_WORD not in up_tops, "the tone squelch's word %02X is taken by upstream's SHARC program" % TSQ_WORD)
 
     print("test_dsp_words: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

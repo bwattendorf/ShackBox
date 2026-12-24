@@ -78,6 +78,7 @@ float nfm_voice(float a)
 {
   return lp_run(&voice_hp, a);
 }
+#include "tonesq.h"
 
 #define K_DEV    1.529f         /* 1 / 0.654: 5 kHz deviation to 1 */
 #define K_DEEMPH 0.0274f        /* 1 - exp(-1 / (48 kHz * 750 us)) */
@@ -136,6 +137,7 @@ static void nfm_reset(const struct rx_setup *s)
   pa = pb = d = x1 = h = 0.0f;
   m2 = m4 = meter = 0.0f;
   sm_n = 0;
+  tsq_rx_reset();               /* the tone squelch's decoders (tonesq.h) */
   if (bw <= 0.0f)
     bw = 15000.0f;
   gate = 8.0f / sqrt_(0.2f * bw);       /* 4 spreads of noise's estimate */
@@ -203,6 +205,8 @@ static float nfm_frame(const struct rx_frame *f)
     q = 6.0206f * log2f_(pn_ref / (pn + 1e-20f));       /* 2 x dB */
     quiet = q <= 0.0f ? 0 : q >= 255.0f ? 255 : (int)(q + 0.5f);
   }
+  tsq_rx(v);                    /* CTCSS / DCS from the discriminator itself (tonesq.h), before
+                                   the audio low-pass, the de-emphasis and nfm_voice's high-pass */
   v = lp_run(&lp_a, v);
   d += K_DEEMPH * (v - d);
   h = d - x1 + K_DC * h;

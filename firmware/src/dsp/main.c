@@ -45,6 +45,8 @@
        nr.c     ShackBox's noise reduction, on the audio (nr.h)
        tpf.c    ShackBox's RTTY twin peak filter (tpf.h)
        mon.c    ShackBox's transmit monitor, to the headphones (mon.h)
+       tonesq.c ShackBox's tone squelch: FM's CTCSS, DCS and 1750 Hz
+                burst, the 5C word (tonesq.h)
 
    g21k's C: int and float are 32 bits, C89 (declarations first). */
 
@@ -70,6 +72,7 @@
 #include "tpf.h"
 #include "mon.h"
 #include "sqramp.h"
+#include "tonesq.h"
 
 /* Read by tools/sharc/test_dsp_boot.py through the build's symbol dump:
    keep their names. */
@@ -445,6 +448,8 @@ static void command(int w)
     cwkey_word(w);              /* ShackBox: the keyer memories' runs, into keyer.c (cwkey.h; was 71) */
   else if (top == 0x5D)
     rxopt_word(w);              /* ShackBox: the receive options (rxopt.h) */
+  else if (top == 0x5C)
+    tsq_word(w);                /* ShackBox: FM's CTCSS / DCS / 1750 Hz burst (tonesq.h) */
   else if (top == 0x24)
     nb_word(w);                 /* stock's NB depth, width, level; ShackBox's blanker (nb.h) */
   else if (top == 0x46)
