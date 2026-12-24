@@ -1,5 +1,5 @@
 /* The receive-only apps' UTC to the millisecond, for the slotted modes
- * (MSK144, JT9, FST4W: MSK144.BIN). The radio has no clock chip: an app
+ * (JT9: JT9.BIN). The radio has no clock chip: an app
  * starts from ShackBox's UTC in the hand-over (lib/handover.h; whole
  * seconds, a few behind: the time BOOT.BIN took to load the app) and takes
  * the GPS's (the last RMC's second and when it came) as soon as its own

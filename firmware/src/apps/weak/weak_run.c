@@ -1,24 +1,28 @@
-/* MSK144.BIN's work: see weak_run.h */
+/* JT9.BIN's work: see weak_run.h */
 #include <string.h>
-#include "shackbox_fst4w.h"
 #include "shackbox_jt9.h"
-#include "shackbox_msk144.h"
 #include "shackbox_rxmode.h"
 #include "rx_feed.h"
 #include "weak_run.h"
+#if WEAK_OWN_CODES
+#include "shackbox_fst4w.h"
+#include "shackbox_msk144.h"
+#endif
 
 #define MSK_SAMPLES (WEAK_MSK_SLOT_S * WEAK_RATE)
 #define JT9_FMIN    1000                /* the sync tone searched, Hz: 1778 Hz from here */
 #define JT9_FMAX    2778
 #define LATE_MS     1000                /* begun later than this: not decoded */
 
+#if WEAK_OWN_CODES
 static int16_t msk_slot[MSK_SAMPLES];   /* MSK144's slot: decoded whole at its end */
+#endif
 static struct weak_line lines[WEAK_LINES];
 
 static struct {
     int mode, in_slot, late, busy, jt9_held, last_n, had_slot;
     uint32_t slot_utc, taken, n_lines, head, slots, decodes;
-} w = { WEAK_MSK144, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0 };
+} w = { WEAK_JT9, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, 0, 0 };
 
 uint32_t weak_run_period_s(int mode)
 {
@@ -30,9 +34,19 @@ const char *weak_run_name(int mode)
     return mode == WEAK_MSK144 ? "MSK144" : mode == WEAK_JT9 ? "JT9" : mode == WEAK_FST4W ? "FST4W" : "?";
 }
 
+static int offered(int mode)
+{
+    return mode == WEAK_JT9 || (WEAK_OWN_CODES && (mode == WEAK_MSK144 || mode == WEAK_FST4W));
+}
+
 int weak_run_next_mode(int mode)
 {
-    return mode == WEAK_MSK144 ? WEAK_JT9 : mode == WEAK_JT9 ? WEAK_FST4W : WEAK_MSK144;
+#if WEAK_OWN_CODES
+    return mode == WEAK_JT9 ? WEAK_MSK144 : mode == WEAK_MSK144 ? WEAK_FST4W : WEAK_JT9;
+#else
+    (void)mode;
+    return WEAK_JT9;                    /* the only one */
+#endif
 }
 
 uint32_t weak_run_slot_of(int mode, uint64_t utc_ms, uint32_t *into_ms)
@@ -52,7 +66,7 @@ static void jt9_let_go(void)
 
 int weak_run_set_mode(int mode)
 {
-    if (mode < 0 || mode >= WEAK_MODES)
+    if (!offered(mode))
         return -1;
     w.in_slot = 0;
     if (mode == WEAK_JT9 && !w.jt9_held) {
@@ -81,8 +95,10 @@ void weak_run_begin(uint32_t slot_utc, uint32_t late_ms)
         return;
     if (w.mode == WEAK_JT9)
         w.in_slot = sbx_jt9_start(JT9_FMIN, JT9_FMAX) == 0;
+#if WEAK_OWN_CODES
     else if (w.mode == WEAK_FST4W)
         sbx_fst4w_start();
+#endif
 }
 
 void weak_run_audio(const int16_t *x, int n)
@@ -90,14 +106,16 @@ void weak_run_audio(const int16_t *x, int n)
     if (!w.in_slot || !x || n <= 0)
         return;
     if (!w.late) {
-        if (w.mode == WEAK_MSK144) {
+        if (w.mode == WEAK_JT9) {
+            sbx_jt9_push(x, (uint32_t)n);
+#if WEAK_OWN_CODES
+        } else if (w.mode == WEAK_MSK144) {
             uint32_t room = MSK_SAMPLES - w.taken, k = (uint32_t)n < room ? (uint32_t)n : room;
 
             memcpy(&msk_slot[w.taken], x, k * sizeof x[0]);
-        } else if (w.mode == WEAK_JT9) {
-            sbx_jt9_push(x, (uint32_t)n);
         } else {
             sbx_fst4w_push(x, (uint32_t)n);
+#endif
         }
     }
     w.taken += (uint32_t)n;
@@ -124,11 +142,13 @@ static void put(const char *text, int16_t snr, int16_t dt_ds, int32_t freq_dhz, 
     w.decodes++;
 }
 
+#if WEAK_OWN_CODES
 static void two(char *o, int v)
 {
     o[0] = (char)('0' + v / 10 % 10);
     o[1] = (char)('0' + v % 10);
 }
+#endif
 
 int weak_run_end(void)
 {
@@ -139,13 +159,16 @@ int weak_run_end(void)
     w.in_slot = 0;
     if (w.late)
         return -1;
-    if (w.mode == WEAK_MSK144) {
+    if (0) {
+#if WEAK_OWN_CODES
+    } else if (w.mode == WEAK_MSK144) {
         struct sbx_msk144_decode d[SBX_MSK144_MAX_DECODES];
 
         n = sbx_msk144_decode(msk_slot, (int)w.taken, d, SBX_MSK144_MAX_DECODES);
         for (int i = 0; i < n; i++)
             put(d[i].text, d[i].snr_db, (int16_t)(d[i].start_sample / (WEAK_RATE / 10)),
                 (1500 + d[i].freq_off_hz) * 10, d[i].frames);
+#endif
     } else if (w.mode == WEAK_JT9) {
         struct sbx_jt9_decode d;
         int got = sbx_jt9_finish();
@@ -155,6 +178,7 @@ int weak_run_end(void)
                 put(d.text, d.snr_db, (int16_t)(d.dt_cs / 10), d.freq_dhz, 0);
                 n++;
             }
+#if WEAK_OWN_CODES
     } else {
         struct sbx_fst4w_spot s;
         int got = sbx_fst4w_finish();
@@ -178,6 +202,7 @@ int weak_run_end(void)
                 put(t, s.snr_db, s.dt_ds, s.freq_dhz, 0);
                 n++;
             }
+#endif
     }
     w.slots++;
     w.last_n = n;

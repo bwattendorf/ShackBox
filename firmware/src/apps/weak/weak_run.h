@@ -1,6 +1,10 @@
-/* MSK144.BIN's work (weak_run.c; docs/APPS.md, MANUAL "MSK144, JT9,
- * FST4W"): three slotted weak-signal receivers of shackbox-modes, one at
- * a time, the mode chosen as FT8's page chooses it:
+/* JT9.BIN's work (weak_run.c; docs/APPS.md, MANUAL "JT9"): shackbox-
+ * modes' slotted weak-signal receivers, one at a time. With the default
+ * flags only JT9 is offered and built: MSK144 and FST4W here are
+ * ShackBox's own codes, which decode no real on-air signal, so they are
+ * compiled out unless WEAK_OWN_CODES is 1 (kept for the day a compatible
+ * code from a citable source replaces them; Bruce, 2026-12-24). With it,
+ * the mode is chosen as FT8's page chooses it:
  *
  *   MSK144  15 s slots (meteor scatter): the slot kept (180,000 samples),
  *           decoded at its end (sbx_msk144_decode);
@@ -26,7 +30,11 @@
 
 #include <stdint.h>
 
-enum { WEAK_MSK144, WEAK_JT9, WEAK_FST4W, WEAK_MODES };
+#ifndef WEAK_OWN_CODES
+#define WEAK_OWN_CODES 0                /* 1: MSK144 and FST4W (our own codes) offered too */
+#endif
+
+enum { WEAK_JT9, WEAK_MSK144, WEAK_FST4W, WEAK_MODES };
 
 #define WEAK_RATE       12000
 #define WEAK_MSK_SLOT_S 15
@@ -57,10 +65,12 @@ struct weak_status {
 uint32_t weak_run_period_s(int mode);
 /* the mode's short name ("MSK144", "JT9", "FST4W"); "?" */
 const char *weak_run_name(int mode);
-/* the next mode in the MODE key's order */
+/* the next mode offered, in the MODE key's order (JT9 alone with the
+ * default flags: JT9 again) */
 int weak_run_next_mode(int mode);
-/* change mode (the slot being taken dropped); 0, or -1 (JT9's work area
- * is held by another receiver: the mode is left as it was) */
+/* change mode (the slot being taken dropped); 0, or -1 (a mode not
+ * offered in this build, or JT9's work area held by another receiver:
+ * the mode is left as it was) */
 int weak_run_set_mode(int mode);
 /* begin a slot that started at @slot_utc (Unix seconds), @late_ms after
  * its start (more than a second late: taken for the clock, not decoded) */

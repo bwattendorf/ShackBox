@@ -1,4 +1,4 @@
-/* The receive-only card apps' audio (CWSKIM.BIN, WEFAX.BIN, MSK144.BIN;
+/* The receive-only card apps' audio (CWSKIM.BIN, WEFAX.BIN, JT9.BIN;
  * docs/APPS.md): the kit's receive audio, 16 kHz from the DSP's feed
  * (app_kit.h audio_sample, the radio task; the feed asked for with
  * radio_audio_use(RADIO_AUDIO_RXAPP, 1)), into a ring; the app's own task

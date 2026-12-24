@@ -2059,11 +2059,11 @@ transmit" can key only through the transmit guard, and is **locked**
 until bench-checked: XARA receives only in this release. Status:
 **PC-tested, radio check pending**.
 
-#### CWSKIM, WEFAX and MSK144 (card apps, receive only)
+#### CWSKIM, WEFAX and JT9 (card apps, receive only)
 
 Three more card apps, started from DIGITAL > APPS as above: **CWSKIM**
 (`\IC-705\APPS\CWSKIM.BIN`, the CW skimmer), **WEFAX** (`WEFAX.BIN`,
-weather fax) and **MSK144** (`MSK144.BIN`, MSK144, JT9 and FST4W). They
+weather fax) and **JT9** (`JT9.BIN`, JT9 receive). They
 are in the release's `IC-705\APPS` folder; copy them to the card if your
 card does not have them. **EXIT** in the app comes back to APPS. None of them can transmit: they have no
 transmit path at all. The receive audio is the speaker's, before the
@@ -2086,16 +2086,13 @@ volume knob: **the squelch must be open**. Status of all three:
   drops the one coming in; **SLANT AUTO/OFF**. The line above the chart
   says the state, IOC, LPM, line, how far off tune you are and the slant.
   Charts are shown, not saved to the card yet. Console: `wefax`.
-- **MSK144** (with JT9 and FST4W): **MODE** steps MSK144 (15 s slots,
-  meteor-scatter pings, 1400-1600 Hz audio), JT9 (60 s, 1000-2757 Hz)
-  and FST4W-120 (120 s on the even minutes, 1390-1610 Hz), as FT8's page
-  chooses its mode. The slots need UTC: the app takes ShackBox's time
-  at the start and the GPS's once it has it (shown at the top). The slot
+- **JT9**: JT9 receive in 60 s slots, the sync tone searched from 1000
+  to 2757 Hz audio. The slots need UTC: the app takes ShackBox's time at
+  the start and the GPS's once it has it (shown at the top). The minute
   you start in is not decoded; the next whole one is. Decodes are listed
-  newest first (UTC, dB, DT, Hz, message). **MSK144 and FST4W here are
-  ShackBox's own codes, NOT compatible with WSJT-X**: they decode only
-  ShackBox's own encoding, not other stations' WSJT-X signals; JT9 is
-  the real JT9. **CLEAR** clears the list. Console: `weak`.
+  newest first (UTC, dB, DT, Hz, message). **CLEAR** clears the list.
+  MSK144 and FST4W are not offered: ShackBox's own versions of them
+  cannot decode real signals yet. Console: `weak`.
 
 ### SET > DV Modes > dPMR
 

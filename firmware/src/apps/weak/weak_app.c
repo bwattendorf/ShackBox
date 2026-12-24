@@ -1,6 +1,8 @@
-/* MSK144.BIN: the app (apps/kit/app_kit.h) around the three slotted weak-
- * signal receivers (weak_run.h): MSK144, JT9 and FST4W, one at a time,
- * the mode chosen with the MODE key as FT8's page chooses its mode.
+/* JT9.BIN: the app (apps/kit/app_kit.h) around the slotted weak-signal
+ * receiver (weak_run.h): JT9. MSK144 and FST4W (ShackBox's own codes,
+ * which decode no real on-air signal) are compiled out unless
+ * WEAK_OWN_CODES is 1; then the MODE key steps through them as FT8's page
+ * chooses its mode.
  *
  * Receive only: nothing here sends or keys, of any kind; the dial is the
  * operator's. The receive audio is the kit's feed (rx_feed.h); the slots
@@ -64,7 +66,8 @@ static void weak_task(void *arg)
     }
     radio_audio_use(RADIO_AUDIO_RXAPP, 1);
     run_state = 1;
-    for (;;) {
+    mode_refused = weak_run_set_mode(WEAK_JT9) != 0;    /* JT9's area claimed */
+    for (unsigned tries = 0;; tries++) {
         uint64_t utc;
         int src, mode, clear;
 
@@ -75,6 +78,12 @@ static void weak_task(void *arg)
         ask.mode = -1;
         ask.clear = 0;
         taskEXIT_CRITICAL();
+        if (mode < 0 && mode_refused && tries % 20 == 0) {
+            struct weak_status now;
+
+            weak_run_status(&now);
+            mode = now.mode;            /* the area held elsewhere: asked again each second */
+        }
         if (mode >= 0)
             mode_refused = weak_run_set_mode(mode) != 0;
         if (clear)
@@ -103,7 +112,7 @@ static void weak_task(void *arg)
 /* ------------------------------------------------------------ the screen */
 
 enum { K_MODE, K_CLEAR, K_EXIT, K_N };
-static const char *const key_names[K_N] = { "MODE MSK144", "CLEAR", "EXIT" };
+static const char *const key_names[K_N] = { "MODE JT9", "CLEAR", "EXIT" };
 
 static struct {
     lv_obj_t *state, *mode, *clock, *slot, *note, *head, *rows[SHOWN], *keys[K_N];
@@ -127,18 +136,23 @@ static void on_key(lv_event_t *e)
 
 static const char *mode_note(int mode)
 {
+#if !WEAK_OWN_CODES
+    (void)mode;
+    return "JT9 (K1JT), 60 s slots, sync tone searched 1000 to 2757 Hz audio. Receive only.";
+#else
     return mode == WEAK_JT9 ? "JT9: the real JT9 (K1JT), sync tone searched 1000 to 2757 Hz audio. Receive only."
          : mode == WEAK_FST4W ? "FST4W-120: ShackBox's own code, NOT WSJT-X compatible: only ShackBox's own "
                                 "encoding decodes. 1390 to 1610 Hz audio. Receive only."
          : "MSK144: ShackBox's own code, NOT WSJT-X compatible: only ShackBox's own encoding decodes. "
            "Pings in 15 s slots, 1400 to 1600 Hz. Receive only.";
+#endif
 }
 
 static void gui_build(lv_obj_t *scr)
 {
     lv_obj_t *t = rx_ui_label(scr, &lv_font_montserrat_20, RX_UI_FG, 8, 4, 0);
 
-    lv_label_set_text(t, "WEAK");
+    lv_label_set_text(t, "JT9");
     u.state = rx_ui_label(scr, &lv_font_montserrat_20, RX_UI_GREEN, 84, 4, 0);
     u.mode = rx_ui_label(scr, &lv_font_montserrat_20, RX_UI_CYAN, 140, 4, 0);
     u.clock = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_DIM, 260, 9, 212);
@@ -238,6 +252,11 @@ static int cmd_weak(int argc, char **argv)
 
         if (m < 0)
             return CMD_USAGE;
+        if (m != WEAK_JT9 && !WEAK_OWN_CODES) {
+            say("weak: %s is not in this build (JT9 only: ShackBox's own %s decodes no real signal)\n",
+                weak_run_name(m), weak_run_name(m));
+            return CMD_OK;
+        }
         taskENTER_CRITICAL();
         ask.mode = m;
         taskEXIT_CRITICAL();
@@ -280,8 +299,8 @@ static int cmd_weak(int argc, char **argv)
 }
 
 static const struct remote_command commands[] = {
-    { "weak", "[mode msk144|jt9|fst4w | clear]", 0,
-      "MSK144/JT9/FST4W: the decodes, the clock; the mode (receive only)", cmd_weak },
+    { "weak", WEAK_OWN_CODES ? "[mode msk144|jt9|fst4w | clear]" : "[clear]", 0,
+      "JT9: the decodes, the clock (receive only)", cmd_weak },
 };
 
 /* --------------------------------------------------------------- the app */
@@ -312,11 +331,11 @@ static void leaving(void)
 
 static void info(void)
 {
-    say("MSK144/JT9/FST4W: receive only; %s\n", run_state < 0 ? "not started" : "running");
+    say("JT9: receive only; %s\n", run_state < 0 ? "not started" : "running");
 }
 
 const struct app_def app_def = {
-    .name = "MSK144",
+    .name = "JT9",
     .commands = commands,
     .n_commands = (int)(sizeof commands / sizeof commands[0]),
     .start = start,

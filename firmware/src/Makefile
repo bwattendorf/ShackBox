@@ -266,14 +266,15 @@ HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock
 RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
 # WEFAX (apps/wefax/wefax_run.h): HF weather fax charts on the screen
 WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c $(RXKIT_SRC) $(KIT_SRC)
-# MSK144 (apps/weak/weak_run.h): MSK144, JT9 and FST4W receive, the slots
-# cut by UTC (the hand-over's, then the app's own GPS); the kit with a
-# 512 KB FreeRTOS heap for the decoders' 160 KB stack (weak_kit.c)
+# JT9 (apps/weak/weak_run.h): JT9 receive, the slots cut by UTC (the
+# hand-over's, then the app's own GPS); MSK144 and FST4W (our own codes)
+# compiled out (WEAK_OWN_CODES 0); the kit with a 512 KB FreeRTOS heap for
+# the decoder's 160 KB stack (weak_kit.c)
 WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/rxkit/rx_clock.c app/timeset.c \
             $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
 CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(RXKIT_SRC) $(KIT_SRC)
-APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/MSK144.BIN
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN
 apps: $(APPS)
 $(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapps/rxkit -Iapp
 $(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
@@ -327,14 +328,16 @@ $(OUT)/apps/WEFAX.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIB
 $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0,\
     --app WEFAX --app-version 0.1))
-# MSK144.BIN: MSK144's 15 s slot (360 KB), the JT9 receiver in the
-# library's shared work area and FST4W's (about 0.9 MB) in its .bss; the
-# decoders' task's stack has no static bound (the Rust decoders' recursion,
-# as CWSKIM's), so "weak" says what was never used
-$(OUT)/apps/MSK144.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/MSK144.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/MSK144.elf --need 0,\
-    --app MSK144 --app-version 0.1))
+# JT9.BIN: the JT9 receiver in the library's shared work area in its .bss;
+# the decoder's task's stack has no static bound (the Rust decoder's
+# recursion, as CWSKIM's), so "weak" says what was never used. The build
+# fails if MSK144 or FST4W (our own codes, which decode no real signal)
+# were linked in
+$(OUT)/apps/JT9.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
+     ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_',\
+    --app JT9 --app-version 0.1))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -646,14 +649,17 @@ TESTS += wefax_app
 WEFAX_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_wefax_work_init' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_wefax_app := -Iapps/rxkit -Iapps/wefax drivers/tx_guard.c \
     $(if $(WEFAX_HOST_LIB),apps/rxkit/rx_feed.c apps/wefax/wefax_run.c $(WEFAX_HOST_LIB) -lpthread -ldl,-DWEFAX_NO_LIB)
-# test_weak_app: MSK144.BIN's slots and decoders (apps/weak/weak_run.c) on
-# the app's receive audio with shackbox-modes' own MSK144, JT9 and FST4W,
-# its PC build, when that build has them; the app's clock (apps/rxkit/rx_clock.c)
-# always; tx_guard linked, never asked
-TESTS += weak_app
+# test_weak_app: JT9.BIN's slots and decoder (apps/weak/weak_run.c) on the
+# app's receive audio with shackbox-modes' JT9, its PC build, when that
+# build has it; JT9 the only mode offered; the app's clock
+# (apps/rxkit/rx_clock.c) always; tx_guard linked, never asked.
+# test_weak_own: the same with WEAK_OWN_CODES=1 (MSK144 and FST4W, our own
+# codes, compiled out of JT9.BIN)
+TESTS += weak_app weak_own
 WEAK_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_fst4w_finish' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_weak_app := -Iapps/rxkit -Iapps/weak drivers/tx_guard.c apps/rxkit/rx_clock.c app/timeset.c \
     $(if $(WEAK_HOST_LIB),apps/rxkit/rx_feed.c apps/weak/weak_run.c $(WEAK_HOST_LIB) -lpthread -ldl,-DWEAK_NO_LIB)
+export TEST_SRC_weak_own := -DWEAK_OWN_CODES=1 $(TEST_SRC_weak_app)
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c
@@ -727,7 +733,7 @@ export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LI
 # to the ARM library by default; without it that part of the test says so
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
-$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/MSK144.BIN: $(wildcard $(SBX_MODES_LIB))
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN: $(wildcard $(SBX_MODES_LIB))
 $(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # test_update: the online update's radio side (app/update.c, app/upd_sweep.c,
