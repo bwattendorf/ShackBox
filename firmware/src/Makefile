@@ -264,12 +264,15 @@ HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock
 # tx_guard and see no request). Started from MENU 2 > DIGITAL > APPS (the
 # card's app list): no tile, nothing in APP.BIN.
 RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
+# WEFAX (apps/wefax/wefax_run.h): HF weather fax charts on the screen
+WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c $(RXKIT_SRC) $(KIT_SRC)
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
 CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(RXKIT_SRC) $(KIT_SRC)
-APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN
 apps: $(APPS)
 $(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapps/rxkit -Iapp
 $(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
+$(OUT)/obj/apps/wefax/%.o: CFLAGS += -Iapps/wefax
 $(OUT)/obj/apps/freedv/%.o: CFLAGS += -Imodes -Ivocoder
 # shackbox-modes' library (below): its default set here, before the first
 # := line that reads it (tools/test_relink.py)
@@ -311,6 +314,13 @@ $(OUT)/apps/CWSKIM.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLI
 $(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0,\
     --app CWSKIM --app-version 0.1))
+# WEFAX.BIN: the receiver's 62 KB lent from the app's .bss, the chart's rows
+# (WEFAX_ROWS x WEFAX_VIEW_W, 547 KB) and the screen's picture there too;
+# its task's stack as CWSKIM's ("wefax" says what was never used)
+$(OUT)/apps/WEFAX.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0,\
+    --app WEFAX --app-version 0.1))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -615,6 +625,13 @@ TESTS += cwskim
 SKIM_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_skimalert_feed' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_cwskim := -Iapps/rxkit -Iapps/cwskim drivers/tx_guard.c \
     $(if $(SKIM_HOST_LIB),apps/rxkit/rx_feed.c apps/cwskim/skim_run.c $(SKIM_HOST_LIB) -lpthread -ldl,-DCWSKIM_NO_LIB)
+# test_wefax_app: WEFAX.BIN's receiver and its rows (apps/wefax/wefax_run.c)
+# on the app's receive audio with shackbox-modes' own WEFAX, its PC build,
+# when that build has it; tx_guard linked, never asked
+TESTS += wefax_app
+WEFAX_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_wefax_work_init' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_wefax_app := -Iapps/rxkit -Iapps/wefax drivers/tx_guard.c \
+    $(if $(WEFAX_HOST_LIB),apps/rxkit/rx_feed.c apps/wefax/wefax_run.c $(WEFAX_HOST_LIB) -lpthread -ldl,-DWEFAX_NO_LIB)
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c
@@ -688,7 +705,7 @@ export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LI
 # to the ARM library by default; without it that part of the test says so
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
-$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN: $(wildcard $(SBX_MODES_LIB))
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN: $(wildcard $(SBX_MODES_LIB))
 $(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # test_update: the online update's radio side (app/update.c, app/upd_sweep.c,

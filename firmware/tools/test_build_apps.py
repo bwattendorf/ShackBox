@@ -48,7 +48,7 @@ def main():
     mk = (REPO / "src" / "Makefile").read_text()
     m = re.search(r"^APPS\s*:=\s*(.*)$", mk, re.M)
     in_make = re.findall(r"apps/(\w+\.BIN)", m.group(1)) if m else []
-    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "CWSKIM.BIN"}, f"src/Makefile APPS: {in_make}")
+    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "CWSKIM.BIN", "WEFAX.BIN"}, f"src/Makefile APPS: {in_make}")
     known = [a[0] for a in getattr(build, "APPS", ())]
     for name in in_make:
         check(name in known, f"{name} is in src/Makefile's APPS but build.py does not build it")
@@ -68,11 +68,11 @@ def main():
         build.subprocess.run = fake_run
         try:
             # a library with both calls: both apps
-            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_skimalert_feed\n"
+            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_skimalert_feed\n00000000 T sbx_wefax_work_init\n"
             fail_app = "-"
             with redirect_stdout(io.StringIO()):
                 apps = build.app_images(env)
-            check(sorted(apps) == ["CWSKIM.BIN", "FREEDV.BIN", "HAMCLOCK.BIN", "XARA.BIN"], f"every call: {apps}")
+            check(sorted(apps) == ["CWSKIM.BIN", "FREEDV.BIN", "HAMCLOCK.BIN", "WEFAX.BIN", "XARA.BIN"], f"every call: {apps}")
             # one without XARA's heap: HAMCLOCK.BIN still, XARA.BIN named
             nm_out = "00000000 T sbx_lookup_cache_find\n"
             out = io.StringIO()

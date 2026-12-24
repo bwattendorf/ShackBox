@@ -549,7 +549,10 @@ def main():
                  "apps/rxkit/rx_ui.h",
                  "apps/cwskim/skim_run.c",
                  "apps/cwskim/skim_run.h",
-                 "apps/cwskim/cwskim_app.c"):
+                 "apps/cwskim/cwskim_app.c",
+                 "apps/wefax/wefax_run.c",
+                 "apps/wefax/wefax_run.h",
+                 "apps/wefax/wefax_app.c"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
