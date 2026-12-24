@@ -123,6 +123,11 @@ t('CHIRP import as Rust', () => {
   sameBytes('chirp.bin', r.bin, golden('chirp.bin'));
 });
 
+t('Icom memory CSV import as Rust', () => {
+  const r = importText((b, s) => cp.icomMem(data('icommem/MEM.csv'), b, opts, s));
+  sameText('icommem.txt', r.text, golden('icommem.txt'));
+});
+
 t('every source merged into one book as Rust', () => {
   const r = importText((b, s) => {
     cp.anytone({

@@ -1090,6 +1090,85 @@
     });
   }
 
+  // ---------------------------------------------------------------- Icom memory channels
+  var IM_COLS = [['Group No', 'Group Number', 'Group'], ['Group Name'], ['Name'], ['Frequency'], ['Dup', 'Duplex'],
+    ['Offset', 'Offset Freq', 'Offset Frequency'], ['Mode'], ['TONE'], ['Repeater Tone'], ['TSQL Frequency', 'TSQL'],
+    ['DTCS Code'], ['DTCS Polarity'], ['Your Call Sign', 'UR Call Sign', 'URCALL'], ['RPT1 Call Sign', 'RPT1CALL'],
+    ['RPT2 Call Sign', 'RPT2CALL'], ['Split'], ['Frequency(2)']];
+  var IM_GN = 0, IM_GNAME = 1, IM_NAME = 2, IM_FREQ = 3, IM_DUP = 4, IM_OFF = 5, IM_MODE = 6, IM_TMODE = 7,
+    IM_RTONE = 8, IM_TSQL = 9, IM_DCODE = 10, IM_DPOL = 11, IM_UR = 12, IM_R1 = 13, IM_R2 = 14, IM_SPLIT = 15, IM_FREQ2 = 16;
+  function imMode(s) {
+    s = trim(s);
+    if (s === '') return 'FM';
+    var u = s.toUpperCase();
+    return (u === 'FM-N' || u === 'FMN') ? 'NFM' : s;
+  }
+  function imDtcsPol(s) {
+    s = trim(s);
+    if (ieq(s, 'BOTH R')) return [true, true];
+    if (ieq(s, 'BOTH N') || s.indexOf('-') < 0) return [false, false];
+    var p = s.split('-'), left = p[0] || '', right = p[1] || '';
+    var inv = function (q) { return q.length > 1 && (q[1] === 'R' || q[1] === 'r'); };
+    return [inv(left), inv(right)];
+  }
+  function imSetDtcs(row, col, code, inv) {
+    var c = numFix(code);
+    if (c === '') return;
+    row.set(col, 'D' + c + (inv ? 'I' : 'N'));
+  }
+  function icomMem(text, book, opts, sink) {
+    var next = 1;
+    rows(text, F.Channels, IM_COLS, [IM_FREQ], sink, function (line, f) {
+      var row = new Row(17), notes = new Notes(), ch = book.freeCh(next);
+      if (ch === null) { sink.put(F.Channels, line, W.Full); return; }
+      next = ch + 1;
+      row.set(C.CH, chText(ch));
+      if (row.setCut(C.NAME, f[IM_NAME], NAME_LEN)) notes.add(W.NameCut);
+      var mt = imMode(f[IM_MODE]);
+      row.set(C.MODE, mt);
+      var dv = ieq(mt, 'DV'), fm = ieq(mt, 'FM') || ieq(mt, 'NFM');
+      var rxT = numFix(f[IM_FREQ]), rx = parseMhz(rxT) || 0;
+      row.set(C.RX, rxT);
+      var split = ieq(unset(f[IM_SPLIT]), 'ON');
+      var dup = trim(f[IM_DUP]), off = parseMhz(numFix(f[IM_OFF])) || 0;
+      if (split) {
+        var tx2 = numFix(f[IM_FREQ2]), t2 = parseMhz(tx2) || 0;
+        if (t2 !== 0 && t2 !== rx) row.set(C.TX, tx2);
+        else if (t2 === 0) row.set(C.TX, '?');
+      } else {
+        var tx;
+        if (ieq(dup, 'DUP+') || dup === '+') tx = rx + off > 4294967295 ? null : rx + off;
+        else if (ieq(dup, 'DUP-') || dup === '-') tx = rx - off > 0 ? rx - off : null;
+        else tx = rx;
+        if (tx === null) row.set(C.TX, '?'); else if (tx !== rx) row.set(C.TX, mhz(tx));
+      }
+      if (fm) {
+        var tmode = trim(f[IM_TMODE]);
+        if (ieq(tmode, 'TONE')) row.set(C.TXTONE, numFix(f[IM_RTONE]));
+        else if (ieq(tmode, 'TSQL')) { row.set(C.TXTONE, numFix(f[IM_TSQL])); row.set(C.RXTONE, numFix(f[IM_TSQL])); }
+        else if (ieq(tmode, 'DTCS')) {
+          var pol = imDtcsPol(f[IM_DPOL]);
+          imSetDtcs(row, C.TXTONE, f[IM_DCODE], pol[0]);
+          imSetDtcs(row, C.RXTONE, f[IM_DCODE], pol[1]);
+        } else if (tmode !== '' && !ieq(tmode, 'OFF')) notes.add(W.Dropped);
+      } else if (dv) {
+        row.set(C.DEST, trim(f[IM_UR]));
+        row.set(C.RPT1, trim(f[IM_R1]));
+        row.set(C.RPT2, trim(f[IM_R2]));
+      }
+      if (split) notes.add(W.Dropped);
+      var kept = addImported(book, row, notes, opts, F.Channels, line, sink);
+      if (kept !== null) {
+        var gname = trim(f[IM_GNAME]), zn = gname === '' ? 'GROUP ' + trim(f[IM_GN]) : gname;
+        var z = name16(zn)[0];
+        if (z !== '') {
+          var a = attempt(function () { return book.addZoneMember(z, chText(kept)); });
+          if (a.w) sink.put(F.Zones, line, a.w); else sink.sum.zone_members++;
+        }
+      }
+    });
+  }
+
   // ---------------------------------------------------------------- CHIRP
   var CH_HEADS = ['Location', 'Name', 'Frequency', 'Duplex', 'Offset', 'Tone', 'rToneFreq', 'cToneFreq', 'DtcsCode',
     'DtcsPolarity', 'RxDtcsCode', 'CrossMode', 'Mode', 'Skip', 'Comment', 'URCALL', 'RPT1CALL', 'RPT2CALL'];
@@ -1376,6 +1455,7 @@
     if (hasAll('tglistname') || (/tg_?lists?/.test(n) && hasAll('contact1'))) return 'gd_tglists';
     if (hasAll('zonename') && (hasAll('channel1') || /zones/.test(n))) return 'gd_zones';
     if ((hasAll('contactname') || hasAll('name')) && (hasAll('idtype') || hasAll('id', 'type') || hasAll('callid'))) return 'contacts';
+    if (hasAll('chno', 'frequency') && !hasAll('repeatercallsign') && (hasAll('tsqlfrequency') || hasAll('dtcspolarity'))) return 'icommem';
     if (hasAll('frequency') && (hasAll('repeatercallsign') || hasAll('gatewaycallsign') || hasAll('groupname', 'dup'))) return 'icom';
     if (hasAll('callsign', 'firstname')) return /nxdn/.test(n) ? 'people_nxdn' : 'people_dmr';
     return null;
@@ -1385,6 +1465,7 @@
     people: 'ShackBox PEOPLE', chirp: 'CHIRP CSV', at_channel: 'AnyTone Channel', at_zone: 'AnyTone Zone',
     at_contacts: 'AnyTone DigitalContactList', at_talkgroups: 'AnyTone TalkGroups', gd_channels: 'OpenGD77 Channels',
     gd_tglists: 'OpenGD77 TG_Lists', gd_zones: 'OpenGD77 Zones', contacts: 'DMR contact list', icom: 'Icom repeater list',
+    icommem: 'Icom memory channels',
     people_dmr: 'DMR ID list (RadioID style)', people_nxdn: 'NXDN ID list (RadioID style)'
   };
 
@@ -1421,6 +1502,7 @@
     }
     (by.contacts || []).forEach(function (d) { cur = d.name; importDests(d.text, book, sink); });
     (by.icom || []).forEach(function (d) { cur = d.name; icom(d.text, book, opts, sink); });
+    (by.icommem || []).forEach(function (d) { cur = d.name; icomMem(d.text, book, opts, sink); });
     (by.chirp || []).forEach(function (d) { cur = d.name; chirp(d.text, book, opts, sink); });
     (by.at_contacts || []).forEach(function (d) { cur = d.name; importPeople(d.text, 'dmr', book, sink); });
     (by.people_dmr || []).forEach(function (d) { cur = d.name; importPeople(d.text, 'dmr', book, sink); });
@@ -1507,7 +1589,7 @@
   if (typeof document !== 'undefined' && document.getElementById && document.getElementById('cp-drop')) page(document);
 
   var api = {
-    Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, chirp: chirp,
+    Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, compile: compile, size: size, sharedIds: sharedIds,
     writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones,
     writePeople: writePeople, problemText: problemText, summaryText: summaryText, whyText: whyText, FILES: FILES,

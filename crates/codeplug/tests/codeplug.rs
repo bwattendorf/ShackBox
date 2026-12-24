@@ -361,6 +361,13 @@ fn chirp_import() {
     golden("chirp.bin", &bin);
 }
 
+#[test]
+fn icom_memory_import() {
+    let f = data("icommem/MEM.csv");
+    let (t, _) = import_text(|b, r, s| codeplug::icommem::import(&f, b, &opts(), r, s));
+    golden("icommem.txt", &t);
+}
+
 /// Every source into one book: what merged with what.
 #[test]
 fn merged_import() {

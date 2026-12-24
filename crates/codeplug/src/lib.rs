@@ -45,6 +45,7 @@ pub mod csv;
 pub mod directory;
 pub mod gd77;
 pub mod icom;
+pub mod icommem;
 pub mod reader;
 
 pub use chirp::bands;
