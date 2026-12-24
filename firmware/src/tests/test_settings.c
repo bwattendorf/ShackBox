@@ -13,6 +13,7 @@
 #include "../drivers/tx_guard.c"
 #include "../app/tx_enable.c"
 #include "../app/fpga_choice.c"
+#include "../drivers/tone_sql.c"
 
 #define DIG_FIRST 640                   /* app/dig_cfg.h DIG_CFG_FIRST */
 
@@ -492,7 +493,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, dup_auto), 877);  /* ... the Auto Repeater */
     CHECK_EQ((int)offsetof(struct settings, dup_offset_khz), 878);    /* ... the offsets, 10 m .. 70 cm */
     CHECK_EQ((int)offsetof(struct settings, pad886), 886);
-    CHECK_EQ((int)offsetof(struct settings, pad888), 888);    /* free for ctcss, dsbsq (SETTINGS_MAP.md) */
+    CHECK_EQ((int)offsetof(struct settings, tone_mode), 888); /* FM's tone squelch (tone_sql.h; 952 on its branch) */
+    CHECK_EQ((int)offsetof(struct settings, tone_ctcss), 889);
+    CHECK_EQ((int)offsetof(struct settings, tone_dcs), 890);
+    CHECK_EQ((int)offsetof(struct settings, tone_dcs_inv), 892);
+    CHECK_EQ((int)offsetof(struct settings, pad893), 893);
+    CHECK_EQ((int)offsetof(struct settings, pad896), 896);    /* free for voxbk, dsbsq (SETTINGS_MAP.md) */
     CHECK_EQ((int)offsetof(struct settings, dtx_on), 940);    /* dTX / XIT (txfreq.h) */
     CHECK_EQ((int)offsetof(struct settings, split_on), 941);  /* SPLIT */
     CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
@@ -2263,11 +2269,95 @@ static void test_xitbcl_bytes(void)
     CHECK_EQ(s.split_hz, 14195000u);
     CHECK_EQ(s.bcl_on, 0x5A);
     CHECK(!memcmp(s.dstar_tx_msg, "73 DE N0CALL ON 705!", 20));
-    for (int k = 0; k < (int)sizeof s.pad888; k++)
-        CHECK_EQ(s.pad888[k], 0);
+    for (int k = 0; k < (int)sizeof s.pad896; k++)
+        CHECK_EQ(s.pad896[k], 0);
+    CHECK_EQ(s.tone_mode | s.tone_ctcss | s.tone_dcs | s.tone_dcs_inv, 0);     /* the tone bytes untouched */
     CHECK_EQ(s.pad942[0] | s.pad942[1] | s.pad949[0] | s.pad949[1] | s.pad949[2], 0);
     CHECK_EQ(s.heard | s.rx800_on, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* FM's tone squelch, bytes 888..895 (drivers/tone_sql.h; 952..959 on
+ * the ctcss branch, moved after duplex's at the integration): where they
+ * are; the file still fits the buffer; every older file (888 bytes,
+ * duplex's, version 3, and shorter, and the xitbcl layout's 940 and 972,
+ * whose 888..939 were saved 0), even with 0xFF in its bytes from 876 on
+ * (another branch's), reads them OFF, 88.5 Hz, 023 N; a full-size file of 0xFF reads the same
+ * defaults (no saved value); each setting saved and read back, and
+ * Transmit stays OFF throughout */
+static void test_tone_bytes(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 728, 860, 864, 868, 876, 888, 896, 940, 972 };
+    struct settings s;
+    struct tone_cfg c;
+
+    CHECK_EQ((int)offsetof(struct settings, tone_mode), 888);
+    CHECK_EQ((int)offsetof(struct settings, tone_ctcss), 889);
+    CHECK_EQ((int)offsetof(struct settings, tone_dcs), 890);
+    CHECK_EQ((int)offsetof(struct settings, tone_dcs_inv), 892);
+    CHECK(HEADER + (int)sizeof(struct settings) <= (int)sizeof buf);       /* the file fits the buffer */
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0, sizeof old);
+        memset(old + 876, 0xFF, sizeof old - 876);      /* what a longer file could hold past its own size */
+        old[(int)offsetof(struct settings, wlgw_fam)] = 2;
+        put_version = sizes[i] > 728 ? 3 : 2;
+        put_file("SETTINGS.BIN", 2500 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        if (sizes[i] > 728)
+            CHECK_EQ(s.wlgw_fam, 2);        /* the file read */
+        tone_cfg_load(&c, s.tone_mode, s.tone_ctcss, s.tone_dcs, s.tone_dcs_inv);
+        CHECK_EQ(c.mode, TONE_OFF);
+        CHECK_EQ(c.ctcss, TONE_CTCSS_DEFAULT);
+        CHECK_EQ(c.dcs, 023);
+        CHECK_EQ(c.dcs_inv, 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* a full-size file of 0xFF: no saved value, so the defaults */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_version = 3;
+    put_file("SETTINGS.BIN", 2510, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tone_mode, 0xFF);
+    tone_cfg_load(&c, s.tone_mode, s.tone_ctcss, s.tone_dcs, s.tone_dcs_inv);
+    CHECK_EQ(c.mode, TONE_OFF);
+    CHECK_EQ(c.ctcss, TONE_CTCSS_DEFAULT);
+    CHECK_EQ(c.dcs, 023);
+    CHECK_EQ(c.dcs_inv, 0);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a reset: OFF; then each setting saved and read back */
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tone_mode | s.tone_ctcss | s.tone_dcs | s.tone_dcs_inv, 0);
+    for (int mode = TONE_TONE; mode < TONE_MODES; mode++) {
+        struct tone_cfg w = { mode, 12 + mode, tone_dcs_codes[50 + mode], mode & 1 };
+
+        settings_get(&s);
+        tone_cfg_store(&w, &s.tone_mode, &s.tone_ctcss, &s.tone_dcs, &s.tone_dcs_inv);
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        tone_cfg_load(&c, s.tone_mode, s.tone_ctcss, s.tone_dcs, s.tone_dcs_inv);
+        CHECK_EQ(c.mode, mode);
+        CHECK_EQ(c.ctcss, 12 + mode);
+        CHECK_EQ(c.dcs, tone_dcs_codes[50 + mode]);
+        CHECK_EQ(c.dcs_inv, mode & 1);
+        CHECK_EQ(s.pad893[0] | s.pad893[1] | s.pad893[2], 0);
+        CHECK_EQ(s.dtx_on | s.split_on | s.bcl_on | s.dup_dir, 0);       /* the neighbours untouched */
+        CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
+    }
 }
 
 /* the data pages' bytes 640..727 (600..687 on cloud/settings-digital,
@@ -3067,6 +3157,8 @@ int main(void)
     test_rx800_byte();
     test_heard_byte();
     test_dup_bytes();
+    make_card();
+    test_tone_bytes();
     test_fdv_mode_byte();
     make_card();
     test_xitbcl_bytes();

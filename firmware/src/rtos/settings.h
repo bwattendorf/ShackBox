@@ -609,10 +609,27 @@ struct settings {
      * (100 kHz, 1 MHz, 600 kHz, 5 MHz) */
     uint16_t dup_offset_khz[4];
     uint8_t pad886[2];                  /* 886..887: padding, saved as 0 */
-    /* 888..939: free, saved as 0. Kept for the branches that take bytes
-     * after duplex's (ctcss, dsbsq): each takes its bytes from this
-     * padding at its merge, so the bytes below never move */
-    uint8_t pad888[52];
+    /* 888 FM's tone mode (drivers/tone_sql.h): exactly TONE_SAVED_TONE
+     * (0xC1) TONE, TONE_SAVED_TSQL (0xC2) TSQL, TONE_SAVED_DTCS (0xC3)
+     * DTCS; anything else OFF: the default, a reset, every shorter file.
+     * It changes only the sound of an FM transmission tx_guard allowed
+     * (a sub-audible tone or code) and when FM's audio opens: it never
+     * keys or turns transmit on. (952 on the ctcss branch; moved to the
+     * free bytes after duplex's at the integration, 2026-12-23.) */
+    uint8_t tone_mode;
+    /* 889 the CTCSS tone, its index in tone_ctcss_dhz + 1 (1..50); 0 or
+     * anything else 88.5 Hz. One tone for TONE and TSQL. */
+    uint8_t tone_ctcss;
+    /* 890..891 the DCS code, its octal digits' value (023 is DCS 023),
+     * one of tone_dcs_codes; anything else 023 */
+    uint16_t tone_dcs;
+    /* 892 DCS reversed: exactly TONE_SAVED_INV (0x5A) R; anything else N */
+    uint8_t tone_dcs_inv;
+    uint8_t pad893[3];                  /* 893..895: padding, saved as 0 */
+    /* 896..939: free, saved as 0. Kept for the branches that take bytes
+     * after the tone squelch's (voxbk, dsbsq): each takes its bytes from
+     * this padding at its merge, so the bytes below never move */
+    uint8_t pad896[44];
     /* 940 dTX (XIT, drivers/txfreq.h): exactly TXF_SAVED_ON (0x5A) ON,
      * the transmitter moved by the RIT/dTX offset; anything else OFF: the
      * default, a reset, every shorter file and any byte another branch

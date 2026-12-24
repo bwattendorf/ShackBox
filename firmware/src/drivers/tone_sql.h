@@ -13,7 +13,8 @@
  * only; the data apps on the ARM's sound, APRS, packet and the rest, send
  * no tone): it keys nothing.
  *
- * Saved in settings bytes 952..956 (docs/SETTINGS_MAP.md), each read
+ * Saved in settings bytes 888..892 (docs/SETTINGS_MAP.md; 952..956 on
+ * the ctcss branch, moved at the integration 2026-12-23), each read
  * safely: anything not a saved value is the default (OFF, 88.5 Hz, 023,
  * normal). */
 #ifndef TONE_SQL_H
@@ -28,11 +29,11 @@ enum { TONE_OFF, TONE_TONE, TONE_TSQL, TONE_DTCS, TONE_MODES };
 #define TONE_CTCSS_DEFAULT 8            /* 88.5 Hz, stock's */
 #define TONE_DCS_DEFAULT 023            /* DCS 023, stock's */
 
-/* the saved bytes (settings.h 952..956) */
-#define TONE_SAVED_TONE 0xC1            /* 952 exactly: TONE */
+/* the saved bytes (settings.h 888..892) */
+#define TONE_SAVED_TONE 0xC1            /* 888 exactly: TONE */
 #define TONE_SAVED_TSQL 0xC2            /*              TSQL */
 #define TONE_SAVED_DTCS 0xC3            /*              DTCS; anything else OFF */
-#define TONE_SAVED_INV 0x5A             /* 956 exactly: DCS reversed (R, inverted) */
+#define TONE_SAVED_INV 0x5A             /* 892 exactly: DCS reversed (R, inverted) */
 
 /* the open timing (stock-like: no audio on a burst of noise that looked
  * like the tone, no chop on a short fade) */
