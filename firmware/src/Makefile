@@ -332,7 +332,9 @@ $(OUT)/app/APP.BIN: $(OUT)/BOOT.BIN
 # where speed does not count: the pages and the menus, LVGL's widgets
 # and themes, CW's keying (a poll every 10 ms), and the Bluetooth module's
 # driver and frames (77 kbaud, a frame at a time; -Os keeps 2 KB of the
-# room its search and pairing took). -O2 stays for what runs for every sample or every frame: the
+# room its search and pairing took), and the Wi-Fi task's own wifi.c (its
+# joins, scans and requests; nwp.c, the SPI link, stays -O2: 1.3 KB kept for
+# the power save rows, #127). -O2 stays for what runs for every sample or every frame: the
 # drivers, the receivers and the per-sample feeds, the DSP and its scopes,
 # the vocoders and the modes, LVGL's drawing and core, FreeRTOS and lib;
 # and for remote/, whose objects BOOT.BIN links too (BOOT.BIN as it was).
@@ -345,7 +347,7 @@ APP_HOT := app/main.c app/ft8_rx.c app/ft8_slot.c app/ft8_tx.c app/gen_tx.c app/
 SIZE_OPT := $(filter-out $(APP_HOT),$(filter app/%.c,$(APP_SRC))) \
             $(filter-out ui/scope%,$(filter ui/%.c,$(GUI))) \
             $(filter $(LVGL)/src/widgets/% $(LVGL)/src/themes/%,$(GUI)) \
-            drivers/cw_key.c drivers/bt.c drivers/bt_frames.c
+            drivers/cw_key.c drivers/bt.c drivers/bt_frames.c wifi/wifi.c
 $(call objs,$(SIZE_OPT)): CFLAGS += -Os
 # others' code as it is, without our warnings
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
