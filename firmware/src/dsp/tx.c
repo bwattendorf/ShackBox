@@ -23,6 +23,14 @@
      full audio again (ShackBox), so its ringing never deviates further.
    - AM: a 3 kHz low-pass, the limiter on the audio (never past 100 %
      modulation); z = peak (1 + a) / 2: the carrier at half the peak.
+   - DSB (ShackBox, #115; the code RX_DSB, radio.c's in LSB and USB with
+     DSB chosen in the QUICK MENU): double sideband, suppressed carrier.
+     USB's z below, its real part as I and Q = 0: a tone at f is then
+     cos at +f and -f, half the amplitude each, the TBW's passband on
+     both sides (MID: 300..2700 Hz either side, 5.4 kHz in all), no
+     carrier (the passband starts at lo). A full-scale tone's |z| is the
+     peak, as SSB's, so DSB's PEP is SSB's; COMP and the limiter as SSB's.
+     The IF real: the spectrum's inversion does not matter to it.
    - USB, LSB: COMP first, when on (below); then the Weaver method, as ssb.c's receiver in reverse: the
      audio shifted down by fa, low-passed to half the passband (I and
      Q), then up by fa: the upper sideband, audio f at +f, lo..hi of the
@@ -269,7 +277,7 @@ static void tx_reset(int mode)
   lim_reset();
   ceiling_set();
   comp_peak = 0.0f;
-  comp_meter = comp_on && (mode == RX_USB || mode == RX_LSB) ? 0.0f : -1.0f;
+  comp_meter = comp_on && (mode == RX_USB || mode == RX_LSB || mode == RX_DSB) ? 0.0f : -1.0f;
   pre1 = 0.0f;
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
@@ -374,6 +382,7 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   case RX_FDV:
   case RX_USB:
   case RX_LSB:
+  case RX_DSB:
     if (fdv)
       a = link_tx_audio(a);     /* the mic to the ARM, its modem back (no COMP) */
     else if (comp_on && from_mic)
@@ -385,6 +394,8 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
     p = zi * up.c - zq * up.s;  /* then up by fa: USB */
     zq = 2.0f * peak * (zi * up.s + zq * up.c);
     zi = 2.0f * peak * p;
+    if (mode_now == RX_DSB)
+      zq = 0.0f;                /* DSB: USB's real part, both sidebands (top) */
     lim_run(&zi, &zq);          /* |z| at most the peak (txlim.c): the ALC */
     if (mode_now == RX_LSB)
       zq = -zq;                 /* LSB: USB's conjugate */

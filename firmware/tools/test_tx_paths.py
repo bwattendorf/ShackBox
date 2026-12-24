@@ -116,7 +116,8 @@ the code that keys asks it, and that nothing else keys:
     choice is not taken while keyed; tx_poll() cuts a transmission in LSB
     or USB once it is set; only radio.c's filter_words() sends their
     words, through ssb_rx.c's; ssb_rx.c names no transmit entry point,
-    and the SHARC's transmitter has no case for their codes.
+    and the SHARC's transmitter has no case for ISB's codes (DSB's is
+    USB's modulator with Q = 0 before the limiter, #115).
   - receive-only pages' discriminator listener (app/voc_cmd.c
     voc_link_listen, modes.h struct dv_listen; POCSAG, AIS, dPMR):
     setting one refuses every keying (tx_guard_set_rx_page, TXG_RX_PAGE)
@@ -1170,7 +1171,12 @@ def main():
         if rel not in ("drivers/ssb_rx.c", "app/menu_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\bssb_rx_set\(", s), "%s chooses DSB/ISB (the QUICK MENU only)" % rel)
     dsp_tx = strip_comments((root / "dsp/tx.c").read_text())
-    ok(not re.search(r"\bRX_DSB\b|\bRX_ISB\w*", dsp_tx), "dsp/tx.c has a case for DSB or ISB (it must make nothing)")
+    ok(not re.search(r"\bRX_ISB\w*", dsp_tx), "dsp/tx.c has a case for ISB (it must make nothing)")
+    # DSB (#115): USB's modulator, its real part (Q = 0) before the limiter
+    ok(re.search(r"case\s+RX_LSB\s*:\s*case\s+RX_DSB\s*:", dsp_tx) is not None
+       and re.search(r"if\s*\(\s*mode_now\s*==\s*RX_DSB\s*\)\s*zq\s*=\s*0\.0f\s*;\s*lim_run\(&zi,\s*&zq\)\s*;",
+                     dsp_tx) is not None,
+       "dsp/tx.c: DSB is USB's modulator with Q = 0, then the limiter")
     ok(re.search(r"dv\s*=\s*mode\s*>=\s*RX_DSTAR\s*&&\s*mode\s*<=\s*RX_NXDN96\s*;", dsp_tx) is not None,
        "dsp/tx.c: the digital modes' transmitter for their codes alone (not DSB's or ISB's)")
 

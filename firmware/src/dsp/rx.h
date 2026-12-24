@@ -6,7 +6,8 @@
        ssb.c   USB, LSB, CW, RTTY: from the IQ (SPORT4A)
        am.c    AM: from the IQ
        nfm.c   FM: from the IQ
-       dsb.c   DSB: from the IQ, both sidebands coherently (receive only)
+       dsb.c   DSB: from the IQ, both sidebands coherently (its transmitter
+               is tx.c's)
        isb.c   ISB: from the IQ, the two sidebands apart (receive only)
        armlink.c  the digital voice modes (DMR, ...): the FM discriminator
                to the ARM, which runs their protocols
@@ -76,7 +77,8 @@ struct rx_setup {
 /* Our own codes for the receive-only modes inside SSB (radio.c sends them
    in LSB and USB with DSB or ISB chosen, drivers/ssb_rx.h,
    docs/DSB_ISB.md; stock's program does not have them). The transmitter
-   makes nothing in them (tx.c's default case). */
+   makes DSB in RX_DSB (tx.c, USB's real part) and nothing in the ISB
+   codes (tx.c's default case). */
 #define RX_DSB    0x30          /* double sideband, suppressed carrier */
 #define RX_ISB    0x31          /* independent sidebands, both heard */
 #define RX_ISB_U  0x32          /* ... the upper alone */
