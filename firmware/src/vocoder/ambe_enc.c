@@ -42,6 +42,15 @@ enum { ST_NONE, ST_TRACK, ST_REFINE, ST_SUBMULT, ST_SUBREFINE, ST_HARMONICS, ST_
 #define SUBMULT_TOL 0.05
 #define HALF_ODD_DB 6.0
 #define OUT_GAIN 1.7
+/* D-STAR's spectral amplitudes 3.7 dB lower than AMBE+2's (OUT_GAIN times 10^(3.7/20)). Measured 2026-12-24
+   against a DVSI AMBE-3000R (ThumbDV, docs/PROVENANCE.md): the chip played our D-STAR frames of two speech
+   files 4.28 and 3.18 dB louder than its own frames of the same speech, our DMR frames only 0.92 and 0.84 dB
+   louder, and our decoder plays the chip's D-STAR frames within 0.2 dB of the chip. So the analysis is the
+   same for both rates, but the chip turns the amplitudes of D-STAR's codebooks into more level than our
+   D-STAR decoder does (2.40 and 1.47 dB more on our frames): the encoder sends them 3.7 dB lower, the mean of
+   4.28 and 3.18, so a D-STAR radio hears us at the speech's own level. DMR (OUT_GAIN), the decoder and
+   receive are unchanged. */
+#define DSTAR_OUT_GAIN (OUT_GAIN * 1.531)
 #define NI 301
 #define NP 217               /* P_GRID: 20 .. 128 in steps of 0.5 */
 #define PITCH_JUMP_COST 1.0
@@ -727,8 +736,8 @@ static int harmonics(ambe_encoder *e, const float *sr, const float *si, float w0
     }
     for (int l = 1; l <= L; l++) {
         voiced[l] = vb[band[l] < 7 ? band[l] : 7] && en[l] > 0;
-        float av = 2 * vm_sqrt(ar[l] * ar[l] + ai[l] * ai[l]) / OUT_GAIN;
-        float au = vm_sqrt(4 * en[l] / (NFFT * SUM_WIN2)) / OUT_GAIN;
+        float av = 2 * vm_sqrt(ar[l] * ar[l] + ai[l] * ai[l]) / (dstar_rate ? DSTAR_OUT_GAIN : OUT_GAIN);
+        float au = vm_sqrt(4 * en[l] / (NFFT * SUM_WIN2)) / (dstar_rate ? DSTAR_OUT_GAIN : OUT_GAIN);
         log2a[l] = vm_log2(voiced[l] ? (av > 1e-3 ? av : 1e-3) : (au > 1e-3 ? au : 1e-3));
     }
     return b0;

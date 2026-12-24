@@ -9,7 +9,14 @@
  *   where AMBE+2 has 0.65; tested as the steady state of one frame
  *   repeated, whose shape is 1 / (1 - rho) times the frame's own residual;
  * - the encoder: a 200 Hz voice is sent as b0 48 or 49, the chip's codes
- *   nearest 200 Hz.
+ *   nearest 200 Hz;
+ * - the encoder's level (2026-12-24, an AMBE-3000R ThumbDV, the two Open
+ *   Speech Repository files): the chip played our D-STAR frames 4.28 and
+ *   3.18 dB louder than its own frames of the same speech (DMR's: 0.92 and
+ *   0.84 dB), while our decoder played the chip's D-STAR frames within
+ *   0.2 dB of the chip. Our own frames the chip played 2.40 and 1.47 dB
+ *   louder than our decoder does, so the loop through our own decoder is
+ *   checked with that offset added (test_encoder_level).
  * The frames here are made up (codes picked by hand, a synthetic voice). */
 #include <math.h>
 #include <string.h>
@@ -130,11 +137,81 @@ static void test_encoder_pitch(void)
     CHECK_EQ(near, got);
 }
 
+/* A voice-like signal: a pitch gliding 60..180 Hz, two formants (700, 1200 Hz) and a floor */
+static void voice(int k, double amp, double *ph, int16_t in[AMBE_N])
+{
+    for (int i = 0; i < AMBE_N; i++) {
+        double f0 = 120 + 60 * sin(2 * PI * (k * AMBE_N + i) / 8000.0 * 1.5), v = 0;
+
+        *ph += 2 * PI * f0 / 8000;
+        for (int h = 1; h * f0 < 3600; h++) {
+            double f = h * f0;
+
+            v += sin(h * *ph) / h * (exp(-pow((f - 700) / 600, 2)) + 0.5 * exp(-pow((f - 1200) / 500, 2)) + 0.1);
+        }
+        in[i] = (int16_t)(amp * v);
+    }
+}
+
+/* our encoder into our decoder, D-STAR's or DMR's: the output's level over the input's, dB (steady frames) */
+static double loop_db(int dstar, double amp)
+{
+    static ambe_encoder e;
+    static ambe_decoder d;
+    enum { NF = 150, FIRST = 20, LAST = NF - 10 };
+    double ph = 0, ein = 0, eout = 0;
+    int out = 0;
+
+    if (dstar)
+        ambe_enc_init_dstar(&e);
+    else
+        ambe_enc_init(&e);
+    ambe_dec_init(&d);
+    for (int k = 0; k < NF; k++) {
+        int16_t in[AMBE_N], pcm[AMBE_N];
+        uint8_t f[9];
+
+        voice(k, amp, &ph, in);
+        if (k >= FIRST && k < LAST)
+            for (int i = 0; i < AMBE_N; i++)
+                ein += (double)in[i] * in[i];
+        if (!ambe_enc_frame(&e, in, f))
+            continue;
+        if (dstar)
+            ambe_dec_frame_dstar(&d, f, pcm);
+        else
+            ambe_dec_frame(&d, f, pcm);
+        if (out >= FIRST && out < LAST)   /* output frame n is input frame n (the encoder's look-ahead aside) */
+            for (int i = 0; i < AMBE_N; i++)
+                eout += (double)pcm[i] * pcm[i];
+        out++;
+    }
+    return 10 * log10(eout / ein);
+}
+
+/* D-STAR's transmit level as the chip would play it: within 1.5 dB of the input. Our decoder plays our own
+   D-STAR frames CHIP_OVER_OURS dB quieter than the chip (measured, above), so that is added to our loop.
+   DMR's loop stays where it was: 1.70 dB over the input at both levels on this signal before the D-STAR
+   change (and 0.92 / 0.84 dB through the chip on speech). */
+#define CHIP_OVER_OURS 1.9   /* dB: the mean of 2.40 and 1.47 */
+static void test_encoder_level(void)
+{
+    static const double amps[] = {2000, 8000};
+
+    for (unsigned i = 0; i < sizeof amps / sizeof amps[0]; i++) {
+        double ds = loop_db(1, amps[i]), dm = loop_db(0, amps[i]);
+
+        CHECK(fabs(ds + CHIP_OVER_OURS) < 1.5);
+        CHECK(fabs(dm - 1.70) < 0.15);
+    }
+}
+
 int main(void)
 {
     test_pitch_codes();
     test_harmonics();
     test_prediction();
     test_encoder_pitch();
+    test_encoder_level();
     return check_done("voc_dstar");
 }
