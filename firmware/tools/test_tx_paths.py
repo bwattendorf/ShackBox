@@ -291,6 +291,55 @@ def main():
            "tx_poll(): why = %s" % a)
     ok(len(re.findall(r"\bwhy\s*=\s*TXG_OK\b", tx_poll)) == 1 and "int why = TXG_OK" in tx_poll,
        "tx_poll(): why is TXG_OK only where it starts, before the checks")
+    # -- dTX / SPLIT (#119; duplex extends radio_tx_freq): every check before
+    # keying is made on the TRANSMIT frequency radio_tx_freq() gives, never
+    # on the receive one (radio.hz, or the receiver's with RIT); the radio
+    # is retuned there before tx_on() when it is elsewhere and tuned back
+    # once the transmitter is off. Before this, with RIT on, the
+    # transmitter went out where the receiver was (shown + RIT), and
+    # tx_guard judged the frequency shown.
+    txf = body(radio, "radio_tx_freq")
+    ok("txfreq_plan(" in txf, "radio_tx_freq(): the transmit frequency from txfreq_plan()")
+    # integ (2026-12-23): duplex's frequency is txfreq_plan's base, SPLIT
+    # replaces it (the duplex plan then reads simplex), RIT is passed only
+    # as the shared dTX offset
+    ok(0 <= txf.find("duplex_plan(src, radio.mode, radio.hz, radio_rx_hz(radio.hz), d);") < txf.find("txfreq_plan(")
+       and "txfreq_plan(src, radio.mode, radio.hz, d->tx_hz, radio.rit, hz)" in txf,
+       "radio_tx_freq(): duplex_plan() first, its tx_hz txfreq_plan()'s base")
+    ok(re.search(r"if \(txfreq_split\(\) && txfreq_src_ok\(src\)\) \{[^}]*d->tx_hz = radio\.hz;[^}]*d->dir = DUP_SIMPLEX;", txf)
+       is not None, "radio_tx_freq(): SPLIT in force for the source: the duplex offset not applied (SPLIT replaces the base)")
+    ok(len(re.findall(r"\bradio_tx_freq\(", tx_poll)) == 1, "tx_poll(): radio_tx_freq() asked once, at the key-up")
+    asks = re.findall(r"tx_guard_may_key\(([^;]*?)\)\s*;", tx_poll, flags=re.S)
+    ok(asks != [] and all(re.split(r",", a)[-3].strip() == "tx_hz" for a in asks),
+       "tx_poll(): tx_guard_may_key() asked about tx_hz, the transmit frequency, each time: %s" % asks)
+    ok(re.search(r"radio_tx_path_at\(\s*tx_hz\s*\)", tx_poll) is not None and
+       not re.search(r"radio_tx_path_at\(\s*radio\.hz\s*\)", tx_poll),
+       "tx_poll(): the transmit path checked at tx_hz")
+    ok(re.search(r"tx_guard_freq\(\s*radio_tx\.hz\s*,", tx_poll) is not None and
+       not re.search(r"tx_guard_freq\(\s*radio\.hz\s*,", tx_poll),
+       "tx_poll(): while keyed, the band plan checked at radio_tx.hz (the frequency keyed)")
+    ok(re.search(r"radio_tx\.hz\s*=\s*tx_hz\s*;", tx_poll) is not None, "tx_poll(): radio_tx.hz is the transmit frequency")
+    retune = tx_poll.find("tx_retune(")
+    ok(retune > 0 and retune < tx_poll.find("tx_on();") and
+       re.search(r"tx_hz\s*!=\s*radio_rx_hz\(\s*radio\.hz\s*\)", tx_poll[:retune + 20]) is not None,
+       "tx_poll(): retuned to tx_hz (tx_retune) before tx_on() when the receiver is elsewhere")
+    # integ (2026-12-23): ONE retune, duplex's (the DSP's 13 word and the
+    # LO, the lock wait, UNLK read; never another band record), for every
+    # key-up whose TX frequency is not the receiver's; it was set_at() on
+    # xitbcl, so the pattern moved with the code
+    rt = body(radio, "tx_retune")
+    ok("cmd(0x13000000 | (hz / 100 & 0xFFFFFF));" in rt and "sub_hz = route.sub_hz;" in rt
+       and not re.search(r"radio\.hz\s*=", rt),
+       "tx_retune(): the DSP's word and the LO to the transmit frequency, the shown one kept")
+    keyed = tx_poll[tx_poll.find("tx_retune("):tx_poll.find("tx_on();")]
+    ok(re.search(r"\btx_moved\s*=\s*tx_hz\s*!=\s*radio_rx_hz\(radio\.hz\)\s*;", keyed) is not None,
+       "tx_poll(): tx_moved set before tx_on() when it transmits elsewhere than the receiver")
+    after = tx_poll[tx_poll.find("tx_off();"):]
+    m = re.search(r"if\s*\(\s*tx_moved\s*\)\s*\{[^}]*tx_moved\s*=\s*0\s*;[^}]*rx_retune\(\s*radio_rx_hz\(\s*radio\.hz\s*\)\s*\)", after)
+    ok(m is not None, "tx_poll(): after tx_off(), back to the receive frequency (RIT included) when it moved")
+    rr0 = body(radio, "rx_retune")
+    ok("radio_set(radio.hz, radio.mode);" in rr0, "rx_retune(): the whole receiver tuned again if its route is gone")
+    ok("radio_rx_hz(shown)" in body(radio, "radio_set"), "radio_set(): the receiver where RIT puts it")
 
     # -- Transmit OFF in the transmit code itself
     chain = tx_poll[tx_poll.find("if (want >= 0)"):]
@@ -2680,66 +2729,74 @@ def call_args(src, name):
 def duplex_paths(root, files, radio):
     """FM/DV duplex (drivers/duplex.h, 2026-12-23): radio.c tx_poll() asks
     duplex_plan() for where it would transmit, and every check before keying
-    is made on THAT frequency (dtx.tx_hz): the Transmit OFF refusal,
+    is made on THAT frequency (tx_hz; integ 2026-12-23: duplex_plan() is
+    asked by radio_tx_freq(), the one TX-frequency function, whose result
+    carries dTX/SPLIT on top, and tx_poll asks it once): the Transmit OFF refusal,
     the transmit path, duplex's own band-plan refusal, tx_guard_may_key();
     the LO is moved there (tx_retune) only after TXG_OK and before tx_on(),
     a failure refused and tuned back; the receiver goes back (rx_retune)
     after tx_off(); the band plan held while transmitting is the transmit
     frequency's (radio_tx.hz). tx_retune never keys. Only radio.c plans."""
     tx_poll = body(radio, "tx_poll")
-    plans = call_args(tx_poll, "duplex_plan")
+    txfr = body(radio, "radio_tx_freq")
+    plans = call_args(txfr, "duplex_plan")
     ok(len(plans) == 1 and len(re.findall(r"\bduplex_plan\(", radio)) == 1,
-       "radio.c: duplex_plan() called once, in tx_poll()")
-    ok(plans and plans[0][1:4] == ["radio.mode", "radio.hz", "radio_rx_hz(radio.hz)"] and plans[0][4] == "&dtx",
-       "tx_poll(): duplex_plan(src, radio.mode, radio.hz, radio_rx_hz(radio.hz), &dtx): %s" % (plans[:1],))
-    ok(plans and plans[0][0] == "by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC",
-       "tx_poll(): duplex_plan() for the source that would key (as tx_guard_may_key's)")
+       "radio.c: duplex_plan() called once, in radio_tx_freq()")
+    ok(plans and plans[0] == ["src", "radio.mode", "radio.hz", "radio_rx_hz(radio.hz)", "d"],
+       "radio_tx_freq(): duplex_plan(src, radio.mode, radio.hz, radio_rx_hz(radio.hz), d): %s" % (plans[:1],))
+    asks = call_args(tx_poll, "radio_tx_freq")
+    ok(len(asks) == 1 and asks[0] == ["by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC",
+                                      "&tx_hz", "&dtx"],
+       "tx_poll(): radio_tx_freq() (and so duplex_plan()) for the source that would key (as tx_guard_may_key's): %s" % asks)
     off_check = tx_poll.find("!tx_guard_enabled()")
-    ok(0 <= tx_poll.find("duplex_plan(") < off_check, "tx_poll(): the plan made before the first check")
+    ok(0 <= tx_poll.find("radio_tx_freq(") < off_check, "tx_poll(): the plan made before the first check")
     mk = call_args(tx_poll, "tx_guard_may_key")
-    ok(len(mk) >= 2 and all(len(a) == 4 and a[1] == "dtx.tx_hz" for a in mk),
-       "tx_poll(): every tx_guard_may_key() on the transmit frequency, dtx.tx_hz: %s" % [a[1:2] for a in mk])
+    ok(len(mk) >= 2 and all(len(a) == 4 and a[1] == "tx_hz" for a in mk),
+       "tx_poll(): every tx_guard_may_key() on the transmit frequency, tx_hz: %s" % [a[1:2] for a in mk])
     pa = call_args(tx_poll, "radio_tx_path_at")
-    ok(pa == [["dtx.tx_hz"]], "tx_poll(): the transmit path looked for at dtx.tx_hz: %s" % pa)
+    ok(pa == [["tx_hz"]], "tx_poll(): the transmit path looked for at tx_hz: %s" % pa)
     fr = call_args(tx_poll, "tx_guard_freq")
-    ok(sorted(a[0] for a in fr) == ["dtx.tx_hz", "radio_tx.hz"],
+    ok(sorted(a[0] for a in fr) == ["radio_tx.hz", "tx_hz"],
        "tx_poll(): tx_guard_freq() on the transmit frequency only (duplex's refusal, the belt while keyed): %s" % fr)
     ok(not re.search(r"\btx_guard_(?:may_key|freq)\([^;]*\bradio\.hz\b", tx_poll),
        "tx_poll(): no band-plan check on radio.hz (the receive side)")
     # duplex's own refusal: before "missing", on dtx.tx_hz, its band record too
     dref = re.search(r"else if\s*\(([^{};]*dtx\.dir\s*!=\s*DUP_SIMPLEX[^{};]*)\)\s*\{([^}]*)\}", tx_poll)
-    ok(dref is not None and "tx_guard_freq(dtx.tx_hz" in dref.group(1) and "!dtx.ok" in dref.group(1)
-       and "radio_band_of(dtx.tx_hz) != radio.band" in dref.group(1)
+    ok(dref is not None and "tx_guard_freq(tx_hz" in dref.group(1) and "!dtx.ok" in dref.group(1)
+       and "radio_band_of(tx_hz) != radio.band" in dref.group(1)
        and re.search(r"\bwhy\s*=\s*TXG_OUT_OF_BAND\s*;", dref.group(2)) is not None,
        "tx_poll(): duplex's refusal: out of the plan, wrapped or another band record -> TXG_OUT_OF_BAND")
     ok(dref is not None and dref.start() < tx_poll.find("} else if (missing && !radio_tx.on)")
        and tx_poll.find("!radio_tx_path_at(") < dref.start(),
        "tx_poll(): duplex's refusal after Transmit OFF, the battery and the path, before the rest")
     # the LO moved only after TXG_OK, before tx_on(); refused and tuned back if not ready
-    rt = re.search(r"if\s*\(([^{};]*)!tx_retune\(dtx\.tx_hz\)\)\s*\{([^}]*)\}", tx_poll)
+    # integ: the retune serves duplex, dTX, SPLIT and RIT alike (whenever
+    # the TX frequency is not the receiver's); its refusal is TXG_TX_FREQ
+    # ("no usable TX frequency ..."), not TXG_LOCKED ("locked until
+    # bench-checked"), which did not say what happened
+    rt = re.search(r"if\s*\(([^{};]*)!tx_retune\(tx_hz\)\)\s*\{([^}]*)\}", tx_poll)
     ok(len(re.findall(r"\btx_retune\(", radio)) == 2 and rt is not None,
-       "radio.c: tx_retune() defined once and called once, in tx_poll(), as if (... !tx_retune(dtx.tx_hz))")
-    ok(rt is not None and "why == TXG_OK" in rt.group(1) and "dtx.dir != DUP_SIMPLEX" in rt.group(1)
+       "radio.c: tx_retune() defined once and called once, in tx_poll(), as if (... !tx_retune(tx_hz))")
+    ok(rt is not None and "why == TXG_OK" in rt.group(1) and "tx_hz != radio_rx_hz(radio.hz)" in rt.group(1)
        and "want > 0" in rt.group(1) and "!radio_tx.on" in rt.group(1),
-       "tx_poll(): the LO moved only for a duplex key-up tx_guard allowed")
-    ok(rt is not None and "rx_retune(dtx.rx_hz);" in rt.group(2)
-       and re.search(r"\bwhy\s*=\s*TXG_LOCKED\s*;", rt.group(2)) is not None,
-       "tx_poll(): the LO not ready: refused (TXG_LOCKED) and the receiver back")
+       "tx_poll(): the LO moved only for a key-up tx_guard allowed, transmitting elsewhere than the receiver")
+    ok(rt is not None and "rx_retune(radio_rx_hz(radio.hz));" in rt.group(2)
+       and re.search(r"\bwhy\s*=\s*TXG_TX_FREQ\s*;", rt.group(2)) is not None,
+       "tx_poll(): the LO not ready: refused (TXG_TX_FREQ) and the receiver back")
     on = re.search(r"\btx_on\(\)\s*;", tx_poll)
     ok(rt is not None and on is not None and rt.start() < on.start()
        and tx_poll.find("why = tx_guard_may_key(", tx_poll.find("radio.rx) {")) < rt.start(),
        "tx_poll(): tx_retune after tx_guard_may_key, before tx_on()")
     keyb = tx_poll[rt.end() if rt else 0:on.start() if on else 0]
-    ok(re.search(r"\btx_dup\s*=\s*dtx\.dir\s*!=\s*DUP_SIMPLEX\s*;", keyb) is not None
-       and re.search(r"\btx_dup_rx\s*=\s*dtx\.rx_hz\s*;", keyb) is not None,
-       "tx_poll(): a duplex key-up remembered (tx_dup, tx_dup_rx) before tx_on()")
-    ok(re.search(r"\bradio_tx\.hz\s*=\s*dtx\.tx_hz\s*;", tx_poll) is not None
+    ok(re.search(r"\btx_moved\s*=\s*tx_hz\s*!=\s*radio_rx_hz\(radio\.hz\)\s*;", keyb) is not None,
+       "tx_poll(): a key-up elsewhere than the receiver remembered (tx_moved) before tx_on()")
+    ok(re.search(r"\bradio_tx\.hz\s*=\s*tx_hz\s*;", tx_poll) is not None
        and len(re.findall(r"\bradio_tx\.hz\s*=", radio)) == 1,
        "tx_poll(): radio_tx.hz is the transmit frequency (the belt holds it to the plan)")
     end = tx_poll[tx_poll.find("tx_off();"):]
     ok(re.search(r"^tx_off\(\);\s*radio_tx\.on = 0;\s*tx_guard_keyed\(0\);\s*"
-                 r"if\s*\(tx_dup\)\s*\{\s*rx_retune\(tx_dup_rx\);\s*tx_dup = 0;\s*\}", end) is not None,
-       "tx_poll(): after tx_off() the receiver back on tx_dup_rx (rx_retune)")
+                 r"if\s*\(tx_moved\)\s*\{\s*tx_moved = 0;\s*rx_retune\(radio_rx_hz\(radio\.hz\)\);\s*\}", end) is not None,
+       "tx_poll(): after tx_off() the receiver back on radio_rx_hz(radio.hz) (rx_retune)")
     ok(len(re.findall(r"\brx_retune\(", radio)) == 3, "radio.c: rx_retune() only at unkey and after a refused retune")
     # tx_retune: frequency words only, never the transmitter
     tr = body(radio, "tx_retune")

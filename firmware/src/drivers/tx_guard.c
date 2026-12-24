@@ -27,6 +27,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_BATTERY] = "the battery is empty (no DC)",
     [TXG_BENCH_4M] = "4 m: not bench-checked yet",
     [TXG_DSB_DATA] = "DSB: voice only (data in SSB)",
+    [TXG_TX_FREQ] = "no usable TX frequency (duplex/dTX/SPLIT)",
 };
 
 const char *tx_guard_why_text(int why)

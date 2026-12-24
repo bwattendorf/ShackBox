@@ -46,6 +46,7 @@
 #include "ptt_route.h"
 #include "settings.h"
 #include "fm_sql.h"
+#include "txfreq.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -1239,12 +1240,14 @@ uint32_t radio_rx_hz(uint32_t hz)
     return radio.rit_on ? (uint32_t)((int32_t)hz + radio.rit) : hz;
 }
 
-/* @hz (as shown) in @mode: the front end when the band record changes, the
- * DSP's words when the mode changes, then the frequency, all for where the
- * receiver is (radio_rx_hz); -1 if the radio cannot */
-int radio_set(uint32_t shown, int mode)
+/* the station @shown (as shown) in @mode, the radio tuned to @hz: the
+ * front end when the band record changes, the DSP's words when the mode
+ * changes, then the frequency; -1 if the radio cannot. @hz is where the
+ * receiver is (radio_set: radio_rx_hz), or, with XFC held, where the
+ * transmitter would go (xfc_poll). A key-up's retune is tx_retune's (the
+ * DSP's word and the LO only) */
+static int set_at(uint32_t shown, uint32_t hz, int mode)
 {
-    uint32_t hz = radio_rx_hz(shown);
     struct radio_route route;
     int band;
 
@@ -1281,6 +1284,38 @@ int radio_set(uint32_t shown, int mode)
     if (radio.scope_khz > radio_scope_max_khz())     /* stock's FPGA: the scope */
         radio_scope_span(radio_scope_max_khz());     /* to what it has */
     return 0;
+}
+
+/* @hz (as shown) in @mode, the receiver where RIT puts it (radio_rx_hz);
+ * -1 if the radio cannot */
+int radio_set(uint32_t shown, int mode)
+{
+    return set_at(shown, radio_rx_hz(shown), mode);
+}
+
+/* THE transmit frequency of a key-up by @src (tx_guard.h TXG_SRC_*), the
+ * one place it is worked out: the base is the frequency shown, or
+ * duplex's shown -/+ the repeater offset (duplex.h duplex_plan: the
+ * operator's FM/DV voice with DUP- or DUP+ in force); dTX goes on top of
+ * the base, SPLIT replaces it (txfreq.h txfreq_plan; stock: split and
+ * duplex are not used together, so with SPLIT in force for @src the plan
+ * reads simplex). RIT never (it moves only the receiver). *@hz always
+ * set; *@dup (may be 0) what duplex did, for tx_poll's refusals; TXF_OK,
+ * or why not (txfreq.h). */
+int radio_tx_freq(int src, uint32_t *hz, struct duplex_tx *dup)
+{
+    struct duplex_tx own;
+    struct duplex_tx *d = dup ? dup : &own;
+
+    duplex_plan(src, radio.mode, radio.hz, radio_rx_hz(radio.hz), d);
+    if (txfreq_split() && txfreq_src_ok(src)) {
+        d->tx_hz = radio.hz;            /* SPLIT replaces the base: no offset */
+        d->dir = DUP_SIMPLEX;
+        d->offset = 0;
+        d->from_auto = 0;
+        d->ok = 1;
+    }
+    return txfreq_plan(src, radio.mode, radio.hz, d->tx_hz, radio.rit, hz);
 }
 
 /* RIT (DSP.md: stock sends nothing of its own for it, only the receive
@@ -1902,8 +1937,10 @@ void radio_sub_apply(void)
     }
 }
 
-/* Duplex (drivers/duplex.h): the frequency words moved to @hz for a
- * key-up, before anything is keyed (tx_poll calls this, then tx_on): the
+/* A key-up whose transmit frequency (radio_tx_freq: duplex, dTX, SPLIT,
+ * or the shown one with RIT on) is not where the receiver is: the
+ * frequency words moved to @hz, before anything is keyed (tx_poll calls
+ * this, then tx_on): the
  * DSP's 13 word and the sub-CPU's LO, as radio_set sends them; not the
  * front end, the display or the band memory, and never in another band
  * record (refused: its filters would be the receiver's). The gui task
@@ -1911,7 +1948,9 @@ void radio_sub_apply(void)
  * has, DUP_SEND_MS at most, then LO_LOCK_MS more, the margin UNLK is
  * trusted after everywhere else (radio_lo_bad: the sub-CPU takes the
  * frequency over its link first, the LMX2571 locks in well under a
- * millisecond), beating tx_guard every 50 ms, and reads its UNLK.
+ * millisecond), beating tx_guard every 50 ms, and reads its UNLK. Below
+ * 25 MHz the LO is not used (no UNLK to read): no settling wait there, so
+ * an HF key-up with RIT or dTX on is not held back.
  * Transmitting on 146.340 is then what transmitting simplex on 146.340
  * is; the sub-CPU's transmit (sub_tx, tx_on) comes after, on the same
  * link, so behind the frequency. 1: ready to key. 0: not (not sent
@@ -1933,15 +1972,17 @@ static int tx_retune(uint32_t hz)
     tx_guard_beat();
     if (sub_sent != route.sub_hz)
         return 0;
+    if (hz < 25000000u)
+        return 1;                       /* the LO from 25 MHz up */
     for (int ms = 0; ms < LO_LOCK_MS; ms += 50) {
         delay_ms(50);
         tx_guard_beat();
     }
-    return hz < 25000000u || !radio_pll_unlk();     /* the LO from 25 MHz up */
+    return !radio_pll_unlk();
 }
 
-/* after a duplex key-up (or one refused after tx_retune): the frequency
- * words back to the receiver's, @rx_hz (radio_rx_hz as it was at key-up);
+/* after a key-up tx_retune moved (or one refused after it): the frequency
+ * words back to the receiver's, @rx_hz (radio_rx_hz, RIT included);
  * the gui task sends the LO's. Only if that route is gone (it cannot be:
  * the receiver was there): the whole receiver tuned again. */
 static void rx_retune(uint32_t rx_hz)
@@ -2457,8 +2498,7 @@ static int tx_open;                     /* keyed by PTT: no end of its own */
 static int tx_cw;                       /* keyed CW (cw_key.h): the keyer ends it */
 static uint32_t tx_ms;                  /* ms, counted by tx_poll (for the keyer) */
 static uint32_t tot_at, tot_frac;       /* the time-out timer's last poll (ticks), and the rest */
-static int tx_dup;                      /* keyed in duplex (tx_retune): the receiver back at unkey */
-static uint32_t tx_dup_rx;              /* ... to here (duplex_plan's rx_hz) */
+static int tx_moved;                    /* keyed elsewhere than the receiver (tx_retune): back at unkey */
 static char dup_refused[48];            /* duplex's refusal, for the screen (radio_tx_refused) */
 #define TX_TAIL_MAX_MS 800              /* its time at most (P25: up to two LDUs, 360 ms, and a TDU) */
 volatile int radio_want_dsp_flash;      /* 1: boot the SHARC from its flash (stock's program) */
@@ -2983,14 +3023,16 @@ static int tx_poll(void)
            route is the operator's, not the hotspot's (hs_air.h hs_air_own_header) */
         const char *missing = want > 0 && radio_tx_check ?
             radio_tx_check(radio.mode, by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC) : 0;
-        /* where it would transmit (duplex.h): the frequency shown, or, for
-           the operator's FM/DV voice with DUP- or DUP+ in force, shown -/+
-           the offset. Every check below is made on dtx.tx_hz, the TRANSMIT
-           frequency, never the receiver's */
+        /* where it would transmit, worked out in ONE place (radio_tx_freq):
+           the frequency shown, or duplex's shown -/+ the repeater offset
+           (duplex.h, the operator's FM/DV voice), then dTX or SPLIT on that
+           (txfreq.h); RIT never (it moves only the receiver). Every check
+           below is made on tx_hz, the TRANSMIT frequency, never the
+           receiver's; dtx says what duplex did (for its refusals) */
         struct duplex_tx dtx;
-
-        duplex_plan(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
-                    radio.mode, radio.hz, radio_rx_hz(radio.hz), &dtx);
+        uint32_t tx_hz;
+        int txf = radio_tx_freq(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+                                &tx_hz, &dtx);
 
         /* every keying path comes here. Both sets of checks hold, each
            can only refuse: the transmit path and SET > DV My Station
@@ -3000,7 +3042,7 @@ static int tx_poll(void)
                every source, whatever else would refuse (its note is the
                screen's "transmit is off") */
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
-                                   dtx.tx_hz, radio.mode, radio_tx_digital);
+                                   tx_hz, radio.mode, radio_tx_digital);
             LOGW("TX refused: %s (%s %d)", tx_guard_why_text(why),
                  by_key ? "BK-IN paddle" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         } else if (want > 0 && !radio_tx.on && battery_empty()) {
@@ -3013,29 +3055,37 @@ static int tx_poll(void)
             radio_tx_refusals++;
             why = TXG_BATTERY;
             LOGW("TX refused: the battery at %d mV, no DC", charger.vbat_mv);
-        } else if (want > 0 && !radio_tx.on && !radio_tx_path_at(dtx.tx_hz)) {
+        } else if (want > 0 && !radio_tx.on && txf != TXF_OK) {
+            /* dTX or SPLIT on, its frequency not to be had (txfreq.h) */
+            radio_tx_refused = txfreq_why_text(txf);
+            radio_tx_refused_band = 1;
+            radio_tx_refusals++;
+            why = TXG_TX_FREQ;
+            LOGW("TX refused: %s", txfreq_why_text(txf));
+        } else if (want > 0 && !radio_tx.on && !radio_tx_path_at(tx_hz)) {
             radio_tx_refused = "200-400 MHz: receive only";
             radio_tx_refused_band = 1;
             radio_tx_refusals++;
             why = TXG_OUT_OF_BAND;
-            LOGW("TX refused: no transmit path at %lu.%06lu MHz", (unsigned long)(dtx.tx_hz / 1000000),
-                 (unsigned long)(dtx.tx_hz % 1000000));
+            LOGW("TX refused: no transmit path at %lu.%06lu MHz", (unsigned long)(tx_hz / 1000000),
+                 (unsigned long)(tx_hz % 1000000));
         } else if (want > 0 && !radio_tx.on && dtx.dir != DUP_SIMPLEX &&
-                   (!dtx.ok || radio_band_of(dtx.tx_hz) != radio.band ||
-                    tx_guard_freq(dtx.tx_hz, radio.mode, radio_tx_digital) != TXG_OK)) {
-            /* duplex: the repeater's input outside the band plan in force
-               (147.990 DUP+ -> 148.590), or not in this band record: said
-               as duplex's, so the operator sees why an in-band frequency
-               is refused (tx_guard_may_key below would refuse it too) */
+                   (!dtx.ok || radio_band_of(tx_hz) != radio.band ||
+                    tx_guard_freq(tx_hz, radio.mode, radio_tx_digital) != TXG_OK)) {
+            /* duplex: the repeater's input (dTX on top, if on) outside the
+               band plan in force (147.990 DUP+ -> 148.590), or not in this
+               band record: said as duplex's, so the operator sees why an
+               in-band frequency is refused (tx_guard_may_key below would
+               refuse it too) */
             format(dup_refused, sizeof dup_refused, "%s: TX %lu.%03lu MHz out of band", duplex_name(dtx.dir),
-                   (unsigned long)(dtx.tx_hz / 1000000), (unsigned long)(dtx.tx_hz / 1000 % 1000));
+                   (unsigned long)(tx_hz / 1000000), (unsigned long)(tx_hz / 1000 % 1000));
             radio_tx_refused = dup_refused;
             radio_tx_refused_band = 1;
             radio_tx_refusals++;
             why = TXG_OUT_OF_BAND;
             LOGW("TX refused: %s %lu kHz: TX %lu.%06lu MHz outside the band plan (RX %lu.%06lu MHz)",
                  duplex_name(dtx.dir), (unsigned long)(dtx.offset / 1000),
-                 (unsigned long)(dtx.tx_hz / 1000000), (unsigned long)(dtx.tx_hz % 1000000),
+                 (unsigned long)(tx_hz / 1000000), (unsigned long)(tx_hz % 1000000),
                  (unsigned long)(radio.hz / 1000000), (unsigned long)(radio.hz % 1000000));
         } else if (missing && !radio_tx.on) {  /* who we are not set: no transmission */
             radio_tx_refused = missing;
@@ -3060,24 +3110,28 @@ static int tx_poll(void)
             LOGW("TX refused: the hotspot outside a DV mode");
         } else if (want > 0 && !radio_tx.on && radio.rx) {
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
-                                   dtx.tx_hz, radio.mode, radio_tx_digital);
+                                   tx_hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)
                 LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s %d)", tx_guard_why_text(why),
-                     (unsigned long)(dtx.tx_hz / 1000000), (unsigned long)(dtx.tx_hz % 1000000), radio.mode,
+                     (unsigned long)(tx_hz / 1000000), (unsigned long)(tx_hz % 1000000), radio.mode,
                      by_key ? "BK-IN paddle" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         }
-        if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK && dtx.dir != DUP_SIMPLEX &&
-            !tx_retune(dtx.tx_hz)) {
-            /* duplex: the LO not on the transmit frequency in time (or
-               unlocked): nothing keyed, the receiver back */
-            rx_retune(dtx.rx_hz);
-            radio_tx_refused = "DUP: TX frequency not set (LO)";
+        /* the transmit frequency is not where the receiver is (duplex, dTX,
+           SPLIT, or RIT on): the DSP's word and the LO there first, locked,
+           before anything is keyed (tx_retune); not in time, unlocked or
+           another band record: nothing keyed, refused, the receiver back.
+           Tuned back once the transmitter is off (below, after tx_off) */
+        if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK && tx_hz != radio_rx_hz(radio.hz) &&
+            !tx_retune(tx_hz)) {
+            rx_retune(radio_rx_hz(radio.hz));
+            radio_tx_refused = dtx.dir != DUP_SIMPLEX ? "DUP: TX frequency not set (LO)" : "TX: could not tune to the TX frequency";
             radio_tx_refused_band = 1;
             radio_tx_refusals++;
-            why = TXG_LOCKED;
+            why = TXG_TX_FREQ;
             LOGW("TX refused: %s, the LO not on %lu.%06lu MHz in time (UNLK %d); back on %lu.%06lu MHz",
-                 duplex_name(dtx.dir), (unsigned long)(dtx.tx_hz / 1000000), (unsigned long)(dtx.tx_hz % 1000000),
-                 radio_pll_unlk(), (unsigned long)(dtx.rx_hz / 1000000), (unsigned long)(dtx.rx_hz % 1000000));
+                 duplex_name(dtx.dir), (unsigned long)(tx_hz / 1000000), (unsigned long)(tx_hz % 1000000),
+                 radio_pll_unlk(), (unsigned long)(radio_rx_hz(radio.hz) / 1000000),
+                 (unsigned long)(radio_rx_hz(radio.hz) % 1000000));
         }
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
             if (!by_ptt && !by_key && want > tx_guard_ask_max(asked_src))
@@ -3095,14 +3149,13 @@ static int tx_poll(void)
             for (int i = 0; i < 8; i++)
                 radio_tx.an_rx[i] = (uint16_t)adc_read(i);
             memcpy(radio_tx.sub_rx, sublink_regs() + 0x20, sizeof radio_tx.sub_rx);
-            LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(dtx.tx_hz / 1000000),
-                 (unsigned long)(dtx.tx_hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
+            LOGI("TX on: %lu.%06lu MHz, mode %d, drive %02x, %d s", (unsigned long)(tx_hz / 1000000),
+                 (unsigned long)(tx_hz % 1000000), radio.mode, tx_drive_of(radio.band, radio_tx_power), want);
             if (dtx.dir != DUP_SIMPLEX)
                 LOGI("TX: %s %lu kHz%s, RX %lu.%06lu MHz", duplex_name(dtx.dir), (unsigned long)(dtx.offset / 1000),
                      dtx.from_auto ? " (Auto Repeater)" : "",
                      (unsigned long)(dtx.rx_hz / 1000000), (unsigned long)(dtx.rx_hz % 1000000));
-            tx_dup = dtx.dir != DUP_SIMPLEX;    /* tx_retune moved it: back at unkey */
-            tx_dup_rx = dtx.rx_hz;
+            tx_moved = tx_hz != radio_rx_hz(radio.hz);  /* tx_retune moved it: back at unkey */
             tx_guard_keyed(1);
             tot_at = now;                /* this poll's time, as the time-out block below takes it:
                                            a later ticks() made now - tot_at wrap, a time-out at once */
@@ -3116,7 +3169,7 @@ static int tx_poll(void)
                 cw_want = 0;
             }
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
-            radio_tx.hz = dtx.tx_hz;        /* where it transmits: the band plan held to it below */
+            radio_tx.hz = tx_hz;            /* where it transmits: the band plan held to it below */
             radio_tx.ms_on = 0;         /* tx_protect: a new one */
             radio_tx.on = 1;
             radio_tx.t0 = now;
@@ -3205,7 +3258,7 @@ static int tx_poll(void)
     }
     {   /* still inside the band plan (the frequency waits while transmitting,
            so this is the belt to those braces) */
-        int why = tx_guard_freq(radio_tx.hz, radio.mode, tx_digital);  /* where it transmits (duplex) */
+        int why = tx_guard_freq(radio_tx.hz, radio.mode, tx_digital);  /* where it transmits */
 
         if (why != TXG_OK && !tx_cut) {
             LOGW("TX cut: %s", tx_guard_why_text(why));
@@ -3282,9 +3335,9 @@ static int tx_poll(void)
     tx_off();
     radio_tx.on = 0;
     tx_guard_keyed(0);
-    if (tx_dup) {                       /* duplex: after the transmitter is off, the receiver back */
-        rx_retune(tx_dup_rx);
-        tx_dup = 0;
+    if (tx_moved) {                     /* retuned for the transmitter: after it is off, the receiver back (RIT included) */
+        tx_moved = 0;
+        rx_retune(radio_rx_hz(radio.hz));
     }
     if (tx_cw) {                        /* after the transmit bit is off: CW steady again */
         cmd(CW_KEY_GATE_OFF);

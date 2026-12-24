@@ -79,6 +79,14 @@ int radio_set(uint32_t hz, int mode);
 int radio_restart(uint32_t hz, int mode);
 int radio_tune(uint32_t hz);            /* radio_set() in the mode it is in */
 uint32_t radio_rx_hz(uint32_t hz);      /* where the receiver is for the station @hz (RIT) */
+/* where a key-up by @src (tx_guard.h TXG_SRC_*) transmits for the station
+ * shown: radio.hz, or duplex's shown -/+ offset (duplex.h), with dTX on
+ * top or SPLIT in its place (txfreq.h); RIT never. *@hz always set;
+ * *@dup (0: not wanted) what duplex did; TXF_OK or why not. The one place
+ * it is worked out: tx_poll keys there (every check made on it), XFC
+ * listens there */
+struct duplex_tx;
+int radio_tx_freq(int src, uint32_t *hz, struct duplex_tx *dup);
 #define RADIO_RIT_MAX 9990              /* +-9.99 kHz, as stock */
 #define RADIO_RIT_NONE 0x7FFFFFFF       /* radio_want_rit: nothing asked */
 void radio_rit(int on, int hz);         /* RIT on/off (-1: as it is), the offset; RSPI3 task */

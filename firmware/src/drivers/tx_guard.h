@@ -51,6 +51,7 @@ enum tx_guard_why {
     TXG_BATTERY,                        /* the battery empty and no DC (upstream's rule, radio.c battery_empty) */
     TXG_BENCH_4M,                       /* 4 m (70 MHz), locked until bench-checked: TX_GUARD_4M_CHECKED */
     TXG_DSB_DATA,                       /* DSB chosen: the data modes refused (voice only): tx_guard_set_dsb */
+    TXG_TX_FREQ,                        /* duplex/dTX/SPLIT: no transmit frequency to be had, or the LO not there (radio.c) */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
