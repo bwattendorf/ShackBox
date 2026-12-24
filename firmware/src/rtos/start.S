@@ -47,6 +47,11 @@ reset:
 1:  cmp r1, r2
     strlo r3, [r1], #4
     blo 1b
+    ldr r1, =__midbss_start         @ .midbss (app.ld MID): cleared as .bss is
+    ldr r2, =__midbss_end
+3:  cmp r1, r2
+    strlo r3, [r1], #4
+    blo 3b
 
     /* the VFP/NEON unit on (the vocoders, vocoder/: float): CP10 and CP11
      * open in CPACR, then FPEXC.EN. A task that uses it first calls
