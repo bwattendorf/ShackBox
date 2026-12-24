@@ -1,0 +1,8 @@
+[package]
+name = "gsm610"
+description = "no_std bit-exact GSM 06.10 full-rate (RPE-LTP) speech codec for ShackBox, written from the ETSI/3GPP TS 46.010 specification; integer-only, for EchoLink audio (library only, nothing connects)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
