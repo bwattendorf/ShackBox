@@ -301,7 +301,8 @@ static void on_setup_close(lv_event_t *e)
  * the NET SETUP shows, greyed where they cannot be picked; a search by
  * name or number (the keyboard; on YSF five digits typed pick that
  * room); the MAIN dial or a touch moves; a pick fills SERVER and PORT
- * (DMR, YSF, M17) or REFL and HOST (DExtra) as typing them does; LINK
+ * (DMR, YSF, M17; M17's module too), REFL and HOST (DExtra), or a DMR
+ * talk group's TG on the master SETUP has, as typing them does; LINK
  * ON / OFF here as on the main page, and the room linked in the title.
  * Kinds a NET lists without a link (FCS on YSF ...) are greyed with why.
  * Never a password. The file is in the heap only while the page is
@@ -447,7 +448,7 @@ static void list_draw(void)
         }
         lv_obj_remove_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
         ok = dvdir_pick_ok(net, e.kind, e.supported);
-        if (e.number && (e.kind == SBX_DV_YSF || e.kind == SBX_DV_P25 || e.kind == SBX_DV_NXDN))
+        if (e.number && (e.kind == SBX_DV_YSF || e.kind == SBX_DV_TG || e.kind == SBX_DV_P25 || e.kind == SBX_DV_NXDN))
             lv_snprintf(t, sizeof t, "%lu %s  %s  %s", (unsigned long)e.number, e.name, e.host, e.loc);
         else
             lv_snprintf(t, sizeof t, "%s  %s  %s", e.name, e.host, e.loc);

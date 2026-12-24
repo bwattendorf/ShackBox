@@ -18,16 +18,20 @@ int dvdir_pick_net(const struct settings *s)
  * or why it is greyed. A network's kinds are its rows; a new network or
  * kind is a new row. Only kinds with ShackBox's own link code are
  * pickable; the rest are listed so the operator sees them, greyed. */
-enum { HOW_HOST = 100, HOW_DEXTRA };    /* above the DVG_* reasons */
+enum { HOW_HOST = 100, HOW_DEXTRA, HOW_TG, HOW_M17 };  /* above the DVG_* reasons */
 static const struct pick_row {
     uint8_t net, kind, how;             /* HSN_*, SBX_DV_*, HOW_* or a DVG_* reason */
 } rows[] = {
     { HSN_DMR,    SBX_DV_DMR, HOW_HOST },       /* hbp.c: SERVER, PORT */
     { HSN_DMR,    SBX_DV_XLX, DVG_XLX_DMR },
+    { HSN_DMR,    SBX_DV_TG,  HOW_TG },         /* hbp.c's master: the TG (HSF_TG) */
     { HSN_YSF,    SBX_DV_YSF, HOW_HOST },       /* ysfnet.c: SERVER, PORT */
     { HSN_YSF,    SBX_DV_FCS, DVG_FCS },        /* no FCS link (WIRESX_RESEARCH.md) */
-    { HSN_M17,    SBX_DV_M17, HOW_HOST },       /* m17net.c: SERVER, PORT */
+    { HSN_M17,    SBX_DV_M17, HOW_M17 },        /* m17net.c: SERVER, PORT, MOD */
     { HSN_DEXTRA, SBX_DV_XRF, HOW_DEXTRA },     /* dextra.c: REFL, HOST */
+    { HSN_DEXTRA, SBX_DV_REF, DVG_NOT_BUILT },  /* DPlus: no link code */
+    { HSN_DEXTRA, SBX_DV_DCS, DVG_NOT_BUILT },  /* DCS: no link code */
+    { HSN_DEXTRA, SBX_DV_XLX, DVG_NOT_BUILT },
 };
 #define N_ROWS ((int)(sizeof rows / sizeof rows[0]))
 
@@ -113,6 +117,12 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
     case DVG_NOT_BUILT: return "link not built yet";
     default:            return "ShackBox cannot link this one yet";
     }
+    if (row_of(net, e->kind)->how == HOW_TG) {
+        if (!e->number || e->number > 16776415)
+            return "a talk group: 1 to 16776415";
+        f->tg = e->number;              /* the master stays as SETUP has it */
+        return 0;
+    }
     memcpy(host, e->host, sizeof host);
     host[sizeof host - 1] = 0;
     n = (int)strlen(host);
@@ -141,6 +151,8 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
     memcpy(f->host, host, (unsigned)n + 1);
     if (e->port)
         format(f->port, sizeof f->port, "%d", (int)e->port);
+    if (row_of(net, e->kind)->how == HOW_M17 && e->module >= 'A' && e->module <= 'Z')
+        f->mod = (char)e->module;
     return 0;
 }
 
@@ -161,6 +173,12 @@ const char *dvdir_pick_apply(struct settings *s, const struct dvdir_fill *f)
 
     if (f->dextra)
         return "DExtra: REFL and HOST";
+    if (f->tg) {                        /* a talk group: the TG, as typed */
+        char t[12];
+
+        format(t, sizeof t, "%lu", (unsigned long)f->tg);
+        return hs_set_field(s, HSF_TG, t);
+    }
     /* both checked first, so a refusal leaves @s as it was (no copy of
        the settings, with the password, is made) */
     if (!server_ok(f->host))
@@ -169,7 +187,11 @@ const char *dvdir_pick_apply(struct settings *s, const struct dvdir_fill *f)
         return "a port: 1 to 65535, or empty";
     if ((why = hs_set_field(s, HSF_SERVER, f->host)) != 0)
         return why;
-    return hs_set_field(s, HSF_PORT, f->port);
+    if ((why = hs_set_field(s, HSF_PORT, f->port)) != 0)
+        return why;
+    if (f->mod >= 'A' && f->mod <= 'Z')
+        s->hsx_mod = (uint8_t)f->mod;   /* M17: the module (SETUP's MOD cycles) */
+    return 0;
 }
 
 static uint32_t get32(const uint8_t *b)

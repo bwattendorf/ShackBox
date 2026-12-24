@@ -728,6 +728,14 @@ NET, with search; a pick fills SERVER/PORT (or REFL/HOST for DExtra), never
 a password. First the PC tool (tools/dvdir_fetch.py) builds the file; the
 radio's own Wi-Fi refresh comes once its TLS is proven on the radio.
 
+Room picker on every network (2026-12-24, cloud-rest; not on a radio): the
+one LIST page, a table row a kind (app/dvdir_pick.c). DMR: masters (SERVER,
+PORT) and talk groups (the TG on the master SETUP has; the slot as set:
+the directory gives none); M17: SERVER, PORT and the module; YSF: rooms,
+FCS greyed; D-STAR: XRF (REFL, HOST), REF, DCS and XLX greyed "link not
+built yet". P25 and NXDN are in the file but no NET links them (no link
+code of ours), so no LIST shows them yet. Nothing new transmits.
+
 ### WIRES-X rooms and nodes
 
 Status: In progress (Bruce, 2026-12-23; issue #92). YSF/FCS room picker
@@ -768,6 +776,7 @@ rooms are listed greyed, "FCS link not built yet". Five digits typed in
 SEARCH pick that YSF room when exactly one has that number. The radio
 says "YSF rooms", never WIRES-X; no Yaesu names or artwork; nothing new
 transmits (app/dvdir_pick.c, app/hotspot_ui.c, tests/test_dvdir_pick.c).
+The same LIST now serves every DV network (see DV network directory, #104).
 
 ## Receive-only decoders
 
