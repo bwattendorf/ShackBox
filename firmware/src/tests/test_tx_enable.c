@@ -242,6 +242,15 @@ static void ceiling_values(void)
     for (int b = -300; b < 0; b++)
         if (tx_guard_max_power_of(b) != TX_GUARD_MAX_POWER_DEFAULT)
             CHECK(!"a negative byte read as other than the default");
+    /* a bad word in RAM (never written by tx_guard_set_max_power) is never
+       wider: the ceiling falls to 1 %, not to the default */
+    for (int w = -5; w <= 300; w++) {
+        if (w >= 1 && w <= 100)
+            continue;
+        max_pct = w;
+        if (tx_guard_ceiling() != 1)
+            CHECK(!"a bad Max TX Power word gave a ceiling over 1 %");
+    }
     tx_guard_set_max_power(1);
     /* in force: the lower of it and the build's */
     for (int m = 1; m <= 100; m++) {

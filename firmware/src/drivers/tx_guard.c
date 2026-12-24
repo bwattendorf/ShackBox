@@ -380,7 +380,7 @@ int tx_guard_ceiling(void)
     int m = max_pct;
 
     if (m < 1 || m > 100)
-        m = TX_GUARD_MAX_POWER_DEFAULT;     /* never wider for a bad word */
+        m = 1;                              /* never wider for a bad word: 1 %, not the default (100 %) */
     if (bench4m && m > TX_GUARD_4M_BENCH_PCT)
         m = TX_GUARD_4M_BENCH_PCT;          /* the 4 m bench check: 1 % on every band */
     return m < TX_GUARD_POWER_MAX_PCT ? m : TX_GUARD_POWER_MAX_PCT;
