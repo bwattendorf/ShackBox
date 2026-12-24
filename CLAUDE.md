@@ -74,6 +74,23 @@ moves to tomorrow morning, before the 10:00 merge. Splash (Bruce, same
 time): "the splash screen is not showing up on startup ... fix this for
 the AM build": #110, site cards had no SPLASH.BMP since 12-19.
 
+**RELEASE 2026-12-24 DECISIONS (Bruce, ~07:05-07:15, replacing "anything
+that misses its bench check ships OFF" and "full-power cards are never in a
+release" for THIS release):** "Sorry no turn them on for release we will
+test them later also turn on full power for release I fell we are good for
+initial and then we test this weekend as well"; asked whether Max TX Power
+should still start at 1 %: "No go full power it is 10 watts and the radio is
+able to handle it". So v0.6.0 at the 10:00 merge: every new transmit feature
+ON as built; build cap TX_GUARD_POWER_MAX_PCT 100 and Max TX Power default
+100 % (a saved value kept); Transmit still OFF at every power-on; the rest of
+tx_guard unchanged. Bench-passed this morning (1 %, attenuator + tinySA):
+10a-10d duplex/Auto Repeater/refusal/70 cm/LO timing, 10i DSB, 10j
+pre-emphasis width, 10k dTX/SPLIT/RIT, the ThumbDV D-STAR rerun. Not yet
+bench-checked (Bruce tests them "this weekend"): 10e CTCSS by a decoding
+radio, 10f DCS, 10g burst, 10h TSQL, tone scan, 10l BCL, 10m D-STAR TX
+message, 10n VOX. Power calibration (Po meter, 160 m cut) waits on branch
+power-cal for the weekend session; 70 cm needs a UHF-rated load.
+
 **MISSING TRANSMIT FEATURES FOR THE RELEASE (Bruce, 2026-12-23 ~21:00):**
 "I wanted that for release tomorrow", then "Can also add the other
 function that was for after release": every item of docs/IDEAS.md
