@@ -28,7 +28,7 @@
       and has been done on real radios with <code>705E140.dat</code>. This page makes the same files
       as the <code>shackbox-setup</code> tool, byte for byte (checked on a computer), but a card made
       by this page or by <code>shackbox-setup</code> has <strong>not been tried on a radio</strong> yet.</li>
-    <li><strong>Transmit is locked.</strong> No ShackBox build has been bench-checked for transmit yet.</li>
+    <li><strong>Transmit starts OFF.</strong> Turned on, it goes up to full power (10 W); power by band is not yet calibrated.</li>
     <li>Read the full guide too: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a>
       (backups first, the one risky moment, and the way back to stock).</li>
   </ul>
@@ -175,7 +175,7 @@
       still unplugged), put it back, and tap POWER again.</li>
     <li>Check your way back once: switch off, then switch on <strong>holding POWER</strong> (about
       half a second): Icom's stock firmware starts. Then power down fully and tap POWER again.</li>
-    <li>Transmit starts OFF (SET &gt; Function &gt; Transmit) and Max TX Power at 1 %. Copy your EEPROM
+    <li>Transmit starts OFF (SET &gt; Function &gt; Transmit); Max TX Power starts at 100 % (full power). Copy your EEPROM
       backup off the card: <code>\IC-705\EEPR705.BIN</code> and <code>EEPR706.BIN</code>, made at the
       first start.</li>
   </ol>
@@ -189,8 +189,9 @@
     <li>Installing the hook (step 2 of the list above) is the one risky moment: if the power fails while the radio
       writes it, the radio may not start at all, and only a flash programmer on the opened radio, with
       a backup, can bring it back. Back up first (INSTALL.md, step 0).</li>
-    <li>Transmit starts OFF in this beta, and Max TX Power at 1 %. No ShackBox build has been
-      bench-checked for transmit: low power, dummy load, deviation and spectrum. Turning it on is at
+    <li>Transmit starts OFF at every start. Max TX Power starts at 100 % (full power, 10 W) on a
+      new install; power by band is not yet calibrated. Test first at 1 % into a dummy load, with
+      deviation and spectrum watched. Turning it on is at
       your own risk: read <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md#turning-transmit-on-at-your-own-risk">INSTALL.md, Turning transmit on</a> first.</li>
     <li>ShackBox never writes the radio's flash memory or its EEPROMs (your calibration).</li>
   </ul>
