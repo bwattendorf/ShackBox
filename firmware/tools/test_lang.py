@@ -81,8 +81,9 @@ def reading():
        "a longer line skipped, the next read")
     ok(read(line + "\r\n").bad, "the CR counts in the length (as on the radio)")
     # the radio's room
-    big = {"K%d" % i: "e" for i in range(200)}
-    text = "".join("K%d=%s\n" % (i, "y" * 400) for i in range(200))
+    over = lang.ARENA // 401 + 8        # 8 strings more than fit (as test_lang.c's arena_full)
+    big = {"K%d" % i: "e" for i in range(over)}
+    text = "".join("K%d=%s\n" % (i, "y" * 400) for i in range(over))
     r = lang.read(text.encode(), big)
     ok(r.used <= lang.ARENA and r.bad and "no room" in r.bad[0][1], "past the radio's room: skipped")
     ok(len(r.entries) == lang.ARENA // 401, "as many as fit")

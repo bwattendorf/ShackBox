@@ -2,9 +2,9 @@
 #include "lib.h"
 #include "lang.h"
 
-_Static_assert(LANG_ARENA < 65535, "at[] holds 16-bit offsets");
+_Static_assert(LANG_ARENA < 0x7FFFFFFF, "at[] holds 32-bit offsets");
 /* the translation in use, in the memory lang_begin() was given: */
-static const uint16_t *at;              /* a string's offset in text + 1; 0: English */
+static const uint32_t *at;              /* a string's offset in text + 1; 0: English */
 static const char *text;
 static volatile int active;
 
@@ -317,7 +317,7 @@ static void take_line(struct lang_load *l)
     }
     if (l->at) {
         memcpy(l->text + l->used, t, tn + 1);
-        l->at[id] = (uint16_t)(l->used + 1);
+        l->at[id] = l->used + 1;
     }
     l->seen[id / 8] |= (uint8_t)(1 << id % 8);
     l->beyond |= beyond_builtin(t);
