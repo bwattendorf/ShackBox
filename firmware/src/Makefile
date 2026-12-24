@@ -518,6 +518,9 @@ export TEST_SRC_hs_relay := $(TEST_SRC_nt_tx)
 # a console command and its voc task job (app/voc_wait.c): a late end answers no later command
 TESTS += voc_wait
 export TEST_SRC_voc_wait := app/voc_wait.c
+# D-STAR's AMBE 3600x2400 against a DVSI chip's measured pitch codes (tests/test_voc_dstar.c)
+TESTS += voc_dstar
+export TEST_SRC_voc_dstar := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c
 # the reflector host list (REFLECT.CSV, app/refl_list.c): lines, lookups, the host picked
 TESTS += refl_list
 export TEST_SRC_refl_list := app/refl_list.c
