@@ -11,6 +11,7 @@ name = "shackbox_modes"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+bugreport = { path = "../bugreport" }
 aprs = { path = "../aprs" }
 cw = { path = "../cw" }
 morse_trainer = { path = "../morse_trainer" }
