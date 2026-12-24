@@ -94,6 +94,13 @@ void wifi_set_tci(int on);
 void wifi_file_load(void);              /* once the card is open */
 void wifi_file_poll(void);              /* a change on the radio into the file */
 
+/* any task: SET > Power Save (app/sleep.h). @on 1: the module stopped
+ * while the radio sleeps, as if switched off, but the switch (cfg.on,
+ * wifi_status's on) and WIFI.TXT stay as they are; 0: back as the switch
+ * says (it joins again). */
+void wifi_nap(int on);
+int wifi_clients(void);                 /* any task: 1 a network console or TCI client is in */
+
 void wifi_off_wait(uint32_t ms);        /* switching off: the module stopped, as stock */
 void wifi_leave_wait(uint32_t ms);      /* "boot", "restart": stopped, left powered */
 

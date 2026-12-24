@@ -20,6 +20,18 @@ void vAssertCalled(const char *file, int line)
     rtos_recover(why);
 }
 
+/* The idle task, whenever no task is ready (configUSE_IDLE_HOOK): the
+ * core waits for the next interrupt (WFI) instead of spinning, for the
+ * battery (#127). The tick (OSTM0, 1 ms) or any device's interrupt ends
+ * the wait, and the scheduler runs as before; every clock and peripheral
+ * keeps running. DSB first, so writes in flight reach memory before it
+ * waits. The idle task frees deleted tasks' memory before calling this,
+ * and no other task runs at the idle priority, so none is held back. */
+void vApplicationIdleHook(void)
+{
+    __asm__ volatile("dsb\n\twfi" ::: "memory");
+}
+
 void vApplicationMallocFailedHook(void)
 {
     rtos_recover("FreeRTOS heap full");

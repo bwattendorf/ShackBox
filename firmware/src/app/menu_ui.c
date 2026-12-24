@@ -7,6 +7,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "apo.h"
+#include "sleep.h"
 #include "call_ui.h"
 #include "dials.h"
 #include "gps.h"
@@ -630,7 +631,9 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_L
 #endif
        F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
        F_TRACK, F_TRACK_IV, F_TRACK_FMT,
-       F_DUP_AUTO, F_DUP_OFFSET,        /* FM/DV duplex (drivers/duplex.h): last, so the rows above stay put */
+       F_DUP_AUTO, F_DUP_OFFSET,        /* FM/DV duplex (drivers/duplex.h) */
+       /* Power Save (sleep.h, sleep_run.h, #127): last, so the rows above stay put */
+       F_SLEEP, F_DIM, F_NAP_WIFI, F_NAP_BT, F_NAP_GPS,
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
@@ -1872,6 +1875,29 @@ static int func_row(int i, const char **name, char *t, int size)
             lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
         return 0;
     }
+    case F_SLEEP:                       /* no input that long: the backlight off (sleep.h) */
+    case F_DIM: {                       /* ... the backlight at its darkest */
+        struct sleep_cfg c;
+
+        sleep_cfg_load(&c, s.sleep_code, s.dim_code, 0, 0, 0);
+        *name = i == F_SLEEP ? tr(STR_MENU_SLEEP) : tr(STR_MENU_BACKLIGHT_DIM);
+        if (i == F_SLEEP ? c.min : c.dim_s)
+            lv_snprintf(t, size, i == F_SLEEP ? "%d min" : "%d s", i == F_SLEEP ? c.min : c.dim_s);
+        else
+            lv_snprintf(t, size, "%s", tr(STR_MENU_OFF));
+        return 0;
+    }
+    case F_NAP_WIFI:                    /* off while asleep on the battery, nothing using it */
+    case F_NAP_BT:
+    case F_NAP_GPS: {
+        static const uint16_t names[3] = { STR_MENU_WIFI_OFF_ASLEEP, STR_MENU_BT_OFF_ASLEEP,
+                                           STR_MENU_GPS_OFF_ASLEEP };
+        const uint8_t *b = i == F_NAP_WIFI ? &s.nap_wifi : i == F_NAP_BT ? &s.nap_bt : &s.nap_gps;
+
+        *name = tr_id(names[i - F_NAP_WIFI]);
+        lv_snprintf(t, size, "%s", *b == SLEEP_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    }
     default:
         *name = i < F_N ? tr_id(func_not_yet[i]) : "";
         lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2));
@@ -2119,6 +2145,27 @@ static void func_open(int i)
     case F_DUP_OFFSET:
         menu_ui_note(tr(STR_MENU_DUPLEX_OFFSET_SET));
         break;
+    case F_SLEEP:                       /* OFF, 1, 2, 5, 10, 30 min, OFF; sleep_run reads it within 1 s */
+    case F_DIM: {                       /* OFF, 15, 30, 60 s, OFF */
+        struct sleep_cfg c;
+
+        sleep_cfg_load(&c, s.sleep_code, s.dim_code, 0, 0, 0);
+        if (i == F_SLEEP)
+            s.sleep_code = sleep_code_of(sleep_next_min(c.min));
+        else
+            s.dim_code = sleep_dim_code_of(sleep_next_dim(c.dim_s));
+        settings_set(&s);
+        break;
+    }
+    case F_NAP_WIFI:
+    case F_NAP_BT:
+    case F_NAP_GPS: {
+        uint8_t *b = i == F_NAP_WIFI ? &s.nap_wifi : i == F_NAP_BT ? &s.nap_bt : &s.nap_gps;
+
+        *b = sleep_nap_code_of(*b != SLEEP_SAVED_ON);
+        settings_set(&s);
+        break;
+    }
     default:
         if (i < F_N) {
             char t[40];

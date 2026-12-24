@@ -18,7 +18,7 @@
 #define configUSE_RECURSIVE_MUTEXES             1
 #define configUSE_TASK_NOTIFICATIONS            1
 #define configQUEUE_REGISTRY_SIZE               0
-#define configUSE_IDLE_HOOK                     0
+#define configUSE_IDLE_HOOK                     1       /* hooks.c: WFI while no task is ready */
 #define configUSE_TICK_HOOK                     0
 #define configCHECK_FOR_STACK_OVERFLOW          2
 #define configUSE_MALLOC_FAILED_HOOK            1

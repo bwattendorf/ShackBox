@@ -569,6 +569,18 @@ uint32_t wifi_address(int *on)
     return 0;
 }
 
+static int wifi_nap_on;
+
+void wifi_nap(int on)
+{
+    wifi_nap_on = !!on;
+}
+
+int wifi_clients(void)
+{
+    return 0;
+}
+
 void wifi_set_on(int on)
 {
     wifi.on = !!on;
