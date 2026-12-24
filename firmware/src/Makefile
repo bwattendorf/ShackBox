@@ -721,6 +721,9 @@ export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c
 export TEST_SRC_nfm_meter := dsp/tonesq.c
 TESTS += tone_dsp
 export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c
+# test_tone: the ARM's side (drivers/tone_sql.c), its tables against the SHARC's
+TESTS += tone
+export TEST_SRC_tone := dsp/tonesq.c dsp/filt.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
 # test_duplex: FM/DV repeater duplex, the transmit frequency tx_guard judges (drivers/duplex.c, #included)
