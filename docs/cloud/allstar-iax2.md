@@ -84,6 +84,12 @@ registrant↔registrar handshake through the C API. Prints `test_iax2: ok`.
 
 ## Not tested / not built (needs the radio, Wi-Fi, or Bruce)
 
+- 2026-12-24 (cloud-rest): `tests/loopback.rs` adds a PC loopback between
+  two of our endpoints through the whole mu-law audio path (PCM, encode,
+  voice frame, datagram, decode; > 30 dB both ways), and `docs/ALLSTAR.md`
+  lists what the radio side needs, step by step. Still nothing on a radio
+  or a network.
+
 - Nothing on a radio and nothing on a network. No real IAX2 capture was
   available; the receivers and the state machines are verified only against
   our own endpoints in memory. Interop against a real Asterisk/AllStar node
