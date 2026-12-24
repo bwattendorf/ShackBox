@@ -386,6 +386,14 @@ dstar_rx_event_t dstar_rx_bit(dstar_rx *r, int bit)
     case HEADER:
         put_bit(r, bit);
         if (r->pos < DSTAR_HEADER_BITS) {
+            // [ShackBox] a header found by its short sync only, and then an exact data sync: voice bits that
+            // looked like the frame sync (joined midway), not a header; follow the frames as hunting would have
+            // (tests/test_dstar_late.c). A real header holds an exact data sync by chance ~4 in 100,000 times:
+            // that call is then joined late, the header read again from the slow data.
+            if (r->hunted && (errors(r->sh, DATA_SYNC, 24) == 0)) {
+                r->late_sync_errors = 0;
+                voice_start(r, 1);
+            }
             return DSTAR_RX_NONE;
         }
         r->header_metric = (uint16_t)dstar_header_decode(r->buf, r->header, &r->header_ok);
