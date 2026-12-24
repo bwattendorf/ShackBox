@@ -128,6 +128,7 @@ enum icon {
     I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
     I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
+    I_CWMEM,                            /* KEYER's CW memories (KEY SET has the paddle) */
 };
 
 static lv_layer_t *ilayer;
@@ -332,6 +333,12 @@ static void draw_digi_icon(enum icon ic)
         ln(25, 14, 27, 14, 2);
         ln(20, 19, 20, 25, 2);
         arc(20, 30, 5, 200, 340, 2);
+        break;
+    case I_CWMEM:                       /* a memory slot: "M1" over a dot and a dash */
+        rect(2, 0, 36, 30, 3, 0);
+        text(7, 1, "M1");
+        rect(8, 21, 5, 5, 1, 1);
+        rect(17, 21, 15, 5, 1, 1);
         break;
     case I_CLOUD:                       /* weather: a cloud and rain */
         arc(13, 17, 7, 90, 270, 2);
@@ -593,7 +600,7 @@ static const struct tile_def menu_tiles[MENU_PAGES][10] = {
       { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
     /* ShackBox's: the DIGITAL modes used most, a touch each (back: here) */
     { { STR_NAV_DIGI_FT8, I_FT8, A_OPEN, P_FT8 }, { STR_NAV_DIGI_APRS, I_PIN, A_OPEN, P_APRS },
-      { STR_NAV_DIGI_CW, I_CW, A_OPEN, P_CW }, { STR_NAV_DIGI_KEYER, I_KEYER, A_OPEN, P_KEYER },
+      { STR_NAV_DIGI_CW, I_CW, A_OPEN, P_CW }, { STR_NAV_DIGI_TILE_KEYER, I_CWMEM, A_OPEN, P_KEYER },
       { STR_NAV_DIGI_MORSE, I_MORSE, A_OPEN, P_MORSE }, { STR_NAV_DIGI_CLOCK, I_CLOCK, A_OPEN, P_WORLD },
       { STR_NAV_DIGI_SCOUT, I_LENS, A_OPEN, P_SCOUT }, { STR_NAV_DIGI_POTA, I_TREE, A_OPEN, P_POTA },
       { STR_NAV_DIGI_SAT, I_SAT, A_OPEN, P_SAT }, { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
@@ -1470,7 +1477,7 @@ static enum icon digi_icon(enum page p)
     case P_CONTEST: return I_CUP;
     case P_FD: return I_TENT;
     case P_EMG: return I_WARN;
-    case P_KEYER: return I_KEYER;
+    case P_KEYER: return I_CWMEM;
     case P_MORSE: return I_MORSE;
     case P_VMEM: return I_SPEAKER;
     case P_DMM: return I_DMM;
@@ -1486,7 +1493,7 @@ static const char *digi_tile_name(int r)
     enum page p = menu_digi_modes[r].page;
 
     return p == P_WLGW ? tr(STR_NAV_DIGI_TILE_WLGW) : p == P_VMEM ? tr(STR_NAV_DIGI_TILE_VMEM)
-           : tr_id(menu_digi_modes[r].name);
+           : p == P_KEYER ? tr(STR_NAV_DIGI_TILE_KEYER) : tr_id(menu_digi_modes[r].name);
 }
 
 /* the DIGITAL row of tile @i on the page shown, -1 an empty place */
