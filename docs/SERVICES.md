@@ -26,7 +26,7 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 |---|---|---|---|---|---|
 | National Weather Service (api.weather.gov) | WEATHER page: forecast and alerts | Position (from GPS or grid), User-Agent "ShackBox" | Page open only | Not needed | Public US data; terms ask for an app User-Agent |
 | NOAA SWPC (services.swpc.noaa.gov) | Solar flux, K and A index, R/S/G scales | Nothing personal | Page open only | Not needed | Public US data |
-| POTA (api.pota.app) | POTA page: activator spot list; spotting planned | Nothing for the list; own call and park for a spot | List from the card today; fetch OFF | Ask first | Not asked |
+| POTA (api.pota.app) | POTA page: logging and the 10-contact count (no network); spot list only from a file on the card | Nothing | Never connects | Ask first | Not allowed (POTA, 2026-12-24, by email): its API "is not intended for public use" and third-party use is not supported; a public API is coming "in the short term future". Nothing connects to POTA until it is published |
 | SOTA (sota.org.uk) | SOTA spot list and spotting (library) | Own call and summit for a spot | Never connects yet | Ask first | Not asked; nothing connects until SOTA approves |
 | PSKReporter (pskreporter.info) | Reports what our decoders hear; "who heard me" (MQTT feed planned) | Own call, grid, antenna text, decodes | OFF | Ask first | Granted 2026-12-24 by email from Philip Gladstone: reporting welcome, test port 14739 first; SNR in a template without the IMD field; for "who heard me" use mqtt.pskreporter.info (subscribe to our call); a retrieve query every 5 minutes is also fine |
 | wspr.live | "Who heard me" WSPR spots | Own call only | OFF | Courtesy | Not sent |
