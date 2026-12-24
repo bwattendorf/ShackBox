@@ -136,6 +136,7 @@ enum str_id {
     STR_MENU_DTMF,
     STR_MENU_BATTERY,
     STR_MENU_VOICE_MODES,
+    STR_MENU_SETUP_WIZARD,
     STR_MENU_MENU,
     STR_MENU_RX_HISTORY,
     STR_MENU_CALL_DISPLAY,
@@ -281,6 +282,7 @@ enum str_id {
     STR_NAV_SET_DV_MODES,
     STR_NAV_SET_DV_MY_STATION,
     STR_NAV_SET_VOICE_MODES,
+    STR_NAV_SET_SETUP_WIZARD,
     STR_NAV_DIGI_FT8,
     STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED,
     STR_NAV_DIGI_CW,
@@ -642,6 +644,43 @@ enum str_id {
     STR_STATION_ELSE_THE_SAVED_GRID,
     STR_STATION_NONE,
     STR_STATION_NO_FIX,
+    STR_SETUP_STEP,
+    STR_SETUP_BACK,
+    STR_SETUP_SKIP,
+    STR_SETUP_NEXT,
+    STR_SETUP_FINISH,
+    STR_SETUP_WELCOME,
+    STR_SETUP_WELCOME_TEXT,
+    STR_SETUP_STATION,
+    STR_SETUP_CALL,
+    STR_SETUP_GRID,
+    STR_SETUP_GPS,
+    STR_SETUP_NOT_SET,
+    STR_SETUP_NO_FIX,
+    STR_SETUP_STATION_TEXT,
+    STR_SETUP_USE_CALL,
+    STR_SETUP_USE_GPS,
+    STR_SETUP_EDIT,
+    STR_SETUP_SAVED,
+    STR_SETUP_PLAN,
+    STR_SETUP_RADIO,
+    STR_SETUP_PLAN_IS,
+    STR_SETUP_WHY_CHECKING,
+    STR_SETUP_WHY_HELD,
+    STR_SETUP_WHY_JAPAN,
+    STR_SETUP_WHY_CHOSEN,
+    STR_SETUP_WHY_UNKNOWN,
+    STR_SETUP_WHY_CODE,
+    STR_SETUP_PLAN_TEXT,
+    STR_SETUP_NARROWER,
+    STR_SETUP_NARROWED,
+    STR_SETUP_WIFI,
+    STR_SETUP_WIFI_IS,
+    STR_SETUP_WIFI_TEXT,
+    STR_SETUP_WLAN_SET,
+    STR_SETUP_DONE,
+    STR_SETUP_SUM_STATION,
+    STR_SETUP_DONE_TEXT,
     STR_TONE_RX_BASS_TREBLE,
     STR_TONE_NOT_YET_NO_EQ,
     STR_TONE_AM_FM_HPF_LPF,
@@ -2691,6 +2730,7 @@ enum str_id {
 #define STR_MENU_DTMF_EN "DTMF"
 #define STR_MENU_BATTERY_EN "BATTERY"
 #define STR_MENU_VOICE_MODES_EN "VOICE MODES"
+#define STR_MENU_SETUP_WIZARD_EN "SETUP WIZARD"
 #define STR_MENU_MENU_EN "MENU"
 #define STR_MENU_RX_HISTORY_EN "RX History"
 #define STR_MENU_CALL_DISPLAY_EN "Call Display"
@@ -2836,6 +2876,7 @@ enum str_id {
 #define STR_NAV_SET_DV_MODES_EN "DV Modes"
 #define STR_NAV_SET_DV_MY_STATION_EN "DV My Station"
 #define STR_NAV_SET_VOICE_MODES_EN "Voice Modes"
+#define STR_NAV_SET_SETUP_WIZARD_EN "Setup Wizard"
 #define STR_NAV_DIGI_FT8_EN "FT8"
 #define STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED_EN "receive; send locked"
 #define STR_NAV_DIGI_CW_EN "CW"
@@ -3197,6 +3238,43 @@ enum str_id {
 #define STR_STATION_ELSE_THE_SAVED_GRID_EN "else the saved grid. Also the console's \"ft8 call\" / \"ft8 grid\"."
 #define STR_STATION_NONE_EN "(none)"
 #define STR_STATION_NO_FIX_EN "no fix"
+#define STR_SETUP_STEP_EN "%d of %d"
+#define STR_SETUP_BACK_EN "BACK"
+#define STR_SETUP_SKIP_EN "SKIP"
+#define STR_SETUP_NEXT_EN "NEXT"
+#define STR_SETUP_FINISH_EN "FINISH"
+#define STR_SETUP_WELCOME_EN "Welcome to ShackBox"
+#define STR_SETUP_WELCOME_TEXT_EN "A few screens to get you going. What your radio already holds is filled in: only what is missing is asked.\nTransmit stays OFF: the setup never turns it on, changes the power or widens the band plan.\nSKIP leaves it; SET > Setup Wizard runs it again."
+#define STR_SETUP_STATION_EN "Your station"
+#define STR_SETUP_CALL_EN "Call sign: %s"
+#define STR_SETUP_GRID_EN "Grid: %s"
+#define STR_SETUP_GPS_EN "GPS: %s"
+#define STR_SETUP_NOT_SET_EN "not set"
+#define STR_SETUP_NO_FIX_EN "no fix yet"
+#define STR_SETUP_STATION_TEXT_EN "FT8, WSPR, APRS, the logs and the DV modes use your call and grid. EDIT types them in SET > My Station, then comes back here."
+#define STR_SETUP_USE_CALL_EN "Use %s"
+#define STR_SETUP_USE_GPS_EN "Use GPS grid"
+#define STR_SETUP_EDIT_EN "EDIT"
+#define STR_SETUP_SAVED_EN "Saved"
+#define STR_SETUP_PLAN_EN "Transmit band plan"
+#define STR_SETUP_RADIO_EN "Radio: %s"
+#define STR_SETUP_PLAN_IS_EN "Band plan: %s"
+#define STR_SETUP_WHY_CHECKING_EN "Checking the radio's region..."
+#define STR_SETUP_WHY_HELD_EN "Region not known: transmit refused until power-off"
+#define STR_SETUP_WHY_JAPAN_EN "A J radio: Japan's plan, locked"
+#define STR_SETUP_WHY_CHOSEN_EN "Your choice, kept in the settings"
+#define STR_SETUP_WHY_UNKNOWN_EN "Radio's code not known yet: the narrowest plan"
+#define STR_SETUP_WHY_CODE_EN "From the radio's own destination code"
+#define STR_SETUP_PLAN_TEXT_EN "Transmit keeps to this plan's bands. NARROWER picks a smaller one (your country's, if it is narrower). Wider only over USB, with Transmit OFF: tx region us|uk|eu|jp."
+#define STR_SETUP_NARROWER_EN "NARROWER"
+#define STR_SETUP_NARROWED_EN "Band plan: %s"
+#define STR_SETUP_WIFI_EN "Wi-Fi"
+#define STR_SETUP_WIFI_IS_EN "Wi-Fi: %s"
+#define STR_SETUP_WIFI_TEXT_EN "For the web page, the hotspot and the online pages. WLAN SET finds your network and asks its password there, then comes back here. Or edit WIFI.TXT in \\IC-705 on the card from a PC (see the manual). No Wi-Fi? NEXT goes on."
+#define STR_SETUP_WLAN_SET_EN "WLAN SET"
+#define STR_SETUP_DONE_EN "All set"
+#define STR_SETUP_SUM_STATION_EN "Call %s, grid %s"
+#define STR_SETUP_DONE_TEXT_EN "Transmit is OFF. When you are ready, turn it on in SET > Function > Transmit, after a bench check (dummy load, low power). Max TX Power is as it was."
 #define STR_TONE_RX_BASS_TREBLE_EN "RX Bass/Treble"
 #define STR_TONE_NOT_YET_NO_EQ_EN "not yet: no EQ in the audio path"
 #define STR_TONE_AM_FM_HPF_LPF_EN "AM/FM HPF/LPF"
@@ -5246,6 +5324,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_DTMF",
     "MENU_BATTERY",
     "MENU_VOICE_MODES",
+    "MENU_SETUP_WIZARD",
     "MENU_MENU",
     "MENU_RX_HISTORY",
     "MENU_CALL_DISPLAY",
@@ -5391,6 +5470,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_SET_DV_MODES",
     "NAV_SET_DV_MY_STATION",
     "NAV_SET_VOICE_MODES",
+    "NAV_SET_SETUP_WIZARD",
     "NAV_DIGI_FT8",
     "NAV_DIGI_FT8_RECEIVE_SEND_LOCKED",
     "NAV_DIGI_CW",
@@ -5752,6 +5832,43 @@ static const char *const lang_key_names[STR_N] = {
     "STATION_ELSE_THE_SAVED_GRID",
     "STATION_NONE",
     "STATION_NO_FIX",
+    "SETUP_STEP",
+    "SETUP_BACK",
+    "SETUP_SKIP",
+    "SETUP_NEXT",
+    "SETUP_FINISH",
+    "SETUP_WELCOME",
+    "SETUP_WELCOME_TEXT",
+    "SETUP_STATION",
+    "SETUP_CALL",
+    "SETUP_GRID",
+    "SETUP_GPS",
+    "SETUP_NOT_SET",
+    "SETUP_NO_FIX",
+    "SETUP_STATION_TEXT",
+    "SETUP_USE_CALL",
+    "SETUP_USE_GPS",
+    "SETUP_EDIT",
+    "SETUP_SAVED",
+    "SETUP_PLAN",
+    "SETUP_RADIO",
+    "SETUP_PLAN_IS",
+    "SETUP_WHY_CHECKING",
+    "SETUP_WHY_HELD",
+    "SETUP_WHY_JAPAN",
+    "SETUP_WHY_CHOSEN",
+    "SETUP_WHY_UNKNOWN",
+    "SETUP_WHY_CODE",
+    "SETUP_PLAN_TEXT",
+    "SETUP_NARROWER",
+    "SETUP_NARROWED",
+    "SETUP_WIFI",
+    "SETUP_WIFI_IS",
+    "SETUP_WIFI_TEXT",
+    "SETUP_WLAN_SET",
+    "SETUP_DONE",
+    "SETUP_SUM_STATION",
+    "SETUP_DONE_TEXT",
     "TONE_RX_BASS_TREBLE",
     "TONE_NOT_YET_NO_EQ",
     "TONE_AM_FM_HPF_LPF",

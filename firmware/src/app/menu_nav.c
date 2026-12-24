@@ -15,6 +15,7 @@ const uint16_t menu_set_groups[MENU_SET_N] = {
      * IDs, P_MYST); stock's "My Station" above is ours (P_STATION) */
     STR_NAV_SET_DV_MY_STATION,
     STR_NAV_SET_VOICE_MODES,                      /* not stock's: SSB / AM / FM's AGC, filters, NB/NR kept (P_VOICE) */
+    STR_NAV_SET_SETUP_WIZARD,                     /* not stock's: the first-run setup wizard again (P_SETUP) */
 };
 
 const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
@@ -88,6 +89,7 @@ static const enum page set_opens[MENU_SET_N] = {
     [SET_DVRPT] = P_DVRPT, [SET_LOG] = P_LOG, [SET_CONN] = P_CONN, [SET_DISP] = P_DISP,
     [SET_TIME] = P_TIME, [SET_BT] = P_BT, [SET_WLAN] = P_WLAN, [SET_SD] = P_SD, [SET_OTHERS] = P_OTHERS,
     [SET_BATT] = P_BATT, [SET_DVM] = P_DVM, [SET_MYST] = P_MYST, [SET_VOICE] = P_VOICE,
+    [SET_SETUP] = P_SETUP,
 };
 
 enum page menu_nav_set_page(int group)
@@ -215,6 +217,7 @@ const char *menu_nav_name(enum page p)
         [P_MENU3] = "MENU 3",
         [P_PRESETS] = "PRESETS",
         [P_WEATHER] = "WEATHER",
+        [P_SETUP] = "SETUP WIZARD",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";
