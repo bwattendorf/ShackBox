@@ -1040,6 +1040,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   50k-100k entries (channels and callsign contacts) on the SD card with an
   index read a block at a time (not in RAM), import/export of the common
   CPS formats wherever publicly documented, drop-in-and-go in the builder.
+  Every mode in one (Bruce, 2026-12-24): "how about Dstar and yasu and any
+  other modes we support right now i want to be able to supprto and merge
+  if possible all of them maybe this would be huge!!!!". So ONE multi-mode
+  code plug: people (one caller database across modes, callsign + DMR/
+  NXDN/P25 IDs), destinations (DMR TGs, YSF/FCS rooms, D-STAR reflectors,
+  M17, P25, NXDN), sites (one repeater, every mode it carries), channels
+  and zones mixing modes; imports from DMR CPS, Icom (D-STAR), Yaesu ADMS,
+  CHIRP, DVRef, a user-supplied RadioID file, merged on callsign and
+  frequency; export back to AnyTone/CHIRP/Icom where clean.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
