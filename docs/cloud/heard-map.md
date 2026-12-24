@@ -77,6 +77,11 @@ with a worked example at <https://wspr.live/python_example.html>.
 
 Source page: <https://pskreporter.info/pskdev.html>.
 
+Both sources (the wspr.live query interface and the PSKReporter retrieve
+interface) and the hand-written sample answers the parsers are tested
+against are also listed in `docs/PROVENANCE.md`, as the repo rules require
+for every external format and fixture.
+
 Unclear / to confirm on a radio: the exact set of attributes a live
 PSKReporter answer carries (the dev page's sample omits `mode` and `sNR`,
 but live answers for reception reports include them); the parser treats
