@@ -13,6 +13,7 @@ plain Python, written from the RFC, so the test needs nothing installed;
 slow and not constant time: for tests only.
 """
 import hashlib
+import os
 import sys
 
 KEYS = {
@@ -104,6 +105,8 @@ def main(argv):
     if len(argv) >= 8 and argv[1] == "sign":
         key, out, seq, version, channel, min_seq = argv[2:8]
         text = "SBXUPD 1\nseq %s\nversion %s\nchannel %s\nmin-seq %s\n" % (seq, version, channel, min_seq)
+        if os.environ.get("UPD_NOTES"):  # the optional notes line (docs/UPDATE_MANIFEST.md)
+            text += "notes %s\n" % os.environ["UPD_NOTES"]
         for spec in argv[8:]:
             path, _, local = spec.partition("=")
             data = open(local, "rb").read()

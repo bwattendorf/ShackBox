@@ -26,6 +26,7 @@ seq 17
 version 0.6.0-beta3
 channel beta
 min-seq 12
+notes Fixes: FM squelch, D-STAR level. 70 cm still in testing.
 file IC-705/APP.BIN 1698496 bef7a4e0...  (64 lowercase hex digits)
 file IC-705/BOOT.BIN 245760 197bcb95...
 file IC-705/APPS/XARA.BIN 901120 7a1aded8...
@@ -42,6 +43,10 @@ sig 3f2a...  (128 lowercase hex digits)
 - `min-seq`: the oldest installed release this one may update from (at
   most `seq`). A radio below it is refused, whatever the operator says;
   it needs an intermediate release (or a card reader).
+- `notes <text>` (optional, 2026-12-24): one line on the radio's update
+  page saying what the release changes, only right after `min-seq`: 1 to
+  64 printable ASCII characters, single spaces, none at either end. It is
+  signed with the rest, so a fake server cannot change it either.
 - `file <path> <size> <sha256>`: one line per file, 1 to 32 files, 1 byte
   to 16 MiB each, 64 MiB in all. The path is from the card's root, `/`
   between folders, capitals, digits, `_` and `-`, 8.3 names (the FAT code

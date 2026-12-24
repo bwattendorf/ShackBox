@@ -250,6 +250,7 @@ fn forbidden_files_refuse_the_whole_manifest() {
         version: "0.2.0".into(),
         channel: "release".into(),
         min_seq: 0,
+        notes: None,
     };
     for bad in [
         "IC-705/705E140.DAT",
@@ -345,7 +346,27 @@ fn bad_release_fields_and_folders_are_refused() {
         version: version.into(),
         channel: channel.into(),
         min_seq,
+        notes: None,
     };
+    // the notes line: in the manifest, read back by the firmware's reader;
+    // one it would refuse is refused here, nothing written
+    let with_notes = |n: &str| Release {
+        notes: Some(n.into()),
+        ..r(3, "v", "beta", 0)
+    };
+    let body = build_manifest(
+        &dir,
+        &with_notes("Fixes: FM squelch. 70 cm in testing."),
+        None,
+    )
+    .unwrap();
+    assert!(body.contains("\nmin-seq 0\nnotes Fixes: FM squelch. 70 cm in testing.\nfile "));
+    for bad in ["", "two  spaces", " lead", "trail ", &"n".repeat(65)] {
+        assert!(
+            build_manifest(&dir, &with_notes(bad), None).is_err(),
+            "{bad:?}"
+        );
+    }
     // min-seq above seq, a space in the version, a version too long, a bad channel.
     for rel in [
         r(3, "v", "beta", 4),

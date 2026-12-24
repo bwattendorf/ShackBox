@@ -19,11 +19,12 @@ shackbox-sign: the ShackBox release manifest tool (offline PC only)
 
   shackbox-sign manifest --dir RELEASE_DIR --seq N --version V
                          --channel release|beta --min-seq M --out FILE
-                         [CARD_PATH ...]
+                         [--notes TEXT] [CARD_PATH ...]
       Write the UNSIGNED manifest: every file under RELEASE_DIR (or only
       the card paths given, e.g. IC-705/APP.BIN), sizes and SHA-256.
       Refuses any path an update may not write (.DAT, settings, EEPROM
-      backups, WIFI.TXT, logs ...). Never overwrites FILE.
+      backups, WIFI.TXT, logs ...). Never overwrites FILE. --notes: one
+      line shown on the radio's update page (1-64 ASCII characters).
 
   shackbox-sign sign --key SECRET_FILE [--out FILE] MANIFEST
       Append the signature line. Without --out MANIFEST is replaced (old
@@ -128,13 +129,16 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
         "manifest" => {
             let a = Args::parse(
                 rest,
-                &["dir", "seq", "version", "channel", "min-seq", "out"],
+                &[
+                    "dir", "seq", "version", "channel", "min-seq", "out", "notes",
+                ],
             )?;
             let rel = Release {
                 seq: number("seq", &a.need("seq")?)?,
                 version: a.need("version")?,
                 channel: a.need("channel")?,
                 min_seq: number("min-seq", &a.need("min-seq")?)?,
+                notes: a.one("notes")?,
             };
             if rel.channel != "release" && rel.channel != "beta" {
                 return Err(Fail::Usage("--channel must be release or beta".into()));
