@@ -8,4 +8,13 @@ SECTIONS {
     .data : { *(.data*) . = ALIGN(4); } > RAM
     .bss (NOLOAD) : { __bss_start = .; *(.bss*) *(COMMON) . = ALIGN(4); __bss_end = .; } > RAM
     /DISCARD/ : { *(.ARM.*) *(.comment) }
+    /* include/stage_mem.h: the room put has in the staging area, all of
+       it (board.h RAM_STAGE..RAM_TRAMP), as before; none of
+       BOOT.BIN's buffers are there (APP.BIN's .stagemem, rtos/app.ld) */
+    __stage_room = 0x209C0000 - 0x20840000;
+    __stagemem_start = 0;
+    __stagemem_end = 0;
+    /* nothing kept past the staging area while it runs (transfer.c ram_free) */
+    __kept_start = 0;
+    __kept_end = 0;
 }

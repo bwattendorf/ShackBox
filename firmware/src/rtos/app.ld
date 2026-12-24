@@ -33,12 +33,18 @@ ENTRY(_start)
  * before 2026-12-24: .midbss, cleared by start.S like .bss, holds the web
  * server's connections (wifi/web.c, 28.9 KB) and the online update's state
  * (app/upd_run.c, upd_ui.c), out of the program's RAM; listed before .bss
- * too. */
+ * too.
+ * STAGEMEM: the staging area's cached part, after USB's window
+ * (include/stage_mem.h, which says who else uses it and when): .stagemem,
+ * FT8's ring and RECORD's (STAGE_MEM), cleared by start.S like .bss; the
+ * region's length stops the link if they outgrow it, and put and
+ * restart.c (__stage_room) keep to the window before it. */
 MEMORY { RAM (rwx) : ORIGIN = 0x20100000, LENGTH = 6M
          LOW (rw)  : ORIGIN = 0x20010200, LENGTH = 0x20100000 - 0x20010200
          BOOTGAP (rw) : ORIGIN = 0x20748000, LENGTH = 0x20800000 - 0x20748000
          MID (rw)  : ORIGIN = 0x209C0400, LENGTH = 0x209C8000 - 0x209C0400
-         HIGH (rw) : ORIGIN = 0x209D1000, LENGTH = 0x209E8000 - 0x209D1000 }
+         HIGH (rw) : ORIGIN = 0x209D1000, LENGTH = 0x209E8000 - 0x209D1000
+         STAGEMEM (rw) : ORIGIN = 0x20900000, LENGTH = 0x209C0000 - 0x20900000 }
 SECTIONS {
     __image_start = ORIGIN(RAM);
     .highram (NOLOAD) : {
@@ -59,6 +65,13 @@ SECTIONS {
         . = ALIGN(4);
         __midbss_end = .;
     } > MID
+    .stagemem (NOLOAD) : {
+        . = ALIGN(8);
+        __stagemem_start = .;
+        *(.stagemem*)
+        . = ALIGN(8);
+        __stagemem_end = .;
+    } > STAGEMEM
     .text : { KEEP(*(.vectors)) *(.text*) *(.rodata*) . = ALIGN(4); } > RAM
     .data : { *(.data*) . = ALIGN(4); } > RAM
     .bss (NOLOAD) : {
@@ -71,7 +84,18 @@ SECTIONS {
     .lowram (NOLOAD) : { *(.lowram*) } > LOW
     .bootgap (NOLOAD) : { __bootgap_start = .; *(.bootgap*) __bootgap_end = .; } > BOOTGAP
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
+    /* include/stage_mem.h: put and restart.c keep to USB's window, the
+       staging area's uncached first 768 KB (0x20840000..0x208FFFFF), up
+       to .stagemem */
+    __stage_room = ORIGIN(STAGEMEM) - 0x20840000;
+    /* what "load" (remote/transfer.c ram_free) must not write while
+       APP.BIN runs: the copy loop and REMOTE_STAY/WHY (board.h RAM_TRAMP),
+       the hand-over, MID, the log and HIGH, to HIGH's end */
+    __kept_start = 0x209C0000;
+    __kept_end = ORIGIN(HIGH) + LENGTH(HIGH);
 }
+ASSERT(__kept_start <= ORIGIN(MID) && __kept_start <= ORIGIN(HIGH) && __kept_end >= ORIGIN(MID) + LENGTH(MID),
+       "rtos/app.ld: __kept_start..__kept_end must hold MID and HIGH")
 /* the library linked with ARDOP: its session went to HIGH (its section
  * name not changed by a new shackbox-modes), not into .bss's margin */
 ASSERT(!DEFINED(sbx_ardop_init) || __ardop_lib_end - __ardop_lib_start >= 0x4000,

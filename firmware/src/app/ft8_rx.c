@@ -15,6 +15,7 @@
 #include "shackbox_rxmode.h"
 #include "radio.h"
 #include "settings.h"
+#include "stage_mem.h"
 #include "wspr_rx.h"
 
 #undef LOG_TAG
@@ -33,7 +34,9 @@
 #define STACK      (40 * 1024)          /* words: 160 kB; the decode took 64-96 kB on a PC */
 #define POLL_MS    20
 
-static int16_t ring[RING_N];
+/* 512 kB, in the staging area's cached part (include/stage_mem.h), all
+ * zero at the start (start.S), as in .bss */
+static int16_t ring[RING_N] STAGE_MEM;
 static volatile uint32_t ring_w;        /* samples written */
 static volatile int want, want_mode;
 static volatile int want_scout;         /* Scout (scout_run.h) asks for FT8 */

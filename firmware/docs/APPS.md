@@ -115,7 +115,7 @@ Make one with
 | 0x20750000-0x207FFFFF | free once BOOT.BIN is known to end below it (`rtos/boot_gap.h`) |
 | 0x20800000-0x2083FFFF | the frame buffer |
 | 0x20840000-0x208FFFFF | uncached: the FPGA's and the SHARC's images as read from the card |
-| 0x20900000-0x209BFFFF | free: the staging area's cached part (BOOT.BIN is copied below it on the way back) |
+| 0x20900000-0x209BFFFF | free: the staging area's cached part, APP.BIN's .stagemem when it runs (`include/stage_mem.h`; BOOT.BIN is copied below it on the way back) |
 | 0x209C0000-0x209C02FF | the trampoline, BOOT.BIN's words, the hand-over |
 | 0x209C8000-0x209D0FFF | the log (BOOT.BIN's, the app's, ShackBox's: one log) |
 | 0x209D1000-0x209E7FFF | free: APP.BIN's .highram, unused by an app |
