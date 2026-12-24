@@ -1506,6 +1506,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   and (2) above are settled; the feature still ships OFF until the user
   turns it on, and the real server is used only after a test-port session
   on the radio passes. Recorded in docs/SERVICES.md and site/services/.
+- POTA's API: NOT for third parties (POTA, by email to Bruce, 2026-12-24;
+  Bruce pasted it here): "Our API is not intended for public use ... We do
+  not support the use of our API by 3rd parties. That said, we will be
+  working on a public API in the short term future." Announcements:
+  parksontheair.substack.com (Bruce subscribes). So nothing in ShackBox
+  fetches from or posts to api.pota.app: no POTA spot list over Wi-Fi and
+  no POTA self-spot (the SPOTQ.TXT queue stays card-only) until POTA's
+  public API is out and its terms allow it. The POTA page's logging,
+  10-count and ADIF (from POTA's published rules) are unaffected. Never
+  write code against the private API, and never take its endpoints from
+  other apps. Recorded in docs/SERVICES.md, site/services/ and
+  firmware/docs/POTA_SOTA.md.
 
 - From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
   details in that branch's firmware/docs/SETTINGS_VOICE.md "What
