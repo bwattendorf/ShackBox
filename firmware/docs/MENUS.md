@@ -47,7 +47,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 
 | Page | How it opens | Return key | EXIT | Rows/keys not there yet |
 |---|---|---|---|---|
-| MENU 1 / 2 / 3 | MENU key; MENU: the next page (after 3: 1); the MAIN dial a page a detent; a page number's touch | bottom right | radio | VOICE tile (dim, "not yet") |
+| MENU 1 / 2 / 3 | MENU key; MENU: the next page (after 3: 1); the MAIN dial a page a detent; a page number's touch | bottom right | radio | MENU 1's VOICE tile opens VOICE MEM (back: MENU 1); in CW it is KEY SET (KEYER SET) |
 | SET | MENU > SET (either page); MENU key on QUICK | right column, bottom | MENU 1 | none: every group opens something |
 | QUICK MENU | QUICK key (again: closed) | right column | radio | in LSB and USB: SSB RX (SSB, DSB, ISB) and ISB Listen (Both, USB, LSB), a touch steps each, greyed without ShackBox's DSP program, refused while transmitting (docs/DSB_ISB.md); in the other non-DV modes: one row, "not yet in this mode" |
 | FUNCTION | SET > Function | right column | SET (Function row) | Beep Level, Screen Capture (greyed, "not yet") |
@@ -269,7 +269,7 @@ MORSE's side tone line.
 ## MENU 3
 
 ShackBox's own page of MENU: the DIGITAL modes used most, a touch each
-instead of MENU 2 > DIGITAL > a page > the tile: FT8, APRS, CW, KEYER,
+instead of MENU 2 > DIGITAL > a page > the tile: FT8, APRS, CW, CW MEM (KEYER),
 MORSE / CLOCK, SCOUT, POTA, SAT, SET. A page opened here goes back to
 MENU 3 (`menu_nav_back_via`), CLOCK still to the radio's screen; the same
 page opened from DIGITAL goes back to DIGITAL.
@@ -285,7 +285,7 @@ numbers and the return key under them), a group a page
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA / WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, DR, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 4 Tools | CW MEM (KEYER), MORSE, VOICE MEM, DMM, APPS, PRESETS |
 
 A touch opens the mode's page; a tile held shows what the mode is (the
 list's old second column: "receive; send locked" and so on) and opens

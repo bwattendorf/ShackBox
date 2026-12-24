@@ -64,8 +64,10 @@ a console line (`heard`). OFF by default; nothing transmits.
 ### UI
 
 - **SET > Function > Heard Map** (`menu_ui.c`, `F_HEARD` after PSKReporter):
-  a normal toggle; ON draws the stations on the CLOCK map, OFF (the default)
-  does not. The note says receive only, nothing transmits. Strings in
+  greyed "not yet" while the fetch is a stub (`HEARD_FETCH_WIRED` 0 in
+  `heard.h`: the row cannot be turned ON and a saved ON acts as OFF,
+  `heard_active`); once wired, a normal toggle: ON draws the stations on
+  the CLOCK map, OFF (the default) does not. The note says receive only, nothing transmits. Strings in
   `ui/lang/en.txt`, tables regenerated with `tools/lang.py gen`.
 - **CLOCK map layer** (`world_ui.c`): a thin line from our position to each
   receiving station, then its marker (a pink dot apart from the station
