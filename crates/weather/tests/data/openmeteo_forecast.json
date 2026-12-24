@@ -1,0 +1,51 @@
+{
+  "latitude": 51.5,
+  "longitude": -0.125,
+  "generationtime_ms": 0.123,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "timezone_abbreviation": "GMT",
+  "elevation": 23.0,
+  "current_units": {
+    "time": "unixtime",
+    "interval": "seconds",
+    "temperature_2m": "°C",
+    "relative_humidity_2m": "%",
+    "apparent_temperature": "°C",
+    "weather_code": "wmo code",
+    "surface_pressure": "hPa",
+    "wind_speed_10m": "km/h",
+    "wind_direction_10m": "°",
+    "wind_gusts_10m": "km/h"
+  },
+  "current": {
+    "time": 1766577600,
+    "interval": 900,
+    "temperature_2m": 5.3,
+    "relative_humidity_2m": 82,
+    "apparent_temperature": 2.1,
+    "weather_code": 3,
+    "surface_pressure": 1012.4,
+    "wind_speed_10m": 14.8,
+    "wind_direction_10m": 230,
+    "wind_gusts_10m": 31.0
+  },
+  "daily_units": {
+    "time": "unixtime",
+    "weather_code": "wmo code",
+    "temperature_2m_max": "°C",
+    "temperature_2m_min": "°C",
+    "precipitation_probability_max": "%",
+    "wind_speed_10m_max": "km/h",
+    "wind_direction_10m_dominant": "°"
+  },
+  "daily": {
+    "time": [1766534400, 1766620800, 1766707200, 1766793600],
+    "weather_code": [3, 61, 71, 0],
+    "temperature_2m_max": [7.1, 6.0, 1.5, 3.2],
+    "temperature_2m_min": [2.0, 1.1, -3.4, -1.0],
+    "precipitation_probability_max": [20, 85, 60, 5],
+    "wind_speed_10m_max": [22.0, 35.5, 18.0, 9.0],
+    "wind_direction_10m_dominant": [230, 250, 300, 10]
+  }
+}

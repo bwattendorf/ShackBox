@@ -1,0 +1,66 @@
+# Outside services, code and names: permissions
+
+Every outside service ShackBox connects to, and every piece of someone
+else's code, data or name it uses where a permission or a courtesy note is
+wanted. The site page <https://shackbox.app/services/> shows the same list;
+`tools/site_test/test_services.mjs` fails if a row here is missing there.
+
+Rules (Bruce, 2026-12-24: "some we needed permissions and also we need to
+make sure we mention it in the repo and the web site as well"):
+
+- A feature that connects to a service gets its row here and on the site in
+  the same change.
+- **Ask first** rows: the feature stays OFF (or does not connect) until the
+  answer is here, with the date. A **Courtesy** row needs no answer.
+- When a note is sent or answered, change the Status here and on the site,
+  with the date. Never write a permission that was not given in writing.
+- Nothing personal is ever sent to a service unless the user turns the
+  feature on and enters it (their own login, masked, never logged).
+
+Status words: **Not needed** (public data or open terms); **Not asked**;
+**Asked** (date); **Granted** (date, how); **Refused** (date).
+
+## Services the radio or the site connects to
+
+| Service | What ShackBox does with it | What it sends | Default | Kind | Status |
+|---|---|---|---|---|---|
+| National Weather Service (api.weather.gov) | WEATHER page: forecast and alerts | Position (from GPS or grid), User-Agent "ShackBox" | Page open only | Not needed | Public US data; terms ask for an app User-Agent |
+| NOAA SWPC (services.swpc.noaa.gov) | Solar flux, K and A index, R/S/G scales | Nothing personal | Page open only | Not needed | Public US data |
+| POTA (api.pota.app) | POTA page: activator spot list; spotting planned | Nothing for the list; own call and park for a spot | List from the card today; fetch OFF | Ask first | Not asked |
+| SOTA (sota.org.uk) | SOTA spot list and spotting (library) | Own call and summit for a spot | Never connects yet | Ask first | Not asked; nothing connects until SOTA approves |
+| PSKReporter (pskreporter.info) | Reports what our decoders hear; reads "who heard me" | Own call, grid, antenna text, decodes | OFF | Ask first | Not asked; the SNR format needs its author's answer |
+| wspr.live | "Who heard me" WSPR spots | Own call only | OFF | Courtesy | Not sent |
+| Winlink (CMS, api.winlink.org) | Mail with each ham's own Winlink account; gateway list | Own call; the password never travels (challenge answer) | OFF | Ask first | Not asked (third-party client rules, application key) |
+| BrandMeister and other DMR masters | Hotspot links with each ham's own hotspot password | Own DMR ID, call, password | OFF | Ask first | Not asked (non-MMDVM hotspot rules) |
+| D-STAR reflectors (XLX, XRF, REF, DCS) | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| YSF and FCS reflectors | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| M17 reflectors (M17 Project) | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| DVRef (dvref.com) | Reflector and room lists, cached on the card | Nothing personal | OFF | Not needed | Allowed by its AUP and CC BY 4.0 (Bruce read it 2026-12-23); credited; at most once per list every 6 hours |
+| QRZ.com (XML) | Callsign lookups in the HamClock app | Each user's own QRZ login | OFF | Courtesy | Not sent |
+| HamQTH | Callsign lookups in the HamClock app | Each user's own HamQTH login | OFF | Courtesy | Not sent |
+| RadioID | DMR ID lists: the user's own file only; never shipped | Nothing (no fetch) | n/a | Ask first before any fetch | Not asked |
+| AllStarLink | AllStar node (library only) | Own node number and password | Never connects yet | Ask first | Not asked; terms to be read first |
+| EchoLink (Synergenics) | Research only | n/a | Not built | Ask first | Not asked; research doc waits on Bruce's decisions |
+| WIRES-X (Yaesu) | Not built; YSF and FCS rooms instead | n/a | Not built | Ask first | Not asked; no published protocol |
+| Formspree (formspree.io) | The site's Contact form | Only what the visitor types | Site only | Not needed | Bruce's own account (2026-12-24) |
+
+Orbit data (CelesTrak, AMSAT) and Club Log, LoTW and eQSL are read and
+written only as files on the card today; nothing connects to them. Club
+Log needs an application API key before any direct upload.
+
+## Code, data and names from others
+
+| Who | What ShackBox uses | Kind | Status |
+|---|---|---|---|
+| VA3BPF (Open705) | The whole base firmware (MIT), credited everywhere | Courtesy | Thank-you note not sent |
+| VA3BPF (sharc-toolchain) | crt0_21478.s, start.c, exit.c, divsi3.c in DSPPROG.BIN; no licence stated | Ask first | Not asked (RELEASE_CHECKLIST open item 1) |
+| VA3BPF (OpenDMR files) | 21 files in APP.BIN with a non-commercial clause; ShackBox is free and not sold | Ask first | Not asked; a free hobby release is allowed (RELEASE_CHECKLIST open item 2) |
+| JS8Call team (JS8Core) | JS8 from JS8Core (MIT); its JSC dictionary relicensed MIT | Ask first | Not asked; JS8Core's NOTICE asks for a review of the dictionary's rights before release |
+| Heil Sound | The "K9EID" microphone EQ preset, in memory of Bob Heil, K9EID | Courtesy | Not sent; renamed "Presence" if they object |
+| EA5HVK (VARA) | XARA (VARA-compatible) at the free speeds; ask whether a user who bought VARA may use those paid speeds in ShackBox with their own licence login | Ask first | Not asked; Bruce wants to ask (2026-12-24). The paid speeds stay OFF and are never claimed until EA5HVK says yes in writing |
+| x0rro (XARA, MIT) | The ported XARA code, notice kept | Not needed | MIT; provenance doubt accepted by Bruce (2026-12-18) |
+| codec2 (LGPL-2.1) | FreeDV, fetched at build time, not in this release | Not needed | Licence accepted by Bruce (2026-12-22) |
+| nemanjan00 (IC-705 emulator) | Used as a tool only; no licence stated; no code copied | Courtesy | Not asked |
+
+The full list of every outside piece of code and data, with its licence:
+[PROVENANCE.md](PROVENANCE.md).

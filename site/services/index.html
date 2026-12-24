@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="The outside services ShackBox connects to and the code, data and names it uses, with the permission status of each.">
+<meta name="color-scheme" content="light dark">
+<title>Services and permissions: ShackBox</title>
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/home.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="bar" id="top">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="../" aria-label="ShackBox home">
+      <img src="../assets/icon.svg" alt="" width="28" height="28">
+      <span>Shack<b>Box</b></span>
+    </a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-links">
+      <span class="sr">Menu</span><span class="burger" aria-hidden="true"></span>
+    </button>
+    <ul id="nav-links" class="links">
+      <li><a href="../#how">How it works</a></li>
+      <li><a href="../#features">Features</a></li>
+      <li><a href="../#screens">Screens</a></li>
+      <li><a href="../#get">Downloads</a></li>
+      <li><a href="../#safety">Safety</a></li>
+      <li><a href="../#faq">FAQ</a></li>
+      <li><a href="../#credits">Credits</a></li>
+      <li><a href="../contact/">Contact</a></li>
+    </ul>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Colour theme" title="Colour theme">
+      <span class="theme-ico" aria-hidden="true"></span>
+    </button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero hero-small" aria-labelledby="svc-h">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="hero-in one">
+    <div class="hero-text">
+      <h1 id="svc-h">Services and permissions</h1>
+      <p class="tagline">Every outside service ShackBox connects to, and every piece of someone
+      else's code, data or name it uses, with whether we asked and what they said.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="rules-h">
+  <div class="wrap">
+    <h2 id="rules-h">How we handle them</h2>
+    <ul>
+      <li>A feature that needs a service's permission stays OFF, or does not connect, until the
+      answer is in writing. It is listed here with the date.</li>
+      <li>Nothing personal is sent unless you turn the feature on and enter it yourself (your own
+      login, masked on the radio, never logged).</li>
+      <li>Status words: <strong>Not needed</strong> (public data or open terms), <strong>Not
+      asked</strong>, <strong>Asked</strong>, <strong>Granted</strong>, <strong>Refused</strong>.</li>
+    </ul>
+    <p>The same list, kept with the code: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/SERVICES.md">docs/SERVICES.md</a>.</p>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="net-h">
+  <div class="wrap">
+    <h2 id="net-h">Services the radio or this site connects to</h2>
+<div class="tbl-wrap"><table class="svc">
+<thead><tr><th scope="col">Service</th><th scope="col">What ShackBox does with it</th><th scope="col">What it sends</th><th scope="col">Default</th><th scope="col">Kind</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><th scope="row">National Weather Service (api.weather.gov)</th><td>WEATHER page: forecast and alerts</td><td>Position (from GPS or grid), User-Agent "ShackBox"</td><td>Page open only</td><td>Not needed</td><td>Public US data; terms ask for an app User-Agent</td></tr>
+<tr><th scope="row">NOAA SWPC (services.swpc.noaa.gov)</th><td>Solar flux, K and A index, R/S/G scales</td><td>Nothing personal</td><td>Page open only</td><td>Not needed</td><td>Public US data</td></tr>
+<tr><th scope="row">POTA (api.pota.app)</th><td>POTA page: activator spot list; spotting planned</td><td>Nothing for the list; own call and park for a spot</td><td>List from the card today; fetch OFF</td><td>Ask first</td><td>Not asked</td></tr>
+<tr><th scope="row">SOTA (sota.org.uk)</th><td>SOTA spot list and spotting (library)</td><td>Own call and summit for a spot</td><td>Never connects yet</td><td>Ask first</td><td>Not asked; nothing connects until SOTA approves</td></tr>
+<tr><th scope="row">PSKReporter (pskreporter.info)</th><td>Reports what our decoders hear; reads "who heard me"</td><td>Own call, grid, antenna text, decodes</td><td>OFF</td><td>Ask first</td><td>Not asked; the SNR format needs its author's answer</td></tr>
+<tr><th scope="row">wspr.live</th><td>"Who heard me" WSPR spots</td><td>Own call only</td><td>OFF</td><td>Courtesy</td><td>Not sent</td></tr>
+<tr><th scope="row">Winlink (CMS, api.winlink.org)</th><td>Mail with each ham's own Winlink account; gateway list</td><td>Own call; the password never travels (challenge answer)</td><td>OFF</td><td>Ask first</td><td>Not asked (third-party client rules, application key)</td></tr>
+<tr><th scope="row">BrandMeister and other DMR masters</th><td>Hotspot links with each ham's own hotspot password</td><td>Own DMR ID, call, password</td><td>OFF</td><td>Ask first</td><td>Not asked (non-MMDVM hotspot rules)</td></tr>
+<tr><th scope="row">D-STAR reflectors (XLX, XRF, REF, DCS)</th><td>Hotspot links</td><td>Own call</td><td>OFF</td><td>Courtesy</td><td>Not sent</td></tr>
+<tr><th scope="row">YSF and FCS reflectors</th><td>Hotspot links</td><td>Own call</td><td>OFF</td><td>Courtesy</td><td>Not sent</td></tr>
+<tr><th scope="row">M17 reflectors (M17 Project)</th><td>Hotspot links</td><td>Own call</td><td>OFF</td><td>Courtesy</td><td>Not sent</td></tr>
+<tr><th scope="row">DVRef (dvref.com)</th><td>Reflector and room lists, cached on the card</td><td>Nothing personal</td><td>OFF</td><td>Not needed</td><td>Allowed by its AUP and CC BY 4.0 (Bruce read it 2026-12-23); credited; at most once per list every 6 hours</td></tr>
+<tr><th scope="row">QRZ.com (XML)</th><td>Callsign lookups in the HamClock app</td><td>Each user's own QRZ login</td><td>OFF</td><td>Courtesy</td><td>Not sent</td></tr>
+<tr><th scope="row">HamQTH</th><td>Callsign lookups in the HamClock app</td><td>Each user's own HamQTH login</td><td>OFF</td><td>Courtesy</td><td>Not sent</td></tr>
+<tr><th scope="row">RadioID</th><td>DMR ID lists: the user's own file only; never shipped</td><td>Nothing (no fetch)</td><td>n/a</td><td>Ask first before any fetch</td><td>Not asked</td></tr>
+<tr><th scope="row">AllStarLink</th><td>AllStar node (library only)</td><td>Own node number and password</td><td>Never connects yet</td><td>Ask first</td><td>Not asked; terms to be read first</td></tr>
+<tr><th scope="row">EchoLink (Synergenics)</th><td>Research only</td><td>n/a</td><td>Not built</td><td>Ask first</td><td>Not asked; research doc waits on Bruce's decisions</td></tr>
+<tr><th scope="row">WIRES-X (Yaesu)</th><td>Not built; YSF and FCS rooms instead</td><td>n/a</td><td>Not built</td><td>Ask first</td><td>Not asked; no published protocol</td></tr>
+<tr><th scope="row">Formspree (formspree.io)</th><td>The site's Contact form</td><td>Only what the visitor types</td><td>Site only</td><td>Not needed</td><td>Bruce's own account (2026-12-24)</td></tr>
+</tbody></table></div>
+    <p class="small">Orbit data (CelesTrak, AMSAT) and Club Log, LoTW and eQSL are only read and
+    written as files on the card today; nothing connects to them.</p>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="code-h">
+  <div class="wrap">
+    <h2 id="code-h">Code, data and names from others</h2>
+<div class="tbl-wrap"><table class="svc">
+<thead><tr><th scope="col">Who</th><th scope="col">What ShackBox uses</th><th scope="col">Kind</th><th scope="col">Status</th></tr></thead><tbody>
+<tr><th scope="row">VA3BPF (Open705)</th><td>The whole base firmware (MIT), credited everywhere</td><td>Courtesy</td><td>Thank-you note not sent</td></tr>
+<tr><th scope="row">VA3BPF (sharc-toolchain)</th><td>crt0_21478.s, start.c, exit.c, divsi3.c in DSPPROG.BIN; no licence stated</td><td>Ask first</td><td>Not asked (RELEASE_CHECKLIST open item 1)</td></tr>
+<tr><th scope="row">VA3BPF (OpenDMR files)</th><td>21 files in APP.BIN with a non-commercial clause; ShackBox is free and not sold</td><td>Ask first</td><td>Not asked; a free hobby release is allowed (RELEASE_CHECKLIST open item 2)</td></tr>
+<tr><th scope="row">JS8Call team (JS8Core)</th><td>JS8 from JS8Core (MIT); its JSC dictionary relicensed MIT</td><td>Ask first</td><td>Not asked; JS8Core's NOTICE asks for a review of the dictionary's rights before release</td></tr>
+<tr><th scope="row">Heil Sound</th><td>The "K9EID" microphone EQ preset, in memory of Bob Heil, K9EID</td><td>Courtesy</td><td>Not sent; renamed "Presence" if they object</td></tr>
+<tr><th scope="row">EA5HVK (VARA)</th><td>XARA (VARA-compatible) at the free speeds; ask whether a user who bought VARA may use those paid speeds in ShackBox with their own licence login</td><td>Ask first</td><td>Not asked; Bruce wants to ask (2026-12-24). The paid speeds stay OFF and are never claimed until EA5HVK says yes in writing</td></tr>
+<tr><th scope="row">x0rro (XARA, MIT)</th><td>The ported XARA code, notice kept</td><td>Not needed</td><td>MIT; provenance doubt accepted by Bruce (2026-12-18)</td></tr>
+<tr><th scope="row">codec2 (LGPL-2.1)</th><td>FreeDV, fetched at build time, not in this release</td><td>Not needed</td><td>Licence accepted by Bruce (2026-12-22)</td></tr>
+<tr><th scope="row">nemanjan00 (IC-705 emulator)</th><td>Used as a tool only; no licence stated; no code copied</td><td>Courtesy</td><td>Not asked</td></tr>
+</tbody></table></div>
+    <p>Every outside piece of code and data, with its licence:
+    <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/PROVENANCE.md">PROVENANCE.md</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="brand small-brand"><img src="../assets/icon.svg" alt="" width="22" height="22"> <span>Shack<b>Box</b></span> <span id="foot-version"></span></p>
+    <ul class="foot-links">
+      <li><a href="https://github.com/bwattendorf/ShackBox">Source on GitHub</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a></li>
+      <li><a href="../install/">Web installer</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/issues/new?template=finding.yml">Report a finding</a></li>
+      <li><a href="../contact/">Contact</a></li>
+      <li><a href="./" aria-current="page">Services and permissions</a></li>
+    </ul>
+    <p class="small">Email: <a href="mailto:contact@shackbox.app">contact@shackbox.app</a></p>
+    <p class="small">Icom and IC-705 are trademarks of Icom Inc. ShackBox is not affiliated with
+    Icom. This site has no tracking, no analytics and no cookies, and loads nothing from other sites.</p>
+  </div>
+</footer>
+</body>
+</html>
