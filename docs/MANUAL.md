@@ -109,7 +109,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 | Busy channel lockout, VOX, D-STAR TX message | Beta | Built and host-tested; bench check with a second radio and a microphone still to do |
 | FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins ShackBox's fixed2 build of VA3BPF's Open705 FPGA as `FPGATEST.BIN`; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. Transmit on Open705's FPGA is refused unless allowed: use Stock to transmit |
 | KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
-| PTT Lock | Beta | OFF at every start now. Transmit OFF and the 1 % cap still hold the microphone back |
+| PTT Lock | Beta | OFF at every start now. Transmit OFF still holds the microphone back |
 | Start-up and page fixes | Works | The DSP and 2 m / 70 cm receive start after a full power-off; AIS and NAVTEX no longer restart the radio's software; APRS's return key goes back to DIGITAL; the AF knob works on the MENU and SET pages; big program files stream to the card over USB; a bare `tx` on the USB console no longer restarts the radio's software |
 | USB console `fpga stock` | Works | Refused at once, with a pointer to SET > Function > FPGA and a restart (it used to freeze the receiver). Checked on the radio 2026-12-22 |
 | POTA two-fers, P2P, park names | Tested on the radio | Two-fer, park names line, P2P, and LOG (counted, written, dupe marked) on the radio 2026-12-22. SPOT: not yet ([POTA](#pota)) |
@@ -930,7 +930,7 @@ The rows, top to bottom:
 | Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
 | Beep Level, Screen Capture | Greyed: "not yet" | - |
 | **Transmit** | The master transmit switch, OFF at every start ([Safety first](#2-safety-first)) | Transmit: bench only |
-| **Max TX Power** | The power ceiling: 1 % by default; steps 1, 2, 5, 10, 25, 50, 100 %; this release never goes above 10 % | Transmit: bench only |
+| **Max TX Power** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
