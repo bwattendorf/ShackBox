@@ -1532,6 +1532,31 @@ static void test_room(const char *file, const char *mkfs, int kbytes)
     CHECK(card_file_is("BOOT.BIN", file_a, BOOT_FILE_MAX));
     CHECK(guard_whole());
 
+    /* restart.c's read of BOOT.BIN (card.c load_boot): into USB's window
+     * only, whatever room the program has (an app's is all of the staging
+     * area, its cached part lent to its heap): as big as the window, read;
+     * one byte more (copied to the card some other way), refused, nothing
+     * past the window written */
+    for (int r = 0; r < 2; r++) {
+        const struct header *h;
+
+        room = r ? STAGE_MAX : APP_ROOM;
+        memset(stage, 0, APP_ROOM);
+        host_text_clear();
+        h = load_boot(stage);
+        CHECK(h != 0);
+        CHECK(h && !memcmp(stage, file_a, BOOT_FILE_MAX));
+        CHECK(guard_whole());
+        make_prog(bad, BOOT_FILE_MAX + 1, 0x20700000, 29);
+        card_file(ic705_dir, "BOOT.BIN", bad, BOOT_FILE_MAX + 1);
+        host_text_clear();
+        CHECK(load_boot(stage) == 0);
+        CHECK(host_text_has("BOOT.BIN: "));
+        CHECK(guard_whole());
+        card_file(ic705_dir, "BOOT.BIN", file_a, BOOT_FILE_MAX);
+    }
+    room = APP_ROOM;
+
     /* "load" over the buffers: refused before "ready", nothing taken */
     host_text_clear();
     cmd_load(3, load_argv);

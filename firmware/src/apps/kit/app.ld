@@ -55,9 +55,11 @@ SECTIONS {
     /* rtos/start.S clears APP.BIN's .midbss (rtos/app.ld MID); an app has none */
     __midbss_start = 0;
     __midbss_end = 0;
-    /* include/stage_mem.h: put and restart.c may use all of the staging
-       area, as before (refused while the app lends its cached part,
-       remote_stage_lent); no .stagemem of its own (start.S clears none) */
+    /* include/stage_mem.h: put may use all of the staging area, as before,
+       until the app lends its cached part (from then put, get and load are
+       refused: remote_stage_lent); restart.c reads BOOT.BIN only into USB's
+       window (remote/card.c load_boot, BOOT_FILE_MAX), which is not lent;
+       no .stagemem of its own (start.S clears none) */
     __stage_room = 0x209C0000 - 0x20840000;
     __stagemem_start = 0;
     __stagemem_end = 0;

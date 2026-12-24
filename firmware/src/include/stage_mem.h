@@ -65,10 +65,11 @@
 /* an APP.BIN buffer in .stagemem: zero at the start (start.S), as in .bss */
 #define STAGE_MEM __attribute__((section(".stagemem")))
 
-/* The room put and restart.c have in the staging area in the program
- * running: its link script's __stage_room (APP.BIN's rtos/app.ld: USB's
- * window; BOOT.BIN's and an app's: all of it, STAGE_MAX, as before). A
- * link script without it does not link. */
+/* The room put has in the staging area in the program running: its link
+ * script's __stage_room (APP.BIN's rtos/app.ld: USB's window; BOOT.BIN's
+ * and an app's: all of it, STAGE_MAX, as before). A link script without
+ * it does not link. restart.c reads BOOT.BIN into USB's window only, in
+ * every program (remote/card.c load_boot: BOOT_FILE_MAX). */
 #ifndef STAGE_ROOM
 extern char __stage_room[];
 #define STAGE_ROOM ((uint32_t)__stage_room)

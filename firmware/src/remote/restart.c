@@ -39,9 +39,10 @@ static void boot_again(const char *why, uint32_t magic)
     int n = 0;
 
     radio_tx_force_off(0);              /* the next program starts receiving */
-    /* into the room this program has in the staging area: APP.BIN's USB
-     * window, off its buffers after it (stage_mem.h) */
-    const struct header *h = load_file(SDP_BOOT, STAGE, STAGE_ROOM, BOOT_MAX);
+    /* into USB's window only, in every program (card.c load_boot,
+     * stage_mem.h BOOT_FILE_MAX): APP.BIN's buffers are after it, and an
+     * app has lent the rest to its heap */
+    const struct header *h = load_boot(STAGE);
     void (*tramp)(const void *, void *, uint32_t, uint32_t) = (void *)TRAMP;
 
     if (!h)
