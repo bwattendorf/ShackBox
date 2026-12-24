@@ -97,6 +97,7 @@
 #include "ssb_rx.h"
 #include "remote.h"
 #include "settings.h"
+#include "txfreq.h"
 #include "tz_clock.h"
 #include "scope.h"
 #include "scope_scale.h"
@@ -374,7 +375,26 @@ static int rit_now(void)
     return radio_want_rit != RADIO_RIT_NONE ? radio_want_rit : radio.rit;
 }
 
-/* MULTI pressed with RIT on: when, and whether it is still to act on */
+/* the shared RIT/dTX offset is the knob's: RIT or dTX on (as stock) */
+static int offset_on(void)
+{
+    return rit_on_now() || txfreq_dtx();
+}
+
+/* dTX and SPLIT into the settings (bytes 940..947, txfreq.h) */
+static void txfreq_keep(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    txfreq_store(&s);
+    settings_set(&s);
+}
+
+/* RIT/dTX pressed: let go within 1 s, RIT on/off; held 1 s, dTX (stock's) */
+static TickType_t rit_down;
+static int rit_held;
+/* MULTI pressed with RIT or dTX on: when, and whether it is still to act on */
 static TickType_t multi_down;
 static int multi_held;
 /* SPEECH: instant replay (replay.h). Let go: play, or stop; held 1 s: save */
@@ -955,10 +975,11 @@ static void open_filter_popup(void)
 
 /* the tiles: in the analog modes P.AMP, NB, NR, NOTCH, then COMP on the
  * second row (in CW BK-IN there instead, upstream's); in the digital voice
- * modes P.AMP, CALL and HISTORY (NB, NR, NOTCH and COMP are not theirs).
- * In FM and the DV modes DUP and REV after those (drivers/duplex.h): DUP
- * steps SIMPLEX -> DUP- -> DUP+ (saved), REV listens on the input */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_DUP, F_REV, F_COUNT };
+ * modes P.AMP, CALL and HISTORY (NB, NR, NOTCH and COMP are not theirs);
+ * SPLIT after them outside the DV modes (txfreq.h). In FM and the DV modes
+ * DUP and REV after those (drivers/duplex.h): DUP steps SIMPLEX -> DUP- ->
+ * DUP+ (saved), REV listens on the input */
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
@@ -966,7 +987,7 @@ static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
 static void func_item(int i, struct ui_func_item *it)
 {
     static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_COMP,
-                                             STR_RADIO_CALL, STR_RADIO_HISTORY, STR_RADIO_BK_IN,
+                                             STR_RADIO_CALL, STR_RADIO_HISTORY, STR_RADIO_BK_IN, STR_RADIO_SPLIT,
                                              STR_RADIO_DUP, STR_RADIO_REV };
     static char comp[24];
     static const int func[F_NOTCH + 1] = { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR,
@@ -1006,6 +1027,12 @@ static void func_item(int i, struct ui_func_item *it)
                   : v != DUP_SIMPLEX ? duplex_name(v)
                   : d != DUP_SIMPLEX ? tr(STR_RADIO_AUTO) : duplex_name(DUP_SIMPLEX);
         it->on = i == F_DUP && d != DUP_SIMPLEX;
+        return;
+    }
+    if (i == F_SPLIT) {                 /* transmit on the other VFO (txfreq.h) */
+        it->enabled = radio.rx && radio.mode != RADIO_WFM;
+        it->value = v ? tr(STR_RADIO_ON) : tr(STR_RADIO_OFF);
+        it->on = v;
         return;
     }
     if (i == F_HISTORY) {
@@ -1076,6 +1103,12 @@ static void func_tapped(int tile)
         } else if (i == F_BKIN) {
             radio_key.bkin = func_state[i];     /* radio.c radio_key_poll */
             radio_ui_keyer_save();
+        } else if (i == F_SPLIT) {
+            if (func_state[i])
+                txfreq_split_from(tuned());     /* the other VFO: kept in this band, else from here */
+            txfreq_set_split(func_state[i]);
+            txfreq_keep();
+            LOGI("SPLIT %s, TX %lu Hz", func_state[i] ? "on" : "off", (unsigned long)txfreq_split_hz());
         }
     }
     for (int t = 0; t < func_n; t++)    /* DUP and REV say each other's change too */
@@ -1097,6 +1130,7 @@ static void open_func_popup(void)
     func_state[F_BKIN] = radio_key.bkin;
     func_state[F_CALL] = call_ui_show();
     func_state[F_DUP] = duplex_get();
+    func_state[F_SPLIT] = txfreq_split();
     func_n = 0;
     if (RADIO_MODE_DV(tuned_mode())) {
         func_tiles[func_n++] = F_PREAMP;
@@ -1106,6 +1140,7 @@ static void open_func_popup(void)
         for (int i = F_PREAMP; i <= F_COMP; i++)
             func_tiles[func_n++] = i == F_COMP && (tuned_mode() == RADIO_CW || tuned_mode() == RADIO_CWR)
                                    ? F_BKIN : i;
+        func_tiles[func_n++] = F_SPLIT;
     }
     if (duplex_mode_ok(tuned_mode())) { /* FM and DV: after the rest, so their places stay */
         func_tiles[func_n++] = F_DUP;
@@ -1608,7 +1643,7 @@ static void rds_place(void)
     if (!rt)
         return;
     x = lv_obj_get_x(rt);
-    w = (rit_on_now() ? 392 : 474) - x;
+    w = (offset_on() ? 392 : 474) - x;
     if (w < 20)
         w = 20;
     if (lv_obj_get_width(rt) != w)
@@ -1882,17 +1917,31 @@ static void get(int bind, struct ui_value *v)
         case B_TAG_ATT:  v->text = hf && radio.preamp == RADIO_ATT ? tr(STR_RADIO_ATT) : ""; break;
         case B_TAG_AGC:  v->text = radio.rx && radio_func_ok(RADIO_FUNC_AGC, radio.mode)
                                    ? tr_id(agc_tags[agc_now()]) : ""; break;
-        default: {       /* SPLIT's place: FM/DV duplex in force here, manual or the Auto */
-            int from_auto;   /* Repeater's (drivers/duplex.h); where a key-up would transmit */
-            int d = radio.rx ? duplex_dir_at(tuned_mode(), tuned(), &from_auto) : DUP_SIMPLEX;
+        default:         /* SPLIT's place (txfreq.h); else FM/DV duplex in force here, manual or
+                            the Auto Repeater's (drivers/duplex.h): where a key-up would transmit */
+            if (txfreq_split()) {
+                v->text = tr(STR_RADIO_SPLIT);
+            } else {
+                int from_auto;
+                int d = radio.rx ? duplex_dir_at(tuned_mode(), tuned(), &from_auto) : DUP_SIMPLEX;
 
-            v->text = d == DUP_SIMPLEX ? "" : duplex_name(d);
+                v->text = d == DUP_SIMPLEX ? "" : duplex_name(d);
+            }
             break;
-        }
         }
         break;
     }
-    case B_VFO:      v->text = tr(STR_RADIO_VFO_A); break;
+    case B_VFO:                         /* SPLIT: where it transmits (the other VFO), else VFO A */
+        if (txfreq_split() && txfreq_split_hz()) {
+            uint32_t t = txfreq_split_hz();
+
+            lv_snprintf(text, sizeof text, tr(STR_RADIO_SPLIT_TX), (unsigned long)(t / 1000000),
+                        (unsigned long)(t % 1000000 / 10));
+            v->text = text;
+        } else {
+            v->text = tr(STR_RADIO_VFO_A);
+        }
+        break;
     case B_BAND:     v->text = keys[radio_ui_band_key(tuned())].name; break;
     case B_RDS_PS: case B_RDS_RT:       /* WFM's RDS (modes/rds.c), unless SET > Function says OFF */
         v->text = rds_text(bind == B_RDS_PS, text, sizeof text);
@@ -2034,11 +2083,12 @@ static void get(int bind, struct ui_value *v)
     }
     case B_KEY_SPAN: v->text = span_khz() ? span_text(span_khz()) : "-", v->enabled = radio.rx; break;
     case B_KEY_VFO:  v->text = "A", v->enabled = false; break;
-    case B_RIT:                         /* "RIT +0.02", kHz, as stock; empty when off */
-        if (rit_on_now()) {
+    case B_RIT:                         /* "RIT +0.02", "dTX +0.02", both "R+dTX", kHz, as stock; empty when off */
+        if (offset_on()) {
             int r = rit_now(), a = r < 0 ? -r : r;
+            uint16_t f = !txfreq_dtx() ? STR_RADIO_RIT : !rit_on_now() ? STR_RADIO_DTX : STR_RADIO_RIT_DTX;
 
-            lv_snprintf(text, sizeof text, tr(STR_RADIO_RIT), r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
+            lv_snprintf(text, sizeof text, tr_id(f), r < 0 ? '-' : '+', a / 1000, a % 1000 / 10);
             v->text = text;
         }
         break;
@@ -2326,11 +2376,20 @@ static int key_scan(void)               /* the SCAN page, as stock */
     return 1;
 }
 
-static int key_rit(void)                /* RIT on / off */
+/* RIT/dTX: let go within 1 s, RIT on / off; held 1 s, dTX on / off
+ * (radio_ui_update), saved; a note says which */
+static void key_rit(int down)
 {
+    if (down) {
+        rit_down = xTaskGetTickCount();
+        rit_held = 1;
+        return;
+    }
+    if (!rit_held)                      /* the hold switched dTX: nothing more */
+        return;
+    rit_held = 0;
     radio_want_rit_on = !rit_on_now();
     radio_ui_update();
-    return 1;
 }
 
 /* -- the knobs, pushed */
@@ -2413,7 +2472,7 @@ static int (*const key_fn[KEY_COUNT])(void) = {
     [KEY_MENU] = key_menu,         [KEY_FUNCTION] = key_function, [KEY_MSCOPE] = key_mscope,
     [KEY_QUICK] = key_quick,       [KEY_EXIT] = key_exit,         [KEY_AUTO_TUNE] = key_auto_tune,
     [KEY_XFC] = key_xfc,           [KEY_VOX] = key_vox,
-    [KEY_CALL] = key_call,         [KEY_RIT] = key_rit,           [KEY_MPAD] = key_mpad,
+    [KEY_CALL] = key_call,         [KEY_MPAD] = key_mpad,
     [KEY_SCAN] = key_scan,         [KEY_PBT_PUSH] = key_pbt_push, [KEY_MULTI_PUSH] = key_multi_push,
     [KEY_AF_PUSH] = key_af_push,   [KEY_MIC_UP] = key_mic_up,     [KEY_MIC_DN] = key_mic_dn,
     [KEY_MIC_VM] = key_mic_vm,     [KEY_MIC_4] = key_mic_4,
@@ -2463,8 +2522,8 @@ int radio_ui_input(const struct input_event *e)
             ui_span_popup_turn(e->value);       /* the SPAN popup's width */
         } else if (e->id == DIAL_MULTI && scope_adj && scope_on && !ui_multi_popup_is_open()) {
             scope_scale_turn(e->value); /* the scope's REF or grid, picked in its header */
-        } else if (e->id == DIAL_MULTI && rit_on_now() && !ui_multi_popup_is_open()) {
-            rit_by(e->value);           /* RIT on: the knob is RIT's, as stock */
+        } else if (e->id == DIAL_MULTI && offset_on() && !ui_multi_popup_is_open()) {
+            rit_by(e->value);           /* RIT or dTX on: the knob is their offset's, as stock */
         } else if (e->id == DIAL_MULTI) {
             ui_multi_popup_turn(e->value);      /* closed: nothing, as stock */
         } else {
@@ -2476,14 +2535,19 @@ int radio_ui_input(const struct input_event *e)
             key_speech(e->value);
             return 1;
         }
+        if (e->id == KEY_RIT) {         /* down and up both: held, dTX */
+            key_rit(e->value);
+            return 1;
+        }
         if (e->id == KEY_MULTI_PUSH && ui_span_popup_is_open()) {
             if (e->value)
                 ui_span_popup_push();   /* the width: 1-2-5 or fine */
             return 1;
         }
-        /* MULTI with RIT on: held 1 s clears RIT (stock's CLR, done in
-         * radio_ui_update while it is held); shorter, on release, as below */
-        if (e->id == KEY_MULTI_PUSH && rit_on_now() && !ui_multi_popup_is_open()) {
+        /* MULTI with RIT or dTX on: held 1 s clears their offset (stock's
+         * CLR, done in radio_ui_update while it is held); shorter, on
+         * release, as below */
+        if (e->id == KEY_MULTI_PUSH && offset_on() && !ui_multi_popup_is_open()) {
             if (e->value) {
                 multi_down = xTaskGetTickCount();
                 multi_held = 1;
@@ -2782,8 +2846,14 @@ void radio_ui_update(void)
         ui_span_popup_refresh(&v);
     }
     if (multi_held && xTaskGetTickCount() - multi_down >= pdMS_TO_TICKS(1000)) {
-        multi_held = 0;                 /* CLR: RIT to 0 */
+        multi_held = 0;                 /* CLR: the RIT/dTX offset to 0 */
         radio_want_rit = 0;
+    }
+    if (rit_held && xTaskGetTickCount() - rit_down >= pdMS_TO_TICKS(1000)) {
+        rit_held = 0;                   /* held: dTX on / off, saved */
+        txfreq_set_dtx(!txfreq_dtx());
+        txfreq_keep();
+        LOGI("dTX %s (RIT/dTX held)", txfreq_dtx() ? "on" : "off");
     }
     if (speech_held && xTaskGetTickCount() - speech_down >= pdMS_TO_TICKS(1000)) {
         speech_held = 0;                /* held: the replay saved */

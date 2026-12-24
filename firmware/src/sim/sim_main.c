@@ -91,6 +91,7 @@
 #include "tx_guard.h"
 #include "tx_enable.h"
 #include "duplex.h"
+#include "txfreq.h"
 #include "dsp_files.h"
 #include "fpga_choice.h"
 #include "ui_cmd.h"
@@ -188,6 +189,7 @@ static void card_ready(void)
     tx_guard_load_region(s.tx_region);
     tx_enable_load(&s);
     duplex_load(&s);                    /* as main.c card_ready */
+    txfreq_load(&s);
     dvmode_ui_load(&s);
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
      * simulator starts on stock's; script "fpga ours" as if on Open705's */

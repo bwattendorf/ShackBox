@@ -28,6 +28,7 @@
 #include "settings.h"
 #include "tx_enable.h"
 #include "tx_guard.h"
+#include "txfreq.h"
 #include "usb.h"
 #include "watchdog.h"
 
@@ -298,6 +299,7 @@ static void card_ready(void)
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
     tx_enable_load_carried(&s, tx_carried);
+    txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */
     if (tx_carried & TX_CARRY_ON)
         LOGW("Transmit ON, as the operator left it in ShackBox");
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);

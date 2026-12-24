@@ -340,6 +340,25 @@ def main():
     rr0 = body(radio, "rx_retune")
     ok("radio_set(radio.hz, radio.mode);" in rr0, "rx_retune(): the whole receiver tuned again if its route is gone")
     ok("radio_rx_hz(shown)" in body(radio, "radio_set"), "radio_set(): the receiver where RIT puts it")
+    # -- dTX / SPLIT on the radio's screen (#119): saved dTX and SPLIT read
+    # at every start (main.c, the app kit, the simulator), each change on
+    # the screen saved; the screen only sets them (tx_poll keys)
+    for rel, fn in (("app/main.c", None), ("apps/kit/app_kit.c", "card_ready"), ("sim/sim_main.c", None)):
+        src = strip_comments((root / rel).read_text(encoding="utf-8"))
+        ok(re.search(r"\btxfreq_load\(&s\)\s*;", body(src, fn) if fn else src) is not None,
+           "%s: dTX and SPLIT read from the settings at start (txfreq_load)" % rel)
+    rui2 = strip_comments((root / "app/radio_ui.c").read_text(encoding="utf-8"))
+    keep = body(rui2, "txfreq_keep")
+    ok("txfreq_store(&s)" in keep and "settings_set(&s)" in keep, "radio_ui.c txfreq_keep(): dTX and SPLIT saved")
+    upd = body(rui2, "radio_ui_update")
+    m = re.search(r"txfreq_set_dtx\(!txfreq_dtx\(\)\);\s*txfreq_keep\(\);", upd)
+    ok(m is not None, "radio_ui_update(): RIT/dTX held 1 s turns dTX on/off and saves it")
+    tap = body(rui2, "func_tapped")
+    ok(re.search(r"txfreq_split_from\(tuned\(\)\);\s*txfreq_set_split\(func_state\[i\]\);\s*txfreq_keep\(\);", tap)
+       is not None, "func_tapped(): SPLIT on starts the other VFO in this band, then saved")
+    for fn in ("txfreq_keep", "key_rit", "func_tapped"):
+        ok(not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_set_enabled|tx_on\(",
+                         body(rui2, fn)), "radio_ui.c %s(): sets dTX/SPLIT only, keys nothing" % fn)
 
     # -- Transmit OFF in the transmit code itself
     chain = tx_poll[tx_poll.find("if (want >= 0)"):]

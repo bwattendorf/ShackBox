@@ -132,6 +132,7 @@
 #include "rx800.h"
 #include "tx_enable.h"
 #include "duplex.h"
+#include "txfreq.h"
 #include "voice_radio.h"
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
@@ -811,6 +812,7 @@ static void card_ready(void)
                                            saved; Auto TX minutes: 10 unless saved */
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */
+    txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */
 #endif

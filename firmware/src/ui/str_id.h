@@ -407,6 +407,10 @@ enum str_id {
     STR_RADIO_NR_2,
     STR_RADIO_AN,
     STR_RADIO_RIT,
+    STR_RADIO_DTX,
+    STR_RADIO_RIT_DTX,
+    STR_RADIO_SPLIT,
+    STR_RADIO_SPLIT_TX,
     STR_RADIO_FIX,
     STR_RADIO_CENTER,
     STR_RADIO_NOT_YET,
@@ -2948,6 +2952,10 @@ enum str_id {
 #define STR_RADIO_NR_2_EN "NR "
 #define STR_RADIO_AN_EN "AN "
 #define STR_RADIO_RIT_EN "RIT %c%d.%02d"
+#define STR_RADIO_DTX_EN "dTX %c%d.%02d"
+#define STR_RADIO_RIT_DTX_EN "R+dTX %c%d.%02d"
+#define STR_RADIO_SPLIT_EN "SPLIT"
+#define STR_RADIO_SPLIT_TX_EN "TX %lu.%05lu"
 #define STR_RADIO_FIX_EN "FIX"
 #define STR_RADIO_CENTER_EN "CENTER"
 #define STR_RADIO_NOT_YET_EN "%s: not yet"
@@ -5489,6 +5497,10 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_NR_2",
     "RADIO_AN",
     "RADIO_RIT",
+    "RADIO_DTX",
+    "RADIO_RIT_DTX",
+    "RADIO_SPLIT",
+    "RADIO_SPLIT_TX",
     "RADIO_FIX",
     "RADIO_CENTER",
     "RADIO_NOT_YET",
