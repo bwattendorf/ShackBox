@@ -1515,6 +1515,47 @@ card again: `... ic705_update.py --card C:\open705\card-rc5 --restart`
 (`tx guard` shows the 10 % build cap). The bench cards stay on the
 laptop only; the results go in step 7's table with the cap named.
 
+## Step 10: the new transmit features (morning 2026-12-24, before 10:00)
+
+Built overnight for v0.6.0 (Bruce, 2026-12-23 ~21:00: "I wanted that
+for release tomorrow"), all on bench-1223 8a883378, card
+C:\open705\card-integ (APP 94a83ef2, DSPPROG ecb623b8; host tests
+3,150,091 checks, 0 failed; ARM build 45,992 B free, every task's stack
+inside its margin). Each one ships ON only if its key-up below passes;
+one that fails or is not done ships OFF or refused (CLAUDE.md). Bruce at
+the bench for every key-up, the normal build cap (10 %), Max TX Power
+1 %, the 50 dB attenuator as the load, the tinySA on it, Transmit ON for
+the test and OFF at the end. `tx region` must read the us plan (2 m and
+70 cm repeater inputs).
+
+| # | Feature | Set-up (console over USB, or the screen) | Key-up | Pass |
+|---|---|---|---|---|
+| 10a | Duplex, Auto Repeater (#111) | 146.940 FM; `dup` says DUP- (Auto), "would transmit on 146.340" | `tx on 3` | carrier at 146.340, not 146.940; log "TX on: 146.340000"; after it the receiver is on 146.940 again (S-meter live) |
+| 10b | Duplex refusal | 147.990 FM, `dup +` | `tx on 3` | refused "DUP+: TX 148.590 MHz out of band", no RF; then `dup simplex` |
+| 10c | 70 cm duplex | 444.100 FM (Auto: DUP+) | `tx on 3` | carrier at 449.100 |
+| 10d | Duplex timing | any of 10a/10c | watch the log | no "TX refused: ... the LO not on ... in time (UNLK n)" |
+| 10e | CTCSS encode (#112) | 146.520 FM, `tone ctcss 100.0`, `tone tone` | `tx on 3`, tinySA span 2 kHz, RBW 200 Hz (no tinySA in narrower) | carrier and lines 100 Hz either side (β ≈ 6 at ~600 Hz deviation: carrier about -16 dB, ±100 Hz about -11 dB below the unmodulated carrier); then `tone off` |
+| 10f | DCS encode | `tone dcs 023`, `tone dtcs` | `tx on 3` | carrier with a low spread (no line at 100 Hz); the AnyTone 878 on DCS 023 opens |
+| 10g | 1750 Hz burst (#114) | 146.520 FM, mic PTT held | `tone burst` while keyed | lines 1750 Hz either side for its time; none without a key-up |
+| 10h | Tone squelch (#113) | `tone ctcss 100.0`, `tone tsql`; the AnyTone on 146.520 sending 100.0 Hz, then 88.5 Hz, then none | receive only | opens only on 100.0; `tone` shows the reading; `tone scan` reports 100.0 |
+| 10i | DSB transmit (#115) | 14.200, DSB, 1 kHz tone (step 2c's set-up) | `tx on 3` | both sidebands within 1 dB, carrier at least 40 dB down; refused within 3 kHz of a band edge |
+| 10j | Pre-emphasis (#117) | 146.520 FM, step 2d's set-up | `tx on 3` | peak deviation about 3 kHz with a full mic, overshoot no wider than step 2d's 17 kHz |
+| 10k | XIT / split (#119) | 14.200 USB, dTX +1 kHz; then SPLIT with sub 14.210 | `tx on 3` each | carrier at 14.201, then 14.210; RIT alone moves only the receiver |
+| 10l | Busy lockout (#121) | 146.520 FM, BCL ON, the AnyTone keyed on it | mic PTT | refused while busy, keys when it stops; refused every time if SQL is fully open (by design) |
+| 10m | D-STAR TX message (#123) | DV, a message set | `tx on 3`; the AnyTone or a D-STAR radio listening | message shown on the receiver |
+| 10n | VOX (#118) | 146.520 FM, Transmit ON, VOX key | speak | keys on speech, not on room noise or speaker audio (Anti VOX 50 %); lets go after VOX Delay; TOT 1 min cuts it and VOX turns OFF ("VOX OFF: time-out timer"); Transmit OFF cuts it at once; note the gain where speech keys reliably |
+| 10o | SHARC load | after the above | `dsp load` | average under 80 %; note the peak (overnight, receiving: average 58 %, peaks to ~177 % of one frame, inside the rings) |
+
+Then, no RF: step 8's ThumbDV rerun with the D-STAR vocoder fix
+(30012d3a; the stick on the powered hub, `--bitorder air` now the
+default): ShackBox's D-STAR frames through the chip should be near
++2 dB and LSD 9-12 (was +16 dB, 19-20), the chip's frames through
+ShackBox near 0 dB, LSD 7-8. Ten power-on starts (#91, #110 splash).
+
+Not in v0.6.0 (reasons in docs/IDEAS.md): CW full break-in (#122: the
+HF T/R relays latch, no QSK), the AH-705 tuner start (#124: needs 5-10 W
+and the [TUNER] jack traced first).
+
 ## Not in this plan
 
 From docs/RELEASE_CHECKLIST.md and the TX docs, still open after
