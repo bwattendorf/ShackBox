@@ -92,6 +92,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cardcheck"
+version = "0.1.0"
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -617,6 +621,7 @@ dependencies = [
  "battery",
  "bbs",
  "bpsk1200",
+ "cardcheck",
  "chirp",
  "civ",
  "contest",

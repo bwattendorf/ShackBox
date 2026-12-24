@@ -1,0 +1,9 @@
+[package]
+name = "cardcheck"
+description = "no_std start-up SD-card self-test for ShackBox: a safe write/read-back probe plan (inside one scratch file it creates and deletes) that catches fake-capacity cards and bad blocks, plus FAT32 boot-sector sanity and free-space checks. No I/O: the firmware writes and reads, this crate makes the patterns and the verdict."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
