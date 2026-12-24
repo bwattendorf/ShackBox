@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Offline: nothing is fetched, nothing is sent. The book is read with
+     FileReader and leaves as a download. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
 <title>Morse book maker</title>
 <style>
   body { margin: 0; background: #101418; color: #dde; font: 15px system-ui, sans-serif; }
