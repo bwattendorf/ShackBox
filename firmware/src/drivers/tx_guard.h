@@ -731,14 +731,15 @@ int tx_guard_touched_within(uint32_t ms);
  * table (radio.c CAL_POWER) holds the drive DAC values for RF POWER MIN,
  * 1, 5, 10, 25, 50 and 100 % and TUNE, each set at the factory to a
  * measured Po of 0.1 W .. 10 W (service manual 5-4). The ceiling is the
- * drive at TX_GUARD_POWER_MAX_PCT % on that table: 10 % is the point
- * adjusted to 1 W, a tenth of the calibrated 100 % (10 W) point's power.
- * The drive DAC is not linear in power, so this is NOT 10 % of the 100 %
- * DAC value. Every drive asked for, from RF POWER or by hand, is held at
- * or under it. Raise it one table point at a time, recompiling, as the
- * bench tests pass. */
+ * drive at TX_GUARD_POWER_MAX_PCT % on that table: 100 % is the point
+ * adjusted to 10 W, the radio's full power (Bruce, 2026-12-24: full power
+ * for the v0.6.0 release, "it is 10 watts and the radio is able to handle
+ * it"; the cap was the 10 % point, 1 W, until then). The drive DAC is not
+ * linear in power, so a lower point (TXCAP=10, 25 or 50, src/Makefile, for
+ * bench builds) is NOT that share of the 100 % DAC value. Every drive
+ * asked for, from RF POWER or by hand, is held at or under it. */
 #ifndef TX_GUARD_POWER_MAX_PCT
-#define TX_GUARD_POWER_MAX_PCT 10
+#define TX_GUARD_POWER_MAX_PCT 100
 #endif
 #if TX_GUARD_POWER_MAX_PCT != 10 && TX_GUARD_POWER_MAX_PCT != 25 && \
     TX_GUARD_POWER_MAX_PCT != 50 && TX_GUARD_POWER_MAX_PCT != 100
@@ -746,15 +747,18 @@ int tx_guard_touched_within(uint32_t ms);
 #endif
 /* The operator's own ceiling, SET > Function > Max TX Power (Bruce,
  * 2026-12-16): percent of RF POWER, 1..100, TX_GUARD_MAX_POWER_DEFAULT
- * (1 %) at power-on and for a saved byte of 0 (a file from before it, a
- * reset) or out of range. The ceiling every drive is held to is the
- * lower of it and the build's TX_GUARD_POWER_MAX_PCT (tx_guard_ceiling):
- * no knob, console word or feature goes above either. */
-#define TX_GUARD_MAX_POWER_DEFAULT 1
+ * (100 %; Bruce, 2026-12-24, 1 % until then) at power-on and for a saved
+ * byte of 0 (a file from before it, a reset) or out of range; a saved
+ * 1..100 is kept. The ceiling every drive is held to is the lower of it
+ * and the build's TX_GUARD_POWER_MAX_PCT (tx_guard_ceiling): no knob,
+ * console word or feature goes above either. Transmit itself is still
+ * OFF at every power-on. */
+#define TX_GUARD_MAX_POWER_DEFAULT 100
 int tx_guard_max_power(void);
 /* @pct 1..100: 0 done; anything else -1, nothing changed */
 int tx_guard_set_max_power(int pct);
-/* the saved byte as the setting: 1..100 as it is, anything else 1 % */
+/* the saved byte as the setting: 1..100 as it is, anything else
+ * TX_GUARD_MAX_POWER_DEFAULT */
 int tx_guard_max_power_of(int saved);
 /* the ceiling in force, percent: the lower of the two above */
 int tx_guard_ceiling(void);

@@ -8,7 +8,7 @@
 /* The tests here were written for transmit allowed: each fresh start
  * also turns SET > Function > Transmit ON and Max TX Power to 100 %, so
  * the build's ceiling (TX_GUARD_POWER_MAX_PCT) is the one in force.
- * test_tx_enable.c checks the switch OFF and the 1 % default themselves. */
+ * test_tx_enable.c checks the switch OFF and the default (100 %) themselves. */
 static void init_transmit_on(void)
 {
     tx_guard_init();
@@ -279,10 +279,18 @@ static void power(void)
     const uint8_t *tables[] = { table_a, table_b, table_odd };
 
     tx_guard_init();
-    CHECK(TX_GUARD_POWER_MAX_PCT < 100);
+    /* the release build's cap: the 100 % point (Bruce, 2026-12-24: full
+       power for v0.6.0; it was the 10 % point). The clamp below is checked
+       at the operator's 10 % (the old cap's point) and 1 %, and at 100 % */
+    CHECK_EQ(TX_GUARD_POWER_MAX_PCT, 100);
     CHECK_EQ(tx_guard_power(-5), 0);
     CHECK_EQ(tx_guard_power(5), 5);
     CHECK_EQ(tx_guard_power(100), TX_GUARD_POWER_MAX_PCT);
+    CHECK_EQ(tx_guard_power(300), TX_GUARD_POWER_MAX_PCT);
+    CHECK_EQ(tx_guard_set_max_power(10), 0);
+    CHECK_EQ(tx_guard_ceiling(), 10);
+    CHECK_EQ(tx_guard_power(5), 5);
+    CHECK_EQ(tx_guard_power(100), 10);
 
     /* the table's own points, and straight lines between them */
     CHECK_EQ(tx_guard_drive_of(table_a, 0), 0x20);
@@ -291,12 +299,20 @@ static void power(void)
     CHECK_EQ(tx_guard_drive_of(table_a, 75), (0x90 + 0xC4) / 2);
     CHECK_EQ(tx_guard_drive_of(0, 50), 0);
 
-    for (int k = 0; k < 3; k++) {
-        const uint8_t *t = tables[k];
-        uint8_t cap = tx_guard_drive_of(t, TX_GUARD_POWER_MAX_PCT);
+    for (int k = 0; k < 9; k++) {
+        static const int at[3] = { 10, 1, 100 };
+        const uint8_t *t = tables[k % 3];
+        int c = at[k / 3];
+        uint8_t cap;
         int over = 0;
 
-        CHECK(cap < t[6] || t == table_odd);
+        CHECK_EQ(tx_guard_set_max_power(c), 0);
+        CHECK_EQ(tx_guard_ceiling(), c);
+        cap = tx_guard_drive_of(t, c);
+        if (c < 100)
+            CHECK(cap < t[6] || t == table_odd);
+        else
+            CHECK_EQ(cap, t[6]);
         /* every RF POWER, every drive by hand: never above the ceiling */
         for (int pct = -10; pct <= 110; pct++)
             if (tx_guard_drive_target(t, pct, -1) > cap)
@@ -311,6 +327,7 @@ static void power(void)
         CHECK_EQ(tx_guard_drive_target(t, 50, 0x05), 0x05);       /* lower by hand: as asked */
     }
     /* in table_odd the 1 % point is above the 10 % one: still held there */
+    CHECK_EQ(tx_guard_set_max_power(10), 0);
     CHECK_EQ(tx_guard_drive_target(table_odd, 1, -1), 0x40);
     CHECK_EQ(tx_guard_drive_target(0, 100, 0xFF), 0);             /* no table, no drive */
 

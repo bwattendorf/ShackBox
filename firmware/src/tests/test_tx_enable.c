@@ -33,12 +33,15 @@ static const char *const source_names[] = {
     "Feld Hell", "DTMF", "VMEM", "ARDOP", "USB audio", "XARA", "unknown", "negative",
 };
 
-/* power-on (the firmware calls no tx_guard_init: the statics' values) */
+/* power-on (the firmware calls no tx_guard_init: the statics' values).
+ * Transmit OFF; Max TX Power 100 % and the build's ceiling 100 % (Bruce,
+ * 2026-12-24: full power for the v0.6.0 release, "it is 10 watts and the
+ * radio is able to handle it"; it was 1 % and a 10 % cap before) */
 static void power_on(void)
 {
     CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(tx_guard_max_power(), 1);
-    CHECK_EQ(tx_guard_ceiling(), 1);
+    CHECK_EQ(tx_guard_max_power(), 100);
+    CHECK_EQ(tx_guard_ceiling(), 100);
     CHECK_EQ(tx_guard_raw_ok(1), 0);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
 }
@@ -182,11 +185,13 @@ static void switch_values(void)
     CHECK_EQ(tx_guard_enabled(), 0);
     tx_guard_set_enabled(1);
     CHECK_EQ(tx_guard_enabled(), 1);
-    /* a fresh start (power-on, a reinstall): OFF and 1 % again */
-    tx_guard_set_max_power(100);
+    /* a fresh start (power-on, a reinstall): OFF and the default again,
+       100 % (Bruce, 2026-12-24), from the operator's 1 % */
+    tx_guard_set_max_power(1);
     tx_guard_init();
     CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ(tx_guard_max_power(), 100);
+    CHECK_EQ(tx_guard_ceiling(), 100);
     /* the raw writes: USB and ON both */
     fresh(0);
     CHECK_EQ(tx_guard_raw_ok(1), 0);
@@ -206,8 +211,14 @@ static void ceiling_values(void)
 {
     fresh(1);
     CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
-    CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 1);
-    /* 1..100 taken; anything else refused, nothing changed */
+    /* the release's default and build cap: 100 % (Bruce, 2026-12-24; 1 %
+       and 10 % before) */
+    CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
+    CHECK_EQ(TX_GUARD_POWER_MAX_PCT, 100);
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    /* 1..100 taken; anything else refused, nothing changed (from the
+       operator's 1 %, so a refusal that fell back to the default shows) */
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(tx_guard_set_max_power(0), -1);
     CHECK_EQ(tx_guard_set_max_power(-5), -1);
     CHECK_EQ(tx_guard_set_max_power(101), -1);
@@ -218,13 +229,20 @@ static void ceiling_values(void)
     CHECK_EQ(tx_guard_max_power(), 100);
     CHECK_EQ(tx_guard_set_max_power(5), 0);
     CHECK_EQ(tx_guard_max_power(), 5);
-    /* the saved byte: 1..100 as it is, 0 and the rest 1 % */
-    CHECK_EQ(tx_guard_max_power_of(0), 1);
+    /* the saved byte: 1..100 as it is (1 % kept as 1 %), 0 and the rest
+       the default, 100 % (Bruce, 2026-12-24) */
+    CHECK_EQ(tx_guard_max_power_of(0), TX_GUARD_MAX_POWER_DEFAULT);
+    CHECK_EQ(tx_guard_max_power_of(0), 100);
+    CHECK_EQ(tx_guard_max_power_of(1), 1);
     for (int b = 1; b <= 100; b++)
         CHECK_EQ(tx_guard_max_power_of(b), b);
     for (int b = 101; b < 256; b++)
-        if (tx_guard_max_power_of(b) != 1)
-            CHECK(!"a byte over 100 read as other than 1 %");
+        if (tx_guard_max_power_of(b) != TX_GUARD_MAX_POWER_DEFAULT)
+            CHECK(!"a byte over 100 read as other than the default");
+    for (int b = -300; b < 0; b++)
+        if (tx_guard_max_power_of(b) != TX_GUARD_MAX_POWER_DEFAULT)
+            CHECK(!"a negative byte read as other than the default");
+    tx_guard_set_max_power(1);
     /* in force: the lower of it and the build's */
     for (int m = 1; m <= 100; m++) {
         tx_guard_set_max_power(m);
@@ -258,8 +276,19 @@ static void power_never_above(void)
                     CHECK(!"the drive by hand above the ceiling's");
         }
     }
-    /* the default: RF POWER 100 % (stock's when none is saved) gives the 1 % point */
+    /* the default, 100 % (Bruce, 2026-12-24): RF POWER as asked, the
+       table's own 100 % point at most */
     fresh(1);
+    CHECK_EQ(tx_guard_power(100), 100);
+    CHECK_EQ(tx_guard_drive_target(table_up, 100, -1), table_up[6]);
+    CHECK_EQ(tx_guard_drive_target(table_up, 100, 0x1FF), table_up[6]);
+    for (int pct = -10; pct <= 300; pct++)
+        if (tx_guard_power(pct) > 100)
+            CHECK(!"RF POWER above 100 % at the default");
+    /* the operator's 1 % (SET > Function > Max TX Power 1 %): RF POWER
+       100 % (stock's when none is saved) gives the 1 % point */
+    fresh(1);
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(tx_guard_power(100), 1);
     CHECK_EQ(tx_guard_drive_target(table_up, 100, -1), table_up[1]);
     CHECK_EQ(tx_guard_drive_target(table_up, 100, 0xFF), table_up[1]);
@@ -283,6 +312,15 @@ static void power_never_above(void)
         tx_guard_set_max_power(1);
         CHECK_EQ(tx_guard_slew(hi, tx_guard_drive_target(table_up, 100, -1)), table_up[1]);
     }
+    /* and from the default's 100 % drive to the operator's 1 % */
+    fresh(1);
+    {
+        uint8_t hi = tx_guard_drive_target(table_up, 100, -1);
+
+        CHECK_EQ(hi, table_up[6]);
+        tx_guard_set_max_power(1);
+        CHECK_EQ(tx_guard_slew(hi, tx_guard_drive_target(table_up, 100, -1)), table_up[1]);
+    }
 }
 
 /* the settings' bytes, as tx_enable_load reads them */
@@ -294,8 +332,16 @@ static void load_bytes(void)
     fresh(1);
     tx_guard_set_max_power(50);
     tx_enable_load(&s);
+    CHECK_EQ(tx_guard_enabled(), 0);            /* Transmit OFF at every start */
+    CHECK_EQ(tx_guard_max_power(), 100);        /* the default, 100 % (Bruce, 2026-12-24) */
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    s.tx_max_pct = 1;                           /* the operator's 1 %, saved: kept */
+    tx_guard_set_enabled(1);
+    tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ(tx_guard_ceiling(), 1);
+    CHECK_EQ(tx_guard_power(100), 1);
     s.tx_enable = TXG_ENABLE_ON;                /* saved ON: still OFF at the start (Bruce, 2026-12-22) */
     s.tx_max_pct = 25;
     tx_guard_set_enabled(1);                    /* ON before: a start puts it OFF */
@@ -303,10 +349,11 @@ static void load_bytes(void)
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), 25);
     s.tx_enable = 0xFF;                         /* damaged: OFF */
-    s.tx_max_pct = 0xFF;                        /* damaged: 1 % */
+    s.tx_max_pct = 0xFF;                        /* damaged: the default, 100 % */
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
+    CHECK_EQ(tx_guard_max_power(), 100);
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, tx_max_pct), 345);
 }
@@ -322,7 +369,7 @@ static void menu_rows(void)
     tx_enable_text(t, sizeof t);
     CHECK_STR(t, "OFF");
     tx_enable_max_text(t, sizeof t);
-    CHECK_STR(t, "1%");
+    CHECK_STR(t, "100%");                       /* the default (Bruce, 2026-12-24) */
     tx_enable_toggle(&s);
     CHECK_EQ(s.tx_enable, TXG_ENABLE_ON);
     CHECK_EQ(tx_guard_enabled(), 1);
@@ -333,9 +380,10 @@ static void menu_rows(void)
     tx_enable_toggle(&s);
     CHECK_EQ(s.tx_enable, 0);
     CHECK_EQ(tx_guard_enabled(), 0);
-    /* Max TX Power: 1 2 5 10 25 50 100, round */
+    /* Max TX Power: 1 2 5 10 25 50 100, round; from the default 100 % the
+       next is 1 % */
     {
-        static const int want[] = { 2, 5, 10, 25, 50, 100, 1, 2 };
+        static const int want[] = { 1, 2, 5, 10, 25, 50, 100, 1, 2 };
 
         for (int i = 0; i < (int)(sizeof want / sizeof want[0]); i++) {
             tx_enable_next_max(&s);
@@ -350,20 +398,36 @@ static void menu_rows(void)
 
         format(w, sizeof w, "50%% (%d%% max)", TX_GUARD_POWER_MAX_PCT);
         CHECK_STR(t, w);
+    } else {
+        CHECK_STR(t, "50%");
     }
+    /* a ceiling under the setting is shown: the 4 m bench check's 1 % */
+    CHECK_EQ(tx_guard_enabled(), 0);
+    CHECK_EQ(tx_guard_bench4m(1, 1), 0);
+    tx_enable_max_text(t, sizeof t);
+    CHECK_STR(t, "50% (1% max)");
+    tx_guard_bench4m(0, 1);
+    tx_enable_max_text(t, sizeof t);
+    CHECK_STR(t, "50%");
     CHECK_EQ(tx_guard_keyed_now(), 0);
 }
 
 /* The ALC's peak (upstream's alc_level, the SHARC's 6F word) under Max
- * TX Power: alc_peak() takes RF POWER through the ceiling. At the 1 %
- * default no band and no RF POWER gets a peak above 1 %'s on that band,
+ * TX Power: alc_peak() takes RF POWER through the ceiling. At the
+ * operator's 1 % (the default until 2026-12-24, now 100 %, Bruce) no band
+ * and no RF POWER gets a peak above 1 %'s on that band,
  * and RF POWER raised above the ceiling gives the ceiling's peak, never
  * more; at every ceiling the peak only rises with it (and the measured
  * gain table: the peak's RF, p31 (L / 1024)^2 mW, is at most ALC_INTO^2
  * over the ceiling's power, 100 mW a percent). */
 static void alc_peak_capped(void)
 {
-    fresh(1);                           /* Max TX Power 1 %, the default */
+    fresh(1);                           /* the default: 100 % */
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    for (int band = 0; band < 29; band++)
+        if (alc_peak(band, 300) != alc_level(band, 100))
+            CHECK(!"RF POWER above 100 % not clamped to the 100 % peak");
+    CHECK_EQ(tx_guard_set_max_power(1), 0);     /* the operator's 1 % */
     CHECK_EQ(tx_guard_ceiling(), 1);
     for (int band = -2; band <= 30; band++) {
         int one = alc_level(band, 1);

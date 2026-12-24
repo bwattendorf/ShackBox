@@ -418,7 +418,7 @@ def main():
        "tx_guard_init(): Transmit OFF")
     ok(re.search(r"static volatile int tx_enabled\s*;", guard) is not None, "tx_guard.c: OFF at power-on (0)")
     ok(re.search(r"static volatile int max_pct\s*=\s*TX_GUARD_MAX_POWER_DEFAULT\s*;", guard) is not None,
-       "tx_guard.c: 1 % at power-on")
+       "tx_guard.c: Max TX Power's default (TX_GUARD_MAX_POWER_DEFAULT) at power-on")
 
     # -- the drive DAC only from the ceiling
     drive_writes = re.findall(r"rf_dac\(RF_DAC1,\s*0,\s*([^)]*)\)", radio)

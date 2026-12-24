@@ -658,9 +658,11 @@ static void power_isolated(void)
     uint8_t one = tx_guard_drive_of(table, 1);
 
     fresh();
+    CHECK_EQ(tx_guard_ceiling(), 100);  /* the default (Bruce, 2026-12-24) */
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(tx_guard_ceiling(), 1);
     /* a sweep open in tx_guard: every other source keyed meanwhile is
-     * still held to Max TX Power (1 %) */
+     * still held to the operator's Max TX Power (1 %) */
     CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
     for (unsigned i = 0; i < sizeof others / sizeof others[0]; i++) {
         int s = others[i];

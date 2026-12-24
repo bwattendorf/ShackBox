@@ -997,8 +997,8 @@ static void test_not_freed(void)
 /* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
  * file saved before them, of every size a layout has had (316, 320 and
  * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
- * in every byte it holds, reads Transmit OFF and 1 %; so does no file at
- * all (a reset) */
+ * in every byte it holds, reads Transmit OFF and the default Max TX Power
+ * (TX_GUARD_MAX_POWER_DEFAULT, 100 %); so does no file at all (a reset) */
 static void test_transmit_off(void)
 {
     static const int sizes[] = { 0, 4, 116, 272, 276, 280, 308, 312, 316, 320, 344 };
@@ -1017,12 +1017,12 @@ static void test_transmit_off(void)
             CHECK_EQ(s.tx_max_pct, 0);
             tx_guard_init();
             tx_guard_set_enabled(1);        /* whatever was on before */
-            tx_guard_set_max_power(100);
+            tx_guard_set_max_power(1);      /* not the default: the load must set it */
             tx_enable_load(&s);
-            if (tx_guard_enabled() || tx_guard_max_power() != 1)
+            if (tx_guard_enabled() || tx_guard_max_power() != TX_GUARD_MAX_POWER_DEFAULT)
                 printf("  a %d-byte file read Transmit %d, %d%%\n", sizes[i], tx_guard_enabled(), tx_guard_max_power());
             CHECK_EQ(tx_guard_enabled(), 0);
-            CHECK_EQ(tx_guard_max_power(), 1);
+            CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
         }
     }
     /* a reset: no settings files, the defaults */
@@ -1031,12 +1031,13 @@ static void test_transmit_off(void)
     settings_load();
     settings_get(&s);
     tx_guard_set_enabled(1);
+    tx_guard_set_max_power(1);
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
     /* ON and 25 % saved and read back: the cap is kept, but Transmit
      * starts OFF whatever was saved (Bruce, 2026-12-22; tx_enable_load);
-     * then a damaged byte: OFF, 1 % */
+     * then a damaged byte: OFF, the default */
     s.tx_enable = TXG_ENABLE_ON;
     s.tx_max_pct = 25;
     settings_set(&s);
@@ -1056,9 +1057,13 @@ static void test_transmit_off(void)
     restart();
     settings_load();
     settings_get(&s);
+    tx_guard_set_max_power(1);
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(tx_guard_max_power(), 1);
+    CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
+    /* the default itself: 100 % (Bruce, 2026-12-24: full power for the
+     * v0.6.0 release; 1 % before) */
+    CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
 }
 
 /* the chip's watchdog (byte 349): every file saved before it, of every
@@ -1558,7 +1563,8 @@ static void test_comp_on(void)
 /* Upstream's keyer and battery bytes (412..421): every older file (412
  * bytes or shorter, whatever it holds) reads them 0 (the keyer's defaults,
  * the battery as a percentage) and still loads; Transmit stays OFF and
- * 1 %, whatever the old file held at 344..345 but exactly 1; the bytes
+ * Max TX Power the default (100 %), whatever the old file held at 344..345
+ * but a percentage 1..100 (here 2, kept); the bytes
  * saved and read back. */
 static void test_keyer_bytes(void)
 {
@@ -1581,10 +1587,10 @@ static void test_keyer_bytes(void)
                 CHECK_EQ(s.comp_on, fill == 0 ? 0 : fill == 1 ? 0xFF : 0x02);    /* the file's own, read */
             tx_guard_init();
             tx_guard_set_enabled(1);    /* whatever was on before */
-            tx_guard_set_max_power(100);
+            tx_guard_set_max_power(50);     /* not the default, not 2: the load must set it */
             tx_enable_load(&s);
             CHECK_EQ(tx_guard_enabled(), 0);    /* 0x00, 0xFF, 0x02 at 344: OFF */
-            CHECK_EQ(tx_guard_max_power(), sizes[i] > 345 && fill == 2 ? 2 : 1);
+            CHECK_EQ(tx_guard_max_power(), sizes[i] > 345 && fill == 2 ? 2 : TX_GUARD_MAX_POWER_DEFAULT);
         }
     }
     make_card();

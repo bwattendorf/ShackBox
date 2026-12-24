@@ -117,8 +117,8 @@ static void unlocked_as_usb(void)
 }
 
 /* Max TX Power: the drive is the same ceiling in every mode (no mode in
- * it), so FreeDV unlocked is held to 1 % by default, RF POWER and a
- * by-hand drive alike */
+ * it), so FreeDV unlocked is held to the operator's Max TX Power, RF
+ * POWER and a by-hand drive alike */
 static void clamped_by_the_cap(void)
 {
     static const uint8_t t[8] = { 0x08, 0x10, 0x20, 0x30, 0x48, 0x70, 0xA0, 0x60 };
@@ -126,6 +126,14 @@ static void clamped_by_the_cap(void)
     fresh(1);
     tx_guard_set_fdv_open(1);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, HZ_20M, RADIO_FDV, 0), TXG_OK);
+    /* the default, 100 % (Bruce, 2026-12-24): the table's 100 % point at most */
+    CHECK_EQ(tx_guard_max_power(), 100);
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    for (int pct = 0; pct <= 300; pct++)
+        CHECK(tx_guard_drive_target(t, pct, -1) <= tx_guard_drive_of(t, 100));
+    CHECK(tx_guard_drive_target(t, 100, 0x1FF) <= tx_guard_drive_of(t, 100));
+    /* the operator's 1 % */
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(tx_guard_max_power(), 1);
     CHECK_EQ(tx_guard_ceiling(), 1);
     CHECK_EQ(tx_guard_power(100), 1);

@@ -128,7 +128,7 @@ static void radio_takes(int keys)
 
 static void power_and_time(void)
 {
-    CHECK_EQ(wspr_tx_dbm_of(1), 20);    /* 0.1 W: the 1 % default */
+    CHECK_EQ(wspr_tx_dbm_of(1), 20);    /* 0.1 W: 1 % */
     CHECK_EQ(wspr_tx_dbm_of(2), 23);
     CHECK_EQ(wspr_tx_dbm_of(4), 23);
     CHECK_EQ(wspr_tx_dbm_of(5), 27);
@@ -256,6 +256,11 @@ static void one_press(void)
     char t[80];
 
     reset();
+    /* the default Max TX Power, 100 % (Bruce, 2026-12-24): 10 W, 40 dBm */
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    CHECK_EQ(wspr_tx_dbm_of(tx_guard_ceiling()), 40);
+    /* the operator's 1 %: 0.1 W, 20 dBm, as reported below */
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(gen_tx_unlock(GEN_TX_WSPR, 1, 1), 0);
     memcpy(gps_g, "FN31pr", 7);           /* the GPS's grid wins, 4 characters */
     CHECK_EQ(wspr_tx_request(), TXG_OK);

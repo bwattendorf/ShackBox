@@ -583,8 +583,10 @@ static void sweep_id(void)
     CHECK_EQ(cw_key_send("CQ", 20, RADIO_CW), TXG_OK);
     CHECK_EQ(cw_key_take(TXG_SRC_SWEEP_ID), 0);
     CHECK_EQ(cw_key_take(TXG_SRC_CW), 0);
-    /* the ID's power: the sweep's, inside an open sweep only */
+    /* the ID's power: the sweep's, inside an open sweep only (at the
+       operator's 1 %, so the sweep's 5 % is above Max TX Power) */
     tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, 14150000u, RADIO_CW, 0), TXG_LOCKED);
     CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_SWEEP_ID, 14150000u, RADIO_CW, 0), TXG_OK);
@@ -607,6 +609,13 @@ static void ceiling(void)
     int pct;
 
     tx_guard_init();
+    /* the default, 100 % (Bruce, 2026-12-24): the table's 100 % point at most */
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    for (pct = 0; pct <= 300; pct += 5)
+        CHECK(tx_guard_drive_target(table, pct, -1) <= tx_guard_drive_of(table, 100));
+    CHECK(tx_guard_drive_target(table, 100, 0x1FF) <= tx_guard_drive_of(table, 100));
+    /* the operator's 1 %: the 1 % point at most */
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(tx_guard_ceiling(), 1);
     for (pct = 0; pct <= 100; pct += 5)
         CHECK(tx_guard_drive_target(table, pct, -1) <= tx_guard_drive_of(table, 1));

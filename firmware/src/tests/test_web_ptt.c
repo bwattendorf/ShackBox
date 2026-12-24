@@ -602,7 +602,11 @@ static void guard_holds_it(void)
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_WEB));
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(146.52), RADIO_FM, 0), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_WEB, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
-    /* the power: 1 % at power-on, RF POWER 100 held to it */
+    /* the power: 100 % at power-on (Bruce, 2026-12-24), RF POWER held to
+       it; the operator's 1 %, RF POWER 100 held to that */
+    CHECK_EQ(tx_guard_ceiling(), 100);
+    CHECK(tx_guard_power(300) <= tx_guard_ceiling());
+    CHECK_EQ(tx_guard_set_max_power(1), 0);
     CHECK_EQ(tx_guard_ceiling(), 1);
     CHECK(tx_guard_power(100) <= tx_guard_ceiling());
     /* the key-down limit: cut at 31 s */
