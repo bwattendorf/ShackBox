@@ -46,10 +46,11 @@ enum tx_guard_why {
     TXG_REGION,                         /* the radio's region (E or J) not known: tx_guard_hold */
     TXG_TX_OFF,                         /* SET > Function > Transmit is OFF: tx_guard_set_enabled */
     TXG_TEST_FPGA,                      /* on Open705's test FPGA, not allowed: tx_guard_test_fpga */
-    TXG_RX_ONLY,                        /* a receive-only mode chosen (DSB, ISB): tx_guard_set_rx_only */
+    TXG_RX_ONLY,                        /* a receive-only mode chosen (ISB): tx_guard_set_rx_only */
     TXG_RX_PAGE,                        /* a receive-only page has the receiver: tx_guard_set_rx_page */
     TXG_BATTERY,                        /* the battery empty and no DC (upstream's rule, radio.c battery_empty) */
     TXG_BENCH_4M,                       /* 4 m (70 MHz), locked until bench-checked: TX_GUARD_4M_CHECKED */
+    TXG_DSB_DATA,                       /* DSB chosen: the data modes refused (voice only): tx_guard_set_dsb */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -548,22 +549,38 @@ void tx_guard_test_fpga(int running);
 int tx_guard_test_fpga_allow(int yes);
 int tx_guard_test_fpga_state(void);     /* TXG_FPGA_* */
 
-/* Receive-only modes: DSB and ISB, chosen inside LSB and USB
- * (drivers/ssb_rx.h, docs/DSB_ISB.md), transmit nothing until a later,
- * bench-tested change. While one is chosen every keying in LSB and USB is
- * refused, TXG_RX_ONLY, whoever keys (the PTTs, the console, FT8 and
- * every automatic source), after Transmit OFF, the region hold and the
- * test FPGA; the other modes as before. The radio task cuts a
- * transmission in LSB or USB once it is set (radio.c tx_poll).
- *   tx_guard_set_rx_only  ssb_rx.c only: 1 before DSB or ISB is chosen,
- *                         0 after SSB is again. 0 at power-on and
- *                         tx_guard_init (not saved: SSB at every start)
+/* The receive-only mode: ISB, chosen inside LSB and USB
+ * (drivers/ssb_rx.h, docs/DSB_ISB.md), transmits nothing. While it is
+ * chosen every keying in LSB and USB is refused, TXG_RX_ONLY, whoever
+ * keys (the PTTs, the console, FT8 and every automatic source), after
+ * Transmit OFF, the region hold and the test FPGA; the other modes as
+ * before. The radio task cuts a transmission in LSB or USB once it is set
+ * (radio.c tx_poll).
+ *   tx_guard_set_rx_only  ssb_rx.c only: 1 before ISB is chosen, 0 after
+ *                         SSB or DSB is. 0 at power-on and tx_guard_init
+ *                         (not saved: SSB at every start)
  *   tx_guard_rx_only      it is set
  *   tx_guard_rx_only_mode it refuses @mode (RADIO_*): set, LSB or USB
+ * DSB, chosen the same way, transmits DSB-SC (#115; the SHARC's tx.c in
+ * DSB's code: the TBW's passband both sides of a suppressed carrier, at
+ * SSB's PEP). While it is chosen, LSB and USB's emission is counted both
+ * sides of the carrier, -SSB_W..+SSB_W (3 kHz), on every band
+ * (tx_guard_emission), so a carrier within 3 kHz of a band edge is
+ * refused; and the data modes (@digital) are refused in LSB and USB,
+ * TXG_DSB_DATA (voice only: FT8, WSPR and the rest go in SSB), after
+ * TXG_RX_ONLY and before the latches. No phone-segment rule: tx_guard
+ * keeps the whole emission inside the band, as for SSB and AM.
+ *   tx_guard_set_dsb      ssb_rx.c only: 1 before DSB is chosen, 0 after
+ *                         SSB or ISB is. 0 at power-on and tx_guard_init
+ *   tx_guard_dsb          it is set
+ *   tx_guard_dsb_mode     it applies to @mode: set, LSB or USB
  * Any task (a byte). */
 void tx_guard_set_rx_only(int on);
 int tx_guard_rx_only(void);
 int tx_guard_rx_only_mode(int mode);
+void tx_guard_set_dsb(int on);
+int tx_guard_dsb(void);
+int tx_guard_dsb_mode(int mode);
 
 /* Receive-only pages (MENU > DIGITAL > POCSAG, AIS; SET > DV Modes >
  * dPMR): while one has the receiver, every keying is refused,

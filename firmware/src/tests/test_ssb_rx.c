@@ -1,8 +1,11 @@
-/* ssb_rx: DSB and ISB as SSB's receive-only choices (drivers/ssb_rx.c,
+/* ssb_rx: DSB and ISB as SSB's choices (drivers/ssb_rx.c,
  * docs/DSB_ISB.md): what may be chosen when, the words radio.c sends for
- * them, the screen's names, and tx_guard's refusal that goes with them
- * (TXG_RX_ONLY: every source refused in LSB and USB while DSB or ISB is
- * chosen, the other modes not; allowed again once back to SSB). */
+ * them, the screen's names, and tx_guard's rules that go with them: ISB
+ * receive only (TXG_RX_ONLY: every source refused in LSB and USB while
+ * ISB is chosen, the other modes not; allowed again once back to SSB);
+ * DSB transmits DSB-SC (#115, dsp/tx.c), the voice sources only
+ * (TXG_DSB_DATA for the data modes), its emission counted both sides of
+ * the carrier (+-3 kHz) on every band. */
 #include "host.h"
 #include "lib.h"
 #include "../drivers/tx_guard.c"
@@ -109,9 +112,25 @@ static void passbands(void)
     CHECK_EQ(hi, 3000);
 }
 
-/* tx_guard: every source refused in LSB and USB while DSB or ISB is
- * chosen, with TXG_RX_ONLY; the other modes as before; allowed again in
- * SSB. Transmit ON, the region known, PTT Lock off: nothing else refuses. */
+/* tx_guard: every source refused in LSB and USB while ISB is chosen,
+ * with TXG_RX_ONLY; the other modes as before; allowed again in SSB.
+ * DSB: the voice sources allowed as in SSB, the data ones refused
+ * (TXG_DSB_DATA). Transmit ON, the region known, PTT Lock off: nothing
+ * else refuses. */
+/* a fresh tx_guard (Transmit ON, PTT Lock off) with @how chosen, then
+ * one request: an automatic source asked twice in a row meets its own
+ * gap (TXG_TOO_SOON), so an allowed one is asked from fresh each time */
+static int fresh_key(int how, int src, uint32_t hz, int mode, int digital)
+{
+    tx_guard_init();
+    ssb_rx_init();
+    tx_guard_set_enabled(1);
+    tx_guard_set_ptt_lock(0);
+    if (ssb_rx_set(how, -1, 1))
+        return -1;
+    return tx_guard_may_key(src, hz, mode, digital);
+}
+
 static void refusal(void)
 {
     static const int srcs[] = { TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_AUTO, TXG_SRC_FT8,
@@ -124,6 +143,9 @@ static void refusal(void)
     for (int how = SSBRX_DSB; how <= SSBRX_ISB; how++) {
         for (unsigned i = 0; i < sizeof srcs / sizeof srcs[0]; i++)
             for (int digital = 0; digital < 2; digital++) {
+                /* ISB: refused; DSB: voice as SSB, the data modes refused */
+                int want = how == SSBRX_ISB ? TXG_RX_ONLY : digital ? TXG_DSB_DATA : TXG_OK;
+
                 tx_guard_init();
                 ssb_rx_init();
                 tx_guard_set_enabled(1);
@@ -134,22 +156,36 @@ static void refusal(void)
                 tx_guard_set_enabled(1);
                 tx_guard_set_ptt_lock(0);
                 CHECK_EQ(ssb_rx_set(how, -1, 1), 0);
-                CHECK(tx_guard_rx_only());
-                CHECK_EQ(tx_guard_may_key(srcs[i], hz, RADIO_USB, digital), TXG_RX_ONLY);
-                CHECK_EQ(tx_guard_may_key(srcs[i], hz, RADIO_LSB, digital), TXG_RX_ONLY);
-                CHECK(tx_guard_rx_only_mode(RADIO_USB));
-                CHECK(tx_guard_rx_only_mode(RADIO_LSB));
+                if (how == SSBRX_ISB) {
+                    CHECK(tx_guard_rx_only());
+                    CHECK(!tx_guard_dsb());
+                    CHECK(tx_guard_rx_only_mode(RADIO_USB));
+                    CHECK(tx_guard_rx_only_mode(RADIO_LSB));
+                } else {
+                    CHECK(!tx_guard_rx_only());
+                    CHECK(tx_guard_dsb());
+                    CHECK(!tx_guard_rx_only_mode(RADIO_USB));
+                    CHECK(!tx_guard_rx_only_mode(RADIO_LSB));
+                }
                 CHECK(!tx_guard_rx_only_mode(RADIO_FM));
+                CHECK(!tx_guard_dsb_mode(RADIO_FM));
+                CHECK_EQ(tx_guard_may_key(srcs[i], hz, RADIO_USB, digital), want);
+                CHECK_EQ(fresh_key(how, srcs[i], hz, RADIO_LSB, digital), want);
                 /* even if our SHARC program went away meanwhile (stock's
                  * demodulates SSB then, but the choice stands) */
-                CHECK_EQ(tx_guard_may_key(srcs[i], hz, RADIO_USB, digital), TXG_RX_ONLY);
+                CHECK_EQ(fresh_key(how, srcs[i], hz, RADIO_USB, digital), want);
             }
     }
     /* the other modes: as before (CW, AM and FM on their bands) */
     tx_guard_init();
     tx_guard_set_enabled(1);
     tx_guard_set_ptt_lock(0);
+    CHECK_EQ(ssb_rx_set(SSBRX_ISB, -1, 1), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.050), RADIO_CW, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(29.000), RADIO_AM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.520), RADIO_FM, 0), TXG_OK);
     CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_CW, 1), TXG_OK);  /* not LSB/USB: as before */
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.050), RADIO_CW, 0), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(29.000), RADIO_AM, 0), TXG_OK);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.520), RADIO_FM, 0), TXG_OK);
@@ -157,6 +193,9 @@ static void refusal(void)
     tx_guard_set_enabled(0);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, hz, RADIO_USB, 0), TXG_TX_OFF);
     tx_guard_set_enabled(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, hz, RADIO_USB, 1), TXG_DSB_DATA);
+    CHECK_STR(tx_guard_why_text(TXG_DSB_DATA), "DSB: voice only (data in SSB)");
+    CHECK_EQ(ssb_rx_set(SSBRX_ISB, -1, 1), 0);
     /* the note on the screen says why */
     {
         char t[64];
@@ -165,16 +204,77 @@ static void refusal(void)
             ;
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, hz, RADIO_USB, 0), TXG_RX_ONLY);
         CHECK(tx_guard_note(t, sizeof t));
-        CHECK_STR(t, "TX refused:\nmode is receive only (DSB/ISB)");
+        CHECK_STR(t, "TX refused:\nmode is receive only (ISB)");
     }
     /* back to SSB: allowed again */
     CHECK_EQ(ssb_rx_set(SSBRX_SSB, -1, 1), 0);
     CHECK(!tx_guard_rx_only());
+    CHECK(!tx_guard_dsb());
     CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, hz, RADIO_USB, 0), TXG_OK);
-    CHECK_STR(tx_guard_why_text(TXG_RX_ONLY), "mode is receive only (DSB/ISB)");
-    /* power-on: not refused */
+    CHECK_STR(tx_guard_why_text(TXG_RX_ONLY), "mode is receive only (ISB)");
+    /* DSB to ISB and back: each one's rule, never neither */
+    CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
+    CHECK_EQ(ssb_rx_set(SSBRX_ISB, -1, 1), 0);
+    CHECK(tx_guard_rx_only() && !tx_guard_dsb());
+    CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
+    CHECK(!tx_guard_rx_only() && tx_guard_dsb());
+    /* power-on: not refused, not DSB */
     tx_guard_init();
     CHECK(!tx_guard_rx_only());
+    CHECK(!tx_guard_dsb());
+}
+
+/* DSB's emission: the TBW's 300..2700 Hz either side of the carrier,
+ * counted as +-3 kHz (SSB_W) on every band, so a DSB carrier within
+ * 3 kHz of a band edge is refused where USB or LSB alone may still go
+ * on V/UHF (one side counted there). On HF tx_guard already counts SSB
+ * both sides (TX_GUARD_HF_SIDEBAND_CHECKED 0), so DSB's edges there are
+ * SSB's. US plan: 6 m 50.000-54.000, 2 m 144.000-148.000 MHz. */
+static void dsb_edges(void)
+{
+    int32_t lo, hi;
+
+    tx_guard_init();
+    ssb_rx_init();
+    tx_guard_set_enabled(1);
+    tx_guard_set_ptt_lock(0);
+    /* SSB on 2 m and 6 m: USB from the bottom edge, LSB up to the top */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(147.9990), RADIO_LSB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 1), 0);
+    for (int m = RADIO_LSB; m <= RADIO_USB; m++) {
+        CHECK_EQ(tx_guard_emission(m, 0, MHZ(144.2), &lo, &hi), 0);
+        CHECK_EQ(lo, -3000);
+        CHECK_EQ(hi, 3000);
+        CHECK_EQ(tx_guard_emission(m, 0, MHZ(14.2), &lo, &hi), 0);
+        CHECK_EQ(lo, -3000);
+        CHECK_EQ(hi, 3000);
+        /* 2 m: within 3 kHz of either edge refused, from 3 kHz allowed */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 144002999u, m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 144003000u, m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 147997000u, m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, 147997001u, m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(147.9990), m, 0), TXG_OUT_OF_BAND);
+        /* 6 m and 20 m the same */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0010), m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(50.0030), m, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.0029), m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.3471), m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.3470), m, 0), TXG_OK);
+        /* the radio task's check while keyed agrees (tx_guard_freq) */
+        CHECK_EQ(tx_guard_freq(MHZ(144.0010), m, 0), TXG_OUT_OF_BAND);
+        CHECK_EQ(tx_guard_freq(MHZ(144.2), m, 0), TXG_OK);
+    }
+    /* back to SSB: one side again on V/UHF */
+    CHECK_EQ(ssb_rx_set(SSBRX_SSB, -1, 1), 0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(144.0010), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_emission(RADIO_USB, 0, MHZ(144.2), &lo, &hi), 0);
+    CHECK_EQ(lo, 0);
+    /* DSB chosen without our SHARC program is refused, so it never counts */
+    CHECK_EQ(ssb_rx_set(SSBRX_DSB, -1, 0), -1);
+    CHECK(!tx_guard_dsb());
 }
 
 /* the QUICK MENU's touches: SSB RX steps SSB, DSB, ISB; ISB Listen
@@ -187,9 +287,12 @@ static void touches(void)
     CHECK_EQ(ssb_rx_how(), SSBRX_SSB);
     CHECK_EQ(ssb_rx_touch(SSBRX_ROW_RX, 1), 0);
     CHECK_EQ(ssb_rx_how(), SSBRX_DSB);
-    CHECK(tx_guard_rx_only());
+    CHECK(!tx_guard_rx_only());          /* DSB transmits (#115) */
+    CHECK(tx_guard_dsb());
     CHECK_EQ(ssb_rx_touch(SSBRX_ROW_RX, 1), 0);
     CHECK_EQ(ssb_rx_how(), SSBRX_ISB);
+    CHECK(tx_guard_rx_only());
+    CHECK(!tx_guard_dsb());
     CHECK_EQ(ssb_rx_listen(), SSBRX_BOTH);
     CHECK_EQ(ssb_rx_touch(SSBRX_ROW_LISTEN, 1), 0);
     CHECK_EQ(ssb_rx_listen(), SSBRX_UPPER);
@@ -225,5 +328,6 @@ int main(void)
     words();
     passbands();
     refusal();
+    dsb_edges();
     return check_done("test_ssb_rx");
 }

@@ -183,9 +183,10 @@ These hold for every transmission, whatever page started it:
   amateur band the IC-705 can use (SET > Function > TX Band Plan). Between
   200 and 400 MHz the radio receives only. Which plan applies depends on
   the radio (see [Band and legal notes](#band-and-legal-notes)).
-- **Receive-only pages.** While pages such as POCSAG, AIS, dPMR or DSB/ISB
+- **Receive-only pages.** While pages such as POCSAG, AIS, dPMR or ISB
   receive are open, every keying is refused ("TX refused: a receive-only
-  page is open", or "mode is receive only (DSB/ISB)").
+  page is open", or "mode is receive only (ISB)"). DSB transmits DSB, voice
+  only ("DSB: voice only (data in SSB)" for the data modes).
 - **Open705's FPGA.** On Open705's FPGA (SET > Function > FPGA: Open705
   (test)), every keying is refused: SSB and data transmit on it leave a
   weak copy on the other sideband. Use stock's FPGA to transmit. (SET >
@@ -2143,8 +2144,10 @@ MENU** (press QUICK) in LSB or USB:
   built).
 - The passbands are fixed (DSB 3 kHz each side, ISB 300-3000 Hz each side);
   FILTER and PBT do nothing there. Not saved: every start is SSB.
-- **Receive only:** every keying is refused while DSB or ISB is chosen
-  ("mode is receive only (DSB/ISB)").
+- **Transmit:** DSB sends DSB (both sides, suppressed carrier, SSB's TX
+  bandwidth on each side, SSB's peak power), voice only; refused within
+  3 kHz of a band edge. Bench check pending. ISB is receive only: every
+  keying is refused while it is chosen ("mode is receive only (ISB)").
 - It needs ShackBox's `DSPPROG.BIN`; otherwise the rows are greyed.
 
 Status: **PC-tested, radio check pending**.

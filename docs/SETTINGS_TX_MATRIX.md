@@ -90,7 +90,7 @@ decoding.
 |---|---|---|---|---|---|
 | SSB, AM, FM (mic) | none (SHARC) | `ptt_poll`/`tx_poll` (`MIC`, `BT`) | mic | keys (no bench lock); PTT Lock now OFF by default | HF SSB/AM/FM at 1 % on both FPGAs (weekend list item 3); radio results so far in CLAUDE.md |
 | WFM | none | none | - | **never**: `tx_guard_emission` gives `TXG_NO_MODE` (`drivers/tx_guard.c:271`, `:304`) | - |
-| DSB / ISB transmit | `sideband::Tx` (`crates/sideband/src/lib.rs:480`), `sbx_dsb_tx_init` (`shackbox-ffi/src/sideband_if.rs:128`) | none | needs I/Q | missing hook; SSB keying refused while DSB/ISB is picked (`TXG_RX_ONLY`) | SHARC I/Q input first |
+| DSB / ISB transmit | `sideband::Tx` (`crates/sideband/src/lib.rs:480`, PC reference); DSB on the SHARC (`firmware/src/dsp/tx.c`, RX_DSB: USB's real part) | QUICK MENU SSB RX: DSB (what is heard is sent) | I only (Q = 0) | DSB built (#115): voice only, +-3 kHz at the band edges (`TXG_DSB_DATA`, `tx_guard_set_dsb`); ISB still refused (`TXG_RX_ONLY`) | bench: 1 %, dummy load, tinySA |
 | D-STAR voice | Open705's (`modes/`) | mic PTT; DV My Station check (`radio_tx_check`) | FREQ (voc) | keys (no bench lock); keyed on air at 1 % 2026-12-19 [CLAUDE.md] | deviation/spectrum not yet measured |
 | DMR, YSF, P25, NXDN, M17 voice | Open705's | mic PTT | FREQ (voc) | keys; **saved DV TX settings are ignored** (fixed upstream values sent) until `DV_TX_BENCH_*` 1 or `dvtx unlock` (`modes/dv_tx.h:52-64`) | a second radio decoding each call |
 | D-STAR DV memory SEND | Open705's | `app/dv_send.c:128` (`DVMEM`) | FREQ | built, locked (`DV_SEND_BENCH_MEM`, `app/dv_send.h:53`) | second D-STAR radio |

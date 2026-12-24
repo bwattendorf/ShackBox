@@ -107,12 +107,17 @@ the code that keys asks it, and that nothing else keys:
     ended while transmitting, and its 69 word is sent by radio.c alone
     (voice memories, app/vmem.c, play the same way under the same rules);
     the SHARC never plays it while transmitting;
-  - DSB and ISB (drivers/ssb_rx.c, docs/DSB_ISB.md) are receive only:
-    tx_guard_may_key() refuses LSB and USB while one is chosen
+  - ISB (drivers/ssb_rx.c, docs/DSB_ISB.md) is receive only:
+    tx_guard_may_key() refuses LSB and USB while it is chosen
     (TXG_RX_ONLY), after Transmit OFF, the region hold and the test FPGA
     and before the latches and the band plan, for every source; the
     choice sets the refusal before it is made and clears it only after
-    SSB is again, and only ssb_rx.c (and tx_guard_init) sets it; the
+    SSB or DSB is, and only ssb_rx.c (and tx_guard_init) sets it. DSB
+    transmits (#115): while it is chosen tx_guard counts LSB and USB both
+    sides of the carrier (tx_guard_emission) and refuses their data modes
+    (TXG_DSB_DATA, right after TXG_RX_ONLY); ssb_rx.c sets that before
+    DSB is chosen and clears it only after SSB or ISB is, and only
+    ssb_rx.c (and tx_guard_init) sets it; the
     choice is not taken while keyed; tx_poll() cuts a transmission in LSB
     or USB once it is set; only radio.c's filter_words() sends their
     words, through ssb_rx.c's; ssb_rx.c names no transmit entry point,
@@ -1109,7 +1114,21 @@ def main():
     m = re.search(r"int why\s*=\s*!tx_enabled\s*\?\s*TXG_TX_OFF\b(.*?);", may_key, flags=re.S)
     chain = m.group(1) if m else ""
     ok(re.search(r":\s*tx_guard_rx_only_mode\(mode\)\s*\?\s*TXG_RX_ONLY\b", chain) is not None,
-       "tx_guard_may_key(): DSB/ISB chosen refuses (TXG_RX_ONLY), for every source")
+       "tx_guard_may_key(): ISB chosen refuses (TXG_RX_ONLY), for every source")
+    ok(re.search(r"TXG_RX_ONLY\b[^:]*:\s*digital\s*&&\s*tx_guard_dsb_mode\(mode\)\s*\?\s*TXG_DSB_DATA\b", chain)
+       is not None, "tx_guard_may_key(): DSB chosen refuses the data modes (TXG_DSB_DATA), right after TXG_RX_ONLY")
+    ok(0 <= chain.find("TXG_DSB_DATA") < chain.find("tx_guard_latched()"),
+       "tx_guard_may_key(): TXG_DSB_DATA before the latches")
+    ok(re.search(r"return\s+dsb\s*&&\s*\(\s*mode\s*==\s*RADIO_LSB\s*\|\|\s*mode\s*==\s*RADIO_USB\s*\)\s*;",
+                 body(guard, "tx_guard_dsb_mode")) is not None,
+       "tx_guard_dsb_mode(): LSB and USB while set")
+    em = body(guard, "tx_guard_emission")
+    i_dsb, i_sw = em.find("if (dsb && (mode == RADIO_LSB || mode == RADIO_USB))"), em.find("switch (mode)")
+    ok(0 <= i_dsb < i_sw and re.search(r"both\s*=\s*1\s*;", em[i_dsb:i_sw]) is not None,
+       "tx_guard_emission(): DSB counts LSB and USB both sides, on every band, the data modes' mapping first")
+    ok(re.search(r"static volatile uint8_t dsb\s*;", guard) is not None
+       and re.search(r"\bdsb\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+       "tx_guard.c: DSB not set at power-on (0) and tx_guard_init")
     ok(0 <= chain.find("TXG_TEST_FPGA") < chain.find("TXG_RX_ONLY") < chain.find("tx_guard_latched()"),
        "tx_guard_may_key(): TXG_RX_ONLY after Transmit OFF, the hold and the test FPGA, before the latches")
     ok(re.search(r"return\s+rx_only\s*&&\s*\(\s*mode\s*==\s*RADIO_LSB\s*\|\|\s*mode\s*==\s*RADIO_USB\s*\)\s*;",
@@ -1121,21 +1140,33 @@ def main():
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("drivers/ssb_rx.c", "drivers/tx_guard.c"):
-            ok(not re.search(r"\btx_guard_set_rx_only\(", s), "%s sets the DSB/ISB refusal (ssb_rx.c only)" % rel)
+            ok(not re.search(r"\btx_guard_set_rx_only\(", s), "%s sets the ISB refusal (ssb_rx.c only)" % rel)
+            ok(not re.search(r"\btx_guard_set_dsb\(", s), "%s sets DSB's rules (ssb_rx.c only)" % rel)
             # tx_guard's rx_only, not a struct's member of that name (a CHIRP
             # channel's receive-only mark, shackbox_chirp.h)
             ok(not re.search(r"(?<![.>])\brx_only\s*=", s), "%s writes rx_only" % rel)
     sr = strip_comments((root / "drivers/ssb_rx.c").read_text())
     st = body(sr, "ssb_rx_set")
-    i_on, i_how = st.find("tx_guard_set_rx_only(1)"), st.find("how = (uint8_t)h")
-    ok(0 <= i_on < i_how, "ssb_rx_set(): refused first (tx_guard_set_rx_only(1)), then DSB or ISB chosen")
-    i_ssb, i_off = st.find("how = SSBRX_SSB"), st.find("tx_guard_set_rx_only(0)")
-    ok(0 <= i_ssb < i_off, "ssb_rx_set(): SSB first, then allowed (tx_guard_set_rx_only(0))")
+    # its three branches: ISB, DSB, SSB
+    b_isb = re.search(r"if\s*\(\s*h\s*==\s*SSBRX_ISB\s*\)\s*\{(.*?)\}\s*else\s+if\s*\(\s*h\s*==\s*SSBRX_DSB\s*\)"
+                      r"\s*\{(.*?)\}\s*else\s*\{(.*?)\}", st, flags=re.S)
+    ok(b_isb is not None, "ssb_rx_set(): an ISB, a DSB and an SSB branch")
+    isb_b, dsb_b, ssb_b = b_isb.groups() if b_isb else ("", "", "")
+
+    def order(s, a, b):
+        return 0 <= s.find(a) < s.find(b)
+    ok(order(isb_b, "tx_guard_set_rx_only(1)", "how = (uint8_t)h") and order(isb_b, "how = (uint8_t)h", "tx_guard_set_dsb(0)"),
+       "ssb_rx_set(): refused first (tx_guard_set_rx_only(1)), then ISB chosen, then DSB's rules let go")
+    ok(order(dsb_b, "tx_guard_set_dsb(1)", "how = (uint8_t)h") and order(dsb_b, "how = (uint8_t)h", "tx_guard_set_rx_only(0)"),
+       "ssb_rx_set(): both sides counted first (tx_guard_set_dsb(1)), then DSB chosen, then the ISB refusal let go")
+    ok(order(ssb_b, "how = SSBRX_SSB", "tx_guard_set_rx_only(0)") and order(ssb_b, "how = SSBRX_SSB", "tx_guard_set_dsb(0)"),
+       "ssb_rx_set(): SSB first, then allowed (tx_guard_set_rx_only(0), tx_guard_set_dsb(0))")
     ok(re.search(r"tx_guard_keyed_now\(\)\)\s*return\s*-1\s*;", st) is not None,
        "ssb_rx_set(): no change while the transmitter is keyed")
-    ok(len(re.findall(r"\bhow\s*=(?!=)", sr)) == 3, "ssb_rx.c: how written only in ssb_rx_set and ssb_rx_init")
+    ok(len(re.findall(r"\bhow\s*=(?!=)", sr)) == 4, "ssb_rx.c: how written only in ssb_rx_set's branches and ssb_rx_init")
     ok(re.search(r"tx_guard_set_rx_only\(0\)", body(sr, "ssb_rx_init")) is not None
-       and body(sr, "ssb_rx_init").find("how = SSBRX_SSB") < body(sr, "ssb_rx_init").find("tx_guard_set_rx_only(0)"),
+       and body(sr, "ssb_rx_init").find("how = SSBRX_SSB") < body(sr, "ssb_rx_init").find("tx_guard_set_rx_only(0)")
+       and body(sr, "ssb_rx_init").find("how = SSBRX_SSB") < body(sr, "ssb_rx_init").find("tx_guard_set_dsb(0)"),
        "ssb_rx_init(): SSB, then allowed")
     ok(not re.search(r"\bradio_tx_\w+|\bradio_want_tx\b|\btx_guard_may_key\b|\brf_dac\b|\btx_on\b|\bcmd\(", sr),
        "ssb_rx.c names a transmit entry point or sends a word")

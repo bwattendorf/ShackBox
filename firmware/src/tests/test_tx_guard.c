@@ -1604,10 +1604,11 @@ static void test_fpga_hold(void)
     tx_guard_init();
 }
 
-/* DSB and ISB (drivers/ssb_rx.h): receive only. While one is chosen
- * every source is refused in LSB and USB, on every band, as voice or as a
- * digital mode's carrier, with TXG_RX_ONLY; CW, AM and FM as before; the
- * stronger refusals still say theirs; back to SSB, allowed again */
+/* ISB (drivers/ssb_rx.h): receive only. While it is chosen every source
+ * is refused in LSB and USB, on every band, as voice or as a digital
+ * mode's carrier, with TXG_RX_ONLY; CW, AM and FM as before; the stronger
+ * refusals still say theirs; back to SSB, allowed again. (DSB transmits
+ * since #115: its rules are tests/test_ssb_rx.c's) */
 static void rx_only_modes(void)
 {
     static const struct { uint32_t hz; int mode; } ssb[] = {
@@ -1649,8 +1650,8 @@ static void rx_only_modes(void)
         ;
     CHECK_EQ(tx_guard_may_key(TXG_SRC_BT, MHZ(14.2), RADIO_USB, 0), TXG_RX_ONLY);
     CHECK(tx_guard_note(t, sizeof t));
-    CHECK_STR(t, "TX refused:\nmode is receive only (DSB/ISB)");
-    CHECK_STR(tx_guard_why_text(TXG_RX_ONLY), "mode is receive only (DSB/ISB)");
+    CHECK_STR(t, "TX refused:\nmode is receive only (ISB)");
+    CHECK_STR(tx_guard_why_text(TXG_RX_ONLY), "mode is receive only (ISB)");
     /* not a latch: "tx clear" leaves it */
     CHECK(tx_guard_latched() == TXG_OK);
     CHECK_EQ(tx_guard_clear(), 0);

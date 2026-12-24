@@ -25,14 +25,21 @@ int ssb_rx_set(int h, int l, int ours)
         return -1;                      /* stock's SHARC program has no such receiver */
     if ((h != how || l != side) && tx_guard_keyed_now())
         return -1;                      /* not while transmitting */
-    if (h != SSBRX_SSB) {
+    if (h == SSBRX_ISB) {
         tx_guard_set_rx_only(1);        /* refused first, then chosen */
         side = (uint8_t)l;
         how = (uint8_t)h;
+        tx_guard_set_dsb(0);
+    } else if (h == SSBRX_DSB) {
+        tx_guard_set_dsb(1);            /* both sidebands counted first, then chosen */
+        side = (uint8_t)l;
+        how = (uint8_t)h;
+        tx_guard_set_rx_only(0);        /* DSB transmits (#115) */
     } else {
         side = (uint8_t)l;
         how = SSBRX_SSB;
         tx_guard_set_rx_only(0);        /* SSB again, then allowed */
+        tx_guard_set_dsb(0);
     }
     return 0;
 }
@@ -83,4 +90,5 @@ void ssb_rx_init(void)
     how = SSBRX_SSB;
     side = SSBRX_BOTH;
     tx_guard_set_rx_only(0);
+    tx_guard_set_dsb(0);
 }

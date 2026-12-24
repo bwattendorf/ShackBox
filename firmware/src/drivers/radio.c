@@ -1040,7 +1040,7 @@ static void filter_words(int mode, int f)
     if (ssb_rx_active(mode, dsp_from_sd)) {
         /* DSB or ISB chosen (QUICK MENU): their passband and our SHARC
            program's mode code for them in place of the sideband's
-           (ssb_rx.h; receive only: tx_guard refuses, TXG_RX_ONLY) */
+           (ssb_rx.h; DSB transmits DSB, ISB is receive only: tx_guard) */
         w = ssb_rx_passband_word(mode, dsp_from_sd);
         code = ssb_rx_code_word(mode, dsp_from_sd, code);
     }
@@ -3031,7 +3031,7 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_TX_OFF));
         tx_cut = 1;
     }
-    if (tx_guard_rx_only_mode(radio.mode) && !tx_cut) {    /* DSB or ISB chosen meanwhile */
+    if (tx_guard_rx_only_mode(radio.mode) && !tx_cut) {    /* ISB chosen meanwhile */
         LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_ONLY));
         tx_cut = 1;
     }

@@ -12,10 +12,14 @@
  *         the upper alone or the lower alone (the audio to the jack is
  *         one channel: docs/DSB_ISB.md "Stereo")
  *
- * RECEIVE ONLY. While DSB or ISB is chosen, tx_guard refuses every
- * keying in LSB and USB (TXG_RX_ONLY), whoever keys, until a later,
- * bench-tested change; the SHARC's transmitter makes nothing in their
- * codes anyway (src/dsp/tx.c). The choice needs our SHARC program (stock's
+ * Transmit: DSB transmits DSB-SC (#115: the SHARC's tx.c in DSB's code,
+ * the TBW's passband on both sides of a suppressed carrier, at SSB's PEP,
+ * COMP and ALC as SSB's): what is heard is what is sent. tx_guard then
+ * counts LSB and USB's emission +-3 kHz on every band and refuses the
+ * data modes (TXG_DSB_DATA: voice only). ISB is RECEIVE ONLY: while it is
+ * chosen tx_guard refuses every keying in LSB and USB (TXG_RX_ONLY),
+ * whoever keys; the SHARC's transmitter makes nothing in its codes
+ * anyway (src/dsp/tx.c). The choice needs our SHARC program (stock's
  * has no such receiver), is not saved (SSB at every start), and is not
  * taken while the transmitter is keyed.
  *
@@ -45,9 +49,10 @@ int ssb_rx_listen(void);                /* SSBRX_BOTH .. SSBRX_LOWER */
 /* Choose: @how SSBRX_*, @listen ISB's SSBRX_BOTH .. (-1: as it is).
  * @ours: our SHARC program runs (radio.c dsp_from_sd). 0 done; -1
  * refused, nothing changed: a value out of range, DSB or ISB without our
- * program, or a change while the transmitter is keyed. Into DSB or ISB,
- * tx_guard refuses first (tx_guard_set_rx_only(1)), then the choice is
- * made; back to SSB the other way round. The caller then has the words
+ * program, or a change while the transmitter is keyed. Into ISB,
+ * tx_guard refuses first (tx_guard_set_rx_only(1)), into DSB it counts
+ * both sidebands first (tx_guard_set_dsb(1)), then the choice is made;
+ * back to SSB the other way round. The caller then has the words
  * sent again (radio_want_passband). */
 int ssb_rx_set(int how, int listen, int ours);
 /* DSB or ISB demodulates @mode (RADIO_*) now: LSB or USB with our SHARC
@@ -69,7 +74,7 @@ const char *ssb_rx_name(int mode, int ours);
  * ssb_rx_set refuses */
 enum { SSBRX_ROW_RX, SSBRX_ROW_LISTEN, SSBRX_ROWS };
 int ssb_rx_touch(int row, int ours);
-/* the power-on state: SSB, both; tx_guard's refusal let go */
+/* the power-on state: SSB, both; tx_guard's ISB refusal and DSB rules let go */
 void ssb_rx_init(void);
 
 #endif

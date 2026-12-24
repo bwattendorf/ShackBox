@@ -22,10 +22,11 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_REGION] = "radio region not known",
     [TXG_TX_OFF] = "transmit is off (SET > Function)",
     [TXG_TEST_FPGA] = "test FPGA, not allowed yet",
-    [TXG_RX_ONLY] = "mode is receive only (DSB/ISB)",
+    [TXG_RX_ONLY] = "mode is receive only (ISB)",
     [TXG_RX_PAGE] = "a receive-only page is open",
     [TXG_BATTERY] = "the battery is empty (no DC)",
     [TXG_BENCH_4M] = "4 m: not bench-checked yet",
+    [TXG_DSB_DATA] = "DSB: voice only (data in SSB)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -398,7 +399,9 @@ int tx_guard_held(void)
 
 /* Each mode's emission around the frequency shown, Hz. Wider than the
  * signal (dsp/tx.c) so a small error stays inside:
- *   SSB: 300..2700 Hz audio on one side, taken as 0..3000; FreeDV (an
+ *   SSB: 300..2700 Hz audio on one side, taken as 0..3000; DSB (chosen
+ *     in LSB or USB, tx_guard_set_dsb) on both sides, -3000..3000 on
+ *     every band; FreeDV (an
  *     audio modem through USB's modulator, dsp/tx.c) as USB;
  *   CW, RTTY: a keyed carrier on the frequency; +-1000 Hz, room for the
  *     keying's sidebands and for a later CW offset by the pitch (<= 900);
@@ -414,12 +417,16 @@ int tx_guard_held(void)
 #define FM_W    8000
 #define HF_TOP  30000000u
 
+static volatile uint8_t dsb;            /* DSB chosen: tx_guard_set_dsb, below */
+
 int tx_guard_emission(int mode, int digital, uint32_t hz, int32_t *lo, int32_t *hi)
 {
     int both = !TX_GUARD_HF_SIDEBAND_CHECKED && hz < HF_TOP;
 
     if (digital && !RADIO_MODE_DV(mode) && mode != RADIO_WFM && mode != RADIO_FM)
         mode = mode == RADIO_LSB ? RADIO_LSB : RADIO_USB;
+    if (dsb && (mode == RADIO_LSB || mode == RADIO_USB))
+        both = 1;                       /* DSB: both sidebands, every band */
     switch (mode) {
     case RADIO_FDV:
     case RADIO_USB:
@@ -1004,7 +1011,7 @@ int tx_guard_test_fpga_state(void)
     return !test_fpga ? TXG_FPGA_STOCK : test_fpga_ok ? TXG_FPGA_ALLOWED : TXG_FPGA_REFUSED;
 }
 
-/* DSB or ISB chosen (ssb_rx.c): LSB and USB refused. 0 at power-on (.bss) and tx_guard_init */
+/* ISB chosen (ssb_rx.c): LSB and USB refused. 0 at power-on (.bss) and tx_guard_init */
 static volatile uint8_t rx_only;
 
 void tx_guard_set_rx_only(int on)
@@ -1020,6 +1027,23 @@ int tx_guard_rx_only(void)
 int tx_guard_rx_only_mode(int mode)
 {
     return rx_only && (mode == RADIO_LSB || mode == RADIO_USB);
+}
+
+/* DSB chosen (ssb_rx.c): LSB and USB counted both sides, their data refused.
+ * The byte is above tx_guard_emission. 0 at power-on (.bss) and tx_guard_init */
+void tx_guard_set_dsb(int on)
+{
+    dsb = on != 0;
+}
+
+int tx_guard_dsb(void)
+{
+    return dsb;
+}
+
+int tx_guard_dsb_mode(int mode)
+{
+    return dsb && (mode == RADIO_LSB || mode == RADIO_USB);
 }
 
 /* a receive-only page has the receiver: everything refused. 0 at power-on (.bss) and tx_guard_init */
@@ -1138,7 +1162,8 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
               : hold != TXG_HOLD_NONE ? TXG_REGION
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
-              : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* DSB, ISB: receive only */
+              : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
+              : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
               : mode == RADIO_FDV && tx_guard_fdv_locked() ? TXG_LOCKED     /* FreeDV: bench lock */
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY) && ptt_lock ? TXG_PTT_LOCK
@@ -1525,6 +1550,7 @@ void tx_guard_init(void)
     max_pct = TX_GUARD_MAX_POWER_DEFAULT;
     test_fpga = test_fpga_ok = 0;
     rx_only = 0;
+    dsb = 0;
     rx_page = 0;
     fdv_open = 0;
     note.seq = note.shown = 0;

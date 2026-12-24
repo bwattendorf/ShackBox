@@ -1,7 +1,8 @@
 # DSB and ISB receive
 
 ShackBox receives two more kinds of suppressed-carrier AM besides USB and
-LSB. **Receive only**: nothing transmits in them, and every keying is refused while either is chosen.
+LSB. DSB also transmits (DSB-SC, #115; bench check pending, below); ISB
+is **receive only**: every keying is refused while it is chosen.
 
 - **DSB**, double sideband, suppressed carrier: the same audio on both
   sides of a carrier that is not sent. Heard on an SSB receiver it is
@@ -32,7 +33,7 @@ Why a choice inside SSB and not two new modes: DSB and ISB use SSB's
 front end, AGC, band plan and tuning steps; nothing outside the receiver
 has a code for them (CI-V's mode codes, memories, CHIRP, the band
 stacking register, the mode detector), so new modes would have touched
-all of those, and their files, for a receive-only feature. As a choice
+all of those, and their files, for a choice inside SSB. As a choice
 inside SSB, a memory or a PC program still sees USB or LSB.
 
 Not saved: every start is SSB. Not taken while transmitting. Needs
@@ -46,26 +47,60 @@ ISB 300 .. 3000 Hz on each side. The FILTER key and PBT do nothing there
 HPF/LPF do not apply). The SHAPE setting (SET > Function > SSB Filter
 Shape) does: SHARP or SOFT, as in SSB.
 
-## Transmit: not offered
+## Transmit
 
-While DSB or ISB is chosen, **every** keying in LSB and USB is refused,
-whoever keys (microphone PTT, Bluetooth PTT, the console's `tx on`, FT8
-and every automatic source), with the note "mode is receive only
-(DSB/ISB)" (tx_guard's `TXG_RX_ONLY`, `drivers/tx_guard.h`). A
-transmission under way is cut if it is chosen meanwhile (it cannot be:
-the QUICK rows refuse while keyed; the cut is the second line). The other
-modes transmit as before. Back to SSB, transmit is allowed again as far
-as every other safeguard allows (Transmit, the band plan, the power
-ceiling ...). The SHARC's transmitter makes nothing in the DSB and ISB
-mode codes either (`src/dsp/tx.c`, its `default:` case).
+**DSB transmits DSB-SC** (#115): with DSB chosen, a key-up in LSB or USB
+sends what DSB receives: the same audio on both sides of a suppressed
+carrier. What is heard is what is sent, so there is no second setting.
+The SHARC (`src/dsp/tx.c`, DSB's mode code 0x30) runs USB's modulator
+(COMP for the microphone, the Weaver stages with SSB's TX bandwidth, TBW:
+MID 300..2700 Hz) and sends its real part as I with Q = 0: a 1 kHz tone
+gives two equal lines at the carrier +-1 kHz, each half the amplitude,
+about 5.4 kHz occupied in MID (WIDE 100..2900: 5.8 kHz). The peak (|z|,
+the ALC's level from the 6F word) is SSB's, so DSB's PEP is SSB's at the
+same RF POWER; its average power per sideband is lower (the two halves
+share it). The limiter as SSB's. The IF is real, so the transmit IF's
+spectrum inversion and the test FPGA's opposite-sideband question do not
+apply to it. Host-tested (`src/tests/test_dsb_tx.c`): the lines equal
+within 0.5 dB, carrier under -40 dBc, nothing beyond +-3.5 kHz above
+-40 dBc, overdrive held at the peak.
 
-DSB or ISB transmit would need its own modulator and a bench test
-(occupied bandwidth twice SSB's, carrier suppression, spurs on a
-spectrum analyser) before the refusal is lifted. Tested by
-`src/tests/test_tx_guard.c` and `src/tests/test_ssb_rx.c` (every source
-refused, the other modes not; each fails without the refusal) and
-`tools/test_tx_paths.py` (the refusal is in `tx_guard_may_key()`, the
-choice sets it first, the radio task cuts a transmission).
+tx_guard (`drivers/tx_guard.h`, `tx_guard_set_dsb`):
+- the emission is counted both sides of the carrier, -3..+3 kHz, on
+  every band (SSB is counted one side on V/UHF): a DSB carrier within
+  3 kHz of a band edge is refused ("outside the amateur band"), on HF as
+  for SSB, on 6 m and up where USB alone would go;
+- the data modes are refused in DSB (FT8, WSPR, PSK, the ARM's sound and
+  every other `digital` request: "DSB: voice only (data in SSB)",
+  `TXG_DSB_DATA`): their frequencies assume one sideband, and a mirror
+  image 2 x the audio away would land on other stations;
+- everything else as SSB: Transmit, the power ceiling, the SWR trip, the
+  watchdog, the region plans. tx_guard has no phone sub-band rule for
+  any mode (it keeps the whole emission inside the band); DSB is phone,
+  to be used where SSB and AM are.
+
+**ISB: not offered.** While ISB is chosen, **every** keying in LSB and
+USB is refused, whoever keys (microphone PTT, Bluetooth PTT, the
+console's `tx on`, FT8 and every automatic source), with the note "mode
+is receive only (ISB)" (tx_guard's `TXG_RX_ONLY`). A transmission under
+way is cut if it is chosen meanwhile (it cannot be: the QUICK rows refuse
+while keyed; the cut is the second line). The other modes transmit as
+before. The SHARC's transmitter makes nothing in the ISB mode codes
+either (`src/dsp/tx.c`, its `default:` case). ISB transmit would need two
+audio sources and its own bench test.
+
+Tested by `src/tests/test_tx_guard.c` and `src/tests/test_ssb_rx.c`
+(ISB: every source refused, the other modes not; DSB: voice allowed,
+data refused, the band edges +-3 kHz) and `tools/test_tx_paths.py` (the
+rules' places in `tx_guard_may_key()` and `tx_guard_emission()`, the
+choice sets them first, the radio task cuts an ISB transmission).
+
+Bench check before DSB is used on the air (Bruce, 1 %, dummy load, the
+tinySA through the 50 dB attenuator, RBW 200 Hz): USB with DSB chosen,
+`dsp w 7E017FFF` (1 kHz, 7D default): two lines at the carrier +-1 kHz
+within 0.5 dB, the carrier's spot at least 40 dB under them, nothing
+beyond +-3.5 kHz within 40 dB; then speech, the -26 dB width about
+5.4 kHz (MID).
 
 ## How it works
 
