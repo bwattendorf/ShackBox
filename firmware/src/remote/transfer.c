@@ -314,6 +314,13 @@ static const char *home_refused(const char *name, uint32_t size)
         format(why, sizeof why, "%lu bytes; it takes at most %lu (what ShackBox reads)", size, max);
         return why;
     }
+    /* restart.c reads BOOT.BIN into USB's window (load_boot): a bigger one
+     * on the card could not be started again from ShackBox or an app */
+    if (same_text(name, SDP_BOOT) && size > BOOT_FILE_MAX) {
+        format(why, sizeof why, "%lu bytes; it takes at most %lu (what restart reads, stage_mem.h)",
+               size, (uint32_t)BOOT_FILE_MAX);
+        return why;
+    }
     return 0;
 }
 

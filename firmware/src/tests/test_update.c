@@ -784,6 +784,25 @@ static void test_refusals(void)
     CHECK_EQ(writes, 0);
     CHECK_EQ(which_set(&r1, &r2), 1);
 
+    /* a BOOT.BIN bigger than restart.c reads (include/stage_mem.h
+     * BOOT_FILE_MAX): offered, but refused before anything is written */
+    {
+        static struct rel big;
+        uint32_t bsz[FILES] = { 3000, BOOT_FILE_MAX + 1, 1000, 500 };
+
+        CHECK(upd_file_fits("IC-705/BOOT.BIN", BOOT_FILE_MAX));
+        CHECK(!upd_file_fits("IC-705/BOOT.BIN", BOOT_FILE_MAX + 1));
+        CHECK(upd_file_fits("IC-705/APP.BIN", 3u << 20));
+        CHECK(upd_file_fits("IC-705/APPS/BOOT.BIN", BOOT_FILE_MAX + 1));
+        make_rel(&big, 3, 9, "test", "beta", 0, bsz);
+        serving = &big;
+        CHECK_EQ(upd_check(0), 0);
+        CHECK_EQ(upd_get(0), UPD_E_TOOBIG);
+        CHECK_EQ(upd_install(0), UPD_E_TOOBIG);
+        CHECK_EQ(writes, 0);
+        CHECK_EQ(which_set(&r1, &r2), 1);
+    }
+
     /* an update cut off: check and rollback wait for the recovery */
     {
         char p[UPD_PATH];

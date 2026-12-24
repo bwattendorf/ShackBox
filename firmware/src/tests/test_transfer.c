@@ -1,9 +1,10 @@
 /* remote/transfer.c's put on card images in RAM (mkfs.vfat, FAT16 and
- * FAT32), as the console runs it: a BOOT.BIN or APP.BIN bigger than the
- * staging area (beta.2's APP.BIN is 1698496 bytes, STAGE_MAX 1572864)
- * goes to the card a piece at a time and replaces the old file only if
- * its header and CRCs are right; a bad one leaves the old file and no
- * clusters behind. Then a power cut at each card write of a big APP.BIN
+ * FAT32), as the console runs it: an APP.BIN bigger than the staging
+ * area (beta.2's APP.BIN is 1698496 bytes, STAGE_MAX 1572864) goes to the
+ * card a piece at a time and replaces the old file only if its header and
+ * CRCs are right; a bad one leaves the old file and no clusters behind; a
+ * BOOT.BIN bigger than restart.c reads (stage_mem.h BOOT_FILE_MAX) is
+ * refused. Then a power cut at each card write of a big APP.BIN
  * put: a valid APP.BIN (the old or the new) is on the card after every
  * one. Then a card write error at each write after the new entry's,
  * as the old file's clusters are given back: the new file is whole and
@@ -382,11 +383,18 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
     CHECK_EQ(free_now(), free0);
     CHECK(fsck(file));
 
-    /* BOOT.BIN the same way (below BOOT_MAX) */
+    /* a BOOT.BIN this big (below BOOT_MAX, but past what restart.c reads,
+     * stage_mem.h BOOT_FILE_MAX): refused before "ready", nothing taken */
     make_prog(bad, BIG, 0x20100000, 7);
     put("BOOT.BIN", bad, BIG, 0);
-    CHECK(host_text_has("ok BOOT.BIN 1698496 bytes written"));
-    CHECK(card_holds("BOOT.BIN", bad, BIG));
+    CHECK(host_text_has("error: BOOT.BIN: 1698496 bytes; it takes at most 786432"));
+    CHECK(!host_text_has("ready"));
+    CHECK_EQ(feed_left, BIG);
+    {
+        uint32_t c, sz;
+
+        CHECK(fat_find_in(ic705_dir, "BOOT.BIN", 0, &c, &sz) != 0);     /* none made */
+    }
     CHECK(fsck(file));
 
     /* a power cut at each card write of a big APP.BIN put (file_b on the
@@ -1500,16 +1508,28 @@ static void test_room(const char *file, const char *mkfs, int kbytes)
     CHECK(host_text_has("ok APP.BIN 1698496 bytes written"));
     CHECK(card_holds("APP.BIN", file_b, BIG));
     CHECK(guard_whole());
-    make_prog(file_a, MID, 0x20700000, 25);
-    put("BOOT.BIN", file_a, MID, 0);
-    CHECK(host_text_has("ok BOOT.BIN 1000000 bytes written"));
-    CHECK(card_file_is("BOOT.BIN", file_a, MID));
+    /* BOOT.BIN: as big as restart.c reads (BOOT_FILE_MAX, the room)
+     * held whole and written; its image damaged, refused; one byte more,
+     * or 1 MB (within BOOT_MAX), refused before "ready", the old one kept */
+    make_prog(file_a, BOOT_FILE_MAX, 0x20700000, 25);
+    put("BOOT.BIN", file_a, BOOT_FILE_MAX, 0);
+    CHECK(host_text_has("ok BOOT.BIN 786432 bytes written"));
+    CHECK(card_file_is("BOOT.BIN", file_a, BOOT_FILE_MAX));
     CHECK(guard_whole());
-    make_prog(bad, MID, 0x20700000, 26);
-    bad[MID - 1000] ^= 0x40;            /* in the second piece */
-    put("BOOT.BIN", bad, MID, 0);
+    make_prog(bad, BOOT_FILE_MAX, 0x20700000, 26);
+    bad[BOOT_FILE_MAX - 1000] ^= 0x40;
+    put("BOOT.BIN", bad, BOOT_FILE_MAX, 0);
     CHECK(host_text_has("image CRC wrong"));
-    CHECK(card_file_is("BOOT.BIN", file_a, MID));
+    CHECK(card_file_is("BOOT.BIN", file_a, BOOT_FILE_MAX));
+    make_prog(bad, BOOT_FILE_MAX + 1, 0x20700000, 27);
+    put("BOOT.BIN", bad, BOOT_FILE_MAX + 1, 0);
+    CHECK(host_text_has("error: BOOT.BIN: 786433 bytes; it takes at most 786432"));
+    CHECK(!host_text_has("ready"));
+    CHECK_EQ(feed_left, BOOT_FILE_MAX + 1);
+    make_prog(bad, MID, 0x20700000, 28);
+    put("BOOT.BIN", bad, MID, 0);
+    CHECK(host_text_has("error: BOOT.BIN: 1000000 bytes; it takes at most 786432"));
+    CHECK(card_file_is("BOOT.BIN", file_a, BOOT_FILE_MAX));
     CHECK(guard_whole());
 
     /* "load" over the buffers: refused before "ready", nothing taken */

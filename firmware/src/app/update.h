@@ -74,7 +74,14 @@ enum {
     UPD_E_STATE = -47,          /* not now (nothing offered, nothing downloaded ...) */
     UPD_E_FAILED = -48,         /* the update stopped, nothing installed: upd_reason() */
     UPD_E_BROKEN = -49,         /* the card may hold a mix: copy it with a card reader */
+    UPD_E_TOOBIG = -50,         /* a file bigger than ShackBox can use (upd_file_fits): nothing written */
 };
+
+/* 1 if the update's file @path (as the manifest names it, "IC-705/BOOT.BIN")
+ * of @size bytes can be used once installed; 0 not: a BOOT.BIN bigger than
+ * restart.c reads into USB's window (include/stage_mem.h BOOT_FILE_MAX),
+ * which no restart, app start or way back could start again */
+int upd_file_fits(const char *path, uint32_t size);
 
 /* @keys32: the trusted release public keys (1..4, 32 bytes each);
  * @installed_seq and @channel (0 release, 1 beta) the running release.
