@@ -10,6 +10,8 @@
 #include "popup.h"
 #include "radio.h"
 #include "settings.h"
+#include "sleep.h"
+#include "sleep_run.h"
 #include "theme.h"
 #include "lang.h"
 #include "sd_paths.h"
@@ -55,10 +57,17 @@ static uint32_t now_ms(void)
 void display_ui_tick(void)
 {
     int light = display_backlight;
+    int sleep = sleep_run_tick();        /* SET > Function's Power Save rows (sleep.h): dim, asleep */
 
-    if (display_saver_dark(&saver, display_saver_min, radio_tx.on, now_ms())) {
+    if (display_saver_dark(&saver, display_saver_min, radio_tx.on, now_ms()) || sleep == SLEEP_ASLEEP) {
         if (lcd_backlight_level())
             lcd_backlight(0);
+        auto_lit = 0;
+        return;
+    }
+    if (sleep == SLEEP_DIM) {           /* the darkest the automatic backlight goes: still readable */
+        if (lcd_backlight_level() != DISPLAY_PWM_MIN)
+            lcd_backlight(DISPLAY_PWM_MIN);
         auto_lit = 0;
         return;
     }
@@ -76,7 +85,10 @@ void display_ui_tick(void)
 
 int display_ui_input(const struct input_event *e)
 {
-    return display_saver_input(&saver, e, now_ms());
+    int saver_ate = display_saver_input(&saver, e, now_ms());
+    int sleep_ate = sleep_run_input(e);  /* both see every input: each counts from it */
+
+    return saver_ate || sleep_ate;
 }
 
 /* ------------------------------------------------------------ the page */

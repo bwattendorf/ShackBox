@@ -149,6 +149,11 @@ enum str_id {
     STR_MENU_OFF,
     STR_MENU_ON,
     STR_MENU_AUTO_POWER_OFF,
+    STR_MENU_SLEEP,
+    STR_MENU_BACKLIGHT_DIM,
+    STR_MENU_WIFI_OFF_ASLEEP,
+    STR_MENU_BT_OFF_ASLEEP,
+    STR_MENU_GPS_OFF_ASLEEP,
     STR_MENU_TRANSMIT,
     STR_MENU_MAX_TX_POWER,
     STR_MENU_PTT_LOCK,
@@ -2817,6 +2822,11 @@ enum str_id {
 #define STR_MENU_OFF_EN "OFF"
 #define STR_MENU_ON_EN "ON"
 #define STR_MENU_AUTO_POWER_OFF_EN "Auto Power OFF"
+#define STR_MENU_SLEEP_EN "Sleep"
+#define STR_MENU_BACKLIGHT_DIM_EN "Backlight Dim"
+#define STR_MENU_WIFI_OFF_ASLEEP_EN "Wi-Fi Off Asleep (Batt)"
+#define STR_MENU_BT_OFF_ASLEEP_EN "BT Off Asleep (Batt)"
+#define STR_MENU_GPS_OFF_ASLEEP_EN "GPS Off Asleep (Batt)"
 #define STR_MENU_TRANSMIT_EN "Transmit"
 #define STR_MENU_MAX_TX_POWER_EN "Max TX Power"
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
@@ -5485,6 +5495,11 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_OFF",
     "MENU_ON",
     "MENU_AUTO_POWER_OFF",
+    "MENU_SLEEP",
+    "MENU_BACKLIGHT_DIM",
+    "MENU_WIFI_OFF_ASLEEP",
+    "MENU_BT_OFF_ASLEEP",
+    "MENU_GPS_OFF_ASLEEP",
     "MENU_TRANSMIT",
     "MENU_MAX_TX_POWER",
     "MENU_PTT_LOCK",

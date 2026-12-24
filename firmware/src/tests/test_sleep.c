@@ -1,4 +1,4 @@
-/* sleep.c: SET > Power Save's bytes, the dim and sleep timers, waking,
+/* sleep.c: the power save bytes, the dim and sleep timers, waking,
  * the waking input dropped, never while transmitting, and which modules
  * go off on the battery and come back. Also that the sleep code has no
  * way to the transmitter (its source read for the names). */
@@ -311,5 +311,7 @@ int main(void)
     radios();
     no_transmit_path("../../app/sleep.c", 1000);
     no_transmit_path("../../app/sleep.h", 1000);
+    no_transmit_path("../../app/sleep_run.c", 1000);    /* the glue: reads radio_tx.on, keys nothing */
+    no_transmit_path("../../app/sleep_run.h", 500);
     return check_done("test_sleep");
 }
