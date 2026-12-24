@@ -442,7 +442,7 @@ def main():
             ok(v.strip() == "0", "%s: radio_want_tx = %s (only radio_tx_ask may ask)" % (p.relative_to(root), v.strip()))
     ask = body(radio, "radio_tx_ask")
     ok("radio_want_tx = seconds" in ask and "want_src = src" in ask, "radio_tx_ask() only records the request")
-    ok(re.search(r"if \(!by_ptt && (?:!by_key && )?want > tx_guard_ask_max\(asked_src\)\)\s*want = tx_guard_ask_max\(asked_src\);",
+    ok(re.search(r"if \(!by_ptt && (?:!by_key && )?(?:!by_vox && )?want > tx_guard_ask_max\(asked_src\)\)\s*want = tx_guard_ask_max\(asked_src\);",
                  tx_poll) is not None and not re.search(r"want > 30", tx_poll),
        "tx_poll(): a request held to tx_guard_ask_max() of its source (30 s; WSPR its own)")
     take = body(radio, "take_ask")
@@ -1462,7 +1462,8 @@ def main():
        "hs_air_own_header asked only by dr_ui_tx_missing")
     rc0 = strip_comments((root / "drivers/radio.c").read_text())
     ok(re.findall(r"\bradio_tx_check\(([^;]*?)\)\s*(?:\)|:)", rc0) ==
-       ["radio.mode, TXG_SRC_MIC", "radio.mode, by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC"],
+       ["radio.mode, TXG_SRC_MIC",
+        "radio.mode, by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC"],
        "radio.c: radio_tx_check for the source that keys (as tx_guard_may_key's), the PTT's for radio_tx_possible")
     drc = strip_comments((root / "app/dr.c").read_text())
     blk = body(drc, "dr_tx_block")
@@ -1838,9 +1839,48 @@ def main():
        "tx_poll(): CW's and the sweep ID's refusals logged, not silent")
     # upstream's keyer (9bd89ef): BK-IN's keying asks tx_guard as the paddle's
     # own source, and a refusal is not asked again until the paddle is let go
-    ok(len(re.findall(r"tx_guard_may_key\(by_key \? TXG_SRC_KEY : !by_ptt \? asked_src : ptt_src == 2 \? TXG_SRC_BT : TXG_SRC_MIC,",
-                      tx_poll)) == 2,
+    ok(len(re.findall(r"tx_guard_may_key\(by_key \? TXG_SRC_KEY : by_vox \? TXG_SRC_VOX : !by_ptt \? asked_src : "
+                      r"ptt_src == 2 \? TXG_SRC_BT : TXG_SRC_MIC,", tx_poll)) == 2,
        "tx_poll(): BK-IN's keying asks tx_guard (TXG_SRC_KEY), with Transmit OFF and before keying")
+    # -- VOX (#118, drivers/vox.c; tests/test_vox.c has the decision): keyed
+    # only here, as its own source TXG_SRC_VOX, by tx_poll's one path (the
+    # same checks as the PTT's), held open till vox_poll lets it go; never
+    # over a PTT, the paddle or a request; Transmit OFF, a mode it may not
+    # key in, a refusal or a cut turn VOX OFF (the TOT latch clears at once
+    # with no PTT held, so a cut VOX would key again at the next word)
+    ok(re.search(r"\} else if \(vox_st == VOX_KEY && want < 0 && !radio_tx\.on && !by_ptt && !by_key\) \{\s*"
+                 r"want = 1;\s*by_vox = 1;\s*ptt_src = 0;", tx_poll) is not None,
+       "tx_poll(): VOX keys only by want = 1 on tx_poll's path, nothing else holding it, the mic's audio")
+    ok(len(re.findall(r"\bby_vox\s*=\s*1\b", tx_poll)) == 1 and "by_vox" not in radio.replace(tx_poll, ""),
+       "radio.c: by_vox set in one place, and only tx_poll() knows it")
+    ok("vox_st = vox_poll(step_ms, by_vox && radio_tx.on);" in tx_poll and
+       tx_poll.find("vox_st = vox_poll(") < tx_poll.find("vox_st == VOX_KEY"),
+       "tx_poll(): VOX's answer taken once a poll, before the key-up")
+    ok(re.search(r"tx_open = by_ptt \|\| by_key \|\| by_vox;", tx_poll) is not None,
+       "tx_poll(): a VOX transmission held open (its time-out timer the PTT's)")
+    ok(re.search(r"if \(by_vox && vox_st == VOX_UNKEY\)\s*radio_tx\.until = now;", tx_poll) is not None,
+       "tx_poll(): VOX lets go when vox_poll says so")
+    ok(re.search(r"if \(vox_on\(\) && !tx_guard_enabled\(\)\)\s*vox_off\(tx_guard_why_text\(TXG_TX_OFF\)\);", tx_poll)
+       is not None, "tx_poll(): Transmit OFF turns VOX OFF")
+    ok(re.search(r"if \(vox_on\(\) && !tx_guard_vox_mode\(radio\.mode, radio_tx_digital\)\)\s*vox_off\(", tx_poll)
+       is not None, "tx_poll(): a mode VOX may not key in turns it OFF")
+    ok(re.search(r"if \(by_vox && want > 0 && !radio_tx\.on && why != TXG_OK\)\s*vox_off\(tx_guard_why_text\(why\)\);",
+                 tx_poll) is not None, "tx_poll(): VOX refused: OFF, with the reason")
+    end = tx_poll[tx_poll.find("radio_tx_end = 0;"):]
+    m = re.search(r"if \(by_vox && tx_cut\)\s*vox_off\(", end)
+    ok(m is not None and m.start() < end.find("tx_cut = 0;"), "tx_poll(): VOX cut: OFF, before tx_cut is cleared")
+    ok(re.search(r"by_key = 0;\s*by_vox = 0;", tx_poll) is not None, "tx_poll(): by_vox cleared when nothing is keyed")
+    ok("cmd(vox_lvl_sent ? VOX_LVL_ON_WORD : VOX_LVL_OFF_WORD);" in tx_poll and
+       re.search(r"#define VOX_LVL_ON_WORD 0x5B000001u", strip_comments((root / "drivers/vox.h").read_text())) is not None,
+       "tx_poll(): the SHARC's levels (5B) asked for while VOX is ON")
+    vox = strip_comments((root / "drivers/vox.c").read_text())
+    ok(re.search(r"static volatile int vox_is;", vox) is not None and "vox_is = 1;" in body(vox, "vox_set_on"),
+       "drivers/vox.c: OFF at power-on, ON only through vox_set_on()")
+    vso = body(vox, "vox_set_on")
+    ok(0 <= vso.find("if (!tx_on)") < vso.find("vox_is = 1;") and 0 <= vso.find("if (!voice_ok)") < vso.find("vox_is = 1;"),
+       "vox_set_on(): refused with Transmit OFF or outside a voice mode")
+    ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|tx_on|cmd|rf_dac|tx_guard_may_key|tx_guard_keyed)\s*\(", vox) and
+       "radio_want_tx" not in vox, "drivers/vox.c: decides only; keys nothing, sends nothing")
     ok(re.search(r"if\s*\(by_key && !radio_tx\.on\)\s*key_refused\s*=\s*1;", tx_poll) is not None and
        re.search(r"!key_refused\)\s*key_tx_want\s*=\s*1;", body(radio, "radio_key_poll")) is not None,
        "radio_key_poll(): BK-IN refused is not asked again until the paddle is let go")
@@ -2802,10 +2842,10 @@ def duplex_paths(root, files, radio):
     ok(plans and plans[0] == ["src", "radio.mode", "radio.hz", "radio_rx_hz(radio.hz)", "d"],
        "radio_tx_freq(): duplex_plan(src, radio.mode, radio.hz, radio_rx_hz(radio.hz), d): %s" % (plans[:1],))
     asks = call_args(tx_poll, "radio_tx_freq")
-    ok(len(asks) == 1 and asks[0] == ["by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC",
+    ok(len(asks) == 1 and asks[0] == ["by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC",
                                       "&tx_hz", "&dtx"],
        "tx_poll(): radio_tx_freq() (and so duplex_plan()) for the source that would key (as tx_guard_may_key's): %s" % asks)
-    off_check = tx_poll.find("!tx_guard_enabled()")
+    off_check = tx_poll.find("if (want > 0 && !radio_tx.on && !tx_guard_enabled())")
     ok(0 <= tx_poll.find("radio_tx_freq(") < off_check, "tx_poll(): the plan made before the first check")
     mk = call_args(tx_poll, "tx_guard_may_key")
     ok(len(mk) >= 2 and all(len(a) == 4 and a[1] == "tx_hz" for a in mk),

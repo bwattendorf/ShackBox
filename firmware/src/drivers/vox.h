@@ -48,6 +48,13 @@
 #define VOX_HYST 6                      /* 3 dB under the threshold still holds it */
 #define VOX_STALE_MS 250                /* no reading this long: none */
 
+/* the SHARC's levels on and off (dsp/voxlvl.h, dsp/armlink.h): radio.c
+   sends these alone, as VOX goes on and off; the answer is the status
+   word 2A 00 mm ss (VOX_LVL_IS, mm the mic's level, ss the speaker's) */
+#define VOX_LVL_ON_WORD 0x5B000001u
+#define VOX_LVL_OFF_WORD 0x5B000000u
+#define VOX_LVL_IS(w) (((w) & 0xFF000000u) == 0x2A000000u)
+
 /* the poll's answer */
 enum {
     VOX_IDLE,                           /* nothing to do (off, or quiet) */

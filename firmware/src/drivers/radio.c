@@ -47,6 +47,7 @@
 #include "settings.h"
 #include "fm_sql.h"
 #include "txfreq.h"
+#include "vox.h"
 
 static void cmd(uint32_t w);            /* below, with the status words */
 static void status_words(void);
@@ -1523,6 +1524,8 @@ static void file_word(uint32_t w)
         radio_tx.comp_db10 = (int)(w >> 16 & 0x3FF);  /* ours: COMP's meter (dsp/status.c) */
     } else if (type == 1 && (w >> 26 & 3) == 2 && dsp_from_sd) {
         radio_tx.key_hold = (int)(w >> 16 & 1);       /* ours: BK-IN, the keyer busy */
+    } else if (VOX_LVL_IS(w) && dsp_from_sd) {
+        vox_levels((int)(w >> 8 & 0xFF), (int)(w & 0xFF));    /* ours: VOX's levels (dsp/voxlvl.h, #118) */
     } else if (type == 1 || type == 9) {
         radio.smeter = (int)(w >> 16 & 0x3FF);
         radio.ovf = type == 9;
@@ -3034,6 +3037,10 @@ static int tx_poll(void)
     int ptt = ptt_poll(now);
     uint8_t protect_drive;
     static int by_ptt, by_key;          /* by_key: BK-IN, the paddle (upstream's) */
+    static int by_vox;                  /* VOX (#118, drivers/vox.h): the mic's level */
+    static int vox_lvl_sent;            /* the SHARC's levels asked for (VOX_LVL_ON_WORD) */
+    uint32_t step_ms = 0;               /* since the last poll */
+    int vox_st;
     int cw_want = 0;
 
     tx_guard_ptt(ptt_down);
@@ -3052,7 +3059,21 @@ static int tx_poll(void)
         clk_frac = d % TICKS_PER_MS;
         tx_guard_clock(d / TICKS_PER_MS);
         tx_ms += d / TICKS_PER_MS;
+        step_ms = d / TICKS_PER_MS;
     }
+    /* VOX (#118, drivers/vox.h): ON only by the operator, OFF at every
+       start; Transmit OFF or a mode it may not key in turns it OFF; the
+       SHARC's levels asked for while it is ON; then its answer for this
+       poll (keyed: whether a VOX transmission goes on) */
+    if (vox_on() && !tx_guard_enabled())
+        vox_off(tx_guard_why_text(TXG_TX_OFF));
+    if (vox_on() && !tx_guard_vox_mode(radio.mode, radio_tx_digital))
+        vox_off(tx_guard_why_text(TXG_VOX_MODE));
+    if (dsp_from_sd && vox_on() != vox_lvl_sent) {
+        vox_lvl_sent = vox_on();
+        cmd(vox_lvl_sent ? VOX_LVL_ON_WORD : VOX_LVL_OFF_WORD);
+    }
+    vox_st = vox_poll(step_ms, by_vox && radio_tx.on);
 
     /* Network Terminal mode has the PTT: its edges go to the network and
        never key the transmitter (ptt_route.h, docs/NET_TERMINAL.md) */
@@ -3077,6 +3098,12 @@ static int tx_poll(void)
         want = 1;                       /* BK-IN: the paddle (radio_key_poll); kept by tx_open */
         by_key = 1;
         key_tx_want = 0;
+    } else if (vox_st == VOX_KEY && want < 0 && !radio_tx.on && !by_ptt && !by_key) {
+        want = 1;                       /* VOX: speech at the mic; kept by tx_open, let go by vox_poll */
+        by_vox = 1;
+        ptt_src = 0;                    /* the hand mic's audio, the one VOX hears */
+        bt_audio_words();
+        LOGI("VOX: speech at the mic");
     } else if (ptt == 0 && by_ptt) {
         want = 0;
         by_ptt = 0;
@@ -3116,7 +3143,7 @@ static int tx_poll(void)
         /* for the source that would key (tx_guard_may_key's below): D-STAR's
            route is the operator's, not the hotspot's (hs_air.h hs_air_own_header) */
         const char *missing = want > 0 && radio_tx_check ?
-            radio_tx_check(radio.mode, by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC) : 0;
+            radio_tx_check(radio.mode, by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC) : 0;
         /* where it would transmit, worked out in ONE place (radio_tx_freq):
            the frequency shown, or duplex's shown -/+ the repeater offset
            (duplex.h, the operator's FM/DV voice), then dTX or SPLIT on that
@@ -3125,7 +3152,7 @@ static int tx_poll(void)
            receiver's; dtx says what duplex did (for its refusals) */
         struct duplex_tx dtx;
         uint32_t tx_hz;
-        int txf = radio_tx_freq(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+        int txf = radio_tx_freq(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                 &tx_hz, &dtx);
 
         /* every keying path comes here. Both sets of checks hold, each
@@ -3135,10 +3162,10 @@ static int tx_poll(void)
             /* SET > Function > Transmit OFF: tx_guard says so first, for
                every source, whatever else would refuse (its note is the
                screen's "transmit is off") */
-            why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+            why = tx_guard_may_key(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    tx_hz, radio.mode, radio_tx_digital);
             LOGW("TX refused: %s (%s %d)", tx_guard_why_text(why),
-                 by_key ? "BK-IN paddle" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+                 by_key ? "BK-IN paddle" : by_vox ? "VOX" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         } else if (want > 0 && !radio_tx.on && battery_empty()) {
             /* upstream's (9bd89ef): the battery nearly empty and no DC: the
              * PA's supply is the battery (USB only charges it), and gives no
@@ -3203,12 +3230,12 @@ static int tx_poll(void)
             why = TXG_NO_MODE;          /* the hotspot: its network's frames in a DV mode only, never the mic (app/hs_air.h) */
             LOGW("TX refused: the hotspot outside a DV mode");
         } else if (want > 0 && !radio_tx.on && radio.rx) {
-            why = tx_guard_may_key(by_key ? TXG_SRC_KEY : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
+            why = tx_guard_may_key(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    tx_hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)
                 LOGW("TX refused: %s (%lu.%06lu MHz, mode %d, %s %d)", tx_guard_why_text(why),
                      (unsigned long)(tx_hz / 1000000), (unsigned long)(tx_hz % 1000000), radio.mode,
-                     by_key ? "BK-IN paddle" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
+                     by_key ? "BK-IN paddle" : by_vox ? "VOX" : !by_ptt ? "asked by source" : ptt_src == 2 ? "BT PTT" : "mic PTT", !by_ptt ? asked_src : 0);
         }
         /* the transmit frequency is not where the receiver is (duplex, dTX,
            SPLIT, or RIT on): the DSP's word and the LO there first, locked,
@@ -3227,12 +3254,15 @@ static int tx_poll(void)
                  radio_pll_unlk(), (unsigned long)(radio_rx_hz(radio.hz) / 1000000),
                  (unsigned long)(radio_rx_hz(radio.hz) % 1000000));
         }
+        if (by_vox && want > 0 && !radio_tx.on && why != TXG_OK)
+            vox_off(tx_guard_why_text(why));    /* VOX refused (the TX frequency's refusals too): OFF, the operator turns it on again */
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
-            if (!by_ptt && !by_key && want > tx_guard_ask_max(asked_src))
+            if (!by_ptt && !by_key && !by_vox && want > tx_guard_ask_max(asked_src))
                 want = tx_guard_ask_max(asked_src);     /* 30 s; WSPR its 120 */
             tx_digital = radio_tx_digital;
             tx_cut = 0;
-            tx_open = by_ptt || by_key; /* until let go (BK-IN: the keyer idle); the TOT ends it */
+            tx_open = by_ptt || by_key || by_vox;   /* until let go (BK-IN: the keyer idle; VOX:
+                                                       the delay); the TOT ends it */
             for (int i = 0; i < 3; i++)
                 radio_tx.max[i] = 0;
             radio_tx.alcl_max = 0, radio_tx.alcl_min = 0x3FFF;
@@ -3290,6 +3320,7 @@ static int tx_poll(void)
         static uint32_t vd_at;
 
         by_key = 0;                     /* refused, or over */
+        by_vox = 0;
         if (now - vd_at >= 1000u * TICKS_PER_MS) {
             vd_at = now;
             read_vd();
@@ -3410,6 +3441,8 @@ static int tx_poll(void)
     if (by_key && (radio_tx.key_hold == 0 || !is_cw(radio.mode) ||
                    (radio_tx.key_hold < 0 && now - radio_tx.t0 > 2000u * TICKS_PER_MS)))
         radio_tx.until = now;
+    if (by_vox && vox_st == VOX_UNKEY)
+        radio_tx.until = now;           /* VOX: quiet for its delay, or VOX OFF (vox_poll) */
     if ((int32_t)(now - radio_tx.until) < 0 && !tx_cut)
         return 1;
     if (radio_tx_hold && !radio_tx_end && !tx_cut) {    /* a digital mode: its terminator first */
@@ -3423,6 +3456,11 @@ static int tx_poll(void)
                                            not keyed again till the paddle is let go, as the PTT
                                            (tx_guard_ptt clears the TOT latch: only the mic and
                                            BT PTT feed it) */
+    if (by_vox && tx_cut)               /* VOX cut (the time-out timer, Transmit OFF, a latch): OFF, so
+                                           it never keys again by itself (tx_guard_ptt clears the TOT
+                                           latch at once with no PTT held) */
+        vox_off(tx_guard_elapse(0) == TXG_TIME_OUT ? tx_guard_why_text(TXG_TIME_OUT)
+                : !tx_guard_enabled() ? tx_guard_why_text(TXG_TX_OFF) : "a safeguard cut it (the log)");
     tx_cut = 0;
     tx_open = 0;
     memcpy(radio_tx.sub_tx, sublink_regs() + 0x20, sizeof radio_tx.sub_tx);

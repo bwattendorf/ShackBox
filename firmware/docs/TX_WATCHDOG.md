@@ -33,6 +33,14 @@ Operator paths (someone at the radio):
 | BT headset PTT | radio.c `ptt_poll` (`bt_ptt`) | headset PTT held | TOT | yes | yes | yes |
 | DV terminator tail | app/voc_cmd.c `radio_tx_hold` | after PTT let go | +800 ms (`TX_TAIL_MAX_MS`) inside the TOT | yes | yes | yes |
 | Console `tx on [S]` | remote/dsp_cmd.c `cmd_tx` → `radio_tx_ask(S, TXG_SRC_ASKED)` | typed command (USB, or the network console) | 30 s (radio.c), 31 s (tx_guard) | yes | yes | yes |
+| VOX (#118) | drivers/vox.c → radio.c `tx_poll` (`TXG_SRC_VOX`) | speech into the microphone over VOX GAIN, VOX ON (OFF at every start, never saved) | TOT; VOX OFF after any cut or refusal | yes | yes | yes |
+
+VOX is the operator's own (a person talking), so the automatic watchdog
+does not hold it, as it does not hold the mic PTT; PTT Lock does, and
+tx_guard refuses it outside SSB/AM/FM and for any data mode
+(`TXG_VOX_MODE`). Because no hand lets go of anything, a VOX transmission
+cut by the TOT (or anything else) turns VOX OFF: the room's sound cannot
+key the radio again until the operator turns VOX back on.
 
 Automatic paths (keyed with no one at the PTT):
 
