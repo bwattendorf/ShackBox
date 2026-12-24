@@ -1011,6 +1011,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- DV code plugs (Bruce, 2026-12-24: "do we have any manual and software on
+  building code plugs for all of the dv modes we need this as well"; issue
+  #126; [details](docs/IDEAS.md#dv-code-plugs)): per-channel DV fields,
+  contacts, talk groups, RX groups, zones; imports from AnyTone/GD-77/CHIRP
+  exports (published formats and sample files only, no GPL CPS source); a
+  browser builder on the site; a manual chapter. Library first. In progress.
+
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
   on FT8's modulation. Research first: JS8Call is GPL-3.0, never read its

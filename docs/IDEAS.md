@@ -389,6 +389,32 @@ Status: In progress.
   for offline use with its age shown; a page nearest-first by GPS with
   band/mode filters, distance/bearing and TUNE (as the repeater directory).
 
+### DV code plugs
+
+Bruce, 2026-12-24: "do we have any manual and software on building code
+plugs for all of the dv modes we need this as well". Issue #126. In progress.
+
+Today MENU > MEMORY keeps frequency, mode and name per channel
+(`MEMORY.CSV`); the DV settings are one set per mode (SET > DV Modes);
+CHIRP import drops D-STAR calls; `IDS.BIN` gives DMR names.
+
+Wanted:
+- A code plug on the card: channels with each DV mode's own fields (DMR
+  colour code, time slot, talk group or private contact, RX group list;
+  D-STAR UR/RPT1/RPT2 and DR repeater list; YSF DG-ID; P25 NAC and talk
+  group; NXDN RAN; M17 CAN and destination), contact and talk-group lists
+  with names, RX group lists, zones. Selecting a channel sets the mode's
+  settings; transmit stays behind tx_guard and the band plan (a channel
+  outside it is receive-only).
+- Import from common programming-software exports (AnyTone, GD-77/OpenGD77
+  CSV, Icom's D-STAR repeater list CSV) and from CHIRP, with every refused
+  row reported by line. Formats from published documentation and sample
+  files only; no GPL CPS source (qdmr, OpenGD77 CPS and the like) read.
+- A code plug builder page on shackbox.app that runs in the browser
+  (nothing uploaded), writing the card file; a manual chapter.
+- Library first (crates/codeplug, PC tests), then the builder, then the
+  radio's pages.
+
 ### JS8Call (JS8)
 
 Status: Planned (issue #125).
