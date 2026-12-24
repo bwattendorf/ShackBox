@@ -71,6 +71,11 @@ SECTIONS {
     .lowram (NOLOAD) : { *(.lowram*) } > LOW
     .bootgap (NOLOAD) : { __bootgap_start = .; *(.bootgap*) __bootgap_end = .; } > BOOTGAP
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
+    /* include/stage_mem.h: put and restart.c keep to USB's window, the
+       staging area's uncached first 768 KB (0x20840000..0x208FFFFF) */
+    __stage_room = 0x20900000 - 0x20840000;
+    __stagemem_start = 0;
+    __stagemem_end = 0;
 }
 /* the library linked with ARDOP: its session went to HIGH (its section
  * name not changed by a new shackbox-modes), not into .bss's margin */

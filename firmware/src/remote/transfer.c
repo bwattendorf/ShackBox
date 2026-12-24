@@ -27,8 +27,10 @@
  * Received data wait in the staging area (put) or go straight to RAM (load)
  * and are checked against their CRC-32 at the end; a file reaches the card
  * only if it is right, and BOOT.BIN and APP.BIN only with a valid header.
- * A put bigger than the staging area (the ID database, an APP.BIN over
- * 1.5 MB) goes to the card a piece at a time as it arrives, to clusters of
+ * A put bigger than the program's room in the staging area (STAGE_ROOM,
+ * stage_mem.h: APP.BIN's is USB's 768 KB window, its buffers after it;
+ * BOOT.BIN's and an app's all 1.5 MB; the ID database, any APP.BIN) goes
+ * to the card a piece at a time (at most that room) as it arrives, to clusters of
  * its own that become the file only at the end, if the CRC is right: one
  * directory sector written, so that the old file stays whole until then.
  * A big BOOT.BIN or APP.BIN is checked as it goes, its header in the first
@@ -65,6 +67,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "stage_mem.h"
 #include "../app/morse_card.h"
 #include "../app/sha256.h"
 
@@ -72,7 +75,19 @@
 #define GET_PART 4096u                  /* get: read from the card this much at a time */
 #define DEFAULT_DATE 0x5B87             /* 2025-12-07, for a put without one */
 #define GR2_BASE REG32(0xFCFF770C)      /* VDC5: the frame buffer on show */
-#define PIECE    0x100000u              /* a big put: written a MB at a time */
+#define PIECE_MAX 0x100000u             /* a big put: written a MB at a time, or the room (stage_mem.h) */
+
+/* Icom's files, checked by their SHA-256 only when held whole (icom_data),
+ * fit the smallest room, APP.BIN's USB window */
+_Static_assert(SDP_FPGA_MAX <= STAGE_USB_SIZE && SDP_DSPPROG_MAX <= STAGE_USB_SIZE,
+               "Icom's FPGA.BIN and DSPPROG.BIN held whole by put");
+
+/* a big put's piece: the program's room in the staging area, at most a MB
+ * (a whole number of clusters on any card: 768 KB is 12 of 64 KB) */
+static uint32_t piece(void)
+{
+    return STAGE_ROOM < PIECE_MAX ? STAGE_ROOM : PIECE_MAX;
+}
 
 static struct {
     int active;
@@ -82,7 +97,7 @@ static struct {
     int sub;                            /* put: in_dir[sub]'s file; PUT_HOME, PUT_APPS, PUT_MORSE */
     uint32_t size, crc, got, last;
     uint16_t date, time;
-    int big;                            /* bigger than the staging area */
+    int big;                            /* bigger than the room in the staging area (STAGE_ROOM) */
     uint32_t fill, run;                 /* big: in STAGE now; the CRC so far */
     uint32_t limit;                     /* big BOOT.BIN, APP.BIN, app: where it must end; else 0 */
     uint32_t image;                     /* big, limit: the image's CRC so far */
@@ -430,7 +445,7 @@ int cmd_put(int argc, char **argv)
         say("error: %s: %lu bytes; it takes at most %lu\n", rx.name, rx.size, in_dir[rx.sub].max);
         return CMD_OK;
     }
-    rx.big = rx.size > STAGE_MAX;
+    rx.big = rx.size > STAGE_ROOM;     /* stage_mem.h: APP.BIN keeps to USB's window */
     if (rx.stream.first)                /* a big one cancelled part way */
         fat_stream_cancel(&rx.stream);
     if (!ic705_dir && card_open()) {
@@ -457,7 +472,8 @@ int cmd_put(int argc, char **argv)
 extern char __image_start[], __bss_end[];
 
 /* RAM code may use: not the hook's, not BOOT.BIN's, not the program
- * running now (APP.BIN's code and heap), not the stack */
+ * running now (APP.BIN's code and heap, and its buffers in the staging
+ * area, stage_mem.h), not the stack */
 static int ram_free(uint32_t a, uint32_t n)
 {
     uint32_t e = a + n;
@@ -465,6 +481,8 @@ static int ram_free(uint32_t a, uint32_t n)
     if (e < a || a < APP_MIN || e > RAM_STACK)
         return 0;
     if (a < (uint32_t)__bss_end && e > (uint32_t)__image_start)
+        return 0;
+    if (a < STAGE_MEM_HI && e > STAGE_MEM_LO)
         return 0;
     return e <= APP_MAX || a >= BOOT_MAX;
 }
@@ -487,6 +505,9 @@ int cmd_load(int argc, char **argv)
             " not this program's %08lx..%08lx)\n", a, a + rx.size - 1,
             APP_MIN, APP_MAX - 1, BOOT_MAX, RAM_STACK - 1,
             (uint32_t)__image_start, (uint32_t)__bss_end - 1);
+        if (STAGE_MEM_HI > STAGE_MEM_LO)
+            say("error: nor its buffers in the staging area, %08lx..%08lx\n",
+                STAGE_MEM_LO, STAGE_MEM_HI - 1);
         return CMD_OK;
     }
     rx.name[0] = 0;
@@ -619,7 +640,7 @@ static int piece_out(void)
     if (rx.got == rx.fill && rx.fill >= 4 && !memcmp(STAGE, ICOM_PACKAGE, 4))
         rx.why = "it starts as an Icom update package does";    /* nothing of it written */
     if (rx.limit) {
-        if (rx.got == rx.fill) {        /* the first piece (a MB): the header */
+        if (rx.got == rx.fill) {        /* the first piece (piece()): the header */
             const char *why = rx.sub == PUT_APPS ? app_why(STAGE, rx.size) :
                               check_head(STAGE, rx.size, rx.limit);
 
@@ -646,14 +667,14 @@ static void receive(void)
     uint32_t want = rx.size - rx.got;
     int k;
 
-    if (rx.big && want > PIECE - rx.fill)
-        want = PIECE - rx.fill;
+    if (rx.big && want > piece() - rx.fill)
+        want = piece() - rx.fill;
     k = remote_read(rx.big ? STAGE + rx.fill : rx.dest + rx.got, want);
     if (k) {
         rx.got += k;
         rx.fill += k;
         rx.last = ticks();
-        if (rx.big && (rx.fill == PIECE || rx.got >= rx.size) && piece_out()) {
+        if (rx.big && (rx.fill == piece() || rx.got >= rx.size) && piece_out()) {
             say(PROMPT);
             return;
         }

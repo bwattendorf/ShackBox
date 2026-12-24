@@ -31,6 +31,15 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #undef STAGE
 #define STAGE stage
 
+/* the room put has in it (include/stage_mem.h STAGE_ROOM) and the running
+ * program's buffers there (STAGE_MEM_LO..STAGE_MEM_HI): BOOT.BIN's, all of
+ * it and none, unless a test says APP.BIN's (test_room) */
+static uint32_t room = STAGE_MAX, mem_lo, mem_hi;
+#define STAGE_ROOM   room
+#define STAGE_MEM_LO mem_lo
+#define STAGE_MEM_HI mem_hi
+#include "stage_mem.h"
+
 /* one of Icom's files' SHA-256, in transfer.c's list for this test only:
  * the test's own text (make_text(.., 20000, 99)), as no Icom file may be
  * here; the real ones are tools/release.py's (test_release.py checks) */
@@ -1424,8 +1433,122 @@ static void test_get(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* ------------------- APP.BIN's room: USB's window (include/stage_mem.h) */
+
+#define APP_ROOM STAGE_USB_SIZE         /* 786432: then APP.BIN's buffers */
+#define MID      1000000u               /* past APP.BIN's room, within BOOT.BIN's */
+#define GUARD    0xA5
+
+/* the staging area past APP.BIN's room: its buffers there (FT8's ring,
+ * RECORD's), which put must never write */
+static void guard_set(void)
+{
+    memset(stage + APP_ROOM, GUARD, STAGE_MAX - APP_ROOM);
+}
+
+static int guard_whole(void)
+{
+    for (uint32_t i = APP_ROOM; i < STAGE_MAX; i++)
+        if (stage[i] != GUARD)
+            return 0;
+    return 1;
+}
+
+static void test_room(const char *file, const char *mkfs, int kbytes)
+{
+    char a0[16] = "20900000", a1[16] = "1000", a2[16] = "0";
+    char *load_argv[] = { a0, a1, a2 };
+    uint32_t d;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    room = APP_ROOM;
+    mem_lo = STAGE_MEM_START;
+    mem_hi = STAGE_MEM_END;
+    guard_set();
+
+    /* as big as the room: held whole, as a small one */
+    make_text(file_a, APP_ROOM, 21);
+    put("WORLD.MAP", file_a, APP_ROOM, 0);
+    CHECK(host_text_has("ok WORLD.MAP 786432 bytes written"));
+    CHECK(card_file_is("WORLD.MAP", file_a, APP_ROOM));
+    CHECK(guard_whole());
+
+    /* bigger than the room (BOOT.BIN held these whole): streamed, in
+     * pieces no bigger than the room; nothing past it written */
+    make_text(file_b, APP_ROOM + 1, 22);
+    put("WORLD.MAP", file_b, APP_ROOM + 1, 0);
+    CHECK(host_text_has("ok WORLD.MAP 786433 bytes written"));
+    CHECK(card_file_is("WORLD.MAP", file_b, APP_ROOM + 1));
+    CHECK(guard_whole());
+    make_text(file_a, MID, 23);
+    put("WORLD.MAP", file_a, MID, 0);
+    CHECK(host_text_has("ok WORLD.MAP 1000000 bytes written"));
+    CHECK(card_file_is("WORLD.MAP", file_a, MID));
+    CHECK(guard_whole());
+
+    /* a big APP.BIN and a 1 MB BOOT.BIN: streamed, their headers and
+     * image CRCs checked piece by piece, as before */
+    make_prog(file_b, BIG, 0x20100000, 24);
+    put("APP.BIN", file_b, BIG, 0);
+    CHECK(host_text_has("ok APP.BIN 1698496 bytes written"));
+    CHECK(card_holds("APP.BIN", file_b, BIG));
+    CHECK(guard_whole());
+    make_prog(file_a, MID, 0x20700000, 25);
+    put("BOOT.BIN", file_a, MID, 0);
+    CHECK(host_text_has("ok BOOT.BIN 1000000 bytes written"));
+    CHECK(card_file_is("BOOT.BIN", file_a, MID));
+    CHECK(guard_whole());
+    make_prog(bad, MID, 0x20700000, 26);
+    bad[MID - 1000] ^= 0x40;            /* in the second piece */
+    put("BOOT.BIN", bad, MID, 0);
+    CHECK(host_text_has("image CRC wrong"));
+    CHECK(card_file_is("BOOT.BIN", file_a, MID));
+    CHECK(guard_whole());
+
+    /* "load" over the buffers: refused before "ready", nothing taken */
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("not free RAM"));
+    CHECK(host_text_has("staging area, 20900000..209bffff"));
+    CHECK(!host_text_has("ready"));
+    CHECK(!transfer_busy());
+    format(a0, sizeof a0, "%s", "209bfff0");   /* its last bytes */
+    format(a1, sizeof a1, "%s", "16");
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("not free RAM"));
+    CHECK(!transfer_busy());
+    format(a0, sizeof a0, "%s", "208ffc00");   /* USB's window up to them: as before */
+    format(a1, sizeof a1, "%s", "1024");
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("ready"));
+    CHECK(transfer_busy());
+    transfer_cancel();
+    format(a1, sizeof a1, "%s", "1025");       /* one byte into them */
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("not free RAM"));
+    CHECK(!transfer_busy());
+    CHECK(guard_whole());
+    CHECK(fsck(file));
+
+    room = STAGE_MAX;                   /* BOOT.BIN's again */
+    mem_lo = mem_hi = 0;
+    restart();
+}
+
 int main(void)
 {
+    test_room("xroom16.img", "mkfs.vfat -C -F 16", 32768);
+    test_room("xroom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_get("xget16.img", "mkfs.vfat -C -F 16", 32768);
     test_get("xget32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_volume("xfer16.img", "mkfs.vfat -C -F 16", 32768);
