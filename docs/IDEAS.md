@@ -730,7 +730,8 @@ radio's own Wi-Fi refresh comes once its TLS is proven on the radio.
 
 ### WIRES-X rooms and nodes
 
-Status: Planned, research first (Bruce, 2026-12-23; issue #92).
+Status: In progress (Bruce, 2026-12-23; issue #92). YSF/FCS room picker
+built, not on a radio (2026-12-24, cloud-rest).
 
 C4FM (YSF) already receives and transmits on RF (Open705's work), the DG-ID
 is a setting, and the hotspot links to YSF reflectors over Wi-Fi (receive).
@@ -758,6 +759,15 @@ dvref.com/aup/ before any code fetches it), cached on the card, credited.
 FCS rooms: the list is public, but no protocol document outside GPL
 programs was found, so FCS linking waits. Later maybe: accept the analog
 "#nnnnn" form as a shortcut to pick a YSF room.
+
+Built (2026-12-24, cloud-rest; not on a radio): DV GW SETUP > LIST on the
+YSF NET lists the YSF rooms in DVDIR.BIN with its search; a pick fills
+SERVER and PORT as typing them does, LINK ON / OFF is on the LIST page
+too (the existing YSF link), and the title shows the room linked. FCS
+rooms are listed greyed, "FCS link not built yet". Five digits typed in
+SEARCH pick that YSF room when exactly one has that number. The radio
+says "YSF rooms", never WIRES-X; no Yaesu names or artwork; nothing new
+transmits (app/dvdir_pick.c, app/hotspot_ui.c, tests/test_dvdir_pick.c).
 
 ## Receive-only decoders
 

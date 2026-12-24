@@ -14,30 +14,78 @@ int dvdir_pick_net(const struct settings *s)
     return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 ? s->hsx_net : HSN_DEXTRA;
 }
 
-uint32_t dvdir_pick_mask(int net)
+/* The LIST, one row a kind a NET shows: how a pick of it fills SETUP,
+ * or why it is greyed. A network's kinds are its rows; a new network or
+ * kind is a new row. Only kinds with ShackBox's own link code are
+ * pickable; the rest are listed so the operator sees them, greyed. */
+enum { HOW_HOST = 100, HOW_DEXTRA };    /* above the DVG_* reasons */
+static const struct pick_row {
+    uint8_t net, kind, how;             /* HSN_*, SBX_DV_*, HOW_* or a DVG_* reason */
+} rows[] = {
+    { HSN_DMR,    SBX_DV_DMR, HOW_HOST },       /* hbp.c: SERVER, PORT */
+    { HSN_DMR,    SBX_DV_XLX, DVG_XLX_DMR },
+    { HSN_YSF,    SBX_DV_YSF, HOW_HOST },       /* ysfnet.c: SERVER, PORT */
+    { HSN_YSF,    SBX_DV_FCS, DVG_FCS },        /* no FCS link (WIRESX_RESEARCH.md) */
+    { HSN_M17,    SBX_DV_M17, HOW_HOST },       /* m17net.c: SERVER, PORT */
+    { HSN_DEXTRA, SBX_DV_XRF, HOW_DEXTRA },     /* dextra.c: REFL, HOST */
+};
+#define N_ROWS ((int)(sizeof rows / sizeof rows[0]))
+
+static int net_of(int net)
 {
-    switch (net) {
-    case HSN_DMR: return SBX_DV_BIT(SBX_DV_DMR) | SBX_DV_BIT(SBX_DV_XLX);
-    case HSN_YSF: return SBX_DV_BIT(SBX_DV_YSF);
-    case HSN_M17: return SBX_DV_BIT(SBX_DV_M17);
-    default:      return SBX_DV_BIT(SBX_DV_XRF);
-    }
+    return net == HSN_DMR || net == HSN_YSF || net == HSN_M17 ? net : HSN_DEXTRA;
 }
 
-/* the one kind @net links to */
-static int own_kind(int net)
+static const struct pick_row *row_of(int net, int kind)
 {
-    switch (net) {
-    case HSN_DMR: return SBX_DV_DMR;
-    case HSN_YSF: return SBX_DV_YSF;
-    case HSN_M17: return SBX_DV_M17;
-    default:      return SBX_DV_XRF;
-    }
+    net = net_of(net);
+    for (int i = 0; i < N_ROWS; i++)
+        if (rows[i].net == net && rows[i].kind == kind)
+            return &rows[i];
+    return 0;
+}
+
+uint32_t dvdir_pick_mask(int net)
+{
+    uint32_t m = 0;
+
+    net = net_of(net);
+    for (int i = 0; i < N_ROWS; i++)
+        if (rows[i].net == net)
+            m |= SBX_DV_BIT(rows[i].kind);
+    return m;                           /* never 0: every NET has rows */
+}
+
+int dvdir_pick_grey(int net, int kind, int supported)
+{
+    const struct pick_row *r = row_of(net, kind);
+
+    if (!r)
+        return DVG_NO;
+    if (r->how < HOW_HOST)
+        return r->how;                  /* listed, no link for it */
+    return supported == 1 ? DVG_OK : DVG_NO;
 }
 
 int dvdir_pick_ok(int net, int kind, int supported)
 {
-    return supported == 1 && kind == own_kind(net);
+    return dvdir_pick_grey(net, kind, supported) == DVG_OK;
+}
+
+int dvdir_pick_room(const char *q, uint32_t *n)
+{
+    uint32_t v = 0;
+    int i;
+
+    for (i = 0; q[i]; i++) {
+        if (q[i] < '0' || q[i] > '9' || i >= 5)
+            return 0;
+        v = v * 10 + (uint32_t)(q[i] - '0');
+    }
+    if (i != 5 || !v)
+        return 0;
+    *n = v;
+    return 1;
 }
 
 /* hs_set.c host_ok's rule (SERVER): letters, digits, '.', '-', under 40 */
@@ -58,9 +106,13 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
     int n;
 
     memset(f, 0, sizeof *f);
-    if (!dvdir_pick_ok(net, e->kind, e->supported))
-        return e->kind == SBX_DV_XLX ? "XLX: not on the DMR link yet"
-                                     : "ShackBox cannot link this one yet";
+    switch (dvdir_pick_grey(net, e->kind, e->supported)) {
+    case DVG_OK:        break;
+    case DVG_XLX_DMR:   return "XLX: not on the DMR link yet";
+    case DVG_FCS:       return "FCS link not built yet";
+    case DVG_NOT_BUILT: return "link not built yet";
+    default:            return "ShackBox cannot link this one yet";
+    }
     memcpy(host, e->host, sizeof host);
     host[sizeof host - 1] = 0;
     n = (int)strlen(host);
@@ -68,7 +120,7 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
         return "no host in the directory";
     if (n >= (int)sizeof f->host)
         return "host longer than SETUP's 39 characters: type it";
-    if (own_kind(net) == SBX_DV_XRF) {
+    if (row_of(net, e->kind)->how == HOW_DEXTRA) {
         char name[sizeof e->name];
 
         memcpy(name, e->name, sizeof name);
@@ -88,7 +140,7 @@ const char *dvdir_pick_fill(int net, const struct sbx_dv_entry *e, struct dvdir_
         return "bad port";
     memcpy(f->host, host, (unsigned)n + 1);
     if (e->port)
-        format(f->port, sizeof f->port, "%d", e->port);
+        format(f->port, sizeof f->port, "%d", (int)e->port);
     return 0;
 }
 

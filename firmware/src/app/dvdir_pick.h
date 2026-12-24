@@ -18,9 +18,10 @@
  * hs_core.h HSN_DMR, HSN_YSF, HSN_M17 or HSN_DEXTRA */
 int dvdir_pick_net(const struct settings *s);
 
-/* the kinds the LIST shows for @net, as an sbx_dvdir_filter kind mask:
- * DMR: DMR masters and XLX (XLX greyed: the DMR link logs in to a
- * Homebrew master only); YSF: YSF; M17: M17; DExtra: XRF */
+/* the kinds the LIST shows for @net, as an sbx_dvdir_filter kind mask
+ * (dvdir_pick.c's table, one row a kind): DMR: DMR masters and XLX (XLX
+ * greyed: the DMR link logs in to a Homebrew master only); YSF: YSF rooms
+ * and FCS rooms (FCS greyed: no FCS link yet); M17: M17; DExtra: XRF */
 uint32_t dvdir_pick_mask(int net);
 
 /* 1 if an entry of @kind (with its @supported byte) can be picked on
@@ -65,5 +66,14 @@ void dvdir_pick_query(char *out, int cap, const char *q);
 /* the file's age for the footer: "3 h", "2 d", "40 min"; "?" when either
  * time is 0 (not known) or it is from the future */
 void dvdir_pick_age(uint32_t built_unix, uint32_t now_unix, char *out, int size);
+
+/* why a row is greyed, for the page's words (tr() strings): DVG_OK
+ * pickable; DVG_NO not linkable (the directory's supported byte not 1, or
+ * not @net's kind); the rest a kind @net lists that ShackBox has no link
+ * for (the table's) */
+enum dvdir_grey { DVG_OK, DVG_NO, DVG_XLX_DMR, DVG_FCS, DVG_NOT_BUILT };
+int dvdir_pick_grey(int net, int kind, int supported);
+/* 1 and *@n if @q is a room number typed whole: exactly five digits, not 0 */
+int dvdir_pick_room(const char *q, uint32_t *n);
 
 #endif
