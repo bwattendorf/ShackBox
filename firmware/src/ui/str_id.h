@@ -3270,7 +3270,7 @@ enum str_id {
 #define STR_SETUP_NARROWED_EN "Band plan: %s"
 #define STR_SETUP_WIFI_EN "Wi-Fi"
 #define STR_SETUP_WIFI_IS_EN "Wi-Fi: %s"
-#define STR_SETUP_WIFI_TEXT_EN "WLAN SET: pick your network and type its password there, then come back here. Or edit WIFI.TXT in \\IC-705 on the card. No Wi-Fi? NEXT."
+#define STR_SETUP_WIFI_TEXT_EN "WLAN SET: pick your network and type its password there, then come back here. Or edit WIFI.TXT on the card from a PC. No Wi-Fi? NEXT."
 #define STR_SETUP_WLAN_SET_EN "WLAN SET"
 #define STR_SETUP_DONE_EN "All set"
 #define STR_SETUP_SUM_STATION_EN "Call %s, grid %s"
