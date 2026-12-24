@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action https://formspree.io">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="How to reach the ShackBox project: findings and bugs, questions and ideas, and security reports.">
 <meta name="color-scheme" content="light dark">
@@ -80,6 +80,39 @@
       </div>
     </div>
 
+    <div class="sbox feedback-box" id="feedback">
+      <h3>Send a suggestion, a bug or a comment</h3>
+      <p>No GitHub account needed. What you write is sent to the project by email through
+      <a href="https://formspree.io/">Formspree</a>, a form service; it is not published.</p>
+      <p id="feedback-soon">The form opens here very soon. Until then, write to
+      <a href="mailto:contact@shackbox.app">contact@shackbox.app</a> or use GitHub above.</p>
+      <!-- Bruce: make a free Formspree form (with your personal email), then put its ID in
+           place of PLACEHOLDER below, take out "hidden" on the form and the feedback-soon
+           paragraph above, and run node tools/site_test/test_contact_form.mjs. -->
+      <form class="fb-form" id="feedback-form" action="https://formspree.io/f/PLACEHOLDER" method="post" hidden>
+        <label for="fb-kind">What is it?</label>
+        <select id="fb-kind" name="kind">
+          <option>Suggestion</option>
+          <option>Bug</option>
+          <option>Comment</option>
+        </select>
+        <label for="fb-message">Your message <span class="small">(required)</span></label>
+        <textarea id="fb-message" name="message" rows="7" required maxlength="5000"
+          placeholder="For a bug: the ShackBox release, what you did, what happened and what you expected."></textarea>
+        <label for="fb-version">ShackBox release <span class="small">(optional, SET &gt; Others)</span></label>
+        <input id="fb-version" name="version" type="text" maxlength="80" autocomplete="off">
+        <label for="fb-call">Callsign <span class="small">(optional)</span></label>
+        <input id="fb-call" name="callsign" type="text" maxlength="16" autocomplete="off">
+        <label for="fb-email">Your email, if you would like a reply <span class="small">(optional)</span></label>
+        <input id="fb-email" name="email" type="email" maxlength="120" autocomplete="email">
+        <div class="fb-trap" aria-hidden="true"><label for="fb-gotcha">Leave this empty</label>
+        <input id="fb-gotcha" name="_gotcha" type="text" tabindex="-1" autocomplete="off"></div>
+        <p class="small">Please do not send passwords, <code>WIFI.TXT</code>, serial numbers or
+        backup files. Your email is used only to answer you.</p>
+        <button class="btn primary" type="submit">Send</button>
+      </form>
+    </div>
+
     <div class="sbox email-box" id="contact-email">
       <h3>Email</h3>
       <p>For anything that does not fit on GitHub:
@@ -126,7 +159,8 @@
     </ul>
     <p class="small">Email: <a href="mailto:contact@shackbox.app">contact@shackbox.app</a></p>
     <p class="small">Icom and IC-705 are trademarks of Icom Inc. ShackBox is not affiliated with
-    Icom. This site has no tracking, no analytics and no cookies, and loads nothing from other sites.</p>
+    Icom. This site has no tracking, no analytics and no cookies, and loads nothing from other sites.
+    The feedback form sends only what you type to Formspree, which emails it to the project.</p>
   </div>
 </footer>
 </body>

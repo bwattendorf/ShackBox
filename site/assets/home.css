@@ -399,3 +399,16 @@ dialog#lightbox[open] { animation: zoom .25s ease; }
 .check-box { margin-top: 1.5rem; margin-bottom: 3rem; }
 .check-box ul { margin: .4rem 0 .6rem; padding-left: 1.2rem; }
 .check-box li { margin: .3rem 0; }
+
+/* the Contact page's feedback form (site/contact, Formspree) */
+.feedback-box { margin-top: 1.2rem; }
+.fb-form { display: grid; gap: .45rem; margin-top: .8rem; max-width: 40rem; }
+.fb-form label { font-weight: 600; margin-top: .4rem; }
+.fb-form input, .fb-form select, .fb-form textarea {
+  font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: .5rem .6rem; width: 100%; box-sizing: border-box;
+}
+.fb-form textarea { resize: vertical; }
+.fb-form input:focus, .fb-form select:focus, .fb-form textarea:focus { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.fb-form button { justify-self: start; margin-top: .4rem; }
+.fb-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
