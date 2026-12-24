@@ -52,6 +52,21 @@ screen self-test, then Bruce's radio test and his OK to publish. New
 transmit paths stay bench-locked until Bruce's bench check; services
 waiting on a reply stay OFF.
 
+**APP.BIN IS FULL (2026-12-24, measured):** APP.BIN's code, data and
+.bss share one region; bench-1223 has 34,848 bytes free against the
+32,768 floor (~2 KB of room). CW skimmer (+88 KB), MSK144 (+77 KB),
+FST4W (~1 MB), WEFAX (+11 KB), IL2P/FX.25/9600 (+20 KB) and P25 trunk
+(+18 KB) cannot go into APP.BIN. Bruce asked to "keep going" with the
+proposed defaults (2026-12-24): heavy modes become card apps
+(APPS\NAME.BIN via the app kit, like XARA/HAMCLOCK) launched from DIGITAL
+tiles, JS8 too if it does not fit; NO change to APP.BIN's memory map in
+this release (the proposed move of LVGL/rec/spectrum buffers into the
+staging area's cached tail, ~660 KB, needs Bruce's explicit OK, a
+high-effort review and a full radio test; planned right after the
+release). NTP over Wi-Fi and a DX cluster page: OFF by default, the user
+types the server, a Services row each. The VARA receive-only monitor
+waits for EA5HVK's reply. Never lower RAM_MARGIN to make room.
+
 **TONIGHT TO 10:00 TOMORROW (Bruce, 2026-12-23 ~14:30, replaces "no
 builds after 15:00"):** "lets load the 4th" (the 4th build of the day,
 master 17521d905, onto the site's SD builder once its UI self-test passes
