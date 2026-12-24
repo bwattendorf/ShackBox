@@ -233,7 +233,7 @@ static void plan(uint32_t now)
     else if (d == SBX_WX_DONE_BAD_RES || !f->last_res)
         lv_snprintf(u.plan_text, sizeof u.plan_text, "%s", tr(STR_WX_NOTHING_DUE));
     else if (d == SBX_WX_DONE_OK)
-        lv_snprintf(u.plan_text, sizeof u.plan_text, tr(f->unchecked ? STR_WX_FETCHED_UNCHECKED : STR_WX_FETCHED),
+        lv_snprintf(u.plan_text, sizeof u.plan_text, tr_id(f->unchecked ? STR_WX_FETCHED_UNCHECKED : STR_WX_FETCHED),
                     wx_res_name(f->last_res));
     else if (f->last_net != TCPS_IDLE && f->last_net != TCPS_OPEN && f->last_net != TCPS_CLOSED)
         lv_snprintf(u.plan_text, sizeof u.plan_text, tr(STR_WX_FETCH_NET), wx_res_name(f->last_res),
