@@ -52,6 +52,7 @@ enum tx_guard_why {
     TXG_BENCH_4M,                       /* 4 m (70 MHz), locked until bench-checked: TX_GUARD_4M_CHECKED */
     TXG_DSB_DATA,                       /* DSB chosen: the data modes refused (voice only): tx_guard_set_dsb */
     TXG_TX_FREQ,                        /* duplex/dTX/SPLIT: no transmit frequency to be had, or the LO not there (radio.c) */
+    TXG_BUSY,                           /* Busy Lockout on, and the channel busy (FM, DV): tx_guard_set_bcl */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -526,6 +527,24 @@ int tx_guard_latched(void);
  * and are not held by it. */
 int tx_guard_ptt_lock(void);
 void tx_guard_set_ptt_lock(int on);
+
+/* Busy Channel Lockout (SET > Function > Busy Lockout, issue #121; OFF
+ * by default, saved: settings byte 948, exactly TXG_BCL_SAVED_ON ON). On,
+ * a key-up in FM or a digital voice mode is refused, TXG_BUSY ("busy
+ * channel"), while the channel is busy: radio.c says so before each
+ * key-up (tx_guard_set_busy: FM, the squelch open; DV, a call coming in),
+ * on the RECEIVE frequency (for a repeater, its output). Every source,
+ * after every other check: it only turns a yes into a no, never a
+ * refusal into a yes, never changes another refusal's reason, keys
+ * nothing and never cuts a transmission already going (only the key-up
+ * asks). With SQL fully open (below its middle) the FM squelch is always
+ * open, so every key-up is refused: set SQL to use it. */
+#define TXG_BCL_SAVED_ON 0x5A
+int tx_guard_bcl_of(uint8_t saved);     /* the saved byte as the setting: 1 only for TXG_BCL_SAVED_ON */
+void tx_guard_set_bcl(int on);
+int tx_guard_bcl(void);
+void tx_guard_set_busy(int busy);
+int tx_guard_busy(void);
 
 /* Open705's test FPGA (app/fpga_choice.h): its transmit path is not
  * checked yet for harmonics and spurs against stock's (Open705's

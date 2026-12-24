@@ -28,6 +28,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_BENCH_4M] = "4 m: not bench-checked yet",
     [TXG_DSB_DATA] = "DSB: voice only (data in SSB)",
     [TXG_TX_FREQ] = "no usable TX frequency (duplex/dTX/SPLIT)",
+    [TXG_BUSY] = "busy channel",
 };
 
 const char *tx_guard_why_text(int why)
@@ -997,6 +998,35 @@ void tx_guard_set_ptt_lock(int on)
     ptt_lock = on != 0;
 }
 
+/* Busy Lockout: OFF at power-on (.bss) until the settings say, and the
+ * channel quiet until radio.c says otherwise */
+static volatile uint8_t bcl_on, bcl_busy;
+
+int tx_guard_bcl_of(uint8_t saved)
+{
+    return saved == TXG_BCL_SAVED_ON;
+}
+
+void tx_guard_set_bcl(int on)
+{
+    bcl_on = on != 0;
+}
+
+int tx_guard_bcl(void)
+{
+    return bcl_on;
+}
+
+void tx_guard_set_busy(int busy)
+{
+    bcl_busy = busy != 0;
+}
+
+int tx_guard_busy(void)
+{
+    return bcl_busy;
+}
+
 /* the Open705 test FPGA: both 0 at power-on (.bss) and tx_guard_init */
 static volatile uint8_t test_fpga;      /* the radio runs on it */
 static volatile uint8_t test_fpga_ok;   /* the operator allowed transmit on it, this start */
@@ -1176,6 +1206,8 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
         why = tx_guard_freq(hz, mode, digital);
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src) && !four_m_open() && emission_in_4m(hz, mode, digital))
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
+    if (why == TXG_OK && bcl_on && bcl_busy && (mode == RADIO_FM || RADIO_MODE_DV(mode)))
+        why = TXG_BUSY;                 /* Busy Lockout: last, so only a yes becomes a no */
     if (why != TXG_OK) {
         note_set("TX refused:", tx_guard_why_text(why));
         if (src >= 0 && src < TXG_SRC_N) {
@@ -1525,6 +1557,7 @@ void tx_guard_init(void)
     tot_min = TX_GUARD_TOT_DEFAULT;
     st.seen = st.beats;
     ptt_lock = 0;                       /* off at every start (Bruce 2026-12-19) */
+    bcl_on = bcl_busy = 0;              /* Busy Lockout: OFF until the settings say */
     bbs_auto = 0;                      /* the BBS's AUTO OFF at every start */
     hs_unattended = 0;                 /* the hotspot's too */
     au.touch_seen = au.touch;           /* power-on: a press of POWER, a touch */

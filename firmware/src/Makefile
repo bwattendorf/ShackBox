@@ -717,6 +717,9 @@ export TEST_SRC_duplex := drivers/tx_guard.c
 # test_txfreq: dTX (XIT) and SPLIT, the transmit frequency tx_guard judges (drivers/txfreq.c, #included)
 TESTS += txfreq
 export TEST_SRC_txfreq := drivers/tx_guard.c
+
+# test_bcl: Busy Channel Lockout, only refusing (drivers/tx_guard.c, #included)
+TESTS += bcl
 # test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)
 TESTS += fdv_tx
 # test_fdv_app: FREEDV.BIN's modem task sends and holds only while the PTT
