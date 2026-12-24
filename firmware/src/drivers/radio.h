@@ -304,6 +304,18 @@ extern struct radio_keyer radio_key;
 extern volatile int radio_key_paddle;   /* the paddle now: bit 0 dot, bit 1 dash */
 /* WFM in mono only, though the station is stereo (our DSP; the 66 word) */
 extern int radio_wfm_mono;
+/* FM's tone squelch (drivers/tone_sql.h, our DSP's dsp/tonesq.c, the 5C
+ * word): what is sent and decoded (any task sets it; the radio task sends
+ * it on a change), the 1750 Hz burst while held (sent at once; only an FM
+ * transmission tx_guard allowed carries it), and the SHARC's last
+ * reading (bits 14..0 of its own status word, 2C 00 rr rr, our DSP's
+ * only; dsp/armlink.h). With TSQL or DTCS the FM audio
+ * opens only on the tone (squelch()). Nothing here keys the radio. */
+#include "tone_sql.h"
+extern struct tone_cfg radio_tone;
+extern volatile int radio_tone_burst;
+extern volatile int radio_tone_reading;
+extern volatile int radio_tone_open;    /* the tone squelch's gate now (1 with OFF/TONE) */
 /* headphones in the [SP] jack (the sub-CPU's EXTSPK): the speaker is off */
 int radio_phones(void);
 /* the radio task, every 2 ms: the KEY jack read, to the DSP; BK-IN */

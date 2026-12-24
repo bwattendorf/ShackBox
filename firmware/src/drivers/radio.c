@@ -1507,12 +1507,19 @@ volatile int radio_status_on = 1;
 uint32_t radio_words[RADIO_WORDS];      /* the last words that came, for "fm" */
 unsigned radio_words_n;
 
+/* FM's tone squelch reading's age (squelch()) */
+static uint32_t tone_at;                /* ticks() at the last reading (file_word) */
+#define TONE_STALE_MS 250               /* a reading older than this counts as none: shut */
+
 static void file_word(uint32_t w)
 {
     unsigned type = w >> 28;
 
     radio_words[radio_words_n++ % RADIO_WORDS] = w;
-    if (type == 1 && (w >> 26 & 3) == 1 && dsp_from_sd) {
+    if (type == 2 && (w >> 24 & 0xF) == 0xC && dsp_from_sd) {
+        radio_tone_reading = (int)(w & 0x7FFF);       /* ours: the tone squelch, 2C 00 rr rr (dsp/tonesq.h) */
+        tone_at = ticks();
+    } else if (type == 1 && (w >> 26 & 3) == 1 && dsp_from_sd) {
         radio_tx.comp_db10 = (int)(w >> 16 & 0x3FF);  /* ours: COMP's meter (dsp/status.c) */
     } else if (type == 1 && (w >> 26 & 3) == 2 && dsp_from_sd) {
         radio_tx.key_hold = (int)(w >> 16 & 1);       /* ours: BK-IN, the keyer busy */
@@ -1642,8 +1649,26 @@ int radio_smeter_db(int m)
  * tightest and the S-meter's; SQL 0 open. With stock's program (no
  * reading) as WFM.
  * Closed: bit 11 of the 01 word clear (audio_word); our SHARC fades the
- * audio over 5 ms (dsp/sqramp.h). */
+ * audio over 5 ms (dsp/sqramp.h).
+ * In FM, TSQL / DTCS too (tone_sql.h): the audio only on the asked tone
+ * or code, after the noise and S-meter tests. */
 static struct fm_sql fm_sq;             /* FM's noise squelch (fm_sql.h) */
+struct tone_cfg radio_tone = { TONE_OFF, TONE_CTCSS_DEFAULT, TONE_DCS_DEFAULT, 0 };
+volatile int radio_tone_burst, radio_tone_reading, radio_tone_open = 1;
+static struct tone_gate tone_g;
+static int tone_shut;                   /* the last squelch() was closed by the tone alone */
+
+/* milliseconds that do not jump when ticks() wraps (every 716 s): the
+ * gate's clock; called at least every few seconds */
+static uint32_t tone_ms(void)
+{
+    static uint32_t ms, at;
+    uint32_t d = (ticks() - at) / TICKS_PER_MS;
+
+    ms += d;
+    at += d * TICKS_PER_MS;
+    return ms;
+}
 
 static void squelch(void)
 {
@@ -1675,12 +1700,35 @@ static void squelch(void)
     if (radio.sql >= 127 && radio.mode < RADIO_DV) {
         int t = (radio.sql - 127) * 16383 >> 7;
 
-        if (!radio.squelch_open)
+        /* the S-meter's own hysteresis: while only the tone keeps it
+         * shut, the S-meter's part was open */
+        if (!radio.squelch_open && !tone_shut)
             t += 364;
         open = open && radio.smeter >= 0 && radio_smeter_scaled(radio.smeter) > t;
     }
-    /* TSQL (the tone squelch, ctcss branch) goes here: open = open && the
-     * tone heard, in FM only, after the noise and S-meter tests */
+    /* FM's TSQL / DTCS (tone_sql.h), here where the noise squelch and
+     * the S-meter's have decided: the audio only on the asked tone or
+     * code, our DSP's reading timed here (150 ms to open, 200 ms to
+     * shut); open in every other mode and with OFF / TONE */
+    uint32_t now_ms = tone_ms();        /* each call, so it never misses a wrap */
+
+    if (radio.mode == RADIO_FM) {
+        /* the reading comes in its own word (2C, file_word) every few
+         * polls, only from our DSP: none for TONE_STALE_MS, or stock's
+         * program (never one), counts as no tone, so TSQL / DTCS stay
+         * shut and OFF / TONE open as before */
+        uint32_t age = ticks() - tone_at;
+        int r = age < TONE_STALE_MS * TICKS_PER_MS ? radio_tone_reading : 0;
+
+        if (!r)                         /* held stale: ticks() wrapping never makes an old one new */
+            tone_at = ticks() - TONE_STALE_MS * TICKS_PER_MS;
+        radio_tone_open = tone_gate(&tone_g, &radio_tone, r, now_ms);
+    } else {
+        tone_gate_reset(&tone_g);
+        radio_tone_open = 1;
+    }
+    tone_shut = open && !radio_tone_open;
+    open = open && radio_tone_open;
     /* Sent on a change, and again every second: a lost 01 word left our
        SHARC's squelch open with the ARM's closed, full FM noise on the
        USB audio until the next PTT [HW, 2026-12-11]. */
@@ -2194,6 +2242,22 @@ static void phones_word(void)
  * transmission and never keys anything. */
 static struct rx_dsp rx_dsp_sent = { -1, 0, 0, 0, 0 };
 
+/* FM's tone squelch, the 5C word (tone_sql.h): on a change (the burst's
+ * too, at once) and after a mode change (key_resend). It sets up the next
+ * FM transmission's sub-audible tone and the receive decoder; it keys
+ * nothing. The burst only in FM. */
+static uint32_t tone_sent;
+
+static void tone_send(void)
+{
+    uint32_t w = tone_word(&radio_tone, radio_tone_burst && radio.mode == RADIO_FM);
+
+    if (key_resend || w != tone_sent) {
+        tone_sent = w;
+        cmd(w);
+    }
+}
+
 static void rx_dsp_send(void)
 {
     struct rx_dsp want = { rx_dsp_deemph50, rx_dsp_nb, rx_dsp_nr, rx_dsp_tpf, rx_dsp_mon };
@@ -2213,6 +2277,7 @@ void radio_key_poll(void)
         return;                         /* no DSP of ours to tell */
     }
     phones_word();                      /* before key_words() clears key_resend */
+    tone_send();                        /* the same */
     rx_dsp_send();                      /* the same */
     key_words(on);
     if (on || morse_play_practice()) {

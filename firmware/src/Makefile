@@ -75,7 +75,7 @@ LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c li
            lib/app_image.c lib/handover.c app/sha256.c
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
-           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c \
+           drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c drivers/tone_sql.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/bt_frames.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c
@@ -849,6 +849,8 @@ test:
 	[ $$s -le 1 ] || echo "test_txcap: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_lo_settled.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_lo_settled: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_tone_wiring.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_tone_wiring: stopped (status $$s), 1 checks, 1 failed"; \
 	node ../tools/test_web_ptt_login.js; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_ptt_login: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_hotspot_text.py; s=$$?; \

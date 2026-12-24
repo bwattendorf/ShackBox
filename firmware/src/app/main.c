@@ -688,6 +688,9 @@ static void dsp_task(void *arg)
         radio_mic_gain = s.multi_saved ? s.mic_gain : 50;
         radio_comp_level = s.multi_saved ? s.comp : 5;
         radio_comp_on = s.comp_on == 1;         /* OFF unless turned on in FUNCTION */
+        /* FM's tone squelch (drivers/tone_sql.h, settings 888..892): each
+         * byte checked, OFF / 88.5 Hz / 023 N unless saved */
+        tone_cfg_load(&radio_tone, s.tone_mode, s.tone_ctcss, s.tone_dcs, s.tone_dcs_inv);
         radio_key.wpm = cw_key_wpm_start(s.multi_saved, s.key_wpm);   /* 0 or out of range: 20 */
         radio_key.pitch = s.multi_saved ? s.cw_pitch : 600;
         /* each in its range, else radio_key's default: a file saved by an
