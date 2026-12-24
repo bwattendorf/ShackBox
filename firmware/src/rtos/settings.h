@@ -626,10 +626,19 @@ struct settings {
     /* 892 DCS reversed: exactly TONE_SAVED_INV (0x5A) R; anything else N */
     uint8_t tone_dcs_inv;
     uint8_t pad893[3];                  /* 893..895: padding, saved as 0 */
-    /* 896..939: free, saved as 0. Kept for the branches that take bytes
-     * after the tone squelch's (voxbk, dsbsq): each takes its bytes from
-     * this padding at its merge, so the bytes below never move */
-    uint8_t pad896[44];
+    /* 896..898 SET > Function > VOX GAIN 896, ANTI VOX 897 (each the %
+     * + 1, 0..100) and VOX DELAY 898 (0.1 s steps + 1, 0..20: 0.0..2.0 s)
+     * (drivers/vox.h, #118; 874..876 on the voxbk branch, moved after the
+     * tone squelch's at the integration, 2026-12-23). 0 (every shorter
+     * file, a reset) or anything out of range reads stock's default: 50 %,
+     * 50 %, 0.2 s. VOX itself (ON/OFF) is never saved: OFF at every
+     * start, whatever these say */
+    uint8_t vox_gain, vox_anti, vox_delay;
+    uint8_t pad899;                     /* 899: padding, saved as 0 */
+    /* 900..939: free, saved as 0. Kept for the branches that take bytes
+     * after VOX's (dsbsq): each takes its bytes from this padding at its
+     * merge, so the bytes below never move */
+    uint8_t pad900[40];
     /* 940 dTX (XIT, drivers/txfreq.h): exactly TXF_SAVED_ON (0x5A) ON,
      * the transmitter moved by the RIT/dTX offset; anything else OFF: the
      * default, a reset, every shorter file and any byte another branch

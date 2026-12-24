@@ -129,6 +129,7 @@
 #include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
+#include "vox.h"                         /* VOX (#118): OFF at every start, its levels from the file */
 #include "rx800.h"
 #include "tx_enable.h"
 #include "duplex.h"
@@ -710,6 +711,13 @@ static void dsp_task(void *arg)
             if (s.key_delay >= 20 && s.key_delay <= 130)
                 radio_key.delay10 = s.key_delay;
         }
+        /* VOX (#118, drivers/vox.h): OFF, whatever the file says (ON is
+         * never saved); VOX GAIN, ANTI VOX and VOX DELAY from bytes
+         * 896..898, each its default when 0 or out of range */
+        vox_init();
+        vox_set_gain(vox_gain_of(s.vox_gain));
+        vox_set_anti(vox_anti_of(s.vox_anti));
+        vox_set_delay(vox_delay_of(s.vox_delay));
         radio_tx_power = s.multi_saved ? s.rf_power : 100;  /* RF POWER as the MULTI popup shows it */
         if (s.rx_saved) {
             radio.rf_gain = s.rf;       /* goes out with radio_set() */

@@ -11,6 +11,7 @@
 #include "../drivers/passband.c"
 #include "../drivers/filpreset.c"
 #include "../drivers/tx_guard.c"
+#include "../drivers/vox.c"
 #include "../app/tx_enable.c"
 #include "../app/fpga_choice.c"
 #include "../drivers/tone_sql.c"
@@ -498,7 +499,11 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, tone_dcs), 890);
     CHECK_EQ((int)offsetof(struct settings, tone_dcs_inv), 892);
     CHECK_EQ((int)offsetof(struct settings, pad893), 893);
-    CHECK_EQ((int)offsetof(struct settings, pad896), 896);    /* free for voxbk, dsbsq (SETTINGS_MAP.md) */
+    CHECK_EQ((int)offsetof(struct settings, vox_gain), 896);  /* SET > Function > VOX GAIN (vox.h, #118; 874 on its branch) */
+    CHECK_EQ((int)offsetof(struct settings, vox_anti), 897);  /* ... ANTI VOX */
+    CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
+    CHECK_EQ((int)offsetof(struct settings, pad899), 899);
+    CHECK_EQ((int)offsetof(struct settings, pad900), 900);    /* free for dsbsq (SETTINGS_MAP.md) */
     CHECK_EQ((int)offsetof(struct settings, dtx_on), 940);    /* dTX / XIT (txfreq.h) */
     CHECK_EQ((int)offsetof(struct settings, split_on), 941);  /* SPLIT */
     CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
@@ -2110,6 +2115,101 @@ static void test_fdv_mode_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* VOX's settings (bytes 896..898, drivers/vox.h, #118; 874..876 on the
+ * voxbk branch, moved at the integration): each saved as its value + 1,
+ * 0 the default. Every file from before them (876, 888, 896 bytes, and
+ * the xitbcl layout's 972 with 0 there) reads stock's defaults (50 %,
+ * 50 %, 0.2 s), and so does a voxbk-branch file (880 bytes, its VOX
+ * bytes at 874..876: 876 is duplex's DUP now, which reads SIMPLEX); a full-size file of
+ * 0xFF reads the defaults too (out of range); the values saved and read
+ * back with their neighbours untouched; and nothing in the file turns VOX
+ * ON (it is not saved): OFF after loading whatever the bytes say. */
+static void test_vox_bytes(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    static const int sizes[] = { 876, 888, 896, 972 };
+
+    CHECK_EQ((int)offsetof(struct settings, vox_gain), 896);
+    CHECK_EQ((int)offsetof(struct settings, vox_anti), 897);
+    CHECK_EQ((int)offsetof(struct settings, vox_delay), 898);
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0, sizeof old);
+        old[(int)offsetof(struct settings, heard)] = 0x5A;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2430 + i, old, sizes[i], 1);   /* before VOX's bytes */
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.heard, 0x5A);        /* the file's own, read */
+        CHECK_EQ(s.vox_gain | s.vox_anti | s.vox_delay, 0);
+        CHECK_EQ(vox_gain_of(s.vox_gain), VOX_GAIN_DEFAULT);
+        CHECK_EQ(vox_anti_of(s.vox_anti), VOX_ANTI_DEFAULT);
+        CHECK_EQ(vox_delay_of(s.vox_delay), VOX_DELAY_DEFAULT);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* the voxbk branch's own file: 880 bytes, VOX at 874..876 (60 %,
+     * 40 %, 0.5 s there) */
+    memset(old, 0, sizeof old);
+    old[874] = 61;
+    old[875] = 41;
+    old[876] = 6;
+    put_file("SETTINGS.BIN", 2432, old, 880, 1);
+    restart();
+    settings_load();
+    CHECK(from >= 0);
+    settings_get(&s);
+    CHECK_EQ(vox_gain_of(s.vox_gain), VOX_GAIN_DEFAULT);
+    CHECK_EQ(vox_anti_of(s.vox_anti), VOX_ANTI_DEFAULT);
+    CHECK_EQ(vox_delay_of(s.vox_delay), VOX_DELAY_DEFAULT);
+    CHECK(s.dup_dir != 0xD1 && s.dup_dir != 0xD2);     /* duplex's 876: SIMPLEX */
+    CHECK_EQ(VOX_GAIN_DEFAULT, 50);
+    CHECK_EQ(VOX_ANTI_DEFAULT, 50);
+    CHECK_EQ(VOX_DELAY_DEFAULT, 2);
+    CHECK_EQ(s.tx_enable, 0);
+    /* a full-size file of 0xFF: out of range, the defaults */
+    memset(old, 0xFF, sizeof old);
+    old[344] = 0;
+    put_file("SETTINGS.BIN", 2431, old, (int)sizeof old, 1);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(vox_gain_of(s.vox_gain), VOX_GAIN_DEFAULT);
+    CHECK_EQ(vox_anti_of(s.vox_anti), VOX_ANTI_DEFAULT);
+    CHECK_EQ(vox_delay_of(s.vox_delay), VOX_DELAY_DEFAULT);
+    CHECK_EQ(s.tx_enable, 0);
+    vox_init();                         /* as main.c at the start */
+    vox_set_gain(vox_gain_of(s.vox_gain));
+    CHECK(!vox_on());
+    /* saved and read back: every value of each, the ends included */
+    for (int v = 0; v <= 100; v += 25) {
+        put_version = 1;
+        make_card();
+        restart();
+        settings_load();
+        settings_get(&s);
+        s.vox_gain = (uint8_t)vox_saved(v);
+        s.vox_anti = (uint8_t)vox_saved(100 - v);
+        s.vox_delay = (uint8_t)vox_saved(v * VOX_DELAY_MAX / 100);
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(vox_gain_of(s.vox_gain), v);
+        CHECK_EQ(vox_anti_of(s.vox_anti), 100 - v);
+        CHECK_EQ(vox_delay_of(s.vox_delay), v * VOX_DELAY_MAX / 100);
+        CHECK_EQ(s.heard | s.rx800_on | s.pad874[0] | s.pad874[1] | s.pad899, 0);
+        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[39], 0);  /* the neighbours untouched */
+        CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+    }
+    vox_init();
+    CHECK(!vox_on());                   /* VOX is not in the file: OFF */
+}
+
 /* SET > Function > Heard Map (byte 873, app/heard.h): ON only as exactly
  * HEARD_SAVED_ON (0x5A). The heard-fetch branch's own file (868 bytes, its
  * Heard Map ON as 1 at byte 864) reads it OFF here, its 1 landing on
@@ -2269,8 +2369,9 @@ static void test_xitbcl_bytes(void)
     CHECK_EQ(s.split_hz, 14195000u);
     CHECK_EQ(s.bcl_on, 0x5A);
     CHECK(!memcmp(s.dstar_tx_msg, "73 DE N0CALL ON 705!", 20));
-    for (int k = 0; k < (int)sizeof s.pad896; k++)
-        CHECK_EQ(s.pad896[k], 0);
+    for (int k = 0; k < (int)sizeof s.pad900; k++)
+        CHECK_EQ(s.pad900[k], 0);
+    CHECK_EQ(s.vox_gain | s.vox_anti | s.vox_delay | s.pad899, 0);     /* VOX's bytes untouched */
     CHECK_EQ(s.tone_mode | s.tone_ctcss | s.tone_dcs | s.tone_dcs_inv, 0);     /* the tone bytes untouched */
     CHECK_EQ(s.pad942[0] | s.pad942[1] | s.pad949[0] | s.pad949[1] | s.pad949[2], 0);
     CHECK_EQ(s.heard | s.rx800_on, 0);
@@ -3156,6 +3257,7 @@ int main(void)
     test_pskrep_byte();
     test_rx800_byte();
     test_heard_byte();
+    test_vox_bytes();
     test_dup_bytes();
     make_card();
     test_tone_bytes();
