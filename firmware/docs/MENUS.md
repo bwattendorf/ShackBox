@@ -227,6 +227,7 @@ Each of these goes back to SET, landing on its own row.
 | WLAN SET | SET > WLAN Set | bottom right | SET; list or keyboard first | |
 | SD CARD | SET > SD Card | bottom right | SET | keys greyed while busy or without a card (the status line says why) |
 | OTHERS | SET > Others | bottom right | SET | Touch Cal., Clone, Reset ("not yet" labels) |
+| SETUP WIZARD | SET > Setup Wizard (the last group); by itself once at the first power-up with a settings file that has not seen it (app/setup_ui.h) | none: BACK / SKIP / NEXT, FINISH on the last screen (SKIP, FINISH: to the radio) | SET (marks it seen) | EDIT and WLAN SET open MY STATION / WLAN SET, whose return key and EXIT come back to the wizard's screen; NARROWER only narrows the band plan (greyed when nothing is narrower) |
 | BATTERY | SET > Battery | bottom right | SET | |
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
