@@ -78,7 +78,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c \
            drivers/scope_rx.c drivers/call_rx.c drivers/bt.c drivers/bt_frames.c drivers/gps.c \
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
-           drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c
+           drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c
 DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
@@ -714,6 +714,9 @@ export TEST_SRC_gen_tx := drivers/tx_guard.c
 # test_duplex: FM/DV repeater duplex, the transmit frequency tx_guard judges (drivers/duplex.c, #included)
 TESTS += duplex
 export TEST_SRC_duplex := drivers/tx_guard.c
+# test_txfreq: dTX (XIT) and SPLIT, the transmit frequency tx_guard judges (drivers/txfreq.c, #included)
+TESTS += txfreq
+export TEST_SRC_txfreq := drivers/tx_guard.c
 # test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)
 TESTS += fdv_tx
 # test_fdv_app: FREEDV.BIN's modem task sends and holds only while the PTT
