@@ -19,7 +19,8 @@
    is the microphone's (SPORT3B's slot 1: board.h) or a test signal:
    - FM, FM-N: pre-emphasis (+6 dB an octave), a clipper, a 3 kHz
      low-pass, then the phase: 5 kHz deviation (FM-N 2.5 kHz) at full
-     audio; constant level FM_LEVEL.
+     audio; constant level FM_LEVEL. The low-pass's output is held to
+     full audio again (ShackBox), so its ringing never deviates further.
    - AM: a 3 kHz low-pass, the limiter on the audio (never past 100 %
      modulation); z = peak (1 + a) / 2: the carrier at half the peak.
    - USB, LSB: COMP first, when on (below); then the Weaver method, as ssb.c's receiver in reverse: the
@@ -346,14 +347,22 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   switch (mode_now) {
   case RX_FM:
   case RX_FMN:
-    p = a - 0.9f * pre1;        /* pre-emphasis: a zero at 1.2 kHz */
+    p = a - 0.9f * pre1;        /* pre-emphasis: a zero at 806 Hz */
     pre1 = a;
-    p *= 3.0f;                  /* 0 dB at about 1 kHz */
+    p *= 3.0f;                  /* -6.4 dB at 1 kHz, 0 dB at about 2.6 kHz */
     if (p > 1.0f)
       p = 1.0f;
     if (p < -1.0f)
       p = -1.0f;
-    fm_phase(dev * lp_run(&lp_a, p), &zi, &zq);
+    p = lp_run(&lp_a, p);
+    /* ShackBox (2026-12-23): held to +-1 again after the low-pass. Its
+       ringing on a clipped wave took the deviation past the design's
+       most: 8.4 kHz for 5 kHz with the 7E 04 test (tests/test_fm_tx.c) */
+    if (p > 1.0f)
+      p = 1.0f;
+    if (p < -1.0f)
+      p = -1.0f;
+    fm_phase(dev * p, &zi, &zq);
     break;
   case RX_AM:
     zi = 0.5f * peak * lp_run(&lp_a, a);

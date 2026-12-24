@@ -689,6 +689,9 @@ export TEST_SRC_rptdir_lib := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES
 # CW's envelope from upstream's keyer (dsp/keyer.c), its own unit here
 export TEST_SRC_ssb_tx := dsp/keyer.c
 export TEST_SRC_ssb_comp := dsp/keyer.c
+# test_fm_tx: FM's peak deviation, the same tx.c (dsp/tx.c's second clamp)
+TESTS += fm_tx
+export TEST_SRC_fm_tx := dsp/keyer.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
 # test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)
