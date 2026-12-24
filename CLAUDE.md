@@ -672,6 +672,20 @@ release notes.
   libgcc (GCC runtime exception): all GPL-3-compatible. JS8 transmit goes
   through tx_guard (TXG_SRC of its own) and is bench-checked like any mode.
   Every other GPL program on the off-limits list stays off-limits.
+- JS8 through JS8Core, MIT (Bruce, 2026-12-24, asked "does anybody else
+  have js8 call software that is open source", then "ok lets add it
+  thanks"): JS8Core (github.com/JS8Call-improved/JS8Core, the JS8Call
+  team's own organization) is MIT; its LICENSE names Jordan Sherer and
+  "JS8Call (Official)", and docs/protocol-data-provenance.md says the JSC
+  dictionary from Sherer's JSC material "is relicensed MIT for this
+  library". So JS8 may be built in ShackBox's MIT code from JS8Core (its
+  code, tables and notices kept, recorded in PROVENANCE.md and NOTICE.md).
+  Its NOTICE asks that third-party rights in the dictionary be reviewed
+  before release: say so in the release notes, and a note to the JS8Call
+  team confirming it is welcome (Bruce's step). JS8Call's GPL source and
+  the GPL app in /root/shackbox-js8 are never read or copied into this
+  MIT work; the GPL app stays local and is not published while the MIT
+  path works. Transmit through tx_guard and a bench check, as any mode.
 - Nothing goes on the air until it's been checked on the bench: low power,
   dummy load, deviation and spectrum.
 
