@@ -1760,7 +1760,14 @@
         ' <span class="mute">' + (bin.length / 1e6).toFixed(2) + ' MB: copy to \\SHACKBOX\\CONFIG\\ on the card</span></p>' +
         '<p>' + link('CHANNELS.CSV', toBytes(writeChannels(b)), 'text/csv') + ' ' + link('DESTINATIONS.CSV', toBytes(writeDests(b)), 'text/csv') +
         ' ' + link('RXGROUPS.CSV', toBytes(writeRxgroups(b)), 'text/csv') + ' ' + link('ZONES.CSV', toBytes(writeZones(b)), 'text/csv') +
-        ' ' + link('PEOPLE.CSV', toBytes(writePeople(b)), 'text/csv') + '</p>';
+        ' ' + link('PEOPLE.CSV', toBytes(writePeople(b)), 'text/csv') + '</p>' +
+        '<p class="mute">Export to other radios:</p>' +
+        '<p>' + link('chirp.csv', toBytes(writeChirp(b)), 'text/csv') +
+        ' <span class="mute">CHIRP (analog + D-STAR)</span></p>' +
+        '<p>' + link('Channel.CSV', toBytes(anytoneChannels(b)), 'text/csv') + ' ' +
+        link('TalkGroups.CSV', toBytes(anytoneTalkgroups(b)), 'text/csv') + ' ' +
+        link('Zone.CSV', toBytes(anytoneZones(b)), 'text/csv') +
+        ' <span class="mute">AnyTone (analog + DMR)</span></p>';
       $('cp-out').classList.remove('hide');
     });
     listFiles();
