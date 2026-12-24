@@ -57,6 +57,11 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 | DIGITAL | MENU 2 > DIGITAL: four pages of tiles (below); the MAIN dial or a page number: another page | bottom right | MENU 2 | |
 | Popups on the radio's screen (MODE, FILTER, SPAN, TS, BAND, FUNCTION, MULTI, SCOPE VIEW) | their keys or touches | card bottom right | closes it | |
 
+DV MY STATION's rows: My Call Sign, My Call Note (D-STAR), **TX Message
+(D-STAR)** (20 characters sent in the slow data of every D-STAR
+transmission; empty, none; ENT on the radio only, the web keyboard's ENT
+is not taken for it), DMR ID, NXDN ID, P25 Unit ID.
+
 FUNCTION's rows, top to bottom: REF Adjust, MAIN Dial Auto TS, Auto Power
 OFF, Beep Level, Screen Capture, **Transmit**, **Max TX Power**, PTT Lock,
 **Busy Lockout**, Time-Out Timer, **Auto TX minutes**, TX Protection, TX Band Plan, RDS, FT8 in Background, Mode

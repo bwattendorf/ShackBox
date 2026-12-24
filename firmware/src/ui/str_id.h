@@ -55,6 +55,7 @@ enum str_id {
     STR_MENU_SCREEN_CAPTURE,
     STR_MENU_MY_CALL_SIGN,
     STR_MENU_MY_CALL_NOTE_D,
+    STR_MENU_DV_TX_MESSAGE,
     STR_MENU_DMR_ID,
     STR_MENU_NXDN_ID,
     STR_MENU_P25_UNIT_ID,
@@ -199,6 +200,7 @@ enum str_id {
     STR_MENU_TX_ON_TEST_FPGA_5,
     STR_MENU_MY_CALL_SIGN_2,
     STR_MENU_MY_CALL_NOTE,
+    STR_MENU_DV_TX_MESSAGE_2,
     STR_MENU_MY_CALL,
     STR_MENU_P25_ID,
     STR_MENU_AUTO_GPS_FROM_THE,
@@ -2601,6 +2603,7 @@ enum str_id {
 #define STR_MENU_SCREEN_CAPTURE_EN "Screen Capture"
 #define STR_MENU_MY_CALL_SIGN_EN "My Call Sign"
 #define STR_MENU_MY_CALL_NOTE_D_EN "My Call Note (D-STAR)"
+#define STR_MENU_DV_TX_MESSAGE_EN "TX Message (D-STAR)"
 #define STR_MENU_DMR_ID_EN "DMR ID"
 #define STR_MENU_NXDN_ID_EN "NXDN ID"
 #define STR_MENU_P25_UNIT_ID_EN "P25 Unit ID"
@@ -2745,6 +2748,7 @@ enum str_id {
 #define STR_MENU_TX_ON_TEST_FPGA_5_EN "TX on Test FPGA:\nstock's FPGA runs"
 #define STR_MENU_MY_CALL_SIGN_2_EN "MY CALL SIGN"
 #define STR_MENU_MY_CALL_NOTE_EN "MY CALL NOTE"
+#define STR_MENU_DV_TX_MESSAGE_2_EN "TX MESSAGE"
 #define STR_MENU_MY_CALL_EN "MY CALL"
 #define STR_MENU_P25_ID_EN "P25 ID"
 #define STR_MENU_AUTO_GPS_FROM_THE_EN "Auto (GPS): from the time zone.\nUTC Offset Mode: Manual to set it"
@@ -5147,6 +5151,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCREEN_CAPTURE",
     "MENU_MY_CALL_SIGN",
     "MENU_MY_CALL_NOTE_D",
+    "MENU_DV_TX_MESSAGE",
     "MENU_DMR_ID",
     "MENU_NXDN_ID",
     "MENU_P25_UNIT_ID",
@@ -5291,6 +5296,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TX_ON_TEST_FPGA_5",
     "MENU_MY_CALL_SIGN_2",
     "MENU_MY_CALL_NOTE",
+    "MENU_DV_TX_MESSAGE_2",
     "MENU_MY_CALL",
     "MENU_P25_ID",
     "MENU_AUTO_GPS_FROM_THE",

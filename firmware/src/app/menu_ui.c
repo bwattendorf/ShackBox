@@ -87,6 +87,7 @@
 #include "entry.h"
 #include "popup.h"
 #include "settings.h"
+#include "dstar.h"
 #include "theme.h"
 #include "timeset.h"
 #include "tz_clock.h"
@@ -2071,11 +2072,12 @@ static void func_open(int i)
  * in the settings. The call sign (and D-STAR's note to it) goes out in
  * D-STAR, M17 and YSF; the IDs in DMR, NXDN and P25. Not set (empty, 0): those modes do not transmit
  * (menu_ui_tx_missing). */
-enum { MY_CALL, MY_NOTE, MY_DMR, MY_NXDN, MY_P25, MY_N };
+enum { MY_CALL, MY_NOTE, MY_MSG, MY_DMR, MY_NXDN, MY_P25, MY_N };
 static const uint16_t my_names[MY_N] = {
-    STR_MENU_MY_CALL_SIGN, STR_MENU_MY_CALL_NOTE_D, STR_MENU_DMR_ID, STR_MENU_NXDN_ID, STR_MENU_P25_UNIT_ID,
+    STR_MENU_MY_CALL_SIGN, STR_MENU_MY_CALL_NOTE_D, STR_MENU_DV_TX_MESSAGE, STR_MENU_DMR_ID, STR_MENU_NXDN_ID,
+    STR_MENU_P25_UNIT_ID,
 };
-static const uint32_t my_max[MY_N] = { 0, 0, 16776415, 65519, 16777215 };
+static const uint32_t my_max[MY_N] = { 0, 0, 0, 16776415, 65519, 16777215 };
 static int my_editing;                  /* the row whose entry is open */
 
 static uint32_t my_id(const struct settings *s, int i)
@@ -2101,7 +2103,12 @@ static void my_value(char *t, int size, int i)
             lv_snprintf(t, size, "%s", "-");
     } else if (i == MY_NOTE)
         lv_snprintf(t, size, "%s", s.my_note[0] ? s.my_note : "-");
-    else if (my_id(&s, i))
+    else if (i == MY_MSG) {             /* D-STAR's slow-data text (dstar.h), as it is sent */
+        char m[DSTAR_TX_MSG_MAX + 1];
+
+        dstar_tx_msg_of(s.dstar_tx_msg, m);
+        lv_snprintf(t, size, "%s", m[0] ? m : "-");
+    } else if (my_id(&s, i))
         lv_snprintf(t, size, "%lu", (unsigned long)my_id(&s, i));
     else
         lv_snprintf(t, size, "-");
@@ -2152,6 +2159,26 @@ static void my_done(const char *text)
     settings_set(&s);
 }
 
+/* TX Message's ENT (its own: what it keeps goes on the air with the next
+ * D-STAR key-up, so the web keyboard's ENT is not taken for it): kept as
+ * dstar.c sends it (dstar_tx_msg_of); empty, none (all 0) */
+static void msg_done(const char *text)
+{
+    struct settings s;
+    char in[DSTAR_TX_MSG_MAX], m[DSTAR_TX_MSG_MAX + 1];
+    int n = 0;
+
+    settings_get(&s);
+    for (int k = 0; k < DSTAR_TX_MSG_MAX; k++)
+        in[k] = text[n] ? text[n++] : 0;
+    dstar_tx_msg_of(in, m);
+    for (int k = 0, end = 0; k < DSTAR_TX_MSG_MAX; k++) {
+        end |= !m[k];
+        s.dstar_tx_msg[k] = end ? 0 : m[k];
+    }
+    settings_set(&s);
+}
+
 static void my_open(int i)
 {
     struct settings s;
@@ -2168,6 +2195,11 @@ static void my_open(int i)
         ui_entry_open(i == MY_CALL ? tr(STR_MENU_MY_CALL_SIGN_2) : tr(STR_MENU_MY_CALL_NOTE), UI_ENTRY_CALL,
                       pre, i == MY_CALL ? 8 : 4, my_done);
         ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
+    } else if (i == MY_MSG) {           /* the call keys: capitals, digits, / - and space */
+        char m[DSTAR_TX_MSG_MAX + 1];
+
+        dstar_tx_msg_of(s.dstar_tx_msg, m);
+        ui_entry_open(tr(STR_MENU_DV_TX_MESSAGE_2), UI_ENTRY_CALL, m, DSTAR_TX_MSG_MAX, msg_done);
     } else {
         if (my_id(&s, i))
             lv_snprintf(t, sizeof t, "%lu", (unsigned long)my_id(&s, i));
