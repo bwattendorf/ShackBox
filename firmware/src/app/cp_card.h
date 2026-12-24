@@ -53,6 +53,9 @@ const char *cp_card_why_text(void);
 int cp_card_percent(void);              /* CPC_CHECKING: 0..99 of the check; else 100 */
 /* CPC_READY: section @s's records (SBX_CP_S_CHANNELS ...); else 0 */
 uint32_t cp_card_count(int s);
+/* counts the files that became CPC_READY: an answer kept from the
+ * reader is of the file of this number (cp_call.c) */
+uint32_t cp_card_gen(void);
 
 /* the remote task */
 void cp_card_poll(void);                /* look at the file; a part of the check */

@@ -38,6 +38,7 @@ static volatile uint32_t counts[SBX_CP_S_NEAR + 1];
 static TickType_t looked;
 static int looked_once;
 static uint32_t reads, checks;
+static volatile uint32_t gen;
 
 static uint32_t cp_le32(const uint8_t *p)
 {
@@ -86,6 +87,7 @@ static void cp_ready(void)
 {
     for (int s = 0; s <= SBX_CP_S_NEAR; s++)
         counts[s] = sbx_cp_count(w->mem, (uint32_t)s);
+    gen++;
     state = CPC_READY;
     why = 0;
     LOGI("%s: %lu channels, %lu stations", CODEPLUG_FILE, (unsigned long)counts[SBX_CP_S_CHANNELS],
@@ -254,6 +256,11 @@ int cp_card_percent(void)
 uint32_t cp_card_count(int s)
 {
     return state == CPC_READY && s >= 0 && s <= SBX_CP_S_NEAR ? counts[s] : 0;
+}
+
+uint32_t cp_card_gen(void)
+{
+    return gen;
 }
 
 void *cp_card_reader(void)
