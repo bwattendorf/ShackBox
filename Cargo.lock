@@ -340,6 +340,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "js8"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "jt65"
 version = "0.1.0"
 dependencies = [
