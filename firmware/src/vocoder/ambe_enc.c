@@ -614,7 +614,15 @@ typedef struct {
     int hoc_step[4];            /* code c is row c x step (D-STAR's b8: 3 bits, the table's even rows) */
 } rate_t;
 
-static float DSTAR_DG[64], DSTAR_PRBA24[512][3], DSTAR_PRBA58[128][4], DSTAR_HOC[4][16][4];
+/* Made by dstar_tables() before the first D-STAR encoder reads them
+ * (ambe_enc_init_dstar, dstar_ready: in .bss, 0 at every start), so they
+ * need not be cleared: out of the 6 MB's .bss (9472 bytes) into RAM no one
+ * else uses while the program runs, as imbe_dec.c's scratch is
+ * (rtos/app.ld): the biggest in .highram, the other three in .lowram */
+static float DSTAR_PRBA24[512][3] __attribute__((section(".highram"), aligned(4)));
+static float DSTAR_DG[64] __attribute__((section(".lowram"), aligned(4)));
+static float DSTAR_PRBA58[128][4] __attribute__((section(".lowram"), aligned(4)));
+static float DSTAR_HOC[4][16][4] __attribute__((section(".lowram"), aligned(4)));
 static int dstar_ready;
 
 static const rate_t RATE_DMR = {120, 32, 32, AmbeDg, AmbePRBA24, AmbePRBA58,
