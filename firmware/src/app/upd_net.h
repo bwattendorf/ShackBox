@@ -36,10 +36,11 @@
 #define UPD_NET_H
 
 #include <stdint.h>
+#include "sd_paths.h"
 
 #define UPD_NET_HOST      "shackbox.app"
 #define UPD_NET_DIR       "/update/"    /* then the channel's folder */
-#define UPD_NET_MANIFEST  "MANIFEST.TXT"
+#define UPD_NET_MANIFEST  SDP_UPD_IN_MF /* the server folder's manifest: the same name as a card release folder's */
 #define UPD_NET_OPEN_MS   35000         /* the name, the connection and TLS, at most */
 #define UPD_NET_QUIET_MS  20000         /* no byte that long: a time-out */
 #define UPD_NET_REDIRECTS 3
