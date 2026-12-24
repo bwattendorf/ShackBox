@@ -26,6 +26,7 @@ pub mod axsw_if;
 pub mod battery_if;
 pub mod bbs_if;
 pub mod beacon_if;
+pub mod cardcheck_if;
 pub mod chirp_if;
 pub mod civ_if;
 pub mod contest_if;
@@ -700,6 +701,7 @@ mod abi_guard {
             include_str!("net_if.rs"),
             include_str!("heard_if.rs"),
             include_str!("msk144_if.rs"),
+            include_str!("cardcheck_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -808,6 +810,7 @@ mod abi_guard {
             include_str!("../include/shackbox_sntp.h"),
             include_str!("../include/shackbox_heard.h"),
             include_str!("../include/shackbox_msk144.h"),
+            include_str!("../include/shackbox_cardcheck.h"),
         ];
         for line in hs
             .iter()
