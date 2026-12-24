@@ -14,4 +14,7 @@ SECTIONS {
     __stage_room = 0x209C0000 - 0x20840000;
     __stagemem_start = 0;
     __stagemem_end = 0;
+    /* nothing kept past the staging area while it runs (transfer.c ram_free) */
+    __kept_start = 0;
+    __kept_end = 0;
 }

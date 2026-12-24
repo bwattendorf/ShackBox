@@ -63,6 +63,8 @@ SECTIONS {
     __stage_room = 0x209C0000 - 0x20840000;
     __stagemem_start = 0;
     __stagemem_end = 0;
+    __kept_start = 0;                   /* transfer.c ram_free: load is refused while lent */
+    __kept_end = 0;
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
 ASSERT(__kit_free_end > __kit_free_start, "the app does not fit below BOOT.BIN")

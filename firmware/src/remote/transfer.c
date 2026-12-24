@@ -477,10 +477,19 @@ int cmd_put(int argc, char **argv)
 
 /* the program running now, from its link.ld: BOOT.BIN or APP.BIN */
 extern char __image_start[], __bss_end[];
+/* what the program running keeps past the staging area while it runs
+ * (its link script's __kept_start..__kept_end): APP.BIN's (rtos/app.ld)
+ * the copy loop, REMOTE_STAY and REMOTE_WHY, the hand-over, .midbss, the
+ * log and .highram, 0x209C0000..0x209E7FFF; BOOT.BIN and an app none */
+#ifndef KEPT_LO
+extern char __kept_start[], __kept_end[];
+#define KEPT_LO ((uint32_t)__kept_start)
+#define KEPT_HI ((uint32_t)__kept_end)
+#endif
 
 /* RAM code may use: not the hook's, not BOOT.BIN's, not the program
- * running now (APP.BIN's code and heap, and its buffers in the staging
- * area, stage_mem.h), not the stack */
+ * running now (APP.BIN's code and heap, its buffers in the staging area,
+ * stage_mem.h, and what it keeps after it), not the stack */
 static int ram_free(uint32_t a, uint32_t n)
 {
     uint32_t e = a + n;
@@ -490,6 +499,8 @@ static int ram_free(uint32_t a, uint32_t n)
     if (a < (uint32_t)__bss_end && e > (uint32_t)__image_start)
         return 0;
     if (a < STAGE_MEM_HI && e > STAGE_MEM_LO)
+        return 0;
+    if (a < KEPT_HI && e > KEPT_LO)
         return 0;
     return e <= APP_MAX || a >= BOOT_MAX;
 }
@@ -515,6 +526,8 @@ int cmd_load(int argc, char **argv)
         if (STAGE_MEM_HI > STAGE_MEM_LO)
             say("error: nor its buffers in the staging area, %08lx..%08lx\n",
                 STAGE_MEM_LO, STAGE_MEM_HI - 1);
+        if (KEPT_HI > KEPT_LO)
+            say("error: nor what it keeps after them, %08lx..%08lx\n", KEPT_LO, KEPT_HI - 1);
         return CMD_OK;
     }
     rx.name[0] = 0;

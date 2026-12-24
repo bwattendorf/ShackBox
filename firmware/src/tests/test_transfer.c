@@ -55,6 +55,11 @@ static uint32_t room = STAGE_MAX, mem_lo, mem_hi;
  * not used here (load, shot) */
 #pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
+/* what it keeps past the staging area (transfer.c KEPT_LO..KEPT_HI):
+ * BOOT.BIN's, nothing, unless a test says APP.BIN's (test_kept) */
+static uint32_t kept_lo, kept_hi;
+#define KEPT_LO kept_lo
+#define KEPT_HI kept_hi
 #include "../remote/transfer.c"
 
 /* remote/guard.c (upstream's ee4b374): the radio receiving here; the
@@ -1590,8 +1595,72 @@ static void test_room(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* "load" while APP.BIN runs: never over what it keeps after the staging
+ * area (rtos/app.ld __kept_start..__kept_end: the copy loop, REMOTE_STAY
+ * and REMOTE_WHY, the hand-over, .midbss, the log, .highram), each edge;
+ * the 32 KB under the stacks still free; BOOT.BIN's as before */
+static int load_ok(uint32_t a, uint32_t n)
+{
+    char a0[16], a1[16], a2[16] = "0";
+    char *argv[] = { a0, a1, a2 };
+    int r;
+
+    format(a0, sizeof a0, "%08lx", a);
+    format(a1, sizeof a1, "%lu", n);
+    host_text_clear();
+    cmd_load(3, argv);
+    r = host_text_has("ready") && transfer_busy();
+    if (transfer_busy())
+        transfer_cancel();
+    if (!r && !host_text_has("not free RAM"))
+        CHECK(!"load either ready or refused as not free RAM");
+    return r;
+}
+
+static void test_kept(void)
+{
+    static const struct { uint32_t a, n; } in[] = {
+        { 0x209C0000, 1 },              /* the copy loop's first byte */
+        { 0x209C0100, 4 },              /* REMOTE_STAY */
+        { 0x209C0104, 64 },             /* REMOTE_WHY */
+        { 0x209C0200, 256 },            /* the hand-over */
+        { 0x209C0400, 8 },              /* .midbss's first bytes */
+        { 0x209C7FFC, 4 },              /* MID's last */
+        { 0x209C8000, 64 },             /* the log's header */
+        { 0x209D0000, 64 },             /* the log's end, the gap after it */
+        { 0x209D1000, 4 },              /* HIGH's first bytes */
+        { 0x209E7FFF, 1 },              /* HIGH's last byte */
+        { 0x209E7000, 0x1001 },         /* from HIGH into the free part */
+    };
+
+    restart();
+    for (int k = 0; k < 2; k++) {
+        /* BOOT.BIN's (none kept), then APP.BIN's */
+        kept_lo = k ? 0x209C0000 : 0;
+        kept_hi = k ? 0x209E8000 : 0;
+        for (unsigned i = 0; i < sizeof in / sizeof in[0]; i++)
+            if (load_ok(in[i].a, in[i].n) != !k) {
+                printf("test_kept: load %08lx %lu with %s running: %s\n", (unsigned long)in[i].a,
+                       (unsigned long)in[i].n, k ? "APP.BIN" : "BOOT.BIN", k ? "taken" : "refused");
+                CHECK(!"as the program running keeps it");
+            }
+        CHECK(load_ok(0x209BFC00, 0x400));             /* the staging area to its end */
+        CHECK(load_ok(0x209BFC00, 0x401) == !k);       /* one byte into the copy loop */
+        CHECK(load_ok(0x209E8000, 1));                 /* the free 32 KB under the stacks */
+        CHECK(load_ok(0x209E8000, RAM_STACK - 0x209E8000));
+        CHECK(!load_ok(0x209E8000, RAM_STACK - 0x209E8000 + 1));
+    }
+    CHECK(!load_ok(0x209C0000, 16));
+    CHECK(host_text_has("nor what it keeps after them, 209c0000..209e7fff"));
+    kept_lo = kept_hi = 0;
+    CHECK(load_ok(0x209C0000, 16));
+    CHECK(!host_text_has("nor what it keeps"));
+    restart();
+}
+
 int main(void)
 {
+    test_kept();
     test_room("xroom16.img", "mkfs.vfat -C -F 16", 32768);
     test_room("xroom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_get("xget16.img", "mkfs.vfat -C -F 16", 32768);

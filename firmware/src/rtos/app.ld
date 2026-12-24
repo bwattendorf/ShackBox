@@ -88,7 +88,14 @@ SECTIONS {
        staging area's uncached first 768 KB (0x20840000..0x208FFFFF), up
        to .stagemem */
     __stage_room = ORIGIN(STAGEMEM) - 0x20840000;
+    /* what "load" (remote/transfer.c ram_free) must not write while
+       APP.BIN runs: the copy loop and REMOTE_STAY/WHY (board.h RAM_TRAMP),
+       the hand-over, MID, the log and HIGH, to HIGH's end */
+    __kept_start = 0x209C0000;
+    __kept_end = ORIGIN(HIGH) + LENGTH(HIGH);
 }
+ASSERT(__kept_start <= ORIGIN(MID) && __kept_start <= ORIGIN(HIGH) && __kept_end >= ORIGIN(MID) + LENGTH(MID),
+       "rtos/app.ld: __kept_start..__kept_end must hold MID and HIGH")
 /* the library linked with ARDOP: its session went to HIGH (its section
  * name not changed by a new shackbox-modes), not into .bss's margin */
 ASSERT(!DEFINED(sbx_ardop_init) || __ardop_lib_end - __ardop_lib_start >= 0x4000,
