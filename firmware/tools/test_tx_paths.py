@@ -1881,6 +1881,24 @@ def main():
        "vox_set_on(): refused with Transmit OFF or outside a voice mode")
     ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|tx_on|cmd|rf_dac|tx_guard_may_key|tx_guard_keyed)\s*\(", vox) and
        "radio_want_tx" not in vox, "drivers/vox.c: decides only; keys nothing, sends nothing")
+    # VOX's switch (radio_ui.c key_vox, the VOX key): ON only through
+    # vox_set_on() with Transmit ON and a voice mode, nowhere else; OFF at
+    # every start (main.c vox_init); never in the settings file; "VOX" on
+    # the status bar while ON
+    rui = strip_comments((root / "app/radio_ui.c").read_text())
+    ok(re.search(r"vox_set_on\(!vox_on\(\), tx_guard_enabled\(\), tx_guard_vox_mode\(radio\.mode, radio_tx_digital\)\)",
+                 body(rui, "key_vox")) is not None, "radio_ui.c key_vox(): VOX ON only with Transmit ON, in a voice mode")
+    callers = sorted(q.relative_to(root).as_posix() for q, t in files.items()
+                     if re.search(r"\bvox_set_on\(", t) and "tests" not in q.parts and q.name not in ("vox.c", "vox.h"))
+    ok(callers == ["app/radio_ui.c"], "vox_set_on() called from radio_ui.c alone (from %s)" % callers)
+    ok(not any(re.search(r"\bvox_set_on\(\s*1\b", t) for t in files.values()), "nothing turns VOX ON by a constant")
+    sh = strip_comments((root / "rtos/settings.h").read_text())
+    ok(re.search(r"\bvox_(on|enable|is)\b", sh) is None, "settings.h: VOX ON/OFF is not saved")
+    ok(re.search(r"vox_init\(\);", strip_comments((root / "app/main.c").read_text())) is not None,
+       "main.c: vox_init() (VOX OFF) at the start")
+    ok(".vox = vox_on() != 0" in rui and
+       re.search(r"if \(s->vox\)\s*lv_obj_remove_flag\(b->vox,", strip_comments((root / "ui/status_bar.c").read_text()))
+       is not None, "the status bar shows VOX while it is ON")
     ok(re.search(r"if\s*\(by_key && !radio_tx\.on\)\s*key_refused\s*=\s*1;", tx_poll) is not None and
        re.search(r"!key_refused\)\s*key_tx_want\s*=\s*1;", body(radio, "radio_key_poll")) is not None,
        "radio_key_poll(): BK-IN refused is not asked again until the paddle is let go")

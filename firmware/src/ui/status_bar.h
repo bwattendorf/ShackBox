@@ -23,7 +23,8 @@
  * ShackBox's "TEST FPGA" after the stereo icon while the radio runs on
  * Open705's test FPGA (SET > Function > FPGA, app/fpga_choice.h), to the
  * same rule: white, amber while transmit on it is refused (SET > Function
- * > TX on Test FPGA not allowed). The functions' tags (P.AMP1, NB...) and
+ * > TX on Test FPGA not allowed). "VOX" in amber after the power source
+ * while VOX is ON (#118): the microphone may key the radio. The functions' tags (P.AMP1, NB...) and
  * the VFO are the layout's labels now, not the bar's. */
 #ifndef UI_STATUS_BAR_H
 #define UI_STATUS_BAR_H
@@ -53,6 +54,7 @@ struct ui_status {
     enum { UI_SD_NONE, UI_SD_OK, UI_SD_BUSY, UI_SD_ERROR } sd;
     bool phones;                        /* headphones in */
     bool stereo;                        /* WFM stereo */
+    bool vox;                           /* VOX ON (drivers/vox.h): "VOX", amber, after the power source */
 };
 
 lv_obj_t *ui_status_bar_create(lv_obj_t *parent);

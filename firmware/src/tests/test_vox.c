@@ -363,6 +363,38 @@ static void saved_bytes(void)
         CHECK_EQ(vox_delay_of(vox_saved(v)), v);
 }
 
+/* SET > Function's steps (menu_ui.c): VOX GAIN and ANTI VOX the next ten,
+ * round to 0; VOX DELAY the next of 0.0 0.1 0.2 0.3 0.5 0.7 1.0 1.5 2.0 s,
+ * round; from any value, in range, and every step reached */
+static void menu_steps(void)
+{
+    static const int d[] = { 0, 1, 2, 3, 5, 7, 10, 15, 20 };
+    int seen[101] = { 0 };
+
+    CHECK_EQ(vox_next_pct(0), 10);
+    CHECK_EQ(vox_next_pct(50), 60);
+    CHECK_EQ(vox_next_pct(55), 60);
+    CHECK_EQ(vox_next_pct(90), 100);
+    CHECK_EQ(vox_next_pct(100), 0);
+    CHECK_EQ(vox_next_pct(-5), 0);
+    CHECK_EQ(vox_next_pct(250), 0);
+    for (int v = 0, i = 0; i < 11; i++, v = vox_next_pct(v))
+        seen[v]++;
+    for (int v = 0; v <= 100; v += 10)
+        CHECK_EQ(seen[v], 1);
+    for (int i = 0; i < 9; i++)
+        CHECK_EQ(vox_next_delay(d[i]), d[(i + 1) % 9]);
+    CHECK_EQ(vox_next_delay(4), 5);
+    CHECK_EQ(vox_next_delay(19), 20);
+    CHECK_EQ(vox_next_delay(VOX_DELAY_MAX), 0);
+    CHECK_EQ(vox_next_delay(-1), 0);
+    CHECK_EQ(vox_next_delay(99), 0);
+    for (int v = -3; v < 130; v++) {
+        CHECK(vox_next_pct(v) >= 0 && vox_next_pct(v) <= 100);
+        CHECK(vox_next_delay(v) >= 0 && vox_next_delay(v) <= VOX_DELAY_MAX);
+    }
+}
+
 int main(void)
 {
     off_at_start();
@@ -375,5 +407,6 @@ int main(void)
     off_while_keyed();
     tot_cuts_it();
     saved_bytes();
+    menu_steps();
     return check_done("test_vox");
 }

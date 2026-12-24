@@ -92,6 +92,7 @@
 #include "timeset.h"
 #include "tz_clock.h"
 #include "tx_guard.h"
+#include "vox.h"
 #include "tx_enable.h"
 #include "dsp_files.h"
 #include "fpga_choice.h"
@@ -618,7 +619,9 @@ static enum page menu_page(int m)
 }
 
 /* FUNCTION's rows */
-enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_BCL, F_TOT, F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
+enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_BCL, F_TOT,
+       F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
+       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
@@ -1705,6 +1708,18 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_TIME_OUT_TIMER);
         lv_snprintf(t, size, "%d min", tx_guard_tot_min());
         return 0;
+    case F_VOX_GAIN:                    /* VOX's threshold (vox.h): more, quieter speech keys */
+        *name = tr(STR_MENU_VOX_GAIN);
+        lv_snprintf(t, size, "%d%%", vox_gain());
+        return 0;
+    case F_VOX_ANTI:                    /* how much louder than the speaker the mic must be (vox.h) */
+        *name = tr(STR_MENU_ANTI_VOX);
+        lv_snprintf(t, size, "%d%%", vox_anti());
+        return 0;
+    case F_VOX_DELAY:                   /* quiet this long, and a VOX transmission ends (vox.h) */
+        *name = tr(STR_MENU_VOX_DELAY);
+        lv_snprintf(t, size, "%d.%d s", vox_delay() / 10, vox_delay() % 10);
+        return 0;
     case F_TX_AUTO:                     /* the automatic-transmit watchdog's minutes with no touch (tx_enable.h) */
         *name = tr(STR_MENU_AUTO_TX_MINUTES);
         tx_enable_auto_text(t, size);
@@ -1883,6 +1898,24 @@ static void func_open(int i)
         settings_set(&s);
         break;
     }
+    case F_VOX_GAIN:                    /* the next ten, round: 0 10 .. 100 (vox.h) */
+        vox_set_gain(vox_next_pct(vox_gain()));
+        s.vox_gain = (uint8_t)vox_saved(vox_gain());
+        settings_set(&s);
+        LOGI("VOX Gain %d%% (SET > Function)", vox_gain());
+        break;
+    case F_VOX_ANTI:
+        vox_set_anti(vox_next_pct(vox_anti()));
+        s.vox_anti = (uint8_t)vox_saved(vox_anti());
+        settings_set(&s);
+        LOGI("Anti VOX %d%% (SET > Function)", vox_anti());
+        break;
+    case F_VOX_DELAY:                   /* the next of 0.0 0.1 0.2 0.3 0.5 0.7 1.0 1.5 2.0 s, round */
+        vox_set_delay(vox_next_delay(vox_delay()));
+        s.vox_delay = (uint8_t)vox_saved(vox_delay());
+        settings_set(&s);
+        LOGI("VOX Delay %d.%d s (SET > Function)", vox_delay() / 10, vox_delay() % 10);
+        break;
     case F_TX_AUTO:                     /* the next of 1 2 3 5 10 15 20 30 45 60 min, round (tx_enable.h) */
         tx_enable_next_auto(&s);
         settings_set(&s);

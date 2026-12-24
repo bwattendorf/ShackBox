@@ -95,6 +95,11 @@ int vox_gain_of(int saved);
 int vox_anti_of(int saved);
 int vox_delay_of(int saved);
 int vox_saved(int value);               /* @value + 1 */
+/* SET > Function's steps: VOX GAIN / ANTI VOX the next ten after @pct,
+ * round to 0; VOX DELAY the next of 0 1 2 3 5 7 10 15 20 (x 0.1 s) after
+ * @d10, round to 0 */
+int vox_next_pct(int pct);
+int vox_next_delay(int d10);
 
 /* a reading from the SHARC: the microphone's and the speaker's levels
  * (0..255, or VOX_LEVEL_NONE) */

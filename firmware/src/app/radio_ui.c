@@ -108,6 +108,7 @@
 #include "status_bar.h"
 #include "theme.h"
 #include "tx_guard.h"
+#include "vox.h"
 #include "web_ptt.h"
 #include "bt.h"
 #include "charger.h"
@@ -1954,6 +1955,7 @@ static void get(int bind, struct ui_value *v)
             .tx = radio_tx.on != 0,
             .fpga_test = radio_fpga_ours != 0,     /* SET > Function > FPGA (fpga_choice.h) */
             .fpga_tx_refused = radio_fpga_ours != 0 && tx_guard_test_fpga_state() == TXG_FPGA_REFUSED,
+            .vox = vox_on() != 0,           /* VOX ON: the mic may key (vox.h) */
             .tx_ok = radio_tx_possible() != 0,
             .minutes = local_minutes(),
         };
@@ -2434,7 +2436,25 @@ static void split_by(int cycles)
         return;
     txfreq_set_split_hz((uint32_t)to);
 }
-static int key_vox(void) { return no_transmit(tr(STR_RADIO_VOX)); }              /* VOX on / off */
+/* VOX on / off (#118, drivers/vox.h): ON only with Transmit ON, in SSB,
+ * AM or FM with no data page sending (tx_guard_vox_mode); "VOX" on the
+ * status bar while ON. OFF at every start; radio.c turns it OFF after any
+ * cut or refusal, and radio_ui_update says why */
+static int key_vox(void)
+{
+    char t[64];
+    int why = vox_set_on(!vox_on(), tx_guard_enabled(), tx_guard_vox_mode(radio.mode, radio_tx_digital));
+
+    if (why) {
+        lv_snprintf(t, sizeof t, tr(STR_RADIO_VOX_REFUSED), tx_guard_why_text(why));
+        menu_ui_note_in(t, UI_RED);
+        LOGW("VOX refused: %s", tx_guard_why_text(why));
+    } else {
+        menu_ui_note(vox_on() ? tr(STR_RADIO_VOX_ON) : tr(STR_RADIO_VOX_OFF));
+        LOGW("VOX %s (the VOX key)", vox_on() ? "ON" : "OFF");
+    }
+    return 1;
+}
 /* SPEECH: stock's speaks the frequency and mode; ours is instant replay
  * (replay.h): let go within 1 s it plays the last seconds heard, or stops
  * them; held 1 s it saves them to the card (radio_ui_update). Its notes
@@ -2935,6 +2955,19 @@ void radio_ui_update(void)
                 lv_snprintf(t, sizeof t, tr(STR_RADIO_NO_SET_DV_MY), (const char *)radio_tx_refused);
             menu_ui_note_in(t, radio_tx_refused_band ? UI_RED : UI_CYAN);
         }
+    }
+    {                                   /* VOX turned itself OFF (radio.c: a cut, a refusal,
+                                           Transmit OFF, no level from the DSP): why */
+        static int vox_was;
+        int v = vox_on();
+
+        if (vox_was && !v && vox_why()[0]) {
+            char t[64];
+
+            lv_snprintf(t, sizeof t, tr(STR_RADIO_VOX_OFF_WHY), vox_why());
+            menu_ui_note_in(t, UI_AMBER);
+        }
+        vox_was = v;
     }
     tx_warning();
     battery_notes();

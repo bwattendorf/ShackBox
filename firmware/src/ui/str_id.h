@@ -152,6 +152,9 @@ enum str_id {
     STR_MENU_PTT_LOCK,
     STR_MENU_BUSY_LOCKOUT,
     STR_MENU_TIME_OUT_TIMER,
+    STR_MENU_VOX_GAIN,
+    STR_MENU_ANTI_VOX,
+    STR_MENU_VOX_DELAY,
     STR_MENU_AUTO_TX_MINUTES,
     STR_MENU_TX_PROTECTION,
     STR_MENU_TX_BAND_PLAN,
@@ -420,6 +423,10 @@ enum str_id {
     STR_RADIO_AUTO_TUNE,
     STR_RADIO_XFC,
     STR_RADIO_VOX,
+    STR_RADIO_VOX_ON,
+    STR_RADIO_VOX_OFF,
+    STR_RADIO_VOX_REFUSED,
+    STR_RADIO_VOX_OFF_WHY,
     STR_RADIO_NO_SET_DV_MY,
     STR_RADIO_DSP,
     STR_RADIO_FIL,
@@ -2700,6 +2707,9 @@ enum str_id {
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
 #define STR_MENU_BUSY_LOCKOUT_EN "Busy Lockout"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
+#define STR_MENU_VOX_GAIN_EN "VOX Gain"
+#define STR_MENU_ANTI_VOX_EN "Anti VOX"
+#define STR_MENU_VOX_DELAY_EN "VOX Delay"
 #define STR_MENU_AUTO_TX_MINUTES_EN "Auto TX minutes"
 #define STR_MENU_TX_PROTECTION_EN "TX Protection"
 #define STR_MENU_TX_BAND_PLAN_EN "TX Band Plan"
@@ -2968,6 +2978,10 @@ enum str_id {
 #define STR_RADIO_AUTO_TUNE_EN "AUTO TUNE"
 #define STR_RADIO_XFC_EN "XFC"
 #define STR_RADIO_VOX_EN "VOX"
+#define STR_RADIO_VOX_ON_EN "VOX ON"
+#define STR_RADIO_VOX_OFF_EN "VOX OFF"
+#define STR_RADIO_VOX_REFUSED_EN "VOX refused: %s"
+#define STR_RADIO_VOX_OFF_WHY_EN "VOX OFF: %s"
 #define STR_RADIO_NO_SET_DV_MY_EN "No %s: SET > DV My Station"
 #define STR_RADIO_DSP_EN "DSP: %s"
 #define STR_RADIO_FIL_EN "FIL%d"
@@ -5248,6 +5262,9 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_PTT_LOCK",
     "MENU_BUSY_LOCKOUT",
     "MENU_TIME_OUT_TIMER",
+    "MENU_VOX_GAIN",
+    "MENU_ANTI_VOX",
+    "MENU_VOX_DELAY",
     "MENU_AUTO_TX_MINUTES",
     "MENU_TX_PROTECTION",
     "MENU_TX_BAND_PLAN",
@@ -5516,6 +5533,10 @@ static const char *const lang_key_names[STR_N] = {
     "RADIO_AUTO_TUNE",
     "RADIO_XFC",
     "RADIO_VOX",
+    "RADIO_VOX_ON",
+    "RADIO_VOX_OFF",
+    "RADIO_VOX_REFUSED",
+    "RADIO_VOX_OFF_WHY",
     "RADIO_NO_SET_DV_MY",
     "RADIO_DSP",
     "RADIO_FIL",

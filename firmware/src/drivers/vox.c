@@ -109,6 +109,21 @@ int vox_anti_of(int saved) { return vox_of(saved, 100, VOX_ANTI_DEFAULT); }
 int vox_delay_of(int saved) { return vox_of(saved, VOX_DELAY_MAX, VOX_DELAY_DEFAULT); }
 int vox_saved(int value) { return value + 1; }
 
+int vox_next_pct(int pct)
+{
+    return pct < 0 || pct >= 100 ? 0 : pct / 10 * 10 + 10;
+}
+
+int vox_next_delay(int d10)
+{
+    static const uint8_t steps[] = { 0, 1, 2, 3, 5, 7, 10, 15, 20 };
+
+    for (int i = 0; i < (int)sizeof steps; i++)
+        if (d10 >= 0 && steps[i] > d10)
+            return steps[i];
+    return 0;
+}
+
 void vox_levels(int mic, int spk)
 {
     vst.mic = mic;
