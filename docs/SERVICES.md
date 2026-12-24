@@ -26,9 +26,9 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 |---|---|---|---|---|---|
 | National Weather Service (api.weather.gov) | WEATHER page: forecast and alerts | Position (from GPS or grid), User-Agent "ShackBox" | Page open only | Not needed | Public US data; terms ask for an app User-Agent |
 | NOAA SWPC (services.swpc.noaa.gov) | Solar flux, K and A index, R/S/G scales | Nothing personal | Page open only | Not needed | Public US data |
-| POTA (api.pota.app) | POTA page: logging and the 10-contact count (no network); spot list only from a file on the card | Nothing | Never connects | Ask first | Not allowed (POTA, 2026-12-24, by email): its API "is not intended for public use" and third-party use is not supported; a public API is coming "in the short term future". Nothing connects to POTA until it is published |
-| SOTA (sota.org.uk) | SOTA spot list and spotting (library) | Own call and summit for a spot | Never connects yet | Ask first | Not asked; nothing connects until SOTA approves |
-| PSKReporter (pskreporter.info) | Reports what our decoders hear; "who heard me" (MQTT feed planned) | Own call, grid, antenna text, decodes | OFF | Ask first | Granted 2026-12-24 by email from Philip Gladstone: reporting welcome, test port 14739 first; SNR in a template without the IMD field; for "who heard me" use mqtt.pskreporter.info (subscribe to our call); a retrieve query every 5 minutes is also fine |
+| POTA (api.pota.app) | POTA page: logging and the 10-contact count (no network); spot list only from a file on the card | Nothing | Never connects | Ask first | Asked 2026-12-24 by email (support request 67916). Not allowed (POTA, 2026-12-24, by email): its API "is not intended for public use" and third-party use is not supported; a public API is coming "in the short term future". Nothing connects to POTA until it is published |
+| SOTA (sota.org.uk) | SOTA spot list and spotting (library) | Own call and summit for a spot | Never connects yet | Ask first | Asked 2026-12-24 by the web form at sota.org.uk/Contact, to the Management Team; no answer yet. Nothing connects until SOTA approves |
+| PSKReporter (pskreporter.info) | Reports what our decoders hear; "who heard me" (MQTT feed planned) | Own call, grid, antenna text, decodes | OFF | Ask first | Asked 2026-12-24 by email. Granted 2026-12-24 by email from Philip Gladstone: reporting welcome, test port 14739 first; SNR in a template without the IMD field; for "who heard me" use mqtt.pskreporter.info (subscribe to our call); a retrieve query every 5 minutes is also fine |
 | wspr.live | "Who heard me" WSPR spots | Own call only | OFF | Courtesy | Not sent |
 | Winlink (CMS, api.winlink.org) | Mail with each ham's own Winlink account; gateway list | Own call; the password never travels (challenge answer) | OFF | Ask first | Not asked (third-party client rules, application key) |
 | BrandMeister and other DMR masters | Hotspot links with each ham's own hotspot password | Own DMR ID, call, password | OFF | Ask first | Not asked (non-MMDVM hotspot rules) |
@@ -52,12 +52,12 @@ Log needs an application API key before any direct upload.
 
 | Who | What ShackBox uses | Kind | Status |
 |---|---|---|---|
-| VA3BPF (Open705) | The whole base firmware (MIT), credited everywhere | Courtesy | Thank-you note not sent |
-| VA3BPF (sharc-toolchain) | crt0_21478.s, start.c, exit.c, divsi3.c in DSPPROG.BIN; no licence stated | Ask first | Not asked (RELEASE_CHECKLIST open item 1) |
-| VA3BPF (OpenDMR files) | 21 files in APP.BIN with a non-commercial clause; ShackBox is free and not sold | Ask first | Not asked; a free hobby release is allowed (RELEASE_CHECKLIST open item 2) |
-| JS8Call team (JS8Core) | JS8 from JS8Core (MIT); its JSC dictionary relicensed MIT | Ask first | Not asked; JS8Core's NOTICE asks for a review of the dictionary's rights before release |
-| Heil Sound | The "K9EID" microphone EQ preset, in memory of Bob Heil, K9EID | Courtesy | Not sent; renamed "Presence" if they object |
-| EA5HVK (VARA) | XARA (VARA-compatible) at the free speeds; ask whether a user who bought VARA may use those paid speeds in ShackBox with their own licence login | Ask first | Not asked; Bruce wants to ask (2026-12-24). The paid speeds stay OFF and are never claimed until EA5HVK says yes in writing |
+| VA3BPF (Open705) | The whole base firmware (MIT), credited everywhere | Courtesy | Asked 2026-12-24: thank-you in github.com/va3bpf/Open705/issues/75 (also emailed 2026-12-16) |
+| VA3BPF (sharc-toolchain) | crt0_21478.s, start.c, exit.c, divsi3.c in DSPPROG.BIN; no licence stated | Ask first | Asked 2026-12-24 in github.com/va3bpf/Open705/issues/75; no answer yet (RELEASE_CHECKLIST open item 1) |
+| VA3BPF (OpenDMR files) | 21 files in APP.BIN with a non-commercial clause; ShackBox is free and not sold | Ask first | Asked 2026-12-24 in github.com/va3bpf/Open705/issues/75; no answer yet. A free hobby release is allowed (RELEASE_CHECKLIST open item 2) |
+| JS8Call team (JS8Core) | JS8 from JS8Core (MIT); its JSC dictionary relicensed MIT | Ask first | Asked 2026-12-24 in github.com/orgs/JS8Call-improved/discussions/408; no answer yet. JS8Core's NOTICE asks for a review of the dictionary's rights before release |
+| Heil Sound | The "K9EID" microphone EQ preset, in memory of Bob Heil, K9EID | Courtesy | Asked 2026-12-24 by the web form at heilhamradio.com/contact; no answer yet. Renamed "Presence" if they object |
+| EA5HVK (VARA) | XARA (VARA-compatible) at the free speeds; ask whether a user who bought VARA may use those paid speeds in ShackBox with their own licence login | Ask first | Asked 2026-12-24 by email; no answer yet. The paid speeds stay OFF and are never claimed until EA5HVK says yes in writing |
 | x0rro (XARA, MIT) | The ported XARA code, notice kept | Not needed | MIT; provenance doubt accepted by Bruce (2026-12-18) |
 | codec2 (LGPL-2.1) | FreeDV, fetched at build time, not in this release | Not needed | Licence accepted by Bruce (2026-12-22) |
 | nemanjan00 (IC-705 emulator) | Used as a tool only; no licence stated; no code copied | Courtesy | Not asked |
