@@ -437,6 +437,10 @@ TESTS += nfm_distortion
 # test_setup_wiz: the first-run setup wizard's rules (app/setup_wiz.c), its
 # NARROWER key on tx_guard's own answers and SET > Function's row (menu_nav.c)
 TESTS += setup_wiz
+# test_sleep: SET > Power Save's rules (app/sleep.c, #127): dim, sleep,
+# waking, never while transmitting, the modules off on the battery; and
+# no name on the way to the transmitter in the sleep code
+TESTS += sleep
 export TEST_SRC_nfm_distortion := dsp/tonesq.c
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
