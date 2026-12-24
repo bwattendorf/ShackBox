@@ -2699,3 +2699,10 @@ MORSE_BOOK_PAUSED=Paused: PLAY goes on from this sentence
 # DV My Station (cloud/my-call): one call for everything
 MENU_MY_CALL_FROM_STATION=from My Station
 MENU_MY_CALL_OWN=own
+
+# FM/DV repeater duplex (drivers/duplex.h): the FUNC popup tiles, SET > Function rows
+RADIO_DUP=DUP
+RADIO_REV=REV
+MENU_AUTO_REPEATER=Auto Repeater
+MENU_DUPLEX_OFFSET=Duplex Offset
+MENU_DUPLEX_OFFSET_SET=USB console: dup offset 2m 600

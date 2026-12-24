@@ -2706,3 +2706,10 @@ MORSE_BOOK_PICK=本を選択: BOOK (SHACKBOX MORSE の .TXT)
 MORSE_BOOK_AT=%s: 第%d章から
 MORSE_BOOK_END=本の終わり: PLAYで最初から
 MORSE_BOOK_PAUSED=一時停止: PLAYでこの文から続行
+
+# FM/DV repeater duplex: as the stock IC-705 shows them
+RADIO_DUP=DUP
+RADIO_REV=REV
+MENU_AUTO_REPEATER=オートレピータ
+MENU_DUPLEX_OFFSET=デュプレックスオフセット
+MENU_DUPLEX_OFFSET_SET=USBコンソール: dup offset 2m 600

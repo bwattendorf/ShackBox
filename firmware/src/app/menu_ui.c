@@ -109,6 +109,7 @@
 #include "dsp.h"
 #include "ssb_rx.h"
 #include "lang.h"
+#include "duplex.h"
 
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
@@ -622,7 +623,9 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_L
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
 #endif
        F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
-       F_TRACK, F_TRACK_IV, F_TRACK_FMT, F_N };
+       F_TRACK, F_TRACK_IV, F_TRACK_FMT,
+       F_DUP_AUTO, F_DUP_OFFSET,        /* FM/DV duplex (drivers/duplex.h): last, so the rows above stay put */
+       F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
@@ -1804,6 +1807,20 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_GPS_LOG_FORMAT);
         lv_snprintf(t, size, "%s", track_gpx_of(s.track_fmt) ? "GPX" : "CSV");
         return 0;
+    case F_DUP_AUTO:                    /* FM: DUP- / DUP+ from the US band plan's table */
+        *name = tr(STR_MENU_AUTO_REPEATER);
+        lv_snprintf(t, size, "%s", duplex_auto_on() ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_DUP_OFFSET: {                /* the band tuned's (the console's "dup offset" sets it) */
+        int b = duplex_band(radio_want_hz ? radio_want_hz : radio.hz);
+
+        *name = tr(STR_MENU_DUPLEX_OFFSET);
+        if (b < 0)
+            lv_snprintf(t, size, "-");
+        else
+            lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
+        return 0;
+    }
     default:
         *name = i < F_N ? tr_id(func_not_yet[i]) : "";
         lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2));
@@ -2017,6 +2034,15 @@ static void func_open(int i)
         s.track_fmt = track_gpx_of(s.track_fmt) ? 1 : 0;
         settings_set(&s);
         LOGI("GPS Log Format %s (SET > Function)", s.track_fmt ? "CSV" : "GPX");
+        break;
+    case F_DUP_AUTO:                    /* ON <-> OFF, saved (the default left for good) */
+        duplex_set_auto(duplex_auto_on() ? DUP_AUTO_OFF : DUP_AUTO_ON);
+        duplex_store(&s);
+        settings_set(&s);
+        LOGI("Auto Repeater %s (SET > Function)", duplex_auto_on() ? "ON" : "OFF");
+        break;
+    case F_DUP_OFFSET:
+        menu_ui_note(tr(STR_MENU_DUPLEX_OFFSET_SET));
         break;
     default:
         if (i < F_N) {

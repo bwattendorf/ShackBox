@@ -2537,6 +2537,11 @@ enum str_id {
     STR_MORSE_BOOK_PAUSED,
     STR_MENU_MY_CALL_FROM_STATION,
     STR_MENU_MY_CALL_OWN,
+    STR_RADIO_DUP,
+    STR_RADIO_REV,
+    STR_MENU_AUTO_REPEATER,
+    STR_MENU_DUPLEX_OFFSET,
+    STR_MENU_DUPLEX_OFFSET_SET,
     STR_N
 };
 
@@ -5073,6 +5078,11 @@ enum str_id {
 #define STR_MORSE_BOOK_PAUSED_EN "Paused: PLAY goes on from this sentence"
 #define STR_MENU_MY_CALL_FROM_STATION_EN "from My Station"
 #define STR_MENU_MY_CALL_OWN_EN "own"
+#define STR_RADIO_DUP_EN "DUP"
+#define STR_RADIO_REV_EN "REV"
+#define STR_MENU_AUTO_REPEATER_EN "Auto Repeater"
+#define STR_MENU_DUPLEX_OFFSET_EN "Duplex Offset"
+#define STR_MENU_DUPLEX_OFFSET_SET_EN "USB console: dup offset 2m 600"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -7609,6 +7619,11 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_BOOK_PAUSED",
     "MENU_MY_CALL_FROM_STATION",
     "MENU_MY_CALL_OWN",
+    "RADIO_DUP",
+    "RADIO_REV",
+    "MENU_AUTO_REPEATER",
+    "MENU_DUPLEX_OFFSET",
+    "MENU_DUPLEX_OFFSET_SET",
 };
 #endif
 

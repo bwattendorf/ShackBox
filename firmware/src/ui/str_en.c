@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2531 strings, 45907 bytes (the same text kept once) */
+/* 2536 strings, 45970 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2119,7 +2119,11 @@ const char lang_en_pool[] =
     "The end of the book: PLAY starts it again" "\0"
     "Paused: PLAY goes on from this sentence" "\0"
     "from My Station" "\0"
-    "own" "\0";
+    "own" "\0"
+    "DUP" "\0"
+    "Auto Repeater" "\0"
+    "Duplex Offset" "\0"
+    "USB console: dup offset 2m 600" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 161, 165,
@@ -2333,6 +2337,7 @@ const uint16_t lang_en_at[STR_N] = {
     45161, 45191, 45236, 45260, 45281, 45292, 45345, 32002, 45359, 45387, 45395, 45416,
     45443, 45453, 45502, 45520, 45530, 12640, 45577, 45610, 8173, 45638, 25631, 45683,
     45712, 35167, 28975, 12726, 45712, 45717, 45740, 45785, 45805, 45847, 45887, 45903,
+    45907, 19224, 45911, 45925, 45939,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2653,5 +2658,5 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xd69ba5f4, 0x0c1ff19e, 0xaeeffa9b, 0xe3a630de, 0x4cdb8681, 0x40db20fd, 0x63c6647a, 0x4b5ce759,
     0x4c279cd8, 0xd787c75e, 0x7cb537da, 0xe8739e22, 0x596867d6, 0x9d26d65d, 0x0ca0f66c, 0x2a3bd9fb,
     0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d, 0x66523963, 0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529,
-    0x90530f2e, 0xd75902d8, 0xfc357ca1,
+    0x90530f2e, 0xd75902d8, 0xfc357ca1, 0xee445f1a, 0x2ff7bb06, 0x5b683b41, 0xa4e42f31, 0x3055b34a,
 };

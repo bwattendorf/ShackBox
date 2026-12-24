@@ -93,6 +93,7 @@
 #include "radio.h"
 #include "cw_key.h"
 #include "radio_ui.h"
+#include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
 #include "settings.h"
@@ -954,8 +955,10 @@ static void open_filter_popup(void)
 
 /* the tiles: in the analog modes P.AMP, NB, NR, NOTCH, then COMP on the
  * second row (in CW BK-IN there instead, upstream's); in the digital voice
- * modes P.AMP, CALL and HISTORY (NB, NR, NOTCH and COMP are not theirs) */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_COUNT };
+ * modes P.AMP, CALL and HISTORY (NB, NR, NOTCH and COMP are not theirs).
+ * In FM and the DV modes DUP and REV after those (drivers/duplex.h): DUP
+ * steps SIMPLEX -> DUP- -> DUP+ (saved), REV listens on the input */
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_DUP, F_REV, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
@@ -963,7 +966,8 @@ static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
 static void func_item(int i, struct ui_func_item *it)
 {
     static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_COMP,
-                                             STR_RADIO_CALL, STR_RADIO_HISTORY, STR_RADIO_BK_IN };
+                                             STR_RADIO_CALL, STR_RADIO_HISTORY, STR_RADIO_BK_IN,
+                                             STR_RADIO_DUP, STR_RADIO_REV };
     static char comp[24];
     static const int func[F_NOTCH + 1] = { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR,
                                            RADIO_FUNC_NOTCH };
@@ -994,6 +998,16 @@ static void func_item(int i, struct ui_func_item *it)
         it->on = v;
         return;
     }
+    if (i == F_DUP || i == F_REV) {     /* duplex: what a key-up here would do */
+        int from_auto, d = duplex_dir_at(tuned_mode(), tuned(), &from_auto);
+
+        it->enabled = radio.rx && (i == F_DUP || d != DUP_SIMPLEX);
+        it->value = i == F_REV ? (d == DUP_SIMPLEX ? tr(STR_RADIO_OFF) : duplex_name(d))
+                  : v != DUP_SIMPLEX ? duplex_name(v)
+                  : d != DUP_SIMPLEX ? tr(STR_RADIO_AUTO) : duplex_name(DUP_SIMPLEX);
+        it->on = i == F_DUP && d != DUP_SIMPLEX;
+        return;
+    }
     if (i == F_HISTORY) {
         lv_snprintf(count, sizeof count, "%d", call_log_count());
         it->enabled = true;
@@ -1021,7 +1035,24 @@ static void func_tapped(int tile)
         call_ui_history_open();         /* closes the popup */
         return;
     }
-    if (i == F_CALL) {
+    if (i == F_DUP) {                   /* SIMPLEX -> DUP- -> DUP+, saved (duplex_store) */
+        struct settings s;
+
+        func_state[i] = (func_state[i] + 1) % DUP_N;
+        duplex_set(func_state[i]);
+        settings_get(&s);
+        duplex_store(&s);
+        settings_set(&s);
+    } else if (i == F_REV) {            /* the input: tuned, the direction swapped (not saved) */
+        uint32_t to;
+        int d;
+
+        if (duplex_reverse(tuned_mode(), tuned(), &to, &d) == 0) {
+            func_state[F_DUP] = d;
+            duplex_set(d);
+            radio_request(to, -1);
+        }
+    } else if (i == F_CALL) {
         func_state[i] = (func_state[i] + 1) % CALL_SHOW_N;
         call_ui_set_show(func_state[i]);
     } else if (i == F_PREAMP) {
@@ -1047,8 +1078,11 @@ static void func_tapped(int tile)
             radio_ui_keyer_save();
         }
     }
-    func_item(i, &it);
-    ui_func_popup_set(tile, &it);
+    for (int t = 0; t < func_n; t++)    /* DUP and REV say each other's change too */
+        if (t == tile || ((i == F_DUP || i == F_REV) && (func_tiles[t] == F_DUP || func_tiles[t] == F_REV))) {
+            func_item(func_tiles[t], &it);
+            ui_func_popup_set(t, &it);
+        }
 }
 
 static void open_func_popup(void)
@@ -1062,6 +1096,7 @@ static void open_func_popup(void)
     func_state[F_COMP] = radio_comp_on;
     func_state[F_BKIN] = radio_key.bkin;
     func_state[F_CALL] = call_ui_show();
+    func_state[F_DUP] = duplex_get();
     func_n = 0;
     if (RADIO_MODE_DV(tuned_mode())) {
         func_tiles[func_n++] = F_PREAMP;
@@ -1071,6 +1106,10 @@ static void open_func_popup(void)
         for (int i = F_PREAMP; i <= F_COMP; i++)
             func_tiles[func_n++] = i == F_COMP && (tuned_mode() == RADIO_CW || tuned_mode() == RADIO_CWR)
                                    ? F_BKIN : i;
+    }
+    if (duplex_mode_ok(tuned_mode())) { /* FM and DV: after the rest, so their places stay */
+        func_tiles[func_n++] = F_DUP;
+        func_tiles[func_n++] = F_REV;
     }
     for (int t = 0; t < func_n; t++)
         func_item(func_tiles[t], &items[t]);
@@ -1843,7 +1882,13 @@ static void get(int bind, struct ui_value *v)
         case B_TAG_ATT:  v->text = hf && radio.preamp == RADIO_ATT ? tr(STR_RADIO_ATT) : ""; break;
         case B_TAG_AGC:  v->text = radio.rx && radio_func_ok(RADIO_FUNC_AGC, radio.mode)
                                    ? tr_id(agc_tags[agc_now()]) : ""; break;
-        default:         v->text = ""; break;   /* SPLIT: none yet */
+        default: {       /* SPLIT's place: FM/DV duplex in force here, manual or the Auto */
+            int from_auto;   /* Repeater's (drivers/duplex.h); where a key-up would transmit */
+            int d = radio.rx ? duplex_dir_at(tuned_mode(), tuned(), &from_auto) : DUP_SIMPLEX;
+
+            v->text = d == DUP_SIMPLEX ? "" : duplex_name(d);
+            break;
+        }
         }
         break;
     }
