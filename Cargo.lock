@@ -619,6 +619,7 @@ dependencies = [
  "bpsk1200",
  "chirp",
  "civ",
+ "codeplug",
  "contest",
  "crossmode",
  "cw",
