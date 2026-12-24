@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Offline: nothing is fetched, nothing is sent. Files come in through the
+     file picker and leave as downloads. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'">
 <title>Code plug builder</title>
 <style>
   :root { --bg: #f6f7f9; --card: #fff; --fg: #1b2430; --mute: #5b6675; --line: #d5dbe3; --acc: #1f6fb2; --accfg: #fff; --bad: #b3261e; --good: #2e7d32; --drop: #eef4fb; }
