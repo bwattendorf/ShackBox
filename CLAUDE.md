@@ -81,9 +81,15 @@ FST4W (~1 MB), WEFAX (+11 KB), IL2P/FX.25/9600 (+20 KB) and P25 trunk
 proposed defaults (2026-12-24): heavy modes become card apps
 (APPS\NAME.BIN via the app kit, like XARA/HAMCLOCK) launched from DIGITAL
 tiles, JS8 too if it does not fit; the memory map change: Bruce OK'd it (2026-12-24: "Yes the memory
-should change") for this release: move LVGL's memory, rec.c's buffers and
-the scope's spectrum picture (~660 KB) into the staging area's cached
-tail (0x20900000-0x209BFFFF), with a high-effort review, failing-first
+should change") for this release. Built on branch memmap (32b790c1, PC
+tests only): FT8's ring (512 KB) and RECORD's ring (256 KB) moved into the
+staging area's cached half (0x20900000-0x209BFFFF, exactly full; chosen
+over LVGL/rec/scope: our own CPU-only rings, they free the most); put and
+restart capped to USB's 768 KB uncached window (0x20840000-0x208FFFFF);
+`load` refused over the rings; 64 KB USB reserve (APP_USB_RESERVE,
+printed, not enforced yet). APP.BIN free 34,848 -> 821,024 bytes (755,488
+after the USB reserve). Radio test plan: firmware/docs/card.md and the
+memmap report; still needs a high-effort review, failing-first
 tests and a full radio test (start-up, put over USB, restart/BOOT.BIN,
 card apps, FT8, recording, every page in the self-test) before the
 release. NTP over Wi-Fi and a DX cluster page: OFF by default, the user
