@@ -618,6 +618,9 @@ export TEST_SRC_heard := $(if $(HEARD_HOST_LIB),$(HEARD_HOST_LIB) -lpthread -ldl
 export TEST_SRC_preset := $(LANG_SRC) drivers/tx_guard.c \
     $(if $(PRESET_HOST_LIB),$(PRESET_HOST_LIB) -lpthread -ldl,sim/fake_presets.c -DPRESET_FAKE_LIB)
 export TEST_SRC_dstar_pos := $(TEST_SRC_dv_area)
+# test_dstar_msg: D-STAR's TX message in the slow data, heard back by our own receiver (#123)
+TESTS += dstar_msg
+export TEST_SRC_dstar_msg := $(TEST_SRC_dv_area)
 export TEST_SRC_scout := app/world_map.c app/sun.c $(LANG_SRC)
 export TEST_SRC_replay := $(LANG_SRC)
 export TEST_SRC_chirp_csv := $(LANG_SRC)

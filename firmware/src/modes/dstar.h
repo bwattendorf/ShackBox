@@ -26,6 +26,15 @@ extern void (*dstar_tap)(int what, const uint8_t *p, int n);
  * its UR (8 + NUL) in place of the route's when it is an automatic reply */
 extern int (*dstar_tx_ur)(char ur[9]);
 
+/* [ShackBox] SET > DV My Station > TX Message (settings bytes 952..971,
+ * issue #123) as the slow data sends it: up to 20 characters, ended by a
+ * NUL or the 20th; a byte that is not printable ASCII becomes a space;
+ * spaces at the end dropped; @out NUL-ended, "" when nothing is left
+ * (then none is sent, as before). Each transmission takes it at its
+ * start; not in a hotspot key-up (the network caller's, not ours). */
+#define DSTAR_TX_MSG_MAX 20
+void dstar_tx_msg_of(const char saved[DSTAR_TX_MSG_MAX], char out[DSTAR_TX_MSG_MAX + 1]);
+
 /* [ShackBox] The positions heard in the slow data (GPS-A / D-PRS and GPS
  * mode NMEA, dprs.h), for the world map: a ring of the last DSTAR_POS_N,
  * written by the task that runs the mode, read by any (a copy that was
