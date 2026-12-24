@@ -16,9 +16,7 @@
 #include "call_ui.h"
 #include "dials.h"
 #include "ids.h"
-#ifdef SBX_CPLUG
 #include "cp_call.h"
-#endif
 #include "keys.h"
 #include "layout.h"
 #include "popup.h"
@@ -86,7 +84,6 @@ static void join(char *out, int size, const char *b)
         lv_snprintf(out + n, size - n, "%s%s", n ? ", " : "", b);
 }
 
-#ifdef SBX_CPLUG
 /* a call's RADIO_* mode (CALL_* is the DSP's) */
 static int radio_of(int mode)
 {
@@ -121,7 +118,6 @@ static int from_codeplug(const struct call_entry *e, struct desc *d)
     }
     return r;
 }
-#endif
 
 static void describe(const struct call_entry *e, struct desc *d)
 {
@@ -137,7 +133,6 @@ static void describe(const struct call_entry *e, struct desc *d)
 
         if (!e->have_ids)
             break;
-#ifdef SBX_CPLUG
         int cp = e->src ? from_codeplug(e, d) : CPW_NO;
 
         if (cp == CPW_YES) {
@@ -151,9 +146,7 @@ static void describe(const struct call_entry *e, struct desc *d)
             } else {
                 lv_snprintf(d->caller, sizeof d->caller, "%lu", (unsigned long)e->src);
             }
-        } else
-#endif
-        if (e->src && e->mode != CALL_NXDN48 && e->mode != CALL_NXDN96 && lookup(e->src, &in)) {
+        } else if (e->src && e->mode != CALL_NXDN48 && e->mode != CALL_NXDN96 && lookup(e->src, &in)) {
             lv_snprintf(d->caller, sizeof d->caller, "%s", in.callsign);
             lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
             lv_snprintf(d->name, sizeof d->name, "%s", in.name);
@@ -168,7 +161,6 @@ static void describe(const struct call_entry *e, struct desc *d)
         else
             lv_snprintf(d->dst, sizeof d->dst, e->flags & CALL_GROUP ? tr(STR_CALL_TG) : ARROW " %lu",
                         (unsigned long)e->dst);
-#ifdef SBX_CPLUG
         {
             char tg[17];                /* the talk group's name, from the code plug's destinations */
 
@@ -178,7 +170,6 @@ static void describe(const struct call_entry *e, struct desc *d)
                 lv_snprintf(d->dst + n, sizeof d->dst - n, " %s", tg);
             }
         }
-#endif
         if (e->mode == CALL_DMR)
             lv_snprintf(d->extra, sizeof d->extra, "TS%d " DOT " CC%d", e->x1, e->x2);
         else if (e->mode == CALL_P25)
@@ -204,10 +195,8 @@ static void describe(const struct call_entry *e, struct desc *d)
             lv_snprintf(d->place, sizeof d->place, "\"%s\"", t[CALL_T_MSG]);
             d->place_msg = 1;
         }
-#ifdef SBX_CPLUG
         if (t[CALL_T_SRC][0])
             (void)from_codeplug(e, d);  /* the station's name and place, MY as sent kept if not found */
-#endif
         break;
     default: {                          /* YSF, M17: the callsigns; FreeDV's text */
         const char *s = t[CALL_T_DST];
@@ -217,10 +206,8 @@ static void describe(const struct call_entry *e, struct desc *d)
         lv_snprintf(d->caller, sizeof d->caller, "%s", t[CALL_T_SRC]);
         /* YSF's "**********" is everyone, as M17's "ALL" */
         lv_snprintf(d->dst, sizeof d->dst, "%s", t[CALL_T_DST][0] && !*s ? tr(STR_CALL_ALL) : t[CALL_T_DST]);
-#ifdef SBX_CPLUG
         if ((e->mode == CALL_YSF || e->mode == CALL_M17) && t[CALL_T_SRC][0])
             (void)from_codeplug(e, d);
-#endif
         break;
     }
     }

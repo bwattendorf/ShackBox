@@ -182,16 +182,6 @@ BUGRPT ?= 0
 ifeq ($(BUGRPT),1)
 CFLAGS += -DSBX_BUGRPT
 endif
-# The code plug's caller line and pages (app/cp_call.c, docs/CODEPLUG.md
-# "On the radio"): built only with CPLUG=1 (make clean first: main.c and
-# call_ui.c change with -DSBX_CPLUG) until the default build has the room
-# (the memory map change, branch memmap); CODEPLUG.BIN itself is read
-# either way (app/cp_card.c). Without it nothing calls cp_call.c and
-# --gc-sections drops it.
-CPLUG ?= 0
-ifeq ($(CPLUG),1)
-CFLAGS += -DSBX_CPLUG
-endif
 RX800 ?= 0
 ifeq ($(RX800),1)
 CFLAGS += -DSBX_RX800
