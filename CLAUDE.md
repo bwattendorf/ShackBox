@@ -686,6 +686,16 @@ release notes.
   the GPL app in /root/shackbox-js8 are never read or copied into this
   MIT work; the GPL app stays local and is not published while the MIT
   path works. Transmit through tx_guard and a bench check, as any mode.
+- Outside services and permissions (Bruce, 2026-12-24: "some we needed
+  permissions and also we need to make sure we mention it in the repo and
+  the web site as well"): docs/SERVICES.md lists every service ShackBox
+  connects to and every outside code, data or name needing a permission
+  or courtesy note, with its status; site/services/ shows the same, and
+  tools/site_test/test_services.mjs fails if they differ. A new connecting
+  feature adds its row in the same change; an "Ask first" feature stays
+  OFF (or never connects) until the written answer is recorded with its
+  date. Bruce sends the notes from his personal email; the status is
+  updated in both places when he says one was sent or answered.
 - Nothing goes on the air until it's been checked on the bench: low power,
   dummy load, deviation and spectrum.
 
@@ -1849,6 +1859,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   EA5HVK whether a paying user may use their own VARA licence with
   ShackBox; only with his written OK would an operator setting (OFF by
   default) exist. Until then the real-VARA-on-the-PC route is the paid path.
+  Ask now (Bruce, 2026-12-24: "we also want to ask about vara and using the
+  purchased speed with a login"): the note to EA5HVK goes now, not after
+  XARA works on the air: may a user who bought VARA use those paid speeds
+  in ShackBox with their own licence login? Until his written yes, nothing
+  changes: the registered bit is never set and the paid speeds stay out.
+  Tracked in docs/SERVICES.md.
 - VARA transmit through XARA, research first (added 2026-12-18, Bruce's
   request; he wants it called XARA for transmit): a VARA-compatible sender
   that can connect to a Winlink gateway, starting from XARA (x0rro, MIT,
