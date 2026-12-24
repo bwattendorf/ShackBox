@@ -6,8 +6,8 @@ Summary { channels: 4, dests: 3, group_members: 2, zone_members: 3, people: 0, r
 ==> CHANNELS.CSV
 # ShackBox code plug: channels (docs/CODEPLUG.md)
 CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
-1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,LOCAL,,,,,,,,
-2,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,,,
+1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,LOCAL,,,,,,10.5,-30.25,
+2,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,10.5,-30.25,
 3,Hotspot,,DMR,434.000,,1/1,,,,,,,,,,
 4,Listen 2m,,NFM,145.500,OFF,,,,,,D023N,D023N,,,,
 ==> DESTINATIONS.CSV

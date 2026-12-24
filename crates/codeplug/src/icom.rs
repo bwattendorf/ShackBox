@@ -124,10 +124,10 @@ pub fn import(text: &[u8], book: &mut Book, opts: &Options, rec: &mut Record, si
             let mut c1 = [0u8; 8];
             let n1 = norm_call(f[4], &mut c1);
             // the site: the repeater's call without its port letter
-            let site = trim(if n1 == 8 {
-                c1.get(..7).unwrap_or(&[])
-            } else {
-                c1.get(..n1.min(8)).unwrap_or(&[])
+            let site = trim(match n1 {
+                8 => c1.get(..7).unwrap_or(&[]),
+                0..=7 => c1.get(..n1).unwrap_or(&[]),
+                _ => &[],
             });
             row.set(ChanCol::Site, site);
             if fm {

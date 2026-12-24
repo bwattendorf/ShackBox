@@ -24,7 +24,7 @@ pub struct Files<'f> {
     pub zones: &'f [u8],
 }
 
-const CH_COLS: [&[&str]; 13] = [
+const CH_COLS: [&[&str]; 14] = [
     &["Channel Name"],
     &["Channel Type"],
     &["Rx Frequency"],
@@ -38,6 +38,7 @@ const CH_COLS: [&[&str]; 13] = [
     &["TX Tone"],
     &["Rx Only"],
     &["Lat"],
+    &["Long", "Lon", "Longitude"],
 ];
 
 /// A name-then-members file (TG_Lists, Zones): each row's name and
@@ -149,7 +150,7 @@ pub fn import(files: &Files, book: &mut Book, opts: &Options, rec: &mut Record, 
         &[1, 2],
         rec,
         sink,
-        |line, f, r, s| {
+        |line, f, _, s| {
             let mut row = ChanRow::default();
             let mut notes = Notes::default();
             let Some(ch) = book.free_ch(next) else {
@@ -222,10 +223,8 @@ pub fn import(files: &Files, book: &mut Book, opts: &Options, rec: &mut Record, 
                 let n = fix(unset(f[9]), &mut nb);
                 row.set(ChanCol::RxTone, tone_text(unset(f[9]), &nb, n));
             }
-            // Lat and the Long column after it
             let lat = unset(f[12]);
-            let lon_col = crate::csv::find_col(r, &["Long", "Lon", "Longitude"], true);
-            let lon = lon_col.map_or(&[][..], |c| unset(r.get(c)));
+            let lon = unset(f[13]);
             let mut lb = [0u8; 24];
             let mut ob = [0u8; 24];
             let ln = fix(lat, &mut lb);
