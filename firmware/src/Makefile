@@ -920,6 +920,8 @@ test:
 	[ $$s -le 1 ] || echo "test_fdv_absent: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_ui_open.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_ui_open: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_menu_tiles.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_menu_tiles: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tx_fp.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tx_fp: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_task_fp.py; s=$$?; \
