@@ -16,7 +16,9 @@ came to use 0x6F (va3bpf/Open705 bf75c78). This checks:
   - the ARM sends each of them from the one place that owns it (radio.c),
     with the number the SHARC takes it by;
   - REPLAY_WORD is none of the words the stock firmware sends at start
-    (drivers/dsp.c startup_words) nor one upstream's SHARC program takes.
+    (drivers/dsp.c startup_words) nor one upstream's SHARC program takes;
+  - FM's speech high-pass (nfm_voice) reaches the speaker and headset
+    alone, not the PC's USB slot or the ARM's feed.
 
 Prints "test_dsp_words: N checks, M failed"; exit 1 on a failure.
 """
@@ -168,6 +170,21 @@ def main():
     ok(main_c.count("mon_frame(") == 1, "dsp/main.c: mon_frame() called once")
     for s in re.findall(r"[^;{}]*(?:tx_frame\(|buf_x\[|buf_o\[|link_audio\()[^;{}]*;", main_c):
         ok(re.search(r"\bmon", s) is None, "dsp/main.c: the monitor reaches %s" % re.sub(r"\s+", " ", s).strip())
+
+    # FM's speech high-pass (ShackBox, dsp/nfm.c nfm_voice, 2026-12-23):
+    # called once, in FM and FM-N alone, after the ARM's feed (link_audio:
+    # APRS, the decoders, the web page) took the audio; the PC's USB slot
+    # keeps the machine's audio (tests/test_nfm_voice.c has the filter)
+    flat = re.sub(r"\s+", " ", main_c)
+    at = flat.find("nfm_voice(")
+    ok(flat.count("nfm_voice(") == 1, "dsp/main.c: nfm_voice() called once")
+    ok(re.search(r"if \(\(setup\.mode == RX_FM \|\| setup\.mode == RX_FMN\) && !side_test\) "
+                 r"l = r = v = nfm_voice\(a\);", flat) is not None,
+       "dsp/main.c: nfm_voice() only in FM and FM-N, into the speaker's v, l and r")
+    ok(0 <= flat.find("link_audio(l, r,") < at, "dsp/main.c: the ARM's feed taken before nfm_voice()")
+    ok("buf_o[wr + 1] = to_word(a);" in flat, "dsp/main.c: the PC's USB slot keeps the machine's audio")
+    ok(re.search(r"buf_o\[wr\] = to_word\(audio_out & 2 \? clamp\(v \*", flat) is not None,
+       "dsp/main.c: the headset gets the high-passed v")
     up = None
     for ref in ("upclone/develop", "up/develop"):
         try:

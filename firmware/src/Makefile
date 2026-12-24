@@ -436,6 +436,8 @@ export TEST_SRC_web_kbd := app/web_kbd.c -fsanitize=address,undefined -fno-sanit
 # with -DSBX_RX800)
 export TEST_SRC_radio_band := drivers/radio_band.c drivers/rx800.c
 export TEST_SRC_radio_band800 := -DSBX_RX800 drivers/radio_band.c drivers/rx800.c
+# test_nfm_voice: FM's speech high-pass for the speaker (dsp/nfm.c nfm_voice)
+TESTS += nfm_voice
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
 export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=all

@@ -33,6 +33,40 @@
 #include "rx.h"
 #include "filt.h"
 
+/* ShackBox (2026-12-23): FM's speech high-pass, nfm_voice() (rx.h), for
+   the speaker, the headphones and the headset alone (main.c); the PC's
+   slot and the ARM's feed keep the machine's audio. CTCSS (67..254 Hz)
+   came out nearly as loud as the speech: the de-emphasis lifts it (100
+   Hz at 600 Hz deviation 1.5 dB under 1 kHz at 3 kHz). An elliptic
+   high-pass of order 4: 0.5 dB ripple from 320 Hz up, 40 dB down from
+   its stopband edge (about 200 Hz); -2.8 dB at 300 Hz, -15.8 dB at
+   250 Hz, -37 dB at 200 Hz, -49 dB at 100 Hz. Made with
+       scipy.signal.ellip(4, 0.5, 40, 320, 'high', fs=48000, output='sos')
+   as two sections b0 b1 b2 a1 a2 (a0 = 1), run by lp_run().
+   tests/test_nfm_voice.c */
+static const float voice_c[2][5] = {
+  { 0.89973931f, -1.79937271f, 0.89973931f, -1.91490728f, 0.91866393f },
+  { 1.0f, -1.99941681f, 1.0f, -1.98768457f, 0.98932869f },
+};
+static struct lp voice_hp;
+
+static void voice_reset(void)
+{
+  int k, j;
+
+  voice_hp.n = 2;
+  for (k = 0; k < 2; k++) {
+    for (j = 0; j < 5; j++)
+      voice_hp.c[k][j] = voice_c[k][j];
+    voice_hp.s1[k] = voice_hp.s2[k] = 0.0f;
+  }
+}
+
+float nfm_voice(float a)
+{
+  return lp_run(&voice_hp, a);
+}
+
 #define K_DEV    1.529f         /* 1 / 0.654: 5 kHz deviation to 1 */
 #define K_DEEMPH 0.0274f        /* 1 - exp(-1 / (48 kHz * 750 us)) */
 #define K_DC     0.999f
@@ -75,6 +109,7 @@ static void nfm_reset(const struct rx_setup *s)
     bw = 15000.0f;
   gate = 8.0f / sqrt_(0.2f * bw);       /* 4 spreads of noise's estimate */
   noise_k = bw > NOISE_REF_HZ ? NOISE_REF_HZ / bw : 1.0f;
+  voice_reset();                /* ShackBox: the speaker's high-pass (top) */
 }
 
 /* the carrier's power from the averages, plus the share of the noise

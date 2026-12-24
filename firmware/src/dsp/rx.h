@@ -104,6 +104,10 @@ void wfm_deemph(int us50);
 extern const struct rx_machine rx_ssb;          /* ssb.c */
 extern const struct rx_machine rx_am;           /* am.c */
 extern const struct rx_machine rx_nfm;          /* nfm.c */
+/* FM's speech high-pass (ShackBox, nfm.c): one audio sample of rx_nfm's
+   through it, for the speaker, headphones and headset only (main.c);
+   reset with rx_nfm */
+float nfm_voice(float a);
 extern const struct rx_machine rx_dsb;          /* dsb.c */
 extern const struct rx_machine rx_isb;          /* isb.c: RX_ISB, RX_ISB_U, RX_ISB_L */
 /* ISB's two sides' last samples, before the AGC (isb.c) */

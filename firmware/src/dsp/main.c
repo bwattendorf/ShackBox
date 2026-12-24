@@ -587,6 +587,7 @@ int main(void)
   for (;;) {
     struct rx_frame f, g;
     float a, side, d, l, r, mon;
+    float v;                    /* the speaker's and headset's: FM's high-passed (ours) */
     int t, t0, t1, t2, t3;
     int l0 = cycles(), lt, words = 0;   /* for load_avg, load_max (sharc-load) */
 
@@ -687,6 +688,14 @@ int main(void)
       l = r = a = replay_out(a, transmitting, play_dbg[1]);
     keyer_frame(transmitting);  /* the CW key (keyer.c): tx.c's envelope, the side tone */
     side = keyer_side();
+    /* FM's speech high-pass (ShackBox, nfm.c nfm_voice): CTCSS out of
+       the speaker, the headphones and the headset (v, l, r; in FM l and
+       r are a). The PC's slot (buf_o[wr + 1]) and the ARM's feed
+       (link_audio above: APRS, the decoders, the web page) keep a, its
+       low tones and all */
+    v = a;
+    if ((setup.mode == RX_FM || setup.mode == RX_FMN) && !side_test)
+      l = r = v = nfm_voice(a);
 
     /* the USB codec: both slots the same, mono (its right one is the
        PC's, its left the headset's; neither can be stereo, board.c) */
@@ -694,7 +703,7 @@ int main(void)
        speaker on too: at the USB codec's fixed level it was too quiet
        [HW, the user] */
     /* the side tone into both, not the PC's */
-    buf_o[wr] = to_word(audio_out & 2 ? clamp(a * (audio_out & 1 ? speaker_gain : bt_af_gain) + side)
+    buf_o[wr] = to_word(audio_out & 2 ? clamp(v * (audio_out & 1 ? speaker_gain : bt_af_gain) + side)
                         : 0.0f);
     buf_o[wr + 1] = to_word(a);
     /* the transmit monitor (ShackBox, mon.h): the transmit source as
