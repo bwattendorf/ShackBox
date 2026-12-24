@@ -1,0 +1,27 @@
+{
+  "latitude": -33.8678,
+  "longitude": 151.2073,
+  "elevation": 58.0,
+  "utc_offset_seconds": 0,
+  "timezone": "GMT",
+  "current": {
+    "time": "2026-12-24T12:00",
+    "temperature_2m": 24.6,
+    "relative_humidity_2m": 55,
+    "apparent_temperature": 25.9,
+    "weather_code": 2,
+    "surface_pressure": 1008.0,
+    "wind_speed_10m": 11.2,
+    "wind_direction_10m": 90,
+    "wind_gusts_10m": 25.5
+  },
+  "daily": {
+    "time": ["2026-12-24", "2026-12-25", "2026-12-26"],
+    "weather_code": [2, 95, 1],
+    "temperature_2m_max": [27.0, 29.5, 26.1],
+    "temperature_2m_min": [18.0, 19.2, 17.0],
+    "precipitation_probability_max": [10, 70],
+    "wind_speed_10m_max": [20.0],
+    "wind_direction_10m_dominant": [90, 110, 70]
+  }
+}

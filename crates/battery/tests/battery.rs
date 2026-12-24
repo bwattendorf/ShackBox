@@ -5,7 +5,7 @@
 //! That makes the "should track within tolerance" tests meaningful: the
 //! generator and the estimator share only the curve, not the arithmetic.
 
-use battery::{Estimator, Reject, Status, BP272_MIN_MAH, DEFAULT_CUTOFF_MV};
+use battery::{Confidence, Estimator, Reject, Status, BP272_MIN_MAH, DEFAULT_CUTOFF_MV};
 
 /// The documented curve, mv -> per-mille state of charge, ascending.
 const CURVE: &[(i32, i32)] = &[
@@ -350,4 +350,127 @@ fn a_clock_gap_does_not_count_as_load() {
         (before - 400).abs() < 30 && (after - 400).abs() < 30,
         "{before} {after}"
     );
+}
+
+#[test]
+fn external_dc_is_reported_not_a_pack_time() {
+    // On external DC (the 13.8 V jack) there is no pack runtime: the
+    // estimator says so instead of mapping 13.8 V onto the pack curve.
+    let mut est = Estimator::bp272();
+    let mut t = 0;
+    while t <= 25_000 {
+        est.push_external(t, 13_800, 1_500).unwrap();
+        t += 1_000;
+    }
+    assert!(est.on_external());
+    assert_eq!(est.estimate(), Status::External);
+    assert_eq!(est.minutes(t), Status::External);
+    assert_eq!(est.confidence(), None);
+    // For C: the External code is -6.
+    assert_eq!(Status::External.to_code(), -6);
+}
+
+#[test]
+fn external_voltage_range_is_its_own() {
+    let mut est = Estimator::bp272();
+    // Below USB-C and above the DC jack's range are rejected.
+    assert_eq!(est.push_external(0, 3_000, 500), Err(Reject::Voltage));
+    assert_eq!(est.push_external(0, 20_000, 500), Err(Reject::Voltage));
+    // USB-C power (~5 V) and the DC jack (13.8 V) are accepted.
+    assert_eq!(est.push_external(0, 5_000, 500), Ok(()));
+    assert_eq!(est.push_external(1_000, 13_800, 1_500), Ok(()));
+}
+
+#[test]
+fn battery_to_external_and_back() {
+    // A good pack estimate, then external DC (External), then the pack
+    // again: the pack estimate resumes from the smoothing it kept.
+    let load = 300;
+    let mut est = Estimator::new(BP272_MIN_MAH, DEFAULT_CUTOFF_MV);
+    let mv = measured_mv(700, load, R);
+    let mut t = 0;
+    while t <= 25_000 {
+        est.push(t, mv, load, false).unwrap();
+        t += 1_000;
+    }
+    assert!(matches!(est.estimate(), Status::Ok(_)));
+
+    // Plug in external DC: now External, whatever the pack smoothing holds.
+    est.push_external(t, 13_800, 1_200).unwrap();
+    t += 1_000;
+    assert_eq!(est.estimate(), Status::External);
+    assert_eq!(est.confidence(), None);
+
+    // Unplug: the very next pack reading resumes a number.
+    est.push(t, mv, load, false).unwrap();
+    assert!(matches!(est.estimate(), Status::Ok(_)));
+    assert!(!est.on_external());
+}
+
+#[test]
+fn confidence_is_high_near_the_ends_with_ample_steady_data() {
+    // ~90% on the curve (steep, reliable), 300 mA receive, 50 readings over
+    // 49 s, voltage dead steady: nothing to dock, so High.
+    let load = 300;
+    let mut est = Estimator::new(BP272_MIN_MAH, DEFAULT_CUTOFF_MV);
+    let mv = measured_mv(900, load, R);
+    let mut t = 0;
+    for _ in 0..50 {
+        est.push(t, mv, load, false).unwrap();
+        t += 1_000;
+    }
+    assert!(matches!(est.estimate(), Status::Ok(_)));
+    assert_eq!(est.confidence(), Some(Confidence::High));
+    assert_eq!(Confidence::High.to_code(), 2);
+}
+
+#[test]
+fn confidence_drops_in_the_flat_middle() {
+    // ~50% on the curve is the flat middle: volts map to charge poorly, so
+    // even with ample steady data the number is only Medium.
+    let load = 300;
+    let mut est = Estimator::new(BP272_MIN_MAH, DEFAULT_CUTOFF_MV);
+    let mv = measured_mv(500, load, R);
+    let mut t = 0;
+    for _ in 0..50 {
+        est.push(t, mv, load, false).unwrap();
+        t += 1_000;
+    }
+    assert!(matches!(est.estimate(), Status::Ok(_)));
+    assert_eq!(est.confidence(), Some(Confidence::Medium));
+}
+
+#[test]
+fn confidence_is_low_with_several_weaknesses() {
+    // Thin data (6 readings over 25 s), the flat middle, and a heavy receive
+    // load on a never-measured resistance: three strikes, so Low.
+    let load = 500;
+    let mut est = Estimator::new(BP272_MIN_MAH, DEFAULT_CUTOFF_MV);
+    let mv = measured_mv(500, load, R);
+    let mut t = 0;
+    for _ in 0..6 {
+        est.push(t, mv, load, false).unwrap();
+        t += 5_000;
+    }
+    assert!(matches!(est.estimate(), Status::Ok(_)));
+    assert_eq!(est.confidence(), Some(Confidence::Low));
+}
+
+#[test]
+fn confidence_is_none_when_refused() {
+    // Sparse.
+    let mut est = Estimator::bp272();
+    est.push(0, 7_600, 300, false).unwrap();
+    est.push(1_000, 7_600, 300, false).unwrap();
+    assert_eq!(est.estimate(), Status::Sparse);
+    assert_eq!(est.confidence(), None);
+    // Charging.
+    let mut est = Estimator::bp272();
+    let mut t = 0;
+    while t <= 25_000 {
+        est.push(t, 7_800, -200, false).unwrap();
+        t += 1_000;
+    }
+    assert_eq!(est.estimate(), Status::Charging);
+    assert_eq!(est.confidence(), None);
 }

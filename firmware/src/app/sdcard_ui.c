@@ -11,6 +11,7 @@
 #include "sdcard_ui.h"
 #include "sd_paths.h"
 #include "lang.h"
+#include "bug_card.h"
 
 #define LBL_X   14
 #define VAL_X   88
@@ -20,12 +21,20 @@
 #define SIZE_W  90
 #define FILE_H  14
 #define KEY_H   34
-#define KEY_W   86
+/* SET > SD Card > Bug report (bug_card.h): its key only in a BUGRPT=1 build
+ * (src/Makefile: the default build has not the RAM for it yet) */
+#ifdef SBX_BUGRPT
+#define BUG_KEY 1
+#else
+#define BUG_KEY 0
+#endif
+#define KEY_W   (BUG_KEY ? 66 : 86)     /* five keys (four) and RETURN in the 480 */
 #define ARM_MS  4000                    /* Load copy: the second touch within */
 
-enum { K_LOOK, K_SAVE, K_LOAD, K_SPEED, K_RETURN, K_N };
+enum { K_LOOK, K_SAVE, K_LOAD, K_SPEED, K_BUG, K_RETURN, K_N };
 
-static const uint16_t key_names[K_RETURN] = { STR_SD_REFRESH, STR_SD_SAVE_COPY, STR_SD_LOAD_COPY, STR_SD_SPEED_TEST };
+static const uint16_t key_names[K_RETURN] = { STR_SD_REFRESH, STR_SD_SAVE_COPY, STR_SD_LOAD_COPY, STR_SD_SPEED_TEST,
+                                              STR_SD_BUG_REPORT };
 
 static struct {
     lv_obj_t *root;
@@ -36,6 +45,8 @@ static struct {
     struct sdcard_view v;
     unsigned seq;
     int armed;                          /* Load copy touched once */
+    int bug;                            /* Bug report the last key touched: its state is the note */
+    int bug_state;                      /* bug_card_state() as last shown */
     uint32_t armed_at;
     void (*exit)(void);
 } c;
@@ -54,6 +65,9 @@ static lv_obj_t *key(int x, int y, int kw, int id, const char *name)
     c.keys[id] = k;
     if (*name) {
         c.key_text[id] = ui_text(k, &ui_font_semi_14, UI_FG, name);
+        lv_obj_set_width(c.key_text[id], kw - 4);       /* two lines if it must */
+        lv_label_set_long_mode(c.key_text[id], LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_align(c.key_text[id], LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_center(c.key_text[id]);
     }
     return k;
@@ -97,6 +111,8 @@ static int usable(int id)
         return 1;
     if (!c.v.open)
         return 0;
+    if (id == K_BUG)
+        return BUG_KEY && bug_card_state(0) != BUG_BUSY;
     if (id == K_LOAD)                   /* SETBAK.BIN is in sd_files[] */
         for (int i = 0; i < SD_FILES; i++)
             if (sd_text_writable(sd_files[i]))
@@ -112,6 +128,7 @@ static void on_key(lv_event_t *e)
         return;
     if (id != K_LOAD)
         disarm();
+    c.bug = id == K_BUG;
     switch (id) {
     case K_LOOK:
         sdcard_ask(SD_LOOK);
@@ -134,6 +151,11 @@ static void on_key(lv_event_t *e)
     case K_SPEED:
         sdcard_ask(SD_SPEED);
         break;
+    case K_BUG:                         /* \SHACKBOX\BUGS\BUGRPT.TXT (bug_card.h) */
+        if (BUG_KEY)
+            bug_card_ask();
+        c.bug_state = BUG_BUSY;
+        break;
     default:
         if (c.exit)
             c.exit();
@@ -155,6 +177,7 @@ void sdcard_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     c.top = top;
     c.exit = exit;
     c.armed = 0;
+    c.bug = 0;
     ky = c.h - KEY_H - 4;
 
     c.card = row(0, tr(STR_SD_CARD));
@@ -181,7 +204,8 @@ void sdcard_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
 
     for (int i = 0; i < K_RETURN; i++)
-        key(10 + i * (KEY_W + 6), ky, KEY_W, i, tr_id(key_names[i]));
+        if (i != K_BUG || BUG_KEY)
+            key(10 + i * (KEY_W + 6), ky, KEY_W, i, tr_id(key_names[i]));
     ui_return_icon(key(LV_HOR_RES - 10 - UI_POPUP_RETURN_W, ky, UI_POPUP_RETURN_W, K_RETURN, ""));
 
     sdcard_ask(SD_LOOK);                /* read afresh each time the page opens */
@@ -206,6 +230,21 @@ static void note(char *t, int size, uint32_t *colour)
 
     *colour = UI_DIM;
     t[0] = 0;
+    if (BUG_KEY && c.bug) {             /* the bug report's, while it was the last asked */
+        int r, st = bug_card_state(&r);
+
+        if (st == BUG_BUSY) {
+            format(t, size, "%s", tr(STR_SD_BUG_WRITING));
+            *colour = UI_AMBER;
+        } else if (st == BUG_DONE) {
+            format(t, size, tr(STR_SD_BUG_SAVED), SDP_NEW_PATH "\\" SDP_D_BUGS "\\" SDP_BUG_FILE);
+            *colour = UI_GREEN;
+        } else if (st == BUG_FAILED) {
+            format(t, size, tr(STR_SD_BUG_NOT_SAVED), error_name(r));
+            *colour = UI_RED;
+        }
+        return;
+    }
     if (v->busy > SD_NONE && v->busy <= SD_SPEED) {
         format(t, size, "%s", doing[v->busy]);
         *colour = UI_AMBER;
@@ -294,7 +333,7 @@ static void show(void)
     set(c.note, colour, t);
 
     for (int i = 0; i < K_RETURN; i++)
-        if (i != K_LOAD || !c.armed)
+        if ((i != K_LOAD || !c.armed) && (i != K_BUG || BUG_KEY))
             ui_tile_style(c.keys[i], usable(i) ? UI_TILE_NORMAL : UI_TILE_OFF);
 }
 
@@ -307,8 +346,10 @@ void sdcard_ui_update(void)
         show();
     }
     sdcard_get(&c.v);
-    if (c.v.seq == c.seq)
+    if (c.v.seq == c.seq && (!BUG_KEY || bug_card_state(0) == c.bug_state))
         return;
+    if (BUG_KEY)
+        c.bug_state = bug_card_state(0);
     c.seq = c.v.seq;
     show();
 }

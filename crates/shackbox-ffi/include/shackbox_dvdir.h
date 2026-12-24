@@ -1,6 +1,6 @@
 /* Digital-voice network directory for ShackBox (shackbox-modes, crates/dvdir
  * and crates/shackbox-ffi/src/dvdir_if.rs): a browsable directory of DMR
- * masters, XLX, YSF, M17, P25, NXDN and D-STAR reflectors (plus D-STAR
+ * masters, XLX, YSF, FCS, M17, P25, NXDN and D-STAR reflectors (plus D-STAR
  * repeaters and talk-group names) for the hotspot (MENU > DV GW) and D-STAR
  * DR mode, so the operator picks a network instead of typing hosts.
  *
@@ -30,6 +30,7 @@ extern "C" {
 #define SBX_DV_DCS        8   /* D-STAR DCS (not supported yet) */
 #define SBX_DV_REPEATER   9   /* D-STAR repeater */
 #define SBX_DV_TG         10  /* talk-group name */
+#define SBX_DV_FCS        11  /* FCS (C4FM) reflector room (not supported yet) */
 
 /* A kind's bit for a kind mask in sbx_dvdir_filter(). */
 #define SBX_DV_BIT(kind)  (1u << (kind))

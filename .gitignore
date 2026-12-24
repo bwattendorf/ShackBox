@@ -1,6 +1,8 @@
 target/
 crates/shackbox-ffi/c/test_host
 crates/shackbox-ffi/c/test_dvdir
+crates/shackbox-ffi/c/test_iax2
+crates/shackbox-ffi/c/test_codeplug
 crates/shackbox-ffi/c/test_update
 crates/shackbox-ffi/c/test_weather
 crates/shackbox-ffi/c/test_sota

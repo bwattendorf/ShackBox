@@ -47,10 +47,16 @@ struct list {
  * room for the pages that came after). */
 struct parse {
     struct json pool[MAX_NODES];
+    struct list list;                   /* the screen being built's (building), copied to shown once it is */
     char text[];                        /* the text's copy: json_parse writes into it */
 };
-static struct list lists[2];
-static struct list *live = &lists[0], *building;
+/* the screen shown's bound widgets, ids and soft keys; the one being built
+ * fills its own in the parse's block (the widgets keep no pointer into
+ * either), copied here once it is whole: 2.3 KB that a second list in
+ * .bss took all the time */
+static struct list shown;
+static struct list *const live = &shown;
+static struct list *building;
 static const struct ui_layout_app *app;
 
 /* the build in progress: the colour and style tables of the file, the error */
@@ -471,7 +477,7 @@ static lv_obj_t *build_screen(struct parse *m, unsigned len, const char *text, c
     }
 
     app = a;
-    building = live == &lists[0] ? &lists[1] : &lists[0];
+    building = &m->list;
     memset(building, 0, sizeof *building);
     for (int i = 0; i < UI_SOFTKEYS_MAX; i++)
         building->key_action[i] = building->key_hold[i] = -1;
@@ -493,7 +499,8 @@ static lv_obj_t *build_screen(struct parse *m, unsigned len, const char *text, c
         lv_obj_delete(scr);
         return 0;
     }
-    live = building;
+    memcpy(&shown, building, sizeof shown);
+    building = 0;                       /* in the parse, given back next */
     ui_layout_update();
     return scr;
 }

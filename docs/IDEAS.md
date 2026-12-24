@@ -703,7 +703,8 @@ Status: In progress (found 2026-12-23 testing the hotspot on the radio;
 issue #93). Built on master 2026-12-23 (abe42c60f..3e6dc3344):
 \SHACKBOX\CONFIG\REFLECT.CSV (NAME,HOST[,PORT][,NETWORK]; 8.3 name), read
 when the hotspot starts; an empty HOST (DExtra) or a SERVER without a dot
-(DMR/YSF/M17) is looked up there; a typed host always wins
+(DMR/YSF/M17) is looked up there, and (2026-12-24, cloud-rest) so is a bare
+name typed in DExtra's HOST ("XRF757"); a typed host with a dot always wins
 (firmware/docs/HOTSPOT.md; test_refl_list 111 checks). Not yet: the radio
 test, updating the list over Wi-Fi, the host's source on the screen.
 
@@ -727,9 +728,18 @@ NET, with search; a pick fills SERVER/PORT (or REFL/HOST for DExtra), never
 a password. First the PC tool (tools/dvdir_fetch.py) builds the file; the
 radio's own Wi-Fi refresh comes once its TLS is proven on the radio.
 
+Room picker on every network (2026-12-24, cloud-rest; not on a radio): the
+one LIST page, a table row a kind (app/dvdir_pick.c). DMR: masters (SERVER,
+PORT) and talk groups (the TG on the master SETUP has; the slot as set:
+the directory gives none); M17: SERVER, PORT and the module; YSF: rooms,
+FCS greyed; D-STAR: XRF (REFL, HOST), REF, DCS and XLX greyed "link not
+built yet". P25 and NXDN are in the file but no NET links them (no link
+code of ours), so no LIST shows them yet. Nothing new transmits.
+
 ### WIRES-X rooms and nodes
 
-Status: Planned, research first (Bruce, 2026-12-23; issue #92).
+Status: In progress (Bruce, 2026-12-23; issue #92). YSF/FCS room picker
+built, not on a radio (2026-12-24, cloud-rest).
 
 C4FM (YSF) already receives and transmits on RF (Open705's work), the DG-ID
 is a setting, and the hotspot links to YSF reflectors over Wi-Fi (receive).
@@ -757,6 +767,16 @@ dvref.com/aup/ before any code fetches it), cached on the card, credited.
 FCS rooms: the list is public, but no protocol document outside GPL
 programs was found, so FCS linking waits. Later maybe: accept the analog
 "#nnnnn" form as a shortcut to pick a YSF room.
+
+Built (2026-12-24, cloud-rest; not on a radio): DV GW SETUP > LIST on the
+YSF NET lists the YSF rooms in DVDIR.BIN with its search; a pick fills
+SERVER and PORT as typing them does, LINK ON / OFF is on the LIST page
+too (the existing YSF link), and the title shows the room linked. FCS
+rooms are listed greyed, "FCS link not built yet". Five digits typed in
+SEARCH pick that YSF room when exactly one has that number. The radio
+says "YSF rooms", never WIRES-X; no Yaesu names or artwork; nothing new
+transmits (app/dvdir_pick.c, app/hotspot_ui.c, tests/test_dvdir_pick.c).
+The same LIST now serves every DV network (see DV network directory, #104).
 
 ## Receive-only decoders
 

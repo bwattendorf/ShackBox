@@ -164,7 +164,7 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
   only by `gen_tx_start` (`app/gen_tx.h`) with a source of its own in
   `tx_guard` (`TXG_SRC_*`) and its rule there, so the Transmit switch
   (OFF at every power-on; ON in the app only if ShackBox handed over with
-  it ON), Max TX Power (1 % unless saved), the band plan, the
+  it ON), Max TX Power (100 % unless saved), the band plan, the
   SWR trip, the time-out timer and the automatic-transmit watchdog hold
   as in ShackBox. No `radio_tx_ask`, no `radio_want_tx`, no CAT PTT of
   its own. A voice app (FREEDV.BIN) keys nothing itself either: there the

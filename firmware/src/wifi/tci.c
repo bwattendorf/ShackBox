@@ -99,6 +99,26 @@ static int frame(struct tci_client *c, unsigned op, const void *p, unsigned n)
     return 1;
 }
 
+/* one unmasked frame of @n bytes built in place: its header put in out,
+ * the place for its bytes returned (fill all @n, then frame_put); 0 if
+ * out has no room (nothing put). Saves the 8 KB scratch an audio frame
+ * would take to be built first and copied. */
+static uint8_t *frame_open(struct tci_client *c, unsigned op, unsigned n)
+{
+    uint8_t h[4] = { 0x80 | op, n < 126 ? n : 126, n >> 8, n };
+    unsigned hn = n < 126 ? 2 : 4;
+
+    if (!room(c, hn + n))
+        return 0;
+    raw(c, h, hn);
+    return c->out + c->out_len;
+}
+
+static void frame_put(struct tci_client *c, unsigned n)
+{
+    c->out_len += n;
+}
+
 /* text the client must have: no room means it has stopped reading */
 static int text(struct tci_client *c, const char *s)
 {
@@ -539,7 +559,7 @@ static uint32_t as_float(int v)
 /* one frame of audio if the source has it and out has room; 1 if one went */
 static int audio_frame(struct tci_client *c)
 {
-    static uint8_t f[64 + 2048 * 4];
+    uint8_t *f;
     uint32_t head = ops->audio_count();
     unsigned frames = c->samples / c->channels, bytes = c->format ? 4 : 2, n = 64 + c->samples * bytes;
     /* source samples this frame reaches: the last one and the one after it */
@@ -555,7 +575,7 @@ static int audio_frame(struct tci_client *c)
         c->phase = 0;
         tci_stats.skips++;
     }
-    if (head - c->src < need || !room(c, 4 + n + TEXT_ROOM))
+    if (head - c->src < need || !room(c, 4 + n + TEXT_ROOM) || !(f = frame_open(c, 2, n)))
         return 0;
     memset(f, 0, 64);
     put32(f + 0, 0);                    /* the receiver */
@@ -580,7 +600,7 @@ static int audio_frame(struct tci_client *c)
         while (c->phase >= (uint32_t)c->rate)
             c->phase -= c->rate, c->src++;
     }
-    frame(c, 2, f, n);
+    frame_put(c, n);
     tci_stats.packets++;
     return 1;
 }

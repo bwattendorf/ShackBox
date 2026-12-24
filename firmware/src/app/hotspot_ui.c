@@ -49,7 +49,7 @@ static struct {
     lv_obj_t *set_panel, *set_val[HSF_N];
     int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..) */
     /* SETUP's LIST (dvdir_card.h, dvdir_pick.h): DVDIR.BIN, the heap only while open */
-    lv_obj_t *l_panel, *l_title, *l_foot, *l_row[LIST_ROWS], *l_txt[LIST_ROWS];
+    lv_obj_t *l_panel, *l_title, *l_foot, *l_row[LIST_ROWS], *l_txt[LIST_ROWS], *l_link_t;
     int l_open;                         /* the library has the file (sbx_dvdir_open) */
     int l_refused;                      /* the file was refused: its reason stays shown */
     int l_state;                        /* dvdir_card's, as drawn */
@@ -299,10 +299,25 @@ static void on_setup_close(lv_event_t *e)
 /* ----------------------------------------------------------------- LIST
  * SETUP's directory (dvdir_card.h, dvdir_pick.h): DVDIR.BIN's entries for
  * the NET SETUP shows, greyed where they cannot be picked; a search by
- * name or number (the keyboard); the MAIN dial or a touch moves; a pick
- * fills SERVER and PORT (DMR, YSF, M17) or REFL and HOST (DExtra) as
- * typing them does, then back to SETUP. Never a password. The file is in
- * the heap only while the page is open. */
+ * name or number (the keyboard; on YSF five digits typed pick that
+ * room); the MAIN dial or a touch moves; a pick fills SERVER and PORT
+ * (DMR, YSF, M17; M17's module too), REFL and HOST (DExtra), or a DMR
+ * talk group's TG on the master SETUP has, as typing them does; LINK
+ * ON / OFF here as on the main page, and the room linked in the title.
+ * Kinds a NET lists without a link (FCS on YSF ...) are greyed with why.
+ * Never a password. The file is in the heap only while the page is
+ * open. */
+
+/* a greyed row's why (dvdir_pick.h DVG_*), 0 for none */
+static const char *grey_text(int g)
+{
+    switch (g) {
+    case DVG_XLX_DMR:   return tr(STR_HOTSPOT_LIST_XLX_DMR);
+    case DVG_FCS:       return tr(STR_HOTSPOT_LIST_FCS_NOT_BUILT);
+    case DVG_NOT_BUILT: return tr(STR_HOTSPOT_LIST_NOT_BUILT);
+    default:            return 0;
+    }
+}
 static int list_net(void)
 {
     struct settings s;
@@ -331,7 +346,7 @@ static void list_close(void)
     list_free();
     if (p.l_panel)
         lv_obj_delete_async(p.l_panel);
-    p.l_panel = p.l_title = p.l_foot = 0;
+    p.l_panel = p.l_title = p.l_foot = p.l_link_t = 0;
     memset(p.l_row, 0, sizeof p.l_row);
     memset(p.l_txt, 0, sizeof p.l_txt);
     p.l_n = p.l_top = p.l_sel = p.l_count = 0;
@@ -410,9 +425,22 @@ static void list_draw(void)
     else
         lv_snprintf(t, sizeof t, p.l_n >= SBX_DVDIR_MAX_MATCH ? tr(STR_HOTSPOT_LIST_TITLE_MANY) :
                     tr(STR_HOTSPOT_LIST_TITLE), hs_set_net_name(net), p.l_n);
+    {
+        struct hs_status hs;            /* LINK as it is; the room linked */
+
+        hotspot_status(&hs);
+        if (hs.link == HS_LINKED && (hs.ref[0] || hs.host[0])) {
+            int k = (int)strlen(t);
+
+            lv_snprintf(t + k, sizeof t - (unsigned)k, tr(STR_HOTSPOT_LIST_LINKED_TO), hs.ref[0] ? hs.ref : hs.host);
+        }
+        if (p.l_link_t)
+            lv_label_set_text(p.l_link_t, hs.link_on ? tr(STR_HOTSPOT_LINK_ON) : tr(STR_HOTSPOT_LINK_OFF));
+    }
     lv_label_set_text(p.l_title, t);
     for (int r = 0; r < LIST_ROWS; r++) {
         int j = p.l_top + r, ok;
+        const char *g;
 
         if (j >= p.l_n || sbx_dvdir_get(p.l_hit[j], &e)) {
             lv_obj_add_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
@@ -420,10 +448,15 @@ static void list_draw(void)
         }
         lv_obj_remove_flag(p.l_row[r], LV_OBJ_FLAG_HIDDEN);
         ok = dvdir_pick_ok(net, e.kind, e.supported);
-        if (e.number && (e.kind == SBX_DV_YSF || e.kind == SBX_DV_P25 || e.kind == SBX_DV_NXDN))
+        if (e.number && (e.kind == SBX_DV_YSF || e.kind == SBX_DV_TG || e.kind == SBX_DV_P25 || e.kind == SBX_DV_NXDN))
             lv_snprintf(t, sizeof t, "%lu %s  %s  %s", (unsigned long)e.number, e.name, e.host, e.loc);
         else
             lv_snprintf(t, sizeof t, "%s  %s  %s", e.name, e.host, e.loc);
+        if (!ok && (g = grey_text(dvdir_pick_grey(net, e.kind, e.supported))) != 0) {
+            int k = (int)strlen(t);
+
+            lv_snprintf(t + k, sizeof t - (unsigned)k, "  (%s)", g);
+        }
         lv_label_set_text(p.l_txt[r], t);
         lv_obj_set_style_text_color(p.l_txt[r], ui_c(ok ? UI_FG : UI_DIM), 0);
         ui_tile_style(p.l_row[r], !ok ? UI_TILE_OFF : j == p.l_sel ? UI_TILE_CYAN : UI_TILE_NORMAL);
@@ -465,10 +498,27 @@ static void list_tick(void)
     }
 }
 
+static void list_pick(int j);
+
 static void list_search(const char *q)
 {
+    uint32_t room;
+    int one = -1;
+
     dvdir_pick_query(p.l_q, (int)sizeof p.l_q, q);  /* cut at a whole character */
     list_filter();
+    if (list_net() == HSN_YSF && dvdir_pick_room(p.l_q, &room)) {
+        struct sbx_dv_entry e;          /* a YSF room's number typed whole: that room */
+
+        for (int j = 0; j < p.l_n; j++)
+            if (!sbx_dvdir_get(p.l_hit[j], &e) && e.kind == SBX_DV_YSF && e.number == room)
+                one = one < 0 ? j : -2;
+    }
+    if (one >= 0) {
+        p.l_sel = p.l_top = one;
+        list_pick(one);
+        return;
+    }
     list_draw();
 }
 
@@ -500,6 +550,10 @@ static void list_pick(int j)
 
     if (j < 0 || j >= p.l_n || sbx_dvdir_get(p.l_hit[j], &e))
         return;
+    if ((why = grey_text(dvdir_pick_grey(net, e.kind, e.supported))) != 0) {
+        menu_ui_note(why);              /* listed; no link for it yet */
+        return;
+    }
     if ((why = dvdir_pick_fill(net, &e, &f)) == 0) {
         if (f.dextra) {                 /* as REFL then HOST typed */
             why = hotspot_set_ref(f.refl);
@@ -519,9 +573,9 @@ static void list_pick(int j)
     }
     lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_LIST_PICKED), e.name);
     menu_ui_note(t);
-    list_close();
-    setup_values();
+    setup_values();                     /* SETUP underneath shows it; LINK ON here links it */
     p.shown = 0;
+    list_draw();
 }
 
 static void on_list_row(lv_event_t *e)
@@ -540,23 +594,26 @@ static void on_list_key(lv_event_t *e)
     case 2: list_move(LIST_ROWS); break;
     case 3: open_keyboard(KBD_SEARCH); break;
     case 4: list_pick(p.l_sel); break;
+    case 5: on_link(0); list_draw(); break;             /* LINK ON / OFF, as the main page's */
     }
 }
 
 static lv_obj_t *list_key(int slot, int id, const char *label)
 {
     int ph = p.h - p.top - 4;
-    /* RETURN as every page's; four narrower keys to its left fit the width */
-    lv_obj_t *b = ui_box(p.l_panel, slot ? KEY_X - slot * 92 : KEY_X, ph - UI_POPUP_RETURN_H - 4,
-                         slot ? 84 : UI_POPUP_RETURN_W, UI_POPUP_RETURN_H), *t;
+    /* RETURN as every page's; five narrower keys to its left fit the width */
+    lv_obj_t *b = ui_box(p.l_panel, slot ? KEY_X - slot * 74 : KEY_X, ph - UI_POPUP_RETURN_H - 4,
+                         slot ? 68 : UI_POPUP_RETURN_W, UI_POPUP_RETURN_H), *t;
 
     ui_tile_style(b, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(b, on_list_key, LV_EVENT_CLICKED, (void *)(intptr_t)id);
     if (label) {
-        t = ui_text(b, &ui_font_semi_14, UI_FG, label);
+        t = ui_text(b, &ui_font_semi_12, UI_FG, label);
         lv_obj_center(t);
+        if (id == 5)
+            p.l_link_t = t;
     }
     return b;
 }
@@ -599,6 +656,7 @@ static void on_list(lv_event_t *e)
     list_key(2, 3, tr(STR_HOTSPOT_LIST_SEARCH));
     list_key(3, 2, tr(STR_HOTSPOT_LIST_DOWN));
     list_key(4, 1, tr(STR_HOTSPOT_LIST_UP));
+    list_key(5, 5, tr(STR_HOTSPOT_LINK_OFF));
     p.l_state = -1;
     dvdir_card_want(1);                 /* the remote task reads it (dvdir_card.h) */
     list_draw();

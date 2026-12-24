@@ -93,3 +93,5 @@ jobs:
       - name: Language table check (tools/test_lang.py)
         working-directory: firmware/src
         run: python3 ../tools/test_lang.py
+      - name: CA root bundle check (tools/test_ca_bundle.py)
+        run: python3 tools/test_ca_bundle.py

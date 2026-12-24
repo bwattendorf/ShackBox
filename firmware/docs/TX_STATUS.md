@@ -3,7 +3,7 @@
 Status 2026-12-18 (branch `tx-all`, from `int16` 04823fd). Read from the
 source; **nothing here has been on the air**. Every transmission, whatever
 carries it, goes through the same stack (docs/TX_WATCHDOG.md):
-SET > Function > Transmit (OFF by default), Max TX Power (1 % by
+SET > Function > Transmit (OFF by default), Max TX Power (100 % by
 default), tx_guard's band plan and region hold, the SWR trip (task and
 interrupt), the time-out timer, each source's key-down, try and hourly
 limits, the operator-idle stop, and the heartbeat.

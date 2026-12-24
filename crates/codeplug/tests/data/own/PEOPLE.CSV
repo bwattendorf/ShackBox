@@ -1,0 +1,12 @@
+# Made-up stations (W1BAW and 3176424 are the project's own).
+CALL,DMR_ID,NXDN_ID,P25_ID,NAME,CITY,STATE,COUNTRY
+W1BAW,3176424,,,ShackBox Project,,,
+Q1AAA,9990001 9990002,,,Alpha Tester,Testville,TS,Testland
+Q1BBB,9990003,12345,,Bravo Tester,Testville,TS,Testland
+q1aaa,9990004,,,Alpha Tester,,,
+Q1BBB,,12346,,Bravo Tester,,,
+Q2CCC,,,1234567,Charlie Tester,Otherton,OT,Testland
+Q2DDD,9990003,,,Delta Tester,Otherton,OT,Testland
+bad call!,1,,,,,,
+Q3EEE,99999999,,,Echo,,,
+Q3FFF,,70000,,Foxtrot,,,

@@ -295,7 +295,9 @@ REFLECTOR,ysf.openquad.net,,YSF
 
 Which host is used:
 
-- DExtra: HOST as typed always wins. With HOST empty, REFL (`XRF757`) is
+- DExtra: a HOST with a dot (a name or IPv4) as typed always wins; a bare
+  name typed in HOST (`XRF757`) is looked up in the list first (#93), kept
+  as typed if not there. With HOST empty, REFL (`XRF757`) is
   looked up in the list; not there, the old `xrf757.xreflector.net` is
   tried as before (it will not be found).
 - DMR, YSF, M17 have no reflector-name field: type the reflector's name as

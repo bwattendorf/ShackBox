@@ -1,0 +1,2 @@
+# DVRef NXDN reflector list (made-up)
+65000  nxdna.example.invalid  41400

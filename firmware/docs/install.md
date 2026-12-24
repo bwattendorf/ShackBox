@@ -262,14 +262,15 @@ the time-out timer and the rest of docs/TX_WATCHDOG.md still hold.
 
 Next to it, **SET > Function > Max TX Power** is a ceiling on the output
 that no feature, console word or knob goes above, RF POWER included. It
-starts at **1 %**, just enough for an SDR on the bench to hear the signal
-and check its deviation and spectrum. Touch the row to raise it a step
-(1, 2, 5, 10, 25, 50, 100 %). Output above RF POWER 10 % is untested
-(power control and ALC are not finished and have not been checked with a
-power meter), so this build also holds every transmission to 10 %
-(`TX_GUARD_POWER_MAX_PCT`); the row then shows, for example, "50% (10%
-max)". Test into a dummy load first, and keep the SDR far enough away,
-or attenuated, that its front end is not overloaded.
+starts at **100 %** (full power, the radio's 10 W) on a new install or a
+settings reset (Bruce's decision, 2026-12-24); a value you set before is
+kept. Touch the row to step it (1, 2, 5, 10, 25, 50, 100 %). For a first
+test on the bench, set 1 %: just enough for an SDR to hear the signal and
+check its deviation and spectrum. Earlier betas held every transmission to
+10 %; this release does not. Power by band is not yet calibrated (the
+radio's Po meter reads high at low power). Test into a dummy load first,
+and keep the SDR far enough away, or attenuated, that its front end is not
+overloaded.
 
 Transmit is OFF at every start, whatever was saved (since 2026-12-22).
 
@@ -279,15 +280,14 @@ Transmit is OFF at every start, whatever was saved (since 2026-12-22).
 > is, with no warranty (MIT licence). **You transmit at your own risk.**
 > You need an amateur licence, and you must keep to your country's bands
 > and power limits. You are the control operator and responsible for your
-> signal. Power control above RF POWER 10 % has not been verified
-> (Open705's own note), so this build holds every transmission to 10 %
-> whatever the settings say. On Open705's test FPGA, harmonics and spurs
-> have not yet been checked against stock's.
+> signal. This release allows full power (10 W). Power by band is not yet
+> calibrated. On Open705's test FPGA, harmonics and spurs have not yet been
+> checked against stock's.
 
 **Before you go on the air**
 
-- Transmit first into a **dummy load**, at the lowest power (Max TX Power
-  1 %).
+- Transmit first into a **dummy load**, at the lowest power: set Max TX
+  Power to 1 % (it starts at 100 % on a new install).
 - Watch the signal with an SDR or a spectrum analyser: deviation,
   bandwidth and spurs. Keep it attenuated, or far enough away, that its
   front end is not overloaded.
@@ -299,11 +299,10 @@ Transmit is OFF at every start, whatever was saved (since 2026-12-22).
 2. SET > Function > **PTT Lock** is OFF at every power-up (since int16.1).
    Touch it to ON to keep the microphone's and a Bluetooth headset's PTT
    from keying; Transmit OFF stays the master switch.
-3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
+3. SET > Function > **Max TX Power** starts at 100 % (full power) on a
+   new install; a value you saved before is kept. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
-   2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
-   untested: the build holds it to 10 %, and the row then shows, for
-   example, "50% (10% max)".
+   2, 5, 10, 25, 50, 100 %, then round to 1 % again.
 4. On Open705's FPGA (SET > Function > FPGA: Open705 (test), the
    default), every keying is refused until you allow it at SET > Function
    > **TX on Test FPGA** (with a confirm). It is refused again at every
@@ -478,7 +477,7 @@ and the hook is gone. Installing any later official update does the same.
 ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
 `SETTINGS.BAK`, written in turn. At start it reads both and uses the
 newer good one; if neither is good, it starts with the defaults
-(Transmit OFF, Max TX Power 1 %). It saves the settings only when it
+(Transmit OFF, Max TX Power 100 %). It saves the settings only when it
 switches off normally, so a crash or a battery pull loses the changes
 made since the last switch-off, not the file. To restore:
 

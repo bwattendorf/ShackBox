@@ -29,6 +29,22 @@ class Parsers(unittest.TestCase):
         self.assertEqual(e.port, 42000)
         self.assertEqual(e.host.rstrip(b"\x00"), b"ysf.example.org")
 
+    def test_fcs(self):
+        e = d.parse_fcs("FCS00199;Test Room;Testland")
+        self.assertEqual(e.kind, d.FCS_REFLECTOR)
+        self.assertFalse(e.supported)
+        self.assertEqual(e.name.rstrip(b"\x00"), b"FCS00199")
+        self.assertEqual(e.number, 199)
+        self.assertEqual(e.loc.rstrip(b"\x00"), b"Test Room")
+        # No host or port in the file (derived from the room id).
+        self.assertEqual(e.host.rstrip(b"\x00"), b"")
+        self.assertEqual(e.port, 0)
+
+    def test_fcs_bad_designator(self):
+        for bad in ("FCS;name", "XRF001;name", "FCS00A;name"):
+            with self.assertRaises(d.LineError):
+                d.parse_fcs(bad)
+
     def test_p25_bad_number(self):
         with self.assertRaises(d.LineError):
             d.parse_p25("ABC host.example 41000")

@@ -58,6 +58,7 @@
 #include "autoid_rx.h"
 #include "wifi.h"
 #include "replay.h"
+#include "band_cmd.h"
 #include "pskrep.h"
 #include "heard_run.h"
 #ifdef SBX_UPDATE
@@ -321,6 +322,31 @@ static int cmd_ui(int argc, char **argv)
         say("asked; the gui task has not answered yet\n");
     else
         say("%s\n", ui_layout_result);
+    return CMD_OK;
+}
+
+/* "band [NAME|FREQ]": the frequency now; a band key or a frequency
+ * tuned (band_cmd.h: the dashboard's band buttons), refused while
+ * transmitting. Every console link is the operator's own: USB, TCP 7050
+ * with its password, the web page after its login (no password: closed) */
+static int cmd_band(int argc, char **argv)
+{
+    struct band_cmd_radio r = { radio_ui_band_named, radio_can_tune, radio_tx.on || gen_tx_now() != 0 };
+    uint32_t v = 0;
+    int res;
+
+    if (!argc) {
+        say("%lu Hz\n", (unsigned long)radio.hz);
+        return CMD_OK;
+    }
+    res = band_cmd(argv[0], &r, &v);
+    if (res == BANDC_KEY)
+        radio_ui_band_go((int)v);
+    else if (res == BANDC_HZ)
+        radio_request(v, -1);           /* as F-INP: the mode kept */
+    if (res == BANDC_KEY || res == BANDC_HZ)
+        LOGI("band %s from the console", argv[0]);
+    say("%s\n", band_cmd_text(res));
     return CMD_OK;
 }
 
@@ -1041,6 +1067,7 @@ static int cmd_wifi(int argc, char **argv)
 const struct remote_command ui_commands[] = {
     { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
       "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
+    { "band", "[NAME|FREQ]", 0, "the frequency; a band key (20M, 2M, GENE: where it was left) or a frequency (14074000, 14.074) tuned, the mode kept; refused while transmitting; never Transmit or the power (band_cmd.c)", cmd_band },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "dup", "[simplex|-|+|offset 10m|6m|2m|70cm KHZ|auto on|off|default|rev]", 0,
       "FM/DV repeater duplex: the direction, offsets, Auto Repeater, where a key-up would transmit; set from USB only (drivers/duplex.h)", cmd_dup },

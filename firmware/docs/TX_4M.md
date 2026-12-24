@@ -12,8 +12,7 @@ Bruce's decision, 2026-12-20: open 4 m by country. Branch
   or the dial; GENE remembers it like any frequency outside the keys.
 - **Transmit**: 4 m (70.000-70.500 MHz) is in the **UK plan only**
   (`tx region uk`; Ofcom's Full licence, Schedule 1 Table C: 70.0-70.5 MHz,
-  secondary, 160 W PEP; ShackBox's 1 % default and the build's 10 %
-  ceiling are far under it). It is not a US amateur band (54-72 MHz is TV
+  secondary, 160 W PEP; ShackBox's 10 W full power is far under it). It is not a US amateur band (54-72 MHz is TV
   channels 2-4 in the US), so never in the US or the narrowest plan; it is
   not common to the CEPT countries (ERC Report 25 has it only as a national
   application, 69.9-70.5 MHz), so not in Europe's common plan (per-country

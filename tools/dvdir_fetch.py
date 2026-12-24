@@ -69,8 +69,9 @@ DSTAR_REF = 7
 DSTAR_DCS = 8
 DSTAR_REPEATER = 9
 TALK_GROUP = 10
+FCS_REFLECTOR = 11
 
-UNSUPPORTED = {DSTAR_REF, DSTAR_DCS}  # link handshakes not built yet
+UNSUPPORTED = {DSTAR_REF, DSTAR_DCS, FCS_REFLECTOR}  # link handshakes not built yet
 
 # Header flags byte (offset 5): bit 0 = the file holds DVRef data, so the
 # reader shows DVRef's credit. Readers ignore the other bits (all 0).
@@ -239,6 +240,24 @@ def parse_xlx(line):
     e.host = set_host(f[1])
     if len(f) >= 3:
         e.loc = clean_text(f[2].strip(), LOC_LEN)
+    return e
+
+
+def parse_fcs(line):
+    # designator;name;[description]  -- FCS has no host/port in the file
+    # (both are derived from the room id at link time).
+    line = strip_comment(line)
+    if not line:
+        return None
+    f = line.split(";")
+    des = f[0].strip()
+    if len(des) < 4 or des[:3].upper() != "FCS" or not des[3:].isdigit():
+        raise LineError("bad designator")
+    e = Entry(FCS_REFLECTOR)
+    e.name = clean_text(des, NAME_LEN)
+    e.number = u32_dec(des[3:]) or 0
+    if len(f) >= 2:
+        e.loc = clean_text(f[1].strip(), LOC_LEN)
     return e
 
 
@@ -420,6 +439,7 @@ PARSERS = {
     "dmr": ("DMR_Hosts.txt", lambda: parse_dmr),
     "xlx": ("XLXHosts.txt", lambda: parse_xlx),
     "ysf": ("YSFHosts.txt", lambda: parse_ysf),
+    "fcs": ("FCS_Hosts.txt", lambda: parse_fcs),
     "m17": ("M17Hosts.txt", lambda: parse_m17),
     "p25": ("P25Hosts.txt", lambda: parse_p25),
     "nxdn": ("NXDNHosts.txt", lambda: parse_nxdn),

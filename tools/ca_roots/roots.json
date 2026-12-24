@@ -1,0 +1,107 @@
+{
+  "_comment": [
+    "Root CA trust anchors for the TLS hosts ShackBox connects to over the",
+    "Wi-Fi module (issue #108). Each root's sha256_der is the SHA-256 of the",
+    "certificate in DER form; it is the integrity pin build_ca_bundle.py checks.",
+    "not_after and der_bytes are re-derived from the file and must match.",
+    "Research and chains: docs/cloud/root-certs.md. Provenance: docs/PROVENANCE.md.",
+    "No secrets, no personal data: these are public trust anchors."
+  ],
+  "roots": {
+    "ISRG_Root_X1": {
+      "file": "pem/ISRG_Root_X1.pem",
+      "common_name": "ISRG Root X1",
+      "publisher": "Internet Security Research Group (Let's Encrypt)",
+      "source_url": "https://letsencrypt.org/certs/isrgrootx1.pem",
+      "key": "RSA 4096",
+      "der_bytes": 1391,
+      "not_after": "2035-06-04",
+      "sha256_der": "96bcec06264976f37460779acf28c5a7cfe8a3c0aae11a8ffcee05c0bddf08c6"
+    },
+    "Amazon_Root_CA_1": {
+      "file": "pem/Amazon_Root_CA_1.pem",
+      "common_name": "Amazon Root CA 1",
+      "publisher": "Amazon Trust Services",
+      "source_url": "https://www.amazontrust.com/repository/AmazonRootCA1.pem",
+      "key": "RSA 2048",
+      "der_bytes": 837,
+      "not_after": "2038-01-17",
+      "sha256_der": "8ecde6884f3d87b1125ba31ac3fcb13d7016de7f57cc904fe1cb97c6ae98196e"
+    },
+    "Starfield_Services_Root_G2": {
+      "file": "pem/Starfield_Services_Root_G2.pem",
+      "common_name": "Starfield Services Root Certificate Authority - G2",
+      "publisher": "Starfield Technologies (Amazon Trust Services)",
+      "source_url": "https://www.amazontrust.com/repository/SFSRootCAG2.pem",
+      "key": "RSA 2048",
+      "der_bytes": 1011,
+      "not_after": "2037-12-31",
+      "sha256_der": "568d6905a2c88708a4b3025190edcfedb1974a606a13c6e5290fcb2ae63edab5"
+    },
+    "GTS_Root_R1": {
+      "file": "pem/GTS_Root_R1.pem",
+      "common_name": "GTS Root R1",
+      "publisher": "Google Trust Services LLC",
+      "source_url": "https://pki.goog/repo/certs/gtsr1.pem",
+      "key": "RSA 4096",
+      "der_bytes": 1371,
+      "not_after": "2036-06-22",
+      "sha256_der": "d947432abde7b7fa90fc2e6b59101b1280e0e1c7e4e40fa3c6887fff57a7f4cf"
+    },
+    "GTS_Root_R4": {
+      "file": "pem/GTS_Root_R4.pem",
+      "common_name": "GTS Root R4",
+      "publisher": "Google Trust Services LLC",
+      "source_url": "https://pki.goog/repo/certs/gtsr4.pem",
+      "key": "EC P-384",
+      "der_bytes": 525,
+      "not_after": "2036-06-22",
+      "sha256_der": "349dfa4058c5e263123b398ae795573c4e1313c83fe68f93556cd5e8031b3c7d"
+    }
+  },
+  "hosts": {
+    "shackbox.app": {
+      "roots": ["ISRG_Root_X1"],
+      "front": "GitHub Pages (Fastly edge)",
+      "leaf_issuer": "Let's Encrypt",
+      "note": "HTTPS site and online-update manifest/files."
+    },
+    "api.weather.gov": {
+      "roots": ["ISRG_Root_X1"],
+      "front": "NWS (api.weather.gov / *.weather.gov)",
+      "leaf_issuer": "Let's Encrypt",
+      "note": "WEATHER page forecast and alerts (NWS)."
+    },
+    "services.swpc.noaa.gov": {
+      "roots": ["Amazon_Root_CA_1"],
+      "alt_roots": ["Starfield_Services_Root_G2"],
+      "front": "Amazon CloudFront",
+      "leaf_issuer": "Amazon RSA 2048 Mxx",
+      "note": "Space-weather (SWPC) solar/propagation. Amazon Root CA 1 is cross-signed by Starfield Services Root G2; shipping either anchors the chain."
+    },
+    "wspr.live": {
+      "roots": ["ISRG_Root_X1"],
+      "front": "self-hosted",
+      "leaf_issuer": "Let's Encrypt",
+      "note": "WSPR 'who heard me' query API."
+    },
+    "api.winlink.org": {
+      "roots": ["Amazon_Root_CA_1"],
+      "front": "AWS (*.winlink.org)",
+      "leaf_issuer": "Amazon RSA 2048 Mxx",
+      "note": "Winlink HTTPS gateway list (carries the ham's API key). CMS mail login is plain CMS telnet (no TLS)."
+    },
+    "report.pskreporter.info": {
+      "roots": ["GTS_Root_R4"],
+      "front": "Google Trust Services leaf",
+      "leaf_issuer": "GTS WE1 (ECDSA)",
+      "note": "PSKReporter HTTPS retrieve ('who heard me'). The spot UPLOAD is plain UDP IPFIX (no TLS, no cert). GTS Root R4 is EC P-384: the module must do ECDHE-ECDSA."
+    },
+    "dvref.com": {
+      "roots": ["ISRG_Root_X1", "GTS_Root_R4", "GTS_Root_R1"],
+      "front": "Cloudflare",
+      "leaf_issuer": "Let's Encrypt or Google Trust Services (rotates)",
+      "note": "DVRef DV room/network lists. Cloudflare serves a Let's Encrypt (ISRG) or a Google (GTS) leaf depending on the day and the negotiated key type, so all three anchors are needed to be safe."
+    }
+  }
+}

@@ -37,6 +37,7 @@ fn rust_entries(dir: &Path) -> Vec<Entry> {
         ("DMR_Hosts.txt", |p, l| p.dmr_line(l)),
         ("XLXHosts.txt", |p, l| p.xlx_line(l)),
         ("YSFHosts.txt", |p, l| p.ysf_line(l)),
+        ("FCS_Hosts.txt", |p, l| p.fcs_line(l)),
         ("M17Hosts.txt", |p, l| p.m17_line(l)),
         ("P25Hosts.txt", |p, l| p.p25_line(l)),
         ("NXDNHosts.txt", |p, l| p.nxdn_line(l)),
@@ -115,6 +116,11 @@ fn rust_and_python_write_the_same_card_bytes() {
     assert_eq!(dir.built_unix(), built_unix);
     assert!(dir.of_kind(Kind::DstarXrf).all(|e| e.supported));
     assert!(dir.of_kind(Kind::DstarRef).all(|e| !e.supported));
+    // FCS rooms survive the round trip, carry no host, and are greyed out.
+    assert!(dir.of_kind(Kind::FcsReflector).count() >= 1);
+    assert!(dir
+        .of_kind(Kind::FcsReflector)
+        .all(|e| !e.supported && e.host_bytes().is_empty()));
 
     // The sample DMR password never reaches the card file.
     assert!(

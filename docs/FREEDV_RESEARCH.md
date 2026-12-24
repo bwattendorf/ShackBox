@@ -209,7 +209,7 @@ squelched); free heap in recent builds is a few hundred KB, plus the BOOT
 gap (720 KB seen) and the separate-app pattern (XARA.BIN gets the RAM
 ShackBox normally holds). Transmit: there is **no SSB audio-out path** yet
 (docs/SSB_TX_PATH.md, TX_HOOKS.md); every FreeDV mode needs it, plus the
-transmit switch, 1 % cap, SWR trip and watchdog, and a bench check.
+transmit switch, the Max TX Power cap, SWR trip and watchdog, and a bench check.
 
 Estimates [E] (no benchmark has been run; numbers from public figures and
 typical Cortex-A9 throughput: NEON peak 4 float multiply-adds a cycle,
