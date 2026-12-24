@@ -28,7 +28,7 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 | NOAA SWPC (services.swpc.noaa.gov) | Solar flux, K and A index, R/S/G scales | Nothing personal | Page open only | Not needed | Public US data |
 | POTA (api.pota.app) | POTA page: activator spot list; spotting planned | Nothing for the list; own call and park for a spot | List from the card today; fetch OFF | Ask first | Not asked |
 | SOTA (sota.org.uk) | SOTA spot list and spotting (library) | Own call and summit for a spot | Never connects yet | Ask first | Not asked; nothing connects until SOTA approves |
-| PSKReporter (pskreporter.info) | Reports what our decoders hear; reads "who heard me" | Own call, grid, antenna text, decodes | OFF | Ask first | Not asked; the SNR format needs its author's answer |
+| PSKReporter (pskreporter.info) | Reports what our decoders hear; "who heard me" (MQTT feed planned) | Own call, grid, antenna text, decodes | OFF | Ask first | Granted 2026-12-24 by email from Philip Gladstone: reporting welcome, test port 14739 first; SNR in a template without the IMD field; for "who heard me" use mqtt.pskreporter.info (subscribe to our call); a retrieve query every 5 minutes is also fine |
 | wspr.live | "Who heard me" WSPR spots | Own call only | OFF | Courtesy | Not sent |
 | Winlink (CMS, api.winlink.org) | Mail with each ham's own Winlink account; gateway list | Own call; the password never travels (challenge answer) | OFF | Ask first | Not asked (third-party client rules, application key) |
 | BrandMeister and other DMR masters | Hotspot links with each ham's own hotspot password | Own DMR ID, call, password | OFF | Ask first | Not asked (non-MMDVM hotspot rules) |
