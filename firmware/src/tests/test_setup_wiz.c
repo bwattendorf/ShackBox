@@ -7,6 +7,7 @@
 #include "lib.h"
 #include "../app/setup_wiz.c"
 #include "../app/station.c"
+#include "../ui/str_id.h"
 
 /* 1 if @sub is in @s (lib.h has no strstr) */
 static int has(const char *s, const char *sub)
@@ -208,6 +209,18 @@ static void narrower_only_narrows(void)
     tx_guard_init();
 }
 
+/* the last screen (Bruce, 2026-12-24): Transmit OFF until turned on, which
+ * gives full power (100 %), and 70 cm still needs testing */
+static void done_text(void)
+{
+    const char *t = STR_SETUP_DONE_TEXT_EN;
+
+    CHECK(has(t, "Transmit is OFF"));
+    CHECK(has(t, "SET > Function > Transmit"));
+    CHECK(has(t, "100 %"));
+    CHECK(has(t, "70 cm"));
+}
+
 int main(void)
 {
     at_start();
@@ -216,5 +229,6 @@ int main(void)
     offers();
     plan_why();
     narrower_only_narrows();
+    done_text();
     return check_done("test_setup_wiz");
 }

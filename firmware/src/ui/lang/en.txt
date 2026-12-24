@@ -721,7 +721,7 @@ SETUP_WIFI_TEXT=WLAN SET: pick your network and type its password there, then co
 SETUP_WLAN_SET=WLAN SET
 SETUP_DONE=All set
 SETUP_SUM_STATION=Call %s, grid %s
-SETUP_DONE_TEXT=Transmit is OFF. After a bench check (dummy load, low power), turn it on in SET > Function > Transmit.
+SETUP_DONE_TEXT=Transmit is OFF. Turned on (SET > Function > Transmit) it gives full power, 100 % (10 W). 70 cm still needs testing.
 
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=RX Bass/Treble

@@ -3274,7 +3274,7 @@ enum str_id {
 #define STR_SETUP_WLAN_SET_EN "WLAN SET"
 #define STR_SETUP_DONE_EN "All set"
 #define STR_SETUP_SUM_STATION_EN "Call %s, grid %s"
-#define STR_SETUP_DONE_TEXT_EN "Transmit is OFF. After a bench check (dummy load, low power), turn it on in SET > Function > Transmit."
+#define STR_SETUP_DONE_TEXT_EN "Transmit is OFF. Turned on (SET > Function > Transmit) it gives full power, 100 % (10 W). 70 cm still needs testing."
 #define STR_TONE_RX_BASS_TREBLE_EN "RX Bass/Treble"
 #define STR_TONE_NOT_YET_NO_EQ_EN "not yet: no EQ in the audio path"
 #define STR_TONE_AM_FM_HPF_LPF_EN "AM/FM HPF/LPF"

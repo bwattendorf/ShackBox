@@ -731,7 +731,7 @@ SETUP_WIFI_TEXT=無線LAN設定 でネットワークとパスワードを設定
 SETUP_WLAN_SET=無線LAN設定
 SETUP_DONE=設定完了
 SETUP_SUM_STATION=コール %s、グリッド %s
-SETUP_DONE_TEXT=送信はOFF。ベンチ確認 (ダミーロード・低出力) 後、設定 > 機能 > 送信 でON。
+SETUP_DONE_TEXT=送信はOFF。ON (設定 > 機能 > 送信) で最大出力 100 % (10 W)。70 cmはまだ試験中。
 
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=受信 低音/高音
