@@ -1518,6 +1518,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   write code against the private API, and never take its endpoints from
   other apps. Recorded in docs/SERVICES.md, site/services/ and
   firmware/docs/POTA_SOTA.md.
+- Permission requests sent (Bruce, 2026-12-24: "All seven ShackBox
+  permission requests went out ... These are requests only, no approvals
+  yet. Keep all of these features OFF until each one replies."): POTA
+  (email, support request 67916; since answered: no), VARA/EA5HVK (email),
+  JS8Call (github.com/orgs/JS8Call-improved/discussions/408), VA3BPF
+  (github.com/va3bpf/Open705/issues/75, also emailed 2026-12-16), Heil
+  Sound (web form), SOTA (web form, Management Team), PSKReporter (email;
+  since answered: yes). Every feature that waits on one of them stays OFF
+  (or never connects) until that one's written answer is recorded in
+  docs/SERVICES.md; a yes still keeps its feature OFF by default for users.
+  Private email addresses are never written on the site.
 
 - From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
   details in that branch's firmware/docs/SETTINGS_VOICE.md "What
