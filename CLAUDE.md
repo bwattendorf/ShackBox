@@ -52,6 +52,18 @@ screen self-test, then Bruce's radio test and his OK to publish. New
 transmit paths stay bench-locked until Bruce's bench check; services
 waiting on a reply stay OFF.
 
+**APP PLATFORM IS BETA.4 (Bruce, 2026-12-24 evening):** "So this needs to
+all wait for beta 4 as well". The app platform waits for beta.4: moving
+stand-alone pages out of APP.BIN into card apps, the launch block (args
+into an app, results back out), the shared radio kit for apps, `ui`
+support inside apps for the self-test, the "base radio" core, and its
+doc docs/APP_PLATFORM.md (our own design; Apres705 by Curium-3391 does
+something similar but publishes no code or docs, and its repos have no
+licence: never read or use them). The planning agent's measured move
+list and design may be finished now (design only, no code). Beta.3
+carries what is already built: the merges, the memory change, JS8 and
+the CWSKIM/WEFAX/JT9 card apps.
+
 **APP.BIN IS FULL (2026-12-24, measured):** APP.BIN's code, data and
 .bss share one region; bench-1223 has 34,848 bytes free against the
 32,768 floor (~2 KB of room). CW skimmer (+88 KB), MSK144 (+77 KB),
