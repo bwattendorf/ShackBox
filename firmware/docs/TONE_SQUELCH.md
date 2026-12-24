@@ -75,13 +75,25 @@ normal or reversed) and the 1750 Hz tone burst. Built 2026-12-23 (branch
   times the squelch. `src/drivers/radio.c` sends the word (`tone_send`)
   and runs the squelch gate (`squelch`). The settings, the UI and the
   console are described above.
-- DSP cost (the estimate in tonesq.c's header; not measured): about 60
-  cycles a frame while receiving with a decoder on, more on the frames
-  that run a decide step (about 200 cycles, 1 frame in 6). About 40 a
-  frame while transmitting a tone. The frame budget is 5120.
-  - Building the 2048-entry Golay table costs about 70,000 cycles, once,
-    when DTCS is first chosen.
+- DSP cost, measured in the upstream SHARC simulator (one cycle an
+  instruction; 600 frames of FM with a 1 kHz tone; the frame budget is
+  5120):
+
+  | | average | busiest frame |
+  |---|---|---|
+  | FM receive, no decoder | 1768 | 1833 |
+  | FM receive, TSQL 100.0 | 1977 | 2139 |
+  | FM receive, DTCS 023 | 1840 | 2028 |
+  | FM transmit, no tone | 2415 | 2611 |
+  | FM transmit, CTCSS 100.0 | 2563 | 2762 |
+  | FM transmit, DCS 023 | 2487 | 2687 |
+
+  - DCS's 2048-entry Golay table is made once, at the DSP program's
+    start (tsq_start). Made at the first DTCS word, as first built, 93 of
+    600 frames in the simulator ran late and were caught up.
   - With TONE OFF the decoder costs nothing.
+  - DSPPROG.BIN: 87884 bytes, 13785 instructions (bench-1223 c8ca4d76:
+    74860, 11651).
 
 ## Tests (host)
 

@@ -583,6 +583,7 @@ int main(void)
   arm_start();
   pick_machine();
   scope_start();
+  tsq_start();                  /* DCS's table, before the frames (tonesq.h) */
   rf_start();                   /* before board_running(): its SPI writes
                                    take a while, and the ARM asks for our
                                    version as soon as P7_7 is high. The

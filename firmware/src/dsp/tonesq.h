@@ -74,6 +74,9 @@
 extern const int tsq_ctcss_dhz[TSQ_CTCSS_N];    /* the 50 tones, tenths of a hertz */
 
 void tsq_word(int w);
+/* once, at the program's start (main.c, before the frames run): DCS's
+   Golay table */
+void tsq_start(void);
 
 /* transmit: at a transmission's start, its modulator's mode (rx.h) and
    whether its sound is the ARM's (the data modes: no tone) */

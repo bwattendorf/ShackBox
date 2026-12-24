@@ -19,7 +19,10 @@ tests/test_tone.c's. Checked:
     change), and only as tone_word(): the burst bit only in FM, for at most
     TONE_BURST_MAX_MS, ending by itself;
   - tone_send and squelch ask for no transmission (no radio_tx_ask, no
-    key_tx_want, no tx_guard call, no 58/69 word): the tone keys nothing.
+    key_tx_want, no tx_guard call, no 58/69 word): the tone keys nothing;
+  - on the SHARC (dsp/main.c), DCS's Golay table is made by tsq_start()
+    before the frame loop: made at the first DTCS word it stalled the
+    loop (the simulator saw ticks of two frames).
 
     python3 tools/test_tone_wiring.py [radio.c]
 
@@ -112,6 +115,10 @@ ok(not re.search(r"0x5C[0-9A-Fa-f]{6}", src), "radio.c spells no 5C word of its 
 for name, b in (("tone_send", ts), ("squelch", sq)):
     for bad in ("radio_tx_ask", "key_tx_want", "tx_guard", "radio_tx_on", "0x58", "0x69"):
         ok(bad not in b, "%s: nothing about transmitting (%s)" % (name, bad))
+
+dm = body(strip_comments((root / "dsp" / "main.c").read_text(errors="replace")), "main")
+i_s, i_f = dm.find("tsq_start();"), dm.find("for (;;)")
+ok(0 <= i_s < i_f, "dsp main: tsq_start() (DCS's Golay table) before the frame loop")
 
 print("test_tone_wiring: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)

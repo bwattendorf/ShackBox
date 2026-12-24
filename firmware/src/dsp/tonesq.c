@@ -21,14 +21,14 @@
    the check bits are x^11 d(x) mod g(x). Inverted: every bit flipped.
    134.4 bit/s, NRZ, low-passed at 300 Hz.
 
-   Cost (counted, not measured on the SHARC): with a decoder on, the
-   front's two biquads every frame (about 20 cycles), a decimated
-   sample's three biquads and the DCS slicer every 24th frame (about 60),
-   three of the 50 tone oscillators a frame (about 40), and at each
-   40 ms block's end its decision over six frames (about 200 each). The
-   Golay table (2048 words) is made the first time the DCS decoder is
-   asked for: about 70 000 cycles once (some 14 frames, which the loop
-   catches up). Transmit: about 40 cycles a frame (one sine). */
+   Cost, in the upstream SHARC simulator (one cycle an instruction; the
+   frame's budget is 5120), the busiest frame of 600 in FM with a 1 kHz
+   tone: receive 1833 cycles without a decoder, 2139 with CTCSS (average
+   +209), 2028 with DCS (+72); transmit 2611 without a tone, 2762 with
+   CTCSS (+148). Nothing with no decoder and no tone. DCS's Golay table
+   (2048 words) is made once at the program's start (tsq_start), before
+   the frames: made at the first DTCS word, the simulator saw 93 of 600
+   ticks run two frames to catch up. */
 
 #include "tonesq.h"
 #include "rx.h"
@@ -167,6 +167,15 @@ static void leaders_make(void)
   }
   leaders[0] = 0;
   leaders_made = 1;
+}
+
+/* at the program's start, before the frames run: the table's 2047
+   syndromes, made when DTCS was first chosen, stalled the frame loop
+   (in the simulator 93 of 600 ticks ran two frames to catch up) */
+void tsq_start(void)
+{
+  if (!leaders_made)
+    leaders_make();
 }
 
 static int ones(int x)
