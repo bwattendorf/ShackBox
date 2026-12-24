@@ -505,7 +505,10 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, pad900), 900);    /* free for dsbsq (SETTINGS_MAP.md) */
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 39); /* 900..938 */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 33); /* 900..932 */
+    CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
+    CHECK_EQ((int)offsetof(struct settings, pad934), 934);    /* 934..938: the sleep branch's */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad934, 5);
     CHECK_EQ((int)offsetof(struct settings, setup_done), 939);        /* the setup wizard seen (setup_wiz.h) */
     CHECK_EQ((int)offsetof(struct settings, dtx_on), 940);    /* dTX / XIT (txfreq.h) */
     CHECK_EQ((int)offsetof(struct settings, split_on), 941);  /* SPLIT */
@@ -2212,7 +2215,7 @@ static void test_vox_bytes(void)
         CHECK_EQ(vox_anti_of(s.vox_anti), 100 - v);
         CHECK_EQ(vox_delay_of(s.vox_delay), v * VOX_DELAY_MAX / 100);
         CHECK_EQ(s.heard | s.rx800_on | s.pad874[0] | s.pad874[1] | s.pad899, 0);
-        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[38] | s.setup_done, 0);  /* the neighbours untouched */
+        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[32] | s.lang_card | s.pad934[4] | s.setup_done, 0);  /* the neighbours untouched */
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
     vox_init();
@@ -3289,6 +3292,60 @@ static void test_setup_done_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* SET > Display > Language's byte 933 (lang_card, app/lang_card.h):
+ * taken from the end of the free range 900..938, below the sleep
+ * branch's 934..938. Every file before it (shorter, or longer with 0
+ * there), a reset, another branch's byte and any value but exactly
+ * LANG_SAVED_CARD (0x5A) read English; the card's language saved reads
+ * back, its neighbours untouched; Transmit stays OFF throughout. */
+static void test_lang_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 728, 900, 933, 934, 939, 972 };
+    struct settings s;
+
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        memset(old, 0, sizeof old);
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2900 + (int)i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK(s.lang_card != LANG_SAVED_CARD);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    for (int v = 1; v < 256; v++) {     /* only 0x5A is the card's language */
+        if (v == LANG_SAVED_CARD)
+            continue;
+        memset(old, 0, sizeof old);
+        old[933] = (uint8_t)v;
+        put_file("SETTINGS.BIN", 3000 + v, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK(s.lang_card != LANG_SAVED_CARD);
+    }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.lang_card, 0);           /* a reset: English */
+    s.lang_card = LANG_SAVED_CARD;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.lang_card, LANG_SAVED_CARD);
+    for (int k = 0; k < (int)sizeof s.pad900; k++)
+        CHECK_EQ(s.pad900[k], 0);
+    for (int k = 0; k < (int)sizeof s.pad934; k++)
+        CHECK_EQ(s.pad934[k], 0);
+    CHECK_EQ(s.setup_done | s.tx_enable, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -3336,6 +3393,7 @@ int main(void)
     test_xitbcl_bytes();
     make_card();
     test_setup_done_byte();
+    test_lang_byte();
     make_card();
     test_xcode_byte();
     make_card();

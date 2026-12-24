@@ -198,7 +198,7 @@ static void card_ready(void)
     sdp_start();
     splash_load();
     {
-        int rebuild = lang_card_load();
+        int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* as main.c */
 
         rebuild |= theme_card_start(&s);    /* SET > Display > Theme, as main.c */
         ui_cmd_started(rebuild);

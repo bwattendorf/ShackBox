@@ -9,11 +9,15 @@ letters brings its own font file, made from it on a PC
 
 ## The file
 
-`\IC-705\LANG.TXT` on the card is read once, at start. The card can hold
-one language at a time. This place is temporary: its name is set in one
-spot, `src/fs/sd_paths.h`, with the card's other names
-(`docs/SD_LAYOUT.md`). It is meant to become `\SHACKBOX\LANG\<code>.TXT`,
-with a choice in SET.
+`\IC-705\LANG.TXT` on the card is read once, at start, when SET >
+Display > Language chooses it (settings byte 933, `LANG_SAVED_CARD`;
+`app/lang_card.h`). English is the default, also for every settings file
+from before the row; with English chosen the file is only looked for, so
+the row can say "no LANG.TXT" (and stay English) when it is missing. A
+choice is used from the next start. The card can hold one language at a
+time. This place is temporary: its name is set in one spot,
+`src/fs/sd_paths.h`, with the card's other names (`docs/SD_LAYOUT.md`). It
+is meant to become `\SHACKBOX\LANG\<code>.TXT`.
 
 The file is UTF-8 text with one `KEY=text` entry per line:
 
@@ -57,8 +61,8 @@ skip and why: an unknown key, a duplicate, different format codes, bad
 UTF-8, a line too long, or no room left. It also lists the keys still in
 English, and says whether the radio would use the file at all. If it uses
 letters the built-in fonts lack, make its font (below). Copy the file to
-`\IC-705\LANG.TXT`, the font to `\IC-705\LANG.FNT`, and restart the
-radio.
+`\IC-705\LANG.TXT`, the font to `\IC-705\LANG.FNT`, pick it in SET >
+Display > Language, and restart the radio.
 
 ```
 python3 tools/lang_font.py FONT.otf LANG.TXT LANG.FNT   # the font it needs
