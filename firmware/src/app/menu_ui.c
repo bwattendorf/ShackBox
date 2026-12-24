@@ -41,6 +41,7 @@
 #include "swr_ui.h"
 #include "log_ui.h"
 #include "station_ui.h"
+#include "setup_ui.h"
 #include "conn_ui.h"
 #include "tone_ui.h"
 #include "voice_ui.h"
@@ -673,6 +674,8 @@ static struct {
     int digi;                           /* DIGITAL: its tile page shown (menu_digi_tiles) */
     int held;                           /* DIGITAL: a tile held (its status shown), not opened */
     enum page via;                      /* the page MENU 3's tile opened (its way back: MENU 3) */
+    enum page wiz_to;                   /* the page the setup wizard handed over to (its way back: the wizard) */
+    int wiz_back;                       /* the wizard opened again from that page: on the screen it left */
 } pg;
 
 static lv_obj_t *note;
@@ -771,6 +774,12 @@ static void go_back(void)
     enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? P_MENU3 : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
 
+    if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {
+        pg.wiz_to = P_NONE;             /* My Station or WLAN Set from the setup wizard: back to it */
+        pg.wiz_back = 1;
+        want(P_SETUP);
+        return;
+    }
     pg.via = P_NONE;
     if (to == P_NONE) {
         close_all();
@@ -1281,6 +1290,21 @@ static void build_station(void)
 {
     pg.root = frame(0, tr(STR_MENU_MY_STATION));
     station_ui_build(pg.root, BAR_H, go_back);        /* its return: back to SET */
+}
+
+/* the setup wizard's hand-over: My Station or WLAN Set, whose way back is
+ * the wizard (go_back) */
+static void wiz_open(enum page p)
+{
+    pg.wiz_to = p;
+    want(p);
+}
+
+static void build_setup(void)
+{
+    pg.root = frame(0, tr(STR_MENU_SETUP_WIZARD));
+    setup_ui_build(pg.root, BAR_H, close_all, wiz_open, pg.wiz_back);     /* FINISH, SKIP: to the radio */
+    pg.wiz_back = 0;
 }
 
 static void build_tone(void)
@@ -2949,6 +2973,8 @@ void menu_ui_update(int dv)
             log_ui_closed();
         if (pg.at == P_STATION)
             station_ui_closed();
+        if (pg.at == P_SETUP)
+            setup_ui_closed();          /* seen, unless it handed over to a page */
         if (pg.at == P_AUDIO)
             audio_ui_closed();
         if (pg.at == P_REC)
@@ -3032,6 +3058,8 @@ void menu_ui_update(int dv)
             pg.at = pg.want;
             if (pg.at != pg.via)
                 pg.via = P_NONE;        /* MENU 3's way back for its own page only */
+            if (pg.at != pg.wiz_to)
+                pg.wiz_to = P_NONE;     /* the wizard's way back: for the page it handed over to only */
             if (menu_no(pg.at) >= 0)
                 build_menu(menu_no(pg.at));
             else if (pg.at == P_GPS)
@@ -3092,6 +3120,8 @@ void menu_ui_update(int dv)
                 build_log();
             else if (pg.at == P_STATION)
                 build_station();
+            else if (pg.at == P_SETUP)
+                build_setup();
             else if (pg.at == P_AUDIO)
                 build_audio();
             else if (pg.at == P_REC)
@@ -3175,6 +3205,8 @@ void menu_ui_update(int dv)
             lv_obj_move_foreground(note);   /* a note a page left (PRESETS' tuned) over the next page */
         if (pg.close)
             pg.via = P_NONE;            /* closed: opened again, it is not MENU 3's */
+        if (pg.close)
+            pg.wiz_to = P_NONE;         /* ... nor the wizard's */
         pg.close = 0;
         pg.want = P_NONE;
     }
@@ -3238,6 +3270,8 @@ void menu_ui_update(int dv)
         log_ui_update();
     if (pg.at == P_STATION)
         station_ui_update();
+    if (pg.at == P_SETUP)
+        setup_ui_update();
     if (pg.at == P_AUDIO)
         audio_ui_update();
     if (pg.at == P_REC)

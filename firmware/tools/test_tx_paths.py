@@ -35,6 +35,10 @@ the code that keys asks it, and that nothing else keys:
     file) name no transmit entry point; a preset tunes by radio_request()
     and the filter only, and writes no setting (the transmit switch, the
     power cap, RF POWER are out of its reach);
+  - the first-run setup wizard (app/setup_wiz.*, app/setup_ui.*) names
+    no keying, Transmit-switch or power name; of the band plan's only the
+    read-outs and the screen's narrowing, tx_guard_set_region in
+    setup_wiz.c alone and only with @local 0 (never wider);
   - voice memories (app/vmem*) play to the speaker only: no keying
     entry point, no transmit audio (radio_tx.on read only);
   - the APRS receiver and notices (app/aprs_rx.*, app/aprs_note.*) name
@@ -548,6 +552,36 @@ def main():
         bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+
+    # -- the first-run setup wizard (app/setup_wiz.*, app/setup_ui.*): it
+    # never keys, never turns Transmit on, never touches Max TX Power or RF
+    # POWER, and never widens the band plan. The only transmit names it may
+    # use are the band plan's read-outs and the screen's narrowing (the same
+    # as SET > Function > TX Band Plan's); tx_guard_set_region only in
+    # setup_wiz.c and only with @local 0 (the screen's: narrowing only, as
+    # tx_guard decides); no power, keying or Transmit-switch name at all
+    setup_ok = re.compile(r"tx_guard_(region|region_may|region_saved|region_name|radio_jp|radio_plan|"
+                          r"set_region|plan_within)|tx_region|TXG_REGION_\w+|STR_MENU_TX_BAND_PLAN_NOT")
+    for name in ("app/setup_wiz.c", "app/setup_wiz.h", "app/setup_ui.c", "app/setup_ui.h"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+        bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s)
+                      if re.search(r"tx|ptt", n, flags=re.I) and not setup_ok.fullmatch(n)})
+        ok(not bad, "%s (setup wizard) names transmit: %s" % (name, ", ".join(bad)))
+        ok(not re.search(r"\b\w*(power|pct)\w*\b", s, flags=re.I), "%s (setup wizard) names the power" % name)
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
+        sets = re.findall(r"\btx_guard_set_region\s*\(([^()]*)\)", s)
+        if name == "app/setup_wiz.c":
+            ok(len(sets) == 1, "setup_wiz.c: one tx_guard_set_region call (the NARROWER key)")
+        else:
+            ok(not sets and "tx_guard_set_region" not in s, "%s: no tx_guard_set_region (setup_wiz.c only)" % name)
+        for a in sets:
+            ok(re.fullmatch(r"\s*\w+\s*,\s*0\s*", a) is not None,
+               "%s: tx_guard_set_region(%s) is the screen's (@local 0: never wider)" % (name, a.strip()))
 
     # -- Network Terminal mode (docs/NET_TERMINAL.md): while it has the
     # PTT, a PTT edge goes to the network and never keys. tx_poll() asks

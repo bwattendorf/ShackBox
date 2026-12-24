@@ -24,11 +24,12 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_MENU3,                    /* MENU's third page: ShackBox's most used pages, a touch each */
             P_WEATHER,                  /* MENU > DIGITAL > WEATHER: the cached forecast and space weather (no fetching) */
             P_PRESETS,                  /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
+            P_SETUP,                    /* SET > Setup Wizard: the first-run setup wizard (setup_ui.h; never transmits) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
 extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
-#define MENU_SET_N 17
+#define MENU_SET_N 18
 #define SET_TONE 0                      /* "Tone Control/TBW": its page (P_TONE, tone_ui.c) */
 #define SET_FUNC 1                      /* "Function": its list (P_FUNC) */
 #define SET_STATION 2                   /* "My Station": its page (P_STATION, station_ui.c) */
@@ -46,6 +47,7 @@ extern const uint16_t menu_set_groups[];     /* string ids: tr_id() (lang.h) */
 #define SET_DVM 14                      /* "DV Modes": its list (P_DVM), a page a mode (P_DVMODE), dPMR last (P_DPMR) */
 #define SET_MYST 15                     /* "DV My Station": its list (P_MYST) */
 #define SET_VOICE 16                    /* "Voice Modes": its page (P_VOICE, voice_ui.c) */
+#define SET_SETUP 17                    /* "Setup Wizard": its page (P_SETUP, setup_ui.c) */
 
 /* MENU > DIGITAL: the digital modes, each its page (P_NONE: not here yet) */
 struct menu_digi {
