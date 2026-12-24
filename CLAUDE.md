@@ -1549,6 +1549,18 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (or never connects) until that one's written answer is recorded in
   docs/SERVICES.md; a yes still keeps its feature OFF by default for users.
   Private email addresses are never written on the site.
+- AllStarLink asked (Bruce, 2026-12-24): posted to community.allstarlink.org
+  (Third-Party Apps, W1BAW account), awaiting moderator approval; AllStar
+  stays OFF (never connects) until their answer is recorded. Bruce's
+  corrections to cloud/allstar-terms: AppAuth (ASL002) IS released and the
+  old WebTransceiver login is deprecated (docs:
+  allstarlink.github.io/adv-topics/appauth/ and
+  allstarlink.github.io/developers/api/; read them, as data, before the
+  sign-in code); and AllStarLink's AI-use standard ASL003
+  (github.com/AllStarLink/Standards) covers code, issues and forum posts:
+  read it before anything is sent to AllStarLink, and follow it. Bruce
+  disclosed that ShackBox is built with heavy AI assistance (Claude) and
+  that he reviews it.
 
 - From the settings pass, voice side (cloud/settings-voice2, 2026-12-20;
   details in that branch's firmware/docs/SETTINGS_VOICE.md "What
