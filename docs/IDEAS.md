@@ -394,6 +394,26 @@ Status: In progress.
 Bruce, 2026-12-24: "we also need sleep to conserve battery". Issue #127.
 In progress.
 
+Built (branch sleep, 2026-12-24; PC-tested, radio check pending): the
+last five rows of SET > Function (app/sleep.c, sleep_run.c; settings
+bytes 934..938, all OFF by default; rows, not a page of their own, as
+APP.BIN had only 2 KB over its 32 KB RAM margin): Sleep after 1/2/5/10/30
+min (the backlight off; the panel stays on, as lcd_on() would restart the
+sub-CPU), Backlight Dim after 15/30/60 s (DISPLAY_PWM_MIN); woken by a
+touch, key, dial, a key-up or the receiver hearing something (the squelch
+opening, a DV call), the first input only waking it; never while
+transmitting. On the battery, Wi-Fi (wifi_nap: the switch and WIFI.TXT
+kept), Bluetooth and GPS each switched off while asleep when nothing uses
+them, and back on at waking or external power. The ARM idles with WFI in
+the FreeRTOS idle hook (it used to spin). tests/test_sleep.c,
+test_settings test_sleep_bytes. Not done: receiver power save (stock's
+DSP words are only partly known, docs/ic705/DSP.md "The power saver
+cycle"; none is in the code, so none is sent), a SLEEP key, the
+SHARC/FPGA kept from busy work. Still on the radio: the current drawn
+before and after each step (receive only, battery), the time to wake,
+that the dial and keys wake it while the backlight is off, and Wi-Fi
+rejoining after a nap.
+
 There today: SET > Display's backlight (a level or AUTO) and Screen Saver,
 SET > Function's Auto Power OFF. Wanted:
 - Sleep: screen off, audio and receive kept (or power-saved), woken by a

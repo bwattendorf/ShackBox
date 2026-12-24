@@ -977,9 +977,54 @@ The rows, top to bottom:
 | **GPS Logger** | The GPS track log, OFF by default ([GPS logger](#gps-logger)) | PC-tested, radio check pending |
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
 | **GPS Log Format** | GPX (the default) or CSV | PC-tested, radio check pending |
+| **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
+| **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
+| **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
 
 All of these are saved in `SETTINGS.BIN` except PTT Lock (OFF at every
 start) and TX on Test FPGA (refused again at every start).
+
+##### Power save: sleep, dim, modules off
+
+The last five rows of SET > Function make the battery last (issue #127).
+Each is OFF until you pick it, so nothing changes until you do; each is
+saved at once (bytes 934..938 of the settings). A touch on a row steps to
+its next value.
+
+- **Sleep**: OFF, 1, 2, 5, 10 or 30 minutes with no touch, key or dial,
+  then the backlight goes off. Receive and the audio carry on. The LCD
+  panel itself stays on: switching it off would restart the sub-CPU, so
+  only the backlight is used.
+- **Backlight Dim**: OFF, 15, 30 or 60 seconds, then the backlight drops
+  to its darkest until the next input. A dimmed screen can still be read,
+  so the touch that brightens it also acts. If the dim time is not shorter
+  than the sleep time, it goes straight to sleep.
+- **Wi-Fi Off Asleep (Batt)**, **BT Off Asleep (Batt)**, **GPS Off Asleep
+  (Batt)**: while the radio sleeps on its battery (not on USB or DC
+  power), the modules set ON are switched off, unless something is using
+  them, and come back on as it wakes or as external power comes. In use
+  means: Wi-Fi, a browser on the radio's web page, a network console or
+  TCI client, the hotspot's or Field Day's link, or a Winlink /
+  gateway-list connection; Bluetooth, a headset connected or a search or
+  pairing under way; GPS, the GPS logger or the APRS beacon timer running,
+  or the hotspot linked. Your own switches (SET > WLAN Set, Bluetooth Set,
+  GPS) and `WIFI.TXT` are never changed, and a module you switched off
+  stays off. Wi-Fi joins its network again after waking, which takes a few
+  seconds.
+
+It wakes on any touch, key or dial, on PTT or any other key-up, and when
+the receiver hears something: the squelch opening, or a DV call coming
+in (a squelch left open does not keep it awake). The first touch, key or
+dial step only wakes the screen; it does not press anything on the page.
+It never dims or sleeps while transmitting. Power save never keys, never
+changes Transmit, Max TX Power or RF POWER, and does not touch the
+receiver. SET > Display's Screen Saver (15, 30, 60 min) still works as
+before; whichever comes first turns the backlight off.
+
+Not done yet: a receiver power saver like stock's (its SET > Function >
+Power Saver) is not in ShackBox; the DSP words stock uses for it are only
+partly known (docs/ic705/DSP.md, "The power saver cycle"). The current
+drawn and the time to wake are not measured yet.
 
 #### SET > Tone Control/TBW
 
