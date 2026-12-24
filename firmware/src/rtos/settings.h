@@ -635,10 +635,25 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..938: free, saved as 0. Kept for the branches that take bytes
+    /* 900..933: free, saved as 0. Kept for the branches that take bytes
      * after VOX's (dsbsq): each takes its bytes from this padding at its
      * merge, so the bytes below never move */
-    uint8_t pad900[39];
+    uint8_t pad900[34];
+    /* 934..938 SET > Function's power save rows (app/sleep.h, issue
+     * #127), taken from the END of the free range, before the setup
+     * wizard's 939. Every file
+     * before them is shorter or has 0 there, so they read 0: all OFF, as
+     * a reset does; so does any value not listed (sleep_cfg_load). Sleep
+     * 934: 0xB1..0xB5, the time's index + 1 (1, 2, 5, 10, 30 min); dim
+     * 935: 0xD1..0xD3 (15, 30, 60 s); Wi-Fi 936, Bluetooth 937, GPS 938
+     * off while asleep on the battery: exactly SLEEP_SAVED_ON (0x5A) ON.
+     * Only the screen and those three modules: never transmit, the power
+     * or the receiver */
+    uint8_t sleep_code;
+    uint8_t dim_code;
+    uint8_t nap_wifi;
+    uint8_t nap_bt;
+    uint8_t nap_gps;
     /* 939 the first-run setup wizard (app/setup_wiz.h; the last byte of
      * the free range, so 900.. stay free): exactly SETUP_DONE_SAVED (0x5A)
      * seen (finished, skipped or left); anything else (every file before
