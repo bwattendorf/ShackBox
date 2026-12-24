@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""MENU's tiles and SET > Function's rows say what they do, as a test.
+
+    python3 tools/test_menu_tiles.py [SRC]
+
+Reads the sources (SRC, default src/ next to this folder); builds and runs
+nothing. The checks (the pages and icons audit, 2026-12-24):
+
+  - SET > Function > Heard Map is greyed "not yet" while heard_run.c's
+    fetch is a stub (HEARD_FETCH_WIRED 0): the row is in func_not_yet, and
+    its ON/OFF value and its toggle are built only when the fetch is wired,
+    so it can never be turned ON to show a map that draws nothing.
+
+Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
+"""
+import os
+import re
+import sys
+
+checks = 0
+failed = 0
+
+
+def check(ok, what):
+    global checks, failed
+    checks += 1
+    if not ok:
+        failed += 1
+        print("FAILED: " + what)
+
+
+def nocomment(code):
+    """@code without its comments"""
+    return re.sub(r"/\*.*?\*/", " ", code, flags=re.S)
+
+
+def read(src, name):
+    with open(os.path.join(src, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def block_of(text, start, end):
+    """the text from the first @start to the next @end after it, or ''"""
+    i = text.find(start)
+    if i < 0:
+        return ""
+    j = text.find(end, i)
+    return text[i:j if j >= 0 else len(text)]
+
+
+def define(text, name):
+    m = re.search(r"#define\s+" + re.escape(name) + r"\s+(\S+)", text)
+    return m.group(1) if m else None
+
+
+def guarded_cases(code, case):
+    """for each "case @case:" in @code, the #if condition it sits under (the
+    innermost open one), or None"""
+    out = []
+    stack = []
+    for line in code.splitlines():
+        s = line.strip()
+        if s.startswith("#if"):
+            stack.append(s)
+        elif s.startswith("#endif"):
+            if stack:
+                stack.pop()
+        elif s.startswith("#else"):
+            if stack:
+                stack[-1] = "#else of " + stack[-1]
+        if re.match(r"case\s+" + re.escape(case) + r"\s*:", s):
+            out.append(stack[-1] if stack else None)
+    return out
+
+
+def check_heard(src):
+    menu = nocomment(read(src, "app/menu_ui.c"))
+    heard_h = read(src, "app/heard.h")
+    wired = define(heard_h, "HEARD_FETCH_WIRED")
+    check(wired is not None, "heard.h defines HEARD_FETCH_WIRED")
+    stub = "return 0;" in block_of(nocomment(read(src, "app/heard_run.c")), "static int heard_fetch(", "\n}")
+    if stub:
+        check(wired == "0", "heard_run.c's fetch is a stub, so HEARD_FETCH_WIRED is 0")
+    table = block_of(menu, "func_not_yet[] = {", "};")
+    m = re.search(r"#if\s+!HEARD_FETCH_WIRED\s*\n\s*\[F_HEARD\]\s*=\s*STR_MENU_HEARD_MAP", table)
+    check(m is not None, "F_HEARD is in func_not_yet under #if !HEARD_FETCH_WIRED (greyed \"not yet\")")
+    conds = guarded_cases(menu, "F_HEARD")
+    check(len(conds) >= 2, "F_HEARD's row and its toggle are still there (the code kept)")
+    for c in conds:
+        check(c == "#if HEARD_FETCH_WIRED",
+              "case F_HEARD is built only #if HEARD_FETCH_WIRED (found under %r)" % (c,))
+    run = nocomment(read(src, "app/heard_run.c"))
+    check("heard_on_of(s->heard)" not in run,
+          "heard_run.c reads the byte through heard_active (a saved ON acts as OFF until wired)")
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
+    check_heard(src)
+    print("test_menu_tiles: %d checks, %d failed" % (checks, failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
