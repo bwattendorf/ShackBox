@@ -703,6 +703,9 @@ TESTS += dsb_tx
 export TEST_SRC_dsb_tx := dsp/keyer.c
 # test_fm_sql: FM's noise squelch (#116), nfm.c's reading and drivers/fm_sql.c
 TESTS += fm_sql
+# test_fm_pre: FM's transmit audio, the 750 us pre-emphasis and high-pass (#117)
+TESTS += fm_pre
+export TEST_SRC_fm_pre := dsp/keyer.c
 # test_gen_tx: the shared transmit path with tx_guard's own decisions
 export TEST_SRC_gen_tx := drivers/tx_guard.c
 # test_fdv_tx: FreeDV's transmit bench lock in tx_guard (#includes tx_guard.c)

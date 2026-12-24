@@ -17,10 +17,12 @@
 
    The modulators, by the receiver's mode (the 22 word, rx.h); the audio
    is the microphone's (SPORT3B's slot 1: board.h) or a test signal:
-   - FM, FM-N: pre-emphasis (+6 dB an octave), a clipper, a 3 kHz
-     low-pass, then the phase: 5 kHz deviation (FM-N 2.5 kHz) at full
-     audio; constant level FM_LEVEL. The low-pass's output is held to
-     full audio again (ShackBox), so its ringing never deviates further.
+   - FM, FM-N: a high-pass and the 750 us pre-emphasis (fm_pre, below),
+     a clipper, a 3 kHz low-pass, then the phase: 5 kHz deviation (FM-N
+     2.5 kHz) at full audio; constant level FM_LEVEL. The low-pass's
+     output is held to full audio again (ShackBox), so its ringing never
+     deviates further. A full-scale 1 kHz tone deviates 3 kHz (FM-N
+     1.5 kHz); louder, and the higher tones, reach the clipper.
    - AM: a 3 kHz low-pass, the limiter on the audio (never past 100 %
      modulation); z = peak (1 + a) / 2: the carrier at half the peak.
    - DSB (ShackBox, #115; the code RX_DSB, radio.c's in LSB and USB with
@@ -142,7 +144,34 @@ static float env;
 static struct lp lp_a;          /* the audio's low-pass (FM, AM) */
 static struct lp lp_i, lp_q;    /* SSB's */
 static struct nco down, up;     /* SSB's shifts */
-static float pre1;              /* FM's pre-emphasis: the last input */
+/* FM's high-pass and pre-emphasis (ShackBox, #117), two sections run by
+   lp_run() (b0 b1 b2 a1 a2, a0 = 1), from the analog filters by the
+   bilinear transform at 48 kHz (no prewarp: under 0.3 % at 3 kHz):
+   - a 2nd-order high-pass at 260 Hz, Q 0.9: the microphone's rumble and
+     handling noise out, and room for CTCSS (67 .. 250 Hz) under it;
+     -0.3 dB at 300 Hz, -16.7 dB at 100 Hz, against the curve below;
+   - the 750 us pre-emphasis (US and Japanese FM's: 6 dB an octave from
+     212 Hz), (1 + s 750 us) / (1 + s 13.3 us): flattened above 12 kHz,
+     so up to 3 kHz on the 750 us curve itself (a shelf at 3 kHz takes
+     3 dB off it there; the 3 kHz low-pass after the clipper ends the
+     rise anyway); scaled so a 1 kHz tone at full scale gives 0.6: 3 kHz
+     deviation (FM-N 1.5 kHz).
+   With the 3 kHz low-pass, 300 .. 3000 Hz is within 0.7 dB of the 750
+   us curve against 1 kHz; 100 Hz is 29.5 dB under 1 kHz. Before: a
+   zero at 806 Hz and x 3 (+5.4 dB off the curve at 300 Hz, 2.39 kHz
+   deviation at 1 kHz). Made with
+       K = 2 FS, w0 = 2 pi 260: D = K^2 + w0 K / 0.9 + w0^2,
+       b0 = K^2 / D, b1 = -2 K^2 / D, b2 = b0,
+       a1 = (2 w0^2 - 2 K^2) / D, a2 = (K^2 - w0 K / 0.9 + w0^2) / D;
+       t1 = 750e-6, t2 = 1 / (2 pi 12000): b0 = G (1 + K t1) / (1 + K t2),
+       b1 = G (1 - K t1) / (1 + K t2), a1 = (1 - K t2) / (1 + K t2),
+       G = 0.6 / |both at 1 kHz| = 0.121841
+   (tests/test_fm_pre.c measures the curve and the deviation) */
+static const float fm_pre_c[2][5] = {
+  { 0.981164285f, -1.962328569f, 0.981164285f, -1.961760324f, 0.962896814f },
+  { 3.912647401f, -3.805451581f, 0.0f, -0.120198307f, 0.0f },
+};
+static struct lp fm_pre;
 static float phase;             /* FM's, in turns (cycles) */
 static float dev;               /* FM's deviation, turns a sample at a = 1 */
 static int force;               /* tx_force(): a digital mode's transmitter in any mode */
@@ -278,7 +307,16 @@ static void tx_reset(int mode)
   ceiling_set();
   comp_peak = 0.0f;
   comp_meter = comp_on && (mode == RX_USB || mode == RX_LSB || mode == RX_DSB) ? 0.0f : -1.0f;
-  pre1 = 0.0f;
+  {
+    int k, j;
+
+    fm_pre.n = 2;
+    for (k = 0; k < 2; k++) {
+      for (j = 0; j < 5; j++)
+        fm_pre.c[k][j] = fm_pre_c[k][j];
+      fm_pre.s1[k] = fm_pre.s2[k] = 0.0f;
+    }
+  }
   phase = 0.0f;
   dev = (mode == RX_FMN ? 2500.0f : 5000.0f) / FS;
   if (force)
@@ -355,9 +393,7 @@ void tx_frame(int on, int mode, float mic, float *si, float *sq)
   switch (mode_now) {
   case RX_FM:
   case RX_FMN:
-    p = a - 0.9f * pre1;        /* pre-emphasis: a zero at 806 Hz */
-    pre1 = a;
-    p *= 3.0f;                  /* -6.4 dB at 1 kHz, 0 dB at about 2.6 kHz */
+    p = lp_run(&fm_pre, a);     /* the high-pass, the 750 us pre-emphasis (fm_pre) */
     if (p > 1.0f)
       p = 1.0f;
     if (p < -1.0f)

@@ -176,11 +176,13 @@ int main(void)
     }
 
     /* at full scale nothing is clipped: a 1 kHz tone (7E 01 7FFF)
-     * deviates by the pre-emphasis' 0.478 there (-6.4 dB) times the
-     * low-pass's gain, 0 to +0.5 dB (its ripple; filt.c sets 1 at DC),
-     * as before the fix: 2.39 kHz, -0.1 .. +0.6 dB */
+     * deviates by the pre-emphasis' gain there times the low-pass's, 0
+     * to +0.5 dB (its ripple; filt.c sets 1 at DC): -0.1 .. +0.6 dB.
+     * The gain was 0.478 (x 3, a zero at 806 Hz: 2.39 kHz); since the
+     * 750 us pre-emphasis (#117, tx.c fm_pre) 0.6: 3 kHz
+     * (tests/test_fm_pre.c has the curve) */
     f = run(RX_FM, 0x7E017FFF, 1000);
     printf("FM, 1 kHz at full scale (7E 01 7FFF): peak deviation %.0f Hz\n", f);
-    CHECK(f > 0.99 * 5000.0 * 0.478 && f < 1.07 * 5000.0 * 0.478);
+    CHECK(f > 0.99 * 5000.0 * 0.6 && f < 1.07 * 5000.0 * 0.6);
     return check_done("test_fm_tx");
 }
