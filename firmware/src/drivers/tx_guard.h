@@ -53,6 +53,7 @@ enum tx_guard_why {
     TXG_DSB_DATA,                       /* DSB chosen: the data modes refused (voice only): tx_guard_set_dsb */
     TXG_TX_FREQ,                        /* duplex/dTX/SPLIT: no transmit frequency to be had, or the LO not there (radio.c) */
     TXG_BUSY,                           /* Busy Lockout on, and the channel busy (FM, DV): tx_guard_set_bcl */
+    TXG_VOX_MODE,                       /* VOX outside the voice modes, or a data mode: tx_guard_vox_mode */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -340,7 +341,7 @@ int tx_guard_auto_digital(uint32_t hz, int mode);
 const char *tx_guard_auto_text(int why);
 
 /* -- keying */
-/* Who keys. The first four are the operator's own; from TXG_SRC_AUTO on
+/* Who keys. The first five are the operator's own; from TXG_SRC_AUTO on
  * the transmitter is keyed with no one at the PTT (docs/TX_WATCHDOG.md):
  * those are held by the automatic-transmit watchdog below as well. */
 enum tx_guard_src {
@@ -349,6 +350,8 @@ enum tx_guard_src {
     TXG_SRC_ASKED,                      /* the console's "tx on" (radio_tx_ask) */
     TXG_SRC_KEY,                        /* the KEY jack's paddle or key, BK-IN (upstream's keyer, radio.c
                                            radio_key_poll): the operator's own, as the PTTs */
+    TXG_SRC_VOX,                        /* VOX (#118): the microphone's speech keys (drivers/vox.c, radio.c
+                                           tx_poll): the operator's own, as the mic PTT (below) */
     TXG_SRC_AUTO,                       /* automatic, its kind not said: the strictest */
     TXG_SRC_FT8,                        /* FT8 (app/ft8_tx.c) */
     TXG_SRC_WSPR,                       /* WSPR (app/wspr_tx.c, on gen_tx) */
@@ -379,7 +382,18 @@ enum tx_guard_src {
     TXG_SRC_N
 };
 /* anything not the operator's own, an unknown number included */
-#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_KEY)
+#define TXG_SRC_AUTOMATIC(s) ((s) < TXG_SRC_MIC || (s) > TXG_SRC_VOX)
+/* VOX (#118, Bruce 2026-12-23): a person talking into the microphone, so
+ * held as the mic PTT: PTT Lock holds it, the automatic watchdog does not,
+ * and its key-down limit is the time-out timer's alone. Only in the voice
+ * modes: LSB and USB (DSB too), AM, FM, and never a data mode (@digital,
+ * radio_tx_digital); elsewhere TXG_VOX_MODE, after Transmit OFF, the
+ * region hold, the test FPGA, the receive-only refusals and FreeDV's lock,
+ * before PTT Lock and the latches. 1: VOX may key @mode (the VOX key asks
+ * before it turns VOX on). drivers/vox.h turns VOX OFF after any cut (the
+ * TOT's included) and any refusal, so the room's sound cannot key it again
+ * without the operator. Any task (no state). */
+int tx_guard_vox_mode(int mode, int digital);
 /* Each source's limits (docs/TX_WATCHDOG.md has the table and why):
  * key_s, the longest key-down of one transmission, seconds; 0: the
  * time-out timer alone. A transmission is cut at the lower of this and

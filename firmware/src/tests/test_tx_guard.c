@@ -851,7 +851,8 @@ static void operator_budget(void)
     CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_BT));
     CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_ASKED));
     CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_KEY));     /* BK-IN, the paddle (upstream's keyer) */
-    CHECK_EQ(TXG_SRC_KEY + 1, TXG_SRC_AUTO);    /* the operator's all before the automatic ones */
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_VOX));     /* VOX: the operator's speech (#118) */
+    CHECK_EQ(TXG_SRC_VOX + 1, TXG_SRC_AUTO);    /* the operator's all before the automatic ones */
     for (int s = TXG_SRC_AUTO; s < TXG_SRC_N; s++)
         CHECK(TXG_SRC_AUTOMATIC(s));
     CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_N + 3));    /* not known: automatic */
@@ -975,7 +976,8 @@ static void key_caps(void)
         tx_guard_clock(0);
         if (s == TXG_SRC_SWEEP || s == TXG_SRC_SWEEP_ID)
             CHECK_EQ(tx_guard_sweep_begin(), TXG_OK);   /* the sweep's: inside a sweep only */
-        CHECK_EQ(tx_guard_may_key(s, MHZ(14.074), RADIO_USB, 1), TXG_OK);
+        /* VOX keys voice only (TXG_VOX_MODE): the same frequency, as speech */
+        CHECK_EQ(tx_guard_may_key(s, MHZ(14.074), RADIO_USB, s != TXG_SRC_VOX), TXG_OK);
         CHECK_EQ(key_for(s, cap + 5000), cap);
         tx_guard_sweep_end();
         tx_guard_clock(1000000);                /* past every kind's gap */
@@ -1041,7 +1043,7 @@ static void auto_limits(void)
     /* the table: the operator's own have none of these; every automatic
      * kind an hourly budget, and a try limit but the digipeater's (no
      * reply to wait for: its budget alone) */
-    for (int s = TXG_SRC_MIC; s <= TXG_SRC_KEY; s++) {
+    for (int s = TXG_SRC_MIC; s <= TXG_SRC_VOX; s++) {
         CHECK_EQ(tx_guard_rules[s].tries, 0);
         CHECK_EQ(tx_guard_rules[s].per_hour, 0);
         CHECK_EQ(tx_guard_rules[s].gap_s, 0);

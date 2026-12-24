@@ -22,13 +22,13 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 
 /* every source there is, and two numbers that are none */
 static const int sources[] = {
-    TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_KEY, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
+    TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_KEY, TXG_SRC_VOX, TXG_SRC_AUTO, TXG_SRC_FT8, TXG_SRC_WSPR,
     TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_CW, TXG_SRC_WEB, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL, TXG_SRC_FT4, TXG_SRC_SSTV, TXG_SRC_JT65, TXG_SRC_OLIVIA, TXG_SRC_DVMEM, TXG_SRC_DVREPLY,
     TXG_SRC_FELD, TXG_SRC_DTMF, TXG_SRC_VMEM, TXG_SRC_ARDOP, TXG_SRC_USBAUDIO, TXG_SRC_XARA, TXG_SRC_N, -1,
 };
 #define N_SOURCES (int)(sizeof sources / sizeof sources[0])
 static const char *const source_names[] = {
-    "mic PTT", "BT PTT", "console tx on", "BK-IN paddle", "automatic", "FT8", "WSPR",
+    "mic PTT", "BT PTT", "console tx on", "BK-IN paddle", "VOX", "automatic", "FT8", "WSPR",
     "APRS beacon", "digipeater", "BBS", "CW", "web PTT", "RTTY", "PSK", "FSK Hell", "FT4", "SSTV", "JT65", "Olivia", "DV memory", "DV reply",
     "Feld Hell", "DTMF", "VMEM", "ARDOP", "USB audio", "XARA", "unknown", "negative",
 };
@@ -429,6 +429,72 @@ static void bkin_key_guarded(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_KEY, MHZ(7.03), RADIO_CW, 0), TXG_TX_OFF);
 }
 
+/* VOX (#118): the microphone's speech keys (drivers/vox.c -> radio.c
+ * tx_poll, TXG_SRC_VOX). tx_guard sees it like every source: Transmit
+ * OFF first, PTT Lock (it is the microphone's), the region hold, the test
+ * FPGA, the latches, the band plan; the operator's own (a person talking),
+ * so the automatic watchdog does not hold it, and the TOT does. Voice
+ * modes only: SSB (DSB too), AM, FM; never a data mode (@digital), CW,
+ * RTTY, WFM, the DV modes or FreeDV (TXG_VOX_MODE). */
+static void vox_guarded(void)
+{
+    static const int not_voice[] = { RADIO_CW, RADIO_CWR, RADIO_RTTY, RADIO_WFM, RADIO_DV, RADIO_DMR,
+                                     RADIO_YSF, RADIO_P25, RADIO_M17, RADIO_NXDN48, RADIO_NXDN96, RADIO_FDV };
+
+    fresh(0);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+    fresh(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(14.2), RADIO_USB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(7.2), RADIO_LSB, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(29.0), RADIO_AM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(151.0), RADIO_FM, 0), TXG_OUT_OF_BAND);
+    /* the data modes: refused, in every mode, before the band plan */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(14.074), RADIO_USB, 1), TXG_VOX_MODE);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(144.39), RADIO_FM, 1), TXG_VOX_MODE);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(151.0), RADIO_FM, 1), TXG_VOX_MODE);
+    for (int i = 0; i < (int)(sizeof not_voice / sizeof not_voice[0]); i++) {
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(14.2), not_voice[i], 0),
+                 not_voice[i] == RADIO_FDV ? TXG_LOCKED : TXG_VOX_MODE);
+        CHECK(!tx_guard_vox_mode(not_voice[i], 0));
+    }
+    CHECK(tx_guard_vox_mode(RADIO_LSB, 0) && tx_guard_vox_mode(RADIO_USB, 0));
+    CHECK(tx_guard_vox_mode(RADIO_AM, 0) && tx_guard_vox_mode(RADIO_FM, 0));
+    CHECK(!tx_guard_vox_mode(RADIO_USB, 1) && !tx_guard_vox_mode(RADIO_FM, 1));
+    CHECK(!tx_guard_vox_mode(-1, 0) && !tx_guard_vox_mode(RADIO_MODES, 0));
+    /* the mode rule is VOX's alone: the mic PTT keys CW and data as before */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(14.074), RADIO_USB, 1), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(7.03), RADIO_CW, 0), TXG_OK);
+    CHECK_STR(tx_guard_why_text(TXG_VOX_MODE), "VOX: voice modes only");
+    tx_guard_set_ptt_lock(1);           /* the microphone's: held as the PTTs */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_PTT_LOCK);
+    tx_guard_set_ptt_lock(0);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_REGION);
+    tx_guard_hold(TXG_HOLD_NONE);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_TEST_FPGA);
+    tx_guard_test_fpga(0);
+    tx_guard_set_rx_page(1);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_RX_PAGE);
+    tx_guard_set_rx_page(0);
+    tx_guard_set_rx_only(1);            /* ISB */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(14.2), RADIO_USB, 0), TXG_RX_ONLY);
+    tx_guard_set_rx_only(0);
+    CHECK(!TXG_SRC_AUTOMATIC(TXG_SRC_VOX));
+    CHECK_EQ(tx_guard_rules[TXG_SRC_VOX].key_s, 0);     /* the TOT alone, as the mic PTT */
+    tx_guard_clock(3600000);            /* an hour with no touch: speech, not the watchdog's */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    tx_guard_keyed(1);
+    CHECK_EQ(tx_guard_keyed_src(), TXG_SRC_VOX);
+    CHECK_EQ(tx_guard_elapse(tx_guard_tot_min() * 60000u - 1), TXG_OK);
+    CHECK_EQ(tx_guard_elapse(2), TXG_TIME_OUT);     /* the TOT cuts it */
+    tx_guard_keyed(0);
+    fresh(1);
+    tx_guard_set_enabled(0);            /* turned OFF: refused again at once */
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_VOX, MHZ(146.52), RADIO_FM, 0), TXG_TX_OFF);
+}
+
 /* SET > Function > Auto TX minutes (#109 A2, Bruce 2026-12-23): a touch
  * steps 1 2 3 5 10 15 20 30 45 60, round; the value is tx_guard's at once
  * and the byte saved; at the next start the byte is put back; files
@@ -606,6 +672,7 @@ int main(void)
     load_bytes();
     menu_rows();
     bkin_key_guarded();
+    vox_guarded();
     handover_carry();
     auto_tx_minutes();
     return check_done("test_tx_enable");

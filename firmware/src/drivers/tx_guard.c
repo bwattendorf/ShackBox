@@ -29,6 +29,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_DSB_DATA] = "DSB: voice only (data in SSB)",
     [TXG_TX_FREQ] = "no usable TX frequency (duplex/dTX/SPLIT)",
     [TXG_BUSY] = "busy channel",
+    [TXG_VOX_MODE] = "VOX: voice modes only",
 };
 
 const char *tx_guard_why_text(int why)
@@ -667,7 +668,8 @@ const struct tx_guard_rule tx_guard_rules[TXG_SRC_N] = {
     [TXG_SRC_BT]     = {   0,  0,  0,   0 },
     [TXG_SRC_ASKED]  = {  31,  0,  0,   0 },    /* radio.c asks 30 at most */
     [TXG_SRC_KEY]    = {   0,  0,  0,   0 },    /* BK-IN, the paddle: the operator's, the TOT alone */
-    [TXG_SRC_AUTO]   = {  16,  3, 12,  60 },    /* not said: the strictest */
+    [TXG_SRC_VOX]    = {   0,  0,  0,   0 },    /* VOX: the operator's speech, the TOT alone (as the mic PTT) */
+    [TXG_SRC_AUTO]  = {  16,  3, 12,  60 },    /* not said: the strictest */
     [TXG_SRC_FT8]    = {  16,  5, 60,  14 },    /* 12.64 s of symbols; radio.c 14 s + 0.8 s tail */
     [TXG_SRC_WSPR]   = { 120,  5,  6, 230 },    /* 110.6 s; a slot free between, 20 % at most */
     [TXG_SRC_BEACON] = {   5, 10, 30,  60 },    /* a long APRS frame at 1200 bd, with TXDELAY */
@@ -1188,6 +1190,11 @@ unsigned tx_guard_refusals(int src, int *why)
     return n;
 }
 
+int tx_guard_vox_mode(int mode, int digital)
+{
+    return !digital && (mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_AM || mode == RADIO_FM);
+}
+
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
@@ -1197,7 +1204,9 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
               : mode == RADIO_FDV && tx_guard_fdv_locked() ? TXG_LOCKED     /* FreeDV: bench lock */
-              : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY) && ptt_lock ? TXG_PTT_LOCK
+              : src == TXG_SRC_VOX && !tx_guard_vox_mode(mode, digital) ? TXG_VOX_MODE  /* VOX: voice only */
+              : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY || src == TXG_SRC_VOX) && ptt_lock
+                ? TXG_PTT_LOCK
               : tx_guard_latched();
 
     if (why == TXG_OK && TXG_SRC_AUTOMATIC(src))
