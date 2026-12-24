@@ -39,7 +39,7 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 | QRZ.com (XML) | Callsign lookups in the HamClock app | Each user's own QRZ login | OFF | Courtesy | Not sent |
 | HamQTH | Callsign lookups in the HamClock app | Each user's own HamQTH login | OFF | Courtesy | Not sent |
 | RadioID | DMR ID lists: the user's own file only; never shipped | Nothing (no fetch) | n/a | Ask first before any fetch | Not asked |
-| AllStarLink | AllStar node (library only) | Own node number and password | Never connects yet | Ask first | Not asked; terms to be read first |
+| AllStarLink | AllStar node (library only) | Own node number and password | Never connects yet | Ask first | Not asked. Terms read 2026-12-24 (docs/cloud/allstar-terms.md on cloud/allstar-terms): no published term forbids a third-party node; users need a current licence and their own portal account; no written permission for a non-ASL3 node either, so a courtesy note to the AllStarLink admins goes first. Never connects until their answer is recorded |
 | EchoLink (Synergenics) | Research only | n/a | Not built | Ask first | Not asked; research doc waits on Bruce's decisions |
 | WIRES-X (Yaesu) | Not built; YSF and FCS rooms instead | n/a | Not built | Ask first | Not asked; no published protocol |
 | Formspree (formspree.io) | The site's Contact form | Only what the visitor types | Site only | Not needed | Bruce's own account (2026-12-24) |
