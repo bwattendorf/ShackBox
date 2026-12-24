@@ -145,7 +145,7 @@ enum page menu_nav_back_via(enum page p, enum page from)
 {
     enum page to = menu_nav_back(p);
 
-    return from == P_MENU3 && to == P_DIGI ? P_MENU3 : to;
+    return (from == P_MENU1 || from == P_MENU2 || from == P_MENU3) && to == P_DIGI ? from : to;
 }
 
 int menu_nav_back_row(enum page p)

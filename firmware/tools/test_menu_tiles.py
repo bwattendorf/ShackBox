@@ -10,6 +10,9 @@ nothing. The checks (the pages and icons audit, 2026-12-24):
     fetch is a stub (HEARD_FETCH_WIRED 0): the row is in func_not_yet, and
     its ON/OFF value and its toggle are built only when the fetch is wired,
     so it can never be turned ON to show a map that draws nothing.
+  - MENU 1's VOICE tile opens VOICE MEM (the voice memories: REC MIC and
+    SEND, stock's TX voice memories' place), not a dimmed "not yet"; and
+    every MENU tile either opens something or is dimmed on purpose.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -94,10 +97,35 @@ def check_heard(src):
           "heard_run.c reads the byte through heard_active (a saved ON acts as OFF until wired)")
 
 
+TILE = re.compile(r"\{\s*(STR_\w+),\s*(I_\w+),\s*(A_\w+),\s*(\w+)\s*\}")
+
+
+def menu_tiles(menu):
+    """MENU's tiles, page by page: [(name, icon, act, page)], and the CW
+    tile in VOICE's place"""
+    table = block_of(menu, "menu_tiles[MENU_PAGES][10] = {", "};")
+    tiles = TILE.findall(table)
+    keyer = TILE.findall(block_of(menu, "keyer_tile = ", ";"))
+    return tiles, keyer
+
+
+def check_voice(src):
+    menu = nocomment(read(src, "app/menu_ui.c"))
+    tiles, _ = menu_tiles(menu)
+    check(len(tiles) == 30, "30 MENU tiles read (%d)" % len(tiles))
+    voice = [t for t in tiles if t[0] == "STR_MENU_TILE_VOICE"]
+    check(len(voice) == 1, "one VOICE tile")
+    if voice:
+        check(voice[0][2:] == ("A_OPEN", "P_VMEM"), "VOICE opens VOICE MEM (A_OPEN P_VMEM), not %r" % (voice[0][2:],))
+    dim = [t[0] for t in tiles if t[2] == "A_NONE"]
+    check(not dim, "no MENU tile left dimmed with nothing behind it: %s" % ", ".join(dim))
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
     check_heard(src)
+    check_voice(src)
     print("test_menu_tiles: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 
