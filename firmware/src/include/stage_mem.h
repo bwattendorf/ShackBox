@@ -23,7 +23,13 @@
  *     lends STAGE_MEM_START..STAGE_MEM_END to its own heap.
  *   - the console's "load" (transfer.c ram_free): refused over .stagemem.
  *   - the hook's frame buffer (hook/link.ld, 0x20900000) and the stock
- *     loader's stack (0x2084B000): before BOOT.BIN, never with APP.BIN. */
+ *     loader's stack (0x2084B000): before BOOT.BIN, never with APP.BIN.
+ *
+ * tools/stage_mem.py checks each build against this header: APP.elf's
+ * .stagemem inside STAGE_MEM, nothing else of APP.BIN's in the staging area,
+ * its put/restart room (__stage_room) USB's window and no more, BOOT.BIN's
+ * file no bigger than that room, nothing of an app's own in the part it
+ * lends. It reads the numbers below as they are written: keep them plain. */
 #ifndef STAGE_MEM_H
 #define STAGE_MEM_H
 
@@ -39,6 +45,13 @@
 #define STAGE_MEM_SIZE   (STAGE_MEM_END - STAGE_MEM_START)
 /* the most a BOOT.BIN file may be: restart.c reads it into USB's window */
 #define BOOT_FILE_MAX    STAGE_USB_SIZE
+
+/* USB's budget in APP.BIN's 6 MB (Bruce, 2026-12-24: "Should we reserve
+ * space for usb comms"): kept for USB audio's rings and CI-V over USB
+ * when they grow; nothing uses it yet. tools/stage_mem.py prints the RAM
+ * free with and without it; once those features land the build should
+ * want RAM_MARGIN plus this free (src/Makefile). */
+#define APP_USB_RESERVE  65536u
 
 /* The room put and restart.c have in the staging area in the program
  * running: its link script's __stage_room (APP.BIN's rtos/app.ld: USB's

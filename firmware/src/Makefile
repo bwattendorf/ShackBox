@@ -228,6 +228,12 @@ APP_SRC += app/apps.c app/apps_ui.c
 # the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
 APP_SRC += app/hc_feed.c app/hc_card.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
+# the staging area's parts (include/stage_mem.h, tools/stage_mem.py): put's
+# and restart.c's room USB's window, APP.BIN's .stagemem inside its part and
+# nothing else of it there, BOOT.BIN's file within the room (restart.c
+# reads it there), nothing of an app's own in the part it lends; the RAM
+# free printed with and without USB's budget (APP_USB_RESERVE)
+STAGE_MEM_H := include/stage_mem.h
 # ShackBox apps (docs/APPS.md): programs BOOT.BIN starts from \IC-705\APPS
 # in ShackBox's place, each its own image from apps/kit (app_kit.h): the
 # start, the radio as ShackBox starts it, the console, the screen, the
@@ -265,7 +271,8 @@ $(OUT)/obj/apps/freedv/%.o: CFLAGS += -Imodes -Ivocoder
 SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
 $(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/XARA.elf,\
     --app XARA --app-version 0.1 --app-tx))
 # HAMCLOCK.BIN: receive and display only, so no --app-tx. That flag is only
 # a label in the app's header (APP_F_TX, lib/app_image.h), not a lock: what
@@ -274,7 +281,8 @@ $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x200
 # HamClock's own code asks for no transmit at all.
 $(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf,\
     --app HAMCLOCK --app-version 0.1))
 # FREEDV.BIN: its heap is its own (.bss): nothing more needed from the spans; its
 # modem task's stack against the deepest codec2 goes (the receiver's and
@@ -289,6 +297,7 @@ FDV_VLA := ofdm_generate_preamble,gp_interleave_bits,freedv_comprx,freedv_bits_t
 $(OUT)/apps/FREEDV.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LIBM) $(LDLIBS)
 $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/FREEDV.elf --need 0 && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/FREEDV.elf && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/FREEDV.elf fdv_task apps/freedv/fdv_run.h:FDV_STACK \
        16384 --via $(FDV_VIA) --stop $(FDV_VLA),\
     --app FREEDV --app-version 0.1 --app-tx))
@@ -323,6 +332,7 @@ WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html 
 $(eval $(call image,app/APP.BIN,$(call objs,$(APP_SRC)),$(APP_LINK),$(APP_LOAD),\
     @python3 ../tools/ram_margin.py $(NM) $(OUT)/app/APP.elf $(RAM_MARGIN) && \
      python3 ../tools/boot_gap.py $(NM) $(OUT)/BOOT.elf $(OUT)/BOOT.raw $(OUT)/app/APP.elf && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) $(OUT)/app/APP.elf $(OUT)/BOOT.BIN --margin $(RAM_MARGIN) && \
      python3 ../tools/web_gz.py check $(NM) $(OUT)/app/APP.elf $(WEB_GZ_CHECK) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/app/APP.elf $(STACK_CHECK)$(if $(filter 1,$(FREEDV)),, && \
      python3 ../tools/fdv_absent.py $(NM) $(OUT)/app/APP.elf)))
@@ -916,6 +926,8 @@ test:
 	[ $$s -le 1 ] || echo "test_mkboot_app: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_boot_gap.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_boot_gap.py: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_stage_mem.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_stage_mem.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_gz.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_gz.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_links.py; s=$$?; \
