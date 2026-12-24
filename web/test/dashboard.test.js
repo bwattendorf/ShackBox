@@ -55,6 +55,12 @@ function eq(a, b, what) { if (a !== b) { console.log('FAIL ' + what + ': ' + a +
   eq(d.bandName(145500000), '2M', 'band 2M');
   eq(d.bandName(433000000), '70CM', 'band 70CM');
   eq(d.bandName(9500000), 'GEN', 'band general');
+  // the band buttons' console command (the firmware's "band", app/band_cmd.h)
+  eq(d.bandCommand('20M'), 'band 20M', 'band command 20M');
+  eq(d.bandCommand('70CM'), 'band 70CM', 'band command 70CM');
+  eq(d.bandCommand('GENE'), 'band GENE', 'band command GENE');
+  eq(d.bandCommand('20M; tx on'), null, 'band command: only a band name');
+  eq(d.bandCommand(''), null, 'band command: empty');
 
   eq(d.fmtHz(14074000), '14.074.000', 'fmt 20m');
   eq(d.fmtHz(7100000), '7.100.000', 'fmt 40m');
@@ -169,10 +175,22 @@ async function protocol() {
   await new Promise((r) => setTimeout(r, 30));
   eq(mock.state.lastKey, 'MENU', 'key MENU pressed');
 
+  // a band button: "band 40M" tunes where that band was left (mock: its default)
+  await fetch(base + '/type?' + qs, { method: 'POST', body: d.bandCommand('40M'), headers: { Cookie: cookie } });
+  await wait((e) => e.ev === 'message' && /^ok/.test(d.unescapeConsole(e.data)));
+  await fetch(base + '/type?' + qs, { method: 'POST', body: 'smeter', headers: { Cookie: cookie } });
+  const sm3 = await wait((e) => e.ev === 'message' && /7100000 Hz/.test(e.data));
+  eq(d.bandName(d.parseSmeter(d.unescapeConsole(sm3.data)).hz), '40M', 'band button 40M tunes 40M');
+
   // the TX LED's state follows the radio (state only; no TX controls here)
   mock.setTx(true);
   const ledTx = await wait((e) => e.ev === 'led' && d.parseLed(e.data).tx === true);
   ok(d.parseLed(ledTx.data).tx, 'tx state goes on');
+
+  // while transmitting a band button is refused: nothing retuned
+  await fetch(base + '/type?' + qs, { method: 'POST', body: d.bandCommand('2M'), headers: { Cookie: cookie } });
+  await wait((e) => e.ev === 'message' && /refused: transmitting/.test(d.unescapeConsole(e.data)));
+  eq(mock.state.hz, 7100000, 'band refused while transmitting: frequency kept');
 
   reader.cancel().catch(() => {});
   mock.server.close();

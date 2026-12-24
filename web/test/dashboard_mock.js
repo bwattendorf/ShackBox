@@ -52,6 +52,18 @@ function startMock() {
   function runType(line) {
     line = line.trim();
     if (line === 'smeter') pushConsole(smeterLine());
+    // "band NAME" (the firmware's app/band_cmd.c): a band's default here
+    // (the radio goes where the band was left); refused while transmitting
+    const b = /^band (\S+)$/.exec(line);
+    if (b) {
+      const DEF = { '160M': 1840000, '80M': 3700000, '40M': 7100000, '30M': 10120000, '20M': 14200000,
+        '17M': 18130000, '15M': 21250000, '12M': 24950000, '10M': 28500000, '6M': 50100000,
+        '2M': 145000000, '70CM': 433000000, 'BC': 88100000, 'AIR': 118100000, 'GENE': 9500000 };
+      const hz = DEF[b[1].toUpperCase()];
+      if (state.leds.tx) pushConsole('refused: transmitting (nothing retuned)');
+      else if (!hz) pushConsole('not a band');
+      else { state.hz = hz; pushConsole('ok'); }
+    }
     // other commands are ignored by the mock
   }
   function runUi(line) {

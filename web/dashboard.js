@@ -35,6 +35,18 @@
     { name: '70CM', lo: 430000000, hi: 450000000 }
   ];
 
+  // A band button's console command: "band 20M" (the firmware's "band",
+  // app/band_cmd.h: where that band was left, else its default; refused
+  // while transmitting; never Transmit or the power). Only a band's own
+  // name goes out; anything else gives null.
+  function bandCommand(name) {
+    name = String(name || '');
+    if (name === 'GENE') return 'band GENE';
+    for (var i = 0; i < BANDS.length; i++)
+      if (BANDS[i].name === name) return 'band ' + name;
+    return null;
+  }
+
   function modeName(m) {
     return (m >= 0 && m < MODES.length) ? MODES[m] : ('mode ' + m);
   }
@@ -150,7 +162,7 @@
 
   var api = {
     MODES: MODES, BANDS: BANDS,
-    modeName: modeName, bandName: bandName, fmtHz: fmtHz,
+    modeName: modeName, bandName: bandName, fmtHz: fmtHz, bandCommand: bandCommand,
     parseSmeter: parseSmeter, parseLed: parseLed, unescapeConsole: unescapeConsole,
     smeterFrac: smeterFrac, sLabel: sLabel, Scope: Scope,
     DB_MIN: DB_MIN, DB_MAX: DB_MAX
@@ -327,13 +339,14 @@
       kr.appendChild(b);
     });
 
-    // The band row: read-only; which band the radio is on. There is no
-    // set-band console command, so these show the band, they do not change
-    // it (see docs/cloud/dashboard.md).
+    // The band row: the band the radio is on, lit; a tap sends "band NAME"
+    // (the console's band command: where that band was left; the radio
+    // refuses it while transmitting).
     var br = $('bands');
     if (br) BANDS.forEach(function (bd) {
-      var e = document.createElement('span');
+      var e = document.createElement('button');
       e.className = 'band'; e.dataset.band = bd.name; e.textContent = bd.name;
+      e.onclick = function () { var c = bandCommand(bd.name); if (c && type) type(c); };
       br.appendChild(e);
     });
 
