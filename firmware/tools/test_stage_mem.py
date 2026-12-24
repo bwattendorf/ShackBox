@@ -141,6 +141,73 @@ def test_app_bin():
        "past the staging area (the hand-over) not its business")
 
 
+# `objdump -h -w` of an APP.elf as built (made up, the columns as objdump writes them)
+TABLE = """
+build/app/APP.elf:     file format elf32-littlearm
+
+Sections:
+Idx Name          Size      VMA       LMA       File off  Algn  Flags
+  0 .text         0012f3a0  20100000  20100000  00010000  2**6  CONTENTS, ALLOC, LOAD, READONLY, CODE
+  1 .data         00004a10  2022f3a0  2022f3a0  0013f3a0  2**3  CONTENTS, ALLOC, LOAD, DATA
+  2 .bss          004c4520  20233dc0  20233dc0  00143db0  2**6  ALLOC
+  3 .midbss       00007c00  209c0400  209c0400  00143db0  2**3  ALLOC
+  4 .stagemem     000c0000  20900000  20900000  00143db0  2**3  ALLOC
+  5 .highram      00017000  209d1000  209d1000  00143db0  2**2  ALLOC
+  6 .ARM.attributes 00000039  00000000  00000000  00143db0  2**0  CONTENTS, READONLY
+  7 .debug_info   00123456  00000000  00000000  00143de9  2**0  CONTENTS, READONLY, DEBUGGING, OCTETS
+"""
+LO, HI = 0x20900000, 0x209C0000
+
+
+def table(*more, stagemem="  4 .stagemem     000c0000  20900000  20900000  00143db0  2**3  ALLOC"):
+    lines = [x if not x.startswith("  4 .stagemem") else stagemem for x in TABLE.splitlines()]
+    return stage_mem.parse_sections("\n".join(lines + list(more)))
+
+
+def test_sections():
+    secs = table()
+    ok([s[0] for s in secs][:6] == [".text", ".data", ".bss", ".midbss", ".stagemem", ".highram"],
+       "objdump's table read: %s" % [s[0] for s in secs])
+    ok(secs[4][1:3] == (0x20900000, 0xC0000) and secs[4][3] == {"ALLOC"}, ".stagemem's address, size, flags")
+    ok(stage_mem.check_sections(H, secs, LO, HI) == [], "APP.BIN as built passes: %s"
+       % stage_mem.check_sections(H, secs, LO, HI))
+    # a section without a symbol in USB's window: refused
+    bad = stage_mem.check_sections(H, table("  8 .usbpkt       00000100  20850000  20850000  00143db0  2**2  ALLOC"),
+                                   LO, HI)
+    ok(len(bad) == 1 and ".usbpkt" in bad[0] and "USB's window" in bad[0], "a section in USB's window: %s" % bad)
+    # one running into the window from below (the frame buffer's tail)
+    bad = stage_mem.check_sections(H, table("  8 .fbtail       00000200  2083ff00  2083ff00  00143db0  2**2  ALLOC"),
+                                   LO, HI)
+    ok(len(bad) == 1 and "USB's window" in bad[0], "a section into USB's window: %s" % bad)
+    # past .stagemem's end mark (start.S clears to it only)
+    bad = stage_mem.check_sections(H, table(), LO, 0x209A0000)
+    ok(len(bad) == 1 and ".stagemem" in bad[0] and "outside .stagemem" in bad[0],
+       ".stagemem past its end mark: %s" % bad)
+    bad = stage_mem.check_sections(H, table("  8 .loose        00000100  209b0000  209b0000  00143db0  2**2  ALLOC"),
+                                   LO, 0x209A0000)
+    ok(any(".loose" in b for b in bad), "a section past .stagemem: %s" % bad)
+    # .stagemem loaded (in the file): refused
+    bad = stage_mem.check_sections(H, table(stagemem="  4 .stagemem     000c0000  20900000  20900000  00143db0  "
+                                                     "2**3  CONTENTS, ALLOC, LOAD, DATA"), LO, HI)
+    ok(len(bad) == 1 and "NOLOAD" in bad[0], ".stagemem loaded: %s" % bad)
+    # not in memory (debug), the hand-over and past: not its business
+    ok(stage_mem.check_sections(H, table("  8 .debug_line   00100000  20850000  20850000  00143db0  2**0  "
+                                         "CONTENTS, READONLY, DEBUGGING"), LO, HI) == [],
+       "a section not in memory passes")
+    # an app: nothing in STAGE_MEM; its own .bss below, USB's window its to use
+    app = stage_mem.parse_sections("""
+  0 .text         00100000  20010400  20010400  00010000  2**6  CONTENTS, ALLOC, LOAD, READONLY, CODE
+  1 .bss          00200000  20200000  20200000  00110000  2**6  ALLOC
+  2 .usb          00010000  20840000  20840000  00110000  2**6  ALLOC
+""")
+    ok(stage_mem.check_sections(H, app, 0, 0, "XARA.elf") == [], "an app as built passes")
+    bad = stage_mem.check_sections(H, app + stage_mem.parse_sections(
+        "  3 .heapx        00001000  20950000  20950000  00110000  2**2  ALLOC"), 0, 0, "X.elf")
+    ok(len(bad) == 1 and "it lends" in bad[0] and ".heapx" in bad[0], "an app's section in what it lends: %s" % bad)
+    ok(stage_mem.objdump_for("/opt/arm/bin/arm-none-eabi-nm") == "/opt/arm/bin/arm-none-eabi-objdump",
+       "objdump next to nm")
+
+
 def test_boot():
     ok(stage_mem.check_boot(H, ROOM, 124048) == [], "BOOT.BIN as built (124 KB) passes")
     ok(stage_mem.check_boot(H, ROOM, ROOM) == [], "BOOT.BIN as big as the room passes")
@@ -162,6 +229,7 @@ def test_apps():
 
 test_header()
 test_app_bin()
+test_sections()
 test_boot()
 test_apps()
 print(f"test_stage_mem.py: {checks} checks, {failed} failed")

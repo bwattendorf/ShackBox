@@ -11,13 +11,18 @@ and the programs built, each build; fails the build on any of:
     (STAGE_USB_START..STAGE_USB_END), or running into its buffers;
   - APP.BIN's .stagemem (__stagemem_start..__stagemem_end) outside
     STAGE_MEM, or anything else of APP.BIN's in the staging area (in USB's
-    window, or past .stagemem, where start.S would not clear it);
+    window, or past .stagemem, where start.S would not clear it): its
+    symbols, and its sections' addresses (objdump -h), so that an input
+    section without a symbol is seen too; .stagemem not NOLOAD;
   - BOOT.BIN's file bigger than BOOT_FILE_MAX (restart.c reads it into
     USB's window before the copy loop starts it: remote/card.c load_boot)
     or than APP.BIN's room (put holds it whole there);
   - an app (--app) with anything of its own in STAGE_MEM, the part it lends
-    to its heap (apps/kit/app_kit.c), or a room that is not all of the
-    staging area.
+    to its heap (apps/kit/app_kit.c), symbol or section, or a room that is
+    not all of the staging area.
+
+OBJDUMP is NM's own (arm-none-eabi-nm: arm-none-eabi-objdump) unless
+--objdump says.
 
 It prints what .stagemem holds and the RAM APP.BIN has free below its MMU
 table with and without USB's budget (APP_USB_RESERVE), and says so when
@@ -121,6 +126,56 @@ def symbols(nm, elf):
     return syms
 
 
+def objdump_for(nm):
+    return nm[:-2] + "objdump" if nm.endswith("nm") else "objdump"
+
+
+SECTION = re.compile(r"^\s*\d+\s+(\S+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+[0-9a-fA-F]+\s+[0-9a-fA-F]+"
+                     r"\s+2\*\*\d+\s*(.*)$")
+
+
+def parse_sections(text):
+    """[(name, address, size, flags)] of `objdump -h -w`'s table"""
+    secs = []
+    for line in text.splitlines():
+        m = SECTION.match(line)
+        if m:
+            secs.append((m.group(1), int(m.group(3), 16), int(m.group(2), 16),
+                         {f.strip() for f in m.group(4).split(",") if f.strip()}))
+    return secs
+
+
+def sections(objdump, elf):
+    return parse_sections(subprocess.run([objdump, "-h", "-w", elf], check=True,
+                                         capture_output=True, text=True).stdout)
+
+
+def check_sections(h, secs, lo, hi, app=None):
+    """the sections in memory (ALLOC) against the parts: APP.BIN's (@app
+    None) only .stagemem in the staging area, within @lo..@hi, NOLOAD; an
+    app's none in STAGE_MEM"""
+    bad = []
+    if app is None:
+        span, who = (h["STAGE_USB_START"], h["STAGE_MEM_END"]), "APP.BIN's"
+    else:
+        span, who = (h["STAGE_MEM_START"], h["STAGE_MEM_END"]), app + ": its"
+    for name, a, size, flags in secs:
+        if "ALLOC" not in flags or not size or not touches(a, size, *span):
+            continue
+        if app is None and name == ".stagemem" and hi > lo and h["STAGE_MEM_START"] <= a and a + size <= hi:
+            if "LOAD" in flags or "CONTENTS" in flags:
+                bad.append("APP.BIN's .stagemem is loaded (in the file): it must be NOLOAD (rtos/app.ld)")
+            continue
+        if app is not None:
+            where = "the staging area's part it lends (stage_mem.h STAGE_MEM, app_kit.c)"
+        elif a < h["STAGE_USB_END"]:
+            where = "USB's window"
+        else:
+            where = "the staging area outside .stagemem"
+        bad.append("%s section %s at %08x (%d bytes) is in %s" % (who, name, a, size, where))
+    return bad
+
+
 def named(syms, name):
     for a, _, n in syms:
         if n == name:
@@ -209,7 +264,9 @@ def main(argv=None):
     ap.add_argument("--app", action="append", default=[])
     ap.add_argument("--margin", type=int, default=0)
     ap.add_argument("--board")
+    ap.add_argument("--objdump")
     a = ap.parse_args(argv)
+    od = a.objdump or objdump_for(a.nm)
     h = header(a.header)
     b = board(a.board or os.path.join(os.path.dirname(os.path.abspath(a.header)), os.pardir,
                                       "board", "ic705", "board.h"))
@@ -220,6 +277,7 @@ def main(argv=None):
         bad = list(layout)
         for elf in a.app:
             bad += check_app(h, symbols(a.nm, elf), os.path.basename(elf))
+            bad += check_sections(h, sections(od, elf), 0, 0, os.path.basename(elf))
             print("stage_mem: %s: nothing of its own in %08x..%08x, the part it lends"
                   % (os.path.basename(elf), h["STAGE_MEM_START"], h["STAGE_MEM_END"])
                   if not bad else "stage_mem: %s checked" % os.path.basename(elf))
@@ -232,11 +290,14 @@ def main(argv=None):
     bad, held = check_app_bin(h, syms)
     bad = layout + bad
     lo, hi = named(syms, "__stagemem_start"), named(syms, "__stagemem_end")
+    if lo is not None and hi is not None:
+        bad += check_sections(h, sections(od, a.app_elf), lo, hi)
     room = named(syms, "__stage_room")
     boot_size = os.path.getsize(a.boot_bin)
     bad += check_boot(h, room, boot_size)
     for elf in a.app:
         bad += check_app(h, symbols(a.nm, elf), os.path.basename(elf))
+        bad += check_sections(h, sections(od, elf), 0, 0, os.path.basename(elf))
     if lo is not None and hi is not None:
         print("stage_mem: .stagemem %08x..%08x, %d of %d bytes: %s" % (
             lo, hi, hi - lo, h["STAGE_MEM_END"] - h["STAGE_MEM_START"],
