@@ -312,6 +312,21 @@ class BitOrder(unittest.TestCase):
                 self.assertEqual(A.air_positions(mode)[ones[0]], A.CW_ORDER[j])
             self.assertEqual(len(seen), 72)
 
+    def test_default_is_air(self):
+        # the bench (2026-12-23, DVMEGA DVstick 33): the chip's own frames in air order needed 0 FEC corrections in
+        # both modes, cw about 6 a frame; so with no --bitorder the chip's bytes are ShackBox's unchanged
+        rng = random.Random(2)
+        fr = bytes(rng.randrange(256) for _ in range(9 * 5))
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            (d / "in.chip").write_bytes(fr)
+            for mode in ("dmr", "dstar"):
+                for cmd in ("tosbx", "tochip"):
+                    A.main([cmd, mode, str(d / "in.chip"), str(d / "out")])
+                    self.assertEqual((d / "out").read_bytes(), fr, (mode, cmd))
+                A.main(["--bitorder", "cw", "tosbx", mode, str(d / "in.chip"), str(d / "out")])
+                self.assertNotEqual((d / "out").read_bytes(), fr, mode)
+
     def test_dmr_first_air_bit_is_c0_msb(self):
         # ambe_frame.c: air bit 0 is fr[W[0]][X[0]] = fr[0][23], C0's MS (data) bit = cw bit 0
         self.assertEqual(A.air_positions("dmr")[0], (0, 23))

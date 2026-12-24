@@ -1392,10 +1392,12 @@ foreach ($m in 'dmr','dstar') {
 ```
 
 Note the order that says "looks like ShackBox's bit order" for each mode
-and set it (cw is what DVSI's document suggests; NOT CONFIRMED):
+and set it. On 2026-12-23 the DVMEGA DVstick 33 (AMBE-3000F) showed air for
+both modes (0 corrections in 1682 frames; cw and airrev about 6 a frame), so
+air is ambe_ref.py's default now; check again with another chip or board:
 
 ```powershell
-$O = @{ dmr = 'cw'; dstar = 'cw' }   # change to what B showed
+$O = @{ dmr = 'air'; dstar = 'air' }   # change to what B showed
 ```
 
 If no order gives near 0, stop: the frames do not match (wrong rate, or a

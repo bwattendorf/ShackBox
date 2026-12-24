@@ -48,10 +48,11 @@ Bit order between the chip's 72 CHAND bits and ShackBox's 9 bytes (--bitorder):
            firmware/src/vocoder/ambe_frame.c at run time (not copied here).
   air    : the chip's 9 bytes are ShackBox's 9 bytes unchanged (the chip speaking the air order).
   airrev : the same with each byte's bits reversed (MS bit first against D-STAR's LS bit first).
-DVSI's document says only "the most sensitive bits first, MS bit first" ([M] 6.11.3). That fits cw (C0 carries
-the most sensitive bits) and not the interleaved air orders, so cw is the default, but WHICH order the chip uses
-is [NOT CONFIRMED] until the bench shows it: encode with "--bitorder air" (the chip's bytes as they come), then
-"tosbx" with each order and "voc_wav check" each result: the right order needs (almost) no FEC corrections.
+DVSI's document says only "the most sensitive bits first, MS bit first" ([M] 6.11.3), which seemed to fit cw (C0
+carries the most sensitive bits). The bench says otherwise, so air is the default: on 2026-12-23 an AMBE-3000F
+(DVMEGA DVstick 33) encoded speech with "--bitorder air" (its bytes as they come) and "tosbx" with each order then
+"voc_wav check" gave 0 FEC corrections in 1682 frames in air order for both dmr and dstar, and about 6 a frame
+(5.7 dmr, 6.2 dstar) in cw and airrev. Check again the same way with another chip or board.
 """
 import argparse
 import pathlib
@@ -487,8 +488,9 @@ def main(argv=None, opener=serial_opener):
     ap.add_argument("--baud", type=int, default=0, help="default: 460800, then 230400 if nothing answers")
     ap.add_argument("--timeout", type=float, default=1.0, help="read timeout, s (default 1)")
     ap.add_argument("--rtscts", action="store_true", help="hardware flow control [NOT CONFIRMED needed]")
-    ap.add_argument("--bitorder", choices=("cw", "air", "airrev"), default="cw",
-                    help="the chip's CHAND bit order against ShackBox's frames (default cw, NOT CONFIRMED)")
+    ap.add_argument("--bitorder", choices=("cw", "air", "airrev"), default="air",
+                    help="the chip's CHAND bit order against ShackBox's frames (default air, as a DVstick 33 "
+                         "showed on 2026-12-23)")
     ap.add_argument("--any-chip", action="store_true", help="do not refuse a product ID other than AMBE3000*")
     ap.add_argument("cmd", choices=("info", "enc", "dec", "both", "tosbx", "tochip"))
     ap.add_argument("rest", nargs="*")
