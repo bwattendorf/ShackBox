@@ -365,6 +365,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "js8"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "js8jsc"
+version = "0.1.0"
+dependencies = [
+ "js8",
+]
+
+[[package]]
 name = "jt65"
 version = "0.1.0"
 dependencies = [
@@ -665,6 +679,7 @@ dependencies = [
  "iax2",
  "ids",
  "il2p",
+ "js8",
  "jt65",
  "jt9",
  "kmem",

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2679 strings, 50290 bytes (the same text kept once) */
+/* 2685 strings, 50622 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2256,7 +2256,11 @@ const char lang_en_pool[] =
     "a file on the server is not the size the manifest says" "\0"
     "the download was cut short" "\0"
     "the server's answer was not understood" "\0"
-    "no reason given" "\0";
+    "no reason given" "\0"
+    "JS8" "\0"
+    "JS8 receive (card app); send TX-locked" "\0"
+    "JS8 runs as a card app, JS8.BIN in the card's APPS folder (its receiver needs more memory than ShackBox has free). START hands the radio to it; EXIT there comes back here. Radio in USB; slots need the GPS's time. Receive PC-tested only; TX locked (bench check first)." "\0"
+    "Starting JS8.BIN ..." "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2482,7 +2486,7 @@ const uint16_t lang_en_at[STR_N] = {
     48526, 48584, 48640, 48698, 48748, 48804, 48848, 48906, 48961, 49016, 49049, 49113,
     49151, 49219, 49287, 49340, 49387, 49431, 49479, 49512, 49578, 49614, 49664, 49717,
     49770, 49835, 49855, 49896, 49925, 49954, 49992, 50021, 50039, 50063, 50094, 50129,
-    50153, 50208, 50235, 50274,
+    50153, 50208, 50235, 50274, 50290, 50290, 50294, 50333, 582, 50601,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2821,5 +2825,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x84a8bc63, 0xea58db54, 0xed8f7e21, 0x1d611e4e, 0x537c65f4, 0x7a8f475a, 0xc5c1eb33, 0x53703036,
     0x144e70b0, 0x680a9bfd, 0xd7f92718, 0x816a15e1, 0x197112a1, 0x64a745d9, 0xe4cd40dc, 0xadd8903d,
     0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4,
-    0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4,
+    0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4,
+    0x2f440e9a, 0x03823663, 0xdb6ee2e3, 0x49ef2e32, 0x44d64b0e,
 };

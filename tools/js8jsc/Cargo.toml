@@ -1,0 +1,10 @@
+[package]
+name = "js8jsc"
+description = "Writes the JSC dictionary card file (JS8JSC.BIN) the JS8 receiver reads, from JS8Core's jsc_map.cpp.inc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+js8 = { path = "../../crates/js8" }

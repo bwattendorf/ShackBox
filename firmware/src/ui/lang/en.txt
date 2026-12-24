@@ -2855,3 +2855,11 @@ UPD_N_SIZE=a file on the server is not the size the manifest says
 UPD_N_SHORT=the download was cut short
 UPD_N_BAD_ANSWER=the server's answer was not understood
 UPD_N_UNKNOWN=no reason given
+
+# src/app/js8_go.c: MENU 2 > DIGITAL > JS8, the card app JS8.BIN started
+MENU_JS8=JS8
+NAV_DIGI_JS8=JS8
+NAV_DIGI_JS8_RECEIVE_SEND=JS8 receive (card app); send TX-locked
+JS8_GO_ABOUT=JS8 runs as a card app, JS8.BIN in the card's APPS folder (its receiver needs more memory than ShackBox has free). START hands the radio to it; EXIT there comes back here. Radio in USB; slots need the GPS's time. Receive PC-tested only; TX locked (bench check first).
+JS8_GO_START=START
+JS8_GO_STARTING=Starting JS8.BIN ...

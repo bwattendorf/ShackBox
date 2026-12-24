@@ -2862,3 +2862,11 @@ UPD_N_SIZE=サーバーのファイルがマニフェストの大きさと違い
 UPD_N_SHORT=取得が途中で切れました
 UPD_N_BAD_ANSWER=サーバーの応答を解釈できません
 UPD_N_UNKNOWN=理由不明
+
+# src/app/js8_go.c
+MENU_JS8=JS8
+NAV_DIGI_JS8=JS8
+NAV_DIGI_JS8_RECEIVE_SEND=JS8 受信 (カードのアプリ)、送信はロック中
+JS8_GO_ABOUT=JS8 はカードの APPS フォルダのアプリ JS8.BIN で動きます (受信機のメモリが大きいため)。START でアプリへ、EXIT でここに戻ります。USB で、GPS 時刻が必要。受信は PC 試験のみ、送信はロック中。
+JS8_GO_START=START
+JS8_GO_STARTING=JS8.BIN を起動中 ...
