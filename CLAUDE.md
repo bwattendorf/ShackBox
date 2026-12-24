@@ -656,6 +656,22 @@ release notes.
   glue (fdv.c, fdv_port.c ...) is his MIT code. Everything else on the
   off-limits list stays off-limits. FreeDV transmit goes through tx_guard
   and stays bench-locked until Bruce's bench check (dummy load, 1 %).
+- JS8 as a separate GPL-3 app (Bruce, 2026-12-24: asked "can we do
+  multiple licenses amd maybe split the code up?", then "yes add the
+  exception and continue perfect"): the SECOND exception to the no-GPL rule,
+  for JS8 only. JS8 is built as its own card app, APPS\JS8.BIN, licensed
+  GPL-3.0, in its own repo (ShackBox-JS8), never in this MIT repo. Inside it,
+  JS8Call's source (KN4CRD, GPL-3.0) may be read and its tables and code
+  used (LDPC(174,87), message packing, varicode/JSC dictionary), with its
+  copyright and notices kept and "JS8" used for the mode only. Nothing from
+  JS8Call or the JS8 app is ever copied into ShackBox's MIT code (APP.BIN,
+  crates, firmware/); the app may use our MIT code (app kit, crates/ft8),
+  which GPL-3 allows. Every release carrying JS8.BIN offers its source.
+  Licence check 2026-12-24: an app links the app kit and shackbox-modes
+  (MIT), outside crates (MIT/Apache-2.0), newlib's libm (BSD-style) and
+  libgcc (GCC runtime exception): all GPL-3-compatible. JS8 transmit goes
+  through tx_guard (TXG_SRC of its own) and is bench-checked like any mode.
+  Every other GPL program on the off-limits list stays off-limits.
 - Nothing goes on the air until it's been checked on the bench: low power,
   dummy load, deviation and spectrum.
 
@@ -1027,9 +1043,11 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
-  on FT8's modulation. Research first: JS8Call is GPL-3.0, never read its
-  source; a published description of the format, or stop and report. Then
-  receive first, transmit through tx_guard, bench-locked. Planned.
+  on FT8's modulation. Research (12-24): no clean spec exists (the LDPC
+  matrix and text tables are only in JS8Call's GPL source), so Bruce made
+  the JS8 exception (Rules: a separate GPL-3 app APPS\JS8.BIN in its own
+  repo). Receive first, then transmit through tx_guard, bench-checked.
+  In progress.
 
 - Fix: start picture missing from site cards (94f31e0e on bench-1223,
   #110, [details](docs/IDEAS.md#fix-start-picture-missing-from-site-cards)).

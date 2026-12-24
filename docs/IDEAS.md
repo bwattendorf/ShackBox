@@ -417,7 +417,18 @@ Wanted:
 
 ### JS8Call (JS8)
 
-Status: Planned (issue #125).
+Status: In progress (issue #125).
+
+Research 2026-12-24: no clean published description covers JS8's
+LDPC(174,87) matrix, its message packing or its text tables (varicode and
+the JSC dictionary): they are only in JS8Call's GPL-3.0 source (the IETF
+draft draft-pesce-ndas-js8 points to that source for them). So Bruce made
+an exception (CLAUDE.md, Rules): JS8 is a separate GPL-3.0 card app,
+APPS\JS8.BIN, in its own repo (ShackBox-JS8), which may use JS8Call's
+source; nothing of it enters ShackBox's MIT code. Receive first (Normal,
+Fast, Slow; decoded text, heartbeats, directed messages), then transmit
+through tx_guard with a bench check. Estimate: receive 2-3 weeks,
+transmit 1-2 more, inbox and relay after.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"):
   keyboard chat and store-and-forward messaging (heartbeats, relays,
