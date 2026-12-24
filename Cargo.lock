@@ -646,6 +646,7 @@ dependencies = [
  "hell",
  "ids",
  "il2p",
+ "js8",
  "jt65",
  "jt9",
  "kmem",

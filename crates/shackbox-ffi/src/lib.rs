@@ -79,6 +79,7 @@ pub mod hell_if;
 pub mod hellt_if;
 pub mod ids_if;
 pub mod il2p_if;
+pub mod js8_if;
 pub mod jt65_if;
 pub mod jt9_if;
 pub mod kmem_if;
@@ -653,6 +654,7 @@ mod abi_guard {
             include_str!("lent.rs"),
             include_str!("jt65_if.rs"),
             include_str!("jt9_if.rs"),
+            include_str!("js8_if.rs"),
             include_str!("hell_if.rs"),
             include_str!("hellt_if.rs"),
             include_str!("fmhell_if.rs"),
@@ -767,6 +769,7 @@ mod abi_guard {
             include_str!("../include/shackbox_il2p.h"),
             include_str!("../include/shackbox_jt65.h"),
             include_str!("../include/shackbox_jt9.h"),
+            include_str!("../include/shackbox_js8.h"),
             include_str!("../include/shackbox_hell.h"),
             include_str!("../include/shackbox_hellt.h"),
             include_str!("../include/shackbox_fmhell.h"),

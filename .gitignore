@@ -7,6 +7,7 @@ crates/shackbox-ffi/c/test_sota
 crates/shackbox-ffi/c/test_heard
 crates/shackbox-ffi/c/test_wspr
 crates/shackbox-ffi/c/test_ft8
+crates/shackbox-ffi/c/test_js8
 crates/shackbox-ffi/c/test_rtty
 crates/shackbox-ffi/c/test_hell
 crates/shackbox-ffi/c/test_fmhell
