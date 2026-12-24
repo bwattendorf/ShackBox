@@ -1017,6 +1017,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   contacts, talk groups, RX groups, zones; imports from AnyTone/GD-77/CHIRP
   exports (published formats and sample files only, no GPL CPS source); a
   browser builder on the site; a manual chapter. Library first. In progress.
+  Scale and compatibility (Bruce, 2026-12-24): "I want to make sure we are
+  very compatable and also easy and have a high amount (hopefully form the
+  SD card. I wnat like 50,000 to 100,000 and be able to have callgign
+  contacts and such please do a lot of research on this subject". So
+  50k-100k entries (channels and callsign contacts) on the SD card with an
+  index read a block at a time (not in RAM), import/export of the common
+  CPS formats wherever publicly documented, drop-in-and-go in the builder.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
