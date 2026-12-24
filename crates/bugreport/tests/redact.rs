@@ -17,7 +17,7 @@ const WINLINK_KEY: &[u8] = b"WLKEY-ABCDEF123456";
 const DMR_PASS: &[u8] = b"passw0rd-dmr";
 const SERIAL: &[u8] = b"31002233";
 const EEPROM_TAG: &[u8] = b"A261217";
-const GRID6: &[u8] = b"FN41bp";
+const GRID6: &[u8] = b"FN42bp";
 
 fn secrets() -> Secrets<'static> {
     Secrets {
@@ -147,24 +147,24 @@ fn grid_key_trims_to_four() {
     assert_eq!(key_rule(b"grid"), KeyRule::GridTo4);
     assert_eq!(key_rule(b"Locator"), KeyRule::GridTo4);
     assert_eq!(key_rule(b"QTH loc"), KeyRule::GridTo4);
-    assert_eq!(kv(b"grid: FN41bp").as_deref(), Some("grid: FN41"));
-    assert_eq!(kv(b"Locator: FN41bp12").as_deref(), Some("Locator: FN41"));
+    assert_eq!(kv(b"grid: FN42bp").as_deref(), Some("grid: FN42"));
+    assert_eq!(kv(b"Locator: FN42bp12").as_deref(), Some("Locator: FN42"));
     // A 4-char grid is unchanged.
     assert_eq!(kv(b"grid: FN42").as_deref(), Some("grid: FN42"));
     // Leading space in the value is handled.
-    assert_eq!(kv(b"grid:   FN41bp").as_deref(), Some("grid: FN41"));
+    assert_eq!(kv(b"grid:   FN42bp").as_deref(), Some("grid: FN42"));
 }
 
 #[test]
 fn grid_value_is_trimmed_wherever_it_appears() {
     // Not a grid key, but the listed grid value is cut to four chars.
     assert_eq!(
-        text(b"beaconing from FN41bp now").as_deref(),
-        Some("beaconing from FN41 now")
+        text(b"beaconing from FN42bp now").as_deref(),
+        Some("beaconing from FN42 now")
     );
     assert_eq!(
-        kv(b"my station: W1BAW FN41bp").as_deref(),
-        Some("my station: W1BAW FN41")
+        kv(b"my station: W1BAW FN42bp").as_deref(),
+        Some("my station: W1BAW FN42")
     );
 }
 
@@ -177,9 +177,9 @@ fn callsign_is_kept() {
 
 #[test]
 fn four_char_grid_prefix_survives() {
-    // After trimming FN41bp the FN41 prefix must remain (not re-scrubbed).
-    assert!(kv(b"grid: FN41bp").unwrap().contains("FN41"));
-    assert!(text(b"at FN41bp").unwrap().contains("FN41"));
+    // After trimming FN42bp the FN42 prefix must remain (not re-scrubbed).
+    assert!(kv(b"grid: FN42bp").unwrap().contains("FN42"));
+    assert!(text(b"at FN42bp").unwrap().contains("FN42"));
     assert_eq!(GRID_KEEP, 4);
 }
 
@@ -197,7 +197,7 @@ fn whole_bundle_holds_no_secret_and_keeps_the_useful() {
         b.section(SECTION_WHERE);
         b.setting(b"page", b"MENU > DIGITAL > NAVTEX");
         b.setting(b"mode", b"USB 40 m 7.074 MHz");
-        b.setting(b"grid", b"FN41bp12");
+        b.setting(b"grid", b"FN42bp12");
         b.section(SECTION_SETTINGS);
         b.setting(b"Transmit", b"OFF");
         b.setting(b"Wi-Fi SSID", WIFI_SSID); // dropped by key
@@ -223,7 +223,7 @@ fn whole_bundle_holds_no_secret_and_keeps_the_useful() {
         core::str::from_utf8(DMR_PASS).unwrap(),
         core::str::from_utf8(SERIAL).unwrap(),
         core::str::from_utf8(EEPROM_TAG).unwrap(),
-        "FN41bp",
+        "FN42bp",
     ] {
         assert!(!s.contains(secret), "secret leaked: {secret}\n{s}");
     }
@@ -233,7 +233,7 @@ fn whole_bundle_holds_no_secret_and_keeps_the_useful() {
     assert!(s.contains("ShackBox 0.6.0-beta.1"));
     assert!(s.contains("Icom firmware: 1.40"));
     assert!(s.contains("page: MENU > DIGITAL > NAVTEX"));
-    assert!(s.contains("grid: FN41")); // trimmed, not gone
+    assert!(s.contains("grid: FN42")); // trimmed, not gone
     assert!(s.contains("Transmit: OFF"));
     assert!(s.contains("KEYER macro 1: CQ CQ DE W1BAW"));
     assert!(s.contains("W1BAW"));
@@ -267,8 +267,8 @@ fn empty_and_junk_inputs_never_panic() {
     // separator with empty key
     assert_eq!(redact_line(b": value", &s, true, &mut buf), None);
     // a line that is only the grid
-    let n = redact_line(b"FN41bp", &s, false, &mut buf).unwrap();
-    assert_eq!(&buf[..n], b"FN41");
+    let n = redact_line(b"FN42bp", &s, false, &mut buf).unwrap();
+    assert_eq!(&buf[..n], b"FN42");
     // high bytes
     let _ = redact_line(&[0xff, 0x00, b':', b' ', 0xfe], &s, true, &mut buf);
     // tiny out buffer never panics
@@ -294,8 +294,8 @@ fn no_grid_listed_still_trims_grid_keys() {
         grid: None,
     };
     let mut buf = [0u8; 64];
-    let n = redact_line(b"grid: FN41bp12", &s, true, &mut buf).unwrap();
-    assert_eq!(&buf[..n], b"grid: FN41");
+    let n = redact_line(b"grid: FN42bp12", &s, true, &mut buf).unwrap();
+    assert_eq!(&buf[..n], b"grid: FN42");
 }
 
 // -------------------------------------------- the append_* (C-side) API
@@ -338,10 +338,10 @@ fn append_tracks_offset_like_the_builder() {
     let out = core::str::from_utf8(&buf[..n]).unwrap();
     assert_eq!(
         out,
-        "[SETTINGS]\nTransmit: OFF\ngrid: FN41\nShackBox 0.6.0\njoined ***\n"
+        "[SETTINGS]\nTransmit: OFF\ngrid: FN42\nShackBox 0.6.0\njoined ***\n"
     );
     assert!(!out.contains("HOMENET"));
-    assert!(!out.contains("FN41bp"));
+    assert!(!out.contains("FN42bp"));
 }
 
 #[test]
