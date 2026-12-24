@@ -430,6 +430,9 @@ TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd d
 # test_nfm_distortion: the FM receiver's THD+N and its channel filter's
 # noise bandwidth (dsp/nfm.c, #included)
 TESTS += nfm_distortion
+# test_setup_wiz: the first-run setup wizard's rules (app/setup_wiz.c), its
+# NARROWER key on tx_guard's own answers and SET > Function's row (menu_nav.c)
+TESTS += setup_wiz
 export TEST_SRC_nfm_distortion := dsp/tonesq.c
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
@@ -613,6 +616,7 @@ export TEST_SRC_layout_mem := -Igui -Iui -I$(LVGL) -DLV_CONF_INCLUDE_SIMPLE -fsa
 LANG_SRC := -Iui ui/lang.c ui/str_en.c
 export TEST_SRC_scope_view := $(LANG_SRC)
 export TEST_SRC_menu_nav := $(LANG_SRC) drivers/tx_guard.c
+export TEST_SRC_setup_wiz := $(LANG_SRC) app/menu_nav.c drivers/tx_guard.c
 # test_wx: MENU > DIGITAL > WEATHER's words on shackbox-modes' weather data, its PC
 # build when it has them, else the simulator's stand-in (sim/fake_weather.c)
 WX_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_wx_status' && echo $(SBX_MODES_HOST_LIB)))
