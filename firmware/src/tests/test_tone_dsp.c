@@ -189,6 +189,28 @@ static void test_tx(void)
     printf("tx CTCSS on the ARM's sound (data): %.2f Hz deviation\n", dev);
     CHECK(dev < 1.0);
     tx_source(0);
+    /* the ARM's sound chosen during a transmission: the tone stops at
+     * once (not only at the next transmission's start) */
+    {
+        double sum2 = 0.0, f;
+        int n;
+
+        tsq_word(word_ctcss(1000, 0));
+        for (n = 0; n < SETTLE; n++)
+            tx_freq(RX_FM, 0.0f);
+        tx_source(4);
+        for (n = 0; n < 2400; n++)          /* the FM path's low-pass settles: 50 ms */
+            tx_freq(RX_FM, 0.0f);
+        for (n = 0; n < 24000; n++) {
+            f = tx_freq(RX_FM, 0.0f);
+            sum2 += f * f;
+        }
+        printf("tx CTCSS after the ARM's sound chosen mid-transmission: %.2f Hz deviation\n",
+               sqrt(2.0 * sum2 / 24000));
+        CHECK(sqrt(2.0 * sum2 / 24000) < 1.0);
+        tx_source(0);
+        tx_end();
+    }
     tx_measure(RX_DMR, 0.5, &hz, &dev, &jump);
     CHECK(dev < 1.0);
     /* the microphone again: the tone back */

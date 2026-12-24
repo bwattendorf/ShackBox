@@ -43,7 +43,8 @@ normal or reversed) and the 1750 Hz tone burst. Built 2026-12-23 (branch
   - The burst: 3.5 kHz deviation on FM and 1.75 kHz on FM-N (70 %).
   - No reverse burst or turn-off code is sent at the end.
 - **No tone on data:** APRS, packet, DTMF send, the BBS and every other
-  sound the ARM makes (the SHARC's source 4) send no tone. Neither do the
+  sound the ARM makes (the SHARC's source 4) send no tone, also when that
+  source is chosen in the middle of a transmission. Neither do the
   digital voice modes. DTMF send has its own CTCSS-under-DTMF
   (app/dtmf_tx.c), which is not changed.
 - **Receive:** the decoder listens to FM's discriminator before the
@@ -84,7 +85,7 @@ normal or reversed) and the 1750 Hz tone burst. Built 2026-12-23 (branch
 
 ## Tests (host)
 
-- `test_tone_dsp` (545 checks): tx.c's FM and nfm.c's receiver on the PC.
+- `test_tone_dsp` (546 checks): tx.c's FM and nfm.c's receiver on the PC.
   - All 50 tones come out within 0.0001 Hz, at 600 ± 0.3 Hz deviation.
   - Every tone is found under a 1 kHz voice at 3 kHz deviation, down to
     C/N 6 dB in 15 kHz, and never read as another tone.

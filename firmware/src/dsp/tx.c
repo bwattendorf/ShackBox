@@ -335,7 +335,7 @@ static void fm_phase(float turns, float *zi, float *zq)
   float p;
 
   phase += turns;
-  if (!dv)
+  if (!dv && !data_src)          /* never on the ARM's sound, even chosen mid-transmission */
     phase += tsq_tx_turns();    /* FM's sub-audible tone, after the speech's low-pass (tonesq.h) */
   phase -= (float)(int)phase;   /* to (-1, 1) turns */
   p = 2.0f * PI * phase;
