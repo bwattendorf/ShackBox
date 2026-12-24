@@ -80,6 +80,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c
 DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
+DRIVERS += drivers/vox.c          # VOX (#118)
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
            remote/restart.c remote/dsp_cmd.c remote/guard.c remote/tramp.S
@@ -712,6 +713,8 @@ export TEST_SRC_dsb_tx := dsp/keyer.c dsp/tonesq.c
 # test_fm_sql: FM's noise squelch (#116), nfm.c's reading and drivers/fm_sql.c
 TESTS += fm_sql
 export TEST_SRC_fm_sql := dsp/tonesq.c
+# test_vox: VOX (#118), drivers/vox.c with tx_guard.c (#included)
+TESTS += vox
 # test_fm_pre: FM's transmit audio, the 750 us pre-emphasis and high-pass (#117)
 TESTS += fm_pre
 export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c
