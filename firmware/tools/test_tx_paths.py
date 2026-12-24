@@ -553,6 +553,23 @@ def main():
         ok(not bad, "%s (receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on)\s*\(", s), "%s keys or drives the transmitter" % name)
 
+    # -- the online update (app/update*, app/upd_*): it never keys, never
+    # turns Transmit on and never sets the band plan or the power; it only
+    # reads whether the radio is keyed or Transmit is ON, to refuse
+    for name in ("app/update.c", "app/update_cmd.c", "app/upd_sweep.c", "app/upd_net.c", "app/upd_run.c",
+                 "app/upd_view.c", "app/upd_ui.c"):
+        p = root / name
+        ok(p.exists(), "%s is there" % name)
+        if not p.exists():
+            continue
+        s = strip_comments(p.read_text(errors="replace"))
+        s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+        ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_guard_set\w*|tx_enable\w*|radio_set_power\w*|"
+                         r"\w*_key_down|\w*ptt\w*)\s*\(", s, flags=re.I),
+           "%s (online update) keys, drives or enables the transmitter" % name)
+        ok(not re.search(r"\b(radio_tx|tx_guard_enabled)\b[^;]*[^=!<>]=[^=]", s),
+           "%s (online update) only reads the transmit state" % name)
+
     # -- the first-run setup wizard (app/setup_wiz.*, app/setup_ui.*): it
     # never keys, never turns Transmit on, never touches Max TX Power or RF
     # POWER, and never widens the band plan. The only transmit names it may
