@@ -5,11 +5,13 @@ Open705 transmits on HF, or above bench power on any band, this is how the
 stock firmware protects the transmitter, what Open705 does today, what is
 missing, and what to build first.
 
-**ShackBox's power limits now (2026-12-18, read from `firmware/src`):**
-this audit describes Open705 as it was on 2026-12-15, when it had no hard
-power ceiling (sections 2 and 3, item 2). ShackBox has one now. In
-`drivers/tx_guard.c/.h`, host-tested, not yet checked on the bench with a
-power meter:
+**ShackBox's power limits now (updated 2026-12-24):** this audit
+describes Open705 as it was on 2026-12-15, when it had no hard power
+ceiling (sections 2 and 3, item 2). ShackBox has one now, in
+`drivers/tx_guard.c/.h`, host-tested and checked on the bench into a
+dummy load (December 2026). For this release Bruce chose full power
+(2026-12-24: "No go full power it is 10 watts and the radio is able to
+handle it"):
 
 - **Transmit switch.** SET > Function > Transmit is OFF at every start,
   whatever settings byte 344 says (`tx_enable_load`, 2026-12-22); the
@@ -17,14 +19,16 @@ power meter:
   While it is OFF, `tx_guard_may_key` refuses every source first.
 - **Max TX Power**, SET > Function: the operator's ceiling, 1..100 % of
   RF POWER, stepped 1, 2, 5, 10, 25, 50, 100 % on the radio
-  (`app/tx_enable.c`). **1 % by default**, at power-on and for a saved byte
-  (345) of 0 or out of range (`TX_GUARD_MAX_POWER_DEFAULT`).
-- **The build's ceiling**, `TX_GUARD_POWER_MAX_PCT` = **10 %**: the
-  radio's calibrated 10 % drive point (set at the factory to about 1 W, a
-  tenth of the 10 W point). It is raised by recompiling, one table point
-  at a time, as bench tests pass.
+  (`app/tx_enable.c`). **100 % (full power, 10 W) by default** on a new
+  install, and for a saved byte (345) of 0 or out of range
+  (`TX_GUARD_MAX_POWER_DEFAULT`); a value the operator saved is kept.
+  Earlier betas started at 1 %. For a first bench test, set 1 %.
+- **The build's ceiling**, `TX_GUARD_POWER_MAX_PCT`: **100 %** in this
+  release. Earlier betas held it at 10 %, the radio's calibrated 10 %
+  drive point (set at the factory to about 1 W, a tenth of the 10 W
+  point).
 - **The ceiling in force** is the lower of the two (`tx_guard_ceiling`), so
-  1 % unless the operator raises Max TX Power, and never above 10 %. The
+  Max TX Power, up to full power. The
   RF POWER percentage is clamped to it (`tx_guard_power`, also for the
   console's `tx power`), and the drive DAC target is held at or under the
   ceiling's point on the band group's calibrated table
@@ -34,14 +38,21 @@ power meter:
   is held to the radio's calibration + `TX_GUARD_BIAS_MARGIN` (0x10).
 - **Slew:** the drive moves one step a poll toward its target, as stock's
   does; down at once (`tx_guard_slew`).
-- **What 1 % is:** a point on the drive table, not measured watts. The
-  table's points (MIN, 1, 5, 10, 25, 50, 100 %, TUNE) were set at the
-  factory to a measured Po of 0.1 W .. 10 W, so 1 % is near the lowest
-  point [INF]. Whether the radio gives a low, steady output there (some
-  radios have a floor) is one of the bench checks.
+- **What a percentage is:** a point on the drive table, not measured
+  watts. The table's points (MIN, 1, 5, 10, 25, 50, 100 %, TUNE) were set
+  at the factory to a measured Po of 0.1 W .. 10 W, so 1 % is near the
+  lowest point [INF].
+- **Full power on the bench (2026-12-23, into a 50 dB attenuator, tinySA,
+  12 V supply):** 4-11 W by band (160 m 11.1 W, 80 m 5.5 W, 12 m 4.2 W,
+  the others 6.4-7.6 W; table in docs/MANUAL.md, "Bench results for this
+  release"). Not yet calibrated: the radio's Po meter reads about twice
+  the true power at low power, 160 m runs a little over 10 W, 80 m and
+  12 m run low, and the 70 cm second harmonic (-52 dBc) is to be
+  measured again on a UHF-rated load.
 - **Not there yet:** no supply-voltage limiter (stock's battery 5 W curve,
   4.6), and the PA temperature hook does not act (its reading has not been
-  found, 4.4). Power control above RF POWER 10 % is untested.
+  found, 4.4). The SWR fold-back and trip and the PA protection below
+  are what guard the PA at full power.
 
 Sources and tags, in the style of Open705's own notes:
 
@@ -308,14 +319,16 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
 
 > **Status in ShackBox (2026-12-17, firmware/ beta2-next):** this list is
 > the audit of Open705 as it stood on 2026-12-15. Since then ShackBox has
-> added, host-tested only (not yet bench-tested with a power meter):
+> added, host-tested and checked on the bench into a dummy load
+> (December 2026):
 > - **SET > Function > Transmit**, OFF at every start whatever was saved
 >   (`tx_enable_load`, 2026-12-22); `tx_guard_may_key`
 >   refuses every source with "transmit is off" before any other check,
 >   and turning it OFF cuts a transmission (`tx_poll`).
-> - **SET > Function > Max TX Power**, default **1 %**
->   (`TX_GUARD_MAX_POWER_DEFAULT`), under the build's own 10 %
->   (`TX_GUARD_POWER_MAX_PCT`): a hard ceiling. `tx_guard_power`
+> - **SET > Function > Max TX Power**, default **100 %** on a new
+>   install from 2026-12-24 (`TX_GUARD_MAX_POWER_DEFAULT`; 1 % in earlier
+>   betas), under the build's own `TX_GUARD_POWER_MAX_PCT` (100 % in this
+>   release, 10 % before): a hard ceiling. `tx_guard_power`
 >   clamps the RF POWER percentage to it and `tx_guard_drive_target`
 >   clamps the drive DAC value to the ceiling's drive, also for a drive
 >   set by hand; the DAC is written only from these (or 0).
@@ -511,7 +524,8 @@ over-1 W test.
 
 - **Logic:** `radio_tx_power` comes from `s.rf_power`, clamped by 4.2. The
   default becomes 10 %, not 100 %. The screen shows the effective (clamped)
-  power.
+  power. (ShackBox, 2026-12-24: Max TX Power starts at 100 % by Bruce's
+  decision; the ceiling in force still clamps RF POWER.)
 
 ### 4.10 Console safety
 
