@@ -16,6 +16,11 @@ nothing. The checks (the pages and icons audit, 2026-12-24):
   - Two tiles (MENU 1, 2, 3, the CW tile in VOICE's place, DIGITAL's)
     with the same name (as en.txt shows it) open the same page: KEYER
     SET and KEYER's CW memories are KEY SET and CW MEM.
+  - Tiles that open different pages have different pictures (SSTV and
+    PICTURE, WL GW and DV GW, DIGITAL and PRESETS were shared), every
+    picture a tile uses has its own drawing (a case in draw_icon or
+    draw_digi_icon), and every DIGITAL mode has its own case in
+    digi_icon, none left to the default.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -175,12 +180,31 @@ def check_names(src):
             seen.setdefault(text, (where, page))
 
 
+def check_icons(src):
+    menu = nocomment(read(src, "app/menu_ui.c"))
+    tiles = all_tiles(src)
+    seen = {}
+    for where, name, icon, page in tiles:
+        check(icon != "(default)", "%s's %s has its own case in digi_icon" % (where, page))
+        if icon in seen and seen[icon][1] != page:
+            check(False, "%s's %s (%s) and %s's %s (%s) share the picture %s"
+                  % (where, name, page, seen[icon][0], seen[icon][2], seen[icon][1], icon))
+        else:
+            check(True, "")
+            seen.setdefault(icon, (where, page, name))
+    drawn = set(re.findall(r"case\s+(I_\w+)\s*:", menu))
+    for icon in sorted(seen):
+        if icon != "(default)":
+            check(icon in drawn, "the picture %s has its own drawing (a case in draw_icon/draw_digi_icon)" % icon)
+
+
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(here), "src")
     check_heard(src)
     check_voice(src)
     check_names(src)
+    check_icons(src)
     print("test_menu_tiles: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 
