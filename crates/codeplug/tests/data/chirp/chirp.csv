@@ -4,3 +4,5 @@ Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPola
 3,Weather,162.550000,,0.000000,,88.5,88.5,023,NN,023,Tone->Tone,FM,5.00,S,50W,,,,,
 4,Priority,146.520000,,0.000000,,88.5,88.5,023,NN,023,Tone->Tone,NFM,5.00,P,50W,,,,,
 5,Bad,146.520000,x,0.000000,,88.5,88.5,023,NN,023,Tone->Tone,FM,5.00,,50W,,,,,
+250,High Location,446.100000,,0.000000,Cross,88.5,100.0,023,NR,047,DTCS->Tone,FM,5.00,,5W,,,,,
+0,No Location,446.200000,split,441.200000,DTCS,88.5,88.5,023,RN,023,Tone->Tone,FM,5.00,,5W,,,,,

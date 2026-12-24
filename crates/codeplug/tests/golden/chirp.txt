@@ -1,7 +1,7 @@
 channels:4: 52 RX only: RX outside band plan
 channels:5: 41 value dropped
 channels:6: 9 TX
-Summary { channels: 4, dests: 0, group_members: 0, zone_members: 0, people: 0, refused: 1, notes: 1, rx_only: 1, merged: 0 }
+Summary { channels: 6, dests: 0, group_members: 0, zone_members: 0, people: 0, refused: 1, notes: 1, rx_only: 1, merged: 0 }
 ==> CHANNELS.CSV
 # ShackBox code plug: channels (docs/CODEPLUG.md)
 CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
@@ -9,6 +9,8 @@ CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,C
 2,Q1RPT DV,,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,,,
 3,Weather,,FM,162.550,,,,,,,,,Y,,,
 4,Priority,,NFM,146.520,,,,,,,,,,,,
+5,No Location,,FM,446.200,441.200,,,,,,D023I,D023N,,,,
+250,High Location,,FM,446.100,,,,,,,D023N,100.0,,,,
 ==> DESTINATIONS.CSV
 # ShackBox code plug: destinations (talk groups, reflectors, rooms)
 NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT

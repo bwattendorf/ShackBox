@@ -1,153 +1,255 @@
-//! CHIRP's generic CSV into a book, through the `chirp` crate's reader
-//! (its rules for Location, Frequency, Duplex, Offset, the tone modes,
-//! Mode and Skip), plus the D-STAR columns URCALL, RPT1CALL and RPT2CALL,
-//! which a memory channel had no place for and a code plug channel has.
-//! Location becomes CH (CHIRP's reader takes 1..=100), or the lowest free
-//! number when the book already uses it. Power is never
-//! imported. A tone on a channel that is not FM, and a P (priority) skip,
-//! are noted as dropped.
+//! CHIRP's generic CSV into a book, with CHIRP's rules for its columns (the
+//! same rules as `crates/chirp`, which imports into the 100 memory
+//! channels): Location, Frequency, Duplex (blank, `+`, `-`, `split`,
+//! `off`), Offset, Tone (blank, Tone, TSQL, DTCS, Cross with CrossMode),
+//! rToneFreq, cToneFreq, DtcsCode, DtcsPolarity, RxDtcsCode, Mode, Skip
+//! (blank, S, P), Name, Comment, plus the D-STAR columns URCALL, RPT1CALL
+//! and RPT2CALL. Location becomes CH (1..=10000); 0, or a number the book
+//! already uses, takes the lowest free number. Power is never imported. A
+//! tone on a channel that is not FM, and a P (priority) skip, are noted as
+//! dropped. The header must start with Location and have Frequency.
 
 use crate::csv::{find_col, Record, Records};
 use crate::directory::{add_imported, Notes};
-use crate::{text_of, trim, Book, ChanCol, ChanRow, File, Options, Sink, Why};
-use chirp::{Duplex, Header, Mode, Skip, Sq, DROP_COMMENT, DROP_NAME};
+use crate::{text_of, trim, Book, ChanCol, ChanRow, File, Options, Sink, Why, COMMENT_LEN};
+use crate::{Sq, NAME_LEN};
+use chirp::{parse_dcs, parse_mhz, parse_tone, Mode};
 
-fn why_of(w: chirp::Why) -> Why {
-    use chirp::Why as C;
-    match w {
-        C::Location => Why::Ch,
-        C::LocationRepeat => Why::ChRepeat,
-        C::Frequency => Why::Rx,
-        C::NotCovered => Why::NotCovered,
-        C::Mode => Why::Mode,
-        C::Duplex | C::Offset => Why::Tx,
-        C::ToneMode | C::Tone | C::Dcs | C::Polarity | C::CrossMode => Why::Tone,
-        C::Skip => Why::Skip,
-        _ => Why::Full,
+const HEADS: [&str; 18] = [
+    "Location",
+    "Name",
+    "Frequency",
+    "Duplex",
+    "Offset",
+    "Tone",
+    "rToneFreq",
+    "cToneFreq",
+    "DtcsCode",
+    "DtcsPolarity",
+    "RxDtcsCode",
+    "CrossMode",
+    "Mode",
+    "Skip",
+    "Comment",
+    "URCALL",
+    "RPT1CALL",
+    "RPT2CALL",
+];
+
+const LOC: usize = 0;
+const NAME: usize = 1;
+const FREQ: usize = 2;
+const DUP: usize = 3;
+const OFF: usize = 4;
+const TONE: usize = 5;
+const RT: usize = 6;
+const CT: usize = 7;
+const DTCS: usize = 8;
+const POL: usize = 9;
+const RXDTCS: usize = 10;
+const CROSS: usize = 11;
+const MODE: usize = 12;
+const SKIP: usize = 13;
+const COMMENT: usize = 14;
+const UR: usize = 15;
+const R1: usize = 16;
+const R2: usize = 17;
+
+fn tone(f: &[&[u8]; 18], k: usize, fallback: usize) -> Result<Sq, Why> {
+    let s = if f[k].is_empty() { f[fallback] } else { f[k] };
+    parse_tone(s).map(Sq::Tone).ok_or(Why::Tone)
+}
+
+fn dcs(f: &[&[u8]; 18], k: usize, fallback: usize, inverted: bool) -> Result<Sq, Why> {
+    let s = if f[k].is_empty() { f[fallback] } else { f[k] };
+    parse_dcs(s)
+        .map(|code| Sq::Dcs { code, inverted })
+        .ok_or(Why::Tone)
+}
+
+fn polarity(s: &[u8]) -> Result<(bool, bool), Why> {
+    let inv = |c: u8| match c {
+        b'N' | b'n' => Ok(false),
+        b'R' | b'r' => Ok(true),
+        _ => Err(Why::Tone),
+    };
+    match s {
+        [] => Ok((false, false)),
+        [t, r] => Ok((inv(*t)?, inv(*r)?)),
+        _ => Err(Why::Tone),
     }
+}
+
+#[derive(PartialEq, Clone, Copy)]
+enum K {
+    None,
+    Tone,
+    Dtcs,
+}
+
+fn kind(s: &[u8]) -> Option<K> {
+    if s.is_empty() {
+        Some(K::None)
+    } else if s.eq_ignore_ascii_case(b"Tone") {
+        Some(K::Tone)
+    } else if s.eq_ignore_ascii_case(b"DTCS") {
+        Some(K::Dtcs)
+    } else {
+        None
+    }
+}
+
+/// (tx, rx) squelch from Tone, CrossMode and the tone columns.
+fn squelch(f: &[&[u8]; 18]) -> Result<(Sq, Sq), Why> {
+    let mode = f[TONE];
+    if mode.is_empty() {
+        return Ok((Sq::None, Sq::None));
+    }
+    if mode.eq_ignore_ascii_case(b"Tone") {
+        return Ok((tone(f, RT, RT)?, Sq::None));
+    }
+    if mode.eq_ignore_ascii_case(b"TSQL") {
+        let t = tone(f, CT, RT)?;
+        return Ok((t, t));
+    }
+    if mode.eq_ignore_ascii_case(b"DTCS") {
+        let (ti, ri) = polarity(f[POL])?;
+        return Ok((dcs(f, DTCS, DTCS, ti)?, dcs(f, DTCS, DTCS, ri)?));
+    }
+    if !mode.eq_ignore_ascii_case(b"Cross") {
+        return Err(Why::Tone);
+    }
+    let cross = f[CROSS];
+    let arrow = cross.windows(2).position(|w| w == b"->").ok_or(Why::Tone)?;
+    let tk = kind(cross.get(..arrow).unwrap_or(&[])).ok_or(Why::Tone)?;
+    let rk = kind(cross.get(arrow + 2..).unwrap_or(&[])).ok_or(Why::Tone)?;
+    if tk == K::None && rk == K::None || tk == K::Tone && rk == K::None {
+        return Err(Why::Tone);
+    }
+    let pol = if tk == K::Dtcs || rk == K::Dtcs {
+        polarity(f[POL])?
+    } else {
+        (false, false)
+    };
+    let tx = match tk {
+        K::None => Sq::None,
+        K::Tone => tone(f, RT, RT)?,
+        K::Dtcs => dcs(f, DTCS, DTCS, pol.0)?,
+    };
+    let rx = match rk {
+        K::None => Sq::None,
+        K::Tone => tone(f, CT, RT)?,
+        K::Dtcs => dcs(f, RXDTCS, DTCS, pol.1)?,
+    };
+    Ok((tx, rx))
+}
+
+/// The row for one CHIRP line, or why it is refused.
+fn row_of(f: &[&[u8]; 18], book: &Book, notes: &mut Notes) -> Result<ChanRow, Why> {
+    let loc = crate::parse_u32(f[LOC])
+        .filter(|&v| v <= crate::MAX_CHANNELS as u32)
+        .ok_or(Why::Ch)? as u16;
+    let ch = if loc == 0 || book.channel(loc).is_some() {
+        book.free_ch(1).ok_or(Why::Full)?
+    } else {
+        loc
+    };
+    let rx = parse_mhz(f[FREQ]).filter(|&hz| hz != 0).ok_or(Why::Rx)?;
+    let (mode, narrow) = Mode::parse_chirp(f[MODE]).ok_or(Why::Mode)?;
+    let dup = f[DUP];
+    let off = || parse_mhz(f[OFF]).ok_or(Why::Tx);
+    let tx = if dup.is_empty() {
+        Some(rx)
+    } else if dup == b"+" {
+        Some(rx.checked_add(off()?).ok_or(Why::Tx)?)
+    } else if dup == b"-" {
+        Some(rx.checked_sub(off()?).filter(|&t| t != 0).ok_or(Why::Tx)?)
+    } else if dup.eq_ignore_ascii_case(b"split") {
+        Some(off()?).filter(|&t| t != 0).map(Some).ok_or(Why::Tx)?
+    } else if dup.eq_ignore_ascii_case(b"off") {
+        None
+    } else {
+        return Err(Why::Tx);
+    };
+    let (tx_sq, rx_sq) = squelch(f)?;
+    let mut r = ChanRow::default();
+    let mut nb = [0u8; 16];
+    r.set(ChanCol::Ch, text_of(&mut nb, |o| o.num(ch.into())));
+    if r.set_cut(ChanCol::Name, f[NAME], NAME_LEN) {
+        notes.add(Why::NameCut);
+    }
+    if r.set_cut(ChanCol::Comment, f[COMMENT], COMMENT_LEN) {
+        notes.add(Why::NameCut);
+    }
+    r.set(ChanCol::Mode, crate::mode_text(mode, narrow).as_bytes());
+    r.set(ChanCol::Rx, text_of(&mut nb, |o| o.mhz(rx)));
+    match tx {
+        None => r.set(ChanCol::Tx, b"OFF"),
+        Some(t) if t != rx => r.set(ChanCol::Tx, text_of(&mut nb, |o| o.mhz(t))),
+        Some(_) => {}
+    }
+    if mode == Mode::Fm {
+        r.set(ChanCol::TxTone, text_of(&mut nb, |o| o.sq(tx_sq)));
+        r.set(ChanCol::RxTone, text_of(&mut nb, |o| o.sq(rx_sq)));
+    } else if tx_sq != Sq::None || rx_sq != Sq::None {
+        notes.add(Why::Dropped);
+    }
+    let skip = f[SKIP];
+    if skip.eq_ignore_ascii_case(b"S") {
+        r.set(ChanCol::Skip, b"Y");
+    } else if skip.eq_ignore_ascii_case(b"P") {
+        notes.add(Why::Dropped);
+    } else if !skip.is_empty() {
+        return Err(Why::Skip);
+    }
+    if mode == Mode::Dv {
+        r.set(ChanCol::Dest, f[UR]);
+        r.set(ChanCol::Rpt1, f[R1]);
+        r.set(ChanCol::Rpt2, f[R2]);
+    }
+    Ok(r)
 }
 
 /// Add a CHIRP CSV to `book` (call [`Book::finish`] after the last
 /// import).
 pub fn import(text: &[u8], book: &mut Book, opts: &Options, rec: &mut Record, sink: &mut Sink) {
-    let mut rd = chirp::Reader::new(chirp::Options { bands: opts.bands });
-    let cover = |hz: u32| (opts.cover)(hz);
-    // the D-STAR columns, read alongside by line
-    let mut side = Records::new(text, b',', false);
-    let mut dcols = [None::<usize>; 3];
-    let mut side_line = 0u32;
-    let mut side_ok = false;
-    if let Some(Ok(_)) = side.next_into(rec) {
-        dcols = [
-            find_col(rec, &["URCALL"], false),
-            find_col(rec, &["RPT1CALL"], false),
-            find_col(rec, &["RPT2CALL"], false),
-        ];
-        side_ok = true;
-    }
-    let mut dv = [[0u8; 16]; 3];
-    let mut dv_len: [usize; 3];
-    let mut rest = text;
-    loop {
-        let row = if rest.is_empty() {
-            match rd.end(&cover) {
-                Some(r) => r,
-                None => break,
-            }
-        } else {
-            let (used, r) = rd.feed(rest, &cover);
-            rest = rest.get(used..).unwrap_or(&[]);
-            match r {
-                Some(r) => r,
-                None => continue,
+    let mut rs = Records::new(text, b',', false);
+    let mut map: Option<[Option<usize>; 18]> = None;
+    while let Some(r) = rs.next_into(rec) {
+        let line = match r {
+            Ok(l) => l,
+            Err((l, why)) => {
+                sink.put(File::Channels, l, why);
+                if map.is_none() {
+                    return;
+                }
+                continue;
             }
         };
-        let line = row.report.line;
-        // bring the side reader to this line
-        dv_len = [0; 3];
-        while side_ok && side_line < line {
-            match side.next_into(rec) {
-                Some(Ok(l)) => {
-                    side_line = l;
-                    if l == line {
-                        for (k, c) in dcols.iter().enumerate() {
-                            if let Some(c) = c {
-                                let v = trim(rec.get(*c));
-                                let n = v.len().min(16);
-                                if let (Some(d), Some(src)) =
-                                    (dv.get_mut(k).and_then(|d| d.get_mut(..n)), v.get(..n))
-                                {
-                                    d.copy_from_slice(src);
-                                }
-                                if let Some(l) = dv_len.get_mut(k) {
-                                    *l = if v.len() > 16 { 17 } else { n };
-                                }
-                            }
-                        }
-                    }
-                }
-                Some(Err((l, _))) => side_line = l,
-                None => side_ok = false,
+        let Some(m) = &map else {
+            let mut m = [None; 18];
+            for (slot, h) in m.iter_mut().zip(HEADS.iter()) {
+                *slot = find_col(rec, &[h], false);
             }
-        }
-        let Some(c) = row.chan else {
-            sink.put(File::Channels, line, why_of(row.report.why));
+            if m[LOC] != Some(0) || m[FREQ].is_none() {
+                sink.put(File::Channels, line, Why::Header);
+                return;
+            }
+            map = Some(m);
             continue;
         };
-        let mut r = ChanRow::default();
+        let mut f: [&[u8]; 18] = [&[]; 18];
+        for (slot, col) in f.iter_mut().zip(m.iter()) {
+            if let Some(c) = col {
+                *slot = trim(rec.get(*c));
+            }
+        }
         let mut notes = Notes::default();
-        let mut nb = [0u8; 16];
-        let ch = if book.channel(c.ch.into()).is_some() {
-            match book.free_ch(1) {
-                Some(f) => f,
-                None => {
-                    sink.put(File::Channels, line, Why::Full);
-                    continue;
-                }
+        match row_of(&f, book, &mut notes) {
+            Ok(row) => {
+                add_imported(book, &row, &notes, opts, File::Channels, line, sink);
             }
-        } else {
-            u16::from(c.ch)
-        };
-        r.set(ChanCol::Ch, text_of(&mut nb, |o| o.num(ch.into())));
-        r.set(ChanCol::Name, c.name());
-        if c.drops & (DROP_NAME | DROP_COMMENT) != 0 {
-            notes.add(Why::NameCut);
+            Err(w) => sink.put(File::Channels, line, w),
         }
-        r.set(ChanCol::Mode, crate::mode_text(c.mode, c.narrow).as_bytes());
-        r.set(ChanCol::Rx, text_of(&mut nb, |o| o.mhz(c.rx_hz)));
-        if c.duplex == Duplex::Off {
-            r.set(ChanCol::Tx, b"OFF");
-        } else {
-            r.set(ChanCol::Tx, text_of(&mut nb, |o| o.mhz(c.tx_hz)));
-        }
-        if c.mode == Mode::Fm {
-            r.set(ChanCol::TxTone, text_of(&mut nb, |o| o.sq(c.tx_sq)));
-            r.set(ChanCol::RxTone, text_of(&mut nb, |o| o.sq(c.rx_sq)));
-        } else if c.tx_sq != Sq::None || c.rx_sq != Sq::None {
-            notes.add(Why::Dropped);
-        }
-        match c.skip {
-            Skip::Skip => r.set(ChanCol::Skip, b"Y"),
-            Skip::Priority => notes.add(Why::Dropped),
-            Skip::None => {}
-        }
-        r.set(ChanCol::Comment, c.comment());
-        if c.mode == Mode::Dv {
-            for (k, col) in [ChanCol::Dest, ChanCol::Rpt1, ChanCol::Rpt2]
-                .into_iter()
-                .enumerate()
-            {
-                let n = dv_len.get(k).copied().unwrap_or(0);
-                if n > 16 {
-                    r.set(col, b"?too long");
-                } else {
-                    r.set(col, dv.get(k).and_then(|d| d.get(..n)).unwrap_or(&[]));
-                }
-            }
-        }
-        add_imported(book, &r, &notes, opts, File::Channels, line, sink);
-    }
-    if rd.header() == Header::NotChirp {
-        sink.put(File::Channels, 1, Why::Header);
     }
 }

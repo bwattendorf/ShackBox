@@ -15,7 +15,7 @@ people:11: 32 station ID
 people:12: 32 station ID
 people:7: 44 differs from earlier row
 people:9: 45 ID on two callsigns
-Summary { channels: 13, dests: 3, group_members: 0, zone_members: 4, people: 5, refused: 7, notes: 4, rx_only: 2, merged: 3 }
+Summary { channels: 15, dests: 3, group_members: 0, zone_members: 4, people: 5, refused: 7, notes: 4, rx_only: 2, merged: 3 }
 ==> CHANNELS.CSV
 # ShackBox code plug: channels (docs/CODEPLUG.md)
 CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
@@ -32,6 +32,8 @@ CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,C
 11,Q5RPT B,Q5RPT,DV,145.300,144.700,,CQCQCQ,,Q5RPT  B,Q5RPT  G,,,,12.0,-33.0,Otherton
 12,Weather,,FM,162.550,,,,,,,,,Y,,,
 13,Priority,,NFM,146.520,,,,,,,,,,,,
+14,No Location,,FM,446.200,441.200,,,,,,D023I,D023N,,,,
+250,High Location,,FM,446.100,,,,,,,D023N,100.0,,,,
 ==> DESTINATIONS.CSV
 # ShackBox code plug: destinations (talk groups, reflectors, rooms)
 NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT
