@@ -28,3 +28,6 @@ web/test/ref/*.sh text eol=lf
 # Windows launchers in the release zip: CRLF on every checkout (cmd.exe reads them)
 tools/windows/*.bat text eol=crlf
 tools/windows/*.txt text eol=crlf
+# Shell scripts run in WSL from this Windows checkout: LF always.
+tools/sign_update.sh text eol=lf
+tools/test_sign_update.sh text eol=lf
