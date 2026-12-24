@@ -389,6 +389,23 @@ Status: In progress.
   for offline use with its age shown; a page nearest-first by GPS with
   band/mode filters, distance/bearing and TUNE (as the repeater directory).
 
+### JS8Call (JS8)
+
+Status: Planned (issue #125).
+
+- JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"):
+  keyboard chat and store-and-forward messaging (heartbeats, relays,
+  directed messages, @groups, inbox) on FT8's 8-FSK modulation in timed
+  slots (Slow 30 s, Normal 15 s, Fast 10 s, Turbo 6 s), HF and 6 m in SSB
+  data. RESEARCH FIRST, no code until Bruce decides: JS8Call is GPL-3.0,
+  so its source is never read or copied; look for a published description
+  of the frame format, compression, per-speed Costas arrays and directed
+  commands that is not the GPL program. Our own crates/ft8 (MIT) is the
+  likely base for the physical layer. Then receive first (library and PC
+  tests, then the page), transmit later through tx_guard, bench-locked
+  until a 1 % dummy-load check; relays and heartbeats are automatic
+  transmit (Auto TX watchdog and unattended limits).
+
 ### More modes, in the roadmap order
 
 Status: In progress.

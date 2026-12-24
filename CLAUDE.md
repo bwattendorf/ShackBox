@@ -986,6 +986,12 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
 
+- JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
+  #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
+  on FT8's modulation. Research first: JS8Call is GPL-3.0, never read its
+  source; a published description of the format, or stop and report. Then
+  receive first, transmit through tx_guard, bench-locked. Planned.
+
 - Fix: start picture missing from site cards (94f31e0e on bench-1223,
   #110, [details](docs/IDEAS.md#fix-start-picture-missing-from-site-cards)).
 - Fixes found 2026-12-23 testing beta.1 on the radio (receive only), on
