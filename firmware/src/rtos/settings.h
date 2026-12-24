@@ -635,10 +635,16 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..939: free, saved as 0. Kept for the branches that take bytes
+    /* 900..938: free, saved as 0. Kept for the branches that take bytes
      * after VOX's (dsbsq): each takes its bytes from this padding at its
      * merge, so the bytes below never move */
-    uint8_t pad900[40];
+    uint8_t pad900[39];
+    /* 939 the first-run setup wizard (app/setup_wiz.h; the last byte of
+     * the free range, so 900.. stay free): exactly SETUP_DONE_SAVED (0x5A)
+     * seen (finished, skipped or left); anything else (every file before
+     * it, a reset, another branch's byte) shows it at the next start, once.
+     * It only opens a page: never turns transmit on or changes a plan */
+    uint8_t setup_done;
     /* 940 dTX (XIT, drivers/txfreq.h): exactly TXF_SAVED_ON (0x5A) ON,
      * the transmitter moved by the RIT/dTX offset; anything else OFF: the
      * default, a reset, every shorter file and any byte another branch
@@ -685,9 +691,15 @@ static inline int settings_hsx_xcode_on(const struct settings *s)
     return s->hsx_xcode == HSX_XCODE_ON;
 }
 
+/* byte 939 (setup_done): the setup wizard seen, exactly this value */
+#define SETUP_DONE_SAVED 0x5A
+
 /* the remote task, once the card is open: the newer good file, or the
  * defaults; counts this start */
 void settings_load(void);
+/* any task: 1 once settings_load has read the card (its file, or the
+ * defaults for none) and the settings hold it; 0 before, and with no card */
+int settings_ready(void);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */

@@ -51,6 +51,7 @@ static struct settings now = {
     .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */
 };
 static int loaded;                      /* the card was read: saving is possible */
+static volatile int ready;              /* ... and the settings hold what it had (settings_ready) */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
 static uint32_t counts[2];              /* each file's count, 0 if none or bad */
 static uint8_t buf[1024] __attribute__((aligned(4)));  /* one file (the header and the struct): whole sectors */
@@ -137,6 +138,12 @@ void settings_load(void)
     s.starts++;
     settings_set(&s);
     dirty = 0;                          /* a start alone is not worth a write */
+    ready = 1;
+}
+
+int settings_ready(void)
+{
+    return ready;
 }
 
 int settings_save(void)
