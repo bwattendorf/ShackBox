@@ -1,0 +1,11 @@
+[package]
+name = "codeplug"
+description = "no_std digital-voice code plugs for ShackBox: channels with each DV mode's own settings (DMR, D-STAR, YSF, P25, NXDN, M17, analog FM), contacts, RX groups and zones in four spreadsheet CSVs; strict checks with line numbers; imports from AnyTone, OpenGD77, Icom repeater-list and CHIRP CSV exports; never transmits"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+chirp = { path = "../chirp" }
+tonesq = { path = "../tonesq" }

@@ -1,0 +1,32 @@
+channels:4: 42 destination dropped
+channels:4: 41 value dropped
+channels:5: 50 RX only: TX off
+zones:2: 29 unknown channel
+Summary { channels: 4, dests: 3, group_members: 2, zone_members: 3, people: 0, refused: 1, notes: 2, rx_only: 1, merged: 0 }
+==> CHANNELS.CSV
+# ShackBox code plug: channels (docs/CODEPLUG.md)
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
+1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,LOCAL,,,,,,,,
+2,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,,,
+3,Hotspot,,DMR,434.000,,1/1,,,,,,,,,,
+4,Listen 2m,,NFM,145.500,OFF,,,,,,D023N,D023N,,,,
+==> DESTINATIONS.CSV
+# ShackBox code plug: destinations (talk groups, reflectors, rooms)
+NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT
+Local 9,DMR,9,GROUP,,,,
+Q1BBB,DMR,9990003,PRIVATE,,,,
+All,DMR,16777215,ALL,,,,
+==> RXGROUPS.CSV
+# ShackBox code plug: RX group lists, one member a line
+GROUP,DEST
+LOCAL,Local 9
+LOCAL,Q1BBB
+==> ZONES.CSV
+# ShackBox code plug: zones, one channel a line
+ZONE,CH
+Home,1
+Home,2
+Home,3
+==> PEOPLE.CSV
+# ShackBox code plug: caller database, one station a line
+CALL,DMR_ID,NXDN_ID,P25_ID,NAME,CITY,STATE,COUNTRY

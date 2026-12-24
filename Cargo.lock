@@ -110,6 +110,14 @@ name = "civ"
 version = "0.1.0"
 
 [[package]]
+name = "codeplug"
+version = "0.1.0"
+dependencies = [
+ "chirp",
+ "tonesq",
+]
+
+[[package]]
 name = "contest"
 version = "0.1.0"
 dependencies = [

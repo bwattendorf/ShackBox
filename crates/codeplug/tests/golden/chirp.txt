@@ -1,0 +1,23 @@
+channels:4: 52 RX only: RX outside band plan
+channels:5: 41 value dropped
+channels:6: 9 TX
+Summary { channels: 4, dests: 0, group_members: 0, zone_members: 0, people: 0, refused: 1, notes: 1, rx_only: 1, merged: 0 }
+==> CHANNELS.CSV
+# ShackBox code plug: channels (docs/CODEPLUG.md)
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
+1,Q1RPT,,FM,146.940,146.340,,,,,,100.0,,,,,Test site
+2,Q1RPT DV,,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,,,
+3,Weather,,FM,162.550,,,,,,,,,Y,,,
+4,Priority,,NFM,146.520,,,,,,,,,,,,
+==> DESTINATIONS.CSV
+# ShackBox code plug: destinations (talk groups, reflectors, rooms)
+NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT
+==> RXGROUPS.CSV
+# ShackBox code plug: RX group lists, one member a line
+GROUP,DEST
+==> ZONES.CSV
+# ShackBox code plug: zones, one channel a line
+ZONE,CH
+==> PEOPLE.CSV
+# ShackBox code plug: caller database, one station a line
+CALL,DMR_ID,NXDN_ID,P25_ID,NAME,CITY,STATE,COUNTRY

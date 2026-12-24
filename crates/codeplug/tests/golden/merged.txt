@@ -1,0 +1,59 @@
+destinations:5: 22 destination ID
+channels:3: 41 value dropped
+channels:7: 50 RX only: TX off
+channels:8: 40 text cut
+channels:9: 7 RX frequency
+channels:10: 43 merged 1
+channels:6: 8 not receivable
+channels:2: 43 merged 10
+channels:3: 43 merged 8
+channels:4: 52 RX only: RX outside band plan
+channels:5: 41 value dropped
+channels:6: 9 TX
+people:10: 31 callsign
+people:11: 32 station ID
+people:12: 32 station ID
+people:7: 44 differs from earlier row
+people:9: 45 ID on two callsigns
+Summary { channels: 13, dests: 3, group_members: 0, zone_members: 4, people: 5, refused: 7, notes: 4, rx_only: 2, merged: 3 }
+==> CHANNELS.CSV
+# ShackBox code plug: channels (docs/CODEPLUG.md)
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
+1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,,,,,,,,,
+2,Q1RPT TG99901,,DMR,442.0125,447.0125,1/1,Test TG 99901,,,,,,,,,
+3,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,,,
+4,Simplex Narrow,,NFM,446.000,,,,,,,D023N,D023N,,,,
+5,Mixed A+D,,NFM,145.500,,,,,,,,,,,,
+6,Listen Only DMR,,DMR,439.500,OFF,3/2,Private Q1BBB,,,,,,,,,
+7,A very long chan,,FM,146.550,,,,,,,,,,,,
+8,Q1RPT B,Q1RPT,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,10.5,-30.25,Testville
+9,Q1RPT C,Q1RPT,DV,446.130,441.130,,CQCQCQ,,Q1RPT  C,Q1RPT  G,,,Y,10.5,-30.25,Testville
+10,Q1RPT FM,Q1RPT,FM,146.940,146.340,,,,,,100.0,,,,,Testville
+11,Q5RPT B,Q5RPT,DV,145.300,144.700,,CQCQCQ,,Q5RPT  B,Q5RPT  G,,,,12.0,-33.0,Otherton
+12,Weather,,FM,162.550,,,,,,,,,Y,,,
+13,Priority,,NFM,146.520,,,,,,,,,,,,
+==> DESTINATIONS.CSV
+# ShackBox code plug: destinations (talk groups, reflectors, rooms)
+NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT
+Local 9,DMR,9,GROUP,,,,
+Test TG 99901,DMR,99901,GROUP,,,,
+All Call,DMR,16777215,ALL,,,,
+Private Q1BBB,DMR,9990003,PRIVATE,,,,
+==> RXGROUPS.CSV
+# ShackBox code plug: RX group lists, one member a line
+GROUP,DEST
+==> ZONES.CSV
+# ShackBox code plug: zones, one channel a line
+ZONE,CH
+Test Land,8
+Test Land,9
+Test Land,10
+Other Land,11
+==> PEOPLE.CSV
+# ShackBox code plug: caller database, one station a line
+CALL,DMR_ID,NXDN_ID,P25_ID,NAME,CITY,STATE,COUNTRY
+Q1AAA,9990001 9990005 9990002 9990004,,,Alpha Tester,Testville,TS,Testland
+Q1BBB,9990003,12345,,Bravo Tester,Testville,TS,Testland
+Q2CCC,,,1234567,Charlie Tester,Otherton,OT,Testland
+Q2DDD,9990003,,,Delta Tester,Otherton,OT,Testland
+W1BAW,3176424,,,ShackBox Project,,,

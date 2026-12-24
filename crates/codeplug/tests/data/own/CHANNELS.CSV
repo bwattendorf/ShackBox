@@ -1,0 +1,26 @@
+# Made-up test code plug: every call, ID and site here is invented.
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
+1,Q1RPT FM,Q1RPT,FM,146.940,-0.6,,,,,,100.0,100.0,,10.5,-30.25,FM side of the test site
+2,Q1RPT DMR TG9,Q1RPT,DMR,442.0125,+5,1/2,Local 9,LOCAL,,,,,,10.5,-30.25,
+3,Q1RPT DV,Q1RPT,DV,145.1300,-0.6,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,10.5,-30.25,
+4,Q1RPT REF,Q1RPT,DV,145.1300,-0.6,,REF999 C,,Q1RPT  B,Q1RPT  G,,,,10.5,-30.25,link to reflector
+5,YSF ROOM,Q2YSF,YSF,440.5000,+5,10/0,Room 99999,,,,,,,10.75,-30.5,
+6,P25 TG10200,Q3P25,P25,441.7000,+5,293,P25 Tac 2,,,,,,,11.25,-31.75,
+7,NXDN 65000,,NXDN,441.1000,+5,1,NX Test,,,,,,,,,
+8,M17 REFLECT,Q4M17,M17,433.4750,,5,M17-T99 A,,,,,,,11.5,-32.0,
+9,M17 CALL,,M17,433.4750,,,Q1BBB,,,,,,Y,,,
+10,Simplex 2m,,FM,146.520,,,,,,,,,,,,
+11,NOAA,,WFM,162.550,OFF,,,,,,,,,,,
+12,Out of band,,FM,150.000,,,,,,,,,,,,
+13,"Quoted, name",,NFM,446.000,,,,,,,D023N,D023N,,,,
+3,Again,,FM,146.550,,,,,,,,,,,,
+14,Bad mode,,CW-R,7.030,,,,,,,,,,,,
+15,Bad tone,,FM,146.550,,,,,,,77.7,,,,,
+16,Bad code,,DMR,442.0125,,16/1,,,,,,,,,,
+17,Name far too long here,,FM,146.550,,,,,,,,,,,,
+18,No dest,,DMR,442.0125,,1/1,Nobody,,,,,,,,,
+19,Tone on DMR,,DMR,442.0125,,1/1,,,,,88.5,,,,,
+20,Lat only,,FM,146.550,,,,,,,,,,10.0,,
+21,Bad site,Q1 RPT,FM,146.550,,,,,,,,,,,,
+22,YSF local,,YSF,440.5,,,,,,,,,,,,
+23,Wrong grp mode,,P25,441.7,,,,LOCAL,,,,,,,,

@@ -1,0 +1,6 @@
+Group No,Group Name,Name,Sub Name,Repeater Call Sign,Gateway Call Sign,Frequency,Dup,Offset,Mode,TONE,Repeater Tone,RPT1USE,Position,Latitude,Longitude,UTC Offset
+1,Test Land,Q1RPT B,Testville,Q1RPT  B,Q1RPT  G,145.130000,DUP-,0.600000,DV,OFF,88.5Hz,YES,Approximate,10.500000,-30.250000,+0:00
+1,Test Land,Q1RPT C,Testville,Q1RPT  C,Q1RPT  G,446.130000,DUP-,5.000000,DV,OFF,88.5Hz,NO,Approximate,10.500000,-30.250000,+0:00
+1,Test Land,Q1RPT FM,Testville,Q1RPT,,146.940000,DUP-,0.600000,FM,TONE,100.0Hz,YES,None,0,0,+0:00
+2,Other Land,Q5RPT B,Otherton,Q5RPT B,Q5RPT G,145.300000,DUP-,0.600000,DV,OFF,88.5Hz,YES,Exact,12.000000,-33.000000,+0:00
+2,Other Land,Bad,Otherton,Q5RPT B,Q5RPT G,999.000000,DUP-,0.600000,DV,OFF,88.5Hz,YES,Exact,12.000000,-33.000000,+0:00
