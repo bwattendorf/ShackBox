@@ -328,6 +328,10 @@ name = "hsnet"
 version = "0.1.0"
 
 [[package]]
+name = "iax2"
+version = "0.1.0"
+
+[[package]]
 name = "ids"
 version = "0.1.0"
 
@@ -634,6 +638,7 @@ dependencies = [
  "hamclock",
  "heardmap",
  "hell",
+ "iax2",
  "ids",
  "il2p",
  "jt65",

@@ -36,6 +36,7 @@ pub mod dpmr_if;
 pub mod dvdir_if;
 pub mod eq_if;
 pub mod heard_if;
+pub mod iax2_if;
 pub mod logsync_if;
 pub mod morse_if;
 pub mod msk144_if;
@@ -700,6 +701,7 @@ mod abi_guard {
             include_str!("net_if.rs"),
             include_str!("heard_if.rs"),
             include_str!("msk144_if.rs"),
+            include_str!("iax2_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -808,6 +810,7 @@ mod abi_guard {
             include_str!("../include/shackbox_sntp.h"),
             include_str!("../include/shackbox_heard.h"),
             include_str!("../include/shackbox_msk144.h"),
+            include_str!("../include/shackbox_iax2.h"),
         ];
         for line in hs
             .iter()
