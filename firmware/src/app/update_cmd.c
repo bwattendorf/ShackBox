@@ -23,6 +23,7 @@
 #include "update.h"
 #include "update_cmd.h"
 #include "update_keys.h"
+#include "watchdog.h"
 
 /* ------------------------------------------- the card as the transport */
 
@@ -237,8 +238,10 @@ static int run_job(int op, int consent)
         fail("no room in the heap for the update's task\n");
         return UPD_E_NOMEM;
     }
-    while (job.busy)
+    while (job.busy) {
+        watchdog_feed();                /* the remote task is alive: it waits for the card's one user */
         vTaskDelay(pdMS_TO_TICKS(10));
+    }
     return job.result;
 }
 

@@ -1085,6 +1085,215 @@ static void test_get(void)
     power_on();
 }
 
+/* ------------------------------------------- over Wi-Fi (app/upd_net.c) */
+/* The whole update over the Wi-Fi transport, against a fake Wi-Fi stream
+ * and a fake shackbox.app (upd_fake_net.h) serving the releases at
+ * /update/beta/: a good install; a manifest not signed by a trusted key
+ * (refused before any file is fetched, nothing written); a file that does
+ * not match its signed SHA-256; one cut short by the server; Wi-Fi lost
+ * in the middle of a file. After each failure the old version runs, no
+ * leftovers, the user's files whole, the card clean, and the next start
+ * has nothing to mend. The notes line shown; a cut download seen at
+ * start (upd_recovery_needed). */
+#include "upd_fake_net.h"
+#include "../app/https_get.c"
+#include "../app/upd_net.c"
+
+static struct upd_net net;
+static struct rel *net_rel;
+static uint8_t net_mf[UPD_MANIFEST_MAX];
+static uint32_t net_mf_len;
+static int net_bad_file = -1;           /* this file served with one byte flipped */
+static uint8_t net_bad[64 * 1024];
+
+static void net_route(const char *path, struct fs_answer *a)
+{
+    static const char dir[] = "/update/beta/";
+
+    memset(a, 0, sizeof *a);
+    a->status = 404;
+    if (strncmp(path, dir, sizeof dir - 1))
+        return;
+    path += sizeof dir - 1;
+    if (!strcmp(path, "MANIFEST.TXT")) {
+        a->status = 200;
+        a->body = net_mf;
+        a->len = net_mf_len;
+        return;
+    }
+    for (int i = 0; i < net_rel->n; i++)
+        if (!strcmp(path, paths[i])) {
+            a->status = 200;
+            a->body = net_rel->data[i];
+            a->len = net_rel->size[i];
+            if (i == net_bad_file) {
+                memcpy(net_bad, net_rel->data[i], net_rel->size[i]);
+                net_bad[net_rel->size[i] / 2] ^= 0x10;
+                a->body = net_bad;
+            }
+            return;
+        }
+}
+
+static const struct upd_io net_io = {
+    .ctx = &net,
+    .fetch_manifest = upd_net_manifest, .file_open = upd_net_open, .file_read = upd_net_read,
+    .file_close = upd_net_close, .battery_ok = t_battery, .transmitting = t_tx, .restart = t_restart,
+};
+
+static void net_serve(struct rel *r)
+{
+    fs_reset();
+    fs_route = net_route;
+    net_rel = r;
+    memcpy(net_mf, r->mf, r->mf_len);
+    net_mf_len = r->mf_len;
+    net_bad_file = -1;
+    upd_net_init(&net, 1, 1797600000u, fs_now, fs_nap);
+    CHECK_EQ(upd_init(&net_io, keys, nkeys, 1, 1, twork, sizeof twork), 0);
+}
+
+/* the link let go */
+static int net_closed(void)
+{
+    return fs.state != TCPS_OPEN && fs.state != TCPS_OPENING && fs.opens == fs.closes;
+}
+
+/* after a failure: R1 still, as it was */
+static void net_unchanged(const char *what, uint32_t free0)
+{
+    if (!installed_is(&r1) || !no_leftovers())
+        printf("test_update: over Wi-Fi, %s: the card changed\n", what);
+    CHECK_EQ(which_set(&r1, &r2), 1);
+    CHECK(installed_is(&r1));
+    CHECK(no_leftovers());
+    CHECK(users_intact());
+    CHECK(net_closed());
+    CHECK(fsck());
+    CHECK_EQ(start_radio(1), 0);        /* the next start: nothing to mend */
+    CHECK(!upd_recovery_needed());
+    CHECK(no_leftovers());
+    (void)free0;
+}
+
+static void test_net(void)
+{
+    uint32_t free0;
+    int r;
+
+    power_on();
+    no_faults();
+    memcpy(base, image, image_size);
+
+    /* a good install, R1 to R2, every byte over the fake Wi-Fi */
+    net_serve(&r2);
+    CHECK(!upd_recovery_needed());
+    CHECK_EQ(upd_check(0), 0);
+    CHECK(fs.secure && fs.port == 443 && !strcmp(fs.host, "shackbox.app"));
+    CHECK(!strcmp(fs.paths[0], "/update/beta/MANIFEST.TXT"));
+    CHECK_EQ(upd_install(0), 0);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK(installed_is(&r2));
+    CHECK(previous_is(&r1));
+    CHECK(no_leftovers());
+    CHECK(users_intact());
+    CHECK(net_closed());
+    CHECK_EQ(fs.requests, 1 + r2.n);
+    CHECK(fsck());
+    memcpy(image, base, image_size);
+    power_on();
+
+    /* not signed by a trusted key: refused, not one file asked for */
+    net_serve(&r2);
+    {
+        char *v = fs_strstr((char *)net_mf, "0.2.0-test");
+
+        CHECK(v != 0);
+        if (v)
+            v[4] = '1';                 /* 0.2.1-test: the signed text changed */
+    }
+    free0 = free_now();
+    writes = 0;
+    r = upd_check(0);
+    if (r != -22)
+        printf("test_update: over Wi-Fi, a changed manifest: %d (want -22)\n", r);
+    CHECK_EQ(r, -22);
+    CHECK_EQ(fs.requests, 1);
+    CHECK_EQ(writes, 0);
+    CHECK_EQ(free_now(), free0);
+    net_unchanged("a changed manifest", free0);
+    memcpy(image, base, image_size);
+    power_on();
+
+    /* a file that does not match the signed manifest */
+    net_serve(&r2);
+    net_bad_file = 1;
+    free0 = free_now();
+    CHECK_EQ(upd_check(0), 0);
+    r = upd_install(0);
+    if (r != UPD_E_FAILED || upd_reason() != 1)
+        printf("test_update: over Wi-Fi, a bad file: %d, reason %d (want 1)\n", r, upd_reason());
+    CHECK_EQ(r, UPD_E_FAILED);
+    CHECK_EQ(upd_reason(), 1);
+    net_unchanged("a bad file", free0);
+    memcpy(image, base, image_size);
+    power_on();
+
+    /* cut short by the server, then Wi-Fi lost, in the middle of APP.BIN */
+    for (int c = 0; c < 2; c++) {
+        net_serve(&r2);
+        CHECK_EQ(upd_check(0), 0);
+        if (c == 0)
+            fs.close_at = 20000;
+        else {
+            fs.lose_at = 20000;
+            fs.lose_state = TCPS_NO_NET;
+        }
+        free0 = free_now();
+        r = upd_install(0);
+        if (r != UPD_E_FAILED || upd_reason() != 3)
+            printf("test_update: over Wi-Fi, %s: %d, reason %d (want 3)\n", c ? "Wi-Fi lost" : "cut short", r,
+                   upd_reason());
+        CHECK_EQ(r, UPD_E_FAILED);
+        CHECK_EQ(upd_reason(), 3);
+        CHECK_EQ(net.err, c ? UPN_NO_WIFI : UPN_SHORT);  /* the module says Wi-Fi went */
+        net_unchanged(c ? "Wi-Fi lost" : "cut short", free0);
+        memcpy(image, base, image_size);
+        power_on();
+    }
+
+    /* the manifest's notes, shown; a download left at a power cut is seen at start */
+    {
+        static struct rel r4;
+        static const uint32_t s4[FILES] = { 43777, 19000, 9512, 5000 };
+        char notes[80];
+
+        setenv("UPD_NOTES", "Fixes: FM squelch. 70 cm still in testing.", 1);
+        make_rel(&r4, 4, 2, "test", "beta", 1, s4);
+        unsetenv("UPD_NOTES");
+        net_serve(&r4);
+        CHECK_EQ(upd_check(0), 0);
+        CHECK_EQ(upd_notes(notes, sizeof notes), 42);
+        CHECK_STR(notes, "Fixes: FM squelch. 70 cm still in testing.");
+        CHECK_EQ(upd_get(0), 0);
+        CHECK(upd_downloaded());
+        CHECK(upd_recovery_needed());   /* the radio switched off here */
+        CHECK_EQ(start_radio(1), 1);
+        CHECK(!upd_recovery_needed());
+        CHECK_EQ(which_set(&r1, &r2), 1);
+        CHECK(no_leftovers());
+        CHECK(fsck());
+        net_serve(&r2);
+        CHECK_EQ(upd_check(0), 0);
+        CHECK_EQ(upd_notes(notes, sizeof notes), 0);    /* none in R2's */
+        for (int i = 0; i < FILES; i++)
+            free(r4.data[i]), r4.data[i] = 0;
+    }
+    no_faults();
+    memcpy(image, base, image_size);
+    power_on();
+}
+
 /* ----------------------------------------- the console's card transport */
 
 #define UPDATE_KEYS_H                   /* the test's key, not the (empty) built-in list */
@@ -1134,6 +1343,12 @@ void vTaskDelete(void *t)
 }
 void vTaskDelay(uint32_t ticks)
 {
+}
+static int fed;                         /* the watchdog fed while the console waits */
+#define WATCHDOG_H
+void watchdog_feed(void)
+{
+    fed++;
 }
 volatile int radio_vd_mv = 7400;
 struct radio_tx_state radio_tx;
@@ -1267,6 +1482,7 @@ static void run_volume(const char *file, const char *mkfs, int kbytes, int full)
         test_failed_downloads();
         memcpy(image, clean, image_size);
         test_get();
+        test_net();
         memcpy(image, clean, image_size);
         test_console();
         memcpy(image, clean, image_size);
