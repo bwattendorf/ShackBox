@@ -368,6 +368,58 @@ fn icom_memory_import() {
     golden("icommem.txt", &t);
 }
 
+#[test]
+fn chirp_export() {
+    let mut sp = Space::new(1000);
+    let mut book = sp.book();
+    let f = own_files();
+    load_own(&mut book, &f);
+    let mut buf = vec![0u8; 1 << 20];
+    let n = codeplug::chirpcsv::write(&book, &mut buf).expect("fits");
+    golden("own.chirp.csv", &buf[..n]);
+
+    // round trip: every exported row is valid CHIRP (no refusals; only
+    // notes >= 40 are allowed, e.g. a WFM channel reported receive-only).
+    let mut sp2 = Space::new(1000);
+    let mut b2 = sp2.book();
+    let mut rec = Box::new(Record::new());
+    let mut whys: Vec<u8> = Vec::new();
+    {
+        let mut put = |p: Problem| whys.push(p.why as u8);
+        let mut sink = Sink::new(&mut put);
+        codeplug::chirpcsv::import(&buf[..n], &mut b2, &opts(), &mut rec, &mut sink);
+        b2.finish(&mut sink);
+    }
+    assert!(
+        whys.iter().all(|&w| w >= 40),
+        "chirp round trip refused a row: {whys:?}"
+    );
+    // the digital-voice network modes are left out of a CHIRP export: the
+    // export has one data line per analog or D-STAR channel, no more.
+    use chirp::Mode;
+    let exported = book
+        .channels()
+        .iter()
+        .filter(|c| {
+            matches!(
+                c.mode,
+                Mode::Fm
+                    | Mode::Wfm
+                    | Mode::Am
+                    | Mode::Usb
+                    | Mode::Lsb
+                    | Mode::Cw
+                    | Mode::Rtty
+                    | Mode::Dv
+            )
+        })
+        .count();
+    let text = String::from_utf8(buf[..n].to_vec()).unwrap();
+    let data_lines = text.split("\r\n").filter(|l| !l.is_empty()).count() - 1;
+    assert_eq!(data_lines, exported, "CHIRP export line count");
+    assert!(exported < book.channels().len(), "some modes were skipped");
+}
+
 /// Every source into one book: what merged with what.
 #[test]
 fn merged_import() {

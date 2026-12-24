@@ -251,9 +251,14 @@ the radio uses are never merged.
 | TYT/Retevis MD-380, Baofeng DM-1701, Ailunce HD1, Connect Systems channel files | skipped | | their CPS write binary code plugs; the only readers found are GPL programs, which ShackBox does not read |
 | qdmr YAML | skipped | | GPL program; its format is defined by its source |
 
-**Export** (ShackBox to a vendor's files) is not built yet. The writers
-for AnyTone and CHIRP are the reverse of the importers above and the same
-column lists; Icom's repeater list likewise.
+**Export** (ShackBox to a vendor's files). `chirpcsv::write` (JS
+`writeChirp`) writes a CHIRP generic CSV: the columns [`import`] reads
+(Location, Name, Frequency, Duplex, Offset, the five tone columns +
+CrossMode, Mode, Skip, Comment, URCALL/RPT1CALL/RPT2CALL), the reverse of
+the CHIRP importer, so a round trip through this crate keeps every field.
+The digital-voice network modes (DMR, YSF, P25, NXDN, M17) have no CHIRP
+representation and are left out; analog and D-STAR channels are written.
+AnyTone export and Icom's repeater/memory export are not built yet.
 
 ## The card file CODEPLUG.BIN
 

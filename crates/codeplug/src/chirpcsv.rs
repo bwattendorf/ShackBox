@@ -253,3 +253,239 @@ pub fn import(text: &[u8], book: &mut Book, opts: &Options, rec: &mut Record, si
         }
     }
 }
+
+// ---------------------------------------------------------------- export
+
+use crate::{Channel, Out, Target};
+
+/// The CHIRP Mode name for a channel, or `None` for a mode CHIRP's generic
+/// CSV cannot hold (the digital-voice network modes DMR, YSF, P25, NXDN,
+/// M17): those channels are left out of a CHIRP export.
+fn chirp_mode(c: &Channel) -> Option<&'static str> {
+    Some(match c.mode {
+        Mode::Fm if c.narrow => "NFM",
+        Mode::Fm => "FM",
+        Mode::Wfm => "WFM",
+        Mode::Am => "AM",
+        Mode::Usb => "USB",
+        Mode::Lsb => "LSB",
+        Mode::Cw => "CW",
+        Mode::Rtty => "RTTY",
+        Mode::Dv => "DV",
+        _ => return None,
+    })
+}
+
+fn tone_val(o: &mut Out, t: u16) {
+    o.num(u32::from(t / 10));
+    o.put(b".");
+    o.num(u32::from(t % 10));
+}
+
+fn dcs_val(o: &mut Out, code: u16) {
+    o.put(&[
+        b'0' + ((code >> 6) & 7) as u8,
+        b'0' + ((code >> 3) & 7) as u8,
+        b'0' + (code & 7) as u8,
+    ]);
+}
+
+fn sq_kind(s: Sq) -> u8 {
+    match s {
+        Sq::None => 0,
+        Sq::Tone(_) => 1,
+        Sq::Dcs { .. } => 2,
+    }
+}
+
+fn pol(o: &mut Out, tx: Sq, rx: Sq) {
+    let inv = |s: Sq| matches!(s, Sq::Dcs { inverted: true, .. });
+    o.put(if inv(tx) { b"R" } else { b"N" });
+    o.put(if inv(rx) { b"R" } else { b"N" });
+}
+
+/// The seven squelch columns for a channel's (tx, rx) squelch, in CHIRP's
+/// order (Tone, rToneFreq, cToneFreq, DtcsCode, DtcsPolarity, RxDtcsCode,
+/// CrossMode), each preceded by a comma. The mapping is the reverse of
+/// [`squelch`], so a CHIRP export read back by [`import`] gives the same
+/// squelch.
+fn chirp_squelch(o: &mut Out, tx: Sq, rx: Sq) {
+    // Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode
+    let mut tone: &[u8] = b"";
+    let mut rtone: Option<u16> = None;
+    let mut ctone: Option<u16> = None;
+    let mut dcode: Option<u16> = None;
+    let mut dpol = false;
+    let mut rxd: Option<u16> = None;
+    let mut cross: &[u8] = b"";
+    let dcode_of = |s: Sq| match s {
+        Sq::Dcs { code, .. } => Some(code),
+        _ => None,
+    };
+    let tone_of = |s: Sq| match s {
+        Sq::Tone(t) => Some(t),
+        _ => None,
+    };
+    match (sq_kind(tx), sq_kind(rx)) {
+        (0, 0) => {}
+        (1, 0) => {
+            tone = b"Tone";
+            rtone = tone_of(tx);
+        }
+        (1, 1) if tone_of(tx) == tone_of(rx) => {
+            tone = b"TSQL";
+            ctone = tone_of(tx);
+        }
+        (2, 2) if dcode_of(tx) == dcode_of(rx) => {
+            tone = b"DTCS";
+            dcode = dcode_of(tx);
+            dpol = true;
+        }
+        (t, r) => {
+            tone = b"Cross";
+            let name: &[u8] = match (t, r) {
+                (1, 1) => b"Tone->Tone",
+                (1, 2) => b"Tone->DTCS",
+                (2, 1) => b"DTCS->Tone",
+                (2, 2) => b"DTCS->DTCS",
+                (0, 1) => b"->Tone",
+                (0, 2) => b"->DTCS",
+                (2, 0) => b"DTCS->",
+                _ => b"",
+            };
+            cross = name;
+            if t == 1 {
+                rtone = tone_of(tx);
+            }
+            if r == 1 {
+                ctone = tone_of(rx);
+            }
+            if t == 2 {
+                dcode = dcode_of(tx);
+            }
+            if r == 2 {
+                rxd = dcode_of(rx);
+            }
+        }
+    }
+    let want_pol = matches!(tx, Sq::Dcs { .. }) || matches!(rx, Sq::Dcs { .. });
+    o.put(b",");
+    o.put(tone);
+    o.put(b",");
+    if let Some(t) = rtone {
+        tone_val(o, t);
+    }
+    o.put(b",");
+    if let Some(t) = ctone {
+        tone_val(o, t);
+    }
+    o.put(b",");
+    if let Some(c) = dcode {
+        dcs_val(o, c);
+    }
+    o.put(b",");
+    if want_pol || dpol {
+        pol(o, tx, rx);
+    }
+    o.put(b",");
+    if let Some(c) = rxd {
+        dcs_val(o, c);
+    }
+    o.put(b",");
+    o.put(cross);
+}
+
+/// CHIRP generic CSV header, the columns [`import`] reads.
+pub const CHIRP_HEADS: [&str; 18] = [
+    "Location",
+    "Name",
+    "Frequency",
+    "Duplex",
+    "Offset",
+    "Tone",
+    "rToneFreq",
+    "cToneFreq",
+    "DtcsCode",
+    "DtcsPolarity",
+    "RxDtcsCode",
+    "CrossMode",
+    "Mode",
+    "Skip",
+    "Comment",
+    "URCALL",
+    "RPT1CALL",
+    "RPT2CALL",
+];
+
+/// Write the book's analog and D-STAR channels as a CHIRP generic CSV
+/// (bytes written, or `None` if `out` is too small). The digital-voice
+/// network channels (DMR, YSF, P25, NXDN, M17) have no CHIRP
+/// representation and are left out; the columns are the ones [`import`]
+/// reads, so a round trip through this crate keeps every analog/DV field.
+pub fn write(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    for (i, h) in CHIRP_HEADS.iter().enumerate() {
+        if i > 0 {
+            o.put(b",");
+        }
+        o.put(h.as_bytes());
+    }
+    o.put(b"\r\n");
+    for c in book.channels() {
+        let Some(mode) = chirp_mode(c) else { continue };
+        o.num(u32::from(c.ch));
+        o.put(b",");
+        o.field(c.name.as_bytes());
+        o.put(b",");
+        o.mhz(c.rx_hz);
+        o.put(b",");
+        // Duplex and Offset
+        if c.tx_hz == 0 {
+            o.put(b"off,");
+        } else if c.tx_hz == c.rx_hz {
+            o.put(b",");
+        } else if c.tx_hz > c.rx_hz {
+            o.put(b"+,");
+            o.mhz(c.tx_hz - c.rx_hz);
+        } else {
+            o.put(b"-,");
+            o.mhz(c.rx_hz - c.tx_hz);
+        }
+        // the seven squelch columns (each preceded by a comma)
+        chirp_squelch(&mut o, c.tx_sq, c.rx_sq);
+        o.put(b",");
+        o.put(mode.as_bytes());
+        o.put(b",");
+        if c.skip {
+            o.put(b"S");
+        }
+        o.put(b",");
+        o.field(c.comment.as_bytes());
+        o.put(b",");
+        // URCALL / RPT1CALL / RPT2CALL (D-STAR only)
+        if c.mode == Mode::Dv {
+            match c.dest {
+                Target::Call(t) => o.field(t.as_bytes()),
+                Target::Dest(idx) => {
+                    let n = book
+                        .dests()
+                        .get(idx as usize)
+                        .map_or(&[][..], |d| d.name.as_bytes());
+                    o.field(n);
+                }
+                _ => {}
+            }
+            o.put(b",");
+            o.field(c.rpt1.as_bytes());
+            o.put(b",");
+            o.field(c.rpt2.as_bytes());
+        } else {
+            o.put(b",,");
+        }
+        o.put(b"\r\n");
+    }
+    o.done()
+}
+
+/// The longest CHIRP export line (CRLF included), for sizing buffers.
+pub const CHIRP_LINE_MAX: usize = 160;

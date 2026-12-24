@@ -762,6 +762,62 @@
     }).join('');
   }
 
+  // ---------------------------------------------------------------- export: CHIRP
+  var CHIRP_HEADS = ['Location', 'Name', 'Frequency', 'Duplex', 'Offset', 'Tone', 'rToneFreq', 'cToneFreq', 'DtcsCode',
+    'DtcsPolarity', 'RxDtcsCode', 'CrossMode', 'Mode', 'Skip', 'Comment', 'URCALL', 'RPT1CALL', 'RPT2CALL'];
+  function chirpMode(c) {
+    if (c.mode === M.FM) return c.narrow ? 'NFM' : 'FM';
+    switch (c.mode) {
+      case M.WFM: return 'WFM'; case M.AM: return 'AM'; case M.USB: return 'USB'; case M.LSB: return 'LSB';
+      case M.CW: return 'CW'; case M.RTTY: return 'RTTY'; case M.DV: return 'DV'; default: return null;
+    }
+  }
+  function toneVal(t) { return Math.floor(t / 10) + '.' + (t % 10); }
+  function dcsVal(code) { return '' + ((code >> 6) & 7) + ((code >> 3) & 7) + (code & 7); }
+  function sqKind(s) { return s === null ? 0 : (s.t !== undefined ? 1 : 2); }
+  // reverse of chirpSquelch (import): Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode
+  function chirpSqCols(tx, rx) {
+    var tone = '', rtone = '', ctone = '', dcode = '', dpol = '', rxd = '', cross = '';
+    var tk = sqKind(tx), rk = sqKind(rx);
+    if (tk === 0 && rk === 0) { /* none */ }
+    else if (tk === 1 && rk === 0) { tone = 'Tone'; rtone = toneVal(tx.t); }
+    else if (tk === 1 && rk === 1 && tx.t === rx.t) { tone = 'TSQL'; ctone = toneVal(tx.t); }
+    else if (tk === 2 && rk === 2 && tx.d === rx.d) { tone = 'DTCS'; dcode = dcsVal(tx.d); }
+    else {
+      tone = 'Cross';
+      var names = { '1,1': 'Tone->Tone', '1,2': 'Tone->DTCS', '2,1': 'DTCS->Tone', '2,2': 'DTCS->DTCS', '0,1': '->Tone', '0,2': '->DTCS', '2,0': 'DTCS->' };
+      cross = names[tk + ',' + rk] || '';
+      if (tk === 1) rtone = toneVal(tx.t);
+      if (rk === 1) ctone = toneVal(rx.t);
+      if (tk === 2) dcode = dcsVal(tx.d);
+      if (rk === 2) rxd = dcsVal(rx.d);
+    }
+    if (tk === 2 || rk === 2) dpol = ((tx && tx.i) ? 'R' : 'N') + ((rx && rx.i) ? 'R' : 'N');
+    return [tone, rtone, ctone, dcode, dpol, rxd, cross];
+  }
+  function writeChirp(book) {
+    var out = CHIRP_HEADS.join(',') + '\r\n';
+    book.chans.forEach(function (c) {
+      var mode = chirpMode(c);
+      if (mode === null) return;
+      var dup, off = '';
+      if (c.tx === 0) dup = 'off';
+      else if (c.tx === c.rx) dup = '';
+      else if (c.tx > c.rx) { dup = '+'; off = mhz(c.tx - c.rx); }
+      else { dup = '-'; off = mhz(c.rx - c.tx); }
+      var sq = chirpSqCols(c.txSq, c.rxSq);
+      var ur = '', r1 = '', r2 = '';
+      if (c.mode === M.DV) {
+        if (c.dest.k === 'call') ur = field(c.dest.s);
+        else if (c.dest.k === 'dest') ur = field(book.dests[c.dest.i].name);
+        r1 = field(c.rpt1); r2 = field(c.rpt2);
+      }
+      out += [c.ch, field(c.name), mhz(c.rx), dup, off, sq[0], sq[1], sq[2], sq[3], sq[4], sq[5], sq[6], mode,
+        c.skip ? 'S' : '', field(c.comment), ur, r1, r2].join(',') + '\r\n';
+    });
+    return out;
+  }
+
   // ---------------------------------------------------------------- importers: shared
   function unset(s) {
     s = trim(s);
@@ -1591,7 +1647,7 @@
   var api = {
     Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, compile: compile, size: size, sharedIds: sharedIds,
-    writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones,
+    writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp,
     writePeople: writePeople, problemText: problemText, summaryText: summaryText, whyText: whyText, FILES: FILES,
     toBytes: toBytes, fromBytes: fromBytes, crc32: crc32, sniffDelim: sniffDelim, classify: classify, build: build,
     loadInto: loadInto

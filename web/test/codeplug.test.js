@@ -128,6 +128,20 @@ t('Icom memory CSV import as Rust', () => {
   sameText('icommem.txt', r.text, golden('icommem.txt'));
 });
 
+t('CHIRP export as Rust', () => {
+  const book = new cp.Book();
+  cp.load(ownFiles(), book, opts, () => {});
+  const csv = cp.writeChirp(book);
+  sameText('own.chirp.csv', csv, golden('own.chirp.csv'));
+  // round trip: re-import refuses nothing (only notes >= 40)
+  const b2 = new cp.Book();
+  const whys = [];
+  const sink = new cp.Sink((p) => whys.push(p.why));
+  cp.chirp(csv, b2, opts, sink);
+  b2.finish(sink);
+  assert.ok(whys.every((w) => w >= 40), 'CHIRP round trip refused a row: ' + whys.join(','));
+});
+
 t('every source merged into one book as Rust', () => {
   const r = importText((b, s) => {
     cp.anytone({
