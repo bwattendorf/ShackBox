@@ -70,6 +70,7 @@
 #include "ais_ui.h"
 #include "dpmr_ui.h"
 #include "rptdir_ui.h"
+#include "cp_ui.h"
 #include "preset_ui.h"
 #include "wx_ui.h"
 #include "vmem_ui.h"
@@ -1020,6 +1021,13 @@ static void build_rptdir(void)
     rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's lists, a channel picked */
+static void build_codeplug(void)
+{
+    pg.root = frame(0, tr(STR_MENU_CODEPLUG));
+    cp_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
+}
+
 /* MENU > DIGITAL > WEATHER: the cached forecast (nothing fetched) */
 static void build_weather(void)
 {
@@ -1457,6 +1465,7 @@ static enum icon digi_icon(enum page p)
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
+    case P_CODEPLUG: return I_TOWER;
     case P_PRESETS: return I_PRESET;
     case P_WEATHER: return I_CLOUD;
     case P_CONTEST: return I_CUP;
@@ -2737,6 +2746,10 @@ int menu_ui_input(const struct input_event *e)
         rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_CODEPLUG) {
+        cp_ui_dial(e->value);           /* MULTI: the row picked */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_PRESETS) {
         preset_ui_dial(e->value);       /* MULTI: the preset picked */
         return 1;
@@ -3022,6 +3035,8 @@ void menu_ui_update(int dv)
             fox_ui_closed();
         if (pg.at == P_RPTDIR)
             rptdir_ui_closed();         /* the search stopped, its memory back */
+        if (pg.at == P_CODEPLUG)
+            cp_ui_closed();             /* a question under way dropped */
         if (pg.at == P_PRESETS)
             preset_ui_closed();         /* a read under way let go, its buffer back */
         if (pg.at == P_WEATHER)
@@ -3181,6 +3196,8 @@ void menu_ui_update(int dv)
                 build_ais();
             else if (pg.at == P_RPTDIR)
                 build_rptdir();
+            else if (pg.at == P_CODEPLUG)
+                build_codeplug();
             else if (pg.at == P_PRESETS)
                 build_presets();
             else if (pg.at == P_WEATHER)
@@ -3333,6 +3350,8 @@ void menu_ui_update(int dv)
         ais_ui_update();
     if (pg.at == P_RPTDIR)
         rptdir_ui_update();
+    if (pg.at == P_CODEPLUG)
+        cp_ui_update();
     if (pg.at == P_PRESETS)
         preset_ui_update();
     if (pg.at == P_WEATHER)

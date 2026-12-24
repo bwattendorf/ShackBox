@@ -172,9 +172,13 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_MORSE), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_PRESETS), 34); /* and PRESETS' */
     CHECK_EQ(menu_nav_back(P_PRESETS), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_WEATHER), 35); /* and WEATHER's, the last */
+    CHECK_EQ(menu_nav_back_row(P_WEATHER), 35); /* and WEATHER's */
     CHECK_EQ(menu_nav_back(P_WEATHER), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 36);
+    CHECK_EQ(menu_nav_back_row(P_CODEPLUG), 36);        /* and CODE PLUG's, the last */
+    CHECK_EQ(menu_nav_back(P_CODEPLUG), P_DIGI);
+    CHECK_EQ(menu_nav_digi_page(P_CODEPLUG), 3);        /* the tools page, by PRESETS */
+    CHECK_EQ(menu_digi_tiles[3][6], P_CODEPLUG);
+    CHECK_EQ(MENU_DIGI_N, 37);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
