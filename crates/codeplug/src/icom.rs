@@ -41,8 +41,8 @@ const COLS: [&[&str]; 15] = [
     &["Longitude", "Lon", "Long"],
 ];
 
-/// A D-STAR call as an 8-character field: "W1ABC B" or "W1ABC  B" both
-/// become "W1ABC  B" (the call padded to 7, the port letter last). The
+/// A D-STAR call as an 8-character field: "Q1ABC B" or "Q1ABC  B" both
+/// become "Q1ABC  B" (the call padded to 7, the port letter last). The
 /// length, or 9 for one that cannot be a call field.
 fn norm_call(s: &[u8], out: &mut [u8; 8]) -> usize {
     let s = trim(s);

@@ -313,6 +313,51 @@ that cannot be read (`card read error`), or whose CRC is wrong (`code
 plug damaged (CRC)`; checked once after the file changes, since it reads
 every block).
 
+## The builder
+
+`web/codeplug.html` (no inline script, nothing fetched or uploaded, so it
+runs under the site's strict CSP and offline once loaded) with
+`web/codeplug.js`, the crate's rules in plain JavaScript:
+
+1. Drop files. Each is recognised by its header line (and its name where
+   a header could be two things): our five files; AnyTone Channel,
+   TalkGroups, Zone and DigitalContactList; OpenGD77 Channels, Contacts,
+   TG_Lists, Zones; an Icom repeater list; a CHIRP CSV; a RadioID-style
+   DMR ID list (an NXDN list when its file name says `nxdn`); a DMR
+   contact list. Anything else is listed as not recognised and left out.
+2. Build: our own files load first, then the vendor exports, the
+   repeater lists, CHIRP and the ID lists, all into one book; then the
+   people merge and the shared-ID check.
+3. The report: counts; refused rows (source file, kind, line, reason);
+   what was changed or merged into which channel or destination;
+   receive-only channels. Save CODEPLUG.BIN and the five CSV files.
+
+`node web/test/codeplug.test.js` runs the JavaScript on the crate's
+fixtures and compares the problems, the CSV and the card file with the
+Rust goldens byte for byte.
+
+## C interface
+
+`include/shackbox_codeplug.h` (`crates/shackbox-ffi/src/codeplug_if.rs`),
+integers and pointers only. The caller gives a work area of
+`sbx_cp_size()` bytes (any alignment) and a block reader
+`int read(void *ctx, uint32_t block, uint8_t *buf)` that copies 512
+bytes of CODEPLUG.BIN and returns 1; nothing is allocated.
+
+- `sbx_cp_open` checks the header (refusals `SBX_CP_BAD_READ`, `_MAGIC`,
+  `_VERSION`, `_GEOMETRY`); `sbx_cp_verify` reads every block once and
+  checks the CRC (`_CRC`). `sbx_cp_bad_text` gives the screen text.
+- Lookups (1 found, 0 not, negative on a fault): `sbx_cp_channel` (by
+  number), `sbx_cp_channel_at`, `sbx_cp_zone` + `sbx_cp_zone_channel`,
+  `sbx_cp_dest` (mode, kind, ID: the name of a heard talk group),
+  `sbx_cp_person_by_id` (DMR, NXDN or P25 ID), `sbx_cp_person_by_call`,
+  `sbx_cp_people_by_call` (prefix, paged by `skip`), `sbx_cp_site` +
+  `sbx_cp_site_channel`, `sbx_cp_near` (nearest channels with a
+  position). `sbx_cp_reads` counts blocks read.
+
+`crates/shackbox-ffi/c/test_codeplug.c` opens the Rust golden card file
+through a callback and checks each lookup and each refusal.
+
 ## On the radio
 
 Not built yet (firmware is not touched by this work). What it will need:
