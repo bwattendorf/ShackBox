@@ -849,8 +849,8 @@ written as you touch them, for example MENU > SET > Function.
 MENU > SET (on any MENU page) lists, in order: Tone Control/TBW,
 Function, My Station, DV Set, DV Repeater Monitor Set, QSO/RX Log,
 Connectors, Display, Time Set, Bluetooth Set, WLAN Set, SD Card, Others,
-Battery, DV Modes, DV My Station, Voice Modes. Each goes back to SET on
-its own row.
+Battery, DV Modes, DV My Station, Voice Modes, Setup Wizard. Each goes
+back to SET on its own row.
 
 ![MENU > SET, the first of its groups](../site/manual/img/set-list.png)
 
@@ -1038,6 +1038,35 @@ ShackBox's own group: the AGC and the filter kept for each of LSB, USB, AM
 and FM, WFM stereo or mono, and the SSB transmit bandwidth. MONITOR,
 tones, offset, VOX and TX EQ say "not yet". Status: **PC-tested, radio
 check pending**.
+
+#### SET > Setup Wizard
+
+A few screens that get a new radio going. It opens by itself once, at the
+first start with a settings file that has not seen it (a fresh card, and
+once after updating from a build without it), when the radio is up; SET >
+Setup Wizard runs it again. What the radio already holds is filled in and
+only what is missing gets a screen:
+
+- **Welcome**: what it is for. SKIP leaves it.
+- **Your station** (only if the call sign or grid is missing): the saved
+  call and grid and the GPS's locator. **Use GPS grid** saves the GPS's
+  square; **Use** *call* takes DV My Station's MY CALL; **EDIT** opens SET >
+  My Station and comes back here.
+- **Transmit band plan** (always): the radio's region, the band plan
+  transmit keeps to, and why (the radio's destination code, your choice,
+  or "code not known yet: the narrowest"). **NARROWER** picks a smaller
+  plan, as SET > Function > TX Band Plan does. A wider plan is never offered
+  here: it is set only from the USB console (`tx region us|uk|eu|jp`) with
+  Transmit OFF.
+- **Wi-Fi** (only if no network is chosen): **WLAN SET** opens SET > WLAN
+  Set, where you pick the network and type its password, then comes back
+  here; or edit `WIFI.TXT` in `\IC-705` on the card from a PC.
+- **All set**: a summary. **FINISH** closes it.
+
+The wizard never turns Transmit on, never changes Max TX Power or RF
+POWER, and never widens the band plan: Transmit stays OFF until you turn it
+on in SET > Function > Transmit. FINISH, SKIP or EXIT mark it seen (byte
+939 of the settings). Status: **PC-tested, radio check pending**.
 
 ### MENU 1 pages
 

@@ -2625,7 +2625,8 @@ shackbox.app: certificate approved 10:12, HTTPS enforced.
   asks for what is missing, usually just the band plan and Wi-Fi. This also
   closes the band-plan-by-country gap (ties to the E/UK/J tx_guard fix and
   radio_region.c). Transmit still starts OFF; the wizard never turns it on.
-  Not built.
+  In progress (2026-12-24, branch setup-wizard; not yet on a radio):
+  [Setup wizard](docs/IDEAS.md#setup-wizard).
 
 - Battery runtime estimate and health check (Bruce, 2026-12-21, by voice):
   a status-bar "time left" figure from the actual draw (e.g. "~2 h at this
@@ -2985,6 +2986,9 @@ a heading in docs/IDEAS.md and that every idea there has its line here.
     never copyrighted books.
   - Sound is speaker sidetone only (crates/cw sidetone); practice NEVER keys
     the radio (test that tx_guard sees no request).
+- In progress: [Setup wizard](docs/IDEAS.md#setup-wizard)
+  - Never turns Transmit on, changes the power or widens the band plan
+    (NARROWER only; wider stays the USB console's `tx region`).
 - In progress: [Christmas start-up](docs/IDEAS.md#christmas-start-up)
   - Receive-side audio only: it must never key the radio or go near the
     transmit path (test that tx_guard sees no request).

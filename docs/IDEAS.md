@@ -1295,6 +1295,39 @@ Status: Planned.
   (test that tx_guard sees no request). Paddle or straight key on the KEY
   jack once that driver exists, touchscreen keys until then.
 
+### Setup wizard
+
+Status: In progress (issue #85; branch `setup-wizard`, 2026-12-24;
+host-tested and built, not yet run on a radio).
+
+- Bruce (2026-12-21, by voice): on a fresh install, a short wizard that
+  gets a new user going on day one: callsign, grid (from GPS), their
+  country's band plan, Wi-Fi. It pre-fills from what the radio already
+  holds and asks only for what is missing. Transmit still starts OFF; the
+  wizard never turns it on.
+- Built (app/setup_wiz.c the rules, app/setup_ui.c the page, SET > Setup
+  Wizard): opens once at the first power-up with a settings file that has
+  not seen it (settings byte 939, `setup_done`; every older file shows it
+  once), after the radio is up and its region is decided. Screens:
+  WELCOME; STATION (only if the call or grid is missing: "Use GPS grid"
+  from a fix, "Use <call>" from DV My Station's MY CALL, EDIT hands over to
+  SET > My Station and comes back); PLAN (always: the radio's region, the
+  plan in force and why, NARROWER only); WIFI (only with no network chosen:
+  WLAN SET hands over to SET > WLAN Set, where the password is typed
+  masked, or WIFI.TXT on the card); DONE (a summary; Transmit is OFF).
+  FINISH, SKIP or EXIT mark it seen; SET > Setup Wizard runs it again.
+- Safety: the wizard never keys, never turns Transmit on, never changes
+  Max TX Power or RF POWER, and never widens the band plan. NARROWER is SET >
+  Function > TX Band Plan's own step (menu_nav_region,
+  `tx_guard_set_region(r, 0)`); a wider plan stays the USB console's
+  (`tx region`, Transmit OFF). tools/test_tx_paths.py checks the files.
+- Pre-fill today: what ShackBox already reads (My Station's call and grid,
+  DV My Station's MY CALL, the GPS, the region and destination code, the
+  Wi-Fi module's state). Not yet: the stock radio's own MY CALL from its
+  EEPROM (where stock keeps it is not documented in this repo).
+- To do: Bruce's radio check (fresh card, then an older SETTINGS.BIN;
+  each screen; the hand-overs; that the band plan only narrows).
+
 ### Christmas start-up
 
 Status: In progress.
