@@ -129,6 +129,9 @@ enum icon {
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
     I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
     I_CWMEM,                            /* KEYER's CW memories (KEY SET has the paddle) */
+    I_SSTV,                             /* SSTV: a TV (PICTURE has the frame and hill) */
+    I_WLGW,                             /* WL GW: a mast and a letter (DV GW has the cloud) */
+    I_DIGITAL,                          /* MENU 2's DIGITAL: bits (PRESETS has the stacked cards) */
 };
 
 static lv_layer_t *ilayer;
@@ -191,6 +194,13 @@ static void text(int x, int y, const char *t)
     d.font = &ui_font_bold_16;
     d.text = t;
     lv_draw_label(ilayer, &d, &a);
+}
+
+/* a line through @n points @p (x, y pairs), @w wide: a picture's outline from a table */
+static void poly(const int8_t *p, int n, int w)
+{
+    for (int i = 1; i < n; i++)
+        ln(p[2 * i - 2], p[2 * i - 1], p[2 * i], p[2 * i + 1], w);
 }
 
 /* MENU > DIGITAL's pictures: ours, a few lines each, in the 40 x 30 box */
@@ -340,6 +350,33 @@ static void draw_digi_icon(enum icon ic)
         rect(8, 21, 5, 5, 1, 1);
         rect(17, 21, 15, 5, 1, 1);
         break;
+    case I_SSTV: {                      /* a television: rabbit ears, a screen of scan lines */
+        static const int8_t ears[] = { 13, 1, 20, 8, 27, 1 };
+
+        poly(ears, 3, 2);
+        rect(3, 8, 34, 22, 4, 0);
+        for (int y = 13; y <= 25; y += 4)
+            ln(8, y, 32, y, 1);
+        break;
+    }
+    case I_WLGW: {                      /* a gateway: a mast sending, a letter beside it */
+        static const int8_t flap[] = { 20, 13, 29, 20, 38, 13 };
+
+        ln(9, 9, 9, 29, 2);
+        ln(4, 29, 14, 29, 2);
+        arc(9, 9, 6, 300, 60, 2);
+        arc(9, 9, 6, 120, 240, 2);
+        rect(19, 12, 20, 15, 1, 0);
+        poly(flap, 3, 2);
+        break;
+    }
+    case I_DIGITAL: {                   /* data: bits over a keyed pulse train */
+        static const int8_t pulse[] = { 2, 27, 8, 27, 8, 20, 16, 20, 16, 27, 22, 27, 22, 20, 30, 20, 30, 27, 38, 27 };
+
+        text(2, -2, "0101");
+        poly(pulse, 10, 2);
+        break;
+    }
     case I_CLOUD:                       /* weather: a cloud and rain */
         arc(13, 17, 7, 90, 270, 2);
         arc(21, 13, 9, 180, 360, 2);
@@ -596,7 +633,7 @@ static const struct tile_def menu_tiles[MENU_PAGES][10] = {
       { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
     { { STR_MENU_TILE_DV_MEMORY, I_DVMEM, A_DVMEM, 0 }, { STR_MENU_TILE_CS, I_CS, A_CS, 0 }, { STR_MENU_TILE_CD, I_CD, A_HISTORY, 0 },
       { STR_MENU_TILE_DV_A_RPLY, I_REPLY, A_REPLY, 0 }, { STR_MENU_TILE_DV_GW, I_GW, A_HOTSPOT, 0 }, { STR_MENU_TILE_PICTURE, I_PICTURE, A_PICTURE, 0 },
-      { STR_MENU_TILE_GPS, I_GPS, A_GPS, 0 }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF, 0 }, { STR_MENU_TILE_DIGITAL, I_PRESET, A_DIGI, 0 },
+      { STR_MENU_TILE_GPS, I_GPS, A_GPS, 0 }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF, 0 }, { STR_MENU_TILE_DIGITAL, I_DIGITAL, A_DIGI, 0 },
       { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
     /* ShackBox's: the DIGITAL modes used most, a touch each (back: here) */
     { { STR_NAV_DIGI_FT8, I_FT8, A_OPEN, P_FT8 }, { STR_NAV_DIGI_APRS, I_PIN, A_OPEN, P_APRS },
@@ -1453,7 +1490,7 @@ static enum icon digi_icon(enum page p)
     case P_OLIVIA: return I_OLIVIA;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
-    case P_SSTV: return I_PICTURE;
+    case P_SSTV: return I_SSTV;
     case P_NAVTEX: return I_NAVTEX;
     case P_ACARS: return I_PLANE;
     case P_APRS: return I_PIN;
@@ -1462,7 +1499,7 @@ static enum icon digi_icon(enum page p)
     case P_BBS: return I_SERVER;
     case P_ARDOP: return I_ARQ;
     case P_WINLINK: return I_MAIL;
-    case P_WLGW: return I_GW;
+    case P_WLGW: return I_WLGW;
     case P_PCTX: return I_PC;
     case P_DR: return I_ROUTE;
     case P_HOME: return I_HOUSE;
@@ -1482,7 +1519,7 @@ static enum icon digi_icon(enum page p)
     case P_VMEM: return I_SPEAKER;
     case P_DMM: return I_DMM;
     case P_APPS: return I_APPS;
-    default: return I_PRESET;
+    default: return I_DIGITAL;          /* a mode with no picture of its own: DIGITAL's (none: test_menu_tiles.py) */
     }
 }
 
