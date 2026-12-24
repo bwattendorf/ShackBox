@@ -256,9 +256,20 @@ HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock
             app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_card.c app/world_st.c \
             app/lookup_view.c app/timeset.c app/hs_pos.c apps/hamclock/hc_clock.c \
             $(KIT_SRC)
-APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN
+# The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
+# decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
+# 12 kHz through the library's converter, on a task of its own. Receive
+# only, so no --app-tx: nothing in them asks for a transmission
+# (tools/test_tx_paths.py; tests/test_cwskim.c and the others link
+# tx_guard and see no request). Started from MENU 2 > DIGITAL > APPS (the
+# card's app list): no tile, nothing in APP.BIN.
+RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
+# CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
+CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(RXKIT_SRC) $(KIT_SRC)
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN
 apps: $(APPS)
-$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapp
+$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapps/rxkit -Iapp
+$(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
 $(OUT)/obj/apps/freedv/%.o: CFLAGS += -Imodes -Ivocoder
 # shackbox-modes' library (below): its default set here, before the first
 # := line that reads it (tools/test_relink.py)
@@ -292,6 +303,14 @@ $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/FREEDV.elf fdv_task apps/freedv/fdv_run.h:FDV_STACK \
        16384 --via $(FDV_VIA) --stop $(FDV_VLA),\
     --app FREEDV --app-version 0.1 --app-tx))
+# CWSKIM.BIN: the skimmer's 64 KB and its alerts' few in its own .bss. Its
+# task's stack is not bounded by stack_depth.py: the skimmer's spectrum
+# median (Rust core's select_nth_unstable) recurses, so it has no static
+# bound; "skim" on the console says how much of it was never used
+$(OUT)/apps/CWSKIM.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0,\
+    --app CWSKIM --app-version 0.1))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -588,6 +607,14 @@ export TEST_SRC_hc_clock := app/timeset.c apps/hamclock/hc_clock.c
 TESTS += hc_app
 export TEST_SRC_hc_app := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit lib/handover.c lib/app_image.c \
     app/world_card.c app/world_map.c app/sun.c app/maiden.c
+# test_cwskim: CWSKIM.BIN's skimmer and alerts (apps/cwskim/skim_run.c) on
+# the app's receive audio (apps/rxkit/rx_feed.c) with shackbox-modes' own
+# skimmer, its PC build, when that build has it; tx_guard linked, never
+# asked. Without the library only that it was not run is said.
+TESTS += cwskim
+SKIM_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_skimalert_feed' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_cwskim := -Iapps/rxkit -Iapps/cwskim drivers/tx_guard.c \
+    $(if $(SKIM_HOST_LIB),apps/rxkit/rx_feed.c apps/cwskim/skim_run.c $(SKIM_HOST_LIB) -lpthread -ldl,-DCWSKIM_NO_LIB)
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c
@@ -661,7 +688,7 @@ export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LI
 # to the ARM library by default; without it that part of the test says so
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
-$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN: $(wildcard $(SBX_MODES_LIB))
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/CWSKIM.BIN: $(wildcard $(SBX_MODES_LIB))
 $(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # test_update: the online update's radio side (app/update.c, app/upd_sweep.c,

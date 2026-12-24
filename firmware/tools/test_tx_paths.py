@@ -542,7 +542,14 @@ def main():
                  "app/wx.c", "app/wx.h", "app/wx_ui.c", "app/wx_ui.h",
                  "app/lookup_view.c", "app/lookup_view.h", "app/lookup_ui.c", "app/lookup_ui.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
-                 "wifi/udp_bcast.h"):
+                 "wifi/udp_bcast.h",
+                 "apps/rxkit/rx_feed.c",
+                 "apps/rxkit/rx_feed.h",
+                 "apps/rxkit/rx_ui.c",
+                 "apps/rxkit/rx_ui.h",
+                 "apps/cwskim/skim_run.c",
+                 "apps/cwskim/skim_run.h",
+                 "apps/cwskim/cwskim_app.c"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
