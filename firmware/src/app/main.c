@@ -142,6 +142,7 @@
 #include "morse_card.h"
 #include "morse_play.h"
 #include "startup_cw.h"
+#include "setup_ui.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
 #include "apps.h"
@@ -402,6 +403,7 @@ static void gui_task(void *arg)
             }
             radio_sub_apply();          /* the sub-CPU's part of tuning */
             radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported (radio_region.h) */
+            setup_ui_poll(now_ms());    /* the first-run setup wizard, once, when the radio is up (setup_ui.h) */
             switch (ui_request) {
             case UI_REQ_MAIN:   radio_ui_show(); break;
             case UI_REQ_DEBUG:  lv_screen_load(debug_scr); break;
