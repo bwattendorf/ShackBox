@@ -39,6 +39,7 @@
 #include "tx_guard.h"
 #include "duplex.h"
 #include "alc_peak.h"
+#include "tx_cal.h"
 #include "cw_key.h"
 #include "ssb_rx.h"
 #include "rx_dsp.h"
@@ -2484,24 +2485,13 @@ static void alc_word(void)
     cmd(0x6F000000 | (uint32_t)alc_sent);
 }
 
-/* Po in mW from a FORL reading on @band: the Po table's points, straight
- * lines between them; -1 with no table */
+/* Po in mW from a FORL reading on @band: the band's Po table through
+ * tx_cal_po_mw (tx_cal.h); -1 with no table */
 int radio_tx_po_mw(int band, int forl)
 {
-    static const int mw[7] = { 0, 100, 500, 1000, 2500, 5000, 10000 };
-    int g = bias_group(band), i;
-    const uint16_t *t;
+    int g = bias_group(band);
 
-    if (g < 0 || cal_po[g][6] == 0)
-        return -1;
-    t = cal_po[g];
-    if (forl <= 0)
-        return 0;
-    for (i = 0; i < 5 && forl > t[i + 1]; i++)
-        ;
-    if (t[i + 1] == t[i])
-        return mw[i];
-    return mw[i] + (mw[i + 1] - mw[i]) * (forl - t[i]) / (t[i + 1] - t[i]);
+    return g < 0 ? -1 : tx_cal_po_mw(cal_po[g], forl);
 }
 
 /* The reflection coefficient |G| x 1023 from FORL and REFL, as stock's

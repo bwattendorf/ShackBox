@@ -81,6 +81,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c
 DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
 DRIVERS += drivers/vox.c          # VOX (#118)
+DRIVERS += drivers/tx_cal.c       # the Po meter from the radio's Po table
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
            remote/restart.c remote/dsp_cmd.c remote/guard.c remote/tramp.S
@@ -523,6 +524,8 @@ export TEST_SRC_nt_tx := $(TEST_SRC_hs_frame) app/hbp.c app/sha256.c app/m17net.
 # events through the tap's ring into each network's packets, read back
 TESTS += hs_relay
 export TEST_SRC_hs_relay := $(TEST_SRC_nt_tx)
+# the Po meter from the radio's Po table (drivers/tx_cal.c), against the 12-23 bench
+TESTS += tx_cal
 # a console command and its voc task job (app/voc_wait.c): a late end answers no later command
 TESTS += voc_wait
 export TEST_SRC_voc_wait := app/voc_wait.c
