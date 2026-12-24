@@ -109,6 +109,16 @@ the submode. STATION_CALLSIGN is SET > My Station's call (empty: left out).
 
 ## Phase 2 (not built)
 
+**POTA said no to its current API (2026-12-24).** Asked by email, POTA
+answered that its API "is not intended for public use" and that it does
+"not support the use of our API by 3rd parties", and that a public API is
+coming "in the short term future" (announcements:
+parksontheair.substack.com). So nothing in ShackBox fetches from or posts
+to api.pota.app: no POTA spot list over Wi-Fi and no POTA self-spot until
+POTA publishes its public API and its terms allow it. Logging, the
+10-contact count and ADIF (from POTA's published rules) are not affected.
+The research below is kept only as history. See docs/SERVICES.md.
+
 - **Spot lists over Wi-Fi** instead of copied files.
 - **Self-spot** from the queue when Wi-Fi comes back.
 - **Park-to-park** (both references in one contact), a park/summit database,

@@ -4,7 +4,9 @@
  * and fuzzed input).
  *
  * Phase 1 reads the list from a file on the card (pota.h: POTASPOT.JSN,
- * SOTASPOT.JSN), which phase 2 fetches over Wi-Fi. The formats, from
+ * SOTASPOT.JSN). Fetching them over Wi-Fi waits: POTA said its current API
+ * is not for third parties (2026-12-24, docs/SERVICES.md), and SOTA has
+ * not answered. The formats, from
  * what the sites served on 2026-12-17 (docs/POTA_SOTA.md):
  *   POTA  api.pota.app/spot/activator: an array of objects with
  *         "activator", "reference", "frequency" (kHz, a string: "14062"),
