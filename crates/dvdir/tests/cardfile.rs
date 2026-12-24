@@ -60,6 +60,35 @@ fn round_trip_every_field() {
 }
 
 #[test]
+fn fcs_entry_round_trips_and_is_greyed_out() {
+    let mut fcs = Entry::new(Kind::FcsReflector);
+    fcs.number = 199;
+    fcs.set_name(b"FCS00199");
+    fcs.set_loc(b"Test Room");
+    let entries = [fcs];
+    let bytes = build(&entries, 0);
+    let dir = Dir::open(&bytes).unwrap();
+    let got = dir.get(0).unwrap();
+    assert_eq!(got, entries[0]);
+    assert!(!got.supported, "FCS carried, not linkable yet");
+    assert_eq!(got.port, 0, "FCS has no stored port (derived from the id)");
+    assert!(got.host_bytes().is_empty());
+    // A favourite of an FCS room is keyed by its number, so it survives a
+    // directory rebuild.
+    let k = FavKey::of(&got);
+    assert_eq!(k.kind, Kind::FcsReflector);
+    assert_eq!(k.number, 199);
+    // supported_only filters FCS out.
+    let q = Query {
+        kinds: 0,
+        name: b"",
+        country: b"",
+        supported_only: true,
+    };
+    assert_eq!(dir.find(&q).count(), 0);
+}
+
+#[test]
 fn support_flag_defaults_per_kind() {
     let entries = [
         Entry::new(Kind::DstarXrf),

@@ -26,10 +26,15 @@ Nothing in this directory holds a password and nothing here keys the radio.
 | 8 | D-STAR DCS | **no** — carried, greyed out |
 | 9 | D-STAR repeater | n/a (tunes, not a network link) |
 | 10 | talk-group name | n/a |
+| 11 | FCS (C4FM) reflector room | **no** — carried, greyed out |
 
-DPlus (REF) and DCS are listed so the operator can see them, but their link
-handshakes are not built (see `crates/hsnet` on `cloud/hotspot-nets`), so an
-entry's `supported` byte is 0 for them and the picker greys them out.
+DPlus (REF), DCS and FCS are listed so the operator can see them, but their
+link handshakes are not built (see `crates/hsnet` on `cloud/hotspot-nets`), so
+an entry's `supported` byte is 0 for them and the picker greys them out. An
+FCS room carries no host or port in its list (both are derived from the room
+id at link time, per the FCS host-file description), so an FCS entry's host is
+empty and its port 0; its `name` is the `FCS…` designator (server + room) and
+its `number` is the digits after `FCS` (so `FCS00199` → number 199).
 
 ## Byte layout
 
@@ -97,6 +102,13 @@ from DVRef lists sets header flags bit 0 and the reader shows the credit
 attribution line when it writes such a file. The records are reshaped into
 this format (that is the "changes were made" the licence asks to state).
 
+DVRef's documented list endpoints are YSF, DMR networks, M17 (MREFD), P25 and
+NXDN (`tools/dvdir_fetch.py` `SOURCES`; its D-STAR listings are disabled). FCS
+and XLX are **not** DVRef endpoints: they are read from their own published
+host files (`FCS_Hosts.txt`, `XLXHosts.txt`) passed with `--from`, so a build
+that includes only those does not set the DVRef flag. One DVDIR.BIN can mix
+any of these sources; the DVRef flag is set when any DVRef list contributed.
+
 ## Source list formats the builder reads
 
 `tools/dvdir_fetch.py` and `crates/dvdir/src/parse.rs` read the published
@@ -108,6 +120,10 @@ source and date). One entry per line; a line is ignored from its first `#`.
 - XLX (`XLXHosts.txt`): `name;host;default_room` (name is the XLX number;
   room 4001 = module A).
 - YSF (`YSFHosts.txt`): `id;name;description;host;port;default_room`.
+- FCS (`FCS_Hosts.txt`): `designator;name;[description]` (the designator is
+  `FCS` + digits, server + room, e.g. `FCS00199`). No host or port in the
+  file: both are derived from the room id at link time, so the entry's host
+  stays empty. FCS is carried but not linkable yet (greyed out).
 - M17 (`M17Hosts.txt`): `name host port` (name like `M17-XXX`; module at
   link time; default UDP port 17000).
 - P25 (`P25Hosts.txt`), NXDN (`NXDNHosts.txt`): `number host port`.

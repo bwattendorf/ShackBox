@@ -106,6 +106,18 @@ impl Parser {
         self.track(r)
     }
 
+    /// `FCSHosts.txt`: `designator;name[;description]` (semicolon). The
+    /// designator is `FCS` followed by digits (the server and room, e.g.
+    /// `FCS00199` = FCS001 room 99); `name` and any description are the room
+    /// text. There is **no host or port in the file**: the reflector address
+    /// and port are derived from the room ID at link time, so the entry's
+    /// host stays empty. FCS is carried but not linkable yet
+    /// ([`Kind::FcsReflector`] is unsupported).
+    pub fn fcs_line(&mut self, raw: &[u8]) -> Result<Option<Entry>, LineError> {
+        let r = fcs_line_inner(raw);
+        self.track(r)
+    }
+
     /// A D-STAR reflector host line: `name host` (whitespace). `kind` must
     /// be one of [`Kind::DstarXrf`], [`Kind::DstarRef`], [`Kind::DstarDcs`].
     pub fn dstar_reflector_line(
@@ -367,6 +379,40 @@ fn ysf_line_inner(raw: &[u8]) -> Result<Option<Entry>, LineError> {
     copy_text(&mut e.loc, trim(fields.get(2).copied().unwrap_or(&[])));
     set_host(&mut e.host, trim(fields.get(3).copied().unwrap_or(&[])))?;
     e.port = port(trim(fields.get(4).copied().unwrap_or(&[])))?;
+    Ok(Some(e))
+}
+
+/// `designator;name[;description]` (semicolon), an FCS reflector room. The
+/// designator is `FCS` + digits; there is no host or port in the file (both
+/// are derived from the room ID), so the host stays empty.
+fn fcs_line_inner(raw: &[u8]) -> Result<Option<Entry>, LineError> {
+    let line = strip_comment(raw);
+    if line.is_empty() {
+        return Ok(None);
+    }
+    let mut f: [&[u8]; MAX_COLS] = [&[]; MAX_COLS];
+    let n = split(line, b';', &mut f).ok_or(LineError::TooLong)?;
+    let fields = f.get(..n).unwrap_or(&[]);
+    if n < 1 {
+        return Err(LineError::Short);
+    }
+    let des = trim(fields.first().copied().unwrap_or(&[]));
+    // The designator must be "FCS" (any case) followed by at least one digit.
+    if des.len() < 4 || !des.get(..3).is_some_and(|s| s.eq_ignore_ascii_case(b"FCS")) {
+        return Err(LineError::BadValue);
+    }
+    let digits = des.get(3..).unwrap_or(&[]);
+    if digits.is_empty() || !digits.iter().all(|c| c.is_ascii_digit()) {
+        return Err(LineError::BadValue);
+    }
+    let mut e = Entry::new(Kind::FcsReflector);
+    copy_text(&mut e.name, des);
+    // The room id's digits (server + room); saturates past u32 rather than
+    // refusing a very long designator.
+    e.number = u32_dec(digits).unwrap_or(0);
+    // The room name/description, if the file carries it, goes in `loc`.
+    copy_text(&mut e.loc, trim(fields.get(1).copied().unwrap_or(&[])));
+    // No host or port: they are derived from the room id at link time.
     Ok(Some(e))
 }
 
