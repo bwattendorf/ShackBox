@@ -1566,6 +1566,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   (or never connects) until that one's written answer is recorded in
   docs/SERVICES.md; a yes still keeps its feature OFF by default for users.
   Private email addresses are never written on the site.
+- MSK144 and FST4W held (Bruce, 2026-12-24): our own codes cannot decode
+  real signals, so the card app ships as JT9 only (JT9.BIN; MSK144/FST4W
+  compiled out behind a flag, default off). Research (scratchpad
+  msk144-fst4w-sources.md): the LDPC matrices (MSK144 (128,90) and (32,16),
+  FST4W (240,74)) and MSK144's CRC-13 and Sh details are published only in
+  WSJT-X's GPL source; everything else is in the QEX papers and the FST4
+  Quick-Start Guide. Asking K1JT/K9AN to release them: "No let's hold off
+  for now". Never recover the matrices black-box from WSJT-X's programs
+  without Bruce's decision; never read its source.
 - AllStarLink asked (Bruce, 2026-12-24): posted to community.allstarlink.org
   (Third-Party Apps, W1BAW account), awaiting moderator approval; AllStar
   stays OFF (never connects) until their answer is recorded. Bruce's
