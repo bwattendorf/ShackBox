@@ -18,6 +18,12 @@
 #include "https_get.h"
 #include "../wifi/wifi.h"
 
+void heard_run_settings(struct heard_run_set *out)
+{
+    SETTINGS_FIELD(ft8_call, &out->ft8_call);
+    SETTINGS_FIELD(heard, &out->heard);
+}
+
 #if HEARD_BUILD
 
 /* the map the GUI draws, and the planner's times: the Wi-Fi task's, read
@@ -103,7 +109,7 @@ static void do_query(int which, const char *call, int call_len, int64_t utc)
     }
 }
 
-void heard_run_poll(uint32_t now_ms, const struct settings *s)
+void heard_run_poll(uint32_t now_ms, const struct heard_run_set *s)
 {
     uint32_t mono_s = now_ms / 1000u;
     struct heard_in in;
@@ -209,7 +215,7 @@ void heard_run_info(void)
 
 #else /* !HEARD_BUILD */
 
-void heard_run_poll(uint32_t now_ms, const struct settings *s)
+void heard_run_poll(uint32_t now_ms, const struct heard_run_set *s)
 {
     (void)now_ms;
     (void)s;

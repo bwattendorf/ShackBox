@@ -6,7 +6,11 @@ so this reads the source: in wifi.c every struct settings is static (off
 the Wi-Fi task's 8 KB stack, which the heard fetch's buffers share), and
 every settings_get(&X) there is followed, in the same block, by a wipe of
 X (memset(&X, 0, sizeof X)) and a compiler barrier on it, so no copy of a
-password stays in RAM after it is read. Exit 1 on a failed check."""
+password stays in RAM after it is read. Since ramfree (2026-12-23) the
+heard planner, the only reader there, takes two fields through
+heard_run_settings (app/heard_run.c) and no struct settings at all: then
+that function must copy only ft8_call and heard, so no password is copied
+in the first place. Exit 1 on a failed check."""
 import re
 import sys
 from pathlib import Path
@@ -52,7 +56,22 @@ def enclosing_block(s, i):
 s = strip_comments(src)
 decls = list(re.finditer(r"^[ \t]*(static[ \t]+)?struct[ \t]+settings[ \t]+(\w+)[ \t]*;", s, flags=re.M))
 gets = list(re.finditer(r"settings_get\s*\(\s*&\s*(\w+)\s*\)", s))
-ok(len(gets) > 0, "wifi.c reads the settings somewhere (the check has something to check)")
+fields = re.search(r"heard_run_settings\s*\(\s*&\s*\w+\s*\)", s)
+ok(len(gets) > 0 or fields is not None,
+   "wifi.c reads the settings somewhere (the check has something to check)")
+if fields is not None:
+    # the two fields only: heard_run_settings's body copies ft8_call and heard,
+    # through SETTINGS_FIELD, and nothing else of the settings
+    run = strip_comments((Path(__file__).resolve().parent.parent / "src" / "app" / "heard_run.c")
+                         .read_text(errors="replace"))
+    m = re.search(r"void\s+heard_run_settings\s*\([^)]*\)\s*\{", run)
+    body = enclosing_block(run, m.end()) if m else ""
+    ok(m is not None, "heard_run.c defines heard_run_settings")
+    copied = re.findall(r"SETTINGS_FIELD\s*\(\s*(\w+)\s*,", body)
+    ok(sorted(copied) == ["ft8_call", "heard"],
+       "heard_run_settings copies ft8_call and heard only (copies %s)" % copied)
+    ok(re.search(r"settings_(get|read)\s*\(", body) is None,
+       "heard_run_settings makes no other copy of the settings")
 for d in decls:
     ok(d.group(1) is not None, "wifi.c: struct settings %s is static (off the Wi-Fi task's stack)" % d.group(2))
 for g in gets:

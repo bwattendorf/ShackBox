@@ -37,13 +37,21 @@ struct heard_map {
     uint32_t seq;                       /* moves on with every change */
 };
 
-struct settings;
+/* the settings heard_run_poll reads: these two fields, not a whole struct
+ * settings (heard_run_settings fills it) */
+struct heard_run_set {
+    char ft8_call[12];                  /* settings.ft8_call */
+    uint8_t heard;                      /* settings.heard */
+};
+
+/* any task: @out from the settings now */
+void heard_run_settings(struct heard_run_set *out);
 
 /* the Wi-Fi task, every pass (it keeps to once a second itself): the
  * settings and the network into the planner, a due query built and sent
  * (the HTTPS fetch; a stub until it is wired), the answer -- once wired --
  * parsed into the map and cached */
-void heard_run_poll(uint32_t now_ms, const struct settings *s);
+void heard_run_poll(uint32_t now_ms, const struct heard_run_set *s);
 
 /* any task: replace the map's spots (@n capped at HEARD_MAX, copied). The
  * sim feeds made-up spots this way; once the fetch is wired the parse path

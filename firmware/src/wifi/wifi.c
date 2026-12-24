@@ -547,15 +547,12 @@ static void wifi_task(void *arg)
         busy |= tcp_stream_poll(st.state == WIFI_CONNECTED);   /* Winlink: the CMS and the gateway list (tcp_stream.h) */
         {   /* "who heard my call": the planner, paced; the fetch itself is
              * not wired yet (app/heard_run.h, docs/cloud/heard-fetch.md).
-             * The settings copy holds the hotspot and other passwords (#107):
-             * off this task's stack (static: only this task runs here) and
-             * wiped once read, so no copy outlives the call */
-            static struct settings hs;
+             * Only the two fields it reads are copied, so no copy of the
+             * settings' hotspot and other passwords is made here (#107) */
+            struct heard_run_set hs;
 
-            settings_get(&hs);
+            heard_run_settings(&hs);
             heard_run_poll(now_ms(), &hs);
-            memset(&hs, 0, sizeof hs);
-            __asm__ volatile("" : : "r"(&hs) : "memory");      /* the wipe is kept */
         }
         if (netcon_listening() != con_listening || netcon_client() != con_client) {
             con_listening = netcon_listening();     /* for the WLAN page */
