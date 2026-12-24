@@ -2740,7 +2740,8 @@ def duplex_paths(root, files, radio):
     ok(tr != "" and not re.search(r"\bsub_tx\b|pin_set\(|rf_dac\(|\btx_on\(|fpga_link_word00\(|radio\.hz\s*=", tr),
        "tx_retune(): no keying, no drive, no display change")
     ok(re.search(r"route\.band\s*!=\s*radio\.band", tr) is not None and "sub_sent != route.sub_hz" in tr
-       and "radio_pll_unlk()" in tr and "delay_ms(DUP_SETTLE_MS)" in tr,
+       and "radio_pll_unlk()" in tr and re.search(r"ms < LO_LOCK_MS;[^}]*delay_ms\(50\);\s*tx_guard_beat\(\);", tr) is not None
+       and tr.find("LO_LOCK_MS") < tr.find("radio_pll_unlk()"),
        "tx_retune(): the band record kept, waits for the sub-CPU's frequency, settles, reads UNLK")
     rr = body(radio, "rx_retune")
     ok(rr != "" and not re.search(r"\bsub_tx\b|pin_set\(|rf_dac\(", rr), "rx_retune(): frequency words only")

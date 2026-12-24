@@ -1908,15 +1908,15 @@ void radio_sub_apply(void)
  * front end, the display or the band memory, and never in another band
  * record (refused: its filters would be the receiver's). The gui task
  * sends the LO's frequency (radio_sub_apply), so this waits until it
- * has, DUP_SEND_MS at most, then DUP_SETTLE_MS more for the sub-CPU to set
- * the LMX2571 (which locks in well under a millisecond), and reads its
- * UNLK. Transmitting on 146.340 is then what transmitting simplex on
+ * has, DUP_SEND_MS at most, then LO_LOCK_MS more, the margin UNLK is
+ * trusted after everywhere else (radio_lo_bad: the sub-CPU takes the
+ * frequency over its link first, the LMX2571 locks in well under a
+ * millisecond), beating tx_guard every 50 ms, and reads its UNLK. Transmitting on 146.340 is then what transmitting simplex on
  * 146.340 is; the sub-CPU's transmit (sub_tx, tx_on) comes after, on the
  * same link, so behind the frequency. 1: ready to key. 0: not (not sent
  * in time, unlocked, another band record): nothing is keyed, the caller
  * refuses and tunes back (rx_retune). */
 #define DUP_SEND_MS   200
-#define DUP_SETTLE_MS 50
 
 static int tx_retune(uint32_t hz)
 {
@@ -1932,8 +1932,10 @@ static int tx_retune(uint32_t hz)
     tx_guard_beat();
     if (sub_sent != route.sub_hz)
         return 0;
-    delay_ms(DUP_SETTLE_MS);
-    tx_guard_beat();
+    for (int ms = 0; ms < LO_LOCK_MS; ms += 50) {
+        delay_ms(50);
+        tx_guard_beat();
+    }
     return hz < 25000000u || !radio_pll_unlk();     /* the LO from 25 MHz up */
 }
 
