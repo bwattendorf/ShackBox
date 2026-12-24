@@ -74,6 +74,21 @@ moves to tomorrow morning, before the 10:00 merge. Splash (Bruce, same
 time): "the splash screen is not showing up on startup ... fix this for
 the AM build": #110, site cards had no SPLASH.BMP since 12-19.
 
+**MISSING TRANSMIT FEATURES FOR THE RELEASE (Bruce, 2026-12-23 ~21:00):**
+"I wanted that for release tomorrow", then "Can also add the other
+function that was for after release": every item of docs/IDEAS.md
+"Missing transmit features" (#111-#124) is built for the 10:00 release
+on bench-1223: duplex/offset and auto repeater, CTCSS/DCS encode, tone
+squelch, 1750 Hz burst, DSB transmit, FM noise squelch, 750 us
+pre-emphasis, XIT/split, busy channel lockout, D-STAR TX message, then
+VOX, full break-in, tone scan. Each with failing-first tests, through
+tx_guard, and a key-up check with Bruce at the bench (1 %, dummy load,
+tinySA) before it is in the release; anything that misses its bench
+check ships OFF or refused. AH-705 tuner start only if its control is
+known (research first). Also tonight on bench-1223: the FM fixes
+(3da7009b deviation clamp, b0923e9f softer channel filter, 19d56864
+speaker high-pass).
+
 **SITE CARD FPGA (Bruce, 2026-12-23 ~13:10):** put today's second build
 (master 8e8af6174) on shackbox.app's SD builder once its UI self-test
 passes, with OUR fixed2 FPGA (sha256 32ef3025..., sportpair + txcic +
