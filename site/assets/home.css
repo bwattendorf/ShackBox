@@ -412,3 +412,12 @@ dialog#lightbox[open] { animation: zoom .25s ease; }
 .fb-form input:focus, .fb-form select:focus, .fb-form textarea:focus { outline: 2px solid var(--accent-2); outline-offset: 1px; }
 .fb-form button { justify-self: start; margin-top: .4rem; }
 .fb-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Services and permissions page tables */
+.tbl-wrap { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+table.svc { border-collapse: collapse; width: 100%; font-size: .9rem; }
+table.svc th, table.svc td { text-align: left; vertical-align: top; padding: .5rem .65rem; border-bottom: 1px solid var(--line); }
+table.svc thead th { background: var(--bg-alt); color: var(--fg); white-space: nowrap; }
+table.svc tbody th { color: var(--fg); font-weight: 600; min-width: 9rem; }
+table.svc td { color: var(--muted); }
+table.svc tr:last-child th, table.svc tr:last-child td { border-bottom: 0; }
