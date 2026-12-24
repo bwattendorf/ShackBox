@@ -48,8 +48,9 @@
         { "type": "label", "style": "tag", "x": 338, "y": 29, "bind": "tag_agc" },
         { "type": "label", "style": "tag", "x": 386, "y": 29, "bind": "tag_split" },
         // FM's tone squelch ("TSQL 88.5"): FM only, where AGC's tag is in
-        // the other modes (none in FM)
-        { "type": "label", "style": "tag", "x": 338, "y": 29, "bind": "tag_tone" },
+        // the other modes (none in FM), 4 px further left so that "T 254.1"
+        // ends before DUP-/SPLIT (tools/test_tone_wiring.py measures it)
+        { "type": "label", "style": "tag", "x": 334, "y": 29, "bind": "tag_tone" },
         // WFM's RDS where the tags above are (none of them in WFM): the
         // station's name in a fixed width (8 characters: a name that
         // scrolls does not move the text), then its text; the program

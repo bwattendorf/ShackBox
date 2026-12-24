@@ -18,6 +18,9 @@ normal or reversed) and the 1750 Hz tone burst. Built 2026-12-23 (branch
   DTCS, the code (023 N by default; the 104 N codes, then the 104 R
   codes).
 - The main screen shows a tag in FM: `T 88.5`, `TSQL 88.5`, `DTCS 023N`.
+  While DUP-/DUP+/SPLIT or RIT/dTX shows on the same row, TSQL and DTCS
+  show the mode alone (`TSQL`, `DTCS`) so the tags do not print over
+  each other; TONE's `T 88.5` fits as it is.
 - Saved in SETTINGS.BIN bytes 888..895 (docs/SETTINGS_MAP.md; 952..959
   on the ctcss branch, moved after duplex's at the integration). An older
   file reads OFF.

@@ -102,7 +102,10 @@ int tone_scan_step(struct tone_scan *s, int reading, uint32_t now_ms);
 /* "OFF", "TONE", "TSQL", "DTCS" */
 const char *tone_mode_name(int mode);
 
-/* the main screen's tag: "" (OFF), "T 88.5", "TSQL 88.5", "DTCS 023N" */
+/* the main screen's tag: "" (OFF), "T 88.5", "TSQL 88.5", "DTCS 023N";
+ * and its short form for when DUP/SPLIT or RIT shares the row: "TSQL",
+ * "DTCS" (TONE's "T 88.5" fits as it is) */
 void tone_tag(const struct tone_cfg *c, char *buf, int n);
+void tone_tag_short(const struct tone_cfg *c, char *buf, int n);
 
 #endif

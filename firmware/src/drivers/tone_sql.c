@@ -179,3 +179,13 @@ void tone_tag(const struct tone_cfg *c, char *buf, int n)
         format(buf, n, "DTCS %d%d%d%c", c->dcs >> 6 & 7, c->dcs >> 3 & 7, c->dcs & 7,    /* octal: lib's format has no %o */
                c->dcs_inv ? 'R' : 'N');
 }
+
+void tone_tag_short(const struct tone_cfg *c, char *buf, int n)
+{
+    if (c->mode == TONE_TSQL || c->mode == TONE_DTCS) {
+        if (n > 0)
+            format(buf, n, "%s", tone_mode_name(c->mode));
+    } else {
+        tone_tag(c, buf, n);
+    }
+}

@@ -243,6 +243,22 @@ static void test_tag(void)
     CHECK(!strcmp(b, "DTCS 754R"));
     tone_tag(&c, b, 5);
     CHECK_EQ((int)strlen(b), 4);
+    /* the short form (DUP/SPLIT or RIT on the row too): the mode alone,
+       TONE's as the long form; nothing when OFF; cut to the buffer */
+    tone_tag_short(&c, b, sizeof b);
+    CHECK(!strcmp(b, "DTCS"));
+    c.mode = TONE_TSQL;
+    tone_tag_short(&c, b, sizeof b);
+    CHECK(!strcmp(b, "TSQL"));
+    c.mode = TONE_TONE;
+    tone_tag_short(&c, b, sizeof b);
+    CHECK(!strcmp(b, "T 254.1"));
+    c.mode = TONE_OFF;
+    tone_tag_short(&c, b, sizeof b);
+    CHECK(!strcmp(b, ""));
+    c.mode = TONE_TSQL;
+    tone_tag_short(&c, b, 3);
+    CHECK(!strcmp(b, "TS"));
     CHECK(!strcmp(tone_mode_name(TONE_OFF), "OFF"));
     CHECK(!strcmp(tone_mode_name(TONE_TONE), "TONE"));
     CHECK(!strcmp(tone_mode_name(TONE_TSQL), "TSQL"));

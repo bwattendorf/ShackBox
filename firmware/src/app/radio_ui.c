@@ -1944,6 +1944,19 @@ static void icon_states(struct ui_status *st)
         st->sd = card_result > 0 || card_result == E_NOCARD ? UI_SD_NONE : UI_SD_ERROR;
 }
 
+/* SPLIT's place on the tag row (txfreq.h); else FM/DV duplex in force
+ * here, manual or the Auto Repeater's (drivers/duplex.h): where a key-up
+ * would transmit; "" when neither */
+static const char *split_place_text(void)
+{
+    int from_auto, d;
+
+    if (txfreq_split())
+        return tr(STR_RADIO_SPLIT);
+    d = radio.rx ? duplex_dir_at(tuned_mode(), tuned(), &from_auto) : DUP_SIMPLEX;
+    return d == DUP_SIMPLEX ? "" : duplex_name(d);
+}
+
 static void get(int bind, struct ui_value *v)
 {
     static char text[32];               /* shown (copied) before the next call */
@@ -1976,25 +1989,21 @@ static void get(int bind, struct ui_value *v)
         case B_TAG_ATT:  v->text = hf && radio.preamp == RADIO_ATT ? tr(STR_RADIO_ATT) : ""; break;
         case B_TAG_AGC:  v->text = radio.rx && radio_func_ok(RADIO_FUNC_AGC, radio.mode)
                                    ? tr_id(agc_tags[agc_now()]) : ""; break;
-        default:         /* SPLIT's place (txfreq.h); else FM/DV duplex in force here, manual or
-                            the Auto Repeater's (drivers/duplex.h): where a key-up would transmit */
-            if (txfreq_split()) {
-                v->text = tr(STR_RADIO_SPLIT);
-            } else {
-                int from_auto;
-                int d = radio.rx ? duplex_dir_at(tuned_mode(), tuned(), &from_auto) : DUP_SIMPLEX;
-
-                v->text = d == DUP_SIMPLEX ? "" : duplex_name(d);
-            }
+        default:         /* SPLIT, else DUP- / DUP+ (split_place_text) */
+            v->text = split_place_text();
             break;
         }
         break;
     }
     case B_TAG_TONE:                    /* FM's tone squelch (tone_sql.h): "T 88.5", "TSQL 88.5", "DTCS 023N" */
-        if (radio.rx && tuned_mode() == RADIO_FM)    /* with stock's DSP too: TSQL / DTCS then stay shut */
-            tone_tag(&radio_tone, text, sizeof text);
-        else
+        if (radio.rx && tuned_mode() == RADIO_FM) {  /* with stock's DSP too: TSQL / DTCS then stay shut */
+            if (split_place_text()[0] || offset_on())   /* DUP/SPLIT or RIT on the row too: the short */
+                tone_tag_short(&radio_tone, text, sizeof text);   /* form, "TSQL" (test_tone_wiring) */
+            else
+                tone_tag(&radio_tone, text, sizeof text);
+        } else {
             text[0] = 0;
+        }
         v->text = text;
         break;
     case B_VFO:                         /* SPLIT: where it transmits (the other VFO), else VFO A */

@@ -148,5 +148,56 @@ dm = body(strip_comments((root / "dsp" / "main.c").read_text(errors="replace")),
 i_s, i_f = dm.find("tsq_start();"), dm.find("for (;;)")
 ok(0 <= i_s < i_f, "dsp main: tsq_start() (DCS's Golay table) before the frame loop")
 
+# the main screen's tag row in FM (ui/layout/main.jsonc, its "tag" font):
+# the tone tag sits in AGC's place, SPLIT/DUP- after it, RIT/dTX at the
+# right edge. Measured with the font's own advance widths, every tag text
+# the tone can show: the short form (radio_ui.c, while SPLIT/DUP or RIT
+# shows) ends before SPLIT/DUP's place and before the widest RIT text;
+# the long form (alone on that side of the row) ends on the screen.
+# (2026-12-24, integration: "TSQL 88.5" was printed over "DUP-".)
+lay = strip_comments((root / "ui" / "layout" / "main.jsonc").read_text(errors="replace"))
+def lay_x(bind):
+    m = re.search(r'\{[^{}]*"x":\s*(-?\d+)[^{}]*"bind":\s*"%s"' % bind, lay)
+    return int(m.group(1)) if m else None
+tag_font = re.search(r'"tag":\s*\{\s*"font":\s*"(\w+)"', lay)
+fsrc = (root / "ui" / "fonts" / ("%s.c" % (tag_font.group(1) if tag_font else "semi_14"))).read_text(errors="replace")
+adv = {chr(int(u, 16)): int(w) / 16.0 for w, u in re.findall(r"adv_w = (\d+).*?/\* U\+([0-9A-F]{4}) \*/", fsrc)}
+def width(s):
+    return sum(adv.get(c, 99) for c in s)
+tsrc = (root / "drivers" / "tone_sql.c").read_text(errors="replace")
+def table(name):
+    m = re.search(name + r"\[[^]]*\]\s*=\s*\{([^}]*)\}", tsrc)
+    return [int(x, 0) if not re.fullmatch(r"0\d+", x) else int(x, 8) for x in re.findall(r"\b0?\d+\b", m.group(1))] if m else []
+dhz, dcs = table("tone_ctcss_dhz"), table("tone_dcs_codes")
+ok(len(dhz) == 50 and len(dcs) == 104 and len(adv) > 90, "tag row: the tone tables and the tag font read (%d, %d, %d)" % (len(dhz), len(dcs), len(adv)))
+x_tone, x_split, x_rit = lay_x("tag_tone"), lay_x("tag_split"), lay_x("rit")
+ok(None not in (x_tone, x_split, x_rit) and x_rit < 0, "tag row: tag_tone, tag_split and rit (right-aligned) found in main.jsonc")
+if None not in (x_tone, x_split, x_rit) and dhz and dcs:
+    right = 480 + x_rit
+    tones = ["%d.%d" % (d // 10, d % 10) for d in dhz]
+    short = ["T " + x for x in tones] + ["TSQL", "DTCS"]
+    long_ = ["T " + x for x in tones] + ["TSQL " + x for x in tones] + \
+            ["DTCS %03o%s" % (c, p) for c in dcs for p in "NR"]
+    rits = ["%s %s9.99" % (w, s) for w in ("RIT", "dTX", "R+dTX") for s in "+-"]
+    w_short, w_long = max(width(s) for s in short), max(width(s) for s in long_)
+    w_rit = max(width(s) for s in rits)
+    ok(x_tone + w_short <= x_split, "tag row: the short tone tag (%.0f px from %d) ends before SPLIT/DUP's place (%d)"
+       % (w_short, x_tone, x_split))
+    ok(x_tone + w_short <= right - w_rit, "tag row: the short tone tag ends before the widest RIT/dTX text (from %.0f)"
+       % (right - w_rit))
+    ok(x_tone + w_long <= right, "tag row: the long tone tag (%.0f px) ends on the screen (%d)" % (w_long, right))
+    x_att = lay_x("tag_att")      # ATT on HF FM (10 m, 6 m): the tag before
+    ok(x_att is not None and x_att + width("ATT") + 2 <= x_tone,
+       "tag row: the tone tag starts after ATT's (%s + %.0f px)" % (x_att, width("ATT")))
+ui = strip_comments((root / "app" / "radio_ui.c").read_text(errors="replace"))
+tg = ui[ui.find("case B_TAG_TONE:"):]
+tg = tg[:tg.find("break;")]
+ok(re.search(r"if\s*\(split_place_text\(\)\[0\]\s*\|\|\s*offset_on\(\)\)\s*tone_tag_short\(&radio_tone,", tg) is not None,
+   "radio_ui.c: the tone tag's short form while SPLIT/DUP's place or RIT shows")
+sp = ui[ui.find("case B_TAG_PAMP:"):]
+sp = sp[:sp.find("case B_TAG_TONE:")]
+ok(re.search(r"default:\s*v->text\s*=\s*split_place_text\(\);", sp) is not None,
+   "radio_ui.c: SPLIT/DUP's tag is the text the tone tag looks at (split_place_text)")
+
 print("test_tone_wiring: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)
