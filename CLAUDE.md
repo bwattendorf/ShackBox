@@ -39,6 +39,19 @@ Timeline (Bruce, 2026-12-23 ~06:40, exact):
   (Bruce at the bench for every key-up; effort high for that work).
 - tomorrow morning: the final release (still needs Bruce's OK then).
 
+**BETA.3 WAITS FOR EVERYTHING (Bruce, 2026-12-24 afternoon):** after the
+list of what was left, "and can we work thru all of these for the
+release". So no beta.3 publish yet: first the beta.3 fixes (Heard Map
+"not yet", VOICE and KEYER tiles, distinct icons, manual), the missing
+pages (CW skimmer, WEFAX, MSK144/JT9/FST4W, IL2P/FX.25/9600, P25 trunk,
+awards, mic EQ, web-mic DV, APRS messaging/map/digipeater, net finder),
+JS8 finished, sleep, code plugs, the cloud branches, PSKReporter (granted)
+and the audit's unwired library pieces, each with failing-first tests,
+merged into bench-1223; then ONE build, the full host tests and the
+screen self-test, then Bruce's radio test and his OK to publish. New
+transmit paths stay bench-locked until Bruce's bench check; services
+waiting on a reply stay OFF.
+
 **TONIGHT TO 10:00 TOMORROW (Bruce, 2026-12-23 ~14:30, replaces "no
 builds after 15:00"):** "lets load the 4th" (the 4th build of the day,
 master 17521d905, onto the site's SD builder once its UI self-test passes
