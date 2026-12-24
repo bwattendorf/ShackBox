@@ -25,6 +25,7 @@ pub mod ax25_if;
 pub mod axsw_if;
 pub mod battery_if;
 pub mod bbs_if;
+pub mod bugreport_if;
 pub mod beacon_if;
 pub mod cardcheck_if;
 pub mod chirp_if;
@@ -672,6 +673,7 @@ mod abi_guard {
             include_str!("sstv_if.rs"),
             include_str!("wefax_if.rs"),
             include_str!("bbs_if.rs"),
+            include_str!("bugreport_if.rs"),
             include_str!("wspr_if.rs"),
             include_str!("ardop_if.rs"),
             include_str!("aprsfreq_if.rs"),

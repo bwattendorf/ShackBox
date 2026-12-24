@@ -92,6 +92,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "bugreport"
+version = "0.1.0"
+
+[[package]]
 name = "cardcheck"
 version = "0.1.0"
 
@@ -621,6 +625,7 @@ dependencies = [
  "battery",
  "bbs",
  "bpsk1200",
+ "bugreport",
  "cardcheck",
  "chirp",
  "civ",
