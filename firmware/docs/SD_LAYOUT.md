@@ -36,6 +36,9 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             MEMORY.OLD and MEMEXT.OLD (the two as they were before the
                             last CHIRP import)
                             KEYER.TXT (the CW keyer's memories, new here);
+                            SKIMCALL.TXT (CWSKIM.BIN's watch list: the calls the CW
+                            skimmer alerts on, one or more a line, # comments; new here,
+                            written by you; \IC-705 is also looked in);
                             WINLINK.TXT (Winlink's settings and your own API key, private),
                             WLGW.BIN (the Winlink gateway list; WLGW.TMP while a new one
                             is written; WLGW.JSN a list you copy here), new here

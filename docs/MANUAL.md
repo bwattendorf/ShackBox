@@ -2151,6 +2151,41 @@ transmit" can key only through the transmit guard, and is **locked**
 until bench-checked: XARA receives only in this release. Status:
 **PC-tested, radio check pending**.
 
+#### CWSKIM, WEFAX and JT9 (card apps, receive only)
+
+Three more card apps, started from DIGITAL > APPS as above: **CWSKIM**
+(`\IC-705\APPS\CWSKIM.BIN`, the CW skimmer), **WEFAX** (`WEFAX.BIN`,
+weather fax) and **JT9** (`JT9.BIN`, JT9 receive). They
+are in the release's `IC-705\APPS` folder; copy them to the card if your
+card does not have them. **EXIT** in the app comes back to APPS. None of them can transmit: they have no
+transmit path at all. The receive audio is the speaker's, before the
+volume knob: **the squelch must be open**. Status of all three:
+**PC-tested, radio check pending**.
+
+- **CWSKIM**: the CW signals in the passband (up to 16 at once) with
+  their offset, speed and text; the calls heard calling, newest first,
+  with the RF frequency the dial and mode give. Calls you want are
+  alerts (in amber): put them in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, one
+  or more a line, `#` starts a comment, then **WATCH** reads the file
+  again. **NEXT** shows the next best signal not looked at yet (it does
+  not tune), **CLEAR** forgets what was heard (the watch list stays),
+  **PAUSE**. New-country alerts are not there yet. Console: `skim`.
+- **WEFAX**: HF weather fax charts. Tune USB **1.9 kHz below** the
+  station's published frequency at the time of its schedule, and set
+  **LPM** to the schedule's line rate (120 at start; 120, 90, 60, 240).
+  The chart is drawn as it comes, kept shaped as sent (up to about 4800
+  lines); **LATEST/TOP** shows its newest rows or its top; **NEW CHART**
+  drops the one coming in; **SLANT AUTO/OFF**. The line above the chart
+  says the state, IOC, LPM, line, how far off tune you are and the slant.
+  Charts are shown, not saved to the card yet. Console: `wefax`.
+- **JT9**: JT9 receive in 60 s slots, the sync tone searched from 1000
+  to 2757 Hz audio. The slots need UTC: the app takes ShackBox's time at
+  the start and the GPS's once it has it (shown at the top). The minute
+  you start in is not decoded; the next whole one is. Decodes are listed
+  newest first (UTC, dB, DT, Hz, message). **CLEAR** clears the list.
+  MSK144 and FST4W are not offered: ShackBox's own versions of them
+  cannot decode real signals yet. Console: `weak`.
+
 ### SET > DV Modes > dPMR
 
 The last row of SET > DV Modes: dPMR calls heard, receive only (every
