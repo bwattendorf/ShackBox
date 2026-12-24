@@ -53,12 +53,12 @@ int main(void) {
 
     /* Build a 4-entry directory: a YSF reflector, an XRF (supported), a REF
      * (not supported), and a D-STAR repeater with a position. */
-    uint8_t buf[HLEN + 4 * RLEN + 4];
+    uint8_t buf[HLEN + 5 * RLEN + 4];
     memset(buf, 0, sizeof buf);
     memcpy(buf, "SBDV", 4);
     buf[4] = 1;                 /* version */
     put32(buf + 8, 1765000000); /* built_unix */
-    put32(buf + 12, 4);         /* count */
+    put32(buf + 12, 5);         /* count */
     rec(buf + HLEN + 0 * RLEN, SBX_DV_YSF, 1, 12345, 42000, 0, POS_NONE, POS_NONE,
         "TEST ROOM", "ysf.example.org", "Testland");
     rec(buf + HLEN + 1 * RLEN, SBX_DV_XRF, 1, 0, 0, 0, POS_NONE, POS_NONE,
@@ -67,10 +67,13 @@ int main(void) {
         "REF001", "ref.example.org", "");
     rec(buf + HLEN + 3 * RLEN, SBX_DV_REPEATER, 1, 145670, 0, (uint16_t)'B',
         420000000, -715000000, "W1ABC", "w1abc.example.org", "Anytown");
-    put32(buf + HLEN + 4 * RLEN, crc32(buf, HLEN + 4 * RLEN));
+    /* An FCS room: carried, not supported, no host (derived from the id). */
+    rec(buf + HLEN + 4 * RLEN, SBX_DV_FCS, 0, 199, 0, 0, POS_NONE, POS_NONE,
+        "FCS00199", "", "Test Room");
+    put32(buf + HLEN + 5 * RLEN, crc32(buf, HLEN + 5 * RLEN));
 
-    CHECK(sbx_dvdir_open((const char *)buf, (int)sizeof buf) == 4);
-    CHECK(sbx_dvdir_count() == 4);
+    CHECK(sbx_dvdir_open((const char *)buf, (int)sizeof buf) == 5);
+    CHECK(sbx_dvdir_count() == 5);
     CHECK(sbx_dvdir_built_unix() == 1765000000u);
 
     struct sbx_dv_entry e;
@@ -82,7 +85,9 @@ int main(void) {
     CHECK(sbx_dvdir_get(1, &e) == 0 && e.kind == SBX_DV_XRF && e.supported == 1);
     CHECK(sbx_dvdir_get(2, &e) == 0 && e.kind == SBX_DV_REF && e.supported == 0);
     CHECK(sbx_dvdir_get(3, &e) == 0 && e.module == 'B' && e.has_pos == 1 && e.number == 145670);
-    CHECK(sbx_dvdir_get(4, &e) == -1);
+    CHECK(sbx_dvdir_get(4, &e) == 0 && e.kind == SBX_DV_FCS && e.supported == 0);
+    CHECK(!strcmp(e.name, "FCS00199") && e.number == 199 && !strcmp(e.host, ""));
+    CHECK(sbx_dvdir_get(5, &e) == -1);
 
     /* A single-byte corruption is refused. */
     uint8_t bad[sizeof buf];
@@ -91,7 +96,7 @@ int main(void) {
     CHECK(sbx_dvdir_open((const char *)bad, (int)sizeof bad) == -1);
     CHECK(sbx_dvdir_count() == 0);
     /* Reopen the good one. */
-    CHECK(sbx_dvdir_open((const char *)buf, (int)sizeof buf) == 4);
+    CHECK(sbx_dvdir_open((const char *)buf, (int)sizeof buf) == 5);
 
     /* Filter: name substring, any kind. */
     CHECK(sbx_dvdir_filter(0, "xrf", 3, NULL, 0, 0) == 1);

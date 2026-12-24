@@ -1,0 +1,5 @@
+# Made-up FCS list: designator;name;[description]  (host and port are
+# derived from the FCS room id, so they are not in the file).
+FCS00199;TEST ROOM 99;Testland
+FCS00205;RV FCS NET;Roadside
+FCS00301;QUIET ROOM
