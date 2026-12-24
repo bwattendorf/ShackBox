@@ -71,6 +71,15 @@ kit: apps reach the radio ONLY through the kit (tune, mode, audio feeds,
 gen_tx/tx_guard, settings, card, screen), never radio registers, FPGA
 words or IC-705 board details, so an IC-7110 port (docs/RADIO_RESEARCH.md,
 docs/PORTING.md) ports the base radio and the kit and reuses the apps.
+Two receivers (Bruce, 2026-12-24: "The only thing on the 7110 theee are 2
+VFO's"; Icom's IC-7110 announcement lists dual receive): design the kit
+for N receivers from the start: every kit call that tunes, reads the
+S-meter or takes audio names a receiver (0 = main), the kit reports how
+many there are (1 on the IC-705, 2 on the IC-7110), apps default to
+receiver 0, the top bar shows both when there are two, and the launch
+block's tune record carries the receiver. Transmit stays one path through
+tx_guard (which receiver/VFO transmits is the base radio's choice, checked
+there). The IC-705's VFO A/B stay a base-radio feature (one receiver).
 Beta.4 branch (Bruce, 2026-12-24: "And a new branch and a lot of radio
 testing o feel"): beta.4 work goes on branch `beta4` (from bench-1223;
 rebased onto beta.3 once it is released), never on bench-1223 or master
