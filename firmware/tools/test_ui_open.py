@@ -104,6 +104,21 @@ def main():
     check(len(re.findall(word, nocomment(menu_ui))) == len(re.findall(word, nocomment((ask or "") + upd))) + 1,
           "asked is read and written in menu_ui_ask and menu_ui_update only")
 
+    # the setup wizard at a power-up (app/setup_ui.c setup_ui_poll): it only
+    # asks for its page, as `ui open` does (menu_ui_ask(P_SETUP, 0)), after
+    # reading what it needs to decide; and the gui task polls it, after the
+    # region's poll (the plan it shows is decided)
+    setup_ui = open(os.path.join(src, "app", "setup_ui.c"), encoding="utf-8").read()
+    main_c = open(os.path.join(src, "app", "main.c"), encoding="utf-8").read()
+    poll = body(setup_ui, "setup_ui_poll")
+    only(poll, {"settings_ready", "radio_region_get", "menu_ui_is_open", "SETTINGS_FIELD", "setup_wiz_at_start",
+                "apps_back", "LOGI", "menu_ui_ask"}, "setup_ui_poll")
+    check(poll is not None and re.findall(r"\bmenu_ui_ask\(([^)]*)\)", poll) == ["P_SETUP, 0"],
+          "setup_ui_poll asks for the wizard's page alone, as ui open does")
+    gui = nocomment(body(main_c, "gui_task") or "")
+    i_region, i_setup = gui.find("radio_region_poll("), gui.find("setup_ui_poll(")
+    check(0 <= i_region < i_setup, "gui_task polls the setup wizard, after the region")
+
     print("test_ui_open: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 
