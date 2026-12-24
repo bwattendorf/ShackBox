@@ -95,11 +95,13 @@ static void dtx_math(void)
     CHECK_EQ(tx_of(TXG_SRC_MIC, RADIO_USB, MHZ(14.2), 1500), MHZ(14.2));
 }
 
-/* the operator's keying honours it; the unattended sources never move */
+/* the operator's keying honours it; the unattended sources never move.
+ * VOX (#118) is the operator's speech at the mic, so it moves as the mic
+ * PTT does (integration 2026-12-23) */
 static void sources(void)
 {
     static const int moved[] = {
-        TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_KEY, TXG_SRC_WEB, TXG_SRC_CW, TXG_SRC_VMEM,
+        TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_KEY, TXG_SRC_VOX, TXG_SRC_WEB, TXG_SRC_CW, TXG_SRC_VMEM,
         TXG_SRC_DTMF, TXG_SRC_DVMEM, TXG_SRC_RTTY, TXG_SRC_PSK, TXG_SRC_HELL, TXG_SRC_FELD,
         TXG_SRC_OLIVIA, TXG_SRC_SSTV, TXG_SRC_FT8, TXG_SRC_FT4, TXG_SRC_JT65, TXG_SRC_USBAUDIO,
     };

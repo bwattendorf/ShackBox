@@ -15,7 +15,7 @@
  * and the watchdog are tx_guard's and unchanged.
  *
  * Who honours it (duplex_src_ok): the operator's voice (the mic and
- * Bluetooth PTT, the console's "tx on", the web page's PTT, voice memory
+ * Bluetooth PTT, VOX, the console's "tx on", the web page's PTT, voice memory
  * SEND, DTMF send, a D-STAR DV memory or reply). Data and automatic
  * sources (APRS, packet, BBS, FT8 and the other data modes, ARDOP, XARA,
  * PC TX, the hotspot, the sweep, CW) always transmit simplex, on the

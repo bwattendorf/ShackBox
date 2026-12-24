@@ -59,6 +59,7 @@ int txfreq_src_ok(int src)
 {
     switch (src) {
     case TXG_SRC_MIC: case TXG_SRC_BT: case TXG_SRC_ASKED: case TXG_SRC_KEY:
+    case TXG_SRC_VOX:                   /* VOX (#118): the operator's speech, as the mic PTT */
     case TXG_SRC_WEB: case TXG_SRC_CW: case TXG_SRC_VMEM: case TXG_SRC_DTMF: case TXG_SRC_DVMEM:
     case TXG_SRC_RTTY: case TXG_SRC_PSK: case TXG_SRC_HELL: case TXG_SRC_FELD: case TXG_SRC_OLIVIA:
     case TXG_SRC_SSTV: case TXG_SRC_FT8: case TXG_SRC_FT4: case TXG_SRC_JT65: case TXG_SRC_USBAUDIO:

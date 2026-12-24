@@ -190,10 +190,12 @@ static void dir_at(void)
     CHECK_EQ(duplex_get(), DUP_SIMPLEX);
 }
 
-/* who honours it: the operator's voice and DTMF; never a data or automatic source */
+/* who honours it: the operator's voice and DTMF; never a data or automatic
+ * source. VOX (#118) is the operator's voice at the mic (integration
+ * 2026-12-23): through the repeater as the mic PTT */
 static void sources(void)
 {
-    static const int yes[] = { TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_ASKED, TXG_SRC_WEB, TXG_SRC_DTMF,
+    static const int yes[] = { TXG_SRC_MIC, TXG_SRC_BT, TXG_SRC_VOX, TXG_SRC_ASKED, TXG_SRC_WEB, TXG_SRC_DTMF,
                                TXG_SRC_VMEM, TXG_SRC_DVMEM, TXG_SRC_DVREPLY };
 
     for (int s = -2; s <= TXG_SRC_N; s++) {
@@ -215,6 +217,20 @@ static void sources(void)
     CHECK(!duplex_src_ok(TXG_SRC_AUTO));
     CHECK(!duplex_src_ok(TXG_SRC_KEY));
     CHECK(!duplex_src_ok(TXG_SRC_CW));
+    /* VOX's key-up planned as the mic's: 146.940 with the Auto Repeater,
+     * DUP- 600 kHz on 146.340, RX kept */
+    {
+        struct duplex_tx m, v;
+
+        fresh();
+        duplex_plan(TXG_SRC_MIC, RADIO_FM, MHZ(146.94), MHZ(146.94), &m);
+        duplex_plan(TXG_SRC_VOX, RADIO_FM, MHZ(146.94), MHZ(146.94), &v);
+        CHECK_EQ(v.dir, DUP_MINUS);
+        CHECK_EQ(v.tx_hz, MHZ(146.34));
+        CHECK_EQ(v.tx_hz, m.tx_hz);
+        CHECK_EQ(v.rx_hz, m.rx_hz);
+        CHECK_EQ(v.ok, 1);
+    }
 }
 
 /* the key-up's frequencies: TX = shown -/+ offset; RX kept for the unkey */

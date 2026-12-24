@@ -30,7 +30,7 @@
  * the watchdog are tx_guard's and unchanged.
  *
  * Who honours it (txfreq_src_ok): the operator's keying and the pages the
- * operator sends from (mic, BT, console "tx on", the KEY jack, the web
+ * operator sends from (mic, BT, VOX, console "tx on", the KEY jack, the web
  * page's PTT, CW memories, voice memory, DTMF, DV memory, RTTY, PSK, Hell,
  * Feld Hell, Olivia, SSTV, FT8/FT4/JT65, PC TX). The unattended ones (the
  * APRS beacons and digipeater, the packet BBS, the DV automatic reply,

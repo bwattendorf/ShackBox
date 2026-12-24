@@ -168,6 +168,7 @@ int duplex_src_ok(int src)
     switch (src) {
     case TXG_SRC_MIC:                   /* the operator's voice */
     case TXG_SRC_BT:
+    case TXG_SRC_VOX:                   /* VOX (#118): the operator's voice at the mic */
     case TXG_SRC_ASKED:                 /* the console's "tx on" (the bench check) */
     case TXG_SRC_WEB:
     case TXG_SRC_VMEM:                  /* a voice memory, sent by a press */
