@@ -93,11 +93,20 @@ means it ran on a radio; "beta" means it ran on a radio but needs more
 testing; "page checked" means the page opened and answered on a radio but
 the feature has not been used for real; "coming" means it is in the
 release but has only been tested on a PC (host tests, the screen
-simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
+simulator). Transmit always starts **OFF**. Max TX Power now starts at
+**100 %** (full power, 10 W) on a new install; a value you saved before is
+kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 
 | What | State | In short |
 |---|---|---|
-| Transmit switch and 1 % cap | Works (bench) | Checked into a dummy load: keying refused while OFF, OFF ends a transmission within a few milliseconds, RF POWER 50 % stayed at the 1 % level ([Safety first](#2-safety-first)) |
+| Transmit switch and Max TX Power | Works (bench) | Checked into a dummy load: keying refused while OFF, OFF ends a transmission within a few milliseconds, the Max TX Power ceiling holds RF POWER ([Safety first](#2-safety-first)) |
+| Full power (10 W) | Beta | Bruce's decision for this release (2026-12-24): the 10 % hold is gone and Max TX Power starts at 100 %. Full-power runs on the bench into a dummy load (2026-12-23) reached 4-11 W by band; known open points are listed in [Bench results](#bench-results-for-this-release) |
+| Repeater duplex and Auto Repeater | Works (bench) | DUP-/DUP+ with the band's offset, set by itself from the US band plan; out-of-band inputs refused ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) |
+| dTX (XIT) and SPLIT | Works (bench) | Transmit offset and split, checked on the tinySA; RIT moves only the receiver |
+| DSB transmit | Works (bench) | Both sidebands equal, carrier 51 dB down, refused near a band edge ([DSB and ISB](#dsb-and-isb-receive)) |
+| FM pre-emphasis and mic high-pass | Works (bench) | 750 us pre-emphasis; occupied width 16.5 kHz at full clip |
+| CTCSS / DCS encode, tone squelch, 1750 Hz burst, tone scan | Beta | Built and host-tested; on the bench the 100 Hz tone was seen on the carrier, but a radio decoding it has not been tried yet |
+| Busy channel lockout, VOX, D-STAR TX message | Beta | Built and host-tested; bench check with a second radio and a microphone still to do |
 | FPGA choice (SET > Function > FPGA) | Works (receive) | Stock or Open705's FPGA for the next start. The release pins ShackBox's fixed2 build of VA3BPF's Open705 FPGA as `FPGATEST.BIN`; it is the default when the file is on the card. VA3BPF's original is on the card as a spare, `FPGA\VA3BPF.BIN`, for comparison. Transmit on Open705's FPGA is refused unless allowed: use Stock to transmit |
 | KEYER | Beta | SEND has keyed CW into a dummy load on the radio. SEND at 6 to 48 WPM and the refusal reason on the page: fixed, radio check pending ([KEYER](#keyer)) |
 | PTT Lock | Beta | OFF at every start now. Transmit OFF and the 1 % cap still hold the microphone back |
@@ -127,8 +136,9 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 ## 2. Safety first
 
 > **Nothing transmits until you turn transmit on.** ShackBox starts with
-> transmit **OFF** at every start, whatever was saved. Every transmit feature in this release is for the bench only:
-> check it into a dummy load first.
+> transmit **OFF** at every start, whatever was saved. When you turn it on,
+> the radio can send its full 10 W: check each new feature into a dummy
+> load first.
 
 ### The transmit switch: SET > Function > Transmit
 
@@ -147,12 +157,18 @@ simulator). Transmit always starts **OFF**, with Max TX Power at **1 %**.
 ### Max transmit power: SET > Function > Max TX Power
 
 - A ceiling, in percent, that no feature and no knob can go above, RF
-  POWER included. It starts at **1 %** during the beta: just enough for an
-  SDR on the bench to hear the signal and check it.
+  POWER included.
+- It starts at **100 %** (full power, the radio's 10 W) on a new install
+  or after a settings reset (Bruce's decision, 2026-12-24). A value you set
+  before is kept: if you had 1 % from an earlier beta, step it up yourself.
 - Touch the row to step it: 1, 2, 5, 10, 25, 50, 100 % and round again.
-- This release also holds every transmission to **10 %** whatever the row
-  says, because power control above 10 % has not been checked with a power
-  meter. The row then shows, for example, "50% (10% max)".
+  For a first test on the bench, set 1 %: just enough for an SDR to hear
+  the signal and check it.
+- Earlier betas held every transmission to 10 %; this release does not.
+  Power by band is not yet exact (see
+  [Bench results](#bench-results-for-this-release)): the radio's Po meter
+  reads high at low power, 160 m gives a little over 10 W, 80 m and 12 m
+  give less.
 - Keep your bench SDR far enough away, or attenuated, that its front end is
   not overloaded.
 
@@ -166,8 +182,8 @@ Function > PTT Lock when you mean to transmit with the microphone.
 
 ### VOX: the VOX key
 
-**Status: built and tested on a computer only (2026-12-23); not yet tried
-on a radio.** VOX keys the radio when you talk into the hand microphone,
+**Status: built and tested on a computer (2026-12-23), in this release;
+not yet tried with a microphone on the bench.** VOX keys the radio when you talk into the hand microphone,
 and lets go when you stop. It needs ShackBox's own DSP program
 (DSPPROG.BIN), which measures the microphone and the speaker for it.
 
@@ -230,10 +246,58 @@ These hold for every transmission, whatever page started it:
 ### Bench first
 
 Anything new goes on the air only after you have checked it on the bench:
-low power (1 %), a **dummy load**, and an SDR or analyser watching the
-signal's deviation, bandwidth and spurs. If you do transmit, you are the
-control operator and responsible for a clean, legal signal (in the US,
-FCC Part 97).
+low power (Max TX Power 1 %), a **dummy load**, and an SDR or analyser
+watching the signal's deviation, bandwidth and spurs. If you do transmit,
+you are the control operator and responsible for a clean, legal signal (in
+the US, FCC Part 97).
+
+### Bench results for this release
+
+Measured on the developer's IC-705 with a 50 dB attenuator as the load and
+a tinySA Ultra (December 23-24, 2026), on ShackBox's fixed2 FPGA unless
+noted. "Pass" means it did what this manual says.
+
+**Morning of December 24 (1 %, about 0.25 W):**
+
+| Check | Result |
+|---|---|
+| Duplex, 146.940 FM with Auto Repeater | Pass: transmitted on 146.340 (DUP- 600 kHz), receiver back on 146.940 |
+| Duplex out of band, 147.990 DUP+ | Pass: refused ("TX 148.590000 MHz outside the band plan"), no RF |
+| 70 cm duplex, 444.100 | Pass: transmitted on 449.100 (DUP+ 5 MHz) |
+| Synthesizer timing on duplex | Pass: no "LO not on in time" refusal |
+| CTCSS 100.0 Hz encode | Tone present (the carrier spread as expected); the lines are too close for the tinySA to resolve. A radio decoding it: not yet |
+| DSB, 14.200, 1 kHz tone | Pass: both sidebands -41.5 dBm (equal), carrier 51.5 dB down; refused at 14.348 (the upper side would pass the band edge) |
+| FM pre-emphasis, 146.520 | Pass: 2600 Hz full-scale clip 16.5 kHz wide at -26 dB (17.5 kHz before) |
+| dTX +1.00 kHz, 14.200 USB | Pass: transmitted on 14.201 |
+| SPLIT, dial 14.200, split 14.210 | Pass: transmitted on 14.210 |
+| RIT +1.00 kHz alone | Pass: transmitted on 14.200 (RIT moves only the receiver) |
+| D-STAR voice with a real AMBE chip (no RF) | Pass for receive: a real radio's D-STAR plays at the right level; ShackBox's D-STAR plays 3-4 dB loud on a real radio |
+
+**Not yet checked on the bench:** DCS, tone squelch with a second radio,
+the 1750 Hz burst, tone scan, busy lockout, VOX with a microphone, the
+D-STAR TX message on a D-STAR receiver.
+
+**Evening of December 23 (1 % on every band, then full power):** transmit
+on every band from 160 m to 70 cm keyed and ended on time, SWR 1.0 into the
+load, harmonics within limits at 1 %. Full power by band (the true output,
+from the tinySA and the measured attenuator loss, on a 12 V supply):
+
+| Band | Power at Max TX Power 100 % |
+|---|---|
+| 160 m | 11.1 W (a little over 10 W) |
+| 80 m | 5.5 W |
+| 40 m, 30 m | 7.6 W |
+| 20 m, 17 m | 6.7 W |
+| 15 m, 10 m | 7.5 W |
+| 12 m | 4.2 W |
+| 6 m | 7.4 W |
+| 2 m | 6.4 W |
+
+The radio is rated 10 W at 13.8 V, and the tinySA reads within about 2 dB
+at these levels, so these are approximate. Open: the radio's Po meter reads
+about twice the true power at low power; 160 m runs a little over 10 W;
+80 m and 12 m run low; the 70 cm second harmonic (-52 dBc) is to be
+measured again on a UHF-rated load. A calibration session follows.
 
 ### Turning transmit on (at your own risk)
 
@@ -241,15 +305,13 @@ FCC Part 97).
 > is, with no warranty (MIT licence). **You transmit at your own risk.**
 > You need an amateur licence, and you must keep to your country's bands
 > and power limits. You are the control operator and responsible for your
-> signal. Power control above RF POWER 10 % has not been verified
-> (Open705's own note), so this release holds every transmission to 10 %
-> whatever the settings say. On Open705's test FPGA, harmonics and spurs
-> have not yet been checked against stock's.
+> signal. This release allows full power (10 W). Power by band is not yet
+> calibrated: see [Bench results](#bench-results-for-this-release).
 
 **Before you go on the air**
 
-- Transmit first into a **dummy load**, at the lowest power (Max TX Power
-  1 %).
+- Transmit first into a **dummy load**, at the lowest power: set Max TX
+  Power to 1 % (it starts at 100 % on a new install).
 - Watch the signal with an SDR or a spectrum analyser: deviation,
   bandwidth and spurs. Keep it attenuated, or far enough away, that its
   front end is not overloaded.
@@ -260,11 +322,10 @@ FCC Part 97).
 1. MENU > SET > Function > **Transmit**: touch the row so it reads ON.
 2. SET > Function > **PTT Lock** is OFF at every start. If it reads ON,
    touch it to OFF to use the microphone's or a Bluetooth headset's PTT.
-3. SET > Function > **Max TX Power** starts at 1 %. It is a ceiling for
+3. SET > Function > **Max TX Power** starts at 100 % (full power) on a
+   new install; a value you saved before is kept. It is a ceiling for
    every feature and for the RF POWER knob. Touch the row to step it: 1,
-   2, 5, 10, 25, 50, 100 %, then round to 1 % again. Above 10 % is
-   untested: the release holds it to 10 %, and the row then shows, for
-   example, "50% (10% max)".
+   2, 5, 10, 25, 50, 100 %, then round to 1 % again.
 4. **Transmit on stock's FPGA** (SET > Function > FPGA: Stock, then the
    restart it offers). On Open705's FPGA transmit is refused in this
    release. (SET > Function > **TX on Test FPGA** can allow it until the
@@ -277,12 +338,12 @@ transmit, the BBS, the SWR sweep, DTMF SEND, SSTV and PICTURE send, VOICE
 MEM's SEND and the hotspot's RF transmit. This manual says which, page by
 page.
 
-What has been checked on the bench (into a dummy load at 1 %, December
-2026): keying is refused while Transmit is OFF; turning it OFF during a
-transmission ends it within a few milliseconds; setting RF POWER to 50 %
-did not raise the output above the 1 % level; transmissions end on time;
-the KEYER's SEND keyed CW. **Not yet measured:** the signal itself
-(spectrum, deviation, spurs and harmonics).
+What has been checked on the bench (into a dummy load, December 2026):
+keying is refused while Transmit is OFF; turning it OFF during a
+transmission ends it within a few milliseconds; the Max TX Power ceiling
+holds RF POWER; transmissions end on time; the KEYER's SEND keyed CW; and
+the signal itself on a tinySA (see
+[Bench results](#bench-results-for-this-release)).
 
 **What still protects you while it is ON**
 
@@ -310,8 +371,8 @@ the KEYER's SEND keyed CW. **Not yet measured:** the signal itself
 **Turning it off again**
 
 SET > Function > Transmit: touch the row so it reads OFF. Turning it off
-during a transmission ends the transmission. Step Max TX Power round to
-1 % again.
+during a transmission ends the transmission. For bench work, step Max TX
+Power round to 1 % again.
 
 If anything looks wrong (the power, spurs, a refusal you did not expect,
 a transmission that did not stop), turn Transmit OFF and report it with
@@ -1675,7 +1736,10 @@ DIGITAL > RPT DIR: the repeaters nearest you from **your own list**,
 - **RANGE** (25, 50, 100, 250 km, Any), **BAND** (All, 2 m, 70 cm, 6 m,
   10 m), **AHEAD** (only those ahead of you while moving), **RELOAD**.
 - Touch a row to tune to the repeater's **output** in its mode. The shift
-  and tone are shown, not set: this firmware has no duplex or CTCSS yet.
+  and tone are shown, not set: tuning there sets the frequency and mode
+  only. Set the tone with FUNCTION > TONE and MULTI > TONE; Auto Repeater
+  sets the shift on 2 m and 70 cm (see
+  [FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)).
 - **SAVE** puts the picked repeater in the first empty memory channel.
 
 Status: **PC-tested, radio check pending**. Seen in the simulator:
@@ -1709,8 +1773,8 @@ DIGITAL > DR: D-STAR DR (repeater) routing, as far as this radio can.
 - **RX:** the last D-STAR call heard and its repeater.
 
 The page keys nothing; the microphone PTT keys D-STAR as before, through
-the same transmit guard. The radio cannot transmit on a repeater's input
-(no duplex yet), so a call through a repeater with an offset is refused.
+the same transmit guard. With duplex set (DUP- or DUP+, or Auto
+Repeater), the call goes out on the repeater's input.
 Status: **PC-tested, radio check pending**; transmit: **Transmit:
 bench only**.
 
@@ -2182,6 +2246,73 @@ IC-705") and logging programs. **CI-V Address** is A4h by default.
 
 Status: **PC-tested, radio check pending**.
 
+### FM repeaters: duplex, tones, split and busy lockout
+
+New in this release (Bruce asked for them 2026-12-23). They work like a
+stock IC-705's.
+
+**Duplex and Auto Repeater**
+
+- **FUNCTION > DUP** steps SIMPLEX, DUP-, DUP+. **FUNCTION > REV** tunes
+  to the repeater's input with the direction swapped (to listen there);
+  touch it again to go back. Not saved.
+- **SET > Function > Auto Repeater** (ON by default): on 2 m and 70 cm the
+  shift is picked from the US band plan by frequency (for example 146.940
+  gives DUP- 600 kHz, 444.100 gives DUP+ 5 MHz). The tag DUP- or DUP+
+  shows on the screen.
+- **SET > Function > Duplex Offset**: the band's offset (10 m 100 kHz, 6 m 1 MHz,
+  2 m 600 kHz, 70 cm 5 MHz by default).
+- Duplex applies to FM and DV voice (the microphone, Bluetooth, the web
+  PTT, voice memories, DTMF). Data and CW stay simplex.
+- A repeater input outside the band plan is refused: for example 147.990
+  DUP+ would transmit on 148.590, so the screen says "TX 148.590000 MHz
+  outside the band plan".
+- Checked on the bench 2026-12-24 (146.940, 147.990, 444.100).
+
+**Tones (CTCSS and DCS)**
+
+- **FUNCTION > TONE** steps OFF, TONE (sends the tone), TSQL (sends it and
+  opens the squelch only on it), DTCS (DCS code).
+- In FM, **MULTI > TONE** sets the CTCSS frequency (88.5 Hz by default);
+  in DTCS the same row steps the DCS codes, N (normal) then R (reversed).
+- The tag on the screen shows the tone in use (for example "T 100.0").
+- The USB console has the same: `tone off|tone|tsql|dtcs`,
+  `tone ctcss 100.0`, `tone dcs 023 [inv]`, `tone burst [ms]` (the 1750 Hz
+  burst some European repeaters need) and `tone scan` (finds the tone of a
+  signal you hear).
+- Status: built and host-tested; the 100 Hz tone was seen on the bench
+  2026-12-24. Decoding by another radio, DCS, the burst and tone scan are
+  still to be checked on the bench.
+
+**dTX (XIT) and SPLIT**
+
+- **Hold RIT/⊿TX for 1 second** to turn dTX on or off; a short press turns
+  RIT on or off. While either is on, the **MULTI** knob moves the offset,
+  10 Hz a click (up to ±9.99 kHz), and holding MULTI 1 second clears it.
+  The tag shows "RIT", "dTX" or "R+dTX" and the offset.
+- **FUNCTION > SPLIT**: transmit on the other frequency. Turning it on
+  keeps the frequency shown as the transmit frequency; tune away to listen.
+  Hold **XFC** to listen on the transmit frequency (the MAIN dial then
+  moves it).
+- dTX goes on top of the frequency; SPLIT replaces it; RIT never moves the
+  transmitter.
+- Checked on the bench 2026-12-24: dTX +1 kHz transmitted 1 kHz up, SPLIT
+  transmitted on its frequency, RIT alone left the transmitter where it
+  was.
+
+**Busy Lockout**
+
+- **SET > Function > Busy Lockout** (OFF by default): the PTT is refused
+  while the squelch is open on a signal, and works again when it closes.
+  With the squelch fully open it refuses every time (by design).
+- Status: built and host-tested; bench check with a second radio to do.
+
+**D-STAR TX message**
+
+- **DV My Station > TX Message (D-STAR)**: up to 20 characters sent in D-STAR's
+  slow data with each transmission, as a stock radio shows them.
+- Status: built and host-tested; bench check on a D-STAR receiver to do.
+
 ### DSB and ISB receive
 
 Two more kinds of suppressed-carrier AM, chosen inside SSB on the **QUICK
@@ -2201,7 +2332,8 @@ MENU** (press QUICK) in LSB or USB:
   FILTER and PBT do nothing there. Not saved: every start is SSB.
 - **Transmit:** DSB sends DSB (both sides, suppressed carrier, SSB's TX
   bandwidth on each side, SSB's peak power), voice only; refused within
-  3 kHz of a band edge. Bench check pending. ISB is receive only: every
+  3 kHz of a band edge. Checked on the bench 2026-12-24: both sidebands
+  equal, carrier 51 dB down, refused near the band edge. ISB is receive only: every
   keying is refused while it is chosen ("mode is receive only (ISB)").
 - It needs ShackBox's `DSPPROG.BIN`; otherwise the rows are greyed.
 
@@ -2656,7 +2788,7 @@ send them over USB or Wi-Fi.
 | Cabrillo | The contest log format contest sponsors ask for |
 | CI-V | Icom's control protocol, used by PC programs to read and set the radio |
 | Cold start | Every power source off and the battery out for 30 s, so the radio starts from nothing |
-| CTCSS | A sub-audible tone that opens a repeater; ShackBox shows it but cannot send it yet |
+| CTCSS | A sub-audible tone that opens a repeater; ShackBox sends it with FUNCTION > TONE |
 | DAPNET | The amateur radio paging network |
 | Doppler | The shift in a satellite's frequency as it moves toward or away from you |
 | DSB, ISB | Double sideband, independent sideband: suppressed-carrier AM kinds |
