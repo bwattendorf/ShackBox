@@ -1,0 +1,124 @@
+"""Tests for tools/build_ca_bundle.py: python3 tools/test_ca_bundle.py
+
+Checks the root-CA bundle tool and the roots in tools/ca_roots/ (issue #108):
+each shipped root matches its pinned SHA-256, DER size, self-signed shape and
+expiry; the parser and the PEM reader reject bad input; the build writes a
+bundle whose DER round-trips the pins; and every host maps to known roots.
+No network, no radio.
+"""
+
+import hashlib
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_ca_bundle as b  # noqa: E402
+
+fails = 0
+
+
+def check(cond, msg):
+    global fails
+    if not cond:
+        fails += 1
+        print("FAIL:", msg)
+
+
+cfg = b.load_config()
+
+# 1. --check passes on the shipped roots (the real integrity gate).
+check(b.cmd_check(cfg, warn_days=0) == 0, "cmd_check should pass on shipped roots")
+
+# 2. Each root: file present, SHA-256 == pin, size == pin, self-signed,
+#    notAfter == pin (re-derived from the DER, not trusted from the JSON).
+for name, info in cfg["roots"].items():
+    der, problems, _ = b.validate_root(name, info, warn_days=0)
+    check(not problems, "%s: %s" % (name, "; ".join(problems)))
+    check(der is not None, "%s: no DER" % name)
+    if der is None:
+        continue
+    check(hashlib.sha256(der).hexdigest() == info["sha256_der"].lower(),
+          "%s: sha256 must equal pin" % name)
+    not_after, self_signed = b.parse_cert(der)
+    check(self_signed, "%s: must be a self-signed root" % name)
+    check(not_after == info["not_after"],
+          "%s: parsed notAfter %s != pin %s" % (name, not_after, info["not_after"]))
+
+# 3. pem_to_der rejects junk, empty, and multi-cert files.
+one = open(os.path.join(b.HERE, "ca_roots", "pem", "GTS_Root_R4.pem")).read()
+try:
+    b.pem_to_der("no certificate here")
+    check(False, "pem_to_der should reject text with no cert")
+except b.CertError:
+    pass
+try:
+    b.pem_to_der(one + "\n" + one)
+    check(False, "pem_to_der should reject two certs in one file")
+except b.CertError:
+    pass
+check(len(b.pem_to_der(one)) == cfg["roots"]["GTS_Root_R4"]["der_bytes"],
+      "pem_to_der size for GTS_Root_R4")
+
+# 4. A single flipped byte in the DER is caught (SHA-256 is the hard gate).
+der4 = b.pem_to_der(one)
+bad = bytearray(der4)
+bad[40] ^= 0x01
+check(hashlib.sha256(bytes(bad)).hexdigest()
+      != cfg["roots"]["GTS_Root_R4"]["sha256_der"].lower(),
+      "a flipped byte must change the SHA-256")
+
+# 5. parse_cert rejects a truncated certificate rather than crashing.
+try:
+    b.parse_cert(der4[:20])
+    check(False, "parse_cert should raise on a truncated cert")
+except b.CertError:
+    pass
+
+# 6. Every host maps only to known roots; der_filename is stable/8.3-ish.
+for host, h in cfg["hosts"].items():
+    for r in h["roots"] + h.get("alt_roots", []):
+        check(r in cfg["roots"], "host %s references unknown root %s" % (host, r))
+check(b.der_filename("ISRG_Root_X1") == "isrg_root_x1.der", "der_filename form")
+check(b.der_filename("Starfield_Services_Root_G2")
+      == "starfield_services_root_g2.der", "der_filename hyphen->underscore")
+
+# 7. The seven task hosts are all present.
+for host in ("shackbox.app", "api.weather.gov", "services.swpc.noaa.gov",
+             "wspr.live", "api.winlink.org", "report.pskreporter.info",
+             "dvref.com"):
+    check(host in cfg["hosts"], "host %s must be mapped" % host)
+
+# 8. A build writes a PEM bundle and per-root DER files that match the pins.
+with tempfile.TemporaryDirectory() as out:
+    check(b.cmd_build(cfg, out, warn_days=0) == 0, "cmd_build should succeed")
+    bundle = os.path.join(out, "shackbox-roots.pem")
+    check(os.path.exists(bundle), "bundle PEM written")
+    text = open(bundle).read()
+    check(text.count("BEGIN CERTIFICATE") == len(cfg["roots"]),
+          "bundle has one cert per root")
+    for name, info in cfg["roots"].items():
+        p = os.path.join(out, b.der_filename(name))
+        check(os.path.exists(p), "%s DER written" % name)
+        if os.path.exists(p):
+            dsha = hashlib.sha256(open(p, "rb").read()).hexdigest()
+            check(dsha == info["sha256_der"].lower(),
+                  "%s emitted DER matches pin" % name)
+    check(os.path.exists(os.path.join(out, "MANIFEST.txt")), "MANIFEST written")
+
+# 9. A wrong pin must make the build refuse (no bundle written).
+import copy  # noqa: E402
+
+badcfg = copy.deepcopy(cfg)
+badcfg["roots"]["GTS_Root_R4"]["sha256_der"] = "00" * 32
+with tempfile.TemporaryDirectory() as out:
+    check(b.cmd_build(badcfg, out, warn_days=0) != 0,
+          "cmd_build must refuse a wrong pin")
+    check(not os.path.exists(os.path.join(out, "shackbox-roots.pem")),
+          "no bundle written when a pin is wrong")
+
+if fails:
+    print("%d test(s) failed." % fails)
+    sys.exit(1)
+print("all CA-bundle tests passed (%d roots, %d hosts)."
+      % (len(cfg["roots"]), len(cfg["hosts"])))
