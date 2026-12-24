@@ -54,8 +54,8 @@ ran on a radio.
 | Monitor level | all (TX) | MULTI | 50 % | `monitor` (multi) | voice_set -> rx_dsp (5D 03 word), dsp/mon.c | built on sharc-rx (docs/SHARC_RX.md): to the headphones only, on/off SET > Voice Modes MON (byte 869); radio check pending |
 | RTTY TPF | RTTY (data, listed because it sits in MULTI) | MULTI | OFF | `tpf` | voice_radio -> rx_dsp (5D 02 word, with the RTTY page's shift), dsp/tpf.c | built on sharc-rx (docs/SHARC_RX.md); radio check pending |
 | VOX (on, gain, anti-VOX, delay) | SSB, AM, FM (TX) | VOX key says "no transmit" | - | no | - | would key the radio: **not built in a cloud pass** (laptop, behind tx_guard, bench) |
-| CTCSS / DCS tone (encode) | FM (TX) | none | - | no | - | no tone path on transmit: laptop, bench |
-| Tone squelch (TSQL / DCS decode) | FM | none | - | no | - | needs a tone decoder on the receive audio: laptop (PC-testable decoder could be a library crate) |
+| CTCSS / DCS tone (encode) | FM (TX) | FUNCTION > TONE (TONE / TSQL / DTCS), MULTI's TONE (the tone or code) | OFF, 88.5 Hz, 023 N | `tone_mode` 952, `tone_ctcss` 953, `tone_dcs` 954, `tone_dcs_inv` 956 | main.c -> radio_tone -> radio.c tone_send (5C word) -> dsp/tonesq.c, added after tx.c's speech low-pass | **BUILT** (branch ctcss, docs/TONE_SQUELCH.md); host-tested, bench check pending; never on data sounds |
+| Tone squelch (TSQL / DCS decode) | FM | the same (TSQL, DTCS) | OFF | the same bytes | dsp/tonesq.c on nfm.c's discriminator -> the S-meter word's bits 14..0 -> radio.c squelch() (tone_sql.c's gate: 150 ms to open, 200 ms to shut) | **BUILT** (branch ctcss); host-tested, check with another radio pending |
 | Repeater offset / duplex (DUP-/+) | FM | none (D-STAR has DV Repeater Monitor; memories/CHIRP drop offsets) | - | no | - | changes the transmit frequency: tx_guard band check; laptop, bench |
 | RX EQ (bass / treble) | SSB, AM, FM | Tone Control says "no EQ in the audio path" | - | no | - | needs a DSP EQ; cloud/presets builds the biquads (library) |
 | TX EQ (incl. K9EID / Ragchew presets) | SSB, AM, FM (TX) | Tone Control says "not yet" | - | no | - | cloud/presets (library); firmware hook on the laptop, bench |

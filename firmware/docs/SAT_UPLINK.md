@@ -23,7 +23,9 @@ key-down. This firmware cannot do that safely today:
    front-end path) switching inside every key-up, with no measurement of
    how long that takes, whether the T/R sequencing waits for it, or what
    is radiated while it settles.
-2. **No CTCSS encoder.** Nothing makes a sub-audible tone in transmit:
+2. **No CTCSS encoder.** (Built since, 2026-12-23: dsp/tonesq.c adds the
+   tone in tx.c's FM path, set by the 5C word, docs/TONE_SQUELCH.md; the
+   rest of this item is how it stood.) Nothing makes a sub-audible tone in transmit:
    not the SHARC's FM modulator as this firmware drives it, and not the
    MIC path. Most FM satellites will not open without it.
 3. **The MIC path is the one to use** (the task asks for voice through the
