@@ -1648,9 +1648,10 @@ def main():
        "web_ptt_watch(): a touch on the radio (its own PTT, any key) stops the web PTT")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        # drivers/duplex.c names it only to say the web PTT honours DUP
-        # (duplex_src_ok); it asks for nothing (checked just below)
-        if rel not in ("app/web_ptt.c", "drivers/tx_guard.c", "drivers/duplex.c"):
+        # drivers/duplex.c and drivers/txfreq.c name it only to say the web
+        # PTT honours DUP (duplex_src_ok) and dTX/SPLIT (txfreq_src_ok); they
+        # ask for nothing (checked just below)
+        if rel not in ("app/web_ptt.c", "drivers/tx_guard.c", "drivers/duplex.c", "drivers/txfreq.c"):
             ok(not re.search(r"\bTXG_SRC_WEB\b", s), "%s names TXG_SRC_WEB (web_ptt.c only)" % rel)
         if rel not in ("wifi/web.c", "app/web_ptt.c"):
             ok(not re.search(r"\bweb_ptt_(config|cmd|login|hello|poll|drop)\s*\(", s),
@@ -1660,6 +1661,11 @@ def main():
        and re.search(r"case TXG_SRC_WEB:", body(dup_c, "duplex_src_ok")) is not None
        and len(re.findall(r"\bTXG_SRC_WEB\b", dup_c)) == 1,
        "drivers/duplex.c: TXG_SRC_WEB named once, in duplex_src_ok(); it asks for and keys nothing")
+    txf_c = strip_comments((root / "drivers/txfreq.c").read_text(encoding="utf-8"))
+    ok(len(re.findall(r"\bTXG_SRC_WEB\b", txf_c)) == 1
+       and re.search(r"case TXG_SRC_WEB:", body(txf_c, "txfreq_src_ok")) is not None
+       and not re.search(r"radio_tx_ask|radio_want_tx|tx_guard_may_key|tx_guard_keyed|tx_on\(", txf_c),
+       "drivers/txfreq.c: TXG_SRC_WEB named once, in txfreq_src_ok(); it asks for and keys nothing")
     hdr = strip_comments((root / "drivers/tx_guard.h").read_text())
     srcs = re.search(r"enum tx_guard_src\s*\{(.*?)\}", hdr, flags=re.S)
     names = re.findall(r"\b(TXG_SRC_\w+)", srcs.group(1)) if srcs else []
