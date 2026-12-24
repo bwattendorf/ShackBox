@@ -583,7 +583,7 @@ struct tile_def {
 
 #define MENU_PAGES 3
 static const struct tile_def menu_tiles[MENU_PAGES][10] = {
-    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE, 0 }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO, 0 }, { STR_MENU_TILE_VOICE, I_VOICE, A_NONE, 0 },
+    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE, 0 }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO, 0 }, { STR_MENU_TILE_VOICE, I_VOICE, A_OPEN, P_VMEM },
       { STR_MENU_TILE_METER, I_METER, A_METER, 0 }, { STR_MENU_TILE_SWR, I_SWR, A_SWR, 0 }, { STR_MENU_TILE_MEMORY, I_MEMORY, A_MEMORY, 0 },
       { STR_MENU_TILE_SCAN, I_SCAN, A_SCAN, 0 }, { STR_MENU_TILE_MPAD, I_MPAD, A_MPAD, 0 }, { STR_MENU_TILE_RECORD, I_RECORD, A_RECORD, 0 },
       { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
@@ -677,7 +677,8 @@ static struct {
     int dv_mode;                        /* DV MODES: the mode whose page is open (DVMODE_*) */
     int digi;                           /* DIGITAL: its tile page shown (menu_digi_tiles) */
     int held;                           /* DIGITAL: a tile held (its status shown), not opened */
-    enum page via;                      /* the page MENU 3's tile opened (its way back: MENU 3) */
+    enum page via;                      /* the page a MENU tile opened straight (A_OPEN: its way back) */
+    enum page via_from;                 /* ... that tile's MENU page (MENU 3's modes, MENU 1's VOICE) */
     enum page wiz_to;                   /* the page the setup wizard handed over to (its way back: the wizard) */
     int wiz_back;                       /* the wizard opened again from that page: on the screen it left */
 } pg;
@@ -743,7 +744,11 @@ static void act(const struct tile_def *d, const char *name)
     case A_HOTSPOT: want(P_HOTSPOT); break;
     case A_MYST: pg.sel = pg.top = 0; want(P_MYST); break;
     case A_KEYSET: pg.sel = pg.top = 0; want(P_KEYSET); break;
-    case A_OPEN: want((enum page)d->page); pg.via = (enum page)d->page; break;
+    case A_OPEN:                        /* back to the MENU page it was opened from (menu_nav_back_via) */
+        want((enum page)d->page);
+        pg.via = (enum page)d->page;
+        pg.via_from = menu_no(pg.at) >= 0 ? pg.at : P_MENU3;
+        break;
     default:
         lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), name);
         menu_ui_note(t);
@@ -775,7 +780,7 @@ static void on_page_no(lv_event_t *e)
  * row the page was opened from */
 static void go_back(void)
 {
-    enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? P_MENU3 : P_NONE);
+    enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
 
     if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {

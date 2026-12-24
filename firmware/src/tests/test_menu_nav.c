@@ -201,6 +201,20 @@ static void back_to_menu3(void)
     CHECK_STR(menu_nav_name(P_MENU3), "MENU 3");
 }
 
+/* MENU 1's VOICE tile opens DIGITAL's VOICE MEM (the voice memories: REC
+ * MIC and SEND, stock's TX voice memories' place): EXIT goes back to MENU
+ * 1, not to DIGITAL, as MENU 3's tiles go back to MENU 3 */
+static void back_to_menu1(void)
+{
+    CHECK_EQ(menu_nav_back(P_VMEM), P_DIGI);
+    CHECK_EQ(menu_nav_back_via(P_VMEM, P_MENU1), P_MENU1);
+    CHECK_EQ(menu_nav_back_via(P_VMEM, P_MENU2), P_MENU2);
+    CHECK_EQ(menu_nav_back_via(P_VMEM, P_NONE), P_DIGI);
+    for (int p = P_NONE; p < P_N; p++)          /* the others: as they always were */
+        if (menu_nav_back((enum page)p) != P_DIGI)
+            CHECK_EQ(menu_nav_back_via((enum page)p, P_MENU1), menu_nav_back((enum page)p));
+}
+
 static void names(void)
 {
     CHECK_STR(menu_nav_name(P_NONE), "none");
@@ -493,6 +507,7 @@ int main(void)
     names();
     digital_tiles();
     back_to_menu3();
+    back_to_menu1();
     open_by_name();
     band_plan_row();
     af_knob_is_the_radios();
