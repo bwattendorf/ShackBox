@@ -131,6 +131,7 @@
 #include "tx_guard.h"
 #include "rx800.h"
 #include "tx_enable.h"
+#include "duplex.h"
 #include "voice_radio.h"
 #include "fpga_choice.h"
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
@@ -808,6 +809,8 @@ static void card_ready(void)
     tx_guard_load_region(s.tx_region);  /* "tx region": the operator's band plan, if chosen (tx_guard.h) */
     tx_enable_load(&s);                 /* SET > Function > Transmit: OFF at every start; Max TX Power: 1 % unless
                                            saved; Auto TX minutes: 10 unless saved */
+    duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
+                                           after the region (Auto's default is the US band plan's) */
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */
 #endif

@@ -2752,6 +2752,10 @@ def duplex_paths(root, files, radio):
         ok(not re.search(r"\bduplex_plan\(", s), "%s asks duplex_plan() (radio.c tx_poll only)" % rel)
     ok(not re.search(r"\bduplex_(?:set|set_offset|set_auto|load|init)\(", radio),
        "radio.c changes no duplex setting (it reads them at key-up)")
+    # the saved setting in force from the start: main.c card_ready, after the region
+    cr = body(strip_comments((root / "app/main.c").read_text()), "card_ready")
+    ok(0 <= cr.find("tx_guard_load_region(") < cr.find("duplex_load(&s);"),
+       "main.c card_ready(): duplex_load(&s) after tx_guard_load_region (Auto's default follows the region)")
 
 
 def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src, modes, pages, lib):
