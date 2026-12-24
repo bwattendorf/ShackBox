@@ -32,7 +32,10 @@ SECTIONS {
     .data : { *(.data*) . = ALIGN(4); } > RAM
     .bss (NOLOAD) : {
         __bss_start = .;
-        *(EXCLUDE_FILE(*lib/mmu.o) .bss*) *(COMMON) *lib/mmu.o(.bss)
+        /* APP.BIN's .stagemem buffers (include/stage_mem.h), if the app
+           links one of their files: its own .bss here, cleared, not in
+           the staging area's part it lends */
+        *(EXCLUDE_FILE(*lib/mmu.o) .bss*) *(COMMON) *(.stagemem*) *lib/mmu.o(.bss)
         . = ALIGN(4);
         __bss_used = .;
     } > RAM
@@ -54,7 +57,7 @@ SECTIONS {
     __midbss_end = 0;
     /* include/stage_mem.h: put and restart.c may use all of the staging
        area, as before (refused while the app lends its cached part,
-       remote_stage_lent) */
+       remote_stage_lent); no .stagemem of its own (start.S clears none) */
     __stage_room = 0x209C0000 - 0x20840000;
     __stagemem_start = 0;
     __stagemem_end = 0;

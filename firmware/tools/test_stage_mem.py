@@ -115,7 +115,34 @@ def test_apps():
     ok(len(bad) == 1 and "not all of it" in bad[0], "an app with APP.BIN's room refused")
 
 
+def test_sources():
+    """the link scripts and start.S as stage_mem.h says: APP.BIN's
+    .stagemem in STAGE_MEM and cleared before main(), as .bss is; an app's
+    in its own .bss"""
+    import re
+    ld = (SRC / "rtos" / "app.ld").read_text()
+    m = re.search(r"STAGEMEM \(rw\)\s*:\s*ORIGIN = (0x[0-9A-Fa-f]+), LENGTH = (0x[0-9A-Fa-f]+) - (0x[0-9A-Fa-f]+)", ld)
+    ok(m is not None and int(m.group(1), 16) == H["STAGE_MEM_START"] == int(m.group(3), 16)
+       and int(m.group(2), 16) == H["STAGE_MEM_END"], "rtos/app.ld STAGEMEM is STAGE_MEM")
+    ok(re.search(r"\.stagemem \(NOLOAD\)\s*:\s*\{[^}]*__stagemem_start = \.;\s*\*\(\.stagemem\*\)[^}]*"
+                 r"__stagemem_end = \.;[^}]*\}\s*> STAGEMEM", ld) is not None,
+       "rtos/app.ld: .stagemem's marks around every .stagemem, in STAGEMEM (NOLOAD)")
+    ok("__stage_room = ORIGIN(STAGEMEM) - 0x20840000;" in ld, "APP.BIN's room ends where .stagemem starts")
+    ok("__stagemem_start = 0;" not in ld, "APP.BIN's marks are .stagemem's own")
+    start = (SRC / "rtos" / "start.S").read_text()
+    reset = start[start.index("reset:"):start.index("bl  main")]
+    m = re.search(r"ldr r1, =__stagemem_start[^\n]*\n\s*ldr r2, =__stagemem_end[^\n]*\n(\d):\s*cmp r1, r2\n"
+                  r"\s*strlo r3, \[r1\], #4\n\s*blo \1b", reset)
+    ok(m is not None, "rtos/start.S clears __stagemem_start..__stagemem_end before main()")
+    ok(m is not None and reset.index("mov r3, #0") < m.start(), "with r3 zero")
+    kit = (SRC / "apps" / "kit" / "app.ld").read_text()
+    bss = re.search(r"\.bss \(NOLOAD\)\s*:\s*\{(.*?)\}\s*> RAM", kit, re.S)
+    ok(bss is not None and "*(.stagemem*)" in bss.group(1), "an app's .stagemem in its own .bss")
+    ok("__stagemem_start = 0;" in kit and "__stagemem_end = 0;" in kit, "an app: start.S clears none")
+
+
 test_header()
+test_sources()
 test_app_bin()
 test_boot()
 test_apps()

@@ -11,8 +11,13 @@
  *                             BOOT.BIN here before the copy loop (RAM_TRAMP)
  *                             starts it. Nothing of APP.BIN's own is put here.
  *   0x20900000 - 0x209BFFFF   APP.BIN's .stagemem (768 KB, cached; rtos/app.ld
- *                             STAGEMEM): for APP.BIN's buffers; none there
- *                             yet.
+ *                             STAGEMEM): FT8's ring of the 16 kHz feed (ft8_rx.c,
+ *                             512 KB, WSPR's too) and RECORD's ring (rec.c,
+ *                             256 KB): all of it, so the link stops if they
+ *                             grow. CPU-only buffers (no DMA reads or writes
+ *                             them), mapped as APP.BIN's own RAM is (write-back
+ *                             cached). rtos/start.S clears it as it clears .bss,
+ *                             before main(), so they start all zero as before.
  *
  * Who else uses these addresses, and when:
  *   - BOOT.BIN: the whole staging area for files as they arrive, and a
@@ -20,7 +25,9 @@
  *     APP.BIN, started again, clears .stagemem at its start.
  *   - an app (apps/kit/app_kit.c, docs/APPS.md): it runs in APP.BIN's place
  *     (BOOT.BIN starts it, and APP.BIN again after it, from the card) and
- *     lends STAGE_MEM_START..STAGE_MEM_END to its own heap.
+ *     lends STAGE_MEM_START..STAGE_MEM_END to its own heap. An app that links
+ *     a file with .stagemem buffers has them in its own .bss
+ *     (apps/kit/app.ld), off that part.
  *   - the console's "load" (transfer.c ram_free): refused over .stagemem.
  *   - the hook's frame buffer (hook/link.ld, 0x20900000) and the stock
  *     loader's stack (0x2084B000): before BOOT.BIN, never with APP.BIN.
@@ -50,8 +57,13 @@
  * space for usb comms"): kept for USB audio's rings and CI-V over USB
  * when they grow; nothing uses it yet. tools/stage_mem.py prints the RAM
  * free with and without it; once those features land the build should
- * want RAM_MARGIN plus this free (src/Makefile). */
+ * want RAM_MARGIN plus this free (src/Makefile). USB itself needs no
+ * uncached RAM: drivers/usb.c moves every packet by the CPU through the
+ * controller's CFIFO (no DMA), its console and CI-V queues in .bss. */
 #define APP_USB_RESERVE  65536u
+
+/* an APP.BIN buffer in .stagemem: zero at the start (start.S), as in .bss */
+#define STAGE_MEM __attribute__((section(".stagemem")))
 
 /* The room put and restart.c have in the staging area in the program
  * running: its link script's __stage_room (APP.BIN's rtos/app.ld: USB's
