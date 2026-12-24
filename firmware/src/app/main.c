@@ -72,6 +72,7 @@
 #include "dtmf.h"
 #include "sdcard.h"
 #include "card_boot.h"
+#include "bug_card.h"
 #include "splash.h"
 #include "start_why.h"
 #include "wdt.h"
@@ -884,6 +885,9 @@ static void card_poll(void)
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
+#ifdef SBX_BUGRPT
+    bug_card_poll();                    /* SET > SD Card > Bug report, when asked (bug_card.h; BUGRPT=1 builds) */
+#endif
     dsp_files_poll();                   /* SET > Function > FPGA: FPGATEST.BIN looked for again, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */

@@ -161,6 +161,16 @@
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
 #define SDP_D_WINLINK   "WINLINK"       /* Winlink mail: inbox, outbox, sent (docs/WINLINK.md) */
+/* SET > SD Card > Bug report (app/bug_card.h, docs/BUG_REPORT.md): its own
+ * folder in \SHACKBOX, made by it when missing (not a kind: only it writes
+ * there), the one-file report in it, replaced each time */
+#define SDP_D_BUGS      "BUGS"
+#define SDP_BUG_FILE    "BUGRPT.TXT"
+/* SET > SD Card > Bug report (app/bug_card.h, docs/BUG_REPORT.md): its own
+ * folder in \SHACKBOX, made by it when missing (not a kind: only it writes
+ * there), the one-file report in it, replaced each time */
+#define SDP_D_BUGS      "BUGS"
+#define SDP_BUG_FILE    "BUGRPT.TXT"
 #define SDP_HOME_ENTRIES 64             /* \SHACKBOX made to hold at least this many entries (fat_mkdir_n) */
 /* each other folder sdp_start makes: at least this many entries, as many
  * as FAT_MKDIR_MAX_CLUSTERS hold at most (256 where a cluster is 512 bytes;

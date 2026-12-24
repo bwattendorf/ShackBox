@@ -630,6 +630,10 @@ enum str_id {
     STR_SD_NO_YET_SAVE_COPY,
     STR_SD_LOADED_SWITCH_OFF_AND,
     STR_SD_SETTINGS_SAVED_TO,
+    STR_SD_BUG_REPORT,
+    STR_SD_BUG_WRITING,
+    STR_SD_BUG_SAVED,
+    STR_SD_BUG_NOT_SAVED,
     STR_SD_SPEED_TEST_DONE_DATA,
     STR_SD_NO_CARD,
     STR_SD_COUNTING,
@@ -3300,6 +3304,10 @@ enum str_id {
 #define STR_SD_NO_YET_SAVE_COPY_EN "No %s yet: Save copy makes it"
 #define STR_SD_LOADED_SWITCH_OFF_AND_EN "%s loaded: switch off and on to use it"
 #define STR_SD_SETTINGS_SAVED_TO_EN "Settings saved to %s"
+#define STR_SD_BUG_REPORT_EN "Bug report"
+#define STR_SD_BUG_WRITING_EN "Writing the bug report..."
+#define STR_SD_BUG_SAVED_EN "Bug report saved: %s (no passwords, grid or addresses in it)"
+#define STR_SD_BUG_NOT_SAVED_EN "Bug report not saved: %s"
 #define STR_SD_SPEED_TEST_DONE_DATA_EN "Speed test done: data checked, no file left"
 #define STR_SD_NO_CARD_EN "No card"
 #define STR_SD_COUNTING_EN "counting %d%%"
@@ -5970,6 +5978,10 @@ static const char *const lang_key_names[STR_N] = {
     "SD_NO_YET_SAVE_COPY",
     "SD_LOADED_SWITCH_OFF_AND",
     "SD_SETTINGS_SAVED_TO",
+    "SD_BUG_REPORT",
+    "SD_BUG_WRITING",
+    "SD_BUG_SAVED",
+    "SD_BUG_NOT_SAVED",
     "SD_SPEED_TEST_DONE_DATA",
     "SD_NO_CARD",
     "SD_COUNTING",
