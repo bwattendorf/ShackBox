@@ -301,8 +301,40 @@ static void no_transmit_path(const char *path, int len_min)
         }
 }
 
+/* The ARM idles (#127): FreeRTOS calls the idle hook whenever no task is
+ * ready, and the hook waits for an interrupt (WFI, after a DSB) instead
+ * of spinning; the tick (OSTM0) or any device's interrupt ends the wait.
+ * Read from the sources, as the hook only runs on the radio. */
+static void idle_waits(void)
+{
+    static char src[64 * 1024];
+    const char *p, *hook;
+
+    CHECK(read_source("../../rtos/FreeRTOSConfig.h", src, sizeof src) > 1000);
+    p = strstr(src, "#define configUSE_IDLE_HOOK");
+    CHECK(p != 0);
+    if (p) {
+        p += strlen("#define configUSE_IDLE_HOOK");
+        while (*p == ' ')
+            p++;
+        CHECK_EQ(*p, '1');
+    }
+    CHECK(read_source("../../rtos/hooks.c", src, sizeof src) > 500);
+    hook = strstr(src, "void vApplicationIdleHook(void)");
+    CHECK(hook != 0);
+    if (hook) {
+        const char *end = strstr(hook, "\n}");
+
+        p = strstr(hook, "wfi");
+        CHECK(p != 0 && end != 0 && p < end);  /* in the hook's own body */
+        p = strstr(hook, "dsb");
+        CHECK(p != 0 && end != 0 && p < end);
+    }
+}
+
 int main(void)
 {
+    idle_waits();
     codes();
     timers();
     waking();
