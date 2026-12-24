@@ -14,6 +14,36 @@ full-screen HamClock (HAMCLOCK.BIN) that also runs the hotspot.
 **FREEDV.BIN** (docs/FREEDV.md) is FreeDV 700D/700E/1600 with codec2,
 too big for APP.BIN's RAM.
 
+Three receive-only apps carry modes too big for APP.BIN (its RAM is full:
+the skimmer's 64 KB, WEFAX's 62 KB, FST4W's 0.9 MB), each started from
+MENU 2 > DIGITAL > APPS like any card app. They add nothing to APP.BIN: no
+tile, no launcher page (APP.BIN has about 256 bytes to spare with JS8's
+tile; the app list already names each app by its own name and version):
+
+| App | What | Source | RAM (program) |
+|---|---|---|---|
+| **CWSKIM.BIN** (`src/apps/cwskim`) | CW skimmer: up to 16 CW signals in the passband, the calls heard calling spotted, alerts for the calls in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, NEXT through the ranked spots | sbx_skim_*, sbx_skimalert_* | 1,965,056 B |
+| **WEFAX.BIN** (`src/apps/wefax`) | HF weather fax charts drawn as they come (IOC 576/288, 60-240 LPM, slant measured) | sbx_wefax_* | 2,653,184 B |
+| **MSK144.BIN** (`src/apps/weak`) | MSK144, JT9 and FST4W-120, one at a time (MODE key), slots cut by UTC (the hand-over's, then the app's own GPS) | sbx_msk144_*, sbx_jt9_*, sbx_fst4w_* | 4,504,576 B |
+
+Why three apps and not one with pages: the hand-over carries a file
+name and the page to come back to, not an argument, so nothing outside
+an app can open a page inside it; each file holds only its own receiver
+(a small file, a quick load, less RAM: the skimmer's 2 MB against
+MSK144's 4.5 MB), and each is one row in the app list, named for what
+it does. The three share
+`src/apps/rxkit` (the 16 kHz receive feed into a 20 s ring, 12 kHz out
+through the library's converter; the UTC clock; the screen's labels and
+keys). MSK144 and FST4W in shackbox-modes are ShackBox's own codes, NOT
+compatible with WSJT-X (only ShackBox's own encoding decodes); each app
+says so on its screen. None of the three has a transmit path
+(tools/test_tx_paths.py checks their sources); their host tests
+(test_cwskim, test_wefax_app, test_weak_app) link tx_guard and check it
+sees no request. Not done: WEFAX charts are not saved to the card; the
+skimmer alerts on the watch list only (new-country alerts need the
+country table and the log's worked list); decode times on the radio are
+not measured; none has run on a radio yet.
+
 ## On the card
 
     \IC-705\APPS\XARA.BIN      one file per app, NAME.BIN
