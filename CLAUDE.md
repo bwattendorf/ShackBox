@@ -1272,6 +1272,13 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   connect from the screen) is not built. Closed Yaesu system: research its
   terms first; the open path is a YSF/FCS room picker. No GPL gateway source,
   no Yaesu artwork. Not built today (bug fixes only).
+  Decision (Bruce, 2026-12-24, on docs/WIRESX_RESEARCH.md's recommendation
+  "build a YSF/FCS room picker ..., not a WIRES-X client": "can we add
+  this please"): build the YSF room picker in DV GW SETUP's LIST (rooms
+  from DVDIR.BIN, search, CONNECT/DISCONNECT on the existing YSF link,
+  optional typed 5-digit room shortcut); FCS rooms listed but not
+  linkable until a citable non-GPL FCS protocol source exists. No WIRES-X
+  client, no "WIRES-X" wording or Yaesu artwork on the radio.
 - EchoLink (Bruce, 2026-12-23; [details](docs/IDEAS.md#echolink)): talk on
   EchoLink from the radio over Wi-Fi, the same two ways as AllStar (radio
   mic/speaker first, a handheld link node later, bench-locked). RESEARCH
