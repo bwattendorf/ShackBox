@@ -161,7 +161,8 @@ def all_tiles(src):
     names = dict(re.findall(r"p\s*==\s*(P_\w+)\s*\?\s*tr\((STR_\w+)\)",
                             block_of(menu, "digi_tile_name(int r)", "\n}")))
     modes = re.findall(r"\{\s*(STR_\w+),\s*STR_\w+,\s*(P_\w+)\s*\}", block_of(nav, "menu_digi_modes[MENU_DIGI_N] = {", "};"))
-    check(len(modes) == 36, "36 DIGITAL modes read (%d)" % len(modes))
+    n = int(re.search(r"#define\s+MENU_DIGI_N\s+(\d+)", read(src, "app/menu_nav.h")).group(1))
+    check(len(modes) == n, "%d DIGITAL modes read (%d)" % (n, len(modes)))
     for name, page in modes:
         out.append(("DIGITAL", names.get(page, name), icons.get(page, "(default)"), page))
     return out
