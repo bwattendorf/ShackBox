@@ -8,10 +8,22 @@
  * give a number when the data is too sparse, implausible, swinging, or the
  * pack is charging / barely loaded, and the shown value is rate-limited so
  * it cannot jump. Receive/measure only: nothing here keys the radio.
- * Integers and pointers only (no float across the ABI). The BP-272 figures
- * and the generic curve, with sources, are in docs/PROVENANCE.md; the model
- * and its accuracy in docs/cloud/battery-left.md. PC-tested only; not yet
- * checked against a real pack log or on a radio. */
+ * Integers and pointers only (no float across the ABI).
+ *
+ * When the radio runs on EXTERNAL DC (the 13.8 V jack or USB-C power)
+ * instead of the pack, feed readings through sbx_batt_push_external: there
+ * is no pack runtime to report, so the estimate is SBX_BATT_E_EXTERNAL
+ * until an ordinary sbx_batt_push (pack) reading resumes it.
+ *
+ * When there is a number, sbx_batt_confidence rates how far to trust it
+ * (low/medium/high) from the amount and steadiness of the data, where the
+ * state of charge sits on the curve, and whether the pack resistance is
+ * settled.
+ *
+ * The BP-272 figures, the generic curve and the external-DC range, with
+ * sources, are in docs/PROVENANCE.md; the model and its accuracy in
+ * docs/cloud/battery-left.md and docs/cloud/battery-time.md. PC-tested
+ * only; not yet checked against a real pack log or on a radio. */
 #ifndef SHACKBOX_BATTERY_H
 #define SHACKBOX_BATTERY_H
 
@@ -34,6 +46,18 @@ extern "C" {
 #define SBX_BATT_E_UNSETTLED   3  /* voltage swinging too much to read */
 #define SBX_BATT_E_CHARGING    4  /* charging, not discharging (minutes only) */
 #define SBX_BATT_E_NOLOAD      5  /* draw too small to divide by (minutes only) */
+#define SBX_BATT_E_EXTERNAL    6  /* running on external DC, no pack time (minutes only) */
+
+/* Confidence in a produced estimate (sbx_batt_confidence). */
+#define SBX_BATT_CONF_NONE   (-1) /* no number to rate (the estimate is a refusal) */
+#define SBX_BATT_CONF_LOW      0
+#define SBX_BATT_CONF_MED      1
+#define SBX_BATT_CONF_HIGH     2
+
+/* External-DC plausible voltage range, mV (USB-C ~5 V up to the 13.8 V
+ * jack with margin); outside it an external reading is ignored. */
+#define SBX_BATT_EXT_MIN_MV  4500
+#define SBX_BATT_EXT_MAX_MV  16500
 
 /* Estimator state, owned by the caller. Treat it as opaque: set it up with
  * sbx_batt_init, then only pass its address. The fields are shown so the
@@ -61,7 +85,7 @@ struct sbx_battery {
     uint8_t  have_first;
     uint8_t  have_last;
     uint8_t  have_shown;
-    uint8_t  _pad;
+    uint8_t  last_src;   /* power source of the latest reading: 0 pack, 1 external DC */
 };
 
 /* Set up `out` for a pack; capacity and cutoff are clamped. 0, or -1 (NULL). */
@@ -74,8 +98,19 @@ void sbx_batt_reset(struct sbx_battery *e);
  * 0, -1 (NULL), or -2 (voltage outside a real pack's range: ignored). */
 int sbx_batt_push(struct sbx_battery *e, uint32_t t_ms, int mv, int ma, int tx);
 
+/* Feed one reading taken on external DC (the jack or USB-C), not the pack.
+ * `mv` is the supply voltage; `ma` the draw (kept for symmetry, not used).
+ * Marks the source external, so sbx_batt_minutes then reports
+ * -SBX_BATT_E_EXTERNAL until a pack sbx_batt_push resumes it. Returns 0,
+ * -1 (NULL), or -2 (voltage outside SBX_BATT_EXT_MIN_MV..MAX: ignored). */
+int sbx_batt_push_external(struct sbx_battery *e, uint32_t t_ms, int mv, int ma);
+
 /* Rate-limited minutes left at now_ms: >= 0, or -SBX_BATT_E_*; INT32_MIN if NULL. */
 int sbx_batt_minutes(struct sbx_battery *e, uint32_t now_ms);
+
+/* Confidence in the current estimate: SBX_BATT_CONF_LOW/MED/HIGH, or
+ * SBX_BATT_CONF_NONE (-1) when the estimate is a refusal. INT32_MIN if NULL. */
+int sbx_batt_confidence(const struct sbx_battery *e);
 
 /* State of charge, per-mille 0..1000, or -SBX_BATT_E_{SPARSE,IMPLAUSIBLE,
  * UNSETTLED}; INT32_MIN if NULL. (Does not depend on the load.) */

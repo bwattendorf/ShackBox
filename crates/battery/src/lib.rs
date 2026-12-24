@@ -39,6 +39,31 @@
 //!   climbing: it is charging, not discharging, so "time left" is
 //!   meaningless.
 //! - [`Status::NoLoad`] — the average draw is too small to divide by.
+//! - [`Status::External`] — the radio is running on external DC, not the
+//!   pack, so there is no pack runtime to report.
+//!
+//! # External DC
+//!
+//! The IC-705 runs either from the BP-272 pack or from external DC (the DC
+//! jack, nominal 13.8 V, or USB-C power). The radio knows which from a
+//! hardware power-source indicator, so the caller feeds external readings
+//! through [`Estimator::push_external`] instead of [`Estimator::push`].
+//! While the latest reading is external the estimator reports
+//! [`Status::External`] rather than a bogus pack time; unplug the external
+//! supply and ordinary [`Estimator::push`] readings resume the pack
+//! estimate. External DC has its own plausible voltage range
+//! ([`EXT_MIN_MV`]..=[`EXT_MAX_MV`]); its current is accepted but is not
+//! used, since "time left" is only about the pack.
+//!
+//! # Confidence
+//!
+//! When there *is* a number, [`Estimator::confidence`] rates how far to
+//! trust it ([`Confidence::Low`], [`Confidence::Medium`],
+//! [`Confidence::High`]). It is higher with more data over a longer span, a
+//! steady voltage, a state of charge near the reliable ends of the curve
+//! rather than its flat middle, and an internal resistance that has been
+//! measured (or a receive load light enough that the resistance barely
+//! matters). It is `None` whenever the estimate is a refusal.
 //!
 //! # No wild jumps
 //!
@@ -87,6 +112,13 @@ pub const MIN_AVG_MA: i32 = 20;
 pub const MIN_PLAUSIBLE_MV: i32 = 5_500;
 /// Highest plausible pack voltage, mV.
 pub const MAX_PLAUSIBLE_MV: i32 = 9_000;
+/// Lowest plausible external-DC voltage, mV: covers USB-C power (~5 V) at
+/// the low end. Below it an external reading is rejected.
+pub const EXT_MIN_MV: i32 = 4_500;
+/// Highest plausible external-DC voltage, mV: the IC-705's DC input is
+/// 13.8 V nominal; this allows the top of its range with margin. See
+/// `docs/PROVENANCE.md`.
+pub const EXT_MAX_MV: i32 = 16_500;
 /// Generic internal resistance of the 2-series pack, milliohms, used until
 /// a key-up lets it be measured.
 pub const R_DEFAULT_MOHM: u16 = 150;
@@ -108,6 +140,20 @@ const SLEW_MIN_PER_S: i32 = 2;
 /// Elapsed time used for slewing is capped here (seconds) so a long gap
 /// still cannot make the shown value leap.
 const SLEW_MAX_S: i32 = 30;
+
+/// Power source of the latest reading, stored in the state's one spare byte.
+const SRC_BATTERY: u8 = 0;
+const SRC_EXTERNAL: u8 = 1;
+
+/// Confidence: the flat middle of the Li-ion curve (per-mille state of
+/// charge between these, inclusive) reads SoC poorly, so a number there is
+/// never [`Confidence::High`]. The steep ends are reliable.
+const CONF_FLAT_LO: i32 = 200;
+const CONF_FLAT_HI: i32 = 750;
+/// Confidence: an internal-resistance guess barely matters when the receive
+/// IR drop it corrects is no more than this (mV), so a never-measured
+/// resistance does not lower confidence then.
+const CONF_IR_OK_MV: i32 = 50;
 
 /// BP-272 published minimum capacity, mAh (the conservative figure for
 /// "time left"; the typical figure is 2000). See `docs/PROVENANCE.md`.
@@ -133,6 +179,8 @@ pub enum Status {
     Charging,
     /// Average draw too small to divide by.
     NoLoad,
+    /// Running on external DC, not the pack: no pack runtime to report.
+    External,
 }
 
 impl Status {
@@ -146,6 +194,31 @@ impl Status {
             Status::Unsettled => -3,
             Status::Charging => -4,
             Status::NoLoad => -5,
+            Status::External => -6,
+        }
+    }
+}
+
+/// How far to trust a produced estimate. `None` from
+/// [`Estimator::confidence`] means there is no number to rate.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confidence {
+    /// Thin data, a swinging voltage, the flat middle of the curve, or an
+    /// unmeasured resistance under a meaningful load.
+    Low,
+    /// Some of those weaknesses, not all.
+    Medium,
+    /// Ample steady data, a reliable part of the curve, resistance settled.
+    High,
+}
+
+impl Confidence {
+    /// For the C interface: 0 low, 1 medium, 2 high.
+    pub fn to_code(self) -> i32 {
+        match self {
+            Confidence::Low => 0,
+            Confidence::Medium => 1,
+            Confidence::High => 2,
         }
     }
 }
@@ -244,7 +317,8 @@ pub struct Estimator {
     have_first: u8,
     have_last: u8,
     have_shown: u8,
-    _pad: u8,
+    /// Power source of the latest reading ([`SRC_BATTERY`]/[`SRC_EXTERNAL`]).
+    last_src: u8,
 }
 
 impl Estimator {
@@ -276,7 +350,7 @@ impl Estimator {
             have_first: 0,
             have_last: 0,
             have_shown: 0,
-            _pad: 0,
+            last_src: SRC_BATTERY,
         }
     }
 
@@ -381,7 +455,45 @@ impl Estimator {
         }
         self.last_t_ms = t_ms;
         self.have_last = 1;
+        self.last_src = SRC_BATTERY;
         Ok(())
+    }
+
+    /// Feed one reading taken while the radio runs on external DC (the DC
+    /// jack or USB-C power), not the pack. `mv` is the supply voltage, `ma`
+    /// the draw (kept for symmetry but not used: there is no pack runtime on
+    /// external power). A voltage outside [`EXT_MIN_MV`]..=[`EXT_MAX_MV`] is
+    /// rejected and nothing changes. While the latest reading is external,
+    /// [`Estimator::estimate`] and [`Estimator::minutes`] report
+    /// [`Status::External`]; the pack smoothing is left untouched, so a later
+    /// [`Estimator::push`] resumes the pack estimate where it left off.
+    pub fn push_external(&mut self, t_ms: u32, mv: i32, ma: i32) -> Result<(), Reject> {
+        if !(EXT_MIN_MV..=EXT_MAX_MV).contains(&mv) {
+            return Err(Reject::Voltage);
+        }
+        let _ = ma;
+        // Mirror push()'s long-gap handling so returning to the pack after a
+        // spell on external power does not read the gap as a voltage trend.
+        if self.have_last != 0 {
+            let dt = t_ms.wrapping_sub(self.last_t_ms);
+            if dt > MAX_GAP_MS {
+                self.trend_t_ms = t_ms;
+                self.slow_ref_q = self.slow_mv_q;
+            }
+        }
+        if self.have_first == 0 {
+            self.first_t_ms = t_ms;
+            self.have_first = 1;
+        }
+        self.last_t_ms = t_ms;
+        self.have_last = 1;
+        self.last_src = SRC_EXTERNAL;
+        Ok(())
+    }
+
+    /// Whether the latest reading was taken on external DC.
+    pub fn on_external(&self) -> bool {
+        self.have_last != 0 && self.last_src == SRC_EXTERNAL
     }
 
     /// The resting (open-circuit) pack voltage in mV, corrected for the
@@ -451,6 +563,9 @@ impl Estimator {
     /// Everything but the rate limit: the fresh verdict from the current
     /// smoothed state.
     pub fn estimate(&self) -> Status {
+        if self.on_external() {
+            return Status::External;
+        }
         let soc = match self.soc() {
             Status::Ok(s) => s,
             other => return other,
@@ -473,6 +588,46 @@ impl Estimator {
         let minutes = remaining_mah * 60 / i64::from(avg);
         let minutes = minutes.clamp(0, i64::from(MAX_MINUTES));
         Status::Ok(minutes as i32)
+    }
+
+    /// How far to trust the current estimate, or `None` when there is no
+    /// number (any refusal, including external DC). Four independent
+    /// weaknesses each cost a point: thin data (fewer than twice the minimum
+    /// readings or span), a voltage still swinging (the fast and slow
+    /// trackers more than half [`SWING_MV`] apart), the flat middle of the
+    /// curve ([`CONF_FLAT_LO`]..=[`CONF_FLAT_HI`] per-mille, where volts map
+    /// to charge poorly), and an unmeasured internal resistance under a
+    /// receive load large enough for its guess to matter
+    /// (> [`CONF_IR_OK_MV`] of IR drop). All clear → [`Confidence::High`],
+    /// one or two → [`Confidence::Medium`], three or four → [`Confidence::Low`].
+    pub fn confidence(&self) -> Option<Confidence> {
+        let soc = match self.estimate() {
+            Status::Ok(_) => match self.soc() {
+                Status::Ok(s) => s,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let span = self.last_t_ms.wrapping_sub(self.first_t_ms);
+        let thin_data = self.rx_seen < 2 * MIN_READINGS || span < 2 * MIN_SPAN_MS;
+        let swinging = (self.fast_mv_q - self.slow_mv_q).abs() > ((SWING_MV / 2) << Q);
+        let on_flat = (CONF_FLAT_LO..=CONF_FLAT_HI).contains(&soc);
+        let rx_ma = from_q(self.rx_ma_q);
+        let ir_corr = if rx_ma > 0 {
+            rx_ma * i32::from(self.r_mohm()) / 1_000
+        } else {
+            0
+        };
+        // r_mohm == 0 means never measured, still on the generic default.
+        let r_unknown = self.r_mohm == 0 && ir_corr > CONF_IR_OK_MV;
+
+        let penalty =
+            u8::from(thin_data) + u8::from(swinging) + u8::from(on_flat) + u8::from(r_unknown);
+        Some(match penalty {
+            0 => Confidence::High,
+            1 | 2 => Confidence::Medium,
+            _ => Confidence::Low,
+        })
     }
 
     /// The rate-limited estimate to show at `now_ms`: the same verdict as
