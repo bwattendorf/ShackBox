@@ -63,6 +63,15 @@ licence: never read or use them). The planning agent's measured move
 list and design may be finished now (design only, no code). Beta.3
 carries what is already built: the merges, the memory change, JS8 and
 the CWSKIM/WEFAX/JT9 card apps.
+Beta.4 branch (Bruce, 2026-12-24: "And a new branch and a lot of radio
+testing o feel"): beta.4 work goes on branch `beta4` (from bench-1223;
+rebased onto beta.3 once it is released), never on bench-1223 or master
+until it has had a lot of radio testing with Bruce. Beta.4 also takes the
+features blocked by RAM (packet IL2P/FX.25/9600, P25 trunk, pages part 2:
+awards, mic EQ, web-mic DV, APRS messaging/map/digipeater, net finder;
+PSKReporter; the library wiring batches; the language chooser and APPS
+icons if they still don't fit in beta.3). Each feature gets its own radio
+test steps in docs/BETA4_RADIO_TESTS.md before it is called done.
 
 **APP.BIN IS FULL (2026-12-24, measured):** APP.BIN's code, data and
 .bss share one region; bench-1223 has 34,848 bytes free against the
