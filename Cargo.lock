@@ -118,6 +118,15 @@ name = "civ"
 version = "0.1.0"
 
 [[package]]
+name = "codeplug"
+version = "0.1.0"
+dependencies = [
+ "chirp",
+ "dvdir",
+ "tonesq",
+]
+
+[[package]]
 name = "contest"
 version = "0.1.0"
 dependencies = [
@@ -629,6 +638,7 @@ dependencies = [
  "cardcheck",
  "chirp",
  "civ",
+ "codeplug",
  "contest",
  "crossmode",
  "cw",

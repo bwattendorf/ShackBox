@@ -30,6 +30,7 @@ pub mod beacon_if;
 pub mod cardcheck_if;
 pub mod chirp_if;
 pub mod civ_if;
+pub mod codeplug_if;
 pub mod contest_if;
 pub mod crossmode_if;
 pub mod cw_if;
@@ -706,6 +707,7 @@ mod abi_guard {
             include_str!("msk144_if.rs"),
             include_str!("iax2_if.rs"),
             include_str!("cardcheck_if.rs"),
+            include_str!("codeplug_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -727,6 +729,7 @@ mod abi_guard {
         }
         let hs = [
             include_str!("../include/shackbox_aprs.h"),
+            include_str!("../include/shackbox_codeplug.h"),
             include_str!("../include/shackbox_aprsmsg.h"),
             include_str!("../include/shackbox_cw.h"),
             include_str!("../include/shackbox_morse.h"),

@@ -1,0 +1,8 @@
+Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPolarity,RxDtcsCode,CrossMode,Mode,Skip,Comment,URCALL,RPT1CALL,RPT2CALL
+1,Q1RPT FM,146.940,-,0.600,TSQL,,100.0,,,,,FM,,FM side of the test site,,,
+3,Q1RPT DV,145.130,-,0.600,,,,,,,,DV,,,CQCQCQ,Q1RPT  B,Q1RPT  G
+4,Q1RPT REF,145.130,-,0.600,,,,,,,,DV,,link to reflector,REF999 C,Q1RPT  B,Q1RPT  G
+10,Simplex 2m,146.520,,,,,,,,,,FM,,,,,
+11,NOAA,162.550,off,,,,,,,,,WFM,,,,,
+12,Out of band,150.000,,,,,,,,,,FM,,,,,
+13,"Quoted, name",446.000,,,DTCS,,,023,NN,,,NFM,,,,,

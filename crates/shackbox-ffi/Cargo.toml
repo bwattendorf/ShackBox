@@ -81,6 +81,7 @@ civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
 crossmode = { path = "../crossmode" }
 dvdir = { path = "../dvdir" }
+codeplug = { path = "../codeplug" }
 winlink = { path = "../winlink" }
 hamclock = { path = "../hamclock" }
 weather = { path = "../weather" }

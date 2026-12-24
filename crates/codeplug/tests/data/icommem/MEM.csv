@@ -1,0 +1,7 @@
+Group No;Group Name;CH No;Name;SEL;Frequency;Dup;Offset;Mode;DATA;Filter;TONE;Repeater Tone;TSQL Frequency;DTCS Code;DTCS Polarity;DV SQL;DV CSQL Code;Your Call Sign;RPT1 Call Sign;RPT2 Call Sign;Split;Frequency(2);Dup(2);Offset(2);Mode(2);DATA(2);Filter(2);TONE(2);Repeater Tone(2);TSQL Frequency(2);DTCS Code(2);DTCS Polarity(2);DV SQL(2);DV CSQL Code(2);Your Call Sign(2);RPT1 Call Sign(2);RPT2 Call Sign(2)
+00;2m FM;00;Simplex;OFF;146,520000;OFF;0,600000;FM;OFF;1;OFF;88,5Hz;88,5Hz;023;BOTH N;;;;;;OFF;;;;;;;;;;;;;;;;
+00;2m FM;01;Rpt Tone;OFF;145,330000;DUP-;0,600000;FM;OFF;1;TONE;100,0Hz;88,5Hz;023;BOTH N;;;;;;OFF;;;;;;;;;;;;;;;;
+00;2m FM;02;Rpt TSQL;OFF;147,000000;DUP+;0,600000;FM;OFF;1;TSQL;100,0Hz;123,0Hz;023;BOTH N;;;;;;OFF;;;;;;;;;;;;;;;;
+00;2m FM;03;DTCS NR;OFF;146,550000;OFF;0,600000;FM-N;OFF;1;DTCS;88,5Hz;88,5Hz;754;TN-RR;;;;;;OFF;;;;;;;;;;;;;;;;
+01;70cm DV;00;DStar RPT;OFF;439,000000;DUP-;5,000000;DV;OFF;1;OFF;88,5Hz;88,5Hz;023;BOTH N;;;CQCQCQ;Q1ABC  B;Q1ABC  G;OFF;;;;;;;;;;;;;;;;
+02;Sat;00;AO Bird;OFF;145,960000;OFF;0,600000;FM;OFF;1;TONE;67,0Hz;88,5Hz;023;BOTH N;;;;;;ON;435,250000;OFF;7,600000;FM;OFF;1;TONE;67,0Hz;67,0Hz;023;BOTH N;;;;;

@@ -1,0 +1,3 @@
+# DVRef P25 reflector list (made-up)
+10200  p25a.example.invalid  41000
+10300  p25b.example.invalid

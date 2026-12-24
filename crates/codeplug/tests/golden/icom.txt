@@ -1,0 +1,25 @@
+channels:6: 8 not receivable
+Summary { channels: 4, dests: 0, group_members: 0, zone_members: 4, people: 0, refused: 1, notes: 0, rx_only: 0, merged: 0 }
+==> CHANNELS.CSV
+# ShackBox code plug: channels (docs/CODEPLUG.md)
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
+1,Q1RPT B,Q1RPT,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,10.5,-30.25,Testville
+2,Q1RPT C,Q1RPT,DV,446.130,441.130,,CQCQCQ,,Q1RPT  C,Q1RPT  G,,,Y,10.5,-30.25,Testville
+3,Q1RPT FM,Q1RPT,FM,146.940,146.340,,,,,,100.0,,,,,Testville
+4,Q5RPT B,Q5RPT,DV,145.300,144.700,,CQCQCQ,,Q5RPT  B,Q5RPT  G,,,,12.0,-33.0,Otherton
+==> DESTINATIONS.CSV
+# ShackBox code plug: destinations (talk groups, reflectors, rooms)
+NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT
+==> RXGROUPS.CSV
+# ShackBox code plug: RX group lists, one member a line
+GROUP,DEST
+==> ZONES.CSV
+# ShackBox code plug: zones, one channel a line
+ZONE,CH
+Test Land,1
+Test Land,2
+Test Land,3
+Other Land,4
+==> PEOPLE.CSV
+# ShackBox code plug: caller database, one station a line
+CALL,DMR_ID,NXDN_ID,P25_ID,NAME,CITY,STATE,COUNTRY

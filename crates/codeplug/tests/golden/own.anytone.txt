@@ -1,0 +1,17 @@
+==> Channel.CSV
+No.,Channel Name,Receive Frequency,Transmit Frequency,Channel Type,Band Width,CTCSS/DCS Decode,CTCSS/DCS Encode,Contact,Contact Call Type,Contact TG/DMR ID,Color Code,Slot,Receive Group List,PTT Prohibit
+1,Q1RPT FM,146.940,146.340,A-Analog,25K,100.0,100.0,,,,,,None,Off
+2,Q1RPT DMR TG9,442.0125,447.0125,D-Digital,12.5K,Off,Off,Local 9,Group Call,9,1,2,None,Off
+3,Simplex 2m,146.520,146.520,A-Analog,25K,Off,Off,,,,,,None,Off
+4,Out of band,150.000,150.000,A-Analog,25K,Off,Off,,,,,,None,Off
+5,"Quoted, name",446.000,446.000,A-Analog,12.5K,D023N,D023N,,,,,,None,Off
+==> TalkGroups.CSV
+No.,Radio ID,Name,Call Type,Call Alert
+1,9,Local 9,Group Call,None
+2,99901,Test TG 99901,Group Call,None
+3,9990001,Q1AAA,Private Call,None
+4,16777215,All Call,All Call,None
+==> Zone.CSV
+Zone Name,Zone Channel Member,Zone Channel Member RX Frequency
+Test Site,Q1RPT FM|Q1RPT DMR TG9,146.940|442.0125
+Simplex,"Simplex 2m|Quoted, name",146.520|446.000
