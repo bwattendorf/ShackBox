@@ -1205,10 +1205,19 @@ Setup Wizard runs it again. What the radio already holds is filled in and
 only what is missing gets a screen:
 
 - **Welcome**: what it is for. SKIP leaves it.
+- **Language** (only when a translation is on the card, `\IC-705\LANG.TXT`):
+  **English** or that file's language, the same choice as SET > Display >
+  Language. It takes effect at the next start. No password or any other
+  text is typed here. An English-only radio skips this screen.
 - **Your station** (only if the call sign or grid is missing): the saved
   call and grid and the GPS's locator. **Use GPS grid** saves the GPS's
   square; **Use** *call* takes DV My Station's MY CALL; **EDIT** opens SET >
   My Station and comes back here.
+- **Clock** (only while the UTC offset is still Manual): the GPS's UTC and
+  your local time, and the offset in force. **Auto (GPS)** sets your time
+  zone from the GPS position in one touch; **TIME SET** opens SET > Time
+  Set for a manual offset and comes back here. The clock is always the
+  GPS's time; there is no separate clock to set.
 - **Transmit band plan** (always): the radio's region, the band plan
   transmit keeps to, and why (the radio's destination code, your choice,
   or "code not known yet: the narrowest"). **NARROWER** picks a smaller
@@ -1218,6 +1227,11 @@ only what is missing gets a screen:
 - **Wi-Fi** (only if no network is chosen): **WLAN SET** opens SET > WLAN
   Set, where you pick the network and type its password, then comes back
   here; or edit `WIFI.TXT` in `\IC-705` on the card from a PC.
+- **SD card** (always): that the card is in and that ShackBox reads and
+  writes its settings, with the card's size. If there is no card, or the
+  settings could not be saved, it says so and suggests another card (a
+  fake or failing card loses logs). It only reads this; it makes nothing,
+  formats nothing and never scans the whole card.
 - **All set**: a summary. **FINISH** closes it.
 
 The wizard never turns Transmit on, never changes Max TX Power or RF

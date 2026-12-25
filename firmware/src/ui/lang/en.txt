@@ -747,6 +747,25 @@ SETUP_WLAN_SET=WLAN SET
 SETUP_DONE=All set
 SETUP_SUM_STATION=Call %s, grid %s
 SETUP_DONE_TEXT=Transmit is OFF. Turned on (SET > Function > Transmit) it gives full power, 100 % (10 W). 70 cm still needs testing.
+SETUP_LANG_IS=Screen language: %s
+SETUP_LANG_TEXT=English, or a translation on the card (LANG.TXT). Change it in SET > Display > Language too. It takes effect at the next start.
+SETUP_CLOCK=Clock
+SETUP_CLOCK_TEXT=The clock is the GPS's time. AUTO (GPS) sets your time zone from the GPS; TIME SET opens SET > Time Set for a manual offset.
+SETUP_UTC=UTC: %s
+SETUP_LOCAL=Local: %s
+SETUP_OFFSET=Offset: %s
+SETUP_TZ_AUTO=UTC offset: Auto (GPS)
+SETUP_CARD=SD card
+SETUP_CARD_IS=Card: %s
+SETUP_CARD_IN=in
+SETUP_CARD_NONE=none
+SETUP_CARD_SET=Settings saved: %s
+SETUP_CARD_SAVED=yes
+SETUP_CARD_NOT=no
+SETUP_CARD_SIZE=Size: %s
+SETUP_CARD_TEXT_OK=ShackBox reads and writes this card: settings, logs, maps and apps live here.
+SETUP_CARD_TEXT_NONE=No SD card. ShackBox keeps its settings, logs and apps on the card. Put one in and restart.
+SETUP_CARD_TEXT_BAD=The card is in but settings could not be saved. Try another card: a fake or failing card loses logs.
 
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=RX Bass/Treble

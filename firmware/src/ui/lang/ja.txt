@@ -757,6 +757,25 @@ SETUP_WLAN_SET=無線LAN設定
 SETUP_DONE=設定完了
 SETUP_SUM_STATION=コール %s、グリッド %s
 SETUP_DONE_TEXT=送信はOFF。ON (設定 > 機能 > 送信) で最大出力 100 % (10 W)。70 cmはまだ試験中。
+SETUP_LANG_IS=画面の言語: %s
+SETUP_LANG_TEXT=英語、またはカードの翻訳 (LANG.TXT)。設定 > 表示 > 言語 でも変更可。次回起動時に反映。
+SETUP_CLOCK=時計
+SETUP_CLOCK_TEXT=時計はGPSの時刻です。自動(GPS) でGPSからタイムゾーンを設定。時刻設定 で 設定 > 時刻設定 を開いて手動オフセット。
+SETUP_UTC=UTC: %s
+SETUP_LOCAL=ローカル: %s
+SETUP_OFFSET=オフセット: %s
+SETUP_TZ_AUTO=UTCオフセット: 自動(GPS)
+SETUP_CARD=SDカード
+SETUP_CARD_IS=カード: %s
+SETUP_CARD_IN=あり
+SETUP_CARD_NONE=なし
+SETUP_CARD_SET=設定の保存: %s
+SETUP_CARD_SAVED=可
+SETUP_CARD_NOT=不可
+SETUP_CARD_SIZE=容量: %s
+SETUP_CARD_TEXT_OK=ShackBoxはこのカードを読み書きします: 設定、ログ、地図、アプリ。
+SETUP_CARD_TEXT_NONE=SDカードがありません。設定・ログ・アプリはカードに保存します。入れて再起動してください。
+SETUP_CARD_TEXT_BAD=カードはありますが設定を保存できませんでした。別のカードをお試しください: 偽物や不良カードはログを失います。
 
 # src/app/tone_ui.c
 TONE_RX_BASS_TREBLE=受信 低音/高音
