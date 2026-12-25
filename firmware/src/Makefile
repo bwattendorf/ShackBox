@@ -936,6 +936,8 @@ test:
 	[ $$s -le 1 ] || echo "test_lang_font.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tr_choice.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tr_choice: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_port_ic9700.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_port_ic9700.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_format_subset.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_format_subset: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/lang.py gen --check; s=$$?; \
@@ -978,9 +980,11 @@ export TEST_SRC_tx_bands := drivers/tx_guard.c
 export TEST_SRC_tx_bands_420 := -DTX_GUARD_70CM_FROM_420=1 drivers/tx_guard.c
 
 # test_radio_desc: what the IC-705 is (bands, keys, dials, screen) against
-# the drivers themselves, and what is known of the IC-9700 (docs/ports/)
-TESTS += radio_desc
+# the drivers themselves, and what is known of the IC-9700; test_ic9700_bands:
+# the IC-9700's transmit bands, in no build but this test (docs/ports/)
+TESTS += radio_desc ic9700_bands
 export TEST_SRC_radio_desc := -Iboard/ic705 board/radio_desc.c board/ic705/radio_desc.c board/ic9700/radio_desc.c drivers/radio_band.c drivers/rx800.c
+export TEST_SRC_ic9700_bands := -DSBX_PORT_IC9700 board/ic9700/tx_bands.c board/radio_desc.c board/ic9700/radio_desc.c
 
 # transmit phase 3's host tests (docs/TX_STATUS.md), each on the shared
 # path with tx_guard's own decisions and, when its PC build is there,
