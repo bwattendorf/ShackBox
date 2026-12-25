@@ -218,8 +218,10 @@ Also:
 Known limits (write down if they get in the way):
 
 - The channel's shift holds within 2.5 kHz of it, in its own mode. The
-  last 128 TX-on channels are remembered, over a restart and in an app
-  too; one more, and the oldest becomes receive only.
+  last 512 TX-on channels are remembered, over a restart and in an app
+  too. Of older ones the shift and tone are not known any more: a key-up
+  within 2.5 kHz of one is refused until it is picked again or UNLOCKed
+  there. A plain simplex one is never refused for its age.
 - On a channel, a key-up goes out as the channel says or not at all. DUP
   (SIMPLEX too), SPLIT or dTX set by hand there: refused. So are the
   sources that take no shift (CW, data, beacons) on a channel with one.
@@ -240,9 +242,12 @@ Known limits (write down if they get in the way):
 - A channel with an RXTONE and no TXTONE is receive only: the radio sends
   the tone it listens for.
 - A receive-only lock is as wide as the mode (FM and DV 8 kHz each side,
-  SSB 3 kHz). There is room for eight; after that the two nearest become
-  one and what lies between them is refused too. Never one let go but by
-  UNLOCK.
+  SSB 3 kHz). There is room for 512, each its own: UNLOCK lets go of
+  the one it names only. At 512 no channel can be picked until one is let
+  go.
+- If the card takes neither the locks' file nor the settings (the screen
+  says NOT SAVED), a restart cannot know the last pick. Transmit is OFF at
+  every start.
 - Only channels picked are locked: a TX OFF channel never picked is an
   ordinary frequency to the dial, under the usual transmit rules.
 - The DMR receive talk group filter is left at "any", and the code
@@ -321,9 +326,13 @@ its lowest and the dummy load on:
    refused.
 16. **The locks' file.** With a receive-only channel picked, switch off,
    take the card out, delete `IC-705\CPLOCKS.BIN` on a computer (keep a
-   copy), start: a red line says the code plug's locks were not read; key
-   on any frequency: refused, until UNLOCK twice. Put the copy back and
-   start: the channel alone is refused.
+   copy), start: the main screen says all of it, that nothing keys and how
+   to let go (MENU > DIGITAL > CODE PLUG, UNLOCK twice), and a red line
+   stays there; key on any frequency: refused, until UNLOCK twice, which
+   answers each touch even with CODEPLUG.BIN off the card. Put the copy back and
+   start: refused again if a channel was picked or UNLOCKed since the copy
+   (it is older), until UNLOCK twice; then the channel alone is refused.
+   UNLOCK on it afterwards lets go of it alone.
 17. **An app from before beta.4** (beta.3's XARA.BIN) with a channel
    picked and Transmit ON: it starts with Transmit OFF.
 18. Transmit OFF again.

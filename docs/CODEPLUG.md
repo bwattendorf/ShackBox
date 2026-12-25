@@ -454,16 +454,25 @@ docs/BETA4_RADIO_TESTS.md):
   (`TXG_CP_RX_ONLY`), as wide as the mode, whatever tunes the radio there
   and whatever is picked after it, after a restart and in the apps, until
   the operator touches the page's UNLOCK twice, by hand on the radio's own
-  screen. A full list merges its two nearest entries, never drops one. No
+  screen. Each receive-only channel is its own entry (512 of them), never
+  made one with another, so UNLOCK frees the one it names and no other; a
+  full list takes no more picks until one is let go. No
   pick while the radio transmits or is about to; a pick the radio does not
   carry out puts back what it had set (not what the operator changed
   meanwhile), and nothing keys until it has.
-- **Kept on the card** (`app/cp_state.c`): the receive-only ranges and the
-  last 128 TX-on channels in `\IC-705\CPLOCKS.BIN`, with a CRC-32, written
-  as soon as they change and tried again until the card takes it. A 129th
-  channel makes the oldest receive only. That file damaged, or missing when
-  the settings say there was one (byte 932): every key-up is refused, the
-  screen says so, until UNLOCK. An app from before this (nothing in its
+- **Kept on the card** (`app/cp_state.c`): the receive-only channels and the
+  last 512 TX-on channels in `\IC-705\CPLOCKS.BIN`, with a CRC-32, written
+  as soon as they change and tried again until the card takes it. Past
+  512 the oldest channel's shift and tone are no longer known: key-ups
+  within 2.5 kHz of it are refused (not at all for a plain simplex one)
+  until it is picked again or let go with UNLOCK there. That file damaged,
+  missing when the settings say there was one (byte 932), or older than the
+  last change (its number, settings bytes 928..931): every key-up is
+  refused, the main screen says so until UNLOCK; the entries the file has
+  stay after it. A write the card refuses: the screen says NOT SAVED until
+  it is there, and a restart before that refuses every key-up. Only when
+  the card refuses the settings files too can a restart not know of it:
+  Transmit is OFF at every start. An app from before this (nothing in its
   header at byte 112) is started with Transmit OFF while there are any.
 - **Lookup order for a heard station:** the code plug's own
   destinations (a private contact), then the people section, then the
