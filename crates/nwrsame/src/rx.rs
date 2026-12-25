@@ -95,8 +95,9 @@ impl Receiver {
         &self.counties[..self.ncounties]
     }
 
-    /// Audio in; `out` is called for each decoded message.
-    pub fn push(&mut self, x: &[i16], out: &mut dyn FnMut(Event)) {
+    /// Audio in; `out` is called for each decoded message with the raw
+    /// voted header (or `NNNN`) bytes.
+    pub fn push(&mut self, x: &[i16], out: &mut dyn FnMut(Event, &[u8])) {
         let mut bits = [Bit {
             mark: false,
             soft: 0.0,
@@ -113,14 +114,18 @@ impl Receiver {
         }
     }
 
-    /// End a message in progress because the audio has stopped.
-    pub fn flush(&mut self, out: &mut dyn FnMut(Event)) {
+    /// End a message in progress because the audio has stopped (the carrier
+    /// or squelch dropped). This also marks the end of a transmission, so
+    /// any leftover single copy is cleared and cannot be voted together
+    /// with the next, unrelated transmission.
+    pub fn flush(&mut self, out: &mut dyn FnMut(Event, &[u8])) {
         if let Some(b) = self.framer.flush() {
             self.on_burst(b, out);
         }
+        self.nbursts = 0;
     }
 
-    fn on_burst(&mut self, b: Burst, out: &mut dyn FnMut(Event)) {
+    fn on_burst(&mut self, b: Burst, out: &mut dyn FnMut(Event, &[u8])) {
         if self.nbursts < 3 {
             self.bursts[self.nbursts] = b;
             self.nbursts += 1;
@@ -133,7 +138,7 @@ impl Receiver {
         self.try_emit(out);
     }
 
-    fn try_emit(&mut self, out: &mut dyn FnMut(Event)) {
+    fn try_emit(&mut self, out: &mut dyn FnMut(Event, &[u8])) {
         if self.nbursts < 2 {
             return;
         }
@@ -143,7 +148,7 @@ impl Receiver {
         // (the prefix stops at the first byte that is not). Emit if it
         // parses as a header or EOM.
         if let Some(msg) = parse(&voted[..len]) {
-            self.emit(msg, out);
+            self.emit(msg, &voted[..len], out);
             self.nbursts = 0;
             return;
         }
@@ -186,7 +191,7 @@ impl Receiver {
         maxlen.min(MSG_MAX)
     }
 
-    fn emit(&mut self, msg: Msg, out: &mut dyn FnMut(Event)) {
+    fn emit(&mut self, msg: Msg, raw: &[u8], out: &mut dyn FnMut(Event, &[u8])) {
         match msg {
             Msg::Alert(header) => {
                 let for_me = header.covers_any(self.user());
@@ -194,11 +199,11 @@ impl Receiver {
                     self.counts.filtered = self.counts.filtered.wrapping_add(1);
                 }
                 self.counts.alerts = self.counts.alerts.wrapping_add(1);
-                out(Event::Alert { header, for_me });
+                out(Event::Alert { header, for_me }, raw);
             }
             Msg::Eom => {
                 self.counts.eoms = self.counts.eoms.wrapping_add(1);
-                out(Event::Eom);
+                out(Event::Eom, raw);
             }
         }
     }

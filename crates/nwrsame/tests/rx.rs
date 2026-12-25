@@ -12,8 +12,8 @@ const HDR: &str = "ZCZC-WXR-TOR-039173-139069+0030-1822115-KGRR/NWS-";
 fn decode(audio: &[i16], rate: u32) -> Vec<Event> {
     let mut rx = Receiver::new(rate).expect("rate");
     let mut out = Vec::new();
-    rx.push(audio, &mut |e| out.push(e));
-    rx.flush(&mut |e| out.push(e));
+    rx.push(audio, &mut |e, _| out.push(e));
+    rx.flush(&mut |e, _| out.push(e));
     out
 }
 
@@ -21,8 +21,8 @@ fn decode_filtered(audio: &[i16], rate: u32, counties: &[Location]) -> Vec<Event
     let mut rx = Receiver::new(rate).expect("rate");
     rx.set_counties(counties);
     let mut out = Vec::new();
-    rx.push(audio, &mut |e| out.push(e));
-    rx.flush(&mut |e| out.push(e));
+    rx.push(audio, &mut |e, _| out.push(e));
+    rx.flush(&mut |e, _| out.push(e));
     out
 }
 
@@ -78,7 +78,7 @@ fn header_then_tone_then_eom() {
     let mut rx = Receiver::new(rate).expect("rate");
     let mut tone_seen = false;
     for (i, &s) in audio.iter().enumerate() {
-        rx.push(&[s], &mut |_| {});
+        rx.push(&[s], &mut |_, _| {});
         if i == during_start && rx.tone_on() {
             tone_seen = true;
         }
@@ -144,7 +144,7 @@ fn three_disagreeing_bursts_are_discarded() {
         "no majority on a key byte must not decode, got {ev:?}"
     );
     let mut rx = Receiver::new(rate).expect("rate");
-    rx.push(&tx.to_i16(), &mut |_| {});
+    rx.push(&tx.to_i16(), &mut |_, _| {});
     assert!(rx.counts().discarded >= 1);
 }
 
