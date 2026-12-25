@@ -414,6 +414,19 @@ static void power(void)
         CHECK_EQ(tx_guard_protect(&p, 0x20, 0x80, 0, 0, 1000, on), 0x21);
     }
 
+    /* REFL at the end of its 10 bits (70 cm at full power into an open: it
+       would read 1023 and work out as SWR 2.3): over 5:1, and off */
+    CHECK_EQ(tx_guard_gamma_refl(403, 1023), 1023);
+    CHECK_EQ(tx_guard_gamma_refl(0, TX_GUARD_REFL_FULL), 1023);
+    CHECK(tx_guard_gamma_refl(403, 1023) > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10));
+    /* under it, as measured: 2:1 at 10 W reads 925 there, 11 W 970 */
+    CHECK_EQ(tx_guard_gamma_refl(341, 925), 341);
+    CHECK_EQ(tx_guard_gamma_refl(341, 970), 341);
+    CHECK_EQ(tx_guard_gamma_refl(0, 0), 0);
+    CHECK_EQ(tx_guard_gamma_refl(403, TX_GUARD_REFL_FULL - 1), 403);
+    /* no calibration stays none (tx_guard_swr holds the power at MIN) */
+    CHECK_EQ(tx_guard_gamma_refl(-1, 1023), -1);
+
     /* the bias: the radio's own; by hand held near it; none where none */
     CHECK_EQ(tx_guard_bias(0xB0, -1), 0xB0);
     CHECK_EQ(tx_guard_bias(0xB0, 0x20), 0x20);

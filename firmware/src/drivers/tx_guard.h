@@ -782,6 +782,14 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
 uint8_t tx_guard_slew(uint8_t now, uint8_t target);
 /* the same, but one step a call when @slow */
 uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow);
+/* The SWR's |G| x 1023 (@gamma, -1 no calibration), 1023 when the
+ * reflected power's reading @refl is at the end of its scale (10 bits):
+ * the true one is higher and not known, so it counts as over 5:1. On
+ * 70 cm (REFL 795 at 2:1 and FORL 703, Bruce's radio) a full power key-up
+ * into an open would else work out as 2.3:1. A 2:1 antenna at 10 W reads
+ * about 925 there, so only the very end counts. */
+#define TX_GUARD_REFL_FULL 1020
+int tx_guard_gamma_refl(int gamma, int refl);
 /* The PA's protection, the drive's part (radio.c tx_protect, every poll
  * while transmitting; its limits are above it there): the drive it allows
  * from @now toward @target, by the reflected power @refl_mw (-1: no Po

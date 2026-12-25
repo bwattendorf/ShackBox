@@ -43,6 +43,12 @@ handle it"):
   yet (SSB before the first word, the gaps in CW), and for the rest of a
   transmission in which anything lowered the drive: the PA's protection,
   the SWR fold, RF POWER turned down (`tx_guard_protect`).
+- **A full REFL reading:** the reflected power's sensor has 10 bits. A
+  reading at its end (`TX_GUARD_REFL_FULL`, 1020) counts as an SWR over
+  5:1 (`tx_guard_gamma_refl`), so transmit goes off: on 70 cm at full
+  power an open would else work out as 2.3:1 [INF, from the calibration].
+  The same can happen with an SWR of about 2.3 or more there when full
+  power arrives at once (SSB, CW); a carrier's climb is folded back first.
 - **What a percentage is:** a point on the drive table, not measured
   watts. The table's points (MIN, 1, 5, 10, 25, 50, 100 %, TUNE) were set
   at the factory to a measured Po of 0.1 W .. 10 W, so 1 % is near the

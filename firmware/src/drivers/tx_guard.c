@@ -1495,6 +1495,11 @@ int tx_guard_sweep_clear_swr(void)
     return 0;
 }
 
+int tx_guard_gamma_refl(int gamma, int refl)
+{
+    return gamma >= 0 && refl >= TX_GUARD_REFL_FULL ? 1023 : gamma;
+}
+
 uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow)
 {
     int step = slow ? 1 : TX_GUARD_SLEW_UP;
