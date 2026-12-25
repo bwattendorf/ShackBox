@@ -21,6 +21,7 @@
 #include "task.h"
 #include "board.h"
 #include "heap.h"
+#include "battery_est.h"
 #include "charger.h"
 #include "dials.h"
 #include "dsp.h"
@@ -364,6 +365,11 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                /* the pack time-left estimate (battery_est.h, #86): the
+                 * charger's ADC and the transmit flag, once a second */
+                battery_est_feed(now_ms(), charger.ok, charger_power(), charger_no_battery(),
+                                 charger.vbat_mv, charger.vbus_mv, charger.idchg_ma, charger.iin_ma,
+                                 radio_tx.on);
                 {   /* the battery (batt_low.h): said when low, switched off before it browns out */
                     static struct batt_low batt;
                     int mv = radio_vd_mv;
@@ -918,6 +924,7 @@ int main(void)
         LOGI("%s", why);
     }
     apps_back_take();                   /* back from an app (apps.h): where we were, taken once */
+    battery_est_init();                 /* the pack time-left estimator (battery_est.h), fed by gui_task */
     power_init();
     /* the radio's rails before anything that needs them, as stock (power.h):
      * the DSP's start reads the image flash on them, and lcd_on() comes
