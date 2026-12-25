@@ -1,0 +1,40 @@
+# ShackBox code plug export: what each target leaves out
+AnyTone: analog FM and DMR
+  CH 3 Q1RPT DV: DV channel left out
+  CH 4 Q1RPT REF: DV channel left out
+  CH 5 YSF ROOM: YSF channel left out
+  CH 6 P25 TG10200: P25 channel left out
+  CH 7 NXDN 65000: NXDN channel left out
+  CH 8 M17 REFLECT: M17 channel left out
+  CH 9 M17 CALL: M17 channel left out
+  CH 11 NOAA: WFM channel left out
+  CH 22 YSF local: YSF channel left out
+OpenGD77: analog FM and DMR
+  CH 3 Q1RPT DV: DV channel left out
+  CH 4 Q1RPT REF: DV channel left out
+  CH 5 YSF ROOM: YSF channel left out
+  CH 6 P25 TG10200: P25 channel left out
+  CH 7 NXDN 65000: NXDN channel left out
+  CH 8 M17 REFLECT: M17 channel left out
+  CH 9 M17 CALL: M17 channel left out
+  CH 11 NOAA: WFM channel left out
+  CH 22 YSF local: YSF channel left out
+CHIRP: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR
+  CH 2 Q1RPT DMR TG9: DMR channel left out
+  CH 5 YSF ROOM: YSF channel left out
+  CH 6 P25 TG10200: P25 channel left out
+  CH 7 NXDN 65000: NXDN channel left out
+  CH 8 M17 REFLECT: M17 channel left out
+  CH 9 M17 CALL: M17 channel left out
+  CH 22 YSF local: YSF channel left out
+Icom repeater list: analog FM and D-STAR
+  CH 2 Q1RPT DMR TG9: DMR channel left out
+  CH 4 Q1RPT REF: reflector link left out (set to CQCQCQ)
+  CH 5 YSF ROOM: YSF channel left out
+  CH 6 P25 TG10200: P25 channel left out
+  CH 7 NXDN 65000: NXDN channel left out
+  CH 8 M17 REFLECT: M17 channel left out
+  CH 9 M17 CALL: M17 channel left out
+  CH 11 NOAA: WFM channel left out
+  CH 13 Quoted, name: DCS tone left out
+  CH 22 YSF local: YSF channel left out

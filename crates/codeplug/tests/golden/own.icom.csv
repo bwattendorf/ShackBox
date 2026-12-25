@@ -1,0 +1,7 @@
+Group No,Group Name,Name,Sub Name,Repeater Call Sign,Gateway Call Sign,Frequency,Dup,Offset,Mode,TONE,Repeater Tone,USE (FROM),Latitude,Longitude
+1,Test Site,Q1RPT FM,FM side of the test site,Q1RPT,,146.940,DUP-,0.600,FM,TSQL,100.0,YES,10.5,-30.25
+1,Test Site,Q1RPT DV,,Q1RPT  B,Q1RPT  G,145.130,DUP-,0.600,DV,,,YES,10.5,-30.25
+1,Test Site,Q1RPT REF,link to reflector,Q1RPT  B,Q1RPT  G,145.130,DUP-,0.600,DV,,,YES,10.5,-30.25
+3,Simplex,Simplex 2m,,,,146.520,,,FM,,,YES,,
+,,Out of band,,,,150.000,,,FM,,,YES,,
+3,Simplex,"Quoted, name",,,,446.000,,,FM-N,,,YES,,

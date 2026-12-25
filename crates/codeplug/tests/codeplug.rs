@@ -684,3 +684,142 @@ fn scale() {
         let _ = MAX_PEOPLE;
     }
 }
+
+#[test]
+fn gd77_export() {
+    use chirp::Mode;
+    use codeplug::gd77;
+    let mut sp = Space::new(1000);
+    let mut book = sp.book();
+    load_own(&mut book, &own_files());
+    type W = fn(&Book, &mut [u8]) -> Option<usize>;
+    let ws: [(&str, W); 4] = [
+        ("Channels.csv", gd77::write_channels),
+        ("Contacts.csv", gd77::write_contacts),
+        ("TG_Lists.csv", gd77::write_tg_lists),
+        ("Zones.csv", gd77::write_zones),
+    ];
+    let mut buf = vec![0u8; 1 << 20];
+    let mut out = Vec::new();
+    let mut files: [Vec<u8>; 4] = Default::default();
+    for (i, (name, w)) in ws.iter().enumerate() {
+        let n = w(&book, &mut buf).expect("fits");
+        out.extend_from_slice(format!("==> {name}\r\n").as_bytes());
+        out.extend_from_slice(&buf[..n]);
+        files[i] = buf[..n].to_vec();
+    }
+    golden("own.gd77.txt", &out);
+
+    // round trip: the OpenGD77 export read back refuses nothing (only notes
+    // >= 40, e.g. a receive-only channel or a dropped field, are allowed)
+    let mut sp2 = Space::new(1000);
+    let mut b2 = sp2.book();
+    let mut rec = Box::new(Record::new());
+    let mut whys: Vec<u8> = Vec::new();
+    {
+        let mut put = |p: Problem| whys.push(p.why as u8);
+        let mut sink = Sink::new(&mut put);
+        gd77::import(
+            &gd77::Files {
+                channels: &files[0],
+                contacts: &files[1],
+                tg_lists: &files[2],
+                zones: &files[3],
+            },
+            &mut b2,
+            &opts(),
+            &mut rec,
+            &mut sink,
+        );
+        b2.finish(&mut sink);
+    }
+    assert!(
+        whys.iter().all(|&w| w >= 40),
+        "OpenGD77 round trip refused a row: {whys:?}"
+    );
+    // only analog FM/NFM and DMR are written
+    let exported = book
+        .channels()
+        .iter()
+        .filter(|c| matches!(c.mode, Mode::Fm | Mode::Dmr))
+        .count();
+    let data_lines = String::from_utf8(files[0].clone())
+        .unwrap()
+        .split("\r\n")
+        .filter(|l| !l.is_empty())
+        .count()
+        - 1;
+    assert_eq!(data_lines, exported, "OpenGD77 channel count");
+}
+
+#[test]
+fn icom_export() {
+    use chirp::Mode;
+    let mut sp = Space::new(1000);
+    let mut book = sp.book();
+    load_own(&mut book, &own_files());
+    let mut buf = vec![0u8; 1 << 20];
+    let n = codeplug::icom::write(&book, &mut buf).expect("fits");
+    golden("own.icom.csv", &buf[..n]);
+
+    // round trip: the repeater list read back refuses nothing (notes >= 40 ok)
+    let mut sp2 = Space::new(1000);
+    let mut b2 = sp2.book();
+    let mut rec = Box::new(Record::new());
+    let mut whys: Vec<u8> = Vec::new();
+    {
+        let mut put = |p: Problem| whys.push(p.why as u8);
+        let mut sink = Sink::new(&mut put);
+        codeplug::icom::import(&buf[..n], &mut b2, &opts(), &mut rec, &mut sink);
+        b2.finish(&mut sink);
+    }
+    assert!(
+        whys.iter().all(|&w| w >= 40),
+        "Icom repeater list round trip refused a row: {whys:?}"
+    );
+    // only analog FM/NFM and D-STAR become repeater entries
+    let exported = book
+        .channels()
+        .iter()
+        .filter(|c| matches!(c.mode, Mode::Fm | Mode::Dv))
+        .count();
+    let data_lines = String::from_utf8(buf[..n].to_vec())
+        .unwrap()
+        .split("\r\n")
+        .filter(|l| !l.is_empty())
+        .count()
+        - 1;
+    assert_eq!(data_lines, exported, "Icom repeater entry count");
+}
+
+#[test]
+fn export_report_lists_what_each_target_drops() {
+    use chirp::Mode;
+    let mut sp = Space::new(1000);
+    let mut book = sp.book();
+    load_own(&mut book, &own_files());
+    let mut buf = vec![0u8; 1 << 16];
+    let n = codeplug::export::report(&book, &mut buf).expect("fits");
+    golden("own.export_report.txt", &buf[..n]);
+
+    // A DV channel must appear under AnyTone (which cannot hold it) and must
+    // NOT appear as "left out" under Icom (which can).
+    let text = String::from_utf8(buf[..n].to_vec()).unwrap();
+    let dv = book
+        .channels()
+        .iter()
+        .find(|c| c.mode == Mode::Dv)
+        .expect("a DV channel");
+    let dv_name = String::from_utf8(dv.name.as_bytes().to_vec()).unwrap();
+    let left_out = format!("CH {} {}: ", dv.ch, dv_name);
+    let anytone = text.split("OpenGD77:").next().unwrap();
+    assert!(
+        anytone.contains(&format!("{left_out}DV channel left out")),
+        "AnyTone section should drop the DV channel:\n{anytone}"
+    );
+    let icom = text.split("Icom repeater list:").nth(1).unwrap();
+    assert!(
+        !icom.contains(&format!("{left_out}DV channel left out")),
+        "Icom should keep the DV channel:\n{icom}"
+    );
+}
