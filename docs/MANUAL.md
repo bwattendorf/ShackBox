@@ -290,8 +290,7 @@ from the tinySA and the measured attenuator loss, on a 12 V supply):
 | 20 m, 17 m | 6.7 W |
 | 15 m, 10 m | 7.5 W |
 | 12 m | 4.2 W |
-| 6 Digital voice | FREEDV, DPMR, DR, RPT DIR, P25 TRUNK |
-| 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS |
+| 6 m | 7.4 W |
 | 2 m | 6.4 W |
 
 The radio is rated 10 W at 13.8 V, and the tinySA reads within about 2 dB
@@ -1502,9 +1501,9 @@ for the next):
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
 | 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
 
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET |
-| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR, ROUTE |
+| 6 Digital voice | FREEDV, DPMR, DR, RPT DIR, P25 TRUNK |
+| 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS |
 
 A tile that is a card app says **not installed** when its file is not in
 `\IC-705\APPS` on the card; touch it and the page says which file to copy.
