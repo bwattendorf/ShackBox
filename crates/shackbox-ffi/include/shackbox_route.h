@@ -30,6 +30,12 @@ extern "C" {
 /* A work pointer not made by sbx_route_work_init (or after _done). */
 #define SBX_ROUTE_BAD_WORK (-99)
 
+/* Caps (keep in step with route_if.rs SBX_ROUTE_MAX_PTS and SBX_ROUTE_MAX):
+ * the most route points kept (a GPX track; the caller decimates a longer
+ * one) and the most repeaters kept (the nearest in travel order). */
+#define SBX_ROUTE_MAX_PTS 2000
+#define SBX_ROUTE_MAX     64
+
 struct sbx_route_rpt {
     uint32_t out_khz;     /* what the radio listens to */
     int32_t  offset_khz;  /* input - output */

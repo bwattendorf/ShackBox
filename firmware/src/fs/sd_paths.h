@@ -50,6 +50,7 @@
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_ROUTE   "ROUTE.BIN"     /* APPS\ROUTE.BIN: the route planner app (apps/route); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -101,6 +102,8 @@
 #define HOME_FILE       "HOME.CSV"      /* home.c */
 #define RPT_FILE        "RPT.CSV"       /* rpt_file.c, read only */
 #define REPEATER_FILE   "REPEATER.CSV"  /* rptdir_file.c: the repeater directory's list, yours, read only */
+#define ROUTE_FILE      "ROUTE.GPX"     /* route_file.c (ROUTE.BIN): your GPX track, read only */
+#define ROUTEW_FILE     "ROUTE.TXT"     /* route_file.c (ROUTE.BIN): your waypoint list (lat,lon a line), read only */
 #define DMM_FILE        "DMM.TXT"       /* dmm.c: HOST= and PORT=, read only */
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
@@ -279,6 +282,8 @@ enum sdp_file {
     SDF_HEARD,                          /* HEARD.BIN, CONFIG, new (SET > Function > Heard Map's cached spots) */
     SDF_REFL,                           /* REFLECT.CSV, CONFIG, moved (the hotspot's reflector host list) */
     SDF_DVDIR,                          /* DVDIR.BIN, CONFIG, moved (DV GW SETUP's LIST: the network directory) */
+    SDF_ROUTE_GPX,                      /* ROUTE.GPX, CONFIG, moved (ROUTE.BIN: your GPX track) */
+    SDF_ROUTE_WPT,                      /* ROUTE.TXT, CONFIG, moved (ROUTE.BIN: your waypoint list) */
     SDF_FILES
 };
 

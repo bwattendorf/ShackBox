@@ -1473,7 +1473,7 @@ for the next):
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
 | 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
-| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR, ROUTE |
 
 A tile that is a card app says **not installed** when its file is not in
 `\IC-705\APPS` on the card; touch it and the page says which file to copy.
@@ -1868,6 +1868,42 @@ DIGITAL > RPT DIR: the repeaters nearest you from **your own list**,
 
 Status: **PC-tested, radio check pending**. Seen in the simulator:
 a made-up list showed no repeaters there; to be checked on the radio.
+
+#### ROUTE
+
+DIGITAL > ROUTE (card app, `\IC-705\APPS\ROUTE.BIN`): the repeaters along
+a **route you load**, in travel order, from the same list RPT DIR uses
+(`\SHACKBOX\CONFIG\REPEATER.CSV`; none ships). Good for a drive: the
+repeaters you will pass, in the order you will pass them. Receive only;
+nothing here keys or transmits.
+
+- Put a **route** on the card in `\SHACKBOX\CONFIG`: either a GPX track
+  `ROUTE.GPX` (a track, route or waypoint file from a map or sat-nav
+  program) or a plain `ROUTE.TXT` with one `lat,lon` a line (decimal
+  degrees, north and east positive). ROUTE.GPX is used if it is there,
+  otherwise ROUTE.TXT. See
+  [ROUTE.GPX and ROUTE.TXT](#routegpx-and-routetxt).
+- The list shows, for each repeater near the route: output, shift, mode,
+  tone, how far it is **from the route**, and how far **along the route**
+  its nearest point is (km). They are sorted by that along-route position,
+  so the top of the list is where you are starting and the bottom is the
+  far end.
+- The top lines give the repeater count, the route's points and length,
+  and (second line) how many passed the range and how many list lines were
+  skipped.
+- **RANGE** (5, 10, 25, 50 km, any) is how far from the route a repeater
+  may be and still be kept; **RELOAD** reads the files again (for when you
+  swap the card's route). The list scrolls.
+- Touch a row to **tune** to that repeater's output in its mode — the same
+  tuning as RPT DIR (the shift and tone are shown, not set). It never keys.
+
+Limits: a route file of at most 256 KB and 2000 points (a longer track is
+refused or cut; decimate it first). The distance from the route is the
+distance to the nearest point of your route.
+
+Status: **PC-tested, radio check pending**. Seen in the simulator: a
+made-up track and list showed the repeaters along it in travel order, and
+a row tuned the receiver.
 
 #### VOICE MEM
 
@@ -2636,7 +2672,8 @@ says otherwise.
 | `\SHACKBOX\CONFIG\CHIRP.CSV` | MEMORY > CHIRP | see [CHIRP.CSV](#chirpcsv) |
 | `\SHACKBOX\CONFIG\SCANNER.CSV` | SCAN > SCANNER | see [SCANNER.CSV](#scannercsv) |
 | `\SHACKBOX\CONFIG\RPT.CSV` | DV MEMORY and DR | see [RPT.CSV](#rptcsv) |
-| `\SHACKBOX\CONFIG\REPEATER.CSV` | RPT DIR | see [REPEATER.CSV](#repeatercsv) |
+| `\SHACKBOX\CONFIG\REPEATER.CSV` | RPT DIR, ROUTE | see [REPEATER.CSV](#repeatercsv) |
+| `\SHACKBOX\CONFIG\ROUTE.GPX` or `ROUTE.TXT` | ROUTE | see [ROUTE.GPX and ROUTE.TXT](#routegpx-and-routetxt) |
 | `\SHACKBOX\CONFIG\KEYER.TXT` | KEYER | see [KEYER.TXT](#keyertxt) |
 | `\SHACKBOX\CONFIG\HOME.CSV` | HOME | `#pin,` line (required), optional `#lockout,`, `#freq,`, `#mqtt,`, `#client,` lines, then `code,name,type,target,payload` (type GET, POST or MQTT; plain `http://` only). See the firmware's `docs/HOME_AUTOMATION.md` |
 | `\SHACKBOX\CONFIG\DMM.TXT` | DMM | `HOST=` and `PORT=` of the Wi-Fi bridge |
@@ -2720,6 +2757,28 @@ any order (other columns are ignored, so a spreadsheet's extras can stay):
 Frequency,Offset,Tone,Mode,Call,Name,Lat,Lon
 146.940,-0.600,100.0,FM,N0CALL,Hilltop,42.36,-71.06
 ```
+
+#### ROUTE.GPX and ROUTE.TXT
+
+For ROUTE. The route you plan to travel, so ROUTE lists the repeaters
+along it (from REPEATER.CSV). Put one of these in `\SHACKBOX\CONFIG`:
+
+- `ROUTE.GPX`: a GPX file — a track, route or waypoint file as a map or
+  sat-nav program saves it. ShackBox reads the latitude and longitude of
+  every `<trkpt>`, `<rtept>` and `<wpt>`, in file order; everything else
+  (elevation, time, names) is ignored.
+- `ROUTE.TXT`: a plain list, one `lat,lon` a line in decimal degrees
+  (north and east positive). Blank lines and lines starting with `#` are
+  skipped.
+
+```text
+41.5500,-72.6100
+41.7000,-72.7400
+41.9000,-72.8000
+```
+
+ROUTE.GPX is used if present, otherwise ROUTE.TXT. At most 256 KB and 2000
+points (a longer track should be decimated first). Nothing is written back.
 
 #### CHIRP.CSV
 
