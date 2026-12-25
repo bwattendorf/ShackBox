@@ -839,6 +839,7 @@ dependencies = [
  "hamclock",
  "heardmap",
  "hell",
+ "hsnet",
  "iax2",
  "ids",
  "il2p",

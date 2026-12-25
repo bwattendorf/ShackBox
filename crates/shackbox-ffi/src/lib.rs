@@ -39,6 +39,7 @@ pub mod dpmr_if;
 pub mod dvdir_if;
 pub mod eq_if;
 pub mod heard_if;
+pub mod hsnet_if;
 pub mod iax2_if;
 pub mod logsync_if;
 pub mod morse_if;
