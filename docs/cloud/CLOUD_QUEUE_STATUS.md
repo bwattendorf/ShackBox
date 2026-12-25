@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 16:00 ET. "Based on" comes from
+Checked against GitHub 2026-12-25, about 16:45 ET. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -11,14 +11,14 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 
 | Branch | Based on | Status |
 |---|---|---|
-| `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the release candidate (4c73ddaa); builds for the radio, 40 apps; full test running |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | the next version (afedfbfd); compiles, not tested as a whole |
+| `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (d2d549d6 and later): RC + logging base + the test fixes + APRS transmit + Wi-Fi roots; every transmit feature open at power-on and 100 % (Bruce, 2026-12-25); full build and test running |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
 | `b4-log-rules` | `beta4` | in RC-next |
 | `b4-log-tq8` | `beta4` | in RC-next |
-| `b4-log-awards-fix` | `b4-rc-next` | not on GitHub |
+| `b4-log-awards-fix` | `b4-rc-next` | started: commits, no report yet |
 | `b4-log-store` | `b4-log-base` | not on GitHub; four later logging jobs wait for it |
 | `b4-log-cert` | `b4-log-base` | not on GitHub |
 | `b4-merge-2` | `b4-integration` | in RC |
@@ -28,18 +28,18 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-soak` | `b4-integration` | in RC |
 | `b4-rc-plan` | `b4-integration` | in RC |
 | `b4-review-update` | `b4-integration` | report-only; in RC |
-| `b4-ui-deep` | `b4-integration` | started |
+| `b4-ui-deep` | `b4-integration` | in RC-next; no UI faults found (107 pages, 8025 inputs) |
 | `b4-update-fix` | `b4-integration` (meant to be `b4-rc`: merge with care) | started |
-| `b4-review-digi` | `b4-aprs-tx` | report-only |
-| `b4-review-roots` | `b4-wifi-roots` | report-only |
-| `b4-digi-fix` | `b4-aprs-tx` | pushed; waits for `b4-review-fixes` |
-| `b4-roots-fix` | `b4-wifi-roots` | pushed; waits for `b4-review-fixes` |
+| `b4-review-digi` | `b4-aprs-tx` | report-only; findings fixed by `b4-digi-fix` |
+| `b4-review-roots` | `b4-wifi-roots` | report-only; findings fixed by `b4-roots-fix` |
+| `b4-digi-fix` | `b4-aprs-tx` | in RC-next |
+| `b4-roots-fix` | `b4-wifi-roots` | in RC-next (OFF by default) |
 | `b4-rc-test` | `b4-rc` | started; **gate** |
-| `b4-rc-txreview` | `b4-rc` | started (report-only); **gate** |
-| `b4-review-fixes` | `b4-rc` | started (report-only) |
-| `b4-net-nxdn-p25` | `b4-rc` | started; merge before `b4-net-voice` |
-| `b4-net-voice` | `b4-rc` | not on GitHub |
-| `b4-rc-docs` | `b4-rc` | not on GitHub |
+| `b4-rc-txreview` | `b4-rc` | in RC-next; **gate passed**: nothing Critical, High or Medium |
+| `b4-review-fixes` | `b4-rc` | report-only, done: merge both fix branches |
+| `b4-net-nxdn-p25` | `b4-rc` | started: commits, no report yet; merge before `b4-net-voice` |
+| `b4-net-voice` | `b4-rc` | started: commits, no report yet |
+| `b4-rc-docs` | `b4-rc` | started: commits, no report yet; must also say the transmit features ship open |
 
 Standing notes:
 
