@@ -1,5 +1,8 @@
 # FOX: fox hunting, the hound's side (MENU > DIGITAL > FOX)
 
+Since beta.4 the page is a card app, `\IC-705\APPS\FOX.BIN` (`src/apps/fox`,
+docs/APP_PLATFORM.md), started by its tile.
+
 Receive only. The page never transmits and names no transmit function
 (`tools/test_tx_paths.py` checks the sources). The fox's side (the 705 as
 the hidden transmitter) is not part of this page.

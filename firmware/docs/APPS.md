@@ -54,6 +54,11 @@ skimmer alerts on the watch list only (new-country alerts need the
 country table and the log's worked list); decode times on the radio are
 not measured; none has run on a radio yet.
 
+ShackBox's own pages that are apps now (NAVTEX, ACARS, FOX, SAT: beta.4,
+docs/APP_PLATFORM.md) are started by their tiles in DIGITAL and are not
+listed in APPS. `src/apps/pages.mk` lists them, `src/apps/template` is the
+one to copy.
+
 ## On the card
 
     \IC-705\APPS\XARA.BIN      one file per app, NAME.BIN

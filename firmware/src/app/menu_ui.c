@@ -1081,7 +1081,6 @@ static void build_dmm(void)
     dmm_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
-/* MENU > DIGITAL > SAT: passes, sky plot, TRACK (receive only) */
 static void build_pota(void);
 /* MENU > DIGITAL > RPT DIR: the nearest repeaters from your list (receive only) */
 static void build_rptdir(void)

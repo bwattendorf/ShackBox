@@ -1,5 +1,8 @@
 # MENU > DIGITAL > SAT: satellite passes (receive only)
 
+Since beta.4 the page is a card app, `\IC-705\APPS\SAT.BIN` (`src/apps/sat`,
+docs/APP_PLATFORM.md), started by its tile.
+
 The page lists the next passes of the satellites you follow, draws the
 chosen one's pass on a sky plot, shows where it is now and the frequency its
 downlink is heard on here (Doppler), and with TRACK keeps the receiver on
@@ -98,7 +101,7 @@ only, never logged or stored.
 
 ## How it is computed
 
-SGP4/SDP4 (`src/app/sat_sgp4.c`, a C port of ShackBox's `crates/sat`),
+SGP4/SDP4 (`src/apps/sat/sat_sgp4.c`, a C port of ShackBox's `crates/sat`),
 in double precision on the VFP in a task of its own while the page is open
 (`sat_trk.c`). Checked on the PC against all 666 states of Vallado et al.
 2006's verification cases (`src/tests/test_sat_sgp4.c`; worst 0.1 mm) and

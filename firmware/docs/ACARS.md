@@ -1,5 +1,8 @@
 # ACARS receive (MENU > DIGITAL > ACARS)
 
+Since beta.4 the page is a card app, `\IC-705\APPS\ACARS.BIN` (`src/apps/acars`,
+docs/APP_PLATFORM.md), started by its tile.
+
 ACARS is the text link between aircraft and the ground on the VHF airband:
 2400 bit/s MSK (1200 and 2400 Hz tones) on an AM carrier, on a handful of
 channels. ShackBox decodes it from the AM receive audio the radio already

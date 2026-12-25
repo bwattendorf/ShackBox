@@ -58,7 +58,7 @@ Anything offered back to Open705 itself must be agreed in an issue first
 - **C ports in the firmware.** A few pages do not call the library but a
   C port of it, written from the crate and checked with the firmware's own
   host tests: the PSK page (`app/psk_dec.c`, from `crates/psk`), the SAT
-  page (`app/sat_sgp4.c`, from `crates/sat`, which avoids the newer
+  page (`apps/sat/sat_sgp4.c`, from `crates/sat`, which avoids the newer
   library's RAM above) and the SSTV page's Scottie, Robot and PD modes
   (`app/sstv_pd.c`; Martin stays with the library). The crate stays the
   reference; a change to one should be checked against the other.

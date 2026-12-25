@@ -2144,8 +2144,17 @@ DIGITAL > APPS: programs that run in ShackBox's place, from
 size, or why it is refused (each file is checked whole before it is
 listed). Touch one, then **START**: ShackBox saves its settings and hands
 the radio to the app. **EXIT** in the app brings ShackBox back on the
-same frequency, mode and page. **RELOAD** reads the folder again. Nothing
-is written to the radio's flash: an app is loaded into memory each time.
+same frequency, mode and page. **RELOAD** reads the folder again. More apps
+than fit: turn **MULTI**. Nothing is written to the radio's flash: an app is
+loaded into memory each time.
+
+**Pages that are apps (beta.4).** NAVTEX, ACARS, FOX and SAT are now files of
+their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
+the page opens after a few seconds, while the radio loads it; EXIT comes back
+to the tile. They are not in this list. Keep the files on the card, from the
+same release as APP.BIN. While such a page is open, the rest of ShackBox stops
+(FT8 decoding, the web page, the hotspot, APRS beacons), and Transmit is OFF
+when you come back. Status: **PC-tested, radio check pending**.
 
 The first app is **XARA.BIN**, the XARA ARQ modem (it needs more memory
 than ShackBox can spare beside its other pages). An app marked "may

@@ -204,8 +204,8 @@ These need no new DSP work: a hook, a page and a bench check.
 | **APRS digipeater** | Not in firmware | `aprs::digi`, `shackbox_digi.h` (off by default, band-locked) | Hook, settings | `TXG_SRC_DIGI` (rule ready: 30 an hour) | As APRS. Dedupe on air |
 | **Packet BBS** | Receive and store only. `app/bbs.c` `BBS_TX_LOCKED` with `#error` if 0 | `bbs`, `ax25link` (one link and the 4-link switch), over the APRS modem | Lifting the lock (deliberately impossible today), the modem's transmit hook, ID every 9 min | `TXG_SRC_BBS` (rule ready) | Connected session with another TNC at 1 % on 2 m. Part 97.221 automatic-control band lock |
 | **Packet terminal** | No terminal page | `ax25link` (`sbx_ax25_*`, `sbx_axsw_*`) | Page, keyboard, hook | `TXG_SRC_ASKED`-like (operator), or new | As BBS |
-| **Fox beacon** | Not built (the hound side, `app/fox_ui.c`, is receive only) | `cw` keyer | A timer and text, sent through `cw_key_send` | `TXG_SRC_CW` or new `FOX` | As CW. Long unattended runs: automatic-control rules |
-| **Satellite FM uplink** | Receive only (`app/sat_tune.h`: downlink Doppler) | `sat` (pass, Doppler) | Split uplink with Doppler, CTCSS, half duplex | MIC (operator PTT) | Uplink frequency accuracy, 1 %. Never against a live bird until checked |
+| **Fox beacon** | Not built (the hound side, `apps/fox/fox_ui.c`, is receive only) | `cw` keyer | A timer and text, sent through `cw_key_send` | `TXG_SRC_CW` or new `FOX` | As CW. Long unattended runs: automatic-control rules |
+| **Satellite FM uplink** | Receive only (`apps/sat/sat_tune.h`: downlink Doppler) | `sat` (pass, Doppler) | Split uplink with Doppler, CTCSS, half duplex | MIC (operator PTT) | Uplink frequency accuracy, 1 %. Never against a live bird until checked |
 | **Christmas start-up Morse** | Not built | `cw` keyer timing | Sidetone only: must **never** key (an Ideas item) | must not ask | That `tx_guard` sees no request |
 
 ### 3.3 Waiting for SSB audio out (`TX_AUDIO_ARM_ENABLED 0`)
@@ -263,12 +263,12 @@ These need no new DSP work: a hook, a page and a bench check.
 
 These are refused by design and stay that way:
 
-- **ACARS / airband.** `app/acars_ui.c` is receive only. Airband transmit
+- **ACARS / airband.** `apps/acars/acars_ui.c` is receive only. Airband transmit
   refusal is tested for all six channels [CLAUDE.md]. Transmitting there
   is not allowed for amateurs.
 - **Scanner.** `app/scanner.c`: "Receive only: nothing here keys or
   transmits".
-- **NAVTEX** (`app/navtex_*`, `crates/navtex`). Receive only.
+- **NAVTEX** (`apps/navtex/navtex_*`, `crates/navtex`). Receive only.
 - **AIS, POCSAG, dPMR pages.** These are receive-only pages:
   `tx_guard_set_rx_page` refuses every keying while one holds the receiver
   (`TXG_RX_PAGE`, via `app/voc_cmd.c` `voc_link_listen`) [read].

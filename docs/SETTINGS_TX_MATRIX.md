@@ -136,8 +136,8 @@ decoding.
 | DTMF send | firmware's own generator (`app/dtmf_tx.c`, no library) | `app/dtmf_tx.c:167`, `:200` (`DTMF`) | FREQ | built, locked (`GEN_TX_BENCH_DTMF`) | tone levels, twist |
 | Antenna sweep (and its CW ID) | `antenna` (planning) | `app/sweep_tx.c:404` (`SWEEP`), `drivers/cw_key.c:66` (`SWEEP_ID`) | carrier steps | built, locked (`GEN_TX_BENCH_SWEEP`, armed `app/sweep_tx.c:140`) | wattmeter, a mismatch, then an antenna |
 | Hotspot RF (network call to the handheld) | none needed (DV modes) | **none**: `hs_route_net` refuses `HSW_TX_LOCKED` (`app/hs_core.c:140`); `TXG_SRC_HOTSPOT` no caller | FREQ | built only as a lock: `GEN_TX_BENCH_HOTSPOT` 0 (`app/hotspot_tx.h:23`); RF path not wired | automatic-control decision first |
-| Fox beacon | `cw` keyer | none (hound side only, `app/fox_ui.c:1`) | CW line | missing hook | as CW; unattended rules |
-| Satellite FM/SSB uplink | `sat` (downlink Doppler); uplink planner on branch `cloud/sat-uplink` | none (`app/sat_tune.h`: downlink only) | mic | missing hook (split, Doppler, CTCSS) | uplink accuracy |
+| Fox beacon | `cw` keyer | none (hound side only, `apps/fox/fox_ui.c:1`) | CW line | missing hook | as CW; unattended rules |
+| Satellite FM/SSB uplink | `sat` (downlink Doppler); uplink planner on branch `cloud/sat-uplink` | none (`apps/sat/sat_tune.h`: downlink only) | mic | missing hook (split, Doppler, CTCSS) | uplink accuracy |
 | CTCSS / DCS encode (FM voice) | `tonesq::encode::CtcssTx`/`DcsTx` (`crates/tonesq/src/encode.rs:16`, `:55`), `sbx_tonesq_ctcss_tx_*` (`tonesq_if.rs:214`) | none for voice (only DTMF's own CTCSS, `app/dtmf_tx.c`) | FREQ/mic | missing hook and setting | deviation of the tone |
 | Emergency beacons | APRS path | none (`app/emg.h:19`: never transmits) | - | missing hook (would reuse the APRS beacon) | as APRS |
 | Start-up / practice Morse | `cw::sidetone` | none (speaker only) | - | **never keys** by design | that tx_guard sees no request |
@@ -146,9 +146,9 @@ decoding.
 
 | Page / mode | Why | Where |
 |---|---|---|
-| ACARS (airband) | not allowed for amateurs | `app/acars_ui.c:1`; airband refusal tested (CLAUDE.md) |
+| ACARS (airband) | not allowed for amateurs | `apps/acars/acars_ui.c:1`; airband refusal tested (CLAUDE.md) |
 | AIS | maritime; receive-only page | `app/ais_ui.c:1`, `TXG_RX_PAGE` (`app/voc_cmd.c:197`) |
-| NAVTEX | maritime broadcast | `crates/navtex`; `app/navtex_ui.c` |
+| NAVTEX | maritime broadcast | `crates/navtex`; `apps/navtex/navtex_ui.c` |
 | POCSAG | paging receive | `app/pocsag_ui.c:1`, `TXG_RX_PAGE` |
 | Scanner | listening | `app/scanner.c:1` |
 | 800 MHz (rx800 test build, P25 trunk) | receive-only test build; 824-849/869-894 MHz always refused (`cloud/p25-trunk`) | not on master |
@@ -290,8 +290,8 @@ in `\IC-705\SETTINGS.BIN` through `settings_set`/`settings_save`.
 ### 4.4 Receive-only pages (no transmit settings needed)
 
 All saved and read through `app/dig_cfg.c:76-131` and their page (each
-field's page reads its `dig_cfg` member: `app/navtex_ui.c`,
-`app/acars_ui.c`, `app/ais_ui.c`, `app/pocsag_ui.c`, `app/pota_ui.c`,
+field's page reads its `dig_cfg` member: `apps/navtex/navtex_ui.c`,
+`apps/acars/acars_ui.c`, `app/ais_ui.c`, `app/pocsag_ui.c`, `app/pota_ui.c`,
 `app/rptdir_ui.c`, `app/scout_ui.c`, `app/cw_ui.c`, `app/sstv_ui.c`):
 NAVTEX 659..667, ACARS 669..670, AIS 671..672, POCSAG 673..679, POTA
 680..715, RPT DIR 720..722, SCOUT 723..725, CW decoder 646..648. Scanner

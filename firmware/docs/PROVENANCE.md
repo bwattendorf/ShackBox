@@ -318,7 +318,7 @@ from at run time (SHARP and SOFT shapes).
 - **Not used:** any other receiver's filter tables or code (UHSDR/mcHF, GPL,
   was surveyed from its user documentation only, for the list of features).
 
-## Satellites (`src/app/sat_*.c`, `docs/sat/SATS.TXT`, `sim/card/IC-705/SAT/`)
+## Satellites (`src/apps/sat/sat_*.c`, `docs/sat/SATS.TXT`, `sim/card/IC-705/SAT/`)
 
 - **SGP4/SDP4** (`sat_sgp4.c`): a C port of ShackBox's own Rust crate
   `crates/sat` (MIT), which was written from the published equations:

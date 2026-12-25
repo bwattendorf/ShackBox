@@ -1791,7 +1791,7 @@ SSTV_THE_SIGNAL_S_SYNC=同期が外れました: 次のVISを待ち受け中
 SSTV_PICTURE_DONE_LISTENING_FOR=画像完了: 次のVISを待ち受け中
 SSTV_LISTENING_FOR_A_VIS=VIS待ち受け中: Martin、Scottie、Robot 36/72、PD
 
-# src/app/navtex_ui.c
+# src/apps/navtex/navtex_ui.c
 NAVTEX_KINDS=種別
 NAVTEX_STATIONS=局
 NAVTEX_ALL=全て
@@ -1824,7 +1824,7 @@ NAVTEX_RECEIVING_A_MESSAGE=受信文を受信中
 NAVTEX_IN_STEP_WAITING_FOR=同期済: ZCZC待ち
 NAVTEX_HUNTING_FOR_PHASING_STATIO=同期信号を探索中: 局は時間割で送信
 
-# src/app/sat_ui.c
+# src/apps/sat/sat_ui.c
 SAT_SAT=衛星
 SAT_AOS=AOS
 SAT_MAX=MAX
@@ -1962,7 +1962,7 @@ REPLAY_S=%d 秒
 FOX_TRACK_LINES=%s\\%s: %u 行%s
 FOX_RUN_HINT=RUN: 毎秒1回の測定を地図と %s へ。受信のみ。
 
-# src/app/fox_ui.c
+# src/apps/fox/fox_ui.c
 FOX_STILL_WRITING=FOX: 前回の軌跡を\nカードに書込中
 FOX_NOT_ENOUGH_MEMORY=FOX: メモリー不足
 FOX_MARK_NO_GPS_FIX=記録: GPS未測位、\n記録する位置なし
@@ -1998,7 +1998,7 @@ FOX_CARD_ERROR=カードエラー
 FOX_LOGGING=記録中...%s
 FOX_NO_GPS_FIX_NO_MAP=GPS未測位: 地図はまだありません
 
-# src/app/acars_ui.c
+# src/apps/acars/acars_ui.c
 ACARS_CANNOT_TUNE=ACARS: そこではAMを\n受信できません
 ACARS_LIST=リスト
 ACARS_READ=読む

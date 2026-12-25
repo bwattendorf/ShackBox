@@ -1780,7 +1780,7 @@ SSTV_THE_SIGNAL_S_SYNC=The signal's sync was lost: listening for the next VIS
 SSTV_PICTURE_DONE_LISTENING_FOR=Picture done: listening for the next VIS
 SSTV_LISTENING_FOR_A_VIS=Listening for a VIS: Martin, Scottie, Robot 36/72, PD
 
-# src/app/navtex_ui.c
+# src/apps/navtex/navtex_ui.c
 NAVTEX_KINDS=KINDS
 NAVTEX_STATIONS=STATIONS
 NAVTEX_ALL=ALL
@@ -1813,7 +1813,7 @@ NAVTEX_RECEIVING_A_MESSAGE=Receiving a message
 NAVTEX_IN_STEP_WAITING_FOR=In step: waiting for ZCZC
 NAVTEX_HUNTING_FOR_PHASING_STATIO=Hunting for phasing: stations send on a schedule
 
-# src/app/sat_ui.c
+# src/apps/sat/sat_ui.c
 SAT_SAT=SAT
 SAT_AOS=AOS
 SAT_MAX=MAX
@@ -1949,7 +1949,7 @@ REPLAY_OFF=OFF
 REPLAY_S_NO_ROOM=%d s: no room
 REPLAY_S=%d s
 
-# src/app/fox_ui.c
+# src/apps/fox/fox_ui.c
 FOX_TRACK_LINES=%s\\%s: %u lines%s
 FOX_RUN_HINT=RUN: a reading a second to the map and %s. Receive only.
 FOX_STILL_WRITING=FOX: still writing the\nlast track to the card
@@ -1987,7 +1987,7 @@ FOX_CARD_ERROR=Card error
 FOX_LOGGING=Logging...%s
 FOX_NO_GPS_FIX_NO_MAP=No GPS fix: no map yet
 
-# src/app/acars_ui.c
+# src/apps/acars/acars_ui.c
 ACARS_CANNOT_TUNE=ACARS: the radio cannot\nreceive AM there
 ACARS_LIST=LIST
 ACARS_READ=READ

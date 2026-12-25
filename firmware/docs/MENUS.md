@@ -307,12 +307,12 @@ page, except CLOCK (the radio's screen).
 | HOME | 2, tile 10 | bottom right | DIGITAL | |
 | CLOCK | 3, tile 1 | bottom right | the radio (straight back, by design) | |
 | DMM | 4, tile 3 | bottom right | DIGITAL; a picked alarm limit let go first | |
-| NAVTEX | 1, tile 9 | bottom right | DIGITAL | receive only |
-| SAT | 3, tile 2 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
+| NAVTEX (card app NAVTEX.BIN) | 1, tile 9 | bottom right | DIGITAL | receive only |
+| SAT (card app SAT.BIN) | 3, tile 2 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
 | POTA | 3, tile 3 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
 | SCOUT | 3, tile 4 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
-| FOX | 3, tile 5 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
-| ACARS | 1, tile 10 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| FOX (card app FOX.BIN) | 3, tile 5 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
+| ACARS (card app ACARS.BIN) | 1, tile 10 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
 | CONTEST | 3, tile 7 | bottom right | DIGITAL; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
 | EMERGENCY | 3, tile 9 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
 | POCSAG | 2, tile 3 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
