@@ -781,6 +781,9 @@ export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LV
 # test_app_cmd: the console's "app" (app/app_cmd.c), its words to a launch block
 TESTS += app_cmd
 export TEST_SRC_app_cmd := app/band_cmd.c lib/launch.c lib/app_image.c
+# test_dxc_cfg: the DX CLUSTER app's DXC.TXT settings (apps/dxc/dxc_cfg.c,
+# #included): parsing, the host guard and the writer
+TESTS += dxc_cfg
 # test_ui_inject: the console's and the web page's inputs as the panel's
 # (lib/ui_inject.c, #included), shared by APP.BIN and the card apps
 TESTS += ui_inject
