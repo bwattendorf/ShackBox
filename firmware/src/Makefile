@@ -143,6 +143,10 @@ APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c ap
 # release, 1 beta) for the update's newer/older (update_keys.h): the
 # release build sets them (docs/RELEASE_CHECKLIST.md); make clean first.
 APP_SRC += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_net.c app/upd_run.c app/upd_view.c app/upd_ui.c
+# The web page's microphone glue (app/web_mic.c, docs/WEB_MIC_DV.md): the
+# web server (wifi/web.c POST /mic) forwards signed packets here; it only
+# buffers, it never keys (the web PTT keys, as for the radio microphone)
+APP_SRC += app/web_mic.c
 $(OUT)/obj/app/ui_cmd.o: CFLAGS += -DSBX_UPDATE
 UPD_SEQ ?= 0
 UPD_CHANNEL ?= 1
@@ -595,6 +599,10 @@ TESTS += setup_wiz
 # waking, never while transmitting, the modules off on the battery; and
 # no name on the way to the transmitter in the sleep code
 TESTS += sleep
+# test_web_mic: the web microphone glue (app/web_mic.c, docs/WEB_MIC_DV.md)
+# is transport only: it forwards signed packets to shackbox-modes behind
+# the web PTT gate, counts them, and never keys or asks to transmit
+TESTS += web_mic
 export TEST_SRC_nfm_distortion := dsp/tonesq.c
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
