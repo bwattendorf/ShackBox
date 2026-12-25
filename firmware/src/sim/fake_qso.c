@@ -18,6 +18,13 @@ int qso_save(struct sbx_logj_entry *e)
     return (int)fake_id;
 }
 
+int qso_save_adif(const char *adif, int n)
+{
+    (void)adif;
+    (void)n;
+    return (int)++fake_id;
+}
+
 int qso_del(uint32_t id, uint32_t rev)
 {
     (void)rev;

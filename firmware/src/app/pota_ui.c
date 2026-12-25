@@ -14,8 +14,10 @@
 #include "pota_card.h"
 #include "pota_spot.h"
 #include "pota_ui.h"
+#include "qso_log.h"
 #include "qso_time.h"
 #include "radio.h"
+#include "shackbox_logj.h"
 #include "settings.h"
 #include "theme.h"
 #include "timeset.h"
@@ -217,6 +219,33 @@ static void log_done(const char *text)
         return;
     }
     r = pota_card_log(&q, s.ft8_call);
+    if (!r) {   /* the same contact into the one whole-radio logbook, with the references */
+        struct sbx_logj_entry e;
+
+        memset(&e, 0, sizeof e);
+        e.call = q.call;
+        e.date = q.date;
+        e.time = q.time;
+        e.freq_hz = q.hz;
+        e.mode = q.mode;
+        e.rst_sent = q.rst_sent;
+        e.rst_rcvd = q.rst_rcvd;
+        if (q.my_ref[0]) {
+            if (q.my_prog == POTA_PROG_SOTA)
+                e.my_sota = q.my_ref;
+            else
+                e.my_park = q.my_ref;
+        }
+        if (q.their_ref[0]) {
+            if (q.their_prog == POTA_PROG_SOTA)
+                e.their_sota = q.their_ref;
+            else
+                e.their_park = q.their_ref;
+        }
+        e.station_callsign = s.ft8_call[0] ? s.ft8_call : 0;
+        e.tsrc = 'G';                   /* utc_now gave a current GPS time */
+        (void)qso_save(&e);             /* POTA keeps its own files and rules; this is the unified copy */
+    }
     if (!r && q.their_ref[0] && !st.hunter)
         u.their[0] = 0;                 /* park to park: for that contact only */
     if (r == -2)

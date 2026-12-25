@@ -15,8 +15,10 @@
 #include "page_mem.h"
 #include "popup.h"
 #include "pota.h"                       /* pota_band */
+#include "qso_log.h"
 #include "qso_time.h"
 #include "radio.h"
+#include "shackbox_logj.h"
 #include "settings.h"
 #include "shackbox_contest.h"
 #include "theme.h"
@@ -225,6 +227,25 @@ static void log_now(const char *call, const char *rcvd)
         say(tr(STR_CONTEST_CARD_BEHIND));
         return;
     }
+    {   /* hand the same contact to the one whole-radio logbook (the contest
+         * exchange goes in the report fields; the entry has no CONTEST_ID) */
+        struct sbx_logj_entry e;
+        int id;
+
+        memset(&e, 0, sizeof e);
+        e.call = q.call;
+        e.date = q.date;
+        e.time = q.time;
+        e.freq_hz = q.hz;
+        e.mode = q.mode;
+        e.rst_sent = q.sent;
+        e.rst_rcvd = q.rcvd;
+        e.station_callsign = u.my_call[0] ? u.my_call : 0;
+        e.tsrc = 'G';                   /* utc_now gave a current GPS time */
+        id = qso_save(&e);
+        if (id > 0)
+            q.log_id = (uint32_t)id;
+    }
     contest_book_add(b, &q);
     r = contest_lib_add(b, b->n - 1);
     if (r >= 0 && (r & 1))
@@ -343,6 +364,8 @@ static void on_del(void)
         say(tr(STR_CONTEST_CARD_BEHIND));
         return;
     }
+    if (q->log_id)
+        qso_del(q->log_id, 0);          /* mark the logbook's copy deleted too */
     lv_snprintf(t, sizeof t, tr(STR_CONTEST_DELETED), q->call);
     sbx_contest_remove_in(contest_lib_work(), (uint32_t)(b->n - 1));
     contest_book_remove(b, b->n - 1);

@@ -135,6 +135,32 @@ int qso_save(struct sbx_logj_entry *e)
     return (int)id;
 }
 
+/* parse one ADIF record and save it (its strings live in the line buffer
+ * only during the callback, so qso_save, which serialises at once, is
+ * called there) */
+static int adif_save_result;
+static void adif_cb(const struct sbx_logj_entry *src, void *user)
+{
+    struct sbx_logj_entry e = *src;
+
+    (void)user;
+    e.id = 0;
+    e.rev = 0;
+    adif_save_result = qso_save(&e);
+}
+
+int qso_save_adif(const char *adif, int n)
+{
+    uint8_t lb[QSO_LINE_MAX];
+    int got;
+
+    if (!adif || n <= 0)
+        return -1;
+    adif_save_result = -1;
+    got = sbx_logj_read((const uint8_t *)adif, (uint32_t)n, lb, sizeof lb, 0, adif_cb, 0, 0);
+    return got >= 1 ? adif_save_result : -1;
+}
+
 int qso_del(uint32_t id, uint32_t rev)
 {
     struct sbx_logj_entry e;

@@ -35,6 +35,12 @@
  * operator). Any task. */
 int qso_save(struct sbx_logj_entry *e);
 
+/* Save a contact given as one ADIF record (a card app hands its contact
+ * back this way; qso_log parses it and gives it the next id). @n bytes at
+ * @adif, one record ending <EOR>. Returns the id (>0), or -1 (queue full,
+ * not ready, or the record will not parse). Any task. */
+int qso_save_adif(const char *adif, int n);
+
 /* Mark a contact deleted: a deletion record with the same @id and @rev + 1
  * (the highest revision wins when the log is read). Returns 0, or -1 (queue
  * full, or @id is 0). */

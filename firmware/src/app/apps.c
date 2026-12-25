@@ -8,6 +8,7 @@
 #include "fat.h"
 #include "lib.h"
 #include "log.h"
+#include "qso_log.h"
 #include "radio.h"
 #include "remote.h"
 #include "remote_task.h"
@@ -352,17 +353,17 @@ static void go(void)
     taskEXIT_CRITICAL();
 }
 
-/* one of the app's log records to the card a turn; the block wiped after
- * the last. A record not ADIF is left out; a card that fails LOG_TRIES
- * times ends it (they are lost: said in the log) */
+/* one of the app's log records into the one whole-radio logbook a turn,
+ * through qso_save (qso_log.h); the block wiped after the last. A record
+ * not ADIF, or one the logbook reader cannot parse, is left out; a record
+ * the logbook queue has no room for is tried again next turn, and after
+ * LOG_TRIES turns the block is given up (said in the log). APPLOG.ADI is
+ * no longer written: an old one is left for the LOG app to import. */
 #define LOG_TRIES 3
-#define LOG_DATE  0x5B87                /* 2025-12-07, as the settings': the QSO's own date is in it */
 
 static void log_poll(void)
 {
-    static const char head[] = "ShackBox: contacts logged by its card apps\n<ADIF_VER:5>3.1.4<EOH>\n";
     char t[LAUNCH_LOG_MAX + 2];
-    uint32_t dir, cl, size;
     int n, r;
 
     if (log_at >= back_out.n_log)
@@ -375,19 +376,15 @@ static void log_poll(void)
         LOGW("log record %d from %s is not ADIF: left out", log_at + 1, back.app);
         log_at++;
     } else {
-        t[n++] = '\n';
-        r = !ic705_dir && card_open() ? card_result : sdp_write_dir(SDP_LOGS, LOG_DATE, 0, &dir);
-        if (!r && fat_find_in(dir, APPLOG_FILE, 0, &cl, &size) == E_NOFILE)
-            r = fat_done(fat_append(dir, APPLOG_FILE, (const uint8_t *)head, sizeof head - 1, LOG_DATE, 0));
-        if (!r)
-            r = fat_done(fat_append(dir, APPLOG_FILE, (const uint8_t *)t, (uint32_t)n, LOG_DATE, 0));
-        if (!r) {
+        r = qso_save_adif(t, n);        /* into the one whole-radio logbook */
+        if (r > 0) {
             log_at++;
             log_tries = 0;
         } else if (++log_tries >= LOG_TRIES) {
-            LOGE("%d log records from %s not written: %s", back_out.n_log - log_at, back.app, error_name(r));
+            LOGE("%d log records from %s not logged (logbook busy)", back_out.n_log - log_at, back.app);
             back_out.n_log = 0;
         }
+        /* else: the logbook queue is full or not ready: tried again next turn */
     }
     if (log_at >= back_out.n_log)
         launch_clear(LAUNCH_OUT(LAUNCH_BLOCK));
