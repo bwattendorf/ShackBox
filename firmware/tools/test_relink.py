@@ -102,8 +102,16 @@ with tempfile.TemporaryDirectory() as home:
         ldlibs = [line for line in r.stdout.splitlines()
                   if line.startswith(target + ": LDLIBS") or line.startswith(target + ":LDLIBS")]
         check(len(ldlibs) == 1, "%s: its LDLIBS line, the library by default" % name)
-        check(any(str(default) in line for line in ldlibs),
-              "%s: links the default library %s (LDLIBS: %s)" % (name, default, ldlibs))
+        used = default
+        if name == "apps/FREEDV.BIN":   # a copy of it, its maths functions renamed (tools/c_math.py)
+            used = Path(home) / "out" / "apps" / "sbx_modes_fdv.a"
+            said = subprocess.run(["make", "-n", "--no-print-directory", "-C", str(SRC), "OUT=" + home + "/out",
+                                   str(used)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+            check(any("--rename" in line and line.split()[-2:] == [str(default), str(used)]
+                      for line in said.stdout.splitlines()),
+                  "%s: its copy made from the default library %s (make -n said: %s)" % (name, default, said.stdout[-300:]))
+        check(any(str(used) in line for line in ldlibs),
+              "%s: links the library %s (LDLIBS: %s)" % (name, used, ldlibs))
 
 print("test_relink: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)
