@@ -8,6 +8,13 @@ in this release is in [New in this release](#new-in-this-release), and what
 does not work yet is in [Known issues](#known-issues). The release notes
 are `docs/release/v0.6.0-beta.0.md` in the ShackBox repository.
 
+Work toward **beta.4** is under way, and parts of it are described here as
+they are built. In beta.4 almost every page becomes a **card app** (a file
+in `\IC-705\APPS`); see [Card apps in beta.4](#card-apps-in-beta4-overview)
+for the list and [Coming card apps](#coming-card-apps-beta4-work-in-progress)
+for the new ones still in progress. Anything marked as beta.4 work has only
+been tested on a computer and has not been tried on a radio.
+
 Examples use made-up call signs (N0CALL, K1ABC), made-up park and summit
 references and made-up frequencies. Nothing in this manual is anyone's real
 station, place or network.
@@ -2595,6 +2602,142 @@ MHz P25 systems most agencies use; a VHF/UHF P25 trunked system in range is
 needed. Check the law where you are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested, radio
 check pending** — not yet tried on a radio or against a real system.
+#### Card apps in beta.4 (overview)
+
+In beta.4 almost every page is a **card app**: a file `APPS\NAME.BIN` in
+`\IC-705\APPS`, loaded into memory when you open it, with its own icon and
+its tile in the menu section it belongs to. A missing card file shows the
+tile dimmed ("not installed"), never a dead key; EXIT comes back to the
+section you opened it from. Nothing is written to the radio's flash. While a
+card app is open, the rest of ShackBox stops (FT8 decoding, the web page,
+the hotspot, APRS beacons), and Transmit is **OFF** when you come back.
+
+Each app below has its own section earlier in this chapter, where its
+controls and its receive history are described. The table is only a
+reminder of what each one is and whether it can key the radio. As **card
+apps** they are all **radio check pending** in this form (built and tested
+on a computer; the detailed sections note where a page ran on a radio in an
+earlier build). **Every transmit feature is bench-locked and has not been
+tried on the air** in this release.
+
+| Card app (`APPS\…`) | What it is | Transmit |
+|---|---|---|
+| NAVTEX | NAVTEX (SITOR-B) maritime safety messages | **Receive only** |
+| ACARS | aircraft text messages on the VHF airband (AM) | **Receive only** |
+| AIS | ship AIS position reports | **Receive only** |
+| POCSAG | POCSAG pager messages | **Receive only** |
+| CWSKIM | CW skimmer: signals in the passband, calls heard | **Receive only** |
+| WEFAX | HF weather-fax charts | **Receive only** |
+| JT9 | JT9 weak-signal receive (MSK144/FST4W not offered) | **Receive only** |
+| PSK | PSK31 / PSK63 receive | **Receive only** |
+| DPMR | dPMR calls heard | **Receive only** |
+| SAT | satellite passes: list, sky plot, Doppler-tuned downlink | **Receive only** in this release |
+| FOX | fox hunting, the hound's side (signal-strength trail) | **Receive only** |
+| HAMCLOCK | full-screen clock and map of heard stations | Receive / display only |
+| WEATHER | forecast, alerts and space weather over Wi-Fi | Receive / Wi-Fi only |
+| WL GW | Winlink gateway list, nearest first | Receive / Wi-Fi only |
+| MORSE | Morse trainer and games (speaker sidetone) | Never keys the radio |
+| RTTY | RTTY decoder, with a send line | Receive; **transmit bench only** (locked) |
+| HELL | Feld Hell and FM Hell receive | Receive; **transmit bench only** (locked) |
+| SSTV | SSTV picture receive (Martin, Scottie, Robot, PD) | Receive; **transmit bench only** (locked) |
+| OLIVIA | Olivia keyboard-mode receive | Receive; **transmit bench only** (locked) |
+| JS8 | JS8 keyboard chat on FT8's modulation | Receive; **transmit bench only** (locked) |
+| ARDOP | one ARDOP ARQ session | Receive; **transmit bench only** (locked) |
+| WINLINK | Winlink mail (telnet now, ARDOP/packet later) | Receive; **transmit bench only** (locked) |
+| FREEDV | FreeDV HF digital voice (codec2) | Receive; **transmit bench only** (locked) |
+| XARA | XARA ARQ modem (VARA-compatible, free speeds) | Receive only this release; **transmit bench only** (locked) |
+
+#### Coming card apps (beta.4 work in progress)
+
+These apps are part of the beta.4 app-platform work. Each is built on its
+own branch and **is not yet merged into a release**: they have been tested
+on a computer only (host tests and the screen simulator), the radio
+firmware build has not been run for them, and **none of them has been tried
+on a radio**. Treat everything here as coming, not working. They all read
+their data from files on the card or from Wi-Fi; **none of them keys or
+transmits**, and the ones that tune only move the receiver.
+
+- **NETS** (branch `cloud/b4-nets`). A net finder. It reads your own net
+  list (`\SHACKBOX\CONFIG\NETS.CSV`) and shows which nets are **on now** and
+  **next**, each in your local time and in UTC, with the frequency and mode;
+  filter by day and band, or open a net for its details. **TUNE** moves the
+  receiver to a net. **Receive only** — tuning never keys. Needs the GPS
+  time; with none it lists every net's schedule instead. *PC-tested only;
+  not on a radio.*
+- **AWARDS** (branch `cloud/b4-awards`). Award progress from the radio's
+  **own** log on the card — DXCC, WAS, VUCC, POTA and SOTA, worked and
+  confirmed, by band and mode, with "still needed" lists. It can write an
+  ADIF **export** of new contacts to the card for you to upload from a PC.
+  **Read-only on the log; nothing transmits and nothing connects to any
+  service.** *PC-tested only; not on a radio.*
+- **PROP** (branch `cloud/b4-prop`). An HF **propagation estimate**: a chart
+  of the bands by UTC hour showing where each is likely open from your grid
+  to a region or a grid you type, from solar numbers (SFI, Kp) you enter by
+  hand. It is an **estimate**, receive and display only, with no internet in
+  this app (nothing is fetched). **Nothing tunes or keys.** *PC-tested only;
+  not on a radio.*
+- **MESSAGES** (branch `cloud/b4-messages`). Compose and save **ARRL
+  radiogram (NTS)** and **FEMA ICS-213** forms as plain text on the card; a
+  CHECK of the group count, a read-aloud view, and drafts that survive a
+  power cut. **Compose and save only; it never transmits** (the saved text
+  is handed to another mode). *PC-tested only; not on a radio.*
+- **MAP** (branch `cloud/b4-map`). An **offline street map** drawn from an
+  OpenStreetMap file on the card (`\SHACKBOX\MAPS\*.O7M`, made on a PC), with
+  your own position, the stations from `STATIONS.CSV`, a scale bar, and the
+  distance and bearing to a station. **Receive and display only; it fetches
+  nothing and never keys.** *PC-tested only; its on-screen graphics could
+  not even be built in the cloud session, so it is not on a radio.*
+- **ROUTE** (branch `cloud/b4-route`). The repeaters **along a route** you
+  load (a GPX track or a `lat,lon` list) from your own `REPEATER.CSV`, in
+  travel order, each with its distance from the route. A row **tunes** the
+  receiver. **Receive only — tuning never keys.** *PC-tested only; not on a
+  radio.*
+- **CUBESAT** (branch `cloud/b4-cubesat`). **1200 bit/s BPSK** cubesat
+  telemetry (AX.25 frames, usually G3RUH-scrambled) decoded from the SSB
+  audio; it can tune a satellite from `SATS.TXT`. **Receive only — the app
+  has no transmit code at all.** *PC-tested only; not on a radio or against
+  a real satellite.*
+- **DX CLUSTER** (branch `cloud/b4-dxc`). DX spots from a telnet cluster
+  over Wi-Fi. **Off by default**: nothing connects until you type a server,
+  and your call sign (from SET > My Station) is the **only** thing ever sent
+  — it is the login. A spot row **tunes** the receiver. **Receive only;
+  nothing keys.** *PC-tested only; not on a radio.*
+- **P25 TRUNK** (branch `cloud/b4-p25trunk`). Follows a **P25 Phase 1**
+  trunked system from your own `TRUNK.CSV`: it parks on the control channel
+  and tunes to the voice channel for the talk groups you chose. **Encrypted
+  calls are skipped, never decoded**, and the cellular bands are refused.
+  **Receive only; nothing keys.** Hearing the decoded voice of a followed
+  call, and Phase 2 (TDMA), are later/bench steps. *PC-tested only; not on a
+  radio or a real system.*
+- **PACKET** (branch `cloud/b4-packet`). A **packet monitor**: 1200-baud
+  AX.25, FX.25 and IL2P frames at once, and a view of the connected-mode
+  links it hears on the channel. A 9600-baud (G3RUH) path is wired but
+  **decodes nothing yet** — it needs a wider discriminator than the radio's
+  FM path gives. **Receive and monitor only; the transmitting terminal is
+  not built.** *PC-tested only; not on a radio.*
+
+Three more beta.4 items are not card apps but belong with this work:
+
+- **Battery time left** (branch `cloud/b4-battery`). On **SET > Battery**,
+  about how long the pack will last ("~2 h 10 m"), worked out from the
+  charger chip's voltage and current; shown only while on the battery, and
+  nothing is shown on USB or DC. It assumes the smaller BP-272 pack, so a
+  BP-307 lasts longer than shown. **Measure and display only; nothing
+  transmits.** *PC-tested only; not on a radio.*
+- **Setup wizard, extended** (branch `cloud/b4-wizard`). The first-run
+  wizard (SET > Setup Wizard) now also covers **language**, the **clock**
+  (one key for Auto/GPS) and an **SD-card check**, on top of the call sign,
+  grid, region and Wi-Fi it already asked. It still **never turns Transmit
+  on, never changes the power, and only narrows the band plan**. *PC-tested
+  only; the added screens are not on a radio.*
+- **Web microphone** (branch `cloud/b4-webmic`). Talking through the radio
+  using the microphone of the phone or computer that has the radio's web
+  page open, riding the existing Web PTT (same Transmit switch, password and
+  bench lock). The firmware now **accepts** the audio, but **no browser
+  audio is transmitted yet**: nothing routes it to the transmitter, and
+  browsers hand a page the microphone only on a secure (https) page, which
+  this release does not serve. **Bench-locked; nothing keys.** *PC-tested
+  only; not on a radio.*
 
 ### SET > DV Modes > dPMR
 
