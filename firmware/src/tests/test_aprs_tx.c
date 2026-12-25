@@ -282,6 +282,25 @@ static void rules(void)
     CHECK(r->tries > 0 && r->per_hour > 0 && r->gap_s >= 60);
 }
 
+/* L2 (duty bound while the digipeater gap is 0): the APRS digipeater keeps
+ * gap_s = 0 by design so it repeats promptly (docs/TX_WATCHDOG.md). That is
+ * safe only because the per-hour budget and the key-down keep the duty
+ * bounded without a gap. Guard those so the documented bound cannot silently
+ * loosen: budget 30/hour, key-down 5 s => at most 150 s/hour, about 4 %.
+ * (A regression guard, not a failing-first fix: the only behaviour change
+ * for L2, a non-zero gap, would change the TXG_SRC_DIGI gap_s limit in
+ * tx_guard, which is out of scope for this branch.) */
+static void digi_rate_bound(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_DIGI];
+
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_DIGI));     /* the operator watchdog holds it */
+    CHECK(r->per_hour > 0 && r->per_hour <= 30);
+    CHECK(r->key_s > 0 && r->key_s <= 5);
+    CHECK(r->per_hour * r->key_s <= 150);       /* <= ~4 % duty whatever the traffic */
+    CHECK(APRS_TX_ASK_S < r->key_s);            /* the ask fits inside the key-down */
+}
+
 #ifndef APRS_FAKE_LIB
 static char heard[400];
 static int n_heard;
@@ -1132,6 +1151,7 @@ int main(void)
     calls();
     refusals();
     rules();
+    digi_rate_bound();
     one_press();
     ending();
     timed();
