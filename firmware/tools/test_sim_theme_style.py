@@ -45,13 +45,13 @@ ui dial MAIN 28
 wait 300
 ui key MULTI_push
 wait 500
-ui touch 384 168
+ui touch 384 194
 wait 500
-ui touch 384 168
+ui touch 384 194
 wait 500
-ui touch 384 168
+ui touch 384 194
 wait 500
-ui touch 384 168
+ui touch 384 194
 wait 1500
 shot s1_display.png
 ui key EXIT

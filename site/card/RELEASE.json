@@ -1,12 +1,12 @@
 {
-  "version": "0.6.0-beta.2",
-  "tag": "v0.6.0-beta.2",
+  "version": "0.6.0-beta.3",
+  "tag": "v0.6.0-beta.3",
   "zip": {
-    "name": "ShackBox-0.6.0-beta.2.zip",
-    "bytes": 3115683,
-    "sha256": "c369612c4c3b84d06aa2562f91f8c663efcdeea4b01494f0475e39a7ea0ff9eb",
-    "url": "https://github.com/bwattendorf/ShackBox/releases/download/v0.6.0-beta.2/ShackBox-0.6.0-beta.2.zip",
-    "page": "https://github.com/bwattendorf/ShackBox/releases/tag/v0.6.0-beta.2"
+    "name": "ShackBox-0.6.0-beta.3.zip",
+    "bytes": 5048337,
+    "sha256": "7ee9b7d999b29eef2b47d685fbf231e36b3bce257deb859b956206712febba06",
+    "url": "https://github.com/bwattendorf/ShackBox/releases/download/v0.6.0-beta.3/ShackBox-0.6.0-beta.3.zip",
+    "page": "https://github.com/bwattendorf/ShackBox/releases/tag/v0.6.0-beta.3"
   },
   "tools": {
     "ShackBox-Setup.bat": "6b7d5dbb90cf5e7bf3883b19f87fa7a05faed164a61be93a413399f995a2b617",
@@ -15,6 +15,6 @@
     "tools/ic705_update.py": "e3f827322ee67d6c9bf432fc3e5900f96bab4259e3b708e0122ca6ff3f20f1c1",
     "ShackBox-EEPROM-Backup.bat": "aab5ded5a997b5a0c36e9ab6a988de65e5365654b4c2a6e3ea40e6b706bc78af",
     "tools/eeprom_backup.py": "ce342510d7084f65ca8f596a3ef2c10c92a8436dae4e532c25b024e327499062",
-    "README-WINDOWS.txt": "154fd8a83ce1590bfd689382cff12aaa271f9c436e3dc011e79bbd7024270fd0"
+    "README-WINDOWS.txt": "c8335ce9b487aab4d296abde305113720fffd1e89b5b82451b3c95094a398090"
   }
 }

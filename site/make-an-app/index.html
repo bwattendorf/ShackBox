@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="How to make your own app for ShackBox on the IC-705: the steps, the rules an app must follow, and a prompt for Claude.">
+<meta name="color-scheme" content="light dark">
+<title>Make an app: ShackBox</title>
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/home.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="bar" id="top">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="../" aria-label="ShackBox home">
+      <img src="../assets/icon.svg" alt="" width="28" height="28">
+      <span>Shack<b>Box</b></span>
+    </a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-links">
+      <span class="sr">Menu</span><span class="burger" aria-hidden="true"></span>
+    </button>
+    <ul id="nav-links" class="links">
+      <li><a href="../#how">How it works</a></li>
+      <li><a href="../#features">Features</a></li>
+      <li><a href="../#screens">Screens</a></li>
+      <li><a href="../#get">Downloads</a></li>
+      <li><a href="../#safety">Safety</a></li>
+      <li><a href="../#faq">FAQ</a></li>
+      <li><a href="../#credits">Credits</a></li>
+      <li><a href="../contact/">Contact</a></li>
+    </ul>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Colour theme" title="Colour theme">
+      <span class="theme-ico" aria-hidden="true"></span>
+    </button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero hero-small" aria-labelledby="app-h">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="hero-in one">
+    <div class="hero-text">
+      <h1 id="app-h">Make an app</h1>
+      <p class="tagline">Build your own page for the IC-705: one file on the SD card, started from
+      the radio's menu. Write it yourself, or have Claude help.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="what-h">
+  <div class="wrap">
+    <h2 id="what-h">What an app is</h2>
+    <p>An app is one file, <code>NAME.BIN</code>, in <code>\IC-705\APPS</code> on the card. It gets the
+    screen, the receiver and most of the memory. EXIT returns to ShackBox. Nothing is written to
+    the radio's flash.</p>
+    <ul>
+      <li><strong>An app has full control of the radio's hardware.</strong> There is no sandbox. Read the
+      source, or trust who built it, before you put one on your card.</li>
+      <li>The interface is the one in v0.6.0-beta.3. Beta.4 is extending it, so expect to rebuild an app
+      for each release for now.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="steps-h">
+  <div class="wrap">
+    <h2 id="steps-h">The steps</h2>
+    <ol>
+      <li>Clone the <a href="https://github.com/bwattendorf/ShackBox">source</a> on Linux, or in WSL on
+      Windows.</li>
+      <li>Copy the shipped app closest to yours in <code>firmware/src/apps</code>: CWSKIM for text, WEFAX for
+      pictures, JT9 for timed slots, HAMCLOCK for a display.</li>
+      <li>Write the logic and its PC tests, then the screen.</li>
+      <li>Build and test with <code>python3 build.py --test</code> in <code>firmware</code>.</li>
+      <li>Copy the file to <code>\IC-705\APPS</code> and try it with Transmit OFF.</li>
+      <li>Share it with a pull request, saying what you tested on a radio.</li>
+    </ol>
+    <p>The full guide: <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/MAKE_AN_APP.md">docs/MAKE_AN_APP.md</a>.</p>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="spec-h">
+  <div class="wrap">
+    <h2 id="spec-h">The rules in short</h2>
+    <ul>
+      <li><strong>Built on the app kit.</strong> It never touches radio registers directly, so apps can move
+      to other radios later.</li>
+      <li><strong>EXIT always works</strong>, and returns to the same frequency and mode.</li>
+      <li><strong>Receive-only apps contain no transmit code.</strong> An app that transmits goes through
+      ShackBox's one transmit check (the Transmit switch, Max TX Power, band plan, SWR trip and time-outs)
+      and stays locked until it is checked into a dummy load.</li>
+      <li><strong>ShackBox's settings are read-only.</strong> Bad or missing files give a message, never a
+      crash.</li>
+      <li><strong>Nothing leaves the radio</strong> unless the user turned that on.</li>
+      <li><strong>No GPL code.</strong> Work from published specifications and list your sources.</li>
+    </ul>
+    <p>The complete list: the <a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/MAKE_AN_APP.md#integration-spec">integration spec</a>. The
+    file format and memory map: <a href="https://github.com/bwattendorf/ShackBox/blob/master/firmware/docs/APPS.md">APPS.md</a>.</p>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="prompt-h">
+  <div class="wrap">
+    <h2 id="prompt-h">A prompt for Claude</h2>
+    <p>Open Claude Code in your clone of the repository, fill in the first four lines, and paste this:</p>
+<pre id="claude-prompt" tabindex="0">Build a ShackBox card app for the Icom IC-705.
+
+App name (up to 8 letters): MYAPP
+What it does: ...
+What it needs from the radio (audio, frequency, GPS, card files): ...
+Receive only, or does it transmit: receive only
+
+Read these first: docs/MAKE_AN_APP.md (its integration spec is the set of
+rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h, and the
+shipped app closest to mine in firmware/src/apps. Follow that app's
+structure.
+
+Before writing code, show me a short plan: the screen layout with its keys,
+the tasks, the memory it needs, the files it reads or writes, the published
+specifications you will work from, and anything the app kit cannot do yet.
+Wait for my OK.
+
+Then build it:
+1. Put the logic in files with no screen or radio calls. Write its PC tests
+   first, including bad input, missing files and full buffers.
+2. Add the app_def, the screen and an EXIT key.
+3. Add the Makefile lines by copying the WEFAX app's, with its memory checks.
+4. Run "python3 build.py --test" in firmware/ and fix what fails. Do not
+   skip or weaken a test, and do not change the memory limits.
+
+Limits:
+- Do not read or copy GPL, LGPL or AGPL source, or code with no licence. Work
+  from published specifications and list each one in docs/PROVENANCE.md.
+- If it is receive only, include no transmit code. If it transmits, key only
+  through gen_tx, leave its bench lock at 0, and test that it is refused with
+  Transmit OFF and held to Max TX Power.
+- Do not load anything onto a radio, key a transmitter, push, or open a pull
+  request unless I ask.
+
+When you finish, tell me what you built, the test counts, how much memory it
+uses, how to install it, what to check on the radio with Transmit OFF, and
+what is untested.
+</pre>
+    <p>Check what it builds as you would anyone's code, and keep Transmit OFF the first time you run it.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="brand small-brand"><img src="../assets/icon.svg" alt="" width="22" height="22"> <span>Shack<b>Box</b></span> <span id="foot-version"></span></p>
+    <ul class="foot-links">
+      <li><a href="https://github.com/bwattendorf/ShackBox">Source on GitHub</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a></li>
+      <li><a href="../install/">Web installer</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/issues/new?template=finding.yml">Report a finding</a></li>
+      <li><a href="../contact/">Contact</a></li>
+      <li><a href="../services/">Services and permissions</a></li>
+      <li><a href="./" aria-current="page">Make an app</a></li>
+    </ul>
+    <p class="small">Email: <a href="mailto:contact@shackbox.app">contact@shackbox.app</a></p>
+    <p class="small">Icom and IC-705 are trademarks of Icom Inc. ShackBox is not affiliated with
+    Icom. This site has no tracking, no analytics and no cookies, and loads nothing from other sites.</p>
+  </div>
+</footer>
+</body>
+</html>

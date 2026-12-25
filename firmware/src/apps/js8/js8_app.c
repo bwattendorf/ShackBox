@@ -36,7 +36,7 @@
 
 #define RING_N  (16000 * 16)            /* 16 s of the 16 kHz feed: a slot's decode must take less */
 #define POLL_MS 10
-#define STACK   2048                    /* words: the library's receiver runs here */
+#define STACK   8192                    /* words, 32 KB: the library's receiver runs here (~15 KB, stack_depth.py) */
 
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;
@@ -102,6 +102,7 @@ static void js8_task(void *arg)
     lend();
     while (!app_kit_radio_up())         /* the radio first: the settings read, the feed */
         vTaskDelay(pdMS_TO_TICKS(100));
+    sbx_audio_set_rate(16000);          /* the feed's (RING_N): no conversion without it */
     if (sbx_audio_add(12000, push12k) < 0)
         LOGW("no 12 kHz conversion: JS8 hears nothing");
     radio_audio_use(RADIO_AUDIO_FT8, 1);    /* the decoders' feed (no FT8 in this app) */

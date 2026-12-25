@@ -17,6 +17,18 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**BENCH TESTS AT 100 % POWER (Bruce, 2026-12-24 night):** "we can turn on
+100% power on tests now". Bench key-ups may run at Max TX Power 100 %
+(about 10 W). This replaces every "at 1 %" and "1 % cap" in the bench
+instructions in this file and the bench docs; results already measured at
+1 % stay as written. Unchanged: Bruce at the bench for every key-up, never
+unattended; dummy load or the 50 dB attenuator, never an open port;
+Transmit OFF at every power-on and at the end of every test; tx_guard, the
+SWR trip, the PA protection and the watchdog; the antenna sweep's own 5 %
+limit; the band limits. At 100 %: 13.8 V DC supply, short key-ups with
+rests, a load rated for 10 W at that band (70 cm needs a UHF-rated one),
+the attenuator's loss measured before the tinySA is cabled to the radio.
+
 **BETA.3 WAITS FOR EVERYTHING (Bruce, 2026-12-24 afternoon):** after the
 list of what was left, "and can we work thru all of these for the
 release". So no beta.3 publish yet: first the beta.3 fixes (Heard Map
@@ -67,6 +79,48 @@ awards, mic EQ, web-mic DV, APRS messaging/map/digipeater, net finder;
 PSKReporter; the library wiring batches; the language chooser and APPS
 icons if they still don't fit in beta.3). Each feature gets its own radio
 test steps in docs/BETA4_RADIO_TESTS.md before it is called done.
+
+**NO SIGNED UPDATE FOR BETA.3 (Bruce, 2026-12-24 night):** "The sign of the
+radio upload can wait untill beta 4 because beta 3 is the first that has the
+upload function". So beta.3 is published without signing and without an
+update manifest on the site: users install it from the card. Beta.4 is the
+first signed online update (Bruce signs it himself). Beta.3 must still carry
+his public key, or its radios could not take beta.4.
+
+**MOVE AS MUCH AS POSSIBLE (Bruce, 2026-12-24 night):** "keep going on the
+app kit when a slot frees up i want to [move] as much as possible for the
+ic 7110 work". So after the kit, batches 1, 2 and 3 of
+docs/APP_PLATFORM_PLAN.md, then its "later" rows (PSK/RTTY/Olivia, JT65,
+web pages from the card). The EMERGENCY page and the SWR sweep wait for
+Bruce's own yes (safety). Transmit apps stay bench-locked until his check.
+Again the same night: "i also want to make sure mmost everythin is it own
+app on beta 4". So a card app is the default for every page; APP.BIN keeps
+only what runs in the background or while operating (the plan's "keep" and
+"stays" rows: radio, voice and DV, FT8, APRS, CW, BBS, hotspot, web server,
+DR and repeater lists, voice memories, presets).
+
+**HOW TO MAKE AN APP (Bruce, 2026-12-24 night):** "add to the repo ways to make
+new apps with a sample prompt for claude and a [integration] spec", "also add
+that to the web site". docs/MAKE_AN_APP.md is the source;
+site/make-an-app/ carries the same prompt (test_make_app.mjs fails if they
+differ). Any change to the app kit, the app format or the Makefile rules
+updates both, and firmware/docs/APPS.md, in the same change.
+
+**EVERY APP HAS AN ICON AND SITS IN ITS SECTION (Bruce, 2026-12-25, for
+beta.4):** "i want to make sure the new apps all have icons and are added to
+the section they pertain to like DV for the new digital voice apps". So each
+card app, moved or new, has its own distinct icon and its tile in the menu
+section it belongs to, not only on the APPS page: digital voice (FREEDV and
+any new voice app) under DV, text and picture modes under DIGITAL, clocks,
+maps and tools with their own kind. A missing card file shows the tile as
+not installed, never a dead key. EXIT goes back to the section it was opened
+from. A test fails for an app with no icon, a shared icon or no section.
+
+**NEW APPS FROM THE FINISHED LIBRARIES (Bruce, 2026-12-24 night):** "can
+we make radio pages for the 40 apps". The 43 library interfaces no
+firmware code calls are sorted in docs/NEW_APPS_PLAN.md: 10 new card apps,
+15 that improve pages we have, 3 waiting for permission, 10 others (three
+duplicates removed at Bruce's request; the doc says why the rest stay). After the kit and batch 1 of the moves; never in APP.BIN.
 
 **APP.BIN IS FULL (2026-12-24, measured):** APP.BIN's code, data and
 .bss share one region; bench-1223 has 34,848 bytes free against the
@@ -414,17 +468,13 @@ OFF and how to turn it on. Keep the default OFF through the beta period
 it working); Bruce decides when, or whether, the default changes.
 Next to it, a "Max transmit power" setting in percent (Bruce,
 2026-12-16): a ceiling on RF power that no feature or knob can go above,
-checked in the transmit code like the switch. Default 1% through the beta
-(Bruce: just enough for an SDR on the bench to listen in and check the
-signal, deviation and spectrum). Open705's README also says output above RF
-POWER 10% has not been verified to follow the setting (power control and
-ALC are not done), so 1% is well inside the tested range. Check on the
-bench that 1% really gives a low, steady output (some radios have a minimum
-power floor), and that the SDR is far enough away or attenuated so its
-front end is not overloaded. The
-user can raise it from the menu; the notes say so and warn that higher
-power is untested until power control is verified on the bench with a
-power meter. Tests: no transmit path exceeds the ceiling, and raising the
+checked in the transmit code like the switch. Default 100 % (Bruce,
+2026-12-24; it was 1 % before), a saved value kept. Open705's README says
+output above RF POWER 10% has not been verified to follow the setting, so
+check on the bench with a power meter or the tinySA that it does, and that
+the SDR is far enough away or attenuated so its front end is not
+overloaded. The user can lower it from the menu; the notes say so and warn
+that higher power is untested until that check is done. Tests: no transmit path exceeds the ceiling, and raising the
 RF POWER knob above it is clamped.
 
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
@@ -759,6 +809,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   and zones mixing modes; imports from DMR CPS, Icom (D-STAR), Yaesu ADMS,
   CHIRP, DVRef, a user-supplied RadioID file, merged on callsign and
   frequency; export back to AnyTone/CHIRP/Icom where clean.
+
+- Call lookup everywhere (Bruce, 2026-12-24 night: "can you also add qrz
+  look up for a call sign if we have web access and also make sure the
+  codeplug and callsign database [works] accross all of the system including
+  the world map and such"; issue #130; [details](docs/IDEAS.md#call-lookup-everywhere)):
+  ONE station lookup every page asks (code plug people, IDS.BIN, own
+  station files, saved online answers, then QRZ over Wi-Fi), used by the
+  world map, HamClock, heard lists, decoders, hotspot and logs. And "click
+  on a call sign and open the info page for them any where in the system":
+  one station page from any callsign (hold where a tap already acts). Beta.4,
+  after the code plug branch lands. Planned.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging

@@ -301,40 +301,35 @@ static void no_transmit_path(const char *path, int len_min)
         }
 }
 
-/* The ARM idles (#127): FreeRTOS calls the idle hook whenever no task is
- * ready, and the hook waits for an interrupt (WFI, after a DSB) instead
- * of spinning; the tick (OSTM0) or any device's interrupt ends the wait.
- * Read from the sources, as the hook only runs on the radio. */
-static void idle_waits(void)
+/* The clock the whole firmware keeps time with (board/rza1.h ticks():
+ * the 3-minute transmit time-out, the squelch, the log) is the CPU's cycle
+ * counter, which STOPS while the core waits in WFI. With a WFI in the idle
+ * hook that clock ran at about a quarter of its speed [HW, 2026-12-24: 44 s
+ * between two key-ups were 11 s in the log]. So: no idle wait as long as
+ * ticks() reads the cycle counter (c9, c13, 0). Read from the sources, as
+ * both only run on the radio. */
+static int source_has(const char *path, const char *what, const char *after)
 {
     static char src[64 * 1024];
-    const char *p, *hook;
+    const char *p;
 
-    CHECK(read_source("../../rtos/FreeRTOSConfig.h", src, sizeof src) > 1000);
-    p = strstr(src, "#define configUSE_IDLE_HOOK");
-    CHECK(p != 0);
-    if (p) {
-        p += strlen("#define configUSE_IDLE_HOOK");
-        while (*p == ' ')
-            p++;
-        CHECK_EQ(*p, '1');
-    }
-    CHECK(read_source("../../rtos/hooks.c", src, sizeof src) > 500);
-    hook = strstr(src, "void vApplicationIdleHook(void)");
-    CHECK(hook != 0);
-    if (hook) {
-        const char *end = strstr(hook, "\n}");
+    CHECK(read_source(path, src, sizeof src) > 500);
+    p = strstr(src, after);
+    return p && strstr(p, what) != 0;
+}
 
-        p = strstr(hook, "wfi");
-        CHECK(p != 0 && end != 0 && p < end);  /* in the hook's own body */
-        p = strstr(hook, "dsb");
-        CHECK(p != 0 && end != 0 && p < end);
-    }
+static void idle_keeps_the_clock(void)
+{
+    int stops = source_has("../../board/rza1.h", "p15, 0, %0, c9, c13, 0", "uint32_t ticks(void)");
+    int hook = source_has("../../rtos/FreeRTOSConfig.h", "1", "#define configUSE_IDLE_HOOK") &&
+               source_has("../../rtos/hooks.c", "wfi\"", "void vApplicationIdleHook(void)");
+
+    CHECK_EQ(stops && hook, 0);
 }
 
 int main(void)
 {
-    idle_waits();
+    idle_keeps_the_clock();
     codes();
     timers();
     waking();

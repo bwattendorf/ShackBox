@@ -19,7 +19,9 @@
 #include "wefax_run.h"
 
 #define POLL_MS     50
-#define WEFAX_STACK 4096                /* words: 16 KB ("wefax" says what was never used) */
+/* words: 160 KB: the receiver is built on it first (stack_depth.py: ~110 KB);
+ * its heap is wefax_kit.c's. "wefax" says what was never used */
+#define WEFAX_STACK 40960
 #define WORK_BYTES  (96 * 1024)         /* the receiver's (sbx_wefax_work_size, about 62 KB) */
 #define CHART_X     12
 #define CHART_Y     50
