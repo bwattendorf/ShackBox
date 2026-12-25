@@ -1813,6 +1813,25 @@ def main():
         ok(m is not None and m.end() <= u.find(first) < u.find(last)
            and not re.search(r"\b(cs_save|dr_access_set|radio_request|radio_want_\w+\s*=)", u[u.find("r = "):m.start()]),
            "%s use(): off a code plug channel, or refused with nothing saved; then its route, then the frequency" % rel)
+    # a page that sets one of them without tuning: the VFO's or the channel's, never while one goes over to the other
+    st = body(cpt, "cp_tune_stay")
+    ok(re.search(r"if\s*\(!vfo_on && !off_now && !\(home\.ch && home\.have\)\)\s*return 0;\s*"
+                 r"if\s*\(vfo_on && !off_now && tx_guard_cp_on\(&c\) && \(!radio_want_hz \|\| radio_want_hz == c\.hz\)\)\s*return 0;\s*"
+                 r"return cp_tune_keying\(\) \? -2 : -3;", st) is not None and st.count("return") == 3,
+       "cp_tune_stay(): on the VFO, or on a channel with no retune asked")
+    u = body(strip_comments((root / "app/dr_ui.c").read_text(encoding="utf-8")), "use")
+    ok(re.search(r"if\s*\(d\.sel == 0\)\s*\{\s*if\s*\(\(left = cp_tune_stay\(\)\) != 0\)\s*\{\s*"
+                 r"menu_ui_note\(left == -2 \? tr\(STR_CP_TRANSMITTING\) : tr\(STR_CP_PICK_BUSY\)\);\s*return;\s*\}\s*dr_access_clear\(\);", u)
+       is not None, "dr_ui.c use(): DIRECT asks first")
+    t = strip_comments((root / "app/cs_ui.c").read_text(encoding="utf-8"))
+    for fn in ("on_cq", "on_direct", "on_kbd", "on_rx_ur", "on_rx_rpt"):
+        u = body(t, fn)
+        ok(0 <= u.find("not_now()") < u.find("cs_save(") and re.search(r"not_now\(\)\)\s*return;", u) is not None,
+           "cs_ui.c %s(): the same" % fn)
+    ok("cp_tune_stay();" in body(t, "not_now") and len(re.findall(r"\bcs_save\(", t)) == 10, "cs_ui.c: every cs_save() after it")
+    u = body(strip_comments((root / "app/dvmode_ui.c").read_text(encoding="utf-8")), "tx_done")
+    ok(0 <= u.find("} else if ((bad = cp_tune_stay()) != 0) {") < u.find("} else {") < u.find("dv_tx_store(") < u.find("settings_set(&s);"),
+       "dvmode_ui.c tx_done(): the same")
     # an app: told of the channel (the launch block), or its Transmit OFF
     ag = body(files.get(root / "app/apps.c", ""), "go")
     ok(0 <= ag.find("cp_tune_close();") < ag.find("on = cp_tune_carry(&s.in.cp);") < ag.find("if (on < 0)") < ag.find("handover_set_tx(")

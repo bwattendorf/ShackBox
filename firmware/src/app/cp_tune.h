@@ -86,6 +86,13 @@ const struct sbx_cp_channel *cp_tune_channel(void);
  * transmits or is about to, -3 a pick is under way or a channel being left */
 int cp_tune_leave(uint32_t hz, int mode);
 
+/* the GUI task, before a page changes one of the settings a channel has of
+ * its own (settings_own.h) without tuning: 0 it is the VFO's, or by hand the
+ * channel's. Else change nothing: the VFO's or the pick's own would go over
+ * it as soon as the radio has moved. -2 a retune is waiting for the end of a
+ * transmission, -3 a pick is under way or a channel being left */
+int cp_tune_stay(void);
+
 /* the radio task (radio.c radio_tx_dv): what a key-up by @src in DV mode
  * @mode would send now, as the code plug's channels say it (dv_tx_sends;
  * D-STAR dr_id). 0 not a channel's: a reply to a caller (the hotspot's own

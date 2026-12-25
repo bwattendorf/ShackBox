@@ -599,6 +599,17 @@ int cp_tune_leave(uint32_t hz, int mode)
     return 0;
 }
 
+int cp_tune_stay(void)
+{
+    struct tx_guard_cp_ch c;
+
+    if (!vfo_on && !off_now && !(home.ch && home.have))
+        return 0;                       /* on the VFO */
+    if (vfo_on && !off_now && tx_guard_cp_on(&c) && (!radio_want_hz || radio_want_hz == c.hz))
+        return 0;                       /* on a channel, no retune asked (radio.c: one refused is not asked any more) */
+    return cp_tune_keying() ? -2 : -3;
+}
+
 const struct sbx_cp_channel *cp_tune_channel(void)
 {
     struct tx_guard_cp_ch c;

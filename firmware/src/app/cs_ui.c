@@ -5,6 +5,7 @@
 #include "dv_cs.h"
 #include "lib.h"
 #include "menu_ui.h"
+#include "cp_tune.h"
 #include "popup.h"
 #include "radio.h"
 #include "settings.h"
@@ -135,9 +136,22 @@ static void on_return(lv_event_t *e)
         cs.exit();
 }
 
+/* not while a code plug channel is being set or left: its route, or the
+ * VFO's, would go over what is saved here (cp_tune.h). Said */
+static int not_now(void)
+{
+    int r = cp_tune_stay();
+
+    if (r)
+        menu_ui_note(r == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+    return r;
+}
+
 static void on_cq(lv_event_t *e)
 {
     (void)e;
+    if (not_now())
+        return;
     cs_save(DV_CS_UR, "CQCQCQ  ");
     menu_ui_note(tr(STR_CS_UR_CQCQCQ));
 }
@@ -145,6 +159,8 @@ static void on_cq(lv_event_t *e)
 static void on_direct(lv_event_t *e)
 {
     (void)e;
+    if (not_now())
+        return;
     cs_save(DV_CS_R1, "");
     cs_save(DV_CS_R2, "");
     menu_ui_note(tr(STR_CS_R1_R2_DIRECT_SIMPLEX));
@@ -209,6 +225,8 @@ static void on_kbd(lv_event_t *e)
             return;
         }
     }
+    if (not_now())
+        return;                         /* the keyboard stays: its OK again */
     cs_save(f, out);
     if (f == DV_CS_R1)
         r1_changed(out);
@@ -277,7 +295,7 @@ static void on_rx_ur(lv_event_t *e)
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     char t[40], c[DV_CS_LEN + 1];
 
-    if (i < 0 || i >= HEARD_N || !cs.rx_ur[i][0])
+    if (i < 0 || i >= HEARD_N || !cs.rx_ur[i][0] || not_now())
         return;
     cs_save(DV_CS_UR, cs.rx_ur[i]);
     dv_cs_trim(cs.rx_ur[i], DV_CS_LEN, c);
@@ -292,7 +310,7 @@ static void on_rx_rpt(lv_event_t *e)
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     char t[40];
 
-    if (i < 0 || i >= HEARD_N || !cs.rx_r1[i][0])
+    if (i < 0 || i >= HEARD_N || !cs.rx_r1[i][0] || not_now())
         return;
     cs_save(DV_CS_R1, cs.rx_r1[i]);
     cs_save(DV_CS_R2, cs.rx_r2[i]);

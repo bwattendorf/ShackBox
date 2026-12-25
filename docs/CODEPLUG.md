@@ -500,7 +500,9 @@ the D-STAR route. Channel B picked from channel A keeps the settings from
 before A. A page that sets a D-STAR route of its own with its frequency
 (DR, DV MEMORY) keeps that route; while the radio transmits, or is still
 tuning to a pick, that page changes nothing and says so (`Not while
-transmitting: pick it again after`). A width asked together with the new
+transmitting: pick it again after`). So do DR's DIRECT row, the CS page and
+the DV Modes page's transmit codes, which tune nowhere, while a channel is
+being set or left; on a channel theirs is a change by hand. A width asked together with the new
 frequency (a preset, CI-V) is the one it gets. RIT, XFC held, and another request for
 the same frequency do not leave. Leaving is one step: from the retune
 until the last setting is back every key-up is refused (`code plug channel

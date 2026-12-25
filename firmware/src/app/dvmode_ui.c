@@ -18,6 +18,7 @@
 #include "entry.h"
 #include "dv_tx.h"
 #include "dv_tx_cmd.h"
+#include "cp_tune.h"
 
 #define LBL_X   10
 #define ANY_X   104
@@ -176,6 +177,8 @@ static void tx_done(const char *text)
         bad = dv_tx_parse(f, text, &v) || dv_tx_set(&c, f, v);
     if (bad) {
         format(t, sizeof t, tr(STR_DVTX_REFUSED), tr_id(tx_name[f]), text);
+    } else if ((bad = cp_tune_stay()) != 0) {   /* a code plug channel being set or left: its codes would go over it */
+        format(t, sizeof t, "%s", bad == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
     } else {
         dv_tx_store(&c, &s);
         settings_set(&s);
