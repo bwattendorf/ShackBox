@@ -191,6 +191,23 @@ pub fn grant(svc: u8, ch: u16, tg: u16, src: u32) -> [u8; 10] {
     ]
 }
 
+/// Explicit grant update (0x03): separate transmit and receive channels;
+/// a receiver tunes to the transmit channel. b[3] is unused.
+pub fn grant_update_explicit(svc: u8, tx: u16, rx: u16, tg: u16) -> [u8; 10] {
+    [
+        0x03,
+        0,
+        svc,
+        0,
+        (tx >> 8) as u8,
+        tx as u8,
+        (rx >> 8) as u8,
+        rx as u8,
+        (tg >> 8) as u8,
+        tg as u8,
+    ]
+}
+
 pub fn grant_update(ch_a: u16, tg_a: u16, ch_b: u16, tg_b: u16) -> [u8; 10] {
     [
         0x02,
