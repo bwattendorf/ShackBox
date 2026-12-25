@@ -137,6 +137,10 @@ void settings_load(void)
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
     s.starts++;
     settings_set(&s);
+    taskENTER_CRITICAL();
+    memcpy(now.cp_lock, s.cp_lock, sizeof now.cp_lock);     /* the file's: settings_set keeps the ones in force */
+    memcpy(now.cp_ch, s.cp_ch, sizeof now.cp_ch);
+    taskEXIT_CRITICAL();
     dirty = 0;                          /* a start alone is not worth a write */
     ready = 1;
 }
@@ -200,6 +204,10 @@ int settings_copy_load(void)
     }
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
+    /* a code plug's receive-only locks and channels as they are: a copy
+       lets none go (UNLOCK does) */
+    memcpy(s.cp_lock, now.cp_lock, sizeof s.cp_lock);
+    memcpy(s.cp_ch, now.cp_ch, sizeof s.cp_ch);
     now = s;
     held = 1;                           /* the running program's changes not over it */
     taskEXIT_CRITICAL();
@@ -314,6 +322,7 @@ void settings_set(const struct settings *s)
      * following */
     enum { AT = offsetof(struct settings, my_call), N = sizeof s->my_call };
     char call[N];
+    uint32_t cp_lock[8], cp_ch[6];
 
     memcpy(call, s->my_call, N);
     if (!s->dv_call_own)
@@ -321,7 +330,14 @@ void settings_set(const struct settings *s)
     taskENTER_CRITICAL();
     if (!held && (memcmp(&now, s, AT) || memcmp(now.my_call, call, N) ||
                   memcmp((const char *)&now + AT + N, (const char *)s + AT + N, sizeof now - AT - N))) {
+        /* never the code plug's locks and channels: @s may be older than
+           a pick or an UNLOCK, and a lock is let go by UNLOCK alone
+           (app/cp_tune.c, through settings_update) */
+        memcpy(cp_lock, now.cp_lock, sizeof cp_lock);
+        memcpy(cp_ch, now.cp_ch, sizeof cp_ch);
         memcpy(&now, s, sizeof now);
+        memcpy(now.cp_lock, cp_lock, sizeof cp_lock);
+        memcpy(now.cp_ch, cp_ch, sizeof cp_ch);
         memcpy(now.my_call, call, N);
         dirty = 1;
         changed = xTaskGetTickCount();

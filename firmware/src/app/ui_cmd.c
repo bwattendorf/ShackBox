@@ -469,7 +469,7 @@ static int cmd_aprs(int argc, char **argv)
 
 /* "dup [simplex|-|+|offset BAND KHZ|auto on|off|default|rev]": FM/DV
  * repeater duplex (drivers/duplex.h): the direction, each band's offset,
- * the Auto Repeater; rev listens on the input (tunes, not saved). Set from
+ * the Auto Repeater; rev listens on the input (tunes). Set from
  * the USB console only; saved in the settings (bytes 876..887). Only
  * where a key-up would transmit: none of it keys, or changes Transmit, the
  * power cap or the band plan, which judges that frequency (tx_guard_freq) */
@@ -490,9 +490,11 @@ static int cmd_dup(int argc, char **argv)
             say("dup rev: refused, not in duplex here (or the input leaves the band)\n");
             return CMD_OK;
         }
-        duplex_set(dir);                /* not saved: as stock's REV, for now */
+        taskENTER_CRITICAL();           /* together: put_dials saves the two at once */
+        duplex_set_reverse(mode, to, dir);
         radio_request(to, -1);
-        say("dup rev: listening on %lu.%06lu MHz, %s (not saved; \"dup simplex\" or tune back)\n",
+        taskEXIT_CRITICAL();
+        say("dup rev: listening on %lu.%06lu MHz, %s (\"dup rev\" again: back)\n",
             (unsigned long)(to / 1000000), (unsigned long)(to % 1000000), duplex_name(dir));
         hz = to;
     } else {

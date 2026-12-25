@@ -2696,6 +2696,8 @@ void radio_tx_swr_fast(void)
         radio_tx_force_off(1);
 }
 
+static int cp_refuses_now(int src, uint32_t hz);    /* a code plug, below */
+
 static void tx_on(void)
 {
     int band = radio.band, fm = radio.mode == RADIO_FM;
@@ -2773,8 +2775,8 @@ static void tx_on(void)
     }
     delay_ms(5);
     tx_guard_beat();
-    if (tx_guard_latched() != TXG_OK || !tx_guard_enabled())
-        return;                         /* forced or switched off meanwhile: no bias (tx_poll ends it) */
+    if (tx_guard_latched() != TXG_OK || !tx_guard_enabled() || cp_refuses_now(tx_guard_keyed_src(), radio_tx.hz))
+        return;                         /* forced, switched off or a code plug channel picked meanwhile: no bias (tx_poll ends it) */
     rf_dac(RF_DAC1, 1, tx_bias(band));
     tx_bias_of(band, &radio_tx.fidv, &radio_tx.didv);
     rf_dac(RF_DAC2, 0, radio_tx.fidv);  /* the PA's bias, last */
@@ -2887,6 +2889,24 @@ static int ptt_poll(uint32_t now)
  * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
  * check (BOOT.BIN). A transmission asked for then is not started. */
 const char *(*radio_tx_check)(int mode, int src);
+uint32_t (*radio_tx_dv)(int mode);
+
+/* what a key-up by @src would send in this DV mode, for tx_guard, when the
+ * code plug channel the radio is on says (tx_guard.h tx_guard_cp_dv); the
+ * hotspot's is its network's, never a channel's */
+static void cp_dv_now(int src)
+{
+    if (tx_guard_cp_dv_asked())
+        tx_guard_cp_dv(src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) && radio_tx_dv ? radio_tx_dv(radio.mode) : 0);
+}
+
+/* the transmission by @src on @hz: refused by a code plug now, whatever it
+ * was at the key-up (a pick, a DV setting or its lock changed since) */
+static int cp_refuses_now(int src, uint32_t hz)
+{
+    cp_dv_now(src);
+    return tx_guard_cp_refuses(hz, radio.mode, radio_tx_digital);
+}
 void (*volatile radio_net_ptt)(int edge);
 void (*volatile radio_net_poll)(void);
 volatile const char *radio_tx_refused;  /* the last thing missing */
@@ -3247,6 +3267,7 @@ static int tx_poll(void)
             why = TXG_NO_MODE;          /* the hotspot: its network's frames in a DV mode only, never the mic (app/hs_air.h) */
             LOGW("TX refused: the hotspot outside a DV mode");
         } else if (want > 0 && !radio_tx.on && radio.rx) {
+            cp_dv_now(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC);
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    tx_hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)
@@ -3303,6 +3324,7 @@ static int tx_poll(void)
             tot_frac = 0;
             if (cw_want)
                 cmd(CW_KEY_GATE_ON);    /* the SHARC's CW keyed by our words, before the transmit bit */
+            radio_tx.hz = tx_hz;            /* where it transmits: tx_on's last check, and the band plan held to it below */
             tx_on();
             if (cw_want) {              /* the keyer from now (tx_on took its time) */
                 cw_key_start(tx_ms + (ticks() - now) / TICKS_PER_MS);
@@ -3310,7 +3332,6 @@ static int tx_poll(void)
                 cw_want = 0;
             }
             radio_tx.band = radio.band;     /* for its meters afterwards (the SWR page) */
-            radio_tx.hz = tx_hz;            /* where it transmits: the band plan held to it below */
             radio_tx.ms_on = 0;         /* tx_protect: a new one */
             radio_tx.on = 1;
             radio_tx.t0 = now;
@@ -3368,7 +3389,7 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_PAGE));
         tx_cut = 1;
     }
-    if (tx_guard_cp_refuses(radio_tx.hz) && !tx_cut) {     /* a code plug's receive-only lock here meanwhile */
+    if (!tx_cut && cp_refuses_now(tx_guard_keyed_src(), radio_tx.hz)) {    /* a code plug refuses here meanwhile */
         LOGW("TX cut: %s", tx_guard_why_text(TXG_CP_RX_ONLY));
         tx_cut = 1;
     }

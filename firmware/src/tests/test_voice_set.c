@@ -136,11 +136,36 @@ void settings_get(struct settings *s)
     *s = set;
 }
 
+static void (*other)(void);             /* another task's save, just before this one's */
+
+static void other_saves(void)
+{
+    void (*f)(void) = other;
+
+    other = 0;
+    if (f)
+        f();
+}
+
 void settings_set(const struct settings *s)
 {
+    other_saves();
     if (memcmp(&set, s, sizeof set))
         sets++;
     set = *s;
+}
+
+void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
+{
+    struct settings s;
+
+    other_saves();
+    s = set;
+    if (fn(&s, arg)) {
+        if (memcmp(&set, &s, sizeof set))
+            sets++;
+        set = s;
+    }
 }
 
 /* a power cycle: the radio's tables gone, the settings as saved */
@@ -345,6 +370,35 @@ static void test_requests(void)
         }
         CHECK_EQ(voice_set_take(&s, -1, &m), 0);
     }
+}
+
+/* a code plug pick's lock and another page's byte, saved by another task
+ * between this poll's look at the settings and its save: both stay */
+static void pick_saved(void)
+{
+    set.cp_lock[0] = 0x12345678;
+    set.split_hz = 14205000;
+}
+
+static void test_other_saves_stay(void)
+{
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    radio_filter(4);
+    other = pick_saved;
+    voice_radio_poll();                 /* the filter tracked */
+    CHECK(!other);
+    CHECK_EQ(set.vs_filter[RADIO_USB], 5);
+    CHECK_EQ(set.cp_lock[0], 0x12345678);
+    CHECK_EQ(set.split_hz, 14205000);
+    set.cp_lock[0] = set.split_hz = 0;
+    other = pick_saved;
+    voice_set_req = VOICE_REQ(VOICE_REQ_AGC, RADIO_USB, RADIO_AGC_FAST);
+    voice_radio_poll();                 /* the page's request */
+    CHECK(!other);
+    CHECK_EQ(set.vs_agc[RADIO_USB], RADIO_AGC_FAST + 1);
+    CHECK_EQ(set.cp_lock[0], 0x12345678);
+    CHECK_EQ(set.split_hz, 14205000);
 }
 
 /* a change waiting for radio_poll is not tracked over */
@@ -899,6 +953,7 @@ int main(void)
     test_kept_across_start();
     test_funcs_off_at_start();
     test_requests();
+    test_other_saves_stay();
     test_waiting_not_tracked();
     test_steps();
     test_dpmr();

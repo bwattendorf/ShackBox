@@ -730,6 +730,44 @@ static void handover_carry(void)
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
     CHECK_EQ(TX_CARRY_ON, HANDOVER_TX_ON);
     CHECK_EQ(TX_CARRY_FPGA, HANDOVER_TX_FPGA);
+    CHECK_EQ(TX_CARRY_CP, HANDOVER_TX_CP);
+
+    /* a code plug's receive-only channel in ShackBox (tx_guard_cp_deny):
+       refused in the app from its start, Transmit carried ON or not */
+    {
+        const struct tx_guard_cp_ch c = { MHZ(146.80), MHZ(145.80), 0 };
+
+        fresh(1);
+        CHECK_EQ(tx_enable_carry() & TX_CARRY_CP, 0);
+        tx_guard_cp_deny(MHZ(146.58), RADIO_FM);
+        tx_guard_cp_channel(&c);
+        CHECK_EQ(tx_enable_carry(), TX_CARRY_ON | TX_CARRY_CP);
+        memset(&s, 0, sizeof s);
+        tx_guard_cp_save(s.cp_lock, s.cp_ch);
+        CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
+        CHECK_EQ(handover_set_tx(&h, tx_enable_carry()), 0);
+        app_start(&h, &s);
+        CHECK_EQ(tx_guard_enabled(), 1);
+        tx_guard_set_dial(MHZ(146.58));
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.58), RADIO_FM, 0), TXG_CP_RX_ONLY);
+        tx_guard_set_dial(MHZ(146.80));         /* the channel: its TX, nothing else */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(145.80), RADIO_FM, 0), TXG_OK);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.80), RADIO_FM, 0), TXG_CP_RX_ONLY);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.20), RADIO_FM, 0), TXG_CP_RX_ONLY);
+        tx_guard_set_dial(MHZ(146.52));
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+        /* the settings not read in the app: it knows of locks it does not
+           have, so nothing keys; with none in ShackBox it is as before */
+        memset(&s, 0, sizeof s);
+        CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON | TX_CARRY_CP), 0);
+        app_start(&h, &s);
+        tx_guard_set_dial(MHZ(146.52));
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_CP_RX_ONLY);
+        CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON), 0);
+        app_start(&h, &s);
+        tx_guard_set_dial(MHZ(146.52));
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+    }
 }
 
 int main(void)

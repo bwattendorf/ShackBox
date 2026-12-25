@@ -68,12 +68,19 @@ void tx_enable_max_text(char *t, int size)
 int tx_enable_carry(void)
 {
     return (tx_guard_enabled() ? TX_CARRY_ON : 0) |
-           (tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? TX_CARRY_FPGA : 0);
+           (tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? TX_CARRY_FPGA : 0) |
+           (tx_guard_cp_any() ? TX_CARRY_CP : 0);
 }
 
 void tx_enable_load_carried(const struct settings *s, int carried)
 {
     tx_enable_load(s);                  /* OFF, as at every start */
+    /* a code plug's receive-only locks and channels (their own shift),
+       before any Transmit ON (tx_guard.h); ShackBox had some and the
+       settings here have none (not read, damaged): every key-up refused */
+    tx_guard_cp_restore(s->cp_lock, s->cp_ch);
+    if ((carried & TX_CARRY_CP) && !tx_guard_cp_any())
+        tx_guard_cp_hold();
     if (carried & TX_CARRY_ON)
         tx_guard_set_enabled(1);        /* the operator's ON in ShackBox, this hand-over only */
 }

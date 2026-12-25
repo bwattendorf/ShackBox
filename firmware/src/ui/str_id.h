@@ -2736,6 +2736,9 @@ enum str_id {
     STR_CP_UNLOCK,
     STR_CP_NO_LOCK,
     STR_CP_UNLOCK_AGAIN,
+    STR_CP_UNLOCK_CH,
+    STR_CP_UNLOCK_ALL,
+    STR_CP_UNLOCK_HAND,
     STR_CP_UNLOCKED,
     STR_CP_TRANSMITTING,
     STR_N
@@ -5471,9 +5474,12 @@ enum str_id {
 #define STR_CP_STILL_EN "; still receive only (UNLOCK releases it)"
 #define STR_CP_PICK_BUSY_EN "The radio is still tuning to the last pick: touch it again"
 #define STR_CP_UNLOCK_EN "UNLOCK"
-#define STR_CP_NO_LOCK_EN "No receive-only lock"
-#define STR_CP_UNLOCK_AGAIN_EN "Receive only: %lu.%03lu MHz. Touch UNLOCK again to release it"
-#define STR_CP_UNLOCKED_EN "Receive-only lock released. The transmit rules still apply"
+#define STR_CP_NO_LOCK_EN "Nothing locked"
+#define STR_CP_UNLOCK_AGAIN_EN "Receive only: %lu.%03lu to %lu.%03lu MHz. Touch UNLOCK again to release it"
+#define STR_CP_UNLOCK_CH_EN "Channel on %lu.%03lu MHz: it sends only as the code plug says. Touch UNLOCK again to release it"
+#define STR_CP_UNLOCK_ALL_EN "Receive only: every frequency. Touch UNLOCK again to release them"
+#define STR_CP_UNLOCK_HAND_EN "UNLOCK works only from the radio's own screen"
+#define STR_CP_UNLOCKED_EN "Released. The transmit rules still apply"
 #define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
 
 /* the keys' names, for the host tests only (not in the firmware) */
@@ -8210,6 +8216,9 @@ static const char *const lang_key_names[STR_N] = {
     "CP_UNLOCK",
     "CP_NO_LOCK",
     "CP_UNLOCK_AGAIN",
+    "CP_UNLOCK_CH",
+    "CP_UNLOCK_ALL",
+    "CP_UNLOCK_HAND",
     "CP_UNLOCKED",
     "CP_TRANSMITTING",
 };

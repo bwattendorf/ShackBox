@@ -59,7 +59,7 @@ int handover_set_tx(struct handover *h, int tx)
 
     if (!handover_peek(h, &t))
         return -1;
-    t.tx = (uint8_t)(tx & (HANDOVER_TX_ON | HANDOVER_TX_FPGA));
+    t.tx = (uint8_t)(tx & (HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP));
     reseal(&t);
     memcpy(h, &t, sizeof t);
     return 0;
@@ -72,7 +72,7 @@ int handover_tx_take(struct handover *h)
 
     if (!handover_peek(h, &t))
         return 0;
-    tx = t.tx & (HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    tx = t.tx & (HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP);
     t.tx = 0;
     reseal(&t);
     memcpy(h, &t, sizeof t);

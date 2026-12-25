@@ -302,9 +302,8 @@ static void card_ready(void)
     /* Transmit: OFF at every start, unless ShackBox handed over with it
        ON (RAM only, this start only); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
-    tx_guard_cp_restore(s.cp_lock_hz);  /* a code plug's receive-only lock, before any Transmit ON (tx_guard.h) */
     tx_carried = handover_tx_take(HANDOVER);
-    tx_enable_load_carried(&s, tx_carried);
+    tx_enable_load_carried(&s, tx_carried);     /* a code plug's locks and channels in force before it too */
     duplex_load(&s);                    /* DUP-/DUP+, Auto Repeater, the offsets as ShackBox has them (duplex.h):
                                            a key-up in an app on the frequency it has there; after the region */
     txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */

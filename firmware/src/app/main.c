@@ -16,6 +16,7 @@
  * its screen (src/rtos/watchdog.c). */
 #define LOG_TAG "app"
 #include "dv_send.h"
+#include "dv_tx.h"
 #include "dv_send_ui.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -620,6 +621,15 @@ static void power_task(void *arg)
 
 /* ----------------------------------------------------------------- dsp */
 
+/* radio.c's radio_tx_dv (the dsp task): what a PTT in @mode sends now */
+static uint32_t tx_dv(int mode)
+{
+    static struct settings s;           /* 1 KB: not on this task's stack */
+
+    settings_get(&s);
+    return dv_tx_sends(mode, &s);
+}
+
 /* settings_update's: the receiver as the dials left it */
 static int put_dials(struct settings *s, void *arg)
 {
@@ -632,6 +642,7 @@ static int put_dials(struct settings *s, void *arg)
     s->scope_khz = (uint16_t)radio.scope_khz;
     s->scope_fix = (uint8_t)radio.scope_fix;
     s->rx_saved = 1;
+    duplex_store_dir(s);                /* with the frequency: after REV each is wrong without the other */
     return 1;
 }
 
@@ -665,6 +676,7 @@ static void dsp_task(void *arg)
 
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
+    radio_tx_dv = tx_dv;                        /* what a DV key-up sends, for a code plug channel's */
     /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
      * it is on the card, else stock's; and stock's if ours does not start:
      * the radio always comes up (with FPGATEST.BIN read, fpga is 0:
@@ -806,7 +818,7 @@ static void dsp_task(void *arg)
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
-                             !s.rx_saved))
+                             s.dup_dir != duplex_dir_saved() || !s.rx_saved))
                 settings_update(put_dials, 0);  /* these only: @s is older than what a page (or a code
                                                    plug pick) may have saved since */
         }

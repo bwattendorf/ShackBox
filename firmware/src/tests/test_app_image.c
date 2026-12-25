@@ -187,10 +187,10 @@ static void test_handover(void)
     CHECK_EQ(handover_tx_take(&h), 0);
     CHECK_EQ(handover_put(&h, 14105000, 2, 63, "XARA.BIN", 1797897600u), 0);
     CHECK_EQ(h.tx, 0);                          /* none unless set */
-    CHECK_EQ(handover_set_tx(&h, HANDOVER_TX_ON | HANDOVER_TX_FPGA | 0xF0), 0);
-    CHECK_EQ(h.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA);  /* nothing else kept */
+    CHECK_EQ(handover_set_tx(&h, HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP | 0xF0), 0);
+    CHECK_EQ(h.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP);  /* nothing else kept */
     CHECK_EQ(handover_peek(&h, &got), 1);       /* sealed again */
-    CHECK_EQ(handover_tx_take(&h), HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    CHECK_EQ(handover_tx_take(&h), HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP);
     CHECK_EQ(handover_tx_take(&h), 0);          /* once */
     CHECK_EQ(handover_take(&h, &got), 1);       /* ShackBox's way back still there */
     CHECK_EQ(got.utc, 1797897600u);

@@ -392,6 +392,11 @@ int radio_scope_max_khz(void);           /* the widest span now */
  * for tx_guard source @src (the one that would key); a transmission is
  * refused then, and counted for the screen's note */
 extern const char *(*radio_tx_check)(int mode, int src);
+/* the app: what the operator's key-up in DV mode @mode would send now
+ * (modes/dv_tx.h dv_tx_sends), 0 not known; a code plug channel's key-up is
+ * held to it (tx_guard.h tx_guard_cp_dv). Not set (the apps): never as
+ * such a channel says */
+extern uint32_t (*radio_tx_dv)(int mode);
 /* Network Terminal mode (app/nt.h, docs/NET_TERMINAL.md), the radio task:
  * while radio_net_ptt is set, each PTT edge (1 pressed, 0 let go; the
  * microphone's or a Bluetooth headset's) goes to it and NOT to the

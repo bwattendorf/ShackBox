@@ -467,7 +467,7 @@ SAT_FP_CFLAGS := -mfloat-abi=softfp -mfpu=vfpv3-d16 -ffp-contract=off
 $(OUT)/obj/app/sat_math.o $(OUT)/obj/app/sat_sgp4.o $(OUT)/obj/app/sat_look.o: CFLAGS += $(SAT_FP_CFLAGS)
 $(OUT)/obj/app/rtty_tx.o $(OUT)/obj/app/hell_tx.o $(OUT)/obj/app/ft8_tx.o $(OUT)/obj/app/wspr_tx.o $(OUT)/obj/app/sstv_tx.o $(OUT)/obj/app/olivia_tx.o $(OUT)/obj/app/js8_tx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/gen_tx.o $(OUT)/obj/app/pkt_link.o: CFLAGS += -Imodes
-$(OUT)/obj/app/dvmode_ui.o $(OUT)/obj/app/cp_tune.o: CFLAGS += -Imodes
+$(OUT)/obj/app/dvmode_ui.o $(OUT)/obj/app/cp_tune.o $(OUT)/obj/app/main.o: CFLAGS += -Imodes
 # the scanner reads the P25, DMR and NXDN decoders' counters (what a signal is)
 $(OUT)/obj/app/scanner_ui.o $(OUT)/obj/app/scanner_found.o: CFLAGS += -Imodes
 # SET > DV My Station > TX Message: dstar.h (DSTAR_TX_MSG_MAX, dstar_tx_msg_of)

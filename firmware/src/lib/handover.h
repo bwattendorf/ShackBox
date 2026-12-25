@@ -68,6 +68,8 @@ int handover_peek(const struct handover *h, struct handover *out);
 
 #define HANDOVER_TX_ON   1              /* Transmit was ON */
 #define HANDOVER_TX_FPGA 2              /* TX on Test FPGA was allowed */
+#define HANDOVER_TX_CP   4              /* ShackBox holds code plug locks or channels (tx_guard_cp_any):
+                                           an app that finds none in the settings refuses every key-up */
 /* ShackBox, after handover_put: its transmit state @tx (HANDOVER_TX_*)
  * into a whole hand-over @h (the CRC made again). 0, or -1 (nothing
  * written) if @h holds none */

@@ -635,24 +635,16 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..919 and 932: free, saved as 0. Kept for the branches that
-     * take bytes after VOX's (dsbsq): each takes its bytes from this
-     * padding at its merge, so the bytes below never move */
-    uint8_t pad900[20];
-    /* 920..927 a code plug channel's own frequencies (drivers/duplex.h
-     * duplex_set_channel; written by duplex_store): 920 the channel's,
-     * 924 its transmit frequency, Hz (the same: simplex, no Auto Repeater
-     * shift there); 0 none (every file before it, a reset), and none too
-     * for an offset its band cannot hold. The operator's offsets (878..885)
-     * stay the operator's. tx_guard judges every key-up as ever */
-    uint32_t cp_ch_hz, cp_ch_tx_hz;
-    /* 928..931 a code plug's receive-only lock (drivers/tx_guard.h
-     * tx_guard_cp_lock, app/cp_tune.c): the frequency, Hz, as shown,
-     * where every key-up stays refused; 0 none (every file before it, a
-     * reset). Any other value only refuses more: it never allows
-     * anything. Taken from the end of the free range, below lang_card's 933 */
-    uint32_t cp_lock_hz;
-    uint8_t pad932[1];                  /* 932: free, saved as 0 (see pad900) */
+    /* 900..931 a code plug's receive-only locks (drivers/tx_guard.h
+     * tx_guard_cp_save, app/cp_tune.c): 8 words, the newest first, each a
+     * range where every key-up stays refused until the operator's UNLOCK
+     * (kHz from << 13 | kHz long; 0xFFFFFFFF everywhere); 0 none (every
+     * file before it, a reset). Any other value only refuses more: it
+     * never allows anything. The channels themselves: cp_ch, 972.
+     * Written through settings_update alone: settings_set never takes
+     * these from its copy (settings.c) */
+    uint32_t cp_lock[8];
+    uint8_t pad932[1];                  /* 932: free, saved as 0 */
     /* 933 SET > Display > Language (app/lang_card.h): exactly
      * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
      * anything else (every file before it, a reset, another branch's
@@ -706,6 +698,13 @@ struct settings {
      * NUL padded, not NUL-ended when all 20 are used; all 0 (every
      * shorter file, a reset): none sent */
     char dstar_tx_msg[20];
+    /* 972..995 the last two code plug channels picked with their TX on
+     * (drivers/tx_guard.h struct tx_guard_cp_ch, the newest first), three
+     * words each: the frequency, its transmit frequency (Hz), what it
+     * sends in a DV mode (modes/dv_tx.h dv_tx_id); 0 none (every shorter
+     * file, a reset). On one a key-up goes out as it says or not at all;
+     * tx_guard judges it as ever. Written as cp_lock is */
+    uint32_t cp_ch[6];
 };
 
 

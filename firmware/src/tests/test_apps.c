@@ -109,6 +109,8 @@ int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n
 /* tx_enable.c's: ShackBox's Transmit and TX on Test FPGA now (tx_enable.h) */
 static int fake_carry;
 int tx_enable_carry(void) { return fake_carry; }
+static int fake_saved = 1;
+int cp_tune_saved(void) { return fake_saved; }
 
 #include "../app/apps.c"
 #include "../lib/app_image.c"
@@ -253,6 +255,20 @@ static void test_start(void)
     apps_card_poll();
     CHECK_EQ(ran, 1);
     CHECK_EQ(ran_with.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    /* a code plug's receive-only locks not on the card (the save failed):
+       the app would not know them, so it is not started */
+    fake_saved = 0;
+    ran = 0;
+    CHECK(has(apps_note(), "BOOT.BIN") != 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 0);
+    CHECK(has(apps_note(), "settings") != 0);
+    CHECK_EQ(apps_state(), APPS_LISTED);
+    fake_saved = 1;
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
     CHECK_EQ(handover_peek(&ran_with, &h), 1);
     CHECK_EQ(handover_take(HANDOVER, &h), 0);   /* not loaded: wiped, as before */
     CHECK(has(apps_note(), "BOOT.BIN") != 0);

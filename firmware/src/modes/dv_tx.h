@@ -146,4 +146,16 @@ void dv_tx_lock_all(void);              /* the power-on state; the tests' fresh 
  * saved choice of @s if the mode is unlocked, else the fixed values */
 void dv_tx_effective(int mode, const struct settings *s, struct dv_tx_cfg *out);
 
+/* What a call in radio mode @rmode (radio.h RADIO_*) with @c says who it is
+ * for, as one number: the colour code and the talk group or contact, the
+ * DG-ID, the NAC and talk group, the RAN and group, the CAN and
+ * destination. Equal: the same call. 0 for a mode without them;
+ * DV_TX_ID_NONE never comes back (a channel the radio cannot send as). */
+#define DV_TX_ID_NONE 1u
+uint32_t dv_tx_id(int rmode, const struct dv_tx_cfg *c);
+/* a radio mode's DVTX_*; -1 none */
+int dv_tx_of_radio(int rmode);
+/* the id of what a PTT in @rmode sends now (dv_tx_effective) */
+uint32_t dv_tx_sends(int rmode, const struct settings *s);
+
 #endif

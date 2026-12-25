@@ -1076,7 +1076,7 @@ static void func_item(int i, struct ui_func_item *it)
         it->enabled = radio.rx && (i == F_DUP || d != DUP_SIMPLEX);
         it->value = i == F_REV ? (d == DUP_SIMPLEX ? tr(STR_RADIO_OFF) : duplex_name(d))
                   : v != DUP_SIMPLEX ? duplex_name(v)
-                  : d != DUP_SIMPLEX ? tr(STR_RADIO_AUTO) : duplex_name(DUP_SIMPLEX);
+                  : from_auto ? tr(STR_RADIO_AUTO) : duplex_name(d);       /* a code plug channel's own too */
         it->on = i == F_DUP && d != DUP_SIMPLEX;
         return;
     }
@@ -1121,14 +1121,16 @@ static void func_tapped(int tile)
         settings_get(&s);
         duplex_store(&s);
         settings_set(&s);
-    } else if (i == F_REV) {            /* the input: tuned, the direction swapped (not saved) */
+    } else if (i == F_REV) {            /* the input: tuned, the direction swapped; saved with the frequency */
         uint32_t to;
         int d;
 
         if (duplex_reverse(tuned_mode(), tuned(), &to, &d) == 0) {
-            func_state[F_DUP] = d;
-            duplex_set(d);
+            taskENTER_CRITICAL();       /* together: put_dials saves the two at once */
+            duplex_set_reverse(tuned_mode(), to, d);
             radio_request(to, -1);
+            taskEXIT_CRITICAL();
+            func_state[F_DUP] = duplex_get();
         }
     } else if (i == F_CALL) {
         func_state[i] = (func_state[i] + 1) % CALL_SHOW_N;

@@ -39,12 +39,12 @@ static void decode(void)
     CHECK_STR(fpga_choice_name(FPGA_STOCK), "Stock");
     CHECK_STR(fpga_choice_name(FPGA_OURS), "Open705 (test)");
     CHECK_STR(fpga_choice_name(-1), "Stock");
-    /* where it is in SETTINGS.BIN: byte 348, the struct 972 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT, Field Day's, COMP's, upstream's keyer and battery bytes, the DV TX settings and the hotspot's after it) */
+    /* where it is in SETTINGS.BIN: byte 348, the struct 996 (the scanner's bytes, CI-V's, the theme's, the GPS Logger's, Web PTT, Field Day's, COMP's, upstream's keyer and battery bytes, the DV TX settings and the hotspot's after it) */
     CHECK_EQ((int)offsetof(struct settings, tx_enable), 344);
     CHECK_EQ((int)offsetof(struct settings, fpga_choice), 348);
     CHECK_EQ((int)offsetof(struct settings, hw_wdt), 349);
     CHECK_EQ((int)offsetof(struct settings, aprs_comment), 816);
-    CHECK_EQ((int)sizeof(struct settings), 972);  /* keyer 412..423, DV TX 424..463, hotspot 464..615, voice 616..639, data pages 640..727, start-up Morse 728..759, voice pass 2 760..775, data pass 2 776..859, weather units 860, PSKReporter 861, padding 862..863, sharc-rx's 864..869 (padding), hotspot XCODE 870, padding 871, 800 MHz RX 872, Heard Map 873, padding 874..875, duplex 876..887, FM tone 888..895, VOX 896..898, padding 899..933, Power Save 934..938, setup wizard 939, dTX/SPLIT/Busy Lockout 940..951, D-STAR TX message 952..971 (test_settings) */
+    CHECK_EQ((int)sizeof(struct settings), 996);  /* keyer 412..423, DV TX 424..463, hotspot 464..615, voice 616..639, data pages 640..727, start-up Morse 728..759, voice pass 2 760..775, data pass 2 776..859, weather units 860, PSKReporter 861, padding 862..863, sharc-rx's 864..869 (padding), hotspot XCODE 870, padding 871, 800 MHz RX 872, Heard Map 873, padding 874..875, duplex 876..887, FM tone 888..895, VOX 896..898, padding 899..933, Power Save 934..938, setup wizard 939, dTX/SPLIT/Busy Lockout 940..951, D-STAR TX message 952..971, the code plug channels 972..995 (test_settings) */
     /* a saved 0 (Stock chosen, or saved by a build before the default
      * changed): stock's */
     {

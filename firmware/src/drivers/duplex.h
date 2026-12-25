@@ -104,17 +104,13 @@ int duplex_src_ok(int src);
  * SIMPLEX. *@from_auto (may be 0): 1 when the table gave it. */
 int duplex_dir_at(int mode, uint32_t hz, int *from_auto);
 
-/* A code plug channel's own (app/cp_tune.c): while the radio is shown at
- * @hz, the offset to @tx_hz (@hz itself: simplex) instead of the band's,
- * and no Auto Repeater shift; REV keeps it (shown at @tx_hz with the
- * direction back to @hz). Off the channel the band's again: the operator's
- * offsets and Auto Repeater setting never change from a pick. Kept until
- * the next pick, over a restart too (duplex_store, bytes of its own), so
- * the channel never transmits on the band's offset instead of its own; the
- * operator setting that band's offset, or the Auto Repeater on a simplex
- * channel, ends it. (0, 0): none. 0, or -1 for an offset the band cannot
- * hold (nothing changed). */
-int duplex_set_channel(uint32_t hz, uint32_t tx_hz);
+/* A code plug channel's own shift (tx_guard.h tx_guard_cp_at): on a
+ * channel picked, duplex_dir_at and duplex_offset_at give the channel's, in
+ * any mode, and never the band's or the Auto Repeater's; on the last one's
+ * input, simplex. The operator's own settings above never change from a
+ * pick. A direction set by hand (REV too) is the operator's there, and
+ * tx_guard refuses a key-up it would send anywhere but on the channel's TX
+ * frequency. */
 /* the offset a key-up from @hz uses: the channel's there, else the band's */
 uint32_t duplex_offset_at(uint32_t hz);
 
@@ -139,6 +135,12 @@ void duplex_plan(int src, int mode, uint32_t shown, uint32_t rx_hz, struct duple
  * the output (DUP- at 146.940 -> 146.340 DUP+). 0 and *@to, *@dir set;
  * -1 not in duplex there (nothing to swap) or it would leave the band. */
 int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir);
+/* REV's direction set with the tuning to @to: SIMPLEX when @dir is what
+ * @to has of itself (the Auto Repeater, a code plug channel), so REV twice
+ * leaves nothing set. The caller tunes in the same critical section: the
+ * two are saved together (app/main.c put_dials, duplex_store_dir), so a
+ * restart or an app started on the input shifts the same way */
+void duplex_set_reverse(int mode, uint32_t to, int dir);
 
 /* -- the settings (rtos/settings.h bytes 876..885; docs/SETTINGS_MAP.md):
  * a byte that is not exactly one of these reads as SIMPLEX / the Auto
@@ -151,6 +153,9 @@ int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir);
 #define DUP_AUTO_SAVED_ON  0xA1
 void duplex_load(const struct settings *s);
 void duplex_store(struct settings *s);
+/* the direction alone: its byte now, and into @s */
+uint8_t duplex_dir_saved(void);
+void duplex_store_dir(struct settings *s);
 
 /* -- the console's "dup" (ui_cmd.c; set from the USB console only, which
  * it checks before calling this): @argc words after "dup":

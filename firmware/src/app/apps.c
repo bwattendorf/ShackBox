@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "apps.h"
+#include "cp_tune.h"
 #include "board.h"
 #include "fat.h"
 #include "lib.h"
@@ -237,6 +238,8 @@ static void go(void)
                              s.utc ? s.utc + ((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - s.utc_ms) / 1000
                                    : 0))
         why = "not an app's file name";
+    if (!why && !cp_tune_saved())       /* the app reads the receive-only locks from the card */
+        why = "the settings could not be saved";
     if (!why)
         handover_set_tx(HANDOVER, tx_enable_carry());  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
     if (!why) {

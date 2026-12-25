@@ -9,7 +9,9 @@
 #include "dig_ui.h"
 #include "gps.h"
 #include "lang.h"
+#include "lv_port.h"
 #include "menu_ui.h"
+#include "tx_guard.h"
 #include "popup.h"
 #include "theme.h"
 #include "log.h"
@@ -168,27 +170,39 @@ static void on_more(lv_event_t *e)
     page_by(1);
 }
 
-/* UNLOCK: the receive-only lock let go, by the operator, touched twice
- * (cp_tune.h says when that counts) */
+/* UNLOCK: a receive-only lock let go, by the operator, touched twice on
+ * the panel (cp_tune.h says which, and when that counts) */
 static void on_unlock(lv_event_t *e)
 {
     char t[160];
+    unsigned long lo, hi;
 
     (void)e;
-    switch (cp_tune_unlock(&u.unlock, xTaskGetTickCount() * portTICK_PERIOD_MS)) {
+    switch (cp_tune_unlock(&u.unlock, xTaskGetTickCount() * portTICK_PERIOD_MS, lv_port_hand())) {
     case CPU_NONE:
         say(tr(STR_CP_NO_LOCK));
         break;
     case CPU_AGAIN:
-        lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_AGAIN), (unsigned long)(u.unlock.hz / 1000000),
-                    (unsigned long)(u.unlock.hz % 1000000 / 1000));
+        lo = u.unlock.lo;
+        hi = u.unlock.hi;
+        if (u.unlock.what == TXG_CP_U_CHANNEL)
+            lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_CH), lo / 1000000, lo % 1000000 / 1000);
+        else if (u.unlock.what == TXG_CP_U_ALL)
+            lv_snprintf(t, sizeof t, "%s", tr(STR_CP_UNLOCK_ALL));
+        else
+            lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_AGAIN), lo / 1000000, lo % 1000000 / 1000,
+                        hi / 1000000, hi % 1000000 / 1000);
         say(t);
         break;
     case CPU_BUSY:
         say(tr(STR_CP_PICK_BUSY));
         break;
+    case CPU_HAND:
+        LOGW("code plug: UNLOCK refused, not a touch on the radio's own screen");
+        say(tr(STR_CP_UNLOCK_HAND));
+        break;
     default:
-        LOGI("code plug: receive-only lock let go (UNLOCK)");
+        LOGI("code plug: a receive-only lock or channel let go (UNLOCK)");
         say(tr(STR_CP_UNLOCKED));
         break;
     }

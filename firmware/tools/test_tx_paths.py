@@ -1221,9 +1221,14 @@ def main():
                      r"\s*tx_guard_test_fpga_allow\(1\)", fc) is not None,
        "tx_enable.c: the test FPGA allowed only in tx_enable_fpga_carried, only with TX_CARRY_FPGA")
     lc = body(te, "tx_enable_load_carried")
-    ok(re.search(r"tx_enable_load\(s\);\s*if\s*\(carried & TX_CARRY_ON\)\s*tx_guard_set_enabled\(1\);\s*\}$", lc)
+    # the code plug's locks and channels between the two: in force, or every
+    # key-up refused, before a carried Transmit ON (tx_guard.h)
+    ok(re.search(r"tx_enable_load\(s\);\s*tx_guard_cp_restore\(s->cp_lock, s->cp_ch\);\s*"
+                 r"if\s*\(\(carried & TX_CARRY_CP\)\s*&&\s*!tx_guard_cp_any\(\)\)\s*tx_guard_cp_hold\(\);\s*"
+                 r"if\s*\(carried & TX_CARRY_ON\)\s*tx_guard_set_enabled\(1\);\s*\}$", lc)
        is not None and len(re.findall(r"tx_guard_set_enabled\(1\)", te)) == 1,
-       "tx_enable.c: Transmit ON at a start only in tx_enable_load_carried, after OFF, only with TX_CARRY_ON")
+       "tx_enable.c: Transmit ON at a start only in tx_enable_load_carried, after OFF and the code plug's locks, "
+       "only with TX_CARRY_ON")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if rel not in ("apps/kit/app_kit.c", "app/tx_enable.c", "app/tx_enable.h"):
@@ -1468,39 +1473,83 @@ def main():
     # -- a code plug channel picked (app/cp_tune.c, tx_guard.h): the lock
     # follows the frequency where the radio is; every key-up refused while
     # a pick is under way; let go only by a pick carried out or UNLOCK
-    ok(re.search(r":\s*tx_guard_cp_refuses\(hz\)\s*\?\s*TXG_CP_RX_ONLY\b", chain) is not None,
+    ok(re.search(r":\s*tx_guard_cp_refuses\(hz, mode, digital\)\s*\?\s*TXG_CP_RX_ONLY\b", chain) is not None,
        "tx_guard_may_key(): a code plug lock or a pick under way refuses (TXG_CP_RX_ONLY), for every source")
     ok(0 <= chain.find("TXG_RX_PAGE") < chain.find("TXG_CP_RX_ONLY") < chain.find("tx_guard_latched()"),
        "tx_guard_may_key(): TXG_CP_RX_ONLY after the receive-only page, before the latches")
     ok(re.search(r"memset\(\(void \*\)&cp,\s*0,\s*sizeof cp\)", body(guard, "tx_guard_init")) is not None,
        "tx_guard.c: the code plug lock 0 at tx_guard_init (and power-on, .bss)")
     cr = body(guard, "tx_guard_cp_refuses")
-    ok(re.search(r"cp\.wait\s*\|\|\s*cp_locked_at\(cp\.dial\)\s*\|\|\s*cp_locked_at\(tx_hz\)", cr) is not None,
-       "tx_guard_cp_refuses(): a pick under way, the radio on the lock, or transmitting onto it")
-    ok(re.search(r"cp\.lock\s*=\s*0", body(guard, "cp_arrive")) is not None
-       and "cp.lock != cp.next" in body(guard, "cp_arrive"),
-       "cp_arrive(): the lock let go only by a TX-on pick carried out, off the locked frequency")
+    ok(re.search(r"r\s*=\s*cp\.wait\s*\|\|\s*cp_lock_at\(cp\.dial, half\)\s*>=\s*0\s*\|\|\s*cp_lock_at\(tx_hz, half\)\s*>=\s*0;",
+                 cr) is not None,
+       "tx_guard_cp_refuses(): a pick under way, the radio on a lock, or transmitting onto one")
+    ok(re.search(r"r\s*=\s*tx_hz\s*!=\s*want\s*\|\|\s*\(c\.dv\s*&&\s*RADIO_MODE_DV\(mode\)\s*&&\s*c\.dv\s*!=\s*cp\.dv\);", cr)
+       is not None, "tx_guard_cp_refuses(): on a channel, its TX frequency and its DV codes or nothing")
+    # a lock is taken out of the list by UNLOCK (tx_guard_cp_unlock), at a
+    # start (tx_guard_init, tx_guard_cp_restore), or by cp_make_room, which
+    # drops only one no region's plan has, or one it has made part of another
+    drops = {fn: len(re.findall(r"\bcp_drop\(", body(guard, fn))) for fn in
+             ("tx_guard_cp_unlock", "cp_make_room", "tx_guard_cp_deny", "tx_guard_cp_tuned", "tx_guard_cp_back",
+              "tx_guard_cp_channel", "tx_guard_cp_pick")}
+    ok(drops == {"tx_guard_cp_unlock": 1, "cp_make_room": 2, "tx_guard_cp_deny": 0, "tx_guard_cp_tuned": 0,
+                 "tx_guard_cp_back": 0, "tx_guard_cp_channel": 0, "tx_guard_cp_pick": 0}
+       and len(re.findall(r"\bcp_drop\(", guard)) == 4,
+       "tx_guard.c: a code plug lock let go only by UNLOCK (or merged when the list is full): %s" % drops)
+    for fn in ("tx_guard_cp_tuned", "tx_guard_cp_back", "tx_guard_cp_pick", "tx_guard_cp_channel", "tx_guard_cp_asked"):
+        ok(not re.search(r"cp\.lock\b", body(guard, fn)), "%s(): touches no lock" % fn)
     tu = body(guard, "tx_guard_cp_tuned")
-    ok("cp.asked" in tu and "(int)(done - cp.seq) >= 0" in tu and not re.search(r"cp\.lock\s*=", tu),
-       "tx_guard_cp_tuned(): a request refused or overtaken lets nothing go")
+    ok("cp.asked" in tu and "(int)(done - cp.seq) >= 0" in tu
+       and re.search(r"if\s*\(cp\.dial == cp\.next\)\s*cp\.wait = 0;\s*else\s*cp\.failed = 1;", tu) is not None,
+       "tx_guard_cp_tuned(): a request refused or overtaken keeps every key-up refused (cp.wait)")
     ok(not re.search(r"\btask[A-Z]|vTask|vPort", body(guard, "tx_guard_set_dial")),
        "tx_guard_set_dial(): no RTOS call (BOOT.BIN links set_at() and has no RTOS)")
     ok(re.search(r"radio\.hz\s*=\s*shown;\s*tx_guard_set_dial\(shown\);", body(radio, "set_at")) is not None,
        "set_at(): tx_guard told where the radio is, as it gets there")
     ok(re.search(r"tx_guard_cp_tuned\(done\);", body(radio, "radio_poll")) is not None,
        "radio_poll(): tx_guard told when a request is carried out (or refused)")
-    ok(re.search(r"if\s*\(\s*tx_guard_cp_refuses\(radio_tx\.hz\)\s*&&\s*!tx_cut\s*\)\s*\{[^}]*tx_cut\s*=\s*1",
+    ok(re.search(r"if\s*\(\s*!tx_cut\s*&&\s*cp_refuses_now\(tx_guard_keyed_src\(\), radio_tx\.hz\)\s*\)\s*\{[^}]*tx_cut\s*=\s*1",
                  body(radio, "tx_poll")) is not None,
        "tx_poll(): a code plug lock where it transmits cuts the transmission")
+    ok(re.search(r"cp_dv_now\(src\);\s*return tx_guard_cp_refuses\(hz, radio\.mode, radio_tx_digital\);",
+                 body(radio, "cp_refuses_now")) is not None,
+       "radio.c cp_refuses_now(): tx_guard asked, with what a DV mode would send now")
+    # the last check, before the PA's bias: a pick while the LO was waited for
+    on = body(radio, "tx_on")
+    m = re.search(r"if\s*\([^;]*\|\|\s*cp_refuses_now\(tx_guard_keyed_src\(\), radio_tx\.hz\)\)\s*return;", on)
+    ok(m is not None and 0 <= m.start() < on.find("rf_dac(RF_DAC1, 1, tx_bias(band))") and on.find("radio_tx.hz") >= 0,
+       "tx_on(): a code plug pick meanwhile: no bias")
+    ok(re.search(r"radio_tx\.hz\s*=\s*tx_hz;\s*tx_on\(\);", tx_poll) is not None,
+       "tx_poll(): tx_on() told where it transmits (radio_tx.hz)")
+    cd = body(radio, "cp_dv_now")
+    ok(re.search(r"tx_guard_cp_dv\(src != TXG_SRC_HOTSPOT && RADIO_MODE_DV\(radio\.mode\) && radio_tx_dv \? "
+                 r"radio_tx_dv\(radio\.mode\) : 0\);", cd) is not None,
+       "radio.c cp_dv_now(): the operator's DV codes from the app; the hotspot's are never a channel's")
+    asks = [m.start() for m in re.finditer(r"tx_guard_may_key\(", tx_poll)]
+    ok(asks and 0 <= tx_poll.rfind("cp_dv_now(", 0, asks[-1]), "tx_poll(): cp_dv_now() before tx_guard_may_key()")
+    mainc = strip_comments((root / "app/main.c").read_text(encoding="utf-8"))
+    ok("dv_tx_sends(mode, &s)" in body(mainc, "tx_dv") and "radio_tx_dv = tx_dv;" in body(mainc, "dsp_task"),
+       "main.c: radio_tx_dv set to what a PTT would send (dv_tx_sends: the fixed codes while bench-locked)")
+    # every DV mode takes what it sends from dv_tx_effective, as dv_tx_sends does
+    for f, m_ in (("dmr", "DMR"), ("ysf", "YSF"), ("p25", "P25"), ("nxdn", "NXDN"), ("m17", "M17")):
+        ms = strip_comments((root / ("modes/%s.c" % f)).read_text(encoding="utf-8"))
+        ok("dv_tx_effective(DVTX_%s, &s, &t)" % m_ in ms and not re.search(r"\bdv_tx_load\(", ms),
+           "modes/%s.c sends dv_tx_effective()'s codes, never the saved ones as they are" % f)
     cpt = strip_comments((root / "app/cp_tune.c").read_text())
     ct = body(cpt, "cp_tune")
-    i_key, i_pick, i_shift = ct.find("cp_tune_keying()"), ct.find("tx_guard_cp_pick(hz, rx_only_ch)"), ct.find("set_shift(")
-    i_up, i_crit, i_req = ct.find("tx_guard_cp_pick(hz, 1)"), ct.find("taskENTER_CRITICAL()"), ct.find("radio_request(hz, mode)")
-    i_ask, i_exit = ct.find("tx_guard_cp_asked(radio_want_seq)"), ct.find("taskEXIT_CRITICAL()")
-    ok(0 <= i_key < i_pick < i_shift < i_up < i_crit < i_req < i_ask < i_exit,
-       "cp_tune(): no pick while keying; refused first; receive only before the request; the request and its number together")
-    ok(re.search(r"if\s*\(!rx_only_ch\s*&&\s*\(ns\s*&\s*CPT_N_PARTS\)\)", ct) is not None,
-       "cp_tune(): a part not set makes the channel receive only")
+    at = [ct.find(w) for w in ("cp_tune_keying()", "tx_guard_cp_waiting()", "tx_guard_cp_pick(hz)", "tx_guard_cp_chans(was.ch)",
+                               "duplex_set(DUP_SIMPLEX)", "txfreq_set_split(0)", "txfreq_set_dtx(0)", "same_band(hz, c->tx_hz)",
+                               "settings_update(put_all, &v)", "taskENTER_CRITICAL()", "radio_request(hz, mode)",
+                               "tx_guard_cp_asked(radio_want_seq)", "taskEXIT_CRITICAL()")]
+    ok(at[0] >= 0 and at == sorted(at) and len(set(at)) == len(at),
+       "cp_tune(): no pick while keying; refused first; DUP, SPLIT and dTX off; the locks before the request; the "
+       "request and its number together: %s" % at)
+    tg = body(cpt, "to_guard")
+    ok(re.search(r"if\s*\(v->tx_off\s*\|\|\s*\(v->ns\s*&\s*CPT_N_PARTS\)\)\s*tx_guard_cp_deny\(v->c->rx_hz, v->c->mode\);", tg)
+       is not None and len(re.findall(r"\bto_guard\(", cpt)) == 3
+       and 0 <= body(cpt, "put_all").find("to_guard(v, dv)") < body(cpt, "put_all").find("tx_guard_cp_save("),
+       "cp_tune.c: a part not to be had makes the channel receive only (to_guard), saved with the pick")
+    ok(re.search(r"if\s*\(no\s*\|\|\s*dv_tx_sends\(v->c->mode, s\)\s*!=\s*dv\)\s*v->ns\s*\|=\s*CPT_N_DV;", body(cpt, "put_all"))
+       is not None, "cp_tune.c: a DV channel whose codes a PTT would not send is receive only")
     kb = body(cpt, "cp_tune_keying")
     ok(all(w in kb for w in ("radio_tx.on", "radio_tx_hold", "radio_want_tx", "gen_tx_now()")),
        "cp_tune_keying(): transmitting, a tail, a key-up asked or a data transmission queued")
@@ -1521,41 +1570,83 @@ def main():
     for rel in ("app/main.c", "sim/sim_main.c"):
         ok(len(re.findall(r"\bcp_tune_load\(&s\);", strip_comments((root / rel).read_text(encoding="utf-8")))) == 1,
            "%s: the code plug's receive-only lock read from the settings at start" % rel)
-    kr = body(files.get(root / "apps/kit/app_kit.c", ""), "card_ready")
-    ok(0 <= kr.find("tx_guard_cp_restore(s.cp_lock_hz);") < kr.find("tx_enable_load_carried("),
-       "app_kit.c: the code plug's receive-only lock in force before a carried Transmit ON")
+    # (the app kit: tx_enable_load_carried, above); an app started only with
+    # the locks on the card, and told that there are some
+    ag = body(files.get(root / "app/apps.c", ""), "go")
+    ok(0 <= ag.find("!cp_tune_saved()") < ag.find("handover_set_tx(") < ag.find("remote_task_run_app("),
+       "apps.c go(): no app started while the code plug's locks are not saved")
+    ok(re.search(r"tx_guard_cp_any\(\)\s*\?\s*TX_CARRY_CP\s*:\s*0", body(te, "tx_enable_carry")) is not None,
+       "tx_enable_carry(): the app told of code plug locks")
+    # the settings' locks: written by cp_tune.c alone, never by a whole
+    # copy (settings_set keeps the ones in force)
+    ss = body(strip_comments((root / "rtos/settings.c").read_text(encoding="utf-8")), "settings_set")
+    ok(all(0 <= ss.find("memcpy(%s, now.%s" % (w, w)) < ss.find("memcpy(&now, s") < ss.find("memcpy(now.%s, %s" % (w, w))
+           for w in ("cp_lock", "cp_ch")), "settings_set(): never takes the code plug's locks from its copy")
+    ok("settings_set(" not in strip_comments((root / "app/voice_radio.c").read_text(encoding="utf-8")),
+       "voice_radio.c saves through settings_update, never an older whole copy")
+    # REV: the direction and the frequency asked together, saved together
+    for rel in ("app/radio_ui.c", "app/ui_cmd.c"):
+        t = strip_comments((root / rel).read_text(encoding="utf-8"))
+        ok(re.search(r"taskENTER_CRITICAL\(\);\s*duplex_set_reverse\([^;]*;\s*radio_request\(to, -1\);\s*taskEXIT_CRITICAL\(\);", t)
+           is not None and len(re.findall(r"\bduplex_reverse\(", t)) == 1, "%s: REV's direction set with its tuning" % rel)
+    ok("duplex_store_dir(s);" in body(mainc, "put_dials") and "s.dup_dir != duplex_dir_saved()" in body(mainc, "dsp_task"),
+       "main.c put_dials(): DUP's direction saved with the frequency (REV)")
+    # UNLOCK: a hand on the panel only; whose touch it is told from the
+    # input to LVGL (gui/lv_port.c), the console's never a hand's
+    ok("lv_port_hand())" in body(cpu, "on_unlock"), "cp_ui.c on_unlock(): told whether a hand touched it")
+    ok(0 <= un.find("if (!hand)") < un.find("return CPU_HAND;") < un.find("tx_guard_cp_unlock("),
+       "cp_tune_unlock(): nothing for a touch not made on the panel")
+    si = body(mainc, "show_input")
+    ok(re.search(r"int hand = input_get\(&e\);", si) is not None and "ui_inject_get(&e)" in si
+       and "lv_port_touch(e.id != TOUCH_UP, e.x, e.y, hand);" in si and len(re.findall(r"\bhand\s*=(?!=)", si)) == 1,
+       "main.c show_input(): a touch is a hand's only from the panel")
+    lvp = strip_comments((root / "gui/lv_port.c").read_text(encoding="utf-8"))
+    ok("queue[0].hand && (!pointer.pressed || pointer.hand)" in body(lvp, "read_pointer")
+       and "t.hand = hand && queue[queued - 1].hand" in body(lvp, "lv_port_touch"),
+       "lv_port.c: a touch is a hand's from its press to its end, or not at all")
     # the receiver's own values saved alone (settings_update), never an
     # older copy of the settings over what a pick has just saved
     ok("settings_set(" not in body(strip_comments((root / "app/main.c").read_text(encoding="utf-8")), "dsp_task"),
        "main.c dsp_task(): the dials saved through settings_update, a pick's values never lost to an older copy")
     cp_allowed = {"tx_guard_cp_pick", "tx_guard_cp_asked", "tx_guard_cp_restore", "tx_guard_cp_unlock",
-                  "tx_guard_cp_lock", "tx_guard_cp_waiting"}
+                  "tx_guard_cp_unlocks", "tx_guard_cp_locked", "tx_guard_cp_waiting", "tx_guard_cp_deny",
+                  "tx_guard_cp_channel", "tx_guard_cp_chans", "tx_guard_cp_failed", "tx_guard_cp_back",
+                  "tx_guard_cp_save", "tx_guard_cp_any",
+                  "tx_guard_band_of"}           # reads the plan: a TX in another band is receive only
+    # dTX: a pick turns it off, and only that; one the radio did not carry
+    # out puts back what it had turned off (H2, M2)
+    ok(re.findall(r"\btxfreq_set_dtx\([^;]*;", cpt) == ["txfreq_set_dtx(0);", "txfreq_set_dtx(was.dtx);"]
+       and "txfreq_set_dtx(0);" in ct and re.search(r"was\.dtx\s*=\s*txfreq_dtx\(\);", ct) is not None
+       and len(re.findall(r"\bwas\.dtx\s*=(?!=)", cpt)) == 1
+       and 0 <= body(cpt, "cp_tune_watch").find("if (tx_guard_cp_failed())")
+       < body(cpt, "cp_tune_watch").find("txfreq_set_dtx(was.dtx);") < body(cpt, "cp_tune_watch").find("tx_guard_cp_back("),
+       "cp_tune.c: dTX only turned off by a pick, and put back when it was not carried out")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
         if re.match(r"app/cp_\w+\.c$", rel):
             used = set(re.findall(r"\btx_guard_\w+(?=\s*\()", s))
             ok(used <= cp_allowed, "%s: only the code plug lock's tx_guard calls (%s)" % (rel, sorted(used - cp_allowed)))
+            if rel == "app/cp_tune.c":          # exactly those two, checked above
+                s = s.replace("txfreq_set_dtx(0);", "", 1).replace("txfreq_set_dtx(was.dtx);", "", 1)
             hit = re.search(r"\bradio_tx_(power|drive|ask|level|fidv|didv)\b|\bradio_want_tx\s*=(?!=)|\bvox_\w+\s*\(|"
                             r"\bdv_tx_unlock|\bfdv\w*unlock|\btest_fpga|\bradio_net_ptt\b|\bcw_key\w*\(|"
                             r"\bgen_tx_(?!now\b)\w+\s*\(|\btxfreq_set_dtx\b|\bduplex_set_offset\b|\bduplex_set_auto\b|"
                             r"\btx_enable_\w+\s*\(|\bradio_tx_hold\s*=(?!=)|\bradio_tx\.\w+\s*=(?!=)", s)
             ok(hit is None, "%s changes nothing of transmit (%s)" % (rel, hit.group(0) if hit else ""))
         if rel != "app/cp_tune.c" and rel != "drivers/tx_guard.c":
-            ok(not re.search(r"\btx_guard_cp_(pick|asked|unlock)\(", s),
-               "%s sets or lets go the code plug lock (cp_tune.c only)" % rel)
-            ok(rel == "apps/kit/app_kit.c" or not re.search(r"\btx_guard_cp_restore\(", s),
-               "%s restores the code plug lock (cp_tune.c and the app kit only)" % rel)
+            ok(not re.search(r"\btx_guard_cp_(pick|asked|unlock|channel|deny|back)\(", s),
+               "%s sets or lets go a code plug lock or channel (cp_tune.c only)" % rel)
+            ok(rel == "app/tx_enable.c" or not re.search(r"\btx_guard_cp_(restore|hold)\(", s),
+               "%s restores the code plug locks (cp_tune.c and tx_enable_load_carried only)" % rel)
         # UNLOCK: from the CODE PLUG page's key alone, once
         if rel != "app/cp_tune.c":
             ok(len(re.findall(r"\bcp_tune_unlock\(", s)) == (1 if rel == "app/cp_ui.c" else 0),
                "%s: the code plug lock let go only by CODE PLUG's UNLOCK key" % rel)
-        if rel not in ("drivers/duplex.c", "app/cp_tune.c"):
-            ok(not re.search(r"\bduplex_set_channel\(", s), "%s sets a code plug channel's own shift (cp_tune.c only)" % rel)
         if rel not in ("drivers/radio.c", "drivers/tx_guard.c", "sim/fake_radio.c"):
-            ok(not re.search(r"\btx_guard_(set_dial|cp_tuned)\(", s),
+            ok(not re.search(r"\btx_guard_(set_dial|cp_tuned|cp_dv)\(", s),
                "%s tells tx_guard where the radio is (radio.c only)" % rel)
         if rel != "drivers/tx_guard.c":
-            ok(not re.search(r"\bcp\.(next_lock|asked)\b", s), "%s writes the code plug lock" % rel)
+            ok(not re.search(r"\bcp\.(lock|asked)\b", s), "%s writes the code plug lock" % rel)
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()

@@ -2,11 +2,9 @@
  * docs/CODEPLUG.md "How a channel sets each mode"): the radio set to it
  * through its own setters, as the operator would on its pages:
  *   - the frequency and mode (radio_request; NFM: FM's narrow filter);
- *   - the shift: DUP- / DUP+ (duplex_set) with the channel's own offset,
- *     only while the radio is on the channel (duplex_set_channel: the
- *     operator's band offsets never change from a pick, and no Auto
- *     Repeater shift there); else SPLIT on the TX
- *     frequency (txfreq_set_split_hz, txfreq_set_split); else simplex;
+ *   - the shift: the channel's own (tx_guard_cp_channel), in force on the
+ *     channel alone (duplex.h); the operator's DUP, SPLIT and dTX turned
+ *     off by the pick, their offsets and frequency never changed;
  *   - FM: the tone (TONE, TSQL or DTCS);
  *   - DMR colour code, slot and talk group or contact; YSF DG-ID sent and
  *     listened for; P25 NAC and talk group; NXDN RAN and group; M17 CAN
@@ -18,14 +16,20 @@
  *
  * TRANSMIT: a code plug only ever narrows (tx_guard.h "A code plug channel
  * picked"). From the pick until the radio is on the channel every key-up
- * is refused. A channel is receive only if its TX is off (its TX OFF flag,
- * or no TX frequency), or if any part of it could not be set (its shift,
- * tone, a DV code or destination, D-STAR's route, FM narrow): then
- * tx_guard refuses every key-up on its frequency, whatever tunes the
- * radio there, after a restart too, until a later pick is carried out or
- * the operator lets it go (cp_tune_unlock). Any other channel is held to
- * everything tx_guard holds a key-up to (the band plan on the transmit
- * frequency, the power cap, Transmit ON/OFF, which this never turns on).
+ * is refused; a request refused or overtaken: until what the pick had set
+ * is put back (cp_tune_watch). A channel is receive only if its TX is off
+ * (its TX OFF flag, or no TX frequency), or if any part of it cannot be
+ * had: a TX in another band, a tone (a tone to listen for but none to
+ * send: the radio sends the one it listens for), D-STAR's route, FM
+ * narrow, a DV code or destination, a DMR repeater (its slot cannot be
+ * set), or a DV mode still bench-locked that would send other codes
+ * (dv_tx_effective). Then tx_guard refuses every key-up there, whatever
+ * tunes the radio there and whatever is picked after it, after a restart
+ * and in the apps too, until the operator lets it go (cp_tune_unlock). On
+ * any other channel a key-up goes out on its TX frequency with its codes
+ * or not at all, and is held to everything tx_guard holds a key-up to (the
+ * band plan on the transmit frequency, the power cap, Transmit ON/OFF,
+ * which this never turns on).
  * A pick is refused while the radio transmits or a transmission is asked
  * or under way (cp_tune_keying). */
 #ifndef CP_TUNE_H
@@ -36,14 +40,14 @@
 #include "shackbox_codeplug.h"
 
 /* what could not be set, as the radio has it (cp_tune's *not_set) */
-#define CPT_N_SHIFT  0x01               /* the shift or split */
-#define CPT_N_TONE   0x02               /* a tone or DCS code the radio does not have */
-#define CPT_N_DV     0x04               /* a DV code, talk group or destination out of the radio's range */
+#define CPT_N_SHIFT  0x01               /* the TX in another band */
+#define CPT_N_TONE   0x02               /* a tone or DCS code the radio does not have, or none to send */
+#define CPT_N_DV     0x04               /* a DV code, slot, talk group or destination the radio cannot send */
 #define CPT_N_ROUTE  0x08               /* D-STAR's UR, RPT1, RPT2 */
 #define CPT_N_NARROW 0x10               /* FM narrow (no FM filter to choose) */
 #define CPT_N_PARTS  0x1F               /* any of those: the channel receive only */
 #define CPT_RX_ONLY  0x100              /* receive only (its TX off, or a part not set) */
-#define CPT_STILL    0x200              /* TX on, but on a receive-only lock's frequency: it stays */
+#define CPT_STILL    0x200              /* TX on, but where a receive-only channel is locked: it stays */
 
 /* the GUI task: the radio set to @c. 0 tuned (*@not_set CPT_*); nothing
  * changed: -1 the radio cannot receive it, -2 the radio transmits (or is
@@ -53,27 +57,39 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set);
 /* a transmission under way or asked: no pick then (any task) */
 int cp_tune_keying(void);
 
-/* CODE PLUG's UNLOCK key touched: the receive-only lock let go by the
- * operator, never by one touch, nor by a run of quick ones (a slip from
- * the MORE key above it): a second touch CP_UNLOCK_MIN_MS to
- * CP_UNLOCK_MAX_MS after the last, for the same lock. @u: the page's,
- * zeroed at anything else touched there; @u->hz: the lock asked about.
- * @now_ms: any running ms count. CPU_* */
+/* CODE PLUG's UNLOCK key touched: what tx_guard_cp_unlocks says (the lock
+ * the radio is on, else the channel whose key-up was refused, else the
+ * newest lock) let go by the operator: never by a touch that is not a
+ * hand's on the panel (@hand 0, lv_port_hand: the console's "ui touch",
+ * the web page's), never by one touch, nor by a run of quick ones (a slip
+ * from the MORE key above it): a second touch CP_UNLOCK_MIN_MS to
+ * CP_UNLOCK_MAX_MS after the last, for the same one. @u: the page's,
+ * zeroed at anything else touched there; @u->lo, @u->hi: the one asked
+ * about, @u->what its TXG_CP_U_*. @now_ms: any running ms count. CPU_* */
 #define CP_UNLOCK_MIN_MS 700
 #define CP_UNLOCK_MAX_MS 5000
 struct cp_unlock {
-    uint32_t at, hz;
+    uint32_t at, lo, hi;
+    int what;
 };
 enum { CPU_NONE,                        /* no lock */
        CPU_AGAIN,                       /* asked: touch it again */
        CPU_DONE,                        /* let go */
-       CPU_BUSY };                      /* a pick under way: not now */
-int cp_tune_unlock(struct cp_unlock *u, uint32_t now_ms);
+       CPU_BUSY,                        /* a pick under way: not now */
+       CPU_HAND };                      /* not a hand's touch: nothing */
+int cp_tune_unlock(struct cp_unlock *u, uint32_t now_ms, int hand);
 
-/* the remote task, at the start (main.c card_ready): the saved lock */
+/* the remote task, at the start (main.c card_ready): the saved locks and
+ * channels */
 void cp_tune_load(const struct settings *s);
 
-/* the remote task, every turn: the settings' lock kept as tx_guard's */
+/* the remote task, every turn: a pick the radio did not carry out put
+ * back; the settings' locks and channels kept as tx_guard's */
 void cp_tune_watch(void);
+
+/* the remote task, before an app starts (apps.c): the locks and channels
+ * are on the card, where the app reads them (0: not, so no start; 1 with
+ * none too) */
+int cp_tune_saved(void);
 
 #endif
