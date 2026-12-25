@@ -14,6 +14,7 @@
 #include "handover.h"
 #include "heap.h"
 #include "irq.h"
+#include "kit_ui.h"
 #include "lcd.h"
 #include "lib.h"
 #include "log.h"
@@ -29,6 +30,7 @@
 #include "stage_mem.h"
 #include "tx_enable.h"
 #include "tx_guard.h"
+#include "ui_inject.h"
 #include "txfreq.h"
 #include "usb.h"
 #include "watchdog.h"
@@ -146,8 +148,11 @@ static void gui_task(void *arg)
     lcd_on((const void *)FB);
     lcd_auto_backlight(1);
     for (;;) {
-        while (input_get(&e)) {
-            tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
+        for (;;) {                      /* the panel's, then the console's "ui" (kit_ui.h) */
+            if (input_get(&e))
+                tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
+            else if (!ui_inject_get(&e))
+                break;
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
                 lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
@@ -334,7 +339,8 @@ static int cmd_exit(int argc, char **argv)
     return CMD_OK;
 }
 
-static struct remote_command commands[KIT_COMMANDS + 1];
+#define KIT_OWN 2                       /* exit, ui */
+static struct remote_command commands[KIT_COMMANDS + KIT_OWN];
 
 static void info(void)
 {
@@ -382,9 +388,11 @@ int main(void)
     if (app_def.start)
         app_def.start();
     commands[0] = (struct remote_command){ "exit", "", 0, "back to ShackBox (APP.BIN)", cmd_exit };
+    commands[1] = (struct remote_command){ "ui", "page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
+                                           "the app's page; inputs as the panel's (for tests)", kit_ui_cmd };
     for (int i = 0; i < n; i++)
-        commands[1 + i] = app_def.commands[i];
-    remote_task_extend(commands, 1 + n, card_ready);
+        commands[KIT_OWN + i] = app_def.commands[i];
+    remote_task_extend(commands, KIT_OWN + n, card_ready);
     remote_task_poll(card_poll);
     scope_audio_sample = audio_sample;
     remote_task_start(app_def.name, info);

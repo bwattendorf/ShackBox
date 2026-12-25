@@ -81,6 +81,15 @@ struct app_def {
     void (*leaving)(void);
     /* more lines for the console's "info" */
     void (*info)(void);
+    /* the console's "ui page" (kit_ui.h, docs/APP_PLATFORM.md): the page or
+       view the app shows now ("HAMCLOCK LOOKUP"); 0, or 0 returned: the
+       app's name. Any task: a word kept by the gui task, nothing drawn */
+    const char *(*page_name)(void);
+    /* the console's "ui open NAME", the remote task: the app's view NAME
+       asked for, as a touch on its key would (the gui task opens it: no
+       LVGL here, nothing pressed on it); "": the names said. 1 asked (or
+       said), 0 no such view. 0: the app has no views ("MENU 1") */
+    int (*ui_open)(const char *name);
 };
 
 /* the app's: one per program */

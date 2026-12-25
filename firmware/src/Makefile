@@ -250,7 +250,7 @@ STAGE_MEM_H := include/stage_mem.h
 # shared transmit path and the way back. Not in "all": "make apps" (build.py
 # makes them when the library has what they need). APP.BIN is not changed
 # by them.
-KIT_SRC  := apps/kit/app_kit.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
+KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
             app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
@@ -675,6 +675,11 @@ export TEST_SRC_band_cmd := app/band_cmd.c
 # test_ui_inject: the console's and the web page's inputs as the panel's
 # (lib/ui_inject.c, #included), shared by APP.BIN and the card apps
 TESTS += ui_inject
+# test_kit_ui: the console's "ui" in a card app (apps/kit/kit_ui.c,
+# #included): an app with views, and (kit_ui_plain) one without
+TESTS += kit_ui kit_ui_plain
+export TEST_SRC_kit_ui := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
+export TEST_SRC_kit_ui_plain := $(TEST_SRC_kit_ui)
 
 # test_lookup_view: the LOOKUP popup's lines from the card's cache, on the
 # library's PC build, else the simulator's stand-in
