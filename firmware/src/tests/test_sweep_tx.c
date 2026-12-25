@@ -17,6 +17,7 @@
 #include "gen_tx.h"
 #include "cw_key.h"
 #include "sweep_tx.h"
+#include "cp_tune.h"
 
 struct radio_state radio;
 struct radio_tx_state radio_tx;
@@ -155,6 +156,30 @@ static void off(void)
     k.cw = 0;
 }
 
+/* a code plug channel the radio is on at @cp_at; cp_tune.c's calls for a
+ * page that borrows the radio: from @from_ch (0 the operator's VFO) */
+static uint32_t cp_at;
+static struct tx_guard_cp_ch cp_ch;
+static uint16_t from_ch;
+static int homes;
+static uint32_t home_hz;
+static int home_mode;
+void cp_tune_from(struct cp_tune_way *w)
+{
+    memset(w, 0, sizeof *w);
+    w->c.ch = from_ch;
+    w->hz = radio.hz;
+    w->mode = radio.mode;
+}
+int cp_tune_home(const struct cp_tune_way *w, uint32_t hz, int mode)
+{
+    CHECK_EQ(w->c.ch, from_ch);
+    homes++;
+    home_hz = hz;
+    home_mode = mode;
+    return w->c.ch != 0;                  /* its way back to the channel, not radio_request's */
+}
+
 static void radio_poll_10ms(void)
 {
     int want = radio_want_tx, src = want_src;
@@ -166,6 +191,8 @@ static void radio_poll_10ms(void)
     if (req_mode >= 0 && !radio_tx.on) {        /* the frequency waits while transmitting */
         radio.hz = req_hz;
         radio.mode = req_mode;
+        tx_guard_set_dial(radio.hz);            /* radio.c set_at */
+        tx_guard_cp_put(cp_at && radio.hz == cp_at ? &cp_ch : &(struct tx_guard_cp_ch){ 0 });
         req_mode = -1;
         tunes++;
     }
@@ -927,6 +954,66 @@ static void limits(void)
     tx_guard_sweep_end();
 }
 
+/* a code plug channel's frequency inside the band, the radio still on it
+ * when the sweep is there (its settings not put back): that step is never
+ * keyed, whatever the channel says, the rest of the sweep is, and the ID
+ * goes out elsewhere */
+static void test_code_plug(void)
+{
+    struct sweep_point p[SWEEP_POINTS_MAX];
+    int n;
+
+    for (int k = 0; k < 2; k++) {       /* receive only; its shift another way than a sweep keys */
+        int skipped = 0;
+
+        fresh();
+        bridge = dummy;
+        CHECK_EQ(sweep_plan(radio.hz, p, &n), TXG_OK);
+        cp_at = p[3 + k].hz;
+        cp_ch = (struct tx_guard_cp_ch){ .hz = cp_at, .tx_hz = cp_at + 10000, .mode = RADIO_CW, .rx_only = !k };
+        CHECK_EQ(sweep_start("Q1TEST"), TXG_OK);
+        run_to_end();
+        cp_at = 0;
+        CHECK_EQ(sweep_end(), SWEEP_END_DONE);
+        CHECK_EQ(sweep_done(), n);
+        for (int i = 0; i < n; i++)
+            if (sweep_point(i)->mark == SWEEP_MARK_NONE)
+                skipped++;
+            else
+                CHECK_EQ(sweep_point(i)->mark, SWEEP_MARK_OK);
+        CHECK_EQ(sweep_point(3 + k)->mark, SWEEP_MARK_NONE);
+        CHECK_EQ(skipped, 1);
+        CHECK_EQ(keyups_src[TXG_SRC_SWEEP], n - 1);
+        CHECK_EQ(cw_keyups, 1);
+    }
+    /* started on a channel: back on it by cp_tune.c, not as a plain frequency */
+    fresh();
+    bridge = dummy;
+    {
+        uint32_t was = radio.hz;
+        int mode = radio.mode;
+
+        from_ch = 7;
+        homes = 0;
+        CHECK_EQ(sweep_start("Q1TEST"), TXG_OK);
+        run_to_end();
+        CHECK_EQ(sweep_end(), SWEEP_END_DONE);
+        CHECK_EQ(homes, 1);
+        CHECK_EQ(home_hz, was);
+        CHECK_EQ(home_mode, mode);
+        CHECK(req_hz != was);
+        from_ch = 0;
+    }
+    /* a channel being set: nothing keyed, no ID */
+    fresh();
+    tx_guard_cp_pick();
+    CHECK_EQ(sweep_start("Q1TEST"), TXG_OK);
+    run_to_end();
+    CHECK_EQ(keyups, 0);
+    CHECK_EQ(sweep_end(), SWEEP_END_NO_ID);
+    tx_guard_cp_drop();
+}
+
 int main(void)
 {
     plan();
@@ -937,5 +1024,6 @@ int main(void)
     power_isolated();
     stops();
     limits();
+    test_code_plug();
     return check_done("test_sweep_tx");
 }

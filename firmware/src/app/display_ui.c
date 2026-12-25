@@ -155,7 +155,7 @@ static void on_splash(lv_event_t *e)
  * shows ON) and its text, a key showing what would play (the call put in);
  * touching it opens a keyboard on the text as kept ({MYCALL} a token),
  * saved with startup_cw_store. Kept in the settings only: used at the next
- * power-up on Dec 24 or 25. */
+ * power-up on Dec 24 to Jan 1. */
 
 static const char *const scw_map[] = {
     "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", LV_SYMBOL_BACKSPACE, "\n",
@@ -183,7 +183,7 @@ static void on_scw(lv_event_t *e)
     s.startup_cw = on ? STARTUP_CW_ON : STARTUP_CW_OFF;
     settings_set(&s);
     if (on)
-        menu_ui_note(tr(STR_DISP_STARTUP_CW_NOTE));    /* when it plays: Dec 24-25 */
+        menu_ui_note(tr(STR_DISP_STARTUP_CW_NOTE));    /* when it plays: Dec 24 to Jan 1 */
 }
 
 /* Language: English or the card's LANG.TXT, saved, used from the next start */
@@ -681,7 +681,7 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     d.k_splash[1] = key(VAL_X + 80, y, 74, KEY_H, on_splash, 1, tr(STR_DISP_OFF));
     y += ROW_H;
 
-    label(y, tr(STR_DISP_STARTUP_CW), UI_DIM);     /* the Morse greeting, Dec 24-25 (startup_cw.h) */
+    label(y, tr(STR_DISP_STARTUP_CW), UI_DIM);     /* the Morse greeting, Dec 24 to Jan 1 (startup_cw.h) */
     d.k_scw[0] = key(VAL_X, y, 56, KEY_H, on_scw, 1, tr(STR_DISP_ON));
     d.k_scw[1] = key(VAL_X + 62, y, 56, KEY_H, on_scw, 0, tr(STR_DISP_OFF));
     box = key(VAL_X + 124, y, LV_HOR_RES - 10 - VAL_X - 124, KEY_H, on_scw_edit, 0, 0);

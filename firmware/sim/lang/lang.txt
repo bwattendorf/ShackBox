@@ -1,6 +1,6 @@
 # The test translation (sim/lang/card/IC-705/LANG.TXT) on the main screen,
 # the MODE popup and MENU; the shots are the plain ones but for its words:
-#   src/build/sim/shackbox-sim -c sim/lang/card -o OUT sim/lang/lang.txt
+#   src/build/sim/shackbox-sim -l -c sim/lang/card -o OUT sim/lang/lang.txt
 utc 2026-12-16 16:49:00
 radio 7074000 USB
 scope 100 CENTER

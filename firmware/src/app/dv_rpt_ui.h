@@ -12,7 +12,8 @@
  * LISTEN INPUT tunes the receiver to the output + the shift (the mode
  * kept), as stock's repeater monitor listens to the input; touched again,
  * or the page left, back to the output. The shift is kept in the
- * settings (dv_rpt_shift). Open705 keeps no duplex or offset with a
+ * settings (dv_rpt_shift). From a code plug channel (cp_tune.h) it goes
+ * back to that channel. Open705 keeps no duplex or offset with a
  * channel, so the shift is this page's own. */
 #ifndef DV_RPT_UI_H
 #define DV_RPT_UI_H

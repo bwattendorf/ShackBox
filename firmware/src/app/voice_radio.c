@@ -55,17 +55,40 @@ void voice_radio_funcs(const struct settings *s)
     radio_funcs(!!(f & VOICE_FUNC_NB), !!(f & VOICE_FUNC_NR), !!(f & VOICE_FUNC_NOTCH));
 }
 
+/* settings_update's: these bytes alone, in the settings as they are now: a
+ * whole copy taken before could put back what another task has just saved */
+struct take { int req, mode, took; };
+
+static int put_take(struct settings *s, void *arg)
+{
+    struct take *t = arg;
+
+    return t->took = voice_set_take(s, t->req, &t->mode);
+}
+
+static int put_track(struct settings *s, void *arg)
+{
+    return voice_set_track(s, (const struct voice_now *)arg);
+}
+
 void voice_radio_poll(void)
 {
     struct settings s;
-    int req = voice_set_req, mode;
+    struct take t = { voice_set_req, -1, 0 };
 
     settings_get(&s);
     rx_dsp_options(&s);
-    if (req >= 0) {
+    if (t.req >= 0) {
+        int mode;
+
         voice_set_req = -1;
-        if (voice_set_take(&s, req, &mode)) {
-            settings_set(&s);
+        settings_update(put_take, &t);
+        if (t.took)
+            settings_get(&s);
+        else                            /* the settings held (a copy loaded): in force all the same, not saved */
+            t.took = voice_set_take(&s, t.req, &t.mode);
+        mode = t.mode;
+        if (t.took) {
             if (extras(&s))
                 radio_want_passband = 1;        /* radio_poll: SSB's words again (TBW) */
             if (mode >= 0) {
@@ -74,7 +97,10 @@ void voice_radio_poll(void)
                 radio_mode_keep(mode, f, a);
                 if (mode == radio.mode && radio.rx) {
                     if (f >= 0 && f != radio.filter)
+                    {
                         radio_filter(f);
+                        radio_cp_hand = 1;      /* FM's width: a code plug channel's until the next pick */
+                    }
                     if (a >= 0 && a != radio.agc)
                         radio_agc(a);
                 }
@@ -83,8 +109,8 @@ void voice_radio_poll(void)
     }
     /* what the radio is on now, chosen however (the screen, CI-V, here):
      * kept, once no change is waiting for radio_poll */
-    if (radio.rx && radio.hz && radio_want_filter < 0 && radio_want_agc < 0 && radio_want_nb < 0 &&
-        radio_want_nr < 0 && radio_want_notch < 0) {
+    if (radio.rx && radio.hz && radio_want_filter < 0 && radio_filter_before < 0 &&
+        radio_want_agc < 0 && radio_want_nb < 0 && radio_want_nr < 0 && radio_want_notch < 0) {
         struct voice_now n = {
             .mode = radio.mode, .filter = radio.filter, .agc = radio.agc,
             .agc_ok = radio_func_ok(RADIO_FUNC_AGC, radio.mode),
@@ -92,6 +118,6 @@ void voice_radio_poll(void)
         };
 
         if (voice_set_track(&s, &n))
-            settings_set(&s);
+            settings_update(put_track, &n);
     }
 }

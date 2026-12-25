@@ -1,4 +1,4 @@
-/* The LOOKUP popup's lines: see lookup_view.h. The card's records only. */
+/* A saved online record's lines: see lookup_view.h. The card's records only. */
 #include "lib.h"
 #include "lookup_view.h"
 
@@ -87,6 +87,13 @@ static void place_line(const struct sbx_lookup_rec *r, uint32_t now, char *out, 
     }
 }
 
+void lookup_view_rec(const struct sbx_lookup_rec *r, uint32_t now, char name[LOOKUP_LINE_MAX],
+                     char place[LOOKUP_LINE_MAX])
+{
+    name_line(r, name, LOOKUP_LINE_MAX);
+    place_line(r, now, place, LOOKUP_LINE_MAX);
+}
+
 int lookup_view_lines(const uint8_t *file, uint32_t len, const char *call, uint32_t now,
                       char out[LOOKUP_LINES][LOOKUP_LINE_MAX], int *aprsfi)
 {
@@ -105,8 +112,7 @@ int lookup_view_lines(const uint8_t *file, uint32_t len, const char *call, uint3
     for (int s = SBX_LOOKUP_QRZ; s <= SBX_LOOKUP_APRSFI; s++) {
         if (sbx_lookup_cache_find(file, len, s, key, &r))
             continue;
-        name_line(&r, out[2 * found], LOOKUP_LINE_MAX);
-        place_line(&r, now, out[2 * found + 1], LOOKUP_LINE_MAX);
+        lookup_view_rec(&r, now, out[2 * found], out[2 * found + 1]);
         if (s == SBX_LOOKUP_APRSFI && aprsfi)
             *aprsfi = 1;
         found++;

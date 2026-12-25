@@ -159,6 +159,10 @@ extern volatile int radio_want_xfc;
 extern volatile int radio_want_rit;         /* the offset, Hz; RADIO_RIT_NONE nothing asked */
 /* taken by radio_poll() once, then -1 again */
 extern volatile int radio_want_filter, radio_want_agc, radio_want_preamp;
+/* radio_request puts a radio_want_filter not taken yet here: asked before it,
+ * for where the radio was. Taken as that is (one asked since goes first), but
+ * dropped when the radio leaves a code plug channel, which the other is not */
+extern volatile int radio_filter_before;
 extern volatile int radio_want_nb, radio_want_nr, radio_want_notch;
 /* ours: 1 has the DSP send the carrier's IQ for the reference calibration
  * (src/dsp/fcal.c; scope_rx.h SCOPE_TAG_FCAL_*), 0 stops it */
@@ -392,6 +396,29 @@ int radio_scope_max_khz(void);           /* the widest span now */
  * for tx_guard source @src (the one that would key); a transmission is
  * refused then, and counted for the screen's note */
 extern const char *(*radio_tx_check)(int mode, int src);
+/* the app: what a key-up by tx_guard source @src in DV mode @mode would
+ * send now (app/cp_tune.h cp_tune_sends), 0 not known; a code plug
+ * channel's key-up is held to it (tx_guard.h tx_guard_cp_sends). Not set
+ * (the apps): never as such a channel says */
+extern uint32_t (*radio_tx_dv)(int mode, int src);
+/* On a code plug channel (tx_guard.h "A code plug channel"):
+ *   radio_cp_hand   set to 1 by whoever changes, for the operator, what a
+ *                   key-up sends (the tone, the FM filter, a DV code or
+ *                   destination, D-STAR's route), once it is set: the
+ *                   channel's from then on, until the next pick. Nothing
+ *                   on the VFO. The radio task takes it once not keyed
+ *   radio_cp_leave  the radio task calls it when the radio has left the
+ *                   channel, or a pick was not carried out: the operator's
+ *                   own settings back (app/cp_tune.c; app/cp_kit.c)
+ *   radio_dmr_cc    the DMR color codes decoded so far, counted, and the
+ *                   last (modes/dv_filter.h dvf_dmr_codes); not set: DMR
+ *                   is not decoded, so its color code never known free
+ *   radio_tx_cc     the app: the color code a DMR key-up would send now
+ *                   (app/cp_tune.h cp_tune_sends_cc); not set: not known */
+extern volatile int radio_cp_hand;
+extern void (*volatile radio_cp_leave)(void);
+extern uint32_t (*volatile radio_dmr_cc)(int *cc);
+extern int (*volatile radio_tx_cc)(void);
 /* Network Terminal mode (app/nt.h, docs/NET_TERMINAL.md), the radio task:
  * while radio_net_ptt is set, each PTT edge (1 pressed, 0 let go; the
  * microphone's or a Bluetooth headset's) goes to it and NOT to the

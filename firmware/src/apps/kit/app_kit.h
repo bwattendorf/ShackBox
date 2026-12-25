@@ -57,6 +57,7 @@
 
 struct remote_command;
 struct kit_page;
+struct kit_station_if;
 
 /* The kit's look for an app that is a ShackBox page (kit_page.h,
  * kit_page_shell): taken by app_def.shell, so an app that draws its own
@@ -126,6 +127,9 @@ struct app_def {
     /* a ShackBox page as the app (kit_page.h): both, or neither */
     const struct kit_shell *shell;
     const struct kit_page *page;
+    /* &kit_station (kit_station.h): the station page from any callsign;
+       0: the app has none, and links none of it */
+    const struct kit_station_if *station;
 };
 #define KIT_BUSY_MS 10000
 

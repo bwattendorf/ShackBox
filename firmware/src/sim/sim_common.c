@@ -19,6 +19,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "settings.h"
 #include "sim.h"
 #include "ui_inject.h"
 #include "world_map.h"
@@ -270,6 +271,10 @@ int sim_common(int argc, char **argv)
         sim_run(20);
         return 0;
     }
+    if (same_text(argv[0], "sending") && argc == 2) {     /* sending on|off: radio_tx.on, as a sender's; nothing transmits */
+        radio_tx.on = same_text(argv[1], "on");
+        return 0;
+    }
     if (same_text(argv[0], "audio") && argc == 2) {   /* audio pd120.raw, or audio off */
         if (audio_file)
             fclose(audio_file);
@@ -327,3 +332,16 @@ usage:
 
 /* no card or console work to wait for here */
 int remote_may_leave(const char *what) { return 1; }
+
+int sim_card_lang;
+
+void sim_choose_lang(void)
+{
+    struct settings s;
+
+    if (!sim_card_lang)
+        return;
+    settings_get(&s);
+    s.lang_card = LANG_SAVED_CARD;
+    settings_set(&s);
+}

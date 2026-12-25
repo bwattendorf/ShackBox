@@ -47,6 +47,7 @@ stderr with its source line.
 | `-w` | the window, after the scripts |
 | `-s N` | the window N times the screen's size (default 2) |
 | `-v` | the radio's log and the console's answers on stderr |
+| `-l` | the card's `LANG.TXT` chosen, as SET > Display > Language does |
 
 The exit status is 0, or 1 if a script line was not understood (the line is
 named) or a shot could not be written.
@@ -115,10 +116,11 @@ card's `sim/card/SHACKBOX/CONFIG/WEATHER.BIN` (a record only the stand-in
 `src/sim/fake_weather.c` reads: made-up place, forecast and alert) and
 switches the units to metric (docs/WEATHER.md). Nothing is fetched.
 
-`sim/scripts/lookup.txt` holds a row of the FT8 page: the LOOKUP popup
-with the card's `sim/card/SHACKBOX/CONFIG/LOOKUP.BIN` (made-up records
-only the stand-in `src/sim/fake_lookup.c` reads), then a station with no
-record (docs/LOOKUPS.md). Nothing is fetched.
+`python3 tools/test_sim_station.py [OUTDIR]` opens the station page
+(docs/LOOKUPS.md) from each page that has callsigns and goes back with EXIT, on
+a card of made-up people it makes itself (`tools/sim_station_card.py`). `stn
+page` in a script prints the page on show; in a card app's simulator `stn CALL`
+opens it. Nothing is fetched.
 
 `sim/scripts/app_winlink.txt` runs WINLINK.BIN (`WINLINK-sim`: the inbox, the
 outbox, a new message and its keyboard), `app_wlgw.txt` WLGW.BIN (the list's
@@ -210,8 +212,13 @@ pictures every time.
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
 | `card out`, `card in`, `card writefail`, `card readfail`, `card ok` | an SD-card fault, to see that an app gives a plain message and never hangs or crashes (`tools/test_sim_card_faults.py`): `out` the card pulled (every read and write then fails), `in` a good card back, `writefail` a full, write-protected or dying card (writes fail), `readfail` a card gone bad (reads fail), `ok` the faults cleared. With no card at all from boot, start the simulator with `-c none`. The faults are the host card's own failure hooks (`tests/host/host.c`); no firmware behaviour is faked |
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
+| `sending on`, `sending off` | the pages see the radio transmitting (`radio_tx.on`), or no more: what a page does then; nothing transmits. Card apps too |
 | `echo TEXT` | TEXT on stdout |
 | `fit` | the page opened last and the popups checked for a key partly off the screen, a text covered by a box drawn over it, or two texts printed over each other (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
+| `fit text` | the same, and every text on the screen that its box cuts off (`sim_fit_text`): `fit: cut off ...` |
+| `cptexts [SHOT]` | every message of the CODE PLUG page, at its longest, in the main screen's box and on the page, each checked with `fit text`, and shot (`src/sim/cp_texts.c`, `sim/scripts/cp_channel.txt`, `tools/test_sim_fit.py`) |
+| `cpch N` | a made-up code plug channel picked, as a touch on it in the list (docs/CODEPLUG.md): 1 a repeater, 2 receive only, 3 with a transmit rule; tuning leaves it |
+| `card gone`, `card back` | the card taken out, and in again (every write fails between) |
 | `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |
 | `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |
 | `dvheard CALL` | a D-STAR call from CALL ended, into the RX HISTORY (so the CLOCK page places it by its prefix); one a second of the radio's time |

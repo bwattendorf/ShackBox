@@ -730,6 +730,47 @@ static void handover_carry(void)
     CHECK_EQ(tx_guard_test_fpga_state(), TXG_FPGA_STOCK);
     CHECK_EQ(TX_CARRY_ON, HANDOVER_TX_ON);
     CHECK_EQ(TX_CARRY_FPGA, HANDOVER_TX_FPGA);
+    CHECK_EQ(TX_CARRY_CP, HANDOVER_TX_CP);
+
+    /* on a code plug channel in ShackBox: Transmit is carried ON only into
+       an app that has been told of the channel (app/cp_kit.c cp_kit_load,
+       here tx_guard_cp_put; tests/test_cp_kit.c), and it is held to it */
+    {
+        struct tx_guard_cp_ch c = { .hz = MHZ(146.58), .mode = RADIO_FM, .rx_only = 1 };
+
+        fresh(1);
+        CHECK_EQ(tx_enable_carry() & TX_CARRY_CP, 0);
+        tx_guard_cp_put(&c);
+        CHECK_EQ(tx_enable_carry(), TX_CARRY_ON | TX_CARRY_CP);
+        CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
+        CHECK_EQ(handover_set_tx(&h, tx_enable_carry()), 0);
+        fresh(0);
+        tx_guard_cp_put(&c);
+        tx_guard_set_dial(MHZ(146.58));
+        tx_enable_load_carried(&s, handover_tx_take(&h));
+        CHECK_EQ(tx_guard_enabled(), 1);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.58), RADIO_FM, 0), TXG_CP_RX_ONLY);
+        tx_guard_set_dial(MHZ(146.52));         /* off it, his settings not back yet, then back */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_CP_WAIT);
+        tx_guard_cp_left();
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+        /* the app not told of it (the block lost): a plain frequency there,
+           a receive-only one too: Transmit OFF */
+        CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
+        CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON | TX_CARRY_CP), 0);
+        app_start(&h, &s);
+        CHECK_EQ(tx_guard_enabled(), 0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.58), RADIO_FM, 0), TXG_TX_OFF);
+        CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
+        CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON), 0);  /* on the VFO: as ever */
+        app_start(&h, &s);
+        CHECK_EQ(tx_guard_enabled(), 1);
+        tx_guard_set_dial(MHZ(146.52));
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+        /* ShackBox's own start, whatever was before: OFF */
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_enabled(), 0);
+    }
 }
 
 int main(void)

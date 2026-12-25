@@ -12,6 +12,7 @@
 #include "lib.h"
 #include "radio.h"
 #include "settings.h"
+volatile int radio_cp_hand;             /* radio.c's: a change by hand on a code plug channel */
 #include "../app/voice_set.c"
 #include "../apps/dpmr/dpmr_cfg.c"
 #include "../app/voice_radio.c"
@@ -20,7 +21,7 @@
 /* ------------------------------------------------- the stand-in radio */
 
 struct radio_state radio;
-volatile int radio_want_filter = -1, radio_want_agc = -1, radio_want_preamp = -1;
+volatile int radio_want_filter = -1, radio_want_agc = -1, radio_want_preamp = -1, radio_filter_before = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
 int radio_wfm_mono;                     /* radio.c's: the 66 word's bit 1 */
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;  /* radio.c's: SSB's 22 word's low byte */
@@ -137,11 +138,40 @@ void settings_get(struct settings *s)
     *s = set;
 }
 
+static void (*other)(void);             /* another task's save, just before this one's */
+
+static int set_held;                    /* a settings copy loaded: no change taken until the restart */
+
+static void other_saves(void)
+{
+    void (*f)(void) = other;
+
+    other = 0;
+    if (f)
+        f();
+}
+
 void settings_set(const struct settings *s)
 {
+    other_saves();
+    if (set_held)
+        return;
     if (memcmp(&set, s, sizeof set))
         sets++;
     set = *s;
+}
+
+void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
+{
+    struct settings s;
+
+    other_saves();
+    s = set;
+    if (!set_held && fn(&s, arg)) {
+        if (memcmp(&set, &s, sizeof set))
+            sets++;
+        set = s;
+    }
 }
 
 /* a power cycle: the radio's tables gone, the settings as saved */
@@ -348,6 +378,52 @@ static void test_requests(void)
     }
 }
 
+/* a code plug pick's channel and another page's byte, saved by another task
+ * between this poll's look at the settings and its save: both stay */
+static void pick_saved(void)
+{
+    set.cp_ch = 300;
+    set.split_hz = 14205000;
+}
+
+static void test_other_saves_stay(void)
+{
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    radio_filter(4);
+    other = pick_saved;
+    voice_radio_poll();                 /* the filter tracked */
+    CHECK(!other);
+    CHECK_EQ(set.vs_filter[RADIO_USB], 5);
+    CHECK_EQ(set.cp_ch, 300);
+    CHECK_EQ(set.split_hz, 14205000);
+    set.cp_ch = 0;
+    set.split_hz = 0;
+    other = pick_saved;
+    voice_set_req = VOICE_REQ(VOICE_REQ_AGC, RADIO_USB, RADIO_AGC_FAST);
+    voice_radio_poll();                 /* the page's request */
+    CHECK(!other);
+    CHECK_EQ(set.vs_agc[RADIO_USB], RADIO_AGC_FAST + 1);
+    CHECK_EQ(set.cp_ch, 300);
+    CHECK_EQ(set.split_hz, 14205000);
+}
+
+/* the settings held (a settings copy loaded): the page's request is in
+ * force at once all the same, only not saved */
+static void test_held_still_live(void)
+{
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    set_held = 1;
+    voice_set_req = VOICE_REQ(VOICE_REQ_AGC, RADIO_USB, RADIO_AGC_FAST);
+    voice_radio_poll();
+    CHECK_EQ(voice_set_req, -1);
+    CHECK_EQ(radio.agc, RADIO_AGC_FAST);
+    CHECK_EQ(sent_agc, 1);
+    CHECK_EQ(set.vs_agc[RADIO_USB], 0);
+    set_held = 0;
+}
+
 /* a change waiting for radio_poll is not tracked over */
 static void test_waiting_not_tracked(void)
 {
@@ -360,6 +436,10 @@ static void test_waiting_not_tracked(void)
     voice_radio_poll();
     CHECK_EQ(set.vs_filter[RADIO_USB], 4);
     radio_want_filter = -1;
+    radio_filter_before = 2;            /* the same, a request asked after it */
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_USB], 4);
+    radio_filter_before = -1;
     radio_want_nb = 1;
     radio.filter = 3;
     radio.nb = 0;
@@ -900,6 +980,8 @@ int main(void)
     test_kept_across_start();
     test_funcs_off_at_start();
     test_requests();
+    test_other_saves_stay();
+    test_held_still_live();
     test_waiting_not_tracked();
     test_steps();
     test_dpmr();

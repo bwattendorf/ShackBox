@@ -72,7 +72,7 @@ LIBM   := $(shell $(CC) -mcpu=cortex-a9 -marm -mfloat-abi=softfp -mfpu=neon -pri
 LDLIBS := -Wl,--gc-sections -lgcc
 
 LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c lib/mmu_off.S \
-           lib/app_image.c lib/handover.c lib/launch.c app/sha256.c
+           lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c app/sha256.c
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c drivers/tone_sql.c \
@@ -80,6 +80,7 @@ DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/p
            drivers/play_tx.c drivers/passband.c drivers/filpreset.c drivers/codec_info.c drivers/dsp_load.c drivers/tx_guard.c drivers/ssb_rx.c \
            drivers/fpga_test.c drivers/wdt.c drivers/cw_key.c drivers/alc_peak.c drivers/audio_pair.c drivers/flash_wait.c drivers/rx_dsp.c drivers/duplex.c drivers/txfreq.c
 DRIVERS += drivers/fm_sql.c       # FM's noise squelch (#116)
+DRIVERS += drivers/chan_busy.c    # is a code plug channel free (its transmit rule)
 DRIVERS += drivers/vox.c          # VOX (#118)
 FS      := fs/fat.c fs/pack.c fs/sd_paths.c
 REMOTE  := remote/console.c remote/transfer.c remote/debug.c remote/card.c \
@@ -131,7 +132,7 @@ SL_FILES   := $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c 
                          sl_socket.c wlan.c)
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_sess.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/tci.c wifi/tci_server.c \
               $(SL_FILES)
-APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c
+APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c app/prefix_name.c app/stn_look.c app/stn_cp.c app/stn_card.c app/stn_text.c app/stn_ui.c app/stn_guard.c app/stn_own.c app/stn_touch.c app/stn_offer.c app/stn_heard.c app/cp_card.c app/cp_call.c app/cp_list.c app/cp_ui.c app/cp_tune.c
 # The online update (app/update.c, docs/cloud/update-radio.md): the card's
 # side, the Wi-Fi transport (upd_net.c), the radio's glue and task
 # (upd_run.c), the page SET > Online Update (upd_ui.c) and the console's
@@ -257,17 +258,33 @@ STAGE_MEM_H := include/stage_mem.h
 # by them.
 comma := ,
 space := $(subst ,, )
-# $(1)'s stacks at its link: the kit's gui task with the hooks it calls by
+# the kit's radio task (app_kit.c dsp_task), as deep as in ShackBox: its
+# stack with 2 kB for a switch or an interrupt, and an AUDIO mode's stop,
+# called by pointer (its own samples: xara_tx.c, 28 bytes); a page app's
+# AUDIO modes' by name (apps/pages.mk NAME_AUDIO); off a code plug channel,
+# app/cp_kit.c left() by radio_cp_leave
+kit_dsp = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf dsp_task apps/kit/app_kit.c:KIT_DSP_STACK 2048 --via left,$(or $($(1)_AUDIO),log_write)
+# $(1)'s stacks at its link: the kit's radio task; the kit's gui task with the hooks it calls by
 # app_def's pointers ($(2)), LVGL's recursion as ShackBox's (STACK_CHECK
 # below); and the app's own task: TASK FILE:SIZE SPARE ... ($(3))
 app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
      --deep refr_obj=16$(comma)value=33 --call $(subst $(space),$(comma),$(2)) \
-     $(if $(3),&& python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf $(3))
+     && $(call kit_dsp,$(1)) $(if $(3),&& python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf $(3))
 KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
-            app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
+            app/tx_enable.c app/cp_kit.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
+# the station page (apps/kit/kit_station.h): ShackBox's own files, for a
+# page app; CODEPLUG.BIN's reader when the firmware has it
+KIT_STATION_SRC := apps/kit/kit_station.c app/stn_look.c app/stn_card.c app/stn_cp.c app/stn_text.c app/stn_ui.c app/stn_guard.c \
+                   app/stn_touch.c app/lookup_view.c app/ids.c app/hs_pos.c app/maiden.c app/prefix.c \
+                   app/prefix_tab.c app/prefix_name.c app/timeset.c app/civil.c $(wildcard app/cp_card.c)
+# ... and for an app that draws its own screen: what the page is drawn with
+KIT_STATION_OWN := $(KIT_STATION_SRC) $(wildcard ui/*.c ui/fonts/*.c)
+# The apps that are ShackBox's own pages (apps/pages.mk): the kit's page
+# (apps/kit/kit_page.c) and what the pages share, on the kit with a larger heap
+include apps/pages.mk
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
-# app's free RAM (about 7 MB)
+# app's free RAM (about 7 MB): no room left for the station page (KIT_STATION_OWN)
 XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c apps/xara/xara_kit.c app/sstv_pic.c \
             $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # FreeDV (apps/freedv, docs/FREEDV.md): VA3BPF's FreeDV mode (modes/fdv.c)
@@ -275,7 +292,8 @@ XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xa
 # in RADIO_FDV, the modem's task (fdv_run.c) and its page; the kit with a
 # 1 MB FreeRTOS heap for codec2's malloc (fdv_kit.c), in its .bss
 FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c modes/dv_call.c \
-              vocoder/voc_up6.c vocoder/vmath.c $(FDV_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
+              vocoder/voc_up6.c vocoder/vmath.c $(FDV_SRC) \
+              $(KIT_STATION_OWN) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # HAMCLOCK (apps/hamclock/hc_ui.h): the full-size world map (gray line, sun,
 # moon, our place, the card's stations) and the LOOKUP view of the card's
 # cached call records. Receive and display only; no heap (static buffers,
@@ -284,7 +302,7 @@ FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c 
 HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c \
             app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_card.c app/world_st.c \
             app/lookup_view.c app/timeset.c app/hs_pos.c apps/hamclock/hc_clock.c \
-            $(KIT_SRC)
+            $(KIT_STATION_OWN) $(KIT_SRC)
 # MAP (apps/map/map_ui.h): the offline street map (crates/mapfile) with the
 # APRS and decoded stations (STATIONS.CSV via apps/hamclock/hc_stations.c)
 # and our own place; receive and display only, so no --app-tx. No heap
@@ -296,7 +314,8 @@ MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/m
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
 # (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c $(KIT_SRC)
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
+            $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
 # decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
 # 12 kHz through the library's converter, on a task of its own. Receive
@@ -313,16 +332,14 @@ WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.
 # compiled out (WEAK_OWN_CODES 0); the kit with a 512 KB FreeRTOS heap for
 # the decoder's 160 KB stack (weak_kit.c)
 WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/rxkit/rx_clock.c app/timeset.c \
-            $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
+            $(KIT_STATION_OWN) $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
-CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(RXKIT_SRC) $(KIT_SRC)
+CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(KIT_STATION_OWN) $(RXKIT_SRC) $(KIT_SRC)
 # NWRSAME (apps/nwrsame/same_run.h): NOAA Weather Radio SAME / EAS alerts
 NWRSAME_SRC := apps/nwrsame/nwrsame_app.c apps/nwrsame/same_run.c $(RXKIT_SRC) $(KIT_SRC)
 # ALE (apps/ale/ale_run.h): 2G ALE receive, the heard-stations list
 ALE_SRC := apps/ale/ale_app.c apps/ale/ale_run.c $(RXKIT_SRC) $(KIT_SRC)
-# The apps that are ShackBox's own pages (apps/pages.mk): the kit's page
-# (apps/kit/kit_page.c) and what the pages share, on the kit with a larger heap
-include apps/pages.mk
+# The apps that are ShackBox's own pages: the kit's page and what they share
 PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/rxkit/rx_clock.c \
             app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
             $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
@@ -369,7 +386,7 @@ $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x200
 # tx_guard (radio_tx_ask) and Transmit OFF at every start (tx_enable_load).
 # HamClock's own code asks for no transmit at all.
 $(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(call sbx_lib,HAMCLOCK) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/HAMCLOCK.BIN,$(sort $(call objs,$(HAMCLOCK_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf && \
      $(call app_stacks,HAMCLOCK,gui_build gui_tick on_input),\
@@ -388,7 +405,7 @@ $(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(call sbx_lib,JS8) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/JS8.BIN,$(call objs,$(JS8_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/JS8.BIN,$(sort $(call objs,$(JS8_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
      $(call app_stacks,JS8,gui_build gui_tick on_input) && \
@@ -413,7 +430,7 @@ $(SBX_MODES_FDV): $(wildcard $(SBX_MODES_LIB)) ../tools/c_math.py
 	python3 ../tools/c_math.py --rename $(NM) $(OBJCOPY) $(SBX_MODES_LIB) $@
 $(OUT)/apps/FREEDV.BIN: $(SBX_MODES_FDV)
 $(OUT)/apps/FREEDV.BIN: LDLIBS := $(SBX_MODES_FDV) -Wl,--no-warn-mismatch $(LIBM) $(LDLIBS)
-$(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/FREEDV.BIN,$(sort $(call objs,$(FREEDV_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/FREEDV.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/FREEDV.elf && \
      $(call app_stacks,FREEDV,gui_build gui_tick input) && \
@@ -424,7 +441,7 @@ $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0
 # spectrum's median (Rust core's select_nth_unstable) recurses, each time on
 # a ninth of the bins: six deep would be half a million of them
 $(OUT)/apps/CWSKIM.BIN: LDLIBS := $(call sbx_lib,CWSKIM) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/CWSKIM.BIN,$(sort $(call objs,$(CWSKIM_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf && \
      $(call app_stacks,CWSKIM,gui_build gui_tick,skim_task apps/cwskim/cwskim_app.c:SKIM_STACK 8192 --via skim_run_audio --deep ~median_of_medians=6),\
@@ -465,7 +482,7 @@ $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x2
 # fails if MSK144 or FST4W (our own codes, which decode no real signal)
 # were linked in
 $(OUT)/apps/JT9.BIN: LDLIBS := $(call sbx_lib,JT9) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/JT9.BIN,$(sort $(call objs,$(WEAK_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
      ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf && \
@@ -489,11 +506,12 @@ $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_cal
 define page_app
 $(OUT)/apps/$(1).BIN: $$(SBX_MODES_FDV)
 $(OUT)/apps/$(1).BIN: LDLIBS := $$(SBX_MODES_FDV) -Wl,--no-warn-mismatch $$(LIBM) $$(LDLIBS)
-$$(eval $$(call image,apps/$(1).BIN,$$(call objs,$$($(1)_PAGE) $$(PAGE_KIT)),apps/kit/app.ld,0x20010400,\
+$$(eval $$(call image,apps/$(1).BIN,$$(sort $$(call objs,$$($(1)_PAGE) $$(PAGE_KIT))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $$(NM) $$(OUT)/apps/$(1).elf --need 0 && \
      python3 ../tools/stage_mem.py $$(NM) $$(STAGE_MEM_H) --app $$(OUT)/apps/$(1).elf && \
      $$(foreach s,$$(page_stacks_$(1)),python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$(subst ;, ,$$s) &&) \
-     python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK 3072 \
+     $$(call kit_dsp,$(1)) && \
+      python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK 3072 \
       --call $$(page_calls_$(1)) --deep refr_obj=16$$(comma)value=33,\
     --app $(1) --app-version 0.1$(if $(filter $(1),$(TX_PAGE_APPS)), --app-tx)))
 endef
@@ -520,8 +538,13 @@ RAM_MARGIN := 32768
 # (tools/stack_depth.py --all): NAVTEX's receiver (an app now, apps/pages.mk
 # NAVTEX_STACK) and AIS's, built on the stack, overflowed the dig and ais tasks (2026-12-19). The dig task's
 # decoders' callbacks on top; LVGL draws objects inside objects (refr_obj,
-# taken 16 deep) and lib/json.c nests up to its MAX_DEPTH 32
-STACK_CHECK := --all . 2048 --via dig_task=cw_text --deep refr_obj=16,value=33
+# taken 16 deep) and lib/json.c nests up to its MAX_DEPTH 32. The dsp task
+# (the radio) calls by pointer: radio_tx_check and radio_tx_dv at a key-up,
+# Terminal's radio_net_poll and radio_net_ptt, an AUDIO mode's samples, a
+# code plug channel's left(), its color code sent and those decoded. The
+# settings saved (the remote and power tasks) call settings_card: to_card()
+DSP_VIA := menu_ui_tx_missing,cp_tune_sends,cp_tune_sends_cc,left,dvf_dmr_codes,nt_poll,ptt_edge,vmem_up32,vmem_send_pcm
+STACK_CHECK := --all . 2048 --via dig_task=cw_text --via dsp_task=$(DSP_VIA) --via remote_task=to_card --via power_task=to_card --deep refr_obj=16,value=33
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
                 kbd_page=wifi/kbd_page.html \
@@ -578,7 +601,7 @@ SAT_FP_CFLAGS := -mfloat-abi=softfp -mfpu=vfpv3-d16 -ffp-contract=off
 $(OUT)/obj/apps/sat/sat_math.o $(OUT)/obj/apps/sat/sat_sgp4.o $(OUT)/obj/apps/sat/sat_look.o: CFLAGS += $(SAT_FP_CFLAGS)
 $(OUT)/obj/app/rtty_tx.o $(OUT)/obj/app/hell_tx.o $(OUT)/obj/app/ft8_tx.o $(OUT)/obj/app/wspr_tx.o $(OUT)/obj/app/sstv_tx.o $(OUT)/obj/app/olivia_tx.o $(OUT)/obj/app/js8_tx.o: CFLAGS += -Imodes
 $(OUT)/obj/app/gen_tx.o $(OUT)/obj/app/pkt_link.o: CFLAGS += -Imodes
-$(OUT)/obj/app/dvmode_ui.o: CFLAGS += -Imodes
+$(OUT)/obj/app/dvmode_ui.o $(OUT)/obj/app/cp_tune.o $(OUT)/obj/app/main.o: CFLAGS += -Imodes
 # the scanner reads the P25, DMR and NXDN decoders' counters (what a signal is)
 $(OUT)/obj/app/scanner_ui.o $(OUT)/obj/app/scanner_found.o: CFLAGS += -Imodes
 # SET > DV My Station > TX Message: dstar.h (DSTAR_TX_MSG_MAX, dstar_tx_msg_of)
@@ -591,6 +614,7 @@ $(OUT)/obj/app/dextra.o $(OUT)/obj/app/m17net.o $(OUT)/obj/app/hs_frame.o $(OUT)
 # hotspot.c: hs_xcode.h's state sizes (vocoder/ types only; it runs no vocoder code)
 $(OUT)/obj/app/hotspot.o: CFLAGS += -Ivocoder
 $(OUT)/obj/app/dr_ui.o: CFLAGS += -Imodes  # hs_air.h's dv_feed.h (hs_air_own_header, #109 A6)
+$(OUT)/obj/app/stn_own.o: CFLAGS += -Imodes    # the same: hotspot_tx_unlocked
 # Network Terminal (app/nt.h): the encoders' runner in the voc task with the
 # vocoders' flags; the rest (the radio task's filter among them) without
 $(OUT)/obj/app/nt_enc.o: CFLAGS += $(FPU_CFLAGS) -Imodes
@@ -642,9 +666,7 @@ $(OUT)/obj/%.o: %.S
 # names kept apart from the C library's; no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
 HOSTCC ?= gcc
-TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch
-TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx cubesat ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch
-TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg packet_mon guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch
+TESTS := lib log boot_gap app_image apps web_enc voc_bench log_card nwp wdt sd divsi3 fat settings touch sublink dials keys json scope3d scope_scale memory scan ft8_slot audio_spec others display meters sd_text dig_text dig_half dig_tune aprs_view station mpad passband conn apo timeset af_scope recfile dv_filter dv_cs rpt dv_set dtmf picfile pic dextra dvstream hotspot_json hs_core hbp m17net ysfnet hs_frame hs_pos hs_set bbs_msg bbs_mon bbs_json hell_strip sstv_pic sstv_pd sstv_modes ft8_view maiden dtmf_det home_cfg home_seq http_req mqtt_pkt ssb_tx codec_detect dsp_load tx_guard tx_guard_jp tx_enable radio_region rx800 radio_band radio_band800 wspr_slot dsp_files wspr_rx dig_rx hell_rx sstv_rx aprs_rx scope_view sun world_map prefix world_st ft8_bg fpga_choice dv_area eebackup menu_nav dmm_line dmm_stat console transfer navtex_msg navtex_rx tz autoid psk_dec dprs dstar_pos rx_filt filpreset sat_sgp4 sat_list sat_sky page_mem log_all pack sd_layout lang lang_card pota pota_spot pota_card scout replay fox_log fox_card chirp_csv chirp_file scanner acars_msg acars_rx dpmr_rx ais_msg ais_rx pocsag_msg pocsag_rx lang_font civ usb_desc uac_rate usb_audio fpga_link dsb_isb ssb_rx web_ptt kmem dr aprs_note vmem rptdir track themes theme_card contest contest_card rtty_tx hell_tx aprs_tx gen_tx sweep_tx wspr_tx ft8_tx sstv_tx psk_tx ssb_comp cw_key emg rptdir_sim rptdir_lib route_sim meter_draw fd_net fd_net_sim hc_feed hc_card sdcard refcal wl_text tcp_stream wl_run wlgw_run dv_tx dv_tx_air dv_send olivia_tx js8_tx tx_auto pkt_csma pkt_auto bbs_cmd pkt_link aprs_timer pkt_cfg guard audio_pair splash start_why batt_low voice_set dig_cfg dig_cfg2 tci tci_server board recover morse flash_wait web_kbd bt_frames usb_pkt layout_mem cfg_file preset wx pskrep nfm_meter macro_set p25_trunk wfm_deemph nb nr tpf mon heard https_get wx_fetch cubesat packet_mon input
 # test_nfm_distortion: the FM receiver's THD+N and its channel filter's
 # noise bandwidth (dsp/nfm.c, #included)
 TESTS += nfm_distortion
@@ -738,6 +760,36 @@ export TEST_SRC_battery_est := $(SBX_MODES_HOST_LIB) -lpthread -ldl
 # the simulator's stand-in (sessions not tried)
 # test_wlgw_run: the gateway list (apps/winlink/wlgw_run.c) on a card image with the
 # library's PC build (its reader), else the simulator's stand-in (nothing read)
+# test_cp_card: CODEPLUG.BIN on a card image (app/cp_card.c) through the
+# library's PC build (its code plug reader; nothing stands in for it: the
+# test needs the library) and the Rust golden card file (made-up data)
+TESTS += cp_card
+# test_cp_call: who is calling, from the code plug (app/cp_call.c), the same way
+TESTS += cp_call
+export TEST_SRC_cp_call := -DCP_GOLDEN_DIR="$(abspath ../../crates/codeplug/tests/golden)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_cp_list: the CODE PLUG page's lists (app/cp_list.c), the same way
+TESTS += cp_list
+export TEST_SRC_cp_list := -DCP_GOLDEN_DIR="$(abspath ../../crates/codeplug/tests/golden)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_chan_busy: is a channel free, as far as the receiver can tell
+# (drivers/chan_busy.c), for a code plug channel's transmit rule
+TESTS += chan_busy
+export TEST_SRC_chan_busy := drivers/chan_busy.c
+# test_cp_kit: the code plug channel ShackBox is on, in a card app
+# (app/cp_kit.c), through the launch block and the real tx_guard.c
+TESTS += cp_kit
+export TEST_SRC_cp_kit := app/cp_kit.c app/tx_enable.c lib/launch.c lib/launch_cp.c drivers/tx_guard.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c
+# test_cp_tune: a code plug channel picked (app/cp_tune.c) through the real
+# setters, and tx_guard deciding each key-up after it
+TESTS += cp_tune
+export TEST_SRC_cp_tune := drivers/tx_guard.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c modes/dv_tx.c \
+    modes/dv_filter.c app/dv_cs.c app/dr.c -DCP_GOLDEN_DIR="$(abspath ../../crates/codeplug/tests/golden)" \
+    $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_cp_pages: the pages that leave a channel by themselves, their own code
+# (tests/pages) on that radio; what draws them is not linked
+TESTS += cp_pages
+export TEST_SRC_cp_pages := $(TEST_SRC_cp_tune) $(wildcard tests/pages/*.c) app/dv_set.c ui/str_en.c -Igui -Iui -I$(LVGL) \
+    -DLV_CONF_INCLUDE_SIMPLE -ffunction-sections -fdata-sections -Wl,--gc-sections
+export TEST_SRC_cp_card := -DCP_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_wlgw_run := -Iwifi apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 export TEST_SRC_wl_run := -Iwifi apps/winlink/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 # (not FreeDV's: it needs codec2, fetched for the ARM build only)
@@ -836,7 +888,7 @@ export TEST_SRC_band_cmd := app/band_cmd.c
 
 # test_launch: the launch block's records (lib/launch.c), its bounds checked
 TESTS += launch
-export TEST_SRC_launch := lib/launch.c -fsanitize=address,undefined -fno-sanitize-recover=all
+export TEST_SRC_launch := lib/launch.c lib/launch_cp.c -fsanitize=address,undefined -fno-sanitize-recover=all
 # test_launch_tx: no block turns Transmit ON or raises a power, with the
 # real tx_guard, tx_enable, apps.c and the kit's side
 TESTS += launch_tx
@@ -879,7 +931,7 @@ TESTS += kit_status
 export TEST_SRC_kit_status := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Iui
 # test_app_cmd: the console's "app" (app/app_cmd.c), its words to a launch block
 TESTS += app_cmd
-export TEST_SRC_app_cmd := app/band_cmd.c lib/launch.c lib/app_image.c
+export TEST_SRC_app_cmd := app/band_cmd.c lib/launch.c lib/launch_cp.c lib/app_image.c
 # test_dxc_cfg: the DX CLUSTER app's DXC.TXT settings (apps/dxc/dxc_cfg.c,
 # #included): parsing, the host guard and the writer
 TESTS += dxc_cfg
@@ -892,6 +944,34 @@ TESTS += kit_ui kit_ui_plain
 export TEST_SRC_kit_ui := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
 export TEST_SRC_kit_ui_plain := $(TEST_SRC_kit_ui)
 
+# test_stn_look: a station's facts by one rule (app/stn_look.c): the order
+# of the sources, portable calls, the logs in any split
+TESTS += stn_look
+export TEST_SRC_stn_look := app/maiden.c app/prefix.c app/prefix_tab.c app/prefix_name.c -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_stn_text: the station page's rows, each with its source and age, or
+# why there is nothing; every reason LOOK UP can have (app/stn_text.c)
+TESTS += stn_text
+export TEST_SRC_stn_text = app/stn_text.c app/stn_look.c app/maiden.c app/prefix.c app/prefix_tab.c app/prefix_name.c \
+                          app/timeset.c app/civil.c sim/fake_lookup.c $(LANG_SRC) -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_stn_offer: the name offered while a call is typed (app/stn_offer.c)
+TESTS += stn_offer
+export TEST_SRC_stn_offer = -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) app/stn_offer.c app/stn_text.c app/stn_look.c app/maiden.c app/prefix.c app/prefix_tab.c \
+                           app/prefix_name.c app/timeset.c app/civil.c sim/fake_lookup.c $(LANG_SRC) \
+                           -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_kit_station: the station page in a card app (apps/kit/kit_station.c)
+TESTS += kit_station
+export TEST_SRC_kit_station := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Idrivers apps/kit/kit_station.c app/stn_guard.c
+# test_stn_card: the one station look-up (app/stn_card.c, app/stn_cp.c) on a
+# card image, with the library's readers from its PC build: LOOKUP.BIN and
+# the code plug, a golden one and, when it has been made, one of 100,000
+# made-up people: cargo run --release -p codeplug --example big_people --
+# $(OUT)/test/people100k.bin 100000.
+STN_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_cp_person_by_call' && echo $(SBX_MODES_HOST_LIB)))
+TESTS += stn_card
+export TEST_SRC_stn_card := $(if $(STN_HOST_LIB),app/stn_look.c app/stn_cp.c app/maiden.c app/prefix.c app/prefix_tab.c \
+    app/prefix_name.c app/hs_pos.c app/hs_core.c app/world_st.c app/timeset.c -DSTN_CODEPLUG \
+    -DSTN_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" -DSTN_BIG_DIR="$(abspath $(OUT)/test)" \
+    -Itests/stn_cp -I../../crates/shackbox-ffi/include $(STN_HOST_LIB) -lpthread -ldl,-DSTN_NO_LIB)
 # test_lookup_view: the LOOKUP popup's lines from the card's cache, on the
 # library's PC build, else the simulator's stand-in
 TESTS += lookup_view
@@ -1250,6 +1330,7 @@ test:
 	rt test_lo_settled python3 ../tools/test_lo_settled.py; \
 	rt test_tone_wiring python3 ../tools/test_tone_wiring.py; \
 	rt "test_web_ptt_login" node ../tools/test_web_ptt_login.js; \
+	rt test_web_station node ../tools/test_web_station.js; \
 	rt test_hotspot_text python3 ../tools/test_hotspot_text.py; \
 	rt test_fdv_absent python3 ../tools/fdv_absent.py --self-test; \
 	rt test_ui_open python3 ../tools/test_ui_open.py; \

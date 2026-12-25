@@ -5,6 +5,7 @@
  * up / down / return column at the right), drawn in this firmware's own
  * look (theme.h). The tiles' pictures are ours: a few lines each. */
 #include "FreeRTOS.h"
+#include "stn_guard.h"
 #include "task.h"
 #include "apo.h"
 #include "sleep.h"
@@ -61,6 +62,7 @@
 #include "emg.h"
 #include "emg_ui.h"
 #include "rptdir_ui.h"
+#include "cp_ui.h"
 #include "preset_ui.h"
 #include "vmem_ui.h"
 #include "usb_tx_ui.h"
@@ -104,6 +106,9 @@
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
 #define NOTE_MS  1500
+#define NOTE_LONG_MS 7000               /* one of more than a line: time to read it */
+#define NOTE_W   280
+#define NOTE_WIDE 440
 
 /* ------------------------------------------------------------ the tiles' pictures */
 
@@ -119,6 +124,7 @@ enum icon {
     I_WLGW,                             /* WL GW: a mast and a letter (DV GW has the cloud) */
     I_DIGITAL,                          /* MENU 2's DIGITAL: bits (PRESETS has the stacked cards) */
     I_JS8,                              /* JS8: a chat bubble */
+    I_CODEPLUG,                         /* CODE PLUG: a plug and its channels (RPT DIR has the mast) */
     /* the card apps' (app_tiles.c); the APPS list draws the same ones */
     I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
     I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
@@ -245,6 +251,14 @@ static void draw_digi_icon(enum icon ic)
         arc(19, 15, 6, 0, 180, 2);
         arc(32, 15, 6, 0, 180, 2);
         ln(26, 4, 26, 26, 1);
+        break;
+    case I_CODEPLUG:                    /* a plug on its cord, the channels it brings */
+        ln(2, 10, 8, 10, 2);
+        ln(2, 18, 8, 18, 2);
+        rect(8, 6, 9, 17, 3, 1);
+        ln(17, 14, 23, 14, 2);
+        for (int i = 0; i < 3; i++)
+            ln(26, 6 + i * 8, 38, 6 + i * 8, 2);
         break;
     case I_JS8:                         /* a chat bubble, three tones stepping inside */
         rect(2, 2, 36, 20, 4, 0);
@@ -961,7 +975,7 @@ static struct {
 } pg;
 
 static lv_obj_t *note;
-static TickType_t note_at;
+static TickType_t note_at, note_for;
 
 void menu_ui_note(const char *t)
 {
@@ -972,9 +986,19 @@ void menu_ui_note_in(const char *t, uint32_t colour)
 {
     if (note)
         lv_obj_delete(note);
-    note = ui_box(lv_layer_top(), 0, 0, 280, 44);
+    note = ui_box(lv_layer_top(), 0, 0, NOTE_W, 44);
     ui_panel_style(note, 8, UI_PANEL, UI_PANEL_HI, colour);
     lv_obj_t *l = ui_text(note, &ui_font_bold_16, UI_FG, t);
+    note_for = pdMS_TO_TICKS(NOTE_MS);
+    lv_obj_update_layout(note);
+    if (lv_obj_get_width(l) > NOTE_W - 16) {    /* too long for a line of it: a wider box, as many as it takes */
+        lv_obj_set_width(l, NOTE_WIDE - 20);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_update_layout(note);
+        lv_obj_set_size(note, NOTE_WIDE, lv_obj_get_height(l) + 20 > 44 ? lv_obj_get_height(l) + 20 : 44);
+        note_for = pdMS_TO_TICKS(NOTE_LONG_MS);
+    }
     lv_obj_center(l);
     lv_obj_align(note, LV_ALIGN_CENTER, 0, 0);
     note_at = xTaskGetTickCount();
@@ -1265,6 +1289,13 @@ static void build_rptdir(void)
 {
     pg.root = frame(0, tr(STR_MENU_RPTDIR));
     rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's lists, a channel picked */
+static void build_codeplug(void)
+{
+    pg.root = frame(0, tr(STR_MENU_CODEPLUG));
+    cp_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
@@ -1686,6 +1717,7 @@ static enum icon digi_icon(enum page p)
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
     case P_ROUTE: return I_TRACK;
+    case P_CODEPLUG: return I_CODEPLUG;
     case P_PRESETS: return I_PRESET;
     case P_WEATHER: return I_CLOUD;
     case P_CONTEST: return I_CUP;
@@ -2946,6 +2978,8 @@ const char *menu_ui_page(void)
 
 int menu_ui_input(const struct input_event *e)
 {
+    if (stn_ui_input(e))                /* the station page, over any page and the main screen */
+        return 1;
     if (pg.at == P_NONE || menu_nav_radios(e->type, e->id))
         return 0;                       /* the AF knob: the radio's, on every page */
     /* a popup over the page (the FUNCTION key's, My Station's entry):
@@ -3024,6 +3058,10 @@ int menu_ui_input(const struct input_event *e)
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_RPTDIR) {
         rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_CODEPLUG) {
+        cp_ui_dial(e->value);           /* MULTI: the row picked */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_PRESETS) {
@@ -3168,7 +3206,7 @@ void menu_ui_update(int dv)
         asked = 0;
         open_asked((enum page)((a - 1) & 0xFF), (a - 1) >> 8);
     }
-    if (note && xTaskGetTickCount() - note_at > pdMS_TO_TICKS(NOTE_MS)) {
+    if (note && xTaskGetTickCount() - note_at > note_for) {
         lv_obj_delete(note);
         note = 0;
     }
@@ -3264,6 +3302,8 @@ void menu_ui_update(int dv)
             scout_ui_closed();
         if (pg.at == P_RPTDIR)
             rptdir_ui_closed();         /* the search stopped, its memory back */
+        if (pg.at == P_CODEPLUG)
+            cp_ui_closed();             /* a question under way dropped */
         if (pg.at == P_PRESETS)
             preset_ui_closed();         /* a read under way let go, its buffer back */
         if (pg.at == P_VMEM)
@@ -3387,6 +3427,8 @@ void menu_ui_update(int dv)
                 build_emg();
             else if (pg.at == P_RPTDIR)
                 build_rptdir();
+            else if (pg.at == P_CODEPLUG)
+                build_codeplug();
             else if (pg.at == P_PRESETS)
                 build_presets();
             else if (pg.at == P_VMEM)
@@ -3505,6 +3547,8 @@ void menu_ui_update(int dv)
         emg_ui_update();
     if (pg.at == P_RPTDIR)
         rptdir_ui_update();
+    if (pg.at == P_CODEPLUG)
+        cp_ui_update();
     if (pg.at == P_PRESETS)
         preset_ui_update();
     if (pg.at == P_VMEM)

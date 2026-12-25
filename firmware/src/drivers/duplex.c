@@ -1,5 +1,7 @@
 /* FM/DV repeater duplex: see duplex.h. No hardware here; radio.c keys. */
 #include <stdint.h>
+#include "FreeRTOS.h"
+#include "task.h"
 #include "duplex.h"
 #include "radio.h"
 #include "settings.h"
@@ -82,19 +84,40 @@ uint32_t duplex_offset_max(int band)
     return band_ok(band) ? dup_bands[band].max : 0;
 }
 
-/* the operator's settings: one word each, any task */
+/* the operator's settings: one word each, any task. DUP_HAND: SIMPLEX
+ * chosen by the operator, not left so by a pick or never set: on a code
+ * plug channel, talk around (its own shift off until the next pick) */
+#define DUP_HAND (-1)
 static volatile int dir_set = DUP_SIMPLEX;
 static volatile int auto_set = DUP_AUTO_DEFAULT;
 static volatile uint32_t offset_set[DUP_BANDS];        /* Hz; 0 the band's default */
 
+static void dir_put(int d)
+{
+    dir_set = d;
+    tx_guard_cp_around(d == DUP_HAND);
+}
+
 void duplex_set(int dir)
 {
-    dir_set = dir == DUP_MINUS || dir == DUP_PLUS ? dir : DUP_SIMPLEX;
+    dir_put(dir == DUP_MINUS || dir == DUP_PLUS ? dir : DUP_HAND);
+}
+
+void duplex_clear(void)
+{
+    dir_put(DUP_SIMPLEX);
+}
+
+int duplex_by_hand(void)
+{
+    return dir_set == DUP_HAND;
 }
 
 int duplex_get(void)
 {
-    return dir_set;
+    int d = dir_set;
+
+    return d == DUP_HAND ? DUP_SIMPLEX : d;
 }
 
 static int offset_valid(int band, uint32_t hz)
@@ -108,6 +131,23 @@ int duplex_set_offset(int band, uint32_t hz)
         return -1;
     offset_set[band] = hz;
     return 0;
+}
+
+/* a code plug channel's direction */
+static int channel_dir(const struct tx_guard_cp_ch *c)
+{
+    return c->tx_hz == c->hz ? DUP_SIMPLEX : c->tx_hz < c->hz ? DUP_MINUS : DUP_PLUS;
+}
+
+uint32_t duplex_offset_at(uint32_t hz)
+{
+    struct tx_guard_cp_ch c;
+    int dir = tx_guard_cp_at(hz, &c) ? channel_dir(&c) : DUP_SIMPLEX, set = duplex_get();
+
+    /* the channel's, unless another direction was set by hand */
+    if (dir != DUP_SIMPLEX && (set == DUP_SIMPLEX || set == dir))
+        return dir == DUP_MINUS ? c.hz - c.tx_hz : c.tx_hz - c.hz;
+    return duplex_offset(duplex_band(hz));
 }
 
 uint32_t duplex_offset(int band)
@@ -183,13 +223,20 @@ int duplex_src_ok(int src)
 
 int duplex_dir_at(int mode, uint32_t hz, int *from_auto)
 {
-    int dir = dir_set, a = 0;
+    struct tx_guard_cp_ch c;
+    int dir = dir_set, a = 0, on = tx_guard_cp_at(hz, &c);
 
-    if (!duplex_mode_ok(mode) || duplex_band(hz) < 0) {
+    if (on && c.mode != mode)
+        on = 0;                         /* another mode than the channel's: none of its shift */
+    if (!duplex_mode_ok(mode) && dir != DUP_HAND)
+        dir = DUP_SIMPLEX;
+    if (on && dir == DUP_SIMPLEX) {
+        dir = channel_dir(&c);          /* a code plug channel's own, whatever the band */
+    } else if (!duplex_mode_ok(mode) || duplex_band(hz) < 0) {
         dir = DUP_SIMPLEX;
     } else if (dir != DUP_MINUS && dir != DUP_PLUS) {
         dir = DUP_SIMPLEX;
-        if (mode == RADIO_FM && duplex_auto_on()) {
+        if (mode == RADIO_FM && duplex_auto_on() && !on) {     /* on a channel: none */
             dir = duplex_auto_dir(hz, tx_guard_region());
             a = dir != DUP_SIMPLEX;
         }
@@ -202,7 +249,7 @@ int duplex_dir_at(int mode, uint32_t hz, int *from_auto)
 void duplex_plan(int src, int mode, uint32_t shown, uint32_t rx_hz, struct duplex_tx *t)
 {
     int a = 0, dir = duplex_src_ok(src) ? duplex_dir_at(mode, shown, &a) : DUP_SIMPLEX;
-    uint32_t off = dir == DUP_SIMPLEX ? 0 : duplex_offset(duplex_band(shown));
+    uint32_t off = dir == DUP_SIMPLEX ? 0 : duplex_offset_at(shown);
 
     t->rx_hz = rx_hz;
     t->tx_hz = shown;
@@ -225,11 +272,12 @@ void duplex_plan(int src, int mode, uint32_t shown, uint32_t rx_hz, struct duple
 int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir)
 {
     int d = duplex_dir_at(mode, hz, 0);
+    struct tx_guard_cp_ch c;
     uint32_t off;
 
-    if (d == DUP_SIMPLEX)
-        return -1;
-    off = duplex_offset(duplex_band(hz));
+    if (d == DUP_SIMPLEX || tx_guard_cp_at(hz, &c))
+        return -1;                      /* on a code plug channel: tuning leaves it (XFC held listens there) */
+    off = duplex_offset_at(hz);
     if (d == DUP_MINUS ? hz < off : hz > 0xFFFFFFFFu - off)
         return -1;
     hz = d == DUP_MINUS ? hz - off : hz + off;
@@ -240,9 +288,36 @@ int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir)
     return 0;
 }
 
+void duplex_set_reverse(int mode, uint32_t to, int dir)
+{
+    int own = mode == RADIO_FM && duplex_auto_on() ? duplex_auto_dir(to, tx_guard_region()) : DUP_SIMPLEX;
+
+    if (dir == own)
+        duplex_clear();
+    else
+        duplex_set(dir);
+}
+
+uint8_t duplex_dir_saved(void)
+{
+    int d = dir_set;
+
+    return d == DUP_MINUS ? DUP_SAVED_MINUS : d == DUP_PLUS ? DUP_SAVED_PLUS : 0;
+}
+
+void duplex_store_dir(struct settings *s)
+{
+    s->dup_dir = duplex_dir_saved();
+}
+
+void duplex_load_dir(uint8_t saved)
+{
+    dir_put(saved == DUP_SAVED_MINUS ? DUP_MINUS : saved == DUP_SAVED_PLUS ? DUP_PLUS : DUP_SIMPLEX);
+}
+
 void duplex_load(const struct settings *s)
 {
-    duplex_set(s->dup_dir == DUP_SAVED_MINUS ? DUP_MINUS : s->dup_dir == DUP_SAVED_PLUS ? DUP_PLUS : DUP_SIMPLEX);
+    duplex_load_dir(s->dup_dir);
     duplex_set_auto(s->dup_auto == DUP_AUTO_SAVED_OFF ? DUP_AUTO_OFF :
                     s->dup_auto == DUP_AUTO_SAVED_ON ? DUP_AUTO_ON : DUP_AUTO_DEFAULT);
     for (int b = 0; b < DUP_BANDS; b++) {
@@ -254,9 +329,9 @@ void duplex_load(const struct settings *s)
 
 void duplex_store(struct settings *s)
 {
-    int d = dir_set, a = auto_set;
+    int a = auto_set;
 
-    s->dup_dir = (uint8_t)(d == DUP_MINUS ? DUP_SAVED_MINUS : d == DUP_PLUS ? DUP_SAVED_PLUS : 0);
+    duplex_store_dir(s);
     s->dup_auto = (uint8_t)(a == DUP_AUTO_OFF ? DUP_AUTO_SAVED_OFF : a == DUP_AUTO_ON ? DUP_AUTO_SAVED_ON : 0);
     for (int b = 0; b < DUP_BANDS; b++)
         s->dup_offset_khz[b] = (uint16_t)(offset_set[b] / 1000u);

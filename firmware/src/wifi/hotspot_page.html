@@ -5,9 +5,10 @@
 body{margin:12px;background:#10141c;color:#ebebeb;font:14px/1.4 Consolas,monospace}
 h1{font-size:15px;margin:0 0 8px}.d{color:#96a0af}#cur{color:#6c6;min-height:1.4em;margin:6px 0}
 table{border-collapse:collapse}td,th{padding:2px 12px 2px 0;text-align:left;white-space:nowrap}th{color:#96a0af;font-weight:normal}
+.c{cursor:pointer;text-decoration:underline}#stn{display:none;white-space:pre-wrap;border:1px solid #96a0af;padding:8px;margin:8px 0}
 </style></head><body>
 <h1>IC-705 D-STAR hotspot <span class="d">receive only, read only</span></h1>
-<div id="link">-</div><div id="cur"></div>
+<div id="link">-</div><div id="cur"></div><pre id="stn" title="touch to close"></pre>
 <table><thead><tr><th>UTC</th><th>Call</th><th>UR</th><th>RPT1</th><th>RPT2</th><th>Src</th><th>Dur</th><th>Message</th></tr></thead>
 <tbody id="h"></tbody></table>
 <p class="d" id="st"></p>
@@ -22,9 +23,35 @@ function show(j){
   $('link').textContent=l;
   const c=j.cur;
   $('cur').textContent=c?'ON AIR  '+call(c)+'  UR '+c.ur+'  '+c.r1+' / '+c.r2+'  '+c.dur+' s  '+c.msg:'';
+  const n=JSON.stringify(j.heard);
+  if(n===was)return;                    // as it is: a touch on a call is not lost to a redrawn table
+  was=n;
   const b=$('h');b.textContent='';
   for(const r of j.heard){const w=b.insertRow();
-    for(const t of [r.utc,call(r),r.ur,r.r1,r.r2,r.src,r.dur+' s',r.msg])w.insertCell().textContent=t;}
+    for(const t of [r.utc,call(r),r.ur,r.r1,r.r2,r.src,r.dur+' s',r.msg])w.insertCell().textContent=t;
+    w.cells[1].className='c';w.cells[1].onclick=()=>station(r.call.trim());}
+}
+// A call touched: the station page's facts (GET /hamclock/station.json), each
+// with its source or why there is none; asked again until the card is read.
+let was='',asked=0;
+function station(c){
+  const id=++asked,o=$('stn');
+  o.style.display='block';o.textContent=c;
+  o.onclick=()=>{asked++;o.style.display='none';};
+  const ask=n=>fetch('/hamclock/station.json?c='+encodeURIComponent(c),{cache:'no-store'}).then(r=>{
+    if(r.status===400)throw new Error(c+' is not a callsign');
+    if(!r.ok)throw new Error('');
+    return r.json();
+  }).then(j=>{
+    if(id!==asked)return;
+    o.textContent=j.call+'\n'+j.rows.map(r=>r[0]+': '+r[1]+(r[2]?'  ('+r[2]+')':'')).join('\n')+(j.looked?'\n'+j.looked:'');
+    if(!j.whole&&n<20)setTimeout(()=>ask(n+1),500);
+  }).catch(e=>{
+    if(id!==asked)return;
+    if(!e.message&&n<4)return void setTimeout(()=>ask(n+1),500);
+    o.textContent=c+'\n'+(e.message||'the radio did not say more');
+  });
+  ask(0);
 }
 // The login cookie (POST /login) authorises every request; the password
 // is never put in a URL.

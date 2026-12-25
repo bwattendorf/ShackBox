@@ -50,6 +50,8 @@ void host_card_all_write_fail(int on);
 /* Every read fails (@on 1): a card pulled or gone bad mid-use, as the
  * simulator's "card readfail" asks. host_card(): off. */
 void host_card_all_read_fail(int on);
+/* after it: that read and the @n - 1 of @sector after it (1: it alone) */
+void host_card_fail_reads(uint32_t n);
 /* The EEPROM: eeprom_read from @image (EEPROM_SIZE bytes), 0: no answer */
 void host_eeprom(const uint8_t *image);
 

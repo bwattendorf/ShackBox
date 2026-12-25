@@ -10,6 +10,11 @@ const char *fat_type(void);             /* "FAT16" or "FAT32" */
 int fat_find(const char *name, uint32_t *cluster, uint32_t *size);   /* in the root */
 /* @name (8.3) in @dir; a directory if @want_dir */
 int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size);
+/* the same, and the entry's last write (date << 16 | time, FAT's): a file
+ * copied over another of its size tells itself apart (CODEPLUG.BIN's
+ * check, app/cp_card.c) */
+int fat_find_stamp(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size,
+                   uint32_t *stamp);
 int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room);
 /* Replace or create file @name in @dir; @date and @time in the FAT format.
  * @data 4-byte aligned. */

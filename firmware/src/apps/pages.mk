@@ -6,6 +6,8 @@
 # NAME_TXLIB, NAME_DISC: what the kit's task calls of it by a pointer (the
 # library's sender, the discriminator's listener), for the same check. The
 # gui task, page and all, is checked for every one (src/Makefile page_app).
+# NAME_AUDIO: an AUDIO mode's start and samples, called by the kit's radio
+# task by a pointer (app/gen_tx.h), for that task's.
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
@@ -99,7 +101,7 @@ DXC_PAGE := apps/dxc/dxc_app.c apps/dxc/dxc_ui.c apps/dxc/dxc_net.c apps/dxc/dxc
 WL_SRC := apps/winlink/wl_msg.c apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c \
           apps/winlink/wlgw_run.c wifi/tcp_stream.c app/dig_cfg2.c app/dig_ui.c $(KIT_WIFI_SRC)
 # the list only: no mail, no session, nothing on the air
-WLGW_PAGE := apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
+WLGW_PAGE := $(KIT_STATION_SRC) apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
 
 # repeaters along a GPX track or waypoint list, in travel order; a row
 # tunes with the repeater directory's own tuning (app/rptdir.c), so there
@@ -122,6 +124,7 @@ TX_PAGE_APPS := HELL SSTV RTTY PSK OLIVIA ARDOP WINLINK
 HELL_PAGE := apps/hell/hell_app.c apps/kit/kit_tx.c app/hell_ui.c app/hell_rx.c app/hell_strip.c app/hell_tx.c \
              app/feld_tx.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
+HELL_AUDIO := sbx_hell_tx_start,sbx_hell_tx_audio
 HELL_TXLIB := sbx_fmhell_tx_config,sbx_fmhell_tx_send,sbx_fmhell_tx_start,sbx_fmhell_tx_sample
 HELL_STACK := hell_task app/hell_rx.c:STACK 2048
 
@@ -130,18 +133,19 @@ SSTV_PAGE := apps/sstv/sstv_app.c apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c 
 SSTV_TXLIB := sbx_sstv_tx_start,sbx_sstv_tx_read_freq
 SSTV_STACK := sstv_task app/sstv_rx.c:STACK 2048
 
-RTTY_PAGE := apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
+RTTY_PAGE := $(KIT_STATION_SRC) apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
              app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 RTTY_TXLIB := sbx_rtty_tx_config,sbx_rtty_tx_send,sbx_rtty_tx_start,sbx_rtty_tx_sample
 RTTY_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via rtty_tune,rtty_push,rtty_turn
 
-PSK_PAGE := apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
+PSK_PAGE := $(KIT_STATION_SRC) apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
             app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
+PSK_AUDIO := sbx_psk_tx_start,sbx_psk_tx_audio
 PSK_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via psk_tune,psk_push,psk_turn,psk_text
 
-OLIVIA_PAGE := apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
+OLIVIA_PAGE := $(KIT_STATION_SRC) apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
                app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 OLIVIA_TXLIB := sbx_olivia_tx_config,sbx_olivia_tx_send,sbx_olivia_tx_start,sbx_olivia_tx_freq
@@ -149,10 +153,12 @@ OLIVIA_STACK := olivia_task apps/olivia/olivia_run.c:STACK 2048 --via olivia_rx_
 
 ARDOP_SRC := app/ardop.c app/ardop_tx.c app/ardop_id.c app/sstv_pic.c
 ARDOP_PAGE := apps/ardop/ardop_app.c app/ardop_ui.c $(ARDOP_SRC) app/dig_cfg2.c app/dig_ui.c
+ARDOP_AUDIO := ardop_tx_audio
 ARDOP_STACK := ardop_task app/ardop.c:STACK 2048
 # mail over ARDOP or Wi-Fi
-WINLINK_PAGE := apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
+WINLINK_PAGE := $(KIT_STATION_SRC) apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
 WINLINK_CALLS := wl_ui_build,wl_ui_update,wl_ui_closed
+WINLINK_AUDIO := ardop_tx_audio
 WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 
 # the net finder and calendar (apps/nets): the net list on the card, what is

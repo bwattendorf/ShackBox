@@ -39,7 +39,7 @@ volatile int radio_want_scope_fix = -1;
 volatile int radio_want_rit_on = -1;
 volatile int radio_want_xfc;
 volatile int radio_want_rit = RADIO_RIT_NONE;
-volatile int radio_want_filter = -1;
+volatile int radio_want_filter = -1, radio_filter_before = -1;
 volatile int radio_want_agc = -1;
 volatile int radio_want_preamp = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
@@ -49,6 +49,8 @@ volatile int radio_want_tx, radio_want_dsp_flash;
 volatile int radio_hold, radio_held;
 volatile int radio_tx_hold, radio_tx_end;
 volatile int radio_tx_digital;
+volatile int radio_cp_hand;             /* a code plug channel (radio.h) */
+void (*volatile radio_cp_leave)(void);
 volatile int radio_audio_out;
 volatile int radio_sub_readings = 1;
 volatile int radio_ssb_hpf, radio_ssb_lpf;
@@ -291,6 +293,7 @@ int radio_set(uint32_t shown, int mode)
     radio.rx = 1;
     radio.squelch_open = squelch_at(shown);
     radio.hz = shown;
+    tx_guard_set_dial(shown);           /* as radio.c set_at */
     if (radio.scope_khz > radio_scope_max_khz())
         radio_scope_span(radio_scope_max_khz());
     return 0;
@@ -404,9 +407,12 @@ struct tone_cfg radio_tone = { TONE_OFF, TONE_CTCSS_DEFAULT, TONE_DCS_DEFAULT, 0
 volatile int radio_tone_burst, radio_tone_reading, radio_tone_open = 1;
 volatile int radio_tone_scan, radio_tone_found = -1;
 
+static uint32_t cp_id_now(void);
+
 void radio_tx_ask(int seconds, int src)
 {
     radio_want_tx = seconds;
+    tx_guard_cp_sends(cp_id_now());
     if (seconds > 0)
         tx_guard_may_key(src, radio.hz, radio.mode, radio_tx_digital);
 }
@@ -708,9 +714,32 @@ void radio_audio_use(int who, int on)
 
 void radio_request(uint32_t hz, int mode)
 {
+    if (radio_want_filter >= 0) {       /* as radio.c */
+        radio_filter_before = radio_want_filter;
+        radio_want_filter = -1;
+    }
     radio_want_hz = hz;
     radio_want_mode = mode;
     radio_want_seq++;
+}
+
+/* as radio.c: what a PTT would send, of a code plug channel's */
+static uint32_t cp_id_now(void)
+{
+    return radio.mode == RADIO_FM ? tone_tx_id(&radio_tone, radio.filter != 0, 0) : 0;
+}
+
+/* as radio.c: off the channel, or a change by hand on it (radio.h) */
+static void cp_poll(void)
+{
+    if ((tx_guard_cp_away() || tx_guard_cp_failed()) && radio_cp_leave) {
+        radio_cp_leave();
+        tx_guard_cp_left();
+    }
+    if (radio_cp_hand) {
+        radio_cp_hand = 0;
+        tx_guard_cp_hand(radio.mode, cp_id_now(), -1);  /* no DMR transmit here */
+    }
 }
 
 /* as radio_poll(): what was asked, done */
@@ -720,14 +749,25 @@ static void requests(void)
     int v;
 
     if (radio_want_seq != done) {
-        int mode = radio_want_mode >= 0 ? radio_want_mode : radio.mode;
+        int mode = radio_want_mode;
+        struct tx_guard_cp_ch c;
 
+        if (mode < 0) {
+            mode = tx_guard_cp_back_mode(radio_want_hz, radio.mode);
+            if (!radio_mode_ok(mode, radio_want_hz))
+                mode = radio.mode;
+        } else if (tx_guard_cp_on(&c) && radio_want_hz == c.hz && mode != c.mode) {
+            radio_cp_hand = 1;
+        }
         done = radio_want_seq;
         if ((radio_want_hz != radio.hz || mode != radio.mode) && radio_set(radio_want_hz, mode) < 0) {
             radio_want_hz = radio.hz;
             radio_want_mode = radio.mode;
         }
+        tx_guard_cp_tuned(done);        /* as radio.c radio_poll */
     }
+    if (tx_guard_cp_away() || tx_guard_cp_failed())
+        cp_poll();
     if ((v = radio_want_volume) >= 0 && v != radio.volume)
         radio_volume(v);
     if ((v = radio_want_bt_volume) >= 0 && v != radio.bt_volume)
@@ -762,8 +802,8 @@ static void requests(void)
         radio_rit(on, hz != RADIO_RIT_NONE ? hz : radio.rit);
     }
     radio_want_passband = 0;
-    if ((v = radio_want_filter) >= 0) {
-        radio_want_filter = -1;
+    if ((v = radio_want_filter) >= 0 || (v = radio_filter_before) >= 0) {
+        radio_want_filter = radio_filter_before = -1;
         radio_filter(v);
     }
     if ((v = radio_want_agc) >= 0) {
@@ -782,6 +822,7 @@ static void requests(void)
     }
     radio_want_fcal = -1;
     radio_want_audio = -1;
+    cp_poll();
 }
 
 /* the dsp task's start (app/main.c): where the radio was left */

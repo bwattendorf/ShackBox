@@ -26,6 +26,10 @@ void ids_want(uint32_t id);             /* look @id up, soon */
 int ids_get(uint32_t id, struct ids_info *out);
 void ids_poll(void);                    /* the remote task: the lookups asked for */
 
+/* after an answer: 1 the database is there and good, 0 there is none, -1
+ * damaged or not readable (any task) */
+int ids_state(void);
+
 /* for "ids": the database's state */
 void ids_report(void);
 

@@ -3,6 +3,7 @@
 #include "task.h"
 #include "app_tiles.h"
 #include "apps.h"
+#include "cp_tune.h"
 #include "board.h"
 #include "errors.h"
 #include "fat.h"
@@ -38,6 +39,7 @@ static struct {
 
 static struct handover back;
 static int back_ok;
+static int back_moved;                  /* ... it left the radio on another frequency than it found */
 static struct launch_out back_out;      /* what the app handed back */
 static int log_at, log_tries;           /* its log records written so far; the card failed so often */
 static uint8_t part[APPS_PART];         /* the remote task's: the CRC read */
@@ -48,6 +50,7 @@ void apps_back_take(void)
     int r;
 
     memset(&back_out, 0, sizeof back_out);
+    back_moved = 0;
     log_at = log_tries = 0;
     back_ok = handover_take(HANDOVER, &back);
     launch_clear(LAUNCH_IN(LAUNCH_BLOCK));
@@ -59,6 +62,7 @@ void apps_back_take(void)
         return;
     if (back_out.has_tuned && radio_can_tune(back_out.tuned.hz) &&
         (!back_out.tuned.mode || radio_mode_ok(back_out.tuned.mode - 1, back_out.tuned.hz))) {
+        back_moved = back.hz != back_out.tuned.hz;
         back.hz = back_out.tuned.hz;
         if (back_out.tuned.mode)
             back.mode = back_out.tuned.mode;
@@ -74,6 +78,11 @@ const char *apps_back_msg(void)
     memcpy(msg, back_out.msg, sizeof msg);
     back_out.msg[0] = 0;
     return msg;
+}
+
+int apps_back_moved(void)
+{
+    return back_moved;
 }
 
 int apps_back(struct handover *h)
@@ -212,6 +221,7 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
     memcpy(e->name, info.name, sizeof e->name);
     memcpy(e->version, info.version, sizeof e->version);
     e->flags = info.flags;
+    e->knows = info.knows;
     return 0;
 }
 
@@ -303,7 +313,7 @@ static void launch_put(void)
     launch_clear(LAUNCH_OUT(LAUNCH_BLOCK));
     if (handover_set_seq(HANDOVER, seq))
         return;
-    if (launch_in_put(LAUNCH_IN(LAUNCH_BLOCK), seq, &s.in))
+    if (launch_in_put(LAUNCH_IN(LAUNCH_BLOCK), seq, &s.in))     /* the channel is before the arguments */
         LOGW("not all of the app's arguments fitted");
 }
 
@@ -329,7 +339,26 @@ static void go(void)
                                    : 0))
         why = "not an app's file name";
     if (!why) {
-        handover_set_tx(HANDOVER, tx_enable_carry());  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
+        int on;
+
+        cp_tune_close();                /* no code plug pick after what is carried */
+        on = cp_tune_carry(&s.in.cp);   /* the channel the radio is on */
+        s.in.has_cp = on > 0;
+        if (on < 0) {
+            struct handover gone;
+
+            why = "a code plug channel is being set or left: try again";
+            handover_take(HANDOVER, &gone);     /* stayed: as below */
+        }
+    }
+    if (!why) {
+        int carry = tx_enable_carry();  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
+
+        if ((carry & TX_CARRY_CP) && !(e.knows & APP_K_CP) && (carry & TX_CARRY_ON)) {
+            carry &= ~TX_CARRY_ON;      /* it would key there as on any frequency */
+            LOGW("%s does not know the code plug channel the radio is on: Transmit OFF in it", file);
+        }
+        handover_set_tx(HANDOVER, carry);
         launch_put();
     }
     if (!why) {

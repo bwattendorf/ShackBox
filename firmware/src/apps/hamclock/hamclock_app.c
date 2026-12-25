@@ -21,6 +21,7 @@
 #include "gps.h"
 #include "handover.h"
 #include "hc_ui.h"
+#include "kit_station.h"
 #include "lib.h"
 #include "lookup_view.h"
 #include "remote.h"
@@ -225,4 +226,5 @@ const struct app_def app_def = {
     .card_poll = card_poll,
     .leaving = leaving,
     .info = info,
+    .station = &kit_station,            /* a station on the map tapped: its page */
 };

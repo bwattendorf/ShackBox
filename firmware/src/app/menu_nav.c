@@ -79,6 +79,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_MESSAGES, STR_NAV_DIGI_MESSAGES_WHAT, P_MESSAGES },
     { STR_NAV_DIGI_NETS, STR_NAV_DIGI_NETS_WHAT, P_NETS },
     { STR_NAV_DIGI_WWV, STR_NAV_DIGI_WWV_WHAT, P_WWV },
+    { STR_NAV_DIGI_CODEPLUG, STR_NAV_DIGI_CODEPLUG_PICK, P_CODEPLUG },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -92,7 +93,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* maps, the sky and logs out in the field */
     { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_HAMCLOCK, P_CONTEST, P_FD, P_EMG, P_WEATHER },
     /* the operator's tools */
-    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_WWV, P_NONE, P_NONE, P_NONE },
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_WWV, P_CODEPLUG, P_NONE, P_NONE },
     /* more decoders: the card apps' */
     { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_CUBESAT, P_PACKET, P_BEACONS, P_SELCAL, P_NWRSAME, P_ALE },
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
@@ -252,6 +253,7 @@ const char *menu_nav_name(enum page p)
         [P_SETUP] = "SETUP WIZARD",
         [P_UPDATE] = "ONLINE UPDATE",
         [P_JS8] = "JS8",
+        [P_CODEPLUG] = "CODE PLUG",
         [P_CWSKIM] = "CW SKIM", [P_WEFAX] = "WEFAX", [P_JT9] = "JT9", [P_XARA] = "XARA",
         [P_HAMCLOCK] = "HAMCLOCK", [P_FREEDV] = "FREEDV", [P_MAP] = "MAP",
         [P_PROP] = "PROP",

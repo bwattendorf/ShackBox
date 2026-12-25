@@ -55,7 +55,7 @@ int main(void)
     CHECK(sbx_cp_channel(m, 1, NULL) == SBX_CP_NOT_OPEN);
     CHECK(sbx_cp_open(m, len, rd, &f) == 0);
     CHECK(sbx_cp_verify(m) == 0);
-    CHECK(sbx_cp_count(m, SBX_CP_S_CHANNELS) == 14);
+    CHECK(sbx_cp_count(m, SBX_CP_S_CHANNELS) == 15);
 
     struct sbx_cp_channel c;
     CHECK(sbx_cp_channel(m, 4, &c) == 1);
@@ -67,7 +67,10 @@ int main(void)
     CHECK(sbx_cp_channel(m, 1, &c) == 1);
     CHECK(c.tx_sq_kind == SBX_CP_SQ_TONE && c.tx_sq_value == 1000);
     CHECK(c.lat_e6 == 10500000 && c.lon_e6 == -30250000 && (c.flags & SBX_CP_FLAG_POS));
+    CHECK(c.tx_rule == SBX_CP_RULE_FREE);
+    CHECK(sbx_cp_channel(m, 4, &c) == 1 && c.tx_rule == SBX_CP_RULE_ALWAYS);
     CHECK(sbx_cp_channel(m, 2, &c) == 1);
+    CHECK(c.tx_rule == SBX_CP_RULE_CC_FREE);
     CHECK(c.mode == 9 && c.code_a == 1 && c.code_b == 2 && c.rxgroup == 0);
     CHECK(sbx_cp_channel(m, 11, &c) == 1 && (c.flags & SBX_CP_FLAG_TX_OFF) && c.tx_hz == 0);
     CHECK(sbx_cp_channel(m, 14, &c) == 0);

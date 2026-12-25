@@ -86,12 +86,14 @@ static int ran;
 static char ran_file[16];
 static struct handover ran_with;
 static uint8_t ran_block[LAUNCH_SIZE];
+static struct launch_in ran_in;         /* what the app would read of it */
 void remote_task_run_app(const char *file)
 {
     ran++;
     snprintf(ran_file, sizeof ran_file, "%s", file);
     ran_with = fake_ram;                /* what BOOT.BIN and the app would find */
     memcpy(ran_block, fake_block, sizeof ran_block);
+    launch_in_get(LAUNCH_IN(ran_block), handover_seq(&ran_with), &ran_in);
 }
 
 int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size)
@@ -148,6 +150,19 @@ int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n
 /* tx_enable.c's: ShackBox's Transmit and TX on Test FPGA now (tx_enable.h) */
 static int fake_carry;
 int tx_enable_carry(void) { return fake_carry; }
+/* cp_tune.c's: the code plug channel the radio is on (cp_tune.h) */
+static int cp_closed, carry_closed;     /* picks stopped; and were they when the channel was carried */
+static struct launch_cp fake_cp;
+static int fake_on;                     /* 1 on one, 0 the VFO, -1 one being set or left */
+void cp_tune_close(void) { cp_closed = 1; }
+int cp_tune_carry(struct launch_cp *o)
+{
+    carry_closed = cp_closed;
+    memset(o, 0, sizeof *o);
+    if (fake_on > 0)
+        *o = fake_cp;
+    return fake_on;
+}
 
 #include "../app/apps.c"
 #include "../lib/app_image.c"
@@ -156,6 +171,11 @@ int tx_enable_carry(void) { return fake_carry; }
 #define text_in launch_text_in
 #include "../lib/launch.c"
 #undef put32
+#define put32 cp_put32
+#define get32 cp_get32
+#include "../lib/launch_cp.c"
+#undef put32
+#undef get32
 #undef text_in
 /* check_head (remote/card.c) with its card calls never made */
 int sd_init(void) { return E_CARD; }
@@ -427,6 +447,58 @@ static void test_start(void)
     apps_card_poll();
     CHECK_EQ(ran, 1);
     CHECK_EQ(ran_with.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    /* a code plug's locks or channels held, and an app from before they
+       were (nothing in its header says it reads them): started, never with
+       Transmit ON; one that says so, ON */
+    fake_carry = HANDOVER_TX_ON | HANDOVER_TX_CP;
+    ran = 0;
+    CHECK(has(apps_note(), "BOOT.BIN") != 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
+    CHECK_EQ(ran_with.tx, HANDOVER_TX_CP);
+    put32(card[0].data + APP_KNOWS_AT, 1);      /* a development build's bit, of another rule: not it */
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 2);
+    CHECK_EQ(ran_with.tx, HANDOVER_TX_CP);
+    ran = 1;
+    put32(card[0].data + APP_KNOWS_AT, APP_K_CP);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 2);
+    CHECK_EQ(ran_with.tx, HANDOVER_TX_ON | HANDOVER_TX_CP);
+    put32(card[0].data + APP_KNOWS_AT, 0);
+    fake_carry = HANDOVER_TX_ON | HANDOVER_TX_FPGA;
+    /* on a code plug channel: in the launch block, whole; one being set or
+       left: no app now, nothing carried */
+    fake_on = -1;
+    ran = 0;
+    CHECK(has(apps_note(), "BOOT.BIN") != 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 0);
+    CHECK(has(apps_note(), "being set or left") != 0);
+    CHECK_EQ(apps_state(), APPS_LISTED);
+    CHECK_EQ(handover_take(HANDOVER, &h), 0);
+    fake_on = 1;
+    fake_cp = (struct launch_cp){ .hz = 146580000, .id = 0x80000001u, .mode = RADIO_FM, .rx_only = 1, .rule = 2, .cc = 7,
+                                  .back = RADIO_USB + 1, .around = 1, .narrow = 1, .tone_mode = 3, .tone_ctcss = 4,
+                                  .tone_dcs_inv = 1, .tone_dcs = 0754 };
+    cp_closed = carry_closed = 0;
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    CHECK_EQ(cp_closed, 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
+    CHECK_EQ(carry_closed, 1);          /* no code plug pick after what is carried */
+    CHECK_EQ(ran_in.has_cp, 1);
+    CHECK(!memcmp(&ran_in.cp, &fake_cp, sizeof fake_cp));
+    fake_on = 0;
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 2);
+    CHECK_EQ(ran_in.has_cp, 0);
+    ran = 1;
     CHECK_EQ(handover_peek(&ran_with, &h), 1);
     CHECK_EQ(handover_take(HANDOVER, &h), 0);   /* not loaded: wiped, as before */
     CHECK(has(apps_note(), "BOOT.BIN") != 0);

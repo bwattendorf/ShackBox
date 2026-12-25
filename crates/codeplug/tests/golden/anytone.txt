@@ -1,21 +1,22 @@
 destinations:5: 22 destination ID
 channels:3: 41 value dropped
+channels:6: 41 value dropped
 channels:7: 50 RX only: TX off
 channels:8: 40 text cut
 channels:9: 7 RX frequency
 channels:10: 43 merged 1
 zones:3: 29 unknown channel
-Summary { channels: 7, dests: 3, group_members: 0, zone_members: 4, people: 2, refused: 3, notes: 2, rx_only: 1, merged: 1 }
+Summary { channels: 7, dests: 3, group_members: 0, zone_members: 4, people: 2, refused: 3, notes: 3, rx_only: 1, merged: 1 }
 ==> CHANNELS.CSV
 # ShackBox code plug: channels (docs/CODEPLUG.md)
-CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
-1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,,,,,,,,,
-2,Q1RPT TG99901,,DMR,442.0125,447.0125,1/1,Test TG 99901,,,,,,,,,
-3,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,,,
-4,Simplex Narrow,,NFM,446.000,,,,,,,D023N,D023N,,,,
-5,Mixed A+D,,NFM,145.500,,,,,,,,,,,,
-6,Listen Only DMR,,DMR,439.500,OFF,3/2,Private Q1BBB,,,,,,,,,
-7,A very long chan,,FM,146.550,,,,,,,,,,,,
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT,TXRULE
+1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,,,,,,,,,,CCFREE
+2,Q1RPT TG99901,,DMR,442.0125,447.0125,1/1,Test TG 99901,,,,,,,,,,FREE
+3,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,,,,
+4,Simplex Narrow,,NFM,446.000,,,,,,,D023N,D023N,,,,,FREE
+5,Mixed A+D,,NFM,145.500,,,,,,,,,,,,,FREE
+6,Listen Only DMR,,DMR,439.500,OFF,3/2,Private Q1BBB,,,,,,,,,,FREE
+7,A very long chan,,FM,146.550,,,,,,,,,,,,,FREE
 ==> DESTINATIONS.CSV
 # ShackBox code plug: destinations (talk groups, reflectors, rooms)
 NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT

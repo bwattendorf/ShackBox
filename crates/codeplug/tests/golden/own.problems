@@ -19,10 +19,12 @@ channels:22: 14 tone
 channels:23: 16 position
 channels:24: 34 site
 channels:26: 12 RX group
+channels:27: 35 transmit rule
+channels:28: 35 transmit rule
 zones:11: 29 unknown channel
 people:10: 31 callsign
 people:11: 32 station ID
 people:12: 32 station ID
 people:7: 44 differs from earlier row
 people:9: 45 ID on two callsigns
-Summary { channels: 14, dests: 11, group_members: 4, zone_members: 10, people: 5, refused: 23, notes: 1, rx_only: 2, merged: 0 }
+Summary { channels: 15, dests: 11, group_members: 4, zone_members: 10, people: 5, refused: 25, notes: 1, rx_only: 2, merged: 0 }

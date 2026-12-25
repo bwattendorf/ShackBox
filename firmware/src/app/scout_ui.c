@@ -8,6 +8,7 @@
 #include "lang.h"
 #include "menu_ui.h"
 #include "popup.h"
+#include "stn_touch.h"
 #include "radio.h"
 #include "scout_run.h"
 #include "scout_ui.h"
@@ -86,6 +87,17 @@ static void load_cfg(void)
             scout_run_tick_band(i, 0);  /* refused for the last band left: one at least */
 }
 
+/* a band held (a touch ticks it): the station heard farthest on it */
+static int pick_far(intptr_t i, struct stn_open *o)
+{
+    const struct scout *s = scout_run_get();
+
+    if (!s->have_scan)
+        return 0;
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", s->b[i].far_call);
+    return o->q.call[0] != 0;
+}
+
 static void on_row(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
@@ -158,6 +170,7 @@ void scout_ui_build(lv_obj_t *root, int top, void (*exit)(void), void (*map)(voi
     for (int i = 0; i < u.n; i++) {
         u.row[i] = key(root, ROW_X, y + i * (ROW_H + 1), ROW_W, ROW_H, on_row, (void *)(intptr_t)i);
         lv_obj_set_style_radius(u.row[i], 3, 0);
+        stn_touch(u.row[i], STN_HOLD, pick_far, i);
         u.swatch[i] = ui_box(u.row[i], 4, 3, 10, 10);
         lv_obj_set_style_radius(u.swatch[i], 2, 0);
         lv_obj_set_style_border_width(u.swatch[i], 2, 0);

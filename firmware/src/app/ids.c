@@ -438,6 +438,11 @@ void ids_poll(void)
     }
 }
 
+int ids_state(void)
+{
+    return !status ? 1 : status == E_NOFILE || status == E_NOCARD || status == 1 ? 0 : -1;
+}
+
 void ids_report(void)
 {
     open_file();

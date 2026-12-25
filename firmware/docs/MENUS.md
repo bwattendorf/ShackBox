@@ -237,7 +237,7 @@ Each of these goes back to SET, landing on its own row.
 
 `Start-up Morse  [ ON ] [ OFF ] [ HAPPY HOLIDAYS DE W1BAW ]`
 (`src/app/startup_cw.h`, `src/app/display_ui.c`). A greeting played in
-Morse at power-up **on December 24 and 25 only** (the radio's local date:
+Morse at power-up **from December 24 to January 1** (the radio's local date:
 the GPS's UTC time with SET > Time Set's offset, Manual or Auto), on the
 **speaker only**, at 20 WPM, at the CW pitch (MULTI's CW PITCH) and the
 AF gain. It never transmits: it is receive audio on MENU > DIGITAL >
@@ -245,7 +245,7 @@ MORSE's side tone line.
 
 - **ON** (the default on a new card and for every older SETTINGS.BIN,
   bytes 728..759, docs/SETTINGS_MAP.md) / **OFF**. Touching ON shows a
-  note saying it plays on Dec 24-25 only.
+  note saying it plays on Dec 24 to Jan 1 only.
 - **The text key** shows what would play and opens a keyboard (capitals,
   digits, space, the Morse punctuation and a `{MYCALL}` key; 30
   characters). The default text is `HAPPY HOLIDAYS DE {MYCALL}`:
@@ -262,7 +262,7 @@ MORSE's side tone line.
   plays it); a key, dial or touch before it starts; the MORSE page open.
 - **No start-up delay:** the gui task looks every 0.1 s and starts it
   2.5 s after the radio is tuned (the start screen gone).
-- **Stops at once** on any key, dial or touch, the PTT (microphone or
+- **Stops at once** on any key, dial (but AF, the volume) or touch, the PTT (microphone or
   Bluetooth headset), the KEY jack's paddle (read in CW modes), or any
   transmission; it does not come back until the next power-up.
 

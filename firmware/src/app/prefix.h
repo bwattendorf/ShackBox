@@ -23,11 +23,18 @@ struct prefix_place {
 extern const struct prefix_range prefix_ranges[];
 extern const struct prefix_place prefix_places[];
 extern const int prefix_n_ranges;
+extern const char *const prefix_names[];        /* prefix_name.c: each place's country, in its order */
+extern const int prefix_n_names;
 
 /* @call's approximate place, degrees x 10^6: 0, or -1 (not a call, or no
  * series it falls in). A prefix before or after a '/' is the place
  * ("VE3/N0CALL", "N0CALL/EA8"); /P, /M, /MM, /AM, /QRP and the like are
  * not; a lone digit after it is the call area ("N0CALL/6"). */
 int prefix_pos(const char *call, int32_t *lat_e6, int32_t *lon_e6);
+/* that place's number in prefix_places (a region's own); -1 none */
+int prefix_place_of(const char *call);
+/* the same place's country ("United States"; a territory with amateur
+ * prefixes of its own is named as itself, "Hawaii"), in English; 0 none */
+const char *prefix_country(const char *call);
 
 #endif

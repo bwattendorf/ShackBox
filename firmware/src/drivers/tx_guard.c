@@ -1,4 +1,6 @@
 /* Transmit safeguards: see tx_guard.h. No hardware here. */
+#include "FreeRTOS.h"
+#include "task.h"
 #include "lib.h"
 #include "radio.h"
 #include "rx800.h"
@@ -30,6 +32,11 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_TX_FREQ] = "no usable TX frequency (duplex/dTX/SPLIT)",
     [TXG_BUSY] = "busy channel",
     [TXG_VOX_MODE] = "VOX: voice modes only",
+    [TXG_CP_RX_ONLY] = "code plug channel: receive only",
+    [TXG_CP_WAIT] = "code plug channel being set or left",
+    [TXG_CP_NOT] = "not as the code plug channel says",
+    [TXG_CP_CC] = "the channel's color code is in use",
+    [TXG_CP_TELL] = "cannot tell if the channel is free (SQL)",
 };
 
 const char *tx_guard_why_text(int why)
@@ -1094,6 +1101,233 @@ int tx_guard_rx_page(void)
     return rx_page;
 }
 
+/* a code plug channel (tx_guard.h): the one the radio is on, the one being
+ * set. All 0 at power-on (.bss) and tx_guard_init: the operator's VFO */
+static struct {
+    volatile uint32_t dial;             /* the radio's frequency as shown (radio.c set_at) */
+    struct tx_guard_cp_ch on, next;     /* on.hz 0: the VFO. Written in a critical section */
+    volatile unsigned seq;              /* the pick's request's radio_want_seq (asked) */
+    volatile uint8_t wait, asked, failed;
+    volatile uint8_t gone;              /* the VFO's settings are back, the radio not away yet (tx_guard_cp_leave) */
+    volatile uint8_t around;            /* SIMPLEX chosen by hand (duplex.c) */
+    volatile uint8_t air, air_cc;       /* TXG_AIR_*: the frequency, the channel's color code on it */
+    volatile uint32_t id;               /* what a key-up would send now, FM or DV (tx_guard_cp_sends) */
+} cp;
+
+void tx_guard_cp_sends(uint32_t id)
+{
+    cp.id = id;
+}
+
+void tx_guard_cp_around(int on)
+{
+    cp.around = on != 0;
+}
+
+void tx_guard_set_air(int carrier, int cc)
+{
+    cp.air = (uint8_t)carrier;
+    cp.air_cc = (uint8_t)cc;
+}
+
+void tx_guard_cp_pick(void)
+{
+    taskENTER_CRITICAL();
+    cp.next.hz = 0;
+    cp.asked = cp.failed = 0;
+    cp.wait = 1;                        /* every key-up refused from here until carried out */
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_channel(const struct tx_guard_cp_ch *c)
+{
+    taskENTER_CRITICAL();
+    cp.next = *c;
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_asked(unsigned seq)
+{
+    taskENTER_CRITICAL();
+    if (cp.wait) {
+        cp.seq = seq;
+        cp.asked = 1;
+    }
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_set_dial(uint32_t shown)
+{
+    cp.dial = shown;                    /* one word, no RTOS call: BOOT.BIN links radio.c without one */
+}
+
+void tx_guard_cp_tuned(unsigned done)
+{
+    taskENTER_CRITICAL();
+    if (cp.gone) {
+        if (cp.on.hz != cp.dial)
+            cp.on.hz = 0;               /* its settings were back before: the VFO */
+        cp.gone = 0;
+    }
+    if (cp.wait && cp.asked && (int)(done - cp.seq) >= 0) {
+        cp.asked = 0;
+        if (cp.next.hz && cp.dial == cp.next.hz) {
+            cp.on = cp.next;            /* there: the channel's own rules now */
+            cp.wait = 0;
+        } else {
+            cp.failed = 1;              /* refused, or a later request took the radio elsewhere: still every
+                                           key-up refused, until what the pick set is put back (cp_tune.c) */
+        }
+    }
+    taskEXIT_CRITICAL();
+}
+
+int tx_guard_cp_failed(void)
+{
+    return cp.failed;
+}
+
+void tx_guard_cp_back(void)
+{
+    taskENTER_CRITICAL();
+    if (cp.failed) {
+        if (cp.on.hz != cp.dial)
+            cp.on.hz = 0;
+        cp.failed = cp.wait = 0;
+    }
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_drop(void)
+{
+    taskENTER_CRITICAL();
+    if (!cp.asked && !cp.failed)
+        cp.wait = 0;
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_fail(void)
+{
+    taskENTER_CRITICAL();
+    if (cp.wait) {
+        cp.asked = 0;
+        cp.failed = 1;
+    }
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_put(const struct tx_guard_cp_ch *c)
+{
+    taskENTER_CRITICAL();
+    cp.on = *c;
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_leave(void)
+{
+    taskENTER_CRITICAL();
+    if (cp.on.hz)
+        cp.gone = 1;
+    taskEXIT_CRITICAL();
+}
+
+int tx_guard_cp_away(void)
+{
+    return !cp.wait && !cp.gone && cp.on.hz && cp.dial && cp.dial != cp.on.hz;
+}
+
+void tx_guard_cp_left(void)
+{
+    taskENTER_CRITICAL();
+    if (!cp.wait && cp.on.hz != cp.dial)        /* a pick begun meanwhile: its own to end */
+        cp.on.hz = 0;
+    taskEXIT_CRITICAL();
+}
+
+int tx_guard_cp_back_mode(uint32_t hz, int mode)
+{
+    int r = mode;
+
+    taskENTER_CRITICAL();
+    if (cp.on.hz && cp.on.hz != hz && cp.on.back)
+        r = cp.on.back - 1;
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+void tx_guard_cp_hand(int mode, uint32_t id, int cc)
+{
+    taskENTER_CRITICAL();
+    if (cp.on.hz && cp.on.hz == cp.dial && !cp.wait && !cp.gone) {
+        cp.on.mode = (uint8_t)mode;
+        cp.on.id = id;                  /* receive only stays so, and the rule */
+        cp.on.cc = cc >= 0 && cc <= 15 ? (uint8_t)cc : (uint8_t)TXG_CP_CC_NONE;    /* listened for: the one sent */
+    }
+    taskEXIT_CRITICAL();
+}
+
+int tx_guard_cp_at(uint32_t hz, struct tx_guard_cp_ch *c)
+{
+    int r;
+
+    taskENTER_CRITICAL();
+    r = hz && cp.on.hz == hz;
+    if (r)
+        *c = cp.on;
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+int tx_guard_cp_on(struct tx_guard_cp_ch *c)
+{
+    return !cp.wait && !cp.gone && tx_guard_cp_at(cp.dial, c);
+}
+
+int tx_guard_cp_vfo(void)
+{
+    return !cp.wait && !cp.gone && !cp.on.hz;
+}
+
+int tx_guard_cp_waiting(void)
+{
+    return cp.wait;
+}
+
+int tx_guard_cp_why(uint32_t tx_hz, int mode, int digital)
+{
+    int r = TXG_OK;
+
+    (void)digital;                      /* data in FM: tx_guard_cp_sends has it (tone_tx_id) */
+    taskENTER_CRITICAL();
+    if (cp.wait || cp.gone || (cp.on.hz && cp.dial != cp.on.hz))
+        r = TXG_CP_WAIT;
+    else if (!cp.on.hz)
+        r = TXG_OK;                     /* the operator's own VFO */
+    else if (cp.on.rx_only || !cp.on.tx_hz)
+        r = TXG_CP_RX_ONLY;
+    else if ((tx_hz != cp.on.tx_hz && !(cp.around && tx_hz == cp.on.hz)) || mode != cp.on.mode ||
+             ((mode == RADIO_FM || RADIO_MODE_DV(mode)) && (cp.id != cp.on.id || !cp.id || cp.id == TXG_CP_ID_NONE)))
+        r = TXG_CP_NOT;
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+/* the transmit rule of the channel the radio is on: TXG_OK or why not */
+static int cp_rule(int mode)
+{
+    struct tx_guard_cp_ch c;
+    int cc;
+
+    if (!tx_guard_cp_at(cp.dial, &c) || c.rule == TXG_CP_ALWAYS)
+        return TXG_OK;
+    cc = c.rule == TXG_CP_CC_FREE && mode == RADIO_DMR;
+    switch (cc ? cp.air_cc : cp.air) {
+    case TXG_AIR_FREE: return TXG_OK;
+    case TXG_AIR_BUSY: return cc ? TXG_CP_CC : TXG_BUSY;
+    default: return TXG_CP_TELL;
+    }
+}
+
 /* FreeDV unlocked from the USB console (gen_tx_unlock). 0 at power-on (.bss) and tx_guard_init */
 static volatile uint8_t fdv_open;
 
@@ -1199,12 +1433,14 @@ int tx_guard_vox_mode(int mode, int digital)
 
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
 {
+    int chan = tx_guard_cp_why(hz, mode, digital);      /* a code plug channel's, asked once */
     int why = !tx_enabled ? TXG_TX_OFF          /* the master switch first, for every source */
               : hold != TXG_HOLD_NONE ? TXG_REGION
               : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
+              : chan != TXG_OK ? chan                             /* a code plug channel (tx_guard.h) */
               : mode == RADIO_FDV && tx_guard_fdv_locked() ? TXG_LOCKED     /* FreeDV: bench lock */
               : src == TXG_SRC_VOX && !tx_guard_vox_mode(mode, digital) ? TXG_VOX_MODE  /* VOX: voice only */
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY || src == TXG_SRC_VOX) && ptt_lock
@@ -1219,6 +1455,8 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
         why = TXG_BENCH_4M;             /* the bench path: the operator's own keying only */
     if (why == TXG_OK && bcl_on && bcl_busy && (mode == RADIO_FM || RADIO_MODE_DV(mode)))
         why = TXG_BUSY;                 /* Busy Lockout: last, so only a yes becomes a no */
+    if (why == TXG_OK)
+        why = cp_rule(mode);            /* the code plug channel's transmit rule: the same */
     if (why != TXG_OK) {
         note_set("TX refused:", tx_guard_why_text(why));
         if (src >= 0 && src < TXG_SRC_N) {
@@ -1650,6 +1888,7 @@ void tx_guard_init(void)
     rx_only = 0;
     dsb = 0;
     rx_page = 0;
+    memset((void *)&cp, 0, sizeof cp);
     fdv_open = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;

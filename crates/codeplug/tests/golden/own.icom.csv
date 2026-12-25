@@ -5,3 +5,4 @@ Group No,Group Name,Name,Sub Name,Repeater Call Sign,Gateway Call Sign,Frequency
 3,Simplex,Simplex 2m,,,,146.520,,,FM,,,YES,,
 ,,Out of band,,,,150.000,,,FM,,,YES,,
 3,Simplex,"Quoted, name",,,,446.000,,,FM-N,,,YES,,
+,,Free simplex,,,,146.550,,,FM,,,YES,,

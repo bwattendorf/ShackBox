@@ -20,6 +20,11 @@
  *               in, so it spills over the box's edges, measured with the
  *               font's own glyph widths (NAVTEX/SSTV "AUTO SAVE", WEFAX
  *               "NEW CHART"/"SLANT AUTO"; see too_wide below; 2026-12-25).
+ *               2026-12-22);
+ *   cut off     ("fit text" only) a text wider or higher than its own box,
+ *               or lying partly outside the box it is in or the screen (the
+ *               code plug's "no transmit until ..." in a note's box, both
+ *               ends lost, 2026-12-25).
  *
  * The page or panel opened last (the screen's last visible child: what
  * lies under it is not seen) and the top layer (the popups), visible
@@ -33,7 +38,7 @@
 
 #define FIT_MIN 3
 
-static int faults;
+static int faults, texts;
 
 /* the widest hard line of @txt (split on '\n') in @font, real glyph widths */
 static int line_width(const char *txt, const lv_font_t *font, int32_t ls)
@@ -135,6 +140,29 @@ static int has_text(lv_obj_t *o)
     return lv_obj_check_type(o, &lv_label_class) && lv_label_get_text(o)[0];
 }
 
+/* label @l cut off: by its own size (one made to clip), or its parent's */
+static int cut_off(lv_obj_t *l)
+{
+    int wraps = lv_label_get_long_mode(l) == LV_LABEL_LONG_WRAP;
+    lv_area_t a, p, scr = { 0, 0, LV_HOR_RES - 1, LV_VER_RES - 1 };
+    lv_obj_t *in = lv_obj_get_parent(l);
+    lv_point_t s;
+
+    lv_text_get_size(&s, lv_label_get_text(l), lv_obj_get_style_text_font(l, LV_PART_MAIN),
+                     lv_obj_get_style_text_letter_space(l, LV_PART_MAIN), lv_obj_get_style_text_line_space(l, LV_PART_MAIN),
+                     wraps ? lv_obj_get_content_width(l) : LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (s.x > lv_obj_get_content_width(l) || s.y > lv_obj_get_content_height(l))
+        return 1;
+    lv_obj_get_coords(l, &a);
+    lv_obj_get_coords(in, &p);
+    if (lv_obj_get_style_bg_opa(in, LV_PART_MAIN) == LV_OPA_TRANSP)
+        p = scr;
+    if (a.x1 < 0 || a.y1 < 0 || a.x2 > scr.x2 || a.y2 > scr.y2)
+        return 1;
+    /* a pixel or two of a line's spacing over a key's edge is not a letter */
+    return a.x1 <= p.x1 - FIT_MIN || a.y1 <= p.y1 - FIT_MIN || a.x2 >= p.x2 + FIT_MIN || a.y2 >= p.y2 + FIT_MIN;
+}
+
 static void walk(lv_obj_t *parent);
 
 /* @parent's child @i, and all under it */
@@ -154,6 +182,10 @@ static void check(lv_obj_t *parent, uint32_t i)
     }
     if (too_wide(c)) {
         say_area("too wide", c, &a);
+        faults++;
+    }
+    if (texts && has_text(c) && cut_off(c)) {
+        say_area("cut off", c, &a);
         faults++;
     }
     if (has_text(c))
@@ -183,6 +215,16 @@ static void walk(lv_obj_t *parent)
 
     for (uint32_t i = 0; i < n; i++)
         check(parent, i);
+}
+
+int sim_fit_text(void)
+{
+    int n;
+
+    texts = 1;
+    n = sim_fit();
+    texts = 0;
+    return n;
 }
 
 int sim_fit(void)

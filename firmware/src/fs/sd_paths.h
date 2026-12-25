@@ -144,7 +144,7 @@
 #define WLGW_IMPORT     "WLGW.JSN"      /* ... a list you copy here (the Winlink API's JSON), read only */
 #define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
 #define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
-#define LOOKUPS_FILE    "LOOKUP.BIN"    /* lookup_ui.c (cfg_file.c): the LOOKUP popup, shackbox-modes' cache of call lookups, read only here */
+#define LOOKUPS_FILE    "LOOKUP.BIN"    /* stn_card.c: the station page's saved answers, shackbox-modes' cache of call lookups, read only here */
 #define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record */
 #define HEARD_FILE      "HEARD.BIN"     /* SET > Function > Heard Map's cached spots (SBHEARD1, app/heard.h heard_cache_*); to be written after a fetch and read at CLOCK once the HTTPS fetch is wired (docs/cloud/heard-fetch.md) */
 #define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
@@ -156,6 +156,7 @@
 #define CUBESAT_LOG     "CUBESAT.TXT"   /* cubesat_rx.c: the frames heard, in LOGS, private; CUBESAT.OLD the older part */
 #define CUBESAT_LOG_OLD "CUBESAT.OLD"
 #define NETS_FILE       "NETS.CSV"      /* apps/nets/nets_card.c: the NETS app's net list (docs/NETS.md), read only */
+#define CODEPLUG_FILE   "CODEPLUG.BIN"  /* cp_card.c: the code plug (docs/CODEPLUG.md), the builder's card file, read only; \SHACKBOX\CONFIG only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */

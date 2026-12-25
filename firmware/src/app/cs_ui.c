@@ -5,7 +5,9 @@
 #include "dv_cs.h"
 #include "lib.h"
 #include "menu_ui.h"
+#include "cp_tune.h"
 #include "popup.h"
+#include "radio.h"
 #include "settings.h"
 #include "theme.h"
 #include "lang.h"
@@ -61,21 +63,33 @@ void cs_saved(int f, char *out)
     dv_cs_field(p, n, out);
 }
 
+struct cs_put {
+    int f;
+    const char *v;
+};
+
+/* settings_update's: the field written in place, NUL padded */
+static int put_field(struct settings *s, void *arg)
+{
+    const struct cs_put *c = arg;
+    int n, i = 0;
+    char *p = field_of(s, c->f, &n);
+
+    for (; i < n && c->v[i]; i++)
+        p[i] = c->v[i];
+    for (; i < n; i++)
+        p[i] = 0;
+    return 1;
+}
+
 void cs_save(int f, const char *v)
 {
-    struct settings s;
-    char *p;
-    int n, len = 0;
+    struct cs_put c = { f, v };
 
     if (f < 0 || f >= DV_CS_N || !v)
         return;
-    settings_get(&s);
-    p = field_of(&s, f, &n);
-    memset(p, 0, (unsigned)n);
-    while (len < n && v[len])
-        len++;
-    memcpy(p, v, (unsigned)len);
-    settings_set(&s);
+    settings_update(put_field, &c);     /* at once: no other task's change lost between a get and a set */
+    radio_cp_hand = 1;                  /* on a code plug channel: its own until the next pick */
 }
 
 static void header_now(struct dv_cs_header *h)
@@ -122,9 +136,22 @@ static void on_return(lv_event_t *e)
         cs.exit();
 }
 
+/* not while a code plug channel is being set or left: its route, or the
+ * VFO's, would go over what is saved here (cp_tune.h). Said */
+static int not_now(void)
+{
+    int r = cp_tune_stay();
+
+    if (r)
+        menu_ui_note(r == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+    return r;
+}
+
 static void on_cq(lv_event_t *e)
 {
     (void)e;
+    if (not_now())
+        return;
     cs_save(DV_CS_UR, "CQCQCQ  ");
     menu_ui_note(tr(STR_CS_UR_CQCQCQ));
 }
@@ -132,6 +159,8 @@ static void on_cq(lv_event_t *e)
 static void on_direct(lv_event_t *e)
 {
     (void)e;
+    if (not_now())
+        return;
     cs_save(DV_CS_R1, "");
     cs_save(DV_CS_R2, "");
     menu_ui_note(tr(STR_CS_R1_R2_DIRECT_SIMPLEX));
@@ -196,6 +225,8 @@ static void on_kbd(lv_event_t *e)
             return;
         }
     }
+    if (not_now())
+        return;                         /* the keyboard stays: its OK again */
     cs_save(f, out);
     if (f == DV_CS_R1)
         r1_changed(out);
@@ -264,7 +295,7 @@ static void on_rx_ur(lv_event_t *e)
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     char t[40], c[DV_CS_LEN + 1];
 
-    if (i < 0 || i >= HEARD_N || !cs.rx_ur[i][0])
+    if (i < 0 || i >= HEARD_N || !cs.rx_ur[i][0] || not_now())
         return;
     cs_save(DV_CS_UR, cs.rx_ur[i]);
     dv_cs_trim(cs.rx_ur[i], DV_CS_LEN, c);
@@ -279,7 +310,7 @@ static void on_rx_rpt(lv_event_t *e)
     int i = (int)(intptr_t)lv_event_get_user_data(e);
     char t[40];
 
-    if (i < 0 || i >= HEARD_N || !cs.rx_r1[i][0])
+    if (i < 0 || i >= HEARD_N || !cs.rx_r1[i][0] || not_now())
         return;
     cs_save(DV_CS_R1, cs.rx_r1[i]);
     cs_save(DV_CS_R2, cs.rx_r2[i]);

@@ -14,6 +14,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
+#include "stn_touch.h"
 #include "theme.h"
 #include "lang.h"
 
@@ -236,6 +237,41 @@ static void on_return(lv_event_t *e)
         a.exit();
 }
 
+/* a row held (a touch picks it), or a dot of the radar touched: its station;
+ * the place it sent is the world map's (stn_heard.c) */
+static int pick_call(const char *call, struct stn_open *o)
+{
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", call);
+    lv_snprintf(o->h.mode, sizeof o->h.mode, "APRS");
+    o->h.have = 1;
+    for (int i = 0; i < snap.n_rows; i++)
+        if (same(snap.row[i].call, call)) {
+            o->h.ago_s = snap.row[i].age_s;
+            lv_snprintf(o->h.text, sizeof o->h.text, "%s", snap.row[i].comment);
+        }
+    return 1;
+}
+
+static int pick_row(intptr_t r, struct stn_open *o)
+{
+    int i = a.first + (int)r;
+
+    return i >= 0 && i < snap.n_rows ? pick_call(snap.row[i].call, o) : 0;
+}
+
+static int pick_dot(intptr_t user, struct stn_open *o)
+{
+    struct stn_near n;
+    int at = -1;
+
+    (void)user;
+    stn_near_begin(&n, a.radar);
+    for (int i = 0; i < snap.n_dots; i++)
+        if (stn_near(&n, snap.dot[i].x, snap.dot[i].y))
+            at = i;
+    return at >= 0 ? pick_call(snap.dot[at].call, o) : 0;
+}
+
 static void on_row(lv_event_t *e)
 {
     pick(a.first + (int)(intptr_t)lv_event_get_user_data(e));
@@ -277,6 +313,7 @@ static void build_list(int top)
         lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        stn_touch(b, STN_HOLD, pick_row, r);
         a.row[r] = b;
         a.call[r] = l = clipped(b, &ui_font_bold_16, UI_CYAN, 98);
         lv_obj_set_pos(l, 6, 1);
@@ -301,6 +338,7 @@ static void build_radar(int top)
     lv_obj_t *c;
 
     a.radar = ui_box(a.root, 0, top + 2, RADAR_W, RADAR_H);
+    stn_touch(a.radar, STN_TAP, pick_dot, 0);
     lv_obj_set_style_bg_opa(a.radar, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(a.radar, ui_c(0x05080C), 0);
     lv_obj_set_style_border_width(a.radar, 1, 0);

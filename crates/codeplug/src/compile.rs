@@ -341,6 +341,7 @@ fn record(book: &Book, s: usize, i: usize, perm: &[u64], run: u32, out: &mut [u8
             put8(out, 16, kind);
             put8(out, 17, c.rxgroup);
             put8(out, 18, module);
+            put8(out, 19, c.tx_rule as u8);
             put32(out, 20, id);
             put_text(out, 24, 16, text);
             put_text(out, 40, 8, c.rpt1.as_bytes());

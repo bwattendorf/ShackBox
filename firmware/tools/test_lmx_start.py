@@ -12,6 +12,8 @@ bit 0), and this checks that it does, where:
 
   - radio_init() calls sub_lmx_init() after stock_outputs() and ref_start()
     (the GPIO and REFV, the LMX's reference trim);
+  - radio_init() calls rf_init() (the front end's DACs and frames) again
+    after all of these;
   - sub_lmx_init() calls sublink_radio_init(), then forgets the frequency
     sent (sub_sent = 0xFFFFFFFF), so that it goes to the sub-CPU again;
   - main.c's dsp_task calls radio_init() before its first radio_set().
@@ -71,6 +73,13 @@ def main():
     for before in ("stock_outputs", "ref_start"):
         p = at(init, before)
         check(p >= 0 and lmx > p, "radio_init(): sub_lmx_init() not after %s()" % before)
+
+    # the front end's DACs and frames: set up (again) once all of it is up
+    # (2026-12-25: every V/UHF signal gone after a cold start, back with
+    # rf_init() alone, on beta.3 and beta.4)
+    rf = [m.start() for m in re.finditer(r"\brf_init\s*\(", init)]
+    for before in ("stock_outputs", "ref_start", "sub_lmx_init"):
+        check(rf and rf[-1] > at(init, before) >= 0, "radio_init(): no rf_init() after %s()" % before)
 
     sub = body(radio, "sub_lmx_init")
     ask = at(sub, "sublink_radio_init")

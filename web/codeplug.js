@@ -71,14 +71,14 @@
     [19, 'destination name'], [20, 'destination again'], [21, 'destination mode'], [22, 'destination ID'],
     [23, 'destination type'], [24, 'group name'], [25, 'unknown destination'], [26, 'group mode'], [27, 'group full'],
     [28, 'zone name'], [29, 'unknown channel'], [30, 'zone full'], [31, 'callsign'], [32, 'station ID'],
-    [33, 'network or host'], [34, 'site'], [40, 'text cut'], [41, 'value dropped'], [42, 'destination dropped'],
+    [33, 'network or host'], [34, 'site'], [35, 'transmit rule'], [40, 'text cut'], [41, 'value dropped'], [42, 'destination dropped'],
     [43, 'merged'], [44, 'differs from earlier row'], [45, 'ID on two callsigns'], [50, 'RX only: TX off'],
     [51, 'RX only: mode'], [52, 'RX only: RX outside band plan'], [53, 'RX only: TX outside band plan']];
   var W = {
     Header: 1, Fields: 2, Ch: 3, ChRepeat: 4, Name: 5, Mode: 6, Rx: 7, NotCovered: 8, Tx: 9, Code: 10, Dest: 11, RxGroup: 12,
     Rpt: 13, Tone: 14, Skip: 15, Position: 16, Comment: 17, Full: 18, DestName: 19, DestRepeat: 20, DestMode: 21, DestId: 22,
     DestType: 23, GroupName: 24, GroupMember: 25, GroupMode: 26, GroupFull: 27, ZoneName: 28, ZoneChannel: 29, ZoneFull: 30,
-    PersonCall: 31, PersonId: 32, DestNetwork: 33, Site: 34, NameCut: 40, Dropped: 41, DestDropped: 42, Merged: 43,
+    PersonCall: 31, PersonId: 32, DestNetwork: 33, Site: 34, TxRule: 35, NameCut: 40, Dropped: 41, DestDropped: 42, Merged: 43,
     PersonConflict: 44, IdShared: 45, RxOnlyOff: 50, RxOnlyMode: 51, RxOnlyRxBand: 52, RxOnlyTxBand: 53
   };
   function whyText(w) { for (var i = 0; i < WHYS.length; i++) if (WHYS[i][0] === w) return WHYS[i][1]; return '?'; }
@@ -332,8 +332,11 @@
   }
 
   // ---------------------------------------------------------------- rows
+  // a channel's transmit rule (TXRULE), as CODEPLUG.BIN numbers them: asked
+  // at a key-up, and only ever refuses one
+  var RULES = ['ALWAYS', 'FREE', 'CCFREE'], RULE_FREE = 1, RULE_CC = 2;
   var CHAN_HEADS = ['CH', 'NAME', 'SITE', 'MODE', 'RX', 'TX', 'CODE', 'DEST', 'RXGROUP', 'RPT1', 'RPT2', 'TXTONE',
-    'RXTONE', 'SKIP', 'LAT', 'LON', 'COMMENT'];
+    'RXTONE', 'SKIP', 'LAT', 'LON', 'COMMENT', 'TXRULE'];
   var C = {}; CHAN_HEADS.forEach(function (h, i) { C[h] = i; });
   var DEST_HEADS = ['NAME', 'MODE', 'ID', 'TYPE', 'NETWORK', 'MODULE', 'HOST', 'PORT'];
   var D = {}; DEST_HEADS.forEach(function (h, i) { D[h] = i; });
@@ -546,8 +549,10 @@
     } else if (lat !== '' || lon !== '') no(W.Position);
     var comment = row.get(C.COMMENT, W.Comment);
     if (comment.length > COMMENT_LEN || !printable(comment)) no(W.Comment);
+    var rule = RULES.indexOf(row.get(C.TXRULE, W.TxRule).toUpperCase() || 'ALWAYS');
+    if (rule < 0 || (rule === RULE_CC && mode !== M.DMR)) no(W.TxRule);
     return { ch: ch, name: name, site: site, mode: mode, narrow: narrow, rx: rx, tx: tx, code: code, dest: dest,
-      rxgroup: rxgroup, rpt1: rpt1, rpt2: rpt2, txSq: txSq, rxSq: rxSq, skip: skip, pos: pos, comment: comment };
+      rxgroup: rxgroup, rpt1: rpt1, rpt2: rpt2, txSq: txSq, rxSq: rxSq, skip: skip, pos: pos, comment: comment, rule: rule };
   };
 
   // Target: {k:'none'} {k:'dest', i} {k:'num', v} {k:'call', s}
@@ -574,6 +579,7 @@
     var o = this.chans[i];
     if (o.site === '') o.site = c.site;
     if (o.pos === null) o.pos = c.pos;
+    if (o.rule !== c.rule) o.rule = o.rule && c.rule ? RULE_FREE : o.rule || c.rule;   // none lost; two different: FREE
   };
 
   function byteCmp(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
@@ -732,7 +738,7 @@
     return [c.ch, field(c.name), field(c.site), modeText(c.mode, c.narrow), mhz(c.rx),
       c.tx === 0 ? 'OFF' : c.tx !== c.rx ? mhz(c.tx) : '', codeText(c.code), dest, g, field(c.rpt1), field(c.rpt2),
       sqText(c.txSq), sqText(c.rxSq), c.skip ? 'Y' : '', c.pos ? deg(c.pos[0]) : '', c.pos ? deg(c.pos[1]) : '',
-      field(c.comment)].join(',') + '\r\n';
+      field(c.comment), c.rule ? RULES[c.rule] : ''].join(',') + '\r\n';
   }
   function writeChannels(book) {
     return header(TITLES.channels, CHAN_HEADS) + book.chans.map(function (c) { return channelLine(book, c); }).join('');
@@ -820,12 +826,16 @@
 
   // ---------------------------------------------------------------- export: AnyTone
   var AT_CHANNEL_HEADS = ['No.', 'Channel Name', 'Receive Frequency', 'Transmit Frequency', 'Channel Type', 'Band Width',
-    'CTCSS/DCS Decode', 'CTCSS/DCS Encode', 'Contact', 'Contact Call Type', 'Contact TG/DMR ID', 'Color Code', 'Slot',
-    'Receive Group List', 'PTT Prohibit'];
+    'CTCSS/DCS Decode', 'CTCSS/DCS Encode', 'Contact', 'Contact Call Type', 'Contact TG/DMR ID',
+    'Busy Lock/TX Permit', 'Color Code', 'Slot', 'Receive Group List', 'PTT Prohibit'];
   var AT_TALKGROUP_HEADS = ['No.', 'Radio ID', 'Name', 'Call Type', 'Call Alert'];
   var AT_ZONE_HEADS = ['Zone Name', 'Zone Channel Member', 'Zone Channel Member RX Frequency'];
   function atTone(s) { return s === null ? 'Off' : sqText(s); }
   function atCallType(kind) { return kind === 2 ? 'Private Call' : kind === 3 ? 'All Call' : 'Group Call'; }
+  function atPermit(c, digital) {
+    if (!digital) return c.rule ? 'Busy' : 'Off';
+    return ['Always', 'Channel Free', 'Different Color Code'][c.rule];
+  }
   function atChannelMode(c) { return c.mode === M.FM || c.mode === M.DMR; }
   function anytoneChannels(book) {
     var out = AT_CHANNEL_HEADS.join(',') + '\r\n', n = 0;
@@ -841,7 +851,7 @@
       var cc = '', ts = '';
       if (c.code.k === 'dmr') { cc = String(c.code.a); ts = String(c.code.b); }
       out += [n, field(c.name), mhz(c.rx), mhz(c.tx === 0 ? c.rx : c.tx), digital ? 'D-Digital' : 'A-Analog',
-        (c.narrow || digital) ? '12.5K' : '25K', atTone(c.rxSq), atTone(c.txSq), contact, callType, id, cc, ts,
+        (c.narrow || digital) ? '12.5K' : '25K', atTone(c.rxSq), atTone(c.txSq), contact, callType, id, atPermit(c, digital), cc, ts,
         'None', c.tx === 0 ? 'On' : 'Off'].join(',') + '\r\n';
     });
     return out;
@@ -1011,6 +1021,7 @@
             out += head(c) + 'reflector link left out (set to CQCQCQ)\r\n'; any = true;
           }
         }
+        if (f !== 'anytone' && c.rule) { out += head(c) + 'transmit rule left out\r\n'; any = true; }
       });
       if (!any) out += '  (nothing left out)\r\n';
     });
@@ -1132,13 +1143,21 @@
   var AT_COLS = [['Channel Name'], ['Receive Frequency'], ['Transmit Frequency'], ['Channel Type'], ['Band Width'],
     ['CTCSS/DCS Decode'], ['CTCSS/DCS Encode'], ['Contact', 'Contact/TG'], ['Contact Call Type', 'Contact/TG Call Type'],
     ['Contact TG/DMR ID', 'Contact/TG TG/DMR ID'], ['Color Code', 'RX Color Code'], ['Slot'], ['Receive Group List'],
-    ['PTT Prohibit'], ['No.']];
+    ['PTT Prohibit'], ['No.'], ['Busy Lock/TX Permit', 'TX Permit', 'Busy Lock']];
+  // the transmit rule nearest a "Busy Lock/TX Permit", and whether it is the
+  // same rule (crates/codeplug/src/anytone.rs permit)
+  function permit(v, digital) {
+    v = v.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (v === '' || v.indexOf('always') >= 0) return [0, true];
+    if (v.indexOf('different') >= 0 || v.indexOf('codefree') >= 0) return digital ? [RULE_CC, true] : [RULE_FREE, false];
+    return [RULE_FREE, v.indexOf('free') >= 0 || v.indexOf('busy') >= 0];
+  }
   function has(s, w) { return lower(s).indexOf(lower(w)) >= 0; }
   function anytone(files, book, opts, sink) {
     importDests(files.talkgroups || '', book, sink);
     var next = 1;
     rows(files.channel || '', F.Channels, AT_COLS, [1, 3], sink, function (line, f) {
-      var row = new Row(17), notes = new Notes(), ch = book.freeCh(next);
+      var row = new Row(CHAN_HEADS.length), notes = new Notes(), ch = book.freeCh(next);
       if (ch === null) { sink.put(F.Channels, line, W.Full); return; }
       next = ch + 1;
       row.set(C.CH, chText(ch));
@@ -1169,6 +1188,9 @@
         row.set(C.TXTONE, unset(f[6]));
         row.set(C.RXTONE, unset(f[5]));
       }
+      var p = permit(unset(f[15]), digital);
+      row.set(C.TXRULE, RULES[p[0]]);
+      if (!p[1]) notes.add(W.Dropped);
       addImported(book, row, notes, opts, F.Channels, line, sink);
     });
     book.sortChannels();
@@ -1238,7 +1260,7 @@
     var next = 1, delim = sniffDelim(files.channels || '');
     var fix = function (s) { return (delim === ';' ? numFix(s) : trim(s)).slice(0, 24); };
     rows(files.channels || '', F.Channels, GD_COLS, [1, 2], sink, function (line, f) {
-      var row = new Row(17), notes = new Notes(), ch = book.freeCh(next);
+      var row = new Row(CHAN_HEADS.length), notes = new Notes(), ch = book.freeCh(next);
       if (ch === null) { sink.put(F.Channels, line, W.Full); return; }
       next = ch + 1;
       row.set(C.CH, chText(ch));
@@ -1298,7 +1320,7 @@
   function icom(text, book, opts, sink) {
     var next = 1;
     rows(text, F.Channels, IC_COLS, [2, 6], sink, function (line, f) {
-      var row = new Row(17), notes = new Notes(), ch = book.freeCh(next);
+      var row = new Row(CHAN_HEADS.length), notes = new Notes(), ch = book.freeCh(next);
       if (ch === null) { sink.put(F.Channels, line, W.Full); return; }
       next = ch + 1;
       row.set(C.CH, chText(ch));
@@ -1374,7 +1396,7 @@
   function icomMem(text, book, opts, sink) {
     var next = 1;
     rows(text, F.Channels, IM_COLS, [IM_FREQ], sink, function (line, f) {
-      var row = new Row(17), notes = new Notes(), ch = book.freeCh(next);
+      var row = new Row(CHAN_HEADS.length), notes = new Notes(), ch = book.freeCh(next);
       if (ch === null) { sink.put(F.Channels, line, W.Full); return; }
       next = ch + 1;
       row.set(C.CH, chText(ch));
@@ -1537,7 +1559,7 @@
     else if (ieq(dup, 'off')) tx = null;
     else no(W.Tx);
     var sq = chirpSquelch(f);
-    var r = new Row(17);
+    var r = new Row(CHAN_HEADS.length);
     r.set(C.CH, chText(ch));
     if (r.setCut(C.NAME, f[1], NAME_LEN)) notes.add(W.NameCut);
     if (r.setCut(C.COMMENT, f[14], COMMENT_LEN)) notes.add(W.NameCut);
@@ -1684,7 +1706,7 @@
           if (c.dest.k === 'num') { kind = 1; id = c.dest.v; }
           else if (c.dest.k === 'call') { kind = 5; txt = c.dest.s; }
           else if (c.dest.k === 'dest') { var d = book.dests[c.dest.i]; kind = d.kind; id = d.id; txt = d.name; module = d.module; di = c.dest.i; }
-          u8(at + 16, kind); u8(at + 17, c.rxgroup); u8(at + 18, module); u32(at + 20, id); text(at + 24, 16, txt);
+          u8(at + 16, kind); u8(at + 17, c.rxgroup); u8(at + 18, module); u8(at + 19, c.rule); u32(at + 20, id); text(at + 24, 16, txt);
           text(at + 40, 8, c.rpt1); text(at + 48, 8, c.rpt2); sq(at + 56, c.txSq); sq(at + 60, c.rxSq);
           u32(at + 64, c.pos ? c.pos[0] : 0); u32(at + 68, c.pos ? c.pos[1] : 0);
           text(at + 72, 16, c.name); text(at + 88, 24, c.comment); text(at + 112, 10, c.site); u16(at + 122, di);

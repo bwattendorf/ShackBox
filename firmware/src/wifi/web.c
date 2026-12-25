@@ -51,6 +51,10 @@
  *                             the stations decoded, solar values
  *                             (app/hc_feed.h); whole JSON, never half a
  *                             station
+ *   GET  /hamclock/station.json?c=CALL&g=GRID&p=PW  what the radio's
+ *                             station page says of CALL (app/stn_text.h
+ *                             stn_json; GRID the place it sent, "" none);
+ *                             "whole":0 while the card is still read
  *   GET  /hamclock/world.map?p=PW  WORLD.MAP's bytes from the card
  *                             (app/hc_card.h), held until the remote task
  *                             has read it; 404 if there is none
@@ -141,6 +145,10 @@
 #include "../app/web_kbd.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
+#include "../app/stn_card.h"
+#include "../app/stn_ui.h"
+#include "../app/timeset.h"
+#include "../drivers/gps.h"
 #include "../app/world_feed.h"
 #include "settings.h"
 #include "shackbox_webptt.h"
@@ -988,10 +996,47 @@ static void hc_map_reply(struct conn *c)
     }
 }
 
+/* one station from every source (stn_card.h), for the page's own pop-up:
+ * the radio's screen and what it shows are left alone */
+static void hc_station_reply(struct conn *c, const char *q)
+{
+    struct stn_view v;
+    struct stn_info i;
+    struct stn_q s;
+    char typed[24];
+    int n;
+
+    memset(&v, 0, sizeof v);
+    memset(&s, 0, sizeof s);
+    if (!param(q, "c", typed, sizeof typed) || stn_norm(typed, s.call)) {
+        reply_short(c, "400 Bad Request");
+        return;
+    }
+    (void)param(q, "g", s.grid, sizeof s.grid);
+    v.whole = stn_ask(&s, STN_ASK_LOGS, &i);
+    v.i = &i;
+    v.now = timeset_unix(&gps, now_ms());
+    v.have_own = stn_own_place(&v.own_lat_e6, &v.own_lon_e6);
+    if (!hc_take(c, STN_JSON_MAX)) {
+        reply_short(c, "503 Service Unavailable");      /* the page asks again */
+        return;
+    }
+    n = stn_json(&v, hc_buf, STN_JSON_MAX);
+    if (n <= 0) {
+        hc_give_back();
+        reply_short(c, "500 Internal Server Error");
+        return;
+    }
+    reply_start(c, "200 OK", "application/json", n);
+    c->body = B_HC;
+    c->src = (const uint8_t *)hc_buf;
+    c->src_left = (uint32_t)n;
+}
+
 /* the HamClock page's (docs/HAMCLOCK_WEB.md); 0 if @path is not one. The
  * page and its script for anyone, as the other pages; the rest with the
  * password when one is set. */
-static int serve_hamclock(struct conn *c, const char *path, int authorised, int post)
+static int serve_hamclock(struct conn *c, const char *path, const char *q, int authorised, int post)
 {
     int n;
 
@@ -1026,6 +1071,10 @@ static int serve_hamclock(struct conn *c, const char *path, int authorised, int 
         c->body = B_HC;
         c->src = (const uint8_t *)hc_buf;
         c->src_left = (uint32_t)n;
+        return 1;
+    }
+    if (!post && !strcmp(path, "station.json")) {
+        hc_station_reply(c, q);
         return 1;
     }
     if (!post && !strcmp(path, "world.map")) {
@@ -1349,7 +1398,7 @@ static void serve(struct conn *c, char *body, int body_len)
         serve_login(c, body, body_len);
         return;
     }
-    if (serve_hamclock(c, path, a_page(path) || authorised(q, cookie), post))
+    if (serve_hamclock(c, path, q, a_page(path) || authorised(q, cookie), post))
         return;
     if (serve_bbs(c, path, q, a_page(path) || authorised(q, cookie)))
         return;

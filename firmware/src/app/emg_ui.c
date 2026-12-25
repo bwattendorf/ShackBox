@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "charger.h"
+#include "cp_tune.h"
 #include "dig_ui.h"
 #include "display.h"
 #include "emg.h"
@@ -20,6 +21,7 @@
 #include "radio.h"
 #include "sd_paths.h"
 #include "settings.h"
+#include "stn_offer.h"
 #include "theme.h"
 
 #undef LOG_TAG
@@ -41,6 +43,7 @@ static struct {
     void (*exit)(void), (*close)(void);
     int built, by_key, on, top;              /* on: confirmed, emergency mode */
     struct emg_confirm confirm;
+    struct cp_tune_way cp_from;         /* the code plug channel the page was opened on (cp_tune.h) */
     struct emg_saved saved;
     struct emg_mem *mem;
     int wait_mem;                       /* the last block still being written out: asked again */
@@ -258,6 +261,8 @@ static int tune(int i)
         menu_ui_note(tr(STR_EMG_CANNOT_TUNE));
         return -1;
     }
+    if (!u.saved.tuned)
+        cp_tune_from(&u.cp_from);
     emg_tuning(&u.saved, hz_now(), radio.mode);         /* the first time: what to go back to */
     radio_request(n.freq_hz, mode);
     return 0;
@@ -378,11 +383,22 @@ static void on_call(const char *text)
     u.want_note = u.call[0] != 0;       /* the note's entry once this one has closed */
 }
 
+/* the call being typed: the station's name and state offered beside it */
+static void watch_call(const char *text, char *note, int size, uint32_t *colour)
+{
+    (void)note;
+    (void)size;
+    (void)colour;
+    stn_offer_call(text);
+}
+
 static void on_log(lv_event_t *e)
 {
     (void)e;
-    if (u.on)
+    if (u.on) {
         ui_entry_open(tr(STR_EMG_ENTRY_CALL), UI_ENTRY_CALL, "", 10, on_call);
+        ui_entry_watch(watch_call);
+    }
 }
 
 static void on_return(lv_event_t *e)
@@ -557,6 +573,7 @@ void emg_ui_update(void)
         u.want_note = 0;
         ui_entry_open(tr(STR_EMG_ENTRY_NOTE), UI_ENTRY_CALL, "", UI_ENTRY_MAX, on_note);
     }
+    stn_offer_poll();
     take_files();
     src = emg_stamp(&gps, now, &d, &tm);
     if (src < 0)
@@ -619,7 +636,7 @@ void emg_ui_closed(void)
         display_backlight = look.backlight;
         display_saver_min = look.saver_min;
     }
-    if (back & EMG_BACK_RADIO)
+    if ((back & EMG_BACK_RADIO) && !cp_tune_home(&u.cp_from, hz, mode))
         radio_request(hz, mode);        /* the radio as the page found it */
     if (u.mem)
         emg_card_close(u.mem);          /* the rest written, the block freed */

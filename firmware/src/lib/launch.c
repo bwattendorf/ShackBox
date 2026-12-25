@@ -250,6 +250,12 @@ int launch_in_put(uint8_t *half, uint32_t seq, const struct launch_in *in)
         launch_tune_put(b, &in->tune);
         r |= launch_w_add(&w, LT_TUNE, b, LAUNCH_TUNE_LEN);
     }
+    if (in->has_cp) {
+        uint8_t c[LAUNCH_CP_LEN];
+
+        launch_cp_put(c, &in->cp);
+        r |= launch_w_add(&w, LT_CP, c, sizeof c);
+    }
     for (unsigned at = 0; at < in->args_len && at < sizeof in->args; ) {
         unsigned n = strlen(in->args + at);
 
@@ -278,6 +284,9 @@ int launch_in_get(const uint8_t *half, uint32_t seq, struct launch_in *in)
         case LT_TUNE:
             launch_tune_get(d, len, &in->tune);
             in->has_tune = 1;
+            break;
+        case LT_CP:
+            in->has_cp = (uint8_t)launch_cp_get(d, len, &in->cp);
             break;
         case LT_ARG:
             add_arg(in, (const char *)d, len);  /* a bad one or no room: left out */

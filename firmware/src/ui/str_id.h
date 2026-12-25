@@ -109,6 +109,7 @@ enum str_id {
     STR_MENU_RPTDIR,
     STR_MENU_PRESETS,
     STR_MENU_WEATHER,
+    STR_MENU_CODEPLUG,
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
@@ -342,6 +343,8 @@ enum str_id {
     STR_NAV_DIGI_PRESETS_ONE_TAP,
     STR_NAV_DIGI_WEATHER,
     STR_NAV_DIGI_WEATHER_CACHED,
+    STR_NAV_DIGI_CODEPLUG,
+    STR_NAV_DIGI_CODEPLUG_PICK,
     STR_NAV_DIGI_VMEM,
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_DIGI_FIELD_DAY,
@@ -2630,15 +2633,77 @@ enum str_id {
     STR_WX_DONE_NO_ANSWER,
     STR_WX_NEED_WIFI,
     STR_WX_ALERT_MORE,
-    STR_LOOKUP_TITLE,
-    STR_LOOKUP_CARD_ONLY,
-    STR_LOOKUP_READING,
-    STR_LOOKUP_NONE,
-    STR_LOOKUP_NO_FILE,
-    STR_LOOKUP_NO_CARD,
-    STR_LOOKUP_BAD_FILE,
-    STR_LOOKUP_NO_MEM,
-    STR_LOOKUP_NO_CALL,
+    STR_STN_TITLE_ID,
+    STR_STN_NAME,
+    STR_STN_PLACE,
+    STR_STN_WHERE,
+    STR_STN_IDS,
+    STR_STN_HEARD,
+    STR_STN_LOGS,
+    STR_STN_SAVED,
+    STR_STN_LOOK_UP,
+    STR_STN_SAVED_KEY,
+    STR_STN_BACK_KEY,
+    STR_STN_INFO_KEY,
+    STR_STN_LOOKING,
+    STR_STN_SRC_SENT,
+    STR_STN_SRC_CONTACT,
+    STR_STN_SRC_PEOPLE,
+    STR_STN_SRC_PREFIX,
+    STR_STN_AGO_NOW,
+    STR_STN_AGO_MIN,
+    STR_STN_AGO_H,
+    STR_STN_AGO_DAYS,
+    STR_STN_NO_NAME,
+    STR_STN_NO_CALL,
+    STR_STN_NOT_A_CALL,
+    STR_STN_NO_COUNTRY,
+    STR_STN_ABOUT_KM,
+    STR_STN_NO_OWN,
+    STR_STN_ITS_HOME,
+    STR_STN_NO_IDS,
+    STR_STN_NOT_HEARD,
+    STR_STN_HEARD_HERE,
+    STR_STN_IN_TEXT,
+    STR_STN_NOT_KEPT,
+    STR_STN_ONE_CONTACT,
+    STR_STN_CONTACTS,
+    STR_STN_LAST_ON,
+    STR_STN_NEWEST_LOGS,
+    STR_STN_NO_CONTACT,
+    STR_STN_NO_CONTACT_CUT,
+    STR_STN_NO_LOG,
+    STR_STN_LOG_BAD,
+    STR_STN_LOG_APPS,
+    STR_STN_LOG_EMG,
+    STR_STN_LOG_POTA,
+    STR_STN_LOG_CONTEST,
+    STR_STN_SAVED_DXCC,
+    STR_STN_SAVED_YES,
+    STR_STN_SAVED_MISS,
+    STR_STN_SAVED_NONE,
+    STR_STN_SAVED_BAD,
+    STR_STN_ST_WAIT,
+    STR_STN_ST_FOUND,
+    STR_STN_ST_MISS,
+    STR_STN_ST_NOFILE,
+    STR_STN_ST_BAD,
+    STR_STN_ST_NOID,
+    STR_STN_ST_NOCARD,
+    STR_STN_ST_NOMEM,
+    STR_STN_ST_NOBUILD,
+    STR_STN_ST_CHECKING,
+    STR_STN_WHY_NO_TLS,
+    STR_STN_WHY_OFF,
+    STR_STN_WHY_NO_WIFI,
+    STR_STN_WHY_NO_ACCOUNT,
+    STR_STN_WHY_REFUSED,
+    STR_STN_WHY_NO_SUB,
+    STR_STN_WHY_DAILY,
+    STR_STN_WHY_WAIT,
+    STR_STN_WHY_NOT_LISTED,
+    STR_STN_SENDING,
+    STR_STN_CARD_ONLY,
     STR_MORSE_TAB_BOOK,
     STR_MORSE_PLAY,
     STR_MORSE_PAUSE,
@@ -3096,6 +3161,48 @@ enum str_id {
     STR_MENU_SELCAL,
     STR_NAV_DIGI_SELCAL,
     STR_NAV_DIGI_SELCAL_WHAT,
+    STR_CP_ZONES,
+    STR_CP_SITE,
+    STR_CP_CALL,
+    STR_CP_NEAR,
+    STR_CP_MORE,
+    STR_CP_T_ZONES,
+    STR_CP_T_ALL,
+    STR_CP_T_ZONE,
+    STR_CP_T_SITE,
+    STR_CP_T_CALLS,
+    STR_CP_T_NEAR,
+    STR_CP_NO_FILE,
+    STR_CP_CHECKING,
+    STR_CP_REFUSED,
+    STR_CP_READING,
+    STR_CP_EMPTY,
+    STR_CP_CARD_ERROR,
+    STR_CP_NO_SITE,
+    STR_CP_GPS_OFF,
+    STR_CP_NO_FIX,
+    STR_CP_CALL_PROMPT,
+    STR_CP_PICKED,
+    STR_CP_NOTE,
+    STR_CP_TUNED,
+    STR_CP_TUNED_RX,
+    STR_CP_CANNOT_TUNE,
+    STR_CP_NOT_SET,
+    STR_CP_N_SHIFT,
+    STR_CP_N_TONE,
+    STR_CP_N_DV,
+    STR_CP_N_ROUTE,
+    STR_CP_N_NARROW,
+    STR_CP_N_RPT,
+    STR_CP_TUNED_RX_PARTS,
+    STR_CP_PICK_BUSY,
+    STR_CP_TRANSMITTING,
+    STR_CP_ON,
+    STR_CP_ON_NAME,
+    STR_CP_ON_RX,
+    STR_CP_LOST,
+    STR_CP_RULE_FREE,
+    STR_CP_RULE_CC,
     STR_N
 };
 
@@ -3204,6 +3311,7 @@ enum str_id {
 #define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_PRESETS_EN "PRESETS"
 #define STR_MENU_WEATHER_EN "WEATHER"
+#define STR_MENU_CODEPLUG_EN "CODE PLUG"
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
@@ -3437,6 +3545,8 @@ enum str_id {
 #define STR_NAV_DIGI_PRESETS_ONE_TAP_EN "one-tap: tune and open a page; never transmits"
 #define STR_NAV_DIGI_WEATHER_EN "WEATHER"
 #define STR_NAV_DIGI_WEATHER_CACHED_EN "forecast, alerts and space weather from the card"
+#define STR_NAV_DIGI_CODEPLUG_EN "CODE PLUG"
+#define STR_NAV_DIGI_CODEPLUG_PICK_EN "zones, channels, call search and nearest, from CODEPLUG.BIN"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
@@ -3688,8 +3798,8 @@ enum str_id {
 #define STR_DISP_THEME_CARD_EN "%s (card)"
 #define STR_DISP_THEME_READING_EN "reading %s"
 #define STR_DISP_STARTUP_CW_EN "Start-up Morse"
-#define STR_DISP_STARTUP_CW_NOTE_EN "Start-up Morse plays at power-up on Dec 24 and 25 only, on the speaker."
-#define STR_DISP_STARTUP_CW_KBD_EN "Plays at power-up on Dec 24-25. {MYCALL}: your call (SET > My Station)"
+#define STR_DISP_STARTUP_CW_NOTE_EN "Start-up Morse plays at power-up from Dec 24 to Jan 1, on the speaker."
+#define STR_DISP_STARTUP_CW_KBD_EN "Plays at power-up on Dec 24 to Jan 1. {MYCALL}: your call (SET > My Station)"
 #define STR_THEME_CLASSIC_EN "Classic"
 #define STR_THEME_NIGHT_EN "Night"
 #define STR_THEME_CONTRAST_EN "High contrast"
@@ -5725,15 +5835,77 @@ enum str_id {
 #define STR_WX_DONE_NO_ANSWER_EN "no answer"
 #define STR_WX_NEED_WIFI_EN "Fetching waits for Wi-Fi joined and the GPS time"
 #define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
-#define STR_LOOKUP_TITLE_EN "LOOKUP %s"
-#define STR_LOOKUP_CARD_ONLY_EN "From the card's cache only: nothing is fetched"
-#define STR_LOOKUP_READING_EN "Reading %s ..."
-#define STR_LOOKUP_NONE_EN "%s: no lookup cached on the card"
-#define STR_LOOKUP_NO_FILE_EN "No lookups on the card (%s)"
-#define STR_LOOKUP_NO_CARD_EN "No card"
-#define STR_LOOKUP_BAD_FILE_EN "%s could not be read (too big, or no memory)"
-#define STR_LOOKUP_NO_MEM_EN "Not enough memory: close the page, try again"
-#define STR_LOOKUP_NO_CALL_EN "No call sign in that message"
+#define STR_STN_TITLE_ID_EN "ID %lu"
+#define STR_STN_NAME_EN "NAME"
+#define STR_STN_PLACE_EN "PLACE"
+#define STR_STN_WHERE_EN "WHERE"
+#define STR_STN_IDS_EN "IDs"
+#define STR_STN_HEARD_EN "HEARD"
+#define STR_STN_LOGS_EN "LOGS"
+#define STR_STN_SAVED_EN "ONLINE"
+#define STR_STN_LOOK_UP_EN "LOOK UP"
+#define STR_STN_SAVED_KEY_EN "SAVED"
+#define STR_STN_BACK_KEY_EN "STATION"
+#define STR_STN_INFO_KEY_EN "STATION"
+#define STR_STN_LOOKING_EN "looking ..."
+#define STR_STN_SRC_SENT_EN "sent"
+#define STR_STN_SRC_CONTACT_EN "your contact"
+#define STR_STN_SRC_PEOPLE_EN "code plug"
+#define STR_STN_SRC_PREFIX_EN "call prefix"
+#define STR_STN_AGO_NOW_EN "just now"
+#define STR_STN_AGO_MIN_EN "%d min ago"
+#define STR_STN_AGO_H_EN "%d h ago"
+#define STR_STN_AGO_DAYS_EN "%d days ago"
+#define STR_STN_NO_NAME_EN "not known: see below where it was looked for"
+#define STR_STN_NO_CALL_EN "its callsign is not known, only its ID"
+#define STR_STN_NOT_A_CALL_EN "not a callsign"
+#define STR_STN_NO_COUNTRY_EN "no country has this call's prefix"
+#define STR_STN_ABOUT_KM_EN "%sabout %lu km  %d° %s"
+#define STR_STN_NO_OWN_EN "(no distance: no GPS fix, no own grid set)"
+#define STR_STN_ITS_HOME_EN "home"
+#define STR_STN_NO_IDS_EN "none known"
+#define STR_STN_NOT_HEARD_EN "not heard since the radio was switched on"
+#define STR_STN_HEARD_HERE_EN "heard here"
+#define STR_STN_IN_TEXT_EN "in the text received here"
+#define STR_STN_NOT_KEPT_EN "this app keeps no list of what it heard"
+#define STR_STN_ONE_CONTACT_EN "%d contact"
+#define STR_STN_CONTACTS_EN "%d contacts"
+#define STR_STN_LAST_ON_EN ", last %04d-%02d-%02d %s %s"
+#define STR_STN_NEWEST_LOGS_EN "(newest logs)"
+#define STR_STN_NO_CONTACT_EN "no contact with it in the card's logs"
+#define STR_STN_NO_CONTACT_CUT_EN "no contact with it in the newest logs"
+#define STR_STN_NO_LOG_EN "no log on the card yet"
+#define STR_STN_LOG_BAD_EN "a log could not be read"
+#define STR_STN_LOG_APPS_EN "app log"
+#define STR_STN_LOG_EMG_EN "net log"
+#define STR_STN_LOG_POTA_EN "POTA log"
+#define STR_STN_LOG_CONTEST_EN "contest log"
+#define STR_STN_SAVED_DXCC_EN "answer saved: DXCC %d, CQ %d, ITU %d"
+#define STR_STN_SAVED_YES_EN "answer saved: see SAVED"
+#define STR_STN_SAVED_MISS_EN "no saved answer for it"
+#define STR_STN_SAVED_NONE_EN "no saved answers on the card"
+#define STR_STN_SAVED_BAD_EN "the saved answers could not be read"
+#define STR_STN_ST_WAIT_EN "looking"
+#define STR_STN_ST_FOUND_EN "found"
+#define STR_STN_ST_MISS_EN "not in it"
+#define STR_STN_ST_NOFILE_EN "not on the card"
+#define STR_STN_ST_BAD_EN "damaged"
+#define STR_STN_ST_NOID_EN "needs its ID, not known"
+#define STR_STN_ST_NOCARD_EN "no SD card"
+#define STR_STN_ST_NOMEM_EN "no memory: close a page"
+#define STR_STN_ST_NOBUILD_EN "not in this version"
+#define STR_STN_ST_CHECKING_EN "being checked, try soon"
+#define STR_STN_WHY_NO_TLS_EN "LOOK UP needs a secure link that checks the server, which this version does not have. Nothing was sent."
+#define STR_STN_WHY_OFF_EN "The online look-up is off (nothing was sent)"
+#define STR_STN_WHY_NO_WIFI_EN "No Wi-Fi: not looked up"
+#define STR_STN_WHY_NO_ACCOUNT_EN "No login entered: not looked up"
+#define STR_STN_WHY_REFUSED_EN "The service refused the login"
+#define STR_STN_WHY_NO_SUB_EN "QRZ gives the full record to its XML subscribers only"
+#define STR_STN_WHY_DAILY_EN "Today's limit of look-ups is reached"
+#define STR_STN_WHY_WAIT_EN "Too soon after the last look-up: try again shortly"
+#define STR_STN_WHY_NOT_LISTED_EN "The service does not have this call"
+#define STR_STN_SENDING_EN "Station page: not while sending or armed to send"
+#define STR_STN_CARD_ONLY_EN "Saved answers from the card, each as its service gave it. Nothing is fetched."
 #define STR_MORSE_TAB_BOOK_EN "BOOK"
 #define STR_MORSE_PLAY_EN "PLAY"
 #define STR_MORSE_PAUSE_EN "PAUSE"
@@ -6191,6 +6363,48 @@ enum str_id {
 #define STR_MENU_SELCAL_EN "SELCAL"
 #define STR_NAV_DIGI_SELCAL_EN "SELCAL"
 #define STR_NAV_DIGI_SELCAL_WHAT_EN "airband SELCAL alert (card app); RX only"
+#define STR_CP_ZONES_EN "ZONES"
+#define STR_CP_SITE_EN "SITE"
+#define STR_CP_CALL_EN "CALL"
+#define STR_CP_NEAR_EN "NEAR"
+#define STR_CP_MORE_EN "MORE"
+#define STR_CP_T_ZONES_EN "Zones (* all channels)"
+#define STR_CP_T_ALL_EN "All channels"
+#define STR_CP_T_ZONE_EN "Zone %s"
+#define STR_CP_T_SITE_EN "Site %s: its modes"
+#define STR_CP_T_CALLS_EN "Stations from %s"
+#define STR_CP_T_NEAR_EN "Nearest to the GPS position"
+#define STR_CP_NO_FILE_EN "No code plug: put CODEPLUG.BIN in SHACKBOX\\CONFIG (docs/CODEPLUG.md)"
+#define STR_CP_CHECKING_EN "Checking CODEPLUG.BIN: %d%%"
+#define STR_CP_REFUSED_EN "CODEPLUG.BIN refused: %s"
+#define STR_CP_READING_EN "Reading the code plug"
+#define STR_CP_EMPTY_EN "Nothing here"
+#define STR_CP_CARD_ERROR_EN "The code plug could not be read"
+#define STR_CP_NO_SITE_EN "Pick a channel with a site first"
+#define STR_CP_GPS_OFF_EN "GPS is off: no nearest list (SET > GPS)"
+#define STR_CP_NO_FIX_EN "No GPS fix yet: no nearest list"
+#define STR_CP_CALL_PROMPT_EN "Callsign or its first letters (empty: all)"
+#define STR_CP_PICKED_EN "CH %u %s; site %s. %s"
+#define STR_CP_NOTE_EN "On the VFO. Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit."
+#define STR_CP_TUNED_EN "Tuned CH %u %s"
+#define STR_CP_TUNED_RX_EN "Tuned CH %u %s: receive only (its TX is off)"
+#define STR_CP_CANNOT_TUNE_EN "The radio cannot receive CH %u %s"
+#define STR_CP_NOT_SET_EN "; not set: %s"
+#define STR_CP_N_SHIFT_EN "shift"
+#define STR_CP_N_TONE_EN "tone"
+#define STR_CP_N_DV_EN "DV code or destination"
+#define STR_CP_N_ROUTE_EN "D-STAR route"
+#define STR_CP_N_NARROW_EN "narrow FM"
+#define STR_CP_N_RPT_EN "D-STAR repeater shift (not ready in ShackBox)"
+#define STR_CP_TUNED_RX_PARTS_EN "CH %u %s: receive only, not set: %s"
+#define STR_CP_PICK_BUSY_EN "The radio is still tuning to the last pick: touch it again"
+#define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
+#define STR_CP_ON_EN "CH %u"
+#define STR_CP_ON_NAME_EN "CH %u %s"
+#define STR_CP_ON_RX_EN "CH %u %s: receive only"
+#define STR_CP_LOST_EN "CH %u is not in the code plug any more, or was changed: on the VFO"
+#define STR_CP_RULE_FREE_EN "; transmits only when the channel is free"
+#define STR_CP_RULE_CC_EN "; transmits only when its color code is free"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -6299,6 +6513,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_RPTDIR",
     "MENU_PRESETS",
     "MENU_WEATHER",
+    "MENU_CODEPLUG",
     "MENU_VMEM",
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
@@ -6532,6 +6747,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_PRESETS_ONE_TAP",
     "NAV_DIGI_WEATHER",
     "NAV_DIGI_WEATHER_CACHED",
+    "NAV_DIGI_CODEPLUG",
+    "NAV_DIGI_CODEPLUG_PICK",
     "NAV_DIGI_VMEM",
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_DIGI_FIELD_DAY",
@@ -8820,15 +9037,77 @@ static const char *const lang_key_names[STR_N] = {
     "WX_DONE_NO_ANSWER",
     "WX_NEED_WIFI",
     "WX_ALERT_MORE",
-    "LOOKUP_TITLE",
-    "LOOKUP_CARD_ONLY",
-    "LOOKUP_READING",
-    "LOOKUP_NONE",
-    "LOOKUP_NO_FILE",
-    "LOOKUP_NO_CARD",
-    "LOOKUP_BAD_FILE",
-    "LOOKUP_NO_MEM",
-    "LOOKUP_NO_CALL",
+    "STN_TITLE_ID",
+    "STN_NAME",
+    "STN_PLACE",
+    "STN_WHERE",
+    "STN_IDS",
+    "STN_HEARD",
+    "STN_LOGS",
+    "STN_SAVED",
+    "STN_LOOK_UP",
+    "STN_SAVED_KEY",
+    "STN_BACK_KEY",
+    "STN_INFO_KEY",
+    "STN_LOOKING",
+    "STN_SRC_SENT",
+    "STN_SRC_CONTACT",
+    "STN_SRC_PEOPLE",
+    "STN_SRC_PREFIX",
+    "STN_AGO_NOW",
+    "STN_AGO_MIN",
+    "STN_AGO_H",
+    "STN_AGO_DAYS",
+    "STN_NO_NAME",
+    "STN_NO_CALL",
+    "STN_NOT_A_CALL",
+    "STN_NO_COUNTRY",
+    "STN_ABOUT_KM",
+    "STN_NO_OWN",
+    "STN_ITS_HOME",
+    "STN_NO_IDS",
+    "STN_NOT_HEARD",
+    "STN_HEARD_HERE",
+    "STN_IN_TEXT",
+    "STN_NOT_KEPT",
+    "STN_ONE_CONTACT",
+    "STN_CONTACTS",
+    "STN_LAST_ON",
+    "STN_NEWEST_LOGS",
+    "STN_NO_CONTACT",
+    "STN_NO_CONTACT_CUT",
+    "STN_NO_LOG",
+    "STN_LOG_BAD",
+    "STN_LOG_APPS",
+    "STN_LOG_EMG",
+    "STN_LOG_POTA",
+    "STN_LOG_CONTEST",
+    "STN_SAVED_DXCC",
+    "STN_SAVED_YES",
+    "STN_SAVED_MISS",
+    "STN_SAVED_NONE",
+    "STN_SAVED_BAD",
+    "STN_ST_WAIT",
+    "STN_ST_FOUND",
+    "STN_ST_MISS",
+    "STN_ST_NOFILE",
+    "STN_ST_BAD",
+    "STN_ST_NOID",
+    "STN_ST_NOCARD",
+    "STN_ST_NOMEM",
+    "STN_ST_NOBUILD",
+    "STN_ST_CHECKING",
+    "STN_WHY_NO_TLS",
+    "STN_WHY_OFF",
+    "STN_WHY_NO_WIFI",
+    "STN_WHY_NO_ACCOUNT",
+    "STN_WHY_REFUSED",
+    "STN_WHY_NO_SUB",
+    "STN_WHY_DAILY",
+    "STN_WHY_WAIT",
+    "STN_WHY_NOT_LISTED",
+    "STN_SENDING",
+    "STN_CARD_ONLY",
     "MORSE_TAB_BOOK",
     "MORSE_PLAY",
     "MORSE_PAUSE",
@@ -9286,6 +9565,48 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SELCAL",
     "NAV_DIGI_SELCAL",
     "NAV_DIGI_SELCAL_WHAT",
+    "CP_ZONES",
+    "CP_SITE",
+    "CP_CALL",
+    "CP_NEAR",
+    "CP_MORE",
+    "CP_T_ZONES",
+    "CP_T_ALL",
+    "CP_T_ZONE",
+    "CP_T_SITE",
+    "CP_T_CALLS",
+    "CP_T_NEAR",
+    "CP_NO_FILE",
+    "CP_CHECKING",
+    "CP_REFUSED",
+    "CP_READING",
+    "CP_EMPTY",
+    "CP_CARD_ERROR",
+    "CP_NO_SITE",
+    "CP_GPS_OFF",
+    "CP_NO_FIX",
+    "CP_CALL_PROMPT",
+    "CP_PICKED",
+    "CP_NOTE",
+    "CP_TUNED",
+    "CP_TUNED_RX",
+    "CP_CANNOT_TUNE",
+    "CP_NOT_SET",
+    "CP_N_SHIFT",
+    "CP_N_TONE",
+    "CP_N_DV",
+    "CP_N_ROUTE",
+    "CP_N_NARROW",
+    "CP_N_RPT",
+    "CP_TUNED_RX_PARTS",
+    "CP_PICK_BUSY",
+    "CP_TRANSMITTING",
+    "CP_ON",
+    "CP_ON_NAME",
+    "CP_ON_RX",
+    "CP_LOST",
+    "CP_RULE_FREE",
+    "CP_RULE_CC",
 };
 #endif
 
