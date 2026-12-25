@@ -760,7 +760,7 @@ static void requests(void)
             radio_cp_hand = 1;
         }
         done = radio_want_seq;
-        if ((radio_want_hz != radio.hz || mode != radio.mode) && radio_set(radio_want_hz, mode) < 0) {
+        if ((radio_want_hz != radio.hz || mode != radio.mode) && radio_set(radio_want_hz, mode) < 0 && radio_want_seq == done) {
             radio_want_hz = radio.hz;
             radio_want_mode = radio.mode;
         }

@@ -242,7 +242,7 @@ static void radio_turn(void)
         if (hz != radio.hz || mode != radio.mode) {
             if (can_set)
                 set_at(hz, mode);
-            else {
+            else if (radio_want_seq == done) {
                 radio_want_hz = radio.hz;       /* not possible: back to what it is */
                 radio_want_mode = radio.mode;
             }
@@ -2806,6 +2806,40 @@ static void refused_retunes(void)
     }
 }
 
+/* a mode the radio refuses, on the frequency it is on, and the dial turned
+ * while it was being set: the dial's request is carried out, not written
+ * over by what the radio was on */
+static int late_n;
+static void late_dial(void)
+{
+    if (!late_n++)
+        radio_request(MHZ(146.52), RADIO_FM);
+}
+
+static void refused_then_dialled(void)
+{
+    struct sbx_cp_channel rx = made(MHZ(145.61), 0, RADIO_FM), dv = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+
+    rx.ch = 6;
+    dv.ch = 7;
+    mine();
+    pick_c(&rx);
+    CHECK_EQ(cp_tune(&dv, 0), 0);
+    can_set = late_n = 0;
+    between = late_dial;
+    radio_turn();
+    between = 0;
+    CHECK(late_n > 0);
+    CHECK_EQ(radio_want_hz, MHZ(146.52));
+    CHECK(key_up() != TXG_OK);          /* FM, on a D-STAR channel */
+    can_set = 1;
+    for (int i = 0; i < 3; i++)
+        home_turn();
+    CHECK_EQ(radio.hz, MHZ(146.52));
+    CHECK(tx_guard_cp_vfo());
+    settled(TXG_OK);
+}
+
 /* up to five borrowers, picks, the operator's dial, DR's leaving, retunes
  * refused at random, a copy loaded, all of it at any moment of the radio's
  * turn too. A channel's frequency is keyed by that channel's rules only (he
@@ -3108,6 +3142,7 @@ int main(void)
     any_page();
     refused_retunes();
     refused_begins();
+    refused_then_dialled();
     five_borrowers();
     CHECK_EQ(sets, 0);                          /* settings_update only, throughout */
     sbx_cp_done(mem);

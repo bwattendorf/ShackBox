@@ -1619,6 +1619,10 @@ def main():
        and re.search(r"tx_guard_cp_tuned\(done\);\s*\}\s*if\s*\(tx_guard_cp_away\(\) \|\| tx_guard_cp_failed\(\)\)\s*cp_poll\(\);", rp)
        is not None and len(re.findall(r"\bcp_poll\(\);", rp)) == 2 and re.search(r"cp_poll\(\);\s*\}$", rp) is not None,
        "radio_poll(): a request, tx_guard told, then off the channel at once: %s" % at)
+    ok(re.search(r"radio_set\(hz, mode\) < 0\)\s*\{\s*uint32_t irq = pins_irq_off\(\);\s*if\s*\(radio_want_seq == done\)\s*\{\s*"
+                 r"radio_want_hz = radio\.hz;\s*radio_want_mode = radio\.mode;\s*\}\s*pins_irq_restore\(irq\);\s*\}\s*tx_guard_cp_tuned\(done\);", rp)
+       is not None and len(re.findall(r"\bradio_want_(?:hz|mode) = ", rp)) == 2,
+       "radio_poll(): a refused request never written over a newer one")
     pl = body(radio, "cp_poll")
     ok(re.search(r"if\s*\(\(tx_guard_cp_away\(\) \|\| tx_guard_cp_failed\(\)\) && radio_cp_leave\)\s*\{\s*radio_cp_leave\(\);\s*"
                  r"tx_guard_cp_left\(\);\s*\}\s*if\s*\(radio_cp_hand\)\s*\{\s*radio_cp_hand = 0;\s*"

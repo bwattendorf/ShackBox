@@ -3691,8 +3691,13 @@ void radio_poll(void)
             radio_cp_hand = 1;          /* another mode chosen on the channel */
         }
         if ((hz != radio.hz || mode != radio.mode) && radio_set(hz, mode) < 0) {
-            radio_want_hz = radio.hz;   /* not possible: back to what it is */
-            radio_want_mode = radio.mode;
+            uint32_t irq = pins_irq_off();      /* no task's request between the look and the values */
+
+            if (radio_want_seq == done) {
+                radio_want_hz = radio.hz;       /* not possible: back to what it is */
+                radio_want_mode = radio.mode;
+            }                           /* else one asked meanwhile: that one next */
+            pins_irq_restore(irq);
         }
         tx_guard_cp_tuned(done);        /* a code plug pick carried out, or not (tx_guard.h) */
     }
