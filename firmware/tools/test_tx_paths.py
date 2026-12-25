@@ -2766,6 +2766,38 @@ def main():
     tx = files.get(root / "app/ardop_tx.c", "")
     ok(not re.search(r"\btx_guard_ardop_session\(\s*1", tx), "ardop_tx.c only ends the session limit")
 
+    # every page app that transmits (pages.mk TX_PAGE_APPS): Transmit and Max
+    # TX Power are the kit's, read before the radio starts, and the drive
+    # passes tx_drive_of()'s clamp (checked above) as ShackBox's; no file of
+    # an app sets either, keys, or unlocks a bench lock by itself
+    kv = {k: v.split() for k, v in re.findall(r"^(\w+)\s*:=\s*(.*)$", pm, flags=re.M)}
+    kmk = re.sub(r"\\\n", " ", (root / "Makefile").read_text())
+    kitsrc = re.search(r"^KIT_SRC\s*:=\s*(.*)$", kmk, flags=re.M).group(1)
+    every = kitsrc + " " + " ".join(re.search(r"^%s\s*:=\s*(.*)$" % v, kmk, flags=re.M).group(1)
+                                    for v in re.findall(r"\$\((\w+)\)", kitsrc) if re.search(r"^%s\s*:=" % v, kmk, flags=re.M))
+    ok(all(f in every for f in ("app/gen_tx.c", "app/tx_enable.c")) and re.search(r"tx_guard\.c", kmk) is not None,
+       "Makefile KIT_SRC: the shared path and the Transmit settings in every app")
+    ak = strip_comments((root / "apps/kit/app_kit.c").read_text())
+    cr = body(ak, "card_ready")
+    ok(0 <= cr.find("tx_enable_load_carried(") < cr.find("dsp_files_load("),
+       "app_kit.c: Transmit and Max TX Power read before the radio starts")
+    ok(body(ak, "dsp_task").find("dsp_files_wait(") < body(ak, "dsp_task").find("radio_init(") and "dsp_files_wait(" in ak,
+       "app_kit.c: the radio waits for the settings")
+    ok(len(kv.get("TX_PAGE_APPS", [])) >= 7, "pages.mk: TX_PAGE_APPS read")
+    for app in kv.get("TX_PAGE_APPS", []):
+        todo, srcs = list(kv.get(app + "_PAGE", [])), []
+        while todo:
+            w = todo.pop(0)
+            if w.startswith("$("):
+                todo += kv.get(w[2:-1], [])
+            elif w.endswith(".c"):
+                srcs.append(w)
+        text = {f: strip_comments((root / f).read_text(errors="replace")) for f in srcs if (root / f).exists()}
+        ok(any("gen_tx_arm(" in t for t in text.values()), "%s.BIN: a mode on the shared path" % app)
+        for f, t in text.items():
+            ok(not re.search(r"\b(?:tx_guard_set_max_power|tx_guard_set_enabled|tx_enable_\w+|radio_tx_power_set|radio_tx_ask|gen_tx_unlock)\s*\("
+                             r"|\b(?:radio_tx_power|radio_want_tx)\s*=[^=]", t),
+               "%s.BIN: %s sets Transmit, its power or a lock, or keys by itself" % (app, f))
     # XARA.BIN (apps/xara, docs/XARA_APP.md): on gen_tx's AUDIO carrier
     #    only, its own source and bench switch (0); armed only by the
     #    operator's CONNECT after Transmit OFF; the 240-an-hour session
