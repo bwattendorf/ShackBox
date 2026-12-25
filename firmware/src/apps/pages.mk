@@ -13,6 +13,7 @@ PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP
 PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW ROUTE
 PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW DXC
 PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW CUBESAT
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW P25TRUNK
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -56,6 +57,14 @@ DPMR_DISC := lis_start,dpmr_rx_samples,voice_in
 CUBESAT_PAGE := apps/cubesat/cubesat_app.c apps/cubesat/cubesat_ui.c apps/cubesat/cubesat_rx.c \
                 apps/cubesat/cubesat_data.c app/recfile.c
 CUBESAT_STACK := cubesat_task apps/cubesat/cubesat_rx.c:STACK 2048
+# P25 TRUNK (apps/p25trunk): the follower engine (app/p25_trunk.c, which
+# names no radio and ports with the app) runs in the kit's discriminator
+# task (apps/kit/kit_disc.c); receive only, nothing keys. Its own screen
+# functions are p25t_ui_*; TRUNK.CSV is read by the remote task.
+P25TRUNK_PAGE := apps/p25trunk/p25t_app.c apps/p25trunk/p25t_ui.c apps/p25trunk/p25t_run.c \
+                 app/p25_trunk.c apps/kit/kit_disc.c
+P25TRUNK_CALLS := p25t_ui_build,p25t_ui_update,p25t_ui_closed
+P25TRUNK_DISC := lis_start,p25t_rx_samples
 
 # Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
 # TI's host driver; an app adds the connections it makes
@@ -139,3 +148,4 @@ PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/route -Iwifi
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/dxc -Iwifi
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/cubesat -Iwifi
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/p25trunk -Iwifi

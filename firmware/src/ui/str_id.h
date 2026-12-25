@@ -2845,6 +2845,39 @@ enum str_id {
     STR_CUBESAT_TUNED,
     STR_CUBESAT_NO_SAVE,
     STR_CUBESAT_SAT_ROW,
+    STR_NAV_DIGI_P25TRUNK,
+    STR_NAV_DIGI_P25TRUNK_WHAT,
+    STR_P25_HOLD,
+    STR_P25_LOCK,
+    STR_P25_CLEAR,
+    STR_P25_RELOAD,
+    STR_P25_RELOADING,
+    STR_P25_IDLE,
+    STR_P25_HUNTING,
+    STR_P25_ON_CONTROL,
+    STR_P25_ON_CALL,
+    STR_P25_HANG,
+    STR_P25_NO_CALL,
+    STR_P25_NO_SITE,
+    STR_P25_COUNTS,
+    STR_P25_NO_FILE,
+    STR_P25_NO_CC,
+    STR_P25_OFF,
+    STR_P25_TUNING,
+    STR_P25_NO_SIGNAL,
+    STR_P25_NOTE,
+    STR_P25_EV_GRANT,
+    STR_P25_EV_CALL,
+    STR_P25_EV_END,
+    STR_P25_EV_ENC,
+    STR_P25_EV_TDMA,
+    STR_P25_EV_BLOCKED,
+    STR_P25_EV_OOR,
+    STR_P25_EV_NOFREQ,
+    STR_P25_EV_CONTROL,
+    STR_P25_EV_CTRL_LOST,
+    STR_P25_EV_SITE,
+    STR_P25_EV_UNKNOWN,
     STR_N
 };
 
@@ -5689,6 +5722,39 @@ enum str_id {
 #define STR_CUBESAT_TUNED_EN "Tuned %s"
 #define STR_CUBESAT_NO_SAVE_EN "No card: not saved"
 #define STR_CUBESAT_SAT_ROW_EN "%s  %lu.%03lu MHz  %s"
+#define STR_NAV_DIGI_P25TRUNK_EN "P25 TRUNK"
+#define STR_NAV_DIGI_P25TRUNK_WHAT_EN "follow a P25 Phase 1 system, receive only (card app)"
+#define STR_P25_HOLD_EN "HOLD"
+#define STR_P25_LOCK_EN "LOCK"
+#define STR_P25_CLEAR_EN "CLEAR"
+#define STR_P25_RELOAD_EN "RELOAD"
+#define STR_P25_RELOADING_EN "Reading %s again"
+#define STR_P25_IDLE_EN "IDLE"
+#define STR_P25_HUNTING_EN "HUNTING"
+#define STR_P25_ON_CONTROL_EN "CONTROL"
+#define STR_P25_ON_CALL_EN "CALL"
+#define STR_P25_HANG_EN "HANG"
+#define STR_P25_NO_CALL_EN "no call"
+#define STR_P25_NO_SITE_EN "site unknown"
+#define STR_P25_COUNTS_EN "TSBK %lu ok %lu bad  calls %lu  enc %lu  refused %lu"
+#define STR_P25_NO_FILE_EN "No %s on the card. Receive only."
+#define STR_P25_NO_CC_EN "No control channels in %s."
+#define STR_P25_OFF_EN "Off"
+#define STR_P25_TUNING_EN "Tuning to the control channel..."
+#define STR_P25_NO_SIGNAL_EN "No P25 found (this radio cannot reach 700/800 MHz)."
+#define STR_P25_NOTE_EN "Following %d control, %d groups; %d locked. Receive only."
+#define STR_P25_EV_GRANT_EN "grant"
+#define STR_P25_EV_CALL_EN "call"
+#define STR_P25_EV_END_EN "end"
+#define STR_P25_EV_ENC_EN "enc"
+#define STR_P25_EV_TDMA_EN "TDMA (not followed)"
+#define STR_P25_EV_BLOCKED_EN "blocked"
+#define STR_P25_EV_OOR_EN "out of range"
+#define STR_P25_EV_NOFREQ_EN "no freq"
+#define STR_P25_EV_CONTROL_EN "control"
+#define STR_P25_EV_CTRL_LOST_EN "control lost"
+#define STR_P25_EV_SITE_EN "site"
+#define STR_P25_EV_UNKNOWN_EN "unknown TSBK"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8533,6 +8599,39 @@ static const char *const lang_key_names[STR_N] = {
     "CUBESAT_TUNED",
     "CUBESAT_NO_SAVE",
     "CUBESAT_SAT_ROW",
+    "NAV_DIGI_P25TRUNK",
+    "NAV_DIGI_P25TRUNK_WHAT",
+    "P25_HOLD",
+    "P25_LOCK",
+    "P25_CLEAR",
+    "P25_RELOAD",
+    "P25_RELOADING",
+    "P25_IDLE",
+    "P25_HUNTING",
+    "P25_ON_CONTROL",
+    "P25_ON_CALL",
+    "P25_HANG",
+    "P25_NO_CALL",
+    "P25_NO_SITE",
+    "P25_COUNTS",
+    "P25_NO_FILE",
+    "P25_NO_CC",
+    "P25_OFF",
+    "P25_TUNING",
+    "P25_NO_SIGNAL",
+    "P25_NOTE",
+    "P25_EV_GRANT",
+    "P25_EV_CALL",
+    "P25_EV_END",
+    "P25_EV_ENC",
+    "P25_EV_TDMA",
+    "P25_EV_BLOCKED",
+    "P25_EV_OOR",
+    "P25_EV_NOFREQ",
+    "P25_EV_CONTROL",
+    "P25_EV_CTRL_LOST",
+    "P25_EV_SITE",
+    "P25_EV_UNKNOWN",
 };
 #endif
 

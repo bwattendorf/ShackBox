@@ -1,0 +1,13 @@
+# MENU > DIGITAL > P25 TRUNK's config for the simulator (app/p25_trunk.h).
+# Made-up: not any real system's frequencies, NAC or talk groups.
+NAC,293
+CC,453.012500
+CC,453.062500
+TG,1001,5
+NAME,1001,Fire Dispatch
+TG,1002
+NAME,1002,Fire Tac 2
+TG,1003,DENY
+NAME,1003,Ops (encrypted)
+UNLISTED,OFF
+SET,HANG_MS,2000

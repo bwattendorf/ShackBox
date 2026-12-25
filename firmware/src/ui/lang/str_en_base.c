@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2839 strings, 40376 bytes (the same text kept once) */
+/* 2872 strings, 40439 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1883,7 +1883,9 @@ const char lang_en_pool[] =
     "DX CLUSTER" "\0"
     "DX spots over Wi-Fi (card app); receive only" "\0"
     "CUBESAT" "\0"
-    "1200 bps satellite telemetry (card app)" "\0";
+    "1200 bps satellite telemetry (card app)" "\0"
+    "P25 TRUNK" "\0"
+    "follow a P25 Phase 1 system, receive only (card app)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2122,7 +2124,10 @@ const uint16_t lang_en_at[STR_N] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 40328, 40336, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 40376, 40386, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2481,5 +2486,9 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xcf23d21f, 0xe954070d, 0x5ed316f1, 0xf19f584d, 0x598bb5d4, 0x87d62663, 0x378c998b, 0xbfca0ec0,
     0xf460d987, 0x7c859c80, 0x5176045f, 0x5a7b7eee, 0x9dd20104, 0xde8ab3f4, 0x3921d776, 0x04893b6c,
     0xfe1cbfe6, 0x653bfbae, 0x4f34be90, 0x750e0757, 0xcb3fc6d0, 0xcf3d1015, 0x62f55331, 0x55c3db79,
-    0x012bbd84, 0x8ff0ccc4, 0xb4441a5a, 0x8cc843bd, 0x57c87681, 0x523f02e6, 0x42eb3420,
+    0x012bbd84, 0x8ff0ccc4, 0xb4441a5a, 0x8cc843bd, 0x57c87681, 0x523f02e6, 0x42eb3420, 0x7bca0e58,
+    0xacf2a06f, 0xf2c0ccca, 0x3d872da4, 0xd325c694, 0x019b8eb2, 0x4ed0108e, 0x2c99fc21, 0x370e2152,
+    0x3887ce0c, 0x18f5d8eb, 0xdb6ab68f, 0x1f677d21, 0x7e4e1136, 0xd5c5246b, 0xb47ce79b, 0x3339295b,
+    0x9fe64c68, 0xe069834e, 0x1aa8a3b1, 0x16f0240b, 0x0c3fd699, 0x51666415, 0xa5124476, 0xa812492f,
+    0x93b7d9ff, 0x0be5ff07, 0xeb5efa47, 0x2b2d89c8, 0xf92028ba, 0x4a127a73, 0x2ff6440a, 0x526c342d,
 };

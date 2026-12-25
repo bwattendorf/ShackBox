@@ -117,7 +117,10 @@ int sbx_p25t_event(struct sbx_p25t_event *out) { (void)out; return 0; }
 void sbx_p25t_status(struct sbx_p25t_status *out) { memset(out, 0, sizeof *out); }
 int sbx_p25t_iden(int i, uint32_t *b, uint32_t *s) { (void)i; (void)b; (void)s; return 0; }
 
-/* RADIO_P25 comes from radio.h via p25_trunk.c; it is a receive mode */
+/* RADIO_P25 and RADIO_DMR are receive mode numbers (drivers/radio.h); the
+ * engine no longer names a mode of its own (it is given one by setup), so
+ * the test includes radio.h itself */
+#include "radio.h"
 #include "../app/p25_trunk.c"
 
 /* ---- a fake radio ---- */
@@ -198,6 +201,22 @@ static void test_reader_nac_hex(void)
     p25t_rd_end(&rd);
     CHECK_EQ(c.bad, 0);
     CHECK_EQ(c.nac, 0x4AF);
+}
+
+/* a NAME line (the card app reads it for a talk group's name) is accepted,
+ * not counted as a bad/unknown line, and adds no talk group of its own */
+static void test_reader_name_ok(void)
+{
+    struct p25t_conf c;
+    struct p25t_rd rd;
+
+    p25t_rd_init(&rd, &c, can_tune);
+    feed(&rd, "TG,1001\n");
+    feed(&rd, "NAME,1001,Fire Dispatch\n");
+    feed(&rd, "NAME,1002,EMS, North\n");    /* a name with a comma is still OK */
+    p25t_rd_end(&rd);
+    CHECK_EQ(c.bad, 0);
+    CHECK_EQ(c.n_tg, 1);                     /* only the TG line adds a group */
 }
 
 static void test_reader_dedupe(void)
@@ -308,7 +327,7 @@ static void test_setup_mapping(void)
     p25t_rd_end(&rd);
     CHECK_EQ(c.bad, 0);
 
-    p25_trunk_setup(&t, &c, can_tune, tune_rec);
+    p25_trunk_setup(&t, &c, can_tune, tune_rec, RADIO_P25);
     CHECK_EQ(fake_init, 1);
     CHECK_EQ(fake_cc_n, 2);
     CHECK_EQ(fake_cc[0], 453012500u);
@@ -346,7 +365,7 @@ static void test_grant_tune_return(void)
     c.n_cc = 1;
     c.tg[0].tg = 1001;
     c.n_tg = 1;
-    p25_trunk_setup(&t, &c, can_tune, tune_rec);
+    p25_trunk_setup(&t, &c, can_tune, tune_rec, RADIO_P25);
     p25_trunk_start(&t, 0);
     CHECK_EQ(fake_started, 1);
 
@@ -384,7 +403,7 @@ static void test_refused_frequency_skipped(void)
     p25t_conf_clear(&c);
     c.cc[0] = 453012500u;
     c.n_cc = 1;
-    p25_trunk_setup(&t, &c, can_tune, tune_rec);
+    p25_trunk_setup(&t, &c, can_tune, tune_rec, RADIO_P25);
     p25_trunk_start(&t, 0);
 
     tune_n = 0;
@@ -411,7 +430,7 @@ static void test_control_hunt(void)
     c.cc[0] = 453012500u;
     c.cc[1] = 460050000u;
     c.n_cc = 2;
-    p25_trunk_setup(&t, &c, can_tune, tune_rec);
+    p25_trunk_setup(&t, &c, can_tune, tune_rec, RADIO_P25);
     p25_trunk_start(&t, 0);
 
     tune_n = 0;
@@ -432,7 +451,7 @@ static void test_stop_blocks_tunes(void)
     p25t_conf_clear(&c);
     c.cc[0] = 453012500u;
     c.n_cc = 1;
-    p25_trunk_setup(&t, &c, can_tune, tune_rec);
+    p25_trunk_setup(&t, &c, can_tune, tune_rec, RADIO_P25);
     p25_trunk_start(&t, 0);
     p25_trunk_stop(&t);
     CHECK_EQ(fake_stopped, 1);
@@ -456,7 +475,7 @@ static void test_feed_passthrough(void)
     int16_t d[8] = { 0 };
 
     p25t_conf_clear(&c);
-    p25_trunk_setup(&t, &c, can_tune, tune_rec);
+    p25_trunk_setup(&t, &c, can_tune, tune_rec, RADIO_P25);
     p25_trunk_start(&t, 0);
     fake_rx_frames_in = 0;
     CHECK_EQ(p25_trunk_feed(&t, d, 8, 10), 8);
@@ -466,10 +485,31 @@ static void test_feed_passthrough(void)
     CHECK_EQ(fake_kid, 5);
 }
 
+/* the engine tunes in the mode setup was given, not one of its own, so the
+ * scanner can use RADIO_P25 and the portable card app the kit's 12.5 kHz
+ * discriminator path. Fails if the engine hardcodes a mode. */
+static void test_tune_mode_passed_through(void)
+{
+    struct p25t_conf c;
+    struct p25_trunk t;
+
+    p25t_conf_clear(&c);
+    c.cc[0] = 453012500u;
+    c.n_cc = 1;
+    p25_trunk_setup(&t, &c, can_tune, tune_rec, RADIO_DMR);  /* the 12.5 kHz disc path */
+    p25_trunk_start(&t, 0);
+    tune_n = 0;
+    q_push(453012500u, SBX_P25T_TUNE_CONTROL, 0);
+    CHECK_EQ(p25_trunk_poll(&t, 10), 1);
+    CHECK_EQ(tune_mode, RADIO_DMR);
+    CHECK(tune_mode != RADIO_P25);
+}
+
 int main(void)
 {
     test_reader_good();
     test_reader_nac_hex();
+    test_reader_name_ok();
     test_reader_dedupe();
     test_reader_bad();
     test_reader_long_line();
@@ -480,5 +520,6 @@ int main(void)
     test_control_hunt();
     test_stop_blocks_tunes();
     test_feed_passthrough();
+    test_tune_mode_passed_through();
     return check_done("p25_trunk");
 }

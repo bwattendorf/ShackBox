@@ -131,6 +131,7 @@ enum icon {
     I_TRACK,                            /* ROUTE: a winding road with repeater masts along it */
     I_DXC,                              /* DX CLUSTER: a hub with spots radiating out */
     I_CUBESAT,                          /* CUBESAT: a small satellite with telemetry coming down (SAT has the up arc) */
+    I_P25TRUNK,                         /* P25 TRUNK: a mast with stacked channels, the followed one filled */
 };
 
 static lv_layer_t *ilayer;
@@ -581,6 +582,15 @@ static void draw_digi_icon(enum icon ic)
         ln(25, 12, 27, 12, 2);
         arc(19, 20, 5, 20, 160, 2);     /* the downlink, waves falling */
         arc(19, 20, 9, 20, 160, 2);
+    case I_P25TRUNK:                    /* a trunked system: a mast, its channels, the one being followed filled */
+        ln(8, 4, 8, 28, 2);             /* the mast */
+        ln(3, 28, 13, 28, 2);           /* the base */
+        ln(8, 9, 20, 9, 2);             /* the channels */
+        ln(8, 15, 26, 15, 2);
+        ln(8, 21, 20, 21, 2);
+        rect(28, 12, 7, 7, 1, 1);       /* the channel being followed */
+        arc(8, 6, 6, 300, 360, 2);      /* waves from the top */
+        arc(8, 6, 11, 300, 350, 2);
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -1531,6 +1541,7 @@ static enum icon digi_icon(enum page p)
     case P_OLIVIA: return I_OLIVIA;
     case P_JS8: return I_JS8;
     case P_JT9: return I_JT9;
+    case P_P25TRUNK: return I_P25TRUNK;
     case P_CWSKIM: return I_CWSKIM;
     case P_WEFAX: return I_WEFAX;
     case P_XARA: return I_XARA;
