@@ -96,6 +96,7 @@ pub mod marschat_if;
 pub mod navtex_if;
 pub mod net_if;
 pub mod olivia_if;
+pub mod pktmon_if;
 pub mod pocsag_if;
 pub mod psk_if;
 pub mod pskrep_if;

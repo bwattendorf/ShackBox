@@ -1,0 +1,35 @@
+# PACKET.BIN (docs/APP_PLATFORM.md): a receive-only packet monitor. The page
+# puts the radio on the flat 12.5 kHz discriminator and refuses every keying
+# while it is open. The simulator's decoder (sim/fake_modes.c) hands over a
+# few made-up frames (calls K1ABC, N0XYZ, W1ABC): an APRS UI frame, a
+# connected-mode SABM/UA pair, an FX.25 and an IL2P frame, so the MON list
+# and the LINKS view show something. 9600 decodes nothing here.
+#   src/build/sim/PACKET-sim -f 144390000 FM -o OUT sim/scripts/app_packet.txt
+utc 2026-12-25 15:04:00
+wait 2500
+ui page
+fit
+shot packet_1_mon.png
+
+# the console's state
+packet
+
+# LINKS: the connected-mode links the monitor saw
+ui touch 446 96
+wait 500
+fit
+shot packet_2_links.png
+
+# back to MON (the view-toggle key)
+ui touch 446 62
+wait 500
+shot packet_3_mon.png
+
+# BAUD -> 9600 (a note that it needs a wide discriminator)
+ui touch 446 130
+wait 800
+shot packet_4_9600.png
+
+# scroll the list with MULTI
+ui dial MULTI 2
+wait 400

@@ -132,6 +132,7 @@ enum icon {
     I_DXC,                              /* DX CLUSTER: a hub with spots radiating out */
     I_CUBESAT,                          /* CUBESAT: a small satellite with telemetry coming down (SAT has the up arc) */
     I_P25TRUNK,                         /* P25 TRUNK: a mast with stacked channels, the followed one filled */
+    I_PACKET,                           /* PACKET: a frame between two HDLC flags */
 };
 
 static lv_layer_t *ilayer;
@@ -595,6 +596,17 @@ static void draw_digi_icon(enum icon ic)
         rect(28, 12, 7, 7, 1, 1);       /* the channel being followed */
         arc(8, 6, 6, 300, 360, 2);      /* waves from the top */
         arc(8, 6, 11, 300, 350, 2);
+    case I_PACKET:                      /* a frame between two HDLC flags */
+        ln(3, 6, 3, 26, 2);             /* left flag staff */
+        ln(3, 6, 8, 11, 2);
+        ln(3, 16, 8, 11, 2);
+        rect(12, 8, 16, 16, 2, 0);      /* the frame */
+        ln(16, 14, 24, 14, 2);          /* data in it */
+        ln(16, 19, 22, 19, 2);
+        ln(37, 6, 37, 26, 2);           /* right flag staff */
+        ln(37, 6, 32, 11, 2);
+        ln(37, 16, 32, 11, 2);
+        break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -1555,6 +1567,7 @@ static enum icon digi_icon(enum page p)
     case P_PROP: return I_PROP;
     case P_DXC: return I_DXC;
     case P_CUBESAT: return I_CUBESAT;
+    case P_PACKET: return I_PACKET;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;

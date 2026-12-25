@@ -37,6 +37,7 @@
 #define SDP_APP_SSTV    "SSTV.BIN"      /* slow-scan TV pictures */
 #define SDP_APP_MORSE   "MORSE.BIN"     /* the Morse trainer */
 #define SDP_APP_POCSAG  "POCSAG.BIN"    /* pager messages (POCSAG) */
+#define SDP_APP_PACKET  "PACKET.BIN"    /* the packet monitor (apps/packet) */
 #define SDP_APP_AIS     "AIS.BIN"       /* ships by AIS */
 #define SDP_APP_DPMR    "DPMR.BIN"      /* dPMR calls */
 #define SDP_APP_RTTY    "RTTY.BIN"      /* RTTY */

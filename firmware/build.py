@@ -162,6 +162,7 @@ APPS = (
     ("AIS.BIN", "sbx_ais_init", "the AIS receiver"),
     ("DPMR.BIN", "sbx_dpmr_push", "the dPMR receiver"),
     ("CUBESAT.BIN", "sbx_bpsk1200_init", "the 1200 bps BPSK satellite telemetry receiver"),
+    ("PACKET.BIN", "sbx_pktmon_init", "the packet monitor"),
     ("HELL.BIN", "sbx_hellt_rx_init", "the Hell receiver"),
     ("ARDOP.BIN", "sbx_ardop_init", "the ARDOP session"),
     ("WINLINK.BIN", "sbx_wl_config", "the Winlink session"),

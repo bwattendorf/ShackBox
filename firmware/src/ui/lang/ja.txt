@@ -3060,3 +3060,23 @@ P25_EV_CONTROL=コントロール
 P25_EV_CTRL_LOST=コントロールなし
 P25_EV_SITE=サイト
 P25_EV_UNKNOWN=不明な TSBK
+NAV_DIGI_PACKET=パケット
+NAV_DIGI_PACKET_WHAT=1200/9600 AX.25・FX.25・IL2P モニター (カードのアプリ)
+
+# src/apps/packet (PACKET.BIN): the packet monitor
+PKT_MON=受信
+PKT_LINKS=リンク
+PKT_1200=1200
+PKT_9600=9600
+PKT_FILTER=絞込
+PKT_CLEAR=消去
+PKT_FILTER_TITLE=表示するコールサイン (空:すべて)
+PKT_NONE_YET=フレームなし
+PKT_NO_LINKS=リンクなし
+PKT_LEGAL=受信専用。ここでは送信できません。
+PKT_STATUS=%s baud  %lu フレーム  %s
+PKT_9600_NOTE=9600 には広帯域の弁別器が必要 (未対応)
+PKT_ST_LINKING=接続中
+PKT_ST_UP=接続
+PKT_ST_CLOSING=切断中
+PKT_ST_DOWN=切断

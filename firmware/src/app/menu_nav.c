@@ -66,6 +66,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_MAP, STR_NAV_DIGI_MAP_WHAT, P_MAP },
     { STR_NAV_DIGI_ROUTE, STR_NAV_DIGI_ROUTE_WHAT, P_ROUTE },
     { STR_NAV_DIGI_P25TRUNK, STR_NAV_DIGI_P25TRUNK_WHAT, P_P25TRUNK },
+    { STR_NAV_DIGI_PACKET, STR_NAV_DIGI_PACKET_WHAT, P_PACKET },
     { STR_DVM_DPMR, STR_DVM_DPMR_WHAT, P_DPMR },
     { STR_NAV_DIGI_PROP, STR_NAV_DIGI_PROP_WHAT, P_PROP },
     { STR_NAV_DIGI_DXC, STR_NAV_DIGI_DXC_WHAT, P_DXC },
@@ -86,7 +87,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
      * full: put it here until that page has room; docs/cloud/b4-map.md) */
     { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_MAP, P_PROP, P_NONE, P_NONE },
     /* more decoders: the card apps' */
-    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_DXC, P_CUBESAT, P_P25TRUNK, P_NONE, P_NONE, P_NONE },
+    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_DXC, P_CUBESAT, P_P25TRUNK, P_PACKET, P_NONE, P_NONE },
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
     { P_FREEDV, P_DPMR, P_DR, P_RPTDIR, P_ROUTE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
 };
@@ -249,6 +250,7 @@ const char *menu_nav_name(enum page p)
         [P_DXC] = "DX CLUSTER",
         [P_CUBESAT] = "CUBESAT",
         [P_P25TRUNK] = "P25 TRUNK",
+        [P_PACKET] = "PACKET",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

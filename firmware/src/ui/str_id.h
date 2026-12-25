@@ -2878,6 +2878,24 @@ enum str_id {
     STR_P25_EV_CTRL_LOST,
     STR_P25_EV_SITE,
     STR_P25_EV_UNKNOWN,
+    STR_NAV_DIGI_PACKET,
+    STR_NAV_DIGI_PACKET_WHAT,
+    STR_PKT_MON,
+    STR_PKT_LINKS,
+    STR_PKT_1200,
+    STR_PKT_9600,
+    STR_PKT_FILTER,
+    STR_PKT_CLEAR,
+    STR_PKT_FILTER_TITLE,
+    STR_PKT_NONE_YET,
+    STR_PKT_NO_LINKS,
+    STR_PKT_LEGAL,
+    STR_PKT_STATUS,
+    STR_PKT_9600_NOTE,
+    STR_PKT_ST_LINKING,
+    STR_PKT_ST_UP,
+    STR_PKT_ST_CLOSING,
+    STR_PKT_ST_DOWN,
     STR_N
 };
 
@@ -5755,6 +5773,24 @@ enum str_id {
 #define STR_P25_EV_CTRL_LOST_EN "control lost"
 #define STR_P25_EV_SITE_EN "site"
 #define STR_P25_EV_UNKNOWN_EN "unknown TSBK"
+#define STR_NAV_DIGI_PACKET_EN "PACKET"
+#define STR_NAV_DIGI_PACKET_WHAT_EN "1200/9600 AX.25, FX.25, IL2P monitor (card app)"
+#define STR_PKT_MON_EN "MON"
+#define STR_PKT_LINKS_EN "LINKS"
+#define STR_PKT_1200_EN "1200"
+#define STR_PKT_9600_EN "9600"
+#define STR_PKT_FILTER_EN "FLT"
+#define STR_PKT_CLEAR_EN "CLR"
+#define STR_PKT_FILTER_TITLE_EN "CALL TO SHOW (empty: all)"
+#define STR_PKT_NONE_YET_EN "No frames yet"
+#define STR_PKT_NO_LINKS_EN "No links heard"
+#define STR_PKT_LEGAL_EN "Receive only; transmit is refused here."
+#define STR_PKT_STATUS_EN "%s baud  %lu frames  %s"
+#define STR_PKT_9600_NOTE_EN "9600 needs a wide discriminator (not yet)"
+#define STR_PKT_ST_LINKING_EN "linking"
+#define STR_PKT_ST_UP_EN "up"
+#define STR_PKT_ST_CLOSING_EN "closing"
+#define STR_PKT_ST_DOWN_EN "down"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8632,6 +8668,24 @@ static const char *const lang_key_names[STR_N] = {
     "P25_EV_CTRL_LOST",
     "P25_EV_SITE",
     "P25_EV_UNKNOWN",
+    "NAV_DIGI_PACKET",
+    "NAV_DIGI_PACKET_WHAT",
+    "PKT_MON",
+    "PKT_LINKS",
+    "PKT_1200",
+    "PKT_9600",
+    "PKT_FILTER",
+    "PKT_CLEAR",
+    "PKT_FILTER_TITLE",
+    "PKT_NONE_YET",
+    "PKT_NO_LINKS",
+    "PKT_LEGAL",
+    "PKT_STATUS",
+    "PKT_9600_NOTE",
+    "PKT_ST_LINKING",
+    "PKT_ST_UP",
+    "PKT_ST_CLOSING",
+    "PKT_ST_DOWN",
 };
 #endif
 

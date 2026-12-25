@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2872 strings, 54011 bytes (the same text kept once) */
+/* 2890 strings, 54254 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2413,7 +2413,21 @@ const char lang_en_pool[] =
     "control" "\0"
     "control lost" "\0"
     "site" "\0"
-    "unknown TSBK" "\0";
+    "unknown TSBK" "\0"
+    "PACKET" "\0"
+    "1200/9600 AX.25, FX.25, IL2P monitor (card app)" "\0"
+    "MON" "\0"
+    "LINKS" "\0"
+    "1200" "\0"
+    "9600" "\0"
+    "FLT" "\0"
+    "CALL TO SHOW (empty: all)" "\0"
+    "No frames yet" "\0"
+    "No links heard" "\0"
+    "Receive only; transmit is refused here." "\0"
+    "%s baud  %lu frames  %s" "\0"
+    "9600 needs a wide discriminator (not yet)" "\0"
+    "up" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2655,7 +2669,8 @@ const uint16_t lang_en_at[STR_N] = {
     53233, 53302, 53386, 53443, 8909, 53484, 53493, 53512, 53534, 53544, 13706, 21597,
     14384, 24800, 53597, 53614, 53619, 53627, 5916, 53635, 53640, 53648, 53661, 53714,
     53747, 6748, 53774, 53807, 53859, 53917, 53923, 53928, 53932, 53936, 53956, 15576,
-    53964, 53972, 53980, 53993, 53998,
+    53964, 53972, 53980, 53993, 53998, 54011, 54018, 54066, 54070, 54076, 54081, 54086,
+    28, 54090, 54116, 54130, 54145, 54185, 54209, 25501, 54251, 23848, 23822,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -3019,4 +3034,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x3887ce0c, 0x18f5d8eb, 0xdb6ab68f, 0x1f677d21, 0x7e4e1136, 0xd5c5246b, 0xb47ce79b, 0x3339295b,
     0x9fe64c68, 0xe069834e, 0x1aa8a3b1, 0x16f0240b, 0x0c3fd699, 0x51666415, 0xa5124476, 0xa812492f,
     0x93b7d9ff, 0x0be5ff07, 0xeb5efa47, 0x2b2d89c8, 0xf92028ba, 0x4a127a73, 0x2ff6440a, 0x526c342d,
+    0x9a3b3cfd, 0xff12acac, 0x0ee9fcf1, 0x2a482f3e, 0x072f506a, 0xd349a906, 0x3b589f67, 0x3fb18972,
+    0x9f66db0e, 0x3e3ce82e, 0x23be1370, 0x5e4cb4fa, 0xd925ffbf, 0xa4c82dfb, 0x8741a2ed, 0x6a86ce42,
+    0x348f08e6, 0xcfd1fcc3,
 };
