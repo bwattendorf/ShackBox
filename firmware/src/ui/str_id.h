@@ -2354,6 +2354,39 @@ enum str_id {
     STR_CP_LOST,
     STR_CP_RULE_FREE,
     STR_CP_RULE_CC,
+    STR_NAV_DIGI_NETVOICE,
+    STR_NAV_DIGI_NETVOICE_WHAT,
+    STR_NETVOICE_NOT_LINKED,
+    STR_NETVOICE_LINKED,
+    STR_NETVOICE_LINKING,
+    STR_NETVOICE_TALKING,
+    STR_NETVOICE_LISTENING,
+    STR_NETVOICE_RX_ONLY,
+    STR_NETVOICE_HEARD,
+    STR_NETVOICE_FAV_TAG,
+    STR_NETVOICE_RECENT_TAG,
+    STR_NETVOICE_LISTEN,
+    STR_NETVOICE_STOP,
+    STR_NETVOICE_SAVE_FAV,
+    STR_NETVOICE_SAVE_HINT,
+    STR_NETVOICE_SAVED,
+    STR_NETVOICE_TALK,
+    STR_NETVOICE_TALK_HELP,
+    STR_NETVOICE_NOT_BUILT,
+    STR_NETVOICE_NEED_WIFI,
+    STR_NETVOICE_NEED_CALL,
+    STR_NETVOICE_NEED_DMR_ID,
+    STR_NETVOICE_T_WIFI,
+    STR_NETVOICE_T_CALL,
+    STR_NETVOICE_T_DMR,
+    STR_NETVOICE_T_NOTYET,
+    STR_NETVOICE_T_IDS,
+    STR_NETVOICE_IDS_ONLY,
+    STR_NETVOICE_BAD_ROOM,
+    STR_NETVOICE_FIRST_USE,
+    STR_NETVOICE_PICK_NET,
+    STR_NETVOICE_PICK_ROOM,
+    STR_NETVOICE_NO_ROOMS,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -3241,7 +3274,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2349
+#define STR_N_BASE 2382
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5593,6 +5626,39 @@ enum str_id {
 #define STR_CP_LOST_EN "CH %u is not in the code plug any more, or was changed: on the VFO"
 #define STR_CP_RULE_FREE_EN "; transmits only when the channel is free"
 #define STR_CP_RULE_CC_EN "; transmits only when its color code is free"
+#define STR_NAV_DIGI_NETVOICE_EN "NET VOICE"
+#define STR_NAV_DIGI_NETVOICE_WHAT_EN "pick a voice network and room, listen, see who talks"
+#define STR_NETVOICE_NOT_LINKED_EN "Not linked"
+#define STR_NETVOICE_LINKED_EN "linked"
+#define STR_NETVOICE_LINKING_EN "linking..."
+#define STR_NETVOICE_TALKING_EN "Talking"
+#define STR_NETVOICE_LISTENING_EN "Listening"
+#define STR_NETVOICE_RX_ONLY_EN "Receive only"
+#define STR_NETVOICE_HEARD_EN "Heard:"
+#define STR_NETVOICE_FAV_TAG_EN "[*]"
+#define STR_NETVOICE_RECENT_TAG_EN "[r]"
+#define STR_NETVOICE_LISTEN_EN "LISTEN"
+#define STR_NETVOICE_STOP_EN "STOP"
+#define STR_NETVOICE_SAVE_FAV_EN "Save room"
+#define STR_NETVOICE_SAVE_HINT_EN "Link to a room first, then save it to favorites"
+#define STR_NETVOICE_SAVED_EN "Saved to favorites"
+#define STR_NETVOICE_TALK_EN "TALK"
+#define STR_NETVOICE_TALK_HELP_EN "To talk: DV GW, TERM on, Transmit ON, then PTT. It goes to the network, not on the air."
+#define STR_NETVOICE_NOT_BUILT_EN "%s: not built yet"
+#define STR_NETVOICE_NEED_WIFI_EN "Turn Wi-Fi on in SET > WLAN Set to use voice networks"
+#define STR_NETVOICE_NEED_CALL_EN "Set your callsign in SET > My Station"
+#define STR_NETVOICE_NEED_DMR_ID_EN "DMR needs your DMR ID: set it in SET > My Station"
+#define STR_NETVOICE_T_WIFI_EN "Wi-Fi"
+#define STR_NETVOICE_T_CALL_EN "call"
+#define STR_NETVOICE_T_DMR_EN "DMR ID"
+#define STR_NETVOICE_T_NOTYET_EN "not yet"
+#define STR_NETVOICE_T_IDS_EN "IDs only"
+#define STR_NETVOICE_IDS_ONLY_EN "IDs only: who is talking, no sound yet"
+#define STR_NETVOICE_BAD_ROOM_EN "This room's server or room is not right for its network"
+#define STR_NETVOICE_FIRST_USE_EN "First time: set your callsign (SET > My Station) and turn Wi-Fi on (SET > WLAN Set)."
+#define STR_NETVOICE_PICK_NET_EN "Pick a network above, then a room."
+#define STR_NETVOICE_PICK_ROOM_EN "Touch a room to listen. Save the one you link to."
+#define STR_NETVOICE_NO_ROOMS_EN "No saved rooms yet. Link in DV GW, then Save room, or pick a network in DV GW SETUP."
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -8826,6 +8892,39 @@ static const char *const lang_key_names[STR_N] = {
     "CP_LOST",
     "CP_RULE_FREE",
     "CP_RULE_CC",
+    "NAV_DIGI_NETVOICE",
+    "NAV_DIGI_NETVOICE_WHAT",
+    "NETVOICE_NOT_LINKED",
+    "NETVOICE_LINKED",
+    "NETVOICE_LINKING",
+    "NETVOICE_TALKING",
+    "NETVOICE_LISTENING",
+    "NETVOICE_RX_ONLY",
+    "NETVOICE_HEARD",
+    "NETVOICE_FAV_TAG",
+    "NETVOICE_RECENT_TAG",
+    "NETVOICE_LISTEN",
+    "NETVOICE_STOP",
+    "NETVOICE_SAVE_FAV",
+    "NETVOICE_SAVE_HINT",
+    "NETVOICE_SAVED",
+    "NETVOICE_TALK",
+    "NETVOICE_TALK_HELP",
+    "NETVOICE_NOT_BUILT",
+    "NETVOICE_NEED_WIFI",
+    "NETVOICE_NEED_CALL",
+    "NETVOICE_NEED_DMR_ID",
+    "NETVOICE_T_WIFI",
+    "NETVOICE_T_CALL",
+    "NETVOICE_T_DMR",
+    "NETVOICE_T_NOTYET",
+    "NETVOICE_T_IDS",
+    "NETVOICE_IDS_ONLY",
+    "NETVOICE_BAD_ROOM",
+    "NETVOICE_FIRST_USE",
+    "NETVOICE_PICK_NET",
+    "NETVOICE_PICK_ROOM",
+    "NETVOICE_NO_ROOMS",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",

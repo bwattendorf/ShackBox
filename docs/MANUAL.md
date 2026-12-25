@@ -133,6 +133,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 | Web PTT | Coming | Not yet tried on a radio; leave it OFF ([Web PTT](#web-ptt)) |
 | 4 m (70 MHz) | Coming | UK plan only, locked until bench-checked |
 | Network Terminal mode (DV GW > TERM) | Coming | Talk to a linked D-STAR, DMR, YSF or M17 network on the radio's own microphone; the radio never keys on the air. Its own USB-console switch, Transmit ON, a 3-minute talk limit ([Network Terminal mode](#network-terminal-mode)) |
+| NET VOICE (MENU > DIGITAL > NET VOICE) | PC-tested | One place to pick a voice network and room, listen, and see who is talking; saved rooms on the card. A front door over DV GW and Network Terminal; no network of its own, no transmit key ([NET VOICE](#net-voice)) |
 | Phone keyboard (`/kbd`) | Coming | Type into the field open on the radio from a phone or computer on the same Wi-Fi. Not yet tried from a phone ([Phone keyboard](#phone-keyboard)) |
 | Bluetooth SEARCH and PAIR | Beta | Find and pair a new device from ShackBox. On a radio a keyboard was found and paired (the module cannot connect to it: use the phone keyboard); a new headset not yet tried ([SET > Bluetooth Set](#set--bluetooth-set)) |
 | Wi-Fi console password | Coming | The web pages and the network console (port 7050) stay closed until `CONSOLE_PASSWORD` is set; `md` works over USB only ([Console password](#console-password)) |
@@ -3188,6 +3189,46 @@ describes their reflector frame body, so a PTT on a P25 or NXDN link is
 refused ("no published network format"). Status: **PC-tested, radio check
 pending**: tested on a computer against made-up servers only; nothing has
 yet been sent to a real reflector or network.
+
+### NET VOICE
+
+**MENU > DIGITAL > NET VOICE** is one easy place to pick a voice network
+and a room, listen, and see who is talking. It is a friendly front door
+over the DV GW (hotspot) and Network Terminal above: it adds no network of
+its own and has no transmit key.
+
+- **The network tiles** show D-STAR, DMR, YSF, M17, P25, NXDN, AllStar and
+  EchoLink. A tile that is ready is bright; one that needs something shows
+  it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
+  dimmed, and a touch on it says so. **P25 and NXDN show who is talking
+  but have no sound yet** ("IDs only"): the voice inside their network
+  packets has no published description. AllStar and EchoLink wait on
+  their networks' terms.
+- **Your saved rooms** (FAVORITES) are kept in
+  `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
+  `NET;LABEL;HOST;ROOM`. HOST is the server, with `:port` only when it
+  is not the network's own. ROOM: D-STAR the reflector and module
+  (HOST may be empty), DMR and NXDN the talk group, M17 the module;
+  YSF and P25 need none. Examples: `D-STAR;RefA;;XRF012 A`,
+  `DMR;Local;master.example.net;31665`, `M17;Mine;m17.example.net;C`.
+  A blank line or one starting with `#` is a
+  comment; a bad line is skipped, never a crash. **RECENT** shows the last
+  rooms you linked. Touch a room to listen.
+- **LISTEN / STOP** starts and stops the link, exactly as DV GW's LINK
+  does; it plays the network on the speaker and **never keys the radio**.
+  **Save room** adds the linked room to your favorites.
+- **The status line** shows *Not linked*, *linked*, *Listening* or
+  *Talking*, with the room. The **last call heard** is shown; touch it to
+  open that station's info page.
+- **TALK** says how to talk: DV GW, TERM on, Transmit ON, then the
+  radio's own PTT. A talk goes to the network, never on the air.
+- **First time:** set your callsign in SET > My Station and turn Wi-Fi on
+  in SET > WLAN Set; DMR also needs your DMR ID.
+
+To change the underlying network's server, module or DMR talk group in
+detail, use **DV GW > SETUP**; NET VOICE links to what SETUP and your saved
+rooms describe. Status: **PC-tested, radio check pending** (built and shown
+in the screen simulator; not yet linked from a radio).
 
 ### Phone keyboard
 

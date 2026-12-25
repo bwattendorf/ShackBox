@@ -197,7 +197,7 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_digi_page(P_SELCAL), 4);
 
     CHECK_EQ(menu_nav_back(P_ALE), P_DIGI);         /* ALE: a card app, a tile of DIGITAL */
-    CHECK_EQ(MENU_DIGI_N, 61);
+    CHECK_EQ(MENU_DIGI_N, 62);
     CHECK_EQ(menu_nav_back_row(P_DSC), 51);     /* DSC's, the marine DSC card app */
     CHECK_EQ(menu_nav_back(P_DSC), P_DIGI);
     CHECK_EQ(menu_nav_digi_page(P_DSC), 4);

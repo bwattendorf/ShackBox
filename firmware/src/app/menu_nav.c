@@ -81,6 +81,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_NETS, STR_NAV_DIGI_NETS_WHAT, P_NETS },
     { STR_NAV_DIGI_WWV, STR_NAV_DIGI_WWV_WHAT, P_WWV },
     { STR_NAV_DIGI_CODEPLUG, STR_NAV_DIGI_CODEPLUG_PICK, P_CODEPLUG },
+    { STR_NAV_DIGI_NETVOICE, STR_NAV_DIGI_NETVOICE_WHAT, P_NETVOICE },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -98,7 +99,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* more decoders: the card apps' */
     { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_CUBESAT, P_PACKET, P_DSC, P_SELCAL, P_NWRSAME, P_ALE },
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
-    { P_FREEDV, P_DPMR, P_DR, P_RPTDIR, P_P25TRUNK, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_FREEDV, P_DPMR, P_NETVOICE, P_DR, P_RPTDIR, P_P25TRUNK, P_NONE, P_NONE, P_NONE, P_NONE },
     /* where to go, what is on, and what it counts for */
     { P_MAP, P_ROUTE, P_PROP, P_DXC, P_AWARDS, P_MESSAGES, P_NETS, P_BEACONS, P_NONE, P_NONE },
 };
@@ -272,6 +273,7 @@ const char *menu_nav_name(enum page p)
         [P_NWRSAME] = "NWR SAME",
         [P_ALE] = "ALE",
         [P_DSC] = "DSC",
+        [P_NETVOICE] = "NET VOICE",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

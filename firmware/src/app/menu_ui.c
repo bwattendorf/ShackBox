@@ -52,6 +52,7 @@
 #include "dv_reply_ui.h"
 #include "dtmf_ui.h"
 #include "hotspot_ui.h"
+#include "net_voice_ui.h"
 #include "world_ui.h"
 #include "pota_ui.h"
 #include "scout_run.h"
@@ -149,6 +150,7 @@ enum icon {
     I_SELCAL,                           /* SELCAL: two tone pulses of two tones, an alert ring between them */
     I_ALE,                              /* ALE: a tower hailing another, a handshake arrow between them */
     I_DSC,                              /* DSC: a life-buoy (a ring with four lashings): marine distress */
+    I_NETVOICE,                         /* NET VOICE: a globe with sound waves and a small mic (voice over a network) */
 };
 
 static lv_layer_t *ilayer;
@@ -715,6 +717,14 @@ static void draw_digi_icon(enum icon ic)
         ln(20, 21, 20, 27, 2);
         ln(8, 15, 14, 15, 2);
         ln(26, 15, 32, 15, 2);
+        break;
+    case I_NETVOICE:                    /* a globe, sound waves radiating from it (voice over a network) */
+        arc(12, 15, 9, 0, 360, 2);      /* the globe */
+        ln(3, 15, 21, 15, 1);           /* its equator */
+        ln(12, 6, 12, 24, 1);           /* its meridian */
+        arc(30, 15, 4, 120, 240, 2);    /* the voice: waves toward the globe */
+        arc(30, 15, 8, 120, 240, 2);
+        arc(30, 15, 12, 120, 240, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1307,6 +1317,13 @@ static void build_codeplug(void)
     cp_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (no TX key) */
+static void build_net_voice(void)
+{
+    pg.root = frame(0, tr(STR_NAV_DIGI_NETVOICE));
+    net_voice_ui_build(pg.root, BAR_H, go_back);        /* back to the DIGITAL list */
+}
+
 /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
 static void build_presets(void)
 {
@@ -1697,6 +1714,7 @@ static enum icon digi_icon(enum page p)
     case P_PACKET: return I_PACKET;
     case P_MESSAGES: return I_MESSAGES;
 
+    case P_NETVOICE: return I_NETVOICE;
     case P_NETS: return I_NETS;
     case P_WWV: return I_WWV;
     case P_BEACONS: return I_BEACONS;
@@ -3314,6 +3332,8 @@ void menu_ui_update(int dv)
             rptdir_ui_closed();         /* the search stopped, its memory back */
         if (pg.at == P_CODEPLUG)
             cp_ui_closed();             /* a question under way dropped */
+        if (pg.at == P_NETVOICE)
+            net_voice_ui_closed();      /* its card buffer let go */
         if (pg.at == P_PRESETS)
             preset_ui_closed();         /* a read under way let go, its buffer back */
         if (pg.at == P_VMEM)
@@ -3439,6 +3459,8 @@ void menu_ui_update(int dv)
                 build_rptdir();
             else if (pg.at == P_CODEPLUG)
                 build_codeplug();
+            else if (pg.at == P_NETVOICE)
+                build_net_voice();
             else if (pg.at == P_PRESETS)
                 build_presets();
             else if (pg.at == P_VMEM)
@@ -3559,6 +3581,8 @@ void menu_ui_update(int dv)
         rptdir_ui_update();
     if (pg.at == P_CODEPLUG)
         cp_ui_update();
+    if (pg.at == P_NETVOICE)
+        net_voice_ui_update();
     if (pg.at == P_PRESETS)
         preset_ui_update();
     if (pg.at == P_VMEM)

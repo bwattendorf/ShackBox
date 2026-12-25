@@ -10,6 +10,7 @@
 #include "dv_tx.h"
 #include "dv_send.h"
 #include "hotspot_tx.h"
+#include "nt.h"
 
 int main(void)
 {
@@ -21,6 +22,7 @@ int main(void)
     CHECK_EQ(DV_TX_BENCH_DMR & DV_TX_BENCH_YSF & DV_TX_BENCH_P25 & DV_TX_BENCH_NXDN & DV_TX_BENCH_M17, 1);
     CHECK_EQ(DV_SEND_BENCH_MEM & DV_SEND_BENCH_REPLY, 1);
     CHECK_EQ(HS_TX_LOCKED, 0);
+    CHECK_EQ(NT_TALK_OPEN, 1);
     CHECK_EQ(TX_AUDIO_ARM_ENABLED, 1);
     CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
     CHECK_EQ(TX_GUARD_POWER_MAX_PCT, 100);
