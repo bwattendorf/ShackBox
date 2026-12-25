@@ -17,6 +17,15 @@
 #include "kit_radio.h"
 #include "lvgl.h"
 #include "sim.h"
+#include "kit_station.h"
+#include "stn_touch.h"
+
+/* the station page (apps/kit/kit_station.c) is not drawn here */
+const struct kit_station_if kit_station;
+void stn_touch(lv_obj_t *obj, int how, stn_pick_fn pick, intptr_t user)
+{
+    (void)obj, (void)how, (void)pick, (void)user;
+}
 
 /* --------------------------------------------------- the library stood in for */
 /* the skimmer (CWSKIM, apps/cwskim/skim_run.h) and the weather fax (WEFAX,

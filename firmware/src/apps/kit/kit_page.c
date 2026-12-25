@@ -42,9 +42,13 @@ static uint32_t start_utc;
 
 void kit_note_in(const char *t, uint32_t colour)
 {
+    int w;
+
     if (u.note)
         lv_obj_delete(u.note);
-    u.note = ui_box(lv_layer_top(), 0, 0, 280, 44);
+    /* as wide as its text needs, the screen's width at most */
+    w = lv_text_get_width(t, (uint32_t)strlen(t), &ui_font_bold_16, 0) + 24;
+    u.note = ui_box(lv_layer_top(), 0, 0, w < 280 ? 280 : w > LV_HOR_RES - 8 ? LV_HOR_RES - 8 : w, 44);
     ui_panel_style(u.note, 8, UI_PANEL, UI_PANEL_HI, colour);
     lv_obj_center(ui_text(u.note, &ui_font_bold_16, UI_FG, t));
     lv_obj_align(u.note, LV_ALIGN_BOTTOM_MID, 0, -46);
