@@ -12,6 +12,7 @@ KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vo
 PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP
 PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW ROUTE
 PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW DXC
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW CUBESAT
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -48,6 +49,13 @@ AIS_STACK := ais_task apps/ais/ais_rx.c:STACK 2048
 DPMR_PAGE := apps/dpmr/dpmr_app.c apps/dpmr/dpmr_ui.c apps/dpmr/dpmr_rx.c apps/dpmr/dpmr_cfg.c apps/kit/kit_disc.c apps/kit/kit_voice.c \
              app/recfile.c $(KIT_VOICE_SRC)
 DPMR_DISC := lis_start,dpmr_rx_samples,voice_in
+
+# 1200 bit/s BPSK satellite telemetry (crates/bpsk1200, receive only); its
+# own decode task takes the kit's 16 kHz feed, no discriminator, no library
+# resample. recfile.c: the card record's date.
+CUBESAT_PAGE := apps/cubesat/cubesat_app.c apps/cubesat/cubesat_ui.c apps/cubesat/cubesat_rx.c \
+                apps/cubesat/cubesat_data.c app/recfile.c
+CUBESAT_STACK := cubesat_task apps/cubesat/cubesat_rx.c:STACK 2048
 
 # Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
 # TI's host driver; an app adds the connections it makes
@@ -130,3 +138,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/route -Iwifi
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/dxc -Iwifi
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/cubesat -Iwifi

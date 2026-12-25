@@ -54,6 +54,7 @@
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
 #define SDP_APP_PROP    "PROP.BIN"      /* APPS\PROP.BIN: the HF propagation estimate app (apps/prop); its picture on APPS */
 #define SDP_APP_ROUTE   "ROUTE.BIN"     /* APPS\ROUTE.BIN: the route planner app (apps/route); its picture on APPS */
+#define SDP_APP_CUBESAT "CUBESAT.BIN"   /* APPS\CUBESAT.BIN: the 1200 bps BPSK satellite telemetry app (apps/cubesat); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */

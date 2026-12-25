@@ -130,6 +130,7 @@ enum icon {
     I_PROP,                             /* PROP: a sky-wave hop off the ionosphere (a layer, a dome, two masts) */
     I_TRACK,                            /* ROUTE: a winding road with repeater masts along it */
     I_DXC,                              /* DX CLUSTER: a hub with spots radiating out */
+    I_CUBESAT,                          /* CUBESAT: a small satellite with telemetry coming down (SAT has the up arc) */
 };
 
 static lv_layer_t *ilayer;
@@ -573,6 +574,13 @@ static void draw_digi_icon(enum icon ic)
         rect(2, 24, 5, 5, 1, 1);
         ln(20, 15, 34, 25, 2);
         rect(33, 24, 5, 5, 1, 1);
+    case I_CUBESAT:                     /* a small satellite with telemetry coming down */
+        rect(13, 6, 12, 12, 1, 1);      /* the cube */
+        ln(19, 6, 19, 1, 2);            /* the whip antenna */
+        rect(27, 8, 10, 8, 0, 0);       /* a solar panel */
+        ln(25, 12, 27, 12, 2);
+        arc(19, 20, 5, 20, 160, 2);     /* the downlink, waves falling */
+        arc(19, 20, 9, 20, 160, 2);
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -1531,6 +1539,7 @@ static enum icon digi_icon(enum page p)
     case P_MAP: return I_MAP;
     case P_PROP: return I_PROP;
     case P_DXC: return I_DXC;
+    case P_CUBESAT: return I_CUBESAT;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;
