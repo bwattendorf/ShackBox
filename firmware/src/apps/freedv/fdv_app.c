@@ -15,6 +15,7 @@
 #include "kit_station.h"
 #include "dials.h"
 #include "dsp.h"
+#include "keys.h"
 #include "gen_tx.h"
 #include "lib.h"
 #include "log.h"
@@ -73,14 +74,20 @@ static const char *tx_state(void)
     return t;
 }
 
+/* EXIT, on the screen or the radio's key */
+static void leave_app(void)
+{
+    fdv_run_stop();                     /* nothing more to the SHARC, then back */
+    note("Back to ShackBox");
+    app_kit_exit();
+}
+
 static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
 
     if (k == K_EXIT) {
-        fdv_run_stop();                 /* nothing more to the SHARC, then back */
-        note("Back to ShackBox");
-        app_kit_exit();
+        leave_app();
         return;
     }
     radio_set_fdv_mode(k);              /* K_700D.. are FDV_700D..: fdv.c opens it next */
@@ -170,6 +177,11 @@ static int af_now(void)
 /* the main dial tunes (USB, TUNE_HZ a count), AF the volume */
 static int input(const struct input_event *e)
 {
+    if (e->type == INPUT_KEY && e->id == KEY_EXIT) {
+        if (e->value)
+            leave_app();
+        return 1;
+    }
     if (e->type != INPUT_DIAL)
         return 0;
     if (e->id == DIAL_MAIN) {

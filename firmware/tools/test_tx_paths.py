@@ -2968,6 +2968,18 @@ def main():
     fr = files.get(root / "apps/freedv/fdv_run.c", "")
     fa = files.get(root / "apps/freedv/fdv_app.c", "")
     ok(fr != "" and fa != "", "apps/freedv/fdv_run.c and fdv_app.c are there")
+    # the radio's EXIT key leaves like the one on the screen, a message being
+    # sent stopped: these two apps have a key handler of their own
+    ja = files.get(root / "apps/js8/js8_app.c", "")
+    ok(re.search(r"static int on_input\([^)]*\)\s*\{\s*if \(e->type == INPUT_KEY && e->id == KEY_EXIT\) \{"
+                 r"\s*if \(e->value\)\s*on_exit\(\);\s*return 1;", ja) is not None,
+       "js8_app.c: the EXIT key does what EXIT on the screen does")
+    ok(re.search(r"static void on_exit\(void\)\s*\{\s*js8_tx_stop\(\);\s*app_kit_exit\(\);", ja) is not None,
+       "js8_app.c: EXIT stops the message being sent, then leaves")
+    ok(re.search(r"static int input\([^)]*\)\s*\{\s*if \(e->type == INPUT_KEY && e->id == KEY_EXIT\) \{"
+                 r"\s*if \(e->value\)\s*leave_app\(\);\s*return 1;", fa) is not None
+       and "fdv_run_stop();" in body(fa, "leave_app") and "app_kit_exit();" in body(fa, "leave_app"),
+       "fdv_app.c: the EXIT key does what EXIT on the screen does")
     for p, s2 in files.items():
         r = p.relative_to(root).as_posix()
         if not r.startswith("apps/freedv/"):

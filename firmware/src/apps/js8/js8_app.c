@@ -23,6 +23,7 @@
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "js8_ui.h"
+#include "keys.h"
 #include "kit_radio.h"
 #include "kit_station.h"
 #include "kit_tx.h"
@@ -160,6 +161,11 @@ static void gui_tick(void)
 
 static int on_input(const struct input_event *e)
 {
+    if (e->type == INPUT_KEY && e->id == KEY_EXIT) {
+        if (e->value)
+            on_exit();                  /* as EXIT on the screen: a message being sent stopped */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI) {
         js8_ui_dial(e->value);          /* MULTI: the TX offset, 10 Hz a step */
         return 1;
