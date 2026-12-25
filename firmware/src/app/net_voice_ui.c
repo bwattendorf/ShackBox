@@ -17,7 +17,9 @@
 #include "stn_touch.h"
 #include "theme.h"
 
-#define ROW_H    26
+#define ROW_H    25
+#define ROW_Y    101                    /* the rooms and the side keys, clear of the return key */
+#define ROW_STEP (ROW_H + 2)
 #define NET_W    113
 #define NET_H    24
 #define NET_FIT  14                     /* characters that fit a tile (name + "  " + mark) */
@@ -237,7 +239,7 @@ static lv_obj_t *button(int x, int y, int w, int h, lv_event_cb_t cb, intptr_t a
 
 void net_voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    lv_obj_t *key;
+    lv_obj_t *key, *t;
     int y, i;
 
     memset(&p, 0, sizeof p);
@@ -267,19 +269,19 @@ void net_voice_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 
     /* the room rows */
     for (i = 0; i < ROOM_ROWS; i++) {
-        y = top + 108 + i * (ROW_H + 3);
+        y = top + ROW_Y + i * ROW_STEP;
         p.room[i] = button(NET_X0, y, ROOM_W, ROW_H, on_room, i, &p.room_txt[i]);
     }
 
     /* the side buttons */
-    p.k_listen = button(BTN_X, top + 108, BTN_W, ROW_H, on_listen, 0, &p.k_listen_t);
-    p.k_save = button(BTN_X, top + 108 + (ROW_H + 3), BTN_W, ROW_H, on_save, 0, 0);
-    ui_text(p.k_save, &ui_font_semi_14, UI_FG, tr(STR_NETVOICE_SAVE_FAV));
-    p.k_talk = button(BTN_X, top + 108 + 2 * (ROW_H + 3), BTN_W, ROW_H, on_talk, 0, 0);
-    ui_text(p.k_talk, &ui_font_semi_14, UI_FG, tr(STR_NETVOICE_TALK));
+    p.k_listen = button(BTN_X, top + ROW_Y, BTN_W, ROW_H, on_listen, 0, &p.k_listen_t);
+    p.k_save = button(BTN_X, top + ROW_Y + ROW_STEP, BTN_W, ROW_H, on_save, 0, &t);
+    lv_label_set_text(t, tr(STR_NETVOICE_SAVE_FAV));
+    p.k_talk = button(BTN_X, top + ROW_Y + 2 * ROW_STEP, BTN_W, ROW_H, on_talk, 0, &t);
+    lv_label_set_text(t, tr(STR_NETVOICE_TALK));
 
     p.help = ui_text(root, &ui_font_semi_14, UI_DIM, "");
-    lv_obj_set_pos(p.help, NET_X0, top + 198);
+    lv_obj_set_pos(p.help, NET_X0, top + ROW_Y + 3 * ROW_STEP + 1);
     lv_obj_set_width(p.help, 300);              /* left of the side keys and the return key */
     lv_label_set_long_mode(p.help, LV_LABEL_LONG_WRAP);
 
