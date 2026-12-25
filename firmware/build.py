@@ -151,6 +151,7 @@ APPS = (
     ("WEFAX.BIN", "sbx_wefax_work_init", "the WEFAX receiver"),
     ("JT9.BIN", "sbx_jt9_finish", "the JT9 receiver"),
     ("CWSKIM.BIN", "sbx_skimalert_feed", "the CW skimmer's alerts"),
+    ("ALE.BIN", "sbx_ale_work_init", "the 2G ALE receiver"),
     # ShackBox's own pages (src/apps/pages.mk)
     ("NAVTEX.BIN", "sbx_navtex_work_init", "the NAVTEX receiver"),
     ("ACARS.BIN", "sbx_acars_init", "the ACARS receiver"),

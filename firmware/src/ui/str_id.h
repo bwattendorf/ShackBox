@@ -2702,6 +2702,8 @@ enum str_id {
     STR_NAV_DIGI_WEFAX_WHAT,
     STR_NAV_DIGI_JT9,
     STR_NAV_DIGI_JT9_WHAT,
+    STR_NAV_DIGI_ALE,
+    STR_NAV_DIGI_ALE_WHAT,
     STR_NAV_DIGI_XARA,
     STR_NAV_DIGI_XARA_WHAT,
     STR_NAV_DIGI_HAMCLOCK,
@@ -5409,6 +5411,8 @@ enum str_id {
 #define STR_NAV_DIGI_WEFAX_WHAT_EN "weather fax charts on HF (card app)"
 #define STR_NAV_DIGI_JT9_EN "JT9"
 #define STR_NAV_DIGI_JT9_WHAT_EN "JT9 receive, 1 minute slots (card app)"
+#define STR_NAV_DIGI_ALE_EN "ALE"
+#define STR_NAV_DIGI_ALE_WHAT_EN "2G ALE stations heard calling (card app)"
 #define STR_NAV_DIGI_XARA_EN "XARA"
 #define STR_NAV_DIGI_XARA_WHAT_EN "ARQ data link (card app); send TX-locked"
 #define STR_NAV_DIGI_HAMCLOCK_EN "HAMCLOCK"
@@ -8116,6 +8120,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_WEFAX_WHAT",
     "NAV_DIGI_JT9",
     "NAV_DIGI_JT9_WHAT",
+    "NAV_DIGI_ALE",
+    "NAV_DIGI_ALE_WHAT",
     "NAV_DIGI_XARA",
     "NAV_DIGI_XARA_WHAT",
     "NAV_DIGI_HAMCLOCK",
