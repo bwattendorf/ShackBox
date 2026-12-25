@@ -138,6 +138,8 @@ void settings_get(struct settings *s)
 
 static void (*other)(void);             /* another task's save, just before this one's */
 
+static int set_held;                    /* a settings copy loaded: no change taken until the restart */
+
 static void other_saves(void)
 {
     void (*f)(void) = other;
@@ -150,6 +152,8 @@ static void other_saves(void)
 void settings_set(const struct settings *s)
 {
     other_saves();
+    if (set_held)
+        return;
     if (memcmp(&set, s, sizeof set))
         sets++;
     set = *s;
@@ -161,7 +165,7 @@ void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
 
     other_saves();
     s = set;
-    if (fn(&s, arg)) {
+    if (!set_held && fn(&s, arg)) {
         if (memcmp(&set, &s, sizeof set))
             sets++;
         set = s;
@@ -376,7 +380,7 @@ static void test_requests(void)
  * between this poll's look at the settings and its save: both stay */
 static void pick_saved(void)
 {
-    set.cp_lock[0] = 0x12345678;
+    set.cp_mark = CP_MARK_SAVED;
     set.split_hz = 14205000;
 }
 
@@ -389,16 +393,33 @@ static void test_other_saves_stay(void)
     voice_radio_poll();                 /* the filter tracked */
     CHECK(!other);
     CHECK_EQ(set.vs_filter[RADIO_USB], 5);
-    CHECK_EQ(set.cp_lock[0], 0x12345678);
+    CHECK_EQ(set.cp_mark, CP_MARK_SAVED);
     CHECK_EQ(set.split_hz, 14205000);
-    set.cp_lock[0] = set.split_hz = 0;
+    set.cp_mark = 0;
+    set.split_hz = 0;
     other = pick_saved;
     voice_set_req = VOICE_REQ(VOICE_REQ_AGC, RADIO_USB, RADIO_AGC_FAST);
     voice_radio_poll();                 /* the page's request */
     CHECK(!other);
     CHECK_EQ(set.vs_agc[RADIO_USB], RADIO_AGC_FAST + 1);
-    CHECK_EQ(set.cp_lock[0], 0x12345678);
+    CHECK_EQ(set.cp_mark, CP_MARK_SAVED);
     CHECK_EQ(set.split_hz, 14205000);
+}
+
+/* the settings held (a settings copy loaded): the page's request is in
+ * force at once all the same, only not saved */
+static void test_held_still_live(void)
+{
+    memset(&set, 0, sizeof set);
+    start(14200000, RADIO_USB);
+    set_held = 1;
+    voice_set_req = VOICE_REQ(VOICE_REQ_AGC, RADIO_USB, RADIO_AGC_FAST);
+    voice_radio_poll();
+    CHECK_EQ(voice_set_req, -1);
+    CHECK_EQ(radio.agc, RADIO_AGC_FAST);
+    CHECK_EQ(sent_agc, 1);
+    CHECK_EQ(set.vs_agc[RADIO_USB], 0);
+    set_held = 0;
 }
 
 /* a change waiting for radio_poll is not tracked over */
@@ -954,6 +975,7 @@ int main(void)
     test_funcs_off_at_start();
     test_requests();
     test_other_saves_stay();
+    test_held_still_live();
     test_waiting_not_tracked();
     test_steps();
     test_dpmr();

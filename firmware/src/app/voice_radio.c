@@ -83,7 +83,10 @@ void voice_radio_poll(void)
 
         voice_set_req = -1;
         settings_update(put_take, &t);
-        settings_get(&s);
+        if (t.took)
+            settings_get(&s);
+        else                            /* the settings held (a copy loaded): in force all the same, not saved */
+            t.took = voice_set_take(&s, t.req, &t.mode);
         mode = t.mode;
         if (t.took) {
             if (extras(&s))
