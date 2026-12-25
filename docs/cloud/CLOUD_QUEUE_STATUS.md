@@ -1,4 +1,64 @@
-# Cloud queue status — coordination note for the laptop
+# Cloud queue status
+
+## beta.4, the release candidate (kept up to date by the laptop)
+
+Checked against GitHub 2026-12-25, about 16:00 ET. "Based on" comes from
+Bruce's list; for every branch on GitHub it was checked in Git.
+Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
+`cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
+**report-only** = a review, nothing to merge but its report; **started** =
+the branch exists, no report yet; **not on GitHub** = no branch yet.
+
+| Branch | Based on | Status |
+|---|---|---|
+| `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the release candidate (4c73ddaa); builds for the radio, 40 apps; full test running |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | the next version (afedfbfd); compiles, not tested as a whole |
+| `b4-laptop` | `beta4` | in RC |
+| `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
+| `b4-log-core` | `beta4` | in RC-next |
+| `b4-log-rules` | `beta4` | in RC-next |
+| `b4-log-tq8` | `beta4` | in RC-next |
+| `b4-log-awards-fix` | `b4-rc-next` | not on GitHub |
+| `b4-log-store` | `b4-log-base` | not on GitHub; four later logging jobs wait for it |
+| `b4-log-cert` | `b4-log-base` | not on GitHub |
+| `b4-merge-2` | `b4-integration` | in RC |
+| `b4-lang-size` | `b4-integration` | in RC |
+| `b4-app-exit` | `b4-integration` | in RC |
+| `b4-upgrade` | `b4-integration` | in RC |
+| `b4-soak` | `b4-integration` | in RC |
+| `b4-rc-plan` | `b4-integration` | in RC |
+| `b4-review-update` | `b4-integration` | report-only; in RC |
+| `b4-ui-deep` | `b4-integration` | started |
+| `b4-update-fix` | `b4-integration` (meant to be `b4-rc`: merge with care) | started |
+| `b4-review-digi` | `b4-aprs-tx` | report-only |
+| `b4-review-roots` | `b4-wifi-roots` | report-only |
+| `b4-digi-fix` | `b4-aprs-tx` | pushed; waits for `b4-review-fixes` |
+| `b4-roots-fix` | `b4-wifi-roots` | pushed; waits for `b4-review-fixes` |
+| `b4-rc-test` | `b4-rc` | started; **gate** |
+| `b4-rc-txreview` | `b4-rc` | started (report-only); **gate** |
+| `b4-review-fixes` | `b4-rc` | started (report-only) |
+| `b4-net-nxdn-p25` | `b4-rc` | started; merge before `b4-net-voice` |
+| `b4-net-voice` | `b4-rc` | not on GitHub |
+| `b4-rc-docs` | `b4-rc` | not on GitHub |
+
+Standing notes:
+
+1. `crates/awards` and `crates/dxcluster` are edited only by
+   `b4-log-awards-fix`. Check every other branch for changes there before
+   each merge: `git diff --name-only cloud/b4-rc-next...cloud/BRANCH --
+   crates/awards crates/dxcluster`. None at this check.
+2. `b4-rc-test` tests the older `b4-rc` tree. Compare its awards findings
+   with `b4-log-awards-fix` before fixing anything twice.
+3. The release candidate is not called good until the reports of
+   `b4-rc-test` and `b4-rc-txreview` are read and anything serious is fixed.
+4. Every feature goes into this release; after that, bug fixes only
+   (Bruce, 2026-12-25). Nothing merges to `master` or `beta4` by itself.
+5. No update is signed before `b4-update-fix` is merged and checked.
+
+---
+
+# Older notes (2026-12-22)
+
 
 Written from the chat session (not the laptop). Snapshot: 2026-12-22 ~14:45 ET.
 These are the cloud/* tasks fired today from chat, plus the merge-order caveats
