@@ -237,6 +237,46 @@ impl Record {
         self.band_rx.set(crate::band::name(hz).as_bytes());
     }
 
+    /// Mark the station we worked as activating a park, filling both the
+    /// `POTA_REF` and the `SIG`/`SIG_INFO` pair so an uploader that reads
+    /// either finds it. Likewise [`Record::set_my_park`] for our own park,
+    /// and the SOTA and WWFF forms.
+    pub fn set_their_park(&mut self, reference: &[u8]) {
+        self.pota_ref.set_upper(reference);
+        self.sig.set_upper(b"POTA");
+        self.sig_info.set_upper(reference);
+    }
+
+    pub fn set_my_park(&mut self, reference: &[u8]) {
+        self.my_pota_ref.set_upper(reference);
+        self.my_sig.set_upper(b"POTA");
+        self.my_sig_info.set_upper(reference);
+    }
+
+    pub fn set_their_sota(&mut self, reference: &[u8]) {
+        self.sota_ref.set_upper(reference);
+        self.sig.set_upper(b"SOTA");
+        self.sig_info.set_upper(reference);
+    }
+
+    pub fn set_my_sota(&mut self, reference: &[u8]) {
+        self.my_sota_ref.set_upper(reference);
+        self.my_sig.set_upper(b"SOTA");
+        self.my_sig_info.set_upper(reference);
+    }
+
+    pub fn set_their_wwff(&mut self, reference: &[u8]) {
+        self.wwff_ref.set_upper(reference);
+        self.sig.set_upper(b"WWFF");
+        self.sig_info.set_upper(reference);
+    }
+
+    pub fn set_my_wwff(&mut self, reference: &[u8]) {
+        self.my_wwff_ref.set_upper(reference);
+        self.my_sig.set_upper(b"WWFF");
+        self.my_sig_info.set_upper(reference);
+    }
+
     /// The four-class kind of this contact's mode.
     pub fn class(&self) -> ModeClass {
         mode_class(self.mode.as_bytes(), self.submode.as_bytes())
@@ -332,8 +372,21 @@ pub fn mode_class(mode: &[u8], _submode: &[u8]) -> ModeClass {
     // Voice: the plain phone modes, ADIF's DIGITALVOICE, and the digital
     // voice systems whether they arrive as a mode or (normally) as a submode.
     const PHONE: [&str; 15] = [
-        "SSB", "USB", "LSB", "AM", "FM", "DIGITALVOICE", "DV", "DSTAR", "DMR", "C4FM", "YSF",
-        "M17", "FREEDV", "P25", "NXDN",
+        "SSB",
+        "USB",
+        "LSB",
+        "AM",
+        "FM",
+        "DIGITALVOICE",
+        "DV",
+        "DSTAR",
+        "DMR",
+        "C4FM",
+        "YSF",
+        "M17",
+        "FREEDV",
+        "P25",
+        "NXDN",
     ];
     if PHONE.iter().any(|m| eqi(mode, m)) || eqi(mode, "DPMR") {
         return ModeClass::Phone;

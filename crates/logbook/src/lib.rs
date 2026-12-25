@@ -15,6 +15,7 @@
 
 pub mod adif;
 pub mod band;
+pub mod journal;
 pub mod mode;
 pub mod record;
 

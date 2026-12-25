@@ -16,7 +16,9 @@ fn mode_class_has_four_classes() {
     for m in ["SSB", "USB", "LSB", "AM", "FM"] {
         assert_eq!(c(m, ""), ModeClass::Phone, "{m}");
     }
-    for s in ["DSTAR", "DMR", "C4FM", "M17", "FREEDV", "P25", "NXDN", "DPMR"] {
+    for s in [
+        "DSTAR", "DMR", "C4FM", "M17", "FREEDV", "P25", "NXDN", "DPMR",
+    ] {
         assert_eq!(c("DIGITALVOICE", s), ModeClass::Phone, "DIGITALVOICE/{s}");
         assert_eq!(c(s, ""), ModeClass::Phone, "mode {s}");
     }
@@ -137,10 +139,10 @@ fn thirty_minute_window() {
     assert!(within_30_min(20261225, 120000, 20261225, 122959));
     assert!(within_30_min(20261225, 120000, 20261225, 123000)); // exactly 30
     assert!(!within_30_min(20261225, 120000, 20261225, 123001)); // just over
-    // Across midnight.
+                                                                 // Across midnight.
     assert!(within_30_min(20261225, 235000, 20261226, 1000)); // 00:10:00, 20 min apart
     assert!(!within_30_min(20261225, 230000, 20261226, 10000)); // 01:00:00, 2 h apart
-    // A broken clock never matches.
+                                                                // A broken clock never matches.
     assert!(!within_30_min(20261225, 250000, 20261225, 120000));
     assert!(!within_30_min(0, 120000, 20261225, 120000));
 }
