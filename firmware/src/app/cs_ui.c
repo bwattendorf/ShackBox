@@ -61,21 +61,32 @@ void cs_saved(int f, char *out)
     dv_cs_field(p, n, out);
 }
 
+struct cs_put {
+    int f;
+    const char *v;
+};
+
+/* settings_update's: the field written in place, NUL padded */
+static int put_field(struct settings *s, void *arg)
+{
+    const struct cs_put *c = arg;
+    int n, i = 0;
+    char *p = field_of(s, c->f, &n);
+
+    for (; i < n && c->v[i]; i++)
+        p[i] = c->v[i];
+    for (; i < n; i++)
+        p[i] = 0;
+    return 1;
+}
+
 void cs_save(int f, const char *v)
 {
-    struct settings s;
-    char *p;
-    int n, len = 0;
+    struct cs_put c = { f, v };
 
     if (f < 0 || f >= DV_CS_N || !v)
         return;
-    settings_get(&s);
-    p = field_of(&s, f, &n);
-    memset(p, 0, (unsigned)n);
-    while (len < n && v[len])
-        len++;
-    memcpy(p, v, (unsigned)len);
-    settings_set(&s);
+    settings_update(put_field, &c);     /* at once: no other task's change lost between a get and a set */
 }
 
 static void header_now(struct dv_cs_header *h)

@@ -618,6 +618,21 @@ static void power_task(void *arg)
 
 /* ----------------------------------------------------------------- dsp */
 
+/* settings_update's: the receiver as the dials left it */
+static int put_dials(struct settings *s, void *arg)
+{
+    (void)arg;
+    radio_ui_remember(s);               /* the station, its mode, its band key */
+    s->af = radio.volume;
+    s->bt_af = (uint8_t)radio.bt_volume;
+    s->rf = radio.rf_gain;
+    s->sql = radio.sql;
+    s->scope_khz = (uint16_t)radio.scope_khz;
+    s->scope_fix = (uint8_t)radio.scope_fix;
+    s->rx_saved = 1;
+    return 1;
+}
+
 /* After the screen is up: the whole DSP start-up, its steps shown by the
  * gui task; then the receiver, tuned to 102.1 MHz (a station that
  * comes in on the user's radio), and from then on whatever
@@ -789,17 +804,9 @@ static void dsp_task(void *arg)
             if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
-                             !s.rx_saved)) {
-                radio_ui_remember(&s);          /* the station, its mode, its band key */
-                s.af = radio.volume;
-                s.bt_af = (uint8_t)radio.bt_volume;
-                s.rf = radio.rf_gain;
-                s.sql = radio.sql;
-                s.scope_khz = (uint16_t)radio.scope_khz;
-                s.scope_fix = (uint8_t)radio.scope_fix;
-                s.rx_saved = 1;
-                settings_set(&s);
-            }
+                             !s.rx_saved))
+                settings_update(put_dials, 0);  /* these only: @s is older than what a page (or a code
+                                                   plug pick) may have saved since */
         }
     }
     for (;;)                            /* vTaskDelete is not built in */
