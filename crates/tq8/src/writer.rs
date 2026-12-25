@@ -85,7 +85,7 @@ const MODE_MAP: &[(&str, &str)] = &[
 ];
 
 /// Map a ShackBox mode to the logbook service's mode name.
-pub fn lotw_mode(mode: &str) -> Result<&'static str> {
+pub fn service_mode(mode: &str) -> Result<&'static str> {
     for (k, v) in MODE_MAP {
         if eq_ascii_upper(mode, k) {
             return Ok(v);
@@ -181,7 +181,7 @@ pub fn build_signdata(
 /// Check the refusals for a contact against the certificate, and return
 /// the mapped mode. The order of checks matches the error a caller shows.
 pub fn check_contact<'c>(cert: &CertInfo, contact: &Contact<'c>) -> Result<&'static str> {
-    let mode = lotw_mode(contact.mode)?;
+    let mode = service_mode(contact.mode)?;
     if !valid_call(contact.call) {
         return Err(Error::BadCall);
     }
@@ -555,9 +555,9 @@ mod tests {
 
     #[test]
     fn mode_map_and_calls() {
-        assert_eq!(lotw_mode("FT8").unwrap(), "FT8");
-        assert_eq!(lotw_mode("usb").unwrap(), "SSB");
-        assert!(matches!(lotw_mode("MFSK"), Err(Error::UnknownMode)));
+        assert_eq!(service_mode("FT8").unwrap(), "FT8");
+        assert_eq!(service_mode("usb").unwrap(), "SSB");
+        assert!(matches!(service_mode("MFSK"), Err(Error::UnknownMode)));
         assert!(valid_call("K1ABC"));
         assert!(valid_call("KH6/Q0ABC"));
         assert!(!valid_call("HELLO")); // no digit

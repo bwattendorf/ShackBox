@@ -3,7 +3,7 @@
 //! `journal_roundtrip.rs` (it needs the journal writer and reader).
 
 use logbook::record::{
-    lotw_mode, lotw_prop, lotw_sat_ok, mode_class, within_30_min, ModeClass, PropForLotw, TimeSrc,
+    service_mode, lotw_prop, lotw_sat_ok, mode_class, within_30_min, ModeClass, PropForLotw, TimeSrc,
 };
 
 #[test]
@@ -49,7 +49,7 @@ fn mode_class_has_four_classes() {
 
 #[test]
 fn lotw_mode_table_every_row() {
-    let got = |m: &str, s: &str| lotw_mode(m.as_bytes(), s.as_bytes());
+    let got = |m: &str, s: &str| service_mode(m.as_bytes(), s.as_bytes());
     let is = |m: &str, s: &str, want: &str| {
         assert_eq!(got(m, s), Some(want.as_bytes()), "{m}/{s} -> {want}");
     };

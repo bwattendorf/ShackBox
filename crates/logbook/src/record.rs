@@ -13,7 +13,7 @@
 //! - [`mode_class`]: four classes (CW, PHONE, IMAGE, DATA), a wider split
 //!   than [`crate::mode_group`]'s three (that one is kept for the contest and
 //!   POTA dupe rules and is not changed).
-//! - [`lotw_mode`] and [`lotw_prop`]: what the ARRL's Logbook of the World
+//! - [`service_mode`] and [`lotw_prop`]: what the ARRL's Logbook of the World
 //!   makes of a mode and a propagation mode. The tables are from the design
 //!   note `docs/LOGGING_DESIGN.md` section B3 (TQSL's own configuration data
 //!   and the LoTW help pages, cited there); nothing of TQSL's is copied, the
@@ -403,7 +403,7 @@ pub fn mode_class(mode: &[u8], _submode: &[u8]) -> ModeClass {
 /// submode, or `None` when LoTW has no mode for it (the record cannot be
 /// matched by LoTW and the writer leaves it out). See `docs/LOGGING_DESIGN.md`
 /// section B3.
-pub fn lotw_mode(mode: &[u8], submode: &[u8]) -> Option<&'static [u8]> {
+pub fn service_mode(mode: &[u8], submode: &[u8]) -> Option<&'static [u8]> {
     let sub = |s: &str| eqi(submode, s);
     let m = |s: &str| eqi(mode, s);
     if m("CW") {

@@ -14,7 +14,7 @@ use logbook::index;
 use logbook::journal::{self, JournalReader};
 use logbook::merge;
 use logbook::record::{
-    lotw_mode, lotw_prop, lotw_sat_ok, mode_class, ModeClass, PropForLotw, Record, TimeSrc,
+    service_mode, lotw_prop, lotw_sat_ok, mode_class, ModeClass, PropForLotw, Record, TimeSrc,
     CONF_CARD, CONF_EQSL, CONF_LOTW,
 };
 use logbook::status::{Service, StatusLine, UpState};
@@ -90,7 +90,7 @@ pub unsafe extern "C" fn sbx_logj_lotw_mode(
     out: *mut u8,
     cap: u32,
 ) -> c_int {
-    let Some(name) = lotw_mode(unsafe { text(mode) }, unsafe { text(submode) }) else {
+    let Some(name) = service_mode(unsafe { text(mode) }, unsafe { text(submode) }) else {
         return -1;
     };
     let Some(buf) = (unsafe { out_bytes(out, cap) }) else {
