@@ -11,7 +11,7 @@ use core::ffi::{c_char, c_int, c_void};
 
 use needed::evaluate::{AwardStatus, Candidate, Flag, On};
 use needed::store::Needed;
-use needed::{classify, Award, Contact, Credit, Loc, Reason, AwardQso};
+use needed::{classify, Award, AwardQso, Contact, Credit, Loc, Reason};
 
 use crate::awards_if::{out_buf, to_qso, SbxAwardQso};
 use crate::work;
