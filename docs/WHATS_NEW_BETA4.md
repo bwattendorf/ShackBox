@@ -1,0 +1,93 @@
+# What's new in ShackBox beta.4 (for the operator)
+
+Plain words for a ham, most useful first. This is the beta.4 **release
+candidate**: a lot is new, but almost none of it has been tried on a radio
+yet, so treat it as "try it and tell us", not "it works". Back up first
+(see [docs/BACKUP.md](BACKUP.md)); hold POWER at switch-on to go back to
+stock.
+
+Full detail: the release notes, [docs/release/v0.6.0-beta.4.md](release/v0.6.0-beta.4.md),
+and the manual, [docs/MANUAL.md](MANUAL.md).
+
+## The big change: pages are now "card apps"
+
+Most pages have moved out of the one program and into their own files in
+`\IC-705\APPS` on the card. ShackBox starts one at a touch, and EXIT comes
+back to where you were. What this means for you:
+
+- **Copy the whole card, not just `APP.BIN`.** The app files must come from
+  the same build as `APP.BIN` and `BOOT.BIN`.
+- A tile whose app file is missing shows as **"not installed"**, never a
+  dead key. Copy that `.BIN` to `\IC-705\APPS` and it comes back.
+- Each app has its own icon and sits in the DIGITAL (or DV, or Tools) menu
+  section it belongs to, not only on the APPS page.
+
+## New pages and apps since beta.3
+
+Beta.3 already had XARA, HAMCLOCK, FREEDV, JS8, WEFAX, JT9 and the CW
+skimmer as card apps. Beta.4 adds many more. Receive-only unless noted:
+
+- **Decoders:** NAVTEX, ACARS (airband), AIS (ships), POCSAG (pagers),
+  DSC (marine calls), SELCAL (airband), NWR SAME (NOAA Weather Radio
+  alerts), ALE (2G ALE), CUBESAT (1200 bps BPSK telemetry), PACKET
+  (AX.25 / FX.25 / IL2P monitor), WWV (time code).
+- **Field and planning:** SAT (passes, Doppler), FOX (fox-hunt strength
+  trail), WEATHER (forecast and alerts over Wi-Fi), MAP (offline street
+  map), ROUTE (repeaters along a track), PROP (HF propagation estimate),
+  NETS (what's on now and next, a touch tunes), AWARDS (progress from your
+  own log), MESSAGES (radiogram and ICS-213 forms), DX CLUSTER (spots over
+  Wi-Fi, off by default), BEACONS (NCDXF/IARU schedule).
+- **Keyboard and voice modes** that also have a **transmit** side, which is
+  **built but locked** until a bench check: RTTY, PSK, OLIVIA, HELL, SSTV,
+  WINLINK, ARDOP, XARA, FREEDV. "Built" means the code is there and goes
+  through the same transmit guard; it is **not** a claim that it works.
+- **P25 TRUNK:** follow a P25 Phase 1 trunked system (receive only; never
+  decrypts; cellular bands refused).
+
+## Digital voice networks
+
+The hotspot (MENU 2 > DV GW) links **D-STAR, DMR, YSF and M17** networks
+over Wi-Fi. **NXDN and P25 networks are not built yet** — they are coming.
+DMR is the open digital-voice standard used by MOTOTRBO and other DMR
+radios; ShackBox speaks DMR and is not a Motorola product. RF transmit to a
+handheld through the hotspot is locked.
+
+## Other changes
+
+- Battery time-left estimate on SET > Battery (on battery only).
+- The first-run setup wizard now also covers language, the clock and an
+  SD-card check. It never turns Transmit on and only narrows the band plan.
+- Web microphone: the firmware now accepts audio from the web page's
+  microphone, but nothing is put on the air yet (bench-locked).
+- Layout and HAMCLOCK fixes from the beta.3 known-issues list.
+- Beta.4 is meant to be the first *signed* online update (a maintainer
+  step, not something you do).
+
+## Known limits (please read)
+
+- **Almost nothing here has run on a radio in this build.** The whole app
+  platform and every new receive app were checked on a computer only.
+  Reports are very welcome.
+- **The receive apps have not decoded a real signal yet.**
+- **Transmit is OFF at every power-on.** Every transmit feature — including
+  the APRS beacon and digipeater, the keyboard modes and the hotspot — is
+  **bench-locked and has not been tried on the air**. Turn Transmit on only
+  at SET > Function > Transmit, into a dummy load, at low power.
+- **No general logbook and no log sending (LoTW/Club Log/etc.) in this
+  release.** AWARDS and POTA read your log and can write an ADIF file for
+  you to upload from a PC; nothing in ShackBox uploads for you yet.
+- **Max TX Power starts at 100 % (about 10 W)** on a new install; set it low
+  for any first test. Power is not yet calibrated.
+- **Most radios start on the Narrowest transmit band plan.** Widen it from
+  the USB console with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`);
+  keep to your own licence.
+- JS8's word list is not on the card yet, so JS8 text that uses it shows as
+  not readable.
+
+## Report a bug
+
+The Contact form at <https://shackbox.app/contact/>, or the Beta bug report
+form. Never send `WIFI.TXT`, passwords, your grid, serial numbers,
+Bluetooth addresses or EEPROM files.
+
+73, Bruce W1BAW

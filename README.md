@@ -305,13 +305,16 @@ through automatically every night by the [nightly test](#tools-and-testing).
 All of these are in **MENU > DIGITAL**. Each page takes its memory when it
 opens and gives it back when it closes (see [Memory](#memory)).
 
-From beta.4 most of them are card apps, a program each in `\IC-705\APPS`:
-RTTY, PSK, Olivia, Hell, SSTV, NAVTEX, ACARS, SAT, FOX, AIS, POCSAG, dPMR,
-MORSE, WEATHER, ARDOP, WINLINK and WL GW, beside JS8, JT9, CW SKIM, WEFAX,
-XARA, HAMCLOCK and FREEDV. The tile starts the app, and EXIT comes back to
-the tiles; ShackBox itself, with FT8, WSPR, the hotspot and Wi-Fi's pages,
-does not run meanwhile. "ON RADIO" below was seen with the page inside
-ShackBox: **as an app, none of the first seventeen has run on a radio yet**.
+From beta.4 most of them are card apps, a program each in `\IC-705\APPS`.
+Beta.3 shipped seven (JS8, JT9, CW SKIM, WEFAX, XARA, HAMCLOCK, FREEDV);
+the beta.4 release candidate adds the rest: RTTY, PSK, Olivia, Hell, SSTV,
+NAVTEX, ACARS, SAT, FOX, AIS, POCSAG, dPMR, MORSE, WEATHER, ARDOP, WINLINK,
+WL GW, DSC, SELCAL, NWR SAME, ALE, CUBESAT, PACKET, WWV, P25 TRUNK, MAP,
+ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS and BEACONS. The tile
+starts the app, and EXIT comes back to the tiles; ShackBox itself, with
+FT8, WSPR, the hotspot and Wi-Fi's pages, does not run meanwhile. "ON
+RADIO" below was seen with the page inside ShackBox: **as a beta.4 card app,
+none of them has run on a radio yet**.
 
 <p align="center">
   <img src="docs/images/digital-list.png" width="400" alt="MENU > DIGITAL list">

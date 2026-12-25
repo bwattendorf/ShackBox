@@ -1549,7 +1549,7 @@ bench only** (locked).
 
 ### MENU 2 > DIGITAL
 
-MENU 2 > DIGITAL holds the digital modes and ShackBox's own pages as six
+MENU 2 > DIGITAL holds the digital modes and ShackBox's own pages as seven
 pages of tiles, a group a page (turn the MAIN dial or touch a page number
 for the next):
 
@@ -1558,15 +1558,10 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
-
-| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET |
-| 6 Digital voice | FREEDV, DPMR, DR, RPT DIR, P25 TRUNK |
-| 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS |
-| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, BEACONS |
-| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, NWR SAME |
-| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, ALE |
-| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, WWV, CODE PLUG |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET, DSC, SELCAL, NWR SAME, ALE |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR, P25 TRUNK |
+| 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS, BEACONS |
 
 A tile that is a card app says **not installed** when its file is not in
 `\IC-705\APPS` on the card; touch it and the page says which file to copy.
@@ -2769,13 +2764,16 @@ tried on the air** in this release.
 
 #### Coming card apps (beta.4 work in progress)
 
-These apps are part of the beta.4 app-platform work. Each is built on its
-own branch and **is not yet merged into a release**: they have been tested
-on a computer only (host tests and the screen simulator), the radio
-firmware build has not been run for them, and **none of them has been tried
-on a radio**. Treat everything here as coming, not working. They all read
-their data from files on the card or from Wi-Fi; **none of them keys or
-transmits**, and the ones that tune only move the receiver.
+These apps are part of the beta.4 app-platform work. Each is now a **card
+app in the beta.4 release candidate** — it has its own tile and icon in the
+menu section it belongs to and is in the firmware build's app list — but
+each has been **tested on a computer only** (host tests and the screen
+simulator), and **none of them has been tried on a radio**. Treat
+everything here as in the release but not yet proven on a radio, not as
+working. They all read their data from files on the card or from Wi-Fi;
+**none of them keys or transmits**, and the ones that tune only move the
+receiver. A tile whose `APPS\NAME.BIN` file is missing shows as "not
+installed", never a dead key.
 
 - **NETS** (branch `cloud/b4-nets`). A net finder. It reads your own net
   list (`\SHACKBOX\CONFIG\NETS.CSV`) and shows which nets are **on now** and
@@ -2993,7 +2991,9 @@ check pending**.
 ### Digital voice modes
 
 D-STAR, DMR, YSF (C4FM), P25, NXDN and M17 come from Open705: choose them on
-the MODE popup. They receive, show the caller (DMR and P25 callers by name
+the MODE popup. (DMR is the open digital-voice standard used by MOTOTRBO
+and other DMR radios and repeaters; ShackBox speaks DMR, and is not a
+Motorola product.) They receive, show the caller (DMR and P25 callers by name
 from `\IC-705\IDS.BIN`, the DMR ID database, if you put one on the card)
 and keep the RX HISTORY. Their receive settings are at SET > DV Modes, your
 IDs at SET > DV My Station. Open705 reports their low-power transmit
