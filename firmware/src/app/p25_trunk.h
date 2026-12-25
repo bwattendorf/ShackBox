@@ -37,6 +37,8 @@
  *   UNLISTED,ON              follow talkgroups not in the list as well
  *   SET,HANG_MS,2000         timers (HANG_MS, VOICE_MS, CC_LOST_MS,
  *                            DWELL_MS), each within a range
+ *   NAME,1001,Fire Dispatch  a talk group's name (the P25 TRUNK card app
+ *                            shows it; the engine skips the line)
  *
  * A bad line is skipped and counted (the first few kept with their line
  * and reason). A control channel in a blocked band or outside the
@@ -126,6 +128,11 @@ void p25t_rd_end(struct p25t_rd *rd);               /* the last line without a l
 struct p25_trunk {
     int (*can_tune)(uint32_t hz);       /* radio_can_tune (the final gate) */
     void (*tune)(uint32_t hz, int mode);/* radio_request wrapper; 0: only record */
+    int tune_mode;                      /* the receive mode passed to tune(), set by
+                                         * setup: RADIO_P25 in the scanner, the kit's
+                                         * 12.5 kHz discriminator path in the card app.
+                                         * The engine names no mode of its own, so it
+                                         * stays portable (docs/APP_PLATFORM.md) */
     uint8_t running;
     uint32_t tuned;                     /* tunes acted on */
     uint32_t refused;                   /* tunes radio_can_tune refused */
@@ -135,12 +142,15 @@ struct p25_trunk {
 };
 
 /* set up the follower from @c; @can_tune is radio_can_tune, @tune a
- * radio_request wrapper (0 in tests to only record). Calls sbx_p25t_init,
- * installs the control channels, talkgroups, NAC and timers. The radio's
- * receive ranges are given to the follower with p25_trunk_rx_range before
- * this (or none: the follower then only refuses the blocked bands). */
+ * radio_request wrapper (0 in tests to only record), @tune_mode the
+ * receive mode @tune is called with (RADIO_P25 for the scanner, the kit's
+ * 12.5 kHz discriminator path, KIT_DISC_12K5, for the card app). Calls
+ * sbx_p25t_init, installs the control channels, talkgroups, NAC and
+ * timers. The radio's receive ranges are given to the follower with
+ * p25_trunk_rx_range before this (or none: the follower then only refuses
+ * the blocked bands). */
 void p25_trunk_setup(struct p25_trunk *t, const struct p25t_conf *c,
-                     int (*can_tune)(uint32_t hz), void (*tune)(uint32_t hz, int mode));
+                     int (*can_tune)(uint32_t hz), void (*tune)(uint32_t hz, int mode), int tune_mode);
 /* clear the follower's receive ranges (call before adding) */
 void p25_trunk_rx_range_clear(void);
 /* add one receive range the radio's tuner reaches (Hz, inclusive) */
