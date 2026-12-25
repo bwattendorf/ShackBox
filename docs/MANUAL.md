@@ -2308,6 +2308,36 @@ has logged in (every command is signed, so it cannot be replayed).
 Status: **Transmit: bench only** (not yet tried on a radio). **Leave Web
 PTT OFF** in this release (see [Known issues](#known-issues)).
 
+### Web microphone
+
+The idea: talk with the microphone of the phone or computer that has the
+radio's web page open, instead of the radio's own microphone, so you can
+sit away from the radio and still speak into it (voice or a digital-voice
+mode). It rides on the Web PTT above: the same **Transmit** and **Web
+PTT** switches, the same console password and login, the same bench lock.
+It never keys on its own; the radio still decides every time.
+
+- **It works only on a secure (https) page.** Browsers give a page the
+  microphone only over https or on `localhost`. The radio's page is plain
+  http, so on it the TALK button stays greyed out with the reason shown.
+  Using it needs the radio's own https page (not in this release) or a
+  small relay on a computer; see `docs/WEB_MIC_DV.md`.
+- **One talker.** The audio packets are signed with your logged-in Web PTT
+  session, so nobody else on the Wi-Fi can talk through the radio, and a
+  copied or forged packet is thrown away.
+- **It drops the moment the sound stops.** If the audio stops, the page
+  closes or the link stalls, the over ends at once (and Web PTT itself
+  drops the key shortly after, as it does for the radio microphone).
+- **Not yet routed to the transmitter.** In this release the radio
+  *receives* the browser's audio into a buffer, but nothing sends it on
+  the air yet: wiring it into the transmit audio path is a bench step with
+  Bruce, like every other new transmit feature. So turning this on sends
+  no browser audio anywhere yet.
+
+Status: **Transport only, PC-tested, not on a radio.** Keep **Web PTT
+OFF** in this release. The browser-audio-to-transmitter path and the
+radio's https page are still to come.
+
 ### PSKReporter
 
 SET > Function > **PSKReporter** reports the stations ShackBox's own
