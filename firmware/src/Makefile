@@ -411,9 +411,16 @@ $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x2001
 # Their C may have maths (SAT, FOX): libm's, by the renamed library as FREEDV's
 # Every page's build, update and closed too, which the kit's gui task calls
 # by app_def's pointers: its stack is ShackBox's gui task's
+# Each task of the app too: its own (NAME_STACK), and the kit's that sends
+# (NAME_TXLIB: what its modes run of the library there) or listens to the
+# discriminator (NAME_DISC)
 comma := ,
+space := $(subst ,, )
 define page_calls
 page_calls_$(1) := $(or $($(1)_CALLS),$(shell echo $(1)_ui | tr A-Z a-z | sed 's/.*/&_build,&_update,&_closed/'))
+page_stacks_$(1) := $(if $($(1)_STACK),$(subst $(space),;,$(strip $($(1)_STACK)))) \
+    $(if $(filter apps/kit/kit_tx.c,$($(1)_PAGE)),kit_tx_task;apps/kit/kit_tx.h:KIT_TX_STACK;2048;--via;$($(1)_TXLIB)) \
+    $(if $(filter apps/kit/kit_disc.c,$($(1)_PAGE)),kit_disc_task;apps/kit/kit_disc.h:KIT_DISC_STACK;2048;--via;$($(1)_DISC))
 endef
 $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_calls,$(a))))
 define page_app
@@ -421,8 +428,8 @@ $(OUT)/apps/$(1).BIN: $$(SBX_MODES_FDV)
 $(OUT)/apps/$(1).BIN: LDLIBS := $$(SBX_MODES_FDV) -Wl,--no-warn-mismatch $$(LIBM) $$(LDLIBS)
 $$(eval $$(call image,apps/$(1).BIN,$$(call objs,$$($(1)_PAGE) $$(PAGE_KIT)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $$(NM) $$(OUT)/apps/$(1).elf --need 0 && \
-     python3 ../tools/stage_mem.py $$(NM) $$(STAGE_MEM_H) --app $$(OUT)/apps/$(1).elf$$(if $$($(1)_STACK), && \
-     python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$($(1)_STACK)) && \
+     python3 ../tools/stage_mem.py $$(NM) $$(STAGE_MEM_H) --app $$(OUT)/apps/$(1).elf && \
+     $$(foreach s,$$(page_stacks_$(1)),python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$(subst ;, ,$$s) &&) \
      python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK 3072 \
       --call $$(page_calls_$(1)) --deep refr_obj=16$$(comma)value=33,\
     --app $(1) --app-version 0.1$(if $(filter $(1),$(TX_PAGE_APPS)), --app-tx)))
@@ -451,7 +458,7 @@ RAM_MARGIN := 32768
 # NAVTEX_STACK) and AIS's, built on the stack, overflowed the dig and ais tasks (2026-12-19). The dig task's
 # decoders' callbacks on top; LVGL draws objects inside objects (refr_obj,
 # taken 16 deep) and lib/json.c nests up to its MAX_DEPTH 32
-STACK_CHECK := --all . 2048 --via dig_task=cw_text,psk_text --deep refr_obj=16,value=33
+STACK_CHECK := --all . 2048 --via dig_task=cw_text --deep refr_obj=16,value=33
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
                 kbd_page=wifi/kbd_page.html \

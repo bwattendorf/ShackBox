@@ -11,6 +11,7 @@ refused and one inside it passed; STACK read from a #define.
 Prints "test_stack_depth.py: N checks, M failed" as the C tests do.
 """
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -181,6 +182,29 @@ with tempfile.TemporaryDirectory() as d:
     bad, text = S.check_all(CODE, [t for t in tasks if t[0] in ("small", "task")], 1024,
                             {"task": ["cb"]})
     ok(bad == 1 and "at most %d bytes" % worst in "\n".join(text), "--all: --via TASK=F adds F (%s)" % text)
+
+# every task a page app makes is held against its stack at its link
+# (src/apps/pages.mk, src/Makefile page_app): its own by NAME_STACK, the
+# kit's that send or listen by NAME_TXLIB and NAME_DISC, the gui task always
+SRC = Path(__file__).resolve().parent.parent / "src"
+mk = re.sub(r"\\\n", " ", (SRC / "apps" / "pages.mk").read_text())
+var = {k: v.split() for k, v in re.findall(r"^(\w+)\s*:=\s*(.*)$", mk, re.M)}
+apps = var["PAGE_APPS"] + var["TX_PAGE_APPS"] + var["TEMPLATE_APPS"]
+ok(len(apps) > 10, "the page apps found: %s" % apps)
+for a in apps:
+    files = [f for f in var[a + "_PAGE"] if f.endswith(".c")]
+    made = {fn for f in files if not f.startswith("apps/kit/")
+            for fn in re.findall(r"xTaskCreate\(\s*(\w+)", (SRC / f).read_text(errors="replace"))}
+    if "$(KIT_WIFI_SRC)" in var[a + "_PAGE"]:
+        made.add("wifi_task")
+    named = {var[a + "_STACK"][0]} if a + "_STACK" in var else set()
+    ok(made == named, "%s.BIN: its tasks %s, NAME_STACK's %s" % (a, sorted(made), sorted(named)))
+    for part, name in (("apps/kit/kit_tx.c", "_TXLIB"), ("apps/kit/kit_disc.c", "_DISC")):
+        ok((part in files) == bool(var.get(a + name)), "%s.BIN: %s with %s" % (a, part, a + name))
+rules = (SRC / "Makefile").read_text()
+rules = rules[rules.index("define page_calls"):rules.index("$(eval $(call page_app,")]
+ok("gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK" in rules and "$$(foreach s,$$(page_stacks_$(1))" in rules
+   and "kit_tx_task;" in rules and "kit_disc_task;" in rules, "src/Makefile page_app: each of them checked at the link")
 
 print("test_stack_depth.py: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)
