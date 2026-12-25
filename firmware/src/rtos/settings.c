@@ -182,6 +182,11 @@ int settings_save(void)
     return 0;
 }
 
+int settings_flush(void)
+{
+    return dirty && loaded ? settings_save() : 0;
+}
+
 int settings_copy_save(void)
 {
     struct settings s;

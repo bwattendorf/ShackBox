@@ -250,7 +250,7 @@ STAGE_MEM_H := include/stage_mem.h
 # shared transmit path and the way back. Not in "all": "make apps" (build.py
 # makes them when the library has what they need). APP.BIN is not changed
 # by them.
-KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
+KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
             app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the

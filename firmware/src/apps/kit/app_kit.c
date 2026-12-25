@@ -15,6 +15,7 @@
 #include "heap.h"
 #include "irq.h"
 #include "kit_launch.h"
+#include "kit_radio.h"
 #include "kit_ui.h"
 #include "lcd.h"
 #include "lib.h"
@@ -112,6 +113,7 @@ int app_kit_spans(struct app_kit_span *out, int max)
 
 static volatile int radio_state;        /* app_kit_radio_up */
 static volatile int exit_asked;
+static volatile int exiting;            /* asked for, and not (yet) failed */
 static volatile uint32_t last_input_ms;
 
 static uint32_t now_ms(void)
@@ -121,7 +123,13 @@ static uint32_t now_ms(void)
 
 void app_kit_exit(void)
 {
+    exiting = 1;
     exit_asked = 1;
+}
+
+int app_kit_exiting(void)
+{
+    return exiting;
 }
 
 int app_kit_radio_up(void)
@@ -143,7 +151,9 @@ static void gui_task(void *arg)
 
     lv_port_init();
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x10141C), 0);
-    if (app_def.gui_build)
+    if (app_def.shell)
+        app_def.shell->first(lv_screen_active());
+    else if (app_def.gui_build)
         app_def.gui_build(lv_screen_active());
     lv_refr_now(0);                     /* the first frame in place, then light */
     lcd_on((const void *)FB);
@@ -157,9 +167,13 @@ static void gui_task(void *arg)
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
                 lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
-            if (app_def.input)
+            if (app_def.shell)
+                app_def.shell->input(&e);
+            else if (app_def.input)
                 app_def.input(&e);
         }
+        if (app_def.shell)
+            app_def.shell->pass();
         lv_timer_handler();
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
@@ -189,13 +203,34 @@ void app_switch_off(void)
     power_off();
 }
 
+/* the knobs as the app leaves them, to the settings ShackBox starts from:
+ * AF GAIN, RF GAIN and SQL, as its own loop keeps them (app/main.c). The
+ * station is not: that is the hand-over's (keep_tune) */
+static int keep_knobs(struct settings *s, void *arg)
+{
+    const struct kit_rx *r = arg;
+
+    if (s->af == r->volume && s->rf == r->rf_gain && s->sql == r->sql)
+        return 0;
+    if (!s->rx_saved)
+        return 0;                       /* nothing of ShackBox's saved yet: its defaults left */
+    s->af = (uint8_t)r->volume;
+    s->rf = (uint8_t)r->rf_gain;
+    s->sql = (uint8_t)r->sql;
+    return 1;
+}
+
 /* "boot", "restart", going back: the app's work stopped first */
 void app_leaving(void)
 {
     if (app_def.leaving)
         app_def.leaving();
-    if (app_def.keep_tune && radio_state == 1)
-        kit_out_tuned(0, radio_want_hz ? radio_want_hz : radio.hz, radio.mode);
+    if (app_def.keep_tune) {
+        struct kit_rx r;
+
+        if (!kit_rx_get(KIT_RX_MAIN, &r) && r.up)
+            kit_out_tuned(KIT_RX_MAIN, r.hz, r.mode);
+    }
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
@@ -325,6 +360,8 @@ static void card_ready(void)
         LOGW("Transmit ON, as the operator left it in ShackBox");
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
+    if (app_def.shell)
+        app_def.shell->card();
     if (app_def.card_ready)
         app_def.card_ready();
 }
@@ -332,16 +369,35 @@ static void card_ready(void)
 /* the remote task's turn, the card's owner: the app's, then going back */
 static void card_poll(void)
 {
+    static uint32_t since;              /* the exit asked at, while the card has work; 0 not */
+
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    if (app_def.shell)
+        app_def.shell->card_turn();
     if (app_def.card_poll)
         app_def.card_poll();
     if (exit_asked && !remote_busy()) {
+        if (app_def.card_busy && app_def.card_busy()) {
+            since = since ? since : now_ms() | 1;
+            if (now_ms() - since < KIT_BUSY_MS)
+                return;                 /* its files first */
+            LOGW("the card is still busy with %s's work: left as it is", app_def.name);
+        }
+        since = 0;
         exit_asked = 0;
         LOGI("%s over: back to ShackBox", app_def.name);
         app_leaving();
+        {
+            struct kit_rx r;
+
+            if (!kit_rx_get(KIT_RX_MAIN, &r) && r.up)
+                settings_update(keep_knobs, &r);
+        }
+        settings_flush();               /* a choice made just before: not yet on the card */
         radio_tx_force_off(0);
         start_boot_home();              /* back here only if BOOT.BIN cannot be loaded */
         LOGE("BOOT.BIN could not be loaded: still in %s", app_def.name);
+        exiting = 0;
     }
 }
 
@@ -366,6 +422,7 @@ static void info(void)
 
 static void audio_sample(int16_t s)
 {
+    kit_rx_sample(KIT_RX_MAIN, s);      /* the IC-705's one receiver */
     if (app_def.audio_sample)
         app_def.audio_sample(s);
 }
@@ -399,6 +456,8 @@ int main(void)
     xTaskCreate(gui_task, "gui", 4096, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
     xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
+    if (app_def.shell)
+        app_def.shell->start();
     if (app_def.start)
         app_def.start();
     commands[0] = (struct remote_command){ "exit", "", 0, "back to ShackBox (APP.BIN)", cmd_exit };

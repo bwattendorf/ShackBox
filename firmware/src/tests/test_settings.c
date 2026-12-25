@@ -3183,6 +3183,32 @@ static void test_newer_tail(void)
     put_version = 1;
 }
 
+/* an app going back (apps/kit): a change not yet written is, and nothing
+ * is written without one */
+static void test_flush(void)
+{
+    struct settings s;
+    uint32_t n;
+
+    restart();
+    CHECK_EQ(settings_flush(), 0);              /* the card not read yet: nothing to do */
+    settings_load();
+    CHECK_EQ(settings_flush(), 0);
+    CHECK_EQ(counts[0] + counts[1], 0);
+    settings_get(&s);
+    s.fd_node = 7;
+    settings_set(&s);
+    CHECK_EQ(settings_flush(), 0);
+    n = counts[0] + counts[1];
+    CHECK_EQ(n, 1);
+    CHECK_EQ(settings_flush(), 0);              /* written: not again */
+    CHECK_EQ(counts[0] + counts[1], n);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.fd_node, 7);
+}
+
 static void test_field_access(void)
 {
     struct settings s, g;
@@ -3525,6 +3551,8 @@ int main(void)
     test_second_read_fails();
     make_card();
     test_newer_tail();
+    make_card();
+    test_flush();
     make_card();
     test_field_access();
     return check_done("test_settings");

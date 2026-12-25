@@ -726,6 +726,7 @@ int settings_ready(void);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */
+int settings_flush(void);                /* settings_save if a change is not on the card yet: an app going back */
 int settings_save(void);
 void settings_get(struct settings *s);  /* any task */
 /* any task; a change is saved SAVE_DELAY_MS after the last one

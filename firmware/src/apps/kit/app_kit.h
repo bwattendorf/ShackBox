@@ -54,6 +54,19 @@
 #define APP_KIT_LOAD 0x20010400u        /* the image (its header 512 bytes below, board.h APP_MIN) */
 
 struct remote_command;
+struct kit_page;
+
+/* The kit's look for an app that is a ShackBox page (kit_page.h,
+ * kit_page_shell): taken by app_def.shell, so an app that draws its own
+ * screen links none of it. The gui task but where said. */
+struct kit_shell {
+    void (*start)(void);                /* before the scheduler */
+    void (*card)(void);                 /* the remote task: the settings read */
+    void (*card_turn)(void);            /* ... every turn of its loop */
+    void (*first)(lv_obj_t *scr);       /* the first frame */
+    void (*pass)(void);                 /* every pass of the gui task's loop */
+    void (*input)(const struct input_event *e);
+};
 
 /* What an app gives the base: every pointer may be 0 */
 struct app_def {
@@ -75,8 +88,9 @@ struct app_def {
        app is told by app_kit_radio_up() instead); every 10 ms after */
     void (*radio_up)(void);
     void (*radio_poll)(void);
-    /* the radio task: each sample of the receive audio, 16 kHz (the DSP's
-       feed, scope_rx.h); asked for with radio_audio_use by the app */
+    /* the radio task: each sample of the main receiver's audio, 16 kHz,
+       asked for with radio_audio_use by the app: a transmitting app's
+       (XARA, JS8), until batch 2. Any other: kit_radio.h kit_rx_audio */
     void (*audio_sample)(int16_t s);
     /* the remote task, before BOOT.BIN starts again (going back, "boot",
        "restart"): the app's work stopped, its files closed */
@@ -96,7 +110,14 @@ struct app_def {
        main receiver on (a page that tunes: NAVTEX, SAT); 0: where it was
        when it started the app (kit_launch.h kit_out_tuned) */
     int keep_tune;
+    /* the remote task, going back: 1 while the card still has work of the
+       app's (a file being saved); waited for, at most KIT_BUSY_MS */
+    int (*card_busy)(void);
+    /* a ShackBox page as the app (kit_page.h): both, or neither */
+    const struct kit_shell *shell;
+    const struct kit_page *page;
 };
+#define KIT_BUSY_MS 10000
 
 /* the app's: one per program */
 extern const struct app_def app_def;
@@ -104,6 +125,9 @@ extern const struct app_def app_def;
 /* any task: back to ShackBox (the remote task does it once the card is
  * free); returns at once */
 void app_kit_exit(void);
+/* 1 from app_kit_exit() until the program is left; 0 again if it could
+ * not be (BOOT.BIN not loaded: still here) */
+int app_kit_exiting(void);
 /* 1 the radio runs, 0 not yet, -1 the DSP did not start */
 int app_kit_radio_up(void);
 /* the panel's last touch or key, task ms (the gui task's clock) */
