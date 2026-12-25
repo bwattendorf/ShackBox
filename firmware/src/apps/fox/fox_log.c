@@ -170,9 +170,11 @@ uint32_t fox_dist(int32_t east, int32_t north)
 
     if (!east && !north)
         return 0;
-    /* scaled up: the CORDIC's shifts need the bits */
-    maiden_to_axis((north < 0 ? -(int64_t)north : north) << 20, (north < 0 ? -(int64_t)east : east) << 20,
-                   &len);
+    /* scaled up: the CORDIC's shifts need the bits. Scaled by a multiply,
+     * not a left shift: east (and, by north's sign, the chosen term) can be
+     * negative, and a left shift of a negative value is undefined in C */
+    maiden_to_axis((north < 0 ? -(int64_t)north : north) * ((int64_t)1 << 20),
+                   (north < 0 ? -(int64_t)east : east) * ((int64_t)1 << 20), &len);
     return (uint32_t)((len + (1 << 19)) >> 20);
 }
 
@@ -183,9 +185,11 @@ int fox_bearing(int32_t east, int32_t north)
 
     if (!east && !north)
         return 0;
-    /* the angle from north toward east: (north, east) onto the axis */
-    a = north < 0 ? maiden_to_axis(-(int64_t)north << 20, -(int64_t)east << 20, 0)
-                  : maiden_to_axis((int64_t)north << 20, (int64_t)east << 20, 0);
+    /* the angle from north toward east: (north, east) onto the axis.
+     * Scaled by a multiply, not a left shift: either term can be negative
+     * here, and a left shift of a negative value is undefined in C */
+    a = north < 0 ? maiden_to_axis(-(int64_t)north * ((int64_t)1 << 20), -(int64_t)east * ((int64_t)1 << 20), 0)
+                  : maiden_to_axis((int64_t)north * ((int64_t)1 << 20), (int64_t)east * ((int64_t)1 << 20), 0);
     deg = (int)((a * 180 + (a < 0 ? -PI_Q30 / 2 : PI_Q30 / 2)) / PI_Q30);
     if (north < 0)
         deg += 180;

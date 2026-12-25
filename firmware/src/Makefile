@@ -646,6 +646,10 @@ export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
 export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_fox_log under UBSan: fox_dist/fox_bearing scale a negative east or
+# north left by 20 bits, which is undefined in C (found by the simulator's
+# SAN=1 build, soak_apps, the FOX app; tools/soak_apps.py)
+export TEST_SRC_fox_log := -fsanitize=address,undefined -fno-sanitize-recover=all
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
@@ -1223,7 +1227,11 @@ clean:
 sim:
 	$(MAKE) -f sim/sim.mk sim
 
-.PHONY: all boot app apps xara-bench-pc clean test sim
+# the short memory soak over every page and app (docs/cloud/b4-soak.md)
+soak:
+	$(MAKE) -f sim/sim.mk soak
+
+.PHONY: all boot app apps xara-bench-pc clean test sim soak
 
 # the default layout file goes in by .incbin, which -MMD does not see
 $(OUT)/obj/ui/layout_default.o: ui/layout/main.jsonc
