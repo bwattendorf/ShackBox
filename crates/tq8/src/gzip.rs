@@ -58,8 +58,11 @@ impl Crc32 {
     }
 }
 
-/// Largest DEFLATE stored block.
-const STORE_MAX: usize = 0xffff;
+/// The stored-block size this writer uses. A DEFLATE stored block may be
+/// up to 65535 bytes, but a smaller buffer keeps the radio's RAM low while
+/// signing (docs/LOGGING_DESIGN.md B4.5: under 16 kB); more blocks only
+/// cost 5 header bytes each.
+const STORE_MAX: usize = 4096;
 
 /// A streaming gzip-of-stored-blocks writer over a [`Sink`].
 pub struct GzipStored<'s, S: Sink> {
