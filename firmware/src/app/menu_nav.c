@@ -60,6 +60,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_CWSKIM, STR_NAV_DIGI_CWSKIM_WHAT, P_CWSKIM },
     { STR_NAV_DIGI_WEFAX, STR_NAV_DIGI_WEFAX_WHAT, P_WEFAX },
     { STR_NAV_DIGI_JT9, STR_NAV_DIGI_JT9_WHAT, P_JT9 },
+    { STR_NAV_DIGI_BEACONS, STR_NAV_DIGI_BEACONS_WHAT, P_BEACONS },
     { STR_NAV_DIGI_XARA, STR_NAV_DIGI_XARA_WHAT, P_XARA },
     { STR_NAV_DIGI_HAMCLOCK, STR_NAV_DIGI_HAMCLOCK_WHAT, P_HAMCLOCK },
     { STR_NAV_DIGI_FREEDV, STR_NAV_DIGI_FREEDV_WHAT, P_FREEDV },
@@ -79,7 +80,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* the operator's tools */
     { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_NONE, P_NONE, P_NONE, P_NONE },
     /* more decoders: the card apps' */
-    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_BEACONS, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
     { P_FREEDV, P_DPMR, P_DR, P_RPTDIR, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
 };
@@ -237,6 +238,7 @@ const char *menu_nav_name(enum page p)
         [P_JS8] = "JS8",
         [P_CWSKIM] = "CW SKIM", [P_WEFAX] = "WEFAX", [P_JT9] = "JT9", [P_XARA] = "XARA",
         [P_HAMCLOCK] = "HAMCLOCK", [P_FREEDV] = "FREEDV",
+        [P_BEACONS] = "BEACONS",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";
