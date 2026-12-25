@@ -24,6 +24,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "announce"
+version = "0.1.0"
+
+[[package]]
 name = "antenna"
 version = "0.1.0"
 
@@ -642,6 +646,7 @@ version = "0.1.0"
 dependencies = [
  "acars",
  "ais",
+ "announce",
  "antenna",
  "aprs",
  "ardop",
