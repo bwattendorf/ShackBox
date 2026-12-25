@@ -185,6 +185,15 @@ above). No transmit path (`test_tx_paths` unchanged, 0 failed).
   confirms the live TLS path is not touched).
 - `tools/test_tx_paths.py`: **52291 checks, 0 failed** (no new transmit path).
 - `tools/test_stack_depth.py`: **105 checks, 0 failed**.
+- The whole `make -C firmware/src test` ran: `test_wifi_roots 59 checks, 0
+  failed` and `test_tcp_stream 130 checks, 0 failed` came through the real
+  harness. The run also showed failures in `test_fat`, `test_transfer`,
+  `test_replay`, `test_meter_draw`, `test_layout_mem`, `test_card_check` and
+  `test_bug_report` — all caused by this cloud machine, not by this change:
+  `mkfs.vfat` is not installed (the FAT/card-image tests), the AddressSanitizer
+  runtime is not preloaded (status 86), and the shackbox-modes Rust PC library
+  was not built (the "did not build" ones). None of them touch wifi or the
+  files in this branch.
 
 ## Not done / not tested
 
@@ -200,6 +209,10 @@ above). No transmit path (`test_tx_paths` unchanged, 0 failed).
   `-Wall -Wextra`; the `sl_Fs*` symbols it calls come from TI's `fs.c`
   (already in the ARM `SL_FILES`). This must be built for ARM before the radio
   steps.
+- `cargo test --workspace`, clippy and `cargo fmt --check` were **not re-run**:
+  this branch changes no Rust (`.rs`) file, only C, the Makefile, two Python
+  tools and docs, so the workspace result is beta4's. The simulator all-pages
+  test was not run either (no page was added; the feature draws no screen).
 - The feature stays OFF; the two integration one-liners and the SET toggle are
   not applied, by design.
 - `dvref.com` rotates its leaf across three anchors; a single attached CA file
