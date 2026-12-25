@@ -9,7 +9,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW
+PAGE_APPS := NAVTEX ACARS DSC FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -20,6 +20,9 @@ NAVTEX_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via navte
 ACARS_PAGE := apps/acars/acars_app.c apps/acars/acars_ui.c apps/acars/acars_rx.c apps/acars/acars_msg.c \
               app/dig_cfg.c app/pota.c app/dig_tune.c app/recfile.c app/sstv_pic.c
 ACARS_STACK := acars_task apps/acars/acars_rx.c:STACK 2048
+
+DSC_PAGE := apps/dsc/dsc_app.c apps/dsc/dsc_ui.c apps/dsc/dsc_rx.c apps/dsc/dsc_msg.c app/recfile.c
+DSC_STACK := dsc_task apps/dsc/dsc_rx.c:STACK 2048
 
 FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
             app/aprs_view.c app/maiden.c app/recfile.c
@@ -110,4 +113,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iwifi
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/dsc -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iwifi

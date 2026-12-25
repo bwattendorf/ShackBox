@@ -42,6 +42,7 @@
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
 #include "shackbox_navtex.h"
+#include "shackbox_dsc.h"
 #include "shackbox_olivia.h"
 #include "shackbox_radar.h"
 #include "shackbox_rtty.h"
@@ -1454,6 +1455,110 @@ int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
     ac_next = sim_ms + 2500;
     return 1;
 }
+
+/* ------------------------------------------------------------ DSC */
+
+/* made-up marine DSC calls (ship MMSIs 316/338.., no real vessel), a few
+ * seconds apart: a distress (sinking, a position and time off New
+ * England), an individual routine telephony call, an all-ships safety
+ * call, and a group call. The sim keeps no decoder; it hands these over. */
+static const struct {
+    uint8_t format, category, nature;
+    uint8_t self_id[9];
+    int has_address;
+    uint8_t address[9];
+    int position;                       /* 1 valid, 2 none-sent, 0 none */
+    uint8_t quadrant, lat_deg, lat_min, lon_min;
+    uint16_t lon_deg;
+    int have_time;
+    uint8_t hour, minute, tc1, tc2, eos;
+    uint8_t msg[4];
+    int msg_len;
+} DSC_SIM[] = {
+    { 112, 112, 105, { 3, 1, 6, 1, 2, 3, 4, 5, 6 }, 0, { 0 }, 1, 1, 41, 18, 42, 70, 1, 14, 32, 126, 255, 127,
+      { 0 }, 0 },
+    { 120, 100, 255, { 3, 3, 8, 6, 5, 4, 3, 2, 1 }, 1, { 3, 1, 6, 1, 2, 3, 4, 5, 6 }, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      100, 126, 117, { 21, 87 }, 2 },
+    { 116, 108, 255, { 3, 6, 6, 1, 1, 1, 2, 2, 2 }, 0, { 0 }, 0, 0, 0, 0, 0, 0, 0, 0, 0, 104, 126, 127, { 0 }, 0 },
+    { 114, 100, 255, { 3, 3, 8, 9, 9, 0, 0, 0, 0 }, 1, { 0, 3, 1, 6, 0, 0, 0, 0, 0 }, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      103, 126, 127, { 0 }, 0 },
+};
+#define DSC_N ((int)(sizeof DSC_SIM / sizeof DSC_SIM[0]))
+
+static int dsc_work, dsc_on, dsc_i;
+static uint32_t dsc_next, dsc_seq;
+
+uint32_t sbx_dsc_work_size(void) { return 64; }
+int sbx_dsc_work_init(void *mem, uint32_t len)
+{
+    if (!mem)
+        return -1;
+    if (len < 64)
+        return -2;
+    if (dsc_work)
+        return -3;
+    dsc_work = 1;
+    return 0;
+}
+void sbx_dsc_work_done(void) { dsc_work = 0; dsc_on = 0; }
+
+int sbx_dsc_rx_init(int channel, int rate_hz, int center_hz)
+{
+    if ((channel != SBX_DSC_MF && channel != SBX_DSC_VHF) || rate_hz <= 0 || center_hz <= 0)
+        return -1;
+    dsc_i = 0;
+    dsc_on = 1;
+    dsc_next = sim_ms + 2500;
+    return 0;
+}
+
+void sbx_dsc_rx_push(const int16_t *x, int n) { (void)x; (void)n; }
+
+int sbx_dsc_rx_poll(struct sbx_dsc_call *out)
+{
+    int k;
+
+    if (!dsc_on || dsc_i >= DSC_N || (int32_t)(sim_ms - dsc_next) < 0)
+        return 0;
+    memset(out, 0, sizeof *out);
+    out->format = DSC_SIM[dsc_i].format;
+    out->category = DSC_SIM[dsc_i].category;
+    out->nature = DSC_SIM[dsc_i].nature;
+    out->has_self_id = 1;
+    memcpy(out->self_id, DSC_SIM[dsc_i].self_id, 9);
+    if (DSC_SIM[dsc_i].has_address) {
+        out->has_address = 1;
+        memcpy(out->address, DSC_SIM[dsc_i].address, 9);
+    }
+    out->position = (uint8_t)DSC_SIM[dsc_i].position;
+    out->quadrant = DSC_SIM[dsc_i].quadrant;
+    out->lat_deg = DSC_SIM[dsc_i].lat_deg;
+    out->lat_min = DSC_SIM[dsc_i].lat_min;
+    out->lon_deg = DSC_SIM[dsc_i].lon_deg;
+    out->lon_min = DSC_SIM[dsc_i].lon_min;
+    out->have_time = (uint8_t)DSC_SIM[dsc_i].have_time;
+    out->hour = DSC_SIM[dsc_i].hour;
+    out->minute = DSC_SIM[dsc_i].minute;
+    out->telecommand1 = DSC_SIM[dsc_i].tc1;
+    out->telecommand2 = DSC_SIM[dsc_i].tc2;
+    out->eos = DSC_SIM[dsc_i].eos;
+    out->ecc_ok = 1;
+    for (k = 0; k < DSC_SIM[dsc_i].msg_len && k < SBX_DSC_MESSAGE_MAX; k++)
+        out->message[k] = DSC_SIM[dsc_i].msg[k];
+    out->message_len = (uint8_t)k;
+    out->seq = ++dsc_seq;
+    dsc_i++;
+    dsc_next = sim_ms + 3000;
+    return 1;
+}
+
+int sbx_dsc_rx_state(void)
+{
+    return dsc_on && dsc_i < DSC_N && (int32_t)(sim_ms - dsc_next) >= -600 ? 1 : 0;
+}
+int sbx_dsc_rx_afc(void) { return dsc_on ? 3 : 0; }
+int sbx_dsc_rx_syncs(void) { return dsc_i; }
+int sbx_dsc_rx_calls(void) { return dsc_i; }
 
 /* ------------------------------------------------------------ POCSAG */
 

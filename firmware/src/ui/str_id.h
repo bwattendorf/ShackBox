@@ -99,6 +99,7 @@ enum str_id {
     STR_MENU_SCOUT_STOPPED,
     STR_MENU_FOX,
     STR_MENU_ACARS,
+    STR_MENU_DSC,
     STR_MENU_CONTEST,
     STR_MENU_EMERGENCY,
     STR_MENU_POCSAG,
@@ -329,6 +330,8 @@ enum str_id {
     STR_NAV_DIGI_ACARS,
     STR_NAV_DIGI_AIS,
     STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES,
+    STR_NAV_DIGI_DSC,
+    STR_NAV_DIGI_DSC_WHAT,
     STR_NAV_DIGI_CONTEST,
     STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG,
     STR_NAV_DIGI_EMERGENCY,
@@ -1881,6 +1884,24 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_DSC_CHAN,
+    STR_DSC_SAVE,
+    STR_DSC_READ,
+    STR_DSC_LIST,
+    STR_DSC_ON,
+    STR_DSC_OFF,
+    STR_DSC_HEADS,
+    STR_DSC_LEGAL,
+    STR_DSC_NONE_YET,
+    STR_DSC_INFO,
+    STR_DSC_CANNOT_TUNE,
+    STR_DSC_CARD_ERROR,
+    STR_DSC_STATE,
+    STR_DSC_HUNTING,
+    STR_DSC_IN_STEP,
+    STR_DSC_STARTING,
+    STR_DSC_REFUSED,
+    STR_DSC_SQUELCH,
     STR_CONTEST_FIELD_DAY,
     STR_CONTEST_RST_SERIAL,
     STR_CONTEST_RST_STATE,
@@ -2806,6 +2827,7 @@ enum str_id {
 #define STR_MENU_SCOUT_STOPPED_EN "Scout stopped:\nthis page has the receiver"
 #define STR_MENU_FOX_EN "FOX"
 #define STR_MENU_ACARS_EN "ACARS"
+#define STR_MENU_DSC_EN "DSC"
 #define STR_MENU_CONTEST_EN "CONTEST"
 #define STR_MENU_EMERGENCY_EN "EMERGENCY"
 #define STR_MENU_POCSAG_EN "POCSAG"
@@ -3036,6 +3058,8 @@ enum str_id {
 #define STR_NAV_DIGI_ACARS_EN "ACARS"
 #define STR_NAV_DIGI_AIS_EN "AIS"
 #define STR_NAV_DIGI_ACARS_AIRBAND_MESSAGES_EN "airband aircraft messages; RX only"
+#define STR_NAV_DIGI_DSC_EN "DSC"
+#define STR_NAV_DIGI_DSC_WHAT_EN "marine distress and safety calls; RX only"
 #define STR_NAV_DIGI_CONTEST_EN "CONTEST"
 #define STR_NAV_DIGI_CONTEST_FIELD_DAY_LOG_EN "Field Day and contest log; no TX"
 #define STR_NAV_DIGI_EMERGENCY_EN "EMERGENCY"
@@ -4588,6 +4612,24 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_DSC_CHAN_EN "CHAN"
+#define STR_DSC_SAVE_EN "SAVE"
+#define STR_DSC_READ_EN "READ"
+#define STR_DSC_LIST_EN "LIST"
+#define STR_DSC_ON_EN "ON"
+#define STR_DSC_OFF_EN "OFF"
+#define STR_DSC_HEADS_EN "UTC   FMT  FROM       INFO"
+#define STR_DSC_LEGAL_EN "Receive only. Marine Digital Selective Calling (ITU-R M.493); nothing is transmitted."
+#define STR_DSC_NONE_YET_EN "No calls yet"
+#define STR_DSC_INFO_EN "%lu.%01lu kHz   %d calls%s"
+#define STR_DSC_CANNOT_TUNE_EN "The radio cannot receive there"
+#define STR_DSC_CARD_ERROR_EN "  card error"
+#define STR_DSC_STATE_EN "%s   AFC %d Hz   %d calls   CPU %d.%d%%"
+#define STR_DSC_HUNTING_EN "hunting"
+#define STR_DSC_IN_STEP_EN "in step"
+#define STR_DSC_STARTING_EN "Starting the decoder..."
+#define STR_DSC_REFUSED_EN "The decoder refused the channel"
+#define STR_DSC_SQUELCH_EN "The squelch is closed: open it to hear DSC"
 #define STR_CONTEST_FIELD_DAY_EN "FIELD DAY"
 #define STR_CONTEST_RST_SERIAL_EN "RST + SERIAL"
 #define STR_CONTEST_RST_STATE_EN "RST + STATE"
@@ -5513,6 +5555,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_SCOUT_STOPPED",
     "MENU_FOX",
     "MENU_ACARS",
+    "MENU_DSC",
     "MENU_CONTEST",
     "MENU_EMERGENCY",
     "MENU_POCSAG",
@@ -5743,6 +5786,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_ACARS",
     "NAV_DIGI_AIS",
     "NAV_DIGI_ACARS_AIRBAND_MESSAGES",
+    "NAV_DIGI_DSC",
+    "NAV_DIGI_DSC_WHAT",
     "NAV_DIGI_CONTEST",
     "NAV_DIGI_CONTEST_FIELD_DAY_LOG",
     "NAV_DIGI_EMERGENCY",
@@ -7295,6 +7340,24 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "DSC_CHAN",
+    "DSC_SAVE",
+    "DSC_READ",
+    "DSC_LIST",
+    "DSC_ON",
+    "DSC_OFF",
+    "DSC_HEADS",
+    "DSC_LEGAL",
+    "DSC_NONE_YET",
+    "DSC_INFO",
+    "DSC_CANNOT_TUNE",
+    "DSC_CARD_ERROR",
+    "DSC_STATE",
+    "DSC_HUNTING",
+    "DSC_IN_STEP",
+    "DSC_STARTING",
+    "DSC_REFUSED",
+    "DSC_SQUELCH",
     "CONTEST_FIELD_DAY",
     "CONTEST_RST_SERIAL",
     "CONTEST_RST_STATE",

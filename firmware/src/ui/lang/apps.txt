@@ -3,6 +3,7 @@
 # to the card takes its words with it). An app links them all. PREFIX_ APP
 NAVTEX_ NAVTEX
 ACARS_ ACARS
+DSC_ DSC
 FOX_ FOX
 SAT_ SAT
 HELL_ HELL
