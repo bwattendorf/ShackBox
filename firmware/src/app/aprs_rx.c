@@ -5,6 +5,7 @@
 #include "semphr.h"
 #include "aprs_note.h"
 #include "aprs_rx.h"
+#include "aprs_tx.h"
 #include "gps.h"
 #include "heap_room.h"
 #include "log.h"
@@ -332,6 +333,7 @@ static void aprs_task(void *arg)
     sbx_aprs_on_frame(frame_in);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+        aprs_smart_vfp();               /* SmartBeaconing's movement decision (hard-float: this VFP task) */
         if (hook && hook->fast)
             hook->fast();
         if (hook && hook->poll && xTaskGetTickCount() - hook_at >= pdMS_TO_TICKS(HOOK_MS)) {
