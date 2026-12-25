@@ -22,7 +22,7 @@ in the default build:
 | 1. CODEPLUG.BIN reader | `app/cp_card.c` | opens `\SHACKBOX\CONFIG\CODEPLUG.BIN` a block at a time, checks it once, says why a file is refused |
 | 2. Caller line | `app/cp_call.c`, `call_ui.c` | names a heard DV station and talk group from the code plug; IDS.BIN as before without one |
 | 3. CODE PLUG page | `app/cp_ui.c`, `app/cp_list.c` | MENU > DIGITAL (tools page, after PRESETS) > CODE PLUG: zones, then channels; a site's modes; callsign search; nearest channels from GPS |
-| 4. Picking a channel | `app/cp_tune.c`, `drivers/tx_guard.c` | touching a channel sets the radio to it through its own setters; a TX-off channel is receive only |
+| 4. Picking a channel | `app/cp_tune.c`, `drivers/tx_guard.c` | touching a channel sets the radio to it through its own setters; a TX-off channel, or one with a part the radio cannot set, is receive only |
 
 The `CPLUG=1` switch of the first build is gone: with the memory change
 merged the default build has about 800 KB free.
@@ -164,19 +164,21 @@ channel tunes the radio (piece 4).
 ### Piece 4: picking a channel (receive)
 
 Touching a channel sets the radio; the note at the bottom says `Tuned CH
-n name`, and what could not be set (`; not set: ...`). Check each on the
-radio's own pages, not only on this one:
+n name`. When the radio cannot set a part of a channel (its shift, tone,
+DV code or destination, D-STAR route, narrow FM) it is receive only and
+the note says which: `CH n name: receive only, not set: ...`. Check each
+on the radio's own pages, not only on this one:
 
 | Channel | Expect |
 |---|---|
-| 1 Q1RPT FM | 146.940 FM, DUP- 600 kHz (the 2 m offset), TSQL 100.0 Hz |
+| 1 Q1RPT FM | 146.940 FM, DUP- 600 kHz, TSQL 100.0 Hz |
 | 2 Q1RPT DMR TG9 | 442.0125 DMR, DUP+ 5 MHz; SET > DV Modes > DMR: CC 1, TS 2, TX TG 9 |
 | 3 Q1RPT DV | 145.130 DV, DUP-; MENU > CS: UR `CQCQCQ`, R1 `Q1RPT  B`, R2 `Q1RPT  G` |
 | 4 Q1RPT REF | as 3, UR `REF999CL` (link REF999 C) |
 | 5 YSF ROOM | 440.500 YSF, DUP+; DG-ID TX 10, RX all |
 | 6 P25 TG10200 | 441.700 P25, NAC 293, TG 10200 |
 | 7 NXDN 65000 | 441.100 NXDN, RAN 1, group 65000 |
-| 8 M17 REFLECT | 433.475 M17, CAN 5; `not set: DV code or destination` (a reflector is the hotspot's) |
+| 8 M17 REFLECT | 433.475 M17, CAN 5; `receive only, not set: DV code or destination` (a reflector is the hotspot's) |
 | 9 M17 CALL | 433.475 M17, destination Q1BBB, CAN 0 |
 | 10 Simplex 2m | 146.520 FM, SIMPLEX, no SPLIT |
 | 11 NOAA | 162.550 WFM, `receive only (its TX is off)` |
@@ -186,26 +188,39 @@ Also:
 
 1. With the Auto Repeater ON, pick a simplex channel inside a repeater
    output range (none in the test file: build one, e.g. 146.940 with no
-   TX column): the note says `the Auto Repeater adds a shift`.
+   TX column): the display shows no DUP- there. Tune to 146.970 by hand:
+   DUP- is back. The Auto Repeater setting itself is still ON.
 2. Pick a channel while transmitting (Bruce, dummy load, low power,
    holding PTT): `Not while transmitting`; nothing changes.
-3. The radio's own settings change as if set by hand: the 2 m and 70 cm
-   offsets, DUP, SPLIT, the tone and the DV fields stay as picked after a
-   restart (they are saved), the receive-only refusal does not (see
-   below).
+3. The radio's own settings change as if set by hand: DUP, SPLIT, the
+   tone and the DV fields stay as picked after a restart (they are
+   saved), and so does the receive-only lock (see below). The 2 m and
+   70 cm offsets do not change (next step).
+4. **The operator's offset unchanged after a pick.** USB console `dup`:
+   write down the offsets it lists. Build a 2 m channel with a -1 MHz
+   shift (e.g. RX 146.800, TX `-1`) and pick it: `dup` says the mic would
+   transmit on 145.800 here, and lists the same offsets as before. Tune
+   to 146.940 by hand (DUP- still on): `dup` says 146.340. Back to
+   146.800: 145.800. Switch off and on: still 145.800 on 146.800, and the
+   listed offsets still as written down.
+5. **REV on it.** On 146.800, FUNCTION > REV: the radio listens on
+   145.800, and `dup` says it would transmit on 146.800. REV again: back.
 
 Known limits (write down if they get in the way):
 
-- A repeater channel's offset becomes the band's offset (SET > Function
-  > the 2 m / 70 cm offset): picking channel 2 sets 70 cm's to 5 MHz for
-  every 70 cm repeater after it. A shift the band offset cannot hold
-  (not whole kHz, over the radio's maximum, or across bands) goes in as
-  SPLIT.
+- A channel's own offset holds on its frequency only (and on its input
+  after REV), until the next pick or until you set that band's offset by
+  hand. A shift the band cannot hold (not whole kHz, over the radio's
+  maximum, or across bands) goes in as SPLIT; one SPLIT cannot hold
+  either (over 470 MHz) makes the channel receive only.
+- The receive-only lock is one frequency, exactly: tuned a step off it
+  you are on your own frequency again, under the usual transmit rules,
+  and picking a second receive-only channel moves the lock there.
 - The DMR receive talk group filter is left at "any", and the code
   plug's RX group lists are not applied: you hear every group on the
   slot, as with the radio's own DMR page.
-- The Auto Repeater (SET > Function) is not turned off by a simplex
-  channel; it is said instead (step 1 above).
+- A simplex channel gets no Auto Repeater shift on its own frequency
+  until the next pick, or until you set the Auto Repeater by hand.
 
 ### Transmit check (Bruce present; dummy load, low power)
 
@@ -220,13 +235,39 @@ its lowest and the dummy load on:
    behaves as on beta.3 (keys, Po as before, the power cap as set).
 3. Pick channel 11 (NOAA, TX off): key: refused, `TX refused: code plug
    channel: receive only`. Tune to 146.520 by hand (off the channel),
-   key: keys as in step 2.
-4. Pick channel 11 again, switch the radio off and on: the refusal is
-   gone with the restart (not saved), and Transmit is OFF again.
+   key: keys as in step 2. Tune back to 162.550 by hand, and again by
+   opening and closing a page that tunes the radio (AIS, POCSAG): key:
+   refused each time.
+4. **Power cycle on a receive-only channel.** An in-band one, so that
+   only the lock can refuse: build a channel at 146.580 FM with TX `OFF`
+   and pick it: `receive only`. Switch the radio off and on. It comes back
+   on 146.580, Transmit OFF. Turn Transmit ON (SET > Function), key:
+   refused, `code plug channel: receive only`. Do the same with a battery
+   pull 15 s after the pick. Then start an app from MENU >
+   DIGITAL > APPS (XARA or FREEDV) on 146.580 with Transmit ON and try to
+   send: refused; back in ShackBox: still refused.
 5. Pick channel 12 (`Out of band`, 150.000 MHz FM; the builder's report
    calls it receive only, but the card file keeps its TX frequency): key:
    refused, `TX refused: outside the amateur band`, the band plan's own
    refusal, as without a code plug.
 6. Pick channel 1 (146.940 DUP-): key briefly: the radio transmits on
    146.340 (check the SDR or a second radio), the tone 100.0 Hz on it.
-7. Transmit OFF again.
+7. **Satellite channel, RX 436.000 / TX 1269.000 MHz.** Build one (FM,
+   TX `1269.000`; made-up name) and pick it: the note says `receive only,
+   not set: shift`. Key on 436.000: refused, `code plug channel: receive
+   only`. Watch the SDR on 436.000: nothing at all is sent on the
+   downlink.
+8. **UNLOCK.** Still on it, CODE PLUG page: touch UNLOCK once: `Receive
+   only: 436.000 MHz. Touch UNLOCK again to release it`; key: still
+   refused. Tap UNLOCK quickly five times: still asked, still refused.
+   Touch UNLOCK, then MORE, then UNLOCK: asked again. Then UNLOCK, wait a
+   second, UNLOCK: `Receive-only lock released`; the band plan, Transmit
+   and the power cap still decide each key-up. UNLOCK again: `No
+   receive-only lock`.
+9. **From a receive-only channel straight to a TX-on one.** Pick channel
+   11, then channel 10 while holding the PTT down: nothing is sent on
+   162.550; let go and key again: 146.520 only.
+10. **A pick on the way to transmitting.** With an APRS beacon or an FT8
+   reply queued, touch a channel: `Not while transmitting`, nothing
+   changes. No transmission is left running on the new channel.
+11. Transmit OFF again.

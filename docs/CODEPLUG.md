@@ -393,11 +393,14 @@ docs/BETA4_RADIO_TESTS.md):
   callsign, name, place from the people section; code plug destinations
   name a heard talk group).
 - **Picking a channel** (`app/cp_tune.c`) sets the radio through its own
-  setters only: frequency and mode, DUP and the band's offset or SPLIT,
+  setters only: frequency and mode, DUP with the channel's own offset (the
+  operator's band offsets never change, `duplex_set_channel`) or SPLIT,
   FM tone / TSQL / DCS, the DV codes and destination, D-STAR's UR, RPT1,
-  RPT2. A channel with no TX frequency is receive only: tx_guard refuses
-  every key-up while the radio is on it (`TXG_CP_RX_ONLY`), until tuned
-  elsewhere; not saved.
+  RPT2. A channel with no TX frequency, or with a part the radio cannot
+  set, is receive only: tx_guard refuses every key-up on its frequency
+  (`TXG_CP_RX_ONLY`), whatever tunes the radio there and after a restart,
+  until a later pick is carried out or the operator touches the page's
+  UNLOCK twice. No pick while the radio transmits or is about to.
 - **Lookup order for a heard station:** the code plug's own
   destinations (a private contact), then the people section, then the
   talker alias / D-STAR / YSF / M17 callsign sent over the air.
