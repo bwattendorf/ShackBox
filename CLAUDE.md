@@ -86,6 +86,18 @@ ic 7110 work". So after the kit, batches 1, 2 and 3 of
 docs/APP_PLATFORM_PLAN.md, then its "later" rows (PSK/RTTY/Olivia, JT65,
 web pages from the card). The EMERGENCY page and the SWR sweep wait for
 Bruce's own yes (safety). Transmit apps stay bench-locked until his check.
+Again the same night: "i also want to make sure mmost everythin is it own
+app on beta 4". So a card app is the default for every page; APP.BIN keeps
+only what runs in the background or while operating (the plan's "keep" and
+"stays" rows: radio, voice and DV, FT8, APRS, CW, BBS, hotspot, web server,
+DR and repeater lists, voice memories, presets).
+
+**HOW TO MAKE AN APP (Bruce, 2026-12-24 night):** "add to the repo ways to make
+new apps with a sample prompt for claude and a [integration] spec", "also add
+that to the web site". docs/MAKE_AN_APP.md is the source;
+site/make-an-app/ carries the same prompt (test_make_app.mjs fails if they
+differ). Any change to the app kit, the app format or the Makefile rules
+updates both, and firmware/docs/APPS.md, in the same change.
 
 **NEW APPS FROM THE FINISHED LIBRARIES (Bruce, 2026-12-24 night):** "can
 we make radio pages for the 40 apps". The 43 library interfaces no
@@ -780,6 +792,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   and zones mixing modes; imports from DMR CPS, Icom (D-STAR), Yaesu ADMS,
   CHIRP, DVRef, a user-supplied RadioID file, merged on callsign and
   frequency; export back to AnyTone/CHIRP/Icom where clean.
+
+- Call lookup everywhere (Bruce, 2026-12-24 night: "can you also add qrz
+  look up for a call sign if we have web access and also make sure the
+  codeplug and callsign database [works] accross all of the system including
+  the world map and such"; issue #130; [details](docs/IDEAS.md#call-lookup-everywhere)):
+  ONE station lookup every page asks (code plug people, IDS.BIN, own
+  station files, saved online answers, then QRZ over Wi-Fi), used by the
+  world map, HamClock, heard lists, decoders, hotspot and logs. And "click
+  on a call sign and open the info page for them any where in the system":
+  one station page from any callsign (hold where a tap already acts). Beta.4,
+  after the code plug branch lands. Planned.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
