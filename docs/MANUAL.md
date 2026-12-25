@@ -2217,6 +2217,39 @@ volume knob: **the squelch must be open**. Status of all three:
   MSK144 and FST4W are not offered: ShackBox's own versions of them
   cannot decode real signals yet. Console: `weak`.
 
+#### WWV (time signals, card app, receive only)
+
+A card app (`\IC-705\APPS\WWV.BIN`) that reads the UTC time off the air
+from the time stations **WWV** (Fort Collins, Colorado) and **WWVH**
+(Kauai, Hawaii), so you can check or set the radio's clock with no GPS and
+no Wi-Fi. It is a tile in **DIGITAL > Tools** (and in DIGITAL > APPS); a
+missing `WWV.BIN` shows the tile as not installed, never a dead key.
+Receive only: it has no transmit path, and **it never changes the clock by
+itself** — it shows you the time so you can set it in **SET > Time**.
+
+Both stations send the same NIST 100 Hz time code (one bit a second, a
+full minute a frame) on AM, on **2.5, 5, 10, 15, 20 and 25 MHz**. On start
+the app tunes **10 MHz AM**; **MULTI** steps through the six frequencies
+(pick whichever is loudest for your location and the time of day), and
+**MAIN** fine-tunes in 100 Hz steps.
+
+- A frame takes one minute to arrive and the app has to find the top of a
+  minute first, so the first reading comes after about **two minutes** of a
+  clean signal. The status line shows *Searching*, *Signal*, *Locked* then
+  *Synced* with the decode confidence.
+- Once two frames in a row agree, the big line is a **live UTC clock**
+  (run on from the last frame by the radio's own timing); until then it
+  shows the last decoded minute, or *Waiting...*. Below it: the date and
+  day of the year, the daylight-saving and leap-second flags, the UT1 − UTC
+  correction, and how many frames have been read and how long ago.
+- The S-meter and the frequency are at the top as on any page. **EXIT**
+  goes back to where the app was opened and leaves the radio on the
+  frequency ShackBox had before you started it.
+
+Console: `wwv`. Status: **PC-tested on synthetic audio; radio check
+pending** — it has not been tried against a real WWV/WWVH signal, so its
+sensitivity and real-signal behaviour are unmeasured.
+
 ### SET > DV Modes > dPMR
 
 The last row of SET > DV Modes: dPMR calls heard, receive only (every
