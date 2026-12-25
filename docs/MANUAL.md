@@ -639,9 +639,18 @@ refused, and the network console and the update tool over Wi-Fi are turned
 away. With it, the update tool over Wi-Fi needs `--password` (or the
 `IC705_CONSOLE_PASSWORD` environment variable). Over the USB cable no
 password is needed, and the console's `md` (memory read) works only there.
-The web page asks for the password once; after a wrong one it takes none
-for a second. It is stored in plain text in `WIFI.TXT`, never logged, and
-`WIFI.TXT` itself is never sent off the radio by `get`.
+
+**Choose a strong console password.** It is the whole lock on the web
+pages: anyone on the same network who has it can read the screen and the
+received audio and drive the radio as if standing at it (keying still needs
+Transmit ON at the radio and the other transmit guards). Pick a long,
+unguessable password, not a word or a short number. After a wrong password
+the radio makes the next guess wait, and the wait grows with each wrong
+guess (1 second, then 2, 4, … up to a minute), so guessing is slow; but
+that is a backstop, not a substitute for a good password. A browser that is
+already logged in is never slowed or locked out by someone else's wrong
+guesses. The password is stored in plain text in `WIFI.TXT`, never logged,
+and `WIFI.TXT` itself is never sent off the radio by `get`.
 
 ### Updating
 

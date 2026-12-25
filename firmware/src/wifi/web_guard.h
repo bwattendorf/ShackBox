@@ -52,4 +52,45 @@ int web_guard_http_line(const char *p, int n);
  * ';' or the line's end. */
 int web_guard_cookie(const char *cookie, const char *name, char *out, int size);
 
+/* The login throttle (cloud/b4-review-web finding 2). After a wrong console
+ * password the server refuses the NEXT password check for a growing time
+ * (backoff), so guessing a weak password is slowed further with each wrong
+ * guess. A browser that is already logged in is authorised by its session
+ * cookie, checked in web.c BEFORE this throttle, so it is never delayed:
+ * this governs only password checks, not cookie-authorised requests. web.c
+ * keeps one struct and passes the current time in; times are in
+ * milliseconds from a free-running tick (wrap handled by unsigned
+ * subtraction). This is global, not per-client, so a strong console
+ * password is the real defence (see docs/MANUAL.md). */
+#define WEB_THROTTLE_BASE_MS  1000u     /* the wait after the first wrong guess */
+#define WEB_THROTTLE_MAX_MS   60000u    /* the wait never grows past this */
+#define WEB_THROTTLE_FAILS_MAX 32u      /* the count stops growing here */
+
+struct web_throttle {
+    unsigned last_ms;   /* when the last wrong guess was */
+    unsigned fails;     /* consecutive wrong guesses since the last success */
+};
+
+/* the backoff wait, in ms, after @fails consecutive wrong guesses: 0 for
+ * none, then WEB_THROTTLE_BASE_MS doubling each guess, capped at
+ * WEB_THROTTLE_MAX_MS (never overflows) */
+unsigned web_throttle_wait(unsigned fails);
+
+/* 1 if a password check is allowed at @now (ms), 0 while still inside the
+ * backoff that followed the last wrong guess; always 1 when none is recorded */
+int web_throttle_allow(const struct web_throttle *t, unsigned now);
+
+/* record a wrong guess at @now: the count grows and so does the next wait */
+void web_throttle_fail(struct web_throttle *t, unsigned now);
+
+/* a right guess (or any success): clear the backoff and the count */
+void web_throttle_ok(struct web_throttle *t);
+
+/* The per-browser page token (cloud/b4-review-web finding 3). Build the
+ * 32-bit token from 4 true-random bytes, little-endian, using ALL the bits
+ * (the top bit is NOT masked); a would-be 0 becomes 1 so the token is never
+ * 0. web.c draws the bytes from the NWP's TRNG and issues NO token at all
+ * (no stream, 500) when that draw fails, rather than a guessable fallback. */
+unsigned web_token_from(const unsigned char r[4]);
+
 #endif

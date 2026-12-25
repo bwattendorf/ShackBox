@@ -109,7 +109,8 @@
  * cookie (sbxauth: HttpOnly, random, SameSite=Strict, Max-Age 8 h) that
  * authorises its later requests; the server keeps the sessions
  * (web_sess.h) and enforces the lifetime. A wrong one is answered 403 and
- * slows the next guess (PASS_PAUSE_MS); no password, no cookie and no
+ * makes the next guess wait, a wait that GROWS with each wrong guess
+ * (web_throttle); no password, no cookie and no
  * session is ever written to the log. A request may instead carry the
  * password as p= in its query (a command-line tool's way; the pages never
  * do this), which still works and is checked the same way. The password
@@ -256,8 +257,11 @@ static char password[WIFI_PASS_MAX + 1];
 static int (*input)(char *line);
 static int (*hotspot_json)(char *out, int size);     /* 0: the hotspot not started */
 static int audio_on;                    /* asked of the DSP */
-static uint32_t pass_failed_at;         /* a wrong password: when (0 none); */
-#define PASS_PAUSE_MS 1000              /* none taken for this long after: not a quick next guess */
+/* a wrong console password makes the next password check wait, and the
+ * wait GROWS with each wrong guess (web_guard, finding 2). It is checked
+ * only for password checks, never for a request already carrying a live
+ * session cookie, so a logged-in browser is never slowed. */
+static struct web_throttle pass_throttle;
 
 /* the BBS's answers: taken the first time one is asked once the BBS has
  * started (none before), one connection at a time sending from it */
@@ -740,12 +744,20 @@ static int refill(struct conn *c)
 
 /* ------------------------------------------------------------ requests */
 
-/* a browser for a new event stream: a free one, or the oldest's place */
+/* a browser for a new event stream: a free one, or the oldest's place.
+ * -1 when the NWP's TRNG fails: the page's proof must be true random, so no
+ * token is issued and no browser is taken (finding 3), rather than a
+ * guessable fallback; the caller answers 500. The random bytes are drawn
+ * FIRST, before any state is touched, so a TRNG failure disturbs no
+ * existing browser. */
 static int browser_take(void)
 {
     struct browser *w;
     int b = -1;
+    uint8_t r[4];
 
+    if (nwp_random(r, 4))
+        return -1;
     for (int i = 0; i < WEB_BROWSERS && b < 0; i++)
         if (!browsers[i].session)
             b = i;
@@ -765,16 +777,8 @@ static int browser_take(void)
     ring_empty(&w->tx);
     w->session = ++sessions;            /* the console sees a new client */
     /* the page's proof: not to be guessed by another site's page (a POST
-     * to /type or /ui carries it); the NWP's true random numbers */
-    {
-        uint8_t r[4];
-
-        w->token = nwp_random(r, 4) ? sessions * 2654435761u ^ now_ms()
-                                     : (unsigned)r[0] | (unsigned)r[1] << 8 | (unsigned)r[2] << 16 |
-                                       (unsigned)(r[3] & 0x7F) << 24;
-        if (!w->token)
-            w->token = 1;
-    }
+     * to /type or /ui carries it); all 32 of the NWP's true random bits */
+    w->token = web_token_from(r);
     memset(w->known, 0, sizeof w->known);
     w->leds = -1;
     tiles_all(b);                       /* the whole screen first */
@@ -823,10 +827,11 @@ static int param(const char *q, const char *name, char *v, int size)
 /* the request carries a live login cookie (POST /login made it: the usual
  * way, the password never in a URL), or its p= is the console password (a
  * command-line tool's way: the pages never send it). None set: closed,
- * nothing but the no-password page (web_guard_open). A
- * wrong p=: none taken for PASS_PAUSE_MS, so that guesses come slowly. A
- * request simply without the cookie (a probe, a login about to come) is
- * not a wrong guess and does not slow the next one. */
+ * nothing but the no-password page (web_guard_open). A live cookie is
+ * checked FIRST, so a logged-in browser is never caught by the throttle. A
+ * wrong p=: the next password check waits, a wait that grows with each
+ * wrong guess (web_throttle). A request simply without the cookie (a probe,
+ * a login about to come) is not a wrong guess and does not slow the next. */
 static int authorised(const char *q, const char *cookie)
 {
     char pass[WIFI_PASS_MAX + 1];
@@ -836,15 +841,16 @@ static int authorised(const char *q, const char *cookie)
         return 0;
     if (!password[0])
         return 1;
-    if (web_sess_ok(cookie, now))
+    if (web_sess_ok(cookie, now))       /* already logged in: never throttled */
         return 1;
-    if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS)
+    if (!web_throttle_allow(&pass_throttle, now))
         return 0;
-    pass_failed_at = 0;
     if (param(q, "p", pass, sizeof pass)) {
-        if (web_guard_secret_eq(pass, password))
+        if (web_guard_secret_eq(pass, password)) {
+            web_throttle_ok(&pass_throttle);
             return 1;
-        pass_failed_at = now | 1;
+        }
+        web_throttle_fail(&pass_throttle, now);
         LOGW("a wrong web password");
     }
     return 0;
@@ -866,20 +872,20 @@ static void serve_login(struct conn *c, char *body, int body_len)
         reply_short(c, "403 Forbidden");
         return;
     }
-    if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS) {
+    if (!web_throttle_allow(&pass_throttle, now)) {
         reply_short(c, "429 Too Many Requests");
         return;
     }
-    pass_failed_at = 0;
     while (n > 0 && (body[n - 1] == '\r' || body[n - 1] == '\n'))
         n--;
     body[n] = 0;
     if (!web_guard_secret_eq(body, password)) {
-        pass_failed_at = now | 1;
+        web_throttle_fail(&pass_throttle, now);
         LOGW("a wrong web password");   /* never the password itself */
         reply_short(c, "403 Forbidden");
         return;
     }
+    web_throttle_ok(&pass_throttle);
     if (nwp_random(rnd, sizeof rnd) || !web_sess_new(rnd, now, tok, sizeof tok)) {
         reply_short(c, "500 Internal Server Error");
         return;
@@ -1284,7 +1290,10 @@ static void serve_ptt(struct conn *c, const char *what, const char *q)
     c->src_left = (uint32_t)n;
 }
 
-/* B and T name a browser whose page is still the one served */
+/* B and T name a browser whose page is still the one served. T is the
+ * page token in hex: 8 hex digits carry all 32 of its random bits, which a
+ * decimal t= could not round-trip (parse_number caps base 10 at 9 digits,
+ * under 2^32); the hello emits it as %x and the page echoes it unchanged. */
 static int browser_of(const char *q)
 {
     char s[12], t[12];
@@ -1294,7 +1303,7 @@ static int browser_of(const char *q)
     if (!param(q, "s", s, sizeof s) || !param(q, "t", t, sizeof t))
         return -1;
     b = parse_number(s, 10, &ok1);
-    token = parse_number(t, 10, &ok2);
+    token = parse_number(t, 16, &ok2);
     if (!ok1 || !ok2 || b >= WEB_BROWSERS || !browsers[b].session || browsers[b].token != token)
         return -1;
     return (int)b;
@@ -1449,9 +1458,13 @@ static void serve(struct conn *c, char *body, int body_len)
     }
     if (!strcmp(path, "/stream")) {
         b = browser_take();
+        if (b < 0) {                    /* no true random: issue no token, no stream */
+            reply_short(c, "500 Internal Server Error");
+            return;
+        }
         reply_start(c, "200 OK", "text/event-stream", -1);
         c->out_len += format((char *)c->out + c->out_len, OUT_MAX - c->out_len,
-                             "retry: 2000\nevent: hello\ndata: %d %u\n\n", b, browsers[b].token);
+                             "retry: 2000\nevent: hello\ndata: %d %x\n\n", b, browsers[b].token);
         c->st = C_STREAM;
         c->body = B_EVENTS;
         c->browser = b;
