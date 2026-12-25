@@ -831,6 +831,12 @@ WEAK_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_H
 export TEST_SRC_weak_app := -Iapps/rxkit -Iapps/weak drivers/tx_guard.c apps/rxkit/rx_clock.c app/timeset.c \
     $(if $(WEAK_HOST_LIB),apps/rxkit/rx_feed.c apps/weak/weak_run.c $(WEAK_HOST_LIB) -lpthread -ldl,-DWEAK_NO_LIB)
 export TEST_SRC_weak_own := -DWEAK_OWN_CODES=1 $(TEST_SRC_weak_app)
+# test_awards_app: AWARDS.BIN's engine (apps/awards/awards_work.c) with the
+# library's award tracker and ADIF export; without it the test says so.
+TESTS += awards_app
+AWARDS_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_awards_add_adif' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_awards_app := -Iapps/awards \
+    $(if $(AWARDS_HOST_LIB),apps/awards/awards_work.c $(AWARDS_HOST_LIB) -lpthread -ldl,-DAWARDS_NO_LIB)
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c

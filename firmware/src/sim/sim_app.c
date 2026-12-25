@@ -47,6 +47,20 @@ void app_kit_exit(void) { exiting = 1; }
 int app_kit_exiting(void) { return exiting; }
 int app_kit_radio_up(void) { return radio.hz != 0; }
 
+/* the RAM a card app may borrow (apps/kit/app_kit.c lends BOOT.BIN's spare
+ * here): one fixed block, enough for an app that reads a log (AWARDS) */
+int app_kit_spans(struct app_kit_span *out, int max)
+{
+    static uint8_t pool[640 * 1024];
+
+    if (max < 1 || !out)
+        return 0;
+    out[0].at = pool;
+    out[0].len = sizeof pool;
+    out[0].what = "sim pool";
+    return 1;
+}
+
 /* drivers' and the console's, which a card app calls and the PC has no need of */
 void gps_init(void) { }                 /* the made-up GPS runs already (sim_common.c) */
 void play_poll(void) { }                /* the sound's ring: fake_radio.c's clock */
