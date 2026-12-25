@@ -1181,6 +1181,7 @@ test:
 	rt test_lo_settled python3 ../tools/test_lo_settled.py; \
 	rt test_tone_wiring python3 ../tools/test_tone_wiring.py; \
 	rt "test_web_ptt_login" node ../tools/test_web_ptt_login.js; \
+	rt test_cert_page node ../tools/test_cert_page.js; \
 	rt test_hotspot_text python3 ../tools/test_hotspot_text.py; \
 	rt test_fdv_absent python3 ../tools/fdv_absent.py --self-test; \
 	rt test_ui_open python3 ../tools/test_ui_open.py; \

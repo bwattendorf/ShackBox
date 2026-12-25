@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IC-705 load a certificate</title>
+<style>
+body{margin:12px;background:#10141c;color:#ebebeb;font:15px/1.5 Consolas,monospace;max-width:640px}
+h1{font-size:16px;margin:0 0 4px}.d{color:#96a0af}a{color:#8fc3ff}b{color:#e8b04a}
+#drop{margin:14px 0;padding:18px;background:#0a0e14;border:1px dashed #3a4456;border-radius:6px;text-align:center}
+input[type=file]{font:inherit;color:#ebebeb}
+#msg{min-height:1.5em;margin:10px 0;padding:8px 10px;border-radius:4px;white-space:pre-wrap;word-break:break-word}
+.ok{background:#12301a;border:1px solid #2a6a3a;color:#bdf0c8}
+.no{background:#301414;border:1px solid #6a2a2a;color:#f0bdbd}
+.info{background:#0a0e14;border:1px solid #2a3242;color:#e8b04a}
+ol{margin:6px 0 6px 18px;padding:0}li{margin:2px 0}
+</style></head><body>
+<h1>Load a certificate <span class="d">onto the IC-705 (works with the ARRL Logbook of the World)</span></h1>
+<p class="d">On the radio, open <b>LOG SEND &gt; CERTIFICATES &gt; LOAD NEW &gt; FROM THE WEB PAGE</b>.
+Then choose the <b>.p12</b> file that TQSL saved on this computer.</p>
+<div id="drop">
+  <input type="file" id="file" accept=".p12,application/x-pkcs12">
+  <div class="d">nothing is sent until the file is checked here, in this page</div>
+</div>
+<div id="msg" class="info">Choose your .p12 file.</div>
+<p class="d" id="steps">In TQSL: open the <b>Callsign Certificates</b> tab, click your call,
+<b>Save Callsign Certificate to File&hellip;</b>, and <b>type a passphrase</b> (do not leave it blank).
+You will type that passphrase on the radio, never here. <a href="/">The radio's page</a></p>
+<script>
+// Load a certificate onto the radio over its own Wi-Fi page (src/wifi/web.c
+// routes GET /cert and POST /cert/p12; docs/LOGGING_DESIGN.md B5). The page
+// is plain HTTP, so it may carry ONLY the file, which is still sealed by the
+// passphrase the ham set in TQSL. The passphrase itself is NEVER typed here:
+// it is typed on the radio. Before a single byte leaves this browser, the
+// page checks the file itself: it must be a PKCS #12 (.p12), and it must NOT
+// open with an empty password. A plain-HTTP page is not given the browser's
+// built-in crypto, so the page carries its own small SHA-1 and SHA-256 and
+// the PKCS #12 MAC. No real certificate or password is in this file.
+// The file-check part (SHA-1, SHA-256, HMAC, the PKCS #12 KDF and MAC, and
+// certCheck) runs under node in firmware/tools/test_cert_page.js.
+'use strict';
+
+// ---- cert check (shared; run under node) ----------------------------------
+// SHA-1.
+function sha1(msg){
+  const l=msg.length, buf=new Uint8Array((((l+8)>>6)+1)<<6);
+  buf.set(msg); buf[l]=0x80;
+  const dv=new DataView(buf.buffer), bits=l*8;
+  dv.setUint32(buf.length-4,bits>>>0); dv.setUint32(buf.length-8,Math.floor(bits/0x100000000));
+  let h0=0x67452301,h1=0xEFCDAB89,h2=0x98BADCFE,h3=0x10325476,h4=0xC3D2E1F0;
+  const w=new Int32Array(80);
+  for(let i=0;i<buf.length;i+=64){
+    for(let j=0;j<16;j++) w[j]=dv.getInt32(i+j*4);
+    for(let j=16;j<80;j++){const n=w[j-3]^w[j-8]^w[j-14]^w[j-16]; w[j]=(n<<1)|(n>>>31);}
+    let a=h0,b=h1,c=h2,d=h3,e=h4;
+    for(let j=0;j<80;j++){
+      let f,k;
+      if(j<20){f=(b&c)|((~b)&d);k=0x5A827999;}
+      else if(j<40){f=b^c^d;k=0x6ED9EBA1;}
+      else if(j<60){f=(b&c)|(b&d)|(c&d);k=0x8F1BBCDC;}
+      else{f=b^c^d;k=0xCA62C1D6;}
+      const t=(((a<<5)|(a>>>27))+f+e+k+w[j])|0;
+      e=d;d=c;c=(b<<30)|(b>>>2);b=a;a=t;
+    }
+    h0=(h0+a)|0;h1=(h1+b)|0;h2=(h2+c)|0;h3=(h3+d)|0;h4=(h4+e)|0;
+  }
+  const out=new Uint8Array(20),o=new DataView(out.buffer);
+  o.setInt32(0,h0);o.setInt32(4,h1);o.setInt32(8,h2);o.setInt32(12,h3);o.setInt32(16,h4);
+  return out;
+}
+// SHA-256.
+const K256=new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256(msg){
+  const l=msg.length, buf=new Uint8Array((((l+8)>>6)+1)<<6);
+  buf.set(msg); buf[l]=0x80;
+  const dv=new DataView(buf.buffer), bits=l*8;
+  dv.setUint32(buf.length-4,bits>>>0); dv.setUint32(buf.length-8,Math.floor(bits/0x100000000));
+  let h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const w=new Uint32Array(64);
+  for(let i=0;i<buf.length;i+=64){
+    for(let j=0;j<16;j++) w[j]=dv.getUint32(i+j*4);
+    for(let j=16;j<64;j++){
+      const a=w[j-15],b=w[j-2];
+      const s0=((a>>>7)|(a<<25))^((a>>>18)|(a<<14))^(a>>>3);
+      const s1=((b>>>17)|(b<<15))^((b>>>19)|(b<<13))^(b>>>10);
+      w[j]=(w[j-16]+s0+w[j-7]+s1)>>>0;
+    }
+    let [a,b,c,d,e,f,g,hh]=h;
+    for(let j=0;j<64;j++){
+      const S1=((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7));
+      const ch=(e&f)^((~e)&g);
+      const t1=(hh+S1+ch+K256[j]+w[j])>>>0;
+      const S0=((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10));
+      const maj=(a&b)^(a&c)^(b&c);
+      const t2=(S0+maj)>>>0;
+      hh=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    h=[(h[0]+a)>>>0,(h[1]+b)>>>0,(h[2]+c)>>>0,(h[3]+d)>>>0,(h[4]+e)>>>0,(h[5]+f)>>>0,(h[6]+g)>>>0,(h[7]+hh)>>>0];
+  }
+  const out=new Uint8Array(32),o=new DataView(out.buffer);
+  for(let i=0;i<8;i++) o.setUint32(i*4,h[i]);
+  return out;
+}
+function cat(a,b){const o=new Uint8Array(a.length+b.length);o.set(a);o.set(b,a.length);return o;}
+function hmac(hash,block,key,msg){
+  if(key.length>block) key=hash(key);
+  const k=new Uint8Array(block); k.set(key);
+  const ip=new Uint8Array(block),op=new Uint8Array(block);
+  for(let i=0;i<block;i++){ip[i]=k[i]^0x36;op[i]=k[i]^0x5c;}
+  return hash(cat(op,hash(cat(ip,msg))));
+}
+// The PKCS #12 key-derivation (RFC 7292 B.2), id=3 (the MAC key).
+function p12kdf(hash,u,v,pass,salt,iter,n){
+  const D=new Uint8Array(v).fill(3);
+  const Sl=v*Math.ceil(salt.length/v), S=new Uint8Array(Sl);
+  for(let i=0;i<Sl;i++) S[i]=salt[i%salt.length];
+  const Pl=pass.length?v*Math.ceil(pass.length/v):0, P=new Uint8Array(Pl);
+  for(let i=0;i<Pl;i++) P[i]=pass[i%pass.length];
+  const I=cat(S,P), out=new Uint8Array(n);
+  let done=0;
+  while(done<n){
+    let A=hash(cat(D,I)); for(let r=1;r<iter;r++) A=hash(A);
+    const B=new Uint8Array(v); for(let i=0;i<v;i++) B[i]=A[i%u];
+    for(let j=0;j<I.length;j+=v){
+      let carry=1;
+      for(let k=v-1;k>=0;k--){const s=I[j+k]+B[k]+carry; I[j+k]=s&0xff; carry=s>>8;}
+    }
+    const take=Math.min(u,n-done); out.set(A.subarray(0,take),done); done+=take;
+  }
+  return out;
+}
+// A password as a BMPString: UTF-16BE and a two-byte terminator. The empty
+// password is the terminator alone (OpenSSL's convention for a .p12 saved
+// with no passphrase).
+function bmp(pw){
+  const u=new Uint8Array(pw.length*2+2);
+  for(let i=0;i<pw.length;i++){const c=pw.charCodeAt(i); u[i*2]=c>>8; u[i*2+1]=c&0xff;}
+  return u;
+}
+// A tiny DER reader: the tag, and where the value begins and ends.
+function tlv(b,off){
+  const tag=b[off]; let i=off+1, len=b[i++];
+  if(len&0x80){let n=len&0x7f; len=0; while(n-->0) len=(len<<8)|b[i++];}
+  return {tag,start:i,end:i+len,next:i+len};
+}
+function oidEq(b,s,e,want){
+  if(e-s!==want.length) return false;
+  for(let i=0;i<want.length;i++) if(b[s+i]!==want[i]) return false;
+  return true;
+}
+// Look at a file by its content (mirrors crates/tq8 filekind::detect), and
+// for a PKCS #12 say whether it opens with an empty password.
+function certCheck(b){
+  if(!b||b.length<2) return {kind:'unknown',ok:false};
+  if(b[0]===0x1f && b[1]===0x8b) return {kind:'gzip',ok:false};
+  const p12=readP12(b);
+  if(p12.isP12) return {kind:'p12', ok:p12.hasPassword, hasPassword:p12.hasPassword};
+  const txt=(()=>{try{return new TextDecoder('latin1').decode(b);}catch(e){
+    let s=''; for(let i=0;i<b.length;i++) s+=String.fromCharCode(b[i]); return s;}})();
+  if(txt.indexOf('TQSL_CRQ')>=0) return {kind:'tq5',ok:false};
+  if(txt.indexOf('TQSL_CERT')>=0) return {kind:'tq6',ok:false};
+  let i=0; while(i<b.length && (b[i]===32||b[i]===9||b[i]===13||b[i]===10)) i++;
+  if(b.length-i>=10 && String.fromCharCode(...b.subarray(i,i+10))==='-----BEGIN')
+    return {kind:'pem',ok:false};
+  return {kind:'unknown',ok:false};
+}
+// Is this a PKCS #12 PFX, and does its MAC verify with an empty password?
+function readP12(b){
+  try{
+    const pfx=tlv(b,0); if(pfx.tag!==0x30) return {isP12:false};
+    let p=pfx.start;
+    const ver=tlv(b,p); if(ver.tag!==0x02||b[ver.start]!==0x03) return {isP12:false}; p=ver.next;
+    const ci=tlv(b,p); if(ci.tag!==0x30) return {isP12:false};
+    const oid=tlv(b,ci.start);
+    if(!oidEq(b,oid.start,oid.end,[0x2a,0x86,0x48,0x86,0xf7,0x0d,0x01,0x07,0x01])) return {isP12:false};
+    const c0=tlv(b,oid.next);            // [0] explicit
+    const os=tlv(b,c0.start);            // OCTET STRING: the authenticated safe
+    const authSafe=b.subarray(os.start,os.end);
+    // No macData: cannot check here; treat as having a password (the radio
+    // checks again and may still refuse).
+    if(ci.next>=pfx.end) return {isP12:true,hasPassword:true};
+    const md=tlv(b,ci.next); if(md.tag!==0x30) return {isP12:true,hasPassword:true};
+    const mac=tlv(b,md.start);           // DigestInfo
+    const alg=tlv(b,mac.start);          // AlgorithmIdentifier
+    const algOid=tlv(b,alg.start);
+    let hash,u,v=64;
+    if(oidEq(b,algOid.start,algOid.end,[0x2b,0x0e,0x03,0x02,0x1a])){hash=sha1;u=20;}
+    else if(oidEq(b,algOid.start,algOid.end,[0x60,0x86,0x48,0x01,0x65,0x03,0x04,0x02,0x01])){hash=sha256;u=32;}
+    else return {isP12:true,hasPassword:true};
+    const dig=tlv(b,alg.next); const stored=b.subarray(dig.start,dig.end);
+    const saltT=tlv(b,mac.next); const salt=b.subarray(saltT.start,saltT.end);
+    let iter=1;
+    if(saltT.next<md.end){const it=tlv(b,saltT.next); iter=0; for(let k=it.start;k<it.end;k++) iter=(iter<<8)|b[k];}
+    const key=p12kdf(hash,u,v,bmp(''),salt,iter,u);
+    const got=hmac(hash,v,key,authSafe);
+    let same=got.length===stored.length;
+    for(let i=0;same&&i<got.length;i++) if(got[i]!==stored[i]) same=false;
+    return {isP12:true, hasPassword:!same};
+  }catch(e){ return {isP12:false}; }
+}
+const KIND_MSG={
+  tq6:'This is the certificate the ARRL sent you; it has no private key. Load it into TQSL on the computer that made the request, then save a .p12 there.',
+  tq5:'This is a request to the ARRL, not a certificate.',
+  gzip:'This is a signed log or a TQSL backup, not a certificate. In TQSL use "Save Callsign Certificate to File".',
+  pem:'The radio needs the .p12 file that TQSL saves, not a .pem/.crt/.key.',
+  unknown:'This is not a certificate file. Choose the .p12 that TQSL saved.',
+  nopass:'This .p12 has no passphrase, so it must not cross the network. In TQSL save it again and type a passphrase (do not leave it blank).'
+};
+// ---- end cert check -------------------------------------------------------
+
+// ---- the page (not run under node) ----------------------------------------
+const CERT_HAS_DOM = (typeof document !== 'undefined');
+let pw = CERT_HAS_DOM ? (sessionStorage.getItem('pw')||'') : '';
+function $(i){return document.getElementById(i);}
+function msg(kind,text){const m=$('msg'); m.className=kind; m.textContent=text;}
+
+// The login cookie (POST /login), as the radio's other pages; the password
+// is the console password, never the certificate's.
+async function login(p){
+  try{const r=await fetch('/login',{method:'POST',body:p,cache:'no-store'}); return r.ok;}
+  catch(e){return false;}
+}
+// POST the sealed file; 403 means log in first.
+async function postP12(bytes){
+  for(;;){
+    let r;
+    try{ r=await fetch('/cert/p12',{method:'POST',body:bytes,cache:'no-store'}); }
+    catch(e){ return {net:false}; }
+    if(r.status===403){
+      if(pw && await login(pw)) continue;
+      const p=prompt('IC-705 console password:');
+      if(p===null) return {cancelled:true};
+      if(await login(p)){ pw=p; try{sessionStorage.setItem('pw',pw);}catch(e){} }
+      continue;
+    }
+    let body=''; try{ body=await r.text(); }catch(e){}
+    return {status:r.status, ok:r.ok, body:body};
+  }
+}
+// The whole flow for one chosen file.
+async function handle(bytes){
+  const c=certCheck(bytes);
+  if(c.kind==='p12' && !c.hasPassword){ msg('no',KIND_MSG.nopass); return; }
+  if(c.kind!=='p12'){ msg('no',KIND_MSG[c.kind]||KIND_MSG.unknown); return; }
+  msg('info','Checked. Sending the file to the radio\u2026');
+  const r=await postP12(bytes);
+  if(r.cancelled){ msg('info','Cancelled.'); return; }
+  if(r.net===false){ msg('no','Could not reach the radio. Check you are on its Wi-Fi.'); return; }
+  if(r.ok){ msg('ok','The radio has the file. Now finish on the radio: type the passphrase and seal it. You can close this page.'); return; }
+  if(r.status===409){ msg('no','The radio is not waiting for a file. On the radio: LOG SEND > CERTIFICATES > LOAD NEW > FROM THE WEB PAGE, then choose the file here.'); return; }
+  if(r.status===413){ msg('no','That file is too large to be a certificate (over 16 kB).'); return; }
+  msg('no','The radio refused the file ('+(r.status||'?')+'). '+(r.body||''));
+}
+if(CERT_HAS_DOM){
+  $('file').addEventListener('change', e=>{
+    const f=e.target.files && e.target.files[0];
+    if(!f){ return; }
+    if(f.size>16384){ msg('no','That file is too large to be a certificate (over 16 kB).'); return; }
+    msg('info','Checking '+f.name+'\u2026');
+    const rd=new FileReader();
+    rd.onload=()=>handle(new Uint8Array(rd.result));
+    rd.onerror=()=>msg('no','Could not read the file.');
+    rd.readAsArrayBuffer(f);
+  });
+}
+</script>
+</body></html>
