@@ -16,6 +16,43 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**OPEN705 REPLY (VA3BPF by email/issue #75, 2026-12-25; this is his
+answer, recorded as data). Four to-dos for the laptop + Bruce (a cloud
+session captured these; it cannot do the firmware/FPGA/toolchain/posting
+work):**
+1. FPGA I/Q pairing fixed UPSTREAM (Open705 #77, `develop`, not yet
+   released): `sport_in.sv` now takes both words at count 131; VA3BPF
+   measured the opposite sideband below -30 dB (was -18.7 dB) at 145.5 MHz
+   FreeDV 700D, 10 % into a dummy load, HackRF. We do not fork his FPGA:
+   DROP our own `fpga-fix-sportpair` branch, pull his new FPGATEST.BIN once
+   he cuts a build, pin it in the release and bench-check (1500 Hz USB
+   tone, look 3 kHz down). Until a pinned build with this fix is
+   bench-checked, TX on the test FPGA stays refused.
+2. SHARC runtime now MIT (Open705 #78 / sharc-toolchain `0ceb97b`,
+   va3bpf/sharc-toolchain#1): he rewrote the four unlicensed runtime files
+   (`start.c`, `exit.c`, `divsi3.c`, `crt0_21478.s`) plus `noctors.c` under
+   MIT. Clears the RELEASE_CHECKLIST "SHARC runtime licence" item ONCE we
+   rebuild DSPPROG.BIN against `0ceb97b` (laptop toolchain/build + radio
+   retest). Still upstream/unlicensed in his runtime: `malloc`, the string
+   functions, `putchar`, the `long long` helpers and the C++ runtime -
+   run `coff21k.py syms` to see whether our DSP program links any; if it
+   does, that licence question stays open for those.
+3. OpenDMR files: WRITTEN PERMISSION GRANTED. Junqiang Shi (VA3BPF), the
+   OpenDMR copyright holder, permits ShackBox to distribute the
+   OpenDMR-derived binaries in APP.BIN in its releases, on these terms:
+   free of charge (not sold); their copyright notice and licence kept; and
+   ShackBox's notices stating those parts are under the OpenDMR licence
+   (incl. its clause 4), NOT MIT. ShackBox-only, non-transferable; anyone
+   else's commercial use still needs his written permission. Record it:
+   firmware/docs/LICENSES.md, NOTICE.md, docs/SERVICES.md + site/services/
+   (status answered 2026-12-25), RELEASE_CHECKLIST.md, docs/PROVENANCE.md.
+   This clears the OpenDMR non-commercial-clause RELEASE_CHECKLIST blocker.
+4. Receive-audio shared feed: he said yes, open it as an Open705 issue, and
+   he prefers a GENERIC interface any decoder can use (over the network or
+   USB), not one made for a single program. Describe what ShackBox needs
+   (the fan-out + rate choice from docs/OPEN705_ISSUE.md) and shape it with
+   him. Posting to va3bpf/Open705 needs Bruce's OK.
+
 **TODAY (Bruce, 2026-12-23 ~06:00, before work):** while Bruce is at work,
 run very extensive regression and UI tests (receive only, radio on DC +
 USB + antenna, nothing keys), fix the bugs and unfinished things found
