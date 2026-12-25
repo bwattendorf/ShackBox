@@ -286,9 +286,10 @@ fn path_ok(p: &[u8]) -> bool {
 /// Base names an update must never write, wherever they are: the user's
 /// settings, EEPROM backups, Wi-Fi and network passwords, logs, the DMR
 /// ID list.
-const NEVER_BASE: [&[u8]; 14] = [
+const NEVER_BASE: [&[u8]; 15] = [
     b"SETTINGS",
     b"SETBAK",
+    b"CPLOCKS",
     b"WIFI",
     b"EEPROM",
     b"EECHECK",

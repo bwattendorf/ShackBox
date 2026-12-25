@@ -338,7 +338,7 @@ ok(P.packageRegion('x.dat', enc('D\0wU????????????')) === null, 'no region');
 
 for (const [rel, want] of [
   ['IC-705/EEPR705.BIN', true], ['IC-705/eepr706.bin', true], ['IC-705/EEPROM.TXT', true], ['IC-705/EECHECK.TXT', true], ['IC-705/A261216.BIN', true],
-  ['IC-705/B261216.BIN', true], ['IC-705/SETTINGS.BIN', true], ['IC-705/SETTINGS.BAK', true], ['IC-705/SETBAK.BIN', true],
+  ['IC-705/B261216.BIN', true], ['IC-705/SETTINGS.BIN', true], ['IC-705/SETTINGS.BAK', true], ['IC-705/SETBAK.BIN', true], ['IC-705/CPLOCKS.BIN', true],
   ['IC-705/WIFI.TXT', true], ['IC-705/RADIO.LOG', true], ['IC-705/N0CALL.ADI', true], ['IC-705/N0CALL.ADIF', true],
   ['IC-705/CALLLOG.BIN', true], ['IC-705/MEMORY.CSV', true], ['IC-705/DMM/0001.CSV', true], ['IC-705/REC/0001.WAV', true],
   ['IC-705\\Logs\\x.txt', true], ['IC-705/BOOT.BIN', false], ['IC-705/APP.BIN', false], ['IC-705/FPGA.BIN', false],

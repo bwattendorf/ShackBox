@@ -143,6 +143,7 @@ fn forbidden_paths_are_refused() {
         "IC-705/APPS/705SDB40.DAT",
         "IC-705/SETTINGS.BIN",
         "IC-705/SETBAK.BIN",
+        "IC-705/CPLOCKS.BIN",
         "IC-705/EEPR705.BIN",
         "IC-705/WIFI.TXT",
         "IC-705/LOG.TXT",

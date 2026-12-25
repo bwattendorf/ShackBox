@@ -453,7 +453,7 @@ CARD_TOP = ["WORLD.MAP", "SPLASH.BMP", "LANG.TXT", "LANG.FNT", "IDS.BIN",
 NOT_SENT = [
     (r"FPGA\.BIN|FIRMWARE/.*|.*\.DAT", "made from your Icom package: stays on the card, never sent"),
     (r"SHA256SUMS\.TXT", "shackbox-setup's list of the card's files: for checking on a computer"),
-    (r"(.*/)?(EEPR70[56]\.BIN|EEPROM\.TXT|EECHECK\.TXT|[AB]\d{6}\.BIN|SETTINGS\.(BIN|BAK)|SETBAK\.BIN"
+    (r"(.*/)?(EEPR70[56]\.BIN|EEPROM\.TXT|EECHECK\.TXT|[AB]\d{6}\.BIN|SETTINGS\.(BIN|BAK)|SETBAK\.BIN|CPLOCKS\.BIN"
      r"|WIFI\.TXT|.*\.LOG|LOG\d?\.TXT|.*\.ADIF?|CALLLOG\.BIN|.*\.CSV|.*\.OLD|MOVING\.TMP)"
      r"|(DMM|REC|RECORD|BBS|SSTV|NAVTEX|ACARS|POTA|FOX|TRACK|PICTURE|LOG|LOGS|CONFIG)/.*",
      "your own file on the card (EEPROM backup, settings, Wi-Fi, logs, recordings): never sent"),
