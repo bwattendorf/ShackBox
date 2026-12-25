@@ -263,8 +263,9 @@ static int cmd_wefax(int argc, char **argv)
         run_state < 0 ? "not started" : state_name(s.state), (unsigned long)(s.audio_ms / 1000u), s.lpm,
         (unsigned long)s.started, (unsigned long)s.charts);
     if (s.ioc)
-        say("  IOC %d, line %lu, %lu rows on the screen, tuning %+ld Hz, slant %+ld ppm (%s)\n", s.ioc,
-            (unsigned long)s.lines, (unsigned long)s.rows, (long)s.tuning_hz, (long)s.slant_ppm,
+        say("  IOC %d, line %lu, %lu rows on the screen, tuning %s%ld Hz, slant %s%ld ppm (%s)\n", s.ioc,
+            (unsigned long)s.lines, (unsigned long)s.rows, s.tuning_hz < 0 ? "" : "+", (long)s.tuning_hz,
+            s.slant_ppm < 0 ? "" : "+", (long)s.slant_ppm,
             s.auto_slant ? "measured" : "not measured");
     say("  lost %lu audio samples; the receiver lent %lu of %lu bytes; nothing is sent\n",
         (unsigned long)rx_feed_lost(), (unsigned long)sbx_wefax_work_size(), (unsigned long)sizeof work);

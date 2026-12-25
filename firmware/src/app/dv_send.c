@@ -376,7 +376,7 @@ int dv_send_ur(char ur[9])
 void dv_send_say(void)
 {
     for (int k = 0; k < DVS_KINDS; k++)
-        say("%-5s %s%s\n", kind_names[k], bench[k] ? "bench-verified" : ds.unlocked[k] ? "UNLOCKED (console)" : "locked",
+        say("%5s %s%s\n", kind_names[k], bench[k] ? "bench-verified" : ds.unlocked[k] ? "UNLOCKED (console)" : "locked",
             send_kind == k ? ", sending" : k == DVS_REPLY && ds.armed ? ", ARMED" : "");
 }
 

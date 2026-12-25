@@ -70,7 +70,7 @@ static void list(void)
         return;
     }
     for (int i = 0; i < n; i++)
-        say("%-12s %s %s%s\n", e[i].file, e[i].name, e[i].version, e[i].why ? e[i].why : "");
+        say("%12s %s %s%s\n", e[i].file, e[i].name, e[i].version, e[i].why ? e[i].why : "");
 }
 
 int cmd_app(int argc, char **argv)

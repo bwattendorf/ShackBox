@@ -22,9 +22,9 @@ static int cmd_navtex(int argc, char **argv)
         return CMD_USAGE;
     navtex_rx_status(&n);
     dig_rx_status(&s);
-    say("NAVTEX: %s%s, AFC %+d Hz; %d messages, %d repeats not kept; AUTO SAVE %s\n",
+    say("NAVTEX: %s%s, AFC %s%d Hz; %d messages, %d repeats not kept; AUTO SAVE %s\n",
         s.mode == DIG_OFF ? "off" : s.bad ? "refused" : s.signal ? "in step" : "hunting",
-        s.navtex & SBX_NAVTEX_REVERSED ? ", tones reversed" : "", s.afc, n.n, n.repeats, n.autosave ? "on" : "off");
+        s.navtex & SBX_NAVTEX_REVERSED ? ", tones reversed" : "", s.afc < 0 ? "" : "+", s.afc, n.n, n.repeats, n.autosave ? "on" : "off");
     say("  %s%slost %lu audio samples; %lu bytes of the decoder's stack never used; nothing is sent\n", n.note,
         n.note[0] ? "; " : "", (unsigned long)s.lost, (unsigned long)s.stack_free);
     return CMD_OK;

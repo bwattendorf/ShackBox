@@ -33,8 +33,9 @@ static int cmd_hell(int argc, char **argv)
         return CMD_USAGE;
     hell_rx_status(&s);
     kit_tx_stats(&t);
-    say("HELL: %s, tone %d Hz: %s; clock %+d ppm%s\n", name[s.mode & 3], s.tone,
-        s.no_mem ? "no room" : s.bad ? "refused" : s.signal ? "a signal" : "no signal", s.clock_ppm,
+    say("HELL: %s, tone %d Hz: %s; clock %s%d ppm%s\n", name[s.mode & 3], s.tone,
+        s.no_mem ? "no room" : s.bad ? "refused" : s.signal ? "a signal" : "no signal",
+        s.clock_ppm < 0 ? "" : "+", s.clock_ppm,
         s.locked ? ", AUTO following" : "");
     say("  lost %lu audio samples, %lu columns; %lu bytes of the receiver's stack never used\n",
         (unsigned long)s.lost, (unsigned long)s.cols_lost, (unsigned long)s.stack_free);
