@@ -100,3 +100,4 @@ libm = "0.2"
 heardmap = { path = "../heardmap" }
 iax2 = { path = "../iax2" }
 cardcheck = { path = "../cardcheck" }
+wwv = { path = "../wwv" }

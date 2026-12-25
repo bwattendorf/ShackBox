@@ -131,6 +131,7 @@ pub mod wlgw_if;
 pub mod work;
 pub mod wspr_if;
 pub mod wsprrx_if;
+pub mod wwv_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -710,6 +711,7 @@ mod abi_guard {
             include_str!("iax2_if.rs"),
             include_str!("cardcheck_if.rs"),
             include_str!("codeplug_if.rs"),
+            include_str!("wwv_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
