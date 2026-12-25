@@ -46,6 +46,9 @@
 #ifndef APP_KIT_HEAP
 #define APP_KIT_HEAP (160 * 1024)
 #endif
+#ifndef APP_KIT_GUI_STACK
+#define APP_KIT_GUI_STACK 4096          /* words: the screen's task */
+#endif
 static uint8_t rtos_heap[APP_KIT_HEAP] __attribute__((aligned(8)));
 
 void heap_start(void)
@@ -459,7 +462,7 @@ int main(void)
     irq_init();
     radio_region_begin();               /* no keying until the region is known */
     input_start();
-    xTaskCreate(gui_task, "gui", 4096, 0, 2, 0);
+    xTaskCreate(gui_task, "gui", APP_KIT_GUI_STACK, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
     xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
     if (app_def.shell)

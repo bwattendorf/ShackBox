@@ -408,13 +408,22 @@ $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x2001
     --app JT9 --app-version 0.1))
 # the page apps, each the same way: --app-tx for the ones that ask for a transmission.
 # Their C may have maths (SAT, FOX): libm's, by the renamed library as FREEDV's
+# Every page's build, update and closed too, which the kit's gui task calls
+# by app_def's pointers: its stack is ShackBox's gui task's
+comma := ,
+define page_calls
+page_calls_$(1) := $(or $($(1)_CALLS),$(shell echo $(1)_ui | tr A-Z a-z | sed 's/.*/&_build,&_update,&_closed/'))
+endef
+$(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_calls,$(a))))
 define page_app
 $(OUT)/apps/$(1).BIN: $$(SBX_MODES_FDV)
 $(OUT)/apps/$(1).BIN: LDLIBS := $$(SBX_MODES_FDV) -Wl,--no-warn-mismatch $$(LIBM) $$(LDLIBS)
 $$(eval $$(call image,apps/$(1).BIN,$$(call objs,$$($(1)_PAGE) $$(PAGE_KIT)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $$(NM) $$(OUT)/apps/$(1).elf --need 0 && \
      python3 ../tools/stage_mem.py $$(NM) $$(STAGE_MEM_H) --app $$(OUT)/apps/$(1).elf$$(if $$($(1)_STACK), && \
-     python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$($(1)_STACK)),\
+     python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$($(1)_STACK)) && \
+     python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK 3072 \
+      --call $$(page_calls_$(1)) --deep refr_obj=16$$(comma)value=33,\
     --app $(1) --app-version 0.1$(if $(filter $(1),$(TX_PAGE_APPS)), --app-tx)))
 endef
 $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_app,$(a))))

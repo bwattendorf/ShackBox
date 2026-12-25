@@ -74,6 +74,7 @@ OLIVIA_STACK := olivia_task apps/olivia/olivia_run.c:STACK 2048 --via olivia_rx_
 # The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
 # (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.
 TEMPLATE_APPS := TEMPLATE
+TEMPLATE_CALLS := build,update,closed
 TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all

@@ -99,6 +99,15 @@ ok(bad == 1, "a byte short of the margin: refused (%s)" % text)
 bad, text = S.check(CODE, "nothing", 1 << 20, 0)
 ok(bad == 1 and "no function nothing" in text, "an unknown task: refused (%s)" % text)
 
+# --call: called through a pointer from the task's top: its own frame and
+# the deepest of them, only if that is more than the code's own chain
+bad, text = S.check(CODE, "cb", 24, 0, call=["leaf"])
+ok(bad == 1 and "at most 32 bytes" in text and "cb > leaf" in text, "--call: cb's 16 and leaf's 16 (%s)" % text)
+bad, text = S.check(CODE, "task", worst, 24, call=["leaf", "cb"])
+ok(bad == 0 and "at most %d bytes" % (worst - 24) in text, "--call: the code's own chain is deeper (%s)" % text)
+bad, text = S.check(CODE, "cb", 1 << 20, 0, call=["leaf", "none"])
+ok(bad == 1 and "no function none (--call)" in text, "--call: an unknown one refused (%s)" % text)
+
 with tempfile.TemporaryDirectory() as d:
     src = os.path.join(d, "x_rx.c")
     Path(src).write_text("#define STACKY  1\n#define STACK   6144   /* words */\n")
