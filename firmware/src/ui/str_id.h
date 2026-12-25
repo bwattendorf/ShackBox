@@ -364,6 +364,7 @@ enum str_id {
     STR_NAV_DIGI_GROUP_TOOLS,
     STR_NAV_DIGI_GROUP_MORE,
     STR_NAV_DIGI_GROUP_DV,
+    STR_NAV_DIGI_GROUP_PLAN,
     STR_NAV_DIGI_TILE_WLGW,
     STR_NAV_DIGI_TILE_VMEM,
     STR_NAV_DIGI_TILE_KEYER,
@@ -3370,6 +3371,7 @@ enum str_id {
 #define STR_NAV_DIGI_GROUP_TOOLS_EN "Tools"
 #define STR_NAV_DIGI_GROUP_MORE_EN "More decoders"
 #define STR_NAV_DIGI_GROUP_DV_EN "Digital voice"
+#define STR_NAV_DIGI_GROUP_PLAN_EN "Planning and awards"
 #define STR_NAV_DIGI_TILE_WLGW_EN "WL GW"
 #define STR_NAV_DIGI_TILE_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_TILE_KEYER_EN "CW MEM"
@@ -6376,6 +6378,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_GROUP_TOOLS",
     "NAV_DIGI_GROUP_MORE",
     "NAV_DIGI_GROUP_DV",
+    "NAV_DIGI_GROUP_PLAN",
     "NAV_DIGI_TILE_WLGW",
     "NAV_DIGI_TILE_VMEM",
     "NAV_DIGI_TILE_KEYER",

@@ -75,7 +75,7 @@ extern const struct menu_digi menu_digi_modes[];
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a
  * group a page; every mode on one tile (tests/test_menu_nav.c) */
 #define MENU_TILES 10
-#define MENU_DIGI_PAGES 6
+#define MENU_DIGI_PAGES 7
 #define MENU_DIGI_DV 5                  /* the page of the digital voice modes and apps */
 extern const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES];     /* enum page */
 extern const uint16_t menu_digi_groups[MENU_DIGI_PAGES];               /* the pages' names: tr_id() */
