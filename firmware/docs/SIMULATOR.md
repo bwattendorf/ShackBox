@@ -47,6 +47,7 @@ stderr with its source line.
 | `-w` | the window, after the scripts |
 | `-s N` | the window N times the screen's size (default 2) |
 | `-v` | the radio's log and the console's answers on stderr |
+| `-l` | the card's `LANG.TXT` chosen, as SET > Display > Language does |
 
 The exit status is 0, or 1 if a script line was not understood (the line is
 named) or a shot could not be written.
@@ -115,10 +116,11 @@ card's `sim/card/SHACKBOX/CONFIG/WEATHER.BIN` (a record only the stand-in
 `src/sim/fake_weather.c` reads: made-up place, forecast and alert) and
 switches the units to metric (docs/WEATHER.md). Nothing is fetched.
 
-`sim/scripts/lookup.txt` holds a row of the FT8 page: the LOOKUP popup
-with the card's `sim/card/SHACKBOX/CONFIG/LOOKUP.BIN` (made-up records
-only the stand-in `src/sim/fake_lookup.c` reads), then a station with no
-record (docs/LOOKUPS.md). Nothing is fetched.
+`python3 tools/test_sim_station.py [OUTDIR]` opens the station page
+(docs/LOOKUPS.md) from each page that has callsigns and goes back with EXIT, on
+a card of made-up people it makes itself (`tools/sim_station_card.py`). `stn
+page` in a script prints the page on show; in a card app's simulator `stn CALL`
+opens it. Nothing is fetched.
 
 `sim/scripts/app_winlink.txt` runs WINLINK.BIN (`WINLINK-sim`: the inbox, the
 outbox, a new message and its keyboard), `app_wlgw.txt` WLGW.BIN (the list's

@@ -129,7 +129,7 @@ when they open, so they use it as well.
     two bad lines:
 
     ```
-    src/build/sim/shackbox-sim -c sim/lang/card -o OUT sim/lang/lang.txt
+    src/build/sim/shackbox-sim -l -c sim/lang/card -o OUT sim/lang/lang.txt
     ```
 
     Its words show on the main screen, the MODE popup and MENU.

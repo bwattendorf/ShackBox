@@ -14,6 +14,7 @@
 struct stn_heard {
     uint8_t have;                       /* 1: heard; the rest as far as it is known */
     uint8_t has_snr;
+    uint8_t not_kept;                   /* !have in a card app that keeps no list of what it hears */
     int16_t snr;                        /* dB */
     uint32_t ago_s;                     /* when, STN_AGO_NONE not known */
     uint32_t hz;                        /* 0 not known */

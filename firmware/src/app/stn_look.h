@@ -126,6 +126,11 @@ int stn_same(const char *a, const char *b);
  * call. 0, or -1 none */
 int stn_in_text(const char *text, char *out);
 
+/* the call at character @at of @text (a finger on decoded text): the word
+ * there, else the nearest one within a few characters on that line. 0, or
+ * -1 none (@out "") */
+int stn_at_text(const char *text, int at, char *out);
+
 /* @i cleared, @q's own facts and the prefix's put in: a whole answer
  * already, with nothing read from the card */
 void stn_begin(struct stn_info *i, const struct stn_q *q);

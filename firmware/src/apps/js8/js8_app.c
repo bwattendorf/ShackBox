@@ -24,6 +24,7 @@
 #include "js8_tx.h"
 #include "js8_ui.h"
 #include "kit_radio.h"
+#include "kit_station.h"
 #include "kit_tx.h"
 #include "lib.h"
 #include "log.h"
@@ -220,4 +221,5 @@ const struct app_def app_def = {
     .input = on_input,
     .leaving = leaving,
     .info = info,
+    .station = &kit_station,            /* a call tapped: its station's page */
 };

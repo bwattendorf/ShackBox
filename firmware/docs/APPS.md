@@ -225,6 +225,8 @@ its console commands, and the hooks the kit calls:
 - `shell` and `page` (beta.4): the app is a ShackBox page
   (`kit_page.h`): the status bar, the title bar, the theme, the language
   and the dials are the kit's, and the app gives the page itself.
+- `station` (beta.4): `&kit_station` (`kit_station.h`) gives the app
+  ShackBox's station page (below).
 - `keep_tune` (not a hook, 1 or 0): 1 leaves the radio where the app tuned
   it instead of where ShackBox was.
 
@@ -255,6 +257,24 @@ many there are (1 on the IC-705), and one that is not there is refused.
 It has nothing that transmits. `tools/app_port.py` fails the build's tests
 when an app names a driver, a register or a RAM address;
 `tools/app_port_known.txt` lists the ones that still do.
+
+### Who a callsign is (`kit_station.h`)
+
+One call, `kit_station_open("K1ABC")`, opens the page every callsign in
+ShackBox opens ([LOOKUPS.md](LOOKUPS.md)): name, place, distance, IDs, past
+contacts and saved online answers, each with its source and age, or why it
+is missing. It goes over the app's page; EXIT, its return key or a touch
+outside goes back. `stn_touch(row, STN_TAP or STN_HOLD, pick, i)` opens it
+from a row and `stn_touch_text(label)` from a call in decoded text.
+
+The app gives `.station = &kit_station` in its `app_def` and links
+`$(KIT_STATION_SRC)`, or `$(KIT_STATION_OWN)` if it draws its own screen (the
+fonts and the popup come with it, about 110 KB of program). The kit then reads
+the card for it in the remote task, a part a turn. It never tunes, keys,
+writes or reaches a network. In an app with its own screen the page is in
+English and ShackBox's own colours; on the kit's page it has the theme and the
+language chosen. An app keeps no RX HISTORY, so the HEARD line has only what
+the app's `pick` says.
 
 What an app can include: anything in `src/` that does not need
 ShackBox's pages: the drivers, `app/gen_tx.c`, the receivers of

@@ -26,6 +26,8 @@ void sim_busy(int n, const uint32_t *hz);
 void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt);
 
 /* the fake hardware (fake_hw.c) */
+extern int sim_card_lang;               /* -l: the card's LANG.TXT chosen (SET > Display > Language) */
+void sim_choose_lang(void);             /* ... into the settings, once they are read */
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
 void sim_card_present(int in);
 void sim_set_utc(int64_t unix_s);       /* the UTC time now, seconds since 1970 */

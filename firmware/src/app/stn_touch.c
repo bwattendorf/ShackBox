@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "gps.h"
+#include "lang.h"
 #include "stn_touch.h"
 #include "timeset.h"
 
@@ -86,12 +87,45 @@ void stn_touch(lv_obj_t *obj, int how, stn_pick_fn pick, intptr_t user)
     lv_obj_add_event_cb(obj, on_gone, LV_EVENT_DELETE, t);
 }
 
+/* the call under the finger in the label @user */
+static int text_pick(intptr_t user, struct stn_open *o)
+{
+    lv_obj_t *l = (lv_obj_t *)user;
+    lv_point_t p;
+    lv_area_t a;
+
+    if (!lv_indev_active())
+        return 0;
+    lv_indev_get_point(lv_indev_active(), &p);
+    lv_obj_get_coords(l, &a);
+    p.x -= a.x1;
+    p.y -= a.y1;
+    if (stn_at_text(lv_label_get_text(l), (int)lv_label_get_letter_on(l, &p, false), o->q.call))
+        return 0;
+    lv_snprintf(o->h.text, sizeof o->h.text, "%s", tr(STR_STN_IN_TEXT));   /* named there: maybe not the one heard */
+    return 1;
+}
+
+void stn_touch_text(lv_obj_t *label)
+{
+    stn_touch(label, STN_TAP, text_pick, (intptr_t)label);
+}
+
 void stn_open_call(const char *call)
 {
     struct stn_open o;
+    uint32_t id = 0;
+    int n = 0;
 
     memset(&o, 0, sizeof o);
     o.h.ago_s = STN_AGO_NONE;
-    lv_snprintf(o.q.call, sizeof o.q.call, "%s", call);
+    while (call[n] >= '0' && call[n] <= '9' && n < 9)
+        id = id * 10 + (uint32_t)(call[n++] - '0');
+    if (n && !call[n]) {
+        o.q.id = id;
+        o.q.id_kind = STN_ID_DMR;
+    } else {
+        lv_snprintf(o.q.call, sizeof o.q.call, "%s", call);
+    }
     stn_ui_open(&o);
 }

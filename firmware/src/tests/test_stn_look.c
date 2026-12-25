@@ -69,6 +69,30 @@ static void test_calls(void)
     CHECK_STR(c, "W1ABC");
     CHECK_EQ(stn_in_text("RR73 FN42 73 599", c), -1);
     CHECK_EQ(stn_in_text("", c), -1);
+
+    /* a finger on decoded text: the call there, or beside it on that line */
+    {
+        static const char t[] = "CQ CQ DE K1ABC K1ABC PSE K\nW1ABC/P DE K1ABC 599\nTNX";
+        static const struct { int at; const char *call; } on[] = {
+            { 9, "K1ABC" }, { 13, "K1ABC" }, { 14, "K1ABC" }, { 6, "K1ABC" }, { 21, "K1ABC" },
+            { 27, "W1ABC/P" }, { 33, "W1ABC/P" }, { 40, "K1ABC" }, { 45, "K1ABC" },
+        };
+        static const int off[] = { 0, 4, 25, 26, 48, 51, 100, -1 };
+
+        for (unsigned i = 0; i < sizeof on / sizeof on[0]; i++) {
+            CHECK_EQ(stn_at_text(t, on[i].at, c), 0);
+            CHECK_STR(c, on[i].call);
+        }
+        for (unsigned i = 0; i < sizeof off / sizeof off[0]; i++) {
+            CHECK_EQ(stn_at_text(t, off[i], c), -1);
+            CHECK_STR(c, "");
+        }
+        CHECK_EQ(stn_at_text("", 0, c), -1);
+        CHECK_EQ(stn_at_text("K1ABC@winlink.org", 0, c), -1);
+        CHECK_EQ(stn_at_text("K1ABC", 0, c), 0);
+        /* a word far longer than a call, the finger in its middle: not the end of it */
+        CHECK_EQ(stn_at_text("XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXK1ABC", 38, c), -1);
+    }
 }
 
 /* the same words from every source, in both orders: the better one stays */

@@ -19,6 +19,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "settings.h"
 #include "sim.h"
 #include "ui_inject.h"
 #include "world_map.h"
@@ -289,3 +290,16 @@ usage:
 
 /* no card or console work to wait for here */
 int remote_may_leave(const char *what) { return 1; }
+
+int sim_card_lang;
+
+void sim_choose_lang(void)
+{
+    struct settings s;
+
+    if (!sim_card_lang)
+        return;
+    settings_get(&s);
+    s.lang_card = LANG_SAVED_CARD;
+    settings_set(&s);
+}

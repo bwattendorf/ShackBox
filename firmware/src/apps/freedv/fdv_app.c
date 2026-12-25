@@ -12,6 +12,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "kit_station.h"
 #include "dials.h"
 #include "dsp.h"
 #include "gen_tx.h"
@@ -94,6 +95,7 @@ static void gui_build(lv_obj_t *scr)
     u.sync = text(scr, &lv_font_montserrat_20, 0x606878, 10, 72);
     u.snr = text(scr, &lv_font_montserrat_20, 0xE8ECF4, 110, 72);
     u.heard = text(scr, &lv_font_montserrat_20, 0x7FD1FF, 250, 72);
+    stn_touch_text(u.heard);
     u.us = text(scr, &lv_font_montserrat_14, 0x8890A0, 10, 106);
     u.tx = text(scr, &lv_font_montserrat_14, 0xFFD060, 10, 128);
     u.note = text(scr, &lv_font_montserrat_14, 0xFFD060, 10, 160);
@@ -276,4 +278,5 @@ const struct app_def app_def = {
     .radio_poll = on_radio_poll,
     .leaving = leaving,
     .info = info,
+    .station = &kit_station,            /* the call heard tapped: its station's page */
 };

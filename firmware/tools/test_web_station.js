@@ -62,6 +62,33 @@ const body = (whole, name, from) => ({ ok: true, json: () => Promise.resolve({ c
   p.ctx.showStation(K1); await settle();
   for (let i = 0; i < 10 && p.timers.length; i++) { p.timers.shift()(); await settle(); }
   ok(p.urls.length === 5 && p.info.textContent.includes('the radio did not say more'), 'no answer: said, not asked for ever');
+  // the hotspot's page: its heard table, a call in it touched
+  const hs = fs.readFileSync(path.join(__dirname, '..', 'src', 'wifi', 'hotspot_page.html'), 'utf8');
+  const code2 = hs.slice(hs.indexOf('const $='), hs.indexOf('// The login cookie'));
+  ok(code2.includes('function station('), 'the hotspot page has station()');
+  let rows = [], built = 0;
+  const els = {};
+  const el = () => ({ style: {}, set innerHTML(v) { ok(false, 'innerHTML set'); }, insertRow() {
+    const w = { cells: [], insertCell() { const c = {}; w.cells.push(c); return c; } }; rows.push(w); built++; return w; } });
+  let answer = () => ({ ok: true, status: 200, json: () => Promise.resolve({ call: 'K1ABC', whole: 1, rows: [['NAME', '<i>x</i>', 'IDS.BIN', 0]], looked: 'L' }) });
+  const urls = [], timers = [];
+  const c2 = { JSON, Error, String, Math, encodeURIComponent, document: { getElementById: (i) => els[i] = els[i] || el() },
+    fetch(u) { urls.push(u); return Promise.resolve(answer()); }, setTimeout(f) { timers.push(f); } };
+  vm.createContext(c2); vm.runInContext(code2, c2);
+  const j = { link: 'idle', ref: '', mod: '', heard: [{ utc: '12:00', call: 'K1ABC/P', sfx: '', ur: 'CQ', r1: '', r2: '', src: 'NET', dur: 2, msg: '' }] };
+  c2.show(j); c2.show(JSON.parse(JSON.stringify(j)));
+  ok(built === 1, 'the table is not built again while nothing changed (' + built + ')');
+  rows[0].cells[1].onclick(); await settle();
+  ok(urls[0] === '/hamclock/station.json?c=K1ABC%2FP', 'the call touched is asked: ' + urls[0]);
+  ok(els.stn.textContent === 'K1ABC\nNAME: <i>x</i>  (IDS.BIN)\nL', 'its facts, as text: ' + els.stn.textContent);
+  els.stn.onclick(); ok(els.stn.style.display === 'none', 'a touch closes it');
+  answer = () => ({ ok: false, status: 400 });
+  c2.station('CQCQCQ'); await settle();
+  ok(els.stn.textContent.includes('is not a callsign'), 'not a callsign: said');
+  answer = () => ({ ok: false, status: 503 });
+  c2.station('K1ABC'); await settle();
+  for (let i = 0; i < 10 && timers.length; i++) { timers.shift()(); await settle(); }
+  ok(els.stn.textContent.includes('did not say more') && urls.length === 7, 'busy: said, not asked for ever (' + urls.length + ')');
   console.log('test_web_station ' + checks + ' checks, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

@@ -15,6 +15,7 @@
 #include "gps.h"
 #include "handover.h"
 #include "kit_radio.h"
+#include "kit_station.h"
 #include "lib.h"
 #include "remote.h"
 #include "rx_clock.h"
@@ -148,6 +149,32 @@ static const char *mode_note(int mode)
 #endif
 }
 
+/* a message tapped: the page of the station that sent it */
+static int pick_row(intptr_t i, struct stn_open *o)
+{
+    struct weak_line l;
+    struct kit_rx rx;
+    uint64_t utc;
+    int have;
+
+    taskENTER_CRITICAL();
+    l = view.line[i];
+    have = i < view.n_lines;
+    utc = view.utc_ms;
+    taskEXIT_CRITICAL();
+    if (!have || stn_in_text(l.text, o->q.call))
+        return 0;
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    o->h.have = o->h.has_snr = 1;
+    o->h.snr = l.snr_db;
+    o->h.hz = rx.hz + (uint32_t)(l.freq_dhz / 10);     /* USB: the audio above the dial */
+    if (utc && l.slot_utc && utc / 1000u >= l.slot_utc)
+        o->h.ago_s = (uint32_t)(utc / 1000u) - l.slot_utc;
+    lv_snprintf(o->h.mode, sizeof o->h.mode, "%s", weak_run_name(l.mode));
+    lv_snprintf(o->h.text, sizeof o->h.text, "%s", l.text);
+    return 1;
+}
+
 static void gui_build(lv_obj_t *scr)
 {
     lv_obj_t *t = rx_ui_label(scr, &lv_font_montserrat_20, RX_UI_FG, 8, 4, 0);
@@ -162,7 +189,8 @@ static void gui_build(lv_obj_t *scr)
     u.head = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_DIM, 8, 84, 464);
     lv_label_set_text(u.head, "UTC      dB   DT    Hz    message");
     for (int i = 0; i < SHOWN; i++)
-        u.rows[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 8, 102 + 15 * i, 464);
+        stn_touch(u.rows[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 8, 102 + 15 * i, 464),
+                  STN_TAP, pick_row, i);
     rx_ui_keys(scr, key_names, K_N, on_key, u.keys);
 }
 
@@ -345,4 +373,5 @@ const struct app_def app_def = {
     .gui_tick = gui_tick,
     .leaving = leaving,
     .info = info,
+    .station = &kit_station,            /* a message tapped: its station's page */
 };

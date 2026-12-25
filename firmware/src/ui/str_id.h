@@ -2620,6 +2620,7 @@ enum str_id {
     STR_STN_AGO_DAYS,
     STR_STN_NO_NAME,
     STR_STN_NO_CALL,
+    STR_STN_NOT_A_CALL,
     STR_STN_NO_COUNTRY,
     STR_STN_ABOUT_KM,
     STR_STN_NO_OWN,
@@ -2627,6 +2628,8 @@ enum str_id {
     STR_STN_NO_IDS,
     STR_STN_NOT_HEARD,
     STR_STN_HEARD_HERE,
+    STR_STN_IN_TEXT,
+    STR_STN_NOT_KEPT,
     STR_STN_ONE_CONTACT,
     STR_STN_CONTACTS,
     STR_STN_LAST_ON,
@@ -5387,6 +5390,7 @@ enum str_id {
 #define STR_STN_AGO_DAYS_EN "%d days ago"
 #define STR_STN_NO_NAME_EN "not known: see below where it was looked for"
 #define STR_STN_NO_CALL_EN "its callsign is not known, only its ID"
+#define STR_STN_NOT_A_CALL_EN "not a callsign"
 #define STR_STN_NO_COUNTRY_EN "no country has this call's prefix"
 #define STR_STN_ABOUT_KM_EN "%sabout %lu km  %d° %s"
 #define STR_STN_NO_OWN_EN "(no distance: no GPS fix, no own grid set)"
@@ -5394,6 +5398,8 @@ enum str_id {
 #define STR_STN_NO_IDS_EN "none known"
 #define STR_STN_NOT_HEARD_EN "not heard since the radio was switched on"
 #define STR_STN_HEARD_HERE_EN "heard here"
+#define STR_STN_IN_TEXT_EN "in the text received here"
+#define STR_STN_NOT_KEPT_EN "this app keeps no list of what it heard"
 #define STR_STN_ONE_CONTACT_EN "%d contact"
 #define STR_STN_CONTACTS_EN "%d contacts"
 #define STR_STN_LAST_ON_EN ", last %04d-%02d-%02d %s %s"
@@ -8154,6 +8160,7 @@ static const char *const lang_key_names[STR_N] = {
     "STN_AGO_DAYS",
     "STN_NO_NAME",
     "STN_NO_CALL",
+    "STN_NOT_A_CALL",
     "STN_NO_COUNTRY",
     "STN_ABOUT_KM",
     "STN_NO_OWN",
@@ -8161,6 +8168,8 @@ static const char *const lang_key_names[STR_N] = {
     "STN_NO_IDS",
     "STN_NOT_HEARD",
     "STN_HEARD_HERE",
+    "STN_IN_TEXT",
+    "STN_NOT_KEPT",
     "STN_ONE_CONTACT",
     "STN_CONTACTS",
     "STN_LAST_ON",

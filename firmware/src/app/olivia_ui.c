@@ -8,6 +8,7 @@
 #include "olivia_rx.h"
 #include "olivia_tx.h"
 #include "kit_radio.h"
+#include "stn_touch.h"
 #include "theme.h"
 #include "tx_guard.h"
 
@@ -168,6 +169,7 @@ void olivia_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_long_mode(o.p.text, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(o.p.text, TEXT_W - 12);
     lv_obj_align(o.p.text, LV_ALIGN_BOTTOM_LEFT, 6, -3);
+    stn_touch_text(o.p.text);           /* a call in the text tapped: its station */
     o.p.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(o.p.status, 8, top + STATUS_Y);
     dig_page_key(&o.p, top + 2, KEY_H, on_mode, tr(STR_OLIVIA_MODE), &o.mode_val);

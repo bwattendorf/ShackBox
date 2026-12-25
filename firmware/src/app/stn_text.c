@@ -70,6 +70,17 @@ static void missing(struct stn_row *r, const char *t)
     r->missing = 1;
 }
 
+/* why a station without a callsign has none */
+static int has_id(const struct stn_info *i)
+{
+    return i->dmr[0] || i->nxdn || i->p25;
+}
+
+static const char *no_call(const struct stn_info *i)
+{
+    return has_id(i) ? tr(STR_STN_NO_CALL) : tr(STR_STN_NOT_A_CALL);
+}
+
 static void row_place(const struct stn_view *v, struct stn_row *r)
 {
     const struct stn_info *i = v->i;
@@ -79,7 +90,7 @@ static void row_place(const struct stn_view *v, struct stn_row *r)
     n = join(r->text, sizeof r->text, n, i->state);
     n = join(r->text, sizeof r->text, n, i->country);
     if (!n)
-        missing(r, !i->call[0] ? tr(STR_STN_NO_CALL) : tr(STR_STN_NO_COUNTRY));
+        missing(r, !i->call[0] ? no_call(v->i) : tr(STR_STN_NO_COUNTRY));
     else
         stn_from_text(i->city[0] || i->state[0] ? i->place_from : i->country_from, v->now, r->from, sizeof r->from);
 }
@@ -93,7 +104,7 @@ static void row_where(const struct stn_view *v, struct stn_row *r)
     uint32_t km = 0;
 
     if (!i->has_pos) {
-        missing(r, !i->call[0] ? tr(STR_STN_NO_CALL) : tr(STR_STN_NO_COUNTRY));
+        missing(r, !i->call[0] ? no_call(v->i) : tr(STR_STN_NO_COUNTRY));
         return;
     }
     if (i->home)
@@ -137,7 +148,7 @@ static void row_heard(const struct stn_view *v, struct stn_row *r)
     int size = sizeof r->text, n = 0;
 
     if (!h || !h->have) {
-        missing(r, tr(STR_STN_NOT_HEARD));
+        missing(r, h->not_kept ? tr(STR_STN_NOT_KEPT) : tr(STR_STN_NOT_HEARD));
         return;
     }
     if (h->hz)
@@ -172,7 +183,7 @@ static void row_logs(const struct stn_view *v, struct stn_row *r)
         format(r->from, sizeof r->from, "%s", tr_id(names[p->last.log < STN_L_N ? p->last.log : 0]));
         return;
     }
-    missing(r, !v->i->call[0] && v->whole ? tr(STR_STN_NO_CALL)
+    missing(r, !v->i->call[0] && v->whole ? no_call(v->i)
                : st == STN_ST_WAIT ? tr(STR_STN_LOOKING)
                : st == STN_ST_MISS ? p->cut ? tr(STR_STN_NO_CONTACT_CUT) : tr(STR_STN_NO_CONTACT)
                : st == STN_ST_NOFILE ? tr(STR_STN_NO_LOG)
@@ -190,7 +201,7 @@ static void row_saved(const struct stn_view *v, struct stn_row *r)
                i->itu);
         return;
     }
-    missing(r, !i->call[0] && v->whole ? tr(STR_STN_NO_CALL)
+    missing(r, !i->call[0] && v->whole ? no_call(v->i)
                : st == STN_ST_WAIT ? tr(STR_STN_LOOKING)
                : st == STN_ST_MISS ? tr(STR_STN_SAVED_MISS)
                : st == STN_ST_NOFILE ? tr(STR_STN_SAVED_NONE)
@@ -235,6 +246,10 @@ void stn_looked(const struct stn_view *v, char *out, int size)
     out[0] = 0;
     if ((one == STN_ST_NOCARD || one == STN_ST_NOMEM) && one == v->i->st[STN_F_IDS]) {
         ADD("%s", tr_id(st[one]));      /* the same for all of them: once */
+        return;
+    }
+    if (v->whole && one == STN_ST_WAIT && !v->i->call[0] && !has_id(v->i)) {
+        ADD("%s", tr(STR_STN_NOT_A_CALL));  /* nothing was looked for: not "looking" for ever */
         return;
     }
     for (int k = STN_F_PLUG; k <= STN_F_STATIONS; k++) {

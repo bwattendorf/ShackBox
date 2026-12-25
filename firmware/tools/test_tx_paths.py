@@ -554,6 +554,7 @@ def main():
                  "app/lookup_view.c", "app/lookup_view.h", "app/stn_look.c", "app/stn_look.h", "app/stn_card.c",
                  "app/stn_card.h", "app/stn_cp.c", "app/stn_text.c", "app/stn_text.h", "app/stn_ui.c", "app/stn_ui.h", "app/stn_touch.c",
                  "app/stn_touch.h", "app/stn_heard.c", "app/stn_heard.h", "app/stn_offer.c", "app/stn_offer.h",
+                 "apps/kit/kit_station.c", "apps/kit/kit_station.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h",
                  "apps/rxkit/rx_feed.c",
@@ -719,12 +720,30 @@ def main():
     ok(re.findall(r"stn_touch\(([^;]*)\);", ft8u) == ["b, STN_HOLD, pick_row, r"] and "lookup_ui" not in ft8u,
        "ft8_ui.c: a row held opens the station page (stn_touch, once)")
     touch = strip_comments((root / "app/stn_touch.c").read_text(errors="replace"))
-    calls = set(re.findall(r"\b(\w+)\s*\(", touch)) - {"if", "sizeof", "return", "void", "on_open", "on_gone"}
+    calls = set(re.findall(r"\b(\w+)\s*\(", touch)) - {"if", "while", "sizeof", "return", "void", "on_open", "on_gone"}
     ok(calls <= {"memset", "pick", "stn_near_begin", "stn_near", "stn_slot_ago", "timeset_unix", "xTaskGetTickCount",
                  "lv_indev_get_point", "lv_obj_get_coords", "stn_ui_open", "stn_pick_open", "stn_touch", "stn_open_call", "lv_event_get_user_data",
                  "lv_event_get_code", "lv_indev_active", "lv_indev_wait_release", "lv_free", "lv_malloc",
-                 "lv_obj_add_flag", "lv_obj_add_event_cb", "lv_snprintf"},
+                 "lv_obj_add_flag", "lv_obj_add_event_cb", "lv_snprintf", "stn_touch_text", "text_pick", "stn_at_text",
+                 "lv_label_get_text", "lv_label_get_letter_on", "tr"},
        "stn_touch.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
+    # a login goes only over a link whose server was checked (docs/LOOKUPS.md, issue #108): the
+    # link kept without the check is asked for by WEATHER and the online update, which send no
+    # secret, and by nothing else; LOOK UP answers with the words of "no such link"
+    unchecked = sorted(str(f.relative_to(root)) for f in root.rglob("*.c")
+                       if not {"third_party", "build", "tests", "sim"} & set(f.parts[len(root.parts):])
+                       and re.search(r"\bTCP_STREAM_TLS_UNCHECKED\b", strip_comments(f.read_text(errors="replace"))))
+    ok(unchecked == ["app/upd_net.c", "apps/weather/wx_fetch.c", "wifi/tcp_stream.c"],
+       "an unchecked TLS link: WEATHER and the online update only (%s)" % unchecked)
+    why = body(strip_comments((root / "app/stn_text.c").read_text()), "stn_lookup_why")
+    ok(re.sub(r"\s+", " ", why).strip(" {}") == "return i->call[0] ? STN_WHY_NO_TLS : STN_WHY_NO_CALL;",
+       "stn_text.c: LOOK UP says there is no checked link (%s)" % why)
+    # the same in a card app (apps/kit/kit_station.c): the card's files, the page, no more
+    ks = strip_comments((root / "apps/kit/kit_station.c").read_text(errors="replace"))
+    calls = set(re.findall(r"\b(\w+)\s*\(", ks)) - {"if", "defined", "__has_include", "PLUG_POLL", "void"}
+    ok(calls <= {"cp_card_poll", "station_turn", "ids_poll", "stn_card_poll", "station_input", "stn_ui_is_open", "stn_ui_close",
+                 "kit_station_open", "stn_open_call", "kit_station_is_open"},
+       "kit_station.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
     # each page's pick function (what a hold or a tap of the station page
     # asks for) only says who it is: it tunes, answers and sends nothing
     picks = 0
@@ -738,7 +757,7 @@ def main():
             ok(b and not re.search(r"\b(reply|\w*_tx_\w*|tx_\w+|radio_\w+|pota_tune_to|nav_go|play_\w+|\w*_send(?!er\b)\w*|ptt\w*"
                                    r"|settings_set|cfg_file_write)\s*\(", b),
                "%s %s(): says who it is; tunes, answers and sends nothing" % (f.relative_to(root), fn))
-    ok(picks >= 12, "the pages' pick functions found (%d)" % picks)
+    ok(picks >= 17, "the pages' pick functions found (%d)" % picks)
     # -- voice memories (app/vmem*): they play to the speaker only. Sending
     # one on the air would need the ARM's transmit audio, off at compile
     # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:

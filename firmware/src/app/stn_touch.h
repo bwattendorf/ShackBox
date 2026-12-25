@@ -42,7 +42,11 @@ uint32_t stn_slot_ago(uint32_t slot_s);
 /* the same from a soft key: 1 if it opened */
 int stn_pick_open(stn_pick_fn pick, intptr_t user);
 
-/* the call alone: a page with nothing more to say */
+/* @label (its text decoded: CW, RTTY, JS8): a tap on a call in it, or
+ * beside one, opens that station's page; a tap elsewhere does nothing */
+void stn_touch_text(lv_obj_t *label);
+
+/* the call alone, or a DMR ID in digits: a page with nothing more to say */
 void stn_open_call(const char *call);
 
 #endif

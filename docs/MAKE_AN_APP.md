@@ -119,6 +119,11 @@ MUST means a pull request is not merged without it.
   ShackBox's status line, title, theme, language and dials; the kit then calls
   the page's `build`, `update`, `closed` and dial hooks instead of `gui_build`,
   `gui_tick` and `input`.
+- A callsign on an app's screen SHOULD open its station page (beta.4), as
+  everywhere in ShackBox: `.station = &kit_station` and `kit_station_open(call)`,
+  or `stn_touch()` on a row (`apps/kit/kit_station.h`), with
+  `$(KIT_STATION_SRC)` in the app's sources (`$(KIT_STATION_OWN)` without the
+  kit's page). An app MUST NOT write a callsign look-up of its own or fetch one.
 - It MUST offer an EXIT key that calls `app_kit_exit()` (a page calls the
   `exit` its `build` was given).
 - Wi-Fi in an app (beta.4) is `apps/kit/kit_wifi.h`: it joins the network of
@@ -211,7 +216,8 @@ Receive only, or does it transmit: receive only
 
 Read these first: docs/MAKE_AN_APP.md (its integration spec is the set of
 rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h,
-kit_page.h and kit_radio.h, the template app in firmware/src/apps/template,
+kit_page.h, kit_radio.h and kit_station.h, the template app in
+firmware/src/apps/template,
 and the shipped app closest to mine. Start from a copy of the template.
 
 Before writing code, show me a short plan: the screen layout with its keys,

@@ -167,6 +167,35 @@ int stn_in_text(const char *text, char *out)
     return found ? 0 : -1;
 }
 
+#define AT_NEAR 4                       /* characters a finger may be off by */
+
+int stn_at_text(const char *text, int at, char *out)
+{
+    char c[STN_CALL];
+    int len = (int)strlen(text), lo, best = AT_NEAR + 1;
+
+    out[0] = 0;
+    if (at < 0 || at > len)
+        return -1;
+    for (lo = at; lo > 0 && at - lo < STN_CALL + AT_NEAR && text[lo - 1] != '\n'; lo--)
+        ;
+    while (lo > 0 && text[lo - 1] != '\n' && text[lo - 1] != ' ')
+        lo--;                           /* a whole word, not the end of one */
+    for (int i = lo; i < len && text[i] != '\n' && i <= at + AT_NEAR; ) {
+        int n = 0, d;
+
+        while (text[i + n] && text[i + n] != ' ' && text[i + n] != '\n')
+            n++;
+        d = at < i ? i - at : at >= i + n ? at - (i + n - 1) : 0;
+        if (n && d < best && word_call(text + i, n, c)) {
+            best = d;
+            memcpy(out, c, sizeof c);
+        }
+        i += n + (text[i + n] == ' ');
+    }
+    return best <= AT_NEAR ? 0 : -1;
+}
+
 /* ---------------------------------------------------------- the order */
 
 /* a source's rank for a name (a place's city and state, the IDs): lower

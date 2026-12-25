@@ -234,6 +234,35 @@ static void test_json(void)
     CHECK(has(t, "{\"call\":\"K1ABC\",\"whole\":1,\"rows\":[[\"NAME\",\"A \\\"B\\\" \\\\ C \""));
     CHECK(t[n - 1] == '}');
     CHECK(has(t, "[\"HEARD\","));
+    /* nothing looked for (not a call, no ID): not "looking" for ever */
+    {
+        struct stn_info none;
+        struct stn_q q = { .call = "?" };
+        char t[256];
+
+        stn_begin(&none, &q);
+        v.i = &none;
+        v.whole = 1;
+        stn_looked(&v, t, sizeof t);
+        CHECK_STR(t, "not a callsign");
+        v.whole = 0;
+        stn_looked(&v, t, sizeof t);
+        CHECK(has(t, "looking"));
+        v.whole = 1;
+        v.i = &i;
+    }
+    /* not heard: here, or in a card app, which keeps no list and so cannot say so */
+    {
+        struct stn_heard none = { .ago_s = STN_AGO_NONE };
+        struct stn_row r;
+
+        v.h = &none;
+        stn_row(&v, STN_R_HEARD, &r);
+        CHECK(r.missing && !strcmp(r.text, "not heard since the radio was switched on"));
+        none.not_kept = 1;
+        stn_row(&v, STN_R_HEARD, &r);
+        CHECK(r.missing && !strcmp(r.text, "this app keeps no list of what it heard"));
+    }
     v.h = 0;                            /* a web page: it says that itself */
     CHECK(stn_json(&v, t, sizeof t) > 0 && !has(t, "[\"HEARD\","));
     v.h = &h;

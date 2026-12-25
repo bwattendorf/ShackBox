@@ -8,6 +8,7 @@
 #include "heap_room.h"
 #include "theme.h"
 #include "lang.h"
+#include "stn_touch.h"
 
 #define SPAN_HZ  1500                   /* across the waterfall */
 #define STEP_HZ  10                     /* a MULTI step */
@@ -90,6 +91,7 @@ void cw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     load();                             /* as last saved */
     memset(&c, 0, sizeof c);
     dig_page_build(&c.p, root, top, exit, SPAN_HZ, scale, DIG_CW_MIN);
+    stn_touch_text(c.p.text);           /* a call in the text tapped: its station */
     lv_obj_add_event_cb(c.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     c.line = dig_page_line(&c.p, UI_RED);
     c.bar = ui_box(root, BAR_X, top + 59, BAR_W, 9);

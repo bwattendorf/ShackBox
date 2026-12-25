@@ -6,6 +6,7 @@
 #include "js8_ui.h"
 #include "lib.h"
 #include "radio.h"
+#include "stn_touch.h"
 #include "tx_guard.h"
 
 #define W        480
@@ -174,6 +175,7 @@ void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_long_mode(o.list, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(o.list, W - 24);
     lv_obj_align(o.list, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    stn_touch_text(o.list);             /* a call in the messages tapped: its station's page */
     o.status = text(root, &lv_font_montserrat_14, 0x8890A0, 10, top + LIST_Y - 10 + LIST_H + 2);
     o.note = text(root, &lv_font_montserrat_14, 0xFFD060, 10, top + LIST_Y - 10 + LIST_H + 18);
     lv_obj_set_width(o.note, W - 20);

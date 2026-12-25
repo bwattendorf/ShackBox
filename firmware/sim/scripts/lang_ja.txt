@@ -5,7 +5,7 @@
 #   mkdir -p /tmp/ja/IC-705
 #   cp src/ui/lang/ja.txt /tmp/ja/IC-705/LANG.TXT
 #   python3 tools/lang_font.py NotoSansJP-Medium.otf src/ui/lang/ja.txt /tmp/ja/IC-705/LANG.FNT
-#   src/build/sim/shackbox-sim -c /tmp/ja -o /tmp/ja/out sim/scripts/lang_ja.txt
+#   src/build/sim/shackbox-sim -l -c /tmp/ja -o /tmp/ja/out sim/scripts/lang_ja.txt
 #
 # (Noto Sans JP: docs/PROVENANCE.md.) Without LANG.FNT the radio stays in
 # English and says why in the log (-v).

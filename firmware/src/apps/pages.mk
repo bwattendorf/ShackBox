@@ -59,7 +59,7 @@ WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
 WL_SRC := apps/winlink/wl_msg.c apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c \
           apps/winlink/wlgw_run.c wifi/tcp_stream.c app/dig_cfg2.c app/dig_ui.c $(KIT_WIFI_SRC)
 # the list only: no mail, no session, nothing on the air
-WLGW_PAGE := apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
+WLGW_PAGE := $(KIT_STATION_SRC) apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
 
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
@@ -77,18 +77,18 @@ SSTV_PAGE := apps/sstv/sstv_app.c apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c 
 SSTV_TXLIB := sbx_sstv_tx_start,sbx_sstv_tx_read_freq
 SSTV_STACK := sstv_task app/sstv_rx.c:STACK 2048
 
-RTTY_PAGE := apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
+RTTY_PAGE := $(KIT_STATION_SRC) apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
              app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 RTTY_TXLIB := sbx_rtty_tx_config,sbx_rtty_tx_send,sbx_rtty_tx_start,sbx_rtty_tx_sample
 RTTY_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via rtty_tune,rtty_push,rtty_turn
 
-PSK_PAGE := apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
+PSK_PAGE := $(KIT_STATION_SRC) apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
             app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 PSK_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via psk_tune,psk_push,psk_turn,psk_text
 
-OLIVIA_PAGE := apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
+OLIVIA_PAGE := $(KIT_STATION_SRC) apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
                app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 OLIVIA_TXLIB := sbx_olivia_tx_config,sbx_olivia_tx_send,sbx_olivia_tx_start,sbx_olivia_tx_freq
@@ -98,7 +98,7 @@ ARDOP_SRC := app/ardop.c app/ardop_tx.c app/ardop_id.c app/sstv_pic.c
 ARDOP_PAGE := apps/ardop/ardop_app.c app/ardop_ui.c $(ARDOP_SRC) app/dig_cfg2.c app/dig_ui.c
 ARDOP_STACK := ardop_task app/ardop.c:STACK 2048
 # mail over ARDOP or Wi-Fi
-WINLINK_PAGE := apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
+WINLINK_PAGE := $(KIT_STATION_SRC) apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
 WINLINK_CALLS := wl_ui_build,wl_ui_update,wl_ui_closed
 WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 

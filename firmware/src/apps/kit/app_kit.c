@@ -16,6 +16,7 @@
 #include "heap.h"
 #include "irq.h"
 #include "kit_launch.h"
+#include "kit_station.h"
 #include "kit_radio.h"
 #include "kit_ui.h"
 #include "lcd.h"
@@ -172,7 +173,9 @@ static void gui_task(void *arg)
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
                 lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
-            if (app_def.shell)
+            if (app_def.station && app_def.station->input(&e))
+                ;                       /* EXIT closed the station page, not the app's */
+            else if (app_def.shell)
                 app_def.shell->input(&e);
             else if (app_def.input)
                 app_def.input(&e);
@@ -390,6 +393,8 @@ static void card_poll(void)
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);
     if (app_def.shell)
         app_def.shell->card_turn();
+    if (app_def.station)
+        app_def.station->card_turn();
     if (app_def.card_poll)
         app_def.card_poll();
     if (exit_asked && !remote_busy()) {

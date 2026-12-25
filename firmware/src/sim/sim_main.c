@@ -664,7 +664,7 @@ usage:
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: shackbox-sim [-o DIR] [-c CARD] [-w] [-s SCALE] [-v] [SCRIPT ...]\n"
+    fprintf(stderr, "usage: shackbox-sim [-o DIR] [-c CARD] [-w] [-s SCALE] [-v] [-l] [SCRIPT ...]\n"
                     "  (docs/SIMULATOR.md)\n");
     exit(2);
 }
@@ -689,6 +689,8 @@ int main(int argc, char **argv)
             window = 1;
         else if (!strcmp(argv[i], "-v"))
             sim_verbose = 1;
+        else if (!strcmp(argv[i], "-l"))
+            sim_card_lang = 1;
         else if (argv[i][0] == '-' || n_scripts == 16)
             usage();
         else
@@ -713,6 +715,7 @@ int main(int argc, char **argv)
     sim_card_load(card, root);
     card_open();
     settings_load();
+    sim_choose_lang();
     card_ready();
     /* the gui task's: the main screen first */
     lv_port_init();

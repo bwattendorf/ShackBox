@@ -48,6 +48,8 @@ no position: a call's prefix to a point in its country (or call district).
   into the tool.
 - **Made by:** `python3 tools/mkprefix.py` (writes `src/app/prefix_tab.c`,
   committed).
+- **Names (`src/app/prefix_name.c`):** each place's plain English name,
+  written by hand for the station page.
 - **Approximate:** a country's label point, or a district's; a call kept
   after its holder moved is placed where it was issued. The map draws these
   dots hollow.

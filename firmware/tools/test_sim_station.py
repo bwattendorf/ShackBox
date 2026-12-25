@@ -28,13 +28,13 @@ def check(ok, what):
         print(f"test_sim_station: {what}")
 
 
-def run(name, script, out, sim=SIM):
+def run(name, script, out, sim=SIM, args=()):
     """the script's "stn page" answers, "page" lines and the rest, in order"""
     card = pathlib.Path(out) / "card"
     subprocess.run([sys.executable, str(REPO / "tools" / "sim_station_card.py"), str(card)], check=True)
     p = pathlib.Path(out) / (name + ".txt")
     p.write_text(script)
-    r = subprocess.run([str(sim), "-v", "-c", str(card), "-o", str(out), str(p)], cwd=REPO,
+    r = subprocess.run([str(sim), "-v", *args, "-c", str(card), "-o", str(out), str(p)], cwd=REPO,
                        capture_output=True, text=True, timeout=900)
     check(r.returncode == 0, f"{name}: simulator exit status {r.returncode}: {r.stderr[-300:]}")
     got = []
@@ -247,6 +247,75 @@ wait 300
     back(got, 4, "POTA", "POTA")
 
 
+def text(out):
+    """the CW page's decoded text: a call in it touched, and an empty part of the box"""
+    got = run("text", f"""radio 7030000 CW
+wait 500
+ui open CW
+wait 500
+ui touch 442 65
+wait 9500
+shot station_cw_text.png
+ui touch 130 240
+wait 1500
+shot station_cw.png
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}ui touch 200 140
+wait 500
+{STATE}""", out)
+    opened(got, 0, "a call in the CW text touched", "K1ABC", hz="7030000")
+    back(got, 1, "CW", "CW")
+    check(got[3:4] and got[3].get("call") == "-", f"CW: a touch beside the text opened a page ({got[3:4]})")
+
+
+def apps(out):
+    """the card apps through the kit's one call (apps/kit/kit_station.h):
+    a call in the decoded text touched, the word beside it not; EXIT closes
+    the page first, the app only then"""
+    def app(name, x, y, call, args=()):
+        sim = SIM.parent / (name + "-sim")
+        got = run("app_" + name, f"""wait 4000
+ui touch {x} {y}
+wait 1500
+stn page
+ui page
+shot station_app_{name}.png
+ui key EXIT
+wait 300
+stn page
+ui page
+stn W1ABC/P
+wait 1500
+stn page
+ui touch 200 10
+wait 300
+stn page
+stn 3141592
+wait 1500
+stn page
+ui key EXIT
+wait 300
+stn ABCDE
+wait 1500
+stn page
+ui key EXIT
+wait 300
+ui key EXIT
+wait 11000
+""", out, sim, args)
+        opened(got, 0, name + ": a call in the text touched", call, heard="in the text received here")
+        check(got[1:2] == [name], f"{name}: the app is under the page ({got[1:2]})")
+        back(got, 2, name, name)
+        opened(got, 4, name + ": the kit's one call", "W1ABC/P", heard="this app keeps no list")
+        check(isinstance(got[5:6] and got[5], dict) and got[5].get("call") == "-", f"{name}: a touch outside closes it ({got[5:6]})")
+        opened(got, 6, name + ": an ID", "ID 3141592", place="only its ID", note="IDS.BIN: not on the card")
+        opened(got, 7, name + ": not a call", "ABCDE", place="not a callsign")
+        check("looking" not in str(got[6:]), f"{name}: still looking for nothing: {got[6:]}")
+
+    app("RTTY", 133, 240, "W9XYZ", ["-f", "14080000", "USB"])
+
+
 def main():
     if not SIM.exists():
         print(f"test_sim_station: {SIM} not built (python3 build.py --sim)")
@@ -255,7 +324,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         out = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(tmp)
         out.mkdir(parents=True, exist_ok=True)
-        for part in (ft8, history, pages, logs):
+        for part in (ft8, history, pages, logs, text, apps):
             part(out)
     print(f"test_sim_station {checks} checks, {failed} failed")
     return 1 if failed else 0

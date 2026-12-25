@@ -10,6 +10,7 @@
 #include "maiden.h"
 #include "moon.h"
 #include "settings.h"
+#include "stn_touch.h"
 #include "sun.h"
 #include "timeset.h"
 #include "world_map.h"
@@ -376,25 +377,28 @@ static void show_view(int v)
     }
 }
 
-/* a tap on the map: the station nearest to it (within HIT_R pixels) into
- * the LOOKUP view */
+/* a tap on the map: the station nearest to it (within HIT_R pixels), its
+ * page (stn_touch.h) over the map; LOOKUP has its saved records after */
 #define HIT_R 10
-static void on_map_click(lv_event_t *e)
+static int map_pick(intptr_t user, struct stn_open *o)
 {
     lv_indev_t *ind = lv_indev_active();
     lv_point_t p;
     lv_area_t a;
     int i;
 
+    (void)user;
     if (!ind)
-        return;
+        return 0;
     lv_indev_get_point(ind, &p);
-    lv_obj_get_coords(lv_event_get_target(e), &a);
+    lv_obj_get_coords(u.map, &a);
     i = hc_stations_hit(&stations, p.x - a.x1, p.y - a.y1, WMAP_W, WMAP_H, HIT_R, u.now_s);
     if (i < 0)
-        return;
+        return 0;
+    /* its place is STATIONS.CSV's, which the look-up reads itself, with its date */
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", stations.s[i].call);
     hc_ui_lookup_call(stations.s[i].call);
-    show_view(VIEW_LOOKUP);
+    return 1;
 }
 
 /* ------------------------------------------------------------- the build */
@@ -458,8 +462,7 @@ void hc_ui_build(lv_obj_t *root, void (*exit)(void))
     lv_obj_set_size(u.map, WMAP_W, WMAP_H);
     lv_obj_clear_flag(u.map, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(u.map, on_map_draw, LV_EVENT_DRAW_MAIN, 0);
-    lv_obj_add_flag(u.map, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(u.map, on_map_click, LV_EVENT_CLICKED, 0);
+    stn_touch(u.map, STN_TAP, map_pick, 0);
 
     u.note = label(root, &lv_font_montserrat_14, 0xFFC040, MAP_X + 20, WMAP_H / 2 - 8, WMAP_W - 40);
     lv_obj_set_style_text_align(u.note, LV_TEXT_ALIGN_CENTER, 0);

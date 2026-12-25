@@ -262,8 +262,18 @@ app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui
 KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
             app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
+# the station page (apps/kit/kit_station.h): ShackBox's own files, for a
+# page app; CODEPLUG.BIN's reader when the firmware has it
+KIT_STATION_SRC := apps/kit/kit_station.c app/stn_look.c app/stn_card.c app/stn_cp.c app/stn_text.c app/stn_ui.c \
+                   app/stn_touch.c app/lookup_view.c app/ids.c app/hs_pos.c app/maiden.c app/prefix.c \
+                   app/prefix_tab.c app/prefix_name.c app/timeset.c app/civil.c $(wildcard app/cp_card.c)
+# ... and for an app that draws its own screen: what the page is drawn with
+KIT_STATION_OWN := $(KIT_STATION_SRC) $(wildcard ui/*.c ui/fonts/*.c)
+# The apps that are ShackBox's own pages (apps/pages.mk): the kit's page
+# (apps/kit/kit_page.c) and what the pages share, on the kit with a larger heap
+include apps/pages.mk
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
-# app's free RAM (about 7 MB)
+# app's free RAM (about 7 MB): no room left for the station page (KIT_STATION_OWN)
 XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c apps/xara/xara_kit.c app/sstv_pic.c \
             $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # FreeDV (apps/freedv, docs/FREEDV.md): VA3BPF's FreeDV mode (modes/fdv.c)
@@ -271,7 +281,8 @@ XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xa
 # in RADIO_FDV, the modem's task (fdv_run.c) and its page; the kit with a
 # 1 MB FreeRTOS heap for codec2's malloc (fdv_kit.c), in its .bss
 FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c modes/dv_call.c \
-              vocoder/voc_up6.c vocoder/vmath.c $(FDV_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
+              vocoder/voc_up6.c vocoder/vmath.c $(FDV_SRC) \
+              $(KIT_STATION_OWN) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # HAMCLOCK (apps/hamclock/hc_ui.h): the full-size world map (gray line, sun,
 # moon, our place, the card's stations) and the LOOKUP view of the card's
 # cached call records. Receive and display only; no heap (static buffers,
@@ -280,12 +291,13 @@ FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c 
 HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c \
             app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_card.c app/world_st.c \
             app/lookup_view.c app/timeset.c app/hs_pos.c apps/hamclock/hc_clock.c \
-            $(KIT_SRC)
+            $(KIT_STATION_OWN) $(KIT_SRC)
 # JS8 (apps/js8/js8_app.c): our JS8 receiver and sender (shackbox-modes'
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
 # (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c $(KIT_SRC)
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
+            $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
 # decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
 # 12 kHz through the library's converter, on a task of its own. Receive
@@ -302,12 +314,10 @@ WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.
 # compiled out (WEAK_OWN_CODES 0); the kit with a 512 KB FreeRTOS heap for
 # the decoder's 160 KB stack (weak_kit.c)
 WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/rxkit/rx_clock.c app/timeset.c \
-            $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
+            $(KIT_STATION_OWN) $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
-CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(RXKIT_SRC) $(KIT_SRC)
-# The apps that are ShackBox's own pages (apps/pages.mk): the kit's page
-# (apps/kit/kit_page.c) and what the pages share, on the kit with a larger heap
-include apps/pages.mk
+CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(KIT_STATION_OWN) $(RXKIT_SRC) $(KIT_SRC)
+# The apps that are ShackBox's own pages: the kit's page and what they share
 PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/rxkit/rx_clock.c \
             app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
             $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
@@ -339,7 +349,7 @@ $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x200
 # tx_guard (radio_tx_ask) and Transmit OFF at every start (tx_enable_load).
 # HamClock's own code asks for no transmit at all.
 $(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/HAMCLOCK.BIN,$(sort $(call objs,$(HAMCLOCK_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf && \
      $(call app_stacks,HAMCLOCK,gui_build gui_tick on_input),\
@@ -349,7 +359,7 @@ $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/JS8.BIN,$(call objs,$(JS8_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/JS8.BIN,$(sort $(call objs,$(JS8_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
      $(call app_stacks,JS8,gui_build gui_tick on_input) && \
@@ -374,7 +384,7 @@ $(SBX_MODES_FDV): $(wildcard $(SBX_MODES_LIB)) ../tools/c_math.py
 	python3 ../tools/c_math.py --rename $(NM) $(OBJCOPY) $(SBX_MODES_LIB) $@
 $(OUT)/apps/FREEDV.BIN: $(SBX_MODES_FDV)
 $(OUT)/apps/FREEDV.BIN: LDLIBS := $(SBX_MODES_FDV) -Wl,--no-warn-mismatch $(LIBM) $(LDLIBS)
-$(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/FREEDV.BIN,$(sort $(call objs,$(FREEDV_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/FREEDV.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/FREEDV.elf && \
      $(call app_stacks,FREEDV,gui_build gui_tick input) && \
@@ -385,7 +395,7 @@ $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0
 # spectrum's median (Rust core's select_nth_unstable) recurses, each time on
 # a ninth of the bins: six deep would be half a million of them
 $(OUT)/apps/CWSKIM.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/CWSKIM.BIN,$(sort $(call objs,$(CWSKIM_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf && \
      $(call app_stacks,CWSKIM,gui_build gui_tick,skim_task apps/cwskim/cwskim_app.c:SKIM_STACK 8192 --via skim_run_audio --deep ~median_of_medians=6),\
@@ -408,7 +418,7 @@ $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x2
 # fails if MSK144 or FST4W (our own codes, which decode no real signal)
 # were linked in
 $(OUT)/apps/JT9.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
-$(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
+$(eval $(call image,apps/JT9.BIN,$(sort $(call objs,$(WEAK_SRC))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
      ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf && \
@@ -432,7 +442,7 @@ $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_cal
 define page_app
 $(OUT)/apps/$(1).BIN: $$(SBX_MODES_FDV)
 $(OUT)/apps/$(1).BIN: LDLIBS := $$(SBX_MODES_FDV) -Wl,--no-warn-mismatch $$(LIBM) $$(LDLIBS)
-$$(eval $$(call image,apps/$(1).BIN,$$(call objs,$$($(1)_PAGE) $$(PAGE_KIT)),apps/kit/app.ld,0x20010400,\
+$$(eval $$(call image,apps/$(1).BIN,$$(sort $$(call objs,$$($(1)_PAGE) $$(PAGE_KIT))),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $$(NM) $$(OUT)/apps/$(1).elf --need 0 && \
      python3 ../tools/stage_mem.py $$(NM) $$(STAGE_MEM_H) --app $$(OUT)/apps/$(1).elf && \
      $$(foreach s,$$(page_stacks_$(1)),python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$(subst ;, ,$$s) &&) \
@@ -804,6 +814,9 @@ TESTS += stn_offer
 export TEST_SRC_stn_offer = -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) app/stn_offer.c app/stn_text.c app/stn_look.c app/maiden.c app/prefix.c app/prefix_tab.c \
                            app/prefix_name.c app/timeset.c app/civil.c sim/fake_lookup.c $(LANG_SRC) \
                            -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_kit_station: the station page in a card app (apps/kit/kit_station.c)
+TESTS += kit_station
+export TEST_SRC_kit_station := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Idrivers apps/kit/kit_station.c
 # test_stn_card: the one station look-up (app/stn_card.c, app/stn_cp.c) on a
 # card image, with the library's readers from its PC build: LOOKUP.BIN and
 # the code plug, a golden one and, when it has been made, one of 100,000
