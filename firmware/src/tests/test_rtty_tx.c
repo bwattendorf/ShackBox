@@ -139,15 +139,19 @@ static void radio_takes(int keys)
  * nothing armed or asked */
 static void page_modes(void)
 {
-    for (int m = 0; m < 16; m++)
+    for (int m = 0; m < RADIO_MODES; m++)
         CHECK_EQ(rtty_tx_mode_ok(m), (rtty_mode.modes >> m) & 1);
     CHECK_EQ(rtty_tx_mode_ok(RADIO_USB), 1);
     CHECK_EQ(rtty_tx_mode_ok(RADIO_LSB), 1);
     CHECK_EQ(rtty_tx_mode_ok(RADIO_RTTY), 0);
+    CHECK_EQ(rtty_tx_mode_ok(RADIO_RTTYR), 0);   /* RTTY-R: receive only, never transmits */
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_RTTY, 1, 1), 0);
     tx_guard_operator();
     CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_RTTY), TXG_NO_MODE);
+    CHECK_EQ(gen_tx_armed(GEN_TX_RTTY), 0);
+    /* and in RTTY-R the page refuses the same way, nothing armed or asked */
+    CHECK_EQ(rtty_tx_send("CQ", 0, 2125, 170, 0, HZ_14, RADIO_RTTYR), TXG_NO_MODE);
     CHECK_EQ(gen_tx_armed(GEN_TX_RTTY), 0);
     CHECK_EQ(asks, 0);
 }
