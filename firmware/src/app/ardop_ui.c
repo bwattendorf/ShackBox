@@ -199,7 +199,7 @@ void ardop_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 42, 34, on_bw, "", &u.bw_l);
     key(top + 80, 34, on_connect, tr(STR_ARDOP_CONNECT), &u.conn_l);
     key(top + 118, 34, on_stop, tr(STR_ARDOP_STOP), 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.open = !ardop_open();
     u.built = 1;
     u.dirty = 1;

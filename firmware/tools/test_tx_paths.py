@@ -351,6 +351,19 @@ def main():
         src = strip_comments((root / rel).read_text(encoding="utf-8"))
         ok(re.search(r"\btxfreq_load\(&s\)\s*;", body(src, fn) if fn else src) is not None,
            "%s: dTX and SPLIT read from the settings at start (txfreq_load)" % rel)
+        # and the FM/DV shift: without it an app started with Transmit
+        # carried ON sent on the band's default shift, not the operator's
+        dup = re.search(r"\bduplex_load\(&s\)\s*;", body(src, fn) if fn else src)
+        ok(dup is not None, "%s: DUP, Auto Repeater and the offsets read from the settings at start (duplex_load)" % rel)
+        if fn:
+            b = body(src, fn)
+            ok(0 <= b.find("tx_guard_load_region(") < b.find("duplex_load(") < b.find("dsp_files_load("),
+               "%s: the shift after the region, before the radio may start (dsp_files_load)" % rel)
+    # FM's tone, in both radio tasks before the radio is tuned
+    for rel in ("app/main.c", "apps/kit/app_kit.c"):
+        b = body(strip_comments((root / rel).read_text(encoding="utf-8")), "dsp_task")
+        ok(0 <= b.find("tone_cfg_load(&radio_tone, s.tone_mode, s.tone_ctcss, s.tone_dcs, s.tone_dcs_inv);") < b.find("radio_set("),
+           "%s: FM's tone read from the settings before the radio is tuned (tone_cfg_load)" % rel)
     rui2 = strip_comments((root / "app/radio_ui.c").read_text(encoding="utf-8"))
     keep = body(rui2, "txfreq_keep")
     ok("txfreq_store(&s)" in keep and "settings_set(&s)" in keep, "radio_ui.c txfreq_keep(): dTX and SPLIT saved")

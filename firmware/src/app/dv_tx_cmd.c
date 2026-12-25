@@ -74,7 +74,7 @@ int dv_tx_cmd(int argc, char **argv)
 
         dv_tx_effective(m, &s, &c);
         dv_tx_line(&c, m, t, sizeof t);
-        say("%-4s %-8s sends %s\n", dv_tx_mode_name(m), dv_tx_locked(m) ? "locked" : "UNLOCKED", t);
+        say("%4s %8s sends %s\n", dv_tx_mode_name(m), dv_tx_locked(m) ? "locked" : "UNLOCKED", t);
     }
     dv_send_say();
     return CMD_OK;

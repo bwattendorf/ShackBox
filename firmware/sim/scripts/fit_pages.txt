@@ -206,3 +206,43 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 800
+
+# MENU 2 > DIGITAL > PC TX, APPS, JS8's start page and ARDOP: the same return key (2026-12-25)
+ui open PC TX
+wait 1500
+echo page pctx
+fit
+shot fit_pctx.png
+ui key EXIT
+wait 500
+ui main
+wait 300
+ui open APPS
+wait 1500
+echo page apps
+fit
+shot fit_apps.png
+ui key EXIT
+wait 500
+ui main
+wait 300
+
+ui open JS8
+wait 1500
+echo page js8
+fit
+shot fit_js8.png
+ui key EXIT
+wait 500
+ui main
+wait 300
+
+ui open ARDOP
+wait 1500
+echo page ardop
+fit
+shot fit_ardop.png
+ui key EXIT
+wait 500
+ui main
+wait 300

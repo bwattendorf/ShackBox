@@ -94,14 +94,14 @@ void usb_tx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int i = 0; i < LINES; i++) {
         lv_obj_t *l = ui_text(root, i ? &ui_font_semi_14 : &ui_font_bold_16, UI_FG, "");
 
-        lv_obj_set_pos(l, INFO_X, top + 4 + i * 26);
+        lv_obj_set_pos(l, INFO_X, top + 4 + i * 26 + (i == 3 ? 40 : 0));   /* under how to, three rows */
         lv_obj_set_width(l, INFO_W);
         lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
         u.line[i] = l;
     }
     key(top + 4, 50, on_key, tr(STR_PCTX_TRANSMIT), &u.key_l);
     key(top + 60, 50, on_cat, tr(STR_PCTX_CAT_OFF), &u.cat_l);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.built = 1;
     u.busy = -1;
     usb_tx_ui_update();

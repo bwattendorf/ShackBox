@@ -182,8 +182,9 @@ static int cmd_js8(int argc, char **argv)
         s.no_time ? "not known (GPS)" : "GPS", js8_tx_locked() ? "locked (bench check first)" : "unlocked");
     for (int i = JS8_LINES - 1; i >= 0; i--)
         if (js8_rx_line(i, &l) == 0)
-            say("  %02lu:%02lu:%02lu %+d dB %u Hz %s\n", (unsigned long)(l.slot_s / 3600 % 24),
-                (unsigned long)(l.slot_s / 60 % 60), (unsigned long)(l.slot_s % 60), l.snr_db, l.hz, l.text);
+            say("  %02lu:%02lu:%02lu %s%d dB %u Hz %s\n", (unsigned long)(l.slot_s / 3600 % 24),
+                (unsigned long)(l.slot_s / 60 % 60), (unsigned long)(l.slot_s % 60),
+                l.snr_db < 0 ? "" : "+", l.snr_db, l.hz, l.text);
     return CMD_OK;
 }
 

@@ -535,7 +535,7 @@ int gen_tx_cmd(int argc, char **argv)
         return CMD_USAGE;
     }
     for (int k = 0; k < GEN_TX_KINDS; k++)
-        say("%-5s %s%s%s\n", names[k], bench[k] ? "bench-verified" : unlocked[k] ? "UNLOCKED (console)" : "locked",
+        say("%5s %s%s%s\n", names[k], bench[k] ? "bench-verified" : unlocked[k] ? "UNLOCKED (console)" : "locked",
             armed[k] ? ", armed" : "", g.m && g.m->kind == k ? ", transmitting" : "");
     return CMD_OK;
 }

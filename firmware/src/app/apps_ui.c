@@ -122,7 +122,7 @@ void apps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     key(top + 4, 50, on_start, tr(STR_APPS_START), &u.start_l);
     key(top + 60, 40, on_reload, tr(STR_APPS_RELOAD), 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.built = 1;
     apps_scan();
     apps_ui_update();
