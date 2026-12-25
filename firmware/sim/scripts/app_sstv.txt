@@ -1,0 +1,23 @@
+# SSTV.BIN (docs/MANUAL.md "SSTV"): receive waiting for a picture, the
+# saved ones (none on the simulator's card), AUTO SAVE, and SEND, which says
+# it is locked until its bench check: nothing is sent.
+#   src/build/sim/SSTV-sim -f 14230000 USB -o OUT sim/scripts/app_sstv.txt
+wait 2500
+shot sstv_1_open.png
+
+# AUTO SAVE, then VIEW: no pictures saved
+ui touch 440 78
+wait 500
+ui touch 440 150
+wait 700
+shot sstv_2_view.png
+wait 6000
+
+# SEND
+ui touch 440 188
+wait 700
+shot sstv_3_send.png
+sstv
+
+ui key EXIT
+wait 1000

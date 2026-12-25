@@ -25,7 +25,6 @@
 #include "wspr_ui.h"
 #include "bbs_ui.h"
 #include "olivia_ui.h"
-#include "sstv_ui.h"
 #include "dmm_ui.h"
 #include "home_ui.h"
 #include "others_ui.h"
@@ -1099,12 +1098,6 @@ static void build_bbs(void)
 {
     pg.root = frame(0, tr(STR_MENU_BBS));
     bbs_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_sstv(void)
-{
-    pg.root = frame(0, tr(STR_MENU_SSTV));
-    sstv_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_home(void)
@@ -2978,10 +2971,6 @@ int menu_ui_input(const struct input_event *e)
         olivia_ui_dial(e->value);       /* MULTI: the centre, 10 Hz a step */
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_SSTV) {
-        sstv_ui_dial(e->value);         /* MULTI: the saved pictures, when viewing */
-        return 1;
-    }
     if (e->type == INPUT_DIAL)
         return 1;                       /* PBT, MULTI elsewhere: nothing under a page */
     if (e->type != INPUT_KEY)
@@ -3004,8 +2993,6 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the alarm limit let go first */
         else if (pg.at == P_WLAN && wifi_ui_back())
             ;                           /* the list or the keyboard first */
-        else if (pg.at == P_SSTV && sstv_ui_back())
-            ;                           /* the saved pictures first */
         else if (pg.at == P_EMG && emg_ui_back())
             ;                           /* the confirm screen: CANCEL */
         else if (pg.at == P_POCSAG && pocsag_ui_back())
@@ -3158,8 +3145,6 @@ void menu_ui_update(int dv)
             wspr_ui_closed();
         if (pg.at == P_BBS)
             bbs_ui_closed();
-        if (pg.at == P_SSTV)
-            sstv_ui_closed();
         if (pg.at == P_HOME)
             home_ui_closed();
         if (pg.at == P_METER)
@@ -3301,8 +3286,6 @@ void menu_ui_update(int dv)
                 build_wspr();
             else if (pg.at == P_BBS)
                 build_bbs();
-            else if (pg.at == P_SSTV)
-                build_sstv();
             else if (pg.at == P_HOME)
                 build_home();
             else if (pg.at == P_METER)
@@ -3443,8 +3426,6 @@ void menu_ui_update(int dv)
         wspr_ui_update();
     if (pg.at == P_BBS)
         bbs_ui_update();
-    if (pg.at == P_SSTV)
-        sstv_ui_update();
     if (pg.at == P_HOME)
         home_ui_update();
     if (pg.at == P_METER)

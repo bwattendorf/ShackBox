@@ -36,7 +36,7 @@ SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 # APP.BIN's; APP.BIN has only its tile (app/app_tiles.c), which starts the app
 SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
 # the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
-SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c
+SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \

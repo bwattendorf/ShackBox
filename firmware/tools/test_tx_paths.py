@@ -2445,7 +2445,7 @@ def main():
        "rtty_tx_mode_ok(): the modes rtty_tx_send keys in, USB or LSB (not the radio's RTTY mode)")
     sui = strip_comments((root / "app/sstv_ui.c").read_text())
     son = body(sui, "on_send")
-    ok(0 <= son.find("!sstv_tx_mode_ok(radio.mode)") < son.find("v.picking = 1"),
+    ok(0 <= son.find("!sstv_tx_mode_ok(rx_now().mode)") < son.find("v.picking = 1"),
        "sstv_ui.c on_send(): USB only said before the mode is picked")
     rui = strip_comments((root / "app/rtty_ui.c").read_text())
     ron = body(rui, "on_tx")

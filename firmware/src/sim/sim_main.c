@@ -76,7 +76,6 @@
 #include "sdcard.h"
 #include "splash.h"
 #include "lang_card.h"
-#include "sstv_rx.h"
 #include "track_card.h"
 #include "emg_card.h"
 #include "pocsag_rx.h"
@@ -205,7 +204,6 @@ static void card_poll(void)
     rec_poll();
     pic_poll();
     bbs_card_poll();
-    sstv_rx_poll();
     track_card_poll(sim_ms);
     emg_card_poll();
     pocsag_rx_poll();
@@ -230,7 +228,6 @@ static void audio_sample(int16_t s)
     aprs_rx_sample(s);
     audio_ui_sample(s);
     rec_sample(s);
-    sstv_rx_sample(s);
     home_sample(s);                     /* WSPR reads FT8's ring (ft8_rx.h) */
     autoid_rx_sample(s);
     replay_sample(s);

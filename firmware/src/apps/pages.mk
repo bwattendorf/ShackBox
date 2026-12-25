@@ -26,11 +26,15 @@ SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
 # mode locked until its bench check. Their files are app/'s, where the
 # transmit tests hold them; kit_tx.c sends their FREQ carrier. Built as the
 # others, with the header's transmit flag (--app-tx).
-TX_PAGE_APPS := HELL
+TX_PAGE_APPS := HELL SSTV
 HELL_PAGE := apps/hell/hell_app.c apps/kit/kit_tx.c app/hell_ui.c app/hell_rx.c app/hell_strip.c app/hell_tx.c \
              app/feld_tx.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/dig_cfg2.c app/recfile.c
 HELL_STACK := hell_task app/hell_rx.c:STACK 2048
+
+SSTV_PAGE := apps/sstv/sstv_app.c apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c app/sstv_pd.c app/sstv_pic.c \
+             app/sstv_tx.c app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+SSTV_STACK := sstv_task app/sstv_rx.c:STACK 2048
 
 # The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
 # (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.

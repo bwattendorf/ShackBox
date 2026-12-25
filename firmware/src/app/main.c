@@ -85,7 +85,6 @@
 #include "gen_tx.h"
 #include "sweep_tx.h"
 #include "pic.h"
-#include "sstv_rx.h"
 #include "emg_card.h"
 #include "pocsag_rx.h"
 #include "ais_rx.h"
@@ -478,7 +477,6 @@ static void audio_mono(int16_t s)
     aprs_rx_sample(s);
     audio_ui_sample(s);                 /* MENU > AUDIO */
     rec_sample(s);                      /* MENU > RECORD */
-    sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
@@ -900,7 +898,6 @@ static void card_poll(void)
     rec_poll();                         /* MENU > RECORD: the recording to the card */
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
-    sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
     emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
     pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */
     ais_rx_poll();                      /* MENU > DIGITAL > AIS: ships heard to the card */
