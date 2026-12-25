@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 18:21 ET. "Based on" comes from
+Checked against GitHub 2026-12-25, about 18:33 ET. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -12,7 +12,7 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | Branch | Based on | Status |
 |---|---|---|
 | `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (e3af0908): every transmit feature open, 100 %. Builds for the radio; full test 19.2 million checks, the one failure fixed; screen tests all pass. Not on a radio yet. Still to come: the code plug and online update fixes (on the laptop) and the jobs below |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (ebb34215): every transmit feature open, 100 %. Builds for the radio; full test 19.2 million checks, the one failure fixed; screen tests all pass. Not on a radio yet. Still to come: the code plug and online update fixes (on the laptop) and the jobs below |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
@@ -20,11 +20,14 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-log-tq8` | `beta4` | in RC-next |
 | `b4-log-awards-fix` | `b4-rc-next` | in RC-next |
 | `b4-log-store` | `b4-log-base` | in RC-next. Until `b4-log-app` lands, AWARDS and "worked before" do not see contacts logged by the card apps (**must be fixed before the release**) |
-| `b4-log-cert` | `b4-log-base` | started 16:40 ET: commits, no report yet; `b4-log-upload` waits for it |
-| `b4-log-entry` | `b4-rc-next` | ready to start (Bruce's phone): a LOG key wherever a contact is made |
-| `b4-log-app` | `b4-rc-next` | ready to start (Bruce's phone): search, edit, import, export; AWARDS and "worked before" read the one logbook |
-| `b4-log-needed` | `b4-rc-next` | ready to start (Bruce's phone): marks stations still needed for awards |
+| `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | continuing from 2129fde5, fires 18:40-18:44 ET: merges RC-next in first, then finishes LOG SEND + CERTIFICATES |
+| `b4-log-entry` | `b4-rc-next` | fires 18:40-18:44 ET; start condition checked at ebb34215: met. A LOG key wherever a contact is made; adds the `qso_needed_line` stub |
+| `b4-log-app` | `b4-rc-next` | fires 18:40-18:44 ET; start condition checked at ebb34215: met. LOG app; AWARDS and the station page read `BOOK\LOG.ADI` (**must be in before the release**). May edit `awards_card.c` and `stn_card.c`, not `crates/awards` |
+| `b4-log-needed` | `b4-rc-next` | fires 18:40-18:44 ET; start condition checked at ebb34215: met. `shackbox_needed.h` is only in `crates/shackbox-ffi/include` so far: this job brings it to `firmware/src/include`. Fills the `qso_needed_line` stub |
 | `b4-log-upload` | `b4-rc-next` | hold until `b4-log-cert` is merged |
+
+The four logging jobs above are merged one at a time (planned: entry, app, needed, cert; the order may change with who finishes first). After each merge: page numbers, tiles, icons, app list and language files are checked for collisions, then a radio build.
+
 | `b4-merge-2` | `b4-integration` | in RC |
 | `b4-lang-size` | `b4-integration` | in RC |
 | `b4-app-exit` | `b4-integration` | in RC |
