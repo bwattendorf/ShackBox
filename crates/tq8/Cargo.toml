@@ -1,0 +1,25 @@
+# NOTE (cloud/b4-log-tq8): the empty [workspace] table below makes this crate
+# its own workspace root while the branch is developed, so it can be tested on
+# its own without first touching the shared root Cargo.toml `members` list. The
+# "Register tq8" commit removes this table and adds the crate to the workspace.
+[workspace]
+
+[package]
+name = "tq8"
+description = "no_std, no-heap crypto and file formats to sign contacts and write the signed log file the ARRL logbook service takes (works with LoTW): SHA-1, RSA PKCS#1 v1.5, AES-256-CBC, PBKDF2, PKCS#12, DER, a sealed key store, the .tq8 writer, gzip (stored) and base64. No network."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Bruce, W1BAW"]
+repository = "https://github.com/bwattendorf/ShackBox"
+
+[dependencies]
+# SHA-256 and HMAC-SHA-256 (FIPS 180-4, RFC 2104) are reused from webptt,
+# which crates/update already links; crates/awards has the same code in its
+# own private module (docs/LOGGING_DESIGN.md B4.5). Nothing here changes it.
+webptt = { path = "../webptt" }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
