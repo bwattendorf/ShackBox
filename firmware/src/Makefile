@@ -281,6 +281,13 @@ HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock
             app/moon.c app/sun.c app/maiden.c app/world_map.c app/world_card.c app/world_st.c \
             app/lookup_view.c app/timeset.c app/hs_pos.c apps/hamclock/hc_clock.c \
             $(KIT_SRC)
+# MAP (apps/map/map_ui.h): the offline street map (crates/mapfile) with the
+# APRS and decoded stations (STATIONS.CSV via apps/hamclock/hc_stations.c)
+# and our own place; receive and display only, so no --app-tx. No heap
+# (static buffers), as HamClock.
+MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/map_draw.c \
+           app/world_st.c app/maiden.c app/hs_pos.c app/world_map.c app/sun.c apps/hamclock/hc_stations.c \
+           $(KIT_SRC)
 # JS8 (apps/js8/js8_app.c): our JS8 receiver and sender (shackbox-modes'
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
 # (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
@@ -314,10 +321,10 @@ PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps
 $(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
 # (and app/'s files of the page apps: their pages are on the kit's page)
 $(sort $(call objs,app/dig_cfg.c $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS),$(filter app/%,$($(a)_PAGE))))): CFLAGS += $(PAGE_INC)
-APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN \
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/MAP.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN \
             $(PAGE_APPS:%=$(OUT)/apps/%.BIN) $(TX_PAGE_APPS:%=$(OUT)/apps/%.BIN)
 apps: $(APPS)
-$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapps/rxkit -Iapp
+$(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapps/map -Iapps/rxkit -Iapp
 $(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
 $(OUT)/obj/apps/wefax/%.o: CFLAGS += -Iapps/wefax
 $(OUT)/obj/apps/weak/%.o: CFLAGS += -Iapps/weak
@@ -344,6 +351,15 @@ $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf && \
      $(call app_stacks,HAMCLOCK,gui_build gui_tick on_input),\
     --app HAMCLOCK --app-version 0.1))
+# MAP.BIN: receive and display only, so no --app-tx (its own code asks for
+# no transmit; the kit's path still holds the transmitter). Static buffers,
+# no heap, as HamClock.
+$(OUT)/apps/MAP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/MAP.elf && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/MAP.elf && \
+     $(call app_stacks,MAP,gui_build gui_tick on_input),\
+    --app MAP --app-version 0.1))
 # js8_task's stack against the library's deepest (setting it up is over 9 KB,
 # a decode about 15): it was 8 KB once and hung at the start (2026-12-25).
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
@@ -1271,4 +1287,6 @@ TESTS += ardop
 # test_usb_tx: the PC's sound on the PC carrier, its level watched
 TESTS += usb_tx
 export TEST_SRC_usb_tx := drivers/tx_guard.c
+# MAP.BIN's drawing and text (apps/map/map_draw.c), pure: the test includes it
+TESTS += map_draw
 export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c

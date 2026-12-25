@@ -27,6 +27,7 @@
 #define SDP_DSPPROG_MAX (256u * 1024u)  /* DSPPROG.BIN: read at most (dsp_files.c); the flash keeps 0x40000 */
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 #define SDP_APP_HAMCLOCK "HAMCLOCK.BIN" /* APPS\HAMCLOCK.BIN: the HamClock app (apps/hamclock) */
+#define SDP_APP_MAP     "MAP.BIN"       /* APPS\MAP.BIN: the offline street map app (apps/map) */
 #define SDP_APP_JS8     "JS8.BIN"       /* APPS\JS8.BIN: the JS8 app (apps/js8), MENU 2 > DIGITAL > JS8 */
 #define SDP_APP_NAVTEX  "NAVTEX.BIN"    /* APPS\NAVTEX.BIN: the NAVTEX page (apps/navtex) */
 #define SDP_APP_ACARS   "ACARS.BIN"     /* APPS\ACARS.BIN: the ACARS page (apps/acars) */

@@ -175,6 +175,34 @@ fn isqrt(n: u64) -> u64 {
     x
 }
 
+/// Initial bearing from position 1 to position 2, in whole degrees true
+/// (0 north, 90 east, clockwise), same equirectangular projection as
+/// `distance_m` (good to a degree or two out to a few hundred kilometres).
+/// Returns 0..=359; two identical points give 0. The angle is worked out in
+/// a float that never crosses the C interface.
+pub fn bearing_deg(lat1_e6: i32, lon1_e6: i32, lat2_e6: i32, lon2_e6: i32) -> u16 {
+    let mut dlon = i64::from(lon2_e6) - i64::from(lon1_e6);
+    if dlon > 180 * DEG {
+        dlon -= 360 * DEG;
+    } else if dlon < -180 * DEG {
+        dlon += 360 * DEG;
+    }
+    let mid = ((i64::from(lat1_e6) + i64::from(lat2_e6)) / 2) as i32;
+    // Metres east and north, the same shape as `distance_m`.
+    let east = (dlon * M_PER_DEG * i64::from(cos_q15(mid)) / (DEG << 15)) as f64;
+    let north = ((i64::from(lat2_e6) - i64::from(lat1_e6)) * M_PER_DEG / DEG) as f64;
+    if east == 0.0 && north == 0.0 {
+        return 0;
+    }
+    // Compass bearing: angle of (east, north) measured clockwise from north.
+    let deg = libm::atan2(east, north).to_degrees();
+    let mut d = libm::round(deg) as i32 % 360;
+    if d < 0 {
+        d += 360;
+    }
+    d as u16
+}
+
 /// A scale bar for the corner of the map: the longest 1-2-5 length (in
 /// metres) that fits in `max_px` pixels, and its length in pixels.
 pub fn scale_bar(m_per_px: u32, max_px: u16) -> Option<(u32, u16)> {

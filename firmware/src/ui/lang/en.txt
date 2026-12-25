@@ -2880,3 +2880,5 @@ NAV_DIGI_HAMCLOCK=HAMCLOCK
 NAV_DIGI_HAMCLOCK_WHAT=world map, propagation and DX (card app)
 NAV_DIGI_FREEDV=FREEDV
 NAV_DIGI_FREEDV_WHAT=digital voice on HF (card app); send TX-locked
+NAV_DIGI_MAP=MAP
+NAV_DIGI_MAP_WHAT=offline street map, your place, stations (card app)
