@@ -2569,7 +2569,8 @@ static void mid_home(void)
 static void settled(int why)
 {
     CHECK_EQ(key_up(), why);
-    CHECK(tx_guard_cp_vfo() || cp_tune_channel() != 0);
+    CHECK(tx_guard_cp_vfo() || (cp_tune_channel() != 0 && vfo_on));    /* the channel's settings in too, not its rules alone */
+    CHECK_EQ(tx_guard_cp_vfo() && vfo_on, 0);
     CHECK(!cp_tune_homing());
 }
 
@@ -2907,6 +2908,7 @@ static void held_on_its_frequency(void)
             home_turn();
             CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
         }
+        CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->ch : 0, 6);     /* shown, whose rules they are */
         CHECK(requests <= 3);
         CHECK(!cp_tune_homing());
         CHECK(!tx_guard_cp_waiting());
@@ -2921,6 +2923,20 @@ static void held_on_its_frequency(void)
         settled(TXG_OK);
         held = 0;
     }
+    /* his VFO elsewhere: there, by itself */
+    mine();
+    pick_c(&rx);
+    CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+    can_set = 0;
+    tune(MHZ(145.61), RADIO_DV);
+    can_set = 1;
+    held = 1;
+    for (int i = 0; i < 6; i++)
+        home_turn();
+    CHECK_EQ(radio.hz, MHZ(146.52));
+    CHECK(tx_guard_cp_vfo());
+    settled(TXG_OK);
+    held = 0;
 }
 
 /* a mode the radio refuses, on the frequency it is on, and the dial turned
@@ -3073,7 +3089,7 @@ static struct {
     struct sbx_cp_channel pool[POOL5];
     struct cp_tune_way way[5];
     uint32_t dialled[80];
-    int dials, n_dialled, dialled_all, left_over;
+    int dials, n_dialled, dialled_all, swaps;
     int from[5];
     int depth, bad, five, refused, keyed, on_ch, held_rounds, homes;
     struct settings me;
@@ -3101,18 +3117,14 @@ static uint32_t place5(void)
 /* the channel in force is the one the guard holds, all of it */
 static int by_its_rules(const struct tx_guard_cp_ch *g, uint32_t tx)
 {
-    const struct sbx_cp_channel *c = cp_tune_channel(), *p = 0;
+    const struct sbx_cp_channel *c = cp_tune_channel(), *p = 0;     /* none: he is not shown whose rules they are */
 
-    if (!c && gone.c.ch && gone.c.rx_hz == g->hz)
-        c = &gone.c;                    /* a leaving refused: it comes back */
-    if (!c && dialled5(radio.hz))       /* one left before, he is back on its frequency: only its rules */
-        return !g->rx_only && radio.hz == g->hz;
     for (int k = 0; c && k < POOL5; k++)
         if (b5.pool[k].ch == c->ch)
             p = &b5.pool[k];
     if (!p || !p->tx_hz || g->rx_only || radio.hz != g->hz || p->rx_hz != g->hz || tx != p->tx_hz)
         return 0;
-    if (b5.n_dialled)                   /* he may have asked for another mode on it, by hand */
+    if (dialled5(radio.hz))             /* he may have asked for another mode on it, by hand */
         return 1;
     return radio.mode == p->mode && (p->mode != RADIO_FM || !p->tx_sq_kind ||
            (radio_tone.mode == TONE_TONE && tone_ctcss_dhz[radio_tone.ctcss] == p->tx_sq_value));
@@ -3182,6 +3194,14 @@ static void op5(int gui)
         can_set = rnd(3) != 0;
         b5.refused += !can_set;
     } else {
+        if (rnd(12) == 0) {             /* another code plug: the channel changed, gone, or not read again yet */
+            b5.swaps++;
+            plug_state = rnd(2) ? CPL_DONE : CPL_BUSY;
+            if (rnd(3) == 0)
+                plug[0].tx_hz ^= 1000;
+            else if (rnd(4) == 0)
+                plug[0].ch = 0;
+        }
         cp_tune_home_poll();
     }
 }
@@ -3257,17 +3277,10 @@ static void five_borrowers(void)
             home_turn();
             look5();
         }
-        if (!tx_guard_cp_vfo() && !cp_tune_channel() && !vfo_on && dialled5(radio.hz) && !tx_guard_cp_waiting() &&
-            !cp_tune_homing()) {        /* he dialled the frequency of a channel he had left: its rules may still
-                                           be there (tx_guard.c cp.on), until he tunes away */
-            b5.left_over++;
-            can_set = 1;
-            tune(MHZ(146.52), RADIO_FM);
-            home_turn();
-            look5();
-        }
         rest |= tx_guard_cp_waiting() || cp_tune_homing() || (!tx_guard_cp_vfo() && !cp_tune_channel());
         rest |= tx_guard_cp_vfo() && vfo_on ? 2 : 0;
+        rest |= !tx_guard_cp_vfo() && !vfo_on && !(held && vfo.hz == radio.hz) ? 4 : 0;    /* a channel's rules alone:
+                                           only with a copy loaded and his VFO there */
         if (rest || b5.bad)
             CHECK_EQ(round, -1);
         held = 0;
@@ -3277,7 +3290,7 @@ static void five_borrowers(void)
     }
     CHECK_EQ(b5.bad, 0);
     CHECK_EQ(rest, 0);
-    CHECK(b5.five > 100 && b5.refused > 1000 && b5.held_rounds > 500 && b5.keyed > 10000 && b5.on_ch > 1000 && b5.homes > 5000 && b5.dialled_all > 5000);
+    CHECK(b5.five > 100 && b5.refused > 1000 && b5.held_rounds > 500 && b5.keyed > 10000 && b5.on_ch > 1000 && b5.homes > 5000 && b5.dialled_all > 5000 && b5.swaps > 1000);
 }
 
 /* tx_guard alone, each refusal asked by itself: a channel put, the dial

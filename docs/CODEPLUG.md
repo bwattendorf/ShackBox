@@ -520,7 +520,7 @@ channel it began on, and key-ups are allowed again there by itself. One
 case waits for the operator: the radio refused a retune off a channel (DR,
 DV MEMORY), his own VFO is on that channel's frequency too, and a settings
 copy was loaded. The channel's rules, receive only as well, then stay until
-the dial is turned. Nothing is picked or left while the radio transmits. A
+the dial is turned, and the screen names the channel until then. Nothing is picked or left while the radio transmits. A
 pick the radio does not carry out puts everything back: on the channel
 before it if the radio is still there, else on the VFO. The
 same for a retune off a channel: refused, the radio is on that channel

@@ -74,8 +74,9 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set);
 /* a transmission under way or asked: no pick then (any task) */
 int cp_tune_keying(void);
 
-/* the channel the radio is on, as it was picked; 0 on the VFO (or a pick
- * under way). The GUI task */
+/* the channel whose rules a key-up is held to, as it was picked, also one a
+ * page has left but the radio has not (a refused retune); 0 on the VFO (or a
+ * pick under way). The GUI task */
 const struct sbx_cp_channel *cp_tune_channel(void);
 
 /* the GUI task, before a page sets something of its own (D-STAR's route)

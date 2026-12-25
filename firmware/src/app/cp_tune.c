@@ -551,6 +551,15 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
     return 0;
 }
 
+/* the VFO's settings in, but the rules of the channel a page left
+ * (cp_tune_leave) still there: the radio has not moved off it */
+static int left_rules(void)
+{
+    struct tx_guard_cp_ch g;
+
+    return !vfo_on && gone.c.ch && tx_guard_cp_on(&g) && g.hz == gone.c.rx_hz;
+}
+
 /* a page's leaving (cp_tune_leave) the radio did not take: on the channel's
  * frequency still, by its rules, but with the VFO's settings in. Not once a
  * settings copy is loaded with his VFO on that very frequency: the channel
@@ -558,10 +567,7 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
  * Its rules stay until he, or a page, tunes away */
 static int refused_leave(void)
 {
-    struct tx_guard_cp_ch g;
-
-    return !vfo_on && !off_now && !home.ch && gone.c.ch && tx_guard_cp_on(&g) && g.hz == gone.c.rx_hz &&
-           !(vfo.hz == g.hz && settings_held());
+    return left_rules() && !off_now && !home.ch && !(vfo.hz == gone.c.rx_hz && settings_held());
 }
 
 /* to the channel in @home (in a critical section): every key-up refused,
@@ -785,7 +791,9 @@ const struct sbx_cp_channel *cp_tune_channel(void)
 {
     struct tx_guard_cp_ch c;
 
-    return tx_guard_cp_on(&c) && cur.ch && c.hz == cur.rx_hz ? &cur : 0;
+    if (tx_guard_cp_on(&c) && cur.ch && c.hz == cur.rx_hz)
+        return &cur;
+    return left_rules() ? &gone.c : 0;  /* its rules hold: said */
 }
 
 /* ---- coming back to a channel */

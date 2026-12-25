@@ -1848,9 +1848,10 @@ def main():
     at = [gh.find(w) for w in ("tx_guard_cp_pick();", "radio_request(home.hz, mode);", "home.seq = radio_want_seq;", "home.off = home.to_vfo = 0;")]
     ok(at[0] >= 0 and at == sorted(at) and len(set(at)) == len(at),
        "cp_tune.c go_home(): refused first, then the request and its number: %s" % at)
-    ok(re.search(r"return !vfo_on && !off_now && !home\.ch && gone\.c\.ch && tx_guard_cp_on\(&g\) && g\.hz == gone\.c\.rx_hz &&\s*"
-                 r"!\(vfo\.hz == g\.hz && settings_held\(\)\);",
-                 body(cpt, "refused_leave")) is not None and len(re.findall(r"\bgone\.c = ", cpt)) == 1
+    ok(re.search(r"return left_rules\(\) && !off_now && !home\.ch && !\(vfo\.hz == gone\.c\.rx_hz && settings_held\(\)\);",
+                 body(cpt, "refused_leave")) is not None
+       and "return !vfo_on && gone.c.ch && tx_guard_cp_on(&g) && g.hz == gone.c.rx_hz;" in body(cpt, "left_rules")
+       and re.search(r"return &cur;\s*return left_rules\(\) \? &gone\.c : 0;", body(cpt, "cp_tune_channel")) is not None and len(re.findall(r"\bgone\.c = ", cpt)) == 1
        and len(re.findall(r"\bgone = ", cpt)) == 0, "cp_tune.c refused_leave(): the guard still on the channel just left")
     bp = re.sub(r"\s+", " ", body(cpt, "base_place"))
     ok("if (home.have) { base_hz = home.vfo_hz; vfo_mode = home.vfo_mode; } else if (homing) { base_hz = home.hz;" in bp
@@ -1951,6 +1952,12 @@ def main():
     ok(0 <= fr.find("taskENTER_CRITICAL();") < fr.find("cp_tune_channel()") < fr.find("w->hz = radio.hz;") < fr.find("w->c = *c;")
        < fr.rfind("taskEXIT_CRITICAL();") and fr.count("return") == 0 and not re.search(r"\bhome\.\w+ = ", fr),
        "cp_tune_from(): the channel, the frequency and the mode in one step; nothing kept but the page's own")
+    # a page beginning as a way home is let go, the radio not moved: the channel the radio is still on is its, whether the
+    # way home's own was read or not. Never "its frequency, no channel": a receive-only one would be keyed as the VFO
+    ok(re.search(r"if\s*\(!c && home\.off && radio\.hz == radio_want_hz && !\(home\.have && radio\.hz == home\.hz\)\)\s*\{\s*"
+                 r"if\s*\(cur\.ch && radio\.hz == cur\.rx_hz && tx_guard_cp_at\(radio\.hz, &g\)\)\s*c = &cur;\s*\}\s*"
+                 r"else if\s*\(!c && home\.off && \(!home\.have \|\| radio_want_hz != home\.hz\)\)\s*\{\s*w->at = radio\.hz;", fr) is not None,
+       "cp_tune_from(): the channel the radio has not left is never lost")
     # every page that takes the radio elsewhere and puts it back: by the channel it was on
     for rel in ("app/dv_rpt_ui.c", "app/emg_ui.c", "app/refcal.c", "app/scout_run.c", "app/sweep_tx.c"):
         t = strip_comments((root / rel).read_text(encoding="utf-8"))
