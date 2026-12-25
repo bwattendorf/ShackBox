@@ -5,10 +5,14 @@
 #include "settings.h"
 
 static const char *const mode_names[DVTX_N] = { "dmr", "ysf", "p25", "nxdn", "m17" };
+/* each mode's switch at power-on (dv_tx.h) */
 static const uint8_t bench[DVTX_N] = {
     DV_TX_BENCH_DMR, DV_TX_BENCH_YSF, DV_TX_BENCH_P25, DV_TX_BENCH_NXDN, DV_TX_BENCH_M17,
 };
-static volatile uint8_t unlocked[DVTX_N];      /* the console's, not saved */
+/* open or locked: the switch, then the console's lock and unlock; not saved */
+static volatile uint8_t unlocked[DVTX_N] = {
+    DV_TX_BENCH_DMR, DV_TX_BENCH_YSF, DV_TX_BENCH_P25, DV_TX_BENCH_NXDN, DV_TX_BENCH_M17,
+};
 
 static const int8_t field_mode[DVTX_F_N] = {
     [DVTX_F_DMR_TG] = DVTX_DMR, [DVTX_F_DMR_CONTACT] = DVTX_DMR, [DVTX_F_DMR_CC] = DVTX_DMR,
@@ -300,7 +304,7 @@ int dv_tx_mode_of(const char *name)
 
 int dv_tx_locked(int mode)
 {
-    return mode < 0 || mode >= DVTX_N || (!bench[mode] && !unlocked[mode]);
+    return mode < 0 || mode >= DVTX_N || !unlocked[mode];
 }
 
 int dv_tx_unlock(int mode, int on, int allowed)
@@ -320,7 +324,7 @@ int dv_tx_unlock(int mode, int on, int allowed)
 void dv_tx_lock_all(void)
 {
     for (int m = 0; m < DVTX_N; m++)
-        unlocked[m] = 0;
+        unlocked[m] = bench[m];         /* as at power-on */
 }
 
 void dv_tx_effective(int mode, const struct settings *s, struct dv_tx_cfg *out)

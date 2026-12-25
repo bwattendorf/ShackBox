@@ -44,16 +44,17 @@ struct call_entry;
 
 enum { DVS_MEM, DVS_REPLY, DVS_KINDS };
 
-/* -- The bench switches: ONE LINE EACH. 0: refused "TX locked (bench
+/* -- The bench switches: ONE LINE EACH. All 1 since the
+ * release candidate (Bruce, 2026-12-25). 0: refused "TX locked (bench
  * check first)" unless the USB console's "dvtx unlock mem|reply" (not
  * saved) unlocked it. Set 1 only after its bench check in
  * docs/TX_STATUS.md passed on the radio (dummy load, 1 %, the SDR, a
  * second D-STAR radio decoding). */
 #ifndef DV_SEND_BENCH_MEM
-#define DV_SEND_BENCH_MEM   0
+#define DV_SEND_BENCH_MEM   1
 #endif
 #ifndef DV_SEND_BENCH_REPLY
-#define DV_SEND_BENCH_REPLY 0
+#define DV_SEND_BENCH_REPLY 1
 #endif
 
 #define DV_SEND_PRESS_MS   3000         /* a start or the arming: the panel touched this recently */

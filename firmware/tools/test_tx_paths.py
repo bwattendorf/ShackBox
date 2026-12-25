@@ -1511,10 +1511,10 @@ def main():
        "tx_guard_may_key(): FreeDV refused while locked (TXG_LOCKED), for every source")
     ok(0 <= chain.find("TXG_RX_PAGE") < chain.find("RADIO_FDV") < chain.find("tx_guard_latched()"),
        "tx_guard_may_key(): FreeDV's lock after Transmit OFF and the receive-only refusals")
-    ok(re.search(r"return\s*!GEN_TX_BENCH_FDV\s*&&\s*!fdv_open\s*;", body(guard, "tx_guard_fdv_locked")) is not None,
+    ok(re.search(r"return\s*!fdv_open\s*;", body(guard, "tx_guard_fdv_locked")) is not None,
        "tx_guard_fdv_locked(): locked unless the bench switch or the console opened it")
-    ok(re.search(r"static volatile uint8_t fdv_open\s*;", guard) is not None
-       and re.search(r"fdv_open\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+    ok(re.search(r"static volatile uint8_t fdv_open = GEN_TX_BENCH_FDV\s*;", guard) is not None
+       and re.search(r"fdv_open\s*=\s*GEN_TX_BENCH_FDV\s*;", body(guard, "tx_guard_init")) is not None,
        "tx_guard.c: FreeDV locked at power-on (0) and tx_guard_init")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
@@ -2187,9 +2187,9 @@ def main():
     ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV",
                              "tx_guard_touched_within(DV_REPLY_IDLE_MS)")),
        "reply_poll(): OFF with Transmit OFF, the lock, out of DV, and the idle time")
-    ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+0\b", (root / "app/dv_send.h").read_text()) is not None
-       and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+0\b", (root / "app/dv_send.h").read_text()) is not None,
-       "dv_send.h: both bench locks at 0")
+    ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+1\b", (root / "app/dv_send.h").read_text()) is not None
+       and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+1\b", (root / "app/dv_send.h").read_text()) is not None,
+       "dv_send.h: both switches at 1 (Bruce, 2026-12-25)")
     mic = body(dvs, "dv_send_mic")
     ok(re.search(r"if\s*\(src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY\)\s*return mic;", mic) is not None,
        "dv_send_mic(): the microphone unless our own source is keyed")
@@ -2238,12 +2238,12 @@ def main():
     core = strip_comments((root / "app/hs_core.c").read_text())
     rn = body(core, "hs_route_net")
     ok("tx_unlocked != 1" in rn and "HSW_TX_LOCKED" in rn, "hs_route_net(): refused unless the lock is open (exactly 1)")
-    ok(re.search(r"#define\s+GEN_TX_BENCH_HOTSPOT\s+0\b", (root / "app/hotspot_tx.h").read_text()) is not None,
-       "hotspot_tx.h: the bench lock at 0")
+    ok(re.search(r"#define\s+GEN_TX_BENCH_HOTSPOT\s+1\b", (root / "app/hotspot_tx.h").read_text()) is not None,
+       "hotspot_tx.h: the switch at 1 (Bruce, 2026-12-25)")
     ok(re.search(r"if \(allowed != 1\)\s*return -1;", body(air, "hotspot_tx_unlock")) is not None,
        "hotspot_tx_unlock(): opened only when allowed")
-    ok(re.search(r"return GEN_TX_BENCH_HOTSPOT == 1 \|\| console_unlocked == 1;", body(air, "hotspot_tx_unlocked"))
-       is not None and re.search(r"static volatile int console_unlocked\s*;", air) is not None,
+    ok(re.search(r"return console_unlocked == 1;", body(air, "hotspot_tx_unlocked"))
+       is not None and re.search(r"static volatile int console_unlocked = GEN_TX_BENCH_HOTSPOT\s*;", air) is not None,
        "hotspot_tx_unlocked(): the build's lock or the console's (0 at start, never saved)")
     hsc = strip_comments((root / "app/hotspot.c").read_text())
     # the voc task's console benches hold it for seconds, feeding no
@@ -2392,8 +2392,8 @@ def main():
     ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*!gen_tx_locked\(GEN_TX_WEBPTT\)\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;",
                  wpoll) is not None,
        "web_ptt_poll(): wants transmit only with a keyed gate saying so and the bench lock open")
-    ok(re.search(r"#define GEN_TX_BENCH_WEBPTT\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
-       "gen_tx.h: GEN_TX_BENCH_WEBPTT 0 (the web PTT locked until its bench check)")
+    ok(re.search(r"#define GEN_TX_BENCH_WEBPTT\s+1\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_WEBPTT 1 (open: Bruce, 2026-12-25)")
     for fn in ("web_ptt_hello", "web_ptt_login", "web_ptt_cmd"):
         ok("gen_tx_locked(GEN_TX_WEBPTT)" in body(wp, fn), "%s(): refused while the bench lock is shut" % fn)
     ok(re.search(r"if\s*\(\s*want\s*&&\s*!asked\s*&&\s*!need_release\s*\)\s*\{[^}]*radio_tx_ask\(WEB_PTT_ASK_S, TXG_SRC_WEB\)",
@@ -2806,8 +2806,8 @@ def main():
     gt = strip_comments(gp.read_text()) if gp.exists() else ""
     gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
     for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS", "SWEEP", "BBS", "TBEACON", "DIGI"):
-        ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
-           "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
+        ok(re.search(r"#define GEN_TX_BENCH_%s\s+1\b" % k, gh) is not None,
+           "gen_tx.h: GEN_TX_BENCH_%s 1 (open: Bruce, 2026-12-25)" % k)
     arm = body(gt, "gen_tx_arm")
     ok(0 <= arm.find("TXG_TX_OFF") < arm.find("gen_tx_locked(") < arm.find("tx_guard_touched_within(GEN_TX_PRESS_MS)")
        < arm.find("armed[kind] = 1"), "gen_tx_arm(): Transmit OFF, the lock, a touch just now, then armed")
@@ -3468,8 +3468,8 @@ def main():
     xa = files.get(root / "apps/xara/xara.c", "")
     ok(xt != "" and xa != "", "apps/xara/xara.c and xara_tx.c are there")
     gh = (root / "app/gen_tx.h").read_text()
-    ok(re.search(r"#define GEN_TX_BENCH_XARA\s+0\b", gh) is not None,
-       "gen_tx.h: GEN_TX_BENCH_XARA 0 (locked until its bench check)")
+    ok(re.search(r"#define GEN_TX_BENCH_XARA\s+1\b", gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_XARA 1 (open: Bruce, 2026-12-25)")
     ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", xt) == ["&xara_mode, radio.hz, radio.mode"]
        and "gen_tx_start(" in body(xt, "xara_tx_audio"),
        "xara_tx.c starts only by gen_tx_start(&xara_mode, ...) in xara_tx_audio()")
@@ -3564,8 +3564,8 @@ def main():
     ok(fsrc is not None and "$(KIT_SRC)" in fsrc.group(1)
        and not re.search(r"tx_guard|gen_tx|radio\.c|tx_enable", fsrc.group(1)),
        "Makefile: FREEDV.BIN takes tx_guard, gen_tx, radio.c and tx_enable from the kit, as every app")
-    ok(re.search(r"#define GEN_TX_BENCH_FDV\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
-       "gen_tx.h: GEN_TX_BENCH_FDV 0 (FreeDV locked until its bench check)")
+    ok(re.search(r"#define GEN_TX_BENCH_FDV\s+1\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_FDV 1 (open: Bruce, 2026-12-25)")
 
     # -- the web keyboard (app/web_kbd*, Bruce 2026-12-19): typing on a
     # phone or laptop never keys the radio by itself. Its files name no
@@ -3792,7 +3792,7 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
     """a phase 3 mode in app/@name_tx.c on gen_tx: started only by
     gen_tx_start(@starts) in @start_in, armed only by GEN_TX_@kind's
     gen_tx_arm in @send, after Transmit OFF; no ask, stop or switch of its
-    own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 0;
+    own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 1;
     @send called only from @pages, the library's transmitter (@lib) only
     here"""
     sends = send if isinstance(send, tuple) else (send,)
@@ -3802,8 +3802,8 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
     ok(p.exists(), "%s is there" % rel)
     s = strip_comments(p.read_text()) if p.exists() else ""
     gh = (root / "app/gen_tx.h").read_text()
-    ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % kind, gh) is not None,
-       "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % kind)
+    ok(re.search(r"#define GEN_TX_BENCH_%s\s+1\b" % kind, gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_%s 1 (open: Bruce, 2026-12-25)" % kind)
     ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", s) == starts and all("gen_tx_start(" in body(s, f) for f in start_ins),
        "%s starts only by gen_tx_start(%s) in %s()" % (rel, starts, "(), ".join(start_ins)))
     ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", s) == ["GEN_TX_%s" % kind] * len(sends)

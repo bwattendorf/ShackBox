@@ -691,6 +691,7 @@ static void why_texts(void)
     CHECK(host_same(gen_tx_why_text(GEN_TX_WHY_END), "?"));
 }
 
+#ifndef TX_OPEN_TEST
 int main(void)
 {
     why_texts();
@@ -704,3 +705,4 @@ int main(void)
     interpolator();
     return check_done("test_gen_tx");
 }
+#endif

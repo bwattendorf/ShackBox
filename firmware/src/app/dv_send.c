@@ -51,7 +51,7 @@ static int kind_ok(int kind)
 
 int dv_send_locked(int kind)
 {
-    return !kind_ok(kind) || (!bench[kind] && !ds.unlocked[kind]);
+    return !kind_ok(kind) || !ds.unlocked[kind];
 }
 
 const char *dv_send_kind_name(int kind)
@@ -96,7 +96,7 @@ int dv_send_unlock(int kind, int on, int allowed)
     if (!allowed)
         return -1;
     ds.unlocked[kind] = 1;
-    LOGW("DV %s unlocked from the console (NOT bench-checked)", kind_names[kind]);
+    LOGW("DV %s unlocked from the console", kind_names[kind]);
     return 0;
 }
 
@@ -376,14 +376,14 @@ int dv_send_ur(char ur[9])
 void dv_send_say(void)
 {
     for (int k = 0; k < DVS_KINDS; k++)
-        say("%5s %s%s\n", kind_names[k], bench[k] ? "bench-verified" : ds.unlocked[k] ? "UNLOCKED (console)" : "locked",
+        say("%5s %s%s\n", kind_names[k], ds.unlocked[k] ? "open" : "locked",
             send_kind == k ? ", sending" : k == DVS_REPLY && ds.armed ? ", ARMED" : "");
 }
 
 void dv_send_init(void)
 {
     for (int k = 0; k < DVS_KINDS; k++)
-        ds.unlocked[k] = 0;
+        ds.unlocked[k] = bench[k];      /* the switch at power-on (dv_send.h) */
     send_kind = -1;
     ds.state = S_IDLE;
     ds.stop = 0;

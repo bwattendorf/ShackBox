@@ -26,7 +26,7 @@
 #define HOTSPOT_TX_H
 
 #ifndef GEN_TX_BENCH_HOTSPOT
-#define GEN_TX_BENCH_HOTSPOT 0          /* 1 only after the bench check, by hand */
+#define GEN_TX_BENCH_HOTSPOT 1          /* open since the release candidate (Bruce, 2026-12-25) */
 #endif
 #define HS_TX_LOCKED (GEN_TX_BENCH_HOTSPOT != 1)
 

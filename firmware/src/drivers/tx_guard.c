@@ -1328,8 +1328,8 @@ static int cp_rule(int mode)
     }
 }
 
-/* FreeDV unlocked from the USB console (gen_tx_unlock). 0 at power-on (.bss) and tx_guard_init */
-static volatile uint8_t fdv_open;
+/* FreeDV open: its switch at power-on and tx_guard_init (gen_tx.h), then the console's gen_tx_unlock */
+static volatile uint8_t fdv_open = GEN_TX_BENCH_FDV;
 
 void tx_guard_set_fdv_open(int on)
 {
@@ -1338,7 +1338,7 @@ void tx_guard_set_fdv_open(int on)
 
 int tx_guard_fdv_locked(void)
 {
-    return !GEN_TX_BENCH_FDV && !fdv_open;
+    return !fdv_open;
 }
 
 int tx_guard_test_fpga_allow(int yes)
@@ -1889,7 +1889,7 @@ void tx_guard_init(void)
     dsb = 0;
     rx_page = 0;
     memset((void *)&cp, 0, sizeof cp);
-    fdv_open = 0;
+    fdv_open = GEN_TX_BENCH_FDV;
     note.seq = note.shown = 0;
     note.text[0] = 0;
     memset((void *)&refused, 0, sizeof refused);

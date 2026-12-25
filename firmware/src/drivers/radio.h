@@ -276,7 +276,7 @@ extern volatile int radio_tx_digital;
  * in). Returns the samples taken, or -1 refused (not enabled, or source
  * 4 not selected). */
 #ifndef TX_AUDIO_ARM_ENABLED
-#define TX_AUDIO_ARM_ENABLED 0          /* 1 only after src/dsp/TX_AUDIO.md's bench checks pass */
+#define TX_AUDIO_ARM_ENABLED 1          /* on since the release candidate (Bruce, 2026-12-25); the checks: src/dsp/TX_AUDIO.md */
 #endif
 #define RADIO_TX_AUDIO_AUTO    -1
 #define RADIO_TX_AUDIO_MIC     0        /* the microphone */
