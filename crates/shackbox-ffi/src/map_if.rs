@@ -319,8 +319,17 @@ mod tests {
 
     #[test]
     fn bearing_call_matches_the_library() {
-        assert_eq!(sbx_map_bearing_deg(42_000_000, -71_000_000, 43_000_000, -71_000_000), 0);
-        assert_eq!(sbx_map_bearing_deg(42_000_000, -71_000_000, 42_000_000, -70_000_000), 90);
-        assert_eq!(sbx_map_bearing_deg(42_000_000, -71_000_000, 42_000_000, -71_000_000), 0);
+        assert_eq!(
+            sbx_map_bearing_deg(42_000_000, -71_000_000, 43_000_000, -71_000_000),
+            0
+        );
+        assert_eq!(
+            sbx_map_bearing_deg(42_000_000, -71_000_000, 42_000_000, -70_000_000),
+            90
+        );
+        assert_eq!(
+            sbx_map_bearing_deg(42_000_000, -71_000_000, 42_000_000, -71_000_000),
+            0
+        );
     }
 }
