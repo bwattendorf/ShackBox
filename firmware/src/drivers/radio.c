@@ -347,6 +347,11 @@ void radio_init(void)
     tx_calibration();
     rx_calibration();
     sub_lmx_init();                     /* the V/UHF LO, now that all of the above is up */
+    /* The front end's DACs and frames once more. After a power-off the set-up
+     * above, before stock_outputs(), does not hold: 144 and 430 MHz deaf
+     * until a warm restart; this step alone brings them back [HW,
+     * 2026-12-25]. The first stays: the drive at 0 as early as may be. */
+    rf_init();
     radio.rf_gain = 255;                /* as 2300FF03 above */
     radio.bt_volume = 0x33;             /* as 52808033 above */
     radio.smeter = -1;                  /* no status word yet */
