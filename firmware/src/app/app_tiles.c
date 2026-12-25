@@ -5,6 +5,7 @@
 #include "sd_paths.h"
 
 static const struct app_tile tiles[] = {
+    { P_NAVTEX, SDP_APP_NAVTEX, STR_MENU_NAVTEX, 0 },
     { P_JS8, SDP_APP_JS8, STR_MENU_JS8, STR_JS8_GO_ABOUT },
 };
 

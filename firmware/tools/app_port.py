@@ -35,7 +35,7 @@ ALLOWED = {
     "gps.h",                            # the position and the time, as data
     "settings.h",                       # read (settings_get); a write is refused below
     "tx_guard.h",                       # the transmit gate, asked and never set
-    "FreeRTOSConfig.h", "errors.h",
+    "FreeRTOSConfig.h", "errors.h", "heap_room.h",
 }                                       # and shackbox_*.h, the library's
 NAMES = [
     ("radio state", r"\bradio\.[a-z]\w*|\bradio_(?:tx|key|tone|link)\.[a-z]\w*"),

@@ -9,6 +9,7 @@
 # The window needs SDL2 (zlib licence; apt install libsdl2-dev); without it
 # the simulator runs scripts and writes PNGs only.
 
+include apps/pages.mk
 HOSTCC  ?= gcc
 SAN     ?= 0
 SIM_OUT := $(if $(filter 1,$(SAN)),build/sim-san,build/sim)
@@ -37,10 +38,16 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
            apps/kit/kit_radio.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
-           $(wildcard sim/*.c)
+           $(filter-out sim/sim_app.c,$(wildcard sim/*.c))
+# the card apps that are ShackBox pages (docs/APP_PLATFORM.md): a program
+# of each, its sources and the kit's page over the rest of the simulator
+# (what an app has a version of its own of, its text decoder's task, is
+# the app's: the first one linked)
+SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_launch.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/rxkit/rx_clock.c
+SIM_APPS := $(PAGE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
-SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Iapps/kit -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
+SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
            -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -DLV_CONF_INCLUDE_SIMPLE
 # as the host tests (src/Makefile, test): no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
@@ -67,7 +74,13 @@ sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
 LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
 
-sim: $(SIM_BIN)
+sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim)
+
+define sim_app
+$(SIM_OUT)/$(1)-sim: $(call sim_objs,$($(1)_PAGE) $(SIM_KIT)) $(filter-out $(SIM_OUT)/obj/sim/sim_main.o,$(SIM_OBJ)) $(SIM_OUT)/liblvgl.a
+	$(HOSTCC) $$^ $(SIM_LIBS) -Wl,-z,muldefs -o $$@
+endef
+$(foreach a,$(SIM_APPS),$(eval $(call sim_app,$(a))))
 
 $(SIM_BIN): $(SIM_OBJ) $(SIM_OUT)/liblvgl.a
 	$(HOSTCC) $(SIM_OBJ) $(SIM_OUT)/liblvgl.a $(SIM_LIBS) -o $@

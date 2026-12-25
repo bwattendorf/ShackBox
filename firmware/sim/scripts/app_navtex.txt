@@ -1,0 +1,15 @@
+# NAVTEX.BIN (docs/APP_PLATFORM.md): receive only, on 518 kHz USB. Messages
+# come in (the simulator's decoder, NAVTEX_HEARD: made up), the list, a
+# message, the filter, and EXIT.
+#   src/build/sim/NAVTEX-sim -f 517000 USB -o OUT sim/scripts/app_navtex.txt
+utc 2026-12-17 15:04:00
+wait 1500
+ui page
+fit
+shot navtex_1_open.png
+wait 25000
+shot navtex_2_text.png
+navtex
+ui dial MAIN 40
+wait 500
+shot navtex_3_tuned.png

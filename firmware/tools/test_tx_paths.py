@@ -874,6 +874,30 @@ def main():
     ok(re.search(r"case SCNR_TUNING:\s*if \(scanner_hz_blocked\(", body(sc_s, "scanner_poll")) is not None,
        "scanner.c scanner_poll(): the cellular block before each tune")
 
+    # -- the pages that are card apps now (apps/pages.mk): receive only, every
+    # file of their folders: no identifier with "tx" or "ptt" in it, no T/R
+    # line, no transmit header, and no driver at all: the radio only through
+    # the kit (kit_radio.h), which has nothing to key with. A folder that is
+    # gone or empty fails.
+    mk = (root / "apps/pages.mk").read_text() if (root / "apps/pages.mk").exists() else ""
+    m = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", mk, re.M)
+    page_apps = m.group(1).split() if m else []
+    ok(page_apps, "apps/pages.mk: PAGE_APPS read")
+    for app in page_apps:
+        here = [p for p in files if p.relative_to(root).as_posix().startswith("apps/%s/" % app.lower())]
+        ok(len(here) >= 3, "apps/%s/ has its files (%d)" % (app.lower(), len(here)))
+        for p in sorted(here) + [root / "apps/rxkit/dig_app.c", root / "apps/rxkit/dig_app.h"]:
+            rel = p.relative_to(root).as_posix()
+            s = strip_comments(p.read_text(errors="replace")) if p.exists() else ""
+            heads = re.findall(r'^\s*#\s*include\s*"([^"]+)"', s, flags=re.M)
+            bad_heads = [h for h in heads if re.search(r"tx|ptt|keyer|^radio\.h$|^rf\.h$|^dsp\.h$", h, flags=re.I)]
+            ok(s != "" and not bad_heads, "%s includes a driver or transmit header: %s" % (rel, ", ".join(bad_heads)))
+            s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+            bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
+            ok(not bad, "%s (receive only) names transmit: %s" % (rel, ", ".join(bad)))
+            ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+|radio_\w+)\s*\(", s),
+               "%s keys or drives the radio past the kit" % rel)
+
     # -- MENU > DIGITAL > ACARS tunes the airband by radio_request() only
     # (receive tuning), never radio_set() or a raw write
     acars_ui = strip_comments((root / "app/acars_ui.c").read_text()) if (root / "app/acars_ui.c").exists() else ""

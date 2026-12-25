@@ -130,7 +130,7 @@ FDV_SRC    := modes/fdv.c modes/fdv_port.c modes/fdv_neon.c $(CODEC2_SRC)
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_sess.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/tci.c wifi/tci_server.c \
               $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c netcfg.c netutil.c nonos.c \
                                      sl_socket.c wlan.c)
-APP_SRC := app/main.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/navtex_msg.c app/navtex_rx.c app/navtex_ui.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_fetch.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c
+APP_SRC := app/main.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/psk_dec.c app/psk_tx.c app/dig_ui.c app/cw_ui.c app/rtty_ui.c app/rtty_tx.c app/hell_tx.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/psk_ui.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/hell_rx.c app/hell_ui.c app/sstv_pic.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/sat_math.c app/sat_sgp4.c app/sat_look.c app/sat_list.c app/sat_tune.c app/sat_sky.c app/sat_trk.c app/sat_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/fox_log.c app/fox_card.c app/fox_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/acars_msg.c app/acars_rx.c app/acars_ui.c app/fd_net.c app/fd_ui.c app/dpmr_rx.c app/dpmr_ui.c app/ais_msg.c app/ais_rx.c app/ais_ui.c app/pocsag_msg.c app/pocsag_rx.c app/pocsag_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/olivia_rx.c app/olivia_tx.c app/olivia_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/morse_card.c app/morse_run.c app/morse_ui.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/wx.c app/wx_fetch.c app/wx_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/lookup_ui.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c
 # The online update (app/update.c, docs/cloud/update-radio.md): the card's
 # side, the Wi-Fi transport (upd_net.c), the radio's glue and task
 # (upd_run.c), the page SET > Online Update (upd_ui.c) and the console's
@@ -300,7 +300,16 @@ WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/
             $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
 CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(RXKIT_SRC) $(KIT_SRC)
-APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN
+# The apps that are ShackBox's own pages (apps/pages.mk): the kit's page
+# (apps/kit/kit_page.c) and what the pages share, on the kit with a larger heap
+include apps/pages.mk
+PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/rxkit/rx_clock.c \
+            app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
+            $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
+$(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
+$(OUT)/obj/app/dig_cfg.o: CFLAGS += $(PAGE_INC)
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN \
+            $(PAGE_APPS:%=$(OUT)/apps/%.BIN)
 apps: $(APPS)
 $(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapps/rxkit -Iapp
 $(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
@@ -371,6 +380,16 @@ $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x2001
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
      ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_',\
     --app JT9 --app-version 0.1))
+# the page apps, each the same way: no --app-tx (none asks for a transmission)
+define page_app
+$(OUT)/apps/$(1).BIN: LDLIBS := $$(SBX_MODES_LIB) -Wl,--no-warn-mismatch $$(LDLIBS)
+$$(eval $$(call image,apps/$(1).BIN,$$(call objs,$$($(1)_PAGE) $$(PAGE_KIT)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $$(NM) $$(OUT)/apps/$(1).elf --need 0 && \
+     python3 ../tools/stage_mem.py $$(NM) $$(STAGE_MEM_H) --app $$(OUT)/apps/$(1).elf$$(if $$($(1)_STACK), && \
+     python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$($(1)_STACK)),\
+    --app $(1) --app-version 0.1))
+endef
+$(foreach a,$(PAGE_APPS),$(eval $(call page_app,$(a))))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -390,8 +409,8 @@ $(OUT)/app/APP.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(APP_LIBM
 RAM_MARGIN := 32768
 # every task's stack (each xTaskCreate's size) against the deepest it can
 # go, with 2 kB for the context a switch or an interrupt saves on it
-# (tools/stack_depth.py --all): NAVTEX's receiver and AIS's, built on the
-# stack, overflowed the dig and ais tasks (2026-12-19). The dig task's
+# (tools/stack_depth.py --all): NAVTEX's receiver (an app now, apps/pages.mk
+# NAVTEX_STACK) and AIS's, built on the stack, overflowed the dig and ais tasks (2026-12-19). The dig task's
 # decoders' callbacks on top; LVGL draws objects inside objects (refr_obj,
 # taken 16 deep) and lib/json.c nests up to its MAX_DEPTH 32
 STACK_CHECK := --all . 2048 --via dig_task=cw_text,psk_text --deep refr_obj=16,value=33
@@ -686,6 +705,9 @@ TESTS += launch_tx
 # test_lang_base: ShackBox's own words, the card apps' left out
 TESTS += lang_base
 export TEST_SRC_lang_base := -Iui
+# test_navtex_dec: NAVTEX.BIN's decoder and its task (apps/navtex, apps/rxkit/dig_app.c)
+TESTS += navtex_dec
+export TEST_SRC_navtex_dec := drivers/tx_guard.c
 # test_app_tiles: the tiles that are card apps (app/app_tiles.c), the way back
 TESTS += app_tiles
 export TEST_SRC_app_tiles := app/menu_nav.c drivers/tx_guard.c lib/app_image.c $(LANG_SRC)
@@ -818,7 +840,7 @@ export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LI
 # to the ARM library by default; without it that part of the test says so
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
-$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN: $(wildcard $(SBX_MODES_LIB))
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN $(PAGE_APPS:%=$(OUT)/apps/%.BIN): $(wildcard $(SBX_MODES_LIB))
 $(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # test_update: the online update's radio side (app/update.c, app/upd_sweep.c,
@@ -990,7 +1012,7 @@ TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-built
                -fno-tree-loop-distribute-patterns \
                -Dmemset=lib_memset -Dmemcpy=lib_memcpy -Dmemmove=lib_memmove \
                -Dmemcmp=lib_memcmp -Dstrlen=lib_strlen \
-               -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos -Imodes -Ivocoder -Iapp -Iapps/hamclock
+               -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos -Imodes -Ivocoder -Iapp -Iapps/hamclock $(PAGE_INC)
 
 test:
 	@mkdir -p $(OUT)/test

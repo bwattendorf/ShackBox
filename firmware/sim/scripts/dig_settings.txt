@@ -2,7 +2,7 @@
 # each page opens with what the settings file holds. With the card made by
 #   tools/mk_dig_settings.py CARD && src/build/sim/shackbox-sim -c CARD -o OUT sim/scripts/dig_settings.txt
 # RTTY shows 425 Hz, 75 Bd, REV ON, USOS OFF; CW LOCK at 750 Hz; PSK63 at
-# 1500 Hz, AFC OFF; HELL FSK, AUTO OFF; NAVTEX's filter with B and E off;
+# 1500 Hz, AFC OFF; HELL FSK, AUTO OFF (NAVTEX's filter: src/build/sim/NAVTEX-sim);
 # POTA on SOTA with our summit W1/AA-001 (made up); SCOUT 3 slots, two
 # bands off; RPT DIR 250 km, 2 m, AHEAD; KEYER cut numbers ALL;
 # ACARS the 4th channel; POCSAG its BAUD and RIC 1234567; AIS channel B.
@@ -40,15 +40,6 @@ wait 300
 ui open HELL
 wait 1500
 shot dig_hell.png
-ui key EXIT
-wait 300
-
-# NAVTEX, then its FILTER view
-radio 518000 USB
-wait 300
-ui open NAVTEX
-wait 1500
-shot dig_navtex.png
 ui key EXIT
 wait 300
 

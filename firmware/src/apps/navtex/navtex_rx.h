@@ -1,5 +1,4 @@
-/* NAVTEX's messages (navtex_rx.c): what the decoder (dig_rx.c's NAVTEX
- * mode, shackbox-modes' include/shackbox_navtex.h) hands over when a
+/* NAVTEX's messages (navtex_rx.c): what the decoder (navtex_dec.c: shackbox-modes' include/shackbox_navtex.h) hands over when a
  * message ends, kept in a list (navtex_msg.h) while the radio is on, and
  * written to the card as \IC-705\NAVTEX\B1B2B3B4.TXT.
  *
@@ -7,8 +6,7 @@
  * printed again. The decoder marks such a repeat; it is counted here and
  * not kept again. Messages numbered 00 are never repeats.
  *
- * The card (the remote task, its owner: navtex_rx_poll from main.c's
- * card_poll): AUTO SAVE (on at start) writes each message as it comes;
+ * The card (the remote task, its owner: navtex_rx_poll, the app's card_poll): AUTO SAVE (on at start) writes each message as it comes;
  * SAVE writes the one shown. A file of that name already there (the same
  * message heard another day) is left alone: the next free name with a
  * letter added (OA01A.TXT ..) is used.

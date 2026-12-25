@@ -6,10 +6,10 @@
 #include "dig_tune.h"
 #include "dig_ui.h"
 #include "heap_room.h"
+#include "kit_radio.h"
 #include "navtex_msg.h"
 #include "navtex_rx.h"
 #include "navtex_ui.h"
-#include "radio.h"
 #include "theme.h"
 #include "lang.h"
 
@@ -104,8 +104,11 @@ static void save(void)
 /* the channel the radio is on (its station frequency within 2 kHz), -1 none */
 static int chan_now(void)
 {
-    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
-    uint32_t st = radio.mode == RADIO_LSB ? hz - (uint32_t)center : hz + (uint32_t)center;
+    struct kit_rx rx;
+    uint32_t st;
+
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    st = rx.mode == KIT_LSB ? rx.hz - (uint32_t)center : rx.hz + (uint32_t)center;
 
     for (int i = 0; i < CHANS; i++)
         if (st + 2000 > chan_hz[i] && st < chan_hz[i] + 2000)
@@ -133,7 +136,7 @@ static void on_tune(lv_event_t *e)
     (void)e;
     center = CENTER;
     start();
-    radio_request(chan_hz[c] - CENTER, RADIO_USB);   /* receive tuning only */
+    kit_rx_tune(KIT_RX_MAIN, chan_hz[c] - CENTER, KIT_USB);   /* receive tuning only */
 }
 
 static void set_view(int v)
@@ -440,10 +443,11 @@ void navtex_ui_update(void)
     struct navtex_rx_status ns;
     char t[96];
     int c, hidden, on, idx[NAVTEX_LIST], shown;
-    int m = radio.mode;
+    struct kit_rx rx;
 
     if (!r.p.root)
         return;
+    kit_rx_get(KIT_RX_MAIN, &rx);
     dig_page_update(&r.p);
     dig_rx_status(&s);
     navtex_rx_status(&ns);
@@ -496,9 +500,9 @@ void navtex_ui_update(void)
         r.sig_shown = on;
         lv_obj_set_style_text_color(r.p.info, ui_c(on ? UI_GREEN : UI_FG), 0);
     }
-    if (m != RADIO_USB && m != RADIO_LSB)
+    if (rx.mode != KIT_USB && rx.mode != KIT_LSB)
         lv_snprintf(t, sizeof t, tr(STR_NAVTEX_NAVTEX_THE_RADIO_IN));
-    else if (!radio.squelch_open)
+    else if (!rx.open)
         lv_snprintf(t, sizeof t, tr(STR_NAVTEX_THE_SQUELCH_IS_CLOSED));
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);

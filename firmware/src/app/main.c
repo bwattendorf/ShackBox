@@ -87,7 +87,6 @@
 #include "sweep_tx.h"
 #include "pic.h"
 #include "sstv_rx.h"
-#include "navtex_rx.h"
 #include "acars_rx.h"
 #include "emg_card.h"
 #include "pocsag_rx.h"
@@ -908,7 +907,6 @@ static void card_poll(void)
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
-    navtex_rx_poll();                   /* MENU > DIGITAL > NAVTEX: messages to the card */
     acars_rx_poll();                    /* MENU > DIGITAL > ACARS: messages to the card */
     emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
     pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */

@@ -13,8 +13,8 @@
 #include "fat_fail.h"
 #include "../fs/sd_paths.c"
 #include "../app/recfile.c"
-#include "../app/navtex_msg.c"
-#include "../app/navtex_rx.c"
+#include "../apps/navtex/navtex_msg.c"
+#include "../apps/navtex/navtex_rx.c"
 
 struct gps_state gps;
 

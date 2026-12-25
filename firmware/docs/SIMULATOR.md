@@ -126,6 +126,23 @@ and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:
 sessions never log in, no gateway list is read); nothing keys
 (docs/WINLINK.md).
 
+## Card apps
+
+A page that is a card app now (`src/apps/pages.mk`, docs/APP_PLATFORM.md)
+has a simulator of its own, `src/build/sim/NAVTEX-sim`: the app's sources
+and the kit's page over the same made-up radio, card and decoders, on one
+thread. `-f HZ MODE` is where ShackBox had the radio, `-a KEY=VALUE` an
+argument; the other options and the script lines are ShackBox's simulator's
+(`ui`, `wait`, `shot`, `fit`, `utc`, `pos`, `gps`, `radio`, `scope`,
+`audio`, `echo`) and the app's own console commands. EXIT prints what the
+app hands back.
+
+    src/build/sim/NAVTEX-sim -f 517000 USB -o OUT sim/scripts/app_navtex.txt
+    python3 tools/test_sim_apps.py [--san] [--out DIR] [--only NAME]
+
+`tools/test_sim_apps.py` opens every page app as the next section's test
+opens ShackBox's pages, checks its layout and its EXIT, and runs its script.
+
 ## Every page
 
     python3 tools/test_sim_all_pages.py [--out DIR] [--settle MS] [--only NAME]
