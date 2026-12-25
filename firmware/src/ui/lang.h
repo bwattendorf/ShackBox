@@ -35,8 +35,17 @@
 #define LANG_ARENA     (88 * 1024)
 /* the memory a translation with @text bytes of text takes: its table (an
  * offset a string) and its text; taken from the heap only when there is
- * one (app/lang_card.c), none at all with no file */
-#define LANG_MEM(text) ((uint32_t)STR_N * 4u + (uint32_t)(text))
+ * one (app/lang_card.c), none at all with no file. The table has a slot a
+ * string, but only for the strings this build can show: ShackBox's APP.BIN
+ * links str_en_base.c (lang_str_n = STR_N_BASE, the base ids; the card
+ * apps' words are skipped) and a card app links str_en.c (lang_str_n =
+ * STR_N, the whole shared table). So ShackBox's table stays small although
+ * the one translation file holds every app's words (docs/LANGUAGES.md).
+ * lang_str_n is a link-time constant, so LANG_MEM is not a constant
+ * expression; a buffer sized for the worst case uses LANG_MEM_MAX. */
+extern const unsigned lang_str_n;
+#define LANG_MEM(text)     ((uint32_t)lang_str_n * 4u + (uint32_t)(text))
+#define LANG_MEM_MAX(text) ((uint32_t)STR_N * 4u + (uint32_t)(text))
 #define LANG_LINE_MAX  480              /* a line of the file, its end not counted */
 #define LANG_KEY_MAX   40               /* a key's characters */
 

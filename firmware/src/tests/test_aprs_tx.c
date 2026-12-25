@@ -612,7 +612,7 @@ static void timed_guard(void)
 static void japanese(void)
 {
     static char text[512 * 1024];
-    static uint32_t mem[LANG_MEM(LANG_ARENA) / 4];
+    static uint32_t mem[LANG_MEM_MAX(LANG_ARENA) / 4];      /* the whole table, the worst case */
     struct lang_load ld;
     FILE *f = fopen("../../ui/lang/ja.txt", "rb");
     size_t n = f ? fread(text, 1, sizeof text, f) : 0;

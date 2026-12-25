@@ -3,6 +3,14 @@
 #include "lang.h"
 
 _Static_assert(LANG_ARENA < 0x7FFFFFFF, "at[] holds 32-bit offsets");
+/* ShackBox's own table (STR_N_BASE ids, lang.h LANG_MEM) must stay a small
+ * part of the arena, so a loaded translation's table never crowds out its
+ * text: the same limit test_lang_card checks, caught here at build time so
+ * a new app's words that would break it fail to compile (run
+ * tools/lang.py gen to see how much room is left) */
+_Static_assert((uint32_t)STR_N_BASE * 4u < (uint32_t)LANG_ARENA / 8u,
+               "the base string table outgrew LANG_ARENA/8: move more pages' words to a card app "
+               "(ui/lang/apps.txt) or drop unused keys; see docs/LANGUAGES.md");
 /* the translation in use, in the memory lang_begin() was given: */
 static const uint32_t *at;              /* a string's offset in text + 1; 0: English */
 static const char *text;
@@ -17,7 +25,12 @@ const char *lang_str(unsigned id)
 {
     if (id >= STR_N)
         return "";
-    if (active && at[id])
+    /* id < lang_str_n: the loaded table has a slot for it. A card app's id
+     * in ShackBox's APP.BIN is beyond the base table (and never stored, so
+     * never drawn there), so its English is shown and at[] is not read out
+     * of bounds (lang_str_n = STR_N_BASE there, the whole STR_N in a card
+     * app) */
+    if (active && id < lang_str_n && at[id])
         return text + at[id] - 1;
     return lang_en_pool + lang_en_at[id];
 }

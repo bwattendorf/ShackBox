@@ -43,10 +43,17 @@ MENU_NOT_YET=%s: 未対応
   18 KB key by key, and Japanese runs about 1.3 to 1.8 times that.
 - **Memory:** with no file, none. With one, the radio reads it twice:
   first to count what it needs, then into heap memory of just that size,
-  which it keeps. That is 2 bytes a string (about 2.3 KB) plus the
+  which it keeps. That is 4 bytes a string for the table, plus the
   translated text (`LANG_MEM` in `lang.h`; the log's I line gives the
   figure). About 3 KB more is borrowed while it reads, then given back.
-  No room in the heap: English, and a W line.
+  No room in the heap: English, and a W line. The table has a slot only
+  for the strings this build can show, so it stays small though the one
+  file holds every card app's words: ShackBox's own program keeps the base
+  table (`STR_N_BASE` strings, `lang_str_n` in `str_en_base.c`), a card app
+  the whole one (`STR_N`, in `str_en.c`); the apps' words sort last so the
+  base ids are a block at the front. `tools/lang.py gen` prints how close
+  the base table is to its limit (`LANG_ARENA / 8`, checked at build time
+  in `lang.c` and by `test_lang_card`), so a new app's words see it coming.
 
 ## How to translate
 
@@ -249,7 +256,19 @@ what is never translated (above).
 ## Texts of the card apps
 
 `src/ui/lang/apps.txt` lists the key prefixes that belong to card apps
-(`NAVTEX_ NAVTEX`). `tools/lang.py gen` leaves those texts out of ShackBox's own
-table (`src/ui/lang/str_en_base.c`); the apps link the whole table. A
-translation file on the card is one file for both. `tools/test_lang.py` fails
-if ShackBox's own sources use a text that only an app has.
+(`NAVTEX_ NAVTEX`). `tools/lang.py gen` sorts those keys after the base
+ones, so the base ids are a block at the front (`0 .. STR_N_BASE-1`) and
+the apps' are after it (`STR_N_BASE .. STR_N-1`), and it leaves the apps'
+texts out of ShackBox's own table (`src/ui/lang/str_en_base.c`). ShackBox's
+own program links that base table and keeps a loaded translation of only
+`STR_N_BASE` slots (`lang_str_n`); a card app links the whole table
+(`src/ui/str_en.c`, `lang_str_n = STR_N`). A translation file on the card
+is one file for both: ShackBox reads the apps' lines but shows English for
+them (their English is empty in the base table, so they are passed over,
+not counted as bad), and a card app shows them translated. This keeps
+ShackBox's loaded table small although every app's words are in the one
+file — the point of the `LANG_ARENA / 8` limit `test_lang_card` guards.
+`tools/test_lang.py` fails if ShackBox's own sources use a text that only
+an app has, and checks that every app key really sorts past `STR_N_BASE`.
+`en.txt` and `apps.txt` stay append-only; `gen` does the sorting, so a new
+key falls into place without anyone reordering the file.
