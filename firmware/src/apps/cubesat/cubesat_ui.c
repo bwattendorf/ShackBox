@@ -5,6 +5,7 @@
 #include "kit_radio.h"
 #include "kit_page.h"
 #include "lang.h"
+#include "lib.h"
 #include "popup.h"
 #include "theme.h"
 

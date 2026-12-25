@@ -20,7 +20,7 @@
 #define BLK      512                    /* samples pushed to the decoder at a time */
 #define POLL_MS  20
 #define RATE     16000                  /* the feed's rate; crates/bpsk1200 takes it directly */
-#define STACK    2048                   /* words, 8 kB: the decoder keeps its state in the library */
+#define STACK    4096                   /* words, 16 kB: sbx_bpsk1200_init builds the receiver on the stack (9.5 kB) */
 #define QUEUE    2048                   /* record bytes waiting for the card */
 #define CFG_MAX  256
 #define DATE     0x5D91                 /* a record's file date without the GPS's (2026-12-17) */
