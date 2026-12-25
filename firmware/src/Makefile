@@ -259,7 +259,7 @@ space := $(subst ,, )
 app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
      --deep refr_obj=16$(comma)value=33 --call $(subst $(space),$(comma),$(2)) \
      $(if $(3),&& python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf $(3))
-KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
+KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c apps/kit/kit_status.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
             app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
@@ -778,6 +778,9 @@ export TEST_SRC_kit_voice := -ffp-contract=off -Iapps/kit -Imodes -Ivocoder voco
 # test_kit_radio: the radio kit (apps/kit/kit_radio.c, #included)
 TESTS += kit_radio
 export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
+# test_kit_status: a card app's status bar battery and Wi-Fi (apps/kit/kit_status.c, #included)
+TESTS += kit_status
+export TEST_SRC_kit_status := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Iui
 # test_app_cmd: the console's "app" (app/app_cmd.c), its words to a launch block
 TESTS += app_cmd
 export TEST_SRC_app_cmd := app/band_cmd.c lib/launch.c lib/app_image.c
