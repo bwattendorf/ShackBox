@@ -26,6 +26,7 @@
 #include "remote_task.h"
 #include "scope_rx.h"
 #include "settings.h"
+#include "stage_mem.h"
 #include "tx_enable.h"
 #include "tx_guard.h"
 #include "txfreq.h"
@@ -65,8 +66,9 @@ size_t heap_in_gap(void)
 extern uint8_t __kit_free_start[], __kit_free_end[], __kit_high_start[], __kit_high_end[];
 static uint8_t gap[RAM_FB - 0x20750000u] __attribute__((section(".bootgap"), aligned(8)));
 /* the staging area's cached part (lib/mmu.c: its first part shares the
- * frame buffer's uncached megabyte) */
-#define STAGE_CACHED     0x20900000u
+ * frame buffer's uncached megabyte): APP.BIN's .stagemem when it runs
+ * (include/stage_mem.h), free while an app runs in its place */
+#define STAGE_CACHED     STAGE_MEM_START
 static int spans_given;
 
 int app_kit_spans(struct app_kit_span *out, int max)

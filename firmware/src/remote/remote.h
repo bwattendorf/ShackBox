@@ -94,8 +94,11 @@ const char *check_header(const uint8_t *file, uint32_t size, uint32_t limit);
 /* the same but for the image CRC, from the header (@file's first 512
  * bytes) and the size alone: for a file that is not in RAM whole */
 const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit);
-/* \IC-705\@name into @dest (@room bytes), checked; its header, or 0 */
-const struct header *load_file(const char *name, uint8_t *dest, uint32_t room, uint32_t limit);
+/* \IC-705\BOOT.BIN into @dest (the staging area: restart.c), checked
+ * against BOOT_MAX; its header, or 0 (fail()ed). At most BOOT_FILE_MAX bytes,
+ * USB's window (include/stage_mem.h), whatever room the program has: an
+ * app lends the staging area's cached part, APP.BIN keeps its buffers there */
+const struct header *load_boot(uint8_t *dest);
 
 /* restart.c */
 #define REMOTE_STAY       REG32(RAM_TRAMP + 0x100)   /* set: BOOT.BIN stays in remote mode */

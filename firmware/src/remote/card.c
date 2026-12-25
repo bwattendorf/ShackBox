@@ -6,6 +6,7 @@
 #include "remote.h"
 #include "sd.h"
 #include "sd_paths.h"
+#include "stage_mem.h"
 
 uint32_t ic705_dir;
 char card_info[40] = "not read";
@@ -57,8 +58,9 @@ const char *check_header(const uint8_t *file, uint32_t size, uint32_t limit)
     return why;
 }
 
-const struct header *load_file(const char *name, uint8_t *dest, uint32_t room, uint32_t limit)
+const struct header *load_boot(uint8_t *dest)
 {
+    const char *name = SDP_BOOT;
     uint32_t cluster, size;
     const char *why;
     int r;
@@ -68,11 +70,11 @@ const struct header *load_file(const char *name, uint8_t *dest, uint32_t room, u
         return 0;
     }
     if ((r = fat_find_in(ic705_dir, name, 0, &cluster, &size)) ||
-        (r = fat_load(cluster, size, dest, room))) {
+        (r = fat_load(cluster, size, dest, BOOT_FILE_MAX))) {
         fail("%s: %s", name, error_name(r));
         return 0;
     }
-    if ((why = check_header(dest, size, limit))) {
+    if ((why = check_header(dest, size, BOOT_MAX))) {
         fail("%s: %s", name, why);
         return 0;
     }
