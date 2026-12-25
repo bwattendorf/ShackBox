@@ -1714,6 +1714,40 @@ stations on 80 m and gave the frequency back).
 
 ![SCOUT after a scan (made-up stations)](../site/manual/img/scout-scanned.png)
 
+#### PROP
+
+DIGITAL > PROP (the operator's tools): an HF propagation **estimate**, a
+band-by-hour chart of where the bands are likely open from your grid to a
+place, receive and display only. A card app (`PROP.BIN`). It never tunes or
+keys; it only draws.
+
+The chart is ten rows (160 m at the bottom up to 10 m at the top) by
+twenty-four UTC hours. A cell is green (**open**), amber (**absorbed**: the
+daytime D layer soaks up the low bands) or grey (**closed**: above the
+highest usable frequency). A cyan frame marks the current hour.
+
+- **FROM**: your grid square. It starts from SET > My Station's grid, or
+  from the GPS fix when none is set; touch it to type another.
+- **TO**: the destination. Touch it, or turn **MAIN**, to step through the
+  regions (NE US, Europe, Japan, Australia and so on); the last choice,
+  Custom, lets you type any grid.
+- **SFI** and **Kp**: the 10.7 cm solar flux and the K index. You type these
+  in (there is no internet fetch here); the line under the chart shows them
+  with how long ago they were entered, or "default values" until you set
+  them. **MULTI** turns the solar flux.
+- **PATH**: short or long path round the great circle.
+
+The line under the chart also gives the maximum and lowest usable
+frequencies for the hour now, and day or night at the path's mid-point.
+
+It is an **estimate** from textbook/ITU relations (the secant law, a Chapman
+layer, Covington's flux-to-sunspot number, D-region absorption), with
+ShackBox's own round-number coefficients, not measured data: use it as a
+hint and check it against what SCOUT actually decodes. It needs the clock
+(the GPS, or ShackBox's time) to place the hours and mark "now".
+
+Status: **not tried on a radio.**
+
 #### FOX
 
 DIGITAL > FOX: fox hunting, the hound's side, receive only. A card app
