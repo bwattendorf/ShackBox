@@ -780,10 +780,31 @@ uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
  * at once (less power is never the danger) */
 #define TX_GUARD_SLEW_UP 5
 uint8_t tx_guard_slew(uint8_t now, uint8_t target);
-/* the same, but one step a call once the PA's protection has @folded the
- * drive back in this transmission (radio.c tx_protect): the way back up
- * into a bad antenna stays slow */
-uint8_t tx_guard_climb(uint8_t now, uint8_t target, int folded);
+/* the same, but one step a call when @slow */
+uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow);
+/* The PA's protection, the drive's part (radio.c tx_protect, every poll
+ * while transmitting; its limits are above it there): the drive it allows
+ * from @now toward @target, by the reflected power @refl_mw (-1: no Po
+ * table, then |G| @gamma, 0..1023; @gamma -1: no SWR calibration, the
+ * current alone), the PA's current @ma and FORL @forl. It cuts back at
+ * once, and climbs TX_GUARD_SLEW_UP steps only while the transmitter puts
+ * out power it can judge (FORL over TX_GUARD_FORL_MIN) and nothing has
+ * lowered the drive in this transmission, else one step: with no RF yet
+ * (SSB before the first word, CW's gaps) nothing has been seen of the
+ * antenna. @p: zeroed at each key-up. */
+#define TXG_PROTECT_REFL_MW  1000       /* reflected power: fold back over this */
+#define TXG_PROTECT_HARD_MW  2000       /* ... over this, the drive halved at once */
+#define TXG_PROTECT_BACK_MW  700        /* ... and back up under this */
+#define TXG_PROTECT_FOLD_G   438        /* no Po table: |G| x 1023 at SWR 2.5 */
+#define TXG_PROTECT_BACK_G   341        /* ... and SWR 2.0 */
+#define TXG_PROTECT_FOLD_MA  2600
+enum { TXG_PROTECT_OK, TXG_PROTECT_SWR, TXG_PROTECT_CURRENT };
+struct tx_guard_protect {
+    uint8_t lowered;                    /* the drive went down in this transmission */
+    uint8_t why;                        /* this pass: TXG_PROTECT_* */
+};
+uint8_t tx_guard_protect(struct tx_guard_protect *p, uint8_t now, uint8_t target, int gamma, int refl_mw, int ma,
+                         int forl);
 /* the PA bias to use: the radio's @cal, or @by_hand (0..FF; -1 none) held
  * to cal + TX_GUARD_BIAS_MARGIN; 0 when cal is 0 (no PA on that group) */
 uint8_t tx_guard_bias(uint8_t cal, int by_hand);

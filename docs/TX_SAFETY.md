@@ -39,9 +39,10 @@ handle it"):
 - **Slew:** from the MIN point the drive climbs `TX_GUARD_SLEW_UP` (5)
   steps a poll toward its target, full power in 0.3 to 0.4 s; down at once
   (`tx_guard_slew`). One step a poll took 1.5 to 1.8 s at every key-up
-  (measured 2026-12-25). Once the PA's protection has cut the drive back,
-  it comes up one step a poll for the rest of that transmission
-  (`tx_guard_climb`).
+  (measured 2026-12-25). It climbs one step a poll while no RF comes out
+  yet (SSB before the first word, the gaps in CW), and for the rest of a
+  transmission in which anything lowered the drive: the PA's protection,
+  the SWR fold, RF POWER turned down (`tx_guard_protect`).
 - **What a percentage is:** a point on the drive table, not measured
   watts. The table's points (MIN, 1, 5, 10, 25, 50, 100 %, TUNE) were set
   at the factory to a measured Po of 0.1 W .. 10 W, so 1 % is near the

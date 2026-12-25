@@ -2913,25 +2913,20 @@ int radio_tx_possible(void)
  * circuit that does it for us): every poll while transmitting (10 ms),
  * from the meters tx_meters just read.
  *
- * - The reflected power: over PROTECT_REFL_MW the drive steps down an
- *   eighth a poll (over PROTECT_HARD_MW it is halved: from 10 W into an
+ * - The reflected power: over TXG_PROTECT_REFL_MW the drive steps down an
+ *   eighth a poll (over TXG_PROTECT_HARD_MW it is halved: from 10 W into an
  *   open or a short down to about 1 W in a few polls, not 10 to 20),
  *   and back up a step a poll (tx_guard_climb) once under
- *   PROTECT_BACK_MW, to what RF POWER asks. A high SWR alone never ends
+ *   TXG_PROTECT_BACK_MW, to what RF POWER asks. A high SWR alone never ends
  *   a transmission: an antenna tuner needs a carrier into the mismatch
  *   to tune, and gets it, folded back to about 1 W; tuned, the power
  *   comes back by itself.
- * - The PA's current (IDL): over PROTECT_FOLD_MA the drive steps down the
+ * - The PA's current (IDL): over TXG_PROTECT_FOLD_MA the drive steps down the
  *   same way; over PROTECT_TRIP_MA for PROTECT_POLLS polls running the
  *   transmission ends (radio_tx_tripped says so).
  * The limits are ours, not stock's (not known yet). Without the SWR or
  * Po calibration in the EEPROM, |G| over SWR 2.5 folds back instead. */
-#define PROTECT_REFL_MW  1000           /* reflected power: fold back over this */
-#define PROTECT_HARD_MW  2000           /* ... over this, the drive halved at once */
-#define PROTECT_BACK_MW  700            /* ... and back up under this */
-#define PROTECT_FOLD_G   438            /* no Po table: |G| x 1023 at SWR 2.5 */
-#define PROTECT_BACK_G   341            /* ... and SWR 2.0 */
-#define PROTECT_FOLD_MA  2600
+/* the fold back's limits and its steps: tx_guard.h TXG_PROTECT_*, tx_guard_protect */
 #define PROTECT_TRIP_MA  3200
 #define PROTECT_POLLS    3
 
@@ -2949,14 +2944,17 @@ static char tripped[24];
  * raise the drive over what the other allows */
 static int tx_protect(uint8_t *drive)
 {
-    static int ma_over, folding, folded;
+    static int ma_over, folding;
+    static struct tx_guard_protect prot;
     int band = radio.band, g = radio_tx_gamma(band, radio_tx.now[0], radio_tx.now[1]);
     int ma = radio_tx_id_ma(radio_tx.now[2]), po = radio_tx_po_mw(band, radio_tx.now[0]);
-    int target = tx_drive_of(band, radio_tx_power), d = radio_tx.drive, high, low, hard = 0;
+    int target = tx_drive_of(band, radio_tx_power), d = radio_tx.drive, refl = -1;
 
     *drive = radio_tx.drive;
-    if (radio_tx.ms_on == 0)            /* a new transmission */
-        ma_over = folding = folded = 0;
+    if (radio_tx.ms_on == 0) {          /* a new transmission */
+        ma_over = folding = 0;
+        memset(&prot, 0, sizeof prot);
+    }
     radio_tx.ms_on++;
     ma_over = ma >= PROTECT_TRIP_MA ? ma_over + 1 : 0;
     if (ma_over >= PROTECT_POLLS) {
@@ -2967,38 +2965,19 @@ static int tx_protect(uint8_t *drive)
              radio_tx.now[1], radio_tx.now[2], d);
         return 1;
     }
-    if (g < 0) {                        /* no SWR calibration: the current alone */
-        high = 0, low = 1;
-    } else if (po >= 0) {               /* the reflected power, mW: Po |G|^2 */
-        int refl = (int)((int64_t)po * g * g / (1023 * 1023));
-
-        high = refl > PROTECT_REFL_MW, low = refl < PROTECT_BACK_MW;
-        hard = refl > PROTECT_HARD_MW;
-    } else {
-        high = g >= PROTECT_FOLD_G, low = g < PROTECT_BACK_G;
-    }
-    if (hard || high || ma >= PROTECT_FOLD_MA)      /* why, for the screen */
-        radio_tx_fold = hard || high ? RADIO_FOLD_SWR : RADIO_FOLD_CURRENT;
+    if (g >= 0 && po >= 0)              /* the reflected power, mW: Po |G|^2 */
+        refl = (int)((int64_t)po * g * g / (1023 * 1023));
+    d = tx_guard_protect(&prot, radio_tx.drive, (uint8_t)target, g, refl, ma, radio_tx.now[0]);
+    if (prot.why != TXG_PROTECT_OK)     /* why, for the screen */
+        radio_tx_fold = prot.why == TXG_PROTECT_SWR ? RADIO_FOLD_SWR : RADIO_FOLD_CURRENT;
     radio_tx_fold_swr = radio_tx_swr_x10(g);
     radio_tx_fold_ma = ma;
     radio_tx_swr = radio_tx.now[0] > 20 ? radio_tx_fold_swr : -1;
-    if (hard)
-        d /= 2;                         /* far over: halved */
-    else if (high || ma >= PROTECT_FOLD_MA)
-        d -= d / 8 > 0 ? d / 8 : 1;     /* fold back */
-    else if (low && d < target)
-        d = tx_guard_climb((uint8_t)d, (uint8_t)target, folded);        /* the key-up's climb, or back */
-    if (d > target)
-        d = target;                     /* RF POWER turned down meanwhile */
-    if (d < 0)
-        d = 0;
     if (d != radio_tx.drive) {
         if (d < radio_tx.drive && !folding)
             LOGW("TX: folding back (SWR %d/10, Po %d mW, %d mA)", radio_tx_swr_x10(g), po, ma);
         folding = d < target;
     }
-    if (d < radio_tx.drive)             /* cut back once: a step a poll from here on */
-        folded = 1;
     *drive = (uint8_t)d;
     if (d >= target)
         radio_tx_fold = RADIO_FOLD_NONE;        /* all of RF POWER's again */

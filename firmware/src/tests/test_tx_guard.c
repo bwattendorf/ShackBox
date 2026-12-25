@@ -360,10 +360,58 @@ static void power(void)
                 if (b <= a ? n != b || s != b : n <= a || n > b || n - a > TX_GUARD_SLEW_UP || s != a + 1)
                     past++;
             }
-        CHECK_EQ(past, 0);                  /* and one step a call once folded back (tx_protect) */
+        CHECK_EQ(past, 0);                  /* and one step a call when slow */
         CHECK_EQ(tx_guard_slew(to, table_a[0]), table_a[0]);
         CHECK_EQ(tx_guard_slew(0xFF, 0xFF), 0xFF);
         CHECK_EQ(tx_guard_slew(0, 0), 0);
+    }
+
+    /* the PA's protection (tx_guard_protect; radio.c tx_protect) */
+    {
+        struct tx_guard_protect p = { 0, 0 };
+        const int on = TX_GUARD_FORL_MIN + 1;
+        uint8_t d = 0x20;
+        int n;
+
+        /* a good antenna: TX_GUARD_SLEW_UP steps with RF, to the target and no further */
+        CHECK_EQ(tx_guard_protect(&p, d, 0xC8, 0, 0, 1000, on), d + TX_GUARD_SLEW_UP);
+        CHECK_EQ(p.why, TXG_PROTECT_OK);
+        CHECK_EQ(tx_guard_protect(&p, 0xC7, 0xC8, 0, 0, 1000, on), 0xC8);
+        CHECK_EQ(tx_guard_protect(&p, 0xC8, 0xC8, 0, 0, 1000, on), 0xC8);
+        CHECK_EQ(p.lowered, 0);
+        /* no RF yet (SSB before the first word): one step, so a word 0.3 s
+           after the PTT does not meet the full drive */
+        for (n = 0; n < 30; n++)
+            d = tx_guard_protect(&p, d, 0xC8, 0, 0, 400, TX_GUARD_FORL_MIN);
+        CHECK_EQ(d, 0x20 + 30);
+        CHECK_EQ(tx_guard_protect(&p, d, 0xC8, 0, 0, 1000, on), d + TX_GUARD_SLEW_UP);   /* RF: quick again */
+        /* between the limits it stays; over the first an eighth down, over the second halved */
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 500, TXG_PROTECT_BACK_MW, 1000, on), 0x80);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 500, TXG_PROTECT_REFL_MW, 1000, on), 0x80);
+        CHECK_EQ(p.lowered, 0);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 500, TXG_PROTECT_REFL_MW + 1, 1000, on), 0x70);
+        CHECK_EQ(p.why, TXG_PROTECT_SWR);
+        CHECK_EQ(p.lowered, 1);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 900, TXG_PROTECT_HARD_MW + 1, 1000, on), 0x40);
+        /* cut back once: one step a poll for the rest of the transmission */
+        CHECK_EQ(tx_guard_protect(&p, 0x40, 0xC8, 0, 0, 1000, on), 0x41);
+        /* the next key-up is quick again */
+        memset(&p, 0, sizeof p);
+        CHECK_EQ(tx_guard_protect(&p, 0x40, 0xC8, 0, 0, 1000, on), 0x40 + TX_GUARD_SLEW_UP);
+        /* the current: the same way down, with or without an SWR calibration */
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, -1, -1, TXG_PROTECT_FOLD_MA, on), 0x70);
+        CHECK_EQ(p.why, TXG_PROTECT_CURRENT);
+        CHECK_EQ(p.lowered, 1);
+        CHECK_EQ(tx_guard_protect(&p, 1, 0xC8, -1, -1, TXG_PROTECT_FOLD_MA, on), 0);
+        CHECK_EQ(tx_guard_protect(&p, 0, 0xC8, -1, -1, TXG_PROTECT_FOLD_MA, on), 0);     /* no wrap */
+        /* no Po table: by |G| */
+        memset(&p, 0, sizeof p);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, TXG_PROTECT_FOLD_G, -1, 1000, on), 0x70);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, TXG_PROTECT_BACK_G, -1, 1000, on), 0x80);
+        /* a lower target (RF POWER, or the SWR fold to MIN) is taken at once, and remembered */
+        memset(&p, 0, sizeof p);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0x20, 0, 0, 1000, on), 0x20);
+        CHECK_EQ(tx_guard_protect(&p, 0x20, 0x80, 0, 0, 1000, on), 0x21);
     }
 
     /* the bias: the radio's own; by hand held near it; none where none */
