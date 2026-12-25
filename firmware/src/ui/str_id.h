@@ -2708,6 +2708,39 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_NAV_DIGI_DXC,
+    STR_NAV_DIGI_DXC_WHAT,
+    STR_DXC_BAND,
+    STR_DXC_MODE,
+    STR_DXC_CONT,
+    STR_DXC_CONNECT,
+    STR_DXC_STOP,
+    STR_DXC_SETUP,
+    STR_DXC_SERVER,
+    STR_DXC_FORGET,
+    STR_DXC_DONE,
+    STR_DXC_NEED_ON,
+    STR_DXC_NEED_OFF,
+    STR_DXC_NO_SERVER,
+    STR_DXC_NO_WIFI,
+    STR_DXC_NO_CALL,
+    STR_DXC_READY,
+    STR_DXC_CONNECTING,
+    STR_DXC_CONNECTED,
+    STR_DXC_LINK_CLOSED,
+    STR_DXC_CONN_ERR,
+    STR_DXC_NOWORK,
+    STR_DXC_SOLAR,
+    STR_DXC_NO_SOLAR,
+    STR_DXC_NO_SPOTS,
+    STR_DXC_SETUP_SERVER,
+    STR_DXC_SETUP_NONE,
+    STR_DXC_LOGIN_NOTE,
+    STR_DXC_KBD_LINE,
+    STR_DXC_BAD_HOST,
+    STR_DXC_SERVER_SAVED,
+    STR_DXC_TUNED,
+    STR_DXC_CANNOT_TUNE,
     STR_N
 };
 
@@ -5415,6 +5448,39 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_DXC_EN "DX CLUSTER"
+#define STR_NAV_DIGI_DXC_WHAT_EN "DX spots over Wi-Fi (card app); receive only"
+#define STR_DXC_BAND_EN "BAND"
+#define STR_DXC_MODE_EN "MODE"
+#define STR_DXC_CONT_EN "CONT"
+#define STR_DXC_CONNECT_EN "CONNECT"
+#define STR_DXC_STOP_EN "STOP"
+#define STR_DXC_SETUP_EN "SETUP"
+#define STR_DXC_SERVER_EN "SERVER"
+#define STR_DXC_FORGET_EN "FORGET"
+#define STR_DXC_DONE_EN "DONE"
+#define STR_DXC_NEED_ON_EN "NEED ON"
+#define STR_DXC_NEED_OFF_EN "NEED OFF"
+#define STR_DXC_NO_SERVER_EN "No server: SETUP to type a DX cluster, then CONNECT"
+#define STR_DXC_NO_WIFI_EN "Wi-Fi off or not joined (set it in ShackBox)"
+#define STR_DXC_NO_CALL_EN "Set your call in SET > My Station first"
+#define STR_DXC_READY_EN "%s:%d ready - press CONNECT"
+#define STR_DXC_CONNECTING_EN "Connecting to %s..."
+#define STR_DXC_CONNECTED_EN "%s: %u spots, %u KB"
+#define STR_DXC_LINK_CLOSED_EN "%s closed the link"
+#define STR_DXC_CONN_ERR_EN "Cannot connect: %s"
+#define STR_DXC_NOWORK_EN "No room for the spot list"
+#define STR_DXC_SOLAR_EN "SFI %d  A %d  K %d"
+#define STR_DXC_NO_SOLAR_EN "No solar data yet"
+#define STR_DXC_NO_SPOTS_EN "No spots yet"
+#define STR_DXC_SETUP_SERVER_EN "Server %s:%d"
+#define STR_DXC_SETUP_NONE_EN "No server set"
+#define STR_DXC_LOGIN_NOTE_EN "Your call %s is sent as the login"
+#define STR_DXC_KBD_LINE_EN "Type the DX cluster: host or host:port"
+#define STR_DXC_BAD_HOST_EN "That does not look like a host name"
+#define STR_DXC_SERVER_SAVED_EN "Server saved"
+#define STR_DXC_TUNED_EN "Tuned %s %u.%03u %s"
+#define STR_DXC_CANNOT_TUNE_EN "Cannot tune there"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8122,6 +8188,39 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "NAV_DIGI_DXC",
+    "NAV_DIGI_DXC_WHAT",
+    "DXC_BAND",
+    "DXC_MODE",
+    "DXC_CONT",
+    "DXC_CONNECT",
+    "DXC_STOP",
+    "DXC_SETUP",
+    "DXC_SERVER",
+    "DXC_FORGET",
+    "DXC_DONE",
+    "DXC_NEED_ON",
+    "DXC_NEED_OFF",
+    "DXC_NO_SERVER",
+    "DXC_NO_WIFI",
+    "DXC_NO_CALL",
+    "DXC_READY",
+    "DXC_CONNECTING",
+    "DXC_CONNECTED",
+    "DXC_LINK_CLOSED",
+    "DXC_CONN_ERR",
+    "DXC_NOWORK",
+    "DXC_SOLAR",
+    "DXC_NO_SOLAR",
+    "DXC_NO_SPOTS",
+    "DXC_SETUP_SERVER",
+    "DXC_SETUP_NONE",
+    "DXC_LOGIN_NOTE",
+    "DXC_KBD_LINE",
+    "DXC_BAD_HOST",
+    "DXC_SERVER_SAVED",
+    "DXC_TUNED",
+    "DXC_CANNOT_TUNE",
 };
 #endif
 

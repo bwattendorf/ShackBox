@@ -66,6 +66,7 @@ static const struct {
     [SDF_HEARD]   = { HEARD_FILE,    SDP_CONFIG, 0 },
     [SDF_REFL]    = { REFL_FILE,     SDP_CONFIG, 1 },
     [SDF_DVDIR]   = { DVDIR_FILE,    SDP_CONFIG, 1 },
+    [SDF_DXC]     = { DXC_FILE,      SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */
