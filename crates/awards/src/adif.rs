@@ -436,6 +436,30 @@ pub enum TqslProblem {
     Mode,
     /// A satellite contact (`PROP_MODE` SAT) with no `SAT_NAME`.
     SatName,
+    /// Made through a repeater, the internet, EchoLink or IRLP: the ARRL
+    /// awards do not count it, so it is left out of the TQSL file.
+    Relayed,
+}
+
+/// ARRL's LoTW "Propagation Mode" enumeration (adif.org / lotw.arrl.org,
+/// read 2026-12-25). A PROP_MODE outside this set (LOS line-of-sight and
+/// GWAVE ground-wave among them) is not written to the TQSL file. ECH and
+/// IRL are listed here for completeness, but a contact that carries them is
+/// relayed and so is left out of the file entirely ([`tqsl_ready`]).
+const ARRL_PROP_MODES: [&[u8]; 16] = [
+    b"AS", b"AUE", b"AUR", b"BS", b"ECH", b"EME", b"ES", b"F2", b"FAI", b"ION", b"IRL", b"MS",
+    b"RS", b"SAT", b"TEP", b"TR",
+];
+
+/// The PROP_MODE to write for `q` in the TQSL file: its value when ARRL's
+/// LoTW knows it, otherwise empty (the field is left out).
+fn tqsl_prop_mode(q: &AwardQso) -> &[u8] {
+    let p = q.prop.as_bytes();
+    if ARRL_PROP_MODES.iter().any(|m| p.eq_ignore_ascii_case(m)) {
+        p
+    } else {
+        &[]
+    }
 }
 
 /// Can TQSL sign this contact? Checks the fields LoTW needs (call, UTC
@@ -444,6 +468,9 @@ pub enum TqslProblem {
 /// zones) come from TQSL's station location, not from the file.
 pub fn tqsl_ready(q: &AwardQso) -> Result<(), TqslProblem> {
     let b = &q.base;
+    if q.relayed() {
+        return Err(TqslProblem::Relayed);
+    }
     if crate::call::Call::parse(b.call.as_bytes()).is_err() {
         return Err(TqslProblem::Call);
     }
@@ -474,7 +501,10 @@ pub fn tqsl_ready(q: &AwardQso) -> Result<(), TqslProblem> {
 /// One record for TQSL (ARRL's signing program) ending in a newline:
 /// only the fields LoTW uses (CALL, QSO_DATE, TIME_ON, BAND, FREQ, MODE,
 /// SUBMODE, PROP_MODE, SAT_NAME, and STATION_CALLSIGN when `my_call` is
-/// given, which TQSL checks against the certificate). Nothing is signed
+/// given, which TQSL checks against the certificate). PROP_MODE is written
+/// only when it is one of ARRL's LoTW enumeration ([`ARRL_PROP_MODES`]);
+/// LOS, GWAVE and any other value are left out. (Relayed contacts never
+/// reach here: the export leaves them out, see [`tqsl_ready`].) Nothing is signed
 /// here: TQSL signs the file with the operator's own certificate on the
 /// PC. `None` if `out` is too small.
 pub fn write_tqsl_record(q: &AwardQso, my_call: &[u8], out: &mut [u8]) -> Option<usize> {
@@ -485,7 +515,7 @@ pub fn write_tqsl_record(q: &AwardQso, my_call: &[u8], out: &mut [u8]) -> Option
     o.num_field(b"TIME_ON", b.time as u64, 6);
     o.field(b"BAND", b.band.as_bytes());
     freq_mode(&mut o, b);
-    o.field(b"PROP_MODE", q.prop.as_bytes());
+    o.field(b"PROP_MODE", tqsl_prop_mode(q));
     o.field(b"SAT_NAME", q.sat.as_bytes());
     o.field(b"STATION_CALLSIGN", my_call);
     o.bytes(b"<EOR>\n");
