@@ -2155,6 +2155,52 @@ others, but if every radio is off, it is gone. Keep a paper log too. The
 page only reads the frequency and mode: it never tunes or keys the radio.
 Status: **PC-tested, radio check pending** (never tried on two radios).
 
+#### AWARDS
+
+DIGITAL > AWARDS (the operator's tools) is a card app
+(`\IC-705\APPS\AWARDS.BIN`) that reads the radio's own ADIF logs off the
+card and shows how far you have got toward the main awards, and writes an
+ADIF file of your newest contacts for you to upload from a PC. It only
+**reads** the log; it never changes it, and nothing here tunes, keys or
+transmits.
+
+When it opens it reads `\SHACKBOX\LOGS\APPLOG.ADI` (the contacts the card
+apps log), the POTA/SOTA logs in `\SHACKBOX\LOGS\POTA`, and the emergency
+net log, and counts them. The page then shows, for the slot you pick:
+
+- **DXCC entities** worked and confirmed (current entities toward 100;
+  deleted entities are shown apart in the detail view), **WAS** states
+  (toward 50), **VUCC** grids (6 m and up, and satellite), **POTA** parks
+  hunted and valid activations, and **SOTA** summits chased and valid
+  activations.
+- **W/C** switches between *worked* and *confirmed* (a contact counts as
+  confirmed when the log marks it QSL'd by a card or by LoTW).
+- **SLOT** (or **MULTI**) steps the mode slot: Mixed, CW, Phone, Data,
+  which changes the DXCC and WAS counts.
+- **MAIN** picks an award; **DETAIL** opens it to show the count by mode
+  slot and, for DXCC and WAS, a *still needed* list (turn **MAIN** to page
+  through it). **BACK** returns to the summary.
+
+If you copy an [AD1C Country Files](https://www.country-files.com)
+`cty.csv` to `\SHACKBOX\CONFIG\CTY.CSV`, the app uses it to name the DXCC
+entities still needed and to place calls that carry no DXCC field;
+without it, DXCC is counted from each contact's own `DXCC` field and the
+built-in entity list (no names in the needed list). The Country Files are
+MIT-licensed; the file is not shipped, you supply your own.
+
+**EXPORT for upload (SYNC).** The **SYNC** key opens a page that shows the
+last contact number already exported and how many are new. **EXPORT**
+writes those new contacts to `\SHACKBOX\LOGS\EXPORT.ADI` (replacing the
+last one) and records the new marker in `\SHACKBOX\LOGS\AWARDS.CFG`, so the
+next export holds only what is newer. The file is written whole and then
+named (a power cut leaves the old file in place; at worst the same
+contacts export again), and only contacts the card apps numbered are
+exported. Copy `EXPORT.ADI` to a PC and upload it to LoTW, Club Log, QRZ
+or eQSL yourself; ShackBox sends nothing and signs nothing.
+
+Status: **PC-tested, radio check pending** (built and tested on a PC; not
+yet run on a radio).
+
 #### APPS
 
 DIGITAL > APPS: programs that run in ShackBox's place, from
