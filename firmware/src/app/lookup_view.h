@@ -1,5 +1,5 @@
-/* A heard station's cached call lookups as the LOOKUP popup's lines
- * (lookup_view.c; the popup is lookup_ui.c).
+/* A station's cached online call lookups as lines, two a record
+ * (lookup_view.c): the station page's SAVED (stn_ui.c) and the HamClock app.
  *
  * The records come only from the card: \SHACKBOX\CONFIG\LOOKUP.BIN, the
  * cache of shackbox-modes' online lookups (shackbox_lookup.h: fixed
@@ -29,6 +29,10 @@ int lookup_view_call(const char *in, char out[LOOKUP_CALL_MAX + 1]);
 
 /* @age seconds as "12 min", "5 h", "3 days" into @out */
 void lookup_view_age(uint32_t age, char *out, int size);
+
+/* one record's two lines, as lookup_view_lines() makes them */
+void lookup_view_rec(const struct sbx_lookup_rec *r, uint32_t now, char name[LOOKUP_LINE_MAX],
+                     char place[LOOKUP_LINE_MAX]);
 
 /* @call's records in the cache file @file (@len bytes), QRZ, HamQTH,
  * RadioID then aprs.fi, two lines each into @out (LOOKUP_LINES of them):

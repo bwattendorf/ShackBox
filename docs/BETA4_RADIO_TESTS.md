@@ -60,13 +60,44 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 | POCSAG | in FM on an amateur pager channel, then POCSAG | it stays on that frequency; messages come up; the PTT is refused while it is open and works as before after EXIT (Transmit OFF: still OFF). `pocsag`: no lost samples, spare stack above 2,000 |
 | AIS | near a harbour, 161.975 MHz | ships in the list and on RADAR (few: the channel is narrow); EXIT puts the radio back. `ais`: no lost samples, spare stack above 2,000 |
 | dPMR | from DIGITAL and from SET > DV Modes | both open it, EXIT goes back to the one used; a dPMR446 handheld shows a call. `dpmr`: no lost samples, spare stack above 2,000 |
+| ROUTE | put a `ROUTE.GPX` (or `ROUTE.TXT`) and a `REPEATER.CSV` of real local repeaters in `\SHACKBOX\CONFIG`, then DIGITAL > ROUTE | the top lines give the count, the route's points and length; the list shows the repeaters near the route in travel order, each with its distance from the route and its along-route km; sorted by the along-route position. `route` on the console: ready |
+| ROUTE | step RANGE (5, 10, 25, 50 km, any) | the list reloads and keeps only repeaters that near the route; RELOAD reads the files again |
+| ROUTE | touch a row | the receiver tunes to that repeater's output in its mode (as RPT DIR); nothing keys (Transmit OFF: still OFF). EXIT: ShackBox is back where it was |
+| ROUTE | no route file, an empty one, a huge one (over 256 KB), and a `REPEATER.CSV` that is missing or empty | each gives a plain message on the page, never a crash or a frozen radio |
+| P25 TRUNK | with a `\SHACKBOX\CONFIG\TRUNK.CSV` for a VHF/UHF P25 Phase 1 system in range (made-up or a real local system); open DIGITAL > P25 TRUNK | the page opens, parks on a control channel (state CONTROL, the NAC and site fill in, TSBK good climbs); a call on a followed talk group shows CALL with the talk group, its name and the voice frequency, and the radio tunes there, then returns to control at the end; an encrypted call is shown and skipped; the PTT is refused while it is open and works as before after EXIT (Transmit OFF: still OFF); EXIT puts the radio back where it was. Check HOLD (follows only the active group), LOCK (that group is then skipped), CLEAR and RELOAD. `p25t`: no lost samples, no refused tunes inside range. With no system in range it stays HUNTING with no false calls. The cellular bands (824–849 / 869–894 MHz) are never tuned. Hearing the decoded P25 **voice** of a followed call, and Phase 2 (TDMA) following, are separate steps (the radio's P25 receiver / the half-rate vocoder). |
 
 ## 4. Self-test
 
 The nightly self-test touches tiles that now start an app. It needs the patch
 handed over with this change before it runs on a radio.
 
-## 5. Transmit, at the bench only
+## 5. Station page
+
+Transmit OFF. Needs `IDS.BIN` and `STATIONS.CSV` on the card, and GPS or a grid.
+On each row also look that the frequency did not move and the radio did not key.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | FT8, decodes on the list: hold a row, let go | the station page of the sender; letting go answers nothing |
+| 2 | FT8: a short tap on a row | the row is picked as before, no page |
+| 3 | EXIT, the return key, a touch outside | FT8 again each time, still decoding |
+| 4 | A DV call (DMR or D-STAR): hold the caller on the call screen (a tap opens RX HISTORY) | name from `IDS.BIN` or the code plug, HEARD with mode and time; the audio does not break while it opens |
+| 5 | RX HISTORY: hold a row; STATION; the call in the details | the same page; EXIT goes back to the list or the details |
+| 6 | CLOCK map with stations: tap a dot; then two dots close together | the nearest one's page |
+| 7 | HAMCLOCK: tap a station, EXIT, LOOKUP | its page over the map; the map; its saved records |
+| 8 | APRS: hold a row, tap a dot on RADAR | the page, WHERE from the position it sent |
+| 9 | Hotspot linked, a call heard: tap it | the page (never seen in the simulator: it has no heard calls) |
+| 10 | POTA and SOTA: tap a spot, hold a spot | the tap tunes as before; the hold only opens the page |
+| 11 | CONTEST and POTA: type a call that is in `IDS.BIN`'s people or saved answers | its name and state beside the field about 1 s later; what is logged is what you typed |
+| 12 | CW, and RTTY.BIN, PSK.BIN: tap a call in the text while it scrolls | that call's page, or nothing on other words. Is a finger precise enough? |
+| 13 | JT9, CWSKIM, JS8: tap a decode | the page in English; EXIT goes back to the app, the next EXIT to ShackBox |
+| 14 | `/hamclock` and `/hotspot` on a phone: touch a station | the same facts within about 2 s |
+| 15 | A card with a full `CODEPLUG.BIN` (once the code plug branch is in) | the first page within 2 s; sound, scope and decoding go on |
+| 16 | Take the card out, open a page | each source says "no card"; nothing hangs |
+| 17 | LOOK UP | says it needs a secure link and that nothing was sent |
+| 18 | FT8, a row held, the station page open: turn and push MULTI, turn MAIN, press MENU | nothing happens; after EXIT the FT8 page is as it was, nothing picked, nothing answered |
+
+## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX
 Power 1 %, the operator there. All of these modes are locked
@@ -84,8 +115,9 @@ have keyed a plain carrier.
 | 3 | Unlock one mode (USB console), send, look at the tinySA | the mode's own tones, not a plain carrier; the power is Max TX Power's |
 | 4 | The same, and STOP or EXIT half way | the transmitter is off at once |
 | 5 | EXIT to ShackBox | Transmit as the hand-over leaves it, the mode locked again |
+| 6 | RTTY or JS8 unlocked and sending (JS8: also while it waits for its slot): tap a call in the text | a short note, no station page; the TX state and STOP stay in sight; one EXIT leaves the app and the transmitter is off |
 
-## 6. Code plug database
+## 7. Code plug database
 
 docs/CODEPLUG.md is the design. What is built on the radio side (branch
 `codeplug-radio`: `beta4` with `cloud-rest` and `memmap` merged), all

@@ -43,3 +43,22 @@ pub fn name(hz: u32) -> &'static str {
         .find(|b| hz >= b.1 && hz <= b.2)
         .map_or("", |b| b.0)
 }
+
+/// Number of named bands.
+pub const COUNT: u8 = BANDS.len() as u8;
+
+/// A small index (0..[`COUNT`]) for a band name, or [`NONE`] for an unknown
+/// or empty name: a byte for the on-card index.
+pub const NONE: u8 = 0xFF;
+
+pub fn id(name: &[u8]) -> u8 {
+    BANDS
+        .iter()
+        .position(|b| name.eq_ignore_ascii_case(b.0.as_bytes()))
+        .map_or(NONE, |i| i as u8)
+}
+
+/// The band name for an index from [`id`], or `""` for [`NONE`]/out of range.
+pub fn name_of(id: u8) -> &'static str {
+    BANDS.get(id as usize).map_or("", |b| b.0)
+}

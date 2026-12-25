@@ -13,6 +13,7 @@
 #include "app_kit.h"
 #include "fat.h"
 #include "kit_radio.h"
+#include "kit_station.h"
 #include "lib.h"
 #include "remote.h"
 #include "rx_feed.h"
@@ -175,6 +176,32 @@ static void on_key(lv_event_t *e)
         app_kit_exit();
 }
 
+/* a spot tapped: its station's page, with what was heard of it */
+static int pick_spot(intptr_t i, struct stn_open *o)
+{
+    struct skim_spot_line s;
+    struct kit_rx rx;
+    uint32_t audio_ms;
+    int have;
+
+    taskENTER_CRITICAL();
+    s = view.spot[i];
+    have = i < view.n_spots;
+    audio_ms = view.audio_ms;
+    taskEXIT_CRITICAL();
+    if (!have || !s.call[0])
+        return 0;
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", s.call);
+    o->h.have = o->h.has_snr = 1;
+    o->h.snr = (int16_t)(s.snr_ddb / 10);
+    o->h.hz = skim_run_rf(rx.hz, rx.mode, rx.cw_pitch, s.offset_dhz);
+    o->h.ago_s = (audio_ms - s.t_ms) / 1000u;
+    lv_snprintf(o->h.mode, sizeof o->h.mode, "CW");
+    lv_snprintf(o->h.text, sizeof o->h.text, "%u wpm", (unsigned)((s.wpm_x10 + 5) / 10));
+    return 1;
+}
+
 static void gui_build(lv_obj_t *scr)
 {
     lv_obj_t *t = rx_ui_label(scr, &lv_font_montserrat_20, RX_UI_FG, 8, 4, 0);
@@ -186,10 +213,11 @@ static void gui_build(lv_obj_t *scr)
     for (int i = 0; i < CHAN_LINES; i++)
         u.chan[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 8, 52 + i * 19, 282);
     for (int i = 0; i < SPOT_LINES; i++)
-        u.spot[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 298, 52 + i * 19, 176);
+        stn_touch(u.spot[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 298, 52 + i * 19, 176),
+                  STN_TAP, pick_spot, i);
     u.note = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_AMBER, 8, 206, 464);
     rx_ui_keys(scr, key_names, K_N, on_key, u.keys);
-    lv_label_set_text(u.note, "Receive only. Tune a CW band in CW or USB; NEXT shows where to tune.");
+    lv_label_set_text(u.note, "Receive only. Tune a CW band in CW/USB; NEXT shows where.");
 }
 
 /* "14.025.30" for @hz, "" for 0 */
@@ -223,9 +251,8 @@ static void gui_tick(void)
                 rx.mode == KIT_CW ? "CW" : rx.mode == KIT_CWR ? "CW-R" : rx.mode == KIT_USB ? "USB"
                 : rx.mode == KIT_LSB ? "LSB" : "not CW/SSB");
     lv_label_set_text(u.dial, t);
-    lv_snprintf(t, sizeof t, "Signals %d   Spots %lu   Alerts %lu   Watch %d call%s%s   %lu s heard", v.n_chan,
-                (unsigned long)v.spots, (unsigned long)v.alerts, v.watch, v.watch == 1 ? "" : "s",
-                watch_found ? "" : " (no SKIMCALL.TXT)", (unsigned long)(v.audio_ms / 1000u));
+    lv_snprintf(t, sizeof t, "Signals %d  Spots %lu  Alerts %lu  Watch %d  %lu s heard", v.n_chan,
+                (unsigned long)v.spots, (unsigned long)v.alerts, v.watch, (unsigned long)(v.audio_ms / 1000u));
     lv_label_set_text(u.counts, t);
     for (int i = 0; i < CHAN_LINES; i++) {
         if (i < v.n_chan) {
@@ -260,7 +287,7 @@ static void gui_tick(void)
         u.next_seen = nn;
         if (nl.call[0]) {
             freq_text(f, sizeof f, skim_run_rf(rx.hz, rx.mode, rx.cw_pitch, nl.offset_dhz));
-            lv_snprintf(t, sizeof t, "NEXT: %s at %s (%ld Hz), %ld dB, %u wpm: tune there", nl.call, f,
+            lv_snprintf(t, sizeof t, "NEXT: %s at %s (%ld Hz), %ld dB, %u wpm", nl.call, f,
                         (long)((nl.offset_dhz + 5) / 10), (long)(nl.snr_ddb / 10), (unsigned)((nl.wpm_x10 + 5) / 10));
         } else {
             lv_snprintf(t, sizeof t, "NEXT: nothing spotted yet");
@@ -271,6 +298,9 @@ static void gui_tick(void)
         lv_snprintf(t, sizeof t, "ALERT: %s (watch list) at %s, %ld dB", v.last_alert.call, f,
                     (long)(v.last_alert.snr_ddb / 10));
         lv_label_set_text(u.note, t);
+    } else {                            /* the tip, and whether the watch list was found */
+        lv_label_set_text(u.note, watch_found ? "Receive only. Tune a CW band in CW/USB; NEXT shows where."
+                                              : "Receive only. No SKIMCALL.TXT (watch list) on the card.");
     }
 }
 
@@ -356,4 +386,5 @@ const struct app_def app_def = {
     .gui_tick = gui_tick,
     .leaving = leaving,
     .info = info,
+    .station = &kit_station,            /* a spot tapped: its station's page */
 };

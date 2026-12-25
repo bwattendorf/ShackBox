@@ -138,6 +138,73 @@ static void test_cookie(void)
     CHECK(streq(small, "abc"));
 }
 
+/* finding 2 (b4-review-web): a wrong console password gets a GROWING wait
+ * (backoff), and a browser that is already logged in is never delayed (its
+ * session is checked before the throttle in web.c, so this module only
+ * governs password checks). */
+static void test_throttle(void)
+{
+    struct web_throttle t = { 0, 0 };
+
+    /* no wrong guess: always allowed, no wait */
+    CHECK_EQ(web_throttle_wait(0), 0);
+    CHECK_EQ(web_throttle_allow(&t, 0), 1);
+    CHECK_EQ(web_throttle_allow(&t, 123456), 1);
+
+    /* the wait doubles with each wrong guess and is capped, never wraps */
+    CHECK_EQ(web_throttle_wait(1), WEB_THROTTLE_BASE_MS);
+    CHECK_EQ(web_throttle_wait(2), WEB_THROTTLE_BASE_MS * 2);
+    CHECK_EQ(web_throttle_wait(3), WEB_THROTTLE_BASE_MS * 4);
+    CHECK_EQ(web_throttle_wait(4), WEB_THROTTLE_BASE_MS * 8);
+    CHECK(web_throttle_wait(3) > web_throttle_wait(2));     /* strictly growing */
+    CHECK_EQ(web_throttle_wait(1000), WEB_THROTTLE_MAX_MS); /* capped, no overflow */
+
+    /* one wrong guess at t=1000 ms: blocked until the base wait passes */
+    web_throttle_fail(&t, 1000);
+    CHECK_EQ(web_throttle_allow(&t, 1000), 0);
+    CHECK_EQ(web_throttle_allow(&t, 1000 + WEB_THROTTLE_BASE_MS - 1), 0);
+    CHECK_EQ(web_throttle_allow(&t, 1000 + WEB_THROTTLE_BASE_MS), 1);
+
+    /* a second wrong guess: the wait is now longer than the first */
+    web_throttle_fail(&t, 5000);
+    CHECK_EQ(web_throttle_allow(&t, 5000 + WEB_THROTTLE_BASE_MS), 0);       /* 1s not enough now */
+    CHECK_EQ(web_throttle_allow(&t, 5000 + WEB_THROTTLE_BASE_MS * 2), 1);   /* 2s is */
+
+    /* a right guess clears the backoff: allowed at once, count reset */
+    web_throttle_ok(&t);
+    CHECK_EQ(web_throttle_allow(&t, 5000), 1);
+    CHECK_EQ(t.fails, 0);
+
+    /* the count stops growing: it never wraps or runs away */
+    for (int i = 0; i < 100; i++)
+        web_throttle_fail(&t, 1);
+    CHECK(t.fails <= WEB_THROTTLE_FAILS_MAX);
+    CHECK_EQ(web_throttle_wait(t.fails), WEB_THROTTLE_MAX_MS);
+
+    /* the millisecond tick wrapping is handled by unsigned subtraction */
+    struct web_throttle w2 = { 0, 0 };
+    web_throttle_fail(&w2, 0xFFFFFF00u);
+    CHECK_EQ(web_throttle_allow(&w2, 0xFFFFFF00u + WEB_THROTTLE_BASE_MS - 1), 0);
+    CHECK_EQ(web_throttle_allow(&w2, 0xFFFFFF00u + WEB_THROTTLE_BASE_MS), 1);
+}
+
+/* finding 3 (b4-review-web): the per-browser page token uses ALL 32 random
+ * bits (the top bit is not masked) and is never 0. web.c issues no token at
+ * all when the TRNG fails (tested on the radio, not here). */
+static void test_token(void)
+{
+    unsigned char r[4];
+
+    r[0] = 0x11; r[1] = 0x22; r[2] = 0x33; r[3] = 0x44;    /* little-endian */
+    CHECK_EQ(web_token_from(r), 0x44332211u);
+    r[0] = 0; r[1] = 0; r[2] = 0; r[3] = 0x80;             /* top bit set, not masked */
+    CHECK_EQ(web_token_from(r), 0x80000000u);
+    r[0] = 0xFF; r[1] = 0xFF; r[2] = 0xFF; r[3] = 0xFF;    /* all bits */
+    CHECK_EQ(web_token_from(r), 0xFFFFFFFFu);
+    r[0] = 0; r[1] = 0; r[2] = 0; r[3] = 0;                /* never 0 */
+    CHECK_EQ(web_token_from(r), 1u);
+}
+
 int main(void)
 {
     test_host();
@@ -145,5 +212,7 @@ int main(void)
     test_secret();
     test_http_line();
     test_cookie();
+    test_throttle();
+    test_token();
     return check_done("web_guard");
 }

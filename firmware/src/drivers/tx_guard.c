@@ -610,6 +610,7 @@ static volatile struct {
     int folded;                         /* this transmission held at MIN */
     int hi_fold, hi_trip;               /* passes in a row over 3:1, over 5:1 */
     int fast_hi;                        /* the interrupt's samples in a row over 5:1 */
+    int fast_full;                      /* ... over 5:1, or REFL at the end of its scale */
     int fault;                          /* forced off by tx_guard_watch */
     unsigned beats, seen;               /* the heartbeat, and the last one the watch saw */
     int missed;                         /* watch calls in a row without a beat */
@@ -1327,8 +1328,8 @@ static int cp_rule(int mode)
     }
 }
 
-/* FreeDV unlocked from the USB console (gen_tx_unlock). 0 at power-on (.bss) and tx_guard_init */
-static volatile uint8_t fdv_open;
+/* FreeDV open: its switch at power-on and tx_guard_init (gen_tx.h), then the console's gen_tx_unlock */
+static volatile uint8_t fdv_open = GEN_TX_BENCH_FDV;
 
 void tx_guard_set_fdv_open(int on)
 {
@@ -1337,7 +1338,7 @@ void tx_guard_set_fdv_open(int on)
 
 int tx_guard_fdv_locked(void)
 {
-    return !GEN_TX_BENCH_FDV && !fdv_open;
+    return !fdv_open;
 }
 
 int tx_guard_test_fpga_allow(int yes)
@@ -1484,7 +1485,7 @@ void tx_guard_keyed(int on)
         au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
-        st.fast_hi = 0;
+        st.fast_hi = st.fast_full = 0;
         st.keyed_ms = 0;
     }
     st.keyed = on != 0;
@@ -1604,14 +1605,28 @@ int tx_guard_keyed_now(void)
     return st.keyed;
 }
 
+int tx_guard_refl_full(int refl)
+{
+    return refl >= TX_GUARD_REFL_FULL;
+}
+
 int tx_guard_swr_fast(int gamma, int forl)
 {
+    return tx_guard_swr_fast_at(gamma, forl, 0);
+}
+
+int tx_guard_swr_fast_at(int gamma, int forl, int full)
+{
+    int over;
+
     if (!st.keyed || gamma < 0 || forl <= TX_GUARD_FORL_MIN) {
-        st.fast_hi = 0;
+        st.fast_hi = st.fast_full = 0;
         return 0;
     }
-    st.fast_hi = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.fast_hi + 1 : 0;
-    if (st.fast_hi < TX_GUARD_FAST_SAMPLES || st.swr_latch)
+    over = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10);
+    st.fast_hi = over ? st.fast_hi + 1 : 0;
+    st.fast_full = over || full ? st.fast_full + 1 : 0;
+    if ((st.fast_hi < TX_GUARD_FAST_SAMPLES && st.fast_full < TX_GUARD_FAST_FULL) || st.swr_latch)
         return 0;
     st.swr_latch = 1;
     st.swr_src = au.keyed_src;
@@ -1733,11 +1748,50 @@ int tx_guard_sweep_clear_swr(void)
     return 0;
 }
 
+int tx_guard_gamma_refl(int gamma, int refl)
+{
+    return gamma >= 0 && tx_guard_refl_full(refl) ? 1023 : gamma;
+}
+
+uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow)
+{
+    int step = slow ? 1 : TX_GUARD_SLEW_UP;
+
+    if (target > now && target - now > step)
+        return (uint8_t)(now + step);
+    return target;
+}
+
 uint8_t tx_guard_slew(uint8_t now, uint8_t target)
 {
-    if (target > now)
-        return (uint8_t)(now + 1);
-    return target;
+    return tx_guard_climb(now, target, 0);
+}
+
+uint8_t tx_guard_protect(struct tx_guard_protect *p, uint8_t now, uint8_t target, int gamma, int refl_mw, int ma,
+                         int forl)
+{
+    int d = now, high = 0, low = 1, hard = 0;
+
+    if (gamma >= 0 && refl_mw >= 0) {
+        high = refl_mw > TXG_PROTECT_REFL_MW, low = refl_mw < TXG_PROTECT_BACK_MW;
+        hard = refl_mw > TXG_PROTECT_HARD_MW;
+    } else if (gamma >= 0) {
+        high = gamma >= TXG_PROTECT_FOLD_G, low = gamma < TXG_PROTECT_BACK_G;
+    }
+    p->why = hard || high ? TXG_PROTECT_SWR : ma >= TXG_PROTECT_FOLD_MA ? TXG_PROTECT_CURRENT : TXG_PROTECT_OK;
+    if (hard)
+        d /= 2;                         /* far over: halved */
+    else if (p->why != TXG_PROTECT_OK)
+        d -= d / 8 > 0 ? d / 8 : 1;     /* fold back */
+    else if (low && d < target)
+        d = tx_guard_climb(now, target, p->lowered || forl <= TX_GUARD_FORL_MIN);
+    if (d > target)
+        d = target;                     /* RF POWER turned down meanwhile */
+    if (d < 0)
+        d = 0;
+    if (d < now)
+        p->lowered = 1;
+    return (uint8_t)d;
 }
 
 uint8_t tx_guard_bias(uint8_t cal, int by_hand)
@@ -1794,7 +1848,7 @@ void tx_guard_init(void)
 {
     expert = 0;
     st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
-    st.fast_hi = 0;
+    st.fast_hi = st.fast_full = 0;
     st.fault = st.missed = 0;
     st.keyed_ms = 0;
     st.tot_latch = 0;
@@ -1835,7 +1889,7 @@ void tx_guard_init(void)
     dsb = 0;
     rx_page = 0;
     memset((void *)&cp, 0, sizeof cp);
-    fdv_open = 0;
+    fdv_open = GEN_TX_BENCH_FDV;
     note.seq = note.shown = 0;
     note.text[0] = 0;
     memset((void *)&refused, 0, sizeof refused);

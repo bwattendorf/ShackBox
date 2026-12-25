@@ -109,6 +109,8 @@ static uint32_t rfail_lo, rfail_n;      /* a read error: the rfail_n'th read of 
 static int rfail_done;
 static uint32_t rfail_more;             /* ... and as many after it */
 static int fail_written;                /* the failing write done all the same */
+static int all_write_fail;              /* every write fails (writefail) */
+static int all_read_fail;               /* every read fails (readfail) */
 
 void host_card(uint8_t *image, uint32_t size)
 {
@@ -119,6 +121,18 @@ void host_card(uint8_t *image, uint32_t size)
     rfail_n = 0;
     rfail_done = 0;
     rfail_more = 0;
+    all_write_fail = 0;
+    all_read_fail = 0;
+}
+
+void host_card_all_write_fail(int on)
+{
+    all_write_fail = on;
+}
+
+void host_card_all_read_fail(int on)
+{
+    all_read_fail = on;
 }
 
 void host_card_fail_read(uint32_t sector, uint32_t nth)
@@ -167,6 +181,8 @@ WEAK int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
     if (!card || sector + count > card_sectors)
         return -3;                      /* E_CARD */
+    if (all_read_fail)
+        return -3;                      /* a card gone bad: every read fails */
     if (rfail_n && sector <= rfail_lo && rfail_lo < sector + count && !--rfail_n) {
         rfail_done = 1;
         if (rfail_more) {
@@ -183,6 +199,8 @@ WEAK int sd_write(uint32_t sector, uint32_t count, const void *buffer)
 {
     if (!card || sector + count > card_sectors)
         return -3;
+    if (all_write_fail)
+        return -3;                      /* a full, write-protected or dying card */
     if (fail_state == 2 || (fail_state == 4 && sector <= fail_lo && fail_lo < sector + count &&
                             !--fail_n)) {
         fail_state = 3;

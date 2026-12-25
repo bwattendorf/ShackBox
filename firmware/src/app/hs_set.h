@@ -20,7 +20,8 @@ enum hs_field {
     HSF_FREQ,           /* MHz, the simplex frequency told to the DMR network */
     HSF_MOD,            /* cycles: the M17 module A..Z */
     HSF_POS,            /* cycles: the position told to the DMR network, NONE (the default) or GPS */
-    HSF_TG,             /* DMR: the talk group Network Terminal talks to (hsx_tg); "" none */
+    HSF_TG,             /* DMR: the talk group Network Terminal talks to (hsx_tg),
+                           "9990P" a private call to that ID; "" none */
     /* the RF side (SETUP's second page, "RF"): every one cycles */
     HSF_RF_DSTAR,       /* ON/OFF: the hotspot answers this RF mode (hsx_rf_modes' HSM_BIT) */
     HSF_RF_DMR,

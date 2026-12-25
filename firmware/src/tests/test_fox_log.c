@@ -403,6 +403,34 @@ static void test_csv(void)
     CHECK_EQ(fox_csv_parse("S,,99999999999.0,,,4,,0,1,", &q, &r), 0);
 }
 
+/* fox_dist and fox_bearing with every sign of east and north: the distance
+ * is the same whichever quadrant, the bearing is right, and no undefined
+ * left shift of a negative value (the SAN=1 build catches it, which the
+ * TEST_SRC_fox_log sanitizers now turn on for this test). */
+static void test_signs(void)
+{
+    static const int v[] = { -1000, -3, 0, 7, 1000 };
+    uint32_t d0 = fox_dist(3000, 4000);         /* 3-4-5: 5000 m */
+
+    CHECK(near(d0, 5000, 2));
+    CHECK_EQ(fox_dist(0, 0), 0);
+    CHECK_EQ(fox_bearing(0, 0), 0);
+    for (unsigned i = 0; i < sizeof v / sizeof v[0]; i++)
+        for (unsigned j = 0; j < sizeof v / sizeof v[0]; j++) {
+            int e = v[i], n = v[j];
+
+            /* distance does not depend on the quadrant */
+            CHECK_EQ(fox_dist(e, n), fox_dist(-e, n));
+            CHECK_EQ(fox_dist(e, n), fox_dist(e, -n));
+            /* the bearing stays in 0..359 */
+            CHECK(fox_bearing(e, n) >= 0 && fox_bearing(e, n) < 360);
+        }
+    CHECK_EQ(fox_bearing(0, 100), 0);           /* due north */
+    CHECK(near(fox_bearing(100, 0), 90, 1));    /* due east */
+    CHECK(near(fox_bearing(0, -100), 180, 1));  /* due south */
+    CHECK(near(fox_bearing(-100, 0), 270, 1));  /* due west */
+}
+
 int main(void)
 {
     test_rate();
@@ -412,5 +440,6 @@ int main(void)
     test_cross();
     test_colour_scope();
     test_csv();
+    test_signs();
     return check_done("test_fox_log");
 }

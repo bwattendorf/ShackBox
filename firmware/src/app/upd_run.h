@@ -29,7 +29,15 @@
 #include <stdint.h>
 #include "shackbox_update.h"
 
-enum { UPR_NONE, UPR_CHECK, UPR_GET, UPR_INSTALL, UPR_ROLLBACK, UPR_RECOVER };
+enum { UPR_NONE, UPR_CHECK, UPR_GET, UPR_INSTALL, UPR_ROLLBACK, UPR_RECOVER, UPR_TRIAL, UPR_CONFIRM };
+
+/* A core-program install (APP.BIN / DSPPROG.BIN) is on trial (H1): the new
+ * build gets UPD_TRIAL_BOOTS starts to run well; after that many
+ * un-confirmed boots the old version is put back by itself. It is
+ * confirmed (kept) once the radio has been up UPD_CONFIRM_MS without a
+ * crash since the trial boot. */
+#define UPD_TRIAL_BOOTS 2
+#define UPD_CONFIRM_MS  60000u
 
 /* consent bits, as sbx_upd_start_in's */
 #define UPR_OLDER   1                   /* the same or an older release agreed */
@@ -56,8 +64,12 @@ void upd_run_status(struct upd_run_status *out);
 /* the remote task, every turn (main.c card_poll): an asked job run */
 void upd_run_poll(void);
 /* the remote task, once the card is open (main.c card_ready), after
- * sdp_start: the start's recovery */
+ * sdp_start: the start's recovery, and a trial boot's count/auto-revert */
 void upd_run_start(void);
+/* the remote task, every turn (main.c card_poll): once a core install's
+ * trial has run cleanly for UPD_CONFIRM_MS, keep the new version (confirm,
+ * dropping TRIAL.TXT). Cheap until then (a tick compare). */
+void upd_run_confirm_tick(void);
 
 /* the running build's release number and channel (0 release, 1 beta):
  * update_keys.h's, set by the release build (Makefile UPD_SEQ, UPD_CHANNEL) */

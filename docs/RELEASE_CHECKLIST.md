@@ -6,15 +6,26 @@ section lists the same items.
 
 ## Blockers (open; listed, not solved)
 
-- [ ] **SHARC runtime files without a licence.** `DSPPROG.BIN` links
-      `crt0_21478.s`, `start.c`, `exit.c` and `divsi3.c` from
-      va3bpf/sharc-toolchain, which state no licence. Ask VA3BPF for one
-      (MIT, like Open705) or replace them with our own
+- [x] **SHARC runtime files without a licence: resolved.** `DSPPROG.BIN`
+      ships ShackBox's own clean-room MIT runtime (`src/dsp/rt`), not the
+      va3bpf/sharc-toolchain files (done 2026-12-16). VA3BPF also rewrote
+      and relicensed those upstream files MIT (sharc-toolchain `0ceb97b` /
+      va3bpf/sharc-toolchain#1, Open705 #78; by email/issue #75,
+      2026-12-25), so the A/B `--runtime toolchain` build is MIT too once
+      DSPPROG is rebuilt against `0ceb97b`. `malloc`, the string functions,
+      `putchar`, the `long long` helpers and the C++ runtime stay upstream
+      and unlicensed, but our DSP program links none of them; confirm with
+      `coff21k.py syms` before shipping a toolchain-built DSPPROG
       (firmware/docs/LICENSES.md, "Open questions" 1).
-- [ ] **VA3BPF's non-commercial clause** on 21 OpenDMR files in `APP.BIN`.
-      A free hobby release is allowed; a written word from VA3BPF for
-      ShackBox would remove any doubt (firmware/docs/LICENSES.md, "Open
-      questions" 2).
+- [x] **VA3BPF's non-commercial clause on 21 OpenDMR files: permission
+      granted.** Junqiang Shi (VA3BPF), the OpenDMR copyright holder,
+      permits ShackBox to distribute the OpenDMR-derived binaries in
+      `APP.BIN` (by email/issue #75, 2026-12-25), provided the release is
+      free (not sold), their notices are kept, and ShackBox's notices state
+      those parts are under the OpenDMR licence (incl. clause 4), not MIT.
+      ShackBox-only and non-transferable (firmware/docs/LICENSES.md, "Open
+      questions" 2; NOTICE/THIRD_PARTY_NOTICES must carry the clause-4
+      statement).
 - [ ] **Japanese radios untested.** `705J140.dat`: hook, FPGA, SHARC
       load, band limits, menus and stock fallback, confirmed by a Japanese
       beta tester with a backup (CLAUDE.md, "Release must-pass").

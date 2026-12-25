@@ -10,6 +10,7 @@
 #include "errors.h"
 #include "sd_paths.h"
 #include "world_map.h"
+#include "kit_station.h"
 
 struct handover sim_handover;           /* handover.h's HANDOVER here (SIM) */
 
@@ -24,6 +25,7 @@ void settings_get(struct settings *s) { *s = set; }
 
 /* ---- the kit and the console */
 void app_kit_exit(void) {}
+const struct kit_station_if kit_station;        /* the station page: tests/test_kit_station.c */
 /* app_image.c's whole-image check is not used here (handover.c needs only
    its file-name check) */
 const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { return "not here"; }
@@ -161,6 +163,7 @@ static void test_start(void)
        the way back; the GPS task made */
     CHECK_EQ(handover_put(HANDOVER, 14074000, 2, 69, "HAMCLOCK.BIN", 1797897600u), 0);
     CHECK(app_def.start != 0);
+    CHECK(app_def.station == &kit_station);
     if (app_def.start)
         app_def.start();
     CHECK_EQ(start_utc, 1797897600u);

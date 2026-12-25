@@ -54,17 +54,25 @@ static void at_start(void)
     CHECK_EQ(setup_wiz_at_start(SETUP_DONE_SAVED, 0, 1), 0);
 }
 
-/* WELCOME, PLAN and DONE always; STATION only for a missing (or bad) call
- * or grid; WIFI only with no network chosen */
+/* WELCOME, PLAN, CARD and DONE always; LANG only when a card translation
+ * is there to choose; STATION only for a missing (or bad) call or grid;
+ * CLOCK only when the UTC offset is Manual; WIFI only with no network */
 static void steps_shown(void)
 {
     struct setup_have h = have("W1BAW", "FN42", "W1BAW", "FN42ab", 1);
 
-    CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS);           /* all there: only the band plan to look at */
+    CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS);           /* all there: the band plan and the card to look at */
     CHECK(SW_ALWAYS & SW_BIT(SW_WELCOME));
     CHECK(SW_ALWAYS & SW_BIT(SW_PLAN));
+    CHECK(SW_ALWAYS & SW_BIT(SW_CARD));                 /* the SD card is always checked */
     CHECK(SW_ALWAYS & SW_BIT(SW_DONE));
-    CHECK(!(SW_ALWAYS & (SW_BIT(SW_STATION) | SW_BIT(SW_WIFI))));
+    CHECK(!(SW_ALWAYS & (SW_BIT(SW_LANG) | SW_BIT(SW_STATION) | SW_BIT(SW_CLOCK) | SW_BIT(SW_WIFI))));
+    h = have("W1BAW", "FN42", "W1BAW", "FN42ab", 1);
+    h.lang_avail = 1;
+    CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_LANG));        /* a card language to pick */
+    h = have("W1BAW", "FN42", "W1BAW", "FN42ab", 1);
+    h.clock_manual = 1;
+    CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_CLOCK));       /* UTC offset still Manual */
     h = have("", "FN42", "", "", 1);
     CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_STATION));     /* no call */
     h = have("W1", "FN42", "", "", 1);
@@ -76,6 +84,8 @@ static void steps_shown(void)
     h = have("W1BAW", "FN42", "", "", 0);
     CHECK_EQ(setup_wiz_steps(&h), SW_ALWAYS | SW_BIT(SW_WIFI));        /* no network */
     h = have("", "", "", "", 0);
+    h.lang_avail = 1;
+    h.clock_manual = 1;
     CHECK_EQ(setup_wiz_steps(&h), (unsigned)(SW_BIT(SW_N) - 1));       /* a fresh radio: every screen */
 }
 
@@ -85,17 +95,22 @@ static void walk(void)
     unsigned all = SW_BIT(SW_N) - 1, few = SW_ALWAYS;
     int n;
 
-    CHECK_EQ(setup_wiz_next(SW_WELCOME, all), SW_STATION);
-    CHECK_EQ(setup_wiz_next(SW_STATION, all), SW_PLAN);
+    CHECK_EQ(setup_wiz_next(SW_WELCOME, all), SW_LANG);
+    CHECK_EQ(setup_wiz_next(SW_LANG, all), SW_STATION);
+    CHECK_EQ(setup_wiz_next(SW_STATION, all), SW_CLOCK);
+    CHECK_EQ(setup_wiz_next(SW_CLOCK, all), SW_PLAN);
     CHECK_EQ(setup_wiz_next(SW_PLAN, all), SW_WIFI);
-    CHECK_EQ(setup_wiz_next(SW_WIFI, all), SW_DONE);
+    CHECK_EQ(setup_wiz_next(SW_WIFI, all), SW_CARD);
+    CHECK_EQ(setup_wiz_next(SW_CARD, all), SW_DONE);
     CHECK_EQ(setup_wiz_next(SW_DONE, all), SW_DONE);
-    CHECK_EQ(setup_wiz_prev(SW_DONE, all), SW_WIFI);
-    CHECK_EQ(setup_wiz_prev(SW_STATION, all), SW_WELCOME);
+    CHECK_EQ(setup_wiz_prev(SW_DONE, all), SW_CARD);
+    CHECK_EQ(setup_wiz_prev(SW_LANG, all), SW_WELCOME);
     CHECK_EQ(setup_wiz_prev(SW_WELCOME, all), SW_WELCOME);
-    CHECK_EQ(setup_wiz_next(SW_WELCOME, few), SW_PLAN);         /* STATION skipped: all there */
-    CHECK_EQ(setup_wiz_next(SW_PLAN, few), SW_DONE);            /* WIFI skipped */
-    CHECK_EQ(setup_wiz_prev(SW_DONE, few), SW_PLAN);
+    CHECK_EQ(setup_wiz_next(SW_WELCOME, few), SW_PLAN);         /* LANG, STATION, CLOCK skipped: all there */
+    CHECK_EQ(setup_wiz_next(SW_PLAN, few), SW_CARD);            /* WIFI skipped */
+    CHECK_EQ(setup_wiz_next(SW_CARD, few), SW_DONE);
+    CHECK_EQ(setup_wiz_prev(SW_DONE, few), SW_CARD);
+    CHECK_EQ(setup_wiz_prev(SW_CARD, few), SW_PLAN);
     CHECK_EQ(setup_wiz_prev(SW_PLAN, few), SW_WELCOME);
     /* every walk forward from WELCOME ends on DONE, through each screen shown once */
     for (unsigned m = 0; m < SW_BIT(SW_N); m++) {
@@ -110,11 +125,11 @@ static void walk(void)
         CHECK_EQ(seen | SW_BIT(SW_DONE), steps);
     }
     CHECK_EQ(setup_wiz_place(SW_WELCOME, all, &n), 1);
-    CHECK_EQ(n, 5);
-    CHECK_EQ(setup_wiz_place(SW_DONE, all, &n), 5);
+    CHECK_EQ(n, 8);
+    CHECK_EQ(setup_wiz_place(SW_DONE, all, &n), 8);
     CHECK_EQ(setup_wiz_place(SW_PLAN, few, &n), 2);
-    CHECK_EQ(n, 3);
-    CHECK_EQ(setup_wiz_place(SW_DONE, few, &n), 3);
+    CHECK_EQ(n, 4);
+    CHECK_EQ(setup_wiz_place(SW_DONE, few, &n), 4);
 }
 
 /* the call: DV My Station's MY CALL offered when no call is saved; the

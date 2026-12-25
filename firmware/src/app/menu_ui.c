@@ -5,6 +5,7 @@
  * up / down / return column at the right), drawn in this firmware's own
  * look (theme.h). The tiles' pictures are ours: a few lines each. */
 #include "FreeRTOS.h"
+#include "stn_guard.h"
 #include "task.h"
 #include "apo.h"
 #include "sleep.h"
@@ -51,6 +52,7 @@
 #include "dv_reply_ui.h"
 #include "dtmf_ui.h"
 #include "hotspot_ui.h"
+#include "net_voice_ui.h"
 #include "world_ui.h"
 #include "pota_ui.h"
 #include "scout_run.h"
@@ -128,9 +130,27 @@ enum icon {
     I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
     I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
     I_JT9,                              /* JT9: nine slow tones under a minute's arc */
+    I_NWRSAME,                          /* NWRSAME: a warning triangle with a bang, broadcast waves beside it */
     I_XARA,                             /* XARA: packets on a line, one asked for again (ARDOP has the arrows) */
     I_HAMCLOCK,                         /* HAMCLOCK: a world map, its night side, the sun (CLOCK has the clock face) */
     I_FREEDV,                           /* FREEDV: a voice going into bits (VOICE has the voice alone) */
+    I_MAP,                              /* MAP: a folded street map with a route (CLOCK/HAMCLOCK are the globe) */
+    I_PROP,                             /* PROP: a sky-wave hop off the ionosphere (a layer, a dome, two masts) */
+    I_TRACK,                            /* ROUTE: a winding road with repeater masts along it */
+    I_DXC,                              /* DX CLUSTER: a hub with spots radiating out */
+    I_CUBESAT,                          /* CUBESAT: a small satellite with telemetry coming down (SAT has the up arc) */
+    I_P25TRUNK,                         /* P25 TRUNK: a mast with stacked channels, the followed one filled */
+    I_PACKET,                           /* PACKET: a frame between two HDLC flags */
+    I_AWARD,                            /* AWARDS: a medal, a ribbon and a star */
+    I_MESSAGES,                         /* MESSAGES: a form page with ruled lines (MAIL has the envelope) */
+
+    I_NETS,                             /* NETS: a schedule page with a clock (net calendar) */
+    I_WWV,                              /* WWV: a broadcast tower sending a clock's time (receive the time signal) */
+    I_BEACONS,                          /* BEACONS: a source with waves radiating each side */
+    I_SELCAL,                           /* SELCAL: two tone pulses of two tones, an alert ring between them */
+    I_ALE,                              /* ALE: a tower hailing another, a handshake arrow between them */
+    I_DSC,                              /* DSC: a life-buoy (a ring with four lashings): marine distress */
+    I_NETVOICE,                         /* NET VOICE: a globe with sound waves and a small mic (voice over a network) */
 };
 
 static lv_layer_t *ilayer;
@@ -356,6 +376,13 @@ static void draw_digi_icon(enum icon ic)
         ln(4, 6, 20, 18, 2);
         ln(36, 6, 20, 18, 2);
         break;
+    case I_MESSAGES:                    /* a message form: a page with ruled lines */
+        rect(8, 2, 24, 27, 2, 0);
+        ln(12, 9, 28, 9, 2);
+        ln(12, 14, 28, 14, 2);
+        ln(12, 19, 28, 19, 2);
+        ln(12, 24, 23, 24, 2);
+        break;
     case I_CLOCK:                       /* a clock face */
         arc(20, 15, 13, 0, 360, 2);
         ln(20, 15, 20, 6, 2);
@@ -411,6 +438,16 @@ static void draw_digi_icon(enum icon ic)
         ln(16, 27, 14, 31, 2);
         ln(22, 27, 20, 31, 2);
         ln(28, 27, 26, 31, 2);
+        break;
+    case I_AWARD:                       /* a medal: a ribbon and a star */
+        ln(15, 1, 18, 12, 2);
+        ln(25, 1, 22, 12, 2);
+        arc(20, 20, 10, 0, 360, 2);
+        ln(20, 14, 24, 25, 2);
+        ln(24, 25, 14, 18, 2);
+        ln(14, 18, 26, 18, 2);
+        ln(26, 18, 16, 25, 2);
+        ln(16, 25, 20, 14, 2);
         break;
     case I_TREE:                        /* a park's tree */
         ln(20, 1, 8, 22, 2);
@@ -507,6 +544,16 @@ static void draw_digi_icon(enum icon ic)
         ln(35, 24, 39, 24, 2);
         break;
     }
+    case I_NWRSAME: {                   /* a weather alert: a warning triangle with a bang, broadcast waves beside it */
+        static const int8_t tri[] = { 12, 2, 2, 24, 22, 24, 12, 2 };
+
+        poly(tri, 4, 2);
+        ln(12, 9, 12, 17, 2);           /* the bang */
+        rect(11, 20, 2, 2, 1, 1);
+        arc(28, 13, 6, 300, 60, 2);     /* two broadcast arcs */
+        arc(28, 13, 11, 310, 50, 2);
+        break;
+    }
     case I_JT9:                         /* nine slow tones, a minute's arc over them */
         for (int i = 0; i < 9; i++) {
             static const int tone[] = { 3, 0, 5, 2, 8, 1, 6, 4, 7 };
@@ -547,6 +594,137 @@ static void draw_digi_icon(enum icon ic)
         rect(32, 12, 6, 6, 0, 1);
         rect(23, 21, 6, 6, 0, 1);
         rect(32, 21, 6, 6, 0, 1);
+        break;
+    case I_MAP:                         /* a folded street map with a route and a stop */
+        rect(2, 5, 36, 20, 2, 0);
+        ln(14, 5, 14, 25, 2);           /* the folds */
+        ln(26, 5, 26, 25, 2);
+        ln(6, 21, 12, 12, 2);           /* the route, a zigzag */
+        ln(12, 12, 20, 16, 2);
+        ln(20, 16, 31, 9, 2);
+        arc(31, 9, 2, 0, 360, 2);       /* the destination */
+        break;
+    case I_PROP:                        /* a sky-wave hop: the ionosphere, the arc, the ground and two masts */
+        ln(9, 6, 31, 6, 2);             /* the reflecting layer */
+        arc(20, 29, 17, 210, 330, 2);   /* the signal's dome up to it and back */
+        ln(2, 27, 38, 27, 2);           /* the ground */
+        ln(7, 27, 7, 21, 2);            /* the near mast */
+        ln(33, 27, 33, 21, 2);          /* the far mast */
+        break;
+    case I_TRACK: {                     /* a winding road with two repeater masts on it */
+        static const int8_t road[] = { 2, 28, 11, 22, 20, 20, 29, 12, 38, 5 };
+
+        poly(road, 5, 3);
+        ln(11, 22, 11, 15, 2);
+        arc(11, 14, 3, 200, 340, 1);
+        ln(29, 12, 29, 5, 2);
+        arc(29, 4, 3, 200, 340, 1);
+        break;
+    }
+    case I_DXC:                         /* a DX cluster: a hub with spots radiating out */
+        arc(20, 15, 4, 0, 360, 2);
+        ln(20, 15, 6, 5, 2);
+        rect(2, 1, 5, 5, 1, 1);
+        ln(20, 15, 34, 5, 2);
+        rect(33, 1, 5, 5, 1, 1);
+        ln(20, 15, 6, 25, 2);
+        rect(2, 24, 5, 5, 1, 1);
+        ln(20, 15, 34, 25, 2);
+        rect(33, 24, 5, 5, 1, 1);
+        break;
+    case I_CUBESAT:                     /* a small satellite with telemetry coming down */
+        rect(13, 6, 12, 12, 1, 1);      /* the cube */
+        ln(19, 6, 19, 1, 2);            /* the whip antenna */
+        rect(27, 8, 10, 8, 0, 0);       /* a solar panel */
+        ln(25, 12, 27, 12, 2);
+        arc(19, 20, 5, 20, 160, 2);     /* the downlink, waves falling */
+        arc(19, 20, 9, 20, 160, 2);
+        break;
+    case I_P25TRUNK:                    /* a trunked system: a mast, its channels, the one being followed filled */
+        ln(8, 4, 8, 28, 2);             /* the mast */
+        ln(3, 28, 13, 28, 2);           /* the base */
+        ln(8, 9, 20, 9, 2);             /* the channels */
+        ln(8, 15, 26, 15, 2);
+        ln(8, 21, 20, 21, 2);
+        rect(28, 12, 7, 7, 1, 1);       /* the channel being followed */
+        arc(8, 6, 6, 300, 360, 2);      /* waves from the top */
+        arc(8, 6, 11, 300, 350, 2);
+        break;
+    case I_PACKET:                      /* a frame between two HDLC flags */
+        ln(3, 6, 3, 26, 2);             /* left flag staff */
+        ln(3, 6, 8, 11, 2);
+        ln(3, 16, 8, 11, 2);
+        rect(12, 8, 16, 16, 2, 0);      /* the frame */
+        ln(16, 14, 24, 14, 2);          /* data in it */
+        ln(16, 19, 22, 19, 2);
+        ln(37, 6, 37, 26, 2);           /* right flag staff */
+        ln(37, 6, 32, 11, 2);
+        ln(37, 16, 32, 11, 2);
+        break;
+
+    case I_NETS:                        /* a schedule page with a clock: a net calendar */
+        rect(4, 2, 26, 26, 2, 0);
+        ln(8, 10, 26, 10, 2);
+        ln(8, 16, 26, 16, 2);
+        ln(8, 22, 20, 22, 2);
+        arc(31, 9, 6, 0, 360, 2);
+        ln(31, 9, 31, 5, 2);
+        ln(31, 9, 34, 11, 2);
+        break;
+    case I_WWV:                         /* a clock on the left, its time going out on radio waves */
+        arc(12, 15, 8, 0, 360, 2);      /* the clock face */
+        ln(12, 15, 12, 9, 2);           /* the hour hand */
+        ln(12, 15, 16, 17, 2);          /* the minute hand */
+        arc(24, 15, 5, 305, 55, 2);     /* waves to the right */
+        arc(24, 15, 10, 305, 55, 2);
+        arc(24, 15, 15, 305, 55, 2);
+        break;
+    case I_BEACONS:                     /* a beacon broadcasting: a dot with waves each side */
+        rect(18, 14, 4, 4, 2, 1);
+        arc(20, 16, 6, 300, 60, 2);
+        arc(20, 16, 11, 305, 55, 2);
+        arc(20, 16, 16, 310, 50, 2);
+        arc(20, 16, 6, 120, 240, 2);
+        arc(20, 16, 11, 125, 235, 2);
+        arc(20, 16, 16, 130, 230, 2);
+        break;
+    case I_SELCAL:                      /* two tone pulses of two tones, an alert ring in the gap */
+        rect(3, 9, 5, 18, 2, 1);
+        rect(10, 9, 5, 18, 2, 1);
+        rect(25, 9, 5, 18, 2, 1);
+        rect(32, 9, 5, 18, 2, 1);
+        arc(20, 7, 5, 0, 360, 2);
+        break;
+    case I_ALE:                         /* two stations hailing: masts, a link, a two-way arrow */
+        ln(7, 11, 3, 28, 2);            /* left mast */
+        ln(7, 11, 11, 28, 2);
+        ln(5, 20, 9, 20, 2);
+        ln(33, 11, 29, 28, 2);          /* right mast */
+        ln(33, 11, 37, 28, 2);
+        ln(31, 20, 35, 20, 2);
+        arc(7, 11, 5, 200, 340, 2);     /* each one calling */
+        arc(33, 11, 5, 200, 340, 2);
+        ln(11, 14, 29, 14, 2);          /* the link set up, both ways */
+        ln(11, 14, 15, 11, 2);
+        ln(11, 14, 15, 17, 2);
+        ln(29, 14, 25, 11, 2);
+        ln(29, 14, 25, 17, 2);
+        break;
+    case I_DSC:                         /* a life-buoy: a ring with four lashings (marine distress) */
+        arc(20, 15, 12, 0, 360, 3);
+        arc(20, 15, 6, 0, 360, 2);
+        ln(20, 3, 20, 9, 2);
+        ln(20, 21, 20, 27, 2);
+        ln(8, 15, 14, 15, 2);
+        ln(26, 15, 32, 15, 2);
+        break;
+    case I_NETVOICE:                    /* a globe, sound waves radiating from it (voice over a network) */
+        arc(12, 15, 9, 0, 360, 2);      /* the globe */
+        ln(3, 15, 21, 15, 1);           /* its equator */
+        ln(12, 6, 12, 24, 1);           /* its meridian */
+        arc(30, 15, 4, 120, 240, 2);    /* the voice: waves toward the globe */
+        arc(30, 15, 8, 120, 240, 2);
+        arc(30, 15, 12, 120, 240, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1139,6 +1317,13 @@ static void build_codeplug(void)
     cp_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
 }
 
+/* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (no TX key) */
+static void build_net_voice(void)
+{
+    pg.root = frame(0, tr(STR_NAV_DIGI_NETVOICE));
+    net_voice_ui_build(pg.root, BAR_H, go_back);        /* back to the DIGITAL list */
+}
+
 /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
 static void build_presets(void)
 {
@@ -1465,11 +1650,15 @@ static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_
 }
 
 /* the page numbers under the tiles, @n of them, @at the one shown, a touch
- * each, 75 px apart (60 with more than five), the last by the return key;
+ * each, 75 px apart, closer when they would not fit (seven: 54), the last
+ * by the return key;
  * and the return key */
 static void page_dots(int n, int at)
 {
     int gap = n > 5 ? 60 : 75;
+
+    if (n > 1 && (n - 1) * gap > 333 - 8)       /* the first one stays on the screen */
+        gap = (333 - 8) / (n - 1);
 
     for (int p = 0; p < n; p++) {
         int x = 333 - (n - 1 - p) * gap;
@@ -1480,7 +1669,7 @@ static void page_dots(int n, int at)
         lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(c, ui_c(p == at ? UI_FG : UI_FAINT), 0);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_ext_click_area(c, 12);
+        lv_obj_set_ext_click_area(c, gap < 58 ? (gap - 34) / 2 : 12);
         lv_obj_add_event_cb(c, on_page_no, LV_EVENT_CLICKED, (void *)(intptr_t)p);
         lv_snprintf(t, sizeof t, "%d", p + 1);
         l = ui_text(c, &ui_font_bold_18, p == at ? UI_BG0 : UI_DIM, t);
@@ -1515,11 +1704,27 @@ static enum icon digi_icon(enum page p)
     case P_OLIVIA: return I_OLIVIA;
     case P_JS8: return I_JS8;
     case P_JT9: return I_JT9;
+    case P_P25TRUNK: return I_P25TRUNK;
     case P_CWSKIM: return I_CWSKIM;
+    case P_NWRSAME: return I_NWRSAME;
     case P_WEFAX: return I_WEFAX;
     case P_XARA: return I_XARA;
     case P_HAMCLOCK: return I_HAMCLOCK;
     case P_FREEDV: return I_FREEDV;
+    case P_MAP: return I_MAP;
+    case P_PROP: return I_PROP;
+    case P_DXC: return I_DXC;
+    case P_CUBESAT: return I_CUBESAT;
+    case P_PACKET: return I_PACKET;
+    case P_MESSAGES: return I_MESSAGES;
+
+    case P_NETVOICE: return I_NETVOICE;
+    case P_NETS: return I_NETS;
+    case P_WWV: return I_WWV;
+    case P_BEACONS: return I_BEACONS;
+    case P_SELCAL: return I_SELCAL;
+    case P_ALE: return I_ALE;
+    case P_DSC: return I_DSC;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;
@@ -1539,9 +1744,11 @@ static enum icon digi_icon(enum page p)
     case P_WORLD: return I_CLOCK;
     case P_SAT: return I_SAT;
     case P_POTA: return I_TREE;
+    case P_AWARDS: return I_AWARD;
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
+    case P_ROUTE: return I_TRACK;
     case P_CODEPLUG: return I_CODEPLUG;
     case P_PRESETS: return I_PRESET;
     case P_WEATHER: return I_CLOUD;
@@ -2803,6 +3010,8 @@ const char *menu_ui_page(void)
 
 int menu_ui_input(const struct input_event *e)
 {
+    if (stn_ui_input(e))                /* the station page, over any page and the main screen */
+        return 1;
     if (pg.at == P_NONE || menu_nav_radios(e->type, e->id))
         return 0;                       /* the AF knob: the radio's, on every page */
     /* a popup over the page (the FUNCTION key's, My Station's entry):
@@ -3127,6 +3336,8 @@ void menu_ui_update(int dv)
             rptdir_ui_closed();         /* the search stopped, its memory back */
         if (pg.at == P_CODEPLUG)
             cp_ui_closed();             /* a question under way dropped */
+        if (pg.at == P_NETVOICE)
+            net_voice_ui_closed();      /* its card buffer let go */
         if (pg.at == P_PRESETS)
             preset_ui_closed();         /* a read under way let go, its buffer back */
         if (pg.at == P_VMEM)
@@ -3252,6 +3463,8 @@ void menu_ui_update(int dv)
                 build_rptdir();
             else if (pg.at == P_CODEPLUG)
                 build_codeplug();
+            else if (pg.at == P_NETVOICE)
+                build_net_voice();
             else if (pg.at == P_PRESETS)
                 build_presets();
             else if (pg.at == P_VMEM)
@@ -3372,6 +3585,8 @@ void menu_ui_update(int dv)
         rptdir_ui_update();
     if (pg.at == P_CODEPLUG)
         cp_ui_update();
+    if (pg.at == P_NETVOICE)
+        net_voice_ui_update();
     if (pg.at == P_PRESETS)
         preset_ui_update();
     if (pg.at == P_VMEM)

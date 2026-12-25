@@ -240,7 +240,7 @@ int radio_pbt_ok(int mode)
     if (ssb_rx_active(mode, dsp_from_sd))
         return 0;                       /* DSB, ISB: fixed passbands */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
-           mode == RADIO_RTTY;
+           mode == RADIO_RTTY || mode == RADIO_RTTYR;
 }
 
 int radio_shape_of(int mode)
@@ -510,8 +510,10 @@ int radio_rx_side(int *carrier, int *lower, int *bfo)
     if (!radio.rx)
         return 0;
     *carrier = radio.mode == RADIO_AM || radio.mode == RADIO_FM;
+    /* RTTY-R hears the upper sideband (not "lower"); its mark is still 2125 */
     *lower = radio.mode == RADIO_LSB || radio.mode == RADIO_RTTY;
-    *bfo = radio.mode == RADIO_CW || radio.mode == RADIO_CWR ? 600 : radio.mode == RADIO_RTTY ? 2125 : 0;
+    *bfo = radio.mode == RADIO_CW || radio.mode == RADIO_CWR ? 600
+           : radio.mode == RADIO_RTTY || radio.mode == RADIO_RTTYR ? 2125 : 0;
     return 1;
 }
 
@@ -535,7 +537,7 @@ int radio_rx_passband(int *lo, int *hi)
     switch (radio.mode) {
     case RADIO_USB: *lo = 300; *hi = 300 + (p ? p : ssb[f]); break;
     case RADIO_LSB: *lo = -300 - (p ? p : ssb[f]); *hi = -300; break;
-    case RADIO_CW: case RADIO_CWR: case RADIO_RTTY:
+    case RADIO_CW: case RADIO_CWR: case RADIO_RTTY: case RADIO_RTTYR:
         w = p ? p : cw[sl];
         *lo = -w / 2, *hi = w / 2;
         break;

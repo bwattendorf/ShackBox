@@ -40,7 +40,7 @@
 #include "lvgl.h"
 
 #define UI_MODE_PAGE  8                 /* modes a page */
-#define UI_MODE_MAX   16
+#define UI_MODE_MAX   24                /* up to three pages (17 with RTTY-R + FreeDV) */
 #define UI_FILTER_MAX 5
 
 struct ui_mode_item {

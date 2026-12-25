@@ -29,7 +29,24 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_JS8,                      /* MENU > DIGITAL > JS8: JS8 receive; its send TX-locked (js8_ui.h) */
             /* card apps from the start (app_tiles.h), each a tile of DIGITAL's */
             P_CWSKIM, P_WEFAX, P_JT9, P_XARA, P_HAMCLOCK, P_FREEDV,
+            P_MAP,                      /* MENU > DIGITAL > MAP: the offline street map app (apps/map) */
+            P_PROP,                     /* MENU > DIGITAL > PROP: the HF propagation estimate (prop_ui.h; never transmits) */
+            P_ROUTE,                    /* MENU > DIGITAL > ROUTE: repeaters along your route (route_ui.h; never transmits) */
+            P_DXC,                      /* MENU > DIGITAL > DX CLUSTER: DX spots over Wi-Fi (dxc_ui.h; receive only) */
+            P_CUBESAT,                  /* MENU > DIGITAL > CUBESAT: 1200 bps BPSK satellite telemetry (receive only) */
+            P_P25TRUNK,                 /* MENU > DIGITAL > P25 TRUNK: P25 Phase 1 trunk follower (receive only) */
+            P_PACKET,                   /* MENU > DIGITAL > PACKET: the packet monitor (packet_ui.h; receive only) */
+            P_AWARDS,                   /* MENU > DIGITAL > AWARDS: award progress from the log (apps/awards; receive only) */
+            P_MESSAGES,                 /* MENU > DIGITAL > MESSAGES: radiogram and ICS-213 forms (messages_ui.h; never transmits) */
+            P_NETS,                     /* MENU > DIGITAL > NETS: the net finder (apps/nets; never transmits) */
+            P_WWV,                      /* MENU > DIGITAL > WWV: WWV/WWVH time signals (wwv_ui.h; receive only) */
+            P_BEACONS,                  /* MENU > DIGITAL > BEACONS: the NCDXF/IARU HF beacon monitor (beacons_ui.h) */
+            P_SELCAL,                   /* MENU > DIGITAL > SELCAL: airband SELCAL alert (apps/selcal), RX only */
+            P_NWRSAME,                  /* MENU > DIGITAL > NWR SAME: NOAA Weather Radio alerts (apps/nwrsame, receive only) */
+            P_ALE,                      /* MENU > DIGITAL > ALE: 2G ALE receive (ale_app.c; receive only) */
             P_CODEPLUG,                 /* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
+            P_DSC,                      /* MENU > DIGITAL > DSC: marine DSC receive (dsc_ui.h; receive only) */
+            P_NETVOICE,                 /* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (net_voice_ui.h; no TX key) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
@@ -61,13 +78,13 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 45
+#define MENU_DIGI_N 62
 
 /* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a
  * group a page; every mode on one tile (tests/test_menu_nav.c) */
 #define MENU_TILES 10
-#define MENU_DIGI_PAGES 6
+#define MENU_DIGI_PAGES 7
 #define MENU_DIGI_DV 5                  /* the page of the digital voice modes and apps */
 extern const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES];     /* enum page */
 extern const uint16_t menu_digi_groups[MENU_DIGI_PAGES];               /* the pages' names: tr_id() */

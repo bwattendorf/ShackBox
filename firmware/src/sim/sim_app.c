@@ -18,6 +18,7 @@
 #include "task.h"
 #include "app_kit.h"
 #include "board.h"
+#include "charger.h"
 #include "gps.h"
 #include "handover.h"
 #include "host.h"
@@ -25,6 +26,7 @@
 #include "kit_launch.h"
 #include "kit_page.h"
 #include "kit_radio.h"
+#include "kit_station.h"
 #include "kit_ui.h"
 #include "kit_wifi.h"
 #include "launch.h"
@@ -38,6 +40,7 @@
 #include "settings.h"
 #include "sim.h"
 #include "ui_inject.h"
+#include "stn_ui.h"
 #include "wifi.h"
 
 static int exiting, gone;
@@ -46,6 +49,20 @@ static int exiting, gone;
 void app_kit_exit(void) { exiting = 1; }
 int app_kit_exiting(void) { return exiting; }
 int app_kit_radio_up(void) { return radio.hz != 0; }
+
+/* the RAM a card app may borrow (apps/kit/app_kit.c lends BOOT.BIN's spare
+ * here): one fixed block, enough for an app that reads a log (AWARDS) */
+int app_kit_spans(struct app_kit_span *out, int max)
+{
+    static uint8_t pool[640 * 1024];
+
+    if (max < 1 || !out)
+        return 0;
+    out[0].at = pool;
+    out[0].len = sizeof pool;
+    out[0].what = "sim pool";
+    return 1;
+}
 
 /* drivers' and the console's, which a card app calls and the PC has no need of */
 void gps_init(void) { }                 /* the made-up GPS runs already (sim_common.c) */
@@ -92,7 +109,9 @@ void sim_step(void)
     struct input_event e;
 
     while (ui_inject_get(&e)) {
-        if (app_def.shell)
+        if (app_def.station && app_def.station->input(&e))
+            ;
+        else if (app_def.shell)
             app_def.shell->input(&e);
         else if (app_def.input)
             app_def.input(&e);
@@ -113,6 +132,8 @@ void sim_step(void)
         settings_poll();
         if (app_def.shell)
             app_def.shell->card_turn();
+        if (app_def.station)
+            app_def.station->card_turn();
         if (app_def.card_poll)
             app_def.card_poll();
         if (exiting && !(app_def.card_busy && app_def.card_busy()))
@@ -120,6 +141,8 @@ void sim_step(void)
     }
     if (sim_ms % 100 == 0) {
         sim_hw_poll();
+        if (sim_ms % 1000 == 0)
+            charger_poll();             /* once a second, as app_kit.c: the made-up battery on the status bar */
         if (app_def.gui_tick)
             app_def.gui_tick();
     }
@@ -168,6 +191,13 @@ int sim_command(char *line)
         if (r == CMD_OK)
             return 0;
     }
+    if (same_text(argv[0], "stn") && argc == 2) {       /* "stn page": as ShackBox's (stn_ui_say); "stn CALL": the kit's one call */
+        if (same_text(argv[1], "page"))
+            stn_ui_say();
+        else
+            kit_station_open(argv[1]);
+        return 0;
+    }
     for (int i = 0; i < app_def.n_commands; i++)
         if (same_text(argv[0], app_def.commands[i].name) &&
             app_def.commands[i].run(argc - 1, argv + 1) != CMD_USAGE) {
@@ -207,13 +237,15 @@ int main(int argc, char **argv)
             bad |= mode < 0;
         } else if (!strcmp(argv[i], "-v"))
             sim_verbose = 1;
+        else if (!strcmp(argv[i], "-l"))
+            sim_card_lang = 1;
         else if (argv[i][0] == '-' || n == 16)
             bad = 1;
         else
             scripts[n++] = argv[i];
     }
     if (bad || !n) {
-        fprintf(stderr, "usage: %s-sim [-o DIR] [-c CARD] [-v] [-f HZ MODE] [-a KEY=VALUE] SCRIPT ...\n", app_def.name);
+        fprintf(stderr, "usage: %s-sim [-o DIR] [-c CARD] [-v] [-l] [-f HZ MODE] [-a KEY=VALUE] SCRIPT ...\n", app_def.name);
         return 2;
     }
     sim_mkdirs(sim_out);
@@ -237,6 +269,7 @@ int main(int argc, char **argv)
     sim_card_load(card, root);
     card_open();
     settings_load();
+    sim_choose_lang();
     sdp_start();
     if (app_def.shell)
         app_def.shell->card();

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2747 strings, 51985 bytes (the same text kept once) */
+/* 3265 strings, 61117 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -94,6 +94,7 @@ const char lang_en_pool[] =
     "Scout stopped:\nthis page has the receiver" "\0"
     "FOX" "\0"
     "ACARS" "\0"
+    "DSC" "\0"
     "CONTEST" "\0"
     "EMERGENCY" "\0"
     "POCSAG" "\0"
@@ -270,15 +271,15 @@ const char lang_en_pool[] =
     "Voice Modes" "\0"
     "Setup Wizard" "\0"
     "Online Update" "\0"
-    "receive; send locked" "\0"
+    "receive and send" "\0"
     "decoder" "\0"
     "decoder; TX line" "\0"
     "PSK31/PSK63 receive" "\0"
     "receive, 2 min slots" "\0"
     "receive, 144.390" "\0"
-    "monitor, mail; TX locked" "\0"
+    "monitor, mail, answering" "\0"
     "Feld Hell, FM Hell receive" "\0"
-    "Martin/Scottie/Robot/PD RX; send locked" "\0"
+    "Martin/Scottie/Robot/PD; send" "\0"
     "DTMF to Wi-Fi; receive only" "\0"
     "world map, gray line, heard" "\0"
     "multimeter via Wi-Fi bridge" "\0"
@@ -288,6 +289,7 @@ const char lang_en_pool[] =
     "FT8 band watch on the map; RX only" "\0"
     "fox hunt: strength map; RX only" "\0"
     "airband aircraft messages; RX only" "\0"
+    "marine distress and safety calls; RX only" "\0"
     "Field Day and contest log; no TX" "\0"
     "ARES go-kit: nets, log; RX only" "\0"
     "pager messages (DAPNET); RX only" "\0"
@@ -298,10 +300,10 @@ const char lang_en_pool[] =
     "zones, channels, call search and nearest, from CODEPLUG.BIN" "\0"
     "receive and mic audio clips on the card" "\0"
     "Field Day log shared over Wi-Fi" "\0"
-    "ARQ data session (locked)" "\0"
+    "ARQ data session" "\0"
     "Winlink mail (CMS over Wi-Fi, ARDOP)" "\0"
     "Winlink gateways, nearest first" "\0"
-    "the PC's USB sound on the air (locked)" "\0"
+    "the PC's USB sound on the air" "\0"
     "XARA and other programs on the card" "\0"
     "Morse trainer and game (speaker only)" "\0"
     "Decoders" "\0"
@@ -310,6 +312,7 @@ const char lang_en_pool[] =
     "Tools" "\0"
     "More decoders" "\0"
     "Digital voice" "\0"
+    "Planning and awards" "\0"
     "WL GW" "\0"
     "CW MEM" "\0"
     "Japan (locked)" "\0"
@@ -431,6 +434,9 @@ const char lang_en_pool[] =
     "USB charger" "\0"
     "Apple" "\0"
     "special" "\0"
+    "~%d h %d m" "\0"
+    "~%d m" "\0"
+    "measuring..." "\0"
     "SPK" "\0"
     "HEADSET" "\0"
     "BOTH" "\0"
@@ -512,8 +518,8 @@ const char lang_en_pool[] =
     "%s (card)" "\0"
     "reading %s" "\0"
     "Start-up Morse" "\0"
-    "Start-up Morse plays at power-up on Dec 24 and 25 only, on the speaker." "\0"
-    "Plays at power-up on Dec 24-25. {MYCALL}: your call (SET > My Station)" "\0"
+    "Start-up Morse plays at power-up from Dec 24 to Jan 1, on the speaker." "\0"
+    "Plays at power-up on Dec 24 to Jan 1. {MYCALL}: your call (SET > My Station)" "\0"
     "Classic" "\0"
     "Night" "\0"
     "High contrast" "\0"
@@ -617,6 +623,23 @@ const char lang_en_pool[] =
     "All set" "\0"
     "Call %s, grid %s" "\0"
     "Transmit is OFF. Turned on (SET > Function > Transmit) it gives full power, 100 % (10 W). 70 cm still needs testing." "\0"
+    "Screen language: %s" "\0"
+    "English, or a translation on the card (LANG.TXT). Change it in SET > Display > Language too. It takes effect at the next start." "\0"
+    "Clock" "\0"
+    "The clock is the GPS's time. AUTO (GPS) sets your time zone from the GPS; TIME SET opens SET > Time Set for a manual offset." "\0"
+    "UTC: %s" "\0"
+    "Local: %s" "\0"
+    "Offset: %s" "\0"
+    "UTC offset: Auto (GPS)" "\0"
+    "Card: %s" "\0"
+    "in" "\0"
+    "Settings saved: %s" "\0"
+    "yes" "\0"
+    "no" "\0"
+    "Size: %s" "\0"
+    "ShackBox reads and writes this card: settings, logs, maps and apps live here." "\0"
+    "No SD card. ShackBox keeps its settings, logs and apps on the card. Put one in and restart." "\0"
+    "The card is in but settings could not be saved. Try another card: a fake or failing card loses logs." "\0"
     "RX Bass/Treble" "\0"
     "not yet: no EQ in the audio path" "\0"
     "AM/FM HPF/LPF" "\0"
@@ -896,7 +919,6 @@ const char lang_en_pool[] =
     "%s %d x %d" "\0"
     "Icom's picture format is not documented: data kept raw" "\0"
     "CAPTURE" "\0"
-    "TX locked" "\0"
     "Nothing received yet" "\0"
     "JPEG" "\0"
     "keeping" "\0"
@@ -968,7 +990,7 @@ const char lang_en_pool[] =
     "one line a caller" "\0"
     "Received" "\0"
     "BK, EMR, DV Data TX, TX Call Sign, Auto Reply:" "\0"
-    "TX locked (bench check first)" "\0"
+    "Sending needs SET > Function > Transmit ON" "\0"
     "%s  (SET > My Station)" "\0"
     "none: CSQL keeps all quiet" "\0"
     "none (SET > My Station)" "\0"
@@ -1061,6 +1083,9 @@ const char lang_en_pool[] =
     "LINK" "\0"
     "HEARD" "\0"
     "RECENT" "\0"
+    "TX locked (bench check first)" "\0"
+    "RF TX ON: network calls go on the air" "\0"
+    "RF TX OFF (SETUP > RF)" "\0"
     "HOST" "\0"
     "SETUP" "\0"
     "Hotspot network. My Call, DMR ID: SET > My Station" "\0"
@@ -1172,27 +1197,6 @@ const char lang_en_pool[] =
     "Starting the decoder" "\0"
     "AUTO: the pitch follows the strongest tone, 200-1400 Hz" "\0"
     "Pitch locked: touch a signal on the waterfall, or MULTI" "\0"
-    "SHIFT" "\0"
-    "BAUD" "\0"
-    "REV" "\0"
-    "UOS" "\0"
-    "RTTY TX: the line to send (OK sends, 63 at most)" "\0"
-    "RTTY TX: locked (bench check first)" "\0"
-    "RTTY send: pick USB or LSB (MODE): not sent in RTTY mode" "\0"
-    "%s Bd    mark %d Hz    space %d Hz    %s" "\0"
-    "SIGNAL" "\0"
-    "The decoder refused these tones: move the mark" "\0"
-    "No tone pair: touch the mark on the waterfall, or MULTI" "\0"
-    "Tones heard. No text? Try REV, another shift or baud" "\0"
-    "AFC" "\0"
-    "PSK TX: the line to send (OK sends, 48 at most)" "\0"
-    "PSK63" "\0"
-    "PSK31" "\0"
-    "IMD %s%d dB" "\0"
-    "%s   %d.%d Hz   Q %d%%   %s" "\0"
-    "The decoder refused this carrier: touch the signal" "\0"
-    "No PSK heard here: touch the signal on the waterfall, or MULTI" "\0"
-    "Receiving. Text garbled? Try %s" "\0"
     "IN / OUT: the RADAR's range" "\0"
     "APRS: 144.390 MHz FM is not available" "\0"
     "APRS: 144.390 MHz FM" "\0"
@@ -1215,6 +1219,15 @@ const char lang_en_pool[] =
     "%s is near: %u.%u km" "\0"
     "%s gives %s: touch QSY to listen" "\0"
     "%s asks for a QSY to %s: touch QSY to listen" "\0"
+    "TX+" "\0"
+    "APRS transmit" "\0"
+    "Smart beacon" "\0"
+    "Digipeater" "\0"
+    "On" "\0"
+    "Fill-in" "\0"
+    "Wide" "\0"
+    "Beacons more often moving, less when parked, and on a turn" "\0"
+    "Repeats heard frames (6 m up, FM); off until the bench check" "\0"
     "WSPR: can't tune there" "\0"
     "WSPR: %lu.%04lu MHz USB" "\0"
     "MARS" "\0"
@@ -1369,109 +1382,6 @@ const char lang_en_pool[] =
     "RTTY: the radio in RTTY, USB or LSB" "\0"
     "CW: the radio in CW or SSB" "\0"
     "The squelch is closed: no audio to decode (SQL to 0)" "\0"
-    "Read a real Feld Hell recording on the PC; not yet on the air. TX locked" "\0"
-    "SLIP" "\0"
-    "CONTRAST" "\0"
-    "FSK" "\0"
-    "FSK-R" "\0"
-    "FSK Hell TX: the line to send (OK sends, 48 at most)" "\0"
-    "FSK Hell TX: locked (bench check first)" "\0"
-    "HELL TX: FSK or FSK-R only (Feld Hell needs the ARM's transmit audio)" "\0"
-    "FELD" "\0"
-    "Feld Hell   tone %d Hz   %s   clock %s" "\0"
-    "no signal" "\0"
-    "FM Hell (FSK)   ink %d, blank %d Hz   %s   clock %s" "\0"
-    "HELL: the radio in USB or LSB" "\0"
-    "Starting the receiver" "\0"
-    "The receiver refused the tone" "\0"
-    "AUTO is following the text (lost %lu)" "\0"
-    "Signal: AUTO stands the letters up after a few seconds of text" "\0"
-    "Signal: SLIP until the letters stand upright, or AUTO" "\0"
-    "Listening: touch the signal on the waterfall, or MULTI" "\0"
-    "Feld Hell TX: the line to send (OK sends, 48 at most)" "\0"
-    "Feld Hell TX: locked (bench check first)" "\0"
-    "Feld Hell TX: refused (the radio's own transmit audio is not enabled yet, or busy)" "\0"
-    "HELL TX: Feld Hell only here (MODE to FELD)" "\0"
-    "WAITING" "\0"
-    "DONE" "\0"
-    "LOST" "\0"
-    "SAVED FILE" "\0"
-    "SSTV: no card" "\0"
-    "SSTV: nothing to save" "\0"
-    "SSTV: saved already" "\0"
-    "SSTV: a picture is coming in" "\0"
-    "SSTV: no pictures saved yet" "\0"
-    "SSTV: reading the card" "\0"
-    "VIEW: the saved pictures" "\0"
-    "Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal. TX locked (bench check first)" "\0"
-    "AUTO SAVE" "\0"
-    "TX locked\n(bench first)" "\0"
-    "SSTV: the radio in USB, LSB or FM" "\0"
-    "VIS: none yet" "\0"
-    "Line %d of %d, %d lost" "\0"
-    "Line %d of %d" "\0"
-    "Audio %d dB" "\0"
-    "not saved" "\0"
-    "Saving..." "\0"
-    "Reading..." "\0"
-    "LIVE" "\0"
-    "The picture is not saved: VIEW again to drop it" "\0"
-    "Saved picture %d of %d: MULTI or a touch, the next; VIEW, back" "\0"
-    "Receiving: about %d s left" "\0"
-    "The signal's sync was lost: listening for the next VIS" "\0"
-    "Picture done: listening for the next VIS" "\0"
-    "Listening for a VIS: Martin, Scottie, Robot 36/72, PD" "\0"
-    "KINDS" "\0"
-    "STATIONS" "\0"
-    "MSGS" "\0"
-    "FILTER" "\0"
-    "SD" "\0"
-    "All hidden by FILTER" "\0"
-    "No messages yet" "\0"
-    "A message shows here once its header ZCZC B1B2B3B4 came in whole." "\0"
-    "%02d:%02d  %lu.%lu kHz  %d lost%s%s%s" "\0"
-    "  CUT SHORT" "\0"
-    "Hiding %d kind%s and %d station%s. A B D L (green) and serial 00 are never hidden." "\0"
-    "Nothing hidden. A B D L (green) and serial 00 are never hidden." "\0"
-    "NAVTEX  centre %d Hz  %s%s  AFC %+d Hz" "\0"
-    "PHASED" "\0"
-    "hunting" "\0"
-    " REV" "\0"
-    "NAVTEX: the radio in USB (TUNE)" "\0"
-    "The decoder refused this centre: touch the waterfall" "\0"
-    "%d of %d messages shown: %d hidden by FILTER" "\0"
-    "Receiving a message" "\0"
-    "In step: waiting for ZCZC" "\0"
-    "Hunting for phasing: stations send on a schedule" "\0"
-    "AOS" "\0"
-    "MAX" "\0"
-    "TRACK" "\0"
-    "No SD card" "\0"
-    "Not enough memory: close the page, try again" "\0"
-    "No UTC yet: passes need the GPS's time" "\0"
-    "No GPS fix and no grid in SET > My Station" "\0"
-    "UP" "\0"
-    "AOS %s %d°  LOS %s %d°" "\0"
-    "No pass in the next 24 hours" "\0"
-    "Az %d.%d°  El %s%d.%d°" "\0"
-    "%d km   %s%d.%02d km/s" "\0"
-    "RX %s %s" "\0"
-    "down %s  Doppler %+d Hz" "\0"
-    "TRACK: receiver set to %s" "\0"
-    "Place from the grid (no GPS fix): times approximate" "\0"
-    "Searching %d of %d" "\0"
-    "Reading %s" "\0"
-    "No %s on the card" "\0"
-    "%s or %s too long (48 kB / 8 kB) or not read" "\0"
-    "No usable element sets in %s (or none listed in %s)" "\0"
-    "No downlink listed in %s" "\0"
-    "Elements over a week old: get a fresh %s" "\0"
-    "Elements over 30 days old: passes unreliable" "\0"
-    "Elements dated ahead of the clock: check the time" "\0"
-    "This satellite's elements give no position (decayed?)" "\0"
-    "TRACK: no downlink for it in %s" "\0"
-    "TRACK: waiting for the pass" "\0"
-    "TRACK: the downlink is outside the receiver's bands" "\0"
     "No %s\\%s on the card" "\0"
     "The spot is gone from the list: touch it again" "\0"
     "No UTC time from the GPS yet: not logged" "\0"
@@ -1514,6 +1424,7 @@ const char lang_en_pool[] =
     "contacts today (UTC) that count:\n%d more for the summit's points" "\0"
     "contacts today (UTC) that count:\n%d more for a valid activation" "\0"
     "Reading the spot list" "\0"
+    "No SD card" "\0"
     "Dupe, not counted. %s" "\0"
     "%d spots%s" "\0"
     "No spots in the list%s" "\0"
@@ -1552,56 +1463,6 @@ const char lang_en_pool[] =
     "stopped: FT8/WSPR page" "\0"
     "stopped: tuned away" "\0"
     "%d s: no room" "\0"
-    "%s\\%s: %u lines%s" "\0"
-    "RUN: a reading a second to the map and %s. Receive only." "\0"
-    "FOX: still writing the\nlast track to the card" "\0"
-    "FOX: not enough memory" "\0"
-    "MARK: no GPS fix,\nno place to mark from" "\0"
-    "Bearing %d° marked" "\0"
-    "CLEAR: touch again to\nempty the map (new file)" "\0"
-    "FOX: map emptied;\na new file from here" "\0"
-    "ATT: HF only so far\n(V/UHF: use RF)" "\0"
-    "RUN" "\0"
-    "PAUSE" "\0"
-    "MARK" "\0"
-    "ATT off" "\0"
-    "RF" "\0"
-    "no S-meter" "\0"
-    "scope %d dB" "\0"
-    "scope -" "\0"
-    "best %s" "\0"
-    "best -" "\0"
-    "guess %s %d°" "\0"
-    "guess -" "\0"
-    "cross %s %d°" "\0"
-    "cross -" "\0"
-    "BRG %d° (%u)" "\0"
-    "%u readings" "\0"
-    "Writing the last track to the card..." "\0"
-    ", %u lost" "\0"
-    "No GPS fix: strength still logged, with no position (not on the map)%s" "\0"
-    "%s: the track is not being saved%s" "\0"
-    "Card error" "\0"
-    "Logging...%s" "\0"
-    "No GPS fix: no map yet" "\0"
-    "ACARS: the radio cannot\nreceive AM there" "\0"
-    "CHAN" "\0"
-    "UTC     REG       FLIGHT   LB  TEXT" "\0"
-    "Receive only. Listening to or keeping airband data is restricted in some countries (UK, Germany; Japan: no divulging): your responsibility." "\0"
-    "%s  %s  label %s  block %c" "\0"
-    "%s UTC  %lu.%03lu MHz  %s%s" "\0"
-    "BCS ok" "\0"
-    "BCS FAILED: the text may be wrong" "\0"
-    ", incomplete" "\0"
-    "Position %s (UNCONFIRMED scaling; not on the map)" "\0"
-    "The radio is not in AM: CHAN tunes it" "\0"
-    "The squelch is closed: open it to hear ACARS" "\0"
-    "Starting the decoder..." "\0"
-    "The decoder refused the audio rate" "\0"
-    "good %u  BCS failed %u  CPU %d.%d%%%s" "\0"
-    "  receiving..." "\0"
-    "  card error" "\0"
-    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0"
     "RST + SERIAL" "\0"
     "RST + STATE" "\0"
     "RST + ZONE" "\0"
@@ -1718,50 +1579,7 @@ const char lang_en_pool[] =
     "held" "\0"
     "%d nets  %lu.%03lu MHz  %s" "\0"
     "Logged %d (card %u), last %s%s" "\0"
-    "POCSAG: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives" "\0"
-    "RIC" "\0"
-    "PAGER ADDRESS (RIC); empty: all" "\0"
-    "Not a pager address:\n1 to 2097151, or empty" "\0"
-    "UTC               RIC F BAUD TEXT" "\0"
-    "Receive only (transmit refused here). Listening to paging is not allowed everywhere, commercial paging above all: your responsibility." "\0"
-    "No pages yet" "\0"
-    "RIC %lu  function %d  %s  %u bit/s" "\0"
-    "%s UTC  %lu.%04lu MHz  %s" "\0"
-    "no errors" "\0"
-    "%u bits put right" "\0"
-    "%u bad codewords: the text may be wrong" "\0"
-    "(a tone-only page: no text)" "\0"
-    "The radio left the digital receive path: CHAN tunes it" "\0"
-    "The decoder refused the rate" "\0"
-    "No discriminator samples (ShackBox's DSP program?)" "\0"
-    "batches %lu  pages %lu  bad codewords %lu  CPU %d.%d%%" "\0"
-    "%lu.%04lu MHz   %d kept   %lu other RIC   %u saved%s" "\0"
-    "AIS: needs ShackBox's DSP\nprogram, and 162 MHz\nthe radio receives" "\0"
-    "MMSI" "\0"
-    "NAME" "\0"
-    "COG SOG" "\0"
-    "Receive only. AIS needs a 25 kHz channel; the DSP gives 12.5 kHz for now: near ships at best. Not for navigation." "\0"
-    "No GPS position" "\0"
-    "No ships yet" "\0"
-    "under way (engine)|at anchor|not under command|restricted manoeuvrability|constrained by draught|moored|aground|fishing|under way (sailing)" "\0"
-    "%lu.%lu km, bearing %d" "\0"
-    "Class %c  ship type %u  %s\nPosition %s  %s\nCourse, speed (kn) %s  heading %s\nHeard %s ago, %lu messages" "\0"
-    "bursts %lu  short %lu  card lost %lu  CPU %d.%d%%" "\0"
-    "%lu.%03lu MHz   ships %d   messages %lu   saved %lu%s" "\0"
-    "dPMR: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives" "\0"
-    "CH" "\0"
-    "POL" "\0"
-    "found" "\0"
-    "INV" "\0"
-    "NORM" "\0"
-    "Receive only. dPMR voice through the AMBE+2 decoder is untested: never heard from a real dPMR radio." "\0"
-    "The radio left the 6.25 kHz digital receive path: CH tunes it" "\0"
-    "headers %lu  frames %lu  CCH bad %lu  fixed %lu  bad %lu  voice %lu" "\0"
-    "%lu.%06lu MHz  dPMR  CC heard %s, this channel's %d" "\0"
-    "No call now" "\0"
-    "%s  M %d  frames %u (CCH bad %u)%s" "\0"
-    "  EMERGENCY" "\0"
-    "No calls yet" "\0"
+    "  card error" "\0"
     "MHz     Shift  Tone  Mode Distance     Call, name" "\0"
     "RANGE" "\0"
     "AHEAD" "\0"
@@ -1770,6 +1588,7 @@ const char lang_en_pool[] =
     "Nearest to the GPS position" "\0"
     "Nearest to grid %s (no GPS fix)" "\0"
     "No position: no GPS fix and no grid in SET > My Station" "\0"
+    "Reading %s" "\0"
     "No %s: put your own list there (docs/RPTDIR.md)" "\0"
     "%s is empty" "\0"
     "%s is too big to read" "\0"
@@ -1901,6 +1720,584 @@ const char lang_en_pool[] =
     "APRS TX: no GPS position" "\0"
     "APRS TX: FM only" "\0"
     "APRS TX: %s" "\0"
+    "OLIVIA" "\0"
+    "Olivia receive and send" "\0"
+    "Contact" "\0"
+    "Group" "\0"
+    "TX: bench lock on; a PTT sends the fixed %s" "\0"
+    "TX: open, not bench-checked; a PTT sends %s" "\0"
+    "Saved; a PTT sends it from now" "\0"
+    "Saved; sent once this mode's bench lock is off" "\0"
+    "%s: not taken (%s)" "\0"
+    "%s TX %s (%s)" "\0"
+    "ALL or a call sign" "\0"
+    "AUTO REPLY ON" "\0"
+    "REPLY TX" "\0"
+    "ON: answers calls to us heard direct; OFF after %lu min without a touch" "\0"
+    "Not ON: %s" "\0"
+    "OFF by itself: %s" "\0"
+    "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)" "\0"
+    "PC TX: receiving" "\0"
+    "PC TX: ON THE AIR (the PC's sound)" "\0"
+    "The PC's level: %d %% of full scale" "\0"
+    "Start the PC's sound, then touch TX: one touch, one transmission (USB or LSB, 30 s at most). It ends when the PC stops." "\0"
+    "PC TX: locked (bench check first)" "\0"
+    "PC TX: not now (the transmit source is off in this build, or something else is on the air)" "\0"
+    "PC TX: USB or LSB only" "\0"
+    "PC TX: the PC stopped, transmission over" "\0"
+    "PC TX: ended, the PC's sound at full scale: turn its level down" "\0"
+    "PC TX: ended, the PC's level could not be watched" "\0"
+    "PC TX: ended, the PC's USB link went" "\0"
+    "CAT ON" "\0"
+    "CAT OFF" "\0"
+    "CAT ON: the PC's PTT (CI-V) keys PC TX, USB or LSB, 30 s at most each. PTT off, the PC quiet or the USB link gone: off at once." "\0"
+    "Reading the card..." "\0"
+    "No apps on the card. With a PC, copy one (XARA.BIN) into the APPS folder in IC-705." "\0"
+    "Touch an app, then START. EXIT in the app comes back here." "\0"
+    "Starting %s..." "\0"
+    "%s not started: %s" "\0"
+    "%s is not installed. Copy it from the release's IC-705 / APPS folder to the same folder on the card, then START." "\0"
+    "not installed" "\0"
+    "refused: %s" "\0"
+    "may transmit (locked until bench-checked)" "\0"
+    "Instant replay is playing" "\0"
+    "A touch tunes the preset's frequency, mode and filter and opens its page. Presets never transmit." "\0"
+    "Pick a preset first" "\0"
+    "%d presets from %s" "\0"
+    "No %s: the %d shipped presets" "\0"
+    "%s over %d KB: the shipped presets" "\0"
+    "No card: the %d shipped presets" "\0"
+    "Line %d refused: %s" "\0"
+    "Line %d refused: %s; %d more refused" "\0"
+    "%s: %s %s" "\0"
+    "%s: %s %s\nnot set: %s" "\0"
+    "%s: outside the receiver's range, not tuned" "\0"
+    "%s: the radio cannot tune it in %s" "\0"
+    "FT8 offset %d Hz" "\0"
+    "%d WPM" "\0"
+    "pitch %d Hz" "\0"
+    "path %s" "\0"
+    "shift %s%d kHz" "\0"
+    "tone %d.%d Hz" "\0"
+    "DCS %03d" "\0"
+    "over 200 characters" "\0"
+    "fewer than 5 fields" "\0"
+    "bad name" "\0"
+    "bad frequency" "\0"
+    "unknown mode" "\0"
+    "filter not 1, 2 or 3" "\0"
+    "unknown page" "\0"
+    "a setting not key=value" "\0"
+    "unknown setting (never tx, power or ptt)" "\0"
+    "a setting out of range" "\0"
+    "a setting twice" "\0"
+    "a name already used" "\0"
+    "more than 32 presets" "\0"
+    "NAME" "\0"
+    "PLACE" "\0"
+    "WHERE" "\0"
+    "IDs" "\0"
+    "LOGS" "\0"
+    "ONLINE" "\0"
+    "LOOK UP" "\0"
+    "SAVED" "\0"
+    "STATION" "\0"
+    "looking ..." "\0"
+    "sent" "\0"
+    "your contact" "\0"
+    "code plug" "\0"
+    "call prefix" "\0"
+    "just now" "\0"
+    "%d min ago" "\0"
+    "%d h ago" "\0"
+    "%d days ago" "\0"
+    "not known: see below where it was looked for" "\0"
+    "its callsign is not known, only its ID" "\0"
+    "not a callsign" "\0"
+    "no country has this call's prefix" "\0"
+    "%sabout %lu km  %d° %s" "\0"
+    "(no distance: no GPS fix, no own grid set)" "\0"
+    "home" "\0"
+    "none known" "\0"
+    "not heard since the radio was switched on" "\0"
+    "heard here" "\0"
+    "in the text received here" "\0"
+    "this app keeps no list of what it heard" "\0"
+    "%d contact" "\0"
+    "%d contacts" "\0"
+    ", last %04d-%02d-%02d %s %s" "\0"
+    "(newest logs)" "\0"
+    "no contact with it in the card's logs" "\0"
+    "no contact with it in the newest logs" "\0"
+    "no log on the card yet" "\0"
+    "a log could not be read" "\0"
+    "app log" "\0"
+    "net log" "\0"
+    "POTA log" "\0"
+    "contest log" "\0"
+    "answer saved: DXCC %d, CQ %d, ITU %d" "\0"
+    "answer saved: see SAVED" "\0"
+    "no saved answer for it" "\0"
+    "no saved answers on the card" "\0"
+    "the saved answers could not be read" "\0"
+    "looking" "\0"
+    "found" "\0"
+    "not in it" "\0"
+    "damaged" "\0"
+    "needs its ID, not known" "\0"
+    "no memory: close a page" "\0"
+    "not in this version" "\0"
+    "being checked, try soon" "\0"
+    "LOOK UP needs a secure link that checks the server, which this version does not have. Nothing was sent." "\0"
+    "The online look-up is off (nothing was sent)" "\0"
+    "No Wi-Fi: not looked up" "\0"
+    "No login entered: not looked up" "\0"
+    "The service refused the login" "\0"
+    "QRZ gives the full record to its XML subscribers only" "\0"
+    "Today's limit of look-ups is reached" "\0"
+    "Too soon after the last look-up: try again shortly" "\0"
+    "The service does not have this call" "\0"
+    "Station page: not while sending or armed to send" "\0"
+    "Saved answers from the card, each as its service gave it. Nothing is fetched." "\0"
+    "from My Station" "\0"
+    "own" "\0"
+    "DUP" "\0"
+    "REV" "\0"
+    "Auto Repeater" "\0"
+    "Duplex Offset" "\0"
+    "USB console: dup offset 2m 600" "\0"
+    "Running" "\0"
+    "Offered" "\0"
+    "Notes" "\0"
+    "DOWNLOAD" "\0"
+    "INSTALL" "\0"
+    "GO BACK" "\0"
+    "%s (release %u, %s)" "\0"
+    "release" "\0"
+    "beta" "\0"
+    "Not checked: touch CHECK (over Wi-Fi, shackbox.app)" "\0"
+    "Checking shackbox.app ..." "\0"
+    "%s (release %u, %u files, %u KB): %s" "\0"
+    "newer" "\0"
+    "the same as this one" "\0"
+    "older than this one" "\0"
+    "on the other channel" "\0"
+    "cannot update this one" "\0"
+    "(no notes)" "\0"
+    "Nothing under way" "\0"
+    "Downloading: %u of %u KB" "\0"
+    "Downloaded and checked: touch INSTALL (the radio restarts)" "\0"
+    "Installing: do not switch off" "\0"
+    "Installed: restarting" "\0"
+    "Going back to the kept version: do not switch off" "\0"
+    "Back to the kept version: restarting" "\0"
+    "DOWNLOAD fetches it; nothing changes until INSTALL" "\0"
+    "This is the newest: nothing to do" "\0"
+    "No manifest: %s" "\0"
+    "Refused: the manifest is not signed by ShackBox's release key" "\0"
+    "Refused: the manifest is not valid (%d)" "\0"
+    "Refused: the loader (BOOT.BIN) is installed from the card only" "\0"
+    "Refused: it cannot update this release; use a card reader" "\0"
+    "Refused: this release is for a different radio model" "\0"
+    "Refused: the battery is low; charge it or connect power" "\0"
+    "Refused: Transmit is ON or keyed; turn Transmit OFF first" "\0"
+    "Nothing to go back to: no earlier version is kept" "\0"
+    "Cannot go back: a kept file is missing; nothing changed" "\0"
+    "Not enough room on the card for this update" "\0"
+    "A cut update is on the card: restart the radio to mend it" "\0"
+    "Not enough memory now: close other pages and try again" "\0"
+    "This build has no release key: nothing can be accepted" "\0"
+    "Card error %d: nothing installed" "\0"
+    "The card may hold a mix of versions: copy it with a card reader" "\0"
+    "Stopped (%d): the old version is kept" "\0"
+    "Stopped: a file did not match the signed manifest; old version kept" "\0"
+    "Stopped: a file was longer than the manifest says; old version kept" "\0"
+    "Stopped: the download was cut (%s); old version kept" "\0"
+    "Stopped: the battery got low; old version kept" "\0"
+    "Stopped: Transmit came ON; old version kept" "\0"
+    "Stopped: card error %d; the old version is kept" "\0"
+    "Stopped; the old version is kept" "\0"
+    "Transmit is ON: turn it OFF (SET > Function > Transmit) to update" "\0"
+    "Wi-Fi is not joined: SET > WLAN Set" "\0"
+    "Battery low: charge it or connect power to update" "\0"
+    "This start mended a cut update: the old version runs" "\0"
+    "A cut update could not be mended (%d): copy the card" "\0"
+    "Every file is checked against the signed manifest before install" "\0"
+    "Wi-Fi is not joined" "\0"
+    "the Wi-Fi link is in use by another page" "\0"
+    "no memory for the connection" "\0"
+    "shackbox.app not found (DNS)" "\0"
+    "the connection to shackbox.app failed" "\0"
+    "the secure connection failed" "\0"
+    "no answer in time" "\0"
+    "the connection was lost" "\0"
+    "the server refused the request" "\0"
+    "the server sent us to another site" "\0"
+    "the answer was too long" "\0"
+    "a file on the server is not the size the manifest says" "\0"
+    "the download was cut short" "\0"
+    "the server's answer was not understood" "\0"
+    "no reason given" "\0"
+    "JS8" "\0"
+    "JS8 receive and send (card app)" "\0"
+    "CW SKIM" "\0"
+    "many CW signals read at once (card app)" "\0"
+    "WEFAX" "\0"
+    "weather fax charts on HF (card app)" "\0"
+    "JT9" "\0"
+    "JT9 receive, 1 minute slots (card app)" "\0"
+    "NWR SAME" "\0"
+    "NOAA Weather Radio alerts (card app)" "\0"
+    "ALE" "\0"
+    "2G ALE stations heard calling (card app)" "\0"
+    "XARA" "\0"
+    "ARQ data link (card app)" "\0"
+    "HAMCLOCK" "\0"
+    "world map, propagation and DX (card app)" "\0"
+    "FREEDV" "\0"
+    "digital voice on HF (card app)" "\0"
+    "offline street map, your place, stations (card app)" "\0"
+    "PROP" "\0"
+    "bands likely open, hour by hour (card app)" "\0"
+    "ROUTE" "\0"
+    "repeaters along your route (card app)" "\0"
+    "DX CLUSTER" "\0"
+    "DX spots over Wi-Fi (card app); receive only" "\0"
+    "CUBESAT" "\0"
+    "1200 bps satellite telemetry (card app)" "\0"
+    "P25 TRUNK" "\0"
+    "follow a P25 Phase 1 system, receive only (card app)" "\0"
+    "PACKET" "\0"
+    "1200/9600 AX.25, FX.25, IL2P monitor (card app)" "\0"
+    "AWARDS" "\0"
+    "DXCC, WAS, VUCC, POTA, SOTA from your log (card app)" "\0"
+    "MESSAGES" "\0"
+    "Radiogram and ICS-213 forms" "\0"
+    "NETS" "\0"
+    "nets on now and next; a touch tunes; RX only" "\0"
+    "On now" "\0"
+    "Next" "\0"
+    "All nets" "\0"
+    "No nets on the list" "\0"
+    "No net list on the card." "\0"
+    "No card." "\0"
+    "Out of memory for the list." "\0"
+    "Waiting for the time (GPS)" "\0"
+    "FILTER" "\0"
+    "Day" "\0"
+    "Band" "\0"
+    "Today" "\0"
+    "Daily" "\0"
+    "Last" "\0"
+    "Sun Mon Tue Wed Thu Fri Sat" "\0"
+    "Days" "\0"
+    "Zone" "\0"
+    "Control" "\0"
+    "Following" "\0"
+    "min" "\0"
+    "remind" "\0"
+    "Receive only: a touch tunes, nothing is sent." "\0"
+    "Tuned %s %s" "\0"
+    "Off the bands" "\0"
+    "WWV" "\0"
+    "WWV/WWVH time code; RX only (card app)" "\0"
+    "BEACONS" "\0"
+    "NCDXF/IARU HF beacon monitor (card app)" "\0"
+    "SELCAL" "\0"
+    "airband SELCAL alert (card app); RX only" "\0"
+    "ZONES" "\0"
+    "SITE" "\0"
+    "Zones (* all channels)" "\0"
+    "All channels" "\0"
+    "Zone %s" "\0"
+    "Site %s: its modes" "\0"
+    "Stations from %s" "\0"
+    "No code plug: put CODEPLUG.BIN in SHACKBOX\\CONFIG (docs/CODEPLUG.md)" "\0"
+    "Checking CODEPLUG.BIN: %d%%" "\0"
+    "CODEPLUG.BIN refused: %s" "\0"
+    "Reading the code plug" "\0"
+    "Nothing here" "\0"
+    "The code plug could not be read" "\0"
+    "Pick a channel with a site first" "\0"
+    "GPS is off: no nearest list (SET > GPS)" "\0"
+    "No GPS fix yet: no nearest list" "\0"
+    "Callsign or its first letters (empty: all)" "\0"
+    "CH %u %s; site %s. %s" "\0"
+    "On the VFO. Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit." "\0"
+    "Tuned CH %u %s" "\0"
+    "Tuned CH %u %s: receive only (its TX is off)" "\0"
+    "The radio cannot receive CH %u %s" "\0"
+    "; not set: %s" "\0"
+    "shift" "\0"
+    "DV code or destination" "\0"
+    "D-STAR route" "\0"
+    "narrow FM" "\0"
+    "D-STAR repeater shift (not ready in ShackBox)" "\0"
+    "CH %u %s: receive only, not set: %s" "\0"
+    "The radio is still tuning to the last pick: touch it again" "\0"
+    "Not while transmitting: pick it again after" "\0"
+    "CH %u" "\0"
+    "CH %u %s" "\0"
+    "CH %u %s: receive only" "\0"
+    "CH %u is not in the code plug any more, or was changed: on the VFO" "\0"
+    "; transmits only when the channel is free" "\0"
+    "; transmits only when its color code is free" "\0"
+    "NET VOICE" "\0"
+    "pick a voice network and room, listen, see who talks" "\0"
+    "Not linked" "\0"
+    "Talking" "\0"
+    "Listening" "\0"
+    "Receive only" "\0"
+    "Heard:" "\0"
+    "[*]" "\0"
+    "[r]" "\0"
+    "LISTEN" "\0"
+    "Save room" "\0"
+    "Link to a room first, then save it to favorites" "\0"
+    "Saved to favorites" "\0"
+    "TALK" "\0"
+    "To talk: DV GW, TERM on, Transmit ON, then PTT. It goes to the network, not on the air." "\0"
+    "%s: not built yet" "\0"
+    "Turn Wi-Fi on in SET > WLAN Set to use voice networks" "\0"
+    "Set your callsign in SET > My Station" "\0"
+    "DMR needs your DMR ID: set it in SET > My Station" "\0"
+    "call" "\0"
+    "IDs only" "\0"
+    "IDs only: who is talking, no sound yet" "\0"
+    "This room's server or room is not right for its network" "\0"
+    "First time: set your callsign (SET > My Station) and turn Wi-Fi on (SET > WLAN Set)." "\0"
+    "Pick a network above, then a room." "\0"
+    "Touch a room to listen. Save the one you link to." "\0"
+    "No saved rooms yet. Link in DV GW, then Save room, or pick a network in DV GW SETUP." "\0"
+    "SHIFT" "\0"
+    "BAUD" "\0"
+    "UOS" "\0"
+    "RTTY TX: the line to send (OK sends, 63 at most)" "\0"
+    "RTTY TX: locked (bench check first)" "\0"
+    "RTTY send: pick USB or LSB (MODE): not sent in RTTY mode" "\0"
+    "%s Bd    mark %d Hz    space %d Hz    %s" "\0"
+    "SIGNAL" "\0"
+    "The decoder refused these tones: move the mark" "\0"
+    "No tone pair: touch the mark on the waterfall, or MULTI" "\0"
+    "Tones heard. No text? Try REV, another shift or baud" "\0"
+    "AFC" "\0"
+    "PSK TX: the line to send (OK sends, 48 at most)" "\0"
+    "PSK63" "\0"
+    "PSK31" "\0"
+    "IMD %s%d dB" "\0"
+    "%s   %d.%d Hz   Q %d%%   %s" "\0"
+    "The decoder refused this carrier: touch the signal" "\0"
+    "No PSK heard here: touch the signal on the waterfall, or MULTI" "\0"
+    "Receiving. Text garbled? Try %s" "\0"
+    "Read a real Feld Hell recording on the PC; not yet on the air. TX locked" "\0"
+    "SLIP" "\0"
+    "CONTRAST" "\0"
+    "FSK" "\0"
+    "FSK-R" "\0"
+    "FSK Hell TX: the line to send (OK sends, 48 at most)" "\0"
+    "FSK Hell TX: locked (bench check first)" "\0"
+    "HELL TX: FSK or FSK-R only (Feld Hell needs the ARM's transmit audio)" "\0"
+    "FELD" "\0"
+    "Feld Hell   tone %d Hz   %s   clock %s" "\0"
+    "no signal" "\0"
+    "FM Hell (FSK)   ink %d, blank %d Hz   %s   clock %s" "\0"
+    "HELL: the radio in USB or LSB" "\0"
+    "Starting the receiver" "\0"
+    "The receiver refused the tone" "\0"
+    "AUTO is following the text (lost %lu)" "\0"
+    "Signal: AUTO stands the letters up after a few seconds of text" "\0"
+    "Signal: SLIP until the letters stand upright, or AUTO" "\0"
+    "Listening: touch the signal on the waterfall, or MULTI" "\0"
+    "Feld Hell TX: the line to send (OK sends, 48 at most)" "\0"
+    "Feld Hell TX: locked (bench check first)" "\0"
+    "Feld Hell TX: refused (the radio's own transmit audio is not enabled yet, or busy)" "\0"
+    "HELL TX: Feld Hell only here (MODE to FELD)" "\0"
+    "WAITING" "\0"
+    "DONE" "\0"
+    "LOST" "\0"
+    "SAVED FILE" "\0"
+    "SSTV: no card" "\0"
+    "SSTV: nothing to save" "\0"
+    "SSTV: saved already" "\0"
+    "SSTV: a picture is coming in" "\0"
+    "SSTV: no pictures saved yet" "\0"
+    "SSTV: reading the card" "\0"
+    "VIEW: the saved pictures" "\0"
+    "Martin, Scottie, Robot 36/72, PD; not yet checked on a real signal. TX locked (bench check first)" "\0"
+    "AUTOSAVE" "\0"
+    "TX locked\nbench first" "\0"
+    "SSTV: the radio in USB, LSB or FM" "\0"
+    "VIS: none yet" "\0"
+    "Line %d of %d, %d lost" "\0"
+    "Line %d of %d" "\0"
+    "Audio %d dB" "\0"
+    "not saved" "\0"
+    "Saving..." "\0"
+    "Reading..." "\0"
+    "LIVE" "\0"
+    "The picture is not saved: VIEW again to drop it" "\0"
+    "Saved picture %d of %d: MULTI or a touch, the next; VIEW, back" "\0"
+    "Receiving: about %d s left" "\0"
+    "The signal's sync was lost: listening for the next VIS" "\0"
+    "Picture done: listening for the next VIS" "\0"
+    "Listening for a VIS: Martin, Scottie, Robot 36/72, PD" "\0"
+    "KINDS" "\0"
+    "STATIONS" "\0"
+    "MSGS" "\0"
+    "SD" "\0"
+    "All hidden by FILTER" "\0"
+    "No messages yet" "\0"
+    "A message shows here once its header ZCZC B1B2B3B4 came in whole." "\0"
+    "%02d:%02d  %lu.%lu kHz  %d lost%s%s%s" "\0"
+    "  CUT SHORT" "\0"
+    "Hiding %d kind%s and %d station%s. A B D L (green) and serial 00 are never hidden." "\0"
+    "Nothing hidden. A B D L (green) and serial 00 are never hidden." "\0"
+    "NAVTEX  centre %d Hz  %s%s  AFC %+d Hz" "\0"
+    "PHASED" "\0"
+    "hunting" "\0"
+    " REV" "\0"
+    "NAVTEX: the radio in USB (TUNE)" "\0"
+    "The decoder refused this centre: touch the waterfall" "\0"
+    "%d of %d messages shown: %d hidden by FILTER" "\0"
+    "Receiving a message" "\0"
+    "In step: waiting for ZCZC" "\0"
+    "Hunting for phasing: stations send on a schedule" "\0"
+    "AOS" "\0"
+    "MAX" "\0"
+    "TRACK" "\0"
+    "Not enough memory: close the page, try again" "\0"
+    "No UTC yet: passes need the GPS's time" "\0"
+    "No GPS fix and no grid in SET > My Station" "\0"
+    "UP" "\0"
+    "AOS %s %d°  LOS %s %d°" "\0"
+    "No pass in the next 24 hours" "\0"
+    "Az %d.%d°  El %s%d.%d°" "\0"
+    "%d km   %s%d.%02d km/s" "\0"
+    "RX %s %s" "\0"
+    "down %s  Doppler %+d Hz" "\0"
+    "TRACK: receiver set to %s" "\0"
+    "Place from the grid (no GPS fix): times approximate" "\0"
+    "Searching %d of %d" "\0"
+    "No %s on the card" "\0"
+    "%s or %s too long (48 kB / 8 kB) or not read" "\0"
+    "No usable element sets in %s (or none listed in %s)" "\0"
+    "No downlink listed in %s" "\0"
+    "Elements over a week old: get a fresh %s" "\0"
+    "Elements over 30 days old: passes unreliable" "\0"
+    "Elements dated ahead of the clock: check the time" "\0"
+    "This satellite's elements give no position (decayed?)" "\0"
+    "TRACK: no downlink for it in %s" "\0"
+    "TRACK: waiting for the pass" "\0"
+    "TRACK: the downlink is outside the receiver's bands" "\0"
+    "%s\\%s: %u lines%s" "\0"
+    "RUN: a reading a second to the map and %s. Receive only." "\0"
+    "FOX: still writing the\nlast track to the card" "\0"
+    "FOX: not enough memory" "\0"
+    "MARK: no GPS fix,\nno place to mark from" "\0"
+    "Bearing %d° marked" "\0"
+    "CLEAR: touch again to\nempty the map (new file)" "\0"
+    "FOX: map emptied;\na new file from here" "\0"
+    "ATT: HF only so far\n(V/UHF: use RF)" "\0"
+    "RUN" "\0"
+    "PAUSE" "\0"
+    "MARK" "\0"
+    "ATT off" "\0"
+    "RF" "\0"
+    "no S-meter" "\0"
+    "scope %d dB" "\0"
+    "scope -" "\0"
+    "best %s" "\0"
+    "best -" "\0"
+    "guess %s %d°" "\0"
+    "guess -" "\0"
+    "cross %s %d°" "\0"
+    "cross -" "\0"
+    "BRG %d° (%u)" "\0"
+    "%u readings" "\0"
+    "Writing the last track to the card..." "\0"
+    ", %u lost" "\0"
+    "No GPS fix: strength still logged, with no position (not on the map)%s" "\0"
+    "%s: the track is not being saved%s" "\0"
+    "Card error" "\0"
+    "Logging...%s" "\0"
+    "No GPS fix: no map yet" "\0"
+    "ACARS: the radio cannot\nreceive AM there" "\0"
+    "CHAN" "\0"
+    "UTC     REG       FLIGHT   LB  TEXT" "\0"
+    "Receive only. Listening to or keeping airband data is restricted in some countries (UK, Germany; Japan: no divulging): your responsibility." "\0"
+    "%s  %s  label %s  block %c" "\0"
+    "%s UTC  %lu.%03lu MHz  %s%s" "\0"
+    "BCS ok" "\0"
+    "BCS FAILED: the text may be wrong" "\0"
+    ", incomplete" "\0"
+    "Position %s (UNCONFIRMED scaling; not on the map)" "\0"
+    "The radio is not in AM: CHAN tunes it" "\0"
+    "The squelch is closed: open it to hear ACARS" "\0"
+    "Starting the decoder..." "\0"
+    "The decoder refused the audio rate" "\0"
+    "good %u  BCS failed %u  CPU %d.%d%%%s" "\0"
+    "  receiving..." "\0"
+    "%lu.%03lu MHz AM   %d kept   %u saved%s" "\0"
+    "UTC   FMT  FROM       INFO" "\0"
+    "Receive only. Marine Digital Selective Calling (ITU-R M.493); nothing is transmitted." "\0"
+    "No calls yet" "\0"
+    "%lu.%01lu kHz   %d calls%s" "\0"
+    "The radio cannot receive there" "\0"
+    "%s   AFC %d Hz   %d calls   CPU %d.%d%%" "\0"
+    "in step" "\0"
+    "The decoder refused the channel" "\0"
+    "The squelch is closed: open it to hear DSC" "\0"
+    "Alert" "\0"
+    "Tones" "\0"
+    "Pulses %lu   Codes %lu   Alerts %lu" "\0"
+    "Heard" "\0"
+    "nothing heard yet" "\0"
+    "no SELCAL.TXT (set the alert code there)" "\0"
+    "RX only. Tune the aeronautical channel in AM or USB. Airband listening is restricted in some countries." "\0"
+    "The decoder did not start (no audio). EXIT and tell us." "\0"
+    "SELCAL for %s" "\0"
+    "TONES" "\0"
+    "POCSAG: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives" "\0"
+    "RIC" "\0"
+    "PAGER ADDRESS (RIC); empty: all" "\0"
+    "Not a pager address:\n1 to 2097151, or empty" "\0"
+    "UTC               RIC F BAUD TEXT" "\0"
+    "Receive only (transmit refused here). Listening to paging is not allowed everywhere, commercial paging above all: your responsibility." "\0"
+    "No pages yet" "\0"
+    "RIC %lu  function %d  %s  %u bit/s" "\0"
+    "%s UTC  %lu.%04lu MHz  %s" "\0"
+    "no errors" "\0"
+    "%u bits put right" "\0"
+    "%u bad codewords: the text may be wrong" "\0"
+    "(a tone-only page: no text)" "\0"
+    "The radio left the digital receive path: CHAN tunes it" "\0"
+    "The decoder refused the rate" "\0"
+    "No discriminator samples (ShackBox's DSP program?)" "\0"
+    "batches %lu  pages %lu  bad codewords %lu  CPU %d.%d%%" "\0"
+    "%lu.%04lu MHz   %d kept   %lu other RIC   %u saved%s" "\0"
+    "AIS: needs ShackBox's DSP\nprogram, and 162 MHz\nthe radio receives" "\0"
+    "MMSI" "\0"
+    "COG SOG" "\0"
+    "Receive only. AIS needs a 25 kHz channel; the DSP gives 12.5 kHz for now: near ships at best. Not for navigation." "\0"
+    "No GPS position" "\0"
+    "No ships yet" "\0"
+    "under way (engine)|at anchor|not under command|restricted manoeuvrability|constrained by draught|moored|aground|fishing|under way (sailing)" "\0"
+    "%lu.%lu km, bearing %d" "\0"
+    "Class %c  ship type %u  %s\nPosition %s  %s\nCourse, speed (kn) %s  heading %s\nHeard %s ago, %lu messages" "\0"
+    "bursts %lu  short %lu  card lost %lu  CPU %d.%d%%" "\0"
+    "%lu.%03lu MHz   ships %d   messages %lu   saved %lu%s" "\0"
+    "dPMR: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives" "\0"
+    "CH" "\0"
+    "POL" "\0"
+    "INV" "\0"
+    "NORM" "\0"
+    "Receive only. dPMR voice through the AMBE+2 decoder is untested: never heard from a real dPMR radio." "\0"
+    "The radio left the 6.25 kHz digital receive path: CH tunes it" "\0"
+    "headers %lu  frames %lu  CCH bad %lu  fixed %lu  bad %lu  voice %lu" "\0"
+    "%lu.%06lu MHz  dPMR  CC heard %s, this channel's %d" "\0"
+    "No call now" "\0"
+    "%s  M %d  frames %u (CCH bad %u)%s" "\0"
+    "  EMERGENCY" "\0"
     "SEND\nagain: go" "\0"
     "SEND: %s, %d s. MULTI: the mode; SEND again sends; EXIT: no" "\0"
     "SSTV TX: %s, sending, about %d s left (SEND: stop)" "\0"
@@ -1911,8 +2308,6 @@ const char lang_en_pool[] =
     "SSTV TX: locked (bench check first)" "\0"
     "SSTV TX: no picture to send (receive one, or VIEW a saved one)" "\0"
     "SSTV send: USB only" "\0"
-    "OLIVIA" "\0"
-    "Olivia receive; send TX-locked" "\0"
     "CENTRE" "\0"
     "Olivia TX: the line to send (OK sends, 48 at most)" "\0"
     "Olivia TX: locked (bench check first)" "\0"
@@ -1928,21 +2323,6 @@ const char lang_en_pool[] =
     "Waiting: WSPR or FT8 holds the decoders' memory" "\0"
     "The receiver refused this mode or centre" "\0"
     "Listening (our own Olivia: untested with other programs)" "\0"
-    "Contact" "\0"
-    "Group" "\0"
-    "TX: bench lock on; a PTT sends the fixed %s" "\0"
-    "TX: UNLOCKED (console, not bench-checked); a PTT sends %s" "\0"
-    "Saved; a PTT sends it from now" "\0"
-    "Saved; sent once this mode's bench lock is off" "\0"
-    "%s: not taken (%s)" "\0"
-    "%s TX %s (%s)" "\0"
-    "ALL or a call sign" "\0"
-    "AUTO REPLY ON" "\0"
-    "REPLY TX" "\0"
-    "ON: answers calls to us heard direct; OFF after %lu min without a touch" "\0"
-    "Not ON: %s" "\0"
-    "OFF by itself: %s" "\0"
-    "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)" "\0"
     "CONNECT" "\0"
     "DISC" "\0"
     "The station to call (CALL or CALL-SSID)" "\0"
@@ -1966,7 +2346,6 @@ const char lang_en_pool[] =
     "INBOX" "\0"
     "OUTBOX" "\0"
     "SENT" "\0"
-    "ROUTE" "\0"
     "PASS" "\0"
     "SUBJ" "\0"
     "TEXT" "\0"
@@ -2034,29 +2413,6 @@ const char lang_en_pool[] =
     "The radio cannot tune there" "\0"
     "Listening to %s on %u.%03u kHz %s" "\0"
     "Gateway list: %d gateways" "\0"
-    "PC TX: receiving" "\0"
-    "PC TX: ON THE AIR (the PC's sound)" "\0"
-    "The PC's level: %d %% of full scale" "\0"
-    "Start the PC's sound, then touch TX: one touch, one transmission (USB or LSB, 30 s at most). It ends when the PC stops." "\0"
-    "PC TX: locked (bench check first)" "\0"
-    "PC TX: not now (the transmit source is off in this build, or something else is on the air)" "\0"
-    "PC TX: USB or LSB only" "\0"
-    "PC TX: the PC stopped, transmission over" "\0"
-    "PC TX: ended, the PC's sound at full scale: turn its level down" "\0"
-    "PC TX: ended, the PC's level could not be watched" "\0"
-    "PC TX: ended, the PC's USB link went" "\0"
-    "CAT ON" "\0"
-    "CAT OFF" "\0"
-    "CAT ON: the PC's PTT (CI-V) keys PC TX, USB or LSB, 30 s at most each. PTT off, the PC quiet or the USB link gone: off at once." "\0"
-    "Reading the card..." "\0"
-    "No apps on the card. With a PC, copy one (XARA.BIN) into the APPS folder in IC-705." "\0"
-    "Touch an app, then START. EXIT in the app comes back here." "\0"
-    "Starting %s..." "\0"
-    "%s not started: %s" "\0"
-    "%s is not installed. Copy it from the release's IC-705 / APPS folder to the same folder on the card, then START." "\0"
-    "not installed" "\0"
-    "refused: %s" "\0"
-    "may transmit (locked until bench-checked)" "\0"
     "GEN" "\0"
     "KOCH" "\0"
     "GAME" "\0"
@@ -2099,7 +2455,6 @@ const char lang_en_pool[] =
     "File too big: 32 KB at most" "\0"
     "Game over" "\0"
     "Game over: a new best" "\0"
-    "Instant replay is playing" "\0"
     "Keyer" "\0"
     "Speed" "\0"
     "Farnsworth (characters)" "\0"
@@ -2120,38 +2475,6 @@ const char lang_en_pool[] =
     "ULTIMATIC" "\0"
     "NON-SQUEEZE" "\0"
     "until right" "\0"
-    "A touch tunes the preset's frequency, mode and filter and opens its page. Presets never transmit." "\0"
-    "Pick a preset first" "\0"
-    "%d presets from %s" "\0"
-    "No %s: the %d shipped presets" "\0"
-    "%s over %d KB: the shipped presets" "\0"
-    "No card: the %d shipped presets" "\0"
-    "Line %d refused: %s" "\0"
-    "Line %d refused: %s; %d more refused" "\0"
-    "%s: %s %s" "\0"
-    "%s: %s %s\nnot set: %s" "\0"
-    "%s: outside the receiver's range, not tuned" "\0"
-    "%s: the radio cannot tune it in %s" "\0"
-    "FT8 offset %d Hz" "\0"
-    "%d WPM" "\0"
-    "pitch %d Hz" "\0"
-    "path %s" "\0"
-    "shift %s%d kHz" "\0"
-    "tone %d.%d Hz" "\0"
-    "DCS %03d" "\0"
-    "over 200 characters" "\0"
-    "fewer than 5 fields" "\0"
-    "bad name" "\0"
-    "bad frequency" "\0"
-    "unknown mode" "\0"
-    "filter not 1, 2 or 3" "\0"
-    "unknown page" "\0"
-    "a setting not key=value" "\0"
-    "unknown setting (never tx, power or ptt)" "\0"
-    "a setting out of range" "\0"
-    "a setting twice" "\0"
-    "a name already used" "\0"
-    "more than 32 presets" "\0"
     "TEMP" "\0"
     "WIND" "\0"
     "PRESS" "\0"
@@ -2177,145 +2500,248 @@ const char lang_en_pool[] =
     "no answer" "\0"
     "Fetching waits for Wi-Fi joined and the GPS time" "\0"
     "%s (+%d more): %s" "\0"
-    "LOOKUP %s" "\0"
-    "From the card's cache only: nothing is fetched" "\0"
-    "%s: no lookup cached on the card" "\0"
-    "No lookups on the card (%s)" "\0"
-    "%s could not be read (too big, or no memory)" "\0"
-    "No call sign in that message" "\0"
     "BOOK" "\0"
     "%s  chapter %d  %d WPM" "\0"
     "Pick a book: BOOK (a .TXT in SHACKBOX MORSE)" "\0"
     "%s: from chapter %d" "\0"
     "The end of the book: PLAY starts it again" "\0"
     "Paused: PLAY goes on from this sentence" "\0"
-    "from My Station" "\0"
-    "own" "\0"
-    "DUP" "\0"
-    "Auto Repeater" "\0"
-    "Duplex Offset" "\0"
-    "USB console: dup offset 2m 600" "\0"
-    "Running" "\0"
-    "Offered" "\0"
-    "Notes" "\0"
-    "DOWNLOAD" "\0"
-    "INSTALL" "\0"
-    "GO BACK" "\0"
-    "%s (release %u, %s)" "\0"
-    "release" "\0"
-    "beta" "\0"
-    "Not checked: touch CHECK (over Wi-Fi, shackbox.app)" "\0"
-    "Checking shackbox.app ..." "\0"
-    "%s (release %u, %u files, %u KB): %s" "\0"
-    "newer" "\0"
-    "the same as this one" "\0"
-    "older than this one" "\0"
-    "on the other channel" "\0"
-    "cannot update this one" "\0"
-    "(no notes)" "\0"
-    "Nothing under way" "\0"
-    "Downloading: %u of %u KB" "\0"
-    "Downloaded and checked: touch INSTALL (the radio restarts)" "\0"
-    "Installing: do not switch off" "\0"
-    "Installed: restarting" "\0"
-    "Going back to the kept version: do not switch off" "\0"
-    "Back to the kept version: restarting" "\0"
-    "DOWNLOAD fetches it; nothing changes until INSTALL" "\0"
-    "This is the newest: nothing to do" "\0"
-    "No manifest: %s" "\0"
-    "Refused: the manifest is not signed by ShackBox's release key" "\0"
-    "Refused: the manifest is not valid (%d)" "\0"
-    "Refused: it cannot update this release; use a card reader" "\0"
-    "Refused: the battery is low; charge it or connect power" "\0"
-    "Refused: Transmit is ON or keyed; turn Transmit OFF first" "\0"
-    "Nothing to go back to: no earlier version is kept" "\0"
-    "Cannot go back: a kept file is missing; nothing changed" "\0"
-    "Not enough room on the card for this update" "\0"
-    "A cut update is on the card: restart the radio to mend it" "\0"
-    "Not enough memory now: close other pages and try again" "\0"
-    "This build has no release key: nothing can be accepted" "\0"
-    "Card error %d: nothing installed" "\0"
-    "The card may hold a mix of versions: copy it with a card reader" "\0"
-    "Stopped (%d): the old version is kept" "\0"
-    "Stopped: a file did not match the signed manifest; old version kept" "\0"
-    "Stopped: a file was longer than the manifest says; old version kept" "\0"
-    "Stopped: the download was cut (%s); old version kept" "\0"
-    "Stopped: the battery got low; old version kept" "\0"
-    "Stopped: Transmit came ON; old version kept" "\0"
-    "Stopped: card error %d; the old version is kept" "\0"
-    "Stopped; the old version is kept" "\0"
-    "Transmit is ON: turn it OFF (SET > Function > Transmit) to update" "\0"
-    "Wi-Fi is not joined: SET > WLAN Set" "\0"
-    "Battery low: charge it or connect power to update" "\0"
-    "This start mended a cut update: the old version runs" "\0"
-    "A cut update could not be mended (%d): copy the card" "\0"
-    "Every file is checked against the signed manifest before install" "\0"
-    "Wi-Fi is not joined" "\0"
-    "the Wi-Fi link is in use by another page" "\0"
-    "no memory for the connection" "\0"
-    "shackbox.app not found (DNS)" "\0"
-    "the connection to shackbox.app failed" "\0"
-    "the secure connection failed" "\0"
-    "no answer in time" "\0"
-    "the connection was lost" "\0"
-    "the server refused the request" "\0"
-    "the server sent us to another site" "\0"
-    "the answer was too long" "\0"
-    "a file on the server is not the size the manifest says" "\0"
-    "the download was cut short" "\0"
-    "the server's answer was not understood" "\0"
-    "no reason given" "\0"
-    "JS8" "\0"
-    "JS8 receive (card app); send TX-locked" "\0"
-    "CW SKIM" "\0"
-    "many CW signals read at once (card app)" "\0"
-    "WEFAX" "\0"
-    "weather fax charts on HF (card app)" "\0"
-    "JT9" "\0"
-    "JT9 receive, 1 minute slots (card app)" "\0"
-    "XARA" "\0"
-    "ARQ data link (card app); send TX-locked" "\0"
-    "HAMCLOCK" "\0"
-    "world map, propagation and DX (card app)" "\0"
-    "FREEDV" "\0"
-    "digital voice on HF (card app); send TX-locked" "\0"
-    "ZONES" "\0"
-    "SITE" "\0"
-    "Zones (* all channels)" "\0"
-    "All channels" "\0"
-    "Zone %s" "\0"
-    "Site %s: its modes" "\0"
-    "Stations from %s" "\0"
-    "No code plug: put CODEPLUG.BIN in SHACKBOX\\CONFIG (docs/CODEPLUG.md)" "\0"
-    "Checking CODEPLUG.BIN: %d%%" "\0"
-    "CODEPLUG.BIN refused: %s" "\0"
-    "Reading the code plug" "\0"
-    "Nothing here" "\0"
-    "The code plug could not be read" "\0"
-    "Pick a channel with a site first" "\0"
-    "GPS is off: no nearest list (SET > GPS)" "\0"
-    "No GPS fix yet: no nearest list" "\0"
-    "Callsign or its first letters (empty: all)" "\0"
-    "CH %u %s; site %s. %s" "\0"
-    "On the VFO. Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit." "\0"
-    "Tuned CH %u %s" "\0"
-    "Tuned CH %u %s: receive only (its TX is off)" "\0"
-    "The radio cannot receive CH %u %s" "\0"
-    "; not set: %s" "\0"
-    "shift" "\0"
-    "DV code or destination" "\0"
-    "D-STAR route" "\0"
-    "narrow FM" "\0"
-    "D-STAR repeater shift (not ready in ShackBox)" "\0"
-    "CH %u %s: receive only, not set: %s" "\0"
-    "The radio is still tuning to the last pick: touch it again" "\0"
-    "Not while transmitting: pick it again after" "\0"
-    "CH %u" "\0"
-    "CH %u %s" "\0"
-    "CH %u %s: receive only" "\0"
-    "CH %u is not in the code plug any more, or was changed: on the VFO" "\0"
-    "; transmits only when the channel is free" "\0"
-    "; transmits only when its color code is free" "\0";
+    "FROM" "\0"
+    "SFI" "\0"
+    "Kp" "\0"
+    "PATH" "\0"
+    "SHORT" "\0"
+    "LONG" "\0"
+    "estimate" "\0"
+    "YOUR GRID (e.g. FN42)" "\0"
+    "DESTINATION GRID (e.g. JN48)" "\0"
+    "SOLAR FLUX SFI (60-300)" "\0"
+    "K INDEX Kp (0-9)" "\0"
+    "Not a grid square (like FN42)." "\0"
+    "Set a FROM grid and a TO destination." "\0"
+    "Clock not set: a default day shown" "\0"
+    "entered %d min ago" "\0"
+    "default values" "\0"
+    "absorbed" "\0"
+    "closed" "\0"
+    "day" "\0"
+    "night" "\0"
+    "NE US" "\0"
+    "W US" "\0"
+    "Europe" "\0"
+    "Australia" "\0"
+    "S America" "\0"
+    "Africa" "\0"
+    "Caribbean" "\0"
+    "Pacific" "\0"
+    "S Asia" "\0"
+    "Custom" "\0"
+    "any" "\0"
+    "GPX track" "\0"
+    "waypoints" "\0"
+    "Reading the route and your repeater list..." "\0"
+    "No repeaters within the range along the route." "\0"
+    "No route file: put ROUTE.GPX or ROUTE.TXT in SHACKBOX CONFIG." "\0"
+    "The route file has no points." "\0"
+    "The route file is too big (256 KB at most)." "\0"
+    "No SD card." "\0"
+    "Not enough memory for the search." "\0"
+    "The card could not be read." "\0"
+    "%d repeaters along a %d-point %s, %u km" "\0"
+    "within %s of the route; %d matched, %d lines skipped" "\0"
+    "Listening to %s\non %u.%03u MHz %s" "\0"
+    "The receiver cannot tune that." "\0"
+    "CONT" "\0"
+    "SERVER" "\0"
+    "NEED ON" "\0"
+    "NEED OFF" "\0"
+    "No server: SETUP to type a DX cluster, then CONNECT" "\0"
+    "Wi-Fi off or not joined (set it in ShackBox)" "\0"
+    "Set your call in SET > My Station first" "\0"
+    "%s:%d ready - press CONNECT" "\0"
+    "Connecting to %s..." "\0"
+    "%s: %u spots, %u KB" "\0"
+    "%s closed the link" "\0"
+    "Cannot connect: %s" "\0"
+    "No room for the spot list" "\0"
+    "SFI %d  A %d  K %d" "\0"
+    "No solar data yet" "\0"
+    "No spots yet" "\0"
+    "Server %s:%d" "\0"
+    "No server set" "\0"
+    "Your call %s is sent as the login" "\0"
+    "Type the DX cluster: host or host:port" "\0"
+    "That does not look like a host name" "\0"
+    "Server saved" "\0"
+    "Tuned %s %u.%03u %s" "\0"
+    "Cannot tune there" "\0"
+    "SATS" "\0"
+    "G3RUH" "\0"
+    "NRZI" "\0"
+    "SATELLITES" "\0"
+    "%s  %s%lu.%lu Hz" "\0"
+    "centre %d Hz  %s  loop %d Hz" "\0"
+    "frames %lu  dropped %lu  locks %lu  %lu us/s" "\0"
+    "No frames yet. Tune a satellite in USB; the carrier sits near %d Hz." "\0"
+    "Receive only. SATS picks a satellite; MULTI moves the centre; push cycles the loop." "\0"
+    "Turn MAIN to a satellite, then TUNE or push MULTI (USB)." "\0"
+    "No SATS.TXT on the card (its SAT folder)" "\0"
+    "Tuned %s" "\0"
+    "No card: not saved" "\0"
+    "%s  %lu.%03lu MHz  %s" "\0"
+    "Reading %s again" "\0"
+    "IDLE" "\0"
+    "HUNTING" "\0"
+    "CONTROL" "\0"
+    "HANG" "\0"
+    "no call" "\0"
+    "site unknown" "\0"
+    "TSBK %lu ok %lu bad  calls %lu  enc %lu  refused %lu" "\0"
+    "No %s on the card. Receive only." "\0"
+    "No control channels in %s." "\0"
+    "Tuning to the control channel..." "\0"
+    "No P25 found (this radio cannot reach 700/800 MHz)." "\0"
+    "Following %d control, %d groups; %d locked. Receive only." "\0"
+    "grant" "\0"
+    "end" "\0"
+    "enc" "\0"
+    "TDMA (not followed)" "\0"
+    "blocked" "\0"
+    "no freq" "\0"
+    "control" "\0"
+    "control lost" "\0"
+    "site" "\0"
+    "unknown TSBK" "\0"
+    "MON" "\0"
+    "LINKS" "\0"
+    "1200" "\0"
+    "9600" "\0"
+    "FLT" "\0"
+    "CALL TO SHOW (empty: all)" "\0"
+    "No frames yet" "\0"
+    "No links heard" "\0"
+    "Receive only; transmit is refused here." "\0"
+    "%s baud  %lu frames  %s" "\0"
+    "9600 needs a wide\ndiscriminator (not yet)" "\0"
+    "up" "\0"
+    "DXCC entities" "\0"
+    "WAS states" "\0"
+    "VUCC grids" "\0"
+    "POTA parks" "\0"
+    "POTA activations" "\0"
+    "SOTA summits" "\0"
+    "SOTA activations" "\0"
+    "Mixed" "\0"
+    "Phone" "\0"
+    "Data" "\0"
+    "Slot" "\0"
+    "counted" "\0"
+    "Confirmed" "\0"
+    "Worked" "\0"
+    "Prefix table" "\0"
+    "No CTY.CSV: DXCC from the log's own field" "\0"
+    "W/C" "\0"
+    "SLOT" "\0"
+    "current" "\0"
+    "deleted" "\0"
+    "Still needed" "\0"
+    "none: the goal is met" "\0"
+    "Export for upload" "\0"
+    "Reads the log only; nothing is sent" "\0"
+    "Exported up to #" "\0"
+    "contacts to export" "\0"
+    "Writing EXPORT.ADI..." "\0"
+    "Exported contacts:" "\0"
+    "Nothing new to export" "\0"
+    "Export failed" "\0"
+    "Reading the log..." "\0"
+    "No log on the card yet" "\0"
+    "Not enough memory for the tracker" "\0"
+    "Radiogram" "\0"
+    "ICS-213" "\0"
+    "New radiogram" "\0"
+    "New ICS-213" "\0"
+    "No saved messages. Start a new one above." "\0"
+    "No card: messages cannot be saved." "\0"
+    "Draft" "\0"
+    "Tap a message to read it; new above." "\0"
+    "SET CK" "\0"
+    "DELETE?" "\0"
+    "Not saved: %s" "\0"
+    "Deleted" "\0"
+    "Card busy, try again" "\0"
+    "Could not open: %s" "\0"
+    "Not a message file" "\0"
+    "Read it on the air; EDIT or DELETE below." "\0"
+    "A preview of the form. Return to keep editing." "\0"
+    "Complete; ready to save." "\0"
+    "%d groups, check %s" "\0"
+    "%d groups, check %s - warnings" "\0"
+    "Not complete: block %d (%s)" "\0"
+    "Not complete: field %d (%s)" "\0"
+    "Check set to %s" "\0"
+    "missing" "\0"
+    "bad date or time" "\0"
+    "a line too long" "\0"
+    "reply mismatch" "\0"
+    "invalid" "\0"
+    "Too long or not plain text" "\0"
+    "That value is not valid" "\0"
+    "Incident name" "\0"
+    "To: name" "\0"
+    "To: position" "\0"
+    "From: name" "\0"
+    "From: position" "\0"
+    "Date" "\0"
+    "Approved: name" "\0"
+    "Approved: position" "\0"
+    "Approved: signature" "\0"
+    "Reply" "\0"
+    "Reply: name" "\0"
+    "Reply: position" "\0"
+    "Reply: signature" "\0"
+    "Reply: date" "\0"
+    "Reply: time" "\0"
+    "Service (SVC)" "\0"
+    "Number" "\0"
+    "Precedence" "\0"
+    "Handling (HX)" "\0"
+    "Station of origin" "\0"
+    "Check" "\0"
+    "Place of origin" "\0"
+    "Time filed" "\0"
+    "Address" "\0"
+    "Telephone" "\0"
+    "Address op note" "\0"
+    "Text" "\0"
+    "Signature" "\0"
+    "Signature op note" "\0"
+    "Searching..." "\0"
+    "Locked" "\0"
+    "Synced" "\0"
+    "Receiver off" "\0"
+    "Waiting..." "\0"
+    "conf" "\0"
+    "agree" "\0"
+    "frames" "\0"
+    "DST in effect" "\0"
+    "standard time" "\0"
+    "DST change this month" "\0"
+    "leap second coming" "\0"
+    "UT1" "\0"
+    "Cannot receive this band" "\0"
+    "Shows the time off the air. Set the clock yourself in SET > Time; this never changes it." "\0"
+    "MAIN: tune   MULTI: WWV band" "\0"
+    "ON NOW" "\0"
+    "QTH" "\0"
+    "DIST km" "\0"
+    "BRG" "\0"
+    "Receive only; nothing transmits" "\0"
+    "No grid: set it in SET > My Station" "\0"
+    "from the GPS fix" "\0"
+    "from grid %s" "\0"
+    "Waiting for UTC from the GPS" "\0"
+    "%s  slot %d/18  %d s" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2325,228 +2751,272 @@ const uint16_t lang_en_at[STR_N] = {
     617, 628, 643, 656, 678, 698, 705, 713, 725, 741, 752, 762,
     773, 784, 795, 809, 822, 825, 828, 840, 847, 850, 854, 865,
     874, 881, 886, 891, 897, 901, 904, 909, 913, 920, 925, 930,
-    934, 939, 944, 949, 953, 957, 962, 968, 1010, 1014, 1020, 1028,
-    1038, 1045, 1049, 1049, 1054, 1088, 1096, 1104, 1112, 1122, 1132, 1142,
-    1148, 1156, 1168, 1174, 1179, 1185, 1191, 1197, 1204, 1214, 1222, 1230,
-    1234, 1248, 1255, 1263, 1271, 1282, 1293, 1310, 1321, 1328, 1348, 1362,
-    1367, 1375, 1387, 1400, 1414, 1419, 1430, 1443, 1457, 1498, 1544, 1555,
-    1573, 1577, 1580, 1595, 1601, 1615, 1639, 1660, 1682, 1691, 1704, 1713,
-    1726, 1741, 1750, 1759, 1769, 1785, 1799, 1812, 1816, 1834, 1855, 1872,
-    1888, 1903, 1912, 1925, 1935, 1949, 1958, 1969, 1986, 2001, 2006, 2011,
-    2019, 2155, 2167, 2322, 2332, 372, 377, 2487, 2492, 2505, 2521, 2529,
-    2537, 2545, 2584, 2607, 2638, 2672, 2680, 2735, 2781, 2810, 2830, 2959,
-    2968, 2999, 3034, 3047, 3060, 3071, 3079, 3086, 3152, 3212, 3244, 3266,
-    3300, 3328, 3339, 363, 3348, 3356, 3365, 3379, 3383, 3394, 3401, 3407,
-    3433, 3440, 3451, 3456, 3508, 3531, 3559, 3593, 1191, 3599, 891, 897,
-    874, 881, 886, 1197, 3379, 3605, 3613, 3623, 3632, 3648, 3659, 3674,
-    3684, 3700, 3709, 3717, 3726, 3733, 3741, 3750, 1204, 825, 3759, 3762,
-    3772, 1214, 850, 1362, 3348, 3778, 3795, 3804, 3815, 3822, 3846, 3857,
-    3868, 3876, 3885, 3899, 3908, 3916, 3923, 3931, 3940, 3954, 3966, 3979,
-    1230, 3993, 901, 4014, 904, 4022, 909, 4039, 925, 4059, 920, 4080,
-    930, 4097, 934, 4122, 939, 4149, 944, 4189, 1185, 4217, 949, 4245,
-    913, 4273, 953, 4304, 957, 4339, 962, 4369, 1010, 4404, 1014, 1045,
-    4436, 1020, 4471, 1028, 4504, 1038, 4536, 4569, 1088, 4613, 1096, 4654,
-    1104, 4701, 1112, 4750, 1122, 4810, 1132, 4850, 1142, 4882, 1148, 4908,
-    1156, 4945, 1168, 4977, 1174, 5016, 1179, 5052, 5090, 5099, 5114, 5129,
-    5135, 5149, 5163, 1122, 5169, 5176, 5191, 5236, 5239, 5245, 5248, 5258,
-    5268, 5321, 5328, 1573, 5335, 5339, 5345, 5351, 5357, 5362, 5366, 5371,
-    5379, 5386, 5394, 5398, 5406, 5409, 5418, 5427, 5432, 5440, 5450, 5456,
-    5465, 1577, 5469, 475, 5481, 5491, 5498, 5521, 5529, 5544, 5565, 5568,
-    5590, 5616, 5639, 5665, 5693, 5716, 5724, 588, 5766, 5769, 5772, 5778,
-    5788, 5797, 5801, 5805, 5809, 5823, 5837, 5853, 5859, 394, 398, 828,
-    5872, 5882, 5886, 5890, 5897, 5905, 5921, 5933, 5960, 5968, 5974, 5980,
-    5986, 5991, 5999, 6005, 6017, 6026, 6036, 6047, 6072, 6090, 6107, 6115,
-    6124, 6136, 6150, 6162, 6175, 1573, 1577, 6195, 3923, 6201, 6208, 6218,
-    6225, 6237, 6265, 6287, 6305, 6321, 6343, 6374, 6393, 6410, 6415, 6431,
-    6444, 6457, 6465, 6471, 6480, 6492, 6505, 6527, 6537, 6545, 6553, 6571,
-    6583, 6589, 475, 6597, 6601, 6609, 6614, 6626, 6660, 6682, 6710, 6727,
-    1573, 1577, 6737, 6744, 6754, 6788, 6792, 6804, 6820, 6831, 6846, 6861,
-    6898, 6908, 6916, 6921, 577, 6928, 6933, 6940, 6946, 6950, 6953, 7008,
-    7057, 7087, 7119, 7155, 7211, 7230, 7241, 7267, 7297, 7301, 7344, 7380,
-    7399, 7405, 7414, 7420, 7426, 7432, 7438, 7447, 7452, 7484, 7503, 7517,
-    7550, 7582, 7605, 2537, 7618, 6471, 7634, 7659, 7670, 6744, 7682, 1573,
-    7715, 7721, 7727, 7733, 7749, 7762, 7781, 7798, 475, 7812, 7825, 1577,
-    2537, 7838, 7874, 7880, 7885, 1, 7894, 7906, 7934, 7944, 7955, 7970,
-    8042, 8113, 8121, 8127, 8141, 8150, 8179, 8209, 8222, 8227, 8232, 8241,
-    8251, 8282, 8307, 8319, 8325, 8337, 8362, 8370, 8379, 8386, 2487, 850,
-    8390, 8398, 8405, 8412, 8425, 8444, 8458, 8472, 8493, 8498, 8504, 8526,
-    8535, 8568, 8576, 8586, 8596, 8607, 8618, 8623, 8630, 8635, 8643, 8649,
-    8654, 8692, 8722, 8761, 8782, 8793, 8819, 8880, 8905, 8949, 8957, 8971,
-    8987, 9009, 9035, 9056, 9091, 9125, 7880, 9133, 9138, 9147, 9160, 9222,
-    9287, 9294, 9301, 9310, 9315, 9320, 9325, 9332, 9352, 9548, 9561, 9575,
-    9584, 9592, 9600, 9611, 9710, 9147, 7880, 9717, 9723, 9742, 9752, 9766,
-    9797, 9848, 9880, 9914, 9961, 9999, 10129, 9752, 10138, 10144, 10154, 865,
-    10288, 10296, 10313, 10430, 10445, 10478, 10492, 10510, 10525, 10555, 10568, 10589,
-    10607, 10625, 10636, 10647, 10660, 10665, 10669, 10676, 10689, 10692, 10698, 10719,
-    1573, 10727, 10741, 10748, 10753, 10763, 10773, 10779, 5766, 10785, 10794, 10801,
-    5769, 10808, 10815, 10832, 5362, 10837, 10841, 10880, 10888, 10895, 10525, 5149,
-    10918, 1573, 10944, 10950, 10956, 6788, 6792, 10967, 10989, 11000, 11031, 11041,
-    11048, 11067, 11096, 11130, 11150, 11166, 11178, 11195, 11199, 11204, 11213, 11220,
-    11250, 11288, 1573, 1577, 6737, 11293, 11298, 11307, 11318, 11330, 881, 7880,
-    11338, 11364, 11376, 11386, 11390, 11405, 11417, 11428, 11446, 11468, 11483, 11512,
-    11520, 1430, 11525, 11577, 11582, 11592, 9301, 11598, 11609, 11619, 11630, 11634,
-    11639, 11644, 11653, 11661, 11668, 11675, 11682, 11688, 11694, 11711, 11739, 11754,
-    11773, 11795, 11810, 11837, 11851, 11883, 11904, 11925, 11950, 582, 577, 8227,
-    11961, 11972, 11979, 11989, 12018, 593, 12055, 12058, 12066, 12074, 12083, 12088,
-    582, 12092, 12096, 12122, 12153, 12173, 12191, 12198, 12219, 12244, 5491, 12272,
-    12282, 12286, 12297, 12316, 577, 12333, 12376, 12432, 12456, 12467, 12481, 12512,
-    12534, 12552, 12586, 12610, 12657, 12697, 12735, 12771, 12807, 12852, 12869, 12882,
-    12891, 12904, 12948, 12991, 13023, 13043, 13068, 13097, 881, 13102, 13109, 13166,
-    13180, 13193, 1573, 1577, 13227, 13235, 13273, 13321, 13338, 13346, 13358, 13401,
-    13410, 13420, 13097, 13429, 13448, 3599, 13468, 13473, 13481, 13496, 13525, 13558,
-    13572, 13586, 13607, 582, 577, 9315, 13636, 13644, 13654, 13673, 13697, 13721,
-    13741, 13769, 13775, 11592, 13781, 13793, 13799, 13818, 13833, 13851, 13873, 13895,
-    13910, 13932, 12074, 14004, 14048, 14110, 14154, 14162, 14188, 14272, 14290, 14310,
-    14348, 14356, 14517, 14532, 14547, 14574, 14581, 14588, 14596, 9310, 847, 14603,
-    14650, 14712, 14787, 14874, 14948, 14957, 14967, 14980, 14985, 14992, 15002, 15007,
-    15022, 15029, 15036, 15002, 15041, 15054, 15059, 15066, 15095, 13697, 15115, 15128,
-    15153, 13769, 13775, 11592, 15176, 572, 15220, 15224, 5980, 15229, 15253, 1577,
-    1573, 15275, 15299, 15316, 15332, 15360, 15386, 15408, 15412, 15419, 15437, 15447,
-    13338, 15457, 15465, 15475, 15490, 15504, 15524, 15534, 15547, 577, 15573, 1573,
-    5357, 15614, 15618, 15643, 15654, 11577, 15709, 15717, 15727, 15748, 15753, 15761,
-    15765, 15794, 15806, 15827, 15842, 15868, 15874, 15913, 15948, 15963, 15976, 15993,
-    15997, 16003, 16008, 16046, 16070, 16084, 16087, 16094, 16124, 16128, 16135, 16151,
-    16154, 16157, 16160, 16163, 16168, 16226, 16280, 16320, 16361, 16386, 16397, 16422,
-    16429, 16457, 16513, 7880, 16519, 16522, 16528, 16535, 16585, 9287, 16593, 16605,
-    16621, 16638, 16646, 16661, 9592, 16674, 16687, 16719, 16731, 16760, 16775, 16812,
-    16825, 16853, 16875, 1573, 16887, 16892, 2537, 16897, 1419, 16124, 16905, 16912,
-    16930, 16939, 16986, 17016, 17039, 17066, 17090, 17111, 17165, 17172, 17175, 17179,
-    17186, 17192, 17198, 17204, 17210, 17214, 17218, 17242, 17267, 17279, 6465, 17286,
-    17335, 17378, 17393, 17406, 17429, 1573, 1577, 3599, 17453, 17462, 17473, 17540,
-    12282, 17555, 17567, 17577, 17582, 17636, 17676, 17710, 17734, 17746, 17756, 17767,
-    17773, 17777, 17781, 17785, 17788, 17791, 17794, 17804, 17839, 6609, 16124, 15614,
-    17868, 17878, 17908, 17911, 17952, 17969, 17986, 18006, 18035, 18047, 18056, 18075,
-    18087, 18106, 18116, 18169, 18222, 18275, 18333, 18383, 18393, 18402, 18434, 18479,
-    18528, 18584, 349, 13775, 847, 14596, 18624, 18640, 18650, 18658, 18681, 7880,
-    18696, 18701, 18737, 18749, 18776, 18808, 18869, 577, 18902, 18943, 19003, 19008,
-    19014, 16986, 19021, 19026, 19032, 19083, 19095, 6921, 19100, 19105, 19128, 19179,
-    19208, 19228, 19249, 19298, 19347, 19398, 19444, 19466, 19510, 19561, 19593, 19600,
-    19606, 19612, 19660, 19670, 19699, 19722, 19741, 19754, 19765, 19802, 19821, 19841,
-    19854, 19879, 19911, 19922, 19929, 19945, 19986, 20005, 20012, 20020, 20029, 20034,
-    16513, 20041, 20059, 20095, 20137, 20145, 20154, 20190, 20232, 20269, 1573, 20301,
-    20306, 20311, 16124, 20318, 18047, 20325, 16513, 20332, 20351, 12282, 12055, 20357,
-    20368, 383, 20372, 20379, 20394, 20397, 20401, 13775, 6410, 20408, 20415, 10660,
-    20435, 11979, 20440, 17908, 20450, 20453, 20457, 20465, 20473, 20483, 20495, 20500,
-    20505, 20522, 20527, 20534, 20556, 20578, 20600, 1230, 20604, 20609, 20645, 20668,
-    20700, 20731, 20755, 20776, 20792, 20828, 850, 16519, 20838, 577, 20844, 20849,
-    20871, 20903, 20935, 20959, 20971, 20982, 13775, 475, 20988, 20993, 21028, 21049,
-    21105, 21161, 21167, 21172, 21176, 13775, 593, 21180, 21229, 21265, 1577, 1573,
-    21322, 21363, 21028, 21370, 21417, 21473, 383, 21526, 5394, 13775, 593, 21530,
-    21578, 21584, 1577, 1573, 21590, 21602, 21028, 21630, 21681, 21744, 21776, 21804,
-    21842, 19095, 21863, 21869, 21895, 21898, 20844, 21902, 21909, 577, 21915, 21939,
-    21946, 21963, 21997, 22049, 22075, 22079, 22109, 22175, 22195, 22216, 22249, 22294,
-    22317, 925, 22341, 22346, 20792, 20844, 593, 22355, 22392, 22415, 22447, 22478,
-    20871, 20935, 22502, 22522, 22545, 22573, 22586, 22598, 22637, 22643, 22648, 22663,
-    22701, 22716, 22738, 22761, 19008, 22768, 22777, 22782, 9310, 22787, 22813, 22847,
-    22904, 22928, 22963, 22990, 22999, 23007, 23026, 23031, 23036, 18696, 23040, 23062,
-    23074, 23103, 23134, 23166, 23213, 23218, 23229, 23239, 23247, 23296, 23308, 23328,
-    23349, 23362, 23384, 23407, 23420, 23436, 23474, 23501, 16986, 11577, 349, 11293,
-    23552, 23570, 23594, 19765, 23624, 23636, 23656, 23686, 23694, 23699, 23719, 23732,
-    23749, 23775, 23789, 23805, 23846, 23860, 10888, 10880, 23869, 23877, 23886, 11592,
-    23937, 14517, 23965, 24009, 24030, 24050, 24186, 24191, 1573, 24198, 24226, 24251,
-    24281, 24290, 1577, 24308, 18106, 24336, 24362, 24391, 24420, 24442, 24468, 24481,
-    24494, 13097, 24530, 24536, 24540, 24546, 24549, 24552, 24565, 24595, 24604, 24615,
-    24623, 24629, 19821, 24648, 24672, 24683, 24699, 24708, 24733, 24766, 1577, 1573,
-    11386, 24801, 24809, 24816, 24832, 24845, 1230, 20600, 925, 920, 822, 24853,
-    1222, 12282, 11386, 24857, 24870, 24883, 24892, 24900, 24910, 24917, 24925, 24934,
-    24941, 24950, 24958, 24971, 24979, 24987, 25000, 25008, 25023, 25027, 25075, 25121,
-    25130, 25139, 25167, 20792, 25172, 25201, 25237, 25264, 25317, 383, 475, 25390,
-    25395, 13775, 25404, 25408, 593, 25414, 25467, 25507, 25577, 1577, 1573, 25582,
-    21363, 25621, 25631, 25683, 25264, 25713, 25735, 25765, 25803, 25866, 25920, 593,
-    25975, 26029, 26070, 26153, 26197, 13410, 26205, 26210, 26215, 26226, 26240, 26262,
-    26282, 26311, 26339, 26362, 26387, 8227, 26485, 13775, 11577, 26495, 26519, 25264,
-    11644, 26553, 26567, 26590, 26604, 26616, 26626, 26636, 1577, 1573, 26647, 26652,
-    26700, 21028, 26763, 26790, 26845, 26886, 26940, 26946, 16124, 20844, 26955, 26960,
-    26485, 13775, 26967, 26970, 26991, 27007, 27073, 27111, 27123, 27206, 1577, 1573,
-    8227, 27270, 27309, 27316, 27324, 27329, 25264, 21028, 27361, 27414, 27459, 27479,
-    27505, 953, 27554, 27558, 21895, 27562, 12282, 27568, 27579, 27624, 27663, 27706,
-    27709, 27734, 27763, 27788, 27811, 27820, 27844, 27870, 27922, 27941, 27952, 27970,
-    28015, 28067, 28092, 28133, 28178, 28228, 28282, 28314, 28342, 28394, 28415, 28462,
-    28503, 28532, 28560, 28618, 28670, 28723, 28751, 28792, 28829, 28861, 28872, 28890,
-    28929, 28974, 29000, 29041, 29084, 29134, 29144, 29152, 29188, 5986, 15220, 20,
-    383, 29246, 957, 29250, 29255, 29262, 22782, 29271, 24536, 29276, 29281, 29319,
-    29357, 29367, 29381, 29432, 29458, 29482, 29546, 29598, 29663, 29727, 27568, 29749,
-    29771, 29782, 29805, 29839, 29857, 29861, 29872, 29906, 29927, 29961, 30010, 30024,
-    30036, 30062, 9, 30086, 30090, 5986, 30097, 30100, 30105, 582, 577, 30123,
-    30129, 30133, 30172, 30213, 30254, 30284, 30327, 30371, 30384, 30408, 30453, 30470,
-    30485, 30528, 30536, 30559, 1573, 30579, 2006, 30593, 30611, 30668, 30714, 30737,
-    30777, 30797, 30844, 30883, 30919, 30923, 30929, 13775, 11592, 5335, 30934, 30942,
-    30945, 30956, 30968, 30976, 30984, 30991, 31005, 31013, 31027, 31035, 31049, 31061,
-    31099, 31109, 31180, 27568, 31215, 31226, 31239, 31262, 19095, 22782, 31303, 8227,
-    1577, 1573, 31308, 31344, 26991, 31484, 31511, 31539, 31546, 31580, 31593, 31643,
-    31681, 31726, 31750, 31785, 31823, 31838, 31851, 1132, 31891, 31904, 31916, 31927,
-    31939, 31950, 31961, 31971, 31980, 24536, 383, 349, 14581, 31985, 31989, 31999,
-    31999, 32005, 32022, 32037, 32048, 32060, 32068, 32081, 32090, 32095, 32104, 32121,
-    32139, 32146, 32170, 32198, 32203, 32207, 32225, 32231, 32242, 32248, 847, 31985,
-    32257, 32290, 32348, 32415, 32499, 32571, 32608, 32653, 32704, 28532, 32738, 32778,
-    32791, 32812, 32843, 32899, 32911, 32982, 33025, 33037, 33060, 33071, 33132, 33163,
-    33200, 33210, 33255, 33284, 33339, 33355, 33377, 33414, 33429, 33489, 33517, 33530,
-    33558, 33594, 33624, 33650, 33675, 33684, 33709, 33736, 33765, 33800, 33831, 33849,
-    33872, 33888, 33899, 12074, 33910, 33935, 33950, 33957, 33986, 33995, 34023, 34048,
-    34078, 34087, 34097, 34105, 13420, 1028, 34113, 34118, 34134, 34255, 14596, 34281,
-    34289, 34323, 34359, 34395, 34406, 34442, 34455, 34470, 20844, 24536, 34539, 34544,
-    34564, 34577, 34610, 24979, 34630, 850, 34635, 34662, 31838, 34693, 19095, 22782,
-    31303, 21167, 34766, 8227, 1577, 1573, 16124, 34770, 34802, 34846, 34880, 35015,
-    35028, 35063, 35089, 35099, 35117, 35157, 35185, 31726, 35240, 35269, 35320, 31838,
-    35375, 35428, 19095, 21863, 31303, 21895, 21898, 8227, 1577, 1573, 35494, 35499,
-    17453, 35504, 29246, 35512, 35626, 35642, 35655, 35795, 35818, 35185, 31726, 35240,
-    35269, 35922, 31838, 35972, 36026, 36097, 3599, 36100, 13775, 36104, 1577, 1573,
-    36110, 36114, 36119, 36220, 35269, 36282, 36350, 36402, 36414, 36449, 36461, 36474,
-    36524, 9, 36530, 24191, 8227, 36536, 36540, 1577, 1573, 36544, 36572, 36604,
-    27941, 36660, 36708, 36720, 8949, 36742, 36763, 36824, 36863, 36885, 36931, 36946,
-    36978, 37043, 15408, 37115, 577, 15412, 18696, 18650, 37120, 37152, 37233, 37265,
-    37286, 37298, 37360, 37381, 37414, 37494, 37524, 37524, 12055, 37528, 37571, 16519,
-    37653, 5986, 19003, 37659, 37666, 37671, 15993, 20394, 37676, 37699, 37716, 37725,
-    37742, 37777, 37800, 37845, 37873, 37920, 37935, 37964, 38017, 38080, 38137, 38180,
-    38240, 38285, 38339, 38379, 38422, 38469, 38492, 38511, 38551, 38566, 38595, 38595,
-    38598, 38633, 38687, 38714, 38746, 38754, 5986, 28861, 38762, 38240, 38776, 38817,
-    38857, 38889, 18696, 38912, 38927, 8227, 38932, 38973, 39019, 39035, 39085, 39120,
-    39154, 39160, 39164, 33950, 39206, 39281, 39315, 39338, 39352, 39375, 39375, 39381,
-    39421, 39426, 24536, 39432, 39439, 39467, 39483, 39505, 39533, 39594, 39610, 39616,
-    39627, 39694, 39728, 39747, 39807, 39814, 39844, 39871, 39904, 39920, 39966, 40017,
-    40045, 40089, 40129, 40195, 40226, 40275, 40306, 40354, 40375, 40392, 40406, 40442,
-    40478, 40495, 40537, 40573, 40619, 40661, 40699, 40736, 40761, 40778, 18696, 40790,
-    577, 40805, 40865, 40916, 40930, 40947, 40983, 41019, 41055, 41118, 41138, 41138,
-    41145, 383, 41176, 13775, 593, 577, 41183, 41234, 41272, 41292, 41358, 41408,
-    41427, 41450, 41487, 41494, 41504, 41529, 41577, 25713, 41618, 17791, 41675, 17785,
-    17767, 20450, 17773, 41683, 17777, 17781, 41689, 41733, 41791, 41822, 41869, 41888,
-    41902, 41921, 41935, 41944, 42016, 42027, 42045, 5986, 42113, 42121, 577, 42126,
-    42166, 42198, 42234, 42292, 42357, 42368, 42413, 42428, 42445, 42479, 42505, 42521,
-    42570, 42581, 42591, 42630, 42680, 42729, 42735, 42742, 31985, 42747, 42753, 42113,
-    577, 20394, 42758, 42763, 42768, 18696, 15412, 19095, 42772, 42796, 42836, 42844,
-    42856, 42918, 42964, 42982, 43018, 43047, 43092, 43117, 43132, 43142, 43148, 43158,
-    43166, 43177, 43188, 43193, 11041, 43198, 43241, 43193, 43270, 27568, 43298, 27579,
-    43318, 43358, 43383, 43404, 43446, 43490, 43524, 43563, 43581, 43604, 16124, 9,
-    383, 43635, 43639, 43643, 43647, 43651, 43655, 43659, 43663, 43666, 43671, 577,
-    14574, 19026, 43679, 22999, 22990, 43683, 26205, 43690, 43748, 9592, 43752, 43783,
-    43825, 43836, 43871, 43885, 43904, 43939, 43958, 43997, 44025, 44038, 44059, 44087,
-    9717, 44121, 593, 577, 44147, 44164, 44199, 44235, 44355, 44389, 44480, 44503,
-    44544, 44608, 44658, 44695, 44702, 44710, 582, 24191, 44838, 44858, 44942, 45001,
-    45016, 45035, 45148, 45162, 45174, 45216, 37666, 45220, 45225, 3379, 582, 577,
-    34539, 45230, 45235, 45242, 45246, 43679, 45250, 45257, 45266, 45220, 45273, 45279,
-    45285, 45230, 45292, 45303, 45330, 45360, 45389, 45427, 45433, 45457, 45502, 45539,
-    45591, 43193, 45625, 44838, 45643, 8949, 45679, 45702, 45763, 45790, 45803, 45827,
-    45838, 45846, 45864, 45894, 45924, 45939, 45970, 45989, 46017, 46027, 3508, 46049,
-    46075, 46081, 46087, 46111, 46118, 46124, 46136, 46148, 46171, 46193, 46204, 46217,
-    46232, 46242, 46271, 46282, 46291, 46300, 46310, 3717, 1577, 1573, 46322, 46334,
-    20844, 24191, 46432, 14517, 46452, 46471, 46501, 46536, 46568, 46588, 46625, 46635,
-    46657, 46701, 46736, 46753, 46760, 46772, 46780, 46795, 46809, 46818, 46838, 46858,
-    46867, 46881, 46894, 46915, 46928, 46952, 46993, 47016, 47032, 47052, 47073, 47078,
-    47083, 47089, 47094, 47150, 47157, 47174, 47198, 14517, 47214, 47224, 47236, 47266,
-    47311, 47335, 47356, 47367, 47420, 33950, 47434, 47462, 47470, 47491, 47518, 47528,
-    47577, 47595, 47605, 14517, 47652, 47685, 8949, 47713, 27579, 47758, 47787, 37115,
-    30923, 9310, 47787, 47792, 47815, 47860, 47880, 47922, 47962, 47978, 47982, 21172,
-    47986, 48000, 48014, 48045, 48053, 48061, 6737, 39426, 48067, 48076, 48084, 48092,
-    48112, 48120, 48125, 48177, 48203, 48240, 48246, 48267, 48287, 48308, 48331, 48342,
-    48360, 48385, 48444, 48474, 48496, 48546, 48583, 48634, 48668, 48684, 48746, 48786,
-    48844, 48900, 48958, 49008, 49064, 49108, 49166, 49221, 49276, 49309, 49373, 49411,
-    49479, 49547, 49600, 49647, 49691, 49739, 49772, 49838, 49874, 49924, 49977, 50030,
-    50095, 50115, 50156, 50185, 50214, 50252, 50281, 50299, 50323, 50354, 50389, 50413,
-    50468, 50495, 50534, 50550, 50550, 50554, 50593, 50601, 50641, 50647, 50683, 50687,
-    50726, 50731, 50772, 50781, 50822, 50829, 50876, 50882, 5986, 16003, 29276, 50887,
-    50910, 50923, 50931, 50950, 36544, 50967, 51036, 51064, 51089, 51111, 51124, 51156,
-    51189, 51229, 51261, 51304, 51326, 51448, 51463, 51508, 51542, 51556, 15036, 51562,
-    51585, 51598, 51608, 51654, 51690, 51749, 51793, 51799, 51808, 51831, 51898, 51940,
+    934, 939, 944, 949, 953, 957, 962, 968, 1010, 1014, 1020, 1024,
+    1032, 1042, 1049, 1053, 1053, 1058, 1092, 1100, 1108, 1116, 1126, 1136,
+    1146, 1152, 1160, 1172, 1178, 1183, 1189, 1195, 1201, 1208, 1218, 1226,
+    1234, 1238, 1252, 1259, 1267, 1275, 1286, 1297, 1314, 1325, 1332, 1352,
+    1366, 1371, 1379, 1391, 1404, 1418, 1423, 1434, 1447, 1461, 1502, 1548,
+    1559, 1577, 1581, 1584, 1599, 1605, 1619, 1643, 1664, 1686, 1695, 1708,
+    1717, 1730, 1745, 1754, 1763, 1773, 1789, 1803, 1816, 1820, 1838, 1859,
+    1876, 1892, 1907, 1916, 1929, 1939, 1953, 1962, 1973, 1990, 2005, 2010,
+    2015, 2023, 2159, 2171, 2326, 2336, 372, 377, 2491, 2496, 2509, 2525,
+    2533, 2541, 2549, 2588, 2611, 2642, 2676, 2684, 2739, 2785, 2814, 2834,
+    2963, 2972, 3003, 3038, 3051, 3064, 3075, 3083, 3090, 3156, 3216, 3248,
+    3270, 3304, 3332, 3343, 363, 3352, 3360, 3369, 3383, 3387, 3398, 3405,
+    3411, 3437, 3444, 3455, 3460, 3512, 3535, 3563, 3597, 1195, 3603, 891,
+    897, 874, 881, 886, 1201, 3383, 3609, 3617, 3627, 3636, 3652, 3663,
+    3678, 3688, 3704, 3713, 3721, 3730, 3737, 3745, 3754, 1208, 825, 3763,
+    3766, 3776, 1218, 850, 1366, 3352, 3782, 3799, 3808, 3819, 3826, 3850,
+    3861, 3872, 3880, 3889, 3903, 3912, 3920, 3927, 3935, 3944, 3958, 3970,
+    3983, 1234, 3997, 901, 4014, 904, 4022, 909, 4039, 925, 4059, 920,
+    4080, 930, 4097, 934, 4122, 939, 4149, 944, 4179, 1189, 4207, 949,
+    4235, 913, 4263, 953, 4294, 957, 4329, 962, 4359, 1010, 4394, 1014,
+    1049, 4426, 1020, 4461, 1024, 4503, 1032, 4536, 1042, 4568, 4601, 1092,
+    4645, 1100, 4686, 1108, 4733, 1116, 4782, 1126, 4842, 1136, 4882, 1146,
+    4914, 1152, 4931, 1160, 4968, 1172, 5000, 1178, 5030, 1183, 5066, 5104,
+    5113, 5128, 5143, 5149, 5163, 5177, 5197, 1126, 5203, 5210, 5225, 5270,
+    5273, 5279, 5282, 5292, 5302, 5355, 5362, 1577, 5369, 5373, 5379, 5385,
+    5391, 5396, 5400, 5405, 5413, 5420, 5428, 5432, 5440, 5443, 5452, 5461,
+    5466, 5474, 5484, 5490, 5499, 1581, 5503, 475, 5515, 5525, 5532, 5555,
+    5563, 5578, 5599, 5602, 5624, 5650, 5673, 5699, 5727, 5750, 5758, 588,
+    5800, 5803, 5806, 5812, 5822, 5831, 5835, 5839, 5843, 5857, 5871, 5887,
+    5893, 394, 398, 828, 5906, 5916, 5920, 5924, 5931, 5939, 5955, 5967,
+    5994, 6002, 6008, 6014, 6020, 6025, 6033, 6039, 6051, 6060, 6070, 6081,
+    6106, 6124, 6141, 6149, 6158, 6170, 6184, 6196, 6209, 1577, 1581, 6229,
+    3927, 6235, 6242, 6252, 6259, 6271, 6299, 6321, 6339, 6355, 6377, 6408,
+    6427, 6444, 6449, 6465, 6478, 6491, 6499, 6505, 6514, 6526, 6539, 6561,
+    6571, 6579, 6587, 6605, 6617, 6623, 6631, 6642, 6648, 475, 6661, 6665,
+    6673, 6678, 6690, 6724, 6746, 6774, 6791, 1577, 1581, 6801, 6808, 6818,
+    6852, 6856, 6868, 6884, 6895, 6910, 6925, 6962, 6972, 6980, 6985, 577,
+    6992, 6997, 7004, 7010, 7014, 7017, 7072, 7121, 7151, 7183, 7219, 7275,
+    7294, 7305, 7331, 7361, 7365, 7408, 7444, 7463, 7469, 7478, 7484, 7490,
+    7496, 7502, 7511, 7516, 7548, 7567, 7581, 7614, 7646, 7669, 2541, 7682,
+    6505, 7698, 7723, 7734, 6808, 7746, 1577, 7779, 7785, 7791, 7797, 7813,
+    7826, 7845, 7862, 475, 7876, 7889, 1581, 2541, 7902, 7938, 7944, 7949,
+    1, 7958, 7970, 7998, 8008, 8019, 8034, 8105, 8182, 8190, 8196, 8210,
+    8219, 8248, 8278, 8291, 8296, 8301, 8310, 8320, 8351, 8376, 8388, 8394,
+    8406, 8431, 8439, 8448, 8455, 2491, 850, 8459, 8467, 8474, 8481, 8494,
+    8513, 8527, 8541, 8562, 8567, 8573, 8595, 8604, 8637, 8645, 8655, 8665,
+    8676, 8687, 8692, 8699, 8704, 8712, 8718, 8723, 8761, 8791, 8830, 8851,
+    8862, 8888, 8949, 8974, 9018, 9026, 9040, 9056, 9078, 9104, 9125, 9160,
+    9194, 7944, 9202, 9207, 9216, 9229, 9291, 9356, 9363, 9370, 9379, 9384,
+    9389, 9394, 9401, 9421, 9617, 9630, 9644, 9653, 9661, 9669, 9680, 9779,
+    9216, 7944, 9786, 9792, 9811, 9821, 9835, 9866, 9917, 9949, 9983, 10030,
+    10068, 10198, 9821, 10207, 10213, 10223, 865, 10357, 10365, 10382, 10499, 10519,
+    10647, 10653, 10778, 10786, 10796, 10807, 8459, 10830, 10839, 6444, 10842, 10861,
+    10865, 10868, 10877, 10955, 11047, 11148, 11163, 11196, 11210, 11228, 11243, 11273,
+    11286, 11307, 11325, 11343, 11354, 11365, 11378, 11383, 11387, 11394, 11407, 11410,
+    11416, 11437, 1577, 11445, 11459, 11466, 11471, 11481, 11491, 11497, 5800, 11503,
+    11512, 11519, 5803, 11526, 11533, 11550, 5396, 11555, 11559, 11598, 11606, 11613,
+    11243, 5163, 11636, 1577, 11662, 11668, 11674, 6852, 6856, 11685, 11707, 11718,
+    11749, 11759, 11766, 11785, 11814, 11848, 11868, 11884, 11896, 11913, 11917, 11922,
+    11931, 11938, 11968, 12006, 1577, 1581, 6801, 12011, 12016, 12025, 12036, 12048,
+    881, 7944, 12056, 12082, 12094, 12104, 12108, 12123, 12135, 12146, 12164, 12186,
+    12201, 12230, 12238, 1434, 12243, 12295, 12300, 12310, 9370, 12316, 12327, 12337,
+    12348, 12352, 12357, 12362, 12371, 12379, 12386, 12393, 12400, 12406, 12412, 12429,
+    12457, 12472, 12491, 12513, 12528, 12555, 12569, 12601, 12622, 12643, 12668, 582,
+    577, 8296, 12679, 12690, 12697, 12707, 12736, 593, 12773, 12776, 12784, 12792,
+    12801, 12806, 582, 12810, 12814, 12840, 12871, 12891, 12909, 12916, 12937, 12962,
+    5525, 12990, 13000, 13004, 13015, 13034, 577, 13051, 13094, 13150, 13174, 13185,
+    13199, 13230, 13252, 13270, 13304, 13328, 13375, 13415, 13453, 13489, 13525, 13570,
+    13587, 13600, 13609, 13622, 13666, 13709, 13741, 13761, 13786, 13815, 881, 13820,
+    13827, 13884, 13898, 13911, 1577, 1581, 13945, 13953, 13991, 14039, 14056, 14064,
+    14076, 14119, 14128, 14138, 13815, 14147, 14166, 3603, 14186, 14191, 14199, 14214,
+    14243, 14276, 14290, 14304, 14325, 582, 577, 9384, 14354, 14362, 14372, 14391,
+    14415, 14439, 14459, 14487, 14493, 12310, 14499, 14511, 14517, 14536, 14551, 14569,
+    14591, 14613, 14628, 14650, 12792, 14722, 14766, 14828, 14872, 14880, 14906, 14990,
+    15008, 15028, 15066, 15074, 15235, 15250, 15265, 15292, 15299, 15306, 15314, 9379,
+    847, 15321, 15368, 15430, 15505, 15592, 15666, 15675, 15685, 15698, 15703, 15710,
+    15720, 15725, 15740, 15747, 15754, 15720, 15759, 15772, 15777, 15784, 15813, 14415,
+    15833, 15846, 15871, 14487, 14493, 12310, 15894, 572, 15938, 15942, 6014, 15947,
+    15971, 1581, 1577, 15993, 16017, 16034, 16050, 16078, 16104, 16126, 16130, 16137,
+    16155, 16165, 14056, 16175, 16183, 16193, 16208, 16222, 16242, 16252, 16265, 577,
+    16291, 1577, 5391, 16332, 16336, 16361, 16372, 12295, 16427, 2541, 16435, 16456,
+    16461, 16469, 16473, 16502, 16514, 16535, 16550, 16576, 16582, 16621, 16656, 16671,
+    16684, 16701, 16705, 16711, 16716, 16754, 16778, 16792, 16795, 16802, 16832, 16836,
+    16843, 16859, 16862, 16865, 16868, 16871, 16876, 16934, 16988, 17028, 17069, 17094,
+    17105, 17130, 17137, 17165, 17221, 7944, 17227, 17230, 17236, 17243, 17293, 9356,
+    17301, 17313, 17329, 17346, 17354, 17369, 9661, 17382, 17395, 17427, 17439, 17468,
+    17483, 17520, 17533, 17561, 17583, 1577, 17595, 17600, 2541, 17605, 1423, 16832,
+    17613, 17620, 17638, 17647, 17694, 17737, 17760, 17787, 17811, 17832, 17886, 17893,
+    17896, 17900, 17907, 17913, 17919, 17925, 17931, 17935, 17939, 17963, 17988, 18000,
+    6499, 18007, 18056, 18099, 18114, 18127, 18150, 1577, 1581, 3603, 18174, 18183,
+    18194, 18261, 13000, 18276, 18288, 18298, 18303, 18357, 18397, 18431, 18455, 18467,
+    18477, 18488, 18494, 18498, 18502, 18506, 18509, 18512, 18515, 18525, 18560, 6673,
+    16832, 16332, 18589, 18599, 18629, 18632, 18673, 18690, 18707, 18727, 18756, 18768,
+    18777, 18796, 18808, 18827, 18837, 18890, 18943, 18996, 19054, 19104, 19114, 19123,
+    19155, 19200, 19249, 19305, 349, 14493, 847, 15314, 19345, 19361, 19371, 19379,
+    19402, 7944, 19417, 19422, 19458, 19470, 19497, 19529, 19590, 577, 19623, 19664,
+    19724, 19729, 19735, 19742, 19772, 19810, 19833, 19838, 19844, 19895, 19907, 6985,
+    19912, 19917, 19940, 19991, 20020, 20040, 20061, 20110, 20159, 20210, 20256, 20278,
+    20322, 20373, 20405, 20412, 20418, 20424, 20472, 20482, 20511, 20534, 20553, 20566,
+    20577, 20614, 20633, 20653, 20666, 20691, 20723, 20734, 20741, 20757, 20798, 20817,
+    20824, 20832, 20841, 20846, 17221, 20853, 20871, 20907, 20949, 20957, 20966, 21002,
+    21044, 21081, 1577, 21113, 21118, 21123, 16832, 21130, 18768, 21137, 17221, 21144,
+    21163, 13000, 12773, 21169, 21180, 383, 21184, 21191, 21206, 21209, 21213, 14493,
+    6444, 21220, 21227, 11378, 21247, 12697, 21252, 18629, 21262, 21265, 21269, 21277,
+    21285, 21295, 21307, 21312, 21317, 21334, 21339, 21346, 21368, 21390, 21412, 1234,
+    21416, 21421, 21457, 21480, 21512, 21543, 21567, 21588, 21604, 21640, 850, 17227,
+    21650, 577, 21656, 21661, 21683, 21715, 21747, 21771, 21783, 21794, 14493, 475,
+    21800, 21805, 21840, 21861, 21917, 21973, 22001, 22039, 19907, 22060, 22066, 22092,
+    22095, 21656, 22099, 22106, 577, 22112, 22136, 22143, 22160, 22194, 22246, 22272,
+    22276, 22306, 22372, 22392, 22413, 22446, 22491, 22495, 22509, 22522, 6852, 22533,
+    22536, 22544, 22549, 22608, 22669, 22692, 925, 22716, 22721, 21604, 21656, 593,
+    22730, 22767, 22790, 22822, 22853, 21683, 21747, 22877, 22897, 22920, 22948, 22961,
+    22973, 23012, 23018, 23023, 23038, 23076, 23091, 23113, 23136, 19729, 23143, 23152,
+    23157, 9379, 23162, 23188, 23222, 23279, 23303, 23338, 23365, 23374, 23382, 23401,
+    23406, 23411, 19417, 23415, 23437, 23449, 23478, 23509, 23541, 23588, 23593, 23604,
+    23614, 23622, 23671, 23683, 23703, 23724, 23737, 23759, 23782, 23795, 23811, 23849,
+    23876, 19742, 12295, 349, 12011, 23927, 23945, 23969, 20577, 23999, 24011, 24031,
+    24061, 24069, 24074, 24094, 24107, 24124, 24150, 24164, 24180, 24221, 24235, 11606,
+    11598, 24244, 24252, 24261, 12310, 24312, 15235, 24340, 24384, 24405, 24425, 24561,
+    24566, 1577, 24573, 24601, 24626, 24656, 24665, 1581, 24683, 18827, 24711, 24737,
+    24766, 24795, 24817, 24843, 24856, 24869, 13815, 24905, 24911, 24915, 24921, 24924,
+    24927, 24940, 24970, 24979, 24990, 24998, 25004, 20633, 25023, 25047, 25058, 25074,
+    25083, 25108, 25141, 1581, 1577, 12104, 25176, 25184, 25191, 25207, 25220, 1234,
+    21412, 925, 920, 822, 25228, 1226, 13000, 12104, 25232, 25245, 25258, 25267,
+    25275, 25285, 25292, 25300, 25309, 25316, 25325, 25333, 25346, 25354, 25362, 25375,
+    25383, 25398, 25402, 25450, 25496, 25505, 25514, 25542, 21604, 25547, 25576, 25612,
+    25639, 25692, 25713, 25760, 25801, 25830, 25858, 25916, 25968, 26021, 26049, 26090,
+    26127, 26159, 26170, 26188, 26227, 26272, 26298, 26339, 26382, 26432, 26442, 26450,
+    26486, 6020, 15938, 20, 383, 26544, 957, 26548, 26553, 26560, 23157, 26569,
+    24911, 26574, 26579, 26617, 26655, 26665, 26679, 26730, 26756, 26780, 26844, 26896,
+    26961, 27025, 27047, 27058, 27080, 27091, 27114, 27148, 27166, 27170, 27181, 27215,
+    27236, 27270, 27319, 27333, 27345, 27371, 9, 27395, 27399, 6020, 27406, 27409,
+    27414, 582, 577, 27432, 27438, 27442, 27481, 27522, 27563, 27593, 27636, 27680,
+    27693, 27717, 27762, 27779, 27794, 27837, 27845, 27868, 1577, 27888, 2010, 1136,
+    27902, 27915, 27927, 27938, 27950, 27961, 27972, 27982, 27991, 24911, 383, 349,
+    15299, 27996, 28000, 28010, 28010, 28016, 28033, 28048, 28059, 28071, 28079, 28092,
+    28101, 28106, 28115, 28132, 28150, 28157, 28181, 28209, 28214, 28218, 28236, 28242,
+    28253, 28259, 847, 27996, 28268, 28301, 28359, 28426, 28510, 28582, 28619, 28664,
+    28715, 25830, 28749, 28789, 28802, 28823, 28854, 28910, 28922, 28993, 29036, 29048,
+    29071, 29082, 29143, 29174, 29211, 29221, 29266, 29295, 29350, 29366, 29388, 29425,
+    29440, 29500, 29528, 29541, 29569, 29605, 29635, 29661, 29686, 29695, 29720, 29747,
+    29776, 29811, 29842, 29860, 29883, 29899, 29910, 12792, 29921, 29946, 29961, 29968,
+    29997, 30006, 30034, 30059, 30089, 30098, 30108, 30116, 14138, 1032, 30124, 30129,
+    30145, 30266, 15314, 30292, 30300, 30334, 30370, 30406, 30417, 30453, 30466, 30481,
+    21656, 24911, 30550, 30555, 30575, 30588, 30621, 25354, 30641, 850, 30646, 30673,
+    30704, 30717, 30767, 9, 30773, 24566, 8296, 30779, 30783, 1581, 1577, 30787,
+    30815, 30847, 30903, 30914, 30962, 30974, 9018, 30996, 31017, 31078, 31117, 31139,
+    31185, 31200, 31232, 31297, 16126, 31369, 577, 16130, 19417, 19371, 31374, 31406,
+    31487, 31519, 31540, 31552, 31614, 31635, 31668, 31748, 31778, 31778, 12773, 31782,
+    31825, 17227, 31907, 6020, 19724, 31913, 31920, 31925, 16701, 21206, 31930, 31953,
+    31970, 31979, 31996, 32031, 32054, 32099, 32127, 32174, 32189, 32218, 32271, 32334,
+    32391, 32434, 32494, 32539, 32593, 32633, 32676, 32723, 32746, 32765, 32805, 32820,
+    32849, 32849, 32852, 32887, 32941, 32968, 33000, 33008, 6020, 26159, 33016, 32494,
+    33030, 33071, 33111, 33143, 19417, 33166, 33181, 8296, 33186, 33227, 33273, 33289,
+    33339, 33374, 33408, 33414, 33418, 29961, 33460, 33535, 33569, 33592, 33606, 33629,
+    33629, 33635, 33675, 33680, 24911, 33686, 33693, 33721, 33737, 33759, 33787, 33848,
+    33864, 33870, 33881, 33948, 33982, 34001, 34061, 34068, 34098, 34125, 34158, 34174,
+    34220, 34271, 34299, 34343, 34383, 34449, 34480, 34529, 34560, 34608, 34629, 34646,
+    34660, 34696, 34732, 34749, 34791, 34827, 34873, 34915, 34953, 34990, 35015, 35032,
+    35044, 35044, 35051, 18512, 35075, 18506, 18488, 21262, 18494, 35083, 18498, 18502,
+    35089, 35133, 35177, 35208, 35255, 35274, 35288, 35307, 35321, 35330, 35402, 35413,
+    35431, 593, 577, 35499, 35516, 35551, 35587, 35707, 35741, 35832, 35855, 35896,
+    35960, 36010, 36047, 36054, 36062, 582, 24566, 36190, 36210, 36294, 36353, 36368,
+    36387, 36500, 36514, 36526, 3512, 36568, 36594, 21656, 24566, 36692, 15235, 36712,
+    36731, 36761, 36796, 36828, 36848, 36885, 36895, 36917, 36961, 36996, 37013, 37020,
+    37032, 37040, 37055, 37069, 37078, 37098, 37118, 37127, 37141, 37154, 37175, 37188,
+    37212, 37253, 37276, 37292, 37312, 21123, 37333, 37338, 37344, 37350, 19729, 37354,
+    37359, 37366, 37374, 37380, 37380, 37388, 37400, 37405, 37418, 37428, 37440, 37449,
+    37460, 37469, 37481, 37526, 37565, 37580, 37614, 37638, 37681, 37686, 37697, 37739,
+    37750, 37776, 37816, 37827, 37839, 37867, 37881, 37919, 37957, 37980, 38004, 38012,
+    38020, 38029, 38041, 38078, 38102, 38125, 38154, 38190, 38198, 38204, 29883, 38214,
+    38222, 29899, 38246, 38270, 38290, 38314, 38418, 38463, 38487, 38519, 38549, 38603,
+    38640, 38691, 38727, 38776, 38854, 38870, 38874, 38878, 38882, 38896, 38910, 38941,
+    38949, 38957, 6801, 33680, 38963, 38972, 38980, 38988, 39008, 39016, 39021, 39073,
+    39099, 39136, 39142, 39163, 39183, 39204, 39227, 39238, 39256, 39281, 39340, 39370,
+    39392, 39442, 39479, 39530, 39564, 39580, 39642, 39682, 39745, 39803, 39856, 39912,
+    39970, 40020, 40076, 40120, 40178, 40233, 40288, 40321, 40385, 40423, 40491, 40559,
+    40612, 40659, 40703, 40751, 40784, 40850, 40886, 40936, 40989, 41042, 41107, 41127,
+    41168, 41197, 41226, 41264, 41293, 41311, 41335, 41366, 41401, 41425, 41480, 41507,
+    41546, 41562, 41562, 41566, 41598, 41606, 41646, 41652, 41688, 41692, 41731, 41740,
+    41777, 41781, 41822, 41827, 41852, 41861, 41902, 41909, 27438, 41940, 41992, 41997,
+    42040, 42040, 42046, 42084, 42095, 42140, 42148, 42188, 42198, 42251, 42258, 42306,
+    42313, 42366, 42375, 42403, 42408, 42453, 42460, 42465, 42474, 42494, 42519, 42528,
+    42556, 42583, 21656, 42590, 42594, 30783, 42599, 42605, 42611, 42616, 21307, 42644,
+    21312, 42460, 42649, 42654, 38957, 42662, 15740, 42672, 42676, 42683, 42729, 42741,
+    42755, 42759, 42798, 42806, 42846, 42846, 42853, 42894, 42900, 6020, 16711, 26574,
+    42905, 42928, 42941, 42949, 42968, 30787, 42985, 43054, 43082, 43107, 43129, 43142,
+    43174, 43207, 43247, 43279, 43322, 43344, 43466, 43481, 43526, 43560, 43574, 15754,
+    43580, 43603, 43616, 43626, 43672, 43708, 43767, 43811, 43817, 43826, 43849, 43916,
+    43958, 44003, 44013, 44066, 25285, 20723, 44077, 44085, 44095, 44108, 44115, 44119,
+    44123, 577, 44130, 44140, 44188, 44207, 44212, 44300, 44318, 44372, 44410, 10207,
+    44460, 698, 2541, 44465, 44474, 44513, 44569, 44654, 44689, 44739, 44824, 44830,
+    38878, 44835, 14493, 593, 44839, 44888, 44924, 1581, 1577, 44981, 45022, 21840,
+    45029, 45076, 45132, 383, 45185, 5428, 14493, 593, 45189, 45237, 45243, 1581,
+    1577, 45249, 45261, 21840, 45289, 45340, 45403, 45435, 383, 475, 45508, 45513,
+    14493, 45522, 45526, 593, 45532, 45585, 45625, 45695, 1581, 1577, 45700, 45022,
+    45739, 45749, 45801, 25639, 45831, 45853, 45883, 45921, 45984, 46038, 593, 46093,
+    46147, 46188, 46271, 46315, 14128, 46323, 46328, 46333, 46344, 46358, 46380, 46400,
+    46429, 46457, 46480, 46505, 8296, 46603, 14493, 12295, 46612, 46634, 25639, 12362,
+    46668, 46682, 46705, 46719, 46731, 46741, 46751, 1581, 1577, 46762, 46767, 46815,
+    21840, 46878, 46905, 46960, 47001, 47055, 47061, 16832, 21656, 47070, 42583, 46603,
+    14493, 47075, 47078, 47099, 47115, 47181, 47219, 47231, 47314, 1581, 1577, 8296,
+    47378, 47417, 47424, 47432, 47437, 25639, 21840, 47469, 47522, 47567, 47587, 47613,
+    953, 47662, 47666, 22092, 47670, 13000, 27047, 47676, 47721, 47760, 47803, 47806,
+    47831, 47860, 47885, 47908, 47917, 47941, 47967, 48019, 30903, 48038, 48056, 48101,
+    48153, 48178, 48219, 48264, 48314, 48368, 48400, 48428, 48480, 48498, 48555, 48601,
+    48624, 48664, 48684, 48731, 48770, 48806, 48810, 48816, 14493, 12310, 5369, 48821,
+    48829, 48832, 48843, 48855, 48863, 48871, 48878, 48892, 48900, 48914, 48922, 48936,
+    48948, 48986, 48996, 49067, 27047, 49102, 49113, 49126, 49149, 19907, 23157, 49190,
+    8296, 1581, 1577, 49195, 49231, 47099, 49371, 49398, 49426, 49433, 49467, 49480,
+    49530, 49568, 49613, 49637, 49672, 49710, 30704, 49725, 49190, 8296, 23157, 19907,
+    1581, 1577, 49765, 49792, 49878, 49891, 49918, 30704, 49949, 47424, 49989, 49613,
+    49997, 50029, 50072, 6444, 50078, 50084, 50120, 50126, 50144, 50185, 50289, 50345,
+    50359, 14493, 50365, 19907, 23157, 49190, 44830, 50438, 8296, 1581, 1577, 16832,
+    50442, 50474, 50518, 50552, 50687, 50700, 50735, 50761, 50771, 50789, 50829, 50857,
+    49613, 50912, 50941, 50992, 30704, 51047, 51100, 19907, 22060, 49190, 22092, 22095,
+    8296, 1581, 1577, 51166, 37333, 18174, 51171, 26544, 51179, 51293, 51309, 51322,
+    51462, 51485, 50857, 49613, 50912, 50941, 51589, 30704, 51639, 51693, 51764, 3603,
+    51767, 14493, 38198, 1581, 1577, 51771, 51775, 51780, 51881, 50941, 51943, 52011,
+    52063, 52075, 52110, 49878, 19417, 52122, 577, 52137, 52197, 52248, 52262, 52279,
+    52315, 52351, 52387, 52450, 383, 52470, 14493, 593, 577, 52477, 52528, 52566,
+    52586, 52652, 52702, 52721, 52744, 52781, 52788, 52798, 52823, 52871, 45831, 52912,
+    6020, 52969, 52977, 577, 52982, 53022, 53054, 53090, 53148, 53213, 53224, 53269,
+    53284, 53301, 53335, 53361, 53377, 53426, 53437, 53447, 53486, 53536, 53585, 53591,
+    53598, 27996, 42040, 53603, 52969, 577, 21206, 53608, 53613, 53618, 19417, 16130,
+    19907, 53622, 53646, 53686, 53694, 53706, 53768, 53814, 53832, 53868, 53897, 53942,
+    53967, 53982, 53992, 53998, 54008, 54016, 54027, 54038, 54043, 11759, 54048, 54091,
+    54043, 54120, 27047, 54148, 47676, 54168, 54208, 54233, 54254, 54296, 54340, 54374,
+    54413, 54431, 54454, 16832, 9, 383, 54485, 54489, 54493, 54497, 54501, 54505,
+    54509, 54513, 54516, 54521, 577, 15292, 19838, 54529, 23374, 23365, 54533, 46323,
+    54540, 54598, 9661, 54602, 54633, 54675, 54686, 54721, 54735, 54754, 54789, 54808,
+    54847, 54875, 54888, 54909, 54937, 9786, 54971, 54997, 31920, 55001, 55006, 3383,
+    582, 577, 30550, 55011, 55016, 55023, 55027, 54529, 55031, 55038, 55047, 55001,
+    55054, 55060, 55066, 55011, 55073, 55084, 55111, 55141, 55170, 55208, 55214, 55238,
+    55283, 55320, 55372, 54043, 55406, 36190, 55424, 9018, 55460, 55483, 55544, 55571,
+    55584, 55608, 55619, 55627, 55645, 55675, 55705, 55720, 55751, 55770, 55798, 55808,
+    55830, 55836, 55842, 55866, 55873, 55879, 55891, 55903, 55926, 55948, 55959, 55972,
+    55987, 55997, 56026, 56037, 56046, 56055, 56065, 3721, 1581, 1577, 56077, 56089,
+    56094, 56099, 56105, 56110, 56166, 56173, 56190, 56214, 15235, 56230, 56240, 56252,
+    56282, 56327, 56351, 56372, 56383, 56436, 29961, 56450, 56478, 56486, 56507, 56534,
+    56544, 56593, 56611, 31369, 48810, 9379, 56611, 56616, 56639, 56684, 56704, 56746,
+    56786, 21206, 56791, 56795, 56798, 56803, 56809, 56814, 56823, 56845, 56874, 56898,
+    56915, 56946, 56984, 57019, 57038, 11917, 57053, 57062, 57069, 57073, 25228, 57079,
+    57085, 57090, 5279, 5273, 57097, 57107, 57117, 57124, 57134, 57142, 57149, 24566,
+    57156, 57160, 57170, 57180, 57224, 57271, 57333, 57363, 57407, 57419, 57453, 57481,
+    57521, 57574, 57608, 9, 383, 57639, 52969, 577, 19838, 57644, 54533, 46323,
+    57651, 57659, 57668, 57720, 57765, 57805, 57833, 57853, 57873, 57892, 57911, 57937,
+    57956, 57974, 57987, 58000, 58014, 58048, 58087, 58123, 58136, 58156, 58174, 21656,
+    58179, 58185, 8296, 14493, 1581, 1577, 21800, 47424, 58190, 58201, 58218, 58247,
+    58292, 58361, 58445, 58502, 9018, 58543, 58552, 58571, 13815, 21800, 14493, 24566,
+    58593, 58610, 58615, 58623, 6020, 58631, 58636, 58644, 58657, 58710, 58743, 6852,
+    58770, 58803, 58855, 58913, 44460, 58919, 58923, 58927, 58947, 15685, 58955, 58963,
+    58971, 58984, 58989, 59002, 59006, 59012, 59017, 59022, 28, 59026, 59052, 59066,
+    59081, 59121, 59145, 25267, 59187, 23614, 23588, 59190, 59204, 59215, 59226, 59237,
+    59254, 59267, 59284, 901, 59290, 59296, 59301, 59306, 59314, 59324, 59331, 59344,
+    59386, 59390, 21213, 21247, 9379, 15299, 59395, 59403, 59411, 59424, 59446, 59464,
+    59500, 59517, 59536, 59558, 59577, 59599, 59613, 59632, 59655, 59689, 59699, 59707,
+    59721, 59733, 59775, 59810, 59816, 33680, 12295, 8296, 59853, 16130, 59860, 7944,
+    9786, 59868, 59882, 59890, 59911, 59930, 59949, 59991, 60038, 60063, 60083, 60114,
+    60142, 60170, 60186, 60194, 60211, 60227, 60242, 60250, 60277, 60301, 60315, 60324,
+    60337, 60348, 53686, 60363, 21312, 21269, 60368, 60383, 60402, 60422, 60428, 60440,
+    60456, 60473, 60485, 60497, 60511, 60518, 60529, 60543, 60561, 60567, 60583, 60594,
+    60602, 60612, 60628, 60633, 60643, 14499, 60661, 21339, 60674, 60681, 60688, 60701,
+    25228, 57069, 60712, 60717, 60723, 60730, 60744, 60758, 60780, 60799, 45739, 60803,
+    60828, 60917, 9, 60946, 60953, 60957, 60965, 21656, 60969, 61001, 61037, 61054,
+    61067, 61096,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2562,211 +3032,195 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x11d22f25, 0x59753d0d, 0x871c4ef9, 0xe1b3ce81, 0xd7509621, 0x4703f786, 0xb0109df4, 0xbe39ce78,
     0x50fcb2a6, 0x6d9243d7, 0x8ac5e5fc, 0xbebae721, 0x0dd228d9, 0x5953950a, 0xec247e33, 0x0e50e3e9,
     0xedb43875, 0xdfbb48f3, 0xbfa475e4, 0xd5b273e8, 0x6938cb3f, 0xde3f3f54, 0xc9356a6b, 0x8497f991,
-    0x89b566c5, 0xfc5bde3f, 0xe5f78ff9, 0x00fd3ccc, 0x07fac2e5, 0xb4659f5d, 0xfea953d0, 0xcb0de978,
-    0x647efdce, 0x15696228, 0xac15bef4, 0x5cab7ecb, 0xcb8d7cc2, 0x682e46e1, 0x23f77359, 0xd6fc5af6,
-    0x66f87208, 0x759bb008, 0xf5d55703, 0xcb5967cb, 0x783a34a2, 0xb399ac96, 0x35b926fb, 0x2ad9c177,
-    0x4788df5b, 0xc3eaef9b, 0xb999b816, 0xb5672e59, 0x31b646f7, 0x49c7a7ce, 0x62f10b1f, 0xa2982e90,
-    0xf0d522f8, 0x31f205e7, 0xa99b5f07, 0xd23497be, 0x37b6eeea, 0x411819cd, 0xfd5fda63, 0x3d6b0066,
-    0x7502ebaf, 0x6480e9e6, 0x6e05ca80, 0x98357b14, 0xfd95550c, 0xa3377832, 0xfb1a2334, 0xb442c3f0,
-    0x3eb890ee, 0x386839be, 0xb01b961a, 0x76a20e05, 0x4a02aa94, 0x3870280b, 0xdd4df04f, 0x530218ec,
-    0xe4b3d33a, 0x08a4541c, 0x7caafb22, 0x98c24db5, 0x4e507c63, 0xb5f77af6, 0xa2d936be, 0x466bac87,
-    0xe1ed0c92, 0x0331bcc1, 0xc24ec884, 0xf33d5f5f, 0xfaf03482, 0x34447f89, 0xd21f511c, 0xad884c03,
-    0x32a7c6c7, 0x0814513f, 0x2a72830e, 0xfd1cd544, 0x7a6a820d, 0x18a4f4c6, 0x22d0f23a, 0x22c559de,
-    0x959b29af, 0xa12b625d, 0x6c09ba4a, 0xb72e3274, 0x7307b706, 0x9b28d806, 0x921869c0, 0xd89b0c4a,
-    0xe5d8779e, 0x26ce967c, 0x18809868, 0x4bff872d, 0x10932f1e, 0x105e7b53, 0xd462de68, 0xd4c4d92d,
-    0x4de5fd73, 0x25bd3185, 0x350f16b9, 0x615f21b1, 0x4b02ac27, 0x66e7b1f9, 0xf5139235, 0x44f350ac,
-    0x9ca3efc4, 0x41025abc, 0xfa02bf40, 0x1ebc5a31, 0x8155c816, 0x310ccb2a, 0xb8ccbcb4, 0xc4580185,
-    0x2dccfaec, 0xf60cb842, 0x46d4bf21, 0x4802a76e, 0x4902a901, 0x257c7627, 0x7180d6df, 0x3763207b,
-    0xbc8d73ca, 0xcd85c280, 0x541605bc, 0x9850a70e, 0x008d6078, 0xa612ac53, 0x85490bae, 0xe29032f1,
-    0xfd576b18, 0xea4b78a1, 0xf4203edf, 0x895a92c5, 0x10330ae2, 0x72181f2b, 0x748d5305, 0xd252d087,
-    0x08019d91, 0x422fd1ac, 0xc209fc21, 0xe8b51914, 0x72a0963f, 0x58278813, 0xa1437006, 0xa6150fc3,
-    0xf5f92678, 0xb63b0bfe, 0x690d06d8, 0xff6534a6, 0x7be321a6, 0x1bed1fc5, 0x541c1064, 0xf2759b1f,
-    0xd6635fdd, 0x5ce1b554, 0x3eda4019, 0x8e3efdf4, 0xc04d3308, 0xb9cf59aa, 0xd4dc2323, 0xc3363468,
-    0x75ec1d2a, 0x8614994f, 0xf5ddd0be, 0x0217b5b4, 0x2029a692, 0x31d60757, 0x570ed949, 0x684b2b53,
-    0xabb821c6, 0xcf261476, 0xce2612e3, 0x0a586fd8, 0x166f929a, 0x016f718b, 0xf6b42cf6, 0x9925ce0d,
-    0x6b27480e, 0x98436510, 0x6bc11747, 0x63230da4, 0x8f1f6da0, 0xb657b30a, 0xa51280e3, 0x763bad3b,
-    0x7961a9eb, 0xc4ac8b97, 0xd21bd99e, 0xf2f425c4, 0x1b809c40, 0xd403b923, 0x339ace91, 0xf19f6e70,
-    0x8f70bb35, 0xa17189df, 0x179c234b, 0x87cd8450, 0xf8894e33, 0x52639f0b, 0x956206ff, 0xf728fa41,
-    0x58e3ceed, 0x3dd79a43, 0x02a6c2c4, 0x4e5d1fb0, 0x9f73855f, 0xe3f1c3c1, 0x40082084, 0x3410b1e1,
-    0x7ece7c33, 0x0b3a0baf, 0xf41859ce, 0xd738bc96, 0x39e980d5, 0xb20d7ada, 0xe26af4da, 0xa36d1de5,
-    0x0582e2ee, 0x28bbde62, 0x7b825f77, 0xe052ac31, 0x46d31ba6, 0x0ee0e421, 0x9e9beaf0, 0xe8665fa3,
-    0x872e6b58, 0x3bba8953, 0x120b537b, 0x00c207e3, 0x0aac4f49, 0x59fe5c61, 0xce4466ca, 0x9d172372,
-    0xef6813f9, 0xbaa23907, 0xa1d26048, 0xccecade8, 0x6048b22b, 0x922bcf04, 0x8fa1f5e6, 0xc27d125e,
-    0x905eb3fa, 0x9e18596f, 0x2d93c634, 0x7f6941cc, 0x89307814, 0x6178f143, 0x20703612, 0xe5916cf7,
-    0x5a073fc2, 0x69cb6634, 0x20509df4, 0xe0512f4e, 0x749756d2, 0x4e6ba236, 0xf8a7c6d7, 0x589da8b1,
-    0x1fbc0297, 0x8860c4f1, 0xd028d4c9, 0xe17a1e20, 0x99e6c481, 0xa50482cc, 0xe7cd2064, 0xc3351d29,
-    0x4da5b5a3, 0x147c02c1, 0xa86582f0, 0x4f9ae71c, 0x87ac7565, 0x8db3e087, 0x0edfa27c, 0x95b3cf60,
-    0x34d6b91f, 0x9034dcab, 0x4bad5081, 0x2cf9b35e, 0x725196df, 0xc19fe1b3, 0x0bc43674, 0xbf1a2c14,
-    0xf3c410ac, 0x099d23de, 0x9608a297, 0xffca7818, 0xb1007f59, 0xae007aa0, 0xbc4a42b6, 0xc58aa268,
-    0xc715d0d3, 0xd015defe, 0xda15eebc, 0xbae233eb, 0xc68efb59, 0x87fff6bc, 0xc45970a4, 0xb3ed662f,
-    0xb78049a9, 0x9b34a59b, 0x0c4bab80, 0xd18b21e7, 0x24f963e7, 0xbbd67332, 0x6e49e236, 0x6ccb1d45,
-    0x6cdfd6c0, 0x32ba17d1, 0x94ceb9aa, 0xecd35981, 0x0796afdc, 0xf62897a3, 0xacd4bf9a, 0xea14e65e,
-    0xc125d6e3, 0x2a197a12, 0x48b35654, 0x5f715593, 0x988a5600, 0xbe4ed9d6, 0xfb474528, 0xfc67ae15,
-    0x5aed4d86, 0xce41b090, 0x7f7b4505, 0xf9a11e54, 0x8f1c3dea, 0xf1d6f03f, 0x1f198298, 0xb59a005d,
-    0xc59a198d, 0x830b4e12, 0x7cf97fe8, 0xd267acc3, 0x1a2ed87c, 0xea26c12c, 0x07741d9a, 0xeddad10c,
-    0x9c47af9b, 0x750372f3, 0x5d138497, 0x35832874, 0xbc07b644, 0x9a47bf00, 0x63873c87, 0xafd6ad99,
-    0x925d8bfc, 0xf1983d12, 0x58457952, 0x39716dc4, 0xe20aaddd, 0xbc346dc5, 0x727cd98f, 0x9a49eb0c,
-    0xc807c928, 0x545cbed2, 0x756dfb25, 0xb1563ed5, 0xcb4a6ef3, 0x7744bfc8, 0x434b07e8, 0xef31bee2,
-    0x6b631417, 0xe7700842, 0x3be426bc, 0xae8e747f, 0xa61d036d, 0x5e450a2d, 0x53c0b931, 0x726650ad,
-    0xd0fe6545, 0x5e0186c0, 0x88052dae, 0x0710f424, 0x9dc7aff6, 0xb28cd51c, 0xc0e423a2, 0x5df5363a,
-    0x1ee2891d, 0xf49f24a3, 0x326a05ec, 0x7425dc37, 0x370a1e29, 0x037c0454, 0xc3ddb12e, 0x5104e6d5,
-    0xda1c798d, 0x3424710c, 0x7670d4d3, 0x67df0845, 0xdf7fd547, 0x60f914e9, 0x66667e5d, 0x9308f362,
-    0x534cd44e, 0xa4ba16c7, 0x8cff9e36, 0x5788c3d5, 0xa51e4990, 0x964dd2e0, 0xfe4e0cb4, 0x9f566f6d,
-    0x69a5dcf9, 0x3e9a93a5, 0x394491ca, 0x485ded30, 0xf88d11ab, 0x419b3153, 0xe612914c, 0x439f1cde,
-    0x567761a3, 0x4e205f7a, 0x4d96f532, 0x9d67b588, 0xcbbda628, 0xc39b66f6, 0x856fe446, 0x5cffd939,
-    0x7857b65d, 0x0b20323e, 0x33954511, 0x6a019ad8, 0xf756dce0, 0x47ebeb50, 0xa87731fb, 0xb4a1435e,
-    0xf48d4171, 0xb9331c8b, 0x50795c5c, 0xf31559bf, 0xfcda40f3, 0x7691a6bc, 0xee796668, 0xc90f301c,
-    0x4204ba58, 0x48eff539, 0x0836058c, 0xba0a45ff, 0xb75447f3, 0x330cf03e, 0x0015ccbe, 0xb41a8640,
-    0x464395f8, 0xba04fb63, 0x8106b5db, 0x20a05141, 0xa33c2410, 0x0d4386fd, 0x95c413de, 0x434e5002,
-    0x3ae04836, 0x3d07b29b, 0x4e066fe9, 0x120b8e27, 0x28544142, 0x1453499e, 0x214d1a2c, 0xeb590ef7,
-    0xcd85ef89, 0xf6db81b2, 0x714d8871, 0xccf26407, 0xd8985fe3, 0xa5697138, 0x94937d49, 0xa0104c0d,
-    0xa86049ef, 0x1b5c4334, 0x069bf5d0, 0x624faaf8, 0x73f4a3e0, 0xbe715d65, 0x1fdc6b51, 0x2e5d8fe4,
-    0xf2722ddd, 0x068375a0, 0x240614db, 0x3e77ff74, 0x1f2abc17, 0xe0c24474, 0xd2483881, 0x22614500,
-    0xb36a9a4d, 0xe07b8432, 0x4c7e86c3, 0x4c5b73c1, 0x0d167870, 0xb2b2b5bf, 0x81acd977, 0xe8cf65fe,
-    0x06ef2a49, 0xc9866827, 0x06a9d782, 0x8d61a97c, 0x675f55e6, 0x10c4ede9, 0x81e28936, 0xc61d0646,
-    0x9f9df23c, 0x1ec56306, 0xca9cdbfb, 0x8f045776, 0x2cc9c5e9, 0xb7df17ff, 0x76f3e741, 0x0f581fb8,
-    0x563c2cba, 0xdbd1d3ea, 0xe2697770, 0xbf2431c3, 0xd5d283e2, 0x40653e52, 0xd2a4fca4, 0xf2f872ca,
-    0x36116ac3, 0xda39bd65, 0xd32ae2ba, 0x323877bd, 0xa81047d9, 0x5f3f6cab, 0x1c50b19c, 0x70f12a9f,
-    0xf364173a, 0xa035b931, 0xd49c3889, 0x973f6f9f, 0x8ee9d9a3, 0x00fe34f0, 0xec99710c, 0x3e977236,
-    0xe165ac67, 0xbbf718a1, 0x65a9d70f, 0x33896f51, 0x52b0bd37, 0xe1f3b231, 0x6044eaa9, 0x660cd058,
-    0xee6072da, 0xdc8b6c16, 0x5bb9872d, 0xc06919f3, 0x0c37cbc7, 0x5c840bb1, 0x80883061, 0x127f8d75,
-    0x32a12207, 0x0c9ff71a, 0x4f0b129b, 0x8f15cf9b, 0xd1fea135, 0xd027d963, 0xfee309ba, 0xaabd4a2e,
-    0xef36c14c, 0x255af3a7, 0x5a2fa0a5, 0x49903031, 0x4934b21b, 0x11bff802, 0x2cc08a53, 0x5f3188ad,
-    0x007b90a1, 0xbcbe9b61, 0x81a7927c, 0x7b96b3c2, 0x9a11697b, 0xf67099e0, 0xc2916c04, 0xe404e161,
-    0x92ebd49d, 0x61cb1187, 0xbeebbab6, 0x1bb47056, 0x0d376aef, 0xf58c7dc9, 0xd9d08f24, 0x4bb97fa0,
-    0x83d79602, 0x4bec0e54, 0xb9f74619, 0x6ffa2239, 0x5f558e81, 0xa24d0b5b, 0xfe7026ef, 0x2add2dfd,
-    0x0e868c5f, 0x5bb027c0, 0x0e758af1, 0x4a72a53f, 0xc1edd9b1, 0x3cc6ac37, 0xb67d23a6, 0x404a7b84,
-    0xa410d8ae, 0xf7a17911, 0xa2326e68, 0x81dc74e7, 0xb82183fc, 0x1651bf42, 0x4b834292, 0xcd5cd81d,
-    0xa9a90472, 0x34e54beb, 0x4ae56e8d, 0x93f2a2ee, 0x428ce077, 0x63497b04, 0x1754f0f0, 0xc5c13d57,
-    0xbfcb82e9, 0x84d68cbf, 0x010f1595, 0x1d8a7fbf, 0x6ee68628, 0xde519df0, 0xdb446937, 0xca7bb475,
-    0x3f892788, 0x783afffd, 0xd4cba0fd, 0x4f6e13e9, 0x3c16fcac, 0xee260520, 0xf44dfcfb, 0x2fb38919,
-    0x3bee552b, 0x1508d38c, 0x76efe4fc, 0x00e0bd19, 0x541083c2, 0x2816f990, 0x72f8b75a, 0x1355195c,
-    0x3a13ad33, 0x79885872, 0x15c26ab5, 0x4e3c9b47, 0x5541237a, 0xcfbac858, 0xc8b64025, 0xb8374642,
-    0x34a06a97, 0x83a8c2e9, 0x16b24540, 0xa8372d12, 0x013f8c27, 0xf825d4e5, 0x3f8b8369, 0xfac64d7c,
-    0xa42ad913, 0xa1f8fc14, 0xd7ed29aa, 0x49415510, 0xfe92185b, 0x9c4ab3ab, 0x6427b77c, 0x3e5a117c,
-    0xf7d31cf7, 0x4fb0a013, 0xa4555eb8, 0x33c5623c, 0x8b4d089f, 0xd2dc3606, 0x28759d4d, 0x6d588602,
-    0x591d7f27, 0xba675a01, 0x5b99f153, 0xa98d631b, 0x9cadeb6f, 0xd54600c6, 0x3daaac7c, 0x87f5043f,
-    0xbb48ffcd, 0xc535b643, 0x43b859c4, 0xb6f37eca, 0x145900c9, 0x9d8b4116, 0x1a583252, 0x1b119abf,
-    0x3bf94b72, 0x9c446576, 0x01d2809b, 0xa2c9ae0c, 0xafccfb8d, 0xf9848dcf, 0xbaf5b204, 0x1cedea56,
-    0xb76f67db, 0x160fff07, 0x90155a2e, 0x4fe8c254, 0xf6d7fa49, 0xe6a58345, 0x9d446709, 0xd9e4ba39,
-    0x18b2a04d, 0xcff467a6, 0x6bbdceaf, 0x4fcc2e58, 0x58d66f9a, 0x06509ae9, 0x6f97dc92, 0x1af34cec,
-    0x6aa54df3, 0xb2cf3b9d, 0xce63c863, 0x388fdf96, 0xcee10997, 0x34dee13b, 0x15d1145b, 0x22017cac,
-    0xaae9a1b9, 0x4043fc4f, 0xe5cf6b46, 0x9a67cd4f, 0x10018110, 0x2e75b4ca, 0x48e26cbf, 0xf10919c2,
-    0x23c47a7f, 0x1294329b, 0x7b80c5ab, 0x507290a1, 0x8c08db57, 0x734c60c2, 0x7a0cc0e2, 0x2099c7b7,
-    0x8bf1771d, 0x116c0dc7, 0x151f966a, 0xedddd746, 0xc7cf627b, 0x0d91a63e, 0xf5b0b498, 0x5b84822b,
-    0xf64f744d, 0xc2e6ed1f, 0xa22c3732, 0x8fb824b2, 0x8cacf2b6, 0x00798b6f, 0xb3c4e556, 0xa204c1c8,
-    0x62ea8f43, 0xaeef8415, 0x37716948, 0x6c57a5ae, 0x3e5d0b15, 0xd56a8caa, 0x85f7792d, 0x64a11954,
-    0x8df15373, 0x9cdea4d9, 0x036dafeb, 0x6549f523, 0x58eeccd5, 0xa77aeb10, 0xabac1e0b, 0x8162f94a,
-    0x30779a2b, 0xe82c45bd, 0x93943785, 0x7c38faf0, 0x316319aa, 0xe40fc648, 0x73a255f6, 0x7951f6f0,
-    0xe3b3413b, 0xb1b55cac, 0xb4330718, 0xe0787e89, 0xbb7c2ffb, 0x3ede302c, 0xf0213af8, 0xf36b014e,
-    0x0423112e, 0xa781aeda, 0x085e67ca, 0x136823cc, 0x6dfecb60, 0x6fc48263, 0xbceb858b, 0xcec46553,
-    0x9255946f, 0x0ca71cd4, 0x984b6e47, 0xf93d30a6, 0x4d3b8007, 0x0cceef98, 0x25138fb8, 0x0323c2a7,
-    0x033b8755, 0x7c762392, 0xccca4088, 0x9fb03918, 0x8d1f155a, 0xe227a106, 0xb34a2ed7, 0x2c40a4b4,
-    0x956d10d3, 0xf475d11a, 0x14b87660, 0xa89929c4, 0x823d601f, 0x32a81023, 0xa1b4ce22, 0x8f999d33,
-    0xe1e3ec56, 0x280f1240, 0x9a04ed89, 0xf0da013c, 0xb02fb292, 0x4d88fd4f, 0x8cef3a46, 0x60e8d960,
-    0x6508d6a0, 0xb667350e, 0xda04cce5, 0xef17e5af, 0xbfc90c01, 0x24f145e8, 0x077ef924, 0xe1acc7ec,
-    0xd9ef982a, 0xfc425254, 0x610ef25e, 0x15b18846, 0x25805e25, 0x41e7eb43, 0x0dd97b6a, 0x02e83922,
-    0xfc198e81, 0x7cb20b58, 0xf35241c4, 0xec5c14f1, 0x0cd31a86, 0x00eafb3c, 0xb1d81946, 0xfc895a16,
-    0x2d1a7299, 0x854fa5ea, 0x93bf291d, 0x331a5e3a, 0x01d5514d, 0x1c5dec00, 0xe2b804f7, 0x3d2cd7ed,
-    0xfc798dcc, 0x5f3c5fe4, 0xca5c5cb9, 0x6ae987ae, 0xb2cd911c, 0xcf042110, 0x36184885, 0x7d78a20c,
-    0x3d11aeb7, 0xe5f51d39, 0x15e407c1, 0xf6db5463, 0x65a1f275, 0xd0316fe6, 0xa4f6ef76, 0xcf8ae64e,
-    0x47a0970f, 0xc57ec650, 0x244448ee, 0x0bb062c0, 0xfc6fea11, 0xae9d91e4, 0x1c13fbd4, 0x69ef4bc6,
-    0x72bc4ba1, 0xcaf4ec63, 0x0dfb43cc, 0xc1d87318, 0x0bdce807, 0x9393f9f1, 0x0a3c7718, 0x306b40ed,
-    0xe586f36f, 0x27484e64, 0xd9c058ef, 0x27b314b1, 0xdd8a63cc, 0xaee6f7ee, 0xaa71e82d, 0x5052ff48,
-    0x52cddf75, 0xce9b13c1, 0x4b1a3255, 0xbd42ebc7, 0x0916d439, 0xbbe32bb6, 0x712c60ca, 0xcc098592,
-    0xf4585fd1, 0xcdbd8087, 0xdff4b6d3, 0x2e92bbeb, 0xf4b32fd2, 0xb976425b, 0x649017d3, 0x7a9c6644,
-    0xeebfc888, 0xa00d8dc5, 0x45f6328b, 0x3f7d5bef, 0x8fd779d1, 0x71713c6c, 0x5ff97866, 0xd21ee23d,
-    0x7eba030f, 0x6afa5aa1, 0x5caf44c4, 0x9e8cadbd, 0xdbe4e22f, 0x76bdde91, 0xafaad6e8, 0xcd25189f,
-    0x5c50c100, 0xc003ec4b, 0xae301d18, 0x9ba9de99, 0x4146f444, 0xf9fb3c38, 0xbf98617b, 0x4a657a50,
-    0x1f072e3a, 0x46e6becc, 0xf9205199, 0xf409b252, 0x8086829e, 0x35b64fe8, 0x7499f044, 0xc5c63dcf,
-    0x87945acd, 0xae4f5596, 0x0a6f7023, 0x11c49230, 0x61e896d2, 0xc5ba6eeb, 0x29275c9a, 0x3ba4010d,
-    0x248aa6c8, 0x08ec0f0c, 0xb92ddebb, 0xf2ae7b53, 0x4fd731e8, 0xa3d87026, 0xc8be8634, 0xf440a8c1,
-    0x83feff77, 0x7dad5c38, 0x69b86380, 0x5b01f020, 0x62e83753, 0x7d270e12, 0x551b263c, 0x0a821314,
-    0x30f20770, 0x54d1ec71, 0x84572381, 0x4ec96dd0, 0x639235e2, 0xec9fa86f, 0x1a6bc743, 0xfb786269,
-    0xf8785db0, 0x6358b276, 0x0612fe70, 0xb9efbd19, 0x9babbbd8, 0x8c6971b8, 0x4e2b8153, 0x67165faf,
-    0x68ada27c, 0xc98ec427, 0xfb501ed2, 0xd49affea, 0xa402e9d2, 0xfc502065, 0xe4b59660, 0x1f53ca3c,
-    0x4b2f7069, 0x827aca9d, 0x0fccd1b0, 0x75a89d62, 0x09f96cd6, 0x4f7f757b, 0xeba35a73, 0xd193ea53,
-    0x1ca3741a, 0xc4ba0ec7, 0x75b33b6b, 0x6d652326, 0x3dc41918, 0x904fab8d, 0x0a5e487b, 0xf3983267,
-    0xb62fbabc, 0x3da6008f, 0xe480f958, 0x1cdd0812, 0x85ccf552, 0x87d0e865, 0x081c366b, 0xe8e5c591,
-    0x5dcabb93, 0xf7f674ce, 0xd31a1991, 0x1ae9ca63, 0xf696a59d, 0x4ff34785, 0xadc54799, 0x287f884d,
-    0xf8bc362e, 0xa0de67ef, 0xe57d4e06, 0xdb624b53, 0x6a91d3f5, 0x5f4987bd, 0x19cc857a, 0x7a3a3d4a,
-    0xe2d978bd, 0x4c71e372, 0x88764bfd, 0x49c630e7, 0x58f1956e, 0x2f1ff81d, 0x3af02abc, 0x0dff0b3a,
-    0x2bd37fb7, 0x1b826afd, 0xa6847ebf, 0xea8710e7, 0x10e3fe99, 0xecf06318, 0x2cf43a3f, 0xaa69fbd2,
-    0xed0b8803, 0x36b0a874, 0xa5c69ecd, 0xbe36bbb2, 0xbc2a752d, 0xf540f311, 0xcb8fe432, 0xa8fb19fb,
-    0x644d4de4, 0x9ce86245, 0x3b3d325f, 0xed2792f0, 0xafc9dc3e, 0x3b632122, 0x1dd8eb58, 0xc6d187ac,
-    0x703ab9fb, 0xc1d6363a, 0x13d68c2b, 0x279a2329, 0x0326c83b, 0xc6070b75, 0x1e69d38e, 0x9af2c75b,
-    0xf7f97e40, 0x1d6f632f, 0x966d8c61, 0x8ea76b5a, 0x7aa74bde, 0x7dc30320, 0x1b1d61c9, 0xc9e15244,
-    0x35d660c0, 0xb859d6ae, 0xe154070b, 0x58b6d595, 0x470e1557, 0x2b5f6c66, 0x5c2e301f, 0x00dc2b63,
-    0x00bbd7b8, 0xab17671a, 0x7f42cdef, 0x873bb601, 0x9873d75a, 0x8b198553, 0xd33bd699, 0x07712480,
-    0x08712613, 0xc8ead1f4, 0x4a50f140, 0x305981ee, 0x63d5ab27, 0x0339991c, 0xe6e6eb7e, 0x19bbee99,
-    0x84e166c1, 0x225fa222, 0x8ab8c557, 0x9d50a24d, 0xb904efb2, 0x66a33f60, 0x0f6d9350, 0xe610e001,
-    0xba98f879, 0x6e6eb9ad, 0x2b2f61b4, 0xbf0bd0bc, 0xd34fafe5, 0x2899f077, 0xd48e4753, 0x4733c1d9,
-    0x2542ee84, 0x1af8c2bf, 0xed9ab9ad, 0x754b1bd4, 0xd3dbaafe, 0xea0550de, 0xc7104894, 0x74d26c45,
-    0x321e6b29, 0x5167ea0d, 0x7c79ec7f, 0xf13e4fc2, 0x2805d682, 0xa89bb673, 0xe691deda, 0x55014b37,
-    0x43bf2727, 0x3824dcc5, 0x34efb61e, 0x586b798f, 0x1dce3b48, 0x00d9beb2, 0x8ba77520, 0x5ec50d63,
-    0xf9107882, 0xe1151aa0, 0xe945e9e5, 0x63ada8ed, 0x06aa237c, 0xd327cc36, 0xc1b8f2ad, 0x4e6b1fde,
-    0xa7b7708e, 0x1cc7ea13, 0xf4e9a0a3, 0x7ab6c6f6, 0x054cc0f1, 0x27b2ccce, 0x51afba26, 0x44f3da07,
-    0x1b987fcc, 0x819c6901, 0xe9c122c6, 0x6c520c7e, 0x6cad74a7, 0x79c61119, 0x870058ca, 0xe081dad1,
-    0x5d3bf946, 0x32dc9373, 0x31d50914, 0x9fa370ab, 0x70635e47, 0x7c8e4c55, 0xcbc70178, 0x109b60cf,
-    0xddaccaf3, 0xb7f6d3c6, 0xf01b6cd7, 0x6a7459a2, 0xb02fa695, 0x5dee0b7a, 0x3b9857aa, 0xe44863ad,
-    0x18e177a9, 0xe199204e, 0x52686b4a, 0x36514f93, 0xce00f59e, 0x92bf4b3f, 0x044238b0, 0x0b065f18,
-    0x4d2e664f, 0x5a83f499, 0x6e48ddbf, 0x58e9e8f4, 0xe0485f97, 0x834b3d65, 0x35435938, 0xdf379e56,
-    0x34f8bad2, 0x7f39edf8, 0x7c65699f, 0x379b16cf, 0x0d918469, 0x8a4cf231, 0x03918d29, 0x7648ea57,
-    0xe684c329, 0x60c653d3, 0xa447e26b, 0x26cc69b8, 0x31b0abaa, 0xdf7e2e76, 0x241d3e90, 0xb7171328,
-    0xea8f83b4, 0xd0643308, 0xc2cb3426, 0x597fe99e, 0xa20c7caa, 0xfd1aca89, 0x1e517280, 0x758b9075,
-    0xee8d8061, 0x173df734, 0xe43069e3, 0x5e6dc777, 0x167c98a6, 0xc9c40112, 0x68e9693d, 0x4c1b0821,
-    0x0fc53256, 0xad6a7458, 0xa96a6e0c, 0xa683a9e5, 0x934d4cd2, 0x0fbb3cfe, 0xc72b59e4, 0xc03bae69,
-    0x2c2f149b, 0x2d54d8a0, 0x1c6a96da, 0xe0ea7076, 0x78dd1864, 0xf8f88fde, 0x7d08c4ca, 0x7a839bba,
-    0xea401bee, 0xfec395f0, 0xd2127836, 0x6b30fb75, 0xe934f274, 0xd2e6404c, 0x74f77308, 0x89237c45,
-    0xf73b5136, 0x12e9c2ed, 0x81905347, 0xc79d3be7, 0xbf3c2460, 0xe86385a7, 0xc6a5afc3, 0x49251381,
-    0x852ec8bb, 0x2246ad89, 0xc73a8aa6, 0x410385be, 0xf9d53986, 0x3972d525, 0xc5f7f9e4, 0x81308980,
-    0xfb35d8e2, 0x01b0e5bc, 0x538d1256, 0xc5b97cc9, 0xb78306ad, 0xed2e5f0e, 0xfc92feb8, 0xe7a00b9c,
-    0x5f84f415, 0x1e8fd2dd, 0x3c042afe, 0x8f692732, 0x72fcfa87, 0x36859dda, 0x51d1c07d, 0x0583c22b,
-    0xf37cea10, 0x02bda48f, 0x499e3bb3, 0xe28157cf, 0x076ea374, 0xcbcae841, 0x5d9caefa, 0x75e86eda,
-    0x34e27baa, 0xcc50d537, 0x16a8bccb, 0xf83b984a, 0x96254dec, 0x335c7480, 0xf7d9ef94, 0x4b3e357b,
-    0x81fc1588, 0xa9e612d2, 0x25591b98, 0x5ec65175, 0x85195276, 0xdf2f7fab, 0xb91f3f5d, 0xc2db4e41,
-    0x338aa0a3, 0x9e030831, 0x80b16a88, 0xbf0232b7, 0x913118b7, 0x4da141e8, 0x9159825a, 0x92276057,
-    0xb213cfaf, 0xc94a5744, 0x813c95f7, 0x514a57d5, 0x53b64356, 0x4b13eaef, 0x078fd671, 0xb0256556,
-    0xc42ea690, 0x3b0d8eea, 0x43f3d554, 0x9ac7d6a6, 0xfadab1be, 0xf2983826, 0x92f726de, 0x773e15d5,
-    0x7ad8832c, 0xe62afab8, 0xecccafeb, 0xe557cb7b, 0xe66e4577, 0x039270cf, 0x2d4f7c7e, 0x58aca132,
-    0xae59c81b, 0x83938086, 0x9ec00821, 0xeaea2e52, 0xbb27cba7, 0xc4c190a2, 0xd6763d80, 0xb8f73fed,
-    0xb8063fe8, 0x815044a0, 0xfde79b4b, 0xb19c3d10, 0x9825be34, 0x950fcf79, 0x3714a368, 0x4df40622,
-    0xf303ab49, 0x5a98df27, 0x2c9f21fe, 0x0129e10c, 0x19af80d5, 0x78954dbd, 0x55380401, 0x8554ff15,
-    0xaf5af8f1, 0xb0a69cb5, 0x1b354848, 0x07b8c5c2, 0xd12d0b3f, 0xb97aa700, 0x74d0152b, 0x630e6178,
-    0x6dc16ede, 0xd9cde6f1, 0x8c3ed72b, 0xe4a632b6, 0x56b1f6c3, 0x01a0ee77, 0xaf4bfe5e, 0x0030a192,
-    0x7beeb03e, 0xe54eb82e, 0xd70ed54d, 0xabb13b5c, 0xaca60ac8, 0x43ab5b47, 0x46d917e2, 0x3e0e0554,
-    0xbee0d342, 0xb00af868, 0x47128ac8, 0x03f2d786, 0x39afa742, 0x2b3f4b34, 0x1bcd12a8, 0x6f7c0acd,
-    0x86c1d34f, 0x8f759aa3, 0x237288e2, 0x387343c7, 0xbe40fbc5, 0xb6177cc3, 0x8e442f94, 0x611f353a,
-    0xfda55b9c, 0xb7ae138f, 0xb915afc2, 0xa80dfa1d, 0x840ddaca, 0x9a912c61, 0x4974ae1d, 0x35a5e2ad,
-    0xd88f142f, 0x2856d0bd, 0xc0215f7a, 0x6c1d6a1c, 0xb850b91c, 0xc943f193, 0x013200a6, 0x9fbed2bf,
-    0xb4807152, 0xa2261797, 0x639e95ca, 0x3239bf40, 0x166567ea, 0x133c0fc2, 0x7daee5f8, 0x345f1203,
-    0x6aabf1c0, 0x92c3d81e, 0x58cc002c, 0xfd400751, 0xf411d17c, 0x042943d6, 0x8dfcb284, 0xb0819ab8,
-    0xab8f6442, 0xc3edb8cf, 0xb4eae675, 0xe389fe61, 0xf6f6187f, 0x335f6cd1, 0x6f3721f4, 0x415b84b3,
-    0xce205211, 0x30165efb, 0x9c0e2442, 0x3c218bdd, 0xca4330bf, 0x83efdf37, 0x74af0f16, 0x50cf5827,
-    0xac48f3c0, 0x308a1478, 0x2d98bcfd, 0x79033f35, 0x0c13e7b8, 0xddd4ee52, 0xce5f5dc0, 0x22f8b7b9,
-    0xb5c982c9, 0x1113ef97, 0x034de93b, 0x18f64bfa, 0x232a691e, 0x5f3708c4, 0x9a230e52, 0x04dd2fe5,
-    0x2220fb16, 0x0c6ee90a, 0x006ed626, 0x1c8d10f8, 0xabddc2ca, 0xcf20dc22, 0xd6444e02, 0xe3f48ce7,
-    0xc6674d9c, 0x45b963c9, 0x2fe6a840, 0x7b8fc8b0, 0x05228738, 0x7ec7e744, 0xa4a07f9a, 0x17c95ca5,
-    0xaeeb6c8b, 0x86509c2f, 0x9810f108, 0x0b320e0c, 0x933be654, 0x4509c6ea, 0x531ea5e7, 0x22b86595,
-    0x7d574311, 0xb2ce914c, 0x6ad8c2e7, 0x128849af, 0x73b24860, 0x4d6601d6, 0x0c7f4ed6, 0x1a2e89a5,
-    0x05c4fd43, 0x34d51d45, 0x2dbfb89c, 0x43edaaf4, 0xacdd98bd, 0xe5fef240, 0xe6e922b3, 0x5620c76c,
-    0x313ea364, 0x6152d2c0, 0x2ede2e4d, 0x3e86fc95, 0x0c88cb84, 0xbc975815, 0xd4b9f944, 0xafb1c67f,
-    0x631639da, 0x34bbc2a6, 0x0a4fcc47, 0x9e5a24ee, 0x7bbe4096, 0xcc93dab8, 0x6e1a1600, 0x7668036b,
-    0x03a83581, 0xaeb2e228, 0xa67acc32, 0x24539172, 0x09d81941, 0x1fd132f9, 0x1e28e605, 0x650460cd,
-    0x63561bb1, 0xe54d65e1, 0x71e63bf7, 0xe9421722, 0xf26de90e, 0x8f4d75e2, 0x551c6ea8, 0xcc722ef1,
-    0xecaf7330, 0xa0fc777a, 0xbf0e59a0, 0xabf8e63c, 0xc4a1abff, 0xb5948360, 0x53c64aed, 0x52f1d5dc,
-    0xb7f1078e, 0x781be4d8, 0x4984e257, 0x8d2630f4, 0x0c4ea35f, 0x58f85fc3, 0x89e43a3b, 0x9afe7d3b,
-    0xcb8ea055, 0x0b7e4710, 0xb92cec19, 0x895dc776, 0xd3e8d5c2, 0xd449fe63, 0xb7bd9960, 0x3252307f,
-    0xe45e504b, 0x38046128, 0x04d251c6, 0xcae9de4b, 0xcb1584af, 0xa6575858, 0x24140e93, 0xc114e89a,
-    0xe25fc625, 0xdb141820, 0x2ff01fee, 0xaba011b3, 0x4328577e, 0x0e9e0e1b, 0x6bbffd95, 0xaa38d35b,
-    0x993c38b6, 0xdeaf506e, 0xb799a0ca, 0x229aa1ad, 0x29f8e7a5, 0xbedd7f2f, 0x53ac1c3b, 0x3fb78069,
-    0xdd8142e1, 0x07ea84ca, 0x97ae21b5, 0xbb104d4f, 0x3bd98d43, 0x88fb3f41, 0xfa712e3d, 0x5d9a5095,
-    0x53e0ef0c, 0x62a62c31, 0x178ad4ab, 0x32b6e8b5, 0x6514c018, 0xba85fb87, 0x29d91bbf, 0xe5465654,
-    0x48b59c29, 0x0246e202, 0x361aa95a, 0x6a6c151b, 0x283956cc, 0x33c90e5d, 0xafff42b6, 0xa524ad97,
-    0xedbe6cbf, 0x19418020, 0xc775f56e, 0xea01cd7b, 0x27abbc05, 0x68a4d442, 0x7319d185, 0x06acea30,
-    0x50e23e05, 0x59bf94cd, 0xcd7c09db, 0x79131f32, 0xa5c0c5aa, 0xe7d9bb7e, 0x64852e29, 0x857ff7f4,
-    0x4a04bb0c, 0xa310fe0e, 0xc0a5e1c9, 0xd4b2466c, 0xc27bd084, 0xed4314b4, 0x7da90a8f, 0x42ced297,
-    0xc9484bcb, 0xd9fea2dc, 0x3b9f041f, 0xd80d8b82, 0x2857f77b, 0x8701d9e6, 0xefa2ecef, 0xb3b23cd8,
+    0x89b566c5, 0xfc5bde3f, 0xe5f78ff9, 0x00fd3ccc, 0x07fac2e5, 0x274375ef, 0xb4659f5d, 0xfea953d0,
+    0xcb0de978, 0x647efdce, 0x15696228, 0xac15bef4, 0x5cab7ecb, 0xcb8d7cc2, 0x682e46e1, 0x23f77359,
+    0xd6fc5af6, 0x66f87208, 0x759bb008, 0xf5d55703, 0xcb5967cb, 0x783a34a2, 0xb399ac96, 0x35b926fb,
+    0x2ad9c177, 0x4788df5b, 0xc3eaef9b, 0xb999b816, 0xb5672e59, 0x31b646f7, 0x49c7a7ce, 0x62f10b1f,
+    0xa2982e90, 0xf0d522f8, 0x31f205e7, 0xa99b5f07, 0xd23497be, 0x37b6eeea, 0x411819cd, 0xfd5fda63,
+    0x3d6b0066, 0x7502ebaf, 0x6480e9e6, 0x6e05ca80, 0x98357b14, 0xfd95550c, 0xa3377832, 0xfb1a2334,
+    0xb442c3f0, 0x3eb890ee, 0x386839be, 0xb01b961a, 0x76a20e05, 0x4a02aa94, 0x3870280b, 0xdd4df04f,
+    0x530218ec, 0xe4b3d33a, 0x08a4541c, 0x7caafb22, 0x98c24db5, 0x4e507c63, 0xb5f77af6, 0xa2d936be,
+    0x466bac87, 0xe1ed0c92, 0x0331bcc1, 0xc24ec884, 0xf33d5f5f, 0xfaf03482, 0x34447f89, 0xd21f511c,
+    0xad884c03, 0x32a7c6c7, 0x0814513f, 0x2a72830e, 0xfd1cd544, 0x7a6a820d, 0x18a4f4c6, 0x22d0f23a,
+    0x22c559de, 0x959b29af, 0xa12b625d, 0x6c09ba4a, 0xb72e3274, 0x7307b706, 0x9b28d806, 0x921869c0,
+    0xd89b0c4a, 0xe5d8779e, 0x26ce967c, 0x18809868, 0x4bff872d, 0x10932f1e, 0x105e7b53, 0xd462de68,
+    0xd4c4d92d, 0x4de5fd73, 0x25bd3185, 0x350f16b9, 0x615f21b1, 0x4b02ac27, 0x66e7b1f9, 0xf5139235,
+    0x44f350ac, 0x9ca3efc4, 0x41025abc, 0xfa02bf40, 0x1ebc5a31, 0x8155c816, 0x310ccb2a, 0xb8ccbcb4,
+    0xc4580185, 0x2dccfaec, 0xf60cb842, 0x46d4bf21, 0x4802a76e, 0x4902a901, 0x257c7627, 0x7180d6df,
+    0x3763207b, 0xbc8d73ca, 0xcd85c280, 0x541605bc, 0x9850a70e, 0x008d6078, 0xa612ac53, 0x85490bae,
+    0xe29032f1, 0xfd576b18, 0xea4b78a1, 0xf4203edf, 0x895a92c5, 0x10330ae2, 0x72181f2b, 0x748d5305,
+    0xd252d087, 0x08019d91, 0x422fd1ac, 0xc209fc21, 0xe8b51914, 0x72a0963f, 0x58278813, 0xa1437006,
+    0xa6150fc3, 0xf5f92678, 0xb63b0bfe, 0x690d06d8, 0xff6534a6, 0x7be321a6, 0x1bed1fc5, 0x541c1064,
+    0xf2759b1f, 0xd6635fdd, 0x5ce1b554, 0x3eda4019, 0x8e3efdf4, 0xc04d3308, 0xb9cf59aa, 0xd4dc2323,
+    0xc3363468, 0x75ec1d2a, 0x8614994f, 0xf5ddd0be, 0x0217b5b4, 0x2029a692, 0x31d60757, 0x570ed949,
+    0x684b2b53, 0xabb821c6, 0xcf261476, 0xce2612e3, 0x0a586fd8, 0x166f929a, 0x016f718b, 0xf6b42cf6,
+    0x9925ce0d, 0x6b27480e, 0x98436510, 0x6bc11747, 0x63230da4, 0x8f1f6da0, 0xb657b30a, 0xa51280e3,
+    0x763bad3b, 0x7961a9eb, 0xc4ac8b97, 0xd21bd99e, 0xf2f425c4, 0x1b809c40, 0xd403b923, 0x339ace91,
+    0xf19f6e70, 0x8f70bb35, 0xa17189df, 0x179c234b, 0x87cd8450, 0xf8894e33, 0x52639f0b, 0x956206ff,
+    0xf728fa41, 0x58e3ceed, 0x3dd79a43, 0x02a6c2c4, 0x4e5d1fb0, 0x9f73855f, 0xe3f1c3c1, 0x40082084,
+    0x3410b1e1, 0x7ece7c33, 0x0b3a0baf, 0xf41859ce, 0xd738bc96, 0x39e980d5, 0xb20d7ada, 0xe26af4da,
+    0xa36d1de5, 0x0582e2ee, 0x28bbde62, 0x7b825f77, 0xe052ac31, 0x46d31ba6, 0x0ee0e421, 0x9e9beaf0,
+    0xe8665fa3, 0x872e6b58, 0x3bba8953, 0x120b537b, 0x00c207e3, 0x0aac4f49, 0x59fe5c61, 0xce4466ca,
+    0x9d172372, 0xef6813f9, 0xbaa23907, 0xa1d26048, 0xccecade8, 0xa8d13905, 0xfd6fefa4, 0x6048b22b,
+    0x922bcf04, 0x8fa1f5e6, 0xc27d125e, 0x905eb3fa, 0x9e18596f, 0x2d93c634, 0x7f6941cc, 0x89307814,
+    0x6178f143, 0x20703612, 0xe5916cf7, 0x5a073fc2, 0x69cb6634, 0x20509df4, 0xe0512f4e, 0x749756d2,
+    0x4e6ba236, 0xf8a7c6d7, 0x589da8b1, 0x1fbc0297, 0x8860c4f1, 0xd028d4c9, 0xe17a1e20, 0x99e6c481,
+    0xa50482cc, 0xe7cd2064, 0xc3351d29, 0x4da5b5a3, 0x147c02c1, 0xa86582f0, 0x4f9ae71c, 0x87ac7565,
+    0x8db3e087, 0x0edfa27c, 0x95b3cf60, 0x34d6b91f, 0x652a5492, 0x9034dcab, 0x4bad5081, 0x2cf9b35e,
+    0x725196df, 0xc19fe1b3, 0x0bc43674, 0xbf1a2c14, 0xf3c410ac, 0x099d23de, 0x9608a297, 0xffca7818,
+    0xb1007f59, 0xae007aa0, 0xbc4a42b6, 0xc58aa268, 0xc715d0d3, 0xd015defe, 0xda15eebc, 0xbae233eb,
+    0xc68efb59, 0x87fff6bc, 0xc45970a4, 0xb3ed662f, 0xb78049a9, 0x9b34a59b, 0x0c4bab80, 0xd18b21e7,
+    0x24f963e7, 0xbbd67332, 0x6e49e236, 0x6ccb1d45, 0x6cdfd6c0, 0x32ba17d1, 0x94ceb9aa, 0xecd35981,
+    0x0796afdc, 0xf62897a3, 0xacd4bf9a, 0xea14e65e, 0xc125d6e3, 0x2a197a12, 0x48b35654, 0x5f715593,
+    0x988a5600, 0xbe4ed9d6, 0xfb474528, 0xfc67ae15, 0x5aed4d86, 0xce41b090, 0x7f7b4505, 0xf9a11e54,
+    0x8f1c3dea, 0xf1d6f03f, 0x1f198298, 0xb59a005d, 0xc59a198d, 0x830b4e12, 0x7cf97fe8, 0xd267acc3,
+    0x1a2ed87c, 0xea26c12c, 0x07741d9a, 0xeddad10c, 0x9c47af9b, 0x750372f3, 0x5d138497, 0x35832874,
+    0xbc07b644, 0x9a47bf00, 0x63873c87, 0xafd6ad99, 0x925d8bfc, 0xf1983d12, 0x58457952, 0x39716dc4,
+    0xe20aaddd, 0xbc346dc5, 0x727cd98f, 0x9a49eb0c, 0xc807c928, 0x545cbed2, 0x756dfb25, 0xb1563ed5,
+    0xcb4a6ef3, 0x7744bfc8, 0x434b07e8, 0xef31bee2, 0x6b631417, 0xe7700842, 0x3be426bc, 0xae8e747f,
+    0xa61d036d, 0x5e450a2d, 0x53c0b931, 0x726650ad, 0xd0fe6545, 0x5e0186c0, 0x88052dae, 0x0710f424,
+    0x9dc7aff6, 0xb28cd51c, 0xc0e423a2, 0x5df5363a, 0x1ee2891d, 0xf49f24a3, 0x326a05ec, 0x7425dc37,
+    0x370a1e29, 0x037c0454, 0xc3ddb12e, 0x5104e6d5, 0xda1c798d, 0x3424710c, 0x7670d4d3, 0x67df0845,
+    0xdf7fd547, 0x60f914e9, 0x66667e5d, 0x9308f362, 0x534cd44e, 0xa4ba16c7, 0x8cff9e36, 0x5788c3d5,
+    0xa51e4990, 0x964dd2e0, 0xfe4e0cb4, 0x9f566f6d, 0x69a5dcf9, 0x3e9a93a5, 0x394491ca, 0x485ded30,
+    0xf88d11ab, 0x31df550a, 0x6be729fc, 0xf7bbb4ac, 0x419b3153, 0xe612914c, 0x439f1cde, 0x567761a3,
+    0x4e205f7a, 0x4d96f532, 0x9d67b588, 0xcbbda628, 0xc39b66f6, 0x856fe446, 0x5cffd939, 0x7857b65d,
+    0x0b20323e, 0x33954511, 0x6a019ad8, 0xf756dce0, 0x47ebeb50, 0xa87731fb, 0xb4a1435e, 0xf48d4171,
+    0xb9331c8b, 0x50795c5c, 0xf31559bf, 0xfcda40f3, 0x7691a6bc, 0xee796668, 0xc90f301c, 0x4204ba58,
+    0x48eff539, 0x0836058c, 0xba0a45ff, 0xb75447f3, 0x330cf03e, 0x0015ccbe, 0xb41a8640, 0x464395f8,
+    0xba04fb63, 0x8106b5db, 0x20a05141, 0xa33c2410, 0x0d4386fd, 0x95c413de, 0x434e5002, 0x3ae04836,
+    0x3d07b29b, 0x4e066fe9, 0x120b8e27, 0x28544142, 0x1453499e, 0x214d1a2c, 0xeb590ef7, 0xcd85ef89,
+    0xf6db81b2, 0x714d8871, 0xccf26407, 0xd8985fe3, 0xa5697138, 0x94937d49, 0xa0104c0d, 0xa86049ef,
+    0x1b5c4334, 0x069bf5d0, 0x624faaf8, 0x73f4a3e0, 0xbe715d65, 0x1fdc6b51, 0x2e5d8fe4, 0xf2722ddd,
+    0x068375a0, 0x240614db, 0x3e77ff74, 0x1f2abc17, 0xe0c24474, 0xd2483881, 0x22614500, 0xb36a9a4d,
+    0xe07b8432, 0x4c7e86c3, 0x4c5b73c1, 0x0d167870, 0xb2b2b5bf, 0x81acd977, 0xe8cf65fe, 0x06ef2a49,
+    0xc9866827, 0x06a9d782, 0x8d61a97c, 0x675f55e6, 0x10c4ede9, 0x81e28936, 0xc61d0646, 0x9f9df23c,
+    0x1ec56306, 0xca9cdbfb, 0x8f045776, 0x2cc9c5e9, 0xb7df17ff, 0x76f3e741, 0x0f581fb8, 0x563c2cba,
+    0xdbd1d3ea, 0xe2697770, 0xbf2431c3, 0xd5d283e2, 0x40653e52, 0xd2a4fca4, 0xf2f872ca, 0x36116ac3,
+    0xda39bd65, 0xd32ae2ba, 0x323877bd, 0xa81047d9, 0x5f3f6cab, 0x1c50b19c, 0x70f12a9f, 0xf364173a,
+    0xa035b931, 0xd49c3889, 0x973f6f9f, 0x8ee9d9a3, 0x00fe34f0, 0xec99710c, 0x3e977236, 0xe165ac67,
+    0xbbf718a1, 0x65a9d70f, 0x33896f51, 0x52b0bd37, 0xe1f3b231, 0x6044eaa9, 0x660cd058, 0xee6072da,
+    0xdc8b6c16, 0x5bb9872d, 0xc06919f3, 0x0c37cbc7, 0x5c840bb1, 0x80883061, 0x127f8d75, 0x32a12207,
+    0x0c9ff71a, 0x4f0b129b, 0x8f15cf9b, 0xd1fea135, 0xd027d963, 0xfee309ba, 0xaabd4a2e, 0xef36c14c,
+    0x255af3a7, 0x5a2fa0a5, 0x49903031, 0x4934b21b, 0x11bff802, 0x2cc08a53, 0x5f3188ad, 0x007b90a1,
+    0xbcbe9b61, 0x81a7927c, 0x7b96b3c2, 0x9a11697b, 0xf67099e0, 0xc2916c04, 0xe404e161, 0x92ebd49d,
+    0x61cb1187, 0xbeebbab6, 0x1bb47056, 0x0d376aef, 0xf58c7dc9, 0xd9d08f24, 0x4bb97fa0, 0x83d79602,
+    0x4bec0e54, 0xb9f74619, 0x6ffa2239, 0x5f558e81, 0xa24d0b5b, 0xfe7026ef, 0x2add2dfd, 0x0e868c5f,
+    0x5bb027c0, 0x0e758af1, 0x4a72a53f, 0xc1edd9b1, 0x3cc6ac37, 0xb67d23a6, 0x404a7b84, 0xa410d8ae,
+    0xf7a17911, 0xa2326e68, 0x81dc74e7, 0xb82183fc, 0x1651bf42, 0x4b834292, 0xcd5cd81d, 0xa9a90472,
+    0x34e54beb, 0x4ae56e8d, 0x93f2a2ee, 0x428ce077, 0x63497b04, 0x1754f0f0, 0xc5c13d57, 0xbfcb82e9,
+    0x84d68cbf, 0x07dcdc0c, 0xba09c8f3, 0x6089664f, 0x6fb602c7, 0x7c0dad2b, 0x9ef9f8ba, 0xa7c22c88,
+    0x046372a1, 0x8e2a599d, 0x69ee28ea, 0x6eee30c9, 0x6717794c, 0xcd6ba97e, 0x0bdae625, 0x33be7853,
+    0xa2bd0467, 0x9de4ec58, 0x3d396e94, 0x3e030311, 0x010f1595, 0x1d8a7fbf, 0x6ee68628, 0xde519df0,
+    0xdb446937, 0xca7bb475, 0x3f892788, 0x783afffd, 0xd4cba0fd, 0x4f6e13e9, 0x3c16fcac, 0xee260520,
+    0xf44dfcfb, 0x2fb38919, 0x3bee552b, 0x1508d38c, 0x76efe4fc, 0x00e0bd19, 0x541083c2, 0x2816f990,
+    0x72f8b75a, 0x1355195c, 0x3a13ad33, 0x79885872, 0x15c26ab5, 0x4e3c9b47, 0x5541237a, 0xcfbac858,
+    0xc8b64025, 0xb8374642, 0x34a06a97, 0x83a8c2e9, 0x16b24540, 0xa8372d12, 0x013f8c27, 0xf825d4e5,
+    0x3f8b8369, 0xfac64d7c, 0xa42ad913, 0xa1f8fc14, 0xd7ed29aa, 0x49415510, 0xfe92185b, 0x9c4ab3ab,
+    0x6427b77c, 0x3e5a117c, 0xf7d31cf7, 0x4fb0a013, 0xa4555eb8, 0x33c5623c, 0x8b4d089f, 0xd2dc3606,
+    0x28759d4d, 0x6d588602, 0x591d7f27, 0xba675a01, 0x5b99f153, 0xa98d631b, 0x9cadeb6f, 0xd54600c6,
+    0x3daaac7c, 0x87f5043f, 0xbb48ffcd, 0xc535b643, 0x43b859c4, 0xb6f37eca, 0x145900c9, 0x9d8b4116,
+    0x1a583252, 0x1b119abf, 0x3bf94b72, 0x9c446576, 0x01d2809b, 0xa2c9ae0c, 0xafccfb8d, 0xf9848dcf,
+    0xbaf5b204, 0x1cedea56, 0xb76f67db, 0x160fff07, 0x90155a2e, 0x4fe8c254, 0xf6d7fa49, 0xe6a58345,
+    0x9d446709, 0xd9e4ba39, 0x18b2a04d, 0xcff467a6, 0x6bbdceaf, 0x4fcc2e58, 0x58d66f9a, 0x06509ae9,
+    0x6f97dc92, 0x1af34cec, 0x6aa54df3, 0xb2cf3b9d, 0xce63c863, 0x388fdf96, 0xcee10997, 0x34dee13b,
+    0x15d1145b, 0x22017cac, 0xaae9a1b9, 0x4043fc4f, 0xe5cf6b46, 0x9a67cd4f, 0x10018110, 0x2e75b4ca,
+    0x48e26cbf, 0xf10919c2, 0x23c47a7f, 0x1294329b, 0x7b80c5ab, 0x507290a1, 0x8c08db57, 0x734c60c2,
+    0x7a0cc0e2, 0x2099c7b7, 0x8bf1771d, 0x116c0dc7, 0x151f966a, 0xedddd746, 0xc7cf627b, 0x0d91a63e,
+    0xf5b0b498, 0x5b84822b, 0xf64f744d, 0xc2e6ed1f, 0xa22c3732, 0x8fb824b2, 0x8cacf2b6, 0x00798b6f,
+    0xb3c4e556, 0xa204c1c8, 0x62ea8f43, 0xaeef8415, 0x37716948, 0x6c57a5ae, 0x3e5d0b15, 0xd56a8caa,
+    0x85f7792d, 0x64a11954, 0x8df15373, 0x9cdea4d9, 0x036dafeb, 0x6549f523, 0x58eeccd5, 0xa77aeb10,
+    0xabac1e0b, 0x8162f94a, 0x30779a2b, 0xe82c45bd, 0x93943785, 0x7c38faf0, 0x316319aa, 0xe40fc648,
+    0x73a255f6, 0x7951f6f0, 0xe3b3413b, 0xb1b55cac, 0xb4330718, 0xe0787e89, 0xbb7c2ffb, 0x3ede302c,
+    0xf0213af8, 0xf36b014e, 0x0423112e, 0xa781aeda, 0x085e67ca, 0x136823cc, 0x6dfecb60, 0x6fc48263,
+    0xbceb858b, 0xcec46553, 0x9255946f, 0x0ca71cd4, 0x984b6e47, 0xf93d30a6, 0x4d3b8007, 0x0cceef98,
+    0x25138fb8, 0x0323c2a7, 0x033b8755, 0x7c762392, 0xccca4088, 0x9fb03918, 0x8d1f155a, 0xe227a106,
+    0xb34a2ed7, 0x2c40a4b4, 0x956d10d3, 0xf475d11a, 0x14b87660, 0xa89929c4, 0x823d601f, 0x32a81023,
+    0xa1b4ce22, 0x8f999d33, 0xe1e3ec56, 0x280f1240, 0x9a04ed89, 0xf0da013c, 0xb02fb292, 0x4d88fd4f,
+    0x8cef3a46, 0x60e8d960, 0x6508d6a0, 0xb667350e, 0xda04cce5, 0xef17e5af, 0xbfc90c01, 0x24f145e8,
+    0x077ef924, 0xe1acc7ec, 0xd9ef982a, 0xfc425254, 0x610ef25e, 0x15b18846, 0x25805e25, 0x41e7eb43,
+    0x0dd97b6a, 0x02e83922, 0xfc198e81, 0x7cb20b58, 0xf35241c4, 0xec5c14f1, 0x0cd31a86, 0x00eafb3c,
+    0xb1d81946, 0xfc895a16, 0x2d1a7299, 0x854fa5ea, 0x93bf291d, 0x331a5e3a, 0x01d5514d, 0x1c5dec00,
+    0xe2b804f7, 0x3d2cd7ed, 0xfc798dcc, 0x5f3c5fe4, 0xca5c5cb9, 0x6ae987ae, 0xb2cd911c, 0xcf042110,
+    0x36184885, 0x7d78a20c, 0x3d11aeb7, 0xe5f51d39, 0x15e407c1, 0xf6db5463, 0x65a1f275, 0xd0316fe6,
+    0xa4f6ef76, 0xcf8ae64e, 0x47a0970f, 0xc57ec650, 0x244448ee, 0x0bb062c0, 0xfc6fea11, 0xae9d91e4,
+    0x1c13fbd4, 0x69ef4bc6, 0x72bc4ba1, 0xcaf4ec63, 0x0dfb43cc, 0xc1d87318, 0x0bdce807, 0x9393f9f1,
+    0x0a3c7718, 0x306b40ed, 0xe586f36f, 0x27484e64, 0xd9c058ef, 0x27b314b1, 0xdd8a63cc, 0xaee6f7ee,
+    0xaa71e82d, 0x5052ff48, 0x52cddf75, 0xce9b13c1, 0x4b1a3255, 0xbd42ebc7, 0x0916d439, 0xbbe32bb6,
+    0x712c60ca, 0xcc098592, 0xf4585fd1, 0xcdbd8087, 0xdff4b6d3, 0x2e92bbeb, 0xf4b32fd2, 0xb976425b,
+    0x649017d3, 0x7a9c6644, 0xeebfc888, 0xa00d8dc5, 0x45f6328b, 0x3f7d5bef, 0x8fd779d1, 0x71713c6c,
+    0x5ff97866, 0xd21ee23d, 0x7eba030f, 0x6afa5aa1, 0x5caf44c4, 0x9e8cadbd, 0xdbe4e22f, 0x76bdde91,
+    0xafaad6e8, 0xcd25189f, 0x5c50c100, 0xc003ec4b, 0xae301d18, 0x9ba9de99, 0x4146f444, 0xf9fb3c38,
+    0xbf98617b, 0x4a657a50, 0x1f072e3a, 0x46e6becc, 0xf9205199, 0xf409b252, 0x8086829e, 0x35b64fe8,
+    0x7499f044, 0xc5c63dcf, 0x87945acd, 0xae4f5596, 0x0a6f7023, 0x11c49230, 0x61e896d2, 0xc5ba6eeb,
+    0x29275c9a, 0x3ba4010d, 0x248aa6c8, 0x08ec0f0c, 0xb92ddebb, 0xf2ae7b53, 0x4fd731e8, 0xa3d87026,
+    0xc8be8634, 0xf440a8c1, 0x83feff77, 0x7dad5c38, 0x69b86380, 0x5b01f020, 0x62e83753, 0x7d270e12,
+    0x551b263c, 0x0a821314, 0x30f20770, 0x54d1ec71, 0x84572381, 0x4ec96dd0, 0x639235e2, 0xec9fa86f,
+    0x1a6bc743, 0xfb786269, 0xf8785db0, 0x6358b276, 0x0612fe70, 0xb9efbd19, 0x9babbbd8, 0x8c6971b8,
+    0x4e2b8153, 0x67165faf, 0x68ada27c, 0xc98ec427, 0xfb501ed2, 0xd49affea, 0xa402e9d2, 0xfc502065,
+    0xe4b59660, 0x1f53ca3c, 0x4b2f7069, 0x827aca9d, 0x0fccd1b0, 0x75a89d62, 0x09f96cd6, 0x4f7f757b,
+    0xeba35a73, 0xd193ea53, 0x1ca3741a, 0xc4ba0ec7, 0x75b33b6b, 0x6d652326, 0x3dc41918, 0x904fab8d,
+    0x0a5e487b, 0xf3983267, 0xb62fbabc, 0x3da6008f, 0xe480f958, 0x1cdd0812, 0x85ccf552, 0x87d0e865,
+    0x081c366b, 0xe8e5c591, 0x5dcabb93, 0xf7f674ce, 0xd31a1991, 0x1ae9ca63, 0xf696a59d, 0x4ff34785,
+    0xadc54799, 0x287f884d, 0xf8bc362e, 0xa0de67ef, 0xe57d4e06, 0xdb624b53, 0x6a91d3f5, 0x5f4987bd,
+    0x19cc857a, 0x7a3a3d4a, 0xe2d978bd, 0x4c71e372, 0x88764bfd, 0x49c630e7, 0x58f1956e, 0x2f1ff81d,
+    0x3af02abc, 0x0dff0b3a, 0x2bd37fb7, 0x1b826afd, 0xa6847ebf, 0xea8710e7, 0x10e3fe99, 0xecf06318,
+    0x2cf43a3f, 0xaa69fbd2, 0xed0b8803, 0x36b0a874, 0xa5c69ecd, 0xbe36bbb2, 0xbc2a752d, 0xf540f311,
+    0xcb8fe432, 0xa8fb19fb, 0x644d4de4, 0x9ce86245, 0x3b3d325f, 0xed2792f0, 0xafc9dc3e, 0x3b632122,
+    0x1dd8eb58, 0xc6d187ac, 0x703ab9fb, 0xc1d6363a, 0x13d68c2b, 0x279a2329, 0x0326c83b, 0xc6070b75,
+    0x1e69d38e, 0x9af2c75b, 0xf7f97e40, 0x1d6f632f, 0x966d8c61, 0x8ea76b5a, 0x7aa74bde, 0x7dc30320,
+    0x1b1d61c9, 0xc9e15244, 0x35d660c0, 0xb859d6ae, 0xe154070b, 0x58b6d595, 0x470e1557, 0x2b5f6c66,
+    0x5c2e301f, 0x00dc2b63, 0x00bbd7b8, 0xab17671a, 0x7f42cdef, 0x873bb601, 0x9873d75a, 0x8b198553,
+    0xd33bd699, 0x07712480, 0x08712613, 0xc8ead1f4, 0x4a50f140, 0x305981ee, 0x63d5ab27, 0x0339991c,
+    0xe6e6eb7e, 0x19bbee99, 0x84e166c1, 0x225fa222, 0x8ab8c557, 0x9d50a24d, 0xb904efb2, 0x66a33f60,
+    0x0f6d9350, 0xe610e001, 0xba98f879, 0x6e6eb9ad, 0x2b2f61b4, 0xbf0bd0bc, 0xd34fafe5, 0x2899f077,
+    0xd48e4753, 0x4733c1d9, 0x2542ee84, 0x1af8c2bf, 0xed9ab9ad, 0x754b1bd4, 0xd3dbaafe, 0xea0550de,
+    0xc7104894, 0x74d26c45, 0x321e6b29, 0x5167ea0d, 0x7c79ec7f, 0xf13e4fc2, 0x2805d682, 0x794d65f2,
+    0x58ebb724, 0xa89bb673, 0xe691deda, 0x55014b37, 0x43bf2727, 0x3824dcc5, 0x34efb61e, 0x586b798f,
+    0x1dce3b48, 0x00d9beb2, 0x8ba77520, 0x5ec50d63, 0xf9107882, 0xe1151aa0, 0xe945e9e5, 0x63ada8ed,
+    0x06aa237c, 0xd327cc36, 0xc1b8f2ad, 0x4e6b1fde, 0xa7b7708e, 0x1cc7ea13, 0xf4e9a0a3, 0x7ab6c6f6,
+    0x054cc0f1, 0x27b2ccce, 0x51afba26, 0x44f3da07, 0x1b987fcc, 0x819c6901, 0xe9c122c6, 0x6c520c7e,
+    0x6cad74a7, 0x79c61119, 0x870058ca, 0xe081dad1, 0x5d3bf946, 0x32dc9373, 0x31d50914, 0x9fa370ab,
+    0x70635e47, 0x7c8e4c55, 0xcbc70178, 0x109b60cf, 0xddaccaf3, 0xb7f6d3c6, 0xf01b6cd7, 0x6a7459a2,
+    0xb02fa695, 0x5dee0b7a, 0x3b9857aa, 0xe44863ad, 0x18e177a9, 0xe199204e, 0x52686b4a, 0x36514f93,
+    0xce00f59e, 0x92bf4b3f, 0x044238b0, 0x0b065f18, 0x4d2e664f, 0x5a83f499, 0x6e48ddbf, 0x58e9e8f4,
+    0xe0485f97, 0x834b3d65, 0x35435938, 0xdf379e56, 0x34f8bad2, 0x7f39edf8, 0x7c65699f, 0x379b16cf,
+    0x0d918469, 0x8a4cf231, 0x03918d29, 0x7648ea57, 0xe684c329, 0x60c653d3, 0xa447e26b, 0x26cc69b8,
+    0x31b0abaa, 0xdf7e2e76, 0x241d3e90, 0xb7171328, 0xea8f83b4, 0xd0643308, 0xc2cb3426, 0x597fe99e,
+    0xa20c7caa, 0xfd1aca89, 0x1e517280, 0x758b9075, 0xee8d8061, 0x173df734, 0xe43069e3, 0x5e6dc777,
+    0x167c98a6, 0xc9c40112, 0x68e9693d, 0x4c1b0821, 0x0fc53256, 0xad6a7458, 0xa96a6e0c, 0xa683a9e5,
+    0x934d4cd2, 0x0fbb3cfe, 0xc72b59e4, 0xc03bae69, 0x2c2f149b, 0x2d54d8a0, 0x1c6a96da, 0xe0ea7076,
+    0x78dd1864, 0xf8f88fde, 0x7d08c4ca, 0x7a839bba, 0xea401bee, 0xfec395f0, 0xd2127836, 0x6b30fb75,
+    0xe934f274, 0xd2e6404c, 0x74f77308, 0x89237c45, 0xf73b5136, 0x12e9c2ed, 0x81905347, 0xc79d3be7,
+    0xbf3c2460, 0xe86385a7, 0xc6a5afc3, 0x49251381, 0xcc50d537, 0x16a8bccb, 0xf83b984a, 0x96254dec,
+    0x335c7480, 0xf7d9ef94, 0x4b3e357b, 0x81fc1588, 0xa9e612d2, 0x25591b98, 0x5ec65175, 0x85195276,
+    0xdf2f7fab, 0xb91f3f5d, 0xc2db4e41, 0x338aa0a3, 0x9e030831, 0x80b16a88, 0xbf0232b7, 0x913118b7,
+    0x4da141e8, 0x9159825a, 0x92276057, 0xb213cfaf, 0xc94a5744, 0x055b7ee8, 0x93ca9af6, 0x59ddd3e2,
+    0xf2988376, 0xc62a4bc9, 0x0b39538d, 0xf28f6216, 0x31be6e0b, 0x75ce0b09, 0x428dc78b, 0x813c95f7,
+    0x514a57d5, 0x53b64356, 0x4b13eaef, 0x078fd671, 0xb0256556, 0xc42ea690, 0x3b0d8eea, 0x43f3d554,
+    0x9ac7d6a6, 0xfadab1be, 0xf2983826, 0x92f726de, 0x773e15d5, 0x7ad8832c, 0xe62afab8, 0xecccafeb,
+    0xe557cb7b, 0xe66e4577, 0x039270cf, 0x2d4f7c7e, 0x58aca132, 0xae59c81b, 0x83938086, 0x9ec00821,
+    0xeaea2e52, 0xbb27cba7, 0xc4c190a2, 0xd6763d80, 0xb8f73fed, 0xb8063fe8, 0x815044a0, 0xfde79b4b,
+    0xb19c3d10, 0x9825be34, 0x950fcf79, 0x3714a368, 0x4df40622, 0xf303ab49, 0x5a98df27, 0x2c9f21fe,
+    0x0129e10c, 0x19af80d5, 0x78954dbd, 0x55380401, 0x8554ff15, 0xaf5af8f1, 0xb0a69cb5, 0x1b354848,
+    0x07b8c5c2, 0xd12d0b3f, 0xb97aa700, 0x74d0152b, 0x630e6178, 0x6dc16ede, 0xd9cde6f1, 0x8c3ed72b,
+    0xe4a632b6, 0x56b1f6c3, 0x01a0ee77, 0xaf4bfe5e, 0x0030a192, 0x7beeb03e, 0xe54eb82e, 0xd70ed54d,
+    0xabb13b5c, 0xaca60ac8, 0x43ab5b47, 0x46d917e2, 0x3e0e0554, 0xbee0d342, 0xb00af868, 0x47128ac8,
+    0x03f2d786, 0x39afa742, 0x2b3f4b34, 0x1bcd12a8, 0x6f7c0acd, 0x86c1d34f, 0x8f759aa3, 0x237288e2,
+    0x387343c7, 0xbe40fbc5, 0xb6177cc3, 0x8e442f94, 0x611f353a, 0xfda55b9c, 0xb7ae138f, 0xb915afc2,
+    0xa80dfa1d, 0x840ddaca, 0x9a912c61, 0x4974ae1d, 0x35a5e2ad, 0xd88f142f, 0x2856d0bd, 0xc0215f7a,
+    0x6c1d6a1c, 0xb850b91c, 0xc943f193, 0x013200a6, 0x9fbed2bf, 0xb4807152, 0xa2261797, 0x639e95ca,
+    0x3239bf40, 0x166567ea, 0x133c0fc2, 0x7daee5f8, 0x345f1203, 0x6aabf1c0, 0x92c3d81e, 0x58cc002c,
+    0xfd400751, 0xf411d17c, 0x042943d6, 0x8dfcb284, 0xb0819ab8, 0xab8f6442, 0xc3edb8cf, 0xb4eae675,
+    0xe389fe61, 0xf6f6187f, 0x335f6cd1, 0x6f3721f4, 0x415b84b3, 0xce205211, 0x30165efb, 0x9c0e2442,
+    0x3c218bdd, 0xca4330bf, 0x83efdf37, 0x74af0f16, 0x50cf5827, 0xac48f3c0, 0x308a1478, 0x2d98bcfd,
+    0x79033f35, 0x0c13e7b8, 0xddd4ee52, 0xce5f5dc0, 0x22f8b7b9, 0xb5c982c9, 0x1113ef97, 0x034de93b,
+    0x18f64bfa, 0x232a691e, 0x5f3708c4, 0x9a230e52, 0x04dd2fe5, 0x2220fb16, 0x0c6ee90a, 0x006ed626,
+    0x1c8d10f8, 0xabddc2ca, 0xcf20dc22, 0xd6444e02, 0xe3f48ce7, 0xc6674d9c, 0x45b963c9, 0x2fe6a840,
+    0x7b8fc8b0, 0x05228738, 0x7ec7e744, 0xa4a07f9a, 0x17c95ca5, 0xaeeb6c8b, 0x86509c2f, 0x9810f108,
+    0x0b320e0c, 0x933be654, 0x4509c6ea, 0x531ea5e7, 0x22b86595, 0x7d574311, 0xb2ce914c, 0x6ad8c2e7,
+    0x128849af, 0x73b24860, 0x4d6601d6, 0x0c7f4ed6, 0x1a2e89a5, 0x05c4fd43, 0x34d51d45, 0x2dbfb89c,
+    0x43edaaf4, 0xacdd98bd, 0xe5fef240, 0xe6e922b3, 0x2857f77b, 0x8701d9e6, 0xefa2ecef, 0xb3b23cd8,
     0x3dbd46d6, 0x806ce46d, 0x849778c2, 0xd5b9762a, 0xb23036d9, 0x78c7433b, 0x943342b0, 0x9cdb1764,
     0x44e27ec5, 0x0697d45e, 0xb33a4957, 0x9c5cf130, 0xf675109b, 0x06f7f378, 0x3f53b893, 0x77daba02,
     0xa69a2c18, 0x279c96e3, 0x4b98abb0, 0xfc501d19, 0x2fd7a228, 0xb4815195, 0xc188257d, 0xa71c7b5b,
@@ -2778,121 +3232,207 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x7436f5b2, 0x6247eeb1, 0xe2d08ae2, 0x9d8ee2b2, 0x0948879e, 0x6f325386, 0x59a6c39b, 0x96c2a4e8,
     0xba445ca1, 0xaa76fc2b, 0x39a1bec8, 0x1696d7a6, 0x9ebc75c7, 0x70715af2, 0x0036b418, 0x7dad8dbe,
     0x737cdab4, 0x2b3ea323, 0x1c3a4307, 0x0ffc5c39, 0xda7085ac, 0x46b28a7a, 0x1c1c70b8, 0x703c8504,
-    0x4a609d04, 0xee36c4ac, 0x977d0032, 0x5e4e7f04, 0x050e04d8, 0x04cce6f1, 0xc108d447, 0xd3671788,
-    0x89d96f0b, 0x06f25b5c, 0xdd363fd0, 0x89d1ed24, 0x724aebcb, 0xd79c4816, 0xcddac64c, 0xfbc00936,
-    0x323b1a26, 0xb99cd1f8, 0x1a0809bf, 0x44ee9274, 0x16fc0540, 0x04ae74a8, 0x2c71b9b5, 0xead5a754,
-    0xdac62368, 0xd945b66b, 0x8f043971, 0x02e96450, 0x15482d9c, 0x71a2b2d6, 0x0f682206, 0xb5f09bf1,
-    0x9991655e, 0x55b389d4, 0xc8de76a1, 0x33862b88, 0xa20587ac, 0x499578d6, 0x7118a0b2, 0xca977f2c,
-    0x13b0b478, 0x2bcd3264, 0x654aa061, 0x87780ccd, 0x1ce8b509, 0x5a04d9bf, 0x3750652d, 0xdd495b27,
-    0x94892a63, 0xc63ce815, 0x061f79e7, 0x4d9d88ac, 0x69740f88, 0x27dae64d, 0xc7911ca0, 0xc9e31321,
-    0x434c68c0, 0xe6939b5c, 0x54376038, 0x4d4160ea, 0x9c5592ef, 0x891c3498, 0xaed05ee1, 0x5f4e4d9e,
-    0x8942a47f, 0x691f12f4, 0x76a3d170, 0xfa43a0e8, 0x42cd9a86, 0x8e596ab7, 0xc130f0ec, 0xa9f7222a,
-    0x3f7892e2, 0xba912ab3, 0xc1ecedc5, 0x1bf7d3c6, 0x5940dede, 0xea4fe4c1, 0x826a91c7, 0xd6bf57ca,
-    0x3d2eecd0, 0xafdf23fc, 0x3c723871, 0x61e8d2b7, 0xa70443a4, 0x96a73dbe, 0x97e5628c, 0x30d44afa,
-    0xb5f019d2, 0x766870e2, 0x147fcc7e, 0xbd82533f, 0xcdd886a2, 0xed046582, 0x9fe7edbd, 0x7c5fd944,
-    0x91ba0a74, 0x5c4e1137, 0xd4a0dfdb, 0x11df9649, 0x83655d09, 0x0ce4c689, 0x95e25e67, 0x4febb7e4,
-    0x2353954d, 0xdc7f2cde, 0x3fef1392, 0x8dab344f, 0x5e4ddc06, 0x744cb673, 0xf2f70e62, 0x741d43b2,
-    0xb6b1588e, 0xb977304f, 0xa7455c9a, 0x9bace9fe, 0xe2736b2f, 0x3ac79e26, 0x5159a972, 0xa2619349,
-    0x4bfeae71, 0x4cf4677d, 0x3bd80876, 0x7777e6ad, 0x273672c9, 0xf601570a, 0xe31ad21f, 0xceab25a0,
-    0x26fe052e, 0x788836aa, 0x8069d131, 0x2b43fe76, 0xf07899c7, 0x7c85821f, 0x4f10f986, 0xf3a2dd90,
-    0xfe1fcf29, 0x37242817, 0xd57a91e7, 0xb71337ea, 0x223ad8f6, 0x61505820, 0x283cae91, 0x25a87862,
-    0x6aae1c71, 0xdca521e8, 0xf0c482da, 0x24c2ce9b, 0x913b149c, 0x13fd4e8e, 0x6223f07c, 0x2d47abc1,
-    0x5a3e7449, 0xc9f750af, 0xe5e61825, 0x3144f740, 0x5d96faab, 0x00a654f7, 0xf3cea095, 0x8720669e,
-    0xbc831c92, 0x7ae89412, 0x031be817, 0x224ae792, 0x5d3becab, 0xc4c1c1cc, 0x7ed965dc, 0xca5911c4,
-    0x83b05e71, 0xcfb27768, 0x932ae047, 0x683c6f27, 0x1bcf15a9, 0xe58311d3, 0x4fee97b7, 0xd3f05e81,
-    0x3f4c2b26, 0xaac3c0d1, 0x02fa5691, 0x702e0011, 0x8c64c24c, 0xd4e80098, 0x50ca1355, 0xff98317b,
-    0x4d98afd9, 0x1405298b, 0x73ac295b, 0xce8d8b24, 0xea41e873, 0x00e0566f, 0xc85ea6b3, 0x4869be5d,
-    0x3d00e566, 0x7ff63767, 0xc060fba0, 0x89c2cb7f, 0x55055a13, 0xffb339bb, 0xcb44cfc7, 0x3b044cff,
-    0x286f3f97, 0x40295937, 0x3b625ace, 0x9682878e, 0x07672310, 0x6f35c2a6, 0x859a877e, 0xf6d44e7f,
-    0x90ff0e4e, 0x73c838d8, 0x9cc511cc, 0x6d7da09a, 0x2308c4da, 0x1f410c78, 0x7d4028bf, 0x53c2c485,
-    0xe68eb1c2, 0x373aa57a, 0x37149a9f, 0x212f6d19, 0xa761a25c, 0xb444d893, 0x6e792c78, 0xb750b607,
-    0x3995b055, 0xc5eb154d, 0xa95a5867, 0xab3415cd, 0x0b65d782, 0xa2f3ec7b, 0x987ac234, 0xeb74afac,
-    0x42c3f726, 0x593b14f6, 0x7b83e0b7, 0xfcf16d66, 0x055c7ec9, 0x28e38e9f, 0x710364b9, 0x5500b166,
-    0xf6215ec2, 0xf7fa72d3, 0xac6e89da, 0xe6ffee3e, 0xf34892ac, 0xec6c3345, 0x5c43d54f, 0xec1e12d6,
-    0x2af3a971, 0xf52c0a62, 0x34213df9, 0xb56dd4cf, 0xc2fa2bc3, 0xfe9f1593, 0x01577d43, 0x8b1a6920,
-    0xa286b0f1, 0x37ddf4ca, 0xce54ee9c, 0xaa70be3e, 0xcbf02458, 0x7820ab9f, 0xf53c504e, 0x308eb4d8,
-    0x5b611d1f, 0x7eb78cfb, 0xc8adfe95, 0xec4229b9, 0x0a34f540, 0x94933ed0, 0xf9bbe8b8, 0x93268bfa,
-    0x5572149e, 0x81380116, 0xa9d13814, 0xe63c06b0, 0xfef51a45, 0x45ef79dc, 0xc45536b8, 0xe011be92,
-    0x51c76cfe, 0x3c1c12be, 0xbb3fb7b4, 0x8cc35df3, 0x531a5399, 0x0dd51ba6, 0x8fd74664, 0x70912301,
-    0x1bd498ee, 0xae9ba473, 0xf97bbeb7, 0xce0c2569, 0x647ef21c, 0x7ab9a7b6, 0x6772bd11, 0xeaba6d32,
-    0xb2b542a5, 0x17c2b9d7, 0xb1593f45, 0x6bb0b44f, 0xb89fe5e4, 0x6b5c1a61, 0x71d10fc4, 0x9aeadd23,
-    0xc5a548dc, 0x68ee5a52, 0x87737d9b, 0x2408882f, 0x8f4ba6a5, 0x80927c1f, 0x3dc24120, 0xc8b3115f,
-    0x2498c021, 0xf6aa7d52, 0xfc101237, 0x0e5c86a6, 0xe390e832, 0xa9634823, 0x0401e35c, 0x3c077daf,
-    0x0fee3904, 0x23e8be54, 0xa29b080b, 0x9c48d3c5, 0xb5913938, 0x9a33cd8f, 0xda18fa8d, 0x6c4caa88,
-    0x7f28e515, 0xca07602b, 0x4fd893ba, 0xb926092f, 0xcce49a92, 0xd1938836, 0xf867ee8e, 0x8fca8693,
-    0x2bd9c1ed, 0x3aae4943, 0x5d96311a, 0xc7e03855, 0x233a87bb, 0x7bdbdb71, 0x44e1d9b6, 0xe007382a,
-    0x4e1d9dcf, 0x69265b82, 0xc024ef98, 0xfce903d1, 0x968ae4e2, 0x67ff2150, 0xe3f77236, 0x548f6458,
-    0x88576c5b, 0x0acfe589, 0x92dedbd7, 0x755668e5, 0x91a0a956, 0xbf2d1768, 0xe4d7536f, 0xdaf9b5db,
-    0xb56688e4, 0x366d5e58, 0x0ed86b61, 0xdfecbd81, 0x7f740076, 0x8a87f14e, 0x14f151be, 0xac9aa309,
-    0xc64b375a, 0xee760556, 0x09488070, 0x1fe1d334, 0x7d194455, 0x1f85ca2e, 0x8435214c, 0xffc626c3,
-    0x8955b04e, 0x88ad421d, 0x927b66b6, 0xc141cdc3, 0xd07ace95, 0x5d0d52e2, 0xf7f8ea9c, 0x523290a5,
-    0x4e4f593c, 0x9c322f92, 0xeb7254b7, 0x54b20046, 0x41c87d11, 0x511a0aff, 0x084b17dc, 0xd0b12474,
-    0xcec42290, 0x36a0f9da, 0x70fc09c2, 0x6a06dcfd, 0xbd2d4c59, 0x6a20880b, 0x2d04bb74, 0xd53eaac2,
-    0x51d379c3, 0xa938963f, 0x638ce38e, 0xbbf609fd, 0x66909597, 0x22d6da9e, 0xc15ae7b8, 0x5751b326,
-    0x1db27c17, 0xa7ba5f24, 0xb090ec66, 0x135bfe4d, 0xfd7eecb5, 0xfa6a0024, 0x88175e4e, 0x35ce2698,
-    0x6d5c16e1, 0xd6935a9d, 0x37f0c681, 0x8852b7ab, 0x9297a92a, 0xfb94c9ca, 0x2220bcfe, 0xa28bad89,
-    0xa5ae1b5f, 0xb5899ce3, 0x1ec49203, 0x6f89cb8e, 0xd3a8ee4a, 0xf8c533b3, 0x1b3301e0, 0xca233e3e,
-    0xef74563f, 0xcd45662f, 0x141ab581, 0xaa161293, 0x42004339, 0xbdfb7b00, 0x0a67dd4f, 0xc46b4c2a,
-    0x00b91e06, 0x0af2879b, 0x96e63675, 0x5428bb68, 0xa68a1879, 0xf468c7b1, 0x07ea31cd, 0x2c2f5589,
-    0x1f70edce, 0x3539774d, 0xf81ef32f, 0x463d846c, 0x8b16400f, 0x456e8a3f, 0xcb76a761, 0x5cb8eb90,
-    0x329951a4, 0xbb45ee8f, 0xf9a461bb, 0x3a4e4c64, 0x9470de2e, 0x9e33b88b, 0x57b01fc6, 0x69435e8e,
-    0x81c23a10, 0xe2030682, 0xd4286938, 0x2d174aab, 0x111d4ef9, 0xcd434fef, 0x06ab5068, 0xc7319961,
-    0xbf8f6a56, 0x32cadfb5, 0xdb573dd9, 0x05395f9b, 0xc78f76ee, 0x7c032773, 0x8980d11a, 0xf9618e58,
-    0x2151dc47, 0xfde3fdb2, 0x289208b9, 0xaca76fa7, 0x7cc063fe, 0x15ba5144, 0xba8cfc90, 0x7a9351e1,
-    0xdd013fd4, 0xa0e6adcb, 0xde2c90e7, 0x5f391b64, 0xd8486bf8, 0xcda39601, 0x5a75c9da, 0x408ba584,
-    0xede96958, 0x0a155b1e, 0x01f7447d, 0xc792a8ff, 0xea4258d8, 0xc0fa3812, 0xd401a0ec, 0x88e29427,
-    0xfab7f67c, 0xf924fa42, 0x4eadf129, 0xac2b0001, 0x7fe3e747, 0xff7d41e7, 0x9b1b27dc, 0x8e340ea4,
-    0xc0f4c7a4, 0x46a02cf2, 0xd5c5527c, 0x92613c97, 0x18ca99d9, 0x9a629ec2, 0x9dc5d505, 0xacd995d3,
-    0x15118850, 0xaa014526, 0xeb5620d7, 0xa943dfcb, 0x7535d0ee, 0x083c0e97, 0xbe083584, 0x5d4a41b9,
-    0xadc5ee35, 0xd8007dc0, 0x6e57db2b, 0xeeab2d30, 0x508f7e29, 0xb2d29402, 0x4eadb7de, 0x87d64e31,
-    0x7ae842f8, 0xa197530d, 0x62ea8e04, 0x343a4fe3, 0xa566019c, 0x3017764f, 0x002783b2, 0xe3a66425,
-    0x7f9c8429, 0x4464a1fd, 0x94a4230c, 0x8977a8f0, 0x01f03baf, 0xde4e5539, 0x98d8c9c2, 0xc800aaeb,
-    0x8b1878f8, 0xb70a20fc, 0x09ef0d1e, 0x611148d1, 0x0811f365, 0xfbaaa92a, 0xcfb8bfa0, 0xab6dd001,
-    0xc6af3930, 0x13ad35f5, 0x06848b62, 0x717095c4, 0x9ebafd1d, 0x69704cf9, 0xeb98f04a, 0x9c8c1933,
-    0xcd0dc6e2, 0xccc6d1e8, 0xef24c532, 0x8650436e, 0x89b5ce84, 0xb52c2ab0, 0x5366211d, 0xbffd6af2,
-    0xd50c32e8, 0x790724e6, 0xd4fae9c7, 0x7f4f82fc, 0xeabb8696, 0x5fc29a80, 0xeb5199f1, 0x01548008,
-    0x91100862, 0xf9675db8, 0x49a249da, 0x56660d4c, 0xa7cafc30, 0xf360c2dd, 0x7e1433c7, 0xc41a1183,
-    0x4e2c3a7b, 0x36a0bdd5, 0x4672b457, 0xe7e95ccc, 0x0e10e72b, 0xedc5f869, 0x493804bf, 0x7c510b03,
-    0xf698fdaa, 0x85b99630, 0x4c152e51, 0x4c2beea0, 0xb428297a, 0xc207ca65, 0x69967611, 0x26016ea0,
-    0x082c6579, 0xaabce829, 0x12647365, 0xcab21713, 0x9cffaf2f, 0x56b8797d, 0x8e7cf6ed, 0xba5e3593,
-    0x46057f59, 0xdfe80692, 0xe9e3065d, 0x0069a3e3, 0x1b1210e5, 0x77f00f63, 0x77914bb1, 0x00a6c28d,
-    0x35810b9e, 0xf7a13696, 0x5beedeeb, 0x0672e502, 0xcac0207c, 0xe3d788f7, 0x5d78759a, 0x8eed3b59,
-    0x475816ae, 0x2a7925f7, 0x2e111b6e, 0x3eb0671a, 0x5c815e34, 0x93c90997, 0x61444f0b, 0x5bc34f9c,
-    0x3b9d268e, 0xbf37cdbe, 0x01331266, 0xcd02bfe0, 0x943e2f68, 0xaa2c4852, 0x90a7f2f3, 0x4cbca29f,
-    0x3f2c5e75, 0x2e75ecbc, 0x1f74d181, 0x3490fe65, 0xc8a9e7ec, 0x8b9a6b66, 0x99fc8952, 0x4c57364a,
-    0x4acca90b, 0xc0e4049f, 0xe183f6e3, 0x3895fb7a, 0xc89fe45e, 0x5366c331, 0xdb5066b2, 0x397adbdc,
-    0x94634542, 0x666eba2a, 0xa1f4ce71, 0xd565030a, 0xe2832a76, 0x72453806, 0x95ae2fca, 0x175de909,
-    0xf911ba74, 0xbe65a663, 0x78d70a6d, 0xd33b3c7d, 0x00da331f, 0x8f3462d3, 0xc00c6548, 0xeb1b915c,
-    0x3751611e, 0x3886dfbd, 0x9391d066, 0xb0f8d048, 0x261dd7e7, 0xcc9bc759, 0x213ae61b, 0x274196e3,
-    0xfb173a03, 0xdc8b17f9, 0xcadd33a5, 0x92372949, 0x2bd81377, 0x70f3b261, 0x4313e823, 0x7749ce23,
+    0x4a609d04, 0xee36c4ac, 0xaed05ee1, 0x5f4e4d9e, 0x8942a47f, 0x691f12f4, 0x76a3d170, 0xfa43a0e8,
+    0x42cd9a86, 0x8e596ab7, 0xc130f0ec, 0xa9f7222a, 0x3f7892e2, 0xba912ab3, 0xc1ecedc5, 0x1bf7d3c6,
+    0x5940dede, 0xea4fe4c1, 0x826a91c7, 0xd6bf57ca, 0x3d2eecd0, 0xafdf23fc, 0x3c723871, 0x61e8d2b7,
+    0xa70443a4, 0x96a73dbe, 0x97e5628c, 0x30d44afa, 0xb5f019d2, 0x766870e2, 0x147fcc7e, 0xbd82533f,
+    0xcdd886a2, 0xed046582, 0x9fe7edbd, 0x7c5fd944, 0x91ba0a74, 0x5c4e1137, 0xd4a0dfdb, 0x11df9649,
+    0x83655d09, 0x0ce4c689, 0x95e25e67, 0x4febb7e4, 0x2353954d, 0xdc7f2cde, 0x3fef1392, 0x8dab344f,
+    0x5e4ddc06, 0x744cb673, 0xf2f70e62, 0x741d43b2, 0xb6b1588e, 0xb977304f, 0xa7455c9a, 0x9bace9fe,
+    0xe2736b2f, 0x3ac79e26, 0x5159a972, 0xa2619349, 0x4bfeae71, 0x4cf4677d, 0x3bd80876, 0x7777e6ad,
+    0x273672c9, 0xf601570a, 0xe31ad21f, 0xceab25a0, 0x26fe052e, 0x788836aa, 0x8069d131, 0x2b43fe76,
+    0xf07899c7, 0x7c85821f, 0x4f10f986, 0xf3a2dd90, 0xfe1fcf29, 0x37242817, 0xd57a91e7, 0xb71337ea,
+    0x223ad8f6, 0x61505820, 0x283cae91, 0x25a87862, 0x6aae1c71, 0xdca521e8, 0xf0c482da, 0x24c2ce9b,
+    0x913b149c, 0x13fd4e8e, 0x6223f07c, 0x2d47abc1, 0x5a3e7449, 0xc9f750af, 0xe5e61825, 0x3144f740,
+    0x5d96faab, 0x00a654f7, 0xf3cea095, 0x8720669e, 0xbc831c92, 0x7ae89412, 0x031be817, 0x224ae792,
+    0x5d3becab, 0xc4c1c1cc, 0x7ed965dc, 0xca5911c4, 0x83b05e71, 0xcfb27768, 0x932ae047, 0x683c6f27,
+    0x1bcf15a9, 0xe58311d3, 0x4fee97b7, 0xd3f05e81, 0x3f4c2b26, 0xaac3c0d1, 0x02fa5691, 0x702e0011,
+    0x8c64c24c, 0xd4e80098, 0x50ca1355, 0xff98317b, 0x4d98afd9, 0x1405298b, 0x73ac295b, 0xce8d8b24,
+    0xea41e873, 0x00e0566f, 0xc85ea6b3, 0x4869be5d, 0x3d00e566, 0x7ff63767, 0xc060fba0, 0x89c2cb7f,
+    0xf9bbe8b8, 0x93268bfa, 0x5572149e, 0x81380116, 0xa9d13814, 0xe63c06b0, 0xfef51a45, 0x45ef79dc,
+    0xc45536b8, 0xe011be92, 0x51c76cfe, 0x3c1c12be, 0xbb3fb7b4, 0x8cc35df3, 0x531a5399, 0x0dd51ba6,
+    0x8fd74664, 0x70912301, 0x1bd498ee, 0xae9ba473, 0xf97bbeb7, 0xce0c2569, 0x647ef21c, 0x7ab9a7b6,
+    0x6772bd11, 0xeaba6d32, 0xb2b542a5, 0x17c2b9d7, 0xb1593f45, 0x6bb0b44f, 0xb89fe5e4, 0x6b5c1a61,
+    0x71d10fc4, 0x9aeadd23, 0xc5a548dc, 0x68ee5a52, 0x87737d9b, 0x2408882f, 0x8f4ba6a5, 0x80927c1f,
+    0x3dc24120, 0xc8b3115f, 0x2498c021, 0xf6aa7d52, 0xfc101237, 0x0e5c86a6, 0xe390e832, 0xa9634823,
+    0x0401e35c, 0x3c077daf, 0x0fee3904, 0x23e8be54, 0xa29b080b, 0x9c48d3c5, 0xb5913938, 0x9a33cd8f,
+    0xda18fa8d, 0x6c4caa88, 0x7f28e515, 0xca07602b, 0x4fd893ba, 0xb926092f, 0xcce49a92, 0xd1938836,
+    0xf867ee8e, 0x8fca8693, 0x2bd9c1ed, 0x3aae4943, 0x5d96311a, 0xc7e03855, 0x233a87bb, 0x7bdbdb71,
+    0x44e1d9b6, 0xe007382a, 0x4e1d9dcf, 0x69265b82, 0xc024ef98, 0xfce903d1, 0x968ae4e2, 0x67ff2150,
+    0xe3f77236, 0x548f6458, 0x88576c5b, 0x0acfe589, 0x92dedbd7, 0x755668e5, 0x91a0a956, 0xbf2d1768,
+    0xe4d7536f, 0xdaf9b5db, 0xb56688e4, 0x366d5e58, 0x0ed86b61, 0xdfecbd81, 0x7f740076, 0x8a87f14e,
+    0x14f151be, 0xac9aa309, 0xc64b375a, 0xee760556, 0x09488070, 0x1fe1d334, 0x7d194455, 0x1f85ca2e,
+    0x8435214c, 0xffc626c3, 0x8955b04e, 0x88ad421d, 0x927b66b6, 0xc141cdc3, 0xd07ace95, 0x5d0d52e2,
+    0xf7f8ea9c, 0x523290a5, 0x4e4f593c, 0x9c322f92, 0xeb7254b7, 0x54b20046, 0x41c87d11, 0x511a0aff,
+    0x084b17dc, 0xd0b12474, 0xcec42290, 0x36a0f9da, 0x70fc09c2, 0x6a06dcfd, 0xbd2d4c59, 0x6a20880b,
+    0x2d04bb74, 0xd53eaac2, 0x51d379c3, 0xa938963f, 0x638ce38e, 0xbbf609fd, 0x66909597, 0x22d6da9e,
+    0xc15ae7b8, 0x5751b326, 0x1db27c17, 0xa7ba5f24, 0xb090ec66, 0x135bfe4d, 0xfd7eecb5, 0xfa6a0024,
+    0x88175e4e, 0x35ce2698, 0x6d5c16e1, 0xd6935a9d, 0x37f0c681, 0x8852b7ab, 0x9297a92a, 0xfb94c9ca,
+    0x2220bcfe, 0xa28bad89, 0xa5ae1b5f, 0xb5899ce3, 0x1ec49203, 0x6f89cb8e, 0xd3a8ee4a, 0xf8c533b3,
+    0x1b3301e0, 0xca233e3e, 0xef74563f, 0xcd45662f, 0x141ab581, 0xaa161293, 0x42004339, 0x3539774d,
+    0xf81ef32f, 0x463d846c, 0xbf8f6a56, 0x32cadfb5, 0xdb573dd9, 0x05395f9b, 0xc78f76ee, 0x7c032773,
+    0x8980d11a, 0xf9618e58, 0x2151dc47, 0xfde3fdb2, 0x289208b9, 0xaca76fa7, 0x7cc063fe, 0x15ba5144,
+    0xba8cfc90, 0x7a9351e1, 0xdd013fd4, 0xa0e6adcb, 0xde2c90e7, 0x5f391b64, 0xd8486bf8, 0xcda39601,
+    0xaabce829, 0x12647365, 0xcab21713, 0x9cffaf2f, 0x56b8797d, 0x8e7cf6ed, 0xba5e3593, 0x46057f59,
+    0xdfe80692, 0xe9e3065d, 0x0069a3e3, 0x1b1210e5, 0x77f00f63, 0x77914bb1, 0x00a6c28d, 0x35810b9e,
+    0xf7a13696, 0x5beedeeb, 0x0672e502, 0xcac0207c, 0xe3d788f7, 0x5d78759a, 0x8eed3b59, 0x475816ae,
+    0x2a7925f7, 0x2e111b6e, 0x3eb0671a, 0xdc8b17f9, 0xcadd33a5, 0xf3f9c713, 0xf8c2484d, 0x9b902c7a,
+    0x66f19cef, 0xbdaaaf31, 0x174576e6, 0x25cd97f5, 0xb91ce5e2, 0xe9a5b43f, 0x118d36b9, 0xb06a5fdb,
+    0xf769f22b, 0x787cc2cb, 0x98991ac5, 0xf46fbdb8, 0x35594b2a, 0x373b83c8, 0x2a6b3cb8, 0x7514e879,
+    0x2b8330f2, 0xa0037ac2, 0x0b8cf128, 0x6d29af36, 0x36a2d8de, 0xd8f75a04, 0xcc6577c9, 0x68785120,
+    0xad548421, 0xb63e608c, 0xff8d602d, 0x238f610f, 0x17b13b3c, 0xb45498e1, 0xd869d538, 0xc6c0b9e2,
+    0x2276886b, 0xf74d0bda, 0x92e7f930, 0x033c5be4, 0x81617565, 0x982cc6c7, 0x0ec6ccca, 0x47fdc8d0,
+    0xface24da, 0x7a94f774, 0x40b1b47a, 0xca56e759, 0x0d746ad6, 0xaab2374c, 0x12d79126, 0x6828c915,
+    0x5204213a, 0x29d6eb3d, 0x3fa9d645, 0x8d8ec701, 0xd45b0524, 0x2e928530, 0xf33be23b, 0xefe948f3,
+    0x7ed60e93, 0x4fa9f6d3, 0x6998725d, 0xbe84ad71, 0x9bd8628f, 0x32f4bbc9, 0xe9865ff6, 0x3a22c1e0,
+    0x418ff5bb, 0x7c65fde0, 0xf9ce357c, 0x900f4517, 0xeb9cce63, 0xda855f0d, 0xbfaaf84e, 0x1870113b,
+    0x27ff8229, 0x94de5ada, 0x0809f521, 0x973149c8, 0xa2c5d85a, 0x2b06b377, 0xd585ada8, 0x7ee84df1,
+    0xc83d6d43, 0x32e03a20, 0x79fe6fa2, 0x9008a60d, 0x9bfcd4cf, 0xe91545d6, 0x6e1e039e, 0xeb6b2f3d,
+    0xdbf60d3e, 0xc00314a1, 0x8b46fbe0, 0x8d6d42b3, 0xeeae6227, 0xaaff66ab, 0x6c15e1d3, 0x216a2bb9,
+    0x78937056, 0x25b1b824, 0x8987307b, 0xd523fd23, 0x3204bcb5, 0xd73bc5a5, 0xb9cb240e, 0xd75902d8,
+    0xfc357ca1, 0xee445f1a, 0x2ff7bb06, 0x5b683b41, 0xa4e42f31, 0x3055b34a, 0xf919923f, 0x75ec8217,
+    0xe8b747fd, 0x5df7afe2, 0xac2b312d, 0x2ee0b42f, 0x62de97ba, 0xac0fd834, 0x23ba0700, 0x8cce069c,
+    0x22314afd, 0x8322995c, 0x92b0b17d, 0x3e00dfd9, 0x3e0a6d17, 0x150bfbb0, 0x0596b300, 0xb8891cd1,
+    0x33e3275a, 0x50adac60, 0xb87b36df, 0xc793c96b, 0xb210d5fc, 0x020b67cc, 0xead4d83d, 0x7a9d87f1,
+    0x691b1d63, 0xe56bdd59, 0xa0e77199, 0xe15d0d5f, 0x7907429e, 0x708e43c8, 0x1a0afe98, 0x01bdc7f3,
+    0xe3728f36, 0x1773772a, 0x7465f215, 0x9e83e9a4, 0xf9be64c2, 0xbc5cec48, 0xd05eb3af, 0xf7a024f3,
+    0xe81d85ed, 0x84a8bc63, 0xea58db54, 0xed8f7e21, 0x1d611e4e, 0x537c65f4, 0x7a8f475a, 0xc5c1eb33,
+    0x53703036, 0x144e70b0, 0x680a9bfd, 0xd7f92718, 0x816a15e1, 0x197112a1, 0x64a745d9, 0xe4cd40dc,
+    0xadd8903d, 0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9,
+    0x46d478f4, 0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4,
+    0x2ed17fe4, 0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022, 0x327ff450, 0x05755657, 0x304acbf2,
+    0x7e8d869d, 0x7ee3c0d2, 0xd3c1513d, 0x83da7fd3, 0x0264e166, 0x5925f44f, 0x1e092c82, 0x92520459,
+    0x220761f8, 0xc485fae5, 0x094089c4, 0xc78f905d, 0x19b4294c, 0xd979653c, 0x3f0ffc23, 0xac7f37e4,
+    0x2787f9d2, 0x03a7bc3d, 0xe8c4d1d2, 0xfce8443d, 0xbfca0ec0, 0xf460d987, 0x7bca0e58, 0xacf2a06f,
+    0x9a3b3cfd, 0xff12acac, 0xa97f683b, 0xcee8911e, 0x062c7531, 0xf9adca80, 0x053854e5, 0x7e1117c4,
+    0xb4a00e4c, 0x7a8c7047, 0x6ac95d1a, 0xec0a8390, 0x264db734, 0x12552068, 0x45193eef, 0x84a58529,
+    0x51b59a64, 0xeaa88784, 0x1c681178, 0x7cd109b1, 0x8d92e391, 0x66b4a98b, 0xd1f1e8ef, 0xd7efa22e,
+    0x09eaceb9, 0x9fef4e5c, 0xe2d306b1, 0x9d127acb, 0x5e038dd4, 0xea6e15b4, 0x339d088f, 0x5fc6cfbf,
+    0x335f4f21, 0xf8b2453d, 0xd728e9fe, 0x7260ddaf, 0x46e87d0f, 0x274db340, 0xa8e7f088, 0x0182211b,
+    0x8a810c3e, 0x85a5809a, 0x331f3515, 0xbef327e7, 0x1e843e39, 0x453a0198, 0x4c1c2f06, 0xcae60fd0,
+    0x30fd0b8b, 0x210023ad, 0x752b28ee, 0xfdd53361, 0xbd992705, 0xb5d7dfe8, 0xc3f692d5, 0x22008abb,
+    0x2c324d60, 0x8de4896b, 0xcc07da73, 0x7af59e71, 0xc57183e9, 0x22ffa4d8, 0xfb0ee980, 0x2a340646,
+    0xe85c4133, 0x8e13b270, 0x64d9daca, 0x07b5456f, 0xe92ce0fb, 0x06b3cd73, 0x30396b8e, 0x5ca7629b,
+    0xb2905a2f, 0x0efb70f4, 0x7259de90, 0x6870577e, 0x2c198add, 0x5a98e8c7, 0xd9b8b1c2, 0xa5ae9b97,
+    0x5117d67e, 0x19f5e05b, 0xb26c2976, 0xe4b375f0, 0x8c0f44f9, 0xc341e009, 0x6bc0edac, 0xfd9417dc,
+    0x9d21752e, 0x032822a9, 0x21c96910, 0x8e5ccafa, 0x9e3dd17d, 0x880f4c2b, 0x1aa09918, 0xab5e9b28,
+    0xe147bdad, 0xceec824b, 0x9e7b58f7, 0x1f83e810, 0x4727725f, 0xd195f250, 0xfcd3ff76, 0xcc78fe02,
+    0xbb13ed75, 0xab4893c1, 0x59119a43, 0x756b96a9, 0x731e176c, 0xd6e4cab5, 0x7849514f, 0x730eeb46,
+    0xd8961eed, 0x02ab3db3, 0xb80149d4, 0xc04277e6, 0x62b00978, 0xcca548ff, 0x89aa9ff2, 0xc4cd2398,
+    0x21f4b61f, 0x852ec8bb, 0x2246ad89, 0xc73a8aa6, 0x410385be, 0xf9d53986, 0x3972d525, 0xc5f7f9e4,
+    0x81308980, 0xfb35d8e2, 0x01b0e5bc, 0x538d1256, 0xc5b97cc9, 0xb78306ad, 0xed2e5f0e, 0xfc92feb8,
+    0xe7a00b9c, 0x5f84f415, 0x1e8fd2dd, 0x3c042afe, 0x8f692732, 0x72fcfa87, 0x36859dda, 0x51d1c07d,
+    0x0583c22b, 0xf37cea10, 0x02bda48f, 0x499e3bb3, 0xe28157cf, 0x076ea374, 0xcbcae841, 0x5d9caefa,
+    0x75e86eda, 0x34e27baa, 0x5620c76c, 0x313ea364, 0x6152d2c0, 0x2ede2e4d, 0x3e86fc95, 0x0c88cb84,
+    0xbc975815, 0xd4b9f944, 0xafb1c67f, 0x631639da, 0x34bbc2a6, 0x0a4fcc47, 0x9e5a24ee, 0x7bbe4096,
+    0xcc93dab8, 0x6e1a1600, 0x7668036b, 0x03a83581, 0xaeb2e228, 0xa67acc32, 0x24539172, 0x09d81941,
+    0x1fd132f9, 0x1e28e605, 0x650460cd, 0x63561bb1, 0xe54d65e1, 0x71e63bf7, 0xe9421722, 0xf26de90e,
+    0x8f4d75e2, 0x551c6ea8, 0xcc722ef1, 0xecaf7330, 0xa0fc777a, 0xbf0e59a0, 0xabf8e63c, 0xc4a1abff,
+    0xb5948360, 0x53c64aed, 0x52f1d5dc, 0xb7f1078e, 0x781be4d8, 0x4984e257, 0x8d2630f4, 0x0c4ea35f,
+    0x58f85fc3, 0x89e43a3b, 0x9afe7d3b, 0xcb8ea055, 0x0b7e4710, 0xb92cec19, 0x895dc776, 0xd3e8d5c2,
+    0xd449fe63, 0xb7bd9960, 0x3252307f, 0xe45e504b, 0x38046128, 0x04d251c6, 0xcae9de4b, 0xcb1584af,
+    0xa6575858, 0x24140e93, 0xc114e89a, 0xe25fc625, 0xdb141820, 0x2ff01fee, 0xaba011b3, 0x4328577e,
+    0x0e9e0e1b, 0x6bbffd95, 0xaa38d35b, 0x993c38b6, 0xdeaf506e, 0xb799a0ca, 0x229aa1ad, 0x29f8e7a5,
+    0xbedd7f2f, 0x53ac1c3b, 0x3fb78069, 0xdd8142e1, 0x07ea84ca, 0x97ae21b5, 0xbb104d4f, 0x3bd98d43,
+    0x88fb3f41, 0xfa712e3d, 0x5d9a5095, 0x53e0ef0c, 0x62a62c31, 0x178ad4ab, 0x32b6e8b5, 0x6514c018,
+    0xba85fb87, 0x29d91bbf, 0xe5465654, 0x48b59c29, 0x0246e202, 0x361aa95a, 0x6a6c151b, 0x283956cc,
+    0x33c90e5d, 0xafff42b6, 0xa524ad97, 0xedbe6cbf, 0x19418020, 0xc775f56e, 0xea01cd7b, 0x27abbc05,
+    0x68a4d442, 0x7319d185, 0x06acea30, 0x50e23e05, 0x59bf94cd, 0xcd7c09db, 0x79131f32, 0xa5c0c5aa,
+    0xe7d9bb7e, 0x64852e29, 0x857ff7f4, 0x4a04bb0c, 0xa310fe0e, 0xc0a5e1c9, 0xd4b2466c, 0xc27bd084,
+    0xed4314b4, 0x7da90a8f, 0x42ced297, 0xc9484bcb, 0xd9fea2dc, 0x3b9f041f, 0xd80d8b82, 0x977d0032,
+    0x5e4e7f04, 0x050e04d8, 0x04cce6f1, 0xc108d447, 0xd3671788, 0x89d96f0b, 0x06f25b5c, 0xdd363fd0,
+    0x89d1ed24, 0x724aebcb, 0xd79c4816, 0xcddac64c, 0xfbc00936, 0x323b1a26, 0xb99cd1f8, 0x1a0809bf,
+    0x44ee9274, 0x16fc0540, 0x04ae74a8, 0x2c71b9b5, 0xead5a754, 0xdac62368, 0xd945b66b, 0x8f043971,
+    0x02e96450, 0x15482d9c, 0x71a2b2d6, 0x0f682206, 0xb5f09bf1, 0x9991655e, 0x55b389d4, 0xc8de76a1,
+    0x33862b88, 0xa20587ac, 0x499578d6, 0x7118a0b2, 0xca977f2c, 0x13b0b478, 0x2bcd3264, 0x654aa061,
+    0x87780ccd, 0x1ce8b509, 0x5a04d9bf, 0x3750652d, 0xdd495b27, 0x94892a63, 0xc63ce815, 0x061f79e7,
+    0x4d9d88ac, 0x69740f88, 0x27dae64d, 0xc7911ca0, 0xc9e31321, 0x434c68c0, 0xe6939b5c, 0x54376038,
+    0x4d4160ea, 0x9c5592ef, 0x891c3498, 0xe052cf1a, 0x8ba8671f, 0xd21864da, 0x78a33fce, 0xbcc53f0b,
+    0xc76e096f, 0x8b21ed3d, 0x14484f93, 0x1b68bd05, 0xe119580a, 0xc45fc53c, 0x95e68121, 0x728bc037,
+    0x7903326d, 0x64872cb4, 0x083b3d36, 0x5908d99a, 0x5903b14b, 0x98f2794c, 0xedb0b8b7, 0x3b68071f,
+    0xc44e934a, 0x0650d0ba, 0xadd75514, 0xac274a10, 0xf20dda1a, 0x8413ad30, 0x5e2b83ec, 0xe8ab93af,
+    0x2fdc18df, 0x55055a13, 0xffb339bb, 0xcb44cfc7, 0x3b044cff, 0x286f3f97, 0x40295937, 0x3b625ace,
+    0x9682878e, 0x07672310, 0x6f35c2a6, 0x859a877e, 0xf6d44e7f, 0x90ff0e4e, 0x73c838d8, 0x9cc511cc,
+    0x6d7da09a, 0x2308c4da, 0x1f410c78, 0x7d4028bf, 0x53c2c485, 0xe68eb1c2, 0x373aa57a, 0x37149a9f,
+    0x212f6d19, 0xa761a25c, 0xb444d893, 0x6e792c78, 0xb750b607, 0x3995b055, 0xc5eb154d, 0xa95a5867,
+    0xab3415cd, 0x0b65d782, 0xa2f3ec7b, 0x987ac234, 0xeb74afac, 0x42c3f726, 0x593b14f6, 0x7b83e0b7,
+    0xfcf16d66, 0x055c7ec9, 0x28e38e9f, 0x710364b9, 0x5500b166, 0xf6215ec2, 0xf7fa72d3, 0xac6e89da,
+    0xe6ffee3e, 0xf34892ac, 0xec6c3345, 0x5c43d54f, 0xec1e12d6, 0x2af3a971, 0xf52c0a62, 0x34213df9,
+    0xb56dd4cf, 0xc2fa2bc3, 0xfe9f1593, 0x01577d43, 0x8b1a6920, 0xa286b0f1, 0x37ddf4ca, 0xce54ee9c,
+    0xaa70be3e, 0xcbf02458, 0x7820ab9f, 0xf53c504e, 0x308eb4d8, 0x5b611d1f, 0x7eb78cfb, 0xc8adfe95,
+    0xec4229b9, 0x0a34f540, 0x94933ed0, 0xbdfb7b00, 0x0a67dd4f, 0xc46b4c2a, 0x00b91e06, 0x0af2879b,
+    0x96e63675, 0x5428bb68, 0xa68a1879, 0xf468c7b1, 0x07ea31cd, 0x2c2f5589, 0x1f70edce, 0x8b16400f,
+    0x456e8a3f, 0xcb76a761, 0x5cb8eb90, 0x329951a4, 0xbb45ee8f, 0xf9a461bb, 0x3a4e4c64, 0x9470de2e,
+    0x9e33b88b, 0x57b01fc6, 0x69435e8e, 0x81c23a10, 0xe2030682, 0xd4286938, 0x2d174aab, 0x111d4ef9,
+    0xcd434fef, 0x06ab5068, 0xc7319961, 0x5a75c9da, 0x408ba584, 0xede96958, 0x0a155b1e, 0x01f7447d,
+    0xc792a8ff, 0xea4258d8, 0xc0fa3812, 0xd401a0ec, 0x88e29427, 0xfab7f67c, 0xf924fa42, 0x4eadf129,
+    0xac2b0001, 0x7fe3e747, 0xff7d41e7, 0x9b1b27dc, 0x8e340ea4, 0xc0f4c7a4, 0x46a02cf2, 0xd5c5527c,
+    0x92613c97, 0x18ca99d9, 0x9a629ec2, 0x9dc5d505, 0xacd995d3, 0x15118850, 0xaa014526, 0xeb5620d7,
+    0xa943dfcb, 0x7535d0ee, 0x083c0e97, 0xbe083584, 0x5d4a41b9, 0xadc5ee35, 0xd8007dc0, 0x6e57db2b,
+    0xeeab2d30, 0x508f7e29, 0xb2d29402, 0x4eadb7de, 0x87d64e31, 0x7ae842f8, 0xa197530d, 0x62ea8e04,
+    0x343a4fe3, 0xa566019c, 0x3017764f, 0x002783b2, 0xe3a66425, 0x7f9c8429, 0x4464a1fd, 0x94a4230c,
+    0x8977a8f0, 0x01f03baf, 0xde4e5539, 0x98d8c9c2, 0xc800aaeb, 0x8b1878f8, 0xb70a20fc, 0x09ef0d1e,
+    0x611148d1, 0x0811f365, 0xfbaaa92a, 0xcfb8bfa0, 0xab6dd001, 0xc6af3930, 0x13ad35f5, 0x06848b62,
+    0x717095c4, 0x9ebafd1d, 0x69704cf9, 0xeb98f04a, 0x9c8c1933, 0xcd0dc6e2, 0xccc6d1e8, 0xef24c532,
+    0x8650436e, 0x89b5ce84, 0xb52c2ab0, 0x5366211d, 0xbffd6af2, 0xd50c32e8, 0x790724e6, 0xd4fae9c7,
+    0x7f4f82fc, 0xeabb8696, 0x5fc29a80, 0xeb5199f1, 0x01548008, 0x91100862, 0xf9675db8, 0x49a249da,
+    0x56660d4c, 0xa7cafc30, 0xf360c2dd, 0x7e1433c7, 0xc41a1183, 0x4e2c3a7b, 0x36a0bdd5, 0x4672b457,
+    0xe7e95ccc, 0x0e10e72b, 0xedc5f869, 0x493804bf, 0x7c510b03, 0xf698fdaa, 0x85b99630, 0x4c152e51,
+    0x4c2beea0, 0xb428297a, 0xc207ca65, 0x69967611, 0x26016ea0, 0x082c6579, 0x5c815e34, 0x93c90997,
+    0x61444f0b, 0x5bc34f9c, 0x3b9d268e, 0xbf37cdbe, 0x01331266, 0xcd02bfe0, 0x943e2f68, 0xaa2c4852,
+    0x90a7f2f3, 0x4cbca29f, 0x3f2c5e75, 0x2e75ecbc, 0x1f74d181, 0x3490fe65, 0xc8a9e7ec, 0x8b9a6b66,
+    0x99fc8952, 0x4c57364a, 0x4acca90b, 0xc0e4049f, 0xe183f6e3, 0x3895fb7a, 0xc89fe45e, 0x5366c331,
+    0xdb5066b2, 0x397adbdc, 0x94634542, 0x666eba2a, 0xa1f4ce71, 0xd565030a, 0xe2832a76, 0x72453806,
+    0x95ae2fca, 0x175de909, 0xf911ba74, 0xbe65a663, 0x78d70a6d, 0xd33b3c7d, 0x00da331f, 0x8f3462d3,
+    0xc00c6548, 0xeb1b915c, 0x3751611e, 0x3886dfbd, 0x9391d066, 0xb0f8d048, 0x261dd7e7, 0xcc9bc759,
+    0x213ae61b, 0x274196e3, 0xfb173a03, 0x92372949, 0x2bd81377, 0x70f3b261, 0x4313e823, 0x7749ce23,
     0xa4e31851, 0x6eb8093a, 0x6a874795, 0x149bdaeb, 0x6bd0c4e5, 0xe4f99025, 0x800df7f3, 0x6e97b1c1,
     0x5395546b, 0xb9017ac9, 0x36841532, 0x3584139f, 0xd7664891, 0x80392fa5, 0x79b08349, 0xc835a907,
-    0xbd64d48b, 0x87b92b97, 0xf3f9c713, 0xf8c2484d, 0x9b902c7a, 0x66f19cef, 0xbdaaaf31, 0x174576e6,
-    0x25cd97f5, 0xb91ce5e2, 0xe9a5b43f, 0x118d36b9, 0xb06a5fdb, 0xf769f22b, 0x787cc2cb, 0x98991ac5,
-    0xf46fbdb8, 0x35594b2a, 0x373b83c8, 0x2a6b3cb8, 0x7514e879, 0x2b8330f2, 0xa0037ac2, 0x0b8cf128,
-    0x6d29af36, 0x36a2d8de, 0xd8f75a04, 0xcc6577c9, 0x68785120, 0xad548421, 0xb63e608c, 0xff8d602d,
-    0x238f610f, 0x17b13b3c, 0xb45498e1, 0xd869d538, 0xc6c0b9e2, 0x4fe43539, 0xa136ef19, 0x5ea89066,
-    0xec6f91cf, 0x39cd8d0e, 0xba8aa23e, 0x38f23212, 0x6e6846a0, 0xa02a0fb4, 0x2389d465, 0x9ebccb57,
-    0xebf1d6b3, 0x0bd8f589, 0x4c8c82c1, 0x2eb69d9b, 0x648e515d, 0x27a74880, 0xf7b27e43, 0xd57323a5,
-    0xf77f9ab3, 0x8a186fdb, 0xd69ba5f4, 0x0c1ff19e, 0xaeeffa9b, 0xe3a630de, 0x4cdb8681, 0x40db20fd,
-    0x63c6647a, 0x4b5ce759, 0x4c279cd8, 0xd787c75e, 0x7cb537da, 0xe8739e22, 0x596867d6, 0x9d26d65d,
-    0x0ca0f66c, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d, 0x66523963, 0xf2b9405e, 0x4889162d,
-    0xdd6746e1, 0x60326529, 0x90530f2e, 0xd75902d8, 0xfc357ca1, 0xee445f1a, 0x2ff7bb06, 0x5b683b41,
-    0xa4e42f31, 0x3055b34a, 0xf919923f, 0x75ec8217, 0xe8b747fd, 0x5df7afe2, 0xac2b312d, 0x2ee0b42f,
-    0x62de97ba, 0xac0fd834, 0x23ba0700, 0x8cce069c, 0x22314afd, 0x8322995c, 0x92b0b17d, 0x3e00dfd9,
-    0x3e0a6d17, 0x150bfbb0, 0x0596b300, 0xb8891cd1, 0x33e3275a, 0x50adac60, 0xb87b36df, 0xc793c96b,
-    0xb210d5fc, 0x020b67cc, 0xead4d83d, 0x7a9d87f1, 0x691b1d63, 0xe56bdd59, 0xa0e77199, 0xe15d0d5f,
-    0x7907429e, 0x708e43c8, 0x01bdc7f3, 0x1773772a, 0x7465f215, 0x9e83e9a4, 0xf9be64c2, 0xbc5cec48,
-    0xd05eb3af, 0xf7a024f3, 0xe81d85ed, 0x84a8bc63, 0xea58db54, 0xed8f7e21, 0x1d611e4e, 0x537c65f4,
-    0x7a8f475a, 0xc5c1eb33, 0x53703036, 0x144e70b0, 0x680a9bfd, 0xd7f92718, 0x816a15e1, 0x197112a1,
-    0x64a745d9, 0xe4cd40dc, 0xadd8903d, 0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6,
-    0xba2e1cef, 0xa785b6b9, 0x46d478f4, 0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688,
-    0x1e6bf19c, 0xb36792d4, 0x2ed17fe4, 0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022, 0x327ff450,
-    0x05755657, 0x304acbf2, 0x7e8d869d, 0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5,
-    0x094089c4, 0x4c1c2f06, 0xcae60fd0, 0x30fd0b8b, 0x210023ad, 0x752b28ee, 0xfdd53361, 0xbd992705,
-    0xb5d7dfe8, 0xc3f692d5, 0x22008abb, 0x2c324d60, 0x8de4896b, 0xcc07da73, 0x7af59e71, 0xc57183e9,
-    0x22ffa4d8, 0xfb0ee980, 0x2a340646, 0xe85c4133, 0x8e13b270, 0x64d9daca, 0x07b5456f, 0xe92ce0fb,
-    0x06b3cd73, 0x30396b8e, 0x5ca7629b, 0xb2905a2f, 0x0efb70f4, 0x7259de90, 0x6870577e, 0x2c198add,
-    0x5a98e8c7, 0xd9b8b1c2, 0xa5ae9b97, 0x5117d67e, 0x19f5e05b, 0xb26c2976, 0xe4b375f0, 0x8c0f44f9,
-    0xc341e009, 0x6bc0edac, 0xfd9417dc,
+    0xbd64d48b, 0x87b92b97, 0x4fe43539, 0xa136ef19, 0x5ea89066, 0xec6f91cf, 0x39cd8d0e, 0xba8aa23e,
+    0x38f23212, 0x6e6846a0, 0xa02a0fb4, 0x2389d465, 0x9ebccb57, 0xebf1d6b3, 0x0bd8f589, 0x4c8c82c1,
+    0x2eb69d9b, 0x648e515d, 0x27a74880, 0xf7b27e43, 0xd57323a5, 0xf77f9ab3, 0x8a186fdb, 0xd69ba5f4,
+    0x0c1ff19e, 0xaeeffa9b, 0xe3a630de, 0x4cdb8681, 0x40db20fd, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8,
+    0xa0c27e8d, 0x66523963, 0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e, 0xb1846695,
+    0x90dd1784, 0xf97c861f, 0xa5d4e9ce, 0x96d33116, 0xaf447095, 0xdea3c573, 0x002f0c97, 0xebca0a38,
+    0xa2211dad, 0x3d82cbd6, 0x6f7fc553, 0x3b665431, 0x097f8725, 0xd34e506e, 0xa53bc1dc, 0xac37e177,
+    0xac9c7029, 0x721ef01a, 0x7ce174a6, 0x5d4b2d3d, 0xf27a57e1, 0x75f1b05d, 0xc2052bc4, 0x83a1a448,
+    0x886c5148, 0x7c21c88e, 0x2c8b8eb6, 0xda06e778, 0x7c7a869c, 0xdb064a18, 0x80c28c8d, 0xe39bc0f1,
+    0x0a73c5a6, 0x65e00f95, 0x4460dcda, 0x1d822623, 0xfce5d474, 0x2407a5a0, 0xf312aa51, 0x6cc735a5,
+    0x120cf5c3, 0xb500b7c0, 0x8ea7c0db, 0xd5fd42df, 0xc698bd5e, 0x9570053b, 0x25023b0d, 0x21d357e8,
+    0x785c3a4b, 0x820c7ad3, 0xe474c1bc, 0x6fbbf814, 0xaa5cf18f, 0x5363f51f, 0xeb6a7ae3, 0xa72d7a7c,
+    0x660d2128, 0x11694f3a, 0xbf85a8d7, 0xb8b70b99, 0xd73b8355, 0x5b66836a, 0xe6ad6f20, 0xc13cbf01,
+    0xe1773232, 0x4c91c9b9, 0x59a0e45e, 0x06bb9050, 0x7ac6f4f9, 0x6329a71d, 0xd1e32004, 0xf6750a1e,
+    0xc8147182, 0xf34f93fe, 0xcf23d21f, 0xe954070d, 0x5ed316f1, 0xf19f584d, 0x598bb5d4, 0x87d62663,
+    0x378c998b, 0x7c859c80, 0x5176045f, 0x5a7b7eee, 0x9dd20104, 0xde8ab3f4, 0x3921d776, 0x04893b6c,
+    0xfe1cbfe6, 0x653bfbae, 0x4f34be90, 0x750e0757, 0xcb3fc6d0, 0xcf3d1015, 0x62f55331, 0x55c3db79,
+    0x012bbd84, 0x8ff0ccc4, 0xb4441a5a, 0x8cc843bd, 0x57c87681, 0x523f02e6, 0x42eb3420, 0xf2c0ccca,
+    0x3d872da4, 0xd325c694, 0x019b8eb2, 0x4ed0108e, 0x2c99fc21, 0x370e2152, 0x3887ce0c, 0x18f5d8eb,
+    0xdb6ab68f, 0x1f677d21, 0x7e4e1136, 0xd5c5246b, 0xb47ce79b, 0x3339295b, 0x9fe64c68, 0xe069834e,
+    0x1aa8a3b1, 0x16f0240b, 0x0c3fd699, 0x51666415, 0xa5124476, 0xa812492f, 0x93b7d9ff, 0x0be5ff07,
+    0xeb5efa47, 0x2b2d89c8, 0xf92028ba, 0x4a127a73, 0x2ff6440a, 0x526c342d, 0x0ee9fcf1, 0x2a482f3e,
+    0x072f506a, 0xd349a906, 0x3b589f67, 0x3fb18972, 0x9f66db0e, 0x3e3ce82e, 0x23be1370, 0x5e4cb4fa,
+    0xd925ffbf, 0xa4c82dfb, 0x8741a2ed, 0x6a86ce42, 0x348f08e6, 0xcfd1fcc3, 0xa386f015, 0xf83ae2b4,
+    0xf228f5a4, 0xe667ff81, 0xb5a5d816, 0x5e9b8d46, 0xad2466b9, 0x4293e05a, 0x575d72bd, 0x2b108bd9,
+    0x4354e5b3, 0xf9efc277, 0x03efb68b, 0xf2226e45, 0xb6fd7de7, 0xe052ca0d, 0x96dde2b7, 0x5b8f15d5,
+    0x4ece0107, 0x48cdd83a, 0x86d6cabc, 0x45201864, 0xfd37a521, 0xbe344c34, 0xe9c3ced4, 0x2bcfbb4e,
+    0xcda57397, 0xd5bb8d95, 0x4a7ec12a, 0x5c19caa9, 0x8ca4afd1, 0xdafe72df, 0x3f6c12f8, 0xe9020b4b,
+    0xfc116d1a, 0x930bb679, 0x7b3a4fb2, 0xf2034611, 0xcc0a4073, 0xee203cc1, 0xd3aaedcb, 0x5a54e4d9,
+    0xffabd7b8, 0xac4e410b, 0x6b7b36c2, 0xc84e76e9, 0x3c66dc49, 0x16cd6b02, 0x6a0a0f72, 0xa24d4d83,
+    0x27e01bf4, 0x14fe7bac, 0xdd4d102b, 0x23d5f202, 0xea427f63, 0x75cb9610, 0x415bf90a, 0xa06d8b04,
+    0xb7e1d1f1, 0xccf3fc45, 0xa4890198, 0x77f22026, 0x098aceb5, 0x300e201e, 0x348863d3, 0xa8e08409,
+    0xda5e7d36, 0x8b5d9d69, 0x006f34af, 0x9e343ae5, 0x4e2ad54d, 0xdbb12d47, 0xcc60178c, 0x16573b38,
+    0xefa76eac, 0x2200a553, 0xcafae18a, 0xfbb76f08, 0x01d232d3, 0xf9f4c97e, 0x62c1d1ae, 0x7a61846b,
+    0x7b7cdaf1, 0xaa410fd9, 0xf56d2448, 0xbc9107cb, 0x3f1c6c96, 0xa6705bed, 0xb0d98d34, 0x30108717,
+    0xec2d49da, 0xb04ae707, 0x330c82b1, 0x3c148057, 0x3a0b5820, 0xbe0ba9e7, 0x1a9cdfc6, 0x2788cf1a,
+    0x261e1d95, 0x669af228, 0xf0b31e82, 0x8db8210a, 0x7188ee7e, 0xe9143ce1, 0xd0a72543, 0x8f703920,
+    0xfd9f4352, 0xfce1c4dc, 0x17cb4614, 0x67d8b906, 0xa14ffa3a, 0x236ebe85, 0xe59b42ff, 0xabf99c26,
+    0xd14f2d6a, 0xa165c506, 0xa09f55e8, 0x8e13de7a, 0xba782f55, 0x98533dcd, 0x56fe25bc, 0xcf7fc812,
+    0x19fa4950, 0xc352a5e5, 0xf717f385, 0xa772c1bc, 0xa5e614d9, 0xed6ba194, 0x85a507fe, 0x35e11aba,
+    0x938596c3, 0xaa6b4f6c, 0x79bc8b6d, 0x529d78ab, 0x2d5e8851, 0x3af54dab, 0x9bfe26a0, 0x0f3d0817,
+    0x6d99461f,
 };
+
+/* the slots a loaded translation's table needs (lang.h LANG_MEM): the
+ * base ids for ShackBox's own table, the whole table for a card app,
+ * so the one is small though the apps' words are in the shared file */
+const unsigned lang_str_n = STR_N;

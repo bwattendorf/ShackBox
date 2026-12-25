@@ -441,6 +441,10 @@ def main():
     ok("tx_guard_drive_target(" in body(radio, "tx_drive_of"), "tx_drive_of() goes through tx_guard_drive_target()")
     ok(re.search(r"radio_tx\.drive\s*=\s*min\s*<\s*to\s*\?\s*min\s*:\s*to", tx_on) is not None,
        "tx_on(): the first drive is the lower of MIN and tx_drive_of()")
+    ok(re.search(r"tx_guard_swr_fast_at\(gamma_of\(radio\.band, f, r\), f, tx_guard_refl_full\(r\)\)", body(radio, "radio_tx_swr_fast")) is not None,
+       "the interrupt gives tx_guard_swr_fast_at the measured |G| and whether REFL is full")
+    ok(re.search(r"int radio_tx_gamma\(int band, int forl, int refl\)\s*\{\s*return tx_guard_gamma_refl\(gamma_of\(band, forl, refl\), refl\);", radio) is not None,
+       "every SWR goes through tx_guard_gamma_refl (a REFL at its end is over 5:1)")
     ok(re.search(r"tx_guard_slew\(radio_tx\.drive,\s*tx_drive_of\(", tx_poll) is not None,
        "tx_poll(): the drive steps toward tx_drive_of()")
     target = body(guard, "tx_guard_drive_target")
@@ -551,7 +555,10 @@ def main():
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
                  "app/cfg_file.h",
                  "apps/weather/wx.c", "apps/weather/wx.h", "apps/weather/wx_ui.c", "apps/weather/wx_ui.h",
-                 "app/lookup_view.c", "app/lookup_view.h", "app/lookup_ui.c", "app/lookup_ui.h",
+                 "app/lookup_view.c", "app/lookup_view.h", "app/stn_look.c", "app/stn_look.h", "app/stn_card.c",
+                 "app/stn_card.h", "app/stn_cp.c", "app/stn_text.c", "app/stn_text.h", "app/stn_ui.c", "app/stn_ui.h", "app/stn_touch.c",
+                 "app/stn_touch.h", "app/stn_heard.c", "app/stn_heard.h", "app/stn_offer.c", "app/stn_offer.h",
+                 "apps/kit/kit_station.c", "apps/kit/kit_station.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h",
                  "apps/rxkit/rx_feed.c",
@@ -693,13 +700,16 @@ def main():
     s2 = strip_comments((root / "apps/weather/wx_ui.c").read_text(errors="replace"))
     writes = re.findall(r"\bcfg_file_write\s*\(\s*(\w+)", s2)
     ok(writes == ["SDF_WEATHER"], "apps/weather/wx_ui.c writes WEATHER.BIN only (%s)" % writes)
-    # -- the LOOKUP popup (app/lookup_*, docs/LOOKUPS.md): the card's cached
-    # lookups only. No network call, no login or lookup request built, no
-    # credential, nothing written to the card, no setting, never tunes (and
-    # names nothing that transmits: checked above). On the FT8 page a row
-    # held opens it, and that row's release answers nothing: on_row()
-    # returns on f.held before reply(), and on_row_held() only opens it
-    for name in ("app/lookup_view.c", "app/lookup_ui.c"):
+    # -- the station page and its look-up (app/stn_*, app/lookup_view.c,
+    # docs/LOOKUPS.md): the card only. No network call, no login or lookup
+    # request built, no credential, nothing written to the card, no setting,
+    # never tunes (and names nothing that transmits: checked above). On the
+    # FT8 page a row held opens it, and that row's release answers nothing:
+    # on_row() returns on f.held before reply(), pick_row() (the held
+    # row's) marks it held first and only says who sent it, and
+    # stn_touch.c, which calls it, opens the station page and no more
+    for name in ("app/lookup_view.c", "app/stn_look.c", "app/stn_card.c", "app/stn_cp.c", "app/stn_text.c", "app/stn_ui.c",
+                 "app/stn_touch.c", "app/stn_heard.c", "app/stn_offer.c", "app/stn_guard.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_\w+|tcp_\w+|udp_\w+"
                          r"|sbx_lookup_(login_path|call_path|wx_path|id_path|redact|parse_\w+|csv_\w+|work_\w+"
@@ -713,9 +723,102 @@ def main():
     row = body(ft8u, "on_row")
     ok(0 <= row.find("if (f.held)") < row.find("reply()") and "return;" in row[:row.find("reply()")],
        "ft8_ui.c on_row(): a held row's release returns before reply()")
-    held = body(ft8u, "on_row_held")
-    ok("lookup_ui_open(" in held and not re.search(r"\b(reply|ft8_tx_\w+|radio_\w+)\s*\(", held),
-       "ft8_ui.c on_row_held(): opens the LOOKUP popup only")
+    held = body(ft8u, "pick_row")
+    ok(0 <= held.find("f.held = 1;") < held.find("ft8_rx_line(") and "return" not in held[:held.find("f.held = 1;")]
+       and not re.search(r"\b(reply|ft8_tx_\w+|radio_\w+)\s*\(", held),
+       "ft8_ui.c pick_row(): marks the row held first, answers and tunes nothing")
+    ok(re.findall(r"stn_touch\(([^;]*)\);", ft8u) == ["b, STN_HOLD, pick_row, r"] and "lookup_ui" not in ft8u,
+       "ft8_ui.c: a row held opens the station page (stn_touch, once)")
+    touch = strip_comments((root / "app/stn_touch.c").read_text(errors="replace"))
+    calls = set(re.findall(r"\b(\w+)\s*\(", touch)) - {"if", "while", "sizeof", "return", "void", "on_open", "on_gone"}
+    ok(calls <= {"memset", "pick", "stn_near_begin", "stn_near", "stn_slot_ago", "timeset_unix", "xTaskGetTickCount",
+                 "lv_indev_get_point", "lv_obj_get_coords", "stn_ui_open", "stn_pick_open", "stn_touch", "stn_open_call", "lv_event_get_user_data",
+                 "lv_event_get_code", "lv_indev_active", "lv_indev_wait_release", "lv_free", "lv_malloc",
+                 "lv_obj_add_flag", "lv_obj_add_event_cb", "lv_snprintf", "stn_touch_text", "text_pick", "stn_at_text",
+                 "lv_label_get_text", "lv_label_get_letter_on", "tr"},
+       "stn_touch.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
+    # a login goes only over a link whose server was checked (docs/LOOKUPS.md, issue #108): the
+    # link kept without the check is asked for by WEATHER and the online update, which send no
+    # secret, and by nothing else; LOOK UP answers with the words of "no such link"
+    unchecked = sorted(str(f.relative_to(root)) for f in root.rglob("*.c")
+                       if not {"third_party", "build", "tests", "sim"} & set(f.parts[len(root.parts):])
+                       and re.search(r"\bTCP_STREAM_TLS_UNCHECKED\b", strip_comments(f.read_text(errors="replace"))))
+    ok(unchecked == ["app/upd_net.c", "apps/weather/wx_fetch.c", "wifi/tcp_stream.c"],
+       "an unchecked TLS link: WEATHER and the online update only (%s)" % unchecked)
+    why = body(strip_comments((root / "app/stn_text.c").read_text()), "stn_lookup_why")
+    ok(re.sub(r"\s+", " ", why).strip(" {}") == "return i->call[0] ? STN_WHY_NO_TLS : STN_WHY_NO_CALL;",
+       "stn_text.c: LOOK UP says there is no checked link (%s)" % why)
+    # the same in a card app (apps/kit/kit_station.c): the card's files, the page, no more
+    ks = strip_comments((root / "apps/kit/kit_station.c").read_text(errors="replace"))
+    calls = set(re.findall(r"\b(\w+)\s*\(", ks)) - {"if", "defined", "__has_include", "PLUG_POLL", "void"}
+    ok(calls <= {"cp_card_poll", "station_turn", "ids_poll", "stn_card_poll", "station_input", "stn_ui_is_open", "stn_ui_input",
+                 "kit_station_open", "stn_open_call", "kit_station_is_open"},
+       "kit_station.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
+    # -- the station page is never over a sender (stn_guard.c): it is asked
+    # first for every key and dial, in ShackBox (menu_ui_input, before any
+    # page's own: MULTI pushed on FT8 answers) and in a card app (app_kit.c,
+    # before the app's); it takes all but the AF knob while the page is
+    # open; and with the radio sending or a sender armed the page does not
+    # open, goes at its next tick, and the first EXIT is the page's under it
+    # too. stn_guard.c and stn_own.c read those states and nothing else
+    def st_flat(name, fn=None):
+        t = strip_comments((root / name).read_text(errors="replace")) if (root / name).exists() else ""
+        return re.sub(r"\s+", " ", body(t, fn) if fn else t)
+    st_guard = st_flat("app/stn_guard.c")
+    ok(st_flat("app/stn_guard.c", "stn_sending").strip(" {}").endswith(
+        "if (radio_tx.on || radio_want_tx > 0 || gen_tx_now()) return 1; "
+        "for (int k = 0; k < GEN_TX_KINDS; k++) if (gen_tx_armed(k)) return 1; return also && also();"),
+       "stn_guard.c stn_sending(): the radio sending or asked to, gen_tx, every mode armed, the program's own")
+    st_names = {n for n in re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r'"[^"]*"', '""', st_guard)) if re.search(r"tx|ptt", n, flags=re.I)}
+    ok(st_names == {"radio_tx", "radio_want_tx", "gen_tx_now", "gen_tx_armed", "GEN_TX_KINDS"}
+       and not re.search(r"\bradio_tx\b(?!\.on\b)|\bradio_(tx\.on|want_tx)\s*=[^=]", st_guard),
+       "stn_guard.c reads the transmit state and no more (%s)" % ", ".join(sorted(st_names)))
+    st_own = st_flat("app/stn_own.c")
+    calls = set(re.findall(r"\b(\w+)\s*\(", st_own)) - {"if", "return", "void"}
+    ok(calls == {"stn_own_sending", "dv_reply_armed", "dv_send_busy", "cw_key_busy", "hotspot_air_busy", "web_ptt_keyed",
+                 "hotspot_tx_unlocked", "tx_guard_enabled", "hotspot_status"} and not re.search(r"[^<>=!]=[^=]", st_own),
+       "stn_own.c reads ShackBox's own senders' states and no more (%s)" % ", ".join(sorted(calls)))
+    ok("stn_sending_also(stn_own_sending);" in st_flat("app/call_ui.c", "call_ui_attach"),
+       "call_ui.c: ShackBox's own senders are asked too")
+    st_keys = st_flat("app/stn_guard.c", "stn_ui_input")
+    ok(re.search(r"\(e->type == INPUT_DIAL && e->id == DIAL_AF\) \|\| \(e->type == INPUT_KEY && e->id == KEY_AF_PUSH\)\) return 0;", st_keys)
+       and "busy = stn_sending(); stn_ui_close(); taken |= busy ? 0 : bit; return !busy;" in st_keys and st_keys.rstrip(" }").endswith("return 1;")
+       and st_keys.count("return 0;") == 3,
+       "stn_guard.c stn_ui_input(): all but the AF knob taken while the page is open; EXIT the page's under it too while sending")
+    ok(st_flat("app/menu_ui.c", "menu_ui_input").startswith("{ if (stn_ui_input(e)) return 1;"),
+       "menu_ui_input(): the station page asked before any page's keys and dials")
+    st_ri = st_flat("app/radio_ui.c", "radio_ui_input")
+    ok(0 <= st_ri.find("if (menu_ui_input(e)) return 1;") < st_ri.find("call_ui_input(e)") < st_ri.find("switch (e->type)"),
+       "radio_ui_input(): .. and before RX HISTORY's and the radio's")
+    for fn in ("ft8_ui_push", "ft8_ui_dial"):
+        ok(sorted(str(f.relative_to(root)) for f in root.glob("app/*.c")
+                  if re.search(r"\b%s\(" % fn, strip_comments(f.read_text(errors="replace")))) == ["app/ft8_ui.c", "app/menu_ui.c"],
+           "%s(): asked by menu_ui.c only" % fn)
+    ok(st_flat("apps/kit/kit_station.c", "station_input").strip(" {}") == "return stn_ui_input(e);"
+       and ".input = station_input" in st_flat("apps/kit/kit_station.c"), "kit_station.c: the same in a card app")
+    st_ak = st_flat("apps/kit/app_kit.c")
+    ok(0 <= st_ak.find("if (app_def.station && app_def.station->input(&e)) ; else if (app_def.shell) app_def.shell->input(&e); "
+                    "else if (app_def.input) app_def.input(&e);") and st_ak.count("app_def.input(") == 1
+       and st_ak.count("app_def.shell->input(") == 1, "app_kit.c: the station page asked before the app's own keys and dials")
+    st_op = st_flat("app/stn_ui.c", "stn_ui_open")
+    ok(0 <= st_op.find("if (stn_sending()) { not_now(); return; }") < st_op.find("ui_popup_push(") and st_op.count("ui_popup_push(") == 1
+       and st_flat("app/stn_ui.c").count("ui_popup_push(") == 1, "stn_ui_open(): refused while sending or armed, before it draws")
+    ok(st_flat("app/stn_ui.c", "on_tick").strip(" {}").endswith("if (k.open && stn_sending()) stn_ui_close(); if (k.open) draw();"),
+       "stn_ui.c on_tick(): closed as soon as a sender is armed or starts")
+    # each page's pick function (what a hold or a tap of the station page
+    # asks for) only says who it is: it tunes, answers and sends nothing
+    picks = 0
+    for f in sorted(root.rglob("*.c")):
+        if "third_party" in f.parts or "build" in f.parts or "tests" in f.parts or "stn_touch(" not in f.read_text(errors="replace"):
+            continue
+        t = strip_comments(f.read_text(errors="replace"))
+        for fn in set(re.findall(r"stn_touch\([^;]*?,\s*STN_(?:TAP|HOLD)\s*,\s*(\w+)\s*,", t)):
+            picks += 1
+            b = body(t, fn)
+            ok(b and not re.search(r"\b(reply|\w*_tx_\w*|tx_\w+|radio_\w+|pota_tune_to|nav_go|play_\w+|\w*_send(?!er\b)\w*|ptt\w*"
+                                   r"|settings_set|cfg_file_write)\s*\(", b),
+               "%s %s(): says who it is; tunes, answers and sends nothing" % (f.relative_to(root), fn))
+    ok(picks >= 17, "the pages' pick functions found (%d)" % picks)
     # -- voice memories (app/vmem*): they play to the speaker only. Sending
     # one on the air would need the ARM's transmit audio, off at compile
     # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:
@@ -803,7 +906,10 @@ def main():
         if name == "app/aprs_ui.c":
             bad = sorted(set(bad) - {"aprs_tx_beacon", "aprs_tx_poll", "aprs_tx_stop", "aprs_tx_status",
                                      "aprs_tx_timer_start", "aprs_tx_timer_stop", "aprs_tx_timer_on",
-                                     "aprs_tx_timer_minutes"})
+                                     "aprs_tx_timer_minutes",
+                                     # #13: the TX+ popup's SmartBeacon keys and the refusal text
+                                     "aprs_tx_smart_start", "aprs_tx_smart_stop", "aprs_tx_smart_on",
+                                     "gen_tx_why_tr", "STR_APRS_TXPLUS", "STR_APRS_TX_SETUP"})
         ok(not bad, "%s (APRS, receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s), "%s tunes behind radio_request()" % name)
     an = strip_comments((root / "app/aprs_note.c").read_text(errors="replace"))
@@ -1405,10 +1511,10 @@ def main():
        "tx_guard_may_key(): FreeDV refused while locked (TXG_LOCKED), for every source")
     ok(0 <= chain.find("TXG_RX_PAGE") < chain.find("RADIO_FDV") < chain.find("tx_guard_latched()"),
        "tx_guard_may_key(): FreeDV's lock after Transmit OFF and the receive-only refusals")
-    ok(re.search(r"return\s*!GEN_TX_BENCH_FDV\s*&&\s*!fdv_open\s*;", body(guard, "tx_guard_fdv_locked")) is not None,
+    ok(re.search(r"return\s*!fdv_open\s*;", body(guard, "tx_guard_fdv_locked")) is not None,
        "tx_guard_fdv_locked(): locked unless the bench switch or the console opened it")
-    ok(re.search(r"static volatile uint8_t fdv_open\s*;", guard) is not None
-       and re.search(r"fdv_open\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+    ok(re.search(r"static volatile uint8_t fdv_open = GEN_TX_BENCH_FDV\s*;", guard) is not None
+       and re.search(r"fdv_open\s*=\s*GEN_TX_BENCH_FDV\s*;", body(guard, "tx_guard_init")) is not None,
        "tx_guard.c: FreeDV locked at power-on (0) and tx_guard_init")
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
@@ -2146,9 +2252,9 @@ def main():
     ok(all(w in rp for w in ("tx_guard_enabled()", "dv_send_locked(DVS_REPLY)", "radio.mode != RADIO_DV",
                              "tx_guard_touched_within(DV_REPLY_IDLE_MS)")),
        "reply_poll(): OFF with Transmit OFF, the lock, out of DV, and the idle time")
-    ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+0\b", (root / "app/dv_send.h").read_text()) is not None
-       and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+0\b", (root / "app/dv_send.h").read_text()) is not None,
-       "dv_send.h: both bench locks at 0")
+    ok(re.search(r"#define\s+DV_SEND_BENCH_REPLY\s+1\b", (root / "app/dv_send.h").read_text()) is not None
+       and re.search(r"#define\s+DV_SEND_BENCH_MEM\s+1\b", (root / "app/dv_send.h").read_text()) is not None,
+       "dv_send.h: both switches at 1 (Bruce, 2026-12-25)")
     mic = body(dvs, "dv_send_mic")
     ok(re.search(r"if\s*\(src != TXG_SRC_DVMEM && src != TXG_SRC_DVREPLY\)\s*return mic;", mic) is not None,
        "dv_send_mic(): the microphone unless our own source is keyed")
@@ -2197,12 +2303,12 @@ def main():
     core = strip_comments((root / "app/hs_core.c").read_text())
     rn = body(core, "hs_route_net")
     ok("tx_unlocked != 1" in rn and "HSW_TX_LOCKED" in rn, "hs_route_net(): refused unless the lock is open (exactly 1)")
-    ok(re.search(r"#define\s+GEN_TX_BENCH_HOTSPOT\s+0\b", (root / "app/hotspot_tx.h").read_text()) is not None,
-       "hotspot_tx.h: the bench lock at 0")
+    ok(re.search(r"#define\s+GEN_TX_BENCH_HOTSPOT\s+1\b", (root / "app/hotspot_tx.h").read_text()) is not None,
+       "hotspot_tx.h: the switch at 1 (Bruce, 2026-12-25)")
     ok(re.search(r"if \(allowed != 1\)\s*return -1;", body(air, "hotspot_tx_unlock")) is not None,
        "hotspot_tx_unlock(): opened only when allowed")
-    ok(re.search(r"return GEN_TX_BENCH_HOTSPOT == 1 \|\| console_unlocked == 1;", body(air, "hotspot_tx_unlocked"))
-       is not None and re.search(r"static volatile int console_unlocked\s*;", air) is not None,
+    ok(re.search(r"return console_unlocked == 1;", body(air, "hotspot_tx_unlocked"))
+       is not None and re.search(r"static volatile int console_unlocked = GEN_TX_BENCH_HOTSPOT\s*;", air) is not None,
        "hotspot_tx_unlocked(): the build's lock or the console's (0 at start, never saved)")
     hsc = strip_comments((root / "app/hotspot.c").read_text())
     # the voc task's console benches hold it for seconds, feeding no
@@ -2351,8 +2457,8 @@ def main():
     ok(re.search(r"want\s*=\s*keyed_gate\s*&&\s*!gen_tx_locked\(GEN_TX_WEBPTT\)\s*&&\s*sbx_webptt_ptt\(now_ms\)\s*==\s*1\s*;",
                  wpoll) is not None,
        "web_ptt_poll(): wants transmit only with a keyed gate saying so and the bench lock open")
-    ok(re.search(r"#define GEN_TX_BENCH_WEBPTT\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
-       "gen_tx.h: GEN_TX_BENCH_WEBPTT 0 (the web PTT locked until its bench check)")
+    ok(re.search(r"#define GEN_TX_BENCH_WEBPTT\s+1\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_WEBPTT 1 (open: Bruce, 2026-12-25)")
     for fn in ("web_ptt_hello", "web_ptt_login", "web_ptt_cmd"):
         ok("gen_tx_locked(GEN_TX_WEBPTT)" in body(wp, fn), "%s(): refused while the bench lock is shut" % fn)
     ok(re.search(r"if\s*\(\s*want\s*&&\s*!asked\s*&&\s*!need_release\s*\)\s*\{[^}]*radio_tx_ask\(WEB_PTT_ASK_S, TXG_SRC_WEB\)",
@@ -2764,9 +2870,9 @@ def main():
     ok(gp.exists(), "app/gen_tx.c is there")
     gt = strip_comments(gp.read_text()) if gp.exists() else ""
     gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
-    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS", "SWEEP", "BBS", "TBEACON"):
-        ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
-           "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
+    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS", "SWEEP", "BBS", "TBEACON", "DIGI"):
+        ok(re.search(r"#define GEN_TX_BENCH_%s\s+1\b" % k, gh) is not None,
+           "gen_tx.h: GEN_TX_BENCH_%s 1 (open: Bruce, 2026-12-25)" % k)
     arm = body(gt, "gen_tx_arm")
     ok(0 <= arm.find("TXG_TX_OFF") < arm.find("gen_tx_locked(") < arm.find("tx_guard_touched_within(GEN_TX_PRESS_MS)")
        < arm.find("armed[kind] = 1"), "gen_tx_arm(): Transmit OFF, the lock, a touch just now, then armed")
@@ -3087,21 +3193,47 @@ def main():
     #  lock and source; started only by the TIMER key's minutes typed)
     tsend = body(asx, "timer_send")
     tstart = body(asx, "aprs_tx_timer_start")
+    barm = body(asx, "beacon_arm")
+    sstart = body(asx, "aprs_tx_smart_start")
+    # the one-press beacon (&aprs_mode) is started in aprs_tx_beacon; the
+    # timed and the SmartBeacon (#13) share timer_send, which picks
+    # &timer_mode or &smart_mode by tm.smart and starts it on gen_tx
     ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", asx) == ["&aprs_mode, radio.hz, radio.mode",
-                                                            "&timer_mode, radio.hz, radio.mode"]
-       and "gen_tx_start(&aprs_mode" in bcn and "gen_tx_start(&timer_mode" in tsend,
-       "aprs_tx.c starts only by gen_tx_start(&aprs_mode, ...) in aprs_tx_beacon and (&timer_mode, ...) in timer_send")
-    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS", "GEN_TX_TBEACON"] and "gen_tx_arm(GEN_TX_APRS)" in bcn
-       and "gen_tx_arm(GEN_TX_TBEACON)" in tstart,
-       "aprs_tx.c arms APRS only in aprs_tx_beacon() (BEACON) and the timer only in aprs_tx_timer_start() (TIMER)")
-    ok(0 <= tstart.find("tx_guard_enabled()") < tstart.find("TXG_TX_OFF") < tstart.find("gen_tx_arm("),
-       "aprs_tx_timer_start(): Transmit OFF refused first")
+                                                            "m, radio.hz, radio.mode"]
+       and "gen_tx_start(&aprs_mode" in bcn and "gen_tx_start(m," in tsend
+       and re.search(r"\bm\s*=\s*tm\.smart\s*\?\s*&smart_mode\s*:\s*&timer_mode\b", tsend) is not None,
+       "aprs_tx.c starts only by gen_tx_start(&aprs_mode,...) in aprs_tx_beacon and (m=timed/smart,...) in timer_send")
+    # arming: APRS only in aprs_tx_beacon (BEACON), and the one automatic
+    # beacon slot (GEN_TX_TBEACON) only in beacon_arm, shared by the TIMER
+    # and SMART keys (timed and smart are one slot, one at a time)
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS", "GEN_TX_TBEACON"]
+       and "gen_tx_arm(GEN_TX_APRS)" in bcn and "gen_tx_arm(GEN_TX_TBEACON)" in barm,
+       "aprs_tx.c arms APRS only in aprs_tx_beacon() and the automatic beacon slot only in beacon_arm()")
+    ok(0 <= barm.find("tx_guard_enabled()") < barm.find("TXG_TX_OFF") < barm.find("gen_tx_arm("),
+       "beacon_arm() (TIMER and SMART): Transmit OFF refused first")
+    ok("beacon_arm()" in tstart and "beacon_arm()" in sstart,
+       "aprs_tx.c: the timed and smart beacons arm through the one guarded beacon_arm()")
     ok(re.search(r"timer_mode = \{[^}]*\.kind\s*=\s*GEN_TX_TBEACON,[^}]*\.src\s*=\s*TXG_SRC_TBEACON,[^}]*"
                  r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
        "aprs_tx.c: the timer's mode: its own lock and limits, FREQ, FM only")
-    ok(re.findall(r"\btimer_send\(\)", asx) == ["timer_send()"] and "timer_send()" in body(asx, "timer_poll")
-       and re.findall(r"\baprs_timer_start\(", asx) == ["aprs_timer_start("] and "aprs_timer_start(" in tstart,
-       "aprs_tx.c: a timed beacon only when the clock says (timer_poll), the clock started only by TIMER")
+    ok(re.search(r"smart_mode = \{[^}]*\.kind\s*=\s*GEN_TX_TBEACON,[^}]*\.src\s*=\s*TXG_SRC_BEACON,[^}]*"
+                 r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
+       "aprs_tx.c: SmartBeacon's mode: the beacon slot (GEN_TX_TBEACON lock), TXG_SRC_BEACON, FREQ, FM only")
+    ok(len(re.findall(r"\btimer_send\(\)", asx)) == 2 and len(re.findall(r"\btimer_send\(\)", body(asx, "timer_poll"))) == 2
+       and "aprs_timer_start(" in tstart and "aprs_timer_start_smart(" in sstart,
+       "aprs_tx.c: a beacon only when the clock says (timer_poll); timed by TIMER, smart by SMART")
+    # SmartBeacon's movement decision uses the hard-float library (sbx_sb_*):
+    # only in aprs_smart_vfp(), which only aprs_rx.c's aprs_task (VFP) calls
+    svfp = body(asx, "aprs_smart_vfp")
+    ok(sorted(set(re.findall(r"\b(sbx_sb_\w+)\(", asx))) and
+       all(c in svfp for c in re.findall(r"\bsbx_sb_\w+\(", asx)),
+       "aprs_tx.c: the SmartBeacon library (sbx_sb_*) is called only in aprs_smart_vfp()")
+    ok(not re.search(r"\bsbx_sb_\w+\(", sstart) and not re.search(r"\bsbx_sb_\w+\(", body(asx, "timer_poll")),
+       "aprs_tx.c: no SmartBeacon library call in the gui-task start or poll")
+    arx = strip_comments((root / "app/aprs_rx.c").read_text(errors="replace"))
+    ok("aprs_smart_vfp()" in body(arx, "aprs_task")
+       and len(re.findall(r"\baprs_smart_vfp\s*\(", arx)) == len(re.findall(r"\baprs_smart_vfp\s*\(", body(arx, "aprs_task"))),
+       "aprs_rx.c: aprs_smart_vfp() called only from aprs_task (the VFP task)")
     ok("aprs_tx_timer_stop()" in body(asx, "aprs_tx_stop"), "aprs_tx_stop() (the page closed): the timer stopped")
     ok(0 <= bcn.find("tx_guard_enabled()") < bcn.find("TXG_TX_OFF") < bcn.find("gen_tx_arm("),
        "aprs_tx_beacon(): Transmit OFF refused first")
@@ -3110,7 +3242,7 @@ def main():
     ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", asx) is not None and re.search(r"\.src\s*=\s*TXG_SRC_BEACON,", asx)
        is not None and re.search(r"\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
        "aprs_tx.c: FREQ, the beacon's limits, FM only")
-    ok("gen_tx_disarm(GEN_TX_APRS)" in body(asx, "aprs_tx_poll"), "aprs_tx_poll(): disarmed after each beacon")
+    ok("gen_tx_disarm(GEN_TX_APRS)" in body(asx, "aprs_tx_poll"), "aprs_tx_poll(): disarmed after each one-press beacon")
     ok(not re.search(r"\bsbx_aprs_\w+\(", bcn) and "sbx_aprs_send_position(" in body(asx, "start"),
        "aprs_tx.c: the frame queued by the voc task (the mode's start), not the gui task")
     ok(not re.search(r"\bsbx_aprs_(send_message|tx_pending)\(|\bsbx_digi_\w+\(|\bsbx_ax25_\w+\(", asx),
@@ -3119,12 +3251,15 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/aprs_tx.c", "app/aprs_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\baprs_tx_beacon\(", s2), "%s sends an APRS beacon (the APRS page's BEACON only)" % rel)
-        if rel not in ("app/aprs_tx.c", "app/pkt_link.c") and "sim" not in p.parts:
+        if rel not in ("app/aprs_tx.c", "app/pkt_link.c", "app/aprs_digi.c") and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_aprs_(tx_\w+|send_\w+|set_call|set_path|set_deviation|set_txdelay)\(", s2),
-               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c only)" % rel)
+               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c, aprs_digi.c only)" % rel)
         if rel != "app/pkt_link.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_ax25_(set_call|listen|connect|send|tick)\(|\bsbx_axsw_\w+\(|\bsbx_bbs_(enable|poll)\(", s2),
                "%s runs the AX.25 link (pkt_link.c only)" % rel)
+        if rel != "app/aprs_digi.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_digi_\w+\(", s2),
+               "%s runs the APRS digipeater (app/aprs_digi.c only)" % rel)
     au2 = strip_comments((root / "app/aprs_ui.c").read_text(errors="replace"))
     ok("aprs_tx_beacon()" in body(au2, "on_beacon") and
        all("aprs_tx_beacon(" not in body(au2, f) for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
@@ -3138,6 +3273,53 @@ def main():
                 and "sim" not in p.parts:
             ok(not re.search(r"\baprs_tx_timer_start\(|\baprs_timer_start\(", s2),
                "%s starts the timed beacon (the APRS page's TIMER only)" % rel)
+
+    # -- the APRS digipeater (app/aprs_digi.c, #13): a station under
+    #    automatic control, so OFF by default, in band and FM only, through
+    #    gen_tx's FREQ carrier with TXG_SRC_DIGI's limits; armed only by the
+    #    DIGI key (a touch), Transmit OFF refused first; the library work and
+    #    keying only in aprs_digi_vfp (aprs_rx's aprs_task, VFP), the
+    #    modulator loaded only in the mode's start callback; no keying of its
+    #    own; turned off on Transmit OFF or the arming lost
+    dp = root / "app/aprs_digi.c"
+    ok(dp.exists(), "app/aprs_digi.c is there")
+    dsx = strip_comments(dp.read_text()) if dp.exists() else ""
+    ok(re.search(r"digi_mode = \{[^}]*\.kind\s*=\s*GEN_TX_DIGI,[^}]*\.src\s*=\s*TXG_SRC_DIGI,[^}]*"
+                 r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", dsx) is not None,
+       "aprs_digi.c: the digipeater's mode: GEN_TX_DIGI lock, TXG_SRC_DIGI, FREQ, FM only")
+    dset = body(dsx, "aprs_digi_set")
+    ok(0 <= dset.find("tx_guard_enabled()") < dset.find("TXG_TX_OFF") < dset.find("gen_tx_arm(GEN_TX_DIGI)"),
+       "aprs_digi_set(): Transmit OFF refused first, then arms GEN_TX_DIGI")
+    ok(re.findall(r"\bgen_tx_start\(([^)]*)\)", dsx) == ["&digi_mode, radio.hz, radio.mode"],
+       "aprs_digi.c starts only by gen_tx_start(&digi_mode, radio.hz, radio.mode)")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", dsx),
+       "aprs_digi.c asks, stops and switches the modulator only through gen_tx")
+    # the modulator calls only in the mode's start callback (the voc task)
+    dstart = body(dsx, "digi_start")
+    ok(all(c in dstart for c in re.findall(r"\bsbx_aprs_\w+\(", dsx)) and "sbx_aprs_tx_pending(" in dstart,
+       "aprs_digi.c: the modulator (sbx_aprs_*) is loaded only in the start callback")
+    # the digipeater library (sbx_digi_*) only in aprs_digi_vfp; its callers
+    # are only aprs_rx.c's aprs_task (test_tx_fp.py checks the VFP side)
+    dvfp = body(dsx, "aprs_digi_vfp")
+    ok(all(c in dvfp for c in re.findall(r"\bsbx_digi_\w+\(", dsx)) and "sbx_digi_set_frequency(" in dvfp,
+       "aprs_digi.c: the digipeater library (sbx_digi_*) is called only in aprs_digi_vfp()")
+    ok(re.search(r"!tx_guard_enabled\(\)\s*\|\|\s*!gen_tx_armed\(GEN_TX_DIGI\)", dvfp) is not None,
+       "aprs_digi_vfp(): off on Transmit OFF or the arming lost (the watchdog, another mode)")
+    ok("aprs_digi_vfp()" in body(arx, "aprs_task")
+       and len(re.findall(r"\baprs_digi_vfp\s*\(", arx)) == len(re.findall(r"\baprs_digi_vfp\s*\(", body(arx, "aprs_task"))),
+       "aprs_rx.c: aprs_digi_vfp() called only from aprs_task (the VFP task)")
+    # the DIGI key arms it on a touch (aprs_digi_set), never by itself
+    ok("aprs_digi_set(" in au2
+       and all("aprs_digi_set(" not in body(au2, f)
+               for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
+       "aprs_ui.c: the digipeater set only on a touch, never by itself")
+    ok("aprs_digi_off()" in body(au2, "aprs_ui_closed"),
+       "aprs_ui.c: the digipeater turned off when the page closes")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/aprs_digi.c", "app/aprs_ui.c", "app/aprs_rx.c") and "sim" not in p.parts:
+            ok(not re.search(r"\baprs_digi_(set|vfp|off)\(", s2),
+               "%s drives the APRS digipeater (the APRS page only)" % rel)
 
     # -- the packet link and BBS (app/pkt_link.c, docs/BBS.md; Bruce
     #    2026-12-18: automatic control under 97.221): on gen_tx's FREQ
@@ -3351,8 +3533,8 @@ def main():
     xa = files.get(root / "apps/xara/xara.c", "")
     ok(xt != "" and xa != "", "apps/xara/xara.c and xara_tx.c are there")
     gh = (root / "app/gen_tx.h").read_text()
-    ok(re.search(r"#define GEN_TX_BENCH_XARA\s+0\b", gh) is not None,
-       "gen_tx.h: GEN_TX_BENCH_XARA 0 (locked until its bench check)")
+    ok(re.search(r"#define GEN_TX_BENCH_XARA\s+1\b", gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_XARA 1 (open: Bruce, 2026-12-25)")
     ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", xt) == ["&xara_mode, radio.hz, radio.mode"]
        and "gen_tx_start(" in body(xt, "xara_tx_audio"),
        "xara_tx.c starts only by gen_tx_start(&xara_mode, ...) in xara_tx_audio()")
@@ -3396,6 +3578,18 @@ def main():
     fr = files.get(root / "apps/freedv/fdv_run.c", "")
     fa = files.get(root / "apps/freedv/fdv_app.c", "")
     ok(fr != "" and fa != "", "apps/freedv/fdv_run.c and fdv_app.c are there")
+    # the radio's EXIT key leaves like the one on the screen, a message being
+    # sent stopped: these two apps have a key handler of their own
+    ja = files.get(root / "apps/js8/js8_app.c", "")
+    ok(re.search(r"static int on_input\([^)]*\)\s*\{\s*if \(e->type == INPUT_KEY && e->id == KEY_EXIT\) \{"
+                 r"\s*if \(e->value\)\s*on_exit\(\);\s*return 1;", ja) is not None,
+       "js8_app.c: the EXIT key does what EXIT on the screen does")
+    ok(re.search(r"static void on_exit\(void\)\s*\{\s*js8_tx_stop\(\);\s*app_kit_exit\(\);", ja) is not None,
+       "js8_app.c: EXIT stops the message being sent, then leaves")
+    ok(re.search(r"static int input\([^)]*\)\s*\{\s*if \(e->type == INPUT_KEY && e->id == KEY_EXIT\) \{"
+                 r"\s*if \(e->value\)\s*leave_app\(\);\s*return 1;", fa) is not None
+       and "fdv_run_stop();" in body(fa, "leave_app") and "app_kit_exit();" in body(fa, "leave_app"),
+       "fdv_app.c: the EXIT key does what EXIT on the screen does")
     for p, s2 in files.items():
         r = p.relative_to(root).as_posix()
         if not r.startswith("apps/freedv/"):
@@ -3435,8 +3629,8 @@ def main():
     ok(fsrc is not None and "$(KIT_SRC)" in fsrc.group(1)
        and not re.search(r"tx_guard|gen_tx|radio\.c|tx_enable", fsrc.group(1)),
        "Makefile: FREEDV.BIN takes tx_guard, gen_tx, radio.c and tx_enable from the kit, as every app")
-    ok(re.search(r"#define GEN_TX_BENCH_FDV\s+0\b", (root / "app/gen_tx.h").read_text()) is not None,
-       "gen_tx.h: GEN_TX_BENCH_FDV 0 (FreeDV locked until its bench check)")
+    ok(re.search(r"#define GEN_TX_BENCH_FDV\s+1\b", (root / "app/gen_tx.h").read_text()) is not None,
+       "gen_tx.h: GEN_TX_BENCH_FDV 1 (open: Bruce, 2026-12-25)")
 
     # -- the web keyboard (app/web_kbd*, Bruce 2026-12-19): typing on a
     # phone or laptop never keys the radio by itself. Its files name no
@@ -3663,7 +3857,7 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
     """a phase 3 mode in app/@name_tx.c on gen_tx: started only by
     gen_tx_start(@starts) in @start_in, armed only by GEN_TX_@kind's
     gen_tx_arm in @send, after Transmit OFF; no ask, stop or switch of its
-    own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 0;
+    own; @carrier, @src, @modes; disarmed in @poll; GEN_TX_BENCH_@kind 1;
     @send called only from @pages, the library's transmitter (@lib) only
     here"""
     sends = send if isinstance(send, tuple) else (send,)
@@ -3673,8 +3867,8 @@ def tx3_mode(root, files, name, kind, send, starts, start_in, poll, carrier, src
     ok(p.exists(), "%s is there" % rel)
     s = strip_comments(p.read_text()) if p.exists() else ""
     gh = (root / "app/gen_tx.h").read_text()
-    ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % kind, gh) is not None,
-       "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % kind)
+    ok(re.search(r"#define GEN_TX_BENCH_%s\s+1\b" % kind, gh) is not None,
+       "gen_tx.h: GEN_TX_BENCH_%s 1 (open: Bruce, 2026-12-25)" % kind)
     ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", s) == starts and all("gen_tx_start(" in body(s, f) for f in start_ins),
        "%s starts only by gen_tx_start(%s) in %s()" % (rel, starts, "(), ".join(start_ins)))
     ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", s) == ["GEN_TX_%s" % kind] * len(sends)

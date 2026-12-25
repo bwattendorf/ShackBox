@@ -67,6 +67,11 @@ apps/dpmr/dpmr_cfg.c: settings_set
 apps/weather/wx_ui.c: settings_set
 # a saved picture read back a sector at a time
 app/sstv_rx.c: #include sd.h
+# ROUTE.BIN reuses the repeater directory's one tuning and row texts
+# (app/rptdir.c) instead of a second copy; rptdir.c names radio.h only for
+# the RADIO_* mode numbers, which equal the kit's (kit_radio.c asserts it).
+# A port moves the mapping into kit_radio and this goes.
+app/rptdir.c: #include radio.h
 # the side tone gives way to a transmission (as ShackBox's greeting does), and
 # its sound line to the DSP (the kit has none of its own yet)
 app/morse_play.c: #include play_tx.h

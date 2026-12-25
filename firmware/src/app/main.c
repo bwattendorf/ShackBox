@@ -21,6 +21,7 @@
 #include "task.h"
 #include "board.h"
 #include "heap.h"
+#include "battery_est.h"
 #include "charger.h"
 #include "dials.h"
 #include "dsp.h"
@@ -55,6 +56,7 @@
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "stn_card.h"
 #include "cp_card.h"
 #include "cp_call.h"
 #include "cp_list.h"
@@ -196,7 +198,7 @@ static uint32_t now_ms(void)
 
 static void show_input(lv_obj_t *key, lv_obj_t *dials)
 {
-    static int turned[DIAL_COUNT];
+    static int turned[DIAL_COUNT], first_said;
     struct input_event e;
     int turned_now = 0;
 
@@ -205,8 +207,15 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
         else if (!ui_inject_get(&e))
             break;
+        if (!first_said) {              /* what ended the start-up greeting, if it did (startup_cw.h) */
+            first_said = 1;
+            if (e.type != INPUT_TOUCH)  /* never where */
+                LOGI("first input since the start: %s %d", input_name(&e), e.value);
+            else
+                LOGI("first input since the start: the screen");
+        }
         apo_last = now_ms();
-        startup_cw_input();             /* the start-up greeting: not, or no more (startup_cw.h) */
+        startup_cw_input(&e);           /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
         radio_ui_input(&e);
@@ -330,6 +339,7 @@ static void gui_task(void *arg)
         ui_request = UI_REQ_DEBUG;      /* the screen that says so, not a dead radio */
     }
 
+    input_dials_drop();                 /* turns read before the screen was up: nobody's */
     for (;;) {
         uint32_t t = ticks(), ms;
 
@@ -369,6 +379,11 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                /* the pack time-left estimate (battery_est.h, #86): the
+                 * charger's ADC and the transmit flag, once a second */
+                battery_est_feed(now_ms(), charger.ok, charger_power(), charger_no_battery(),
+                                 charger.vbat_mv, charger.vbus_mv, charger.idchg_ma, charger.iin_ma,
+                                 radio_tx.on);
                 {   /* the battery (batt_low.h): said when low, switched off before it browns out */
                     static struct batt_low batt;
                     int mv = radio_vd_mv;
@@ -888,6 +903,7 @@ static void card_poll(void)
 {
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
+    stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
     cp_card_poll();                     /* CODEPLUG.BIN: a new one opened and checked, a part a turn (cp_card.h) */
     cp_call_poll();                     /* the callers asked of the code plug (cp_call.h) */
     cp_list_poll();                     /* MENU > DIGITAL > CODE PLUG: its lists, when asked (cp_list.h) */
@@ -928,6 +944,7 @@ static void card_poll(void)
     apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
     upd_run_poll();                     /* SET > Online Update's CHECK, DOWNLOAD, INSTALL, GO BACK (upd_run.h) */
+    upd_run_confirm_tick();             /* H1: keep a core install once its trial has run cleanly a while */
 }
 
 
@@ -945,6 +962,7 @@ int main(void)
         LOGI("%s", why);
     }
     apps_back_take();                   /* back from an app (apps.h): where we were, taken once */
+    battery_est_init();                 /* the pack time-left estimator (battery_est.h), fed by gui_task */
     power_init();
     /* the radio's rails before anything that needs them, as stock (power.h):
      * the DSP's start reads the image flash on them, and lcd_on() comes

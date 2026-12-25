@@ -195,8 +195,13 @@ void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         u.alert[i] = clipped(root, LIST_X + 4, y, LIST_W - 8, &ui_font_semi_12, UI_RED);
     u.now = clipped(root, LIST_X + 4, y, LIST_W - 8, &ui_font_semi_12, UI_FG);
     y += LINE_H + 2;
-    for (int i = 0; i < DAYS; i++, y += LINE_H)
+    for (int i = 0; i < DAYS; i++, y += LINE_H) {
         u.day[i] = clipped(root, LIST_X + 4, y, LIST_W - 8, &ui_font_semi_12, UI_FG);
+        /* a long forecast ends in "..." on its one line (a fixed height, so
+         * DOT does not wrap down over the next day), not cut mid-word */
+        lv_obj_set_height(u.day[i], LINE_H);
+        lv_label_set_long_mode(u.day[i], LV_LABEL_LONG_DOT);
+    }
     u.space = clipped(root, LIST_X + 4, y + 2, LIST_W - 8, &ui_font_semi_12, UI_CYAN);
     y += LINE_H + 2;
     u.why = clipped(root, LIST_X + 4, y, LIST_W - 8, &ui_font_semi_12, UI_AMBER);

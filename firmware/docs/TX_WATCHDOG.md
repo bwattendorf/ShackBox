@@ -140,7 +140,8 @@ Two checks, both latching the same TXG_HIGH_SWR:
    configMAX_API_CALL_INTERRUPT_PRIORITY). While keyed it reads FORL and
    REFL itself (`radio_tx_swr_fast`) and calls `tx_guard_swr_fast`: over
    5:1 on `TX_GUARD_FAST_SAMPLES` = 5 samples in a row (10 ms), with FORL
-   over the floor (20), it latches TXG_HIGH_SWR and calls
+   over the floor (20), or on 10 samples in a row (20 ms) that are over
+   5:1 or have REFL at the end of its scale, it latches TXG_HIGH_SWR and calls
    `radio_tx_force_off(1)`: TRAS and SCTXS off at once, and the PA bias and
    drive DACs too unless the radio task is in the middle of an RF-bus word,
    in which case the radio task's `tx_off()` finishes them on its next pass.
@@ -311,6 +312,24 @@ long enough for a whole FT8 contact and short enough that a radio left
 alone stops itself soon. Icom's own behaviour was looked at only for the
 order of magnitude of such limits (its TOT is 3 min by default); no Icom
 code or data is used.
+
+The APRS digipeater's key-up-to-key-up gap is **0 on purpose** (the
+`TXG_SRC_DIGI` row above): a digipeater is meant to repeat a heard frame
+promptly, not hold it. This is a conscious decision, recorded here after
+the digipeater safety review (finding L2). It is safe to leave at 0 because
+the duty is already bounded without a gap: the per-hour budget is 30 and
+the key-down max is 5 s, so the digipeater can key at most 30 × 5 s =
+150 s an hour, about 4 % duty, whatever the traffic; the digipeater also
+holds only one frame at a time (it drops a new one while one is pending),
+listens before it transmits (it does not key over a busy channel —
+`radio.squelch_open`, the app's own check ahead of `tx_guard`, review
+finding M1), and the operator watchdog stops it after Auto TX minutes with
+no touch. If bench or on-air experience shows a gap is wanted, the clean
+way to add one is the `gap_s` field of the `TXG_SRC_DIGI` row in
+`src/drivers/tx_guard.c tx_guard_rules[]` (0 → the seconds wanted); that
+is a `tx_guard` limit and is the operator's/owner's call, not changed by
+the review-fix work. `test_aprs_tx.c` (`digi_rate_bound`) guards the
+budget and key-down that keep the duty bounded while the gap is 0.
 
 ## 4. Open items found in the audit (not changed here)
 

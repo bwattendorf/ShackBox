@@ -83,6 +83,16 @@ static void read_all(void)
     read_touch();
 }
 
+void input_dials_drop(void)
+{
+    for (int d = 0; d < DIAL_COUNT; d++) {
+        int n = dials_take(d);
+
+        if (n)
+            LOGI("dial %s: %d before the screen was up, not counted", dial_name(d), n);
+    }
+}
+
 int input_get(struct input_event *e)
 {
     if (!count)

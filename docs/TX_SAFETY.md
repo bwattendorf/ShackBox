@@ -36,8 +36,22 @@ handle it"):
 - **By hand:** `tx drive` and `tx bias` are taken only in expert mode
   (`tx expert on`: USB console only, not saved, off at power-on); the bias
   is held to the radio's calibration + `TX_GUARD_BIAS_MARGIN` (0x10).
-- **Slew:** the drive moves one step a poll toward its target, as stock's
-  does; down at once (`tx_guard_slew`).
+- **Slew:** from the MIN point the drive climbs `TX_GUARD_SLEW_UP` (5)
+  steps a poll toward its target, full power in 0.3 to 0.4 s; down at once
+  (`tx_guard_slew`). One step a poll took 1.5 to 1.8 s at every key-up
+  (measured 2026-12-25). It climbs one step a poll while no RF comes out
+  yet (SSB before the first word, the gaps in CW), and for the rest of a
+  transmission in which anything lowered the drive: the PA's protection,
+  the SWR fold, RF POWER turned down (`tx_guard_protect`).
+- **A full REFL reading:** the reflected power's sensor has 10 bits. A
+  reading at its end (`TX_GUARD_REFL_FULL`, 1020) counts as an SWR over
+  5:1 (`tx_guard_gamma_refl`), so transmit goes off: on 70 cm at full
+  power an open would else work out as 2.3:1 [INF, from the calibration].
+  By Bruce's radio's calibration a sudden 10 W (SSB, CW) reads full from
+  SWR 2.5 up on HF and 50 MHz, 2.4 on 430, 2.1 on 70 and 7 on 144 MHz [INF].
+  So the interrupt waits 20 ms on a full reading (`TX_GUARD_FAST_FULL`),
+  not 10: the next poll halves the drive and the true SWR decides, off over
+  5:1, folded back under it.
 - **What a percentage is:** a point on the drive table, not measured
   watts. The table's points (MIN, 1, 5, 10, 25, 50, 100 %, TUNE) were set
   at the factory to a measured Po of 0.1 W .. 10 W, so 1 % is near the

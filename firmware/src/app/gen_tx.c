@@ -17,7 +17,9 @@
 #define CHUNK    60                     /* AUDIO: 5 ms at 12 kHz a feed */
 #define FEED_MAX 8                      /* chunks a poll at most */
 
-static const uint8_t bench[GEN_TX_KINDS] = {
+/* open or locked: each kind's switch at power-on (gen_tx.h), then the
+ * console's lock and unlock; not saved */
+static volatile uint8_t unlocked[GEN_TX_KINDS] = {
     [GEN_TX_FT8] = GEN_TX_BENCH_FT8,
     [GEN_TX_WSPR] = GEN_TX_BENCH_WSPR,
     [GEN_TX_PSK] = GEN_TX_BENCH_PSK,
@@ -40,6 +42,7 @@ static const uint8_t bench[GEN_TX_KINDS] = {
     [GEN_TX_XARA] = GEN_TX_BENCH_XARA,
     [GEN_TX_WEBPTT] = GEN_TX_BENCH_WEBPTT,
     [GEN_TX_FDV] = GEN_TX_BENCH_FDV,
+    [GEN_TX_DIGI] = GEN_TX_BENCH_DIGI,
 };
 static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_FT8] = "ft8",
@@ -64,9 +67,9 @@ static const char *const names[GEN_TX_KINDS] = {
     [GEN_TX_XARA] = "xara",
     [GEN_TX_WEBPTT] = "webptt",
     [GEN_TX_FDV] = "freedv",
+    [GEN_TX_DIGI] = "digi",
 };
 
-static volatile uint8_t unlocked[GEN_TX_KINDS];  /* the console's, for the bench; not saved */
 static volatile uint8_t armed[GEN_TX_KINDS];
 
 static struct {
@@ -94,7 +97,7 @@ static int kind_ok(int kind)
 
 int gen_tx_locked(int kind)
 {
-    return !kind_ok(kind) || (!bench[kind] && !unlocked[kind]);
+    return !kind_ok(kind) || !unlocked[kind];
 }
 
 const char *gen_tx_kind_name(int kind)
@@ -126,7 +129,7 @@ int gen_tx_unlock(int kind, int on, int local)
     if (kind == GEN_TX_FDV)
         tx_guard_set_fdv_open(1);
     unlocked[kind] = 1;
-    LOGW("%s TX unlocked from the console (NOT bench-checked)", names[kind]);
+    LOGW("%s TX unlocked from the console", names[kind]);
     return 0;
 }
 
@@ -535,7 +538,7 @@ int gen_tx_cmd(int argc, char **argv)
         return CMD_USAGE;
     }
     for (int k = 0; k < GEN_TX_KINDS; k++)
-        say("%5s %s%s%s\n", names[k], bench[k] ? "bench-verified" : unlocked[k] ? "UNLOCKED (console)" : "locked",
+        say("%5s %s%s%s\n", names[k], unlocked[k] ? "open" : "locked",
             armed[k] ? ", armed" : "", g.m && g.m->kind == k ? ", transmitting" : "");
     return CMD_OK;
 }

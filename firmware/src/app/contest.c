@@ -328,7 +328,7 @@ const char *contest_radio_mode(int radio_mode)
     switch (radio_mode) {
     case RADIO_LSB: case RADIO_USB: return "SSB";
     case RADIO_CW: case RADIO_CWR:  return "CW";
-    case RADIO_RTTY:                return "RTTY";
+    case RADIO_RTTY: case RADIO_RTTYR: return "RTTY";
     case RADIO_AM:                  return "AM";
     case RADIO_FM: case RADIO_WFM:  return "FM";
     case RADIO_DV:                  return "DSTAR";

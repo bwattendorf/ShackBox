@@ -8,9 +8,11 @@ use common::*;
 use update::plan::{INSTALLED, PENDING, PREVIOUS};
 use update::{Channel, Cond, Consent, Kind, PlanError, Planner, Reason, State, Verdict};
 
+// BOOT.BIN is never updated online (H1); FPGATEST.BIN stands in as a
+// second IC-705 program file so the multi-file swap is still covered.
 const NAMES: [&str; 5] = [
     "IC-705/APP.BIN",
-    "IC-705/BOOT.BIN",
+    "IC-705/FPGATEST.BIN",
     "IC-705/DSPPROG.BIN",
     "IC-705/WORLD.MAP",
     "IC-705/APPS/XARA.BIN",
@@ -44,7 +46,13 @@ fn world() -> World {
 }
 
 fn planner() -> Planner {
-    Planner::new(&[test_pk()], 4, Channel::Release, false)
+    Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        4,
+        Channel::Release,
+        false,
+    )
 }
 
 fn offered(w: &World) -> Planner {
@@ -107,6 +115,259 @@ fn a_clean_update_installs_everything_and_keeps_the_old() {
         .position(|a| a.kind != Kind::Download)
         .unwrap();
     assert_eq!(first_card, w.new.len());
+}
+
+#[test]
+fn a_core_install_leaves_a_trial_marker_a_map_install_does_not() {
+    use update::plan::TRIAL;
+    // A release with APP.BIN is a core install (H1): after the clean swap
+    // the TRIAL marker (the new signed manifest) is on the card.
+    let mut w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(p.state(), State::Done);
+    assert_eq!(
+        w.card.get(&s(TRIAL)),
+        Some(&w.new_m),
+        "a core install leaves TRIAL.TXT = the new manifest"
+    );
+    // A release of only a map is not a core install: no TRIAL marker.
+    let maps = ["SHACKBOX/MAPS/RI.MAP"];
+    let newmap = release(6, &maps);
+    let newmap_m = manifest(6, &newmap);
+    let mut card = Card::with_release(&release(5, &maps), Some(&manifest(5, &newmap)));
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
+    assert_eq!(
+        q.offer(
+            &newmap_m,
+            card.get("SHACKBOX/UPDATE/INSTALLD.TXT").map(Vec::as_slice),
+            0
+        ),
+        Ok(Verdict::Newer)
+    );
+    q.start(OK, Consent::default()).unwrap();
+    drive(&mut q, &mut card, &newmap, &newmap_m, Faults::default());
+    assert_eq!(q.state(), State::Done);
+    assert!(
+        card.get(&s(TRIAL)).is_none(),
+        "a map-only install leaves no TRIAL marker"
+    );
+}
+
+#[test]
+fn confirming_a_good_boot_drops_the_trial_and_keeps_go_back() {
+    use update::plan::TRIAL;
+    let mut w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert!(w.card.get(&s(TRIAL)).is_some());
+    // The new build started well: confirm drops only the TRIAL marker.
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
+    q.confirm().unwrap();
+    drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(q.state(), State::Idle);
+    assert!(w.card.get(&s(TRIAL)).is_none(), "TRIAL dropped");
+    assert!(w.card.holds(&w.new), "the new release stays");
+    assert_eq!(
+        w.card.get(&s(PREVIOUS)),
+        Some(&w.old_m),
+        "GO BACK is still available"
+    );
+    // A kept file is still there.
+    assert!(w.card.get("IC-705/APP.PBI").is_some());
+}
+
+#[test]
+fn a_failed_trial_reverts_to_the_old_version() {
+    use update::plan::TRIAL;
+    let mut w = world();
+    let before = w.card.clone();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert!(w.card.get(&s(TRIAL)).is_some(), "on trial after the swap");
+    // The new build did not start well: the firmware puts the old one
+    // back by itself (the ordinary rollback path), which also drops the
+    // TRIAL marker.
+    let inst = w.card.get(&s(INSTALLED)).cloned().unwrap();
+    let prev = w.card.get(&s(PREVIOUS)).cloned().unwrap();
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
+    q.rollback(&inst, &prev, OK).unwrap();
+    let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert!(r.restarted);
+    assert_eq!(q.state(), State::Done);
+    whole(&w.card, &before, &w.old, &w.old_m, &w.new);
+    assert!(w.card.get(&s(TRIAL)).is_none(), "TRIAL dropped on revert");
+}
+
+#[test]
+fn a_manifest_for_another_model_is_refused() {
+    // M1: a release signed for another radio is refused before anything is
+    // downloaded, whatever the network does.
+    let w = world();
+    let other = signed(
+        &body(5, "release", 0, &w.new).replace("model IC-705", "model IC-7110"),
+        &test_secret(),
+    );
+    let mut p = planner();
+    assert_eq!(p.offer(&other, None, 0), Err(PlanError::WrongModel));
+    assert_eq!(p.state(), State::Idle);
+    assert_eq!(p.next(OK).kind, Kind::None);
+    // The right model still installs.
+    assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Newer));
+}
+
+#[test]
+fn confirm_is_refused_while_busy() {
+    let w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    assert_eq!(p.confirm(), Err(PlanError::Busy));
+}
+
+#[test]
+fn every_file_is_re_read_from_the_card_before_and_after_the_swap() {
+    // H2: the planner asks the firmware to re-read each file from the card
+    // and check its SHA-256 both before the swap (temporary files) and
+    // after it (installed files).
+    let mut w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(p.state(), State::Done);
+    let verifies = run
+        .actions
+        .iter()
+        .filter(|a| a.kind == Kind::Verify)
+        .count();
+    assert_eq!(
+        verifies,
+        2 * w.new.len(),
+        "each file re-read once before and once after the swap"
+    );
+}
+
+#[test]
+fn a_card_that_corrupts_a_file_before_the_swap_installs_nothing() {
+    // The download's own hash of the received bytes passes, but the card
+    // stored a wrong byte: the before-swap re-read catches it, so nothing
+    // is installed and the old version keeps running (H2).
+    let n = world().new.len();
+    for fi in 0..n {
+        let mut w = world();
+        let before = w.card.clone();
+        let mut p = offered(&w);
+        p.start(OK, Consent::default()).unwrap();
+        let f = Faults {
+            verify_rot: Some((fi, 0, false)),
+            ..Faults::default()
+        };
+        let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+        assert_eq!(
+            (p.state(), p.reason()),
+            (State::Failed, Reason::BadHash),
+            "file {fi}"
+        );
+        assert!(!run.restarted);
+        assert_eq!(w.card, before, "card changed for file {fi}");
+    }
+}
+
+#[test]
+fn a_card_that_corrupts_a_file_after_the_swap_reverts() {
+    // The temporary files re-read clean, but the installed copy reads back
+    // wrong (a fault in the rename, or a card that lies): the after-swap
+    // re-read catches it and the old version is put back (H2).
+    let n = world().new.len();
+    for fi in 0..n {
+        let mut w = world();
+        let before = w.card.clone();
+        let mut p = offered(&w);
+        p.start(OK, Consent::default()).unwrap();
+        let f = Faults {
+            verify_rot: Some((fi, 0, true)),
+            ..Faults::default()
+        };
+        let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+        assert_eq!(
+            (p.state(), p.reason()),
+            (State::RolledBack, Reason::BadHash),
+            "file {fi}"
+        );
+        assert!(
+            w.card.holds(&w.old),
+            "file {fi}: not put back to the old release"
+        );
+        assert!(w.card.get(&s(PENDING)).is_none());
+        assert_eq!(w.card.get(&s(INSTALLED)), Some(&w.old_m), "file {fi}");
+        assert!(w.card.user_files_untouched(&before));
+        for path in w.new.keys().filter(|x| !w.old.contains_key(*x)) {
+            assert!(w.card.get(path).is_none(), "file {fi}: {path} left");
+        }
+        // The revert happens during install, before the restart into the new
+        // build, so the still-running old build needs no restart.
+        assert!(!run.restarted, "file {fi}");
+    }
+}
+
+#[test]
+fn a_card_that_cannot_be_read_back_installs_nothing() {
+    // The before-swap re-read cannot open a temporary file (a card read
+    // error): nothing is installed (H2). Modelled by removing the file the
+    // Verify action names before it is read.
+    let mut w = world();
+    let before = w.card.clone();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    // Drive by hand up to the first Verify, drop its file, then verify_failed.
+    loop {
+        let a = p.next(OK);
+        match a.kind {
+            Kind::Download => {
+                w.card.files.insert(
+                    s(a.path()),
+                    w.new.values().nth(usize::from(a.index)).unwrap().clone(),
+                );
+                let d = w.new.values().nth(usize::from(a.index)).unwrap().clone();
+                for c in d.chunks(17) {
+                    if !p.is_downloading() {
+                        break;
+                    }
+                    p.data(c, OK).unwrap();
+                }
+                p.file_end().unwrap();
+            }
+            Kind::Verify => {
+                w.card.files.remove(&s(a.path()));
+                p.verify_failed().unwrap();
+                break;
+            }
+            _ => panic!("unexpected {:?} before any verify", a.kind),
+        }
+    }
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!((p.state(), p.reason()), (State::Failed, Reason::BadHash));
+    assert_eq!(w.card, before);
 }
 
 #[test]
@@ -334,7 +595,13 @@ fn the_operator_can_stop_the_download() {
 fn downgrade_same_and_other_channel_need_the_operators_choice() {
     let w = world();
     // Older.
-    let mut p = Planner::new(&[test_pk()], 9, Channel::Release, false);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        9,
+        Channel::Release,
+        false,
+    );
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Older));
     assert_eq!(
         p.start(OK, Consent::default()),
@@ -350,14 +617,20 @@ fn downgrade_same_and_other_channel_need_the_operators_choice() {
         )
         .is_ok());
     // Same.
-    let mut p = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Same));
     assert_eq!(
         p.start(OK, Consent::default()),
         Err(PlanError::NeedsOlderConsent)
     );
     // Other channel.
-    let mut p = Planner::new(&[test_pk()], 4, Channel::Beta, false);
+    let mut p = Planner::new(&[test_pk()], TEST_MODEL.as_bytes(), 4, Channel::Beta, false);
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::OtherChannel));
     assert_eq!(
         p.start(
@@ -405,11 +678,23 @@ fn automatic_check_only_when_on_and_once_a_day() {
     assert!(!p.check_due(1000 + 3600));
     assert!(p.check_due(1000 + 86_400));
     // A refused manifest also counts as a check.
-    let mut p = Planner::new(&[test_pk()], 4, Channel::Release, true);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        4,
+        Channel::Release,
+        true,
+    );
     let _ = p.offer(b"junk", None, 5);
     assert!(!p.check_due(10));
     // The clock may wrap.
-    let mut p = Planner::new(&[test_pk()], 4, Channel::Release, true);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        4,
+        Channel::Release,
+        true,
+    );
     p.offer(&w.new_m, None, u32::MAX - 10).unwrap();
     assert!(!p.check_due(100));
     assert!(p.check_due(86_400));
@@ -602,7 +887,13 @@ fn rollback_puts_the_previous_release_back() {
     drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
     assert_eq!(p.state(), State::Done);
     // After the restart, the new release runs.
-    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
     let inst = w.card.get(&s(INSTALLED)).cloned().unwrap();
     let prev = w.card.get(&s(PREVIOUS)).cloned().unwrap();
     assert_eq!(

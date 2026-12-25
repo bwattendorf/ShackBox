@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up driving track for the screen simulator (docs/SIMULATOR.md):
+     invented points near the simulator's made-up repeaters (REPEATER.CSV).
+     Not a real route. -->
+<gpx version="1.1" creator="ShackBox simulator">
+  <trk>
+    <name>Sim drive</name>
+    <trkseg>
+      <trkpt lat="41.5500" lon="-72.6100"></trkpt>
+      <trkpt lat="41.6200" lon="-72.7200"></trkpt>
+      <trkpt lat="41.7000" lon="-72.7400"></trkpt>
+      <trkpt lat="41.7800" lon="-72.6800"></trkpt>
+      <trkpt lat="41.8600" lon="-72.7800"></trkpt>
+      <trkpt lat="41.9000" lon="-72.8000"></trkpt>
+    </trkseg>
+  </trk>
+</gpx>

@@ -55,6 +55,7 @@
 #include "ft8_rx.h"
 #include "home.h"
 #include "ids.h"
+#include "stn_card.h"
 #include "dvdir_card.h"
 #include "hs_card.h"
 #include "chirp_file.h"
@@ -186,6 +187,7 @@ static void card_poll(void)
 {
     settings_poll();
     ids_poll();
+    stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
     cp_card_poll();                     /* CODEPLUG.BIN, and MENU > DIGITAL > CODE PLUG's lists, as main.c */
     cp_call_poll();
     cp_list_poll();
@@ -695,7 +697,7 @@ usage:
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: shackbox-sim [-o DIR] [-c CARD] [-w] [-s SCALE] [-v] [SCRIPT ...]\n"
+    fprintf(stderr, "usage: shackbox-sim [-o DIR] [-c CARD] [-w] [-s SCALE] [-v] [-l] [SCRIPT ...]\n"
                     "  (docs/SIMULATOR.md)\n");
     exit(2);
 }
@@ -720,6 +722,8 @@ int main(int argc, char **argv)
             window = 1;
         else if (!strcmp(argv[i], "-v"))
             sim_verbose = 1;
+        else if (!strcmp(argv[i], "-l"))
+            sim_card_lang = 1;
         else if (argv[i][0] == '-' || n_scripts == 16)
             usage();
         else
@@ -744,6 +748,7 @@ int main(int argc, char **argv)
     sim_card_load(card, root);
     card_open();
     settings_load();
+    sim_choose_lang();
     card_ready();
     /* the gui task's: the main screen first */
     lv_port_init();

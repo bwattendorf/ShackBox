@@ -533,12 +533,13 @@ static void nt_settings(const struct settings *s, const char *call)
     memset(&nt_t, 0, sizeof nt_t);
     format(nt_x.call, sizeof nt_x.call, "%s", call);
     nt_x.dmr_id = s->dmr_id;
-    nt_x.tg = s->hsx_tg;
+    nt_x.tg = settings_hsx_tg_id(s);
     format(nt_t.call, sizeof nt_t.call, "%s", call);
     memcpy(nt_t.ref, s->hs_ref, sizeof nt_t.ref - 1);
     nt_t.mod = s->hs_mod >= 'A' && s->hs_mod <= 'Z' ? (char)s->hs_mod : 'A';
     nt_t.src = s->dmr_id;
-    nt_t.dst = s->hsx_tg;
+    nt_t.dst = settings_hsx_tg_id(s);
+    nt_t.priv = settings_hsx_tg_private(s);     /* a parrot that takes a private call */
     nt_t.rptr = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);   /* as hs_net's login */
     nt_t.slot = s->hsx_slot == 1 ? 1 : 2;
     nt_t.cc = s->hsx_cc >= 1 && s->hsx_cc <= 15 ? s->hsx_cc : 1;
@@ -784,6 +785,7 @@ static void hotspot_task(void *arg)
     uint32_t cfg_at = 0;
 
     (void)arg;
+    portTASK_USES_FLOATING_POINT();     /* shackbox-modes' code runs here (P25 / NXDN networks) */
     for (;;) {
         struct rx_pkt k;
         struct udp_peer_info u;

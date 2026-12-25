@@ -21,6 +21,9 @@ pub const MAX_FILE: u32 = 16 * 1024 * 1024;
 pub const MAX_TOTAL: u64 = 64 * 1024 * 1024;
 /// Longest version label.
 pub const LABEL_MAX: usize = 32;
+/// Longest radio-model name (e.g. `IC-705`). A signed `model` line, so a
+/// release for one radio cannot be offered to another (M1).
+pub const MODEL_MAX: usize = 16;
 /// Most trusted keys (an old and a new release key while changing over).
 pub const MAX_KEYS: usize = 4;
 /// Longest `notes` text (the optional line after `min-seq`: what the
@@ -47,6 +50,11 @@ pub enum MfError {
     /// A path outside the files an update may replace (an Icom file,
     /// settings, EEPROM backups, WIFI.TXT, logs, user files ...).
     Forbidden(u16),
+    /// `IC-705/BOOT.BIN`: the loader is installed from the card only,
+    /// never over the air (H1). A manifest that lists it is refused so a
+    /// bad BOOT.BIN can never reach a radio where only a card reader
+    /// could recover it.
+    BootOta(u16),
     /// The same file twice (or two whose temporary names would clash).
     Duplicate(u16),
     /// More than [`MAX_FILES`] files, or none.
@@ -132,6 +140,8 @@ pub struct Manifest {
     pub channel: Channel,
     label: [u8; LABEL_MAX],
     label_len: u8,
+    model: [u8; MODEL_MAX],
+    model_len: u8,
     files: [Entry; MAX_FILES],
     nfiles: u8,
 }
@@ -140,6 +150,12 @@ impl Manifest {
     /// The version text shown to the operator (e.g. `0.5.0-beta3`).
     pub fn label(&self) -> &[u8] {
         self.label.get(..usize::from(self.label_len)).unwrap_or(&[])
+    }
+
+    /// The radio model this release is for (e.g. `IC-705`). A release is
+    /// refused unless this matches the build's own model (M1).
+    pub fn model(&self) -> &[u8] {
+        self.model.get(..usize::from(self.model_len)).unwrap_or(&[])
     }
 
     pub fn files(&self) -> &[Entry] {
@@ -154,6 +170,14 @@ impl Manifest {
     /// The entry for a card path, if this release has it.
     pub fn find(&self, path: &[u8]) -> Option<&Entry> {
         self.files().iter().find(|e| e.path() == path)
+    }
+
+    /// Does this release replace a core program file (APP.BIN or
+    /// DSPPROG.BIN)? Such an install is done on trial (H1): the new build
+    /// must start well, or the old one is put back by itself. A release of
+    /// only maps or language packs is not.
+    pub fn installs_core(&self) -> bool {
+        self.find(APP_PATH).is_some() || self.find(DSPPROG_PATH).is_some()
     }
 }
 
@@ -303,11 +327,23 @@ const NEVER_BASE: [&[u8]; 14] = [
     b"WINLINK",
 ];
 
+/// The card path of the loader, never updated online (H1): it is
+/// installed from the card only, so a correctly-signed but broken
+/// BOOT.BIN can never reach a radio where only a card reader could put it
+/// right. A manifest that lists it is refused ([`MfError::BootOta`]).
+pub const BOOT_PATH: &[u8] = b"IC-705/BOOT.BIN";
+
+/// The core program files whose online install is done on trial (H1):
+/// after the swap the new build must start well, or the old one is put
+/// back by itself. The map and language files do not need it.
+pub const APP_PATH: &[u8] = b"IC-705/APP.BIN";
+pub const DSPPROG_PATH: &[u8] = b"IC-705/DSPPROG.BIN";
+
 /// The files an update may replace. `*` is any 8.3 name with that
-/// extension, in that folder only.
-const ALLOWED: [&[u8]; 10] = [
+/// extension, in that folder only. BOOT.BIN is NOT here: it is card-only
+/// (see [`BOOT_PATH`]).
+const ALLOWED: [&[u8]; 9] = [
     b"IC-705/APP.BIN",
-    b"IC-705/BOOT.BIN",
     b"IC-705/DSPPROG.BIN",
     b"IC-705/FPGATEST.BIN",
     b"IC-705/WORLD.MAP",
@@ -365,6 +401,8 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
         channel: Channel::Release,
         label: [0; LABEL_MAX],
         label_len: 0,
+        model: [0; MODEL_MAX],
+        model_len: 0,
         files: [Entry::EMPTY; MAX_FILES],
         nfiles: 0,
     };
@@ -407,13 +445,23 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
                 }
             }
             4 => {
+                let v = field(line, b"model").ok_or(bad)?;
+                if !name_ok(v, MODEL_MAX) {
+                    return Err(bad);
+                }
+                if let Some(d) = m.model.get_mut(..v.len()) {
+                    d.copy_from_slice(v);
+                }
+                m.model_len = v.len() as u8;
+            }
+            5 => {
                 m.min_seq = field(line, b"min-seq").and_then(num).ok_or(bad)?;
                 if m.min_seq > m.seq {
                     return Err(bad);
                 }
             }
             // The optional notes: only right after min-seq, so at most once.
-            5 if line.starts_with(b"notes") && !line.starts_with(b"notes-") => {
+            6 if line.starts_with(b"notes") && !line.starts_with(b"notes-") => {
                 let t = line.strip_prefix(b"notes ").ok_or(bad)?;
                 if !notes_ok(t) {
                     return Err(bad);
@@ -430,6 +478,9 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
                 };
                 if !path_ok(p) {
                     return Err(MfError::BadPath(no));
+                }
+                if p == BOOT_PATH {
+                    return Err(MfError::BootOta(no));
                 }
                 if !allowed(p) {
                     return Err(MfError::Forbidden(no));

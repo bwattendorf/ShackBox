@@ -1,0 +1,35 @@
+# CUBESAT.BIN (docs/APP_PLATFORM.md): receive only, 1200 bit/s BPSK
+# satellite telemetry on 145.825 MHz USB. Made-up frames from a made-up
+# call (sim/fake_modes.c BPSK_HEARD: N0CALL-11, no real satellite) come in;
+# the carrier locks, the frames show as TNC2 text, the SATELLITES view (no
+# \IC-705\SAT\SATS.TXT in the simulator: it says so), the G3RUH and SAVE
+# toggles, and EXIT puts the radio back.
+#   src/build/sim/CUBESAT-sim -f 145825000 USB -o OUT sim/scripts/app_cubesat.txt
+utc 2026-12-25 12:00:00
+wait 2000
+ui page
+fit
+shot cubesat_1_open.png
+
+# the carrier locks and the frames come in
+wait 7000
+shot cubesat_2_frames.png
+cubesat
+
+# the SATELLITES view (no card in the simulator: it says so)
+ui touch 440 64
+wait 600
+shot cubesat_3_sats.png
+ui key EXIT
+wait 400
+
+# G3RUH (plain NRZI) and SAVE off
+ui touch 440 102
+wait 300
+ui touch 440 140
+wait 500
+shot cubesat_4_toggles.png
+
+# the way back to DIGITAL, then the radio as it was (145.825 USB)
+ui key EXIT
+wait 500

@@ -8,9 +8,12 @@ program. A club can keep its nets in a sheet and publish the CSV link;
 ShackBox (later, with Wi-Fi) or the operator (by card or USB `put`) can
 load it.
 
-Status: library and C interface, PC-tested only. No page on the radio yet,
-nothing downloads anything (there is no network code), and no real net
-directory's data has been used or checked.
+Status: library, C interface and the NETS card app (firmware/src/apps/nets,
+MENU > DIGITAL > NETS), PC-tested only (the host tests and the simulator).
+Not run on a radio yet. Nothing downloads anything (there is no network
+code), and no real net directory's data has been used or checked. The app
+reads this file from `\SHACKBOX\CONFIG\NETS.CSV` and tunes a net on a
+touch; it never transmits.
 
 ## The file
 

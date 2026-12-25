@@ -1,0 +1,26 @@
+# PROP.BIN (docs/APP_PLATFORM.md): the HF propagation estimate, receive and
+# display only (it never tunes or keys). The operator's grid comes from the
+# settings (My Station), or the GPS fix when none is set; the destination is
+# a region (MAIN) or a typed grid; the solar numbers are typed in or turned
+# (MULTI is the SFI). The band-by-hour table fills over a few passes.
+#   src/build/sim/PROP-sim -o OUT sim/scripts/app_prop.txt
+utc 2026-12-17 15:04:00
+wait 1500
+ui page
+fit
+shot prop_1_open.png
+# step the destination region with MAIN (TO); 4 counts a detent
+ui dial MAIN 12
+wait 1200
+shot prop_2_region.png
+# the solar flux up with MULTI (it is entered, so the age shows)
+ui dial MULTI 15
+wait 1200
+shot prop_3_sfi.png
+# the long path (the PATH key), so the band window changes
+ui touch 442 207
+wait 1200
+shot prop_4_long.png
+prop
+ui key EXIT
+wait 1000

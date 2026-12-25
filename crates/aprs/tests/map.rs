@@ -1,4 +1,4 @@
-use aprs::map::{cos_q15, declutter, distance_m, scale_bar, Marker, View};
+use aprs::map::{bearing_deg, cos_q15, declutter, distance_m, scale_bar, Marker, View};
 
 const DEG: i32 = 1_000_000;
 
@@ -157,6 +157,36 @@ fn distances_agree_with_the_view_and_with_known_values() {
     let px = (((x - 160) as f64).powi(2) + ((y - 120) as f64).powi(2)).sqrt();
     let m = distance_m(42 * DEG, -71 * DEG, 42_500_000, -70_500_000) as f64;
     assert!((px * 1000.0 - m).abs() < 1500.0, "{px} px vs {m} m");
+}
+
+#[test]
+fn bearings_point_the_right_way() {
+    // Due north, east, south, west from a mid-latitude point.
+    let (lat, lon) = (42 * DEG, -71 * DEG);
+    assert_eq!(bearing_deg(lat, lon, lat + DEG, lon), 0);
+    assert_eq!(bearing_deg(lat, lon, lat, lon + DEG), 90);
+    assert_eq!(bearing_deg(lat, lon, lat - DEG, lon), 180);
+    assert_eq!(bearing_deg(lat, lon, lat, lon - DEG), 270);
+    // A point to the north-east is about 45 degrees (east shrinks with the
+    // cosine of the latitude, so not exactly 45 for equal lat/lon steps).
+    let ne = bearing_deg(0, 0, DEG, DEG);
+    assert_eq!(ne, 45);
+    let ne2 = bearing_deg(lat, lon, lat + DEG, lon + DEG);
+    assert!((30..=44).contains(&ne2), "{ne2}");
+    // Same point: 0, not a panic or a wild value.
+    assert_eq!(bearing_deg(lat, lon, lat, lon), 0);
+    // Always in range, for a sweep of directions.
+    for dlat in [-2, -1, 0, 1, 2] {
+        for dlon in [-2, -1, 0, 1, 2] {
+            let b = bearing_deg(lat, lon, lat + dlat * DEG, lon + dlon * DEG);
+            assert!(b < 360, "{b}");
+        }
+    }
+    // Opposite directions differ by 180 (within rounding) when not the
+    // same point.
+    let a = i32::from(bearing_deg(lat, lon, lat + DEG, lon + DEG / 2));
+    let b = i32::from(bearing_deg(lat + DEG, lon + DEG / 2, lat, lon));
+    assert!(((a - b).abs() - 180).abs() <= 1, "{a} vs {b}");
 }
 
 #[test]

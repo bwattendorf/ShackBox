@@ -168,6 +168,18 @@ pub extern "C" fn sbx_map_distance_m(
     map::distance_m(lat1_e6, lon1_e6, lat2_e6, lon2_e6)
 }
 
+/// Initial bearing from position 1 to position 2, whole degrees true
+/// (0 north, 90 east, clockwise, 0..=359); identical points give 0.
+#[no_mangle]
+pub extern "C" fn sbx_map_bearing_deg(
+    lat1_e6: i32,
+    lon1_e6: i32,
+    lat2_e6: i32,
+    lon2_e6: i32,
+) -> u16 {
+    map::bearing_deg(lat1_e6, lon1_e6, lat2_e6, lon2_e6)
+}
+
 /// One station placed on the screen.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -303,5 +315,21 @@ mod tests {
         // A small buffer is respected.
         assert_eq!(unsafe { sbx_map_stations(10, out.as_mut_ptr(), 2) }, 2);
         t.clear();
+    }
+
+    #[test]
+    fn bearing_call_matches_the_library() {
+        assert_eq!(
+            sbx_map_bearing_deg(42_000_000, -71_000_000, 43_000_000, -71_000_000),
+            0
+        );
+        assert_eq!(
+            sbx_map_bearing_deg(42_000_000, -71_000_000, 42_000_000, -70_000_000),
+            90
+        );
+        assert_eq!(
+            sbx_map_bearing_deg(42_000_000, -71_000_000, 42_000_000, -71_000_000),
+            0
+        );
     }
 }

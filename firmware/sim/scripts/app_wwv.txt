@@ -1,0 +1,17 @@
+# WWV.BIN (docs/APP_PLATFORM.md): WWV/WWVH time signals, receive only, on
+# 10 MHz AM. A canned decode (sim/fake_modes.c WWV) brings the UTC time in,
+# so the page shows the date, the time, the DST and UT1 flags and a live
+# clock; MULTI steps the WWV frequency; EXIT goes back. It never sets the
+# radio's clock.
+#   src/build/sim/WWV-sim -f 10000000 AM -o OUT sim/scripts/app_wwv.txt
+utc 2026-12-25 20:08:00
+wait 4000
+ui page
+fit
+shot wwv_1_open.png
+wait 8000
+shot wwv_2_time.png
+wwv
+ui dial MULTI 1
+wait 1500
+shot wwv_3_band.png

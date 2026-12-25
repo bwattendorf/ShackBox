@@ -24,6 +24,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ale"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "announce"
+version = "0.1.0"
+
+[[package]]
 name = "aprs"
 version = "0.1.0"
 dependencies = [
@@ -163,6 +174,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsc"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "dstar-dr"
 version = "0.1.0"
 dependencies = [
@@ -228,22 +246,28 @@ dependencies = [
  "ardop",
  "awards",
  "ax25link",
+ "battery",
  "bbs",
  "bpsk1200",
+ "chirp",
  "civ",
+ "codeplug",
  "cw",
  "cwassist",
  "detect",
  "dpmr",
  "dstar-dr",
+ "dxcluster",
  "emergency",
  "fdnet",
  "ft8",
  "fx25",
  "g3ruh",
  "hamclock",
+ "heardmap",
  "hell",
  "il2p",
+ "js8",
  "jt65",
  "jt9",
  "kmem",
@@ -254,14 +278,19 @@ dependencies = [
  "mapfile",
  "marschat",
  "morse_trainer",
+ "mqtt",
  "navtex",
+ "netfinder",
  "olivia",
+ "p25p2",
  "p25trunk",
  "pocsag",
  "presets",
+ "propagation",
  "psk",
  "pskreport",
  "repeaters",
+ "route",
  "rtty",
  "sat",
  "shackbox-ffi",
@@ -481,6 +510,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ncdxf"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "needed"
+version = "0.1.0"
+dependencies = [
+ "awards",
+ "logbook",
+]
+
+[[package]]
 name = "netfinder"
 version = "0.1.0"
 dependencies = [
@@ -503,6 +547,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
+ "libm",
+]
+
+[[package]]
+name = "nwrsame"
+version = "0.1.0"
+dependencies = [
  "libm",
 ]
 
@@ -621,11 +672,148 @@ dependencies = [
 ]
 
 [[package]]
+name = "sbx-ffi-acars"
+version = "0.1.0"
+dependencies = [
+ "acars",
+ "cw",
+ "rtty",
+]
+
+[[package]]
+name = "sbx-ffi-ais"
+version = "0.1.0"
+dependencies = [
+ "ais",
+ "cw",
+]
+
+[[package]]
+name = "sbx-ffi-cwskim"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "skimmer",
+]
+
+[[package]]
+name = "sbx-ffi-dpmr"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "dpmr",
+]
+
+[[package]]
+name = "sbx-ffi-hamclock"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "lookups",
+]
+
+[[package]]
+name = "sbx-ffi-js8"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "js8",
+]
+
+[[package]]
+name = "sbx-ffi-jt9"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "detect",
+ "fst4w",
+ "ft8",
+ "jt65",
+ "jt9",
+ "marschat",
+ "msk144",
+ "olivia",
+ "vara",
+ "wspr",
+]
+
+[[package]]
+name = "sbx-ffi-morse"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "morse_trainer",
+]
+
+[[package]]
+name = "sbx-ffi-navtex"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "navtex",
+ "rtty",
+]
+
+[[package]]
+name = "sbx-ffi-pocsag"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "pocsag",
+]
+
+[[package]]
+name = "sbx-ffi-sat"
+version = "0.1.0"
+dependencies = [
+ "cw",
+]
+
+[[package]]
+name = "sbx-ffi-weather"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "track",
+ "weather",
+]
+
+[[package]]
+name = "sbx-ffi-wefax"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "libm",
+ "wefax",
+]
+
+[[package]]
+name = "sbx-ffi-wlgw"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "wlgw",
+]
+
+[[package]]
+name = "selcal"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [
  "acars",
  "ais",
+ "ale",
+ "announce",
  "aprs",
  "ardop",
  "audio",
@@ -645,6 +833,7 @@ dependencies = [
  "cwassist",
  "detect",
  "dpmr",
+ "dsc",
  "dstar-dr",
  "dvdir",
  "dxcluster",
@@ -658,6 +847,7 @@ dependencies = [
  "hamclock",
  "heardmap",
  "hell",
+ "hsnet",
  "iax2",
  "ids",
  "il2p",
@@ -672,9 +862,13 @@ dependencies = [
  "mapfile",
  "marschat",
  "morse_trainer",
+ "mqtt",
  "msk144",
  "navtex",
+ "ncdxf",
+ "needed",
  "netfinder",
+ "nwrsame",
  "olivia",
  "p25p2",
  "p25trunk",
@@ -690,12 +884,14 @@ dependencies = [
  "rtty",
  "rxgrp",
  "sat",
+ "selcal",
  "sideband",
  "skimmer",
  "sntp",
  "sotaspot",
  "sstv",
  "tonesq",
+ "tq8",
  "track",
  "tz",
  "update",
@@ -708,6 +904,7 @@ dependencies = [
  "winlink",
  "wlgw",
  "wspr",
+ "wwv",
  "xara-arq",
  "xara-phy",
 ]
@@ -728,6 +925,13 @@ version = "0.1.0"
 dependencies = [
  "awards",
  "getrandom",
+]
+
+[[package]]
+name = "shackbox-tq8"
+version = "0.1.0"
+dependencies = [
+ "tq8",
 ]
 
 [[package]]
@@ -766,6 +970,13 @@ name = "tonesq"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "tq8"
+version = "0.1.0"
+dependencies = [
+ "webptt",
 ]
 
 [[package]]
@@ -851,6 +1062,13 @@ dependencies = [
 
 [[package]]
 name = "wspr"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "wwv"
 version = "0.1.0"
 dependencies = [
  "libm",

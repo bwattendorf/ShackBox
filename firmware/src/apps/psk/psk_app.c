@@ -10,6 +10,7 @@
 #include "dig_app.h"
 #include "gen_tx.h"
 #include "kit_page.h"
+#include "kit_station.h"
 #include "lang.h"
 #include "log.h"
 #include "psk_tx.h"
@@ -66,4 +67,5 @@ const struct app_def app_def = {
     .keep_tune = 1,
     .shell = &kit_page_shell,
     .page = &page,
+    .station = &kit_station,            /* the station page, from a call touched */
 };

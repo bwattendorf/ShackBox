@@ -104,6 +104,29 @@ fn a_frame_is_repeated_once_in_thirty_seconds_and_never_our_own() {
 }
 
 #[test]
+fn the_duplicate_ring_keeps_a_busy_channels_frames_for_the_whole_window() {
+    // On a busy channel many distinct frames arrive inside one 30 s window.
+    // If the ring is too small the earliest is evicted while still inside its
+    // window, so it is repeated a second time and, with another digipeater,
+    // can loop. Feed more than the old 24-entry ring's worth of distinct
+    // frames, then the earliest must still be seen as a duplicate.
+    let mut d = digi(Mode::Wide);
+    let first = ui("K1ABC", &["WIDE2-2"], b"f0");
+    assert!(run(&mut d, &first, 100).is_some());
+    for i in 1..40 {
+        let info = format!("f{i}");
+        assert!(
+            run(&mut d, &ui("K1ABC", &["WIDE2-2"], info.as_bytes()), 100).is_some(),
+            "distinct frame {i} should repeat"
+        );
+    }
+    assert!(
+        run(&mut d, &first, 100 + DUPE_SECONDS - 1).is_none(),
+        "the earliest frame was forgotten inside its window: the ring is too small"
+    );
+}
+
+#[test]
 fn a_full_path_cannot_grow_and_non_ui_frames_are_ignored() {
     let mut d = digi(Mode::Wide);
     let eight = [

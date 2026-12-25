@@ -10,6 +10,8 @@
 #include "hbp.h"
 #include "ysfnet.h"
 #include "m17net.h"
+#include "p25net.h"
+#include "nxdnnet.h"
 #include "hs_frame.h"
 #include "hs_net.h"
 #include "hs_set.h"
@@ -45,8 +47,11 @@ static struct {
     int group;
     char call[HS_CALL_LEN], room[HS_ROOM_LEN];
     uint32_t alive_at;
+    uint32_t data_at;                   /* P25/NXDN monitor: last relayed frame */
     uint8_t pending;                    /* CALL_T_SRC, CALL_T_DST still to post */
 } c;
+
+#define MON_SILENT_MS 2000              /* P25/NXDN: a stream with no end, ended after this */
 static uint8_t dmr_slot = 2;
 const struct hs_net_hooks *volatile hs_net_hooks;
 
@@ -56,14 +61,18 @@ int hs_net_of(const struct settings *s)
     case HSN_DMR: return HSN_DMR;
     case HSN_YSF: return HSN_YSF;
     case HSN_M17: return HSN_M17;
+    case HSN_P25: return HSN_P25;
+    case HSN_NXDN: return HSN_NXDN;
     default: return HSN_DEXTRA;         /* 0, and anything else: DV GW as it was */
     }
 }
 
 uint16_t hs_net_port(int n)
 {
-    /* [H] DMR masters 62031; [V] YSF reflectors 42000, M17 17000 */
-    return n == HSN_DMR ? 62031 : n == HSN_YSF ? 42000 : n == HSN_M17 ? 17000 : 0;
+    /* [H] DMR masters 62031; [V] YSF reflectors 42000, M17 17000; P25 41000,
+     * NXDN 41400 ([V], docs/PROVENANCE.md) */
+    return n == HSN_DMR ? 62031 : n == HSN_YSF ? 42000 : n == HSN_M17 ? 17000 :
+           n == HSN_P25 ? P25N_PORT : n == HSN_NXDN ? NXDNN_PORT : 0;
 }
 
 int hs_net_init(void)
@@ -85,12 +94,22 @@ int hs_net_init(void)
 
 static int call_mode(void)
 {
-    return net == HSN_DMR ? CALL_DMR : net == HSN_YSF ? CALL_YSF : CALL_M17;
+    return net == HSN_DMR ? CALL_DMR : net == HSN_YSF ? CALL_YSF : net == HSN_M17 ? CALL_M17 :
+           net == HSN_P25 ? CALL_P25 : net == HSN_NXDN ? CALL_NXDN48 : CALL_DMR;
 }
 
 static int hs_mode(void)
 {
-    return net == HSN_DMR ? HSM_DMR : net == HSN_YSF ? HSM_YSF : HSM_M17;
+    return net == HSN_DMR ? HSM_DMR : net == HSN_YSF ? HSM_YSF : net == HSN_M17 ? HSM_M17 :
+           net == HSN_P25 ? HSM_P25 : net == HSN_NXDN ? HSM_NXDN : HSM_DMR;
+}
+
+/* the monitor-only networks: joined and shown, never decoded to audio and
+ * never relayed to RF (the reflector frame body is not described by a
+ * published source) */
+static int net_monitor_only(int n)
+{
+    return n == HSN_P25 || n == HSN_NXDN;
 }
 
 static void publish_heard(void)
@@ -189,11 +208,17 @@ static void call_begin(uint32_t now, uint32_t stream)
     w.side = HS_SIDE_NET;
     hs_heard_start(&nm->heard, &w, now / 1000);
     publish_heard();
-    if (hs_net_hooks)                   /* the hotspot's network -> RF (hs_air.h) */
+    /* the hotspot's network -> RF (hs_air.h); never for a monitor-only
+     * network (P25/NXDN are received and shown, never relayed or keyed) */
+    if (hs_net_hooks && !net_monitor_only(net))
         hs_net_hooks->begin(c.call, c.src, c.dst, !c.group);
     if (net == HSN_DMR)
         LOGI("call: DMR %lu to %s %lu%s", (unsigned long)c.src, c.group ? "TG" : "ID", (unsigned long)c.dst,
              c.dropped ? " (not played: the radio has a call)" : "");
+    else if (net == HSN_P25)
+        LOGI("call: P25 %lu%s", (unsigned long)c.src, " (monitor: not decoded)");
+    else if (net == HSN_NXDN)
+        LOGI("call: NXDN %lu to TG %lu%s", (unsigned long)c.src, (unsigned long)c.dst, " (monitor: not decoded)");
     else
         LOGI("call: %s %s to %s%s", net == HSN_YSF ? "YSF" : "M17", c.call, c.room,
              c.dropped ? " (not played: the radio has a call)" : "");
@@ -205,7 +230,7 @@ static void call_end(uint32_t now)
         return;
     hsj_end(&nm->jb);
     c.on = 0;
-    if (hs_net_hooks)
+    if (hs_net_hooks && !net_monitor_only(net))
         hs_net_hooks->end();
     hs_heard_touch(&nm->heard, 0, now / 1000);
     publish_heard();
@@ -313,6 +338,36 @@ static void m17_in(const uint8_t *p, int n, uint32_t now)
         call_end(now);
 }
 
+/* P25 / NXDN: monitor only. The link's accept and relayed frames are read
+ * for the heard list and the call display (who is talking, the talk group,
+ * stream end); the frame body is not decoded, so nothing goes to the
+ * jitter buffer or the vocoder and nothing is relayed to RF. */
+static void mon_in(int is_p25, const uint8_t *p, int n, uint32_t now)
+{
+    struct sbx_hsn_event ev;
+    int k = is_p25 ? p25net_in(now, p, n, &ev) : nxdnnet_in(now, p, n, &ev);
+
+    if (is_p25 ? p25net_state() != P25N_LINKED : nxdnnet_state() != NXDNN_LINKED)
+        return;
+    if (k != SBX_HSN_DATA)
+        return;
+    if (!c.on) {
+        c.src = ev.source;
+        c.dst = ev.dest;
+        c.group = ev.group ? 1 : 0;
+        format(c.call, sizeof c.call, "%s", "");
+        if (is_p25)
+            format(c.room, sizeof c.room, "%s", "P25");
+        else
+            format(c.room, sizeof c.room, "TG %lu", (unsigned long)ev.dest);
+        call_begin(now, 1);
+    }
+    c.data_at = now;
+    hs_heard_touch(&nm->heard, 1, now / 1000);
+    if (ev.end)
+        call_end(now);
+}
+
 void hs_net_datagram(const uint8_t *p, int n, uint32_t now)
 {
     if (net == HSN_DMR)
@@ -321,6 +376,10 @@ void hs_net_datagram(const uint8_t *p, int n, uint32_t now)
         ysf_in(p, n, now);
     else if (net == HSN_M17)
         m17_in(p, n, now);
+    else if (net == HSN_P25)
+        mon_in(1, p, n, now);
+    else if (net == HSN_NXDN)
+        mon_in(0, p, n, now);
 }
 
 void hs_net_play(uint32_t now)
@@ -328,6 +387,21 @@ void hs_net_play(uint32_t now)
     uint8_t f[HS_FRAME_MAX + 1];
     enum hsj_out r;
 
+    /* monitor-only networks make no frames, so end a shown call on the
+     * reflector's stream-end or after it goes quiet, and close the display */
+    if (net_monitor_only(net)) {
+        if (c.on && now - c.data_at >= MON_SILENT_MS)
+            call_end(now);
+        if (c.posting && !c.on)
+            call_done();
+        if (c.posting && now - c.alive_at >= ALIVE_MS) {
+            post_mode(CI_ALIVE);
+            c.alive_at = now;
+        }
+        if (c.posting && c.pending)
+            post_pending();
+        return;
+    }
     while ((r = hsj_tick(&nm->jb, now, f)) != HSJ_NOTHING) {
         if (r == HSJ_ENDED) {
             if (c.on)                   /* the network stopped with no end: over */
@@ -365,9 +439,13 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
 
     *why = "";
     if (n != net) {                     /* another network: the old one let go */
+        const char *w;
+
         hbl_want(&nm->hb, 0, 0, "", "", 0);
         ysfl_want(&nm->ys, 0, "");
         m17l_want(&nm->mk, 0, "", 'A');
+        p25net_configure("", 0, &w);
+        nxdnnet_configure("", 0, 0, &w);
         if (c.on)
             call_end(0);
         net = n;
@@ -380,8 +458,15 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         id = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);
         memcpy(pass, s->hsx_pass, sizeof s->hsx_pass);
         pass[sizeof s->hsx_pass] = 0;
-        if (hs_card_dmr_pass()[0])      /* the card's HOTSPOT.TXT, as WIFI.TXT: in place of SETUP's */
-            format(pass, sizeof pass, "%s", hs_card_dmr_pass());
+        {                               /* the card's HOTSPOT.TXT, as WIFI.TXT: in place of SETUP's */
+            char host[sizeof s->hsx_host + 1];
+            const char *w;
+
+            memcpy(host, s->hsx_host, sizeof s->hsx_host);
+            host[sizeof s->hsx_host] = 0;
+            if ((w = hs_card_dmr_pass(host)) != 0)
+                format(pass, sizeof pass, "%s", w);
+        }
         memcpy(opts, s->hsx_opts, sizeof s->hsx_opts);
         opts[sizeof s->hsx_opts] = 0;
         if (strcmp(pass, pass_was)) {
@@ -410,6 +495,10 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         ysfl_want(&nm->ys, want, call);
     } else if (n == HSN_M17) {
         m17l_want(&nm->mk, want, call, s->hsx_mod >= 'A' && s->hsx_mod <= 'Z' ? (char)s->hsx_mod : 'A');
+    } else if (n == HSN_P25) {
+        p25net_configure(call, want, why);
+    } else if (n == HSN_NXDN) {
+        nxdnnet_configure(call, settings_hsx_tg_id(s), want, why);
     }
 }
 
@@ -421,6 +510,10 @@ int hs_net_step(uint32_t now, int net_ok, uint8_t *out)
         return ysfl_step(&nm->ys, now, net_ok, out);
     if (net == HSN_M17)
         return m17l_step(&nm->mk, now, net_ok, out);
+    if (net == HSN_P25)
+        return p25net_step(now, net_ok, out, HS_NET_OUT_MAX);
+    if (net == HSN_NXDN)
+        return nxdnnet_step(now, net_ok, out, HS_NET_OUT_MAX);
     return 0;
 }
 
@@ -434,6 +527,10 @@ int hs_net_close_now(uint8_t *out)
         n = ysfl_unlink_now(&nm->ys, out);
     else if (net == HSN_M17)
         n = m17l_disc_now(&nm->mk, out);
+    else if (net == HSN_P25)
+        n = p25net_close(out, HS_NET_OUT_MAX);
+    else if (net == HSN_NXDN)
+        n = nxdnnet_close(out, HS_NET_OUT_MAX);
     if (c.on)
         call_end(0);
     call_done();
@@ -465,6 +562,12 @@ int hs_net_link(const char **why, uint32_t *retry_at)
         st = nm->mk.state == M17L_OFF ? 0 : nm->mk.state == M17L_LINKED ? 2 : nm->mk.state == M17L_WAITING ? 3 : 1;
         *why = nm->mk.why ? nm->mk.why : "";
         *retry_at = nm->mk.retry_at;
+    } else if (net == HSN_P25) {
+        st = p25net_state();
+        *why = p25net_why_text();
+    } else if (net == HSN_NXDN) {
+        st = nxdnnet_state();
+        *why = nxdnnet_why_text();
     }
     return st;
 }
@@ -479,6 +582,10 @@ uint32_t hs_net_polls(void)
         return nm->ys.polls;
     if (net == HSN_M17)
         return nm->mk.pongs;
+    if (net == HSN_P25)
+        return p25net_polls();
+    if (net == HSN_NXDN)
+        return nxdnnet_polls();
     return 0;
 }
 
@@ -495,6 +602,10 @@ void hs_net_where(char *out, int size)
         format(out, size, "M17 %c", nm->mk.mod ? nm->mk.mod : 'A');
     else if (net == HSN_DMR)
         format(out, size, "TS%d", dmr_slot);
+    else if (net == HSN_P25)
+        format(out, size, "%s", "P25");
+    else if (net == HSN_NXDN)
+        format(out, size, "TG %lu", (unsigned long)sbx_nxdn_talkgroup());
     else
         format(out, size, "%s", "");
 }

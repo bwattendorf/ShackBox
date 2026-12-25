@@ -29,6 +29,8 @@
 #include "ui_inject.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "stn_card.h"
+#include "stn_ui.h"
 #include "cp_card.h"
 #include "dig_cfg2.h"
 #include "duplex.h"
@@ -298,6 +300,53 @@ static int cmd_ids(int argc, char **argv)
         say("%u: %s, %s, %s, %s, %s\n", (unsigned)id, in.callsign, in.name, in.city, in.state, in.country);
     else
         say("%u: %s\n", (unsigned)id, r ? "not looked up" : "not found");
+    return CMD_OK;
+}
+
+/* "stn CALL|ID": one station as every page sees it (stn_card.h), each part
+ * with its source; reads the card, sends nothing */
+static int cmd_stn(int argc, char **argv)
+{
+    static const char *const src[] = { "-", "sent", "code plug contact", "code plug", IDS_FILE, STATIONS_FILE,
+                                       "saved online answer", "prefix" };
+    static const char *const st[] = { "not looked at", "found", "not in it", "no file", "damaged", "needs its ID",
+                                      "no card", "no memory", "not in this build", "being checked" };
+    static const char *const what[STN_F_N] = { "code plug", IDS_FILE, STATIONS_FILE, "saved online answers", "logs" };
+    struct stn_q q;
+    struct stn_info i;
+    int ok, turns = 0;
+
+    if (argc < 1) {
+        stn_card_report();
+        return CMD_OK;
+    }
+    if (same_text(argv[0], "page")) {
+        stn_ui_say();
+        return CMD_OK;
+    }
+    memset(&q, 0, sizeof q);
+    q.id = parse_number(argv[0], 10, &ok);
+    if (ok)
+        q.id_kind = STN_ID_DMR;
+    else
+        format(q.call, sizeof q.call, "%s", argv[0]);
+    while (!stn_ask(&q, STN_ASK_LOGS, &i) && turns++ < 5000) {     /* this is the card's owner: its turns here */
+        ids_poll();
+        stn_card_poll();
+    }
+    if (!i.call[0] && !q.id) {
+        say("%s: not a callsign or an ID\n", argv[0]);
+        return CMD_OK;
+    }
+    say("%s: %s (%s); %s, %s (%s); %s (%s)\n", i.call[0] ? i.call : argv[0], i.name, src[i.name_from.src], i.city,
+        i.state, src[i.place_from.src], i.country, src[i.country_from.src]);
+    if (i.has_pos)
+        say("  at %ld, %ld millionths of a degree%s%s (%s)\n", (long)i.lat_e6, (long)i.lon_e6,
+            i.approx ? ", approximate" : "", i.home ? ", its home" : "", src[i.pos_from.src]);
+    say("  DMR %lu, NXDN %lu, P25 %lu; %u logged contacts, the last %lu\n", (unsigned long)i.dmr[0],
+        (unsigned long)i.nxdn, (unsigned long)i.p25, i.past.n, (unsigned long)i.past.last.date);
+    for (int k = 0; k < STN_F_N; k++)
+        say("  %s: %s\n", what[k], st[i.st[k]]);
     return CMD_OK;
 }
 
@@ -981,6 +1030,7 @@ const struct remote_command ui_commands[] = {
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN (ids.c, cp_card.c)", cmd_ids },
+    { "stn", "[CALL|ID|page]", 0, "one station from every source, each part with where it came from (stn_card.c); page: the station page on show", cmd_stn },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,

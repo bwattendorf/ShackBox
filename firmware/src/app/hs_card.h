@@ -18,11 +18,11 @@ void hs_card_poll(void);
 const char *hs_card_stations(void);
 const struct hs_cache *hs_card_cache(void);
 /* HOTSPOT.TXT's DMR_PASSWORD (nt_core.h nt_card_pass), once read: the
- * DMR network's password in place of the one typed in DV GW SETUP; "" none
- * (or not read yet). Never logged or shown; hs_net_configure registers it
+ * DMR network's password for @host, in place of the one typed in DV GW
+ * SETUP; 0 none (or not read yet), "" a line that could not be taken. Never logged or shown; hs_net_configure registers it
  * with log_secret when it takes it. Read with the map's files
  * (hs_card_request). */
-const char *hs_card_dmr_pass(void);
+const char *hs_card_dmr_pass(const char *host);
 /* REFLECT.CSV (sd_paths.h REFL_FILE, refl_list.h), read with the map's
  * files (at most REFL_LIST_MAX bytes, into the heap, kept): its text,
  * NUL-ended, or 0 (not read yet, none, too big, or no heap room); its

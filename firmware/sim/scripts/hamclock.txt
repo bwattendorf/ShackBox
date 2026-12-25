@@ -30,9 +30,17 @@ hamclock state
 shot hamclock_lookup_nocall.png
 hamclock map
 wait 150
-# a tap on K1ABC (FN42: x 109, y 47 on the map) looks it up
+# a tap on K1ABC (FN42: x 109, y 47 on the map) opens its station page over
+# the map; its return key goes back; LOOKUP has its saved records then
 ui touch 109 47 100
+wait 1500
+stn page
+shot hamclock_station.png
+ui touch 421 242
 wait 300
+stn page
+hamclock lookup
+wait 150
 hamclock state
 shot hamclock_lookup.png
 hamclock map

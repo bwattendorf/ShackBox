@@ -16,6 +16,8 @@
 #include "pota_ui.h"
 #include "radio.h"
 #include "settings.h"
+#include "stn_offer.h"
+#include "stn_touch.h"
 #include "theme.h"
 #include "timeset.h"
 
@@ -41,6 +43,7 @@ static struct {
     lv_obj_t *root, *key[K_N], *key_lbl[K_N], *side_lbl, *ref_lbl, *ref_box, *ref_text, *clock, *count, *count_what,
              *recent[RECENT], *park, *head, *row[ROWS], *cell[ROWS][5], *note;
     void (*exit)(void);
+    struct pota_qso recent_q[RECENT];   /* the contacts in recent[], call "" none */
     int built, first, sel;              /* sel: the picked spot (its index in spots), -1 none */
     uint32_t seq_shown, date_loaded;
     int32_t second_shown;
@@ -124,7 +127,7 @@ static const char *mode_name(int m)
     switch (m) {
     case RADIO_LSB: case RADIO_USB: return "SSB";
     case RADIO_CW: case RADIO_CWR:  return "CW";
-    case RADIO_RTTY:                return "RTTY";
+    case RADIO_RTTY: case RADIO_RTTYR: return "RTTY";
     case RADIO_AM:                  return "AM";
     case RADIO_FM: case RADIO_WFM:  return "FM";
     case RADIO_DV:                  return "DSTAR";
@@ -239,6 +242,15 @@ static void log_done(const char *text)
     u.seq_shown = 0;
 }
 
+/* the call being typed: the station's name and state offered beside it */
+static void watch_call(const char *text, char *note, int size, uint32_t *colour)
+{
+    (void)note;
+    (void)size;
+    (void)colour;
+    stn_offer_call(text);
+}
+
 static void on_log(void)
 {
     const struct pota_spot *sp = picked();
@@ -253,6 +265,7 @@ static void on_log(void)
     }
     ui_entry_open(tr(STR_POTA_THEIR_CALL), UI_ENTRY_CALL, sp ? sp->call : "", POTA_CALL_MAX, log_done);
     ui_entry_web_enter_ok();        /* its ENT sends nothing (entry.h) */
+    ui_entry_watch(watch_call);
 }
 
 static void ref_done(const char *text)
@@ -412,6 +425,24 @@ static void on_row(lv_event_t *e)
     u.seq_shown = 0;
 }
 
+/* a spot held (a touch tunes to it): its station */
+static int pick_spot(intptr_t r, struct stn_open *o)
+{
+    struct pota_spot s;
+
+    if (!pota_card_spot(u.first + (int)r, &s))
+        return 0;
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", s.call);
+    return 1;
+}
+
+/* a contact of ours touched: its station */
+static int pick_recent(intptr_t r, struct stn_open *o)
+{
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", u.recent_q[r].call);
+    return o->q.call[0] != 0;
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -510,8 +541,10 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.count_what = text(root, 140, y, LEFT_W - 140, &ui_font_semi_12, UI_FG);
     lv_label_set_long_mode(u.count_what, LV_LABEL_LONG_WRAP);
     y += 40;
-    for (int i = 0; i < RECENT; i++)
+    for (int i = 0; i < RECENT; i++) {
         u.recent[i] = text(root, 6, y + i * 17, LEFT_W, &ui_font_semi_14, UI_FG);
+        stn_touch(u.recent[i], STN_TAP, pick_recent, i);
+    }
     u.park = text(root, 6, y + RECENT * 17 + 1, LEFT_W, &ui_font_semi_12, UI_DIM);  /* park names, P2P */
     /* the hunter's side */
     y = top + 22;
@@ -521,6 +554,7 @@ void pota_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     y += 16;
     for (int i = 0; i < ROWS; i++) {
         u.row[i] = box(4, y + i * (ROW_H + 2), LEFT_W - 4, ROW_H, on_row, (void *)(intptr_t)i);
+        stn_touch(u.row[i], STN_HOLD, pick_spot, i);
         lv_obj_set_style_radius(u.row[i], 3, 0);
         for (int c = 0; c < 5; c++)
             u.cell[i][c] = text(u.row[i], col_x[c], 1, col_w[c], &ui_font_semi_12, UI_FG);
@@ -640,10 +674,13 @@ static void draw_activator(uint32_t date)
         memcpy(last_call, q.call, sizeof last_call);
         lv_snprintf(t, sizeof t, "%02d:%02d  %-10s %-5s %s%s%s", (int)(q.time / 10000), (int)(q.time / 100 % 100),
                     q.call, pota_band(q.hz), q.mode, q.their_ref[0] ? "  P2P " : "", q.their_ref);
+        u.recent_q[shown] = q;
         lv_label_set_text(u.recent[shown++], t);
     }
-    while (shown < RECENT)
+    while (shown < RECENT) {
+        u.recent_q[shown].call[0] = 0;
         lv_label_set_text(u.recent[shown++], "");
+    }
 }
 
 static void draw_hunter(int64_t now)
@@ -699,6 +736,7 @@ void pota_ui_update(void)
 
     if (!u.built)
         return;
+    stn_offer_poll();
     if (!utc_now(&date, &time))
         date = time = 0;
     second = date ? (int32_t)time : -2;

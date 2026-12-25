@@ -195,6 +195,8 @@ with tempfile.TemporaryDirectory() as d:
 # kit's that send or listen by NAME_TXLIB and NAME_DISC, the gui task always
 SRC = Path(__file__).resolve().parent.parent / "src"
 mk = re.sub(r"\\\n", " ", (SRC / "apps" / "pages.mk").read_text())
+# (the station page's files, which the page apps link, are the Makefile's own)
+mk += "\n" + re.search(r"^KIT_STATION_SRC := .*$", re.sub(r"\\\n", " ", (SRC / "Makefile").read_text()), re.M).group(0)
 var = {k: v.split() for k, v in re.findall(r"^(\w+)\s*:=\s*(.*)$", mk, re.M)}
 apps = var["PAGE_APPS"] + var["TX_PAGE_APPS"] + var["TEMPLATE_APPS"]
 ok(len(apps) > 10, "the page apps found: %s" % apps)

@@ -142,6 +142,13 @@ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSE
 WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+Permission for ShackBox (granted in writing by the copyright holder, 2026-12-25, via github.com/va3bpf/Open705
+issue #75): Junqiang Shi (VA3BPF) permits ShackBox to distribute binaries that contain these files (APP.BIN) in
+its releases, provided the release is free of charge and not sold, this copyright notice and licence (including
+clause 4) are kept, and ShackBox's notices state that these parts are under this licence, not MIT. This permission
+is for ShackBox only and is not transferable; any other party's commercial use still requires the holder's written
+permission.
+
 ==============================================================================
 3. mbelib and DSD (ISC)
 ==============================================================================

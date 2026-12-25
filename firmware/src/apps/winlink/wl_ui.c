@@ -9,6 +9,7 @@
 #include "gps.h"
 #include "heap_room.h"
 #include "kit_page.h"
+#include "kit_station.h"
 #include "gen_tx_text.h"
 #include "lang.h"
 #include "lib.h"
@@ -218,6 +219,14 @@ static void set_view(int v)
         lv_label_set_text(u.read_l, "");
     u.gen_shown = (unsigned)-1;         /* the list again */
     u.dirty = 1;
+}
+
+/* a message held: the station it is from or to, when that is a call (a tap reads it) */
+static int pick_row(intptr_t i, struct stn_open *o)
+{
+    if (!u.m || i < 0 || i >= u.rows)
+        return 0;
+    return !stn_at_text(u.m->heads[i].who, 0, o->q.call);
 }
 
 static void on_row(lv_event_t *e)
@@ -451,6 +460,7 @@ static void rows_draw(void)
         lv_obj_set_style_bg_color(row, ui_c(0x34445C), LV_STATE_PRESSED);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
         lv_obj_add_event_cb(row, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)n);
+        stn_touch(row, STN_HOLD, pick_row, n);
         wl_row_text(t, sizeof t, &h);
         l = ui_text(row, &ui_font_semi_14, UI_FG, t);
         lv_obj_set_width(l, DIG_UI_KEYS_X - 18);

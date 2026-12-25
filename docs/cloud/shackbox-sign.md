@@ -17,8 +17,10 @@ touches the network or the radio.
   table (`sbx_upd_init` takes 1..4 keys). The secret is never printed;
   `Secret`'s `Debug` prints `Secret(***)`, and it is overwritten when
   dropped (best effort). File formats are in docs/RELEASE_KEY.md.
-- `manifest --dir D --seq N --version V --channel release|beta --min-seq M
-  --out FILE [CARD_PATH ...]`: walks the folder (or takes the card paths
+- `manifest --dir D --seq N --version V --channel release|beta --model IC-705
+  --min-seq M --out FILE [CARD_PATH ...]`: the `model` is signed, so a
+  release for one radio cannot be offered to another (M1); walks the folder
+  (or takes the card paths
   given), refuses the whole set and names every path
   `update::manifest::allowed` refuses (any `.DAT`, settings, EEPROM
   backups, WIFI.TXT, logs, user files, lowercase or non-8.3 names,

@@ -7,6 +7,7 @@
 #include "cp_kit.h"
 #include "board.h"
 #include "boot_gap.h"
+#include "charger.h"
 #include "dials.h"
 #include "dsp.h"
 #include "dsp_files.h"
@@ -17,6 +18,7 @@
 #include "heap.h"
 #include "irq.h"
 #include "kit_launch.h"
+#include "kit_station.h"
 #include "kit_radio.h"
 #include "kit_ui.h"
 #include "lcd.h"
@@ -154,6 +156,7 @@ static void gui_task(void *arg)
 {
     TickType_t last = xTaskGetTickCount();
     struct input_event e;
+    int charger_tenths = 0;             /* towards once a second */
 
     lv_port_init();
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x10141C), 0);
@@ -175,7 +178,9 @@ static void gui_task(void *arg)
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
                 lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
-            if (app_def.shell)
+            if (app_def.station && app_def.station->input(&e))
+                ;                       /* EXIT closed the station page, not the app's */
+            else if (app_def.shell)
                 app_def.shell->input(&e);
             else if (app_def.input)
                 app_def.input(&e);
@@ -188,6 +193,13 @@ static void gui_task(void *arg)
             lcd_auto_backlight(0);      /* the light sensor, as BOOT.BIN */
             radio_sub_apply();          /* the sub-CPU's part of tuning */
             radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported */
+            if (++charger_tenths % 10 == 0) {   /* once a second, as app/main.c: the battery on the status bar */
+                uint8_t off = 0;
+
+                SETTINGS_FIELD(charge_off, &off);   /* one byte, no 960-byte struct on the gui stack */
+                charger.enabled = !off;         /* charging while on, as SET says */
+                charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+            }
             if (app_def.gui_tick)
                 app_def.gui_tick();
         }
@@ -399,6 +411,8 @@ static void card_poll(void)
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);
     if (app_def.shell)
         app_def.shell->card_turn();
+    if (app_def.station)
+        app_def.station->card_turn();
     if (app_def.card_poll)
         app_def.card_poll();
     if (exit_asked && !remote_busy()) {

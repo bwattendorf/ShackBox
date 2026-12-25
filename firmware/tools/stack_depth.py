@@ -133,6 +133,18 @@ def parse(lines):
 
 STOP = ("rtos_recover",)
 
+# GCC's clone suffixes on a split/specialised function (refr_obj.part.0,
+# foo.constprop.1, bar.isra.0, baz.cold): the clone is the same function, so
+# a --deep key written for the base name must still bound a recursion through
+# the clone. Newer toolchains (gcc 13) emit these where 9-2020 did not.
+_CLONE = re.compile(r"\.(?:part|constprop|isra|cold|lto_priv)(?:\.\d+)*")
+
+
+def deep_base(name):
+    """A function's base name for --deep matching: its address tag (foo@...)
+    and any GCC clone suffixes removed."""
+    return _CLONE.sub("", name.split("@")[0])
+
 
 def depth(funcs, root, stop=(), deep=None):
     """(bytes, the path) of @root's deepest call chain, @stop's callees
@@ -148,7 +160,7 @@ def depth(funcs, root, stop=(), deep=None):
             return memo[f]
         if f in on:
             loop = on[on.index(f):]
-            n = max(max([deep.get(x.split("@")[0], 0)] + [k for d, k in deep.items() if d[0] == "~" and d[1:] in x])
+            n = max(max([deep.get(deep_base(x), 0)] + [k for d, k in deep.items() if d[0] == "~" and d[1:] in x])
                     for x in loop)
             if not n:
                 raise NoBound("stack_depth: recursion, no bound: " + " -> ".join(loop + [f]))

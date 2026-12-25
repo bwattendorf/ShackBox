@@ -249,6 +249,7 @@ fn forbidden_files_refuse_the_whole_manifest() {
         seq: 2,
         version: "0.2.0".into(),
         channel: "release".into(),
+        model: "IC-705".into(),
         min_seq: 0,
         notes: None,
     };
@@ -313,6 +314,8 @@ fn forbidden_files_refuse_the_whole_manifest() {
             "0.2.0",
             "--channel",
             "release",
+            "--model",
+            "IC-705",
             "--min-seq",
             "0",
             "--out",
@@ -345,6 +348,7 @@ fn bad_release_fields_and_folders_are_refused() {
         seq,
         version: version.into(),
         channel: channel.into(),
+        model: "IC-705".into(),
         min_seq,
         notes: None,
     };

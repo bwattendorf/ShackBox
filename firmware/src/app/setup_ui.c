@@ -1,20 +1,27 @@
 /* SET > Setup Wizard: see setup_ui.h (the rules: setup_wiz.h) */
 #define LOG_TAG "setup"
 #include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
 #include "apps.h"
+#include "fat.h"
 #include "gps.h"
+#include "lang_card.h"
 #include "lib.h"
 #include "log.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
 #include "radio_region.h"
+#include "sd.h"
 #include "settings.h"
 #include "setup_ui.h"
 #include "setup_wiz.h"
 #include "station.h"
 #include "theme.h"
+#include "timeset.h"
 #include "tx_guard.h"
+#include "tz_clock.h"
 #include "wifi.h"
 #include "lang.h"
 
@@ -30,7 +37,8 @@
 #define REFRESH_MS 500                  /* what the radio holds, read again this often */
 
 enum { K_BACK, K_SKIP, K_NEXT, K_ACT, K_N = K_ACT + 3 };
-enum { ACT_NONE, ACT_USE_CALL, ACT_USE_GRID, ACT_EDIT, ACT_NARROW, ACT_WLAN };
+enum { ACT_NONE, ACT_USE_CALL, ACT_USE_GRID, ACT_EDIT, ACT_NARROW, ACT_WLAN,
+       ACT_LANG_EN, ACT_LANG_CARD, ACT_AUTO_TZ, ACT_TIME };
 
 static struct {
     lv_obj_t *root;
@@ -72,6 +80,8 @@ static int read_have(struct setup_have *h)
     h->dv_call[sizeof h->dv_call - 1] = 0;
     gps_grid(h->gps);
     h->gps[6] = 0;
+    h->lang_avail = lang_card_state() != LANG_C_NONE;   /* a card translation to choose */
+    h->clock_manual = !tz_clock_auto();                 /* the UTC offset still Manual */
     return wifi_now(&h->wifi_net);
 }
 
@@ -95,6 +105,33 @@ static const char *plan_name(void)
 
     menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), 0, &v, &to, &note);
     return v;
+}
+
+/* the card language's name for the LANG screen's key: its own name when a
+ * translation is in use, else the file's name, "LANG.TXT" */
+static const char *lang_card_label(void)
+{
+    return lang_card_state() == LANG_C_ON ? tr(STR_LANG_NAME) : LANG_CARD_NAME;
+}
+
+/* the SD card's size for the CARD screen, "32.0 GB" / "1900 MB" / "--",
+ * from fat_size (no card scan): the data clusters and a cluster's bytes */
+static void card_size(char *out, int size)
+{
+    uint32_t clusters = 0, cbytes = 0;
+    uint64_t bytes, mb;
+
+    fat_size(&clusters, &cbytes);
+    bytes = (uint64_t)clusters * cbytes;
+    if (!bytes) {
+        lv_snprintf(out, size, "--");
+        return;
+    }
+    mb = bytes >> 20;                   /* bytes / 1 MiB, no 64-bit divide */
+    if (mb >= 1024)
+        lv_snprintf(out, size, "%u.%u GB", (unsigned)(mb >> 10), (unsigned)(((mb & 1023) * 10) >> 10));
+    else
+        lv_snprintf(out, size, "%u MB", (unsigned)mb);
 }
 
 static const char *plan_why(void)
@@ -139,6 +176,18 @@ static int put_region(struct settings *s, void *arg)
     return 1;
 }
 
+/* SET > Display > Language's byte (lang_card), used from the next start;
+ * never a password or any card read here */
+static int put_lang(struct settings *s, void *arg)
+{
+    uint8_t v = *(const uint8_t *)arg;
+
+    if (s->lang_card == v)
+        return 0;
+    s->lang_card = v;
+    return 1;
+}
+
 static int put_seen(struct settings *s, void *arg)
 {
     (void)arg;
@@ -177,13 +226,15 @@ static void show_key(int k, int on, const char *name, int dim)
 static void fill(void)
 {
     static const enum str_id titles[SW_N] = {
-        [SW_WELCOME] = STR_SETUP_WELCOME, [SW_STATION] = STR_SETUP_STATION, [SW_PLAN] = STR_SETUP_PLAN,
-        [SW_WIFI] = STR_SETUP_WIFI, [SW_DONE] = STR_SETUP_DONE,
+        [SW_WELCOME] = STR_SETUP_WELCOME, [SW_LANG] = STR_DISP_LANGUAGE, [SW_STATION] = STR_SETUP_STATION,
+        [SW_CLOCK] = STR_SETUP_CLOCK, [SW_PLAN] = STR_SETUP_PLAN, [SW_WIFI] = STR_SETUP_WIFI,
+        [SW_CARD] = STR_SETUP_CARD, [SW_DONE] = STR_SETUP_DONE,
     };
     struct setup_have h;
-    char v[3][64], t[24], use[32], region[32], g[STATION_GRID_LEN + 1];
+    char v[3][64], t[24], use[32], region[32], g[STATION_GRID_LEN + 1], sz[24], tu[16], tl[16], off[40];
     const char *body = "", *keys[3] = { 0, 0, 0 };
-    int wifi = read_have(&h), n, place = setup_wiz_place(su.at, su.steps, &n), nv = 0, k = 0, dim_narrow = 0;
+    int wifi = read_have(&h), n, place = setup_wiz_place(su.at, su.steps, &n), nv = 0, k = 0;
+    int kdim[3] = { 0, 0, 0 };
 
     su.read_at = lv_tick_get();
     memset(v, 0, sizeof v);
@@ -192,6 +243,24 @@ static void fill(void)
     case SW_WELCOME:
         body = tr(STR_SETUP_WELCOME_TEXT);
         break;
+    case SW_LANG: {
+        uint8_t lc = 0;
+        int card_chosen;
+
+        SETTINGS_FIELD(lang_card, &lc);
+        card_chosen = lang_card_chosen(lc);
+        lv_snprintf(v[0], sizeof v[0], tr(STR_SETUP_LANG_IS),
+                    lang_card_state() == LANG_C_ON ? tr(STR_LANG_NAME) : tr(STR_DISP_ENGLISH));
+        nv = 1;
+        body = tr(STR_SETUP_LANG_TEXT);
+        su.act[0] = ACT_LANG_EN;                /* English, the default */
+        keys[0] = tr(STR_DISP_ENGLISH);
+        kdim[0] = card_chosen;                  /* the choice in force is the bright one */
+        su.act[1] = ACT_LANG_CARD;              /* the card's LANG.TXT */
+        keys[1] = lang_card_label();
+        kdim[1] = !card_chosen;
+        break;
+    }
     case SW_STATION:
         lv_snprintf(v[0], sizeof v[0], tr(STR_SETUP_CALL), h.call[0] ? h.call : tr(STR_SETUP_NOT_SET));
         lv_snprintf(v[1], sizeof v[1], tr(STR_SETUP_GRID), h.grid[0] ? h.grid : tr(STR_SETUP_NOT_SET));
@@ -210,6 +279,24 @@ static void fill(void)
         su.act[k] = ACT_EDIT;
         keys[k] = tr(STR_SETUP_EDIT);
         break;
+    case SW_CLOCK: {
+        uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's clock */
+
+        timeset_utc(tu, sizeof tu, &gps, now);
+        timeset_local(tl, sizeof tl, &gps, now, tz_clock_offset_q());
+        tz_clock_short(off, sizeof off);
+        lv_snprintf(v[0], sizeof v[0], tr(STR_SETUP_UTC), tu);
+        lv_snprintf(v[1], sizeof v[1], tr(STR_SETUP_LOCAL), tl);
+        lv_snprintf(v[2], sizeof v[2], tr(STR_SETUP_OFFSET), off);
+        nv = 3;
+        body = tr(STR_SETUP_CLOCK_TEXT);
+        su.act[0] = ACT_AUTO_TZ;                /* the time zone from the GPS, in one key */
+        keys[0] = tr(STR_MENU_AUTO_GPS);
+        kdim[0] = tz_clock_auto();              /* already Auto: nothing to do */
+        su.act[1] = ACT_TIME;                   /* SET > Time Set, for a manual offset */
+        keys[1] = tr(STR_MENU_TIME_SET);
+        break;
+    }
     case SW_PLAN: {
         const char *val, *note;
         unsigned may = 0;
@@ -225,7 +312,7 @@ static void fill(void)
             if (!tx_guard_region_may(r, 0))
                 may |= MENU_REGION_MAY(r);
         menu_nav_region(tx_guard_region(), tx_guard_radio_jp(), may, &val, &to, &note);
-        dim_narrow = to < 0;            /* nothing narrower (or a J radio): a touch says why */
+        kdim[0] = to < 0;              /* nothing narrower (or a J radio): a touch says why */
         su.act[0] = ACT_NARROW;
         keys[0] = tr(STR_SETUP_NARROWER);
         break;
@@ -237,6 +324,24 @@ static void fill(void)
         su.act[0] = ACT_WLAN;
         keys[0] = tr(STR_SETUP_WLAN_SET);
         break;
+    case SW_CARD: {
+        int present = sd_card_present(), saved = settings_ready();
+
+        lv_snprintf(v[0], sizeof v[0], tr(STR_SETUP_CARD_IS),
+                    present ? tr(STR_SETUP_CARD_IN) : tr(STR_SETUP_CARD_NONE));
+        lv_snprintf(v[1], sizeof v[1], tr(STR_SETUP_CARD_SET),
+                    saved ? tr(STR_SETUP_CARD_SAVED) : tr(STR_SETUP_CARD_NOT));
+        nv = 2;
+        if (present) {
+            card_size(sz, sizeof sz);
+            lv_snprintf(v[2], sizeof v[2], tr(STR_SETUP_CARD_SIZE), sz);
+            nv = 3;
+        }
+        body = !present ? tr(STR_SETUP_CARD_TEXT_NONE)
+             : !saved   ? tr(STR_SETUP_CARD_TEXT_BAD)
+                        : tr(STR_SETUP_CARD_TEXT_OK);
+        break;                          /* read-only: no key, nothing made or scanned */
+    }
     default:                            /* SW_DONE */
         lv_snprintf(v[0], sizeof v[0], tr(STR_SETUP_SUM_STATION), h.call[0] ? h.call : tr(STR_SETUP_NOT_SET),
                     h.grid[0] ? h.grid : tr(STR_SETUP_NOT_SET));
@@ -254,8 +359,7 @@ static void fill(void)
     say(su.body, body);
     lv_obj_set_y(su.body, VAL_Y + VAL_H * nv + 4);
     for (int i = 0; i < 3; i++)
-        show_key(K_ACT + i, su.act[i] != ACT_NONE, keys[i] ? keys[i] : "",
-                 su.act[i] == ACT_NARROW && dim_narrow);
+        show_key(K_ACT + i, su.act[i] != ACT_NONE, keys[i] ? keys[i] : "", kdim[i]);
     show_key(K_BACK, su.at != SW_WELCOME, tr(STR_SETUP_BACK), 0);
     show_key(K_SKIP, su.at != SW_DONE, tr(STR_SETUP_SKIP), 0);
     show_key(K_NEXT, 1, su.at == SW_DONE ? tr(STR_SETUP_FINISH) : tr(STR_SETUP_NEXT), 0);
@@ -295,6 +399,26 @@ static void act(int what)
     case ACT_WLAN:
         su.handing = 1;
         su.open(P_WLAN);
+        return;
+    case ACT_LANG_EN:                   /* English, or the card's LANG.TXT; used from the next start */
+    case ACT_LANG_CARD: {
+        uint8_t lc = 0, nv;
+
+        SETTINGS_FIELD(lang_card, &lc);
+        nv = (uint8_t)lang_card_pick(lang_card_state(), what == ACT_LANG_CARD, lc);
+        settings_update(put_lang, &nv);
+        menu_ui_note(tr(STR_DISP_LANG_NEXT));
+        break;
+    }
+    case ACT_AUTO_TZ:                   /* UTC Offset Mode: Auto (GPS), the time zone from the position */
+        if (!tz_clock_auto()) {
+            tz_clock_set_auto(1);
+            menu_ui_note(tr(STR_SETUP_TZ_AUTO));
+        }
+        break;
+    case ACT_TIME:
+        su.handing = 1;
+        su.open(P_TIME);
         return;
     case ACT_NARROW: {                  /* only ever narrower: setup_wiz_narrow */
         const char *note;

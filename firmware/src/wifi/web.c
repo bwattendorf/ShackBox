@@ -51,6 +51,10 @@
  *                             the stations decoded, solar values
  *                             (app/hc_feed.h); whole JSON, never half a
  *                             station
+ *   GET  /hamclock/station.json?c=CALL&g=GRID&p=PW  what the radio's
+ *                             station page says of CALL (app/stn_text.h
+ *                             stn_json; GRID the place it sent, "" none);
+ *                             "whole":0 while the card is still read
  *   GET  /hamclock/world.map?p=PW  WORLD.MAP's bytes from the card
  *                             (app/hc_card.h), held until the remote task
  *                             has read it; 404 if there is none
@@ -79,6 +83,20 @@
  *                             on, off, log out) with its rising counter.
  *                             Transmit only through tx_guard, with SET >
  *                             Function > Transmit and Web PTT both ON.
+ *   POST /mic?p=PW            the page's microphone (app/web_mic.h,
+ *                             docs/WEB_MIC_DV.md): one signed 8 kHz audio
+ *                             packet (binary body, at most WEB_MIC_POST_MAX;
+ *                             longer is 413). Taken in only while a
+ *                             logged-in page holds web PTT; a packet with
+ *                             no session, a forged one or a replay is
+ *                             refused. The answer is JSON {"n":..,"st":..}
+ *                             (and "err" on a refusal). THIS NEVER KEYS:
+ *                             it only fills a buffer; the air is keyed by
+ *                             the web PTT alone, and until a later radio
+ *                             session wires the buffer into the transmit
+ *                             audio path and Bruce's bench check passes,
+ *                             no browser audio is transmitted. The audio
+ *                             is never logged.
  *
  * Each event stream is a browser: a console link of its own (the log kept
  * so far first, then what comes) and a screen viewer of its own. A third
@@ -91,7 +109,8 @@
  * cookie (sbxauth: HttpOnly, random, SameSite=Strict, Max-Age 8 h) that
  * authorises its later requests; the server keeps the sessions
  * (web_sess.h) and enforces the lifetime. A wrong one is answered 403 and
- * slows the next guess (PASS_PAUSE_MS); no password, no cookie and no
+ * makes the next guess wait, a wait that GROWS with each wrong guess
+ * (web_throttle); no password, no cookie and no
  * session is ever written to the log. A request may instead carry the
  * password as p= in its query (a command-line tool's way; the pages never
  * do this), which still works and is checked the same way. The password
@@ -123,9 +142,14 @@
 #include "../app/bbs.h"
 #include "../app/bbs_json.h"
 #include "../app/web_ptt.h"
+#include "../app/web_mic.h"
 #include "../app/web_kbd.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
+#include "../app/stn_card.h"
+#include "../app/stn_ui.h"
+#include "../app/timeset.h"
+#include "../drivers/gps.h"
 #include "../app/world_feed.h"
 #include "settings.h"
 #include "shackbox_webptt.h"
@@ -199,7 +223,11 @@ struct conn {
     int coded_len, coded_off;
     int browser;                        /* a stream's, a screen request's */
     uint32_t audio_at;                  /* B_AUDIO: the next sample, as audio_in counts */
+    uint8_t up_kind;                    /* C_UPLOAD: UP_SOLAR or UP_MIC */
 };
+
+/* what a C_UPLOAD connection is receiving (its own buffer and done step) */
+enum { UP_SOLAR, UP_MIC };
 
 struct browser {
     volatile unsigned session;          /* the console's: 0 none */
@@ -229,8 +257,11 @@ static char password[WIFI_PASS_MAX + 1];
 static int (*input)(char *line);
 static int (*hotspot_json)(char *out, int size);     /* 0: the hotspot not started */
 static int audio_on;                    /* asked of the DSP */
-static uint32_t pass_failed_at;         /* a wrong password: when (0 none); */
-#define PASS_PAUSE_MS 1000              /* none taken for this long after: not a quick next guess */
+/* a wrong console password makes the next password check wait, and the
+ * wait GROWS with each wrong guess (web_guard, finding 2). It is checked
+ * only for password checks, never for a request already carrying a live
+ * session cookie, so a logged-in browser is never slowed. */
+static struct web_throttle pass_throttle;
 
 /* the BBS's answers: taken the first time one is asked once the BBS has
  * started (none before), one connection at a time sending from it */
@@ -247,6 +278,12 @@ static char *hc_buf;
 static int hc_user = -1;                /* the connection using hc_buf; -1 none */
 static uint32_t hc_up_len, hc_up_need;  /* C_UPLOAD: come so far, the whole */
 static int hc_up_kind;
+/* the page's microphone: one packet comes into mic_buf (C_UPLOAD, up_kind
+ * UP_MIC), one connection at a time; a mic packet is larger than REQ_MAX,
+ * so it streams in like a solar file. Never logged. */
+static uint8_t mic_buf[WEB_MIC_POST_MAX];
+static int mic_user = -1;               /* the connection filling mic_buf; -1 none */
+static uint32_t mic_up_len, mic_up_need;
 
 static const char bbs_off_page[] =
     "<!DOCTYPE html><meta charset=\"utf-8\"><title>ShackBox BBS</title>"
@@ -358,6 +395,8 @@ static void conn_close(struct conn *c)
         hc_buf = 0;
         hc_user = -1;
     }
+    if (mic_user == c - conns)          /* a mic packet half-received, gone */
+        mic_user = -1;
     if (c->body == B_MAP)
         hc_map_drop();
     c->sd = -1;
@@ -705,12 +744,20 @@ static int refill(struct conn *c)
 
 /* ------------------------------------------------------------ requests */
 
-/* a browser for a new event stream: a free one, or the oldest's place */
+/* a browser for a new event stream: a free one, or the oldest's place.
+ * -1 when the NWP's TRNG fails: the page's proof must be true random, so no
+ * token is issued and no browser is taken (finding 3), rather than a
+ * guessable fallback; the caller answers 500. The random bytes are drawn
+ * FIRST, before any state is touched, so a TRNG failure disturbs no
+ * existing browser. */
 static int browser_take(void)
 {
     struct browser *w;
     int b = -1;
+    uint8_t r[4];
 
+    if (nwp_random(r, 4))
+        return -1;
     for (int i = 0; i < WEB_BROWSERS && b < 0; i++)
         if (!browsers[i].session)
             b = i;
@@ -730,16 +777,8 @@ static int browser_take(void)
     ring_empty(&w->tx);
     w->session = ++sessions;            /* the console sees a new client */
     /* the page's proof: not to be guessed by another site's page (a POST
-     * to /type or /ui carries it); the NWP's true random numbers */
-    {
-        uint8_t r[4];
-
-        w->token = nwp_random(r, 4) ? sessions * 2654435761u ^ now_ms()
-                                     : (unsigned)r[0] | (unsigned)r[1] << 8 | (unsigned)r[2] << 16 |
-                                       (unsigned)(r[3] & 0x7F) << 24;
-        if (!w->token)
-            w->token = 1;
-    }
+     * to /type or /ui carries it); all 32 of the NWP's true random bits */
+    w->token = web_token_from(r);
     memset(w->known, 0, sizeof w->known);
     w->leds = -1;
     tiles_all(b);                       /* the whole screen first */
@@ -788,10 +827,11 @@ static int param(const char *q, const char *name, char *v, int size)
 /* the request carries a live login cookie (POST /login made it: the usual
  * way, the password never in a URL), or its p= is the console password (a
  * command-line tool's way: the pages never send it). None set: closed,
- * nothing but the no-password page (web_guard_open). A
- * wrong p=: none taken for PASS_PAUSE_MS, so that guesses come slowly. A
- * request simply without the cookie (a probe, a login about to come) is
- * not a wrong guess and does not slow the next one. */
+ * nothing but the no-password page (web_guard_open). A live cookie is
+ * checked FIRST, so a logged-in browser is never caught by the throttle. A
+ * wrong p=: the next password check waits, a wait that grows with each
+ * wrong guess (web_throttle). A request simply without the cookie (a probe,
+ * a login about to come) is not a wrong guess and does not slow the next. */
 static int authorised(const char *q, const char *cookie)
 {
     char pass[WIFI_PASS_MAX + 1];
@@ -801,15 +841,16 @@ static int authorised(const char *q, const char *cookie)
         return 0;
     if (!password[0])
         return 1;
-    if (web_sess_ok(cookie, now))
+    if (web_sess_ok(cookie, now))       /* already logged in: never throttled */
         return 1;
-    if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS)
+    if (!web_throttle_allow(&pass_throttle, now))
         return 0;
-    pass_failed_at = 0;
     if (param(q, "p", pass, sizeof pass)) {
-        if (web_guard_secret_eq(pass, password))
+        if (web_guard_secret_eq(pass, password)) {
+            web_throttle_ok(&pass_throttle);
             return 1;
-        pass_failed_at = now | 1;
+        }
+        web_throttle_fail(&pass_throttle, now);
         LOGW("a wrong web password");
     }
     return 0;
@@ -831,20 +872,20 @@ static void serve_login(struct conn *c, char *body, int body_len)
         reply_short(c, "403 Forbidden");
         return;
     }
-    if (pass_failed_at && now - pass_failed_at < PASS_PAUSE_MS) {
+    if (!web_throttle_allow(&pass_throttle, now)) {
         reply_short(c, "429 Too Many Requests");
         return;
     }
-    pass_failed_at = 0;
     while (n > 0 && (body[n - 1] == '\r' || body[n - 1] == '\n'))
         n--;
     body[n] = 0;
     if (!web_guard_secret_eq(body, password)) {
-        pass_failed_at = now | 1;
+        web_throttle_fail(&pass_throttle, now);
         LOGW("a wrong web password");   /* never the password itself */
         reply_short(c, "403 Forbidden");
         return;
     }
+    web_throttle_ok(&pass_throttle);
     if (nwp_random(rnd, sizeof rnd) || !web_sess_new(rnd, now, tok, sizeof tok)) {
         reply_short(c, "500 Internal Server Error");
         return;
@@ -961,10 +1002,47 @@ static void hc_map_reply(struct conn *c)
     }
 }
 
+/* one station from every source (stn_card.h), for the page's own pop-up:
+ * the radio's screen and what it shows are left alone */
+static void hc_station_reply(struct conn *c, const char *q)
+{
+    struct stn_view v;
+    struct stn_info i;
+    struct stn_q s;
+    char typed[24];
+    int n;
+
+    memset(&v, 0, sizeof v);
+    memset(&s, 0, sizeof s);
+    if (!param(q, "c", typed, sizeof typed) || stn_norm(typed, s.call)) {
+        reply_short(c, "400 Bad Request");
+        return;
+    }
+    (void)param(q, "g", s.grid, sizeof s.grid);
+    v.whole = stn_ask(&s, STN_ASK_LOGS, &i);
+    v.i = &i;
+    v.now = timeset_unix(&gps, now_ms());
+    v.have_own = stn_own_place(&v.own_lat_e6, &v.own_lon_e6);
+    if (!hc_take(c, STN_JSON_MAX)) {
+        reply_short(c, "503 Service Unavailable");      /* the page asks again */
+        return;
+    }
+    n = stn_json(&v, hc_buf, STN_JSON_MAX);
+    if (n <= 0) {
+        hc_give_back();
+        reply_short(c, "500 Internal Server Error");
+        return;
+    }
+    reply_start(c, "200 OK", "application/json", n);
+    c->body = B_HC;
+    c->src = (const uint8_t *)hc_buf;
+    c->src_left = (uint32_t)n;
+}
+
 /* the HamClock page's (docs/HAMCLOCK_WEB.md); 0 if @path is not one. The
  * page and its script for anyone, as the other pages; the rest with the
  * password when one is set. */
-static int serve_hamclock(struct conn *c, const char *path, int authorised, int post)
+static int serve_hamclock(struct conn *c, const char *path, const char *q, int authorised, int post)
 {
     int n;
 
@@ -999,6 +1077,10 @@ static int serve_hamclock(struct conn *c, const char *path, int authorised, int 
         c->body = B_HC;
         c->src = (const uint8_t *)hc_buf;
         c->src_left = (uint32_t)n;
+        return 1;
+    }
+    if (!post && !strcmp(path, "station.json")) {
+        hc_station_reply(c, q);
         return 1;
     }
     if (!post && !strcmp(path, "world.map")) {
@@ -1064,6 +1146,7 @@ static void hc_upload_begin(struct conn *c, const char *body, long have, long bo
     hc_up_need = (uint32_t)body_len;
     hc_up_len = (uint32_t)(have < body_len ? have : body_len);
     memcpy(hc_buf, body, hc_up_len);
+    c->up_kind = UP_SOLAR;
     c->st = C_UPLOAD;
     c->at = now_ms();
     if (hc_up_len == hc_up_need)
@@ -1085,6 +1168,91 @@ static void hc_upload_in(struct conn *c)
     c->at = now_ms();
     if (hc_up_len >= hc_up_need)
         hc_upload_done(c);
+}
+
+/* a mic packet taken in (POST /mic): forward it to the glue (it is
+ * refused unless a logged-in page holds PTT), and answer JSON with the
+ * samples taken, the stream state and the level, so the page can show the
+ * bar; a refusal carries "err". The answer is built where the request
+ * was (c->req): it is read. The audio is never logged. */
+static void mic_upload_done(struct conn *c)
+{
+    uint32_t now = now_ms(), peak = 0;
+    int r = web_mic_push(now, mic_buf, mic_up_len);
+    int n;
+
+    mic_user = -1;                      /* mic_buf free for the next */
+    web_mic_level(&peak, 0);
+    if (r >= 0)
+        n = format(c->req, sizeof c->req, "{\"n\":%d,\"st\":%d,\"pk\":%lu}",
+                   r, web_mic_state(), (unsigned long)peak);
+    else
+        n = format(c->req, sizeof c->req, "{\"n\":0,\"err\":%d,\"st\":%d}", r, web_mic_state());
+    if (n <= 0 || n >= (int)sizeof c->req) {
+        reply_short(c, "500 Internal Server Error");
+        return;
+    }
+    reply_start(c, "200 OK", "application/json", n);
+    c->body = B_PAGE;
+    c->src = (const uint8_t *)c->req;
+    c->src_left = (uint32_t)n;
+}
+
+/* POST /mic?p=PW: its header read (the request line in c->req, ended),
+ * @have bytes of its body at @body, @body_len the whole. A mic packet is
+ * larger than a request may be, so it comes into mic_buf (C_UPLOAD). */
+static void mic_upload_begin(struct conn *c, const char *body, long have, long body_len)
+{
+    char *path = c->req + 5, *e, *q;
+    const char *cookie = header(c->req, "Cookie");      /* before the line is cut */
+
+    c->browser = -1;
+    if ((e = strchr(path, ' ')))
+        *e = 0;
+    if ((q = strchr(path, '?')))
+        *q++ = 0;
+    if (strcmp(path, "/mic")) {
+        reply_short(c, "404 Not Found");
+        return;
+    }
+    if (!authorised(q, cookie)) {
+        reply_short(c, "403 Forbidden");
+        return;
+    }
+    if (body_len <= 0 || body_len > WEB_MIC_POST_MAX) {
+        reply_short(c, "413 Content Too Large");
+        return;
+    }
+    if (mic_user >= 0) {                /* another packet is coming in */
+        reply_short(c, "503 Service Unavailable");
+        return;
+    }
+    mic_user = (int)(c - conns);
+    c->up_kind = UP_MIC;
+    mic_up_need = (uint32_t)body_len;
+    mic_up_len = (uint32_t)(have < body_len ? have : body_len);
+    memcpy(mic_buf, body, mic_up_len);
+    c->st = C_UPLOAD;
+    c->at = now_ms();
+    if (mic_up_len == mic_up_need)
+        mic_upload_done(c);
+}
+
+/* more of a mic packet */
+static void mic_upload_in(struct conn *c)
+{
+    int r = sl_Recv(c->sd, mic_buf + mic_up_len, (_i16)(mic_up_need - mic_up_len), 0);
+
+    if (r == SL_ERROR_BSD_EAGAIN)
+        return;
+    if (r <= 0) {
+        conn_close(c);                  /* mic_buf free again */
+        return;
+    }
+    mic_up_len += (uint32_t)r;
+    c->at = now_ms();
+    if (mic_up_len >= mic_up_need)
+        mic_upload_done(c);
 }
 
 /* the web PTT's requests (app/web_ptt.h): a JSON answer each, made where
@@ -1122,7 +1290,10 @@ static void serve_ptt(struct conn *c, const char *what, const char *q)
     c->src_left = (uint32_t)n;
 }
 
-/* B and T name a browser whose page is still the one served */
+/* B and T name a browser whose page is still the one served. T is the
+ * page token in hex: 8 hex digits carry all 32 of its random bits, which a
+ * decimal t= could not round-trip (parse_number caps base 10 at 9 digits,
+ * under 2^32); the hello emits it as %x and the page echoes it unchanged. */
 static int browser_of(const char *q)
 {
     char s[12], t[12];
@@ -1132,7 +1303,7 @@ static int browser_of(const char *q)
     if (!param(q, "s", s, sizeof s) || !param(q, "t", t, sizeof t))
         return -1;
     b = parse_number(s, 10, &ok1);
-    token = parse_number(t, 10, &ok2);
+    token = parse_number(t, 16, &ok2);
     if (!ok1 || !ok2 || b >= WEB_BROWSERS || !browsers[b].session || browsers[b].token != token)
         return -1;
     return (int)b;
@@ -1236,7 +1407,7 @@ static void serve(struct conn *c, char *body, int body_len)
         serve_login(c, body, body_len);
         return;
     }
-    if (serve_hamclock(c, path, a_page(path) || authorised(q, cookie), post))
+    if (serve_hamclock(c, path, q, a_page(path) || authorised(q, cookie), post))
         return;
     if (serve_bbs(c, path, q, a_page(path) || authorised(q, cookie)))
         return;
@@ -1287,9 +1458,13 @@ static void serve(struct conn *c, char *body, int body_len)
     }
     if (!strcmp(path, "/stream")) {
         b = browser_take();
+        if (b < 0) {                    /* no true random: issue no token, no stream */
+            reply_short(c, "500 Internal Server Error");
+            return;
+        }
         reply_start(c, "200 OK", "text/event-stream", -1);
         c->out_len += format((char *)c->out + c->out_len, OUT_MAX - c->out_len,
-                             "retry: 2000\nevent: hello\ndata: %d %u\n\n", b, browsers[b].token);
+                             "retry: 2000\nevent: hello\ndata: %d %x\n\n", b, browsers[b].token);
         c->st = C_STREAM;
         c->body = B_EVENTS;
         c->browser = b;
@@ -1376,6 +1551,15 @@ static void request_in(struct conn *c)
         hc_upload_begin(c, end + 4, (long)(c->req + c->req_len - (end + 4)), body_len);
         return;
     }
+    if (!strncmp(c->req, "POST /mic?", 10) || !strncmp(c->req, "POST /mic ", 10)) {
+        /* a mic packet: longer than a request may be (up to 200 ms of
+         * audio); streamed in like a solar file */
+        if (!guarded(c, header(c->req, "Host"), header(c->req, "Origin"), header(c->req, "Sec-Fetch-Site"),
+                     "/mic"))
+            return;
+        mic_upload_begin(c, end + 4, (long)(c->req + c->req_len - (end + 4)), body_len);
+        return;
+    }
     if ((end + 4 - c->req) + body_len > REQ_MAX) {
         reply_short(c, "413 Content Too Large");
         return;
@@ -1453,6 +1637,7 @@ void web_open(void)
     set_nonblocking(sd);
     listen_sd = sd;
     failed = 0;
+    web_mic_init();                     /* the page's mic buffer starts empty */
     LOGI("listening on port %d", WEB_PORT);
     return;
 fail:
@@ -1564,7 +1749,10 @@ void web_reads(SlFdSet_t *rd)
         if (c->st == C_REQUEST) {
             request_in(c);
         } else if (c->st == C_UPLOAD) {
-            hc_upload_in(c);
+            if (c->up_kind == UP_MIC)
+                mic_upload_in(c);
+            else
+                hc_upload_in(c);
         } else {
             /* a stream, the audio or a waiting screen request: nothing
              * more should come; the browser closing it does */

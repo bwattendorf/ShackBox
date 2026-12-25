@@ -17,7 +17,7 @@
  * the backlight off after that long with no key, dial or touch, never
  * while transmitting; the first input after only lights it again. Both
  * kept in the settings (lcd_light, saver_min). Start-up Morse: the
- * greeting played at power-up on Dec 24 and 25 (app/startup_cw.h), its
+ * greeting played at power-up from Dec 24 to Jan 1 (app/startup_cw.h), its
  * text a key that opens a keyboard ({MYCALL}: SET > My Station's call). */
 #ifndef DISPLAY_UI_H
 #define DISPLAY_UI_H

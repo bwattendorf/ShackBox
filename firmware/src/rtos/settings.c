@@ -124,6 +124,14 @@ static void keep_more(int n)
     memcpy(more, buf + HEADER + sizeof(struct settings), more_n);
 }
 
+/* v0.6.0-beta.0 wrote 864 bytes, and its 0 for Max TX Power was 1 %; since
+ * beta.2 (972) 0 is 100 %. buf's file (@n bytes) into @s: 1 % kept */
+static void keep_beta0_power(struct settings *s, int n)
+{
+    if (le(buf + 8, 2) == VERSION && n == 864 && !s->tx_max_pct)
+        s->tx_max_pct = 1;
+}
+
 /* @s, counted @count, into buf as a file; its size */
 static uint32_t make_file(const struct settings *s, uint32_t count)
 {
@@ -156,6 +164,7 @@ void settings_load(void)
         if (n > 0) {                    /* read well the first time, not now (a card error): the defaults */
             memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
             keep_more(n);
+            keep_beta0_power(&s, n);
         }
     }
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
@@ -240,6 +249,7 @@ int settings_copy_load(void)
         s.starts = starts;
     }
     keep_more(n);
+    keep_beta0_power(&s, n);
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
     s.cp_ch = 0;                        /* the VFO at the restart, whatever an older copy says */

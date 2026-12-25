@@ -4,12 +4,17 @@
  * files (lang.h, BATT_*). */
 #include <stdint.h>
 
+#include "FreeRTOS.h"
+#include "task.h"
+
+#include "battery_est.h"
 #include "charger.h"
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
 #include "radio.h"
 #include "settings.h"
+#include "shackbox_battery.h"
 #include "theme.h"
 #include "battery_ui.h"
 #include "lang.h"
@@ -176,6 +181,35 @@ static void volts(char *t, int size, int mv)
     format(t, size, "%d.%02d V", mv / 1000, mv % 1000 / 10);
 }
 
+/* The pack time-left piece shown after "Battery" on the Power Source row
+ * (battery_est.h, #86): the figure ("  ~2 h 10 m", a trailing "?" when the
+ * estimate is low-confidence), a "measuring..." hint while the estimator
+ * still gathers data, or "" when it has no pack figure to give. @t is set to
+ * the piece (leading spaces included) or an empty string. The colour for the
+ * whole row goes to *col: by charge when a figure is known (red low, amber
+ * getting there), else the normal foreground. Receive/measure only. */
+static void battery_left_piece(char *t, int size, uint32_t *col)
+{
+    struct battery_est e;
+
+    *col = UI_FG;
+    t[0] = 0;
+    battery_est_read(&e, (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS);
+    if (e.kind == BATTERY_EST_MINUTES) {
+        char dur[24];
+
+        if (e.minutes >= 60)
+            format(dur, sizeof dur, tr(STR_BATT_LEFT_HM), e.minutes / 60, e.minutes % 60);
+        else
+            format(dur, sizeof dur, tr(STR_BATT_LEFT_M), e.minutes);
+        format(t, size, "  %s%s", dur, e.confidence == SBX_BATT_CONF_LOW ? "?" : "");
+        if (e.percent >= 0)
+            *col = e.percent <= 5 ? UI_RED : e.percent <= 15 ? UI_AMBER : UI_FG;
+    } else if (e.kind == BATTERY_EST_NONE || e.kind == BATTERY_EST_UNSETTLED) {
+        format(t, size, "  %s", tr(STR_BATT_LEFT_MEASURING));
+    }
+}
+
 void battery_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     int ky;
@@ -221,7 +255,7 @@ void battery_ui_update(void)
     };
     const struct charger_state *c = &charger;
     const char *state;
-    uint32_t colour;
+    uint32_t colour, pwr_col = UI_FG;   /* pwr_col: the Power Source row's, by charge on battery */
     char t[96], v[16];                  /* Japanese is longer */
     struct settings s;
     int pw = charger_power(), pct = charger_percent();
@@ -240,17 +274,22 @@ void battery_ui_update(void)
         lv_dropdown_set_selected(b.display, s.batt_bars ? 1 : 0);
     }
 
-    /* DC or USB from the input's voltage (charger.h CHARGER_DC_MV) */
+    /* DC or USB from the input's voltage (charger.h CHARGER_DC_MV); on the
+     * pack, the word "Battery" and the time left (battery_est.h) */
     if (!c->ok)
         format(t, sizeof t, "-");
     else if (pw == CHARGER_ON_DC)
         format(t, sizeof t, tr(STR_BATT_DC_V), c->vbus_mv / 1000, c->vbus_mv % 1000 / 100);
     else if (pw == CHARGER_ON_USB)
         format(t, sizeof t, tr(STR_BATT_USB_V), c->vbus_mv / 1000, c->vbus_mv % 1000 / 100);
-    else
-        format(t, sizeof t, "%s", tr(STR_BATT_BATTERY));
+    else {
+        char left[40];                  /* "  ~2 h 10 m?" or the measuring hint */
+
+        battery_left_piece(left, sizeof left, &pwr_col);
+        format(t, sizeof t, "%s%s", tr(STR_BATT_BATTERY), left);
+    }
     lv_label_set_text(b.power, t);
-    lv_obj_set_style_text_color(b.power, ui_c(pw == CHARGER_ON_BATTERY ? UI_FG : UI_CYAN), 0);
+    lv_obj_set_style_text_color(b.power, ui_c(pw == CHARGER_ON_BATTERY ? pwr_col : UI_CYAN), 0);
 
     if (!c->ok)
         state = tr(STR_BATT_THE_CHARGER_DOES_NOT), colour = UI_RED;

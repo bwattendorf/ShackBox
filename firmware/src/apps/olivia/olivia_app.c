@@ -9,6 +9,7 @@
 #include "app_kit.h"
 #include "gen_tx.h"
 #include "kit_page.h"
+#include "kit_station.h"
 #include "kit_tx.h"
 #include "lang.h"
 #include "log.h"
@@ -76,4 +77,5 @@ const struct app_def app_def = {
     .keep_tune = 1,
     .shell = &kit_page_shell,
     .page = &page,
+    .station = &kit_station,            /* the station page, from a call touched */
 };

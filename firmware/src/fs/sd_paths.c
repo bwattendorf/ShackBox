@@ -36,6 +36,7 @@ static const struct {
     [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
     [SDP_WINLINK] = { SDP_D_WINLINK, WL_DIR,     TOP },
     [SDP_MORSE]   = { SDP_D_MORSE,   MORSE_DIR,  TOP },
+    [SDP_DSC]     = { SDP_D_DSC,     DSC_DIR,    TOP },
 };
 
 static const struct {
@@ -66,6 +67,11 @@ static const struct {
     [SDF_HEARD]   = { HEARD_FILE,    SDP_CONFIG, 0 },
     [SDF_REFL]    = { REFL_FILE,     SDP_CONFIG, 1 },
     [SDF_DVDIR]   = { DVDIR_FILE,    SDP_CONFIG, 1 },
+    [SDF_ROUTE_GPX] = { ROUTE_FILE,  SDP_CONFIG, 1 },
+    [SDF_ROUTE_WPT] = { ROUTEW_FILE, SDP_CONFIG, 1 },
+    [SDF_DXC]     = { DXC_FILE,      SDP_CONFIG, 0 },
+    [SDF_NETS]    = { NETS_FILE,     SDP_CONFIG, 0 },
+    [SDF_NETVOICE] = { NETVOICE_FILE, SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

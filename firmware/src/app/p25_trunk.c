@@ -1,10 +1,12 @@
-/* P25 Phase 1 trunk following for the scanner: see p25_trunk.h.
- * Receive only: nothing here keys, transmits or touches a transmit
- * setting; it only says where to tune, and every tune goes through
- * radio_can_tune. */
+/* P25 Phase 1 trunk following for the scanner and the P25 TRUNK card app:
+ * see p25_trunk.h. Receive only: nothing here keys, transmits or touches a
+ * transmit setting; it only says where to tune (through the caller's tune
+ * callback, in the caller's receive mode), and every tune goes through the
+ * caller's can_tune gate. The engine names no radio mode, register or
+ * driver of its own, so it ports with the card app (docs/APP_PLATFORM.md
+ * "The portability rule"). */
 #include "p25_trunk.h"
 #include "lib.h"
-#include "radio.h"
 #include "shackbox_p25t.h"
 
 /* ------------------------------------------------------------ parsing */
@@ -349,6 +351,12 @@ static void parse_line(struct p25t_rd *rd, char *line)
             why = P25T_W_SET;
         else
             why = set_timer(c, f[1], v);
+    } else if (eq(f[0], "NAME")) {
+        /* NAME,<tg>,<text>: a talk group name. The P25 TRUNK card app reads
+         * these from the same file (apps/p25trunk) to show a name beside a
+         * talk group; the follower engine does not need them, so it skips
+         * the line without counting it bad. */
+        why = P25T_W_OK;
     } else {
         why = P25T_W_KEY;
     }
@@ -424,13 +432,14 @@ int p25_trunk_rx_range(uint32_t lo_hz, uint32_t hi_hz)
 }
 
 void p25_trunk_setup(struct p25_trunk *t, const struct p25t_conf *c,
-                     int (*can_tune)(uint32_t hz), void (*tune)(uint32_t hz, int mode))
+                     int (*can_tune)(uint32_t hz), void (*tune)(uint32_t hz, int mode), int tune_mode)
 {
     int i;
 
     memset(t, 0, sizeof *t);
     t->can_tune = can_tune;
     t->tune = tune;
+    t->tune_mode = tune_mode;
 
     sbx_p25t_init();                    /* empties the follower (receive ranges too) */
     for (i = 0; i < c->n_cc; i++)
@@ -489,7 +498,7 @@ int p25_trunk_poll(struct p25_trunk *t, uint32_t now_ms)
         return 0;
     }
     if (t->tune)
-        t->tune(tr.freq_hz, RADIO_P25);
+        t->tune(tr.freq_hz, t->tune_mode);
     t->tuned++;
     if (tr.kind == SBX_P25T_TUNE_VOICE)
         t->voice_tunes++;

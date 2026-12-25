@@ -84,11 +84,12 @@ enum {
 int upd_file_fits(const char *path, uint32_t size);
 
 /* @keys32: the trusted release public keys (1..4, 32 bytes each);
- * @installed_seq and @channel (0 release, 1 beta) the running release.
- * @work: @work_size bytes, at least upd_plan_size() + UPD_WORK_MIN, the
- * caller's until upd_end(). */
+ * @installed_seq and @channel (0 release, 1 beta) the running release;
+ * @model this build's radio model (UPD_MODEL, e.g. "IC-705"): a manifest
+ * for another model is refused (M1). @work: @work_size bytes, at least
+ * upd_plan_size() + UPD_WORK_MIN, the caller's until upd_end(). */
 int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t installed_seq,
-             int channel, uint8_t *work, uint32_t work_size);
+             int channel, const char *model, uint8_t *work, uint32_t work_size);
 
 /* Bytes of the work memory the planner takes (a multiple of 4). */
 uint32_t upd_plan_size(void);
@@ -129,6 +130,29 @@ int upd_install(int consent);
  * 0, or < 0 (-8 nothing to roll back; NOT_RESTORABLE: a kept file missing,
  * nothing changed). */
 int upd_rollback(void);
+
+/* --- the trial of a core-program install (APP.BIN / DSPPROG.BIN), H1 ---
+ * After such an install the swap leaves SHACKBOX/UPDATE/TRIAL.TXT: the new
+ * build is live but must prove it starts well. BOOT.BIN is never updated
+ * online (card only), so the loader that starts APP.BIN is unchanged. */
+
+/* 1 if a core install is on trial (TRIAL.TXT on the card and no cut
+ * swap/rollback to mend first): only looks, needs no library. */
+int upd_trial_needed(void);
+/* At start, when a trial is pending: count this boot attempt and, if the
+ * new build has not confirmed a good start within @budget boots, put the
+ * old version back by itself (upd_rollback, which restarts). 0 kept on
+ * trial (let the new build run and call upd_confirm), 1/0 reverted, < 0 a
+ * revert could not be done (a kept file missing: a card reader is needed).
+ * NOTE: this handles a new build that crashes back to the loader and keeps
+ * failing; a new build that HANGS without restarting needs the loader's
+ * own trial count and the hardware watchdog (docs/cloud/b4-update-fix.md,
+ * for Bruce). */
+int upd_trial_boot(int budget);
+/* The new build has run cleanly for a while: keep it and drop TRIAL.TXT
+ * and the boot count. The kept old version stays for a manual GO BACK. 0,
+ * or < 0. */
+int upd_confirm(void);
 
 /* the planner's state and reason (sbx_upd_state, sbx_upd_reason), and the
  * last card action's FAT error (0 none, E_FULL ...) */

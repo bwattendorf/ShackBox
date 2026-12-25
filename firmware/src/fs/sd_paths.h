@@ -27,29 +27,53 @@
 #define SDP_DSPPROG_MAX (256u * 1024u)  /* DSPPROG.BIN: read at most (dsp_files.c); the flash keeps 0x40000 */
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 #define SDP_APP_HAMCLOCK "HAMCLOCK.BIN" /* APPS\HAMCLOCK.BIN: the HamClock app (apps/hamclock) */
+#define SDP_APP_MAP     "MAP.BIN"       /* APPS\MAP.BIN: the offline street map app (apps/map) */
 #define SDP_APP_JS8     "JS8.BIN"       /* APPS\JS8.BIN: the JS8 app (apps/js8), MENU 2 > DIGITAL > JS8 */
 #define SDP_APP_NAVTEX  "NAVTEX.BIN"    /* APPS\NAVTEX.BIN: the NAVTEX page (apps/navtex) */
 #define SDP_APP_ACARS   "ACARS.BIN"     /* APPS\ACARS.BIN: the ACARS page (apps/acars) */
+#define SDP_APP_DSC     "DSC.BIN"       /* APPS\DSC.BIN: the marine DSC page (apps/dsc) */
 #define SDP_APP_FOX     "FOX.BIN"       /* APPS\FOX.BIN: the FOX page (apps/fox) */
 #define SDP_APP_SAT     "SAT.BIN"       /* APPS\SAT.BIN: the SAT page (apps/sat) */
 #define SDP_APP_HELL    "HELL.BIN"      /* Hellschreiber */
 #define SDP_APP_SSTV    "SSTV.BIN"      /* slow-scan TV pictures */
 #define SDP_APP_MORSE   "MORSE.BIN"     /* the Morse trainer */
 #define SDP_APP_POCSAG  "POCSAG.BIN"    /* pager messages (POCSAG) */
+#define SDP_APP_PACKET  "PACKET.BIN"    /* the packet monitor (apps/packet) */
 #define SDP_APP_AIS     "AIS.BIN"       /* ships by AIS */
 #define SDP_APP_DPMR    "DPMR.BIN"      /* dPMR calls */
 #define SDP_APP_RTTY    "RTTY.BIN"      /* RTTY */
 #define SDP_APP_PSK     "PSK.BIN"       /* PSK31 and PSK63 */
 #define SDP_APP_OLIVIA  "OLIVIA.BIN"    /* Olivia */
 #define SDP_APP_WEATHER "WEATHER.BIN"   /* weather over Wi-Fi */
+#define SDP_APP_DXC     "DXC.BIN"       /* DX cluster spots over Wi-Fi (receive only) */
 #define SDP_APP_ARDOP   "ARDOP.BIN"     /* ARDOP */
 #define SDP_APP_WINLINK "WINLINK.BIN"   /* Winlink mail */
 #define SDP_APP_WLGW    "WLGW.BIN"      /* the Winlink gateway list */
 #define SDP_APP_XARA    "XARA.BIN"      /* APPS\XARA.BIN: the XARA ARQ modem app (apps/xara); its picture on APPS */
 #define SDP_APP_FREEDV  "FREEDV.BIN"    /* APPS\FREEDV.BIN: the FreeDV app (apps/freedv); its picture on APPS */
+#define SDP_APP_BEACONS "BEACONS.BIN"   /* APPS\BEACONS.BIN: the NCDXF/IARU beacon monitor (apps/beacons) */
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_PROP    "PROP.BIN"      /* APPS\PROP.BIN: the HF propagation estimate app (apps/prop); its picture on APPS */
+#define SDP_APP_ROUTE   "ROUTE.BIN"     /* APPS\ROUTE.BIN: the route planner app (apps/route); its picture on APPS */
+#define SDP_APP_CUBESAT "CUBESAT.BIN"   /* APPS\CUBESAT.BIN: the 1200 bps BPSK satellite telemetry app (apps/cubesat); its picture on APPS */
+#define SDP_APP_P25TRUNK "P25TRUNK.BIN" /* APPS\P25TRUNK.BIN: the P25 Phase 1 trunk follower (apps/p25trunk), receive only */
+#define SDP_APP_AWARDS  "AWARDS.BIN"    /* APPS\AWARDS.BIN: the AWARDS page (apps/awards); its picture on APPS */
+#define SDP_APP_MESSAGES "MESSAGES.BIN" /* APPS\MESSAGES.BIN: the message forms app (apps/messages); its picture on APPS */
+/* MESSAGES.BIN's folder (apps/messages/msg_store.c): its own folder in
+ * \SHACKBOX, made by the app if missing (not a kind: only the app reads
+ * and writes it). Saved messages are MSGnnnnn.TXT (msg_form.c's name
+ * pattern); the two draft files keep a half-finished form so it survives a
+ * power cut */
+#define SDP_D_MESSAGES  "MESSAGES"
+#define SDP_MSG_RG_DRAFT  "RGDRAFT.TXT"  /* a radiogram being written */
+#define SDP_MSG_ICS_DRAFT "ICSDRAFT.TXT" /* an ICS-213 being written */
+#define SDP_APP_NETS    "NETS.BIN"      /* APPS\NETS.BIN: the net finder (apps/nets); its picture on APPS */
+#define SDP_APP_WWV     "WWV.BIN"       /* APPS\WWV.BIN: the WWV/WWVH time-signal app (apps/wwv); its picture on APPS */
+#define SDP_APP_SELCAL  "SELCAL.BIN"    /* APPS\SELCAL.BIN: the SELCAL alert page (apps/selcal); airband, RX only */
+#define SDP_APP_NWRSAME "NWRSAME.BIN"   /* APPS\NWRSAME.BIN: the NOAA Weather Radio SAME alert app (apps/nwrsame); its picture on APPS */
+#define SDP_APP_ALE     "ALE.BIN"       /* APPS\ALE.BIN: the 2G ALE receive app (apps/ale); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -89,23 +113,31 @@
 #define MEM_OLD_FILE    "MEMORY.OLD"    /* chirp_file.c: MEMORY.CSV as it was before an import, private */
 #define MEMEXT_OLD_FILE "MEMEXT.OLD"    /* chirp_file.c: MEMEXT.CSV as it was before an import, private */
 #define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, read only, private */
+#define TRUNK_FILE      "TRUNK.CSV"     /* P25TRUNK.BIN (apps/p25trunk): the P25 trunk follower's control channels, talk groups and names; read only, private */
 #define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
 #define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
 #define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > DIGITAL > EMERGENCY's nets, the operator's; read only, private */
 #define EMG_BATT_FILE   "EMBATT.CSV"    /* emg_card.c: ... the battery's voltage table, the operator's; read only */
 #define EMG_LOG_FILE    "EMLOG.TXT"     /* emg_card.c: ... the net log, a line an entry, appended; private */
 #define APPLOG_FILE     "APPLOG.ADI"    /* apps.c (SDP_LOGS): the contacts card apps hand back, ADIF, appended; private */
+#define CTY_FILE        "CTY.CSV"       /* AWARDS.BIN (SDP_CONFIG): the operator's AD1C Country Files prefix table, read only */
+#define AWARDS_EXPORT   "EXPORT.ADI"    /* AWARDS.BIN (SDP_LOGS): the ADIF export for upload on a PC, rewritten each export; private */
+#define AWARDS_MARK     "AWARDS.CFG"    /* AWARDS.BIN (SDP_LOGS): MARK=<n>, the last contact number exported; private */
 #define EMG_ADIF_FILE   "EMLOG.ADI"     /* emg_card.c: ... the same entries as ADIF, appended; private */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
 #define HOME_FILE       "HOME.CSV"      /* home.c */
 #define RPT_FILE        "RPT.CSV"       /* rpt_file.c, read only */
 #define REPEATER_FILE   "REPEATER.CSV"  /* rptdir_file.c: the repeater directory's list, yours, read only */
+#define ROUTE_FILE      "ROUTE.GPX"     /* route_file.c (ROUTE.BIN): your GPX track, read only */
+#define ROUTEW_FILE     "ROUTE.TXT"     /* route_file.c (ROUTE.BIN): your waypoint list (lat,lon a line), read only */
 #define DMM_FILE        "DMM.TXT"       /* dmm.c: HOST= and PORT=, read only */
 #define CALL_LOG_FILE   "CALLLOG.BIN"   /* call_log.c: the RX HISTORY */
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
 #define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
 #define SKIMCALL_FILE   "SKIMCALL.TXT"  /* CWSKIM.BIN (apps/cwskim): the calls the CW skimmer alerts on, read only */
+#define SELCAL_FILE     "SELCAL.TXT"    /* SELCAL.BIN (apps/selcal): tones=16|32 and target=ABCD, read only */
+#define COUNTIES_FILE   "COUNTIES.TXT"  /* NWRSAME.BIN (apps/nwrsame): the operator's SAME county codes (PSSCCC), read only */
 #define BBS_CFG_FILE    "BBS.CFG"       /* bbs_card.c (pkt_cfg.h): the packet BBS's AUTO limits, in the BBS folder */
 #define WINLINK_FILE    "WINLINK.TXT"   /* wl_cfg.c: Winlink settings and the operator's own API key, private, never logged */
 #define WLGW_FILE       "WLGW.BIN"      /* wlgw_run.c: the Winlink gateway list (SBXWLGW1, the library's), rewritten */
@@ -113,13 +145,19 @@
 #define WLGW_IMPORT     "WLGW.JSN"      /* ... a list you copy here (the Winlink API's JSON), read only */
 #define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
 #define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
-#define LOOKUPS_FILE    "LOOKUP.BIN"    /* lookup_ui.c (cfg_file.c): the LOOKUP popup, shackbox-modes' cache of call lookups, read only here */
+#define LOOKUPS_FILE    "LOOKUP.BIN"    /* stn_card.c: the station page's saved answers, shackbox-modes' cache of call lookups, read only here */
 #define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record */
 #define HEARD_FILE      "HEARD.BIN"     /* SET > Function > Heard Map's cached spots (SBHEARD1, app/heard.h heard_cache_*); to be written after a fetch and read at CLOCK once the HTTPS fetch is wired (docs/cloud/heard-fetch.md) */
 #define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
 #define DVDIR_FILE      "DVDIR.BIN"     /* dvdir_card.c: DV GW SETUP's LIST, the network directory (docs/DVDIR_FORMAT.md, tools/dvdir_fetch.py), read only */
+#define DXC_FILE        "DXC.TXT"       /* dxc_ui.c (cfg_file.c): DX CLUSTER's server and filters, yours */
+#define CUBESAT_CFG     "CUBESAT.TXT"   /* cubesat_rx.c: CUBESAT's settings, in CONFIG */
+#define CUBESAT_LOG     "CUBESAT.TXT"   /* cubesat_rx.c: the frames heard, in LOGS, private; CUBESAT.OLD the older part */
+#define CUBESAT_LOG_OLD "CUBESAT.OLD"
+#define NETS_FILE       "NETS.CSV"      /* apps/nets/nets_card.c: the NETS app's net list (docs/NETS.md), read only */
+#define NETVOICE_FILE   "NETVOICE.TXT"  /* net_voice_ui.c (cfg_file.c): NET VOICE's saved rooms (FAVORITES), yours */
 #define CODEPLUG_FILE   "CODEPLUG.BIN"  /* cp_card.c: the code plug (docs/CODEPLUG.md), the builder's card file, read only; \SHACKBOX\CONFIG only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
@@ -148,6 +186,9 @@
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */
 #define ACARS_FILE      "ACARS.TXT"     /* acars_rx.c: the messages, appended; ACARS1.TXT the older part */
 #define ACARS_FILE_OLD  "ACARS1.TXT"
+#define DSC_DIR         "DSC"           /* dsc_rx.c: marine DSC calls heard, private (SDP_DSC) */
+#define DSC_FILE        "DSC.TXT"       /* dsc_rx.c: the calls, appended; DSC1.TXT the older part */
+#define DSC_FILE_OLD    "DSC1.TXT"
 #define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c (SDP_LOGS): the contest log, appended; CONTnnnn.TXT older logs */
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */
@@ -205,6 +246,7 @@
 #define SDP_DIR_ENTRIES 256
 #define SDP_D_MORSE     "MORSE"         /* morse_card.c: the Morse trainer's files (docs/MORSE.md) */
 #define MORSE_DIR       "MORSE"         /* ... its old place, \IC-705\MORSE (made only if the new one cannot be) */
+#define SDP_D_DSC       "DSC"           /* dsc_rx.c: marine DSC calls heard (SDP_DSC) */
 #define SDP_MORSE_SET   "TRAINER.SET"   /* ... its settings, shackbox-modes' own file (not SETTINGS.BIN) */
 #define SDP_MORSE_PROG  "PROGRESS.BIN"  /* ... progress and high scores */
 #define SDP_MORSE_SCORE "SCORES.TXT"    /* ... the same as text, written whole */
@@ -219,6 +261,8 @@
 #define SDP_UPD_PENDING "PENDING.TXT"   /* ... the planner's: a swap in progress (tests/test_update.c checks */
 #define SDP_UPD_INSTALL "INSTALLD.TXT"  /* ... the installed release      these three against its actions) */
 #define SDP_UPD_PREV    "PREVIOUS.TXT"  /* ... the release kept to go back to */
+#define SDP_UPD_TRIAL   "TRIAL.TXT"     /* ... a core install on trial (H1): the new build must start well */
+#define SDP_UPD_TRYCNT  "TRYCOUNT.TXT"  /* ... the trial's boot-attempt count (one ASCII digit) */
 #define SDP_D_LANG      "LANG"          /* \SHACKBOX\LANG: language packs an update may bring (docs/UPDATE_MANIFEST.md) */
 #define SDP_D_UPD_IN    "IN"            /* ... \SHACKBOX\UPDATE\IN: a release copied in, for the console's test */
 #define SDP_UPD_IN_MF   "MANIFEST.TXT"  /* ... its manifest; its files under their card paths */
@@ -247,6 +291,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_TRACK,                          /* \SHACKBOX\LOGS\TRACK; \IC-705\TRACK */
     SDP_WINLINK,                        /* \IC-705\WINLINK (none before) */
     SDP_MORSE,                          /* \SHACKBOX\MORSE; \IC-705\MORSE */
+    SDP_DSC,                            /* \SHACKBOX\DSC; \IC-705\DSC */
     SDP_KINDS
 };
 
@@ -280,6 +325,11 @@ enum sdp_file {
     SDF_HEARD,                          /* HEARD.BIN, CONFIG, new (SET > Function > Heard Map's cached spots) */
     SDF_REFL,                           /* REFLECT.CSV, CONFIG, moved (the hotspot's reflector host list) */
     SDF_DVDIR,                          /* DVDIR.BIN, CONFIG, moved (DV GW SETUP's LIST: the network directory) */
+    SDF_ROUTE_GPX,                      /* ROUTE.GPX, CONFIG, moved (ROUTE.BIN: your GPX track) */
+    SDF_ROUTE_WPT,                      /* ROUTE.TXT, CONFIG, moved (ROUTE.BIN: your waypoint list) */
+    SDF_DXC,                            /* DXC.TXT, CONFIG, new (DX CLUSTER's server and filters) */
+    SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
+    SDF_NETVOICE,                       /* NETVOICE.TXT, CONFIG, new (NET VOICE's saved rooms) */
     SDF_FILES
 };
 

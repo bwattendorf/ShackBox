@@ -175,7 +175,7 @@ static const struct band_key {
 
 static const char *const mode_names[RADIO_MODES] = {
     "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "FreeDV",
+    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "RTTY-R", "FreeDV",
 };
 
 int radio_ui_band_key(uint32_t hz)
@@ -577,6 +577,7 @@ static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
     [RADIO_CW]   = { M_RF_POWER, M_KEY_SPEED, M_CW_PITCH, M_BKIN_DELAY },
     [RADIO_CWR]  = { M_RF_POWER, M_KEY_SPEED, M_CW_PITCH, M_BKIN_DELAY },
     [RADIO_RTTY] = { M_RF_POWER, M_TPF, M_NONE, M_MONITOR },
+    [RADIO_RTTYR] = { M_RF_POWER, M_TPF, M_NONE, M_MONITOR },
     [RADIO_AM]   = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
     [RADIO_FM]   = { M_RF_POWER, M_MIC_GAIN, M_TONE, M_MONITOR },     /* TONE: ours (tone_sql.h) */
     [RADIO_WFM]  = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
@@ -784,8 +785,22 @@ static struct ui_mode_item modes[RADIO_MODES] = {
     /* page 2: the digital voice modes (our DSP program's) */
     { "DV", "D-STAR", false }, { "DMR", 0, false }, { "YSF", "C4FM", false }, { "P25", 0, false },
     { "M17", 0, false }, { "NXDN-N", "4800", false }, { "NXDN", "9600", false },
+    { "RTTY-R", "FSK", false },         /* RTTY on the upper sideband, receive only; shown after RTTY (mode_tiles) */
     { "FreeDV", "700D", false },        /* its sub: the FreeDV mode now (open_mode_popup) */
 };
+/* the MODE popup's tiles in the order shown, not the enum's (which keeps
+ * RTTY-R late so saved mode bytes do not move, radio.h): RTTY-R right after
+ * RTTY, then WFM and the digital voice modes. FreeDV only in a build with
+ * its modem; else it is an app (FREEDV.BIN) and not a tile. */
+static const uint8_t mode_tiles[] = {
+    RADIO_LSB, RADIO_USB, RADIO_CW, RADIO_CWR, RADIO_RTTY, RADIO_RTTYR, RADIO_AM, RADIO_FM,
+    RADIO_WFM, RADIO_DV, RADIO_DMR, RADIO_YSF, RADIO_P25, RADIO_M17, RADIO_NXDN48, RADIO_NXDN96,
+#ifdef SBX_FREEDV
+    RADIO_FDV,
+#endif
+};
+#define MODE_SCREEN ((int)(sizeof mode_tiles / sizeof mode_tiles[0]))
+static struct ui_mode_item mode_shown[MODE_SCREEN];   /* modes[] in mode_tiles order, built at each open */
 /* the filters: known by their widths alone (the DSP's, any width it is
  * given), not numbered */
 static struct ui_filter_item filters[RADIO_FILTERS];
@@ -797,7 +812,8 @@ static const uint16_t filter_bw[RADIO_MODES][RADIO_FILTERS] = {
     [RADIO_LSB] = { 5000, 4000, 3000, 2400, 1800 },
     [RADIO_USB] = { 5000, 4000, 3000, 2400, 1800 },
     [RADIO_CW] = { 1200, 500, 250 },    [RADIO_CWR] = { 1200, 500, 250 },
-    [RADIO_RTTY] = { 2400, 500, 250 },  [RADIO_AM] = { 9000, 6000, 3000 },
+    [RADIO_RTTY] = { 2400, 500, 250 },  [RADIO_RTTYR] = { 2400, 500, 250 },
+    [RADIO_AM] = { 9000, 6000, 3000 },
     [RADIO_FM] = { 15000, 10000, 7000 },
     [RADIO_FDV] = { 2400 },             /* 300..2700 Hz, its one (radio.c modes[]) */
 };
@@ -846,27 +862,38 @@ static const char *mode_label(int mode)
     return n ? n : mode_names[mode];
 }
 
-static void mode_chosen(int mode)
-{
-    radio_request(tuned(), mode);
-}
-
-/* the modes: those the radio can do at this frequency. FreeDV (the last)
- * only in a build with its modem (FREEDV=1); else it is an app, FREEDV.BIN
- * (MENU > DIGITAL > APPS), and not on this screen */
-#ifdef SBX_FREEDV
-#define MODE_SCREEN RADIO_MODES
-#else
-#define MODE_SCREEN RADIO_FDV
-#endif
-static void open_mode_popup(void)
+/* the tile index (mode_tiles) of @mode, or -1 if it is not shown */
+static int mode_tile_of(int mode)
 {
     for (int i = 0; i < MODE_SCREEN; i++)
-        modes[i].enabled = radio_mode_ok(i, tuned());
+        if ((int)mode_tiles[i] == mode)
+            return i;
+    return -1;
+}
+
+static void mode_chosen(int tile)
+{
+    if (tile >= 0 && tile < MODE_SCREEN)
+        radio_request(tuned(), mode_tiles[tile]);
+}
+
+/* the MODE popup: its tiles in mode_tiles order (not the enum's), each
+ * enabled only where the radio can do it now. FreeDV is a tile only in a
+ * build with its modem (SBX_FREEDV); else it is an app, FREEDV.BIN (MENU >
+ * DIGITAL > APPS), and mode_tiles leaves it out. */
+static void open_mode_popup(void)
+{
+    for (int i = 0; i < MODE_SCREEN; i++) {
+        int m = mode_tiles[i];
+
+        mode_shown[i] = modes[m];
+        mode_shown[i].enabled = radio_mode_ok(m, tuned());
 #ifdef SBX_FREEDV
-    modes[RADIO_FDV].sub = radio_fdv_name(radio_fdv_mode());
+        if (m == RADIO_FDV)
+            mode_shown[i].sub = radio_fdv_name(radio_fdv_mode());
 #endif
-    ui_mode_popup_open(modes, MODE_SCREEN, tuned_mode(), where_text(), mode_chosen);
+    }
+    ui_mode_popup_open(mode_shown, MODE_SCREEN, mode_tile_of(tuned_mode()), where_text(), mode_chosen);
 }
 
 static void filter_chosen(int filter)

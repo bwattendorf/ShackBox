@@ -228,9 +228,19 @@ static void card_reset(void)
 
 /* app_tiles.c's table, three lines of it */
 static const struct app_tile tiles3[] = { { 1, "NAVTEX.BIN", 0 }, { 2, "XARA.BIN", 0 }, { 3, "JT9.BIN", 0 } };
-const struct app_tile *app_tile_at(int i) { return i >= 0 && i < 3 ? &tiles3[i] : 0; }
+/* many: a table of 40 lines, with XARA.BIN on line 33 (past 32 bits) */
+static const struct app_tile other = { 9, "OTHER.BIN", 0 };
+static int many;
+const struct app_tile *app_tile_at(int i)
+{
+    if (many)
+        return i < 0 || i >= 40 ? 0 : i == 33 ? &tiles3[1] : &other;
+    return i >= 0 && i < 3 ? &tiles3[i] : 0;
+}
 int app_tile_of(const char *file)
 {
+    if (many)
+        return !strcmp(file, "XARA.BIN") ? 33 : -1;
     for (int i = 0; i < 3; i++)
         if (!strcmp(tiles3[i].file, file))
             return i;
@@ -335,6 +345,14 @@ static void test_there(void)
     apps_scan();
     turns();
     CHECK_EQ(apps_there(2), 1);
+    /* more than 32 apps: line 33's file is line 33's, not line 1's */
+    many = 1;
+    apps_look();
+    apps_card_poll();
+    CHECK_EQ(apps_there(33), 1);
+    CHECK_EQ(apps_there(1), 0);
+    CHECK_EQ(apps_there(39), 0);
+    many = 0;
 }
 
 static void test_list(void)

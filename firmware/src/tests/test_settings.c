@@ -1083,6 +1083,35 @@ static void test_transmit_off(void)
     tx_enable_load(&s);
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
+    /* v0.6.0-beta.0's file (864 bytes): its 0 meant 1 %, and stays 1 %, as
+     * a start's file and as a copy; what its owner chose is kept; a later
+     * file's 0 (972 bytes, beta.2 and 3) is the default */
+    put_version = 3;
+    for (int k = 0; k < 6; k++) {
+        static const int size[6] = { 864, 864, 864, 972, 864, 972 };
+        static const uint8_t pct[6] = { 0, 1, 25, 0, 0, 0 }, want[6] = { 1, 1, 25, 0, 1, 0 };
+        static uint8_t f[972];
+
+        memset(f, 0, sizeof f);
+        f[345] = pct[k];
+        make_card();
+        restart();
+        if (k < 4) {
+            put_file("SETTINGS.BIN", 7, f, size[k], 3);
+            settings_load();
+        } else {
+            settings_load();
+            put_file("SETBAK.BIN", 7, f, size[k], 3);
+            CHECK_EQ(settings_copy_load(), 0);
+        }
+        settings_get(&s);
+        CHECK_EQ(s.tx_max_pct, want[k]);
+        tx_guard_set_enabled(1);
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_enabled(), 0);
+        CHECK_EQ(tx_guard_max_power(), want[k] ? want[k] : TX_GUARD_MAX_POWER_DEFAULT);
+    }
+    put_version = 1;
     /* the default itself: 100 % (Bruce, 2026-12-24: full power for the
      * v0.6.0 release; 1 % before) */
     CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);

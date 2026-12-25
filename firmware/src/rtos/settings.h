@@ -363,7 +363,8 @@ struct settings {
     uint8_t hsx_relay;                  /* 466: exactly 1: RF calls to the network */
     uint8_t hsx_rf_tx;                  /* 467: exactly 1: network calls asked on the air (bench lock still holds) */
     uint32_t hsx_rx_hz;                 /* 468: the simplex frequency the handheld uses; 0 not set */
-    uint32_t hsx_tg;                    /* 472: DMR talk group for calls from other modes; 0 none */
+    uint32_t hsx_tg;                    /* 472: DMR talk group for calls from other modes and Terminal; 0 none;
+                                           HSX_TG_PRIVATE set: a private call to that ID (a parrot's) */
     uint8_t hsx_cc;                     /* 476: DMR colour code 1..15; else 1 */
     uint8_t hsx_essid;                  /* 477: the DMR hotspot ID's suffix 0..99; else 0 */
     uint8_t hsx_tx_mode;                /* 478: HSM_* network calls go on the air in; else DMR */
@@ -713,6 +714,15 @@ static inline int settings_hw_wdt_on(const struct settings *s)
  * branch's byte and no older file (hs-transcode's own had 1 at 864) can
  * turn on a path that puts transcoded calls on the air */
 #define HSX_XCODE_ON 0x5A
+#define HSX_TG_PRIVATE 0x80000000u      /* older firmware reads it as out of range: none */
+static inline uint32_t settings_hsx_tg_id(const struct settings *s)
+{
+    return s->hsx_tg & ~HSX_TG_PRIVATE;
+}
+static inline int settings_hsx_tg_private(const struct settings *s)
+{
+    return (s->hsx_tg & HSX_TG_PRIVATE) != 0;
+}
 static inline int settings_hsx_xcode_on(const struct settings *s)
 {
     return s->hsx_xcode == HSX_XCODE_ON;

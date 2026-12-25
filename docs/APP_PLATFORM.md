@@ -112,6 +112,7 @@ goes to an app, and comes back OFF, as it did in beta.3.
 | the program | `app_kit.c` | tasks, console, card, power key, EXIT |
 | the radio | `kit_radio.h` | tune, S-meter, knobs, audio, scope; every call names a receiver |
 | a page | `kit_page.h` | the top line, title, note, dials and theme of a ShackBox page |
+| a station | `kit_station.h` | who a callsign is: ShackBox's station page over the app's |
 | the console's `ui` | `kit_ui.h` | touches, keys and `ui page`, for the self-test |
 | the launch block | `kit_launch.h` | arguments in, results out |
 | one decoder's task | `../rxkit/dig_app.h` | audio in, text and state out |
@@ -138,9 +139,12 @@ ShackBox does.
 choices (`dig_cfg.h`) and the AF GAIN, RF GAIN and SQL knobs. It never writes
 the station, the power or a limit.
 
-**Station lookup (issue #130), not built.** The plan is that a call sign
-touched anywhere opens one station page. The kit will give an app one call
-for it, so an app must not write a lookup of its own.
+**Station look-up (issue #130).** A callsign in an app opens the same station
+page as in ShackBox, through one call, `kit_station_open(call)`
+(`kit_station.h`); rows and decoded text open it by touch. An app must not
+write a look-up of its own. HAMCLOCK, JS8, JT9, CWSKIM, FREEDV, RTTY, PSK,
+OLIVIA, WINLINK and WL GATEWAYS use it. XARA does not: its modem needs all
+but a few KB of the RAM.
 
 ## The portability rule
 

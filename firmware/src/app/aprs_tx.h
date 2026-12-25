@@ -81,7 +81,26 @@ int aprs_tx_status(char *out, int size);
  * again), aprs_tx_stop (the page closed) and the rest (aprs_timer.h) */
 int aprs_tx_timer_start(int minutes);
 void aprs_tx_timer_stop(void);
-int aprs_tx_timer_on(void);             /* running */
+int aprs_tx_timer_on(void);             /* the timed beacon running */
 int aprs_tx_timer_minutes(void);        /* the last minutes started with (10 at first) */
+
+/* SmartBeaconing (#13, the APRS TX popup's SMART key): the position beacon
+ * sent when the GPS movement says to (fast = often, slow/parked = rarely, a
+ * sharp turn at once), through the same arming slot as the timed beacon (one
+ * at a time) but TXG_SRC_BEACON's limits. TXG_OK started, else why not, as
+ * aprs_tx_beacon (TXG_TX_OFF, TXG_LOCKED the bench lock or no call, TXG_NO_MODE
+ * not FM, GEN_TX_BUSY). Stopped by aprs_tx_smart_stop, aprs_tx_stop (the page
+ * closed), Transmit OFF, the dial or mode moved, or a beacon refused or cut.
+ * OFF at every power-on; never starts by itself. Bench-locked until Bruce's
+ * check (GEN_TX_BENCH_TBEACON). */
+int aprs_tx_smart_start(void);
+#define aprs_tx_smart_stop aprs_tx_timer_stop   /* one slot: the same stop */
+int aprs_tx_smart_on(void);             /* SmartBeaconing running */
+
+/* SmartBeaconing's movement decision, which uses the hard-float library
+ * (sbx_sb_*): call it ONLY from the aprs task (aprs_rx.c's aprs_task, which
+ * has the VFP), never the gui task. It sets an internal flag the gui task's
+ * poll reads. A no-op unless SmartBeaconing is running. */
+void aprs_smart_vfp(void);
 
 #endif

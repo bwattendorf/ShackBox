@@ -12,6 +12,7 @@
 #include "lang.h"
 #include "lib.h"
 #include "maiden.h"
+#include "kit_station.h"
 #include "popup.h"
 #include "settings.h"
 #include "theme.h"
@@ -219,6 +220,15 @@ static void on_row(lv_event_t *e)
     kit_note(t);
 }
 
+/* a row held: the gateway's station (a tap tunes) */
+static int pick_row(intptr_t i, struct stn_open *o)
+{
+    if (i < 0 || i >= u.rows)
+        return 0;
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", u.r[i].call);
+    return 1;
+}
+
 static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
@@ -372,6 +382,7 @@ static void rows_draw(void)
         lv_obj_set_style_bg_color(row, ui_c(0x34445C), LV_STATE_PRESSED);
         lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
         lv_obj_add_event_cb(row, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)n);
+        stn_touch(row, STN_HOLD, pick_row, n);
         lv_snprintf(t, sizeof t, "%-10s %4u.%03u %-10s %5u km %3d", g->call, (unsigned)(g->freq_hz / 1000000),
                     (unsigned)(g->freq_hz / 1000 % 1000), fam_name(g, f, sizeof f), (unsigned)(g->dist_m / 1000),
                     (int)g->bearing);

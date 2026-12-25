@@ -42,7 +42,7 @@ which those terms allow.
 |---|---|---|---|---|
 | ShackBox's changes | MIT, "Copyright (c) 2026 The ShackBox authors" (`LICENSE`) | everything changed since the fork | keep the notice | yes |
 | Open705 (va3bpf) | MIT, "Copyright (c) 2026 The Open705 authors" (`LICENSE`) | `src/`, `tools/`, `hook/`, `fpga/`, `card/`, `build.py`; files without their own header | keep the notice (kept next to ours in `LICENSE`, `NOTICE.md`) | yes |
-| OpenDMR files by VA3BPF | BSD-style, 3 clauses **plus a 4th: no commercial use** (quoted below) | `src/modes/`: `crc`, `dmr_l2`, `dstar_core`, `dstar_demod`, `fsk4`, `m17_core`, `m17_demod`, `nxdn_core`, `ysf_core` (`.c` and `.h`), `firacc.h`; `src/vocoder/c2dec.c`, `c2dec.h` (21 files) | keep the header in the source; reproduce notice, conditions and disclaimer with the binary; do not use the holder's name to endorse; **no commercial use without written permission** | **no** |
+| OpenDMR files by VA3BPF | BSD-style, 3 clauses **plus a 4th: no commercial use** (quoted below) | `src/modes/`: `crc`, `dmr_l2`, `dstar_core`, `dstar_demod`, `fsk4`, `m17_core`, `m17_demod`, `nxdn_core`, `ysf_core` (`.c` and `.h`), `firacc.h`; `src/vocoder/c2dec.c`, `c2dec.h` (21 files) | keep the header in the source; reproduce notice, conditions and disclaimer with the binary; do not use the holder's name to endorse; **no commercial use without written permission** (VA3BPF granted ShackBox's free distribution 2026-12-25; see "Open questions" 2) | **no** (ShackBox's free release: yes, per that permission) |
 | Other OpenDMR ports by VA3BPF without a licence header | MIT, as Open705 (`NOTICE.md`: "the licence in each file's header"; with no header, the project's) | the rest of `src/modes/` and `src/vocoder/` (AMBE+2, IMBE, Codec 2 encoder), `src/dsp/armlink.c` | as MIT | yes |
 | mbelib | ISC, "Copyright (C) 2010 mbelib Author" | tables and parameter decoding in `src/vocoder/` (`ambe_tables.c`, `ambe_dstar_tables.c`, `ambe_parms.c`, `imbe_tables.c`, `imbe_parms.c`) | notice and permission in all copies | yes (licence); see "Patents" |
 | DSD | ISC, "Copyright (C) 2010 DSD Author" | interleave tables in `src/vocoder/ambe_frame.c`, `src/modes/p25_frame.c` | notice and permission in all copies | yes |
@@ -69,7 +69,7 @@ which those terms allow.
 | Rust `core`, `compiler_builtins` (1.97.0) | MIT OR Apache-2.0 (used under MIT); Unicode tables Unicode-3.0 | linked by the `no_std` staticlib | keep the notices | yes |
 | libgcc (arm-none-eabi-gcc 9-2020-q2) | GPL-3.0 with the GCC Runtime Library Exception 3.1 | `-lgcc` in BOOT.BIN, APP.BIN, hook.bin | none for the binaries (the exception) | yes |
 | ShackBox's SHARC C runtime (`src/dsp/rt`: `crt0.s`, `start.c`, `exit.c`, `divsi3.c`) | MIT, "Copyright (c) 2026 ShackBox contributors" | linked into DSPPROG.BIN by `tools/sharc/build_dsp.py` (the default, `--runtime ours`) | keep the notice | yes |
-| sharc-toolchain runtime start-up (`crt0_21478.s`, `start.c`, `libc/exit.c`, `libgcc/divsi3.c`) | **not stated** in those files | **not in a release**: linked only by `build_dsp.py --runtime toolchain`, kept for A/B tests | do not ship a DSPPROG.BIN built that way | unknown |
+| sharc-toolchain runtime start-up (`crt0_21478.s`, `start.c`, `libc/exit.c`, `libgcc/divsi3.c`) | **MIT** since sharc-toolchain `0ceb97b` (VA3BPF rewrote them, 2026-12-25; va3bpf/sharc-toolchain#1); earlier commits state no licence | **not in a release**: linked only by `build_dsp.py --runtime toolchain`, kept for A/B tests; rebuild against `0ceb97b` to pick up the MIT files | keep the notice if ever shipped; our own `src/dsp/rt` ships instead | yes (at `0ceb97b`) |
 | package decoder (sq6emm) | MIT (`decoder/LICENSE`) | `decoder/`; tools in the archive only | keep `decoder/LICENSE` with it | yes |
 | Open705's FPGA design (VA3BPF) | MIT, "Copyright (c) 2026 The Open705 authors" | `FPGATEST.BIN` (ShackBox's fixed2 build of the design, branch `fpga-fixed2`) and `FPGA/VA3BPF.BIN` (Open705 v0.3.0's bitstream, commit `5c13e93`, unchanged), on the card the website makes | keep the notice | yes |
 | OpenStreetMap data | ODbL 1.0 | **not shipped**: the library's map tools read data the user fetches; a map made from it needs "(c) OpenStreetMap contributors" | n/a for the release | n/a |
@@ -199,8 +199,24 @@ linking exception and is not linked into DSPPROG.BIN today.
    is Open705's own (MIT), not the toolchain's `sharc21478.ach`. Not yet
    proven on a radio: that DSPPROG.BIN built this way boots, makes audio
    and decodes as before (see `src/dsp/rt/README.md`).
-2. **The non-commercial clause** (above): a written word from VA3BPF that
-   ShackBox, MIT and free, may carry the 21 files would remove any doubt.
+   Upstream also resolved (VA3BPF, by email/issue #75, 2026-12-25): he
+   rewrote `start.c`, `exit.c`, `divsi3.c` and `crt0_21478.s` (plus
+   `noctors.c`) anew and relicensed them MIT (sharc-toolchain `0ceb97b`,
+   va3bpf/sharc-toolchain#1; Open705 builds its DSP program with it from
+   #78), so the A/B `--runtime toolchain` path is MIT too once DSPPROG is
+   rebuilt against `0ceb97b`. The rest of that runtime stays upstream and
+   unlicensed — `malloc`, the string functions, `putchar`, the `long long`
+   helpers and the C++ runtime — but our program links none of them; run
+   `coff21k.py syms` to confirm before shipping a toolchain-built DSPPROG.
+2. **The non-commercial clause: permission granted (VA3BPF, by email/issue
+   #75, 2026-12-25).** Junqiang Shi (VA3BPF), the OpenDMR copyright holder,
+   permits ShackBox to distribute binaries that contain the 21 files
+   (`APP.BIN`) in its releases, on these terms: free of charge and not
+   sold; their copyright notice and licence kept; and ShackBox's notices
+   stating these parts are under the OpenDMR licence (incl. its clause 4),
+   not MIT. ShackBox-only and non-transferable; anyone else's commercial
+   use still needs his written permission. Keep this permission text with
+   the clause-4 statement in `THIRD_PARTY_NOTICES.txt`.
 3. **mbelib and DSD notices** were not compared with the upstream
    `COPYRIGHT` files (no network in this audit); the ISC text in
    `THIRD_PARTY_NOTICES.txt` is the standard one with the holders as the

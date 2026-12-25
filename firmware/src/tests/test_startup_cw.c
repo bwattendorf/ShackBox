@@ -25,6 +25,9 @@
 #include <stdlib.h>
 #include "rtos.h"
 #include "host.h"
+#include "dials.h"
+#include "input.h"
+#include "keys.h"
 #include "../app/morse_play.c"
 #include "../app/startup_cw.c"
 #include "tx_guard.h"
@@ -153,6 +156,10 @@ static int day_no(int y, int mo, int d)
     return n + d - 1;
 }
 
+static const struct input_event a_key = { .type = INPUT_KEY, .id = KEY_EXIT, .value = 1 };
+static const struct input_event af_turn = { .type = INPUT_DIAL, .id = DIAL_AF, .value = 1 };
+static const struct input_event multi_turn = { .type = INPUT_DIAL, .id = DIAL_MULTI, .value = 1 };
+
 static void test_date(void)
 {
     /* the edges, UTC itself */
@@ -160,19 +167,24 @@ static void test_date(void)
     CHECK(startup_cw_date_ok(2026, 12, 24, 0, 0, 0));
     CHECK(startup_cw_date_ok(2026, 12, 24, 12, 0, 0));
     CHECK(startup_cw_date_ok(2026, 12, 25, 23, 59, 0));
-    CHECK(!startup_cw_date_ok(2026, 12, 26, 0, 0, 0));
+    CHECK(startup_cw_date_ok(2026, 12, 26, 0, 0, 0));       /* to New Year's Day (Bruce 2026-12-25) */
+    CHECK(startup_cw_date_ok(2026, 12, 31, 23, 59, 0));
+    CHECK(startup_cw_date_ok(2027, 1, 1, 23, 59, 0));
+    CHECK(!startup_cw_date_ok(2027, 1, 2, 0, 0, 0));
     /* -05:00 (-20 quarter hours): the local date, not UTC's */
-    CHECK(startup_cw_date_ok(2026, 12, 26, 3, 0, -20));     /* Dec 25 22:00 local */
+    CHECK(startup_cw_date_ok(2027, 1, 2, 3, 0, -20));       /* Jan 1 22:00 local */
+    CHECK(startup_cw_date_ok(2027, 1, 1, 3, 0, -20));       /* Dec 31 22:00 local */
     CHECK(!startup_cw_date_ok(2026, 12, 24, 2, 0, -20));    /* Dec 23 21:00 local */
     CHECK(!startup_cw_date_ok(2026, 12, 24, 4, 59, -20));   /* Dec 23 23:59 */
     CHECK(startup_cw_date_ok(2026, 12, 24, 5, 0, -20));     /* Dec 24 00:00 */
-    CHECK(startup_cw_date_ok(2026, 12, 26, 4, 59, -20));    /* Dec 25 23:59 */
-    CHECK(!startup_cw_date_ok(2026, 12, 26, 5, 0, -20));    /* Dec 26 00:00 */
+    CHECK(startup_cw_date_ok(2027, 1, 2, 4, 59, -20));      /* Jan 1 23:59 */
+    CHECK(!startup_cw_date_ok(2027, 1, 2, 5, 0, -20));      /* Jan 2 00:00 */
     /* +05:30 (22) and +14:00 (56): local Dec 24 starts on UTC's Dec 23 */
     CHECK(!startup_cw_date_ok(2026, 12, 23, 18, 29, 22));
     CHECK(startup_cw_date_ok(2026, 12, 23, 18, 30, 22));
-    CHECK(startup_cw_date_ok(2026, 12, 25, 18, 29, 22));
-    CHECK(!startup_cw_date_ok(2026, 12, 25, 18, 30, 22));
+    CHECK(startup_cw_date_ok(2027, 1, 1, 18, 29, 22));
+    CHECK(!startup_cw_date_ok(2027, 1, 1, 18, 30, 22));
+    CHECK(startup_cw_date_ok(2026, 12, 31, 18, 30, 22));    /* Jan 1 00:00 local */
     CHECK(startup_cw_date_ok(2026, 12, 23, 10, 0, 56));
     CHECK(!startup_cw_date_ok(2026, 12, 23, 9, 59, 56));
     /* other years, other months */
@@ -180,10 +192,14 @@ static void test_date(void)
         CHECK(startup_cw_date_ok(y, 12, 24, 12, 0, 0));
         CHECK(startup_cw_date_ok(y, 12, 25, 12, 0, 0));
         CHECK(!startup_cw_date_ok(y, 12, 23, 12, 0, 0));
-        CHECK(!startup_cw_date_ok(y, 12, 26, 12, 0, 0));
+        CHECK(startup_cw_date_ok(y, 12, 26, 12, 0, 0));
+        CHECK(startup_cw_date_ok(y, 1, 1, 12, 0, 0));
+        CHECK(!startup_cw_date_ok(y, 1, 2, 12, 0, 0));
+        CHECK(!startup_cw_date_ok(y, 2, 1, 12, 0, 0));
+        CHECK(!startup_cw_date_ok(y, 12, 1, 12, 0, 0));
         CHECK(!startup_cw_date_ok(y, 11, 24, 12, 0, 0));
         CHECK(!startup_cw_date_ok(y, 1, 25, 12, 0, 0));
-        CHECK(!startup_cw_date_ok(y, 12, 31, 23, 0, 4));   /* New Year, never */
+        CHECK(startup_cw_date_ok(y, 12, 31, 23, 0, 4));    /* New Year */
     }
     /* not a date: no */
     CHECK(!startup_cw_date_ok(1999, 12, 24, 12, 0, 0));
@@ -192,18 +208,19 @@ static void test_date(void)
     CHECK(!startup_cw_date_ok(2026, 12, 24, 24, 0, 0));
     CHECK(!startup_cw_date_ok(2026, 12, 24, 12, 60, 0));
     CHECK(!startup_cw_date_ok(2026, 12, 24, 12, 0, 65));
-    /* every quarter hour of UTC's Dec 20..29, every offset -14..+14 h,
+    /* every quarter hour of UTC's Dec 20..Jan 5, every offset -14..+14 h,
      * 2026 and 2028 (a leap year), against a plain day count */
     for (int y = 2026; y <= 2028; y += 2)
-        for (int d = 20; d <= 29; d++)
+        for (int d = 20; d <= 36; d++)     /* 32: January 1 */
             for (int m = 0; m < 1440; m += 15)
                 for (int q = -56; q <= 56; q++) {
-                    int abs_m = day_no(y, 12, d) * 1440 + m + q * 15;
+                    int ty = d > 31 ? y + 1 : y, tm = d > 31 ? 1 : 12, td = d > 31 ? d - 31 : d;
+                    int abs_m = day_no(ty, tm, td) * 1440 + m + q * 15;
                     int ld = abs_m >= 0 ? abs_m / 1440 : -1;
-                    int want = ld == day_no(y, 12, 24) || ld == day_no(y, 12, 25);
+                    int want = ld >= day_no(y, 12, 24) && ld <= day_no(y + 1, 1, 1);
 
-                    if (startup_cw_date_ok(y, 12, d, m / 60, m % 60, q) != want) {
-                        CHECK_EQ(startup_cw_date_ok(y, 12, d, m / 60, m % 60, q), want);
+                    if (startup_cw_date_ok(ty, tm, td, m / 60, m % 60, q) != want) {
+                        CHECK_EQ(startup_cw_date_ok(ty, tm, td, m / 60, m % 60, q), want);
                         printf("  %d-12-%d %02d:%02d UTC, offset %d q\n", y, d, m / 60, m % 60, q);
                         return;
                     }
@@ -465,7 +482,7 @@ static void stop_by(int how)
     run_ms(STARTUP_CW_SETTLE_MS + 1500);
     CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
     switch (how) {
-    case 0: startup_cw_input(); break;                  /* a key, dial or touch (show_input) */
+    case 0: startup_cw_input(&a_key); break;                  /* a key, dial or touch (show_input) */
     case 1: morse_play_cut(); break;                    /* the PTT (main.c: radio_ptt_held) */
     case 2: CHECK_EQ(morse_play_paddle(1, 1), 1); break; /* the paddle: passed on, as ever */
     case 3: radio_tx.on = 1; break;                     /* transmitting (some other way) */
@@ -516,7 +533,7 @@ static void test_left_out(void)
     offset_q = -20;
     run_ms(STARTUP_CW_SETTLE_MS + 500);
     CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
-    startup_cw_input();
+    startup_cw_input(&a_key);
     /* no clock at all: waited for, then left out, silent */
     power_up(2026, 12, 24, 12, 0);
     gps.time_ok = clock_on = 0;
@@ -541,7 +558,20 @@ static void test_left_out(void)
     gps.time_ok = clock_on = 1;
     run_ms(500);
     CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
-    startup_cw_input();
+    startup_cw_input(&a_key);
+    /* the AF knob, before it and while it plays: the volume, no more (HW
+     * 2026-12-25: turned up to hear it, it stopped); another dial stops it */
+    power_up(2026, 12, 25, 20, 0);
+    radio_up();
+    startup_cw_input(&af_turn);
+    run_ms(STARTUP_CW_SETTLE_MS + 500);
+    CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
+    startup_cw_input(&af_turn);
+    run_ms(200);
+    CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
+    CHECK(morse_play_greeting());
+    startup_cw_input(&multi_turn);
+    CHECK_EQ(startup_cw_state(), SCW_S_DONE);
     /* AF 0, the headset alone, back from an app, touched first, OFF */
     power_up(2026, 12, 24, 12, 0);
     radio_up();
@@ -561,7 +591,7 @@ static void test_left_out(void)
     power_up(2026, 12, 24, 12, 0);
     radio_up();
     run_ms(1000);
-    startup_cw_input();
+    startup_cw_input(&a_key);
     run_ms(STARTUP_CW_SETTLE_MS);
     CHECK_EQ(startup_cw_last_why(), SCW_TOUCHED);
     power_up(2026, 12, 24, 12, 0);

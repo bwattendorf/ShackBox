@@ -18,6 +18,8 @@
 #include "radio.h"
 #include "settings.h"
 #include "shackbox_contest.h"
+#include "stn_offer.h"
+#include "stn_touch.h"
 #include "theme.h"
 #include "timeset.h"
 
@@ -133,6 +135,7 @@ static void live(const char *call, const char *exch, char *note, int size, uint3
     char rcvd[CONTEST_RCVD_MAX + 1];
     int chk, r;
 
+    stn_offer_call(call);               /* who it is, offered: never put into the exchange */
     if (!call[0])
         return;
     if (!contest_call_ok(call)) {
@@ -491,6 +494,17 @@ static void on_box(lv_event_t *e)
     u.seq_shown = 0;
 }
 
+/* a contact in the list touched: its station */
+static int pick_recent(intptr_t r, struct stn_open *o)
+{
+    struct contest_book *b = bk();
+
+    if (!b || r >= b->n)
+        return 0;
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", b->q[b->n - 1 - (int)r].call);
+    return 1;
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -595,8 +609,10 @@ void contest_ui_build(lv_obj_t *root, int top, void (*exit)(void))
             word[n] = 0;
             u.head[c] = text(root, cx[c], y, cw[c], &ui_font_semi_12, UI_DIM);
             lv_label_set_text(u.head[c], word);
-            for (int i = 0; i < RECENT; i++)
+            for (int i = 0; i < RECENT; i++) {
                 u.recent[i][c] = text(root, cx[c], y + 16 + i * ROW_H, cw[c], &ui_font_semi_14, UI_FG);
+                stn_touch(u.recent[i][c], STN_TAP, pick_recent, i);
+            }
             if (c == COLS - 1) {
                 lv_obj_set_style_text_align(u.head[c], LV_TEXT_ALIGN_RIGHT, 0);
                 for (int i = 0; i < RECENT; i++)
@@ -799,6 +815,7 @@ void contest_ui_update(void)
 
     if (!u.built)
         return;
+    stn_offer_poll();
     contest_card_status(&s);
     card_news(&s);
     export_step();

@@ -348,6 +348,11 @@ void radio_init(void)
     tx_calibration();
     rx_calibration();
     sub_lmx_init();                     /* the V/UHF LO, now that all of the above is up */
+    /* The front end's DACs and frames once more. After a power-off the set-up
+     * above, before stock_outputs(), does not hold: 144 and 430 MHz deaf
+     * until a warm restart; this step alone brings them back [HW,
+     * 2026-12-25]. The first stays: the drive at 0 as early as may be. */
+    rf_init();
     radio.rf_gain = 255;                /* as 2300FF03 above */
     radio.bt_volume = 0x33;             /* as 52808033 above */
     radio.smeter = -1;                  /* no status word yet */
@@ -780,6 +785,11 @@ static const struct {
                      { 0x2042983C, 0x2103C20A, 0x2103C205 }, 0x22020213, 0, 0x4201C222 },
     [RADIO_RTTY] = { 6, 0x09, { 0x00, 0x03, 0x05 }, 0x1100084D,
                      { 0x2042D088, 0x210DD20A, 0x210DD205 }, 0x22040413, 0, 0x4221C222 },
+    /* RTTY-R: RTTY's words, our DSP program's mode code 0x05 (RX_RTTYR,
+       dsp/rx.h), so the SHARC's ssb.c hears the upper sideband (mark 2125);
+       receive only (tx_guard_emission has no case for it: TXG_NO_MODE) */
+    [RADIO_RTTYR] = { 6, 0x09, { 0x00, 0x03, 0x05 }, 0x1100084D,
+                      { 0x2042D088, 0x210DD20A, 0x210DD205 }, 0x22050513, 0, 0x4221C222 },
     [RADIO_AM]   = { 5, 0x03, { 0x09, 0x0B, 0x0D }, 0x11000000,
                      { 0x200118B4, 0x20019078, 0x2002083C }, 0x220A0A13, 0, 0x4201C222 },
     [RADIO_FM]   = { 6, 0x03, { 0x00, 0x00, 0x00 }, 0x11000000,
@@ -990,7 +1000,7 @@ int radio_pbt_ok(int mode)
     if (ssb_rx_active(mode, dsp_from_sd))
         return 0;                       /* DSB, ISB: fixed passbands (ssb_rx.h) */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
-           mode == RADIO_RTTY;
+           mode == RADIO_RTTY || mode == RADIO_RTTYR;
 }
 
 int radio_shape_of(int mode)
@@ -2523,7 +2533,7 @@ int radio_tx_po_mw(int band, int forl)
  * steps, integer for integer: K = 85 p2 / (p3 - p1 p2 / p0), then
  * (REFL - FORL p1 / p0) K / 4, against 64 FORL. 0 below FORL 20 or under
  * the 50-ohm line; -1 with no calibration. */
-int radio_tx_gamma(int band, int forl, int refl)
+static int gamma_of(int band, int forl, int refl)
 {
     int g = bias_group(band);
     const uint16_t *p;
@@ -2547,6 +2557,12 @@ int radio_tx_gamma(int band, int forl, int refl)
     if (d > forl * 64)
         return 1023;
     return d * 1023 / (forl * 64);
+}
+
+/* the same, a REFL at the end of its scale counted as a total reflection */
+int radio_tx_gamma(int band, int forl, int refl)
+{
+    return tx_guard_gamma_refl(gamma_of(band, forl, refl), refl);
 }
 
 /* SWR x 10 from |G| x 1023; 999 for a total reflection */
@@ -2703,7 +2719,7 @@ void radio_tx_swr_fast(void)
         return;
     f = (int)adc_read(2);               /* FORL */
     r = (int)adc_read(3);               /* REFL */
-    if (tx_guard_swr_fast(radio_tx_gamma(radio.band, f, r), f))
+    if (tx_guard_swr_fast_at(gamma_of(radio.band, f, r), f, tx_guard_refl_full(r)))
         radio_tx_force_off(1);
 }
 
@@ -2753,7 +2769,7 @@ static void tx_on(void)
         alc_word();                     /* SSB's and AM's peak (the ALC) */
         comp_word();                    /* and COMP */
     }
-    {   /* the drive from the MIN point up, a step a poll (tx_poll) */
+    {   /* the drive from the MIN point up, TX_GUARD_SLEW_UP steps a poll (tx_poll) */
         int g = bias_group(band);
         uint8_t to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : cal_power[g][0];
 
@@ -3000,25 +3016,20 @@ int radio_tx_possible(void)
  * circuit that does it for us): every poll while transmitting (10 ms),
  * from the meters tx_meters just read.
  *
- * - The reflected power: over PROTECT_REFL_MW the drive steps down an
- *   eighth a poll (over PROTECT_HARD_MW it is halved: from 10 W into an
+ * - The reflected power: over TXG_PROTECT_REFL_MW the drive steps down an
+ *   eighth a poll (over TXG_PROTECT_HARD_MW it is halved: from 10 W into an
  *   open or a short down to about 1 W in a few polls, not 10 to 20),
- *   and back up a step a poll once under
- *   PROTECT_BACK_MW, to what RF POWER asks. A high SWR alone never ends
+ *   and back up a step a poll (tx_guard_climb) once under
+ *   TXG_PROTECT_BACK_MW, to what RF POWER asks. A high SWR alone never ends
  *   a transmission: an antenna tuner needs a carrier into the mismatch
  *   to tune, and gets it, folded back to about 1 W; tuned, the power
  *   comes back by itself.
- * - The PA's current (IDL): over PROTECT_FOLD_MA the drive steps down the
+ * - The PA's current (IDL): over TXG_PROTECT_FOLD_MA the drive steps down the
  *   same way; over PROTECT_TRIP_MA for PROTECT_POLLS polls running the
  *   transmission ends (radio_tx_tripped says so).
  * The limits are ours, not stock's (not known yet). Without the SWR or
  * Po calibration in the EEPROM, |G| over SWR 2.5 folds back instead. */
-#define PROTECT_REFL_MW  1000           /* reflected power: fold back over this */
-#define PROTECT_HARD_MW  2000           /* ... over this, the drive halved at once */
-#define PROTECT_BACK_MW  700            /* ... and back up under this */
-#define PROTECT_FOLD_G   438            /* no Po table: |G| x 1023 at SWR 2.5 */
-#define PROTECT_BACK_G   341            /* ... and SWR 2.0 */
-#define PROTECT_FOLD_MA  2600
+/* the fold back's limits and its steps: tx_guard.h TXG_PROTECT_*, tx_guard_protect */
 #define PROTECT_TRIP_MA  3200
 #define PROTECT_POLLS    3
 
@@ -3037,13 +3048,16 @@ static char tripped[24];
 static int tx_protect(uint8_t *drive)
 {
     static int ma_over, folding;
+    static struct tx_guard_protect prot;
     int band = radio.band, g = radio_tx_gamma(band, radio_tx.now[0], radio_tx.now[1]);
     int ma = radio_tx_id_ma(radio_tx.now[2]), po = radio_tx_po_mw(band, radio_tx.now[0]);
-    int target = tx_drive_of(band, radio_tx_power), d = radio_tx.drive, high, low, hard = 0;
+    int target = tx_drive_of(band, radio_tx_power), d = radio_tx.drive, refl = -1;
 
     *drive = radio_tx.drive;
-    if (radio_tx.ms_on == 0)            /* a new transmission */
+    if (radio_tx.ms_on == 0) {          /* a new transmission */
         ma_over = folding = 0;
+        memset(&prot, 0, sizeof prot);
+    }
     radio_tx.ms_on++;
     ma_over = ma >= PROTECT_TRIP_MA ? ma_over + 1 : 0;
     if (ma_over >= PROTECT_POLLS) {
@@ -3054,31 +3068,14 @@ static int tx_protect(uint8_t *drive)
              radio_tx.now[1], radio_tx.now[2], d);
         return 1;
     }
-    if (g < 0) {                        /* no SWR calibration: the current alone */
-        high = 0, low = 1;
-    } else if (po >= 0) {               /* the reflected power, mW: Po |G|^2 */
-        int refl = (int)((int64_t)po * g * g / (1023 * 1023));
-
-        high = refl > PROTECT_REFL_MW, low = refl < PROTECT_BACK_MW;
-        hard = refl > PROTECT_HARD_MW;
-    } else {
-        high = g >= PROTECT_FOLD_G, low = g < PROTECT_BACK_G;
-    }
-    if (hard || high || ma >= PROTECT_FOLD_MA)      /* why, for the screen */
-        radio_tx_fold = hard || high ? RADIO_FOLD_SWR : RADIO_FOLD_CURRENT;
+    if (g >= 0 && po >= 0)              /* the reflected power, mW: Po |G|^2 */
+        refl = (int)((int64_t)po * g * g / (1023 * 1023));
+    d = tx_guard_protect(&prot, radio_tx.drive, (uint8_t)target, g, refl, ma, radio_tx.now[0]);
+    if (prot.why != TXG_PROTECT_OK)     /* why, for the screen */
+        radio_tx_fold = prot.why == TXG_PROTECT_SWR ? RADIO_FOLD_SWR : RADIO_FOLD_CURRENT;
     radio_tx_fold_swr = radio_tx_swr_x10(g);
     radio_tx_fold_ma = ma;
     radio_tx_swr = radio_tx.now[0] > 20 ? radio_tx_fold_swr : -1;
-    if (hard)
-        d /= 2;                         /* far over: halved */
-    else if (high || ma >= PROTECT_FOLD_MA)
-        d -= d / 8 > 0 ? d / 8 : 1;     /* fold back */
-    else if (low && d < target)
-        d++;                            /* and back */
-    if (d > target)
-        d = target;                     /* RF POWER turned down meanwhile */
-    if (d < 0)
-        d = 0;
     if (d != radio_tx.drive) {
         if (d < radio_tx.drive && !folding)
             LOGW("TX: folding back (SWR %d/10, Po %d mW, %d mA)", radio_tx_swr_x10(g), po, ma);
@@ -3527,7 +3524,7 @@ static int tx_poll(void)
         radio_tx_hold = 0;
     }
     if (!tx_cut) {
-        /* the drive toward its target, one step a poll (tx_guard_slew),
+        /* the drive toward its target, a few steps a poll (tx_guard_slew),
            and never above what the PA's protection allows: the lower of
            the two wins */
         uint8_t d = tx_guard_slew(radio_tx.drive, tx_drive_of(radio.band, radio_tx_power));

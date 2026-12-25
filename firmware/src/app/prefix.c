@@ -79,11 +79,10 @@ static int lookup(const char *s)
     return best;
 }
 
-int prefix_pos(const char *call, int32_t *lat_e6, int32_t *lon_e6)
+int prefix_place_of(const char *call)
 {
     char buf[CALL_MAX + 1], *part[PARTS];
     int n = 0, parts = 1, base = 0, where = -1, digit = -1, place;
-    const struct prefix_place *p;
 
     /* in capitals, split at the '/' */
     part[0] = buf;
@@ -140,11 +139,19 @@ int prefix_pos(const char *call, int32_t *lat_e6, int32_t *lon_e6)
                 break;
             }
     place = lookup(part[where]);
+    if (place >= 0 && prefix_places[place].regions && digit >= 0)
+        place += 1 + digit;
+    return place;
+}
+
+int prefix_pos(const char *call, int32_t *lat_e6, int32_t *lon_e6)
+{
+    int place = prefix_place_of(call);
+    const struct prefix_place *p;
+
     if (place < 0)
         return -1;
     p = &prefix_places[place];
-    if (p->regions && digit >= 0)
-        p = &prefix_places[place + 1 + digit];
     *lat_e6 = (int32_t)p->lat_cd * 10000;
     *lon_e6 = (int32_t)p->lon_cd * 10000;
     return 0;

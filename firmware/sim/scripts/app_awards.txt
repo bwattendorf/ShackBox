@@ -1,0 +1,22 @@
+# AWARDS.BIN (docs/APP_PLATFORM.md): the award counters over the card's
+# logbook. The simulator's card holds no logbook, so every count is empty;
+# the keys, the lists and the way back are what this shows.
+#   src/build/sim/AWARDS-sim -f 14074000 USB -o OUT sim/scripts/app_awards.txt
+wait 2500
+ui page
+shot awards_1.png
+# the bottom row, right to left: EXIT, then the page's four keys
+ui touch 373 250
+wait 800
+shot awards_2.png
+ui touch 303 250
+wait 800
+shot awards_3.png
+ui touch 233 250
+wait 800
+shot awards_4_detail.png
+ui dial MULTI 2
+wait 400
+shot awards_5_scrolled.png
+ui key EXIT
+wait 1000

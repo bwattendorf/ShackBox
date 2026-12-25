@@ -438,9 +438,13 @@ SET > Function's Auto Power OFF. Wanted:
 Bruce, 2026-12-24: "can you also add qrz look up for a call sign if we have
 web access and also make sure the codeplug and callsign database [works]
 accross all of the system including the world map and such". Issue #130.
-Planned, beta.4, after the code plug branch.
+Built for beta.4 except part 3, not checked on a radio
+([how it works](../firmware/docs/LOOKUPS.md)). Part 3, QRZ and HamQTH over
+Wi-Fi, waits for the root certificates on the Wi-Fi module (#108): LOOK UP says
+so and sends nothing. The code plug's people answer once the code plug's
+transmit branch is merged.
 
-Today (read in the code): `crates/lookups` builds and reads QRZ's requests
+Before it (read in the code): `crates/lookups` builds and reads QRZ's requests
 (PC tests with canned answers); the FT8 page's LOOKUP popup shows
 `\SHACKBOX\CONFIG\LOOKUP.BIN`, but nothing fetches or writes it. The code
 plug's people (`cp_call_get`) answer only the call screen (`call_ui.c`);
@@ -1496,6 +1500,15 @@ host-tested and built, not yet run on a radio).
   DV My Station's MY CALL, the GPS, the region and destination code, the
   Wi-Fi module's state). Not yet: the stock radio's own MY CALL from its
   EEPROM (where stock keeps it is not documented in this repo).
+- Beta.4 (branch cloud/b4-wizard, 2026-12-25; PC-tested, not on a radio):
+  three more screens so the wizard covers Bruce's whole list (language,
+  callsign, grid/GPS, clock, region, Wi-Fi, card check). LANG (only when a
+  card translation is there to choose: English or `\IC-705\LANG.TXT`, the
+  SET > Display > Language byte, used from the next start); CLOCK (only
+  while the UTC offset is Manual: the GPS's time and the offset, Auto (GPS)
+  in one key, or TIME SET hands over to SET > Time Set); CARD (always: the
+  SD card is in and settings save, with its size; read-only, nothing made
+  or scanned). No new settings bytes; no transmit. docs/cloud/b4-wizard.md.
 - To do: Bruce's radio check (fresh card, then an older SETTINGS.BIN;
   each screen; the hand-overs; that the band plan only narrows).
 

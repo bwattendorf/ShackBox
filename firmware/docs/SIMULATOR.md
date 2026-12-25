@@ -47,6 +47,7 @@ stderr with its source line.
 | `-w` | the window, after the scripts |
 | `-s N` | the window N times the screen's size (default 2) |
 | `-v` | the radio's log and the console's answers on stderr |
+| `-l` | the card's `LANG.TXT` chosen, as SET > Display > Language does |
 
 The exit status is 0, or 1 if a script line was not understood (the line is
 named) or a shot could not be written.
@@ -115,10 +116,11 @@ card's `sim/card/SHACKBOX/CONFIG/WEATHER.BIN` (a record only the stand-in
 `src/sim/fake_weather.c` reads: made-up place, forecast and alert) and
 switches the units to metric (docs/WEATHER.md). Nothing is fetched.
 
-`sim/scripts/lookup.txt` holds a row of the FT8 page: the LOOKUP popup
-with the card's `sim/card/SHACKBOX/CONFIG/LOOKUP.BIN` (made-up records
-only the stand-in `src/sim/fake_lookup.c` reads), then a station with no
-record (docs/LOOKUPS.md). Nothing is fetched.
+`python3 tools/test_sim_station.py [OUTDIR]` opens the station page
+(docs/LOOKUPS.md) from each page that has callsigns and goes back with EXIT, on
+a card of made-up people it makes itself (`tools/sim_station_card.py`). `stn
+page` in a script prints the page on show; in a card app's simulator `stn CALL`
+opens it. Nothing is fetched.
 
 `sim/scripts/app_winlink.txt` runs WINLINK.BIN (`WINLINK-sim`: the inbox, the
 outbox, a new message and its keyboard), `app_wlgw.txt` WLGW.BIN (the list's
@@ -181,6 +183,20 @@ lists what it finds). The shots, a contact sheet (`sheet.png`, half size)
 and each run's script and stderr stay in `--out` (default a temporary
 folder). It takes about 30 s (45 s with `--san`).
 
+## Deep UI regression
+
+`tools/test_sim_ui_deep.py` goes deeper for a release candidate, on the same
+page list: on every page it fires every hardware key, each dial both ways and
+a grid of touches, then `fit` and EXIT from every depth (`--part inputs`);
+every page in each built-in theme with `fit` (`--part fit`); a page set under
+the states a script can set (no card, no GPS, receiving, a long call sign,
+extreme dials; `--part states`); seeded random walks under the sanitiser build
+(`--part walk --san`); and an HTML old/new/difference report against an
+approved baseline (`--part report`). `--part all` runs the first four. It
+prints the pages, inputs and states covered and lists what it could not cover
+(Japanese layout, settings across a restart, real touch sizes, and more are
+radio steps). See docs/cloud/b4-ui-deep.md.
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on
@@ -208,7 +224,9 @@ pictures every time.
 | `busy HZ [HZ ...]`, `busy none`, `busy all` | the squelch open only on those frequencies (Hz, as tuned), on none, or everywhere (the default: the made-up radio's squelch is always open) |
 | `dvcall SRC DST [group] [crypt]`, `dvcall off` | a digital call (P25) being received while the radio is in a digital mode with its squelch open: its IDs, to a talkgroup, flagged encrypted; for SCAN > SCANNER and the call display |
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
+| `card out`, `card in`, `card writefail`, `card readfail`, `card ok` | an SD-card fault, to see that an app gives a plain message and never hangs or crashes (`tools/test_sim_card_faults.py`): `out` the card pulled (every read and write then fails), `in` a good card back, `writefail` a full, write-protected or dying card (writes fail), `readfail` a card gone bad (reads fail), `ok` the faults cleared. With no card at all from boot, start the simulator with `-c none`. The faults are the host card's own failure hooks (`tests/host/host.c`); no firmware behaviour is faked |
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
+| `sending on`, `sending off` | the pages see the radio transmitting (`radio_tx.on`), or no more: what a page does then; nothing transmits. Card apps too |
 | `echo TEXT` | TEXT on stdout |
 | `fit` | the page opened last and the popups checked for a key partly off the screen, a text covered by a box drawn over it, or two texts printed over each other (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
 | `fit text` | the same, and every text on the screen that its box cuts off (`sim_fit_text`): `fit: cut off ...` |

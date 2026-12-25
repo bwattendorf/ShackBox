@@ -130,9 +130,10 @@ int sbx_upd_work_init(void *mem, uint32_t len)
 void sbx_upd_work_done(void *work) { (void)work; }
 
 int sbx_upd_init_in(void *work, const uint8_t *keys32, int32_t nkeys, uint32_t installed_seq, int32_t channel,
-                    int32_t auto_check)
+                    int32_t auto_check, const uint8_t *model, uint32_t model_len)
 {
     (void)keys32; (void)nkeys; (void)installed_seq; (void)channel; (void)auto_check;
+    (void)model; (void)model_len;
     return work ? 0 : -10;
 }
 
@@ -195,6 +196,16 @@ int sbx_upd_is_downloading_in(void *work) { (void)work; return 0; }
 int sbx_upd_file_end_in(void *work) { (void)work; return -9; }
 int sbx_upd_download_failed_in(void *work) { (void)work; return -9; }
 int sbx_upd_abort_in(void *work) { (void)work; return 0; }
+
+int sbx_upd_verify_data_in(void *work, const uint8_t *data, uint32_t len)
+{
+    (void)work; (void)data; (void)len;
+    return -9;                          /* nothing verifying */
+}
+int sbx_upd_is_verifying_in(void *work) { (void)work; return 0; }
+int sbx_upd_verify_end_in(void *work) { (void)work; return -9; }
+int sbx_upd_verify_failed_in(void *work) { (void)work; return -9; }
+int sbx_upd_confirm_in(void *work) { (void)work; return -9; }
 
 int sbx_upd_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
                         int32_t battery_ok, int32_t transmitting)

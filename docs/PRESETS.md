@@ -1,8 +1,11 @@
 # One-tap activity presets: the file format
 
 Status (2026-12-20): library and C interface only (`crates/presets`,
-`include/shackbox_presets.h`), PC-tested. No preset page, editor or web
-editor exists in the firmware yet, and nothing has run on a radio. The C
+`include/shackbox_presets.h`), PC-tested. No preset page or editor exists
+in the firmware yet, and nothing has run on a radio. An offline browser
+editor for this file is at `web/presets.html` + `web/presets.js` (parse,
+validate with the same reasons, canonical rewrite; `cloud/presets-web`,
+PC-tested, not yet moved to `site/`). The C
 calls keep the list in memory the caller lends (`sbx_preset_work_size`,
 `sbx_preset_work_init`, the `*_in` calls, `sbx_preset_work_done`), not in
 a static.

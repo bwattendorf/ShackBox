@@ -25,6 +25,9 @@ int  sbx_map_to_screen(int32_t lat_e6, int32_t lon_e6, int16_t *x, int16_t *y); 
 int  sbx_map_from_screen(int16_t x, int16_t y, int32_t *lat_e6, int32_t *lon_e6);
 int  sbx_map_scale_bar(uint16_t max_px, uint32_t *metres, uint16_t *px);        /* 1-2-5 metres */
 uint32_t sbx_map_distance_m(int32_t lat1_e6, int32_t lon1_e6, int32_t lat2_e6, int32_t lon2_e6);
+/* Initial bearing 1 -> 2, whole degrees true (0 N, 90 E, clockwise, 0..359);
+ * identical points give 0. */
+uint16_t sbx_map_bearing_deg(int32_t lat1_e6, int32_t lon1_e6, int32_t lat2_e6, int32_t lon2_e6);
 
 struct sbx_map_placed {
     uint16_t station;   /* index for sbx_aprs_station_get */

@@ -69,3 +69,14 @@ bpsk1200 = { path = "../bpsk1200" }
 shackbox-ffi = { path = "../shackbox-ffi" }
 xara-arq = { path = "../xara-arq" }
 xara-phy = { path = "../xara-phy" }
+route = { path = "../route" }
+dxcluster = { path = "../dxcluster" }
+propagation = { path = "../propagation" }
+battery = { path = "../battery" }
+p25p2 = { path = "../p25p2" }
+mqtt = { path = "../mqtt" }
+heardmap = { path = "../heardmap" }
+netfinder = { path = "../netfinder" }
+js8 = { path = "../js8" }
+codeplug = { path = "../codeplug" }
+chirp = { path = "../chirp" }

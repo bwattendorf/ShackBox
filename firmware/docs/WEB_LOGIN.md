@@ -24,7 +24,14 @@ logs and in the page source. On plain HTTP that is an avoidable leak.
   ```
 
   The token is 16 bytes from the NWP's true random generator. A wrong
-  password is `403` and slows the next attempt (`PASS_PAUSE_MS`, as before).
+  password is `403` and makes the next password check wait, a wait that
+  **grows with each consecutive wrong guess** (backoff: 1 s, 2 s, 4 s …
+  capped at 60 s; `web_throttle` in `web_guard.c`, reset by a correct
+  password). The check is global, not per-client, so the real defence is a
+  strong console password. A browser that is already logged in is
+  authorised by its session cookie, which is checked *before* the throttle,
+  so an attacker hammering `/login` never delays or locks out a logged-in
+  browser (`cloud/b4-review-web` finding 2).
   With no `CONSOLE_PASSWORD` set the web page is closed (`web_guard_open`,
   2026-12-22): `/login` answers `403`, the pages show only the "No console
   password is set" note and every data request is `403`.

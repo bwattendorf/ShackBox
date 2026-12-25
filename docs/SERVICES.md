@@ -35,9 +35,11 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 | D-STAR reflectors (XLX, XRF, REF, DCS) | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | YSF and FCS reflectors | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | M17 reflectors (M17 Project) | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| P25 reflectors | Hotspot links (monitor only, no RF relay, not decoded) | Own call | OFF | Courtesy | Not sent |
+| NXDN reflectors | Hotspot links (monitor only, no RF relay, not decoded) | Own call, talk group | OFF | Courtesy | Not sent |
 | DVRef (dvref.com) | Reflector and room lists, cached on the card | Nothing personal | OFF | Not needed | Allowed by its AUP and CC BY 4.0 (Bruce read it 2026-12-23); credited; at most once per list every 6 hours |
-| QRZ.com (XML) | Callsign lookups in the HamClock app | Each user's own QRZ login | OFF | Courtesy | Not sent |
-| HamQTH | Callsign lookups in the HamClock app | Each user's own HamQTH login | OFF | Courtesy | Not sent |
+| QRZ.com (XML) | Callsign look-ups on the station page (not built: needs #108) | Each user's own QRZ login | OFF | Courtesy | Not sent |
+| HamQTH | Callsign look-ups on the station page (not built: needs #108) | Each user's own HamQTH login | OFF | Courtesy | Not sent |
 | RadioID | DMR ID lists: the user's own file only; never shipped | Nothing (no fetch) | n/a | Ask first before any fetch | Not asked |
 | AllStarLink | AllStar node (library only) | Own node number and password | Never connects yet | Ask first | Asked 2026-12-24 on community.allstarlink.org (Third-Party Apps, from the W1BAW account; awaiting moderator approval, no link yet). Terms read 2026-12-24: no published term forbids a third-party node; users need a current licence and their own portal account. Sign-in by AppAuth (ASL002, released; the old WebTransceiver login is deprecated). AllStarLink's AI-use standard ASL003 applies to code, issues and posts; we disclosed that ShackBox is built with heavy AI help (Claude) and reviewed by Bruce. Never connects until their answer is recorded |
 | EchoLink (Synergenics) | Research only | n/a | Not built | Ask first | Not asked; research doc waits on Bruce's decisions |
@@ -52,9 +54,9 @@ Log needs an application API key before any direct upload.
 
 | Who | What ShackBox uses | Kind | Status |
 |---|---|---|---|
-| VA3BPF (Open705) | The whole base firmware (MIT), credited everywhere | Courtesy | Asked 2026-12-24: thank-you in github.com/va3bpf/Open705/issues/75 (also emailed 2026-12-16) |
-| VA3BPF (sharc-toolchain) | crt0_21478.s, start.c, exit.c, divsi3.c in DSPPROG.BIN; no licence stated | Ask first | Asked 2026-12-24 in github.com/va3bpf/Open705/issues/75; no answer yet (RELEASE_CHECKLIST open item 1) |
-| VA3BPF (OpenDMR files) | 21 files in APP.BIN with a non-commercial clause; ShackBox is free and not sold | Ask first | Asked 2026-12-24 in github.com/va3bpf/Open705/issues/75; no answer yet. A free hobby release is allowed (RELEASE_CHECKLIST open item 2) |
+| VA3BPF (Open705) | The whole base firmware (MIT), credited everywhere | Courtesy | Asked 2026-12-24: thank-you in github.com/va3bpf/Open705/issues/75 (also emailed 2026-12-16). Replied 2026-12-25: welcomed the credit and confirmed our FPGA report, fixing the I/Q opposite-sideband fault upstream (Open705 #77, measured below -30 dB on the radio) |
+| VA3BPF (sharc-toolchain) | SHARC runtime start-up files; ShackBox ships its own clean-room MIT runtime (src/dsp/rt), his as an A/B build option | Ask first | Granted 2026-12-25 in github.com/va3bpf/Open705/issues/75: VA3BPF rewrote those files and relicensed them MIT (sharc-toolchain 0ceb97b / va3bpf/sharc-toolchain#1, Open705 #78). ShackBox already ships its own MIT runtime, so this is cleared; rebuild DSPPROG against 0ceb97b to use his. (Was RELEASE_CHECKLIST open item 1) |
+| VA3BPF (OpenDMR files) | 21 files in APP.BIN with a non-commercial clause; ShackBox is free and not sold | Ask first | Granted 2026-12-25 in github.com/va3bpf/Open705/issues/75: Junqiang Shi (VA3BPF), the OpenDMR copyright holder, permits ShackBox to distribute the OpenDMR-derived binaries in APP.BIN, provided the release is free (not sold), their notices are kept, and ShackBox's notices state those parts are under the OpenDMR licence (incl. clause 4), not MIT. ShackBox-only, non-transferable; others' commercial use still needs his written permission. (Clears RELEASE_CHECKLIST open item 2) |
 | JS8Call team (JS8Core) | JS8 from JS8Core (MIT); its JSC dictionary relicensed MIT | Ask first | Asked 2026-12-24 in github.com/orgs/JS8Call-improved/discussions/408; no answer yet. JS8Core's NOTICE asks for a review of the dictionary's rights before release |
 | Heil Sound | The "K9EID" microphone EQ preset, in memory of Bob Heil, K9EID | Courtesy | Asked 2026-12-24 by the web form at heilhamradio.com/contact; no answer yet. Renamed "Presence" if they object |
 | EA5HVK (VARA) | XARA (VARA-compatible) at the free speeds; ask whether a user who bought VARA may use those paid speeds in ShackBox with their own licence login | Ask first | Asked 2026-12-24 by email; no answer yet. The paid speeds stay OFF and are never claimed until EA5HVK says yes in writing |

@@ -51,14 +51,16 @@ def main():
         ch = out / "beta"
         ok(status == 0, "laid out: %s" % err.strip())
         got = sorted(str(p.relative_to(ch)) for p in ch.rglob("*") if p.is_file())
-        ok(got == ["IC-705/APP.BIN", "IC-705/BOOT.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
-           "only ShackBox's program files and the manifest: %s" % got)
+        # BOOT.BIN is never updated online (H1): it is not copied or listed.
+        ok(got == ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
+           "only ShackBox's online-updatable program files and the manifest: %s" % got)
         mf = (ch / "MANIFEST.TXT").read_text() if (ch / "MANIFEST.TXT").exists() else ""
-        ok(mf.startswith("SBXUPD 1\nseq 7\nversion 9.9.9\nchannel beta\nmin-seq 1\nnotes Fixes: FM squelch.\n"),
+        ok(mf.startswith("SBXUPD 1\nseq 7\nversion 9.9.9\nchannel beta\nmodel IC-705\nmin-seq 1\nnotes Fixes: FM squelch.\n"),
            "the manifest's head: %r" % mf[:120])
         ok("\nsig " not in mf and mf.endswith("end\n"), "not signed")
-        for n in ("IC-705/APP.BIN", "IC-705/BOOT.BIN"):
+        for n in ("IC-705/APP.BIN", "IC-705/DSPPROG.BIN"):
             ok(n in mf, "%s listed" % n)
+        ok("IC-705/BOOT.BIN" not in mf, "BOOT.BIN not listed (card only)")
         ok("FPGATEST" not in mf and "hook" not in mf and ".bat" not in mf, "no FPGA, hook or Windows tool listed")
         # signed with a throwaway key, then the firmware's own check
         sec, pub = d / "throwaway.key", d / "throwaway.pub"
@@ -88,6 +90,22 @@ def main():
         ok(status == 2 and not (out / "release").exists(), "bad notes: refused, nothing left: %s" % err.strip())
         status, err = run(z, "--out", out, "--seq", 7, "--min-seq", 9, "--channel", "release")
         ok(status == 1, "--min-seq above --seq: refused")
+        # L1: the release number must go up over the published one.
+        out2 = d / "update2"
+        status, err = run(z, "--out", out2, "--seq", 5, "--min-seq", 1, "--channel", "beta")
+        ok(status == 0, "L1 first publish (seq 5): %s" % err.strip())
+        # same seq, against the folder's own manifest (an in-place replace)
+        status, err = run(z, "--out", out2, "--seq", 5, "--min-seq", 1, "--channel", "beta")
+        ok(status == 2 and "not higher" in err, "L1 same seq refused: %s" % err.strip())
+        # the move-aside flow: --prev points at the old manifest
+        (out2 / "beta").rename(out2 / "beta.old")
+        oldp = out2 / "beta.old"
+        status, err = run(z, "--out", out2, "--seq", 4, "--min-seq", 1, "--channel", "beta", "--prev", oldp)
+        ok(status == 2 and "not higher" in err, "L1 lower seq vs --prev refused: %s" % err.strip())
+        status, err = run(z, "--out", out2, "--seq", 5, "--min-seq", 1, "--channel", "beta", "--prev", oldp)
+        ok(status == 2 and "not higher" in err, "L1 same seq vs --prev refused")
+        status, err = run(z, "--out", out2, "--seq", 6, "--min-seq", 1, "--channel", "beta", "--prev", oldp)
+        ok(status == 0, "L1 higher seq vs --prev accepted: %s" % err.strip())
     print("test_site_update: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

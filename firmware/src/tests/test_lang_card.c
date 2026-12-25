@@ -60,7 +60,11 @@ static void vPortGetHeapStats(HeapStats_t *s)
 
 #include "../fs/fat.c"
 #include "../ui/lang.c"
-#include "../ui/str_en.c"
+/* str_en_base.c, not str_en.c: this is lang_card.c as ShackBox's APP.BIN
+ * runs it (the GUI links the base table; a card app links the whole one).
+ * So lang_str_n is STR_N_BASE and the table LANG_MEM(0) asks for is the
+ * base one, the one whose size the LANG_ARENA/8 check below is about. */
+#include "../ui/lang/str_en_base.c"
 #include "../app/lang_card.c"
 
 /* the log: W lines counted */

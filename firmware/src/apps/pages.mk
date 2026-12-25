@@ -11,8 +11,13 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES NETS WWV BEACONS SELCAL DSC
 
+# MESSAGES.BIN (apps/messages): the ARRL radiogram and ICS-213 forms, built
+# and read with the library (shackbox_traffic.h); it writes forms to the
+# card and never transmits. No decoder task, so no *_STACK line.
+MESSAGES_PAGE := apps/messages/messages_app.c apps/messages/messages_ui.c \
+                 apps/messages/msg_store.c apps/messages/msg_form.c
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
                app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
@@ -22,6 +27,14 @@ NAVTEX_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via navte
 ACARS_PAGE := apps/acars/acars_app.c apps/acars/acars_ui.c apps/acars/acars_rx.c apps/acars/acars_msg.c \
               app/dig_cfg.c app/pota.c app/dig_tune.c app/recfile.c app/sstv_pic.c
 ACARS_STACK := acars_task apps/acars/acars_rx.c:STACK 2048
+
+# airband SELCAL alert, receive only (apps/selcal): the kit page and the
+# decoder's own task; the alert code is read from the card (SELCAL.TXT)
+SELCAL_PAGE := apps/selcal/selcal_app.c apps/selcal/selcal_ui.c apps/selcal/selcal_rx.c
+SELCAL_STACK := selcal_task apps/selcal/selcal_rx.c:STACK 2048
+
+DSC_PAGE := apps/dsc/dsc_app.c apps/dsc/dsc_ui.c apps/dsc/dsc_rx.c apps/dsc/dsc_msg.c app/recfile.c
+DSC_STACK := dsc_task apps/dsc/dsc_rx.c:STACK 2048
 
 FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
             app/aprs_view.c app/maiden.c app/recfile.c
@@ -49,6 +62,26 @@ DPMR_PAGE := apps/dpmr/dpmr_app.c apps/dpmr/dpmr_ui.c apps/dpmr/dpmr_rx.c apps/d
              app/recfile.c $(KIT_VOICE_SRC)
 DPMR_DISC := lis_start,dpmr_rx_samples,voice_in
 
+# 1200 bit/s BPSK satellite telemetry (crates/bpsk1200, receive only); its
+# own decode task takes the kit's 16 kHz feed, no discriminator, no library
+# resample. recfile.c: the card record's date.
+CUBESAT_PAGE := apps/cubesat/cubesat_app.c apps/cubesat/cubesat_ui.c apps/cubesat/cubesat_rx.c \
+                apps/cubesat/cubesat_data.c app/recfile.c
+CUBESAT_STACK := cubesat_task apps/cubesat/cubesat_rx.c:STACK 2048
+# P25 TRUNK (apps/p25trunk): the follower engine (app/p25_trunk.c, which
+# names no radio and ports with the app) runs in the kit's discriminator
+# task (apps/kit/kit_disc.c); receive only, nothing keys. Its own screen
+# functions are p25t_ui_*; TRUNK.CSV is read by the remote task.
+P25TRUNK_PAGE := apps/p25trunk/p25t_app.c apps/p25trunk/p25t_ui.c apps/p25trunk/p25t_run.c \
+                 app/p25_trunk.c apps/kit/kit_disc.c
+P25TRUNK_CALLS := p25t_ui_build,p25t_ui_update,p25t_ui_closed
+P25TRUNK_DISC := lis_start,p25t_rx_samples
+# a 1200 AX.25/FX.25/IL2P and 9600 G3RUH monitor on the discriminator
+# (shackbox_pktmon.h, shackbox_g3ruh.h); receive only, nothing keys
+PACKET_PAGE := apps/packet/packet_app.c apps/packet/packet_ui.c apps/packet/packet_rx.c \
+               apps/packet/packet_mon.c apps/kit/kit_disc.c
+PACKET_DISC := pkt_rx_start,pkt_rx_samples
+
 # Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
 # TI's host driver; an app adds the connections it makes
 KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c $(SL_FILES)
@@ -56,12 +89,35 @@ WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fet
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
 
+# PROP (PROP.BIN): the HF propagation estimate (crates/propagation, sbx_prop_*).
+# Receive and display only: no decoder task, no transmit, no Wi-Fi; the gui
+# task (prop_ui_*) is the default page_calls, checked for stack like the rest.
+PROP_PAGE := apps/prop/prop_app.c apps/prop/prop_ui.c
+# DX CLUSTER: DX spots from a telnet cluster over Wi-Fi, receive only
+# (apps/dxc, crates/dxcluster). The library parses; this app owns the one
+# TCP stream (wifi/tcp_stream.c) and sends only the login line.
+DXC_PAGE := apps/dxc/dxc_app.c apps/dxc/dxc_ui.c apps/dxc/dxc_net.c apps/dxc/dxc_cfg.c \
+            app/cfg_file.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
+
 # Winlink's files (WINLINK.BIN's and WLGW.BIN's): the mail on the card, a
 # session, the gateway list
 WL_SRC := apps/winlink/wl_msg.c apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c \
           apps/winlink/wlgw_run.c wifi/tcp_stream.c app/dig_cfg2.c app/dig_ui.c $(KIT_WIFI_SRC)
 # the list only: no mail, no session, nothing on the air
-WLGW_PAGE := apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
+WLGW_PAGE := $(KIT_STATION_SRC) apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
+
+# repeaters along a GPX track or waypoint list, in travel order; a row
+# tunes with the repeater directory's own tuning (app/rptdir.c), so there
+# is one copy of it. No decoder task, no Wi-Fi; nothing transmits.
+ROUTE_PAGE := apps/route/route_app.c apps/route/route_ui.c apps/route/route_file.c app/rptdir.c
+# WWV/WWVH time signals (apps/wwv/wwv_rx.h): the kit's 16 kHz AM audio to
+# shackbox-modes' 100 Hz time-code decoder, the UTC date and time shown so
+# the clock can be checked with no GPS; receive only, no task of its own
+# (the decode runs in the gui pump), so no NAME_STACK or NAME_DISC
+WWV_PAGE := apps/wwv/wwv_app.c apps/wwv/wwv_ui.c apps/wwv/wwv_rx.c
+# the NCDXF/IARU HF beacon monitor (apps/beacons): no audio, no own task;
+# the clock (app/timeset.c, in PAGE_KIT) and the schedule/geometry library
+BEACONS_PAGE := apps/beacons/beacons_app.c apps/beacons/beacons_ui.c
 
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
@@ -80,19 +136,19 @@ SSTV_PAGE := apps/sstv/sstv_app.c apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c 
 SSTV_TXLIB := sbx_sstv_tx_start,sbx_sstv_tx_read_freq
 SSTV_STACK := sstv_task app/sstv_rx.c:STACK 2048
 
-RTTY_PAGE := apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
+RTTY_PAGE := $(KIT_STATION_SRC) apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
              app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 RTTY_TXLIB := sbx_rtty_tx_config,sbx_rtty_tx_send,sbx_rtty_tx_start,sbx_rtty_tx_sample
 RTTY_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via rtty_tune,rtty_push,rtty_turn
 
-PSK_PAGE := apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
+PSK_PAGE := $(KIT_STATION_SRC) apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
             app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 PSK_AUDIO := sbx_psk_tx_start,sbx_psk_tx_audio
 PSK_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via psk_tune,psk_push,psk_turn,psk_text
 
-OLIVIA_PAGE := apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
+OLIVIA_PAGE := $(KIT_STATION_SRC) apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
                app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
              app/dig_cfg.c app/pota.c app/dig_cfg2.c
 OLIVIA_TXLIB := sbx_olivia_tx_config,sbx_olivia_tx_send,sbx_olivia_tx_start,sbx_olivia_tx_freq
@@ -103,10 +159,15 @@ ARDOP_PAGE := apps/ardop/ardop_app.c app/ardop_ui.c $(ARDOP_SRC) app/dig_cfg2.c 
 ARDOP_AUDIO := ardop_tx_audio
 ARDOP_STACK := ardop_task app/ardop.c:STACK 2048
 # mail over ARDOP or Wi-Fi
-WINLINK_PAGE := apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
+WINLINK_PAGE := $(KIT_STATION_SRC) apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
 WINLINK_CALLS := wl_ui_build,wl_ui_update,wl_ui_closed
 WINLINK_AUDIO := ardop_tx_audio
 WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
+
+# the net finder and calendar (apps/nets): the net list on the card, what is
+# on now and next, a touch tunes. No decoder task, no transmit, receive only.
+NETS_PAGE := apps/nets/nets_app.c apps/nets/nets_ui.c apps/nets/nets_card.c \
+             apps/nets/nets_view.c apps/nets/nets_band.c apps/nets/nets_clock.c
 
 # The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
 # (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.
@@ -114,6 +175,13 @@ TEMPLATE_APPS := TEMPLATE
 TEMPLATE_CALLS := build,update,closed
 TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
+# AWARDS: award progress from the radio's own ADIF logs, read-only; its ADIF
+# export for upload on a PC. No radio, no transmit, no Wi-Fi.
+AWARDS_PAGE := apps/awards/awards_app.c apps/awards/awards_work.c apps/awards/awards_card.c \
+               apps/awards/awards_ui.c
+AWARDS_CALLS := awards_ui_build,awards_ui_update,awards_ui_closed
+MESSAGES_CALLS := msg_ui_build,msg_ui_update,msg_ui_closed
+
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iwifi
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/nets -Iapps/wwv -Iapps/selcal -Iapps/dsc

@@ -1,8 +1,13 @@
 /* QSO log for ShackBox (shackbox-modes, crates/logbook and
- * crates/shackbox-ffi/src/log_if.rs). 256 contacts in RAM; the ARM side
- * appends each ADIF record to a file on the card as it is made and reloads
- * the file at start. Dates are UTC YYYYMMDD, times UTC HHMMSS, frequency in
- * Hz: no floating point. Integers and pointers only. */
+ * crates/shackbox-ffi/src/log_if.rs): a 256-contact log in RAM, with the
+ * helpers to format a contact as an ADIF record (sbx_log_record), write an
+ * ADIF header (sbx_log_header) and load a file back (sbx_log_load).
+ * The radio's on-card QSO log today is \SHACKBOX\LOGS\APPLOG.ADI, which
+ * apps_card_poll (app/apps.c) appends to from the ADIF records the card
+ * apps hand back through the kit (kit_out_log, launch_adif_ok); these
+ * sbx_log_* calls are not wired into that card path. Dates are UTC
+ * YYYYMMDD, times UTC HHMMSS, frequency in Hz: no floating point. Integers
+ * and pointers only. */
 #ifndef SHACKBOX_LOG_H
 #define SHACKBOX_LOG_H
 
