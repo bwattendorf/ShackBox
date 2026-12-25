@@ -57,7 +57,15 @@ def app_list():
 
 
 def run(sim, out, script, args):
-    env = dict(os.environ, ASAN_OPTIONS="detect_leaks=0:halt_on_error=0", UBSAN_OPTIONS="print_stacktrace=1")
+    # detect_odr_violation=1 (report only on a size mismatch), as
+    # tools/soak_apps.py does: an app simulator links -Wl,-z,muldefs by
+    # design (sim/sim.mk), so an app may override a module ShackBox also
+    # has -- e.g. the identical dv_voice in apps/kit/kit_voice.c and
+    # modes/m17.c (DPMR). The default odr check (2) flags that harmless,
+    # deliberate duplicate; level 1 still catches real size-mismatch bugs.
+    env = dict(os.environ,
+               ASAN_OPTIONS="detect_leaks=0:halt_on_error=0:detect_odr_violation=1",
+               UBSAN_OPTIONS="print_stacktrace=1")
     try:
         r = subprocess.run([sim, "-v", "-o", out, *args, str(script)], capture_output=True, text=True, timeout=300,
                            env=env, errors="replace")
