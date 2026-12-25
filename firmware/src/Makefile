@@ -725,6 +725,9 @@ export TEST_SRC_cert_recv := wifi/cert_recv.c
 # test_cert_logic: the LOG SEND certificate screens' decisions
 TESTS += cert_logic
 export TEST_SRC_cert_logic := app/cert_logic.c -I../../crates/shackbox-ffi/include
+# test_cert_flow: the CERTIFICATES flow (confirm checks, list rows, renewal note)
+TESTS += cert_flow
+export TEST_SRC_cert_flow := app/cert_flow.c app/cert_logic.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
