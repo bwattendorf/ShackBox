@@ -71,6 +71,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_PACKET, STR_NAV_DIGI_PACKET_WHAT, P_PACKET },
     { STR_NAV_DIGI_SELCAL, STR_NAV_DIGI_SELCAL_WHAT, P_SELCAL },
     { STR_NAV_DIGI_ALE, STR_NAV_DIGI_ALE_WHAT, P_ALE },
+    { STR_NAV_DIGI_DSC, STR_NAV_DIGI_DSC_WHAT, P_DSC },
     { STR_DVM_DPMR, STR_DVM_DPMR_WHAT, P_DPMR },
     { STR_NAV_DIGI_PROP, STR_NAV_DIGI_PROP_WHAT, P_PROP },
     { STR_NAV_DIGI_DXC, STR_NAV_DIGI_DXC_WHAT, P_DXC },
@@ -95,11 +96,11 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* the operator's tools */
     { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_WWV, P_CODEPLUG, P_NONE, P_NONE },
     /* more decoders: the card apps' */
-    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_CUBESAT, P_PACKET, P_BEACONS, P_SELCAL, P_NWRSAME, P_ALE },
+    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_CUBESAT, P_PACKET, P_DSC, P_SELCAL, P_NWRSAME, P_ALE },
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
     { P_FREEDV, P_DPMR, P_DR, P_RPTDIR, P_P25TRUNK, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
     /* where to go, what is on, and what it counts for */
-    { P_MAP, P_ROUTE, P_PROP, P_DXC, P_AWARDS, P_MESSAGES, P_NETS, P_NONE, P_NONE, P_NONE },
+    { P_MAP, P_ROUTE, P_PROP, P_DXC, P_AWARDS, P_MESSAGES, P_NETS, P_BEACONS, P_NONE, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
@@ -270,6 +271,7 @@ const char *menu_nav_name(enum page p)
         [P_SELCAL] = "SELCAL",
         [P_NWRSAME] = "NWR SAME",
         [P_ALE] = "ALE",
+        [P_DSC] = "DSC",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

@@ -66,6 +66,7 @@ pub mod bpsk1200_if;
 pub mod cwassist_if;
 pub mod detect_if;
 pub mod digi_if;
+pub mod dsc_if;
 pub mod dstar_if;
 pub mod dxc_if;
 pub mod emergency_if;
@@ -653,6 +654,7 @@ mod abi_guard {
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("nwrsame_if.rs"),
+            include_str!("dsc_if.rs"),
             include_str!("acars_if.rs"),
             include_str!("selcal_if.rs"),
             include_str!("ale_if.rs"),
@@ -776,6 +778,7 @@ mod abi_guard {
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_nwrsame.h"),
+            include_str!("../include/shackbox_dsc.h"),
             include_str!("../include/shackbox_acars.h"),
             include_str!("../include/shackbox_ale.h"),
             include_str!("../include/shackbox_fx25.h"),

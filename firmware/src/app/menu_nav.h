@@ -45,6 +45,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_NWRSAME,                  /* MENU > DIGITAL > NWR SAME: NOAA Weather Radio alerts (apps/nwrsame, receive only) */
             P_ALE,                      /* MENU > DIGITAL > ALE: 2G ALE receive (ale_app.c; receive only) */
             P_CODEPLUG,                 /* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
+            P_DSC,                      /* MENU > DIGITAL > DSC: marine DSC receive (dsc_ui.h; receive only) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
@@ -76,7 +77,7 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 60
+#define MENU_DIGI_N 61
 
 /* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a

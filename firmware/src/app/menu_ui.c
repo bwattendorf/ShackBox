@@ -148,6 +148,7 @@ enum icon {
     I_BEACONS,                          /* BEACONS: a source with waves radiating each side */
     I_SELCAL,                           /* SELCAL: two tone pulses of two tones, an alert ring between them */
     I_ALE,                              /* ALE: a tower hailing another, a handshake arrow between them */
+    I_DSC,                              /* DSC: a life-buoy (a ring with four lashings): marine distress */
 };
 
 static lv_layer_t *ilayer;
@@ -706,6 +707,14 @@ static void draw_digi_icon(enum icon ic)
         ln(11, 14, 15, 17, 2);
         ln(29, 14, 25, 11, 2);
         ln(29, 14, 25, 17, 2);
+        break;
+    case I_DSC:                         /* a life-buoy: a ring with four lashings (marine distress) */
+        arc(20, 15, 12, 0, 360, 3);
+        arc(20, 15, 6, 0, 360, 2);
+        ln(20, 3, 20, 9, 2);
+        ln(20, 21, 20, 27, 2);
+        ln(8, 15, 14, 15, 2);
+        ln(26, 15, 32, 15, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1693,6 +1702,7 @@ static enum icon digi_icon(enum page p)
     case P_BEACONS: return I_BEACONS;
     case P_SELCAL: return I_SELCAL;
     case P_ALE: return I_ALE;
+    case P_DSC: return I_DSC;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;

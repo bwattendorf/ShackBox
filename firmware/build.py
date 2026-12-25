@@ -159,6 +159,7 @@ APPS = (
     ("NAVTEX.BIN", "sbx_navtex_work_init", "the NAVTEX receiver"),
     ("ACARS.BIN", "sbx_acars_init", "the ACARS receiver"),
     ("SELCAL.BIN", "sbx_selcal_init", "the SELCAL receiver"),
+    ("DSC.BIN", "sbx_dsc_work_init", "the DSC receiver"),
     ("FOX.BIN", "sbx_radar_format_distance", "the radar's distances"),
     ("SAT.BIN", None, "SAT (our own SGP4, no library call)"),
     ("MORSE.BIN", "sbx_morse_work_init", "the Morse trainer"),

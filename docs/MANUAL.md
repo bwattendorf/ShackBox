@@ -1930,6 +1930,36 @@ Status: **Not tried on a radio** (built and checked in the screen simulator
 and against synthetic signals only). The decode thresholds want checking
 against a real off-air SELCAL recording.
 
+#### DSC
+
+DIGITAL > DSC: marine Digital Selective Calling (ITU-R M.493), the short
+digital bursts ships and coast stations send to start a distress, urgency,
+safety or routine call. Receive only: nothing is transmitted. Opening it
+tunes a DSC frequency (2187.5 kHz, USB, at first) and starts the decoder;
+leaving puts the radio back. A card app (`DSC.BIN`): the list is empty when
+you open it again.
+
+- The list, newest first: UTC, the call's format (DIST, ALL, GRP, AREA,
+  INDV), the sender's MMSI, and the nature of a distress (or the category).
+  A distress call is drawn in amber.
+- Touch a row (or MULTI and READ) for the whole call; LIST or BACK returns.
+  The reader shows the format and category, who it is from and to, the
+  nature of distress, the position and time, the telecommands, the raw
+  frequency/channel digits and the end-of-sequence.
+- **CHAN:** the DSC calling/distress frequencies — 2187.5 (MF), 4207.5,
+  6312, 8414.5, 12577, 16804.5 kHz (HF, USB with the carrier 1.7 kHz below
+  the assigned frequency so the tones land in the audio) and VHF channel 70
+  (156.525 MHz, FM). MF/HF use the 100-baud 170 Hz-shift mode, VHF the
+  1200-baud channel-70 mode.
+- **SAVE** (on at start): each call to `\SHACKBOX\DSC\DSC.TXT`.
+- The status line shows hunting / in step, the AFC's correction, the number
+  of calls decoded and the decoder's CPU use.
+
+Positions and MMSIs are shown as the call sent them. DSC on MF/HF is best
+received in a quiet SSB passband; on VHF the squelch must be open. Status:
+**PC-tested and shown in the simulator; not yet tried on a radio or on real
+DSC audio.**
+
 #### CONTEST
 
 DIGITAL > CONTEST: a contest log on the radio, logging only (no keyer here;

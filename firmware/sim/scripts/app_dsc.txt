@@ -1,0 +1,39 @@
+# DSC.BIN (docs/MANUAL.md): marine Digital Selective Calling, receive only.
+# ShackBox had the radio on 40 m USB; the app tunes 2187.5 kHz (carrier
+# 1.7 kHz below, USB) and made-up calls come in (the simulator's decoder,
+# sim/fake_modes.c DSC_SIM: ship MMSIs 316.. / 338.., no real vessel), the
+# first a distress (sinking, a position off New England). Then the reader,
+# CHAN, SAVE off, and EXIT puts the radio back on 7.074 USB.
+#   src/build/sim/DSC-sim -f 7074000 USB -o OUT sim/scripts/app_dsc.txt
+utc 2026-12-25 14:32:00
+wait 1500
+shot dsc_1_open.png
+
+# the calls as they come, newest first
+wait 12000
+shot dsc_2_list.png
+
+# MULTI picks the distress (the oldest, at the bottom), READ opens it whole
+ui dial MULTI 4
+wait 400
+ui touch 442 157
+wait 500
+shot dsc_3_distress.png
+
+# MULTI picks a newer call (an individual routine), still in the reader
+ui dial MULTI -2
+wait 500
+shot dsc_4_routine.png
+
+# BACK: the reader closes first; then CHAN (the next frequency) and SAVE off
+ui key EXIT
+wait 500
+ui touch 442 69
+wait 800
+ui touch 442 113
+wait 800
+shot dsc_5_chan_save.png
+
+dsc
+ui key EXIT
+wait 1000

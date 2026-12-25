@@ -53,6 +53,7 @@ olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
 ncdxf = { path = "../ncdxf" }
 nwrsame = { path = "../nwrsame" }
+dsc = { path = "../dsc" }
 acars = { path = "../acars" }
 selcal = { path = "../selcal" }
 fx25 = { path = "../fx25" }

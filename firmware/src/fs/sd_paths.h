@@ -31,6 +31,7 @@
 #define SDP_APP_JS8     "JS8.BIN"       /* APPS\JS8.BIN: the JS8 app (apps/js8), MENU 2 > DIGITAL > JS8 */
 #define SDP_APP_NAVTEX  "NAVTEX.BIN"    /* APPS\NAVTEX.BIN: the NAVTEX page (apps/navtex) */
 #define SDP_APP_ACARS   "ACARS.BIN"     /* APPS\ACARS.BIN: the ACARS page (apps/acars) */
+#define SDP_APP_DSC     "DSC.BIN"       /* APPS\DSC.BIN: the marine DSC page (apps/dsc) */
 #define SDP_APP_FOX     "FOX.BIN"       /* APPS\FOX.BIN: the FOX page (apps/fox) */
 #define SDP_APP_SAT     "SAT.BIN"       /* APPS\SAT.BIN: the SAT page (apps/sat) */
 #define SDP_APP_HELL    "HELL.BIN"      /* Hellschreiber */
@@ -184,6 +185,9 @@
 #define ACARS_DIR       "ACARS"         /* acars_rx.c: aircraft messages heard, private (SDP_ACARS) */
 #define ACARS_FILE      "ACARS.TXT"     /* acars_rx.c: the messages, appended; ACARS1.TXT the older part */
 #define ACARS_FILE_OLD  "ACARS1.TXT"
+#define DSC_DIR         "DSC"           /* dsc_rx.c: marine DSC calls heard, private (SDP_DSC) */
+#define DSC_FILE        "DSC.TXT"       /* dsc_rx.c: the calls, appended; DSC1.TXT the older part */
+#define DSC_FILE_OLD    "DSC1.TXT"
 #define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c (SDP_LOGS): the contest log, appended; CONTnnnn.TXT older logs */
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */
@@ -241,6 +245,7 @@
 #define SDP_DIR_ENTRIES 256
 #define SDP_D_MORSE     "MORSE"         /* morse_card.c: the Morse trainer's files (docs/MORSE.md) */
 #define MORSE_DIR       "MORSE"         /* ... its old place, \IC-705\MORSE (made only if the new one cannot be) */
+#define SDP_D_DSC       "DSC"           /* dsc_rx.c: marine DSC calls heard (SDP_DSC) */
 #define SDP_MORSE_SET   "TRAINER.SET"   /* ... its settings, shackbox-modes' own file (not SETTINGS.BIN) */
 #define SDP_MORSE_PROG  "PROGRESS.BIN"  /* ... progress and high scores */
 #define SDP_MORSE_SCORE "SCORES.TXT"    /* ... the same as text, written whole */
@@ -283,6 +288,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_TRACK,                          /* \SHACKBOX\LOGS\TRACK; \IC-705\TRACK */
     SDP_WINLINK,                        /* \IC-705\WINLINK (none before) */
     SDP_MORSE,                          /* \SHACKBOX\MORSE; \IC-705\MORSE */
+    SDP_DSC,                            /* \SHACKBOX\DSC; \IC-705\DSC */
     SDP_KINDS
 };
 
