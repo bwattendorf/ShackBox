@@ -173,12 +173,13 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_PRESETS), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_WEATHER), 35); /* and WEATHER's */
     CHECK_EQ(menu_nav_back(P_WEATHER), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's, the last */
+    CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's */
     CHECK_EQ(menu_nav_back(P_JS8), P_DIGI);
     CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
     CHECK_EQ(menu_nav_back(P_MAP), P_DIGI);         /* MAP: a DIGITAL tile */
     CHECK_EQ(menu_nav_back(P_PROP), P_DIGI);        /* PROP (the HF propagation estimate) is a DIGITAL tile */
-    CHECK_EQ(MENU_DIGI_N, 47);
+    CHECK_EQ(MENU_DIGI_N, 48);
+    CHECK_EQ(menu_nav_back(P_DXC), P_DIGI);     /* DX CLUSTER: a tile of DIGITAL, back there */
     CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
     CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
     CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */

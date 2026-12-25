@@ -2106,6 +2106,34 @@ National Weather Service** (4 decimals). It keeps the last answer in
 `\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh data. Status: **PC-tested, radio check pending**
 (simulator only so far).
 
+#### DX CLUSTER
+
+DIGITAL > DX CLUSTER: DX spots from a telnet cluster over Wi-Fi, the
+newest first, with the band, mode and continent of each and the solar
+indices (SFI, A, K). A card app (`DXC.BIN`), from `\IC-705\APPS`. **Receive
+only**: a spot is information, not a contact; a touch on a row TUNEs the
+receiver to it (and ShackBox comes back there), and nothing here ever keys
+the radio or posts a spot.
+
+It starts **off**: nothing connects until you set a server. Press **SETUP**,
+then **SERVER**, and type a DX cluster's host (or `host:port`; the usual
+telnet port, 7300, is assumed). ShackBox tells you plainly that **your call
+sign (SET > My Station) is sent as the login** — that is the only thing ever
+written to the server. Press **DONE**, then **CONNECT**. Wi-Fi must be set
+up in ShackBox and joined.
+
+The list filters by **BAND**, **MODE** and **CONTINENT** (each key cycles).
+With a worked list loaded, spots you still need are shown in green with a
+`*`; **NEED** (in SETUP) then shows only those. The server and filters are
+kept in `\SHACKBOX\CONFIG\DXC.TXT`. The console `dxc feed <line>` puts a
+line straight into the parser (for a quick try with no server), and
+`dxc worked <dxcc>` marks an entity worked — both receive only.
+
+Status: **PC-tested, radio check pending** (simulator only so far; the
+telnet link and Wi-Fi have not run on a radio). The worked list for the
+needed marks is set by hand for now (the console, or a future link to the
+QSO log).
+
 #### OLIVIA
 
 DIGITAL > OLIVIA: an Olivia receiver. Put the radio in USB; the decoded

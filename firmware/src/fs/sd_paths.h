@@ -43,6 +43,7 @@
 #define SDP_APP_PSK     "PSK.BIN"       /* PSK31 and PSK63 */
 #define SDP_APP_OLIVIA  "OLIVIA.BIN"    /* Olivia */
 #define SDP_APP_WEATHER "WEATHER.BIN"   /* weather over Wi-Fi */
+#define SDP_APP_DXC     "DXC.BIN"       /* DX cluster spots over Wi-Fi (receive only) */
 #define SDP_APP_ARDOP   "ARDOP.BIN"     /* ARDOP */
 #define SDP_APP_WINLINK "WINLINK.BIN"   /* Winlink mail */
 #define SDP_APP_WLGW    "WLGW.BIN"      /* the Winlink gateway list */
@@ -125,6 +126,7 @@
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
 #define DVDIR_FILE      "DVDIR.BIN"     /* dvdir_card.c: DV GW SETUP's LIST, the network directory (docs/DVDIR_FORMAT.md, tools/dvdir_fetch.py), read only */
+#define DXC_FILE        "DXC.TXT"       /* dxc_ui.c (cfg_file.c): DX CLUSTER's server and filters, yours */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -286,6 +288,7 @@ enum sdp_file {
     SDF_DVDIR,                          /* DVDIR.BIN, CONFIG, moved (DV GW SETUP's LIST: the network directory) */
     SDF_ROUTE_GPX,                      /* ROUTE.GPX, CONFIG, moved (ROUTE.BIN: your GPX track) */
     SDF_ROUTE_WPT,                      /* ROUTE.TXT, CONFIG, moved (ROUTE.BIN: your waypoint list) */
+    SDF_DXC,                            /* DXC.TXT, CONFIG, new (DX CLUSTER's server and filters) */
     SDF_FILES
 };
 

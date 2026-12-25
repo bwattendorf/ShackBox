@@ -1,0 +1,26 @@
+# DXC.BIN (docs/cloud/b4-dxc.md): the DX CLUSTER page with the simulator's
+# fake DX cluster library (src/sim/fake_dxc.c). The made-up Wi-Fi is off,
+# so nothing connects; "dxc feed" puts canned lines into the parser so the
+# list draws (receive only, the text is data). None of this is a real
+# server and nothing is ever sent.
+#   src/build/sim/DXC-sim -o OUT sim/scripts/app_dxc.txt
+wait 1200
+shot dxc_1_start.png
+# canned spots and a WWV line, fed straight to the parser
+dxc feed DX de K1ABC: 14074.0 JA1XYZ FT8 -15 dB 1832Z
+dxc feed DX de W1AW: 7005.0 G3ABC CW 599 1832Z
+dxc feed DX de VE3XYZ: 21250.0 EA8ABC SSB 59 1833Z
+dxc feed DX de DL1XX: 28074.0 PY2ABC FT4 +02 1833Z
+dxc feed DX de SM3AB: 10136.0 VK2ABC CW 1834Z
+dxc feed WWV de W1AW <18Z>: SFI=140 A=8 K=2
+wait 800
+shot dxc_2_spots.png
+# mark one entity worked, so the "needed" highlight means something
+dxc worked 223
+wait 500
+shot dxc_3_needed.png
+# the console status line
+dxc
+wait 200
+ui key EXIT
+wait 1000

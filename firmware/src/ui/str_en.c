@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2782 strings, 52476 bytes (the same text kept once) */
+/* 2815 strings, 53067 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2345,7 +2345,33 @@ const char lang_en_pool[] =
     "%d repeaters along a %d-point %s, %u km" "\0"
     "within %s of the route; %d matched, %d lines skipped" "\0"
     "Listening to %s on %u.%03u MHz %s" "\0"
-    "The receiver cannot tune that." "\0";
+    "The receiver cannot tune that." "\0"
+    "DX CLUSTER" "\0"
+    "DX spots over Wi-Fi (card app); receive only" "\0"
+    "CONT" "\0"
+    "SERVER" "\0"
+    "NEED ON" "\0"
+    "NEED OFF" "\0"
+    "No server: SETUP to type a DX cluster, then CONNECT" "\0"
+    "Wi-Fi off or not joined (set it in ShackBox)" "\0"
+    "Set your call in SET > My Station first" "\0"
+    "%s:%d ready - press CONNECT" "\0"
+    "Connecting to %s..." "\0"
+    "%s: %u spots, %u KB" "\0"
+    "%s closed the link" "\0"
+    "Cannot connect: %s" "\0"
+    "No room for the spot list" "\0"
+    "SFI %d  A %d  K %d" "\0"
+    "No solar data yet" "\0"
+    "No spots yet" "\0"
+    "Server %s:%d" "\0"
+    "No server set" "\0"
+    "Your call %s is sent as the login" "\0"
+    "Type the DX cluster: host or host:port" "\0"
+    "That does not look like a host name" "\0"
+    "Server saved" "\0"
+    "Tuned %s %u.%03u %s" "\0"
+    "Cannot tune there" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2579,7 +2605,10 @@ const uint16_t lang_en_at[STR_N] = {
     51613, 51622, 51644, 51673, 51697, 51714, 51745, 51783, 51818, 51837, 11808, 51852,
     51861, 51868, 51872, 25462, 51878, 51884, 51889, 5175, 5169, 51896, 51906, 51916,
     51923, 51933, 51941, 51948, 43356, 43356, 51955, 24800, 51993, 51997, 52007, 52017,
-    52061, 52108, 52170, 52200, 52244, 52256, 52290, 52318, 52358, 52411, 52445,
+    52061, 52108, 52170, 52200, 52244, 52256, 52290, 52318, 52358, 52411, 52445, 52476,
+    52487, 9, 383, 52532, 42722, 577, 19635, 52537, 44292, 26814, 52544, 52552,
+    52561, 52613, 52658, 52698, 52726, 52746, 52766, 52785, 52804, 52830, 52849, 52867,
+    52880, 52893, 52907, 52941, 52980, 53016, 53029, 53049,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2931,5 +2960,9 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x83a1a448, 0x886c5148, 0x7c21c88e, 0x2c8b8eb6, 0xda06e778, 0x7c7a869c, 0xdb064a18, 0x80c28c8d,
     0xe39bc0f1, 0x0a73c5a6, 0x65e00f95, 0xac7f37e4, 0x2787f9d2, 0x03a7bc3d, 0x4460dcda, 0x1d822623,
     0xfce5d474, 0x2407a5a0, 0xf312aa51, 0x6cc735a5, 0x120cf5c3, 0xb500b7c0, 0x8ea7c0db, 0xd5fd42df,
-    0xc698bd5e, 0x9570053b, 0x25023b0d, 0x21d357e8, 0x785c3a4b, 0x820c7ad3,
+    0xc698bd5e, 0x9570053b, 0x25023b0d, 0x21d357e8, 0x785c3a4b, 0x820c7ad3, 0xe8c4d1d2, 0xfce8443d,
+    0xe474c1bc, 0x6fbbf814, 0xaa5cf18f, 0x5363f51f, 0xeb6a7ae3, 0xa72d7a7c, 0x660d2128, 0x11694f3a,
+    0xbf85a8d7, 0xb8b70b99, 0xd73b8355, 0x5b66836a, 0xe6ad6f20, 0xc13cbf01, 0xe1773232, 0x4c91c9b9,
+    0x59a0e45e, 0x06bb9050, 0x7ac6f4f9, 0x6329a71d, 0xd1e32004, 0xf6750a1e, 0xc8147182, 0xf34f93fe,
+    0xcf23d21f, 0xe954070d, 0x5ed316f1, 0xf19f584d, 0x598bb5d4, 0x87d62663, 0x378c998b,
 };
