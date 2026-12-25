@@ -43,7 +43,9 @@ void stn_heard_fill(struct stn_open *o)
     const struct wst *w = 0;
     uint32_t unix_s = timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS));
 
-    if (!stn_norm(o->q.call, call)) {
+    if (o->q.call[0])
+        w = wst_find(l, o->q.call);     /* as it was heard first: K1ABC-9 is not where K1ABC is */
+    if (!w && !stn_norm(o->q.call, call)) {
         stn_base(call, base);
         w = wst_find(l, call);
         if (!w)

@@ -224,7 +224,7 @@ static void test_offer(void)
 
 static void test_json(void)
 {
-    static char t[2048];
+    static char t[STN_JSON_MAX];
     int n;
 
     fresh();
@@ -233,6 +233,18 @@ static void test_json(void)
     CHECK_EQ(n, (int)strlen(t));
     CHECK(has(t, "{\"call\":\"K1ABC\",\"whole\":1,\"rows\":[[\"NAME\",\"A \\\"B\\\" \\\\ C \""));
     CHECK(t[n - 1] == '}');
+    CHECK(has(t, "[\"HEARD\","));
+    v.h = 0;                            /* a web page: it says that itself */
+    CHECK(stn_json(&v, t, sizeof t) > 0 && !has(t, "[\"HEARD\","));
+    v.h = &h;
+    /* the longest there can be fits STN_JSON_MAX */
+    memset(i.name, '"', sizeof i.name - 1);
+    memset(i.city, '\\', sizeof i.city - 1);
+    memset(i.state, '"', sizeof i.state - 1);
+    memset(i.country, '"', sizeof i.country - 1);
+    CHECK(stn_json(&v, t, STN_JSON_MAX) > 0);
+    i.name[0] = i.city[0] = i.state[0] = i.country[0] = 0;
+    n = stn_json(&v, t, sizeof t);
     for (int size = 1; size < n; size += 7)
         CHECK_EQ(stn_json(&v, t, size), -1);
 }

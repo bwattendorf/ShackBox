@@ -553,7 +553,7 @@ def main():
                  "apps/weather/wx.c", "apps/weather/wx.h", "apps/weather/wx_ui.c", "apps/weather/wx_ui.h",
                  "app/lookup_view.c", "app/lookup_view.h", "app/stn_look.c", "app/stn_look.h", "app/stn_card.c",
                  "app/stn_card.h", "app/stn_cp.c", "app/stn_text.c", "app/stn_text.h", "app/stn_ui.c", "app/stn_ui.h", "app/stn_touch.c",
-                 "app/stn_touch.h", "app/stn_heard.c", "app/stn_heard.h",
+                 "app/stn_touch.h", "app/stn_heard.c", "app/stn_heard.h", "app/stn_offer.c", "app/stn_offer.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h",
                  "apps/rxkit/rx_feed.c",
@@ -698,7 +698,7 @@ def main():
     # row's) marks it held first and only says who sent it, and
     # stn_touch.c, which calls it, opens the station page and no more
     for name in ("app/lookup_view.c", "app/stn_look.c", "app/stn_card.c", "app/stn_cp.c", "app/stn_text.c", "app/stn_ui.c",
-                 "app/stn_touch.c", "app/stn_heard.c"):
+                 "app/stn_touch.c", "app/stn_heard.c", "app/stn_offer.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_\w+|tcp_\w+|udp_\w+"
                          r"|sbx_lookup_(login_path|call_path|wx_path|id_path|redact|parse_\w+|csv_\w+|work_\w+"
@@ -720,10 +720,25 @@ def main():
        "ft8_ui.c: a row held opens the station page (stn_touch, once)")
     touch = strip_comments((root / "app/stn_touch.c").read_text(errors="replace"))
     calls = set(re.findall(r"\b(\w+)\s*\(", touch)) - {"if", "sizeof", "return", "void", "on_open", "on_gone"}
-    ok(calls <= {"memset", "pick", "stn_ui_open", "stn_pick_open", "stn_touch", "stn_open_call", "lv_event_get_user_data",
+    ok(calls <= {"memset", "pick", "stn_near_begin", "stn_near", "stn_slot_ago", "timeset_unix", "xTaskGetTickCount",
+                 "lv_indev_get_point", "lv_obj_get_coords", "stn_ui_open", "stn_pick_open", "stn_touch", "stn_open_call", "lv_event_get_user_data",
                  "lv_event_get_code", "lv_indev_active", "lv_indev_wait_release", "lv_free", "lv_malloc",
                  "lv_obj_add_flag", "lv_obj_add_event_cb", "lv_snprintf"},
        "stn_touch.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
+    # each page's pick function (what a hold or a tap of the station page
+    # asks for) only says who it is: it tunes, answers and sends nothing
+    picks = 0
+    for f in sorted(root.rglob("*.c")):
+        if "third_party" in f.parts or "build" in f.parts or "tests" in f.parts or "stn_touch(" not in f.read_text(errors="replace"):
+            continue
+        t = strip_comments(f.read_text(errors="replace"))
+        for fn in set(re.findall(r"stn_touch\([^;]*?,\s*STN_(?:TAP|HOLD)\s*,\s*(\w+)\s*,", t)):
+            picks += 1
+            b = body(t, fn)
+            ok(b and not re.search(r"\b(reply|\w*_tx_\w*|tx_\w+|radio_\w+|pota_tune_to|nav_go|play_\w+|\w*_send(?!er\b)\w*|ptt\w*"
+                                   r"|settings_set|cfg_file_write)\s*\(", b),
+               "%s %s(): says who it is; tunes, answers and sends nothing" % (f.relative_to(root), fn))
+    ok(picks >= 12, "the pages' pick functions found (%d)" % picks)
     # -- voice memories (app/vmem*): they play to the speaker only. Sending
     # one on the air would need the ARM's transmit audio, off at compile
     # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:

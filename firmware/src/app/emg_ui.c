@@ -20,6 +20,7 @@
 #include "radio.h"
 #include "sd_paths.h"
 #include "settings.h"
+#include "stn_offer.h"
 #include "theme.h"
 
 #undef LOG_TAG
@@ -378,11 +379,22 @@ static void on_call(const char *text)
     u.want_note = u.call[0] != 0;       /* the note's entry once this one has closed */
 }
 
+/* the call being typed: the station's name and state offered beside it */
+static void watch_call(const char *text, char *note, int size, uint32_t *colour)
+{
+    (void)note;
+    (void)size;
+    (void)colour;
+    stn_offer_call(text);
+}
+
 static void on_log(lv_event_t *e)
 {
     (void)e;
-    if (u.on)
+    if (u.on) {
         ui_entry_open(tr(STR_EMG_ENTRY_CALL), UI_ENTRY_CALL, "", 10, on_call);
+        ui_entry_watch(watch_call);
+    }
 }
 
 static void on_return(lv_event_t *e)
@@ -557,6 +569,7 @@ void emg_ui_update(void)
         u.want_note = 0;
         ui_entry_open(tr(STR_EMG_ENTRY_NOTE), UI_ENTRY_CALL, "", UI_ENTRY_MAX, on_note);
     }
+    stn_offer_poll();
     take_files();
     src = emg_stamp(&gps, now, &d, &tm);
     if (src < 0)

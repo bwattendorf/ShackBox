@@ -1,11 +1,50 @@
 /* The one way to the station page: see stn_touch.h */
 #include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "gps.h"
 #include "stn_touch.h"
+#include "timeset.h"
 
 struct touch {
     stn_pick_fn pick;
     intptr_t user;
 };
+
+#define NEAR_PX 14                      /* a finger on a dot */
+
+void stn_near_begin(struct stn_near *n, lv_obj_t *obj)
+{
+    lv_point_t p = { -1000, -1000 };
+    lv_area_t a;
+
+    if (lv_indev_active())
+        lv_indev_get_point(lv_indev_active(), &p);
+    lv_obj_get_coords(obj, &a);
+    n->x = p.x - a.x1;
+    n->y = p.y - a.y1;
+    n->best = NEAR_PX * NEAR_PX + 1;
+}
+
+int stn_near(struct stn_near *n, int x, int y)
+{
+    int32_t dx = x - n->x, dy = y - n->y, d;
+
+    if (dx > NEAR_PX || dx < -NEAR_PX || dy > NEAR_PX || dy < -NEAR_PX)
+        return 0;
+    d = dx * dx + dy * dy;
+    if (d >= n->best)
+        return 0;
+    n->best = d;
+    return 1;
+}
+
+uint32_t stn_slot_ago(uint32_t slot_s)
+{
+    uint32_t now = timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS));
+
+    return now ? (now % 86400u + 86400u - slot_s % 86400u) % 86400u : STN_AGO_NONE;
+}
 
 int stn_pick_open(stn_pick_fn pick, intptr_t user)
 {

@@ -35,6 +35,11 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
  * typed.) */
 void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32_t *colour));
 
+/* what is known of the call typed so far ("Bob, CT"), small and dim at the
+ * field's left end; "" none. The popup open now; it goes with the popup.
+ * Never part of the text: ENT gives @done what was typed. */
+void ui_entry_offer(const char *who);
+
 /* The web keyboard (app/web_kbd_lv.c), in the gui task. While a popup is
  * open: its title and text; a key typed on the page as if touched here
  * ('0'..'9' always, and for UI_ENTRY_CALL 'A'..'Z' (small letters made

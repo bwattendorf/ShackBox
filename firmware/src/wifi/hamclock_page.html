@@ -203,6 +203,8 @@ function showList(box) {
     var tr = t.insertRow(), sty = H.stationStyle(s);
     var cells = [s.call, s.mode && s.mode !== s.src ? s.src + ' ' + s.mode : s.src, s.band || '', s.snr != null ? s.snr : '',
       s.grid || (s.fix === 'prefix' ? '(prefix)' : ''), own ? Math.round(H.greatCircle(own, s).km) : '', H.fmtAge(s.age)];
+    tr.style.cursor = 'pointer';
+    tr.onclick = function () { showStation(s); };
     cells.forEach(function (v, i) { var td = tr.insertCell(); td.textContent = v; if (i === 1) td.style.color = sty.colour; });
     tr.style.opacity = sty.alpha;
   });
@@ -361,8 +363,16 @@ $('solarfile').onchange = function () {
 cv.addEventListener('click', function (e) {
   var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = null, bd = 20 * 20;
   st.drawn.forEach(function (d) { var dd = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y); if (dd < bd) { bd = dd; best = d.s; } });
+  if (!best) { st.sel = null; $('info').style.display = 'none'; return; }
+  showStation(best);
+});
+
+// A station picked on the map or in the list: what this page knows of it,
+// then what the radio's station page says (GET /hamclock/station.json: its
+// code plug, ID list, station list, saved answers and logs), each with its
+// source. The card is read meanwhile: asked again until it is whole.
+function showStation(best) {
   var info = $('info');
-  if (!best) { info.style.display = 'none'; return; }
   var t = best.call + '  ' + best.src + (best.mode && best.mode !== best.src ? ' ' + best.mode : '') +
     (best.band ? '  ' + best.band : '') + (best.snr != null ? '  ' + best.snr + ' dB' : '') + '\n' +
     (best.grid ? best.grid + '  ' : '') + (best.fix === 'prefix' ? '(place from the call prefix)  ' : '') +
@@ -370,7 +380,26 @@ cv.addEventListener('click', function (e) {
   var own = st.feed && st.feed.own;
   if (own) { var gc = H.greatCircle(own, best); t += '\n' + Math.round(gc.km) + ' km at ' + Math.round(gc.deg) + '°'; }
   info.textContent = t; info.style.display = 'block';
-});
+  var mine = st.sel = {}, tries = 0;
+  (function ask() {
+    radioFetch('/hamclock/station.json?c=' + encodeURIComponent(best.call) +
+      (best.grid && best.fix !== 'prefix' ? '&g=' + encodeURIComponent(best.grid) : ''), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        if (st.sel !== mine) return;
+        info.textContent = t + '\n' + stationText(j);
+        if (!j.whole && ++tries < 40) setTimeout(ask, 500);
+      }).catch(function () {
+        if (st.sel !== mine) return;
+        if (++tries < 5) setTimeout(ask, 1000);
+        else info.textContent = t + '\nthe radio did not say more: try again';
+      });
+  })();
+}
+function stationText(j) {
+  return j.rows.map(function (r) { return r[0] + ': ' + r[1] + (r[2] ? '  (' + r[2] + ')' : ''); }).join('\n') +
+    (j.looked ? '\n' + j.looked : '');
+}
 function setBtn(id, on) { $(id).className = on ? '' : 'off'; }
 $('centre').onclick = function () { st.centre = !st.centre; localStorage.setItem('hc.centre', st.centre ? '1' : '0'); setBtn('centre', st.centre); st.shadeKey = ''; draw(); };
 $('noaa').onclick = function () { st.noaa = !st.noaa; localStorage.setItem('hc.noaa', st.noaa ? '1' : '0'); setBtn('noaa', st.noaa); noaaFetch(); if (st.feed) showFeed(); };

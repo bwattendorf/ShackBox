@@ -78,7 +78,12 @@ int stn_lookup_why(const struct stn_info *i);
  * operator: "Bob, MA" ("" nothing known) */
 void stn_offer(const struct stn_info *i, char *out, int size);
 
-/* the rows as JSON for the web pages: its length, -1 if it does not fit */
+/* the rows as JSON for the web pages (HEARD left out with v->h 0: the page
+ * says that itself): its length, -1 if it does not fit. STN_JSON_MAX holds
+ * any. {"call":"K1ABC","whole":1,"rows":[["NAME","Bob","QRZ 3 days ago",0],
+ * ...],"looked":"..."}: whole 0: ask again; a row's last 1: why it is
+ * missing */
+#define STN_JSON_MAX 2560
 int stn_json(const struct stn_view *v, char *out, int size);
 
 #endif

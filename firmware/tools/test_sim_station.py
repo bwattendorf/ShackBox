@@ -138,6 +138,115 @@ shot station_detail_back.png
     check(got[5:6] == [{"call": "-"}], f"history details: still open after EXIT: {got[5:6]}")
 
 
+def pages(out):
+    got = run("pages", f"""utc 2026-12-16 14:46:55
+radio 14062000 CW
+ui open POTA
+wait 1000
+ui touch 442 101
+wait 1500
+ui touch 100 93 800
+wait 1500
+shot station_pota.png
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}radio 14095600 USB
+ui open WSPR
+wait 245000
+ui touch 150 100 800
+wait 1500
+shot station_wspr.png
+{STATE}ui key EXIT
+wait 300
+shot station_wspr_back.png
+{STATE}{PAGE}ui open APRS
+wait 60000
+ui touch 150 160 800
+wait 1500
+shot station_aprs.png
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}ui touch 445 66
+wait 1000
+ui touch 208 123
+wait 1500
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}heard
+dvheard W9XYZ
+wait 1100
+ui open CLOCK
+wait 2000
+ui touch 181 86
+wait 1500
+shot station_clock.png
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}ui touch 20 170
+wait 500
+{STATE}""", out)
+    # N5CALL's spot is on 146.520: held, the receiver stays where it was
+    opened(got, 0, "a POTA spot held", "N5CALL", hz="14062000")
+    back(got, 1, "POTA", "POTA")
+    opened(got, 3, "a WSPR spot held", got[3].get("call") if isinstance(got[3], dict) else "", heard="WSPR", where="|sent",
+           hz="14095600")
+    back(got, 4, "WSPR", "WSPR")
+    opened(got, 6, "an APRS row held", "K1ABC", name="Example Operator|QRZ", heard="APRS", where="3 km  323")
+    back(got, 7, "APRS", "APRS")
+    opened(got, 9, "a dot on the APRS radar", "K1XYZ", heard="APRS", where="13 km")
+    back(got, 10, "APRS radar", "APRS")
+    opened(got, 12, "a marker on the CLOCK map", "G4XYZ", where="IO91")
+    back(got, 13, "CLOCK", "CLOCK")
+    check(got[15:16] == [{"call": "-"}], f"CLOCK: a touch on the empty sea opened {got[15:16]}")
+
+
+KEYS = {c: (38 + 45 * x, y) for y, row in ((79, "1234567890"), (119, "QWERTYUIOP"), (159, "ASDFGHJKL/"), (199, "ZXCVBNM-"))
+        for x, c in enumerate(row)}
+KEYS[" "], ENT = (128, 239), "ui touch 330 239\nwait 1000\n"
+
+
+def typed(text):
+    return "".join("ui touch %d %d\nwait 150\n" % KEYS[c] for c in text)
+
+
+def logs(out):
+    """a call typed: its station offered beside it, what is logged is what
+    was typed; a contact in the page's list touched: its station"""
+    got = run("logs", f"""utc 2026-06-27 18:01:00
+radio 14025000 CW
+wait 1500
+ui open CONTEST
+wait 1500
+ui touch 205 63
+wait 500
+{typed("1B CT")}{ENT}ui touch 440 66
+wait 500
+{typed("K1ABC")}wait 1500
+shot station_contest_offer.png
+{typed(" 3A CT")}{ENT}ui touch 90 170
+wait 1500
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}ui open POTA
+wait 500
+ui touch 179 85
+wait 300
+{typed("US-1234")}{ENT}ui touch 442 137
+wait 300
+{typed("K1ABC")}wait 1500
+shot station_pota_offer.png
+{ENT}ui touch 60 158
+wait 1500
+shot station_pota_log.png
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}""", out)
+    opened(got, 0, "a contest contact touched", "K1ABC", name="Example Operator|QRZ", logs="3 contacts", hz="14025000")
+    back(got, 1, "CONTEST", "CONTEST")
+    opened(got, 3, "a POTA contact touched", "K1ABC", logs="contacts")
+    back(got, 4, "POTA", "POTA")
+
+
 def main():
     if not SIM.exists():
         print(f"test_sim_station: {SIM} not built (python3 build.py --sim)")
@@ -146,7 +255,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         out = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(tmp)
         out.mkdir(parents=True, exist_ok=True)
-        for part in (ft8, history):
+        for part in (ft8, history, pages, logs):
             part(out)
     print(f"test_sim_station {checks} checks, {failed} failed")
     return 1 if failed else 0

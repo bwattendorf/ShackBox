@@ -304,6 +304,8 @@ int stn_json(const struct stn_view *v, char *out, int size)
     n = quoted(out, size, n, v->i->call);
     ADD(",\"whole\":%d,\"rows\":[", v->whole);
     for (int k = 0; k < STN_ROWS; k++) {
+        if (k == STN_R_HEARD && !v->h)
+            continue;
         stn_row(v, k, &r);
         ADD("%s[", k ? "," : "");
         n = quoted(out, size, n, tr_id(stn_row_name(k)));

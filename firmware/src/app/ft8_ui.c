@@ -19,7 +19,6 @@
 #include "settings.h"
 #include "stn_touch.h"
 #include "theme.h"
-#include "timeset.h"
 #include "lang.h"
 
 #define ROWS    8                       /* the most rows: the waterfall hidden */
@@ -251,7 +250,7 @@ static void on_row_down(lv_event_t *e)
  * then picks nothing and answers nothing (on_row) */
 static int pick_row(intptr_t r, struct stn_open *o)
 {
-    uint32_t s = row_seq((int)r), now = timeset_unix(&gps, xTaskGetTickCount() * portTICK_PERIOD_MS);
+    uint32_t s = row_seq((int)r);
     static const char *const modes[FT8_MODES] = { "FT8", "FT4", "JT65" };
     struct ft8_line l;
 
@@ -261,8 +260,7 @@ static int pick_row(intptr_t r, struct stn_open *o)
     o->h.have = o->h.has_snr = 1;
     o->h.snr = l.snr_db;
     o->h.hz = l.dial_hz ? l.dial_hz + l.hz : 0;
-    if (now)
-        o->h.ago_s = (now % 86400u + 86400u - l.slot_s) % 86400u;
+    o->h.ago_s = stn_slot_ago(l.slot_s);
     lv_snprintf(o->h.mode, sizeof o->h.mode, "%s", l.mode < FT8_MODES ? modes[l.mode] : "");
     return 1;
 }

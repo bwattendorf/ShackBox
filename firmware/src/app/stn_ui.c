@@ -269,6 +269,8 @@ void stn_ui_open(const struct stn_open *o)
     if (fill_heard)
         fill_heard(&k.o);
     k.since = now_ms();
+    if (!k.o.q.sent_at && k.o.h.have && k.o.h.ago_s != STN_AGO_NONE && timeset_unix(&gps, k.since))
+        k.o.q.sent_at = timeset_unix(&gps, k.since) - k.o.h.ago_s;  /* the place came with what was heard */
     if (k.o.q.call[0] || !k.o.q.id)
         lv_snprintf(title, sizeof title, "%s", k.o.q.call[0] ? k.o.q.call : "?");
     else
