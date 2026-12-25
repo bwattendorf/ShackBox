@@ -213,6 +213,12 @@ with shipping expected early 2027, and Icom Japan's firmware 1.02 page
 
 ## 3. IC-9700
 
+> **Newer research, 2026-12-25: docs/ports/IC9700.md.** It replaces this
+> section where they differ: the CPU is an RZ/A1H, there is no SHARC (the
+> FPGA demodulates), the flash chip **cannot** be written in circuit, and an
+> unpublished port by GM4BRI already receives, so the estimate below is out
+> of date.
+
 2 m / 70 cm / 23 cm all-mode base radio (2019). Firmware 1.50
 (2021-07-09) is the newest Icom America lists [Icom]. Bruce notes a large
 user base and that it is the 705's closest cousin; the public evidence

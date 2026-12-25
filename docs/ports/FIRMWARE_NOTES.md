@@ -3,7 +3,12 @@
 Collected 2026-12-24 from this repository's own notes. Check each point
 against its source before building on it.
 
-- Main CPU: Renesas RZ/A1 family (Cortex-A9), as in the IC-705 [Comm].
+- Main CPU: Renesas RZ/A1H, R7S721001 (Cortex-A9), as in the IC-705 [Comm]
+  (2026-12-25, two sources: docs/ports/IC9700.md).
+- No SHARC. A Cyclone V FPGA demodulates; a TI C5517 does D-STAR; the sub CPU
+  is an STM32 [Comm, Icom] (2026-12-25).
+- Somebody already has Open705 receiving on a 9700: GM4BRI, not published yet
+  (2026-12-25, docs/ports/CUSTOM_FIRMWARE_PROJECTS.md).
 - Package: the 705 family's container and codec, with the 9700's key `0x2b`
   and start `0x38`; an unkeyed MD5 per part, no signature. sq6emm's decoder
   repacks it unchanged [Comm].
@@ -13,10 +18,13 @@ against its source before building on it.
   graphics pack behind the main image [Comm].
 - Boot: sq6emm's build replaces the bootstrap through a normal card update;
   holding POWER while connecting DC starts the other slot [Comm].
-- Recovery: a failed bootstrap write can need a flash programmer (CH341A,
-  in-circuit) [Comm].
-- Not known: where demodulation runs, the FPGA's words, the sub and front CPU
-  protocols, the exact CPU part.
+- Recovery: a failed bootstrap write can need a flash programmer (CH341A)
+  [Comm]. Corrected 2026-12-25: it does **not** work in circuit. The chip
+  (IC181, 3.3 V) has to be unsoldered [Comm, sq6emm's flash layout].
+- The loader has no fallback: a slot that does not start leaves the radio dark
+  until the other slot is chosen [Comm].
+- Not known: the FPGA's words, the sub and front CPU protocols, the display's
+  resolution, the power-up order.
 - We have no IC-9700 firmware file and no radio to test on.
 
 ## Where our own tools and notes are
