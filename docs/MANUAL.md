@@ -3265,6 +3265,48 @@ Never post them, attach them to a bug report or put them on a shared card:
 
 The ShackBox tools never pack or overwrite these files.
 
+### The one logbook on the card (format ready; pages come in a later release)
+
+ShackBox is moving to a single logbook that every mode writes to, kept in
+`\SHACKBOX\LOGS\BOOK`. The file format is finished and tested; the on-radio
+pages that read and write it, and the awards and upload tools, come in a
+later release. When they land you will find:
+
+- `LOG.ADI` — every contact, standard ADIF 3.1.8, one record a line ended
+  `<EOR>`. **Any logging program reads it as it is**, so it doubles as your
+  backup: copy it off the card and you have your whole log. ShackBox only
+  ever adds lines to it, so a pulled card or a flat battery loses at most the
+  one contact being written. Each record carries three extra fields of
+  ShackBox's own (`APP_SHACKBOX_ID`, `APP_SHACKBOX_REV`, a time-source letter
+  in `APP_SHACKBOX_TSRC`) and a checksum (`APP_SHACKBOX_CK`); other programs
+  ignore them. To edit or delete a contact, ShackBox writes the record again
+  with a higher revision (a delete is a record marked `APP_SHACKBOX_DEL`), so
+  nothing is ever rewritten in place; a "tidy" on the LOG page rewrites the
+  file with just the current version of each contact.
+- `LOG.STA` — a short line per upload or confirmation, so the log file does
+  not grow every time a contact's status to LoTW, QRZ, Club Log, eQSL,
+  HamQTH or Wavelog changes.
+- `LOG.IDX`, `CALLS.IDX` — caches the radio rebuilds from `LOG.ADI` when they
+  are missing or out of date; they let it find a contact, or answer
+  "worked this call before?", without reading the whole log. You never need
+  to keep or edit them.
+
+The time written with each contact is marked with where it came from: GPS,
+network time, the radio's own clock since power-on, or typed by you. A
+contact is never refused for want of a clock, and never saved with a made-up
+time.
+
+Importing another log: drop an ADIF file (your own logger's export, or a
+LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it.
+A contact that matches one already logged (same call, band, kind of mode,
+within 30 minutes) only adds its confirmations; nothing is duplicated. A
+LoTW confirmation is trusted only from a real LoTW report (one whose header
+says it came from LoTW), so a hand-made file cannot mark a contact confirmed
+by LoTW.
+
+This is a developer preview of the format only — nothing above has been
+tried on a radio yet, and the pages are not in this release.
+
 ---
 
 ## 7. Troubleshooting, bug reports and FAQ
