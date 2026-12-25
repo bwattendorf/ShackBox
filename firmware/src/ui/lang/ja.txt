@@ -2049,6 +2049,20 @@ ACARS_RECEIVING=  受信中...
 ACARS_CARD_ERROR=  カードエラー
 ACARS_INFO=%lu.%03lu MHz AM   保持 %d   保存 %u%s
 
+# apps/selcal: SELCAL (航空セルコール) ページの語、受信のみ
+SELCAL_ALERT=アラート
+SELCAL_NONE_SET=なし
+SELCAL_TONES=トーン
+SELCAL_COUNTS=パルス %lu   コード %lu   アラート %lu
+SELCAL_HEARD=受信
+SELCAL_NONE=まだ受信なし
+SELCAL_NO_FILE=SELCAL.TXT なし (アラートコードを設定)
+SELCAL_NOTE=受信のみ。航空通信を AM か USB で同調。航空通信の受信は国により制限されます。
+SELCAL_NO_AUDIO=デコーダーが起動しません (音声なし)。EXIT してご連絡ください。
+SELCAL_ALERT_FOR=%s への SELCAL
+SELCAL_KEY_TONES=トーン
+SELCAL_KEY_CLEAR=消去
+
 # src/app/contest.c: the contests offered, and what they send (short: a keyboard's title)
 CONTEST_FIELD_DAY=フィールドデー
 CONTEST_RST_SERIAL=RST + シリアル
@@ -3267,3 +3281,7 @@ BEACONS_FROM_FIX=GPS の位置から
 BEACONS_FROM_GRID=グリッド %s から
 BEACONS_WAIT_UTC=GPS から UTC を待っています
 BEACONS_SLOT=%s  スロット %d/18  %d 秒
+# apps/selcal: SELCAL (航空セルコール) アラート、カードのアプリ、受信のみ
+MENU_SELCAL=SELCAL
+NAV_DIGI_SELCAL=SELCAL
+NAV_DIGI_SELCAL_WHAT=航空の SELCAL アラート (カードのアプリ); 受信のみ

@@ -139,6 +139,7 @@ enum icon {
     I_NETS,                             /* NETS: a schedule page with a clock (net calendar) */
     I_WWV,                              /* WWV: a broadcast tower sending a clock's time (receive the time signal) */
     I_BEACONS,                          /* BEACONS: a source with waves radiating each side */
+    I_SELCAL,                           /* SELCAL: two tone pulses of two tones, an alert ring between them */
 };
 
 static lv_layer_t *ilayer;
@@ -657,6 +658,13 @@ static void draw_digi_icon(enum icon ic)
         arc(20, 16, 6, 120, 240, 2);
         arc(20, 16, 11, 125, 235, 2);
         arc(20, 16, 16, 130, 230, 2);
+        break;
+    case I_SELCAL:                      /* two tone pulses of two tones, an alert ring in the gap */
+        rect(3, 9, 5, 18, 2, 1);
+        rect(10, 9, 5, 18, 2, 1);
+        rect(25, 9, 5, 18, 2, 1);
+        rect(32, 9, 5, 18, 2, 1);
+        arc(20, 7, 5, 0, 360, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1624,6 +1632,7 @@ static enum icon digi_icon(enum page p)
     case P_NETS: return I_NETS;
     case P_WWV: return I_WWV;
     case P_BEACONS: return I_BEACONS;
+    case P_SELCAL: return I_SELCAL;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;

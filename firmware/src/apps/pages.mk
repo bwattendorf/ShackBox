@@ -9,7 +9,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS :=NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES NETS WWV BEACONS
+PAGE_APPS :=NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES NETS WWV BEACONS SELCAL
 
 # MESSAGES.BIN (apps/messages): the ARRL radiogram and ICS-213 forms, built
 # and read with the library (shackbox_traffic.h); it writes forms to the
@@ -25,6 +25,11 @@ NAVTEX_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via navte
 ACARS_PAGE := apps/acars/acars_app.c apps/acars/acars_ui.c apps/acars/acars_rx.c apps/acars/acars_msg.c \
               app/dig_cfg.c app/pota.c app/dig_tune.c app/recfile.c app/sstv_pic.c
 ACARS_STACK := acars_task apps/acars/acars_rx.c:STACK 2048
+
+# airband SELCAL alert, receive only (apps/selcal): the kit page and the
+# decoder's own task; the alert code is read from the card (SELCAL.TXT)
+SELCAL_PAGE := apps/selcal/selcal_app.c apps/selcal/selcal_ui.c apps/selcal/selcal_rx.c
+SELCAL_STACK := selcal_task apps/selcal/selcal_rx.c:STACK 2048
 
 FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
             app/aprs_view.c app/maiden.c app/recfile.c
@@ -169,4 +174,4 @@ AWARDS_CALLS := awards_ui_build,awards_ui_update,awards_ui_closed
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/nets -Iapps/wwv
+PAGE_INC :=-Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/nets -Iapps/wwv -Iapps/selcal
