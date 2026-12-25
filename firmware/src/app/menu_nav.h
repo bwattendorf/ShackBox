@@ -36,6 +36,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_CUBESAT,                  /* MENU > DIGITAL > CUBESAT: 1200 bps BPSK satellite telemetry (receive only) */
             P_P25TRUNK,                 /* MENU > DIGITAL > P25 TRUNK: P25 Phase 1 trunk follower (receive only) */
             P_PACKET,                   /* MENU > DIGITAL > PACKET: the packet monitor (packet_ui.h; receive only) */
+            P_AWARDS,                   /* MENU > DIGITAL > AWARDS: award progress from the log (apps/awards; receive only) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
@@ -67,7 +68,7 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 51
+#define MENU_DIGI_N 52
 
 /* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a

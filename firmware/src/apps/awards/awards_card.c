@@ -1,0 +1,468 @@
+/* AWARDS.BIN's card driver (the firmware; not in the host test): lends the
+ * engine its RAM, reads the radio's own ADIF logs off the card, and writes
+ * the ADIF export. The logs are opened read-only and never changed; the
+ * export (EXPORT.ADI) and the marker (AWARDS.CFG) are the app's own files
+ * in \SHACKBOX\LOGS, written crash-safe (a stream, then a rename).
+ *
+ * Nothing here receives audio, tunes or keys: it is files and counting. */
+#define LOG_TAG "awards"
+#include "awards_work.h"
+
+#include <string.h>
+
+#include "app_kit.h"
+#include "errors.h"
+#include "fat.h"
+#include "lib.h"
+#include "log.h"
+#include "rtos.h"
+#include "sd_paths.h"
+
+#define SCRATCH_BYTES  32768u           /* streaming other logs, and the export output */
+#define MIN_LOG_BYTES  65536u           /* a span must leave at least this for the main log */
+#define POTA_FILES_MAX 64               /* POTA/SOTA day logs read in one scan */
+#define READ_CHUNK     4096u
+#define DATE           0x5D97           /* 2026-12-23: a file's date without a clock (as memory.c) */
+
+/* the lent RAM, kept across rescans (app_kit_spans gives it once) */
+static uint8_t *span_at;
+static uint32_t span_len;
+static int span_got;
+
+/* the partition (set each scan from the span) */
+static uint8_t *scratch;                /* SCRATCH_BYTES */
+static uint8_t *cty_mem;                /* the prefix table's text and index */
+static uint8_t *log_buf;                /* the kept main log */
+static uint32_t log_cap, log_got;
+
+/* the scan */
+static int phase;
+enum { PH_IDLE, PH_START, PH_CTY, PH_APPLOG, PH_POTA_LIST, PH_POTA_READ, PH_EMLOG, PH_FINISH };
+static int any_log;
+static char pota_names[POTA_FILES_MAX][13];
+static uint32_t pota_dir;
+static int pota_n, pota_at;
+
+/* the export */
+static int exp_state;
+static uint32_t exp_since, exp_through, exp_records, exp_remaining;
+static struct fat_stream exp_fs;
+static int exp_started;
+
+static struct aw_snap snap;             /* the gui task reads a copy with aw_snap() */
+
+static void export_step(void);
+
+static void set_err(const char *what, int r)
+{
+    format(snap.err, (int)sizeof snap.err, "%s: %s", what, error_name(r));
+    snap.state = AW_ERROR;
+    phase = PH_IDLE;
+}
+
+/* the end of the last whole ADIF record in @buf[0..n] (after its <EOR>),
+ * so an incomplete tail is left out; 0 if none is complete */
+static uint32_t last_record_end(const uint8_t *buf, uint32_t n)
+{
+    for (uint32_t i = n; i >= 4; i--) {
+        const uint8_t *p = &buf[i - 4];
+        if (p[0] == '<' && (p[1] | 0x20) == 'e' && (p[2] | 0x20) == 'o' && (p[3] | 0x20) == 'r') {
+            uint32_t e = i;             /* step past a ">" or "R>" that may follow */
+            while (e < n && buf[e] != '>')
+                e++;
+            if (e < n)
+                e++;
+            return e;
+        }
+    }
+    return 0;
+}
+
+/* read up to @cap bytes of @name in folder @dir into @dest; *@got the bytes.
+ * 0, E_NOFILE, or a card error. Whole sectors; a bigger file is truncated. */
+static int read_file(uint32_t dir, const char *name, uint8_t *dest, uint32_t cap, uint32_t *got)
+{
+    struct fat_reader rd;
+    uint32_t cl, size, want, at = 0;
+    int r;
+
+    *got = 0;
+    if ((r = fat_find_in(dir, name, 0, &cl, &size)))
+        return r;
+    if (!size)
+        return 0;
+    fat_reader_open(&rd, cl, size);
+    want = size;
+    if (want > (cap / 512u) * 512u)
+        want = (cap / 512u) * 512u;
+    while (at < want) {
+        uint32_t n = want - at > READ_CHUNK ? READ_CHUNK : want - at;
+        if ((r = fat_read_at(&rd, at, dest + at, n)))
+            return r;
+        at += n;
+    }
+    *got = at < size ? at : size;
+    return 0;
+}
+
+/* read an ADIF log, trimmed to whole records */
+static int read_adif(uint32_t dir, const char *name, uint8_t *dest, uint32_t cap, uint32_t *got)
+{
+    int r = read_file(dir, name, dest, cap, got);
+    if (!r && *got) {
+        uint32_t e = last_record_end(dest, *got);
+        if (e)
+            *got = e;
+    }
+    return r;
+}
+
+/* a POTA/SOTA ADIF file into the scratch, fed through, not kept */
+static int feed_pota(const char *name)
+{
+    uint32_t got;
+    int r = read_adif(pota_dir, name, scratch, SCRATCH_BYTES, &got);
+    if (r == E_NOFILE)
+        return 0;
+    if (r)
+        return r;
+    if (got) {
+        aw_core_feed(scratch, got);
+        any_log = 1;
+        snap.logs++;
+    }
+    return 0;
+}
+
+static void collect_pota(const char *name, uint32_t size, int is_dir, void *ctx)
+{
+    (void)size;
+    (void)ctx;
+    size_t len = name ? strlen(name) : 0;
+    char c0;
+
+    if (is_dir || pota_n >= POTA_FILES_MAX || len < 5 || len > 12)
+        return;
+    c0 = (char)(name[0] | 0x20);
+    if ((c0 != 'a' && c0 != 'h') || !strchr(name, '.'))
+        return;
+    memcpy(pota_names[pota_n], name, len + 1);
+    pota_n++;
+}
+
+static void start_mem(void)
+{
+    uint32_t work_sz = aw_core_work_size();
+    uint8_t *at;
+    uint32_t len;
+
+    if (!span_got) {
+        struct app_kit_span sp[6];
+        int n = app_kit_spans(sp, 6), best = -1;
+        for (int i = 0; i < n; i++)
+            if (best < 0 || sp[i].len > sp[best].len)
+                best = i;
+        if (best >= 0) {
+            span_at = sp[best].at;
+            span_len = sp[best].len;
+        }
+        span_got = 1;
+    }
+    if (!span_at || span_len < work_sz + SCRATCH_BYTES + MIN_LOG_BYTES) {
+        snap.state = AW_NOMEM;
+        phase = PH_IDLE;
+        return;
+    }
+    if (aw_core_reset(span_at, work_sz)) {
+        snap.state = AW_NOMEM;
+        phase = PH_IDLE;
+        return;
+    }
+    at = span_at + work_sz;
+    len = span_len - work_sz;
+    scratch = at;
+    at += SCRATCH_BYTES;
+    len -= SCRATCH_BYTES;
+    cty_mem = at;                       /* the prefix table carves off the front */
+    log_buf = at;                       /* ... then the kept log takes the rest */
+    log_cap = len;
+    log_got = 0;
+    phase = PH_CTY;
+}
+
+/* load CTY.CSV as the prefix table if it is on the card and leaves room */
+static void do_cty(void)
+{
+    uint32_t dir, cl, size, got, index_sz, text_room, line = 0;
+    int kind = 0, r;
+
+    phase = PH_APPLOG;
+    if (sdp_find(SDP_CONFIG, CTY_FILE, &dir, &cl, &size) || !size)
+        return;
+    if (read_file(dir, CTY_FILE, cty_mem, log_cap, &got) || !got)
+        return;
+    index_sz = aw_core_table_size(cty_mem, got, 0);
+    if (!index_sz)
+        return;
+    text_room = ((got + 511u) / 512u) * 512u;
+    if (text_room + index_sz + MIN_LOG_BYTES > log_cap)
+        return;                         /* no room: run without a table */
+    r = aw_core_table_load(cty_mem, got, 0, cty_mem + text_room, index_sz, &line, &kind);
+    if (r < 0) {
+        snap.table_err_line = line;
+        snap.table_err_kind = kind;
+        return;
+    }
+    snap.have_table = 1;
+    snap.table_entities = (uint32_t)r;
+    log_buf = cty_mem + text_room + index_sz;
+    log_cap -= text_room + index_sz;
+}
+
+static void do_applog(void)
+{
+    uint32_t dir, cl, size;
+    int r;
+
+    phase = PH_POTA_LIST;
+    if ((r = sdp_find(SDP_LOGS, APPLOG_FILE, &dir, &cl, &size))) {
+        if (r != E_NOFILE)
+            set_err("log", r);
+        return;
+    }
+    if ((r = read_adif(dir, APPLOG_FILE, log_buf, log_cap, &log_got))) {
+        set_err("log", r);
+        return;
+    }
+    if (log_got) {
+        aw_core_set_log(log_buf, log_got);
+        aw_core_feed(log_buf, log_got);
+        any_log = 1;
+        snap.logs++;
+        format(snap.log_src, (int)sizeof snap.log_src, "%s", APPLOG_FILE);
+    }
+}
+
+static void do_pota_list(void)
+{
+    phase = PH_POTA_READ;
+    pota_n = 0;
+    pota_at = 0;
+    if (sdp_new_dir(SDP_POTA, &pota_dir) && sdp_old_dir(SDP_POTA, &pota_dir))
+        return;
+    fat_dir(pota_dir, collect_pota, 0);
+}
+
+static void do_pota_read(void)
+{
+    if (pota_at >= pota_n) {
+        phase = PH_EMLOG;
+        return;
+    }
+    int r = feed_pota(pota_names[pota_at]);   /* one file a poll */
+    if (r && r != E_NOFILE)
+        LOGW("POTA log %s not read: %s", pota_names[pota_at], error_name(r));
+    pota_at++;
+}
+
+static void do_emlog(void)
+{
+    uint32_t dir, got;
+    int r;
+
+    phase = PH_FINISH;
+    if ((r = sdp_new_dir(SDP_LOGS, &dir)) && (r = sdp_old_dir(SDP_LOGS, &dir)))
+        return;
+    r = read_adif(dir, EMG_ADIF_FILE, scratch, SCRATCH_BYTES, &got);
+    if (r == E_NOFILE)
+        return;
+    if (r) {
+        LOGW("emergency log not read: %s", error_name(r));
+        return;
+    }
+    if (got) {
+        aw_core_feed(scratch, got);
+        any_log = 1;
+        snap.logs++;
+    }
+}
+
+/* the marker (AWARDS.CFG "MARK=<n>") in \SHACKBOX\LOGS */
+static uint32_t read_marker(void)
+{
+    uint32_t dir, cl, size, mark = 0;
+    uint8_t buf[64];
+
+    if (sdp_find(SDP_LOGS, AWARDS_MARK, &dir, &cl, &size) || !size || size > sizeof buf)
+        return 0;
+    if (fat_load(cl, size, buf, sizeof buf))
+        return 0;
+    for (uint32_t i = 0; i + 5 <= size; i++)
+        if (!memcmp(buf + i, "MARK=", 5)) {
+            for (uint32_t j = i + 5; j < size && buf[j] >= '0' && buf[j] <= '9'; j++)
+                mark = mark * 10u + (uint32_t)(buf[j] - '0');
+            break;
+        }
+    return mark;
+}
+
+static int write_marker(uint32_t mark)
+{
+    uint32_t dir;
+    char line[32];
+    int n, r;
+
+    if ((r = sdp_write_dir(SDP_LOGS, DATE, 0, &dir)))
+        return r;
+    n = format(line, (int)sizeof line, "MARK=%lu\n", (unsigned long)mark);
+    return fat_done(fat_write(dir, AWARDS_MARK, (const uint8_t *)line, (uint32_t)n, DATE, 0));
+}
+
+static void do_finish(void)
+{
+    aw_core_totals(&snap.counted, &snap.skipped, &snap.overflow);
+    snap.marker = read_marker();
+    snap.to_export = aw_core_to_export(snap.marker, scratch, SCRATCH_BYTES);
+    snap.state = any_log ? AW_DONE : AW_NOLOG;
+    phase = PH_IDLE;
+}
+
+/* ---- the public card driver ---- */
+
+void aw_start(void)
+{
+    memset(&snap, 0, sizeof snap);
+    snap.state = AW_READING;
+    any_log = 0;
+    exp_state = AWX_IDLE;
+    exp_started = 0;
+    phase = PH_START;
+}
+
+void aw_rescan(void)
+{
+    if (phase != PH_IDLE || snap.state == AW_READING || exp_state == AWX_RUNNING)
+        return;
+    memset(&snap, 0, sizeof snap);
+    snap.state = AW_READING;
+    any_log = 0;
+    phase = PH_START;                   /* start_mem reuses the span it has */
+}
+
+void aw_poll(void)
+{
+    if (exp_state == AWX_RUNNING) {
+        export_step();
+        return;
+    }
+    switch (phase) {
+    case PH_START: start_mem(); break;
+    case PH_CTY: do_cty(); break;
+    case PH_APPLOG: do_applog(); break;
+    case PH_POTA_LIST: do_pota_list(); break;
+    case PH_POTA_READ: do_pota_read(); break;
+    case PH_EMLOG: do_emlog(); break;
+    case PH_FINISH: do_finish(); break;
+    default: break;
+    }
+}
+
+int aw_busy(void)
+{
+    return exp_state == AWX_RUNNING;
+}
+
+void aw_leaving(void)
+{
+    if (exp_state == AWX_RUNNING)
+        fat_stream_cancel(&exp_fs);
+    exp_state = AWX_IDLE;
+    phase = PH_IDLE;
+}
+
+void aw_snap(struct aw_snap *s)
+{
+    taskENTER_CRITICAL();
+    *s = snap;
+    taskEXIT_CRITICAL();
+}
+
+/* ---- the export ---- */
+
+void aw_export_begin(void)
+{
+    if (snap.state != AW_DONE && snap.state != AW_NOLOG)
+        return;
+    if (exp_state == AWX_RUNNING)
+        return;
+    exp_since = snap.marker;
+    exp_through = snap.marker;
+    exp_records = 0;
+    exp_remaining = snap.to_export;
+    if (!exp_remaining) {
+        exp_state = AWX_NONE;
+        return;
+    }
+    memset(&exp_fs, 0, sizeof exp_fs);
+    exp_started = 0;
+    exp_state = AWX_RUNNING;
+}
+
+static void export_step(void)
+{
+    static const char head[] = "ShackBox: export for upload\n<ADIF_VER:5>3.1.8<EOH>\n";
+    uint32_t through = exp_since, remaining = 0, bytes = 0, dir;
+    int err = 0, recs, r;
+
+    recs = aw_core_export(exp_since, scratch, SCRATCH_BYTES, &through, &remaining, &bytes, &err);
+    if (recs < 0) {
+        fat_stream_cancel(&exp_fs);
+        exp_state = AWX_ERROR;
+        format(snap.err, (int)sizeof snap.err, "export: code %d", err);
+        return;
+    }
+    if (!exp_started) {
+        if (fat_stream_add(&exp_fs, (const uint8_t *)head, sizeof head - 1)) {
+            fat_stream_cancel(&exp_fs);
+            exp_state = AWX_ERROR;
+            return;
+        }
+        exp_started = 1;
+    }
+    if (bytes && fat_stream_add(&exp_fs, scratch, bytes)) {
+        fat_stream_cancel(&exp_fs);
+        exp_state = AWX_ERROR;
+        return;
+    }
+    exp_records += (uint32_t)recs;
+    exp_through = through;
+    exp_since = through;
+    exp_remaining = remaining;
+    if (remaining)
+        return;
+    if ((r = sdp_write_dir(SDP_LOGS, DATE, 0, &dir)) ||
+        (r = fat_done(fat_stream_end(&exp_fs, dir, AWARDS_EXPORT, DATE, 0)))) {
+        fat_stream_cancel(&exp_fs);
+        exp_state = AWX_ERROR;
+        format(snap.err, (int)sizeof snap.err, "export: %s", error_name(r));
+        return;
+    }
+    if ((r = write_marker(exp_through)))
+        LOGW("export written, marker not saved: %s", error_name(r));
+    taskENTER_CRITICAL();
+    snap.marker = exp_through;
+    snap.to_export = 0;
+    taskEXIT_CRITICAL();
+    exp_state = AWX_DONE;
+    LOGI("exported %lu contacts through #%lu to %s", (unsigned long)exp_records,
+         (unsigned long)exp_through, AWARDS_EXPORT);
+}
+
+int aw_export_state(uint32_t *records, uint32_t *remaining)
+{
+    if (records)
+        *records = exp_records;
+    if (remaining)
+        *remaining = exp_remaining;
+    return exp_state;
+}

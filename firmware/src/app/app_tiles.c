@@ -37,6 +37,7 @@ static const struct app_tile tiles[] = {
     { P_ROUTE, SDP_APP_ROUTE, STR_MENU_ROUTE },
     { P_DXC, SDP_APP_DXC, STR_NAV_DIGI_DXC },
     { P_CUBESAT, SDP_APP_CUBESAT, STR_NAV_DIGI_CUBESAT },
+    { P_AWARDS, SDP_APP_AWARDS, STR_NAV_DIGI_AWARDS },
 };
 _Static_assert(sizeof tiles / sizeof tiles[0] <= 32, "apps.c's set of the apps on the card is 32 bits");
 

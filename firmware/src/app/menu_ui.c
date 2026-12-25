@@ -133,6 +133,7 @@ enum icon {
     I_CUBESAT,                          /* CUBESAT: a small satellite with telemetry coming down (SAT has the up arc) */
     I_P25TRUNK,                         /* P25 TRUNK: a mast with stacked channels, the followed one filled */
     I_PACKET,                           /* PACKET: a frame between two HDLC flags */
+    I_AWARD,                            /* AWARDS: a medal, a ribbon and a star */
 };
 
 static lv_layer_t *ilayer;
@@ -405,6 +406,16 @@ static void draw_digi_icon(enum icon ic)
         ln(16, 27, 14, 31, 2);
         ln(22, 27, 20, 31, 2);
         ln(28, 27, 26, 31, 2);
+        break;
+    case I_AWARD:                       /* a medal: a ribbon and a star */
+        ln(15, 1, 18, 12, 2);
+        ln(25, 1, 22, 12, 2);
+        arc(20, 20, 10, 0, 360, 2);
+        ln(20, 14, 24, 25, 2);
+        ln(24, 25, 14, 18, 2);
+        ln(14, 18, 26, 18, 2);
+        ln(26, 18, 16, 25, 2);
+        ln(16, 25, 20, 14, 2);
         break;
     case I_TREE:                        /* a park's tree */
         ln(20, 1, 8, 22, 2);
@@ -1587,6 +1598,7 @@ static enum icon digi_icon(enum page p)
     case P_WORLD: return I_CLOCK;
     case P_SAT: return I_SAT;
     case P_POTA: return I_TREE;
+    case P_AWARDS: return I_AWARD;
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
