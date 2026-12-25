@@ -74,7 +74,6 @@ static void every_page_opens(void)
     static const enum page tiles[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
                                        P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
-                                       P_DPMR,          /* DV MODES's last row (menu_ui.c) */
                                        P_KEYSET };      /* MENU 1's VOICE tile in CW (upstream's KEYER) */
 
     for (int p = P_NONE + 1; p < P_N; p++) {
@@ -177,8 +176,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's, the last */
     CHECK_EQ(menu_nav_back(P_JS8), P_DIGI);
     CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 43);
-    CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
+    CHECK_EQ(MENU_DIGI_N, 44);
+    CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
+    CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
+    CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */
+    CHECK_EQ(menu_nav_back_via(P_FREEDV, P_DVM), P_DIGI);   /* that row's only */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
@@ -350,7 +352,7 @@ static void open_by_name(void)
 {
     static const enum page touchable[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM,
                                            P_SCAN, P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM,
-                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_DPMR, P_KEYSET };
+                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_KEYSET };
     char low[48];
     int digi, n = 0;
 

@@ -4,10 +4,10 @@
 #include "kit_radio.h"
 #include "radio.h"
 
-_Static_assert(KIT_LSB == RADIO_LSB && KIT_USB == RADIO_USB && KIT_CW == RADIO_CW && KIT_CWR == RADIO_CWR &&
-               KIT_RTTY == RADIO_RTTY && KIT_AM == RADIO_AM && KIT_FM == RADIO_FM && KIT_WFM == RADIO_WFM,
+_Static_assert(KIT_LSB == (int)RADIO_LSB && KIT_USB == (int)RADIO_USB && KIT_CW == (int)RADIO_CW && KIT_CWR == (int)RADIO_CWR &&
+               KIT_RTTY == (int)RADIO_RTTY && KIT_AM == (int)RADIO_AM && KIT_FM == (int)RADIO_FM && KIT_WFM == (int)RADIO_WFM,
                "the kit's modes are the radio's numbers");
-_Static_assert(KIT_DISC_12K5 == RADIO_DMR && KIT_DISC_6K25 == RADIO_NXDN48, "the digital modes' receive paths");
+_Static_assert(KIT_DISC_12K5 == (int)RADIO_DMR && KIT_DISC_6K25 == (int)RADIO_NXDN48, "the digital modes' receive paths");
 
 #define RECEIVERS 1                     /* the IC-705: one */
 

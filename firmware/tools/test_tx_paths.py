@@ -531,8 +531,8 @@ def main():
     # the PTT), and no T/R line or RF DAC
     for name in ("apps/pocsag/pocsag_msg.c", "apps/pocsag/pocsag_rx.c", "apps/pocsag/pocsag_ui.c",
                  "apps/pocsag/pocsag_msg.h", "apps/pocsag/pocsag_rx.h", "apps/pocsag/pocsag_ui.h", "apps/ais/ais_msg.c", "apps/ais/ais_rx.c",
-                 "apps/ais/ais_ui.c", "apps/ais/ais_msg.h", "apps/ais/ais_rx.h", "apps/ais/ais_ui.h", "app/dpmr_rx.c",
-                 "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
+                 "apps/ais/ais_ui.c", "apps/ais/ais_msg.h", "apps/ais/ais_rx.h", "apps/ais/ais_ui.h", "apps/dpmr/dpmr_rx.c",
+                 "apps/dpmr/dpmr_ui.c", "apps/dpmr/dpmr_rx.h", "apps/dpmr/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
                  "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
                  "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
@@ -1176,21 +1176,21 @@ def main():
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 3, "ais_rx.c: voc_link_listen() in ais_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "ais_rx_want"))) == 3,
        "ais_rx_want(): sets and lets go of the listener")
-    # -- dPMR (receive only): tunes by radio_request() only, on the digital
+    # -- dPMR (receive only): tunes by kit_rx_tune() only, on the digital
     # modes' receive path, after its listener is set; back before it is let go
-    pui = strip_comments((root / "app/dpmr_ui.c").read_text()) if (root / "app/dpmr_ui.c").exists() else ""
-    ok(re.search(r"#define\s+PATH\s+RADIO_NXDN48\b", pui) is not None, "dpmr_ui.c: the receive path is RADIO_NXDN48")
-    ok("radio_request(hz, PATH)" in body(pui, "tune"), "dpmr_ui.c tune(): radio_request() on PATH only")
+    pui = strip_comments((root / "apps/dpmr/dpmr_ui.c").read_text()) if (root / "apps/dpmr/dpmr_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+KIT_DISC_6K25\b", pui) is not None, "dpmr_ui.c: the receive path is the 6.25 kHz discriminator's")
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, PATH)" in body(pui, "tune"), "dpmr_ui.c tune(): kit_rx_tune() on PATH only")
     ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
        "dpmr_ui.c tune(): never before the listener is set")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "dpmr_ui.c tunes by radio_request() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", pui), "dpmr_ui.c tunes by kit_rx_tune() only")
     bld = body(pui, "dpmr_ui_build")
     ok(0 <= bld.find("u.listening = !dpmr_rx_want(1)") < bld.find("tune(chan_hz())"),
        "dpmr_ui_build(): the listener (keying refused) before the radio is tuned")
     cl = body(pui, "dpmr_ui_closed")
-    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("dpmr_rx_want(0)"),
+    ok(0 <= cl.find("kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode)") < cl.find("dpmr_rx_want(0)"),
        "dpmr_ui_closed(): the radio back, then the listener let go")
-    prx = strip_comments((root / "app/dpmr_rx.c").read_text()) if (root / "app/dpmr_rx.c").exists() else ""
+    prx = strip_comments((root / "apps/dpmr/dpmr_rx.c").read_text()) if (root / "apps/dpmr/dpmr_rx.c").exists() else ""
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 1, "dpmr_rx.c: voc_link_listen() in dpmr_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "dpmr_rx_want"))) == 1,
        "dpmr_rx_want(): sets and lets go of the listener")

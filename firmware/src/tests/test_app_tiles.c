@@ -42,6 +42,8 @@ int main(void)
     CHECK_EQ(menu_nav_digi_page(P_FREEDV), MENU_DIGI_DV);       /* the voice apps: under DV */
     CHECK_EQ(app_tile_back(P_FREEDV, &digi), P_DIGI);
     CHECK_EQ(digi, MENU_DIGI_DV);
+    CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
+    CHECK_EQ(app_tile_back(app_tile_from(P_DPMR, P_DVM), &digi), P_DVM);    /* from SET > DV MODES: there again */
     CHECK_EQ(app_tile_of("MYAPP.BIN"), -1);
     CHECK_EQ(app_tile_of(0), -1);
     CHECK(app_tile_at(-1) == 0);

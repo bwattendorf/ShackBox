@@ -6,6 +6,7 @@
 #include "sd_paths.h"
 
 static const struct app_tile tiles[] = {
+    { P_DPMR, SDP_APP_DPMR, STR_MENU_DPMR },
     { P_AIS, SDP_APP_AIS, STR_NAV_DIGI_AIS },
     { P_POCSAG, SDP_APP_POCSAG, STR_NAV_DIGI_POCSAG },
     { P_MORSE, SDP_APP_MORSE, STR_MENU_MORSE },

@@ -2222,7 +2222,7 @@ AIS_NO_SAMPLES=弁別器のサンプルなし (ShackBox の DSP プログラム?
 AIS_COUNTS=バースト %lu  短い %lu  カード損失 %lu  CPU %d.%d%%
 AIS_CARD_ERROR=  カードエラー
 AIS_INFO=%lu.%03lu MHz   船 %d   メッセージ %lu   保存 %lu%s
-# src/app/dpmr_ui.c
+# src/apps/dpmr/dpmr_ui.c
 DPMR_CANNOT_TUNE=dPMR: ShackBox の DSP\nプログラムと、受信できる\n周波数が必要です
 DPMR_CHAN=CH
 DPMR_VOICE=音声

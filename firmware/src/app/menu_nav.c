@@ -63,6 +63,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_XARA, STR_NAV_DIGI_XARA_WHAT, P_XARA },
     { STR_NAV_DIGI_HAMCLOCK, STR_NAV_DIGI_HAMCLOCK_WHAT, P_HAMCLOCK },
     { STR_NAV_DIGI_FREEDV, STR_NAV_DIGI_FREEDV_WHAT, P_FREEDV },
+    { STR_DVM_DPMR, STR_DVM_DPMR_WHAT, P_DPMR },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -80,7 +81,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* more decoders: the card apps' */
     { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
-    { P_FREEDV, P_DR, P_RPTDIR, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_FREEDV, P_DPMR, P_DR, P_RPTDIR, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
@@ -146,7 +147,6 @@ enum page menu_nav_back(enum page p)
     case P_REF:
         return P_FUNC;
     case P_DVMODE:
-    case P_DPMR:                        /* dPMR: receive only, the last row */
         return P_DVM;
     default:                            /* MENU's two pages, QUICK MENU: closed */
         return P_NONE;
@@ -157,6 +157,8 @@ enum page menu_nav_back_via(enum page p, enum page from)
 {
     enum page to = menu_nav_back(p);
 
+    if (p == P_DPMR && from == P_DVM)
+        return P_DVM;                   /* DV MODES's last row opens it too */
     return (from == P_MENU1 || from == P_MENU2 || from == P_MENU3) && to == P_DIGI ? from : to;
 }
 

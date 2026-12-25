@@ -51,6 +51,7 @@ app/sstv_tx.c: radio_tx.on
 # writes them for every page app; the kit takes this over with batch 2.
 app/dig_cfg.c: settings_set
 app/dig_cfg2.c: settings_set
+apps/dpmr/dpmr_cfg.c: settings_set
 # a saved picture read back a sector at a time
 app/sstv_rx.c: #include sd.h
 # the side tone gives way to a transmission (as ShackBox's greeting does), and

@@ -63,7 +63,6 @@
 #include "contest_ui.h"
 #include "emg.h"
 #include "emg_ui.h"
-#include "dpmr_ui.h"
 #include "rptdir_ui.h"
 #include "preset_ui.h"
 #include "wx_ui.h"
@@ -119,7 +118,7 @@ enum icon {
     I_SCOPE, I_AUDIO, I_VOICE, I_METER, I_SWR, I_MEMORY, I_SCAN, I_MPAD, I_RECORD, I_SET,
     I_DVMEM, I_CS, I_CD, I_REPLY, I_GW, I_PICTURE, I_GPS, I_DTMF, I_PRESET, I_KEYER,
     /* MENU > DIGITAL's */
-    I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER,
+    I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER, I_DPMR,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
     I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
     I_CWMEM,                            /* KEYER's CW memories (KEY SET has the paddle) */
@@ -302,6 +301,17 @@ static void draw_digi_icon(enum icon ic)
         rect(8, 9, 24, 7, 1, 1);
         rect(10, 19, 5, 3, 1, 1);
         rect(25, 19, 5, 3, 1, 1);
+        break;
+    case I_DPMR:                        /* a handheld radio, and what it says as bits */
+        ln(9, 1, 9, 9, 2);
+        rect(7, 9, 12, 20, 2, 0);
+        rect(10, 13, 6, 5, 1, 1);
+        rect(23, 9, 4, 4, 1, 1);
+        rect(30, 9, 8, 4, 1, 1);
+        rect(23, 17, 8, 4, 1, 1);
+        rect(34, 17, 4, 4, 1, 1);
+        rect(23, 25, 4, 4, 1, 1);
+        rect(30, 25, 4, 4, 1, 1);
         break;
     case I_SERVER:                      /* a mailbox's machine: stacked boxes */
         for (int i = 0; i < 3; i++) {
@@ -897,7 +907,7 @@ static void on_page_no(lv_event_t *e)
 static void go_back(void)
 {
     enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
-    int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
+    int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR && to == P_DVM ? DVMODE_N : menu_nav_back_row(pg.at);
 
     if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {
         pg.wiz_to = P_NONE;             /* My Station or WLAN Set from the setup wizard: back to it */
@@ -1403,13 +1413,6 @@ static void build_conn(void)
     conn_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
 }
 
-/* SET > DV MODES > dPMR: calls heard (receive only) */
-static void build_dpmr(void)
-{
-    pg.root = frame(0, tr(STR_MENU_DPMR));
-    dpmr_ui_build(pg.root, BAR_H, go_back);
-}
-
 static void build_dvmode(void)
 {
     pg.root = frame(0, dvmode_ui_name(pg.dv_mode));
@@ -1550,6 +1553,7 @@ static enum icon digi_icon(enum page p)
     case P_ACARS: return I_PLANE;
     case P_APRS: return I_PIN;
     case P_AIS: return I_SHIP;
+    case P_DPMR: return I_DPMR;
     case P_POCSAG: return I_PAGER;
     case P_BBS: return I_SERVER;
     case P_ARDOP: return I_ARQ;
@@ -2555,6 +2559,8 @@ static void list_open(int i)
     }
     if (pg.at == P_DVM) {
         if (i == DVMODE_N) {            /* the last row: dPMR, receive only */
+            pg.via = P_DPMR;            /* its EXIT: this list again */
+            pg.via_from = P_DVM;
             want(P_DPMR);
             return;
         }
@@ -3127,8 +3133,6 @@ void menu_ui_update(int dv)
             rec_ui_closed();
         if (pg.at == P_DVMODE)
             dvmode_ui_closed();
-        if (pg.at == P_DPMR)
-            dpmr_ui_closed();           /* the radio back, the listener let go: keying allowed again */
         if (pg.at == P_CS)
             cs_ui_closed();
         if (pg.at == P_DVMEM)
@@ -3262,8 +3266,6 @@ void menu_ui_update(int dv)
                 build_rec();
             else if (pg.at == P_DVMODE)
                 build_dvmode();
-            else if (pg.at == P_DPMR)
-                build_dpmr();
             else if (pg.at == P_CS)
                 build_cs();
             else if (pg.at == P_DVMEM)
@@ -3396,8 +3398,6 @@ void menu_ui_update(int dv)
         rec_ui_update();
     if (pg.at == P_DVMODE)
         dvmode_ui_update();
-    if (pg.at == P_DPMR)
-        dpmr_ui_update();
     if (pg.at == P_CS)
         cs_ui_update();
     if (pg.at == P_DVMEM)

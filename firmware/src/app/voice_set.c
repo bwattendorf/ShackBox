@@ -234,15 +234,3 @@ int voice_set_monitor_level(const struct settings *s)
         return 50;
     return s->monitor > 100 ? 100 : s->monitor;
 }
-
-int voice_set_dpmr_chan(const struct settings *s)
-{
-    return s->dpmr_chan >= 1 && s->dpmr_chan <= VOICE_DPMR_CHANS ? s->dpmr_chan : 0;
-}
-
-void voice_set_dpmr(struct settings *s, int voice_on, int invert, int chan)
-{
-    s->dpmr_voice_off = voice_on ? 0 : 1;
-    s->dpmr_invert = invert ? 1 : 0;
-    s->dpmr_chan = (uint8_t)(chan >= 1 && chan <= VOICE_DPMR_CHANS ? chan : 0);
-}

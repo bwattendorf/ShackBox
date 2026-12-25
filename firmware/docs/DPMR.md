@@ -71,8 +71,8 @@ against a real radio.
 
 ## How it works
 
-- `src/app/dpmr_ui.c`: the page.
-- `src/app/dpmr_rx.c`: a listener on the discriminator (`voc_link_listen`,
+- `src/apps/dpmr/dpmr_ui.c`: the page.
+- `src/apps/dpmr/dpmr_rx.c`: a listener on the discriminator (`voc_link_listen`,
   `src/app/voc_cmd.h`; setting it refuses every keying, `tx_guard`
   `TXG_RX_PAGE`). Its samples go straight to shackbox-modes' dPMR decoder
   (`include/shackbox_dpmr.h`) in the vocoders' task, as the digital voice

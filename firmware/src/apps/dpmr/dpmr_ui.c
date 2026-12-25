@@ -1,16 +1,15 @@
 /* SET > DV MODES > dPMR: see dpmr_ui.h. Receive only. */
 #include <string.h>
+#include "dpmr_cfg.h"
 #include "dpmr_rx.h"
 #include "dpmr_ui.h"
 #include "dig_ui.h"
 #include "lang.h"
-#include "menu_ui.h"
+#include "kit_page.h"
+#include "kit_radio.h"
 #include "popup.h"
-#include "radio.h"
-#include "settings.h"
-#include "voice_set.h"
 
-_Static_assert(VOICE_DPMR_CHANS == DPMR446_CHANS, "voice_set.h keeps dPMR446's channels");
+_Static_assert(VOICE_DPMR_CHANS == DPMR446_CHANS, "dpmr_cfg.h keeps dPMR446's channels");
 #include "theme.h"
 
 #define LIST_X   2
@@ -19,7 +18,7 @@ _Static_assert(VOICE_DPMR_CHANS == DPMR446_CHANS, "voice_set.h keeps dPMR446's c
 #define ROWS     5
 #define CALL_Y   22                     /* the call now: two lines */
 #define LIST_Y   70
-#define PATH     RADIO_NXDN48           /* 6.25 kHz and the flat discriminator, as dPMR's 4FSK */
+#define PATH     KIT_DISC_6K25          /* 6.25 kHz and the flat discriminator, as dPMR's 4FSK */
 #define QUIET_MS 1500
 
 /* 0 the frequency found, 1..16 dPMR446; a dPMR446 channel is saved
@@ -39,31 +38,41 @@ static struct {
     int was_mode, tuned;
 } u;
 
+/* the main receiver as it is now */
+static struct kit_rx rx_now(void)
+{
+    struct kit_rx r;
+
+    kit_rx_get(KIT_RX_MAIN, &r);
+    return r;
+}
+
 /* the page's voice, polarity and channel into the settings */
 static void dpmr_ui_save(void)
 {
     struct dpmr_rx_status st;
-    struct settings s;
+    struct dpmr_cfg c;
 
     dpmr_rx_status(&st);
-    settings_get(&s);
-    voice_set_dpmr(&s, st.voice_on, st.invert, chan);
-    settings_set(&s);
+    c.voice_on = st.voice_on;
+    c.invert = st.invert;
+    c.chan = chan;
+    dpmr_cfg_save(&c);
 }
 
 /* and back from them: voice and polarity at each opening (the listener's
  * as the settings say), the channel at the first */
 static void dpmr_ui_load(void)
 {
-    struct settings s;
+    struct dpmr_cfg c;
 
-    settings_get(&s);
-    dpmr_rx_voice(s.dpmr_voice_off != 1);
-    dpmr_rx_invert(s.dpmr_invert == 1);
+    dpmr_cfg_load(&c);
+    dpmr_rx_voice(c.voice_on);
+    dpmr_rx_invert(c.invert);
     if (!chan_read) {
         chan_read = 1;
-        if (voice_set_dpmr_chan(&s))
-            chan = voice_set_dpmr_chan(&s);
+        if (c.chan)
+            chan = c.chan;
     }
 }
 
@@ -76,16 +85,16 @@ static int tune(uint32_t hz)
 {
     if (!u.listening)
         return -1;
-    if (!radio_can_tune(hz) || !radio_mode_ok(PATH, hz)) {
-        menu_ui_note(tr(STR_DPMR_CANNOT_TUNE));
+    if (!kit_rx_can(KIT_RX_MAIN, hz, PATH)) {
+        kit_note(tr(STR_DPMR_CANNOT_TUNE));
         return -1;
     }
     if (!u.tuned) {
-        u.was_hz = radio_want_hz ? radio_want_hz : radio.hz;
-        u.was_mode = radio.mode;
+        u.was_hz = rx_now().hz;
+        u.was_mode = rx_now().mode;
         u.tuned = 1;
     }
-    radio_request(hz, PATH);
+    kit_rx_tune(KIT_RX_MAIN, hz, PATH);
     return 0;
 }
 
@@ -167,13 +176,13 @@ static lv_obj_t *clipped(int x, int y, int w, const lv_font_t *f, uint32_t colou
 
 void dpmr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
-    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+    uint32_t hz = rx_now().hz;
 
     memset(&u, 0, sizeof u);
     dpmr_ui_load();                     /* voice, polarity, channel as saved */
     u.root = root;
     u.exit = exit;
-    if ((radio.mode == RADIO_FM || RADIO_MODE_DV(radio.mode)) && radio_mode_ok(PATH, hz))
+    if (kit_mode_channel(rx_now().mode) && kit_rx_can(KIT_RX_MAIN, hz, PATH))
         u.found_hz = hz;
     if (!chan && !u.found_hz)
         chan = 1;
@@ -213,7 +222,7 @@ static void draw_status(const struct dpmr_rx_status *s)
         u.samples_at = now;
     }
     quiet = now - u.samples_at > QUIET_MS;
-    if (radio.mode != PATH)
+    if (rx_now().mode != PATH)
         lv_snprintf(t, sizeof t, "%s", tr(STR_DPMR_NOT_PATH));
     else if (quiet)
         lv_snprintf(t, sizeof t, "%s", tr(STR_DPMR_NO_SAMPLES));
@@ -224,7 +233,7 @@ static void draw_status(const struct dpmr_rx_status *s)
                     (unsigned long)s->voice_frames);
     if (strcmp(lv_label_get_text(u.status), t))
         lv_label_set_text(u.status, t);
-    colour = !quiet && radio.mode == PATH ? UI_FG : UI_AMBER;
+    colour = !quiet && rx_now().mode == PATH ? UI_FG : UI_AMBER;
     if (colour != u.status_colour) {
         u.status_colour = colour;
         lv_obj_set_style_text_color(u.status, ui_c(colour), 0);
@@ -235,7 +244,7 @@ void dpmr_ui_update(void)
 {
     struct dpmr_rx_status s;
     struct dpmr_call c;
-    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+    uint32_t hz = rx_now().hz;
     char t[120], cc[8];
     int want_cc;
 
@@ -289,6 +298,6 @@ void dpmr_ui_closed(void)
     u.built = 0;
     u.root = 0;
     if (u.tuned)
-        radio_request(u.was_hz, u.was_mode);    /* the radio as the page found it */
+        kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode);    /* the radio as the page found it */
     dpmr_rx_want(0);                    /* the listener let go: keying allowed again */
 }

@@ -2213,7 +2213,7 @@ AIS_NO_SAMPLES=No discriminator samples (ShackBox's DSP program?)
 AIS_COUNTS=bursts %lu  short %lu  card lost %lu  CPU %d.%d%%
 AIS_CARD_ERROR=  card error
 AIS_INFO=%lu.%03lu MHz   ships %d   messages %lu   saved %lu%s
-# src/app/dpmr_ui.c
+# src/apps/dpmr/dpmr_ui.c
 DPMR_CANNOT_TUNE=dPMR: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives
 DPMR_CHAN=CH
 DPMR_VOICE=VOICE

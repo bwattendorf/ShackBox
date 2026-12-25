@@ -159,6 +159,7 @@ APPS = (
     ("MORSE.BIN", "sbx_morse_work_init", "the Morse trainer"),
     ("POCSAG.BIN", "sbx_pocsag_init", "the POCSAG receiver"),
     ("AIS.BIN", "sbx_ais_init", "the AIS receiver"),
+    ("DPMR.BIN", "sbx_dpmr_push", "the dPMR receiver"),
     ("HELL.BIN", "sbx_hellt_rx_init", "the Hell receiver"),
     ("SSTV.BIN", "sbx_sstv_tx_read_freq", "SSTV"),
 )

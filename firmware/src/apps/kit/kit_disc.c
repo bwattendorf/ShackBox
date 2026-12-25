@@ -99,3 +99,8 @@ uint32_t kit_disc_lost(void)
 {
     return lost;
 }
+
+uint32_t kit_disc_stack_free(void)
+{
+    return task ? (uint32_t)uxTaskGetStackHighWaterMark(task) * sizeof(StackType_t) : 0;
+}

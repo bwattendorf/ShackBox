@@ -13,9 +13,11 @@
 
 #include <stdint.h>
 
-#define KIT_DISC_STACK 2048             /* words: the listener's rx_samples() runs on it */
+#define KIT_DISC_STACK 8192             /* words, as ShackBox's vocoder task: the listener's rx_samples(),
+                                         * a decoder and the voice's among them, runs on it */
 
 int kit_disc_start(void);               /* app_def.start: the task; 0, or -1 no room */
 uint32_t kit_disc_lost(void);           /* samples dropped: the ring full */
+uint32_t kit_disc_stack_free(void);     /* bytes of the task's stack never used */
 
 #endif

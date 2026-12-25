@@ -264,7 +264,7 @@ in `\IC-705\SETTINGS.BIN` through `settings_set`/`settings_save`.
 | DV RX filters (DMR TG/CC/TS, P25 NAC, YSF DG-ID, NXDN RAN, M17 CAN) | SET > DV Modes | 168..178 (`:81-87`) | yes | `modes/dv_filter.c:243-249` | |
 | DV TX (DMR TG/contact/CC, YSF DG-ID/dest, P25 NAC/TG, NXDN RAN/group, M17 CAN/dest) | SET > DV Modes | 424..462 (`:327-338`) | yes | `modes/dv_tx.c:244-260` **only when unlocked** | locked: fixed values sent (`modes/dv_tx.h:67-74`) |
 | D-STAR UR/R1/R2/MY/note, DSQL, RX history | MENU > CS, SET | 180..217 (`:94-101`) | yes | `app/cs_ui.c`, `app/dv_set_ui.c` | |
-| dPMR voice off / invert / channel | SET > DV Modes > dPMR | 632..634 | yes | `app/voice_set.c:106`, `app/dpmr_ui.c` | |
+| dPMR voice off / invert / channel | SET > DV Modes > dPMR | 632..634 | yes | `app/voice_set.c:106`, `apps/dpmr/dpmr_ui.c` | |
 | Missing (voice) | - | - | - | - | VOX, CTCSS/DCS encode, FM repeater offset/duplex, TX EQ (library `crates/eq` done), RX EQ, NB/NR levels, manual notch, WFM de-emphasis, P25/NXDN RX group filters, DSQL code |
 
 ### 4.3 Data modes (transmit side)

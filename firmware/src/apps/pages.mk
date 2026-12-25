@@ -3,7 +3,10 @@
 # firmware (src/Makefile) links them on PAGE_KIT, the simulator
 # (sim/sim.mk) on its own parts. NAME_STACK: its decoder's task against the
 # deepest it can go (tools/stack_depth.py: TASK HEADER:SIZE SPARE ...).
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS
+# the AMBE+2 decoder (apps/kit/kit_voice.c)
+KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
+                 vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -34,6 +37,11 @@ AIS_PAGE := apps/ais/ais_app.c apps/ais/ais_ui.c apps/ais/ais_rx.c apps/ais/ais_
             app/aprs_view.c app/maiden.c app/dig_cfg.c app/dig_cfg2.c app/recfile.c
 AIS_STACK := ais_task apps/ais/ais_rx.c:STACK 2048
 
+# its decoder and the voice's run in the kit's task (kit_disc.h)
+DPMR_PAGE := apps/dpmr/dpmr_app.c apps/dpmr/dpmr_ui.c apps/dpmr/dpmr_rx.c apps/dpmr/dpmr_cfg.c apps/kit/kit_disc.c apps/kit/kit_voice.c \
+             app/recfile.c $(KIT_VOICE_SRC)
+DPMR_STACK := kit_disc_task apps/kit/kit_disc.h:KIT_DISC_STACK 2048 --via lis_start,dpmr_rx_samples,voice_in
+
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
 # transmit tests hold them; kit_tx.c sends their FREQ carrier. Built as the
@@ -55,4 +63,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr

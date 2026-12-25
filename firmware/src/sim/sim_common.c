@@ -17,6 +17,7 @@
 #include "lib.h"
 #include "lvgl.h"
 #include "radio.h"
+#include "remote.h"
 #include "sd_paths.h"
 #include "sim.h"
 #include "ui_inject.h"
