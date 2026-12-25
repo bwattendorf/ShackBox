@@ -82,7 +82,7 @@ static void wefax_task(void *arg)
 /* ------------------------------------------------------------ the screen */
 
 enum { K_LPM, K_RESET, K_VIEW, K_SLANT, K_EXIT, K_N };
-static const char *const key_names[K_N] = { "LPM 120", "NEW CHART", "LATEST", "SLANT AUTO", "EXIT" };
+static const char *const key_names[K_N] = { "LPM 120", "NEWCHART", "LATEST", "SLANT OFF", "EXIT" };
 
 static uint16_t px[CHART_H][WEFAX_VIEW_W];      /* the chart shown, RGB565 */
 static lv_image_dsc_t chart_dsc;
@@ -209,7 +209,7 @@ static void gui_tick(void)
     lv_snprintf(t, sizeof t, "LPM %d", s.lpm ? s.lpm : 120);
     rx_ui_key_text(u.keys[K_LPM], t);
     rx_ui_key_text(u.keys[K_VIEW], u.top_view ? "TOP" : "LATEST");
-    rx_ui_key_text(u.keys[K_SLANT], s.auto_slant ? "SLANT AUTO" : "SLANT OFF");
+    rx_ui_key_text(u.keys[K_SLANT], s.auto_slant ? "SLANT ON" : "SLANT OFF");
     if (state < 0)
         lv_label_set_text(u.over, "The receiver did not start (no 12 kHz audio, or no room): EXIT and tell us.");
     else if (!s.started)
