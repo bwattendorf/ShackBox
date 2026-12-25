@@ -127,6 +127,7 @@ enum icon {
     I_HAMCLOCK,                         /* HAMCLOCK: a world map, its night side, the sun (CLOCK has the clock face) */
     I_FREEDV,                           /* FREEDV: a voice going into bits (VOICE has the voice alone) */
     I_MAP,                              /* MAP: a folded street map with a route (CLOCK/HAMCLOCK are the globe) */
+    I_PROP,                             /* PROP: a sky-wave hop off the ionosphere (a layer, a dome, two masts) */
 };
 
 static lv_layer_t *ilayer;
@@ -544,6 +545,12 @@ static void draw_digi_icon(enum icon ic)
         ln(12, 12, 20, 16, 2);
         ln(20, 16, 31, 9, 2);
         arc(31, 9, 2, 0, 360, 2);       /* the destination */
+    case I_PROP:                        /* a sky-wave hop: the ionosphere, the arc, the ground and two masts */
+        ln(9, 6, 31, 6, 2);             /* the reflecting layer */
+        arc(20, 29, 17, 210, 330, 2);   /* the signal's dome up to it and back */
+        ln(2, 27, 38, 27, 2);           /* the ground */
+        ln(7, 27, 7, 21, 2);            /* the near mast */
+        ln(33, 27, 33, 21, 2);          /* the far mast */
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1501,6 +1508,7 @@ static enum icon digi_icon(enum page p)
     case P_HAMCLOCK: return I_HAMCLOCK;
     case P_FREEDV: return I_FREEDV;
     case P_MAP: return I_MAP;
+    case P_PROP: return I_PROP;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;

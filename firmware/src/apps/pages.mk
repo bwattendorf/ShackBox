@@ -9,7 +9,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -53,6 +53,11 @@ KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c $(SL_FILES)
 WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
                 app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
 WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
+
+# PROP (PROP.BIN): the HF propagation estimate (crates/propagation, sbx_prop_*).
+# Receive and display only: no decoder task, no transmit, no Wi-Fi; the gui
+# task (prop_ui_*) is the default page_calls, checked for stack like the rest.
+PROP_PAGE := apps/prop/prop_app.c apps/prop/prop_ui.c
 
 # Winlink's files (WINLINK.BIN's and WLGW.BIN's): the mail on the card, a
 # session, the gateway list
@@ -110,4 +115,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iwifi
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi

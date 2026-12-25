@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2726 strings, 40180 bytes (the same text kept once) */
+/* 2763 strings, 40228 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1875,7 +1875,9 @@ const char lang_en_pool[] =
     "world map, propagation and DX (card app)" "\0"
     "FREEDV" "\0"
     "digital voice on HF (card app); send TX-locked" "\0"
-    "offline street map, your place, stations (card app)" "\0";
+    "offline street map, your place, stations (card app)" "\0"
+    "PROP" "\0"
+    "bands likely open, hour by hour (card app)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2105,7 +2107,10 @@ const uint16_t lang_en_at[STR_N] = {
     38991, 39024, 39090, 39126, 39176, 39229, 39282, 39347, 39367, 39408, 39437, 39466,
     39504, 39533, 39551, 39575, 39606, 39641, 39665, 39720, 39747, 39786, 39802, 39802,
     39806, 39845, 39853, 39893, 39899, 39935, 39939, 39978, 39983, 40024, 40033, 40074,
-    40081, 27057, 40128,
+    40081, 27057, 40128, 40180, 40185, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2450,5 +2455,10 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4, 0xf11d35e6, 0x3abe18b2,
     0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4, 0x2f440e9a, 0x03823663,
     0xda42052f, 0xbebc8022, 0x327ff450, 0x05755657, 0x304acbf2, 0x7e8d869d, 0x5925f44f, 0x1e092c82,
-    0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4, 0xc78f905d, 0x19b4294c,
+    0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4, 0xc78f905d, 0x19b4294c, 0xd979653c, 0x3f0ffc23,
+    0xb1846695, 0x90dd1784, 0xf97c861f, 0xa5d4e9ce, 0x96d33116, 0xaf447095, 0xdea3c573, 0x002f0c97,
+    0xebca0a38, 0xa2211dad, 0x3d82cbd6, 0x6f7fc553, 0x3b665431, 0x097f8725, 0xd34e506e, 0xa53bc1dc,
+    0xac37e177, 0xac9c7029, 0x721ef01a, 0x7ce174a6, 0x5d4b2d3d, 0xf27a57e1, 0x75f1b05d, 0xc2052bc4,
+    0x83a1a448, 0x886c5148, 0x7c21c88e, 0x2c8b8eb6, 0xda06e778, 0x7c7a869c, 0xdb064a18, 0x80c28c8d,
+    0xe39bc0f1, 0x0a73c5a6, 0x65e00f95,
 };
