@@ -729,6 +729,8 @@ TESTS += dvdir_card
 # mode, clock. The schedule itself is the library's (crates/netfinder).
 TESTS += nets
 export TEST_SRC_nets := -Iapps/nets -Iapps/kit apps/nets/nets_band.c apps/nets/nets_view.c apps/nets/nets_clock.c
+TESTS += net_voice
+export TEST_SRC_net_voice := app/net_voice.c
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 # test_web_sess: the web page's login sessions (wifi/web_sess.c, included
 # by the test; it needs the cookie parser and secret compare)
