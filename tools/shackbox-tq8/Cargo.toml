@@ -1,0 +1,11 @@
+[package]
+name = "shackbox-tq8"
+description = "Offline PC tool for the ARRL logbook signer (works with LoTW): inspect a .p12, sign an ADIF log into a .tq8, unpack a .tq8, and compare two .tq8 files field by field. Never takes a password on the command line and never uploads."
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Bruce, W1BAW"]
+repository = "https://github.com/bwattendorf/ShackBox"
+
+[dependencies]
+tq8 = { path = "../../crates/tq8" }

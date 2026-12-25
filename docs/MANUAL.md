@@ -3446,6 +3446,7 @@ says otherwise.
 | `\SHACKBOX\CONFIG\HOME.CSV` | HOME | `#pin,` line (required), optional `#lockout,`, `#freq,`, `#mqtt,`, `#client,` lines, then `code,name,type,target,payload` (type GET, POST or MQTT; plain `http://` only). See the firmware's `docs/HOME_AUTOMATION.md` |
 | `\SHACKBOX\CONFIG\DMM.TXT` | DMM | `HOST=` and `PORT=` of the Wi-Fi bridge |
 | `\SHACKBOX\CONFIG\PRESETS.TXT` | PRESETS | one preset a line; the format is in the ShackBox repository's `docs/PRESETS.md` |
+| `\SHACKBOX\CONFIG\AWARDS.TXT` | which awards to track | see [AWARDS.TXT](#awardstxt) |
 | `\SHACKBOX\LOGS\POTA\PARKS.CSV` | POTA's park names | `reference,name,location,grid,latitude,longitude`, sorted by reference |
 | `\SHACKBOX\MORSE\NAME.TXT` | MORSE's FILE and BOOK | plain text; a training file one item a line, at most 32 KB and 1024 lines |
 | `\SHACKBOX\CONFIG\LAYOUT.JSN` | the main screen's layout, in place of the built-in one | for developers (`src/ui/layout/README.md`) |
@@ -3659,7 +3660,87 @@ Never post them, attach them to a bug report or put them on a shared card:
 
 The ShackBox tools never pack or overwrite these files.
 
+### The one logbook on the card (format ready; pages come in a later release)
+
+ShackBox is moving to a single logbook that every mode writes to, kept in
+`\SHACKBOX\LOGS\BOOK`. The file format is finished and tested; the on-radio
+pages that read and write it, and the awards and upload tools, come in a
+later release. When they land you will find:
+
+- `LOG.ADI` — every contact, standard ADIF 3.1.8, one record a line ended
+  `<EOR>`. **Any logging program reads it as it is**, so it doubles as your
+  backup: copy it off the card and you have your whole log. ShackBox only
+  ever adds lines to it, so a pulled card or a flat battery loses at most the
+  one contact being written. Each record carries three extra fields of
+  ShackBox's own (`APP_SHACKBOX_ID`, `APP_SHACKBOX_REV`, a time-source letter
+  in `APP_SHACKBOX_TSRC`) and a checksum (`APP_SHACKBOX_CK`); other programs
+  ignore them. To edit or delete a contact, ShackBox writes the record again
+  with a higher revision (a delete is a record marked `APP_SHACKBOX_DEL`), so
+  nothing is ever rewritten in place; a "tidy" on the LOG page rewrites the
+  file with just the current version of each contact.
+- `LOG.STA` — a short line per upload or confirmation, so the log file does
+  not grow every time a contact's status to LoTW, QRZ, Club Log, eQSL,
+  HamQTH or Wavelog changes.
+- `LOG.IDX`, `CALLS.IDX` — caches the radio rebuilds from `LOG.ADI` when they
+  are missing or out of date; they let it find a contact, or answer
+  "worked this call before?", without reading the whole log. You never need
+  to keep or edit them.
+
+The time written with each contact is marked with where it came from: GPS,
+network time, the radio's own clock since power-on, or typed by you. A
+contact is never refused for want of a clock, and never saved with a made-up
+time.
+
+Importing another log: drop an ADIF file (your own logger's export, or a
+LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it.
+A contact that matches one already logged (same call, band, kind of mode,
+within 30 minutes) only adds its confirmations; nothing is duplicated. A
+LoTW confirmation is trusted only from a real LoTW report (one whose header
+says it came from LoTW), so a hand-made file cannot mark a contact confirmed
+by LoTW.
+
+This is a developer preview of the format only — nothing above has been
+tried on a radio yet, and the pages are not in this release.
+
 ---
+
+#### AWARDS.TXT
+
+The awards you track, one line per award: a family keyword, then `ON` or
+`OFF`, then the variants (`ON` with no variants means the whole family).
+`#` and blank lines are comments. Unknown words and damaged lines are
+skipped, so a bad file never stops the rest.
+
+```text
+# the awards I chase
+DXCC ON MIXED CW PHONE DIGITAL
+WAS  ON
+VUCC ON
+FFMA OFF
+WAC  ON PHONE CW DIGITAL
+POTA ON HUNTER
+SOTA ON CHASER
+```
+
+Families and their variants: `DXCC` (MIXED, CW, PHONE, DIGITAL, SAT,
+CHALLENGE, 5BAND), `WAS` (MIXED, CW, PHONE, DIGITAL, RTTY, SAT, TRIPLEPLAY,
+AMERICA250, 5BAND), `VUCC`, `FFMA`, `WAC` (PHONE, CW, DIGITAL, IMAGE, SAT),
+`WAZ`, `WPX`, `IOTA`, `USACA`, `POTA` (HUNTER, ACTIVATOR), `SOTA` (CHASER,
+ACTIVATOR), `WWFF`.
+
+What ShackBox does with it: as it reads your log it works out, for each award
+you turned on, which states, entities, zones, grids, parks and so on you have
+worked and which you have confirmed, and by the published rules for each
+award (for example a contact through a repeater, a hotspot or the internet
+counts for none of them; digital voice counts as Phone, not Digital; 60 m
+counts for no ARRL award; a satellite contact counts only for the Satellite
+award). When a station is decoded it can then tell you whether it is one you
+still need, and why a contact would or would not count, with the reason in
+English or Japanese. WAZ, WPX, IOTA and USA-CA use strict, not-yet-verified
+defaults. Receive only: nothing here transmits.
+
+Status: **the rules engine is built and tested on a PC, not yet on a radio**;
+the on-radio awards page and log sync are being built separately (beta.4).
 
 ## 7. Troubleshooting, bug reports and FAQ
 
@@ -3892,3 +3973,50 @@ send them over USB or Wi-Fi.
 | TLE | Two-line element set: a satellite's orbit |
 | TOT | Time-out timer: ends a transmission that runs too long |
 | Watchdog | A check that stops transmit if the software stops answering, or if nobody has touched the radio for a while on an automatic source |
+
+## 9. Signing your log for the ARRL logbook (works with LoTW)
+
+*This is being built. The engine (reading your certificate, keeping its key
+sealed, signing contacts, writing the upload file) is done and tested on a
+PC; the on-radio screens and the one-touch upload come in a later beta. The
+feature ships OFF, and only after the ARRL has been asked and the owner has
+run one real upload. Nothing here uses the ARRL's marks; "works with LoTW"
+is only a description.*
+
+You already use TQSL on a computer to sign your contacts for the ARRL's
+logbook. ShackBox can do the signing itself, so you can send a log with no
+laptop. It never makes or changes your certificate; you still get that from
+the ARRL through TQSL on a computer, once.
+
+**Your key stays on the radio.** The private key is the whole value of your
+logbook record: if it is lost, the ARRL can remove every contact signed
+with it. So ShackBox keeps it on the SD card **sealed** under a passphrase
+you type on the radio, never in the clear, never on the network, and never
+in a bug report or a screen picture. If you lose the card, treat the
+certificate as lost: write to `LoTW-help@arrl.org` and make a new one in
+TQSL.
+
+**Getting your certificate onto the radio.** On the computer where TQSL
+holds your certificate, open *Callsign Certificates*, click your call, and
+choose *Save Callsign Certificate to File…*. Give it a passphrase you will
+remember (plain English letters and digits the radio's keyboard has) — do
+not leave it blank. You get a `.p12` file. Load that file into the radio
+(from the SD card, or over the radio's web page), type the file's
+passphrase on the radio, and choose a new passphrase to protect it on the
+card. TQSL on your computer still has the certificate.
+
+**The PC helper (available now).** On a computer you can also use the
+`shackbox-tq8` tool:
+
+- `shackbox-tq8 inspect yourcall.p12` — shows your call, entity, the dates
+  and the serial (it asks the file's passphrase, which is not shown).
+- `shackbox-tq8 sign --p12 yourcall.p12 --adif yourlog.adi --out log.tq8` —
+  signs every contact and writes the upload file. A contact the service
+  would refuse (a bad call, a date outside your certificate's range, a mode
+  it does not know) is skipped and listed.
+- `shackbox-tq8 unpack log.tq8` and `shackbox-tq8 compare a.tq8 b.tq8` —
+  look inside a file, or compare two.
+
+The tool never asks for a password on the command line and never uploads
+anything; you upload `log.tq8` yourself, or let the radio do it once that
+part is built.

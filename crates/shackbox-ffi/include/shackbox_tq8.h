@@ -1,0 +1,83 @@
+/* C interface for the ARRL logbook signer (works with LoTW).
+ *
+ * The Rust `tq8` crate does the crypto and the file formats; this header
+ * is what the firmware's C calls. Integers and pointers only (no float by
+ * value). See crates/shackbox-ffi/src/tq8_if.rs and docs/LOGGING_DESIGN.md
+ * B4, B5. Error codes are the negative numbers of tq8::Error.
+ *
+ * "tq8" is the crate's name; it never uses the ARRL's marks (TQSL's
+ * licence asks that of a derived product). "Works with LoTW" is a plain
+ * description only.
+ */
+#ifndef SHACKBOX_TQ8_H
+#define SHACKBOX_TQ8_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* File-kind codes from sbx_tq8_file_kind. */
+#define SBX_TQ8_KIND_P12     0
+#define SBX_TQ8_KIND_TQ6     1
+#define SBX_TQ8_KIND_TQ5     2
+#define SBX_TQ8_KIND_GZIP    3
+#define SBX_TQ8_KIND_PEM     4
+#define SBX_TQ8_KIND_UNKNOWN 5
+
+/* Password-state codes from sbx_tq8_p12_password_state. */
+#define SBX_TQ8_PW_NEEDED 0
+#define SBX_TQ8_PW_NONE   1
+
+/* Name a file by content: a SBX_TQ8_KIND_* value, or -1 for bad args. */
+int sbx_tq8_file_kind(const uint8_t *ptr, int len);
+
+/* Does a .p12 need a password? SBX_TQ8_PW_NEEDED, SBX_TQ8_PW_NONE, or a
+ * negative error code (e.g. the old Apple Keychain format). */
+int sbx_tq8_p12_password_state(const uint8_t *ptr, int len);
+
+/* A certificate's public fields. */
+typedef struct {
+    uint8_t  call[16];
+    uint32_t call_len;
+    int32_t  dxcc;          /* -1 if none */
+    uint16_t not_before_y;
+    uint8_t  not_before_m;
+    uint8_t  not_before_d;
+    uint16_t not_after_y;
+    uint8_t  not_after_m;
+    uint8_t  not_after_d;
+    uint8_t  serial[32];
+    uint32_t serial_len;
+} sbx_tq8_cert_info;
+
+/* Open a .p12 with `pass` and fill `out`. 0 on success, or a negative
+ * error code. The private key is never exposed. Takes 12 kB of heap. */
+int sbx_tq8_p12_info(const uint8_t *p12, int p12_len,
+                     const uint8_t *pass, int pass_len,
+                     sbx_tq8_cert_info *out);
+
+/* The sealed-file size for a plain_len-byte key. */
+size_t sbx_tq8_sealed_len(size_t plain_len);
+
+/* Seal `plain` under `pass` into `out`; returns the sealed length or a
+ * negative error code. `salt` and `iv` are 16 fresh random bytes. */
+int sbx_tq8_seal(const uint8_t *plain, int plain_len,
+                 const uint8_t *pass, int pass_len,
+                 uint32_t rounds,
+                 const uint8_t *salt, const uint8_t *iv,
+                 uint8_t *out, int out_cap);
+
+/* Open a sealed file under `pass` into `out`; returns the key length or a
+ * negative error code (a wrong passphrase or damage is one code). */
+int sbx_tq8_open_seal(const uint8_t *sealed, int sealed_len,
+                      const uint8_t *pass, int pass_len,
+                      uint8_t *out, int out_cap);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SHACKBOX_TQ8_H */

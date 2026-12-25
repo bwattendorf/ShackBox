@@ -15,7 +15,13 @@
 
 pub mod adif;
 pub mod band;
+pub mod index;
+pub mod journal;
+pub mod merge;
 pub mod mode;
+pub mod record;
+pub mod status;
+pub mod worked;
 
 /// A fixed-capacity, upper-case, printable-ASCII text field.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
