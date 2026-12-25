@@ -33,6 +33,7 @@
 
 pub mod pbkdf2;
 pub mod secret;
+pub mod aes;
 pub mod sha1;
 // Added part by part on this branch: aes, bignum, rsa, der, p12, cert,
 // filekind, seal, writer, gzip, base64, http.
