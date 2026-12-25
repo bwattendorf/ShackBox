@@ -1211,6 +1211,7 @@ test:
 	rt "test_lang_font.py" python3 ../tools/test_lang_font.py; \
 	rt test_tr_choice python3 ../tools/test_tr_choice.py; \
 	rt test_app_port python3 ../tools/test_app_port.py; \
+	rt test_app_exit python3 ../tools/test_app_exit.py; \
 	rt test_format_subset python3 ../tools/test_format_subset.py; \
 	rt "lang gen" python3 ../tools/lang.py gen --check; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
