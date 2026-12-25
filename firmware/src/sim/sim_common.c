@@ -315,26 +315,12 @@ int sim_common(int argc, char **argv)
                (unsigned long)(mon.total_size - mon.free_size), (unsigned long)mon.free_size, timers);
         return 0;
     }
-    /* "card out" / "card in": the SD card pulled out and put back, for the
-     * soak tests. "out" makes every sd access report no card (the detect
-     * pin low, fake_hw.c); "in" puts it back and remounts as the remote
-     * task does (card_open, sdp_start). The card image in RAM is kept, so
-     * the same files come back. */
-    if (same_text(argv[0], "card") && argc == 2) {
-        if (same_text(argv[1], "out")) {
-            sim_card_present(0);
-            return 0;
-        }
-        if (same_text(argv[1], "in")) {
-            sim_card_present(1);
-            card_open();
-            sdp_start();
-            return 0;
-        }
-        goto usage;
-    }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
         return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
+    /* an SD card fault (tools/test_sim_card_faults.py) and the soak tests'
+     * pull-and-reinsert (tools/soak_apps.py): one handler for both. The card
+     * image in RAM is kept across "out", so the same files come back on
+     * "in", which remounts as the remote task does (card_open, sdp_start). */
     if (same_text(argv[0], "card") && argc == 2) {    /* an SD card fault (tools/test_sim_card_faults.py) */
         if (same_text(argv[1], "out")) {              /* the card pulled out: gone, so every read and write fails too */
             host_card_all_read_fail(1);
@@ -342,10 +328,12 @@ int sim_common(int argc, char **argv)
             sim_card_present(0);
             return 0;
         }
-        if (same_text(argv[1], "in")) {               /* a card put back in, well */
+        if (same_text(argv[1], "in")) {               /* a card put back in, well, and remounted */
             host_card_all_read_fail(0);
             host_card_all_write_fail(0);
             sim_card_present(1);
+            card_open();
+            sdp_start();
             return 0;
         }
         if (same_text(argv[1], "writefail")) {        /* a full, write-protected or dying card: writes fail */
