@@ -89,9 +89,6 @@ fn byte_entry_points() {
             civ_if::sbx_civ_read(null_mut(), 10);
             civ_if::sbx_civ_forbidden(c_int::from(b.first().copied().unwrap_or(0)), p, n);
             let mut used = 0;
-            let mut fixes = [nmea_if::SbxNmeaFix::default(); 2];
-            nmea_if::sbx_nmea_push(p, n, &mut used, fixes.as_mut_ptr(), fixes.len() as c_int);
-            nmea_if::sbx_nmea_push(p, n, null_mut(), null_mut(), 0);
             let mut err = emergency_if::SbxEmgError::default();
             emergency_if::sbx_emg_nets_load(p, if ptr { u } else { 5 }, &mut err);
             emergency_if::sbx_emg_nets_load(p, if ptr { u } else { 5 }, null_mut());

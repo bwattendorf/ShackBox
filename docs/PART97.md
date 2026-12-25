@@ -104,7 +104,7 @@ other countries differ. Section numbers are given so each point can be found.
 * 30 m (10.10-10.15 MHz): 200 W PEP and secondary (97.313(c)(1), 97.303(j)).
 * 70 cm, 33 cm, 23 cm: secondary to US Government radiolocation, must accept
   interference (97.303(b)). 50 W near some military areas (97.313(f)).
-* Antenna analyzer sweeps (`crates/antenna`) transmit; the sweep ranges the
+* Antenna analyzer sweeps (the SWR page) transmit; the sweep ranges the
   operator adds must also be inside privileges and use minimum power. The
   default is that nothing is allowed.
 
