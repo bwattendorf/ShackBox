@@ -193,7 +193,7 @@ static int cmd_ale(int argc, char **argv)
         const struct ale_heard_line *h = &v.heard[i];
         uint32_t ago = v.seconds > h->last_seconds ? v.seconds - h->last_seconds : 0;
 
-        say("  %-10s %-5s q%u %ux%s %lus ago\n", h->call, ale_run_type(h->kind), (unsigned)h->quality,
+        say("  %10s %5s q%u %ux%s %lus ago\n", h->call, ale_run_type(h->kind), (unsigned)h->quality,
             (unsigned)h->count, h->sounding ? " sounding" : "", (unsigned long)ago);
     }
     say("  lost %lu audio samples; receive only, nothing is sent\n", (unsigned long)rx_feed_lost());
