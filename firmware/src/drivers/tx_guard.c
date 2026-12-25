@@ -603,6 +603,7 @@ static volatile struct {
     int folded;                         /* this transmission held at MIN */
     int hi_fold, hi_trip;               /* passes in a row over 3:1, over 5:1 */
     int fast_hi;                        /* the interrupt's samples in a row over 5:1 */
+    int fast_full;                      /* ... over 5:1, or REFL at the end of its scale */
     int fault;                          /* forced off by tx_guard_watch */
     unsigned beats, seen;               /* the heartbeat, and the last one the watch saw */
     int missed;                         /* watch calls in a row without a beat */
@@ -1246,7 +1247,7 @@ void tx_guard_keyed(int on)
         au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
-        st.fast_hi = 0;
+        st.fast_hi = st.fast_full = 0;
         st.keyed_ms = 0;
     }
     st.keyed = on != 0;
@@ -1366,14 +1367,28 @@ int tx_guard_keyed_now(void)
     return st.keyed;
 }
 
+int tx_guard_refl_full(int refl)
+{
+    return refl >= TX_GUARD_REFL_FULL;
+}
+
 int tx_guard_swr_fast(int gamma, int forl)
 {
+    return tx_guard_swr_fast_at(gamma, forl, 0);
+}
+
+int tx_guard_swr_fast_at(int gamma, int forl, int full)
+{
+    int over;
+
     if (!st.keyed || gamma < 0 || forl <= TX_GUARD_FORL_MIN) {
-        st.fast_hi = 0;
+        st.fast_hi = st.fast_full = 0;
         return 0;
     }
-    st.fast_hi = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.fast_hi + 1 : 0;
-    if (st.fast_hi < TX_GUARD_FAST_SAMPLES || st.swr_latch)
+    over = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10);
+    st.fast_hi = over ? st.fast_hi + 1 : 0;
+    st.fast_full = over || full ? st.fast_full + 1 : 0;
+    if ((st.fast_hi < TX_GUARD_FAST_SAMPLES && st.fast_full < TX_GUARD_FAST_FULL) || st.swr_latch)
         return 0;
     st.swr_latch = 1;
     st.swr_src = au.keyed_src;
@@ -1495,6 +1510,11 @@ int tx_guard_sweep_clear_swr(void)
     return 0;
 }
 
+int tx_guard_gamma_refl(int gamma, int refl)
+{
+    return gamma >= 0 && tx_guard_refl_full(refl) ? 1023 : gamma;
+}
+
 uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow)
 {
     int step = slow ? 1 : TX_GUARD_SLEW_UP;
@@ -1590,7 +1610,7 @@ void tx_guard_init(void)
 {
     expert = 0;
     st.keyed = st.ptt = st.swr_latch = st.folded = st.hi_fold = st.hi_trip = 0;
-    st.fast_hi = 0;
+    st.fast_hi = st.fast_full = 0;
     st.fault = st.missed = 0;
     st.keyed_ms = 0;
     st.tot_latch = 0;

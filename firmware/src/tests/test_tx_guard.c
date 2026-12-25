@@ -414,6 +414,19 @@ static void power(void)
         CHECK_EQ(tx_guard_protect(&p, 0x20, 0x80, 0, 0, 1000, on), 0x21);
     }
 
+    /* REFL at the end of its 10 bits (70 cm at full power into an open: it
+       would read 1023 and work out as SWR 2.3): over 5:1, and off */
+    CHECK_EQ(tx_guard_gamma_refl(403, 1023), 1023);
+    CHECK_EQ(tx_guard_gamma_refl(0, TX_GUARD_REFL_FULL), 1023);
+    CHECK(tx_guard_gamma_refl(403, 1023) > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10));
+    /* under it, as measured: 2:1 at 10 W reads 925 there, 11 W 970 */
+    CHECK_EQ(tx_guard_gamma_refl(341, 925), 341);
+    CHECK_EQ(tx_guard_gamma_refl(341, 970), 341);
+    CHECK_EQ(tx_guard_gamma_refl(0, 0), 0);
+    CHECK_EQ(tx_guard_gamma_refl(403, TX_GUARD_REFL_FULL - 1), 403);
+    /* no calibration stays none (tx_guard_swr holds the power at MIN) */
+    CHECK_EQ(tx_guard_gamma_refl(-1, 1023), -1);
+
     /* the bias: the radio's own; by hand held near it; none where none */
     CHECK_EQ(tx_guard_bias(0xB0, -1), 0xB0);
     CHECK_EQ(tx_guard_bias(0xB0, 0x20), 0x20);
@@ -829,6 +842,53 @@ static int fast(int g, int forl, int n)
 /* The SWR trip in the watchdog's interrupt (radio.c radio_tx_swr_fast,
  * every TX_GUARD_FAST_MS): it acts on its own samples alone, so it trips
  * with the radio task starved (no beat, no tx_guard_swr pass at all) */
+/* REFL at the end of its scale: longer, so a poll can halve the drive and
+   the true SWR be read, but not without end */
+static int fast_full(int full, int g, int n)
+{
+    int trips = 0;
+
+    while (n-- > 0)
+        trips += tx_guard_swr_fast_at(g, 400, full);
+    return trips;
+}
+
+static void swr_fast_full(void)
+{
+    const int trip = tx_guard_gamma_of(TX_GUARD_TRIP_SWR10), n = TX_GUARD_FAST_SAMPLES, m = TX_GUARD_FAST_FULL;
+    const int part = tx_guard_gamma_of(25);     /* a full REFL's |G| as measured: too low */
+
+    CHECK(m > n && m * TX_GUARD_FAST_MS <= 20);
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    /* full, then the halved drive shows 2.5:1: no trip, and the count starts again */
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
+    CHECK_EQ(fast_full(0, tx_guard_gamma_of(25), 1), 0);
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* full, then the halved drive shows over 5:1: off at that sample */
+    CHECK_EQ(fast_full(0, trip + 1, 1), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+    /* full and it stays so: off, once */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
+    CHECK_EQ(fast_full(1, part, 50), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+    /* full, and over 5:1 even as measured (medium power): no longer than ever */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    CHECK_EQ(fast_full(1, trip + 1, n - 1), 0);
+    CHECK_EQ(fast_full(1, trip + 1, 1), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+}
+
 static void swr_fast(void)
 {
     char t[64];
@@ -3340,6 +3400,7 @@ int main(void)
     time_out();
     temperature();
     swr_fast();
+    swr_fast_full();
     operator_budget();
     key_caps();
     auto_limits();
