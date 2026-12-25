@@ -44,6 +44,17 @@ int wefax_run_next_lpm(int c) { return c; }
 const uint8_t *wefax_run_rows(uint32_t *n) { static uint8_t z[8]; *n = 0; return z; }
 uint32_t sbx_wefax_work_size(void) { return 60000; }
 
+/* --------------------------------------------------- the station widget stood in for */
+/* CWSKIM taps a spot to open the station page (kit_station.h): firmware C,
+ * not the decoder, but it is not part of CWSKIM's own screen that this
+ * render checks -- the station page opens over the app and has its own fit
+ * test (tools/test_sim_station.py). Stand it in here, as the decoders are,
+ * so the -fit harness links the app alone. */
+#include "kit_station.h"
+void stn_touch(lv_obj_t *obj, int how, stn_pick_fn pick, intptr_t user)
+{ (void)obj; (void)how; (void)pick; (void)user; }
+const struct kit_station_if kit_station = { 0 };
+
 /* --------------------------------------------------- the radio and kit stood in for */
 static struct kit_rx the_rx = { .hz = 14025300, .mode = KIT_CW, .up = 1, .cw_pitch = 600 };
 int app_kit_radio_up(void) { return 1; }
