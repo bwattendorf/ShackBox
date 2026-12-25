@@ -26,6 +26,7 @@ ax25link = { path = "../ax25link" }
 logbook = { path = "../logbook" }
 pota = { path = "../pota" }
 awards = { path = "../awards" }
+needed = { path = "../needed" }
 contest = { path = "../contest" }
 emergency = { path = "../emergency" }
 bbs = { path = "../bbs" }

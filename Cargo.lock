@@ -481,6 +481,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "needed"
+version = "0.1.0"
+dependencies = [
+ "awards",
+ "logbook",
+]
+
+[[package]]
 name = "netfinder"
 version = "0.1.0"
 dependencies = [
@@ -674,6 +682,7 @@ dependencies = [
  "morse_trainer",
  "msk144",
  "navtex",
+ "needed",
  "netfinder",
  "olivia",
  "p25p2",
