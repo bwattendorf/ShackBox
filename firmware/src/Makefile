@@ -684,6 +684,11 @@ TESTS += cp_tune
 export TEST_SRC_cp_tune := drivers/tx_guard.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c modes/dv_tx.c \
     modes/dv_filter.c app/dv_cs.c app/dr.c -DCP_GOLDEN_DIR="$(abspath ../../crates/codeplug/tests/golden)" \
     $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_cp_pages: the pages that leave a channel by themselves, their own code
+# (tests/pages) on that radio; what draws them is not linked
+TESTS += cp_pages
+export TEST_SRC_cp_pages := $(TEST_SRC_cp_tune) $(wildcard tests/pages/*.c) app/dv_set.c ui/str_en.c -Igui -Iui -I$(LVGL) \
+    -DLV_CONF_INCLUDE_SIMPLE -ffunction-sections -fdata-sections -Wl,--gc-sections
 export TEST_SRC_cp_card := -DCP_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" $(SBX_MODES_HOST_LIB) -lpthread -ldl
 export TEST_SRC_wlgw_run := -Iwifi apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 export TEST_SRC_wl_run := -Iwifi apps/winlink/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)

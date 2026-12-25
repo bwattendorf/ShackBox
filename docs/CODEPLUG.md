@@ -577,8 +577,11 @@ radio does not know is taken as `FREE`.
   while a channel is being set or left. Back in ShackBox the channel is
   picked again, unless the app left the radio on another frequency.
 - **Pages that borrow the radio** (antenna sweep, EMERGENCY, scout,
-  reference check) put it back on the channel. The sweep skips the steps
-  that are refused.
+  reference check, the DV repeater monitor) put it back on the channel, a
+  receive-only one still receive only, however soon they end: also before
+  the radio has left the channel, or while it is on its way back to it.
+  Every key-up is refused from then until it is there. The sweep skips the
+  steps that are refused.
 
 ## Data sources and their terms
 

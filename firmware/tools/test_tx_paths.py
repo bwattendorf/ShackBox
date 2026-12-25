@@ -1765,6 +1765,23 @@ def main():
        and re.search(r"home\.ch = home\.have = 0;\s*if\s*\(vfo_on && home\.mid\)\s*\{\s*tx_guard_cp_fail\(\);\s*return;\s*\}\s*"
                      r"tx_guard_cp_drop\(\);\s*if\s*\(!vfo_on\)\s*cp_tune_forget\(\);", body(cpt, "home_off")) is not None,
        "cp_tune_home_poll(): the same channel, else the VFO and the channel forgotten; not now is still refused")
+    # the way home: refused first, the request, its number and its frequency in one step, wherever the radio is
+    ho = body(cpt, "cp_tune_home")
+    at = [ho.find(w) for w in ("return 0;", "taskENTER_CRITICAL();", "tx_guard_cp_pick();", "radio_request(home.c.rx_hz, mode);",
+                               "home.seq = radio_want_seq;", "home.hz = home.c.rx_hz;", "home.have = 1;", "home.ch = ch;", "taskEXIT_CRITICAL();")]
+    ok(at[0] >= 0 and at == sorted(at) and ho.count("return 0;") == 1 and "tx_guard_cp_vfo" not in ho
+       and re.search(r"if\s*\(!ch \|\| home\.c\.ch != ch \|\| \(hz != home\.c\.rx_hz && \(!home\.at \|\| hz != home\.at\)\)\)\s*return 0;", ho)
+       is not None, "cp_tune_home(): the channel's frequency never asked for without the channel: %s" % at)
+    # every page that takes the radio elsewhere and puts it back: by the channel it was on
+    for rel in ("app/dv_rpt_ui.c", "app/emg_ui.c", "app/refcal.c", "app/scout_run.c", "app/sweep_tx.c"):
+        t = strip_comments((root / rel).read_text(encoding="utf-8"))
+        ok(re.search(r"\bcp_tune_from\(\)", t) is not None and re.search(r"\bcp_tune_home\(", t) is not None,
+           "%s: back to the code plug channel it was on, not to its frequency" % rel)
+    t = strip_comments((root / "app/dv_rpt_ui.c").read_text(encoding="utf-8"))
+    ok(re.search(r"!cp_tune_home\(d\.cp_from, d\.out_hz, d\.out_mode\)\)\s*radio_request\(d\.out_hz, -1\);", body(t, "back")) is not None
+       and body(t, "on_listen").find("cp_tune_from()") < body(t, "on_listen").rfind("to_input(out)")
+       and "radio_request(in, tuned_mode());" in body(t, "to_input") and len(re.findall(r"\bradio_request\(", t)) == 2,
+       "dv_rpt_ui.c: the way home asked first, the input in the mode it is in")
     for rel, call in (("app/main.c", "cp_tune_load(&s, apps_back_moved());"), ("sim/sim_main.c", "cp_tune_load(&s, 0);")):
         t = strip_comments((root / rel).read_text(encoding="utf-8"))
         ok(t.count(call) == 1 and 0 <= t.find("tx_enable_load(&s);") < t.find(call),

@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "cp_tune.h"
 #include "dv_rpt_ui.h"
 #include "dv_set.h"
 #include "lib.h"
@@ -25,6 +26,8 @@ static struct {
     uint32_t out_shown, in_shown;
     int listening;                      /* the receiver on the input */
     uint32_t out_hz;                    /* ... and the output to go back to */
+    int out_mode;
+    uint16_t cp_from;                   /* the code plug channel it was on (cp_tune.h) */
 } d;
 
 static int shift_now(void)
@@ -38,6 +41,12 @@ static int shift_now(void)
 static uint32_t tuned(void)
 {
     return radio_want_hz ? radio_want_hz : radio.hz;
+}
+
+/* the mode it is in, or is about to be */
+static int tuned_mode(void)
+{
+    return radio_want_mode >= 0 ? radio_want_mode : radio.mode;
 }
 
 static void freq_text(char *t, int size, uint32_t hz)
@@ -58,13 +67,13 @@ static int to_input(uint32_t out)
         menu_ui_note(tr(STR_DVRPT_INPUT_CAN_T_TUNE));
         return 0;
     }
-    radio_request(in, -1);
+    radio_request(in, tuned_mode());    /* asked for: off a code plug channel "none" is the VFO's own */
     return 1;
 }
 
 static void back(void)
 {
-    if (d.listening && d.out_hz)
+    if (d.listening && d.out_hz && !cp_tune_home(d.cp_from, d.out_hz, d.out_mode))
         radio_request(d.out_hz, -1);
     d.listening = 0;
 }
@@ -90,6 +99,8 @@ static void on_shift(lv_event_t *e)
 static void on_listen(lv_event_t *e)
 {
     uint32_t out = tuned();
+    uint16_t from;
+    int mode;
 
     (void)e;
     if (d.listening) {
@@ -100,7 +111,11 @@ static void on_listen(lv_event_t *e)
         menu_ui_note(tr(STR_DVRPT_LISTEN_NO_FREQUENCY_YET));
         return;
     }
+    from = cp_tune_from();              /* before it is left */
+    mode = tuned_mode();
     if (to_input(out)) {
+        d.cp_from = from;
+        d.out_mode = mode;
         d.out_hz = out;
         d.listening = 1;
     }

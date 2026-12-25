@@ -304,6 +304,11 @@ Also:
    the VFO. The same with a file in which channel 1 has another frequency.
 10. Pick a channel while transmitting (dummy load, low power, PTT held):
    `Not while transmitting`; nothing changes.
+11. **The DV repeater monitor gives the channel back.** Build a receive-only
+   D-STAR channel (145.250, no TX) and pick it. SET > DV Repeater Monitor
+   Set, LISTEN INPUT: the input in DV, not in your VFO's mode. BACK TO
+   OUTPUT, and once more by leaving the page while on the input: the
+   channel's `CH` is back both times, and it is still receive only.
 
 Known limits (write down if they get in the way):
 

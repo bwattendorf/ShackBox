@@ -107,10 +107,12 @@ int cp_tune_homing(void);               /* one to come back to, not there yet */
 enum { CPT_HOME_NONE, CPT_HOME_BACK, CPT_HOME_LOST };
 int cp_tune_home_poll(void);
 /* a page that takes the radio to other frequencies by itself and puts it
- * back (the antenna sweep, EMERGENCY, the scout, the reference check):
- * cp_tune_from before (the channel's number, 0 on the VFO), then
- * cp_tune_home(that, @hz, @mode) in radio_request's place to go back: 1
- * the radio on its way to the channel; 0 nothing done (the VFO was its) */
+ * back (the antenna sweep, EMERGENCY, the scout, the reference check, the
+ * DV repeater monitor): cp_tune_from before (the channel's number, one it is
+ * on its way to as well; 0 on the VFO), then cp_tune_home(that, @hz, @mode)
+ * in radio_request's place to go back: 1 the radio on its way to the
+ * channel, wherever it was by then; 0 nothing done (the VFO was its, or @hz
+ * is not where it was) */
 uint16_t cp_tune_from(void);
 int cp_tune_home(uint16_t ch, uint32_t hz, int mode);
 uint32_t cp_tune_crc(const struct sbx_cp_channel *c);
