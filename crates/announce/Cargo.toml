@@ -1,0 +1,9 @@
+[package]
+name = "announce"
+description = "no_std, allocation-free spoken-readout builder for blind ShackBox operators: turns a frequency, mode, S-meter, battery or any menu/text string into a fixed sequence of word tokens, which the firmware plays as the user's own recorded clips (one card file, the voice pack) or sends as Morse. This crate is the logic and the pack-file reader only; it ships no audio, and the PC packer that bundles a user's WAV clips into the card file is tools/vpk/vpk.py."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
