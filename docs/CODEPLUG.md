@@ -512,9 +512,17 @@ until the last setting is back every key-up is refused (`code plug channel
 being set or left`), so none sees the new frequency with the old settings
 or the other way round. After `Load copy` (SET > SD Card: the settings are
 held until the radio is switched off and on) a channel is left all the
-same; no channel can be picked until then. Nothing is picked or left while
+same; no channel can be picked until then. A page that had the radio when
+the copy was loaded (EMERGENCY, the scout, the sweep, the reference check,
+the DV repeater monitor) then ends on the operator's own VFO, not on the
+channel it began on, and key-ups are allowed again there by itself. Nothing is picked or left while
 the radio transmits. A pick the radio does not carry out puts everything back: on
-the channel before it if the radio is still there, else on the VFO.
+the channel before it if the radio is still there, else on the VFO. The
+same for a retune off a channel: refused, the radio is on that channel
+still, by its rules (a page that had already left it, DR or DV MEMORY, goes
+back to the channel, all of it). A page that took the radio to other
+frequencies ends on the channel it began on; the operator tuning meanwhile
+ends that only when the radio has moved, not when it was asked to.
 
 **Away from it** the channel's rules are over, on the same frequency by
 the dial too: an ordinary VFO, under the band plan, Transmit ON/OFF, the

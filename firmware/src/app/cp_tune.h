@@ -83,7 +83,8 @@ const struct sbx_cp_channel *cp_tune_channel(void);
  * @hz is not its frequency. 0: radio_request(@hz, @mode) must follow. Else
  * nothing changed, and the page must save and tune nothing (the VFO's own
  * settings would go over its): -1 the radio cannot receive @hz, -2 it
- * transmits or is about to, -3 a pick is under way or a channel being left */
+ * transmits or is about to, -3 a pick is under way, a channel being left, or
+ * a leaving the radio refused is being taken back */
 int cp_tune_leave(uint32_t hz, int mode);
 
 /* the GUI task, before a page changes one of the settings a channel has of
@@ -119,7 +120,11 @@ void cp_tune_load(const struct settings *s, int moved);
 void cp_tune_forget(void);              /* none to come back to */
 int cp_tune_homing(void);               /* one to come back to, not there yet */
 /* the GUI task, every turn. HOME_BACK: on it; HOME_LOST: not in the code
- * plug any more, or changed: the VFO */
+ * plug any more, or changed: the VFO. The operator tuned first: it is let go
+ * only when the radio has really moved (a refused retune leaves it on its
+ * way home). A leaving the radio refused comes back here to its channel. A
+ * settings copy loaded meanwhile (no channel can be set until the restart):
+ * his VFO */
 enum { CPT_HOME_NONE, CPT_HOME_BACK, CPT_HOME_LOST };
 int cp_tune_home_poll(void);
 /* a page that takes the radio to other frequencies by itself and puts it
@@ -129,8 +134,8 @@ int cp_tune_home_poll(void);
  * in radio_request's place to go back: 1 the radio on its way to the
  * channel, wherever it was by then; 0 nothing done (the VFO was its, or @hz
  * is not where it was). With another page's way home not done yet the radio
- * goes to that one's channel, by its rules. Each page keeps its own way home (static, not on a
- * stack): two may have the radio at once, from two channels, and end in any
+ * goes to that one's channel, by its rules; with a pick under way, to the
+ * pick's. Each page keeps its own way home (static, not on a stack): two may have the radio at once, from two channels, and end in any
  * order (the reference check goes on when its page is closed) */
 struct cp_tune_way {
     struct sbx_cp_channel c;            /* the channel, all of it; c.ch 0: none */
