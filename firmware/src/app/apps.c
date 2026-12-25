@@ -156,6 +156,7 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
     memcpy(e->name, info.name, sizeof e->name);
     memcpy(e->version, info.version, sizeof e->version);
     e->flags = info.flags;
+    e->knows = info.knows;
     return 0;
 }
 
@@ -239,9 +240,16 @@ static void go(void)
                                    : 0))
         why = "not an app's file name";
     if (!why && !cp_tune_saved())       /* the app reads the receive-only locks from the card */
-        why = "the settings could not be saved";
-    if (!why)
-        handover_set_tx(HANDOVER, tx_enable_carry());  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
+        why = "the code plug's locks could not be saved";
+    if (!why) {
+        int carry = tx_enable_carry();  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
+
+        if ((carry & TX_CARRY_CP) && !(e.knows & APP_K_CP) && (carry & TX_CARRY_ON)) {
+            carry &= ~TX_CARRY_ON;      /* it would key on a receive-only channel */
+            LOGW("%s does not know the code plug's receive-only channels: Transmit OFF in it", file);
+        }
+        handover_set_tx(HANDOVER, carry);
+    }
     if (!why) {
         LOGI("starting %s (%s %s)", file, e.name, e.version);
         remote_task_run_app(file);      /* gone, unless BOOT.BIN cannot be loaded */

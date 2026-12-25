@@ -56,7 +56,8 @@ def main():
         ok(rc == 0, "an app made")
         ok(app[:64] == plain[:64], "with --app: the first 64 bytes as without (BOOT.BIN's checks unchanged)")
         ok(app[64:112] == XARA_BLOCK, "the app block as the firmware's app_block_make makes it")
-        ok(app[112:512] == bytes(400) and app[512:] == image, "the rest of the header zero, the image as given")
+        ok(app[112:116] == bytes([1, 0, 0, 0]), "byte 112: an app of this kit reads the code plug's receive-only locks")
+        ok(app[116:512] == bytes(396) and app[512:] == image, "the rest of the header zero, the image as given")
         blk = app[64:112]
         ok(zlib.crc32(blk[:44]) == struct.unpack("<I", blk[44:])[0], "the block's CRC over its first 44 bytes")
 

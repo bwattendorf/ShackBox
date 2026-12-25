@@ -255,6 +255,23 @@ static void test_start(void)
     apps_card_poll();
     CHECK_EQ(ran, 1);
     CHECK_EQ(ran_with.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    /* a code plug's locks or channels held, and an app from before they
+       were (nothing in its header says it reads them): started, never with
+       Transmit ON; one that says so, ON */
+    fake_carry = HANDOVER_TX_ON | HANDOVER_TX_CP;
+    ran = 0;
+    CHECK(has(apps_note(), "BOOT.BIN") != 0);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
+    CHECK_EQ(ran_with.tx, HANDOVER_TX_CP);
+    put32(card[0].data + APP_KNOWS_AT, APP_K_CP);
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 2);
+    CHECK_EQ(ran_with.tx, HANDOVER_TX_ON | HANDOVER_TX_CP);
+    put32(card[0].data + APP_KNOWS_AT, 0);
+    fake_carry = HANDOVER_TX_ON | HANDOVER_TX_FPGA;
     /* a code plug's receive-only locks not on the card (the save failed):
        the app would not know them, so it is not started */
     fake_saved = 0;
@@ -263,7 +280,7 @@ static void test_start(void)
     CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
     apps_card_poll();
     CHECK_EQ(ran, 0);
-    CHECK(has(apps_note(), "settings") != 0);
+    CHECK(has(apps_note(), "locks") != 0);
     CHECK_EQ(apps_state(), APPS_LISTED);
     fake_saved = 1;
     CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);

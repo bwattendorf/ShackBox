@@ -21,7 +21,7 @@ struct apps_entry {
     char name[APP_TEXT_MAX + 1];        /* from its block; "" refused */
     char version[APP_TEXT_MAX + 1];
     uint32_t size;                      /* the file's bytes */
-    uint32_t flags;                     /* APP_F_* */
+    uint32_t flags, knows;              /* APP_F_*, APP_K_* */
     const char *why;                    /* 0 good, else why it is refused */
 };
 

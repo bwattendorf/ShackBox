@@ -60,6 +60,11 @@ static void test_good(void)
     CHECK_STR(a.name, "XARA");
     CHECK_STR(a.version, "0.1");
     CHECK_EQ(a.flags, APP_F_TX);
+    CHECK_EQ(a.knows, 0);               /* an app from before the word */
+    file[APP_KNOWS_AT] = APP_K_CP;
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_EQ(a.knows, APP_K_CP);
+    file[APP_KNOWS_AT] = 0;
     CHECK_EQ(a.load, LOAD);
     CHECK_EQ(a.size, IMAGE);
     CHECK_EQ(a.entry, LOAD + 64);
