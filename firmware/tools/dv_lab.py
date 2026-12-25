@@ -160,6 +160,7 @@ class Net:
         self.port = PORTS[name]
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
+        self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.sock.bind((lab.addr, self.port))
         self.sock.setblocking(False)
         self.clients = {}       # addr -> last_seen
@@ -544,6 +545,7 @@ class Lab:
         self.dmr_pass = dmr_pass          # never logged
         self.room = room
         self.m17_ping = m17_ping
+        self.exit_with_parent = False
         self.sel = selectors.DefaultSelector()
         self.timers = []                  # heap of (due, seq, fn)
         self.seq = 0
@@ -736,6 +738,9 @@ class Lab:
     def run(self):
         while self.running:
             self.pump(0.05)
+            if self.exit_with_parent and os.getppid() == 1:
+                self.log("parent gone; exiting")
+                self.running = False
 
 
 def main(argv):
@@ -752,6 +757,8 @@ def main(argv):
     ap.add_argument("--room", default="TEST ROOM", help="the YSF room the poll answers")
     ap.add_argument("--m17-ping", type=float, default=M17N_PING_S,
                     help="seconds between the M17 reflector's pings (default 5)")
+    ap.add_argument("--exit-with-parent", action="store_true",
+                    help="exit if the launching process dies (for the test harness)")
     ap.add_argument("--seed", type=int, default=None, help="random seed (impairments)")
     args = ap.parse_args(argv)
 
@@ -764,6 +771,7 @@ def main(argv):
     nets = args.net or NET_NAMES
     log_fp = open(args.log, "w") if args.log else None
     lab = Lab(args.addr, nets, log_fp, args.quiet, dmr_pass, args.room, args.m17_ping)
+    lab.exit_with_parent = args.exit_with_parent
     if args.control is not None:
         lab.start_control(args.control)
     try:

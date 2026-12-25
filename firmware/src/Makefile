@@ -875,7 +875,20 @@ export TEST_SRC_nt_net := -ffp-contract=off app/ysfnet.c modes/dmr_l2.c modes/m1
     modes/ysf_core.c modes/crc.c modes/p25_fec.c vocoder/imbe_frame.c app/hbp.c app/sha256.c app/m17net.c \
     app/dextra.c app/dvstream.c app/hs_core.c app/hs_frame.c app/hs_set.c app/nt_core.c app/nt_tx.c \
     app/nt_mic.c app/nt_enc.c $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c modes/dsp_math.c \
-    vocoder/c2dec.c
+    vocoder/c2dec.c app/p25net.c app/nxdnnet.c $(SBX_MODES_HOST_LIB) -lpthread -ldl
+# test_dv_lab: the whole DV GW / hotspot chain end to end over a real UDP
+# socket (tests/host/udp_peer_host.c, udp_peer.h) to a SEPARATE process,
+# tools/dv_lab.py, for every network: link, a call heard, packet loss /
+# dup / reorder / delay, RF -> network relay, and NET VOICE routing
+# (docs/DV_LAB.md). Needs shackbox-modes' PC build (P25 / NXDN) and python3.
+TESTS += dv_lab
+export TEST_SRC_dv_lab := -ffp-contract=off -DDV_LAB_PY="$(abspath ../tools/dv_lab.py)" \
+    app/ysfnet.c modes/dmr_l2.c modes/m17_core.c modes/dstar_core.c modes/ysf_core.c modes/crc.c \
+    modes/p25_fec.c vocoder/imbe_frame.c app/hbp.c app/sha256.c app/m17net.c app/dextra.c app/dvstream.c \
+    app/hs_core.c app/hs_frame.c app/hs_set.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c \
+    $(wildcard vocoder/ambe_*.c) vocoder/vmath.c modes/c2enc.c modes/dsp_math.c vocoder/c2dec.c \
+    app/p25net.c app/nxdnnet.c app/hs_relay.c app/net_voice.c tests/host/udp_peer_host.c \
+    $(SBX_MODES_HOST_LIB) -lpthread -ldl
 
 
 # test_card_check: the SD card's start-up check (app/card_check.c), read
