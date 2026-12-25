@@ -23,7 +23,7 @@
 #define RATE    KIT_RX_RATE             /* 16 kHz: the feed, pushed as it is */
 #define CENTER  1700                    /* the audio frequency half-way between the DSC tones */
 #define DATE    0x5D99                  /* 2026-12-25: a record's file date without the GPS's */
-#define STACK   2048                    /* words, as the other decoders' tasks */
+#define STACK   4096        /* words: 12.4 KB at most, the receiver made whole on it (sbx_dsc_rx_init) */
 
 /* the page's block, from the heap while the task runs */
 struct dsc_blk {

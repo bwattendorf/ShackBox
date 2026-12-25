@@ -31,6 +31,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "announce"
+version = "0.1.0"
+
+[[package]]
 name = "aprs"
 version = "0.1.0"
 dependencies = [
@@ -245,7 +249,9 @@ dependencies = [
  "battery",
  "bbs",
  "bpsk1200",
+ "chirp",
  "civ",
+ "codeplug",
  "cw",
  "cwassist",
  "detect",
@@ -258,8 +264,10 @@ dependencies = [
  "fx25",
  "g3ruh",
  "hamclock",
+ "heardmap",
  "hell",
  "il2p",
+ "js8",
  "jt65",
  "jt9",
  "kmem",
@@ -270,7 +278,9 @@ dependencies = [
  "mapfile",
  "marschat",
  "morse_trainer",
+ "mqtt",
  "navtex",
+ "netfinder",
  "olivia",
  "p25p2",
  "p25trunk",
@@ -795,6 +805,7 @@ dependencies = [
  "acars",
  "ais",
  "ale",
+ "announce",
  "aprs",
  "ardop",
  "audio",
@@ -842,6 +853,7 @@ dependencies = [
  "mapfile",
  "marschat",
  "morse_trainer",
+ "mqtt",
  "msk144",
  "navtex",
  "ncdxf",
