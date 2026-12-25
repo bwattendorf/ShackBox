@@ -1729,13 +1729,21 @@ def main():
                  r"radio_want_hz = radio\.hz;\s*radio_want_mode = radio\.mode;\s*\}\s*pins_irq_restore\(irq\);\s*\}\s*tx_guard_cp_tuned\(done\);", rp)
        is not None and len(re.findall(r"\bradio_want_(?:hz|mode) = ", rp)) == 2,
        "radio_poll(): a refused request never written over a newer one")
+    ok(re.search(r"req = pins_irq_off\(\);\s*int mode;\s*done = radio_want_seq;[^;]*;\s*hz = radio_want_hz;\s*mode = radio_want_mode;\s*"
+                 r"pins_irq_restore\(req\);", rp) is not None, "radio_poll(): a request read in one step")
+    rw = body(rc, "rx800_watch")
+    ok(re.search(r"irq = pins_irq_off\(\);\s*if\s*\(radio_want_seq == done\)\s*\{\s*radio_want_hz = radio\.hz;\s*radio_want_mode = radio\.mode;\s*\}\s*"
+                 r"pins_irq_restore\(irq\);", rw) is not None and len(re.findall(r"\bradio_want_(?:hz|mode) = ", rw)) == 2
+       and "rx800_watch(done);" in rc and len(re.findall(r"^ +radio_want_(?:hz|mode) = ", rc, flags=re.M)) == 6,
+       "radio.c rx800_watch(): the same, and nothing else writes a request")
     pl = body(radio, "cp_poll")
     ok(re.search(r"if\s*\(\(tx_guard_cp_away\(\) \|\| tx_guard_cp_failed\(\)\) && radio_cp_leave\)\s*\{\s*radio_cp_leave\(\);\s*"
                  r"tx_guard_cp_left\(\);\s*\}\s*if\s*\(radio_cp_hand\)\s*\{\s*radio_cp_hand = 0;\s*"
                  r"tx_guard_cp_hand\(radio\.mode, cp_id_now\(TXG_SRC_MIC, 0\), radio_tx_cc \? radio_tx_cc\(\) : -1\);\s*\}", pl) is not None,
        "radio.c cp_poll(): the settings back first, then the VFO; a change by hand as a PTT would send it")
     # a width: with a request, it waits for that; asked before one, it can be told apart (dropped off a channel)
-    ok(re.search(r"^\{?\s*if\s*\(radio_want_filter >= 0\)\s*\{\s*radio_filter_before = radio_want_filter;\s*radio_want_filter = -1;\s*\}",
+    ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\);\s*if\s*\(radio_want_filter >= 0\)\s*\{\s*radio_filter_before = radio_want_filter;\s*"
+                 r"radio_want_filter = -1;\s*\}\s*radio_want_hz = hz;\s*radio_want_mode = mode;[^;]*;\s*radio_want_seq\+\+;\s*pins_irq_restore\(irq\);\s*\}?$",
                  body(rc, "radio_request").strip()) is not None
        and re.search(r"if\s*\(radio_want_seq == done && \(\(v = radio_want_filter\) >= 0 \|\| \(v = radio_filter_before\) >= 0\)\)\s*\{\s*"
                      r"radio_want_filter = radio_filter_before = -1;\s*radio_filter\(v\);", rp) is not None,
