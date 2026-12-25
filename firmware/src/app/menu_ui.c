@@ -141,6 +141,7 @@ enum icon {
     I_WWV,                              /* WWV: a broadcast tower sending a clock's time (receive the time signal) */
     I_BEACONS,                          /* BEACONS: a source with waves radiating each side */
     I_SELCAL,                           /* SELCAL: two tone pulses of two tones, an alert ring between them */
+    I_ALE,                              /* ALE: a tower hailing another, a handshake arrow between them */
 };
 
 static lv_layer_t *ilayer;
@@ -676,6 +677,21 @@ static void draw_digi_icon(enum icon ic)
         rect(25, 9, 5, 18, 2, 1);
         rect(32, 9, 5, 18, 2, 1);
         arc(20, 7, 5, 0, 360, 2);
+        break;
+    case I_ALE:                         /* two stations hailing: masts, a link, a two-way arrow */
+        ln(7, 11, 3, 28, 2);            /* left mast */
+        ln(7, 11, 11, 28, 2);
+        ln(5, 20, 9, 20, 2);
+        ln(33, 11, 29, 28, 2);          /* right mast */
+        ln(33, 11, 37, 28, 2);
+        ln(31, 20, 35, 20, 2);
+        arc(7, 11, 5, 200, 340, 2);     /* each one calling */
+        arc(33, 11, 5, 200, 340, 2);
+        ln(11, 14, 29, 14, 2);          /* the link set up, both ways */
+        ln(11, 14, 15, 11, 2);
+        ln(11, 14, 15, 17, 2);
+        ln(29, 14, 25, 11, 2);
+        ln(29, 14, 25, 17, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1645,6 +1661,7 @@ static enum icon digi_icon(enum page p)
     case P_WWV: return I_WWV;
     case P_BEACONS: return I_BEACONS;
     case P_SELCAL: return I_SELCAL;
+    case P_ALE: return I_ALE;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;

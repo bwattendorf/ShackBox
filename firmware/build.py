@@ -153,6 +153,7 @@ APPS = (
     ("JT9.BIN", "sbx_jt9_finish", "the JT9 receiver"),
     ("CWSKIM.BIN", "sbx_skimalert_feed", "the CW skimmer's alerts"),
     ("NWRSAME.BIN", "sbx_nwr_init", "the NOAA Weather Radio SAME receiver"),
+    ("ALE.BIN", "sbx_ale_work_init", "the 2G ALE receiver"),
     # ShackBox's own pages (src/apps/pages.mk)
     ("AWARDS.BIN", "sbx_awards_add_adif", "the award tracker"),
     ("NAVTEX.BIN", "sbx_navtex_work_init", "the NAVTEX receiver"),

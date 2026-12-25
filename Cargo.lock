@@ -24,6 +24,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ale"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "aprs"
 version = "0.1.0"
 dependencies = [
@@ -652,6 +659,7 @@ version = "0.1.0"
 dependencies = [
  "acars",
  "ais",
+ "ale",
  "aprs",
  "ardop",
  "audio",

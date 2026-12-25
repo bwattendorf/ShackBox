@@ -1522,6 +1522,7 @@ for the next):
 | 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX, BEACONS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX, NWR SAME |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, ALE |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
 A tile that is a card app says **not installed** when its file is not in
@@ -2527,6 +2528,7 @@ their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
 the page opens after a few seconds, while the radio loads it; EXIT comes back
 to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
 HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and NWR SAME in 5, FREEDV in 6 (Digital voice).
+HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and ALE in 5, FREEDV in 6 (Digital voice).
 Keep the files on the card, from the
 same release as APP.BIN. While such a page is open, the rest of ShackBox stops
 (FT8 decoding, the web page, the hotspot, APRS beacons), and Transmit is OFF
@@ -2873,6 +2875,29 @@ period, assuming a 365-day year (a one-day slip only across a leap-year
 New Year; expiry is shown for information). Status: **PC-tested, not
 tried on a radio.** The whole chain is unverified on real off-air SAME
 audio.
+#### ALE (card app, receive only)
+
+**ALE** (`\IC-705\APPS\ALE.BIN`), started from DIGITAL > APPS or its tile
+in DIGITAL page 5, listens for **2G ALE** (Automatic Link Establishment,
+MIL-STD-188-141 Appendix A / FED-STD-1045A): the 8-tone FSK calling and
+sounding signals used on HF to set up a link. It is **receive only**: it
+has no transmit path at all, and never keys the radio. Tune **USB** on an
+ALE calling channel; the receive audio is the speaker's, before the
+volume knob, so **the squelch must be open**.
+
+The screen lists the stations heard, freshest first: the call, the word
+type that carried it (**TO**, **TIS** = this-is, **TWAS** = this-was,
+**FROM**, and the rest), a copy-quality figure **Q** (0..31, higher is a
+cleaner copy), how many times it was heard, and how long ago. A station
+that identified with no call to anyone (a **sounding**) is marked "snd"
+and shown in cyan. The line above the list counts the words decoded,
+soundings, call groups and seconds of audio. **CLEAR** forgets the list;
+**EXIT** comes back. Console: `ale` (`ale clear` to clear).
+
+Status: **PC-tested, radio check pending** — decoded only on synthetic
+audio, never a real ALE station; the exact bit interleave is a defined
+choice not yet checked against a real signal. AL-0 only: no link
+protection (encryption), no 3G/4G ALE, no message (AMD/DTM) parsing.
 
 ### SET > DV Modes > dPMR
 
