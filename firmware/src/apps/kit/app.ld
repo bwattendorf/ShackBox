@@ -32,7 +32,10 @@ SECTIONS {
     .data : { *(.data*) . = ALIGN(4); } > RAM
     .bss (NOLOAD) : {
         __bss_start = .;
-        *(EXCLUDE_FILE(*lib/mmu.o) .bss*) *(COMMON) *lib/mmu.o(.bss)
+        /* APP.BIN's .stagemem buffers (include/stage_mem.h), if the app
+           links one of their files: its own .bss here, cleared, not in
+           the staging area's part it lends */
+        *(EXCLUDE_FILE(*lib/mmu.o) .bss*) *(COMMON) *(.stagemem*) *lib/mmu.o(.bss)
         . = ALIGN(4);
         __bss_used = .;
     } > RAM
@@ -52,6 +55,16 @@ SECTIONS {
     /* rtos/start.S clears APP.BIN's .midbss (rtos/app.ld MID); an app has none */
     __midbss_start = 0;
     __midbss_end = 0;
+    /* include/stage_mem.h: put may use all of the staging area, as before,
+       until the app lends its cached part (from then put, get and load are
+       refused: remote_stage_lent); restart.c reads BOOT.BIN only into USB's
+       window (remote/card.c load_boot, BOOT_FILE_MAX), which is not lent;
+       no .stagemem of its own (start.S clears none) */
+    __stage_room = 0x209C0000 - 0x20840000;
+    __stagemem_start = 0;
+    __stagemem_end = 0;
+    __kept_start = 0;                   /* transfer.c ram_free: load is refused while lent */
+    __kept_end = 0;
     /DISCARD/ : { *(.ARM.exidx*) *(.comment) }
 }
 ASSERT(__kit_free_end > __kit_free_start, "the app does not fit below BOOT.BIN")
