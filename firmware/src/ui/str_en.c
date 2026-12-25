@@ -2583,7 +2583,7 @@ const char lang_en_pool[] =
     "No links heard" "\0"
     "Receive only; transmit is refused here." "\0"
     "%s baud  %lu frames  %s" "\0"
-    "9600 needs a wide discriminator (not yet)" "\0"
+    "9600 needs a wide\ndiscriminator (not yet)" "\0"
     "up" "\0"
     "DXCC entities" "\0"
     "WAS states" "\0"

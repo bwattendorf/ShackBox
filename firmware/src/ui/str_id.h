@@ -6309,7 +6309,7 @@ enum str_id {
 #define STR_PKT_NO_LINKS_EN "No links heard"
 #define STR_PKT_LEGAL_EN "Receive only; transmit is refused here."
 #define STR_PKT_STATUS_EN "%s baud  %lu frames  %s"
-#define STR_PKT_9600_NOTE_EN "9600 needs a wide discriminator (not yet)"
+#define STR_PKT_9600_NOTE_EN "9600 needs a wide\ndiscriminator (not yet)"
 #define STR_PKT_ST_LINKING_EN "linking"
 #define STR_PKT_ST_UP_EN "up"
 #define STR_PKT_ST_CLOSING_EN "closing"
