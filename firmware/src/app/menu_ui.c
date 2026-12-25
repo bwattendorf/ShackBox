@@ -549,6 +549,7 @@ static void draw_digi_icon(enum icon ic)
         ln(12, 12, 20, 16, 2);
         ln(20, 16, 31, 9, 2);
         arc(31, 9, 2, 0, 360, 2);       /* the destination */
+        break;
     case I_PROP:                        /* a sky-wave hop: the ionosphere, the arc, the ground and two masts */
         ln(9, 6, 31, 6, 2);             /* the reflecting layer */
         arc(20, 29, 17, 210, 330, 2);   /* the signal's dome up to it and back */
@@ -565,6 +566,7 @@ static void draw_digi_icon(enum icon ic)
         ln(29, 12, 29, 5, 2);
         arc(29, 4, 3, 200, 340, 1);
     }
+        break;
     case I_DXC:                         /* a DX cluster: a hub with spots radiating out */
         arc(20, 15, 4, 0, 360, 2);
         ln(20, 15, 6, 5, 2);
@@ -575,6 +577,7 @@ static void draw_digi_icon(enum icon ic)
         rect(2, 24, 5, 5, 1, 1);
         ln(20, 15, 34, 25, 2);
         rect(33, 24, 5, 5, 1, 1);
+        break;
     case I_CUBESAT:                     /* a small satellite with telemetry coming down */
         rect(13, 6, 12, 12, 1, 1);      /* the cube */
         ln(19, 6, 19, 1, 2);            /* the whip antenna */
@@ -582,6 +585,7 @@ static void draw_digi_icon(enum icon ic)
         ln(25, 12, 27, 12, 2);
         arc(19, 20, 5, 20, 160, 2);     /* the downlink, waves falling */
         arc(19, 20, 9, 20, 160, 2);
+        break;
     case I_P25TRUNK:                    /* a trunked system: a mast, its channels, the one being followed filled */
         ln(8, 4, 8, 28, 2);             /* the mast */
         ln(3, 28, 13, 28, 2);           /* the base */
