@@ -147,8 +147,15 @@ def one(app, scenario, sims, out, badcard, san):
         else:
             lines.append(ln)
     end = "%s_end.png" % tag
-    lines += ["echo at %s" % end, "fit", "shot %s" % end, "ui key EXIT", "wait 1000",
-              "ui key EXIT", "wait 11000"]
+    lines += ["echo at %s" % end, "fit", "shot %s" % end]
+    # hand back: with the app script's own EXITs dropped above, an app may be
+    # several modal views deep (MESSAGES: an editor with its on-screen
+    # keyboard and a CHECK note), so press EXIT enough times to unwind it.
+    # Once the app has handed back (one "app EXIT:") the surplus presses go
+    # to ShackBox and add no more, so the "handed back once" check still holds.
+    for _ in range(10):
+        lines += ["ui key EXIT", "wait 500"]
+    lines.append("wait 11000")
     want.append(end)
     script = pathlib.Path(out) / (tag + ".txt")
     script.write_text("\n".join(lines) + "\n")
