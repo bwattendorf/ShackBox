@@ -45,9 +45,13 @@ int hs_mode_of_call(int call_mode);
 int hs_call_mode(int mode);
 
 /* the networks a hotspot links to (one at a time) */
-/* P25 and NXDN are appended (not inserted) so saved hsx_net values keep
- * their meaning. Receive only: joined and heard, never decoded or keyed. */
-enum hs_net { HSN_OFF, HSN_DMR, HSN_YSF, HSN_M17, HSN_DEXTRA, HSN_P25, HSN_NXDN, HSN_N };
+/* HSN_N counts the networks above it, which both link and relay on RF; the
+ * tests use it as that bound. P25 and NXDN are numbered after it: they are
+ * monitor-only (joined and heard over Wi-Fi, never decoded to audio, never
+ * relayed to RF or keyed), so they are not RF-relay networks and
+ * hs_net_mode returns -1 for them. They are appended (never inserted), so
+ * saved hsx_net values keep their meaning. */
+enum hs_net { HSN_OFF, HSN_DMR, HSN_YSF, HSN_M17, HSN_DEXTRA, HSN_N, HSN_P25 = HSN_N, HSN_NXDN };
 int hs_net_mode(int net);               /* HSN_DMR -> HSM_DMR ...; -1 for HSN_OFF or unknown */
 const char *hs_net_name(int net);       /* "DMR (Homebrew)", ...; "off" */
 

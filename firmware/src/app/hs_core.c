@@ -48,8 +48,9 @@ int hs_net_mode(int net)
     case HSN_YSF: return HSM_YSF;
     case HSN_M17: return HSM_M17;
     case HSN_DEXTRA: return HSM_DSTAR;
-    case HSN_P25: return HSM_P25;
-    case HSN_NXDN: return HSM_NXDN;
+    /* P25 and NXDN are monitor-only (joined and heard, never relayed to
+     * RF), so they have no RF-relay mode here: hs_route_rf/hs_route_net
+     * return HSW_NO_NET for them. */
     }
     return -1;
 }
