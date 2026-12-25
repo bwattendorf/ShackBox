@@ -290,7 +290,8 @@ from the tinySA and the measured attenuator loss, on a 12 V supply):
 | 20 m, 17 m | 6.7 W |
 | 15 m, 10 m | 7.5 W |
 | 12 m | 4.2 W |
-| 6 m | 7.4 W |
+| 6 Digital voice | FREEDV, DPMR, DR, RPT DIR, P25 TRUNK |
+| 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS |
 | 2 m | 6.4 W |
 
 The radio is rated 10 W at 13.8 V, and the tinySA reads within about 2 dB
@@ -1499,10 +1500,10 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, MAP |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
 
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, NETS |
-| 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR, ROUTE |
 
 A tile that is a card app says **not installed** when its file is not in
@@ -1638,8 +1639,7 @@ radio**.
 
 DIGITAL > MAP: an offline street map from the SD card, your own place and
 the stations you know, receive and display only (it never tunes or keys
-the radio). A card app (`MAP.BIN`). It sits on the Tools tile page for now;
-it belongs with the maps (page 3), which is full.
+the radio). A card app (`MAP.BIN`). It is on the Planning and awards page (7).
 
 - The map is a baked street map in `\SHACKBOX\MAPS\*.O7M`, made on a PC
   from OpenStreetMap data with `tools/mapbake` (roads in three widths,
@@ -1775,7 +1775,7 @@ stations on 80 m and gave the frequency back).
 
 #### PROP
 
-DIGITAL > PROP (the operator's tools): an HF propagation **estimate**, a
+DIGITAL > PROP: an HF propagation **estimate**, a
 band-by-hour chart of where the bands are likely open from your grid to a
 place, receive and display only. A card app (`PROP.BIN`). It never tunes or
 keys; it only draws.
