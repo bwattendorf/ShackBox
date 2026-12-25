@@ -2159,6 +2159,82 @@ int sbx_aprs_tx_pending(void)
     return 0;                           /* no frame ever waits */
 }
 
+/* ---- SmartBeaconing (shackbox_smartbeacon.h, crates/aprs/src/
+ * smartbeacon.rs): the real HamHUD rule, so the APRS page's SmartBeacon
+ * decides here as it would on the radio (the Rust library is not linked
+ * into the simulator). Mirrors smartbeacon.rs line for line. */
+static struct {
+    float fast_speed, fast_rate, slow_speed, slow_rate;
+    float min_turn_time, min_turn_angle, turn_slope;
+    uint32_t last_time;
+    float last_heading;
+    int have_last;
+} fk_sb = {
+    90.0f, 60.0f, 5.0f, 1800.0f, 15.0f, 28.0f, 255.0f,     /* Params::CAR */
+    0, 0.0f, 0,
+};
+
+static float fk_sb_interval(float speed)
+{
+    float v;
+
+    if (speed <= fk_sb.slow_speed)
+        v = fk_sb.slow_rate;
+    else if (speed >= fk_sb.fast_speed)
+        v = fk_sb.fast_rate;
+    else
+        v = fk_sb.fast_rate * fk_sb.fast_speed / speed;
+    return v < fk_sb.slow_rate ? v : fk_sb.slow_rate;
+}
+
+int sbx_sb_set_params(int fast_speed, int fast_rate_s, int slow_speed, int slow_rate_s,
+                      int min_turn_time_s, int min_turn_angle, int turn_slope)
+{
+    if (slow_speed <= 0 || fast_speed <= slow_speed || fast_rate_s <= 0 ||
+        fast_rate_s > slow_rate_s || min_turn_time_s < 0 ||
+        min_turn_angle < 1 || min_turn_angle > 180 || turn_slope < 0)
+        return -1;
+    fk_sb.fast_speed = (float)fast_speed;
+    fk_sb.fast_rate = (float)fast_rate_s;
+    fk_sb.slow_speed = (float)slow_speed;
+    fk_sb.slow_rate = (float)slow_rate_s;
+    fk_sb.min_turn_time = (float)min_turn_time_s;
+    fk_sb.min_turn_angle = (float)min_turn_angle;
+    fk_sb.turn_slope = (float)turn_slope;
+    return 0;
+}
+
+int sbx_sb_update(uint32_t now_s, int speed_kmh_x10, int heading_deg)
+{
+    float speed = (speed_kmh_x10 > 0 ? (float)speed_kmh_x10 : 0.0f) / 10.0f;
+    float heading = (float)(((heading_deg % 360) + 360) % 360);
+    float since = (float)(now_s - fk_sb.last_time);     /* wrapping u32 */
+    int send;
+
+    if (!fk_sb.have_last || since >= fk_sb_interval(speed)) {
+        send = 1;
+    } else if (speed >= fk_sb.slow_speed && since >= fk_sb.min_turn_time) {
+        float d = fmodf(fabsf(heading - fk_sb.last_heading), 360.0f);
+
+        if (d > 180.0f)
+            d = 360.0f - d;
+        send = d > fk_sb.min_turn_angle + fk_sb.turn_slope / (speed > 1.0f ? speed : 1.0f);
+    } else {
+        send = 0;
+    }
+    if (send) {
+        fk_sb.last_time = now_s;
+        fk_sb.last_heading = heading;
+        fk_sb.have_last = 1;
+    }
+    return send;
+}
+
+void sbx_sb_reset(void)
+{
+    fk_sb.have_last = 0;
+}
+
 /* ---- the AX.25 connected-mode link (shackbox_ax25.h, app/pkt_link.c):
  * the simulator hears nothing, so the link stays down and sends nothing */
 int sbx_ax25_set_call(const char *call)
