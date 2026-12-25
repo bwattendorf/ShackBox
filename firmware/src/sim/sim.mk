@@ -127,6 +127,15 @@ $(SIM_OUT)/obj/modes/ysf_core.o: SIM_CFLAGS += -Wno-maybe-uninitialized
 # the default layout goes in by .incbin, which -MMD does not see
 $(SIM_OUT)/obj/sim/layout.o: ui/layout/main.jsonc
 
-.PHONY: sim
+# the short soak: open and close every page and every app many times in a
+# random order and watch memory come back (tools/soak_pages.py,
+# tools/soak_apps.py; docs/cloud/b4-soak.md). Runs with the other simulator
+# tests, under a minute. The long soak is `python3 tools/soak_*.py --long`,
+# and `--san` uses the sanitizer build (make -C src sim SAN=1).
+soak: sim
+	python3 ../tools/soak_pages.py
+	python3 ../tools/soak_apps.py
+
+.PHONY: sim soak
 
 -include $(shell find $(SIM_OUT) -name '*.d' 2>/dev/null)

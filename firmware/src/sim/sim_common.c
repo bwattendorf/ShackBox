@@ -9,6 +9,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "FreeRTOS.h"
+#include "task.h"
 #include "board.h"
 #include "gps.h"
 #include "handover.h"
@@ -291,6 +292,46 @@ int sim_common(int argc, char **argv)
         for (int i = 1; i < argc; i++)
             printf("%s%s", argv[i], i + 1 < argc ? " " : "\n");
         return 0;
+    }
+    /* "heap [TAG]": a line of what memory is in use now, for the soak tests
+     * (tools/soak_pages.py, tools/soak_apps.py). rtos_free is the FreeRTOS
+     * heap free (xPortGetFreeHeapSize, exact in the simulator: sim_rtos.c);
+     * lv_used/lv_free the LVGL pool (its own allocator, lv_mem_monitor), so
+     * a screen, object or timer left behind shows; lv_timers the running
+     * LVGL timers, a classic thing to leave behind. Returns to the same
+     * line after a page or app is closed when nothing leaked. */
+    if (same_text(argv[0], "heap")) {
+        lv_mem_monitor_t mon;
+        unsigned long timers = 0;
+        lv_timer_t *t = lv_timer_get_next(0);
+
+        lv_mem_monitor(&mon);
+        while (t) {
+            timers++;
+            t = lv_timer_get_next(t);
+        }
+        printf("heap %s: rtos_free %lu lv_used %lu lv_free %lu lv_timers %lu\n",
+               argc >= 2 ? argv[1] : "-", (unsigned long)xPortGetFreeHeapSize(),
+               (unsigned long)(mon.total_size - mon.free_size), (unsigned long)mon.free_size, timers);
+        return 0;
+    }
+    /* "card out" / "card in": the SD card pulled out and put back, for the
+     * soak tests. "out" makes every sd access report no card (the detect
+     * pin low, fake_hw.c); "in" puts it back and remounts as the remote
+     * task does (card_open, sdp_start). The card image in RAM is kept, so
+     * the same files come back. */
+    if (same_text(argv[0], "card") && argc == 2) {
+        if (same_text(argv[1], "out")) {
+            sim_card_present(0);
+            return 0;
+        }
+        if (same_text(argv[1], "in")) {
+            sim_card_present(1);
+            card_open();
+            sdp_start();
+            return 0;
+        }
+        goto usage;
     }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
         return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;

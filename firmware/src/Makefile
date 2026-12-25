@@ -1373,7 +1373,11 @@ clean:
 sim:
 	$(MAKE) -f sim/sim.mk sim
 
-.PHONY: all boot app apps xara-bench-pc clean test sim
+# the short memory soak over every page and app (docs/cloud/b4-soak.md)
+soak:
+	$(MAKE) -f sim/sim.mk soak
+
+.PHONY: all boot app apps xara-bench-pc clean test sim soak
 
 # the default layout file goes in by .incbin, which -MMD does not see
 $(OUT)/obj/ui/layout_default.o: ui/layout/main.jsonc
