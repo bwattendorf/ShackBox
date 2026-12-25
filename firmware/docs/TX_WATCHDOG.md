@@ -139,8 +139,9 @@ Two checks, both latching the same TXG_HIGH_SWR:
    FreeRTOS never masks (critical sections mask only up to
    configMAX_API_CALL_INTERRUPT_PRIORITY). While keyed it reads FORL and
    REFL itself (`radio_tx_swr_fast`) and calls `tx_guard_swr_fast`: over
-   5:1 on `TX_GUARD_FAST_SAMPLES` = 5 samples in a row (10 ms), with FORL (10 while REFL reads full, unless the SWR as measured is over 5:1 too)
-   over the floor (20), it latches TXG_HIGH_SWR and calls
+   5:1 on `TX_GUARD_FAST_SAMPLES` = 5 samples in a row (10 ms), with FORL
+   over the floor (20), or on 10 samples in a row (20 ms) that are over
+   5:1 or have REFL at the end of its scale, it latches TXG_HIGH_SWR and calls
    `radio_tx_force_off(1)`: TRAS and SCTXS off at once, and the PA bias and
    drive DACs too unless the radio task is in the middle of an RF-bus word,
    in which case the radio task's `tx_off()` finishes them on its next pass.

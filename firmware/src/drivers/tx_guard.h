@@ -887,7 +887,7 @@ int tx_guard_swr_fast(int gamma, int forl);
  * 430 MHz (Bruce's radio, EEPROM 0x3FDA5, 2026-12-25), and an SWR under
  * 5:1 is the fold back's to handle: TX_GUARD_FAST_FULL samples (20 ms)
  * instead, so a poll (10 ms) can halve the drive and the true SWR be read.
- * Over 5:1 then it is off at that sample; full all the while, off too. */
+ * Over 5:1 then it is off within 20 ms (TX_GUARD_FAST_FULL); full all the while, off too. */
 #define TX_GUARD_FAST_FULL    10
 /* @gamma here is as measured, before tx_guard_gamma_refl: over 5:1 by
  * itself on TX_GUARD_FAST_SAMPLES samples it is off, full or not. */
