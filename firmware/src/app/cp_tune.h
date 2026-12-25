@@ -108,13 +108,28 @@ enum { CPT_HOME_NONE, CPT_HOME_BACK, CPT_HOME_LOST };
 int cp_tune_home_poll(void);
 /* a page that takes the radio to other frequencies by itself and puts it
  * back (the antenna sweep, EMERGENCY, the scout, the reference check, the
- * DV repeater monitor): cp_tune_from before (the channel's number, one it is
- * on its way to as well; 0 on the VFO), then cp_tune_home(that, @hz, @mode)
+ * DV repeater monitor): cp_tune_from before (the channel, one it is on its
+ * way to as well; c.ch 0 on the VFO), then cp_tune_home(that, @hz, @mode)
  * in radio_request's place to go back: 1 the radio on its way to the
  * channel, wherever it was by then; 0 nothing done (the VFO was its, or @hz
- * is not where it was) */
-uint16_t cp_tune_from(void);
-int cp_tune_home(uint16_t ch, uint32_t hz, int mode);
+ * is not where it was). With another page's way home not done yet the radio
+ * goes to that one's channel, by its rules. Each page keeps its own way home (static, not on a
+ * stack): two may have the radio at once, from two channels, and end in any
+ * order (the reference check goes on when its page is closed) */
+struct cp_tune_way {
+    struct sbx_cp_channel c;            /* the channel, all of it; c.ch 0: none */
+    uint32_t hz;                        /* where the radio was, and its mode: read in one step with @c */
+    int mode;
+    uint32_t at;                        /* the same, if it is not @c's frequency: a pick was under way; 0 */
+    uint32_t to;                        /* a page was leaving a channel for here, in @to_mode; 0 */
+    int to_mode;
+    uint32_t vfo_hz;                    /* the VFO's under the channel */
+    uint8_t vfo_mode;
+    uint8_t unread;                     /* one to come back to after a start, not read yet: @c only its number and */
+    uint32_t crc;                       /* frequency, and its cp_tune_crc */
+};
+void cp_tune_from(struct cp_tune_way *w);
+int cp_tune_home(const struct cp_tune_way *w, uint32_t hz, int mode);
 uint32_t cp_tune_crc(const struct sbx_cp_channel *c);
 
 /* -- another program ("restart", "boot", an app; the remote task) */

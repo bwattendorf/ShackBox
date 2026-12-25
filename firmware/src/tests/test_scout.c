@@ -44,11 +44,17 @@ static uint16_t from_ch;
 static int homes;
 static uint32_t home_hz;
 static int home_mode;
-uint16_t cp_tune_from(void) { return from_ch; }
-int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
+void cp_tune_from(struct cp_tune_way *w)
 {
-    CHECK_EQ(ch, from_ch);
-    if (!ch)
+    memset(w, 0, sizeof *w);
+    w->c.ch = from_ch;
+    w->hz = radio.hz;
+    w->mode = radio.mode;
+}
+int cp_tune_home(const struct cp_tune_way *w, uint32_t hz, int mode)
+{
+    CHECK_EQ(w->c.ch, from_ch);
+    if (!w->c.ch)
         return 0;
     homes++;
     home_hz = hz;

@@ -1767,19 +1767,36 @@ def main():
        "cp_tune_home_poll(): the same channel, else the VFO and the channel forgotten; not now is still refused")
     # the way home: refused first, the request, its number and its frequency in one step, wherever the radio is
     ho = body(cpt, "cp_tune_home")
-    at = [ho.find(w) for w in ("return 0;", "taskENTER_CRITICAL();", "tx_guard_cp_pick();", "radio_request(home.c.rx_hz, mode);",
-                               "home.seq = radio_want_seq;", "home.hz = home.c.rx_hz;", "home.have = 1;", "home.ch = ch;", "taskEXIT_CRITICAL();")]
+    at = [ho.find(w) for w in ("return 0;", "taskENTER_CRITICAL();", "if (!home.ch) {", "home.c = w->c;", "home.hz = w->c.rx_hz;",
+                               "} else if (home.ch != w->c.ch) {", "tx_guard_cp_pick();", "radio_request(home.hz, mode);",
+                               "home.seq = radio_want_seq;", "home.have = !w->unread;", "home.ch = w->c.ch;", "taskEXIT_CRITICAL();")]
     ok(at[0] >= 0 and at == sorted(at) and ho.count("return 0;") == 1 and "tx_guard_cp_vfo" not in ho
-       and re.search(r"if\s*\(!ch \|\| home\.c\.ch != ch \|\| \(hz != home\.c\.rx_hz && \(!home\.at \|\| hz != home\.at\)\)\)\s*return 0;", ho)
-       is not None, "cp_tune_home(): the channel's frequency never asked for without the channel: %s" % at)
+       and re.search(r"if\s*\(!w->c\.ch \|\| \(hz != w->c\.rx_hz && \(!w->at \|\| hz != w->at\)\)\)\s*return 0;", ho) is not None
+       and re.search(r"if\s*\(w->to && hz == w->at\)\s*\{\s*radio_request\(w->to, w->to_mode\);\s*return 1;\s*\}", ho) is not None
+       and len(re.findall(r"\bradio_request\(", ho)) == 2 and len(re.findall(r"\bhome\.\w+ = ", ho)) == 9,
+       "cp_tune_home(): the channel's frequency never asked for without the channel: %s" % at)
+    # where the way home is from: read in one step (the reference check's task is not the GUI's), into the page's own
+    fr = body(cpt, "cp_tune_from")
+    ok(0 <= fr.find("taskENTER_CRITICAL();") < fr.find("cp_tune_channel()") < fr.find("w->hz = radio.hz;") < fr.find("w->c = *c;")
+       < fr.rfind("taskEXIT_CRITICAL();") and fr.count("return") == 0 and not re.search(r"\bhome\.\w+ = ", fr),
+       "cp_tune_from(): the channel, the frequency and the mode in one step; nothing kept but the page's own")
     # every page that takes the radio elsewhere and puts it back: by the channel it was on
     for rel in ("app/dv_rpt_ui.c", "app/emg_ui.c", "app/refcal.c", "app/scout_run.c", "app/sweep_tx.c"):
         t = strip_comments((root / rel).read_text(encoding="utf-8"))
-        ok(re.search(r"\bcp_tune_from\(\)", t) is not None and re.search(r"\bcp_tune_home\(", t) is not None,
+        w = re.findall(r"\bcp_tune_from\(&((?:\w+\.)?cp_from)\);", t)
+        ok(len(w) == 1 and re.findall(r"\bcp_tune_home\(([^,]+),", t) == ["&" + w[0]]
+           and len(re.findall(r"\bstruct cp_tune_way cp_from;", t)) == 1 and t.count("cp_from") == 3 + t.count("cp_from.")
+           and (w[0] != "cp_from" or "static struct cp_tune_way cp_from;" in t),
            "%s: back to the code plug channel it was on, not to its frequency" % rel)
+    t = body(strip_comments((root / "app/refcal.c").read_text(encoding="utf-8")), "run")
+    ok(re.search(r"cp_tune_from\(&cp_from\);\s*old_hz = cp_from\.hz;\s*old_mode = cp_from\.mode;", t) is not None,
+       "refcal.c: what it goes back to is what cp_tune_from() read, not read again")
+    t = body(strip_comments((root / "app/scout_run.c").read_text(encoding="utf-8")), "scout_run_start")
+    ok(re.search(r"if\s*\(!scout_run_running\(\)\)\s*cp_tune_from\(&cp_from\);", t) is not None
+       and "cp_from.hz, cp_from.mode," in t and "radio.hz" not in t, "scout_run.c: the same, and a running scan's kept")
     t = strip_comments((root / "app/dv_rpt_ui.c").read_text(encoding="utf-8"))
-    ok(re.search(r"!cp_tune_home\(d\.cp_from, d\.out_hz, d\.out_mode\)\)\s*radio_request\(d\.out_hz, -1\);", body(t, "back")) is not None
-       and body(t, "on_listen").find("cp_tune_from()") < body(t, "on_listen").rfind("to_input(out)")
+    ok(re.search(r"!cp_tune_home\(&d\.cp_from, d\.out_hz, d\.out_mode\)\)\s*radio_request\(d\.out_hz, -1\);", body(t, "back")) is not None
+       and body(t, "on_listen").find("cp_tune_from(&d.cp_from);") < body(t, "on_listen").rfind("to_input(out)")
        and "radio_request(in, tuned_mode());" in body(t, "to_input") and len(re.findall(r"\bradio_request\(", t)) == 2,
        "dv_rpt_ui.c: the way home asked first, the input in the mode it is in")
     for rel, call in (("app/main.c", "cp_tune_load(&s, apps_back_moved());"), ("sim/sim_main.c", "cp_tune_load(&s, 0);")):

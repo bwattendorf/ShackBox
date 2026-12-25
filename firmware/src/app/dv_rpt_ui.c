@@ -27,7 +27,7 @@ static struct {
     int listening;                      /* the receiver on the input */
     uint32_t out_hz;                    /* ... and the output to go back to */
     int out_mode;
-    uint16_t cp_from;                   /* the code plug channel it was on (cp_tune.h) */
+    struct cp_tune_way cp_from;         /* the code plug channel it was on (cp_tune.h) */
 } d;
 
 static int shift_now(void)
@@ -73,7 +73,7 @@ static int to_input(uint32_t out)
 
 static void back(void)
 {
-    if (d.listening && d.out_hz && !cp_tune_home(d.cp_from, d.out_hz, d.out_mode))
+    if (d.listening && d.out_hz && !cp_tune_home(&d.cp_from, d.out_hz, d.out_mode))
         radio_request(d.out_hz, -1);
     d.listening = 0;
 }
@@ -99,7 +99,6 @@ static void on_shift(lv_event_t *e)
 static void on_listen(lv_event_t *e)
 {
     uint32_t out = tuned();
-    uint16_t from;
     int mode;
 
     (void)e;
@@ -111,10 +110,9 @@ static void on_listen(lv_event_t *e)
         menu_ui_note(tr(STR_DVRPT_LISTEN_NO_FREQUENCY_YET));
         return;
     }
-    from = cp_tune_from();              /* before it is left */
+    cp_tune_from(&d.cp_from);           /* before it is left */
     mode = tuned_mode();
     if (to_input(out)) {
-        d.cp_from = from;
         d.out_mode = mode;
         d.out_hz = out;
         d.listening = 1;

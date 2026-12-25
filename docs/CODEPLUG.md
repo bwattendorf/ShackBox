@@ -581,7 +581,12 @@ radio does not know is taken as `FREE`.
   receive-only one still receive only, however soon they end: also before
   the radio has left the channel, or while it is on its way back to it.
   Every key-up is refused from then until it is there. The sweep skips the
-  steps that are refused.
+  steps that are refused. Each remembers its own channel, whole: with two
+  of them at once from two channels (the reference check goes on when its
+  page is closed) the radio goes to the channel of the one that ends last.
+  Both within the same moment: the first one's, never half way. In every
+  order it is on a channel by that channel's rules, not on its frequency
+  as a VFO.
 
 ## Data sources and their terms
 

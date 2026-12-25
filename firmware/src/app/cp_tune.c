@@ -58,12 +58,17 @@ static struct {
     unsigned seq;                       /* radio_want_seq as it should still be, ... */
     uint32_t hz;                        /* or its frequency: another request for the same is no tuning away */
     volatile uint8_t mid;               /* asked under another pick: its channel's settings are in, the radio not there */
-    uint32_t at;                        /* the radio's as the page began, a pick still under way (cp_tune_from) */
     volatile uint8_t have;              /* @c is it (cp_tune_home): no card needed, and the VFO was here: */
     uint32_t vfo_hz;
     uint8_t vfo_mode;
     struct sbx_cp_channel c;
 } home;
+
+/* what a page left last for a frequency of its own (cp_tune_leave) */
+static struct {
+    uint32_t to;
+    int mode;
+} gone;
 
 /* the channel to come back to, picked over a pick the radio did not get to:
  * @was, @was_cur and @was_acc are still what it really was on */
@@ -580,6 +585,8 @@ int cp_tune_leave(uint32_t hz, int mode)
     if (!radio_can_tune(hz))
         return -1;
     tx_guard_cp_leave();
+    gone.to = hz;
+    gone.mode = mode;
     f = fm_filter(&vfo);
     put_back(&vfo, &vfo_acc);
     cur.ch = 0;
@@ -628,46 +635,78 @@ void cp_tune_forget(void)
     settings_update(put_none, 0);
 }
 
-int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
+int cp_tune_home(const struct cp_tune_way *w, uint32_t hz, int mode)
 {
-    if (!ch || home.c.ch != ch || (hz != home.c.rx_hz && (!home.at || hz != home.at)))
+    if (w->to && hz == w->at) {         /* a channel's frequency, but on its way off it */
+        radio_request(w->to, w->to_mode);
+        return 1;
+    }
+    if (!w->c.ch || (hz != w->c.rx_hz && (!w->at || hz != w->at)))
         return 0;
     /* wherever the radio is by now, on the channel still or half way off it
      * too: a plain request here would have the VFO on the channel's
      * frequency, a receive-only one's as well */
     taskENTER_CRITICAL();               /* one step, for the GUI task's cp_tune_home_poll and left() */
-    if (!home.ch)
+    if (!home.ch) {
         home.mid = vfo_on && tx_guard_cp_waiting();
+        home.c = w->c;
+        home.crc = w->crc;
+        home.vfo_hz = w->vfo_hz;
+        home.vfo_mode = w->vfo_mode;
+        home.hz = w->c.rx_hz;
+    } else if (home.ch != w->c.ch) {    /* another page's way home not done yet: that one. The radio may be on its
+                                           frequency already, and this one's could be refused there */
+        mode = home.have ? home.c.mode : -1;
+    }
     tx_guard_cp_pick();
-    radio_request(home.c.rx_hz, mode);
+    radio_request(home.hz, mode);
     home.seq = radio_want_seq;
-    home.hz = home.c.rx_hz;
-    home.have = 1;
-    home.ch = ch;
+    if (!home.ch) {
+        home.have = !w->unread;
+        home.ch = w->c.ch;
+    }
     taskEXIT_CRITICAL();
     return 1;
 }
 
-uint16_t cp_tune_from(void)
+void cp_tune_from(struct cp_tune_way *w)
 {
-    const struct sbx_cp_channel *c = cp_tune_channel();
+    const struct sbx_cp_channel *c;
+    struct tx_guard_cp_ch g;
 
-    home.at = 0;
+    taskENTER_CRITICAL();               /* the reference check's task asks too: no pick half way through this */
+    c = cp_tune_channel();
+    w->hz = radio.hz;
+    w->mode = radio.mode;
+    w->at = w->to = 0;
+    w->unread = 0;
+    w->vfo_hz = vfo.hz;
+    w->vfo_mode = vfo_mode;
     if (!c && home.ch && home.have) {   /* on its way back to one */
-        home.at = radio.hz;
-        return home.ch;
-    }
-    if (!c && vfo_on && tx_guard_cp_waiting()) {        /* a pick under way: to it, or if it was refused back
+        c = &home.c;
+        w->at = radio.hz;
+        w->vfo_hz = home.vfo_hz;
+        w->vfo_mode = home.vfo_mode;
+    } else if (!c && home.ch) {         /* to the one after a start, not read from the card yet: its number */
+        w->c.rx_hz = home.hz;
+        w->crc = home.crc;
+        w->unread = 1;
+        w->at = radio.hz;
+    } else if (!c && vfo_on && tx_guard_cp_waiting()) { /* a pick under way: to it, or if it was refused back
                                                            to the channel before it */
         c = !tx_guard_cp_failed() ? &cur : was.cp_ch && radio.hz == was_cur.rx_hz ? &was_cur : 0;
-        home.at = radio.hz;
+        w->at = radio.hz;
+    } else if (!c && tx_guard_cp_at(radio.hz, &g) && !tx_guard_cp_on(&g)) {     /* cp_tune_leave's request not
+                                                           carried out yet */
+        w->at = radio.hz;
+        w->to = gone.to;
+        w->to_mode = gone.mode;
     }
-    if (!c)
-        return 0;
-    home.c = *c;
-    home.vfo_hz = vfo.hz;
-    home.vfo_mode = vfo_mode;
-    return c->ch;
+    if (c)
+        w->c = *c;
+    else
+        w->c.ch = w->unread ? home.ch : 0;
+    taskEXIT_CRITICAL();
 }
 
 int cp_tune_homing(void)
