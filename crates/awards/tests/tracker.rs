@@ -117,23 +117,25 @@ fn was_needs_a_us_entity_and_a_state() {
     );
     a.add(&with_state("KL7AB", "AK", 0), Some(&t));
     a.add(&with_state("KH6XY", "hi", QSL_CARD), Some(&t));
-    // Canada's ON is a province, not a state; DC and a bad code do not count.
+    // Canada's ON is a province, not a state; a bad code does not count. The
+    // District of Columbia counts for WAS as Maryland (ARRL WAS rules: "The
+    // District of Columbia may be counted as Maryland.").
     a.add(&with_state("VE3ABC", "ON", QSL_CARD), Some(&t));
-    a.add(&with_state("K3ABC", "DC", QSL_CARD), Some(&t));
+    a.add(&with_state("K3ABC", "DC", QSL_CARD), Some(&t)); // credits MD
     a.add(&with_state("K3ABD", "XX", QSL_CARD), Some(&t));
     // Without a table or a DXCC field, the entity is unknown: not counted.
     a.add(&with_state("K4ABC", "GA", QSL_CARD), None);
-    assert_eq!(a.count(Award::Was, Slot::Mixed, false), 3);
-    assert_eq!(a.count(Award::Was, Slot::Mixed, true), 2);
-    assert_eq!(a.count(Award::Was, Slot::Mode(ModeGroup::Phone), false), 3);
+    assert_eq!(a.count(Award::Was, Slot::Mixed, false), 4); // MA, AK, HI, MD
+    assert_eq!(a.count(Award::Was, Slot::Mixed, true), 3); // MA, HI, MD
+    assert_eq!(a.count(Award::Was, Slot::Mode(ModeGroup::Phone), false), 4);
     let need: Vec<_> = a.was_needed(Slot::Mixed, false).collect();
-    assert_eq!(need.len(), 47);
-    assert!(!need.contains(&"MA") && need.contains(&"GA"));
+    assert_eq!(need.len(), 46);
+    assert!(!need.contains(&"MA") && !need.contains(&"MD") && need.contains(&"GA"));
     // With the DXCC field instead of a table it counts.
     let mut q = with_state("K4ABC", "GA", QSL_CARD);
     q.dxcc = 291;
     a.add(&q, None);
-    assert_eq!(a.count(Award::Was, Slot::Mixed, false), 4);
+    assert_eq!(a.count(Award::Was, Slot::Mixed, false), 5);
 }
 
 #[test]

@@ -30,7 +30,11 @@ fn tqsl_writes_only_arrl_known_prop_modes() {
         q
     };
     for p in [&b"ES"[..], b"SAT", b"EME", b"TR", b"F2", b"AUR", b"MS"] {
-        assert_eq!(tqsl_prop(&mk(p)).as_deref(), Some(p), "{p:?} should be kept");
+        assert_eq!(
+            tqsl_prop(&mk(p)).as_deref(),
+            Some(p),
+            "{p:?} should be kept"
+        );
     }
     for p in [&b"LOS"[..], b"GWAVE", b"XYZ", b"INTERNET"] {
         assert_eq!(tqsl_prop(&mk(p)), None, "{p:?} should be dropped");

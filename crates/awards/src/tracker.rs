@@ -34,6 +34,62 @@ use crate::table::{LookupError, PrefixTable};
 use crate::{
     band, call::Call, entities, mode_group, states, AwardQso, ModeGroup, QSL_CARD, QSL_LOTW,
 };
+use logbook::record::{mode_class, ModeClass};
+
+/// Band masks and start dates: the same award rules as crates/needed's rule
+/// table (the one source of the rules; repeated here because crates/awards
+/// cannot depend on crates/needed). `ALL_BANDS` is the ARRL HF/VHF/UHF bands
+/// (160 m..9 cm) without the LF bands, 60 m, 4 m (not a US band) and
+/// satellite; `VUCC_BANDS` is 6 m..9 cm and satellite (no 4 m). Dates are
+/// UTC YYYYMMDD: DXCC from 1945-11-15, DXCC CW from 1975-01-01, DXCC
+/// Satellite from 1965-03-01, VUCC from 1983-01-01.
+const fn band_mask(slots: &[usize]) -> u32 {
+    let mut m = 0u32;
+    let mut i = 0;
+    while i < slots.len() {
+        m |= 1u32 << slots[i];
+        i += 1;
+    }
+    m
+}
+const ALL_BANDS: u32 = band_mask(&[2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20]);
+const VUCC_BANDS: u32 = band_mask(&[12, 14, 15, 16, 17, 18, 19, 20, band::SAT]);
+const DXCC_START: u32 = 19451115;
+const CW_START: u32 = 19750101;
+const SAT_START: u32 = 19650301;
+const VUCC_START: u32 = 19830101;
+
+fn in_mask(mask: u32, slot: usize) -> bool {
+    slot < 32 && mask & (1 << slot) != 0
+}
+
+/// Aeronautical (/AM) or maritime (/MM) mobile, from the call's segments.
+enum Mob {
+    Aero,
+    Mari,
+}
+fn mobile(call: &[u8]) -> Option<Mob> {
+    call.split(|&b| b == b'/').find_map(|seg| {
+        if seg.eq_ignore_ascii_case(b"AM") {
+            Some(Mob::Aero)
+        } else if seg.eq_ignore_ascii_case(b"MM") {
+            Some(Mob::Mari)
+        } else {
+            None
+        }
+    })
+}
+
+/// The state a contact credits for WAS, with DC folded into Maryland (ARRL
+/// WAS counts the District of Columbia as Maryland).
+fn was_state(q: &AwardQso) -> &[u8] {
+    let s = q.state.as_bytes();
+    if s.eq_ignore_ascii_case(b"DC") {
+        b"MD"
+    } else {
+        s
+    }
+}
 
 /// The awards tracked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -148,23 +204,16 @@ impl<const W: usize> Pair<W> {
         }
     }
 
-    /// Add `n` to the mixed, mode and band slots; true if new worked
-    /// anywhere in `which` (bit 0 mixed, 1 mode, 2 band).
-    fn add(&mut self, n: usize, mode: usize, band: Option<usize>, conf: bool) -> [bool; 3] {
-        let mut out = [false; 3];
-        let slots = [Some(0), Some(mode), band.map(|b| 4 + b)];
-        for (o, s) in out.iter_mut().zip(slots) {
-            let Some(s) = s else { continue };
-            if let Some(w) = self.worked.get_mut(s) {
-                *o = w.insert(n);
-            }
-            if conf {
-                if let Some(c) = self.confirmed.get_mut(s) {
-                    c.insert(n);
-                }
+    /// Mark unit `n` worked (and confirmed, if `conf`) in one slot; returns
+    /// true if it was newly worked there.
+    fn mark(&mut self, n: usize, slot: usize, conf: bool) -> bool {
+        let newly = self.worked.get_mut(slot).is_some_and(|w| w.insert(n));
+        if conf {
+            if let Some(c) = self.confirmed.get_mut(slot) {
+                c.insert(n);
             }
         }
-        out
+        newly
     }
 
     fn set(&self, slot: usize, confirmed: bool) -> Option<&Bits<W>> {
@@ -540,9 +589,22 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
         }
         self.added = self.added.saturating_add(1);
         let mut out = 0;
-        let group = mode_group(q.base.mode.as_bytes());
-        let ms = mode_slot(group);
+        // The mode class, with image (SSTV/FAX/ATV) taking no mode slot: it
+        // is never Data. The band slot (satellite for a satellite contact).
+        let mc = mode_class(q.base.mode.as_bytes(), &[]);
+        let mode_sl = match mc {
+            ModeClass::Cw => Some(1usize),
+            ModeClass::Phone => Some(2),
+            ModeClass::Data => Some(3),
+            ModeClass::Image => None,
+        };
         let bs = band::of(q);
+        let is_sat = q.satellite();
+        let date = q.base.date;
+        let mob = mobile(call);
+        let aero = matches!(mob, Some(Mob::Aero));
+        let mari = matches!(mob, Some(Mob::Mari));
+        let on_all = bs.is_some_and(|b| in_mask(ALL_BANDS, b));
         let looked = table.map(|t| t.lookup(call));
         let (mut dxcc, mut cq) = (q.dxcc, q.cqz);
         if let Some(Ok(r)) = looked {
@@ -557,37 +619,83 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
             dxcc = 0;
         }
 
-        if dxcc != 0 {
+        // DXCC: a ship or aircraft station counts for nothing (no DXCC
+        // variant accepts /AM or /MM); 60 m, 4 m and the LF bands are in no
+        // DXCC award; a satellite contact credits only its own slot.
+        if dxcc != 0 && !aero && !mari {
             let c = self.conf(q, Award::Dxcc);
-            let n = self.dxcc.add(dxcc as usize, ms, bs, c);
-            out |= bit(n[0], NEW_DXCC) | bit(n[1], NEW_DXCC_MODE) | bit(n[2], NEW_DXCC_BAND);
+            let d = dxcc as usize;
+            if !is_sat && on_all && date >= DXCC_START {
+                out |= bit(self.dxcc.mark(d, 0, c), NEW_DXCC);
+                if let Some(b) = bs {
+                    out |= bit(self.dxcc.mark(d, 4 + b, c), NEW_DXCC_BAND);
+                }
+                // DXCC CW began 1975-01-01; Phone and Digital from DXCC's
+                // start; image modes have no DXCC mode award.
+                let mode_ok = !matches!(mc, ModeClass::Cw) || date >= CW_START;
+                if mode_ok {
+                    if let Some(ms) = mode_sl {
+                        out |= bit(self.dxcc.mark(d, ms, c), NEW_DXCC_MODE);
+                    }
+                }
+            }
+            if is_sat && date >= SAT_START {
+                out |= bit(self.dxcc.mark(d, 4 + band::SAT, c), NEW_DXCC_BAND);
+            }
         }
-        if states::US_ENTITIES.contains(&dxcc) {
-            if let Some(s) = states::index(q.state.as_bytes()) {
+        // WAS: a US state (DC counts as Maryland), not a ship or aircraft.
+        if !aero && !mari && states::US_ENTITIES.contains(&dxcc) {
+            if let Some(s) = states::index(was_state(q)) {
                 let c = self.conf(q, Award::Was);
-                out |= bit(self.was.add(s, ms, bs, c)[0], NEW_STATE);
+                if !is_sat && on_all {
+                    out |= bit(self.was.mark(s, 0, c), NEW_STATE);
+                    if let Some(b) = bs {
+                        self.was.mark(s, 4 + b, c);
+                    }
+                    if let Some(ms) = mode_sl {
+                        self.was.mark(s, ms, c);
+                    }
+                }
+                if is_sat {
+                    self.was.mark(s, 4 + band::SAT, c);
+                }
             }
         }
-        if (1..=40).contains(&cq) {
+        // WAZ: one variant, ALL bands, no satellite endorsement.
+        if !aero && !mari && !is_sat && on_all && (1..=40).contains(&cq) {
             let c = self.conf(q, Award::Waz);
-            out |= bit(self.waz.add(cq as usize, ms, bs, c)[0], NEW_ZONE);
-        }
-        if let Some(i) = iota_index(q.iota.as_bytes()) {
-            out |= bit(self.iota_worked.insert(i), NEW_IOTA);
-            if self.conf(q, Award::Iota) {
-                self.iota_confirmed.insert(i);
+            let z = cq as usize;
+            out |= bit(self.waz.mark(z, 0, c), NEW_ZONE);
+            if let Some(b) = bs {
+                self.waz.mark(z, 4 + b, c);
+            }
+            if let Some(ms) = mode_sl {
+                self.waz.mark(z, ms, c);
             }
         }
-        if let Some(b) = bs.filter(|b| band::vucc(*b)) {
-            let c = self.conf(q, Award::Vucc);
-            let list = if q.vucc.is_empty() {
-                q.base.grid.as_bytes()
-            } else {
-                q.vucc.as_bytes()
-            };
-            for g in list.split(|&x| x == b',') {
-                if let Some(gi) = grid_index(trim(g)) {
-                    out |= bit(self.vucc_add(gi, b, c), NEW_GRID);
+        // IOTA: ALL bands, not satellite, not a ship or aircraft.
+        if !aero && !mari && !is_sat && on_all {
+            if let Some(i) = iota_index(q.iota.as_bytes()) {
+                out |= bit(self.iota_worked.insert(i), NEW_IOTA);
+                if self.conf(q, Award::Iota) {
+                    self.iota_confirmed.insert(i);
+                }
+            }
+        }
+        // VUCC: 6 m and up and satellite (no 4 m), grids from 1983-01-01; a
+        // maritime-mobile station counts, an aeronautical one does not.
+        if !aero && date >= VUCC_START {
+            if let Some(b) = bs.filter(|b| in_mask(VUCC_BANDS, *b)) {
+                let c = self.conf(q, Award::Vucc);
+                let list = if q.vucc.is_empty() {
+                    q.base.grid.as_bytes()
+                } else {
+                    q.vucc.as_bytes()
+                };
+                for g in list.split(|&x| x == b',') {
+                    if let Some(gi) = grid_index(trim(g)) {
+                        out |= bit(self.vucc_add(gi, b, c), NEW_GRID);
+                    }
                 }
             }
         }
@@ -599,8 +707,11 @@ impl<const VUCC: usize, const PARKS: usize, const SUMMITS: usize, const ACTS: us
         if let Some(r) = Ref::new(q.sota.as_bytes()) {
             out |= bit(self.summits.insert(r), NEW_SUMMIT);
         }
+        // POTA's dupe rule is per (call, band, kind of mode); image modes
+        // group with data here (the key only separates contacts, it is not
+        // an award slot).
         let band_name = q.base.band.as_bytes();
-        let g = [mode_slot(group) as u8];
+        let g = [mode_slot(mode_group(q.base.mode.as_bytes())) as u8];
         for p in q.my_pota.as_bytes().split(|&x| x == b',') {
             if let Some(r) = Ref::new(p) {
                 let key = fnv(&[call, band_name, &g]);
