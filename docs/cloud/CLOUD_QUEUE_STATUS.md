@@ -40,8 +40,8 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-net-nxdn-p25` | `b4-rc` | in RC-next. P25 and NXDN reflectors: caller IDs only, no sound and no talk (no permitted description of the voice part) |
 | `b4-net-voice` | `b4-rc` | in RC-next, with its room handling fixed and the page linked into the radio's program |
 | `b4-rc-docs` | `b4-rc` | started: commits, no report yet; must also say the transmit features ship open |
-| `b4-dv-lab` | `b4-rc-next` | not on GitHub; prompt given to Bruce: a private test network, every mode and cross-mode pair end to end |
-| `b4-mmdvm-modem` | `b4-rc-next` | not on GitHub; prompt given to Bruce: research first, built only from a permitted description |
+| `b4-dv-lab` | `b4-rc-next` | started 17:05 ET by the phone: a private test network, every mode and cross-mode pair end to end |
+| `b4-mmdvm-modem` | `b4-rc-next` | started 17:07 ET by the phone: research first, built only from a permitted description |
 
 Standing notes:
 
