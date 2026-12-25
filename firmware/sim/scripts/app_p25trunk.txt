@@ -1,0 +1,39 @@
+# P25TRUNK.BIN (docs/MANUAL.md): a receive-only P25 Phase 1 trunk follower.
+# Opening it reads \SHACKBOX\CONFIG\TRUNK.CSV (two made-up control
+# channels, three talk groups with names), parks on the control channel on
+# the kit's 12.5 kHz discriminator path, and refuses every keying while it
+# is open. The simulator's P25 trunk stand-in (sim/fake_p25t.c) decodes
+# nothing and never asks to tune, so the page shows the system "hunting"
+# with no system in reach, as it does on the radio where no P25 is heard.
+# Nothing here keys or transmits.
+#   src/build/sim/P25TRUNK-sim -f 453012500 FM -o OUT sim/scripts/app_p25trunk.txt
+utc 2026-12-17 15:04:00
+wait 2500
+shot p25trunk_1_open.png
+
+# HOLD (no call now: nothing to hold, the follower is unchanged)
+ui touch 442 66
+wait 500
+shot p25trunk_2_hold.png
+
+# LOCK, then CLEAR (drop the run-time holds and the list)
+ui touch 442 102
+wait 400
+ui touch 442 138
+wait 500
+shot p25trunk_3_clear.png
+
+# RELOAD: read TRUNK.CSV again
+ui touch 442 174
+wait 800
+shot p25trunk_4_reload.png
+
+# the way back: EXIT to DIGITAL on P25 TRUNK's row, then the radio as it was
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800

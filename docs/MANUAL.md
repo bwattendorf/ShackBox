@@ -2217,6 +2217,46 @@ volume knob: **the squelch must be open**. Status of all three:
   MSK144 and FST4W are not offered: ShackBox's own versions of them
   cannot decode real signals yet. Console: `weak`.
 
+#### P25 TRUNK (card app, receive only)
+
+A receive-only follower for a **P25 Phase 1** trunked system, started from
+DIGITAL's **P25 TRUNK** tile (a card app, `\IC-705\APPS\P25TRUNK.BIN`; copy
+it from the release's `IC-705\APPS` if your card does not have it). It parks
+on a control channel, reads its trunking messages, and when a call is
+granted on a talk group you chose it tunes the receiver to the voice channel
+for the call and comes back to the control channel when the call ends.
+**EXIT** returns to DIGITAL and puts the radio back where it was.
+
+- **Receive only.** While the page is open every keying is refused; nothing
+  here keys or transmits. Encrypted calls are shown and **skipped, never
+  decoded**. The US cellular bands (824–849 and 869–894 MHz) and any
+  frequency the receiver cannot reach are refused and counted.
+- You write the system into `\SHACKBOX\CONFIG\TRUNK.CSV` (see
+  [TRUNK.CSV](#trunkcsv)): control-channel frequencies, the talk groups to
+  follow (with names, priorities and lockouts), an optional NAC and timers.
+  **No frequencies, talk groups or names ship with ShackBox.**
+- The page shows the state (IDLE, HUNTING, CONTROL, CALL, HANG), the control
+  channel and NAC, the site (WACN, system ID, RFSS, site), the counters
+  (TSBK good/bad, calls, encrypted skipped, grants refused), the active call
+  (talk group and its name, voice frequency, source unit), and a list of
+  recent events (grants, calls, encrypted, control found/lost, site, and
+  TSBKs it does not decode).
+- Keys: **HOLD** follows only the active call's talk group (touch again to
+  release); **LOCK** locks out the active talk group so it is never followed
+  (kept in memory, not written to the file); **CLEAR** drops the run-time
+  holds and lockouts and the event list; **RELOAD** reads `TRUNK.CSV` again.
+- One receiver, so while a call is followed no other grants are seen.
+  **Phase 2 (TDMA)** grants are shown but not followed, and hearing the
+  decoded P25 **voice** of a followed call is a bench step in this build:
+  the follower tracks the system and shows who is talking.
+- Console: `p25t` (the state, the configured system and the counters).
+
+The IC-705 receives 30–200 and 400–470 MHz, so it cannot reach the 700/800
+MHz P25 systems most agencies use; a VHF/UHF P25 trunked system in range is
+needed. Check the law where you are (see
+[Band and legal notes](#band-and-legal-notes)). Status: **PC-tested, radio
+check pending** — not yet tried on a radio or against a real system.
+
 ### SET > DV Modes > dPMR
 
 The last row of SET > DV Modes: dPMR calls heard, receive only (every
@@ -2679,6 +2719,42 @@ SET,RESUME_S,4
   10 to 3600), `SKIP_S` (60; 5 to 3600).
 - At most 200 channels and 64 KB. The header line is optional. A bad line
   (or one in 824-849 or 869-894 MHz) is skipped and counted on the page.
+
+#### TRUNK.CSV
+
+For [P25 TRUNK](#p25-trunk-card-app-receive-only). One keyword a line; `#`
+starts a comment. The frequencies, NAC and talk groups below are made up.
+
+```text
+NAC,293
+CC,453.012500
+CC,453.062500
+TG,1001,5
+NAME,1001,Fire Dispatch
+TG,1002
+NAME,1002,Fire Tac 2
+TG,1003,DENY
+NAME,1003,Ops (encrypted)
+UNLISTED,OFF
+SET,HANG_MS,2000
+```
+
+- `CC,<freq>`: a control channel to try, in MHz (a point) or Hz (no point);
+  up to 8. A control channel in a cellular band or outside the receiver's
+  range is refused and counted.
+- `TG,<tg>[,<priority>][,DENY]`: a talk group to follow (priority 0–255,
+  higher wins when two are granted at once; `DENY`, `LOCKOUT` or `NO` never
+  follows it); up to 64.
+- `NAME,<tg>,<text>`: the name P25 TRUNK shows beside a talk group.
+- `NAC,<nac>`: follow only this NAC (hex `000`–`FFF`); `0` or absent means
+  any.
+- `UNLISTED,ON`/`OFF`: follow talk groups not in the list as well (denied
+  ones are still skipped). Off by default.
+- `SET,<name>,<ms>`: timers — `HANG_MS` (stay after a call ends),
+  `VOICE_MS` (leave when no voice is heard), `CC_LOST_MS` (control counts
+  as lost), `DWELL_MS` (time on each control channel while hunting), each
+  within a range.
+- A bad line is skipped and counted. Read only; nothing is written back.
 
 #### EMNETS.CSV
 
