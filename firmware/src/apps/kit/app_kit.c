@@ -331,7 +331,13 @@ static void dsp_task(void *arg)
     if (app_def.radio_up)
         app_def.radio_up();
     for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(10));
+        if (app_def.radio_tick)
+            for (int k = 0; k < 5; k++) {
+                vTaskDelay(pdMS_TO_TICKS(2));
+                app_def.radio_tick();
+            }
+        else
+            vTaskDelay(pdMS_TO_TICKS(10));
         radio_poll();
         scope_poll();
         gen_tx_poll();                  /* the shared transmit path (gen_tx.h) */

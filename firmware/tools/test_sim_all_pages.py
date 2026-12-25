@@ -58,21 +58,9 @@ BLANK_MIN_COLOURS = 8
 EXIT_MAX = 8
 
 # Pages with views of their own, reached by touches once the page is open:
-# the page's `ui open` name -> [(view, script lines)]. MORSE (app/morse_ui.c):
-# tabs at y 61, x 33 + 67 a tab; keys at x 442: START/PLAY y 70, FILE/BOOK
-# y 149. Its BOOK view picks the card's third file (sim/card's SAMPLE.TXT)
-# and plays it; GAME runs a while so letters fall.
-VIEWS = {
-    "MORSE": [
-        ("GEN", "ui touch 33 61\nwait 300\nui touch 442 70\nwait 2000\n"),
-        ("ECHO", "ui touch 100 61\nwait 300\nui touch 442 70\nwait 2000\n"),
-        ("KOCH", "ui touch 167 61\nwait 300\n"),
-        ("GAME", "ui touch 234 61\nwait 300\nui touch 442 70\nwait 3000\n"),
-        ("BOOK", "ui touch 301 61\nwait 300\n" + "ui touch 442 149\nwait 1500\n" * 3 +
-         "ui touch 442 70\nwait 4000\n"),
-        ("SET", "ui touch 368 61\nwait 300\n"),
-    ],
-}
+# the page's `ui open` name -> [(view, script lines)]. None now: MORSE's went
+# with it to its app (tools/test_sim_apps.py VIEWS).
+VIEWS = {}
 
 checks = failed = 0
 results = {}                    # name -> list of faults ("" for none)

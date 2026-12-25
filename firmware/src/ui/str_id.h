@@ -2508,8 +2508,8 @@ enum str_id {
     STR_MORSE_FILE_TOO_BIG_CARD,
     STR_MORSE_GAME_OVER,
     STR_MORSE_GAME_BEST,
-    STR_MORSE_NOT_TRANSMITTING,
-    STR_MORSE_REPLAY_PLAYING,
+    STR_MPLAY_NOT_TRANSMITTING,
+    STR_MPLAY_REPLAY_PLAYING,
     STR_MORSE_ROW_KEYER,
     STR_MORSE_ROW_WPM,
     STR_MORSE_ROW_FARNSWORTH,
@@ -5215,8 +5215,8 @@ enum str_id {
 #define STR_MORSE_FILE_TOO_BIG_CARD_EN "File too big: 32 KB at most"
 #define STR_MORSE_GAME_OVER_EN "Game over"
 #define STR_MORSE_GAME_BEST_EN "Game over: a new best"
-#define STR_MORSE_NOT_TRANSMITTING_EN "Not while transmitting"
-#define STR_MORSE_REPLAY_PLAYING_EN "Instant replay is playing"
+#define STR_MPLAY_NOT_TRANSMITTING_EN "Not while transmitting"
+#define STR_MPLAY_REPLAY_PLAYING_EN "Instant replay is playing"
 #define STR_MORSE_ROW_KEYER_EN "Keyer"
 #define STR_MORSE_ROW_WPM_EN "Speed"
 #define STR_MORSE_ROW_FARNSWORTH_EN "Farnsworth (characters)"
@@ -7922,8 +7922,8 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_FILE_TOO_BIG_CARD",
     "MORSE_GAME_OVER",
     "MORSE_GAME_BEST",
-    "MORSE_NOT_TRANSMITTING",
-    "MORSE_REPLAY_PLAYING",
+    "MPLAY_NOT_TRANSMITTING",
+    "MPLAY_REPLAY_PLAYING",
     "MORSE_ROW_KEYER",
     "MORSE_ROW_WPM",
     "MORSE_ROW_FARNSWORTH",

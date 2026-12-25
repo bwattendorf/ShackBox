@@ -136,7 +136,6 @@
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 #include "theme_card.h"
-#include "morse_card.h"
 #include "morse_play.h"
 #include "startup_cw.h"
 #include "setup_ui.h"
@@ -879,7 +878,6 @@ static void card_poll(void)
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
-    morse_card_poll();                  /* MENU > DIGITAL > MORSE: its files, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */

@@ -90,6 +90,9 @@ struct app_def {
        app is told by app_kit_radio_up() instead); every 10 ms after */
     void (*radio_up)(void);
     void (*radio_poll)(void);
+    /* the dsp task, every 2 ms, for an app that reads the paddle
+       (kit_paddle.h); quick */
+    void (*radio_tick)(void);
     /* the radio task: each sample of the main receiver's audio, 16 kHz,
        while anything asks for it. An app uses kit_rx_audio instead
        (kit_radio.h), which asks, and names the receiver */

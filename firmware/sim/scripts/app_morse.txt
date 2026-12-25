@@ -1,23 +1,15 @@
-# MENU > DIGITAL > MORSE (docs/MORSE.md): the Morse trainer and its game.
+# MORSE.BIN (docs/MORSE.md): the Morse trainer and its game.
 # Speaker side tone only; nothing keys. The simulator's trainer is a
 # stand-in (sim/fake_morse.c: canned practice items, letters that fall at
 # a fixed pace, no keyed decoding); the radio's is shackbox-modes'. The
 # card's \IC-705\MORSE holds a good training file, a refused one and a
 # made-up book (SAMPLE.TXT).
-#   src/build/sim/shackbox-sim -o OUT sim/scripts/morse.txt
+#   src/build/sim/MORSE-sim -f 7030000 CW -o OUT sim/scripts/app_morse.txt
 # Tabs at y 61: GEN 33, ECHO 100, KOCH 167, GAME 234, BOOK 301, SET 368.
 # Keys at x 442: START (PLAY) y 70, KIND (LESSON +, BACK) y 111, FILE
 # (LESSON -, BOOK) y 149; DIT 100 243.
 utc 2026-12-19 15:00:00
-radio 7030000 CW
-wait 1500
-
-# MENU > DIGITAL (its fourth page, the tools) and MORSE, by their names (ui open)
-ui open DIGITAL 4
-wait 300
-shot morse_0_digital.png
-ui open MORSE
-wait 1500
+wait 2500
 shot morse_1_gen.png
 
 # GEN: START, each group shown once it has played

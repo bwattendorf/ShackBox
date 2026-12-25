@@ -19,7 +19,7 @@ them.
 
 ## Built here
 
-- **BOOK view, the audiobook player** (app/morse_run.c, morse_ui.c,
+- **BOOK view, the audiobook player** (apps/morse/morse_run.c, morse_ui.c,
   morse_card.c): a sixth tab. BOOK picks the next `.TXT` in
   `\SHACKBOX\MORSE` (the same files as GEN's FILE), PLAY / PAUSE, BACK
   (the sentence before, up to 16 kept). The book is read from the card

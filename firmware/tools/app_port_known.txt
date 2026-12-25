@@ -51,3 +51,12 @@ app/sstv_tx.c: radio_tx.on
 # writes them for every page app; the kit takes this over with batch 2.
 app/dig_cfg.c: settings_set
 app/dig_cfg2.c: settings_set
+# a saved picture read back a sector at a time
+app/sstv_rx.c: #include sd.h
+# the side tone gives way to a transmission (as ShackBox's greeting does), and
+# its sound line to the DSP (the kit has none of its own yet)
+app/morse_play.c: #include play_tx.h
+app/morse_play.c: #include radio.h
+app/morse_play.c: radio_replay_audio
+app/morse_play.c: radio_tx
+app/morse_play.c: radio_tx.on

@@ -2614,7 +2614,7 @@ APPS_NOT_INSTALLED=%s is not installed. Copy it from the release's IC-705 / APPS
 APPS_NOT_INSTALLED_TILE=not installed
 APPS_REFUSED=refused: %s
 APPS_TX=may transmit (locked until bench-checked)
-# src/app/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -2668,8 +2668,8 @@ MORSE_FILE_PROSIGN=an unknown prosign
 MORSE_FILE_TOO_BIG_CARD=File too big: 32 KB at most
 MORSE_GAME_OVER=Game over
 MORSE_GAME_BEST=Game over: a new best
-MORSE_NOT_TRANSMITTING=Not while transmitting
-MORSE_REPLAY_PLAYING=Instant replay is playing
+MPLAY_NOT_TRANSMITTING=Not while transmitting
+MPLAY_REPLAY_PLAYING=Instant replay is playing
 MORSE_ROW_KEYER=Keyer
 MORSE_ROW_WPM=Speed
 MORSE_ROW_FARNSWORTH=Farnsworth (characters)

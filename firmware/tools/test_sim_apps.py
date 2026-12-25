@@ -27,6 +27,24 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 ok = pages.ok
 
 
+# The apps with views of their own, reached by touches: [(view, script
+# lines)]. MORSE (src/apps/morse/morse_ui.c): tabs at y 61, x 33 + 67 a tab;
+# keys at x 442: START/PLAY y 70, FILE/BOOK y 149. Its BOOK view picks the
+# card's third file (sim/card's SAMPLE.TXT) and plays it; GAME runs a while so
+# letters fall.
+VIEWS = {
+    "MORSE": [
+        ("GEN", "ui touch 33 61\nwait 300\nui touch 442 70\nwait 2000\n"),
+        ("ECHO", "ui touch 100 61\nwait 300\nui touch 442 70\nwait 2000\n"),
+        ("KOCH", "ui touch 167 61\nwait 300\n"),
+        ("GAME", "ui touch 234 61\nwait 300\nui touch 442 70\nwait 3000\n"),
+        ("BOOK", "ui touch 301 61\nwait 300\n" + "ui touch 442 149\nwait 1500\n" * 3 +
+         "ui touch 442 70\nwait 4000\n"),
+        ("SET", "ui touch 368 61\nwait 300\n"),
+    ],
+}
+
+
 def app_list():
     mk = (REPO / "src" / "apps" / "pages.mk").read_text()
     return [a for line in re.findall(r"^(?:PAGE|TX_PAGE|TEMPLATE)_APPS\s*:=\s*(.*)$", mk, re.M) for a in line.split()]
@@ -88,6 +106,26 @@ def one(app, sims, out, san):
         sanitizer(text, app)
 
 
+def views(app, sims, out, san):
+    """each of VIEWS[app] in one run: its shot written and not blank, the app still there"""
+    sim = sims / (app + "-sim")
+    if not sim.exists():
+        return                          # one() said so
+    text = "wait 5000\n"
+    for v, lines in VIEWS[app]:
+        text += lines + "ui page\nshot %s-%s.png\n" % (app, v)
+    p = pathlib.Path(out) / (app + "_views.txt")
+    p.write_text(text + "ui key EXIT\nwait 11000\n")
+    rc, err = run(str(sim), out, p, [])
+    pathlib.Path(out, app + "_views.err").write_text(err)
+    ok(rc == 0, "%s views: status %s (%s_views.err)" % (app, rc, app))
+    ok(len(re.findall(r"^page %s\b" % re.escape(app), err, re.M)) == len(VIEWS[app]), "%s views: `ui page` names it in each" % app)
+    ok(len(re.findall(r"^app EXIT:", err, re.M)) == 1, "%s views: EXIT hands back to ShackBox, once" % app)
+    shots(out, ["%s-%s.png" % (app, v) for v, _ in VIEWS[app]], app)
+    if san:
+        sanitizer(err, app)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--san", action="store_true")
@@ -100,7 +138,11 @@ def main():
     ok(apps, "src/apps/pages.mk names the page apps")
     for app in apps:
         if not args.only or args.only.upper() == app:
-            one(app, REPO / "src" / "build" / ("sim-san" if args.san else "sim"), out, args.san)
+            sims = REPO / "src" / "build" / ("sim-san" if args.san else "sim")
+            one(app, sims, out, args.san)
+            if app in VIEWS:
+                views(app, sims, out, args.san)
+    ok(set(VIEWS) <= set(apps), "VIEWS names only apps there are: %s" % ", ".join(VIEWS))
     print("shots and logs in %s" % out)
     print("test_sim_apps: %d checks, %d failed" % (pages.checks, pages.failed))
     return 1 if pages.failed else 0

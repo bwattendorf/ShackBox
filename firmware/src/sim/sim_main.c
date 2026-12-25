@@ -114,7 +114,6 @@
 #include "timeset.h"
 #include "shackbox_lookup.h"
 #include "keys.h"
-#include "morse_card.h"
 #include "morse_play.h"
 
 
@@ -192,7 +191,6 @@ static void card_poll(void)
     memory_poll();
     chirp_file_poll();
     theme_card_poll();
-    morse_card_poll();
     scanner_file_poll(sim_ms);
     mpad_poll();
     rpt_file_poll();

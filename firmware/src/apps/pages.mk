@@ -3,7 +3,7 @@
 # firmware (src/Makefile) links them on PAGE_KIT, the simulator
 # (sim/sim.mk) on its own parts. NAME_STACK: its decoder's task against the
 # deepest it can go (tools/stack_depth.py: TASK HEADER:SIZE SPARE ...).
-PAGE_APPS := NAVTEX ACARS FOX SAT
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -21,6 +21,10 @@ FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fo
 SAT_PAGE := apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
             apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c
 SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
+
+# the side tone and the paddle (app/morse_play.c) are ShackBox's too: the start-up greeting
+MORSE_PAGE := apps/morse/morse_app.c apps/kit/kit_paddle.c apps/morse/morse_ui.c apps/morse/morse_run.c apps/morse/morse_card.c \
+              app/morse_play.c
 
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
@@ -43,4 +47,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse

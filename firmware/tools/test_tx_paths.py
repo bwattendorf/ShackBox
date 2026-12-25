@@ -730,8 +730,8 @@ def main():
     # The files must be there, so the check cannot pass by their being gone.
     # SET > Display > Start-up Morse (app/startup_cw.*) plays its greeting
     # on the same line and is held to the same rules.
-    for name in ("app/morse_play.c", "app/morse_play.h", "app/morse_card.c", "app/morse_card.h",
-                 "app/morse_run.c", "app/morse_run.h", "app/morse_ui.c", "app/morse_ui.h",
+    for name in ("app/morse_play.c", "app/morse_play.h", "apps/morse/morse_card.c", "apps/morse/morse_card.h",
+                 "apps/morse/morse_run.c", "apps/morse/morse_run.h", "apps/morse/morse_ui.c", "apps/morse/morse_ui.h",
                  "app/startup_cw.c", "app/startup_cw.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)

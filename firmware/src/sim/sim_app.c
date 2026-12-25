@@ -79,6 +79,8 @@ void sim_step(void)
     if (app_def.shell)
         app_def.shell->pass();
     lv_timer_handler();
+    if (app_def.radio_tick)
+        app_def.radio_tick();
     if (sim_ms % 10 == 0) {
         sim_radio_poll();
         if (app_def.radio_poll)

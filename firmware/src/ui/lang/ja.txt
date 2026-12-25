@@ -2623,7 +2623,7 @@ APPS_NOT_INSTALLED=%s がカードにありません。PCで IC-705 フォルダ
 APPS_NOT_INSTALLED_TILE=カードになし
 APPS_REFUSED=使用不可: %s
 APPS_TX=送信あり (ベンチ確認までロック)
-# src/app/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -2677,8 +2677,8 @@ MORSE_FILE_PROSIGN=不明な略符号
 MORSE_FILE_TOO_BIG_CARD=ファイルが大きすぎます: 最大 32 KB
 MORSE_GAME_OVER=ゲームオーバー
 MORSE_GAME_BEST=ゲームオーバー: 最高記録
-MORSE_NOT_TRANSMITTING=送信中はできません
-MORSE_REPLAY_PLAYING=インスタントリプレイ再生中
+MPLAY_NOT_TRANSMITTING=送信中はできません
+MPLAY_REPLAY_PLAYING=インスタントリプレイ再生中
 MORSE_ROW_KEYER=キーヤー
 MORSE_ROW_WPM=速度
 MORSE_ROW_FARNSWORTH=Farnsworth (文字)

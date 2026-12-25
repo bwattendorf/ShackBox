@@ -44,8 +44,8 @@
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
 #include "../app/morse_play.c"
-#include "../app/morse_card.c"
-#include "../app/morse_run.c"
+#include "../apps/morse/morse_card.c"
+#include "../apps/morse/morse_run.c"
 #include "../app/page_mem.c"
 
 /* @s holds @part */

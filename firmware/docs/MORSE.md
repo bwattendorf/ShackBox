@@ -164,7 +164,7 @@ while a load or save runs) and a training file (up to 32 KB).
 ## Checked
 
 On the PC only (src/tests/test_morse.c, test_morse_notx.c, the
-simulator's sim/scripts/morse.txt and tools/test_sim_all_pages.py, which
+simulator's sim/scripts/app_morse.txt and tools/test_sim_all_pages.py, which
 shoots each view). Not yet on a radio: the side tone's sound and
 level, the keyed tone's lag (about 30 ms of sound kept ahead, plus a GUI
 poll), the paddle in other modes, and RAM and stack on the ARM.

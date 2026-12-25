@@ -68,7 +68,7 @@
 #include "remote.h"
 #include "sd_paths.h"
 #include "stage_mem.h"
-#include "../app/morse_card.h"
+#include "../apps/morse/morse_card.h"
 #include "../app/sha256.h"
 
 #define GIVE_UP  (5 * TICKS_PER_SEC)    /* no data for this long: the host left */
