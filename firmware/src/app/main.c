@@ -300,6 +300,12 @@ static void gui_task(void *arg)
 
         if (apps_back(&h) && h.page > P_NONE && h.page < P_N)
             menu_ui_show((enum page)h.page);    /* back from an app: the page it was started from */
+        {
+            const char *m = apps_back_msg();    /* what it says at its end (launch.h MSG) */
+
+            if (m[0])
+                menu_ui_note(m);
+        }
     }
 
     {

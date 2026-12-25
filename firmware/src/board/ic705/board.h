@@ -24,7 +24,9 @@
  *                             connections and the online update's state, cleared at start
  *   0x209C8000 - 0x209D003F   the log (lib/log.c), kept from program to program
  *   0x209D1000 - 0x209E7FFF   APP.BIN's .highram (rtos/app.ld HIGH): ARDOP's session
- *                             and rings, not cleared at start; then 32 KB unused
+ *                             and rings, not cleared at start
+ *   0x209E8000 - 0x209E8FFF   the launch block between ShackBox and an app (lib/launch.h);
+ *                             then 28 KB unused
  *   0x209F0000 - 0x209FFFFF   the stack, from the top down
  *
  * The hook loads BOOT.BIN anywhere from 0x20010200 to 0x207FFFFF. */
@@ -34,6 +36,8 @@
 #define RAM_STAGE   0x20840000UL
 #define RAM_TRAMP   0x209C0000UL
 #define RAM_HANDOVER 0x209C0200UL       /* lib/handover.h: kept from program to program */
+#define RAM_LAUNCH  0x209E8000UL        /* lib/launch.h: kept from program to program */
+#define RAM_LAUNCH_SIZE 4096u
 #define RAM_LOG     0x209C8000UL        /* a 64-byte header, then LOG_SIZE bytes */
 #define LOG_SIZE    32768u
 #define RAM_STACK   0x209F0000UL

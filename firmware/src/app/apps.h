@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include "app_image.h"
 #include "handover.h"
+#include "launch.h"
 
 #define APPS_MAX  8                     /* listed at most */
 #define APPS_PART 4096                  /* the CRC read this much at a time */
@@ -43,6 +44,10 @@ int apps_list(struct apps_entry *out, int max);
  * asked, -1 busy. If it cannot go, the remote task leaves why for
  * apps_note and ShackBox stays. */
 int apps_start(const char *file, uint32_t hz, int mode, int page, uint32_t utc);
+/* the same with what to tell the app (lib/launch.h: the arguments, a
+ * frequency for a receiver); @in copied, 0 nothing. The console's "app"
+ * comes this way too (app_cmd.h) */
+int apps_start_with(const char *file, uint32_t hz, int mode, int page, uint32_t utc, const struct launch_in *in);
 /* gui task: the last START's refusal, once ("" none) */
 const char *apps_note(void);
 /* the remote task, every turn */
@@ -57,6 +62,13 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
  * task: 1 and *@h if ShackBox came back from an app */
 void apps_back_take(void);
 int apps_back(struct handover *h);
+/* What the app handed back (lib/launch.h), taken with the hand-over: a
+ * frequency it left the main receiver on is in apps_back's hand-over (if
+ * the radio can tune there); its line for the screen here, once ("" none;
+ * gui task); its log records go to \SHACKBOX\LOGS\APPLOG.ADI by
+ * apps_card_poll, each checked (launch_adif_ok). Nothing it can hand back
+ * touches Transmit, a power or a setting. */
+const char *apps_back_msg(void);
 
 
 #endif

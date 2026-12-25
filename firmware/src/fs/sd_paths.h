@@ -74,6 +74,7 @@
 #define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > DIGITAL > EMERGENCY's nets, the operator's; read only, private */
 #define EMG_BATT_FILE   "EMBATT.CSV"    /* emg_card.c: ... the battery's voltage table, the operator's; read only */
 #define EMG_LOG_FILE    "EMLOG.TXT"     /* emg_card.c: ... the net log, a line an entry, appended; private */
+#define APPLOG_FILE     "APPLOG.ADI"    /* apps.c (SDP_LOGS): the contacts card apps hand back, ADIF, appended; private */
 #define EMG_ADIF_FILE   "EMLOG.ADI"     /* emg_card.c: ... the same entries as ADIF, appended; private */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */

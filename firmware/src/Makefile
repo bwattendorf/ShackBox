@@ -72,7 +72,7 @@ LIBM   := $(shell $(CC) -mcpu=cortex-a9 -marm -mfloat-abi=softfp -mfpu=neon -pri
 LDLIBS := -Wl,--gc-sections -lgcc
 
 LIB     := lib/lib.c lib/draw.c lib/log.c lib/log_card.c lib/mmu.c lib/json.c lib/mmu_off.S \
-           lib/app_image.c lib/handover.c app/sha256.c
+           lib/app_image.c lib/handover.c lib/launch.c app/sha256.c
 DRIVERS := drivers/sd.c drivers/usb.c drivers/usb_desc.c drivers/lcd.c drivers/power.c drivers/sublink.c \
            drivers/keys.c drivers/dials.c drivers/adc.c drivers/touch.c \
            drivers/eeprom.c drivers/i2c.c drivers/charger.c drivers/input.c drivers/dsp.c drivers/rf.c drivers/radio.c drivers/radio_band.c drivers/rx800.c drivers/fpga_link.c drivers/tone_sql.c \
@@ -234,7 +234,7 @@ APP_SRC += app/wl_msg.c app/wl_run.c app/wl_cfg.c app/wl_http.c app/wl_cat.c app
 # the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 # the apps on the card (app/apps.h, docs/APPS.md): MENU > DIGITAL > APPS, the way back
-APP_SRC += app/apps.c app/apps_ui.c
+APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
 # the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
 APP_SRC += app/hc_feed.c app/hc_card.c
 $(OUT)/obj/app/dtmf_tx.o: CFLAGS += -Imodes
@@ -250,7 +250,7 @@ STAGE_MEM_H := include/stage_mem.h
 # shared transmit path and the way back. Not in "all": "make apps" (build.py
 # makes them when the library has what they need). APP.BIN is not changed
 # by them.
-KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
+KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
             app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
@@ -672,6 +672,15 @@ export TEST_SRC_bug_report := app/bug_report.c fs/fat.c fs/sd_paths.c $(SBX_MODE
 TESTS += band_cmd
 export TEST_SRC_band_cmd := app/band_cmd.c
 
+# test_launch: the launch block's records (lib/launch.c), its bounds checked
+TESTS += launch
+export TEST_SRC_launch := lib/launch.c -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_launch_tx: no block turns Transmit ON or raises a power, with the
+# real tx_guard, tx_enable, apps.c and the kit's side
+TESTS += launch_tx
+# test_app_cmd: the console's "app" (app/app_cmd.c), its words to a launch block
+TESTS += app_cmd
+export TEST_SRC_app_cmd := app/band_cmd.c lib/launch.c lib/app_image.c
 # test_ui_inject: the console's and the web page's inputs as the panel's
 # (lib/ui_inject.c, #included), shared by APP.BIN and the card apps
 TESTS += ui_inject

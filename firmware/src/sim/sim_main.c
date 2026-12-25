@@ -114,6 +114,7 @@
 #include "wlgw_run.h"
 #include "apps.h"
 #include "handover.h"
+#include "launch.h"
 #include "hc_ui.h"
 #include "world_card.h"
 #include "timeset.h"
@@ -218,6 +219,7 @@ void remote_task_restart(void)
 /* MENU > DIGITAL > APPS's START (app/apps.c): no BOOT.BIN here, so it
  * says so and stays, as the radio does when BOOT.BIN cannot be loaded */
 struct handover sim_handover;
+uint8_t sim_launch[LAUNCH_SIZE] __attribute__((aligned(4)));
 void remote_task_run_app(const char *file)
 {
     printf("app %s asked\n", file);

@@ -9,9 +9,10 @@ This page has the steps, the integration spec (what an app must do) and a
 prompt you can give Claude. The format in full detail, byte by byte, is in
 [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 
-**This is the interface of v0.6.0-beta.3.** Beta.4 is extending it (start-up
-arguments, shared screen parts, more than one receiver), so expect to rebuild
-an app for each release until the interface is declared stable.
+**This is the interface of beta.4 as it is being built.** What beta.4 adds to
+v0.6.0-beta.3's is marked "beta.4"; an app that uses it needs a beta.4
+ShackBox. Expect to rebuild an app for each release until the interface is
+declared stable.
 
 **An app has full control of the radio's hardware.** There is no sandbox.
 Read the source, or trust who built it, before you put an app on your card.
@@ -93,8 +94,30 @@ MUST means a pull request is not merged without it.
   the kit and the driver calls the shipped apps use, so the app can move to
   other radios.
 - It MUST offer an EXIT key that calls `app_kit_exit()`.
+- `keep_tune` (beta.4) set to 1 in the `app_def` leaves the radio on the
+  frequency and mode the app ends on. 0: ShackBox comes back where it was.
 - It MUST fit: the build's `app_room.py` and `stage_mem.py` checks pass
   unchanged. Large buffers come from the app's own `.bss` or `app_kit_spans`.
+
+### Arguments in, results out (beta.4)
+
+ShackBox can start an app with a frequency, a mode and `KEY=VALUE` arguments,
+and the app can hand something back when it ends
+(`firmware/src/apps/kit/kit_launch.h`). On the USB console:
+`app NAME [FREQ [MODE]] [KEY=VALUE ...]`.
+
+| Call | What it does |
+|---|---|
+| `kit_launch_arg("key")` | the argument's value, 0 if it was not given |
+| `kit_launch()` | everything given. The kit has already tuned to the frequency |
+| `kit_out_msg(text)` | a line ShackBox shows when it is back |
+| `kit_out_log(adif)` | one contact as an ADIF record, added to `\SHACKBOX\LOGS\APPLOG.ADI` |
+| `kit_out_tuned(rx, hz, mode)` | where to leave receiver `rx` (0 is the main one) |
+
+- An app MUST work with no arguments, and MUST check each value: anyone can
+  type one.
+- An argument MUST NOT start a transmission, turn Transmit on or raise power.
+  Nothing in the block can do that, and an app must not add a way.
 
 ### Settings, files and privacy
 

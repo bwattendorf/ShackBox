@@ -77,7 +77,8 @@ memory is the staging area). `build.py` puts each app it builds in
 2. ShackBox writes the **hand-over** (`lib/handover.h`, 64 bytes at
    `RAM_HANDOVER`, 0x209C0200, which nothing clears at a restart): the
    frequency, the mode, the page open and the app's file name, with a
-   CRC. It saves its settings and stops its work as the console's
+   CRC, and the **launch block** beside it (below). It saves its settings
+   and stops its work as the console's
    `restart` does (`remote_task_run_app`), and loads BOOT.BIN from the
    card into the staging area (`start_boot_app`, the same path as the
    console's `boot`). If BOOT.BIN cannot be loaded it wipes the
@@ -95,6 +96,32 @@ memory is the staging area). `build.py` puts each app it builds in
    quietly. ShackBox takes the hand-over at its start (`handover_take`,
    which also wipes it, so a later power-on starts as usual): the band,
    frequency and mode go back to the radio, and the page opens again.
+   What the app handed back in the launch block is taken with it.
+
+## The launch block
+
+4 KB at `RAM_LAUNCH` (0x209E8000), beside the hand-over (`lib/launch.h`
+has it byte by byte). The first 1 KB is what ShackBox tells the app (IN):
+who asked for it, a frequency and mode for a receiver by its number (0 is
+the main one), and `KEY=VALUE` arguments. The other 3 KB is what the app
+hands back (OUT): where it left a receiver, contacts as ADIF records, and
+one line for the screen. ShackBox appends the contacts to
+`\SHACKBOX\LOGS\APPLOG.ADI`; it tunes to a frequency handed back only if
+the radio has it.
+
+Each half has a magic, a version, a size, a CRC-32 and the number of the
+hand-over it belongs to (`handover_set_seq`). A half that does not match,
+one left by an earlier start among them, is ignored whole. A record of an
+unknown kind is skipped by its length, so old apps and new ShackBoxes work
+together. The block is RAM only and used once.
+
+Nothing about transmit is in it, on either side: no record can turn
+Transmit ON, raise a power or key the radio (tests/test_launch_tx.c).
+Transmit still comes only with the hand-over, as described below.
+
+The app's side is `apps/kit/kit_launch.h`. From the USB console:
+`app NAME [FREQ [MODE]] [KEY=VALUE ...]`; `app` alone lists the card's
+apps.
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
 Max TX Power, the time-out timer, the Auto TX minutes, the region) and
@@ -159,6 +186,7 @@ Make one with
 | 0x209C0000-0x209C02FF | the trampoline, BOOT.BIN's words, the hand-over |
 | 0x209C8000-0x209D0FFF | the log (BOOT.BIN's, the app's, ShackBox's: one log) |
 | 0x209D1000-0x209E7FFF | free: APP.BIN's .highram, unused by an app |
+| 0x209E8000-0x209E8FFF | the launch block |
 | 0x209F0000-0x209FFFFF | the stacks |
 
 `app_kit_spans` hands the four free spans to the app, once: XARA.BIN
@@ -180,6 +208,8 @@ its console commands, and the hooks the kit calls:
 - `audio_sample`: the receive audio, 16 kHz (`radio_audio_use` asks for it).
 - `leaving`: before BOOT.BIN starts again (EXIT, `boot`, `restart`).
 - `info`: more lines for the console's `info`.
+- `keep_tune` (not a hook, 1 or 0): 1 leaves the radio where the app tuned
+  it instead of where ShackBox was.
 
 The kit starts the radio exactly as ShackBox does (the FPGA, the SHARC,
 `radio_init`, then the frequency and mode in the settings, which the
@@ -221,4 +251,5 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
   radio's flash or EEPROM.
 - **The way back always works.** `app_def.leaving` must stop the app's
   work at once (nothing keyed), and an app must not write the RAM of
-  BOOT.BIN (0x20700000-0x2074FFFF), the log or the hand-over.
+  BOOT.BIN (0x20700000-0x2074FFFF), the log, the hand-over or the launch
+  block (only the kit writes that).

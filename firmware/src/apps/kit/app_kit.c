@@ -14,6 +14,7 @@
 #include "handover.h"
 #include "heap.h"
 #include "irq.h"
+#include "kit_launch.h"
 #include "kit_ui.h"
 #include "lcd.h"
 #include "lib.h"
@@ -193,6 +194,8 @@ void app_leaving(void)
 {
     if (app_def.leaving)
         app_def.leaving();
+    if (app_def.keep_tune && radio_state == 1)
+        kit_out_tuned(0, radio_want_hz ? radio_want_hz : radio.hz, radio.mode);
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
@@ -272,10 +275,20 @@ static void dsp_task(void *arg)
         radio_sql(s.sql);
     }
     {
+        const struct launch_in *in = kit_launch();
         uint32_t hz = s.hz && radio_can_tune(s.hz) ? s.hz : 14105000u;
         int mode = s.mode && radio_mode_ok(s.mode - 1, hz) ? s.mode - 1 : RADIO_USB;
 
-        radio_set(hz, mode);            /* where ShackBox was */
+        /* where ShackBox was, or where it said for the main receiver (this
+           radio's one: another's is left out). Receive tuning only */
+        if (in->has_tune && in->tune.rx == 0 && radio_can_tune(in->tune.hz)) {
+            hz = in->tune.hz;
+            if (in->tune.mode)
+                mode = in->tune.mode - 1;
+            if (!radio_mode_ok(mode, hz))
+                mode = hz >= 30000000u ? RADIO_FM : RADIO_USB;
+        }
+        radio_set(hz, mode);
     }
     scope_start();
     radio_state = 1;
@@ -376,6 +389,7 @@ int main(void)
     ticks_start();
     log_init(0);                        /* BOOT.BIN's log goes on */
     LOGI("%s, a ShackBox app", app_def.name);
+    kit_launch_take();                  /* what ShackBox told it (kit_launch.h) */
     heap_start();
     power_init();
     power_led(1);

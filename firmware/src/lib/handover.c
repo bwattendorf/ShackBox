@@ -65,6 +65,25 @@ int handover_set_tx(struct handover *h, int tx)
     return 0;
 }
 
+int handover_set_seq(struct handover *h, uint32_t seq)
+{
+    struct handover t;
+
+    if (!(seq & 0xFFFFFF) || !handover_peek(h, &t))
+        return -1;
+    t.seq[0] = (uint8_t)seq;
+    t.seq[1] = (uint8_t)(seq >> 8);
+    t.seq[2] = (uint8_t)(seq >> 16);
+    reseal(&t);
+    memcpy(h, &t, sizeof t);
+    return 0;
+}
+
+uint32_t handover_seq(const struct handover *h)
+{
+    return h->seq[0] | (uint32_t)h->seq[1] << 8 | (uint32_t)h->seq[2] << 16;
+}
+
 int handover_tx_take(struct handover *h)
 {
     struct handover t;

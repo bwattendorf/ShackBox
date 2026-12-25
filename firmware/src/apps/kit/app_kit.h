@@ -34,7 +34,9 @@
  * Going back (app_kit_exit, the app's EXIT key or the console's "exit"):
  * the app's leaving() (its work stopped, its files closed), the log to the
  * card, then BOOT.BIN starts APP.BIN at once (start_boot_home); ShackBox
- * comes back on the page, frequency and mode it left (lib/handover.h).
+ * comes back on the page, frequency and mode it left (lib/handover.h), or
+ * where the app left the radio (keep_tune). What ShackBox told the app and
+ * what it hands back: kit_launch.h.
  * A fault or a hang ends in BOOT.BIN's remote mode, as in ShackBox
  * (rtos/watchdog.c).
  *
@@ -90,6 +92,10 @@ struct app_def {
        LVGL here, nothing pressed on it); "": the names said. 1 asked (or
        said), 0 no such view. 0: the app has no views ("MENU 1") */
     int (*ui_open)(const char *name);
+    /* 1: ShackBox comes back on the frequency and mode the app left the
+       main receiver on (a page that tunes: NAVTEX, SAT); 0: where it was
+       when it started the app (kit_launch.h kit_out_tuned) */
+    int keep_tune;
 };
 
 /* the app's: one per program */

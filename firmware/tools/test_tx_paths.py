@@ -558,7 +558,8 @@ def main():
                  "apps/weak/weak_app.c",
                  "apps/weak/weak_kit.c",
                  "apps/rxkit/rx_clock.c",
-                 "apps/rxkit/rx_clock.h"):
+                 "apps/rxkit/rx_clock.h",
+                 "lib/launch.c", "app/app_cmd.c", "app/app_cmd.h", "apps/kit/kit_launch.c"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
