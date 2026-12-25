@@ -212,7 +212,8 @@ pictures every time.
 | `echo TEXT` | TEXT on stdout |
 | `fit` | the page opened last and the popups checked for a key partly off the screen, a text covered by a box drawn over it, or two texts printed over each other (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
 | `fit text` | the same, and every text on the screen that its box cuts off (`sim_fit_text`): `fit: cut off ...` |
-| `cptexts [SHOT]` | every message of the CODE PLUG page, at its longest, in the main screen's box and on the page, each checked with `fit text`, and shot (`src/sim/cp_texts.c`, `sim/scripts/cp_locks.txt`, `tools/test_sim_fit.py`) |
+| `cptexts [SHOT]` | every message of the CODE PLUG page, at its longest, in the main screen's box and on the page, each checked with `fit text`, and shot (`src/sim/cp_texts.c`, `sim/scripts/cp_channel.txt`, `tools/test_sim_fit.py`) |
+| `cpch N` | a made-up code plug channel picked, as a touch on it in the list (docs/CODEPLUG.md): 1 a repeater, 2 receive only, 3 with a transmit rule; tuning leaves it |
 | `card gone`, `card back` | the card taken out, and in again (every write fails between) |
 | `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |
 | `dprs CALL LINE` | a D-STAR GPS line heard from CALL (its header's MY call; `-` none), as the slow data would bring it: through the same parser and checks (`modes/dprs.c`, the CRC included) into the CLOCK page's map; LINE without spaces, e.g. `$$CRCCE3E,AE5PL-T>API282,DSTAR*:!3302.39N/09644.66W>/` |

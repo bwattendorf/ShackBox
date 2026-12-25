@@ -53,6 +53,7 @@ int sim_fit_text(void);
  * (open it first), each checked with sim_fit_text; with SHOT, a picture of
  * each, SHOT-NAME-note.png and SHOT-NAME-page.png */
 void sim_cp_texts(const char *shot);
+int sim_cp_channel(int n);              /* a made-up channel picked, 1..3; -1 not */
 
 /* both simulators' (sim_common.c) */
 extern char sim_out[512];               /* where the shots go */
