@@ -21,7 +21,9 @@ fn source(words: &[&str]) -> String {
     s + "};\n"
 }
 
-const WORDS: [&str; 12] = ["E", "THE", "T", "A", "HELLO", " ", "WORLD", "HE", "LL", "O", "W", "R"];
+const WORDS: [&str; 12] = [
+    "E", "THE", "T", "A", "HELLO", " ", "WORLD", "HE", "LL", "O", "W", "R",
+];
 
 fn file() -> Vec<u8> {
     js8jsc::parse(&source(&WORDS)).unwrap().file().unwrap()
@@ -55,7 +57,13 @@ fn lookup_takes_the_longest_word_at_the_start() {
 fn text_round_trips_through_the_code() {
     let f = file();
     let mut d = Dict::open(&f[..]).unwrap();
-    for text in ["HELLO WORLD", "THE WORLD", "HELL", "A  E", "WORLD HELLO THE"] {
+    for text in [
+        "HELLO WORLD",
+        "THE WORLD",
+        "HELL",
+        "A  E",
+        "WORLD HELLO THE",
+    ] {
         let mut bits = Vec::new();
         let mut covered = 0;
         jsc::compress(&mut d, text.as_bytes(), |c, n| {
@@ -82,7 +90,10 @@ fn broken_files_are_refused() {
     let mut bad = f.clone();
     bad[12] ^= 1; // the text length no longer matches the offsets
     assert!(Dict::open(&bad[..]).is_none());
-    assert!(js8jsc::parse("char const JSC_TEXT[] = { 65, };\nstd::uint32_t const JSC_OFFSETS[] = { 0, 2, };").is_err());
+    assert!(js8jsc::parse(
+        "char const JSC_TEXT[] = { 65, };\nstd::uint32_t const JSC_OFFSETS[] = { 0, 2, };"
+    )
+    .is_err());
     assert!(js8jsc::parse(&source(&["A", ""])).unwrap().file().is_err());
     let long = "X".repeat(jsc::MAX_WORD + 1);
     assert!(js8jsc::parse(&source(&[&long])).unwrap().file().is_err());
@@ -107,10 +118,15 @@ fn js8cores_dictionary_round_trips() {
     for i in (0..jsc::JS8CORE_COUNT).step_by(9) {
         let c = jsc::code(i, false);
         let mut got = None;
-        jsc::decode_bits(c.len as usize, |k| (c.bits >> (c.len as usize - 1 - k)) & 1 == 1, d.len(), |w, _| {
-            got = Some(w);
-            true
-        })
+        jsc::decode_bits(
+            c.len as usize,
+            |k| (c.bits >> (c.len as usize - 1 - k)) & 1 == 1,
+            d.len(),
+            |w, _| {
+                got = Some(w);
+                true
+            },
+        )
         .unwrap();
         assert_eq!(got, Some(i));
         let n = d.word(i, &mut buf).unwrap();

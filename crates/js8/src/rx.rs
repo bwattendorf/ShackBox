@@ -222,7 +222,11 @@ impl Rx {
             if self.frames >= self.lay.frames {
                 return;
             }
-            let at = if self.keep { self.n_in } else { self.n_in % sym };
+            let at = if self.keep {
+                self.n_in
+            } else {
+                self.n_in % sym
+            };
             b.audio[at] = v;
             self.n_in += 1;
             if self.n_in >= sym && (self.n_in - sym).is_multiple_of(hop) {
@@ -334,7 +338,13 @@ impl Rx {
                 continue;
             }
             for (t, v) in row.iter_mut().enumerate() {
-                let (re, im) = self.correlate(b, n as usize, sym as usize, f0 + self.tone_hz() * t as f32, 0.0);
+                let (re, im) = self.correlate(
+                    b,
+                    n as usize,
+                    sym as usize,
+                    f0 + self.tone_hz() * t as f32,
+                    0.0,
+                );
                 *v = libm::sqrtf(re * re + im * im);
             }
         }
@@ -575,7 +585,8 @@ impl Rx {
                 if n < 0 || n as usize + sym > self.n_in {
                     continue;
                 }
-                let (re, im) = self.correlate(b, n as usize, sym, f0 + self.tone_hz() * tone as f32, 0.0);
+                let (re, im) =
+                    self.correlate(b, n as usize, sym, f0 + self.tone_hz() * tone as f32, 0.0);
                 e += re * re + im * im;
             }
         }

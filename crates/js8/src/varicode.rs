@@ -120,7 +120,10 @@ pub fn command_number(key: &[u8]) -> Option<i8> {
 
 /// The spelling shown for a command number (its first entry).
 pub fn command_name(num: i8) -> Option<&'static str> {
-    COMMANDS.iter().find(|e| e.1 == num && !e.0.is_empty()).map(|e| e.0)
+    COMMANDS
+        .iter()
+        .find(|e| e.1 == num && !e.0.is_empty())
+        .map(|e| e.0)
 }
 
 /// Commands that carry a signal report (SNR, HEARTBEAT SNR).
@@ -135,7 +138,10 @@ pub fn command_allowed(num: i8) -> bool {
 
 /// JS8Core `policy::requests_response`.
 pub fn command_autoreply(num: i8) -> bool {
-    matches!(num, 0 | 3 | 4 | 6 | 16 | 30 | 11 | 12 | 13 | 9 | 10 | 2 | 14)
+    matches!(
+        num,
+        0 | 3 | 4 | 6 | 16 | 30 | 11 | 12 | 13 | 9 | 10 | 2 | 14
+    )
 }
 
 /// JS8Core `policy::buffers_following_data`.
@@ -259,7 +265,12 @@ fn is_digit(c: u8) -> bool {
 fn valid_block(t: &[u8; 6]) -> bool {
     let up_dig_sp = |c: u8| c == b' ' || c.is_ascii_alphanumeric();
     let up_sp = |c: u8| c == b' ' || is_upper(c);
-    up_dig_sp(t[0]) && up_dig_sp(t[1]) && is_digit(t[2]) && up_sp(t[3]) && up_sp(t[4]) && up_sp(t[5])
+    up_dig_sp(t[0])
+        && up_dig_sp(t[1])
+        && is_digit(t[2])
+        && up_sp(t[3])
+        && up_sp(t[4])
+        && up_sp(t[5])
 }
 
 /// A standard callsign (or base name) as 28 bits; 0 if it does not fit.
@@ -362,7 +373,10 @@ pub fn unpack_callsign(mut v: u32, portable: bool) -> Text<16> {
         call.drop_front(3);
         call.prepend(b"3DA0");
     }
-    if call.as_bytes().starts_with(b"Q") && call.len() > 1 && call.as_bytes()[1].is_ascii_alphabetic() {
+    if call.as_bytes().starts_with(b"Q")
+        && call.len() > 1
+        && call.as_bytes()[1].is_ascii_alphabetic()
+    {
         call.drop_front(1);
         call.prepend(b"3X");
     }
@@ -439,7 +453,11 @@ pub fn pack_grid(grid: &[u8]) -> u16 {
         return MAX_GRID;
     }
     let (a, b) = (g[0].to_ascii_uppercase(), g[1].to_ascii_uppercase());
-    if !(b'A'..=b'R').contains(&a) || !(b'A'..=b'R').contains(&b) || !is_digit(g[2]) || !is_digit(g[3]) {
+    if !(b'A'..=b'R').contains(&a)
+        || !(b'A'..=b'R').contains(&b)
+        || !is_digit(g[2])
+        || !is_digit(g[3])
+    {
         return MAX_GRID;
     }
     // Longitude of the square's west edge plus 180 (even), then latitude.
@@ -518,7 +536,11 @@ pub fn crc16_kermit(data: &[u8]) -> u16 {
     for &b in data {
         crc ^= b as u16;
         for _ in 0..8 {
-            crc = if crc & 1 != 0 { (crc >> 1) ^ 0x8408 } else { crc >> 1 };
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0x8408
+            } else {
+                crc >> 1
+            };
         }
     }
     crc
@@ -583,7 +605,11 @@ pub fn has_base_callsign_shape(s: &[u8]) -> bool {
     if (2..=5).contains(&core.len()) && up_or_digit(core[0]) && is_digit(core[1]) && letters(2) {
         return true;
     }
-    (3..=6).contains(&core.len()) && up_or_digit(core[0]) && up_or_digit(core[1]) && is_digit(core[2]) && letters(3)
+    (3..=6).contains(&core.len())
+        && up_or_digit(core[0])
+        && up_or_digit(core[1])
+        && is_digit(core[2])
+        && letters(3)
 }
 
 /// JS8Core's three-field compound callsign grammar (optional leading @).
@@ -594,7 +620,8 @@ pub fn has_compound_callsign_shape(s: &[u8]) -> bool {
     if !up_or_digit(last) {
         return false;
     }
-    let field = |a: usize, b: usize| b <= s.len() && s[a..b].iter().all(|&c| up_or_digit(c) || c == b'/');
+    let field =
+        |a: usize, b: usize| b <= s.len() && s[a..b].iter().all(|&c| up_or_digit(c) || c == b'/');
     for opt_at in 0..=1usize {
         if opt_at == 1 && s[0] != b'@' {
             continue;

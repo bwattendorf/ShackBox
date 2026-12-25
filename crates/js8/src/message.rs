@@ -176,7 +176,12 @@ pub fn unpack<R: BlockRead>(f: &Frame, dict: Option<&mut Dict<R>>) -> Option<Mes
     }
 }
 
-fn jsc_text<R: BlockRead>(f: &Frame, from: usize, to: usize, dict: Option<&mut Dict<R>>) -> Option<Message> {
+fn jsc_text<R: BlockRead>(
+    f: &Frame,
+    from: usize,
+    to: usize,
+    dict: Option<&mut Dict<R>>,
+) -> Option<Message> {
     let bit = |i: usize| f.bit(from + i);
     match dict {
         Some(d) => {
@@ -210,7 +215,12 @@ pub fn readable(f: &Frame) -> bool {
 /// grid or command, or the text.
 pub fn render<const T: usize>(m: &Message, out: &mut Text<T>) {
     match m {
-        Message::Heartbeat { call, grid, cq, num } => {
+        Message::Heartbeat {
+            call,
+            grid,
+            cq,
+            num,
+        } => {
             out.push_bytes(call.as_bytes());
             out.push_str(": ");
             if *cq {
@@ -278,7 +288,11 @@ pub fn render<const T: usize>(m: &Message, out: &mut Text<T>) {
 // ---------------------------------------------------------------------------
 
 fn eq_ci(s: &[u8], at: usize, w: &[u8]) -> bool {
-    at + w.len() <= s.len() && s[at..at + w.len()].iter().zip(w).all(|(a, b)| a.eq_ignore_ascii_case(b))
+    at + w.len() <= s.len()
+        && s[at..at + w.len()]
+            .iter()
+            .zip(w)
+            .all(|(a, b)| a.eq_ignore_ascii_case(b))
 }
 
 fn skip_space(s: &[u8], mut at: usize) -> usize {
@@ -290,7 +304,9 @@ fn skip_space(s: &[u8], mut at: usize) -> usize {
 
 fn grid4_at(s: &[u8], at: usize) -> bool {
     at + 4 <= s.len()
-        && s[at..at + 2].iter().all(|c| (b'A'..=b'R').contains(&c.to_ascii_uppercase()))
+        && s[at..at + 2]
+            .iter()
+            .all(|c| (b'A'..=b'R').contains(&c.to_ascii_uppercase()))
         && s[at + 2].is_ascii_digit()
         && s[at + 3].is_ascii_digit()
 }
@@ -299,7 +315,11 @@ fn grid_len_at(s: &[u8], at: usize) -> usize {
     if !grid4_at(s, at) {
         return 0;
     }
-    if at + 6 <= s.len() && s[at + 4..at + 6].iter().all(|c| (b'A'..=b'X').contains(&c.to_ascii_uppercase())) {
+    if at + 6 <= s.len()
+        && s[at + 4..at + 6]
+            .iter()
+            .all(|c| (b'A'..=b'X').contains(&c.to_ascii_uppercase()))
+    {
         return 6;
     }
     4
@@ -445,7 +465,10 @@ pub fn pack_heartbeat(text: &[u8], mycall: &[u8]) -> Option<Packed> {
     let cq = ty.starts_with(b"CQ");
     let mut extra = grid.map_or(vc::MAX_GRID, vc::pack_grid);
     let number = if cq {
-        vc::CQ_TYPES.iter().position(|c| c.as_bytes() == ty).unwrap_or(0)
+        vc::CQ_TYPES
+            .iter()
+            .position(|c| c.as_bytes() == ty)
+            .unwrap_or(0)
     } else {
         // JS8Core's heartbeat kinds are all "HB": "HB" is kind 0.
         0
@@ -596,7 +619,11 @@ fn pack_directed(text: &[u8], mycall: &[u8]) -> Option<Directed> {
             consumed = end;
         }
     }
-    let from: &[u8] = if vc::is_compound_callsign(mycall) { b"<....>" } else { mycall };
+    let from: &[u8] = if vc::is_compound_callsign(mycall) {
+        b"<....>"
+    } else {
+        mycall
+    };
     let mut portable_from = false;
     let packed_from = vc::pack_callsign(from, &mut portable_from);
     if to == mycall {
@@ -618,7 +645,9 @@ fn pack_directed(text: &[u8], mycall: &[u8]) -> Option<Directed> {
     spaced.push_bytes(command);
     let cmd = vc::COMMANDS
         .iter()
-        .find(|e| !e.0.is_empty() && (e.0.as_bytes() == command || e.0.as_bytes() == spaced.as_bytes()))
+        .find(|e| {
+            !e.0.is_empty() && (e.0.as_bytes() == command || e.0.as_bytes() == spaced.as_bytes())
+        })
         .map_or(0, |e| e.1 as u8);
     let num = parse_int(trim_left(number));
     let packed_number = num.map_or(0, vc::pack_num);
@@ -633,7 +662,11 @@ fn pack_directed(text: &[u8], mycall: &[u8]) -> Option<Directed> {
         to: Text::from(to)?,
         to_compound,
         cmd: Text::from(command)?,
-        number: if num.is_some() { Text::from(number)? } else { Text::new() },
+        number: if num.is_some() {
+            Text::from(number)?
+        } else {
+            Text::new()
+        },
     })
 }
 
@@ -671,7 +704,10 @@ impl Bits {
 
 /// JS8Core `pack_huffman_frame` (text already upper case).
 fn pack_huffman(text: &[u8]) -> Option<Packed> {
-    if text.iter().any(|&c| vc::huffman_code(c.to_ascii_uppercase()).is_none()) {
+    if text
+        .iter()
+        .any(|&c| vc::huffman_code(c.to_ascii_uppercase()).is_none())
+    {
         return None;
     }
     let mut b = Bits::new();
@@ -790,10 +826,18 @@ pub fn build_frames<R: BlockRead>(
             line = rest;
         }
     }
-    if !selected.is_empty() && !starts_with(line.as_bytes(), selected) && !starts_with(line.as_bytes(), b"`") && !force_data {
+    if !selected.is_empty()
+        && !starts_with(line.as_bytes(), selected)
+        && !starts_with(line.as_bytes(), b"`")
+        && !force_data
+    {
         let l = line.as_bytes();
-        let starts_base = starts_with(l, b"@ALLCALL") || starts_with(l, b"CQ") || starts_with(l, b"HB");
-        let sep = l.iter().position(|&c| c == b' ' || c == b':').unwrap_or(l.len());
+        let starts_base =
+            starts_with(l, b"@ALLCALL") || starts_with(l, b"CQ") || starts_with(l, b"HB");
+        let sep = l
+            .iter()
+            .position(|&c| c == b' ' || c == b':')
+            .unwrap_or(l.len());
         let tok = &l[..sep];
         let starts_call = vc::callsign_kind(tok).is_some() && tok.len() > 3;
         if !starts_base && !starts_call {
@@ -835,7 +879,8 @@ pub fn build_frames<R: BlockRead>(
         }
         let fast = sub.fast_data();
         let data = if fast {
-            dict.as_deref_mut().map(|d| pack_jsc(d, line.as_bytes(), false))
+            dict.as_deref_mut()
+                .map(|d| pack_jsc(d, line.as_bytes(), false))
         } else {
             pack_data(line.as_bytes(), dict.as_deref_mut())
         };
@@ -886,8 +931,13 @@ pub fn build_frames<R: BlockRead>(
                 for &c in d.to.as_bytes() {
                     to_up.push(c.to_ascii_uppercase());
                 }
-                let aprs = to_up.as_bytes() == b"@APRSIS" && (d.cmd.as_bytes() == b" MSG" || d.cmd.as_bytes() == b" MSG TO:");
-                let bits = if aprs { 0 } else { num.map_or(0, vc::command_checksum_bits) };
+                let aprs = to_up.as_bytes() == b"@APRSIS"
+                    && (d.cmd.as_bytes() == b" MSG" || d.cmd.as_bytes() == b" MSG TO:");
+                let bits = if aprs {
+                    0
+                } else {
+                    num.map_or(0, vc::command_checksum_bits)
+                };
                 if bits == 16 {
                     let c = vc::checksum16(line.as_bytes());
                     if !(line.push(b' ') && line.push_bytes(&c)) {

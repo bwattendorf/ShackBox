@@ -39,10 +39,29 @@ fn every_submode_decodes_three_signals() {
         let got = decode(sub, &Config::FULL, &audio, 3);
         for s in &sigs {
             let d = got.iter().find(|d| d.frame == s.frame);
-            let d = d.unwrap_or_else(|| panic!("{}: {:?} at {} Hz not decoded: {got:?}", sub.name(), s.frame.text(), s.hz));
-            assert!((d.freq_hz - s.hz).abs() <= 0.5 * tone + 0.01, "{}: {} Hz for {}", sub.name(), d.freq_hz, s.hz);
+            let d = d.unwrap_or_else(|| {
+                panic!(
+                    "{}: {:?} at {} Hz not decoded: {got:?}",
+                    sub.name(),
+                    s.frame.text(),
+                    s.hz
+                )
+            });
+            assert!(
+                (d.freq_hz - s.hz).abs() <= 0.5 * tone + 0.01,
+                "{}: {} Hz for {}",
+                sub.name(),
+                d.freq_hz,
+                s.hz
+            );
             let sym_s = sub.symbol_samples() as f32 / 12_000.0;
-            assert!((d.dt_s - s.dt).abs() <= 0.25 * sym_s + 0.01, "{}: dt {} for {}", sub.name(), d.dt_s, s.dt);
+            assert!(
+                (d.dt_s - s.dt).abs() <= 0.25 * sym_s + 0.01,
+                "{}: dt {} for {}",
+                sub.name(),
+                d.dt_s,
+                s.dt
+            );
         }
         assert_eq!(got.len(), sigs.len(), "{}: {got:?}", sub.name());
     }
@@ -233,7 +252,11 @@ fn rate(sub: Submode, snr: f32, trials: u64, seed: u64, keep: bool) -> u64 {
         };
         let got = decode(sub, &cfg, &audio, if keep { 3 } else { 1 });
         ok += got.iter().any(|d| d.frame == s.frame) as u64;
-        assert!(got.iter().all(|d| d.frame == s.frame), "{}: false decode {got:?}", sub.name());
+        assert!(
+            got.iter().all(|d| d.frame == s.frame),
+            "{}: false decode {got:?}",
+            sub.name()
+        );
     }
     ok
 }
@@ -260,7 +283,13 @@ fn every_submode_decodes_near_its_threshold() {
 #[ignore = "several minutes: run with --release -- --ignored --nocapture for the table"]
 fn snr_sweep() {
     let trials = 20;
-    println!("submode       {}", (-26..=-10).step_by(2).map(|s| format!("{s:>4}")).collect::<String>());
+    println!(
+        "submode       {}",
+        (-26..=-10)
+            .step_by(2)
+            .map(|s| format!("{s:>4}"))
+            .collect::<String>()
+    );
     for sub in Submode::ALL {
         for keep in [true, false] {
             let mut row = format!("{:<7}{}", sub.name(), if keep { "kept " } else { "ring " });
@@ -283,7 +312,11 @@ fn against_js8core() {
     std::fs::create_dir_all(&dir).unwrap();
     let trials = 20;
     println!("submode  SNR  ours(1 pass) ours(3 passes) js8core   (of {trials})");
-    for (sub, letter) in [(Submode::Normal, "A"), (Submode::Fast, "B"), (Submode::Slow, "E")] {
+    for (sub, letter) in [
+        (Submode::Normal, "A"),
+        (Submode::Fast, "B"),
+        (Submode::Slow, "E"),
+    ] {
         let tone = 12_000.0 / sub.symbol_samples() as f32;
         for snr in (-26..=-14).step_by(2) {
             let (mut one, mut three, mut js) = (0, 0, 0);
@@ -300,8 +333,12 @@ fn against_js8core() {
                     keep_audio: false,
                     ..Config::FULL
                 };
-                one += decode(sub, &one_pass, &audio, 1).iter().any(|d| d.frame == s.frame) as u32;
-                three += decode(sub, &Config::FULL, &audio, 3).iter().any(|d| d.frame == s.frame) as u32;
+                one += decode(sub, &one_pass, &audio, 1)
+                    .iter()
+                    .any(|d| d.frame == s.frame) as u32;
+                three += decode(sub, &Config::FULL, &audio, 3)
+                    .iter()
+                    .any(|d| d.frame == s.frame) as u32;
                 let path = dir.join("slot.raw");
                 let bytes: Vec<u8> = audio.iter().flat_map(|v| v.to_le_bytes()).collect();
                 std::fs::write(&path, bytes).unwrap();
@@ -311,7 +348,10 @@ fn against_js8core() {
                     .unwrap();
                 let text = String::from_utf8_lossy(&out.stdout).to_string();
                 let want = String::from_utf8(s.frame.text().to_vec()).unwrap();
-                js += text.lines().any(|l| l.split(' ').next() == Some(want.as_str())) as u32;
+                js += text
+                    .lines()
+                    .any(|l| l.split(' ').next() == Some(want.as_str()))
+                    as u32;
             }
             println!("{:<8} {snr:>4} {one:>8} {three:>12} {js:>12}", sub.name());
         }
@@ -329,7 +369,11 @@ fn time_per_slot() {
         let audio = slot(sub, &[], true, &mut rng);
         let t = std::time::Instant::now();
         let got = decode(sub, &Config::FULL, &audio, 3);
-        println!("{:<7} {:>6} ms (push and finish, 100..3100 Hz)", sub.name(), t.elapsed().as_millis());
+        println!(
+            "{:<7} {:>6} ms (push and finish, 100..3100 Hz)",
+            sub.name(),
+            t.elapsed().as_millis()
+        );
         assert!(got.is_empty());
     }
 }

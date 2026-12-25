@@ -9,8 +9,12 @@ mod js8core;
 #[test]
 fn crc12_gives_js8cores_known_answers() {
     // JS8Core tools/decoder_roundtrip_test.cpp, check_crc_known_answers().
-    let a = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa];
-    let b = [0xde, 0xad, 0xbe, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd];
+    let a = [
+        0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa,
+    ];
+    let b = [
+        0xde, 0xad, 0xbe, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd,
+    ];
     assert_eq!(crc12(&a), 0x07e);
     assert_eq!(crc12(&b), 0xa35);
 }
@@ -57,7 +61,10 @@ fn hello_world_frame_matches_js8core_with_the_original_costas() {
     // js8ref tones 3 0 HELLO-WORLD-
     let want = "4256130644517152131105317135270563174256130211625253076403033251576315704256130";
     let f = Frame::from_text(b"HELLO-WORLD-", 3).unwrap();
-    let t: String = code::tones(Submode::Normal, &f).iter().map(|d| (b'0' + d) as char).collect();
+    let t: String = code::tones(Submode::Normal, &f)
+        .iter()
+        .map(|d| (b'0' + d) as char)
+        .collect();
     assert_eq!(t, want);
 }
 
