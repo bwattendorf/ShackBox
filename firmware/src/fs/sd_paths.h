@@ -157,6 +157,7 @@
 #define CUBESAT_LOG     "CUBESAT.TXT"   /* cubesat_rx.c: the frames heard, in LOGS, private; CUBESAT.OLD the older part */
 #define CUBESAT_LOG_OLD "CUBESAT.OLD"
 #define NETS_FILE       "NETS.CSV"      /* apps/nets/nets_card.c: the NETS app's net list (docs/NETS.md), read only */
+#define NETVOICE_FILE   "NETVOICE.TXT"  /* net_voice_ui.c (cfg_file.c): NET VOICE's saved rooms (FAVORITES), yours */
 #define CODEPLUG_FILE   "CODEPLUG.BIN"  /* cp_card.c: the code plug (docs/CODEPLUG.md), the builder's card file, read only; \SHACKBOX\CONFIG only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
@@ -326,6 +327,7 @@ enum sdp_file {
     SDF_ROUTE_WPT,                      /* ROUTE.TXT, CONFIG, moved (ROUTE.BIN: your waypoint list) */
     SDF_DXC,                            /* DXC.TXT, CONFIG, new (DX CLUSTER's server and filters) */
     SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
+    SDF_NETVOICE,                       /* NETVOICE.TXT, CONFIG, new (NET VOICE's saved rooms) */
     SDF_FILES
 };
 
