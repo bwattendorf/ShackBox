@@ -3,6 +3,7 @@
  * bit for bit what ShackBox's own task gives for them (the decoder,
  * PLAY_GAIN, voc_up6), and another codec's frames are not played. */
 #include <math.h>
+#include <stddef.h>
 #include "host.h"
 #include "../apps/kit/kit_voice.c"
 

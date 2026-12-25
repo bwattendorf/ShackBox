@@ -43,9 +43,12 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 | FOX | a 2 m signal, GPS outside | strength moves with the signal; MARK, RUN, ATT and RF; a file in `\SHACKBOX\FOX` |
 | SAT | with elements under a week old | passes match another program to a minute; TRACK follows a pass; the frequency stays after EXIT |
 | CWSKIM, WEFAX, JT9, JS8, XARA | start each | receives as in beta.3 (these moved to the kit's radio calls); level and frequency shown |
-
 | HELL | 40 m or 20 m USB, a Feld Hell signal or a recording | the letters run along the strip; MODE, AUTO, SLIP and CONTRAST work and are kept after EXIT. `hell` on the console: no lost audio, spare stack above 2,000 |
 | HELL | Mode Labels on Scope ON, touch a "Hell" label | HELL opens with its tone on the signal |
+| RTTY | 14.080 to 14.099 MHz USB or LSB, an RTTY signal | text; SHIFT, BAUD, REV, UOS, a touch on the waterfall and MULTI work and are kept after EXIT. `rtty`: no lost audio, spare stack above 2,000 |
+| PSK | 14.070 MHz USB, a PSK31 signal | text; the AFC holds the signal; MODE, AFC, SQL and the carrier are kept. `psk`: the same |
+| OLIVIA | 14.072 or 14.106 MHz USB, a signal or a recording | "locked" and text; MODE and CENTRE are kept; FT8 decodes again after EXIT. `olivia`: the same |
+| RTTY, PSK | Mode Labels on Scope ON, touch an RTTY or PSK label | the app opens with its tones on the signal |
 | SSTV | 14.230 MHz USB, a picture | it draws line by line; SAVE and AUTO SAVE write `\SHACKBOX\SSTV`; VIEW shows it. EXIT during a save: the file is whole |
 | MORSE | GEN, ECHO with a paddle, KOCH, GAME, BOOK | the side tone in the speaker only, even in CW with Transmit ON and BK-IN on: the radio never keys. Settings and the book's place are kept after EXIT |
 | POCSAG | in FM on an amateur pager channel, then POCSAG | it stays on that frequency; messages come up; the PTT is refused while it is open and works as before after EXIT (Transmit OFF: still OFF). `pocsag`: no lost samples, spare stack above 2,000 |
@@ -70,7 +73,7 @@ have keyed a plain carrier.
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Transmit OFF: JS8's SEND, HELL's TX line, SSTV's SEND | each refused, the note says why; the radio does not key |
+| 1 | Transmit OFF: JS8's SEND, the TX line of HELL, RTTY, PSK and OLIVIA, SSTV's SEND | each refused, the note says why; the radio does not key |
 | 2 | Transmit ON, still locked: the same | "TX locked"; the radio does not key |
 | 3 | Unlock one mode (USB console), send, look at the tinySA | the mode's own tones, not a plain carrier; the power is Max TX Power's |
 | 4 | The same, and STOP or EXIT half way | the transmitter is off at once |

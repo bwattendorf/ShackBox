@@ -11,13 +11,13 @@
 #undef LOG_TAG
 #define LOG_TAG "psk"
 
-static struct dig_psk_cfg want, on;     /* asked for; as it was set: what a request changes */
+static struct dig_psk_cfg asked, on;     /* asked for; as it was set: what a request changes */
 static struct psk_dec psk;              /* the receiver (6 kB) */
 
 void dig_rx_psk(const struct dig_psk_cfg *c)
 {
     taskENTER_CRITICAL();
-    want = *c;
+    asked = *c;
     taskEXIT_CRITICAL();
     dig_app_ask();
 }
@@ -28,7 +28,7 @@ static int psk_tune(int fresh)
     struct dig_psk_cfg c;
 
     taskENTER_CRITICAL();
-    c = want;
+    c = asked;
     taskEXIT_CRITICAL();
     if (fresh || c.mode != on.mode || c.tune != on.tune) {
         if (psk_dec_init(&psk, DIG_RATE, c.mode, c.hz)) {

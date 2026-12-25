@@ -11,12 +11,12 @@
 #undef LOG_TAG
 #define LOG_TAG "rtty"
 
-static struct dig_rtty_cfg want;
+static struct dig_rtty_cfg asked;
 
 void dig_rx_rtty(const struct dig_rtty_cfg *c)
 {
     taskENTER_CRITICAL();
-    want = *c;
+    asked = *c;
     taskEXIT_CRITICAL();
     dig_app_ask();
 }
@@ -28,7 +28,7 @@ static int rtty_tune(int fresh)
 
     (void)fresh;
     taskENTER_CRITICAL();
-    c = want;
+    c = asked;
     taskEXIT_CRITICAL();
     bad = sbx_rtty_rx_init(DIG_RATE, c.baud, c.mark_hz, c.shift_hz, c.reverse) != 0;
     sbx_rtty_rx_set_usos(c.usos);

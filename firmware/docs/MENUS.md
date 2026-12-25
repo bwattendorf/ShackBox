@@ -179,7 +179,7 @@ FUNCTION's **Mode Labels on Scope** row (OFF by default; a touch switches
 ON / OFF, saved in the settings) labels signals on the band scope with the
 mode detector's guesses (app/autoid.h), in all four views. A touch on a
 label opens that mode's receive page set to the signal: CW, RTTY, PSK
-(PSK31 or PSK63, by `psk_ui_open_tuned`), HELL (its tone kept in the settings first, where HELL.BIN reads it), FT8
+(PSK31 or PSK63), HELL (these three are apps: the tones are kept in the settings first, where the app reads them), FT8
 (in FT4 on FT4's dials), WSPR, SSTV, APRS (FM on 2 m) or BBS; EXIT goes
 back as from MENU. The dial moves only when the signal is outside the
 page's tone range, and a note says so. While FT8, FT4 or WSPR have the
@@ -303,8 +303,8 @@ page, except CLOCK (the radio's screen).
 |---|---|---|---|---|
 | FT8 | 1, tile 1 | right column | DIGITAL | CQ / REPLY TX-locked (note); the mode key (under RETURN) cycles FT8, FT4 and JT65 (60 s periods); JT9 not yet (RAM) |
 | CW | 1, tile 2 | right column | DIGITAL | |
-| RTTY | 1, tile 3 | right column | DIGITAL | |
-| PSK | 1, tile 4 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
+| RTTY (card app RTTY.BIN) | 1, tile 3 | bottom right | DIGITAL | TX line locked until its bench check |
+| PSK (card app PSK.BIN) | 1, tile 4 | bottom right | DIGITAL | TX line locked until its bench check |
 | WSPR | 1, tile 6 | right column | DIGITAL | |
 | APRS | 2, tile 1 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
 | BBS | 2, tile 4 | right column | DIGITAL | "BBS OFF" TX-locked |
@@ -328,7 +328,7 @@ page, except CLOCK (the radio's screen).
 | DR | 6, tile 3 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
 | KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
 | FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
-| OLIVIA | 1, tile 5 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
+| OLIVIA (card app OLIVIA.BIN) | 1, tile 5 | bottom right | DIGITAL; the TX line closes first; a line being sent stopped | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
 | JS8, JT9, CW SKIM, WEFAX (card apps) | 5, tiles 1 to 4 | EXIT key | DIGITAL | JS8's send TX-locked; the others receive only |
 | XARA (card app XARA.BIN) | 2, tile 9 | EXIT key | DIGITAL | send TX-locked |
 | HAMCLOCK (card app HAMCLOCK.BIN) | 3, tile 6 | EXIT key | DIGITAL | display only |

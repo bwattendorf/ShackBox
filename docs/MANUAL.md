@@ -1520,14 +1520,14 @@ DIGITAL > RTTY: an RTTY decoder (the radio in RTTY, USB or LSB). **SHIFT**,
 **BAUD** (45.45, 50, 75, 100), **REV** (reverse), **UOS** (unshift on
 space), **CLEAR**. **TX** opens a line to send (A-Z, 0-9 and a few signs,
 63 at most; OK sends it): HF only, USB or LSB, with the page's mark, shift,
-baud and REV. Status: receive **Tested on the radio** (the page; earlier
+baud and REV. A card app (`RTTY.BIN`), from `\IC-705\APPS`. Status: receive **Tested on the radio** (the page; earlier
 build). RTTY transmit: **Transmit: bench only**.
 
 #### PSK
 
 DIGITAL > PSK: PSK31 and PSK63 receive (the radio in USB or LSB). **MODE**
 (PSK31 or PSK63), **AFC**, **SQL**, **CLEAR**; IMD and quality shown.
-Status: **PC-tested, radio check pending**.
+A card app (`PSK.BIN`), from `\IC-705\APPS`. Status: **PC-tested, radio check pending**.
 
 #### WSPR
 
@@ -1982,8 +1982,8 @@ data. Receive and Wi-Fi only. Status: **PC-tested, radio check pending**
 
 DIGITAL > OLIVIA: an Olivia receiver. Put the radio in USB; the decoded
 text runs in the box, newest at the bottom. The top line shows the mode,
-the audio band, and whether the receiver is locked or searching. While
-the page is open FT8 receive gives way (they share one work area).
+the audio band, and whether the receiver is locked or searching. A card
+app (`OLIVIA.BIN`), from `\IC-705\APPS`: FT8 does not decode while it is open.
 
 - **MODE** steps 8/250, 8/500, 16/500, 32/1000, 4/250 and 16/1000 (tones
   and bandwidth in Hz).
