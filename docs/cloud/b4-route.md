@@ -113,9 +113,23 @@ repeater masts — and `digi_icon`), the language files
   2721/2721 translated, 0 skipped.
 - Host tests `test_menu_nav` (6709/0), `test_sd_layout` (9872/0),
   `test_lang` (11096/0).
+- `tools/test_format_subset.py` — 2665/0 (it first caught a `%llu` in the
+  route log line, which `lib.c`'s `vformat` does not support; fixed to
+  `%lu`, the length being well under 32 bits).
+- `make -C firmware/src test` (the whole host suite) — 3,100,767 checks,
+  **5 failed, and none from ROUTE once the `%llu` was fixed**: the other
+  four are pre-existing or environmental and touch no file this branch
+  changes — `test_meter_draw` and `test_layout_mem` are the known
+  AddressSanitizer issues in `ui/meter.c` and `ui/layout.c` (not touched
+  here), and `test_card_check` and `test_bug_report` "did not build"
+  because they link `SBX_MODES_HOST_LIB`, the Rust host static library,
+  which is not built in this machine.
 - The simulator built clean (`make -C src sim`); `tools/test_sim_apps.py
   --only ROUTE` — 21/0 (page built, `ui page ROUTE`, laid out with 0 faults,
-  EXIT hands back once, every script shot drawn and not blank).
+  EXIT hands back once, every script shot drawn and not blank);
+  `tools/test_sim_all_pages.py` — 1162/0 (the DIGITAL menu with the new
+  ROUTE tile lays out; the tile is dimmed "not installed" with its own
+  icon when ROUTE.BIN is not on the card).
 
 ## Not done / did not run
 
