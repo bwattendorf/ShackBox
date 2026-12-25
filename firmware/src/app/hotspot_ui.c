@@ -47,6 +47,7 @@ static struct {
     lv_obj_t *kbd_panel, *kbd_ta;
     enum kbd_for kbd_for;
     int field;                          /* KBD_FIELD: hs_set.h HSF_* */
+    lv_obj_t *rf_tx;                    /* what the hotspot may put on the air now */
     lv_obj_t *set_panel, *set_val[HSF_N];
     int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..) */
     /* SETUP's LIST (dvdir_card.h, dvdir_pick.h): DVDIR.BIN, the heap only while open */
@@ -826,7 +827,7 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         stn_touch(p.recent[i], STN_TAP, pick_heard, i + 1);
     }
     p.web = text(LBL_X, top + 150, &ui_font_semi_12, UI_DIM, "");
-    text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK));
+    p.rf_tx = text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, "");
     p.term = text(LBL_X, top + 184, &ui_font_semi_14, UI_FG, "");
     p.term_why = text(LBL_X, top + 202, &ui_font_semi_12, UI_DIM, "");
     p.k_link_t = key(0, on_link, 0, &p.k_link);
@@ -1002,6 +1003,14 @@ void hotspot_ui_update(void)
         struct nt_status n;
 
         nt_status(&n);
+        {
+            struct settings st;
+
+            settings_get(&st);
+            lv_label_set_text(p.rf_tx, !hotspot_tx_unlocked() ? tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK)
+                              : st.hsx_rf_tx == 1 ? tr(STR_HOTSPOT_RF_TX_ON) : tr(STR_HOTSPOT_RF_TX_OFF));
+            memset(&st, 0, sizeof st);  /* the password in it */
+        }
         lv_label_set_text(p.k_term_t, n.on ? tr(STR_HOTSPOT_TERM_ON) : tr(STR_HOTSPOT_TERM_OFF));
         ui_tile_style(p.k_term, n.talking ? UI_TILE_AMBER : n.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
         if (n.net == HSN_DEXTRA)

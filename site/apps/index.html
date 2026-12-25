@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Every ShackBox card app for the IC-705, with what it does and whether it is receive only or has a transmit side. Transmit sides stay locked until a bench check.">
+<meta name="description" content="Every ShackBox card app for the IC-705, with what it does and whether it is receive only or has a transmit side. Transmit is off at every start.">
 <meta name="color-scheme" content="light dark">
 <title>Apps: ShackBox</title>
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
@@ -119,11 +119,10 @@
     <h2 id="how-h">How to read this</h2>
     <ul class="legend">
       <li><span class="chip rx">RX only</span> never transmits: nothing on the page can key the radio</li>
-      <li><span class="chip tx">TX locked</span> has a transmit side, but it is locked until a bench check with Bruce (dummy load, then on-air)</li>
+      <li><span class="chip tx">Can transmit</span> has a transmit side, open once Transmit is ON, not yet checked on a radio (dummy load first)</li>
     </ul>
     <p>Every transmit side goes through the one guarded path (Transmit OFF at power-on, the Max TX
-    Power cap, the SWR trip, the PA protection and the watchdog) and stays locked until it is
-    checked on the bench, so an app marked <span class="chip tx">TX locked</span> cannot put a
+    Power cap, the SWR trip, the PA protection and the watchdog) and Transmit is OFF at every start, so until you turn it on an app marked <span class="chip tx">Can transmit</span> cannot put a
     signal on the air yet. Descriptions are the radio's own menu text. None of this has been tried
     on a radio by the session that wrote this page.</p>
     <p class="small">The list that the firmware builds from:
@@ -140,27 +139,27 @@
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>RTTY</h3></div>
         <p>Radioteletype decoder, with a typed transmit line.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>RTTY.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>RTTY.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>PSK</h3></div>
         <p>PSK31 and PSK63 receive. A transmit line exists in the code but is compiled off until its bench check.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>PSK.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>PSK.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>OLIVIA</h3></div>
         <p>Olivia receive, with a typed transmit line.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>OLIVIA.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>OLIVIA.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-image"/></svg></span><h3>HELL</h3></div>
         <p>Hellschreiber: Feld Hell and FM Hell receive, with a typed transmit line.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>HELL.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>HELL.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-image"/></svg></span><h3>SSTV</h3></div>
         <p>Slow-scan TV pictures: Martin, Scottie, Robot and PD receive; a saved picture can be sent.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>SSTV.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>SSTV.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-doc"/></svg></span><h3>NAVTEX</h3></div>
@@ -171,6 +170,26 @@
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-plane"/></svg></span><h3>ACARS</h3></div>
         <p>Aircraft text messages on the VHF airband.</p>
         <p class="chips"><span class="chip rx">RX only</span> <code>ACARS.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-ship"/></svg></span><h3>DSC</h3></div>
+        <p>Marine Digital Selective Calling (ITU-R M.493): distress and safety calls.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>DSC.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-plane"/></svg></span><h3>SELCAL</h3></div>
+        <p>Airband SELCAL (selective-calling) alert: who is being called.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>SELCAL.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-cloud"/></svg></span><h3>NWR SAME</h3></div>
+        <p>NOAA Weather Radio SAME alert decoder (US weather and emergency alerts).</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>NWRSAME.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>ALE</h3></div>
+        <p>2G ALE (MIL-STD-188-141A) stations heard calling.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>ALE.BIN</code></p>
       </div>
     </div>
   </div>
@@ -183,7 +202,7 @@
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-chat"/></svg></span><h3>JS8</h3></div>
         <p>JS8 keyboard chat on FT8's modulation: receive, with a send side.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>JS8.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>JS8.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-slots"/></svg></span><h3>JT9</h3></div>
@@ -200,6 +219,16 @@
         <p>Weather fax charts on HF.</p>
         <p class="chips"><span class="chip rx">RX only</span> <code>WEFAX.BIN</code></p>
       </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-sat"/></svg></span><h3>CUBESAT</h3></div>
+        <p>1200 bps BPSK cubesat telemetry (AX.25 frames) from the SSB audio.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>CUBESAT.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-doc"/></svg></span><h3>PACKET</h3></div>
+        <p>Packet monitor: AX.25, FX.25 and IL2P frames, and the links heard on the channel.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>PACKET.BIN</code></p>
+      </div>
     </div>
   </div>
 </section>
@@ -211,17 +240,17 @@
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-arq"/></svg></span><h3>ARDOP</h3></div>
         <p>ARDOP ARQ data session over HF.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>ARDOP.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>ARDOP.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-arq"/></svg></span><h3>XARA</h3></div>
         <p>A VARA-compatible ARQ data link.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>XARA.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>XARA.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-mail"/></svg></span><h3>WINLINK</h3></div>
         <p>Winlink mail: the CMS over Wi-Fi, or over ARDOP on the air. Each ham's own account.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>WINLINK.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>WINLINK.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-mail"/></svg></span><h3>WLGW</h3></div>
@@ -249,12 +278,17 @@
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-mic"/></svg></span><h3>FREEDV</h3></div>
         <p>FreeDV digital voice on HF (codec2, built into the app). Transmit is the operator's PTT.</p>
-        <p class="chips"><span class="chip tx">TX locked</span> <code>FREEDV.BIN</code></p>
+        <p class="chips"><span class="chip tx">Can transmit</span> <code>FREEDV.BIN</code></p>
       </div>
       <div class="card app-card reveal">
         <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-voice"/></svg></span><h3>DPMR</h3></div>
         <p>dPMR calls received: IDs shown, voice through the decoder. Every keying is refused; the voice is untested from a real dPMR radio.</p>
         <p class="chips"><span class="chip rx">RX only</span> <code>DPMR.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-voice"/></svg></span><h3>P25 TRUNK</h3></div>
+        <p>Follow a P25 Phase 1 trunked system from your own list. Never decrypts; cellular bands refused.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>P25TRUNK.BIN</code></p>
       </div>
     </div>
   </div>
@@ -297,8 +331,62 @@
         <p>A Morse trainer and game. The sidetone is on the speaker only; nothing keys the radio.</p>
         <p class="chips"><span class="chip rx">RX only</span> <code>MORSE.BIN</code></p>
       </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-slots"/></svg></span><h3>WWV</h3></div>
+        <p>Reads the UTC time off the air from WWV and WWVH, to check or set the clock with no GPS or Wi-Fi. Never changes the clock by itself.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>WWV.BIN</code></p>
+      </div>
     </div>
     <p class="small">Want to write one of your own? See <a href="../make-an-app/">Make an app</a>.</p>
+  </div>
+</section>
+
+<section class="sec alt" aria-labelledby="plan-h">
+  <div class="wrap">
+    <h2 id="plan-h">Planning, nets and awards</h2>
+    <div class="cards">
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-globe"/></svg></span><h3>MAP</h3></div>
+        <p>An offline street map drawn from an OpenStreetMap file on the card, with your position and the stations heard. Display only.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>MAP.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-compass"/></svg></span><h3>ROUTE</h3></div>
+        <p>The repeaters along a route you load (a GPX track or a lat,lon list), in travel order. A row tunes the receiver.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>ROUTE.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>PROP</h3></div>
+        <p>An HF propagation estimate by UTC hour, from solar numbers you type. An estimate; display only, nothing fetched.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>PROP.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-chat"/></svg></span><h3>DX CLUSTER</h3></div>
+        <p>DX spots from a telnet cluster over Wi-Fi. Off by default; your call sign is the only thing sent. A spot tunes the receiver.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>DXC.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-doc"/></svg></span><h3>AWARDS</h3></div>
+        <p>Award progress (DXCC, WAS, VUCC, POTA, SOTA) from your own log on the card. Read-only; nothing connects anywhere.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>AWARDS.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-mail"/></svg></span><h3>MESSAGES</h3></div>
+        <p>Compose and save ARRL radiogram (NTS) and FEMA ICS-213 forms on the card. Compose and save only; it never transmits.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>MESSAGES.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-chat"/></svg></span><h3>NETS</h3></div>
+        <p>A net finder: which nets are on now and next, from your own list. A touch tunes the receiver; tuning never keys.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>NETS.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>BEACONS</h3></div>
+        <p>The NCDXF/IARU HF beacon schedule: which beacon is on each band now. A key tunes to it. Receive only.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>BEACONS.BIN</code></p>
+      </div>
+    </div>
+    <p class="small">These apps are in the beta.4 release candidate but have been tested on a computer only, not on a radio.</p>
   </div>
 </section>
 </main>

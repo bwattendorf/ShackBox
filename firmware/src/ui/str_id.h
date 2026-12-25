@@ -1245,6 +1245,8 @@ enum str_id {
     STR_HOTSPOT_HEARD,
     STR_HOTSPOT_RECENT,
     STR_HOTSPOT_TX_LOCKED_BENCH_CHECK,
+    STR_HOTSPOT_RF_TX_ON,
+    STR_HOTSPOT_RF_TX_OFF,
     STR_HOTSPOT_HOST,
     STR_HOTSPOT_SETUP,
     STR_HOTSPOT_SETUP_TITLE,
@@ -3276,7 +3278,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2384
+#define STR_N_BASE 2386
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3569,7 +3571,7 @@ enum str_id {
 #define STR_NAV_SET_SETUP_WIZARD_EN "Setup Wizard"
 #define STR_NAV_SET_ONLINE_UPDATE_EN "Online Update"
 #define STR_NAV_DIGI_FT8_EN "FT8"
-#define STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED_EN "receive; send locked"
+#define STR_NAV_DIGI_FT8_RECEIVE_SEND_LOCKED_EN "receive and send"
 #define STR_NAV_DIGI_CW_EN "CW"
 #define STR_NAV_DIGI_CW_DECODER_EN "decoder"
 #define STR_NAV_DIGI_RTTY_EN "RTTY"
@@ -3581,11 +3583,11 @@ enum str_id {
 #define STR_NAV_DIGI_APRS_EN "APRS"
 #define STR_NAV_DIGI_APRS_RECEIVE_144_390_EN "receive, 144.390"
 #define STR_NAV_DIGI_BBS_EN "BBS"
-#define STR_NAV_DIGI_BBS_MONITOR_MAIL_TX_LOCKE_EN "monitor, mail; TX locked"
+#define STR_NAV_DIGI_BBS_MONITOR_MAIL_TX_LOCKE_EN "monitor, mail, answering"
 #define STR_NAV_DIGI_HELL_EN "HELL"
 #define STR_NAV_DIGI_HELL_FELD_HELL_RECEIVE_EN "Feld Hell, FM Hell receive"
 #define STR_NAV_DIGI_SSTV_EN "SSTV"
-#define STR_NAV_DIGI_SSTV_MARTIN_RECEIVE_SEND_EN "Martin/Scottie/Robot/PD RX; send locked"
+#define STR_NAV_DIGI_SSTV_MARTIN_RECEIVE_SEND_EN "Martin/Scottie/Robot/PD; send"
 #define STR_NAV_DIGI_HOME_EN "HOME"
 #define STR_NAV_DIGI_HOME_DTMF_TO_WI_FI_EN "DTMF to Wi-Fi; receive only"
 #define STR_NAV_DIGI_CLOCK_EN "CLOCK"
@@ -3627,13 +3629,13 @@ enum str_id {
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
 #define STR_NAV_DIGI_FIELD_DAY_SHARED_LOG_EN "Field Day log shared over Wi-Fi"
 #define STR_NAV_DIGI_ARDOP_EN "ARDOP"
-#define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session (locked)"
+#define STR_NAV_DIGI_ARDOP_ARQ_SESSION_EN "ARQ data session"
 #define STR_NAV_DIGI_WINLINK_EN "WINLINK"
 #define STR_NAV_DIGI_WINLINK_MAIL_EN "Winlink mail (CMS over Wi-Fi, ARDOP)"
 #define STR_NAV_DIGI_WLGW_EN "WL GATEWAYS"
 #define STR_NAV_DIGI_WLGW_NEAREST_EN "Winlink gateways, nearest first"
 #define STR_NAV_DIGI_PCTX_EN "PC TX"
-#define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air (locked)"
+#define STR_NAV_DIGI_PCTX_PC_SOUND_EN "the PC's USB sound on the air"
 #define STR_NAV_DIGI_APPS_EN "APPS"
 #define STR_NAV_DIGI_APPS_PROGRAMS_EN "XARA and other programs on the card"
 #define STR_NAV_DIGI_MORSE_EN "MORSE"
@@ -4332,7 +4334,7 @@ enum str_id {
 #define STR_PIC_ICOM_S_PICTURE_FORMAT_EN "Icom's picture format is not documented: data kept raw"
 #define STR_PIC_VIEW_EN "VIEW"
 #define STR_PIC_CAPTURE_EN "CAPTURE"
-#define STR_PIC_TX_LOCKED_EN "TX locked"
+#define STR_PIC_TX_LOCKED_EN "not yet"
 #define STR_PIC_NOTHING_RECEIVED_YET_EN "Nothing received yet"
 #define STR_PIC_JPEG_EN "JPEG"
 #define STR_PIC_KEEPING_EN "keeping"
@@ -4411,7 +4413,7 @@ enum str_id {
 #define STR_DVSET_ONE_LINE_A_CALLER_EN "one line a caller"
 #define STR_DVSET_RECEIVED_EN "Received"
 #define STR_DVSET_BK_EMR_DV_DATA_EN "BK, EMR, DV Data TX, TX Call Sign, Auto Reply:"
-#define STR_DVSET_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
+#define STR_DVSET_TX_LOCKED_BENCH_CHECK_EN "Sending needs SET > Function > Transmit ON"
 #define STR_DVSET_SET_MY_STATION_EN "%s  (SET > My Station)"
 #define STR_DVSET_NONE_CSQL_KEEPS_ALL_EN "none: CSQL keeps all quiet"
 #define STR_DVSET_NONE_SET_MY_STATION_EN "none (SET > My Station)"
@@ -4519,6 +4521,8 @@ enum str_id {
 #define STR_HOTSPOT_HEARD_EN "HEARD"
 #define STR_HOTSPOT_RECENT_EN "RECENT"
 #define STR_HOTSPOT_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
+#define STR_HOTSPOT_RF_TX_ON_EN "RF TX ON: network calls go on the air"
+#define STR_HOTSPOT_RF_TX_OFF_EN "RF TX OFF (SETUP > RF)"
 #define STR_HOTSPOT_HOST_EN "HOST"
 #define STR_HOTSPOT_SETUP_EN "SETUP"
 #define STR_HOTSPOT_SETUP_TITLE_EN "Hotspot network. My Call, DMR ID: SET > My Station"
@@ -5271,7 +5275,7 @@ enum str_id {
 #define STR_APRS_TX_WHY_EN "APRS TX: %s"
 #define STR_MENU_OLIVIA_EN "OLIVIA"
 #define STR_NAV_DIGI_OLIVIA_EN "OLIVIA"
-#define STR_NAV_DIGI_OLIVIA_RECEIVE_SEND_EN "Olivia receive; send TX-locked"
+#define STR_NAV_DIGI_OLIVIA_RECEIVE_SEND_EN "Olivia receive and send"
 #define STR_DVTX_F_TG_EN "TG"
 #define STR_DVTX_F_CONTACT_EN "Contact"
 #define STR_DVTX_F_CC_EN "CC"
@@ -5282,7 +5286,7 @@ enum str_id {
 #define STR_DVTX_F_RAN_EN "RAN"
 #define STR_DVTX_F_CAN_EN "CAN"
 #define STR_DVTX_LOCKED_EN "TX: bench lock on; a PTT sends the fixed %s"
-#define STR_DVTX_UNLOCKED_EN "TX: UNLOCKED (console, not bench-checked); a PTT sends %s"
+#define STR_DVTX_UNLOCKED_EN "TX: open, not bench-checked; a PTT sends %s"
 #define STR_DVTX_SAVED_EN "Saved; a PTT sends it from now"
 #define STR_DVTX_SAVED_LOCKED_EN "Saved; sent once this mode's bench lock is off"
 #define STR_DVTX_REFUSED_EN "%s: not taken (%s)"
@@ -5512,7 +5516,7 @@ enum str_id {
 #define STR_UPD_N_UNKNOWN_EN "no reason given"
 #define STR_MENU_JS8_EN "JS8"
 #define STR_NAV_DIGI_JS8_EN "JS8"
-#define STR_NAV_DIGI_JS8_RECEIVE_SEND_EN "JS8 receive (card app); send TX-locked"
+#define STR_NAV_DIGI_JS8_RECEIVE_SEND_EN "JS8 receive and send (card app)"
 #define STR_NAV_DIGI_CWSKIM_EN "CW SKIM"
 #define STR_NAV_DIGI_CWSKIM_WHAT_EN "many CW signals read at once (card app)"
 #define STR_NAV_DIGI_WEFAX_EN "WEFAX"
@@ -5524,11 +5528,11 @@ enum str_id {
 #define STR_NAV_DIGI_ALE_EN "ALE"
 #define STR_NAV_DIGI_ALE_WHAT_EN "2G ALE stations heard calling (card app)"
 #define STR_NAV_DIGI_XARA_EN "XARA"
-#define STR_NAV_DIGI_XARA_WHAT_EN "ARQ data link (card app); send TX-locked"
+#define STR_NAV_DIGI_XARA_WHAT_EN "ARQ data link (card app)"
 #define STR_NAV_DIGI_HAMCLOCK_EN "HAMCLOCK"
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
-#define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app)"
 #define STR_NAV_DIGI_MAP_EN "MAP"
 #define STR_NAV_DIGI_MAP_WHAT_EN "offline street map, your place, stations (card app)"
 #define STR_NAV_DIGI_PROP_EN "PROP"
@@ -7787,6 +7791,8 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_HEARD",
     "HOTSPOT_RECENT",
     "HOTSPOT_TX_LOCKED_BENCH_CHECK",
+    "HOTSPOT_RF_TX_ON",
+    "HOTSPOT_RF_TX_OFF",
     "HOTSPOT_HOST",
     "HOTSPOT_SETUP",
     "HOTSPOT_SETUP_TITLE",
