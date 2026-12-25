@@ -637,6 +637,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "selcal"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [
@@ -709,6 +716,7 @@ dependencies = [
  "rtty",
  "rxgrp",
  "sat",
+ "selcal",
  "sideband",
  "skimmer",
  "sntp",

@@ -109,6 +109,7 @@ pub mod rxmode_if;
 pub mod sat_if;
 pub mod satup_if;
 pub mod sb_if;
+pub mod selcal_if;
 pub mod sideband_if;
 pub mod skim_if;
 pub mod skimalert_if;
@@ -652,6 +653,7 @@ mod abi_guard {
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
+            include_str!("selcal_if.rs"),
             include_str!("fx25_if.rs"),
             include_str!("il2p_if.rs"),
             include_str!("line_tx.rs"),
