@@ -1,5 +1,6 @@
 /* "dsp": bringing up the main DSP by hand, one step at a time (drivers/dsp.c).
- *   dsp pins          pins and RSPI3 set up; shows the FPGA and SHARC pins
+ *   dsp pins          show the FPGA and SHARC pin levels (reads only; nothing changes)
+ *   dsp pins-reset    set up the pins and RSPI3 (puts the SHARC in reset), then show them
  *   dsp fpga          configure the FPGA from the image flash
  *   dsp boot          boot the SHARC
  *   dsp ver           the six version words
@@ -47,6 +48,10 @@ int bt_cmd_more(int argc, char **argv) __attribute__((weak));
 /* rtos/settings.c, in the app only (for "tx region": BOOT.BIN has none) */
 void settings_get(struct settings *s) __attribute__((weak));
 void settings_set(const struct settings *s) __attribute__((weak));
+
+/* app/menu_ui.c, in the app only: a one-line note on the screen. BOOT.BIN
+ * has no menu, so this is weak and called only when it is there. */
+void menu_ui_note(const char *text) __attribute__((weak));
 
 static void show_pins(void)
 {
@@ -182,7 +187,9 @@ int cmd_dsp(int argc, char **argv)
     const char *c = argv[0];
 
     if (same_text(c, "pins")) {
-        dsp_pins();
+        show_pins();                    /* reads the pin levels only; the SHARC is left as it is */
+    } else if (same_text(c, "pins-reset")) {
+        dsp_pins();                     /* step 1: pins and RSPI3; this puts the SHARC back into reset */
         show_pins();
     } else if (same_text(c, "fpga")) {
         fpga();
@@ -349,6 +356,76 @@ int cmd_dsp(int argc, char **argv)
     } else {
         return CMD_USAGE;
     }
+    return CMD_OK;
+}
+
+/* "rxcheck": a receive-only health check. It changes nothing and sends no
+ * word to the DSP; it only watches, for about RXCHECK_MS ms, the state the
+ * radio task keeps while it receives (drivers/radio.c: the poll counters,
+ * the status words it files, the S-meter), then says in plain words whether
+ * the DSP is answering, whether its status words are arriving, and whether
+ * the S-meter is moving. If the DSP has stopped answering, it also puts a
+ * short note on the screen (menu_ui_note, the app only). Nothing here keys
+ * the transmitter. */
+#define RXCHECK_MS   800
+#define RXCHECK_STEP 40
+
+int cmd_rxcheck(int argc, char **argv)
+{
+    unsigned polls0, silent0, words0;
+    unsigned polls_got, silent_got, words_got, answered;
+    int smin = -1, smax = -1, reads = 0;
+
+    if (!radio.rx) {
+        say("rxcheck: the receiver is not set up (the DSP is not running)\n");
+        return CMD_OK;
+    }
+
+    polls0 = radio_link.polls;
+    silent0 = radio_link.silent;
+    words0 = radio_words_n;
+
+    /* watch for a while; the radio task keeps receiving meanwhile. The
+     * wait feeds the watchdog, as the other long console loops do. */
+    for (int t = 0; t <= RXCHECK_MS; t += RXCHECK_STEP) {
+        int s = radio.smeter;
+
+        if (s >= 0) {
+            if (smin < 0 || s < smin)
+                smin = s;
+            if (smax < 0 || s > smax)
+                smax = s;
+            reads++;
+        }
+        if (watchdog_feed)
+            watchdog_feed();
+        delay_ms(RXCHECK_STEP);
+    }
+
+    polls_got = radio_link.polls - polls0;
+    silent_got = radio_link.silent - silent0;
+    words_got = radio_words_n - words0;
+    answered = polls_got >= silent_got ? polls_got - silent_got : 0;
+
+    say("rxcheck: %lu polls in ~%d ms, %lu answered, %lu with no reply; %lu status words\n",
+        (unsigned long)polls_got, RXCHECK_MS, (unsigned long)answered,
+        (unsigned long)silent_got, (unsigned long)words_got);
+
+    if (words_got > 0 || answered > 0) {
+        say("the DSP is answering\n");
+    } else {
+        say("the DSP is NOT answering: no status words in ~%d ms (receive is dead)\n", RXCHECK_MS);
+        if (menu_ui_note)
+            menu_ui_note("DSP not answering: receive is dead");
+    }
+
+    if (reads == 0)
+        say("the S-meter has no reading yet\n");
+    else if (smax > smin)
+        say("the S-meter is moving (%03x..%03x)\n", smin, smax);
+    else
+        say("the S-meter is steady at %03x (a quiet band, or the receiver is stuck)\n", smin);
+
     return CMD_OK;
 }
 
