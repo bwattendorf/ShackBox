@@ -15,6 +15,7 @@
 #include "page_mem.h"
 #include "popup.h"
 #include "pota.h"                       /* pota_band */
+#include "qso_time.h"
 #include "radio.h"
 #include "settings.h"
 #include "shackbox_contest.h"
@@ -69,22 +70,14 @@ static const struct contest_preset *preset(void)
     return contest_preset(b ? b->set.preset : CONTEST_FD);
 }
 
-/* the GPS's UTC now: YYYYMMDD, HHMMSS; 0 if not known */
+/* the UTC now, through the logbook's one time rule (qso_time.c): date
+ * YYYYMMDD, time HHMMSS, 0 if not known. The contest page still logs only
+ * with a current GPS time (source 'G'), as it did before. */
 static int utc_now(uint32_t *date, uint32_t *time)
 {
-    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS, at;
-    int y, mo, d, hh, mm, ss;
+    char src;
 
-    if (!timeset_ok(&gps, now))
-        return 0;
-    do {
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    *date = (uint32_t)(y * 10000 + mo * 100 + d);
-    *time = (uint32_t)(hh * 10000 + mm * 100 + ss);
-    return y >= 2000;
+    return qso_time_now(date, time, &src) && src == 'G';
 }
 
 /* the mode a contact made now is logged in, "" none */

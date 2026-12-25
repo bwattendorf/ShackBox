@@ -14,6 +14,7 @@
 #include "pota_card.h"
 #include "pota_spot.h"
 #include "pota_ui.h"
+#include "qso_time.h"
 #include "radio.h"
 #include "settings.h"
 #include "theme.h"
@@ -81,22 +82,14 @@ static int prog_i(void)
     return st.prog == POTA_PROG_SOTA;
 }
 
-/* the GPS's UTC now: YYYYMMDD, HHMMSS; 0 if not known */
+/* the UTC now, through the logbook's one time rule (qso_time.c): date
+ * YYYYMMDD, time HHMMSS, 0 if not known. The POTA page still logs only with
+ * a current GPS time (source 'G'), as it did before. */
 static int utc_now(uint32_t *date, uint32_t *time)
 {
-    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS, at;
-    int y, mo, d, hh, mm, ss;
+    char src;
 
-    if (!timeset_ok(&gps, now))
-        return 0;
-    do {
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    *date = (uint32_t)(y * 10000 + mo * 100 + d);
-    *time = (uint32_t)(hh * 10000 + mm * 100 + ss);
-    return y >= 2000;
+    return qso_time_now(date, time, &src) && src == 'G';
 }
 
 static int64_t unix_now(void)
