@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 16:53 ET. "Based on" comes from
+Checked against GitHub 2026-12-25, about 18:02 ET. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -12,15 +12,15 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | Branch | Based on | Status |
 |---|---|---|
 | `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (9703cb5b and later): every transmit feature open, 100 %. 9703cb5b builds for the radio; its full test is running. Still to come: the code plug transmit fixes (one serious finding in their safety review, being fixed) and the jobs below |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (2006f5f2): every transmit feature open, 100 %. Builds for the radio; full test 19.2 million checks, the one failure fixed; screen tests all pass. Not on a radio yet. Still to come: the code plug and online update fixes (on the laptop) and the jobs below |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
 | `b4-log-rules` | `beta4` | in RC-next |
 | `b4-log-tq8` | `beta4` | in RC-next |
 | `b4-log-awards-fix` | `b4-rc-next` | in RC-next |
-| `b4-log-store` | `b4-log-base` | started 16:30 ET by the phone; four later logging jobs wait for it |
-| `b4-log-cert` | `b4-log-base` | started 16:40 ET by the phone; `b4-log-upload` waits for it |
+| `b4-log-store` | `b4-log-base` | started 16:30 ET: commits, no report yet; four later logging jobs wait for it |
+| `b4-log-cert` | `b4-log-base` | started 16:40 ET: commits, no report yet; `b4-log-upload` waits for it |
 | `b4-merge-2` | `b4-integration` | in RC |
 | `b4-lang-size` | `b4-integration` | in RC |
 | `b4-app-exit` | `b4-integration` | in RC |
@@ -29,19 +29,20 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-rc-plan` | `b4-integration` | in RC |
 | `b4-review-update` | `b4-integration` | report-only; in RC |
 | `b4-ui-deep` | `b4-integration` | in RC-next; no UI faults found (107 pages, 8025 inputs) |
-| `b4-update-fix` | `b4-integration` (meant to be `b4-rc`: merge with care) | started: commits, no report yet; branched off `b4-integration`: merge with care |
+| `b4-update-fix` | `b4-integration` | in RC-next. A second safety review found more to fix (the automatic way back); being fixed on the laptop. **No update is signed yet** |
 | `b4-review-digi` | `b4-aprs-tx` | report-only; findings fixed by `b4-digi-fix` |
 | `b4-review-roots` | `b4-wifi-roots` | report-only; findings fixed by `b4-roots-fix` |
 | `b4-digi-fix` | `b4-aprs-tx` | in RC-next |
 | `b4-roots-fix` | `b4-wifi-roots` | in RC-next (OFF by default) |
-| `b4-rc-test` | `b4-rc` | started: fixes pushed, no report yet; **gate**. Its ALE fix is already in RC-next |
+| `b4-rc-test` | `b4-rc` | in RC-next; **gate passed** (computers only, no radio) |
 | `b4-rc-txreview` | `b4-rc` | in RC-next; **gate passed**: nothing Critical, High or Medium |
 | `b4-review-fixes` | `b4-rc` | report-only, done: merge both fix branches |
 | `b4-net-nxdn-p25` | `b4-rc` | in RC-next. P25 and NXDN reflectors: caller IDs only, no sound and no talk (no permitted description of the voice part) |
 | `b4-net-voice` | `b4-rc` | in RC-next, with its room handling fixed and the page linked into the radio's program |
-| `b4-rc-docs` | `b4-rc` | started: commits, no report yet; must also say the transmit features ship open |
-| `b4-dv-lab` | `b4-rc-next` | started 17:05 ET by the phone: a private test network, every mode and cross-mode pair end to end |
-| `b4-mmdvm-modem` | `b4-rc-next` | started 17:07 ET by the phone: research first, built only from a permitted description |
+| `b4-rc-docs` | `b4-rc` | in RC-next, corrected: the transmit features ship open |
+| `b4-dv-lab` | `b4-rc-next` | started 17:05 ET by the phone; nothing on GitHub yet. `b4-hotspot-auto` waits for it |
+| `b4-mmdvm-modem` | `b4-rc-next` | pushed; **not going into the release**: Bruce wants the radio to be the hotspot itself, not a modem for a Raspberry Pi |
+| `b4-hotspot-auto` | `b4-rc-next` + `b4-dv-lab` | **not started, hold**: the hotspot follows the handheld's mode by itself, several networks at once, with cross-mode |
 
 Standing notes:
 
@@ -55,7 +56,7 @@ Standing notes:
    `b4-rc-test` and `b4-rc-txreview` are read and anything serious is fixed.
 4. Every feature goes into this release; after that, bug fixes only
    (Bruce, 2026-12-25). Nothing merges to `master` or `beta4` by itself.
-5. No update is signed before `b4-update-fix` is merged and checked.
+5. No update is signed before the online update passes its next safety review.
 6. Logging: `b4-log-base` is already merged in `b4-rc-next`. Finished logging
    branches land there, `b4-log-store` before its four dependents. The
    `test_lang_card` failure exists on `b4-log-base` only.
