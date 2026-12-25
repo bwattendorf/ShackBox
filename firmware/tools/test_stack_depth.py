@@ -227,8 +227,19 @@ via = via.group(1).split(",") if via else []
 ok("--via dsp_task=$(DSP_VIA)" in mk, "Makefile: STACK_CHECK with the dsp task's calls by pointer")
 hooks = set()
 for f in sorted((SRC / "app").glob("*.c")):
-    hooks |= set(re.findall(r"\bradio_(?:tx_check|tx_dv|net_poll|net_ptt) = ([a-z]\w*);", f.read_text(encoding="utf-8")))
-ok(len(hooks) >= 4 and hooks <= set(via), "Makefile DSP_VIA: every one set in app/: %s" % sorted(hooks - set(via)))
+    hooks |= set(re.findall(r"\bradio_(?:tx_check|tx_dv|tx_cc|cp_leave|dmr_cc|net_poll|net_ptt) = ([a-z]\w*);", f.read_text(encoding="utf-8")))
+ok(len(hooks) >= 7 and hooks <= set(via), "Makefile DSP_VIA: every one set in app/: %s" % sorted(hooks - set(via)))
+# every function pointer of the radio task's in radio.h is one of those looked for here
+ptrs = set(re.findall(r"^extern [^;\n]*\(\*\s*(?:volatile )?radio_(\w+)\)\(", (SRC / "drivers" / "radio.h").read_text(encoding="utf-8"), re.M))
+ok(ptrs == {"tx_check", "tx_dv", "tx_cc", "cp_leave", "dmr_cc", "net_poll", "net_ptt"}, "radio.h's pointers: %s" % sorted(ptrs))
+# an app's radio task: cp_kit.c's; the settings saved: settings_card's
+ok(re.search(r"^kit_dsp = .* --via left,", mk, re.M) is not None
+   and "radio_cp_leave = left;" in (SRC / "app" / "cp_kit.c").read_text(encoding="utf-8"), "Makefile kit_dsp: cp_kit.c's left()")
+card = set()
+for f in sorted((SRC / "app").glob("*.c")):
+    card |= set(re.findall(r"\bsettings_card = ([a-z]\w*);", f.read_text(encoding="utf-8")))
+ok(card and all("--via %s=%s" % (t, c) in mk for t in ("remote_task", "power_task") for c in card),
+   "Makefile: what saves the settings calls %s" % sorted(card))
 ok(re.search(r"^app_stacks = .*(\\\n.*)*&& \$\(call kit_dsp,\$\(1\)\)", mk, re.M) is not None and "$$(call kit_dsp,$(1)) &&" in mk
    and mk.count("$(call app_stacks,") == mk.count("\n$(eval $(call image,apps/"), "Makefile: every app's radio task checked")
 m = re.search(r"^STACK_CHECK := --all \. (\d+) ", mk, re.M)

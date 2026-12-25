@@ -257,8 +257,9 @@ space := $(subst ,, )
 # the kit's radio task (app_kit.c dsp_task), as deep as in ShackBox: its
 # stack with 2 kB for a switch or an interrupt, and an AUDIO mode's stop,
 # called by pointer (its own samples: xara_tx.c, 28 bytes); a page app's
-# AUDIO modes' by name (apps/pages.mk NAME_AUDIO)
-kit_dsp = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf dsp_task apps/kit/app_kit.c:KIT_DSP_STACK 2048 --via $(or $($(1)_AUDIO),log_write)
+# AUDIO modes' by name (apps/pages.mk NAME_AUDIO); off a code plug channel,
+# app/cp_kit.c left() by radio_cp_leave
+kit_dsp = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf dsp_task apps/kit/app_kit.c:KIT_DSP_STACK 2048 --via left,$(or $($(1)_AUDIO),log_write)
 # $(1)'s stacks at its link: the kit's radio task; the kit's gui task with the hooks it calls by
 # app_def's pointers ($(2)), LVGL's recursion as ShackBox's (STACK_CHECK
 # below); and the app's own task: TASK FILE:SIZE SPARE ... ($(3))
@@ -472,9 +473,11 @@ RAM_MARGIN := 32768
 # decoders' callbacks on top; LVGL draws objects inside objects (refr_obj,
 # taken 16 deep) and lib/json.c nests up to its MAX_DEPTH 32. The dsp task
 # (the radio) calls by pointer: radio_tx_check and radio_tx_dv at a key-up,
-# Terminal's radio_net_poll and radio_net_ptt, an AUDIO mode's samples
-DSP_VIA := menu_ui_tx_missing,cp_tune_sends,nt_poll,ptt_edge,vmem_up32,vmem_send_pcm
-STACK_CHECK := --all . 2048 --via dig_task=cw_text --via dsp_task=$(DSP_VIA) --deep refr_obj=16,value=33
+# Terminal's radio_net_poll and radio_net_ptt, an AUDIO mode's samples, a
+# code plug channel's left(), its color code sent and those decoded. The
+# settings saved (the remote and power tasks) call settings_card: to_card()
+DSP_VIA := menu_ui_tx_missing,cp_tune_sends,cp_tune_sends_cc,left,dvf_dmr_codes,nt_poll,ptt_edge,vmem_up32,vmem_send_pcm
+STACK_CHECK := --all . 2048 --via dig_task=cw_text --via dsp_task=$(DSP_VIA) --via remote_task=to_card --via power_task=to_card --deep refr_obj=16,value=33
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
                 kbd_page=wifi/kbd_page.html \
