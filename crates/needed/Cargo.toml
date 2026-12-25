@@ -1,0 +1,11 @@
+[package]
+name = "needed"
+description = "no_std award-rules engine for ShackBox: one place that knows which contact counts for which award and why not. A data-driven rule table per award and variant, a stateless classify() with one reason code when a contact does not count, a compact worked/confirmed store in caller-lent memory (version, log id, CRC), evaluate() that reports per-award status and the one flag to show, and an AWARDS.TXT reader. No network code; nothing transmits; it only reads the log."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+logbook = { path = "../logbook" }
+awards = { path = "../awards" }
