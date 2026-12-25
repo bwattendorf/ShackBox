@@ -246,11 +246,26 @@ def test_launch():
     one([], [], "between the log and the stacks", dict(B, RAM_LAUNCH=B["RAM_STACK"] - size + 4))
 
 
+def test_rules():
+    """every app src/Makefile builds (APPS) has the check on its own ELF
+    in its image rule, as XARA.BIN's"""
+    import re
+    mk = (SRC / "Makefile").read_text()
+    m = re.search(r"^APPS\s*:=\s*(.*)$", mk, re.M)
+    apps = re.findall(r"apps/(\w+)\.BIN", m.group(1)) if m else []
+    ok(len(apps) >= 1, "src/Makefile's APPS read")
+    for a in apps:
+        rule = re.search(r"\$\(eval \$\(call image,apps/%s\.BIN,(.*?)--app %s " % (a, a), mk, re.S)
+        ok(rule is not None and ("stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/%s.elf" % a) in rule.group(1),
+           "%s.BIN's rule checks %s.elf with stage_mem.py --app" % (a, a))
+
+
 test_header()
 test_launch()
 test_app_bin()
 test_sections()
 test_boot()
 test_apps()
+test_rules()
 print(f"test_stage_mem.py: {checks} checks, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -421,6 +421,10 @@ SET > Function's Auto Power OFF. Wanted:
 - Receiver power save like stock's: the receiver duty-cycled while the
   channel stays quiet (off, 1:1, 1:4, 1:8), never during scan, FT8 or a
   decoder that needs every sample, off while transmitting.
+- (Taken out again on 2026-12-24, before beta.3: WFI stops the CPU cycle
+  counter that ticks() keeps time with, so the transmit time-out and the log
+  ran at about a quarter speed. It comes back in beta.4 with a clock that
+  runs through the wait.)
 - The ARM idling between ticks (FreeRTOS idle, WFI), and the SHARC and
   FPGA kept from busy work while asleep, where that is known to be safe.
 - Wi-Fi, Bluetooth and GPS off on battery when nothing uses them (each a

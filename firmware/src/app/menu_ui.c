@@ -131,6 +131,10 @@ enum icon {
     I_WLGW,                             /* WL GW: a mast and a letter (DV GW has the cloud) */
     I_DIGITAL,                          /* MENU 2's DIGITAL: bits (PRESETS has the stacked cards) */
     I_JS8,                              /* JS8: a chat bubble */
+    /* the APPS list's own (menu_ui_app_icon) */
+    I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
+    I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
+    I_JT9,                              /* JT9: nine slow tones under a minute's arc */
 };
 
 static lv_layer_t *ilayer;
@@ -467,6 +471,36 @@ static void draw_digi_icon(enum icon ic)
         rect(8, 16, 11, 11, 2, 1);
         rect(21, 16, 11, 11, 2, 0);
         break;
+    case I_CWSKIM:                      /* many CW signals read at once: rows of Morse, a magnifier on them */
+        rect(1, 3, 4, 4, 2, 1);
+        rect(7, 3, 10, 4, 2, 1);
+        rect(1, 12, 10, 4, 2, 1);
+        rect(13, 12, 4, 4, 2, 1);
+        rect(1, 21, 4, 4, 2, 1);
+        rect(7, 21, 4, 4, 2, 1);
+        arc(27, 13, 8, 0, 360, 2);
+        ln(33, 19, 39, 27, 3);
+        break;
+    case I_WEFAX: {                     /* a weather chart: the page, two isobars, the line being drawn */
+        static const int8_t bar1[] = { 6, 9, 14, 6, 22, 9, 30, 7 };
+        static const int8_t bar2[] = { 6, 17, 13, 14, 21, 18, 30, 15 };
+
+        rect(2, 1, 32, 28, 2, 0);
+        poly(bar1, 4, 1);
+        poly(bar2, 4, 1);
+        ln(5, 24, 31, 24, 3);
+        ln(35, 24, 39, 24, 2);
+        break;
+    }
+    case I_JT9:                         /* nine slow tones, a minute's arc over them */
+        for (int i = 0; i < 9; i++) {
+            static const int tone[] = { 3, 0, 5, 2, 8, 1, 6, 4, 7 };
+
+            ln(2 + i * 4, 28 - tone[i] * 2, 4 + i * 4, 28 - tone[i] * 2, 2);
+        }
+        arc(20, 11, 9, 180, 360, 2);
+        ln(20, 11, 20, 4, 2);
+        break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -623,7 +657,7 @@ static void on_icon_draw(lv_event_t *e)
 /* the APPS list's rows (apps_ui.c): an app's picture at the row's left */
 static void on_app_icon_draw(lv_event_t *e)
 {
-    static const uint8_t pic[] = { I_APPS, I_ARQ, I_CLOCK, I_VOICE };     /* APPS_ICON_* (apps.h) */
+    static const uint8_t pic[] = { I_APPS, I_ARQ, I_CLOCK, I_VOICE, I_JS8, I_CWSKIM, I_WEFAX, I_JT9 };  /* APPS_ICON_* (apps.h) */
     lv_obj_t *o = lv_event_get_target(e);
     unsigned ic = (unsigned)(uintptr_t)lv_event_get_user_data(e);
     lv_area_t a;

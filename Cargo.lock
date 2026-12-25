@@ -474,6 +474,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mqtt"
+version = "0.1.0"
+
+[[package]]
 name = "msk144"
 version = "0.1.0"
 dependencies = [

@@ -85,7 +85,10 @@ impl<const S: usize> Assembler<S> {
 
     /// Open messages (for a display of what is arriving): frequency, text.
     pub fn pending(&self) -> impl Iterator<Item = (f32, &[u8])> {
-        self.open.iter().filter(|o| o.used).map(|o| (o.freq_hz, o.text.as_bytes()))
+        self.open
+            .iter()
+            .filter(|o| o.used)
+            .map(|o| (o.freq_hz, o.text.as_bytes()))
     }
 
     /// Take a frame heard at `now_s` on `freq_hz` with frame type `kind`

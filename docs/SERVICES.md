@@ -59,7 +59,7 @@ Log needs an application API key before any direct upload.
 | Heil Sound | The "K9EID" microphone EQ preset, in memory of Bob Heil, K9EID | Courtesy | Asked 2026-12-24 by the web form at heilhamradio.com/contact; no answer yet. Renamed "Presence" if they object |
 | EA5HVK (VARA) | XARA (VARA-compatible) at the free speeds; ask whether a user who bought VARA may use those paid speeds in ShackBox with their own licence login | Ask first | Asked 2026-12-24 by email; no answer yet. The paid speeds stay OFF and are never claimed until EA5HVK says yes in writing |
 | x0rro (XARA, MIT) | The ported XARA code, notice kept | Not needed | MIT; provenance doubt accepted by Bruce (2026-12-18) |
-| codec2 (LGPL-2.1) | FreeDV, fetched at build time, not in this release | Not needed | Licence accepted by Bruce (2026-12-22) |
+| codec2 (LGPL-2.1) | FreeDV, fetched at build time, linked into the app FREEDV.BIN | Not needed | Licence accepted by Bruce (2026-12-22) |
 | nemanjan00 (IC-705 emulator) | Used as a tool only; no licence stated; no code copied | Courtesy | Not asked |
 
 The full list of every outside piece of code and data, with its licence:

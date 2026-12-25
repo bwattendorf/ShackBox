@@ -30,7 +30,8 @@ enum { APPS_IDLE, APPS_SCANNING, APPS_LISTED, APPS_STARTING };
 
 /* the picture the APPS list shows by an app's file (menu_ui_app_icon):
  * the known apps their own, any other the generic one */
-enum { APPS_ICON_APP, APPS_ICON_XARA, APPS_ICON_HAMCLOCK, APPS_ICON_FREEDV };
+enum { APPS_ICON_APP, APPS_ICON_XARA, APPS_ICON_HAMCLOCK, APPS_ICON_FREEDV, APPS_ICON_JS8, APPS_ICON_CWSKIM,
+       APPS_ICON_WEFAX, APPS_ICON_JT9 };
 int apps_icon(const char *file);
 
 /* gui task: list the folder again */

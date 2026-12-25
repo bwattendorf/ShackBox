@@ -221,6 +221,7 @@ define image
 $(OUT)/$(1): $(2) $(3)
 	@mkdir -p $$(dir $$@)
 	$(CC) $(CFLAGS) -T $(3) $(2) $$(LDLIBS) -o $$(basename $$@).elf
+	@python3 ../tools/c_math.py --check $(NM) $$(basename $$@).elf $(2)
 	$(5)
 	$(OBJCOPY) -O binary $$(basename $$@).elf $$(basename $$@).raw
 	$(if $(7),$(7),$(MKBOOT)) $$(basename $$@).raw $$@ --load $(4) $(6)
@@ -291,7 +292,8 @@ JS8_SRC  := apps/js8/js8_app.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_sl
 # card's app list): no tile, nothing in APP.BIN.
 RXKIT_SRC := apps/rxkit/rx_feed.c apps/rxkit/rx_ui.c
 # WEFAX (apps/wefax/wefax_run.h): HF weather fax charts on the screen
-WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c $(RXKIT_SRC) $(KIT_SRC)
+WEFAX_SRC := apps/wefax/wefax_app.c apps/wefax/wefax_run.c apps/wefax/wefax_kit.c \
+             $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # JT9 (apps/weak/weak_run.h): JT9 receive, the slots cut by UTC (the
 # hand-over's, then the app's own GPS); MSK144 and FST4W (our own codes)
 # compiled out (WEAK_OWN_CODES 0); the kit with a 512 KB FreeRTOS heap for
@@ -334,9 +336,16 @@ $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf,\
     --app HAMCLOCK --app-version 0.1))
+# js8_task's stack against the library's deepest (setting it up is over 9 KB,
+# a decode about 15): it was 8 KB once and hung at the start (2026-12-25).
+# Core's slice_error_fail, a panic, calls itself: only its own frame counted
+JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JS8.BIN,$(call objs,$(JS8_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf js8_task apps/js8/js8_app.c:STACK \
+       4096 --via push12k --stop $(JS8_STOP),\
     --app JS8 --app-version 0.1 --app-tx))
 # FREEDV.BIN: its heap is its own (.bss): nothing more needed from the spans; its
 # modem task's stack against the deepest codec2 goes (the receiver's and
@@ -348,7 +357,14 @@ FDV_VIA := fdv_rx_start,fdv_rx_samples,fdv_tx_start,fdv_tx_sample,fdv_tx_stop,pc
 # source: their own fixed frame counted, the arrays not. Hence 16 KB
 # wanted left over, not 2 KB; "fdv" on the console says what was used
 FDV_VLA := ofdm_generate_preamble,gp_interleave_bits,freedv_comprx,freedv_bits_to_speech,freedv_comp_short_rx_ofdm,freedv_comptx
-$(OUT)/apps/FREEDV.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LIBM) $(LDLIBS)
+# codec2 is C with maths: libm's functions, not the library's hard-float ones
+# of the same names, so it links a copy of the library with those renamed
+SBX_MODES_FDV := $(OUT)/apps/sbx_modes_fdv.a
+$(SBX_MODES_FDV): $(wildcard $(SBX_MODES_LIB)) ../tools/c_math.py
+	@mkdir -p $(dir $@)
+	python3 ../tools/c_math.py --rename $(NM) $(OBJCOPY) $(SBX_MODES_LIB) $@
+$(OUT)/apps/FREEDV.BIN: $(SBX_MODES_FDV)
+$(OUT)/apps/FREEDV.BIN: LDLIBS := $(SBX_MODES_FDV) -Wl,--no-warn-mismatch $(LIBM) $(LDLIBS)
 $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/FREEDV.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/FREEDV.elf && \
@@ -361,14 +377,20 @@ $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0
 # bound; "skim" on the console says how much of it was never used
 $(OUT)/apps/CWSKIM.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0 && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf,\
     --app CWSKIM --app-version 0.1))
 # WEFAX.BIN: the receiver's 62 KB lent from the app's .bss, the chart's rows
 # (WEFAX_ROWS x WEFAX_VIEW_W, 547 KB) and the screen's picture there too;
 # its task's stack as CWSKIM's ("wefax" says what was never used)
+# wefax_task's stack: the receiver is built on it (about 60 KB) before it goes
+# to its work area; it was 16 KB once (found 2026-12-25)
 $(OUT)/apps/WEFAX.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0 && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/WEFAX.elf && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/WEFAX.elf wefax_task apps/wefax/wefax_app.c:WEFAX_STACK \
+       8192 --via wefax_run_audio,\
     --app WEFAX --app-version 0.1))
 # JT9.BIN: the JT9 receiver in the library's shared work area in its .bss;
 # the decoder's task's stack has no static bound (the Rust decoder's
@@ -378,11 +400,14 @@ $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x2
 $(OUT)/apps/JT9.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
-     ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_',\
+     ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf,\
     --app JT9 --app-version 0.1))
-# the page apps, each the same way: no --app-tx (none asks for a transmission)
+# the page apps, each the same way: no --app-tx (none asks for a transmission).
+# Their C may have maths (SAT, FOX): libm's, by the renamed library as FREEDV's
 define page_app
-$(OUT)/apps/$(1).BIN: LDLIBS := $$(SBX_MODES_LIB) -Wl,--no-warn-mismatch $$(LDLIBS)
+$(OUT)/apps/$(1).BIN: $$(SBX_MODES_FDV)
+$(OUT)/apps/$(1).BIN: LDLIBS := $$(SBX_MODES_FDV) -Wl,--no-warn-mismatch $$(LIBM) $$(LDLIBS)
 $$(eval $$(call image,apps/$(1).BIN,$$(call objs,$$($(1)_PAGE) $$(PAGE_KIT)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $$(NM) $$(OUT)/apps/$(1).elf --need 0 && \
      python3 ../tools/stage_mem.py $$(NM) $$(STAGE_MEM_H) --app $$(OUT)/apps/$(1).elf$$(if $$($(1)_STACK), && \
@@ -1054,6 +1079,12 @@ test:
 	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_web_names.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_web_names: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/c_math.py --self-test; s=$$?; \
+	[ $$s -le 1 ] || echo "test_c_math: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_audio_rate.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_audio_rate: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_apps_page.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_apps_page: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_fdv_heap.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_fdv_heap: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_fdv_text_readers.py; s=$$?; \

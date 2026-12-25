@@ -83,7 +83,9 @@ pub fn decode(llr: &[f32; N]) -> Option<Osd> {
     // Most reliable first; ties by position, as a stable sort would.
     order.sort_unstable_by(|&a, &b| {
         let (x, y) = (libm::fabsf(llr[a as usize]), libm::fabsf(llr[b as usize]));
-        y.partial_cmp(&x).unwrap_or(core::cmp::Ordering::Equal).then(a.cmp(&b))
+        y.partial_cmp(&x)
+            .unwrap_or(core::cmp::Ordering::Equal)
+            .then(a.cmp(&b))
     });
     let mut received = Row::default();
     for (k, &l) in llr.iter().enumerate() {

@@ -13,6 +13,10 @@
 //!   [`query::pskreporter`] and [`psk`]. PSKReporter asks that the same
 //!   data be retrieved no more than once every five minutes
 //!   ([`plan::PSK_MIN_INTERVAL_S`]); [`plan::Planner`] enforces that.
+//! - **PSKReporter over MQTT** (`mqtt.pskreporter.info`): the same spots
+//!   pushed live, which PSKReporter's author recommends over polling the
+//!   retrieve interface. See [`mqtt`] (the [`crate::mqtt`] module parses a
+//!   broker message; the `mqtt` *crate* is the firmware's MQTT client).
 //!
 //! The query only ever carries the operator's own call ([`callsign`]
 //! rejects anything that is not a plain callsign, so nothing can be
@@ -34,6 +38,7 @@ pub mod callsign;
 pub mod geo;
 pub mod grid;
 pub mod jsonrow;
+pub mod mqtt;
 pub mod plan;
 pub mod psk;
 pub mod query;

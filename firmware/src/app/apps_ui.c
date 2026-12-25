@@ -15,12 +15,24 @@
 #include "timeset.h"
 
 #define ROW_X 6
+/* a page of the list, two columns; every app the list holds is on one of
+ * the PAGES, by the MORE key or MULTI (tools/test_apps_page.py) */
+#define COLS  2
+#define ROWS  4
 #define ROW_W (DIG_UI_KEYS_X - 12)
-#define ROW_H 30
-#define ROWS  6
+#define COL_W ((ROW_W - COL_GAP) / COLS)
+#define COL_GAP 4
+#define ROW_TOP 44
+#define ROW_H 42
+#define ROW_GAP 3
+#define PLACES (ROWS * COLS)
+#define LINE_H 19                       /* ui_font_semi_14's */
+_Static_assert(2 * LINE_H <= ROW_H, "a row holds its two lines");
+#define PAGES 3
+_Static_assert(PLACES * PAGES >= APPS_MAX, "an app listed with no place on the pages");
 
 static struct {
-    lv_obj_t *root, *head, *row[ROWS], *start_l, *count;
+    lv_obj_t *root, *head, *row[PLACES], *start_l, *more, *more_l;
     void (*exit)(void);
     int built, state, n, pick, top;
     struct apps_entry list[APPS_MAX];
@@ -34,6 +46,7 @@ static void on_return(lv_event_t *e)
 }
 
 static void show(void);
+static void on_more(lv_event_t *e);
 
 static void on_row(lv_event_t *e)
 {
@@ -95,21 +108,25 @@ void apps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(u.head, ROW_X, top + 4);
     lv_obj_set_width(u.head, ROW_W);
     lv_label_set_long_mode(u.head, LV_LABEL_LONG_WRAP);
-    u.count = ui_text(root, &ui_font_semi_14, UI_FG, "");
-    lv_obj_align(u.count, LV_ALIGN_TOP_RIGHT, -(LV_HOR_RES - ROW_X - ROW_W), top + 24);
-    for (int i = 0; i < ROWS; i++) {
-        lv_obj_t *b = ui_box(root, ROW_X, top + 44 + i * (ROW_H + 4), ROW_W, ROW_H), *l;
+    for (int i = 0; i < PLACES; i++) {
+        lv_obj_t *b = ui_box(root, ROW_X + i / ROWS * (COL_W + COL_GAP),
+                             top + ROW_TOP + i % ROWS * (ROW_H + ROW_GAP), COL_W, ROW_H), *l;
 
         ui_tile_style(b, UI_TILE_NORMAL);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         l = ui_text(b, &ui_font_semi_14, UI_FG, "");
+        lv_obj_set_style_text_line_space(l, 0, 0);
+        lv_obj_set_size(l, COL_W - 54, 2 * LINE_H);     /* two lines: the name, then the rest */
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
         lv_obj_align(l, LV_ALIGN_LEFT_MID, 50, 0);      /* the app's picture before it (show) */
         lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
         u.row[i] = l;
     }
     key(top + 4, 50, on_start, tr(STR_APPS_START), &u.start_l);
     key(top + 60, 40, on_reload, tr(STR_APPS_RELOAD), 0);
+    u.more = key(top + 106, 40, on_more, "", &u.more_l);
+    lv_obj_add_flag(u.more, LV_OBJ_FLAG_HIDDEN);
     ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.built = 1;
     apps_scan();
@@ -120,14 +137,15 @@ static void show(void)
 {
     char t[96];
 
-    for (int i = 0; i < ROWS; i++) {
+    for (int i = 0; i < PLACES; i++) {
         lv_obj_t *box = lv_obj_get_parent(u.row[i]);
-        const struct apps_entry *e = &u.list[u.top + i < APPS_MAX ? u.top + i : 0];
+        const struct apps_entry *e;
 
         if (u.top + i >= u.n) {
             lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
             continue;
         }
+        e = &u.list[u.top + i];
         lv_obj_remove_flag(box, LV_OBJ_FLAG_HIDDEN);
         menu_ui_app_icon(box, apps_icon(e->file));     /* the picture of the app now on this row */
         lv_obj_invalidate(box);
@@ -135,18 +153,21 @@ static void show(void)
             char r[64];
 
             lv_snprintf(r, sizeof r, tr(STR_APPS_REFUSED), e->why);
-            lv_snprintf(t, sizeof t, "%s  %s", e->file, r);
+            lv_snprintf(t, sizeof t, "%s\n%s", e->file, r);
         } else {
-            lv_snprintf(t, sizeof t, "%s %s  %lu KB%s", e->name, e->version, (unsigned long)(e->size >> 10),
+            lv_snprintf(t, sizeof t, "%s\n%s  %lu KB%s", e->name, e->version, (unsigned long)(e->size >> 10),
                         e->flags & APP_F_TX ? "  TX" : "");
         }
         lv_label_set_text(u.row[i], t);
         lv_obj_set_style_text_color(u.row[i], ui_c(e->why ? UI_AMBER : u.top + i == u.pick ? UI_CYAN : UI_FG), 0);
     }
-    t[0] = 0;
-    if (u.n > ROWS)                     /* "1-6 / 9": there are more, by MULTI */
-        lv_snprintf(t, sizeof t, "%d-%d / %d", u.top + 1, u.top + ROWS < u.n ? u.top + ROWS : u.n, u.n);
-    lv_label_set_text(u.count, t);
+    if (u.n > PLACES) {                 /* the MORE key: "> 1/2", the page shown of how many */
+        lv_snprintf(t, sizeof t, "> %d/%d", u.top / PLACES + 1, (u.n + PLACES - 1) / PLACES);
+        lv_label_set_text(u.more_l, t);
+        lv_obj_remove_flag(u.more, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(u.more, LV_OBJ_FLAG_HIDDEN);
+    }
     if (u.state == APPS_SCANNING)
         lv_label_set_text(u.head, tr(STR_APPS_READING));
     else if (u.state == APPS_LISTED && !u.n)
@@ -157,15 +178,24 @@ static void show(void)
         lv_label_set_text(u.head, tr(STR_APPS_PICK));
 }
 
-/* the rows shown: those with the picked one among them */
+/* the page shown: the one with the picked app on it */
 static void in_view(void)
 {
-    if (u.pick >= 0 && u.pick < u.top)
-        u.top = u.pick;
-    if (u.pick >= u.top + ROWS)
-        u.top = u.pick - ROWS + 1;
-    if (u.top > u.n - ROWS)
-        u.top = u.n > ROWS ? u.n - ROWS : 0;
+    u.top = u.pick >= 0 ? u.pick / PLACES * PLACES : 0;
+}
+
+/* the MORE key: the next page, after the last the first; its first app that
+ * can start picked */
+static void on_more(lv_event_t *e)
+{
+    (void)e;
+    u.top = u.top + PLACES < u.n ? u.top + PLACES : 0;
+    for (int i = u.top; i < u.n && i < u.top + PLACES; i++)
+        if (!u.list[i].why) {
+            u.pick = i;
+            break;
+        }
+    show();
 }
 
 void apps_ui_dial(int steps)
@@ -185,14 +215,6 @@ void apps_ui_dial(int steps)
     }
     u.pick = i;
     in_view();
-    if (steps > 0 && u.n > ROWS) {      /* the refused at the end, still to be seen */
-        int k = i + 1;
-
-        while (k < u.n && u.list[k].why)
-            k++;
-        if (k >= u.n)
-            u.top = i >= 0 && i < u.n - ROWS ? i : u.n - ROWS;
-    }
     show();
 }
 

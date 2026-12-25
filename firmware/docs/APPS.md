@@ -26,7 +26,7 @@ tile; the app list already names each app by its own name and version):
 | App | What | Source | RAM (program) |
 |---|---|---|---|
 | **CWSKIM.BIN** (`src/apps/cwskim`) | CW skimmer: up to 16 CW signals in the passband, the calls heard calling spotted, alerts for the calls in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, NEXT through the ranked spots | sbx_skim_*, sbx_skimalert_* | 1,965,056 B |
-| **WEFAX.BIN** (`src/apps/wefax`) | HF weather fax charts drawn as they come (IOC 576/288, 60-240 LPM, slant measured) | sbx_wefax_* | 2,653,184 B |
+| **WEFAX.BIN** (`src/apps/wefax`) | HF weather fax charts drawn as they come (IOC 576/288, 60-240 LPM, slant measured) | sbx_wefax_* | 3,013,632 B |
 | **JT9.BIN** (`src/apps/weak`) | JT9 receive, 60 s slots cut by UTC (the hand-over's, then the app's own GPS) | sbx_jt9_* | 3,144,704 B |
 
 Why three apps and not one with pages: the hand-over carries a file

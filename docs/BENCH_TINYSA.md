@@ -1873,3 +1873,51 @@ Source for the console commands and the input limits: the tinySA wiki,
 (tinysa.org), read 2026-12-22. See `docs/PROVENANCE.md`. The tinySA
 firmware is GPL and was not read or copied; only its published text
 interface is used.
+
+---
+
+## Results at 100 %, night of 2026-12-24/25 (beta.3 candidate)
+
+Operator at the radio, 13.8 V, 50 dB / 50 W attenuator (about 49.7 dB with
+the cable) into the tinySA Ultra, Open705's test FPGA in our fixed2 build,
+3 s key-ups with rests. FM carrier; levels at the tinySA. Harmonics 2 to 5,
+where they are below 799 MHz.
+
+| Band | Po meter | Level | Worst harmonic | SWR | Build |
+|---|---|---|---|---|---|
+| 160 m 1.9 | 9.18 W | -9.2 dBm | -73.7 dBc | 1.1 | 6a4d35fe |
+| 80 m 3.8 | 8.00 W | -11.2 | -70.2 (earlier build) | 1.0 | 6a4d35fe |
+| 40 m 7.2 | 9.96 W | -11.8 | -70.6 | 1.0 | earlier |
+| 20 m 14.2 | 9.20 W | -11.3 | -66.5 | 1.0 | earlier |
+| 17 m 18.13 | 9.22 W | -11.3 | -70.1 | 1.0 | earlier |
+| 15 m 21.3 | 9.74 W | -11.8 | -67.6 | 1.0 | earlier |
+| 12 m 24.93 | 6.03 W | -13.9 | -68.1 | 1.0 | earlier |
+| 10 m 29.6 | 9.96 W | -10.9 | -69.0 | 1.0 | earlier |
+| 6 m 52.525 | 9.94 W | -11.4 | -63.0 | 1.0 | earlier |
+| 2 m 146.52 | 8.67 W | -12.0 | -65.8 | 1.0 | earlier |
+| 70 cm 446.0 | 9.62 W | -11.9 | not measured | 1.0 | 6a4d35fe |
+
+"Earlier" is the build before 6a4d35fe, which changed only the idle wait
+(below); nothing in the transmit path.
+
+**Key-up time.** On the earlier build the radio's clock stopped while the
+processor waited, and an 80 m key-up of 3 s was still on when it was checked
+over 4 s later. On 6a4d35fe the tinySA, timed by the laptop, saw the carrier
+end by itself after about 3 s on 2 m, 70 cm, 80 m and 160 m.
+
+**SSB, 1500 Hz tone at 100 %.** Opposite sideband about -55 to -60 dBc on 40,
+30, 20, 10 and 6 m and 70 cm; carrier about -60 dBc (20 m, 2600 Hz tone: at
+1500 Hz the tinySA's 0.3 kHz filter hides it). A shelf near -50 dBc from
+about 3.5 kHz off the tone moves with the tone; its source is not known.
+
+**Open: 2 m and 80 m opposite sideband** (target: more than 50 dB down).
+tinySA held on the spot, median (worst single reading):
+
+| | 2 m | 80 m |
+|---|---|---|
+| 25 %, tinySA attenuator 20 dB | -61 (-57) | -62 (-58) |
+| 100 %, 20 dB | -53 (-44) | -55 (-39) |
+| 100 %, 30 dB | -60 (-44) | not recorded |
+
+The tone's own reading jumped by 8 to 11 dB in the same key-ups at 100 %, so
+the tinySA is the first suspect; the radio is not ruled out. After beta.3.

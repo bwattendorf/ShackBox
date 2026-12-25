@@ -84,7 +84,9 @@ impl Table {
         let count = self.count();
         let max = (0..count).map(|i| self.word(i).len()).max().unwrap_or(0);
         if max > MAX_WORD {
-            return Err(format!("a word of {max} bytes; the reader takes {MAX_WORD}"));
+            return Err(format!(
+                "a word of {max} bytes; the reader takes {MAX_WORD}"
+            ));
         }
         if (0..count).any(|i| self.word(i).is_empty()) {
             return Err("an empty word".into());
@@ -93,7 +95,14 @@ impl Table {
         sorted.sort_by(|&a, &b| self.word(a).cmp(self.word(b)).then(a.cmp(&b)));
         let mut f = Vec::with_capacity(HEADER + 8 * count as usize + self.text.len());
         f.extend_from_slice(MAGIC);
-        for v in [count, self.text.len() as u32, max as u32, self.digest(), 0, 0] {
+        for v in [
+            count,
+            self.text.len() as u32,
+            max as u32,
+            self.digest(),
+            0,
+            0,
+        ] {
             f.extend_from_slice(&v.to_le_bytes());
         }
         for &o in &self.offsets {

@@ -21,7 +21,7 @@ import crypto from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { build } from '../../site/install/js/pipeline.js';
-import { zipParts, concat, planCard, writeCard } from '../../site/install/js/card.js';
+import { zipParts, concat, planCard, writeCard, loadRelease } from '../../site/install/js/card.js';
 import { UNTESTED_PACKAGES } from '../../site/install/js/ic705.js';
 import { MemoryDir } from './memfs.mjs';
 
@@ -76,7 +76,7 @@ const packages = args.filter((_, i) => i !== zi && i !== zi + 1 && (fi < 0 || (i
 console.log(`shackbox_setup.py from ${FW}`);
 const rel = unzip(zipFile);
 const release = { files: {}, hook: new Uint8Array(rel['tools/hook/hook.bin']), version: 'test' };
-for (const n of ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP']) {
+for (const n of ['BOOT.BIN', 'APP.BIN', 'DSPPROG.BIN', 'WORLD.MAP', 'FPGATEST.BIN', 'FPGA/VA3BPF.BIN']) {
   if (rel['IC-705/' + n]) release.files[n] = new Uint8Array(rel['IC-705/' + n]);
 }
 // the release's apps, sorted, after the card files (card.js loadRelease, shackbox_setup.release_files)
@@ -86,6 +86,18 @@ console.log(`apps in the release: ${apps.length ? apps.join(', ') : 'none'}`);
 
 let checks = 0, failed = 0;
 const ok = (cond, what) => { checks++; if (!cond) { failed++; console.log('FAIL: ' + what); } else console.log('ok:   ' + what); };
+
+// what the site itself serves (site/card/, through the page's own loader) is this zip's files
+{
+  const at = (n) => path.join(TOP, 'site', 'card', n);
+  const site = await loadRelease(async (n) => (fs.existsSync(at(n)) ? new Uint8Array(fs.readFileSync(at(n))) : null),
+    async (n) => (fs.existsSync(at(n)) ? fs.readFileSync(at(n), 'utf8') : null));
+  ok(JSON.stringify(Object.keys(site.files).sort()) === JSON.stringify(Object.keys(release.files).sort()),
+    `site/card (${site.version}) has the zip's card files, no more and no less`);
+  ok(Object.entries(release.files).every(([n, d]) => site.files[n] && Buffer.compare(Buffer.from(site.files[n]), Buffer.from(d)) === 0),
+    'site/card: each one byte-identical to the zip\'s');
+  ok(Buffer.compare(Buffer.from(site.hook), Buffer.from(release.hook)) === 0, 'site/card: the same hook.bin');
+}
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-real-'));
 try {

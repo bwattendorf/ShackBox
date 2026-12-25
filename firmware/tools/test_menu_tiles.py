@@ -22,7 +22,8 @@ nothing. The checks (the pages and icons audit, 2026-12-24):
     draw_digi_icon), and every DIGITAL mode has its own case in
     digi_icon, none left to the default.
   - The APPS list draws a picture by each row's app (menu_ui_app_icon): a
-    picture a known app (APPS_ICON_* in apps.h), each different and drawn.
+    picture a known app (APPS_ICON_* in apps.h), each different and drawn,
+    and every app src/Makefile builds one of them.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -219,6 +220,17 @@ def check_apps(src):
         check(p in drawn, "the app picture %s has its own drawing" % p)
     check("menu_ui_app_icon(" in apps_ui and "apps_icon(" in apps_ui,
           "apps_ui.c draws each row's picture by its app (menu_ui_app_icon(apps_icon(...)))")
+    # every app src/Makefile builds (APPS) has its own picture: its file's
+    # name (SDP_APP_*, fs/sd_paths.h) in apps_icon's table
+    mk = read(src, "Makefile")
+    m = re.search(r"^APPS\s*:=\s*(.*)$", mk, re.M)
+    built = re.findall(r"apps/(\w+\.BIN)", m.group(1)) if m else []
+    check(len(built) >= 1, "src/Makefile's APPS read")
+    sdp = dict((v, k) for k, v in re.findall(r'#define\s+(SDP_APP_\w+)\s+"([^"]+)"', read(src, "fs/sd_paths.h")))
+    known = block_of(nocomment(read(src, "app/apps.c")), "int apps_icon(", "\n}")
+    for f in built:
+        check(f in sdp and re.search(r"\{\s*%s\s*,\s*APPS_ICON_\w+\s*\}" % sdp[f], known) is not None,
+              "%s (built by src/Makefile) has its own picture in apps_icon" % f)
 
 
 def main():

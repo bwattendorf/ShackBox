@@ -143,11 +143,15 @@ mod tests {
                 sr += a * ang.cos() - b * ang.sin();
                 si += a * ang.sin() + b * ang.cos();
             }
-            let e = ((buf[2 * k] as f64 - sr).powi(2) + (buf[2 * k + 1] as f64 - si).powi(2)).sqrt();
+            let e =
+                ((buf[2 * k] as f64 - sr).powi(2) + (buf[2 * k + 1] as f64 - si).powi(2)).sqrt();
             worst = worst.max(e);
             scale = scale.max((sr * sr + si * si).sqrt());
         }
-        assert!(worst < 1e-4 * scale.max(1.0) * (n as f64).log2(), "{n}: worst {worst} of {scale}");
+        assert!(
+            worst < 1e-4 * scale.max(1.0) * (n as f64).log2(),
+            "{n}: worst {worst} of {scale}"
+        );
     }
 
     #[test]

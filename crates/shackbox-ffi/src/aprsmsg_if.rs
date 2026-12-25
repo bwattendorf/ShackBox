@@ -507,6 +507,146 @@ pub extern "C" fn sbx_aprs_msg_post_delete(slot: c_int) -> c_int {
     }
 }
 
+// ---- conversation threads ------------------------------------------------
+
+/// How many correspondents have a direct-message thread.
+#[no_mangle]
+pub extern "C" fn sbx_aprs_msg_thread_count() -> c_int {
+    mb().thread_count() as c_int
+}
+
+/// Write the `n`-th correspondent's callsign (0 = most recent activity)
+/// into `buf` (`cap` bytes, NUL-terminated). 0, or -1 if there is no such
+/// thread or `buf` is NULL / too small.
+///
+/// # Safety
+/// `buf` points to `cap` writable bytes (or is NULL).
+#[no_mangle]
+pub unsafe extern "C" fn sbx_aprs_msg_thread_call(n: c_int, buf: *mut c_char, cap: c_int) -> c_int {
+    let Some(who) = usize::try_from(n).ok().and_then(|n| mb().thread_call(n)) else {
+        return -1;
+    };
+    if buf.is_null() || cap <= 0 {
+        return -1;
+    }
+    if who.as_bytes().len() + 1 > cap as usize {
+        return -1;
+    }
+    // SAFETY: checked non-null and cap > 0.
+    let dst = unsafe { core::slice::from_raw_parts_mut(buf, cap as usize) };
+    copy_z(dst, who.as_bytes());
+    0
+}
+
+/// Direct messages in the thread with `who`, or -1 for a bad call.
+///
+/// # Safety
+/// `who` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_aprs_msg_thread_len(who: *const c_char) -> c_int {
+    // SAFETY: the caller's string.
+    match unsafe { bytes(who) }.and_then(Call::new) {
+        Some(c) => mb().thread_len(&c) as c_int,
+        None => -1,
+    }
+}
+
+/// Unread incoming messages in the thread with `who`, or -1 for a bad call.
+///
+/// # Safety
+/// `who` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_aprs_msg_thread_unread(who: *const c_char) -> c_int {
+    // SAFETY: the caller's string.
+    match unsafe { bytes(who) }.and_then(Call::new) {
+        Some(c) => mb().thread_unread(&c) as c_int,
+        None => -1,
+    }
+}
+
+/// One line of a conversation thread.
+#[repr(C)]
+pub struct SbxAprsMsgThread {
+    pub text: [c_char; 68],
+    /// The message number, or "" when unnumbered.
+    pub id: [c_char; 6],
+    /// 1 our message, 0 theirs.
+    pub outgoing: u8,
+    /// Incoming only: still unread.
+    pub unread: u8,
+    /// Outgoing: SBX_APRS_MSG_OUT_*; incoming: 0xFF.
+    pub state: u8,
+    /// Outgoing: sends so far; incoming: 0.
+    pub tries: u8,
+    /// Its inbox slot (incoming) or outbox slot (outgoing).
+    pub slot: u16,
+    /// Incoming: arrival time; outgoing: 0.
+    pub at_ms: u32,
+}
+
+/// The `i`-th message of the thread with `who`, oldest first. 0, or -1 for
+/// a bad call, an out-of-range index, or a NULL `o`.
+///
+/// # Safety
+/// `who` is a NUL-terminated string and `o` is valid.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_aprs_msg_thread_get(
+    who: *const c_char,
+    i: c_int,
+    o: *mut SbxAprsMsgThread,
+) -> c_int {
+    // SAFETY: the caller's string.
+    let Some(c) = (unsafe { bytes(who) }).and_then(Call::new) else {
+        return -1;
+    };
+    let Some(it) = usize::try_from(i)
+        .ok()
+        .and_then(|i| mb().thread_item(&c, i))
+    else {
+        return -1;
+    };
+    if o.is_null() {
+        return -1;
+    }
+    // SAFETY: checked non-null.
+    let o = unsafe { &mut *o };
+    copy_z(&mut o.text, it.text.as_bytes());
+    copy_z(
+        &mut o.id,
+        it.id.as_ref().map_or(&[][..], |id| id.as_bytes()),
+    );
+    o.outgoing = u8::from(it.outgoing);
+    o.unread = u8::from(it.unread);
+    o.state = match it.state {
+        Some(OutState::Queued) => 0,
+        Some(OutState::Waiting) => 1,
+        Some(OutState::Acked) => 2,
+        Some(OutState::Rejected) => 3,
+        Some(OutState::GaveUp) => 4,
+        Some(OutState::Cancelled) => 5,
+        Some(OutState::Done) => 6,
+        None => 0xFF,
+    };
+    o.tries = it.tries;
+    o.slot = it.slot as u16;
+    o.at_ms = it.at;
+    0
+}
+
+/// Mark every unread incoming message of the thread with `who` read.
+/// Returns how many it changed, or -1 for a bad call.
+///
+/// # Safety
+/// `who` is a NUL-terminated string.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_aprs_msg_thread_mark_read(who: *const c_char) -> c_int {
+    // SAFETY: the caller's string.
+    match unsafe { bytes(who) }.and_then(Call::new) {
+        Some(c) => mb().thread_mark_read(&c) as c_int,
+        None => -1,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -518,5 +658,6 @@ mod tests {
         assert_eq!(core::mem::size_of::<SbxAprsMsgOut>(), 87);
         assert_eq!(core::mem::size_of::<SbxAprsMsgIn>(), 92);
         assert_eq!(core::mem::size_of::<SbxAprsMsgPost>(), 96);
+        assert_eq!(core::mem::size_of::<SbxAprsMsgThread>(), 84);
     }
 }

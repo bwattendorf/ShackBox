@@ -44,6 +44,12 @@ fn main() -> ExitCode {
         eprintln!("{}: {e}", args[2]);
         return ExitCode::FAILURE;
     }
-    println!("{}: {} words, {} bytes, digest {:#010x}", args[2], table.count(), file.len(), table.digest());
+    println!(
+        "{}: {} words, {} bytes, digest {:#010x}",
+        args[2],
+        table.count(),
+        file.len(),
+        table.digest()
+    );
     ExitCode::SUCCESS
 }

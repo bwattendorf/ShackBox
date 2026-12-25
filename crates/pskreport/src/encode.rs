@@ -51,9 +51,12 @@ pub enum Error {
 /// Which sender record format a record uses.
 ///
 /// `Basic` and `Loc` are standard descriptors from the page (with our own
-/// template ids). `Snr` and `SnrLoc` carry an SNR without an IMD; the page
-/// has no standard descriptor for that and asks developers to contact its
-/// author first, so the reporter uses them only when told to.
+/// template ids). `Snr` and `SnrLoc` carry an SNR without an IMD: the
+/// page's SNR descriptor pairs the SNR with an IMD attribute we do not
+/// measure, and PSKReporter's author confirmed (to Bruce by email,
+/// 2026-12-24) that the right thing is to send that template with the IMD
+/// attribute simply left out, which is exactly these. The reporter still
+/// uses them only when turned on (SNR is off by default).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Layout {
     /// call, frequency, mode, informationSource, flowStartSeconds

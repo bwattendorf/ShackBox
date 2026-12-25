@@ -10,7 +10,7 @@
 
 #define W        480
 #define H        272
-#define KEY_W    84
+#define KEY_W    ((W - KEY_GAP) / K_N - KEY_GAP)
 #define KEY_H    40
 #define KEY_GAP  6
 #define STEP_HZ  10                     /* a MULTI step */
@@ -20,6 +20,7 @@
 #define LINE_N   (JS8_LINE_TEXT + 24)   /* a line: time, SNR, Hz, text */
 
 enum { K_SPEED, K_OFFSET, K_CLEAR, K_TX, K_STOP, K_EXIT, K_N };
+_Static_assert(KEY_GAP + K_N * (KEY_W + KEY_GAP) <= W, "a key off the screen: EXIT was (2026-12-25)");
 static const char *const key_text[K_N] = { "SPEED", "OFFSET", "CLEAR", "TX", "STOP", "EXIT" };
 
 static int sub_i, offset = OFFSET_HZ;

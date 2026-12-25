@@ -32,6 +32,9 @@ SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_run.c app/upd_n
 # FreeDV (VA3BPF's, on codec2 fetched into third_party/codec2 and built for
 # the radio only): sim/fake_fdv.c stands in
 SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
+# JS8's receiver, sender and page: APPS\JS8.BIN's (src/Makefile JS8_SRC), not
+# APP.BIN's; APP.BIN has only its tile (app/js8_go.c), which starts the app
+SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \

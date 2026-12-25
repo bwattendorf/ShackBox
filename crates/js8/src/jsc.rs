@@ -75,7 +75,8 @@ impl<R: BlockRead> Dict<R> {
         if !r.read(0, &mut h) || &h[..8] != MAGIC {
             return None;
         }
-        let (count, text_len, max_len, digest) = (le(&h[8..]), le(&h[12..]), le(&h[16..]), le(&h[20..]));
+        let (count, text_len, max_len, digest) =
+            (le(&h[8..]), le(&h[12..]), le(&h[16..]), le(&h[20..]));
         if count == 0 || count > 1 << 24 || max_len == 0 || max_len as usize > MAX_WORD {
             return None;
         }
@@ -290,10 +291,17 @@ pub fn decompress<R: BlockRead, const T: usize>(
 /// Encode `text` (JS8Core `compress`): calls `emit(code, chars)` for each
 /// word taken, `chars` the text it covers (with its space); stops early if
 /// `emit` returns `false` or a word is not in the dictionary.
-pub fn compress<R: BlockRead>(dict: &mut Dict<R>, text: &[u8], mut emit: impl FnMut(Code, usize) -> bool) {
+pub fn compress<R: BlockRead>(
+    dict: &mut Dict<R>,
+    text: &[u8],
+    mut emit: impl FnMut(Code, usize) -> bool,
+) {
     let mut start = 0;
     loop {
-        let end = text[start..].iter().position(|&c| c == b' ').map_or(text.len(), |p| start + p);
+        let end = text[start..]
+            .iter()
+            .position(|&c| c == b' ')
+            .map_or(text.len(), |p| start + p);
         let last = end == text.len();
         let mut word: &[u8] = &text[start..end];
         let mut literal = false;
