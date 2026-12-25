@@ -1514,6 +1514,8 @@ unsigned radio_words_n;
 static uint32_t tone_at;                /* ticks() at the last reading (file_word) */
 #define TONE_STALE_MS 250               /* a reading older than this counts as none: shut */
 
+static uint8_t meter_new;               /* an S-meter word came (file_word), not judged by squelch() yet */
+
 static void file_word(uint32_t w)
 {
     unsigned type = w >> 28;
@@ -1666,7 +1668,6 @@ static struct tone_gate tone_g;
 static struct tone_scan tone_sc;
 static int tone_shut;                   /* the last squelch() was closed by the tone alone */
 static int air_open = 1;                /* ... open before the tone's gate: a signal (chan_busy.h) */
-static uint8_t meter_new;               /* an S-meter word came (file_word), not judged by squelch() yet */
 static uint32_t air_reads;              /* ... those it judged, counted: none, or none lately, is "cannot tell" */
 
 /* milliseconds that do not jump when ticks() wraps (every 716 s): the
