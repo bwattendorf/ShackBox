@@ -95,3 +95,4 @@ __pycache__/
 tools/js8ref/obj/
 tools/js8ref/libjs8core.a
 tools/js8ref/js8ref
+crates/shackbox-ffi/c/test_ncdxf

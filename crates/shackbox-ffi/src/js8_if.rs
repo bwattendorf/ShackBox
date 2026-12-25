@@ -38,8 +38,7 @@ pub const SBX_JS8_BAD_CONFIG: c_int = -3;
 
 /// Reads `len` bytes at `offset` of the dictionary file into `buf`: 0, or
 /// anything else on failure.
-pub type ReadFn =
-    unsafe extern "C" fn(ctx: *mut c_void, offset: u32, buf: *mut u8, len: u32) -> c_int;
+pub type ReadFn = unsafe extern "C" fn(ctx: *mut c_void, offset: u32, buf: *mut u8, len: u32) -> c_int;
 
 #[derive(Clone, Copy)]
 struct Reader {
@@ -200,11 +199,7 @@ pub unsafe extern "C" fn sbx_js8_done(mem: *mut c_void) {
 /// `mem` as above; `read` is NULL or a function safe to call with `ctx`
 /// and a buffer, until the next `sbx_js8_set_dict` or `sbx_js8_done`.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_js8_set_dict(
-    mem: *mut c_void,
-    read: Option<ReadFn>,
-    ctx: *mut c_void,
-) -> c_int {
+pub unsafe extern "C" fn sbx_js8_set_dict(mem: *mut c_void, read: Option<ReadFn>, ctx: *mut c_void) -> c_int {
     // SAFETY: as the caller promises.
     let Some((s, _)) = (unsafe { g(mem) }) else {
         return SBX_JS8_BAD_WORK;
@@ -314,13 +309,7 @@ pub unsafe extern "C" fn sbx_js8_finish(mem: *mut c_void, passes: c_int) -> c_in
         message::render(&m, &mut s.text[i]);
         let (kind, piece) = piece_of(&m);
         s.kind[i] = kind;
-        let ev = s.asm.push(
-            s.utc_s + slot_s,
-            d.freq_hz,
-            d.frame.kind,
-            piece,
-            s.text[i].as_bytes(),
-        );
+        let ev = s.asm.push(s.utc_s + slot_s, d.freq_hz, d.frame.kind, piece, s.text[i].as_bytes());
         if ev == Event::Complete && n_done < MAX_DONE {
             s.done[n_done] = *s.asm.done();
             s.done_of[i] = n_done as i8;
@@ -396,12 +385,7 @@ pub unsafe extern "C" fn sbx_js8_decode(mem: *mut c_void, i: c_int, out: *mut Js
 /// # Safety
 /// `mem` as above; `buf` is NULL or `len` writable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_js8_message(
-    mem: *mut c_void,
-    i: c_int,
-    buf: *mut c_char,
-    len: u32,
-) -> c_int {
+pub unsafe extern "C" fn sbx_js8_message(mem: *mut c_void, i: c_int, buf: *mut c_char, len: u32) -> c_int {
     // SAFETY: as the caller promises.
     let Some((s, _)) = (unsafe { g(mem) }) else {
         return -1;
@@ -512,12 +496,7 @@ pub unsafe extern "C" fn sbx_js8_frames(
 /// # Safety
 /// `frame` is NULL or 12 readable bytes; `out` NULL or 79 writable.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_js8_tones(
-    sub: c_int,
-    frame: *const c_char,
-    kind: c_int,
-    out: *mut u8,
-) -> c_int {
+pub unsafe extern "C" fn sbx_js8_tones(sub: c_int, frame: *const c_char, kind: c_int, out: *mut u8) -> c_int {
     let Some(sub) = submode(sub) else {
         return -1;
     };
@@ -599,19 +578,7 @@ mod tests {
         let grid = c"HM50".as_ptr();
         let text = c"HELLO".as_ptr();
         let n = unsafe {
-            sbx_js8_frames(
-                call,
-                grid,
-                core::ptr::null(),
-                text,
-                1,
-                0,
-                Some(read),
-                ctx,
-                frames.as_mut_ptr(),
-                types.as_mut_ptr(),
-                4,
-            )
+            sbx_js8_frames(call, grid, core::ptr::null(), text, 1, 0, Some(read), ctx, frames.as_mut_ptr(), types.as_mut_ptr(), 4)
         };
         assert_eq!(n, -1);
         let size = sbx_js8_size(0, 100, 3100, 0) as usize;
@@ -622,19 +589,7 @@ mod tests {
         assert_eq!(unsafe { sbx_js8_set_dict(m, None, ctx) }, 0);
         // Normal sends text as Huffman without a dictionary.
         let n = unsafe {
-            sbx_js8_frames(
-                call,
-                grid,
-                core::ptr::null(),
-                text,
-                0,
-                0,
-                None,
-                ctx,
-                frames.as_mut_ptr(),
-                types.as_mut_ptr(),
-                4,
-            )
+            sbx_js8_frames(call, grid, core::ptr::null(), text, 0, 0, None, ctx, frames.as_mut_ptr(), types.as_mut_ptr(), 4)
         };
         assert!(n >= 1);
         assert_eq!(frames[12], 0);
