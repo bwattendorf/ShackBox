@@ -322,7 +322,8 @@ $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.
     --app HAMCLOCK --app-version 0.1))
 $(OUT)/apps/JS8.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JS8.BIN,$(call objs,$(JS8_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf,\
     --app JS8 --app-version 0.1 --app-tx))
 # FREEDV.BIN: its heap is its own (.bss): nothing more needed from the spans; its
 # modem task's stack against the deepest codec2 goes (the receiver's and
@@ -347,14 +348,16 @@ $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0
 # bound; "skim" on the console says how much of it was never used
 $(OUT)/apps/CWSKIM.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0 && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf,\
     --app CWSKIM --app-version 0.1))
 # WEFAX.BIN: the receiver's 62 KB lent from the app's .bss, the chart's rows
 # (WEFAX_ROWS x WEFAX_VIEW_W, 547 KB) and the screen's picture there too;
 # its task's stack as CWSKIM's ("wefax" says what was never used)
 $(OUT)/apps/WEFAX.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0 && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/WEFAX.elf,\
     --app WEFAX --app-version 0.1))
 # JT9.BIN: the JT9 receiver in the library's shared work area in its .bss;
 # the decoder's task's stack has no static bound (the Rust decoder's
@@ -364,7 +367,8 @@ $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x2
 $(OUT)/apps/JT9.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
-     ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_',\
+     ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf,\
     --app JT9 --app-version 0.1))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
