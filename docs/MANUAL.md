@@ -2641,6 +2641,7 @@ says otherwise.
 | `\SHACKBOX\CONFIG\HOME.CSV` | HOME | `#pin,` line (required), optional `#lockout,`, `#freq,`, `#mqtt,`, `#client,` lines, then `code,name,type,target,payload` (type GET, POST or MQTT; plain `http://` only). See the firmware's `docs/HOME_AUTOMATION.md` |
 | `\SHACKBOX\CONFIG\DMM.TXT` | DMM | `HOST=` and `PORT=` of the Wi-Fi bridge |
 | `\SHACKBOX\CONFIG\PRESETS.TXT` | PRESETS | one preset a line; the format is in the ShackBox repository's `docs/PRESETS.md` |
+| `\SHACKBOX\CONFIG\AWARDS.TXT` | which awards to track | see [AWARDS.TXT](#awardstxt) |
 | `\SHACKBOX\LOGS\POTA\PARKS.CSV` | POTA's park names | `reference,name,location,grid,latitude,longitude`, sorted by reference |
 | `\SHACKBOX\MORSE\NAME.TXT` | MORSE's FILE and BOOK | plain text; a training file one item a line, at most 32 KB and 1024 lines |
 | `\SHACKBOX\CONFIG\LAYOUT.JSN` | the main screen's layout, in place of the built-in one | for developers (`src/ui/layout/README.md`) |
@@ -2797,6 +2798,44 @@ Never post them, attach them to a bug report or put them on a shared card:
 The ShackBox tools never pack or overwrite these files.
 
 ---
+
+#### AWARDS.TXT
+
+The awards you track, one line per award: a family keyword, then `ON` or
+`OFF`, then the variants (`ON` with no variants means the whole family).
+`#` and blank lines are comments. Unknown words and damaged lines are
+skipped, so a bad file never stops the rest.
+
+```text
+# the awards I chase
+DXCC ON MIXED CW PHONE DIGITAL
+WAS  ON
+VUCC ON
+FFMA OFF
+WAC  ON PHONE CW DIGITAL
+POTA ON HUNTER
+SOTA ON CHASER
+```
+
+Families and their variants: `DXCC` (MIXED, CW, PHONE, DIGITAL, SAT,
+CHALLENGE, 5BAND), `WAS` (MIXED, CW, PHONE, DIGITAL, RTTY, SAT, TRIPLEPLAY,
+AMERICA250, 5BAND), `VUCC`, `FFMA`, `WAC` (PHONE, CW, DIGITAL, IMAGE, SAT),
+`WAZ`, `WPX`, `IOTA`, `USACA`, `POTA` (HUNTER, ACTIVATOR), `SOTA` (CHASER,
+ACTIVATOR), `WWFF`.
+
+What ShackBox does with it: as it reads your log it works out, for each award
+you turned on, which states, entities, zones, grids, parks and so on you have
+worked and which you have confirmed, and by the published rules for each
+award (for example a contact through a repeater, a hotspot or the internet
+counts for none of them; digital voice counts as Phone, not Digital; 60 m
+counts for no ARRL award; a satellite contact counts only for the Satellite
+award). When a station is decoded it can then tell you whether it is one you
+still need, and why a contact would or would not count, with the reason in
+English or Japanese. WAZ, WPX, IOTA and USA-CA use strict, not-yet-verified
+defaults. Receive only: nothing here transmits.
+
+Status: **the rules engine is built and tested on a PC, not yet on a radio**;
+the on-radio awards page and log sync are being built separately (beta.4).
 
 ## 7. Troubleshooting, bug reports and FAQ
 
