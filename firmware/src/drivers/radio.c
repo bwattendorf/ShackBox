@@ -2739,7 +2739,7 @@ static void tx_on(void)
         alc_word();                     /* SSB's and AM's peak (the ALC) */
         comp_word();                    /* and COMP */
     }
-    {   /* the drive from the MIN point up, a step a poll (tx_poll) */
+    {   /* the drive from the MIN point up, TX_GUARD_SLEW_UP steps a poll (tx_poll) */
         int g = bias_group(band);
         uint8_t to = tx_drive_of(band, radio_tx_power), min = g < 0 ? 0 : cal_power[g][0];
 
@@ -2916,7 +2916,7 @@ int radio_tx_possible(void)
  * - The reflected power: over PROTECT_REFL_MW the drive steps down an
  *   eighth a poll (over PROTECT_HARD_MW it is halved: from 10 W into an
  *   open or a short down to about 1 W in a few polls, not 10 to 20),
- *   and back up a step a poll once under
+ *   and back up a step a poll (tx_guard_climb) once under
  *   PROTECT_BACK_MW, to what RF POWER asks. A high SWR alone never ends
  *   a transmission: an antenna tuner needs a carrier into the mismatch
  *   to tune, and gets it, folded back to about 1 W; tuned, the power
@@ -2949,14 +2949,14 @@ static char tripped[24];
  * raise the drive over what the other allows */
 static int tx_protect(uint8_t *drive)
 {
-    static int ma_over, folding;
+    static int ma_over, folding, folded;
     int band = radio.band, g = radio_tx_gamma(band, radio_tx.now[0], radio_tx.now[1]);
     int ma = radio_tx_id_ma(radio_tx.now[2]), po = radio_tx_po_mw(band, radio_tx.now[0]);
     int target = tx_drive_of(band, radio_tx_power), d = radio_tx.drive, high, low, hard = 0;
 
     *drive = radio_tx.drive;
     if (radio_tx.ms_on == 0)            /* a new transmission */
-        ma_over = folding = 0;
+        ma_over = folding = folded = 0;
     radio_tx.ms_on++;
     ma_over = ma >= PROTECT_TRIP_MA ? ma_over + 1 : 0;
     if (ma_over >= PROTECT_POLLS) {
@@ -2987,7 +2987,7 @@ static int tx_protect(uint8_t *drive)
     else if (high || ma >= PROTECT_FOLD_MA)
         d -= d / 8 > 0 ? d / 8 : 1;     /* fold back */
     else if (low && d < target)
-        d++;                            /* and back */
+        d = tx_guard_climb((uint8_t)d, (uint8_t)target, folded);        /* the key-up's climb, or back */
     if (d > target)
         d = target;                     /* RF POWER turned down meanwhile */
     if (d < 0)
@@ -2997,6 +2997,8 @@ static int tx_protect(uint8_t *drive)
             LOGW("TX: folding back (SWR %d/10, Po %d mW, %d mA)", radio_tx_swr_x10(g), po, ma);
         folding = d < target;
     }
+    if (d < radio_tx.drive)             /* cut back once: a step a poll from here on */
+        folded = 1;
     *drive = (uint8_t)d;
     if (d >= target)
         radio_tx_fold = RADIO_FOLD_NONE;        /* all of RF POWER's again */
@@ -3430,7 +3432,7 @@ static int tx_poll(void)
         radio_tx_hold = 0;
     }
     if (!tx_cut) {
-        /* the drive toward its target, one step a poll (tx_guard_slew),
+        /* the drive toward its target, a few steps a poll (tx_guard_slew),
            and never above what the PA's protection allows: the lower of
            the two wins */
         uint8_t d = tx_guard_slew(radio_tx.drive, tx_drive_of(radio.band, radio_tx_power));

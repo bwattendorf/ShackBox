@@ -774,10 +774,16 @@ uint8_t tx_guard_drive_of(const uint8_t *t, int pct);
  * never above the ceiling's (tx_guard_ceiling) drive on @t; MIN while folded back (SWR);
  * 0 with no table (@t 0) */
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
-/* the drive DAC one step from @now toward @target, as stock's (one step a
- * call, TX_SAFETY.md 1.1 step 8); down at once (less power is never the
- * danger) */
+/* the drive DAC from @now toward @target, TX_GUARD_SLEW_UP steps a call
+ * (a poll, about 10 ms: full power in 0.3 to 0.4 s; one step a poll took
+ * 1.5 to 1.8 s at every key-up, measured 2026-12-25), never past it; down
+ * at once (less power is never the danger) */
+#define TX_GUARD_SLEW_UP 5
 uint8_t tx_guard_slew(uint8_t now, uint8_t target);
+/* the same, but one step a call once the PA's protection has @folded the
+ * drive back in this transmission (radio.c tx_protect): the way back up
+ * into a bad antenna stays slow */
+uint8_t tx_guard_climb(uint8_t now, uint8_t target, int folded);
 /* the PA bias to use: the radio's @cal, or @by_hand (0..FF; -1 none) held
  * to cal + TX_GUARD_BIAS_MARGIN; 0 when cal is 0 (no PA on that group) */
 uint8_t tx_guard_bias(uint8_t cal, int by_hand);

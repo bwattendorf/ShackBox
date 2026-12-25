@@ -331,7 +331,9 @@ static void power(void)
     CHECK_EQ(tx_guard_drive_target(table_odd, 1, -1), 0x40);
     CHECK_EQ(tx_guard_drive_target(0, 100, 0xFF), 0);             /* no table, no drive */
 
-    /* the ramp: one step a call up, at once down, never past the target */
+    /* the ramp: TX_GUARD_SLEW_UP steps a call up, at once down, never past
+       the target. One step a call took 1.5 to 1.8 s to full power at every
+       key-up (the bench, 2026-12-25) */
     {
         uint8_t d = table_a[0], to = tx_guard_drive_target(table_a, 100, -1);
         int calls = 0, past = 0;
@@ -339,13 +341,26 @@ static void power(void)
         while (d != to && calls < 1000) {
             uint8_t n = tx_guard_slew(d, to);
 
-            if (n != d + 1 || n > to)
+            if (n > to || n <= d || (n != d + TX_GUARD_SLEW_UP && n != to))
                 past++;
             d = n;
             calls++;
         }
         CHECK_EQ(past, 0);
-        CHECK_EQ(calls, to - table_a[0]);
+        CHECK_EQ(calls, (to - table_a[0] + TX_GUARD_SLEW_UP - 1) / TX_GUARD_SLEW_UP);
+        /* the most there can be, 0 to FF at a poll of 10 ms: about half a second */
+        for (d = 0, calls = 0; d != 0xFF && calls < 1000; calls++)
+            d = tx_guard_slew(d, 0xFF);
+        CHECK(calls <= 52);
+        /* every pair: never past the target, never a wrap, down at once */
+        for (int a = 0; a < 256; a++)
+            for (int b = 0; b < 256; b++) {
+                int n = tx_guard_slew((uint8_t)a, (uint8_t)b), s = tx_guard_climb((uint8_t)a, (uint8_t)b, 1);
+
+                if (b <= a ? n != b || s != b : n <= a || n > b || n - a > TX_GUARD_SLEW_UP || s != a + 1)
+                    past++;
+            }
+        CHECK_EQ(past, 0);                  /* and one step a call once folded back (tx_protect) */
         CHECK_EQ(tx_guard_slew(to, table_a[0]), table_a[0]);
         CHECK_EQ(tx_guard_slew(0xFF, 0xFF), 0xFF);
         CHECK_EQ(tx_guard_slew(0, 0), 0);

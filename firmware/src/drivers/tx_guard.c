@@ -1495,11 +1495,18 @@ int tx_guard_sweep_clear_swr(void)
     return 0;
 }
 
+uint8_t tx_guard_climb(uint8_t now, uint8_t target, int folded)
+{
+    int step = folded ? 1 : TX_GUARD_SLEW_UP;
+
+    if (target > now && target - now > step)
+        return (uint8_t)(now + step);
+    return target;
+}
+
 uint8_t tx_guard_slew(uint8_t now, uint8_t target)
 {
-    if (target > now)
-        return (uint8_t)(now + 1);
-    return target;
+    return tx_guard_climb(now, target, 0);
 }
 
 uint8_t tx_guard_bias(uint8_t cal, int by_hand)
