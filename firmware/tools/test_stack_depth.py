@@ -192,11 +192,9 @@ var = {k: v.split() for k, v in re.findall(r"^(\w+)\s*:=\s*(.*)$", mk, re.M)}
 apps = var["PAGE_APPS"] + var["TX_PAGE_APPS"] + var["TEMPLATE_APPS"]
 ok(len(apps) > 10, "the page apps found: %s" % apps)
 for a in apps:
-    files = [f for f in var[a + "_PAGE"] if f.endswith(".c")]
-    made = {fn for f in files if not f.startswith("apps/kit/")
+    files = [f for w in var[a + "_PAGE"] for f in (var[w[2:-1]] if w.startswith("$(") else [w]) if f.endswith(".c")]
+    made = {fn for f in files if not f.startswith(("apps/kit/", "wifi/"))
             for fn in re.findall(r"xTaskCreate\(\s*(\w+)", (SRC / f).read_text(errors="replace"))}
-    if "$(KIT_WIFI_SRC)" in var[a + "_PAGE"]:
-        made.add("wifi_task")
     named = {var[a + "_STACK"][0]} if a + "_STACK" in var else set()
     ok(made == named, "%s.BIN: its tasks %s, NAME_STACK's %s" % (a, sorted(made), sorted(named)))
     for part, name in (("apps/kit/kit_tx.c", "_TXLIB"), ("apps/kit/kit_disc.c", "_DISC")):
@@ -204,7 +202,7 @@ for a in apps:
 rules = (SRC / "Makefile").read_text()
 rules = rules[rules.index("define page_calls"):rules.index("$(eval $(call page_app,")]
 ok("gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK" in rules and "$$(foreach s,$$(page_stacks_$(1))" in rules
-   and "kit_tx_task;" in rules and "kit_disc_task;" in rules, "src/Makefile page_app: each of them checked at the link")
+   and "wifi_task;8192;2048" in rules and "kit_tx_task;" in rules and "kit_disc_task;" in rules, "src/Makefile page_app: each of them checked at the link")
 
 print("test_stack_depth.py: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)

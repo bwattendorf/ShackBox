@@ -25,10 +25,7 @@ ENTRY(_start)
  * HIGH: the RAM between the log and the stacks (board.h), unused by
  * anything else while the program runs, with 32 KB left free under the
  * stacks. Not cleared at start either (.highram): its users clear or fill
- * it before they read it. The library's ARDOP session (about 38 KB,
- * shackbox-modes ardop_if's static S, all zero at the start) is placed
- * here by its section's name, and app/ardop_mem.c clears it before the
- * library's first call; it is listed before .bss so .bss does not take it.
+ * it before they read it.
  * MID: the RAM between the handover block and the log (board.h), unused
  * before 2026-12-24: .midbss, cleared by start.S like .bss, holds the web
  * server's connections (wifi/web.c, 28.9 KB) and the online update's state
@@ -49,10 +46,6 @@ SECTIONS {
     __image_start = ORIGIN(RAM);
     .highram (NOLOAD) : {
         . = ALIGN(8);
-        __ardop_lib_start = .;
-        *(.bss.*8ardop_if1S)
-        . = ALIGN(8);
-        __ardop_lib_end = .;
         *(.highram*)
         . = ALIGN(4);
     } > HIGH
@@ -98,7 +91,3 @@ SECTIONS {
 ASSERT(__kept_start <= ORIGIN(MID) && __kept_start <= ORIGIN(HIGH) && __kept_end >= ORIGIN(MID) + LENGTH(MID) &&
        __kept_end == ORIGIN(HIGH) + LENGTH(HIGH) + 0x1000,
        "rtos/app.ld: __kept_start..__kept_end must hold MID, HIGH and the launch block")
-/* the library linked with ARDOP: its session went to HIGH (its section
- * name not changed by a new shackbox-modes), not into .bss's margin */
-ASSERT(!DEFINED(sbx_ardop_init) || __ardop_lib_end - __ardop_lib_start >= 0x4000,
-       "shackbox-modes' ARDOP session (ardop_if S) not placed in .highram: see rtos/app.ld")

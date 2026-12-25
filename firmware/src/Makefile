@@ -230,12 +230,6 @@ endef
 $(eval $(call image,BOOT.BIN,$(call objs,$(BOOT_SRC)),$(BOOT_LINK),$(BOOT_LOAD),,,$(BOOT_PACK)))
 # transmit phase 3 (docs/TX_STATUS.md), on the shared path (app/gen_tx.c)
 APP_SRC += app/dtmf_tx.c app/vmem_send.c
-# ARDOP (app/ardop.h): the session task, its frames and its CW ID; the
-# library's session in .highram (rtos/app.ld, ardop_mem.c)
-APP_SRC += app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_mem.c app/ardop_ui.c
-# Winlink (app/wl_run.h): the mail on the card, the sessions (CMS over
-# Wi-Fi, a gateway over ARDOP), the gateway list
-APP_SRC += app/wl_msg.c app/wl_run.c app/wl_cfg.c app/wl_http.c app/wl_cat.c app/wlgw_run.c app/wl_ui.c app/wlgw_ui.c
 # the PC's sound on the air (app/usb_tx.h): the PC carrier, its page
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 # the apps on the card (app/apps.h, docs/APPS.md): MENU > DIGITAL > APPS, the way back
@@ -420,6 +414,7 @@ define page_calls
 page_calls_$(1) := $(or $($(1)_CALLS),$(shell echo $(1)_ui | tr A-Z a-z | sed 's/.*/&_build,&_update,&_closed/'))
 page_stacks_$(1) := $(if $($(1)_STACK),$(subst $(space),;,$(strip $($(1)_STACK)))) \
     $(if $(filter apps/kit/kit_tx.c,$($(1)_PAGE)),kit_tx_task;apps/kit/kit_tx.h:KIT_TX_STACK;2048;--via;$($(1)_TXLIB)) \
+    $(if $(filter apps/kit/kit_wifi.c,$($(1)_PAGE)),wifi_task;8192;2048) \
     $(if $(filter apps/kit/kit_disc.c,$($(1)_PAGE)),kit_disc_task;apps/kit/kit_disc.h:KIT_DISC_STACK;2048;--via;$($(1)_DISC))
 endef
 $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_calls,$(a))))
@@ -639,13 +634,13 @@ export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 # default: set before the first test that reads it (the := lines below
 # are expanded where they stand)
 SBX_MODES_HOST_LIB ?= $(patsubst %/armv7a-none-eabihf/release/libshackbox_modes.a,%/release/libshackbox_modes.a,$(SBX_MODES_LIB))
-# test_wl_run: Winlink's mail and sessions (app/wl_run.c) on a card image,
+# test_wl_run: Winlink's mail and sessions (apps/winlink/wl_run.c) on a card image,
 # with the library's PC build (a made-up CMS in a second process), else
 # the simulator's stand-in (sessions not tried)
-# test_wlgw_run: the gateway list (app/wlgw_run.c) on a card image with the
+# test_wlgw_run: the gateway list (apps/winlink/wlgw_run.c) on a card image with the
 # library's PC build (its reader), else the simulator's stand-in (nothing read)
-export TEST_SRC_wlgw_run := -Iwifi app/wl_cfg.c app/wl_http.c app/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
-export TEST_SRC_wl_run := -Iwifi app/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
+export TEST_SRC_wlgw_run := -Iwifi apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
+export TEST_SRC_wl_run := -Iwifi apps/winlink/wl_msg.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,sim/fake_winlink.c -DWL_FAKE_LIB)
 # (not FreeDV's: it needs codec2, fetched for the ARM build only)
 export TEST_SRC_dv_area := $(filter-out modes/rds.c modes/fdv.c modes/fdv_port.c modes/fdv_neon.c,$(MODES)) app/dr.c tests/host/dstar_lib_host.c \
                            $(addprefix vocoder/,ambe_enc.c ambe_frame.c ambe_parms.c ambe_tables.c \

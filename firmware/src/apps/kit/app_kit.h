@@ -118,9 +118,11 @@ struct app_def {
        main receiver on (a page that tunes: NAVTEX, SAT); 0: where it was
        when it started the app (kit_launch.h kit_out_tuned) */
     int keep_tune;
-    /* the remote task, going back: 1 while the card still has work of the
-       app's (a file being saved); waited for, at most KIT_BUSY_MS */
+    /* the remote task, going back: 1 while the app still has work that has
+       to end first (a file being saved, a session's last ID on the air);
+       waited for, at most busy_ms (0: KIT_BUSY_MS) */
     int (*card_busy)(void);
+    uint32_t busy_ms;
     /* a ShackBox page as the app (kit_page.h): both, or neither */
     const struct kit_shell *shell;
     const struct kit_page *page;

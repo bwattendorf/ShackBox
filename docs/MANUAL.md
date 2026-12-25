@@ -2039,8 +2039,10 @@ pending**; TX: **Transmit: bench only** (locked).
 
 #### ARDOP
 
-DIGITAL > ARDOP: one ARDOP ARQ session (a link to one other station).
-Opening the page starts the receiver; closing it ends a session in order.
+DIGITAL > ARDOP: one ARDOP ARQ session (a link to one other station), an app
+of its own (`ARDOP.BIN`, from `\IC-705\APPS`).
+Opening it starts the receiver; EXIT ends a session in order (its DISC and CW
+ID first, up to 20 seconds), then ShackBox comes back.
 It never answers calls by itself.
 
 - **CALL** types the station to call (`CALL` or `CALL-SSID`).
@@ -2065,7 +2067,8 @@ the air. Status: **PC-tested, radio check pending**; transmit:
 #### WINLINK
 
 DIGITAL > WINLINK: Winlink mail, kept on the card in `\SHACKBOX\WINLINK`
-(one file a message; the folder is private: it is your mail).
+(one file a message; the folder is private: it is your mail). An app of its
+own (`WINLINK.BIN`, from `\IC-705\APPS`); it joins your Wi-Fi itself.
 
 - **INBOX**, **OUTBOX**, **SENT**: the box listed, newest first. A touch
   on a row opens the message: **DELETE** removes it; on a reply to a
@@ -2077,7 +2080,7 @@ DIGITAL > WINLINK: Winlink mail, kept on the card in `\SHACKBOX\WINLINK`
 - **ROUTE**: the Winlink server (CMS) over Wi-Fi, or an RMS gateway over
   ARDOP (its call typed).
 - **PASS** types your Winlink password. It is kept in memory only: never
-  on the card, never in the log, gone at power-off. An empty one forgets
+  on the card, never in the log, gone at EXIT. An empty one forgets
   it.
 - **CONNECT** starts the session (**STOP** while it runs): the outbox
   goes and new mail comes in. Messages over 64 KB are left at the server.
@@ -2091,10 +2094,11 @@ and the simulator; never connected to Winlink from a radio); ARDOP route:
 #### WL GW
 
 DIGITAL > WL GW (WL GATEWAYS): Winlink gateways, nearest first (from the
-GPS, else your grid), with distance, bearing, mode and the list's age.
+GPS, else your grid), with distance, bearing, mode and the list's age. An app
+of its own (`WLGW.BIN`, from `\IC-705\APPS`).
 
 - A touch on a row **tunes** the receiver to that gateway (USB data, or
-  FM). It never keys.
+  FM). It never keys, and ShackBox stays there after EXIT.
 - **BAND** and **MODE** filter the list.
 - **REFRESH** fetches the list over Wi-Fi with your own Winlink API key
   (HTTPS; refused before the key is sent if the server cannot be

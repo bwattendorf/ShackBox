@@ -1073,10 +1073,6 @@ int sbx_hell_rx_lost(void)
  * never answered (the simulator never transmits) */
 static int ardop_st = -1;
 
-void ardop_mem_clear(void)
-{
-}
-
 int sbx_ardop_init(const char *mycall, int bandwidth_hz, int forced)
 {
     (void)forced;

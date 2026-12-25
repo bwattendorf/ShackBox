@@ -1,25 +1,24 @@
 /* MENU > DIGITAL > WL GATEWAYS: see wlgw_ui.h. Receive only: TUNE sets
- * the receiver (radio_request), nothing here keys. */
+ * the receiver (kit_rx_tune), nothing here keys. */
 #include "FreeRTOS.h"
 #include "task.h"
 #include "dig_cfg2.h"
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
+#include "kit_page.h"
+#include "kit_radio.h"
+#include "kit_wifi.h"
 #include "lang.h"
 #include "lib.h"
 #include "maiden.h"
-#include "menu_ui.h"
 #include "popup.h"
-#include "radio.h"
 #include "settings.h"
 #include "theme.h"
 #include "timeset.h"
-#include "wifi.h"
 #include "wl_msg.h"
 #include "wlgw_run.h"
 #include "wlgw_ui.h"
-#include "web_kbd_lv.h"
 
 #define INFO_X  6
 #define INFO_W  (DIG_UI_KEYS_X - 12)
@@ -143,9 +142,10 @@ static void search(void)
 
 static int wifi_up(void)
 {
-    int on = 0;
+    struct kit_net n;
 
-    return wifi_address(&on) != 0;      /* joined, with an address */
+    kit_net_get(&n);
+    return n.joined;                    /* with an address */
 }
 
 /* ------------------------------------------------------------ the keyboard (the key) */
@@ -192,7 +192,6 @@ static void open_key_kbd(void)
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, u.kbd_ta);
-    web_kbd_enter_ok(kb);              /* its OK sends nothing (web_kbd_lv.h) */
     lv_obj_add_event_cb(kb, on_key_typed, LV_EVENT_READY, 0);
     lv_obj_add_event_cb(kb, on_key_typed, LV_EVENT_CANCEL, 0);
 }
@@ -210,15 +209,14 @@ static void on_row(lv_event_t *e)
         return;
     g = &u.r[i];
     mode = g->family == SBX_WLGW_VARA_FM || (g->flags & SBX_WLGW_F_FM) ||
-                   (g->family == SBX_WLGW_PACKET && g->dial_hz > 30000000u) ? RADIO_FM : RADIO_USB;
-    if (!g->dial_hz || !radio_can_tune(g->dial_hz) || !radio_mode_ok(mode, g->dial_hz)) {
-        menu_ui_note(tr(STR_WLGW_CANNOT_TUNE));
+                   (g->family == SBX_WLGW_PACKET && g->dial_hz > 30000000u) ? KIT_FM : KIT_USB;
+    if (!g->dial_hz || kit_rx_tune(KIT_RX_MAIN, g->dial_hz, mode)) {    /* the receiver only: TUNE never keys */
+        kit_note(tr(STR_WLGW_CANNOT_TUNE));
         return;
     }
-    radio_request(g->dial_hz, mode);    /* the receiver only: TUNE never keys */
     lv_snprintf(t, sizeof t, tr(STR_WLGW_TUNED), g->call, (unsigned)(g->dial_hz / 1000), (unsigned)(g->dial_hz % 1000),
-                mode == RADIO_FM ? "FM" : "USB");
-    menu_ui_note(t);
+                mode == KIT_FM ? "FM" : "USB");
+    kit_note(t);
 }
 
 static void on_key(lv_event_t *e)
@@ -464,12 +462,12 @@ void wlgw_ui_update(void)
             u.list_gen++;
             u.dirty = 1;
         } else if (w != WG_SAVE || s.result != WGR_OK)
-            menu_ui_note(s.result == WGR_OK ? tr(STR_WLGW_SAVED) : s.line);
+            kit_note(s.result == WGR_OK ? tr(STR_WLGW_SAVED) : s.line);
         if ((w == WG_REFRESH || w == WG_IMPORT) && s.result == WGR_OK) {
             char t[64];
 
             lv_snprintf(t, sizeof t, tr(STR_WLGW_GOT), s.gateways);
-            menu_ui_note(t);
+            kit_note(t);
         }
     }
     if (u.open && !u.waiting && s.job == WG_NONE) {

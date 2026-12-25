@@ -13,10 +13,8 @@
 
 #define FILL_CHUNK 480                  /* the library's audio taken 40 ms at a time */
 
-/* the ring ahead of gen_tx: in the RAM above the program (rtos/app.ld
- * .highram, not cleared at start: only the counts below say what is in
- * it) */
-static int16_t ring[ARDOP_TX_RING] __attribute__((section(".highram"), aligned(4)));
+/* the ring ahead of gen_tx */
+static int16_t ring[ARDOP_TX_RING];
 
 static struct {
     uint8_t sending;                    /* a frame or the ID with gen_tx, until it has let go */

@@ -24,7 +24,7 @@
 #include "settings.h"
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
-#include "../app/wlgw_run.c"
+#include "../apps/winlink/wlgw_run.c"
 
 static uint8_t image[16 << 20];
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));

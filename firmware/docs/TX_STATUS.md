@@ -693,7 +693,7 @@ has been on a radio.
 | Feld Hell | DIGITAL > HELL, FELD mode: TX | `app/feld_tx.c`: a typed line (48) from the library's transmitter (`sbx_hell_tx_*`, 24 kHz averaged to 12 kHz), USB/LSB, the page's tone; tests/test_feld_tx.c | AUDIO via gen_tx | TXG_SRC_FELD: 31 s, 5, 30/h, 3 s; asks 30 s | `GEN_TX_BENCH_FELD` 0, and TX_AUDIO's B0-B11 | bench check |
 | DTMF send | DIGITAL > DTMF: SEND | `app/dtmf_tx.c`: Q.23 tone pairs made as FM deviation (3 kHz peak, 2 dB twist, 5 ms edges, 300 ms lead), FM only, the page's speed; optional CTCSS (0.5 kHz) in the code, not yet on the page; tests/test_dtmf_tx.c | FREQ (FM) via gen_tx: no AUDIO gate | TXG_SRC_DTMF: 27 s, 5, 30/h, 3 s; asks 26 s | `GEN_TX_BENCH_DTMF` 0 | bench check; a CTCSS choice on the page |
 | Voice memory SEND | DIGITAL > VOICE MEM: MIC records, SEND sends | `app/vmem_send.c` and vmem.c's VM_SEND: the clip read and checked, raised to a fixed peak, 8 kHz to 12 kHz, USB/LSB/AM/FM; **only clips recorded from the microphone** (MIC: the DSP's probe of the transmit source, `radio_src_stream`, 48 kHz to 8 kHz; header byte 7 `M`, CRC made again); clips of the receive audio refused at the key and again when read (47 CFR 97.113); tests/test_vmem_send.c, test_vmem.c | AUDIO via gen_tx | TXG_SRC_VMEM: 23 s, 5, 60/h, 3 s; asks 22 s | `GEN_TX_BENCH_VMEM` 0, and TX_AUDIO's B0-B11 | bench checks (below): the microphone's ADC live while receiving, then SEND |
-| ARDOP | DIGITAL > ARDOP: CALL, BW, CONNECT/DISC, STOP | `app/ardop.c` (the session in a task of its own: receive feed at 12 kHz, events, the operator's CONNECT only, never answering: listen off), `app/ardop_tx.c` (frames through a 0.5 s ring onto gen_tx), `app/ardop_id.c` (the CW ID, 97.119), `app/ardop_ui.c`; the library's session in .highram (rtos/app.ld); tests/test_ardop.c, test_ardop_tx.c, test_ardop_id.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; **240/h in the operator's session**; asks 8 s | `GEN_TX_BENCH_ARDOP` 0, TX_AUDIO's B0-B11 (B6 for 4/8PSK, 16QAM) | bench checks (below); a host interface for Winlink programs; the data typed or sent (the page only counts what arrives) |
+| ARDOP | DIGITAL > ARDOP: CALL, BW, CONNECT/DISC, STOP | `app/ardop.c` (the session in a task of its own: receive feed at 12 kHz, events, the operator's CONNECT only, never answering: listen off), `app/ardop_tx.c` (frames through a 0.5 s ring onto gen_tx), `app/ardop_id.c` (the CW ID, 97.119), `app/ardop_ui.c`, in the card apps ARDOP.BIN and WINLINK.BIN (apps/pages.mk); tests/test_ardop.c, test_ardop_tx.c, test_ardop_id.c | AUDIO via gen_tx (USB/LSB) | TXG_SRC_ARDOP: 9 s, 10, 60/h, 1 s; **240/h in the operator's session**; asks 8 s | `GEN_TX_BENCH_ARDOP` 0, TX_AUDIO's B0-B11 (B6 for 4/8PSK, 16QAM) | bench checks (below); a host interface for Winlink programs; the data typed or sent (the page only counts what arrives) |
 | PC sound (VARA and the like) | DIGITAL > PC TX: TX | `app/usb_tx.c`: the PC's sound through the radio's USB sound card (SHARC source 3) on gen_tx's new PC carrier (nothing fed by the ARM); one touch, one transmission, USB/LSB; ends when the PC goes quiet, at full scale, or with no level to watch (the DSP's probe); `app/usb_tx_ui.c`; tests/test_usb_tx.c | PC via gen_tx (source 3, chosen behind the same compile switch as AUDIO) | TXG_SRC_USBAUDIO: 31 s, 5, 60/h, 1 s; asks 30 s | `GEN_TX_BENCH_USBAUDIO` 0, and refused while `TX_AUDIO_ARM_ENABLED` is 0 | bench checks (below); **CAT PTT** (Bruce, 2026-12-18): with CAT ON on the page, CI-V's 1C 00 01/00 starts and ends PC TX through the same gen_tx_start (`usb_tx_cat_ptt`, civ.c; tests/test_usb_tx.c, test_civ.c); refused otherwise; PTT off and the USB link going unkey at once. CAT ON starts tx_guard's PC TX session (Bruce's second exception): 240 key-ups an hour, no touch a frame; outside it 5 tries and 60/h |
 | Satellite FM uplink | DIGITAL > SAT | nothing: **design only**, docs/SAT_UPLINK.md (no split TX, no CTCSS encoder, tx_guard checks the receive frequency) | MIC (planned) | TXG_SRC_SAT_UP (planned) | `SAT_UPLINK_BENCH` (planned) | all of docs/SAT_UPLINK.md |
 
@@ -702,16 +702,17 @@ has been on a radio.
 - **Its home.** `app/ardop.c` runs the library's session in a task of its
   own ("ardop", the VFP, 12 KB of stack from the heap while the page is
   open): the only caller of `sbx_ardop_*`. The radio task puts the 16 kHz
-  receive feed in a ring (`ardop_rx_sample`, RADIO_AUDIO_ARDOP); the task
+  receive feed in a ring (`ardop_rx_sample`, kit_rx_audio); the task
   takes it to 12 kHz (sstv_pic.c's resampler) for the demodulator, not
   while our own frame is on the air. Frames go through ardop_tx.c's 0.5 s
   ring to gen_tx's AUDIO carrier, which the radio task pulls.
 - **RAM.** The library's session (its static `S`, 38,752 bytes) and the
-  two rings are in `.highram`, 0x209D1000-0x209E7FFF (rtos/app.ld HIGH,
-  between the log and the stacks, not cleared at start: ardop_mem.c clears
-  the library's part before its first call; the link fails if a new
-  library's section name misses it). dig_rx's 16 KB ring moved there too,
-  to keep the 6 MB's floor with the library's ARDOP code (about 41 KB).
+  two rings are the app's own (ARDOP.BIN, WINLINK.BIN): nothing of it is in
+  ShackBox since beta.4.
+- **Going back.** EXIT closes the page, so a session gets its DISC and its CW
+  ID (97.119), `ARDOP_CLOSE_MS` (20 s) at most, before ShackBox starts: the
+  apps' `card_busy` and `busy_ms` (apps/kit/app_kit.h). The console's `boot`
+  and `restart` stop it at once, no ID.
 - **Winlink over ARDOP** (docs/WINLINK.md): MENU > DIGITAL > WINLINK's
   CONNECT with the ARDOP route calls the same `ardop_connect()` (the
   operator's touch; every lock and limit here) and reads and writes the

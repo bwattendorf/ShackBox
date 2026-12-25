@@ -120,10 +120,11 @@ with the card's `sim/card/SHACKBOX/CONFIG/LOOKUP.BIN` (made-up records
 only the stand-in `src/sim/fake_lookup.c` reads), then a station with no
 record (docs/LOOKUPS.md). Nothing is fetched.
 
-`sim/scripts/winlink.txt` opens MENU > DIGITAL > WINLINK (the inbox, the
-outbox, a new message and its keyboard) and WL GATEWAYS (the list's lines
-and SETUP) with the stand-in Winlink library (`src/sim/fake_winlink.c`:
-sessions never log in, no gateway list is read); nothing keys
+`sim/scripts/app_winlink.txt` runs WINLINK.BIN (`WINLINK-sim`: the inbox, the
+outbox, a new message and its keyboard), `app_wlgw.txt` WLGW.BIN (the list's
+lines and SETUP) and `app_ardop.txt` ARDOP.BIN, with the stand-in libraries
+(`src/sim/fake_winlink.c`, `fake_modes.c`: sessions never log in, no gateway
+list is read, no station answers); nothing keys
 (docs/WINLINK.md).
 
 ## Card apps

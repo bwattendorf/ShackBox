@@ -64,8 +64,6 @@
 #include "mpad.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
-#include "wl_run.h"
-#include "wlgw_run.h"
 #include "kmem_file.h"
 #include "cfg_file.h"
 #include "dtmf.h"
@@ -80,7 +78,6 @@
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
-#include "ardop.h"
 #include "usb_tx.h"
 #include "gen_tx.h"
 #include "sweep_tx.h"
@@ -479,7 +476,6 @@ static void audio_mono(int16_t s)
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
-    ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
 }
 
 /* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice
@@ -880,8 +876,6 @@ static void card_poll(void)
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
-    wl_poll();                          /* MENU > DIGITAL > WINLINK: its mail and sessions (nothing until opened) */
-    wlgw_poll();                        /* MENU > DIGITAL > WL GATEWAYS: the list (nothing until opened) */
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */

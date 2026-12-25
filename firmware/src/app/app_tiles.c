@@ -6,6 +6,9 @@
 #include "sd_paths.h"
 
 static const struct app_tile tiles[] = {
+    { P_WLGW, SDP_APP_WLGW, STR_MENU_WLGW },
+    { P_WINLINK, SDP_APP_WINLINK, STR_MENU_WINLINK },
+    { P_ARDOP, SDP_APP_ARDOP, STR_MENU_ARDOP },
     { P_WEATHER, SDP_APP_WEATHER, STR_NAV_DIGI_WEATHER },
     { P_OLIVIA, SDP_APP_OLIVIA, STR_MENU_OLIVIA },
     { P_PSK, SDP_APP_PSK, STR_MENU_PSK },

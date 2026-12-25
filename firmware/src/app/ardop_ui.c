@@ -8,15 +8,14 @@
 #include "dig_cfg2.h"
 #include "dig_ui.h"
 #include "heap_room.h"
+#include "kit_page.h"
 #include "gen_tx_text.h"
 #include "lang.h"
 #include "lib.h"
-#include "menu_ui.h"
 #include "popup.h"
 #include "shackbox_ardop.h"
 #include "theme.h"
 #include "tx_guard.h"
-#include "web_kbd_lv.h"
 
 #define INFO_X 6
 #define INFO_W (DIG_UI_KEYS_X - 12)
@@ -116,7 +115,6 @@ static void on_call(lv_event_t *e)
     lv_obj_set_size(kb, LV_HOR_RES, ph - 66);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, u.kbd_ta);
-    web_kbd_enter_ok(kb);              /* its OK sends nothing (web_kbd_lv.h) */
     lv_obj_add_event_cb(kb, on_call_line, LV_EVENT_READY, 0);
     lv_obj_add_event_cb(kb, on_call_line, LV_EVENT_CANCEL, 0);
 }
@@ -142,12 +140,12 @@ static void on_connect(lv_event_t *e)
         return;
     }
     if (!target[0]) {
-        menu_ui_note(tr(STR_ARDOP_NO_TARGET));
+        kit_note(tr(STR_ARDOP_NO_TARGET));
         return;
     }
     why = ardop_connect(target, bw);
     if (why != TXG_OK)
-        menu_ui_note(why == TXG_LOCKED && ardop_locked() ? tr(STR_ARDOP_LOCKED)
+        kit_note(why == TXG_LOCKED && ardop_locked() ? tr(STR_ARDOP_LOCKED)
                      : why == TXG_LOCKED && u.shown.no_call ? tr(STR_ARDOP_NO_CALL)
                      : why == TXG_LOCKED || why == GEN_TX_BUSY || why == GEN_TX_NOT_READY ? tr(STR_ARDOP_NOT_NOW) : gen_tx_why_tr(why));
     u.dirty = 1;
@@ -274,7 +272,10 @@ void ardop_ui_closed(void)
     u.built = 0;
     u.root = 0;
     u.kbd_panel = u.kbd_ta = 0;         /* deleted with the page */
-    if (u.open)
+    if (u.open) {
+        if (u.shown.state == ARDOP_CALLING || u.shown.state == ARDOP_CONNECTED || u.shown.state == ARDOP_ENDING)
+            kit_note(tr(STR_ARDOP_ST_ENDING));
         ardop_close();                  /* a session ended in order (DISC, the ID), then the task */
+    }
     u.open = 0;
 }

@@ -33,6 +33,9 @@ RAM and every hook: [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 | DIGITAL > PSK | PSK.BIN | the same; MODE, the carrier, AFC and SQL are kept |
 | DIGITAL > OLIVIA | OLIVIA.BIN | the same; MODE and CENTRE are kept |
 | DIGITAL > WEATHER | WEATHER.BIN | it joins your Wi-Fi itself, some 5 to 10 s after it opens; the units and the last data are kept |
+| DIGITAL > ARDOP | ARDOP.BIN | the station to call and the bandwidth are kept; EXIT with a session on sends its DISC and CW ID first, up to 20 s |
+| DIGITAL > WINLINK | WINLINK.BIN | the mail stays on the card; the password is forgotten at EXIT, not only at power-off; Wi-Fi and ARDOP as before |
+| DIGITAL > WL GW | WLGW.BIN | the list stays on the card; the frequency a row tuned is kept when you EXIT |
 | DIGITAL > MORSE | MORSE.BIN | settings, progress and the book's place are on the card as before |
 | DIGITAL > POCSAG | POCSAG.BIN | the pages kept in RAM are gone when you EXIT; SAVE's file stays on the card |
 | DIGITAL > AIS | AIS.BIN | the same, for the ships |
@@ -47,7 +50,7 @@ because nothing reads them there. Background work that belongs to ShackBox
 runs. After it, ShackBox starts as it does after any start: Transmit is OFF
 and what the settings turn on starts again.
 
-HELL, SSTV, RTTY, PSK and OLIVIA also send (`TX_PAGE_APPS` in
+HELL, SSTV, RTTY, PSK, OLIVIA, ARDOP and WINLINK also send (`TX_PAGE_APPS` in
 `src/apps/pages.mk`): on the shared path only (`gen_tx`, `tx_guard`), each still locked until its bench check.
 `src/apps/kit/kit_tx.c` makes the FREQ carrier's tones in an app, as
 ShackBox's vocoder task does there. MORSE reads the paddle through
@@ -64,8 +67,7 @@ signal's tone in the page's settings first; the app opens on it.
 
 JT65 stays a mode of the FT8 page: it shares FT8's contacts, log, map and PSK
 Reporter. WSPR has not moved: PSK Reporter, the world map and "who heard me" read its
-spots while other pages are open. ARDOP and WL GW have not either: WINLINK uses
-ARDOP and Wi-Fi in one session. DMM keeps its alarm with the page closed, and
+spots while other pages are open. DMM keeps its alarm with the page closed, and
 CONTEST, POTA and FIELD DAY are used while you operate, with the keyer, which
 no app has.
 

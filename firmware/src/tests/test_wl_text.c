@@ -10,10 +10,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
-#include "../app/wl_msg.c"
-#include "../app/wl_cfg.c"
-#include "../app/wl_http.c"
-#include "../app/wl_cat.c"
+#include "../apps/winlink/wl_msg.c"
+#include "../apps/winlink/wl_cfg.c"
+#include "../apps/winlink/wl_http.c"
+#include "../apps/winlink/wl_cat.c"
 
 /* @s's first @w, or 0 */
 static const char *find(const char *s, const char *w)

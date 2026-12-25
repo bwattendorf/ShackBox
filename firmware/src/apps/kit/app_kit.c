@@ -390,9 +390,9 @@ static void card_poll(void)
     if (exit_asked && !remote_busy()) {
         if (app_def.card_busy && app_def.card_busy()) {
             since = since ? since : now_ms() | 1;
-            if (now_ms() - since < KIT_BUSY_MS)
-                return;                 /* its files first */
-            LOGW("the card is still busy with %s's work: left as it is", app_def.name);
+            if (now_ms() - since < (app_def.busy_ms ? app_def.busy_ms : KIT_BUSY_MS))
+                return;                 /* its files, its session's end first */
+            LOGW("%s's work is still not over: left as it is", app_def.name);
         }
         since = 0;
         exit_asked = 0;

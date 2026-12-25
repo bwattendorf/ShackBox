@@ -7,9 +7,9 @@
 #include "bring.h"
 #include "gen_tx.h"
 #include "heap_room.h"
+#include "kit_radio.h"
 #include "lib.h"
 #include "log.h"
-#include "radio.h"
 #include "remote.h"
 #include "settings.h"
 #include "shackbox_ardop.h"
@@ -30,14 +30,12 @@
  * Arq::new): 12 kB left less than its 2 kB margin. */
 #define STACK   3200
 
-/* the receive ring: in .highram (rtos/app.ld), not cleared at start:
- * ring_w and the task's own count say what is in it */
-static int16_t rx_ring[RING_N] __attribute__((section(".highram"), aligned(4)));
+/* the receive ring */
+static int16_t rx_ring[RING_N];
 static volatile uint32_t ring_w;
 static int16_t blk[BLK];
 static struct sstv_rs rs;
 static TaskHandle_t task;
-static int mem_ready;                   /* the library's memory cleared (once a boot) */
 
 enum { REQ_NONE, REQ_CONNECT, REQ_DISC, REQ_ABORT };
 
@@ -497,23 +495,19 @@ static void ardop_task(void *arg)
 {
     (void)arg;
     portTASK_USES_FLOATING_POINT();     /* the library is built hard-float */
-    if (!mem_ready) {
-        ardop_mem_clear();              /* the library's session to its start, before its first call */
-        mem_ready = 1;
-    }
     memset(&t, 0, sizeof t);
     t.bw = ARDOP_BW_DEFAULT;
     if (lib_init(ARDOP_BW_DEFAULT))
         LOGW("no call of our own (console: ft8 call): receive only, CONNECT refused");
     sstv_rs_reset(&rs);
     t.r = ring_w;                       /* from now: nothing heard before */
-    radio_audio_use(RADIO_AUDIO_ARDOP, 1);
+    kit_rx_audio(KIT_RX_MAIN, ardop_rx_sample);
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (ardop_step() && leave())
             break;
     }
-    radio_audio_use(RADIO_AUDIO_ARDOP, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
     gen_tx_disarm(GEN_TX_ARDOP);        /* (already: closed() saw to it) */
     tx_guard_ardop_session(0);
     taskENTER_CRITICAL();
@@ -565,6 +559,11 @@ void ardop_close(void)
     want.req = REQ_NONE;
     want.gen++;
     taskEXIT_CRITICAL();
+}
+
+int ardop_busy(void)
+{
+    return task != 0;
 }
 
 static void ask(int req, const char *target, int bw)

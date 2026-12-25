@@ -53,6 +53,9 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 | WEATHER | Wi-Fi on in ShackBox, GPS outside, then WEATHER | within a minute it has joined and the forecast comes (the first real test of Wi-Fi in an app). `wifi` on the console: connected; `weather`: answers taken. The web page and the network console do not answer meanwhile |
 | WEATHER | EXIT, and ShackBox's Wi-Fi | ShackBox joins again by itself; do it five times: the module must start each time |
 | WEATHER | Wi-Fi off in ShackBox, then WEATHER | it says so and shows the last data with its age |
+| ARDOP | 20 m USB, ARDOP traffic or a second station calling | frames heard count up; CONNECT says it is locked; CALL and the bandwidth are kept after EXIT. `ardop`: no lost samples, spare stack above 2,000 |
+| WINLINK | Wi-Fi on, PASS, ROUTE at the CMS, CONNECT | it joins, logs in and moves the mail (the first real CMS session); the messages are on the card after EXIT, and PASS must be typed again next time |
+| WL GW | Wi-Fi on, your own API key, REFRESH; then IMPORT; then a row | the list comes, or says why not; the row tunes the receiver and ShackBox is there after EXIT; nothing keys |
 | MORSE | GEN, ECHO with a paddle, KOCH, GAME, BOOK | the side tone in the speaker only, even in CW with Transmit ON and BK-IN on: the radio never keys. Settings and the book's place are kept after EXIT |
 | POCSAG | in FM on an amateur pager channel, then POCSAG | it stays on that frequency; messages come up; the PTT is refused while it is open and works as before after EXIT (Transmit OFF: still OFF). `pocsag`: no lost samples, spare stack above 2,000 |
 | AIS | near a harbour, 161.975 MHz | ships in the list and on RADAR (few: the channel is narrow); EXIT puts the radio back. `ais`: no lost samples, spare stack above 2,000 |

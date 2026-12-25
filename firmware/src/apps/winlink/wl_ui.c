@@ -8,10 +8,10 @@
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
+#include "kit_page.h"
 #include "gen_tx_text.h"
 #include "lang.h"
 #include "lib.h"
-#include "menu_ui.h"
 #include "popup.h"
 #include "theme.h"
 #include "timeset.h"
@@ -20,7 +20,6 @@
 #include "wl_run.h"
 #include "wl_ui.h"
 #include "wlgw_run.h"
-#include "web_kbd_lv.h"
 
 #define INFO_X  6
 #define INFO_W  (DIG_UI_KEYS_X - 12)
@@ -202,7 +201,6 @@ static void open_kbd(int field, const char *title, const char *text, int max, in
     lv_obj_set_size(kb, LV_HOR_RES, ph - th - 30);
     lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_keyboard_set_textarea(kb, u.kbd_ta);
-    web_kbd_enter_ok(kb);              /* its OK sends nothing (web_kbd_lv.h) */
     lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_READY, 0);
     lv_obj_add_event_cb(kb, on_kbd, LV_EVENT_CANCEL, 0);
 }
@@ -229,7 +227,7 @@ static void on_row(lv_event_t *e)
     if (!u.m || u.view != V_LIST || i < 0 || i >= u.rows)
         return;
     if (wl_ask_read(u.box, u.m->nums[i])) {
-        menu_ui_note(result_text(WLR_BUSY));
+        kit_note(result_text(WLR_BUSY));
         return;
     }
     u.waiting = WLJ_READ;
@@ -261,7 +259,7 @@ static void connect(void)
         return;
     }
     if (!wl_password_known()) {
-        menu_ui_note(result_text(WLR_NO_PASS));
+        kit_note(result_text(WLR_NO_PASS));
         return;
     }
     if (route == WL_ROUTE_ARDOP) {
@@ -270,11 +268,11 @@ static void connect(void)
             return;
         }
         if (!u.ardop_mine) {
-            menu_ui_note(HEAP_NO_ROOM);
+            kit_note(HEAP_NO_ROOM);
             return;
         }
         if (wl_ask_connect(WL_ROUTE_ARDOP, gw)) {
-            menu_ui_note(result_text(WLR_BUSY));
+            kit_note(result_text(WLR_BUSY));
             return;
         }
         u.waiting = WLJ_CONNECT;
@@ -282,14 +280,14 @@ static void connect(void)
         why = ardop_connect(gw, ARDOP_BW_DEFAULT);      /* the operator's touch: every ARDOP lock */
         if (why != TXG_OK) {
             wl_ask_stop();
-            menu_ui_note(why == TXG_LOCKED && ardop_locked() ? tr(STR_ARDOP_LOCKED)
+            kit_note(why == TXG_LOCKED && ardop_locked() ? tr(STR_ARDOP_LOCKED)
                          : why == TXG_LOCKED || why == GEN_TX_BUSY || why == GEN_TX_NOT_READY ? tr(STR_ARDOP_NOT_NOW)
                          : gen_tx_why_tr(why));
         }
         return;
     }
     if (wl_ask_connect(WL_ROUTE_TELNET, 0))
-        menu_ui_note(result_text(WLR_BUSY));
+        kit_note(result_text(WLR_BUSY));
     else
         u.waiting = WLJ_CONNECT;
 }
@@ -327,7 +325,7 @@ static void on_key(lv_event_t *e)
     } else if (u.view == V_READ) {
         if (k == 0) {
             if (wl_ask_delete(u.read_box, u.read_num)) {
-                menu_ui_note(result_text(WLR_BUSY));
+                kit_note(result_text(WLR_BUSY));
             } else {
                 u.waiting = WLJ_DELETE;
                 set_view(V_LIST);
@@ -336,12 +334,12 @@ static void on_key(lv_event_t *e)
             if (!u.gw_mine)
                 u.gw_mine = !wlgw_open();
             if (!u.gw_mine) {
-                menu_ui_note(HEAP_NO_ROOM);
+                kit_note(HEAP_NO_ROOM);
                 return;
             }
             u.gw_pending = 1;           /* asked once its settings are read (wl_ui_update) */
             u.gw_asked = 0;
-            menu_ui_note(tr(STR_WL_LIST_READING));
+            kit_note(tr(STR_WL_LIST_READING));
         }
     } else {
         switch (k) {
@@ -356,13 +354,13 @@ static void on_key(lv_event_t *e)
             break;
         case 3:
             if (wl_ask_catalog(utc_now()))
-                menu_ui_note(result_text(WLR_BUSY));
+                kit_note(result_text(WLR_BUSY));
             else
                 u.waiting = WLJ_CATALOG;
             break;
         case 4:
             if (wl_ask_compose(u.m->to, u.m->subj, u.m->body, utc_now()))
-                menu_ui_note(result_text(WLR_BUSY));
+                kit_note(result_text(WLR_BUSY));
             else
                 u.waiting = WLJ_COMPOSE;
             break;
@@ -556,7 +554,7 @@ void wl_ui_update(void)
         u.waiting = 0;
         if (s.last_job == WLJ_COMPOSE || s.last_job == WLJ_CATALOG || s.last_job == WLJ_DELETE ||
             s.result != WLR_OK)
-            menu_ui_note(s.last_job == WLJ_CONNECT ? s.line : result_text(s.result));
+            kit_note(s.last_job == WLJ_CONNECT ? s.line : result_text(s.result));
         if ((s.last_job == WLJ_COMPOSE || s.last_job == WLJ_CATALOG) && s.result == WLR_OK && u.m) {
             u.m->to[0] = u.m->subj[0] = u.m->body[0] = 0;
             set_view(V_LIST);
@@ -589,7 +587,7 @@ void wl_ui_update(void)
                 lv_snprintf(n, sizeof n, tr(STR_WL_LIST_DONE), g.gateways);
             else
                 lv_snprintf(n, sizeof n, "%s", g.line);
-            menu_ui_note(n);
+            kit_note(n);
         }
     }
     if (u.view == V_LIST && u.m && (s.gen != u.gen_shown || u.box != u.box_shown)) {

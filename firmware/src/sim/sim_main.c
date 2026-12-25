@@ -102,8 +102,6 @@
 #include "../modes/dstar.h"
 #include "sd_paths.h"
 #include "theme_card.h"
-#include "wl_run.h"
-#include "wlgw_run.h"
 #include "apps.h"
 #include "handover.h"
 #include "launch.h"
@@ -207,8 +205,6 @@ static void card_poll(void)
     world_file_poll();
     pota_card_poll();
     contest_card_poll();
-    wl_poll();
-    wlgw_poll();
     apps_card_poll();
 }
 

@@ -21,9 +21,6 @@ SDL ?= $(if $(shell command -v sdl2-config 2>/dev/null),1,0)
 # the app's files, but main.c (sim/sim_main.c has its loop) and what the
 # simulator stands in for (sim/stubs.c, sim/feeds.c)
 SIM_NOT := app/main.c
-# the library's ARDOP memory, by the firmware's linker script (sim/fake_modes.c
-# clears nothing)
-SIM_NOT += app/ardop_mem.c
 # the online update's radio side (app/update.c and friends, the Wi-Fi
 # transport and its task): no card or Wi-Fi to run them on here;
 # sim/fake_update.c stands in for upd_run.h (idle, nothing offered), and
@@ -36,7 +33,7 @@ SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 # APP.BIN's; APP.BIN has only its tile (app/app_tiles.c), which starts the app
 SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
 # the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
-SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
+SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_ui.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \

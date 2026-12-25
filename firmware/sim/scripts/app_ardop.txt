@@ -1,0 +1,23 @@
+# ARDOP.BIN (docs/TX_STATUS.md): the page, the call typed, the bandwidth, and
+# CONNECT refused: Transmit is OFF. The library is a stand-in
+# (src/sim/fake_modes.c: it hears nothing, no station answers); nothing keys.
+#   src/build/sim/ARDOP-sim -f 7101000 USB -o OUT sim/scripts/app_ardop.txt
+wait 1500
+shot ardop_1_open.png
+# CALL: the keyboard, closed by its cross
+ui touch 442 66
+wait 500
+shot ardop_2_call.png
+ui touch 24 262
+wait 300
+# the bandwidth, a step
+ui touch 442 104
+wait 300
+shot ardop_3_bw.png
+# CONNECT
+ui touch 442 142
+wait 500
+shot ardop_4_connect.png
+ardop
+ui key EXIT
+wait 1000

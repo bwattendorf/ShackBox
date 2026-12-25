@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2702 strings, 41488 bytes (the same text kept once) */
+/* 2702 strings, 39449 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1701,99 +1701,6 @@ const char lang_en_pool[] =
     "Not ON: %s" "\0"
     "OFF by itself: %s" "\0"
     "OFF. ON for this session only (Transmit ON, Auto Reply ON, a touch)" "\0"
-    "CONNECT" "\0"
-    "DISC" "\0"
-    "The station to call (CALL or CALL-SSID)" "\0"
-    "CALL first: the station to call" "\0"
-    "CONNECT: locked (bench check first)" "\0"
-    "No call of your own set (console: ft8 call): receive only" "\0"
-    "CONNECT: not now (a session running, or a bad call or bandwidth)" "\0"
-    "ARDOP: off" "\0"
-    "ARDOP: idle, receiving (never answers calls)" "\0"
-    "ARDOP: calling" "\0"
-    "ARDOP: connected" "\0"
-    "ARDOP: ending (DISC, then the ID)" "\0"
-    "Called %s, answered by %s" "\0"
-    "Bandwidth %d Hz" "\0"
-    "Heard %d frames (quality %d, SNR %d dB), sent %d" "\0"
-    "ON THE AIR" "\0"
-    "Receiving" "\0"
-    "Your session: up to 240 frames an hour" "\0"
-    "Up to 60 frames an hour (240 in your own session)" "\0"
-    "Stopped without the station ID: identify by hand" "\0"
-    "INBOX" "\0"
-    "OUTBOX" "\0"
-    "SENT" "\0"
-    "ROUTE" "\0"
-    "PASS" "\0"
-    "SUBJ" "\0"
-    "TEXT" "\0"
-    "REQ" "\0"
-    "No messages in this box" "\0"
-    "To: call signs or addresses (; between)" "\0"
-    "Subject" "\0"
-    "The message" "\0"
-    "Your Winlink password (kept in memory only; empty forgets it)" "\0"
-    "The ARDOP gateway to call (CALL or CALL-SSID)" "\0"
-    "New message to %s" "\0"
-    "Subject: %s (%d characters of text)" "\0"
-    "Inbox %d, outbox %d, sent %d" "\0"
-    "Message %u of %u bytes; sent %d, received %d" "\0"
-    "Route: %s%s; password %s" "\0"
-    "CMS over Wi-Fi" "\0"
-    "ARDOP to " "\0"
-    "typed" "\0"
-    "not typed" "\0"
-    "Winlink" "\0"
-    "Connecting" "\0"
-    "Logging in" "\0"
-    "Mail" "\0"
-    "Done" "\0"
-    "Reading the gateway list from this message" "\0"
-    "%d gateways into WL GATEWAYS" "\0"
-    "Busy: try again in a moment" "\0"
-    "The SD card said no" "\0"
-    "Not enough memory: close the page, try again" "\0"
-    "TO: a call sign or name@domain, up to 4" "\0"
-    "SUBJ: 1 to 60 characters" "\0"
-    "The text is too long" "\0"
-    "No GPS time yet: a message needs its date" "\0"
-    "No call of your own set (console: ft8 call)" "\0"
-    "PASS first: your Winlink password" "\0"
-    "The list is full: delete some messages" "\0"
-    "Message not found" "\0"
-    "The message is damaged" "\0"
-    "The message is too big to show" "\0"
-    "80m" "\0"
-    "40m" "\0"
-    "30m" "\0"
-    "20m" "\0"
-    "17m" "\0"
-    "15m" "\0"
-    "10m" "\0"
-    "2m" "\0"
-    "70cm" "\0"
-    "REFRESH" "\0"
-    "KEY" "\0"
-    "FORGET" "\0"
-    "DONE" "\0"
-    "Your own Winlink API key (saved on the card, never shown)" "\0"
-    "set" "\0"
-    "API key %s; %s, every %d hours" "\0"
-    "AUTO: over Wi-Fi, while this page is open" "\0"
-    "%s (%u KB)" "\0"
-    "No position: GPS, or set your grid" "\0"
-    "Nearest to %s" "\0"
-    "the GPS's position" "\0"
-    "No gateway list: REFRESH or IMPORT" "\0"
-    "No gateway matches" "\0"
-    "List of %s (%u h old), %s, %d channels" "\0"
-    "List of %s, %s, %d channels" "\0"
-    "from the web" "\0"
-    "from a catalog reply" "\0"
-    "The radio cannot tune there" "\0"
-    "Listening to %s on %u.%03u kHz %s" "\0"
-    "Gateway list: %d gateways" "\0"
     "PC TX: receiving" "\0"
     "PC TX: ON THE AIR (the PC's sound)" "\0"
     "The PC's level: %d %% of full scale" "\0"
@@ -1855,6 +1762,7 @@ const char lang_en_pool[] =
     "%s: no lookup cached on the card" "\0"
     "No lookups on the card (%s)" "\0"
     "%s could not be read (too big, or no memory)" "\0"
+    "Not enough memory: close the page, try again" "\0"
     "No call sign in that message" "\0"
     "from My Station" "\0"
     "own" "\0"
@@ -2141,40 +2049,40 @@ const uint16_t lang_en_at[STR_N] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 17721, 34022, 17715, 17697, 20380, 17703,
     34030, 17707, 17711, 34036, 34080, 34138, 34169, 34216, 34235, 34249, 34268, 34282,
-    34291, 34363, 34374, 34392, 5916, 34460, 34468, 577, 34473, 34513, 34545, 34581,
-    34639, 34704, 34715, 34760, 34775, 34792, 34826, 34852, 34868, 34917, 34928, 34938,
-    34977, 35027, 35076, 35082, 35089, 26936, 35094, 35100, 34460, 577, 20324, 35105,
-    35110, 35115, 18626, 15342, 19025, 35119, 35143, 35183, 35191, 35203, 35265, 35311,
-    35329, 35365, 35394, 35439, 35464, 35479, 35489, 35495, 35505, 35513, 35524, 35535,
-    35540, 10971, 35545, 35588, 35540, 35617, 25987, 35645, 35665, 35710, 35750, 35775,
-    35796, 35838, 35882, 35916, 35955, 35973, 35996, 16054, 9, 383, 36027, 36031,
-    36035, 36039, 36043, 36047, 36051, 36055, 36058, 36063, 577, 14504, 18956, 36071,
-    22314, 22305, 36075, 36082, 36087, 36145, 9522, 36149, 36180, 36222, 36233, 36268,
-    36282, 36301, 36336, 36355, 36394, 36422, 36435, 36456, 36484, 9647, 36518, 593,
-    577, 36544, 36561, 36596, 36632, 36752, 36786, 36877, 36900, 36941, 37005, 37055,
-    37092, 37099, 37107, 582, 23506, 37235, 37255, 37339, 37398, 37413, 37432, 37545,
-    37559, 37571, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    34291, 34363, 34374, 34392, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 3498, 37613, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 37639, 20774, 23506, 37737,
-    14447, 37757, 37776, 37806, 37841, 37873, 37893, 37930, 37940, 37962, 38006, 38041,
-    38058, 38065, 38077, 38085, 38100, 38114, 38123, 38143, 38163, 38172, 38186, 38199,
-    38220, 38233, 38257, 38298, 38321, 38337, 38357, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 38378, 38388,
-    14447, 38435, 38468, 8879, 38496, 35665, 38541, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 38570, 38586, 38590, 38594, 38598, 38612, 38626,
-    38657, 38665, 38673, 6667, 32620, 38679, 38688, 38696, 38704, 38724, 38732, 38737,
-    38789, 38815, 38852, 38858, 38879, 38899, 38920, 38943, 38954, 38972, 38997, 39056,
-    39086, 39108, 39158, 39195, 39246, 39280, 39296, 39358, 39398, 39456, 39512, 39570,
-    39620, 39676, 39720, 39778, 39833, 39888, 39921, 39985, 40023, 40091, 40159, 40212,
-    40259, 40303, 40351, 40384, 40450, 40486, 40536, 40589, 40642, 40707, 40727, 40768,
-    40797, 40826, 40864, 40893, 40911, 40935, 40966, 41001, 41025, 41080, 41107, 41146,
-    41162, 41162, 41166, 41205, 41213, 41253, 41259, 41295, 41299, 41338, 41343, 41384,
-    41393, 41434, 41441,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 593,
+    577, 34460, 34477, 34512, 34548, 34668, 34702, 34793, 34816, 34857, 34921, 34971,
+    35008, 35015, 35023, 582, 23506, 35151, 35171, 35255, 35314, 35329, 35348, 35461,
+    35475, 35487, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 3498, 35529, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 35555, 20774, 23506, 35653,
+    14447, 35673, 35692, 35722, 35757, 35789, 35809, 35846, 35856, 35878, 35922, 35957,
+    35974, 35981, 35993, 36001, 36016, 36030, 36039, 36059, 36079, 36088, 36102, 36115,
+    36136, 36149, 36173, 36214, 36237, 36253, 36273, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 36294, 36304,
+    14447, 36351, 36384, 8879, 36412, 36457, 36502, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 36531, 36547, 36551, 36555, 36559, 36573, 36587,
+    36618, 36626, 36634, 6667, 32620, 36640, 36649, 36657, 36665, 36685, 36693, 36698,
+    36750, 36776, 36813, 36819, 36840, 36860, 36881, 36904, 36915, 36933, 36958, 37017,
+    37047, 37069, 37119, 37156, 37207, 37241, 37257, 37319, 37359, 37417, 37473, 37531,
+    37581, 37637, 37681, 37739, 37794, 37849, 37882, 37946, 37984, 38052, 38120, 38173,
+    38220, 38264, 38312, 38345, 38411, 38447, 38497, 38550, 38603, 38668, 38688, 38729,
+    38758, 38787, 38825, 38854, 38872, 38896, 38927, 38962, 38986, 39041, 39068, 39107,
+    39123, 39123, 39127, 39166, 39174, 39214, 39220, 39256, 39260, 39299, 39304, 39345,
+    39354, 39395, 39402,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */

@@ -2728,8 +2728,22 @@ def main():
     # the operator's session (240 frames an hour, tx_guard's one
     # exception) started only by CONNECT, after the operator's touch
     mk = (root / "Makefile").read_text()
-    ok(all(re.search(r"^APP_SRC\b.*\bapp/%s\.c" % f, mk, flags=re.M) for f in ("ardop", "ardop_tx", "ardop_id", "ardop_mem")),
-       "Makefile: ARDOP's session, frames, ID and memory in the firmware")
+    pm = re.sub(r"\\\n", " ", (root / "apps/pages.mk").read_text())
+    ok(not re.search(r"^APP_SRC\b.*\bapp/ardop\w*\.c", mk, flags=re.M) and re.search(r"^ARDOP_SRC\s*:=.*\bapp/ardop\.c.*\bapp/ardop_tx\.c.*\bapp/ardop_id\.c", pm, flags=re.M)
+       and re.findall(r"^(\w+)_PAGE\s*:=.*\$\(ARDOP_SRC\)", pm, flags=re.M) == ["ARDOP", "WINLINK"],
+       "pages.mk: ARDOP's session, frames and ID in ARDOP.BIN and WINLINK.BIN only, together")
+    # going back to ShackBox: the session's DISC and its ID (47 CFR 97.119)
+    # have their time first; a forced leave: nothing more on the air
+    for f in ("apps/ardop/ardop_app.c", "apps/winlink/wl_app.c"):
+        ap = files.get(root / f, "")
+        ok(re.search(r"\.card_busy\s*=\s*busy,", ap) is not None and re.search(r"\.busy_ms\s*=\s*ARDOP_CLOSE_MS \+ [1-9]\d{3},", ap) is not None
+           and "ardop_close()" in body(ap, "busy") and "ardop_busy()" in body(ap, "busy"),
+           "%s: EXIT waits for the session's end" % f)
+        ok(re.search(r"\.leaving\s*=\s*ardop_abort,", ap) is not None or "ardop_abort()" in body(ap, "leaving"),
+           "%s: leaving() stops ARDOP" % f)
+    kb = body(strip_comments((root / "apps/kit/app_kit.c").read_text()), "card_poll")
+    ok(0 <= kb.find("app_def.card_busy()") < kb.find("app_def.busy_ms ? app_def.busy_ms : KIT_BUSY_MS") < kb.find("app_leaving()"),
+       "app_kit.c: the app's own wait before leaving()")
     for p, s in files.items():
         r = p.relative_to(root).as_posix()
         if "sim" in p.parts:
@@ -2737,6 +2751,8 @@ def main():
         if r not in ("app/ardop.c", "app/ardop_tx.c"):
             ok(not re.search(r"\bsbx_ardop_\w+\(", s), "%s calls the ARDOP library (ardop.c's task only)" % r)
             ok(not re.search(r"\bardop_tx_\w+\(", s), "%s calls ardop_tx_* (ardop.c only)" % r)
+        if r not in ("app/ardop.c", "app/ardop_ui.c", "apps/winlink/wl_ui.c"):
+            ok(not re.search(r"(?<!int )\bardop_connect\(", s) or r == "app/ardop.h", "%s starts an ARDOP session (CONNECT on a page only)" % r)
         if r not in ("app/ardop.c", "app/ardop_tx.c", "drivers/tx_guard.c"):
             ok(not re.search(r"\btx_guard_ardop_session\(", s), "%s starts or ends the ARDOP session limit" % r)
     a = files.get(root / "app/ardop.c", "")
@@ -2749,9 +2765,6 @@ def main():
        "ardop_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
     tx = files.get(root / "app/ardop_tx.c", "")
     ok(not re.search(r"\btx_guard_ardop_session\(\s*1", tx), "ardop_tx.c only ends the session limit")
-    sim = (root / "sim/sim.mk").read_text()
-    ok(re.search(r"^SIM_NOT\s*\+?=.*\bapp/ardop_mem\.c", sim, flags=re.M) is not None,
-       "sim.mk: ardop_mem.c (the linker's symbols) left out of the simulator")
 
     # XARA.BIN (apps/xara, docs/XARA_APP.md): on gen_tx's AUDIO carrier
     #    only, its own source and bench switch (0); armed only by the
