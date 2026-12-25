@@ -236,10 +236,8 @@ These need no new DSP work: a hook, a page and a bench check.
 - **dPMR** (`dpmr`, receive only): voice needs an AMBE+2 encoder, and
   there is none. The page holds the receiver as a receive-only page
   (`TXG_RX_PAGE`).
-- **Antenna sweep** (`antenna`, `sbx_ant_*`): no firmware caller. The
-  library allows nothing until ranges are added. It needs a low-power
-  carrier step through `tx_poll` with SWR read-back, and its own source
-  rule.
+- **Antenna sweep**: built in the firmware (`app/sweep_tx.c`), bench-locked;
+  the library copy was removed as a duplicate (2026-12-24).
 - **Hotspot / DV GW reflector transmit**: `app/hotspot.c` and `dextra.c`
   are receive only. They send only DExtra link and keep-alive packets,
   which are network, not RF. Sending to a reflector, and an MMDVM modem

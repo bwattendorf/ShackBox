@@ -16,7 +16,6 @@
 
 extern crate alloc;
 
-pub mod ant_if;
 pub mod aprsfreq_if;
 pub mod aprsmsg_if;
 pub mod ardop_if;
@@ -60,7 +59,6 @@ pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub mod acars_if;
 pub mod ais_if;
-pub mod ascope_if;
 pub mod audio_if;
 pub mod bpsk1200_if;
 pub mod cwassist_if;
@@ -97,7 +95,6 @@ pub mod mapfile_if;
 pub mod marschat_if;
 pub mod navtex_if;
 pub mod net_if;
-pub mod nmea_if;
 pub mod olivia_if;
 pub mod pocsag_if;
 pub mod psk_if;
@@ -612,7 +609,6 @@ mod abi_guard {
             include_str!("skimalert_if.rs"),
             include_str!("ax25_if.rs"),
             include_str!("axsw_if.rs"),
-            include_str!("ant_if.rs"),
             include_str!("sb_if.rs"),
             include_str!("digi_if.rs"),
             include_str!("log_if.rs"),
@@ -635,7 +631,6 @@ mod abi_guard {
             include_str!("ais_if.rs"),
             include_str!("g3ruh_if.rs"),
             include_str!("bpsk1200_if.rs"),
-            include_str!("ascope_if.rs"),
             include_str!("fdnet_if.rs"),
             include_str!("kmem_if.rs"),
             include_str!("cwassist_if.rs"),
@@ -671,7 +666,6 @@ mod abi_guard {
             include_str!("sideband_if.rs"),
             include_str!("dstar_if.rs"),
             include_str!("voicemem_if.rs"),
-            include_str!("nmea_if.rs"),
             include_str!("audio_if.rs"),
             include_str!("sstv_if.rs"),
             include_str!("wefax_if.rs"),
@@ -738,7 +732,6 @@ mod abi_guard {
             include_str!("../include/shackbox_skim.h"),
             include_str!("../include/shackbox_ax25.h"),
             include_str!("../include/shackbox_axsw.h"),
-            include_str!("../include/shackbox_antenna.h"),
             include_str!("../include/shackbox_smartbeacon.h"),
             include_str!("../include/shackbox_digi.h"),
             include_str!("../include/shackbox_log.h"),
@@ -758,7 +751,6 @@ mod abi_guard {
             include_str!("../include/shackbox_ais.h"),
             include_str!("../include/shackbox_g3ruh.h"),
             include_str!("../include/shackbox_bpsk1200.h"),
-            include_str!("../include/shackbox_ascope.h"),
             include_str!("../include/shackbox_fdnet.h"),
             include_str!("../include/shackbox_kmem.h"),
             include_str!("../include/shackbox_cwassist.h"),

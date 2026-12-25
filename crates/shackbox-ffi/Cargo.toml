@@ -28,14 +28,12 @@ pota = { path = "../pota" }
 awards = { path = "../awards" }
 contest = { path = "../contest" }
 emergency = { path = "../emergency" }
-antenna = { path = "../antenna" }
 bbs = { path = "../bbs" }
 rtty = { path = "../rtty" }
 psk = { path = "../psk" }
 ais = { path = "../ais" }
 g3ruh = { path = "../g3ruh" }
 bpsk1200 = { path = "../bpsk1200" }
-ascope = { path = "../ascope" }
 fdnet = { path = "../fdnet" }
 kmem = { path = "../kmem" }
 cwassist = { path = "../cwassist" }
@@ -67,7 +65,6 @@ ardop = { path = "../ardop" }
 sat = { path = "../sat" }
 dstar-dr = { path = "../dstar-dr" }
 voicemem = { path = "../voicemem" }
-nmea = { path = "../nmea" }
 jt65 = { path = "../jt65" }
 jt9 = { path = "../jt9" }
 sideband = { path = "../sideband" }

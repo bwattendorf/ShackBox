@@ -35,7 +35,6 @@ bbs = { path = "../bbs" }
 il2p = { path = "../il2p" }
 fx25 = { path = "../fx25" }
 civ = { path = "../civ" }
-nmea = { path = "../nmea" }
 dstar-dr = { path = "../dstar-dr" }
 p25trunk = { path = "../p25trunk" }
 marschat = { path = "../marschat" }
@@ -67,7 +66,6 @@ dpmr = { path = "../dpmr" }
 tonesq = { path = "../tonesq" }
 g3ruh = { path = "../g3ruh" }
 bpsk1200 = { path = "../bpsk1200" }
-ascope = { path = "../ascope" }
 shackbox-ffi = { path = "../shackbox-ffi" }
 xara-arq = { path = "../xara-arq" }
 xara-phy = { path = "../xara-phy" }
