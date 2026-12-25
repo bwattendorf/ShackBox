@@ -42,6 +42,7 @@
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
 #include "shackbox_navtex.h"
+#include "shackbox_selcal.h"
 #include "shackbox_olivia.h"
 #include "shackbox_radar.h"
 #include "shackbox_rtty.h"
@@ -1452,6 +1453,79 @@ int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
     m->seq = ++ac_seq;
     ac_i++;
     ac_next = sim_ms + 2500;
+    return 1;
+}
+
+/* ------------------------------------------------------------ SELCAL */
+
+/* made-up SELCAL codes (SELCAL-16 designation characters), a few seconds
+ * apart, so the simulator's page shows something; nothing real */
+static const char *const SELCAL_HEARD[] = { "ABCD", "JKPS", "KMGQ" };
+#define SELCAL_N ((int)(sizeof SELCAL_HEARD / sizeof SELCAL_HEARD[0]))
+
+static uint32_t sc_next, sc_seq;
+static int sc_i, sc_on, sc_tones, sc_have_target;
+static char sc_target[4];
+
+int sbx_selcal_init(int tones, int rate_hz)
+{
+    if ((tones != 16 && tones != 32) || rate_hz < 4000 || rate_hz > 96000)
+        return -1;
+    sc_tones = tones;
+    sc_i = 0;
+    sc_on = 1;
+    sc_have_target = 0;
+    sc_next = sim_ms + 2000;
+    return 0;
+}
+
+int sbx_selcal_set_target(const char *code)
+{
+    if (!code) {
+        sc_have_target = 0;
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        char c = code[i];
+
+        if (c >= 'a' && c <= 'z')
+            c = (char)(c - 32);
+        sc_target[i] = c;
+    }
+    sc_have_target = 1;
+    return 0;
+}
+
+void sbx_selcal_push(const int16_t *x, int n)
+{
+}
+
+void sbx_selcal_flush(void)
+{
+}
+
+void sbx_selcal_counts(struct sbx_selcal_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->codes = (uint32_t)sc_i;
+    out->pulses = (uint32_t)sc_i * 2u;
+    for (int i = 0; i < sc_i; i++)
+        if (sc_have_target && !memcmp(SELCAL_HEARD[i], sc_target, 4))
+            out->targets++;
+}
+
+int sbx_selcal_take(struct sbx_selcal_code *out)
+{
+    if (!sc_on || sc_i >= SELCAL_N || (int32_t)(sim_ms - sc_next) < 0)
+        return 0;
+    memset(out, 0, sizeof *out);
+    for (int i = 0; i < 4; i++)
+        out->code[i] = SELCAL_HEARD[sc_i][i];
+    out->code[4] = 0;
+    out->is_target = sc_have_target && !memcmp(SELCAL_HEARD[sc_i], sc_target, 4) ? 1 : 0;
+    out->seq = ++sc_seq;
+    sc_i++;
+    sc_next = sim_ms + 2500;
     return 1;
 }
 

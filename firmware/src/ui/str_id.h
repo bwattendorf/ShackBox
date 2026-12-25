@@ -1881,6 +1881,18 @@ enum str_id {
     STR_ACARS_RECEIVING,
     STR_ACARS_CARD_ERROR,
     STR_ACARS_INFO,
+    STR_SELCAL_ALERT,
+    STR_SELCAL_NONE_SET,
+    STR_SELCAL_TONES,
+    STR_SELCAL_COUNTS,
+    STR_SELCAL_HEARD,
+    STR_SELCAL_NONE,
+    STR_SELCAL_NO_FILE,
+    STR_SELCAL_NOTE,
+    STR_SELCAL_NO_AUDIO,
+    STR_SELCAL_ALERT_FOR,
+    STR_SELCAL_KEY_TONES,
+    STR_SELCAL_KEY_CLEAR,
     STR_CONTEST_FIELD_DAY,
     STR_CONTEST_RST_SERIAL,
     STR_CONTEST_RST_STATE,
@@ -2708,6 +2720,9 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_MENU_SELCAL,
+    STR_NAV_DIGI_SELCAL,
+    STR_NAV_DIGI_SELCAL_WHAT,
     STR_N
 };
 
@@ -4588,6 +4603,18 @@ enum str_id {
 #define STR_ACARS_RECEIVING_EN "  receiving..."
 #define STR_ACARS_CARD_ERROR_EN "  card error"
 #define STR_ACARS_INFO_EN "%lu.%03lu MHz AM   %d kept   %u saved%s"
+#define STR_SELCAL_ALERT_EN "Alert"
+#define STR_SELCAL_NONE_SET_EN "none"
+#define STR_SELCAL_TONES_EN "Tones"
+#define STR_SELCAL_COUNTS_EN "Pulses %lu   Codes %lu   Alerts %lu"
+#define STR_SELCAL_HEARD_EN "Heard"
+#define STR_SELCAL_NONE_EN "nothing heard yet"
+#define STR_SELCAL_NO_FILE_EN "no SELCAL.TXT (set the alert code there)"
+#define STR_SELCAL_NOTE_EN "RX only. Tune the aeronautical channel in AM or USB. Airband listening is restricted in some countries."
+#define STR_SELCAL_NO_AUDIO_EN "The decoder did not start (no audio). EXIT and tell us."
+#define STR_SELCAL_ALERT_FOR_EN "SELCAL for %s"
+#define STR_SELCAL_KEY_TONES_EN "TONES"
+#define STR_SELCAL_KEY_CLEAR_EN "CLEAR"
 #define STR_CONTEST_FIELD_DAY_EN "FIELD DAY"
 #define STR_CONTEST_RST_SERIAL_EN "RST + SERIAL"
 #define STR_CONTEST_RST_STATE_EN "RST + STATE"
@@ -5415,6 +5442,9 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_MENU_SELCAL_EN "SELCAL"
+#define STR_NAV_DIGI_SELCAL_EN "SELCAL"
+#define STR_NAV_DIGI_SELCAL_WHAT_EN "airband SELCAL alert (card app); RX only"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -7295,6 +7325,18 @@ static const char *const lang_key_names[STR_N] = {
     "ACARS_RECEIVING",
     "ACARS_CARD_ERROR",
     "ACARS_INFO",
+    "SELCAL_ALERT",
+    "SELCAL_NONE_SET",
+    "SELCAL_TONES",
+    "SELCAL_COUNTS",
+    "SELCAL_HEARD",
+    "SELCAL_NONE",
+    "SELCAL_NO_FILE",
+    "SELCAL_NOTE",
+    "SELCAL_NO_AUDIO",
+    "SELCAL_ALERT_FOR",
+    "SELCAL_KEY_TONES",
+    "SELCAL_KEY_CLEAR",
     "CONTEST_FIELD_DAY",
     "CONTEST_RST_SERIAL",
     "CONTEST_RST_STATE",
@@ -8122,6 +8164,9 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "MENU_SELCAL",
+    "NAV_DIGI_SELCAL",
+    "NAV_DIGI_SELCAL_WHAT",
 };
 #endif
 

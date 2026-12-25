@@ -2015,6 +2015,20 @@ ACARS_RECEIVING=  receiving...
 ACARS_CARD_ERROR=  card error
 ACARS_INFO=%lu.%03lu MHz AM   %d kept   %u saved%s
 
+# apps/selcal: the SELCAL page's own words (airband selective calling, RX only)
+SELCAL_ALERT=Alert
+SELCAL_NONE_SET=none
+SELCAL_TONES=Tones
+SELCAL_COUNTS=Pulses %lu   Codes %lu   Alerts %lu
+SELCAL_HEARD=Heard
+SELCAL_NONE=nothing heard yet
+SELCAL_NO_FILE=no SELCAL.TXT (set the alert code there)
+SELCAL_NOTE=RX only. Tune the aeronautical channel in AM or USB. Airband listening is restricted in some countries.
+SELCAL_NO_AUDIO=The decoder did not start (no audio). EXIT and tell us.
+SELCAL_ALERT_FOR=SELCAL for %s
+SELCAL_KEY_TONES=TONES
+SELCAL_KEY_CLEAR=CLEAR
+
 # src/app/contest.c: the contests offered, and what they send (short: a keyboard's title)
 CONTEST_FIELD_DAY=FIELD DAY
 CONTEST_RST_SERIAL=RST + SERIAL
@@ -2880,3 +2894,7 @@ NAV_DIGI_HAMCLOCK=HAMCLOCK
 NAV_DIGI_HAMCLOCK_WHAT=world map, propagation and DX (card app)
 NAV_DIGI_FREEDV=FREEDV
 NAV_DIGI_FREEDV_WHAT=digital voice on HF (card app); send TX-locked
+# apps/selcal: SELCAL (airband selective calling) alert, a card app, RX only
+MENU_SELCAL=SELCAL
+NAV_DIGI_SELCAL=SELCAL
+NAV_DIGI_SELCAL_WHAT=airband SELCAL alert (card app); RX only

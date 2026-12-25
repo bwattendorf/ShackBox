@@ -126,6 +126,7 @@ enum icon {
     I_XARA,                             /* XARA: packets on a line, one asked for again (ARDOP has the arrows) */
     I_HAMCLOCK,                         /* HAMCLOCK: a world map, its night side, the sun (CLOCK has the clock face) */
     I_FREEDV,                           /* FREEDV: a voice going into bits (VOICE has the voice alone) */
+    I_SELCAL,                           /* SELCAL: two tone pulses of two tones, an alert ring between them */
 };
 
 static lv_layer_t *ilayer;
@@ -534,6 +535,13 @@ static void draw_digi_icon(enum icon ic)
         rect(32, 12, 6, 6, 0, 1);
         rect(23, 21, 6, 6, 0, 1);
         rect(32, 21, 6, 6, 0, 1);
+        break;
+    case I_SELCAL:                      /* two tone pulses of two tones, an alert ring in the gap */
+        rect(3, 9, 5, 18, 2, 1);
+        rect(10, 9, 5, 18, 2, 1);
+        rect(25, 9, 5, 18, 2, 1);
+        rect(32, 9, 5, 18, 2, 1);
+        arc(20, 7, 5, 0, 360, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1490,6 +1498,7 @@ static enum icon digi_icon(enum page p)
     case P_XARA: return I_XARA;
     case P_HAMCLOCK: return I_HAMCLOCK;
     case P_FREEDV: return I_FREEDV;
+    case P_SELCAL: return I_SELCAL;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;
