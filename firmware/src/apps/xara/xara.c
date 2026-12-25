@@ -25,7 +25,7 @@
 /* words: 160 KB. What we send is compressed on it: the library's deflate
  * has one frame of 64 KB, 100 KB with what is over and under it
  * (tools/stack_depth.py at the link; it was 32 KB until 2026-12-25) */
-#define STACK    (40 * 1024)
+#define STACK    40960
 #define SPANS    4
 
 static int16_t rx_ring[RING_N] __attribute__((aligned(4)));

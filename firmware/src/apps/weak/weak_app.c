@@ -25,7 +25,7 @@
 #include "weak_run.h"
 
 #define POLL_MS    50
-#define WEAK_STACK (40 * 1024)          /* words: 160 KB (the decoders' working arrays; "weak" says what was never used) */
+#define WEAK_STACK 40960                /* words: 160 KB (the decoders' working arrays; "weak" says what was never used) */
 #define SHOWN      9                    /* decodes on the screen */
 
 static uint32_t now_ms(void)

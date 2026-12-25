@@ -412,7 +412,7 @@ $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x2001
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
      ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf && \
-     $(call app_stacks,JT9,gui_build gui_tick,weak_task 163840 32768 --via weak_run_audio),\
+     $(call app_stacks,JT9,gui_build gui_tick,weak_task apps/weak/weak_app.c:WEAK_STACK 32768 --via weak_run_audio),\
     --app JT9 --app-version 0.1))
 # the page apps, each the same way: --app-tx for the ones that ask for a transmission.
 # Their C may have maths (SAT, FOX): libm's, by the renamed library as FREEDV's
