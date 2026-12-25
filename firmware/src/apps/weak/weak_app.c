@@ -288,8 +288,9 @@ static int cmd_weak(int argc, char **argv)
         char a[12];
 
         hms(a, sizeof a, l[i].slot_utc);
-        say("  %s %s %+d dB %+d.%d s %ld.%ld Hz %s\n", a, weak_run_name(l[i].mode), l[i].snr_db, l[i].dt_ds / 10,
-            (l[i].dt_ds < 0 ? -l[i].dt_ds : l[i].dt_ds) % 10, (long)(l[i].freq_dhz / 10), (long)(l[i].freq_dhz % 10),
+        say("  %s %s %s%d dB %c%d.%d s %ld.%ld Hz %s\n", a, weak_run_name(l[i].mode),
+            l[i].snr_db < 0 ? "" : "+", l[i].snr_db, l[i].dt_ds < 0 ? '-' : '+',
+            (l[i].dt_ds < 0 ? -l[i].dt_ds : l[i].dt_ds) / 10, (l[i].dt_ds < 0 ? -l[i].dt_ds : l[i].dt_ds) % 10, (long)(l[i].freq_dhz / 10), (long)(l[i].freq_dhz % 10),
             l[i].text);
     }
     if (task)

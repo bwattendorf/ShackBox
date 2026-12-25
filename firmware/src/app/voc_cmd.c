@@ -957,9 +957,9 @@ static int cmd_xbench(int argc, char **argv)
         if (f > 4 || t > 4)
             continue;
         if (b->why || b->frames < 1)
-            say("%-7s -> %-7s: %s\n", name[f], name[t], b->why == HSX_MEM ? HEAP_NO_ROOM : "no frames");
+            say("%7s -> %7s: %s\n", name[f], name[t], b->why == HSX_MEM ? HEAP_NO_ROOM : "no frames");
         else
-            say("%-7s -> %-7s: %lu us a frame (most %lu), %d frames in, %d out\n", name[f], name[t],
+            say("%7s -> %7s: %lu us a frame (most %lu), %d frames in, %d out\n", name[f], name[t],
                 (unsigned long)(b->total_us / (uint32_t)b->frames), (unsigned long)b->max_us, b->frames, b->out);
     }
     say("a frame is 20000 us; the guard stops a call over %d us a frame (average of %d) or %d once\n",
