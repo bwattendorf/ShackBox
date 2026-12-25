@@ -24,6 +24,8 @@
 #include "shackbox_ais.h"
 #include "shackbox_dpmr.h"
 #include "shackbox_aprs.h"
+#include "shackbox_g3ruh.h"
+#include "shackbox_pktmon.h"
 #include "shackbox_ardop.h"
 #include "ardop.h"
 #include "shackbox_pocsag.h"
@@ -2408,4 +2410,102 @@ int sbx_macro_expand_in(void *work, int mode, int slot, const struct sbx_macro_c
     if (at)
         *at = -1;
     return SBX_MACRO_E_WORK;
+}
+
+/* shackbox_pktmon.h and shackbox_g3ruh.h (apps/packet): a few canned frames
+ * so the PACKET monitor's MON and LINKS views show something. Made-up calls
+ * (K1ABC, N0XYZ, W1ABC). No real demodulation here. */
+static const struct {
+    uint8_t kind, ftype;
+    uint16_t corrected;
+    const char *tnc2;
+} pktmon_canned[] = {
+    { SBX_PKTMON_AX25, SBX_PKTMON_FT_UI, 0, "W1ABC-9>APRS,WIDE1-1:>ShackBox packet test" },
+    { SBX_PKTMON_AX25, SBX_PKTMON_FT_SABM, 0, "K1ABC>N0XYZ:" },
+    { SBX_PKTMON_AX25, SBX_PKTMON_FT_UA, 0, "N0XYZ>K1ABC:" },
+    { SBX_PKTMON_FX25, SBX_PKTMON_FT_I, 3, "K1ABC>N0XYZ:connected-mode data" },
+    { SBX_PKTMON_IL2P, SBX_PKTMON_FT_UI, 1, "W1ABC>CQ:IL2P hello" },
+};
+#define PKTMON_CANNED (int)(sizeof pktmon_canned / sizeof pktmon_canned[0])
+static int pktmon_served;
+static struct sbx_pktmon_counts pktmon_c;
+
+void sbx_pktmon_init(void)
+{
+    pktmon_served = 0;
+    memset(&pktmon_c, 0, sizeof pktmon_c);
+}
+
+void sbx_pktmon_clear(void)
+{
+    pktmon_served = PKTMON_CANNED;
+    memset(&pktmon_c, 0, sizeof pktmon_c);
+}
+
+void sbx_pktmon_push(const int16_t *x, int n)
+{
+    (void)x, (void)n;                   /* the canned frames are read, not demodulated */
+}
+
+int sbx_pktmon_read(char *out, int cap, struct sbx_pktmon_frame *info)
+{
+    int i = pktmon_served;
+    int len;
+
+    if (!out || cap <= 0 || i >= PKTMON_CANNED) {
+        if (info)
+            memset(info, 0, sizeof *info);
+        return 0;
+    }
+    pktmon_served++;
+    for (len = 0; len < cap - 1 && pktmon_canned[i].tnc2[len]; len++)
+        out[len] = pktmon_canned[i].tnc2[len];
+    out[len] = 0;
+    switch (pktmon_canned[i].kind) {
+    case SBX_PKTMON_FX25: pktmon_c.fx25++; break;
+    case SBX_PKTMON_IL2P: pktmon_c.il2p++; break;
+    default: pktmon_c.ax25++; break;
+    }
+    pktmon_c.corrected += pktmon_canned[i].corrected;
+    if (info) {
+        info->kind = pktmon_canned[i].kind;
+        info->ftype = pktmon_canned[i].ftype;
+        info->corrected = pktmon_canned[i].corrected;
+        info->len = (uint16_t)len;
+    }
+    return len;
+}
+
+int sbx_pktmon_available(void)
+{
+    return PKTMON_CANNED - pktmon_served;
+}
+
+void sbx_pktmon_counts(struct sbx_pktmon_counts *c)
+{
+    if (c)
+        *c = pktmon_c;
+}
+
+int sbx_g3ruh_init(int rate_hz)
+{
+    (void)rate_hz;
+    return 0;
+}
+
+void sbx_g3ruh_reset(void) {}
+void sbx_g3ruh_push(const int16_t *x, int n) { (void)x, (void)n; }
+int sbx_g3ruh_waiting(void) { return 0; }
+int sbx_g3ruh_read_frame(uint8_t *out, int cap) { (void)out, (void)cap; return 0; }
+int sbx_g3ruh_read_tnc2(char *out, int cap)
+{
+    if (out && cap > 0)
+        out[0] = 0;
+    return 0;                           /* no 9600 in the simulator */
+}
+
+void sbx_g3ruh_status(struct sbx_g3ruh_status *out)
+{
+    if (out)
+        memset(out, 0, sizeof *out);
 }
