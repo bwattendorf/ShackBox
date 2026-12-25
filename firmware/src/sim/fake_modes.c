@@ -2113,6 +2113,36 @@ int sbx_aprs_tx_pending(void)
     return 0;                           /* no frame ever waits */
 }
 
+/* ---- SmartBeaconing (shackbox_smartbeacon.h, app/aprs_tx.c): the
+ * simulator never says a beacon is due */
+int sbx_sb_set_params(int fast_speed, int fast_rate_s, int slow_speed, int slow_rate_s,
+                      int min_turn_time_s, int min_turn_angle, int turn_slope)
+{
+    (void)fast_speed, (void)fast_rate_s, (void)slow_speed, (void)slow_rate_s;
+    (void)min_turn_time_s, (void)min_turn_angle, (void)turn_slope;
+    return 0;
+}
+int sbx_sb_update(uint32_t now_s, int speed_kmh_x10, int heading_deg)
+{
+    (void)now_s, (void)speed_kmh_x10, (void)heading_deg;
+    return 0;
+}
+void sbx_sb_reset(void) {}
+
+/* ---- the APRS digipeater (shackbox_digi.h, app/aprs_digi.c): the
+ * simulator hears nothing, so nothing is ever repeated */
+int sbx_digi_enable(const char *call, int mode, int max_n)
+{
+    (void)mode, (void)max_n;
+    return call && call[0] ? 0 : -1;
+}
+void sbx_digi_disable(void) {}
+void sbx_digi_set_frequency(uint32_t hz) { (void)hz; }
+void sbx_digi_allow_clear(void) {}
+int sbx_digi_allow_add(uint32_t low_hz, uint32_t high_hz) { (void)low_hz, (void)high_hz; return 0; }
+int sbx_digi_allow_hf_automatic(void) { return 0; }
+int sbx_digi_pending(void) { return 0; }
+
 /* ---- the AX.25 connected-mode link (shackbox_ax25.h, app/pkt_link.c):
  * the simulator hears nothing, so the link stays down and sends nothing */
 int sbx_ax25_set_call(const char *call)

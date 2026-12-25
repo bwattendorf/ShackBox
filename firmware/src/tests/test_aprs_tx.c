@@ -115,11 +115,42 @@ int sbx_sb_set_params(int a, int b, int c, int d, int e, int f, int g)
     (void)a, (void)b, (void)c, (void)d, (void)e, (void)f, (void)g;
     return 0;
 }
+/* the digipeater library (the test drives fk_digi_pending; enable/mode
+ * recorded; a pending frame moves into the fake modulator on tx_pending) */
+static int fk_digi_enabled, fk_digi_mode_v = -1, fk_digi_pending_v;
+static char fk_digi_call[16];
+int sbx_digi_enable(const char *call, int mode, int max_n)
+{
+    (void)max_n;
+    if (!call || !call[0]) {
+        fk_digi_enabled = 0;
+        return -1;
+    }
+    snprintf(fk_digi_call, sizeof fk_digi_call, "%s", call);
+    fk_digi_enabled = 1;
+    fk_digi_mode_v = mode;
+    return 0;
+}
+void sbx_digi_disable(void) { fk_digi_enabled = 0; fk_digi_pending_v = 0; fk_digi_mode_v = -1; }
+void sbx_digi_set_frequency(uint32_t hz) { (void)hz; }
+void sbx_digi_allow_clear(void) {}
+int sbx_digi_allow_add(uint32_t a, uint32_t b) { (void)a, (void)b; return 0; }
+int sbx_digi_allow_hf_automatic(void) { return 0; }
+int sbx_digi_pending(void) { return fk_digi_pending_v; }
+int sbx_aprs_tx_pending(void)
+{
+    if (fk_left <= 0 && fk_digi_pending_v) {         /* take the queued repeat */
+        fk_left = 24000L * 7 / 10;
+        fk_digi_pending_v = 0;
+    }
+    return fk_left > 0;
+}
 #endif
 
 #include "../app/gen_tx.c"
 #include "../app/aprs_timer.c"
 #include "../app/aprs_tx.c"
+#include "../app/aprs_digi.c"
 #include "../app/tx_enable.c"
 
 #define HZ_APRS 144390000u
@@ -867,6 +898,130 @@ static void smart(void)
     radio_want_tx = -1;
 }
 
+/* one turn of the aprs task's digipeater work, then the key-up it may ask
+ * for runs to its end. Returns the asks in it. */
+static int digi_cycle(void)
+{
+    int before = asks;
+
+    host_rtos_ticks += 1000;
+    aprs_digi_vfp();                    /* the aprs task (VFP): enable/freq, and gen_tx_start if a frame waits */
+    gen_tx_poll();
+    if (radio_want_tx > 0)
+        run_out();
+    aprs_digi_vfp();                    /* sees the result: repeats++ */
+    return asks - before;
+}
+
+/* The digipeater (#13): OFF at start; its own lock; a touch, Transmit ON
+ * and a call to turn on; a heard frame repeated through gen_tx with
+ * TXG_SRC_DIGI; fill-in vs wide passed to the library; stopped by Off, the
+ * page, Transmit OFF, another mode armed; one slot with the beacons. */
+static void digi(void)
+{
+    char t[96];
+
+    reset();
+    sel = APRS_DIGI_OFF;
+    applied = APRS_DIGI_OFF;
+    repeats = 0;
+    sending = 0;
+    sbx_digi_disable();
+    fk_digi_pending_v = 0;
+    gen_tx_unlock(GEN_TX_DIGI, 0, 1);
+
+    CHECK_EQ(aprs_digi_mode(), APRS_DIGI_OFF);         /* off at start */
+    CHECK_EQ(aprs_digi_on(), 0);
+    /* its own bench lock */
+    CHECK_EQ(GEN_TX_BENCH_DIGI, 0);
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_LOCKED);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_DIGI, 1, 1), 0);
+    /* Transmit OFF first */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    /* no call: refused */
+    memset(set.ft8_call, 0, sizeof set.ft8_call);
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_LOCKED);
+    memcpy(set.ft8_call, "K1ABC", 6);
+    /* a touch */
+    tx_guard_clock(GEN_TX_PRESS_MS + 1);
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_NO_OPERATOR);
+    tx_guard_operator();
+
+    /* on, fill-in: the library enabled with our call, mode 0 */
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_OK);
+    CHECK(aprs_digi_on());
+    CHECK_EQ(aprs_digi_mode(), APRS_DIGI_FILLIN);
+    CHECK_EQ(digi_cycle(), 0);                         /* nothing heard: no key-up */
+    CHECK_EQ(fk_digi_enabled, 1);
+    CHECK_EQ(fk_digi_mode_v, 0);                        /* fill-in */
+    CHECK(has(fk_digi_call, "K1ABC"));
+    CHECK(aprs_digi_status(t, sizeof t) && has(t, "fill-in"));
+
+    /* a frame heard: one repeat, on TXG_SRC_DIGI */
+    fk_digi_pending_v = 1;
+    CHECK_EQ(digi_cycle(), 1);
+    CHECK_EQ(asked_src, TXG_SRC_DIGI);
+    CHECK_EQ(asked_s, APRS_TX_ASK_S);
+    CHECK_EQ(repeats, 1u);
+    CHECK_EQ(fk_digi_pending_v, 0);                    /* taken */
+    CHECK_EQ(digi_cycle(), 0);                          /* none now: quiet */
+
+    /* not FM: no key-up (gen_tx_start refuses the mode) */
+    radio.mode = RADIO_USB;
+    fk_digi_pending_v = 1;
+    CHECK_EQ(digi_cycle(), 0);
+    CHECK_EQ(repeats, 1u);
+    radio.mode = RADIO_FM;
+    fk_digi_pending_v = 0;             /* drop that held frame before the next check */
+
+    /* wide mode: the library gets mode 1 */
+    tx_guard_operator();
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_WIDE), TXG_OK);
+    CHECK_EQ(digi_cycle(), 0);                          /* apply the new mode */
+    CHECK_EQ(fk_digi_mode_v, 1);
+
+    /* each stop: Off (also the page-close path), Transmit OFF, another
+     * mode armed. The library is disabled by the next aprs task tick. */
+    for (int k = 0; k < 3; k++) {
+        tx_guard_operator();
+        CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_OK);
+        CHECK(aprs_digi_on());
+        digi_cycle();                   /* the library is enabled now */
+        CHECK_EQ(fk_digi_enabled, 1);
+        if (k == 0)
+            aprs_digi_off();            /* DIGI Off, and the page-close path */
+        else if (k == 1)
+            tx_guard_set_enabled(0);    /* Transmit OFF */
+        else {
+            tx_guard_operator();
+            CHECK_EQ(gen_tx_arm(GEN_TX_APRS), TXG_OK);  /* another mode armed takes the slot */
+        }
+        digi_cycle();                   /* the aprs task turns it off */
+        CHECK_EQ(aprs_digi_on(), 0);
+        CHECK_EQ(fk_digi_enabled, 0);   /* the library disabled */
+        tx_guard_set_enabled(1);
+        gen_tx_disarm(GEN_TX_APRS);
+        fk_digi_pending_v = 1;          /* never repeats once off */
+        CHECK_EQ(digi_cycle(), 0);
+        fk_digi_pending_v = 0;
+    }
+
+    /* one slot with the beacon: starting the timed beacon stops the digi */
+    tx_guard_operator();
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_OK);
+    CHECK(aprs_digi_on());
+    tx_guard_operator();
+    gen_tx_unlock(GEN_TX_TBEACON, 1, 1);
+    CHECK_EQ(aprs_tx_timer_start(5), TXG_OK);
+    digi_cycle();
+    CHECK_EQ(aprs_digi_on(), 0);        /* the digi's arming was taken by the beacon */
+    aprs_tx_timer_stop();
+    aprs_digi_off();
+    radio_want_tx = -1;
+}
+
 #endif
 
 int main(void)
@@ -887,6 +1042,7 @@ int main(void)
     station_words();
 #ifdef APRS_FAKE_LIB
     smart();
+    digi();
 #endif
     return check_done("test_aprs_tx");
 }

@@ -3,7 +3,9 @@
 #include "aprs_note.h"
 #include "aprs_rx.h"
 #include "aprs_tx.h"
+#include "aprs_digi.h"
 #include "aprs_timer.h"
+#include "gen_tx_text.h"
 #include "dig_cfg2.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -21,8 +23,8 @@
 #define ROWS    6
 #define ROW_H   34
 #define KEYS_X  (LV_HOR_RES - 70)
-#define KEY_H    27                    /* RADAR .. TIMER */
-#define KEY_STEP 30
+#define KEY_H    27                    /* RADAR .. TX+ */
+#define KEY_STEP 28                    /* seven keys plus return fit the column (#13 added TX+) */
 #define LIST_W  (KEYS_X - 6)
 #define RADAR_W LIST_W                  /* the radar's window */
 #define RADAR_H (ROWS * ROW_H)
@@ -229,6 +231,98 @@ static void on_timer(lv_event_t *e)
     a.dirty = 1;
 }
 
+/* The TX+ popup: SmartBeaconing on/off and the digipeater off/fill-in/wide
+ * (aprs_tx.h, aprs_digi.h). Both go through the guarded transmit path and
+ * are bench-locked; a refusal (Transmit OFF, the bench lock, no call, no
+ * touch, not FM) is shown as a note. Every change is a touch here, so the
+ * operator arms it; nothing turns on by itself. */
+static struct {
+    lv_obj_t *smart, *digi;             /* the two toggle keys, 0 when the popup is closed */
+} bpop;
+
+static void bpop_refresh(void)
+{
+    if (bpop.smart) {
+        int on = aprs_tx_smart_on();
+
+        lv_label_set_text(lv_obj_get_child(bpop.smart, 0), on ? tr(STR_APRS_ON) : tr(STR_APRS_OFF));
+        ui_tile_style(bpop.smart, on ? UI_TILE_AMBER : UI_TILE_NORMAL);
+    }
+    if (bpop.digi) {
+        int m = aprs_digi_mode();
+
+        lv_label_set_text(lv_obj_get_child(bpop.digi, 0),
+                          m == APRS_DIGI_WIDE ? tr(STR_APRS_WIDE)
+                          : m == APRS_DIGI_FILLIN ? tr(STR_APRS_FILLIN) : tr(STR_APRS_OFF));
+        ui_tile_style(bpop.digi, m != APRS_DIGI_OFF ? UI_TILE_AMBER : UI_TILE_NORMAL);
+    }
+}
+
+static void on_smart(lv_event_t *e)
+{
+    (void)e;
+    if (aprs_tx_smart_on()) {
+        aprs_tx_smart_stop();
+    } else {
+        int why = aprs_tx_smart_start();
+
+        if (why)                        /* TXG_OK is 0; else say why (Transmit OFF, lock, no call ...) */
+            menu_ui_note(gen_tx_why_tr(why));
+    }
+    bpop_refresh();
+    a.dirty = 1;
+}
+
+static void on_digi(lv_event_t *e)
+{
+    int m = aprs_digi_mode();
+    int next = m == APRS_DIGI_OFF ? APRS_DIGI_FILLIN : m == APRS_DIGI_FILLIN ? APRS_DIGI_WIDE : APRS_DIGI_OFF;
+    int why;
+
+    (void)e;
+    why = aprs_digi_set(next);          /* Off always succeeds; on may be refused */
+    if (why && next != APRS_DIGI_OFF)
+        menu_ui_note(gen_tx_why_tr(why));
+    bpop_refresh();
+    a.dirty = 1;
+}
+
+static void bpop_closed(void)
+{
+    bpop.smart = bpop.digi = 0;
+}
+
+static lv_obj_t *bpop_toggle(lv_obj_t *card, int y, lv_event_cb_t cb)
+{
+    lv_obj_t *k = ui_box(card, 150, y, 150, 30);
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, ""));
+    return k;
+}
+
+static void on_bpop(lv_event_t *e)
+{
+    lv_obj_t *card = ui_popup_open(60, 46, 360, 180, tr(STR_APRS_TX_SETUP), bpop_closed);
+    lv_obj_t *l;
+
+    (void)e;
+    l = ui_text(card, &ui_font_bold_16, UI_FG, tr(STR_APRS_SMART_BEACON));
+    lv_obj_set_pos(l, 14, 44);
+    bpop.smart = bpop_toggle(card, 40, on_smart);
+    l = ui_text(card, &ui_font_semi_12, UI_DIM, tr(STR_APRS_SMART_HELP));
+    lv_obj_set_pos(l, 14, 70);
+    l = ui_text(card, &ui_font_bold_16, UI_FG, tr(STR_APRS_DIGIPEATER));
+    lv_obj_set_pos(l, 14, 102);
+    bpop.digi = bpop_toggle(card, 98, on_digi);
+    l = ui_text(card, &ui_font_semi_12, UI_DIM, tr(STR_APRS_DIGI_HELP));
+    lv_obj_set_pos(l, 14, 128);
+    bpop_refresh();
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -358,12 +452,13 @@ void aprs_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     a.timer_l = ui_text(a.timer_key, &ui_font_bold_16, UI_FG, tr(STR_APRS_TIMER));
     lv_obj_center(a.timer_l);
     a.timer_shown = -1;
+    key(top + 2 + 6 * KEY_STEP, KEY_H, on_bpop, tr(STR_APRS_TXPLUS));   /* SMART and DIGI */
     {
         struct aprs_notice n;
 
         a.note_seq = aprs_note_latest(&n);    /* the notices from now on */
     }
-    ui_return_icon(key(top + 2 + 6 * KEY_STEP + 2, UI_POPUP_RETURN_H, on_return, 0));
+    ui_return_icon(key(top + 2 + 7 * KEY_STEP + 2, UI_POPUP_RETURN_H, on_return, 0));
     show_view();
     aprs_rx_view(RADAR_W, RADAR_H, scale);
     aprs_rx_on(1);
@@ -463,6 +558,10 @@ static void draw_status(void)
     char t[96], lost[24] = "";
 
     if (aprs_tx_status(t, sizeof t)) {  /* the beacon: sending, or what became of it */
+        lv_label_set_text(a.status, t);
+        return;
+    }
+    if (aprs_digi_status(t, sizeof t)) {    /* the digipeater, while it is on */
         lv_label_set_text(a.status, t);
         return;
     }
@@ -587,7 +686,8 @@ void aprs_ui_dial(int steps)
 
 void aprs_ui_closed(void)
 {
-    aprs_tx_stop();                     /* nobody left to see it: stopped */
+    aprs_tx_stop();                     /* nobody left to see it: the beacon stopped */
+    aprs_digi_off();                    /* the digipeater too */
     a.root = 0;
     aprs_rx_on(0);
 }

@@ -248,6 +248,11 @@ ALLOWED = {
     "app/aprs_tx.c": {
         "aprs_smart_vfp": ("app/aprs_rx.c", "aprs_task"),
     },
+    # the APRS digipeater (#13): its library work and keying run in the
+    # aprs_task (VFP) through aprs_digi_vfp(); the gui task only arms/sets it
+    "app/aprs_digi.c": {
+        "aprs_digi_vfp": ("app/aprs_rx.c", "aprs_task"),
+    },
 }
 
 # functions run through aprs_rx's hook (app/aprs_rx.h struct aprs_rx_hook:
