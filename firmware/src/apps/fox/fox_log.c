@@ -170,9 +170,11 @@ uint32_t fox_dist(int32_t east, int32_t north)
 
     if (!east && !north)
         return 0;
-    /* scaled up: the CORDIC's shifts need the bits */
-    maiden_to_axis((north < 0 ? -(int64_t)north : north) << 20, (north < 0 ? -(int64_t)east : east) << 20,
-                   &len);
+    /* scaled up by 2^20: the CORDIC's shifts need the bits. A multiply, not
+     * a left shift: east (or the flipped north) can be negative, and shifting
+     * a negative value left is undefined in C (caught by the SAN=1 build). */
+    maiden_to_axis((north < 0 ? -(int64_t)north : north) * (1 << 20),
+                   (north < 0 ? -(int64_t)east : east) * (1 << 20), &len);
     return (uint32_t)((len + (1 << 19)) >> 20);
 }
 
@@ -183,9 +185,11 @@ int fox_bearing(int32_t east, int32_t north)
 
     if (!east && !north)
         return 0;
-    /* the angle from north toward east: (north, east) onto the axis */
-    a = north < 0 ? maiden_to_axis(-(int64_t)north << 20, -(int64_t)east << 20, 0)
-                  : maiden_to_axis((int64_t)north << 20, (int64_t)east << 20, 0);
+    /* the angle from north toward east: (north, east) onto the axis. A
+     * multiply, not a left shift (2^20 up): east can be negative, and a left
+     * shift of a negative value is undefined in C (caught by SAN=1). */
+    a = north < 0 ? maiden_to_axis(-(int64_t)north * (1 << 20), -(int64_t)east * (1 << 20), 0)
+                  : maiden_to_axis((int64_t)north * (1 << 20), (int64_t)east * (1 << 20), 0);
     deg = (int)((a * 180 + (a < 0 ? -PI_Q30 / 2 : PI_Q30 / 2)) / PI_Q30);
     if (north < 0)
         deg += 180;

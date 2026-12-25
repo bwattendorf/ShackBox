@@ -43,6 +43,13 @@ void host_card_fail_written(int on);
  * host_card(): no error. */
 void host_card_fail_read(uint32_t sector, uint32_t nth);
 int host_card_read_failed(void);
+/* Every write fails (@on 1), nothing written: a write-protected, full or
+ * dying card, as the simulator's "card writefail" asks (sim/sim_common.c).
+ * host_card(): off. */
+void host_card_all_write_fail(int on);
+/* Every read fails (@on 1): a card pulled or gone bad mid-use, as the
+ * simulator's "card readfail" asks. host_card(): off. */
+void host_card_all_read_fail(int on);
 /* The EEPROM: eeprom_read from @image (EEPROM_SIZE bytes), 0: no answer */
 void host_eeprom(const uint8_t *image);
 

@@ -33,11 +33,19 @@ char sim_out[512] = "sim/out";
 void sim_card_load(const char *dir, const char *root)
 {
     char img[] = "/tmp/shackbox-sim-XXXXXX", cmd[2048];
-    int fd = mkstemp(img);
+    int fd;
     uint8_t *image = 0;
     long size = 0;
     FILE *f;
 
+    /* "-c none": boot with no card at all (the slot empty), so the start
+     * code, the settings and every app meet a missing card from the first
+     * read. sd_init then says E_NOCARD (sim/fake_hw.c). */
+    if (dir && same_text(dir, "none")) {
+        sim_card_present(0);
+        return;
+    }
+    fd = mkstemp(img);
     if (fd < 0)
         return;
     close(fd);
@@ -281,6 +289,36 @@ int sim_common(int argc, char **argv)
     }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
         return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
+    if (same_text(argv[0], "card") && argc == 2) {    /* an SD card fault (tools/test_sim_card_faults.py) */
+        if (same_text(argv[1], "out")) {              /* the card pulled out: gone, so every read and write fails too */
+            host_card_all_read_fail(1);
+            host_card_all_write_fail(1);
+            sim_card_present(0);
+            return 0;
+        }
+        if (same_text(argv[1], "in")) {               /* a card put back in, well */
+            host_card_all_read_fail(0);
+            host_card_all_write_fail(0);
+            sim_card_present(1);
+            return 0;
+        }
+        if (same_text(argv[1], "writefail")) {        /* a full, write-protected or dying card: writes fail */
+            host_card_all_write_fail(1);
+            return 0;
+        }
+        if (same_text(argv[1], "readfail")) {         /* a card gone bad: reads fail */
+            host_card_all_read_fail(1);
+            return 0;
+        }
+        if (same_text(argv[1], "ok")) {               /* the faults cleared, the card well again */
+            host_card_all_write_fail(0);
+            host_card_all_read_fail(0);
+            sim_card_present(1);
+            return 0;
+        }
+        fprintf(stderr, "sim: card out|in|writefail|readfail|ok\n");
+        return -1;
+    }
     return 1;
 usage:
     fprintf(stderr, "sim: not understood: %s (docs/SIMULATOR.md, Scripts)\n", argv[0]);
