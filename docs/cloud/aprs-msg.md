@@ -4,6 +4,12 @@ Branch `cloud/aprs-msg` (Bruce, 2026-12-20). Library and C glue only:
 nothing in `firmware/`, nothing transmits. PC-tested only; never on a
 radio, never against another vendor's station or software.
 
+> **2026-12-24 (beta.4 session), added on the same branch:** conversation
+> **threads per correspondent** over the existing message store, and the
+> **APRS map page's message panel** (`web/`, mock data only). See the
+> "Threads" and "Web message panel" sections at the end; the base below is
+> unchanged.
+
 ## Built
 
 - `crates/aprs/src/msg.rs`: parse and build the `:` data type.
@@ -142,3 +148,63 @@ source name are for the firmware session and Bruce.
   call-SSID match, `-0` = no SSID).
 - `.text` size after the firmware link and the time per tick on the ARM
   are not measured.
+
+## Threads (conversation view, 2026-12-24)
+
+Added to `crates/aprs/src/msgbox.rs` (no new state, nothing transmits):
+a direct-message conversation view, keyed by the other station's exact
+callsign-SSID.
+
+- `thread_count()`, `thread_call(n)`: the correspondents who have a direct
+  thread, newest activity first (by the newest shared `seq`); `n`-th call.
+- `thread_len(who)`, `thread_item(who, i)`: a thread's messages, its inbox
+  and outbox entries merged and ordered oldest first by `seq` (the one
+  monotonic counter both tables share). `ThreadItem` carries the text,
+  number, direction (`outgoing`), the inbox/outbox `slot`, the arrival
+  time (`at`, incoming only), `unread` (incoming), and `state`/`tries`
+  (outgoing; `state` is `None` for incoming).
+- `thread_unread(who)`, `thread_mark_read(who)`.
+- Left out of threads: bulletins, announcements, NWS and the ALL/QST/CQ
+  group messages (broadcasts, not a 1:1 conversation).
+- Computed on demand with fixed stack arrays (`THREADS_MAX = INBOX +
+  OUTBOX`); allocation-free; no change to the static's size.
+
+C interface (`sbx_aprs_msg_thread_*` in `shackbox_aprsmsg.h`,
+`aprsmsg_if.rs`): count, `thread_call` (into a caller buffer, refused if
+too small), `thread_len`, `thread_unread`, `thread_get`
+(`sbx_aprs_msg_thread`, **84 bytes**, ints/pointers only, in the
+abi_guard list), `thread_mark_read`.
+
+Tested: `crates/aprs/tests/thread.rs` (7) — empty box; a thread merging
+both directions oldest-first with the right direction, times and states;
+newest-activity-first across two correspondents and a new word moving one
+to the front; bulletins/announcements/group messages excluded; per-thread
+unread and mark-read; the `slot` pointing back at the real inbox/outbox
+entry; never more than `THREADS_MAX` correspondents under 40 senders. The
+C `test_aprsmsg.c` has a thread block and the 84-byte static assert.
+
+## Web message panel (2026-12-24)
+
+- `web/aprsmsg.js`: the browser twin of `msg.rs` + the thread grouping.
+  `parseInfo(info)` parses the `:` field (message / ack / rej / bulletin /
+  announcement / NWS / telemetry, with the reply-ack forms) and returns
+  `null`, never throwing, for anything malformed. `buildThreads(records,
+  me)` groups direct messages per correspondent, newest first, each
+  thread oldest first; bulletins, announcements and ALL/QST/CQ are left
+  out, as in the library. Dual export (browser global / node `require`),
+  no framework, no outside request.
+- `web/aprsmap.html`: a **Msgs** button opens a panel over the map — a
+  thread list (callsign, unread count, last line) and a chat view (in/out
+  bubbles with the number, state and age). It reads `/aprs/messages.json`
+  (`{ "messages": [ { src, info, at, outgoing, state, unread } ] }`) if the
+  radio serves one; offline it shows a built-in mock conversation. The
+  panel only shows messages — it never sends (no reply box).
+- Tested: `node web/test/aprsmsg.test.js` (parse of every spec form, the
+  reply-ack forms, "acknowledged" staying a message, malformed fields ->
+  `null`; thread grouping, ordering, per-thread unread, and the
+  exclusions). The page was opened in headless Chromium: the Msgs button
+  shows two threads from the mock data and the chat view renders the
+  in/out bubbles, no page errors.
+- Not done: the firmware endpoint that would feed `/aprs/messages.json`
+  (library-only session), a reply/compose box (sending stays the library's
+  `send`, through tx_guard in the firmware), and any real APRS traffic.
