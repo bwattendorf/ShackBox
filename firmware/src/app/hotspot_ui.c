@@ -5,7 +5,7 @@
 #include "task.h"
 #include "hotspot.h"
 #include "hotspot_ui.h"
-#include "hs_air.h"
+#include "hotspot_tx.h"
 #include "hs_set.h"
 #include "hs_net.h"
 #include "hs_pos.h"
