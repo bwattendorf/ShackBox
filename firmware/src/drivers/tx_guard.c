@@ -1096,9 +1096,9 @@ int tx_guard_rx_page(void)
     return rx_page;
 }
 
-/* a code plug channel picked (tx_guard.h): where the radio is, the ranges
- * refused, the channels picked, a pick under way. 0 at power-on (.bss) and
- * tx_guard_init */
+/* a code plug channel picked (tx_guard.h): where the radio is, everything
+ * refused, a pick under way; the receive-only channels and the ones picked
+ * are in cpl, app/cp_state.c's. All 0 at power-on (.bss) and tx_guard_init */
 static struct {
     volatile uint32_t dial;             /* the radio's frequency as shown (radio.c set_at) */
     volatile uint32_t next;             /* the pick under way: its frequency */
@@ -1107,14 +1107,13 @@ static struct {
     volatile uint32_t id;               /* what a key-up would send now, FM or DV (tx_guard_cp_sends) */
     volatile unsigned rev;              /* the locks or the channels changed (cp_state.c saves them) */
     volatile uint32_t miss;             /* the channel whose key-up was refused last: its frequency */
-    uint32_t lock[TXG_CP_LOCKS];        /* the newest first, 0 free: kHz from << 13 | kHz long, or TXG_CP_HOLD */
-    struct tx_guard_cp_ch ch[TXG_CP_CHANS];     /* the newest first, hz 0 free */
+    volatile uint32_t near, near_at;    /* the lock that refused the last key-up, and the dial then */
+    volatile uint32_t hold;             /* everything refused (tx_guard_cp_hold) */
 } cp;
+static struct tx_guard_cp_saved *cpl;   /* tx_guard_cp_room; its hold is cp.hold's place in the file only */
 
-#define CP_LEN_BITS 13
-#define CP_LEN_MAX  ((1u << CP_LEN_BITS) - 1)
-#define CP_LO(w)    (((w) >> CP_LEN_BITS) * 1000u)
-#define CP_HI(w)    (((w) >> CP_LEN_BITS) * 1000u + ((w) & CP_LEN_MAX) * 1000u)
+#define CP_LO(l)    (((l)->hz > (l)->half ? (l)->hz - (l)->half : 0) / 1000u * 1000u)     /* out to whole kHz */
+#define CP_HI(l)    (((l)->hz + (l)->half + 999u) / 1000u * 1000u)
 #define CP_ON_HZ    2500u               /* this near a picked channel is on it: half the closest raster (5 kHz) */
 #define WFM_W       100000
 
@@ -1147,113 +1146,181 @@ static int cp_in_a_plan(uint32_t lo, uint32_t hi)
 }
 
 /* lock @i taken out, those after it moved up */
-static void cp_drop(uint32_t *l, int n, int i)
+static void cp_drop(struct tx_guard_cp_lock *l, int i)
 {
-    for (; i < n - 1; i++)
+    for (; i < TXG_CP_LOCKS - 1; i++)
         l[i] = l[i + 1];
-    l[n - 1] = 0;
+    l[TXG_CP_LOCKS - 1].hz = l[TXG_CP_LOCKS - 1].half = 0;
 }
 
-/* the list full: never one let go that a key-up could use. The oldest out
- * of every region's plan first (refused there whatever is asked); else the
- * two nearest made one, what lies between them refused too; too far apart
- * for that: everything */
-static void cp_make_room(uint32_t *l, int n)
+/* the list full: the oldest out of every region's plan, refused there
+ * whatever is asked; -1 none */
+static int cp_spare(const struct tx_guard_cp_lock *l)
 {
-    uint32_t best = 0xFFFFFFFFu;
-    int a = 0, b = 1;
+    for (int i = TXG_CP_LOCKS - 1; i >= 0; i--)
+        if (!cp_in_a_plan(CP_LO(&l[i]), CP_HI(&l[i])))
+            return i;
+    return -1;
+}
 
-    for (int i = n - 1; i >= 0; i--)
-        if (!cp_in_a_plan(CP_LO(l[i]), CP_HI(l[i]))) {
-            cp_drop(l, n, i);
+/* a lock on @hz: one already there on that very frequency becomes this
+ * one, as wide as the wider; never another's changed. @l full and nothing
+ * to spare (cp_tune.c asks tx_guard_cp_room_for first): everything
+ * refused, rather than one let go */
+static void cp_deny(struct tx_guard_cp_lock *l, uint32_t hz, uint32_t half)
+{
+    struct tx_guard_cp_lock n = { hz, half };
+    int i;
+
+    for (i = 0; i < TXG_CP_LOCKS && l[i].hz; i++)
+        if (l[i].hz == hz) {
+            if (l[i].half > n.half)
+                n.half = l[i].half;
+            cp_drop(l, i);
+            break;
+        }
+    if (l[TXG_CP_LOCKS - 1].hz) {
+        if (!cp_in_a_plan(CP_LO(&n), CP_HI(&n)))
+            return;                     /* the plan refuses it */
+        if ((i = cp_spare(l)) < 0) {
+            cp.hold = 1;
             return;
         }
-    for (int i = 0; i < n; i++)
-        for (int k = i + 1; k < n; k++) {
-            uint32_t lo = CP_LO(l[i]) < CP_LO(l[k]) ? CP_LO(l[i]) : CP_LO(l[k]);
-            uint32_t hi = CP_HI(l[i]) > CP_HI(l[k]) ? CP_HI(l[i]) : CP_HI(l[k]);
-
-            if (hi - lo < best) {
-                best = hi - lo;
-                a = i;
-                b = k;
-            }
-        }
-    if (best / 1000u > CP_LEN_MAX) {
-        memset(l, 0, (unsigned)n * sizeof l[0]);
-        l[0] = TXG_CP_HOLD;
-        return;
+        cp_drop(l, i);
     }
-    l[a] = (CP_LO(l[a]) < CP_LO(l[b]) ? CP_LO(l[a]) : CP_LO(l[b])) / 1000u << CP_LEN_BITS | best / 1000u;
-    cp_drop(l, n, b);
-}
-
-/* tx_guard_cp_deny's, in the caller's critical section */
-static void cp_deny(uint32_t hz, int mode)
-{
-    uint32_t l[TXG_CP_LOCKS + 1], half = cp_half(mode, 0), lo, len;
-
-    lo = (hz > half ? hz - half : 0) / 1000u;
-    len = (hz + half + 999u) / 1000u - lo;
-    for (int i = 0; i < TXG_CP_LOCKS; i++)
-        if (cp.lock[i] == TXG_CP_HOLD ||
-            (cp.lock[i] && CP_LO(cp.lock[i]) <= lo * 1000u && CP_HI(cp.lock[i]) >= (lo + len) * 1000u))
-            return;                     /* refused there already */
-    cp.rev++;
-    for (int i = 0; i < TXG_CP_LOCKS; i++)      /* one the new one covers: the new one's, so UNLOCK is asked once */
-        while (cp.lock[i] && CP_LO(cp.lock[i]) >= lo * 1000u && CP_HI(cp.lock[i]) <= (lo + len) * 1000u)
-            cp_drop(cp.lock, TXG_CP_LOCKS, i);
-    l[0] = lo << CP_LEN_BITS | len;
-    for (int i = 0; i < TXG_CP_LOCKS; i++)
-        l[i + 1] = cp.lock[i];
-    if (l[TXG_CP_LOCKS])
-        cp_make_room(l, TXG_CP_LOCKS + 1);
-    for (int i = 0; i < TXG_CP_LOCKS; i++)
-        cp.lock[i] = l[i];
+    for (i = TXG_CP_LOCKS - 1; i > 0; i--)
+        l[i] = l[i - 1];
+    l[0] = n;
 }
 
 void tx_guard_cp_deny(uint32_t hz, int mode)
 {
     taskENTER_CRITICAL();
-    cp_deny(hz, mode);
+    if (cpl && hz)
+        cp_deny(cpl->lock, hz, cp_half(mode, 0));
+    else
+        cp.hold = 1;
+    cp.rev++;
+    taskEXIT_CRITICAL();
+}
+
+int tx_guard_cp_room_for(uint32_t hz, int mode)
+{
+    struct tx_guard_cp_lock n = { hz, cp_half(mode, 0) };
+    int r = 0;
+
+    taskENTER_CRITICAL();
+    if (cpl) {
+        r = !cpl->lock[TXG_CP_LOCKS - 1].hz || !cp_in_a_plan(CP_LO(&n), CP_HI(&n)) || cp_spare(cpl->lock) >= 0;
+        for (int i = 0; i < TXG_CP_LOCKS; i++)
+            r |= cpl->lock[i].hz == hz;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+void tx_guard_cp_room(struct tx_guard_cp_saved *room)
+{
+    taskENTER_CRITICAL();
+    memset(room, 0, sizeof *room);
+    cpl = room;
     taskEXIT_CRITICAL();
 }
 
 void tx_guard_cp_hold(void)
 {
     taskENTER_CRITICAL();
-    memset(cp.lock, 0, sizeof cp.lock);
-    cp.lock[0] = TXG_CP_HOLD;
+    cp.hold = 1;
     cp.rev++;
     taskEXIT_CRITICAL();
 }
 
-static void cp_ch_drop(int i)
+int tx_guard_cp_held(void)
+{
+    return cp.hold != 0;
+}
+
+/* the old channels' marks: a bit for every CP_ON_HZ of the bands some
+ * region's plan has (and 4 m), kHz */
+static const struct { uint32_t lo, hi; } cp_old_part[] = {
+    { 1800, 2000 }, { 3500, 4000 }, { 5250, 5450 }, { 7000, 7300 }, { 10100, 10150 }, { 14000, 14350 },
+    { 18068, 18168 }, { 21000, 21450 }, { 24890, 24990 }, { 28000, 29700 }, { 50000, 54000 }, { 69900, 70500 },
+    { 144000, 148000 }, { 420000, 450000 },
+};
+
+/* @hz's bit; -1 none: no plan has it */
+static int cp_old_bit(uint32_t hz)
+{
+    int at = 0;
+
+    for (unsigned i = 0; i < sizeof cp_old_part / sizeof cp_old_part[0]; i++) {
+        if (hz >= cp_old_part[i].lo * 1000u && hz <= cp_old_part[i].hi * 1000u)
+            return at + (int)((hz - cp_old_part[i].lo * 1000u) / CP_ON_HZ);
+        at += (int)((cp_old_part[i].hi - cp_old_part[i].lo) * 1000u / CP_ON_HZ) + 1;
+    }
+    return -1;
+}
+
+/* an old channel within CP_ON_HZ of @hz: its bit, @hz's own first; -1 none */
+static int cp_old_at(uint32_t hz)
+{
+    static const int8_t step[] = { 0, -1, 1 };
+
+    for (int k = 0; cpl && k < 3; k++) {
+        int b = cp_old_bit(hz + (uint32_t)(step[k] * (int)CP_ON_HZ));
+
+        if (b >= 0 && (cpl->c.old[b / 32] >> b % 32 & 1))
+            return b;
+    }
+    return -1;
+}
+
+/* channel @i of @c out, those after it moved up */
+static void cp_ch_drop(struct tx_guard_cp_ch *c, int i)
 {
     for (; i < TXG_CP_CHANS - 1; i++)
-        cp.ch[i] = cp.ch[i + 1];
-    memset(&cp.ch[TXG_CP_CHANS - 1], 0, sizeof cp.ch[0]);
+        c[i] = c[i + 1];
+    memset(&c[TXG_CP_CHANS - 1], 0, sizeof c[0]);
+}
+
+/* no shift, tone or code to remember: on its own the operator's settings
+ * send the same */
+static int cp_plain(const struct tx_guard_cp_ch *c)
+{
+    return c->tx_hz == c->hz && !c->shifts && (!c->id || c->id == TXG_CP_ID_OPEN);
+}
+
+static void cp_channel(struct tx_guard_cp_chs *l, const struct tx_guard_cp_ch *n)
+{
+    struct tx_guard_cp_ch *c = l->ch;
+    const struct tx_guard_cp_ch *last = &c[TXG_CP_CHANS - 1];
+    int b;
+
+    for (int i = 0; i < TXG_CP_CHANS && c[i].hz; i++)   /* the same frequency: the newest pick's */
+        if (c[i].hz == n->hz)
+            cp_ch_drop(c, i--);
+    if ((b = cp_old_bit(n->hz)) >= 0)
+        l->old[b / 32] &= ~(1u << b % 32);              /* known again */
+    /* the last one simplex below 28 MHz: no shift, tone or code there to
+       remember, the frequency the operator's again */
+    if (c[0].hz && c[0].hz < 28000000u && c[0].tx_hz == c[0].hz && !c[0].id)
+        cp_ch_drop(c, 0);
+    /* full: the oldest's shift will not be known any more, so nothing is
+       sent there at all, rather than on the band's */
+    if (last->hz && !cp_plain(last) && (b = cp_old_bit(last->hz)) >= 0)
+        l->old[b / 32] |= 1u << b % 32;
+    for (int i = TXG_CP_CHANS - 1; i > 0; i--)
+        c[i] = c[i - 1];
+    c[0] = *n;
 }
 
 void tx_guard_cp_channel(const struct tx_guard_cp_ch *c)
 {
     taskENTER_CRITICAL();
-    for (int i = 0; i < TXG_CP_CHANS; i++)      /* the same frequency: the newest pick's */
-        if (cp.ch[i].hz == c->hz)
-            cp_ch_drop(i--);
-        else if (!cp.ch[i].hz)
-            break;
-    /* the last one simplex below 28 MHz: no shift, tone or code there to
-       remember, the frequency the operator's again */
-    if (cp.ch[0].hz && cp.ch[0].hz < 28000000u && cp.ch[0].tx_hz == cp.ch[0].hz && !cp.ch[0].id)
-        cp_ch_drop(0);
-    /* full: the oldest's shift will not be known any more, so nothing is
-       sent there at all, rather than on the band's */
-    if (cp.ch[TXG_CP_CHANS - 1].hz)
-        cp_deny(cp.ch[TXG_CP_CHANS - 1].hz, (int)cp.ch[TXG_CP_CHANS - 1].mode);
-    for (int i = TXG_CP_CHANS - 1; i > 0; i--)
-        cp.ch[i] = cp.ch[i - 1];
-    cp.ch[0] = *c;
+    if (cpl)
+        cp_channel(&cpl->c, c);
+    else
+        cp.hold = 1;
     cp.rev++;
     taskEXIT_CRITICAL();
 }
@@ -1265,19 +1332,21 @@ static uint32_t cp_apart(uint32_t a, uint32_t b)
 
 static int cp_at(uint32_t hz, struct tx_guard_cp_ch *c)
 {
+    const struct tx_guard_cp_ch *l;
     uint32_t best = CP_ON_HZ + 1;
 
-    if (!hz)
+    if (!hz || !cpl)
         return TXG_CP_OFF;
-    for (int i = 0; i < TXG_CP_CHANS && cp.ch[i].hz; i++)
-        if (cp_apart(hz, cp.ch[i].hz) < best) {
-            best = cp_apart(hz, cp.ch[i].hz);
-            *c = cp.ch[i];
+    l = cpl->c.ch;
+    for (int i = 0; i < TXG_CP_CHANS && l[i].hz; i++)
+        if (cp_apart(hz, l[i].hz) < best) {
+            best = cp_apart(hz, l[i].hz);
+            *c = l[i];
         }
     if (best <= CP_ON_HZ)
         return TXG_CP_ON;
-    if (cp.ch[0].hz && cp.ch[0].tx_hz && cp_apart(hz, cp.ch[0].tx_hz) <= CP_ON_HZ) {
-        *c = cp.ch[0];
+    if (l[0].hz && l[0].tx_hz && cp_apart(hz, l[0].tx_hz) <= CP_ON_HZ) {
+        *c = l[0];
         return TXG_CP_INPUT;
     }
     return TXG_CP_OFF;
@@ -1348,18 +1417,22 @@ int tx_guard_cp_failed(void)
     return cp.failed;
 }
 
-void tx_guard_cp_chans(struct tx_guard_cp_ch *ch)
+void tx_guard_cp_chans(struct tx_guard_cp_chs *c)
 {
     taskENTER_CRITICAL();
-    memcpy(ch, cp.ch, sizeof cp.ch);
+    if (cpl)
+        memcpy(c, &cpl->c, sizeof *c);
+    else
+        memset(c, 0, sizeof *c);
     taskEXIT_CRITICAL();
 }
 
-void tx_guard_cp_back(const struct tx_guard_cp_ch *ch)
+void tx_guard_cp_back(const struct tx_guard_cp_chs *c)
 {
     taskENTER_CRITICAL();
     if (cp.failed) {
-        memcpy(cp.ch, ch, sizeof cp.ch);
+        if (cpl)
+            memcpy(&cpl->c, c, sizeof *c);
         cp.rev++;
         cp.failed = cp.wait = 0;
     }
@@ -1368,15 +1441,20 @@ void tx_guard_cp_back(const struct tx_guard_cp_ch *ch)
 
 void tx_guard_cp_put(const struct tx_guard_cp_saved *s)
 {
+    int l = 0, c = 0;
+
     taskENTER_CRITICAL();
-    memset(cp.lock, 0, sizeof cp.lock);
-    for (int i = 0, n = 0; i < TXG_CP_LOCKS; i++)
-        if (s->lock[i])
-            cp.lock[n++] = s->lock[i];
-    memset(cp.ch, 0, sizeof cp.ch);
-    for (int i = 0, n = 0; i < TXG_CP_CHANS; i++)
-        if (s->ch[i].hz)
-            cp.ch[n++] = s->ch[i];
+    cp.hold = s->hold || !cpl;
+    if (cpl) {
+        memset(cpl, 0, sizeof *cpl);
+        for (int i = 0; i < TXG_CP_LOCKS; i++)
+            if (s->lock[i].hz)
+                cpl->lock[l++] = s->lock[i];
+        for (int i = 0; i < TXG_CP_CHANS; i++)
+            if (s->c.ch[i].hz)
+                cpl->c.ch[c++] = s->c.ch[i];
+        memcpy(cpl->c.old, s->c.old, sizeof cpl->c.old);
+    }
     cp.rev++;
     taskEXIT_CRITICAL();
 }
@@ -1386,8 +1464,11 @@ unsigned tx_guard_cp_get(struct tx_guard_cp_saved *s)
     unsigned rev;
 
     taskENTER_CRITICAL();
-    memcpy(s->lock, cp.lock, sizeof s->lock);
-    memcpy(s->ch, cp.ch, sizeof s->ch);
+    if (cpl)
+        memcpy(s, cpl, sizeof *s);
+    else
+        memset(s, 0, sizeof *s);
+    s->hold = cp.hold;
     rev = cp.rev;
     taskEXIT_CRITICAL();
     return rev;
@@ -1400,65 +1481,92 @@ unsigned tx_guard_cp_rev(void)
 
 int tx_guard_cp_any(void)
 {
-    return cp.lock[0] || cp.ch[0].hz || cp.wait;
+    uint32_t r = cp.hold | cp.wait;
+
+    taskENTER_CRITICAL();
+    if (cpl) {
+        r |= cpl->lock[0].hz | cpl->c.ch[0].hz;
+        for (int i = 0; i < TXG_CP_OLD_WORDS; i++)
+            r |= cpl->c.old[i];
+    }
+    taskEXIT_CRITICAL();
+    return r != 0;
 }
 
-/* @hz inside lock @w, for something @half Hz wide each side */
-static int cp_in(uint32_t w, uint32_t hz, uint32_t half)
-{
-    uint32_t mid = (CP_HI(w) - CP_LO(w)) / 2, e = half > mid ? half - mid : 0;
-
-    return w == TXG_CP_HOLD || (w && hz + e >= CP_LO(w) && hz <= CP_HI(w) + e);
-}
-
+/* the lock on @hz, for something @half Hz wide each side: of more than
+ * one the nearest channel's, the newest first; -1 none */
 static int cp_lock_at(uint32_t hz, uint32_t half)
 {
-    for (int i = 0; i < TXG_CP_LOCKS; i++)
-        if (cp.lock[i] == TXG_CP_HOLD || (hz && cp_in(cp.lock[i], hz, half)))
-            return i;
-    return -1;
+    const struct tx_guard_cp_lock *l = cpl ? cpl->lock : 0;
+    uint32_t best = 0xFFFFFFFFu;
+    int at = -1;
+
+    for (int i = 0; l && hz && i < TXG_CP_LOCKS && l[i].hz; i++) {
+        uint32_t mid, e;
+
+        if (cp_apart(hz, l[i].hz) > l[i].half + half + 1000u)
+            continue;                   /* most of them: no more than this is worked out */
+        mid = (CP_HI(&l[i]) - CP_LO(&l[i])) / 2;
+        e = half > mid ? half - mid : 0;
+        if (hz + e >= CP_LO(&l[i]) && hz <= CP_HI(&l[i]) + e && cp_apart(hz, l[i].hz) < best) {
+            best = cp_apart(hz, l[i].hz);
+            at = i;
+        }
+    }
+    return at;
 }
 
 int tx_guard_cp_locked(uint32_t hz, int mode)
 {
-    int i;
+    int r;
 
     taskENTER_CRITICAL();
-    i = cp_lock_at(hz, cp_half(mode, 0));
+    r = cp.hold || cp_lock_at(hz, cp_half(mode, 0)) >= 0;
     taskEXIT_CRITICAL();
-    return i >= 0;
+    return r;
 }
 
-/* what UNLOCK would let go: the lock the radio is on; else the channel it
- * is on, if its key-up was refused last; else the newest lock */
+/* what UNLOCK would let go (tx_guard.h tx_guard_cp_unlocks), @i its place */
 static int cp_target(uint32_t *lo, uint32_t *hi, int *i)
 {
     struct tx_guard_cp_ch c;
+    int on;
 
-    *i = cp_lock_at(cp.dial, 0);
-    if (*i < 0 && cp.miss && cp_at(cp.dial, &c) != TXG_CP_OFF && c.hz == cp.miss) {
-        for (*i = 0; cp.ch[*i].hz != c.hz;)
-            ++*i;
-        *lo = *hi = c.hz;
-        return TXG_CP_U_CHANNEL;
-    }
-    if (*i < 0)
-        *i = 0;
-    if (!cp.lock[*i])
-        return TXG_CP_U_NONE;
-    if (cp.lock[*i] == TXG_CP_HOLD) {
+    if (cp.hold) {
         *lo = 0;
         *hi = 0xFFFFFFFFu;
         return TXG_CP_U_ALL;
     }
-    *lo = CP_LO(cp.lock[*i]);
-    *hi = CP_HI(cp.lock[*i]);
+    if (!cpl)
+        return TXG_CP_U_NONE;
+    if ((*i = cp_lock_at(cp.dial, 0)) < 0) {
+        on = cp_at(cp.dial, &c);
+        if (on != TXG_CP_ON && (*i = cp_old_at(cp.dial)) >= 0) {
+            *lo = *hi = cp.dial;
+            return TXG_CP_U_OLD;
+        }
+        if (on != TXG_CP_OFF && cp.miss && c.hz == cp.miss) {
+            for (*i = 0; cpl->c.ch[*i].hz != c.hz;)
+                ++*i;
+            *lo = *hi = c.hz;
+            return TXG_CP_U_CHANNEL;
+        }
+        *i = 0;
+        if (cp.near && cp.near_at == cp.dial)
+            for (int k = 0; k < TXG_CP_LOCKS; k++)
+                if (cpl->lock[k].hz == cp.near)
+                    *i = k;
+    }
+    if (!cpl->lock[*i].hz)
+        return TXG_CP_U_NONE;
+    *hi = cpl->lock[*i].hz + cpl->lock[*i].half;
+    *lo = cpl->lock[*i].hz > cpl->lock[*i].half ? cpl->lock[*i].hz - cpl->lock[*i].half : 0;
     return TXG_CP_U_LOCK;
 }
 
 int tx_guard_cp_unlocks(uint32_t *lo, uint32_t *hi)
 {
-    int r, i;
+    int r, i = 0;
 
     *lo = *hi = 0;
     taskENTER_CRITICAL();
@@ -1470,16 +1578,20 @@ int tx_guard_cp_unlocks(uint32_t *lo, uint32_t *hi)
 int tx_guard_cp_unlock(uint32_t lo, uint32_t hi)
 {
     uint32_t l = 0, h = 0;
-    int r = -1, what, i;
+    int r = -1, what, i = 0;
 
     taskENTER_CRITICAL();
     what = cp_target(&l, &h, &i);
     if (!cp.wait && what != TXG_CP_U_NONE && l == lo && h == hi) {
-        if (what == TXG_CP_U_CHANNEL)
-            cp_ch_drop(i);
+        if (what == TXG_CP_U_ALL)
+            cp.hold = 0;                /* the locks there are stay */
+        else if (what == TXG_CP_U_OLD)
+            cpl->c.old[i / 32] &= ~(1u << i % 32);
+        else if (what == TXG_CP_U_CHANNEL)
+            cp_ch_drop(cpl->c.ch, i);
         else
-            cp_drop(cp.lock, TXG_CP_LOCKS, i);
-        cp.miss = 0;
+            cp_drop(cpl->lock, i);
+        cp.miss = cp.near = 0;
         cp.rev++;
         r = 0;
     }
@@ -1489,26 +1601,28 @@ int tx_guard_cp_unlock(uint32_t lo, uint32_t hi)
 
 int tx_guard_cp_overlaps(uint32_t lo, uint32_t hi)
 {
+    struct tx_guard_cp_ch c;
     int r = 0;
 
     taskENTER_CRITICAL();
-    for (int i = 0; i < TXG_CP_LOCKS; i++)
-        r |= cp.lock[i] && CP_LO(cp.lock[i]) <= hi && CP_HI(cp.lock[i]) >= lo;
+    for (int i = 0; cpl && i < TXG_CP_LOCKS; i++)
+        r |= cpl->lock[i].hz && CP_LO(&cpl->lock[i]) <= hi && CP_HI(&cpl->lock[i]) >= lo;
+    r |= cp_old_at(cp.dial) >= 0 && cp_at(cp.dial, &c) != TXG_CP_ON;
     taskEXIT_CRITICAL();
     return r;
 }
 
 uint32_t tx_guard_cp_lock(void)
 {
-    uint32_t lo, hi, r = 0;
+    uint32_t r = 0;
     int i;
 
     taskENTER_CRITICAL();
-    i = cp_lock_at(cp.dial, 0);
-    lo = cp.lock[i < 0 ? 0 : i];
-    if (lo) {
-        hi = CP_HI(lo);
-        r = lo == TXG_CP_HOLD ? lo : CP_LO(lo) + (hi - CP_LO(lo)) / 2;
+    if (cp.hold) {
+        r = TXG_CP_HOLD;
+    } else if (cpl) {
+        i = cp_lock_at(cp.dial, 0);
+        r = cpl->lock[i < 0 ? 0 : i].hz;
     }
     taskEXIT_CRITICAL();
     return r;
@@ -1523,17 +1637,26 @@ int tx_guard_cp_refuses(uint32_t tx_hz, int mode, int digital)
 {
     uint32_t half = cp_half(mode, digital);
     struct tx_guard_cp_ch c;
-    int r, on;
+    int r, on, i;
 
     taskENTER_CRITICAL();
-    r = cp.wait || cp_lock_at(cp.dial, half) >= 0 || cp_lock_at(tx_hz, half) >= 0;
-    if (!r && (on = cp_at(cp.dial, &c)) != TXG_CP_OFF) {
-        /* on a channel: there and as it says, or not at all */
-        uint32_t want = on == TXG_CP_INPUT ? cp.dial : cp.dial + (c.tx_hz - c.hz);
+    if ((i = cp_lock_at(cp.dial, half)) < 0)
+        i = cp_lock_at(tx_hz, half);
+    cp.near = i >= 0 ? cpl->lock[i].hz : 0;
+    cp.near_at = cp.dial;
+    r = cp.wait || cp.hold || i >= 0;
+    if (!r) {
+        on = cp_at(cp.dial, &c);
+        if (on != TXG_CP_ON && cp_old_at(cp.dial) >= 0) {
+            r = 1;                      /* a channel's, its shift not known any more */
+        } else if (on != TXG_CP_OFF) {
+            /* on a channel: there and as it says, or not at all */
+            uint32_t want = on == TXG_CP_INPUT ? cp.dial : cp.dial + (c.tx_hz - c.hz);
 
-        r = tx_hz != want || ((mode == RADIO_FM || RADIO_MODE_DV(mode)) &&
-                              (c.mode != (uint32_t)mode || c.id != cp.id));
-        cp.miss = r ? c.hz : 0;
+            r = tx_hz != want || ((mode == RADIO_FM || RADIO_MODE_DV(mode)) &&
+                                  (c.mode != (uint32_t)mode || c.id != cp.id));
+            cp.miss = r ? c.hz : 0;
+        }
     }
     taskEXIT_CRITICAL();
     return r;
@@ -2044,6 +2167,8 @@ void tx_guard_init(void)
     dsb = 0;
     rx_page = 0;
     memset((void *)&cp, 0, sizeof cp);
+    if (cpl)
+        memset(cpl, 0, sizeof *cpl);
     fdv_open = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;

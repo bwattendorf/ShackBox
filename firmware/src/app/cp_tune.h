@@ -55,15 +55,15 @@
 
 /* the GUI task: the radio set to @c. 0 tuned (*@not_set CPT_*); nothing
  * changed: -1 the radio cannot receive it, -2 the radio transmits (or is
- * about to), -3 the last pick still under way */
+ * about to), -3 the last pick still under way, or another program about to
+ * start (cp_tune_close), -4 no place for one more receive-only channel */
 int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set);
 
 /* a transmission under way or asked: no pick then (any task) */
 int cp_tune_keying(void);
 
-/* CODE PLUG's UNLOCK key touched: what tx_guard_cp_unlocks says (the lock
- * the radio is on, else the channel whose key-up was refused, else the
- * newest lock) let go by the operator: never by a touch that is not a
+/* CODE PLUG's UNLOCK key touched: what tx_guard_cp_unlocks says let go by
+ * the operator, and nothing else: never by a touch that is not a
  * hand's on the panel (@hand 0, lv_port_hand: the console's "ui touch",
  * the web page's), never by one touch, nor by a run of quick ones (a slip
  * from the MORE key above it): a second touch CP_UNLOCK_MIN_MS to
@@ -80,7 +80,7 @@ enum { CPU_NONE,                        /* no lock */
        CPU_AGAIN,                       /* asked: touch it again */
        CPU_DONE,                        /* let go */
        CPU_MORE,                        /* let go, but another receive-only range is still there */
-       CPU_BUSY,                        /* a pick under way: not now */
+       CPU_BUSY,                        /* a pick under way, or leaving: not now */
        CPU_HAND };                      /* not a hand's touch: nothing */
 int cp_tune_unlock(struct cp_unlock *u, uint32_t now_ms, int hand);
 
@@ -94,6 +94,11 @@ uint32_t cp_tune_sends(int mode, int src);
  * back (not what was changed by hand since); the locks and channels to
  * the card as soon as they change (cp_state.h) */
 void cp_tune_watch(void);
+
+/* the remote task, before another program starts ("restart", "boot", an
+ * app): no pick or UNLOCK from here on, so none misses the card; until
+ * cp_tune_watch is called again */
+void cp_tune_close(void);
 
 /* the remote task, before an app starts (apps.c): the locks and channels
  * are on the card, where the app reads them (0: not, so no start; 1 with

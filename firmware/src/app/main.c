@@ -560,8 +560,8 @@ void app_switch_off(void)
     charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
     if (!remote_busy()) {               /* not with the card mid-write */
+        cp_state_saved();               /* a code plug pick or an UNLOCK just made; not taken: the settings say so */
         settings_save();
-        cp_state_saved();               /* a code plug pick or an UNLOCK just made */
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
         mpad_flush();                   /* ... or a memo */
@@ -583,6 +583,9 @@ void app_switch_off(void)
  * what was said until then */
 void app_leaving(void)
 {
+    cp_tune_close();                    /* no code plug pick or UNLOCK in the seconds this takes */
+    cp_state_saved();                   /* one just made; not taken: the settings say so */
+    settings_save();
     hotspot_off_wait(1000);             /* the reflector told: unlinked */
     wifi_leave_wait(3000);
     wifi_file_poll();

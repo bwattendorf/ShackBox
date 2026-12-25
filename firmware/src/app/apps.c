@@ -239,6 +239,8 @@ static void go(void)
                              s.utc ? s.utc + ((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - s.utc_ms) / 1000
                                    : 0))
         why = "not an app's file name";
+    if (!why)
+        cp_tune_close();                /* no pick or UNLOCK after what is saved and carried */
     if (!why && !cp_tune_saved())       /* the app reads the receive-only locks from the card */
         why = "the code plug's locks could not be saved";
     if (!why) {

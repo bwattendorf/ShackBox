@@ -635,7 +635,13 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    uint8_t pad900[32];                 /* 900..931: free, saved as 0 */
+    uint8_t pad900[28];                 /* 900..927: free, saved as 0 */
+    /* 928..931 the number of the newest CPLOCKS.BIN (app/cp_state.h): one
+     * on the card with a lower number is older than what was picked and
+     * unlocked since, so every key-up is refused at the start. 0 (every
+     * file before it, a reset): none known. Written through
+     * settings_cp_seq alone, kept as cp_mark is */
+    uint32_t cp_seq;
     /* 932 exactly CP_MARK_SAVED (0xA5): \IC-705\CPLOCKS.BIN holds a code
      * plug's receive-only locks or channels (app/cp_state.h), so that file
      * missing refuses every key-up. Anything else (every file before it, a
@@ -729,10 +735,17 @@ void settings_load(void);
  * defaults for none) and the settings hold it; 0 before, and with no card */
 int settings_ready(void);
 /* the remote task, after settings_load: 1 a settings file was there and
- * could not be read (what it held is not known) */
+ * could not be read, in three tries, nor the other one (what they held is
+ * not known). One good file is enough: cp_mark and cp_seq are saved until
+ * both files have them (settings_poll) */
 int settings_unread(void);
 /* any task: cp_mark set or cleared, a copy loaded (settings_held) or not */
 void settings_cp_mark(int on);
+/* the same for cp_seq; @now: saved at settings_poll's next turn, not
+ * SAVE_DELAY_MS after (the card did not take CPLOCKS.BIN) */
+void settings_cp_seq(uint32_t seq, int now);
+/* any task: cp_mark or cp_seq is not on the card yet */
+int settings_cp_unsaved(void);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */

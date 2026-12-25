@@ -483,11 +483,13 @@ static void channel(uint32_t hz, uint32_t tx_hz)
 static void channel_own(void)
 {
     static const struct tx_guard_cp_saved none;
+    static struct tx_guard_cp_saved room;
     struct settings s;
     uint32_t to = 0;
     int d = -1;
 
     fresh();
+    tx_guard_cp_room(&room);
     tx_guard_cp_put(&none);
     /* -1 MHz on 146.800 alone, the band's 600 kHz everywhere else; no DUP
      * set; in its own mode only */

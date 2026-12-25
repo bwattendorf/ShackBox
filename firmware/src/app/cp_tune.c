@@ -41,9 +41,10 @@ struct set {
     uint8_t dir;                        /* duplex_dir_saved's */
 };
 static struct set was, did;
-static struct tx_guard_cp_ch was_ch[TXG_CP_CHANS];
+static struct tx_guard_cp_chs was_ch;
 static struct dr_access was_acc, did_acc;
 static uint8_t ran;                     /* the settings took the pick */
+static volatile uint8_t closing;        /* cp_tune_close: another program is about to start */
 
 static void set_now(struct set *w)
 {
@@ -253,11 +254,20 @@ static void put_cs(char *to, const char *v)
         to[i] = 0;
 }
 
+/* some region's Auto Repeater shifts an FM key-up on @hz (duplex.h) */
+static int auto_shifts(uint32_t hz)
+{
+    for (int r = 0; r < TXG_REGION_N; r++)
+        if (duplex_auto_dir(hz, r) != DUP_SIMPLEX)
+            return 1;
+    return 0;
+}
+
 /* what the pick makes of key-ups there, to tx_guard: the channel's TX and
  * what it sends (@id), and receive only if a part is not to be had */
 static void to_guard(const struct save *v, uint32_t id)
 {
-    const struct tx_guard_cp_ch g = { v->c->rx_hz, v->c->tx_hz, id, v->c->mode };
+    const struct tx_guard_cp_ch g = { v->c->rx_hz, v->c->tx_hz, id, v->c->mode, (uint16_t)auto_shifts(v->c->rx_hz) };
 
     if (!v->tx_off)
         tx_guard_cp_channel(&g);
@@ -328,10 +338,12 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
         *not_set = 0;
     if (cp_tune_keying())
         return -2;                      /* nothing changed under a transmission */
-    if (tx_guard_cp_waiting())
-        return -3;                      /* the last pick not carried out yet */
+    if (tx_guard_cp_waiting() || closing)
+        return -3;                      /* the last pick not carried out yet; or leaving, the card written last */
     if (!radio_can_tune(hz) || !radio_mode_ok(mode, hz))
         return -1;
+    if (!tx_guard_cp_room_for(hz, mode))
+        return -4;                      /* no place for a lock, if it needs one: known only once set */
     /* first: every key-up refused from here until the radio is on the
      * channel (and there after, if receive only) */
     tx_guard_cp_pick(hz);
@@ -340,7 +352,7 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
     set_now(&was);
     ran = 0;
     dr_access_get(&was_acc);
-    tx_guard_cp_chans(was_ch);
+    tx_guard_cp_chans(&was_ch);
     memset(&v, 0, sizeof v);
     v.c = c;
     v.tx_off = (uint8_t)tx_off;
@@ -402,6 +414,8 @@ int cp_tune_unlock(struct cp_unlock *u, uint32_t now_ms, int hand)
     u->what = what;
     u->lo = lo;
     u->hi = hi;
+    if (closing)
+        return CPU_BUSY;
     if (what == TXG_CP_U_NONE)
         return CPU_NONE;
     if (!again || since < CP_UNLOCK_MIN_MS || since > CP_UNLOCK_MAX_MS)
@@ -409,6 +423,8 @@ int cp_tune_unlock(struct cp_unlock *u, uint32_t now_ms, int hand)
     u->what = TXG_CP_U_NONE;
     if (tx_guard_cp_unlock(lo, hi))
         return CPU_BUSY;
+    if (what == TXG_CP_U_ALL)
+        lo = hi = radio.hz;             /* a lock here is still there */
     return tx_guard_cp_overlaps(lo, hi) ? CPU_MORE : CPU_DONE;
 }
 
@@ -459,11 +475,17 @@ static void put_back(void)
         settings_update(put_was, 0);
 }
 
+void cp_tune_close(void)
+{
+    closing = 1;
+}
+
 void cp_tune_watch(void)
 {
+    closing = 0;                        /* the remote task is back at its turns: the other program did not start */
     if (tx_guard_cp_failed()) {
         put_back();
-        tx_guard_cp_back(was_ch);       /* key-ups judged again; a lock the pick made stays */
+        tx_guard_cp_back(&was_ch);      /* key-ups judged again; a lock the pick made stays */
     }
     cp_state_poll();                    /* a pick, a lock let go: on the card now, not 5 s later */
 }

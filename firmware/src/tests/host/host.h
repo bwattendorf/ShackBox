@@ -43,6 +43,8 @@ void host_card_fail_written(int on);
  * host_card(): no error. */
 void host_card_fail_read(uint32_t sector, uint32_t nth);
 int host_card_read_failed(void);
+/* after it: that read and the @n - 1 of @sector after it (1: it alone) */
+void host_card_fail_reads(uint32_t n);
 /* The EEPROM: eeprom_read from @image (EEPROM_SIZE bytes), 0: no answer */
 void host_eeprom(const uint8_t *image);
 

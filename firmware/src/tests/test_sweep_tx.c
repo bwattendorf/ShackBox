@@ -934,9 +934,11 @@ static void limits(void)
 static void test_code_plug(void)
 {
     struct sweep_point p[SWEEP_POINTS_MAX];
+    static struct tx_guard_cp_saved room;
     int n, skipped = 0;
 
     fresh();
+    tx_guard_cp_room(&room);
     bridge = dummy;
     CHECK_EQ(sweep_plan(radio.hz, p, &n), TXG_OK);
     tx_guard_cp_deny(p[3].hz, RADIO_CW);

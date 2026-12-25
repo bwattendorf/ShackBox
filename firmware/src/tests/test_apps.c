@@ -110,7 +110,13 @@ int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n
 static int fake_carry;
 int tx_enable_carry(void) { return fake_carry; }
 static int fake_saved = 1;
-int cp_tune_saved(void) { return fake_saved; }
+static int cp_closed, saved_closed;     /* picks stopped; and were they when the locks were saved */
+void cp_tune_close(void) { cp_closed = 1; }
+int cp_tune_saved(void)
+{
+    saved_closed = cp_closed;
+    return fake_saved;
+}
 
 #include "../app/apps.c"
 #include "../lib/app_image.c"
@@ -283,9 +289,12 @@ static void test_start(void)
     CHECK(has(apps_note(), "locks") != 0);
     CHECK_EQ(apps_state(), APPS_LISTED);
     fake_saved = 1;
+    cp_closed = saved_closed = 0;
     CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    CHECK_EQ(cp_closed, 0);
     apps_card_poll();
     CHECK_EQ(ran, 1);
+    CHECK_EQ(saved_closed, 1);          /* no code plug pick after what the card has */
     CHECK_EQ(handover_peek(&ran_with, &h), 1);
     CHECK_EQ(handover_take(HANDOVER, &h), 0);   /* not loaded: wiped, as before */
     CHECK(has(apps_note(), "BOOT.BIN") != 0);

@@ -54,10 +54,11 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-/* the bytes that were free and the code plug mark in @s: 0 none set */
+/* the bytes that were free, the code plug mark and its number in @s: 0
+ * none set */
 static int cp_words(const struct settings *s)
 {
-    int v = s->cp_mark;
+    int v = s->cp_mark | (s->cp_seq != 0);
 
     for (unsigned i = 0; i < sizeof s->pad900; i++)
         v |= s->pad900[i];
@@ -516,7 +517,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, pad900), 900);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 32);         /* 900..931, free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 28);         /* 900..927, free */
+    CHECK_EQ((int)offsetof(struct settings, cp_seq), 928);    /* ... the number of the newest one (cp_state.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_mark), 932);   /* CPLOCKS.BIN holds something (cp_state.h) */
     CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
     CHECK_EQ((int)offsetof(struct settings, sleep_code), 934);        /* SET > Function: Sleep (app/sleep.h) */
@@ -2903,7 +2905,15 @@ static void test_second_read_fails(void)
     host_card_fail_read(v.data_lba + (cluster - 2) * v.spc, 2);
     settings_load();
     CHECK(host_card_read_failed());
+    CHECK_EQ(starts(), 8);              /* one error: read again (three tries) */
+    CHECK_EQ(settings_unread(), 0);
+    restart();
+    host_card_fail_read(v.data_lba + (cluster - 2) * v.spc, 2);
+    host_card_fail_reads(3);
+    settings_load();
+    CHECK(host_card_read_failed());
     CHECK_EQ(starts(), 1);              /* the defaults' 0, this start counted */
+    CHECK_EQ(settings_unread(), 1);     /* what it held is not known */
     host_card_fail_read(0, 0);
 }
 
@@ -3315,7 +3325,32 @@ static void test_cp_bytes(void)
     settings_get(&t);
     CHECK_EQ(t.af, 77);
     CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
+    /* the number of the newest CPLOCKS.BIN, 928..931: kept as the mark is */
+    settings_cp_seq(0x01020304, 0);
+    CHECK_EQ(settings_cp_unsaved(), 1);
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_cp_unsaved(), 0);
+    restart();
+    settings_load();
+    settings_get(&t);
+    CHECK_EQ(t.cp_seq, 0x01020304);
+    CHECK_EQ(((const uint8_t *)&t)[928], 0x04);
+    settings_cp_seq(5, 0);
+    t.af = 79;                          /* @t: a copy with the old number */
+    settings_set(&t);
+    settings_get(&t);
+    CHECK_EQ(t.af, 79);
+    CHECK_EQ(t.cp_seq, 5);
+    CHECK_EQ(settings_copy_load(), 0);  /* the copy saved without one */
+    settings_get(&t);
+    CHECK_EQ(t.cp_seq, 5);
+    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_cp_seq(0, 0);
     settings_cp_mark(0);                /* UNLOCK */
+    settings_get(&t);
     t.af = 78;                          /* a copy from before it */
     settings_set(&t);
     settings_get(&t);

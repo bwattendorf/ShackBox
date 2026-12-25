@@ -19,10 +19,11 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #include "../lib/handover.c"
 
 /* cp_state.c's, tests/test_cp_state.c's: the card's locks and channels */
-static struct tx_guard_cp_saved on_card;
+static struct tx_guard_cp_saved on_card, room;
 int cp_state_load(const struct settings *s)
 {
     (void)s;
+    tx_guard_cp_room(&room);
     tx_guard_cp_put(&on_card);
     return 0;
 }
@@ -747,6 +748,7 @@ static void handover_carry(void)
         const struct tx_guard_cp_ch c = { MHZ(146.80), MHZ(145.80), 0x80000000u, RADIO_FM };
 
         fresh(1);
+        tx_guard_cp_room(&room);
         CHECK_EQ(tx_enable_carry() & TX_CARRY_CP, 0);
         tx_guard_cp_deny(MHZ(146.58), RADIO_FM);
         tx_guard_cp_channel(&c);
