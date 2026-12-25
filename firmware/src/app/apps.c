@@ -26,7 +26,7 @@ static struct {
     int n;
     struct apps_entry list[APPS_MAX];
     volatile int look, looked;          /* asked which tiles' files are there; answered once */
-    uint32_t there;                     /* a bit a line of app_tiles.c */
+    uint64_t there;                     /* a bit a line of app_tiles.c */
     unsigned there_seq;
     char go[APP_FILE_MAX + 1];          /* START asked for this file */
     uint32_t hz;
@@ -109,7 +109,12 @@ void apps_look(void)
 
 int apps_there(int tile)
 {
-    return !s.looked || tile < 0 ? -1 : (int)(s.there >> tile & 1);
+    int r;
+
+    taskENTER_CRITICAL();               /* 64 bits: two loads */
+    r = !s.looked || tile < 0 ? -1 : (int)(s.there >> tile & 1);
+    taskEXIT_CRITICAL();
+    return r;
 }
 
 unsigned apps_there_seq(void)
@@ -213,7 +218,8 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
 /* the listing: the folder's names first, then one of them checked a turn */
 static struct scan_ctx {
     int n, at;                          /* at: the next to check; >= n: none left */
-    uint32_t dir, there;
+    uint32_t dir;
+    uint64_t there;
     char names[APPS_MAX][APP_FILE_MAX + 1];
     uint32_t sizes[APPS_MAX];
 } sc;
@@ -233,7 +239,7 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
     if (is_dir || !is_bin(name))
         return;
     if ((t = app_tile_of(name)) >= 0)
-        c->there |= 1u << t;
+        c->there |= 1ull << t;
     if (c->n >= APPS_MAX)
         return;
     memcpy(c->names[c->n], name, strlen(name) + 1);
@@ -255,13 +261,13 @@ static const char *apps_dir(uint32_t *dir)
 /* the folder read: its .BIN names into sc, and which tiles' files are there */
 static void folder(void)
 {
-    uint32_t all = 0;
+    uint64_t all = 0;
 
     memset(&sc, 0, sizeof sc);
     if (!apps_dir(&sc.dir))
         fat_dir(sc.dir, each, &sc);
     for (int i = 0; app_tile_at(i); i++)
-        all |= 1u << i;
+        all |= 1ull << i;
     taskENTER_CRITICAL();
     if (sc.there != (s.looked ? s.there : all))
         s.there_seq++;                  /* not for the first look that finds them all */

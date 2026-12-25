@@ -59,6 +59,9 @@ static void bbs_poll(void)
     polls++;
 }
 
+/* the beacon's movement decision, app/aprs_tx.c (test_aprs_tx.c has it) */
+void aprs_smart_vfp(void) {}
+
 static const struct aprs_rx_hook bbs_hook = { 0, bbs_poll };
 
 #define LOCK sizeof(struct host_sem)    /* the mutex: made at the first use, kept */

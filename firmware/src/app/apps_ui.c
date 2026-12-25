@@ -28,7 +28,7 @@
 #define PLACES (ROWS * COLS)
 #define LINE_H 19                       /* ui_font_semi_14's */
 _Static_assert(2 * LINE_H <= ROW_H, "a row holds its two lines");
-#define PAGES 4
+#define PAGES 8
 _Static_assert(PLACES * PAGES >= APPS_MAX, "an app listed with no place on the pages");
 
 static struct {

@@ -14,7 +14,7 @@
 #include "handover.h"
 #include "launch.h"
 
-#define APPS_MAX  32                    /* listed at most */
+#define APPS_MAX  64                    /* listed at most */
 #define APPS_PART 4096                  /* the CRC read this much at a time */
 
 struct apps_entry {
