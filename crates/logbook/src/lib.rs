@@ -16,6 +16,7 @@
 pub mod adif;
 pub mod band;
 pub mod mode;
+pub mod record;
 
 /// A fixed-capacity, upper-case, printable-ASCII text field.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
