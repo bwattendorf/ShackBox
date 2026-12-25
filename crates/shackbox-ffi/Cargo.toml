@@ -46,6 +46,7 @@ netfinder = { path = "../netfinder" }
 dxcluster = { path = "../dxcluster" }
 webptt = { path = "../webptt" }
 pskreport = { path = "../pskreport" }
+mqtt = { path = "../mqtt" }
 sotaspot = { path = "../sotaspot" }
 update = { path = "../update" }
 webmic = { path = "../webmic" }
