@@ -521,7 +521,7 @@ static int cmd_dup(int argc, char **argv)
         say(" %s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
     say("\n");
     dir = duplex_dir_at(mode, hz, &from_auto);
-    off = dir == DUP_SIMPLEX ? 0 : duplex_offset(duplex_band(hz));
+    off = dir == DUP_SIMPLEX ? 0 : duplex_offset_at(hz);    /* a code plug channel's own there */
     tx = dir == DUP_MINUS ? hz - off : hz + off;        /* shown only: radio.c's key-up plans its own */
     say("  here (%lu.%06lu MHz): %s%s, the mic would transmit on %lu.%06lu MHz: %s\n",
         (unsigned long)(hz / 1000000), (unsigned long)(hz % 1000000), duplex_name(dir),

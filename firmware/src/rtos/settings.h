@@ -635,10 +635,24 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..938: free, saved as 0. Kept for the branches that take bytes
-     * after VOX's (dsbsq): each takes its bytes from this padding at its
-     * merge, so the bytes below never move */
-    uint8_t pad900[39];
+    /* 900..919 and 932..938: free, saved as 0. Kept for the branches that
+     * take bytes after VOX's (dsbsq): each takes its bytes from this
+     * padding at its merge, so the bytes below never move */
+    uint8_t pad900[20];
+    /* 920..927 a code plug channel's own frequencies (drivers/duplex.h
+     * duplex_set_channel; written by duplex_store): 920 the channel's,
+     * 924 its transmit frequency, Hz (the same: simplex, no Auto Repeater
+     * shift there); 0 none (every file before it, a reset), and none too
+     * for an offset its band cannot hold. The operator's offsets (878..885)
+     * stay the operator's. tx_guard judges every key-up as ever */
+    uint32_t cp_ch_hz, cp_ch_tx_hz;
+    /* 928..931 a code plug's receive-only lock (drivers/tx_guard.h
+     * tx_guard_cp_lock, app/cp_tune.c): the frequency, Hz, as shown,
+     * where every key-up stays refused; 0 none (every file before it, a
+     * reset). Any other value only refuses more: it never allows
+     * anything. Taken from the end of the free range, below b3-int's 933 */
+    uint32_t cp_lock_hz;
+    uint8_t pad932[7];                  /* 932..938: free, saved as 0 (see pad900) */
     /* 939 the first-run setup wizard (app/setup_wiz.h; the last byte of
      * the free range, so 900.. stay free): exactly SETUP_DONE_SAVED (0x5A)
      * seen (finished, skipped or left); anything else (every file before

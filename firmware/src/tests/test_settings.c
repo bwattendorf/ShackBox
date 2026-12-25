@@ -505,7 +505,12 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, pad900), 900);    /* free for dsbsq (SETTINGS_MAP.md) */
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 39); /* 900..938 */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 20); /* 900..919 */
+    CHECK_EQ((int)offsetof(struct settings, cp_ch_hz), 920);          /* a code plug channel's own (duplex.h) */
+    CHECK_EQ((int)offsetof(struct settings, cp_ch_tx_hz), 924);
+    CHECK_EQ((int)offsetof(struct settings, cp_lock_hz), 928);        /* a code plug's receive-only lock (tx_guard.h) */
+    CHECK_EQ((int)offsetof(struct settings, pad932), 932);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad932, 7);  /* 932..938 */
     CHECK_EQ((int)offsetof(struct settings, setup_done), 939);        /* the setup wizard seen (setup_wiz.h) */
     CHECK_EQ((int)offsetof(struct settings, dtx_on), 940);    /* dTX / XIT (txfreq.h) */
     CHECK_EQ((int)offsetof(struct settings, split_on), 941);  /* SPLIT */
@@ -2212,7 +2217,7 @@ static void test_vox_bytes(void)
         CHECK_EQ(vox_anti_of(s.vox_anti), 100 - v);
         CHECK_EQ(vox_delay_of(s.vox_delay), v * VOX_DELAY_MAX / 100);
         CHECK_EQ(s.heard | s.rx800_on | s.pad874[0] | s.pad874[1] | s.pad899, 0);
-        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[38] | s.setup_done, 0);  /* the neighbours untouched */
+        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[19] | s.cp_ch_hz | s.cp_ch_tx_hz | s.cp_lock_hz | s.pad932[6] | s.setup_done, 0);  /* the neighbours untouched */
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
     vox_init();
@@ -2380,6 +2385,9 @@ static void test_xitbcl_bytes(void)
     CHECK(!memcmp(s.dstar_tx_msg, "73 DE N0CALL ON 705!", 20));
     for (int k = 0; k < (int)sizeof s.pad900; k++)
         CHECK_EQ(s.pad900[k], 0);
+    for (int k = 0; k < (int)sizeof s.pad932; k++)
+        CHECK_EQ(s.pad932[k], 0);
+    CHECK_EQ(s.cp_lock_hz | s.cp_ch_hz | s.cp_ch_tx_hz, 0u);   /* an older file: no code plug lock or channel */
     CHECK_EQ(s.vox_gain | s.vox_anti | s.vox_delay | s.pad899, 0);     /* VOX's bytes untouched */
     CHECK_EQ(s.tone_mode | s.tone_ctcss | s.tone_dcs | s.tone_dcs_inv, 0);     /* the tone bytes untouched */
     CHECK_EQ(s.pad942[0] | s.pad942[1] | s.pad949[0] | s.pad949[1] | s.pad949[2], 0);
@@ -3228,6 +3236,50 @@ static void test_field_access(void)
     held = 0;
 }
 
+/* the code plug's bytes 920..931 (codeplug-radio): a file from before them
+ * (every length short of 920, and the b3-int layout's 960 with its own
+ * bytes at 933..939) reads no channel and no lock with the rest kept; saved
+ * and read back where the map says; Transmit OFF whatever they say */
+static void test_cp_bytes(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int lens[] = { 876, 900, 960 };
+    struct settings s;
+
+    for (int k = 0; k < 3; k++) {
+        memset(old, 0, sizeof old);
+        old[873] = 0x5A;                /* Heard Map ON in it */
+        if (lens[k] == 960)
+            old[939] = SETUP_DONE_SAVED;
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2600 + k, old, lens[k], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        CHECK(from >= 0);
+        settings_get(&s);
+        CHECK_EQ(s.heard, 0x5A);
+        CHECK_EQ(s.cp_ch_hz | s.cp_ch_tx_hz | s.cp_lock_hz, 0u);
+        CHECK_EQ(s.setup_done, lens[k] == 960 ? SETUP_DONE_SAVED : 0);
+        CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+    }
+    s.cp_ch_hz = 146800000u;
+    s.cp_ch_tx_hz = 145800000u;
+    s.cp_lock_hz = 162550000u;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.cp_ch_hz, 146800000u);
+    CHECK_EQ(s.cp_ch_tx_hz, 145800000u);
+    CHECK_EQ(s.cp_lock_hz, 162550000u);
+    CHECK_EQ(s.heard, 0x5A);
+    CHECK_EQ(s.setup_done, SETUP_DONE_SAVED);
+    CHECK_EQ(s.pad900[0] | s.pad900[19] | s.pad932[0] | s.pad932[6], 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
 /* The setup wizard's byte 939 (setup_done, app/setup_wiz.h): taken from
  * the end of the free range 900..939, so the bytes from 900 stay free for
  * the branch that takes them (dsbsq). Every file before it (shorter, or
@@ -3285,6 +3337,9 @@ static void test_setup_done_byte(void)
     CHECK_EQ(s.setup_done, SETUP_DONE_SAVED);
     for (int k = 0; k < (int)sizeof s.pad900; k++)
         CHECK_EQ(s.pad900[k], 0);
+    for (int k = 0; k < (int)sizeof s.pad932; k++)
+        CHECK_EQ(s.pad932[k], 0);
+    CHECK_EQ(s.cp_lock_hz | s.cp_ch_hz | s.cp_ch_tx_hz, 0u);   /* an older file: no code plug lock or channel */
     CHECK_EQ(s.dtx_on | s.split_on | s.vox_gain | s.vox_anti | s.vox_delay | s.pad899, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
@@ -3336,6 +3391,7 @@ int main(void)
     test_xitbcl_bytes();
     make_card();
     test_setup_done_byte();
+    test_cp_bytes();
     make_card();
     test_xcode_byte();
     make_card();

@@ -104,6 +104,20 @@ int duplex_src_ok(int src);
  * SIMPLEX. *@from_auto (may be 0): 1 when the table gave it. */
 int duplex_dir_at(int mode, uint32_t hz, int *from_auto);
 
+/* A code plug channel's own (app/cp_tune.c): while the radio is shown at
+ * @hz, the offset to @tx_hz (@hz itself: simplex) instead of the band's,
+ * and no Auto Repeater shift; REV keeps it (shown at @tx_hz with the
+ * direction back to @hz). Off the channel the band's again: the operator's
+ * offsets and Auto Repeater setting never change from a pick. Kept until
+ * the next pick, over a restart too (duplex_store, bytes of its own), so
+ * the channel never transmits on the band's offset instead of its own; the
+ * operator setting that band's offset, or the Auto Repeater on a simplex
+ * channel, ends it. (0, 0): none. 0, or -1 for an offset the band cannot
+ * hold (nothing changed). */
+int duplex_set_channel(uint32_t hz, uint32_t tx_hz);
+/* the offset a key-up from @hz uses: the channel's there, else the band's */
+uint32_t duplex_offset_at(uint32_t hz);
+
 /* -- a key-up's frequencies (radio.c tx_poll) */
 struct duplex_tx {
     uint32_t tx_hz;                     /* where it transmits: checked by tx_guard there */
@@ -116,7 +130,7 @@ struct duplex_tx {
 /* For a key-up by @src in @mode, the display at @shown, the receiver at
  * @rx_hz (RIT): simplex (tx_hz @shown, dir DUP_SIMPLEX) unless @src and
  * @mode honour duplex and duplex_dir_at says DUP- or DUP+; then tx_hz is
- * @shown -/+ the band's offset, and ok 0 if that would wrap. Always fills
+ * @shown -/+ duplex_offset_at(@shown), and ok 0 if that would wrap. Always fills
  * *@t. */
 void duplex_plan(int src, int mode, uint32_t shown, uint32_t rx_hz, struct duplex_tx *t);
 
