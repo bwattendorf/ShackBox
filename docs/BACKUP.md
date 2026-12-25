@@ -16,6 +16,7 @@ never post them in a bug report, a forum or a repository.
 | **Calibration** (RF, power, S-meter, touch screen) | the radio's two EEPROMs | **No: made for your radio at the factory** | ShackBox copies them to the card by itself (below); also `tools/eeprom_backup.py` |
 | Bootstrap and stock firmware | the 16 MiB main flash | The firmware yes (from Icom); a damaged bootstrap only with a programmer | A full chip backup (below), if your radio is supported |
 | ShackBox's own settings and data | the SD card, `\IC-705\` | No | Copy the `\IC-705\` folder to your computer now and then |
+| Logbook certificates for the ARRL's logbook | the SD card, `\SHACKBOX\CONFIG\TQ8\` | Yes, from TQSL on your computer | Copy the folder if you like, but keep it as private as the `.p12` (see below) |
 
 ShackBox never writes the radio's flash (except the boot hook, which the
 stock updater installs once) and never writes its EEPROMs. It only reads
@@ -82,6 +83,20 @@ folders for pictures, recordings and messages (`SSTV`, `REC`, `BBS`,
 computer from time to time, for example before every update. Updates only
 replace the program files (`BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`,
 `WORLD.MAP`).
+
+## Your logbook certificate (for the ARRL's logbook)
+
+If you load a certificate onto the radio (LOG SEND > CERTIFICATES), it is
+kept in `\SHACKBOX\CONFIG\TQ8\` as two files per certificate: a `.CRT` with
+the public details and a `.SEA` with your **private key, sealed** under the
+passphrase or PIN you chose on the radio. A copy of the card therefore holds
+your sealed key: **keep that copy as private as the original `.p12`.** The
+seal protects it if the card or a backup is lost, but a weak PIN can be
+guessed off a stolen card, so prefer a passphrase. ShackBox never puts this
+folder in a bug report or any backup it makes; it never leaves the radio over
+USB or Wi-Fi. You do not have to back it up at all: if the card is lost you
+load the `.p12` from TQSL again. If you believe a copy was taken, write to
+LoTW-help@arrl.org and ask for a new certificate in TQSL.
 
 ## Restoring
 

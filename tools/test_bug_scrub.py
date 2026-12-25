@@ -324,7 +324,57 @@ def test_version_parser():
     check(b.parse_version("") is None, "version parse empty")
 
 
+FAKE_KEY_BYTES = b"FAKE-SEALED-PRIVATE-KEY-DO-NOT-SHARE-0123456789"
+
+
+def test_cert_files_fail_and_drop():
+    """A bundle with a logbook certificate file is REFUSED and the files are
+    dropped; a card listing's references to them are redacted."""
+    with tempfile.TemporaryDirectory() as d:
+        build_fixture(d, include_forbidden=False)
+        # the loaded file, the sealed key, its record, in the bundle by mistake
+        with open(os.path.join(d, "K1ABC.P12"), "wb") as f:
+            f.write(FAKE_KEY_BYTES)
+        with open(os.path.join(d, "C1.SEA"), "wb") as f:
+            f.write(FAKE_KEY_BYTES)
+        with open(os.path.join(d, "C1.CRT"), "wb") as f:
+            f.write(b"a made-up cert record")
+        # a card listing that still names the folder and the files
+        with open(os.path.join(d, "CARDLIST.TXT"), "w", newline="") as f:
+            f.write("\\SHACKBOX\\CONFIG\\TQ8\\C1.SEA  2048\r\n"
+                    "\\SHACKBOX\\CONFIG\\TQ8\\C1.CRT  900\r\n"
+                    "\\IC-705\\K1ABC.P12  1982\r\n"
+                    "\\SHACKBOX\\LOGS\\LOG.TXT  40000\r\n")
+
+        # dry run: refused, the files named
+        result, _ = b.process(d)
+        check(not result["ok"], "a bundle with a certificate file must be refused")
+        check(set(result.get("cert_present", [])) == {"K1ABC.P12", "C1.SEA", "C1.CRT"},
+              "cert_present lists the three files: %r" % result.get("cert_present"))
+
+        # scrub: the files are dropped, the listing references removed, the key gone
+        with tempfile.TemporaryDirectory() as out:
+            zp = os.path.join(out, "clean.zip")
+            result, report = b.process(d, out_zip=zp)
+            check(not result["ok"], "still refused after a scrub")
+            zf = zipfile.ZipFile(zp)
+            names = set(os.path.basename(n) for n in zf.namelist())
+            for gone in ("K1ABC.P12", "C1.SEA", "C1.CRT"):
+                check(gone not in names, "certificate file not dropped: %s" % gone)
+            check("CARDLIST.TXT" in names, "the card listing itself is kept")
+            cardlist = zf.read([n for n in zf.namelist()
+                                if n.upper().endswith("CARDLIST.TXT")][0])
+            check(b"TQ8" not in cardlist, "the TQ8 folder reference is removed")
+            check(b".P12" not in cardlist.upper() and b".SEA" not in cardlist.upper(),
+                  "the cert file references are removed from the listing")
+            check(b"LOG.TXT" in cardlist, "an ordinary listing line is kept")
+            for n in zf.namelist():
+                check(FAKE_KEY_BYTES not in zf.read(n),
+                      "the sealed key bytes survived in %s" % n)
+
+
 def main():
+    test_cert_files_fail_and_drop()
     test_scrub_removes_all_secrets()
     test_report_counts()
     test_ssid_in_kept_file_is_swept_from_binary()
