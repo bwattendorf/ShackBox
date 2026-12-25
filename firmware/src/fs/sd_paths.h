@@ -50,6 +50,7 @@
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_CUBESAT "CUBESAT.BIN"   /* APPS\CUBESAT.BIN: the 1200 bps BPSK satellite telemetry app (apps/cubesat); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */

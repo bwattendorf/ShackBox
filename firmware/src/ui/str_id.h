@@ -2708,6 +2708,30 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_NAV_DIGI_CUBESAT,
+    STR_NAV_DIGI_CUBESAT_WHAT,
+    STR_CUBESAT_SATS,
+    STR_CUBESAT_TUNE,
+    STR_CUBESAT_G3RUH,
+    STR_CUBESAT_NRZI,
+    STR_CUBESAT_SAVE,
+    STR_CUBESAT_CLEAR,
+    STR_CUBESAT_ON,
+    STR_CUBESAT_OFF,
+    STR_CUBESAT_LOCK,
+    STR_CUBESAT_HUNTING,
+    STR_CUBESAT_SATELLITES,
+    STR_CUBESAT_LOCK_OFFSET,
+    STR_CUBESAT_CENTRE_LINE,
+    STR_CUBESAT_COUNTS,
+    STR_CUBESAT_NO_FRAMES,
+    STR_CUBESAT_HINT,
+    STR_CUBESAT_PICK,
+    STR_CUBESAT_NO_SATS,
+    STR_CUBESAT_NO_CARD,
+    STR_CUBESAT_TUNED,
+    STR_CUBESAT_NO_SAVE,
+    STR_CUBESAT_SAT_ROW,
     STR_N
 };
 
@@ -5415,6 +5439,30 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_CUBESAT_EN "CUBESAT"
+#define STR_NAV_DIGI_CUBESAT_WHAT_EN "1200 bps satellite telemetry (card app)"
+#define STR_CUBESAT_SATS_EN "SATS"
+#define STR_CUBESAT_TUNE_EN "TUNE"
+#define STR_CUBESAT_G3RUH_EN "G3RUH"
+#define STR_CUBESAT_NRZI_EN "NRZI"
+#define STR_CUBESAT_SAVE_EN "SAVE"
+#define STR_CUBESAT_CLEAR_EN "CLEAR"
+#define STR_CUBESAT_ON_EN "ON"
+#define STR_CUBESAT_OFF_EN "OFF"
+#define STR_CUBESAT_LOCK_EN "LOCK"
+#define STR_CUBESAT_HUNTING_EN "hunting"
+#define STR_CUBESAT_SATELLITES_EN "SATELLITES"
+#define STR_CUBESAT_LOCK_OFFSET_EN "%s  %s%lu.%lu Hz"
+#define STR_CUBESAT_CENTRE_LINE_EN "centre %d Hz  %s  loop %d Hz"
+#define STR_CUBESAT_COUNTS_EN "frames %lu  dropped %lu  locks %lu  %lu us/s"
+#define STR_CUBESAT_NO_FRAMES_EN "No frames yet. Tune a satellite in USB; the carrier sits near %d Hz."
+#define STR_CUBESAT_HINT_EN "Receive only. SATS picks a satellite; MULTI moves the centre; push cycles the loop."
+#define STR_CUBESAT_PICK_EN "Turn MAIN to a satellite, then TUNE or push MULTI (USB)."
+#define STR_CUBESAT_NO_SATS_EN "No \\IC-705\\SAT\\SATS.TXT on the card"
+#define STR_CUBESAT_NO_CARD_EN "No card"
+#define STR_CUBESAT_TUNED_EN "Tuned %s"
+#define STR_CUBESAT_NO_SAVE_EN "No card: not saved"
+#define STR_CUBESAT_SAT_ROW_EN "%s  %lu.%03lu MHz  %s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8122,6 +8170,30 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "NAV_DIGI_CUBESAT",
+    "NAV_DIGI_CUBESAT_WHAT",
+    "CUBESAT_SATS",
+    "CUBESAT_TUNE",
+    "CUBESAT_G3RUH",
+    "CUBESAT_NRZI",
+    "CUBESAT_SAVE",
+    "CUBESAT_CLEAR",
+    "CUBESAT_ON",
+    "CUBESAT_OFF",
+    "CUBESAT_LOCK",
+    "CUBESAT_HUNTING",
+    "CUBESAT_SATELLITES",
+    "CUBESAT_LOCK_OFFSET",
+    "CUBESAT_CENTRE_LINE",
+    "CUBESAT_COUNTS",
+    "CUBESAT_NO_FRAMES",
+    "CUBESAT_HINT",
+    "CUBESAT_PICK",
+    "CUBESAT_NO_SATS",
+    "CUBESAT_NO_CARD",
+    "CUBESAT_TUNED",
+    "CUBESAT_NO_SAVE",
+    "CUBESAT_SAT_ROW",
 };
 #endif
 

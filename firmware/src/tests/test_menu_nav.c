@@ -176,7 +176,9 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's, the last */
     CHECK_EQ(menu_nav_back(P_JS8), P_DIGI);
     CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 44);
+    CHECK_EQ(menu_nav_back(P_CUBESAT), P_DIGI);     /* CUBESAT: a tile of the card-app decoders */
+    CHECK_EQ(menu_nav_digi_page(P_CUBESAT), 4);     /* the "more decoders" tile page */
+    CHECK_EQ(MENU_DIGI_N, 45);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
     CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
     CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */
