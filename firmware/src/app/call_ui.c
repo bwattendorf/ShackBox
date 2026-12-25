@@ -8,6 +8,9 @@
  *   NXDN       the IDs (no database: NXDN IDs are the network's own)
  *   YSF, M17   the callsigns sent
  *   D-STAR     MY / its suffix, UR, the repeaters, the slow-data message
+ *
+ * and what is still open then (a callsign mode's name and place, an ID that
+ * is not in the database) from the one station look-up (stn_card.h).
  */
 #include "FreeRTOS.h"
 #include "task.h"
@@ -22,6 +25,7 @@
 #include "scope.h"
 #include "settings.h"
 #include "softkeys.h"
+#include "stn_card.h"
 #include "theme.h"
 #include "lang.h"
 #include "radio.h"
@@ -81,6 +85,48 @@ static void join(char *out, int size, const char *b)
 
     if (b[0])
         lv_snprintf(out + n, size - n, "%s%s", n ? ", " : "", b);
+}
+
+/* @e's caller as a question for the station look-up */
+static void caller_of(const struct call_entry *e, struct stn_q *q)
+{
+    lv_memzero(q, sizeof *q);
+    if (e->have_ids) {
+        q->id = e->src;
+        q->id_kind = e->mode == CALL_P25 ? STN_ID_P25 : e->mode == CALL_DMR ? STN_ID_DMR : STN_ID_NXDN;
+    } else {
+        lv_snprintf(q->call, sizeof q->call, "%s", e->text[CALL_T_SRC]);
+    }
+}
+
+/* what the call and the ID database leave open in @d, from the station
+ * look-up; a D-STAR message stays where it is */
+static void from_lookup(const struct call_entry *e, struct desc *d)
+{
+    struct stn_q q;
+    struct stn_info i;
+
+    if (e->mode == CALL_FDV || (d->place[0] && !d->place_msg && d->name[0]))
+        return;
+    caller_of(e, &q);
+    if (!q.id && !q.call[0])
+        return;
+    (void)stn_ask(&q, 0, &i);
+    if (e->have_ids && i.call[0] && !d->sub[0]) {
+        lv_snprintf(d->caller, sizeof d->caller, "%s", i.call);
+        lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
+    }
+    if (i.name[0] && (!d->name[0] || d->name[0] == '/')) {      /* D-STAR: "/ 705", the suffix, after it */
+        char sfx[8];
+
+        lv_snprintf(sfx, sizeof sfx, "%s", d->name);
+        lv_snprintf(d->name, sizeof d->name, "%s%s%s", i.name, sfx[0] ? " " : "", sfx);
+    }
+    if (!d->place[0]) {
+        join(d->place, sizeof d->place, i.city);
+        join(d->place, sizeof d->place, i.state);
+        join(d->place, sizeof d->place, i.country);
+    }
 }
 
 static void describe(const struct call_entry *e, struct desc *d)
@@ -154,6 +200,7 @@ static void describe(const struct call_entry *e, struct desc *d)
 
         lv_snprintf(d->extra + n, sizeof d->extra - n, tr(STR_CALL_ENC), n ? "  " : "");
     }
+    from_lookup(e, d);
 }
 
 /* "0:12", "12:05", "1:02:03" */

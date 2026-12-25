@@ -206,7 +206,7 @@ static int walk(uint32_t dir, int (*fn)(const uint8_t *e, void *ctx), void *ctx)
 struct find {
     char name[11];
     int want_dir;
-    uint32_t cluster, size;
+    uint32_t cluster, size, stamp;
 };
 
 static int match(const uint8_t *e, void *ctx)
@@ -220,6 +220,7 @@ static int match(const uint8_t *e, void *ctx)
         return 0;                       /* a file where a directory is wanted, or the reverse */
     f->cluster = le16(e + 26) | (v.fat32 ? le16(e + 20) << 16 : 0);
     f->size = le32(e + 28);
+    f->stamp = le16(e + 24) << 16 | le16(e + 22);   /* the last write's date, time */
     return 1;
 }
 
@@ -243,6 +244,12 @@ int fat_find(const char *name, uint32_t *cluster, uint32_t *size)
 
 int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size)
 {
+    return fat_find_stamp(dir, name, want_dir, cluster, size, 0);
+}
+
+int fat_find_stamp(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size,
+                   uint32_t *stamp)
+{
     struct find f;
     int r;
 
@@ -255,6 +262,8 @@ int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster,
         return E_NOFILE;
     *cluster = f.cluster;
     *size = f.size;
+    if (stamp)
+        *stamp = f.stamp;
     return 0;
 }
 

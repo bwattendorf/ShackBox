@@ -55,6 +55,7 @@
 #include "ui_cmd.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "stn_card.h"
 #include "dvdir_card.h"
 #include "hs_card.h"
 #include "call_log.h"
@@ -865,6 +866,7 @@ static void card_poll(void)
 {
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
+    stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     dvdir_card_poll();                  /* DV GW SETUP's LIST: DVDIR.BIN while the page is open (dvdir_card.h) */
     call_log_poll();

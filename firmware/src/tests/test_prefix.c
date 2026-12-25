@@ -1,8 +1,10 @@
 /* prefix.c: callsigns to approximate places by their prefixes (only
  * N0CALL-style calls here: the prefix in front of, or after, N0CALL) */
 #include "host.h"
+#include "lib.h"
 #include "../app/prefix.c"
 #include "../app/prefix_tab.c"
+#include "../app/prefix_name.c"
 
 static int32_t lat, lon;
 
@@ -86,6 +88,24 @@ int main(void)
         }
         CHECK_EQ(bad, 0);
     }
+
+    /* the country: a name for every place, in the table's own order */
+    CHECK_EQ(prefix_n_names, (int)(sizeof prefix_places / sizeof prefix_places[0]));
+    for (int i = 0; i < prefix_n_names; i++)
+        CHECK(prefix_names[i] != 0 && strlen(prefix_names[i]) <= 31);
+    CHECK_STR(prefix_country("N0CALL"), "United States");
+    CHECK_STR(prefix_country("N0CALL/6"), "United States");
+    CHECK_STR(prefix_country("KH6/N0CALL"), "Hawaii");
+    CHECK_STR(prefix_country("VE3/N0CALL"), "Canada");
+    CHECK_STR(prefix_country("VO1/N0CALL"), "Newfoundland, Canada");
+    CHECK_STR(prefix_country("G/N0CALL"), "United Kingdom");
+    CHECK_STR(prefix_country("JA1/N0CALL"), "Japan");
+    CHECK_STR(prefix_country("VK9/N0CALL"), "Australia");
+    CHECK_STR(prefix_country("HB0/N0CALL"), "Liechtenstein");
+    CHECK_STR(prefix_country("3DA0/N0CALL"), "Eswatini");
+    CHECK_STR(prefix_country("ZS/N0CALL"), "South Africa");
+    CHECK(prefix_country("4U1/N0CALL") == 0);
+    CHECK(prefix_country("NOCALL") == 0);
 
     return check_done("test_prefix");
 }
