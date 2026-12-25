@@ -161,8 +161,12 @@ static int read_matches(const struct wifi_root *r)
         off += chunk;
     }
     if (ok) {
-        /* must be exactly der_len long: one more byte must be end-of-file */
-        if (sl_FsRead(h, (_u32)r->der_len, tmp, 1) != 0)
+        /* Must be exactly der_len long: nothing may read back past the end.
+         * A one-byte probe at offset der_len returns 0 at end-of-file, or on
+         * some modules a negative error (e.g. SL_ERROR_FS_OFFSET_OUT_OF_RANGE)
+         * which also means "nothing there". Only a POSITIVE count means a byte
+         * exists past der_len, i.e. the stored file is longer -> mismatch. */
+        if (sl_FsRead(h, (_u32)r->der_len, tmp, 1) > 0)
             ok = 0;
     }
     sl_FsClose(h, 0, 0, 0);

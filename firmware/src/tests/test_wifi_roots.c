@@ -38,6 +38,8 @@ static int open_err;            /* sl_FsOpen returns this (<0) when set */
 static int write_err;           /* sl_FsWrite returns this (<0) when set */
 static int close_err;           /* sl_FsClose returns this (<0) when set */
 static int power_loss;          /* close discards the staging (no commit) */
+static int read_eof_err;        /* a read at/after EOF returns this (<0) when
+                                 * set, instead of 0 (some real modules do) */
 
 /* counters */
 static int opens_w, opens_r, writes, closes, reads;
@@ -128,7 +130,7 @@ _i32 sl_FsRead(const _i32 h, _u32 off, _u8 *data, _u32 len)
         return -1;
     reads++;
     if ((int)off >= fs[i].len)
-        return 0;                               /* EOF */
+        return read_eof_err ? read_eof_err : 0; /* EOF: 0, or a module error */
     int n = fs[i].len - (int)off;
     if (n > (int)len)
         n = (int)len;
@@ -141,7 +143,7 @@ static void module_reset(void)
     for (int i = 0; i < FS_MAX_FILES; i++)
         fs[i].len = -1;
     w_open = 0;
-    open_err = write_err = close_err = power_loss = 0;
+    open_err = write_err = close_err = power_loss = read_eof_err = 0;
     opens_w = opens_r = writes = closes = reads = 0;
 }
 
@@ -299,6 +301,31 @@ static void t_power_loss_then_finish(void)
     CHECK_EQ(wifi_roots_count_present(), 3);
 }
 
+static void t_eof_returns_error(void)
+{
+    /* M1: the read-back verify ends with a one-byte probe at offset der_len
+     * to prove the stored file is not longer. Some real SimpleLink modules
+     * answer a read that starts at the file length with a negative error
+     * (SL_ERROR_FS_OFFSET_OUT_OF_RANGE), not 0. A correctly stored root must
+     * still be accepted: the probe returning <= 0 means "nothing past the
+     * end", only a positive byte count means the file is too long. */
+    int w = -1;
+    module_reset();
+    use_fake();
+    wifi_roots_set_enabled(1);
+    read_eof_err = SL_ERROR_FS_OFFSET_OUT_OF_RANGE;   /* read past EOF errors */
+    CHECK_EQ(wifi_roots_provision(&w), WIFI_ROOTS_OK);
+    CHECK_EQ(w, 3);                     /* all three written and verified */
+    CHECK_EQ(wifi_roots_count_present(), 3);
+    /* idempotent: a second call reads them back as present, rewrites nothing */
+    w = -1;
+    CHECK_EQ(wifi_roots_provision(&w), WIFI_ROOTS_OK);
+    CHECK_EQ(w, 0);
+    CHECK_EQ(wifi_roots_count_present(), 3);
+    CHECK_STR(wifi_roots_ca_for_host("a.example"), "root_a.der");
+    read_eof_err = 0;
+}
+
 static void t_host_map(void)
 {
     module_reset();
@@ -367,6 +394,7 @@ int main(void)
     t_wrong_size_rewritten();
     t_write_refused();
     t_power_loss_then_finish();
+    t_eof_returns_error();
     t_host_map();
     t_lost_forgets();
     t_no_roots();
