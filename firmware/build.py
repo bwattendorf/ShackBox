@@ -171,6 +171,7 @@ APPS = (
     ("P25TRUNK.BIN", "sbx_p25t_init", "the P25 Phase 1 trunk follower"),
     ("WEATHER.BIN", "sbx_wx_feed_in", "the weather data's reader"),
     ("DXC.BIN", "sbx_dxc_feed", "the DX cluster parser"),
+    ("WWV.BIN", "sbx_wwv_rx_start", "the WWV/WWVH time-code receiver"),
     ("OLIVIA.BIN", "sbx_olivia_rx_init", "the Olivia receiver"),
     ("PSK.BIN", None, "PSK (our own receiver, app/psk_dec.c, no library call)"),
     ("RTTY.BIN", "sbx_rtty_rx_push", "the RTTY receiver"),

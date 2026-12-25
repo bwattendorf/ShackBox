@@ -137,6 +137,7 @@ enum icon {
     I_MESSAGES,                         /* MESSAGES: a form page with ruled lines (MAIL has the envelope) */
 
     I_NETS,                             /* NETS: a schedule page with a clock (net calendar) */
+    I_WWV,                              /* WWV: a broadcast tower sending a clock's time (receive the time signal) */
 };
 
 static lv_layer_t *ilayer;
@@ -638,6 +639,14 @@ static void draw_digi_icon(enum icon ic)
         arc(31, 9, 6, 0, 360, 2);
         ln(31, 9, 31, 5, 2);
         ln(31, 9, 34, 11, 2);
+        break;
+    case I_WWV:                         /* a clock on the left, its time going out on radio waves */
+        arc(12, 15, 8, 0, 360, 2);      /* the clock face */
+        ln(12, 15, 12, 9, 2);           /* the hour hand */
+        ln(12, 15, 16, 17, 2);          /* the minute hand */
+        arc(24, 15, 5, 305, 55, 2);     /* waves to the right */
+        arc(24, 15, 10, 305, 55, 2);
+        arc(24, 15, 15, 305, 55, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1603,6 +1612,7 @@ static enum icon digi_icon(enum page p)
     case P_MESSAGES: return I_MESSAGES;
 
     case P_NETS: return I_NETS;
+    case P_WWV: return I_WWV;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;

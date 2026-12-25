@@ -9,7 +9,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES NETS
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES NETS WWV
 
 # MESSAGES.BIN (apps/messages): the ARRL radiogram and ICS-213 forms, built
 # and read with the library (shackbox_traffic.h); it writes forms to the
@@ -101,6 +101,11 @@ WLGW_PAGE := apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
 # tunes with the repeater directory's own tuning (app/rptdir.c), so there
 # is one copy of it. No decoder task, no Wi-Fi; nothing transmits.
 ROUTE_PAGE := apps/route/route_app.c apps/route/route_ui.c apps/route/route_file.c app/rptdir.c
+# WWV/WWVH time signals (apps/wwv/wwv_rx.h): the kit's 16 kHz AM audio to
+# shackbox-modes' 100 Hz time-code decoder, the UTC date and time shown so
+# the clock can be checked with no GPS; receive only, no task of its own
+# (the decode runs in the gui pump), so no NAME_STACK or NAME_DISC
+WWV_PAGE := apps/wwv/wwv_app.c apps/wwv/wwv_ui.c apps/wwv/wwv_rx.c
 
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
@@ -162,4 +167,4 @@ AWARDS_CALLS := awards_ui_build,awards_ui_update,awards_ui_closed
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/nets
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/nets -Iapps/wwv

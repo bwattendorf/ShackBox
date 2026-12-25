@@ -630,6 +630,13 @@ TESTS += battery_est
 # the web PTT gate, counts them, and never keys or asks to transmit
 TESTS += web_mic
 export TEST_SRC_nfm_distortion := dsp/tonesq.c
+# test_wwv_app: WWV.BIN's work (apps/wwv/wwv_rx.c): the kit's AM audio rung
+# and pushed to shackbox-modes' WWV/WWVH time-code decoder, and no request
+# to transmit (drivers/tx_guard.c, linked). The decode runs with the
+# library's PC build, else WWV_NO_LIB stands the sbx_wwv_* calls in
+# (the ring and the receive-only check still run)
+TESTS += wwv_app
+export TEST_SRC_wwv_app := drivers/tx_guard.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DWWV_NO_LIB)
 # a test's sources besides its own, lib.c and the stubs: TEST_SRC_name
 export TEST_SRC_boot_gap := rtos/boot_gap.c
 export TEST_SRC_web_enc := -Iwifi wifi/web_enc.c

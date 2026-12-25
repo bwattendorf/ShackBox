@@ -713,6 +713,7 @@ dependencies = [
  "winlink",
  "wlgw",
  "wspr",
+ "wwv",
  "xara-arq",
  "xara-phy",
 ]
@@ -856,6 +857,13 @@ dependencies = [
 
 [[package]]
 name = "wspr"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
+name = "wwv"
 version = "0.1.0"
 dependencies = [
  "libm",

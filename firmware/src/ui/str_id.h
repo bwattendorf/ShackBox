@@ -3041,6 +3041,28 @@ enum str_id {
     STR_NETS_RX_ONLY,
     STR_NETS_TUNED,
     STR_NETS_OFFBAND,
+    STR_NAV_DIGI_WWV,
+    STR_NAV_DIGI_WWV_WHAT,
+    STR_WWV_SEARCHING,
+    STR_WWV_SIGNAL,
+    STR_WWV_LOCKED,
+    STR_WWV_SYNCED,
+    STR_WWV_OFF,
+    STR_WWV_WAITING,
+    STR_WWV_UTC,
+    STR_WWV_DAY,
+    STR_WWV_CONF,
+    STR_WWV_AGREE,
+    STR_WWV_FRAMES,
+    STR_WWV_DST_ON,
+    STR_WWV_DST_STD,
+    STR_WWV_DST_CHANGE,
+    STR_WWV_LEAP,
+    STR_WWV_UT1,
+    STR_WWV_NO_SIG,
+    STR_WWV_CANT_RX,
+    STR_WWV_NOTE,
+    STR_WWV_HINT,
     STR_N
 };
 
@@ -6081,6 +6103,28 @@ enum str_id {
 #define STR_NETS_RX_ONLY_EN "Receive only: a touch tunes, nothing is sent."
 #define STR_NETS_TUNED_EN "Tuned %s %s"
 #define STR_NETS_OFFBAND_EN "Off the bands"
+#define STR_NAV_DIGI_WWV_EN "WWV"
+#define STR_NAV_DIGI_WWV_WHAT_EN "WWV/WWVH time code; RX only (card app)"
+#define STR_WWV_SEARCHING_EN "Searching..."
+#define STR_WWV_SIGNAL_EN "Signal"
+#define STR_WWV_LOCKED_EN "Locked"
+#define STR_WWV_SYNCED_EN "Synced"
+#define STR_WWV_OFF_EN "Receiver off"
+#define STR_WWV_WAITING_EN "Waiting..."
+#define STR_WWV_UTC_EN "UTC"
+#define STR_WWV_DAY_EN "day"
+#define STR_WWV_CONF_EN "conf"
+#define STR_WWV_AGREE_EN "agree"
+#define STR_WWV_FRAMES_EN "frames"
+#define STR_WWV_DST_ON_EN "DST in effect"
+#define STR_WWV_DST_STD_EN "standard time"
+#define STR_WWV_DST_CHANGE_EN "DST change this month"
+#define STR_WWV_LEAP_EN "leap second coming"
+#define STR_WWV_UT1_EN "UT1"
+#define STR_WWV_NO_SIG_EN "no signal"
+#define STR_WWV_CANT_RX_EN "Cannot receive this band"
+#define STR_WWV_NOTE_EN "Shows the time off the air. Set the clock yourself in SET > Time; this never changes it."
+#define STR_WWV_HINT_EN "MAIN: tune   MULTI: WWV band"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -9121,6 +9165,28 @@ static const char *const lang_key_names[STR_N] = {
     "NETS_RX_ONLY",
     "NETS_TUNED",
     "NETS_OFFBAND",
+    "NAV_DIGI_WWV",
+    "NAV_DIGI_WWV_WHAT",
+    "WWV_SEARCHING",
+    "WWV_SIGNAL",
+    "WWV_LOCKED",
+    "WWV_SYNCED",
+    "WWV_OFF",
+    "WWV_WAITING",
+    "WWV_UTC",
+    "WWV_DAY",
+    "WWV_CONF",
+    "WWV_AGREE",
+    "WWV_FRAMES",
+    "WWV_DST_ON",
+    "WWV_DST_STD",
+    "WWV_DST_CHANGE",
+    "WWV_LEAP",
+    "WWV_UT1",
+    "WWV_NO_SIG",
+    "WWV_CANT_RX",
+    "WWV_NOTE",
+    "WWV_HINT",
 };
 #endif
 

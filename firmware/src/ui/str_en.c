@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3035 strings, 56184 bytes (the same text kept once) */
+/* 3057 strings, 56512 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2549,7 +2549,25 @@ const char lang_en_pool[] =
     "remind" "\0"
     "Receive only: a touch tunes, nothing is sent." "\0"
     "Tuned %s %s" "\0"
-    "Off the bands" "\0";
+    "Off the bands" "\0"
+    "WWV" "\0"
+    "WWV/WWVH time code; RX only (card app)" "\0"
+    "Searching..." "\0"
+    "Locked" "\0"
+    "Synced" "\0"
+    "Receiver off" "\0"
+    "Waiting..." "\0"
+    "conf" "\0"
+    "agree" "\0"
+    "frames" "\0"
+    "DST in effect" "\0"
+    "standard time" "\0"
+    "DST change this month" "\0"
+    "leap second coming" "\0"
+    "UT1" "\0"
+    "Cannot receive this band" "\0"
+    "Shows the time off the air. Set the clock yourself in SET > Time; this never changes it." "\0"
+    "MAIN: tune   MULTI: WWV band" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2805,6 +2823,8 @@ const uint16_t lang_en_at[STR_N] = {
     55811, 55821, 14410, 55839, 55844, 55889, 55896, 55901, 55910, 55930, 55955, 55964,
     55992, 27586, 21473, 56019, 56023, 37166, 56028, 56034, 56040, 56045, 21124, 56073,
     21129, 55896, 56078, 56083, 48687, 56091, 15651, 56101, 56105, 56112, 56158, 56170,
+    56184, 56188, 56227, 21156, 56240, 56247, 56254, 56267, 25482, 51885, 56278, 56283,
+    56289, 56296, 56310, 56324, 56346, 56365, 26250, 56369, 56394, 56483,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -3188,5 +3208,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x264db734, 0x12552068, 0x45193eef, 0x84a58529, 0x51b59a64, 0xeaa88784, 0x1c681178, 0x7cd109b1,
     0x8d92e391, 0x66b4a98b, 0xd1f1e8ef, 0xd7efa22e, 0x09eaceb9, 0x9fef4e5c, 0xe2d306b1, 0x9d127acb,
     0x5e038dd4, 0xea6e15b4, 0x339d088f, 0x5fc6cfbf, 0x335f4f21, 0xf8b2453d, 0xd728e9fe, 0x7260ddaf,
-    0x46e87d0f, 0x274db340, 0xa8e7f088,
+    0x46e87d0f, 0x274db340, 0xa8e7f088, 0x0182211b, 0x8a810c3e, 0xfce1c4dc, 0x17cb4614, 0x67d8b906,
+    0xa14ffa3a, 0x236ebe85, 0xe59b42ff, 0xabf99c26, 0xd14f2d6a, 0xa165c506, 0xa09f55e8, 0x8e13de7a,
+    0xba782f55, 0x98533dcd, 0x56fe25bc, 0xcf7fc812, 0x19fa4950, 0xc352a5e5, 0xf717f385, 0xa772c1bc,
+    0xa5e614d9,
 };

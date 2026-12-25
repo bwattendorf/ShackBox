@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3035 strings, 40963 bytes (the same text kept once) */
+/* 3057 strings, 41006 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1918,7 +1918,9 @@ const char lang_en_pool[] =
     "remind" "\0"
     "Receive only: a touch tunes, nothing is sent." "\0"
     "Tuned %s %s" "\0"
-    "Off the bands" "\0";
+    "Off the bands" "\0"
+    "WWV" "\0"
+    "WWV/WWVH time code; RX only (card app)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2174,6 +2176,8 @@ const uint16_t lang_en_at[STR_N] = {
     0, 0, 0, 40611, 40616, 40661, 40668, 40673, 40682, 40702, 40727, 40736,
     40764, 40791, 21473, 40798, 40802, 30422, 40807, 40813, 40819, 40824, 21124, 40852,
     21129, 40668, 40857, 40862, 37333, 40870, 15651, 40880, 40884, 40891, 40937, 40949,
+    40963, 40967, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2557,5 +2561,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x264db734, 0x12552068, 0x45193eef, 0x84a58529, 0x51b59a64, 0xeaa88784, 0x1c681178, 0x7cd109b1,
     0x8d92e391, 0x66b4a98b, 0xd1f1e8ef, 0xd7efa22e, 0x09eaceb9, 0x9fef4e5c, 0xe2d306b1, 0x9d127acb,
     0x5e038dd4, 0xea6e15b4, 0x339d088f, 0x5fc6cfbf, 0x335f4f21, 0xf8b2453d, 0xd728e9fe, 0x7260ddaf,
-    0x46e87d0f, 0x274db340, 0xa8e7f088,
+    0x46e87d0f, 0x274db340, 0xa8e7f088, 0x0182211b, 0x8a810c3e, 0xfce1c4dc, 0x17cb4614, 0x67d8b906,
+    0xa14ffa3a, 0x236ebe85, 0xe59b42ff, 0xabf99c26, 0xd14f2d6a, 0xa165c506, 0xa09f55e8, 0x8e13de7a,
+    0xba782f55, 0x98533dcd, 0x56fe25bc, 0xcf7fc812, 0x19fa4950, 0xc352a5e5, 0xf717f385, 0xa772c1bc,
+    0xa5e614d9,
 };
