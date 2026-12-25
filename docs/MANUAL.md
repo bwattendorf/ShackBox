@@ -2995,6 +2995,17 @@ Yes, as a test: a machine-drafted language pack for the card.
 See [Updating](#updating) in chapter 3: copy the new files to the card, or
 send them over USB or Wi-Fi.
 
+**Why does the WEATHER page say the server was "not checked"?**
+When the radio fetches weather or other data over Wi-Fi, it uses a secure
+(HTTPS) link, but today the Wi-Fi module cannot yet confirm the server's
+identity, because it does not hold the public "root certificates" the check
+needs. So the WEATHER page keeps the link and labels it "not checked", and
+ShackBox never sends anything secret (a Winlink key, a lookup password) over a
+link it could not check. A coming release adds those root certificates to the
+Wi-Fi module so the server is verified; it is being built now and is off until
+it has been checked on a radio. Nothing you do is wrong, and no setting of
+yours is the cause.
+
 ---
 
 ## 8. Glossary

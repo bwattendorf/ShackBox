@@ -1,0 +1,240 @@
+/* Root-certificate provisioning for the Wi-Fi module's TLS (issue #108).
+ * See wifi_roots.h for what this is, why it is OFF by default, and the rule
+ * that it only ADDS trust anchors and never disables or weakens a check. */
+
+#define LOG_TAG "roots"
+#include "log.h"
+#include "wifi_roots.h"
+#include <ti/drivers/net/wifi/simplelink.h>    /* also pulls <string.h>: strcmp, memcmp */
+
+/* The catalog shipped embedded in this build (generated from the pinned
+ * roots by tools/build_ca_bundle.py --c-header). Compiled in only when the
+ * owner's build asks for it, so the default build carries no roots and no
+ * extra flash. The host tests inject their own catalog with wifi_roots_use. */
+#ifdef WIFI_ROOTS_EMBED
+#include "wifi_roots_der.h"
+#else
+static const struct wifi_root wifi_roots_embedded[1];     /* unused; count 0 */
+#define WIFI_ROOTS_EMBEDDED_N 0
+static const struct wifi_root_host wifi_roots_hosts_embedded[1];
+#define WIFI_ROOTS_HOSTS_EMBEDDED_N 0
+#endif
+
+/* nonzero only once the owner has opted in (see the header). */
+#ifndef WIFI_ROOTS_ENABLE
+#define WIFI_ROOTS_ENABLE 0
+#endif
+
+static int g_enabled = WIFI_ROOTS_ENABLE;
+
+static const struct wifi_root *g_roots;
+static int g_nroots;
+static const struct wifi_root_host *g_hosts;
+static int g_nhosts;
+static int g_init;
+static uint8_t g_present[WIFI_ROOTS_MAX];       /* 1 = confirmed on the module */
+
+static void ensure(void)
+{
+    if (g_init)
+        return;
+    g_init = 1;
+    g_roots = wifi_roots_embedded;
+    g_nroots = WIFI_ROOTS_EMBEDDED_N;
+    g_hosts = wifi_roots_hosts_embedded;
+    g_nhosts = WIFI_ROOTS_HOSTS_EMBEDDED_N;
+    if (g_nroots > WIFI_ROOTS_MAX)
+        g_nroots = WIFI_ROOTS_MAX;
+    for (int i = 0; i < WIFI_ROOTS_MAX; i++)
+        g_present[i] = 0;
+}
+
+void wifi_roots_use(const struct wifi_root *roots, int n,
+                    const struct wifi_root_host *hosts, int nh)
+{
+    g_init = 1;
+    g_roots = roots;
+    g_nroots = n < 0 ? 0 : (n > WIFI_ROOTS_MAX ? WIFI_ROOTS_MAX : n);
+    g_hosts = hosts;
+    g_nhosts = nh < 0 ? 0 : nh;
+    for (int i = 0; i < WIFI_ROOTS_MAX; i++)
+        g_present[i] = 0;
+}
+
+int wifi_roots_enabled(void)
+{
+    return g_enabled;
+}
+
+void wifi_roots_set_enabled(int on)
+{
+    g_enabled = on ? 1 : 0;
+}
+
+const struct wifi_root *wifi_roots_all(int *count)
+{
+    ensure();
+    if (count)
+        *count = g_nroots;
+    return g_roots;
+}
+
+static int root_index(const char *module_name)
+{
+    ensure();
+    for (int i = 0; i < g_nroots; i++)
+        if (g_roots[i].module_name && !strcmp(g_roots[i].module_name, module_name))
+            return i;
+    return -1;
+}
+
+int wifi_roots_present(const char *module_name)
+{
+    int i;
+
+    if (!module_name)
+        return 0;
+    i = root_index(module_name);
+    return i >= 0 && g_present[i];
+}
+
+int wifi_roots_count_present(void)
+{
+    int n = 0;
+
+    ensure();
+    for (int i = 0; i < g_nroots; i++)
+        if (g_present[i])
+            n++;
+    return n;
+}
+
+const char *wifi_roots_ca_for_host(const char *host)
+{
+    ensure();
+    if (!g_enabled || !host)
+        return 0;
+    for (int i = 0; i < g_nhosts; i++) {
+        if (g_hosts[i].host && !strcmp(g_hosts[i].host, host)) {
+            const char *name = g_hosts[i].module_name;
+            /* only when the module is confirmed to hold that root, so a caller
+             * never attaches a CA file the module lacks */
+            return wifi_roots_present(name) ? name : 0;
+        }
+    }
+    return 0;
+}
+
+void wifi_roots_lost(void)
+{
+    ensure();
+    for (int i = 0; i < WIFI_ROOTS_MAX; i++)
+        g_present[i] = 0;
+}
+
+/* Does the module already hold exactly this root? Read it back in small
+ * chunks and compare; the stored file must be the same bytes and the same
+ * length (a byte past the end means it is longer). Opens for read only; any
+ * module error or mismatch means "no". */
+static int read_matches(const struct wifi_root *r)
+{
+    _u32 tok = 0;
+    _i32 h;
+    uint8_t tmp[128];
+    int off = 0;
+    int ok = 1;
+
+    h = sl_FsOpen((const _u8 *)r->module_name, SL_FS_READ, &tok);
+    if (h < 0)
+        return 0;                               /* not there (or unreadable) */
+    while (off < r->der_len) {
+        int chunk = r->der_len - off;
+        _i32 got;
+
+        if (chunk > (int)sizeof tmp)
+            chunk = (int)sizeof tmp;
+        got = sl_FsRead(h, (_u32)off, tmp, (_u32)chunk);
+        if (got != chunk || memcmp(tmp, r->der + off, (unsigned)chunk) != 0) {
+            ok = 0;
+            break;
+        }
+        off += chunk;
+    }
+    if (ok) {
+        /* must be exactly der_len long: one more byte must be end-of-file */
+        if (sl_FsRead(h, (_u32)r->der_len, tmp, 1) != 0)
+            ok = 0;
+    }
+    sl_FsClose(h, 0, 0, 0);
+    return ok;
+}
+
+/* Write one root, fail-safe. Returns 1 if the write and close reported
+ * success (the read-back verify is done by the caller). */
+static int write_root(const struct wifi_root *r)
+{
+    _u32 tok = 0;
+    _i32 h, w;
+    _i16 c;
+
+    h = sl_FsOpen((const _u8 *)r->module_name,
+                  SL_FS_CREATE | SL_FS_OVERWRITE | SL_FS_CREATE_FAILSAFE |
+                      SL_FS_CREATE_MAX_SIZE(r->der_len),
+                  &tok);
+    if (h < 0) {
+        LOGW("open %s: %ld", r->module_name, (long)h);
+        return 0;
+    }
+    w = sl_FsWrite(h, 0, (_u8 *)r->der, r->der_len);
+    /* close commits the fail-safe copy; pass it even if the write short-wrote,
+     * so the handle is not left open on the module */
+    c = sl_FsClose(h, 0, 0, 0);
+    if (w != r->der_len || c != 0) {
+        LOGW("write %s: w=%ld c=%ld", r->module_name, (long)w, (long)c);
+        return 0;
+    }
+    return 1;
+}
+
+enum wifi_roots_result wifi_roots_provision(int *written)
+{
+    int wrote = 0;
+    int err = 0;
+
+    ensure();
+    if (written)
+        *written = 0;
+    if (!g_enabled)
+        return WIFI_ROOTS_DISABLED;
+    if (g_nroots <= 0)
+        return WIFI_ROOTS_NO_ROOTS;
+
+    for (int i = 0; i < g_nroots; i++) {
+        const struct wifi_root *r = &g_roots[i];
+
+        if (!r->module_name || !r->der || r->der_len == 0) {
+            err = 1;
+            continue;
+        }
+        if (read_matches(r)) {                  /* already there, same bytes */
+            g_present[i] = 1;
+            continue;
+        }
+        if (!write_root(r)) {                   /* a power loss or a module error */
+            err = 1;
+            continue;                           /* the old copy (if any) stands */
+        }
+        if (read_matches(r)) {                  /* verify what we wrote */
+            g_present[i] = 1;
+            wrote++;
+        } else {
+            err = 1;                            /* wrote but cannot read it back */
+        }
+    }
+    if (written)
+        *written = wrote;
+    if (err)
+        return WIFI_ROOTS_MODULE_ERR;
+    LOGI("roots on the module: %d/%d", wifi_roots_count_present(), g_nroots);
+    return WIFI_ROOTS_OK;
+}
