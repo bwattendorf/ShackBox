@@ -175,7 +175,7 @@ DV code or destination` while those modes are bench-locked:
 |---|---|
 | 1 Q1RPT FM | 146.940 FM, DUP- 600 kHz, TSQL 100.0 Hz |
 | 2 Q1RPT DMR TG9 | 442.0125 DMR, DUP+ 5 MHz; SET > DV Modes > DMR: CC 1, TS 2, TX TG 9 |
-| 3 Q1RPT DV | 145.130 DV, DUP-; MENU > CS: UR `CQCQCQ`, R1 `Q1RPT  B`, R2 `Q1RPT  G` |
+| 3 Q1RPT DV | 145.130 DV, DUP-, `receive only, not set: D-STAR repeater shift (not ready in ShackBox)`; MENU > CS: UR `CQCQCQ`, R1 `Q1RPT  B`, R2 `Q1RPT  G` |
 | 4 Q1RPT REF | as 3, UR `REF999CL` (link REF999 C) |
 | 5 YSF ROOM | 440.500 YSF, DUP+; DG-ID TX 10, RX all |
 | 6 P25 TG10200 | 441.700 P25, NAC 293, TG 10200 |
@@ -217,14 +217,21 @@ Also:
 
 Known limits (write down if they get in the way):
 
-- The channel's shift holds within 2.5 kHz of it. The last eight TX-on
-  channels are remembered while the radio is on, the last two over a
-  restart and in an app; on an older one's frequency the radio's own DUP
-  and Auto Repeater decide again.
-- On a channel, a key-up goes out as the channel says or not at all. DUP,
-  SPLIT or dTX set by hand there: refused. So are the sources that take
-  no shift (CW, data, beacons) on a channel with one. UNLOCK twice after
-  such a refusal lets the channel go: the frequency is yours again.
+- The channel's shift holds within 2.5 kHz of it, in its own mode. The
+  last 128 TX-on channels are remembered, over a restart and in an app
+  too; one more, and the oldest becomes receive only.
+- On a channel, a key-up goes out as the channel says or not at all. DUP
+  (SIMPLEX too), SPLIT or dTX set by hand there: refused. So are the
+  sources that take no shift (CW, data, beacons) on a channel with one.
+  UNLOCK twice after such a refusal lets the channel go: the frequency is
+  yours again.
+- **Back on an earlier channel by the dial** the radio still has the last
+  pick's tone, DV codes and D-STAR route: different from the channel's,
+  the key-up is refused. Pick the channel again.
+- **D-STAR repeater channels (3 and 4) are receive only:** `D-STAR repeater
+  shift (not ready in ShackBox)`. A D-STAR channel with an RPT1 and no
+  shift (a simplex hotspot) transmits; after a restart pick it again (the
+  chosen repeater is not saved, as on the DR page).
 - **The DV channels are receive only for now** (DMR, YSF, P25, NXDN,
   M17): those modes are bench-locked and would send the fixed codes (DMR
   talk group 91, colour code 1), not the channel's. Unlocked on the USB
@@ -305,4 +312,18 @@ its lowest and the dummy load on:
 13. **A pick on the way to transmitting.** With an APRS beacon or an FT8
    reply queued, touch a channel: `Not while transmitting`, nothing
    changes. No transmission is left running on the new channel.
-11. Transmit OFF again.
+14. **The last pick's tone.** Two FM repeater channels with different
+   tones (A 146.940, 100.0; B 147.120 `+0.6`, 88.5): pick A, pick B, back
+   to 146.940 with the dial, key: refused, nothing on 146.340 (SDR). Pick
+   A again, key: 146.340 with 100.0.
+15. **SIMPLEX by hand.** On 146.940 after picking A: FUNCTION > DUP until
+   SIMPLEX, key: refused, nothing on 146.940 or 146.340. In USB there:
+   refused.
+16. **The locks' file.** With a receive-only channel picked, switch off,
+   take the card out, delete `IC-705\CPLOCKS.BIN` on a computer (keep a
+   copy), start: a red line says the code plug's locks were not read; key
+   on any frequency: refused, until UNLOCK twice. Put the copy back and
+   start: the channel alone is refused.
+17. **An app from before beta.4** (beta.3's XARA.BIN) with a channel
+   picked and Transmit ON: it starts with Transmit OFF.
+18. Transmit OFF again.

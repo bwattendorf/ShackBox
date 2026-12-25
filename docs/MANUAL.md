@@ -2757,6 +2757,7 @@ Never post them, attach them to a bug report or put them on a shared card:
 | `\IC-705\WIFI.TXT` | Your Wi-Fi network's name and **password**, and the console password, in plain text |
 | `EEPR705.BIN`, `EEPR706.BIN`, `A*.BIN`, `B*.BIN`, `EEPROM.TXT`, `EECHECK.TXT` | Your radio's own calibration and settings. Keep a copy off the card, privately |
 | `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN` | Your settings, including your call and grid |
+| `CPLOCKS.BIN` | The code plug channels you picked, and where transmit stays refused |
 | `LOG.TXT` .. `LOG3.TXT` | The radio's log: may show positions, networks and calls heard |
 | `\SHACKBOX\LOGS\TRACK\`, `FOX\`, `POTA\`, `CONTEST.TXT`, `SCANLOG.CSV`, `EMLOG.*` | Where you have been, who you worked, what you listened to |
 | `HOME.CSV` | Your home system's addresses, tokens and PIN |

@@ -107,7 +107,11 @@ app: a power-on, a second start on the same hand-over, or a hand-over
 without them starts with Transmit OFF and the test FPGA refused, as
 ShackBox does. The bench locks are not carried: unlock them on the app's
 own USB console (`gen_tx unlock xara`, `gen_tx unlock freedv`) as in
-APP.BIN. One exception: FREEDV.BIN saves FreeDV's sub-mode
+APP.BIN. A code plug's receive-only ranges and channels
+(`\IC-705\CPLOCKS.BIN`, app/cp_state.h) hold in an app as in ShackBox;
+an app says it reads them with bit 0 of the word at byte 112 of its header
+(`APP_K_CP`, tools/mkboot.py), and one that does not (built before
+2026-12-25) starts with Transmit OFF while there are any. One exception: FREEDV.BIN saves FreeDV's sub-mode
 (700D/700E/1600, byte 864), which ShackBox itself kept there when FreeDV
 was in APP.BIN (docs/FREEDV.md).
 

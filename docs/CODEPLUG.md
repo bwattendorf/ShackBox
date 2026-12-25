@@ -437,19 +437,34 @@ docs/BETA4_RADIO_TESTS.md):
   and destination, D-STAR's UR, RPT1, RPT2. The shift is the channel's own
   (`tx_guard_cp_channel`, read by `drivers/duplex.c`): the pick turns the
   operator's DUP, SPLIT and dTX off and changes none of their offsets or
-  frequencies. On the channel a key-up goes out on its TX frequency with
-  its DV codes, or not at all, whatever the source.
+  frequencies. On the channel a key-up goes out as the channel says or not
+  at all, whatever the source: on its TX frequency, in its mode in FM and
+  the DV modes, with its tone or DCS code and its width (FM), its DV codes
+  and destination, its UR, RPT1 and RPT2 (D-STAR). The radio's tone, codes
+  and route are the last pick's, so back on an earlier channel by the dial
+  a key-up is refused when they differ: pick the channel again. SIMPLEX
+  chosen by hand on a channel with a shift is refused too, not overridden.
 - **Receive only:** a channel with its TX off, with a TX in another band,
   with a part the radio cannot send (a tone it does not have, or one to
   listen for and none to send; a DV code or destination; the slot of a DMR
-  repeater; D-STAR's route; FM narrow), or in a DV mode still bench-locked
+  repeater; D-STAR's route; a D-STAR repeater whose input is on another
+  frequency, until D-STAR duplex is bench-checked, `app/dr.h`; FM narrow),
+  or in a DV mode still bench-locked
   (it would send the fixed codes). tx_guard refuses every key-up there
   (`TXG_CP_RX_ONLY`), as wide as the mode, whatever tunes the radio there
   and whatever is picked after it, after a restart and in the apps, until
   the operator touches the page's UNLOCK twice, by hand on the radio's own
   screen. A full list merges its two nearest entries, never drops one. No
   pick while the radio transmits or is about to; a pick the radio does not
-  carry out puts back what it had set, and nothing keys until it has.
+  carry out puts back what it had set (not what the operator changed
+  meanwhile), and nothing keys until it has.
+- **Kept on the card** (`app/cp_state.c`): the receive-only ranges and the
+  last 128 TX-on channels in `\IC-705\CPLOCKS.BIN`, with a CRC-32, written
+  as soon as they change and tried again until the card takes it. A 129th
+  channel makes the oldest receive only. That file damaged, or missing when
+  the settings say there was one (byte 932): every key-up is refused, the
+  screen says so, until UNLOCK. An app from before this (nothing in its
+  header at byte 112) is started with Transmit OFF while there are any.
 - **Lookup order for a heard station:** the code plug's own
   destinations (a private contact), then the people section, then the
   talker alias / D-STAR / YSF / M17 callsign sent over the air.
