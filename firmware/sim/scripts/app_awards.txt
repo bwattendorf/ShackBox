@@ -1,0 +1,56 @@
+# AWARDS.BIN (apps/awards, docs/MANUAL.md): award progress from the radio's
+# own ADIF logs, receive only. The simulator links shackbox-modes'
+# stand-in (src/sim/fake_awards.c), which gives canned counts once a log is
+# read; the real radio reads \SHACKBOX\LOGS\APPLOG.ADI (and the POTA day
+# logs) with the library (crates/awards). The sim card here carries a
+# made-up APPLOG.ADI (K1ABC and other fictional calls). Nothing is keyed,
+# tuned or sent; SYNC writes an ADIF export file only.
+#   src/build/sim/AWARDS-sim -o OUT sim/scripts/app_awards.txt
+# Keys along the bottom, left to right: W/C 163, SLOT 233, DETAIL 303,
+# SYNC 373, return 443; all at y 225. MAIN picks the award row (summary)
+# or pages the "still needed" list (detail).
+utc 2026-12-24 18:30:00
+wait 2000
+ui page
+fit
+shot awards_1_summary.png
+# the console word: the counts and the export marker
+awards
+# W/C: worked -> confirmed
+ui touch 163 225
+wait 300
+shot awards_2_confirmed.png
+# SLOT: Mixed -> CW
+ui touch 233 225
+wait 300
+shot awards_3_slot_cw.png
+# MAIN dial picks the award row
+ui dial MAIN 2
+wait 300
+shot awards_4_row.png
+# DETAIL: the "still needed" list for the selected award
+ui touch 303 225
+wait 400
+fit
+shot awards_5_detail.png
+# page the needed list with MAIN
+ui dial MAIN 3
+wait 300
+shot awards_6_detail_paged.png
+# DETAIL again: back to the summary
+ui touch 303 225
+wait 300
+# SYNC: the export view, then EXPORT writes the ADIF file
+ui touch 373 225
+wait 400
+fit
+shot awards_7_sync.png
+ui touch 373 225
+wait 500
+shot awards_8_exported.png
+# read the log again
+awards rescan
+wait 1500
+# EXIT: sync view -> summary is not needed; EXIT hands back to ShackBox
+ui key EXIT
+wait 1000
