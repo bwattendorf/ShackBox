@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2702 strings, 50806 bytes (the same text kept once) */
+/* 2742 strings, 51365 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2276,7 +2276,42 @@ const char lang_en_pool[] =
     "HAMCLOCK" "\0"
     "world map, propagation and DX (card app)" "\0"
     "FREEDV" "\0"
-    "digital voice on HF (card app); send TX-locked" "\0";
+    "digital voice on HF (card app); send TX-locked" "\0"
+    "AWARDS" "\0"
+    "DXCC, WAS, VUCC, POTA, SOTA from your log (card app)" "\0"
+    "DXCC entities" "\0"
+    "WAS states" "\0"
+    "VUCC grids" "\0"
+    "POTA parks" "\0"
+    "POTA activations" "\0"
+    "SOTA summits" "\0"
+    "SOTA activations" "\0"
+    "Mixed" "\0"
+    "Phone" "\0"
+    "Data" "\0"
+    "Slot" "\0"
+    "counted" "\0"
+    "Confirmed" "\0"
+    "Worked" "\0"
+    "Prefix table" "\0"
+    "No CTY.CSV: DXCC from the log's own field" "\0"
+    "W/C" "\0"
+    "SLOT" "\0"
+    "current" "\0"
+    "deleted" "\0"
+    "Still needed" "\0"
+    "none: the goal is met" "\0"
+    "Export for upload" "\0"
+    "Reads the log only; nothing is sent" "\0"
+    "Exported up to #" "\0"
+    "contacts to export" "\0"
+    "Writing EXPORT.ADI..." "\0"
+    "Exported contacts:" "\0"
+    "Nothing new to export" "\0"
+    "Export failed" "\0"
+    "Reading the log..." "\0"
+    "No log on the card yet" "\0"
+    "Not enough memory for the tracker" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2504,7 +2539,10 @@ const uint16_t lang_en_at[STR_N] = {
     49577, 49621, 49669, 49702, 49768, 49804, 49854, 49907, 49960, 50025, 50045, 50086,
     50115, 50144, 50182, 50211, 50229, 50253, 50284, 50319, 50343, 50398, 50425, 50464,
     50480, 50480, 50484, 50523, 50531, 50571, 50577, 50613, 50617, 50656, 50661, 50702,
-    50711, 50752, 50759,
+    50711, 50752, 50759, 50806, 50813, 50866, 50880, 50891, 50902, 50913, 50930, 50943,
+    50960, 901, 50966, 50972, 50977, 50982, 50990, 51000, 51007, 51020, 51062, 51066,
+    20331, 20365, 9240, 14511, 51071, 51079, 51087, 51100, 51122, 51140, 51176, 51193,
+    51212, 51234, 51253, 51275, 51289, 51308, 51331,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2846,5 +2884,10 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4,
     0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4,
     0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022, 0x327ff450, 0x05755657, 0x304acbf2, 0x7e8d869d,
-    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4,
+    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4, 0xa97f683b, 0xcee8911e,
+    0xa386f015, 0xf83ae2b4, 0xf228f5a4, 0xe667ff81, 0xb5a5d816, 0x5e9b8d46, 0xad2466b9, 0x4293e05a,
+    0x575d72bd, 0x2b108bd9, 0x4354e5b3, 0xf9efc277, 0x03efb68b, 0xf2226e45, 0xb6fd7de7, 0xe052ca0d,
+    0x96dde2b7, 0x5b8f15d5, 0x4ece0107, 0x48cdd83a, 0x86d6cabc, 0x45201864, 0xfd37a521, 0xbe344c34,
+    0xe9c3ced4, 0x2bcfbb4e, 0xcda57397, 0xd5bb8d95, 0x4a7ec12a, 0x5c19caa9, 0x8ca4afd1, 0xdafe72df,
+    0x3f6c12f8, 0xe9020b4b, 0xfc116d1a, 0x930bb679, 0x7b3a4fb2, 0xf2034611,
 };

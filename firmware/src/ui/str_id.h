@@ -2708,6 +2708,46 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_NAV_DIGI_AWARDS,
+    STR_NAV_DIGI_AWARDS_WHAT,
+    STR_AWARD_DXCC,
+    STR_AWARD_WAS,
+    STR_AWARD_VUCC,
+    STR_AWARD_POTA,
+    STR_AWARD_POTA_ACT,
+    STR_AWARD_SOTA,
+    STR_AWARD_SOTA_ACT,
+    STR_AWARD_MIXED,
+    STR_AWARD_CW,
+    STR_AWARD_PHONE,
+    STR_AWARD_DATA,
+    STR_AWARD_SLOT,
+    STR_AWARD_COUNTED,
+    STR_AWARD_CONF,
+    STR_AWARD_WORKED,
+    STR_AWARD_TABLE,
+    STR_AWARD_NO_TABLE,
+    STR_AWARD_WC,
+    STR_AWARD_SLOT_KEY,
+    STR_AWARD_DETAIL,
+    STR_AWARD_SYNC,
+    STR_AWARD_BACK,
+    STR_AWARD_EXPORT,
+    STR_AWARD_CURRENT,
+    STR_AWARD_DELETED,
+    STR_AWARD_NEEDED,
+    STR_AWARD_NONE_NEEDED,
+    STR_AWARD_SYNC_TITLE,
+    STR_AWARD_RECV_ONLY,
+    STR_AWARD_MARKER,
+    STR_AWARD_TO_EXPORT,
+    STR_AWARD_EXPORTING,
+    STR_AWARD_EXPORTED,
+    STR_AWARD_NO_EXPORT,
+    STR_AWARD_EXP_ERR,
+    STR_AWARD_READING,
+    STR_AWARD_NOLOG,
+    STR_AWARD_NOMEM,
     STR_N
 };
 
@@ -5415,6 +5455,46 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_AWARDS_EN "AWARDS"
+#define STR_NAV_DIGI_AWARDS_WHAT_EN "DXCC, WAS, VUCC, POTA, SOTA from your log (card app)"
+#define STR_AWARD_DXCC_EN "DXCC entities"
+#define STR_AWARD_WAS_EN "WAS states"
+#define STR_AWARD_VUCC_EN "VUCC grids"
+#define STR_AWARD_POTA_EN "POTA parks"
+#define STR_AWARD_POTA_ACT_EN "POTA activations"
+#define STR_AWARD_SOTA_EN "SOTA summits"
+#define STR_AWARD_SOTA_ACT_EN "SOTA activations"
+#define STR_AWARD_MIXED_EN "Mixed"
+#define STR_AWARD_CW_EN "CW"
+#define STR_AWARD_PHONE_EN "Phone"
+#define STR_AWARD_DATA_EN "Data"
+#define STR_AWARD_SLOT_EN "Slot"
+#define STR_AWARD_COUNTED_EN "counted"
+#define STR_AWARD_CONF_EN "Confirmed"
+#define STR_AWARD_WORKED_EN "Worked"
+#define STR_AWARD_TABLE_EN "Prefix table"
+#define STR_AWARD_NO_TABLE_EN "No CTY.CSV: DXCC from the log's own field"
+#define STR_AWARD_WC_EN "W/C"
+#define STR_AWARD_SLOT_KEY_EN "SLOT"
+#define STR_AWARD_DETAIL_EN "DETAIL"
+#define STR_AWARD_SYNC_EN "SYNC"
+#define STR_AWARD_BACK_EN "BACK"
+#define STR_AWARD_EXPORT_EN "EXPORT"
+#define STR_AWARD_CURRENT_EN "current"
+#define STR_AWARD_DELETED_EN "deleted"
+#define STR_AWARD_NEEDED_EN "Still needed"
+#define STR_AWARD_NONE_NEEDED_EN "none: the goal is met"
+#define STR_AWARD_SYNC_TITLE_EN "Export for upload"
+#define STR_AWARD_RECV_ONLY_EN "Reads the log only; nothing is sent"
+#define STR_AWARD_MARKER_EN "Exported up to #"
+#define STR_AWARD_TO_EXPORT_EN "contacts to export"
+#define STR_AWARD_EXPORTING_EN "Writing EXPORT.ADI..."
+#define STR_AWARD_EXPORTED_EN "Exported contacts:"
+#define STR_AWARD_NO_EXPORT_EN "Nothing new to export"
+#define STR_AWARD_EXP_ERR_EN "Export failed"
+#define STR_AWARD_READING_EN "Reading the log..."
+#define STR_AWARD_NOLOG_EN "No log on the card yet"
+#define STR_AWARD_NOMEM_EN "Not enough memory for the tracker"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8122,6 +8202,46 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "NAV_DIGI_AWARDS",
+    "NAV_DIGI_AWARDS_WHAT",
+    "AWARD_DXCC",
+    "AWARD_WAS",
+    "AWARD_VUCC",
+    "AWARD_POTA",
+    "AWARD_POTA_ACT",
+    "AWARD_SOTA",
+    "AWARD_SOTA_ACT",
+    "AWARD_MIXED",
+    "AWARD_CW",
+    "AWARD_PHONE",
+    "AWARD_DATA",
+    "AWARD_SLOT",
+    "AWARD_COUNTED",
+    "AWARD_CONF",
+    "AWARD_WORKED",
+    "AWARD_TABLE",
+    "AWARD_NO_TABLE",
+    "AWARD_WC",
+    "AWARD_SLOT_KEY",
+    "AWARD_DETAIL",
+    "AWARD_SYNC",
+    "AWARD_BACK",
+    "AWARD_EXPORT",
+    "AWARD_CURRENT",
+    "AWARD_DELETED",
+    "AWARD_NEEDED",
+    "AWARD_NONE_NEEDED",
+    "AWARD_SYNC_TITLE",
+    "AWARD_RECV_ONLY",
+    "AWARD_MARKER",
+    "AWARD_TO_EXPORT",
+    "AWARD_EXPORTING",
+    "AWARD_EXPORTED",
+    "AWARD_NO_EXPORT",
+    "AWARD_EXP_ERR",
+    "AWARD_READING",
+    "AWARD_NOLOG",
+    "AWARD_NOMEM",
 };
 #endif
 

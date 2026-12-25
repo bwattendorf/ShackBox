@@ -50,6 +50,7 @@
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_AWARDS  "AWARDS.BIN"    /* APPS\AWARDS.BIN: the AWARDS page (apps/awards); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -95,6 +96,9 @@
 #define EMG_BATT_FILE   "EMBATT.CSV"    /* emg_card.c: ... the battery's voltage table, the operator's; read only */
 #define EMG_LOG_FILE    "EMLOG.TXT"     /* emg_card.c: ... the net log, a line an entry, appended; private */
 #define APPLOG_FILE     "APPLOG.ADI"    /* apps.c (SDP_LOGS): the contacts card apps hand back, ADIF, appended; private */
+#define CTY_FILE        "CTY.CSV"       /* AWARDS.BIN (SDP_CONFIG): the operator's AD1C Country Files prefix table, read only */
+#define AWARDS_EXPORT   "EXPORT.ADI"    /* AWARDS.BIN (SDP_LOGS): the ADIF export for upload on a PC, rewritten each export; private */
+#define AWARDS_MARK     "AWARDS.CFG"    /* AWARDS.BIN (SDP_LOGS): MARK=<n>, the last contact number exported; private */
 #define EMG_ADIF_FILE   "EMLOG.ADI"     /* emg_card.c: ... the same entries as ADIF, appended; private */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
