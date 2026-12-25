@@ -268,6 +268,9 @@ pub fn mf_reason(e: MfError) -> String {
             format!("line {n}: not a card path (8.3 names, capitals, digits, _ and -)")
         }
         MfError::Forbidden(n) => format!("line {n}: a file an update may never write"),
+        MfError::BootOta(n) => {
+            format!("line {n}: IC-705/BOOT.BIN is not updated online; install it from the card")
+        }
         MfError::Duplicate(n) => {
             format!("line {n}: the same file twice, or two whose temporary names clash")
         }

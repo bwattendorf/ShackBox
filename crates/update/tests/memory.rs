@@ -16,8 +16,10 @@ fn sizes() {
 
 #[test]
 fn a_whole_update_fits_in_a_24k_stack() {
-    let old = release(1, &["IC-705/APP.BIN", "IC-705/BOOT.BIN"]);
-    let new = release(2, &["IC-705/APP.BIN", "IC-705/BOOT.BIN"]);
+    // A core install (APP.BIN + DSPPROG.BIN), so the trial path runs too;
+    // BOOT.BIN is never updated online (H1).
+    let old = release(1, &["IC-705/APP.BIN", "IC-705/DSPPROG.BIN"]);
+    let new = release(2, &["IC-705/APP.BIN", "IC-705/DSPPROG.BIN"]);
     let om = manifest(1, &old);
     let nm = manifest(2, &new);
     let mut card = Card::with_release(&old, Some(&om));

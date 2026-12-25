@@ -28,6 +28,14 @@ pub const PENDING: &[u8] = b"SHACKBOX/UPDATE/PENDING.TXT";
 pub const INSTALLED: &[u8] = b"SHACKBOX/UPDATE/INSTALLD.TXT";
 /// The signed manifest of the release kept to go back to.
 pub const PREVIOUS: &[u8] = b"SHACKBOX/UPDATE/PREVIOUS.TXT";
+/// The signed manifest of a core-program install (APP.BIN / DSPPROG.BIN)
+/// that is on trial: written as the swap commits and present until the
+/// new build confirms a good start ([`Planner::confirm`]) or is put back
+/// ([`Planner::rollback`] / [`Planner::recover`]). While it is on the
+/// card the new build is live but not yet trusted (H1): the firmware
+/// confirms it after a clean start, or reverts to the kept old version if
+/// the new build does not start well.
+pub const TRIAL: &[u8] = b"SHACKBOX/UPDATE/TRIAL.TXT";
 
 /// Seconds between automatic checks (when the setting is ON).
 pub const AUTO_EVERY_S: u32 = 24 * 60 * 60;
@@ -240,6 +248,9 @@ enum Phase {
     RbMark,
     /// Put the kept files back.
     Rollback,
+    /// The new build started well: delete the TRIAL marker, keep the new
+    /// release (and the kept old one for a manual GO BACK).
+    Confirm,
     Restart,
     Stopped,
 }
@@ -525,11 +536,20 @@ impl Planner {
                     Step::Act(Action::new(Kind::Rename, t.get(..tl).unwrap_or(&[]), c))
                 }
             }
-            Phase::Commit => match step {
-                0 => Step::Act(Action::new(Kind::MoveIfExists, INSTALLED, PREVIOUS)),
-                1 => Step::Act(Action::new(Kind::Rename, PENDING, INSTALLED)),
-                _ => Step::End,
-            },
+            Phase::Commit => {
+                // A core-program install (APP.BIN / DSPPROG.BIN) leaves a
+                // TRIAL marker so the new build must prove it starts well;
+                // it is written before the final rename, so it is present
+                // whenever INSTALLD.TXT is the new release (H1).
+                let trial = self.new.as_ref().is_some_and(Manifest::installs_core);
+                match step {
+                    0 => Step::Act(Action::new(Kind::MoveIfExists, INSTALLED, PREVIOUS)),
+                    1 if trial => Step::Act(Action::new(Kind::SavePending, TRIAL, &[])),
+                    1 => Step::Skip,
+                    2 => Step::Act(Action::new(Kind::Rename, PENDING, INSTALLED)),
+                    _ => Step::End,
+                }
+            }
             Phase::RbCheck => match (cur(step), prv(step)) {
                 (Some(c), Some((p, l))) => {
                     // A file the previous release did not have was not kept.
@@ -571,10 +591,17 @@ impl Planner {
                     Step::Act(Action::new(Kind::MoveIfExists, PREVIOUS, INSTALLED))
                 } else if step == 3 * n + 1 {
                     Step::Act(Action::new(Kind::Delete, PENDING, &[]))
+                } else if step == 3 * n + 2 {
+                    // The trial marker, if a cut swap had reached it.
+                    Step::Act(Action::new(Kind::Delete, TRIAL, &[]))
                 } else {
                     Step::End
                 }
             }
+            Phase::Confirm => match step {
+                0 => Step::Act(Action::new(Kind::Delete, TRIAL, &[])),
+                _ => Step::End,
+            },
             Phase::Restart => match step {
                 0 => Step::Act(Action::new(Kind::Restart, &[], &[])),
                 _ => Step::End,
@@ -618,6 +645,10 @@ impl Planner {
                     self.begin(Phase::Stopped);
                 }
             }
+            Phase::Confirm => {
+                self.state = State::Idle;
+                self.begin(Phase::Stopped);
+            }
             Phase::Restart => {
                 self.state = State::Done;
                 self.begin(Phase::Stopped);
@@ -659,7 +690,10 @@ impl Planner {
         }
         self.out = false;
         match self.phase {
-            Phase::Cleanup | Phase::Restart => self.step += 1,
+            // A failed TRIAL delete is harmless: the new release is kept,
+            // only the marker lingers, and the next start's trial check
+            // deletes it again.
+            Phase::Cleanup | Phase::Restart | Phase::Confirm => self.step += 1,
             Phase::PreSwap => {
                 if ok {
                     self.step += 1;
@@ -812,6 +846,24 @@ impl Planner {
         self.restart_after = true;
         self.rb_errors = false;
         self.begin(Phase::RbCheck);
+        Ok(())
+    }
+
+    /// The new build has started well: keep it and drop the TRIAL marker
+    /// (H1). The kept old release and `PREVIOUS` stay, so the operator can
+    /// still GO BACK by hand. Called by the firmware once the radio has
+    /// run cleanly for a while after a core-program install; refused while
+    /// another job is under way.
+    pub fn confirm(&mut self) -> Result<(), PlanError> {
+        if !self.idle() {
+            return Err(PlanError::Busy);
+        }
+        self.new = None;
+        self.base = None;
+        self.state = State::Busy;
+        self.reason = Reason::None;
+        self.restart_after = false;
+        self.begin(Phase::Confirm);
         Ok(())
     }
 

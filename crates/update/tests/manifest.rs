@@ -7,11 +7,13 @@ use update::manifest::{allowed, read, MAX_FILES, MAX_LEN};
 use update::{Channel, MfError};
 
 fn rel() -> Release {
+    // BOOT.BIN is never updated online (H1), so a valid release does not
+    // list it; FPGATEST.BIN stands in as a second IC-705 file.
     release(
         1,
         &[
             "IC-705/APP.BIN",
-            "IC-705/BOOT.BIN",
+            "IC-705/FPGATEST.BIN",
             "IC-705/DSPPROG.BIN",
             "IC-705/APPS/XARA.BIN",
         ],
@@ -193,10 +195,29 @@ fn malformed_paths_are_refused() {
 }
 
 #[test]
+fn boot_bin_is_never_updated_online() {
+    // BOOT.BIN (the loader) is installed from the card only: a manifest
+    // that lists it is refused with the clear BootOta reason, so a broken
+    // signed BOOT.BIN can never reach a radio (H1).
+    assert!(!allowed(b"IC-705/BOOT.BIN"));
+    assert_eq!(
+        read(&with(&line("IC-705/BOOT.BIN", 5)), &[test_pk()]),
+        Err(MfError::BootOta(6))
+    );
+    // Even next to good files, and whatever its size.
+    let l = line("IC-705/APP.BIN", 5) + &line("IC-705/BOOT.BIN", 245760);
+    assert!(matches!(
+        read(&with(&l), &[test_pk()]),
+        Err(MfError::BootOta(_))
+    ));
+    // The signer's reason names BOOT.BIN and says to use the card.
+    assert!(update::manifest::read(&with(&line("IC-705/BOOT.BIN", 5)), &[test_pk()]).is_err());
+}
+
+#[test]
 fn allowed_paths() {
     for p in [
         "IC-705/APP.BIN",
-        "IC-705/BOOT.BIN",
         "IC-705/DSPPROG.BIN",
         "IC-705/FPGATEST.BIN",
         "IC-705/WORLD.MAP",

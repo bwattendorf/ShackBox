@@ -130,6 +130,29 @@ int upd_install(int consent);
  * nothing changed). */
 int upd_rollback(void);
 
+/* --- the trial of a core-program install (APP.BIN / DSPPROG.BIN), H1 ---
+ * After such an install the swap leaves SHACKBOX/UPDATE/TRIAL.TXT: the new
+ * build is live but must prove it starts well. BOOT.BIN is never updated
+ * online (card only), so the loader that starts APP.BIN is unchanged. */
+
+/* 1 if a core install is on trial (TRIAL.TXT on the card and no cut
+ * swap/rollback to mend first): only looks, needs no library. */
+int upd_trial_needed(void);
+/* At start, when a trial is pending: count this boot attempt and, if the
+ * new build has not confirmed a good start within @budget boots, put the
+ * old version back by itself (upd_rollback, which restarts). 0 kept on
+ * trial (let the new build run and call upd_confirm), 1/0 reverted, < 0 a
+ * revert could not be done (a kept file missing: a card reader is needed).
+ * NOTE: this handles a new build that crashes back to the loader and keeps
+ * failing; a new build that HANGS without restarting needs the loader's
+ * own trial count and the hardware watchdog (docs/cloud/b4-update-fix.md,
+ * for Bruce). */
+int upd_trial_boot(int budget);
+/* The new build has run cleanly for a while: keep it and drop TRIAL.TXT
+ * and the boot count. The kept old version stays for a manual GO BACK. 0,
+ * or < 0. */
+int upd_confirm(void);
+
 /* the planner's state and reason (sbx_upd_state, sbx_upd_reason), and the
  * last card action's FAT error (0 none, E_FULL ...) */
 struct sbx_upd_info;

@@ -25,6 +25,7 @@ static struct upd_run_status st;        /* the copy the page reads (taskENTER_CR
 static volatile int asked_op, asked_consent;
 static uint8_t *work;
 static struct upd_net net;
+static uint32_t trial_watch;            /* H1: ms when a core install's trial boot was kept (0 none) */
 
 uint32_t upd_run_seq(void)
 {
@@ -177,6 +178,12 @@ static void net_task(void *arg)
     case UPR_ROLLBACK:
         job.result = upd_rollback();
         break;
+    case UPR_TRIAL:
+        job.result = upd_trial_boot(UPD_TRIAL_BOOTS);
+        break;
+    case UPR_CONFIRM:
+        job.result = upd_confirm();
+        break;
     default:
         job.result = upd_recover();
         break;
@@ -297,19 +304,54 @@ void upd_run_poll(void)
 
 void upd_run_start(void)
 {
-    int r;
+    int r = 0, need_rec = upd_recovery_needed(), trial = 0;
 
-    if (!upd_recovery_needed())
-        return;                         /* nothing to mend: nothing taken */
-    LOGW("an update was cut off: mending the card");
+    if (!need_rec)
+        trial = upd_trial_needed();     /* H1: a committed core install awaiting its first good boot */
+    if (!need_rec && !trial)
+        return;                         /* nothing to mend, nothing on trial */
+    if (need_rec)
+        LOGW("an update was cut off: mending the card");
     if ((r = open_work()) == 0) {
-        r = run_job(UPR_RECOVER, 0);
+        r = run_job(need_rec ? UPR_RECOVER : UPR_TRIAL, 0);
         close_work(0);
     }
+    /* trial kept (r == 0, no revert): watch for a good boot to confirm it */
+    if (trial && r == 0) {
+        trial_watch = ms_now();
+        if (!trial_watch)
+            trial_watch = 1;
+    }
     taskENTER_CRITICAL();
-    st.mended = r == 1;
+    st.mended = need_rec && r == 1;
     st.start_err = r < 0 ? r : 0;
     taskEXIT_CRITICAL();
     if (r < 0)
-        LOGE("the cut update could not be mended (%d): tried again at the next start", r);
+        LOGE("%s could not be done (%d): tried again at the next start",
+             need_rec ? "the cut update" : "the trial revert", r);
+}
+
+void upd_run_confirm_tick(void)
+{
+    int taken;
+
+    if (!trial_watch)
+        return;                         /* nothing on trial this boot */
+    if (ms_now() - trial_watch < UPD_CONFIRM_MS)
+        return;                         /* not up long enough yet */
+    taskENTER_CRITICAL();
+    taken = !st.busy;
+    if (taken)
+        st.busy = 1;                    /* don't clash with a user job */
+    taskEXIT_CRITICAL();
+    if (!taken)
+        return;                         /* try again next turn */
+    if (open_work() == 0) {
+        run_job(UPR_CONFIRM, 0);
+        close_work(0);
+    }
+    trial_watch = 0;                    /* once only */
+    taskENTER_CRITICAL();
+    st.busy = 0;
+    taskEXIT_CRITICAL();
 }

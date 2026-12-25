@@ -60,7 +60,7 @@ channel beta
 min-seq 12
 notes Fixes: FM squelch, D-STAR level. 70 cm still in testing.
 file IC-705/APP.BIN 1698496 bef7a4e0...  (64 lowercase hex digits)
-file IC-705/BOOT.BIN 245760 197bcb95...
+file IC-705/DSPPROG.BIN 245760 197bcb95...
 file IC-705/APPS/XARA.BIN 901120 7a1aded8...
 end
 sig 3f2a...  (128 lowercase hex digits)
@@ -97,12 +97,19 @@ Only these (one table, `ALLOWED` in `crates/update/src/manifest.rs`):
 
 | Path | What |
 |------|------|
-| `IC-705/APP.BIN`, `IC-705/BOOT.BIN`, `IC-705/DSPPROG.BIN` | the program, its loader, the SHARC program |
+| `IC-705/APP.BIN`, `IC-705/DSPPROG.BIN` | the program and the SHARC program |
 | `IC-705/FPGATEST.BIN` | Open705's FPGA, when a release ships it |
 | `IC-705/WORLD.MAP`, `SHACKBOX/MAPS/WORLD.MAP` | the world map |
 | `IC-705/APPS/*.BIN` | the separate apps (XARA.BIN ...) |
 | `SHACKBOX/MAPS/*.MAP` | map files |
 | `SHACKBOX/LANG/*.TXT`, `SHACKBOX/LANG/*.FNT` | language packs |
+
+`IC-705/BOOT.BIN` (the loader) is **not** in the table: BOOT.BIN is never
+updated online (H1). A manifest that lists it is refused (`MfError::BootOta`,
+code -31 on the radio) before anything is downloaded, with a clear message
+that the loader is installed from the card only. A correctly-signed but
+broken BOOT.BIN could brick a radio where only a card reader could recover
+it, so the online path leaves it alone.
 
 Refused everywhere, even where a pattern would match: any `.DAT` (Icom's
 packages), and the names `SETTINGS`, `SETBAK`, `WIFI`, `EEPROM`,
@@ -154,8 +161,24 @@ action at a time and checks every byte; the firmware fetches and writes.
 5. **Swap**: for each file, the current one is renamed to the kept name
    (`P` plus two letters: `APP.BIN` -> `APP.PBI`), then the temporary one
    to the real name.
-6. **Commit**: `INSTALLD.TXT` becomes `PREVIOUS.TXT`, then `PENDING.TXT`
-   becomes `INSTALLD.TXT` (this last rename ends the swap), then restart.
+6. **Commit**: `INSTALLD.TXT` becomes `PREVIOUS.TXT`; for a **core install**
+   (one that replaces `APP.BIN` or `DSPPROG.BIN`) the signed manifest is also
+   written as `SHACKBOX/UPDATE/TRIAL.TXT` before the next step, so that
+   marker is present whenever `INSTALLD.TXT` is the new release; then
+   `PENDING.TXT` becomes `INSTALLD.TXT` (this last rename ends the swap),
+   then restart.
+7. **Trial** (core installs only, H1): after the restart the new build is
+   live but on trial. The firmware counts its boot attempts
+   (`TRYCOUNT.TXT`); once the radio has run cleanly for a while the build is
+   **confirmed** (`sbx_upd_confirm_in` drops `TRIAL.TXT`, keeping the new
+   release and the kept old one for a manual GO BACK). If instead the new
+   build does not start well, after a few un-confirmed boots the firmware
+   **reverts** to the kept old version by itself (the ordinary rollback,
+   which also drops `TRIAL.TXT`). A new build that crashes back to the
+   loader is caught by the boot count; a new build that *hangs* without
+   restarting needs the loader's own trial count and the hardware watchdog
+   (for Bruce; docs/cloud/b4-update-fix.md). BOOT.BIN is never replaced
+   online, so the loader that starts `APP.BIN` is always the known-good one.
 
 A card error during steps 5 and 6 puts the kept files back at once. A
 power cut anywhere is mended at the next start: if `PENDING.TXT` is
@@ -185,6 +208,8 @@ release, never a mix, and the user's files are never touched.
   a manual CHECK only (2026-12-24).
 - Root certificates on the Wi-Fi chip (#108): then the connection is
   checked too (the signature stays the trust).
-- BOOT.BIN is swapped like the others; whether a new BOOT.BIN needs any
-  extra care at start (the hook loads it from `\IC-705`) must be checked
-  on the radio before an update replaces it.
+- BOOT.BIN is never updated online (H1): it is installed from the card
+  only, so the loader that starts `APP.BIN` is always known-good. The
+  loader's own trial count and the hardware watchdog (for a new `APP.BIN`
+  that hangs rather than crashes) are left for Bruce
+  (docs/cloud/b4-update-fix.md "H1").

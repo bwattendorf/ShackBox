@@ -8,9 +8,11 @@ use common::*;
 use update::plan::{INSTALLED, PENDING, PREVIOUS};
 use update::{Channel, Cond, Consent, Kind, PlanError, Planner, Reason, State, Verdict};
 
+// BOOT.BIN is never updated online (H1); FPGATEST.BIN stands in as a
+// second IC-705 program file so the multi-file swap is still covered.
 const NAMES: [&str; 5] = [
     "IC-705/APP.BIN",
-    "IC-705/BOOT.BIN",
+    "IC-705/FPGATEST.BIN",
     "IC-705/DSPPROG.BIN",
     "IC-705/WORLD.MAP",
     "IC-705/APPS/XARA.BIN",
@@ -107,6 +109,99 @@ fn a_clean_update_installs_everything_and_keeps_the_old() {
         .position(|a| a.kind != Kind::Download)
         .unwrap();
     assert_eq!(first_card, w.new.len());
+}
+
+#[test]
+fn a_core_install_leaves_a_trial_marker_a_map_install_does_not() {
+    use update::plan::TRIAL;
+    // A release with APP.BIN is a core install (H1): after the clean swap
+    // the TRIAL marker (the new signed manifest) is on the card.
+    let mut w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(p.state(), State::Done);
+    assert_eq!(
+        w.card.get(&s(TRIAL)),
+        Some(&w.new_m),
+        "a core install leaves TRIAL.TXT = the new manifest"
+    );
+    // A release of only a map is not a core install: no TRIAL marker.
+    let maps = ["SHACKBOX/MAPS/RI.MAP"];
+    let newmap = release(6, &maps);
+    let newmap_m = manifest(6, &newmap);
+    let mut card = Card::with_release(&release(5, &maps), Some(&manifest(5, &newmap)));
+    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    assert_eq!(
+        q.offer(
+            &newmap_m,
+            card.get("SHACKBOX/UPDATE/INSTALLD.TXT").map(Vec::as_slice),
+            0
+        ),
+        Ok(Verdict::Newer)
+    );
+    q.start(OK, Consent::default()).unwrap();
+    drive(&mut q, &mut card, &newmap, &newmap_m, Faults::default());
+    assert_eq!(q.state(), State::Done);
+    assert!(
+        card.get(&s(TRIAL)).is_none(),
+        "a map-only install leaves no TRIAL marker"
+    );
+}
+
+#[test]
+fn confirming_a_good_boot_drops_the_trial_and_keeps_go_back() {
+    use update::plan::TRIAL;
+    let mut w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert!(w.card.get(&s(TRIAL)).is_some());
+    // The new build started well: confirm drops only the TRIAL marker.
+    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    q.confirm().unwrap();
+    drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(q.state(), State::Idle);
+    assert!(w.card.get(&s(TRIAL)).is_none(), "TRIAL dropped");
+    assert!(w.card.holds(&w.new), "the new release stays");
+    assert_eq!(
+        w.card.get(&s(PREVIOUS)),
+        Some(&w.old_m),
+        "GO BACK is still available"
+    );
+    // A kept file is still there.
+    assert!(w.card.get("IC-705/APP.PBI").is_some());
+}
+
+#[test]
+fn a_failed_trial_reverts_to_the_old_version() {
+    use update::plan::TRIAL;
+    let mut w = world();
+    let before = w.card.clone();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert!(w.card.get(&s(TRIAL)).is_some(), "on trial after the swap");
+    // The new build did not start well: the firmware puts the old one
+    // back by itself (the ordinary rollback path), which also drops the
+    // TRIAL marker.
+    let inst = w.card.get(&s(INSTALLED)).cloned().unwrap();
+    let prev = w.card.get(&s(PREVIOUS)).cloned().unwrap();
+    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    q.rollback(&inst, &prev, OK).unwrap();
+    let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert!(r.restarted);
+    assert_eq!(q.state(), State::Done);
+    whole(&w.card, &before, &w.old, &w.old_m, &w.new);
+    assert!(w.card.get(&s(TRIAL)).is_none(), "TRIAL dropped on revert");
+}
+
+#[test]
+fn confirm_is_refused_while_busy() {
+    let w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    assert_eq!(p.confirm(), Err(PlanError::Busy));
 }
 
 #[test]

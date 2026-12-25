@@ -47,6 +47,11 @@ pub enum MfError {
     /// A path outside the files an update may replace (an Icom file,
     /// settings, EEPROM backups, WIFI.TXT, logs, user files ...).
     Forbidden(u16),
+    /// `IC-705/BOOT.BIN`: the loader is installed from the card only,
+    /// never over the air (H1). A manifest that lists it is refused so a
+    /// bad BOOT.BIN can never reach a radio where only a card reader
+    /// could recover it.
+    BootOta(u16),
     /// The same file twice (or two whose temporary names would clash).
     Duplicate(u16),
     /// More than [`MAX_FILES`] files, or none.
@@ -154,6 +159,14 @@ impl Manifest {
     /// The entry for a card path, if this release has it.
     pub fn find(&self, path: &[u8]) -> Option<&Entry> {
         self.files().iter().find(|e| e.path() == path)
+    }
+
+    /// Does this release replace a core program file (APP.BIN or
+    /// DSPPROG.BIN)? Such an install is done on trial (H1): the new build
+    /// must start well, or the old one is put back by itself. A release of
+    /// only maps or language packs is not.
+    pub fn installs_core(&self) -> bool {
+        self.find(APP_PATH).is_some() || self.find(DSPPROG_PATH).is_some()
     }
 }
 
@@ -303,11 +316,23 @@ const NEVER_BASE: [&[u8]; 14] = [
     b"WINLINK",
 ];
 
+/// The card path of the loader, never updated online (H1): it is
+/// installed from the card only, so a correctly-signed but broken
+/// BOOT.BIN can never reach a radio where only a card reader could put it
+/// right. A manifest that lists it is refused ([`MfError::BootOta`]).
+pub const BOOT_PATH: &[u8] = b"IC-705/BOOT.BIN";
+
+/// The core program files whose online install is done on trial (H1):
+/// after the swap the new build must start well, or the old one is put
+/// back by itself. The map and language files do not need it.
+pub const APP_PATH: &[u8] = b"IC-705/APP.BIN";
+pub const DSPPROG_PATH: &[u8] = b"IC-705/DSPPROG.BIN";
+
 /// The files an update may replace. `*` is any 8.3 name with that
-/// extension, in that folder only.
-const ALLOWED: [&[u8]; 10] = [
+/// extension, in that folder only. BOOT.BIN is NOT here: it is card-only
+/// (see [`BOOT_PATH`]).
+const ALLOWED: [&[u8]; 9] = [
     b"IC-705/APP.BIN",
-    b"IC-705/BOOT.BIN",
     b"IC-705/DSPPROG.BIN",
     b"IC-705/FPGATEST.BIN",
     b"IC-705/WORLD.MAP",
@@ -430,6 +455,9 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
                 };
                 if !path_ok(p) {
                     return Err(MfError::BadPath(no));
+                }
+                if p == BOOT_PATH {
+                    return Err(MfError::BootOta(no));
                 }
                 if !allowed(p) {
                     return Err(MfError::Forbidden(no));

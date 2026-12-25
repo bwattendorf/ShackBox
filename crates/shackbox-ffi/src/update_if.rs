@@ -59,6 +59,7 @@ fn code(e: PlanError) -> (i32, u16) {
             MfError::Duplicate(l) => (-27, l),
             MfError::FileCount => (-28, 0),
             MfError::FileSize(l) => (-29, l),
+            MfError::BootOta(l) => (-31, l),
         },
     }
 }
@@ -312,6 +313,25 @@ pub unsafe extern "C" fn sbx_upd_offer_in(
             c
         }
     }
+}
+
+/// The new build started well: keep it and drop the TRIAL marker (H1).
+/// Called by the firmware once a core-program install has run cleanly for
+/// a while. 0, or -1 busy, -9 unexpected, -10.
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_confirm_in(work: *mut c_void) -> i32 {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    let r = p.confirm();
+    res(s, r)
 }
 
 /// The manifest line of the last format error (0 if none).

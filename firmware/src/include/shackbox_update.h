@@ -14,6 +14,11 @@
  *  - every file is downloaded to a temporary name and its size and
  *    SHA-256 checked as it arrives; one bad, short or long file and every
  *    temporary file is deleted and nothing is installed;
+ *  - BOOT.BIN (the loader) is NEVER updated online: a manifest that lists
+ *    IC-705/BOOT.BIN is refused (-31). An APP.BIN / DSPPROG.BIN install is
+ *    done on trial: the swap leaves SHACKBOX/UPDATE/TRIAL.TXT, and the new
+ *    build must start well and call sbx_upd_confirm_in; if it does not, the
+ *    firmware puts the old version back (sbx_upd_rollback_in);
  *  - then the files are swapped in, the replaced ones kept to go back to
  *    (sbx_upd_rollback_in); a power cut is undone at the next start
  *    (sbx_upd_recover_in when SHACKBOX/UPDATE/PENDING.TXT is on the card).
@@ -72,7 +77,8 @@ struct sbx_upd_info {
  * -8 nothing to roll back, -9 unexpected call, -10 bad argument, bad work
  * area or not initialised; manifest: -20 size, -21 no signature, -22 bad
  * signature, -23 unknown format, -24 format, -25 bad path, -26 forbidden
- * path, -27 duplicate, -28 file count, -29 file size. */
+ * path, -27 duplicate, -28 file count, -29 file size, -31 BOOT.BIN is not
+ * updated online (install it from the card). */
 
 /* Bytes the caller must lend (about 5.5 kB). */
 uint32_t sbx_upd_work_size(void);
@@ -104,6 +110,9 @@ int  sbx_upd_download_failed_in(void *work);
 int  sbx_upd_abort_in(void *work);
 int  sbx_upd_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
                          int32_t battery_ok, int32_t transmitting);
+/* The new build started well (a core install's trial): keep it, drop the
+ * TRIAL marker; the kept old version stays for a manual GO BACK. 0, < 0. */
+int  sbx_upd_confirm_in(void *work);
 int  sbx_upd_recover_in(void *work, const uint8_t *pending, uint32_t plen, const uint8_t *installed_or_null, uint32_t ilen,
                         const uint8_t *previous_or_null, uint32_t prevlen);
 /* 0 idle, 1 offer, 2 busy, 3 failed, 4 done (restart), 5 rolled back,

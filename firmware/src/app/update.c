@@ -308,8 +308,10 @@ int upd_path_allowed(const char *path)
             return 0;
         if (n == 2 && !strcmp(parts[0], SDP_OLD_HOME)) {
             /* the program files of \IC-705, by name (never SETTINGS.BIN,
-             * the EEPROM backups, WIFI.TXT, LOG.TXT, IDS.BIN, FPGA.BIN ...) */
-            static const char *const ok[] = { SDP_APP, SDP_BOOT, SDP_DSPPROG, SDP_FPGATEST, WMAP_FILE };
+             * the EEPROM backups, WIFI.TXT, LOG.TXT, IDS.BIN, FPGA.BIN ...).
+             * NOT SDP_BOOT: the loader is installed from the card only, never
+             * over the air (H1; the manifest reader refuses it too). */
+            static const char *const ok[] = { SDP_APP, SDP_DSPPROG, SDP_FPGATEST, WMAP_FILE };
             const char *dot = f;
 
             while (*dot && *dot != '.')
@@ -396,6 +398,40 @@ static int unmark_busy(void)
     }
     busy_path(p, sizeof p);
     return note(delete_path(p));
+}
+
+/* The trial's boot-attempt count (H1), one ASCII digit in TRYCOUNT.TXT;
+ * 0 when the file is missing or junk. Reads into u.buf (fat_load reads
+ * whole sectors, so the buffer must be at least one). */
+static int trial_count_read(void)
+{
+    char p[UPD_PATH];
+    int r;
+
+    bookkeeping_path(p, sizeof p, SDP_UPD_TRYCNT);
+    r = read_small(p, u.buf, u.buf_room);
+    if (r < 1 || u.buf[0] < '0' || u.buf[0] > '9')
+        return 0;
+    return u.buf[0] - '0';
+}
+
+static int trial_count_write(int n)
+{
+    char p[UPD_PATH], name[13];
+    uint32_t dir;
+    uint16_t date, time;
+    uint8_t c;
+
+    if (n < 0)
+        n = 0;
+    if (n > 9)
+        n = 9;
+    c = (uint8_t)('0' + n);
+    bookkeeping_path(p, sizeof p, SDP_UPD_TRYCNT);
+    stamp(&date, &time);
+    if (note(resolve(p, 1, &dir, name)))
+        return UPD_E_CARD;
+    return note(done_(fat_write(dir, name, &c, 1, date, time)));
 }
 
 static int download(const struct sbx_upd_action *a)
@@ -890,6 +926,55 @@ int upd_recover(void)
     if (mended && u.io->restart)
         u.io->restart(u.io->ctx);
     return 1;
+}
+
+int upd_trial_needed(void)
+{
+    char p[UPD_PATH];
+
+    if (need_recovery())                /* a cut swap/rollback is mended first */
+        return 0;
+    bookkeeping_path(p, sizeof p, SDP_UPD_TRIAL);
+    return exists(p);
+}
+
+int upd_trial_boot(int budget)
+{
+    char tp[UPD_PATH], tc[UPD_PATH];
+    int n, r;
+
+    if (!u.ready)
+        return UPD_E_ARG;
+    bookkeeping_path(tp, sizeof tp, SDP_UPD_TRIAL);
+    if (!exists(tp))
+        return 0;                       /* nothing on trial */
+    u.leaky = 0;
+    n = trial_count_read() + 1;
+    (void)trial_count_write(n);         /* a failed write only costs another try */
+    if (n <= budget) {
+        log_write(LOG_INFO, TAG, "a new version is on trial (boot %d of %d): kept once it runs well", n, budget);
+        return 0;                       /* let the new build run and confirm */
+    }
+    log_write(LOG_WARN, TAG, "the new version did not start well in %d boots: putting the old one back", budget);
+    r = upd_rollback();                 /* reverts to the kept old version (deletes TRIAL), restarts */
+    bookkeeping_path(tc, sizeof tc, SDP_UPD_TRYCNT);
+    delete_path(tc);
+    return r;                           /* 0 reverted; < 0 could not (a kept file missing: card reader) */
+}
+
+int upd_confirm(void)
+{
+    char tc[UPD_PATH];
+
+    if (!u.ready)
+        return UPD_E_ARG;
+    if (sbx_upd_confirm_in(u.plan))
+        return UPD_E_STATE;
+    run(0);
+    bookkeeping_path(tc, sizeof tc, SDP_UPD_TRYCNT);
+    delete_path(tc);
+    log_write(LOG_INFO, TAG, "the new version started well: kept (GO BACK still available)");
+    return 0;
 }
 
 int upd_offer(struct sbx_upd_info *out)

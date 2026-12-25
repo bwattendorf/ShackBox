@@ -2676,6 +2676,7 @@ enum str_id {
     STR_UPD_E_FETCH,
     STR_UPD_E_SIG,
     STR_UPD_E_MANIFEST,
+    STR_UPD_E_BOOT_OTA,
     STR_UPD_E_TOO_OLD,
     STR_UPD_E_BATTERY,
     STR_UPD_E_TX,
@@ -5716,6 +5717,7 @@ enum str_id {
 #define STR_UPD_E_FETCH_EN "No manifest: %s"
 #define STR_UPD_E_SIG_EN "Refused: the manifest is not signed by ShackBox's release key"
 #define STR_UPD_E_MANIFEST_EN "Refused: the manifest is not valid (%d)"
+#define STR_UPD_E_BOOT_OTA_EN "Refused: the loader (BOOT.BIN) is installed from the card only"
 #define STR_UPD_E_TOO_OLD_EN "Refused: it cannot update this release; use a card reader"
 #define STR_UPD_E_BATTERY_EN "Refused: the battery is low; charge it or connect power"
 #define STR_UPD_E_TX_EN "Refused: Transmit is ON or keyed; turn Transmit OFF first"
@@ -8756,6 +8758,7 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_E_FETCH",
     "UPD_E_SIG",
     "UPD_E_MANIFEST",
+    "UPD_E_BOOT_OTA",
     "UPD_E_TOO_OLD",
     "UPD_E_BATTERY",
     "UPD_E_TX",

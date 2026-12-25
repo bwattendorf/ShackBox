@@ -2853,6 +2853,7 @@ UPD_UP_TO_DATE=最新です: 何もしません
 UPD_E_FETCH=マニフェストなし: %s
 UPD_E_SIG=拒否: ShackBox のリリース鍵で署名されていません
 UPD_E_MANIFEST=拒否: マニフェストが無効 (%d)
+UPD_E_BOOT_OTA=拒否: ローダー (BOOT.BIN) はカードからのみ導入します
 UPD_E_TOO_OLD=拒否: この版からは更新できません。カードリーダーで
 UPD_E_BATTERY=拒否: 電池残量低下。充電か外部電源を
 UPD_E_TX=拒否: 送信ON か送信中。先に送信をOFFに
