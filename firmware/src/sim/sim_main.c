@@ -310,7 +310,7 @@ static void inputs(void)
             continue;
         radio_ui_input(&e);
         if (e.type == INPUT_TOUCH)
-            lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
+            lv_port_touch(e.id != TOUCH_UP, e.x, e.y, 1);     /* the simulator's stand for a hand's */
     }
     web_kbd_lv_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* as the gui task's loop */
 }

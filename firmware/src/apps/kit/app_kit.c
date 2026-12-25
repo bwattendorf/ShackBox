@@ -152,7 +152,7 @@ static void gui_task(void *arg)
             tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
-                lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
+                lv_port_touch(e.id != TOUCH_UP, e.x, e.y, 1);
             if (app_def.input)
                 app_def.input(&e);
         }

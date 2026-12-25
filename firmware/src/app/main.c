@@ -211,7 +211,9 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     int turned_now = 0;
 
     for (;;) {                          /* the panel's, then the console's */
-        if (input_get(&e))
+        int hand = input_get(&e);
+
+        if (hand)
             tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
         else if (!ui_inject_get(&e))
             break;
@@ -234,7 +236,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             if (e.id != TOUCH_MOVE && !wifi_ui_typing_secret())    /* nor where */
                 log_write(LOG_DEBUG, "input", "%s %u, %u", input_name(&e), e.x, e.y);
             lv_label_set_text_fmt(key, "Key:  %s  %u, %u", input_name(&e), e.x, e.y);
-            lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
+            lv_port_touch(e.id != TOUCH_UP, e.x, e.y, hand);
             break;
         }
     }
