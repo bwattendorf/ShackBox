@@ -974,7 +974,7 @@ static void by_hand(void)
     pick_c(&c);
     radio_tone.ctcss = ctcss_index(885);
     CHECK_EQ(key_up(), TXG_CP_NOT);             /* not said to be his hand yet: refused */
-    radio_cp_hand = 1;                          /* the tone page (radio_ui_tone_save) */
+    radio_cp_hand = 1;                          /* the TONE key (cp_tune_tone) */
     CHECK_EQ(key_up(), TXG_CP_NOT);             /* the radio task has not taken it */
     radio_turn();
     CHECK_EQ(key_up(), TXG_OK);
@@ -1852,6 +1852,130 @@ static void left_held(void)
     held = 0;
 }
 
+/* a console command's change of the tone or DUP (ui_cmd.c, a task the GUI
+ * comes in between): read, then a pick or a leaving, then written. Not kept,
+ * and the command is told; or kept where it was read. Never half */
+static struct settings cmd_me;
+static struct tone_cfg cmd_c;
+static unsigned cmd_now;
+static int cmd_n, cmd_read, cmd_write, cmd_r;
+static char *dup_minus[] = { "-" };
+
+static void cmd_reads(void)
+{
+    cmd_now = cp_tune_now();
+    cmd_c = radio_tone;
+    cmd_c.mode = TONE_TONE;
+    cmd_c.ctcss = ctcss_index(885);
+}
+
+static void cmd_gap(void)
+{
+    cmd_n++;
+    if (cmd_n == cmd_read)
+        cmd_reads();
+    if (cmd_n == cmd_write)
+        cmd_r = cp_tune_tone(&cmd_c, cmd_now);
+}
+
+static void commands(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), b = made(MHZ(146.55), MHZ(146.55), RADIO_FM);
+    int r, d = 0, refused = 0, kept = 0;
+
+    for (int how = 0; how < 9; how++) {
+        struct settings me = mine(), was_on;
+        struct tone_cfg was_tone;
+        int dup;
+
+        if (how >= 2)
+            pick_c(&a);
+        if (how >= 4)
+            tune(MHZ(146.52), -1), pick_c(&a);
+        cmd_reads();
+        switch (how) {
+        case 1: pick_c(&a); break;                      /* read on the VFO, then a pick */
+        case 3: tune(MHZ(146.52), -1); break;           /* read on the channel, then off it */
+        case 4: pick_c(&b); break;                      /* another channel */
+        case 5: radio_request(MHZ(146.52), -1); break;  /* the retune asked, not carried out */
+        case 6: CHECK_EQ(cp_tune(&b, 0), 0); break;     /* a pick under way */
+        case 7: CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0); radio_request(MHZ(145.61), RADIO_DV); break;
+        case 8: tune(MHZ(146.52), -1); pick_c(&a); break;       /* off and on again */
+        }
+        was_on = saved;
+        was_tone = radio_tone;
+        dup = duplex_get();
+        requests = 0;
+        r = -9;
+        if (how == 0 || how == 2) {                     /* nothing between: kept, where it was read */
+            CHECK_EQ(cp_tune_tone(&cmd_c, cmd_now), 0);
+            CHECK(!memcmp(&radio_tone, &cmd_c, sizeof cmd_c));
+            CHECK_EQ(saved.tone_ctcss, ctcss_index(885) + 1);
+            CHECK_EQ(cp_tune_dup(1, dup_minus, cmd_now, &r), 0);
+            CHECK_EQ(r, DUP_CMD_SET);
+            CHECK_EQ(duplex_get(), DUP_MINUS);
+            CHECK_EQ(cp_tune_dup(0, 0, cmd_now, &r), 0);
+            CHECK_EQ(r, DUP_CMD_SHOW);
+            if (how) {                                  /* by hand on the channel: gone when it is left */
+                CHECK_EQ(on_card().tone_ctcss, me.tone_ctcss);
+                tune(MHZ(146.52), -1);
+                CHECK(all_is(&me));
+            } else {
+                CHECK_EQ(cp_tune_dup_rev(RADIO_DV, MHZ(146.0), DUP_PLUS, cmd_now), 0);
+                CHECK_EQ(requests, 1);
+                CHECK_EQ(duplex_get(), DUP_PLUS);
+            }
+            continue;
+        }
+        CHECK_EQ(cp_tune_tone(&cmd_c, cmd_now), -3);
+        CHECK_EQ(cp_tune_dup(1, dup_minus, cmd_now, &r), -3);
+        CHECK_EQ(r, -9);
+        CHECK_EQ(cp_tune_dup_rev(RADIO_FM, MHZ(146.0), DUP_PLUS, cmd_now), -3);
+        CHECK(!memcmp(&was_on, &saved, sizeof saved));
+        CHECK(!memcmp(&was_tone, &radio_tone, sizeof was_tone));
+        CHECK_EQ(duplex_get(), dup);
+        CHECK_EQ(requests, 0);
+        if (how == 5) {                                 /* behind a transmission: another reason */
+            radio_tx.on = 1;
+            CHECK_EQ(cp_tune_tone(&cmd_c, cp_tune_now()), -2);
+            radio_tx.on = 0;
+        }
+        radio_turn();
+        tune(MHZ(146.52), RADIO_FM);
+        CHECK(all_is(&me));
+        d++;
+    }
+    CHECK_EQ(d, 7);
+    /* read and written at any two moments of the radio's turn off the
+       channel, or before and after it */
+    for (cmd_read = 0; cmd_read < 14; cmd_read++)
+        for (cmd_write = cmd_read; cmd_write < 14; cmd_write++) {
+            cmd_me = mine();
+            pick_c(&a);
+            cmd_n = -1;
+            cmd_r = -9;
+            radio_request(MHZ(146.52), -1);
+            cmd_gap();
+            between = cmd_gap;
+            radio_turn();
+            between = 0;
+            while (cmd_n < cmd_write)
+                cmd_gap();
+            CHECK(tx_guard_cp_vfo());
+            if (cmd_r) {
+                CHECK_EQ(cmd_r, -3);
+                CHECK(all_is(&cmd_me));                 /* told, and nothing of it */
+                refused++;
+            } else {
+                CHECK(!memcmp(&radio_tone, &cmd_c, sizeof cmd_c));
+                CHECK(radio_tone.dcs == 0754 && radio_tone.dcs_inv);  /* built on his own */
+                CHECK_EQ(saved.tone_ctcss, ctcss_index(885) + 1);
+                kept++;
+            }
+        }
+    CHECK(refused > 40 && kept > 1);
+}
+
 /* a page ends at any moment of the radio's turn that takes it off the
  * channel, and a page's start and end in any gap: the way home is known.
  * Never the VFO on the receive-only channel's frequency */
@@ -2533,6 +2657,7 @@ int main(void)
     borrowed();
     two_borrow();
     left_held();
+    commands();
     home_from_a_gap();
     width_asked();
     sent_cc();

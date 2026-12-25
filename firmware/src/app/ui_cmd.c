@@ -32,6 +32,7 @@
 #include "cp_card.h"
 #include "dig_cfg2.h"
 #include "duplex.h"
+#include "cp_tune.h"
 #include "tx_guard.h"
 #include "settings.h"
 #include "board.h"
@@ -350,6 +351,15 @@ static int cmd_aprs(int argc, char **argv)
     return CMD_OK;
 }
 
+/* a command's change of a setting a code plug channel has of its own, not
+ * made: a pick or a leaving since the command began, or one under way, would
+ * have gone over it (cp_tune_tone, cp_tune_dup) */
+static int not_kept(const char *what)
+{
+    say("%s: NOT changed: a code plug channel is being set or left; enter it again\n", what);
+    return CMD_OK;
+}
+
 /* "dup [simplex|-|+|offset BAND KHZ|auto on|off|default|rev]": FM/DV
  * repeater duplex (drivers/duplex.h): the direction, each band's offset,
  * the Auto Repeater; rev listens on the input (tunes). Set from
@@ -358,6 +368,7 @@ static int cmd_aprs(int argc, char **argv)
  * power cap or the band plan, which judges that frequency (tx_guard_freq) */
 static int cmd_dup(int argc, char **argv)
 {
+    unsigned now = cp_tune_now();       /* before anything is read */
     uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
     int mode = radio.mode, from_auto = 0, dir, r;
     uint32_t off, tx;
@@ -373,15 +384,16 @@ static int cmd_dup(int argc, char **argv)
             say("dup rev: refused, not in duplex here (or the input leaves the band, or a code plug channel: hold XFC)\n");
             return CMD_OK;
         }
-        taskENTER_CRITICAL();           /* together: put_dials saves the two at once */
-        duplex_set_reverse(mode, to, dir);
-        radio_request(to, -1);
-        taskEXIT_CRITICAL();
+        if (cp_tune_dup_rev(mode, to, dir, now)) {
+            return not_kept("dup rev");
+        }
         say("dup rev: listening on %lu.%06lu MHz, %s (\"dup rev\" again: back)\n",
             (unsigned long)(to / 1000000), (unsigned long)(to % 1000000), duplex_name(dir));
         hz = to;
-    } else {
-        r = duplex_cmd(argc, argv);
+    } else if (argc) {
+        if (cp_tune_dup(argc, argv, now, &r)) {
+            return not_kept("dup");
+        }
         if (r == DUP_CMD_USAGE)
             return CMD_USAGE;
         if (r == DUP_CMD_REFUSED) {
@@ -390,13 +402,6 @@ static int cmd_dup(int argc, char **argv)
                 (unsigned long)(duplex_offset_max(DUP_BAND_10M) / 1000), (unsigned long)(duplex_offset_max(DUP_BAND_6M) / 1000),
                 (unsigned long)(duplex_offset_max(DUP_BAND_2M) / 1000), (unsigned long)(duplex_offset_max(DUP_BAND_70CM) / 1000));
             return CMD_OK;
-        }
-        if (r == DUP_CMD_SET) {
-            struct settings s;
-
-            settings_get(&s);
-            duplex_store(&s);
-            settings_set(&s);
         }
     }
     say("Duplex: %s; Auto Repeater %s (%s)\n", duplex_name(duplex_get()),
@@ -709,6 +714,7 @@ static int tone_dhz(const char *s)
  * Receive only: it never transmits or keys. */
 static int tone_scan_cmd(const char *arg)
 {
+    unsigned now = cp_tune_now();
     struct tone_cfg c = radio_tone;
     int f = radio_tone_found, dhz = f >= 0 && f < TONE_CTCSS_N ? tone_ctcss_dhz[f] : 0;
 
@@ -722,9 +728,11 @@ static int tone_scan_cmd(const char *arg)
             say("tone scan: no tone found yet\n");
             return CMD_OK;
         }
-        radio_tone_scan = 0;
         c.ctcss = f;
-        radio_ui_tone_save(&c);
+        if (cp_tune_tone(&c, now)) {
+            return not_kept("tone scan");       /* the scan goes on: what it found stays */
+        }
+        radio_tone_scan = 0;
         say("tone scan: CTCSS %d.%d Hz set (mode %s, as it was)\n", dhz / 10, dhz % 10, tone_mode_name(c.mode));
         return CMD_OK;
     }
@@ -759,6 +767,7 @@ static int tone_scan_cmd(const char *arg)
  * console only. It keys nothing. */
 static int cmd_tone(int argc, char **argv)
 {
+    unsigned now = cp_tune_now();       /* before anything is read */
     struct tone_cfg c = radio_tone;
     char tag[16];
     int i;
@@ -809,7 +818,9 @@ static int cmd_tone(int argc, char **argv)
             return CMD_OK;
         } else
             return CMD_USAGE;
-        radio_ui_tone_save(&c);
+        if (cp_tune_tone(&c, now)) {
+            return not_kept("tone");
+        }
     }
     tone_tag(&radio_tone, tag, sizeof tag);
     i = tone_ctcss_dhz[radio_tone.ctcss];

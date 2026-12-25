@@ -502,7 +502,10 @@ before A. A page that sets a D-STAR route of its own with its frequency
 tuning to a pick, that page changes nothing and says so (`Not while
 transmitting: pick it again after`). So do DR's DIRECT row, the CS page and
 the DV Modes page's transmit codes, which tune nowhere, while a channel is
-being set or left; on a channel theirs is a change by hand. A width asked together with the new
+being set or left; on a channel theirs is a change by hand. The console's
+`tone` and `dup`, and the TONE, DUP and REV keys, the same: a change is
+made whole where it was read, or not at all, and it is said (`NOT changed: a
+code plug channel is being set or left; enter it again`). A width asked together with the new
 frequency (a preset, CI-V) is the one it gets. RIT, XFC held, and another request for
 the same frequency do not leave. Leaving is one step: from the retune
 until the last setting is back every key-up is refused (`code plug channel

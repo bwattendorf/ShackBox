@@ -1832,6 +1832,29 @@ def main():
     u = body(strip_comments((root / "app/dvmode_ui.c").read_text(encoding="utf-8")), "tx_done")
     ok(0 <= u.find("} else if ((bad = cp_tune_stay()) != 0) {") < u.find("} else {") < u.find("dv_tx_store(") < u.find("settings_set(&s);"),
        "dvmode_ui.c tx_done(): the same")
+    # a command's change of what a pick sets: looked at, set and saved in one step, or said not kept
+    ok(re.search(r"int r = cp_tune_stay\(\);\s*return r \? r : now != turns \? -3 : 0;", body(cpt, "stay_since")) is not None
+       and len(re.findall(r"\bturns\+\+;", cpt)) == 3 and len(re.findall(r"\bturns\+\+;", body(cpt, "put_back"))) == 2
+       and ct.find("tx_guard_cp_pick();") < ct.find("turns++;") < ct.find("settings_update(put_base"),
+       "cp_tune.c: a pick, a leaving and a leaving's end each counted")
+    for fn, does in (("cp_tune_tone", "radio_tone = *c;"), ("cp_tune_dup", "duplex_cmd(argc, argv)"),
+                     ("cp_tune_dup_rev", "duplex_set_reverse(mode, to, dir);")):
+        b = body(cpt, fn)
+        ok(0 <= b.find("taskENTER_CRITICAL();") < b.find("= stay_since(now))") < b.find(does) < b.find("taskEXIT_CRITICAL();")
+           and b.count("return") == 1, "%s(): looked at, set and saved in one step" % fn)
+    uc = strip_comments((root / "app/ui_cmd.c").read_text(encoding="utf-8"))
+    for fn, calls in (("cmd_tone", ("cp_tune_tone(&c, now)",)), ("tone_scan_cmd", ("cp_tune_tone(&c, now)",)),
+                      ("cmd_dup", ("cp_tune_dup(argc, argv, now, &r)", "cp_tune_dup_rev(mode, to, dir, now)"))):
+        b = body(uc, fn)
+        ok(b.strip(" {\n").startswith("unsigned now = cp_tune_now();")
+           and all(re.search(r"if\s*\(" + re.escape(c) + r"\)\s*\{\s*return not_kept\(", b) is not None for c in calls)
+           and not re.search(r"\b(settings_set|settings_update|duplex_set\w*|duplex_store\w*|radio_request)\(|\bradio_tone\s*=[^=]", b),
+           "ui_cmd.c %s(): what it read is written only if nothing was picked or left since, else it says so" % fn)
+    ru = strip_comments((root / "app/radio_ui.c").read_text(encoding="utf-8"))
+    ok(len(re.findall(r"\bradio_tone\s*=[^=]", ru)) == 0 and ru.count("not_now(cp_tune_tone(&c, cp_tune_now()))") == 2
+       and len(re.findall(r"\bduplex_set\(", ru)) == 2 and "if (not_now(cp_tune_stay()))" in ru[:ru.find("duplex_set(")]
+       and "if (not_now(cp_tune_dup_rev(tuned_mode(), to, d, cp_tune_now())))" in ru,
+       "radio_ui.c: the FUNCTION and MULTI keys the same")
     # an app: told of the channel (the launch block), or its Transmit OFF
     ag = body(files.get(root / "app/apps.c", ""), "go")
     ok(0 <= ag.find("cp_tune_close();") < ag.find("on = cp_tune_carry(&s.in.cp);") < ag.find("if (on < 0)") < ag.find("handover_set_tx(")
@@ -1861,8 +1884,11 @@ def main():
     # REV: the direction and the frequency asked together, saved together
     for rel in ("app/radio_ui.c", "app/ui_cmd.c"):
         t = strip_comments((root / rel).read_text(encoding="utf-8"))
-        ok(re.search(r"taskENTER_CRITICAL\(\);\s*duplex_set_reverse\([^;]*;\s*radio_request\(to, -1\);\s*taskEXIT_CRITICAL\(\);", t)
-           is not None and len(re.findall(r"\bduplex_reverse\(", t)) == 1, "%s: REV's direction set with its tuning" % rel)
+        ok(len(re.findall(r"\bcp_tune_dup_rev\(", t)) == 1 and "duplex_set_reverse(" not in t
+           and len(re.findall(r"\bduplex_reverse\(", t)) == 1, "%s: REV's direction set with its tuning" % rel)
+    ok(re.search(r"taskENTER_CRITICAL\(\);\s*if\s*\(!\(n = stay_since\(now\)\)\)\s*\{\s*duplex_set_reverse\([^;]*;\s*"
+                 r"radio_request\(to, -1\);\s*\}\s*taskEXIT_CRITICAL\(\);", body(cpt, "cp_tune_dup_rev")) is not None,
+       "cp_tune_dup_rev(): the direction and the frequency in one step")
     ok("duplex_store_dir(s);" in body(mainc, "put_dials") and "s.dup_dir != duplex_dir_saved()" in body(mainc, "dsp_task"),
        "main.c put_dials(): DUP's direction saved with the frequency (REV)")
     ok(re.search(r"if\s*\(tx_guard_cp_vfo\(\)\)\s*radio_ui_remember\(s\);", body(mainc, "put_dials")) is not None

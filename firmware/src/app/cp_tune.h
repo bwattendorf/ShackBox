@@ -92,6 +92,15 @@ int cp_tune_leave(uint32_t hz, int mode);
  * it as soon as the radio has moved. -2 a retune is waiting for the end of a
  * transmission, -3 a pick is under way or a channel being left */
 int cp_tune_stay(void);
+/* the same for another task (the console's commands), or a change of what
+ * was read before: @now is cp_tune_now() from before the reading, so a pick
+ * or a leaving since then is -3 too. In one step, checked, set, saved; not
+ * 0: nothing changed, and the command must say so */
+struct tone_cfg;
+unsigned cp_tune_now(void);
+int cp_tune_tone(const struct tone_cfg *c, unsigned now);       /* FM's tone (tone_sql.h) */
+int cp_tune_dup(int argc, char **argv, unsigned now, int *r);   /* "dup"'s words: *@r duplex_cmd's answer */
+int cp_tune_dup_rev(int mode, uint32_t to, int dir, unsigned now);      /* duplex_reverse's @to and @dir, tuned */
 
 /* the radio task (radio.c radio_tx_dv): what a key-up by @src in DV mode
  * @mode would send now, as the code plug's channels say it (dv_tx_sends;

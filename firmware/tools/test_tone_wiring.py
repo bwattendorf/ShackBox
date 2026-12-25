@@ -115,7 +115,7 @@ ok(not re.search(r"0x5C[0-9A-Fa-f]{6}", src), "radio.c spells no 5C word of its 
 # tone scan (#120): the decoder bit only by tone_word_scan, only while
 # scanning in FM and not in DTCS; the scan fed from the gate's own reading
 # in FM, stopped elsewhere; nothing about the gate changes; the console's
-# command keys nothing and sets only the tone (radio_ui_tone_save)
+# command keys nothing and sets only the tone (cp_tune_tone)
 ok(re.search(r"if\s*\(radio_tone_scan\s*&&\s*radio\.mode\s*==\s*RADIO_FM\s*&&\s*tone_scan_ok\(&radio_tone\)\)\s*"
              r"w\s*=\s*tone_word_scan\(w\);", ts), "tone_send: the scan's decoder bit only in FM, not in DTCS")
 i_w, i_scan, i_cmd = ts.find("tone_word(&radio_tone"), ts.find("tone_word_scan(w)"), ts.find("cmd(w)")
@@ -135,7 +135,7 @@ sc = body(cmdsrc, "tone_scan_cmd")
 ok(sc != "", "ui_cmd.c: tone_scan_cmd() found")
 for bad in ("radio_tx_ask", "key_tx_want", "tx_guard", "radio_tx_on", "radio_tone_burst"):
     ok(bad not in sc, "tone_scan_cmd: nothing about transmitting (%s)" % bad)
-ok(re.search(r"c\.ctcss\s*=\s*f;\s*radio_ui_tone_save\(&c\);", sc) and "c.mode" not in sc.replace("tone_mode_name(c.mode)", ""),
+ok(re.search(r"c\.ctcss\s*=\s*f;\s*if\s*\(cp_tune_tone\(&c, now\)\)\s*\{\s*return not_kept\(\"tone scan\"\);\s*\}", sc) and "c.mode" not in sc.replace("tone_mode_name(c.mode)", ""),
    "tone_scan_cmd: set takes the found tone only, the mode left as it is")
 ok(re.search(r"if\s*\(radio\.mode\s*!=\s*RADIO_FM\)", sc) and "tone_scan_ok(&radio_tone)" in sc,
    "tone_scan_cmd: FM only, not in DTCS")
