@@ -102,6 +102,19 @@ int sbx_aprs_tx_sample(int16_t mic, int16_t out[3])
     return 1;
 }
 void sbx_aprs_tx_stop(void) {}
+/* SmartBeaconing: the test drives the decision through fk_sb_return */
+static int fk_sb_return, fk_sb_resets;
+int sbx_sb_update(uint32_t now_s, int speed_kmh_x10, int heading_deg)
+{
+    (void)now_s, (void)speed_kmh_x10, (void)heading_deg;
+    return fk_sb_return;
+}
+void sbx_sb_reset(void) { fk_sb_resets++; }
+int sbx_sb_set_params(int a, int b, int c, int d, int e, int f, int g)
+{
+    (void)a, (void)b, (void)c, (void)d, (void)e, (void)f, (void)g;
+    return 0;
+}
 #endif
 
 #include "../app/gen_tx.c"
@@ -439,7 +452,7 @@ static void timed(void)
     reset();
     CHECK_EQ(GEN_TX_BENCH_TBEACON, 0);
     CHECK_EQ(aprs_tx_timer_start(10), TXG_LOCKED);              /* its own lock */
-    CHECK(aprs_tx_status(t, sizeof t) && has(t, "timer locked (bench check first)"));
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "beacon locked (bench check first)"));
     CHECK_EQ(gen_tx_unlock(GEN_TX_TBEACON, 1, 1), 0);
     tx_guard_set_enabled(0);
     CHECK_EQ(aprs_tx_timer_start(10), TXG_TX_OFF);
@@ -748,6 +761,114 @@ static void station_words(void)
     CHECK_EQ(radio_want_tx, -1);
 }
 
+/* one second of the aprs task (SmartBeaconing's VFP decision) and then the
+ * gui polls; the SmartBeaconing library's answer is @due. The asks in it. */
+#ifdef APRS_FAKE_LIB
+static int wait_smart_s(int s, int due)
+{
+    int before = asks;
+
+    for (int k = 0; k < s; k++) {
+        host_rtos_ticks += 1000;
+        fk_sb_return = due;             /* the library's decision this second */
+        aprs_smart_vfp();               /* the aprs task (VFP): sets smart_due */
+        gen_tx_poll();
+        aprs_tx_poll();                 /* the gui task: reads smart_due, keys */
+        if (radio_want_tx > 0)
+            run_out();
+    }
+    return asks - before;
+}
+
+/* SmartBeaconing (#13): OFF at start and after a reset; its own lock; a
+ * touch, Transmit ON, a call and FM to start; the library's movement
+ * decision drives the beacons, through TXG_SRC_BEACON (not TBEACON); the
+ * same stops as the timer; one slot with the timer (one at a time). */
+static void smart(void)
+{
+    char t[96];
+
+    reset();
+    CHECK_EQ(aprs_tx_smart_on(), 0);                /* off at start */
+    /* the shared TBEACON bench lock holds it */
+    CHECK_EQ(GEN_TX_BENCH_TBEACON, 0);
+    CHECK_EQ(aprs_tx_smart_start(), TXG_LOCKED);
+    CHECK_EQ(gen_tx_unlock(GEN_TX_TBEACON, 1, 1), 0);
+    /* Transmit OFF first */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(aprs_tx_smart_start(), TXG_TX_OFF);
+    tx_guard_set_enabled(1);
+    /* a touch */
+    tx_guard_clock(GEN_TX_PRESS_MS + 1);
+    CHECK_EQ(aprs_tx_smart_start(), TXG_NO_OPERATOR);
+    tx_guard_operator();
+    /* FM only */
+    radio.mode = RADIO_USB;
+    CHECK_EQ(aprs_tx_smart_start(), TXG_NO_MODE);
+    radio.mode = RADIO_FM;
+    CHECK_EQ(asks, 0);
+
+    /* start it: nothing until the library says due */
+    fk_sb_resets = 0;
+    CHECK_EQ(aprs_tx_smart_start(), TXG_OK);
+    CHECK(aprs_tx_smart_on());
+    CHECK_EQ(aprs_tx_timer_on(), 0);                /* smart is not the timed beacon */
+    CHECK_EQ(wait_smart_s(120, 0), 0);              /* not due: no beacon in two minutes */
+    CHECK(aprs_tx_smart_on());
+    CHECK(aprs_tx_status(t, sizeof t) && has(t, "smart"));   /* the running line (old notes expired) */
+    CHECK_EQ(fk_sb_resets >= 1, 1);                 /* the aprs task reset it (next fix at once) */
+    /* due now: one beacon, on TXG_SRC_BEACON (the smart source, not TBEACON) */
+    CHECK_EQ(wait_smart_s(1, 1), 1);
+    CHECK_EQ(asked_src, TXG_SRC_BEACON);
+    CHECK_EQ(asked_s, APRS_TX_ASK_S);
+    CHECK_EQ(tm.sent, 1);
+    CHECK(gen_tx_armed(GEN_TX_TBEACON));            /* still armed: more to come */
+
+    /* each stop: the dial, the mode, Transmit OFF, the page, another mode */
+    for (int k = 0; k < 5; k++) {
+        tx_guard_operator();
+        CHECK_EQ(aprs_tx_smart_start(), TXG_OK);
+        CHECK_EQ(wait_smart_s(1, 1), 1);            /* a beacon to be sure it is going */
+        if (k == 0)
+            radio.hz += 25000;
+        else if (k == 1)
+            radio.mode = RADIO_USB;
+        else if (k == 2)
+            tx_guard_set_enabled(0);
+        else if (k == 3)
+            aprs_tx_stop();
+        else
+            CHECK_EQ(gen_tx_arm(GEN_TX_APRS), TXG_OK);
+        CHECK_EQ(wait_smart_s(1, 1), 0);
+        CHECK_EQ(aprs_tx_smart_on(), 0);
+        CHECK_EQ(gen_tx_armed(GEN_TX_TBEACON), 0);
+        radio.hz = HZ_APRS;
+        radio.mode = RADIO_FM;
+        tx_guard_set_enabled(1);
+        gen_tx_disarm(GEN_TX_APRS);
+        CHECK_EQ(wait_smart_s(60, 1), 0);           /* never again by itself */
+    }
+
+    /* switching timed -> smart and back stops the other (one slot). Let
+     * each first beacon finish before switching (can't switch mid-key). */
+    tx_guard_operator();
+    CHECK_EQ(aprs_tx_timer_start(5), TXG_OK);
+    CHECK(aprs_tx_timer_on());
+    run_out();                                      /* the timer's first beacon out */
+    tx_guard_operator();
+    CHECK_EQ(aprs_tx_smart_start(), TXG_OK);
+    CHECK(aprs_tx_smart_on());
+    CHECK_EQ(aprs_tx_timer_on(), 0);                /* the timer stopped */
+    CHECK_EQ(wait_smart_s(1, 1), 1);                /* a smart beacon out */
+    tx_guard_operator();
+    CHECK_EQ(aprs_tx_timer_start(5), TXG_OK);
+    CHECK_EQ(aprs_tx_smart_on(), 0);                /* smart stopped */
+    aprs_tx_timer_stop();
+    radio_want_tx = -1;
+}
+
+#endif
+
 int main(void)
 {
 #ifdef APRS_FAKE_LIB
@@ -764,5 +885,8 @@ int main(void)
     timed_guard();
     japanese();
     station_words();
+#ifdef APRS_FAKE_LIB
+    smart();
+#endif
     return check_done("test_aprs_tx");
 }

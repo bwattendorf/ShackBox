@@ -2560,21 +2560,47 @@ def main():
     #  lock and source; started only by the TIMER key's minutes typed)
     tsend = body(asx, "timer_send")
     tstart = body(asx, "aprs_tx_timer_start")
+    barm = body(asx, "beacon_arm")
+    sstart = body(asx, "aprs_tx_smart_start")
+    # the one-press beacon (&aprs_mode) is started in aprs_tx_beacon; the
+    # timed and the SmartBeacon (#13) share timer_send, which picks
+    # &timer_mode or &smart_mode by tm.smart and starts it on gen_tx
     ok(re.findall(r"\bgen_tx_start\(([^;]*)\)\s*;", asx) == ["&aprs_mode, radio.hz, radio.mode",
-                                                            "&timer_mode, radio.hz, radio.mode"]
-       and "gen_tx_start(&aprs_mode" in bcn and "gen_tx_start(&timer_mode" in tsend,
-       "aprs_tx.c starts only by gen_tx_start(&aprs_mode, ...) in aprs_tx_beacon and (&timer_mode, ...) in timer_send")
-    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS", "GEN_TX_TBEACON"] and "gen_tx_arm(GEN_TX_APRS)" in bcn
-       and "gen_tx_arm(GEN_TX_TBEACON)" in tstart,
-       "aprs_tx.c arms APRS only in aprs_tx_beacon() (BEACON) and the timer only in aprs_tx_timer_start() (TIMER)")
-    ok(0 <= tstart.find("tx_guard_enabled()") < tstart.find("TXG_TX_OFF") < tstart.find("gen_tx_arm("),
-       "aprs_tx_timer_start(): Transmit OFF refused first")
+                                                            "m, radio.hz, radio.mode"]
+       and "gen_tx_start(&aprs_mode" in bcn and "gen_tx_start(m," in tsend
+       and re.search(r"\bm\s*=\s*tm\.smart\s*\?\s*&smart_mode\s*:\s*&timer_mode\b", tsend) is not None,
+       "aprs_tx.c starts only by gen_tx_start(&aprs_mode,...) in aprs_tx_beacon and (m=timed/smart,...) in timer_send")
+    # arming: APRS only in aprs_tx_beacon (BEACON), and the one automatic
+    # beacon slot (GEN_TX_TBEACON) only in beacon_arm, shared by the TIMER
+    # and SMART keys (timed and smart are one slot, one at a time)
+    ok(re.findall(r"\bgen_tx_arm\(([^)]*)\)", asx) == ["GEN_TX_APRS", "GEN_TX_TBEACON"]
+       and "gen_tx_arm(GEN_TX_APRS)" in bcn and "gen_tx_arm(GEN_TX_TBEACON)" in barm,
+       "aprs_tx.c arms APRS only in aprs_tx_beacon() and the automatic beacon slot only in beacon_arm()")
+    ok(0 <= barm.find("tx_guard_enabled()") < barm.find("TXG_TX_OFF") < barm.find("gen_tx_arm("),
+       "beacon_arm() (TIMER and SMART): Transmit OFF refused first")
+    ok("beacon_arm()" in tstart and "beacon_arm()" in sstart,
+       "aprs_tx.c: the timed and smart beacons arm through the one guarded beacon_arm()")
     ok(re.search(r"timer_mode = \{[^}]*\.kind\s*=\s*GEN_TX_TBEACON,[^}]*\.src\s*=\s*TXG_SRC_TBEACON,[^}]*"
                  r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
        "aprs_tx.c: the timer's mode: its own lock and limits, FREQ, FM only")
-    ok(re.findall(r"\btimer_send\(\)", asx) == ["timer_send()"] and "timer_send()" in body(asx, "timer_poll")
-       and re.findall(r"\baprs_timer_start\(", asx) == ["aprs_timer_start("] and "aprs_timer_start(" in tstart,
-       "aprs_tx.c: a timed beacon only when the clock says (timer_poll), the clock started only by TIMER")
+    ok(re.search(r"smart_mode = \{[^}]*\.kind\s*=\s*GEN_TX_TBEACON,[^}]*\.src\s*=\s*TXG_SRC_BEACON,[^}]*"
+                 r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
+       "aprs_tx.c: SmartBeacon's mode: the beacon slot (GEN_TX_TBEACON lock), TXG_SRC_BEACON, FREQ, FM only")
+    ok(re.findall(r"\btimer_send\(\)", asx).count("timer_send()") >= 1 and "timer_send()" in body(asx, "timer_poll")
+       and "aprs_timer_start(" in tstart and "aprs_timer_start_smart(" in sstart,
+       "aprs_tx.c: a beacon only when the clock says (timer_poll); timed by TIMER, smart by SMART")
+    # SmartBeacon's movement decision uses the hard-float library (sbx_sb_*):
+    # only in aprs_smart_vfp(), which only aprs_rx.c's aprs_task (VFP) calls
+    svfp = body(asx, "aprs_smart_vfp")
+    ok(sorted(set(re.findall(r"\b(sbx_sb_\w+)\(", asx))) and
+       all(c in svfp for c in re.findall(r"\bsbx_sb_\w+\(", asx)),
+       "aprs_tx.c: the SmartBeacon library (sbx_sb_*) is called only in aprs_smart_vfp()")
+    ok(not re.search(r"\bsbx_sb_\w+\(", sstart) and not re.search(r"\bsbx_sb_\w+\(", body(asx, "timer_poll")),
+       "aprs_tx.c: no SmartBeacon library call in the gui-task start or poll")
+    arx = strip_comments((root / "app/aprs_rx.c").read_text(errors="replace"))
+    ok("aprs_smart_vfp()" in body(arx, "aprs_task")
+       and len(re.findall(r"\baprs_smart_vfp\s*\(", arx)) == len(re.findall(r"\baprs_smart_vfp\s*\(", body(arx, "aprs_task"))),
+       "aprs_rx.c: aprs_smart_vfp() called only from aprs_task (the VFP task)")
     ok("aprs_tx_timer_stop()" in body(asx, "aprs_tx_stop"), "aprs_tx_stop() (the page closed): the timer stopped")
     ok(0 <= bcn.find("tx_guard_enabled()") < bcn.find("TXG_TX_OFF") < bcn.find("gen_tx_arm("),
        "aprs_tx_beacon(): Transmit OFF refused first")
@@ -2583,7 +2609,7 @@ def main():
     ok(re.search(r"\.carrier\s*=\s*GEN_TX_FREQ,", asx) is not None and re.search(r"\.src\s*=\s*TXG_SRC_BEACON,", asx)
        is not None and re.search(r"\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
        "aprs_tx.c: FREQ, the beacon's limits, FM only")
-    ok("gen_tx_disarm(GEN_TX_APRS)" in body(asx, "aprs_tx_poll"), "aprs_tx_poll(): disarmed after each beacon")
+    ok("gen_tx_disarm(GEN_TX_APRS)" in body(asx, "aprs_tx_poll"), "aprs_tx_poll(): disarmed after each one-press beacon")
     ok(not re.search(r"\bsbx_aprs_\w+\(", bcn) and "sbx_aprs_send_position(" in body(asx, "start"),
        "aprs_tx.c: the frame queued by the voc task (the mode's start), not the gui task")
     ok(not re.search(r"\bsbx_aprs_(send_message|tx_pending)\(|\bsbx_digi_\w+\(|\bsbx_ax25_\w+\(", asx),

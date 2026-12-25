@@ -242,6 +242,12 @@ ALLOWED = {
     "apps/xara/xara_tx.c": {
         "xara_tx_poll": ("apps/xara/xara.c", "xara_task"),
     },
+    # SmartBeacon's movement decision (#13, f32) runs in aprs_rx.c's
+    # aprs_task (VFP), which calls aprs_smart_vfp(); the gui task reads only
+    # the plain-int flag it sets
+    "app/aprs_tx.c": {
+        "aprs_smart_vfp": ("app/aprs_rx.c", "aprs_task"),
+    },
 }
 
 # functions run through aprs_rx's hook (app/aprs_rx.h struct aprs_rx_hook:
