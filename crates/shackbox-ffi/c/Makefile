@@ -18,7 +18,8 @@ test: test_host test_wspr test_ft8 test_rtty test_hell test_fmhell test_vara_rx 
 	./test_ardop
 	./test_psk
 	./test_acars
-./test_selcal ./test_nwrsame
+	./test_selcal
+	./test_nwrsame
 	./test_sat
 	./test_satup
 	./test_sstv
