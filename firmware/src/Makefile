@@ -977,6 +977,11 @@ TESTS += tx_bands tx_bands_420
 export TEST_SRC_tx_bands := drivers/tx_guard.c
 export TEST_SRC_tx_bands_420 := -DTX_GUARD_70CM_FROM_420=1 drivers/tx_guard.c
 
+# test_radio_desc: what the IC-705 is (bands, keys, dials, screen) against
+# the drivers themselves, and what is known of the IC-9700 (docs/ports/)
+TESTS += radio_desc
+export TEST_SRC_radio_desc := -Iboard/ic705 board/radio_desc.c board/ic705/radio_desc.c board/ic9700/radio_desc.c drivers/radio_band.c drivers/rx800.c
+
 # transmit phase 3's host tests (docs/TX_STATUS.md), each on the shared
 # path with tx_guard's own decisions and, when its PC build is there,
 # shackbox-modes' own transmitter (as test_psk_tx), else a stand-in.
