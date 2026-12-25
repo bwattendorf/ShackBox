@@ -75,6 +75,7 @@ enum gen_tx_kind {
     GEN_TX_FDV,                         /* FreeDV (modes/fdv.c, VA3BPF's #71): its bench lock only; the
                                            operator's PTT keys it in FreeDV, tx_guard refuses while locked
                                            (tx_guard_fdv_locked) */
+    GEN_TX_DIGI,                        /* the APRS digipeater (app/aprs_digi.c): a repeated UI frame */
     GEN_TX_KINDS
 };
 
@@ -166,6 +167,13 @@ enum gen_tx_kind {
  * hold when it is 1 */
 #ifndef GEN_TX_BENCH_FDV
 #define GEN_TX_BENCH_FDV 0
+#endif
+/* the APRS digipeater (app/aprs_digi.c, #13): an unattended repeat of a
+ * heard UI frame, only in band (6 m and up by default) and FM; locked
+ * until its bench check (docs/TX_STATUS.md: a second radio decoding the
+ * repeat, deviation and spectrum) */
+#ifndef GEN_TX_BENCH_DIGI
+#define GEN_TX_BENCH_DIGI 0
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };

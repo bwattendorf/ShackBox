@@ -906,7 +906,10 @@ def main():
         if name == "app/aprs_ui.c":
             bad = sorted(set(bad) - {"aprs_tx_beacon", "aprs_tx_poll", "aprs_tx_stop", "aprs_tx_status",
                                      "aprs_tx_timer_start", "aprs_tx_timer_stop", "aprs_tx_timer_on",
-                                     "aprs_tx_timer_minutes"})
+                                     "aprs_tx_timer_minutes",
+                                     # #13: the TX+ popup's SmartBeacon keys and the refusal text
+                                     "aprs_tx_smart_start", "aprs_tx_smart_stop", "aprs_tx_smart_on",
+                                     "gen_tx_why_tr", "STR_APRS_TXPLUS", "STR_APRS_TX_SETUP"})
         ok(not bad, "%s (APRS, receive only) names transmit: %s" % (name, ", ".join(bad)))
         ok(not re.search(r"\bradio_want_(hz|mode)\s*=", s), "%s tunes behind radio_request()" % name)
     an = strip_comments((root / "app/aprs_note.c").read_text(errors="replace"))
@@ -2802,7 +2805,7 @@ def main():
     ok(gp.exists(), "app/gen_tx.c is there")
     gt = strip_comments(gp.read_text()) if gp.exists() else ""
     gh = (root / "app/gen_tx.h").read_text() if (root / "app/gen_tx.h").exists() else ""
-    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS", "SWEEP", "BBS", "TBEACON"):
+    for k in ("FT8", "WSPR", "PSK", "RTTY", "FSKHELL", "APRS", "SWEEP", "BBS", "TBEACON", "DIGI"):
         ok(re.search(r"#define GEN_TX_BENCH_%s\s+0\b" % k, gh) is not None,
            "gen_tx.h: GEN_TX_BENCH_%s 0 (locked until its bench check)" % k)
     arm = body(gt, "gen_tx_arm")
@@ -3183,12 +3186,15 @@ def main():
         rel = p.relative_to(root).as_posix()
         if rel not in ("app/aprs_tx.c", "app/aprs_ui.c") and "sim" not in p.parts:
             ok(not re.search(r"\baprs_tx_beacon\(", s2), "%s sends an APRS beacon (the APRS page's BEACON only)" % rel)
-        if rel not in ("app/aprs_tx.c", "app/pkt_link.c") and "sim" not in p.parts:
+        if rel not in ("app/aprs_tx.c", "app/pkt_link.c", "app/aprs_digi.c") and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_aprs_(tx_\w+|send_\w+|set_call|set_path|set_deviation|set_txdelay)\(", s2),
-               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c only)" % rel)
+               "%s runs or loads APRS's modulator (aprs_tx.c, pkt_link.c, aprs_digi.c only)" % rel)
         if rel != "app/pkt_link.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_ax25_(set_call|listen|connect|send|tick)\(|\bsbx_axsw_\w+\(|\bsbx_bbs_(enable|poll)\(", s2),
                "%s runs the AX.25 link (pkt_link.c only)" % rel)
+        if rel != "app/aprs_digi.c" and "sim" not in p.parts:
+            ok(not re.search(r"\bsbx_digi_\w+\(", s2),
+               "%s runs the APRS digipeater (app/aprs_digi.c only)" % rel)
     au2 = strip_comments((root / "app/aprs_ui.c").read_text(errors="replace"))
     ok("aprs_tx_beacon()" in body(au2, "on_beacon") and
        all("aprs_tx_beacon(" not in body(au2, f) for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
@@ -3202,6 +3208,53 @@ def main():
                 and "sim" not in p.parts:
             ok(not re.search(r"\baprs_tx_timer_start\(|\baprs_timer_start\(", s2),
                "%s starts the timed beacon (the APRS page's TIMER only)" % rel)
+
+    # -- the APRS digipeater (app/aprs_digi.c, #13): a station under
+    #    automatic control, so OFF by default, in band and FM only, through
+    #    gen_tx's FREQ carrier with TXG_SRC_DIGI's limits; armed only by the
+    #    DIGI key (a touch), Transmit OFF refused first; the library work and
+    #    keying only in aprs_digi_vfp (aprs_rx's aprs_task, VFP), the
+    #    modulator loaded only in the mode's start callback; no keying of its
+    #    own; turned off on Transmit OFF or the arming lost
+    dp = root / "app/aprs_digi.c"
+    ok(dp.exists(), "app/aprs_digi.c is there")
+    dsx = strip_comments(dp.read_text()) if dp.exists() else ""
+    ok(re.search(r"digi_mode = \{[^}]*\.kind\s*=\s*GEN_TX_DIGI,[^}]*\.src\s*=\s*TXG_SRC_DIGI,[^}]*"
+                 r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", dsx) is not None,
+       "aprs_digi.c: the digipeater's mode: GEN_TX_DIGI lock, TXG_SRC_DIGI, FREQ, FM only")
+    dset = body(dsx, "aprs_digi_set")
+    ok(0 <= dset.find("tx_guard_enabled()") < dset.find("TXG_TX_OFF") < dset.find("gen_tx_arm(GEN_TX_DIGI)"),
+       "aprs_digi_set(): Transmit OFF refused first, then arms GEN_TX_DIGI")
+    ok(re.findall(r"\bgen_tx_start\(([^)]*)\)", dsx) == ["&digi_mode, radio.hz, radio.mode"],
+       "aprs_digi.c starts only by gen_tx_start(&digi_mode, radio.hz, radio.mode)")
+    ok(not re.search(r"\bradio_tx_ask\(|\bradio_tx_digital\b|\bradio_want_tx\s*=|\bradio_tx_audio_\w+\(", dsx),
+       "aprs_digi.c asks, stops and switches the modulator only through gen_tx")
+    # the modulator calls only in the mode's start callback (the voc task)
+    dstart = body(dsx, "digi_start")
+    ok(all(c in dstart for c in re.findall(r"\bsbx_aprs_\w+\(", dsx)) and "sbx_aprs_tx_pending(" in dstart,
+       "aprs_digi.c: the modulator (sbx_aprs_*) is loaded only in the start callback")
+    # the digipeater library (sbx_digi_*) only in aprs_digi_vfp; its callers
+    # are only aprs_rx.c's aprs_task (test_tx_fp.py checks the VFP side)
+    dvfp = body(dsx, "aprs_digi_vfp")
+    ok(all(c in dvfp for c in re.findall(r"\bsbx_digi_\w+\(", dsx)) and "sbx_digi_set_frequency(" in dvfp,
+       "aprs_digi.c: the digipeater library (sbx_digi_*) is called only in aprs_digi_vfp()")
+    ok(re.search(r"!tx_guard_enabled\(\)\s*\|\|\s*!gen_tx_armed\(GEN_TX_DIGI\)", dvfp) is not None,
+       "aprs_digi_vfp(): off on Transmit OFF or the arming lost (the watchdog, another mode)")
+    ok("aprs_digi_vfp()" in body(arx, "aprs_task")
+       and len(re.findall(r"\baprs_digi_vfp\s*\(", arx)) == len(re.findall(r"\baprs_digi_vfp\s*\(", body(arx, "aprs_task"))),
+       "aprs_rx.c: aprs_digi_vfp() called only from aprs_task (the VFP task)")
+    # the DIGI key arms it on a touch (aprs_digi_set), never by itself
+    ok("aprs_digi_set(" in au2
+       and all("aprs_digi_set(" not in body(au2, f)
+               for f in ("aprs_ui_update", "notices", "draw_status", "aprs_ui_build")),
+       "aprs_ui.c: the digipeater set only on a touch, never by itself")
+    ok("aprs_digi_off()" in body(au2, "aprs_ui_closed"),
+       "aprs_ui.c: the digipeater turned off when the page closes")
+    for p, s2 in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/aprs_digi.c", "app/aprs_ui.c", "app/aprs_rx.c") and "sim" not in p.parts:
+            ok(not re.search(r"\baprs_digi_(set|vfp|off)\(", s2),
+               "%s drives the APRS digipeater (the APRS page only)" % rel)
 
     # -- the packet link and BBS (app/pkt_link.c, docs/BBS.md; Bruce
     #    2026-12-18: automatic control under 97.221): on gen_tx's FREQ

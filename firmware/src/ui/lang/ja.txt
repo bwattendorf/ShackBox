@@ -1546,6 +1546,16 @@ APRS_NOTE_MSG=%s からメッセージ: %s
 APRS_NOTE_NEAR=%s が近くにいます: %u.%u km
 APRS_NOTE_FREQ=%s の周波数 %s: QSY で受信
 APRS_NOTE_QSY=%s が %s への QSY を要求: QSY で受信
+APRS_TXPLUS=送信+
+APRS_TX_SETUP=APRS 送信
+APRS_SMART_BEACON=スマートビーコン
+APRS_DIGIPEATER=デジピーター
+APRS_OFF=オフ
+APRS_ON=オン
+APRS_FILLIN=フィルイン
+APRS_WIDE=ワイド
+APRS_SMART_HELP=移動中は頻繁に、停止中は少なく、曲がると送信
+APRS_DIGI_HELP=受信した信号を中継 (6m 以上、FM)。ベンチ確認までオフ
 
 # src/app/wspr_ui.c
 WSPR_WSPR_CAN_T_TUNE=WSPR: そこには同調できません

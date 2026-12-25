@@ -313,6 +313,24 @@ alone stops itself soon. Icom's own behaviour was looked at only for the
 order of magnitude of such limits (its TOT is 3 min by default); no Icom
 code or data is used.
 
+The APRS digipeater's key-up-to-key-up gap is **0 on purpose** (the
+`TXG_SRC_DIGI` row above): a digipeater is meant to repeat a heard frame
+promptly, not hold it. This is a conscious decision, recorded here after
+the digipeater safety review (finding L2). It is safe to leave at 0 because
+the duty is already bounded without a gap: the per-hour budget is 30 and
+the key-down max is 5 s, so the digipeater can key at most 30 × 5 s =
+150 s an hour, about 4 % duty, whatever the traffic; the digipeater also
+holds only one frame at a time (it drops a new one while one is pending),
+listens before it transmits (it does not key over a busy channel —
+`radio.squelch_open`, the app's own check ahead of `tx_guard`, review
+finding M1), and the operator watchdog stops it after Auto TX minutes with
+no touch. If bench or on-air experience shows a gap is wanted, the clean
+way to add one is the `gap_s` field of the `TXG_SRC_DIGI` row in
+`src/drivers/tx_guard.c tx_guard_rules[]` (0 → the seconds wanted); that
+is a `tx_guard` limit and is the operator's/owner's call, not changed by
+the review-fix work. `test_aprs_tx.c` (`digi_rate_bound`) guards the
+budget and key-down that keep the duty bounded while the gap is 0.
+
 ## 4. Open items found in the audit (not changed here)
 
 - Console `tx on`, `ft8 unlock` and the raw `tx subcmd` / `tx sub`

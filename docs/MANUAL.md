@@ -1637,7 +1637,25 @@ DIGITAL > APRS: APRS receive on 144.390 MHz FM (**TUNE** goes there).
 **LIST** and **RADAR** (the stations around your GPS position; **IN** and
 **OUT** set its range). **BEACON** (one position beacon) and **TIMER**
 (a beacon every 5 to 60 minutes) are **locked** until their bench check.
-The page also points out:
+**TX+** opens a small transmit panel with two more:
+
+- **Smart beacon** (on/off): instead of a fixed timer, it sends your
+  position when you are moving and holds back when you are parked, with an
+  extra beacon on a sharp turn (the usual SmartBeaconing rule). It uses the
+  GPS speed and heading, your call and beacon text from SET, and the same
+  guarded transmit path as the beacon.
+- **Digipeater** (Off / Fill-in / Wide): repeats the frames it hears by the
+  new-N rule (Fill-in handles `WIDE1-1`; Wide handles `WIDEn-N` up to 2). It
+  only keys in band (6 m and up) and in FM, only when the channel is free
+  and the frame is new, and it answers to your call (SET > My Station). It
+  is a station under automatic control, so it stops after the Auto TX
+  minutes without a touch (SET > Function), like the beacon; a full
+  unattended digipeater (Part 97.221) is a later decision.
+
+One automatic transmit runs at a time: starting a beacon stops the
+digipeater, and the other way round. Both are **OFF at every power-on** and
+**locked** until their bench check. The page closing stops them. The page
+also points out:
 
 - **A frequency heard** in a beacon or a "QSY" message: a note, and for 2
   minutes the TUNE key reads **QSY** (amber); touch it to listen there (the
@@ -1648,7 +1666,9 @@ The page also points out:
 
 The same notice is not repeated within 30 minutes. Status: the page
 **Tested on the radio** (earlier build); the notices and QSY: **PC-tested,
-radio check pending**; BEACON and TIMER: **Transmit: bench only** (locked).
+radio check pending**; BEACON, TIMER, **Smart beacon** and the
+**Digipeater**: **Transmit: bench only** (locked), not yet tried on a
+radio.
 
 #### BBS
 
