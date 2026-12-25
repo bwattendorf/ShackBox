@@ -20,6 +20,7 @@ pub mod journal;
 pub mod mode;
 pub mod record;
 pub mod status;
+pub mod worked;
 
 /// A fixed-capacity, upper-case, printable-ASCII text field.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
