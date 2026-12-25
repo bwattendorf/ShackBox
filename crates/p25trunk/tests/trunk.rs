@@ -620,3 +620,100 @@ fn grant_outside_rx_range_is_not_tuned() {
         })
     );
 }
+
+#[test]
+fn explicit_grant_update_follows_the_transmit_channel() {
+    // An explicit grant update carries separate transmit and receive
+    // channels; the follower tunes to the transmit channel (the site's
+    // downlink, what a receiver hears), not the receive channel.
+    let (mut t, now) = setup();
+    cc(
+        &mut t,
+        now + 10,
+        &[grant_update_explicit(0, 0x1000 | 40, 0x1000 | 60, 100)],
+    );
+    assert_eq!(
+        t.take_tune(),
+        Some(Tune {
+            freq_hz: voice_freq(40),
+            kind: TuneKind::Voice,
+            tg: 100,
+            src: 0,
+        }),
+        "tunes the transmit channel, not the receive channel"
+    );
+    let ev = events(&mut t);
+    assert!(ev.contains(&Event::Grant {
+        tg: 100,
+        src: 0,
+        channel: Channel(0x1000 | 40),
+        freq_hz: voice_freq(40),
+        svc: 0,
+    }));
+    // The call still ends and returns to the control channel as usual.
+    t.on_frame(nid(duid::LDU1), now + 20);
+    t.poll(now + 20 + 5000);
+    assert_eq!(t.take_tune().map(|x| x.kind), Some(TuneKind::Control));
+}
+
+#[test]
+fn explicit_update_locked_out_group_not_followed() {
+    // An explicit update for a locked-out talkgroup is reported but never
+    // tuned.
+    let (mut t, now) = setup();
+    cc(
+        &mut t,
+        now + 10,
+        &[grant_update_explicit(0, 0x1000 | 40, 0x1000 | 60, 300)], // 300 is locked out
+    );
+    assert_eq!(t.take_tune(), None, "locked-out group not tuned");
+    assert!(events(&mut t)
+        .iter()
+        .any(|e| matches!(e, Event::Grant { tg: 300, .. })));
+}
+
+#[test]
+fn explicit_update_into_cellular_is_refused() {
+    // A control channel whose explicit grant update points at a US cellular
+    // frequency (47 CFR 15.121) is never tuned, even through the explicit
+    // update path, and is reported as blocked.
+    let mut t = Trunk::new();
+    assert!(t.add_control(CC1));
+    t.add_talkgroup(100, 5, false);
+    t.start(0);
+    t.take_tune();
+    // Identifier 4, channel 0 -> 869.500 MHz (cellular downlink).
+    cc(
+        &mut t,
+        10,
+        &[
+            iden_vu(4, 869_500_000, 12_500, false),
+            grant_update_explicit(0, 0x4000, 0x4001, 100),
+        ],
+    );
+    assert_eq!(t.take_tune(), None, "cellular never tuned");
+    assert!(events(&mut t).contains(&Event::Blocked {
+        tg: 100,
+        freq_hz: 869_500_000,
+    }));
+}
+
+#[test]
+fn cellular_edges_refused_on_every_path() {
+    // The two US cellular blocks (824..849 and 869..894 MHz) are refused as
+    // control channels, as tunable frequencies, and the edges are inclusive.
+    let mut t = Trunk::new();
+    for &f in &[824_000_000, 849_000_000, 869_000_000, 894_000_000] {
+        assert!(t.is_blocked(f), "{f} is inside a cellular block");
+        assert!(!t.is_tunable(f), "{f} is never tunable");
+        assert!(!t.add_control(f), "{f} refused as a control channel");
+    }
+    // Just outside each block is allowed.
+    for &f in &[823_999_999, 849_000_001, 868_999_999, 894_000_001] {
+        assert!(!t.is_blocked(f), "{f} is outside the cellular blocks");
+    }
+    // An operator block cannot remove the cellular deny.
+    assert!(t.add_blocked(900_000_000, 901_000_000));
+    assert!(t.is_blocked(869_500_000), "cellular deny still stands");
+    assert!(t.is_blocked(900_500_000), "the added block applies too");
+}
