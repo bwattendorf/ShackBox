@@ -2621,6 +2621,18 @@ there once at the first start and the old ones renamed `*.OLD`, so there is
 one copy to edit. A folder's files are also found in their old place in
 `\IC-705` if they are still there.
 
+### If the card has a problem
+
+ShackBox expects the card to come and go. If the card is missing, pulled out
+while you are using it, full, write-protected, or a file on it is empty or
+damaged, the radio and its apps say what is wrong in a plain line and keep
+running: nothing freezes, and nothing that was already saved is lost. A page
+that cannot read a file shows its own note — for example the SAT page says a
+satellite file is too big or missing — instead of going blank, and a page
+that cannot save (a full or write-protected card) says so and stays on
+screen. Put a good card back in, or fix the file on a PC, then open the page
+again.
+
 ### Files you can edit
 
 Write them on a PC as plain text (UTF-8 or ASCII), with the card out of the
