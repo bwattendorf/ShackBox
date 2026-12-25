@@ -59,6 +59,7 @@
 #include "cp_card.h"
 #include "cp_call.h"
 #include "cp_list.h"
+#include "cp_tune.h"
 #include "dvdir_card.h"
 #include "hs_card.h"
 #include "call_log.h"
@@ -874,6 +875,7 @@ static void card_poll(void)
     cp_card_poll();                     /* CODEPLUG.BIN: a new one opened and checked, a part a turn (cp_card.h) */
     cp_call_poll();                     /* the callers asked of the code plug (cp_call.h) */
     cp_list_poll();                     /* MENU > DIGITAL > CODE PLUG: its lists, when asked (cp_list.h) */
+    cp_tune_watch();                    /* a receive-only code plug channel's refusal let go once tuned off it */
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     dvdir_card_poll();                  /* DV GW SETUP's LIST: DVDIR.BIN while the page is open (dvdir_card.h) */
     call_log_poll();

@@ -2705,6 +2705,17 @@ enum str_id {
     STR_CP_CALL_PROMPT,
     STR_CP_PICKED,
     STR_CP_NOTE,
+    STR_CP_TUNED,
+    STR_CP_TUNED_RX,
+    STR_CP_CANNOT_TUNE,
+    STR_CP_NOT_SET,
+    STR_CP_N_SHIFT,
+    STR_CP_N_TONE,
+    STR_CP_N_DV,
+    STR_CP_N_ROUTE,
+    STR_CP_N_NARROW,
+    STR_CP_N_AUTO,
+    STR_CP_TRANSMITTING,
     STR_N
 };
 
@@ -5409,6 +5420,17 @@ enum str_id {
 #define STR_CP_CALL_PROMPT_EN "Callsign or its first letters (empty: all)"
 #define STR_CP_PICKED_EN "CH %u %s; site %s. %s"
 #define STR_CP_NOTE_EN "Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit."
+#define STR_CP_TUNED_EN "Tuned CH %u %s"
+#define STR_CP_TUNED_RX_EN "Tuned CH %u %s: receive only (its TX is off)"
+#define STR_CP_CANNOT_TUNE_EN "The radio cannot receive CH %u %s"
+#define STR_CP_NOT_SET_EN "; not set: %s"
+#define STR_CP_N_SHIFT_EN "shift"
+#define STR_CP_N_TONE_EN "tone"
+#define STR_CP_N_DV_EN "DV code or destination"
+#define STR_CP_N_ROUTE_EN "D-STAR route"
+#define STR_CP_N_NARROW_EN "narrow FM"
+#define STR_CP_N_AUTO_EN "the Auto Repeater adds a shift (SET > Function)"
+#define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8113,6 +8135,17 @@ static const char *const lang_key_names[STR_N] = {
     "CP_CALL_PROMPT",
     "CP_PICKED",
     "CP_NOTE",
+    "CP_TUNED",
+    "CP_TUNED_RX",
+    "CP_CANNOT_TUNE",
+    "CP_NOT_SET",
+    "CP_N_SHIFT",
+    "CP_N_TONE",
+    "CP_N_DV",
+    "CP_N_ROUTE",
+    "CP_N_NARROW",
+    "CP_N_AUTO",
+    "CP_TRANSMITTING",
 };
 #endif
 

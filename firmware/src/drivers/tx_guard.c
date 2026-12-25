@@ -30,6 +30,7 @@ static const char *const why_text[TXG_WHY_N] = {
     [TXG_TX_FREQ] = "no usable TX frequency (duplex/dTX/SPLIT)",
     [TXG_BUSY] = "busy channel",
     [TXG_VOX_MODE] = "VOX: voice modes only",
+    [TXG_CP_RX_ONLY] = "code plug channel: receive only",
 };
 
 const char *tx_guard_why_text(int why)
@@ -1092,6 +1093,20 @@ int tx_guard_rx_page(void)
     return rx_page;
 }
 
+/* a code plug channel with its TX off has the receiver: everything
+ * refused. 0 at power-on (.bss) and tx_guard_init */
+static volatile uint8_t cp_rx;
+
+void tx_guard_set_cp_rx(int on)
+{
+    cp_rx = on != 0;
+}
+
+int tx_guard_cp_rx(void)
+{
+    return cp_rx;
+}
+
 /* FreeDV unlocked from the USB console (gen_tx_unlock). 0 at power-on (.bss) and tx_guard_init */
 static volatile uint8_t fdv_open;
 
@@ -1203,6 +1218,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
+              : cp_rx ? TXG_CP_RX_ONLY                          /* a code plug channel, its TX off */
               : mode == RADIO_FDV && tx_guard_fdv_locked() ? TXG_LOCKED     /* FreeDV: bench lock */
               : src == TXG_SRC_VOX && !tx_guard_vox_mode(mode, digital) ? TXG_VOX_MODE  /* VOX: voice only */
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY || src == TXG_SRC_VOX) && ptt_lock
@@ -1595,6 +1611,7 @@ void tx_guard_init(void)
     rx_only = 0;
     dsb = 0;
     rx_page = 0;
+    cp_rx = 0;
     fdv_open = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;

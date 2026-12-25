@@ -11,9 +11,13 @@
  *          off, or no fix: said, nothing listed);
  *   MORE   the next page (after the last: the first again); MULTI moves
  *          the row picked, a page at a time past either end.
- * A channel touched is picked: its name, comment and site shown, and
- * (cp_tune.h) the radio set to it through its own setters. The return key
- * and EXIT go back to the DIGITAL list. Nothing is allocated. */
+ * A channel touched is picked: the radio set to it through its own
+ * setters (cp_tune.h: frequency, mode, shift, tone, the DV codes and
+ * destination, D-STAR's route), what could not be set said, its name,
+ * site and comment shown. A channel whose TX is off is receive only
+ * while the radio is on it; every other key-up is tx_guard's as ever.
+ * Not while transmitting (said). The return key and EXIT go back to the
+ * DIGITAL list. Nothing is allocated. */
 #ifndef CP_UI_H
 #define CP_UI_H
 

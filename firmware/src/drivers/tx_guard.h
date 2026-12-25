@@ -54,6 +54,7 @@ enum tx_guard_why {
     TXG_TX_FREQ,                        /* duplex/dTX/SPLIT: no transmit frequency to be had, or the LO not there (radio.c) */
     TXG_BUSY,                           /* Busy Lockout on, and the channel busy (FM, DV): tx_guard_set_bcl */
     TXG_VOX_MODE,                       /* VOX outside the voice modes, or a data mode: tx_guard_vox_mode */
+    TXG_CP_RX_ONLY,                     /* a code plug channel whose TX is off has the receiver: tx_guard_set_cp_rx */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -631,6 +632,21 @@ int tx_guard_dsb_mode(int mode);
  * Any task (a byte). */
 void tx_guard_set_rx_page(int on);
 int tx_guard_rx_page(void);
+
+/* A code plug channel whose TX is off (MENU > DIGITAL > CODE PLUG,
+ * app/cp_tune.h): while it has the receiver every keying is refused,
+ * TXG_CP_RX_ONLY, in every mode, whoever keys, after Transmit OFF, the
+ * region hold, the test FPGA, DSB/ISB and the receive-only pages. The
+ * code plug only ever narrows: a channel whose TX is on is still held to
+ * the band plan, the power cap and every other rule here at each key-up.
+ *   tx_guard_set_cp_rx  app/cp_tune.c only: 1 before the radio is tuned
+ *                       to such a channel, 0 when another channel is
+ *                       picked or the radio is tuned off it. 0 at
+ *                       power-on and tx_guard_init (not saved)
+ *   tx_guard_cp_rx      it is set
+ * Any task (a byte). */
+void tx_guard_set_cp_rx(int on);
+int tx_guard_cp_rx(void);
 
 /* FreeDV transmit (RADIO_FDV), bench-locked: while locked every keying in
  * FreeDV is refused, TXG_LOCKED, whoever keys (the PTTs, the console,

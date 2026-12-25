@@ -1436,6 +1436,27 @@ def main():
     ok(re.search(r"if\s*\(\s*tx_guard_rx_page\(\)\s*&&\s*!tx_cut\s*\)\s*\{[^}]*tx_cut\s*=\s*1",
                  body(radio, "tx_poll")) is not None,
        "tx_poll(): a receive-only page opened cuts a transmission")
+    # -- a code plug channel whose TX is off (app/cp_tune.c): refused as a
+    # receive-only page is, set before the radio is tuned there
+    ok(re.search(r":\s*cp_rx\s*\?\s*TXG_CP_RX_ONLY\b", chain) is not None,
+       "tx_guard_may_key(): a receive-only code plug channel refuses (TXG_CP_RX_ONLY), for every source")
+    ok(0 <= chain.find("TXG_RX_PAGE") < chain.find("TXG_CP_RX_ONLY") < chain.find("tx_guard_latched()"),
+       "tx_guard_may_key(): TXG_CP_RX_ONLY after the receive-only page, before the latches")
+    ok(re.search(r"static volatile uint8_t cp_rx\s*;", guard) is not None
+       and re.search(r"cp_rx\s*=\s*0\s*;", body(guard, "tx_guard_init")) is not None,
+       "tx_guard.c: cp_rx not set at power-on (0) and tx_guard_init")
+    cpt = strip_comments((root / "app/cp_tune.c").read_text())
+    ct = body(cpt, "cp_tune")
+    i_lock, i_req = ct.find("tx_guard_set_cp_rx(tx_off)"), ct.find("radio_request(hz, mode)")
+    ok(0 <= i_lock < i_req, "cp_tune(): the receive-only refusal set before the radio is tuned there")
+    ok(not re.search(r"\btx_guard_set_(enabled|max_power|region|bench4m|four_m|rx_only|rx_page)\b|\bdv_tx_unlock\b|"
+                     r"\btx_guard_unlock\b", cpt),
+       "cp_tune.c changes no transmit switch, power cap, region or lock")
+    for p, s in files.items():
+        rel = p.relative_to(root).as_posix()
+        if rel not in ("app/cp_tune.c", "drivers/tx_guard.c"):
+            ok(not re.search(r"\btx_guard_set_cp_rx\(", s), "%s sets the code plug's receive-only refusal (cp_tune.c only)" % rel)
+            ok(not re.search(r"\bcp_rx\s*=", s), "%s writes cp_rx" % rel)
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()

@@ -4,6 +4,7 @@
 #include "task.h"
 #include "cp_card.h"
 #include "cp_list.h"
+#include "cp_tune.h"
 #include "cp_ui.h"
 #include "dig_ui.h"
 #include "gps.h"
@@ -377,11 +378,51 @@ static void draw_detail(void)
     lv_label_set_text(u.detail, t);
 }
 
-/* a channel's answer: picked */
+/* ", " and @b after what @t holds */
+static void join(char *t, int size, const char *b)
+{
+    int n = lv_strlen(t);
+
+    lv_snprintf(t + n, size - n, "%s%s", n ? ", " : "", b);
+}
+
+/* a channel's answer: picked, the radio set to it (cp_tune.h), said */
 static void picked(const struct sbx_cp_channel *c)
 {
+    char t[200], parts[120] = "";
+    unsigned ns = 0;
+    int n;
+
     u.ch = *c;
     u.dirty = 1;
+    if ((n = cp_tune(c, &ns)) != 0) {
+        if (n == -2)
+            lv_snprintf(t, sizeof t, "%s", tr(STR_CP_TRANSMITTING));
+        else
+            lv_snprintf(t, sizeof t, tr(STR_CP_CANNOT_TUNE), c->ch, c->name);
+        say(t);
+        menu_ui_note(t);
+        return;
+    }
+    lv_snprintf(t, sizeof t, (c->flags & SBX_CP_FLAG_TX_OFF) || !c->tx_hz ? tr(STR_CP_TUNED_RX) : tr(STR_CP_TUNED),
+                c->ch, c->name);
+    if (ns & CPT_N_SHIFT)
+        join(parts, sizeof parts, tr(STR_CP_N_SHIFT));
+    if (ns & CPT_N_TONE)
+        join(parts, sizeof parts, tr(STR_CP_N_TONE));
+    if (ns & CPT_N_DV)
+        join(parts, sizeof parts, tr(STR_CP_N_DV));
+    if (ns & CPT_N_ROUTE)
+        join(parts, sizeof parts, tr(STR_CP_N_ROUTE));
+    if (ns & CPT_N_NARROW)
+        join(parts, sizeof parts, tr(STR_CP_N_NARROW));
+    if (ns & CPT_N_AUTO)
+        join(parts, sizeof parts, tr(STR_CP_N_AUTO));
+    n = lv_strlen(t);
+    if (parts[0])
+        lv_snprintf(t + n, sizeof t - n, tr(STR_CP_NOT_SET), parts);
+    say(t);
+    menu_ui_note(t);
 }
 
 void cp_ui_update(void)
