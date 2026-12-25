@@ -2611,8 +2611,6 @@ enum str_id {
     STR_STN_SRC_SENT,
     STR_STN_SRC_CONTACT,
     STR_STN_SRC_PEOPLE,
-    STR_STN_SRC_IDS,
-    STR_STN_SRC_STATIONS,
     STR_STN_SRC_PREFIX,
     STR_STN_AGO_NOW,
     STR_STN_AGO_MIN,
@@ -5381,8 +5379,6 @@ enum str_id {
 #define STR_STN_SRC_SENT_EN "sent"
 #define STR_STN_SRC_CONTACT_EN "your contact"
 #define STR_STN_SRC_PEOPLE_EN "code plug"
-#define STR_STN_SRC_IDS_EN "IDS.BIN"
-#define STR_STN_SRC_STATIONS_EN "STATIONS.CSV"
 #define STR_STN_SRC_PREFIX_EN "call prefix"
 #define STR_STN_AGO_NOW_EN "just now"
 #define STR_STN_AGO_MIN_EN "%d min ago"
@@ -8151,8 +8147,6 @@ static const char *const lang_key_names[STR_N] = {
     "STN_SRC_SENT",
     "STN_SRC_CONTACT",
     "STN_SRC_PEOPLE",
-    "STN_SRC_IDS",
-    "STN_SRC_STATIONS",
     "STN_SRC_PREFIX",
     "STN_AGO_NOW",
     "STN_AGO_MIN",

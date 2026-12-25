@@ -1,6 +1,7 @@
 /* The station page's words: see stn_text.h */
 #include "lang.h"
 #include "lib.h"
+#include "sd_paths.h"
 #include "shackbox_lookup.h"
 #include "stn_text.h"
 #include "timeset.h"
@@ -31,15 +32,15 @@ static void date_text(uint32_t unix_s, char *out, int size)
 void stn_from_text(struct stn_from f, uint32_t now, char *out, int size)
 {
     static const uint16_t names[] = { [STN_S_SENT] = STR_STN_SRC_SENT, [STN_S_CONTACT] = STR_STN_SRC_CONTACT,
-                                      [STN_S_PEOPLE] = STR_STN_SRC_PEOPLE, [STN_S_IDS] = STR_STN_SRC_IDS,
-                                      [STN_S_STATIONS] = STR_STN_SRC_STATIONS, [STN_S_PREFIX] = STR_STN_SRC_PREFIX };
+                                      [STN_S_PEOPLE] = STR_STN_SRC_PEOPLE, [STN_S_PREFIX] = STR_STN_SRC_PREFIX };
     char t[24] = "";
     int n = 0;
 
     out[0] = 0;
     if (f.src == STN_S_NONE || f.src > STN_S_PREFIX)
         return;
-    ADD("%s", f.src == STN_S_ONLINE ? sbx_lookup_name(f.svc) : tr_id(names[f.src]));
+    ADD("%s", f.src == STN_S_ONLINE ? sbx_lookup_name(f.svc)
+              : f.src == STN_S_IDS ? IDS_FILE : f.src == STN_S_STATIONS ? STATIONS_FILE : tr_id(names[f.src]));
     if (!f.at)
         return;
     if ((f.src == STN_S_SENT || f.src == STN_S_ONLINE) && now >= f.at)
@@ -235,7 +236,7 @@ void stn_row(const struct stn_view *v, int row, struct stn_row *out)
 
 void stn_looked(const struct stn_view *v, char *out, int size)
 {
-    static const uint16_t src[] = { STR_STN_SRC_PEOPLE, STR_STN_SRC_IDS, STR_STN_SRC_STATIONS };
+    const char *src[] = { tr(STR_STN_SRC_PEOPLE), IDS_FILE, STATIONS_FILE };
     static const uint16_t st[] = { [STN_ST_WAIT] = STR_STN_ST_WAIT, [STN_ST_FOUND] = STR_STN_ST_FOUND,
                                    [STN_ST_MISS] = STR_STN_ST_MISS, [STN_ST_NOFILE] = STR_STN_ST_NOFILE,
                                    [STN_ST_BAD] = STR_STN_ST_BAD, [STN_ST_NOID] = STR_STN_ST_NOID,
@@ -255,7 +256,7 @@ void stn_looked(const struct stn_view *v, char *out, int size)
     for (int k = STN_F_PLUG; k <= STN_F_STATIONS; k++) {
         int s = v->i->st[k];
 
-        ADD("%s%s: %s", n ? "; " : "", tr_id(src[k]), tr_id(st[s <= STN_ST_CHECKING ? s : 0]));
+        ADD("%s%s: %s", n ? "; " : "", src[k], tr_id(st[s <= STN_ST_CHECKING ? s : 0]));
     }
 }
 
