@@ -621,6 +621,134 @@ dependencies = [
 ]
 
 [[package]]
+name = "sbx-ffi-acars"
+version = "0.1.0"
+dependencies = [
+ "acars",
+ "cw",
+ "rtty",
+]
+
+[[package]]
+name = "sbx-ffi-ais"
+version = "0.1.0"
+dependencies = [
+ "ais",
+ "cw",
+]
+
+[[package]]
+name = "sbx-ffi-cwskim"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "skimmer",
+]
+
+[[package]]
+name = "sbx-ffi-dpmr"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "dpmr",
+]
+
+[[package]]
+name = "sbx-ffi-hamclock"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "lookups",
+]
+
+[[package]]
+name = "sbx-ffi-js8"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "js8",
+]
+
+[[package]]
+name = "sbx-ffi-jt9"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "detect",
+ "fst4w",
+ "ft8",
+ "jt65",
+ "jt9",
+ "marschat",
+ "msk144",
+ "olivia",
+ "vara",
+ "wspr",
+]
+
+[[package]]
+name = "sbx-ffi-morse"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "morse_trainer",
+]
+
+[[package]]
+name = "sbx-ffi-navtex"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "navtex",
+ "rtty",
+]
+
+[[package]]
+name = "sbx-ffi-pocsag"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "pocsag",
+]
+
+[[package]]
+name = "sbx-ffi-sat"
+version = "0.1.0"
+dependencies = [
+ "cw",
+]
+
+[[package]]
+name = "sbx-ffi-weather"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "track",
+ "weather",
+]
+
+[[package]]
+name = "sbx-ffi-wefax"
+version = "0.1.0"
+dependencies = [
+ "audio",
+ "cw",
+ "libm",
+ "wefax",
+]
+
+[[package]]
+name = "sbx-ffi-wlgw"
+version = "0.1.0"
+dependencies = [
+ "cw",
+ "wlgw",
+]
+
+[[package]]
 name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [
