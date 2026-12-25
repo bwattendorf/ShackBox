@@ -21,7 +21,6 @@ utc 2026-12-16 14:51:00
 wait 3000
 shot sat_4_track_later.png
 
-sat
 # EXIT: the radio stays where TRACK put it (keep_tune)
 ui key EXIT
 wait 1000

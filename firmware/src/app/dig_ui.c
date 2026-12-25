@@ -193,9 +193,9 @@ lv_obj_t *dig_page_key(struct dig_page *p, int y, int h, lv_event_cb_t cb, const
         return k;
     }
     l = ui_text(k, &ui_font_semi_12, UI_DIM, caption);
-    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 1);
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, h < 34 ? -2 : 1);    /* a low key: the fonts' own space let go */
     *value = ui_text(k, &ui_font_bold_16, UI_FG, "");
-    lv_obj_align(*value, LV_ALIGN_BOTTOM_MID, 0, -1);
+    lv_obj_align(*value, LV_ALIGN_BOTTOM_MID, 0, h < 34 ? 2 : -1);
     return k;
 }
 

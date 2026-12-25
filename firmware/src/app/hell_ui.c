@@ -331,7 +331,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     h.status = label(8, top + STATUS_Y, &ui_font_semi_12, UI_DIM, "");
     l = label(8, top + NOTE_Y, &ui_font_semi_12, UI_DIM,
               tr(STR_HELL_READ_A_REAL_FELD));
-    lv_obj_set_width(l, LV_HOR_RES - 16);
+    lv_obj_set_width(l, DIG_UI_KEYS_X - 12);          /* the return key beside it */
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     dig_page_key(&h.p, top + 2, KEY_H, on_mode, tr(STR_HELL_MODE), &h.mode_val);
     dig_page_key(&h.p, top + 2 + KEY_DY, KEY_H, on_auto, tr(STR_HELL_AUTO), &h.auto_val);

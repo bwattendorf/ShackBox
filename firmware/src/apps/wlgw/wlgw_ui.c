@@ -174,7 +174,7 @@ static void on_key_typed(lv_event_t *e)
 static void open_key_kbd(void)
 {
     lv_obj_t *kb;
-    int ph = LV_VER_RES - u.top - 4;
+    int ph = lv_obj_get_height(u.root) - u.top - 4;
 
     close_kbd();
     u.kbd_panel = ui_box(u.root, 0, u.top, LV_HOR_RES, ph);
@@ -297,7 +297,7 @@ static void on_return(lv_event_t *e)
 
 static void key(int i, int y)
 {
-    lv_obj_t *k = ui_box(u.root, DIG_UI_KEYS_X, y, DIG_UI_KEY_W, 34);
+    lv_obj_t *k = ui_box(u.root, DIG_UI_KEYS_X, y, DIG_UI_KEY_W, 33);
 
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
@@ -329,8 +329,8 @@ void wlgw_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_add_flag(u.list, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(u.list, LV_DIR_VER);
     for (int i = 0; i < KEYS; i++)
-        key(i, top + 4 + i * 38);
-    r = ui_box(root, DIG_UI_KEYS_X, LV_VER_RES - 6 - UI_POPUP_RETURN_H, DIG_UI_KEY_W, UI_POPUP_RETURN_H);
+        key(i, top + 4 + i * 36);
+    r = ui_box(root, DIG_UI_KEYS_X, UI_PAGE_RETURN_Y, DIG_UI_KEY_W, UI_POPUP_RETURN_H);
     ui_tile_style(r, UI_TILE_NORMAL);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, on_return, LV_EVENT_CLICKED, 0);
@@ -391,6 +391,7 @@ static void keys_draw(const struct wlgw_status *s)
 
     if (u.view == V_LIST) {
         lv_label_set_text(u.key_l[0], tr_id(bands[band_i].name));
+        lv_obj_set_style_text_font(u.key_l[1], &ui_font_semi_14, 0);
         lv_label_set_text(u.key_l[1], fams[fam_i].name ? fams[fam_i].name : tr(STR_WLGW_MODE));
         lv_label_set_text(u.key_l[2], s->job == WG_REFRESH ? tr(STR_WLGW_STOP) : tr(STR_WLGW_REFRESH));
         lv_label_set_text(u.key_l[3], tr(STR_WLGW_IMPORT));
@@ -398,6 +399,7 @@ static void keys_draw(const struct wlgw_status *s)
         return;
     }
     lv_label_set_text(u.key_l[0], tr(STR_WLGW_KEY));
+    lv_obj_set_style_text_font(u.key_l[1], &ui_font_semi_12, 0);     /* AUTO OFF, inside its key */
     lv_label_set_text(u.key_l[1], s->auto_refresh ? tr(STR_WLGW_AUTO_ON) : tr(STR_WLGW_AUTO_OFF));
     lv_snprintf(t, sizeof t, "%dh", s->hours);
     lv_label_set_text(u.key_l[2], t);

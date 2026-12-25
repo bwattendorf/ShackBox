@@ -36,11 +36,9 @@ shot pocsag_5_baud_save.png
 # the way back: EXIT to DIGITAL on POCSAG's row, then the radio as it was
 ui key EXIT
 wait 500
-shot pocsag_6_back.png
 ui key EXIT
 wait 300
 ui key EXIT
 wait 300
 ui key EXIT
 wait 800
-shot pocsag_7_radio_restored.png

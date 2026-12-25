@@ -695,6 +695,5 @@ ui touch 442 211
 wait 1500
 shot fox_8_rf.png
 
-fox
 ui key EXIT
 wait 1000

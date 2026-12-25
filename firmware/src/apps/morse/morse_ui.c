@@ -211,7 +211,7 @@ void morse_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         ui_panel_style(u.row[i], 3, 0x18222E, 0x18222E, 0x18222E);
         lv_obj_add_flag(u.row[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(u.row[i], on_row, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-        u.row_name[i] = label(u.row[i], 6, 2, LW / 2, &ui_font_semi_14, UI_FG, 0);
+        u.row_name[i] = label(u.row[i], 6, 2, LW / 2 - 8, &ui_font_semi_14, UI_FG, 0);
         u.row_val[i] = label(u.row[i], LW / 2, 2, LW / 2 - 8, &ui_font_bold_16, UI_CYAN, 0);
     }
     /* the touch keys: DIT and DAH, or one KEY for a straight key */

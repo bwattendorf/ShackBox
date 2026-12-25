@@ -80,7 +80,7 @@ void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_
     lv_obj_set_width(u.state, TEXT_W);
     lv_label_set_long_mode(u.state, LV_LABEL_LONG_WRAP);
     key(top + 4, 50, on_start, tr(STR_APPS_START));
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0));
     apps_note();                        /* an old refusal is not this one's */
     go();
 }

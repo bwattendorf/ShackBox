@@ -7,5 +7,9 @@ shot wlgw_1_list.png
 ui touch 442 204
 wait 500
 shot wlgw_2_setup.png
+# KEY: its keyboard, whole on the screen
+ui touch 442 66
+wait 800
+shot wlgw_3_key.png
 ui key EXIT
 wait 1000

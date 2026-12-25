@@ -192,7 +192,7 @@ void sat_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     /* the chosen one now */
     y = top + 16 + SAT_ROWS * (ROW_H + 1) + 2;
     for (int i = 0; i < 4; i++)
-        u.info[i] = text(root, LIST_X + 4, y + i * 14, LIST_W + 60, i == 2 ? &ui_font_bold_16 : &ui_font_semi_12,
+        u.info[i] = text(root, LIST_X + 4, y + i * 14, i == 3 ? LIST_W : LIST_W + 60, i == 2 ? &ui_font_bold_16 : &ui_font_semi_12,
                          i == 2 ? UI_AMBER : UI_FG);
     lv_obj_set_y(u.info[3], y + 3 * 14 + 5);
     u.note = text(root, LIST_X + 4, y + 4 * 14 + 5, LV_HOR_RES - LIST_X - 10 - UI_POPUP_RETURN_W + 30,

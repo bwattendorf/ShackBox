@@ -180,7 +180,7 @@ static void on_kbd(lv_event_t *e)
 static void open_kbd(int field, const char *title, const char *text, int max, int one_line)
 {
     lv_obj_t *kb;
-    int ph = LV_VER_RES - u.top - 4, th = one_line ? 36 : 70;
+    int ph = lv_obj_get_height(u.root) - u.top - 4, th = one_line ? 36 : 70;
 
     close_kbd();
     u.field = field;
@@ -382,7 +382,7 @@ static void on_return(lv_event_t *e)
 
 static void key(int i, int y)
 {
-    lv_obj_t *k = ui_box(u.root, DIG_UI_KEYS_X, y, DIG_UI_KEY_W, 34);
+    lv_obj_t *k = ui_box(u.root, DIG_UI_KEYS_X, y, DIG_UI_KEY_W, 33);
 
     ui_tile_style(k, UI_TILE_NORMAL);
     lv_obj_set_style_bg_color(k, ui_c(0x34445C), LV_STATE_PRESSED);
@@ -414,8 +414,8 @@ void wl_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_width(u.read_l, DIG_UI_KEYS_X - 24);
     lv_label_set_long_mode(u.read_l, LV_LABEL_LONG_WRAP);
     for (int i = 0; i < KEYS; i++)
-        key(i, top + 4 + i * 38);
-    r = ui_box(root, DIG_UI_KEYS_X, LV_VER_RES - 6 - UI_POPUP_RETURN_H, DIG_UI_KEY_W, UI_POPUP_RETURN_H);
+        key(i, top + 4 + i * 36);
+    r = ui_box(root, DIG_UI_KEYS_X, UI_PAGE_RETURN_Y, DIG_UI_KEY_W, UI_POPUP_RETURN_H);
     ui_tile_style(r, UI_TILE_NORMAL);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, on_return, LV_EVENT_CLICKED, 0);

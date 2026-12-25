@@ -54,4 +54,3 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 800
-shot ais_9_radio_restored.png

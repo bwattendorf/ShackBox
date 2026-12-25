@@ -292,7 +292,7 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     v.note = text_at(&ui_font_semi_12, UI_DIM, INFO_X, 136);
     lv_label_set_long_mode(v.note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(v.note, INFO_W);
-    l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 170);
+    l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 158);     /* four lines, over the status line */
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(l, INFO_W);
     lv_label_set_text(l, tr(STR_SSTV_MARTIN_SCOTTIE_ROBOT_36));

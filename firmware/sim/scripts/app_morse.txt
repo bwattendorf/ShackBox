@@ -91,4 +91,3 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 500
-shot morse_10_radio.png

@@ -98,7 +98,24 @@ def one(app, sims, out, san):
     script = REPO / "sim" / "scripts" / ("app_%s.txt" % app.lower())
     if not ok(script.exists(), "%s: has a script (%s)" % (app, script.name)):
         return
-    rc, text = run(str(sim), out, script, script_args(script))
+    # every picture of the script: nothing off the screen, no text over text.
+    # "covered" is not a fault here: a reader, a keyboard or a note opened over
+    # the page is what many of them show (the page as it opens is held to it,
+    # above)
+    lines, want = [], []
+    for line in script.read_text().splitlines():
+        m = re.match(r"shot (\S+)", line)
+        if m:
+            lines += ["echo at " + m.group(1), "fit"]
+            want.append(m.group(1))
+        lines.append(line)
+    fitted = pathlib.Path(out) / script.name
+    fitted.write_text("\n".join(lines) + "\n")
+    rc, text = run(str(sim), out, fitted, script_args(script))
+    for n, said in re.findall(r"^at (\S+)$\n((?:(?!at ).*\n)*)", text, re.M):
+        bad = re.findall(r"^fit: (?:off screen|over text).*(?:\n^fit:   and .*)?", said, re.M)
+        ok(re.search(r"^fit: \d+ faults$", said, re.M) and not bad, "%s: %s laid out: %s" % (app, n, "; ".join(bad)))
+    ok(len(re.findall(r"^at \S+$", text, re.M)) == len(want), "%s: each picture's layout looked at" % app)
     pathlib.Path(out, app + "_script.err").write_text(text)
     ok(rc == 0, "%s: its script: status %s (%s_script.err)" % (app, rc, app))
     shots(out, re.findall(r"^shot (\S+)", script.read_text(), re.M), app)

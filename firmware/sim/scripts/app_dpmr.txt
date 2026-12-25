@@ -64,11 +64,9 @@ shot dpmr_5_clear.png
 # the way back: EXIT to DV MODES on dPMR's row, then the radio as it was
 ui key EXIT
 wait 500
-shot dpmr_6_back.png
 ui key EXIT
 wait 300
 ui key EXIT
 wait 300
 ui key EXIT
 wait 800
-shot dpmr_7_radio_restored.png

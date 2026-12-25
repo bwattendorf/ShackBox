@@ -169,7 +169,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, lv_obj_t 
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     if (name) {
-        l = ui_text(k, &ui_font_bold_16, UI_FG, name);
+        l = ui_text(k, strlen(name) > 6 ? &ui_font_semi_14 : &ui_font_bold_16, UI_FG, name);   /* CONNECT, inside its key */
         lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
         if (lbl)
             *lbl = l;
@@ -197,7 +197,7 @@ void ardop_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 42, 34, on_bw, "", &u.bw_l);
     key(top + 80, 34, on_connect, tr(STR_ARDOP_CONNECT), &u.conn_l);
     key(top + 118, 34, on_stop, tr(STR_ARDOP_STOP), 0);
-    ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0, 0));
+    ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.open = !ardop_open();
     u.built = 1;
     u.dirty = 1;
