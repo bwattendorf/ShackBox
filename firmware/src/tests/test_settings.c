@@ -3434,6 +3434,11 @@ static void test_cp_bytes(void)
     settings_set(&t);
     settings_get(&t);
     CHECK_EQ(t.tone_ctcss, 21);
+    t.cp_crc = 0x55;                    /* the same number, picked from an older code plug: not its CRC */
+    settings_set(&t);
+    settings_get(&t);
+    CHECK_EQ(t.cp_ch, 300);
+    CHECK_EQ(t.cp_crc, 0x01020304);
     n = 0;                              /* left since; @t a copy from when on it (a console command's, between
                                            its get and its set): nothing of the channel's comes back */
     settings_update(cp_left, &n);
