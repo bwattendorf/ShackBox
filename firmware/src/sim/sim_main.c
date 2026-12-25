@@ -78,7 +78,6 @@
 #include "splash.h"
 #include "lang_card.h"
 #include "sstv_rx.h"
-#include "navtex_rx.h"
 #include "fox_card.h"
 #include "track_card.h"
 #include "acars_rx.h"
@@ -123,46 +122,8 @@
 #include "morse_card.h"
 #include "morse_play.h"
 
-uint16_t *sim_fb;
-static char out_dir[512] = "sim/out";
 
 /* ------------------------------------------------------------- the card */
-
-/* @dir's files (its IC-705\ and the rest) and the repository's card/
- * WORLD.MAP on a FAT32 image made with mkfs.fat and mtools, as the host
- * tests make theirs (tests/test_fat.c); the card is in RAM (host.c's
- * sd_read, sd_write) and nothing goes back to the folder */
-static void card_load(const char *dir, const char *root)
-{
-    char img[] = "/tmp/shackbox-sim-XXXXXX", cmd[2048];
-    int fd = mkstemp(img);
-    uint8_t *image = 0;
-    long size = 0;
-    FILE *f;
-
-    if (fd < 0)
-        return;
-    close(fd);
-    snprintf(cmd, sizeof cmd,
-             "rm -f %s && mkfs.fat -C -F 32 -s 1 %s 66000 >/dev/null && export MTOOLS_SKIP_CHECK=1 && "
-             "mmd -i %s ::%s && (cd '%s' 2>/dev/null && [ -n \"$(ls -A)\" ] && mcopy -s -i %s * :: || true) && "
-             "(mdir -i %s ::%s/%s >/dev/null 2>&1 || mcopy -i %s '%s/card/%s' ::%s/ 2>/dev/null || true)",
-             img, img, img, SDP_OLD_HOME, dir, img, img, SDP_OLD_HOME, WMAP_FILE, img, root, WMAP_FILE, SDP_OLD_HOME);
-    if (system(cmd) != 0 || !(f = fopen(img, "rb"))) {
-        fprintf(stderr, "sim: no card (mkfs.fat and mtools make it: apt install dosfstools mtools)\n");
-        unlink(img);
-        return;
-    }
-    fseek(f, 0, SEEK_END);
-    size = ftell(f);
-    fseek(f, 0, SEEK_SET);
-    if (size > 0 && (image = malloc((size_t)size)) && fread(image, 1, (size_t)size, f) == (size_t)size) {
-        host_card(image, (uint32_t)size);
-        sim_card_present(1);
-    }
-    fclose(f);
-    unlink(img);
-}
 
 /* app/main.c's card_ready(): the remote task, once the card is open */
 static void card_ready(void)
@@ -210,21 +171,6 @@ static void card_ready(void)
     dtmf_load();
 }
 
-/* remote_task.h: the program again; the simulator only says so */
-void remote_task_restart(void)
-{
-    printf("restart asked\n");
-}
-
-/* MENU > DIGITAL > APPS's START (app/apps.c): no BOOT.BIN here, so it
- * says so and stays, as the radio does when BOOT.BIN cannot be loaded */
-struct handover sim_handover;
-uint8_t sim_launch[LAUNCH_SIZE] __attribute__((aligned(4)));
-void remote_task_run_app(const char *file)
-{
-    printf("app %s asked\n", file);
-}
-
 /* script "fpga ours|stock": as if the start had ended on that FPGA
  * (app/main.c dsp_task), with its note */
 static void fpga_started(int ours)
@@ -264,7 +210,6 @@ static void card_poll(void)
     pic_poll();
     bbs_card_poll();
     sstv_rx_poll();
-    navtex_rx_poll();
     fox_card_poll(sim_ms);
     track_card_poll(sim_ms);
     acars_rx_poll();
@@ -364,24 +309,6 @@ static void tenth(void)
         menu_ui_note(t);
 }
 
-/* the receive audio from a file (script line "audio FILE"): 16-bit
- * little-endian mono at 16 kHz, the feed's own rate, in place of the
- * made-up audio until it ends; 0 none */
-static FILE *audio_file;
-
-static int16_t next_sample(uint32_t i, int32_t utc)
-{
-    uint8_t b[2];
-
-    if (audio_file) {
-        if (fread(b, 1, 2, audio_file) == 2)
-            return (int16_t)(b[0] | b[1] << 8);
-        fclose(audio_file);
-        audio_file = 0;
-    }
-    return sim_audio_sample(i, utc < 0 ? -1 : (int)(utc + i / 16));
-}
-
 void sim_step(void)
 {
     inputs();
@@ -429,7 +356,7 @@ void sim_step(void)
         int32_t utc = ft8_rx_utc_ms();
 
         for (uint32_t i = 0; i < 80; i++)
-            audio_sample(next_sample(i, utc));
+            audio_sample(sim_next_sample(i, utc));
     }
     sim_tasks_run();
     sim_ms += 5;
@@ -442,53 +369,6 @@ void sim_run(uint32_t ms)
 }
 
 /* --------------------------------------------------------- the script */
-
-int sim_shot(const char *name)
-{
-    char path[1024];
-
-    lv_refr_now(0);
-    if (name[0] == '/')
-        snprintf(path, sizeof path, "%s", name);
-    else
-        snprintf(path, sizeof path, "%s/%s", out_dir, name);
-    if (sim_png_write(path, sim_fb, LCD_W, LCD_H)) {
-        fprintf(stderr, "sim: %s: %s\n", path, strerror(errno));
-        return -1;
-    }
-    printf("shot %s\n", path);
-    return 0;
-}
-
-static int split(char *s, char **argv, int max)
-{
-    int n = 0;
-
-    while (*s && n < max) {
-        while (*s == ' ' || *s == '\t')
-            *s++ = 0;
-        if (!*s)
-            break;
-        argv[n++] = s;
-        while (*s && *s != ' ' && *s != '\t')
-            s++;
-    }
-    return n;
-}
-
-/* "ui touch X Y MS": held for MS of the radio's time, as the panel would */
-static int touch_held(char **argv)
-{
-    char line[64];
-
-    snprintf(line, sizeof line, "touch down %s %s", argv[1], argv[2]);
-    if (!ui_remote_input(line))
-        return -1;
-    sim_run((uint32_t)atoi(argv[3]));
-    snprintf(line, sizeof line, "touch up %s %s", argv[1], argv[2]);
-    ui_remote_input(line);
-    return 0;
-}
 
 /* EXIT from the HamClock app: back to ShackBox's screen */
 static void sim_hc_exit(void)
@@ -608,29 +488,13 @@ int sim_command(char *line)
         sim_step();
         return 0;
     }
-    if (!(argc = split(line, argv, 12)))
+    if (!(argc = sim_split(line, argv, 12)))
         return 0;
-    if (same_text(argv[0], "wait") && argc == 2) {
-        sim_run((uint32_t)atoi(argv[1]));
-        return 0;
-    }
-    if (same_text(argv[0], "shot") && argc == 2)
-        return sim_shot(argv[1]);
-    if (same_text(argv[0], "fit") && argc == 1) {     /* fit: the layout now checked (fit.c) */
-        sim_fit();
-        return 0;
-    }
-    if (same_text(argv[0], "utc") && argc == 3) {     /* utc 2026-12-16 14:46:55 */
-        struct tm tm = { 0 };
+    {
+        int r = sim_common(argc, argv);     /* wait, shot, utc, pos, gps, radio, audio ... (sim_common.c) */
 
-        if (sscanf(argv[1], "%d-%d-%d", &tm.tm_year, &tm.tm_mon, &tm.tm_mday) != 3 ||
-            sscanf(argv[2], "%d:%d:%d", &tm.tm_hour, &tm.tm_min, &tm.tm_sec) != 3)
-            goto usage;
-        tm.tm_year -= 1900;
-        tm.tm_mon -= 1;
-        sim_set_utc((int64_t)timegm(&tm));
-        sim_hw_poll();
-        return 0;
+        if (r <= 0)
+            return r;
     }
     if (same_text(argv[0], "dprs") && argc == 3) {    /* dprs AE5PL $$CRCCE3E,AE5PL-T>...: a D-STAR position */
         if (dstar_pos_text(same_text(argv[1], "-") ? "" : argv[1], argv[2]) < 1) {
@@ -653,10 +517,6 @@ int sim_command(char *line)
         snprintf(e.text[CALL_T_SRC], sizeof e.text[CALL_T_SRC], "%s", argv[1]);
         call_log_add(&e);
         sim_step();
-        return 0;
-    }
-    if (same_text(argv[0], "pos") && argc == 3) {     /* pos 41.714 -72.727 */
-        sim_set_position((int32_t)(atof(argv[1]) * 1e6), (int32_t)(atof(argv[2]) * 1e6));
         return 0;
     }
     if (same_text(argv[0], "heard") && argc == 1) {   /* made-up "who heard my call" spots on the CLOCK map */
@@ -720,54 +580,6 @@ int sim_command(char *line)
             crypt |= same_text(argv[i], "crypt");
         }
         sim_dvcall(1, (uint32_t)atol(argv[1]), (uint32_t)atol(argv[2]), group, crypt);
-        return 0;
-    }
-    if (same_text(argv[0], "fox") && (argc == 3 || argc == 2)) {     /* fox 41.716 -72.722, or fox off */
-        if (argc == 3)
-            sim_fox(1, atof(argv[1]), atof(argv[2]));
-        else
-            sim_fox(0, 0, 0);
-        return 0;
-    }
-    if (same_text(argv[0], "gps") && argc == 2) {     /* gps off: no fix, no time; gps on */
-        gps_set_on(same_text(argv[1], "on"));
-        return 0;
-    }
-    if (same_text(argv[0], "radio") && (argc == 2 || argc == 3)) {  /* radio 7074000 USB */
-        static const char *const modes[RADIO_MODES] = {
-            "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-            "DV", "DMR", "YSF", "P25", "M17", "NXDN48", "NXDN96", "FDV",
-        };
-        int mode = -1;
-
-        for (int m = 0; argc == 3 && m < RADIO_MODES; m++)
-            if (same_text(argv[2], modes[m]))
-                mode = m;
-        if (atol(argv[1]) <= 0 || (argc == 3 && mode < 0))
-            goto usage;
-        radio_request((uint32_t)atol(argv[1]), mode);
-        sim_run(20);
-        return 0;
-    }
-    if (same_text(argv[0], "scope") && (argc == 2 || argc == 3)) {  /* scope 1000 FIX */
-        if (atoi(argv[1]) <= 0)
-            goto usage;
-        radio_want_scope_khz = atoi(argv[1]);
-        if (argc == 3)
-            radio_want_scope_fix = same_text(argv[2], "FIX");
-        sim_run(20);
-        return 0;
-    }
-    if (same_text(argv[0], "audio") && argc == 2) {   /* audio pd120.raw, or audio off */
-        if (audio_file)
-            fclose(audio_file);
-        audio_file = 0;
-        if (same_text(argv[1], "off"))
-            return 0;
-        if (!(audio_file = fopen(argv[1], "rb"))) {
-            fprintf(stderr, "sim: audio: %s not opened\n", argv[1]);
-            return -1;
-        }
         return 0;
     }
     if (same_text(argv[0], "detect") && (argc == 3 || argc == 4)) {   /* detect 3 1000 170 */
@@ -850,13 +662,6 @@ int sim_command(char *line)
             goto usage;
         return 0;
     }
-    if (same_text(argv[0], "echo")) {
-        for (int i = 1; i < argc; i++)
-            printf("%s%s", argv[i], i + 1 < argc ? " " : "\n");
-        return 0;
-    }
-    if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
-        return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
     /* the radio's own commands (app/ui_cmd.c): ui, call, ft8 ... */
     for (int i = 0; i < ui_n_commands; i++)
         if (same_text(argv[0], ui_commands[i].name)) {
@@ -874,61 +679,7 @@ usage:
     return -1;
 }
 
-static int run_script(const char *file)
-{
-    char line[512];
-    int n = 0, bad = 0;
-    FILE *f = fopen(file, "r");
-
-    if (!f) {
-        fprintf(stderr, "sim: %s: %s\n", file, strerror(errno));
-        return -1;
-    }
-    while (fgets(line, sizeof line, f)) {
-        n++;
-        if (sim_command(line)) {
-            fprintf(stderr, "sim: %s:%d: stopped\n", file, n);
-            bad = 1;
-            break;
-        }
-    }
-    fclose(f);
-    return bad ? -1 : 0;
-}
-
 /* ----------------------------------------------------------------- main */
-
-/* the repository: three up from src/build/sim/shackbox-sim */
-static void find_root(char *root, size_t n)
-{
-    ssize_t k = readlink("/proc/self/exe", root, n - 1);
-
-    if (k <= 0) {
-        snprintf(root, n, ".");
-        return;
-    }
-    root[k] = 0;
-    for (int up = 0; up < 4; up++) {
-        char *slash = strrchr(root, '/');
-
-        if (slash)
-            *slash = 0;
-    }
-}
-
-static void mkdirs(const char *dir)
-{
-    char p[512];
-
-    snprintf(p, sizeof p, "%s", dir);
-    for (char *s = p + 1; *s; s++)
-        if (*s == '/') {
-            *s = 0;
-            mkdir(p, 0755);
-            *s = '/';
-        }
-    mkdir(p, 0755);
-}
 
 static void usage(void)
 {
@@ -943,12 +694,12 @@ int main(int argc, char **argv)
     const char *scripts[16];
     int n_scripts = 0, window = 0, scale = 2, bad = 0;
 
-    find_root(root, sizeof root);
-    snprintf(out_dir, sizeof out_dir, "%s/sim/out", root);
+    sim_root(root, sizeof root);
+    snprintf(sim_out, sizeof sim_out, "%s/sim/out", root);
     snprintf(card, sizeof card, "%s/sim/card", root);
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "-o") && i + 1 < argc)
-            snprintf(out_dir, sizeof out_dir, "%s", argv[++i]);
+            snprintf(sim_out, sizeof sim_out, "%s", argv[++i]);
         else if (!strcmp(argv[i], "-c") && i + 1 < argc)
             snprintf(card, sizeof card, "%s", argv[++i]);
         else if (!strcmp(argv[i], "-s") && i + 1 < argc)
@@ -964,7 +715,7 @@ int main(int argc, char **argv)
     }
     if (scale < 1 || scale > 8)
         usage();
-    mkdirs(out_dir);
+    sim_mkdirs(sim_out);
 
     /* the frame buffer where the radio has it (board.h, RAM_FB): lv_port.c
      * as it is draws into it */
@@ -978,7 +729,7 @@ int main(int argc, char **argv)
 
     /* the remote task's start: the card, the settings, the files */
     radio_region_begin();               /* as main.c: no keying until known */
-    card_load(card, root);
+    sim_card_load(card, root);
     card_open();
     settings_load();
     card_ready();
@@ -996,7 +747,7 @@ int main(int argc, char **argv)
     sim_run(500);                       /* the first frames, the layout from the card */
 
     for (int i = 0; i < n_scripts && !bad; i++)
-        bad = run_script(scripts[i]) != 0;
+        bad = sim_script(scripts[i]) != 0;
     if (window && !bad)
         bad = sim_window(scale) != 0;
     else if (!n_scripts && !window)
