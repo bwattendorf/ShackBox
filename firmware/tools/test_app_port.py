@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""tools/app_port.py: it finds what an app may not name, passes what it
+may, and this tree has no more and no less than tools/app_port_known.txt."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import app_port
+
+checks = failed = 0
+
+
+def ok(cond, what):
+    global checks, failed
+    checks += 1
+    if not cond:
+        failed += 1
+        print("test_app_port: FAILED: " + what)
+
+
+SRC = app_port.ROOT / "src"
+H = app_port.board_headers(SRC)
+R = app_port.radio_names(SRC)
+ok({"board.h", "radio.h", "dsp.h", "scope_rx.h", "fpga_link.h", "stage_mem.h"} <= H, "the board's headers are known")
+ok({"radio_request", "radio_want_hz", "radio_audio_use"} <= R, "the radio's names are known")
+ok("gps.h" not in H and "input.h" not in H, "the portable ones are not refused")
+for text, want in [
+    ('#include "radio.h"\n', "#include radio.h"),
+    ('#include <board.h>\n', "#include board.h"),
+    ('#include "../drivers/radio.h"\n', "#include radio.h"),
+    ("void f(void) { x = radio.hz; }", "radio.hz"),
+    ("void f(void) { radio_request(1, 2); }", "radio_request"),
+    ("char *p = (char *)0x209E8000;", "0x209E8000"),
+    ("char *p = (char *)RAM_LAUNCH;", "RAM_LAUNCH"),
+    ("*(int *)0xFCFE3000u = 1;", "0xFCFE3000u"),
+    ("void f(void) { settings_set(&s); }", "settings_set"),
+    ("void f(void) { tx_guard_set_enabled(1); }", "tx_guard_set_enabled"),
+    ("void f(void) { tx_guard_set_max_power(100); }", "tx_guard_set_max_power"),
+    ("void f(void) { tx_enable_load(&s); }", "tx_enable_load"),
+    ("void f(void) { dsp_start (a, b); }", "dsp_start"),
+    ("void f(void) { fpga_word(1); }", "fpga_word"),
+]:
+    ok(want in app_port.scan_text(text, H, R), "%r found in %r: %s" % (want, text, app_port.scan_text(text, H, R)))
+for text in [
+    '#include "app_kit.h"\n#include "kit_radio.h"\n#include "gps.h"\n#include "settings.h"\n#include "tx_guard.h"\n',
+    "/* radio.hz and RAM_LAUNCH 0x209E8000 */ int a; // radio_request(1)\n",
+    'say("radio.hz radio_request 0x209E8000");',
+    "void f(void) { settings_get(&s); tx_guard_refusals(1, &w); kit_rx_tune(0, 518000, KIT_USB); }",
+    '#include "errors.h"\n#include "shackbox_navtex.h"\n',
+    "static int f(int radio_mode) { return radio_mode; } struct app_def d = { .radio_poll = f };",
+    "int scope; int radios; uint32_t h = 0x2000;",
+]:
+    ok(app_port.scan_text(text, H, R) == [], "%r passes: %s" % (text, app_port.scan_text(text, H, R)))
+ok(app_port.problems({("a", "x")}, set()) != [], "a new name fails")
+ok(app_port.problems(set(), {("a", "x")}) != [], "an entry no longer true fails")
+ok(app_port.problems({("a", "x")}, {("a", "x")}) == [], "a known one passes")
+
+files = app_port.sources(SRC)
+ok(len(files) > 25, "the apps' sources found: %d" % len(files))
+ok(not any("apps/kit/" in p.as_posix() for p in files), "the kit is this board's part")
+for e in app_port.EXTRA:
+    ok((SRC / e).exists(), "%s is there" % e)
+for b in app_port.problems(app_port.scan(SRC), app_port.known()):
+    ok(False, b)
+print("test_app_port: %d of the apps' files, %d names known" % (len(files), len(app_port.known())))
+print("test_app_port: %d checks, %d failed" % (checks, failed))
+sys.exit(1 if failed else 0)

@@ -205,9 +205,15 @@ its console commands, and the hooks the kit calls:
 - `gui_build`, `gui_tick`, `input`: the gui task (LVGL).
 - `radio_up`, `radio_poll`: the dsp task, once the radio runs, then every
   10 ms.
-- `audio_sample`: the receive audio, 16 kHz (`radio_audio_use` asks for it).
+- `audio_sample`: the receive audio, 16 kHz, while something asks for it.
+  Use `kit_rx_audio` (below) instead, which asks.
 - `leaving`: before BOOT.BIN starts again (EXIT, `boot`, `restart`).
 - `info`: more lines for the console's `info`.
+- `card_busy`: 1 while a file of the app's is still being saved; going back
+  waits for it, at most 10 s.
+- `shell` and `page` (beta.4): the app is a ShackBox page
+  (`kit_page.h`): the status bar, the title bar, the theme, the language
+  and the dials are the kit's, and the app gives the page itself.
 - `keep_tune` (not a hook, 1 or 0): 1 leaves the radio where the app tuned
   it instead of where ShackBox was.
 
@@ -218,6 +224,25 @@ common command, plus `exit`), the power key, the screen and its
 backlight, the log, and the shared transmit path's poll. A second app is
 a second `app_def` and a build target in `src/Makefile` (`XARA_SRC` is
 the example); it shares nothing else with the first.
+
+### The radio kit (`kit_radio.h`)
+
+An app asks the kit for the radio and names no driver, so that a port to
+another radio rewrites the kit and keeps the apps. Every call names a
+receiver: 0 (`KIT_RX_MAIN`) is the main one, `kit_rx_count()` says how
+many there are (1 on the IC-705), and one that is not there is refused.
+
+| Call | |
+|---|---|
+| `kit_rx_get(rx, &now)` | frequency, mode, S-meter, squelch, knobs, attenuator |
+| `kit_rx_can(rx, hz, mode)`, `kit_rx_tune(rx, hz, mode)` | may it receive there; tune there |
+| `kit_rx_volume`, `kit_rx_rf_gain`, `kit_rx_sql`, `kit_rx_att` | the knobs and the attenuator |
+| `kit_rx_audio(rx, take)` | its audio, 16 kHz, to `take` from the radio's task; 0 stops it |
+| `kit_rx_scope(rx, &line)` | a line of its scope (link `kit_scope.c`) |
+
+It has nothing that transmits. `tools/app_port.py` fails the build's tests
+when an app names a driver, a register or a RAM address;
+`tools/app_port_known.txt` lists the ones that still do.
 
 What an app can include: anything in `src/` that does not need
 ShackBox's pages: the drivers, `app/gen_tx.c`, the receivers of

@@ -18,8 +18,10 @@
  *                         (gen_tx_poll) and the app's own poll
  *
  * The settings are read from the card as ShackBox left them (Max TX
- * Power, the time-out timer, the band plan's region, the FPGA's choice)
- * and never written: an app changes nothing ShackBox keeps. Transmit and
+ * Power, the time-out timer, the band plan's region, the FPGA's choice).
+ * An app writes two things to them: AF GAIN, RF GAIN and SQL as the
+ * operator left them, and, a ShackBox page, its page's own choices
+ * (dig_cfg.h). Never the station, the power or a limit. Transmit and
  * TX on Test FPGA are not taken from the file (OFF and refused at every
  * start): they come with the hand-over (lib/handover.h, tx_enable.h), as
  * the operator left them in ShackBox, in RAM only and for that one start;
@@ -89,8 +91,8 @@ struct app_def {
     void (*radio_up)(void);
     void (*radio_poll)(void);
     /* the radio task: each sample of the main receiver's audio, 16 kHz,
-       asked for with radio_audio_use by the app: a transmitting app's
-       (XARA, JS8), until batch 2. Any other: kit_radio.h kit_rx_audio */
+       while anything asks for it. An app uses kit_rx_audio instead
+       (kit_radio.h), which asks, and names the receiver */
     void (*audio_sample)(int16_t s);
     /* the remote task, before BOOT.BIN starts again (going back, "boot",
        "restart"): the app's work stopped, its files closed */

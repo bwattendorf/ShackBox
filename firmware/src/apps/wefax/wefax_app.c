@@ -10,8 +10,8 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "kit_radio.h"
 #include "lib.h"
-#include "radio.h"
 #include "remote.h"
 #include "rx_feed.h"
 #include "rx_ui.h"
@@ -49,7 +49,7 @@ static void wefax_task(void *arg)
         for (;;)
             vTaskDelay(portMAX_DELAY);
     }
-    radio_audio_use(RADIO_AUDIO_RXAPP, 1);
+    kit_rx_audio(KIT_RX_MAIN, rx_feed_sample);
     run_state = 1;
     for (;;) {
         struct wefax_status s;
@@ -184,17 +184,19 @@ static void gui_tick(void)
     uint32_t n, top;
     char t[112];
     int state = run_state;
+    struct kit_rx rx;
 
+    kit_rx_get(KIT_RX_MAIN, &rx);
     taskENTER_CRITICAL();
     s = status;
     taskEXIT_CRITICAL();
     lv_label_set_text(u.state, state < 0 ? "ERROR" : state ? "RX" : "...");
     lv_obj_set_style_text_color(u.state, lv_color_hex(state > 0 ? RX_UI_GREEN : RX_UI_AMBER), 0);
-    lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu %s", (unsigned long)(radio.hz / 1000000u),
-                (unsigned long)(radio.hz / 1000u % 1000u), (unsigned long)(radio.hz % 1000u / 10u),
-                radio.mode == RADIO_USB ? "USB" : "set USB");
+    lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu %s", (unsigned long)(rx.hz / 1000000u),
+                (unsigned long)(rx.hz / 1000u % 1000u), (unsigned long)(rx.hz % 1000u / 10u),
+                rx.mode == KIT_USB ? "USB" : "set USB");
     lv_label_set_text(u.dial, t);
-    lv_obj_set_style_text_color(u.dial, lv_color_hex(radio.mode == RADIO_USB ? RX_UI_CYAN : RX_UI_AMBER), 0);
+    lv_obj_set_style_text_color(u.dial, lv_color_hex(rx.mode == KIT_USB ? RX_UI_CYAN : RX_UI_AMBER), 0);
     if (s.ioc)
         lv_snprintf(t, sizeof t, "%s; IOC %d, %d LPM, line %lu; tuning %+ld Hz, slant %+ld ppm", state_name(s.state),
                     s.ioc, s.lpm, (unsigned long)s.lines, (long)s.tuning_hz, (long)s.slant_ppm);
@@ -285,7 +287,7 @@ static void start(void)
 
 static void leaving(void)
 {
-    radio_audio_use(RADIO_AUDIO_RXAPP, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
 }
 
 static void info(void)
@@ -300,7 +302,6 @@ const struct app_def app_def = {
     .start = start,
     .gui_build = gui_build,
     .gui_tick = gui_tick,
-    .audio_sample = rx_feed_sample,
     .leaving = leaving,
     .info = info,
 };

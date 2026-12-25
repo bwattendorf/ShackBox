@@ -1,7 +1,7 @@
 /* The receive-only card apps' audio (CWSKIM.BIN, WEFAX.BIN, JT9.BIN;
  * docs/APPS.md): the kit's receive audio, 16 kHz from the DSP's feed
- * (app_kit.h audio_sample, the radio task; the feed asked for with
- * radio_audio_use(RADIO_AUDIO_RXAPP, 1)), into a ring; the app's own task
+ * (kit_radio.h kit_rx_audio(rx, rx_feed_sample): the app names the
+ * receiver; the radio task), into a ring; the app's own task
  * reads it from there at 12 kHz, the rate shackbox-modes' decoders take,
  * through the library's converter (shackbox_audio.h).
  *

@@ -678,6 +678,9 @@ export TEST_SRC_launch := lib/launch.c -fsanitize=address,undefined -fno-sanitiz
 # test_launch_tx: no block turns Transmit ON or raises a power, with the
 # real tx_guard, tx_enable, apps.c and the kit's side
 TESTS += launch_tx
+# test_kit_radio: the radio kit (apps/kit/kit_radio.c, #included)
+TESTS += kit_radio
+export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
 # test_app_cmd: the console's "app" (app/app_cmd.c), its words to a launch block
 TESTS += app_cmd
 export TEST_SRC_app_cmd := app/band_cmd.c lib/launch.c lib/app_image.c
@@ -711,7 +714,7 @@ export TEST_SRC_hc_app := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL)
 # asked. Without the library only that it was not run is said.
 TESTS += cwskim
 SKIM_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_skimalert_feed' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_cwskim := -Iapps/rxkit -Iapps/cwskim drivers/tx_guard.c \
+export TEST_SRC_cwskim := -Iapps/kit -Iapps/rxkit -Iapps/cwskim drivers/tx_guard.c \
     $(if $(SKIM_HOST_LIB),apps/rxkit/rx_feed.c apps/cwskim/skim_run.c $(SKIM_HOST_LIB) -lpthread -ldl,-DCWSKIM_NO_LIB)
 # test_wefax_app: WEFAX.BIN's receiver and its rows (apps/wefax/wefax_run.c)
 # on the app's receive audio with shackbox-modes' own WEFAX, its PC build,
@@ -1088,6 +1091,8 @@ test:
 	[ $$s -le 1 ] || echo "test_lang_font.py: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_tr_choice.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_tr_choice: stopped (status $$s), 1 checks, 1 failed"; \
+	python3 ../tools/test_app_port.py; s=$$?; \
+	[ $$s -le 1 ] || echo "test_app_port: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/test_format_subset.py; s=$$?; \
 	[ $$s -le 1 ] || echo "test_format_subset: stopped (status $$s), 1 checks, 1 failed"; \
 	python3 ../tools/lang.py gen --check; s=$$?; \

@@ -4,9 +4,9 @@
 #include "task.h"
 #include "app_kit.h"
 #include "gen_tx.h"
+#include "kit_radio.h"
 #include "lib.h"
 #include "lvgl.h"
-#include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
 #include "tx_guard.h"
@@ -123,8 +123,10 @@ static const char *const state_text[] = {
 static void gui_tick(void)
 {
     struct xara_status s;
+    struct kit_rx rx;
     char t[96];
 
+    kit_rx_get(KIT_RX_MAIN, &rx);
     xara_get(&s);
     lv_label_set_text(u.state, s.state >= 0 && s.state <= XARA_BENCH ? state_text[s.state] : "?");
     lv_label_set_text(u.air, s.on_air ? "TX" : "RX");
@@ -133,7 +135,7 @@ static void gui_tick(void)
              s.remote[0] ? s.remote : s.target[0] ? s.target : "-");
     lv_label_set_text(u.peer, t);
     lv_snprintf(t, sizeof t, "Mode HF %d Hz (next CONNECT %d)   %lu.%03lu MHz", s.mode, u.mode,
-             (unsigned long)(radio.hz / 1000000u), (unsigned long)(radio.hz / 1000u % 1000u));
+             (unsigned long)(rx.hz / 1000000u), (unsigned long)(rx.hz / 1000u % 1000u));
     lv_label_set_text(u.mode_l, t);
     lv_snprintf(t, sizeof t, "Bytes in %lu  out %lu  waiting %d   level %d", (unsigned long)s.rx_bytes,
              (unsigned long)s.tx_bytes, s.tx_pending, s.level);
@@ -264,7 +266,6 @@ const struct app_def app_def = {
     .card_poll = xara_q_poll,
     .gui_build = gui_build,
     .gui_tick = gui_tick,
-    .audio_sample = xara_rx_sample,
     .leaving = xara_leaving,
     .info = info,
 };

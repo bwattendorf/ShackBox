@@ -80,19 +80,24 @@ MUST means a pull request is not merged without it.
   | `card_ready`, `card_poll` | remote | all SD card work |
   | `gui_build`, `gui_tick` (100 ms), `input` | gui | all screen work |
   | `radio_up`, `radio_poll` (10 ms) | dsp | tuning and radio state |
-  | `audio_sample` | radio | take one 16 kHz sample and return at once |
+  | `audio_sample` | radio | take one 16 kHz sample and return at once; use `kit_rx_audio` instead |
+  | `card_busy` (beta.4) | remote | 1 while a file is still being saved at EXIT |
   | `leaving` | remote | stop work and close files before EXIT |
   | `commands`, `info` | remote | your USB console words |
 
 - Screen calls MUST be made only from the gui task, and card calls only from
   the remote task.
-- `audio_sample` MUST NOT block, allocate or decode. Put samples in a ring and
+- What takes the audio (`kit_rx_audio`) MUST NOT block, allocate or decode. Put samples in a ring and
   decode in your own task. `apps/rxkit` does this and gives 12 kHz audio.
 - A task that uses floating point MUST declare it
   (`portTASK_USES_FLOATING_POINT`).
-- It MUST NOT touch radio registers, FPGA words or the sub-CPU directly. Use
-  the kit and the driver calls the shipped apps use, so the app can move to
-  other radios.
+- It MUST NOT touch radio registers, FPGA words or the sub-CPU directly, nor
+  include a driver's header. Ask the kit, so the app can move to other radios:
+  `kit_radio.h` (beta.4) tunes, reads the S-meter and knobs, and gives the
+  audio. `tools/app_port.py` checks this.
+- Every radio call names a receiver, `KIT_RX_MAIN` (0) for the main one. An app
+  MUST work on a radio with one receiver and MUST NOT assume that there are two
+  (`kit_rx_count()`).
 - It MUST offer an EXIT key that calls `app_kit_exit()`.
 - `keep_tune` (beta.4) set to 1 in the `app_def` leaves the radio on the
   frequency and mode the app ends on. 0: ShackBox comes back where it was.
@@ -121,7 +126,8 @@ and the app can hand something back when it ends
 
 ### Settings, files and privacy
 
-- ShackBox's settings are read-only to an app.
+- ShackBox's settings are read-only to an app. The kit saves only the AF GAIN,
+  RF GAIN and SQL knobs as the operator leaves them.
 - An app's own files go in `\SHACKBOX` on the card, in the folder that fits
   (`CONFIG`, `LOGS`), through `fs/sd_paths.h`.
 - A missing, empty, huge or damaged file MUST give a message, never a crash.

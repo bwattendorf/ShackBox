@@ -1,0 +1,41 @@
+# What the card apps still name that is this radio's and not the kit's
+# (tools/app_port.py, docs/APP_PLATFORM.md "The portability rule"). Each
+# line is one an app's port to another radio has to change; it only gets
+# shorter: a line no longer true fails the test, as a new name does.
+#
+# The apps that transmit (JS8, XARA, FREEDV): gen_tx, tx_guard and the
+# transmitter's state are asked for by the drivers' own names until the kit
+# has a transmit part of its own (reviewed apart from this).
+app/js8_tx.c: #include radio.h
+app/js8_tx.c: radio_tx
+app/js8_tx.c: radio_tx.on
+app/js8_ui.c: #include radio.h
+app/js8_ui.c: radio.hz
+app/js8_ui.c: radio.mode
+apps/freedv/fdv_app.c: #include dsp.h
+apps/freedv/fdv_app.c: #include play_tx.h
+apps/freedv/fdv_app.c: #include radio.h
+apps/freedv/fdv_app.c: radio.hz
+apps/freedv/fdv_app.c: radio.mode
+apps/freedv/fdv_app.c: radio.volume
+apps/freedv/fdv_app.c: radio_can_tune
+apps/freedv/fdv_app.c: radio_fdv_here
+apps/freedv/fdv_app.c: radio_fdv_mode
+apps/freedv/fdv_app.c: radio_fdv_name
+apps/freedv/fdv_app.c: radio_mode_ok
+apps/freedv/fdv_app.c: radio_request
+apps/freedv/fdv_app.c: radio_set
+apps/freedv/fdv_app.c: radio_set_fdv_mode
+apps/freedv/fdv_app.c: radio_tx
+apps/freedv/fdv_app.c: radio_tx.on
+apps/freedv/fdv_app.c: radio_want_volume
+apps/freedv/fdv_run.c: #include board.h
+apps/freedv/fdv_run.c: #include play_tx.h
+apps/freedv/fdv_run.c: #include radio.h
+apps/freedv/fdv_run.c: #include scope_rx.h
+apps/freedv/fdv_run.c: radio.mode
+apps/freedv/fdv_run.c: radio_tx_end
+apps/freedv/fdv_run.c: radio_tx_hold
+apps/xara/xara_tx.c: #include radio.h
+apps/xara/xara_tx.c: radio.hz
+apps/xara/xara_tx.c: radio.mode

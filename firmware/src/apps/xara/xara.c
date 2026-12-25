@@ -2,10 +2,9 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
-#include "board.h"
+#include "kit_radio.h"
 #include "lib.h"
 #include "log.h"
-#include "radio.h"
 #include "settings.h"
 #include "shackbox_xara.h"
 #include "sstv_pic.h"
@@ -496,7 +495,7 @@ static void xara_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(100));
     if (t.heap_ok && lib_init(t.mode))
         LOGW("no call of our own (console: ft8 call CALL): XARA idle");
-    radio_audio_use(RADIO_AUDIO_XARA, 1);
+    kit_rx_audio(KIT_RX_MAIN, xara_rx_sample);
     last = xTaskGetTickCount();
     for (;;) {
         vTaskDelayUntil(&last, pdMS_TO_TICKS(POLL_MS));
@@ -611,7 +610,7 @@ void xara_leaving(void)
     xara_tx_stop();                     /* nothing more on the air */
     if (task)
         vTaskSuspend(task);             /* the library left as it is: its heap goes with the app */
-    radio_audio_use(RADIO_AUDIO_XARA, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
 }
 
 int xara_send(const uint8_t *p, int n)
