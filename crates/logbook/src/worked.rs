@@ -53,29 +53,40 @@ impl<'a> CallFilter<'a> {
     /// `false` means the call was definitely never added; `true` means it
     /// may have been (settle a `true` with [`CallTable`]).
     pub fn maybe(&self, call: &[u8]) -> bool {
-        self.positions(call).into_iter().all(|bit| {
-            self.bits
-                .get(bit / 8)
-                .map(|b| b & (1 << (bit % 8)) != 0)
-                .unwrap_or(false)
-        })
+        maybe(self.bits, call)
     }
 
     fn positions(&self, call: &[u8]) -> [usize; K as usize] {
-        let m = (self.bits.len() as u64) * 8;
-        let mut out = [0usize; K as usize];
-        if m == 0 {
-            return out;
-        }
-        let h = call_hash64(call);
-        let h1 = h & 0xFFFF_FFFF;
-        let h2 = (h >> 32) | 1; // odd, so it steps through the array
-        for (i, slot) in out.iter_mut().enumerate() {
-            let x = h1.wrapping_add((i as u64).wrapping_mul(h2));
-            *slot = (x % m) as usize;
-        }
-        out
+        positions(self.bits.len(), call)
     }
+}
+
+/// The `K` bit positions a call sets in a filter of `bytes` bytes.
+fn positions(bytes: usize, call: &[u8]) -> [usize; K as usize] {
+    let m = (bytes as u64) * 8;
+    let mut out = [0usize; K as usize];
+    if m == 0 {
+        return out;
+    }
+    let h = call_hash64(call);
+    let h1 = h & 0xFFFF_FFFF;
+    let h2 = (h >> 32) | 1; // odd, so it steps through the array
+    for (i, slot) in out.iter_mut().enumerate() {
+        let x = h1.wrapping_add((i as u64).wrapping_mul(h2));
+        *slot = (x % m) as usize;
+    }
+    out
+}
+
+/// Read-only "maybe" over a filter's bit array, for callers that hold the
+/// bits by shared reference (the C interface). Same answer as
+/// [`CallFilter::maybe`].
+pub fn maybe(bits: &[u8], call: &[u8]) -> bool {
+    positions(bits.len(), call).into_iter().all(|bit| {
+        bits.get(bit / 8)
+            .map(|b| b & (1 << (bit % 8)) != 0)
+            .unwrap_or(false)
+    })
 }
 
 // --------------------------------------------------------------- the table
