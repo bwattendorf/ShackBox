@@ -71,3 +71,9 @@ ascope = { path = "../ascope" }
 shackbox-ffi = { path = "../shackbox-ffi" }
 xara-arq = { path = "../xara-arq" }
 xara-phy = { path = "../xara-phy" }
+mqtt = { path = "../mqtt" }
+heardmap = { path = "../heardmap" }
+netfinder = { path = "../netfinder" }
+js8 = { path = "../js8" }
+codeplug = { path = "../codeplug" }
+chirp = { path = "../chirp" }
