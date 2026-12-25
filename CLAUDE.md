@@ -80,6 +80,13 @@ PSKReporter; the library wiring batches; the language chooser and APPS
 icons if they still don't fit in beta.3). Each feature gets its own radio
 test steps in docs/BETA4_RADIO_TESTS.md before it is called done.
 
+**NO SIGNED UPDATE FOR BETA.3 (Bruce, 2026-12-24 night):** "The sign of the
+radio upload can wait untill beta 4 because beta 3 is the first that has the
+upload function". So beta.3 is published without signing and without an
+update manifest on the site: users install it from the card. Beta.4 is the
+first signed online update (Bruce signs it himself). Beta.3 must still carry
+his public key, or its radios could not take beta.4.
+
 **MOVE AS MUCH AS POSSIBLE (Bruce, 2026-12-24 night):** "keep going on the
 app kit when a slot frees up i want to [move] as much as possible for the
 ic 7110 work". So after the kit, batches 1, 2 and 3 of
