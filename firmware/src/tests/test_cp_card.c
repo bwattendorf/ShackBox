@@ -128,7 +128,7 @@ int main(void)
     CHECK_EQ(cp_card_percent(), 100);
     CHECK(cp_card_reader() != 0);
     CHECK_EQ(host_heap_used, heap0);    /* nothing from the heap: the reader's buffers are its own */
-    CHECK_EQ(cp_card_count(SBX_CP_S_CHANNELS), 14u);
+    CHECK_EQ(cp_card_count(SBX_CP_S_CHANNELS), 15u);
     CHECK(cp_card_count(SBX_CP_S_PEOPLE) > 0);
 
     /* read through the card as from the file: the C interface's test's answers */

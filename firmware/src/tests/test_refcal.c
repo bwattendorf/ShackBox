@@ -17,7 +17,27 @@ struct radio_state radio;
 int radio_ref = 0xFF;
 volatile int radio_want_fcal;
 void (*scope_fcal_sample)(int tag, int16_t s);
-void radio_request(uint32_t hz, int mode) { (void)hz; (void)mode; }
+static int requests;
+static uint32_t req_hz;
+void radio_request(uint32_t hz, int mode) { requests++; req_hz = hz; (void)mode; }
+
+/* cp_tune.c's for a page that borrows the radio: from channel @from_ch (0
+ * the operator's VFO), and back on it there, not by radio_request */
+static uint16_t from_ch;
+static int homes;
+static uint32_t home_hz;
+static int home_mode;
+uint16_t cp_tune_from(void) { return from_ch; }
+int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
+{
+    CHECK_EQ(ch, from_ch);
+    if (!ch)
+        return 0;
+    homes++;
+    home_hz = hz;
+    home_mode = mode;
+    return 1;
+}
 void radio_ref_trim(int v) { radio_ref = v; }
 static struct settings saved;
 void settings_get(struct settings *s) { *s = saved; }
@@ -105,6 +125,25 @@ int main(void)
     }
     rings_give();
     CHECK_EQ(host_heap_used, used0);
+
+    /* a run stopped at once: the radio as it was; started on a code plug
+     * channel, back on it, not on its frequency alone */
+    radio.hz = 146520000;
+    radio.mode = RADIO_FM;
+    stop_asked = 1;
+    run();
+    CHECK_EQ(refcal.state, REFCAL_STOPPED);
+    CHECK_EQ(requests, 2);              /* the first station, and back */
+    CHECK_EQ(req_hz, 146520000);
+    CHECK_EQ(homes, 0);
+    from_ch = 7;
+    run();
+    CHECK_EQ(requests, 3);
+    CHECK(req_hz != 146520000);
+    CHECK_EQ(homes, 1);
+    CHECK_EQ(home_hz, 146520000);
+    CHECK_EQ(home_mode, RADIO_FM);
+    stop_asked = 0;
 
     return check_done("test_refcal");
 }
