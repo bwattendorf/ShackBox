@@ -40,6 +40,8 @@ static int close_err;           /* sl_FsClose returns this (<0) when set */
 static int power_loss;          /* close discards the staging (no commit) */
 static int read_eof_err;        /* a read at/after EOF returns this (<0) when
                                  * set, instead of 0 (some real modules do) */
+static int short_write;         /* when >0, sl_FsWrite stages only this many
+                                 * bytes and returns that count (a short write) */
 
 /* counters */
 static int opens_w, opens_r, writes, closes, reads;
@@ -94,6 +96,8 @@ _i32 sl_FsWrite(const _i32 h, _u32 off, _u8 *data, _u32 len)
         return write_err;
     if (h != 1 || !w_open)
         return -1;
+    if (short_write && (int)len > short_write)   /* a partial write */
+        len = (_u32)short_write;
     if (off + len > FS_MAX_BYTES)
         return -1;
     memcpy(w_stage + off, data, len);
@@ -111,6 +115,12 @@ _i16 sl_FsClose(const _i32 h, const _u8 *cert, const _u8 *sig, const _u32 siglen
     if (!w_open)
         return -1;
     closes++;
+    /* TI's abort convention: close with signature 'A', len 1 discards the
+     * staged (fail-safe) file and keeps the old one. A successful close. */
+    if (sig && siglen == 1 && sig[0] == 'A') {
+        w_open = 0;
+        return 0;
+    }
     if (close_err || power_loss) {
         /* fail-safe: the staging is thrown away; the old file (if any)
          * stays as it was. Never a partial committed file. */
@@ -144,6 +154,7 @@ static void module_reset(void)
         fs[i].len = -1;
     w_open = 0;
     open_err = write_err = close_err = power_loss = read_eof_err = 0;
+    short_write = 0;
     opens_w = opens_r = writes = closes = reads = 0;
 }
 
@@ -280,6 +291,37 @@ static void t_write_refused(void)
     CHECK(wifi_roots_ca_for_host("a.example") == 0);
 }
 
+static void t_short_write_keeps_old(void)
+{
+    /* M2: a write that short-writes (not an all-or-nothing error) must not
+     * replace a previously-good copy with a truncated file. write_root must
+     * abort the fail-safe file on a short write, not commit it. Here root_b
+     * already holds an old copy (wrong bytes, so it is rewritten); the rewrite
+     * short-writes. The old copy must stay and root_b must not be present. */
+    int w = -1;
+    unsigned char old_b[] = { 0x30, 0x05, 1, 1, 1, 1, 1 };  /* root_b's length */
+    module_reset();
+    use_fake();
+    wifi_roots_set_enabled(1);
+    module_put("root_b.der", old_b, sizeof old_b);  /* an old copy on the module */
+    short_write = 2;                                /* every rewrite short-writes */
+    CHECK_EQ(wifi_roots_provision(&w), WIFI_ROOTS_MODULE_ERR);
+    CHECK_EQ(wifi_roots_present("root_b.der"), 0);  /* the partial is not trusted */
+    /* the module still holds the OLD copy, not a 2-byte partial */
+    int i = fs_find("root_b.der");
+    CHECK(i >= 0 && fs[i].len == (int)sizeof old_b);
+    CHECK(i >= 0 && !memcmp(fs[i].data, old_b, sizeof old_b));
+    /* root_a and root_c, which had no prior copy, must hold no partial either */
+    CHECK(fs_find("root_a.der") < 0);
+    CHECK(fs_find("root_c.der") < 0);
+    short_write = 0;
+    /* once the short write clears, the next provision finishes the job */
+    w = -1;
+    CHECK_EQ(wifi_roots_provision(&w), WIFI_ROOTS_OK);
+    CHECK_EQ(w, 3);
+    CHECK_EQ(wifi_roots_count_present(), 3);
+}
+
 static void t_power_loss_then_finish(void)
 {
     int w = -1;
@@ -393,6 +435,7 @@ int main(void)
     t_wrong_bytes_rewritten();
     t_wrong_size_rewritten();
     t_write_refused();
+    t_short_write_keeps_old();
     t_power_loss_then_finish();
     t_eof_returns_error();
     t_host_map();

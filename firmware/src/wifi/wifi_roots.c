@@ -173,8 +173,14 @@ static int read_matches(const struct wifi_root *r)
     return ok;
 }
 
+/* Abort signature for sl_FsClose: 'A', length 1, discards the fail-safe file
+ * so the module keeps its previous copy (TI convention, fs.h). */
+static const _u8 WIFI_ROOTS_ABORT_SIG = 'A';
+
 /* Write one root, fail-safe. Returns 1 if the write and close reported
- * success (the read-back verify is done by the caller). */
+ * success (the read-back verify is done by the caller). On any write error or
+ * short write the fail-safe file is ABORTED, not closed normally, so a
+ * partial/empty copy can never commit over a previously-good root. */
 static int write_root(const struct wifi_root *r)
 {
     _u32 tok = 0;
@@ -190,11 +196,15 @@ static int write_root(const struct wifi_root *r)
         return 0;
     }
     w = sl_FsWrite(h, 0, (_u8 *)r->der, r->der_len);
-    /* close commits the fail-safe copy; pass it even if the write short-wrote,
-     * so the handle is not left open on the module */
-    c = sl_FsClose(h, 0, 0, 0);
-    if (w != r->der_len || c != 0) {
-        LOGW("write %s: w=%ld c=%ld", r->module_name, (long)w, (long)c);
+    if (w != r->der_len) {
+        /* the write failed or short-wrote: abort so the old copy stands */
+        sl_FsClose(h, 0, &WIFI_ROOTS_ABORT_SIG, 1);
+        LOGW("write %s: w=%ld (aborted)", r->module_name, (long)w);
+        return 0;
+    }
+    c = sl_FsClose(h, 0, 0, 0);     /* commit the fail-safe copy */
+    if (c != 0) {
+        LOGW("close %s: c=%ld", r->module_name, (long)c);
         return 0;
     }
     return 1;
