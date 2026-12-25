@@ -183,7 +183,7 @@ extern volatile int radio_want_audio;
 #define RADIO_AUDIO_PSK 4096            /* PSK31/PSK63 receive (app/dig_rx.c) */
 #define RADIO_AUDIO_NAVTEX 8192         /* NAVTEX receive (app/dig_rx.c) */
 #define RADIO_AUDIO_REPLAY 16384        /* instant replay's store, while ON (app/replay.c) */
-#define RADIO_AUDIO_ACARS 32768         /* ACARS receive (app/acars_rx.c) */
+#define RADIO_AUDIO_ACARS 32768         /* ACARS receive (apps/acars/acars_rx.c) */
 #define RADIO_AUDIO_USB 65536           /* USB audio to the PC, while it streams (app/usb_audio.c) */
 #define RADIO_AUDIO_VMEM 131072         /* a voice memory being recorded (app/vmem.c) */
 #define RADIO_AUDIO_ARDOP 262144        /* ARDOP's demodulator, while its page is open (app/ardop.c) */

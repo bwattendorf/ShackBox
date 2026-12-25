@@ -100,6 +100,15 @@ ok(bad == 1, "a byte short of the margin: refused (%s)" % text)
 bad, text = S.check(CODE, "nothing", 1 << 20, 0)
 ok(bad == 1 and "no function nothing" in text, "an unknown task: refused (%s)" % text)
 
+# --call: called through a pointer from the task's top: its own frame and
+# the deepest of them, only if that is more than the code's own chain
+bad, text = S.check(CODE, "cb", 24, 0, call=["leaf"])
+ok(bad == 1 and "at most 32 bytes" in text and "cb > leaf" in text, "--call: cb's 16 and leaf's 16 (%s)" % text)
+bad, text = S.check(CODE, "task", worst, 24, call=["leaf", "cb"])
+ok(bad == 0 and "at most %d bytes" % (worst - 24) in text, "--call: the code's own chain is deeper (%s)" % text)
+bad, text = S.check(CODE, "cb", 1 << 20, 0, call=["leaf", "none"])
+ok(bad == 1 and "no function none (--call)" in text, "--call: an unknown one refused (%s)" % text)
+
 with tempfile.TemporaryDirectory() as d:
     src = os.path.join(d, "x_rx.c")
     Path(src).write_text("#define STACKY  1\n#define STACK   6144   /* words */\n")
@@ -135,6 +144,13 @@ ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep redraw=5: the loop four times m
 used, path = S.depth(fr, "draw_task", deep={"obj": 5})
 ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep: any function of the loop names it: %d" % used)
 ok(refused(REC, "draw_task", "recursion"), "a recursion not listed: no bound")
+used, path = S.depth(fr, "draw_task", deep={"~edra": 5})
+ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep ~edra=5: by a part of the name: %d" % used)
+try:
+    S.depth(fr, "draw_task", deep={"~nowhere": 5})
+    ok(0, "--deep ~PART of no function in the loop: still no bound")
+except SystemExit:
+    ok(1, "")
 
 # --all: every xTaskCreate found under a source folder, each against its
 # own stack (a number, a #define in its file or a header), tests/ and the
@@ -174,9 +190,37 @@ with tempfile.TemporaryDirectory() as d:
                             {"task": ["cb"]})
     ok(bad == 1 and "at most %d bytes" % worst in "\n".join(text), "--all: --via TASK=F adds F (%s)" % text)
 
+# every task a page app makes is held against its stack at its link
+# (src/apps/pages.mk, src/Makefile page_app): its own by NAME_STACK, the
+# kit's that send or listen by NAME_TXLIB and NAME_DISC, the gui task always
+SRC = Path(__file__).resolve().parent.parent / "src"
+mk = re.sub(r"\\\n", " ", (SRC / "apps" / "pages.mk").read_text())
+var = {k: v.split() for k, v in re.findall(r"^(\w+)\s*:=\s*(.*)$", mk, re.M)}
+apps = var["PAGE_APPS"] + var["TX_PAGE_APPS"] + var["TEMPLATE_APPS"]
+ok(len(apps) > 10, "the page apps found: %s" % apps)
+for a in apps:
+    files = [f for w in var[a + "_PAGE"] for f in (var[w[2:-1]] if w.startswith("$(") else [w]) if f.endswith(".c")]
+    made = {fn for f in files if not f.startswith(("apps/kit/", "wifi/"))
+            for fn in re.findall(r"xTaskCreate\(\s*(\w+)", (SRC / f).read_text(errors="replace"))}
+    named = {var[a + "_STACK"][0]} if a + "_STACK" in var else set()
+    ok(made == named, "%s.BIN: its tasks %s, NAME_STACK's %s" % (a, sorted(made), sorted(named)))
+    for part, name in (("apps/kit/kit_tx.c", "_TXLIB"), ("apps/kit/kit_disc.c", "_DISC")):
+        ok((part in files) == bool(var.get(a + name)), "%s.BIN: %s with %s" % (a, part, a + name))
+rules = (SRC / "Makefile").read_text()
+rules = rules[rules.index("define page_calls"):rules.index("$(eval $(call page_app,")]
+ok("gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK" in rules and "$$(foreach s,$$(page_stacks_$(1))" in rules
+   and "wifi_task;8192;2048" in rules and "kit_tx_task;" in rules and "kit_disc_task;" in rules, "src/Makefile page_app: each of them checked at the link")
+
+# and the apps with a screen of their own: the gui task and their own task
+whole = re.sub(r"\\\n", " ", (SRC / "Makefile").read_text())
+for a in ("XARA", "HAMCLOCK", "FREEDV", "JS8", "CWSKIM", "WEFAX", "JT9"):
+    m = re.search(r"\$\(call image,apps/%s\.BIN,.*" % a, whole)
+    line = m.group(0) if m else ""
+    ok("$(call app_stacks,%s,gui_build gui_tick" % a in line, "%s.BIN: its gui task checked" % a)
+    ok(a == "HAMCLOCK" or re.search(r"\b\w+_task \S+\s+\d+", line), "%s.BIN: its own task checked" % a)
+
 # the radio task's calls by pointer named to the build's check (src/Makefile
 # DSP_VIA): a D-STAR key-up's went unseen, deeper than its stack (2026-12-25)
-SRC = Path(__file__).resolve().parent.parent / "src"
 mk = (SRC / "Makefile").read_text(encoding="utf-8")
 via = re.search(r"^DSP_VIA := (\S+)$", mk, re.M)
 via = via.group(1).split(",") if via else []
@@ -185,7 +229,8 @@ hooks = set()
 for f in sorted((SRC / "app").glob("*.c")):
     hooks |= set(re.findall(r"\bradio_(?:tx_check|tx_dv|net_poll|net_ptt) = ([a-z]\w*);", f.read_text(encoding="utf-8")))
 ok(len(hooks) >= 4 and hooks <= set(via), "Makefile DSP_VIA: every one set in app/: %s" % sorted(hooks - set(via)))
-ok(mk.count("$(call kit_dsp,") == mk.count("$(eval $(call image,apps/"), "Makefile: every app's radio task checked")
+ok(re.search(r"^app_stacks = .*(\\\n.*)*&& \$\(call kit_dsp,\$\(1\)\)", mk, re.M) is not None and "$$(call kit_dsp,$(1)) &&" in mk
+   and mk.count("$(call app_stacks,") == mk.count("\n$(eval $(call image,apps/"), "Makefile: every app's radio task checked")
 m = re.search(r"^STACK_CHECK := --all \. (\d+) ", mk, re.M)
 ok(m is not None and int(m.group(1)) >= 2048 and re.search(r"^kit_dsp = .*KIT_DSP_STACK 2048 ", mk, re.M) is not None,
    "Makefile: 2 kB wanted left over")

@@ -1630,14 +1630,16 @@ static void test_kept(void)
         { 0x209D0000, 64 },             /* the log's end, the gap after it */
         { 0x209D1000, 4 },              /* HIGH's first bytes */
         { 0x209E7FFF, 1 },              /* HIGH's last byte */
-        { 0x209E7000, 0x1001 },         /* from HIGH into the free part */
+        { 0x209E7000, 0x1001 },         /* from HIGH into the launch block */
+        { RAM_LAUNCH, 16 },             /* the launch block (lib/launch.h) */
+        { RAM_LAUNCH + RAM_LAUNCH_SIZE - 1, 2 },
     };
 
     restart();
     for (int k = 0; k < 2; k++) {
         /* BOOT.BIN's (none kept), then APP.BIN's */
         kept_lo = k ? 0x209C0000 : 0;
-        kept_hi = k ? 0x209E8000 : 0;
+        kept_hi = k ? RAM_LAUNCH + RAM_LAUNCH_SIZE : 0;
         for (unsigned i = 0; i < sizeof in / sizeof in[0]; i++)
             if (load_ok(in[i].a, in[i].n) != !k) {
                 printf("test_kept: load %08lx %lu with %s running: %s\n", (unsigned long)in[i].a,
@@ -1646,12 +1648,12 @@ static void test_kept(void)
             }
         CHECK(load_ok(0x209BFC00, 0x400));             /* the staging area to its end */
         CHECK(load_ok(0x209BFC00, 0x401) == !k);       /* one byte into the copy loop */
-        CHECK(load_ok(0x209E8000, 1));                 /* the free 32 KB under the stacks */
-        CHECK(load_ok(0x209E8000, RAM_STACK - 0x209E8000));
-        CHECK(!load_ok(0x209E8000, RAM_STACK - 0x209E8000 + 1));
+        CHECK(load_ok(RAM_LAUNCH + RAM_LAUNCH_SIZE, 1));    /* the free 28 KB under the stacks */
+        CHECK(load_ok(RAM_LAUNCH + RAM_LAUNCH_SIZE, RAM_STACK - RAM_LAUNCH - RAM_LAUNCH_SIZE));
+        CHECK(!load_ok(RAM_LAUNCH + RAM_LAUNCH_SIZE, RAM_STACK - RAM_LAUNCH - RAM_LAUNCH_SIZE + 1));
     }
     CHECK(!load_ok(0x209C0000, 16));
-    CHECK(host_text_has("nor what it keeps after them, 209c0000..209e7fff"));
+    CHECK(host_text_has("nor what it keeps after them, 209c0000..209e8fff"));
     kept_lo = kept_hi = 0;
     CHECK(load_ok(0x209C0000, 16));
     CHECK(!host_text_has("nor what it keeps"));

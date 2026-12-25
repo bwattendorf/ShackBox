@@ -23,9 +23,10 @@
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "js8_ui.h"
+#include "kit_radio.h"
+#include "kit_tx.h"
 #include "lib.h"
 #include "log.h"
-#include "radio.h"
 #include "remote.h"
 #include "settings.h"
 #include "shackbox_audio.h"
@@ -105,7 +106,7 @@ static void js8_task(void *arg)
     sbx_audio_set_rate(16000);          /* the feed's (RING_N): no conversion without it */
     if (sbx_audio_add(12000, push12k) < 0)
         LOGW("no 12 kHz conversion: JS8 hears nothing");
-    radio_audio_use(RADIO_AUDIO_FT8, 1);    /* the decoders' feed (no FT8 in this app) */
+    kit_rx_audio(KIT_RX_MAIN, rx_sample);
     r = ring_w;
     last = xTaskGetTickCount();
     for (;;) {
@@ -122,8 +123,11 @@ static void js8_task(void *arg)
     }
 }
 
+/* the message's tones once keyed (kit_tx.h; TX-locked, gen_tx.h GEN_TX_BENCH_JS8) */
 static void start(void)
 {
+    if (kit_tx_start())
+        LOGE("no room for the transmit signal's task");
     gps_init();
     if (!task)
         xTaskCreate(js8_task, "js8", STACK, 0, 1, &task);
@@ -165,7 +169,7 @@ static int on_input(const struct input_event *e)
 static void leaving(void)
 {
     js8_ui_closed();                    /* a message being sent stopped */
-    radio_audio_use(RADIO_AUDIO_FT8, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
 }
 
 static int cmd_js8(int argc, char **argv)
@@ -209,11 +213,11 @@ const struct app_def app_def = {
     .commands = commands,
     .n_commands = (int)(sizeof commands / sizeof commands[0]),
     .start = start,
+    .radio_poll = kit_tx_poll,
     .card_ready = card_ready,
     .gui_build = gui_build,
     .gui_tick = gui_tick,
     .input = on_input,
-    .audio_sample = rx_sample,
     .leaving = leaving,
     .info = info,
 };

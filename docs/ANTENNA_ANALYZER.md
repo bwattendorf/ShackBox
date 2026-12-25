@@ -44,10 +44,10 @@ From web search; check each repo before relying on it.
 
 ## Decision
 
-Bruce chose option 1 (radio-only SWR sweep) on 2026-12-15. Status: the
-`crates/antenna` logic is written and host-tested (plan limits, sweep state
-machine, analysis). Not yet: the C interface, the firmware transmit hook, the
-scope display, or any bench test. Option 2 stays on the list for full R+jX.
+Bruce chose option 1 (radio-only SWR sweep) on 2026-12-15. Built in the
+firmware (src/app/sweep_tx.c and swr_ui.c, firmware/docs/ANTENNA_SWEEP.md),
+bench-locked. The first library version, `crates/antenna`, was removed as a
+duplicate on 2026-12-24 (in git history). Option 2 stays on the list for full R+jX.
 
 ## Options
 
@@ -76,7 +76,7 @@ and 1 for a quick on-the-radio SWR check.
 
 ## Code plan (Rust, `no_std`, host-tested, like the other crates)
 
-New crate `crates/antenna`, no floats across the C interface:
+For option 2, a new crate, no floats across the C interface:
 
 - Maths: reflection coefficient to SWR, return loss, mismatch loss, R+jX
   from S11, series/parallel equivalents, resonance finding, bandwidth at

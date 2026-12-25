@@ -110,7 +110,7 @@ SAT_PUT = "put: SAT\\TLE.TXT and SAT\\SATS.TXT"
 # app block at byte 64; APPS\\NAME.BIN only to a radio whose "info" has APPS_PUT
 APPS_PUT = "put: APPS\\NAME.BIN"
 APP_BLOCK_AT, APP_MAGIC, APP_F_KNOWN = 64, b"SBXAPP1\0", 1
-# The Morse trainer's training files (docs/MORSE.md, src/app/morse_card.h):
+# The Morse trainer's training files (docs/MORSE.md, src/apps/morse/morse_card.h):
 # \\SHACKBOX\\MORSE\\NAME.TXT, text only (printable ASCII, CR, LF), at most
 # MORSE_FILE_MAX bytes; only to a radio whose "info" has MORSE_PUT. Never the
 # trainer's own files (MORSE_OWN): it writes them, they are yours.
@@ -321,7 +321,7 @@ def app_name_ok(name):
 
 def morse_name_ok(name):
     """@name (upper case) is a Morse training file's: 1 to 8 of A-Z 0-9 _ -,
-    not SCORES, then .TXT (src/app/morse_card.h morse_name_ok)."""
+    not SCORES, then .TXT (src/apps/morse/morse_card.h morse_name_ok)."""
     base, dot, ext = name.partition(".")
     return (dot == "." and ext == "TXT" and 1 <= len(base) <= 8 and base != "SCORES"
             and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for c in base))

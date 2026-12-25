@@ -365,6 +365,8 @@ enum str_id {
     STR_NAV_DIGI_GROUP_DATA,
     STR_NAV_DIGI_GROUP_FIELD,
     STR_NAV_DIGI_GROUP_TOOLS,
+    STR_NAV_DIGI_GROUP_MORE,
+    STR_NAV_DIGI_GROUP_DV,
     STR_NAV_DIGI_TILE_WLGW,
     STR_NAV_DIGI_TILE_VMEM,
     STR_NAV_DIGI_TILE_KEYER,
@@ -2452,6 +2454,8 @@ enum str_id {
     STR_APPS_PICK,
     STR_APPS_STARTING,
     STR_APPS_NOT_STARTED,
+    STR_APPS_NOT_INSTALLED,
+    STR_APPS_NOT_INSTALLED_TILE,
     STR_APPS_REFUSED,
     STR_APPS_TX,
     STR_MORSE_TAB_GEN,
@@ -2507,8 +2511,8 @@ enum str_id {
     STR_MORSE_FILE_TOO_BIG_CARD,
     STR_MORSE_GAME_OVER,
     STR_MORSE_GAME_BEST,
-    STR_MORSE_NOT_TRANSMITTING,
-    STR_MORSE_REPLAY_PLAYING,
+    STR_MPLAY_NOT_TRANSMITTING,
+    STR_MPLAY_REPLAY_PLAYING,
     STR_MORSE_ROW_KEYER,
     STR_MORSE_ROW_WPM,
     STR_MORSE_ROW_FARNSWORTH,
@@ -2695,9 +2699,18 @@ enum str_id {
     STR_MENU_JS8,
     STR_NAV_DIGI_JS8,
     STR_NAV_DIGI_JS8_RECEIVE_SEND,
-    STR_JS8_GO_ABOUT,
-    STR_JS8_GO_START,
-    STR_JS8_GO_STARTING,
+    STR_NAV_DIGI_CWSKIM,
+    STR_NAV_DIGI_CWSKIM_WHAT,
+    STR_NAV_DIGI_WEFAX,
+    STR_NAV_DIGI_WEFAX_WHAT,
+    STR_NAV_DIGI_JT9,
+    STR_NAV_DIGI_JT9_WHAT,
+    STR_NAV_DIGI_XARA,
+    STR_NAV_DIGI_XARA_WHAT,
+    STR_NAV_DIGI_HAMCLOCK,
+    STR_NAV_DIGI_HAMCLOCK_WHAT,
+    STR_NAV_DIGI_FREEDV,
+    STR_NAV_DIGI_FREEDV_WHAT,
     STR_CP_ZONES,
     STR_CP_SITE,
     STR_CP_CALL,
@@ -3111,6 +3124,8 @@ enum str_id {
 #define STR_NAV_DIGI_GROUP_DATA_EN "Data and links"
 #define STR_NAV_DIGI_GROUP_FIELD_EN "Maps and field"
 #define STR_NAV_DIGI_GROUP_TOOLS_EN "Tools"
+#define STR_NAV_DIGI_GROUP_MORE_EN "More decoders"
+#define STR_NAV_DIGI_GROUP_DV_EN "Digital voice"
 #define STR_NAV_DIGI_TILE_WLGW_EN "WL GW"
 #define STR_NAV_DIGI_TILE_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_TILE_KEYER_EN "CW MEM"
@@ -5198,6 +5213,8 @@ enum str_id {
 #define STR_APPS_PICK_EN "Touch an app, then START. EXIT in the app comes back here."
 #define STR_APPS_STARTING_EN "Starting %s..."
 #define STR_APPS_NOT_STARTED_EN "%s not started: %s"
+#define STR_APPS_NOT_INSTALLED_EN "%s is not installed. Copy it from the release's IC-705 / APPS folder to the same folder on the card, then START."
+#define STR_APPS_NOT_INSTALLED_TILE_EN "not installed"
 #define STR_APPS_REFUSED_EN "refused: %s"
 #define STR_APPS_TX_EN "may transmit (locked until bench-checked)"
 #define STR_MORSE_TAB_GEN_EN "GEN"
@@ -5253,8 +5270,8 @@ enum str_id {
 #define STR_MORSE_FILE_TOO_BIG_CARD_EN "File too big: 32 KB at most"
 #define STR_MORSE_GAME_OVER_EN "Game over"
 #define STR_MORSE_GAME_BEST_EN "Game over: a new best"
-#define STR_MORSE_NOT_TRANSMITTING_EN "Not while transmitting"
-#define STR_MORSE_REPLAY_PLAYING_EN "Instant replay is playing"
+#define STR_MPLAY_NOT_TRANSMITTING_EN "Not while transmitting"
+#define STR_MPLAY_REPLAY_PLAYING_EN "Instant replay is playing"
 #define STR_MORSE_ROW_KEYER_EN "Keyer"
 #define STR_MORSE_ROW_WPM_EN "Speed"
 #define STR_MORSE_ROW_FARNSWORTH_EN "Farnsworth (characters)"
@@ -5441,9 +5458,18 @@ enum str_id {
 #define STR_MENU_JS8_EN "JS8"
 #define STR_NAV_DIGI_JS8_EN "JS8"
 #define STR_NAV_DIGI_JS8_RECEIVE_SEND_EN "JS8 receive (card app); send TX-locked"
-#define STR_JS8_GO_ABOUT_EN "JS8 runs as a card app, JS8.BIN in the card's APPS folder (its receiver needs more memory than ShackBox has free). START hands the radio to it; EXIT there comes back here. Radio in USB; slots need the GPS's time. Receive PC-tested only; TX locked (bench check first)."
-#define STR_JS8_GO_START_EN "START"
-#define STR_JS8_GO_STARTING_EN "Starting JS8.BIN ..."
+#define STR_NAV_DIGI_CWSKIM_EN "CW SKIM"
+#define STR_NAV_DIGI_CWSKIM_WHAT_EN "many CW signals read at once (card app)"
+#define STR_NAV_DIGI_WEFAX_EN "WEFAX"
+#define STR_NAV_DIGI_WEFAX_WHAT_EN "weather fax charts on HF (card app)"
+#define STR_NAV_DIGI_JT9_EN "JT9"
+#define STR_NAV_DIGI_JT9_WHAT_EN "JT9 receive, 1 minute slots (card app)"
+#define STR_NAV_DIGI_XARA_EN "XARA"
+#define STR_NAV_DIGI_XARA_WHAT_EN "ARQ data link (card app); send TX-locked"
+#define STR_NAV_DIGI_HAMCLOCK_EN "HAMCLOCK"
+#define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
+#define STR_NAV_DIGI_FREEDV_EN "FREEDV"
+#define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
 #define STR_CP_ZONES_EN "ZONES"
 #define STR_CP_SITE_EN "SITE"
 #define STR_CP_CALL_EN "CALL"
@@ -5857,6 +5883,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_GROUP_DATA",
     "NAV_DIGI_GROUP_FIELD",
     "NAV_DIGI_GROUP_TOOLS",
+    "NAV_DIGI_GROUP_MORE",
+    "NAV_DIGI_GROUP_DV",
     "NAV_DIGI_TILE_WLGW",
     "NAV_DIGI_TILE_VMEM",
     "NAV_DIGI_TILE_KEYER",
@@ -7944,6 +7972,8 @@ static const char *const lang_key_names[STR_N] = {
     "APPS_PICK",
     "APPS_STARTING",
     "APPS_NOT_STARTED",
+    "APPS_NOT_INSTALLED",
+    "APPS_NOT_INSTALLED_TILE",
     "APPS_REFUSED",
     "APPS_TX",
     "MORSE_TAB_GEN",
@@ -7999,8 +8029,8 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_FILE_TOO_BIG_CARD",
     "MORSE_GAME_OVER",
     "MORSE_GAME_BEST",
-    "MORSE_NOT_TRANSMITTING",
-    "MORSE_REPLAY_PLAYING",
+    "MPLAY_NOT_TRANSMITTING",
+    "MPLAY_REPLAY_PLAYING",
     "MORSE_ROW_KEYER",
     "MORSE_ROW_WPM",
     "MORSE_ROW_FARNSWORTH",
@@ -8187,9 +8217,18 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_JS8",
     "NAV_DIGI_JS8",
     "NAV_DIGI_JS8_RECEIVE_SEND",
-    "JS8_GO_ABOUT",
-    "JS8_GO_START",
-    "JS8_GO_STARTING",
+    "NAV_DIGI_CWSKIM",
+    "NAV_DIGI_CWSKIM_WHAT",
+    "NAV_DIGI_WEFAX",
+    "NAV_DIGI_WEFAX_WHAT",
+    "NAV_DIGI_JT9",
+    "NAV_DIGI_JT9_WHAT",
+    "NAV_DIGI_XARA",
+    "NAV_DIGI_XARA_WHAT",
+    "NAV_DIGI_HAMCLOCK",
+    "NAV_DIGI_HAMCLOCK_WHAT",
+    "NAV_DIGI_FREEDV",
+    "NAV_DIGI_FREEDV_WHAT",
     "CP_ZONES",
     "CP_SITE",
     "CP_CALL",

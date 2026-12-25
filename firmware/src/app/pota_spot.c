@@ -6,7 +6,7 @@
 #include "lib.h"
 #include "pota_spot.h"
 #include "radio.h"
-#include "sat_sgp4.h"         /* sat_days_from_civil */
+#include "civil.h"
 
 #define DEPTH_MAX 32                    /* nesting skipped at most */
 

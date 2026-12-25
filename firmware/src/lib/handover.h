@@ -42,7 +42,10 @@ struct handover {
     uint8_t tx;
     uint8_t pad;
     char app[HANDOVER_APP_MAX + 1];     /* the app's file name, in \IC-705\APPS */
-    uint8_t pad2[3];
+    /* which start this is (handover_set_seq): what ties the launch block
+     * (launch.h) to this hand-over; 0 none (an older ShackBox: these bytes
+     * were padding, written 0) */
+    uint8_t seq[3];
     uint32_t utc;                       /* Unix seconds at the hand-over; 0 not known */
     uint32_t crc;                       /* CRC-32 of everything before it */
 };
@@ -65,6 +68,12 @@ int handover_take(struct handover *h, struct handover *out);
 /* as handover_take, but @h is left as it is: for the app, which reads the
  * hand-over (its UTC) and leaves it for ShackBox's way back */
 int handover_peek(const struct handover *h, struct handover *out);
+
+/* ShackBox, after handover_put: this start's number @seq (24 bits, not 0)
+ * into a whole hand-over @h, for the launch block. 0, or -1 (nothing
+ * written). handover_seq: it, 0 none (no launch block with this one) */
+int handover_set_seq(struct handover *h, uint32_t seq);
+uint32_t handover_seq(const struct handover *h);
 
 #define HANDOVER_TX_ON   1              /* Transmit was ON */
 #define HANDOVER_TX_FPGA 2              /* TX on Test FPGA was allowed */

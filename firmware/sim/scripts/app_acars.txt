@@ -1,0 +1,41 @@
+# ACARS.BIN (docs/ACARS.md): receive only. ShackBox had the radio on 40 m
+# USB; the app tunes 131.550 MHz AM, made-up messages come in (the
+# simulator's decoder, sim/fake_modes.c ACARS_HEARD: registrations N0..,
+# which no aircraft can have, flights XX..), one with a position (shown as
+# text, marked unconfirmed), one failing its BCS. Then the reader, CHAN,
+# SAVE, and EXIT puts the radio back on 7.074 USB.
+#   src/build/sim/ACARS-sim -f 7074000 USB -o OUT sim/scripts/app_acars.txt
+utc 2026-12-17 15:04:00
+wait 1500
+shot acars_1_open.png
+
+# the messages as they come, newest first
+wait 16000
+shot acars_2_list.png
+
+# a touch on the oldest row (the one with a position): the reader
+ui touch 150 184
+wait 500
+shot acars_3_position.png
+# MULTI: a newer one (the BCS failed), then the long one, paged down
+ui dial MULTI -3
+wait 500
+shot acars_4_bcs_failed.png
+ui dial MULTI -2
+wait 500
+ui touch 200 160
+wait 500
+shot acars_5_long_paged.png
+
+# BACK: the reader closes first; then CHAN (131.725) and SAVE off
+ui key EXIT
+wait 500
+ui touch 442 69
+wait 800
+ui touch 442 113
+wait 800
+shot acars_6_chan_save.png
+
+acars
+ui key EXIT
+wait 1000

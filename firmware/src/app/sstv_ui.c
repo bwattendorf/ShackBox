@@ -4,9 +4,9 @@
 #include "task.h"
 #include "dig_cfg.h"
 #include "heap_room.h"
-#include "menu_ui.h"
+#include "kit_page.h"
 #include "popup.h"
-#include "radio.h"
+#include "kit_radio.h"
 #include "gen_tx_text.h"
 #include "sstv_rx.h"
 #include "sstv_tx.h"
@@ -26,8 +26,6 @@
 #define LEVEL_DB10 600                  /* the bar: -60 dB empty, 0 full */
 #define CONFIRM_MS 3000
 
-static const char *const mode_name[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM" };
-
 static struct {
     lv_obj_t *root, *freq, *mode, *image, *empty, *state, *vis, *line, *level, *bar, *bar_fill;
     lv_obj_t *name, *note, *status, *save_text, *auto_text, *view_text, *send_text;
@@ -44,6 +42,15 @@ static struct {
     int picking, choice, send_shown;
     TickType_t sent_at;
 } v;
+
+/* the main receiver as it is now */
+static struct kit_rx rx_now(void)
+{
+    struct kit_rx r;
+
+    kit_rx_get(KIT_RX_MAIN, &r);
+    return r;
+}
 
 static void set_text(lv_obj_t *o, const char *t)
 {
@@ -81,11 +88,11 @@ static void on_save(lv_event_t *e)
 {
     (void)e;
     if (!v.s.open)
-        menu_ui_note(tr(STR_SSTV_SSTV_NO_CARD));
+        kit_note(tr(STR_SSTV_SSTV_NO_CARD));
     else if (!v.s.has)
-        menu_ui_note(tr(STR_SSTV_SSTV_NOTHING_TO_SAVE));
+        kit_note(tr(STR_SSTV_SSTV_NOTHING_TO_SAVE));
     else if (v.s.saved)
-        menu_ui_note(tr(STR_SSTV_SSTV_SAVED_ALREADY));
+        kit_note(tr(STR_SSTV_SSTV_SAVED_ALREADY));
     else
         sstv_rx_ask(SSTV_J_SAVE, 0);
 }
@@ -119,15 +126,15 @@ static void on_view(lv_event_t *e)
         return;
     }
     if (v.s.state == SSTV_S_RX) {
-        menu_ui_note(tr(STR_SSTV_SSTV_A_PICTURE_IS));
+        kit_note(tr(STR_SSTV_SSTV_A_PICTURE_IS));
         return;
     }
     if (!v.s.open) {
-        menu_ui_note(tr(STR_SSTV_SSTV_NO_CARD));
+        kit_note(tr(STR_SSTV_SSTV_NO_CARD));
         return;
     }
     if (!v.s.n) {
-        menu_ui_note(v.s.looked ? tr(STR_SSTV_SSTV_NO_PICTURES_SAVED) : tr(STR_SSTV_SSTV_READING_THE_CARD));
+        kit_note(v.s.looked ? tr(STR_SSTV_SSTV_NO_PICTURES_SAVED) : tr(STR_SSTV_SSTV_READING_THE_CARD));
         sstv_rx_ask(SSTV_J_LOOK, 0);
         return;
     }
@@ -147,7 +154,7 @@ static void on_picture(lv_event_t *e)
     if (v.viewing)
         show_file(v.sel + 1 < v.s.n ? v.sel + 1 : 0);
     else
-        menu_ui_note(tr(STR_SSTV_VIEW_THE_SAVED_PICTURES));
+        kit_note(tr(STR_SSTV_VIEW_THE_SAVED_PICTURES));
 }
 
 /* SEND: pick the mode, then send; while sending, stop */
@@ -161,16 +168,16 @@ static void on_send(lv_event_t *e)
         return;
     }
     if (sstv_tx_locked()) {
-        menu_ui_note(tr(STR_SSTV_TX_LOCKED));
+        kit_note(tr(STR_SSTV_TX_LOCKED));
         return;
     }
     if (!v.picking) {
         if (!v.s.has || v.s.state == SSTV_S_RX) {
-            menu_ui_note(tr(STR_SSTV_TX_NO_PICTURE));
+            kit_note(tr(STR_SSTV_TX_NO_PICTURE));
             return;
         }
-        if (!sstv_tx_mode_ok(radio.mode)) {     /* receive in LSB/FM, send USB only: said before picking (#109 A8) */
-            menu_ui_note(tr(STR_SSTV_TX_USB_ONLY));
+        if (!sstv_tx_mode_ok(rx_now().mode)) {     /* receive in LSB/FM, send USB only: said before picking (#109 A8) */
+            kit_note(tr(STR_SSTV_TX_USB_ONLY));
             return;
         }
         v.picking = 1;
@@ -178,12 +185,12 @@ static void on_send(lv_event_t *e)
         return;
     }
     v.picking = 0;
-    why = sstv_tx_send(v.choice, radio.hz, radio.mode);
+    why = sstv_tx_send(v.choice, rx_now().hz, rx_now().mode);
     if (why == TXG_OK) {
         v.sent_at = xTaskGetTickCount();
         return;
     }
-    menu_ui_note(why == SSTV_TX_NO_PICTURE ? tr(STR_SSTV_TX_NO_PICTURE) : why == TXG_NO_MODE ? tr(STR_SSTV_TX_USB_ONLY)
+    kit_note(why == SSTV_TX_NO_PICTURE ? tr(STR_SSTV_TX_NO_PICTURE) : why == TXG_NO_MODE ? tr(STR_SSTV_TX_USB_ONLY)
                  : why == TXG_LOCKED ? tr(STR_SSTV_TX_LOCKED) : gen_tx_why_tr(why));
 }
 
@@ -194,7 +201,7 @@ static void sent(void)
 
     if (!sstv_tx_poll(&r))
         return;
-    menu_ui_note(r == GEN_TX_DONE ? tr(STR_SSTV_TX_SENT) : r == GEN_TX_REFUSED ? tr(STR_SSTV_TX_REFUSED)
+    kit_note(r == GEN_TX_DONE ? tr(STR_SSTV_TX_SENT) : r == GEN_TX_REFUSED ? tr(STR_SSTV_TX_REFUSED)
                  : r == GEN_TX_CUT ? tr(STR_SSTV_TX_CUT) : tr(STR_SSTV_TX_STOPPED));
 }
 
@@ -285,7 +292,7 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     v.note = text_at(&ui_font_semi_12, UI_DIM, INFO_X, 136);
     lv_label_set_long_mode(v.note, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(v.note, INFO_W);
-    l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 170);
+    l = text_at(&ui_font_semi_12, UI_AMBER, INFO_X, 158);     /* four lines, over the status line */
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(l, INFO_W);
     lv_label_set_text(l, tr(STR_SSTV_MARTIN_SCOTTIE_ROBOT_36));
@@ -358,7 +365,7 @@ static void picture(void)
 
 static void title(void)
 {
-    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+    uint32_t hz = rx_now().hz;
     char t[32];
 
     if (hz != v.hz_shown) {
@@ -367,10 +374,9 @@ static void title(void)
                     (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
         lv_label_set_text(v.freq, t);
     }
-    if (radio.mode != v.mode_shown) {
-        v.mode_shown = radio.mode;
-        lv_label_set_text(v.mode, radio.mode >= 0 && radio.mode < (int)(sizeof mode_name / sizeof mode_name[0])
-                                      ? mode_name[radio.mode] : "");
+    if (rx_now().mode != v.mode_shown) {
+        v.mode_shown = rx_now().mode;
+        lv_label_set_text(v.mode, rx_now().mode <= KIT_WFM ? kit_mode_name(rx_now().mode) : "");
     }
 }
 
@@ -378,11 +384,11 @@ static void title(void)
  * or the squelch closed; 0 neither */
 static const char *radio_problem(void)
 {
-    int m = radio.mode;
+    int m = rx_now().mode;
 
-    if (m != RADIO_USB && m != RADIO_LSB && m != RADIO_FM)
+    if (m != KIT_USB && m != KIT_LSB && m != KIT_FM)
         return tr(STR_SSTV_SSTV_THE_RADIO_IN);
-    if (!radio.squelch_open)
+    if (!rx_now().open)
         return tr(STR_SSTV_THE_SQUELCH_IS_CLOSED);
     return 0;
 }

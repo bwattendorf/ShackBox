@@ -40,37 +40,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > FOX: the same return key
-ui open FOX
-wait 1500
-echo page fox
-fit
-shot fit_fox.png
-ui key EXIT
-wait 500
-ui key EXIT
-wait 300
-ui key EXIT
-wait 300
-ui key EXIT
-wait 800
-
-# MENU > DIGITAL > ACARS: the same
-ui open ACARS
-wait 1500
-echo page acars
-fit
-shot fit_acars.png
-ui key EXIT
-wait 500
-ui key EXIT
-wait 300
-ui key EXIT
-wait 300
-ui key EXIT
-wait 800
-
-# MENU > DIGITAL > POCSAG: the same
+# MENU > DIGITAL > POCSAG: the same return key
 ui open POCSAG
 wait 1500
 echo page pocsag
@@ -207,7 +177,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU 2 > DIGITAL > PC TX, APPS, JS8's start page and ARDOP: the same return key (2026-12-25)
+# MENU 2 > DIGITAL > PC TX, and APPS: the same return key (2026-12-25)
 ui open PC TX
 wait 1500
 echo page pctx
@@ -222,26 +192,6 @@ wait 1500
 echo page apps
 fit
 shot fit_apps.png
-ui key EXIT
-wait 500
-ui main
-wait 300
-
-ui open JS8
-wait 1500
-echo page js8
-fit
-shot fit_js8.png
-ui key EXIT
-wait 500
-ui main
-wait 300
-
-ui open ARDOP
-wait 1500
-echo page ardop
-fit
-shot fit_ardop.png
 ui key EXIT
 wait 500
 ui main

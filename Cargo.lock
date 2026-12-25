@@ -24,10 +24,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "antenna"
-version = "0.1.0"
-
-[[package]]
 name = "aprs"
 version = "0.1.0"
 dependencies = [
@@ -36,13 +32,6 @@ dependencies = [
 
 [[package]]
 name = "ardop"
-version = "0.1.0"
-dependencies = [
- "libm",
-]
-
-[[package]]
-name = "ascope"
 version = "0.1.0"
 dependencies = [
  "libm",
@@ -237,7 +226,6 @@ dependencies = [
  "ais",
  "aprs",
  "ardop",
- "ascope",
  "awards",
  "ax25link",
  "bbs",
@@ -267,7 +255,6 @@ dependencies = [
  "marschat",
  "morse_trainer",
  "navtex",
- "nmea",
  "olivia",
  "p25trunk",
  "pocsag",
@@ -501,13 +488,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "nmea"
-version = "0.1.0"
-dependencies = [
- "libm",
-]
-
-[[package]]
 name = "num-complex"
 version = "0.4.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -646,10 +626,8 @@ version = "0.1.0"
 dependencies = [
  "acars",
  "ais",
- "antenna",
  "aprs",
  "ardop",
- "ascope",
  "audio",
  "awards",
  "ax25link",
@@ -697,7 +675,6 @@ dependencies = [
  "msk144",
  "navtex",
  "netfinder",
- "nmea",
  "olivia",
  "p25p2",
  "p25trunk",

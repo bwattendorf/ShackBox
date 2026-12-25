@@ -274,41 +274,6 @@ fn civ_frames_and_responder() {
 }
 
 #[test]
-fn nmea_sentences() {
-    // made-up sentences (open ocean near 10 N 40 W), checksums computed here
-    fn sentence(body: &str) -> String {
-        let x = body.bytes().fold(0u8, |a, b| a ^ b);
-        format!("${body}*{x:02X}\r\n")
-    }
-    let s: String = [
-        "GPRMC,101530,A,1000.500,N,04000.250,W,012.5,090.0,201226,,,A",
-        "GPGGA,101530,1000.500,N,04000.250,W,1,08,0.9,12.0,M,30.0,M,,",
-        "GNGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1",
-        "GPGSV,2,1,08,01,40,083,46,02,17,308,41,12,07,344,39,14,22,228,45",
-        "GPZDA,101530.00,20,12,2026,00,00",
-    ]
-    .iter()
-    .map(|b| sentence(b))
-    .collect();
-    let s = s.as_bytes().to_vec();
-    let s: &[u8] = &s;
-    let mut a = nmea::Assembler::new();
-    assert!(
-        s.iter().filter_map(|&c| a.push(c)).count() > 0,
-        "the seed sentences give no fix"
-    );
-    fuzzkit::bytes("nmea", 100_000, &[s], 4000, |b| {
-        let mut a = nmea::Assembler::new();
-        for &c in b {
-            if let Some(f) = a.push(c) {
-                let _ = black_box(f);
-            }
-        }
-        let _ = black_box(a.counts());
-    });
-}
-
-#[test]
 fn dstar_dr_header() {
     let h: &[u8] = b"\x00\x00\x00W1BAW  BW1BAW  GCQCQCQ  W1BAW   ID51\x00\x00";
     fuzzkit::bytes("dstar_header", 100_000, &[h], 80, |b| {

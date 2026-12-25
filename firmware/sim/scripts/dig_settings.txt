@@ -1,11 +1,11 @@
 # The data pages' saved choices (src/app/dig_cfg.h, docs/SETTINGS_DIGITAL.md):
 # each page opens with what the settings file holds. With the card made by
 #   tools/mk_dig_settings.py CARD && src/build/sim/shackbox-sim -c CARD -o OUT sim/scripts/dig_settings.txt
-# RTTY shows 425 Hz, 75 Bd, REV ON, USOS OFF; CW LOCK at 750 Hz; PSK63 at
-# 1500 Hz, AFC OFF; HELL FSK, AUTO OFF; NAVTEX's filter with B and E off;
+# CW LOCK at 750 Hz (RTTY 425 Hz, 75 Bd, REV ON, USOS OFF: src/build/sim/RTTY-sim;
+# PSK63 at 1500 Hz, AFC OFF: PSK-sim); HELL FSK, AUTO OFF (NAVTEX's filter: src/build/sim/NAVTEX-sim);
 # POTA on SOTA with our summit W1/AA-001 (made up); SCOUT 3 slots, two
 # bands off; RPT DIR 250 km, 2 m, AHEAD; KEYER cut numbers ALL;
-# ACARS the 4th channel; POCSAG its BAUD and RIC 1234567; AIS channel B.
+# POCSAG its BAUD and RIC 1234567; AIS channel B.
 # With sim/card (no SETTINGS.BIN) every page shows its old defaults.
 # Receive only: nothing here keys (Transmit stays OFF).
 utc 2026-12-18 21:00:00
@@ -22,36 +22,6 @@ shot dig_cw.png
 ui key EXIT
 wait 300
 
-# RTTY
-ui open RTTY
-wait 1500
-shot dig_rtty.png
-ui key EXIT
-wait 300
-
-# PSK
-ui open PSK
-wait 1500
-shot dig_psk.png
-ui key EXIT
-wait 300
-
-# HELL
-ui open HELL
-wait 1500
-shot dig_hell.png
-ui key EXIT
-wait 300
-
-# NAVTEX, then its FILTER view
-radio 518000 USB
-wait 300
-ui open NAVTEX
-wait 1500
-shot dig_navtex.png
-ui key EXIT
-wait 300
-
 # POTA: SOTA, our summit W1/AA-001
 ui open POTA
 wait 1500
@@ -65,13 +35,6 @@ wait 1500
 shot dig_scout.png
 ui key EXIT
 wait 300
-
-# ACARS
-ui open ACARS
-wait 1500
-shot dig_acars.png
-ui key EXIT
-wait 1000
 
 # POCSAG
 radio 439987500 FM

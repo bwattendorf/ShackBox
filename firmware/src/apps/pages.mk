@@ -1,0 +1,119 @@
+# The card apps that were ShackBox pages (docs/APP_PLATFORM.md, "A page as
+# an app"): each a line in PAGE_APPS and its own files in NAME_PAGE. The
+# firmware (src/Makefile) links them on PAGE_KIT, the simulator
+# (sim/sim.mk) on its own parts. NAME_STACK: its decoder's task against the
+# deepest it can go (tools/stack_depth.py: TASK HEADER:SIZE SPARE ...).
+# NAME_TXLIB, NAME_DISC: what the kit's task calls of it by a pointer (the
+# library's sender, the discriminator's listener), for the same check. The
+# gui task, page and all, is checked for every one (src/Makefile page_app).
+# NAME_AUDIO: an AUDIO mode's start and samples, called by the kit's radio
+# task by a pointer (app/gen_tx.h), for that task's.
+# the AMBE+2 decoder (apps/kit/kit_voice.c)
+KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
+                 vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW
+
+NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
+               apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
+               app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+               app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
+NAVTEX_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via navtex_tune,navtex_push,navtex_turn
+
+ACARS_PAGE := apps/acars/acars_app.c apps/acars/acars_ui.c apps/acars/acars_rx.c apps/acars/acars_msg.c \
+              app/dig_cfg.c app/pota.c app/dig_tune.c app/recfile.c app/sstv_pic.c
+ACARS_STACK := acars_task apps/acars/acars_rx.c:STACK 2048
+
+FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
+            app/aprs_view.c app/maiden.c app/recfile.c
+
+SAT_PAGE := apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
+            apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c app/civil.c
+SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
+
+# the side tone and the paddle (app/morse_play.c) are ShackBox's too: the start-up greeting
+MORSE_PAGE := apps/morse/morse_app.c apps/kit/kit_paddle.c apps/morse/morse_ui.c apps/morse/morse_run.c apps/morse/morse_card.c \
+              app/morse_play.c
+
+# on the FM discriminator (apps/kit/kit_disc.c: every keying refused meanwhile)
+POCSAG_PAGE := apps/pocsag/pocsag_app.c apps/pocsag/pocsag_ui.c apps/pocsag/pocsag_rx.c apps/pocsag/pocsag_msg.c \
+               apps/kit/kit_disc.c app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
+POCSAG_DISC := lis_start,pocsag_rx_samples
+POCSAG_STACK := pocsag_task apps/pocsag/pocsag_rx.c:STACK 2048
+AIS_PAGE := apps/ais/ais_app.c apps/ais/ais_ui.c apps/ais/ais_rx.c apps/ais/ais_msg.c apps/kit/kit_disc.c \
+            app/aprs_view.c app/maiden.c app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
+AIS_DISC := lis_start,ais_rx_samples
+AIS_STACK := ais_task apps/ais/ais_rx.c:STACK 2048
+
+# its decoder and the voice's run in the kit's task (kit_disc.h)
+DPMR_PAGE := apps/dpmr/dpmr_app.c apps/dpmr/dpmr_ui.c apps/dpmr/dpmr_rx.c apps/dpmr/dpmr_cfg.c apps/kit/kit_disc.c apps/kit/kit_voice.c \
+             app/recfile.c $(KIT_VOICE_SRC)
+DPMR_DISC := lis_start,dpmr_rx_samples,voice_in
+
+# Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
+# TI's host driver; an app adds the connections it makes
+KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c $(SL_FILES)
+WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
+                app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
+WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
+
+# Winlink's files (WINLINK.BIN's and WLGW.BIN's): the mail on the card, a
+# session, the gateway list
+WL_SRC := apps/winlink/wl_msg.c apps/winlink/wl_cfg.c apps/winlink/wl_http.c apps/winlink/wl_cat.c \
+          apps/winlink/wlgw_run.c wifi/tcp_stream.c app/dig_cfg2.c app/dig_ui.c $(KIT_WIFI_SRC)
+# the list only: no mail, no session, nothing on the air
+WLGW_PAGE := apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
+
+# The pages that also transmit: only on the shared path (app/gen_tx.h), each
+# mode locked until its bench check. Their files are app/'s, where the
+# transmit tests hold them; kit_tx.c sends their FREQ carrier. Built as the
+# others, with the header's transmit flag (--app-tx).
+TX_PAGE_APPS := HELL SSTV RTTY PSK OLIVIA ARDOP WINLINK
+HELL_PAGE := apps/hell/hell_app.c apps/kit/kit_tx.c app/hell_ui.c app/hell_rx.c app/hell_strip.c app/hell_tx.c \
+             app/feld_tx.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
+HELL_AUDIO := sbx_hell_tx_start,sbx_hell_tx_audio
+HELL_TXLIB := sbx_fmhell_tx_config,sbx_fmhell_tx_send,sbx_fmhell_tx_start,sbx_fmhell_tx_sample
+HELL_STACK := hell_task app/hell_rx.c:STACK 2048
+
+SSTV_PAGE := apps/sstv/sstv_app.c apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c app/sstv_pd.c app/sstv_pic.c \
+             app/sstv_tx.c app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
+SSTV_TXLIB := sbx_sstv_tx_start,sbx_sstv_tx_read_freq
+SSTV_STACK := sstv_task app/sstv_rx.c:STACK 2048
+
+RTTY_PAGE := apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
+             app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c
+RTTY_TXLIB := sbx_rtty_tx_config,sbx_rtty_tx_send,sbx_rtty_tx_start,sbx_rtty_tx_sample
+RTTY_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via rtty_tune,rtty_push,rtty_turn
+
+PSK_PAGE := apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
+            app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c
+PSK_AUDIO := sbx_psk_tx_start,sbx_psk_tx_audio
+PSK_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via psk_tune,psk_push,psk_turn,psk_text
+
+OLIVIA_PAGE := apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
+               app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c
+OLIVIA_TXLIB := sbx_olivia_tx_config,sbx_olivia_tx_send,sbx_olivia_tx_start,sbx_olivia_tx_freq
+OLIVIA_STACK := olivia_task apps/olivia/olivia_run.c:STACK 2048 --via olivia_rx_push
+
+ARDOP_SRC := app/ardop.c app/ardop_tx.c app/ardop_id.c app/sstv_pic.c
+ARDOP_PAGE := apps/ardop/ardop_app.c app/ardop_ui.c $(ARDOP_SRC) app/dig_cfg2.c app/dig_ui.c
+ARDOP_AUDIO := ardop_tx_audio
+ARDOP_STACK := ardop_task app/ardop.c:STACK 2048
+# mail over ARDOP or Wi-Fi
+WINLINK_PAGE := apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c $(ARDOP_SRC) $(WL_SRC)
+WINLINK_CALLS := wl_ui_build,wl_ui_update,wl_ui_closed
+WINLINK_AUDIO := ardop_tx_audio
+WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
+
+# The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
+# (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.
+TEMPLATE_APPS := TEMPLATE
+TEMPLATE_CALLS := build,update,closed
+TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
+
+# where the moved pages' headers are, for them, dig_cfg.c (the settings all
+# of them share), the tests and the simulator
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iwifi

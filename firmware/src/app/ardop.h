@@ -1,11 +1,11 @@
-/* ARDOP on the radio (ardop.c, docs/ARDOP.md): one ARQ session of
+/* ARDOP on the radio (ardop.c, docs/ARDOP.md), in the card apps ARDOP.BIN
+ * and WINLINK.BIN (apps/pages.mk): one ARQ session of
  * shackbox-modes' ARDOP (shackbox_ardop.h) in a task of its own, "ardop",
  * with the VFP (the library is hard-float), made when MENU > DIGITAL >
  * ARDOP opens and ended when it closes (its stack back to the heap).
  *
  * The task is the library's only caller. It takes the receive audio (the
- * DSP's 16 kHz feed, radio_audio_use RADIO_AUDIO_ARDOP, from main.c's
- * audio_sample) to 12 kHz (sstv_pic.c's resampler) for the demodulator,
+ * 16 kHz receive audio, kit_rx_audio) to 12 kHz (sstv_pic.c's resampler) for the demodulator,
  * reads the session's events, and keys each frame on the shared transmit
  * path through ardop_tx.c (gen_tx, AUDIO; the CW station ID there too).
  *
@@ -22,9 +22,8 @@
  * transmit audio, src/dsp/TX_AUDIO.md). Receiving needs neither.
  *
  * Memory: the library's session (about 38 KB) and the two rings (16 KB of
- * receive audio, 24 KB of transmit audio) are in .highram (rtos/app.ld),
- * outside the 6 MB's margin; the task's stack (12 KB) from the heap while
- * the page is open. */
+ * receive audio, 12 KB of transmit audio) are the app's; the task's stack
+ * (12 KB) from its heap while the page is open. */
 #ifndef ARDOP_H
 #define ARDOP_H
 
@@ -80,6 +79,10 @@ void ardop_disconnect(void);
  * operator to identify) */
 void ardop_abort(void);
 void ardop_status(struct ardop_status *out);    /* any task */
+/* any task: the task still runs. After ardop_close(): the session's DISC and
+ * its closing ID go out first, ARDOP_CLOSE_MS at most; an app that goes back
+ * to ShackBox waits for it (app_kit.h card_busy) */
+int ardop_busy(void);
 /* any task: CONNECT still locked by GEN_TX_BENCH_ARDOP (not unlocked from the console) */
 int ardop_locked(void);
 
@@ -107,10 +110,5 @@ void ardop_rx_sample(int16_t s);
 
 /* the console: "ardop" (its state) */
 int ardop_cmd(int argc, char **argv);
-
-/* app/ardop_mem.c (the firmware; a test stands in): the library's
- * session in .highram set to its starting value, all zero, before the
- * library's first call */
-void ardop_mem_clear(void);
 
 #endif

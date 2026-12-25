@@ -73,7 +73,7 @@ void skim_run_view(struct skim_view *v);
  * from the best. Only shown: never tunes. */
 int skim_run_next(struct skim_spot_line *out);
 /* the RF frequency of an audio offset (@offset_dhz) with the dial at @hz in
- * @mode (radio.h RADIO_*): USB and CW above the dial (CW's pitch, @pitch_hz,
+ * @mode (kit_radio.h KIT_*): USB and CW above the dial (CW's pitch, @pitch_hz,
  * at the dial), LSB and CW-R below; 0 in any other mode */
 uint32_t skim_run_rf(uint32_t hz, int mode, int pitch_hz, int32_t offset_dhz);
 

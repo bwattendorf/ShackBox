@@ -1,16 +1,15 @@
-# MENU > DIGITAL > WEATHER: the forecast and space weather from the card
+# MENU > DIGITAL > WEATHER: the forecast and space weather
 
 The local forecast, alerts, the conditions now and the space weather (solar
 flux, Kp, A, the NOAA R/S/G scales), drawn from shackbox-modes' weather data
-(`sbx_wx_*`, docs/cloud/weather.md there). **This firmware fetches
-nothing**: the page reads the library's cache record from the card and
-shows why there is no fresh data and what the library's planner would
-fetch.
+(`sbx_wx_*`, docs/cloud/weather.md there). WEATHER.BIN, a card app
+(docs/APP_PLATFORM.md; `src/apps/weather`). It fetches from the NWS
+(api.weather.gov) and NOAA SWPC over the kit's Wi-Fi while it is open
+(`wx_fetch.c`, which says what goes over the link), and shows the last data
+from the card until then.
 
-Status (int17-pages): the page, its file, its units setting and its host
-tests; tried in the simulator only (on a stand-in for the library), not yet
-on a radio. With no fetcher, a real `WEATHER.BIN` has to be written by a
-build or tool that has one: none in this repository does yet.
+Status: PC-tested; the fetch and Wi-Fi in an app have not been checked on a
+radio.
 
 ## The page
 
@@ -28,8 +27,8 @@ MENU 2 > DIGITAL > page 3 (Maps and field) > **WEATHER** (`ui open WEATHER`).
   reason: Wi-Fi off, not joined, no position (no GPS fix and no grid
   square), no internet, rate limit, refused, outside NWS coverage, an
   answer it could not read, old data, waiting.
-- What the planner would fetch next (asked once a visit, only with Wi-Fi
-  joined and GPS time), or "Would fetch nothing now". It is never fetched.
+- What is being fetched, or how the last fetch ended (only with Wi-Fi joined
+  and GPS time).
 - **TEMP**, **WIND**, **PRESS**, **DIST** switch that unit (F/C, mph/km/h,
   inHg/hPa, mi/km), kept in the settings at once. The return key and EXIT
   go back to DIGITAL.
@@ -38,7 +37,8 @@ MENU 2 > DIGITAL > page 3 (Maps and field) > **WEATHER** (`ui open WEATHER`).
 
 - `\SHACKBOX\CONFIG\WEATHER.BIN` (`WEATHER_FILE`, `SDF_WEATHER` in
   src/fs/sd_paths.h): the library's own cache record (`sbx_wx_cache_save_in`
-  / `sbx_wx_cache_load_in`, "SBWX" version 1, 3164 bytes). Read only here;
+  / `sbx_wx_cache_load_in`, "SBWX" version 1, 3164 bytes). Read when the page opens,
+  written after a good answer, once a minute at most;
   anything else is refused and changes nothing.
 - SETTINGS.BIN byte 860 `wx_units` (docs/SETTINGS_MAP.md): the library's
   `SBX_WX_UNIT_*` bits, each set for metric; 0, and any older file, the US
@@ -64,14 +64,14 @@ empty lines and says why. Each visit reads WEATHER.BIN again.
 - tests/test_settings.c `test_wx_units_byte`: older files (version 1, 2
   and int17's 860-byte version 3, full of 0xFF) read the units 0 and
   Transmit OFF; a unit saved is read back.
-- tools/test_tx_paths.py: app/wx* name nothing that transmits and no
+- tests/test_wx_fetch.c: the fetch against a made-up connection.
+- tools/test_tx_paths.py: apps/weather/wx* name nothing that transmits and no
   network call (HTTP, sockets, the Wi-Fi module, `sbx_wx_done`) or card
   write.
-- sim/scripts/weather.txt (stand-in data, src/sim/fake_weather.c).
+- sim/scripts/app_weather.txt (stand-in data, src/sim/fake_weather.c).
 
 ## Not done
 
-- Fetching (HTTPS to api.weather.gov and services.swpc.noaa.gov), saving
-  the record, background fetching; an alert's full text; a FUNCTION key.
+- Fetching while the page is closed; an alert's full text; a FUNCTION key.
 - Radio check: the page with a real record on the card, the units keys and
   the setting kept over a restart, the reasons with Wi-Fi off and on.

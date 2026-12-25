@@ -22,11 +22,11 @@ the code that keys asks it, and that nothing else keys:
   - the console's raw writes (mw, dsp w/dac/f40/f24, tx sub/subcmd) ask
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
   - the menu rows only set the value;
-  - the receive-only FOX page (app/fox_*) and the GPS track logger
+  - the receive-only FOX app (apps/fox) and the GPS track logger
     (app/track_*) name no transmit entry point;
   - the repeater directory (app/rptdir_*) names no transmit entry point
     and tunes by radio_request() only (no shift, no tone);
-  - MENU > DIGITAL > WEATHER (app/wx*) names no transmit entry point and
+  - MENU > DIGITAL > WEATHER (apps/weather/wx*) names no transmit entry point and
     no network call: it reads the card's cache and fetches nothing;
   - MENU > DIGITAL > POTA's activator library (shackbox_pota.h) is
     called from app/pota_card.c alone, which names no transmit, tuning,
@@ -46,9 +46,9 @@ the code that keys asks it, and that nothing else keys:
     beacon's (aprs_tx.h: one beacon per BEACON press, on gen_tx); a
     frequency heard is tuned by radio_request() only on a touch (QSY), and
     a message to my call is never answered;
-  - the receive-only ACARS page (app/acars_*: the airband, where nothing
+  - the receive-only ACARS app (apps/acars: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
-    radio_request() only;
+    kit_rx_tune() only, as every page app (apps/pages.mk);
   - MENU > DIGITAL > EMERGENCY (app/emg*, docs/EMERGENCY_MODE.md) is
     receive and logging only: its files name no transmit entry point, the
     power cap or the transmit switch; it tunes by radio_request() only, in
@@ -82,10 +82,10 @@ the code that keys asks it, and that nothing else keys:
     is its own groups and lockouts (settings.h scan_*): settings_set()
     once, in scanner_ui.c keep(), on a settings_get() copy changed only
     by scanner.c scanner_saved_store(), which writes scan_* alone;
-  - MENU > DIGITAL > SAT (app/sat_*, docs/SAT.md) is receive only: its
+  - SAT.BIN (apps/sat, docs/SAT.md) is receive only: its
     sources name no transmit entry point, no uplink or split, and no
-    setting but settings_get(); TRACK tunes only by radio_request(), once,
-    in sat_trk.c chosen(), after radio_can_tune();
+    setting but settings_get(); TRACK tunes only by kit_rx_tune(), once,
+    in sat_trk.c chosen(), after kit_rx_can();
   - CI-V on the USB cable (app/civ*.c, docs/CIV.md) is receive only: its
     sources name no transmit entry point (but civ.c reading radio_tx.on)
     and no setting (writes from the PC never change the transmit switch,
@@ -542,17 +542,15 @@ def main():
     # no transmit entry point at all: no identifier with "tx" or "ptt" in
     # it (radio_tx_ask, radio_want_tx, tx_guard_*, play_tx_*, ft8_tx_*,
     # the PTT), and no T/R line or RF DAC
-    for name in ("app/fox_log.c", "app/fox_card.c", "app/fox_ui.c", "app/fox_log.h", "app/fox_card.h",
-                 "app/fox_ui.h", "app/acars_msg.c", "app/acars_rx.c", "app/acars_ui.c", "app/acars_msg.h",
-                 "app/acars_rx.h", "app/acars_ui.h", "app/pocsag_msg.c", "app/pocsag_rx.c", "app/pocsag_ui.c",
-                 "app/pocsag_msg.h", "app/pocsag_rx.h", "app/pocsag_ui.h", "app/ais_msg.c", "app/ais_rx.c",
-                 "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h", "app/dpmr_rx.c",
-                 "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
+    for name in ("apps/pocsag/pocsag_msg.c", "apps/pocsag/pocsag_rx.c", "apps/pocsag/pocsag_ui.c",
+                 "apps/pocsag/pocsag_msg.h", "apps/pocsag/pocsag_rx.h", "apps/pocsag/pocsag_ui.h", "apps/ais/ais_msg.c", "apps/ais/ais_rx.c",
+                 "apps/ais/ais_ui.c", "apps/ais/ais_msg.h", "apps/ais/ais_rx.h", "apps/ais/ais_ui.h", "apps/dpmr/dpmr_rx.c",
+                 "apps/dpmr/dpmr_ui.c", "apps/dpmr/dpmr_rx.h", "apps/dpmr/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
                  "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
                  "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
                  "app/cfg_file.h",
-                 "app/wx.c", "app/wx.h", "app/wx_ui.c", "app/wx_ui.h",
+                 "apps/weather/wx.c", "apps/weather/wx.h", "apps/weather/wx_ui.c", "apps/weather/wx_ui.h",
                  "app/lookup_view.c", "app/lookup_view.h", "app/lookup_ui.c", "app/lookup_ui.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h",
@@ -571,7 +569,8 @@ def main():
                  "apps/weak/weak_app.c",
                  "apps/weak/weak_kit.c",
                  "apps/rxkit/rx_clock.c",
-                 "apps/rxkit/rx_clock.h"):
+                 "apps/rxkit/rx_clock.h",
+                 "lib/launch.c", "app/app_cmd.c", "app/app_cmd.h", "apps/kit/kit_launch.c"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
         if not p.exists():
@@ -673,21 +672,21 @@ def main():
         ok(not re.search(r"\bsettings_(put|store|set|save)\w*\s*\(|\b\w*(power|transmit)\w*\s*=", s2, flags=re.I),
            "%s writes a setting, the power or the transmit switch" % name)
 
-    # -- MENU > DIGITAL > WEATHER (app/wx*): no network call of its own (the
-    # fetch is app/wx_fetch.c, over tcp_stream), no answer fed to the
+    # -- MENU > DIGITAL > WEATHER (apps/weather/wx*): no network call of its own (the
+    # fetch is apps/weather/wx_fetch.c, over tcp_stream), no answer fed to the
     # library here, and no card write but its own cache record: since #103
     # (2026-12-23) wx_ui.c hands WEATHER.BIN to cfg_file_write, that file
     # only; wx.c writes nothing
-    for name in ("app/wx.c", "app/wx_ui.c"):
+    for name in ("apps/weather/wx.c", "apps/weather/wx_ui.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_(send|connect|join)\w*"
                          r"|sbx_wx_done|fat_write\w*)\s*\(", s2),
            "%s fetches nothing and writes no card file directly" % name)
-    s2 = strip_comments((root / "app/wx.c").read_text(errors="replace"))
-    ok(not re.search(r"\b(sbx_wx_cache_save|cfg_file_write)\w*\s*\(", s2), "app/wx.c writes nothing")
-    s2 = strip_comments((root / "app/wx_ui.c").read_text(errors="replace"))
+    s2 = strip_comments((root / "apps/weather/wx.c").read_text(errors="replace"))
+    ok(not re.search(r"\b(sbx_wx_cache_save|cfg_file_write)\w*\s*\(", s2), "apps/weather/wx.c writes nothing")
+    s2 = strip_comments((root / "apps/weather/wx_ui.c").read_text(errors="replace"))
     writes = re.findall(r"\bcfg_file_write\s*\(\s*(\w+)", s2)
-    ok(writes == ["SDF_WEATHER"], "app/wx_ui.c writes WEATHER.BIN only (%s)" % writes)
+    ok(writes == ["SDF_WEATHER"], "apps/weather/wx_ui.c writes WEATHER.BIN only (%s)" % writes)
     # -- the LOOKUP popup (app/lookup_*, docs/LOOKUPS.md): the card's cached
     # lookups only. No network call, no login or lookup request built, no
     # credential, nothing written to the card, no setting, never tunes (and
@@ -744,8 +743,8 @@ def main():
     # The files must be there, so the check cannot pass by their being gone.
     # SET > Display > Start-up Morse (app/startup_cw.*) plays its greeting
     # on the same line and is held to the same rules.
-    for name in ("app/morse_play.c", "app/morse_play.h", "app/morse_card.c", "app/morse_card.h",
-                 "app/morse_run.c", "app/morse_run.h", "app/morse_ui.c", "app/morse_ui.h",
+    for name in ("app/morse_play.c", "app/morse_play.h", "apps/morse/morse_card.c", "apps/morse/morse_card.h",
+                 "apps/morse/morse_run.c", "apps/morse/morse_run.h", "apps/morse/morse_ui.c", "apps/morse/morse_ui.h",
                  "app/startup_cw.c", "app/startup_cw.h"):
         p = root / name
         ok(p.exists(), "%s is there" % name)
@@ -886,11 +885,40 @@ def main():
     ok(re.search(r"case SCNR_TUNING:\s*if \(scanner_hz_blocked\(", body(sc_s, "scanner_poll")) is not None,
        "scanner.c scanner_poll(): the cellular block before each tune")
 
-    # -- MENU > DIGITAL > ACARS tunes the airband by radio_request() only
-    # (receive tuning), never radio_set() or a raw write
-    acars_ui = strip_comments((root / "app/acars_ui.c").read_text()) if (root / "app/acars_ui.c").exists() else ""
-    ok("radio_request(hz, RADIO_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by radio_request() only")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", acars_ui), "acars_ui.c tunes by radio_request() only")
+    def transmit_word(n):
+        words = n.lower().split("_")
+        return any(w in ("tx", "ptt") or w.startswith("ptt") or (w.startswith("tx") and w != "txt") for w in words)
+
+    # -- the pages that are card apps now (apps/pages.mk): receive only, every
+    # file of their folders: no identifier with a "tx..." or "ptt" word in it
+    # (a task's "ctx" and the files' "TXT" are not), no T/R line, no transmit header, and no driver at all: the radio only through
+    # the kit (kit_radio.h), which has nothing to key with. A folder that is
+    # gone or empty fails.
+    mk = (root / "apps/pages.mk").read_text() if (root / "apps/pages.mk").exists() else ""
+    m = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", mk, re.M)
+    page_apps = m.group(1).split() if m else []
+    m = re.search(r"^TEMPLATE_APPS\s*:=\s*(.*)$", mk, re.M)
+    page_apps += m.group(1).split() if m else []     # the app to copy: the same rules
+    ok(page_apps, "apps/pages.mk: PAGE_APPS read")
+    for app in page_apps:
+        here = [p for p in files if p.relative_to(root).as_posix().startswith("apps/%s/" % app.lower())]
+        ok(len(here) >= 2, "apps/%s/ has its files (%d)" % (app.lower(), len(here)))
+        for p in sorted(here) + [root / "apps/rxkit/dig_app.c", root / "apps/rxkit/dig_app.h"]:
+            rel = p.relative_to(root).as_posix()
+            s = strip_comments(p.read_text(errors="replace")) if p.exists() else ""
+            heads = re.findall(r'^\s*#\s*include\s*"([^"]+)"', s, flags=re.M)
+            bad_heads = [h for h in heads if re.search(r"tx|ptt|keyer|^radio\.h$|^rf\.h$|^dsp\.h$", h, flags=re.I)]
+            ok(s != "" and not bad_heads, "%s includes a driver or transmit header: %s" % (rel, ", ".join(bad_heads)))
+            s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
+            bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if transmit_word(n) or re.search(r"ptt|tx_|_tx", n, flags=re.I)})
+            ok(not bad, "%s (receive only) names transmit: %s" % (rel, ", ".join(bad)))
+            ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+|radio_\w+)\s*\(", s),
+               "%s keys or drives the radio past the kit" % rel)
+
+    # -- ACARS.BIN tunes the airband by the kit only (receive tuning)
+    acars_ui = strip_comments((root / "apps/acars/acars_ui.c").read_text()) if (root / "apps/acars/acars_ui.c").exists() else ""
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, KIT_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by kit_rx_tune() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", acars_ui), "acars_ui.c tunes by the kit only")
 
     # -- MENU > DIGITAL > EMERGENCY: receive and logging only. As FOX and
     # ACARS, its files name no identifier with "tx" or "ptt" in it, no T/R
@@ -929,15 +957,11 @@ def main():
     # identifier with a "tx..." or "ptt" word in it: the sat task's "ctx"
     # and the files' "TXT" are not), no T/R line or RF DAC, no uplink or
     # split, and change no setting (settings_get() alone, for the grid).
-    # TRACK's tuning is radio_request() once, in sat_trk.c chosen(), after
-    # radio_can_tune(); nothing else tunes. Its files must be there, so the
+    # TRACK's tuning is kit_rx_tune() once, in sat_trk.c chosen(), after
+    # kit_rx_can(); nothing else tunes. Its files must be there, so the
     # check cannot pass by their being gone.
-    sat_names = tuple("app/sat_%s.%s" % (n, e) for n in ("list", "look", "math", "sgp4", "sky", "trk", "tune", "ui")
+    sat_names = tuple("apps/sat/sat_%s.%s" % (n, e) for n in ("list", "look", "math", "sgp4", "sky", "trk", "tune", "ui")
                       for e in ("c", "h"))
-
-    def transmit_word(n):
-        words = n.lower().split("_")
-        return any(w in ("tx", "ptt") or w.startswith("ptt") or (w.startswith("tx") and w != "txt") for w in words)
 
     for name in sat_names:
         p = root / name
@@ -954,17 +978,16 @@ def main():
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
            "%s keys or drives the transmitter" % name)
         ok(not re.search(r"\bsettings_(?!get\b)\w+\s*\(", s), "%s changes a setting (settings_get() only)" % name)
-        ok(not re.search(r"\bradio_want_(hz|mode)\b|\bradio_(set|tune|restart)\s*\(", s),
-           "%s tunes behind radio_request()" % name)
-        tunes = len(re.findall(r"\bradio_request\s*\(", s))
-        if name == "app/sat_trk.c":
-            ok(tunes == 1, "sat_trk.c: radio_request() once (got %d)" % tunes)
+        ok(not re.search(r"\bradio_(?!hz\b)\w+", s), "%s tunes behind the kit" % name)
+        tunes = len(re.findall(r"\bkit_rx_tune\s*\(", s))
+        if name == "apps/sat/sat_trk.c":
+            ok(tunes == 1, "sat_trk.c: kit_rx_tune() once (got %d)" % tunes)
         else:
             ok(tunes == 0, "%s tunes (only sat_trk.c chosen() may)" % name)
-    trk = strip_comments((root / "app/sat_trk.c").read_text()) if (root / "app/sat_trk.c").exists() else ""
+    trk = strip_comments((root / "apps/sat/sat_trk.c").read_text()) if (root / "apps/sat/sat_trk.c").exists() else ""
     chosen = body(trk, "chosen")
-    ok(re.search(r"radio_can_tune\(.*?radio_request\(hz,", chosen, flags=re.S) is not None,
-       "sat_trk.c chosen(): TRACK tunes by radio_request() only, after radio_can_tune()")
+    ok(re.search(r"kit_rx_can\(.*?kit_rx_tune\(KIT_RX_MAIN, hz,", chosen, flags=re.S) is not None,
+       "sat_trk.c chosen(): TRACK tunes by kit_rx_tune() only, after kit_rx_can()")
 
     # -- CI-V on the USB cable (app/civ*.c, docs/CIV.md): a PC program may
     # read the radio and tune the receiver, nothing more. Its sources name
@@ -1130,57 +1153,57 @@ def main():
         ok(not re.search(r"\bsettings_(?!get\b)\w+\s*\(", s), "%s changes a setting (settings_get() only)" % name)
         ok(not re.search(r"\bradio_want_\w+|\bradio_(set|tune|restart|request)\w*\s*\(", s),
            "%s tunes or sets the mode (it only reads them)" % name)
-    # -- POCSAG (receive only): tunes by radio_request() only, on the digital
+    # -- POCSAG (receive only): tunes by kit_rx_tune() only, on the digital
     # modes' receive path, after its listener is set; back before it is let go
-    pui = strip_comments((root / "app/pocsag_ui.c").read_text()) if (root / "app/pocsag_ui.c").exists() else ""
-    ok(re.search(r"#define\s+PATH\s+RADIO_DMR\b", pui) is not None, "pocsag_ui.c: the receive path is RADIO_DMR")
-    ok("radio_request(hz, PATH)" in body(pui, "tune"), "pocsag_ui.c tune(): radio_request() on PATH only")
+    pui = strip_comments((root / "apps/pocsag/pocsag_ui.c").read_text()) if (root / "apps/pocsag/pocsag_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+KIT_DISC_12K5\b", pui) is not None, "pocsag_ui.c: the receive path is the 12.5 kHz discriminator's")
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, PATH)" in body(pui, "tune"), "pocsag_ui.c tune(): kit_rx_tune() on PATH only")
     ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
        "pocsag_ui.c tune(): never before the listener is set")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "pocsag_ui.c tunes by radio_request() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", pui), "pocsag_ui.c tunes by kit_rx_tune() only")
     bld = body(pui, "pocsag_ui_build")
     ok(0 <= bld.find("u.listening = !pocsag_rx_want(1)") < bld.find("tune(chan_hz())"),
        "pocsag_ui_build(): the listener (keying refused) before the radio is tuned")
     cl = body(pui, "pocsag_ui_closed")
-    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("pocsag_rx_want(0)"),
+    ok(0 <= cl.find("kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode)") < cl.find("pocsag_rx_want(0)"),
        "pocsag_ui_closed(): the radio back, then the listener let go")
-    prx = strip_comments((root / "app/pocsag_rx.c").read_text()) if (root / "app/pocsag_rx.c").exists() else ""
+    prx = strip_comments((root / "apps/pocsag/pocsag_rx.c").read_text()) if (root / "apps/pocsag/pocsag_rx.c").exists() else ""
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 3, "pocsag_rx.c: voc_link_listen() in pocsag_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "pocsag_rx_want"))) == 3,
        "pocsag_rx_want(): sets and lets go of the listener")
-    # -- AIS (receive only): tunes by radio_request() only, on the digital
+    # -- AIS (receive only): tunes by kit_rx_tune() only, on the digital
     # modes' receive path, after its listener is set; back before it is let go
-    pui = strip_comments((root / "app/ais_ui.c").read_text()) if (root / "app/ais_ui.c").exists() else ""
-    ok(re.search(r"#define\s+PATH\s+RADIO_DMR\b", pui) is not None, "ais_ui.c: the receive path is RADIO_DMR")
-    ok("radio_request(hz, PATH)" in body(pui, "tune"), "ais_ui.c tune(): radio_request() on PATH only")
+    pui = strip_comments((root / "apps/ais/ais_ui.c").read_text()) if (root / "apps/ais/ais_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+KIT_DISC_12K5\b", pui) is not None, "ais_ui.c: the receive path is the 12.5 kHz discriminator's")
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, PATH)" in body(pui, "tune"), "ais_ui.c tune(): kit_rx_tune() on PATH only")
     ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
        "ais_ui.c tune(): never before the listener is set")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "ais_ui.c tunes by radio_request() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", pui), "ais_ui.c tunes by kit_rx_tune() only")
     bld = body(pui, "ais_ui_build")
     ok(0 <= bld.find("u.listening = !ais_rx_want(1)") < bld.find("tune(chan_hz())"),
        "ais_ui_build(): the listener (keying refused) before the radio is tuned")
     cl = body(pui, "ais_ui_closed")
-    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("ais_rx_want(0)"),
+    ok(0 <= cl.find("kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode)") < cl.find("ais_rx_want(0)"),
        "ais_ui_closed(): the radio back, then the listener let go")
-    prx = strip_comments((root / "app/ais_rx.c").read_text()) if (root / "app/ais_rx.c").exists() else ""
+    prx = strip_comments((root / "apps/ais/ais_rx.c").read_text()) if (root / "apps/ais/ais_rx.c").exists() else ""
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 3, "ais_rx.c: voc_link_listen() in ais_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "ais_rx_want"))) == 3,
        "ais_rx_want(): sets and lets go of the listener")
-    # -- dPMR (receive only): tunes by radio_request() only, on the digital
+    # -- dPMR (receive only): tunes by kit_rx_tune() only, on the digital
     # modes' receive path, after its listener is set; back before it is let go
-    pui = strip_comments((root / "app/dpmr_ui.c").read_text()) if (root / "app/dpmr_ui.c").exists() else ""
-    ok(re.search(r"#define\s+PATH\s+RADIO_NXDN48\b", pui) is not None, "dpmr_ui.c: the receive path is RADIO_NXDN48")
-    ok("radio_request(hz, PATH)" in body(pui, "tune"), "dpmr_ui.c tune(): radio_request() on PATH only")
+    pui = strip_comments((root / "apps/dpmr/dpmr_ui.c").read_text()) if (root / "apps/dpmr/dpmr_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+KIT_DISC_6K25\b", pui) is not None, "dpmr_ui.c: the receive path is the 6.25 kHz discriminator's")
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, PATH)" in body(pui, "tune"), "dpmr_ui.c tune(): kit_rx_tune() on PATH only")
     ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
        "dpmr_ui.c tune(): never before the listener is set")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "dpmr_ui.c tunes by radio_request() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", pui), "dpmr_ui.c tunes by kit_rx_tune() only")
     bld = body(pui, "dpmr_ui_build")
     ok(0 <= bld.find("u.listening = !dpmr_rx_want(1)") < bld.find("tune(chan_hz())"),
        "dpmr_ui_build(): the listener (keying refused) before the radio is tuned")
     cl = body(pui, "dpmr_ui_closed")
-    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("dpmr_rx_want(0)"),
+    ok(0 <= cl.find("kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode)") < cl.find("dpmr_rx_want(0)"),
        "dpmr_ui_closed(): the radio back, then the listener let go")
-    prx = strip_comments((root / "app/dpmr_rx.c").read_text()) if (root / "app/dpmr_rx.c").exists() else ""
+    prx = strip_comments((root / "apps/dpmr/dpmr_rx.c").read_text()) if (root / "apps/dpmr/dpmr_rx.c").exists() else ""
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 1, "dpmr_rx.c: voc_link_listen() in dpmr_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "dpmr_rx_want"))) == 1,
        "dpmr_rx_want(): sets and lets go of the listener")
@@ -1728,14 +1751,27 @@ def main():
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/voc_cmd.c", "drivers/tx_guard.c"):
-            ok(not re.search(r"\btx_guard_set_rx_page\(", s), "%s sets the receive-only page refusal (voc_cmd.c only)" % rel)
+        if rel not in ("app/voc_cmd.c", "drivers/tx_guard.c", "apps/kit/kit_disc.c"):
+            ok(not re.search(r"\btx_guard_set_rx_page\(", s), "%s sets the receive-only page refusal (voc_cmd.c, kit_disc.c only)" % rel)
             ok(not re.search(r"\brx_page\s*=", s), "%s writes rx_page" % rel)
     ll = body(voc, "voc_link_listen")
     i_on, i_set, i_off = ll.find("tx_guard_set_rx_page(1)"), ll.find("listen_want = l"), ll.find("tx_guard_set_rx_page(0)")
     ok(0 <= i_on < i_set < i_off, "voc_link_listen(): refused first, then the listener; let go, then allowed")
     ok(len(re.findall(r"\btx_guard_set_rx_page\(", voc)) == 2, "voc_cmd.c: tx_guard_set_rx_page() only in voc_link_listen()")
     ok(len(re.findall(r"\blisten_want\s*=(?!=)", voc)) == 1, "voc_cmd.c: the listener set only in voc_link_listen()")
+    # apps/kit/kit_disc.c: the same call in a card app, held to the same, and
+    # with nothing of a transmitter's in it but the refusal
+    kd = files.get(root / "apps/kit/kit_disc.c", "")
+    ll = body(kd, "voc_link_listen")
+    i_on, i_set, i_off = ll.find("tx_guard_set_rx_page(1)"), ll.find("want = l"), ll.find("tx_guard_set_rx_page(0)")
+    ok(0 <= i_on < i_set < i_off, "kit_disc.c voc_link_listen(): refused first, then the listener; let go, then allowed")
+    ok(re.search(r"if\s*\(l\)\s*tx_guard_set_rx_page\(1\);", ll) is not None
+       and re.search(r"if\s*\(!l\)\s*tx_guard_set_rx_page\(0\);", ll) is not None
+       and len(re.findall(r"\btx_guard_\w+\(", kd)) == 2 and len(re.findall(r"(?<![.\w])want\s*=(?!=)", kd)) == 1,
+       "kit_disc.c: the refusal and the listener set only in voc_link_listen()")
+    ok(re.search(r"if\s*\(tag != SCOPE_TAG_RX\)\s*return;", body(kd, "take")) is not None
+       and not re.search(r"\b(radio_\w+|gen_tx_\w+|play_\w+|tx_enable_\w+|rf_dac|pin_set|tx_start|tx_sample|dsp_word)\b", kd),
+       "kit_disc.c: the discriminator only, nothing that sends")
     lr = body(voc, "listen_run")
     ok(lr != "", "voc_cmd.c has listen_run()")
     ok(not re.search(r"\b(tx_start|tx_sample|tx_stop|play_tx_put|play_audio_start)\b|radio_tx_hold\s*=\s*1", lr),
@@ -2548,7 +2584,7 @@ def main():
        "ft8_tx.c: FT8 in USB only, with FT8's limits and TX_MAX_S")
     for p, s2 in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/gen_tx.c", "app/voc_cmd.c") and "sim" not in p.parts:
+        if rel not in ("app/gen_tx.c", "app/voc_cmd.c", "apps/kit/kit_tx.c") and "sim" not in p.parts:
             ok(not re.search(r"\bgen_tx_voc_mode\(", s2), "%s runs gen_tx's transmitter" % rel)
         if rel != "app/ft8_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_jt65_tx_\w+\b", s2), "%s runs JT65's modulator (ft8_tx.c only)" % rel)
@@ -2556,6 +2592,36 @@ def main():
             ok(not re.search(r"\bgen_tx_poll\(", s2),
                "%s polls gen_tx (main.c's radio loop only, or an app's: apps/kit)" % rel)
 
+    # apps/kit/kit_tx.c does voc_cmd.c's part of it in a card app, and is held
+    # to more: it names nothing that keys, unlocks, arms or sets a power,
+    # and gives a signal or holds the transmitter in turn() only, with the
+    # DSP's transmit audio (which comes only while radio.c keys, after
+    # tx_guard said yes) and gen_tx's own mode there
+    kt = files.get(root / "apps/kit/kit_tx.c", "")
+    ok(kt != "", "apps/kit/kit_tx.c is there")
+    ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|radio_tx_power\w*|tx_guard_\w+|tx_enable_\w+|tx_on|"
+                     r"gen_tx_(?!voc_mode\b)\w+|radio_tx_digital|radio_tx_audio_\w+|rf_dac|rf_frame|dsp_word|"
+                     r"pin_set|radio_restart|radio_request|settings_\w+|handover_\w+)\b", kt)
+       and not re.search(r"\bradio_tx_end\s*=[^=]", kt),
+       "kit_tx.c names nothing that keys, arms, unlocks or sets a power")
+    tn = body(kt, "turn")
+    i_none, i_empty = tn.find("if (!m) {"), tn.find("if (wr == rd) {")
+    i_hold, i_put = tn.find("radio_tx_hold = 1"), tn.find("play_tx_put(")
+    ok(re.search(r"\*m = RADIO_MODE_DV\(radio\.mode\) \? 0 : gen_tx_voc_mode\(\);", tn) is not None
+       and len(re.findall(r"\bgen_tx_voc_mode\(", kt)) == 1,
+       "kit_tx.c turn(): the mode is gen_tx's, asked each turn")
+    ok(re.search(r"if \(m != on\) \{\s*let_go\(\);", tn) is not None
+       and "radio_tx_hold = 0" in body(kt, "let_go"),
+       "kit_tx.c turn(): the mode over or gone, the transmitter let go")
+    ok(re.search(r"if \(!m\) \{\s*rd = wr;\s*return;\s*\}", tn) is not None
+       and re.search(r"if \(wr == rd\) \{[^}]*return;\s*\}", tn) is not None
+       and 0 <= i_none < i_empty < i_hold < i_put,
+       "kit_tx.c turn(): no mode, or no transmit audio: back before anything is held or sent")
+    ok(len(re.findall(r"radio_tx_hold\s*=(?!\s*0;)", kt)) == 1 and len(re.findall(r"\bplay_tx_put\(", kt)) == 1
+       and len(re.findall(r"->tx_start\(", kt)) == 1 and i_empty < tn.find("->tx_start("),
+       "kit_tx.c: the transmitter held, fed and its mode started in turn() only")
+    ok(re.search(r"if \(tag != SCOPE_TAG_MIC\)\s*return;", body(kt, "take")) is not None,
+       "kit_tx.c take(): the transmit audio only, never the receiver's samples")
     # -- WSPR (app/wspr_tx.c): on gen_tx only; armed only by the page's TX
     #    key (wspr_tx_request), started only by gen_tx_start(&wspr_mode,
     #    ...) in wspr_tx_poll, USB only, WSPR's limits; disarmed after each
@@ -2671,11 +2737,11 @@ def main():
        "rtty_tx_mode_ok(): the modes rtty_tx_send keys in, USB or LSB (not the radio's RTTY mode)")
     sui = strip_comments((root / "app/sstv_ui.c").read_text())
     son = body(sui, "on_send")
-    ok(0 <= son.find("!sstv_tx_mode_ok(radio.mode)") < son.find("v.picking = 1"),
+    ok(0 <= son.find("!sstv_tx_mode_ok(rx_now().mode)") < son.find("v.picking = 1"),
        "sstv_ui.c on_send(): USB only said before the mode is picked")
     rui = strip_comments((root / "app/rtty_ui.c").read_text())
     ron = body(rui, "on_tx")
-    ok(0 <= ron.find("!rtty_tx_mode_ok(radio.mode)") < ron.find("ui_box("),
+    ok(0 <= ron.find("!rtty_tx_mode_ok(rx_now().mode)") < ron.find("ui_box("),
        "rtty_ui.c on_tx(): USB or LSB said before the line opens")
     ok("why == TXG_NO_MODE ? tr(STR_RTTY_TX_USB_LSB)" in body(rui, "on_line"),
        "rtty_ui.c on_line(): the sender's TXG_NO_MODE said as USB or LSB")
@@ -2941,8 +3007,22 @@ def main():
     # the operator's session (240 frames an hour, tx_guard's one
     # exception) started only by CONNECT, after the operator's touch
     mk = (root / "Makefile").read_text()
-    ok(all(re.search(r"^APP_SRC\b.*\bapp/%s\.c" % f, mk, flags=re.M) for f in ("ardop", "ardop_tx", "ardop_id", "ardop_mem")),
-       "Makefile: ARDOP's session, frames, ID and memory in the firmware")
+    pm = re.sub(r"\\\n", " ", (root / "apps/pages.mk").read_text())
+    ok(not re.search(r"^APP_SRC\b.*\bapp/ardop\w*\.c", mk, flags=re.M) and re.search(r"^ARDOP_SRC\s*:=.*\bapp/ardop\.c.*\bapp/ardop_tx\.c.*\bapp/ardop_id\.c", pm, flags=re.M)
+       and re.findall(r"^(\w+)_PAGE\s*:=.*\$\(ARDOP_SRC\)", pm, flags=re.M) == ["ARDOP", "WINLINK"],
+       "pages.mk: ARDOP's session, frames and ID in ARDOP.BIN and WINLINK.BIN only, together")
+    # going back to ShackBox: the session's DISC and its ID (47 CFR 97.119)
+    # have their time first; a forced leave: nothing more on the air
+    for f in ("apps/ardop/ardop_app.c", "apps/winlink/wl_app.c"):
+        ap = files.get(root / f, "")
+        ok(re.search(r"\.card_busy\s*=\s*busy,", ap) is not None and re.search(r"\.busy_ms\s*=\s*ARDOP_CLOSE_MS \+ [1-9]\d{3},", ap) is not None
+           and "ardop_close()" in body(ap, "busy") and "ardop_busy()" in body(ap, "busy"),
+           "%s: EXIT waits for the session's end" % f)
+        ok(re.search(r"\.leaving\s*=\s*ardop_abort,", ap) is not None or "ardop_abort()" in body(ap, "leaving"),
+           "%s: leaving() stops ARDOP" % f)
+    kb = body(strip_comments((root / "apps/kit/app_kit.c").read_text()), "card_poll")
+    ok(0 <= kb.find("app_def.card_busy()") < kb.find("app_def.busy_ms ? app_def.busy_ms : KIT_BUSY_MS") < kb.find("app_leaving()"),
+       "app_kit.c: the app's own wait before leaving()")
     for p, s in files.items():
         r = p.relative_to(root).as_posix()
         if "sim" in p.parts:
@@ -2950,6 +3030,8 @@ def main():
         if r not in ("app/ardop.c", "app/ardop_tx.c"):
             ok(not re.search(r"\bsbx_ardop_\w+\(", s), "%s calls the ARDOP library (ardop.c's task only)" % r)
             ok(not re.search(r"\bardop_tx_\w+\(", s), "%s calls ardop_tx_* (ardop.c only)" % r)
+        if r not in ("app/ardop.c", "app/ardop_ui.c", "apps/winlink/wl_ui.c"):
+            ok(not re.search(r"(?<!int )\bardop_connect\(", s) or r == "app/ardop.h", "%s starts an ARDOP session (CONNECT on a page only)" % r)
         if r not in ("app/ardop.c", "app/ardop_tx.c", "drivers/tx_guard.c"):
             ok(not re.search(r"\btx_guard_ardop_session\(", s), "%s starts or ends the ARDOP session limit" % r)
     a = files.get(root / "app/ardop.c", "")
@@ -2962,10 +3044,39 @@ def main():
        "ardop_connect(): Transmit OFF first, then the arming (bench lock, touch), then the session")
     tx = files.get(root / "app/ardop_tx.c", "")
     ok(not re.search(r"\btx_guard_ardop_session\(\s*1", tx), "ardop_tx.c only ends the session limit")
-    sim = (root / "sim/sim.mk").read_text()
-    ok(re.search(r"^SIM_NOT\s*\+?=.*\bapp/ardop_mem\.c", sim, flags=re.M) is not None,
-       "sim.mk: ardop_mem.c (the linker's symbols) left out of the simulator")
 
+    # every page app that transmits (pages.mk TX_PAGE_APPS): Transmit and Max
+    # TX Power are the kit's, read before the radio starts, and the drive
+    # passes tx_drive_of()'s clamp (checked above) as ShackBox's; no file of
+    # an app sets either, keys, or unlocks a bench lock by itself
+    kv = {k: v.split() for k, v in re.findall(r"^(\w+)\s*:=\s*(.*)$", pm, flags=re.M)}
+    kmk = re.sub(r"\\\n", " ", (root / "Makefile").read_text())
+    kitsrc = re.search(r"^KIT_SRC\s*:=\s*(.*)$", kmk, flags=re.M).group(1)
+    every = kitsrc + " " + " ".join(re.search(r"^%s\s*:=\s*(.*)$" % v, kmk, flags=re.M).group(1)
+                                    for v in re.findall(r"\$\((\w+)\)", kitsrc) if re.search(r"^%s\s*:=" % v, kmk, flags=re.M))
+    ok(all(f in every for f in ("app/gen_tx.c", "app/tx_enable.c")) and re.search(r"tx_guard\.c", kmk) is not None,
+       "Makefile KIT_SRC: the shared path and the Transmit settings in every app")
+    ak = strip_comments((root / "apps/kit/app_kit.c").read_text())
+    cr = body(ak, "card_ready")
+    ok(0 <= cr.find("tx_enable_load_carried(") < cr.find("dsp_files_load("),
+       "app_kit.c: Transmit and Max TX Power read before the radio starts")
+    ok(body(ak, "dsp_task").find("dsp_files_wait(") < body(ak, "dsp_task").find("radio_init(") and "dsp_files_wait(" in ak,
+       "app_kit.c: the radio waits for the settings")
+    ok(len(kv.get("TX_PAGE_APPS", [])) >= 7, "pages.mk: TX_PAGE_APPS read")
+    for app in kv.get("TX_PAGE_APPS", []):
+        todo, srcs = list(kv.get(app + "_PAGE", [])), []
+        while todo:
+            w = todo.pop(0)
+            if w.startswith("$("):
+                todo += kv.get(w[2:-1], [])
+            elif w.endswith(".c"):
+                srcs.append(w)
+        text = {f: strip_comments((root / f).read_text(errors="replace")) for f in srcs if (root / f).exists()}
+        ok(any("gen_tx_arm(" in t for t in text.values()), "%s.BIN: a mode on the shared path" % app)
+        for f, t in text.items():
+            ok(not re.search(r"\b(?:tx_guard_set_max_power|tx_guard_set_enabled|tx_enable_\w+|radio_tx_power_set|radio_tx_ask|gen_tx_unlock)\s*\("
+                             r"|\b(?:radio_tx_power|radio_want_tx)\s*=[^=]", t),
+               "%s.BIN: %s sets Transmit, its power or a lock, or keys by itself" % (app, f))
     # XARA.BIN (apps/xara, docs/XARA_APP.md): on gen_tx's AUDIO carrier
     #    only, its own source and bench switch (0); armed only by the
     #    operator's CONNECT after Transmit OFF; the 240-an-hour session

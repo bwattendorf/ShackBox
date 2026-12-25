@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
-#include "../app/sat_sky.c"
+#include "../apps/sat/sat_sky.c"
 
 #define CX 90
 #define CY 100

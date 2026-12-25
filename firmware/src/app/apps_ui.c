@@ -15,7 +15,8 @@
 #include "timeset.h"
 
 #define ROW_X 6
-/* every app the list holds, two columns (tools/test_apps_page.py) */
+/* a page of the list, two columns; every app the list holds is on one of
+ * the PAGES, by the MORE key or MULTI (tools/test_apps_page.py) */
 #define COLS  2
 #define ROWS  4
 #define ROW_W (DIG_UI_KEYS_X - 12)
@@ -27,12 +28,13 @@
 #define PLACES (ROWS * COLS)
 #define LINE_H 19                       /* ui_font_semi_14's */
 _Static_assert(2 * LINE_H <= ROW_H, "a row holds its two lines");
-_Static_assert(PLACES >= APPS_MAX, "an app listed with no place on the page");
+#define PAGES 4
+_Static_assert(PLACES * PAGES >= APPS_MAX, "an app listed with no place on the pages");
 
 static struct {
-    lv_obj_t *root, *head, *row[PLACES], *start_l;
+    lv_obj_t *root, *head, *row[PLACES], *start_l, *more, *more_l;
     void (*exit)(void);
-    int built, state, n, pick;
+    int built, state, n, pick, top;
     struct apps_entry list[APPS_MAX];
 } u;
 
@@ -44,10 +46,11 @@ static void on_return(lv_event_t *e)
 }
 
 static void show(void);
+static void on_more(lv_event_t *e);
 
 static void on_row(lv_event_t *e)
 {
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    int i = u.top + (int)(intptr_t)lv_event_get_user_data(e);
 
     if (i < u.n && !u.list[i].why)
         u.pick = i;
@@ -122,6 +125,8 @@ void apps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     key(top + 4, 50, on_start, tr(STR_APPS_START), &u.start_l);
     key(top + 60, 40, on_reload, tr(STR_APPS_RELOAD), 0);
+    u.more = key(top + 106, 40, on_more, "", &u.more_l);
+    lv_obj_add_flag(u.more, LV_OBJ_FLAG_HIDDEN);
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0, 0));
     u.built = 1;
     apps_scan();
@@ -136,13 +141,13 @@ static void show(void)
         lv_obj_t *box = lv_obj_get_parent(u.row[i]);
         const struct apps_entry *e;
 
-        if (i >= u.n) {
+        if (u.top + i >= u.n) {
             lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
             continue;
         }
-        e = &u.list[i];
+        e = &u.list[u.top + i];
         lv_obj_remove_flag(box, LV_OBJ_FLAG_HIDDEN);
-        menu_ui_app_icon(box, apps_icon(e->file));     /* the picture of the app now on this row */
+        menu_ui_app_icon(box, e->file);     /* the picture of the app now on this row */
         lv_obj_invalidate(box);
         if (e->why) {
             char r[64];
@@ -154,7 +159,14 @@ static void show(void)
                         e->flags & APP_F_TX ? "  TX" : "");
         }
         lv_label_set_text(u.row[i], t);
-        lv_obj_set_style_text_color(u.row[i], ui_c(e->why ? UI_AMBER : i == u.pick ? UI_CYAN : UI_FG), 0);
+        lv_obj_set_style_text_color(u.row[i], ui_c(e->why ? UI_AMBER : u.top + i == u.pick ? UI_CYAN : UI_FG), 0);
+    }
+    if (u.n > PLACES) {                 /* the MORE key: "> 1/2", the page shown of how many */
+        lv_snprintf(t, sizeof t, "> %d/%d", u.top / PLACES + 1, (u.n + PLACES - 1) / PLACES);
+        lv_label_set_text(u.more_l, t);
+        lv_obj_remove_flag(u.more, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(u.more, LV_OBJ_FLAG_HIDDEN);
     }
     if (u.state == APPS_SCANNING)
         lv_label_set_text(u.head, tr(STR_APPS_READING));
@@ -164,6 +176,46 @@ static void show(void)
         lv_label_set_text(u.head, tr(STR_APPS_TX));
     else if (u.state == APPS_LISTED)
         lv_label_set_text(u.head, tr(STR_APPS_PICK));
+}
+
+/* the page shown: the one with the picked app on it */
+static void in_view(void)
+{
+    u.top = u.pick >= 0 ? u.pick / PLACES * PLACES : 0;
+}
+
+/* the MORE key: the next page, after the last the first; its first app that
+ * can start picked */
+static void on_more(lv_event_t *e)
+{
+    (void)e;
+    u.top = u.top + PLACES < u.n ? u.top + PLACES : 0;
+    for (int i = u.top; i < u.n && i < u.top + PLACES; i++)
+        if (!u.list[i].why) {
+            u.pick = i;
+            break;
+        }
+    show();
+}
+
+void apps_ui_dial(int steps)
+{
+    int i = u.pick;
+
+    if (!u.built || !u.n || !steps)
+        return;
+    for (int n = steps < 0 ? -steps : steps; n > 0; n--) {
+        int k = i + (steps < 0 ? -1 : 1);
+
+        while (k >= 0 && k < u.n && u.list[k].why)
+            k += steps < 0 ? -1 : 1;    /* past the refused ones: START cannot take them */
+        if (k < 0 || k >= u.n)
+            break;
+        i = k;
+    }
+    u.pick = i;
+    in_view();
+    show();
 }
 
 void apps_ui_update(void)
@@ -183,16 +235,18 @@ void apps_ui_update(void)
         apps_scan();                    /* the card may have changed: read it again */
     }
     state = apps_state();
-    if (state == u.state)
+    if (state == u.state && apps_count() == u.n)
         return;
     u.state = state;
-    if (state == APPS_LISTED) {
+    if (state == APPS_LISTED || state == APPS_SCANNING) {       /* the list grows a file at a time */
         u.n = apps_list(u.list, APPS_MAX);
         if (u.pick >= u.n || (u.pick >= 0 && u.list[u.pick].why))
             u.pick = -1;
         for (int i = 0; u.pick < 0 && i < u.n; i++)
             if (!u.list[i].why)
                 u.pick = i;             /* the first good one, ready for START */
+        if (u.top >= u.n)
+            in_view();
     }
     if (state != APPS_STARTING)
         show();

@@ -40,7 +40,6 @@
 #include "dig_rx.h"
 #include "ft8_rx.h"
 #include "aprs_rx.h"
-#include "hell_rx.h"
 #include "wspr_rx.h"
 #include "autoid_rx.h"
 #include "gps.h"
@@ -70,8 +69,6 @@
 #include "mpad.h"
 #include "rpt_file.h"
 #include "rptdir_file.h"
-#include "wl_run.h"
-#include "wlgw_run.h"
 #include "kmem_file.h"
 #include "cfg_file.h"
 #include "dtmf.h"
@@ -86,20 +83,13 @@
 #include "rec.h"
 #include "replay.h"
 #include "vmem.h"
-#include "ardop.h"
 #include "usb_tx.h"
 #include "gen_tx.h"
 #include "sweep_tx.h"
 #include "pic.h"
-#include "sstv_rx.h"
-#include "navtex_rx.h"
-#include "acars_rx.h"
 #include "emg_card.h"
-#include "pocsag_rx.h"
-#include "ais_rx.h"
 #include "web_ptt.h"
 #include "pskrep.h"
-#include "fox_card.h"
 #include "track_card.h"
 #include "eebackup.h"
 #include "upd_run.h"
@@ -131,7 +121,6 @@
 #include "world_feed.h"
 #include "world_file.h"
 #include "hc_card.h"
-#include "sat_trk.h"
 #include "pota_card.h"
 #include "contest_card.h"
 #include "scout_run.h"
@@ -147,12 +136,12 @@
 #include "../modes/rds.h"     /* (no -Imodes here: not the VFP's) */
 #include "sd_paths.h"
 #include "theme_card.h"
-#include "morse_card.h"
 #include "morse_play.h"
 #include "startup_cw.h"
 #include "setup_ui.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
+#include "app_tiles.h"
 #include "apps.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
@@ -305,8 +294,20 @@ static void gui_task(void *arg)
     {
         struct handover h;
 
-        if (apps_back(&h) && h.page > P_NONE && h.page < P_N)
-            menu_ui_show((enum page)h.page);    /* back from an app: the page it was started from */
+        int page, digi;
+
+        if (apps_back(&h) && (page = app_tile_back(h.page, &digi)) != P_NONE) {
+            if (page == P_DIGI)
+                menu_ui_ask(P_DIGI, digi);      /* its tile's page */
+            else
+                menu_ui_show((enum page)page);  /* back from an app: the page it was started from */
+        }
+        {
+            const char *m = apps_back_msg();    /* what it says at its end (launch.h MSG) */
+
+            if (m[0])
+                menu_ui_note(m);
+        }
     }
 
     {
@@ -475,17 +476,13 @@ static void audio_mono(int16_t s)
     ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
-    hell_rx_sample(s);                  /* MENU > DIGITAL > HELL */
     audio_ui_sample(s);                 /* MENU > AUDIO */
     rec_sample(s);                      /* MENU > RECORD */
-    sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
-    acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
-    ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
 }
 
 /* the DSP's probe (radio_src_stream), 48 kHz, the radio task: a voice
@@ -900,13 +897,10 @@ static void card_poll(void)
     memory_poll();
     chirp_file_poll();                  /* MENU > MEMORY: CHIRP.CSV IMPORT and EXPORT, when asked */
     theme_card_poll();                  /* SET > Display > Theme: the card's themes, when asked */
-    morse_card_poll();                  /* MENU > DIGITAL > MORSE: its files, when asked */
     scanner_file_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* SCAN > SCANNER: its list and log (nothing until opened) */
     mpad_poll();
     rpt_file_poll();                    /* MENU > DV MEMORY: RPT.CSV, when asked */
     rptdir_file_poll();                 /* MENU > DIGITAL > RPT DIR: REPEATER.CSV, when asked */
-    wl_poll();                          /* MENU > DIGITAL > WINLINK: its mail and sessions (nothing until opened) */
-    wlgw_poll();                        /* MENU > DIGITAL > WL GATEWAYS: the list (nothing until opened) */
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
@@ -919,19 +913,12 @@ static void card_poll(void)
     rec_poll();                         /* MENU > RECORD: the recording to the card */
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
-    sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
-    navtex_rx_poll();                   /* MENU > DIGITAL > NAVTEX: messages to the card */
-    acars_rx_poll();                    /* MENU > DIGITAL > ACARS: messages to the card */
     emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
-    pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */
-    ais_rx_poll();                      /* MENU > DIGITAL > AIS: ships heard to the card */
-    fox_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* MENU > DIGITAL > FOX: the track (nothing until opened) */
     track_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS); /* SET > Function > GPS Logger: the track (nothing while OFF) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
     hc_card_poll(world_feed_now());     /* the HamClock web page: WORLD.MAP while browsers ask, SWPC files (hc_card.h) */
-    sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */

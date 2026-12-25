@@ -7,7 +7,6 @@
 #include "ft8_tx.h"
 #include "gps.h"
 #include "log.h"
-#include "olivia_rx.h"
 #include "shackbox_audio.h"
 #include "shackbox_ft4.h"
 #include "shackbox_ft8.h"
@@ -48,7 +47,6 @@ static uint32_t slot_dial;              /* the dial (USB) at the slot's start, 0
 static int for_page;                    /* the task's: 1 run for the page, 0 FT8 in background */
 static int for_scout;                   /* the task's: 1 run for Scout (for_page 0) */
 static volatile int bg_on;              /* FT8 in background running (ft8_rx_background) */
-static int oli;                         /* the task's: feeding Olivia's receiver (olivia_rx.h) */
 
 /* the page's decodes, in the contact's mode (the last contact's): the
    sequencer's to hear, its turns ours */
@@ -110,9 +108,7 @@ int ft8_rx_mode(void)
 
 static void push12k(const int16_t *x, int n)
 {
-    if (oli)
-        olivia_rx_push(x, n);
-    else if (mode == FT8_M_FT4)
+    if (mode == FT8_M_FT4)
         sbx_ft4_push(x, (uint32_t)n);
     else if (mode == FT8_M_JT65)
         sbx_jt65_push(x, (uint32_t)n);
@@ -256,7 +252,7 @@ static struct ft8_pace pace;            /* one round or all (ft8_slot.h) */
 
 static void ft8_task(void *arg)
 {
-    uint32_t first = 0, r = 0, end = 0, slot_t = 0, oli_r = 0;
+    uint32_t first = 0, r = 0, end = 0, slot_t = 0;
     int on = 0, listening = 0, ours = 0, held = 0, run_mode = FT8_M_FT8;
 
     (void)arg;
@@ -267,27 +263,6 @@ static void ft8_task(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         ft8_tx_work();                  /* CQ, answer, stop: the sequencer is this task's */
-        if (olivia_rx_wanted() || oli) {    /* the OLIVIA page: FT8 gives way while it is open */
-            if (!oli) {
-                if (held) {
-                    sbx_rxmode_release(rxmode_of(mode));
-                    held = 0;
-                }
-                on = listening = 0;
-                bg_on = 0;
-                set_state(FT8_RX_OFF);
-                radio_audio_use(RADIO_AUDIO_FT8, 1);
-                oli = 1;
-                oli_r = ring_w;
-            }
-            if (olivia_rx_wanted()) {
-                olivia_rx_step(ring, RING_N, ring_w, &oli_r);
-                continue;
-            }
-            olivia_rx_let_go();
-            oli = 0;
-            radio_audio_use(RADIO_AUDIO_FT8, 0);    /* FT8's own choice next */
-        }
         {
             int w = want_now(&run_mode);
 

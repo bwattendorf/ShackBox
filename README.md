@@ -305,6 +305,14 @@ through automatically every night by the [nightly test](#tools-and-testing).
 All of these are in **MENU > DIGITAL**. Each page takes its memory when it
 opens and gives it back when it closes (see [Memory](#memory)).
 
+From beta.4 most of them are card apps, a program each in `\IC-705\APPS`:
+RTTY, PSK, Olivia, Hell, SSTV, NAVTEX, ACARS, SAT, FOX, AIS, POCSAG, dPMR,
+MORSE, WEATHER, ARDOP, WINLINK and WL GW, beside JS8, JT9, CW SKIM, WEFAX,
+XARA, HAMCLOCK and FREEDV. The tile starts the app, and EXIT comes back to
+the tiles; ShackBox itself, with FT8, WSPR, the hotspot and Wi-Fi's pages,
+does not run meanwhile. "ON RADIO" below was seen with the page inside
+ShackBox: **as an app, none of the first seventeen has run on a radio yet**.
+
 <p align="center">
   <img src="docs/images/digital-list.png" width="400" alt="MENU > DIGITAL list">
   <img src="docs/images/ft8.png" width="400" alt="FT8 page">
@@ -341,7 +349,7 @@ opens and gives it back when it closes (see [Memory](#memory)).
 | **APRS notices and QSY** | **PC-TESTED** (in the test build, radio check pending), **RX ONLY** | On the APRS page: a frequency heard in a packet is offered for 2 minutes as a QSY key that tunes the radio when touched; messages to your call and stations within 5 km are shown. Nothing is ever done by itself, and nothing is sent (no acknowledgements). See [firmware/docs/APRS_NOTICES.md](firmware/docs/APRS_NOTICES.md). |
 | **CLOCK** | **ON RADIO**, display only | A world map (Natural Earth) with the gray line and the sun's position, UTC and local time, and the stations heard: FT8, FT4, WSPR and APRS by their locator or position, digital-voice callers by their callsign prefix (hollow dots, approximate). Also the hotspot's state and the farthest station in the last hour. No solar flux or K index: the radio has no source for them. |
 | **PRESETS** | **COMING** (in the firmware, not yet on a radio) | MENU > DIGITAL > PRESETS. One-tap presets: pick "POTA 20m CW", "FT8 40m" or "2m APRS" and the radio sets the frequency, mode, filter and a few of that mode's settings, then opens that mode's page. Your list lives in `\SHACKBOX\CONFIG\PRESETS.TXT` (a few defaults ship). **A preset never turns transmit on, never keys and never changes the power.** Frequencies outside the receiver's range are refused, not changed. Tried in the simulator only. File format: [docs/PRESETS.md](docs/PRESETS.md). |
-| **WEATHER** | **COMING** (page in the firmware, no fetch yet), **RX ONLY** | MENU > DIGITAL > WEATHER: conditions, today and 3 days ahead, alerts first in red, and space weather (solar flux, K index), for your GPS position (or the middle of your grid square). From the US National Weather Service and NOAA SWPC, so **US only**. The page reads a cached record from the card; **the firmware fetches nothing yet**, so on a radio it shows only why there is no data. When the fetch is built it will send your position to the NWS to ask for the forecast, and nothing else about you; background fetch OFF by default. Tried in the simulator only. See [firmware/docs/WEATHER.md](firmware/docs/WEATHER.md). |
+| **WEATHER** | **PC-TESTED** (radio check pending), **RX ONLY** | MENU > DIGITAL > WEATHER: conditions, today and 3 days ahead, alerts first in red, and space weather (solar flux, K index), for your GPS position (or the middle of your grid square). From the US National Weather Service and NOAA SWPC, so **US only**. A card app (`WEATHER.BIN`): while it is open with Wi-Fi joined it **sends your position to the NWS** to ask for the forecast, and nothing else about you; nothing is fetched while it is closed. The last data is kept on the card. Not yet tried on a radio. See [firmware/docs/WEATHER.md](firmware/docs/WEATHER.md). |
 | **PSKReporter spotting** | **COMING** (in the firmware, not yet on a radio), **RX ONLY** | SET > Function > PSKReporter: sends the stations ShackBox's own decoders hear (FT8, FT4, JT65, WSPR) to the public PSKReporter map over Wi-Fi, as a receiving station. **OFF by default.** It sends your call, a **4-character** grid (never your exact position), the antenna text you type and "ShackBox" with its version. Nothing transmits on the air. Nothing has been sent to PSKReporter from a radio yet. See [firmware/docs/PSKREPORTER.md](firmware/docs/PSKREPORTER.md). |
 
 <p align="center">
@@ -623,7 +631,7 @@ and anything that keys should go into a dummy load first.
 | 4 m (70 MHz) | **COMING** | For radios with the UK stock plan only, and locked until bench-checked. Refused today. |
 | Holiday Morse greeting | **COMING** | 24 and 25 December, at switch-on, through the speaker only. ON/OFF and the text at SET > Display > Start-up Morse. It never keys the radio. In the firmware, not yet heard on a radio. |
 | PRESETS page | **COMING** | One touch sets frequency, mode and filter and opens the page. Never touches transmit. In the firmware, simulator only so far. |
-| WEATHER page | **COMING** | US only (National Weather Service). The page is in the firmware but nothing fetches the forecast yet. |
+| WEATHER page | **COMING** | US only (National Weather Service). A card app that fetches over Wi-Fi while it is open; not yet tried on a radio. |
 | PSKReporter spotting | **COMING** | OFF by default. Sends your call and a 4-character grid to the public PSKReporter map. Receive only. In the firmware, not yet tried from a radio. |
 
 Merged on 2026-12-21 and 2026-12-22. Built and tested on a PC (host tests,
@@ -645,7 +653,7 @@ checked (see their rows above); nothing else here has run on a radio yet.
 | Net finder | **COMING** (library only) | A net list with CSV import and export, what is on now and next, and reminders. No screen yet. |
 | SOTA spotting | **COMING** (library only, offline) | Summit references, spot requests and the spot list, a queue for when Wi-Fi is down. **Nothing connects to SOTA** until the SOTA team approves ShackBox. |
 | Porting layer | **COMING** (groundwork) | [docs/PORTING.md](docs/PORTING.md) lists the IC-705-specific places; the transmit band tables moved behind a per-radio file with no change in behaviour. |
-| FreeDV | **COMING** (not in v0.6.0-beta.0) | Not in this release. VA3BPF's FreeDV (700D, 700E, 1600) from Open705 comes later as its own app (`APPS\FREEDV.BIN`), with its codec2 (LGPL-2.1) notice. Its transmit stays bench-locked until checked into a dummy load. |
+| FreeDV | **ON RADIO** (starts and runs), **TX LOCKED** | VA3BPF's FreeDV (700D, 700E, 1600) from Open705 as its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`), with its codec2 (LGPL-2.1) notice. No signal decoded off the air yet; its own signal was decoded in an ARM emulator. Its transmit stays bench-locked until checked into a dummy load. |
 
 ## Roadmap
 

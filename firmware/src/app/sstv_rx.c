@@ -9,7 +9,7 @@
 #include "lib.h"
 #include "log.h"
 #include "shackbox_sstv.h"
-#include "radio.h"
+#include "kit_radio.h"
 #include "recfile.h"
 #include "remote.h"
 #include "sd.h"
@@ -304,7 +304,7 @@ static void give_memory(void)
 static void start_decoding(void)
 {
     take_memory();
-    radio_audio_use(RADIO_AUDIO_SSTV, 1);
+    kit_rx_audio(KIT_RX_MAIN, sstv_rx_sample);
     sstv_rs_reset(&rs);
     decoders_reset();
     taskENTER_CRITICAL();
@@ -320,7 +320,7 @@ static void stop_decoding(void)
 {
     int rx, lines;
 
-    radio_audio_use(RADIO_AUDIO_SSTV, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
     taskENTER_CRITICAL();
     rx = st.state == SSTV_S_RX;
     lines = st.lines;

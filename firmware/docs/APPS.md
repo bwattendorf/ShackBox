@@ -54,6 +54,12 @@ skimmer alerts on the watch list only (new-country alerts need the
 country table and the log's worked list); decode times on the radio are
 not measured; none has run on a radio yet.
 
+Every app of the release has a tile of its own in MENU 2 > DIGITAL
+(docs/APP_PLATFORM.md, "Tiles"), ShackBox's own pages that are apps now
+(NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, WEATHER, HELL, SSTV, RTTY, PSK, OLIVIA, ARDOP, WINLINK, WLGW: beta.4) among them. `src/apps/pages.mk` lists
+those, `src/apps/template` is the one to copy. An app of your own needs no
+tile: APPS lists every app in the folder, eight a page (**MORE** or MULTI).
+
 ## On the card
 
     \IC-705\APPS\XARA.BIN      one file per app, NAME.BIN
@@ -77,7 +83,8 @@ memory is the staging area). `build.py` puts each app it builds in
 2. ShackBox writes the **hand-over** (`lib/handover.h`, 64 bytes at
    `RAM_HANDOVER`, 0x209C0200, which nothing clears at a restart): the
    frequency, the mode, the page open and the app's file name, with a
-   CRC. It saves its settings and stops its work as the console's
+   CRC, and the **launch block** beside it (below). It saves its settings
+   and stops its work as the console's
    `restart` does (`remote_task_run_app`), and loads BOOT.BIN from the
    card into the staging area (`start_boot_app`, the same path as the
    console's `boot`). If BOOT.BIN cannot be loaded it wipes the
@@ -95,6 +102,32 @@ memory is the staging area). `build.py` puts each app it builds in
    quietly. ShackBox takes the hand-over at its start (`handover_take`,
    which also wipes it, so a later power-on starts as usual): the band,
    frequency and mode go back to the radio, and the page opens again.
+   What the app handed back in the launch block is taken with it.
+
+## The launch block
+
+4 KB at `RAM_LAUNCH` (0x209E8000), beside the hand-over (`lib/launch.h`
+has it byte by byte). The first 1 KB is what ShackBox tells the app (IN):
+who asked for it, a frequency and mode for a receiver by its number (0 is
+the main one), and `KEY=VALUE` arguments. The other 3 KB is what the app
+hands back (OUT): where it left a receiver, contacts as ADIF records, and
+one line for the screen. ShackBox appends the contacts to
+`\SHACKBOX\LOGS\APPLOG.ADI`; it tunes to a frequency handed back only if
+the radio has it.
+
+Each half has a magic, a version, a size, a CRC-32 and the number of the
+hand-over it belongs to (`handover_set_seq`). A half that does not match,
+one left by an earlier start among them, is ignored whole. A record of an
+unknown kind is skipped by its length, so old apps and new ShackBoxes work
+together. The block is RAM only and used once.
+
+Nothing about transmit is in it, on either side: no record can turn
+Transmit ON, raise a power or key the radio (tests/test_launch_tx.c).
+Transmit still comes only with the hand-over, as described below.
+
+The app's side is `apps/kit/kit_launch.h`. From the USB console:
+`app NAME [FREQ [MODE]] [KEY=VALUE ...]`; `app` alone lists the card's
+apps.
 
 Settings are ShackBox's: an app reads them (`settings_get`: our call,
 Max TX Power, the time-out timer, the Auto TX minutes, the region) and
@@ -163,6 +196,7 @@ Make one with
 | 0x209C0000-0x209C02FF | the trampoline, BOOT.BIN's words, the hand-over |
 | 0x209C8000-0x209D0FFF | the log (BOOT.BIN's, the app's, ShackBox's: one log) |
 | 0x209D1000-0x209E7FFF | free: APP.BIN's .highram, unused by an app |
+| 0x209E8000-0x209E8FFF | the launch block |
 | 0x209F0000-0x209FFFFF | the stacks |
 
 `app_kit_spans` hands the four free spans to the app, once: XARA.BIN
@@ -181,17 +215,50 @@ its console commands, and the hooks the kit calls:
 - `gui_build`, `gui_tick`, `input`: the gui task (LVGL).
 - `radio_up`, `radio_poll`: the dsp task, once the radio runs, then every
   10 ms.
-- `audio_sample`: the receive audio, 16 kHz (`radio_audio_use` asks for it).
+- `radio_tick`: the dsp task, every 2 ms, for an app that reads the paddle
+  (`kit_paddle.h`; it cannot key the radio). Leave it out otherwise.
+- `audio_sample`: the receive audio, 16 kHz, while something asks for it.
+  Use `kit_rx_audio` (below) instead, which asks.
 - `leaving`: before BOOT.BIN starts again (EXIT, `boot`, `restart`).
+- `switching_off` (beta.4): the power task, POWER held: for a part that must
+  be told before the radio goes off (Wi-Fi: `kit_wifi_off`), 3 s at most.
 - `info`: more lines for the console's `info`.
+- `card_busy`: 1 while the app has work that must end first: a file being
+  saved, a session's last ID on the air. Going back waits for it, at most
+  `busy_ms` (0: 10 s).
+- `shell` and `page` (beta.4): the app is a ShackBox page
+  (`kit_page.h`): the status bar, the title bar, the theme, the language
+  and the dials are the kit's, and the app gives the page itself.
+- `keep_tune` (not a hook, 1 or 0): 1 leaves the radio where the app tuned
+  it instead of where ShackBox was.
 
 The kit starts the radio exactly as ShackBox does (the FPGA, the SHARC,
 `radio_init`, then the frequency and mode in the settings, which the
 hand-over left as ShackBox had them), runs the console over USB (every
 common command, plus `exit`), the power key, the screen and its
 backlight, the log, and the shared transmit path's poll. A second app is
-a second `app_def` and a build target in `src/Makefile` (`XARA_SRC` is
-the example); it shares nothing else with the first.
+a second `app_def` and a line in `src/apps/pages.mk`
+(`src/apps/template` is the example); it shares nothing else with the
+first.
+
+### The radio kit (`kit_radio.h`)
+
+An app asks the kit for the radio and names no driver, so that a port to
+another radio rewrites the kit and keeps the apps. Every call names a
+receiver: 0 (`KIT_RX_MAIN`) is the main one, `kit_rx_count()` says how
+many there are (1 on the IC-705), and one that is not there is refused.
+
+| Call | |
+|---|---|
+| `kit_rx_get(rx, &now)` | frequency, mode, S-meter, squelch, knobs, attenuator |
+| `kit_rx_can(rx, hz, mode)`, `kit_rx_tune(rx, hz, mode)` | may it receive there; tune there |
+| `kit_rx_volume`, `kit_rx_rf_gain`, `kit_rx_sql`, `kit_rx_att` | the knobs and the attenuator |
+| `kit_rx_audio(rx, take)` | its audio, 16 kHz, to `take` from the radio's task; 0 stops it |
+| `kit_rx_scope(rx, &line)` | a line of its scope (link `kit_scope.c`) |
+
+It has nothing that transmits. `tools/app_port.py` fails the build's tests
+when an app names a driver, a register or a RAM address;
+`tools/app_port_known.txt` lists the ones that still do.
 
 What an app can include: anything in `src/` that does not need
 ShackBox's pages: the drivers, `app/gen_tx.c`, the receivers of
@@ -225,4 +292,5 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
   radio's flash or EEPROM.
 - **The way back always works.** `app_def.leaving` must stop the app's
   work at once (nothing keyed), and an app must not write the RAM of
-  BOOT.BIN (0x20700000-0x2074FFFF), the log or the hand-over.
+  BOOT.BIN (0x20700000-0x2074FFFF), the log, the hand-over or the launch
+  block (only the kit writes that).

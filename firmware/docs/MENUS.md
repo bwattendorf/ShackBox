@@ -22,7 +22,7 @@ whether a popup is over it). The nightly UI test uses this.
 `ui open NAME` opens a page by that name, from anywhere: the names `ui
 page` gives (`ui open KEYER`, `ui open "QSO/RX LOG"` as `ui open
 qso/rx_log`), MENU 2's tile names (`DV GW`, `DV A-RPLY`), `WL GW`, `MENU`
-(MENU 1) and `DIGITAL 1` .. `DIGITAL 4` (DIGITAL's tile pages); case is
+(MENU 1) and `DIGITAL 1` .. `DIGITAL 6` (DIGITAL's tile pages); case is
 ignored and `_` stands for a space. Popups over the screen close first.
 It answers `ok`, or `unknown page; pages:` and the names; `ui open` alone
 lists them. It opens the page as a touch on its tile would (a list on its
@@ -54,7 +54,7 @@ Keys marked "not yet" or "locked" give a short note when touched. As of
 | TIME SET | SET > Time Set | right column | SET (Time Set row); while editing: stops editing | NTP ("not yet"); UTC Offset Mode switches Manual / Auto (GPS) in place; UTC Offset is set with the MAIN dial in Manual only (a note in Auto); Time Zone and the clock rows are read-only (note) |
 | DV MODES | SET > DV Modes | right column | SET (DV Modes row) | |
 | DV MY STATION | SET > DV My Station | right column | SET (its row); entry open: closes it | |
-| DIGITAL | MENU 2 > DIGITAL: four pages of tiles (below); the MAIN dial or a page number: another page | bottom right | MENU 2 | |
+| DIGITAL | MENU 2 > DIGITAL: six pages of tiles (below); the MAIN dial or a page number: another page | bottom right | MENU 2 | |
 | Popups on the radio's screen (MODE, FILTER, SPAN, TS, BAND, FUNCTION, MULTI, SCOPE VIEW) | their keys or touches | card bottom right | closes it | |
 
 DV MY STATION's rows: My Call Sign, My Call Note (D-STAR), **TX Message
@@ -179,7 +179,7 @@ FUNCTION's **Mode Labels on Scope** row (OFF by default; a touch switches
 ON / OFF, saved in the settings) labels signals on the band scope with the
 mode detector's guesses (app/autoid.h), in all four views. A touch on a
 label opens that mode's receive page set to the signal: CW, RTTY, PSK
-(PSK31 or PSK63, by `psk_ui_open_tuned`), HELL (by `hell_ui_preset`), FT8
+(PSK31 or PSK63), HELL (these three are apps: the tones are kept in the settings first, where the app reads them), FT8
 (in FT4 on FT4's dials), WSPR, SSTV, APRS (FM on 2 m) or BBS; EXIT goes
 back as from MENU. The dial moves only when the signal is outside the
 page's tone range, and a note says so. While FT8, FT4 or WSPR have the
@@ -231,7 +231,7 @@ Each of these goes back to SET, landing on its own row.
 | BATTERY | SET > Battery | bottom right | SET | |
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
-| dPMR | SET > DV Modes > dPMR (the last row) | right | DV MODES (its row); the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
+| dPMR (card app DPMR.BIN) | DIGITAL 6, tile 2; SET > DV Modes (the last row) | right | the one it was opened from; the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
 
 ### SET > Display > Start-up Morse
 
@@ -276,16 +276,22 @@ page opened from DIGITAL goes back to DIGITAL.
 
 ## MENU 2 > DIGITAL
 
-DIGITAL is four pages of tiles, laid out as MENU's (5 x 2, the page
+DIGITAL is six pages of tiles, laid out as MENU's (5 x 2, the page
 numbers and the return key under them), a group a page
 (`menu_digi_tiles` in `src/app/menu_nav.c`):
 
 | Page | Tiles |
 |---|---|
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA / WSPR, HELL, SSTV, NAVTEX, ACARS |
-| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, DR, HOME |
-| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
+| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP / WINLINK, WL GW (WL GATEWAYS), PC TX, XARA, HOME |
+| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
 | 4 Tools | CW MEM (KEYER), MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
+
+A tile of a card app (`src/app/app_tiles.c`) whose file is not on the card is
+dimmed and says "not installed"; its page says what to copy. Each app has a
+picture of its own, the same one in the APPS list (`tools/test_menu_tiles.py`).
 
 A touch opens the mode's page; a tile held shows what the mode is (the
 list's old second column: "receive; send locked" and so on) and opens
@@ -297,8 +303,8 @@ page, except CLOCK (the radio's screen).
 |---|---|---|---|---|
 | FT8 | 1, tile 1 | right column | DIGITAL | CQ / REPLY TX-locked (note); the mode key (under RETURN) cycles FT8, FT4 and JT65 (60 s periods); JT9 not yet (RAM) |
 | CW | 1, tile 2 | right column | DIGITAL | |
-| RTTY | 1, tile 3 | right column | DIGITAL | |
-| PSK | 1, tile 4 | right column | DIGITAL (also opened tuned by `psk_ui_open_tuned`) | |
+| RTTY (card app RTTY.BIN) | 1, tile 3 | bottom right | DIGITAL | TX line locked until its bench check |
+| PSK (card app PSK.BIN) | 1, tile 4 | bottom right | DIGITAL | TX line locked until its bench check |
 | WSPR | 1, tile 6 | right column | DIGITAL | |
 | APRS | 2, tile 1 | right column | DIGITAL | receive only; TUNE becomes QSY for 2 minutes when a frequency is heard (docs/APRS_NOTICES.md); messages to my call shown, never answered |
 | BBS | 2, tile 4 | right column | DIGITAL | "BBS OFF" TX-locked |
@@ -307,23 +313,27 @@ page, except CLOCK (the radio's screen).
 | HOME | 2, tile 10 | bottom right | DIGITAL | |
 | CLOCK | 3, tile 1 | bottom right | the radio (straight back, by design) | |
 | DMM | 4, tile 3 | bottom right | DIGITAL; a picked alarm limit let go first | |
-| NAVTEX | 1, tile 9 | bottom right | DIGITAL | receive only |
-| SAT | 3, tile 2 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
+| NAVTEX (card app NAVTEX.BIN) | 1, tile 9 | bottom right | DIGITAL | receive only |
+| SAT (card app SAT.BIN) | 3, tile 2 | bottom right | DIGITAL; TRACK goes off with the page | receive only: no uplink, no transmit (docs/SAT.md) |
 | POTA | 3, tile 3 | bottom right | DIGITAL; a call or reference being typed first | receive and logging only: SPOT only queues on the card, spot lists from the card (Wi-Fi is phase 2, docs/POTA_SOTA.md) |
 | SCOUT | 3, tile 4 | bottom right | DIGITAL (Scout runs on with the page closed); MAP opens CLOCK | receive only: FT8 band watch, the scan on the CLOCK map (docs/SCOUT.md) |
-| FOX | 3, tile 5 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
-| ACARS | 1, tile 10 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
+| FOX (card app FOX.BIN) | 3, tile 5 | bottom right | DIGITAL; the run ends with the page (the track on the card is kept) | receive only (docs/FOX.md); ATT on V/UHF: a note (HF only so far) |
+| ACARS (card app ACARS.BIN) | 1, tile 10 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only (docs/ACARS.md); positions as text, not on the map |
 | CONTEST | 3, tile 7 | bottom right | DIGITAL; the keyboard closes first | logging only: no keyer, never tunes (docs/CONTEST.md); the log is on the card, read back when it opens |
 | EMERGENCY | 3, tile 9 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
 | POCSAG | 2, tile 3 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
 | AIS | 2, tile 2 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel to hear any but near ships (docs/AIS.md) |
-| RPT DIR | 3, tile 6 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
+| RPT DIR | 6, tile 4 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
 | VOICE MEM | 4, tile 2 | bottom right | DIGITAL; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
-| DR | 2, tile 9 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
+| DR | 6, tile 3 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
 | KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
 | FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
-| OLIVIA | 1, tile 5 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
-| WEATHER | 3, tile 10 | bottom right | DIGITAL; a file being read let go | forecast, alerts, conditions and space weather from the card's cache (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
+| OLIVIA (card app OLIVIA.BIN) | 1, tile 5 | bottom right | DIGITAL; the TX line closes first; a line being sent stopped | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |
+| JS8, JT9, CW SKIM, WEFAX (card apps) | 5, tiles 1 to 4 | EXIT key | DIGITAL | JS8's send TX-locked; the others receive only |
+| XARA (card app XARA.BIN) | 2, tile 9 | EXIT key | DIGITAL | send TX-locked |
+| HAMCLOCK (card app HAMCLOCK.BIN) | 3, tile 6 | EXIT key | DIGITAL | display only |
+| FREEDV (card app FREEDV.BIN) | 6, tile 1 | EXIT key | DIGITAL | send TX-locked |
+| WEATHER (card app WEATHER.BIN) | 3, tile 10 | bottom right | DIGITAL; a file being read let go | forecast, alerts, conditions and space weather, fetched over Wi-Fi while it is open (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
 | PRESETS | 4, tile 6 | bottom right | DIGITAL; a file being read let go | one-tap presets (docs/PRESETS.md): a touch tunes frequency, mode and filter and opens the preset's page; never turns Transmit on, never keys; its mode settings shown, not set; no editor yet |
 | MORSE | 4, tile 2 | its return key | DIGITAL; settings saved, the paddle back to the keyer | the Morse trainer and its game: the speaker's side tone only, never keys (docs/MORSE.md) |
 

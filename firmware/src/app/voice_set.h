@@ -121,11 +121,4 @@ int voice_set_next_nr_level(int l);
 int voice_set_monitor(const struct settings *s);
 int voice_set_monitor_level(const struct settings *s);
 
-/* SET > DV Modes > dPMR (dpmr_ui.c): its channel kept, 1..VOICE_DPMR_CHANS
- * (dpmr_rx.h DPMR446_CHANS), 0 none; and the page's voice, polarity and
- * channel (0, the frequency found, is not kept) into @s */
-#define VOICE_DPMR_CHANS 16
-int voice_set_dpmr_chan(const struct settings *s);
-void voice_set_dpmr(struct settings *s, int voice_on, int invert, int chan);
-
 #endif

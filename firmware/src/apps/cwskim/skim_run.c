@@ -1,6 +1,6 @@
 /* CWSKIM.BIN's work: see skim_run.h */
 #include <string.h>
-#include "radio.h"
+#include "kit_radio.h"
 #include "shackbox_skim.h"
 #include "shackbox_skimalert.h"
 #include "skim_run.h"
@@ -174,13 +174,13 @@ uint32_t skim_run_rf(uint32_t hz, int mode, int pitch_hz, int32_t offset_dhz)
     int32_t off = (offset_dhz + (offset_dhz >= 0 ? 5 : -5)) / 10;      /* Hz */
 
     switch (mode) {
-    case RADIO_USB:
+    case KIT_USB:
         return hz + (uint32_t)off;
-    case RADIO_LSB:
+    case KIT_LSB:
         return hz - (uint32_t)off;
-    case RADIO_CW:                      /* the dial is the carrier heard at the pitch */
+    case KIT_CW:                      /* the dial is the carrier heard at the pitch */
         return hz + (uint32_t)(off - pitch_hz);
-    case RADIO_CWR:
+    case KIT_CWR:
         return hz - (uint32_t)(off - pitch_hz);
     default:
         return 0;

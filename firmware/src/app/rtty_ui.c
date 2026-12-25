@@ -7,9 +7,9 @@
 #include "heap_room.h"
 #include "rtty_ui.h"
 #include "rtty_tx.h"
-#include "radio.h"
+#include "kit_radio.h"
 #include "tx_guard.h"
-#include "menu_ui.h"
+#include "kit_page.h"
 #include "theme.h"
 #include "gen_tx_text.h"
 #include "lang.h"
@@ -33,6 +33,15 @@ static struct {
     lv_obj_t *kbd_panel, *kbd_ta;       /* the TX line, while open */
     int mark_shown, space_shown, keys_shown, sig_shown;
 } r;
+
+/* the main receiver as it is now */
+static struct kit_rx rx_now(void)
+{
+    struct kit_rx r;
+
+    kit_rx_get(KIT_RX_MAIN, &r);
+    return r;
+}
 
 /* the choices as last saved (every change is saved, so the settings are
  * never behind these) */
@@ -127,9 +136,9 @@ static void on_line(lv_event_t *e)
 
     if (lv_event_get_code(e) == LV_EVENT_READY && r.kbd_ta) {
         why = rtty_tx_send(lv_textarea_get_text(r.kbd_ta), baud_i, mark, dig_shift_hz[shift_i], rev,
-                           radio.hz, radio.mode);
+                           rx_now().hz, rx_now().mode);
         if (why != TXG_OK) {
-            menu_ui_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED)
+            kit_note(why == TXG_LOCKED && rtty_tx_locked() ? tr(STR_RTTY_TX_LOCKED)
                          : why == TXG_NO_MODE ? tr(STR_RTTY_TX_USB_LSB) : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
         }
@@ -144,10 +153,10 @@ static void on_tx(lv_event_t *e)
 
     (void)e;
     close_line();
-    if (!rtty_tx_mode_ok(radio.mode)) {
+    if (!rtty_tx_mode_ok(rx_now().mode)) {
         /* the page receives in RTTY mode too, but sends only in USB or
            LSB (rtty_tx_mode_ok): said before a line is typed (#109 A8) */
-        menu_ui_note(tr(STR_RTTY_TX_USB_LSB));
+        kit_note(tr(STR_RTTY_TX_USB_LSB));
         return;
     }
     r.kbd_panel = ui_box(r.p.root, 0, r.p.top, LV_HOR_RES, ph);
@@ -279,19 +288,4 @@ void rtty_ui_closed(void)
     dig_page_closed(&r.p);       /* the waterfall's pixels given back */
     macro_ui_close();                   /* the macros' memory back */
     dig_rx_off();
-}
-
-void rtty_ui_tune(int mark_hz, int shift_hz, int reverse)
-{
-    if (!r.p.root)
-        load();                         /* the rest as saved: the page opens with these */
-    for (int i = 0; i < DIG_SHIFTS; i++)
-        if (dig_shift_hz[i] == shift_hz)
-            shift_i = i;
-    mark = mark_hz;
-    rev = !!reverse;
-    if (r.p.root)
-        start();                        /* saved there */
-    else
-        save();                         /* read again when the page opens */
 }

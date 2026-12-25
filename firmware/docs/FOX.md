@@ -1,5 +1,8 @@
 # FOX: fox hunting, the hound's side (MENU > DIGITAL > FOX)
 
+Since beta.4 the page is a card app, `\IC-705\APPS\FOX.BIN` (`src/apps/fox`,
+docs/APP_PLATFORM.md), started by its tile.
+
 Receive only. The page never transmits and names no transmit function
 (`tools/test_tx_paths.py` checks the sources). The fox's side (the 705 as
 the hidden transmitter) is not part of this page.
@@ -135,7 +138,7 @@ crashes. Always in RAM: a few pointers and the page's widgets' handles.
   leaving nothing taken.
 - `src/tests/test_menu_nav.c`: FOX's row and its way back.
 - `tools/test_tx_paths.py`: the FOX sources name no transmit entry point.
-- `sim/scripts/fox.txt`: a made-up hunt in the simulator (its `fox` and
+- `sim/scripts/app_fox.txt`: a made-up hunt in the simulator (its `fox` and
   `gps` lines, docs/SIMULATOR.md), the screenshots.
 
 Not tested: anything on the radio. Real signals, the real S-meter's and

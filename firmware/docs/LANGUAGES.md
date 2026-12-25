@@ -245,3 +245,11 @@ what is never translated (above).
 
 **Not yet:** a choice of language in SET. The card holds one translation,
 `LANG.TXT`, and taking it away gives English.
+
+## Texts of the card apps
+
+`src/ui/lang/apps.txt` lists the key prefixes that belong to card apps
+(`NAVTEX_ NAVTEX`). `tools/lang.py gen` leaves those texts out of ShackBox's own
+table (`src/ui/lang/str_en_base.c`); the apps link the whole table. A
+translation file on the card is one file for both. `tools/test_lang.py` fails
+if ShackBox's own sources use a text that only an app has.

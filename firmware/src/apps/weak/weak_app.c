@@ -14,8 +14,8 @@
 #include "app_kit.h"
 #include "gps.h"
 #include "handover.h"
+#include "kit_radio.h"
 #include "lib.h"
-#include "radio.h"
 #include "remote.h"
 #include "rx_clock.h"
 #include "rx_feed.h"
@@ -25,7 +25,7 @@
 #include "weak_run.h"
 
 #define POLL_MS    50
-#define WEAK_STACK (40 * 1024)          /* words: 160 KB (the decoders' working arrays; "weak" says what was never used) */
+#define WEAK_STACK 40960                /* words: 160 KB (the decoders' working arrays; "weak" says what was never used) */
 #define SHOWN      9                    /* decodes on the screen */
 
 static uint32_t now_ms(void)
@@ -64,7 +64,7 @@ static void weak_task(void *arg)
         for (;;)
             vTaskDelay(portMAX_DELAY);
     }
-    radio_audio_use(RADIO_AUDIO_RXAPP, 1);
+    kit_rx_audio(KIT_RX_MAIN, rx_feed_sample);
     run_state = 1;
     mode_refused = weak_run_set_mode(WEAK_JT9) != 0;    /* JT9's area claimed */
     for (unsigned tries = 0;; tries++) {
@@ -327,7 +327,7 @@ static void card_ready(void)
 
 static void leaving(void)
 {
-    radio_audio_use(RADIO_AUDIO_RXAPP, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
 }
 
 static void info(void)
@@ -343,7 +343,6 @@ const struct app_def app_def = {
     .card_ready = card_ready,
     .gui_build = gui_build,
     .gui_tick = gui_tick,
-    .audio_sample = rx_feed_sample,
     .leaving = leaving,
     .info = info,
 };

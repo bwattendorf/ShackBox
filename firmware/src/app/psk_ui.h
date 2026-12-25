@@ -21,13 +21,4 @@ void psk_ui_update(void);               /* often, while the page is open */
 void psk_ui_closed(void);               /* the page's @root deleted: decoding stops */
 void psk_ui_dial(int steps);            /* MULTI turned: the carrier */
 
-/* For other pages (the scope's mode labels): open this page (or, if it is
- * open, retune it) decoding @mode (PSK_UI_31 or PSK_UI_63) with the carrier
- * at @audio_hz in the receive audio (USB: the signal's RF less the dial;
- * LSB: the dial less the signal's RF), kept to 200..3000 Hz; the AFC
- * finds the signal from there (within 0.8 of the baud rate: 25 Hz for
- * PSK31, 50 Hz for PSK63). From the gui task. EXIT goes back as from MENU
- * (to the DIGITAL list). */
-void psk_ui_open_tuned(int audio_hz, int mode);
-
 #endif

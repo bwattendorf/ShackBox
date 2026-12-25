@@ -31,9 +31,12 @@ static void *test_malloc(size_t n)
 struct gps_state gps;
 static int audio_users;
 
-void radio_audio_use(int who, int on)
+int kit_rx_audio(int rx, void (*take)(int16_t s))
 {
-    audio_users = on ? audio_users | who : audio_users & ~who;
+    CHECK_EQ(rx, KIT_RX_MAIN);
+    CHECK(!take || take == sstv_rx_sample);
+    audio_users = take != 0;
+    return 0;
 }
 
 static int mrx_inits, mrx_dones;
@@ -105,7 +108,7 @@ static void test_cycles(void)
         CHECK(pd != 0);
         CHECK(mrx != 0);
         CHECK(sstv_rx_pixels() != 0);
-        CHECK_EQ(audio_users, RADIO_AUDIO_SSTV);
+        CHECK_EQ(audio_users, 1);
         sstv_rx_on(0);
         CHECK_EQ(host_tasks_run(3), 0);
         CHECK_EQ(host_heap_used, used + LOCK);
@@ -152,7 +155,7 @@ static void test_quick(void)
     sstv_rx_on(1);
     CHECK_EQ(host_tasks_run(2), 1);
     CHECK_EQ(host_tasks_made, made);
-    CHECK_EQ(audio_users, RADIO_AUDIO_SSTV);
+    CHECK_EQ(audio_users, 1);
     sstv_rx_on(0);
     CHECK_EQ(host_tasks_run(2), 0);
     sstv_rx_on(1);

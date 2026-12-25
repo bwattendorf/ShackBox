@@ -12,13 +12,20 @@ always rtos_recover, which goes on to a fresh stack of its own: start.S):
 only their own frame counts. --deep F=N: a recursion through F (the
 screen's objects drawn inside each other: LVGL's refr_obj) is taken N
 deep, its loop's frames counted N - 1 times more; any other is an error.
+F "~PART": any function with PART in its name (Rust's mangled ones: core's
+sorts, whose depth the length sorted bounds).
 
 The build fails when TASK's worst case and MARGIN do not fit in its
 STACK bytes, so that a decoder whose state is built on the stack (a Rust
 struct returned by value: NAVTEX's Receiver::new, 2026-12-19) shows at
 the build, not as "stack overflow in task dig" on the radio.
 
-    stack_depth.py OBJDUMP ELF TASK STACK MARGIN_BYTES [--via F,G,...] [--stop F,...]
+--call: functions the task calls through a pointer from near its top (a
+card app's page: the kit's gui task calls app_def's): the task's own frame
+and the deepest of them, if that is more than what the code shows; its
+callers in between (a loop's pass) are in the margin.
+
+    stack_depth.py OBJDUMP ELF TASK STACK MARGIN_BYTES [--via F,G,...] [--stop F,...] [--call F,...] [--deep F=N,...]
     stack_depth.py OBJDUMP ELF --all SRC MARGIN_BYTES [--via TASK=F,G,...] [--stop F,...] [--deep F=N,...]
 
 STACK is bytes, or FILE:NAME, the task's "#define NAME N" in FILE (N
@@ -38,7 +45,8 @@ import re
 import subprocess
 import sys
 
-USAGE = ("stack_depth.py OBJDUMP ELF TASK STACK MARGIN_BYTES [--via F,G,...] [--stop F,...]\n"
+USAGE = ("stack_depth.py OBJDUMP ELF TASK STACK MARGIN_BYTES [--via F,G,...] [--stop F,...] [--call F,...] "
+         "[--deep F=N,...]\n"
          "stack_depth.py OBJDUMP ELF --all SRC MARGIN_BYTES [--via TASK=F,G,...] [--stop F,...] "
          "[--deep F=N,...]")
 
@@ -140,7 +148,8 @@ def depth(funcs, root, stop=(), deep=None):
             return memo[f]
         if f in on:
             loop = on[on.index(f):]
-            n = max(deep.get(x.split("@")[0], 0) for x in loop)
+            n = max(max([deep.get(x.split("@")[0], 0)] + [k for d, k in deep.items() if d[0] == "~" and d[1:] in x])
+                    for x in loop)
             if not n:
                 raise NoBound("stack_depth: recursion, no bound: " + " -> ".join(loop + [f]))
             loops.append((sum(funcs[x][0] for x in loop) * (n - 1), loop, n))
@@ -168,13 +177,19 @@ def depth(funcs, root, stop=(), deep=None):
     return used, path
 
 
-def check(lines, task, stack, margin, via=(), stop=(), funcs=None, deep=None):
+def check(lines, task, stack, margin, via=(), stop=(), funcs=None, deep=None, call=()):
     """0 and a report if @task fits @stack bytes with @margin; else 1."""
     if funcs is None:
         funcs = parse(lines)
     if task not in funcs:
         return 1, "stack_depth: no function %s" % task
     used, path = depth(funcs, task, stop, deep)
+    for c in call:
+        if c not in funcs:
+            return 1, "stack_depth: no function %s (--call)" % c
+        d = depth(funcs, c, stop, deep)
+        if funcs[task][0] + d[0] > used:
+            used, path = funcs[task][0] + d[0], [task] + d[1]
     extra, epath = 0, []
     for v in via:
         if v not in funcs:
@@ -290,6 +305,17 @@ def option(argv, name):
     return argv[:i] + argv[i + 2:], [v for v in argv[i + 1].split(",") if v]
 
 
+def deep_of(names):
+    """--deep's F=N words as {F: N}"""
+    deep = {}
+    for d in names:
+        name, _, n = d.partition("=")
+        if not n.isdigit() or int(n) < 1:
+            sys.exit("stack_depth: --deep %s: F=N, N at least 1" % d)
+        deep[name] = int(n)
+    return deep
+
+
 def main(argv):
     if "--all" in argv:
         i = argv.index("--all")
@@ -300,12 +326,7 @@ def main(argv):
             vias.append(v)
         argv, stop = option(argv, "--stop")
         argv, deeps = option(argv, "--deep")
-        deep = {}
-        for d in deeps:
-            name, _, n = d.partition("=")
-            if not n.isdigit() or int(n) < 1:
-                sys.exit("stack_depth: --deep %s: F=N, N at least 1" % d)
-            deep[name] = int(n)
+        deep = deep_of(deeps)
         if len(argv) != 5:
             sys.exit(USAGE)
         via = {}
@@ -326,12 +347,14 @@ def main(argv):
         return 1 if bad else 0
     argv, via = option(argv, "--via")
     argv, stop = option(argv, "--stop")
+    argv, call = option(argv, "--call")
+    argv, deeps = option(argv, "--deep")
     if len(argv) != 6:
         sys.exit(USAGE)
     objdump, elf, task, stack, margin = argv[1], argv[2], argv[3], stack_bytes(argv[4]), int(argv[5], 0)
     out = subprocess.run([objdump, "-d", "--no-show-raw-insn", elf], check=True,
                          capture_output=True, text=True).stdout
-    bad, text = check(out.splitlines(), task, stack, margin, via, stop)
+    bad, text = check(out.splitlines(), task, stack, margin, via, stop, None, deep_of(deeps), call)
     print(text)
     return bad
 

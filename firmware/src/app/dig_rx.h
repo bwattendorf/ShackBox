@@ -1,12 +1,11 @@
-/* CW, RTTY, PSK and NAVTEX receive on the radio (dig_rx.c): the receive
- * audio (the DSP's 16 kHz remote-audio feed, radio_audio_use) taken to
- * 8 kHz (dig_half.c) and decoded by shackbox-modes' CW, RTTY or NAVTEX
- * decoder (include/shackbox_cw.h, shackbox_rtty.h, shackbox_navtex.h, linked
- * from libshackbox_modes.a), or PSK31/PSK63 by psk_dec.c (the library's
- * crates/psk ported to C), in
- * a task of its own, "dig", one over the idle task, as "ft8", made by a start
- * and ended by DIG_OFF (its stack back to the heap). One mode at a
- * time; the pages ask from the gui task and the task does it.
+/* CW receive on the radio (dig_rx.c); RTTY, PSK and NAVTEX are card apps,
+ * which answer the same calls with a decoder each on rxkit/dig_app.c. The
+ * receive audio (the DSP's 16 kHz remote-audio feed, radio_audio_use) is
+ * taken to 8 kHz (dig_half.c) and decoded by shackbox-modes' CW decoder
+ * (include/shackbox_cw.h, linked from libshackbox_modes.a), in a task of
+ * its own, "dig", one over the idle task, as "ft8", made by a start and
+ * ended by DIG_OFF (its stack back to the heap). The page asks from the gui
+ * task and the task does it.
  *
  * The audio is what the speaker gets before its volume: the squelch must
  * be open. Receive only: nothing here keys or transmits. */
@@ -36,11 +35,11 @@ void dig_rx_sample(int16_t s);          /* the radio task: a sample of the feed 
 /* the gui task: start (or retune) a decoder; DIG_OFF stops. The text is
  * kept across a retune, cleared when the mode changes. */
 void dig_rx_cw(int pitch_hz);
-void dig_rx_rtty(const struct dig_rtty_cfg *c);
-/* PSK: a new mode or tuning (@tune moved on) starts afresh at @hz; else
+void dig_rx_rtty(const struct dig_rtty_cfg *c);         /* only in its app, apps/rtty/rtty_dec.c */
+/* PSK (only in its app, apps/psk/psk_run.c): a new mode or tuning (@tune moved on) starts afresh at @hz; else
  * only the AFC and squelch are set, and the AFC keeps the signal it has */
 void dig_rx_psk(const struct dig_psk_cfg *c);
-/* NAVTEX: the audio Hz half-way between the two tones; a change of it
+/* NAVTEX (only in its app, apps/navtex/navtex_dec.c): the audio Hz half-way between the two tones; a change of it
  * keeps the decoder's list of messages already heard (repeats). Each
  * message heard goes to navtex_rx_heard (navtex_rx.h), from the task. */
 void dig_rx_navtex(int center_hz);

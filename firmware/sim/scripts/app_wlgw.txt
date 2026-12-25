@@ -1,0 +1,15 @@
+# WLGW.BIN (docs/WINLINK.md): the gateway list's page and its SETUP. The
+# stand-in library reads no list and Wi-Fi is off (src/sim/fake_winlink.c).
+#   src/build/sim/WLGW-sim -o OUT sim/scripts/app_wlgw.txt
+wait 2000
+shot wlgw_1_list.png
+# SETUP
+ui touch 442 204
+wait 500
+shot wlgw_2_setup.png
+# KEY: its keyboard, whole on the screen
+ui touch 442 66
+wait 800
+shot wlgw_3_key.png
+ui key EXIT
+wait 1000

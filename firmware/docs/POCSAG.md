@@ -85,16 +85,16 @@ service paging. That is the listener's responsibility; the page says so.
 
 ## How it works
 
-- `src/app/pocsag_ui.c`: the page.
-- `src/app/pocsag_rx.c`: a listener on the discriminator
-  (`voc_link_listen`, `src/app/voc_cmd.h`; setting it refuses every
+- `src/apps/pocsag/pocsag_ui.c`: the page.
+- `src/apps/pocsag/pocsag_rx.c`: a listener on the discriminator
+  (`voc_link_listen`, `src/app/voc_cmd.h`, in the app `src/apps/kit/kit_disc.c`; setting it refuses every
   keying, `tx_guard` `TXG_RX_PAGE`) copies the 24 kHz samples into a ring;
   a task of its own, made when the page opens, feeds shackbox-modes'
   POCSAG decoder (`include/shackbox_pocsag.h`, `sbx_pocsag_*`) and keeps
   the pages. The ring, the list and the card's queue are one heap block
   lent while the page is open (about 30 KB with the task's stack), given
   back when it closes, after the card has had the last pages.
-- `src/app/pocsag_msg.c`: the list, the rows, the card's records (pure, host
+- `src/apps/pocsag/pocsag_msg.c`: the list, the rows, the card's records (pure, host
   tested).
 
 The decoder (shackbox-modes, crates/pocsag) finds batches by their sync
@@ -120,7 +120,7 @@ word in either polarity, puts right up to two wrong bits a codeword
   every keying refused while the listener is set; the page tunes only by
   `radio_request()` on the receive path, only after the listener is set,
   and names no transmit entry point.
-- `sim/scripts/pocsag.txt`: the page in the simulator with made-up pages.
+- `sim/scripts/app_pocsag.txt`: the page in the simulator with made-up pages.
 
 ## Not yet checked (on the radio)
 

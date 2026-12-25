@@ -13,9 +13,9 @@
 #include "../fs/sd_paths.c"
 #include "../app/recfile.c"
 #include "../app/maiden.c"
-#include "../app/fox_log.c"
+#include "../apps/fox/fox_log.c"
 #include "../app/page_mem.c"
-#include "../app/fox_card.c"
+#include "../apps/fox/fox_card.c"
 
 struct gps_state gps;
 

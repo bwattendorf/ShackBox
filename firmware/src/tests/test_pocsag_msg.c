@@ -4,7 +4,7 @@
  * put right or not), the reader's text, and when POCSAG.TXT is full.
  * Addresses are made up (no network gave them out); calls N0CALL, K1ABC. */
 #include "host.h"
-#include "../app/pocsag_msg.c"
+#include "../apps/pocsag/pocsag_msg.c"
 
 static struct pocsag_list l;
 

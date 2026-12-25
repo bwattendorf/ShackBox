@@ -190,9 +190,9 @@ void morse_play_tone(const uint8_t *on, int n)
 int morse_play_refused(void)
 {
     if (radio_tx.on)
-        return STR_MORSE_NOT_TRANSMITTING;
+        return STR_MPLAY_NOT_TRANSMITTING;
     if (replay_playing())
-        return STR_MORSE_REPLAY_PLAYING;
+        return STR_MPLAY_REPLAY_PLAYING;
     return 0;
 }
 

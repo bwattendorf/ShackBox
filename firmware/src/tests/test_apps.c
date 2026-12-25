@@ -10,7 +10,10 @@
 #include "errors.h"
 #include "lib.h"
 #include "fat.h"
+#include "app_tiles.h"
 #include "apps.h"
+#include "radio.h"
+#include "sd_paths.h"
 
 /* @t has @part in it */
 static int has(const char *t, const char *part)
@@ -29,9 +32,41 @@ static int has(const char *t, const char *part)
 static struct handover fake_ram;        /* RAM_HANDOVER, on the radio */
 #undef HANDOVER
 #define HANDOVER (&fake_ram)
+static uint8_t fake_block[LAUNCH_SIZE]; /* RAM_LAUNCH, on the radio */
+#undef LAUNCH_BLOCK
+#define LAUNCH_BLOCK fake_block
+/* the radio's own rules, simply: 30 kHz up to 200 MHz, WFM above 76 MHz only */
+int radio_can_tune(uint32_t hz) { return hz >= 30000 && hz < 200000000; }
+int radio_mode_ok(int mode, uint32_t hz)
+{
+    return mode >= 0 && mode < RADIO_MODES && radio_can_tune(hz) && (mode != RADIO_WFM || hz >= 76000000);
+}
+/* the logs' folder: what was appended to it */
+static char logged[4096];
+static int logged_n, append_fails, appends;
+int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir)
+{
+    CHECK_EQ(k, SDP_LOGS);
+    *dir = 70;
+    return 0;
+}
+int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, uint16_t date, uint16_t time)
+{
+    CHECK_EQ(dir, 70);
+    CHECK_STR(name, "APPLOG.ADI");
+    appends++;
+    if (append_fails)
+        return E_CARD;
+    CHECK(logged_n + n < sizeof logged);
+    memcpy(logged + logged_n, data, n);
+    logged_n += (int)n;
+    logged[logged_n] = 0;
+    return 0;
+}
+int fat_done(int r) { return r; }
 
 /* ---- the pretend card: \IC-705 is cluster 2, its APPS folder 3 */
-#define FILES 6
+#define FILES 10
 #define BIG   (512 + 10000)
 static struct {
     const char *name;
@@ -50,11 +85,13 @@ int remote_busy(void) { return busy; }
 static int ran;
 static char ran_file[16];
 static struct handover ran_with;
+static uint8_t ran_block[LAUNCH_SIZE];
 void remote_task_run_app(const char *file)
 {
     ran++;
     snprintf(ran_file, sizeof ran_file, "%s", file);
     ran_with = fake_ram;                /* what BOOT.BIN and the app would find */
+    memcpy(ran_block, fake_block, sizeof ran_block);
 }
 
 int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size)
@@ -69,6 +106,8 @@ int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster,
         *size = 100000;
         return 0;
     }
+    if (dir == 70)
+        return logged_n ? 0 : E_NOFILE;
     if (dir != 3)
         return E_NOFILE;
     for (int i = 0; i < n_files; i++)
@@ -121,6 +160,11 @@ int cp_tune_saved(void)
 #include "../app/apps.c"
 #include "../lib/app_image.c"
 #include "../lib/handover.c"
+#define put32 launch_put32              /* its own, beside app_image.c's */
+#define text_in launch_text_in
+#include "../lib/launch.c"
+#undef put32
+#undef text_in
 /* check_head (remote/card.c) with its card calls never made */
 int sd_init(void) { return E_CARD; }
 int sd_is_sdhc(void) { return 0; }
@@ -165,8 +209,120 @@ static void card_reset(void)
     boot_there = 1;
     busy = 0;
     memset(&s, 0, sizeof s);
+    memset(&sc, 0, sizeof sc);
     memset(&fake_ram, 0, sizeof fake_ram);
     ran = 0;
+}
+
+/* app_tiles.c's table, three lines of it */
+static const struct app_tile tiles3[] = { { 1, "NAVTEX.BIN", 0 }, { 2, "XARA.BIN", 0 }, { 3, "JT9.BIN", 0 } };
+const struct app_tile *app_tile_at(int i) { return i >= 0 && i < 3 ? &tiles3[i] : 0; }
+int app_tile_of(const char *file)
+{
+    for (int i = 0; i < 3; i++)
+        if (!strcmp(tiles3[i].file, file))
+            return i;
+    return -1;
+}
+
+/* the remote task's turns until the list is whole; a file's CRC at most a
+ * turn (the card's other work waits for one file, not for all) */
+static int turns(void)
+{
+    int n = 0;
+
+    while (apps_state() == APPS_SCANNING && n < 100) {
+        int had = apps_count(), was = reads;
+
+        apps_card_poll();
+        CHECK(n == 0 || (apps_count() <= had + 1 && reads - was <= 1 + (BIG + APPS_PART - 1) / APPS_PART));
+        n++;
+    }
+    return n;
+}
+
+static void test_many(void)
+{
+    static const char *const names[] = { "A1.BIN", "NAVTEX.BIN", "A2.BIN", "A3.BIN", "A4.BIN", "A5.BIN", "A6.BIN",
+                                         "A7.BIN", "A8.BIN", "A9.BIN" };
+    struct apps_entry e[APPS_MAX];
+
+    card_reset();
+    for (int i = 0; i < 10; i++)
+        make(i, names[i], "X", 10, 0);
+    n_files = 10;
+    apps_scan();
+    apps_card_poll();
+    CHECK_EQ(apps_count(), 0);                          /* the names; then one a turn, shown as they come */
+    apps_card_poll();
+    apps_card_poll();
+    CHECK_EQ(apps_state(), APPS_SCANNING);
+    CHECK_EQ(apps_list(e, APPS_MAX), 2);
+    CHECK_STR(e[1].file, "NAVTEX.BIN");                 /* a tile's app too: APPS lists every one */
+    turns();
+    CHECK_EQ(apps_list(e, APPS_MAX), 10);
+    CHECK_STR(e[9].file, "A9.BIN");
+    /* RELOAD in the middle of it: from the start, none twice */
+    apps_scan();
+    for (int i = 0; i < 4; i++)
+        apps_card_poll();
+    apps_scan();
+    turns();
+    CHECK_EQ(apps_state(), APPS_LISTED);
+    CHECK_EQ(apps_list(e, APPS_MAX), 10);
+    /* START in the middle of it: at once, the listing ended */
+    apps_scan();
+    apps_card_poll();
+    apps_card_poll();
+    ran = 0;
+    CHECK_EQ(apps_start("A5.BIN", 7074000, 1, 9, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
+    CHECK_EQ(apps_state(), APPS_LISTED);
+    apps_note();
+    apps_card_poll();
+    CHECK_EQ(apps_state(), APPS_LISTED);
+}
+
+/* the tiles that are apps: is their file on the card (names only) */
+static void test_there(void)
+{
+    unsigned seq;
+
+    card_reset();
+    CHECK_EQ(apps_there(0), -1);                        /* not looked yet: the tile as usual */
+    CHECK_EQ(apps_there(-1), -1);
+    make(0, "NAVTEX.BIN", "X", 10, 0);
+    make(1, "XARA.BIN", "X", 10, 0);
+    make(2, "JT9.BIN", "X", 10, 0);
+    n_files = 3;
+    seq = apps_there_seq();
+    reads = 0;
+    apps_look();
+    apps_card_poll();
+    CHECK_EQ(reads, 0);
+    CHECK_EQ(apps_there(0) + apps_there(1) + apps_there(2), 3);
+    CHECK_EQ(apps_there_seq(), seq);                    /* all there, as drawn: nothing to draw again */
+    CHECK_EQ(apps_state(), APPS_IDLE);
+    n_files = 1;
+    apps_card_poll();
+    CHECK_EQ(apps_there(1), 1);                         /* not asked: not looked */
+    apps_look();
+    apps_card_poll();
+    CHECK_EQ(apps_there(0), 1);
+    CHECK_EQ(apps_there(1), 0);
+    CHECK_EQ(apps_there(2), 0);
+    CHECK(apps_there_seq() != seq);
+    /* a card taken out: none there; a listing is a look too */
+    apps_folder = 0;
+    apps_look();
+    apps_card_poll();
+    CHECK_EQ(apps_there(0), 0);
+    apps_folder = 1;
+    n_files = 3;
+    apps_scan();
+    turns();
+    CHECK_EQ(apps_there(2), 1);
 }
 
 static void test_list(void)
@@ -192,7 +348,7 @@ static void test_list(void)
     CHECK_EQ(apps_state(), APPS_SCANNING);
     busy = 0;
     reads = 0;
-    apps_card_poll();
+    turns();
     CHECK_EQ(apps_state(), APPS_LISTED);
     n = apps_list(e, APPS_MAX);
     CHECK_EQ(n, 4);
@@ -216,7 +372,7 @@ static void test_list(void)
     card_reset();
     apps_folder = 0;
     apps_scan();
-    apps_card_poll();
+    turns();
     CHECK_EQ(apps_state(), APPS_LISTED);
     CHECK_EQ(apps_list(e, APPS_MAX), 0);
 }
@@ -321,7 +477,7 @@ static void test_start(void)
     CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
     apps_card_poll();
     CHECK_EQ(ran, 0);
-    CHECK(has(apps_note(), "not on the card") != 0);
+    CHECK(apps_note() == apps_not_there);
 }
 
 static void test_back(void)
@@ -347,42 +503,164 @@ static void test_back(void)
     CHECK_EQ(apps_back(&h), 0);
 }
 
-/* the APPS list's pictures (apps_icon): each known app its own, any other
- * file (and none) the generic one */
-static void test_icons(void)
+/* START's arguments in the launch block, tied to its hand-over; wiped if
+ * ShackBox stays */
+static void test_launch_in(void)
 {
-    CHECK_EQ(apps_icon("XARA.BIN"), APPS_ICON_XARA);
-    CHECK_EQ(apps_icon("HAMCLOCK.BIN"), APPS_ICON_HAMCLOCK);
-    CHECK_EQ(apps_icon("FREEDV.BIN"), APPS_ICON_FREEDV);
-    CHECK(apps_icon("XARA.BIN") != apps_icon("HAMCLOCK.BIN"));
-    CHECK(apps_icon("HAMCLOCK.BIN") != apps_icon("FREEDV.BIN"));
-    CHECK(apps_icon("FREEDV.BIN") != apps_icon("XARA.BIN"));
-    CHECK_EQ(apps_icon("JS8.BIN"), APPS_ICON_JS8);
-    CHECK_EQ(apps_icon("CWSKIM.BIN"), APPS_ICON_CWSKIM);
-    CHECK_EQ(apps_icon("WEFAX.BIN"), APPS_ICON_WEFAX);
-    CHECK_EQ(apps_icon("JT9.BIN"), APPS_ICON_JT9);
-    {                                   /* each app src/Makefile builds its own picture, none the generic one */
-        static const char *const app[] = { "XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "JS8.BIN", "CWSKIM.BIN",
-                                           "WEFAX.BIN", "JT9.BIN" };
-        const int n = (int)(sizeof app / sizeof app[0]);
+    struct launch_in in, got;
+    struct handover h;
 
-        for (int i = 0; i < n; i++) {
-            CHECK(apps_icon(app[i]) != APPS_ICON_APP);
-            for (int j = i + 1; j < n; j++)
-                CHECK(apps_icon(app[i]) != apps_icon(app[j]));
-        }
+    card_reset();
+    make(0, "JT9.BIN", "JT9", 3000, 0);
+    n_files = 1;
+    host_rtos_ticks = 0x1000000;                /* the number's 24 bits all 0: still one */
+    launch_in_init(&in);
+    in.source = LAUNCH_SRC_CONSOLE;
+    in.has_tune = 1;
+    in.tune = (struct launch_tune){ 0, 14078000, RADIO_USB + 1 };
+    CHECK_EQ(launch_in_add_arg(&in, "peer=W1AW"), 0);
+    CHECK_EQ(apps_start_with("JT9.BIN", 7074000, RADIO_LSB, 9, 0, &in), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 1);
+    CHECK(handover_peek(&ran_with, &h));
+    CHECK(handover_seq(&h) != 0);
+    CHECK_EQ(launch_in_get(LAUNCH_IN(ran_block), handover_seq(&h), &got), LAUNCH_OK);
+    CHECK_EQ(got.tune.hz, 14078000);
+    CHECK_STR(launch_in_arg(&got, "peer"), "W1AW");
+    CHECK_EQ(h.hz, 7074000u);                   /* the way back is still where ShackBox was */
+    CHECK_EQ(launch_in_get(LAUNCH_IN(fake_block), handover_seq(&h), &got), LAUNCH_NONE);   /* stayed: wiped */
+    /* the next START without arguments: none of the last one's */
+    host_rtos_ticks += 5000;
+    CHECK_EQ(apps_start("JT9.BIN", 7074000, RADIO_LSB, 9, 0), 0);
+    apps_card_poll();
+    CHECK(handover_peek(&ran_with, &h));
+    CHECK_EQ(launch_in_get(LAUNCH_IN(ran_block), handover_seq(&h), &got), LAUNCH_OK);
+    CHECK_EQ(got.n_args, 0);
+    CHECK_EQ(got.has_tune, 0);
+}
+
+/* what an app left: a hand-over numbered @seq and its OUT half begun */
+static void left(struct launch_w *w, uint32_t seq)
+{
+    memset(fake_block, 0, sizeof fake_block);
+    CHECK_EQ(handover_put(HANDOVER, 14105000, RADIO_USB + 1, 69, "JT9.BIN", 0), 0);
+    CHECK_EQ(handover_set_seq(HANDOVER, seq), 0);
+    launch_out_begin(w, LAUNCH_OUT(fake_block), seq);
+}
+
+#define ADIF1 "<CALL:4>W1AW<QSO_DATE:8>20261224<MODE:3>JT9<EOR>"
+#define ADIF2 "<CALL:5>VE3XX<QSO_DATE:8>20261224<MODE:3>JT9<EOR>"
+
+static void test_launch_out(void)
+{
+    struct launch_tune t = { 0, 7078000, RADIO_LSB + 1 };
+    struct launch_w w;
+    struct launch_out o;
+    struct handover h;
+
+    card_reset();
+    /* a frequency, a line, two contacts */
+    left(&w, 77);
+    CHECK_EQ(launch_out_tuned(&w, 77, &t), 0);
+    CHECK_EQ(launch_out_text(&w, 77, LT_MSG, "2 contacts"), 0);
+    CHECK_EQ(launch_out_text(&w, 77, LT_LOG, ADIF1), 0);
+    CHECK_EQ(launch_out_text(&w, 77, LT_LOG, "not a contact"), 0);      /* a bad one: left out alone */
+    CHECK_EQ(launch_out_text(&w, 77, LT_LOG, ADIF2), 0);
+    apps_back_take();
+    CHECK_EQ(apps_back(&h), 1);
+    CHECK_EQ(h.hz, 7078000u);
+    CHECK_EQ(h.mode, RADIO_LSB + 1);
+    CHECK_EQ(h.page, 69);
+    CHECK_STR(apps_back_msg(), "2 contacts");
+    CHECK_STR(apps_back_msg(), "");
+    append_fails = 1;                           /* the card busy: tried again */
+    apps_card_poll();
+    append_fails = 0;
+    for (int i = 0; i < 6; i++)
+        apps_card_poll();
+    CHECK(has(logged, "<EOH>\n" ADIF1 "\n" ADIF2 "\n"));                  /* a head once, both, once each */
+    CHECK_EQ(launch_out_get(LAUNCH_OUT(fake_block), 77, &o), LAUNCH_NONE);  /* and wiped */
+    /* again to the file that is there: no second head */
+    left(&w, 78);
+    CHECK_EQ(launch_out_text(&w, 78, LT_LOG, ADIF1), 0);
+    apps_back_take();
+    apps_card_poll();
+    CHECK(has(logged, ADIF2 "\n" ADIF1 "\n"));
+    /* a card that never takes it: given up, not for ever */
+    left(&w, 79);
+    CHECK_EQ(launch_out_text(&w, 79, LT_LOG, ADIF1), 0);
+    apps_back_take();
+    append_fails = 1;
+    appends = 0;
+    for (int i = 0; i < 20; i++)
+        apps_card_poll();
+    append_fails = 0;
+    CHECK(appends > 0 && appends < 10);
+    CHECK_EQ(launch_out_get(LAUNCH_OUT(fake_block), 79, &o), LAUNCH_NONE);
+
+    /* another app started at once: the contacts first, then the start */
+    make(0, "JT9.BIN", "JT9", 3000, 0);
+    n_files = 1;
+    left(&w, 85);
+    CHECK_EQ(launch_out_text(&w, 85, LT_LOG, ADIF1), 0);
+    CHECK_EQ(launch_out_text(&w, 85, LT_LOG, ADIF2), 0);
+    apps_back_take();
+    logged_n = ran = 0;
+    CHECK_EQ(apps_start("JT9.BIN", 7074000, RADIO_LSB, 9, 0), 0);
+    for (int i = 0; i < 5; i++)
+        apps_card_poll();
+    CHECK(has(logged, ADIF1 "\n" ADIF2 "\n"));
+    CHECK_EQ(ran, 1);
+
+    /* a frequency or a mode the radio has not: where ShackBox was */
+    t = (struct launch_tune){ 0, 900000000, RADIO_FM + 1 };
+    left(&w, 80);
+    CHECK_EQ(launch_out_tuned(&w, 80, &t), 0);
+    apps_back_take();
+    CHECK_EQ(apps_back(&h), 1);
+    CHECK_EQ(h.hz, 14105000u);
+    t = (struct launch_tune){ 0, 7078000, RADIO_WFM + 1 };
+    left(&w, 81);
+    CHECK_EQ(launch_out_tuned(&w, 81, &t), 0);
+    apps_back_take();
+    apps_back(&h);
+    CHECK_EQ(h.hz, 14105000u);
+    /* another start's block, a damaged one, none, and one with no hand-over */
+    t = (struct launch_tune){ 0, 7078000, RADIO_LSB + 1 };
+    for (int k = 0; k < 4; k++) {
+        left(&w, 82);
+        CHECK_EQ(launch_out_tuned(&w, 82, &t), 0);
+        CHECK_EQ(launch_out_text(&w, 82, LT_MSG, "x"), 0);
+        CHECK_EQ(launch_out_text(&w, 82, LT_LOG, ADIF1), 0);
+        if (k == 0)
+            handover_set_seq(HANDOVER, 83);
+        else if (k == 1)
+            LAUNCH_OUT(fake_block)[20] ^= 1;
+        else if (k == 2)
+            memset(fake_block, 0xFF, sizeof fake_block);
+        else
+            memset(&fake_ram, 0, sizeof fake_ram);
+        logged_n = 0;
+        apps_back_take();
+        CHECK_EQ(apps_back(&h), k < 3);
+        if (k < 3)
+            CHECK_EQ(h.hz, 14105000u);
+        CHECK_STR(apps_back_msg(), "");
+        for (int i = 0; i < 4; i++)
+            apps_card_poll();
+        CHECK_EQ(logged_n, 0);
+        CHECK_EQ(launch_out_get(LAUNCH_OUT(fake_block), 82, &o), LAUNCH_NONE);
     }
-    CHECK_EQ(apps_icon("MYAPP.BIN"), APPS_ICON_APP);
-    CHECK_EQ(apps_icon("XARA.BI"), APPS_ICON_APP);
-    CHECK_EQ(apps_icon(""), APPS_ICON_APP);
-    CHECK_EQ(apps_icon(0), APPS_ICON_APP);
 }
 
 int main(void)
 {
-    test_icons();
     test_list();
+    test_many();
+    test_there();
     test_start();
     test_back();
+    test_launch_in();
+    test_launch_out();
     return check_done("apps");
 }

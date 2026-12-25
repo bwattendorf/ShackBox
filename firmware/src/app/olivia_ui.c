@@ -4,10 +4,10 @@
 #include "dig_ui.h"
 #include "gen_tx_text.h"
 #include "lang.h"
-#include "menu_ui.h"
+#include "kit_page.h"
 #include "olivia_rx.h"
 #include "olivia_tx.h"
-#include "radio.h"
+#include "kit_radio.h"
 #include "theme.h"
 #include "tx_guard.h"
 
@@ -30,6 +30,15 @@ _Static_assert(DIG_CFG2_OLV_MODES == OLIVIA_MODES, "dig_cfg2 keeps every Olivia 
 _Static_assert(DIG_CFG2_OLV_CENTRE == CENTRE_HZ, "dig_cfg2's centre default is CENTRE's");
 _Static_assert(DIG_CFG2_OLV_LO == OLIVIA_TX_LOW_HZ && DIG_CFG2_OLV_HI == OLIVIA_TX_HIGH_HZ,
                "dig_cfg2's centre range is the page's");
+
+/* the main receiver as it is now */
+static struct kit_rx rx_now(void)
+{
+    struct kit_rx r;
+
+    kit_rx_get(KIT_RX_MAIN, &r);
+    return r;
+}
 
 static void cfg_save(void)
 {
@@ -99,9 +108,9 @@ static void on_line(lv_event_t *e)
     int why;
 
     if (lv_event_get_code(e) == LV_EVENT_READY && o.kbd_ta) {
-        why = olivia_tx_send(lv_textarea_get_text(o.kbd_ta), mode_i, centre, radio.hz, radio.mode);
+        why = olivia_tx_send(lv_textarea_get_text(o.kbd_ta), mode_i, centre, rx_now().hz, rx_now().mode);
         if (why != TXG_OK) {
-            menu_ui_note(why == TXG_LOCKED && olivia_tx_locked() ? tr(STR_OLIVIA_TX_LOCKED)
+            kit_note(why == TXG_LOCKED && olivia_tx_locked() ? tr(STR_OLIVIA_TX_LOCKED)
                          : why == TXG_LOCKED && olivia_tx_fits(mode_i, centre) ? tr(STR_OLIVIA_TX_BAND)
                          : why == TXG_NO_MODE ? tr(STR_OLIVIA_TX_USB_ONLY) : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
@@ -203,7 +212,7 @@ void olivia_ui_update(void)
         lv_snprintf(t, sizeof t, "%s", tr(STR_OLIVIA_TX_REFUSED));
     else if (o.stopped)
         lv_snprintf(t, sizeof t, "%s", tr(STR_OLIVIA_TX_STOPPED));
-    else if (radio.mode != RADIO_USB)
+    else if (rx_now().mode != KIT_USB)
         lv_snprintf(t, sizeof t, "%s", tr(STR_OLIVIA_THE_RADIO_IN));
     else if (s.busy)
         lv_snprintf(t, sizeof t, "%s", tr(STR_OLIVIA_BUSY));

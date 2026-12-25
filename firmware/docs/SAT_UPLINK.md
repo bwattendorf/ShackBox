@@ -51,7 +51,7 @@ allows, the work stops at this design.
 | 4 | A satellite sub-band table: uplinks only in 145.800-146.000 MHz and 435.000-438.000 MHz (IARU Region 1/2/3 band plans' satellite segments; the US 2 m segment as in the ARRL band plan) | drivers/tx_guard.c, `tx_guard_sat_uplink(hz)` | host test against the published band plans (cite them in PROVENANCE.md) |
 | 5 | A CTCSS encoder: 67.0-254.1 Hz (the EIA/TIA-603 tone list), ~500 Hz deviation, in the SHARC's FM path | src/dsp/tx.c, a new ARM word | bench: deviation meter or SDR FM demod: tone at 500 Hz ±10 %, voice peaks at 2.5-3 kHz, no tone in SSB |
 | 6 | Uplink Doppler: the same correction as the downlink, of the other sign (`sat_doppler_hz` on the uplink), updated between overs, not during (an FM satellite tolerates ±5 kHz; at 145.9 MHz Doppler is at most ±3.5 kHz, so one setting per over is enough) | app/sat_tune.c, a `sat_uplink_hz` | host test like test_sat_list's Doppler checks |
-| 7 | SATS.TXT gains an uplink and a tone column; the page shows them; PTT on the SAT page keys to the uplink | docs/sat/SATS.TXT, app/sat_list.c, sat_ui.c | host tests on the parser |
+| 7 | SATS.TXT gains an uplink and a tone column; the page shows them; PTT on the SAT page keys to the uplink | docs/sat/SATS.TXT, apps/sat/sat_list.c, sat_ui.c | host tests on the parser |
 | 8 | Its own lock and source (below) | gen_tx.h-style switch, tx_guard.h | test_tx_paths |
 
 ## The lock it should have

@@ -17,6 +17,10 @@ and the programs built, each build; fails the build on any of:
   - BOOT.BIN's file bigger than BOOT_FILE_MAX (restart.c reads it into
     USB's window before the copy loop starts it: remote/card.c load_boot)
     or than APP.BIN's room (put holds it whole there);
+  - the launch block (board.h RAM_LAUNCH, lib/launch.h) not in the free RAM
+    between APP.BIN's .highram, which an app lends (__kit_high_end), and the
+    stacks, not kept from "load" by APP.BIN (__kept_end), or with anything
+    of a program's own in it;
   - an app (--app) with anything of its own in STAGE_MEM, the part it lends
     to its heap (apps/kit/app_kit.c), symbol or section, or a room that is
     not all of the staging area.
@@ -57,7 +61,8 @@ def header(path):
     return found
 
 
-BOARD_NAMES = ("RAM_FB", "RAM_STAGE", "RAM_TRAMP", "LCD_W", "LCD_H")
+BOARD_NAMES = ("RAM_FB", "RAM_STAGE", "RAM_TRAMP", "LCD_W", "LCD_H", "RAM_LAUNCH", "RAM_LAUNCH_SIZE", "RAM_LOG",
+               "LOG_SIZE", "RAM_STACK")
 CLUSTER_MAX = 0x10000                   # the biggest FAT cluster put writes (fat.c write_chain)
 MB = 0x100000                           # the MMU's section (lib/mmu.c)
 
@@ -98,6 +103,27 @@ def check_layout(h, b):
     if h["STAGE_USB_SIZE"] <= 0 or h["STAGE_USB_SIZE"] % CLUSTER_MAX:
         bad.append("USB's window, put's piece, is %d bytes: not whole 64 KB clusters (fat.c write_chain)"
                    % h["STAGE_USB_SIZE"])
+    return bad
+
+
+def check_launch(b, syms, secs, who):
+    """the launch block kept free of @who's symbols and sections, below the
+    stacks, after what is lent or loaded over"""
+    bad = []
+    lo, hi = b["RAM_LAUNCH"], b["RAM_LAUNCH"] + b["RAM_LAUNCH_SIZE"]
+    if lo < b["RAM_LOG"] + b["LOG_SIZE"] or hi > b["RAM_STACK"]:
+        bad.append("the launch block %08x..%08x is not between the log and the stacks (board.h)" % (lo, hi))
+    lent, kept = named(syms, "__kit_high_end"), named(syms, "__kept_end")
+    if lent is not None and lent > lo:
+        bad.append("%s lends its high RAM up to %08x, into the launch block" % (who, lent))
+    if kept and kept < hi:
+        bad.append('%s keeps from "load" only up to %08x, not the launch block (to %08x)' % (who, kept, hi))
+    for a, size, name in syms:
+        if size and touches(a, size, lo, hi):
+            bad.append("%s: %s at %08x (%d bytes) is in the launch block" % (who, name, a, size))
+    for name, a, size, flags in secs:
+        if "ALLOC" in flags and size and touches(a, size, lo, hi):
+            bad.append("%s: section %s at %08x is in the launch block" % (who, name, a))
     return bad
 
 
@@ -276,13 +302,15 @@ def main(argv=None):
             ap.error("APP_ELF and BOOT_BIN, or --app ELF")
         bad = list(layout)
         for elf in a.app:
-            bad += check_app(h, symbols(a.nm, elf), os.path.basename(elf))
-            bad += check_sections(h, sections(od, elf), 0, 0, os.path.basename(elf))
+            syms, secs = symbols(a.nm, elf), sections(od, elf)
+            bad += check_app(h, syms, os.path.basename(elf))
+            bad += check_sections(h, secs, 0, 0, os.path.basename(elf))
+            bad += check_launch(b, syms, secs, os.path.basename(elf))
             print("stage_mem: %s: nothing of its own in %08x..%08x, the part it lends"
                   % (os.path.basename(elf), h["STAGE_MEM_START"], h["STAGE_MEM_END"])
                   if not bad else "stage_mem: %s checked" % os.path.basename(elf))
-        for b in bad:
-            print("stage_mem: FAILED: " + b)
+        for line in bad:
+            print("stage_mem: FAILED: " + line)
         return 1 if bad else 0
     if not a.boot_bin:
         ap.error("APP_ELF and BOOT_BIN")
@@ -292,6 +320,7 @@ def main(argv=None):
     lo, hi = named(syms, "__stagemem_start"), named(syms, "__stagemem_end")
     if lo is not None and hi is not None:
         bad += check_sections(h, sections(od, a.app_elf), lo, hi)
+    bad += check_launch(b, syms, sections(od, a.app_elf), "APP.BIN")
     room = named(syms, "__stage_room")
     boot_size = os.path.getsize(a.boot_bin)
     bad += check_boot(h, room, boot_size)

@@ -5,9 +5,9 @@
 #include "dig_text.h"
 #include "dig_tune.h"
 #include "dig_ui.h"
+#include "kit_radio.h"
 #include "page_mem.h"
 #include "popup.h"
-#include "radio.h"
 #include "theme.h"
 #include "lang.h"
 
@@ -27,8 +27,6 @@
 static uint16_t *wf_px;
 static uint16_t palette[256];
 static char text[DIG_TEXT_N + 1];
-
-static const char *const mode_name[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM" };
 
 /* dark blue, blue, cyan, yellow, white: as FT8's */
 static void make_palette(void)
@@ -133,19 +131,21 @@ void dig_page_closed(struct dig_page *p)
 
 int dig_page_update(struct dig_page *p)
 {
-    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz, seq;
+    struct kit_rx rx;
+    uint32_t hz, seq;
     char t[32];
 
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    hz = rx.hz;
     if (hz != p->hz_shown) {
         p->hz_shown = hz;
         lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
                     (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
         lv_label_set_text(p->freq, t);
     }
-    if (radio.mode != p->mode_shown) {
-        p->mode_shown = radio.mode;
-        lv_label_set_text(p->mode, radio.mode >= 0 && radio.mode < (int)(sizeof mode_name / sizeof mode_name[0])
-                                       ? mode_name[radio.mode] : "");
+    if (rx.mode != p->mode_shown) {
+        p->mode_shown = rx.mode;
+        lv_label_set_text(p->mode, rx.mode <= KIT_WFM ? kit_mode_name(rx.mode) : "");
     }
     seq = dig_rx_text(text, sizeof text, p->text_seq);
     if (seq != p->text_seq) {
@@ -193,9 +193,9 @@ lv_obj_t *dig_page_key(struct dig_page *p, int y, int h, lv_event_cb_t cb, const
         return k;
     }
     l = ui_text(k, &ui_font_semi_12, UI_DIM, caption);
-    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, 1);
+    lv_obj_align(l, LV_ALIGN_TOP_MID, 0, h < 34 ? -2 : 1);    /* a low key: the fonts' own space let go */
     *value = ui_text(k, &ui_font_bold_16, UI_FG, "");
-    lv_obj_align(*value, LV_ALIGN_BOTTOM_MID, 0, -1);
+    lv_obj_align(*value, LV_ALIGN_BOTTOM_MID, 0, h < 34 ? 2 : -1);
     return k;
 }
 
@@ -249,14 +249,17 @@ void dig_page_set(lv_obj_t *o, char *shown, const char *t)
 
 const char *dig_page_radio_problem(int page)
 {
-    int m = radio.mode;
+    struct kit_rx rx;
+    int m;
 
-    if (page == DIG_PAGE_PSK ? m != RADIO_USB && m != RADIO_LSB
-        : page == DIG_PAGE_RTTY ? m != RADIO_RTTY && m != RADIO_USB && m != RADIO_LSB
-        : m != RADIO_CW && m != RADIO_CWR && m != RADIO_USB && m != RADIO_LSB)
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    m = rx.mode;
+    if (page == DIG_PAGE_PSK ? m != KIT_USB && m != KIT_LSB
+        : page == DIG_PAGE_RTTY ? m != KIT_RTTY && m != KIT_USB && m != KIT_LSB
+        : m != KIT_CW && m != KIT_CWR && m != KIT_USB && m != KIT_LSB)
         return page == DIG_PAGE_PSK ? tr(STR_DIG_PSK_THE_RADIO_IN)
              : page == DIG_PAGE_RTTY ? tr(STR_DIG_RTTY_THE_RADIO_IN) : tr(STR_DIG_CW_THE_RADIO_IN);
-    if (!radio.squelch_open)
+    if (!rx.open)
         return tr(STR_DIG_THE_SQUELCH_IS_CLOSED);
     return 0;
 }

@@ -12,8 +12,8 @@
 #include "task.h"
 #include "app_kit.h"
 #include "fat.h"
+#include "kit_radio.h"
 #include "lib.h"
-#include "radio.h"
 #include "remote.h"
 #include "rx_feed.h"
 #include "rx_ui.h"
@@ -63,7 +63,7 @@ static void skim_task(void *arg)
         for (;;)
             vTaskDelay(portMAX_DELAY);
     }
-    radio_audio_use(RADIO_AUDIO_RXAPP, 1);
+    kit_rx_audio(KIT_RX_MAIN, rx_feed_sample);
     run_state = 1;
     for (;;) {
         int clear, next, flip, watch;
@@ -192,11 +192,6 @@ static void gui_build(lv_obj_t *scr)
     lv_label_set_text(u.note, "Receive only. Tune a CW band in CW or USB; NEXT shows where to tune.");
 }
 
-static int pitch(void)
-{
-    return radio_key.pitch > 0 ? radio_key.pitch : 600;
-}
-
 /* "14.025.30" for @hz, "" for 0 */
 static void freq_text(char *t, int size, uint32_t hz)
 {
@@ -213,7 +208,9 @@ static void gui_tick(void)
     struct skim_spot_line nl;
     char t[96], f[24];
     int state = run_state, nn = next_n;
+    struct kit_rx rx;
 
+    kit_rx_get(KIT_RX_MAIN, &rx);
     taskENTER_CRITICAL();
     v = view;
     nl = next_line;
@@ -221,10 +218,10 @@ static void gui_tick(void)
     lv_label_set_text(u.state, state < 0 ? "ERROR" : state == 2 ? "PAUSED" : state ? "RX" : "...");
     lv_obj_set_style_text_color(u.state, lv_color_hex(state == 1 ? RX_UI_GREEN : RX_UI_AMBER), 0);
     rx_ui_key_text(u.keys[K_PAUSE], state == 2 ? "RESUME" : "PAUSE");
-    freq_text(f, sizeof f, radio.hz);
+    freq_text(f, sizeof f, rx.hz);
     lv_snprintf(t, sizeof t, "%s  %s", f,
-                radio.mode == RADIO_CW ? "CW" : radio.mode == RADIO_CWR ? "CW-R" : radio.mode == RADIO_USB ? "USB"
-                : radio.mode == RADIO_LSB ? "LSB" : "not CW/SSB");
+                rx.mode == KIT_CW ? "CW" : rx.mode == KIT_CWR ? "CW-R" : rx.mode == KIT_USB ? "USB"
+                : rx.mode == KIT_LSB ? "LSB" : "not CW/SSB");
     lv_label_set_text(u.dial, t);
     lv_snprintf(t, sizeof t, "Signals %d   Spots %lu   Alerts %lu   Watch %d call%s%s   %lu s heard", v.n_chan,
                 (unsigned long)v.spots, (unsigned long)v.alerts, v.watch, v.watch == 1 ? "" : "s",
@@ -246,7 +243,7 @@ static void gui_tick(void)
     for (int i = 0; i < SPOT_LINES; i++) {
         if (i < v.n_spots) {
             const struct skim_spot_line *s = &v.spot[i];
-            uint32_t rf = skim_run_rf(radio.hz, radio.mode, pitch(), s->offset_dhz);
+            uint32_t rf = skim_run_rf(rx.hz, rx.mode, rx.cw_pitch, s->offset_dhz);
 
             freq_text(f, sizeof f, rf);
             lv_snprintf(t, sizeof t, "%s%s %s", s->alert ? "! " : "", s->call, f);
@@ -262,7 +259,7 @@ static void gui_tick(void)
     } else if (nn != u.next_seen) {
         u.next_seen = nn;
         if (nl.call[0]) {
-            freq_text(f, sizeof f, skim_run_rf(radio.hz, radio.mode, pitch(), nl.offset_dhz));
+            freq_text(f, sizeof f, skim_run_rf(rx.hz, rx.mode, rx.cw_pitch, nl.offset_dhz));
             lv_snprintf(t, sizeof t, "NEXT: %s at %s (%ld Hz), %ld dB, %u wpm: tune there", nl.call, f,
                         (long)((nl.offset_dhz + 5) / 10), (long)(nl.snr_ddb / 10), (unsigned)((nl.wpm_x10 + 5) / 10));
         } else {
@@ -270,7 +267,7 @@ static void gui_tick(void)
         }
         lv_label_set_text(u.note, t);
     } else if (v.last_alert.call[0] && v.alerts) {
-        freq_text(f, sizeof f, skim_run_rf(radio.hz, radio.mode, pitch(), v.last_alert.offset_dhz));
+        freq_text(f, sizeof f, skim_run_rf(rx.hz, rx.mode, rx.cw_pitch, v.last_alert.offset_dhz));
         lv_snprintf(t, sizeof t, "ALERT: %s (watch list) at %s, %ld dB", v.last_alert.call, f,
                     (long)(v.last_alert.snr_ddb / 10));
         lv_label_set_text(u.note, t);
@@ -340,7 +337,7 @@ static void start(void)
 
 static void leaving(void)
 {
-    radio_audio_use(RADIO_AUDIO_RXAPP, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
 }
 
 static void info(void)
@@ -357,7 +354,6 @@ const struct app_def app_def = {
     .card_poll = card_poll,
     .gui_build = gui_build,
     .gui_tick = gui_tick,
-    .audio_sample = rx_feed_sample,
     .leaving = leaving,
     .info = info,
 };

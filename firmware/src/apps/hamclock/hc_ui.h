@@ -16,6 +16,17 @@
 #include "lvgl.h"
 
 /* the GUI task: build the screen on @root, @exit called for EXIT/return */
+/* the panel beside the map: its width, and what its one-line texts may be
+ * (hc_ui.c clips what is wider: "Sun -12 deg, gray line" ended at "gra" on
+ * the radio, 2026-12-25). hc_ui_too_wide: how many of the widest texts of
+ * each do not fit (the simulator's "hamclock state"; must be 0) */
+#define HC_PANEL_W   114
+#define HC_F_GRID    "%s %s"            /* "FN31pr GPS" */
+#define HC_F_SUN     "Sun %d deg"
+#define HC_F_MOON    "Moon %d, %d"
+#define HC_F_COUNT   "Stations %d"
+int hc_ui_too_wide(void);
+
 void hc_ui_build(lv_obj_t *root, void (*exit)(void));
 /* the GUI task, every 100 ms while open (the app kit's gui_tick): the
  * map's shading, the sun and moon, the stations and the texts */

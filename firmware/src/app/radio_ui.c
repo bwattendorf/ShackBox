@@ -66,10 +66,10 @@
 #include "autoid.h"
 #include "autoid_rx.h"
 #include "cw_ui.h"
-#include "hell_ui.h"
-#include "psk_ui.h"
+#include "dig_cfg.h"
+#include "dig_tune.h"
+#include "hell_strip.h"
 #include "shackbox_rxmode.h"
-#include "rtty_ui.h"
 #include "wspr_rx.h"
 #include "func_popup.h"
 #include "gps.h"
@@ -2867,6 +2867,45 @@ static void aid_poll(void)
     autoid_expire(&aid, aid_now());
 }
 
+/* HELL's ink tone in the settings, where HELL.BIN reads it at its start;
+ * @hz: set to it first (in the page's range, on its step), 0 only read */
+static int hell_tone_kept(int hz)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    if (hz) {
+        d.hell.tone = hell_tone(hz);
+        dig_cfg_store(&d);
+    }
+    return d.hell.tone;
+}
+
+/* RTTY's and PSK's, for RTTY.BIN and PSK.BIN: the tones of the signal, the
+ * rest of the page's choices as saved */
+static void rtty_kept(int mark_hz, int shift_hz, int reverse)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    for (int i = 0; i < DIG_SHIFTS; i++)
+        if (dig_shift_hz[i] == shift_hz)
+            d.rtty.shift_i = i;
+    d.rtty.mark = mark_hz;
+    d.rtty.rev = reverse != 0;
+    dig_cfg_store(&d);
+}
+
+static void psk_kept(int hz, int psk63)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    d.psk.hz = hz < DIG_CFG_PSK_LO ? DIG_CFG_PSK_LO : hz > DIG_CFG_PSK_HI ? DIG_CFG_PSK_HI : hz;
+    d.psk.mode = psk63 != 0;
+    dig_cfg_store(&d);
+}
+
 /* a label touched: its page, set to the signal (autoid_open). Receive
  * pages only; the dial moves only when the signal is outside the page's
  * tone range. */
@@ -2880,7 +2919,7 @@ static void aid_open_page(int slot)
         return;
     if (!radio_rx_side(&side.carrier, &side.lower, &side.bfo))
         return;
-    autoid_open(m, radio.mode, rx_hz(), &side, cw_ui_pitch(), hell_ui_tone(), &o);
+    autoid_open(m, radio.mode, rx_hz(), &side, cw_ui_pitch(), hell_tone_kept(0), &o);
     LOGI("mode label %d touched: page %s, tone %d, shift %d%s, dial moved %ld Hz", m->label, menu_nav_name(o.page),
          o.tone_hz, o.shift_hz, o.reverse ? " (reverse)" : "", (long)o.move_hz);
     if (o.page == P_NONE) {
@@ -2892,15 +2931,10 @@ static void aid_open_page(int slot)
         radio_request((uint32_t)((int64_t)tuned() + o.move_hz), -1);
     switch (o.page) {
     case P_CW: cw_ui_tune(o.tone_hz); break;
-    case P_RTTY: rtty_ui_tune(o.tone_hz, o.shift_hz, o.reverse); break;
-    case P_HELL: hell_ui_preset(o.tone_hz); break;
+    case P_RTTY: rtty_kept(o.tone_hz, o.shift_hz, o.reverse); break;
+    case P_PSK: psk_kept(o.tone_hz, o.psk63); break;
+    case P_HELL: hell_tone_kept(o.tone_hz); break;
     case P_FT8: ft8_rx_set_ft4(o.ft4); break;
-    case P_PSK:
-        /* opens the page itself (menu_ui_show), or retunes it if open */
-        psk_ui_open_tuned(o.tone_hz, o.psk63 ? PSK_UI_63 : PSK_UI_31);
-        if (o.note[0])
-            menu_ui_note(o.note);
-        return;
     default: break;
     }
     menu_ui_show(o.page);

@@ -13,6 +13,7 @@
 #include "radio.h"
 #include "settings.h"
 #include "../app/voice_set.c"
+#include "../apps/dpmr/dpmr_cfg.c"
 #include "../app/voice_radio.c"
 #include "../drivers/rx_dsp.c"
 

@@ -78,7 +78,7 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, lv_obj_t 
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
     if (name) {
-        l = ui_text(k, &ui_font_bold_16, UI_FG, name);
+        l = ui_text(k, strlen(name) > 6 ? &ui_font_semi_14 : &ui_font_bold_16, UI_FG, name);  /* CAT OFF, inside its key */
         lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
         if (lbl)
             *lbl = l;

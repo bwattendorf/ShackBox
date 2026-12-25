@@ -1,4 +1,4 @@
-/* app/wx_fetch.c, the WEATHER page's fetch, against a fake Wi-Fi stream
+/* apps/weather/wx_fetch.c, the WEATHER page's fetch, against a fake Wi-Fi stream
  * (tcp_stream.h) and a fake weather library (shackbox_weather.h's fetch
  * calls): nothing starts unless allowed; the library's request goes out
  * whole on a TLS connection to its host on 443; every byte of the answer
@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include "rtos.h"
 #include "host.h"
-#include "../app/wx_fetch.c"
+#include "../apps/weather/wx_fetch.c"
 
 /* ------------------------------------------------------------ the fake stream */
 static struct {

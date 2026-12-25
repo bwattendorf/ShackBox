@@ -400,6 +400,8 @@ NAV_DIGI_GROUP_DECODERS=デコーダー
 NAV_DIGI_GROUP_DATA=データ・リンク
 NAV_DIGI_GROUP_FIELD=地図・フィールド
 NAV_DIGI_GROUP_TOOLS=ツール
+NAV_DIGI_GROUP_MORE=デコーダー 2
+NAV_DIGI_GROUP_DV=デジタル音声
 NAV_DIGI_TILE_WLGW=WL GW
 NAV_DIGI_TILE_VMEM=音声メモ
 NAV_DIGI_TILE_KEYER=CWメモリー
@@ -1794,7 +1796,7 @@ SSTV_THE_SIGNAL_S_SYNC=同期が外れました: 次のVISを待ち受け中
 SSTV_PICTURE_DONE_LISTENING_FOR=画像完了: 次のVISを待ち受け中
 SSTV_LISTENING_FOR_A_VIS=VIS待ち受け中: Martin、Scottie、Robot 36/72、PD
 
-# src/app/navtex_ui.c
+# src/apps/navtex/navtex_ui.c
 NAVTEX_KINDS=種別
 NAVTEX_STATIONS=局
 NAVTEX_ALL=全て
@@ -1827,7 +1829,7 @@ NAVTEX_RECEIVING_A_MESSAGE=受信文を受信中
 NAVTEX_IN_STEP_WAITING_FOR=同期済: ZCZC待ち
 NAVTEX_HUNTING_FOR_PHASING_STATIO=同期信号を探索中: 局は時間割で送信
 
-# src/app/sat_ui.c
+# src/apps/sat/sat_ui.c
 SAT_SAT=衛星
 SAT_AOS=AOS
 SAT_MAX=MAX
@@ -1965,7 +1967,7 @@ REPLAY_S=%d 秒
 FOX_TRACK_LINES=%s\\%s: %u 行%s
 FOX_RUN_HINT=RUN: 毎秒1回の測定を地図と %s へ。受信のみ。
 
-# src/app/fox_ui.c
+# src/apps/fox/fox_ui.c
 FOX_STILL_WRITING=FOX: 前回の軌跡を\nカードに書込中
 FOX_NOT_ENOUGH_MEMORY=FOX: メモリー不足
 FOX_MARK_NO_GPS_FIX=記録: GPS未測位、\n記録する位置なし
@@ -2001,7 +2003,7 @@ FOX_CARD_ERROR=カードエラー
 FOX_LOGGING=記録中...%s
 FOX_NO_GPS_FIX_NO_MAP=GPS未測位: 地図はまだありません
 
-# src/app/acars_ui.c
+# src/apps/acars/acars_ui.c
 ACARS_CANNOT_TUNE=ACARS: そこではAMを\n受信できません
 ACARS_LIST=リスト
 ACARS_READ=読む
@@ -2166,7 +2168,7 @@ EMG_CLOCK_GPS=GPS
 EMG_STATUS=%d ネット  %lu.%03lu MHz  %s
 EMG_LOG_LINE=記録 %d (カード %u), 最後 %s%s
 EMG_CARD_TROUBLE=  カードエラー
-# src/app/pocsag_ui.c
+# src/apps/pocsag/pocsag_ui.c
 POCSAG_CANNOT_TUNE=POCSAG: ShackBoxのDSPプログラムと\n受信できる周波数が必要です
 POCSAG_LIST=リスト
 POCSAG_READ=読む
@@ -2195,7 +2197,7 @@ POCSAG_NO_SAMPLES=受信データなし (ShackBoxのDSPプログラム?)
 POCSAG_COUNTS=バッチ %lu  メッセージ %lu  誤り %lu  CPU %d.%d%%
 POCSAG_CARD_ERROR=  カードエラー
 POCSAG_INFO=%lu.%04lu MHz   保持 %d   他のRIC %lu   保存 %u%s
-# src/app/ais_ui.c
+# src/apps/ais/ais_ui.c
 AIS_CANNOT_TUNE=AIS: ShackBox の DSP\nプログラムと、受信できる\n162 MHz が必要です
 AIS_LIST=リスト
 AIS_RADAR=レーダー
@@ -2223,7 +2225,7 @@ AIS_NO_SAMPLES=弁別器のサンプルなし (ShackBox の DSP プログラム?
 AIS_COUNTS=バースト %lu  短い %lu  カード損失 %lu  CPU %d.%d%%
 AIS_CARD_ERROR=  カードエラー
 AIS_INFO=%lu.%03lu MHz   船 %d   メッセージ %lu   保存 %lu%s
-# src/app/dpmr_ui.c
+# src/apps/dpmr/dpmr_ui.c
 DPMR_CANNOT_TUNE=dPMR: ShackBox の DSP\nプログラムと、受信できる\n周波数が必要です
 DPMR_CHAN=CH
 DPMR_VOICE=音声
@@ -2620,9 +2622,11 @@ APPS_NONE=カードにアプリがありません。PCで IC-705 フォルダの
 APPS_PICK=アプリにタッチして 開始。アプリの EXIT でここに戻ります。
 APPS_STARTING=%s を開始中...
 APPS_NOT_STARTED=%s を開始できません: %s
+APPS_NOT_INSTALLED=%s がカードにありません。PCで IC-705 フォルダの APPS にコピーして 開始。
+APPS_NOT_INSTALLED_TILE=カードになし
 APPS_REFUSED=使用不可: %s
 APPS_TX=送信あり (ベンチ確認までロック)
-# src/app/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -2676,8 +2680,8 @@ MORSE_FILE_PROSIGN=不明な略符号
 MORSE_FILE_TOO_BIG_CARD=ファイルが大きすぎます: 最大 32 KB
 MORSE_GAME_OVER=ゲームオーバー
 MORSE_GAME_BEST=ゲームオーバー: 最高記録
-MORSE_NOT_TRANSMITTING=送信中はできません
-MORSE_REPLAY_PLAYING=インスタントリプレイ再生中
+MPLAY_NOT_TRANSMITTING=送信中はできません
+MPLAY_REPLAY_PLAYING=インスタントリプレイ再生中
 MORSE_ROW_KEYER=キーヤー
 MORSE_ROW_WPM=速度
 MORSE_ROW_FARNSWORTH=Farnsworth (文字)
@@ -2870,13 +2874,22 @@ UPD_N_SHORT=取得が途中で切れました
 UPD_N_BAD_ANSWER=サーバーの応答を解釈できません
 UPD_N_UNKNOWN=理由不明
 
-# src/app/js8_go.c
+# src/app/app_go.c
 MENU_JS8=JS8
 NAV_DIGI_JS8=JS8
 NAV_DIGI_JS8_RECEIVE_SEND=JS8 受信 (カードのアプリ)、送信はロック中
-JS8_GO_ABOUT=JS8 はカードの APPS フォルダのアプリ JS8.BIN で動きます (受信機のメモリが大きいため)。START でアプリへ、EXIT でここに戻ります。USB で、GPS 時刻が必要。受信は PC 試験のみ、送信はロック中。
-JS8_GO_START=START
-JS8_GO_STARTING=JS8.BIN を起動中 ...
+NAV_DIGI_CWSKIM=CW SKIM
+NAV_DIGI_CWSKIM_WHAT=複数の CW を同時に受信 (カードのアプリ)
+NAV_DIGI_WEFAX=WEFAX
+NAV_DIGI_WEFAX_WHAT=HF の気象 FAX (カードのアプリ)
+NAV_DIGI_JT9=JT9
+NAV_DIGI_JT9_WHAT=JT9 受信 (カードのアプリ)
+NAV_DIGI_XARA=XARA
+NAV_DIGI_XARA_WHAT=ARQ データ (カードのアプリ)、送信はロック中
+NAV_DIGI_HAMCLOCK=HAMCLOCK
+NAV_DIGI_HAMCLOCK_WHAT=世界地図と DX (カードのアプリ)
+NAV_DIGI_FREEDV=FREEDV
+NAV_DIGI_FREEDV_WHAT=HF のデジタル音声 (カードのアプリ)、送信はロック中
 
 # src/app/cp_ui.c: MENU > DIGITAL > CODE PLUG (cp_ui.h)
 CP_ZONES=ゾーン

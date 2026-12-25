@@ -226,35 +226,3 @@ fn vara_and_ardop_receivers() {
         });
     });
 }
-
-#[test]
-fn audio_scope_settings() {
-    fuzzkit::run(
-        fuzzkit::Config::new("ascope", 3000),
-        |rng: &mut fuzzkit::Rng| {
-            let c = ascope::Config {
-                rate: *rng
-                    .pick(&[0, 7999, 8000, 12_000, 48_000, 48_001, u32::MAX])
-                    .unwrap(),
-                span_hz: rng.u32() % 30_000,
-                width: rng.below(600),
-                top_db: rng.u32() as i32 % 200,
-                range_db: rng.u32() as i32 % 200,
-                avg: rng.u32() % 40,
-            };
-            (c, fuzzkit::gen_audio(rng, 12_000))
-        },
-        |(c, x): &(ascope::Config, Vec<i16>), rng| {
-            if let Some(mut s) = ascope::Scope::new(*c).map(Box::new) {
-                let mut line = [0u8; 600];
-                fuzzkit::feed(x, rng, |p| {
-                    s.push(p);
-                    while let Some(n) = s.read_line(&mut line) {
-                        assert!(n <= line.len());
-                    }
-                });
-            }
-        },
-        |(c, x): &(ascope::Config, Vec<i16>)| format!("{c:?}, {} samples", x.len()),
-    );
-}

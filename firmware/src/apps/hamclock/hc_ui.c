@@ -18,7 +18,8 @@
 #define MAP_X   0
 #define MAP_Y   0
 #define PANEL_X (WMAP_W + 4)            /* 364 */
-#define PANEL_W (480 - PANEL_X - 2)
+#define PANEL_W HC_PANEL_W
+_Static_assert(PANEL_X + PANEL_W <= 480, "the panel ends on the screen");
 #define BAND_H  4                       /* map rows drawn at a time */
 #define GRID    30                      /* the lat/lon grid, degrees */
 
@@ -58,7 +59,7 @@ enum { VIEW_MAP, VIEW_LOOKUP };
 
 static struct {
     lv_obj_t *root, *map, *note;
-    lv_obj_t *utc, *date, *grid_l, *sun_l, *moon_l, *count_l, *time_l, *file_l;
+    lv_obj_t *utc, *date, *grid_l, *sun_l, *light_l, *moon_l, *count_l, *time_l, *file_l;
     struct hc_load load;                /* what the last STATIONS.CSV load made of it */
     uint32_t redraws, loads;            /* map redraws asked, STATIONS.CSV parses (hc_ui_state) */
     uint32_t loaded_gen;                /* in.stations_gen of the last parse */
@@ -238,6 +239,29 @@ static void on_map_draw(lv_event_t *e)
 
 /* ------------------------------------------------------------- the texts */
 
+/* what the sun's height at our place makes of the light there */
+static const char *const light[] = { "Day", "Gray line", "Twilight", "Night" };
+
+int hc_ui_too_wide(void)
+{
+    static const char *const fixed[] = { "Grid: none", "Sun: no grid", "Sun: no time", "Moon: no time", "2026-12-28",
+                                         "Day", "Gray line", "Twilight", "Night" };
+    char t[72];
+    int n = 0;
+
+#define WIDE(...) (lv_snprintf(t, sizeof t, __VA_ARGS__), \
+                   lv_text_get_width(t, lv_strlen(t), &lv_font_montserrat_14, 0) > HC_PANEL_W)
+    n += WIDE(HC_F_GRID, "MM88mm", "GPS");
+    n += WIDE(HC_F_GRID, "MM88mm", "set");
+    n += WIDE(HC_F_SUN, -88);
+    n += WIDE(HC_F_MOON, -28, -168);
+    n += WIDE(HC_F_COUNT, 888);
+    for (unsigned i = 0; i < sizeof fixed / sizeof fixed[0]; i++)
+        n += WIDE("%s", fixed[i]);
+#undef WIDE
+    return n + (lv_text_get_width("00:00:00", 8, &lv_font_montserrat_20, 0) > HC_PANEL_W);
+}
+
 static void texts(void)
 {
     static const char *const from[] = {
@@ -274,27 +298,27 @@ static void texts(void)
 
     if (gps.on && gps.fix) {
         gps_grid(g);
-        lv_snprintf(t, sizeof t, "Grid %s GPS", g);
+        lv_snprintf(t, sizeof t, HC_F_GRID, g, "GPS");
     } else if (set.ft8_grid[0]) {
-        lv_snprintf(t, sizeof t, "Grid %s set", set.ft8_grid);
+        lv_snprintf(t, sizeof t, HC_F_GRID, set.ft8_grid, "set");
     } else {
         lv_snprintf(t, sizeof t, "Grid: none");
     }
     lv_label_set_text(u.grid_l, t);
 
     if (u.have_sun && u.have_me) {
-        static const char *const level[] = { "day", "gray line", "twilight", "night" };
         int cd = sun_elev_cd(&u.sun, u.me_lat, u.me_lon);
 
-        lv_snprintf(t, sizeof t, "Sun %d deg, %s", (cd + (cd < 0 ? -50 : 50)) / 100,
-                    level[sun_level(sun_sin_elev(&u.sun, u.me_lat, u.me_lon))]);
+        lv_snprintf(t, sizeof t, HC_F_SUN, (cd + (cd < 0 ? -50 : 50)) / 100);
+        lv_label_set_text(u.light_l, light[sun_level(sun_sin_elev(&u.sun, u.me_lat, u.me_lon))]);
     } else {
+        lv_label_set_text(u.light_l, "");
         lv_snprintf(t, sizeof t, "Sun: %s", u.have_sun ? "no grid" : "no time");
     }
     lv_label_set_text(u.sun_l, t);
 
     if (u.have_sun)
-        lv_snprintf(t, sizeof t, "Moon %d, %d", u.moon.lat_e6 / 1000000, u.moon.lon_e6 / 1000000);
+        lv_snprintf(t, sizeof t, HC_F_MOON, u.moon.lat_e6 / 1000000, u.moon.lon_e6 / 1000000);
     else
         lv_snprintf(t, sizeof t, "Moon: no time");
     lv_label_set_text(u.moon_l, t);
@@ -302,7 +326,7 @@ static void texts(void)
     for (int i = 0; i < stations.n; i++)
         if (wst_fade(&stations.s[i], u.now_s))
             count++;
-    lv_snprintf(t, sizeof t, "Stations %d", count);
+    lv_snprintf(t, sizeof t, HC_F_COUNT, count);
     lv_label_set_text(u.count_l, t);
 }
 
@@ -445,8 +469,9 @@ void hc_ui_build(lv_obj_t *root, void (*exit)(void))
     u.date = label(root, &lv_font_montserrat_14, 0x8890A0, PANEL_X, y + 26, -PANEL_W);
     u.grid_l = label(root, &lv_font_montserrat_14, 0xE8ECF4, PANEL_X, y + 46, -PANEL_W);
     u.sun_l = label(root, &lv_font_montserrat_14, 0xFFE040, PANEL_X, y + 66, -PANEL_W);
-    u.moon_l = label(root, &lv_font_montserrat_14, 0xC8D0E0, PANEL_X, y + 86, -PANEL_W);
-    u.count_l = label(root, &lv_font_montserrat_14, 0x40FF60, PANEL_X, y + 106, -PANEL_W);
+    u.light_l = label(root, &lv_font_montserrat_14, 0xFFE040, PANEL_X, y + 86, -PANEL_W);
+    u.moon_l = label(root, &lv_font_montserrat_14, 0xC8D0E0, PANEL_X, y + 106, -PANEL_W);
+    u.count_l = label(root, &lv_font_montserrat_14, 0x40FF60, PANEL_X, y + 126, -PANEL_W);
     u.time_l = label(root, &lv_font_montserrat_14, 0x8890A0, MAP_X + 6, WMAP_H + 22, WMAP_W - 12);
     u.file_l = label(root, &lv_font_montserrat_14, 0xFFC040, MAP_X + 6, WMAP_H + 40, -(WMAP_W - 12));
 
@@ -660,11 +685,11 @@ void hc_ui_state(char *out, int size)
         if (wst_fade(&stations.s[i], u.now_s))
             count++;
     lv_snprintf(out, (uint32_t)size,
-                "time=%s utc=%s sun=%d stations=%d view=%s redraws=%lu loads=%lu call=%s line0=\"%s\" line1=\"%s\" note=\"%s\" file=\"%s\" land=%d map_note=\"%s\"",
+                "time=%s utc=%s sun=%d stations=%d view=%s redraws=%lu loads=%lu call=%s line0=\"%s\" line1=\"%s\" note=\"%s\" file=\"%s\" land=%d map_note=\"%s\" too_wide=%d",
                 src[u.time_src], u.root ? lv_label_get_text(u.utc) : "-", u.have_sun, count,
                 u.view == VIEW_LOOKUP ? "lookup" : "map", (unsigned long)u.redraws, (unsigned long)u.loads,
                 in.look_call[0] ? in.look_call : "-",
                 u.root ? lv_label_get_text(u.look_line[0]) : "", u.root ? lv_label_get_text(u.look_line[1]) : "",
                 u.root ? lv_label_get_text(u.look_none) : "", u.root ? lv_label_get_text(u.file_l) : "",
-                u.root ? land_drawn() : 0, u.root ? lv_label_get_text(u.note) : "");
+                u.root ? land_drawn() : 0, u.root ? lv_label_get_text(u.note) : "", hc_ui_too_wide());
 }

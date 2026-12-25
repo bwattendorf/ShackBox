@@ -2,10 +2,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
-#include "board.h"
+#include "kit_radio.h"
+#include "kit_time.h"
 #include "lib.h"
 #include "log.h"
-#include "radio.h"
 #include "settings.h"
 #include "shackbox_xara.h"
 #include "sstv_pic.h"
@@ -22,7 +22,10 @@
 #define Q_N      8192u                  /* each way: the bytes waiting between the task and the rest */
 /* words: 32 KB. The library's frames are not measured on the radio; the
  * status keeps what was never used (console "xara"). */
-#define STACK    8192
+/* words: 160 KB. What we send is compressed on it: the library's deflate
+ * has one frame of 64 KB, 100 KB with what is over and under it
+ * (tools/stack_depth.py at the link; it was 32 KB until 2026-12-25) */
+#define STACK    40960
 #define SPANS    4
 
 static int16_t rx_ring[RING_N] __attribute__((aligned(4)));
@@ -496,7 +499,7 @@ static void xara_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(100));
     if (t.heap_ok && lib_init(t.mode))
         LOGW("no call of our own (console: ft8 call CALL): XARA idle");
-    radio_audio_use(RADIO_AUDIO_XARA, 1);
+    kit_rx_audio(KIT_RX_MAIN, xara_rx_sample);
     last = xTaskGetTickCount();
     for (;;) {
         vTaskDelayUntil(&last, pdMS_TO_TICKS(POLL_MS));
@@ -611,7 +614,7 @@ void xara_leaving(void)
     xara_tx_stop();                     /* nothing more on the air */
     if (task)
         vTaskSuspend(task);             /* the library left as it is: its heap goes with the app */
-    radio_audio_use(RADIO_AUDIO_XARA, 0);
+    kit_rx_audio(KIT_RX_MAIN, 0);
 }
 
 int xara_send(const uint8_t *p, int n)

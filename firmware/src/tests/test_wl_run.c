@@ -37,7 +37,7 @@
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
 
-#include "../app/wl_run.c"
+#include "../apps/winlink/wl_run.c"
 
 static const char *find_str(const char *h, const char *s)
 {

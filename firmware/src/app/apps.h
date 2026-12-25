@@ -12,8 +12,9 @@
 #include <stdint.h>
 #include "app_image.h"
 #include "handover.h"
+#include "launch.h"
 
-#define APPS_MAX  8                     /* listed at most */
+#define APPS_MAX  32                    /* listed at most */
 #define APPS_PART 4096                  /* the CRC read this much at a time */
 
 struct apps_entry {
@@ -27,14 +28,18 @@ struct apps_entry {
 
 enum { APPS_IDLE, APPS_SCANNING, APPS_LISTED, APPS_STARTING };
 
-/* the picture the APPS list shows by an app's file (menu_ui_app_icon):
- * the known apps their own, any other the generic one */
-enum { APPS_ICON_APP, APPS_ICON_XARA, APPS_ICON_HAMCLOCK, APPS_ICON_FREEDV, APPS_ICON_JS8, APPS_ICON_CWSKIM,
-       APPS_ICON_WEFAX, APPS_ICON_JT9 };
-int apps_icon(const char *file);
-
-/* gui task: list the folder again */
+/* gui task: list the folder again. Its files are checked one a turn of the
+ * remote task (a whole file's CRC each), so nothing else of the card's
+ * waits for all of them; apps_list has those checked so far */
 void apps_scan(void);
+int apps_count(void);                   /* any task: how many those are */
+/* The apps with a tile (app_tiles.h): their files looked for (names only)
+ * when a menu page with such a tile opens; any task. apps_there: 1 on the
+ * card, 0 not, -1 not looked yet, for table line @tile. apps_there_seq
+ * changes when an answer did. */
+void apps_look(void);
+int apps_there(int tile);
+unsigned apps_there_seq(void);
 /* any task: APPS_*; the entries listed (a copy, @max at most): their number */
 int apps_state(void);
 int apps_list(struct apps_entry *out, int max);
@@ -44,7 +49,13 @@ int apps_list(struct apps_entry *out, int max);
  * asked, -1 busy. If it cannot go, the remote task leaves why for
  * apps_note and ShackBox stays. */
 int apps_start(const char *file, uint32_t hz, int mode, int page, uint32_t utc);
-/* gui task: the last START's refusal, once ("" none) */
+/* the same with what to tell the app (lib/launch.h: the arguments, a
+ * frequency for a receiver); @in copied, 0 nothing. The console's "app"
+ * comes this way too (app_cmd.h) */
+int apps_start_with(const char *file, uint32_t hz, int mode, int page, uint32_t utc, const struct launch_in *in);
+/* gui task: the last START's refusal, once ("" none); apps_not_there: the
+ * file is not in the folder */
+extern const char apps_not_there[];
 const char *apps_note(void);
 /* the remote task, every turn */
 void apps_card_poll(void);
@@ -58,6 +69,13 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
  * task: 1 and *@h if ShackBox came back from an app */
 void apps_back_take(void);
 int apps_back(struct handover *h);
+/* What the app handed back (lib/launch.h), taken with the hand-over: a
+ * frequency it left the main receiver on is in apps_back's hand-over (if
+ * the radio can tune there); its line for the screen here, once ("" none;
+ * gui task); its log records go to \SHACKBOX\LOGS\APPLOG.ADI by
+ * apps_card_poll, each checked (launch_adif_ok). Nothing it can hand back
+ * touches Transmit, a power or a setting. */
+const char *apps_back_msg(void);
 
 
 #endif

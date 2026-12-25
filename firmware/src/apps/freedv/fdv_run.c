@@ -3,7 +3,7 @@
  * Network Terminal, no hotspot feed, no D-STAR memory send). */
 #include "FreeRTOS.h"
 #include "task.h"
-#include "board.h"
+#include "kit_time.h"
 #include "lib.h"
 #include "radio.h"
 #include "scope_rx.h"

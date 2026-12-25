@@ -1,0 +1,82 @@
+/* The tiles that are card apps: see app_tiles.h */
+#include "app_tiles.h"
+#include "lang.h"
+#include "lib.h"
+#include "menu_nav.h"
+#include "sd_paths.h"
+
+static const struct app_tile tiles[] = {
+    { P_WLGW, SDP_APP_WLGW, STR_MENU_WLGW },
+    { P_WINLINK, SDP_APP_WINLINK, STR_MENU_WINLINK },
+    { P_ARDOP, SDP_APP_ARDOP, STR_MENU_ARDOP },
+    { P_WEATHER, SDP_APP_WEATHER, STR_NAV_DIGI_WEATHER },
+    { P_OLIVIA, SDP_APP_OLIVIA, STR_MENU_OLIVIA },
+    { P_PSK, SDP_APP_PSK, STR_MENU_PSK },
+    { P_RTTY, SDP_APP_RTTY, STR_MENU_RTTY },
+    { P_DPMR, SDP_APP_DPMR, STR_MENU_DPMR },
+    { P_AIS, SDP_APP_AIS, STR_NAV_DIGI_AIS },
+    { P_POCSAG, SDP_APP_POCSAG, STR_NAV_DIGI_POCSAG },
+    { P_MORSE, SDP_APP_MORSE, STR_MENU_MORSE },
+    { P_SSTV, SDP_APP_SSTV, STR_MENU_SSTV },
+    { P_HELL, SDP_APP_HELL, STR_MENU_HELL },
+    { P_SAT, SDP_APP_SAT, STR_MENU_SAT },
+    { P_FOX, SDP_APP_FOX, STR_MENU_FOX },
+    { P_ACARS, SDP_APP_ACARS, STR_MENU_ACARS },
+    { P_NAVTEX, SDP_APP_NAVTEX, STR_MENU_NAVTEX },
+    { P_JS8, SDP_APP_JS8, STR_MENU_JS8 },
+    { P_CWSKIM, SDP_APP_CWSKIM, STR_NAV_DIGI_CWSKIM },
+    { P_WEFAX, SDP_APP_WEFAX, STR_NAV_DIGI_WEFAX },
+    { P_JT9, SDP_APP_JT9, STR_NAV_DIGI_JT9 },
+    { P_XARA, SDP_APP_XARA, STR_NAV_DIGI_XARA },
+    { P_HAMCLOCK, SDP_APP_HAMCLOCK, STR_NAV_DIGI_HAMCLOCK },
+    { P_FREEDV, SDP_APP_FREEDV, STR_NAV_DIGI_FREEDV },
+};
+_Static_assert(sizeof tiles / sizeof tiles[0] <= 32, "apps.c's set of the apps on the card is 32 bits");
+
+const struct app_tile *app_tile_at(int i)
+{
+    return i >= 0 && i < (int)(sizeof tiles / sizeof tiles[0]) ? &tiles[i] : 0;
+}
+
+const struct app_tile *app_tile(int page)
+{
+    const struct app_tile *t;
+
+    for (int i = 0; (t = app_tile_at(i)); i++)
+        if (t->page == page)
+            return t;
+    return 0;
+}
+
+int app_tile_of(const char *file)
+{
+    const struct app_tile *t;
+
+    for (int i = 0; file && (t = app_tile_at(i)); i++)
+        if (!strcmp(t->file, file))
+            return i;
+    return -1;
+}
+
+int app_tile_from(int page, int via)
+{
+    enum page back = menu_nav_back_via((enum page)page, (enum page)via);
+
+    return back == P_DIGI ? page : (int)back;   /* its own number: which tile of DIGITAL's */
+}
+
+int app_tile_back(int page, int *digi)
+{
+    int g;
+
+    *digi = 0;
+    if (page <= P_NONE || page >= P_N)
+        return P_NONE;
+    if (!app_tile(page))
+        return page;                    /* ShackBox's own */
+    g = menu_nav_digi_page((enum page)page);
+    page = menu_nav_back((enum page)page);
+    if (page == P_DIGI && g >= 0)
+        *digi = g;
+    return app_tile(page) ? P_NONE : page;
+}

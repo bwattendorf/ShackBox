@@ -26,6 +26,7 @@
 #include "sublink.h"
 #include "log.h"
 #include "ui_cmd.h"
+#include "ui_inject.h"
 #include "call_rx.h"
 #include "ids.h"
 #include "cp_card.h"
@@ -52,13 +53,13 @@
 #include "meters.h"
 #include "watchdog.h"
 #include "ft8_tx.h"
-#include "ardop.h"
 #include "gen_tx.h"
 #include "pkt_link.h"
 #include "dv_tx_cmd.h"
 #include "autoid_rx.h"
 #include "wifi.h"
 #include "replay.h"
+#include "app_cmd.h"
 #include "band_cmd.h"
 #include "pskrep.h"
 #include "heard_run.h"
@@ -108,124 +109,6 @@ static int ask_file(const char *name)
     __asm__ volatile("" ::: "memory");  /* the text in place before the flag */
     ui_layout_state = UI_LAYOUT_WANTED;
     return 0;
-}
-
-/* the inputs "ui touch|key|dial" and the web page made: the remote and
- * the Wi-Fi task put, the gui task takes */
-#define INJECT_N 16
-static struct input_event inject[INJECT_N];
-static volatile unsigned inject_in, inject_out;
-
-static void inject_put(int type, int id, int value, int x, int y)
-{
-    taskENTER_CRITICAL();               /* two tasks put */
-    if (inject_in - inject_out < INJECT_N) {    /* full: the gui task is not taking them */
-        inject[inject_in % INJECT_N] = (struct input_event){ type, id, value, x, y };
-        __asm__ volatile("" ::: "memory");  /* the event in place before the count */
-        inject_in++;
-    }
-    taskEXIT_CRITICAL();
-}
-
-int ui_inject_get(struct input_event *e)
-{
-    if (inject_out == inject_in)
-        return 0;
-    *e = inject[inject_out % INJECT_N];
-    __asm__ volatile("" ::: "memory");
-    inject_out++;
-    return 1;
-}
-
-/* a key's or dial's name as typed: case ignored, '_' for a space ("MULTI_push") */
-static int same_name(const char *typed, const char *name)
-{
-    for (; *typed && *name; typed++, name++) {
-        char a = *typed == '_' ? ' ' : *typed, b = *name;
-
-        if (a >= 'a' && a <= 'z')
-            a -= 32;
-        if (b >= 'a' && b <= 'z')
-            b -= 32;
-        if (a != b)
-            return 0;
-    }
-    return !*typed && !*name;
-}
-
-/* "ui touch X Y [MS]" (MS: held that long), "ui key NAME", "ui dial NAME
- * STEPS": 1 if it was one */
-static int cmd_inject(int argc, char **argv)
-{
-    int ok1, ok2;
-
-    if (same_text(argv[0], "touch") && (argc == 3 || argc == 4)) {
-        uint32_t x = parse_number(argv[1], 10, &ok1), y = parse_number(argv[2], 10, &ok2);
-        uint32_t ms = argc == 4 ? parse_number(argv[3], 10, &ok1) : 0;
-
-        if (!ok1 || !ok2 || x >= LCD_W || y >= LCD_H || ms > 5000)
-            return 0;
-        inject_put(INPUT_TOUCH, TOUCH_DOWN, 0, x, y);
-        if (ms)
-            vTaskDelay(pdMS_TO_TICKS(ms));
-        inject_put(INPUT_TOUCH, TOUCH_UP, 0, x, y);
-        return 1;
-    }
-    if (same_text(argv[0], "key") && argc == 2) {
-        for (int k = KEY_NONE + 1; k < KEY_COUNT; k++)
-            if (same_name(argv[1], key_name(k))) {
-                inject_put(INPUT_KEY, k, 1, 0, 0);
-                inject_put(INPUT_KEY, k, 0, 0, 0);
-                return 1;
-            }
-        return 0;
-    }
-    if (same_text(argv[0], "dial") && argc == 3) {
-        int n = (int)parse_number(argv[2][0] == '-' ? argv[2] + 1 : argv[2], 10, &ok1);
-
-        for (int d = 0; d < DIAL_COUNT; d++)
-            if (ok1 && same_name(argv[1], dial_name(d))) {
-                inject_put(INPUT_DIAL, d, argv[2][0] == '-' ? -n : n, 0, 0);
-                return 1;
-            }
-        return 0;
-    }
-    return 0;
-}
-
-/* a control from the web page (ui_cmd.h): the panel's touch as it goes,
- * down, moves, up; a key; a dial */
-int ui_remote_input(char *line)
-{
-    static const char *const how[] = { "down", "move", "up" };
-    static const int ids[] = { TOUCH_DOWN, TOUCH_MOVE, TOUCH_UP };
-    char *argv[4];
-    int argc = 0;
-
-    for (char *p = line; *p && argc < 4; ) {
-        while (*p == ' ')
-            *p++ = 0;
-        if (!*p)
-            break;
-        argv[argc++] = p;
-        while (*p && *p != ' ')
-            p++;
-    }
-    if (argc == 4 && same_text(argv[0], "touch")) {
-        int ok1, ok2;
-        uint32_t x = parse_number(argv[2], 10, &ok1), y = parse_number(argv[3], 10, &ok2);
-
-        if (!ok1 || !ok2 || x >= LCD_W || y >= LCD_H)
-            return 0;
-        for (int i = 0; i < 3; i++)
-            if (same_text(argv[1], how[i])) {
-                inject_put(INPUT_TOUCH, ids[i], 0, x, y);
-                return 1;
-            }
-        return 0;
-    }
-    return argc && (same_text(argv[0], "key") || same_text(argv[0], "dial")) &&
-           cmd_inject(argc, argv);
 }
 
 /* the names "ui open" takes, a line of a few at a time (say() takes 160) */
@@ -280,7 +163,7 @@ static int cmd_ui(int argc, char **argv)
     int r;
 
     if (same_text(argv[0], "touch") || same_text(argv[0], "key") || same_text(argv[0], "dial")) {
-        if (!cmd_inject(argc, argv))
+        if (!ui_inject_cmd(argc, argv))     /* lib/ui_inject.c, shared with the card apps */
             return CMD_USAGE;
         say("ok\n");
         return CMD_OK;
@@ -1072,6 +955,7 @@ const struct remote_command ui_commands[] = {
     { "ui", "main|debug|demo|nodemo|history|reload [NAME]|default|warn|page|open [NAME]|touch X Y [MS]|key NAME|dial NAME N", 1,
       "the screen; made-up scope data; the layout file; the MENU page open; a page opened by its name (no NAME: the names); inputs as if from the panel", cmd_ui },
     { "band", "[NAME|FREQ]", 0, "the frequency; a band key (20M, 2M, GENE: where it was left) or a frequency (14074000, 14.074) tuned, the mode kept; refused while transmitting; never Transmit or the power (band_cmd.c)", cmd_band },
+    { "app", "[NAME [FREQ [MODE]] [KEY=VALUE ...]]", 0, "the card apps, or one started with what it is told (app_cmd.c); never Transmit or a power", cmd_app },
     { "call", "[show OFF|LINE|CARD]", 0, "the digital voice call now, or the last (drivers/call_rx.c); how it shows", cmd_call },
     { "dup", "[simplex|-|+|offset 10m|6m|2m|70cm KHZ|auto on|off|default|rev]", 0,
       "FM/DV repeater duplex: the direction, offsets, Auto Repeater, where a key-up would transmit; set from USB only (drivers/duplex.h)", cmd_dup },
@@ -1092,7 +976,6 @@ const struct remote_command ui_commands[] = {
       "the APRS beacon's SSID, path, symbol and comment, from fixed lists (USB only; saved, app/dig_cfg2.h); sends nothing", cmd_aprs },
     { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,
       "the packet BBS's AUTO limits, each with its range; set one (USB only; kept on the card, BBS\\BBS.CFG) (pkt_link.c, pkt_cfg.h)", pkt_link_cmd },
-    { "ardop", "", 0, "ARDOP (MENU > DIGITAL > ARDOP): the session, the frames, the ID, the 240-an-hour limit, the stack (ardop.c)", ardop_cmd },
     { "gen_tx", "[unlock|lock ft8|wspr|psk|freedv|...]", 0,
       "the shared transmit path: each mode locked, armed, transmitting; unlock for the bench (USB only, not saved, NOT bench-tested) (gen_tx.c)", gen_tx_cmd },
     { "dvtx", "[unlock|lock dmr|ysf|p25|nxdn|m17|mem|reply]", 0,

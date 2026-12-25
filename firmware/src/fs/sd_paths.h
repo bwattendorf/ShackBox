@@ -28,6 +28,23 @@
 #define SDP_APPS_DIR    "APPS"          /* the apps BOOT.BIN starts for ShackBox (lib/app_image.h, docs/APPS.md), read only */
 #define SDP_APP_HAMCLOCK "HAMCLOCK.BIN" /* APPS\HAMCLOCK.BIN: the HamClock app (apps/hamclock) */
 #define SDP_APP_JS8     "JS8.BIN"       /* APPS\JS8.BIN: the JS8 app (apps/js8), MENU 2 > DIGITAL > JS8 */
+#define SDP_APP_NAVTEX  "NAVTEX.BIN"    /* APPS\NAVTEX.BIN: the NAVTEX page (apps/navtex) */
+#define SDP_APP_ACARS   "ACARS.BIN"     /* APPS\ACARS.BIN: the ACARS page (apps/acars) */
+#define SDP_APP_FOX     "FOX.BIN"       /* APPS\FOX.BIN: the FOX page (apps/fox) */
+#define SDP_APP_SAT     "SAT.BIN"       /* APPS\SAT.BIN: the SAT page (apps/sat) */
+#define SDP_APP_HELL    "HELL.BIN"      /* Hellschreiber */
+#define SDP_APP_SSTV    "SSTV.BIN"      /* slow-scan TV pictures */
+#define SDP_APP_MORSE   "MORSE.BIN"     /* the Morse trainer */
+#define SDP_APP_POCSAG  "POCSAG.BIN"    /* pager messages (POCSAG) */
+#define SDP_APP_AIS     "AIS.BIN"       /* ships by AIS */
+#define SDP_APP_DPMR    "DPMR.BIN"      /* dPMR calls */
+#define SDP_APP_RTTY    "RTTY.BIN"      /* RTTY */
+#define SDP_APP_PSK     "PSK.BIN"       /* PSK31 and PSK63 */
+#define SDP_APP_OLIVIA  "OLIVIA.BIN"    /* Olivia */
+#define SDP_APP_WEATHER "WEATHER.BIN"   /* weather over Wi-Fi */
+#define SDP_APP_ARDOP   "ARDOP.BIN"     /* ARDOP */
+#define SDP_APP_WINLINK "WINLINK.BIN"   /* Winlink mail */
+#define SDP_APP_WLGW    "WLGW.BIN"      /* the Winlink gateway list */
 #define SDP_APP_XARA    "XARA.BIN"      /* APPS\XARA.BIN: the XARA ARQ modem app (apps/xara); its picture on APPS */
 #define SDP_APP_FREEDV  "FREEDV.BIN"    /* APPS\FREEDV.BIN: the FreeDV app (apps/freedv); its picture on APPS */
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
@@ -78,6 +95,7 @@
 #define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > DIGITAL > EMERGENCY's nets, the operator's; read only, private */
 #define EMG_BATT_FILE   "EMBATT.CSV"    /* emg_card.c: ... the battery's voltage table, the operator's; read only */
 #define EMG_LOG_FILE    "EMLOG.TXT"     /* emg_card.c: ... the net log, a line an entry, appended; private */
+#define APPLOG_FILE     "APPLOG.ADI"    /* apps.c (SDP_LOGS): the contacts card apps hand back, ADIF, appended; private */
 #define EMG_ADIF_FILE   "EMLOG.ADI"     /* emg_card.c: ... the same entries as ADIF, appended; private */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
@@ -97,7 +115,7 @@
 #define STATIONS_FILE   "STATIONS.CSV"  /* hs_pos.c: your own list of where stations are (the hotspot map), read only */
 #define LOOKUP_FILE     "LOOKUP.CSV"    /* hs_pos.c: the hotspot map's cache of online lookups */
 #define LOOKUPS_FILE    "LOOKUP.BIN"    /* lookup_ui.c (cfg_file.c): the LOOKUP popup, shackbox-modes' cache of call lookups, read only here */
-#define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record, read only here */
+#define WEATHER_FILE    "WEATHER.BIN"   /* wx_ui.c (cfg_file.c): MENU > DIGITAL > WEATHER's cached forecast, the library's record */
 #define HEARD_FILE      "HEARD.BIN"     /* SET > Function > Heard Map's cached spots (SBHEARD1, app/heard.h heard_cache_*); to be written after a fetch and read at CLOCK once the HTTPS fetch is wired (docs/cloud/heard-fetch.md) */
 #define PRESETS_FILE    "PRESETS.TXT"   /* preset_ui.c (cfg_file.c): MENU > DIGITAL > PRESETS' one-tap presets, yours, read only */
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */

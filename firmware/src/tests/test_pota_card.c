@@ -12,8 +12,7 @@
 static inline long xTaskResumeAll(void) { return 0; }
 #include "../app/pota.c"
 #include "../app/pota_spot.c"
-#include "../app/sat_math.c"
-#include "../app/sat_sgp4.c"
+#include "../app/civil.c"
 #include "../fs/sd_paths.c"
 #include "../app/pota_card.c"
 #include "../app/page_mem.c"

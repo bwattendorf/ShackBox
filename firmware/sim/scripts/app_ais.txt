@@ -1,0 +1,56 @@
+# AIS.BIN (docs/AIS.md): receive only. The GPS is put on open
+# sea (50 N, 4 W); opening the page tunes channel A (161.975 MHz) on the
+# digital modes' receive path and refuses every keying while it is open.
+# Made-up ships come in (the simulator's decoder, sim/fake_modes.c
+# AIS_HEARD: MMSIs with country digits no country has, made-up names and
+# calls), placed around the GPS's position: the list, the reader, the
+# radar and its zoom, channel B, SAVE, and EXIT puts the radio back.
+#   src/build/sim/AIS-sim -f 145500000 FM -o OUT sim/scripts/app_ais.txt
+utc 2026-12-17 15:04:00
+pos 50.000 -4.000
+wait 2500
+shot ais_1_open.png
+
+# the ships as they come, newest first
+wait 14000
+shot ais_2_list.png
+
+# a touch on the newest row: the reader; MULTI: an older ship
+ui touch 150 93
+wait 500
+shot ais_3_reader.png
+ui dial MULTI 3
+wait 500
+shot ais_4_reader_older.png
+
+# BACK: the reader closes; RADAR, then OUT and IN
+ui key EXIT
+wait 500
+ui touch 442 101
+wait 800
+shot ais_5_radar.png
+ui touch 442 165
+wait 500
+shot ais_6_radar_out.png
+ui touch 442 133
+wait 300
+ui touch 442 133
+wait 500
+shot ais_7_radar_in.png
+
+# channel B and SAVE off
+ui touch 442 66
+wait 800
+ui touch 442 200
+wait 800
+shot ais_8_chan_b_save.png
+
+# the way back: EXIT to DIGITAL, then the radio as it was (145.500 FM)
+ui key EXIT
+wait 500
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+ui key EXIT
+wait 800

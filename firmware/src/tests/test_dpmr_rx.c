@@ -22,7 +22,7 @@
 #include <stdio.h>
 #include "rtos.h"
 #include "../app/recfile.c"
-#include "../app/dpmr_rx.c"
+#include "../apps/dpmr/dpmr_rx.c"
 
 struct gps_state gps;
 static const struct dv_listen *listening;

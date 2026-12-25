@@ -1,0 +1,20 @@
+# WINLINK.BIN (docs/WINLINK.md) with the simulator's stand-in library
+# (src/sim/fake_winlink.c: sessions never log in): the inbox, the outbox, a
+# new message and its keyboard. Nothing keys.
+#   src/build/sim/WINLINK-sim -o OUT sim/scripts/app_winlink.txt
+wait 1500
+shot winlink_1_inbox.png
+# BOX: the outbox
+ui touch 442 52
+wait 500
+shot winlink_2_outbox.png
+# NEW: the message's lines and keys
+ui touch 442 90
+wait 500
+shot winlink_3_new.png
+# TO: the keyboard
+ui touch 442 52
+wait 500
+shot winlink_4_to.png
+ui key EXIT
+wait 1500

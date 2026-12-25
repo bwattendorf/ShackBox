@@ -1,5 +1,5 @@
 /* The JS8 screen (js8_ui.c) of the card app JS8.BIN (apps/js8/js8_app.c),
- * started from MENU 2 > DIGITAL > JS8 (js8_go.h). Plain LVGL, English only
+ * started from MENU 2 > DIGITAL > JS8 (app_go.h). Plain LVGL, English only
  * (the app has none of ShackBox's language tables). While it shows, the
  * app's js8 task runs the receiver (js8_rx.h); each slot's frames are
  * listed, the newest at the bottom: the time, SNR, tone 0's audio Hz and

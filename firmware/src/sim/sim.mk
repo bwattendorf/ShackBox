@@ -9,6 +9,7 @@
 # The window needs SDL2 (zlib licence; apt install libsdl2-dev); without it
 # the simulator runs scripts and writes PNGs only.
 
+include apps/pages.mk
 HOSTCC  ?= gcc
 SAN     ?= 0
 SIM_OUT := $(if $(filter 1,$(SAN)),build/sim-san,build/sim)
@@ -20,9 +21,6 @@ SDL ?= $(if $(shell command -v sdl2-config 2>/dev/null),1,0)
 # the app's files, but main.c (sim/sim_main.c has its loop) and what the
 # simulator stands in for (sim/stubs.c, sim/feeds.c)
 SIM_NOT := app/main.c
-# the library's ARDOP memory, by the firmware's linker script (sim/fake_modes.c
-# clears nothing)
-SIM_NOT += app/ardop_mem.c
 # the online update's radio side (app/update.c and friends, the Wi-Fi
 # transport and its task): no card or Wi-Fi to run them on here;
 # sim/fake_update.c stands in for upd_run.h (idle, nothing offered), and
@@ -32,18 +30,26 @@ SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_run.c app/upd_n
 # the radio only): sim/fake_fdv.c stands in
 SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 # JS8's receiver, sender and page: APPS\JS8.BIN's (src/Makefile JS8_SRC), not
-# APP.BIN's; APP.BIN has only its tile (app/js8_go.c), which starts the app
+# APP.BIN's; APP.BIN has only its tile (app/app_tiles.c), which starts the app
 SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
+# the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
+SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_ui.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
-           lib/lib.c lib/json.c lib/app_image.c lib/handover.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
+           lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
-           apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
-           $(wildcard sim/*.c)
+           apps/kit/kit_radio.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
+           $(filter-out sim/sim_app.c,$(wildcard sim/*.c))
+# the card apps that are ShackBox pages (docs/APP_PLATFORM.md): a program
+# of each, its sources and the kit's page over the rest of the simulator
+# (what an app has a version of its own of, its text decoder's task, is
+# the app's: the first one linked)
+SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_launch.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/rxkit/rx_clock.c
+SIM_APPS := $(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
-SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
+SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
            -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -DLV_CONF_INCLUDE_SIMPLE
 # as the host tests (src/Makefile, test): no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
@@ -70,7 +76,14 @@ sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
 LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
 
-sim: $(SIM_BIN)
+sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim)
+
+# (Wi-Fi is made up here: sim/fake_hw.c, sim/sim_app.c)
+define sim_app
+$(SIM_OUT)/$(1)-sim: $(call sim_objs,$(filter-out $(KIT_WIFI_SRC) wifi/%,$($(1)_PAGE)) $(SIM_KIT)) $(filter-out $(SIM_OUT)/obj/sim/sim_main.o,$(SIM_OBJ)) $(SIM_OUT)/liblvgl.a
+	$(HOSTCC) $$^ $(SIM_LIBS) -Wl,-z,muldefs -o $$@
+endef
+$(foreach a,$(SIM_APPS),$(eval $(call sim_app,$(a))))
 
 $(SIM_BIN): $(SIM_OBJ) $(SIM_OUT)/liblvgl.a
 	$(HOSTCC) $(SIM_OBJ) $(SIM_OUT)/liblvgl.a $(SIM_LIBS) -o $@

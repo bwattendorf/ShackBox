@@ -151,7 +151,28 @@ APPS = (
     ("WEFAX.BIN", "sbx_wefax_work_init", "the WEFAX receiver"),
     ("JT9.BIN", "sbx_jt9_finish", "the JT9 receiver"),
     ("CWSKIM.BIN", "sbx_skimalert_feed", "the CW skimmer's alerts"),
+    # ShackBox's own pages (src/apps/pages.mk)
+    ("NAVTEX.BIN", "sbx_navtex_work_init", "the NAVTEX receiver"),
+    ("ACARS.BIN", "sbx_acars_init", "the ACARS receiver"),
+    ("FOX.BIN", "sbx_radar_format_distance", "the radar's distances"),
+    ("SAT.BIN", None, "SAT (our own SGP4, no library call)"),
+    ("MORSE.BIN", "sbx_morse_work_init", "the Morse trainer"),
+    ("POCSAG.BIN", "sbx_pocsag_init", "the POCSAG receiver"),
+    ("AIS.BIN", "sbx_ais_init", "the AIS receiver"),
+    ("DPMR.BIN", "sbx_dpmr_push", "the dPMR receiver"),
+    ("HELL.BIN", "sbx_hellt_rx_init", "the Hell receiver"),
+    ("ARDOP.BIN", "sbx_ardop_init", "the ARDOP session"),
+    ("WINLINK.BIN", "sbx_wl_config", "the Winlink session"),
+    ("WLGW.BIN", "sbx_wlgw_query_begin", "the gateway list"),
+    ("WEATHER.BIN", "sbx_wx_feed_in", "the weather data's reader"),
+    ("OLIVIA.BIN", "sbx_olivia_rx_init", "the Olivia receiver"),
+    ("PSK.BIN", None, "PSK (our own receiver, app/psk_dec.c, no library call)"),
+    ("RTTY.BIN", "sbx_rtty_rx_push", "the RTTY receiver"),
+    ("SSTV.BIN", "sbx_sstv_tx_read_freq", "SSTV"),
 )
+
+# built with --test so that it cannot go stale, never on the card (src/apps/template)
+TEMPLATE_APPS = ("TEMPLATE.BIN",)
 
 
 def app_images(env):
@@ -205,6 +226,8 @@ def build_linux(args):
     # the apps (docs/APPS.md), when the library has what they need
     apps = build_apps(env, jobs, app_images(env))
     if args.test:
+        # the app to copy (docs/MAKE_AN_APP.md): it must build; it is not on the card
+        build_apps(env, jobs, TEMPLATE_APPS)
         run(["make", "-C", REPO / "src", "test"], env=env)
 
     sys.path.insert(0, str(REPO / "tools" / "sharc"))

@@ -1,9 +1,0 @@
-[package]
-name = "antenna"
-description = "no_std antenna SWR sweep for ShackBox: safe sweep planning and analysis of the radio's own SWR readings"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-authors.workspace = true
-
-[dependencies]

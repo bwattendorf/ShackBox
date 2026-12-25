@@ -2,6 +2,7 @@
 #ifndef SIM_H
 #define SIM_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 extern uint32_t sim_ms;                 /* the clock, ms (sim_rtos.c) */
@@ -52,6 +53,16 @@ int sim_fit_text(void);
  * (open it first), each checked with sim_fit_text; with SHOT, a picture of
  * each, SHOT-NAME-note.png and SHOT-NAME-page.png */
 void sim_cp_texts(const char *shot);
+
+/* both simulators' (sim_common.c) */
+extern char sim_out[512];               /* where the shots go */
+void sim_card_load(const char *dir, const char *root);  /* the card from the folder @dir */
+int sim_split(char *s, char **argv, int max);
+int sim_common(int argc, char **argv);  /* a script line: 0, -1, or 1 not one of the common ones */
+int sim_script(const char *file);       /* a script run: 0, or -1 */
+void sim_root(char *root, size_t n);    /* the repository's firmware folder */
+void sim_mkdirs(const char *dir);
+int16_t sim_next_sample(uint32_t i, int32_t utc);       /* the receive audio: the script's file, else made up */
 
 /* PNG of the frame buffer (png.c): 0, or -1 */
 int sim_png_write(const char *file, const uint16_t *fb, int w, int h);

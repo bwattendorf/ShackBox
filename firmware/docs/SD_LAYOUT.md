@@ -45,7 +45,7 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             PRESETS.TXT (MENU > DIGITAL > PRESETS' one-tap presets, yours,
                             read only: docs/PRESETS.md), new here
                             WEATHER.BIN (MENU > DIGITAL > WEATHER's cached forecast, the
-                            library's record, read only here: docs/WEATHER.md), new here
+                            library's record: docs/WEATHER.md), new here
                             LOOKUP.BIN (the LOOKUP popup's cached call lookups, the
                             library's records, read only here: docs/LOOKUPS.md), new here
                             CODEPLUG.BIN (the code plug, made by the builder on the web

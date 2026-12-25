@@ -71,7 +71,7 @@ static struct { int have, code, hz, shift; uint32_t n; } det;
 
 int sbx_rxmode_claim(int mode)
 {
-    if (mode < SBX_RXMODE_FT8 || mode > SBX_RXMODE_DETECT)
+    if (mode < SBX_RXMODE_FT8 || mode > SBX_RXMODE_OLIVIA)
         return SBX_RXMODE_BAD;
     if (rxmode && rxmode != mode)
         return SBX_RXMODE_BUSY;
@@ -83,7 +83,7 @@ int sbx_rxmode_claim(int mode)
 
 int sbx_rxmode_release(int mode)
 {
-    if (mode < SBX_RXMODE_FT8 || mode > SBX_RXMODE_DETECT)
+    if (mode < SBX_RXMODE_FT8 || mode > SBX_RXMODE_OLIVIA)
         return SBX_RXMODE_BAD;
     if (rxmode != mode)
         return SBX_RXMODE_BUSY;
@@ -1072,10 +1072,6 @@ int sbx_hell_rx_lost(void)
 /* ARDOP (ardop.c): a library that never hears a frame and whose calls are
  * never answered (the simulator never transmits) */
 static int ardop_st = -1;
-
-void ardop_mem_clear(void)
-{
-}
 
 int sbx_ardop_init(const char *mycall, int bandwidth_hz, int forced)
 {

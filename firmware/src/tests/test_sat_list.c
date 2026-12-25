@@ -3,11 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 #include "host.h"
-#include "../app/sat_math.c"
-#include "../app/sat_sgp4.c"
-#include "../app/sat_list.c"
-#include "../app/sat_look.c"
-#include "../app/sat_tune.c"
+#include "../apps/sat/sat_math.c"
+#include "../app/civil.c"
+#include "../apps/sat/sat_sgp4.c"
+#include "../apps/sat/sat_list.c"
+#include "../apps/sat/sat_look.c"
+#include "../apps/sat/sat_tune.c"
 
 static const char TLE[] =
     "ISS (ZARYA)\r\n"

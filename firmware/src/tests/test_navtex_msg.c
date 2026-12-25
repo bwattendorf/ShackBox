@@ -1,7 +1,7 @@
 /* navtex_msg.c: the list and its arena, the filter (A, B, D, L and 00
  * never hidden), the file's name and text */
 #include "host.h"
-#include "../app/navtex_msg.c"
+#include "../apps/navtex/navtex_msg.c"
 
 static struct navtex_list l;
 

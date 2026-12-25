@@ -12,9 +12,9 @@
 #include "hell_tx.h"
 #include "hell_ui.h"
 #include "feld_tx.h"
+#include "kit_page.h"
+#include "kit_radio.h"
 #include "log.h"
-#include "menu_ui.h"
-#include "radio.h"
 #include "theme.h"
 #include "tx_guard.h"
 #include "gen_tx_text.h"
@@ -47,7 +47,6 @@
 /* as last left, kept in the settings file (app/dig_cfg.h, bytes 654..658)
  * and read again when the page opens */
 static int tone = 980, mode = HELL_FELD, contrast = 1, autos = 1;
-static int loaded;                      /* read from the settings */
 
 static void load(void)
 {
@@ -58,7 +57,6 @@ static void load(void)
     mode = d.hell.mode;
     contrast = d.hell.contrast;
     autos = d.hell.autos;
-    loaded = 1;
 }
 
 /* the page's choices into the settings (saved a few seconds later) */
@@ -91,8 +89,6 @@ static struct {
     int rmode_shown, line_shown, line2_shown, mode_shown, con_shown, auto_shown;
     char info_shown[96], status_shown[96];
 } h;
-
-static const char *const mode_name[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM" };
 
 /* dark blue, blue, cyan, yellow, white: as the other waterfalls */
 static void make_palette(void)
@@ -209,19 +205,21 @@ static void close_line(void)
 
 static void on_line(lv_event_t *e)
 {
+    struct kit_rx r;
     int why;
 
     if (lv_event_get_code(e) == LV_EVENT_READY && h.kbd_ta) {
+        kit_rx_get(KIT_RX_MAIN, &r);
         if (mode == HELL_FELD) {
-            why = feld_tx_send(lv_textarea_get_text(h.kbd_ta), tone, radio.hz, radio.mode);
+            why = feld_tx_send(lv_textarea_get_text(h.kbd_ta), tone, r.hz, r.mode);
             if (why != TXG_OK)
-                menu_ui_note(why == TXG_LOCKED && feld_tx_locked() ? tr(STR_HELL_FELD_TX_LOCKED)
+                kit_note(why == TXG_LOCKED && feld_tx_locked() ? tr(STR_HELL_FELD_TX_LOCKED)
                              : why == TXG_LOCKED || why == GEN_TX_NO_SOUND ? tr(STR_HELL_FELD_TX_NO_AUDIO)
                              : why == TXG_NO_MODE ? tr(STR_HELL_HELL_THE_RADIO_IN) : gen_tx_why_tr(why));
         } else {
-            why = hell_tx_send(lv_textarea_get_text(h.kbd_ta), mode, tone, radio.hz, radio.mode);
+            why = hell_tx_send(lv_textarea_get_text(h.kbd_ta), mode, tone, r.hz, r.mode);
             if (why != TXG_OK)
-                menu_ui_note(why == TXG_LOCKED && hell_tx_locked() ? tr(STR_HELL_TX_LOCKED)
+                kit_note(why == TXG_LOCKED && hell_tx_locked() ? tr(STR_HELL_TX_LOCKED)
                              : why == TXG_NO_MODE ? tr(STR_HELL_HELL_THE_RADIO_IN) : gen_tx_why_tr(why));
         }
         if (why != TXG_OK) {
@@ -333,7 +331,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     h.status = label(8, top + STATUS_Y, &ui_font_semi_12, UI_DIM, "");
     l = label(8, top + NOTE_Y, &ui_font_semi_12, UI_DIM,
               tr(STR_HELL_READ_A_REAL_FELD));
-    lv_obj_set_width(l, LV_HOR_RES - 16);
+    lv_obj_set_width(l, DIG_UI_KEYS_X - 12);          /* the return key beside it */
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     dig_page_key(&h.p, top + 2, KEY_H, on_mode, tr(STR_HELL_MODE), &h.mode_val);
     dig_page_key(&h.p, top + 2 + KEY_DY, KEY_H, on_auto, tr(STR_HELL_AUTO), &h.auto_val);
@@ -402,24 +400,23 @@ static void draw_cols(void)
 void hell_ui_update(void)
 {
     struct hell_rx_status s;
-    uint32_t hz;
+    struct kit_rx r;
     char t[96];
 
     hell_tx_poll();                     /* the line's transmission ended when it is out */
     feld_tx_poll();
     if (!h.root || !h.pic)
         return;
-    hz = radio_want_hz ? radio_want_hz : radio.hz;
-    if (hz != h.hz_shown) {
-        h.hz_shown = hz;
-        lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu", (unsigned long)(hz / 1000000),
-                    (unsigned long)(hz / 1000 % 1000), (unsigned long)(hz % 1000 / 10));
+    kit_rx_get(KIT_RX_MAIN, &r);
+    if (r.hz != h.hz_shown) {
+        h.hz_shown = r.hz;
+        lv_snprintf(t, sizeof t, "%lu.%03lu.%02lu", (unsigned long)(r.hz / 1000000),
+                    (unsigned long)(r.hz / 1000 % 1000), (unsigned long)(r.hz % 1000 / 10));
         lv_label_set_text(h.freq, t);
     }
-    if (radio.mode != h.rmode_shown) {
-        h.rmode_shown = radio.mode;
-        lv_label_set_text(h.rmode, radio.mode >= 0 && radio.mode < (int)(sizeof mode_name / sizeof mode_name[0])
-                                       ? mode_name[radio.mode] : "");
+    if (r.mode != h.rmode_shown) {
+        h.rmode_shown = r.mode;
+        lv_label_set_text(h.rmode, r.mode <= KIT_WFM ? kit_mode_name(r.mode) : "");
     }
     if (xTaskGetTickCount() - h.wf_at >= pdMS_TO_TICKS(WF_MS)) {
         h.wf_at = xTaskGetTickCount();
@@ -467,9 +464,9 @@ void hell_ui_update(void)
     dig_page_set(h.info, h.info_shown, t);
     if (hell_tx_on_air() || feld_tx_on_air())
         lv_snprintf(t, sizeof t, "%s", tr(STR_HELL_TX));      /* sending */
-    else if (radio.mode != RADIO_USB && radio.mode != RADIO_LSB)
+    else if (r.mode != KIT_USB && r.mode != KIT_LSB)
         lv_snprintf(t, sizeof t, tr(STR_HELL_HELL_THE_RADIO_IN));
-    else if (!radio.squelch_open)
+    else if (!r.open)
         lv_snprintf(t, sizeof t, tr(STR_HELL_THE_SQUELCH_IS_CLOSED));
     else if (s.no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
@@ -496,17 +493,6 @@ void hell_ui_dial(int steps)
     restart();
 }
 
-void hell_ui_preset(int tone_hz)
-{
-    if (!loaded)
-        load();                         /* the rest as saved */
-    tone = hell_tone(tone_hz);
-    if (h.root && h.pic)
-        restart();                      /* saved there */
-    else
-        save();                         /* read again when the page opens */
-}
-
 void hell_ui_closed(void)
 {
     hell_tx_stop();                     /* nobody left to end it: now */
@@ -517,11 +503,4 @@ void hell_ui_closed(void)
     vPortFree(wf_px);                   /* the canvases, gone with the root, no longer draw them */
     wf_px = 0;
     pic = 0;
-}
-
-int hell_ui_tone(void)
-{
-    if (!loaded && !h.root)
-        load();                         /* the page not opened since the start: as saved */
-    return tone;
 }

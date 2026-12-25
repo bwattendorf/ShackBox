@@ -44,8 +44,8 @@
 #include "../fs/fat.c"
 #include "../fs/sd_paths.c"
 #include "../app/morse_play.c"
-#include "../app/morse_card.c"
-#include "../app/morse_run.c"
+#include "../apps/morse/morse_card.c"
+#include "../apps/morse/morse_run.c"
 #include "../app/page_mem.c"
 
 /* @s holds @part */
@@ -364,7 +364,7 @@ static void test_timing(void)
     CHECK(!dsp_replay);                 /* quiet a while: the receive audio back */
     /* not while transmitting, nor over instant replay: quiet, the line given back */
     radio_tx.on = 1;
-    CHECK_EQ(morse_play_refused(), STR_MORSE_NOT_TRANSMITTING);
+    CHECK_EQ(morse_play_refused(), STR_MPLAY_NOT_TRANSMITTING);
     CHECK_EQ(morse_play_text("TEST"), 0);
     heard_n = 0;
     run_ms(500);
@@ -374,7 +374,7 @@ static void test_timing(void)
     radio_tx.on = 0;
     tx_seen = 0;
     replay_on = 1;
-    CHECK_EQ(morse_play_refused(), STR_MORSE_REPLAY_PLAYING);
+    CHECK_EQ(morse_play_refused(), STR_MPLAY_REPLAY_PLAYING);
     replay_on = 0;
     morse_play_open(0);
 }

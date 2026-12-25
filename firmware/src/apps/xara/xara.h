@@ -7,7 +7,7 @@
  * The task is the library's only caller. It lends the library the app's
  * RAM (app_kit_spans: about 7 MB in three spans, the heap a station needs,
  * sbx_xara_heap_need), takes the receive audio (the DSP's 16 kHz feed,
- * radio_audio_use RADIO_AUDIO_XARA, as ARDOP does) to 12 kHz (the
+ * the radio kit's kit_rx_audio) to 12 kHz (the
  * resampler sstv_pic.c has) in blocks of XARA_BLK, and runs the modem on
  * them: the samples are its clock (while a frame of ours is on the air,
  * the task's own 10 ms: the modem hears silence).

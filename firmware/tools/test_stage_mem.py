@@ -227,6 +227,25 @@ def test_apps():
     ok(len(bad) == 1 and "not all of it" in bad[0], "an app with APP.BIN's room refused")
 
 
+def test_launch():
+    """the launch block (relations to the board, not its address): free in a
+    program as built; lent, not kept, used or moved into the stacks: refused"""
+    lo, size = B["RAM_LAUNCH"], B["RAM_LAUNCH_SIZE"]
+    good = [(lo, None, "__kit_high_end"), (lo - 0x100, 0x100, "ring"), (lo + size, 4, "after")]
+    ok(stage_mem.check_launch(B, good, [], "X.elf") == [], "a program that keeps off it passes")
+    ok(stage_mem.check_launch(B, [(lo + size, None, "__kept_end")], [], "APP.BIN") == [], "kept from load passes")
+
+    def one(syms, secs, words, b=B):
+        bad = stage_mem.check_launch(b, syms, secs, "X.elf")
+        ok(len(bad) == 1 and words in bad[0], "%s refused: %s" % (words, bad))
+
+    one([(lo + 1, None, "__kit_high_end")], [], "lends")
+    one([(lo, None, "__kept_end")], [], "from \"load\"")
+    one([(lo + 8, 4, "own")], [], "own at")
+    one([], [(".highram", lo - 8, 16, {"ALLOC"})], "section .highram")
+    one([], [], "between the log and the stacks", dict(B, RAM_LAUNCH=B["RAM_STACK"] - size + 4))
+
+
 def test_rules():
     """every app src/Makefile builds (APPS) has the check on its own ELF
     in its image rule, as XARA.BIN's"""
@@ -242,6 +261,7 @@ def test_rules():
 
 
 test_header()
+test_launch()
 test_app_bin()
 test_sections()
 test_boot()

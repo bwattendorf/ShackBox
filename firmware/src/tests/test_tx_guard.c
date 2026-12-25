@@ -166,7 +166,7 @@ static void not_amateur(void)
     /* the ones the audit names */
     CHECK_EQ(tx_guard_freq(MHZ(121.5), RADIO_AM, 0), TXG_OUT_OF_BAND);     /* aviation emergency */
     /* the airband: no allocation holds any of it, and MENU > DIGITAL >
-     * ACARS's channels (app/acars_msg.c) are refused in every mode, the
+     * ACARS's channels (apps/acars/acars_msg.c) are refused in every mode, the
      * digital modulator's too: the receive-only page could not transmit
      * there even if something keyed */
     CHECK_EQ(tx_guard_band_of(MHZ(108.0), MHZ(137.0)), -1);

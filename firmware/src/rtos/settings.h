@@ -399,7 +399,7 @@ struct settings {
     /* 631: VOICE_START_OFF (1): NB, NR and notch OFF at every start;
      * anything else (0, the default): as they were left */
     uint8_t vs_funcs_start;
-    /* 632..634: SET > DV Modes > dPMR (app/dpmr_ui.c): 1 voice muted (0,
+    /* 632..634: SET > DV Modes > dPMR (apps/dpmr/dpmr_ui.c): 1 voice muted (0,
      * the default: voice on); 1 inverted polarity (0 normal); the channel
      * 1..16 of dPMR446 (0 or out of range: as before, the frequency the
      * radio was on, else 1) */
@@ -749,6 +749,7 @@ int settings_cp_unsaved(void);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */
+int settings_flush(void);                /* settings_save if a change is not on the card yet: an app going back */
 int settings_save(void);
 void settings_get(struct settings *s);  /* any task */
 /* any task; a change is saved SAVE_DELAY_MS after the last one

@@ -118,7 +118,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 | Scanner groups, codes, AUTO, cellular block | Coming | `SCANNER.CSV` groups and times, a CODE column, AUTO channels. Receive only ([SCAN > SCANNER](#scan--scanner)) |
 | Morse trainer (DIGITAL > MORSE) | Coming | Generator, echo trainer, Koch lessons, a game and a BOOK view. Speaker only, never keys ([MORSE](#morse)) |
 | PRESETS page | Coming | One touch sets frequency, mode and filter and opens that page; it never touches transmit or power ([PRESETS](#presets)) |
-| WEATHER page | Coming | The page is there, but this release fetches nothing yet ([WEATHER](#weather)) |
+| WEATHER | Coming | Fetches over Wi-Fi while it is open; not yet checked on a radio ([WEATHER](#weather)) |
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
 | Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
@@ -129,7 +129,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 | Phone keyboard (`/kbd`) | Coming | Type into the field open on the radio from a phone or computer on the same Wi-Fi. Not yet tried from a phone ([Phone keyboard](#phone-keyboard)) |
 | Bluetooth SEARCH and PAIR | Beta | Find and pair a new device from ShackBox. On a radio a keyboard was found and paired (the module cannot connect to it: use the phone keyboard); a new headset not yet tried ([SET > Bluetooth Set](#set--bluetooth-set)) |
 | Wi-Fi console password | Coming | The web pages and the network console (port 7050) stay closed until `CONSOLE_PASSWORD` is set; `md` works over USB only ([Console password](#console-password)) |
-| FreeDV | Not in this release | It comes later as its own app (`APPS\FREEDV.BIN`) |
+| FreeDV | Beta, receive | Its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`): 700D, 700E, 1600. On the radio it starts, runs and comes back; no signal decoded off the air yet. Transmit is locked until its bench check |
 
 ---
 
@@ -405,8 +405,8 @@ the **Beta bug report** form:
 - **Online services send data about you.** PSKReporter spotting sends
   your call and a 4-character grid square to a public website, but only
   if you turn it ON (it starts OFF; see [PSKReporter](#pskreporter)). The
-  WEATHER page fetches nothing in this release; when it does, it will send
-  your position to the US National Weather Service.
+  WEATHER app, while it is open with Wi-Fi joined, sends your position to
+  the US National Weather Service.
 - **Automatic control (BBS, digipeater).** A packet mailbox that answers
   calls unattended runs under automatic control (FCC 97.221 in the US),
   which is allowed only on certain bands and sub-bands. ShackBox's BBS
@@ -1462,16 +1462,21 @@ bench only** (locked).
 
 ### MENU 2 > DIGITAL
 
-MENU 2 > DIGITAL holds the digital modes and ShackBox's own pages as four
+MENU 2 > DIGITAL holds the digital modes and ShackBox's own pages as six
 pages of tiles, a group a page (turn the MAIN dial or touch a page number
 for the next):
 
 | Page | Tiles |
 |---|---|
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
-| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, DR, HOME |
-| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, JS8 |
+| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
+| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
+
+A tile that is a card app says **not installed** when its file is not in
+`\IC-705\APPS` on the card; touch it and the page says which file to copy.
 
 Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
@@ -1515,14 +1520,14 @@ DIGITAL > RTTY: an RTTY decoder (the radio in RTTY, USB or LSB). **SHIFT**,
 **BAUD** (45.45, 50, 75, 100), **REV** (reverse), **UOS** (unshift on
 space), **CLEAR**. **TX** opens a line to send (A-Z, 0-9 and a few signs,
 63 at most; OK sends it): HF only, USB or LSB, with the page's mark, shift,
-baud and REV. Status: receive **Tested on the radio** (the page; earlier
+baud and REV. A card app (`RTTY.BIN`), from `\IC-705\APPS`. Status: receive **Tested on the radio** (the page; earlier
 build). RTTY transmit: **Transmit: bench only**.
 
 #### PSK
 
 DIGITAL > PSK: PSK31 and PSK63 receive (the radio in USB or LSB). **MODE**
 (PSK31 or PSK63), **AFC**, **SQL**, **CLEAR**; IMD and quality shown.
-Status: **PC-tested, radio check pending**.
+A card app (`PSK.BIN`), from `\IC-705\APPS`. Status: **PC-tested, radio check pending**.
 
 #### WSPR
 
@@ -1567,7 +1572,7 @@ answering: **Transmit: bench only** (locked).
 DIGITAL > HELL: Feld Hell and FM Hell (FSK) receive, printed as a strip.
 **MODE** (FELD, FSK, FSK-R), **AUTO**, **SLIP**, **CONTRAST**, **CLEAR**.
 The radio in USB or LSB. Status: **Tested on the radio** (the page; earlier
-build). Sending is locked.
+build). Sending is locked. A card app (`HELL.BIN`), from `\IC-705\APPS`.
 
 #### SSTV
 
@@ -1576,6 +1581,7 @@ DIGITAL > SSTV: SSTV picture receive in Martin, Scottie, Robot 36/72 and PD.
 `\SHACKBOX\SSTV\`). The radio in USB, LSB or FM. Sending is locked ("TX
 locked (bench first)"). Status: Martin: **Tested on the radio** (the page;
 earlier build); the other modes: **PC-tested, radio check pending**; none yet checked on a real SSTV signal.
+A card app (`SSTV.BIN`): save a picture you want before EXIT.
 
 #### HOME
 
@@ -1612,11 +1618,13 @@ radio check pending**.
 
 DIGITAL > NAVTEX: NAVTEX marine safety messages on 518, 490 or 4209.5 kHz,
 receive only. **TUNE**, the **MSGS**, **KINDS** and **STATIONS** views,
-**FILTER**, **AUTO SAVE** (to `\SHACKBOX\NAVTEX\`), **CLEAR**. Status: **PC-tested, radio check pending**.
+**FILTER**, **AUTO SAVE** (to `\SHACKBOX\NAVTEX\`), **CLEAR**. A card app
+(`NAVTEX.BIN`): the list is empty when you open it again, the files stay.
+Status: **PC-tested, radio check pending**.
 
 #### SAT
 
-DIGITAL > SAT: satellite passes, receive only.
+DIGITAL > SAT: satellite passes, receive only. A card app (`SAT.BIN`).
 
 - **Passes** (right): up to 8, soonest first: UP for a pass on now, then
   AOS (UTC), the highest elevation and the time to AOS. Grey names:
@@ -1708,7 +1716,8 @@ stations on 80 m and gave the frequency back).
 
 #### FOX
 
-DIGITAL > FOX: fox hunting, the hound's side, receive only.
+DIGITAL > FOX: fox hunting, the hound's side, receive only. A card app
+(`FOX.BIN`).
 
 - **RUN / PAUSE:** a reading a second: the S-meter, the scope's level at the
   tuned frequency, the GPS position and time, ATT and the RF gain.
@@ -1732,7 +1741,8 @@ real hunt). The fox (transmitter) side is not built.
 
 DIGITAL > ACARS: aircraft text messages on the VHF airband (AM), receive
 only. Opening it tunes the last ACARS channel (131.550 MHz at first) in AM;
-leaving puts the radio back.
+leaving puts the radio back. A card app (`ACARS.BIN`): the list is empty when
+you open it again.
 
 - The list, newest first: UTC, registration, flight, label, text. Amber
   "BCS!" marks a message that failed its check; cyan, one with a position.
@@ -1808,7 +1818,8 @@ yet. Status: **PC-tested, radio check pending**.
 DIGITAL > POCSAG: pager messages on an FM channel, receive only (every
 keying refused while it is open). If the radio was in FM the page stays on
 that frequency; otherwise it tunes DAPNET's amateur paging channel,
-439.9875 MHz.
+439.9875 MHz. A card app
+(`POCSAG.BIN`), from `\IC-705\APPS`.
 
 - The list: UTC, RIC (the pager's address), F (function), BAUD, the text;
   amber ERR! where codewords could not be put right; TONE for a tone-only
@@ -1824,7 +1835,8 @@ forbidden in many countries. Status: **PC-tested, radio check pending**.
 #### AIS
 
 DIGITAL > AIS: ships' AIS messages on 161.975 MHz (channel A) or 162.025 MHz
-(B), as a list and a radar, receive only. **Not for navigation.**
+(B), as a list and a radar, receive only. **Not for navigation.** A card app
+(`AIS.BIN`), from `\IC-705\APPS`.
 
 - The list: MMSI, NAME, POSITION, COG SOG, AGE (grey: not heard for 10
   minutes). Touch a row for the ship's details.
@@ -1919,7 +1931,8 @@ simulator: the key row runs off the right edge of the screen.
 #### MORSE
 
 DIGITAL > MORSE (also on MENU 3): a Morse trainer and game. It plays a
-side tone through the speaker only and **never keys the radio**.
+side tone through the speaker only and **never keys the radio**. A card app
+(`MORSE.BIN`).
 
 - **GEN:** practice text: random groups, the Koch lesson's characters,
   made-up call signs, common words, abbreviations and Q-codes, or your own
@@ -1959,18 +1972,19 @@ pending** (simulator only so far).
 
 DIGITAL > WEATHER: the forecast, alerts (the worst first, in red or
 amber), the conditions now and space weather (solar flux, K index), for
-the US only (the National Weather Service and NOAA SWPC). **This release
-fetches nothing**: the page reads a cached file,
-`\SHACKBOX\CONFIG\WEATHER.BIN`, and with none it says why there is no
-data. Receive and Wi-Fi only. Status: **PC-tested, radio check pending**
+the US only (the National Weather Service and NOAA SWPC). A card app
+(`WEATHER.BIN`), from `\IC-705\APPS`. While it is open, with Wi-Fi set up and
+the GPS's time known, it fetches the data; **this sends your position to the
+National Weather Service** (4 decimals). It keeps the last answer in
+`\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh data. Status: **PC-tested, radio check pending**
 (simulator only so far).
 
 #### OLIVIA
 
 DIGITAL > OLIVIA: an Olivia receiver. Put the radio in USB; the decoded
 text runs in the box, newest at the bottom. The top line shows the mode,
-the audio band, and whether the receiver is locked or searching. While
-the page is open FT8 receive gives way (they share one work area).
+the audio band, and whether the receiver is locked or searching. A card
+app (`OLIVIA.BIN`), from `\IC-705\APPS`: FT8 does not decode while it is open.
 
 - **MODE** steps 8/250, 8/500, 16/500, 32/1000, 4/250 and 16/1000 (tones
   and bandwidth in Hz).
@@ -1989,11 +2003,11 @@ pending**; TX: **Transmit: bench only** (locked).
 
 #### JS8
 
-DIGITAL > JS8 (page 4, Tools): JS8 keyboard chat. JS8 runs as a card
+DIGITAL > JS8 (page 5, More decoders): JS8 keyboard chat. JS8 runs as a card
 app, `\IC-705\APPS\JS8.BIN`, because its receiver needs 0.2 to 1.6 MB
-of memory, more than ShackBox has free. The page says so; **START** hands
+of memory, more than ShackBox has free. The tile hands
 the radio over to JS8.BIN (checked whole first, as APPS does), and
-**EXIT** in JS8.BIN brings ShackBox back on this page, band and mode.
+**EXIT** in JS8.BIN brings ShackBox back on DIGITAL, on the same band and mode.
 JS8.BIN is built with the firmware (`build/apps/JS8.BIN`); copy it to
 `\IC-705\APPS` on the card.
 
@@ -2025,8 +2039,10 @@ pending**; TX: **Transmit: bench only** (locked).
 
 #### ARDOP
 
-DIGITAL > ARDOP: one ARDOP ARQ session (a link to one other station).
-Opening the page starts the receiver; closing it ends a session in order.
+DIGITAL > ARDOP: one ARDOP ARQ session (a link to one other station), an app
+of its own (`ARDOP.BIN`, from `\IC-705\APPS`).
+Opening it starts the receiver; EXIT ends a session in order (its DISC and CW
+ID first, up to 20 seconds), then ShackBox comes back.
 It never answers calls by itself.
 
 - **CALL** types the station to call (`CALL` or `CALL-SSID`).
@@ -2051,7 +2067,8 @@ the air. Status: **PC-tested, radio check pending**; transmit:
 #### WINLINK
 
 DIGITAL > WINLINK: Winlink mail, kept on the card in `\SHACKBOX\WINLINK`
-(one file a message; the folder is private: it is your mail).
+(one file a message; the folder is private: it is your mail). An app of its
+own (`WINLINK.BIN`, from `\IC-705\APPS`); it joins your Wi-Fi itself.
 
 - **INBOX**, **OUTBOX**, **SENT**: the box listed, newest first. A touch
   on a row opens the message: **DELETE** removes it; on a reply to a
@@ -2063,7 +2080,7 @@ DIGITAL > WINLINK: Winlink mail, kept on the card in `\SHACKBOX\WINLINK`
 - **ROUTE**: the Winlink server (CMS) over Wi-Fi, or an RMS gateway over
   ARDOP (its call typed).
 - **PASS** types your Winlink password. It is kept in memory only: never
-  on the card, never in the log, gone at power-off. An empty one forgets
+  on the card, never in the log, gone at EXIT. An empty one forgets
   it.
 - **CONNECT** starts the session (**STOP** while it runs): the outbox
   goes and new mail comes in. Messages over 64 KB are left at the server.
@@ -2077,10 +2094,11 @@ and the simulator; never connected to Winlink from a radio); ARDOP route:
 #### WL GW
 
 DIGITAL > WL GW (WL GATEWAYS): Winlink gateways, nearest first (from the
-GPS, else your grid), with distance, bearing, mode and the list's age.
+GPS, else your grid), with distance, bearing, mode and the list's age. An app
+of its own (`WLGW.BIN`, from `\IC-705\APPS`).
 
 - A touch on a row **tunes** the receiver to that gateway (USB data, or
-  FM). It never keys.
+  FM). It never keys, and ShackBox stays there after EXIT.
 - **BAND** and **MODE** filter the list.
 - **REFRESH** fetches the list over Wi-Fi with your own Winlink API key
   (HTTPS; refused before the key is sent if the server cannot be
@@ -2144,8 +2162,19 @@ DIGITAL > APPS: programs that run in ShackBox's place, from
 size, or why it is refused (each file is checked whole before it is
 listed). Touch one, then **START**: ShackBox saves its settings and hands
 the radio to the app. **EXIT** in the app brings ShackBox back on the
-same frequency, mode and page. **RELOAD** reads the folder again. Nothing
-is written to the radio's flash: an app is loaded into memory each time.
+same frequency, mode and page. **RELOAD** reads the folder again. More apps
+than fit: turn **MULTI**. Nothing is written to the radio's flash: an app is
+loaded into memory each time.
+
+**Pages that are apps (beta.4).** NAVTEX, ACARS, FOX and SAT are now files of
+their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
+the page opens after a few seconds, while the radio loads it; EXIT comes back
+to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
+HAMCLOCK in 3, JS8, JT9, CW SKIM and WEFAX in 5, FREEDV in 6 (Digital voice).
+Keep the files on the card, from the
+same release as APP.BIN. While such a page is open, the rest of ShackBox stops
+(FT8 decoding, the web page, the hotspot, APRS beacons), and Transmit is OFF
+when you come back. Status: **PC-tested, radio check pending**.
 
 The first app is **XARA.BIN**, the XARA ARQ modem (it needs more memory
 than ShackBox can spare beside its other pages). An app marked "may
@@ -2193,7 +2222,9 @@ volume knob: **the squelch must be open**. Status of all three:
 The last row of SET > DV Modes: dPMR calls heard, receive only (every
 keying refused while it is open). It stays on the frequency if the radio
 was in FM or a DV mode, otherwise it tunes dPMR446 channel 1 (446.103125
-MHz).
+MHz). A card
+app (`DPMR.BIN`), from `\IC-705\APPS`; DIGITAL > Digital voice has its
+tile too.
 
 - The call now (calling ID > called ID, voice or data, frames, EMERGENCY),
   the last 8 calls, and the channel code heard.
@@ -2218,7 +2249,8 @@ on ShackBox; transmit: **Transmit: bench only**.
 The hotspot (MENU 2 > DV GW) links D-STAR, DMR, YSF and M17 networks; its
 RF transmit to a handheld is locked (see [DV GW](#dv-gw-hotspot)). P25
 and NXDN networks, and the 705 as an MMDVM modem, are not built. FreeDV is
-not in this release: it comes later as its own app (`APPS\FREEDV.BIN`).
+its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`); its transmit is
+locked.
 
 ### Instant replay
 
@@ -2822,8 +2854,8 @@ These are the release notes' known issues for v0.6.0-beta.0.
 - **Two call fields:** SET > My Station's call (FT8, APRS, KEYER,
   PSKReporter and others) and SET > DV My Station's call are kept apart:
   set both.
-- **FreeDV** is not in this release. It comes later as its own app
-  (`APPS\FREEDV.BIN`).
+- **FreeDV** is its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`).
+  No signal decoded off the air yet; its transmit is locked.
 
 ### Recovering from a crash or hang
 
@@ -2954,8 +2986,8 @@ CHIRP's generic CSV file.
 You write them. ShackBox ships no scanner, repeater or net lists.
 
 **Is FreeDV in it?**
-No. FreeDV is not in this release; it comes later as its own app
-(`APPS\FREEDV.BIN`).
+Yes, as its own app: MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`).
+Receive only for now: its transmit is locked until its bench check.
 
 **Is there a Japanese screen?**
 Yes, as a test: a machine-drafted language pack for the card.

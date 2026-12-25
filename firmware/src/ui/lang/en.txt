@@ -390,6 +390,8 @@ NAV_DIGI_GROUP_DECODERS=Decoders
 NAV_DIGI_GROUP_DATA=Data and links
 NAV_DIGI_GROUP_FIELD=Maps and field
 NAV_DIGI_GROUP_TOOLS=Tools
+NAV_DIGI_GROUP_MORE=More decoders
+NAV_DIGI_GROUP_DV=Digital voice
 NAV_DIGI_TILE_WLGW=WL GW
 NAV_DIGI_TILE_VMEM=VOICE MEM
 NAV_DIGI_TILE_KEYER=CW MEM
@@ -1783,7 +1785,7 @@ SSTV_THE_SIGNAL_S_SYNC=The signal's sync was lost: listening for the next VIS
 SSTV_PICTURE_DONE_LISTENING_FOR=Picture done: listening for the next VIS
 SSTV_LISTENING_FOR_A_VIS=Listening for a VIS: Martin, Scottie, Robot 36/72, PD
 
-# src/app/navtex_ui.c
+# src/apps/navtex/navtex_ui.c
 NAVTEX_KINDS=KINDS
 NAVTEX_STATIONS=STATIONS
 NAVTEX_ALL=ALL
@@ -1816,7 +1818,7 @@ NAVTEX_RECEIVING_A_MESSAGE=Receiving a message
 NAVTEX_IN_STEP_WAITING_FOR=In step: waiting for ZCZC
 NAVTEX_HUNTING_FOR_PHASING_STATIO=Hunting for phasing: stations send on a schedule
 
-# src/app/sat_ui.c
+# src/apps/sat/sat_ui.c
 SAT_SAT=SAT
 SAT_AOS=AOS
 SAT_MAX=MAX
@@ -1952,7 +1954,7 @@ REPLAY_OFF=OFF
 REPLAY_S_NO_ROOM=%d s: no room
 REPLAY_S=%d s
 
-# src/app/fox_ui.c
+# src/apps/fox/fox_ui.c
 FOX_TRACK_LINES=%s\\%s: %u lines%s
 FOX_RUN_HINT=RUN: a reading a second to the map and %s. Receive only.
 FOX_STILL_WRITING=FOX: still writing the\nlast track to the card
@@ -1990,7 +1992,7 @@ FOX_CARD_ERROR=Card error
 FOX_LOGGING=Logging...%s
 FOX_NO_GPS_FIX_NO_MAP=No GPS fix: no map yet
 
-# src/app/acars_ui.c
+# src/apps/acars/acars_ui.c
 ACARS_CANNOT_TUNE=ACARS: the radio cannot\nreceive AM there
 ACARS_LIST=LIST
 ACARS_READ=READ
@@ -2157,7 +2159,7 @@ EMG_CLOCK_GPS=GPS
 EMG_STATUS=%d nets  %lu.%03lu MHz  %s
 EMG_LOG_LINE=Logged %d (card %u), last %s%s
 EMG_CARD_TROUBLE=  card error
-# src/app/pocsag_ui.c
+# src/apps/pocsag/pocsag_ui.c
 POCSAG_CANNOT_TUNE=POCSAG: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives
 POCSAG_LIST=LIST
 POCSAG_READ=READ
@@ -2186,7 +2188,7 @@ POCSAG_NO_SAMPLES=No discriminator samples (ShackBox's DSP program?)
 POCSAG_COUNTS=batches %lu  pages %lu  bad codewords %lu  CPU %d.%d%%
 POCSAG_CARD_ERROR=  card error
 POCSAG_INFO=%lu.%04lu MHz   %d kept   %lu other RIC   %u saved%s
-# src/app/ais_ui.c
+# src/apps/ais/ais_ui.c
 AIS_CANNOT_TUNE=AIS: needs ShackBox's DSP\nprogram, and 162 MHz\nthe radio receives
 AIS_LIST=LIST
 AIS_RADAR=RADAR
@@ -2214,7 +2216,7 @@ AIS_NO_SAMPLES=No discriminator samples (ShackBox's DSP program?)
 AIS_COUNTS=bursts %lu  short %lu  card lost %lu  CPU %d.%d%%
 AIS_CARD_ERROR=  card error
 AIS_INFO=%lu.%03lu MHz   ships %d   messages %lu   saved %lu%s
-# src/app/dpmr_ui.c
+# src/apps/dpmr/dpmr_ui.c
 DPMR_CANNOT_TUNE=dPMR: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives
 DPMR_CHAN=CH
 DPMR_VOICE=VOICE
@@ -2611,9 +2613,11 @@ APPS_NONE=No apps on the card. With a PC, copy one (XARA.BIN) into the APPS fold
 APPS_PICK=Touch an app, then START. EXIT in the app comes back here.
 APPS_STARTING=Starting %s...
 APPS_NOT_STARTED=%s not started: %s
+APPS_NOT_INSTALLED=%s is not installed. Copy it from the release's IC-705 / APPS folder to the same folder on the card, then START.
+APPS_NOT_INSTALLED_TILE=not installed
 APPS_REFUSED=refused: %s
 APPS_TX=may transmit (locked until bench-checked)
-# src/app/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
+# src/apps/morse/morse_ui.c, morse_run.c, morse_play.c: MENU > DIGITAL > MORSE
 MORSE_TAB_GEN=GEN
 MORSE_TAB_ECHO=ECHO
 MORSE_TAB_KOCH=KOCH
@@ -2667,8 +2671,8 @@ MORSE_FILE_PROSIGN=an unknown prosign
 MORSE_FILE_TOO_BIG_CARD=File too big: 32 KB at most
 MORSE_GAME_OVER=Game over
 MORSE_GAME_BEST=Game over: a new best
-MORSE_NOT_TRANSMITTING=Not while transmitting
-MORSE_REPLAY_PLAYING=Instant replay is playing
+MPLAY_NOT_TRANSMITTING=Not while transmitting
+MPLAY_REPLAY_PLAYING=Instant replay is playing
 MORSE_ROW_KEYER=Keyer
 MORSE_ROW_WPM=Speed
 MORSE_ROW_FARNSWORTH=Farnsworth (characters)
@@ -2863,13 +2867,22 @@ UPD_N_SHORT=the download was cut short
 UPD_N_BAD_ANSWER=the server's answer was not understood
 UPD_N_UNKNOWN=no reason given
 
-# src/app/js8_go.c: MENU 2 > DIGITAL > JS8, the card app JS8.BIN started
+# src/app/app_go.c: MENU 2 > DIGITAL, a tile whose page is a card app: JS8.BIN started
 MENU_JS8=JS8
 NAV_DIGI_JS8=JS8
 NAV_DIGI_JS8_RECEIVE_SEND=JS8 receive (card app); send TX-locked
-JS8_GO_ABOUT=JS8 runs as a card app, JS8.BIN in the card's APPS folder (its receiver needs more memory than ShackBox has free). START hands the radio to it; EXIT there comes back here. Radio in USB; slots need the GPS's time. Receive PC-tested only; TX locked (bench check first).
-JS8_GO_START=START
-JS8_GO_STARTING=Starting JS8.BIN ...
+NAV_DIGI_CWSKIM=CW SKIM
+NAV_DIGI_CWSKIM_WHAT=many CW signals read at once (card app)
+NAV_DIGI_WEFAX=WEFAX
+NAV_DIGI_WEFAX_WHAT=weather fax charts on HF (card app)
+NAV_DIGI_JT9=JT9
+NAV_DIGI_JT9_WHAT=JT9 receive, 1 minute slots (card app)
+NAV_DIGI_XARA=XARA
+NAV_DIGI_XARA_WHAT=ARQ data link (card app); send TX-locked
+NAV_DIGI_HAMCLOCK=HAMCLOCK
+NAV_DIGI_HAMCLOCK_WHAT=world map, propagation and DX (card app)
+NAV_DIGI_FREEDV=FREEDV
+NAV_DIGI_FREEDV_WHAT=digital voice on HF (card app); send TX-locked
 
 # src/app/cp_ui.c: MENU > DIGITAL > CODE PLUG (cp_ui.h)
 CP_ZONES=ZONES

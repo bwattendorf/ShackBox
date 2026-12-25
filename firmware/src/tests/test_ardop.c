@@ -2,7 +2,7 @@
  * ardop_id.c, gen_tx.c and tx_guard.c as they are and the library's
  * session stood in for (its own tests are shackbox-modes' crates/ardop):
  * the task made when the page opens and gone when it closes (heap and
- * audio feed as before); the library cleared before its first call, set
+ * audio feed as before); set
  * up with our call and never answering calls; the 16 kHz feed at 12 kHz
  * to the demodulator, not while our own frame is on the air; CONNECT's
  * refusals (Transmit OFF, the bench lock, no touch, a bad call or
@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include "lib.h"
 #include "radio.h"
+#include "kit_radio.h"
 #include "settings.h"
 #include "tx_guard.h"
 #include "modes.h"
@@ -39,10 +40,13 @@ void say(const char *fmt, ...) { (void)fmt; }
 static struct settings set;
 void settings_get(struct settings *s) { *s = set; }
 
-static int audio_users;
-void radio_audio_use(int who, int on)
+/* the kit's receive audio (apps/kit/kit_radio.h) */
+static void (*audio_taker)(int16_t s);
+int kit_rx_audio(int rx, void (*take)(int16_t s))
 {
-    audio_users = on ? audio_users | who : audio_users & ~who;
+    CHECK_EQ(rx, KIT_RX_MAIN);
+    audio_taker = take;
+    return 0;
 }
 
 static int asks;
@@ -73,11 +77,10 @@ int radio_tx_audio_feed(const int16_t *s, int n)
 int play_ahead_ms(void) { return ahead_ms; }
 
 /* ---- the library, a stand-in: a little ARQ that the test moves on */
-static int lib_cleared, lib_inits, lib_listen = 1, lib_state = -1, lib_bw, lib_pushed, lib_aborts;
+static int lib_inits, lib_listen = 1, lib_state = -1, lib_bw, lib_pushed, lib_aborts;
 static int lib_frame_ready, lib_frame_left, lib_frames_heard, lib_pushed_on_air;
 static char lib_call[16], lib_target[16];
 static int lib_events[16], lib_ev_n;
-static int lib_called_before_clear;
 
 static void lib_event(int ev)
 {
@@ -85,16 +88,9 @@ static void lib_event(int ev)
         lib_events[lib_ev_n++] = ev;
 }
 
-void ardop_mem_clear(void)
-{
-    lib_cleared++;
-}
-
 int sbx_ardop_init(const char *mycall, int bandwidth_hz, int forced)
 {
     (void)forced;
-    if (!lib_cleared)
-        lib_called_before_clear++;
     lib_inits++;
     if (!mycall || !*mycall)
         return -1;
@@ -154,8 +150,6 @@ int sbx_ardop_read(uint8_t *out, int max)
 int sbx_ardop_tx_pending(void) { return lib_pending; }
 int sbx_ardop_state(void)
 {
-    if (!lib_cleared)
-        lib_called_before_clear++;
     return lib_state;
 }
 int sbx_ardop_event(void)
@@ -284,12 +278,11 @@ static void open_close(void)
     CHECK_EQ(ardop_open(), 0);
     CHECK(task != 0);
     run_ticks(3);
-    CHECK_EQ(lib_cleared, 1);           /* before the library's first call */
-    CHECK_EQ(lib_called_before_clear, 0);
     CHECK_STR(lib_call, "N0CALL");      /* our call, upper case */
     CHECK_EQ(lib_bw, ARDOP_BW_DEFAULT);
     CHECK_EQ(lib_listen, 0);            /* never answers calls by itself */
-    CHECK(audio_users & RADIO_AUDIO_ARDOP);
+    CHECK(audio_taker == ardop_rx_sample);
+    CHECK(ardop_busy());
     CHECK_EQ(s_now().state, ARDOP_IDLE);
     CHECK(!s_now().no_call);
     /* 16 kHz in, 12 kHz to the demodulator */
@@ -305,12 +298,12 @@ static void open_close(void)
     run_ticks(3);
     CHECK_EQ(task, 0);
     CHECK_EQ(host_heap_used, used - 0);
-    CHECK(!(audio_users & RADIO_AUDIO_ARDOP));
+    CHECK(!audio_taker);
+    CHECK(!ardop_busy());
     CHECK_EQ(s_now().state, ARDOP_OFF);
-    /* again: made again, the memory not cleared twice */
+    /* again: made again */
     CHECK_EQ(ardop_open(), 0);
     run_ticks(2);
-    CHECK_EQ(lib_cleared, 1);
     ardop_close();
     run_ticks(3);
     CHECK_EQ(task, 0);
@@ -502,14 +495,16 @@ static void page_closed(void)
     run_ticks(2);
     asks0 = asks;
     ardop_close();
-    for (int i = 0; i < 1500 && task; i++)
+    CHECK(ardop_busy());                /* an app going back waits: the DISC and the ID first */
+    for (int i = 0; i < 1500 && ardop_busy(); i++)
         tick();
     CHECK_EQ(task, 0);
     CHECK_EQ(asks, asks0 + 2);          /* the DISC and the ID */
     CHECK_EQ(ardop_tx_id_state(), ARDOP_ID_SENT);
     CHECK(!tx_guard_ardop_in_session());
     CHECK(!radio_tx.on);
-    CHECK(!(audio_users & RADIO_AUDIO_ARDOP));
+    CHECK(!audio_taker);
+    CHECK(!ardop_busy());
 
     /* the far station never ends it: aborted at ARDOP_CLOSE_MS, no ID */
     fresh("N0CALL");

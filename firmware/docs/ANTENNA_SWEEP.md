@@ -209,13 +209,6 @@ before step 3.
   square-law region and directivity is poorer. Bench step 2 tells how far
   off it is; a scalar open/short/load calibration at the sweep's power,
   per band, is the cheap fix if needed.
-- **The library's `antenna` crate** (`sbx_ant_*`) is not used: its sweep
-  stops after three readings over its trip (10:1 by default), and its 2:1
-  bandwidth is computed from the readings it took itself, so it cannot
-  express Bruce's "over 5:1, mark it and go on". The firmware computes
-  the plan, the minimum and the 2:1 bandwidth itself (sweep_tx.c,
-  host-tested). Library change suggested (not made here): a
-  mark-and-continue mode (`sbx_ant_set_trip` with "mark, don't stop", and
-  an over-limit marker in `sbx_ant_reading`), or a call that summarises
-  readings given to it (frequency, SWR x 10 or "over"), so both can share
-  one analysis.
+- **The library's `antenna` crate** was never used here (it could not mark
+  a step over 5:1 and go on, as Bruce asked) and was removed as a duplicate
+  on 2026-12-24.

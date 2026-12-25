@@ -131,6 +131,53 @@ def generator():
             lang.fnv1a = real
 
 
+def apps():
+    """ShackBox's own table: the card apps' texts out, every id, hash and
+    other text as before; and no source of ShackBox's uses an app's words"""
+    table = lang.load_english()
+    pre = lang.load_apps()
+    base = lang.base_table([("A_X", "x"), ("APP_Y", "why"), ("APPLE", "z")], ["APP_"])
+    ok(base == [("A_X", "x"), ("APP_Y", ""), ("APPLE", "z")], "an app's texts out, the ids kept")
+    _, c, _ = lang.generate(base)
+    ok('"why"' not in c and '"z"' in c and "0x%08x" % lang.fnv1a("APP_Y") in c, "its text gone, its hash there")
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "apps.txt")
+        for bad in ("SAT\n", "SAT_\n", "sat_ SAT\n", "SAT_ SAT\nSAT_ SAT\n", "SAT_ SAT X\n"):
+            with open(p, "w") as f:
+                f.write(bad)
+            try:
+                lang.load_apps(p)
+                ok(False, "apps.txt refused: %r" % bad)
+            except ValueError:
+                ok(True, "")
+        with open(p, "w") as f:
+            f.write("# c\n\nSAT_ SAT  # its page\n")
+        ok(lang.load_apps(p) == ["SAT_"], "apps.txt read")
+    src = os.path.join(lang.REPO, "src")
+    if not pre:
+        return
+    used = re.compile(r"\bSTR_(?:%s)[A-Z0-9_]*" % "|".join(pre))
+    seen = 0
+    # app/'s files that only a card app links (apps/pages.mk, not in APP_SRC)
+    with open(os.path.join(src, "Makefile"), encoding="utf-8") as f:
+        shack = set(re.findall(r"\bapp/\w+", " ".join(re.findall(r"^APP_SRC\s*[:+]?=((?:.*\\\n)*.*)", f.read(), re.M))))
+    with open(os.path.join(src, "apps", "pages.mk"), encoding="utf-8") as f:
+        theirs = set(re.findall(r"\bapp/\w+", f.read())) - shack
+    ok("app/main" in shack and "app/hell_ui" in theirs, "the files of APP.BIN and of the apps told apart")
+    for where, _, names in os.walk(src):
+        rel = os.path.relpath(where, src).replace(os.sep, "/")
+        if rel.split("/")[0] in ("apps", "tests", "sim", "build"):
+            continue
+        for n in names:
+            if n.endswith((".c", ".h")) and n not in ("str_id.h", "str_en.c", "str_en_base.c") \
+                    and "%s/%s" % (rel, n.rsplit(".", 1)[0]) not in theirs:
+                seen += 1
+                with open(os.path.join(where, n), encoding="utf-8", errors="replace") as f:
+                    m = used.search(f.read())
+                ok(m is None, "%s/%s shows %s, an app's text that ShackBox does not have" % (rel, n, m and m.group(0)))
+    ok(seen > 200, "ShackBox's sources read: %d" % seen)
+
+
 def round_trip():
     table = lang.load_english()
     english = dict(table)
@@ -140,7 +187,7 @@ def round_trip():
        "the English file read back: every key, the same text")
     ok(all(len(line.encode()) <= lang.LINE_MAX for line in text.split("\n")), "its lines fit the radio's")
     with contextlib.redirect_stdout(io.StringIO()) as out:
-        ok(lang.cmd_gen(True) == 0, "src/ui/str_id.h and str_en.c are what gen makes")
+        ok(lang.cmd_gen(True) == 0, "src/ui/str_id.h, str_en.c and lang/str_en_base.c are what gen makes")
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "LANG.TXT")
         k = table[0][0]
@@ -174,6 +221,7 @@ def main():
     formats()
     reading()
     generator()
+    apps()
     round_trip()
     print("test_lang.py: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

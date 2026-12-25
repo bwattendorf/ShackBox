@@ -1,5 +1,8 @@
 # ACARS receive (MENU > DIGITAL > ACARS)
 
+Since beta.4 the page is a card app, `\IC-705\APPS\ACARS.BIN` (`src/apps/acars`,
+docs/APP_PLATFORM.md), started by its tile.
+
 ACARS is the text link between aircraft and the ground on the VHF airband:
 2400 bit/s MSK (1200 and 2400 Hz tones) on an AM carrier, on a handful of
 channels. ShackBox decodes it from the AM receive audio the radio already
@@ -91,7 +94,7 @@ the page shows it (CPU %) once it runs there.
   back; and the whole path, synthetic ACARS audio made from the format at
   the feed's 16 kHz, through the 16 to 12 kHz filter and the real decoder
   into the list, a position and a failed BCS included).
-- The simulator: `sim/scripts/acars.txt` (made-up messages; the simulator
+- The simulator: `sim/scripts/app_acars.txt` (made-up messages; the simulator
   does not run the real decoder).
 - **Not yet on a radio**: the AM audio on the airband, the decoder on the
   ARM, its CPU time and stack.

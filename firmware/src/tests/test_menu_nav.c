@@ -74,7 +74,6 @@ static void every_page_opens(void)
     static const enum page tiles[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM, P_SCAN,
                                        P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM, P_REPLY,
                                        P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE,
-                                       P_DPMR,          /* DV MODES's last row (menu_ui.c) */
                                        P_KEYSET };      /* MENU 1's VOICE tile in CW (upstream's KEYER) */
 
     for (int p = P_NONE + 1; p < P_N; p++) {
@@ -176,12 +175,16 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_WEATHER), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's */
     CHECK_EQ(menu_nav_back(P_JS8), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_CODEPLUG), 37);        /* and CODE PLUG's, the last */
+    CHECK_EQ(menu_nav_back_row(P_CODEPLUG), 44);        /* after the card apps: CODE PLUG's */
     CHECK_EQ(menu_nav_back(P_CODEPLUG), P_DIGI);
-    CHECK_EQ(menu_nav_digi_page(P_CODEPLUG), 3);        /* the tools page, after JS8 */
-    CHECK_EQ(menu_digi_tiles[3][7], P_CODEPLUG);
-    CHECK_EQ(MENU_DIGI_N, 38);
-    CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
+    CHECK_EQ(menu_nav_digi_page(P_CODEPLUG), 3);        /* the tools page */
+    CHECK_EQ(menu_digi_tiles[3][6], P_CODEPLUG);
+    CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 45);
+    CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
+    CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
+    CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */
+    CHECK_EQ(menu_nav_back_via(P_FREEDV, P_DVM), P_DIGI);   /* that row's only */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
     CHECK_EQ(menu_nav_back_row(P_MENU1), -1);
@@ -336,9 +339,11 @@ static void digital_tiles(void)
     CHECK_EQ(menu_nav_digi_page(P_NONE), -1);
     CHECK_EQ(menu_nav_digi_page(P_SET), -1);
     CHECK_EQ(menu_nav_digi_page(P_FT8), 0);             /* the decoders first */
-    CHECK_EQ(menu_nav_digi_page(P_KEYER), MENU_DIGI_PAGES - 1);   /* KEYER: two touches from DIGITAL */
+    CHECK_EQ(menu_nav_digi_page(P_KEYER), 3);   /* KEYER: two touches from DIGITAL */
     CHECK_STR(tr_id(menu_digi_groups[0]), "Decoders");
-    CHECK_EQ(menu_digi_tiles[3][6], P_JS8);             /* JS8: Tools, its first free tile (12-24) */
+    CHECK_EQ(menu_digi_tiles[4][0], P_JS8);             /* the card apps' decoders: a page of their own */
+    CHECK_EQ(menu_nav_digi_page(P_FREEDV), MENU_DIGI_DV);       /* the voice apps under DV (Bruce, 12-25) */
+    CHECK_STR(tr_id(menu_digi_groups[MENU_DIGI_DV]), "Digital voice");
     CHECK_STR(menu_nav_name(P_JS8), "JS8");
 }
 
@@ -351,7 +356,7 @@ static void open_by_name(void)
 {
     static const enum page touchable[] = { P_MENU1, P_MENU2, P_MENU3, P_SET, P_QUICK, P_DIGI, P_GPS, P_MEM,
                                            P_SCAN, P_METER, P_SWR, P_MPAD, P_AUDIO, P_REC, P_CS, P_DVMEM,
-                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_DPMR, P_KEYSET };
+                                           P_REPLY, P_DTMF, P_PIC, P_HOTSPOT, P_REF, P_DVMODE, P_KEYSET };
     char low[48];
     int digi, n = 0;
 
@@ -378,7 +383,7 @@ static void open_by_name(void)
     CHECK_EQ(menu_nav_find("CLOCK", &digi), P_WORLD);
     CHECK_EQ(menu_nav_find("digital", &digi), P_DIGI);
     CHECK_EQ(digi, 0);
-    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 4": a tile page */
+    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 6": a tile page */
         char t[16] = "DIGITAL 1";
 
         t[8] = (char)('1' + g);
@@ -388,7 +393,7 @@ static void open_by_name(void)
     /* refused: unknown, half a name, a page past the last, a key's or an action's word */
     {
         static const char *const bad[] = { "", "x", "FT", "FT8 ", " FT8", "FT88", "none", "?", "DIGITAL 0",
-                                           "DIGITAL 5", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
+                                           "DIGITAL 7", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
                                            "START", "TX", "PTT", "TRANSMIT", "TUNE", "CQ", "REPLY", "FT8 CQ",
                                            "PC TX START", "SCOPE", "CD", "VOICE", "history" };
 

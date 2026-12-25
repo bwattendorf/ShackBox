@@ -62,8 +62,12 @@
     <ul>
       <li><strong>An app has full control of the radio's hardware.</strong> There is no sandbox. Read the
       source, or trust who built it, before you put one on your card.</li>
-      <li>The interface is the one in v0.6.0-beta.3. Beta.4 is extending it, so expect to rebuild an app
-      for each release for now.</li>
+      <li>The interface is beta.4's, still being built. Expect to rebuild an app for each release for
+      now.</li>
+      <li>New in beta.4: ShackBox can start an app with a frequency and arguments, and the app can hand
+      back a message, a contact for the log, or a new frequency. None of these can transmit.</li>
+      <li>Also new: apps tune, read the S-meter and get audio through the app kit, which names the receiver.
+      An app written that way can move to a radio with two receivers.</li>
     </ul>
   </div>
 </section>
@@ -74,8 +78,9 @@
     <ol>
       <li>Clone the <a href="https://github.com/bwattendorf/ShackBox">source</a> on Linux, or in WSL on
       Windows.</li>
-      <li>Copy the shipped app closest to yours in <code>firmware/src/apps</code>: CWSKIM for text, WEFAX for
-      pictures, JT9 for timed slots, HAMCLOCK for a display.</li>
+      <li>Copy the template, <code>firmware/src/apps/template</code>: one page with the frequency, the S-meter,
+      the audio level and an EXIT key. Then look at the shipped app closest to yours: CWSKIM for text, WEFAX
+      for pictures, JT9 for timed slots, HAMCLOCK for a display.</li>
       <li>Write the logic and its PC tests, then the screen.</li>
       <li>Build and test with <code>python3 build.py --test</code> in <code>firmware</code>.</li>
       <li>Copy the file to <code>\IC-705\APPS</code> and try it with Transmit OFF.</li>
@@ -117,9 +122,9 @@ What it needs from the radio (audio, frequency, GPS, card files): ...
 Receive only, or does it transmit: receive only
 
 Read these first: docs/MAKE_AN_APP.md (its integration spec is the set of
-rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h, and the
-shipped app closest to mine in firmware/src/apps. Follow that app's
-structure.
+rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h,
+kit_page.h and kit_radio.h, the template app in firmware/src/apps/template,
+and the shipped app closest to mine. Start from a copy of the template.
 
 Before writing code, show me a short plan: the screen layout with its keys,
 the tasks, the memory it needs, the files it reads or writes, the published
@@ -130,7 +135,9 @@ Then build it:
 1. Put the logic in files with no screen or radio calls. Write its PC tests
    first, including bad input, missing files and full buffers.
 2. Add the app_def, the screen and an EXIT key.
-3. Add the Makefile lines by copying the WEFAX app's, with its memory checks.
+3. Add its lines to firmware/src/apps/pages.mk and firmware/build.py as the
+   template's guide says, keeping the memory and stack checks. Give it a tile
+   in its DIGITAL section and an icon of its own (docs/APP_PLATFORM.md, Tiles).
 4. Run "python3 build.py --test" in firmware/ and fix what fails. Do not
    skip or weaken a test, and do not change the memory limits.
 

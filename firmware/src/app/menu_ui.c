@@ -19,16 +19,9 @@
 #include "battery_ui.h"
 #include "bt_ui.h"
 #include "cw_ui.h"
-#include "rtty_ui.h"
-#include "psk_ui.h"
 #include "aprs_ui.h"
 #include "wspr_ui.h"
 #include "bbs_ui.h"
-#include "hell_ui.h"
-#include "olivia_ui.h"
-#include "js8_go.h"
-#include "sstv_ui.h"
-#include "navtex_ui.h"
 #include "dmm_ui.h"
 #include "home_ui.h"
 #include "others_ui.h"
@@ -59,32 +52,23 @@
 #include "dtmf_ui.h"
 #include "hotspot_ui.h"
 #include "world_ui.h"
-#include "sat_ui.h"
 #include "pota_ui.h"
 #include "scout_run.h"
 #include "scout_ui.h"
-#include "fox_ui.h"
-#include "acars_ui.h"
+#include "app_go.h"
+#include "apps.h"
 #include "contest_ui.h"
 #include "emg.h"
 #include "emg_ui.h"
-#include "pocsag_ui.h"
-#include "ais_ui.h"
-#include "dpmr_ui.h"
 #include "rptdir_ui.h"
 #include "cp_ui.h"
 #include "preset_ui.h"
-#include "wx_ui.h"
 #include "vmem_ui.h"
-#include "ardop_ui.h"
-#include "wl_ui.h"
-#include "wlgw_ui.h"
 #include "usb_tx_ui.h"
 #include "apps_ui.h"
 #include "dr_ui.h"
 #include "kmem_ui.h"
 #include "fd_ui.h"
-#include "morse_ui.h"
 #include "keys.h"
 #include "menu_nav.h"
 #include "radio_ui.h"
@@ -131,7 +115,7 @@ enum icon {
     I_SCOPE, I_AUDIO, I_VOICE, I_METER, I_SWR, I_MEMORY, I_SCAN, I_MPAD, I_RECORD, I_SET,
     I_DVMEM, I_CS, I_CD, I_REPLY, I_GW, I_PICTURE, I_GPS, I_DTMF, I_PRESET, I_KEYER,
     /* MENU > DIGITAL's */
-    I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER,
+    I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER, I_DPMR,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
     I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
     I_CWMEM,                            /* KEYER's CW memories (KEY SET has the paddle) */
@@ -140,10 +124,13 @@ enum icon {
     I_DIGITAL,                          /* MENU 2's DIGITAL: bits (PRESETS has the stacked cards) */
     I_JS8,                              /* JS8: a chat bubble */
     I_CODEPLUG,                         /* CODE PLUG: a plug and its channels (RPT DIR has the mast) */
-    /* the APPS list's own (menu_ui_app_icon) */
+    /* the card apps' (app_tiles.c); the APPS list draws the same ones */
     I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
     I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
     I_JT9,                              /* JT9: nine slow tones under a minute's arc */
+    I_XARA,                             /* XARA: packets on a line, one asked for again (ARDOP has the arrows) */
+    I_HAMCLOCK,                         /* HAMCLOCK: a world map, its night side, the sun (CLOCK has the clock face) */
+    I_FREEDV,                           /* FREEDV: a voice going into bits (VOICE has the voice alone) */
 };
 
 static lv_layer_t *ilayer;
@@ -320,6 +307,17 @@ static void draw_digi_icon(enum icon ic)
         rect(8, 9, 24, 7, 1, 1);
         rect(10, 19, 5, 3, 1, 1);
         rect(25, 19, 5, 3, 1, 1);
+        break;
+    case I_DPMR:                        /* a handheld radio, and what it says as bits */
+        ln(9, 1, 9, 9, 2);
+        rect(7, 9, 12, 20, 2, 0);
+        rect(10, 13, 6, 5, 1, 1);
+        rect(23, 9, 4, 4, 1, 1);
+        rect(30, 9, 8, 4, 1, 1);
+        rect(23, 17, 8, 4, 1, 1);
+        rect(34, 17, 4, 4, 1, 1);
+        rect(23, 25, 4, 4, 1, 1);
+        rect(30, 25, 4, 4, 1, 1);
         break;
     case I_SERVER:                      /* a mailbox's machine: stacked boxes */
         for (int i = 0; i < 3; i++) {
@@ -518,6 +516,38 @@ static void draw_digi_icon(enum icon ic)
         arc(20, 11, 9, 180, 360, 2);
         ln(20, 11, 20, 4, 2);
         break;
+    case I_XARA:                        /* packets sent on, the second one asked for again */
+        rect(1, 3, 9, 9, 1, 1);
+        rect(14, 3, 9, 9, 1, 0);
+        rect(27, 3, 9, 9, 1, 1);
+        ln(18, 15, 18, 25, 2);
+        ln(18, 25, 6, 25, 2);
+        ln(6, 25, 11, 20, 2);
+        ln(6, 25, 11, 30, 2);
+        break;
+    case I_HAMCLOCK: {                  /* the world map: its frame, the gray line, the sun, the night's half */
+        static const int8_t gray[] = { 6, 25, 12, 24, 17, 18, 21, 11, 27, 6, 34, 5 };
+
+        rect(1, 2, 38, 27, 2, 0);
+        poly(gray, 6, 2);
+        rect(7, 7, 7, 7, 3, 1);
+        rect(27, 13, 4, 4, 1, 1);
+        rect(32, 18, 4, 4, 1, 1);
+        rect(24, 21, 4, 4, 1, 1);
+        break;
+    }
+    case I_FREEDV:                      /* a voice's wave going into bits */
+        ln(2, 12, 2, 18, 2);
+        ln(7, 7, 7, 23, 2);
+        ln(12, 2, 12, 28, 2);
+        ln(17, 8, 17, 22, 2);
+        rect(23, 3, 6, 6, 0, 1);
+        rect(32, 3, 6, 6, 0, 0);
+        rect(23, 12, 6, 6, 0, 0);
+        rect(32, 12, 6, 6, 0, 1);
+        rect(23, 21, 6, 6, 0, 1);
+        rect(32, 21, 6, 6, 0, 1);
+        break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -670,30 +700,6 @@ static void on_icon_draw(lv_event_t *e)
     icol = ui_c(lv_obj_has_flag(o, LV_OBJ_FLAG_USER_1) ? UI_FAINT : UI_CYAN);
     draw_icon((enum icon)ic);
 }
-
-/* the APPS list's rows (apps_ui.c): an app's picture at the row's left */
-static void on_app_icon_draw(lv_event_t *e)
-{
-    static const uint8_t pic[] = { I_APPS, I_ARQ, I_CLOCK, I_VOICE, I_JS8, I_CWSKIM, I_WEFAX, I_JT9 };  /* APPS_ICON_* (apps.h) */
-    lv_obj_t *o = lv_event_get_target(e);
-    unsigned ic = (unsigned)(uintptr_t)lv_event_get_user_data(e);
-    lv_area_t a;
-
-    lv_obj_get_coords(o, &a);
-    ilayer = lv_event_get_layer(e);
-    ix = a.x1 + 4;
-    iy = a.y1 + (lv_area_get_height(&a) - 30) / 2;
-    icol = ui_c(UI_CYAN);
-    draw_icon((enum icon)pic[ic < sizeof pic ? ic : 0]);
-}
-
-void menu_ui_app_icon(lv_obj_t *o, int icon)
-{
-    lv_obj_remove_event_cb(o, on_app_icon_draw);        /* the row's app before, if any */
-    lv_obj_add_event_cb(o, on_app_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(uintptr_t)icon);
-}
-
-/* ------------------------------------------------------------ what the pages hold */
 
 enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,
            A_MYST, A_KEYSET, A_OPEN };
@@ -917,7 +923,7 @@ static void on_page_no(lv_event_t *e)
 static void go_back(void)
 {
     enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
-    int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
+    int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR && to == P_DVM ? DVMODE_N : menu_nav_back_row(pg.at);
 
     if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {
         pg.wiz_to = P_NONE;             /* My Station or WLAN Set from the setup wizard: back to it */
@@ -1084,24 +1090,6 @@ static void build_cw(void)
     cw_ui_build(pg.root, BAR_H, go_back);
 }
 
-static void build_rtty(void)
-{
-    pg.root = frame(0, tr(STR_MENU_RTTY));
-    rtty_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_psk(void)
-{
-    pg.root = frame(0, tr(STR_MENU_PSK));
-    psk_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_navtex(void)
-{
-    pg.root = frame(0, tr(STR_MENU_NAVTEX));
-    navtex_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
-}
-
 static void build_aprs(void)
 {
     pg.root = frame(0, tr(STR_MENU_APRS));
@@ -1123,18 +1111,6 @@ static void build_bbs(void)
     bbs_ui_build(pg.root, BAR_H, go_back);
 }
 
-static void build_hell(void)
-{
-    pg.root = frame(0, tr(STR_MENU_HELL));
-    hell_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_sstv(void)
-{
-    pg.root = frame(0, tr(STR_MENU_SSTV));
-    sstv_ui_build(pg.root, BAR_H, go_back);
-}
-
 static void build_home(void)
 {
     pg.root = frame(0, tr(STR_MENU_HOME));
@@ -1148,15 +1124,7 @@ static void build_dmm(void)
     dmm_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
-/* MENU > DIGITAL > SAT: passes, sky plot, TRACK (receive only) */
 static void build_pota(void);
-/* MENU > DIGITAL > FOX: fox hunting, the hound's side (receive only) */
-static void build_fox(void)
-{
-    pg.root = frame(0, tr(STR_MENU_FOX));
-    fox_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
-}
-
 /* MENU > DIGITAL > RPT DIR: the nearest repeaters from your list (receive only) */
 static void build_rptdir(void)
 {
@@ -1169,13 +1137,6 @@ static void build_codeplug(void)
 {
     pg.root = frame(0, tr(STR_MENU_CODEPLUG));
     cp_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
-}
-
-/* MENU > DIGITAL > WEATHER: the cached forecast (nothing fetched) */
-static void build_weather(void)
-{
-    pg.root = frame(0, tr(STR_MENU_WEATHER));
-    wx_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
@@ -1192,35 +1153,12 @@ static void build_vmem(void)
     vmem_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
-/* MENU > DIGITAL > ARDOP: the ARQ session (keys only through ardop.c: the
- * operator's CONNECT, locked until its bench check) */
-static void build_ardop(void)
-{
-    pg.root = frame(0, tr(STR_MENU_ARDOP));
-    ardop_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
-}
-
 /* MENU > DIGITAL > PC TX: the PC's USB sound on the air (keys only
  * through usb_tx.c: the operator's touch, locked until its bench check) */
 static void build_pctx(void)
 {
     pg.root = frame(0, tr(STR_MENU_PCTX));
     usb_tx_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
-}
-
-/* MENU > DIGITAL > WINLINK: mail (the CMS over Wi-Fi; over ARDOP only through
- * ardop.c's CONNECT, locked until its bench check) */
-static void build_winlink(void)
-{
-    pg.root = frame(0, tr(STR_MENU_WINLINK));
-    wl_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
-}
-
-/* MENU > DIGITAL > WL GATEWAYS: the gateway list (TUNE: the receiver only) */
-static void build_wlgw(void)
-{
-    pg.root = frame(0, tr(STR_MENU_WLGW));
-    wlgw_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > APPS: the programs in \IC-705\APPS, START hands over */
@@ -1237,25 +1175,11 @@ static void build_fd(void)
     fd_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
-/* MENU > DIGITAL > JS8: the card app JS8.BIN started (js8_go.h) */
-static void build_js8(void)
+/* a page that is a card app (app_tiles.h: JS8, NAVTEX ..): started from here */
+static void build_app(const struct app_tile *t)
 {
-    pg.root = frame(0, tr(STR_MENU_JS8));
-    js8_go_build(pg.root, BAR_H, go_back);     /* START: the card app JS8.BIN; back to the tiles */
-}
-
-/* MENU > DIGITAL > OLIVIA: receive, and a typed line sent (TX-locked) */
-static void build_olivia(void)
-{
-    pg.root = frame(0, tr(STR_MENU_OLIVIA));
-    olivia_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
-}
-
-/* MENU > DIGITAL > ACARS: aircraft messages on the airband (receive only) */
-static void build_acars(void)
-{
-    pg.root = frame(0, tr(STR_MENU_ACARS));
-    acars_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
+    pg.root = frame(0, tr_id(t->title));
+    app_go_build(pg.root, BAR_H, go_back, t, pg.via == pg.at ? (int)pg.via_from : P_NONE);
 }
 
 /* MENU > DIGITAL > CONTEST: Field Day and contest logging (never keys) */
@@ -1286,20 +1210,6 @@ void menu_ui_emergency(void)
     want(P_EMG);
 }
 
-/* MENU > DIGITAL > POCSAG: pager messages (receive only) */
-static void build_pocsag(void)
-{
-    pg.root = frame(0, tr(STR_MENU_POCSAG));
-    pocsag_ui_build(pg.root, BAR_H, go_back);      /* back to the DIGITAL list */
-}
-
-/* MENU > DIGITAL > AIS: ships heard (receive only) */
-static void build_ais(void)
-{
-    pg.root = frame(0, tr(STR_MENU_AIS));
-    ais_ui_build(pg.root, BAR_H, go_back);         /* back to the DIGITAL list */
-}
-
 /* MENU > DIGITAL > DR: D-STAR DR mode, FROM and TO (the PTT transmits) */
 static void build_dr(void)
 {
@@ -1307,24 +1217,11 @@ static void build_dr(void)
     dr_ui_build(pg.root, BAR_H, go_back);
 }
 
-/* MENU > DIGITAL > MORSE: the Morse trainer and its game (the speaker's side tone; never keys) */
-static void build_morse(void)
-{
-    pg.root = frame(0, tr(STR_MENU_MORSE));
-    morse_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
-}
-
 /* MENU > DIGITAL > KEYER: the CW keyer's memories (SEND locked: no CW keying path yet) */
 static void build_kmem(void)
 {
     pg.root = frame(0, tr(STR_MENU_KEYER));
     kmem_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_sat(void)
-{
-    pg.root = frame(0, tr(STR_MENU_SAT));
-    sat_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > POTA: POTA/SOTA activator and hunter (receive and logging only) */
@@ -1490,13 +1387,6 @@ static void build_conn(void)
     conn_ui_build(pg.root, BAR_H, go_back);           /* its return: back to SET */
 }
 
-/* SET > DV MODES > dPMR: calls heard (receive only) */
-static void build_dpmr(void)
-{
-    pg.root = frame(0, tr(STR_MENU_DPMR));
-    dpmr_ui_build(pg.root, BAR_H, go_back);
-}
-
 static void build_dvmode(void)
 {
     pg.root = frame(0, dvmode_ui_name(pg.dv_mode));
@@ -1533,29 +1423,56 @@ static void build_batt(void)
     battery_ui_build(pg.root, BAR_H, go_back);       /* its return: back to SET too */
 }
 
-/* tile @i of a page of 5 x 2 (MENU's, DIGITAL's): @name under @icon, @off
- * dimmed; @cb on a touch */
+/* a page that is a card app whose file is not on the card (apps.h) */
+static int not_installed(enum page p)
+{
+    const struct app_tile *t = app_tile(p);
+
+    return t && apps_there(app_tile_of(t->file)) == 0;
+}
+
+/* the page shows tiles that may be card apps: their files looked for, and
+ * the page built again if the answer is not the one it was built with */
+static unsigned tiles_seq;
+
+static void look_for_apps(void)
+{
+    tiles_seq = apps_there_seq();
+    apps_look();
+}
+
+enum { TILE_ON, TILE_OFF, TILE_NO_FILE };
+
+/* tile @i of a page of 5 x 2 (MENU's, DIGITAL's): @name under @icon; @off
+ * TILE_OFF dimmed, TILE_NO_FILE too and "not installed" on it (its page
+ * says what to copy); @cb on a touch */
 static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_event_cb_t cb)
 {
     lv_obj_t *t = key(pg.root, 6 + (i % 5) * 94, BAR_H + 6 + (i / 5) * 88, 88, 82, cb, (void *)(intptr_t)i), *l;
 
-    if (off) {                          /* not there yet: dim, as stock's DTMF without a mic */
+    if (off) {                          /* not there: dim, as stock's DTMF without a mic */
         ui_tile_style(t, UI_TILE_OFF);
         lv_obj_add_flag(t, LV_OBJ_FLAG_USER_1);
     }
     lv_obj_add_event_cb(t, on_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(intptr_t)icon);
     l = ui_text(t, lv_strlen(name) > 7 ? &ui_font_semi_14 : &ui_font_bold_16, off ? UI_FAINT : UI_FG,
                 name);                  /* "DV A-RPLY" fits */
-    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, off == TILE_NO_FILE ? -18 : -6);
+    if (off == TILE_NO_FILE)
+        lv_obj_align(ui_text(t, &ui_font_semi_14, UI_AMBER, tr(STR_APPS_NOT_INSTALLED_TILE)),
+                     LV_ALIGN_BOTTOM_MID, 0, -2);
     return t;
 }
 
 /* the page numbers under the tiles, @n of them, @at the one shown, a touch
- * each, 75 px apart, the last by the return key; and the return key */
+ * each, 75 px apart (60 with more than five), the last by the return key;
+ * and the return key */
 static void page_dots(int n, int at)
 {
+    int gap = n > 5 ? 60 : 75;
+
     for (int p = 0; p < n; p++) {
-        int x = 333 - (n - 1 - p) * 75;
+        int x = 333 - (n - 1 - p) * gap;
         lv_obj_t *c = ui_box(pg.root, x, 210, 34, 34), *l;
         char t[4];
 
@@ -1579,8 +1496,10 @@ static void build_menu(int m)
     for (int i = 0; i < 10; i++) {
         const struct tile_def *d = tile_at(m, i);
 
-        page_tile(i, tr_id(d->name), d->icon, d->act == A_NONE, on_tile);
+        page_tile(i, tr_id(d->name), d->icon, d->act == A_NONE ? TILE_OFF
+                  : d->act == A_OPEN && not_installed((enum page)d->page) ? TILE_NO_FILE : TILE_ON, on_tile);
     }
+    look_for_apps();
     page_dots(MENU_PAGES, m);
 }
 
@@ -1595,6 +1514,12 @@ static enum icon digi_icon(enum page p)
     case P_PSK: return I_PSK;
     case P_OLIVIA: return I_OLIVIA;
     case P_JS8: return I_JS8;
+    case P_JT9: return I_JT9;
+    case P_CWSKIM: return I_CWSKIM;
+    case P_WEFAX: return I_WEFAX;
+    case P_XARA: return I_XARA;
+    case P_HAMCLOCK: return I_HAMCLOCK;
+    case P_FREEDV: return I_FREEDV;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;
@@ -1602,6 +1527,7 @@ static enum icon digi_icon(enum page p)
     case P_ACARS: return I_PLANE;
     case P_APRS: return I_PIN;
     case P_AIS: return I_SHIP;
+    case P_DPMR: return I_DPMR;
     case P_POCSAG: return I_PAGER;
     case P_BBS: return I_SERVER;
     case P_ARDOP: return I_ARQ;
@@ -1629,6 +1555,29 @@ static enum icon digi_icon(enum page p)
     case P_APPS: return I_APPS;
     default: return I_DIGITAL;          /* a mode with no picture of its own: DIGITAL's (none: test_menu_tiles.py) */
     }
+}
+
+/* the APPS list's rows (apps_ui.c): an app's picture at the row's left */
+static void on_app_icon_draw(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    lv_area_t a;
+
+    lv_obj_get_coords(o, &a);
+    ilayer = lv_event_get_layer(e);
+    ix = a.x1 + 4;
+    iy = a.y1 + (lv_area_get_height(&a) - 30) / 2;
+    icol = ui_c(UI_CYAN);
+    draw_icon((enum icon)(uintptr_t)lv_event_get_user_data(e));
+}
+
+void menu_ui_app_icon(lv_obj_t *o, const char *file)
+{
+    const struct app_tile *t = app_tile_at(app_tile_of(file));
+
+    lv_obj_remove_event_cb(o, on_app_icon_draw);        /* the row's app before, if any */
+    lv_obj_add_event_cb(o, on_app_icon_draw, LV_EVENT_DRAW_MAIN_END,
+                        (void *)(uintptr_t)(t ? digi_icon((enum page)t->page) : I_APPS));
 }
 
 /* the name on DIGITAL's tile for row @r: the list's, shorter where it
@@ -1705,11 +1654,13 @@ static void build_digi(void)
 
         if (r < 0)
             continue;                   /* the page's empty places: no tile */
-        k = page_tile(i, digi_tile_name(r), digi_icon(menu_digi_modes[r].page), 0, on_digi_tile);
+        k = page_tile(i, digi_tile_name(r), digi_icon(menu_digi_modes[r].page),
+                      not_installed(menu_digi_modes[r].page) ? TILE_NO_FILE : TILE_ON, on_digi_tile);
         lv_obj_add_event_cb(k, on_digi_press, LV_EVENT_PRESSED, 0);
         lv_obj_add_event_cb(k, on_digi_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
     }
     page_dots(MENU_DIGI_PAGES, pg.digi);
+    look_for_apps();
 }
 
 /* the MAIN dial on DIGITAL: @steps tile pages on, or back */
@@ -2583,6 +2534,8 @@ static void list_open(int i)
     }
     if (pg.at == P_DVM) {
         if (i == DVMODE_N) {            /* the last row: dPMR, receive only */
+            pg.via = P_DPMR;            /* its EXIT: this list again */
+            pg.via_from = P_DVM;
             want(P_DPMR);
             return;
         }
@@ -2890,8 +2843,6 @@ int menu_ui_input(const struct input_event *e)
                 bt_ui_dial(counts / 4);         /* the paired list, past three */
             else if (pg.at == P_DMM)
                 dmm_ui_dial(counts / 4);        /* the alarm limit picked */
-            else if (pg.at == P_FOX)
-                fox_ui_dial(counts / 4);        /* the bearing to mark */
             else if (pg.at == P_DISP)
                 display_ui_dial(counts / 4);    /* the theme editor: a colour */
             else if (pg.at == P_HOTSPOT)
@@ -2908,13 +2859,8 @@ int menu_ui_input(const struct input_event *e)
         ft8_ui_dial(e->value);          /* MULTI: picks a decode */
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && (pg.at == P_CW || pg.at == P_RTTY || pg.at == P_PSK)) {
-        if (pg.at == P_CW)
-            cw_ui_dial(e->value);       /* MULTI: the pitch, 10 Hz a step */
-        else if (pg.at == P_RTTY)
-            rtty_ui_dial(e->value);     /* MULTI: the mark */
-        else
-            psk_ui_dial(e->value);      /* MULTI: the carrier, 2 Hz a step */
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_CW) {
+        cw_ui_dial(e->value);           /* MULTI: the pitch, 10 Hz a step */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DVMEM) {
@@ -2933,14 +2879,6 @@ int menu_ui_input(const struct input_event *e)
         bbs_ui_dial(e->value);          /* MULTI: the pick, or scrolling */
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_NAVTEX) {
-        navtex_ui_dial(e->value);       /* MULTI: the list in MSGS, else the centre */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_FOX) {
-        fox_ui_zoom(e->value);          /* MULTI: the map's range */
-        return 1;
-    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_RPTDIR) {
         rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
         return 1;
@@ -2951,6 +2889,10 @@ int menu_ui_input(const struct input_event *e)
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_PRESETS) {
         preset_ui_dial(e->value);       /* MULTI: the preset picked */
+        return 1;
+    }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_APPS) {
+        apps_ui_dial(e->value);         /* MULTI: the app picked */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_VMEM) {
@@ -2965,36 +2907,8 @@ int menu_ui_input(const struct input_event *e)
         kmem_ui_dial(e->value);
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_MORSE) {
-        morse_ui_dial(e->value);        /* MULTI: SET's value, KOCH's lesson */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
-        acars_ui_dial(e->value);        /* MULTI: the message picked */
-        return 1;
-    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_EMG) {
         emg_ui_dial(e->value);          /* MULTI: the net picked */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_POCSAG) {
-        pocsag_ui_dial(e->value);     /* MULTI: the one picked */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_AIS) {
-        ais_ui_dial(e->value);        /* MULTI: the one picked */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_HELL) {
-        hell_ui_dial(e->value);         /* MULTI: the tone, 10 Hz a step */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_OLIVIA) {
-        olivia_ui_dial(e->value);       /* MULTI: the centre, 10 Hz a step */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_SSTV) {
-        sstv_ui_dial(e->value);         /* MULTI: the saved pictures, when viewing */
         return 1;
     }
     if (e->type == INPUT_DIAL)
@@ -3019,18 +2933,8 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the alarm limit let go first */
         else if (pg.at == P_WLAN && wifi_ui_back())
             ;                           /* the list or the keyboard first */
-        else if (pg.at == P_SSTV && sstv_ui_back())
-            ;                           /* the saved pictures first */
-        else if (pg.at == P_NAVTEX && navtex_ui_back())
-            ;                           /* the messages or the filter first */
-        else if (pg.at == P_ACARS && acars_ui_back())
-            ;                           /* the reader first */
         else if (pg.at == P_EMG && emg_ui_back())
             ;                           /* the confirm screen: CANCEL */
-        else if (pg.at == P_POCSAG && pocsag_ui_back())
-            ;                           /* the reader first */
-        else if (pg.at == P_AIS && ais_ui_back())
-            ;                           /* the reader first */
         else if (pg.at == P_HOTSPOT && hotspot_ui_back())
             ;                           /* the keyboard first */
         else if (pg.at == P_PIC && pic_ui_back())
@@ -3130,6 +3034,9 @@ void menu_ui_update(int dv)
         note = 0;
     }
     fpga_look_poll();                   /* SET > Function > FPGA's answer, once looked */
+    if ((pg.at == P_DIGI || menu_no(pg.at) >= 0) && tiles_seq != apps_there_seq() && !pg.held && pg.want == P_NONE &&
+        !pg.close)
+        want(pg.at);                    /* a card app's file come or gone: its tile says so */
     if (pg.close || pg.want != P_NONE) {
         ask_close();                    /* a question over the page goes with it */
         if (pg.root)
@@ -3164,22 +3071,12 @@ void menu_ui_update(int dv)
             ft8_ui_closed();
         if (pg.at == P_CW)
             cw_ui_closed();
-        if (pg.at == P_RTTY)
-            rtty_ui_closed();
-        if (pg.at == P_PSK)
-            psk_ui_closed();
-        if (pg.at == P_NAVTEX)
-            navtex_ui_closed();
         if (pg.at == P_APRS)
             aprs_ui_closed();
         if (pg.at == P_WSPR)
             wspr_ui_closed();
         if (pg.at == P_BBS)
             bbs_ui_closed();
-        if (pg.at == P_HELL)
-            hell_ui_closed();
-        if (pg.at == P_SSTV)
-            sstv_ui_closed();
         if (pg.at == P_HOME)
             home_ui_closed();
         if (pg.at == P_METER)
@@ -3202,8 +3099,6 @@ void menu_ui_update(int dv)
             rec_ui_closed();
         if (pg.at == P_DVMODE)
             dvmode_ui_closed();
-        if (pg.at == P_DPMR)
-            dpmr_ui_closed();           /* the radio back, the listener let go: keying allowed again */
         if (pg.at == P_CS)
             cs_ui_closed();
         if (pg.at == P_DVMEM)
@@ -3224,56 +3119,34 @@ void menu_ui_update(int dv)
             world_ui_closed();
         if (pg.at == P_DMM)
             dmm_ui_closed();
-        if (pg.at == P_SAT)
-            sat_ui_closed();
         if (pg.at == P_POTA)
             pota_ui_closed();
         if (pg.at == P_SCOUT)
             scout_ui_closed();
-        if (pg.at == P_FOX)
-            fox_ui_closed();
         if (pg.at == P_RPTDIR)
             rptdir_ui_closed();         /* the search stopped, its memory back */
         if (pg.at == P_CODEPLUG)
             cp_ui_closed();             /* a question under way dropped */
         if (pg.at == P_PRESETS)
             preset_ui_closed();         /* a read under way let go, its buffer back */
-        if (pg.at == P_WEATHER)
-            wx_ui_closed();             /* the same */
         if (pg.at == P_VMEM)
             vmem_ui_closed();           /* stopped, the memory back */
-        if (pg.at == P_ARDOP)
-            ardop_ui_closed();          /* the session ended in order, then the task */
-        if (pg.at == P_WINLINK)
-            wl_ui_closed();             /* a session stopped, the memory back */
-        if (pg.at == P_WLGW)
-            wlgw_ui_closed();           /* a download stopped, the memory back */
         if (pg.at == P_PCTX)
             usb_tx_ui_closed();         /* stopped */
         if (pg.at == P_APPS)
             apps_ui_closed();
-        if (pg.at == P_ACARS)
-            acars_ui_closed();          /* the decoder stopped, the radio back */
         if (pg.at == P_CONTEST)
             contest_ui_closed();        /* the log back to the heap */
         if (pg.at == P_EMG)
             emg_ui_closed();            /* the screen and the radio put back */
-        if (pg.at == P_POCSAG)
-            pocsag_ui_closed();    /* the decoder stopped, the radio back, keying allowed again */
-        if (pg.at == P_AIS)
-            ais_ui_closed();       /* the decoder stopped, the radio back, keying allowed again */
         if (pg.at == P_DR)
             dr_ui_closed();
         if (pg.at == P_KEYER)
             kmem_ui_closed();
-        if (pg.at == P_MORSE)
-            morse_ui_closed();          /* saved, the paddle back to the keyer */
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
-        if (pg.at == P_JS8)
-            js8_go_closed();
-        if (pg.at == P_OLIVIA)
-            olivia_ui_closed();         /* a line being sent stopped, the work area let go */
+        if (app_tile(pg.at))
+            app_go_closed();
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -3287,6 +3160,8 @@ void menu_ui_update(int dv)
                 pg.wiz_to = P_NONE;     /* the wizard's way back: for the page it handed over to only */
             if (menu_no(pg.at) >= 0)
                 build_menu(menu_no(pg.at));
+            else if (app_tile(pg.at))
+                build_app(app_tile(pg.at));
             else if (pg.at == P_GPS)
                 build_gps();
             else if (pg.at == P_REF)
@@ -3317,22 +3192,12 @@ void menu_ui_update(int dv)
                 build_ft8();
             else if (pg.at == P_CW)
                 build_cw();
-            else if (pg.at == P_RTTY)
-                build_rtty();
-            else if (pg.at == P_PSK)
-                build_psk();
-            else if (pg.at == P_NAVTEX)
-                build_navtex();
             else if (pg.at == P_APRS)
                 build_aprs();
             else if (pg.at == P_WSPR)
                 build_wspr();
             else if (pg.at == P_BBS)
                 build_bbs();
-            else if (pg.at == P_HELL)
-                build_hell();
-            else if (pg.at == P_SSTV)
-                build_sstv();
             else if (pg.at == P_HOME)
                 build_home();
             else if (pg.at == P_METER)
@@ -3355,8 +3220,6 @@ void menu_ui_update(int dv)
                 build_rec();
             else if (pg.at == P_DVMODE)
                 build_dvmode();
-            else if (pg.at == P_DPMR)
-                build_dpmr();
             else if (pg.at == P_CS)
                 build_cs();
             else if (pg.at == P_DVMEM)
@@ -3377,40 +3240,22 @@ void menu_ui_update(int dv)
                 build_world();
             else if (pg.at == P_DMM)
                 build_dmm();
-            else if (pg.at == P_SAT)
-                build_sat();
             else if (pg.at == P_POTA)
                 build_pota();
             else if (pg.at == P_SCOUT)
                 build_scout();
-            else if (pg.at == P_FOX)
-                build_fox();
-            else if (pg.at == P_ACARS)
-                build_acars();
             else if (pg.at == P_CONTEST)
                 build_contest();
             else if (pg.at == P_EMG)
                 build_emg();
-            else if (pg.at == P_POCSAG)
-                build_pocsag();
-            else if (pg.at == P_AIS)
-                build_ais();
             else if (pg.at == P_RPTDIR)
                 build_rptdir();
             else if (pg.at == P_CODEPLUG)
                 build_codeplug();
             else if (pg.at == P_PRESETS)
                 build_presets();
-            else if (pg.at == P_WEATHER)
-                build_weather();
             else if (pg.at == P_VMEM)
                 build_vmem();
-            else if (pg.at == P_ARDOP)
-                build_ardop();
-            else if (pg.at == P_WINLINK)
-                build_winlink();
-            else if (pg.at == P_WLGW)
-                build_wlgw();
             else if (pg.at == P_PCTX)
                 build_pctx();
             else if (pg.at == P_APPS)
@@ -3419,14 +3264,8 @@ void menu_ui_update(int dv)
                 build_dr();
             else if (pg.at == P_KEYER)
                 build_kmem();
-            else if (pg.at == P_MORSE)
-                build_morse();
             else if (pg.at == P_FD)
                 build_fd();
-            else if (pg.at == P_OLIVIA)
-                build_olivia();
-            else if (pg.at == P_JS8)
-                build_js8();
             else if (pg.at == P_DIGI)
                 build_digi();
             else
@@ -3473,22 +3312,12 @@ void menu_ui_update(int dv)
         ft8_ui_update();
     if (pg.at == P_CW)
         cw_ui_update();
-    if (pg.at == P_RTTY)
-        rtty_ui_update();
-    if (pg.at == P_PSK)
-        psk_ui_update();
-    if (pg.at == P_NAVTEX)
-        navtex_ui_update();
     if (pg.at == P_APRS)
         aprs_ui_update();
     if (pg.at == P_WSPR)
         wspr_ui_update();
     if (pg.at == P_BBS)
         bbs_ui_update();
-    if (pg.at == P_HELL)
-        hell_ui_update();
-    if (pg.at == P_SSTV)
-        sstv_ui_update();
     if (pg.at == P_HOME)
         home_ui_update();
     if (pg.at == P_METER)
@@ -3511,8 +3340,6 @@ void menu_ui_update(int dv)
         rec_ui_update();
     if (pg.at == P_DVMODE)
         dvmode_ui_update();
-    if (pg.at == P_DPMR)
-        dpmr_ui_update();
     if (pg.at == P_CS)
         cs_ui_update();
     if (pg.at == P_DVMEM)
@@ -3533,40 +3360,22 @@ void menu_ui_update(int dv)
         world_ui_update();
     if (pg.at == P_DMM)
         dmm_ui_update();
-    if (pg.at == P_SAT)
-        sat_ui_update();
     if (pg.at == P_POTA)
         pota_ui_update();
     if (pg.at == P_SCOUT)
         scout_ui_update();
-    if (pg.at == P_FOX)
-        fox_ui_update();
-    if (pg.at == P_ACARS)
-        acars_ui_update();
     if (pg.at == P_CONTEST)
         contest_ui_update();
     if (pg.at == P_EMG)
         emg_ui_update();
-    if (pg.at == P_POCSAG)
-        pocsag_ui_update();
-    if (pg.at == P_AIS)
-        ais_ui_update();
     if (pg.at == P_RPTDIR)
         rptdir_ui_update();
     if (pg.at == P_CODEPLUG)
         cp_ui_update();
     if (pg.at == P_PRESETS)
         preset_ui_update();
-    if (pg.at == P_WEATHER)
-        wx_ui_update();
     if (pg.at == P_VMEM)
         vmem_ui_update();
-    if (pg.at == P_ARDOP)
-        ardop_ui_update();
-    if (pg.at == P_WINLINK)
-        wl_ui_update();
-    if (pg.at == P_WLGW)
-        wlgw_ui_update();
     if (pg.at == P_PCTX)
         usb_tx_ui_update();
     if (pg.at == P_APPS)
@@ -3575,13 +3384,9 @@ void menu_ui_update(int dv)
         dr_ui_update();
     if (pg.at == P_KEYER)
         kmem_ui_update();
-    if (pg.at == P_MORSE)
-        morse_ui_update();
     if (pg.at == P_FD)
         fd_ui_update();
-    if (pg.at == P_OLIVIA)
-        olivia_ui_update();
-    if (pg.at == P_JS8)
-        js8_go_update();
+    if (app_tile(pg.at))
+        app_go_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

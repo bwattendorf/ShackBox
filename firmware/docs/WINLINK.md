@@ -5,12 +5,14 @@ MENU > DIGITAL > WL GATEWAYS (the gateway list). The protocol (B2F, its
 LZHUF compression, the ;PQ:/;PR: login, the gateway list's reader and
 card file) is ShackBox's library's (shackbox-modes `crates/winlink`,
 `crates/wlgw`; `shackbox_winlink.h`, `shackbox_wlgw.h`). The firmware
-keeps the mail on the card, runs the sessions and draws the pages.
+keeps the mail on the card, runs the sessions and draws the pages. Since
+beta.4 they are card apps, WINLINK.BIN and WLGW.BIN (docs/APPS.md): each joins
+Wi-Fi itself, and nothing of them runs while ShackBox does.
 
 **Not tried on a radio yet.** Everything below runs in the host tests
 (`tests/test_wl_text.c`, `test_wl_run.c`, `test_wlgw_run.c`,
 `test_tcp_stream.c`, `test_ardop.c`) and the simulator
-(`sim/scripts/winlink.txt`); the radio checks are at the end.
+(`sim/scripts/app_winlink.txt`, `app_wlgw.txt`); the radio checks are at the end.
 
 ## The mail (MENU > DIGITAL > WINLINK)
 
@@ -34,7 +36,7 @@ of all boxes.
 `\SHACKBOX\WINLINK` (docs/SD_LAYOUT.md), one file a message:
 `I0000042.WLM` inbox, `O0000007.WLM` outbox, `S0000007.WLM` sent (the
 outbox file renamed once the gateway took it). Each is a 128-byte head
-(the message ID, sizes, date, From/To, subject, CRC-32; `src/app/wl_msg.h`)
+(the message ID, sizes, date, From/To, subject, CRC-32; `src/apps/winlink/wl_msg.h`)
 and the message as Winlink sends it, LZHUF compressed. The folder is
 private: it is your mail.
 
@@ -102,7 +104,7 @@ first).
   `INQUIRY` with subject `REQUEST` and body `PUB_PACTOR` in the outbox;
   the CMS answers with mail. Open the reply in the inbox and touch LIST.
   **Untested against a real reply**: Winlink does not publish the reply's
-  format (Bruce, 2026-12-18), so the reader (`src/app/wl_cat.c`) is
+  format (Bruce, 2026-12-18), so the reader (`src/apps/winlink/wl_cat.c`) is
   forgiving: a line is kept only when it has a call sign and a frequency
   inside the IC-705's amateur bands; a grid or latitude/longitude and a
   `[mode]` are read when there; every other line is skipped.
@@ -118,7 +120,7 @@ and tried at most once in that time even when it fails.
 
 - **Your Winlink password** is typed on the radio (PASS), kept in RAM
   only: never on the card, never in the log (`log_secret` masks it in
-  any line), gone at power off or when you type an empty one. It is lent
+  any line), gone at EXIT or when you type an empty one. It is lent
   to the library only when the gateway's ;PQ: challenge comes; only the
   MD5 answer goes out, never the password.
 - **Your API key** is typed on the radio (SETUP, KEY, masked) and saved in

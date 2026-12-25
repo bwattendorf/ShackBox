@@ -48,10 +48,28 @@ def main():
     mk = (REPO / "src" / "Makefile").read_text()
     m = re.search(r"^APPS\s*:=\s*(.*)$", mk, re.M)
     in_make = re.findall(r"apps/(\w+\.BIN)", m.group(1)) if m else []
-    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "JS8.BIN", "CWSKIM.BIN", "WEFAX.BIN", "JT9.BIN"}, f"src/Makefile APPS: {in_make}")
+    # ShackBox's own pages, from their list (src/apps/pages.mk)
+    pages = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
+    tx = re.search(r"^TX_PAGE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
+    check(tx and "$(TX_PAGE_APPS:%=$(OUT)/apps/%.BIN)" in mk, "src/Makefile's APPS has the pages that transmit")
+    pages = [p + ".BIN" for p in (pages.group(1) + " " + tx.group(1)).split()] if pages and tx else []
+    check(pages and "$(PAGE_APPS:%=$(OUT)/apps/%.BIN)" in mk, "src/Makefile's APPS has the page apps")
+    in_make += pages
+    # the app to copy: built with --test, not one of the card's
+    tm = re.search(r"^TEMPLATE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
+    check(tm and [a + ".BIN" for a in tm.group(1).split()] == list(build.TEMPLATE_APPS), "the template apps are the makefile's")
+    check(not set(build.TEMPLATE_APPS) & {a[0] for a in build.APPS}, "the template is not on the card")
+    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "JS8.BIN", "CWSKIM.BIN", "WEFAX.BIN", "JT9.BIN"} | set(pages), f"src/Makefile APPS: {in_make}")
     known = [a[0] for a in getattr(build, "APPS", ())]
     for name in in_make:
         check(name in known, f"{name} is in src/Makefile's APPS but build.py does not build it")
+
+    # the call an app waits for is one of the library's (its C headers): one
+    # of the firmware's own is never in it, and the app was left off the card
+    heads = "".join(h.read_text(encoding="utf-8") for h in sorted((REPO / "src" / "include").glob("shackbox_*.h")))
+    check(heads, "the library's headers are found")
+    for name, symbol, _ in build.APPS:
+        check(symbol is None or re.search(rf"\b{symbol}\s*\(", heads), f"{name} waits for {symbol}, not a call of the library")
 
     made = []
 
@@ -68,17 +86,17 @@ def main():
         build.subprocess.run = fake_run
         try:
             # a library with both calls: both apps
-            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_js8_init\n00000000 T sbx_skimalert_feed\n00000000 T sbx_wefax_work_init\n00000000 T sbx_jt9_finish\n"
+            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_js8_init\n00000000 T sbx_skimalert_feed\n00000000 T sbx_wefax_work_init\n00000000 T sbx_jt9_finish\n" + "".join(f"00000000 T {a[1]}\n" for a in build.APPS if a[0] in pages and a[1])
             fail_app = "-"
             with redirect_stdout(io.StringIO()):
                 apps = build.app_images(env)
-            check(sorted(apps) == ["CWSKIM.BIN", "FREEDV.BIN", "HAMCLOCK.BIN", "JS8.BIN", "JT9.BIN", "WEFAX.BIN", "XARA.BIN"], f"every call: {apps}")
+            check(sorted(apps) == sorted(["CWSKIM.BIN", "FREEDV.BIN", "HAMCLOCK.BIN", "JS8.BIN", "JT9.BIN", "WEFAX.BIN", "XARA.BIN"] + pages), f"every call: {apps}")
             # one without XARA's heap: HAMCLOCK.BIN still, XARA.BIN named
             nm_out = "00000000 T sbx_lookup_cache_find\n"
             out = io.StringIO()
             with redirect_stdout(out):
                 apps = build.app_images(env)
-            check(apps == ["HAMCLOCK.BIN", "FREEDV.BIN"], f"no XARA heap: {apps}")
+            check([a for a in apps if a not in pages] == ["HAMCLOCK.BIN", "FREEDV.BIN"], f"no XARA heap: {apps}")
             check("XARA.BIN not built" in out.getvalue(), "XARA.BIN left out without saying so")
             # neither call: FREEDV.BIN still (it needs no library call), the
             # other two named
@@ -86,7 +104,7 @@ def main():
             out = io.StringIO()
             with redirect_stdout(out):
                 apps = build.app_images(env)
-            check(apps == ["FREEDV.BIN"], f"neither call: {apps}")
+            check([a for a in apps if a not in pages] == ["FREEDV.BIN"], f"neither call: {apps}")
             check("XARA.BIN not built" in out.getvalue() and "HAMCLOCK.BIN not built" in out.getvalue(),
                   "XARA.BIN or HAMCLOCK.BIN left out without saying so")
             # each app on its own make; all built: the list back
