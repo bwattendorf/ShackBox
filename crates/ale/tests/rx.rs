@@ -91,7 +91,11 @@ fn survives_noise_added_to_the_signal() {
     rx.push(&audio);
     rx.flush();
     let calls = call_strings(&rx);
-    assert!(calls.contains(&"K0B".to_string()), "{calls:?} words={}", rx.words());
+    assert!(
+        calls.contains(&"K0B".to_string()),
+        "{calls:?} words={}",
+        rx.words()
+    );
 }
 
 /// An amplitude/noise sweep: report how many of three sent words decode and
@@ -126,7 +130,11 @@ fn noise_sweep() {
                 }
             }
         }
-        let ratio = if sigma > 0.0 { amp / sigma } else { f32::INFINITY };
+        let ratio = if sigma > 0.0 {
+            amp / sigma
+        } else {
+            f32::INFINITY
+        };
         println!(
             "{sigma:6.0} {ratio:9.1} {:11.2} {}",
             words_sum as f32 / 4.0,
