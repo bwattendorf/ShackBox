@@ -21,8 +21,10 @@ static char call[24];
 void stn_open_call(const char *c) { strncpy(call, c, sizeof call - 1); open_ = 1; }
 void stn_ui_close(void) { open_ = 0; closes++; }
 int stn_ui_is_open(void) { return open_; }
+static int plugs;
 void ids_poll(void) { ids++; }
-void stn_card_poll(void) { CHECK_EQ(ids, cards + 1); cards++; }
+void cp_card_poll(void) { CHECK_EQ(ids, plugs + 1); plugs++; }      /* the code plug before the question */
+void stn_card_poll(void) { CHECK_EQ(ids, cards + 1); CHECK_EQ(plugs, cards + 1); cards++; }
 
 /* the transmitter's state, as the guard asks for it */
 struct radio_tx_state radio_tx;
