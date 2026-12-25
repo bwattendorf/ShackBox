@@ -289,14 +289,15 @@ void cp_list_one_cancel(void)
 static void one_poll(void)
 {
     int st = cp_card_state(), r = CPL_NOPLUG;
+    uint16_t want = one_want;
     void *rd;
 
     if (one_state != CPL_BUSY || st == CPC_CHECKING)
         return;
     if (st == CPC_READY && (rd = cp_card_reader()) != 0)
-        r = sbx_cp_channel(rd, one_want, &one_ch) == 1 ? CPL_DONE : CPL_FAULT;
+        r = sbx_cp_channel(rd, want, &one_ch) == 1 ? CPL_DONE : CPL_FAULT;
     taskENTER_CRITICAL();
-    if (one_state == CPL_BUSY)          /* not let go meanwhile */
+    if (one_state == CPL_BUSY && one_want == want)      /* not let go, nor another asked for, meanwhile */
         one_state = r;
     taskEXIT_CRITICAL();
 }

@@ -1570,6 +1570,21 @@ def main():
        and re.search(r"else if\s*\(i->ms - b->since >= CHAN_CC_LISTEN_MS && \(!b->held \|\| b->any_held\)\)\s*\*cc = TXG_AIR_FREE;",
                      st_) is not None,
        "chan_busy.c: free only when listened to and known; not known at first")
+    # and what it is told, by radio.c: never "receiving" while transmitting, FM's squelch before the tone's gate
+    rc = strip_comments((root / "drivers/radio.c").read_text(encoding="utf-8"))
+    st_ = body(rc, "air_step")
+    ok(".on = !radio_tx.on && radio.rx," in st_ and ".hz = hw_hz," in st_ and ".mode = radio.mode," in st_
+       and ".sql = radio.sql," in st_ and ".fm_open = air_open," in st_ and ".call = call_rx_active()," in st_
+       and re.search(r"\.s = radio\.smeter < 0 \? -1 : radio_smeter_scaled\(radio\.smeter\) > \(radio\.sql - CHAN_SQL_MID\) \* 16383 >> 7,", st_)
+       and re.search(r"if\s*\(tx_guard_cp_on\(&c\)\)\s*i\.own = c\.cc;\s*if\s*\(radio_dmr_cc\)\s*i\.bursts = radio_dmr_cc\(&i\.cc\);"
+                     r"\s*chan_busy_step\(&b, &i, &carrier, &cc\);\s*tx_guard_set_air\(carrier, cc\);", st_)
+       and len(re.findall(r"\btx_guard_set_air\(", rc)) == 1,
+       "radio.c air_step(): what the receiver knows, and only while it receives")
+    ok(re.search(r"\bair_open = open;\s*open = open && radio_tone_open;", rc) is not None
+       and len(re.findall(r"\bair_open = ", rc)) == 2,
+       "radio.c squelch(): a signal without the channel's tone is a signal")
+    tp = body(rc, "tx_poll")
+    ok(0 <= tp.find("air_step();") < tp.find("tx_guard_may_key("), "radio.c tx_poll(): the channel looked at before every key-up")
     ok(not re.search(r"\btask[A-Z]|vTask|vPort", body(guard, "tx_guard_set_dial")),
        "tx_guard_set_dial(): no RTOS call (BOOT.BIN links set_at() and has no RTOS)")
     ok(re.search(r"radio\.hz\s*=\s*shown;\s*tx_guard_set_dial\(shown\);", body(radio, "set_at")) is not None,
@@ -1700,11 +1715,18 @@ def main():
         t = strip_comments((root / rel).read_text(encoding="utf-8"))
         ok(t.count(call) == 1 and 0 <= t.find("tx_enable_load(&s);") < t.find(call),
            "%s: the code plug channel read at the start, Transmit OFF before it" % rel)
+    # a page that sets a D-STAR route of its own with its frequency: off the channel before the route is set
+    for rel, first, last in (("app/dr_ui.c", "dr_access_set(r1", "radio_request(r->hz, RADIO_DV);"),
+                             ("app/dvmem_ui.c", "cs_save(DV_CS_R1", "radio_request(r->hz, r->mode);")):
+        u = body(strip_comments((root / rel).read_text(encoding="utf-8")), "use")
+        ok(0 <= u.find("cp_tune_leave(r->hz, " + last.split(", ")[1][:-1] + ";") < u.find(first) < u.find(last),
+           "%s use(): off a code plug channel, then its route, then the frequency" % rel)
     # an app: told of the channel (the launch block), or its Transmit OFF
     ag = body(files.get(root / "app/apps.c", ""), "go")
     ok(0 <= ag.find("cp_tune_close();") < ag.find("on = cp_tune_carry(&s.in.cp);") < ag.find("if (on < 0)") < ag.find("handover_set_tx(")
        < ag.find("remote_task_run_app(") and "s.in.has_cp = on > 0;" in ag
-       and re.search(r"if\s*\(on < 0\)\s*why = \"", ag) is not None,
+       and re.search(r"if\s*\(on < 0\)\s*\{\s*struct handover gone;\s*why = \"[^\"]+\";\s*handover_take\(HANDOVER, &gone\);\s*\}", ag)
+       is not None,
        "apps.c go(): no app started while a code plug channel is set or left; the channel in the launch block")
     ok(re.search(r"if\s*\(\(carry & TX_CARRY_CP\) && !\(e\.knows & APP_K_CP\) && \(carry & TX_CARRY_ON\)\)\s*\{\s*carry &= ~TX_CARRY_ON;",
                  ag) is not None and ag.find("carry &= ~TX_CARRY_ON;") < ag.find("handover_set_tx("),

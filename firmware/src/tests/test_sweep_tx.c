@@ -156,14 +156,21 @@ static void off(void)
 }
 
 /* a code plug channel the radio is on at @cp_at; cp_tune.c's calls for a
- * page that borrows the radio: here always from the operator's VFO */
+ * page that borrows the radio: from @from_ch (0 the operator's VFO) */
 static uint32_t cp_at;
 static struct tx_guard_cp_ch cp_ch;
-uint16_t cp_tune_from(void) { return 0; }
+static uint16_t from_ch;
+static int homes;
+static uint32_t home_hz;
+static int home_mode;
+uint16_t cp_tune_from(void) { return from_ch; }
 int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
 {
-    CHECK_EQ(ch, 0);
-    return 0;
+    CHECK_EQ(ch, from_ch);
+    homes++;
+    home_hz = hz;
+    home_mode = mode;
+    return ch != 0;                     /* its way back to the channel, not radio_request's */
 }
 
 static void radio_poll_10ms(void)
@@ -971,6 +978,24 @@ static void test_code_plug(void)
         CHECK_EQ(skipped, 1);
         CHECK_EQ(keyups_src[TXG_SRC_SWEEP], n - 1);
         CHECK_EQ(cw_keyups, 1);
+    }
+    /* started on a channel: back on it by cp_tune.c, not as a plain frequency */
+    fresh();
+    bridge = dummy;
+    {
+        uint32_t was = radio.hz;
+        int mode = radio.mode;
+
+        from_ch = 7;
+        homes = 0;
+        CHECK_EQ(sweep_start("Q1TEST"), TXG_OK);
+        run_to_end();
+        CHECK_EQ(sweep_end(), SWEEP_END_DONE);
+        CHECK_EQ(homes, 1);
+        CHECK_EQ(home_hz, was);
+        CHECK_EQ(home_mode, mode);
+        CHECK(req_hz != was);
+        from_ch = 0;
     }
     /* a channel being set: nothing keyed, no ID */
     fresh();

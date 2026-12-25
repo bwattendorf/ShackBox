@@ -17,11 +17,14 @@ static uint8_t image[16 << 20];
 static uint8_t file[64 * 512] __attribute__((aligned(4)));
 static uint32_t config_dir, sd_reads;
 static uint16_t when = 0x5B87;
+static void (*on_read)(void);           /* the GUI task's turn, in the middle of the card's */
 
 int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
     memcpy(buffer, image + (size_t)sector * 512, (size_t)count * 512);
     sd_reads += count;
+    if (on_read)
+        on_read();
     return 0;
 }
 
@@ -92,6 +95,20 @@ static int has(const char *s, const char *w)
         if (!strncmp(s, w, (unsigned)n))
             return 1;
     return 0;
+}
+
+static void let_go(void)
+{
+    on_read = 0;
+    cp_list_one_cancel();
+}
+
+static void ask_other(void)
+{
+    struct sbx_cp_channel o;
+
+    let_go();
+    CHECK_EQ(cp_list_one(2, &o), CPL_BUSY);
 }
 
 static int has_ch(const struct cp_list *l, int ch)
@@ -318,6 +335,21 @@ int main(void)
         CHECK_EQ(cp_list_one(1, &o), CPL_BUSY);
         cp_list_one_cancel();
         cp_list_poll();
+        on_read = let_go;               /* let go while the card is read */
+        CHECK_EQ(cp_list_one(13, &o), CPL_BUSY);
+        cp_list_poll();
+        CHECK(!on_read);
+        CHECK_EQ(cp_list_one(13, &o), CPL_BUSY);        /* asked anew, not that answer */
+        cp_list_one_cancel();
+        cp_list_poll();
+        on_read = ask_other;            /* and another asked for then: never 13 as 2 */
+        CHECK_EQ(cp_list_one(13, &o), CPL_BUSY);
+        cp_list_poll();
+        CHECK(!on_read);
+        CHECK_EQ(cp_list_one(2, &o), CPL_BUSY);
+        cp_list_poll();
+        CHECK_EQ(cp_list_one(2, &o), CPL_DONE);
+        CHECK_EQ(o.ch, 2);
         CHECK_EQ(cp_list_one(2, &o), CPL_BUSY); /* asked again: its own answer */
         cp_list_poll();
         CHECK_EQ(cp_list_one(3, &o), CPL_BUSY); /* another's answer never taken for it */

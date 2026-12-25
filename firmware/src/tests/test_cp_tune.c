@@ -806,6 +806,22 @@ static void leaving(void)
     pick(4);
     tune(MHZ(438.5), RADIO_DV);
     CHECK_EQ(dr_tx_block("Q1MY   C", MHZ(438.5)), DR_TX_OK);
+    /* the same through a second channel that chose one of its own */
+    {
+        struct sbx_cp_channel h = dstar(MHZ(438.0125), MHZ(438.0125), "CQCQCQ", "Q1HOT  C", "Q1HOT  G");
+
+        me = mine();
+        pick_c(&h);
+        pick(10);
+        tune(MHZ(438.5), RADIO_DV);
+        CHECK_EQ(dr_tx_block("Q1MY   C", MHZ(438.5)), DR_TX_OK);
+        CHECK(all_is(&me));
+    }
+    /* its own frequency asked again, no mode with it: on it still, in its mode */
+    pick(2);
+    tune(ch(2).rx_hz, -1);
+    CHECK_EQ(radio.mode, RADIO_DMR);
+    CHECK(cp_tune_channel() && cp_tune_channel()->ch == 2);
     /* RIT does not leave it, and SPLIT, dTX and DUP of before come back */
     fresh();
     txfreq_set_split_hz(MHZ(146.40));
@@ -1824,6 +1840,75 @@ static void any_order(void)
     CHECK(back > 20 && lost > 5);
 }
 
+/* tx_guard alone, each refusal asked by itself: a channel put, the dial
+ * moved under it, a key-up with one thing not the channel's */
+static void guard_alone(void)
+{
+    struct tx_guard_cp_ch c = { .hz = 146940000, .tx_hz = 146340000, .id = 0x1234, .mode = RADIO_FM }, b = c;
+
+    power_on();
+    tx_guard_cp_put(&c);
+    tx_guard_set_dial(c.hz);
+    tx_guard_cp_around(0);
+    tx_guard_cp_sends(c.id);
+    CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_FM, 0), TXG_OK);
+    CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_USB, 0), TXG_CP_NOT);       /* another mode, not taken as the channel's yet */
+    CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_NOT);
+    tx_guard_set_dial(c.hz + 5000);     /* the radio away, the operator's settings not back */
+    CHECK_EQ(tx_guard_cp_why(c.hz + 5000, RADIO_FM, 0), TXG_CP_WAIT);
+    CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_FM, 0), TXG_CP_WAIT);
+    CHECK(tx_guard_cp_away());
+    tx_guard_cp_left();                 /* they are */
+    CHECK_EQ(tx_guard_cp_why(c.hz + 5000, RADIO_FM, 0), TXG_OK);
+    CHECK(tx_guard_cp_vfo());
+
+    c.id = TXG_CP_ID_NONE;              /* codes not known: never the same as not known */
+    tx_guard_cp_put(&c);
+    tx_guard_set_dial(c.hz);
+    tx_guard_cp_sends(TXG_CP_ID_NONE);
+    CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_FM, 0), TXG_CP_NOT);
+    c.id = 0x1234;
+    c.tx_hz = 0;                        /* no TX frequency: receive only, said so or not */
+    tx_guard_cp_put(&c);
+    tx_guard_cp_sends(c.id);
+    CHECK_EQ(tx_guard_cp_why(0, RADIO_FM, 0), TXG_CP_RX_ONLY);
+    CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_RX_ONLY);
+    tx_guard_set_dial(c.hz + 5000);
+    tx_guard_cp_left();
+
+    c.tx_hz = 146340000;                /* changed by hand while the radio is not on it: not its */
+    tx_guard_cp_put(&c);
+    tx_guard_cp_hand(RADIO_USB, 0x99);
+    tx_guard_set_dial(c.hz);
+    CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_FM, 0), TXG_OK);
+
+    tx_guard_cp_pick();                 /* a request made before the pick's, carried out: not the pick's */
+    b.hz = b.tx_hz = 147000000;
+    tx_guard_cp_channel(&b);
+    tx_guard_cp_asked(7);
+    tx_guard_cp_tuned(6);
+    CHECK(!tx_guard_cp_failed());
+    CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_FM, 0), TXG_CP_WAIT);
+    tx_guard_set_dial(146000000);       /* its own, the radio elsewhere: failed, and not on the channel before */
+    tx_guard_cp_tuned(7);
+    CHECK(tx_guard_cp_failed());
+    CHECK_EQ(tx_guard_cp_why(146000000, RADIO_FM, 0), TXG_CP_WAIT);
+    tx_guard_cp_back();
+    CHECK(!tx_guard_cp_failed());
+    CHECK(tx_guard_cp_vfo());
+
+    fresh();
+    radio_cp_hand = 1;                  /* a change before the pick, not taken yet: not the channel's */
+    {
+        struct sbx_cp_channel f = made(MHZ(146.52), MHZ(146.52), RADIO_FM);
+
+        CHECK_EQ(cp_tune(&f, 0), 0);
+        CHECK_EQ(radio_cp_hand, 0);
+        radio_turn();
+        CHECK_EQ(key_up(), TXG_OK);
+    }
+}
+
 int main(void)
 {
     power_on();
@@ -1853,5 +1938,6 @@ int main(void)
     any_order();
     CHECK_EQ(sets, 0);                          /* settings_update only, throughout */
     sbx_cp_done(mem);
+    guard_alone();
     return check_done("cp_tune");
 }

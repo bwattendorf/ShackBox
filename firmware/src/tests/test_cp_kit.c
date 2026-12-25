@@ -23,6 +23,7 @@ void (*volatile radio_cp_leave)(void);
 volatile int radio_want_filter = -1;
 static struct settings saved;
 static int kept_fm = -1;
+static uint8_t split_saved;
 
 void settings_get(struct settings *s) { *s = saved; }
 int radio_filter_ok(int mode, int f) { (void)mode; return f >= 0 && f < 2; }
@@ -106,6 +107,8 @@ static void start(const struct launch_cp *c, int carried, int tuned, uint32_t hz
     saved.tone_ctcss = 9;
     saved.dup_dir = DUP_SAVED_PLUS;
     saved.dtx_on = TXF_SAVED_ON;
+    saved.split_on = split_saved;
+    saved.split_hz = split_saved ? MHZ(146.40) : 0;
     saved.vs_filter[RADIO_FM] = 1;
     cp_kit_load(&got);
     tx_enable_load_carried(&saved, carried);
@@ -158,10 +161,12 @@ int main(void)
     CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.80), RADIO_FM, 0), TXG_CP_NOT);
     CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.20), RADIO_FM, 0), TXG_CP_NOT);
     /* the app tunes: refused until his settings are back, then his VFO */
+    radio_want_filter = 1;                      /* a width asked on it, not taken yet: not his */
     go(MHZ(147.42), -1);
     CHECK_EQ(radio.mode, RADIO_USB);
     CHECK_EQ(key(), TXG_CP_WAIT);
     poll();
+    CHECK_EQ(radio_want_filter, -1);
     own_vfo();
     CHECK_EQ(kept_fm, 0);
     txfreq_set_dtx(0);
@@ -178,6 +183,16 @@ int main(void)
     CHECK_EQ(key(), TXG_OK);
     c.around = 0;
 
+    /* his SPLIT ON: off on the channel, back off it */
+    split_saved = TXF_SAVED_ON;
+    start(&c, on, 0, MHZ(146.52), RADIO_USB);
+    CHECK_EQ(txfreq_split(), 0);
+    CHECK_EQ(key(), TXG_OK);
+    go(MHZ(147.42), -1);
+    poll();
+    CHECK_EQ(txfreq_split(), 1);
+    split_saved = 0;
+
     /* receive only: never, from any source, any way it is set */
     c = fm(MHZ(146.58), 0);
     start(&c, on, 0, MHZ(146.52), RADIO_USB);
@@ -189,6 +204,14 @@ int main(void)
             CHECK(why != TXG_OK);
         }
     CHECK_EQ(key(), TXG_CP_RX_ONLY);
+    /* the same for a part of it the radio cannot send: it has a TX frequency */
+    c = fm(MHZ(146.58), MHZ(146.58));
+    c.rx_only = 1;
+    start(&c, on, 0, MHZ(146.52), RADIO_USB);
+    CHECK_EQ(key(), TXG_CP_RX_ONLY);
+    for (int m = 0; m < RADIO_MODES; m++)
+        CHECK(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.58), m, 0) != TXG_OK);
+    c = fm(MHZ(146.58), 0);
     /* START with another frequency: off it from the first, his settings */
     start(&c, on, 1, MHZ(147.42), RADIO_FM);
     CHECK_EQ(radio.hz, MHZ(147.42));

@@ -3385,6 +3385,14 @@ static void test_cp_bytes(void)
     CHECK_EQ(t.cp_ch, 300);
     CHECK_EQ(settings_save(), 0);
     CHECK_EQ(settings_copy_save(), 0);
+    {
+        int missing;
+
+        CHECK(read_named(SETTINGS_COPY, &missing) > 0);
+        memcpy(&t, buf + HEADER, sizeof t);     /* the copy: the operator's own as well */
+        CHECK_EQ(t.tone_ctcss, 9);
+        CHECK_EQ(t.af, 31);
+    }
     settings_get(&t);
     CHECK_EQ(t.tone_ctcss, 20);         /* only the file */
     CHECK_EQ(t.af, 77);
@@ -3419,6 +3427,13 @@ static void test_cp_bytes(void)
     n = 300;
     settings_update(cp_put, &n);
     CHECK_EQ(settings_copy_save(), 0);
+    {
+        int missing;
+
+        CHECK(read_named(SETTINGS_COPY, &missing) > 929);
+        for (int k = 924; k < 930; k++)
+            CHECK_EQ(buf[HEADER + k], 0);       /* none in the copy itself */
+    }
     CHECK_EQ(settings_copy_load(), 0);
     CHECK_EQ(settings_held(), 1);
     CHECK_EQ(settings_save(), 0);
@@ -3426,6 +3441,18 @@ static void test_cp_bytes(void)
     settings_load();
     settings_get(&t);
     CHECK_EQ(t.af, 78);
+    CHECK_EQ(cp_words(&t), 0);
+    /* and a copy that has one (a file of the settings copied by hand): none */
+    t.af = 79;
+    t.cp_ch = 300;
+    t.cp_crc = 0x01020304;
+    put_version = VERSION;
+    put_file(SETTINGS_COPY, 1, &t, sizeof t, 1);
+    CHECK_EQ(settings_copy_load(), 0);
+    restart();
+    settings_load();
+    settings_get(&t);
+    CHECK_EQ(t.af, 79);
     CHECK_EQ(cp_words(&t), 0);
 }
 
