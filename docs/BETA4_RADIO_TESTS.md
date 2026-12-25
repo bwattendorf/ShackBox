@@ -167,7 +167,9 @@ Touching a channel sets the radio; the note at the bottom says `Tuned CH
 n name`. When the radio cannot set a part of a channel (its shift, tone,
 DV code or destination, D-STAR route, narrow FM) it is receive only and
 the note says which: `CH n name: receive only, not set: ...`. Check each
-on the radio's own pages, not only on this one:
+on the radio's own pages, not only on this one. The DV channels but
+D-STAR's (2, 5, 6, 7, 9) are set to receive and say `receive only, not set:
+DV code or destination` while those modes are bench-locked:
 
 | Channel | Expect |
 |---|---|
@@ -192,35 +194,54 @@ Also:
    DUP- is back. The Auto Repeater setting itself is still ON.
 2. Pick a channel while transmitting (Bruce, dummy load, low power,
    holding PTT): `Not while transmitting`; nothing changes.
-3. The radio's own settings change as if set by hand: DUP, SPLIT, the
-   tone and the DV fields stay as picked after a restart (they are
-   saved), and so does the receive-only lock (see below). The 2 m and
-   70 cm offsets do not change (next step).
+3. The tone and the DV fields change as if set by hand and stay after a
+   restart, and so do the channel's own shift and every receive-only lock
+   (see below). A pick turns DUP, SPLIT and dTX off; it never changes the
+   2 m and 70 cm offsets or the SPLIT frequency (next steps).
 4. **The operator's offset unchanged after a pick.** USB console `dup`:
    write down the offsets it lists. Build a 2 m channel with a -1 MHz
    shift (e.g. RX 146.800, TX `-1`) and pick it: `dup` says the mic would
-   transmit on 145.800 here, and lists the same offsets as before. Tune
-   to 146.940 by hand (DUP- still on): `dup` says 146.340. Back to
-   146.800: 145.800. Switch off and on: still 145.800 on 146.800, and the
-   listed offsets still as written down.
-5. **REV on it.** On 146.800, FUNCTION > REV: the radio listens on
-   145.800, and `dup` says it would transmit on 146.800. REV again: back.
+   transmit on 145.800 here, and lists the same offsets as before. Pick
+   channel 10, then go back to 146.800 with the dial: still 145.800.
+   Switch off and on: still 145.800 on 146.800, and the listed offsets
+   still as written down.
+5. **The operator's SPLIT.** Set SPLIT on 14.205 by hand. Build a USB
+   channel RX 14.195, TX `14.225` and pick it: SPLIT is off. Tune off it
+   and turn SPLIT on: its frequency is still 14.205.
+6. **REV on a channel.** On 146.800, FUNCTION > REV: the radio listens on
+   145.800. REV again: back, and DUP is not left on.
+7. **REV without a code plug, and a restart.** `dup auto off`; on 146.940
+   set DUP- by hand, REV: 146.340. Wait 15 s, switch off and on: on
+   146.340, `dup` says the mic would transmit on 146.940 (145.740
+   before). REV again: 146.940, DUP-. `dup auto default` after.
 
 Known limits (write down if they get in the way):
 
-- A channel's own offset holds on its frequency only (and on its input
-  after REV), until the next pick or until you set that band's offset by
-  hand. A shift the band cannot hold (not whole kHz, over the radio's
-  maximum, or across bands) goes in as SPLIT; one SPLIT cannot hold
-  either (over 470 MHz) makes the channel receive only.
-- The receive-only lock is one frequency, exactly: tuned a step off it
-  you are on your own frequency again, under the usual transmit rules,
-  and picking a second receive-only channel moves the lock there.
+- The channel's shift holds within 2.5 kHz of it. The last eight TX-on
+  channels are remembered while the radio is on, the last two over a
+  restart and in an app; on an older one's frequency the radio's own DUP
+  and Auto Repeater decide again.
+- On a channel, a key-up goes out as the channel says or not at all. DUP,
+  SPLIT or dTX set by hand there: refused. So are the sources that take
+  no shift (CW, data, beacons) on a channel with one. UNLOCK twice after
+  such a refusal lets the channel go: the frequency is yours again.
+- **The DV channels are receive only for now** (DMR, YSF, P25, NXDN,
+  M17): those modes are bench-locked and would send the fixed codes (DMR
+  talk group 91, colour code 1), not the channel's. Unlocked on the USB
+  console and picked again, a simplex one transmits. A DMR repeater
+  channel stays receive only: the radio has no setting for the slot.
+- A channel with an RXTONE and no TXTONE is receive only: the radio sends
+  the tone it listens for.
+- A receive-only lock is as wide as the mode (FM and DV 8 kHz each side,
+  SSB 3 kHz). There is room for eight; after that the two nearest become
+  one and what lies between them is refused too. Never one let go but by
+  UNLOCK.
+- Only channels picked are locked: a TX OFF channel never picked is an
+  ordinary frequency to the dial, under the usual transmit rules.
 - The DMR receive talk group filter is left at "any", and the code
   plug's RX group lists are not applied: you hear every group on the
   slot, as with the radio's own DMR page.
-- A simplex channel gets no Auto Repeater shift on its own frequency
-  until the next pick, or until you set the Auto Repeater by hand.
+- A simplex channel gets no Auto Repeater shift on its own frequency.
 
 ### Transmit check (Bruce present; dummy load, low power)
 
@@ -233,8 +254,8 @@ its lowest and the dummy load on:
    turns Transmit on.
 2. Transmit ON. Pick channel 10 (146.520 FM simplex): one short key-up
    behaves as on beta.3 (keys, Po as before, the power cap as set).
-3. Pick channel 11 (NOAA, TX off): key: refused, `TX refused: code plug
-   channel: receive only`. Tune to 146.520 by hand (off the channel),
+3. Pick channel 11 (NOAA, TX off): key: refused, `TX refused: code plug:
+   receive only here, or not as the channel says`. Tune to 146.520 by hand (off the channel),
    key: keys as in step 2. Tune back to 162.550 by hand, and again by
    opening and closing a page that tunes the radio (AIS, POCSAG): key:
    refused each time.
@@ -242,10 +263,12 @@ its lowest and the dummy load on:
    only the lock can refuse: build a channel at 146.580 FM with TX `OFF`
    and pick it: `receive only`. Switch the radio off and on. It comes back
    on 146.580, Transmit OFF. Turn Transmit ON (SET > Function), key:
-   refused, `code plug channel: receive only`. Do the same with a battery
+   refused, the same words. Do the same with a battery
    pull 15 s after the pick. Then start an app from MENU >
    DIGITAL > APPS (XARA or FREEDV) on 146.580 with Transmit ON and try to
-   send: refused; back in ShackBox: still refused.
+   send: refused; back in ShackBox: still refused. Then pick channel 10
+   and go back to 146.580 with the dial, a band key and a memory: key:
+   refused each time. 146.583 and 146.575: refused too; 146.5925: keys.
 5. Pick channel 12 (`Out of band`, 150.000 MHz FM; the builder's report
    calls it receive only, but the card file keeps its TX frequency): key:
    refused, `TX refused: outside the amateur band`, the band plan's own
@@ -254,20 +277,32 @@ its lowest and the dummy load on:
    146.340 (check the SDR or a second radio), the tone 100.0 Hz on it.
 7. **Satellite channel, RX 436.000 / TX 1269.000 MHz.** Build one (FM,
    TX `1269.000`; made-up name) and pick it: the note says `receive only,
-   not set: shift`. Key on 436.000: refused, `code plug channel: receive
-   only`. Watch the SDR on 436.000: nothing at all is sent on the
+   not set: shift`. Key on 436.000: refused. Watch the SDR on 436.000: nothing at all is sent on the
    downlink.
 8. **UNLOCK.** Still on it, CODE PLUG page: touch UNLOCK once: `Receive
-   only: 436.000 MHz. Touch UNLOCK again to release it`; key: still
-   refused. Tap UNLOCK quickly five times: still asked, still refused.
-   Touch UNLOCK, then MORE, then UNLOCK: asked again. Then UNLOCK, wait a
-   second, UNLOCK: `Receive-only lock released`; the band plan, Transmit
-   and the power cap still decide each key-up. UNLOCK again: `No
-   receive-only lock`.
+   only: 435.992 to 436.008 MHz. Touch UNLOCK again to release it`; key:
+   still refused. Tap UNLOCK quickly five times: still asked, still
+   refused. Touch UNLOCK, then MORE, then UNLOCK: asked again. From the
+   USB console (or the web page), `ui touch` on UNLOCK, twice, a second
+   apart: `UNLOCK works only from the radio's own screen`; still refused.
+   Then UNLOCK by hand, wait a second, UNLOCK: `Released`; the band plan,
+   Transmit and the power cap still decide each key-up.
 9. **From a receive-only channel straight to a TX-on one.** Pick channel
    11, then channel 10 while holding the PTT down: nothing is sent on
    162.550; let go and key again: 146.520 only.
-10. **A pick on the way to transmitting.** With an APRS beacon or an FT8
+10. **DV identity.** Pick channel 2 (DMR): `receive only, not set: DV code
+   or destination`; key: refused, nothing on the SDR. Build a simplex DMR
+   channel (446.500, colour code 7, talk group 9): the same. (With DMR
+   unlocked on the console for a bench test: pick it again, key: check
+   colour code 7 and TG 9 on a second DMR radio; lock it again, key:
+   refused.)
+11. **dTX, SPLIT and data on a repeater channel.** Turn dTX on with 5 kHz,
+   pick channel 1: dTX is off, a key-up goes out on 146.340. Turn dTX on
+   again there: refused. Off; an APRS beacon asked for there: refused.
+12. **The channel's shift in an app.** With the -1 MHz channel picked,
+   start an app with Transmit ON on 146.800 in FM: a PTT goes out on
+   145.800 (SDR), or is refused; never on 146.200.
+13. **A pick on the way to transmitting.** With an APRS beacon or an FT8
    reply queued, touch a channel: `Not while transmitting`, nothing
    changes. No transmission is left running on the new channel.
 11. Transmit OFF again.

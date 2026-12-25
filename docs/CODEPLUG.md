@@ -433,14 +433,23 @@ docs/BETA4_RADIO_TESTS.md):
   callsign, name, place from the people section; code plug destinations
   name a heard talk group).
 - **Picking a channel** (`app/cp_tune.c`) sets the radio through its own
-  setters only: frequency and mode, DUP with the channel's own offset (the
-  operator's band offsets never change, `duplex_set_channel`) or SPLIT,
-  FM tone / TSQL / DCS, the DV codes and destination, D-STAR's UR, RPT1,
-  RPT2. A channel with no TX frequency, or with a part the radio cannot
-  set, is receive only: tx_guard refuses every key-up on its frequency
-  (`TXG_CP_RX_ONLY`), whatever tunes the radio there and after a restart,
-  until a later pick is carried out or the operator touches the page's
-  UNLOCK twice. No pick while the radio transmits or is about to.
+  setters only: frequency and mode, FM tone / TSQL / DCS, the DV codes
+  and destination, D-STAR's UR, RPT1, RPT2. The shift is the channel's own
+  (`tx_guard_cp_channel`, read by `drivers/duplex.c`): the pick turns the
+  operator's DUP, SPLIT and dTX off and changes none of their offsets or
+  frequencies. On the channel a key-up goes out on its TX frequency with
+  its DV codes, or not at all, whatever the source.
+- **Receive only:** a channel with its TX off, with a TX in another band,
+  with a part the radio cannot send (a tone it does not have, or one to
+  listen for and none to send; a DV code or destination; the slot of a DMR
+  repeater; D-STAR's route; FM narrow), or in a DV mode still bench-locked
+  (it would send the fixed codes). tx_guard refuses every key-up there
+  (`TXG_CP_RX_ONLY`), as wide as the mode, whatever tunes the radio there
+  and whatever is picked after it, after a restart and in the apps, until
+  the operator touches the page's UNLOCK twice, by hand on the radio's own
+  screen. A full list merges its two nearest entries, never drops one. No
+  pick while the radio transmits or is about to; a pick the radio does not
+  carry out puts back what it had set, and nothing keys until it has.
 - **Lookup order for a heard station:** the code plug's own
   destinations (a private contact), then the people section, then the
   talker alias / D-STAR / YSF / M17 callsign sent over the air.
