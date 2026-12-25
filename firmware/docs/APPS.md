@@ -56,7 +56,7 @@ not measured; none has run on a radio yet.
 
 Every app of the release has a tile of its own in MENU 2 > DIGITAL
 (docs/APP_PLATFORM.md, "Tiles"), ShackBox's own pages that are apps now
-(NAVTEX, ACARS, FOX, SAT: beta.4) among them. `src/apps/pages.mk` lists
+(NAVTEX, ACARS, FOX, SAT, MORSE, HELL, SSTV: beta.4) among them. `src/apps/pages.mk` lists
 those, `src/apps/template` is the one to copy. An app of your own needs no
 tile: APPS lists every app in the folder, eight a page (**MORE** or MULTI).
 
@@ -211,6 +211,8 @@ its console commands, and the hooks the kit calls:
 - `gui_build`, `gui_tick`, `input`: the gui task (LVGL).
 - `radio_up`, `radio_poll`: the dsp task, once the radio runs, then every
   10 ms.
+- `radio_tick`: the dsp task, every 2 ms, for an app that reads the paddle
+  (`kit_paddle.h`; it cannot key the radio). Leave it out otherwise.
 - `audio_sample`: the receive audio, 16 kHz, while something asks for it.
   Use `kit_rx_audio` (below) instead, which asks.
 - `leaving`: before BOOT.BIN starts again (EXIT, `boot`, `restart`).

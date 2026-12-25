@@ -179,7 +179,7 @@ FUNCTION's **Mode Labels on Scope** row (OFF by default; a touch switches
 ON / OFF, saved in the settings) labels signals on the band scope with the
 mode detector's guesses (app/autoid.h), in all four views. A touch on a
 label opens that mode's receive page set to the signal: CW, RTTY, PSK
-(PSK31 or PSK63, by `psk_ui_open_tuned`), HELL (by `hell_ui_preset`), FT8
+(PSK31 or PSK63, by `psk_ui_open_tuned`), HELL (its tone kept in the settings first, where HELL.BIN reads it), FT8
 (in FT4 on FT4's dials), WSPR, SSTV, APRS (FM on 2 m) or BBS; EXIT goes
 back as from MENU. The dial moves only when the signal is outside the
 page's tone range, and a note says so. While FT8, FT4 or WSPR have the

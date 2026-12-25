@@ -22,11 +22,14 @@ RAM and every hook: [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 
 | Tile | App | Notes |
 |---|---|---|
-| DIGITAL > JS8 | JS8.BIN | since beta.3; its page asks before it starts |
+| DIGITAL > JS8 | JS8.BIN | since beta.3; it starts at the touch now, no page that asks first |
 | DIGITAL > NAVTEX | NAVTEX.BIN | the messages kept in RAM are gone when you EXIT; AUTO SAVE's files stay on the card |
 | DIGITAL > ACARS | ACARS.BIN | the same |
 | DIGITAL > FOX | FOX.BIN | the hunt is logged to the card as before |
 | DIGITAL > SAT | SAT.BIN | TRACK's frequency is kept when you EXIT |
+| DIGITAL > HELL | HELL.BIN | the picture is gone when you EXIT; the tone, MODE, AUTO and CONTRAST are kept |
+| DIGITAL > SSTV | SSTV.BIN | a picture not saved is gone when you EXIT; the files stay on the card |
+| DIGITAL > MORSE | MORSE.BIN | settings, progress and the book's place are on the card as before |
 
 The tile, its place in MENU, `ui open NAME` and a preset's page work as
 before. A page app starts at the touch and EXIT comes back to its tile. The
@@ -36,6 +39,17 @@ because nothing reads them there. Background work that belongs to ShackBox
 (FT8 decoding, the web page, the hotspot, APRS beacons) stops while any app
 runs. After it, ShackBox starts as it does after any start: Transmit is OFF
 and what the settings turn on starts again.
+
+HELL and SSTV also send (`TX_PAGE_APPS` in `src/apps/pages.mk`): on the shared
+path only (`gen_tx`, `tx_guard`), each still locked until its bench check.
+`src/apps/kit/kit_tx.c` makes the FREQ carrier's tones in an app, as
+ShackBox's vocoder task does there. MORSE reads the paddle through
+`src/apps/kit/kit_paddle.c`, only while the trainer has it: an app has no CW
+keyer, so the paddle cannot key the radio there.
+
+WSPR has not moved: PSK Reporter, the world map and "who heard me" read its
+spots while other pages are open. ARDOP and WL GW have not either: WINLINK uses
+ARDOP and Wi-Fi in one session, and the kit has no Wi-Fi yet.
 
 ## Tiles
 

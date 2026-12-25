@@ -1572,7 +1572,7 @@ answering: **Transmit: bench only** (locked).
 DIGITAL > HELL: Feld Hell and FM Hell (FSK) receive, printed as a strip.
 **MODE** (FELD, FSK, FSK-R), **AUTO**, **SLIP**, **CONTRAST**, **CLEAR**.
 The radio in USB or LSB. Status: **Tested on the radio** (the page; earlier
-build). Sending is locked.
+build). Sending is locked. A card app (`HELL.BIN`), from `\IC-705\APPS`.
 
 #### SSTV
 
@@ -1581,6 +1581,7 @@ DIGITAL > SSTV: SSTV picture receive in Martin, Scottie, Robot 36/72 and PD.
 `\SHACKBOX\SSTV\`). The radio in USB, LSB or FM. Sending is locked ("TX
 locked (bench first)"). Status: Martin: **Tested on the radio** (the page;
 earlier build); the other modes: **PC-tested, radio check pending**; none yet checked on a real SSTV signal.
+A card app (`SSTV.BIN`): save a picture you want before EXIT.
 
 #### HOME
 
@@ -1617,11 +1618,13 @@ radio check pending**.
 
 DIGITAL > NAVTEX: NAVTEX marine safety messages on 518, 490 or 4209.5 kHz,
 receive only. **TUNE**, the **MSGS**, **KINDS** and **STATIONS** views,
-**FILTER**, **AUTO SAVE** (to `\SHACKBOX\NAVTEX\`), **CLEAR**. Status: **PC-tested, radio check pending**.
+**FILTER**, **AUTO SAVE** (to `\SHACKBOX\NAVTEX\`), **CLEAR**. A card app
+(`NAVTEX.BIN`): the list is empty when you open it again, the files stay.
+Status: **PC-tested, radio check pending**.
 
 #### SAT
 
-DIGITAL > SAT: satellite passes, receive only.
+DIGITAL > SAT: satellite passes, receive only. A card app (`SAT.BIN`).
 
 - **Passes** (right): up to 8, soonest first: UP for a pass on now, then
   AOS (UTC), the highest elevation and the time to AOS. Grey names:
@@ -1713,7 +1716,8 @@ stations on 80 m and gave the frequency back).
 
 #### FOX
 
-DIGITAL > FOX: fox hunting, the hound's side, receive only.
+DIGITAL > FOX: fox hunting, the hound's side, receive only. A card app
+(`FOX.BIN`).
 
 - **RUN / PAUSE:** a reading a second: the S-meter, the scope's level at the
   tuned frequency, the GPS position and time, ATT and the RF gain.
@@ -1737,7 +1741,8 @@ real hunt). The fox (transmitter) side is not built.
 
 DIGITAL > ACARS: aircraft text messages on the VHF airband (AM), receive
 only. Opening it tunes the last ACARS channel (131.550 MHz at first) in AM;
-leaving puts the radio back.
+leaving puts the radio back. A card app (`ACARS.BIN`): the list is empty when
+you open it again.
 
 - The list, newest first: UTC, registration, flight, label, text. Amber
   "BCS!" marks a message that failed its check; cyan, one with a position.
@@ -1924,7 +1929,8 @@ simulator: the key row runs off the right edge of the screen.
 #### MORSE
 
 DIGITAL > MORSE (also on MENU 3): a Morse trainer and game. It plays a
-side tone through the speaker only and **never keys the radio**.
+side tone through the speaker only and **never keys the radio**. A card app
+(`MORSE.BIN`).
 
 - **GEN:** practice text: random groups, the Koch lesson's characters,
   made-up call signs, common words, abbreviations and Q-codes, or your own

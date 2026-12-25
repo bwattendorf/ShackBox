@@ -1,8 +1,8 @@
 # Beta.4 radio tests: the app kit and the moved pages
 
-What the PC tests cannot show. Nothing here has run on a radio yet. Every
-app below is receive only: do all of it with **Transmit OFF** (SET > Function
-> Transmit) and stop if a step keys the radio.
+What the PC tests cannot show. Nothing here has run on a radio yet. Do all of
+sections 1 to 4 with **Transmit OFF** (SET > Function > Transmit) and stop if a
+step keys the radio.
 
 You need APP.BIN, BOOT.BIN and the `APPS` folder from the same build on the
 card. "Back" means EXIT, then ShackBox's screen within about 10 s.
@@ -13,13 +13,15 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 |---|---|---|
 | 1 | MENU > DIGITAL > NAVTEX | "Starting", then the page, in about 10 s. Note the time |
 | 2 | EXIT | DIGITAL, on the page with the NAVTEX tile. Transmit OFF |
-| 3 | Take NAVTEX.BIN off the card, touch the tile | the page says it is not on the card; EXIT works |
-| 4 | MENU > DIGITAL > APPS | XARA, HAMCLOCK and the others listed, no NAVTEX. MULTI moves the pick and the list |
+| 3 | Take NAVTEX.BIN off the card, open DIGITAL page 1 | the tile is dim and says "not installed"; touched, the page names the file to copy; EXIT works |
+| 4 | MENU > DIGITAL > APPS | every app on the card, each with its tile's picture, 8 a page; MORE and MULTI reach the last one |
 | 5 | Start JT9 from APPS, EXIT | APPS again |
 | 6 | In NAVTEX, turn AF, RF/SQL and MAIN | the level box as in ShackBox; the frequency moves. The knobs keep their places after EXIT |
 | 7 | In NAVTEX, hold POWER 1 s | the radio turns off, and starts ShackBox next time |
 | 8 | SET > Display: another theme and language, then NAVTEX | the same theme and language there |
-| 9 | Start and leave an app ten times | ShackBox every time, nothing slower or lost |
+| 9 | Every tile that is an app, on DIGITAL pages 1 to 6 | the app opens; EXIT comes back to the page its tile is on (FREEDV: page 6, Digital voice) |
+| 10 | HAMCLOCK | no text is cut at the right edge, with a real GPS position |
+| 11 | Start and leave an app ten times | ShackBox every time, nothing slower or lost |
 
 ## 2. The launch block (USB console)
 
@@ -42,7 +44,31 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 | SAT | with elements under a week old | passes match another program to a minute; TRACK follows a pass; the frequency stays after EXIT |
 | CWSKIM, WEFAX, JT9, JS8, XARA | start each | receives as in beta.3 (these moved to the kit's radio calls); level and frequency shown |
 
+| HELL | 40 m or 20 m USB, a Feld Hell signal or a recording | the letters run along the strip; MODE, AUTO, SLIP and CONTRAST work and are kept after EXIT. `hell` on the console: no lost audio, spare stack above 2,000 |
+| HELL | Mode Labels on Scope ON, touch a "Hell" label | HELL opens with its tone on the signal |
+| SSTV | 14.230 MHz USB, a picture | it draws line by line; SAVE and AUTO SAVE write `\SHACKBOX\SSTV`; VIEW shows it. EXIT during a save: the file is whole |
+| MORSE | GEN, ECHO with a paddle, KOCH, GAME, BOOK | the side tone in the speaker only, even in CW with Transmit ON and BK-IN on: the radio never keys. Settings and the book's place are kept after EXIT |
+
 ## 4. Self-test
 
 The nightly self-test touches tiles that now start an app. It needs the patch
 handed over with this change before it runs on a radio.
+
+## 5. Transmit, at the bench only
+
+Not for the first evening. Into a dummy load through the attenuator, Max TX
+Power 1 %, the operator there. All of these modes are locked
+(`GEN_TX_BENCH_*` is 0): without the console's `gen_tx unlock` nothing below
+can send.
+
+`src/apps/kit/kit_tx.c` is new: in an app it makes the tones of the modes that
+send on the FREQ carrier. JS8.BIN had nothing that did, so an unlocked JS8 would
+have keyed a plain carrier.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Transmit OFF: JS8's SEND, HELL's TX line, SSTV's SEND | each refused, the note says why; the radio does not key |
+| 2 | Transmit ON, still locked: the same | "TX locked"; the radio does not key |
+| 3 | Unlock one mode (USB console), send, look at the tinySA | the mode's own tones, not a plain carrier; the power is Max TX Power's |
+| 4 | The same, and STOP or EXIT half way | the transmitter is off at once |
+| 5 | EXIT to ShackBox | Transmit as the hand-over leaves it, the mode locked again |

@@ -94,6 +94,7 @@ MUST means a pull request is not merged without it.
   | `card_ready`, `card_poll` | remote | all SD card work |
   | `gui_build`, `gui_tick` (100 ms), `input` | gui | all screen work |
   | `radio_up`, `radio_poll` (10 ms) | dsp | tuning and radio state |
+  | `radio_tick` (2 ms) | dsp | the paddle, for practice only |
   | `audio_sample` | radio | take one 16 kHz sample and return at once; use `kit_rx_audio` instead |
   | `card_busy` (beta.4) | remote | 1 while a file is still being saved at EXIT |
   | `leaving` | remote | stop work and close files before EXIT |
