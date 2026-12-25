@@ -67,7 +67,11 @@ impl Core {
         self.sym_n += 1;
         self.ring[self.widx] = s.tone;
         self.conf[self.widx] = s.conf as u16;
-        self.widx = if self.widx + 1 == TONES { 0 } else { self.widx + 1 };
+        self.widx = if self.widx + 1 == TONES {
+            0
+        } else {
+            self.widx + 1
+        };
         if self.filled < TONES {
             self.filled += 1;
             return;

@@ -293,7 +293,10 @@ mod tests {
     fn work_init_refuses_second_small_or_null() {
         let _g = LOCK.lock().unwrap();
         sbx_ale_work_done();
-        assert_eq!(unsafe { sbx_ale_work_init(core::ptr::null_mut(), 1 << 20) }, -1);
+        assert_eq!(
+            unsafe { sbx_ale_work_init(core::ptr::null_mut(), 1 << 20) },
+            -1
+        );
         let need = sbx_ale_work_size();
         let mut small = vec![0u8; (need - 1) as usize];
         assert_eq!(
@@ -380,7 +383,10 @@ mod tests {
         assert!(found_w1a && found_k0b);
         let mut kind = 0;
         let mut chars = [0 as c_char; 3];
-        assert_eq!(unsafe { sbx_ale_last_word(&mut kind, chars.as_mut_ptr()) }, 1);
+        assert_eq!(
+            unsafe { sbx_ale_last_word(&mut kind, chars.as_mut_ptr()) },
+            1
+        );
         // null arguments are safe
         unsafe {
             sbx_ale_rx_push(core::ptr::null(), 10);
@@ -388,7 +394,10 @@ mod tests {
                 sbx_ale_heard_get(0, core::ptr::null_mut(), chars.as_mut_ptr(), 3),
                 0
             );
-            assert_eq!(sbx_ale_last_word(core::ptr::null_mut(), chars.as_mut_ptr()), 0);
+            assert_eq!(
+                sbx_ale_last_word(core::ptr::null_mut(), chars.as_mut_ptr()),
+                0
+            );
         }
         sbx_ale_work_done(); // release before _mem drops
     }

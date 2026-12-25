@@ -197,7 +197,10 @@ mod tests {
                         match d.decode(r) {
                             None => detected += 1,
                             Some(x) => {
-                                assert_ne!(x.data, data, "4-bit error must not yield the sent word");
+                                assert_ne!(
+                                    x.data, data,
+                                    "4-bit error must not yield the sent word"
+                                );
                                 miscorrected_elsewhere += 1;
                             }
                         }
