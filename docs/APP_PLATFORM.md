@@ -30,6 +30,9 @@ RAM and every hook: [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 | DIGITAL > HELL | HELL.BIN | the picture is gone when you EXIT; the tone, MODE, AUTO and CONTRAST are kept |
 | DIGITAL > SSTV | SSTV.BIN | a picture not saved is gone when you EXIT; the files stay on the card |
 | DIGITAL > MORSE | MORSE.BIN | settings, progress and the book's place are on the card as before |
+| DIGITAL > POCSAG | POCSAG.BIN | the pages kept in RAM are gone when you EXIT; SAVE's file stays on the card |
+| DIGITAL > AIS | AIS.BIN | the same, for the ships |
+| DIGITAL > dPMR, SET > DV Modes > dPMR | DPMR.BIN | the calls heard are gone when you EXIT; VOICE, POL and CH are kept |
 
 The tile, its place in MENU, `ui open NAME` and a preset's page work as
 before. A page app starts at the touch and EXIT comes back to its tile. The
@@ -46,6 +49,11 @@ path only (`gen_tx`, `tx_guard`), each still locked until its bench check.
 ShackBox's vocoder task does there. MORSE reads the paddle through
 `src/apps/kit/kit_paddle.c`, only while the trainer has it: an app has no CW
 keyer, so the paddle cannot key the radio there.
+
+POCSAG, AIS and dPMR listen to the FM discriminator through
+`src/apps/kit/kit_disc.c`, which offers the call ShackBox's vocoder task has
+(`voc_link_listen`). While an app listens there, every keying is refused
+(`TXG_RX_PAGE`). dPMR's voice goes through `src/apps/kit/kit_voice.c`.
 
 WSPR has not moved: PSK Reporter, the world map and "who heard me" read its
 spots while other pages are open. ARDOP and WL GW have not either: WINLINK uses
@@ -95,6 +103,8 @@ goes to an app, and comes back OFF, as it did in beta.3.
 | the console's `ui` | `kit_ui.h` | touches, keys and `ui page`, for the self-test |
 | the launch block | `kit_launch.h` | arguments in, results out |
 | one decoder's task | `../rxkit/dig_app.h` | audio in, text and state out |
+| the FM discriminator | `kit_disc.h` | 24 kHz samples for a receive-only app; no keying while it listens |
+| digital voice | `kit_voice.h` | AMBE+2 frames to the speaker |
 
 **Receivers.** 0 is the main one. `kit_rx_count()` is 1 on the IC-705. A call
 for a receiver that is not there is refused.

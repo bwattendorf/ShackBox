@@ -231,7 +231,7 @@ Each of these goes back to SET, landing on its own row.
 | BATTERY | SET > Battery | bottom right | SET | |
 | REF ADJUST | SET > Function > REF Adjust | bottom left | FUNCTION | |
 | DV MODE (a mode) | SET > DV Modes > a mode | right | DV MODES (its row) | |
-| dPMR | SET > DV Modes > dPMR (the last row) | right | DV MODES (its row); the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
+| dPMR (card app DPMR.BIN) | DIGITAL 6, tile 2; SET > DV Modes (the last row) | right | the one it was opened from; the radio back on the frequency and mode it had | receive only: every keying refused while open; voice untested (docs/DPMR.md) |
 
 ### SET > Display > Start-up Morse
 
@@ -287,7 +287,7 @@ numbers and the return key under them), a group a page
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX / HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
 | 4 Tools | CW MEM (KEYER), MORSE, VOICE MEM, DMM, APPS, PRESETS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
-| 6 Digital voice | FREEDV, DR, RPT DIR |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
 A tile of a card app (`src/app/app_tiles.c`) whose file is not on the card is
 dimmed and says "not installed"; its page says what to copy. Each app has a
@@ -323,9 +323,9 @@ page, except CLOCK (the radio's screen).
 | EMERGENCY | 3, tile 9 | bottom right | DIGITAL (the confirm screen: CANCEL; opened by the Emergency Key: the radio); the backlight, the screen saver and the frequency and mode put back | receive and logging only (docs/EMERGENCY_MODE.md); ICS-213 entry not yet |
 | POCSAG | 2, tile 3 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open (docs/POCSAG.md) |
 | AIS | 2, tile 2 | bottom right | DIGITAL; the reader closes first; the radio back on the frequency and mode it had | receive only: every keying refused while open; needs a wider DSP channel to hear any but near ships (docs/AIS.md) |
-| RPT DIR | 6, tile 3 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
+| RPT DIR | 6, tile 4 | bottom right | DIGITAL; a search under way stopped | receive only (docs/RPTDIR.md): your own REPEATER.CSV; a touch tunes to the output, shift and tone shown, not set (no duplex or CTCSS yet) |
 | VOICE MEM | 4, tile 2 | bottom right | DIGITAL; a recording stopped unsaved, a clip playing stopped | receive audio only, played to the speaker (docs/VMEM.md); SEND locked (no ARM transmit audio yet); no microphone recording |
-| DR | 6, tile 2 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
+| DR | 6, tile 3 | bottom right | DIGITAL; a call or reflector being typed first | sets MENU > CS's route; the PTT keys as before (through tx_guard); a repeater with an input offset is refused (no duplex transmit yet, docs/DR.md) |
 | KEYER | 4, tile 1 | bottom right | DIGITAL; a call or number being typed first | SEND keys CW in CW and CW-R through `cw_key_send()` and tx_guard (refused while Transmit is OFF; not yet bench-checked on the air, docs/KEYER.md); memories edited in KEYER.TXT |
 | FIELD DAY | 3, tile 8 | bottom right | DIGITAL; a call or exchange being typed first; the network stops with the page and its log's memory is given back (the others send it again) | logging only, never keys or tunes (docs/FIELDDAY.md); the node and last entry number in SETTINGS.BIN |
 | OLIVIA | 1, tile 5 | right column | DIGITAL; the TX line closes first; a line being sent stopped, FT8 receive back | TX line locked until its bench check (GEN_TX_BENCH_OLIVIA); our own waveform, untested against other Olivia programs; FT8 (page, Scout, Background) gives way while it is open |

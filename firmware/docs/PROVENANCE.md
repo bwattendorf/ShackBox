@@ -538,7 +538,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   phase accumulator) is ours, written for this.
 - **Licence:** ours, MIT.
 
-## POCSAG (`src/app/pocsag_*.c`, `src/tests/test_pocsag_*.c`, `sim/scripts/pocsag.txt`)
+## POCSAG (`src/apps/pocsag/`, `src/tests/test_pocsag_*.c`, `sim/scripts/app_pocsag.txt`)
 
 - **The format:** ITU-R Recommendation M.584-2, *Codes and formats for
   radio paging* (ITU, freely available): the 576-bit preamble, the sync
@@ -559,7 +559,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   555-0199. No real page or pager is recorded here.
 - **No GPL code:** no POCSAG decoder's source (multimon-ng and the like
   are GPL) was read.
-## AIS (`src/app/ais_*.c`, `src/tests/test_ais_*.c`, `sim/scripts/ais.txt`)
+## AIS (`src/apps/ais/`, `src/tests/test_ais_*.c`, `sim/scripts/app_ais.txt`)
 
 - **The format:** ITU-R Recommendation M.1371-1, *Technical
   characteristics for a universal shipborne automatic identification
@@ -583,7 +583,7 @@ in WAVE IMA ADPCM blocks, and two FIR filters.
   recording is here.
 - **No GPL code:** no AIS decoder's source (AIS-catcher, gnuais, rtl-ais
   and the like) was read.
-## dPMR (`src/app/dpmr_*.c`, `src/tests/test_dpmr_rx.c`, `sim/scripts/dpmr.txt`)
+## dPMR (`src/apps/dpmr/`, `src/tests/test_dpmr_rx.c`, `sim/scripts/app_dpmr.txt`)
 
 - **The format:** ETSI TS 102 658 (dPMR) and TS 102 490 (dPMR446), freely
   available from ETSI: the communications mode field (0 voice, 1 voice

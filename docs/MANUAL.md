@@ -1473,7 +1473,7 @@ for the next):
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
 | 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
-| 6 Digital voice | FREEDV, DR, RPT DIR |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
 A tile that is a card app says **not installed** when its file is not in
 `\IC-705\APPS` on the card; touch it and the page says which file to copy.
@@ -1818,7 +1818,8 @@ yet. Status: **PC-tested, radio check pending**.
 DIGITAL > POCSAG: pager messages on an FM channel, receive only (every
 keying refused while it is open). If the radio was in FM the page stays on
 that frequency; otherwise it tunes DAPNET's amateur paging channel,
-439.9875 MHz.
+439.9875 MHz. A card app
+(`POCSAG.BIN`), from `\IC-705\APPS`.
 
 - The list: UTC, RIC (the pager's address), F (function), BAUD, the text;
   amber ERR! where codewords could not be put right; TONE for a tone-only
@@ -1834,7 +1835,8 @@ forbidden in many countries. Status: **PC-tested, radio check pending**.
 #### AIS
 
 DIGITAL > AIS: ships' AIS messages on 161.975 MHz (channel A) or 162.025 MHz
-(B), as a list and a radar, receive only. **Not for navigation.**
+(B), as a list and a radar, receive only. **Not for navigation.** A card app
+(`AIS.BIN`), from `\IC-705\APPS`.
 
 - The list: MMSI, NAME, POSITION, COG SOG, AGE (grey: not heard for 10
   minutes). Touch a row for the ship's details.
@@ -2215,7 +2217,9 @@ volume knob: **the squelch must be open**. Status of all three:
 The last row of SET > DV Modes: dPMR calls heard, receive only (every
 keying refused while it is open). It stays on the frequency if the radio
 was in FM or a DV mode, otherwise it tunes dPMR446 channel 1 (446.103125
-MHz).
+MHz). A card
+app (`DPMR.BIN`), from `\IC-705\APPS`; DIGITAL > Digital voice has its
+tile too.
 
 - The call now (calling ID > called ID, voice or data, frames, EMERGENCY),
   the last 8 calls, and the channel code heard.

@@ -553,7 +553,6 @@ static void test_path(void)
 int main(void)
 {
     radio_hz = POCSAG_DAPNET_HZ;
-    radio.mode = RADIO_DMR;
     test_card();
     test_block();
 #ifdef POCSAG_NO_LIB

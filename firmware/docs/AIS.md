@@ -85,7 +85,7 @@ page, not kept waiting.
 
 - `src/apps/ais/ais_ui.c`: the page.
 - `src/apps/ais/ais_rx.c`: a listener on the discriminator (`voc_link_listen`,
-  `src/app/voc_cmd.h`; setting it refuses every keying, `tx_guard`
+  `src/app/voc_cmd.h`, in the app `src/apps/kit/kit_disc.c`; setting it refuses every keying, `tx_guard`
   `TXG_RX_PAGE`) copies the 24 kHz samples into a ring; a task of its own,
   made when the page opens, feeds shackbox-modes' AIS decoder
   (`include/shackbox_ais.h`) and keeps the ships. The ring, the ship table
@@ -116,7 +116,7 @@ page, not kept waiting.
   refused while the listener is set; the page tunes only by
   `radio_request()` on the receive path, after the listener, and names no
   transmit entry point.
-- `sim/scripts/ais.txt`: the page in the simulator with made-up ships.
+- `sim/scripts/app_ais.txt`: the page in the simulator with made-up ships.
 
 ## Not yet checked (on the radio)
 

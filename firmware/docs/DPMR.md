@@ -73,7 +73,7 @@ against a real radio.
 
 - `src/apps/dpmr/dpmr_ui.c`: the page.
 - `src/apps/dpmr/dpmr_rx.c`: a listener on the discriminator (`voc_link_listen`,
-  `src/app/voc_cmd.h`; setting it refuses every keying, `tx_guard`
+  `src/app/voc_cmd.h`, in the app `src/apps/kit/kit_disc.c`; setting it refuses every keying, `tx_guard`
   `TXG_RX_PAGE`). Its samples go straight to shackbox-modes' dPMR decoder
   (`include/shackbox_dpmr.h`) in the vocoders' task, as the digital voice
   modes' receivers run there; its events become calls, and a voice call's
@@ -98,7 +98,7 @@ against a real radio.
   refused while the listener is set; the page tunes only by
   `radio_request()` on NXDN48's receive path, only after the listener is
   set, and names no transmit entry point.
-- `sim/scripts/dpmr.txt`: the page in the simulator with made-up calls.
+- `sim/scripts/app_dpmr.txt`: the page in the simulator with made-up calls.
 
 ## Not yet checked (on the radio)
 

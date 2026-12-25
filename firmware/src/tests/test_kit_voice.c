@@ -2,8 +2,8 @@
  * frames made here by our own encoder come out as 48 kHz sound to the DSP,
  * bit for bit what ShackBox's own task gives for them (the decoder,
  * PLAY_GAIN, voc_up6), and another codec's frames are not played. */
-#include "host.h"
 #include <math.h>
+#include "host.h"
 #include "../apps/kit/kit_voice.c"
 
 static int started, polls, put_n;

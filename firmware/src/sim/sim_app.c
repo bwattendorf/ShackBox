@@ -45,6 +45,12 @@ void app_kit_exit(void) { exiting = 1; }
 int app_kit_exiting(void) { return exiting; }
 int app_kit_radio_up(void) { return radio.hz != 0; }
 
+/* drivers' and the console's, which a card app calls and the PC has no need of */
+void gps_init(void) { }                 /* the made-up GPS runs already (sim_common.c) */
+void play_poll(void) { }                /* the sound's ring: fake_radio.c's clock */
+void radio_key_poll(void) { }           /* no paddle */
+int remote_may_leave(const char *what) { return 1; }
+
 /* the way back: what ShackBox would take */
 static void leave(void)
 {

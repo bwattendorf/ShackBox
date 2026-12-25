@@ -1,8 +1,8 @@
 /* Digital voice frames to the speaker: see kit_voice.h */
-#include <string.h>
 #include "kit_voice.h"
 #include "ambe.h"
 #include "kit_time.h"
+#include "lib.h"
 #include "modes.h"
 #include "play_tx.h"
 #include "voc_up6.h"

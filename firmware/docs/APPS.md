@@ -56,7 +56,7 @@ not measured; none has run on a radio yet.
 
 Every app of the release has a tile of its own in MENU 2 > DIGITAL
 (docs/APP_PLATFORM.md, "Tiles"), ShackBox's own pages that are apps now
-(NAVTEX, ACARS, FOX, SAT, MORSE, HELL, SSTV: beta.4) among them. `src/apps/pages.mk` lists
+(NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, HELL, SSTV: beta.4) among them. `src/apps/pages.mk` lists
 those, `src/apps/template` is the one to copy. An app of your own needs no
 tile: APPS lists every app in the folder, eight a page (**MORE** or MULTI).
 
