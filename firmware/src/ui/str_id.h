@@ -2708,6 +2708,8 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_NAV_DIGI_MAP,
+    STR_NAV_DIGI_MAP_WHAT,
     STR_N
 };
 
@@ -5415,6 +5417,8 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_MAP_EN "MAP"
+#define STR_NAV_DIGI_MAP_WHAT_EN "offline street map, your place, stations (card app)"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8122,6 +8126,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "NAV_DIGI_MAP",
+    "NAV_DIGI_MAP_WHAT",
 };
 #endif
 

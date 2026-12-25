@@ -59,7 +59,7 @@ def main():
     tm = re.search(r"^TEMPLATE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
     check(tm and [a + ".BIN" for a in tm.group(1).split()] == list(build.TEMPLATE_APPS), "the template apps are the makefile's")
     check(not set(build.TEMPLATE_APPS) & {a[0] for a in build.APPS}, "the template is not on the card")
-    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "JS8.BIN", "CWSKIM.BIN", "WEFAX.BIN", "JT9.BIN"} | set(pages), f"src/Makefile APPS: {in_make}")
+    check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "MAP.BIN", "FREEDV.BIN", "JS8.BIN", "CWSKIM.BIN", "WEFAX.BIN", "JT9.BIN"} | set(pages), f"src/Makefile APPS: {in_make}")
     known = [a[0] for a in getattr(build, "APPS", ())]
     for name in in_make:
         check(name in known, f"{name} is in src/Makefile's APPS but build.py does not build it")
@@ -86,11 +86,11 @@ def main():
         build.subprocess.run = fake_run
         try:
             # a library with both calls: both apps
-            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_js8_init\n00000000 T sbx_skimalert_feed\n00000000 T sbx_wefax_work_init\n00000000 T sbx_jt9_finish\n" + "".join(f"00000000 T {a[1]}\n" for a in build.APPS if a[0] in pages and a[1])
+            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_mapfile_open2\n00000000 T sbx_js8_init\n00000000 T sbx_skimalert_feed\n00000000 T sbx_wefax_work_init\n00000000 T sbx_jt9_finish\n" + "".join(f"00000000 T {a[1]}\n" for a in build.APPS if a[0] in pages and a[1])
             fail_app = "-"
             with redirect_stdout(io.StringIO()):
                 apps = build.app_images(env)
-            check(sorted(apps) == sorted(["CWSKIM.BIN", "FREEDV.BIN", "HAMCLOCK.BIN", "JS8.BIN", "JT9.BIN", "WEFAX.BIN", "XARA.BIN"] + pages), f"every call: {apps}")
+            check(sorted(apps) == sorted(["CWSKIM.BIN", "FREEDV.BIN", "HAMCLOCK.BIN", "MAP.BIN", "JS8.BIN", "JT9.BIN", "WEFAX.BIN", "XARA.BIN"] + pages), f"every call: {apps}")
             # one without XARA's heap: HAMCLOCK.BIN still, XARA.BIN named
             nm_out = "00000000 T sbx_lookup_cache_find\n"
             out = io.StringIO()
