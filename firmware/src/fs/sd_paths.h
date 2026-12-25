@@ -130,6 +130,9 @@
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
 #define DVDIR_FILE      "DVDIR.BIN"     /* dvdir_card.c: DV GW SETUP's LIST, the network directory (docs/DVDIR_FORMAT.md, tools/dvdir_fetch.py), read only */
 #define DXC_FILE        "DXC.TXT"       /* dxc_ui.c (cfg_file.c): DX CLUSTER's server and filters, yours */
+#define CUBESAT_CFG     "CUBESAT.TXT"   /* cubesat_rx.c: CUBESAT's settings, in CONFIG */
+#define CUBESAT_LOG     "CUBESAT.TXT"   /* cubesat_rx.c: the frames heard, in LOGS, private; CUBESAT.OLD the older part */
+#define CUBESAT_LOG_OLD "CUBESAT.OLD"
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2872 strings, 54006 bytes (the same text kept once) */
+/* 2872 strings, 54011 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2384,7 +2384,7 @@ const char lang_en_pool[] =
     "No frames yet. Tune a satellite in USB; the carrier sits near %d Hz." "\0"
     "Receive only. SATS picks a satellite; MULTI moves the centre; push cycles the loop." "\0"
     "Turn MAIN to a satellite, then TUNE or push MULTI (USB)." "\0"
-    "No \\IC-705\\SAT\\SATS.TXT on the card" "\0"
+    "No SATS.TXT on the card (its SAT folder)" "\0"
     "Tuned %s" "\0"
     "No card: not saved" "\0"
     "%s  %lu.%03lu MHz  %s" "\0"
@@ -2652,10 +2652,10 @@ const uint16_t lang_en_at[STR_N] = {
     52561, 52613, 52658, 52698, 52726, 52746, 52766, 52785, 52804, 52830, 52849, 52867,
     52880, 52893, 52907, 52941, 52980, 53016, 53029, 53049, 53067, 53075, 53115, 21453,
     53120, 53126, 8187, 14384, 1567, 1563, 21597, 27925, 53131, 53142, 53159, 53188,
-    53233, 53302, 53386, 53443, 8909, 53479, 53488, 53507, 53529, 53539, 13706, 21597,
-    14384, 24800, 53592, 53609, 53614, 53622, 5916, 53630, 53635, 53643, 53656, 53709,
-    53742, 6748, 53769, 53802, 53854, 53912, 53918, 53923, 53927, 53931, 53951, 15576,
-    53959, 53967, 53975, 53988, 53993,
+    53233, 53302, 53386, 53443, 8909, 53484, 53493, 53512, 53534, 53544, 13706, 21597,
+    14384, 24800, 53597, 53614, 53619, 53627, 5916, 53635, 53640, 53648, 53661, 53714,
+    53747, 6748, 53774, 53807, 53859, 53917, 53923, 53928, 53932, 53936, 53956, 15576,
+    53964, 53972, 53980, 53993, 53998,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */

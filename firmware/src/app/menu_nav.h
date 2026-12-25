@@ -33,7 +33,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_PROP,                     /* MENU > DIGITAL > PROP: the HF propagation estimate (prop_ui.h; never transmits) */
             P_ROUTE,                    /* MENU > DIGITAL > ROUTE: repeaters along your route (route_ui.h; never transmits) */
             P_DXC,                      /* MENU > DIGITAL > DX CLUSTER: DX spots over Wi-Fi (dxc_ui.h; receive only) */
-            P_CWSKIM, P_WEFAX, P_JT9, P_XARA, P_HAMCLOCK, P_FREEDV, P_CUBESAT,
+            P_CUBESAT,                  /* MENU > DIGITAL > CUBESAT: 1200 bps BPSK satellite telemetry (receive only) */
             P_P25TRUNK,                 /* MENU > DIGITAL > P25 TRUNK: P25 Phase 1 trunk follower (receive only) */
             P_N };
 

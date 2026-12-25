@@ -25,9 +25,6 @@
 #define CFG_MAX  256
 #define DATE     0x5D91                 /* a record's file date without the GPS's (2026-12-17) */
 
-#define CUBE_CFG_FILE "CUBESAT.TXT"     /* \SHACKBOX\CONFIG */
-#define CUBE_LOG_FILE "CUBESAT.TXT"     /* \SHACKBOX\LOGS (a different folder) */
-#define CUBE_LOG_OLD  "CUBESAT.OLD"
 
 static int16_t ring[RING_N];
 static volatile uint32_t ring_w;
@@ -325,7 +322,7 @@ static void read_cfg(void)
     struct cube_cfg c;
 
     cube_cfg_defaults(&c);
-    if (!sdp_find(SDP_CONFIG, CUBE_CFG_FILE, &dir, &cl, &size) && size && size < CFG_MAX) {
+    if (!sdp_find(SDP_CONFIG, CUBESAT_CFG, &dir, &cl, &size) && size && size < CFG_MAX) {
         if (!fat_load(cl, size, (uint8_t *)buf, sizeof buf / 512 * 512 + 512))
             cube_cfg_parse(buf, (int)size, &c);
     }
@@ -398,9 +395,9 @@ static void save_cfg(void)
         date = DATE;
     if ((r = sdp_write_dir(SDP_CONFIG, date, time, &dir)))
         return;
-    r = fat_done(fat_write(dir, CUBE_CFG_FILE, (const uint8_t *)buf, (uint32_t)n, date, time));
+    r = fat_done(fat_write(dir, CUBESAT_CFG, (const uint8_t *)buf, (uint32_t)n, date, time));
     if (r)
-        LOGW("%s: not saved: %s", CUBE_CFG_FILE, error_name(r));
+        LOGW("%s: not saved: %s", CUBESAT_CFG, error_name(r));
 }
 
 static void write_frames(void)
@@ -438,12 +435,12 @@ static void write_frames(void)
         taskEXIT_CRITICAL();
         return;
     }
-    if (!fat_find_in(dir, CUBE_LOG_FILE, 0, &cl, &size) && cube_rotate_due(size, (uint32_t)n)) {
-        r = fat_delete(dir, CUBE_LOG_OLD);
+    if (!fat_find_in(dir, CUBESAT_LOG, 0, &cl, &size) && cube_rotate_due(size, (uint32_t)n)) {
+        r = fat_delete(dir, CUBESAT_LOG_OLD);
         if (!r || r == E_NOFILE)
-            r = fat_rename(dir, CUBE_LOG_FILE, CUBE_LOG_OLD);
+            r = fat_rename(dir, CUBESAT_LOG, CUBESAT_LOG_OLD);
         if (r) {
-            LOGW("%s not moved to %s: %s", CUBE_LOG_FILE, CUBE_LOG_OLD, error_name(r));
+            LOGW("%s not moved to %s: %s", CUBESAT_LOG, CUBESAT_LOG_OLD, error_name(r));
             taskENTER_CRITICAL();
             st.error = r;
             st.card_lost += (uint32_t)k;
@@ -452,7 +449,7 @@ static void write_frames(void)
             return;
         }
     }
-    r = fat_done(fat_append(dir, CUBE_LOG_FILE, (const uint8_t *)wbuf, (uint32_t)n, date, time));
+    r = fat_done(fat_append(dir, CUBESAT_LOG, (const uint8_t *)wbuf, (uint32_t)n, date, time));
     taskENTER_CRITICAL();
     st.error = r;
     if (r)
@@ -462,7 +459,7 @@ static void write_frames(void)
     st.seq++;
     taskEXIT_CRITICAL();
     if (r)
-        LOGW("%s: %d records not written: %s", CUBE_LOG_FILE, k, error_name(r));
+        LOGW("%s: %d records not written: %s", CUBESAT_LOG, k, error_name(r));
 }
 
 void cubesat_rx_card_poll(void)

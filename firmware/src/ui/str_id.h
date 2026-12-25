@@ -5717,7 +5717,7 @@ enum str_id {
 #define STR_CUBESAT_NO_FRAMES_EN "No frames yet. Tune a satellite in USB; the carrier sits near %d Hz."
 #define STR_CUBESAT_HINT_EN "Receive only. SATS picks a satellite; MULTI moves the centre; push cycles the loop."
 #define STR_CUBESAT_PICK_EN "Turn MAIN to a satellite, then TUNE or push MULTI (USB)."
-#define STR_CUBESAT_NO_SATS_EN "No \\IC-705\\SAT\\SATS.TXT on the card"
+#define STR_CUBESAT_NO_SATS_EN "No SATS.TXT on the card (its SAT folder)"
 #define STR_CUBESAT_NO_CARD_EN "No card"
 #define STR_CUBESAT_TUNED_EN "Tuned %s"
 #define STR_CUBESAT_NO_SAVE_EN "No card: not saved"
