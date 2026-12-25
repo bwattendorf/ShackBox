@@ -325,7 +325,7 @@ static void next(void)
             finish(SWEEP_END_LOW);
             return;
         }
-    } else {
+    } else if (w.mark != SWEEP_MARK_NONE) {     /* (one skipped says nothing) */
         w.lows = 0;
     }
     if (w.i + 1 < n_pts) {
@@ -392,6 +392,11 @@ void sweep_poll(void)
             break;
         if (radio.hz != pts[w.i].hz || radio.mode != RADIO_CW) {
             finish(SWEEP_END_TUNE);     /* moved meanwhile */
+            break;
+        }
+        if (tx_guard_cp_refuses(radio.hz, radio.mode, 0)) {
+            mark(SWEEP_MARK_NONE, 0);   /* a code plug's receive-only range or channel: never keyed there */
+            next();
             break;
         }
         r = tx_guard_freq(radio.hz, radio.mode, 0);
