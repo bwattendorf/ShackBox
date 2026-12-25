@@ -1674,6 +1674,11 @@ def main():
     setc = strip_comments((root / "rtos/settings.c").read_text(encoding="utf-8"))
     ok(len(re.findall(r"\bsettings_card\(&s\);", setc)) == 2, "settings.c: both files (the settings, their copy) through settings_card")
     ss = body(setc, "settings_set")
+    ok(re.search(r"if\s*\(s->cp_ch != ch\)\s*old = now;\s*memcpy\(&now, s, sizeof now\);\s*if\s*\(s->cp_ch != ch\)\s*put_own\(&now, &old\);", ss)
+       is not None and 0 <= ss.find("taskENTER_CRITICAL();") < ss.find("old = now;") < ss.find("put_own(&now, &old);") < ss.rfind("taskEXIT_CRITICAL();")
+       and len(re.findall(r"\} own\[\] = \{", (root / "rtos/settings_own.h").read_text(encoding="utf-8"))) == 1
+       and not re.search(r"\bown\[\]", cpt + setc),
+       "settings_set(): what a pick or a leaving sets, never from a copy of the other side of it; one list")
     ok(0 <= ss.find("ch = now.cp_ch;") < ss.find("memcpy(&now, s") < ss.find("now.cp_ch = ch;")
        and 0 <= ss.find("crc = now.cp_crc;") < ss.find("memcpy(&now, s") < ss.find("now.cp_crc = crc;"),
        "settings_set(): never takes the code plug channel from its copy")

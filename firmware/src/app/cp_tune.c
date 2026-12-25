@@ -13,6 +13,7 @@
 #include "log.h"
 #include "radio.h"
 #include "settings.h"
+#include "settings_own.h"
 #include "tone_sql.h"
 #include "tx_guard.h"
 #include "txfreq.h"
@@ -32,28 +33,9 @@ struct save {
     unsigned ns;                        /* the parts not to be had (CPT_N_*) */
 };
 
-/* the settings a channel's pick sets: the operator's own (@vfo, as before
- * the first pick, while @vfo_on) are all put back at once when the channel
- * is left. Nothing else is: a page's other settings changed on a channel
- * stay changed */
-#define F(f) { offsetof(struct settings, f), sizeof ((struct settings *)0)->f }
-static const struct { uint16_t at, n; } own[] = {
-    F(tone_mode), F(tone_ctcss), F(tone_dcs), F(tone_dcs_inv),
-    F(dup_dir), F(split_on), F(dtx_on),
-    F(dv_dmr_cc), F(dv_dmr_ts), F(dv_ysf_dgid), F(dv_p25_nac), F(dv_nxdn_ran), F(dv_m17_can),
-    F(dvtx_dmr_tg), F(dvtx_dmr_contact), F(dvtx_dmr_cc), F(dvtx_ysf_dgid), F(dvtx_p25_nac), F(dvtx_p25_tg),
-    F(dvtx_nxdn_ran), F(dvtx_nxdn_grp), F(dvtx_m17_can), F(dvtx_m17_dst),
-    F(dv_ur), F(dv_r1), F(dv_r2),
-    { offsetof(struct settings, vs_filter) + RADIO_FM, 1 },     /* FM's filter: a channel's width */
-    F(cp_ch), F(cp_crc),
-};
-#undef F
-
-static void put_own(struct settings *to, const struct settings *f)
-{
-    for (unsigned i = 0; i < sizeof own / sizeof own[0]; i++)
-        memcpy((char *)to + own[i].at, (const char *)f + own[i].at, own[i].n);
-}
+/* the settings a channel's pick sets (settings_own.h): the operator's own
+ * (@vfo, as before the first pick, while @vfo_on) are all put back at once
+ * when the channel is left */
 
 /* the VFO's (cp_ch 0), and all as it was before the pick under way: written
  * by the GUI task while every key-up is refused, read by the radio task

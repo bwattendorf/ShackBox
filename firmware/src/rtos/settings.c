@@ -22,6 +22,7 @@
 #include "log.h"
 #include "remote.h"
 #include "settings.h"
+#include "settings_own.h"
 
 /* Version 3: int17's layout (docs/SETTINGS_MAP.md). Version 1 files were
  * written by every build before int16, and by test branches that each put
@@ -159,11 +160,11 @@ void settings_load(void)
     }
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
     s.starts++;
-    settings_set(&s);
     taskENTER_CRITICAL();
-    now.cp_ch = s.cp_ch;                /* the file's: settings_set keeps the ones in force */
-    now.cp_crc = s.cp_crc;
+    now.cp_ch = s.cp_ch;                /* the file's: settings_set keeps the ones in force, and all that is a */
+    now.cp_crc = s.cp_crc;              /* channel's of a copy with another */
     taskEXIT_CRITICAL();
+    settings_set(&s);
     dirty = 0;                          /* a start alone is not worth a write */
     ready = 1;
 }
@@ -357,6 +358,7 @@ void settings_set(const struct settings *s)
      * following */
     enum { AT = offsetof(struct settings, my_call), N = sizeof s->my_call };
     char call[N];
+    static struct settings old;         /* only under the lock below */
     uint32_t crc;
     uint16_t ch;
 
@@ -370,7 +372,12 @@ void settings_set(const struct settings *s)
            (settings_update's alone) */
         ch = now.cp_ch;
         crc = now.cp_crc;
+        if (s->cp_ch != ch)             /* from the other side of a pick or a leaving (another task's, between
+                                           its get and its set): what they set stays, both ways */
+            old = now;
         memcpy(&now, s, sizeof now);
+        if (s->cp_ch != ch)
+            put_own(&now, &old);
         now.cp_ch = ch;
         now.cp_crc = crc;
         memcpy(now.my_call, call, N);

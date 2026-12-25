@@ -3346,6 +3346,14 @@ static int cp_put(struct settings *s, void *ctx)
     return 1;
 }
 
+static int cp_left(struct settings *s, void *ctx)       /* cp_tune.c left(): the operator's own back */
+{
+    s->tone_ctcss = 9;
+    s->dvtx_dmr_cc = 0;
+    memset(s->dv_ur, 0, sizeof s->dv_ur);
+    return cp_put(s, ctx);
+}
+
 static void test_cp_bytes(void)
 {
     static uint8_t old[sizeof(struct settings)];
@@ -3418,11 +3426,30 @@ static void test_cp_bytes(void)
     CHECK_EQ(t.af, 78);                 /* the page's own change taken */
     CHECK_EQ(t.cp_ch, 300);             /* the channel as it is */
     CHECK_EQ(t.cp_crc, 0x01020304);
-    n = 0;                              /* left since; @t a copy from when on it */
-    settings_update(cp_put, &n);
+    CHECK_EQ(s.tone_ctcss, 20);         /* what a pick sets: the pick's, not the older copy's */
+    CHECK_EQ(t.tone_ctcss, 9);
+    t.tone_ctcss = 21;                  /* by hand on the channel, a copy from it: taken */
+    t.dvtx_dmr_cc = 5;
+    memcpy(t.dv_ur, "Q1AAA   ", 8);
+    settings_set(&t);
+    settings_get(&t);
+    CHECK_EQ(t.tone_ctcss, 21);
+    n = 0;                              /* left since; @t a copy from when on it (a console command's, between
+                                           its get and its set): nothing of the channel's comes back */
+    settings_update(cp_left, &n);
+    t.af = 80;
     settings_set(&t);
     settings_get(&t);
     CHECK_EQ(cp_words(&t), 0);
+    CHECK_EQ(t.tone_ctcss, 9);
+    CHECK_EQ(t.dvtx_dmr_cc, 0);
+    CHECK_EQ(t.dv_ur[0], 0);
+    CHECK_EQ(t.af, 80);                 /* the command's own is saved */
+    t.tone_ctcss = 22;                  /* on the VFO, a copy from it: taken */
+    t.af = 78;
+    settings_set(&t);
+    settings_get(&t);
+    CHECK_EQ(t.tone_ctcss, 22);
     /* the settings copy (SET > SD Card) saved on the channel: loaded, none */
     n = 300;
     settings_update(cp_put, &n);
