@@ -1,0 +1,19 @@
+# ROUTE.BIN (docs/MANUAL.md): the repeaters along the made-up track
+# (sim/card/IC-705/ROUTE.GPX), in travel order, from the made-up repeater
+# list (sim/card/IC-705/REPEATER.CSV). A row tunes the receiver; nothing
+# here keys. The stand-in library is src/sim/fake_route.c.
+#   src/build/sim/ROUTE-sim -o OUT sim/scripts/app_route.txt
+utc 2026-12-17 15:04:00
+wait 2500
+ui page
+fit
+shot route_1_list.png
+# RANGE: step how far a repeater may be from the route; the list reloads
+ui touch 442 66
+wait 1800
+shot route_2_range.png
+# a row: tune the receiver to that repeater (TUNE never keys)
+ui touch 120 101
+wait 600
+shot route_3_tuned.png
+route

@@ -2943,3 +2943,24 @@ PROP_R_CARIBBEAN=Caribbean
 PROP_R_PACIFIC=Pacific
 PROP_R_S_ASIA=S Asia
 PROP_R_CUSTOM=Custom
+# src/apps/route (ROUTE.BIN): repeaters along your route. ROUTE_ is the app's
+# own prefix (ui/lang/apps.txt); MENU_ROUTE and NAV_DIGI_ROUTE are shared.
+MENU_ROUTE=ROUTE
+NAV_DIGI_ROUTE=ROUTE
+NAV_DIGI_ROUTE_WHAT=repeaters along your route (card app)
+ROUTE_RELOAD=RELOAD
+ROUTE_ANY=any
+ROUTE_GPX=GPX track
+ROUTE_WPT=waypoints
+ROUTE_READING=Reading the route and your repeater list...
+ROUTE_NONE=No repeaters within the range along the route.
+ROUTE_NO_FILE=No route file: put ROUTE.GPX or ROUTE.TXT in SHACKBOX CONFIG.
+ROUTE_EMPTY=The route file has no points.
+ROUTE_BIG=The route file is too big (256 KB at most).
+ROUTE_NO_CARD=No SD card.
+ROUTE_NO_MEM=Not enough memory for the search.
+ROUTE_ERROR=The card could not be read.
+ROUTE_SUMMARY=%d repeaters along a %d-point %s, %u km
+ROUTE_WITHIN=within %s of the route; %d matched, %d lines skipped
+ROUTE_TUNED=Listening to %s on %u.%03u MHz %s
+ROUTE_CANNOT_TUNE=The receiver cannot tune that.

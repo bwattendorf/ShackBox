@@ -171,6 +171,7 @@ APPS = (
     ("RTTY.BIN", "sbx_rtty_rx_push", "the RTTY receiver"),
     ("SSTV.BIN", "sbx_sstv_tx_read_freq", "SSTV"),
     ("PROP.BIN", "sbx_prop_estimate", "the HF propagation estimate"),
+    ("ROUTE.BIN", "sbx_route_work_size", "the route planner"),
 )
 
 # built with --test so that it cannot go stale, never on the card (src/apps/template)

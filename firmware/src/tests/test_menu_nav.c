@@ -178,7 +178,7 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
     CHECK_EQ(menu_nav_back(P_MAP), P_DIGI);         /* MAP: a DIGITAL tile */
     CHECK_EQ(menu_nav_back(P_PROP), P_DIGI);        /* PROP (the HF propagation estimate) is a DIGITAL tile */
-    CHECK_EQ(MENU_DIGI_N, 46);
+    CHECK_EQ(MENU_DIGI_N, 47);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
     CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
     CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */

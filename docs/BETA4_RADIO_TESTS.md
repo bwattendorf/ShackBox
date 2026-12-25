@@ -60,6 +60,10 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 | POCSAG | in FM on an amateur pager channel, then POCSAG | it stays on that frequency; messages come up; the PTT is refused while it is open and works as before after EXIT (Transmit OFF: still OFF). `pocsag`: no lost samples, spare stack above 2,000 |
 | AIS | near a harbour, 161.975 MHz | ships in the list and on RADAR (few: the channel is narrow); EXIT puts the radio back. `ais`: no lost samples, spare stack above 2,000 |
 | dPMR | from DIGITAL and from SET > DV Modes | both open it, EXIT goes back to the one used; a dPMR446 handheld shows a call. `dpmr`: no lost samples, spare stack above 2,000 |
+| ROUTE | put a `ROUTE.GPX` (or `ROUTE.TXT`) and a `REPEATER.CSV` of real local repeaters in `\SHACKBOX\CONFIG`, then DIGITAL > ROUTE | the top lines give the count, the route's points and length; the list shows the repeaters near the route in travel order, each with its distance from the route and its along-route km; sorted by the along-route position. `route` on the console: ready |
+| ROUTE | step RANGE (5, 10, 25, 50 km, any) | the list reloads and keeps only repeaters that near the route; RELOAD reads the files again |
+| ROUTE | touch a row | the receiver tunes to that repeater's output in its mode (as RPT DIR); nothing keys (Transmit OFF: still OFF). EXIT: ShackBox is back where it was |
+| ROUTE | no route file, an empty one, a huge one (over 256 KB), and a `REPEATER.CSV` that is missing or empty | each gives a plain message on the page, never a crash or a frozen radio |
 
 ## 4. Self-test
 

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2763 strings, 51955 bytes (the same text kept once) */
+/* 2782 strings, 52476 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2329,7 +2329,23 @@ const char lang_en_pool[] =
     "Caribbean" "\0"
     "Pacific" "\0"
     "S Asia" "\0"
-    "Custom" "\0";
+    "Custom" "\0"
+    "repeaters along your route (card app)" "\0"
+    "any" "\0"
+    "GPX track" "\0"
+    "waypoints" "\0"
+    "Reading the route and your repeater list..." "\0"
+    "No repeaters within the range along the route." "\0"
+    "No route file: put ROUTE.GPX or ROUTE.TXT in SHACKBOX CONFIG." "\0"
+    "The route file has no points." "\0"
+    "The route file is too big (256 KB at most)." "\0"
+    "No SD card." "\0"
+    "Not enough memory for the search." "\0"
+    "The card could not be read." "\0"
+    "%d repeaters along a %d-point %s, %u km" "\0"
+    "within %s of the route; %d matched, %d lines skipped" "\0"
+    "Listening to %s on %u.%03u MHz %s" "\0"
+    "The receiver cannot tune that." "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2562,7 +2578,8 @@ const uint16_t lang_en_at[STR_N] = {
     51438, 30738, 51485, 51537, 51542, 51585, 21003, 51590, 51594, 51597, 51602, 51608,
     51613, 51622, 51644, 51673, 51697, 51714, 51745, 51783, 51818, 51837, 11808, 51852,
     51861, 51868, 51872, 25462, 51878, 51884, 51889, 5175, 5169, 51896, 51906, 51916,
-    51923, 51933, 51941, 51948,
+    51923, 51933, 51941, 51948, 43356, 43356, 51955, 24800, 51993, 51997, 52007, 52017,
+    52061, 52108, 52170, 52200, 52244, 52256, 52290, 52318, 52358, 52411, 52445,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2912,5 +2929,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xebca0a38, 0xa2211dad, 0x3d82cbd6, 0x6f7fc553, 0x3b665431, 0x097f8725, 0xd34e506e, 0xa53bc1dc,
     0xac37e177, 0xac9c7029, 0x721ef01a, 0x7ce174a6, 0x5d4b2d3d, 0xf27a57e1, 0x75f1b05d, 0xc2052bc4,
     0x83a1a448, 0x886c5148, 0x7c21c88e, 0x2c8b8eb6, 0xda06e778, 0x7c7a869c, 0xdb064a18, 0x80c28c8d,
-    0xe39bc0f1, 0x0a73c5a6, 0x65e00f95,
+    0xe39bc0f1, 0x0a73c5a6, 0x65e00f95, 0xac7f37e4, 0x2787f9d2, 0x03a7bc3d, 0x4460dcda, 0x1d822623,
+    0xfce5d474, 0x2407a5a0, 0xf312aa51, 0x6cc735a5, 0x120cf5c3, 0xb500b7c0, 0x8ea7c0db, 0xd5fd42df,
+    0xc698bd5e, 0x9570053b, 0x25023b0d, 0x21d357e8, 0x785c3a4b, 0x820c7ad3,
 };

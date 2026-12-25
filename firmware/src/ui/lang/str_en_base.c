@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2763 strings, 40228 bytes (the same text kept once) */
+/* 2782 strings, 40272 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1877,7 +1877,9 @@ const char lang_en_pool[] =
     "digital voice on HF (card app); send TX-locked" "\0"
     "offline street map, your place, stations (card app)" "\0"
     "PROP" "\0"
-    "bands likely open, hour by hour (card app)" "\0";
+    "bands likely open, hour by hour (card app)" "\0"
+    "ROUTE" "\0"
+    "repeaters along your route (card app)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2110,7 +2112,8 @@ const uint16_t lang_en_at[STR_N] = {
     40081, 27057, 40128, 40180, 40185, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0,
+    0, 0, 0, 0, 40228, 40228, 40234, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2460,5 +2463,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xebca0a38, 0xa2211dad, 0x3d82cbd6, 0x6f7fc553, 0x3b665431, 0x097f8725, 0xd34e506e, 0xa53bc1dc,
     0xac37e177, 0xac9c7029, 0x721ef01a, 0x7ce174a6, 0x5d4b2d3d, 0xf27a57e1, 0x75f1b05d, 0xc2052bc4,
     0x83a1a448, 0x886c5148, 0x7c21c88e, 0x2c8b8eb6, 0xda06e778, 0x7c7a869c, 0xdb064a18, 0x80c28c8d,
-    0xe39bc0f1, 0x0a73c5a6, 0x65e00f95,
+    0xe39bc0f1, 0x0a73c5a6, 0x65e00f95, 0xac7f37e4, 0x2787f9d2, 0x03a7bc3d, 0x4460dcda, 0x1d822623,
+    0xfce5d474, 0x2407a5a0, 0xf312aa51, 0x6cc735a5, 0x120cf5c3, 0xb500b7c0, 0x8ea7c0db, 0xd5fd42df,
+    0xc698bd5e, 0x9570053b, 0x25023b0d, 0x21d357e8, 0x785c3a4b, 0x820c7ad3,
 };

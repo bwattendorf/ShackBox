@@ -2769,6 +2769,25 @@ enum str_id {
     STR_PROP_R_PACIFIC,
     STR_PROP_R_S_ASIA,
     STR_PROP_R_CUSTOM,
+    STR_MENU_ROUTE,
+    STR_NAV_DIGI_ROUTE,
+    STR_NAV_DIGI_ROUTE_WHAT,
+    STR_ROUTE_RELOAD,
+    STR_ROUTE_ANY,
+    STR_ROUTE_GPX,
+    STR_ROUTE_WPT,
+    STR_ROUTE_READING,
+    STR_ROUTE_NONE,
+    STR_ROUTE_NO_FILE,
+    STR_ROUTE_EMPTY,
+    STR_ROUTE_BIG,
+    STR_ROUTE_NO_CARD,
+    STR_ROUTE_NO_MEM,
+    STR_ROUTE_ERROR,
+    STR_ROUTE_SUMMARY,
+    STR_ROUTE_WITHIN,
+    STR_ROUTE_TUNED,
+    STR_ROUTE_CANNOT_TUNE,
     STR_N
 };
 
@@ -5537,6 +5556,25 @@ enum str_id {
 #define STR_PROP_R_PACIFIC_EN "Pacific"
 #define STR_PROP_R_S_ASIA_EN "S Asia"
 #define STR_PROP_R_CUSTOM_EN "Custom"
+#define STR_MENU_ROUTE_EN "ROUTE"
+#define STR_NAV_DIGI_ROUTE_EN "ROUTE"
+#define STR_NAV_DIGI_ROUTE_WHAT_EN "repeaters along your route (card app)"
+#define STR_ROUTE_RELOAD_EN "RELOAD"
+#define STR_ROUTE_ANY_EN "any"
+#define STR_ROUTE_GPX_EN "GPX track"
+#define STR_ROUTE_WPT_EN "waypoints"
+#define STR_ROUTE_READING_EN "Reading the route and your repeater list..."
+#define STR_ROUTE_NONE_EN "No repeaters within the range along the route."
+#define STR_ROUTE_NO_FILE_EN "No route file: put ROUTE.GPX or ROUTE.TXT in SHACKBOX CONFIG."
+#define STR_ROUTE_EMPTY_EN "The route file has no points."
+#define STR_ROUTE_BIG_EN "The route file is too big (256 KB at most)."
+#define STR_ROUTE_NO_CARD_EN "No SD card."
+#define STR_ROUTE_NO_MEM_EN "Not enough memory for the search."
+#define STR_ROUTE_ERROR_EN "The card could not be read."
+#define STR_ROUTE_SUMMARY_EN "%d repeaters along a %d-point %s, %u km"
+#define STR_ROUTE_WITHIN_EN "within %s of the route; %d matched, %d lines skipped"
+#define STR_ROUTE_TUNED_EN "Listening to %s on %u.%03u MHz %s"
+#define STR_ROUTE_CANNOT_TUNE_EN "The receiver cannot tune that."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8305,6 +8343,25 @@ static const char *const lang_key_names[STR_N] = {
     "PROP_R_PACIFIC",
     "PROP_R_S_ASIA",
     "PROP_R_CUSTOM",
+    "MENU_ROUTE",
+    "NAV_DIGI_ROUTE",
+    "NAV_DIGI_ROUTE_WHAT",
+    "ROUTE_RELOAD",
+    "ROUTE_ANY",
+    "ROUTE_GPX",
+    "ROUTE_WPT",
+    "ROUTE_READING",
+    "ROUTE_NONE",
+    "ROUTE_NO_FILE",
+    "ROUTE_EMPTY",
+    "ROUTE_BIG",
+    "ROUTE_NO_CARD",
+    "ROUTE_NO_MEM",
+    "ROUTE_ERROR",
+    "ROUTE_SUMMARY",
+    "ROUTE_WITHIN",
+    "ROUTE_TUNED",
+    "ROUTE_CANNOT_TUNE",
 };
 #endif
 

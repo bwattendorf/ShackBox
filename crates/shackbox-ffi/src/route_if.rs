@@ -457,4 +457,12 @@ mod tests {
         // padded to 8 for the u64. Keep in step with shackbox_route.h.
         assert_eq!(core::mem::size_of::<SbxRouteRpt>(), 80);
     }
+
+    #[test]
+    fn caps_match_the_header() {
+        // shackbox_route.h #defines SBX_ROUTE_MAX_PTS and SBX_ROUTE_MAX to
+        // these; change both together.
+        assert_eq!(SBX_ROUTE_MAX_PTS, 2000);
+        assert_eq!(SBX_ROUTE_MAX, 64);
+    }
 }

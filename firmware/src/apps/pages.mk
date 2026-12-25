@@ -10,6 +10,7 @@
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
 PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW ROUTE
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -66,6 +67,11 @@ WL_SRC := apps/winlink/wl_msg.c apps/winlink/wl_cfg.c apps/winlink/wl_http.c app
 # the list only: no mail, no session, nothing on the air
 WLGW_PAGE := apps/wlgw/wlgw_app.c apps/wlgw/wlgw_ui.c app/maiden.c $(WL_SRC)
 
+# repeaters along a GPX track or waypoint list, in travel order; a row
+# tunes with the repeater directory's own tuning (app/rptdir.c), so there
+# is one copy of it. No decoder task, no Wi-Fi; nothing transmits.
+ROUTE_PAGE := apps/route/route_app.c apps/route/route_ui.c apps/route/route_file.c app/rptdir.c
+
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
 # transmit tests hold them; kit_tx.c sends their FREQ carrier. Built as the
@@ -116,3 +122,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/route -Iwifi
