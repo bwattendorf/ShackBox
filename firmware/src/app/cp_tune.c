@@ -869,9 +869,10 @@ void cp_tune_from(struct cp_tune_way *w)
     w->unread = 0;
     w->vfo_hz = vfo.hz;
     w->vfo_mode = vfo_mode;
-    if (!c && home.off && home.have && radio.hz == radio_want_hz && radio.hz != home.hz) {
+    if (!c && home.off && radio.hz == radio_want_hz && !(home.have && radio.hz == home.hz)) {
         if (cur.ch && radio.hz == cur.rx_hz && tx_guard_cp_at(radio.hz, &g))
-            c = &cur;                   /* let go, and the radio on the channel it began on: that one's */
+            c = &cur;                   /* let go, and the radio still on the channel it began on (refused, or asked
+                                           for that again): that one's, as left() will have it */
     } else if (!c && home.off && (!home.have || radio_want_hz != home.hz)) {
                                         /* being let go for this; not once it was refused */
         w->at = radio.hz;
