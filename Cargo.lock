@@ -490,6 +490,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ncdxf"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "netfinder"
 version = "0.1.0"
 dependencies = [
@@ -692,6 +699,7 @@ dependencies = [
  "morse_trainer",
  "msk144",
  "navtex",
+ "ncdxf",
  "netfinder",
  "nmea",
  "olivia",

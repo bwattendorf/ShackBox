@@ -43,6 +43,7 @@ pub mod iax2_if;
 pub mod logsync_if;
 pub mod morse_if;
 pub mod msk144_if;
+pub mod ncdxf_if;
 pub mod p25p2_if;
 pub mod p25t_if;
 pub mod pota_if;
@@ -710,6 +711,7 @@ mod abi_guard {
             include_str!("iax2_if.rs"),
             include_str!("cardcheck_if.rs"),
             include_str!("codeplug_if.rs"),
+            include_str!("ncdxf_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -822,6 +824,7 @@ mod abi_guard {
             include_str!("../include/shackbox_msk144.h"),
             include_str!("../include/shackbox_iax2.h"),
             include_str!("../include/shackbox_cardcheck.h"),
+            include_str!("../include/shackbox_ncdxf.h"),
         ];
         for line in hs
             .iter()
