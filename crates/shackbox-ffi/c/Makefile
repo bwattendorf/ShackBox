@@ -144,7 +144,13 @@ test_acars: test_acars.c ../include/shackbox_acars.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
 		test_acars.c $(LIB) -lm -lpthread -ldl -o $@
 
-test_selcal: test_selcal.c ../include/shackbox_selcal.h $(LIB) $(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \ test_selcal.c $(LIB) -lm -lpthread -ldl -o $@ test_nwrsame: test_nwrsame.c ../include/shackbox_nwrsame.h
+test_selcal: test_selcal.c ../include/shackbox_selcal.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_selcal.c $(LIB) -lm -lpthread -ldl -o $@
+
+test_nwrsame: test_nwrsame.c ../include/shackbox_nwrsame.h $(LIB)
+	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
+		test_nwrsame.c $(LIB) -lm -lpthread -ldl -o $@
 
 test_jt65: test_jt65.c ../include/shackbox_jt65.h ../include/shackbox_rxmode.h $(LIB)
 	$(CC) -std=c11 -Wall -Wextra -Werror -O2 -I../include \
