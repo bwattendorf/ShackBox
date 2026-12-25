@@ -1,0 +1,9 @@
+[package]
+name = "mqtt"
+description = "no_std MQTT 3.1.1 client for ShackBox: QoS 0 CONNECT/SUBSCRIBE/PUBLISH/PING packet codec and a connection state machine (keep-alive, reconnect backoff); no network code, written from the OASIS standard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

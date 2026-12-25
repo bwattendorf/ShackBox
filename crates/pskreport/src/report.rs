@@ -442,8 +442,10 @@ impl Core {
         self.test = on;
     }
 
-    /// Send SNRs with the non-standard SNR-without-IMD descriptor. OFF by
-    /// default: only with the PSKReporter author's agreement.
+    /// Send SNRs with the SNR-without-IMD descriptor (the page's SNR
+    /// template with the IMD attribute left out, which PSKReporter's author
+    /// confirmed is the right form, email 2026-12-24). OFF by default: the
+    /// feature ships off until the operator turns it on.
     pub fn set_snr_template(&mut self, on: bool) {
         if on != self.snr_template {
             self.snr_template = on;

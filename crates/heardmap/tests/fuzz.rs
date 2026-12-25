@@ -2,6 +2,7 @@
 //! the caller's buffer. (If a parser looped forever this test would hang,
 //! which is the signal we want.)
 
+use heardmap::mqtt;
 use heardmap::psk;
 use heardmap::spot::{Collector, Spot};
 use heardmap::wspr;
@@ -40,6 +41,17 @@ fn run_both(body: &[u8]) {
     let mut c2 = Collector::new(&mut buf2, 0, 0, 1_766_413_000, 0);
     let _ = psk::parse(body, &mut c2);
     assert!(c2.len() <= 8);
+
+    // The MQTT spot parser: the body as a payload under a valid topic, and
+    // the body as a topic under a valid payload. Neither may panic, loop or
+    // overrun the buffer; subscribe_topic never overruns its own.
+    let mut buf3 = [Spot::blank(); 8];
+    let mut c3 = Collector::new(&mut buf3, 42_000_000, -72_000_000, 1_766_413_000, 0);
+    let _ = mqtt::parse(b"pskr/filter/v2/20m/FT8/W1BAW/K1ABC", body, &mut c3);
+    let _ = mqtt::parse(body, br#"{"rc":"K1ABC","rl":"FN42","t":1,"f":1,"rp":0}"#, &mut c3);
+    assert!(c3.len() <= 8);
+    let mut topic = [0u8; 48];
+    let _ = mqtt::subscribe_topic(body, &mut topic);
 }
 
 #[test]
@@ -90,6 +102,29 @@ fn flip_and_truncate_the_wspr_sample() {
     // Every truncation.
     for i in 0..=sample.len() {
         run_both(&sample[..i]);
+    }
+}
+
+#[test]
+fn flip_and_truncate_the_mqtt_payload() {
+    // A made-up spot payload in the broker's shape (W1BAW our own call,
+    // K1ABC invented, grids invented).
+    let sample = br#"{"sq":12345678,"f":14075528,"md":"FT8","rp":-7,"t":1766412100,"t_tx":1766412000,"sc":"W1BAW","sl":"FN42","rc":"K1ABC","rl":"FN31","sa":108,"ra":291,"b":"20m"}"#;
+    for i in 0..sample.len() {
+        for delta in [1u8, 7, 64, 128, 255] {
+            let mut v = sample.to_vec();
+            v[i] = v[i].wrapping_add(delta);
+            let mut buf = [Spot::blank(); 8];
+            let mut c = Collector::new(&mut buf, 42_000_000, -72_000_000, 1_766_413_000, 0);
+            let _ = mqtt::parse(b"pskr/filter/v2/20m/FT8/W1BAW/K1ABC", &v, &mut c);
+            assert!(c.len() <= 8);
+        }
+    }
+    for i in 0..=sample.len() {
+        let mut buf = [Spot::blank(); 8];
+        let mut c = Collector::new(&mut buf, 42_000_000, -72_000_000, 1_766_413_000, 0);
+        let _ = mqtt::parse(b"pskr/filter/v2/20m/FT8/W1BAW/K1ABC", &sample[..i], &mut c);
+        assert!(c.len() <= 8);
     }
 }
 
