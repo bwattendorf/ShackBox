@@ -79,10 +79,8 @@ Done (phase 1 start), PC-tested only:
   `shackbox_ft8q.h`, with `sbx_ft8q_log_done` putting the finished contact
   in the logbook as FT8. Not done: choosing whom to answer, even/odd slot
   choice, the FT8 screen.
-- `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
-  limits, state machine, analysis). C interface done (`sbx_ant_*`,
-  `include/shackbox_antenna.h`; nothing allowed until ranges are added). Not
-  done: the transmit hook, power control and the scope plot. See docs/ANTENNA_ANALYZER.md.
+- `crates/antenna`, `crates/ascope`, `crates/nmea`: removed as duplicates; the
+  firmware has its own (`sweep_tx.c`/`swr_ui.c`, `af_scope.c`, `drivers/gps.c`).
 - `crates/ax25link`: AX.25 v2.0 connected mode for one link (SABM/UA/DISC/DM,
   windowed I frames, RR/RNR/REJ, retries, keep-alive, digipeater paths),
   FRMR (sent for a bad N(R), an undefined control field, or an information field that is too long or not allowed; a received FRMR resets the link, losing unacknowledged data); tested over a lossy simulated channel. `ax25link::switch::Switch<N>` runs
