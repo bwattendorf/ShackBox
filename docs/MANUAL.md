@@ -1471,7 +1471,7 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, MAP |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
@@ -1603,6 +1603,35 @@ After a SCOUT scan, its squares are drawn by band. The map is `WORLD.MAP`
 (Natural Earth, public domain). There is no solar or propagation data. Its
 return key goes straight back to the main screen. Status: **Tested on the
 radio**.
+
+#### MAP
+
+DIGITAL > MAP: an offline street map from the SD card, your own place and
+the stations you know, receive and display only (it never tunes or keys
+the radio). A card app (`MAP.BIN`). It sits on the Tools tile page for now;
+it belongs with the maps (page 3), which is full.
+
+- The map is a baked street map in `\SHACKBOX\MAPS\*.O7M`, made on a PC
+  from OpenStreetMap data with `tools/mapbake` (roads in three widths,
+  water and coastline). The app opens every map file on the card and draws
+  the one that covers the centre. The **(c) OpenStreetMap contributors**
+  credit (ODbL) is always on the map.
+- Your own place is a white cross, from the GPS fix, or from the SET > My
+  Station grid's middle when there is no fix.
+- The stations are dots, coloured by where they were heard (FT8, FT4,
+  WSPR, APRS, digital voice), read from `\SHACKBOX\CONFIG\STATIONS.CSV`
+  (the same list the HamClock app uses: `CALL,GRID` or `CALL,LAT,LON`).
+- **MAIN** zooms in and out; a **drag** pans; **MULTI** steps the station
+  in focus (a ring), and the panel then shows its call, the distance and
+  the bearing from your place; **CENTRE** returns to your place. The panel
+  shows the map file in use (or **No map on the card** / **No map for this
+  place** / **map damaged**), the scale (metres per pixel) and a scale bar.
+- A missing, empty or damaged map file is a plain message, never a crash
+  or a blank page; a damaged tile shows what was drawn and says **map
+  damaged**.
+
+Status: **PC-tested (the drawing and the geometry); not yet run on a
+radio.**
 
 #### DMM
 
