@@ -20,7 +20,7 @@ export const HOOK_FILE = 'tools/hook/hook.bin';
 
 // the user's own files on the card (shackbox_setup.py PRIVATE_NAMES, PRIVATE_DIRS)
 export const PRIVATE_NAMES = [
-  /^EEPR70[56]\.BIN$/, /^EEPROM\.TXT$/, /^EECHECK\.TXT$/, /^[AB]\d{6}\.BIN$/, /^SETTINGS\.(BIN|BAK)$/, /^SETBAK\.BIN$/, /^CPLOCKS\.BIN$/,
+  /^EEPR70[56]\.BIN$/, /^EEPROM\.TXT$/, /^EECHECK\.TXT$/, /^[AB]\d{6}\.BIN$/, /^SETTINGS\.(BIN|BAK)$/, /^SETBAK\.BIN$/,
   /^WIFI\.TXT$/, /^.*\.LOG$/, /^.*\.ADIF?$/, /^CALLLOG\.BIN$/, /^(MEMORY|MPAD|DTMF|RPT|HOME)\.CSV$/,
 ];
 export const PRIVATE_DIRS = new Set(['DMM', 'REC', 'BBS', 'SSTV', 'PICTURE', 'LOG', 'LOGS']);

@@ -105,7 +105,7 @@ Only these (one table, `ALLOWED` in `crates/update/src/manifest.rs`):
 | `SHACKBOX/LANG/*.TXT`, `SHACKBOX/LANG/*.FNT` | language packs |
 
 Refused everywhere, even where a pattern would match: any `.DAT` (Icom's
-packages), and the names `SETTINGS`, `SETBAK`, `CPLOCKS`, `WIFI`, `EEPROM`,
+packages), and the names `SETTINGS`, `SETBAK`, `WIFI`, `EEPROM`,
 `EECHECK`, `EEPR705`, `EEPR706`, `IDS`, `LOG`, `LOG1`..`LOG3`, `HOTSPOT`,
 `WINLINK`. Settings, EEPROM backups, WIFI.TXT, logs, recordings, mail and
 the user's own files are outside the table anyway. The radio's flash and

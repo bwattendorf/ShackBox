@@ -275,8 +275,7 @@ These stay in `\IC-705`, read and written as before:
   starts in place of `APP.BIN` when MENU > DIGITAL > APPS asks for one,
   read only (`docs/APPS.md`); BOOT.BIN finds them there as it finds
   `APP.BIN`; the folder is made at start if missing (above);
-- `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN`; `CPLOCKS.BIN` (a code
-  plug's receive-only ranges and channels, app/cp_state.h); `EEPR705.BIN`,
+- `SETTINGS.BIN`, `SETTINGS.BAK`, `SETBAK.BIN`; `EEPR705.BIN`,
   `EEPR706.BIN`, the dated `A`/`B<YYMMDD>.BIN`, `EEPROM.TXT`,
   `EECHECK.TXT` (`docs/card.md`, *The EEPROM backup*); `WIFI.TXT`;
 - `LOG.TXT` and `LOG1.TXT` .. `LOG3.TXT`: `BOOT.BIN` writes the log too
