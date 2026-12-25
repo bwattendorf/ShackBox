@@ -501,8 +501,9 @@ before A. A page that sets a D-STAR route of its own with its frequency
 (DR, DV MEMORY) keeps that route; while the radio transmits, or is still
 tuning to a pick, that page changes nothing and says so (`Not while
 transmitting: pick it again after`). So do DR's DIRECT row, the CS page and
-the DV Modes page's transmit codes, which tune nowhere, while a channel is
-being set or left; on a channel theirs is a change by hand. The console's
+the DV Modes page's transmit codes and receive filters, and the SPLIT and
+dTX keys, which tune nowhere, while a channel is being set or left; on a
+channel theirs is a change by hand. The console's
 `tone` and `dup`, and the TONE, DUP and REV keys, the same: a change is
 made whole where it was read, or not at all, and it is said (`NOT changed: a
 code plug channel is being set or left; enter it again`). A width asked together with the new

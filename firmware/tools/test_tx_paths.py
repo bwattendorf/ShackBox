@@ -1878,6 +1878,14 @@ def main():
     u = body(strip_comments((root / "app/dvmode_ui.c").read_text(encoding="utf-8")), "tx_done")
     ok(0 <= u.find("} else if ((bad = cp_tune_stay()) != 0) {") < u.find("} else {") < u.find("dv_tx_store(") < u.find("settings_set(&s);"),
        "dvmode_ui.c tx_done(): the same")
+    # and the receive filters: the row's keys, the MAIN dial, the RX group list
+    t = strip_comments((root / "app/dvmode_ui.c").read_text(encoding="utf-8"))
+    sets = r"\bdvf_set\(&dv_filter|\bdvf_group_parse\(&dv_filter|\bdvf_use_heard\(&dv_filter"
+    ok("int r = cp_tune_stay();" in body(t, "not_now") and len(re.findall(sets, t)) == 5
+       and sum(len(re.findall(sets, body(t, fn))) for fn in ("on_key", "dvmode_ui_dial", "grp_done")) == 5
+       and all(re.search(r"\bnot_now\(\)\)\s*return;", b := body(t, fn)) is not None and b.find("not_now()") < re.search(sets, b).start()
+               for fn in ("on_key", "dvmode_ui_dial", "grp_done")),
+       "dvmode_ui.c: no receive filter changed while a code plug channel is set or left")
     # a command's change of what a pick sets: looked at, set and saved in one step, or said not kept
     ok(re.search(r"int r = cp_tune_stay\(\);\s*return r \? r : now != turns \? -3 : 0;", body(cpt, "stay_since")) is not None
        and len(re.findall(r"\bturns\+\+;", cpt)) == 2 and re.search(r"turns\+\+;\s*\}$", body(cpt, "put_back").strip()) is not None
@@ -1901,6 +1909,12 @@ def main():
        and len(re.findall(r"\bduplex_set\(", ru)) == 2 and "if (not_now(cp_tune_stay()))" in ru[:ru.find("duplex_set(")]
        and "if (not_now(cp_tune_dup_rev(tuned_mode(), to, d, cp_tune_now())))" in ru,
        "radio_ui.c: the FUNCTION and MULTI keys the same")
+    ft = body(ru, "func_tapped")
+    ok(re.search(r"if\s*\(i == F_SPLIT && not_now\(cp_tune_stay\(\)\)\)\s*return;\s*func_state\[i\] = !func_state\[i\];", ft) is not None
+       and len(re.findall(r"\btxfreq_set_split\(", ru)) == 1 and ft.find("F_SPLIT && not_now(") < ft.find("txfreq_set_split("),
+       "radio_ui.c: SPLIT the same")
+    ok(re.search(r"if\s*\(!not_now\(cp_tune_stay\(\)\)\)\s*\{\s*txfreq_set_dtx\(!txfreq_dtx\(\)\);\s*txfreq_keep\(\);", ru) is not None
+       and len(re.findall(r"\btxfreq_set_dtx\(", ru)) == 1, "radio_ui.c: dTX the same")
     # an app: told of the channel (the launch block), or its Transmit OFF
     ag = body(files.get(root / "app/apps.c", ""), "go")
     ok(0 <= ag.find("cp_tune_close();") < ag.find("on = cp_tune_carry(&s.in.cp);") < ag.find("if (on < 0)") < ag.find("handover_set_tx(")

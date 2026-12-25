@@ -1155,6 +1155,8 @@ static void func_tapped(int tile)
             return;
         func_state[i] = c.mode;
     } else {
+        if (i == F_SPLIT && not_now(cp_tune_stay()))
+            return;
         func_state[i] = !func_state[i];
         if (i == F_NB)
             radio_want_nb = func_state[i];
@@ -3101,9 +3103,11 @@ void radio_ui_update(void)
     }
     if (rit_held && xTaskGetTickCount() - rit_down >= pdMS_TO_TICKS(1000)) {
         rit_held = 0;                   /* held: dTX on / off, saved */
-        txfreq_set_dtx(!txfreq_dtx());
-        txfreq_keep();
-        LOGI("dTX %s (RIT/dTX held)", txfreq_dtx() ? "on" : "off");
+        if (!not_now(cp_tune_stay())) {
+            txfreq_set_dtx(!txfreq_dtx());
+            txfreq_keep();
+            LOGI("dTX %s (RIT/dTX held)", txfreq_dtx() ? "on" : "off");
+        }
     }
     if (speech_held && xTaskGetTickCount() - speech_down >= pdMS_TO_TICKS(1000)) {
         speech_held = 0;                /* held: the replay saved */
