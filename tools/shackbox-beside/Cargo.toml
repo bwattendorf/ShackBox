@@ -1,0 +1,10 @@
+[package]
+name = "shackbox-beside"
+description = "ShackBox beside a stock IC-7110: follows both receivers over CI-V, reading only, and shows them on a page on this computer. Runs against a made-up radio only for now"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+civ = { path = "../../crates/civ", features = ["ic7110"] }

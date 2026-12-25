@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShackBox beside the radio</title>
+<style>
+body{margin:0;background:#10151c;color:#e8edf3;font:16px system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+.rx{border:1px solid #33404f;border-radius:8px;padding:12px 16px;margin:12px 0}
+.rx.sel{border-color:#6cb6ff}
+.hz{font-size:clamp(28px,9vw,52px);font-variant-numeric:tabular-nums}
+.warn{background:#7a1f1f;padding:12px;border-radius:8px}
+h1{font-size:18px}h2{font-size:14px;margin:0;color:#a9b8c8}
+[hidden]{display:none}
+</style>
+<main>
+<h1>ShackBox beside the radio</h1>
+<p id="state" role="status">Starting</p>
+<p id="stuck" class="warn" hidden>The radio may still have the Sub band selected. Press Main on the radio.</p>
+<p id="tx" class="warn" hidden>The radio is transmitting</p>
+<div class="rx" id="main"><h2>Main</h2><div class="hz">-</div><div class="info">-</div></div>
+<div class="rx" id="sub"><h2>Sub</h2><div class="hz">-</div><div class="info">-</div></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function rx(id, r, sel) {
+  const e = $(id);
+  e.classList.toggle('sel', sel);
+  e.querySelector('.hz').textContent = r && r.hz !== null
+    ? (r.hz / 1e6).toFixed(6).replace(/(\d{3})$/, '.$1') : '-';
+  e.querySelector('.info').textContent = r ? (r.mode ?? '-') + '   ' + (r.s ?? '-') : '-';
+}
+async function go() {
+  let v = null;
+  try { v = await (await fetch('/state.json')).json(); } catch (e) { /* shown below */ }
+  $('state').textContent = v ? v.state : 'The program has stopped';
+  $('stuck').hidden = !(v && v.stuck);
+  $('tx').hidden = !(v && v.transmitting);
+  rx('main', v && v.main, !!v && v.selected === 'main');
+  rx('sub', v && v.sub, !!v && v.selected === 'sub');
+  setTimeout(go, 500);
+}
+go();
+</script>
+</html>

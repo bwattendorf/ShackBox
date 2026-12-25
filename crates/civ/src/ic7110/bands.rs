@@ -1,7 +1,7 @@
 //! Where a transmission could be legal and possible on an IC-7110, and with
 //! how much power, by region.
 //!
-//! **Design only.** Behind the `ic7110` feature, which no build turns on, and
+//! **Design only.** Behind the `ic7110` feature, which no radio build turns on, and
 //! nothing here keys anything: a yes from [`check`] is not permission. On a
 //! radio, tx_guard stays in front of every key-up, with Transmit OFF at every
 //! start and a bench lock per source.

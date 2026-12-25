@@ -601,6 +601,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "shackbox-beside"
+version = "0.1.0"
+dependencies = [
+ "civ",
+]
+
+[[package]]
 name = "shackbox-ffi"
 version = "0.1.0"
 dependencies = [

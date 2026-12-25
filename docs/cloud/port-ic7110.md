@@ -187,3 +187,10 @@ line, which is what the test looks for.
 3. With a radio, receive only, about ten minutes (stage S1 in `IC7110_GAP.md`):
    read the ID and both bands, take one scope line, and record USB audio with a
    different signal on each receiver.
+
+### After the list (2026-12-25)
+
+- Bruce lifted the hold on the firmware format study (10:06 ET). Nothing was
+  started on it in this cloud session.
+- Started: `tools/shackbox-beside` (`docs/ports/BESIDE.md`), against a made-up
+  radio only. 15 tests.

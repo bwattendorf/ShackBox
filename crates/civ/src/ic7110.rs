@@ -1,7 +1,8 @@
 //! The PC side of CI-V for a stock IC-7110: what a ShackBox program next to
 //! the radio may ask it, and how to read the answers.
 //!
-//! Only behind the `ic7110` feature, which no build turns on. Not tried on a
+//! Only behind the `ic7110` feature: `tools/shackbox-beside` turns it on, no
+//! radio build does. Not tried on a
 //! radio: the tests use frames made up from Icom's IC-7110 CI-V reference
 //! guide (docs/PROVENANCE.md).
 //!
