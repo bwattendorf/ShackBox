@@ -1,11 +1,9 @@
 /* Olivia receive (olivia_rx.c), for the OLIVIA page (olivia_ui.c): the
- * library's receiver (shackbox_olivia.h sbx_olivia_rx_*) run by the ft8
- * task (ft8_rx.c), which has the VFP context, the 16 kHz feed and its
- * conversion to 12 kHz. While the page asks (olivia_rx_on) FT8 receive
- * (the page's, Scout's and FT8 in Background's) gives way: the task feeds
- * Olivia instead, holding the receivers' work area as SBX_RXMODE_OLIVIA
- * (claimed before sbx_olivia_rx_init, let go when the page closes). WSPR
- * or another holder of the area keeps it: the page says it waits.
+ * library's receiver (shackbox_olivia.h sbx_olivia_rx_*) run by its app's
+ * task (apps/olivia/olivia_run.c), which has the VFP context, the 16 kHz
+ * feed and its conversion to 12 kHz. It holds the receivers' work area as
+ * SBX_RXMODE_OLIVIA (claimed before sbx_olivia_rx_init, let go when the
+ * page closes).
  *
  * Receive only: nothing here keys or transmits (olivia_tx.h sends). Our
  * receiver is tested against our own transmitter only, not against other
@@ -44,7 +42,7 @@ struct olivia_rx_status {
 };
 void olivia_rx_status(struct olivia_rx_status *out);
 
-/* the ft8 task (ft8_rx.c) only */
+/* the app's task (olivia_run.c) only */
 int olivia_rx_wanted(void);             /* the page asks */
 /* feed the receiver from the task's ring (@ring, @ring_n samples, @w
  * written so far) from *@r on; the work area claimed first, the receiver

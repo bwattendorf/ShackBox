@@ -33,9 +33,10 @@ next to this folder); builds and runs nothing. Checks:
     from ardop.c's ardop_task (VFP);
   - Olivia's receiver (app/olivia_rx.c, the OLIVIA page's, which sends
     with olivia_tx.c on gen_tx): every function there that calls the
-    library is called only from ft8_rx.c's ft8_task (which says
-    portTASK_USES_FLOATING_POINT()), or from push12k, the 12 kHz
-    conversion's callback that ft8_task registers and feeds.
+    library is called only from its app's olivia_task
+    (apps/olivia/olivia_run.c, which says portTASK_USES_FLOATING_POINT()),
+    or is the 12 kHz conversion's callback, which olivia_task registers
+    and olivia_rx_step feeds and nothing calls by name.
 """
 import os
 import re
@@ -338,13 +339,17 @@ if os.path.exists(os.path.join(SRC, orx)):
     ok(set(lib_fns) == {"olivia_rx_push", "olivia_rx_step", "olivia_rx_let_go", "take_text"},
        "%s: the library called only in olivia_rx_step / _push / _let_go (and take_text): %s" % (orx, lib_fns))
     ok(set(callers(of, "take_text")) <= {"olivia_rx_step"}, "%s take_text: only from olivia_rx_step" % orx)
-    fr = "app/ft8_rx.c"
+    ft = "app/ft8_rx.c"
+    ok(fp_task(ft, "ft8_task"), "%s ft8_task: portTASK_USES_FLOATING_POINT() first" % ft)
+    ok(re.search(r"\bsbx_audio_add\s*\(\s*12000\s*,\s*push12k\s*\)", functions(read(ft)).get("ft8_task", "")) is not None,
+       "ft8_task registers push12k")
+    fr = "apps/olivia/olivia_run.c"
     ff = functions(read(fr))
-    ok(fp_task(fr, "ft8_task"), "%s ft8_task: portTASK_USES_FLOATING_POINT() first" % fr)
-    ok(re.search(r"\bsbx_audio_add\s*\(\s*12000\s*,\s*push12k\s*\)", ff.get("ft8_task", "")) is not None
+    ok(fp_task(fr, "olivia_task"), "%s olivia_task: portTASK_USES_FLOATING_POINT() first" % fr)
+    ok(re.search(r"\bsbx_audio_add\s*\(\s*12000\s*,\s*olivia_rx_push\s*\)", ff.get("olivia_task", "")) is not None
        and re.search(r"\bsbx_audio_feed\s*\(", read(orx)) is not None,
-       "ft8_task registers push12k; olivia_rx_step feeds the conversion")
-    from_task = reach(ff, ["ft8_task"])
+       "olivia_task registers olivia_rx_push; olivia_rx_step feeds the conversion")
+    from_task = reach(ff, ["olivia_task"])
     for name in ("olivia_rx_step", "olivia_rx_let_go", "olivia_rx_push"):
         where = []
         for orel in all_sources():
@@ -354,8 +359,10 @@ if os.path.exists(os.path.join(SRC, orx)):
             for f, b in functions(read(orel)).items():
                 if re.search(r"\b" + name + r"\s*\(", b):
                     where.append(orel + ":" + f)
-        allowed = {fr + ":" + f for f in from_task} | ({fr + ":push12k"} if name == "olivia_rx_push" else set())
-        ok(where and set(where) <= allowed, "%s %s: called only from %s's ft8_task (or push12k): %s"
+        if name == "olivia_rx_push":
+            ok(not where, "%s %s: the conversion's callback, called by name nowhere: %s" % (orx, name, where))
+            continue
+        ok(where and set(where) <= {fr + ":" + f for f in from_task}, "%s %s: called only from %s's olivia_task: %s"
            % (orx, name, fr, where))
 print("test_tx_fp: %d modes: %s" % (len(modes), ", ".join(m.split("/")[-1] for m in modes)))
 print("test_tx_fp: %d checks, %d failed" % (checks, failed))

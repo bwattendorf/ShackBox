@@ -38,6 +38,9 @@
 #define SDP_APP_POCSAG  "POCSAG.BIN"    /* pager messages (POCSAG) */
 #define SDP_APP_AIS     "AIS.BIN"       /* ships by AIS */
 #define SDP_APP_DPMR    "DPMR.BIN"      /* dPMR calls */
+#define SDP_APP_RTTY    "RTTY.BIN"      /* RTTY */
+#define SDP_APP_PSK     "PSK.BIN"       /* PSK31 and PSK63 */
+#define SDP_APP_OLIVIA  "OLIVIA.BIN"    /* Olivia */
 #define SDP_APP_XARA    "XARA.BIN"      /* APPS\XARA.BIN: the XARA ARQ modem app (apps/xara); its picture on APPS */
 #define SDP_APP_FREEDV  "FREEDV.BIN"    /* APPS\FREEDV.BIN: the FreeDV app (apps/freedv); its picture on APPS */
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */

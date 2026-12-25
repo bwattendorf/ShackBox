@@ -1,4 +1,4 @@
-/* CW, RTTY and PSK receive: see dig_rx.h */
+/* CW receive: see dig_rx.h */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -9,8 +9,6 @@
 #include "heap_room.h"
 #include "log.h"
 #include "shackbox_cw.h"
-#include "shackbox_rtty.h"
-#include "psk_dec.h"
 #include "radio.h"
 
 #undef LOG_TAG
@@ -36,12 +34,8 @@ static struct dig_half half;
 static struct dig_text text;
 static struct {
     int mode, pitch;
-    struct dig_rtty_cfg rc;
-    struct dig_psk_cfg pc;
     uint32_t gen;
 } want;
-static struct psk_dec psk;              /* the PSK receiver (6 kB) */
-static struct dig_psk_cfg psk_on;       /* as it was set: what a request changes */
 static struct dig_rx_status st;
 static int heard;                       /* CW: a character since the start (the WPM means something) */
 static TaskHandle_t task;
@@ -66,71 +60,20 @@ static void cw_text(const char *t)
 
 static int audio_bit(int mode)
 {
-    return mode == DIG_CW ? RADIO_AUDIO_CW : mode == DIG_RTTY ? RADIO_AUDIO_RTTY
-         : mode == DIG_PSK ? RADIO_AUDIO_PSK : 0;
+    return mode == DIG_CW ? RADIO_AUDIO_CW : 0;
 }
 
-/* the PSK decoder's text in (called from psk_dec_push, in the task) */
-static void psk_text(int c, void *ctx)
+/* the decoder (re)started as asked */
+static void apply(int pitch)
 {
-    (void)ctx;
+    sbx_cw_on_text(cw_text);
+    sbx_cw_rx_start(DIG_RATE, dig_cw_pitch(pitch));
+    heard = 0;
     taskENTER_CRITICAL();
-    dig_text_put(&text, c);
-    taskEXIT_CRITICAL();
-}
-
-/* PSK (re)started: afresh for a new mode or tuning (or from another
- * decoder), else only the AFC and squelch set */
-static int psk_apply(int fresh, const struct dig_psk_cfg *pc)
-{
-    if (fresh || pc->mode != psk_on.mode || pc->tune != psk_on.tune) {
-        if (psk_dec_init(&psk, DIG_RATE, pc->mode, pc->hz)) {
-            LOGW("PSK refused: mode %d, %d Hz", pc->mode, pc->hz);
-            return 1;
-        }
-    }
-    psk_dec_set_afc(&psk, pc->afc);
-    psk_dec_set_squelch(&psk, pc->squelch);
-    psk_on = *pc;
-    return 0;
-}
-
-/* the decoder (re)started as asked; @fresh: it was another before */
-static void apply(int mode, int fresh, int pitch, const struct dig_rtty_cfg *rc,
-                  const struct dig_psk_cfg *pc)
-{
-    int bad = 0;
-
-    if (mode == DIG_CW) {
-        sbx_cw_on_text(cw_text);
-        sbx_cw_rx_start(DIG_RATE, dig_cw_pitch(pitch));
-        heard = 0;
-    } else {
-        sbx_cw_on_text(0);
-    }
-    if (mode == DIG_RTTY) {
-        bad = sbx_rtty_rx_init(DIG_RATE, rc->baud, rc->mark_hz, rc->shift_hz, rc->reverse) != 0;
-        sbx_rtty_rx_set_usos(rc->usos);
-        if (bad)
-            LOGW("RTTY refused: baud %d, mark %d, shift %d", rc->baud, rc->mark_hz, rc->shift_hz);
-    }
-    if (mode == DIG_PSK)
-        bad = psk_apply(fresh, pc);
-    taskENTER_CRITICAL();
-    st.bad = bad;
+    st.bad = 0;
     st.wpm = 0;
     st.signal = 0;
     taskEXIT_CRITICAL();
-}
-
-static void push(int mode, const int16_t *x, int n)
-{
-    if (mode == DIG_CW)
-        sbx_cw_rx_samples(x, n);
-    else if (mode == DIG_RTTY)
-        sbx_rtty_rx_push(x, n);
-    else if (mode == DIG_PSK)
-        psk_dec_push(&psk, x, n, psk_text, 0);
 }
 
 /* off, and still not wanted: the task ends. Its handle let go first (in
@@ -158,18 +101,13 @@ static void dig_task(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (want.gen != gen) {
-            int m, pitch, fresh;
-            struct dig_rtty_cfg rc;
-            struct dig_psk_cfg pc;
+            int m, pitch;
 
             taskENTER_CRITICAL();
             gen = want.gen;
             m = want.mode;
             pitch = want.pitch;
-            rc = want.rc;
-            pc = want.pc;
             taskEXIT_CRITICAL();
-            fresh = m != mode;
             if (m != mode) {
                 radio_audio_use(audio_bit(mode), 0);
                 if (m != DIG_OFF)
@@ -185,7 +123,7 @@ static void dig_task(void *arg)
             }
             mode = m;
             if (mode != DIG_OFF)
-                apply(mode, fresh, pitch, &rc, &pc);
+                apply(pitch);
             else
                 sbx_cw_on_text(0);
         }
@@ -211,37 +149,15 @@ static void dig_task(void *arg)
                 wf_w++;
                 blk[n++] = y;
                 if (n == BLK) {
-                    push(mode, blk, n);
+                    sbx_cw_rx_samples(blk, n);
                     n = 0;
                 }
             }
             if (n)
-                push(mode, blk, n);
-            if (mode == DIG_RTTY) {
-                char b[64];
-                int k;
-
-                while ((k = sbx_rtty_rx_read(b, sizeof b)) > 0) {
-                    taskENTER_CRITICAL();
-                    for (int i = 0; i < k; i++)
-                        dig_text_put(&text, (unsigned char)b[i]);
-                    taskEXIT_CRITICAL();
-                }
-            }
-            if (mode == DIG_PSK)
-                psk_dec_recentre(&psk);  /* the AFC's range follows a drift */
+                sbx_cw_rx_samples(blk, n);
             taskENTER_CRITICAL();
             st.lost += lost;
-            if (mode == DIG_CW) {
-                st.wpm = heard ? sbx_cw_rx_wpm() : 0;
-            } else if (mode == DIG_RTTY) {
-                st.signal = sbx_rtty_rx_signal();
-            } else if (mode == DIG_PSK) {
-                st.signal = psk.open;
-                st.psk_quality = psk_dec_quality(&psk);
-                st.psk_centihz = psk_dec_freq_centihz(&psk);
-                st.psk_imd = psk_dec_imd(&psk, &st.psk_imd10);
-            }
+            st.wpm = heard ? sbx_cw_rx_wpm() : 0;
             taskEXIT_CRITICAL();
             taskENTER_CRITICAL();
             st.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t);
@@ -253,17 +169,13 @@ static void dig_task(void *arg)
 
 /* a request for the task; a start makes it if it has ended (or is ending:
  * leave()), DIG_OFF ends it */
-static void ask(int mode, int pitch, const struct dig_rtty_cfg *rc, const struct dig_psk_cfg *pc)
+static void ask(int mode, int pitch)
 {
     int make;
 
     taskENTER_CRITICAL();
     want.mode = mode;
     want.pitch = pitch;
-    if (rc)
-        want.rc = *rc;
-    if (pc)
-        want.pc = *pc;
     want.gen++;
     make = mode != DIG_OFF && !task;
     taskEXIT_CRITICAL();
@@ -284,22 +196,12 @@ static void ask(int mode, int pitch, const struct dig_rtty_cfg *rc, const struct
 
 void dig_rx_cw(int pitch_hz)
 {
-    ask(DIG_CW, pitch_hz, 0, 0);
-}
-
-void dig_rx_rtty(const struct dig_rtty_cfg *c)
-{
-    ask(DIG_RTTY, 0, c, 0);
-}
-
-void dig_rx_psk(const struct dig_psk_cfg *c)
-{
-    ask(DIG_PSK, 0, 0, c);
+    ask(DIG_CW, pitch_hz);
 }
 
 void dig_rx_off(void)
 {
-    ask(DIG_OFF, 0, 0, 0);
+    ask(DIG_OFF, 0);
 }
 
 void dig_rx_clear(void)

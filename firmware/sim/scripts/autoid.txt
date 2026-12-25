@@ -61,7 +61,8 @@ ui key EXIT
 wait 300
 ui key EXIT
 wait 500
-# a touch on RTTY: the RTTY page, 170 Hz, the mark the upper tone in USB
+# a touch on RTTY: RTTY.BIN's tones saved (170 Hz, the mark the upper tone in
+# USB) and the app asked for
 ui touch 391 166
 wait 1500
 shot autoid_07_rtty_page.png
@@ -77,8 +78,8 @@ wait 9000
 shot autoid_08_dimmed.png
 wait 12000
 shot autoid_09_gone.png
-# PSK31 at 2000 Hz: a touch opens the PSK page in PSK31, its carrier
-# on the signal (2000 Hz)
+# PSK31 at 2000 Hz: a touch saves PSK.BIN's mode and carrier (2000 Hz) and
+# asks for the app
 detect 8 2000 0
 wait 6500
 ui touch 432 166

@@ -1,0 +1,12 @@
+# RTTY.BIN: RTTY receive (a made-up station, sim/fake_modes.c), its keys,
+# MULTI, and its transmit line, which stays unsent: Transmit is OFF, and the
+# mode is locked until its bench check.
+#   src/build/sim/RTTY-sim -f 14080000 USB -o OUT sim/scripts/app_rtty.txt
+wait 4000
+shot rtty_1_open.png
+ui dial MULTI 10
+wait 1000
+shot rtty_2_mark.png
+rtty
+ui key EXIT
+wait 1000

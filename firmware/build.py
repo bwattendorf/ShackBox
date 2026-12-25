@@ -161,6 +161,9 @@ APPS = (
     ("AIS.BIN", "sbx_ais_init", "the AIS receiver"),
     ("DPMR.BIN", "sbx_dpmr_push", "the dPMR receiver"),
     ("HELL.BIN", "sbx_hellt_rx_init", "the Hell receiver"),
+    ("OLIVIA.BIN", "sbx_olivia_rx_init", "the Olivia receiver"),
+    ("PSK.BIN", "psk_dec_push", "the PSK receiver"),
+    ("RTTY.BIN", "sbx_rtty_rx_push", "the RTTY receiver"),
     ("SSTV.BIN", "sbx_sstv_tx_read_freq", "SSTV"),
 )
 

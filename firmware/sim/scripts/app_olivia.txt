@@ -1,0 +1,12 @@
+# OLIVIA.BIN: Olivia receive (a made-up station, sim/fake_modes.c), MULTI,
+# and its transmit line, which stays unsent: Transmit is OFF, and the mode is
+# locked until its bench check.
+#   src/build/sim/OLIVIA-sim -f 14072000 USB -o OUT sim/scripts/app_olivia.txt
+wait 6000
+shot olivia_1_open.png
+ui dial MULTI 10
+wait 1000
+shot olivia_2_centre.png
+olivia
+ui key EXIT
+wait 1000

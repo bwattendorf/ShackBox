@@ -19,12 +19,9 @@
 #include "battery_ui.h"
 #include "bt_ui.h"
 #include "cw_ui.h"
-#include "rtty_ui.h"
-#include "psk_ui.h"
 #include "aprs_ui.h"
 #include "wspr_ui.h"
 #include "bbs_ui.h"
-#include "olivia_ui.h"
 #include "dmm_ui.h"
 #include "home_ui.h"
 #include "others_ui.h"
@@ -1074,18 +1071,6 @@ static void build_cw(void)
     cw_ui_build(pg.root, BAR_H, go_back);
 }
 
-static void build_rtty(void)
-{
-    pg.root = frame(0, tr(STR_MENU_RTTY));
-    rtty_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_psk(void)
-{
-    pg.root = frame(0, tr(STR_MENU_PSK));
-    psk_ui_build(pg.root, BAR_H, go_back);
-}
-
 static void build_aprs(void)
 {
     pg.root = frame(0, tr(STR_MENU_APRS));
@@ -1199,13 +1184,6 @@ static void build_app(const struct app_tile *t)
 {
     pg.root = frame(0, tr_id(t->title));
     app_go_build(pg.root, BAR_H, go_back, t, pg.via == pg.at ? (int)pg.via_from : P_NONE);
-}
-
-/* MENU > DIGITAL > OLIVIA: receive, and a typed line sent (TX-locked) */
-static void build_olivia(void)
-{
-    pg.root = frame(0, tr(STR_MENU_OLIVIA));
-    olivia_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > CONTEST: Field Day and contest logging (never keys) */
@@ -2884,13 +2862,8 @@ int menu_ui_input(const struct input_event *e)
         ft8_ui_dial(e->value);          /* MULTI: picks a decode */
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && (pg.at == P_CW || pg.at == P_RTTY || pg.at == P_PSK)) {
-        if (pg.at == P_CW)
-            cw_ui_dial(e->value);       /* MULTI: the pitch, 10 Hz a step */
-        else if (pg.at == P_RTTY)
-            rtty_ui_dial(e->value);     /* MULTI: the mark */
-        else
-            psk_ui_dial(e->value);      /* MULTI: the carrier, 2 Hz a step */
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_CW) {
+        cw_ui_dial(e->value);           /* MULTI: the pitch, 10 Hz a step */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_DVMEM) {
@@ -2935,10 +2908,6 @@ int menu_ui_input(const struct input_event *e)
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_EMG) {
         emg_ui_dial(e->value);          /* MULTI: the net picked */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_OLIVIA) {
-        olivia_ui_dial(e->value);       /* MULTI: the centre, 10 Hz a step */
         return 1;
     }
     if (e->type == INPUT_DIAL)
@@ -3101,10 +3070,6 @@ void menu_ui_update(int dv)
             ft8_ui_closed();
         if (pg.at == P_CW)
             cw_ui_closed();
-        if (pg.at == P_RTTY)
-            rtty_ui_closed();
-        if (pg.at == P_PSK)
-            psk_ui_closed();
         if (pg.at == P_APRS)
             aprs_ui_closed();
         if (pg.at == P_WSPR)
@@ -3187,8 +3152,6 @@ void menu_ui_update(int dv)
             fd_ui_closed();             /* the network closed, the log kept */
         if (app_tile(pg.at))
             app_go_closed();
-        if (pg.at == P_OLIVIA)
-            olivia_ui_closed();         /* a line being sent stopped, the work area let go */
         pg.root = 0;
         pg.at = P_NONE;
         pg.edit = 0;
@@ -3234,10 +3197,6 @@ void menu_ui_update(int dv)
                 build_ft8();
             else if (pg.at == P_CW)
                 build_cw();
-            else if (pg.at == P_RTTY)
-                build_rtty();
-            else if (pg.at == P_PSK)
-                build_psk();
             else if (pg.at == P_APRS)
                 build_aprs();
             else if (pg.at == P_WSPR)
@@ -3318,8 +3277,6 @@ void menu_ui_update(int dv)
                 build_kmem();
             else if (pg.at == P_FD)
                 build_fd();
-            else if (pg.at == P_OLIVIA)
-                build_olivia();
             else if (pg.at == P_DIGI)
                 build_digi();
             else
@@ -3366,10 +3323,6 @@ void menu_ui_update(int dv)
         ft8_ui_update();
     if (pg.at == P_CW)
         cw_ui_update();
-    if (pg.at == P_RTTY)
-        rtty_ui_update();
-    if (pg.at == P_PSK)
-        psk_ui_update();
     if (pg.at == P_APRS)
         aprs_ui_update();
     if (pg.at == P_WSPR)
@@ -3450,8 +3403,6 @@ void menu_ui_update(int dv)
         kmem_ui_update();
     if (pg.at == P_FD)
         fd_ui_update();
-    if (pg.at == P_OLIVIA)
-        olivia_ui_update();
     if (app_tile(pg.at))
         app_go_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */

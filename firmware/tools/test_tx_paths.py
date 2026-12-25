@@ -2462,7 +2462,7 @@ def main():
        "sstv_ui.c on_send(): USB only said before the mode is picked")
     rui = strip_comments((root / "app/rtty_ui.c").read_text())
     ron = body(rui, "on_tx")
-    ok(0 <= ron.find("!rtty_tx_mode_ok(radio.mode)") < ron.find("ui_box("),
+    ok(0 <= ron.find("!rtty_tx_mode_ok(rx_now().mode)") < ron.find("ui_box("),
        "rtty_ui.c on_tx(): USB or LSB said before the line opens")
     ok("why == TXG_NO_MODE ? tr(STR_RTTY_TX_USB_LSB)" in body(rui, "on_line"),
        "rtty_ui.c on_line(): the sender's TXG_NO_MODE said as USB or LSB")

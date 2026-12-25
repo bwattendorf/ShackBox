@@ -11,11 +11,11 @@ PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
                app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
-               app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+               app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
 NAVTEX_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via navtex_tune,navtex_push,navtex_turn
 
 ACARS_PAGE := apps/acars/acars_app.c apps/acars/acars_ui.c apps/acars/acars_rx.c apps/acars/acars_msg.c \
-              app/dig_cfg.c app/dig_tune.c app/recfile.c app/sstv_pic.c
+              app/dig_cfg.c app/pota.c app/dig_tune.c app/recfile.c app/sstv_pic.c
 ACARS_STACK := acars_task apps/acars/acars_rx.c:STACK 2048
 
 FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
@@ -31,10 +31,10 @@ MORSE_PAGE := apps/morse/morse_app.c apps/kit/kit_paddle.c apps/morse/morse_ui.c
 
 # on the FM discriminator (apps/kit/kit_disc.c: every keying refused meanwhile)
 POCSAG_PAGE := apps/pocsag/pocsag_app.c apps/pocsag/pocsag_ui.c apps/pocsag/pocsag_rx.c apps/pocsag/pocsag_msg.c \
-               apps/kit/kit_disc.c app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+               apps/kit/kit_disc.c app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
 POCSAG_STACK := pocsag_task apps/pocsag/pocsag_rx.c:STACK 2048
 AIS_PAGE := apps/ais/ais_app.c apps/ais/ais_ui.c apps/ais/ais_rx.c apps/ais/ais_msg.c apps/kit/kit_disc.c \
-            app/aprs_view.c app/maiden.c app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+            app/aprs_view.c app/maiden.c app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
 AIS_STACK := ais_task apps/ais/ais_rx.c:STACK 2048
 
 # its decoder and the voice's run in the kit's task (kit_disc.h)
@@ -46,15 +46,30 @@ DPMR_STACK := kit_disc_task apps/kit/kit_disc.h:KIT_DISC_STACK 2048 --via lis_st
 # mode locked until its bench check. Their files are app/'s, where the
 # transmit tests hold them; kit_tx.c sends their FREQ carrier. Built as the
 # others, with the header's transmit flag (--app-tx).
-TX_PAGE_APPS := HELL SSTV
+TX_PAGE_APPS := HELL SSTV RTTY PSK OLIVIA
 HELL_PAGE := apps/hell/hell_app.c apps/kit/kit_tx.c app/hell_ui.c app/hell_rx.c app/hell_strip.c app/hell_tx.c \
              app/feld_tx.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
-             app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
 HELL_STACK := hell_task app/hell_rx.c:STACK 2048
 
 SSTV_PAGE := apps/sstv/sstv_app.c apps/kit/kit_tx.c app/sstv_ui.c app/sstv_rx.c app/sstv_pd.c app/sstv_pic.c \
-             app/sstv_tx.c app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+             app/sstv_tx.c app/dig_cfg.c app/pota.c app/dig_cfg2.c app/recfile.c
 SSTV_STACK := sstv_task app/sstv_rx.c:STACK 2048
+
+RTTY_PAGE := apps/rtty/rtty_app.c apps/rtty/rtty_dec.c apps/rxkit/dig_app.c apps/kit/kit_tx.c app/rtty_ui.c app/rtty_tx.c \
+             app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c
+RTTY_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via rtty_tune,rtty_push,rtty_turn
+
+PSK_PAGE := apps/psk/psk_app.c apps/psk/psk_run.c apps/rxkit/dig_app.c app/psk_ui.c app/psk_tx.c app/psk_dec.c vocoder/vmath.c \
+            app/macro_ui.c app/macro_set.c apps/rxkit/text_note.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c
+PSK_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via psk_tune,psk_push,psk_turn,psk_text
+
+OLIVIA_PAGE := apps/olivia/olivia_app.c apps/olivia/olivia_run.c apps/kit/kit_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c \
+               app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/pota.c app/dig_cfg2.c
+OLIVIA_STACK := olivia_task apps/olivia/olivia_run.c:STACK 2048 --via olivia_rx_push
 
 # The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
 # (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.
@@ -63,4 +78,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia

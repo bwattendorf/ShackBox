@@ -8,7 +8,8 @@
 #include "menu_ui.h"
 #include "psk_dec.h"
 #include "psk_tx.h"
-#include "radio.h"
+#include "kit_page.h"
+#include "kit_radio.h"
 #include "tx_guard.h"
 #include "psk_ui.h"
 #include "theme.h"
@@ -24,6 +25,15 @@
 #define HI_HZ    3000
 #define KEY_H    34
 #define KEY_DY   37
+
+/* the main receiver as it is now */
+static struct kit_rx rx_now(void)
+{
+    struct kit_rx r;
+
+    kit_rx_get(KIT_RX_MAIN, &r);
+    return r;
+}
 
 static const int sql_steps[] = { 0, 15, PSK_DEC_SQUELCH, 50, 70 };
 #define SQL_N ((int)(sizeof sql_steps / sizeof sql_steps[0]))
@@ -130,9 +140,9 @@ static void on_line(lv_event_t *e)
     int why;
 
     if (lv_event_get_code(e) == LV_EVENT_READY && r.kbd_ta) {
-        why = psk_tx_send(lv_textarea_get_text(r.kbd_ta), mode, hz, radio.hz, radio.mode);
+        why = psk_tx_send(lv_textarea_get_text(r.kbd_ta), mode, hz, rx_now().hz, rx_now().mode);
         if (why != TXG_OK) {
-            menu_ui_note(why == TXG_NO_MODE ? "PSK TX: USB or LSB only" : gen_tx_why_tr(why));
+            kit_note(why == TXG_NO_MODE ? "PSK TX: USB or LSB only" : gen_tx_why_tr(why));
             return;                     /* the line kept: try again */
         }
     }
@@ -274,18 +284,4 @@ void psk_ui_closed(void)
     dig_page_closed(&r.p);       /* the waterfall's pixels given back */
     macro_ui_close();                   /* the macros' memory back */
     dig_rx_off();
-}
-
-void psk_ui_open_tuned(int audio_hz, int m)
-{
-    if (!r.p.root)
-        load();                         /* AFC and squelch as saved */
-    hz = clamp_hz(audio_hz);
-    mode = m == PSK_UI_63 ? PSK_UI_63 : PSK_UI_31;
-    if (r.p.root)
-        retune();
-    else {
-        save();                         /* the page opens with these */
-        menu_ui_show(P_PSK);            /* built at the next update: psk_ui_build starts it at hz */
-    }
 }

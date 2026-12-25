@@ -14,9 +14,5 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void rtty_ui_update(void);              /* often, while the page is open */
 void rtty_ui_closed(void);              /* the page's @root deleted: decoding stops */
 void rtty_ui_dial(int steps);           /* MULTI turned: the mark */
-/* before the page opens (a mode label touched, autoid.h): the mark @mark_hz,
- * the shift @shift_hz (one of dig_shift_hz; another: as it was), the space
- * below the mark (@reverse) or above */
-void rtty_ui_tune(int mark_hz, int shift_hz, int reverse);
 
 #endif
