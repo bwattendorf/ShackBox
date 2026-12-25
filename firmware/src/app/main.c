@@ -666,6 +666,7 @@ static void dsp_task(void *arg)
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
     radio_dmr_cc = dvf_dmr_codes;               /* a code plug channel's COLOR CODE FREE */
+    radio_tx_cc = cp_tune_sends_cc;             /* ... and the color code that sends */
     radio_tx_dv = cp_tune_sends;                /* what a DV key-up sends, for a code plug channel's */
     /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
      * it is on the card, else stock's; and stock's if ours does not start:

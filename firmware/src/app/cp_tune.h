@@ -87,6 +87,9 @@ void cp_tune_leave(uint32_t hz, int mode);
  * D-STAR dr_id). 0 not a channel's: a reply to a caller (the hotspot's own
  * frames: radio.c does not ask) */
 uint32_t cp_tune_sends(int mode, int src);
+/* the radio task (radio.c radio_tx_cc): the color code a DMR key-up would
+ * send now (dv_tx_effective), the one COLOR CODE FREE listens for */
+int cp_tune_sends_cc(void);
 
 /* -- coming back to a channel */
 /* the remote task, once the settings are read: every key-up refused until

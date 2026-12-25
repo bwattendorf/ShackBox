@@ -1566,13 +1566,26 @@ def main():
     cb = strip_comments((root / "drivers/chan_busy.c").read_text(encoding="utf-8"))
     st_ = body(cb, "chan_busy_step")
     ok(st_.find("*carrier = *cc = TXG_AIR_UNKNOWN;") >= 0 and len(re.findall(r"= TXG_AIR_FREE;", st_)) == 2
-       and re.search(r"else if\s*\(known && i->ms - b->since >= CHAN_LISTEN_MS\)\s*\*carrier = TXG_AIR_FREE;", st_) is not None
-       and re.search(r"else if\s*\(i->ms - b->since >= CHAN_CC_LISTEN_MS && \(!b->held \|\| b->any_held\)\)\s*\*cc = TXG_AIR_FREE;",
-                     st_) is not None,
-       "chan_busy.c: free only when listened to and known; not known at first")
+       and re.search(r"else if\s*\(b->live && known && i->ms - b->since >= CHAN_LISTEN_MS\)\s*\*carrier = TXG_AIR_FREE;", st_) is not None
+       and re.search(r"else if\s*\(b->live && i->s >= 0 && i->ms - b->since >= CHAN_CC_LISTEN_MS && \(!b->held \|\| b->any_held\)\)"
+                     r"\s*\*cc = TXG_AIR_FREE;", st_) is not None
+       and re.search(r"int known = \(fm \? i->sql > 0 : i->sql >= CHAN_SQL_MID\) && i->s >= 0;", st_) is not None
+       and re.search(r"if\s*\(!i->on \|\| !b->was_on \|\| i->hz != b->hz \|\| i->mode != b->mode \|\| i->own != b->own\)", st_) is not None
+       and re.search(r"if\s*\(i->mode != RADIO_DMR \|\| !i->decodes \|\| i->own < 0 \|\| i->own > CHAN_CC_MAX\)\s*return;", st_) is not None,
+       "chan_busy.c: free only when listened to and known; not known at first, nor for a color code not known")
+    ok(re.search(r"if\s*\(i->reads != b->reads\)\s*\{\s*b->reads = i->reads;\s*b->read_at = i->ms;\s*b->live = 1;\s*\}\s*"
+                 r"else if\s*\(b->live && i->ms - b->read_at >= CHAN_STALE_MS\)\s*\{\s*b->live = 0;\s*\}", st_) is not None
+       and re.search(r"b->reads = i->reads;\s*b->held = b->own_held = b->any_held = b->live = 0;\s*return;", st_) is not None
+       and len(re.findall(r"\blive = 1;", st_)) == 1,
+       "chan_busy.c: live only by a reading of the DSP's since the listening began, not an old one")
     # and what it is told, by radio.c: never "receiving" while transmitting, FM's squelch before the tone's gate
     rc = strip_comments((root / "drivers/radio.c").read_text(encoding="utf-8"))
     st_ = body(rc, "air_step")
+    ok(".reads = air_reads," in st_ and re.search(r"if\s*\(radio_tx\.on\)\s*meter_new = 0;", st_) is not None
+       and re.search(r"radio\.smeter = \(int\)\(w >> 16 & 0x3FF\);\s*meter_new = 1;", rc) is not None
+       and len(re.findall(r"\bmeter_new = 1;", rc)) == 1 and len(re.findall(r"\bair_reads\+\+;", rc)) == 1
+       and not re.search(r"\bair_reads\s*[-+|&^]?=(?!=)", rc),
+       "radio.c: only S-meter words of the receiver's, judged by the squelch, are readings")
     ok(".on = !radio_tx.on && radio.rx," in st_ and ".hz = hw_hz," in st_ and ".mode = radio.mode," in st_
        and ".sql = radio.sql," in st_ and ".fm_open = air_open," in st_ and ".call = call_rx_active()," in st_
        and re.search(r"\.s = radio\.smeter < 0 \? -1 : radio_smeter_scaled\(radio\.smeter\) > \(radio\.sql - CHAN_SQL_MID\) \* 16383 >> 7,", st_)
@@ -1580,7 +1593,7 @@ def main():
                      r"\s*chan_busy_step\(&b, &i, &carrier, &cc\);\s*tx_guard_set_air\(carrier, cc\);", st_)
        and len(re.findall(r"\btx_guard_set_air\(", rc)) == 1,
        "radio.c air_step(): what the receiver knows, and only while it receives")
-    ok(re.search(r"\bair_open = open;\s*open = open && radio_tone_open;", rc) is not None
+    ok(re.search(r"\bair_open = open;\s*if\s*\(meter_new\)\s*\{\s*meter_new = 0;\s*air_reads\+\+;\s*\}\s*open = open && radio_tone_open;", rc) is not None
        and len(re.findall(r"\bair_open = ", rc)) == 2,
        "radio.c squelch(): a signal without the channel's tone is a signal")
     tp = body(rc, "tx_poll")
@@ -1602,7 +1615,7 @@ def main():
     pl = body(radio, "cp_poll")
     ok(re.search(r"if\s*\(\(tx_guard_cp_away\(\) \|\| tx_guard_cp_failed\(\)\) && radio_cp_leave\)\s*\{\s*radio_cp_leave\(\);\s*"
                  r"tx_guard_cp_left\(\);\s*\}\s*if\s*\(radio_cp_hand\)\s*\{\s*radio_cp_hand = 0;\s*"
-                 r"tx_guard_cp_hand\(radio\.mode, cp_id_now\(TXG_SRC_MIC, 0\)\);\s*\}", pl) is not None,
+                 r"tx_guard_cp_hand\(radio\.mode, cp_id_now\(TXG_SRC_MIC, 0\), radio_tx_cc \? radio_tx_cc\(\) : -1\);\s*\}", pl) is not None,
        "radio.c cp_poll(): the settings back first, then the VFO; a change by hand as a PTT would send it")
     ok(len(re.findall(r"tx_guard_cp_left\(", radio)) == 1 and len(re.findall(r"tx_guard_cp_hand\(", radio)) == 1
        and len(re.findall(r"tx_guard_cp_tuned\(", radio)) == 1, "radio.c: each told once")
@@ -1634,6 +1647,9 @@ def main():
     ok(re.search(r"mode == RADIO_DV \? dr_id\(s\.dv_ur, s\.dv_r1, s\.dv_r2\) : dv_tx_sends\(mode, &s\);", sn) is not None
        and "src == TXG_SRC_DVREPLY" in sn and "radio_tx_dv = cp_tune_sends;" in body(mainc, "dsp_task"),
        "main.c: radio_tx_dv set to what a PTT would send (dv_tx_sends: the fixed codes while bench-locked; D-STAR's route)")
+    ok("radio_tx_cc = cp_tune_sends_cc;" in body(mainc, "dsp_task")
+       and re.search(r"dv_tx_effective\(DVTX_DMR, &s, &t\);\s*return t\.dmr_cc;", body(cpt, "cp_tune_sends_cc")) is not None,
+       "main.c: radio_tx_cc set to the color code a DMR key-up sends")
     # every DV mode takes what it sends from dv_tx_effective, as dv_tx_sends does
     for f, m_ in (("dmr", "DMR"), ("ysf", "YSF"), ("p25", "P25"), ("nxdn", "NXDN"), ("m17", "M17")):
         ms = strip_comments((root / ("modes/%s.c" % f)).read_text(encoding="utf-8"))

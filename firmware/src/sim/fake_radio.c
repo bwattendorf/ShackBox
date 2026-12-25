@@ -734,7 +734,7 @@ static void cp_poll(void)
     }
     if (radio_cp_hand) {
         radio_cp_hand = 0;
-        tx_guard_cp_hand(radio.mode, cp_id_now());
+        tx_guard_cp_hand(radio.mode, cp_id_now(), -1);  /* no DMR transmit here */
     }
 }
 

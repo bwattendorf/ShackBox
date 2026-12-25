@@ -1530,6 +1530,7 @@ static void file_word(uint32_t w)
         vox_levels((int)(w >> 8 & 0xFF), (int)(w & 0xFF));    /* ours: VOX's levels (dsp/voxlvl.h, #118) */
     } else if (type == 1 || type == 9) {
         radio.smeter = (int)(w >> 16 & 0x3FF);
+        meter_new = 1;
         radio.ovf = type == 9;
         radio.stereo = type == 1 && dsp_from_sd && (w & 0x8000) != 0;  /* ours: WFM's pilot */
         /* ours: FM's noise squelch reading (dsp/armlink.h, #116) */
@@ -1665,6 +1666,8 @@ static struct tone_gate tone_g;
 static struct tone_scan tone_sc;
 static int tone_shut;                   /* the last squelch() was closed by the tone alone */
 static int air_open = 1;                /* ... open before the tone's gate: a signal (chan_busy.h) */
+static uint8_t meter_new;               /* an S-meter word came (file_word), not judged by squelch() yet */
+static uint32_t air_reads;              /* ... those it judged, counted: none, or none lately, is "cannot tell" */
 
 /* milliseconds that do not jump when ticks() wraps (every 716 s): the
  * gate's clock; called at least every few seconds */
@@ -1748,6 +1751,10 @@ static void squelch(void)
     }
     tone_shut = open && !radio_tone_open;
     air_open = open;
+    if (meter_new) {
+        meter_new = 0;
+        air_reads++;
+    }
     open = open && radio_tone_open;
     /* Sent on a change, and again every second: a lost 01 word left our
        SHARC's squelch open with the ARM's closed, full FM noise on the
@@ -2925,6 +2932,7 @@ static int cp_refuses_now(int src, uint32_t hz)
 volatile int radio_cp_hand;             /* the operator changed something of the channel */
 void (*volatile radio_cp_leave)(void);
 uint32_t (*volatile radio_dmr_cc)(int *cc);
+int (*volatile radio_tx_cc)(void);
 
 /* a code plug channel, while nothing is keyed: left (the radio is on
  * another frequency) or a pick not carried out, so the operator's own
@@ -2937,7 +2945,7 @@ static void cp_poll(void)
     }
     if (radio_cp_hand) {
         radio_cp_hand = 0;
-        tx_guard_cp_hand(radio.mode, cp_id_now(TXG_SRC_MIC, 0));
+        tx_guard_cp_hand(radio.mode, cp_id_now(TXG_SRC_MIC, 0), radio_tx_cc ? radio_tx_cc() : -1);
     }
 }
 
@@ -2950,10 +2958,12 @@ static void air_step(void)
     struct chan_in i = {
         .on = !radio_tx.on && radio.rx, .hz = hw_hz, .mode = radio.mode, .sql = radio.sql, .fm_open = air_open,
         .s = radio.smeter < 0 ? -1 : radio_smeter_scaled(radio.smeter) > (radio.sql - CHAN_SQL_MID) * 16383 >> 7,
-        .call = call_rx_active(), .cc = -1, .own = -1, .decodes = radio_dmr_cc != 0, .ms = tone_ms(),
+        .reads = air_reads, .call = call_rx_active(), .cc = -1, .own = -1, .decodes = radio_dmr_cc != 0, .ms = tone_ms(),
     };
     int carrier, cc;
 
+    if (radio_tx.on)
+        meter_new = 0;                  /* one from the transmission says nothing of the receiver */
     if (tx_guard_cp_on(&c))
         i.own = c.cc;
     if (radio_dmr_cc)

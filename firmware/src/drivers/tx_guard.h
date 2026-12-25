@@ -701,7 +701,9 @@ int tx_guard_rx_page(void);
  *                       tone_tx_id; DV: app/cp_tune.h cp_tune_sends; 0 not
  *                       known)
  *   tx_guard_cp_hand    drivers/radio.c only: changed by hand on the
- *                       channel: @mode and what a key-up sends now (@id)
+ *                       channel: @mode, what a key-up sends now (@id), and
+ *                       the color code a DMR one sends (@cc, -1 not known:
+ *                       then COLOR CODE FREE refuses)
  *   tx_guard_cp_around  drivers/duplex.c only: SIMPLEX chosen by hand
  *   tx_guard_cp_tuned   drivers/radio.c radio_poll only: a request
  *                       carried out or refused (its radio_want_seq)
@@ -717,6 +719,7 @@ int tx_guard_rx_page(void);
  *                       frequency, and of the channel's color code there
  * All 0 at power-on and tx_guard_init: the VFO. Any task. */
 #define TXG_CP_ID_NONE 1u               /* tx_guard_cp_sends: it cannot be sent (dv_tx.h DV_TX_ID_NONE) */
+#define TXG_CP_CC_NONE 0xFFu
 enum { TXG_CP_ALWAYS, TXG_CP_FREE, TXG_CP_CC_FREE };    /* shackbox_codeplug.h SBX_CP_RULE_* */
 struct tx_guard_cp_ch {
     uint32_t hz, tx_hz;                 /* the channel's; hz 0: none */
@@ -724,7 +727,7 @@ struct tx_guard_cp_ch {
     uint8_t mode;                       /* its mode, RADIO_* */
     uint8_t rx_only;
     uint8_t rule;                       /* TXG_CP_ALWAYS.. */
-    uint8_t cc;                         /* DMR's color code */
+    uint8_t cc;                         /* the color code a DMR key-up sends; TXG_CP_CC_NONE not known */
     uint8_t back;                       /* the VFO's own mode, RADIO_* + 1; 0 none */
 };
 void tx_guard_cp_pick(void);
@@ -740,7 +743,7 @@ void tx_guard_cp_left(void);
 int tx_guard_cp_back_mode(uint32_t hz, int mode);
 void tx_guard_set_dial(uint32_t shown);
 void tx_guard_cp_sends(uint32_t id);
-void tx_guard_cp_hand(int mode, uint32_t id);
+void tx_guard_cp_hand(int mode, uint32_t id, int cc);
 void tx_guard_cp_around(int on);
 void tx_guard_cp_tuned(unsigned done);
 int tx_guard_cp_at(uint32_t hz, struct tx_guard_cp_ch *c);

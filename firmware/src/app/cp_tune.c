@@ -392,6 +392,16 @@ uint32_t cp_tune_sends(int mode, int src)
     return mode == RADIO_DV ? dr_id(s.dv_ur, s.dv_r1, s.dv_r2) : dv_tx_sends(mode, &s);
 }
 
+int cp_tune_sends_cc(void)
+{
+    static struct settings s;
+    struct dv_tx_cfg t;
+
+    settings_get(&s);
+    dv_tx_effective(DVTX_DMR, &s, &t);
+    return t.dmr_cc;
+}
+
 int cp_tune_keying(void)
 {
     return radio_tx.on || radio_tx_hold || radio_want_tx > 0 || gen_tx_now() != 0;

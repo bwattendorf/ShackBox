@@ -408,10 +408,13 @@ extern uint32_t (*radio_tx_dv)(int mode, int src);
  *                   own settings back (app/cp_tune.c; app/cp_kit.c)
  *   radio_dmr_cc    the DMR color codes decoded so far, counted, and the
  *                   last (modes/dv_filter.h dvf_dmr_codes); not set: DMR
- *                   is not decoded, so its color code never known free */
+ *                   is not decoded, so its color code never known free
+ *   radio_tx_cc     the app: the color code a DMR key-up would send now
+ *                   (app/cp_tune.h cp_tune_sends_cc); not set: not known */
 extern volatile int radio_cp_hand;
 extern void (*volatile radio_cp_leave)(void);
 extern uint32_t (*volatile radio_dmr_cc)(int *cc);
+extern int (*volatile radio_tx_cc)(void);
 /* Network Terminal mode (app/nt.h, docs/NET_TERMINAL.md), the radio task:
  * while radio_net_ptt is set, each PTT edge (1 pressed, 0 let go; the
  * microphone's or a Bluetooth headset's) goes to it and NOT to the

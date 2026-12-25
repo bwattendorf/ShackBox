@@ -6,18 +6,27 @@
 void chan_busy_step(struct chan_busy *b, const struct chan_in *i, int *carrier, int *cc)
 {
     int dv = RADIO_MODE_DV(i->mode), fm = i->mode == RADIO_FM;
-    int known = fm ? i->sql > 0 : i->sql >= CHAN_SQL_MID && i->s >= 0;
+    int known = (fm ? i->sql > 0 : i->sql >= CHAN_SQL_MID) && i->s >= 0;
     int sig = fm ? i->fm_open : known && i->s > 0;
 
     *carrier = *cc = TXG_AIR_UNKNOWN;
-    if (!i->on || !b->was_on || i->hz != b->hz || i->mode != b->mode) {
+    if (!i->on || !b->was_on || i->hz != b->hz || i->mode != b->mode || i->own != b->own) {
         b->was_on = i->on;              /* listened to from here */
         b->hz = i->hz;
         b->mode = i->mode;
+        b->own = i->own;
         b->since = i->ms;
         b->bursts = i->bursts;
-        b->held = b->own_held = b->any_held = 0;
+        b->reads = i->reads;
+        b->held = b->own_held = b->any_held = b->live = 0;
         return;
+    }
+    if (i->reads != b->reads) {
+        b->reads = i->reads;
+        b->read_at = i->ms;
+        b->live = 1;
+    } else if (b->live && i->ms - b->read_at >= CHAN_STALE_MS) {
+        b->live = 0;                    /* they stopped: what the squelch says is old */
     }
     if (sig || (dv && i->call)) {
         b->held = 1;
@@ -27,10 +36,10 @@ void chan_busy_step(struct chan_busy *b, const struct chan_in *i, int *carrier, 
     }
     if (b->held)
         *carrier = TXG_AIR_BUSY;
-    else if (known && i->ms - b->since >= CHAN_LISTEN_MS)
+    else if (b->live && known && i->ms - b->since >= CHAN_LISTEN_MS)
         *carrier = TXG_AIR_FREE;
 
-    if (i->mode != RADIO_DMR || !i->decodes)
+    if (i->mode != RADIO_DMR || !i->decodes || i->own < 0 || i->own > CHAN_CC_MAX)
         return;
     if (i->bursts != b->bursts) {
         b->bursts = i->bursts;
@@ -47,6 +56,6 @@ void chan_busy_step(struct chan_busy *b, const struct chan_in *i, int *carrier, 
         b->own_held = 0;
     if (b->own_held)
         *cc = TXG_AIR_BUSY;
-    else if (i->ms - b->since >= CHAN_CC_LISTEN_MS && (!b->held || b->any_held))
+    else if (b->live && i->s >= 0 && i->ms - b->since >= CHAN_CC_LISTEN_MS && (!b->held || b->any_held))
         *cc = TXG_AIR_FREE;             /* nothing there, or another's color code */
 }

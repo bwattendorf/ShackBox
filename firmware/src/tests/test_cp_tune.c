@@ -177,7 +177,7 @@ static void cp_poll(void)
     }
     if (radio_cp_hand) {
         radio_cp_hand = 0;
-        tx_guard_cp_hand(radio.mode, id_now(TXG_SRC_MIC));
+        tx_guard_cp_hand(radio.mode, id_now(TXG_SRC_MIC), cp_tune_sends_cc());
     }
 }
 
@@ -1878,7 +1878,7 @@ static void guard_alone(void)
 
     c.tx_hz = 146340000;                /* changed by hand while the radio is not on it: not its */
     tx_guard_cp_put(&c);
-    tx_guard_cp_hand(RADIO_USB, 0x99);
+    tx_guard_cp_hand(RADIO_USB, 0x99, 3);
     tx_guard_set_dial(c.hz);
     CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_FM, 0), TXG_OK);
 

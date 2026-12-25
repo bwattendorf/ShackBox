@@ -532,10 +532,18 @@ the channel is free (SQL)`. A rule that let the key-up through then would
 promise what it does not do. That is: SQL fully open in FM; SQL below its
 middle in the other modes; the first 200 ms (color code: 500 ms) after
 tuning, a mode change or transmitting; for `CCFREE` a signal over SQL from
-which no color code is decoded, and any app without the DMR decoder.
+which no color code is decoded, and any app without the DMR decoder. Also,
+for both rules, with no reading of the receiver: none from the DSP since
+the tuning, or none for 250 ms (as after `fm status off` on the console).
 
-Known limits: with SQL open, `CCFREE` goes by what is decoded alone, so a
-signal too weak to decode is not seen. A repeater that keeps sending its
+`CCFREE` listens for the color code a key-up would send now. Changed by
+hand on the channel, the new one is listened for, from the start (500 ms).
+
+Known limits: **with SQL below its middle, `CCFREE` goes by what is decoded
+alone.** A signal it cannot decode (too weak, or not DMR: FM, another
+digital mode, a carrier) is then not seen, and the channel counts as free.
+With SQL at its middle or above such a signal is seen and refused, so set
+it there for `CCFREE`. A repeater that keeps sending its
 color code after a call counts as in use until it stops. A rule number the
 radio does not know is taken as `FREE`.
 
