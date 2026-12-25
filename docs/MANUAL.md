@@ -1471,7 +1471,7 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, NETS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
@@ -1967,6 +1967,35 @@ changes the power.** Your list is `\SHACKBOX\CONFIG\PRESETS.TXT`; with no
 file, 5 shipped presets are shown. Refused lines are shown with their line
 number. **RELOAD** reads the file again. Status: **PC-tested, radio check
 pending** (simulator only so far).
+
+#### NETS
+
+DIGITAL > NETS: a net finder and calendar. It reads your list of nets from
+`\SHACKBOX\CONFIG\NETS.CSV` (the columns are in docs/NETS.md: name,
+frequency, mode, offset/tone, the days and start time, a time zone, net
+control and notes). A net's days are counted in its own time zone, so
+"Monday 20:00 America/New_York" shows at the right local and UTC time
+wherever you are.
+
+The list shows what is **On now** and then the **Next** meetings, each with
+its start in your local time and in UTC (a `+1d`/`-1d` note when the UTC
+day differs), the frequency and the mode. Turn the **MULTI** dial to
+scroll. The top line shows the clock; with no GPS time yet it says
+**Waiting for the time (GPS)** and lists every net with its schedule
+instead.
+
+**FILTER** opens a day and band filter: touch **Day** to step through All,
+Today and each weekday, and **Band** to step through All and each band;
+the list shows only the nets that match.
+
+Touch a net to open its details: the frequency and band, the schedule, the
+next start (local and UTC), the time zone, net control, notes and whether
+you follow it. **TUNE** tunes the main receiver to the net's frequency and
+mode. **Joining a net only tunes: NETS never keys the radio and never
+transmits** (checking in is your own PTT, through the transmit guard as
+always). With no list on the card the page says so; a damaged or empty
+file gives a plain message, never a blank page. Status: **PC-tested, radio
+check pending** (simulator only so far).
 
 #### WEATHER
 
