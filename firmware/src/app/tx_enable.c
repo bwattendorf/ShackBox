@@ -1,5 +1,6 @@
 /* SET > Function > Transmit and Max TX Power: see tx_enable.h */
 #include "lib.h"
+#include "cp_state.h"
 #include "tx_enable.h"
 #include "tx_guard.h"
 
@@ -76,9 +77,9 @@ void tx_enable_load_carried(const struct settings *s, int carried)
 {
     tx_enable_load(s);                  /* OFF, as at every start */
     /* a code plug's receive-only locks and channels (their own shift),
-       before any Transmit ON (tx_guard.h); ShackBox had some and the
-       settings here have none (not read, damaged): every key-up refused */
-    tx_guard_cp_restore(s->cp_lock, s->cp_ch);
+       before any Transmit ON (cp_state.h); ShackBox had some and the card
+       here has none: every key-up refused */
+    cp_state_load(s);
     if ((carried & TX_CARRY_CP) && !tx_guard_cp_any())
         tx_guard_cp_hold();
     if (carried & TX_CARRY_ON)

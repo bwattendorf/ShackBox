@@ -653,12 +653,16 @@ int tx_guard_rx_page(void);
  *     the operator's UNLOCK lets one go. The list full: the two nearest
  *     become one, what lies between them refused too, or, too far apart,
  *     everything is (TXG_CP_HOLD); never one let go;
- *   - the CHANNELS picked with their TX on (the last TXG_CP_CHANS): on one
- *     (within 2.5 kHz), a key-up that would transmit anywhere but on its
- *     TX frequency (a source that takes no shift, a DUP, SPLIT or dTX set
- *     by hand), or, in a DV mode, send anything but its codes and
- *     destination (tx_guard_cp_dv); on the last one's TX frequency (REV),
- *     one that would transmit elsewhere.
+ *   - the CHANNELS picked with their TX on (the last TXG_CP_CHANS; one
+ *     more, and the oldest becomes a lock: its shift is not known any
+ *     more): on one (within 2.5 kHz), a key-up that would transmit
+ *     anywhere but on its TX frequency (a source that takes no shift,
+ *     another mode than the channel's, a DUP, SPLIT or dTX set by hand),
+ *     or, in FM or a DV mode, send anything but what the channel says
+ *     (tx_guard_cp_sends): its tone or DCS code and width in FM, its DV
+ *     codes and destination, D-STAR's UR, RPT1 and RPT2. What a later pick
+ *     left in the radio is refused so on an earlier one; on the last one's
+ *     TX frequency (REV), one that would transmit elsewhere.
  *   tx_guard_cp_pick    app/cp_tune.c only: a pick of @hz, before anything
  *                       is set; then, its request made (radio_request),
  *                       tx_guard_cp_asked with radio_want_seq, both under
@@ -673,11 +677,11 @@ int tx_guard_rx_page(void);
  *                       them) as before a pick; the pick's request not
  *                       carried out; all put back: they are again, and
  *                       key-ups are judged again
- *   tx_guard_cp_restore, tx_guard_cp_save
- *                       the settings' words (cp_lock TXG_CP_LOCKS, cp_ch
- *                       3 * TXG_CP_SAVED): at the start, app/cp_tune.c and
- *                       the app kit's card_ready (an app keys with
- *                       ShackBox's Transmit ON carried over); and to save
+ *   tx_guard_cp_put, tx_guard_cp_get, tx_guard_cp_rev
+ *                       all of them, for app/cp_state.c alone (their file
+ *                       on the card): in force at the start, in ShackBox
+ *                       and in an app; to save, with the count of changes
+ *                       they are as of; that count now
  *   tx_guard_cp_unlocks what UNLOCK would let go now, TXG_CP_U_*, its edges:
  *                       the lock the radio is on; else the channel it is
  *                       on, a key-up there refused last; else the newest
@@ -686,10 +690,10 @@ int tx_guard_rx_page(void);
  *                       not, or a pick under way)
  *   tx_guard_set_dial   drivers/radio.c set_at only: where the radio now
  *                       is, as shown
- *   tx_guard_cp_dv      drivers/radio.c only, before a key-up is asked:
- *                       what it would send in a DV mode (modes/dv_tx.h
- *                       dv_tx_sends; 0 not known);
- *                       tx_guard_cp_dv_asked: the channel here has one
+ *   tx_guard_cp_sends   drivers/radio.c only, before a key-up is asked:
+ *                       what it would send (FM: drivers/tone_sql.h
+ *                       tone_tx_id; DV: app/cp_tune.h cp_tune_sends; 0 not
+ *                       known); tx_guard_cp_asks: the channel here has one
  *   tx_guard_cp_tuned   drivers/radio.c radio_poll only: a request
  *                       carried out or refused (its radio_want_seq)
  *   tx_guard_cp_at      the channel @hz is on: TXG_CP_ON its frequency,
@@ -702,12 +706,16 @@ int tx_guard_rx_page(void);
  *                       @tx_hz, refused (radio.c tx_poll cuts on it)
  * All 0 at power-on and tx_guard_init. Any task. */
 #define TXG_CP_LOCKS 8
-#define TXG_CP_CHANS 8
-#define TXG_CP_SAVED 2                  /* of them kept over a restart */
+#define TXG_CP_CHANS 128
 #define TXG_CP_HOLD  0xFFFFFFFFu
 struct tx_guard_cp_ch {
     uint32_t hz, tx_hz;                 /* the channel's; hz 0: none */
-    uint32_t dv;                        /* what it sends in a DV mode (dv_tx_id); 0 not one */
+    uint32_t id;                        /* what it sends (tone_tx_id, dv_tx_id, dr_id); 0 SSB, CW, AM */
+    uint32_t mode;                      /* its mode, RADIO_*: its shift is that mode's alone */
+};
+struct tx_guard_cp_saved {
+    uint32_t lock[TXG_CP_LOCKS];
+    struct tx_guard_cp_ch ch[TXG_CP_CHANS];
 };
 enum { TXG_CP_OFF, TXG_CP_ON, TXG_CP_INPUT };
 enum { TXG_CP_U_NONE, TXG_CP_U_LOCK, TXG_CP_U_CHANNEL, TXG_CP_U_ALL };
@@ -719,17 +727,19 @@ void tx_guard_cp_asked(unsigned seq);
 void tx_guard_cp_chans(struct tx_guard_cp_ch *ch);
 int tx_guard_cp_failed(void);
 void tx_guard_cp_back(const struct tx_guard_cp_ch *ch);
-void tx_guard_cp_restore(const uint32_t *lock, const uint32_t *ch);
-void tx_guard_cp_save(uint32_t *lock, uint32_t *ch);
+void tx_guard_cp_put(const struct tx_guard_cp_saved *s);
+unsigned tx_guard_cp_get(struct tx_guard_cp_saved *s);
+unsigned tx_guard_cp_rev(void);
 int tx_guard_cp_unlocks(uint32_t *lo, uint32_t *hi);
 int tx_guard_cp_unlock(uint32_t lo, uint32_t hi);
 void tx_guard_set_dial(uint32_t shown);
-void tx_guard_cp_dv(uint32_t id);
-int tx_guard_cp_dv_asked(void);
+void tx_guard_cp_sends(uint32_t id);
+int tx_guard_cp_asks(void);
 void tx_guard_cp_tuned(unsigned done);
 int tx_guard_cp_at(uint32_t hz, struct tx_guard_cp_ch *c);
 int tx_guard_cp_locked(uint32_t hz, int mode);
 uint32_t tx_guard_cp_lock(void);
+int tx_guard_cp_overlaps(uint32_t lo, uint32_t hi);     /* a lock on any of @lo..@hi */
 int tx_guard_cp_any(void);
 int tx_guard_cp_waiting(void);
 int tx_guard_cp_refuses(uint32_t tx_hz, int mode, int digital);

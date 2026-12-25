@@ -635,16 +635,13 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..931 a code plug's receive-only locks (drivers/tx_guard.h
-     * tx_guard_cp_save, app/cp_tune.c): 8 words, the newest first, each a
-     * range where every key-up stays refused until the operator's UNLOCK
-     * (kHz from << 13 | kHz long; 0xFFFFFFFF everywhere); 0 none (every
-     * file before it, a reset). Any other value only refuses more: it
-     * never allows anything. The channels themselves: cp_ch, 972.
-     * Written through settings_update alone: settings_set never takes
-     * these from its copy (settings.c) */
-    uint32_t cp_lock[8];
-    uint8_t pad932[1];                  /* 932: free, saved as 0 */
+    uint8_t pad900[32];                 /* 900..931: free, saved as 0 */
+    /* 932 exactly CP_MARK_SAVED (0xA5): \IC-705\CPLOCKS.BIN holds a code
+     * plug's receive-only locks or channels (app/cp_state.h), so that file
+     * missing refuses every key-up. Anything else (every file before it, a
+     * reset): none. Written through settings_cp_mark alone: settings_set
+     * never takes it from its copy, a settings copy loaded neither */
+    uint8_t cp_mark;
     /* 933 SET > Display > Language (app/lang_card.h): exactly
      * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
      * anything else (every file before it, a reset, another branch's
@@ -698,13 +695,6 @@ struct settings {
      * NUL padded, not NUL-ended when all 20 are used; all 0 (every
      * shorter file, a reset): none sent */
     char dstar_tx_msg[20];
-    /* 972..995 the last two code plug channels picked with their TX on
-     * (drivers/tx_guard.h struct tx_guard_cp_ch, the newest first), three
-     * words each: the frequency, its transmit frequency (Hz), what it
-     * sends in a DV mode (modes/dv_tx.h dv_tx_id); 0 none (every shorter
-     * file, a reset). On one a key-up goes out as it says or not at all;
-     * tx_guard judges it as ever. Written as cp_lock is */
-    uint32_t cp_ch[6];
 };
 
 
@@ -725,6 +715,8 @@ static inline int settings_hsx_xcode_on(const struct settings *s)
     return s->hsx_xcode == HSX_XCODE_ON;
 }
 
+/* byte 932 (cp_mark): CPLOCKS.BIN holds something, exactly this value */
+#define CP_MARK_SAVED 0xA5
 /* byte 933 (lang_card): the card's language chosen, exactly this value */
 #define LANG_SAVED_CARD 0x5A
 /* byte 939 (setup_done): the setup wizard seen, exactly this value */
@@ -736,6 +728,11 @@ void settings_load(void);
 /* any task: 1 once settings_load has read the card (its file, or the
  * defaults for none) and the settings hold it; 0 before, and with no card */
 int settings_ready(void);
+/* the remote task, after settings_load: 1 a settings file was there and
+ * could not be read (what it held is not known) */
+int settings_unread(void);
+/* any task: cp_mark set or cleared, a copy loaded (settings_held) or not */
+void settings_cp_mark(int on);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */

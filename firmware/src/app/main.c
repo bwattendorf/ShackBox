@@ -16,7 +16,6 @@
  * its screen (src/rtos/watchdog.c). */
 #define LOG_TAG "app"
 #include "dv_send.h"
-#include "dv_tx.h"
 #include "dv_send_ui.h"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -60,6 +59,7 @@
 #include "cp_card.h"
 #include "cp_call.h"
 #include "cp_list.h"
+#include "cp_state.h"
 #include "cp_tune.h"
 #include "dvdir_card.h"
 #include "hs_card.h"
@@ -561,6 +561,7 @@ void app_switch_off(void)
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
     if (!remote_busy()) {               /* not with the card mid-write */
         settings_save();
+        cp_state_saved();               /* a code plug pick or an UNLOCK just made */
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
         mpad_flush();                   /* ... or a memo */
@@ -621,15 +622,6 @@ static void power_task(void *arg)
 
 /* ----------------------------------------------------------------- dsp */
 
-/* radio.c's radio_tx_dv (the dsp task): what a PTT in @mode sends now */
-static uint32_t tx_dv(int mode)
-{
-    static struct settings s;           /* 1 KB: not on this task's stack */
-
-    settings_get(&s);
-    return dv_tx_sends(mode, &s);
-}
-
 /* settings_update's: the receiver as the dials left it */
 static int put_dials(struct settings *s, void *arg)
 {
@@ -676,7 +668,7 @@ static void dsp_task(void *arg)
 
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
-    radio_tx_dv = tx_dv;                        /* what a DV key-up sends, for a code plug channel's */
+    radio_tx_dv = cp_tune_sends;                /* what a DV key-up sends, for a code plug channel's */
     /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
      * it is on the card, else stock's; and stock's if ours does not start:
      * the radio always comes up (with FPGATEST.BIN read, fpga is 0:
@@ -858,7 +850,7 @@ static void card_ready(void)
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
-    cp_tune_load(&s);                   /* a code plug's receive-only lock, as saved: it stays (cp_tune.h) */
+    cp_state_load(&s);                  /* a code plug's receive-only locks and channels, as saved (cp_state.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* SET > Function > Busy Lockout, OFF unless saved */
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */

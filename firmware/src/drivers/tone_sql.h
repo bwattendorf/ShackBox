@@ -61,6 +61,13 @@ int tone_dcs_index(int code);           /* in tone_dcs_codes, -1 none */
  * held); the deviation left at the SHARC's per-mode default */
 uint32_t tone_word(const struct tone_cfg *c, int burst);
 
+/* what an FM transmission carries besides its sound, for tx_guard's code
+ * plug channels (tx_guard_cp_sends), never 0: @c's CTCSS tone or DCS code
+ * as sent (TONE and TSQL send the same), none in a data mode (@digital:
+ * the SHARC adds no tone), and @narrow FM-N. The 1750 Hz burst, the
+ * operator's own press, is not in it */
+uint32_t tone_tx_id(const struct tone_cfg *c, int narrow, int digital);
+
 /* the squelch: whether @c's own tone is what the reading (the S-meter
  * word's bits 14..0) says is there, and whether the reading says to shut
  * at once (a CTCSS reverse burst, DCS's turn-off code) */

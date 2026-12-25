@@ -194,6 +194,10 @@ static void on_unlock(lv_event_t *e)
                         hi / 1000000, hi % 1000000 / 1000);
         say(t);
         break;
+    case CPU_MORE:
+        LOGI("code plug: a receive-only lock let go (UNLOCK), another there still");
+        say(tr(STR_CP_UNLOCK_MORE));
+        break;
     case CPU_BUSY:
         say(tr(STR_CP_PICK_BUSY));
         break;
@@ -472,6 +476,8 @@ static void picked(const struct sbx_cp_channel *c)
         join(parts, sizeof parts, tr(STR_CP_N_ROUTE));
     if (ns & CPT_N_NARROW)
         join(parts, sizeof parts, tr(STR_CP_N_NARROW));
+    if (ns & CPT_N_RPT)
+        join(parts, sizeof parts, tr(STR_CP_N_RPT));
     if ((c->flags & SBX_CP_FLAG_TX_OFF) || !c->tx_hz) {
         lv_snprintf(t, sizeof t, tr(STR_CP_TUNED_RX), c->ch, c->name);
         n = lv_strlen(t);

@@ -2730,6 +2730,7 @@ enum str_id {
     STR_CP_N_DV,
     STR_CP_N_ROUTE,
     STR_CP_N_NARROW,
+    STR_CP_N_RPT,
     STR_CP_TUNED_RX_PARTS,
     STR_CP_STILL,
     STR_CP_PICK_BUSY,
@@ -2740,6 +2741,8 @@ enum str_id {
     STR_CP_UNLOCK_ALL,
     STR_CP_UNLOCK_HAND,
     STR_CP_UNLOCKED,
+    STR_CP_UNLOCK_MORE,
+    STR_CP_HELD,
     STR_CP_TRANSMITTING,
     STR_N
 };
@@ -5470,6 +5473,7 @@ enum str_id {
 #define STR_CP_N_DV_EN "DV code or destination"
 #define STR_CP_N_ROUTE_EN "D-STAR route"
 #define STR_CP_N_NARROW_EN "narrow FM"
+#define STR_CP_N_RPT_EN "D-STAR repeater shift (not ready in ShackBox)"
 #define STR_CP_TUNED_RX_PARTS_EN "CH %u %s: receive only, not set: %s"
 #define STR_CP_STILL_EN "; still receive only (UNLOCK releases it)"
 #define STR_CP_PICK_BUSY_EN "The radio is still tuning to the last pick: touch it again"
@@ -5480,6 +5484,8 @@ enum str_id {
 #define STR_CP_UNLOCK_ALL_EN "Receive only: every frequency. Touch UNLOCK again to release them"
 #define STR_CP_UNLOCK_HAND_EN "UNLOCK works only from the radio's own screen"
 #define STR_CP_UNLOCKED_EN "Released. The transmit rules still apply"
+#define STR_CP_UNLOCK_MORE_EN "Released, but another receive-only range is still here. UNLOCK again"
+#define STR_CP_HELD_EN "Code plug locks not read: no transmit until MENU > CODE PLUG > UNLOCK"
 #define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
 
 /* the keys' names, for the host tests only (not in the firmware) */
@@ -8210,6 +8216,7 @@ static const char *const lang_key_names[STR_N] = {
     "CP_N_DV",
     "CP_N_ROUTE",
     "CP_N_NARROW",
+    "CP_N_RPT",
     "CP_TUNED_RX_PARTS",
     "CP_STILL",
     "CP_PICK_BUSY",
@@ -8220,6 +8227,8 @@ static const char *const lang_key_names[STR_N] = {
     "CP_UNLOCK_ALL",
     "CP_UNLOCK_HAND",
     "CP_UNLOCKED",
+    "CP_UNLOCK_MORE",
+    "CP_HELD",
     "CP_TRANSMITTING",
 };
 #endif

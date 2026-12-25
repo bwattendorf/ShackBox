@@ -58,7 +58,10 @@ uint32_t duplex_offset_max(int band);
 
 /* -- the operator's settings (any task; not saved here: the callers keep
  * them in the settings with duplex_store) */
-void duplex_set(int dir);               /* DUP_*; anything else SIMPLEX */
+void duplex_set(int dir);               /* DUP_*; anything else SIMPLEX, by hand: a code plug channel's own
+                                           shift does not come back over it (a key-up there is refused as
+                                           not the channel's, tx_guard.h) until duplex_clear or a REV */
+void duplex_clear(void);                /* SIMPLEX, nothing chosen by hand (a code plug pick) */
 int duplex_get(void);                   /* the DUP setting (not the Auto Repeater's) */
 /* @band's offset, Hz: 0 done, -1 refused (no such band, under 1 kHz,
  * not whole kHz, over duplex_offset_max), nothing changed. 0 Hz: back to
@@ -149,12 +152,14 @@ void duplex_set_reverse(int mode, uint32_t to, int dir);
  * included) reads as the band's default */
 #define DUP_SAVED_MINUS    0xD1
 #define DUP_SAVED_PLUS     0xD2
+#define DUP_SAVED_HAND     0xD3         /* SIMPLEX chosen by hand (an older build reads it as SIMPLEX) */
 #define DUP_AUTO_SAVED_OFF 0xA0
 #define DUP_AUTO_SAVED_ON  0xA1
 void duplex_load(const struct settings *s);
 void duplex_store(struct settings *s);
 /* the direction alone: its byte now, and into @s */
 uint8_t duplex_dir_saved(void);
+void duplex_load_dir(uint8_t saved);     /* and back: the direction alone */
 void duplex_store_dir(struct settings *s);
 
 /* -- the console's "dup" (ui_cmd.c; set from the USB console only, which

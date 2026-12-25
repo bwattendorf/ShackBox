@@ -13,6 +13,7 @@
 #include "../drivers/tx_guard.c"
 #include "../drivers/vox.c"
 #include "../app/tx_enable.c"
+#include "../app/cp_state.c"
 #include "../app/fpga_choice.c"
 #include "../drivers/tone_sql.c"
 
@@ -53,15 +54,13 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-/* a code plug's words in @s (cp_lock, cp_ch): 0 none of them set */
+/* the bytes that were free and the code plug mark in @s: 0 none set */
 static int cp_words(const struct settings *s)
 {
-    uint32_t v = 0;
+    int v = s->cp_mark;
 
-    for (unsigned i = 0; i < sizeof s->cp_lock / sizeof s->cp_lock[0]; i++)
-        v |= s->cp_lock[i];
-    for (unsigned i = 0; i < sizeof s->cp_ch / sizeof s->cp_ch[0]; i++)
-        v |= s->cp_ch[i];
+    for (unsigned i = 0; i < sizeof s->pad900; i++)
+        v |= s->pad900[i];
     return v != 0;
 }
 
@@ -516,11 +515,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_anti), 897);  /* ... ANTI VOX */
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
-    CHECK_EQ((int)offsetof(struct settings, cp_lock), 900);   /* a code plug's receive-only locks (tx_guard.h) */
-    CHECK_EQ((int)sizeof ((struct settings *)0)->cp_lock, 32);        /* 900..931 */
-    CHECK_EQ((int)sizeof ((struct settings *)0)->cp_lock, 4 * TXG_CP_LOCKS);
-    CHECK_EQ((int)offsetof(struct settings, pad932), 932);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad932, 1);  /* 932 */
+    CHECK_EQ((int)offsetof(struct settings, pad900), 900);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 32);         /* 900..931, free */
+    CHECK_EQ((int)offsetof(struct settings, cp_mark), 932);   /* CPLOCKS.BIN holds something (cp_state.h) */
     CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
     CHECK_EQ((int)offsetof(struct settings, sleep_code), 934);        /* SET > Function: Sleep (app/sleep.h) */
     CHECK_EQ((int)offsetof(struct settings, dim_code), 935);
@@ -533,9 +530,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
     CHECK_EQ((int)offsetof(struct settings, bcl_on), 948);    /* Busy Lockout (tx_guard.h) */
     CHECK_EQ((int)offsetof(struct settings, dstar_tx_msg), 952);      /* D-STAR TX message, 20 characters */
-    CHECK_EQ((int)offsetof(struct settings, cp_ch), 972);     /* the code plug channels picked last (tx_guard.h) */
-    CHECK_EQ((int)sizeof ((struct settings *)0)->cp_ch, 12 * TXG_CP_SAVED);
-    CHECK_EQ((int)sizeof(struct settings), 996);        /* ... cp_ch 972..995 */
+    CHECK_EQ((int)sizeof(struct settings), 972);        /* ... dstar_tx_msg 952..971 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -2235,7 +2230,7 @@ static void test_vox_bytes(void)
         CHECK_EQ(vox_anti_of(s.vox_anti), 100 - v);
         CHECK_EQ(vox_delay_of(s.vox_delay), v * VOX_DELAY_MAX / 100);
         CHECK_EQ(s.heard | s.rx800_on | s.pad874[0] | s.pad874[1] | s.pad899, 0);
-        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | cp_words(&s) | s.pad932[0] | s.lang_card | s.sleep_code | s.nap_gps | s.setup_done, 0);  /* the neighbours untouched */
+        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | cp_words(&s) | s.lang_card | s.sleep_code | s.nap_gps | s.setup_done, 0);  /* the neighbours untouched */
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
     vox_init();
@@ -2402,8 +2397,6 @@ static void test_xitbcl_bytes(void)
     CHECK_EQ(s.bcl_on, 0x5A);
     CHECK(!memcmp(s.dstar_tx_msg, "73 DE N0CALL ON 705!", 20));
     CHECK_EQ(cp_words(&s), 0);
-    for (int k = 0; k < (int)sizeof s.pad932; k++)
-        CHECK_EQ(s.pad932[k], 0);
     CHECK_EQ(s.vox_gain | s.vox_anti | s.vox_delay | s.pad899, 0);     /* VOX's bytes untouched */
     CHECK_EQ(s.tone_mode | s.tone_ctcss | s.tone_dcs | s.tone_dcs_inv, 0);     /* the tone bytes untouched */
     CHECK_EQ(s.pad942[0] | s.pad942[1] | s.pad949[0] | s.pad949[1] | s.pad949[2], 0);
@@ -3252,25 +3245,15 @@ static void test_field_access(void)
     held = 0;
 }
 
-/* settings_update's */
-static int put_cp(struct settings *s, void *arg)
-{
-    memcpy(s->cp_lock, arg, sizeof s->cp_lock);
-    memcpy(s->cp_ch, (const uint32_t *)arg + 8, sizeof s->cp_ch);
-    return 1;
-}
-
-/* a code plug's bytes: the receive-only locks 900..931 (padding before
- * 2026-12-25) and the channels picked last 972..995 (after the end of
- * every file before it): 0 from an older file; saved and read back through
- * settings_update; a page's settings_set with an older copy, or a reset's
- * zeros, never puts a lock back or lets one go (only UNLOCK does,
- * app/cp_tune.c) */
+/* the code plug locks' mark, byte 932 (CPLOCKS.BIN holds something,
+ * app/cp_state.h; the locks themselves: tests/test_cp_state.c): 0 from an
+ * older file; set and cleared by settings_cp_mark alone, with a settings
+ * copy loaded too; a page's settings_set with an older copy, a reset's
+ * zeros or a loaded copy never changes it */
 static void test_cp_bytes(void)
 {
     static uint8_t old[sizeof(struct settings)];
     static const int lens[] = { 876, 900, 960, 972 };
-    uint32_t w[14];
     struct settings s, t;
 
     for (int k = 0; k < 4; k++) {
@@ -3295,48 +3278,44 @@ static void test_cp_bytes(void)
         CHECK_EQ(s.sleep_code, lens[k] >= 960 ? 0xB2 : 0);
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
-    for (int k = 0; k < 14; k++)
-        w[k] = 0x01020304u * (uint32_t)(k + 1);
-    settings_update(put_cp, w);
+    settings_cp_mark(1);
+    CHECK_EQ(dirty, 1);
     CHECK_EQ(settings_save(), 0);
     restart();
     settings_load();
     settings_get(&t);
-    CHECK(!memcmp(t.cp_lock, w, sizeof t.cp_lock));
-    CHECK(!memcmp(t.cp_ch, w + 8, sizeof t.cp_ch));
+    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
     CHECK_EQ(t.heard, 0x5A);
     CHECK_EQ(t.lang_card, LANG_SAVED_CARD);
     CHECK_EQ(t.sleep_code, 0xB2);
     CHECK_EQ(t.setup_done, SETUP_DONE_SAVED);
-    CHECK_EQ(t.pad932[0], 0);
     CHECK_EQ(t.tx_enable | t.tx_max_pct | t.web_ptt, 0);
-    s.af = 77;                          /* @s: a copy from before the locks */
+    s.af = 77;                          /* @s: a copy from before the mark */
     settings_set(&s);
     settings_get(&t);
     CHECK_EQ(t.af, 77);                 /* the page's own change taken */
-    CHECK(!memcmp(t.cp_lock, w, sizeof t.cp_lock));     /* the locks as they are */
-    CHECK(!memcmp(t.cp_ch, w + 8, sizeof t.cp_ch));
-    /* the settings' copy (SET > SD Card) saved before a lock, loaded after
-     * it: the lock stays, and after the restart it asks for too */
-    {
-        uint32_t none[14] = { 0 };
-
-        settings_update(put_cp, none);
-        CHECK_EQ(settings_copy_save(), 0);
-        settings_update(put_cp, w);
-        CHECK_EQ(settings_copy_load(), 0);
-        settings_get(&t);
-        CHECK(!memcmp(t.cp_lock, w, sizeof t.cp_lock));
-        CHECK(!memcmp(t.cp_ch, w + 8, sizeof t.cp_ch));
-        restart();
-        settings_load();
-        settings_get(&t);
-        CHECK_EQ(t.af, 77);
-        CHECK(!memcmp(t.cp_lock, w, sizeof t.cp_lock));
-        CHECK(!memcmp(t.cp_ch, w + 8, sizeof t.cp_ch));
-    }
-    memset(w, 0, sizeof w);
-    settings_update(put_cp, w);         /* UNLOCK */
+    CHECK_EQ(t.cp_mark, CP_MARK_SAVED); /* the mark as it is */
+    /* the settings' copy (SET > SD Card) saved before the mark, loaded
+     * after it: the mark stays, and after the restart it asks for too; one
+     * set while the copy is held is kept as well */
+    settings_cp_mark(0);
+    CHECK_EQ(settings_copy_save(), 0);
+    settings_cp_mark(1);
+    CHECK_EQ(settings_copy_load(), 0);
+    settings_get(&t);
+    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
+    CHECK_EQ(settings_held(), 1);
+    settings_cp_mark(0);
+    settings_get(&t);
+    CHECK_EQ(t.cp_mark, 0);
+    settings_cp_mark(1);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&t);
+    CHECK_EQ(t.af, 77);
+    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
+    settings_cp_mark(0);                /* UNLOCK */
     t.af = 78;                          /* a copy from before it */
     settings_set(&t);
     settings_get(&t);
@@ -3400,8 +3379,6 @@ static void test_setup_done_byte(void)
     settings_get(&s);
     CHECK_EQ(s.setup_done, SETUP_DONE_SAVED);
     CHECK_EQ(cp_words(&s), 0);
-    for (int k = 0; k < (int)sizeof s.pad932; k++)
-        CHECK_EQ(s.pad932[k], 0);
     CHECK_EQ(s.dtx_on | s.split_on | s.vox_gain | s.vox_anti | s.vox_delay | s.pad899, 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
@@ -3418,7 +3395,7 @@ static void test_sleep_bytes(void)
     static const int sizes[] = { 728, 900, 934, 939, 940, 972 };
     struct settings s;
 
-    CHECK(offsetof(struct settings, pad932) + sizeof s.pad932 == offsetof(struct settings, lang_card));
+    CHECK(offsetof(struct settings, cp_mark) + 1 == offsetof(struct settings, lang_card));
     CHECK(offsetof(struct settings, lang_card) + 1 == offsetof(struct settings, sleep_code));
     CHECK(offsetof(struct settings, nap_gps) + 1 == offsetof(struct settings, setup_done));
     for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {

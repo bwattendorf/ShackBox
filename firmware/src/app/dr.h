@@ -32,6 +32,10 @@
  * call with G in position 8. Each out is 9 bytes, space padded. */
 void dr_fields(const char *ur_saved, const char *r1_saved, const char *r2_saved, char ur[9], char rpt1[9],
                char rpt2[9]);
+/* the route those make as one number, never 0 or 1: what a D-STAR call
+ * would send now, held against a code plug channel's (tx_guard.h
+ * tx_guard_cp_sends) */
+uint32_t dr_id(const char *ur_saved, const char *r1_saved, const char *r2_saved);
 /* 1 if @rpt1 (8 characters) is "DIRECT" (simplex) */
 int dr_direct(const char *rpt1);
 
@@ -44,10 +48,21 @@ int dr_split(const char *rpt1, char call[9], int *module);
  * digits, then a module letter A..Z (a space between allowed) */
 int dr_reflector(const char *typed, char name[9], int *module);
 
-/* The repeater the DR page chose (RAM only: none at power-on), for
- * dr_tx_block. @offset_hz: input minus output, from the list. */
+/* The repeater the DR page (or a code plug pick, cp_tune.c) chose (RAM
+ * only: none at power-on), for dr_tx_block. @offset_hz: input minus
+ * output, from the list. dr_access_get: the one chosen now, for
+ * dr_access_put to put back. All the GUI task's, or the remote task's
+ * while a failed pick is put back. */
+struct dr_access {
+    int set;
+    char rpt1[9];
+    uint32_t out_hz;
+    int32_t offset_hz;
+};
 void dr_access_set(const char *rpt1, uint32_t out_hz, int32_t offset_hz);
 void dr_access_clear(void);
+void dr_access_get(struct dr_access *a);
+void dr_access_put(const struct dr_access *a);
 
 /* Why a D-STAR call with RPT1 @rpt1 at @hz may not be sent, DR_TX_OK if
  * it may (as far as the route goes; tx_guard decides the rest). */

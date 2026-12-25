@@ -84,19 +84,29 @@ uint32_t duplex_offset_max(int band)
     return band_ok(band) ? dup_bands[band].max : 0;
 }
 
-/* the operator's settings: one word each, any task */
+/* the operator's settings: one word each, any task. DUP_HAND: SIMPLEX
+ * chosen by the operator, not left so by a pick or never set: a code plug
+ * channel's own shift does not come back over it */
+#define DUP_HAND (-1)
 static volatile int dir_set = DUP_SIMPLEX;
 static volatile int auto_set = DUP_AUTO_DEFAULT;
 static volatile uint32_t offset_set[DUP_BANDS];        /* Hz; 0 the band's default */
 
 void duplex_set(int dir)
 {
-    dir_set = dir == DUP_MINUS || dir == DUP_PLUS ? dir : DUP_SIMPLEX;
+    dir_set = dir == DUP_MINUS || dir == DUP_PLUS ? dir : DUP_HAND;
+}
+
+void duplex_clear(void)
+{
+    dir_set = DUP_SIMPLEX;
 }
 
 int duplex_get(void)
 {
-    return dir_set;
+    int d = dir_set;
+
+    return d == DUP_HAND ? DUP_SIMPLEX : d;
 }
 
 static int offset_valid(int band, uint32_t hz)
@@ -121,7 +131,7 @@ static int channel_dir(const struct tx_guard_cp_ch *c)
 uint32_t duplex_offset_at(uint32_t hz)
 {
     struct tx_guard_cp_ch c;
-    int on = tx_guard_cp_at(hz, &c), dir = on == TXG_CP_OFF ? DUP_SIMPLEX : channel_dir(&c), set = dir_set;
+    int on = tx_guard_cp_at(hz, &c), dir = on == TXG_CP_OFF ? DUP_SIMPLEX : channel_dir(&c), set = duplex_get();
 
     /* the channel's, unless another direction was set by hand; on its input
        after REV, the way back */
@@ -205,10 +215,14 @@ int duplex_src_ok(int src)
 int duplex_dir_at(int mode, uint32_t hz, int *from_auto)
 {
     struct tx_guard_cp_ch c;
-    int dir = duplex_mode_ok(mode) ? dir_set : DUP_SIMPLEX, a = 0, on = tx_guard_cp_at(hz, &c);
+    int dir = dir_set, a = 0, on = tx_guard_cp_at(hz, &c);
 
-    if (on == TXG_CP_ON && dir != DUP_MINUS && dir != DUP_PLUS) {
-        dir = channel_dir(&c);          /* a code plug channel's own, whatever the mode or the band */
+    if (on != TXG_CP_OFF && c.mode != (uint32_t)mode)
+        on = TXG_CP_OFF;                /* another mode than the channel's: none of its shift */
+    if (!duplex_mode_ok(mode) && dir != DUP_HAND)
+        dir = DUP_SIMPLEX;
+    if (on == TXG_CP_ON && dir == DUP_SIMPLEX) {
+        dir = channel_dir(&c);          /* a code plug channel's own, whatever the band */
     } else if (!duplex_mode_ok(mode) || duplex_band(hz) < 0) {
         dir = DUP_SIMPLEX;
     } else if (dir != DUP_MINUS && dir != DUP_PLUS) {
@@ -269,19 +283,24 @@ void duplex_set_reverse(int mode, uint32_t to, int dir)
     struct tx_guard_cp_ch c;
     int on = tx_guard_cp_at(to, &c), own;
 
+    if (on != TXG_CP_OFF && c.mode != (uint32_t)mode)
+        on = TXG_CP_OFF;
     if (on == TXG_CP_ON)
         own = channel_dir(&c);
     else
         own = on == TXG_CP_OFF && mode == RADIO_FM && duplex_auto_on() ? duplex_auto_dir(to, tx_guard_region())
                                                                        : DUP_SIMPLEX;
-    duplex_set(dir == own ? DUP_SIMPLEX : dir);
+    if (dir == own)
+        duplex_clear();
+    else
+        duplex_set(dir);
 }
 
 uint8_t duplex_dir_saved(void)
 {
     int d = dir_set;
 
-    return d == DUP_MINUS ? DUP_SAVED_MINUS : d == DUP_PLUS ? DUP_SAVED_PLUS : 0;
+    return d == DUP_MINUS ? DUP_SAVED_MINUS : d == DUP_PLUS ? DUP_SAVED_PLUS : d == DUP_HAND ? DUP_SAVED_HAND : 0;
 }
 
 void duplex_store_dir(struct settings *s)
@@ -289,9 +308,15 @@ void duplex_store_dir(struct settings *s)
     s->dup_dir = duplex_dir_saved();
 }
 
+void duplex_load_dir(uint8_t saved)
+{
+    dir_set = saved == DUP_SAVED_MINUS ? DUP_MINUS : saved == DUP_SAVED_PLUS ? DUP_PLUS
+            : saved == DUP_SAVED_HAND ? DUP_HAND : DUP_SIMPLEX;
+}
+
 void duplex_load(const struct settings *s)
 {
-    duplex_set(s->dup_dir == DUP_SAVED_MINUS ? DUP_MINUS : s->dup_dir == DUP_SAVED_PLUS ? DUP_PLUS : DUP_SIMPLEX);
+    duplex_load_dir(s->dup_dir);
     duplex_set_auto(s->dup_auto == DUP_AUTO_SAVED_OFF ? DUP_AUTO_OFF :
                     s->dup_auto == DUP_AUTO_SAVED_ON ? DUP_AUTO_ON : DUP_AUTO_DEFAULT);
     for (int b = 0; b < DUP_BANDS; b++) {

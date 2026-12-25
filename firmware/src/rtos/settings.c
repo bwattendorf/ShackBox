@@ -50,6 +50,7 @@ static struct settings now = {
     .bt_af = 0x33,                      /* stock's (its 52808033 at the start) */
     .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */
 };
+static int unread;                      /* a file there, not good (settings_unread) */
 static int loaded;                      /* the card was read: saving is possible */
 static volatile int ready;              /* ... and the settings hold what it had (settings_ready) */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
@@ -101,9 +102,11 @@ static int read_named(const char *name, int *missing)
 /* names[i] into buf, its data size; -1 if missing or not good */
 static int read_file(int i)
 {
-    int missing;
+    int missing, n = read_named(names[i], &missing);
 
-    return read_named(names[i], &missing);
+    if (n < 0 && !missing)
+        unread = 1;
+    return n;
 }
 
 /* @s, counted @count, into buf as a file; its size */
@@ -138,11 +141,28 @@ void settings_load(void)
     s.starts++;
     settings_set(&s);
     taskENTER_CRITICAL();
-    memcpy(now.cp_lock, s.cp_lock, sizeof now.cp_lock);     /* the file's: settings_set keeps the ones in force */
-    memcpy(now.cp_ch, s.cp_ch, sizeof now.cp_ch);
+    now.cp_mark = s.cp_mark;            /* the file's: settings_set keeps the one in force */
     taskEXIT_CRITICAL();
     dirty = 0;                          /* a start alone is not worth a write */
     ready = 1;
+}
+
+int settings_unread(void)
+{
+    return unread;
+}
+
+void settings_cp_mark(int on)
+{
+    uint8_t m = on ? CP_MARK_SAVED : 0;
+
+    taskENTER_CRITICAL();
+    if (now.cp_mark != m) {
+        now.cp_mark = m;
+        dirty = 1;
+        changed = xTaskGetTickCount();
+    }
+    taskEXIT_CRITICAL();
 }
 
 int settings_ready(void)
@@ -204,10 +224,7 @@ int settings_copy_load(void)
     }
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
-    /* a code plug's receive-only locks and channels as they are: a copy
-       lets none go (UNLOCK does) */
-    memcpy(s.cp_lock, now.cp_lock, sizeof s.cp_lock);
-    memcpy(s.cp_ch, now.cp_ch, sizeof s.cp_ch);
+    s.cp_mark = now.cp_mark;            /* a code plug's locks file as it is, not as it was at the copy */
     now = s;
     held = 1;                           /* the running program's changes not over it */
     taskEXIT_CRITICAL();
@@ -322,7 +339,7 @@ void settings_set(const struct settings *s)
      * following */
     enum { AT = offsetof(struct settings, my_call), N = sizeof s->my_call };
     char call[N];
-    uint32_t cp_lock[8], cp_ch[6];
+    uint8_t mark;
 
     memcpy(call, s->my_call, N);
     if (!s->dv_call_own)
@@ -330,14 +347,11 @@ void settings_set(const struct settings *s)
     taskENTER_CRITICAL();
     if (!held && (memcmp(&now, s, AT) || memcmp(now.my_call, call, N) ||
                   memcmp((const char *)&now + AT + N, (const char *)s + AT + N, sizeof now - AT - N))) {
-        /* never the code plug's locks and channels: @s may be older than
-           a pick or an UNLOCK, and a lock is let go by UNLOCK alone
-           (app/cp_tune.c, through settings_update) */
-        memcpy(cp_lock, now.cp_lock, sizeof cp_lock);
-        memcpy(cp_ch, now.cp_ch, sizeof cp_ch);
+        /* never the code plug locks' mark: @s may be older than a pick or
+           an UNLOCK (settings_cp_mark) */
+        mark = now.cp_mark;
         memcpy(&now, s, sizeof now);
-        memcpy(now.cp_lock, cp_lock, sizeof cp_lock);
-        memcpy(now.cp_ch, cp_ch, sizeof cp_ch);
+        now.cp_mark = mark;
         memcpy(now.my_call, call, N);
         dirty = 1;
         changed = xTaskGetTickCount();

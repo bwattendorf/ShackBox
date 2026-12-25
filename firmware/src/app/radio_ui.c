@@ -93,6 +93,7 @@
 #include "radio.h"
 #include "cw_key.h"
 #include "radio_ui.h"
+#include "cp_state.h"
 #include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -2984,6 +2985,14 @@ void radio_ui_update(void)
             else
                 lv_snprintf(t, sizeof t, tr(STR_RADIO_NO_SET_DV_MY), (const char *)radio_tx_refused);
             menu_ui_note_in(t, radio_tx_refused_band ? UI_RED : UI_CYAN);
+        }
+    }
+    {                                   /* a code plug's locks not read at the start: nothing keys (cp_state.h) */
+        static int said;
+
+        if (!said && cp_state_trouble()) {
+            said = 1;
+            menu_ui_note_in(tr(STR_CP_HELD), UI_RED);
         }
     }
     {                                   /* VOX turned itself OFF (radio.c: a cut, a refusal,

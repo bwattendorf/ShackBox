@@ -451,6 +451,9 @@ static void saved(void)
     duplex_set(DUP_SIMPLEX);
     duplex_set_auto(DUP_AUTO_DEFAULT);
     duplex_store(&s);
+    CHECK_EQ(s.dup_dir, DUP_SAVED_HAND);                /* SIMPLEX by hand (an older build reads it as SIMPLEX) */
+    duplex_clear();
+    duplex_store(&s);
     CHECK_EQ(s.dup_dir, 0);
     CHECK_EQ(s.dup_auto, 0);
     /* the bytes where docs/SETTINGS_MAP.md says */
@@ -472,28 +475,29 @@ static uint32_t mic_tx(uint32_t hz)
 
 static void channel(uint32_t hz, uint32_t tx_hz)
 {
-    const struct tx_guard_cp_ch c = { hz, tx_hz, 0 };
+    const struct tx_guard_cp_ch c = { hz, tx_hz, 0, RADIO_FM };
 
     tx_guard_cp_channel(&c);
 }
 
 static void channel_own(void)
 {
-    static const uint32_t none[TXG_CP_LOCKS + 3 * TXG_CP_SAVED];
+    static const struct tx_guard_cp_saved none;
     struct settings s;
     uint32_t to = 0;
     int d = -1;
 
     fresh();
-    tx_guard_cp_restore(none, none);
+    tx_guard_cp_put(&none);
     /* -1 MHz on 146.800 alone, the band's 600 kHz everywhere else; no DUP
-     * set, and in every mode */
+     * set; in its own mode only */
     channel(MHZ(146.80), MHZ(145.80));
     CHECK_EQ(duplex_get(), DUP_SIMPLEX);
     CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(145.80));
     CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.80), &d), DUP_MINUS);
     CHECK_EQ(d, 0);                                     /* not the Auto Repeater's */
-    CHECK_EQ(duplex_dir_at(RADIO_USB, MHZ(146.80), 0), DUP_MINUS);
+    CHECK_EQ(duplex_dir_at(RADIO_USB, MHZ(146.80), 0), DUP_SIMPLEX);
+    CHECK_EQ(duplex_dir_at(RADIO_DV, MHZ(146.80), 0), DUP_SIMPLEX);
     CHECK_EQ(duplex_dir_at(RADIO_USB, MHZ(146.94), 0), DUP_SIMPLEX);
     CHECK_EQ(mic_tx(MHZ(146.94)), MHZ(146.34));
     CHECK_EQ(mic_tx(MHZ(146.80) - 2500), MHZ(145.80) - 2500);   /* near it: on it */
@@ -503,7 +507,17 @@ static void channel_own(void)
     CHECK_EQ(mic_tx(MHZ(145.80)), MHZ(145.20));         /* DUP- on the input by hand: the band's */
     duplex_set(DUP_PLUS);                               /* the other: the operator's (tx_guard refuses it there) */
     CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(147.40));
-    duplex_set(DUP_SIMPLEX);
+    duplex_set(DUP_SIMPLEX);                            /* SIMPLEX by hand wins too, a restart after it as well */
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(146.80));
+    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
+    duplex_store(&s);
+    CHECK_EQ(s.dup_dir, DUP_SAVED_HAND);
+    duplex_clear();
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(145.80));
+    duplex_load(&s);
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(146.80));
+    CHECK_EQ(mic_tx(MHZ(146.97)), MHZ(146.37));         /* off a channel: the Auto Repeater's, as ever */
+    duplex_clear();
     CHECK_EQ(mic_tx(MHZ(145.80)), MHZ(145.80));         /* its input: simplex */
     /* REV: listening on the input, and REV again is back on the channel,
      * nothing left set */
@@ -557,7 +571,7 @@ static void channel_own(void)
     CHECK_EQ(to, MHZ(146.97));
     duplex_set_reverse(RADIO_FM, to, d);
     CHECK_EQ(duplex_get(), DUP_SIMPLEX);
-    tx_guard_cp_restore(none, none);
+    tx_guard_cp_put(&none);
     fresh();
 }
 

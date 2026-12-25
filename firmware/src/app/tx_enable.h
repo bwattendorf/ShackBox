@@ -47,8 +47,8 @@ void tx_enable_max_text(char *t, int size);
  * holds code plug locks or channels; 0 none */
 int tx_enable_carry(void);
 /* the app, once the card is read: as tx_enable_load (Transmit OFF, Max TX
- * Power saved), then the code plug's locks and channels in force (every
- * key-up refused if @carried has TX_CARRY_CP and @s holds none), then
+ * Power saved), then the code plug's locks and channels in force (cp_state.h;
+ * every key-up refused if @carried has TX_CARRY_CP and the card has none), then
  * Transmit ON only if @carried has TX_CARRY_ON */
 void tx_enable_load_carried(const struct settings *s, int carried);
 /* the app, once its test FPGA is running (tx_guard_test_fpga(1), which

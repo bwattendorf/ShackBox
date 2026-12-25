@@ -44,6 +44,7 @@
 #define SDP_SETTINGS    "SETTINGS.BIN"  /* settings.c: written in turn with SETTINGS.BAK */
 #define SDP_SETTINGS_B  "SETTINGS.BAK"
 #define SETTINGS_COPY   "SETBAK.BIN"    /* SET > SD Card's copy */
+#define SDP_CP_STATE    "CPLOCKS.BIN"   /* cp_state.c: a code plug's receive-only locks and channels */
 #define SDP_EEPR705     "EEPR705.BIN"   /* eebackup.c: the two EEPROMs, and their notes */
 #define SDP_EEPR706     "EEPR706.BIN"
 #define SDP_EEPROM_TXT  "EEPROM.TXT"

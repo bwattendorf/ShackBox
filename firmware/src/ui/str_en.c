@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2735 strings, 51988 bytes (the same text kept once) */
+/* 2738 strings, 52173 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2293,6 +2293,7 @@ const char lang_en_pool[] =
     "DV code or destination" "\0"
     "D-STAR route" "\0"
     "narrow FM" "\0"
+    "D-STAR repeater shift (not ready in ShackBox)" "\0"
     "CH %u %s: receive only, not set: %s" "\0"
     "; still receive only (UNLOCK releases it)" "\0"
     "The radio is still tuning to the last pick: touch it again" "\0"
@@ -2303,6 +2304,8 @@ const char lang_en_pool[] =
     "Receive only: every frequency. Touch UNLOCK again to release them" "\0"
     "UNLOCK works only from the radio's own screen" "\0"
     "Released. The transmit rules still apply" "\0"
+    "Released, but another receive-only range is still here. UNLOCK again" "\0"
+    "Code plug locks not read: no transmit until MENU > CODE PLUG > UNLOCK" "\0"
     "Not while transmitting: pick it again after" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
@@ -2533,7 +2536,8 @@ const uint16_t lang_en_at[STR_N] = {
     50409, 50413, 50452, 582, 50720, 50741, 50747, 5958, 15989, 29262, 50752, 50775,
     50788, 50796, 50815, 36530, 50832, 50901, 50929, 50954, 50976, 50989, 51021, 51054,
     51094, 51126, 51169, 51191, 51301, 51316, 51361, 51395, 51409, 15022, 51415, 51438,
-    51451, 51461, 51497, 51539, 51598, 51605, 51620, 51695, 51791, 51857, 51903, 51944,
+    51451, 51461, 51507, 51543, 51585, 51644, 51651, 51666, 51741, 51837, 51903, 51949,
+    51990, 52059, 52129,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2878,6 +2882,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x752b28ee, 0xfdd53361, 0xbd992705, 0xb5d7dfe8, 0xc3f692d5, 0x22008abb, 0x2c324d60, 0x8de4896b,
     0xcc07da73, 0x7af59e71, 0xc57183e9, 0x22ffa4d8, 0xfb0ee980, 0x2a340646, 0xe85c4133, 0x8e13b270,
     0x64d9daca, 0x07b5456f, 0xe92ce0fb, 0x06b3cd73, 0x30396b8e, 0x5ca7629b, 0xb2905a2f, 0x0efb70f4,
-    0x7259de90, 0x6870577e, 0x2c198add, 0x5a98e8c7, 0xa5ae9b97, 0x943d85b7, 0x5117d67e, 0xcd130a63,
-    0x0cae761a, 0x1ea27d28, 0x580d39e7, 0x489659cf, 0xbd45da15, 0xabf0e722, 0x19f5e05b,
+    0x7259de90, 0x6870577e, 0x2c198add, 0x5a98e8c7, 0xd9b8b1c2, 0xa5ae9b97, 0x943d85b7, 0x5117d67e,
+    0xcd130a63, 0x0cae761a, 0x1ea27d28, 0x580d39e7, 0x489659cf, 0xbd45da15, 0xabf0e722, 0x4b225e1d,
+    0x4f3e3e94, 0x19f5e05b,
 };

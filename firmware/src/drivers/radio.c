@@ -2889,22 +2889,30 @@ static int ptt_poll(uint32_t now)
  * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
  * check (BOOT.BIN). A transmission asked for then is not started. */
 const char *(*radio_tx_check)(int mode, int src);
-uint32_t (*radio_tx_dv)(int mode);
+uint32_t (*radio_tx_dv)(int mode, int src);
 
-/* what a key-up by @src would send in this DV mode, for tx_guard, when the
- * code plug channel the radio is on says (tx_guard.h tx_guard_cp_dv); the
+/* what a key-up by @src would send now, for tx_guard, when the code plug
+ * channel the radio is on says (tx_guard.h tx_guard_cp_sends): in FM the
+ * tone or DCS code and the width, here; in a DV mode what the app says; the
  * hotspot's is its network's, never a channel's */
-static void cp_dv_now(int src)
+static void cp_sends_now(int src)
 {
-    if (tx_guard_cp_dv_asked())
-        tx_guard_cp_dv(src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) && radio_tx_dv ? radio_tx_dv(radio.mode) : 0);
+    uint32_t id = 0;
+
+    if (!tx_guard_cp_asks())
+        return;
+    if (radio.mode == RADIO_FM)
+        id = tone_tx_id(&radio_tone, radio.filter != 0, radio_tx_digital);
+    else if (src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) && radio_tx_dv)
+        id = radio_tx_dv(radio.mode, src);
+    tx_guard_cp_sends(id);
 }
 
 /* the transmission by @src on @hz: refused by a code plug now, whatever it
  * was at the key-up (a pick, a DV setting or its lock changed since) */
 static int cp_refuses_now(int src, uint32_t hz)
 {
-    cp_dv_now(src);
+    cp_sends_now(src);
     return tx_guard_cp_refuses(hz, radio.mode, radio_tx_digital);
 }
 void (*volatile radio_net_ptt)(int edge);
@@ -3267,7 +3275,7 @@ static int tx_poll(void)
             why = TXG_NO_MODE;          /* the hotspot: its network's frames in a DV mode only, never the mic (app/hs_air.h) */
             LOGW("TX refused: the hotspot outside a DV mode");
         } else if (want > 0 && !radio_tx.on && radio.rx) {
-            cp_dv_now(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC);
+            cp_sends_now(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC);
             why = tx_guard_may_key(by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC,
                                    tx_hz, radio.mode, radio_tx_digital);
             if (why != TXG_OK)

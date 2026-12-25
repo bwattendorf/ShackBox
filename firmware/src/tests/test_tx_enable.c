@@ -18,6 +18,15 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #include "../lib/app_image.c"
 #include "../lib/handover.c"
 
+/* cp_state.c's, tests/test_cp_state.c's: the card's locks and channels */
+static struct tx_guard_cp_saved on_card;
+int cp_state_load(const struct settings *s)
+{
+    (void)s;
+    tx_guard_cp_put(&on_card);
+    return 0;
+}
+
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
 
 /* every source there is, and two numbers that are none */
@@ -735,7 +744,7 @@ static void handover_carry(void)
     /* a code plug's receive-only channel in ShackBox (tx_guard_cp_deny):
        refused in the app from its start, Transmit carried ON or not */
     {
-        const struct tx_guard_cp_ch c = { MHZ(146.80), MHZ(145.80), 0 };
+        const struct tx_guard_cp_ch c = { MHZ(146.80), MHZ(145.80), 0x80000000u, RADIO_FM };
 
         fresh(1);
         CHECK_EQ(tx_enable_carry() & TX_CARRY_CP, 0);
@@ -743,22 +752,23 @@ static void handover_carry(void)
         tx_guard_cp_channel(&c);
         CHECK_EQ(tx_enable_carry(), TX_CARRY_ON | TX_CARRY_CP);
         memset(&s, 0, sizeof s);
-        tx_guard_cp_save(s.cp_lock, s.cp_ch);
+        tx_guard_cp_get(&on_card);
         CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
         CHECK_EQ(handover_set_tx(&h, tx_enable_carry()), 0);
         app_start(&h, &s);
         CHECK_EQ(tx_guard_enabled(), 1);
         tx_guard_set_dial(MHZ(146.58));
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.58), RADIO_FM, 0), TXG_CP_RX_ONLY);
+        tx_guard_cp_sends(c.id);
         tx_guard_set_dial(MHZ(146.80));         /* the channel: its TX, nothing else */
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(145.80), RADIO_FM, 0), TXG_OK);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.80), RADIO_FM, 0), TXG_CP_RX_ONLY);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.20), RADIO_FM, 0), TXG_CP_RX_ONLY);
         tx_guard_set_dial(MHZ(146.52));
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
-        /* the settings not read in the app: it knows of locks it does not
+        /* the card's not read in the app: it knows of locks it does not
            have, so nothing keys; with none in ShackBox it is as before */
-        memset(&s, 0, sizeof s);
+        memset(&on_card, 0, sizeof on_card);
         CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON | TX_CARRY_CP), 0);
         app_start(&h, &s);
         tx_guard_set_dial(MHZ(146.52));
