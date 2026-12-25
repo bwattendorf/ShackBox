@@ -16,6 +16,7 @@ crates/shackbox-ffi/c/test_fmhell
 crates/shackbox-ffi/c/test_vara_rx
 crates/shackbox-ffi/c/test_ardop
 crates/shackbox-ffi/c/test_acars
+crates/shackbox-ffi/c/test_selcal
 crates/shackbox-ffi/c/test_jt65
 crates/shackbox-ffi/c/test_jt9
 crates/shackbox-ffi/c/test_psk
