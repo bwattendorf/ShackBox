@@ -44,7 +44,7 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
 # (what an app has a version of its own of, its text decoder's task, is
 # the app's: the first one linked)
 SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_launch.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/rxkit/rx_clock.c
-SIM_APPS := $(PAGE_APPS)
+SIM_APPS := $(PAGE_APPS) $(TEMPLATE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
 SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \

@@ -884,10 +884,12 @@ def main():
     mk = (root / "apps/pages.mk").read_text() if (root / "apps/pages.mk").exists() else ""
     m = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", mk, re.M)
     page_apps = m.group(1).split() if m else []
+    m = re.search(r"^TEMPLATE_APPS\s*:=\s*(.*)$", mk, re.M)
+    page_apps += m.group(1).split() if m else []     # the app to copy: the same rules
     ok(page_apps, "apps/pages.mk: PAGE_APPS read")
     for app in page_apps:
         here = [p for p in files if p.relative_to(root).as_posix().startswith("apps/%s/" % app.lower())]
-        ok(len(here) >= 3, "apps/%s/ has its files (%d)" % (app.lower(), len(here)))
+        ok(len(here) >= 2, "apps/%s/ has its files (%d)" % (app.lower(), len(here)))
         for p in sorted(here) + [root / "apps/rxkit/dig_app.c", root / "apps/rxkit/dig_app.h"]:
             rel = p.relative_to(root).as_posix()
             s = strip_comments(p.read_text(errors="replace")) if p.exists() else ""

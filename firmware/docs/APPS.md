@@ -222,8 +222,9 @@ The kit starts the radio exactly as ShackBox does (the FPGA, the SHARC,
 hand-over left as ShackBox had them), runs the console over USB (every
 common command, plus `exit`), the power key, the screen and its
 backlight, the log, and the shared transmit path's poll. A second app is
-a second `app_def` and a build target in `src/Makefile` (`XARA_SRC` is
-the example); it shares nothing else with the first.
+a second `app_def` and a line in `src/apps/pages.mk`
+(`src/apps/template` is the example); it shares nothing else with the
+first.
 
 ### The radio kit (`kit_radio.h`)
 

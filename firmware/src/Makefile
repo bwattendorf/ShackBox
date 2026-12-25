@@ -389,7 +389,7 @@ $$(eval $$(call image,apps/$(1).BIN,$$(call objs,$$($(1)_PAGE) $$(PAGE_KIT)),app
      python3 ../tools/stack_depth.py $$(OBJDUMP) $$(OUT)/apps/$(1).elf $$($(1)_STACK)),\
     --app $(1) --app-version 0.1))
 endef
-$(foreach a,$(PAGE_APPS),$(eval $(call page_app,$(a))))
+$(foreach a,$(PAGE_APPS) $(TEMPLATE_APPS),$(eval $(call page_app,$(a))))
 # XARA.BIN's "xara bench" on the PC, for comparison (docs/XARA_APP.md): the
 # host library (SBX_MODES_HOST_LIB, below), the same noise
 xara-bench-pc: $(OUT)/test/xara_bench_pc
@@ -706,6 +706,9 @@ TESTS += launch_tx
 # test_lang_base: ShackBox's own words, the card apps' left out
 TESTS += lang_base
 export TEST_SRC_lang_base := -Iui
+# test_template: the app to copy (apps/template): its work, and no request to transmit
+TESTS += template
+export TEST_SRC_template := drivers/tx_guard.c
 # test_navtex_dec: NAVTEX.BIN's decoder and its task (apps/navtex, apps/rxkit/dig_app.c)
 TESTS += navtex_dec
 export TEST_SRC_navtex_dec := drivers/tx_guard.c

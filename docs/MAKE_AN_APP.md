@@ -19,10 +19,14 @@ Read the source, or trust who built it, before you put an app on your card.
 
 ## Ways to make one
 
-1. **Start from an app we ship** (recommended). Copy the closest one:
+1. **Start from the template** (recommended). Copy `firmware/src/apps/template`:
+   one page with the frequency, the S-meter, the audio's level and an EXIT key,
+   and a PC test. The build's tests build it, so it works in every release. Then
+   take what you need from the shipped app closest to yours:
 
-   | You want | Start from |
+   | You want | Look at |
    |---|---|
+   | A page with ShackBox's look and settings | `firmware/src/apps/navtex` |
    | A receive decoder with text | `firmware/src/apps/cwskim` |
    | A receive decoder with a picture | `firmware/src/apps/wefax` |
    | Timed slots (UTC) | `firmware/src/apps/weak` (JT9) |
@@ -38,14 +42,20 @@ Read the source, or trust who built it, before you put an app on your card.
 
 1. Get the source: `git clone https://github.com/bwattendorf/ShackBox`, on
    Linux or in WSL on Windows. `firmware/README.en.md` lists what to install.
-2. Put your app in `firmware/src/apps/yourapp/`. Keep the logic (decoding,
+2. Copy the template to `firmware/src/apps/yourapp/` and rename its files and
+   the name in its `app_def`. Keep the logic (decoding,
    parsing, state) in a file with no screen or radio calls, so it can be
    tested on a PC.
-3. Add it to `firmware/src/Makefile`. Copy WEFAX's lines: `WEFAX_SRC`, its
-   place in `APPS`, its `CFLAGS` line, and its `$(OUT)/apps/WEFAX.BIN` link
-   rule with the `app_room.py` and `stage_mem.py` checks.
+3. Add it to `firmware/src/apps/pages.mk`: its name in `PAGE_APPS`, its files
+   in `YOURAPP_PAGE` (as `TEMPLATE_PAGE`), and a `YOURAPP_STACK` line if it has a
+   task of its own (as `NAVTEX_STACK`). The link rule with the memory checks
+   comes with it. Then add its line to `APPS` in `firmware/build.py`, which puts
+   it on the card.
 4. Add a PC test, `firmware/src/tests/test_yourapp.c`, with its `TESTS +=` and
-   `TEST_SRC_` lines (`test_wefax_app` is the example).
+   `TEST_SRC_` lines in `firmware/src/Makefile` (`test_template` is the example),
+   and a simulator script, `firmware/sim/scripts/app_yourapp.txt`. See your
+   screen without a radio: `make -C src sim`, then
+   `src/build/sim/YOURAPP-sim -o OUT sim/scripts/app_yourapp.txt`.
 5. Build and test: `cd firmware && python3 build.py --test`. Your file is
    `firmware/build/card/IC-705/APPS/YOURAPP.BIN`.
 6. Copy it to `\IC-705\APPS` on the card, or send it over USB:
@@ -87,8 +97,9 @@ MUST means a pull request is not merged without it.
 
 - Screen calls MUST be made only from the gui task, and card calls only from
   the remote task.
-- What takes the audio (`kit_rx_audio`) MUST NOT block, allocate or decode. Put samples in a ring and
-  decode in your own task. `apps/rxkit` does this and gives 12 kHz audio.
+- What takes the audio (`kit_rx_audio`) MUST NOT block, allocate or decode. Put
+  samples in a ring and decode in your own task. `apps/rxkit` does this and
+  gives 12 kHz audio.
 - A task that uses floating point MUST declare it
   (`portTASK_USES_FLOATING_POINT`).
 - It MUST NOT touch radio registers, FPGA words or the sub-CPU directly, nor
@@ -98,7 +109,12 @@ MUST means a pull request is not merged without it.
 - Every radio call names a receiver, `KIT_RX_MAIN` (0) for the main one. An app
   MUST work on a radio with one receiver and MUST NOT assume that there are two
   (`kit_rx_count()`).
-- It MUST offer an EXIT key that calls `app_kit_exit()`.
+- `.shell = &kit_page_shell` with a `struct kit_page` (beta.4) gives an app
+  ShackBox's status line, title, theme, language and dials; the kit then calls
+  the page's `build`, `update`, `closed` and dial hooks instead of `gui_build`,
+  `gui_tick` and `input`.
+- It MUST offer an EXIT key that calls `app_kit_exit()` (a page calls the
+  `exit` its `build` was given).
 - `keep_tune` (beta.4) set to 1 in the `app_def` leaves the radio on the
   frequency and mode the app ends on. 0: ShackBox comes back where it was.
 - It MUST fit: the build's `app_room.py` and `stage_mem.py` checks pass
@@ -126,8 +142,11 @@ and the app can hand something back when it ends
 
 ### Settings, files and privacy
 
-- ShackBox's settings are read-only to an app. The kit saves only the AF GAIN,
-  RF GAIN and SQL knobs as the operator leaves them.
+- ShackBox's settings are read-only to an app. The kit saves the AF GAIN, RF
+  GAIN and SQL knobs as the operator leaves them, and ShackBox's own pages save
+  their choices. Anything else needs a file of your own.
+- Screen texts: your own app may write them in English. A page of ShackBox's
+  takes them from `ui/lang/en.txt`, its prefix listed in `ui/lang/apps.txt`.
 - An app's own files go in `\SHACKBOX` on the card, in the folder that fits
   (`CONFIG`, `LOGS`), through `fs/sd_paths.h`.
 - A missing, empty, huge or damaged file MUST give a message, never a crash.
@@ -181,9 +200,9 @@ What it needs from the radio (audio, frequency, GPS, card files): ...
 Receive only, or does it transmit: receive only
 
 Read these first: docs/MAKE_AN_APP.md (its integration spec is the set of
-rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h, and the
-shipped app closest to mine in firmware/src/apps. Follow that app's
-structure.
+rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h,
+kit_page.h and kit_radio.h, the template app in firmware/src/apps/template,
+and the shipped app closest to mine. Start from a copy of the template.
 
 Before writing code, show me a short plan: the screen layout with its keys,
 the tasks, the memory it needs, the files it reads or writes, the published
@@ -194,7 +213,8 @@ Then build it:
 1. Put the logic in files with no screen or radio calls. Write its PC tests
    first, including bad input, missing files and full buffers.
 2. Add the app_def, the screen and an EXIT key.
-3. Add the Makefile lines by copying the WEFAX app's, with its memory checks.
+3. Add its lines to firmware/src/apps/pages.mk and firmware/build.py as the
+   template's guide says, keeping the memory and stack checks.
 4. Run "python3 build.py --test" in firmware/ and fix what fails. Do not
    skip or weaken a test, and do not change the memory limits.
 

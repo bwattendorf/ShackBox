@@ -27,7 +27,7 @@
 #define KIT_PAGE_WAIT_MS 15000
 
 struct kit_page {
-    unsigned title;                     /* its name on the title bar, a str_id */
+    unsigned title;                     /* its name on the title bar, a str_id; 0: the app's name (app_def.name) */
     void (*build)(lv_obj_t *root, int top, void (*exit)(void));
     void (*update)(void);               /* every pass of the gui task */
     void (*closed)(void);

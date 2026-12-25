@@ -158,6 +158,9 @@ APPS = (
     ("SAT.BIN", None, "SAT (our own SGP4, no library call)"),
 )
 
+# built with --test so that it cannot go stale, never on the card (src/apps/template)
+TEMPLATE_APPS = ("TEMPLATE.BIN",)
+
 
 def app_images(env):
     """The apps src/Makefile can build with this library: each whose
@@ -210,6 +213,8 @@ def build_linux(args):
     # the apps (docs/APPS.md), when the library has what they need
     apps = build_apps(env, jobs, app_images(env))
     if args.test:
+        # the app to copy (docs/MAKE_AN_APP.md): it must build; it is not on the card
+        build_apps(env, jobs, TEMPLATE_APPS)
         run(["make", "-C", REPO / "src", "test"], env=env)
 
     sys.path.insert(0, str(REPO / "tools" / "sharc"))

@@ -1,0 +1,11 @@
+# TEMPLATE.BIN (docs/MAKE_AN_APP.md), the app to copy: its page, the MAIN
+# dial, and EXIT.
+#   src/build/sim/TEMPLATE-sim -f 14074000 USB -o OUT sim/scripts/app_template.txt
+wait 2000
+shot template_1.png
+ui dial MAIN 40
+wait 1000
+shot template_2.png
+template
+ui key EXIT
+wait 1000

@@ -113,7 +113,7 @@ static void build(void)
     lv_obj_add_flag(u.root, LV_OBJ_FLAG_CLICKABLE);     /* touches stop here */
     bar = ui_box(u.root, 0, 0, LV_HOR_RES, KIT_PAGE_BAR);
     ui_panel_style(bar, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
-    lv_obj_align(ui_text(bar, &ui_font_bold_16, UI_FG, lang_str(p->title)), LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align(ui_text(bar, &ui_font_bold_16, UI_FG, p->title ? lang_str(p->title) : app_def.name), LV_ALIGN_CENTER, 0, 0);
     u.open = u.ever = 1;
     p->build(u.root, KIT_PAGE_BAR, on_exit);
 }

@@ -22,6 +22,11 @@ SAT_PAGE := apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat
             apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c
 SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
 
+# The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
+# (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.
+TEMPLATE_APPS := TEMPLATE
+TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
+
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
 PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat

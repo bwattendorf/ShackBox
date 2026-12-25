@@ -53,6 +53,10 @@ def main():
     pages = [p + ".BIN" for p in pages.group(1).split()] if pages else []
     check(pages and "$(PAGE_APPS:%=$(OUT)/apps/%.BIN)" in mk, "src/Makefile's APPS has the page apps")
     in_make += pages
+    # the app to copy: built with --test, not one of the card's
+    tm = re.search(r"^TEMPLATE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
+    check(tm and [a + ".BIN" for a in tm.group(1).split()] == list(build.TEMPLATE_APPS), "the template apps are the makefile's")
+    check(not set(build.TEMPLATE_APPS) & {a[0] for a in build.APPS}, "the template is not on the card")
     check(set(in_make) == {"XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "JS8.BIN", "CWSKIM.BIN", "WEFAX.BIN", "JT9.BIN"} | set(pages), f"src/Makefile APPS: {in_make}")
     known = [a[0] for a in getattr(build, "APPS", ())]
     for name in in_make:

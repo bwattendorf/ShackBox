@@ -28,8 +28,8 @@ ok = pages.ok
 
 
 def app_list():
-    m = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
-    return m.group(1).split() if m else []
+    mk = (REPO / "src" / "apps" / "pages.mk").read_text()
+    return [a for line in re.findall(r"^(?:PAGE|TEMPLATE)_APPS\s*:=\s*(.*)$", mk, re.M) for a in line.split()]
 
 
 def run(sim, out, script, args):
