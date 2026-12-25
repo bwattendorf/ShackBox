@@ -1,0 +1,10 @@
+[package]
+name = "ale"
+description = "no_std 2G ALE (MIL-STD-188-141 Appendix A / FED-STD-1045) receive for ShackBox: 8-FSK demodulator, extended Golay (24,12) decode, deinterleave and 2-of-3 majority voting, word framing, sounding and call addresses, heard-stations list. Receive only."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

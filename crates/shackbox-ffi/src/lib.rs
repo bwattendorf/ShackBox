@@ -59,6 +59,7 @@ pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub mod acars_if;
 pub mod ais_if;
+pub mod ale_if;
 pub mod audio_if;
 pub mod bpsk1200_if;
 pub mod cwassist_if;
@@ -647,6 +648,7 @@ mod abi_guard {
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
             include_str!("acars_if.rs"),
+            include_str!("ale_if.rs"),
             include_str!("fx25_if.rs"),
             include_str!("il2p_if.rs"),
             include_str!("line_tx.rs"),
@@ -766,6 +768,7 @@ mod abi_guard {
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
             include_str!("../include/shackbox_acars.h"),
+            include_str!("../include/shackbox_ale.h"),
             include_str!("../include/shackbox_fx25.h"),
             include_str!("../include/shackbox_il2p.h"),
             include_str!("../include/shackbox_jt65.h"),
