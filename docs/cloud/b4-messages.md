@@ -1,5 +1,9 @@
 # MESSAGES app (cloud/b4-messages)
 
+Branch `cloud/b4-messages` (off `origin/beta4`). Content commits:
+`f72fccfa` "Add the MESSAGES app" and `f3aa9695` "Register MESSAGES"; this
+status note is a commit on top of them, the branch head.
+
 Beta.4 item 4 (docs/NEW_APPS_PLAN.md): a card app for the ARRL radiogram
 (NTS) and the FEMA ICS-213 General Message. Branch `cloud/b4-messages`, off
 `origin/beta4`. Receive/compose only: it writes forms to the card and
