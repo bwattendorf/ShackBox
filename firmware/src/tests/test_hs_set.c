@@ -133,6 +133,19 @@ int main(void)
     CHECK(hs_set_field(&s, HSF_TG, "16776416") != 0);
     CHECK_EQ((int)s.hsx_tg, 16776415);
     CHECK(hs_set_field(&s, HSF_TG, "3100a") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "9990P") == 0);      /* a parrot's private call */
+    CHECK_EQ((int)settings_hsx_tg_id(&s), 9990);
+    CHECK_EQ(settings_hsx_tg_private(&s), 1);
+    hs_set_text(&s, HSF_TG, t, sizeof t);
+    CHECK_STR(t, "9990P");
+    CHECK(hs_set_field(&s, HSF_TG, "P") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "0P") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "16776416P") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "91PP") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "000000000000091") != 0);
+    CHECK_EQ((int)settings_hsx_tg_id(&s), 9990);        /* a bad one changes nothing */
+    CHECK(hs_set_field(&s, HSF_TG, "91") == 0);
+    CHECK_EQ(settings_hsx_tg_private(&s), 0);
     CHECK(hs_set_field(&s, HSF_TG, "") == 0);
     CHECK_EQ((int)s.hsx_tg, 0);
     s.hsx_tg = 0xFFFFFFFFu;             /* out of range in the file: none */

@@ -53,7 +53,7 @@ is decided in `src/fs/sd_paths.c`. No other source spells a card name
                             KP.JSN, F107.JSN, XRAY.JSN, DSOLAR.TXT, DGEOMAG.TXT (NOAA SWPC
                             solar files you copy there for the HamClock web page, read only:
                             docs/HAMCLOCK_WEB.md)
-                            HOTSPOT.TXT (DMR_PASSWORD=, the DMR network's password, private,
+                            HOTSPOT.TXT (DMR_PASSWORD=, or DMR_PASSWORD@host= per server, private,
                             read only, never logged: docs/NET_TERMINAL.md)
                             REFLECT.CSV (the hotspot's reflector host list, yours, read only:
                             docs/HOTSPOT.md; moved from \IC-705 once)

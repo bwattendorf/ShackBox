@@ -118,9 +118,19 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
         s->hsx_rx_hz = v;
         return 0;
     case HSF_TG:        /* a DMR talk group, 1..16776415 (hs_core.h hs_dmr_id_ok); "" none */
-        if (number(t, 16776415, &v))
-            return "a talk group: 1 to 16776415, or empty";
-        s->hsx_tg = v;
+        {                       /* "9990P": a private call to it, as some parrots want */
+            char d[12];
+            int priv = n > 1 && (t[n - 1] == 'P' || t[n - 1] == 'p');
+
+            if (n >= (int)sizeof d)
+                return "a talk group: 1 to 16776415, or empty";
+            memcpy(d, t, (unsigned)n + 1);
+            if (priv)
+                d[n - 1] = 0;
+            if (number(d, 16776415, &v) || (priv && !v))
+                return "a talk group: 1 to 16776415, or empty";
+            s->hsx_tg = v | (priv ? HSX_TG_PRIVATE : 0);
+        }
         return 0;
     }
     return "not typed";
@@ -305,8 +315,8 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         format(out, size, "%s", s->hsx_pos == 1 ? "GPS" : "NONE");
         return;
     case HSF_TG:
-        if (s->hsx_tg && s->hsx_tg <= 16776415)
-            format(out, size, "%lu", (unsigned long)s->hsx_tg);
+        if (settings_hsx_tg_id(s) && settings_hsx_tg_id(s) <= 16776415)
+            format(out, size, "%lu%s", (unsigned long)settings_hsx_tg_id(s), settings_hsx_tg_private(s) ? "P" : "");
         else
             format(out, size, "%s", "(none)");
         return;

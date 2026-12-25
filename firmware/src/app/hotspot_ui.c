@@ -204,7 +204,8 @@ static void open_keyboard(enum kbd_for what)
     p.kbd_ta = lv_textarea_create(p.kbd_panel);
     lv_textarea_set_one_line(p.kbd_ta, true);
     if (!free_text)
-        lv_textarea_set_accepted_chars(p.kbd_ta, what == KBD_FIELD ? "0123456789." :
+        lv_textarea_set_accepted_chars(p.kbd_ta, what == KBD_FIELD && p.field == HSF_TG ? "0123456789P" :     /* 9990P: a private call */
+                                       what == KBD_FIELD ? "0123456789." :
                                        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
     lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : what == KBD_SEARCH ? (int)sizeof p.l_q - 1 : what == KBD_FIELD && p.field == HSF_PASS ? 23 :
                                          what == KBD_FIELD && p.field == HSF_OPTS ? 63 : 39);
@@ -1009,7 +1010,8 @@ void hotspot_ui_update(void)
             struct settings st;
 
             settings_get(&st);
-            lv_snprintf(c, sizeof c, "TG %lu", (unsigned long)st.hsx_tg);
+            lv_snprintf(c, sizeof c, settings_hsx_tg_private(&st) ? "ID %lu" : "TG %lu",
+                        (unsigned long)settings_hsx_tg_id(&st));
         } else
             lv_snprintf(c, sizeof c, "%s", s.ref);
         if (!n.on)

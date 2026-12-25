@@ -3182,6 +3182,14 @@ has its own locks:
   GW's SETUP. It is shown as stars, never logged and never sent in the
   clear (the network asks for a SHA-256 answer). Keep `HOTSPOT.TXT`
   private, like `WIFI.TXT`.
+- **More than one DMR network:** give each server its own line,
+  `DMR_PASSWORD@master.example.net=...`, with the server's name exactly as
+  in SETUP. A line without a server is used for every other server. The
+  radio links to one DMR network at a time.
+- **Private calls and parrots:** in SETUP's TG, or a saved NET VOICE room,
+  add a P to the number for a private call: `9990P`. Some networks' parrot
+  (it plays your call back) wants a private call, some a talk group call
+  (`9990`).
 
 Codecs: D-STAR AMBE for DExtra, AMBE+2 for DMR and YSF, Codec 2 3200 for
 M17. **P25 and NXDN cannot be used with Terminal mode**: no public source

@@ -82,7 +82,7 @@ struct nv_dest {
 
 /* The hotspot's settings (DV GW SETUP's) and a room, the one way between
  * them. The room: D-STAR "XRF012 B" (reflector, module; no module: A), DMR
- * and NXDN the talk group, M17 the module letter; YSF and P25 have none
+ * and NXDN the talk group (DMR "9990P": a private call), M17 the module letter; YSF and P25 have none
  * (a YSF favorite's is a name to read). The host: D-STAR's may be empty
  * (the reflector's own); ":port" only where it is not the network's own.
  * nv_dest_of: what SETUP has now, @d->label left empty.

@@ -382,8 +382,9 @@ void nv_dest_of(const struct settings *s, struct nv_dest *d)
         r[sizeof s->hs_ref] = 0;
         if (r[0])
             format(d->room, sizeof d->room, "%s %c", r, s->hs_mod >= 'A' && s->hs_mod <= 'Z' ? s->hs_mod : 'A');
-    } else if ((net == NV_DMR || net == NV_NXDN) && s->hsx_tg) {
-        format(d->room, sizeof d->room, "%lu", (unsigned long)s->hsx_tg);
+    } else if ((net == NV_DMR || net == NV_NXDN) && settings_hsx_tg_id(s)) {
+        format(d->room, sizeof d->room, "%lu%s", (unsigned long)settings_hsx_tg_id(s),
+               net == NV_DMR && settings_hsx_tg_private(s) ? "P" : "");
     } else if (net == NV_M17) {
         format(d->room, sizeof d->room, "%c", s->hsx_mod >= 'A' && s->hsx_mod <= 'Z' ? s->hsx_mod : 'A');
     }
@@ -414,8 +415,16 @@ int nv_dest_set(struct settings *s, const struct nv_dest *d)
         if (dextra_ref(r, ref) || (d->room[k] == ' ' && !(mod = letter(d->room + k + 1))))
             return NV_BAD_ROOM;
     } else if (net == NV_DMR || net == NV_NXDN) {
-        if (number(d->room, net == NV_DMR ? 16776415u : 65535u, &tg))
+        char r[NV_ROOM];
+        int k = (int)strlen(d->room), priv = net == NV_DMR && k > 1 && upper(d->room[k - 1]) == 'P';
+
+        format(r, sizeof r, "%s", d->room);
+        if (priv)                       /* "9990P": a private call, as hs_set.c's TG */
+            r[k - 1] = 0;
+        if (number(r, net == NV_DMR ? 16776415u : 65535u, &tg))
             return NV_BAD_ROOM;
+        if (priv)
+            tg |= HSX_TG_PRIVATE;
     } else if (net == NV_M17 && d->room[0] && !(mod = letter(d->room))) {
         return NV_BAD_ROOM;
     }

@@ -214,7 +214,7 @@ static void test_settings(void)
 {
     static const struct nv_dest good[] = {
         { NV_DSTAR, "", "", "XRF012 B" }, { NV_DSTAR, "", "ref.example.net", "XRF757 A" },
-        { NV_DMR, "", "master.example.net", "31665" }, { NV_DMR, "", "master.example.net:62032", "91" },
+        { NV_DMR, "", "master.example.net", "31665" }, { NV_DMR, "", "master.example.net:62032", "91" }, { NV_DMR, "", "master.example.net", "9990P" },
         { NV_YSF, "", "ysf.example.net:42001", "" }, { NV_M17, "", "m17.example.net", "C" },
         { NV_P25, "", "p25.example.net", "" }, { NV_NXDN, "", "nxdn.example.net:41401", "65000" },
     };
@@ -224,7 +224,7 @@ static void test_settings(void)
         { NV_DMR, "", "master.example.net", "" }, { NV_DMR, "", "master.example.net", "0" },
         { NV_DMR, "", "master.example.net", "99999999" }, { NV_DMR, "", "master.example.net:", "91" },
         { NV_DMR, "", "master.example.net:70000", "91" }, { NV_DMR, "", "bad host", "91" },
-        { NV_NXDN, "", "nxdn.example.net", "65536" }, { NV_M17, "", "m17.example.net", "M17 A" },
+        { NV_NXDN, "", "nxdn.example.net", "65536" }, { NV_NXDN, "", "nxdn.example.net", "91P" }, { NV_DMR, "", "master.example.net", "P" }, { NV_M17, "", "m17.example.net", "M17 A" },
         { NV_DSTAR, "", "", "" }, { NV_DSTAR, "", "", "XRF012 9" }, { NV_DSTAR, "", "ref.example.net:30001", "XRF012 B" },
         { NV_YSF, "", "", "" }, { NV_P25, "", "a23456789012345678901234567890123456789012", "" },
     };

@@ -458,8 +458,15 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         id = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);
         memcpy(pass, s->hsx_pass, sizeof s->hsx_pass);
         pass[sizeof s->hsx_pass] = 0;
-        if (hs_card_dmr_pass()[0])      /* the card's HOTSPOT.TXT, as WIFI.TXT: in place of SETUP's */
-            format(pass, sizeof pass, "%s", hs_card_dmr_pass());
+        {                               /* the card's HOTSPOT.TXT, as WIFI.TXT: in place of SETUP's */
+            char host[sizeof s->hsx_host + 1];
+            const char *w;
+
+            memcpy(host, s->hsx_host, sizeof s->hsx_host);
+            host[sizeof s->hsx_host] = 0;
+            if ((w = hs_card_dmr_pass(host)) != 0)
+                format(pass, sizeof pass, "%s", w);
+        }
         memcpy(opts, s->hsx_opts, sizeof s->hsx_opts);
         opts[sizeof s->hsx_opts] = 0;
         if (strcmp(pass, pass_was)) {
@@ -491,7 +498,7 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
     } else if (n == HSN_P25) {
         p25net_configure(call, want, why);
     } else if (n == HSN_NXDN) {
-        nxdnnet_configure(call, s->hsx_tg, want, why);
+        nxdnnet_configure(call, settings_hsx_tg_id(s), want, why);
     }
 }
 
