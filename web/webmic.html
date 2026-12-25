@@ -1,7 +1,12 @@
 <!doctype html>
 <!-- ShackBox web microphone: talk DV with this device's microphone
-     (docs/WEB_MIC_DV.md). A page piece for the radio's web server; the
-     radio's /mic endpoint is not built yet (firmware work). Hold TALK:
+     (docs/WEB_MIC_DV.md). A page piece for the radio's web server. The
+     radio's /mic endpoint takes the packets in (firmware app/web_mic.c),
+     but the browser audio is not yet routed to the transmitter: that is a
+     radio step, after Bruce's bench check, so for now this page's audio
+     reaches the radio's buffer and no further. The browser also gives the
+     microphone only on a secure (https) page; on the radio's plain-http
+     page the TALK button stays disabled with the reason shown. Hold TALK:
      the page logs in to the web PTT gate, keys PTT with keep-alives, and
      sends the microphone as signed packets. The radio still decides:
      Transmit switch, power cap, SWR trip, watchdog (RF), or Terminal
