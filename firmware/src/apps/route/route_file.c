@@ -268,8 +268,8 @@ static void collect(struct job *j)
         }
     j->answer.n = n;
     sbx_route_stats_in(j->work, &j->answer.lines, &j->answer.errors, &j->answer.matched);
-    LOGI("route: %d points, %llu m, %d lines, %d kept", j->answer.points,
-         (unsigned long long)j->answer.len_m, j->answer.lines, j->answer.n);
+    LOGI("route: %d points, %lu m, %d lines, %d kept", j->answer.points,
+         (unsigned long)j->answer.len_m, j->answer.lines, j->answer.n);
 }
 
 void route_file_poll(void)
