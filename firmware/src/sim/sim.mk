@@ -37,6 +37,7 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
            apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
+           board/radio_desc.c board/ic705/radio_desc.c board/ic9700/radio_desc.c \
            $(wildcard sim/*.c)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 

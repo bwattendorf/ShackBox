@@ -390,6 +390,8 @@ void sim_step(void)
         struct settings set;
 
         sim_radio_poll();
+        if (sim_is_9700())
+            sim_9700_poll();
         settings_get(&set);
         replay_poll(set.replay_len);    /* as main.c's dsp_task */
         morse_play_poll();
@@ -853,6 +855,32 @@ int sim_command(char *line)
             printf("%s%s", argv[i], i + 1 < argc ? " " : "\n");
         return 0;
     }
+    if (same_text(argv[0], "rx")) {                   /* rx [sat on|off]: with -r ic9700 */
+        if (sim_9700_rx(argc, argv))
+            goto usage;
+        return 0;
+    }
+    /* the IC-9700's keys by its own names: "ui key M/S [hold]" */
+    if (sim_is_9700() && same_text(argv[0], "ui") && argc >= 3 && same_text(argv[1], "key")) {
+        int key, hold = argc == 4 && same_text(argv[3], "hold");
+        int r = argc == 3 || hold ? sim_9700_key(argv[2], hold, &key) : -1;
+
+        static char name[24];
+
+        if (r < 0)
+            goto usage;
+        if (r) {
+            sim_step();
+            return 0;
+        }
+        /* one ShackBox knows: on to "ui key" by the 705's name for it */
+        snprintf(name, sizeof name, "%s", key_name((enum key)key));
+        for (char *s = name; *s; s++)
+            if (*s == ' ')
+                *s = '_';
+        argv[2] = name;
+        argc = 3;
+    }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
         return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
     /* the radio's own commands (app/ui_cmd.c): ui, call, ft8 ... */
@@ -930,7 +958,7 @@ static void mkdirs(const char *dir)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: shackbox-sim [-o DIR] [-c CARD] [-w] [-s SCALE] [-v] [SCRIPT ...]\n"
+    fprintf(stderr, "usage: shackbox-sim [-r ic705|ic9700] [-o DIR] [-c CARD] [-w] [-s SCALE] [-v] [SCRIPT ...]\n"
                     "  (docs/SIMULATOR.md)\n");
     exit(2);
 }
@@ -953,7 +981,13 @@ int main(int argc, char **argv)
             scale = atoi(argv[++i]);
         else if (!strcmp(argv[i], "-w") || !strcmp(argv[i], "--window"))
             window = 1;
-        else if (!strcmp(argv[i], "-v"))
+        else if (!strcmp(argv[i], "-r") && i + 1 < argc) {
+            i++;
+            if (!strcmp(argv[i], "ic9700"))
+                sim_desc = &radio_desc_ic9700;
+            else if (strcmp(argv[i], "ic705"))
+                usage();
+        } else if (!strcmp(argv[i], "-v"))
             sim_verbose = 1;
         else if (argv[i][0] == '-' || n_scripts == 16)
             usage();
@@ -991,6 +1025,8 @@ int main(int argc, char **argv)
     pic_init();
     ft8_rx_init();
     sim_radio_start();
+    if (sim_is_9700())
+        sim_9700_start();
     sim_run(500);                       /* the first frames, the layout from the card */
 
     for (int i = 0; i < n_scripts && !bad; i++)

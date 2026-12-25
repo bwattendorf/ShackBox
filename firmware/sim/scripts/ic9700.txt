@@ -1,0 +1,31 @@
+# The simulator as an IC-9700: shackbox-sim -r ic9700 sim/scripts/ic9700.txt
+# Two receivers and the 9700's own key names (docs/SIMULATOR.md).
+wait 300
+rx
+shot 9700_1_main.png
+ui key OFF                  # the lower AF knob pushed: SUB
+wait 200
+rx
+shot 9700_2_sub.png
+ui key M/S                  # back to MAIN
+ui key M/S hold             # MAIN and SUB change places
+wait 200
+rx
+shot 9700_3_swapped.png
+ui key M/S hold
+rx sat on                   # the uplink is SUB
+wait 200
+shot 9700_4_satellite.png
+rx sat off
+ui key OFF hold             # Dualwatch off
+rx
+ui key OFF hold
+ui key TRANSMIT             # refused
+ui key MENU
+wait 300
+shot 9700_5_menu.png
+ui key EXIT
+radio 1296200000 USB       # the large digits have no room for the 1: 296.200 (IC9700_GAP.md)
+wait 300
+rx
+shot 9700_6_23cm.png

@@ -24,6 +24,17 @@ void sim_busy(int n, const uint32_t *hz);
  * @dst, a talkgroup if @group, flagged encrypted if @crypt; @on 0 none */
 void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt);
 
+/* the simulator as another radio (sim_9700.c); the IC-705 unless -r */
+struct radio_desc;
+extern const struct radio_desc *sim_desc, radio_desc_ic9700;
+int sim_is_9700(void);
+int sim_9700_band(uint32_t hz);         /* the band record to show for @hz; -1 none */
+int sim_9700_taken(uint32_t hz);        /* the other receiver is on that band */
+int sim_9700_key(const char *typed, int hold, int *key);
+int sim_9700_rx(int argc, char **argv);
+void sim_9700_start(void);
+void sim_9700_poll(void);
+
 /* the fake hardware (fake_hw.c) */
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
 void sim_card_present(int in);

@@ -47,6 +47,7 @@ stderr with its source line.
 | `-w` | the window, after the scripts |
 | `-s N` | the window N times the screen's size (default 2) |
 | `-v` | the radio's log and the console's answers on stderr |
+| `-r RADIO` | another radio's bands, keys and receivers: `ic9700` (default `ic705`; "Another radio", below) |
 
 The exit status is 0, or 1 if a script line was not understood (the line is
 named) or a shot could not be written.
@@ -308,3 +309,27 @@ UI by itself.
   path and stands in for FreeRTOS's headers and `lv_conf.h`;
   `sim_pre.h` keeps `lib.c`'s names apart from the C library's, as the host
   tests do.
+
+## Another radio: `-r ic9700`
+
+    src/build/sim/shackbox-sim -r ic9700 sim/scripts/ic9700.txt
+
+ShackBox's screens with the IC-9700's bands, key names and second receiver,
+from `src/board/ic9700/radio_desc.c`. A tool for planning the port
+(docs/ports/): nothing in it ran on an IC-9700, and nothing in it goes into a
+program for a radio. Without `-r` the simulator is the IC-705, as before.
+
+- It tunes 2 m, 70 cm and 23 cm only. One band cannot be on both receivers.
+- `ui key NAME` takes the 9700's names, spaces as `_` (`AFC/AUTO_TUNE`). `ui key
+  M/S` chooses MAIN and `OFF` chooses SUB, as pushing the AF knobs does; with
+  `hold`, `M/S` swaps the two and `OFF` turns Dualwatch on or off.
+- `TRANSMIT` is refused. Nothing in the simulator transmits.
+- `rx` prints both receivers, `rx sat on` and `rx sat off` satellite mode.
+  `TX` marks the receiver a key-up would be on: MAIN, but SUB in satellite mode.
+- The screens show the chosen receiver. The other is in a line over the
+  scope's foot, which **stands in for a two-receiver screen and is not one**.
+- Not changed for the 9700: the battery and Bluetooth signs, the 10 W power
+  scale, the band's name on 23 cm, and the large digits, which have no room
+  for a fourth MHz digit (1296.200 shows as 296.200).
+
+`python3 tools/test_sim_ic9700.py` builds the simulator and checks this.

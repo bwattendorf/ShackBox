@@ -123,6 +123,8 @@ static int band_of(uint32_t hz)
 {
     int b = -1;
 
+    if (sim_is_9700())
+        return sim_9700_band(hz);
     if (hz < band_from[0] || hz >= BAND_TOP)
         return -1;
     for (int i = 0; i < 29 && hz >= band_from[i]; i++)
@@ -281,7 +283,7 @@ int radio_set(uint32_t shown, int mode)
 {
     uint32_t hz = radio_rx_hz(shown);
 
-    if (!radio_mode_ok(mode, hz))
+    if (!radio_mode_ok(mode, hz) || (sim_is_9700() && sim_9700_taken(hz)))
         return -1;
     radio.band = band_of(hz);
     radio.preamp = preamp_of(radio.band);

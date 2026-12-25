@@ -137,12 +137,14 @@ Three things decide the port:
 
 ## Found on the way: code that breaks above 1 GHz
 
-Read, not run. None of it matters on an IC-705, which stops at 470 MHz, so
+Read in the code; the first one also seen in the simulator (`-r ic9700`,
+firmware/docs/SIMULATOR.md). None of it matters on an IC-705, which stops at 470 MHz, so
 nothing was changed.
 
 | Where | What happens at 1296.2 MHz |
 |---|---|
 | `ui/freq.c:150`, `place_bar` | The main frequency is taken modulo 1000 MHz: **it would show 296.200**. There is room for three MHz digits only |
+| `ui/freq.c`'s callers | The band's name shows GENE on 23 cm: the band list ends at 70 cm |
 | `app/hbp.c:108`, `:110` | The DMR network's frequency field is nine digits; the value is cut modulo 1 GHz, so a wrong frequency is reported |
 | `app/memory.c:121` | A frequency in plain Hz above 1 GHz is refused in MEMORY.CSV; the MHz form is read |
 | `app/preset.c:15`, `app/pota_spot.c:369`, `drivers/txfreq.h:57`, `drivers/radio_band.h:12`, `wifi/tci_server.c:136` | Upper limit fixed at 470 MHz: refused |
