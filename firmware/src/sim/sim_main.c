@@ -84,6 +84,10 @@
 #include "voc_cmd.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
+#include "cp_call.h"
+#include "cp_card.h"
+#include "cp_list.h"
+#include "cp_tune.h"
 #include "duplex.h"
 #include "txfreq.h"
 #include "dsp_files.h"
@@ -143,6 +147,7 @@ static void card_ready(void)
     tx_enable_load(&s);
     duplex_load(&s);                    /* as main.c card_ready */
     txfreq_load(&s);
+    cp_tune_load(&s, 0);
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));
     dvmode_ui_load(&s);
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the
@@ -183,6 +188,10 @@ static void card_poll(void)
     settings_poll();
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
+    cp_card_poll();                     /* CODEPLUG.BIN, and MENU > DIGITAL > CODE PLUG's lists, as main.c */
+    cp_call_poll();
+    cp_list_poll();
+    cp_tune_open();
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     dvdir_card_poll();                  /* DV GW SETUP's LIST: DVDIR.BIN while the page is open (dvdir_card.h) */
     call_log_poll();
@@ -471,6 +480,30 @@ int sim_command(char *line)
     }
     if (!(argc = sim_split(line, argv, 12)))
         return 0;
+    if (same_text(argv[0], "fit") && argc == 2 && same_text(argv[1], "text")) {
+        sim_fit_text();
+        return 0;
+    }
+    if (same_text(argv[0], "cptexts") && argc <= 2) {
+        sim_cp_texts(argc == 2 ? argv[1] : 0);
+        return 0;
+    }
+    if (same_text(argv[0], "cpch") && argc == 2) {
+        if (sim_cp_channel(atoi(argv[1]))) {
+            fprintf(stderr, "sim: cpch: not picked\n");
+            return -1;
+        }
+        sim_step();
+        return 0;
+    }
+    if (same_text(argv[0], "card") && argc == 2) {    /* card gone: no write taken; card back */
+        static uint32_t dir;
+
+        if (!dir)
+            dir = ic705_dir;
+        ic705_dir = same_text(argv[1], "gone") ? 0 : dir;
+        return 0;
+    }
     {
         int r = sim_common(argc, argv);     /* wait, shot, utc, pos, gps, radio, audio ... (sim_common.c) */
 

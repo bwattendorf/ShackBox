@@ -56,6 +56,11 @@
 #include "call_rx.h"
 #include "ids.h"
 #include "stn_card.h"
+#include "cp_card.h"
+#include "cp_call.h"
+#include "cp_list.h"
+#include "cp_tune.h"
+#include "dv_filter.h"
 #include "dvdir_card.h"
 #include "hs_card.h"
 #include "call_log.h"
@@ -581,6 +586,8 @@ void app_switch_off(void)
  * what was said until then */
 void app_leaving(void)
 {
+    cp_tune_close();                    /* no code plug pick in the seconds this takes */
+    settings_save();
     hotspot_off_wait(1000);             /* the reflector told: unlinked */
     wifi_leave_wait(3000);
     wifi_file_poll();
@@ -620,6 +627,23 @@ static void power_task(void *arg)
 
 /* ----------------------------------------------------------------- dsp */
 
+/* settings_update's: the receiver as the dials left it */
+static int put_dials(struct settings *s, void *arg)
+{
+    (void)arg;
+    if (tx_guard_cp_vfo())
+        radio_ui_remember(s);           /* the station, its mode, its band key: the VFO's */
+    s->af = radio.volume;
+    s->bt_af = (uint8_t)radio.bt_volume;
+    s->rf = radio.rf_gain;
+    s->sql = radio.sql;
+    s->scope_khz = (uint16_t)radio.scope_khz;
+    s->scope_fix = (uint8_t)radio.scope_fix;
+    s->rx_saved = 1;
+    duplex_store_dir(s);                /* with the frequency: after REV each is wrong without the other */
+    return 1;
+}
+
 /* After the screen is up: the whole DSP start-up, its steps shown by the
  * gui task; then the receiver, tuned to 102.1 MHz (a station that
  * comes in on the user's radio), and from then on whatever
@@ -650,6 +674,9 @@ static void dsp_task(void *arg)
 
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
+    radio_dmr_cc = dvf_dmr_codes;               /* a code plug channel's COLOR CODE FREE */
+    radio_tx_cc = cp_tune_sends_cc;             /* ... and the color code that sends */
+    radio_tx_dv = cp_tune_sends;                /* what a DV key-up sends, for a code plug channel's */
     /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
      * it is on the card, else stock's; and stock's if ours does not start:
      * the radio always comes up (with FPGATEST.BIN read, fpga is 0:
@@ -744,8 +771,9 @@ static void dsp_task(void *arg)
             int mode = radio_ui_start_mode();
 
             /* back from an app: the frequency and mode left (the settings
-               have them too, unless their save failed) */
-            if (apps_back(&h) && radio_can_tune(h.hz) && h.mode && radio_mode_ok(h.mode - 1, h.hz)) {
+               have them too, unless their save failed); a code plug channel
+               is picked again from the VFO (cp_tune.h) */
+            if (apps_back(&h) && !cp_tune_homing() && radio_can_tune(h.hz) && h.mode && radio_mode_ok(h.mode - 1, h.hz)) {
                 hz = h.hz;
                 mode = h.mode - 1;
             }
@@ -788,20 +816,13 @@ static void dsp_task(void *arg)
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
             dv_send_badge();            /* the auto reply's ON badge, on every screen */
-            if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
+            /* a code plug channel's frequency is not the VFO's (cp_tune.h) */
+            if (radio.hz && ((tx_guard_cp_vfo() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
-                             !s.rx_saved)) {
-                radio_ui_remember(&s);          /* the station, its mode, its band key */
-                s.af = radio.volume;
-                s.bt_af = (uint8_t)radio.bt_volume;
-                s.rf = radio.rf_gain;
-                s.sql = radio.sql;
-                s.scope_khz = (uint16_t)radio.scope_khz;
-                s.scope_fix = (uint8_t)radio.scope_fix;
-                s.rx_saved = 1;
-                settings_set(&s);
-            }
+                             s.dup_dir != duplex_dir_saved() || !s.rx_saved))
+                settings_update(put_dials, 0);  /* these only: @s is older than what a page (or a code
+                                                   plug pick) may have saved since */
         }
     }
     for (;;)                            /* vTaskDelete is not built in */
@@ -839,6 +860,8 @@ static void card_ready(void)
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
+    cp_tune_load(&s, apps_back_moved());        /* the code plug channel the radio was on: nothing keys until it is
+                                           picked again, or known gone (cp_tune.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* SET > Function > Busy Lockout, OFF unless saved */
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */
@@ -875,6 +898,10 @@ static void card_poll(void)
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* the log to the card (log_card.h) */
     ids_poll();
     stn_card_poll();                    /* the station look-up every page asks (stn_card.h) */
+    cp_card_poll();                     /* CODEPLUG.BIN: a new one opened and checked, a part a turn (cp_card.h) */
+    cp_call_poll();                     /* the callers asked of the code plug (cp_call.h) */
+    cp_list_poll();                     /* MENU > DIGITAL > CODE PLUG: its lists, when asked (cp_list.h) */
+    cp_tune_open();                     /* still here: no other program started (cp_tune.h) */
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     dvdir_card_poll();                  /* DV GW SETUP's LIST: DVDIR.BIN while the page is open (dvdir_card.h) */
     call_log_poll();
@@ -942,7 +969,7 @@ int main(void)
     eebackup_hold = 1;                  /* no EEPROM backup until the radio has started */
     xTaskCreate(gui_task, "gui", 8192, 0, 2, 0);
     xTaskCreate(power_task, "power", 1024, 0, 3, 0);    /* 1672 bytes deep: switching off saves */
-    xTaskCreate(dsp_task, "dsp", 1280, 0, 1, 0);       /* 2440 bytes deep (tools/stack_depth.py) */
+    xTaskCreate(dsp_task, "dsp", 2048, 0, 1, 0);       /* 5284 bytes deep at a D-STAR key-up (tools/stack_depth.py, Makefile DSP_VIA) */
     pic_init();                         /* D-STAR calls with data kept (pic.c), before the radio runs */
     voc_start();                        /* the vocoders' task (voc_cmd.c) */
     refcal_init();                      /* the reference's calibration (refcal.c) */

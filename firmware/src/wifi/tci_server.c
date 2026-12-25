@@ -77,12 +77,14 @@ static void get(struct tci_radio *r)
 static uint32_t asked_hz, asked_at;
 static int asked_mode;
 
-static void ask(uint32_t hz, int mode)
+/* @mode is the one there; asked for only if the client names it (@named):
+ * a frequency alone leaves a code plug channel in the VFO's own (radio.c) */
+static void ask(uint32_t hz, int mode, int named)
 {
     asked_hz = hz;
     asked_mode = mode;
     asked_at = now_ms();
-    radio_request(hz, mode);
+    radio_request(hz, named ? mode : -1);
 }
 
 /* the frequency and mode the radio is on, or is about to be */
@@ -102,7 +104,7 @@ static int tune(uint32_t hz)
     heading(&was, &mode);
     if (transmitting() || !radio_can_tune(hz) || !radio_mode_ok(mode, hz))
         return 0;
-    ask(hz, mode);
+    ask(hz, mode, mode != radio.mode);
     return 1;
 }
 
@@ -118,7 +120,7 @@ static int mode(const char *name)
         if (!strcmp(name, settable[i].name)) {
             if (!radio_mode_ok(settable[i].mode, hz))
                 return 0;
-            ask(hz, settable[i].mode);
+            ask(hz, settable[i].mode, 1);
             return 1;
         }
     return 0;

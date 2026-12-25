@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "cp_kit.h"
 #include "board.h"
 #include "boot_gap.h"
 #include "dials.h"
@@ -166,7 +167,9 @@ static void gui_task(void *arg)
     lcd_auto_backlight(1);
     for (;;) {
         for (;;) {                      /* the panel's, then the console's "ui" (kit_ui.h) */
-            if (input_get(&e))
+            int hand = input_get(&e);
+
+            if (hand)
                 tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
             else if (!ui_inject_get(&e))
                 break;
@@ -271,6 +274,7 @@ static volatile int tx_carried;
 
 /* the FPGA and the DSP as ShackBox starts them (app/main.c dsp_task), then
  * the radio where ShackBox left it */
+#define KIT_DSP_STACK 1536      /* words: 2832 bytes deep (tools/stack_depth.py) */
 static void dsp_task(void *arg)
 {
     const struct dsp_image *fpga, *prog;
@@ -333,6 +337,9 @@ static void dsp_task(void *arg)
                 mode = in->tune.mode - 1;
             if (!radio_mode_ok(mode, hz))
                 mode = hz >= 30000000u ? RADIO_FM : RADIO_USB;
+            cp_kit_start(in, 1, &hz, &mode);
+        } else {
+            cp_kit_start(in, 0, &hz, &mode);    /* on the code plug channel ShackBox is on */
         }
         radio_set(hz, mode);
     }
@@ -370,12 +377,14 @@ static void card_ready(void)
        ON (RAM only, this start only); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
+    if (!cp_kit_load(kit_launch()) && (tx_carried & TX_CARRY_CP))   /* a code plug channel in force before it */
+        LOGW("the code plug channel ShackBox is on did not come with the start: Transmit OFF");
     tx_enable_load_carried(&s, tx_carried);
     duplex_load(&s);                    /* DUP-/DUP+, Auto Repeater, the offsets as ShackBox has them (duplex.h):
                                            a key-up in an app on the frequency it has there; after the region */
     txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* Busy Lockout too */
-    if (tx_carried & TX_CARRY_ON)
+    if (tx_guard_enabled())
         LOGW("Transmit ON, as the operator left it in ShackBox");
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
@@ -476,7 +485,7 @@ int main(void)
     input_start();
     xTaskCreate(gui_task, "gui", APP_KIT_GUI_STACK, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
-    xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
+    xTaskCreate(dsp_task, "dsp", KIT_DSP_STACK, 0, 1, 0);
     if (app_def.shell)
         app_def.shell->start();
     if (app_def.start)

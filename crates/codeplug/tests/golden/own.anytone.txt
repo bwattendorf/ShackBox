@@ -1,10 +1,11 @@
 ==> Channel.CSV
-No.,Channel Name,Receive Frequency,Transmit Frequency,Channel Type,Band Width,CTCSS/DCS Decode,CTCSS/DCS Encode,Contact,Contact Call Type,Contact TG/DMR ID,Color Code,Slot,Receive Group List,PTT Prohibit
-1,Q1RPT FM,146.940,146.340,A-Analog,25K,100.0,100.0,,,,,,None,Off
-2,Q1RPT DMR TG9,442.0125,447.0125,D-Digital,12.5K,Off,Off,Local 9,Group Call,9,1,2,None,Off
-3,Simplex 2m,146.520,146.520,A-Analog,25K,Off,Off,,,,,,None,Off
-4,Out of band,150.000,150.000,A-Analog,25K,Off,Off,,,,,,None,Off
-5,"Quoted, name",446.000,446.000,A-Analog,12.5K,D023N,D023N,,,,,,None,Off
+No.,Channel Name,Receive Frequency,Transmit Frequency,Channel Type,Band Width,CTCSS/DCS Decode,CTCSS/DCS Encode,Contact,Contact Call Type,Contact TG/DMR ID,Busy Lock/TX Permit,Color Code,Slot,Receive Group List,PTT Prohibit
+1,Q1RPT FM,146.940,146.340,A-Analog,25K,100.0,100.0,,,,Busy,,,None,Off
+2,Q1RPT DMR TG9,442.0125,447.0125,D-Digital,12.5K,Off,Off,Local 9,Group Call,9,Different Color Code,1,2,None,Off
+3,Simplex 2m,146.520,146.520,A-Analog,25K,Off,Off,,,,Off,,,None,Off
+4,Out of band,150.000,150.000,A-Analog,25K,Off,Off,,,,Off,,,None,Off
+5,"Quoted, name",446.000,446.000,A-Analog,12.5K,D023N,D023N,,,,Off,,,None,Off
+6,Free simplex,146.550,146.550,A-Analog,25K,Off,Off,,,,Busy,,,None,Off
 ==> TalkGroups.CSV
 No.,Radio ID,Name,Call Type,Call Alert
 1,9,Local 9,Group Call,None

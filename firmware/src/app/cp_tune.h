@@ -1,0 +1,128 @@
+/* A code plug channel picked (MENU > DIGITAL > CODE PLUG, cp_ui.c;
+ * docs/CODEPLUG.md "On a channel and off it", "How a channel sets each
+ * mode"). The radio is on ONE channel or on the operator's own VFO.
+ *
+ * ON: the radio set to the channel through its own setters, as the
+ * operator would on its pages:
+ *   - the frequency and mode (radio_request; NFM: FM's narrow filter);
+ *   - the shift: the channel's own (tx_guard_cp_at, duplex.h); DUP, SPLIT
+ *     and dTX off, their offsets and frequency never changed;
+ *   - FM: the tone (TONE, TSQL or DTCS);
+ *   - DMR colour code, slot and talk group or contact; YSF DG-ID sent and
+ *     listened for; P25 NAC and talk group; NXDN RAN and group; M17 CAN
+ *     and destination (dv_tx_set / dv_tx_set_text, dv_tx_store; the
+ *     receive filters dv_filter, dvf_store), each only in the radio's own
+ *     range;
+ *   - D-STAR UR, RPT1 and RPT2 (dv_cs_take, dv_cs_pair), RPT1 chosen
+ *     as the DR page would (dr_access_set).
+ * What the operator had there before is kept (the settings listed in
+ * cp_tune.c own[], and the VFO's mode); another channel picked from a
+ * channel keeps those, not the first channel's. Something changed by hand
+ * on a channel (radio_cp_hand) is that channel's until the next pick, and
+ * in no file.
+ *
+ * LEAVING: the radio on another frequency, however it got there: that
+ * frequency kept, with the mode its source asked for (none: the VFO's
+ * own), and all of the operator's own settings back, in the radio task
+ * between two key-ups (radio_cp_leave), so none sees one's frequency with
+ * the other's settings. A page that sets a route of its own with its
+ * frequency (DR, DV MEMORY) calls cp_tune_leave first, so its own wins, or
+ * the page says why not (transmitting) and sets nothing.
+ * RIT, XFC held and what is tuned to the same frequency do not leave it.
+ *
+ * TRANSMIT: a channel only ever narrows (tx_guard.h "A code plug
+ * channel"). It is receive only if its TX is off (its TX OFF flag, or no
+ * TX frequency), or if any part of it cannot be had: a TX in another band,
+ * a tone (a tone to listen for but none to send: the radio sends the one
+ * it listens for), D-STAR's route or a D-STAR repeater whose input is on
+ * another frequency, FM narrow, a DV code or destination, a DMR repeater
+ * (its slot cannot be set), or a DV mode still bench-locked that would
+ * send other codes (dv_tx_effective). Everything tx_guard holds a key-up
+ * to elsewhere holds on a channel as well (the band plan on the transmit
+ * frequency, the power cap, Transmit ON/OFF, which this never turns on).
+ *
+ * THE CARD: the settings file never has a channel's values: it has the
+ * operator's own, his VFO's frequency and mode, and the channel's number
+ * and a CRC of it (settings.h cp_ch, cp_crc). At a start the radio is on
+ * his VFO, every key-up refused until the channel is read from CODEPLUG.BIN
+ * and picked again as any pick is (cp_tune_home_poll); not there, or not
+ * the same any more: his VFO, and the screen says so. */
+#ifndef CP_TUNE_H
+#define CP_TUNE_H
+
+#include <stdint.h>
+#include "launch.h"
+#include "settings.h"
+#include "shackbox_codeplug.h"
+
+/* what could not be set, as the radio has it (cp_tune's *not_set) */
+#define CPT_N_SHIFT  0x01               /* the TX in another band */
+#define CPT_N_TONE   0x02               /* a tone or DCS code the radio does not have, or none to send */
+#define CPT_N_DV     0x04               /* a DV code, slot, talk group or destination the radio cannot send */
+#define CPT_N_ROUTE  0x08               /* D-STAR's UR, RPT1, RPT2 */
+#define CPT_N_NARROW 0x10               /* FM narrow (no FM filter to choose) */
+#define CPT_N_RPT    0x20               /* a D-STAR repeater whose input is elsewhere: D-STAR duplex is not checked yet (dr.h) */
+#define CPT_N_PARTS  0x3F               /* any of those: the channel receive only */
+#define CPT_RX_ONLY  0x100              /* receive only (its TX off, or a part not set) */
+
+/* the GUI task: the radio set to @c. 0 tuned (*@not_set CPT_*); nothing
+ * changed: -1 the radio cannot receive it, -2 the radio transmits (or is
+ * about to), -3 not now: the last pick still under way, a channel being
+ * left, or another program about to start (cp_tune_close) */
+int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set);
+
+/* a transmission under way or asked: no pick then (any task) */
+int cp_tune_keying(void);
+
+/* the channel the radio is on, as it was picked; 0 on the VFO (or a pick
+ * under way). The GUI task */
+const struct sbx_cp_channel *cp_tune_channel(void);
+
+/* the GUI task, before a page sets something of its own (D-STAR's route)
+ * and tunes to @hz in @mode: off the channel first, if it is on one and
+ * @hz is not its frequency. 0: radio_request(@hz, @mode) must follow. Else
+ * nothing changed, and the page must save and tune nothing (the VFO's own
+ * settings would go over its): -1 the radio cannot receive @hz, -2 it
+ * transmits or is about to, -3 a pick is under way or a channel being left */
+int cp_tune_leave(uint32_t hz, int mode);
+
+/* the radio task (radio.c radio_tx_dv): what a key-up by @src in DV mode
+ * @mode would send now, as the code plug's channels say it (dv_tx_sends;
+ * D-STAR dr_id). 0 not a channel's: a reply to a caller (the hotspot's own
+ * frames: radio.c does not ask) */
+uint32_t cp_tune_sends(int mode, int src);
+/* the radio task (radio.c radio_tx_cc): the color code a DMR key-up would
+ * send now (dv_tx_effective), the one COLOR CODE FREE listens for */
+int cp_tune_sends_cc(void);
+
+/* -- coming back to a channel */
+/* the remote task, once the settings are read: every key-up refused until
+ * the channel they name is picked again, or known not to be there. @moved:
+ * an app left the radio on another frequency (apps_back_moved): off it */
+void cp_tune_load(const struct settings *s, int moved);
+void cp_tune_forget(void);              /* none to come back to */
+int cp_tune_homing(void);               /* one to come back to, not there yet */
+/* the GUI task, every turn. HOME_BACK: on it; HOME_LOST: not in the code
+ * plug any more, or changed: the VFO */
+enum { CPT_HOME_NONE, CPT_HOME_BACK, CPT_HOME_LOST };
+int cp_tune_home_poll(void);
+/* a page that takes the radio to other frequencies by itself and puts it
+ * back (the antenna sweep, EMERGENCY, the scout, the reference check, the
+ * DV repeater monitor): cp_tune_from before (the channel's number, one it is
+ * on its way to as well; 0 on the VFO), then cp_tune_home(that, @hz, @mode)
+ * in radio_request's place to go back: 1 the radio on its way to the
+ * channel, wherever it was by then; 0 nothing done (the VFO was its, or @hz
+ * is not where it was) */
+uint16_t cp_tune_from(void);
+int cp_tune_home(uint16_t ch, uint32_t hz, int mode);
+uint32_t cp_tune_crc(const struct sbx_cp_channel *c);
+
+/* -- another program ("restart", "boot", an app; the remote task) */
+/* before it starts: no pick from here on, until cp_tune_open (it did not) */
+void cp_tune_close(void);
+void cp_tune_open(void);
+/* the channel the radio is on for the app's launch block (launch.h): 1;
+ * 0 on the VFO; -1 one being set or left, so no app now */
+int cp_tune_carry(struct launch_cp *o);
+
+#endif

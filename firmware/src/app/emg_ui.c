@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "charger.h"
+#include "cp_tune.h"
 #include "dig_ui.h"
 #include "display.h"
 #include "emg.h"
@@ -42,6 +43,7 @@ static struct {
     void (*exit)(void), (*close)(void);
     int built, by_key, on, top;              /* on: confirmed, emergency mode */
     struct emg_confirm confirm;
+    uint16_t cp_from;                   /* the code plug channel the page was opened on (cp_tune.h) */
     struct emg_saved saved;
     struct emg_mem *mem;
     int wait_mem;                       /* the last block still being written out: asked again */
@@ -259,6 +261,8 @@ static int tune(int i)
         menu_ui_note(tr(STR_EMG_CANNOT_TUNE));
         return -1;
     }
+    if (!u.saved.tuned)
+        u.cp_from = cp_tune_from();
     emg_tuning(&u.saved, hz_now(), radio.mode);         /* the first time: what to go back to */
     radio_request(n.freq_hz, mode);
     return 0;
@@ -632,7 +636,7 @@ void emg_ui_closed(void)
         display_backlight = look.backlight;
         display_saver_min = look.saver_min;
     }
-    if (back & EMG_BACK_RADIO)
+    if ((back & EMG_BACK_RADIO) && !cp_tune_home(u.cp_from, hz, mode))
         radio_request(hz, mode);        /* the radio as the page found it */
     if (u.mem)
         emg_card_close(u.mem);          /* the rest written, the block freed */

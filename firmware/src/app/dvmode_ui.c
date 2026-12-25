@@ -179,6 +179,7 @@ static void tx_done(const char *text)
     } else {
         dv_tx_store(&c, &s);
         settings_set(&s);
+        radio_cp_hand = 1;              /* on a code plug channel: its own until the next pick */
         format(t, sizeof t, "%s", dv_tx_locked(tx_mode()) ? tr(STR_DVTX_SAVED_LOCKED) : tr(STR_DVTX_SAVED));
     }
     lv_label_set_text(d.now, t);

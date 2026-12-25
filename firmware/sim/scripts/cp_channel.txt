@@ -1,0 +1,58 @@
+# The code plug on the screen (docs/CODEPLUG.md), checked with "fit text"
+# (sim/fit.c): a channel to come back to that is not there any more, the
+# channel the radio is on, its key-ups, off it by the dial, and every
+# message as long as it gets. tools/test_sim_fit.py makes the card
+# (SETTINGS.BIN with channel 60000 in it, no CODEPLUG.BIN) and runs this in
+# English and in Japanese.
+#   src/build/sim/shackbox-sim -c CARD -o OUT sim/scripts/cp_channel.txt
+wait 300
+echo page cpch_lost
+fit text
+shot cpch_lost.png
+wait 9000
+
+# on the VFO; then a repeater's channel: its number and name on the screen
+echo page cpch_vfo
+fit text
+shot cpch_vfo.png
+cpch 1
+wait 300
+echo page cpch_on
+fit text
+shot cpch_on.png
+ui open CODE PLUG
+wait 800
+echo page cpch_page
+fit text
+shot cpch_page.png
+ui key EXIT
+wait 500
+ui key EXIT
+wait 500
+ui key EXIT
+wait 1000
+
+# another from it, receive only: said; a PTT refused
+cpch 2
+wait 300
+echo page cpch_rx
+fit text
+shot cpch_rx.png
+ptt
+wait 200
+echo page cpch_ptt
+fit text
+shot cpch_ptt.png
+wait 8000
+
+# off it by tuning: the VFO again
+radio 146590000
+wait 300
+echo page cpch_off
+fit text
+shot cpch_off.png
+
+# every message of it, as long as it gets
+ui open CODE PLUG
+wait 800
+cptexts cp

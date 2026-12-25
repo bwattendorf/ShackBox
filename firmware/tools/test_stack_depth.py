@@ -221,5 +221,32 @@ for a in ("XARA", "HAMCLOCK", "FREEDV", "JS8", "CWSKIM", "WEFAX", "JT9"):
     ok("$(call app_stacks,%s,gui_build gui_tick" % a in line, "%s.BIN: its gui task checked" % a)
     ok(a == "HAMCLOCK" or re.search(r"\b\w+_task \S+\s+\d+", line), "%s.BIN: its own task checked" % a)
 
+# the radio task's calls by pointer named to the build's check (src/Makefile
+# DSP_VIA): a D-STAR key-up's went unseen, deeper than its stack (2026-12-25)
+mk = (SRC / "Makefile").read_text(encoding="utf-8")
+via = re.search(r"^DSP_VIA := (\S+)$", mk, re.M)
+via = via.group(1).split(",") if via else []
+ok("--via dsp_task=$(DSP_VIA)" in mk, "Makefile: STACK_CHECK with the dsp task's calls by pointer")
+hooks = set()
+for f in sorted((SRC / "app").glob("*.c")):
+    hooks |= set(re.findall(r"\bradio_(?:tx_check|tx_dv|tx_cc|cp_leave|dmr_cc|net_poll|net_ptt) = ([a-z]\w*);", f.read_text(encoding="utf-8")))
+ok(len(hooks) >= 7 and hooks <= set(via), "Makefile DSP_VIA: every one set in app/: %s" % sorted(hooks - set(via)))
+# every function pointer of the radio task's in radio.h is one of those looked for here
+ptrs = set(re.findall(r"^extern [^;\n]*\(\*\s*(?:volatile )?radio_(\w+)\)\(", (SRC / "drivers" / "radio.h").read_text(encoding="utf-8"), re.M))
+ok(ptrs == {"tx_check", "tx_dv", "tx_cc", "cp_leave", "dmr_cc", "net_poll", "net_ptt"}, "radio.h's pointers: %s" % sorted(ptrs))
+# an app's radio task: cp_kit.c's; the settings saved: settings_card's
+ok(re.search(r"^kit_dsp = .* --via left,", mk, re.M) is not None
+   and "radio_cp_leave = left;" in (SRC / "app" / "cp_kit.c").read_text(encoding="utf-8"), "Makefile kit_dsp: cp_kit.c's left()")
+card = set()
+for f in sorted((SRC / "app").glob("*.c")):
+    card |= set(re.findall(r"\bsettings_card = ([a-z]\w*);", f.read_text(encoding="utf-8")))
+ok(card and all("--via %s=%s" % (t, c) in mk for t in ("remote_task", "power_task") for c in card),
+   "Makefile: what saves the settings calls %s" % sorted(card))
+ok(re.search(r"^app_stacks = .*(\\\n.*)*&& \$\(call kit_dsp,\$\(1\)\)", mk, re.M) is not None and "$$(call kit_dsp,$(1)) &&" in mk
+   and mk.count("$(call app_stacks,") == mk.count("\n$(eval $(call image,apps/"), "Makefile: every app's radio task checked")
+m = re.search(r"^STACK_CHECK := --all \. (\d+) ", mk, re.M)
+ok(m is not None and int(m.group(1)) >= 2048 and re.search(r"^kit_dsp = .*KIT_DSP_STACK 2048 ", mk, re.M) is not None,
+   "Makefile: 2 kB wanted left over")
+
 print("test_stack_depth.py: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)

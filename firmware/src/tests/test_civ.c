@@ -29,6 +29,7 @@ struct radio_tx_state radio_tx;
 volatile uint32_t radio_want_hz;
 volatile int radio_want_mode = -1;
 volatile int radio_want_filter = -1;
+volatile int radio_cp_hand;             /* a code plug channel changed by hand (radio.h) */
 static int requests;                    /* radio_request() calls */
 static uint32_t req_hz;
 static int req_mode;
@@ -128,6 +129,7 @@ static void fresh(void)
     radio_want_hz = 0;
     radio_want_mode = -1;
     radio_want_filter = -1;
+    radio_cp_hand = 0;
     radio.hz = 14074000;
     radio.mode = RADIO_USB;
     radio.filter = 3;                   /* 2.4k, stock's FIL2 */
@@ -505,12 +507,15 @@ static void test_set(void)
     CHECK_EQ(req_hz, 7075000);
     CHECK_EQ(req_mode, RADIO_LSB);
     CHECK_EQ(radio_want_filter, 4);     /* stock's FIL3, after SSB's two wide */
+    CHECK_EQ(radio_cp_hand, 1);         /* a width by hand, for a code plug channel */
+    radio_cp_hand = 0;
     got_n = 0;
     radio_want_filter = -1;
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x03, 0xFD);                    /* CW, its filter kept */
     REPLIED(OK_FRAME);
     CHECK_EQ(req_mode, RADIO_CW);
     CHECK_EQ(radio_want_filter, -1);
+    CHECK_EQ(radio_cp_hand, 0);         /* none asked */
     got_n = 0;
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x06, 0x02, 0xFD);              /* WFM: no filter to set */
     REPLIED(OK_FRAME);

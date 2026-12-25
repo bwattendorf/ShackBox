@@ -31,6 +31,7 @@
 #include "ids.h"
 #include "stn_card.h"
 #include "stn_ui.h"
+#include "cp_card.h"
 #include "dig_cfg2.h"
 #include "duplex.h"
 #include "tx_guard.h"
@@ -285,6 +286,7 @@ static int cmd_ids(int argc, char **argv)
 
     if (argc < 1) {
         ids_report();
+        cp_card_report();               /* CODEPLUG.BIN, which takes IDS.BIN's place when it has people */
         return CMD_OK;
     }
     id = parse_number(argv[0], 10, &ok);
@@ -399,7 +401,7 @@ static int cmd_aprs(int argc, char **argv)
 
 /* "dup [simplex|-|+|offset BAND KHZ|auto on|off|default|rev]": FM/DV
  * repeater duplex (drivers/duplex.h): the direction, each band's offset,
- * the Auto Repeater; rev listens on the input (tunes, not saved). Set from
+ * the Auto Repeater; rev listens on the input (tunes). Set from
  * the USB console only; saved in the settings (bytes 876..887). Only
  * where a key-up would transmit: none of it keys, or changes Transmit, the
  * power cap or the band plan, which judges that frequency (tx_guard_freq) */
@@ -417,12 +419,14 @@ static int cmd_dup(int argc, char **argv)
         uint32_t to;
 
         if (duplex_reverse(mode, hz, &to, &dir) < 0) {
-            say("dup rev: refused, not in duplex here (or the input leaves the band)\n");
+            say("dup rev: refused, not in duplex here (or the input leaves the band, or a code plug channel: hold XFC)\n");
             return CMD_OK;
         }
-        duplex_set(dir);                /* not saved: as stock's REV, for now */
+        taskENTER_CRITICAL();           /* together: put_dials saves the two at once */
+        duplex_set_reverse(mode, to, dir);
         radio_request(to, -1);
-        say("dup rev: listening on %lu.%06lu MHz, %s (not saved; \"dup simplex\" or tune back)\n",
+        taskEXIT_CRITICAL();
+        say("dup rev: listening on %lu.%06lu MHz, %s (\"dup rev\" again: back)\n",
             (unsigned long)(to / 1000000), (unsigned long)(to % 1000000), duplex_name(dir));
         hz = to;
     } else {
@@ -451,7 +455,7 @@ static int cmd_dup(int argc, char **argv)
         say(" %s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
     say("\n");
     dir = duplex_dir_at(mode, hz, &from_auto);
-    off = dir == DUP_SIMPLEX ? 0 : duplex_offset(duplex_band(hz));
+    off = dir == DUP_SIMPLEX ? 0 : duplex_offset_at(hz);    /* a code plug channel's own there */
     tx = dir == DUP_MINUS ? hz - off : hz + off;        /* shown only: radio.c's key-up plans its own */
     say("  here (%lu.%06lu MHz): %s%s, the mic would transmit on %lu.%06lu MHz: %s\n",
         (unsigned long)(hz / 1000000), (unsigned long)(hz % 1000000), duplex_name(dir),
@@ -1014,7 +1018,7 @@ const struct remote_command ui_commands[] = {
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
-    { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
+    { "ids", "[ID]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN (ids.c, cp_card.c)", cmd_ids },
     { "stn", "[CALL|ID|page]", 0, "one station from every source, each part with where it came from (stn_card.c); page: the station page on show", cmd_stn },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },

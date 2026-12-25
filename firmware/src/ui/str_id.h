@@ -109,6 +109,7 @@ enum str_id {
     STR_MENU_RPTDIR,
     STR_MENU_PRESETS,
     STR_MENU_WEATHER,
+    STR_MENU_CODEPLUG,
     STR_MENU_VMEM,
     STR_MENU_FIELD_DAY,
     STR_MENU_ARDOP,
@@ -342,6 +343,8 @@ enum str_id {
     STR_NAV_DIGI_PRESETS_ONE_TAP,
     STR_NAV_DIGI_WEATHER,
     STR_NAV_DIGI_WEATHER_CACHED,
+    STR_NAV_DIGI_CODEPLUG,
+    STR_NAV_DIGI_CODEPLUG_PICK,
     STR_NAV_DIGI_VMEM,
     STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD,
     STR_NAV_DIGI_FIELD_DAY,
@@ -2770,6 +2773,48 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_CP_ZONES,
+    STR_CP_SITE,
+    STR_CP_CALL,
+    STR_CP_NEAR,
+    STR_CP_MORE,
+    STR_CP_T_ZONES,
+    STR_CP_T_ALL,
+    STR_CP_T_ZONE,
+    STR_CP_T_SITE,
+    STR_CP_T_CALLS,
+    STR_CP_T_NEAR,
+    STR_CP_NO_FILE,
+    STR_CP_CHECKING,
+    STR_CP_REFUSED,
+    STR_CP_READING,
+    STR_CP_EMPTY,
+    STR_CP_CARD_ERROR,
+    STR_CP_NO_SITE,
+    STR_CP_GPS_OFF,
+    STR_CP_NO_FIX,
+    STR_CP_CALL_PROMPT,
+    STR_CP_PICKED,
+    STR_CP_NOTE,
+    STR_CP_TUNED,
+    STR_CP_TUNED_RX,
+    STR_CP_CANNOT_TUNE,
+    STR_CP_NOT_SET,
+    STR_CP_N_SHIFT,
+    STR_CP_N_TONE,
+    STR_CP_N_DV,
+    STR_CP_N_ROUTE,
+    STR_CP_N_NARROW,
+    STR_CP_N_RPT,
+    STR_CP_TUNED_RX_PARTS,
+    STR_CP_PICK_BUSY,
+    STR_CP_TRANSMITTING,
+    STR_CP_ON,
+    STR_CP_ON_NAME,
+    STR_CP_ON_RX,
+    STR_CP_LOST,
+    STR_CP_RULE_FREE,
+    STR_CP_RULE_CC,
     STR_N
 };
 
@@ -2878,6 +2923,7 @@ enum str_id {
 #define STR_MENU_RPTDIR_EN "RPT DIR"
 #define STR_MENU_PRESETS_EN "PRESETS"
 #define STR_MENU_WEATHER_EN "WEATHER"
+#define STR_MENU_CODEPLUG_EN "CODE PLUG"
 #define STR_MENU_VMEM_EN "VOICE MEM"
 #define STR_MENU_FIELD_DAY_EN "FIELD DAY"
 #define STR_MENU_ARDOP_EN "ARDOP"
@@ -3111,6 +3157,8 @@ enum str_id {
 #define STR_NAV_DIGI_PRESETS_ONE_TAP_EN "one-tap: tune and open a page; never transmits"
 #define STR_NAV_DIGI_WEATHER_EN "WEATHER"
 #define STR_NAV_DIGI_WEATHER_CACHED_EN "forecast, alerts and space weather from the card"
+#define STR_NAV_DIGI_CODEPLUG_EN "CODE PLUG"
+#define STR_NAV_DIGI_CODEPLUG_PICK_EN "zones, channels, call search and nearest, from CODEPLUG.BIN"
 #define STR_NAV_DIGI_VMEM_EN "VOICE MEM"
 #define STR_NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD_EN "receive and mic audio clips on the card"
 #define STR_NAV_DIGI_FIELD_DAY_EN "FIELD DAY"
@@ -5539,6 +5587,48 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_CP_ZONES_EN "ZONES"
+#define STR_CP_SITE_EN "SITE"
+#define STR_CP_CALL_EN "CALL"
+#define STR_CP_NEAR_EN "NEAR"
+#define STR_CP_MORE_EN "MORE"
+#define STR_CP_T_ZONES_EN "Zones (* all channels)"
+#define STR_CP_T_ALL_EN "All channels"
+#define STR_CP_T_ZONE_EN "Zone %s"
+#define STR_CP_T_SITE_EN "Site %s: its modes"
+#define STR_CP_T_CALLS_EN "Stations from %s"
+#define STR_CP_T_NEAR_EN "Nearest to the GPS position"
+#define STR_CP_NO_FILE_EN "No code plug: put CODEPLUG.BIN in SHACKBOX\\CONFIG (docs/CODEPLUG.md)"
+#define STR_CP_CHECKING_EN "Checking CODEPLUG.BIN: %d%%"
+#define STR_CP_REFUSED_EN "CODEPLUG.BIN refused: %s"
+#define STR_CP_READING_EN "Reading the code plug"
+#define STR_CP_EMPTY_EN "Nothing here"
+#define STR_CP_CARD_ERROR_EN "The code plug could not be read"
+#define STR_CP_NO_SITE_EN "Pick a channel with a site first"
+#define STR_CP_GPS_OFF_EN "GPS is off: no nearest list (SET > GPS)"
+#define STR_CP_NO_FIX_EN "No GPS fix yet: no nearest list"
+#define STR_CP_CALL_PROMPT_EN "Callsign or its first letters (empty: all)"
+#define STR_CP_PICKED_EN "CH %u %s; site %s. %s"
+#define STR_CP_NOTE_EN "On the VFO. Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit."
+#define STR_CP_TUNED_EN "Tuned CH %u %s"
+#define STR_CP_TUNED_RX_EN "Tuned CH %u %s: receive only (its TX is off)"
+#define STR_CP_CANNOT_TUNE_EN "The radio cannot receive CH %u %s"
+#define STR_CP_NOT_SET_EN "; not set: %s"
+#define STR_CP_N_SHIFT_EN "shift"
+#define STR_CP_N_TONE_EN "tone"
+#define STR_CP_N_DV_EN "DV code or destination"
+#define STR_CP_N_ROUTE_EN "D-STAR route"
+#define STR_CP_N_NARROW_EN "narrow FM"
+#define STR_CP_N_RPT_EN "D-STAR repeater shift (not ready in ShackBox)"
+#define STR_CP_TUNED_RX_PARTS_EN "CH %u %s: receive only, not set: %s"
+#define STR_CP_PICK_BUSY_EN "The radio is still tuning to the last pick: touch it again"
+#define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
+#define STR_CP_ON_EN "CH %u"
+#define STR_CP_ON_NAME_EN "CH %u %s"
+#define STR_CP_ON_RX_EN "CH %u %s: receive only"
+#define STR_CP_LOST_EN "CH %u is not in the code plug any more, or was changed: on the VFO"
+#define STR_CP_RULE_FREE_EN "; transmits only when the channel is free"
+#define STR_CP_RULE_CC_EN "; transmits only when its color code is free"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5647,6 +5737,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_RPTDIR",
     "MENU_PRESETS",
     "MENU_WEATHER",
+    "MENU_CODEPLUG",
     "MENU_VMEM",
     "MENU_FIELD_DAY",
     "MENU_ARDOP",
@@ -5880,6 +5971,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_PRESETS_ONE_TAP",
     "NAV_DIGI_WEATHER",
     "NAV_DIGI_WEATHER_CACHED",
+    "NAV_DIGI_CODEPLUG",
+    "NAV_DIGI_CODEPLUG_PICK",
     "NAV_DIGI_VMEM",
     "NAV_DIGI_VMEM_RX_CLIPS_ON_THE_CARD",
     "NAV_DIGI_FIELD_DAY",
@@ -8308,6 +8401,48 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "CP_ZONES",
+    "CP_SITE",
+    "CP_CALL",
+    "CP_NEAR",
+    "CP_MORE",
+    "CP_T_ZONES",
+    "CP_T_ALL",
+    "CP_T_ZONE",
+    "CP_T_SITE",
+    "CP_T_CALLS",
+    "CP_T_NEAR",
+    "CP_NO_FILE",
+    "CP_CHECKING",
+    "CP_REFUSED",
+    "CP_READING",
+    "CP_EMPTY",
+    "CP_CARD_ERROR",
+    "CP_NO_SITE",
+    "CP_GPS_OFF",
+    "CP_NO_FIX",
+    "CP_CALL_PROMPT",
+    "CP_PICKED",
+    "CP_NOTE",
+    "CP_TUNED",
+    "CP_TUNED_RX",
+    "CP_CANNOT_TUNE",
+    "CP_NOT_SET",
+    "CP_N_SHIFT",
+    "CP_N_TONE",
+    "CP_N_DV",
+    "CP_N_ROUTE",
+    "CP_N_NARROW",
+    "CP_N_RPT",
+    "CP_TUNED_RX_PARTS",
+    "CP_PICK_BUSY",
+    "CP_TRANSMITTING",
+    "CP_ON",
+    "CP_ON_NAME",
+    "CP_ON_RX",
+    "CP_LOST",
+    "CP_RULE_FREE",
+    "CP_RULE_CC",
 };
 #endif
 

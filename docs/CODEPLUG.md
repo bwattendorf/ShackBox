@@ -92,6 +92,7 @@ CHANNELS, ZONES, PEOPLE.
 | `SKIP` | | `Y` skip when scanning, `N` | N |
 | `LAT`, `LON` | | decimal degrees, both or neither | no position |
 | `COMMENT` | | up to 24 characters | blank |
+| `TXRULE` | | when it may transmit, see [the transmit rule](#the-transmit-rule): `ALWAYS`, `FREE` (channel free) or `CCFREE` (color code free, DMR only) | `ALWAYS` (files made before this column too) |
 
 ### DESTINATIONS.CSV
 
@@ -204,6 +205,7 @@ the builder's.
 | 31, 32 | callsign / station ID | PEOPLE rules (an ID out of range, more than 8 DMR IDs) |
 | 33 | network or host | DESTINATIONS NETWORK/MODULE/HOST/PORT wrong for the mode |
 | 34 | site | SITE not a callsign |
+| 35 | transmit rule | TXRULE not one of its words, or CCFREE on a channel that is not DMR |
 | 40 | text cut | (kept) an import's name or comment was cut |
 | 41 | value dropped | (kept) a value the code plug has no place for (an AnyTone receive group list, a CHIRP priority skip, a tone on a digital channel) |
 | 42 | destination dropped | (kept) an import's contact could not be found or made |
@@ -234,12 +236,13 @@ or either is at a known site: a site or position the kept channel lacked
 is taken, and the report says `merged` with the kept channel's number.
 A destination with the same name, mode, type and ID is merged likewise.
 People merge on callsign (above). Two channels that differ in anything
-the radio uses are never merged.
+the radio uses are never merged, but for the transmit rule: the merged
+channel keeps the stricter one (FREE and CCFREE: FREE).
 
 | Source | Status | Files | Notes |
 |---|---|---|---|
 | ShackBox CSV | done | the five files | the reference |
-| AnyTone AT-D878UV / D578UV / D868UV CPS | done | Channel.CSV, TalkGroups.CSV, Zone.CSV, DigitalContactList.CSV (Tool > Export > Export All) | "A-Analog"/"D-Digital"/"A+D TX A"/"D+A TX D"; Color Code or RX Color Code; Slot; Contact + Call Type + TG/DMR ID (a contact named on a channel but missing from TalkGroups is made from those columns); PTT Prohibit On = TX OFF; 12.5K = NFM; zone members split on `|` and matched by name and RX frequency. **Not read:** ReceiveGroupCallList.CSV (its columns are not publicly documented), so a channel's Receive Group List is noted `value dropped` |
+| AnyTone AT-D878UV / D578UV / D868UV CPS | done | Channel.CSV, TalkGroups.CSV, Zone.CSV, DigitalContactList.CSV (Tool > Export > Export All) | "A-Analog"/"D-Digital"/"A+D TX A"/"D+A TX D"; Color Code or RX Color Code; Slot; Contact + Call Type + TG/DMR ID (a contact named on a channel but missing from TalkGroups is made from those columns); PTT Prohibit On = TX OFF; Busy Lock/TX Permit = the transmit rule: Always, Off and blank ALWAYS, Channel Free and Busy FREE, Different Color Code CCFREE on a DMR channel, any other value FREE and `value dropped`; 12.5K = NFM; zone members split on `|` and matched by name and RX frequency. **Not read:** ReceiveGroupCallList.CSV (its columns are not publicly documented), so a channel's Receive Group List is noted `value dropped` |
 | OpenGD77 / Radioddity GD-77 CSV | done | Channels.csv, Contacts.csv, TG_Lists.csv, Zones.csv | `,` or `;` with decimal commas; Analogue/Digital; Colour Code, Timeslot, Contact, TG List; Rx Only Yes = TX OFF; RX/TX Tone `67.0`/`D023N`; Lat/Long (0,0 = none) |
 | Icom D-STAR repeater list (CS-705, CS-9700, CS-52, RepeaterBook's export) | done | the repeater list CSV | each row a channel at the site of the repeater call: DV (RPT1 the repeater, RPT2 the gateway, UR CQCQCQ) or FM with its tone; DUP+/DUP- and offset; USE(FROM) NO = skip; position; group = zone. The UTC offset is not kept |
 | CHIRP generic CSV | done | the CSV | through `crates/chirp` (its rules for every column), plus URCALL/RPT1CALL/RPT2CALL for DV; a tone on a non-FM channel and a P skip are `value dropped`; Power never |
@@ -264,7 +267,10 @@ representation and are left out; analog and D-STAR channels are written.
 CPS files: Channel.CSV (the documented columns: name, RX/TX frequency,
 A-Analog/D-Digital, band width, the CTCSS/DCS decode and encode tones,
 Contact + Call Type + TG/DMR ID, Color Code, Slot, PTT Prohibit = TX
-OFF), TalkGroups.CSV (the DMR talk groups and private/all contacts) and
+OFF, Busy Lock/TX Permit = the transmit rule: Off or Busy on an analog
+channel; Always, Channel Free or Different Color Code on a digital one.
+The words are not checked against a file AnyTone's own program made
+(docs/PROVENANCE.md): check the first import into it), TalkGroups.CSV (the DMR talk groups and private/all contacts) and
 Zone.CSV (members and RX frequencies joined with `|`). AnyTone holds
 analog FM and DMR, so the D-STAR/YSF/P25/NXDN/M17 channels are left out
 (CHIRP export carries the D-STAR ones); the receive group list is written
@@ -301,7 +307,8 @@ the four targets (AnyTone, OpenGD77, CHIRP, Icom) leaves out: a line for
 every channel whose mode the target cannot hold, and for every field it
 cannot keep on a channel it does hold (a DMR talk group with no named
 contact for AnyTone/OpenGD77; a receive-only state, a DCS tone or a
-reflector link for the Icom repeater list). It is for the operator, not a
+reflector link for the Icom repeater list; the transmit rule for
+OpenGD77, CHIRP and Icom, whose files have no such column). It is for the operator, not a
 file any radio reads; the builder offers it as `export-report.txt`.
 
 Not built: a **Yaesu ADMS** export or import. RepeaterBook's wiki does
@@ -335,7 +342,7 @@ builder's file against the Rust goldens byte for byte.
 
 | # | Section | Record | Key | Sorted by | Layout (offsets) |
 |---|---|---|---|---|---|
-| 0 | channels | 128 | 2 | channel number | ch u16 BE @0, mode @2, flags @3 (1 narrow, 2 skip, 4 position, 8 TX off), rx Hz u32 @4, tx Hz @8 (0 off), code a @12 (DMR cc, YSF tx, NXDN RAN, M17 CAN), code b @13 (DMR slot, YSF rx), NAC u16 @14, dest kind @16 (0 none, 1 group, 2 private, 3 all, 4 reflector, 5 call), RX group @17 (0xFF none), module @18, dest ID u32 @20, dest text[16] @24 (its name, or the UR/M17 call), RPT1[8] @40, RPT2[8] @48, TX squelch @56 and RX squelch @60 (kind 0 none/1 tone/2 DCS, inverted, value u16: tone in 0.1 Hz or DCS code), lat, lon i32 millionths @64/@68, name[16] @72, comment[24] @88, site[10] @112, destination index u16 @122 |
+| 0 | channels | 128 | 2 | channel number | ch u16 BE @0, mode @2, flags @3 (1 narrow, 2 skip, 4 position, 8 TX off), rx Hz u32 @4, tx Hz @8 (0 off), code a @12 (DMR cc, YSF tx, NXDN RAN, M17 CAN), code b @13 (DMR slot, YSF rx), NAC u16 @14, dest kind @16 (0 none, 1 group, 2 private, 3 all, 4 reflector, 5 call), RX group @17 (0xFF none), module @18, transmit rule @19 (0 always, 1 channel free, 2 color code free; a file from before it has 0; the version stays 1), dest ID u32 @20, dest text[16] @24 (its name, or the UR/M17 call), RPT1[8] @40, RPT2[8] @48, TX squelch @56 and RX squelch @60 (kind 0 none/1 tone/2 DCS, inverted, value u16: tone in 0.1 Hz or DCS code), lat, lon i32 millionths @64/@68, name[16] @72, comment[24] @88, site[10] @112, destination index u16 @122 |
 | 1 | zones | 24 | - | file order | name[16], first member u32 @16, count u16 @20 |
 | 2 | zone members | 2 | - | zone, then order | channel number u16 |
 | 3 | RX groups | 148 | - | file order | name[16], mode @16, count @17, members u32 @20.. (kind << 24 \| ID) |
@@ -417,17 +424,22 @@ through a callback and checks each lookup and each refusal.
 
 ## On the radio
 
-Not built yet (firmware is not touched by this work). What it will need:
+Built on branch `codeplug-radio` (beta.4; the radio test steps are in
+docs/BETA4_RADIO_TESTS.md):
 
-- **RAM:** the reader is one 512-byte block, the 160-byte section table
-  and a few counters: about 0.7 KB, one instance, plus one record copy on
-  the stack (at most 148 bytes). No allocation. People lookups at a key-up
-  or a heard header are a handful of reads.
-- **Pages:** a code plug picker (zones, then channels; a site view
-  listing its modes); a "caller" line on the DV receive screen (callsign,
-  name, place from the people section; codeplug destinations name a
-  heard talk group); a callsign search (prefix list, paged by `skip`);
-  "nearest repeaters" from GPS (the near section).
+- **RAM:** the reader (`app/cp_card.c`) is one 512-byte block, the
+  section table and a few counters, about 1.3 KB of its own (.bss), one
+  instance, plus one record copy on the stack. No allocation. People
+  lookups at a key-up or a heard header are a handful of reads, in the
+  remote task (which owns the card).
+- **Pages:** MENU > DIGITAL > CODE PLUG (`app/cp_ui.c`, its lists read
+  in the remote task by `app/cp_list.c`): zones, then channels; a site
+  view listing its modes; a callsign search (prefix list, paged by
+  `skip`); "nearest" from GPS (the near section; GPS off or no fix
+  said). The "caller" line on the DV receive screen (`app/cp_call.c`:
+  callsign, name, place from the people section; code plug destinations
+  name a heard talk group).
+- **Picking a channel** (`app/cp_tune.c`): next section.
 - **Lookup order for a heard station:** the code plug's own
   destinations (a private contact), then the people section, then the
   talker alias / D-STAR / YSF / M17 callsign sent over the air.
@@ -439,7 +451,137 @@ Not built yet (firmware is not touched by this work). What it will need:
 - **DVDIR.BIN** (`crates/dvdir`) stays the hotspot's network directory
   (every reflector and master, for browsing). Code plug destinations are
   the user's own chosen ones, with hosts where the hotspot needs them.
-- **tx_guard** is unchanged: the code plug never widens what may be sent.
+- **tx_guard** still decides every key-up: the code plug can only narrow
+  what may be sent, never widen it.
+
+## On a channel and off it
+
+The radio is ON one code plug channel, or on the operator's own VFO, and
+the main screen says which: `CH 12 Q1RPT FM` in the bottom line (with
+`: receive only` when it is) and `CH 12` in VFO A's place. There is no
+third state and nothing about other channels is remembered. The rules, as
+built (`app/cp_tune.h`, `drivers/tx_guard.h` "A code plug channel"):
+
+**On a channel.** The pick sets the radio through its own setters only:
+frequency and mode, FM tone / TSQL / DCS and width, the DV codes and
+destination, D-STAR's UR, RPT1 and RPT2. The shift is the channel's own;
+DUP, SPLIT and dTX go off, their offsets and frequencies untouched. A
+key-up goes out exactly as the channel says or is refused with the
+reason, whoever keys (PTT, web, CI-V, TCI, an app, the keyer, a beacon);
+the same is checked again while it transmits.
+
+**Receive only.** A channel is receive only when its TX is OFF, its TX is
+in another band, or a part of it cannot be sent by the radio: a tone it
+does not have, or one to listen for and none to send; a DV code or
+destination; the slot of a DMR repeater; D-STAR's route; a D-STAR repeater
+whose input is on another frequency, until D-STAR duplex is bench-checked
+(`app/dr.h`); narrow FM; a DV mode still bench-locked (it would send the
+fixed codes). The pick says what could not be set.
+
+**Changed by hand on it** (mode, width, tone, SIMPLEX, a DV code or talk
+group, the D-STAR route): a change for now, on that channel. It is what a
+key-up sends from then on, it is saved in no file, and it is gone at the
+next pick or when the channel is left. In another mode the channel keeps
+its own shift. SIMPLEX by hand is talk around: transmit on the channel's
+receive frequency; after a pick that fails the channel is back with its own
+shift. DUP the other way, SPLIT and dTX are no part
+of a channel: a key-up with one of them is refused. REV does nothing on a
+channel; XFC held listens on the input. **A receive-only channel stays
+receive only, and the transmit rule stays, whatever is changed.**
+
+**Leaving.** The radio on any other frequency, however it got there
+(dial, keypad, band key, memory, scan, CI-V, web, an app), leaves the
+channel. The new frequency is kept. The mode is the one the source asked
+for; a source that names none (the dial, a band key's own frequency, a
+frequency-only CI-V, TCI or web command) gets the VFO's mode from before
+the pick. The operator's own settings from before the pick all come back:
+width, DUP / SIMPLEX, SPLIT, dTX, FM's tone, DV codes and destinations and
+the D-STAR route. Channel B picked from channel A keeps the settings from
+before A. A page that sets a D-STAR route of its own with its frequency
+(DR, DV MEMORY) keeps that route; while the radio transmits, or is still
+tuning to a pick, that page changes nothing and says so (`Not while
+transmitting: pick it again after`). A width asked together with the new
+frequency (a preset, CI-V) is the one it gets. RIT, XFC held, and another request for
+the same frequency do not leave. Leaving is one step: from the retune
+until the last setting is back every key-up is refused (`code plug channel
+being set or left`), so none sees the new frequency with the old settings
+or the other way round. Nothing is picked or left while the radio
+transmits. A pick the radio does not carry out puts everything back: on
+the channel before it if the radio is still there, else on the VFO.
+
+**Away from it** the channel's rules are over, on the same frequency by
+the dial too: an ordinary VFO, under the band plan, Transmit ON/OFF, the
+power cap and every other check of tx_guard as always. Published guides
+for DMR radios describe receive-only as a setting of one channel, not a
+block on a frequency; so is ours.
+
+### The transmit rule
+
+Each channel has one, as DMR radios do (AnyTone's "Busy Lock/TX Permit",
+Motorola's "Admit Criteria"). It can only refuse a key-up, after every
+other check has said yes; it never lets one through and never cuts a
+transmission that has started. It is asked with what the receiver really
+knows (`drivers/chan_busy.c`) and shares its reading and its words with
+SET > Function > Busy Lockout.
+
+| TXRULE | Refused | How the radio knows |
+|---|---|---|
+| `ALWAYS` (blank) | never | - |
+| `FREE` | while there is a signal: `busy channel` | FM: the squelch before the tone gate, so a signal with another tone counts, from SQL 1 up. Other modes: the S-meter over SQL, with SQL at its middle or above. DV modes: a call coming in as well |
+| `CCFREE` (DMR) | while the channel's own color code is heard: `the channel's color code is in use` | bursts decoded, for 1 s after the last. Another color code only: free. In another mode by hand: as `FREE` |
+
+**When the radio cannot tell, it refuses**, and says so: `cannot tell if
+the channel is free (SQL)`. A rule that let the key-up through then would
+promise what it does not do. That is: SQL fully open in FM; SQL below its
+middle in the other modes; the first 200 ms (color code: 500 ms) after
+tuning, a mode change or transmitting; for `CCFREE` a signal over SQL from
+which no color code is decoded, and any app without the DMR decoder. Also,
+for both rules, with no reading of the receiver: none from the DSP since
+the tuning, or none for 250 ms (as after `fm status off` on the console).
+
+`CCFREE` listens for the color code a key-up would send now. Changed by
+hand on the channel, the new one is listened for, from the start (500 ms).
+
+Known limits: **with SQL below its middle, `CCFREE` goes by what is decoded
+alone.** A signal it cannot decode (too weak, or not DMR: FM, another
+digital mode, a carrier) is then not seen, and the channel counts as free.
+With SQL at its middle or above such a signal is seen and refused, so set
+it there for `CCFREE`. A repeater that keeps sending its
+color code after a call counts as in use until it stops. A rule number the
+radio does not know is taken as `FREE`.
+
+### Restart, and the apps
+
+- The settings file never holds a channel's values. It holds the
+  operator's own VFO (frequency, mode and all of the settings above) as
+  before the pick, plus the channel's number (`cp_ch`) and a CRC of the
+  channel (`cp_crc`, firmware/docs/SETTINGS_MAP.md). Both are in one file,
+  checked and doubled as every setting is.
+- **At a start** (power-on, `restart`, a battery pull, the return from an
+  app) the radio is on that VFO with Transmit OFF, and every key-up is
+  refused until the channel is read from CODEPLUG.BIN and picked again as
+  any pick is. No code plug, no such channel, or a channel changed since:
+  the VFO, and the screen says `CH 12 is not in the code plug any more, or
+  was changed: on the VFO`. Tuned by the operator before it is back: his
+  VFO. A damaged settings file: defaults, no channel, Transmit OFF. So a
+  receive-only channel's frequency never comes back as a plain VFO: the
+  file does not have it as one.
+- **An app** started from a channel is told of it in the launch block
+  (`LT_CP`, `app/cp_kit.c`) and holds every key-up to it as ShackBox does.
+  Tuned elsewhere it leaves the channel for the rest of its run. An app
+  has none of a channel's DV codes: a DV key-up on a channel is refused
+  there. Transmit carried ON (Bruce, #109) needs the channel known: an app
+  whose block has no good record, or one built before this (nothing in its
+  header at byte 112, `APP_K_CP`, bit 1; bit 0, which development builds
+  before 2026-12-25 set, does not count), starts with Transmit OFF. No app starts
+  while a channel is being set or left. Back in ShackBox the channel is
+  picked again, unless the app left the radio on another frequency.
+- **Pages that borrow the radio** (antenna sweep, EMERGENCY, scout,
+  reference check, the DV repeater monitor) put it back on the channel, a
+  receive-only one still receive only, however soon they end: also before
+  the radio has left the channel, or while it is on its way back to it.
+  Every key-up is refused from then until it is there. The sweep skips the
+  steps that are refused.
 
 ## Data sources and their terms
 
@@ -490,6 +632,23 @@ to check them and make the card file.
 WFM is marked receive-only in the report. The radio's transmit guard
 checks every channel again when you key up, whatever the code plug says.
 
-**On the radio** (coming): MEMORY > CODE PLUG lists zones and channels;
-a site shows all its modes; the DV screens show the caller's name from
-the code plug's callsign database (it replaces IDS.BIN when present).
+**When it may transmit.** `TXRULE` in `CHANNELS.CSV`: leave it blank to
+transmit always; `FREE` transmits only when the channel is free; `CCFREE`
+(DMR) only when nobody is using the channel's color code. The radio needs
+SQL set to know: with SQL open it refuses and says `cannot tell if the
+channel is free (SQL)`.
+
+**On the radio.** MENU > DIGITAL > CODE PLUG lists zones and channels; a
+site shows all its modes; the DV screens show the caller's name from the
+code plug's callsign database (it replaces IDS.BIN when present).
+
+- Touch a channel to be on it. The screen shows `CH 12` and its name, and
+  the radio sends exactly what the channel says, or refuses and tells you
+  why.
+- Tune anywhere else and you are off it: your own mode, tone, shift and
+  D-STAR settings from before are back.
+- Something you change on a channel (another talk group, SIMPLEX) holds
+  until you pick a channel again or leave. It is not stored.
+- A receive-only channel never transmits while you are on it.
+- Switched off on a channel, the radio comes back on it, with Transmit
+  OFF as at every start.

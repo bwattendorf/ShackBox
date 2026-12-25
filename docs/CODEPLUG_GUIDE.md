@@ -118,14 +118,14 @@ Your channel list. The columns you will use most: `CH` (a number 1 to
 columns a given mode needs.
 
 ```
-CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
-1,Q1RPT FM,Q1RPT,FM,146.940,146.340,,,,,,100.0,100.0,,,,2 m repeater
-2,Q1RPT DMR TG9,Q1RPT,DMR,442.0125,447.0125,1/2,Local 9,LOCAL,,,,,,,,
-3,Q1RPT DV,Q1RPT,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,,,
-4,Q1RPT REF,Q1RPT,DV,145.130,144.530,,REF999 C,,Q1RPT  B,Q1RPT  G,,,,,,link to reflector
-10,Simplex 2m,,FM,146.520,,,,,,,,,,,,calling frequency
-11,NOAA WX,,WFM,162.550,OFF,,,,,,,,,,,
-13,UHF tone,,NFM,446.000,,,,,,,D023N,D023N,,,,DCS both ways
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT,TXRULE
+1,Q1RPT FM,Q1RPT,FM,146.940,146.340,,,,,,100.0,100.0,,,,2 m repeater,FREE
+2,Q1RPT DMR TG9,Q1RPT,DMR,442.0125,447.0125,1/2,Local 9,LOCAL,,,,,,,,,CCFREE
+3,Q1RPT DV,Q1RPT,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,,,,
+4,Q1RPT REF,Q1RPT,DV,145.130,144.530,,REF999 C,,Q1RPT  B,Q1RPT  G,,,,,,link to reflector,
+10,Simplex 2m,,FM,146.520,,,,,,,,,,,,calling frequency,
+11,NOAA WX,,WFM,162.550,OFF,,,,,,,,,,,,
+13,UHF tone,,NFM,446.000,,,,,,,D023N,D023N,,,,DCS both ways,
 ```
 
 What the common columns mean:
@@ -137,6 +137,11 @@ What the common columns mean:
   write an offset like `+0.6` or `-5`; write a whole frequency like
   `147.12`; or write `OFF` for a receive-only channel like a weather
   station.
+- `TXRULE` is when the channel may transmit: **blank** (or `ALWAYS`) any
+  time; `FREE` only when the channel is free; `CCFREE`, on a DMR channel,
+  only when nobody is using its color code. It can only refuse a key-up,
+  and needs the radio's SQL set: with SQL open the radio cannot tell, and
+  refuses.
 - `TXTONE` / `RXTONE` are for FM and NFM only: a CTCSS tone such as
   `100.0`, or a DCS code such as `D023N` (normal) or `D023I` (inverted).
   `TXTONE` is the tone you send to open a repeater;

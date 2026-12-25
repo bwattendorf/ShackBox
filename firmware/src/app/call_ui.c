@@ -19,6 +19,7 @@
 #include "call_ui.h"
 #include "dials.h"
 #include "ids.h"
+#include "cp_call.h"
 #include "keys.h"
 #include "layout.h"
 #include "popup.h"
@@ -132,6 +133,41 @@ static void from_lookup(const struct call_entry *e, struct desc *d)
     }
 }
 
+/* a call's RADIO_* mode (CALL_* is the DSP's) */
+static int radio_of(int mode)
+{
+    switch (mode) {
+    case CALL_DSTAR:  return RADIO_DV;
+    case CALL_DMR:    return RADIO_DMR;
+    case CALL_YSF:    return RADIO_YSF;
+    case CALL_P25:    return RADIO_P25;
+    case CALL_M17:    return RADIO_M17;
+    case CALL_NXDN48: return RADIO_NXDN48;
+    default:          return RADIO_NXDN96;
+    }
+}
+
+/* the code plug's word on the caller (cp_call.h: its own contact, then
+ * its people): CPW_*; CPW_YES with the callsign, name and place in @d (a
+ * name or place @d has already, the D-STAR suffix or message, kept) */
+static int from_codeplug(const struct call_entry *e, struct desc *d)
+{
+    struct cp_who w;
+    int id = e->mode == CALL_DMR || e->mode == CALL_P25 || e->mode == CALL_NXDN48 || e->mode == CALL_NXDN96;
+    int r = cp_call_get(radio_of(e->mode), id ? e->src : 0, id ? "" : e->text[CALL_T_SRC], &w);
+
+    if (r == CPW_YES) {
+        char sfx[sizeof d->name];
+
+        lv_snprintf(sfx, sizeof sfx, "%s", d->name);
+        lv_snprintf(d->caller, sizeof d->caller, "%s", w.call);
+        lv_snprintf(d->name, sizeof d->name, "%s%s%s", w.name, w.name[0] && sfx[0] ? "  " : "", sfx);
+        if (!d->place[0])
+            lv_snprintf(d->place, sizeof d->place, "%s", w.place);
+    }
+    return r;
+}
+
 static void describe(const struct call_entry *e, struct desc *d)
 {
     const char (*t)[CALL_TEXT_MAX + 1] = e->text;
@@ -146,7 +182,20 @@ static void describe(const struct call_entry *e, struct desc *d)
 
         if (!e->have_ids)
             break;
-        if (e->src && e->mode != CALL_NXDN48 && e->mode != CALL_NXDN96 && lookup(e->src, &in)) {
+        int cp = e->src ? from_codeplug(e, d) : CPW_NO;
+
+        if (cp == CPW_YES) {
+            lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
+        } else if (cp != CPW_IDS && e->src) {
+            /* not in the code plug (or not yet): what the call sends, its
+             * talker alias, else the ID; IDS.BIN is not asked */
+            if (t[CALL_T_ALIAS][0]) {
+                lv_snprintf(d->caller, sizeof d->caller, "%s", t[CALL_T_ALIAS]);
+                lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
+            } else {
+                lv_snprintf(d->caller, sizeof d->caller, "%lu", (unsigned long)e->src);
+            }
+        } else if (e->src && e->mode != CALL_NXDN48 && e->mode != CALL_NXDN96 && lookup(e->src, &in)) {
             lv_snprintf(d->caller, sizeof d->caller, "%s", in.callsign);
             lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
             lv_snprintf(d->name, sizeof d->name, "%s", in.name);
@@ -161,6 +210,15 @@ static void describe(const struct call_entry *e, struct desc *d)
         else
             lv_snprintf(d->dst, sizeof d->dst, e->flags & CALL_GROUP ? tr(STR_CALL_TG) : ARROW " %lu",
                         (unsigned long)e->dst);
+        {
+            char tg[17];                /* the talk group's name, from the code plug's destinations */
+
+            if ((e->flags & (CALL_GROUP | CALL_ALL)) == CALL_GROUP && cp_call_tg(radio_of(e->mode), e->dst, tg)) {
+                int n = lv_strlen(d->dst);
+
+                lv_snprintf(d->dst + n, sizeof d->dst - n, " %s", tg);
+            }
+        }
         if (e->mode == CALL_DMR)
             lv_snprintf(d->extra, sizeof d->extra, "TS%d " DOT " CC%d", e->x1, e->x2);
         else if (e->mode == CALL_P25)
@@ -186,6 +244,8 @@ static void describe(const struct call_entry *e, struct desc *d)
             lv_snprintf(d->place, sizeof d->place, "\"%s\"", t[CALL_T_MSG]);
             d->place_msg = 1;
         }
+        if (t[CALL_T_SRC][0])
+            (void)from_codeplug(e, d);  /* the station's name and place, MY as sent kept if not found */
         break;
     default: {                          /* YSF, M17: the callsigns; FreeDV's text */
         const char *s = t[CALL_T_DST];
@@ -195,6 +255,8 @@ static void describe(const struct call_entry *e, struct desc *d)
         lv_snprintf(d->caller, sizeof d->caller, "%s", t[CALL_T_SRC]);
         /* YSF's "**********" is everyone, as M17's "ALL" */
         lv_snprintf(d->dst, sizeof d->dst, "%s", t[CALL_T_DST][0] && !*s ? tr(STR_CALL_ALL) : t[CALL_T_DST]);
+        if ((e->mode == CALL_YSF || e->mode == CALL_M17) && t[CALL_T_SRC][0])
+            (void)from_codeplug(e, d);
         break;
     }
     }

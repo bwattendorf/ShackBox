@@ -70,8 +70,11 @@ struct dv_heard {
     uint32_t src, dst;
     int group;                          /* dst is a talk group */
     char src_call[DVF_CALL_LEN], dst_call[DVF_CALL_LEN];   /* YSF, M17; "" none */
+    uint32_t codes;                     /* times a code was decoded, the same one too (radio.h radio_dmr_cc) */
 };
 extern struct dv_heard dv_heard[DVF_N];
+/* DMR's color codes decoded so far, counted; *@cc the last, -1 none (the radio task: radio_dmr_cc) */
+uint32_t dvf_dmr_codes(int *cc);
 
 void dvf_heard_code(int mode, int code);
 void dvf_heard_ts(int ts);              /* DMR: 1 or 2 */

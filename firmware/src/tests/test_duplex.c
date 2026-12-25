@@ -461,6 +461,108 @@ static void saved(void)
     CHECK_EQ((int)offsetof(struct settings, pad886), 886);
 }
 
+/* a code plug channel's own shift (tx_guard_cp_put) */
+static uint32_t mic_tx(uint32_t hz)
+{
+    struct duplex_tx t;
+
+    duplex_plan(TXG_SRC_MIC, RADIO_FM, hz, hz, &t);
+    return t.tx_hz;
+}
+
+static void channel(uint32_t hz, uint32_t tx_hz)
+{
+    const struct tx_guard_cp_ch c = { .hz = hz, .tx_hz = tx_hz, .mode = RADIO_FM };
+
+    tx_guard_cp_put(&c);
+}
+
+static void channel_own(void)
+{
+    struct settings s;
+    uint32_t to = 0;
+    int d = -1;
+
+    fresh();
+    /* -1 MHz on 146.800 alone, the band's 600 kHz everywhere else; no DUP
+     * set; in its own mode only */
+    channel(MHZ(146.80), MHZ(145.80));
+    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(145.80));
+    CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.80), &d), DUP_MINUS);
+    CHECK_EQ(d, 0);                                     /* not the Auto Repeater's */
+    CHECK_EQ(duplex_dir_at(RADIO_USB, MHZ(146.80), 0), DUP_SIMPLEX);
+    CHECK_EQ(duplex_dir_at(RADIO_DV, MHZ(146.80), 0), DUP_SIMPLEX);
+    CHECK_EQ(duplex_dir_at(RADIO_USB, MHZ(146.94), 0), DUP_SIMPLEX);
+    CHECK_EQ(mic_tx(MHZ(146.94)), MHZ(146.34));
+    CHECK_EQ(mic_tx(MHZ(146.80) - 10), MHZ(146.20) - 10);       /* one step off it: the VFO's */
+    CHECK_EQ(mic_tx(MHZ(146.80) + 10), MHZ(146.20) + 10);
+    duplex_set(DUP_MINUS);                              /* its own direction by hand: its offset */
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(145.80));
+    CHECK_EQ(mic_tx(MHZ(145.80)), MHZ(145.20));         /* DUP- on the input by hand: the band's */
+    duplex_set(DUP_PLUS);                               /* the other: the operator's (tx_guard refuses it there) */
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(147.40));
+    CHECK_EQ(duplex_by_hand(), 0);
+    duplex_set(DUP_SIMPLEX);                            /* SIMPLEX by hand: talk around */
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(146.80));
+    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
+    CHECK_EQ(duplex_by_hand(), 1);
+    duplex_store(&s);                                   /* in no file: a restart has the channel's shift */
+    CHECK_EQ(s.dup_dir, 0);
+    duplex_load(&s);
+    CHECK_EQ(duplex_by_hand(), 0);
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(145.80));
+    duplex_set(DUP_SIMPLEX);
+    duplex_clear();
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(145.80));
+    CHECK_EQ(mic_tx(MHZ(146.97)), MHZ(146.37));         /* off the channel: the Auto Repeater's, as ever */
+    CHECK_EQ(mic_tx(MHZ(145.80)), MHZ(145.80));         /* its input: simplex */
+    /* REV: tuning leaves a channel, so none there */
+    to = 5;
+    d = 7;
+    CHECK_EQ(duplex_reverse(RADIO_FM, MHZ(146.80), &to, &d), -1);
+    CHECK_EQ(to, 5u);
+    CHECK_EQ(d, 7);
+    /* the operator's own bytes never the channel's */
+    memset(&s, 0, sizeof s);
+    duplex_store(&s);
+    CHECK_EQ(s.dup_dir | s.dup_offset_khz[DUP_BAND_2M], 0);
+    /* the band's offset set by hand: the other frequencies', never the channel's */
+    CHECK_EQ(duplex_set_offset(DUP_BAND_2M, KHZ(700)), 0);
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(145.80));
+    CHECK_EQ(mic_tx(MHZ(146.70)), MHZ(146.00));
+    /* a simplex channel in the Auto Repeater's range: no shift there, the
+     * Auto Repeater ON by hand too; the channel before it: the VFO's */
+    fresh();
+    CHECK_EQ(mic_tx(MHZ(146.94)), MHZ(146.34));
+    channel(MHZ(146.94), MHZ(146.94));
+    CHECK_EQ(duplex_auto_on(), 1);
+    CHECK_EQ(mic_tx(MHZ(146.94)), MHZ(146.94));
+    CHECK_EQ(mic_tx(MHZ(146.97)), MHZ(146.37));
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(146.20));
+    duplex_set_auto(DUP_AUTO_ON);
+    CHECK_EQ(mic_tx(MHZ(146.94)), MHZ(146.94));
+    /* the same output picked again with another input: that one */
+    channel(MHZ(146.80), MHZ(146.10));
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(146.10));
+    CHECK_EQ(duplex_offset_at(0), 0u);
+    /* off it, on its own frequency: the operator's */
+    channel(0, 0);
+    CHECK_EQ(mic_tx(MHZ(146.80)), MHZ(146.20));
+    CHECK_EQ(duplex_reverse(RADIO_FM, MHZ(146.80), &to, &d), 0);
+    CHECK_EQ(to, MHZ(146.20));
+    /* REV off a channel: the Auto Repeater's direction back is not left set */
+    CHECK_EQ(duplex_reverse(RADIO_FM, MHZ(146.97), &to, &d), 0);
+    duplex_set_reverse(RADIO_FM, to, d);
+    CHECK_EQ(to, MHZ(146.37));
+    CHECK_EQ(mic_tx(to), MHZ(146.97));
+    CHECK_EQ(duplex_reverse(RADIO_FM, to, &to, &d), 0);
+    CHECK_EQ(to, MHZ(146.97));
+    duplex_set_reverse(RADIO_FM, to, d);
+    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
+    fresh();
+}
+
 /* the power-on state */
 static void power_on(void)
 {
@@ -559,6 +661,7 @@ int main(void)
     reverse();
     saved();
     power_on();
+    channel_own();
     console();
     return check_done("test_duplex");
 }

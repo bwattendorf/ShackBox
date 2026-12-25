@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cw_key.h"
+#include "cp_tune.h"
 #include "dsp.h"
 #include "gen_tx.h"
 #include "lib.h"
@@ -44,6 +45,7 @@ static struct {
     int i;                              /* the step */
     uint32_t was_hz;
     int was_mode;
+    uint16_t cp_from;                   /* the code plug channel it started from (cp_tune.h) */
     TickType_t t0;
 } w;
 
@@ -311,6 +313,7 @@ static void begin(void)
     }
     w.was_hz = radio.hz;
     w.was_mode = radio.mode;
+    w.cp_from = cp_tune_from();
     state = SWEEP_RUNNING;
     LOGI("%d steps, %lu..%lu Hz", n_pts, (unsigned long)pts[0].hz, (unsigned long)pts[n_pts - 1].hz);
     tune(0);
@@ -325,7 +328,7 @@ static void next(void)
             finish(SWEEP_END_LOW);
             return;
         }
-    } else {
+    } else if (w.mark != SWEEP_MARK_NONE) {     /* (one skipped says nothing) */
         w.lows = 0;
     }
     if (w.i + 1 < n_pts) {
@@ -392,6 +395,11 @@ void sweep_poll(void)
             break;
         if (radio.hz != pts[w.i].hz || radio.mode != RADIO_CW) {
             finish(SWEEP_END_TUNE);     /* moved meanwhile */
+            break;
+        }
+        if (tx_guard_cp_why(radio.hz, radio.mode, 0) != TXG_OK) {
+            mark(SWEEP_MARK_NONE, 0);   /* on a code plug channel's frequency still: never keyed there */
+            next();
             break;
         }
         r = tx_guard_freq(radio.hz, radio.mode, 0);
@@ -503,7 +511,7 @@ void sweep_poll(void)
         if ((!radio_tx.on && radio_want_tx < 0) || since() > pdMS_TO_TICKS(SWEEP_OFF_MS + SWEEP_ID_MS)) {
             if (tx_guard_latched() == TXG_HIGH_SWR)
                 tx_guard_sweep_clear_swr();     /* its own trip only (the ID's, a last step's) */
-            if (w.was_hz)
+            if (w.was_hz && !cp_tune_home(w.cp_from, w.was_hz, w.was_mode))
                 radio_request(w.was_hz, w.was_mode);    /* the radio as it was */
             tx_guard_sweep_end();
             gen_tx_disarm(GEN_TX_SWEEP);

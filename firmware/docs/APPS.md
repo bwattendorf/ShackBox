@@ -121,8 +121,10 @@ one left by an earlier start among them, is ignored whole. A record of an
 unknown kind is skipped by its length, so old apps and new ShackBoxes work
 together. The block is RAM only and used once.
 
-Nothing about transmit is in it, on either side: no record can turn
-Transmit ON, raise a power or key the radio (tests/test_launch_tx.c).
+No record can turn Transmit ON, raise a power or key the radio, on either
+side (tests/test_launch_tx.c). One can only refuse: `LT_CP` (24 bytes, no
+other length taken), the code plug channel ShackBox is on, to which every
+key-up in the app is held (docs/CODEPLUG.md "Restart, and the apps").
 Transmit still comes only with the hand-over, as described below.
 
 The app's side is `apps/kit/kit_launch.h`. From the USB console:
@@ -140,7 +142,11 @@ app: a power-on, a second start on the same hand-over, or a hand-over
 without them starts with Transmit OFF and the test FPGA refused, as
 ShackBox does. The bench locks are not carried: unlock them on the app's
 own USB console (`gen_tx unlock xara`, `gen_tx unlock freedv`) as in
-APP.BIN. One exception: FREEDV.BIN saves FreeDV's sub-mode
+APP.BIN. With the radio on a code plug channel the app must know of it: it
+says it reads `LT_CP` with bit 1 of the word at byte 112 of its header
+(`APP_K_CP`, tools/mkboot.py; bit 0 is spent: development builds set it for
+another rule); one that does not (built before 2026-12-25),
+or whose block has no good record, starts with Transmit OFF. One exception: FREEDV.BIN saves FreeDV's sub-mode
 (700D/700E/1600, byte 864), which ShackBox itself kept there when FreeDV
 was in APP.BIN (docs/FREEDV.md).
 

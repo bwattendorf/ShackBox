@@ -57,6 +57,7 @@ const char *app_image_check(const uint8_t *head, uint32_t file_size, uint32_t li
     if (flags & ~APP_F_KNOWN)
         return "made for a newer ShackBox";
     out->flags = flags;
+    out->knows = le32(head + APP_KNOWS_AT);
     out->load = le32(head + 12);
     out->size = le32(head + 16);
     out->entry = le32(head + 20);

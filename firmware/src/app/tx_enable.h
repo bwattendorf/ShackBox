@@ -41,11 +41,14 @@ void tx_enable_max_text(char *t, int size);
  * locks, unlocked again on the app's own USB console). */
 #define TX_CARRY_ON   1                 /* = HANDOVER_TX_ON */
 #define TX_CARRY_FPGA 2                 /* = HANDOVER_TX_FPGA */
+#define TX_CARRY_CP   4                 /* = HANDOVER_TX_CP: the radio is on a code plug channel */
 /* ShackBox, at the hand-over: TX_CARRY_ON if Transmit is ON, TX_CARRY_FPGA
- * if transmit on the test FPGA is allowed now; 0 neither */
+ * if transmit on the test FPGA is allowed now, TX_CARRY_CP if the radio is
+ * on a code plug channel; 0 none */
 int tx_enable_carry(void);
 /* the app, once the card is read: as tx_enable_load (Transmit OFF, Max TX
- * Power saved), then Transmit ON only if @carried has TX_CARRY_ON */
+ * Power saved), then Transmit ON only if @carried has TX_CARRY_ON, and, with
+ * TX_CARRY_CP, only if the channel is known here (app/cp_kit.h, first) */
 void tx_enable_load_carried(const struct settings *s, int carried);
 /* the app, once its test FPGA is running (tx_guard_test_fpga(1), which
  * refuses it again): allowed only if @carried has TX_CARRY_FPGA. 1 if

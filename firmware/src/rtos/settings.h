@@ -635,10 +635,16 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..932: free, saved as 0. Kept for the branches that take bytes
-     * after VOX's (dsbsq): each takes its bytes from this padding at its
-     * merge, so the bytes below never move */
-    uint8_t pad900[33];
+    uint8_t pad900[24];                 /* 900..923: free, saved as 0 */
+    /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
+     * CRC-32 of it 924, its number 928 (0, every file before it and a
+     * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if
+     * it is there and still the same; every other field in the file is the
+     * operator's own, never the channel's (settings_card). settings_set
+     * never takes them from its copy, a settings copy loaded neither */
+    uint32_t cp_crc;
+    uint16_t cp_ch;
+    uint8_t pad930[3];                  /* 930..932: free, saved as 0 */
     /* 933 SET > Display > Language (app/lang_card.h): exactly
      * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
      * anything else (every file before it, a reset, another branch's
@@ -723,6 +729,11 @@ void settings_load(void);
 /* any task: 1 once settings_load has read the card (its file, or the
  * defaults for none) and the settings hold it; 0 before, and with no card */
 int settings_ready(void);
+/* any task's, or 0: the settings as the file is to have them, called on the
+ * copy about to be written (never in one loaded: settings_held), in a
+ * critical section. app/cp_tune.c's: on a code plug channel the operator's
+ * own, not the channel's */
+extern void (*volatile settings_card)(struct settings *s);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */

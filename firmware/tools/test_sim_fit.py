@@ -4,6 +4,12 @@
 script's "fit" (src/sim/fit.c): no key may lie partly off the screen, no
 text may be covered by a box drawn over it.
 
+The code plug's channel and messages (sim/scripts/cp_channel.txt,
+src/sim/cp_texts.c) with "fit text" too, no text cut off, in English and in
+Japanese: a card made here with a channel to come back to and no code plug, and
+for Japanese src/ui/lang/ja.txt with a font made from LVGL's own copy of
+Noto Sans SC (its letters as wide as Noto Sans JP's).
+
     python3 tools/test_sim_fit.py [OUT]
 
 Needs the simulator (python3 build.py --sim, or make -C src sim); without
@@ -14,13 +20,23 @@ exit status 1 on a failure.
 """
 import pathlib
 import re
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SIM = REPO / "src" / "build" / "sim" / "shackbox-sim"
 SCRIPT = REPO / "sim" / "scripts" / "fit_pages.txt"
+
+CP_SCRIPT = REPO / "sim" / "scripts" / "cp_channel.txt"
+JA = REPO / "src" / "ui" / "lang" / "ja.txt"
+FONT = REPO / "src/third_party/lvgl/demos/multilang/assets/fonts/NotoSansSC-Medium.otf"
+LANG_AT, LANG_CARD = 933, 0x5A          # src/rtos/settings.h lang_card, LANG_SAVED_CARD
+CP_CRC_AT, CP_CH_AT = 924, 928          # ... cp_crc, cp_ch
+SETTINGS_SIZE = 972
 
 checks = failed = 0
 
@@ -50,6 +66,46 @@ def pages(out):
     return found
 
 
+def cp_card(ja):
+    """a card's folder: on channel 60000 at the last switch-off, and Japanese chosen (@ja)"""
+    d = pathlib.Path(tempfile.mkdtemp(prefix="sim_cp_"))
+    (d / "IC-705").mkdir()
+    s = bytearray(SETTINGS_SIZE)
+    struct.pack_into("<I", s, CP_CRC_AT, 0x12345678)
+    struct.pack_into("<H", s, CP_CH_AT, 60000)
+    if ja:
+        s[LANG_AT] = LANG_CARD
+    (d / "IC-705" / "SETTINGS.BIN").write_bytes(
+        b"IC705SET" + struct.pack("<HHII", 3, len(s), 1, zlib.crc32(s)) + s)
+    if ja:
+        shutil.copy(JA, d / "IC-705" / "LANG.TXT")
+        r = subprocess.run([sys.executable, str(REPO / "tools" / "lang_font.py"), str(FONT), str(JA),
+                            str(d / "IC-705" / "LANG.FNT")], capture_output=True, text=True)
+        ok(r.returncode == 0, "the Japanese font (%s)" % (r.stdout + r.stderr).strip()[-300:])
+    return d
+
+
+def cp_texts(out_dir):
+    """the code plug's messages, all of them readable, in both languages"""
+    n_notes = {}
+    for lang in ("en", "ja"):
+        card = cp_card(lang == "ja")
+        text = (JA if lang == "ja" else JA.with_name("en.txt")).read_text(encoding="utf-8")
+        none = re.search(r"^CP_NOTE=(.*)$", text, re.M).group(1)
+        r = subprocess.run([str(SIM), "-c", str(card), "-o", "%s/cp_%s" % (out_dir, lang), str(CP_SCRIPT)],
+                           capture_output=True, text=True, timeout=600)
+        shutil.rmtree(card)
+        ok(r.returncode == 0, "cp_channel.txt ran, %s (%s)" % (lang, r.stderr.strip()[-300:]))
+        ok("cptexts: %s\n" % none in r.stdout, "the messages are in %s" % lang)
+        found = pages(r.stdout)
+        want = re.findall(r"^echo page (\S+)", CP_SCRIPT.read_text(), re.M)
+        ok(len(want) >= 7 and all(p in found for p in want), "cp_channel.txt's pages, %s" % lang)
+        n_notes[lang] = sum(p.startswith("cp:") for p in found)
+        for p, (n, lines) in found.items():
+            ok(n == 0, "%s, %s: %s faults%s" % (p, lang, n, "".join("\n  " + x for x in lines)))
+    ok(n_notes["en"] >= 50 and n_notes["en"] == n_notes["ja"], "every message shown (%s)" % n_notes)
+
+
 def main():
     if not SIM.exists():
         ok(False, "the simulator is not built (%s): make -C src sim" % SIM)
@@ -65,7 +121,10 @@ def main():
         n, lines = found.get(p, (None, []))
         ok(n is not None, "%s: checked" % p)
         ok(n == 0, "%s: %s faults%s" % (p, n, "".join("\n  " + x for x in lines)))
+    cp_texts(out_dir)
     # the check itself: what it reports is parsed (a made-up output)
+    ok(pages("page cp:LOST:note\nfit: cut off 1,2-3,4 \"x\"\nfit: 1 faults\n") ==
+       {"cp:LOST:note": (1, ['fit: cut off 1,2-3,4 "x"'])}, "a text cut off read")
     sample = "page a\nfit: off screen 1,2-3,300 \"\"\nfit: 1 faults\npage b\nfit: 0 faults\n"
     ok(pages(sample) == {"a": (1, ['fit: off screen 1,2-3,300 ""']), "b": (0, [])}, "the output read")
     print("shots in %s" % out_dir)

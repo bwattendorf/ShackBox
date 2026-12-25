@@ -38,6 +38,24 @@ void radio_request(uint32_t hz, int mode)
         radio.mode = mode;
 }
 
+/* cp_tune.c's for a page that borrows the radio: from channel @from_ch (0
+ * the operator's VFO), and back on it there, not by radio_request */
+static uint16_t from_ch;
+static int homes;
+static uint32_t home_hz;
+static int home_mode;
+uint16_t cp_tune_from(void) { return from_ch; }
+int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
+{
+    CHECK_EQ(ch, from_ch);
+    if (!ch)
+        return 0;
+    homes++;
+    home_hz = hz;
+    home_mode = mode;
+    return 1;
+}
+
 void settings_get(struct settings *s)
 {
     lib_memset(s, 0, sizeof *s);
@@ -595,6 +613,24 @@ static void glue(void)
         CHECK_EQ(requests, r0);         /* nothing tuned: the new frequency stays */
         CHECK_EQ(radio.hz, 1850000);
         CHECK_EQ(scout_asked, 0);
+    }
+
+    /* started on a code plug channel: back on it, not on its frequency alone */
+    {
+        int r0;
+
+        radio.mode = RADIO_FM;
+        radio.hz = 146520000;
+        from_ch = 7;
+        CHECK_EQ(homes, 0);
+        CHECK_EQ(scout_run_start(), SCOUT_OK);
+        r0 = requests;
+        scout_run_stop(SCOUT_END_STOP);
+        CHECK_EQ(homes, 1);
+        CHECK_EQ(home_hz, 146520000);
+        CHECK_EQ(home_mode, RADIO_FM);
+        CHECK_EQ(requests, r0);
+        from_ch = 0;
     }
 
     /* the FT8 (or WSPR) page opened (menu_ui.c stop_scout): stopped, the
