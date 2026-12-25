@@ -32,6 +32,7 @@
 #define STARTUP_CW_H
 
 #include <stdint.h>
+#include "input.h"
 #include "settings.h"
 
 /* the default text: SET > My Station's call for the token (Bruce 2026-12-20:
@@ -109,7 +110,9 @@ const char *startup_cw_why_text(enum startup_cw_why why);
 
 /* the gui task */
 void startup_cw_poll(uint32_t now_ms);  /* every tenth of a second */
-void startup_cw_input(void);            /* any key, dial or touch (show_input) */
+/* any key, dial or touch (show_input); the AF knob is let be: turned up to
+ * hear the greeting better, it only sets the volume */
+void startup_cw_input(const struct input_event *e);
 int startup_cw_playing(void);           /* 1 while the greeting sounds */
 enum startup_cw_state { SCW_S_WAIT, SCW_S_PLAYING, SCW_S_DONE };
 enum startup_cw_state startup_cw_state(void);

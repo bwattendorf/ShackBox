@@ -1121,9 +1121,9 @@ PC-tested, radio check pending.
 radio's local date, from the GPS), a greeting in Morse at switch-on,
 through the **speaker only**, at 20 WPM. The default text is
 `HAPPY HOLIDAYS DE {MYCALL}` (your call from SET > My Station; with no
-call set, just "HAPPY HOLIDAYS"); the text key changes it. Any key, dial,
-touch or PTT stops it. It never keys the radio. Status: **PC-tested,
-radio check pending** (not yet heard on a radio).
+call set, just "HAPPY HOLIDAYS"); the text key changes it. Any key, dial
+(but AF, the volume), touch or PTT stops it. It never keys the radio. Status: **Tested on
+the radio** (heard after a power-on, December 2026).
 
 ![SET > Display](../site/manual/img/set-display.png)
 

@@ -262,7 +262,7 @@ MORSE's side tone line.
   plays it); a key, dial or touch before it starts; the MORSE page open.
 - **No start-up delay:** the gui task looks every 0.1 s and starts it
   2.5 s after the radio is tuned (the start screen gone).
-- **Stops at once** on any key, dial or touch, the PTT (microphone or
+- **Stops at once** on any key, dial (but AF, the volume) or touch, the PTT (microphone or
   Bluetooth headset), the KEY jack's paddle (read in CW modes), or any
   transmission; it does not come back until the next power-up.
 

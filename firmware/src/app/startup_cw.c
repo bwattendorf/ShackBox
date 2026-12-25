@@ -4,6 +4,7 @@
 #include "lib.h"
 #include "log.h"
 #include "apps.h"
+#include "dials.h"
 #include "gps.h"
 #include "morse_play.h"
 #include "radio.h"
@@ -225,8 +226,10 @@ static void done(enum startup_cw_why why)
         LOGI("start-up Morse not played: %s", startup_cw_why_text(why));
 }
 
-void startup_cw_input(void)
+void startup_cw_input(const struct input_event *e)
 {
+    if (e->type == INPUT_DIAL && e->id == DIAL_AF)
+        return;
     if (sc.state == SCW_S_WAIT) {
         sc.touched = 1;
     } else if (sc.state == SCW_S_PLAYING) {

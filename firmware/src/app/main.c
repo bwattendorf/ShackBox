@@ -209,7 +209,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
                 LOGI("first input since the start: the screen");
         }
         apo_last = now_ms();
-        startup_cw_input();             /* the start-up greeting: not, or no more (startup_cw.h) */
+        startup_cw_input(&e);           /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
             continue;
         radio_ui_input(&e);

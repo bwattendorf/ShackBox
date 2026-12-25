@@ -25,6 +25,9 @@
 #include <stdlib.h>
 #include "rtos.h"
 #include "host.h"
+#include "dials.h"
+#include "input.h"
+#include "keys.h"
 #include "../app/morse_play.c"
 #include "../app/startup_cw.c"
 #include "tx_guard.h"
@@ -152,6 +155,10 @@ static int day_no(int y, int mo, int d)
         n += mdays[k - 1] + (k == 2 && y % 4 == 0);
     return n + d - 1;
 }
+
+static const struct input_event a_key = { .type = INPUT_KEY, .id = KEY_EXIT, .value = 1 };
+static const struct input_event af_turn = { .type = INPUT_DIAL, .id = DIAL_AF, .value = 1 };
+static const struct input_event multi_turn = { .type = INPUT_DIAL, .id = DIAL_MULTI, .value = 1 };
 
 static void test_date(void)
 {
@@ -475,7 +482,7 @@ static void stop_by(int how)
     run_ms(STARTUP_CW_SETTLE_MS + 1500);
     CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
     switch (how) {
-    case 0: startup_cw_input(); break;                  /* a key, dial or touch (show_input) */
+    case 0: startup_cw_input(&a_key); break;                  /* a key, dial or touch (show_input) */
     case 1: morse_play_cut(); break;                    /* the PTT (main.c: radio_ptt_held) */
     case 2: CHECK_EQ(morse_play_paddle(1, 1), 1); break; /* the paddle: passed on, as ever */
     case 3: radio_tx.on = 1; break;                     /* transmitting (some other way) */
@@ -526,7 +533,7 @@ static void test_left_out(void)
     offset_q = -20;
     run_ms(STARTUP_CW_SETTLE_MS + 500);
     CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
-    startup_cw_input();
+    startup_cw_input(&a_key);
     /* no clock at all: waited for, then left out, silent */
     power_up(2026, 12, 24, 12, 0);
     gps.time_ok = clock_on = 0;
@@ -551,7 +558,20 @@ static void test_left_out(void)
     gps.time_ok = clock_on = 1;
     run_ms(500);
     CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
-    startup_cw_input();
+    startup_cw_input(&a_key);
+    /* the AF knob, before it and while it plays: the volume, no more (HW
+     * 2026-12-25: turned up to hear it, it stopped); another dial stops it */
+    power_up(2026, 12, 25, 20, 0);
+    radio_up();
+    startup_cw_input(&af_turn);
+    run_ms(STARTUP_CW_SETTLE_MS + 500);
+    CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
+    startup_cw_input(&af_turn);
+    run_ms(200);
+    CHECK_EQ(startup_cw_state(), SCW_S_PLAYING);
+    CHECK(morse_play_greeting());
+    startup_cw_input(&multi_turn);
+    CHECK_EQ(startup_cw_state(), SCW_S_DONE);
     /* AF 0, the headset alone, back from an app, touched first, OFF */
     power_up(2026, 12, 24, 12, 0);
     radio_up();
@@ -571,7 +591,7 @@ static void test_left_out(void)
     power_up(2026, 12, 24, 12, 0);
     radio_up();
     run_ms(1000);
-    startup_cw_input();
+    startup_cw_input(&a_key);
     run_ms(STARTUP_CW_SETTLE_MS);
     CHECK_EQ(startup_cw_last_why(), SCW_TOUCHED);
     power_up(2026, 12, 24, 12, 0);
