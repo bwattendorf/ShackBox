@@ -22,6 +22,7 @@
 #include "radio.h"
 #include "shackbox_acars.h"
 #include "shackbox_ais.h"
+#include "shackbox_bpsk1200.h"
 #include "shackbox_dpmr.h"
 #include "shackbox_aprs.h"
 #include "shackbox_ardop.h"
@@ -2408,4 +2409,111 @@ int sbx_macro_expand_in(void *work, int mode, int slot, const struct sbx_macro_c
     if (at)
         *at = -1;
     return SBX_MACRO_E_WORK;
+}
+
+/* -------------------------------------- 1200 bit/s BPSK satellite telemetry
+ * (CUBESAT.BIN). Made-up frames from a made-up call (N0CALL-11); no real
+ * satellite. The carrier locks after a couple of seconds and a few frames
+ * come in, with a slowly moving offset (fake Doppler). Receive only. */
+static int bp_on, bp_i;
+static uint32_t bp_next, bp_syms, bp_frames, bp_start;
+static const char *const BPSK_HEARD[] = {
+    "N0CALL-11>CQ:1200 BPSK TEST FRAME",
+    "N0CALL-11>BEACON:BAT 7.42V TEMP +21C MODE SAFE",
+    "N0CALL-11>TLM:SEQ 00123 SOL 102 RSSI -98",
+    "N0CALL-11>CQ:73 DE N0CALL-11",
+};
+#define BPSK_N ((int)(sizeof BPSK_HEARD / sizeof BPSK_HEARD[0]))
+
+int sbx_bpsk1200_init(int rate_hz, int centre_hz, int scrambled)
+{
+    (void)centre_hz;
+    (void)scrambled;
+    if (rate_hz != 8000 && rate_hz != 12000 && rate_hz != 16000 && rate_hz != 24000 && rate_hz != 48000)
+        return -1;
+    bp_on = 1;
+    bp_i = 0;
+    bp_start = sim_ms;
+    bp_next = sim_ms + 2500;
+    bp_syms = bp_frames = 0;
+    return 0;
+}
+
+void sbx_bpsk1200_set_loop_bw(int hz)
+{
+    (void)hz;
+}
+
+void sbx_bpsk1200_reset(void)
+{
+    bp_i = 0;
+    bp_next = sim_ms + 2500;
+}
+
+void sbx_bpsk1200_push(const int16_t *x, int n)
+{
+    (void)x;
+    if (n > 0)
+        bp_syms += (uint32_t)(n / 13);  /* about 1200 symbols a second at 16 kHz */
+}
+
+static int bp_due(void)
+{
+    return bp_on && bp_i < BPSK_N && (int32_t)(sim_ms - bp_next) >= 0;
+}
+
+int sbx_bpsk1200_waiting(void)
+{
+    return bp_due() ? 1 : 0;
+}
+
+int sbx_bpsk1200_locked(void)
+{
+    return bp_on && (int32_t)(sim_ms - (bp_start + 1500)) >= 0 ? 1 : 0;
+}
+
+int sbx_bpsk1200_offset_dhz(void)
+{
+    return 2210 - (int)((sim_ms - bp_start) / 100 % 240);        /* +221.0 Hz drifting down */
+}
+
+void sbx_bpsk1200_counts(struct sbx_bpsk1200_counts *out)
+{
+    out->symbols = bp_syms;
+    out->frames = bp_frames;
+    out->dropped = 0;
+    out->locks = sbx_bpsk1200_locked() ? 1u : 0u;
+}
+
+int sbx_bpsk1200_read_frame(uint8_t *out, int cap)
+{
+    int n;
+
+    if (!bp_due() || cap < 1)
+        return 0;
+    n = (int)strlen(BPSK_HEARD[bp_i]);
+    if (n > cap)
+        n = cap;
+    memcpy(out, BPSK_HEARD[bp_i], (size_t)n);
+    bp_i++;
+    bp_frames++;
+    bp_next = sim_ms + 1800;
+    return n;
+}
+
+int sbx_bpsk1200_read_tnc2(char *out, int cap)
+{
+    int n;
+
+    if (!bp_due() || cap < 2)
+        return 0;
+    n = (int)strlen(BPSK_HEARD[bp_i]);
+    if (n > cap - 1)
+        n = cap - 1;
+    memcpy(out, BPSK_HEARD[bp_i], (size_t)n);
+    out[n] = 0;
+    bp_i++;
+    bp_frames++;
+    bp_next = sim_ms + 1800;
+    return n;
 }

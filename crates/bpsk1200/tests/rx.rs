@@ -248,3 +248,40 @@ fn receiver_size_is_bounded() {
     println!("Receiver {n} bytes");
     assert!(n < 8192, "{n}");
 }
+
+/// Processor load: how fast the receiver runs the 16 kHz feed the firmware
+/// gives it (printed; a rough guide only, measured on the host's CPU, not
+/// the radio's Cortex-A9, so the ratio there is lower). On the radio the
+/// page shows the real figure (`us/s`, the decode time for a second of
+/// audio). Run with --nocapture to see it.
+#[test]
+fn throughput() {
+    let sent = frames(12, 40, 40);
+    let mut sig = Sig::new(16000);
+    sig.offset = 120.0;
+    sig.drift = 30.0;
+    let audio = sig.audio(&hdlc_bits(&sent, 40));
+    let secs = audio.len() as f64 / 16000.0;
+    let mut rx = Receiver::new(16000, 1500, true).unwrap();
+    let reps = 5;
+    let t = std::time::Instant::now();
+    for _ in 0..reps {
+        rx.reset();
+        for chunk in audio.chunks(512) {
+            rx.push(chunk);
+        }
+    }
+    let per = t.elapsed().as_secs_f64() / reps as f64;
+    println!(
+        "16 kHz: {:.1} s of audio decoded in {:.1} ms ({:.0}x real time on the host, {:.0} us per 1 s of audio)",
+        secs,
+        per * 1000.0,
+        secs / per,
+        per / secs * 1e6
+    );
+    // It must run well faster than real time, or the radio has no chance.
+    assert!(
+        per < secs * 0.5,
+        "too slow on the host: {per:.3}s for {secs:.1}s"
+    );
+}

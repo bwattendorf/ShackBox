@@ -2217,6 +2217,45 @@ volume knob: **the squelch must be open**. Status of all three:
   MSK144 and FST4W are not offered: ShackBox's own versions of them
   cannot decode real signals yet. Console: `weak`.
 
+#### CUBESAT (card app, receive only)
+
+A card app, started from DIGITAL > APPS (or its tile in DIGITAL's
+"more decoders" page): **CUBESAT** (`\IC-705\APPS\CUBESAT.BIN`),
+1200 bit/s BPSK satellite telemetry. The usual amateur cubesat downlink
+is phase-shift keying at 1200 bit/s carrying AX.25 frames (NRZI, and on
+most satellites G3RUH-scrambled). It cannot transmit: it has no transmit
+path at all. The audio is the SSB receiver's, before the volume knob, so
+**the squelch must be open**. Status: **PC-tested, radio check pending**
+(never run on a radio or against a real satellite).
+
+Tune the radio to the satellite in **USB** so the telemetry carrier sits
+near the audio centre (1500 Hz by default; the page searches it out up to
+600 Hz away and then follows the Doppler). The top line shows **LOCK**
+(green) with the carrier's offset, or **hunting**; the next line the audio
+centre, G3RUH or NRZI, and the loop bandwidth; then the counts (frames,
+dropped, locks, and the decode time per second of audio). Frames come in
+newest first as TNC2 text (`SRC>DST,PATH:info`).
+
+- **SATS** opens a list read from `\IC-705\SAT\SATS.TXT` (the same file
+  the SAT page uses: `NORAD  downlink-MHz  mode  name`, one a line). Turn
+  **MAIN** to a satellite and press **TUNE** (or push **MULTI**) to tune
+  the dial in USB so its downlink is at the audio centre. If there is no
+  `SATS.TXT` the view says so.
+- **MULTI** moves the audio centre 10 Hz a step; pushing **MULTI** cycles
+  the carrier loop bandwidth (20 / 40 / 80 Hz: wider follows faster
+  Doppler, narrower copes with more noise). **MAIN** scrolls the frames.
+- **G3RUH** switches the descrambler on (most satellites) or off (plain
+  NRZI). **SAVE** keeps each frame to `\SHACKBOX\LOGS\CUBESAT.TXT`
+  (rotated to `CUBESAT.OLD` past 256 KB); with no card it says so.
+  **CLEAR** forgets the frames on screen. The settings are kept in
+  `\SHACKBOX\CONFIG\CUBESAT.TXT`. Console: `cubesat`.
+
+The IC-705's SSB passband (about 300–2700 Hz) leaves little room for the
+2.4 kHz main lobe of 1200 bit/s BPSK, so keep the carrier near 1500 Hz
+and use a wide filter. Only the NRZI (and optional G3RUH) AX.25 framing is
+decoded, not the other cubesat framings (FUNcube, Reed–Solomon, CCSDS).
+Receive only; for full Doppler tuning through a pass use the SAT page.
+
 ### SET > DV Modes > dPMR
 
 The last row of SET > DV Modes: dPMR calls heard, receive only (every
