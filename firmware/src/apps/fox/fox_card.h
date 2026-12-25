@@ -57,6 +57,8 @@ struct fox_card_status {
 };
 void fox_card_status(const struct fox_out *o, struct fox_card_status *s);
 
+int fox_card_busy(void);                /* 1: a closed page's lines still to be written */
+
 /* the remote task, between transfers */
 void fox_card_poll(uint32_t now_ms);
 

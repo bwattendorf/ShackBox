@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include "host.h"
 #include "../app/maiden.c"
-#include "../app/fox_log.c"
+#include "../apps/fox/fox_log.c"
 
 static struct fox_log lg;
 

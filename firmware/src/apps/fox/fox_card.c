@@ -275,6 +275,11 @@ void fox_card_poll(uint32_t now_ms)
     step(now_ms);                       /* the closed block given back once written */
 }
 
+int fox_card_busy(void)
+{
+    return closing != 0;
+}
+
 struct fox_mem *fox_mem_take(int *why)
 {
     struct fox_mem *m;

@@ -40,37 +40,7 @@ wait 300
 ui key EXIT
 wait 800
 
-# MENU > DIGITAL > FOX: the same return key
-ui open FOX
-wait 1500
-echo page fox
-fit
-shot fit_fox.png
-ui key EXIT
-wait 500
-ui key EXIT
-wait 300
-ui key EXIT
-wait 300
-ui key EXIT
-wait 800
-
-# MENU > DIGITAL > ACARS: the same
-ui open ACARS
-wait 1500
-echo page acars
-fit
-shot fit_acars.png
-ui key EXIT
-wait 500
-ui key EXIT
-wait 300
-ui key EXIT
-wait 300
-ui key EXIT
-wait 800
-
-# MENU > DIGITAL > POCSAG: the same
+# MENU > DIGITAL > POCSAG: the same return key
 ui open POCSAG
 wait 1500
 echo page pocsag

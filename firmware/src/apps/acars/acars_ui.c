@@ -6,10 +6,10 @@
 #include "dig_cfg.h"
 #include "dig_ui.h"
 #include "heap_room.h"
+#include "kit_page.h"
+#include "kit_radio.h"
 #include "lang.h"
-#include "menu_ui.h"
 #include "popup.h"
-#include "radio.h"
 #include "theme.h"
 
 #define LIST_X   2
@@ -59,7 +59,10 @@ static char body[ACARS_TEXT + 1];       /* the message being read */
 
 static uint32_t hz_now(void)
 {
-    return radio_want_hz ? radio_want_hz : radio.hz;
+    struct kit_rx rx;
+
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    return rx.hz;
 }
 
 /* the channel the radio is on (within 5 kHz), -1 none */
@@ -78,17 +81,19 @@ static int chan_now(void)
 static int tune(int c)
 {
     uint32_t hz = acars_chan_hz[c];
+    struct kit_rx rx;
 
-    if (!radio_can_tune(hz) || !radio_mode_ok(RADIO_AM, hz)) {
-        menu_ui_note(tr(STR_ACARS_CANNOT_TUNE));
+    if (!kit_rx_can(KIT_RX_MAIN, hz, KIT_AM)) {
+        kit_note(tr(STR_ACARS_CANNOT_TUNE));
         return -1;
     }
     if (!u.tuned) {                     /* the first time: what to go back to */
-        u.was_hz = hz_now();
-        u.was_mode = radio.mode;
+        kit_rx_get(KIT_RX_MAIN, &rx);
+        u.was_hz = rx.hz;
+        u.was_mode = rx.mode;
         u.tuned = 1;
     }
-    radio_request(hz, RADIO_AM);
+    kit_rx_tune(KIT_RX_MAIN, hz, KIT_AM);
     return 0;
 }
 
@@ -364,12 +369,14 @@ static void draw_status(const struct acars_rx_status *s)
     uint32_t colour;
     char t[120];
     int cpu10 = (int)(s->us_per_s / 100);      /* tenths of a percent of the CPU */
+    struct kit_rx rx;
 
+    kit_rx_get(KIT_RX_MAIN, &rx);
     if (s->no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
-    else if (radio.mode != RADIO_AM)
+    else if (rx.mode != KIT_AM)
         lv_snprintf(t, sizeof t, "%s", tr(STR_ACARS_NOT_AM));
-    else if (!radio.squelch_open)
+    else if (!rx.open)
         lv_snprintf(t, sizeof t, "%s", tr(STR_ACARS_SQUELCH));
     else if (!s->run)
         lv_snprintf(t, sizeof t, "%s", tr(STR_ACARS_STARTING));
@@ -379,7 +386,7 @@ static void draw_status(const struct acars_rx_status *s)
         lv_snprintf(t, sizeof t, tr(STR_ACARS_COUNTS), (unsigned)s->counts.good, (unsigned)s->counts.failed,
                     cpu10 / 10, cpu10 % 10, s->state & SBX_ACARS_IN_BLOCK ? tr(STR_ACARS_RECEIVING) : "");
     set_text(u.status, t);
-    colour = s->run && !s->bad && !s->no_mem && radio.mode == RADIO_AM
+    colour = s->run && !s->bad && !s->no_mem && rx.mode == KIT_AM
              ? (s->state & SBX_ACARS_IN_BLOCK ? UI_GREEN : UI_FG) : UI_AMBER;
     if (colour != u.status_colour) {
         u.status_colour = colour;
@@ -466,5 +473,5 @@ void acars_ui_closed(void)
     u.root = 0;
     acars_rx_want(0);                   /* the task ends, its block back to the heap */
     if (u.tuned)
-        radio_request(u.was_hz, u.was_mode);    /* the radio as the page found it */
+        kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode);    /* the radio as the page found it */
 }

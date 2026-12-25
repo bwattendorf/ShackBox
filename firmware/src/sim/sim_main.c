@@ -78,9 +78,7 @@
 #include "splash.h"
 #include "lang_card.h"
 #include "sstv_rx.h"
-#include "fox_card.h"
 #include "track_card.h"
-#include "acars_rx.h"
 #include "emg_card.h"
 #include "pocsag_rx.h"
 #include "ais_rx.h"
@@ -100,7 +98,6 @@
 #include "heard.h"
 #include "heard_run.h"
 #include "shackbox_heard.h"
-#include "sat_trk.h"
 #include "pota_card.h"
 #include "contest_card.h"
 #include "scout_run.h"
@@ -210,16 +207,13 @@ static void card_poll(void)
     pic_poll();
     bbs_card_poll();
     sstv_rx_poll();
-    fox_card_poll(sim_ms);
     track_card_poll(sim_ms);
-    acars_rx_poll();
     emg_card_poll();
     pocsag_rx_poll();
     ais_rx_poll();
     home_card_poll();
     dmm_poll();
     world_file_poll();
-    sat_file_poll();
     pota_card_poll();
     contest_card_poll();
     wl_poll();

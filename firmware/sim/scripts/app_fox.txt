@@ -1,24 +1,13 @@
-# MENU > DIGITAL > FOX (docs/FOX.md): a made-up fox hunt. A hidden
-# transmitter on 146.565 MHz FM 700 m east and 500 m north of the start
-# (the simulator's "fox": the inverse square, +-3 dB), the hound walking
-# four lines 250 m apart, a reading a second, two bearings marked by
-# hand; then the GPS lost (strength logged, no position) and the way back.
-#   src/build/sim/shackbox-sim -o OUT sim/scripts/fox.txt
+# FOX.BIN (docs/FOX.md): a made-up fox hunt. A hidden transmitter on
+# 146.565 MHz FM 700 m east and 500 m north of the start (the simulator's
+# "fox": the inverse square, +-3 dB), the hound walking four lines 250 m
+# apart, a reading a second, two bearings marked by hand; then the GPS lost
+# (strength logged, no position) and EXIT.
+#   src/build/sim/FOX-sim -f 146565000 FM -o OUT sim/scripts/app_fox.txt
 utc 2026-12-16 15:00:00
 pos 41.714000 -72.727000
-radio 146565000 FM
 fox 41.718497 -72.718567
-ui touch 432 255 1200
-wait 300
-ui touch 432 255 1200
 wait 3000
-
-# MENU > DIGITAL (its third page) and FOX, by their names (ui open)
-ui open DIGITAL 3
-wait 300
-shot fox_0_digital.png
-ui open FOX
-wait 1500
 shot fox_1_open.png
 
 # the first bearing, by hand from the start: 55 degrees (11 clicks), MARK
@@ -706,14 +695,6 @@ ui touch 442 211
 wait 1500
 shot fox_8_rf.png
 
-# the way back: EXIT to DIGITAL on FOX's row, then the radio
+fox
 ui key EXIT
-wait 500
-shot fox_9_back.png
-ui key EXIT
-wait 300
-ui key EXIT
-wait 300
-ui key EXIT
-wait 500
-shot fox_10_radio.png
+wait 1000

@@ -135,7 +135,7 @@ crashes. Always in RAM: a few pointers and the page's widgets' handles.
   leaving nothing taken.
 - `src/tests/test_menu_nav.c`: FOX's row and its way back.
 - `tools/test_tx_paths.py`: the FOX sources name no transmit entry point.
-- `sim/scripts/fox.txt`: a made-up hunt in the simulator (its `fox` and
+- `sim/scripts/app_fox.txt`: a made-up hunt in the simulator (its `fox` and
   `gps` lines, docs/SIMULATOR.md), the screenshots.
 
 Not tested: anything on the radio. Real signals, the real S-meter's and

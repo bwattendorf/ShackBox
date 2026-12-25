@@ -57,12 +57,9 @@
 #include "dtmf_ui.h"
 #include "hotspot_ui.h"
 #include "world_ui.h"
-#include "sat_ui.h"
 #include "pota_ui.h"
 #include "scout_run.h"
 #include "scout_ui.h"
-#include "fox_ui.h"
-#include "acars_ui.h"
 #include "app_go.h"
 #include "contest_ui.h"
 #include "emg.h"
@@ -1086,13 +1083,6 @@ static void build_dmm(void)
 
 /* MENU > DIGITAL > SAT: passes, sky plot, TRACK (receive only) */
 static void build_pota(void);
-/* MENU > DIGITAL > FOX: fox hunting, the hound's side (receive only) */
-static void build_fox(void)
-{
-    pg.root = frame(0, tr(STR_MENU_FOX));
-    fox_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
-}
-
 /* MENU > DIGITAL > RPT DIR: the nearest repeaters from your list (receive only) */
 static void build_rptdir(void)
 {
@@ -1180,13 +1170,6 @@ static void build_olivia(void)
     olivia_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
 }
 
-/* MENU > DIGITAL > ACARS: aircraft messages on the airband (receive only) */
-static void build_acars(void)
-{
-    pg.root = frame(0, tr(STR_MENU_ACARS));
-    acars_ui_build(pg.root, BAR_H, go_back);  /* back to the DIGITAL list */
-}
-
 /* MENU > DIGITAL > CONTEST: Field Day and contest logging (never keys) */
 static void build_contest(void)
 {
@@ -1248,12 +1231,6 @@ static void build_kmem(void)
 {
     pg.root = frame(0, tr(STR_MENU_KEYER));
     kmem_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_sat(void)
-{
-    pg.root = frame(0, tr(STR_MENU_SAT));
-    sat_ui_build(pg.root, BAR_H, go_back);    /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > POTA: POTA/SOTA activator and hunter (receive and logging only) */
@@ -2818,8 +2795,6 @@ int menu_ui_input(const struct input_event *e)
                 bt_ui_dial(counts / 4);         /* the paired list, past three */
             else if (pg.at == P_DMM)
                 dmm_ui_dial(counts / 4);        /* the alarm limit picked */
-            else if (pg.at == P_FOX)
-                fox_ui_dial(counts / 4);        /* the bearing to mark */
             else if (pg.at == P_DISP)
                 display_ui_dial(counts / 4);    /* the theme editor: a colour */
             else if (pg.at == P_HOTSPOT)
@@ -2861,10 +2836,6 @@ int menu_ui_input(const struct input_event *e)
         bbs_ui_dial(e->value);          /* MULTI: the pick, or scrolling */
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_FOX) {
-        fox_ui_zoom(e->value);          /* MULTI: the map's range */
-        return 1;
-    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_RPTDIR) {
         rptdir_ui_dial(e->value);       /* MULTI: the repeater picked */
         return 1;
@@ -2887,10 +2858,6 @@ int menu_ui_input(const struct input_event *e)
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_MORSE) {
         morse_ui_dial(e->value);        /* MULTI: SET's value, KOCH's lesson */
-        return 1;
-    }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_ACARS) {
-        acars_ui_dial(e->value);        /* MULTI: the message picked */
         return 1;
     }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_EMG) {
@@ -2941,8 +2908,6 @@ int menu_ui_input(const struct input_event *e)
             ;                           /* the list or the keyboard first */
         else if (pg.at == P_SSTV && sstv_ui_back())
             ;                           /* the saved pictures first */
-        else if (pg.at == P_ACARS && acars_ui_back())
-            ;                           /* the reader first */
         else if (pg.at == P_EMG && emg_ui_back())
             ;                           /* the confirm screen: CANCEL */
         else if (pg.at == P_POCSAG && pocsag_ui_back())
@@ -3140,14 +3105,10 @@ void menu_ui_update(int dv)
             world_ui_closed();
         if (pg.at == P_DMM)
             dmm_ui_closed();
-        if (pg.at == P_SAT)
-            sat_ui_closed();
         if (pg.at == P_POTA)
             pota_ui_closed();
         if (pg.at == P_SCOUT)
             scout_ui_closed();
-        if (pg.at == P_FOX)
-            fox_ui_closed();
         if (pg.at == P_RPTDIR)
             rptdir_ui_closed();         /* the search stopped, its memory back */
         if (pg.at == P_PRESETS)
@@ -3166,8 +3127,6 @@ void menu_ui_update(int dv)
             usb_tx_ui_closed();         /* stopped */
         if (pg.at == P_APPS)
             apps_ui_closed();
-        if (pg.at == P_ACARS)
-            acars_ui_closed();          /* the decoder stopped, the radio back */
         if (pg.at == P_CONTEST)
             contest_ui_closed();        /* the log back to the heap */
         if (pg.at == P_EMG)
@@ -3291,16 +3250,10 @@ void menu_ui_update(int dv)
                 build_world();
             else if (pg.at == P_DMM)
                 build_dmm();
-            else if (pg.at == P_SAT)
-                build_sat();
             else if (pg.at == P_POTA)
                 build_pota();
             else if (pg.at == P_SCOUT)
                 build_scout();
-            else if (pg.at == P_FOX)
-                build_fox();
-            else if (pg.at == P_ACARS)
-                build_acars();
             else if (pg.at == P_CONTEST)
                 build_contest();
             else if (pg.at == P_EMG)
@@ -3441,16 +3394,10 @@ void menu_ui_update(int dv)
         world_ui_update();
     if (pg.at == P_DMM)
         dmm_ui_update();
-    if (pg.at == P_SAT)
-        sat_ui_update();
     if (pg.at == P_POTA)
         pota_ui_update();
     if (pg.at == P_SCOUT)
         scout_ui_update();
-    if (pg.at == P_FOX)
-        fox_ui_update();
-    if (pg.at == P_ACARS)
-        acars_ui_update();
     if (pg.at == P_CONTEST)
         contest_ui_update();
     if (pg.at == P_EMG)

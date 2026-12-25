@@ -1,6 +1,6 @@
 /* TRACK's tuning (sat_tune.c): the receive frequency to ask for, given the
  * downlink corrected for Doppler and where the radio is. Integers only,
- * no radio access: the sat task calls it and does the radio_request()
+ * no radio access: the sat task calls it and does the kit_rx_tune()
  * (tests/test_sat_list.c checks it).
  *
  * The operator may turn the dial during a pass (an SSB station a little

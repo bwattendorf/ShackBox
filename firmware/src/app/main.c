@@ -87,13 +87,11 @@
 #include "sweep_tx.h"
 #include "pic.h"
 #include "sstv_rx.h"
-#include "acars_rx.h"
 #include "emg_card.h"
 #include "pocsag_rx.h"
 #include "ais_rx.h"
 #include "web_ptt.h"
 #include "pskrep.h"
-#include "fox_card.h"
 #include "track_card.h"
 #include "eebackup.h"
 #include "upd_run.h"
@@ -125,7 +123,6 @@
 #include "world_feed.h"
 #include "world_file.h"
 #include "hc_card.h"
-#include "sat_trk.h"
 #include "pota_card.h"
 #include "contest_card.h"
 #include "scout_run.h"
@@ -487,7 +484,6 @@ static void audio_mono(int16_t s)
     home_sample(s);                     /* MENU > DIGITAL > HOME: DTMF (nothing until opened) */
     autoid_rx_sample(s);                /* the scope's mode labels (SET > Function) */
     replay_sample(s);                   /* instant replay's store (SET > Function), while ON */
-    acars_rx_sample(s);                 /* MENU > DIGITAL > ACARS (nothing until opened) */
     usb_audio_sample(s);                /* SET > Function > USB Audio, while ON (usb_audio.h) */
     vmem_sample(s);                     /* MENU > DIGITAL > VOICE MEM, recording */
     ardop_rx_sample(s);                 /* MENU > DIGITAL > ARDOP, while open */
@@ -907,17 +903,14 @@ static void card_poll(void)
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     sstv_rx_poll();                     /* MENU > DIGITAL > SSTV: pictures to and from the card */
-    acars_rx_poll();                    /* MENU > DIGITAL > ACARS: messages to the card */
     emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
     pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */
     ais_rx_poll();                      /* MENU > DIGITAL > AIS: ships heard to the card */
-    fox_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);   /* MENU > DIGITAL > FOX: the track (nothing until opened) */
     track_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS); /* SET > Function > GPS Logger: the track (nothing while OFF) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */
     world_file_poll();                  /* MENU > DIGITAL > CLOCK: WORLD.MAP while the page is open */
     hc_card_poll(world_feed_now());     /* the HamClock web page: WORLD.MAP while browsers ask, SWPC files (hc_card.h) */
-    sat_file_poll();                    /* MENU > DIGITAL > SAT: TLE.TXT, SATS.TXT as it opens */
     pota_card_poll();                   /* MENU > DIGITAL > POTA: contacts, spots, the queue */
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */

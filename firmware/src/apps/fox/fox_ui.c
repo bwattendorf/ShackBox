@@ -11,12 +11,11 @@
 #include "fox_ui.h"
 #include "gps.h"
 #include "heap_room.h"
+#include "kit_page.h"
+#include "kit_radio.h"
 #include "lang.h"
-#include "menu_ui.h"
 #include "popup.h"
-#include "radio.h"
 #include "recfile.h"
-#include "scope_rx.h"
 #include "shackbox_radar.h"
 #include "theme.h"
 
@@ -225,7 +224,7 @@ static int no_block(void)
 {
     if (u.m)
         return 0;
-    menu_ui_note(u.why == FOX_MEM_WAIT ? tr(STR_FOX_STILL_WRITING) : tr(STR_FOX_NOT_ENOUGH_MEMORY));
+    kit_note(u.why == FOX_MEM_WAIT ? tr(STR_FOX_STILL_WRITING) : tr(STR_FOX_NOT_ENOUGH_MEMORY));
     return 1;
 }
 
@@ -248,7 +247,7 @@ static void on_mark(lv_event_t *e)
     if (no_block())
         return;
     if (!fix_now()) {
-        menu_ui_note(tr(STR_FOX_MARK_NO_GPS_FIX));
+        kit_note(tr(STR_FOX_MARK_NO_GPS_FIX));
         return;
     }
     if (gps.time_ok && gps.year >= 2020 && gps.year < 2100) {
@@ -258,7 +257,7 @@ static void on_mark(lv_event_t *e)
     fox_card_line(&u.m->out, t,
                   fox_csv_mark(t, fox_log_mark(&u.m->log, gps.lat_e6, gps.lon_e6, brg, date, sod, now_ms())));
     lv_snprintf(t, sizeof t, tr(STR_FOX_BEARING_MARKED), brg);
-    menu_ui_note(t);
+    kit_note(t);
     u.shown_marks = 0xFFFFFFFFu;        /* drawn again */
 }
 
@@ -271,7 +270,7 @@ static void on_clear(lv_event_t *e)
         return;
     if (!u.clear_at || now - u.clear_at > CLEAR_MS) {
         u.clear_at = now ? now : 1;
-        menu_ui_note(tr(STR_FOX_CLEAR_TOUCH_AGAIN));
+        kit_note(tr(STR_FOX_CLEAR_TOUCH_AGAIN));
         return;
     }
     u.clear_at = 0;
@@ -282,23 +281,26 @@ static void on_clear(lv_event_t *e)
         fox_log_run(&u.m->log, running, now);
     }
     fox_card_new(&u.m->out);
-    menu_ui_note(tr(STR_FOX_MAP_EMPTIED));
+    kit_note(tr(STR_FOX_MAP_EMPTIED));
     u.shown_n = 0xFFFFFFFFu;
 }
 
 static void on_att(lv_event_t *e)
 {
+    struct kit_rx rx;
+
     (void)e;
-    if (!radio_func_ok(RADIO_FUNC_PREAMP, radio.mode)) {
-        menu_ui_note(tr(STR_FOX_ATT_HF_ONLY));
-        return;
-    }
-    radio_want_preamp = radio.preamp == RADIO_ATT ? RADIO_PAMP_OFF : RADIO_ATT;     /* receive only */
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    if (kit_rx_att(KIT_RX_MAIN, rx.att != 1))       /* receive only */
+        kit_note(tr(STR_FOX_ATT_HF_ONLY));
 }
 
 static int rf_now(void)
 {
-    return radio_want_rf_gain >= 0 ? radio_want_rf_gain : radio.rf_gain;
+    struct kit_rx rx;
+
+    kit_rx_get(KIT_RX_MAIN, &rx);
+    return rx.rf_gain;
 }
 
 static void on_rf(lv_event_t *e)
@@ -310,7 +312,7 @@ static void on_rf(lv_event_t *e)
         i++;
     /* the next step down from where it is; from the lowest, full again */
     i = i < (int)sizeof rf_steps && rf_steps[i] == v ? i + 1 : i;
-    radio_want_rf_gain = rf_steps[i < (int)sizeof rf_steps ? i : 0];
+    kit_rx_rf_gain(KIT_RX_MAIN, rf_steps[i < (int)sizeof rf_steps ? i : 0]);
 }
 
 static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name, lv_obj_t **lbl)
@@ -396,20 +398,16 @@ void fox_ui_zoom(int steps)
 
 /* ---- a reading, and what the page shows ---- */
 
-static void take_reading(void)
+static void take_reading(const struct kit_rx *rx)
 {
+    struct kit_scope sc;
     struct fox_pt p;
     char t[FOX_LINE];
 
     memset(&p, 0, sizeof p);
-    p.db = (int8_t)radio_smeter_db(radio.smeter);
-    {
-        uint32_t rx = radio_rx_hz(radio.hz), span = (uint32_t)radio.scope_khz * 1000;
-        uint32_t c = radio_scope_centre(rx);
-
-        p.scope = (int8_t)(span && c >= span / 2 ? fox_scope_level(scope_line(), SCOPE_BINS, c - span / 2, span, rx)
-                                                 : FOX_NO_LEVEL);
-    }
+    p.db = (int8_t)rx->s_db;
+    p.scope = (int8_t)(kit_rx_scope(KIT_RX_MAIN, &sc) ? FOX_NO_LEVEL
+                       : fox_scope_level(sc.line, sc.bins, sc.lo_hz, sc.span_hz, sc.at_hz));
     if (fix_now()) {
         p.fix = 1;
         p.lat = gps.lat_e6;
@@ -419,8 +417,8 @@ static void take_reading(void)
         p.date = rec_fat_date(gps.year, gps.month, gps.day);
         p.sod = (uint32_t)(gps.hh * 3600 + gps.mm * 60 + gps.ss);
     }
-    p.att = radio.preamp == RADIO_ATT && radio_func_ok(RADIO_FUNC_PREAMP, radio.mode);
-    p.rf = (uint8_t)radio.rf_gain;
+    p.att = rx->att == 1;
+    p.rf = (uint8_t)rx->rf_gain;
     fox_card_line(&u.m->out, t, fox_csv_pt(t, fox_log_add(&u.m->log, &p, now_ms())));
 }
 
@@ -439,16 +437,15 @@ static void dist_text(char *t, int size, uint32_t m)
     t[n < 0 ? 0 : n > size - 1 ? size - 1 : n] = 0;
 }
 
-static void show_info(void)
+static void show_info(const struct kit_rx *rx)
 {
     struct fox_log *l = &u.m->log;
     char t[48], d[16];
     int32_t e, n;
     struct fox_view v;
-    int live = radio.rx && radio.smeter >= 0;
 
-    if (live) {
-        db_text(d, sizeof d, radio_smeter_db(radio.smeter));
+    if (rx->s_db != KIT_S_NONE) {
+        db_text(d, sizeof d, rx->s_db);
         lv_snprintf(t, sizeof t, "%s", d);
     } else {
         lv_snprintf(t, sizeof t, "%s", tr(STR_FOX_NO_S_METER));
@@ -493,8 +490,7 @@ static void show_info(void)
     lv_snprintf(t, sizeof t, tr(STR_FOX_BRG), brg, (unsigned)fox_log_marks(l));
     lv_label_set_text(u.info[5], t);
     lv_snprintf(t, sizeof t, "%s RF %d%%",
-                radio_func_ok(RADIO_FUNC_PREAMP, radio.mode) ? radio.preamp == RADIO_ATT ? tr(STR_FOX_ATT) : tr(STR_FOX_ATT_OFF) : "",
-                (rf_now() * 100 + 127) / 255);
+                rx->att < 0 ? "" : rx->att ? tr(STR_FOX_ATT) : tr(STR_FOX_ATT_OFF), (rx->rf_gain * 100 + 127) / 255);
     lv_label_set_text(u.info[6], t);
     lv_snprintf(t, sizeof t, tr(STR_FOX_READINGS), (unsigned)l->n);
     lv_label_set_text(u.info[7], t);
@@ -532,10 +528,12 @@ static void show_status(void)
 void fox_ui_update(void)
 {
     struct fox_log *l;
+    struct kit_rx rx;
     int redraw = 0;
 
     if (!u.built)
         return;
+    kit_rx_get(KIT_RX_MAIN, &rx);
     {
         static uint32_t last;           /* the texts five times a second, not every pass */
         uint32_t t = now_ms();
@@ -554,8 +552,8 @@ void fox_ui_update(void)
         return;
     }
     l = &u.m->log;
-    if (fox_log_due(l, now_ms()) && radio.rx && radio.smeter >= 0)
-        take_reading();
+    if (fox_log_due(l, now_ms()) && rx.s_db != KIT_S_NONE)
+        take_reading(&rx);
     /* the middle: where we are, else the last place we were */
     if (fix_now()) {
         if (!u.have_centre || u.c_lat != gps.lat_e6 || u.c_lon != gps.lon_e6)
@@ -574,10 +572,9 @@ void fox_ui_update(void)
     }
     lv_label_set_text(u.run_lbl, l->running ? tr(STR_FOX_PAUSE) : tr(STR_FOX_RUN));
     ui_tile_style(u.run, l->running ? UI_TILE_CYAN : UI_TILE_NORMAL);
-    ui_tile_style(u.att, radio.preamp == RADIO_ATT && radio_func_ok(RADIO_FUNC_PREAMP, radio.mode)
-                             ? UI_TILE_AMBER : UI_TILE_NORMAL);
+    ui_tile_style(u.att, rx.att == 1 ? UI_TILE_AMBER : UI_TILE_NORMAL);
     lv_label_set_text(u.clear_lbl, u.clear_at ? tr(STR_FOX_SURE) : tr(STR_FOX_CLEAR));
-    show_info();
+    show_info(&rx);
     if (redraw)
         lv_obj_invalidate(u.map);
 }

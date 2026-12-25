@@ -22,7 +22,7 @@ the code that keys asks it, and that nothing else keys:
   - the console's raw writes (mw, dsp w/dac/f40/f24, tx sub/subcmd) ask
     tx_guard_raw_ok, "go" is USB only, and "tx on" is USB only;
   - the menu rows only set the value;
-  - the receive-only FOX page (app/fox_*) and the GPS track logger
+  - the receive-only FOX app (apps/fox) and the GPS track logger
     (app/track_*) name no transmit entry point;
   - the repeater directory (app/rptdir_*) names no transmit entry point
     and tunes by radio_request() only (no shift, no tone);
@@ -46,9 +46,9 @@ the code that keys asks it, and that nothing else keys:
     beacon's (aprs_tx.h: one beacon per BEACON press, on gen_tx); a
     frequency heard is tuned by radio_request() only on a touch (QSY), and
     a message to my call is never answered;
-  - the receive-only ACARS page (app/acars_*: the airband, where nothing
+  - the receive-only ACARS app (apps/acars: the airband, where nothing
     may transmit) names no transmit entry point, and tunes by
-    radio_request() only;
+    kit_rx_tune() only, as every page app (apps/pages.mk);
   - MENU > DIGITAL > EMERGENCY (app/emg*, docs/EMERGENCY_MODE.md) is
     receive and logging only: its files name no transmit entry point, the
     power cap or the transmit switch; it tunes by radio_request() only, in
@@ -82,10 +82,10 @@ the code that keys asks it, and that nothing else keys:
     is its own groups and lockouts (settings.h scan_*): settings_set()
     once, in scanner_ui.c keep(), on a settings_get() copy changed only
     by scanner.c scanner_saved_store(), which writes scan_* alone;
-  - MENU > DIGITAL > SAT (app/sat_*, docs/SAT.md) is receive only: its
+  - SAT.BIN (apps/sat, docs/SAT.md) is receive only: its
     sources name no transmit entry point, no uplink or split, and no
-    setting but settings_get(); TRACK tunes only by radio_request(), once,
-    in sat_trk.c chosen(), after radio_can_tune();
+    setting but settings_get(); TRACK tunes only by kit_rx_tune(), once,
+    in sat_trk.c chosen(), after kit_rx_can();
   - CI-V on the USB cable (app/civ*.c, docs/CIV.md) is receive only: its
     sources name no transmit entry point (but civ.c reading radio_tx.on)
     and no setting (writes from the PC never change the transmit switch,
@@ -529,9 +529,7 @@ def main():
     # no transmit entry point at all: no identifier with "tx" or "ptt" in
     # it (radio_tx_ask, radio_want_tx, tx_guard_*, play_tx_*, ft8_tx_*,
     # the PTT), and no T/R line or RF DAC
-    for name in ("app/fox_log.c", "app/fox_card.c", "app/fox_ui.c", "app/fox_log.h", "app/fox_card.h",
-                 "app/fox_ui.h", "app/acars_msg.c", "app/acars_rx.c", "app/acars_ui.c", "app/acars_msg.h",
-                 "app/acars_rx.h", "app/acars_ui.h", "app/pocsag_msg.c", "app/pocsag_rx.c", "app/pocsag_ui.c",
+    for name in ("app/pocsag_msg.c", "app/pocsag_rx.c", "app/pocsag_ui.c",
                  "app/pocsag_msg.h", "app/pocsag_rx.h", "app/pocsag_ui.h", "app/ais_msg.c", "app/ais_rx.c",
                  "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h", "app/dpmr_rx.c",
                  "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
@@ -874,9 +872,13 @@ def main():
     ok(re.search(r"case SCNR_TUNING:\s*if \(scanner_hz_blocked\(", body(sc_s, "scanner_poll")) is not None,
        "scanner.c scanner_poll(): the cellular block before each tune")
 
+    def transmit_word(n):
+        words = n.lower().split("_")
+        return any(w in ("tx", "ptt") or w.startswith("ptt") or (w.startswith("tx") and w != "txt") for w in words)
+
     # -- the pages that are card apps now (apps/pages.mk): receive only, every
-    # file of their folders: no identifier with "tx" or "ptt" in it, no T/R
-    # line, no transmit header, and no driver at all: the radio only through
+    # file of their folders: no identifier with a "tx..." or "ptt" word in it
+    # (a task's "ctx" and the files' "TXT" are not), no T/R line, no transmit header, and no driver at all: the radio only through
     # the kit (kit_radio.h), which has nothing to key with. A folder that is
     # gone or empty fails.
     mk = (root / "apps/pages.mk").read_text() if (root / "apps/pages.mk").exists() else ""
@@ -893,16 +895,15 @@ def main():
             bad_heads = [h for h in heads if re.search(r"tx|ptt|keyer|^radio\.h$|^rf\.h$|^dsp\.h$", h, flags=re.I)]
             ok(s != "" and not bad_heads, "%s includes a driver or transmit header: %s" % (rel, ", ".join(bad_heads)))
             s = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', s)        # not the texts it shows
-            bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if re.search(r"tx|ptt", n, flags=re.I)})
+            bad = sorted({n for n in re.findall(r"\b[A-Za-z_]\w*\b", s) if transmit_word(n) or re.search(r"ptt|tx_|_tx", n, flags=re.I)})
             ok(not bad, "%s (receive only) names transmit: %s" % (rel, ", ".join(bad)))
             ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+|radio_\w+)\s*\(", s),
                "%s keys or drives the radio past the kit" % rel)
 
-    # -- MENU > DIGITAL > ACARS tunes the airband by radio_request() only
-    # (receive tuning), never radio_set() or a raw write
-    acars_ui = strip_comments((root / "app/acars_ui.c").read_text()) if (root / "app/acars_ui.c").exists() else ""
-    ok("radio_request(hz, RADIO_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by radio_request() only")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", acars_ui), "acars_ui.c tunes by radio_request() only")
+    # -- ACARS.BIN tunes the airband by the kit only (receive tuning)
+    acars_ui = strip_comments((root / "apps/acars/acars_ui.c").read_text()) if (root / "apps/acars/acars_ui.c").exists() else ""
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, KIT_AM)" in body(acars_ui, "tune"), "acars_ui.c tune(): AM by kit_rx_tune() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", acars_ui), "acars_ui.c tunes by the kit only")
 
     # -- MENU > DIGITAL > EMERGENCY: receive and logging only. As FOX and
     # ACARS, its files name no identifier with "tx" or "ptt" in it, no T/R
@@ -941,15 +942,11 @@ def main():
     # identifier with a "tx..." or "ptt" word in it: the sat task's "ctx"
     # and the files' "TXT" are not), no T/R line or RF DAC, no uplink or
     # split, and change no setting (settings_get() alone, for the grid).
-    # TRACK's tuning is radio_request() once, in sat_trk.c chosen(), after
-    # radio_can_tune(); nothing else tunes. Its files must be there, so the
+    # TRACK's tuning is kit_rx_tune() once, in sat_trk.c chosen(), after
+    # kit_rx_can(); nothing else tunes. Its files must be there, so the
     # check cannot pass by their being gone.
-    sat_names = tuple("app/sat_%s.%s" % (n, e) for n in ("list", "look", "math", "sgp4", "sky", "trk", "tune", "ui")
+    sat_names = tuple("apps/sat/sat_%s.%s" % (n, e) for n in ("list", "look", "math", "sgp4", "sky", "trk", "tune", "ui")
                       for e in ("c", "h"))
-
-    def transmit_word(n):
-        words = n.lower().split("_")
-        return any(w in ("tx", "ptt") or w.startswith("ptt") or (w.startswith("tx") and w != "txt") for w in words)
 
     for name in sat_names:
         p = root / name
@@ -966,17 +963,16 @@ def main():
         ok(not re.search(r"\b(rf_dac|rf_frame|pin_set|tx_on|power_\w+|eeprom\w*|sub_\w+)\s*\(", s),
            "%s keys or drives the transmitter" % name)
         ok(not re.search(r"\bsettings_(?!get\b)\w+\s*\(", s), "%s changes a setting (settings_get() only)" % name)
-        ok(not re.search(r"\bradio_want_(hz|mode)\b|\bradio_(set|tune|restart)\s*\(", s),
-           "%s tunes behind radio_request()" % name)
-        tunes = len(re.findall(r"\bradio_request\s*\(", s))
-        if name == "app/sat_trk.c":
-            ok(tunes == 1, "sat_trk.c: radio_request() once (got %d)" % tunes)
+        ok(not re.search(r"\bradio_(?!hz\b)\w+", s), "%s tunes behind the kit" % name)
+        tunes = len(re.findall(r"\bkit_rx_tune\s*\(", s))
+        if name == "apps/sat/sat_trk.c":
+            ok(tunes == 1, "sat_trk.c: kit_rx_tune() once (got %d)" % tunes)
         else:
             ok(tunes == 0, "%s tunes (only sat_trk.c chosen() may)" % name)
-    trk = strip_comments((root / "app/sat_trk.c").read_text()) if (root / "app/sat_trk.c").exists() else ""
+    trk = strip_comments((root / "apps/sat/sat_trk.c").read_text()) if (root / "apps/sat/sat_trk.c").exists() else ""
     chosen = body(trk, "chosen")
-    ok(re.search(r"radio_can_tune\(.*?radio_request\(hz,", chosen, flags=re.S) is not None,
-       "sat_trk.c chosen(): TRACK tunes by radio_request() only, after radio_can_tune()")
+    ok(re.search(r"kit_rx_can\(.*?kit_rx_tune\(KIT_RX_MAIN, hz,", chosen, flags=re.S) is not None,
+       "sat_trk.c chosen(): TRACK tunes by kit_rx_tune() only, after kit_rx_can()")
 
     # -- CI-V on the USB cable (app/civ*.c, docs/CIV.md): a PC program may
     # read the radio and tune the receiver, nothing more. Its sources name

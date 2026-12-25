@@ -63,6 +63,7 @@ void acars_rx_save(int on);             /* SAVE: on (at start) or off */
 void acars_rx_heard(const struct sbx_acars_msg *m, const char *text, uint32_t hz);
 
 /* the remote task, between transfers: the queue to the card */
+int acars_rx_busy(void);                /* records still on their way to the card */
 void acars_rx_poll(void);
 
 #endif

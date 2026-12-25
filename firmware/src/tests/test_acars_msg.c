@@ -4,7 +4,7 @@
  * when ACARS.TXT is full. Registrations N0.. and flights XX.. are made up
  * (no aircraft is N0..). */
 #include "host.h"
-#include "../app/acars_msg.c"
+#include "../apps/acars/acars_msg.c"
 
 static struct acars_list l;
 

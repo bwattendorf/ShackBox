@@ -73,7 +73,7 @@ def main():
         build.subprocess.run = fake_run
         try:
             # a library with both calls: both apps
-            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_js8_init\n00000000 T sbx_skimalert_feed\n00000000 T sbx_wefax_work_init\n00000000 T sbx_jt9_finish\n" + "".join(f"00000000 T {a[1]}\n" for a in build.APPS if a[0] in pages)
+            nm_out = "00000000 T sbx_xara_heap_add\n00000000 T sbx_lookup_cache_find\n00000000 T sbx_js8_init\n00000000 T sbx_skimalert_feed\n00000000 T sbx_wefax_work_init\n00000000 T sbx_jt9_finish\n" + "".join(f"00000000 T {a[1]}\n" for a in build.APPS if a[0] in pages and a[1])
             fail_app = "-"
             with redirect_stdout(io.StringIO()):
                 apps = build.app_images(env)
@@ -83,7 +83,7 @@ def main():
             out = io.StringIO()
             with redirect_stdout(out):
                 apps = build.app_images(env)
-            check(apps == ["HAMCLOCK.BIN", "FREEDV.BIN"], f"no XARA heap: {apps}")
+            check([a for a in apps if a not in pages] == ["HAMCLOCK.BIN", "FREEDV.BIN"], f"no XARA heap: {apps}")
             check("XARA.BIN not built" in out.getvalue(), "XARA.BIN left out without saying so")
             # neither call: FREEDV.BIN still (it needs no library call), the
             # other two named
@@ -91,7 +91,7 @@ def main():
             out = io.StringIO()
             with redirect_stdout(out):
                 apps = build.app_images(env)
-            check(apps == ["FREEDV.BIN"], f"neither call: {apps}")
+            check([a for a in apps if a not in pages] == ["FREEDV.BIN"], f"neither call: {apps}")
             check("XARA.BIN not built" in out.getvalue() and "HAMCLOCK.BIN not built" in out.getvalue(),
                   "XARA.BIN or HAMCLOCK.BIN left out without saying so")
             # each app on its own make; all built: the list back

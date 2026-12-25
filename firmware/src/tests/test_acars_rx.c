@@ -31,16 +31,19 @@ double sin(double x);                   /* libm (-lm); math.h would bring the C 
 #include "../app/recfile.c"
 /* app/sstv_pic.c (the 16 to 12 kHz filter): built beside it (src/Makefile) */
 #include "../app/page_mem.c"
-#include "../app/acars_msg.c"
-#include "../app/acars_rx.c"
+#include "../apps/acars/acars_msg.c"
+#include "../apps/acars/acars_rx.c"
 
 struct gps_state gps;
-struct radio_state radio;
-static int audio_users;
+static struct kit_rx radio = { .up = 1 };
+static void (*taker)(int16_t);
 
-void radio_audio_use(int who, int on)
+int kit_rx_get(int rx, struct kit_rx *out) { *out = radio; return rx ? -1 : 0; }
+int kit_rx_audio(int rx, void (*take)(int16_t s))
 {
-    audio_users = on ? audio_users | who : audio_users & ~who;
+    CHECK_EQ(rx, KIT_RX_MAIN);
+    taker = take;
+    return 0;
 }
 
 #ifdef ACARS_NO_LIB
@@ -248,13 +251,13 @@ static void test_block(void)
     CHECK(host_heap_used > used + sizeof(struct acars_blk));
     CHECK(ring != 0);
     CHECK_EQ(host_tasks_run(2), 1);
-    CHECK_EQ(audio_users, RADIO_AUDIO_ACARS);
+    CHECK(taker == acars_rx_sample);
     acars_rx_status(&s);
     CHECK(s.run && !s.bad && !s.no_mem);
     CHECK_EQ(s.n, 0);
     acars_rx_want(0);
     CHECK_EQ(host_tasks_run(3), 0);
-    CHECK_EQ(audio_users, 0);
+    CHECK(taker == 0);
     CHECK_EQ(ring, 0);
     CHECK_EQ(cur, 0);
     CHECK_EQ(host_heap_used, used);     /* the block and the stack given back */
@@ -269,7 +272,7 @@ static void test_block(void)
     acars_rx_want(1);
     CHECK_EQ(host_tasks_run(2), 1);
     CHECK_EQ(host_tasks_made, made);
-    CHECK_EQ(audio_users, RADIO_AUDIO_ACARS);
+    CHECK(taker == acars_rx_sample);
     acars_rx_want(0);
     CHECK_EQ(host_tasks_run(3), 0);
     CHECK_EQ(host_heap_used, used);
@@ -282,7 +285,7 @@ static void test_block(void)
     CHECK(s.no_mem);
     CHECK_EQ(host_tasks_made, made);
     CHECK_EQ(host_tasks_run(2), 0);
-    CHECK_EQ(audio_users, 0);
+    CHECK(taker == 0);
     vPortFree(f);
     CHECK_EQ(host_heap_full, 0);
     CHECK_EQ(host_heap_used, used);
@@ -486,7 +489,7 @@ static void test_time(void)
 int main(void)
 {
     radio.hz = 131550000;
-    radio.mode = RADIO_AM;
+    radio.mode = KIT_AM;
     test_card();
     test_block();
 #ifdef ACARS_NO_LIB

@@ -6,9 +6,9 @@
 #include "fat.h"
 #include "gps.h"
 #include "heap_room.h"
+#include "kit_radio.h"
 #include "log.h"
 #include "maiden.h"
-#include "radio.h"
 #include "remote.h"
 #include "sat_list.h"
 #include "sat_look.h"
@@ -165,14 +165,14 @@ static int64_t utc_now(void)
     return (sat_days_from_civil(y, mo, d) * 86400LL + hh * 3600 + mm * 60 + ss) * 1000LL + (int32_t)(now - at);
 }
 
-static int radio_mode_of(int m)
+static int kit_mode_of(int m)
 {
     switch (m) {
-    case SAT_MODE_FM:  return RADIO_FM;
-    case SAT_MODE_USB: return RADIO_USB;
-    case SAT_MODE_LSB: return RADIO_LSB;
-    case SAT_MODE_CW:  return RADIO_CW;
-    case SAT_MODE_AM:  return RADIO_AM;
+    case SAT_MODE_FM:  return KIT_FM;
+    case SAT_MODE_USB: return KIT_USB;
+    case SAT_MODE_LSB: return KIT_LSB;
+    case SAT_MODE_CW:  return KIT_CW;
+    case SAT_MODE_AM:  return KIT_AM;
     default:           return -1;
     }
 }
@@ -350,6 +350,7 @@ static void chosen(struct ctx *c, int64_t now)
     }
     {
         int64_t heard = -1;
+        struct kit_rx rx;
         uint32_t hz;
 
         if (v.el_deg >= 0.0) {
@@ -364,14 +365,15 @@ static void chosen(struct ctx *c, int64_t now)
             o->note = SAT_NOTE_WAITING;
             return;
         }
-        if (!radio_can_tune((uint32_t)heard)) {
+        kit_rx_get(KIT_RX_MAIN, &rx);
+        if (!kit_rx_can(KIT_RX_MAIN, (uint32_t)heard, kit_mode_of(e->mode))) {
             o->note = SAT_NOTE_OUT_OF_BAND;
             return;
         }
         o->tuning = 1;
-        hz = sat_tune_step(&c->tune, heard, radio.hz, e->mode == SAT_MODE_FM);
+        hz = sat_tune_step(&c->tune, heard, rx.hz, e->mode == SAT_MODE_FM);
         if (hz) {
-            radio_request(hz, c->mode_sent ? -1 : radio_mode_of(e->mode));
+            kit_rx_tune(KIT_RX_MAIN, hz, c->mode_sent ? KIT_MODE_KEEP : kit_mode_of(e->mode));
             c->mode_sent = 1;
         }
         o->tuned_hz = c->tune.asked[0];

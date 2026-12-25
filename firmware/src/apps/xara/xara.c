@@ -3,6 +3,7 @@
 #include "task.h"
 #include "app_kit.h"
 #include "kit_radio.h"
+#include "kit_time.h"
 #include "lib.h"
 #include "log.h"
 #include "settings.h"

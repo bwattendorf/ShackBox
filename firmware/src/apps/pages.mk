@@ -3,7 +3,7 @@
 # firmware (src/Makefile) links them on PAGE_KIT, the simulator
 # (sim/sim.mk) on its own parts. NAME_STACK: its decoder's task against the
 # deepest it can go (tools/stack_depth.py: TASK HEADER:SIZE SPARE ...).
-PAGE_APPS := NAVTEX
+PAGE_APPS := NAVTEX ACARS FOX SAT
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -11,6 +11,17 @@ NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navt
                app/dig_cfg.c app/dig_cfg2.c app/recfile.c
 NAVTEX_STACK := dig_app_task apps/rxkit/dig_app.h:DIG_APP_STACK 2048 --via navtex_tune,navtex_push,navtex_turn
 
+ACARS_PAGE := apps/acars/acars_app.c apps/acars/acars_ui.c apps/acars/acars_rx.c apps/acars/acars_msg.c \
+              app/dig_cfg.c app/dig_tune.c app/recfile.c app/sstv_pic.c
+ACARS_STACK := acars_task apps/acars/acars_rx.c:STACK 2048
+
+FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fox_log.c \
+            app/aprs_view.c app/maiden.c app/recfile.c
+
+SAT_PAGE := apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
+            apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c
+SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
+
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat

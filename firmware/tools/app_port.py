@@ -84,9 +84,11 @@ def scan_text(text, headers, radio=frozenset()):
         if name in headers:
             found.add("#include %s" % name)
     code = strip(re.sub(r"^[ \t]*#[ \t]*include[^\n]*", "", text, flags=re.M))
+    own = set(re.findall(r"^static [^;{}()=]*?\b(\w+)\(", code, re.M))     # its own functions, whatever their names
     for what, rx in NAMES:
         found |= {re.sub(r"\s*\($", "", m.group(0)) for m in re.finditer(rx, code)
-                  if what != "radio call" or m.group(0) in radio}
+                  if (what != "radio call" or m.group(0) in radio) and
+                  re.sub(r"\s*\($", "", m.group(0)) not in own}
     return sorted(found)
 
 

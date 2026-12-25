@@ -91,7 +91,7 @@ the page shows it (CPU %) once it runs there.
   back; and the whole path, synthetic ACARS audio made from the format at
   the feed's 16 kHz, through the 16 to 12 kHz filter and the real decoder
   into the list, a position and a failed BCS included).
-- The simulator: `sim/scripts/acars.txt` (made-up messages; the simulator
+- The simulator: `sim/scripts/app_acars.txt` (made-up messages; the simulator
   does not run the real decoder).
 - **Not yet on a radio**: the AM audio on the airband, the decoder on the
   ARM, its CPU time and stack.

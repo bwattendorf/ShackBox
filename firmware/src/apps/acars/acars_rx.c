@@ -2,15 +2,15 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "acars_rx.h"
-#include "board.h"
+#include "kit_time.h"
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
 #include "heap_room.h"
+#include "kit_radio.h"
 #include "lib.h"
 #include "log.h"
 #include "page_mem.h"
-#include "radio.h"
 #include "recfile.h"
 #include "remote.h"
 #include "sd_paths.h"
@@ -144,10 +144,12 @@ void acars_rx_heard(const struct sbx_acars_msg *m, const char *text, uint32_t hz
 static void take_out(struct acars_blk *b)
 {
     struct sbx_acars_counts c;
+    struct kit_rx rx;
     int s;
 
+    kit_rx_get(KIT_RX_MAIN, &rx);
     while (sbx_acars_take(&b->m, b->text, sizeof b->text) == 1)
-        acars_rx_heard(&b->m, b->text, radio.hz);
+        acars_rx_heard(&b->m, b->text, rx.hz);
     s = sbx_acars_state();
     sbx_acars_counts(&c);
     taskENTER_CRITICAL();
@@ -192,7 +194,7 @@ static void acars_task(void *arg)
 
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         if (w != audio) {               /* the feed on or off: on before any sample is read */
-            radio_audio_use(RADIO_AUDIO_ACARS, w);
+            kit_rx_audio(KIT_RX_MAIN, w ? acars_rx_sample : 0);
             audio = w;
             r = ring_w;
         }
@@ -317,6 +319,11 @@ void acars_rx_save(int on)
     st.save = on != 0;
     st.seq++;
     taskEXIT_CRITICAL();
+}
+
+int acars_rx_busy(void)
+{
+    return queued != 0;
 }
 
 static void card_done(int error, int written, int lost)

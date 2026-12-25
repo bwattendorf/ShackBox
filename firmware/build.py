@@ -153,6 +153,9 @@ APPS = (
     ("CWSKIM.BIN", "sbx_skimalert_feed", "the CW skimmer's alerts"),
     # ShackBox's own pages (src/apps/pages.mk)
     ("NAVTEX.BIN", "sbx_navtex_work_init", "the NAVTEX receiver"),
+    ("ACARS.BIN", "sbx_acars_init", "the ACARS receiver"),
+    ("FOX.BIN", "sbx_radar_format_distance", "the radar's distances"),
+    ("SAT.BIN", None, "SAT (our own SGP4, no library call)"),
 )
 
 
