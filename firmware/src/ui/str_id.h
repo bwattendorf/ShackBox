@@ -701,6 +701,25 @@ enum str_id {
     STR_SETUP_DONE,
     STR_SETUP_SUM_STATION,
     STR_SETUP_DONE_TEXT,
+    STR_SETUP_LANG_IS,
+    STR_SETUP_LANG_TEXT,
+    STR_SETUP_CLOCK,
+    STR_SETUP_CLOCK_TEXT,
+    STR_SETUP_UTC,
+    STR_SETUP_LOCAL,
+    STR_SETUP_OFFSET,
+    STR_SETUP_TZ_AUTO,
+    STR_SETUP_CARD,
+    STR_SETUP_CARD_IS,
+    STR_SETUP_CARD_IN,
+    STR_SETUP_CARD_NONE,
+    STR_SETUP_CARD_SET,
+    STR_SETUP_CARD_SAVED,
+    STR_SETUP_CARD_NOT,
+    STR_SETUP_CARD_SIZE,
+    STR_SETUP_CARD_TEXT_OK,
+    STR_SETUP_CARD_TEXT_NONE,
+    STR_SETUP_CARD_TEXT_BAD,
     STR_TONE_RX_BASS_TREBLE,
     STR_TONE_NOT_YET_NO_EQ,
     STR_TONE_AM_FM_HPF_LPF,
@@ -3408,6 +3427,25 @@ enum str_id {
 #define STR_SETUP_DONE_EN "All set"
 #define STR_SETUP_SUM_STATION_EN "Call %s, grid %s"
 #define STR_SETUP_DONE_TEXT_EN "Transmit is OFF. Turned on (SET > Function > Transmit) it gives full power, 100 % (10 W). 70 cm still needs testing."
+#define STR_SETUP_LANG_IS_EN "Screen language: %s"
+#define STR_SETUP_LANG_TEXT_EN "English, or a translation on the card (LANG.TXT). Change it in SET > Display > Language too. It takes effect at the next start."
+#define STR_SETUP_CLOCK_EN "Clock"
+#define STR_SETUP_CLOCK_TEXT_EN "The clock is the GPS's time. AUTO (GPS) sets your time zone from the GPS; TIME SET opens SET > Time Set for a manual offset."
+#define STR_SETUP_UTC_EN "UTC: %s"
+#define STR_SETUP_LOCAL_EN "Local: %s"
+#define STR_SETUP_OFFSET_EN "Offset: %s"
+#define STR_SETUP_TZ_AUTO_EN "UTC offset: Auto (GPS)"
+#define STR_SETUP_CARD_EN "SD card"
+#define STR_SETUP_CARD_IS_EN "Card: %s"
+#define STR_SETUP_CARD_IN_EN "in"
+#define STR_SETUP_CARD_NONE_EN "none"
+#define STR_SETUP_CARD_SET_EN "Settings saved: %s"
+#define STR_SETUP_CARD_SAVED_EN "yes"
+#define STR_SETUP_CARD_NOT_EN "no"
+#define STR_SETUP_CARD_SIZE_EN "Size: %s"
+#define STR_SETUP_CARD_TEXT_OK_EN "ShackBox reads and writes this card: settings, logs, maps and apps live here."
+#define STR_SETUP_CARD_TEXT_NONE_EN "No SD card. ShackBox keeps its settings, logs and apps on the card. Put one in and restart."
+#define STR_SETUP_CARD_TEXT_BAD_EN "The card is in but settings could not be saved. Try another card: a fake or failing card loses logs."
 #define STR_TONE_RX_BASS_TREBLE_EN "RX Bass/Treble"
 #define STR_TONE_NOT_YET_NO_EQ_EN "not yet: no EQ in the audio path"
 #define STR_TONE_AM_FM_HPF_LPF_EN "AM/FM HPF/LPF"
@@ -6115,6 +6153,25 @@ static const char *const lang_key_names[STR_N] = {
     "SETUP_DONE",
     "SETUP_SUM_STATION",
     "SETUP_DONE_TEXT",
+    "SETUP_LANG_IS",
+    "SETUP_LANG_TEXT",
+    "SETUP_CLOCK",
+    "SETUP_CLOCK_TEXT",
+    "SETUP_UTC",
+    "SETUP_LOCAL",
+    "SETUP_OFFSET",
+    "SETUP_TZ_AUTO",
+    "SETUP_CARD",
+    "SETUP_CARD_IS",
+    "SETUP_CARD_IN",
+    "SETUP_CARD_NONE",
+    "SETUP_CARD_SET",
+    "SETUP_CARD_SAVED",
+    "SETUP_CARD_NOT",
+    "SETUP_CARD_SIZE",
+    "SETUP_CARD_TEXT_OK",
+    "SETUP_CARD_TEXT_NONE",
+    "SETUP_CARD_TEXT_BAD",
     "TONE_RX_BASS_TREBLE",
     "TONE_NOT_YET_NO_EQ",
     "TONE_AM_FM_HPF_LPF",
