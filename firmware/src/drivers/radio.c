@@ -2511,7 +2511,7 @@ int radio_tx_po_mw(int band, int forl)
  * steps, integer for integer: K = 85 p2 / (p3 - p1 p2 / p0), then
  * (REFL - FORL p1 / p0) K / 4, against 64 FORL. 0 below FORL 20 or under
  * the 50-ohm line; -1 with no calibration. */
-int radio_tx_gamma(int band, int forl, int refl)
+static int gamma_of(int band, int forl, int refl)
 {
     int g = bias_group(band);
     const uint16_t *p;
@@ -2535,6 +2535,12 @@ int radio_tx_gamma(int band, int forl, int refl)
     if (d > forl * 64)
         return 1023;
     return d * 1023 / (forl * 64);
+}
+
+/* the same, a REFL at the end of its scale counted as a total reflection */
+int radio_tx_gamma(int band, int forl, int refl)
+{
+    return tx_guard_gamma_refl(gamma_of(band, forl, refl), refl);
 }
 
 /* SWR x 10 from |G| x 1023; 999 for a total reflection */
@@ -2691,7 +2697,7 @@ void radio_tx_swr_fast(void)
         return;
     f = (int)adc_read(2);               /* FORL */
     r = (int)adc_read(3);               /* REFL */
-    if (tx_guard_swr_fast(radio_tx_gamma(radio.band, f, r), f))
+    if (tx_guard_swr_fast_at(gamma_of(radio.band, f, r), f, tx_guard_refl_full(r)))
         radio_tx_force_off(1);
 }
 
