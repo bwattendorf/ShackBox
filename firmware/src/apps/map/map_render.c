@@ -5,6 +5,7 @@
 #include "fat.h"
 #include "map_draw.h"
 #include "map_render.h"
+#include "lib.h"
 #include "sd_paths.h"
 #include "shackbox_map.h"
 #include "shackbox_mapfile.h"
@@ -111,7 +112,7 @@ static void scan_cb(const char *name, uint32_t size, int is_dir, void *ctx)
     for (int i = 0; i < s->n; i++)      /* a name in both folders comes twice */
         if (!strncmp(meta[i].name, name, sizeof meta[i].name - 1))
             return;
-    strncpy(meta[s->n].name, name, sizeof meta[s->n].name - 1);
+    format(meta[s->n].name, sizeof meta[s->n].name, "%s", name);
     meta[s->n].name[sizeof meta[s->n].name - 1] = 0;
     s->n++;
 }
@@ -134,7 +135,7 @@ int map_render_scan_files(void)
         meta[n_files].cluster = cluster;
         meta[n_files].size = size;
         if (n_files != i)
-            strncpy(meta[n_files].name, meta[i].name, sizeof meta[n_files].name);
+            format(meta[n_files].name, sizeof meta[n_files].name, "%s", meta[i].name);
         fat_reader_open(&meta[n_files].reader, cluster, size);
         src_of(n_files, &src);
         if (sbx_mapfile_open2(&src, &infos[n_files]) == 0)
@@ -208,7 +209,7 @@ static void step_focus(int delta, uint32_t now_s)
     if (cur < 0)
         cur = delta > 0 ? -1 : 0;       /* none yet: the first step lands on vis[0] */
     cur = ((cur + delta) % nv + nv) % nv;
-    strncpy(focus_call, stations->s[vis[cur]].call, WST_CALL - 1);
+    format(focus_call, sizeof focus_call, "%s", stations->s[vis[cur]].call);
     focus_call[WST_CALL - 1] = 0;
 }
 
@@ -446,13 +447,13 @@ void map_render_poll(uint32_t now_s)
     r.have_me = (uint8_t)me_have;
     r.zoom_pct = (int)mpp;
     if (n_files <= 0)
-        strncpy(r.status, "No map on the card", sizeof r.status - 1);
+        format(r.status, sizeof r.status, "%s", "No map on the card");
     else if (which < 0)
-        strncpy(r.status, "No map for this place", sizeof r.status - 1);
+        format(r.status, sizeof r.status, "%s", "No map for this place");
     else if (dmg)
-        strncpy(r.status, "map damaged", sizeof r.status - 1);
+        format(r.status, sizeof r.status, "%s", "map damaged");
     else {
-        strncpy(r.status, meta[which].name, sizeof r.status - 1);
+        format(r.status, sizeof r.status, "%s", meta[which].name);
     }
     r.status[sizeof r.status - 1] = 0;
     set_credit(&r, which);
