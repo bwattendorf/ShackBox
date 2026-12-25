@@ -50,6 +50,7 @@
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_NWRSAME "NWRSAME.BIN"   /* APPS\NWRSAME.BIN: the NOAA Weather Radio SAME alert app (apps/nwrsame); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -106,6 +107,7 @@
 #define LAYOUT_FILE     "LAYOUT.JSN"    /* ui_cmd.c: the main screen's layout, read only */
 #define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
 #define SKIMCALL_FILE   "SKIMCALL.TXT"  /* CWSKIM.BIN (apps/cwskim): the calls the CW skimmer alerts on, read only */
+#define COUNTIES_FILE   "COUNTIES.TXT"  /* NWRSAME.BIN (apps/nwrsame): the operator's SAME county codes (PSSCCC), read only */
 #define BBS_CFG_FILE    "BBS.CFG"       /* bbs_card.c (pkt_cfg.h): the packet BBS's AUTO limits, in the BBS folder */
 #define WINLINK_FILE    "WINLINK.TXT"   /* wl_cfg.c: Winlink settings and the operator's own API key, private, never logged */
 #define WLGW_FILE       "WLGW.BIN"      /* wlgw_run.c: the Winlink gateway list (SBXWLGW1, the library's), rewritten */
