@@ -32,6 +32,7 @@
 #define SDP_APP_ACARS   "ACARS.BIN"     /* APPS\ACARS.BIN: the ACARS page (apps/acars) */
 #define SDP_APP_FOX     "FOX.BIN"       /* APPS\FOX.BIN: the FOX page (apps/fox) */
 #define SDP_APP_SAT     "SAT.BIN"       /* APPS\SAT.BIN: the SAT page (apps/sat) */
+#define SDP_APP_HELL    "HELL.BIN"      /* Hellschreiber */
 #define SDP_APP_XARA    "XARA.BIN"      /* APPS\XARA.BIN: the XARA ARQ modem app (apps/xara); its picture on APPS */
 #define SDP_APP_FREEDV  "FREEDV.BIN"    /* APPS\FREEDV.BIN: the FreeDV app (apps/freedv); its picture on APPS */
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */

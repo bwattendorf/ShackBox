@@ -33,8 +33,10 @@ SIM_NOT += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_run.c app/upd_n
 # the radio only): sim/fake_fdv.c stands in
 SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 # JS8's receiver, sender and page: APPS\JS8.BIN's (src/Makefile JS8_SRC), not
-# APP.BIN's; APP.BIN has only its tile (app/js8_go.c), which starts the app
+# APP.BIN's; APP.BIN has only its tile (app/app_tiles.c), which starts the app
 SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
+# the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
+SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
@@ -47,7 +49,7 @@ SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
 # (what an app has a version of its own of, its text decoder's task, is
 # the app's: the first one linked)
 SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_launch.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/rxkit/rx_clock.c
-SIM_APPS := $(PAGE_APPS) $(TEMPLATE_APPS)
+SIM_APPS := $(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
 SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \

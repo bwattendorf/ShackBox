@@ -50,7 +50,9 @@ def main():
     in_make = re.findall(r"apps/(\w+\.BIN)", m.group(1)) if m else []
     # ShackBox's own pages, from their list (src/apps/pages.mk)
     pages = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
-    pages = [p + ".BIN" for p in pages.group(1).split()] if pages else []
+    tx = re.search(r"^TX_PAGE_APPS\s*:=\s*(.*)$", (REPO / "src" / "apps" / "pages.mk").read_text(), re.M)
+    check(tx and "$(TX_PAGE_APPS:%=$(OUT)/apps/%.BIN)" in mk, "src/Makefile's APPS has the pages that transmit")
+    pages = [p + ".BIN" for p in (pages.group(1) + " " + tx.group(1)).split()] if pages and tx else []
     check(pages and "$(PAGE_APPS:%=$(OUT)/apps/%.BIN)" in mk, "src/Makefile's APPS has the page apps")
     in_make += pages
     # the app to copy: built with --test, not one of the card's

@@ -43,7 +43,11 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #include "../app/tx_enable.c"
 #include "../lib/app_image.c"
 #include "../lib/handover.c"
+#define put32 launch_put32              /* its own, beside app_image.c's */
+#define text_in launch_text_in
 #include "../lib/launch.c"
+#undef put32
+#undef text_in
 #include "../app/apps.c"
 #undef LOG_TAG
 #undef HEAD

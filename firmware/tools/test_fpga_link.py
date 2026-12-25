@@ -22,7 +22,7 @@ hold:
 
 The SHARC's program (src/dsp, the other end of these words, with its own
 tests), the host tests (src/tests spell words on purpose), the simulator's
-stand-ins (src/sim), generated tables (ui/str_en.c) and fetched
+stand-ins (src/sim), generated tables (ui/str_en.c, its base) and fetched
 third_party code are not looked at.
 
 A line that must hold such a number for another reason is listed in
@@ -38,7 +38,7 @@ checks = failed = 0
 
 LAYER = {"drivers/fpga_link.h", "drivers/fpga_link.c"}
 SKIP_DIRS = ("third_party/", "tests/", "build/", "dsp/", "sim/")
-SKIP_FILES = {"ui/str_en.c"}
+SKIP_FILES = {"ui/str_en.c", "ui/lang/str_en_base.c"}   # tools/lang.py gen makes both (test_lang.py checks it)
 # the files that send words to the SHARC and the FPGA (dsp_word())
 LINE = {"drivers/radio.c", "drivers/dsp.c", "remote/dsp_cmd.c"}
 # (file, text on the line): why it is not an FPGA word

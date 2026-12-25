@@ -212,8 +212,8 @@ VOICE_APPS = ("FREEDV",)                # digital voice: their section is DV's
 def built_apps(src):
     """the apps a release carries: src/Makefile's APPS and pages.mk's PAGE_APPS"""
     m = re.search(r"^APPS\s*:=\s*((?:.*\\\n)*.*)$", read(src, "Makefile"), re.M)
-    p = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", read(src, "apps/pages.mk"), re.M)
-    return re.findall(r"apps/(\w+)\.BIN", m.group(1)) + p.group(1).split() if m and p else []
+    p = re.findall(r"^(?:TX_)?PAGE_APPS\s*:=\s*(.*)$", read(src, "apps/pages.mk"), re.M)
+    return re.findall(r"apps/(\w+)\.BIN", m.group(1)) + " ".join(p).split() if m and p else []
 
 
 def check_apps(src):

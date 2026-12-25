@@ -6,9 +6,9 @@
 #include "heap_room.h"
 #include "hell_rx.h"
 #include "hell_strip.h"
+#include "kit_radio.h"
 #include "log.h"
 #include "shackbox_hellt.h"
-#include "radio.h"
 
 #undef LOG_TAG
 #define LOG_TAG "hell"
@@ -128,7 +128,7 @@ static void hell_task(void *arg)
             slips = want.slips;         /* a new start: the slips asked before it gone */
             taskEXIT_CRITICAL();
             if (m != mode) {
-                radio_audio_use(RADIO_AUDIO_HELL, m != HELL_OFF);
+                kit_rx_audio(KIT_RX_MAIN, m != HELL_OFF ? hell_rx_sample : 0);
                 r = ring_w;             /* from now: nothing heard before */
                 dig_half_reset(&half);
                 taskENTER_CRITICAL();

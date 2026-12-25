@@ -3,7 +3,7 @@
 # line is one an app's port to another radio has to change; it only gets
 # shorter: a line no longer true fails the test, as a new name does.
 #
-# The apps that transmit (JS8, XARA, FREEDV): gen_tx, tx_guard and the
+# The apps that transmit (JS8, XARA, FREEDV, HELL): gen_tx, tx_guard and the
 # transmitter's state are asked for by the drivers' own names until the kit
 # has a transmit part of its own (reviewed apart from this).
 app/js8_tx.c: #include radio.h
@@ -38,6 +38,12 @@ apps/freedv/fdv_run.c: radio_tx_hold
 apps/xara/xara_tx.c: #include radio.h
 apps/xara/xara_tx.c: radio.hz
 apps/xara/xara_tx.c: radio.mode
+app/feld_tx.c: #include radio.h
+app/feld_tx.c: radio_tx
+app/feld_tx.c: radio_tx.on
+app/hell_tx.c: #include radio.h
+app/hell_tx.c: radio_tx
+app/hell_tx.c: radio_tx.on
 # The pages' own choices (docs/APP_PLATFORM.md "Settings"): dig_cfg.c alone
 # writes them for every page app; the kit takes this over with batch 2.
 app/dig_cfg.c: settings_set

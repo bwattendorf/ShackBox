@@ -24,7 +24,6 @@
 #include "aprs_ui.h"
 #include "wspr_ui.h"
 #include "bbs_ui.h"
-#include "hell_ui.h"
 #include "olivia_ui.h"
 #include "sstv_ui.h"
 #include "dmm_ui.h"
@@ -1100,12 +1099,6 @@ static void build_bbs(void)
 {
     pg.root = frame(0, tr(STR_MENU_BBS));
     bbs_ui_build(pg.root, BAR_H, go_back);
-}
-
-static void build_hell(void)
-{
-    pg.root = frame(0, tr(STR_MENU_HELL));
-    hell_ui_build(pg.root, BAR_H, go_back);
 }
 
 static void build_sstv(void)
@@ -2981,10 +2974,6 @@ int menu_ui_input(const struct input_event *e)
         ais_ui_dial(e->value);        /* MULTI: the one picked */
         return 1;
     }
-    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_HELL) {
-        hell_ui_dial(e->value);         /* MULTI: the tone, 10 Hz a step */
-        return 1;
-    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_OLIVIA) {
         olivia_ui_dial(e->value);       /* MULTI: the centre, 10 Hz a step */
         return 1;
@@ -3169,8 +3158,6 @@ void menu_ui_update(int dv)
             wspr_ui_closed();
         if (pg.at == P_BBS)
             bbs_ui_closed();
-        if (pg.at == P_HELL)
-            hell_ui_closed();
         if (pg.at == P_SSTV)
             sstv_ui_closed();
         if (pg.at == P_HOME)
@@ -3314,8 +3301,6 @@ void menu_ui_update(int dv)
                 build_wspr();
             else if (pg.at == P_BBS)
                 build_bbs();
-            else if (pg.at == P_HELL)
-                build_hell();
             else if (pg.at == P_SSTV)
                 build_sstv();
             else if (pg.at == P_HOME)
@@ -3458,8 +3443,6 @@ void menu_ui_update(int dv)
         wspr_ui_update();
     if (pg.at == P_BBS)
         bbs_ui_update();
-    if (pg.at == P_HELL)
-        hell_ui_update();
     if (pg.at == P_SSTV)
         sstv_ui_update();
     if (pg.at == P_HOME)

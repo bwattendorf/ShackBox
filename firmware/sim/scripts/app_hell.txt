@@ -1,0 +1,29 @@
+# HELL.BIN: Hellschreiber receive (a made-up station, sim/fake_modes.c) and
+# its transmit line, which stays unsent: Transmit is OFF, and the mode is
+# locked until its bench check.
+#   src/build/sim/HELL-sim -f 7040000 USB -o OUT sim/scripts/app_hell.txt
+wait 4000
+shot hell_1_open.png
+
+# MODE: FSK (two tones), FSK-R, Feld again
+ui touch 440 38
+wait 1500
+shot hell_2_fsk.png
+ui touch 440 38
+wait 500
+ui touch 440 38
+wait 1000
+
+# MULTI: the tone, 10 Hz a step
+ui dial MULTI 10
+wait 1000
+shot hell_3_tone.png
+
+# TX: the line and its keyboard; its cross closes it
+ui touch 440 193
+wait 800
+shot hell_4_line.png
+hell
+
+ui key EXIT
+wait 1000

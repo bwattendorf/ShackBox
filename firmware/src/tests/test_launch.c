@@ -13,6 +13,15 @@
 
 static uint8_t block[LAUNCH_SIZE];
 
+/* the text ends inside its @n bytes */
+static int ends_in(const char *t, unsigned n)
+{
+    for (unsigned i = 0; i < n; i++)
+        if (!t[i])
+            return 1;
+    return 0;
+}
+
 static void full_in(struct launch_in *in)
 {
     launch_in_init(in);
@@ -383,7 +392,7 @@ int main(void)
             raw_half(half, sizeof half, LAUNCH_OUT_MAGIC, 1, seq, rec, used);
             if (launch_out_get(half, seq, &o) == LAUNCH_OK)
                 ok_out++;
-            if (!memchr(o.msg, 0, sizeof o.msg))
+            if (!ends_in(o.msg, sizeof o.msg))
                 ends = 0;
             for (int i = 0; i < 3; i++)
             {

@@ -53,7 +53,6 @@
 #include "dv_set_ui.h"
 #include "dvmode_ui.h"
 #include "ft8_rx.h"
-#include "hell_rx.h"
 #include "home.h"
 #include "ids.h"
 #include "dvdir_card.h"
@@ -229,7 +228,6 @@ static void audio_sample(int16_t s)
     ft8_rx_sample(s);
     dig_rx_sample(s);
     aprs_rx_sample(s);
-    hell_rx_sample(s);
     audio_ui_sample(s);
     rec_sample(s);
     sstv_rx_sample(s);

@@ -156,6 +156,7 @@ APPS = (
     ("ACARS.BIN", "sbx_acars_init", "the ACARS receiver"),
     ("FOX.BIN", "sbx_radar_format_distance", "the radar's distances"),
     ("SAT.BIN", None, "SAT (our own SGP4, no library call)"),
+    ("HELL.BIN", "sbx_hellt_rx_init", "the Hell receiver"),
 )
 
 # built with --test so that it cannot go stale, never on the card (src/apps/template)

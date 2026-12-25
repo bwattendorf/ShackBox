@@ -1,4 +1,4 @@
-/* The Hellschreiber receive page (hell_ui.c), for MENU's DIGITAL list.
+/* The Hellschreiber receive page (hell_ui.c): HELL.BIN's (apps/hell).
  * While it is open the radio receives Feld Hell or FSK Hell from the receive
  * audio (hell_rx.h) at full resolution (14 slots a column), and the picture
  * runs along two lines, each column drawn twice, one copy over the other
@@ -23,10 +23,5 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void hell_ui_update(void);              /* often, while the page is open */
 void hell_ui_closed(void);              /* the page's @root deleted: receiving stops */
 void hell_ui_dial(int steps);           /* MULTI turned: the tone */
-/* the tone (audio Hz, the ink tone for FSK) the page uses from now on: at
- * once if it is open, else when it next opens (hell_ui_build); for a caller
- * that found a Hell signal (the scope's mode labels). The mode is kept. */
-void hell_ui_preset(int tone_hz);
-int hell_ui_tone(void);                 /* the tone now (the ink tone for FSK) */
 
 #endif

@@ -36,13 +36,6 @@ shot dig_psk.png
 ui key EXIT
 wait 300
 
-# HELL
-ui open HELL
-wait 1500
-shot dig_hell.png
-ui key EXIT
-wait 300
-
 # POTA: SOTA, our summit W1/AA-001
 ui open POTA
 wait 1500

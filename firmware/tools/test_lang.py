@@ -158,12 +158,19 @@ def apps():
         return
     used = re.compile(r"\bSTR_(?:%s)[A-Z0-9_]*" % "|".join(pre))
     seen = 0
+    # app/'s files that only a card app links (apps/pages.mk, not in APP_SRC)
+    with open(os.path.join(src, "Makefile"), encoding="utf-8") as f:
+        shack = set(re.findall(r"\bapp/\w+", " ".join(re.findall(r"^APP_SRC\s*[:+]?=((?:.*\\\n)*.*)", f.read(), re.M))))
+    with open(os.path.join(src, "apps", "pages.mk"), encoding="utf-8") as f:
+        theirs = set(re.findall(r"\bapp/\w+", f.read())) - shack
+    ok("app/main" in shack and "app/hell_ui" in theirs, "the files of APP.BIN and of the apps told apart")
     for where, _, names in os.walk(src):
         rel = os.path.relpath(where, src).replace(os.sep, "/")
         if rel.split("/")[0] in ("apps", "tests", "sim", "build"):
             continue
         for n in names:
-            if n.endswith((".c", ".h")) and n not in ("str_id.h", "str_en.c", "str_en_base.c"):
+            if n.endswith((".c", ".h")) and n not in ("str_id.h", "str_en.c", "str_en_base.c") \
+                    and "%s/%s" % (rel, n.rsplit(".", 1)[0]) not in theirs:
                 seen += 1
                 with open(os.path.join(where, n), encoding="utf-8", errors="replace") as f:
                     m = used.search(f.read())

@@ -109,7 +109,8 @@ radio 7040000 LSB
 detect 5 1000 0
 wait 6500
 shot autoid_12_lsb_hell.png
-# a touch on Hell: the HELL page, its tone on the signal (1000 Hz)
+# a touch on Hell: HELL.BIN started (the simulator has no apps on its card, so
+# the page says how to copy it), the tone kept for it (1000 Hz)
 ui touch 144 166
 wait 3000
 shot autoid_12b_hell_page.png

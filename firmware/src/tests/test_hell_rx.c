@@ -5,12 +5,15 @@
 #include "../app/dig_half.c"
 #include "../app/hell_rx.c"
 
-/* what hell_rx.c takes from the rest of the program */
+/* what hell_rx.c takes from the rest of the program: the kit's audio */
 static int audio_users;
 
-void radio_audio_use(int who, int on)
+int kit_rx_audio(int rx, void (*take)(int16_t s))
 {
-    audio_users = on ? audio_users | who : audio_users & ~who;
+    CHECK_EQ(rx, KIT_RX_MAIN);
+    CHECK(!take || take == hell_rx_sample);
+    audio_users = take != 0;
+    return 0;
 }
 
 /* the receiver, as hell_rx.c asks for it */
@@ -49,7 +52,7 @@ static void test_cycles(void)
     for (int i = 0; i < 4; i++) {
         hell_rx_start(i & 1 ? HELL_FSK : HELL_FELD, 980);
         CHECK_EQ(host_tasks_run(3), 1);
-        CHECK_EQ(audio_users, RADIO_AUDIO_HELL);
+        CHECK_EQ(audio_users, 1);
         CHECK_EQ(st.mode, i & 1 ? HELL_FSK : HELL_FELD);
         hell_rx_off();
         CHECK_EQ(host_tasks_run(3), 0);
@@ -78,7 +81,7 @@ static void test_quick(void)
     hell_rx_start(HELL_FELD, 1000);
     CHECK_EQ(host_tasks_run(2), 1);
     CHECK_EQ(host_tasks_made, made);
-    CHECK_EQ(audio_users, RADIO_AUDIO_HELL);
+    CHECK_EQ(audio_users, 1);
     hell_rx_off();
     CHECK_EQ(host_tasks_run(2), 0);
     hell_rx_start(HELL_FELD, 980);

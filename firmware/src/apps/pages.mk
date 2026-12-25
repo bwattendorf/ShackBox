@@ -22,6 +22,16 @@ SAT_PAGE := apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat
             apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c
 SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
 
+# The pages that also transmit: only on the shared path (app/gen_tx.h), each
+# mode locked until its bench check. Their files are app/'s, where the
+# transmit tests hold them; kit_tx.c sends their FREQ carrier. Built as the
+# others, with the header's transmit flag (--app-tx).
+TX_PAGE_APPS := HELL
+HELL_PAGE := apps/hell/hell_app.c apps/kit/kit_tx.c app/hell_ui.c app/hell_rx.c app/hell_strip.c app/hell_tx.c \
+             app/feld_tx.c app/dig_ui.c app/dig_text.c app/dig_half.c app/dig_tune.c app/audio_spec.c \
+             app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+HELL_STACK := hell_task app/hell_rx.c:STACK 2048
+
 # The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
 # (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.
 TEMPLATE_APPS := TEMPLATE

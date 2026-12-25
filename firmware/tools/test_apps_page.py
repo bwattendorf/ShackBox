@@ -32,8 +32,7 @@ ui = (SRC / "app" / "apps_ui.c").read_text(encoding="utf-8")
 most = num((SRC / "app" / "apps.h").read_text(encoding="utf-8"), "APPS_MAX")
 shipped = len(re.findall(r"apps/\w+\.BIN", re.search(r"^APPS\s*:=(.*)$", (SRC / "Makefile").read_text(encoding="utf-8"),
                                                     re.M).group(1)))
-shipped += len(re.search(r"^PAGE_APPS\s*:=(.*)$", (SRC / "apps" / "pages.mk").read_text(encoding="utf-8"),
-                         re.M).group(1).split())
+shipped += sum(len(m.split()) for m in re.findall(r"^(?:TX_)?PAGE_APPS\s*:=(.*)$", (SRC / "apps" / "pages.mk").read_text(encoding="utf-8"), re.M))
 rows, cols = num(ui, "ROWS"), num(ui, "COLS", 1)
 row_h, gap, first = num(ui, "ROW_H"), num(ui, "ROW_GAP", 4), num(ui, "ROW_TOP", 44)
 ok(shipped >= 7, "the release's apps found (%d)" % shipped)

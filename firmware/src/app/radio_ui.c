@@ -66,7 +66,8 @@
 #include "autoid.h"
 #include "autoid_rx.h"
 #include "cw_ui.h"
-#include "hell_ui.h"
+#include "dig_cfg.h"
+#include "hell_strip.h"
 #include "psk_ui.h"
 #include "shackbox_rxmode.h"
 #include "rtty_ui.h"
@@ -2830,6 +2831,20 @@ static void aid_poll(void)
     autoid_expire(&aid, aid_now());
 }
 
+/* HELL's ink tone in the settings, where HELL.BIN reads it at its start;
+ * @hz: set to it first (in the page's range, on its step), 0 only read */
+static int hell_tone_kept(int hz)
+{
+    struct dig_cfg d;
+
+    dig_cfg_load(&d);
+    if (hz) {
+        d.hell.tone = hell_tone(hz);
+        dig_cfg_store(&d);
+    }
+    return d.hell.tone;
+}
+
 /* a label touched: its page, set to the signal (autoid_open). Receive
  * pages only; the dial moves only when the signal is outside the page's
  * tone range. */
@@ -2843,7 +2858,7 @@ static void aid_open_page(int slot)
         return;
     if (!radio_rx_side(&side.carrier, &side.lower, &side.bfo))
         return;
-    autoid_open(m, radio.mode, rx_hz(), &side, cw_ui_pitch(), hell_ui_tone(), &o);
+    autoid_open(m, radio.mode, rx_hz(), &side, cw_ui_pitch(), hell_tone_kept(0), &o);
     LOGI("mode label %d touched: page %s, tone %d, shift %d%s, dial moved %ld Hz", m->label, menu_nav_name(o.page),
          o.tone_hz, o.shift_hz, o.reverse ? " (reverse)" : "", (long)o.move_hz);
     if (o.page == P_NONE) {
@@ -2856,7 +2871,7 @@ static void aid_open_page(int slot)
     switch (o.page) {
     case P_CW: cw_ui_tune(o.tone_hz); break;
     case P_RTTY: rtty_ui_tune(o.tone_hz, o.shift_hz, o.reverse); break;
-    case P_HELL: hell_ui_preset(o.tone_hz); break;
+    case P_HELL: hell_tone_kept(o.tone_hz); break;
     case P_FT8: ft8_rx_set_ft4(o.ft4); break;
     case P_PSK:
         /* opens the page itself (menu_ui_show), or retunes it if open */

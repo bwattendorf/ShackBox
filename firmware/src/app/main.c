@@ -40,7 +40,6 @@
 #include "dig_rx.h"
 #include "ft8_rx.h"
 #include "aprs_rx.h"
-#include "hell_rx.h"
 #include "wspr_rx.h"
 #include "autoid_rx.h"
 #include "gps.h"
@@ -477,7 +476,6 @@ static void audio_mono(int16_t s)
     ft8_rx_sample(s);                   /* FT8's ring: WSPR reads it too (ft8_rx.h) */
     dig_rx_sample(s);
     aprs_rx_sample(s);
-    hell_rx_sample(s);                  /* MENU > DIGITAL > HELL */
     audio_ui_sample(s);                 /* MENU > AUDIO */
     rec_sample(s);                      /* MENU > RECORD */
     sstv_rx_sample(s);                  /* MENU > DIGITAL > SSTV */
