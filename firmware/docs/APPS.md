@@ -216,6 +216,8 @@ its console commands, and the hooks the kit calls:
 - `audio_sample`: the receive audio, 16 kHz, while something asks for it.
   Use `kit_rx_audio` (below) instead, which asks.
 - `leaving`: before BOOT.BIN starts again (EXIT, `boot`, `restart`).
+- `switching_off` (beta.4): the power task, POWER held: for a part that must
+  be told before the radio goes off (Wi-Fi: `kit_wifi_off`), 3 s at most.
 - `info`: more lines for the console's `info`.
 - `card_busy`: 1 while the app has work that must end first: a file being
   saved, a session's last ID on the air. Going back waits for it, at most

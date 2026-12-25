@@ -96,8 +96,9 @@ MUST means a pull request is not merged without it.
   | `radio_up`, `radio_poll` (10 ms) | dsp | tuning and radio state |
   | `radio_tick` (2 ms) | dsp | the paddle, for practice only |
   | `audio_sample` | radio | take one 16 kHz sample and return at once; use `kit_rx_audio` instead |
-  | `card_busy` (beta.4) | remote | 1 while a file is still being saved at EXIT |
+  | `card_busy` (beta.4) | remote | 1 while work must end first at EXIT (a file being saved); waited for at most 10 s, or `busy_ms` |
   | `leaving` | remote | stop work and close files before EXIT |
+  | `switching_off` (beta.4) | power | POWER held: tell a part that must know first (Wi-Fi), 3 s at most |
   | `commands`, `info` | remote | your USB console words |
 
 - Screen calls MUST be made only from the gui task, and card calls only from
@@ -120,6 +121,10 @@ MUST means a pull request is not merged without it.
   `gui_tick` and `input`.
 - It MUST offer an EXIT key that calls `app_kit_exit()` (a page calls the
   `exit` its `build` was given).
+- Wi-Fi in an app (beta.4) is `apps/kit/kit_wifi.h`: it joins the network of
+  ShackBox's `WIFI.TXT`, for connections the app makes itself. An app MUST NOT
+  serve anything on the network, and MUST NOT write `WIFI.TXT` or show its
+  password. Say in your app's notes what it sends and to whom.
 - `keep_tune` (beta.4) set to 1 in the `app_def` leaves the radio on the
   frequency and mode the app ends on. 0: ShackBox comes back where it was.
 - It MUST fit: the build's `app_room.py` and `stage_mem.py` checks pass
