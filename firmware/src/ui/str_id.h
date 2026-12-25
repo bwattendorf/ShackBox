@@ -496,6 +496,9 @@ enum str_id {
     STR_BATT_KIND_CHARGER,
     STR_BATT_KIND_APPLE,
     STR_BATT_KIND_SPECIAL,
+    STR_BATT_LEFT_HM,
+    STR_BATT_LEFT_M,
+    STR_BATT_LEFT_MEASURING,
     STR_BT_AUTO,
     STR_BT_SPK,
     STR_BT_HEADSET,
@@ -3203,6 +3206,9 @@ enum str_id {
 #define STR_BATT_KIND_CHARGER_EN "USB charger"
 #define STR_BATT_KIND_APPLE_EN "Apple"
 #define STR_BATT_KIND_SPECIAL_EN "special"
+#define STR_BATT_LEFT_HM_EN "~%d h %d m"
+#define STR_BATT_LEFT_M_EN "~%d m"
+#define STR_BATT_LEFT_MEASURING_EN "measuring..."
 #define STR_BT_AUTO_EN "AUTO"
 #define STR_BT_SPK_EN "SPK"
 #define STR_BT_HEADSET_EN "HEADSET"
@@ -5910,6 +5916,9 @@ static const char *const lang_key_names[STR_N] = {
     "BATT_KIND_CHARGER",
     "BATT_KIND_APPLE",
     "BATT_KIND_SPECIAL",
+    "BATT_LEFT_HM",
+    "BATT_LEFT_M",
+    "BATT_LEFT_MEASURING",
     "BT_AUTO",
     "BT_SPK",
     "BT_HEADSET",

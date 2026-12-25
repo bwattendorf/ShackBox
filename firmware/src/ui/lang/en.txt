@@ -525,6 +525,9 @@ BATT_KIND_PC_CHARGING=PC port, charging
 BATT_KIND_CHARGER=USB charger
 BATT_KIND_APPLE=Apple
 BATT_KIND_SPECIAL=special
+BATT_LEFT_HM=~%d h %d m
+BATT_LEFT_M=~%d m
+BATT_LEFT_MEASURING=measuring...
 
 # src/app/bt_ui.c
 BT_AUTO=AUTO
