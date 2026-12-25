@@ -18,7 +18,7 @@ pub enum Hash {
 
 impl Hash {
     /// Digest length in bytes.
-    pub const fn len(self) -> usize {
+    pub const fn digest_len(self) -> usize {
         match self {
             Hash::Sha1 => 20,
             Hash::Sha256 => 32,
@@ -145,7 +145,7 @@ pub fn p12_kdf(
     if rounds == 0 || out.len() > MAX_OUT {
         return Err(Error::BadInput);
     }
-    let u = hash.len();
+    let u = hash.digest_len();
 
     // D: V bytes all equal to id.
     let mut d = [0u8; V];

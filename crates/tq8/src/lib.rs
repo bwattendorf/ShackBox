@@ -31,12 +31,14 @@
 #![cfg_attr(not(test), no_std)]
 #![forbid(unsafe_code)]
 
-pub mod pbkdf2;
-pub mod secret;
 pub mod aes;
+pub mod bignum;
+pub mod pbkdf2;
+pub mod rsa;
+pub mod secret;
 pub mod sha1;
-// Added part by part on this branch: aes, bignum, rsa, der, p12, cert,
-// filekind, seal, writer, gzip, base64, http.
+// Added part by part on this branch: rsa, der, p12, cert, filekind,
+// seal, writer, gzip, base64, http.
 
 /// SHA-256 and HMAC-SHA-256, reused from `webptt`.
 pub mod sha256 {

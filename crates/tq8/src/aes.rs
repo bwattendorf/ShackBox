@@ -52,10 +52,6 @@ const fn gf_inv(a: u8) -> u8 {
     0
 }
 
-const fn rotl8(x: u8, n: u32) -> u8 {
-    (x << n) | (x >> (8 - n))
-}
-
 const fn build_sbox() -> [u8; 256] {
     let mut s = [0u8; 256];
     let mut i = 0usize;
@@ -63,10 +59,10 @@ const fn build_sbox() -> [u8; 256] {
         let inv = gf_inv(i as u8);
         // Affine: b ^ rotl1 ^ rotl2 ^ rotl3 ^ rotl4 ^ 0x63
         let v = inv
-            ^ rotl8(inv, 1)
-            ^ rotl8(inv, 2)
-            ^ rotl8(inv, 3)
-            ^ rotl8(inv, 4)
+            ^ inv.rotate_left(1)
+            ^ inv.rotate_left(2)
+            ^ inv.rotate_left(3)
+            ^ inv.rotate_left(4)
             ^ 0x63;
         s[i] = v;
         i += 1;
@@ -223,7 +219,7 @@ fn inv_mix_columns(s: &mut [u8; 16]) {
 
 /// CBC-encrypt `buf` in place (multiple of 16 bytes), chaining from `iv`.
 pub fn cbc_encrypt(key: &[u8; 32], iv: &[u8; 16], buf: &mut [u8]) -> Result<()> {
-    if buf.len() % BLOCK != 0 {
+    if !buf.len().is_multiple_of(BLOCK) {
         return Err(Error::BadInput);
     }
     let aes = Aes256::new(key);
@@ -249,7 +245,7 @@ pub fn cbc_encrypt(key: &[u8; 32], iv: &[u8; 16], buf: &mut [u8]) -> Result<()> 
 
 /// CBC-decrypt `buf` in place (multiple of 16 bytes), chaining from `iv`.
 pub fn cbc_decrypt(key: &[u8; 32], iv: &[u8; 16], buf: &mut [u8]) -> Result<()> {
-    if buf.len() % BLOCK != 0 {
+    if !buf.len().is_multiple_of(BLOCK) {
         return Err(Error::BadInput);
     }
     let aes = Aes256::new(key);
@@ -279,7 +275,7 @@ pub fn cbc_decrypt(key: &[u8; 32], iv: &[u8; 16], buf: &mut [u8]) -> Result<()> 
 /// damaged or wrong-key `.p12` or seal looks like here.
 pub fn pkcs7_unpad(buf: &[u8]) -> Result<usize> {
     let n = buf.len();
-    if n == 0 || n % BLOCK != 0 {
+    if n == 0 || !n.is_multiple_of(BLOCK) {
         return Err(Error::WrongPassword);
     }
     let pad = *buf.get(n - 1).unwrap_or(&0) as usize;
