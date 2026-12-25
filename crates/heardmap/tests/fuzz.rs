@@ -48,7 +48,11 @@ fn run_both(body: &[u8]) {
     let mut buf3 = [Spot::blank(); 8];
     let mut c3 = Collector::new(&mut buf3, 42_000_000, -72_000_000, 1_766_413_000, 0);
     let _ = mqtt::parse(b"pskr/filter/v2/20m/FT8/W1BAW/K1ABC", body, &mut c3);
-    let _ = mqtt::parse(body, br#"{"rc":"K1ABC","rl":"FN42","t":1,"f":1,"rp":0}"#, &mut c3);
+    let _ = mqtt::parse(
+        body,
+        br#"{"rc":"K1ABC","rl":"FN42","t":1,"f":1,"rp":0}"#,
+        &mut c3,
+    );
     assert!(c3.len() <= 8);
     let mut topic = [0u8; 48];
     let _ = mqtt::subscribe_topic(body, &mut topic);

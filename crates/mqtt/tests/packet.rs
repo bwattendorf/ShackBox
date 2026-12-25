@@ -28,7 +28,10 @@ fn connect_bytes() {
 fn connect_empty_id() {
     let mut buf = [0u8; 32];
     let n = packet::connect(&mut buf, "", 0).unwrap();
-    assert_eq!(&buf[..n], &hex("10 0C 00 04 4D 51 54 54 04 02 00 00 00 00")[..]);
+    assert_eq!(
+        &buf[..n],
+        &hex("10 0C 00 04 4D 51 54 54 04 02 00 00 00 00")[..]
+    );
 }
 
 #[test]
@@ -195,13 +198,19 @@ fn decode_rejects_qos_and_bad_flags() {
     // A packet type a subscriber never receives (CONNECT, type 1).
     assert_eq!(packet::decode(&hex("10 00")), Err(Error::Malformed));
     // CONNACK with the wrong remaining length.
-    assert_eq!(packet::decode(&hex("20 03 00 00 00")), Err(Error::Malformed));
+    assert_eq!(
+        packet::decode(&hex("20 03 00 00 00")),
+        Err(Error::Malformed)
+    );
 }
 
 #[test]
 fn decode_rejects_non_utf8_topic() {
     // topic length 1, byte 0xFF is not valid UTF-8.
-    assert_eq!(packet::decode(&hex("30 03 00 01 FF")), Err(Error::Malformed));
+    assert_eq!(
+        packet::decode(&hex("30 03 00 01 FF")),
+        Err(Error::Malformed)
+    );
 }
 
 #[test]

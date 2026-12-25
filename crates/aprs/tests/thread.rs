@@ -64,7 +64,10 @@ fn a_thread_merges_both_directions_oldest_first() {
     assert_eq!(it1.at, 0);
     // Outgoing carries a state; incoming does not.
     assert!(it0.state.is_none());
-    assert!(matches!(it1.state, Some(OutState::Queued | OutState::Waiting)));
+    assert!(matches!(
+        it1.state,
+        Some(OutState::Queued | OutState::Waiting)
+    ));
     let _ = it3;
     assert_eq!(b.thread_item(&who, 4), None);
 }

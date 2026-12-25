@@ -47,7 +47,13 @@ fn full_session_and_delivery() {
 
     // a PUBLISH is delivered.
     let mut pub_buf = [0u8; 64];
-    let pn = packet::publish(&mut pub_buf, "pskr/filter/v2/20m/FT8/W1BAW/K1ABC", b"{}", false).unwrap();
+    let pn = packet::publish(
+        &mut pub_buf,
+        "pskr/filter/v2/20m/FT8/W1BAW/K1ABC",
+        b"{}",
+        false,
+    )
+    .unwrap();
     let mut got = None;
     c.received(now, &pub_buf[..pn], |topic, payload| {
         got = Some((topic.to_string(), payload.to_vec()));
@@ -55,7 +61,10 @@ fn full_session_and_delivery() {
     .unwrap();
     assert_eq!(
         got,
-        Some(("pskr/filter/v2/20m/FT8/W1BAW/K1ABC".to_string(), b"{}".to_vec()))
+        Some((
+            "pskr/filter/v2/20m/FT8/W1BAW/K1ABC".to_string(),
+            b"{}".to_vec()
+        ))
     );
 
     // after half the keep-alive of quiet, a PINGREQ goes out.
@@ -81,7 +90,8 @@ fn publish_before_subscribed_is_ignored() {
     let mut pub_buf = [0u8; 32];
     let pn = packet::publish(&mut pub_buf, "t/x", b"hi", false).unwrap();
     let mut delivered = false;
-    c.received(0, &pub_buf[..pn], |_, _| delivered = true).unwrap();
+    c.received(0, &pub_buf[..pn], |_, _| delivered = true)
+        .unwrap();
     assert!(!delivered);
 }
 
@@ -124,10 +134,7 @@ fn connack_timeout_closes() {
     c.socket_opened(0);
     c.service(100, &mut out); // CONNECT at t=100, deadline 100+ACK_TIMEOUT
     assert!(matches!(c.service(100, &mut out), Action::Wait(_)));
-    assert_eq!(
-        c.service(100 + ACK_TIMEOUT_S, &mut out),
-        Action::Close
-    );
+    assert_eq!(c.service(100 + ACK_TIMEOUT_S, &mut out), Action::Close);
 }
 
 /// No PINGRESP after a PINGREQ closes the connection.

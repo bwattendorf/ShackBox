@@ -522,11 +522,7 @@ pub extern "C" fn sbx_aprs_msg_thread_count() -> c_int {
 /// # Safety
 /// `buf` points to `cap` writable bytes (or is NULL).
 #[no_mangle]
-pub unsafe extern "C" fn sbx_aprs_msg_thread_call(
-    n: c_int,
-    buf: *mut c_char,
-    cap: c_int,
-) -> c_int {
+pub unsafe extern "C" fn sbx_aprs_msg_thread_call(n: c_int, buf: *mut c_char, cap: c_int) -> c_int {
     let Some(who) = usize::try_from(n).ok().and_then(|n| mb().thread_call(n)) else {
         return -1;
     };
@@ -603,7 +599,10 @@ pub unsafe extern "C" fn sbx_aprs_msg_thread_get(
     let Some(c) = (unsafe { bytes(who) }).and_then(Call::new) else {
         return -1;
     };
-    let Some(it) = usize::try_from(i).ok().and_then(|i| mb().thread_item(&c, i)) else {
+    let Some(it) = usize::try_from(i)
+        .ok()
+        .and_then(|i| mb().thread_item(&c, i))
+    else {
         return -1;
     };
     if o.is_null() {
@@ -612,7 +611,10 @@ pub unsafe extern "C" fn sbx_aprs_msg_thread_get(
     // SAFETY: checked non-null.
     let o = unsafe { &mut *o };
     copy_z(&mut o.text, it.text.as_bytes());
-    copy_z(&mut o.id, it.id.as_ref().map_or(&[][..], |id| id.as_bytes()));
+    copy_z(
+        &mut o.id,
+        it.id.as_ref().map_or(&[][..], |id| id.as_bytes()),
+    );
     o.outgoing = u8::from(it.outgoing);
     o.unread = u8::from(it.unread);
     o.state = match it.state {

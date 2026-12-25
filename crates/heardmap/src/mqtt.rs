@@ -176,7 +176,11 @@ mod tests {
         let mut buf = [Spot::blank(); 4];
         let mut c = Collector::new(&mut buf, 0, 0, 0, 0);
         // not a v2 topic
-        assert!(!parse(b"pskr/filter/v2raw/20m/FT8/W1BAW/K1ABC", PAYLOAD, &mut c));
+        assert!(!parse(
+            b"pskr/filter/v2raw/20m/FT8/W1BAW/K1ABC",
+            PAYLOAD,
+            &mut c
+        ));
         assert!(!parse(b"something/else", PAYLOAD, &mut c));
         // v2 prefix exactly (no trailing slash) is accepted as a prefix
         assert!(parse(b"pskr/filter/v2", PAYLOAD, &mut c));
