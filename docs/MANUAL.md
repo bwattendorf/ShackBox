@@ -1163,8 +1163,22 @@ Cal., Clone and Reset say "not yet". Status: **Tested on the radio**
 
 What the charger reports: its state, the battery, charge and discharge
 current, the source and its kind (USB port, 1 A, 1.5 A or 2 A charger, 2.8 A
-source), and charging while the radio is on. Status: **Tested on the radio**
-(earlier build).
+source), and charging while the radio is on.
+
+**Time left (issue #86).** While the radio runs on its battery, the **Power
+Source** row shows about how much run time is left on the pack, after the
+word **Battery**, for example "Battery  ~2 h 10 m". It is an estimate from
+the charger's own readings (the pack voltage and the current the radio
+draws), smoothed so a transmit does not throw it off, and marked with a "~"
+because it is approximate; a trailing "?" means the reading is a rough one
+(the flat middle of the battery's curve, or too little data yet). The radio
+waits until it has enough steady readings before it shows any figure
+("measuring..." until then), and it shows no figure at all while charging or
+on external power (DC jack or USB), where there is no pack run time to give.
+The pack is taken to be the BP-272 (the smaller battery), so a BP-307 lasts
+longer than the figure says. Nothing here keys the radio. Status of the
+time-left line: **PC-tested only, radio check pending** (the rest of the
+page: tested on the radio, an earlier build).
 
 #### SET > DV Modes
 
