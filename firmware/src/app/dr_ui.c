@@ -135,7 +135,11 @@ static void use(void)
     const struct rpt *r;
     int m, left;
 
-    if (d.sel == 0) {                   /* DIRECT */
+    if (d.sel == 0) {                   /* DIRECT: the VFO's, or by hand the channel's */
+        if ((left = cp_tune_stay()) != 0) {
+            menu_ui_note(left == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+            return;                     /* on its way off or on to one: its route would go over this one */
+        }
         dr_access_clear();
         keep("CQCQCQ  ", "DIRECT  ", "DIRECT  ");
         menu_ui_note(tr(STR_DR_FROM_DIRECT));

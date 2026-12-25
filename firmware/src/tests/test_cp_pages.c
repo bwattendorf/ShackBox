@@ -111,6 +111,77 @@ static void route_pages(void)
     }
 }
 
+/* DR and DV MEMORY after a settings copy was loaded on a channel (the
+ * settings held until the restart) and the channel left: they tune */
+static void route_held(void)
+{
+    struct sbx_cp_channel c = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+
+    for (int page = 0; page < 3; page++) {
+        struct settings me = mine();
+
+        pick_c(&c);
+        held = 1;
+        saved = me;
+        tune(MHZ(146.52), -1);
+        note[0] = 0;
+        if (page)
+            dvmem_page_use(page - 1);
+        else
+            dr_page_use(1);
+        CHECK(!says("still tuning"));
+        radio_turn();
+        CHECK_EQ(radio.hz, page == 2 ? MHZ(147.06) : MHZ(145.61));
+        CHECK(tx_guard_cp_vfo());
+        held = 0;
+    }
+}
+
+/* DR's DIRECT row: it tunes nowhere, so it is the VFO's, or by hand the
+ * channel's. With the channel being left (the retune behind a transmission
+ * or not) neither: said, nothing kept, or the VFO's old route would come
+ * back over it */
+static void route_direct(void)
+{
+    struct sbx_cp_channel c = fm_tone(MHZ(146.94), MHZ(146.34), 1000), b = made(MHZ(146.55), MHZ(146.55), RADIO_FM);
+
+    for (int how = 0; how < 7; how++) {
+        struct settings me = mine(), was_on;
+        int off = how >= 3;
+
+        if (how)
+            pick_c(&c);                 /* 0: on the VFO */
+        radio_tx.on = how == 2 || how == 3; /* 1, 2: on the channel, 2 keyed there */
+        if (how == 3 || how == 4)
+            radio_request(MHZ(146.52), -1);     /* tuned away, not carried out */
+        if (how == 5)
+            CHECK_EQ(cp_tune(&b, 0), 0);        /* a pick under way */
+        if (how == 6)
+            tx_guard_set_dial(MHZ(146.52));     /* half way off it */
+        was_on = saved;
+        note[0] = 0;
+        dr_page_use(0);
+        if (off) {
+            CHECK(!memcmp(&was_on, &saved, sizeof saved));
+            CHECK(says(how == 3 ? "while transmitting" : "still tuning"));
+        } else {
+            CHECK_STR(cs8(saved.dv_ur), "CQCQCQ  ");
+            CHECK(!saved.dv_r1[0] || saved.dv_r1[0] == ' ');
+            CHECK(!says("while transmitting") && !says("still tuning"));
+        }
+        radio_tx.on = 0;
+        radio_turn();
+        radio_turn();
+        if (how == 3 || how == 4) {     /* off it: again, and kept */
+            CHECK(tx_guard_cp_vfo());
+            CHECK(all_is(&me));
+            dr_page_use(0);
+            radio_turn();
+            CHECK(!saved.dv_r1[0] || saved.dv_r1[0] == ' ');
+        }
+    }
+}
+
 /* the DV repeater monitor from a channel: @leave how it ends */
 static void monitor(void)
 {
@@ -187,6 +258,8 @@ int main(void)
 {
     power_on();
     route_pages();
+    route_held();
+    route_direct();
     monitor();
     return check_done("cp_pages");
 }

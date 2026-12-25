@@ -17,6 +17,7 @@
 #include "gen_tx.h"
 #include "cw_key.h"
 #include "sweep_tx.h"
+#include "cp_tune.h"
 
 struct radio_state radio;
 struct radio_tx_state radio_tx;
@@ -163,14 +164,20 @@ static uint16_t from_ch;
 static int homes;
 static uint32_t home_hz;
 static int home_mode;
-uint16_t cp_tune_from(void) { return from_ch; }
-int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
+void cp_tune_from(struct cp_tune_way *w)
 {
-    CHECK_EQ(ch, from_ch);
+    memset(w, 0, sizeof *w);
+    w->c.ch = from_ch;
+    w->hz = radio.hz;
+    w->mode = radio.mode;
+}
+int cp_tune_home(const struct cp_tune_way *w, uint32_t hz, int mode)
+{
+    CHECK_EQ(w->c.ch, from_ch);
     homes++;
     home_hz = hz;
     home_mode = mode;
-    return ch != 0;                     /* its way back to the channel, not radio_request's */
+    return w->c.ch != 0;                  /* its way back to the channel, not radio_request's */
 }
 
 static void radio_poll_10ms(void)

@@ -592,19 +592,15 @@ static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
 
 static struct ui_multi_item multi[UI_MULTI_PLACES];
 
-/* FM's tone squelch (drivers/tone_sql.h): saved (settings 952..956) and
- * to the DSP (radio.c tone_send). It sets what an FM transmission carries
- * and when FM's audio opens; it keys nothing. */
-void radio_ui_tone_save(const struct tone_cfg *c)
+/* @r not 0 (cp_tune.h): a code plug channel is being set or left, so what
+ * a key would change now is not kept: said */
+static int not_now(int r)
 {
-    struct settings s;
-
-    settings_get(&s);
-    tone_cfg_store(c, &s.tone_mode, &s.tone_ctcss, &s.tone_dcs, &s.tone_dcs_inv);
-    settings_set(&s);
-    radio_tone = *c;
-    radio_cp_hand = 1;                  /* on a code plug channel: its own until the next pick */
+    if (r)
+        menu_ui_note(r == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+    return r;
 }
+
 static int multi_mode;                  /* the mode the open popup's places are for */
 
 /* the settings, with stock's defaults when none are saved */
@@ -740,7 +736,7 @@ static void multi_adjust(int k, int steps)
         } else {
             c.ctcss = clamp(c.ctcss + steps, 0, TONE_CTCSS_N - 1);
         }
-        radio_ui_tone_save(&c);
+        not_now(cp_tune_tone(&c, cp_tune_now()));       /* FM's tone squelch: saved, to the DSP; it keys nothing */
         multi_values();
         return;
     }
@@ -1121,6 +1117,8 @@ static void func_tapped(int tile)
     if (i == F_DUP) {                   /* SIMPLEX -> DUP- -> DUP+, saved (duplex_store) */
         struct settings s;
 
+        if (not_now(cp_tune_stay()))
+            return;
         if (cp_tune_channel()) {        /* its own shift, or SIMPLEX by hand: talk around */
             if (duplex_by_hand())
                 duplex_clear();
@@ -1139,10 +1137,8 @@ static void func_tapped(int tile)
         int d;
 
         if (duplex_reverse(tuned_mode(), tuned(), &to, &d) == 0) {
-            taskENTER_CRITICAL();       /* together: put_dials saves the two at once */
-            duplex_set_reverse(tuned_mode(), to, d);
-            radio_request(to, -1);
-            taskEXIT_CRITICAL();
+            if (not_now(cp_tune_dup_rev(tuned_mode(), to, d, cp_tune_now())))
+                return;
             func_state[F_DUP] = duplex_get();
         }
     } else if (i == F_CALL) {
@@ -1155,7 +1151,8 @@ static void func_tapped(int tile)
         struct tone_cfg c = radio_tone;
 
         c.mode = (c.mode + 1) % TONE_MODES;
-        radio_ui_tone_save(&c);
+        if (not_now(cp_tune_tone(&c, cp_tune_now())))
+            return;
         func_state[i] = c.mode;
     } else {
         func_state[i] = !func_state[i];

@@ -500,13 +500,20 @@ the D-STAR route. Channel B picked from channel A keeps the settings from
 before A. A page that sets a D-STAR route of its own with its frequency
 (DR, DV MEMORY) keeps that route; while the radio transmits, or is still
 tuning to a pick, that page changes nothing and says so (`Not while
-transmitting: pick it again after`). A width asked together with the new
+transmitting: pick it again after`). So do DR's DIRECT row, the CS page and
+the DV Modes page's transmit codes, which tune nowhere, while a channel is
+being set or left; on a channel theirs is a change by hand. The console's
+`tone` and `dup`, and the TONE, DUP and REV keys, the same: a change is
+made whole where it was read, or not at all, and it is said (`NOT changed: a
+code plug channel is being set or left; enter it again`). A width asked together with the new
 frequency (a preset, CI-V) is the one it gets. RIT, XFC held, and another request for
 the same frequency do not leave. Leaving is one step: from the retune
 until the last setting is back every key-up is refused (`code plug channel
 being set or left`), so none sees the new frequency with the old settings
-or the other way round. Nothing is picked or left while the radio
-transmits. A pick the radio does not carry out puts everything back: on
+or the other way round. After `Load copy` (SET > SD Card: the settings are
+held until the radio is switched off and on) a channel is left all the
+same; no channel can be picked until then. Nothing is picked or left while
+the radio transmits. A pick the radio does not carry out puts everything back: on
 the channel before it if the radio is still there, else on the VFO.
 
 **Away from it** the channel's rules are over, on the same frequency by
@@ -581,7 +588,12 @@ radio does not know is taken as `FREE`.
   receive-only one still receive only, however soon they end: also before
   the radio has left the channel, or while it is on its way back to it.
   Every key-up is refused from then until it is there. The sweep skips the
-  steps that are refused.
+  steps that are refused. Each remembers its own channel, whole: with two
+  of them at once from two channels (the reference check goes on when its
+  page is closed) the radio goes to the channel of the one that ends last.
+  Both within the same moment: the first one's, never half way. In every
+  order it is on a channel by that channel's rules, not on its frequency
+  as a VFO.
 
 ## Data sources and their terms
 

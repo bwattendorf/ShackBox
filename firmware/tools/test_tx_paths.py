@@ -1802,7 +1802,8 @@ def main():
        and "radio_filter_before = -1;" in body(ck_, "left"),
        "left(): a filter asked together with the leaving is not dropped")
     ok(0 <= lf.find("put_back(to,") < lf.find("tx_guard_cp_back();") and re.search(r"if\s*\(failed\)\s*tx_guard_cp_back\(\);", lf)
-       is not None and re.search(r"settings_update\(put_set, \(void \*\)f\);\s*in_force\(f\);\s*dr_access_put\(a\);", body(cpt, "put_back"))
+       is not None and re.search(r"settings_update\(put_set, \(void \*\)f\);\s*in_force\(f\);\s*dr_access_put\(a\);\s*vfo_on = f == &was && was\.cp_ch;",
+                                         body(cpt, "put_back"))
        is not None, "cp_tune.c left(): the settings, what is in force and D-STAR's repeater, then the refusal ends")
     fc_ = body(cpt, "in_force")
     ok(all(w in fc_ for w in ("tone_cfg_load(&radio_tone,", "dvf_load(&dv_filter,", "duplex_load_dir(", "txfreq_set_split(",
@@ -1870,19 +1871,36 @@ def main():
        "cp_tune_home_poll(): the same channel, else the VFO and the channel forgotten; not now is still refused")
     # the way home: refused first, the request, its number and its frequency in one step, wherever the radio is
     ho = body(cpt, "cp_tune_home")
-    at = [ho.find(w) for w in ("return 0;", "taskENTER_CRITICAL();", "tx_guard_cp_pick();", "radio_request(home.c.rx_hz, mode);",
-                               "home.seq = radio_want_seq;", "home.hz = home.c.rx_hz;", "home.have = 1;", "home.ch = ch;", "taskEXIT_CRITICAL();")]
+    at = [ho.find(w) for w in ("return 0;", "taskENTER_CRITICAL();", "if (!home.ch) {", "home.c = w->c;", "home.hz = w->c.rx_hz;",
+                               "} else if (home.ch != w->c.ch) {", "tx_guard_cp_pick();", "radio_request(home.hz, mode);",
+                               "home.seq = radio_want_seq;", "home.have = !w->unread;", "home.ch = w->c.ch;", "taskEXIT_CRITICAL();")]
     ok(at[0] >= 0 and at == sorted(at) and ho.count("return 0;") == 1 and "tx_guard_cp_vfo" not in ho
-       and re.search(r"if\s*\(!ch \|\| home\.c\.ch != ch \|\| \(hz != home\.c\.rx_hz && \(!home\.at \|\| hz != home\.at\)\)\)\s*return 0;", ho)
-       is not None, "cp_tune_home(): the channel's frequency never asked for without the channel: %s" % at)
+       and re.search(r"if\s*\(!w->c\.ch \|\| \(hz != w->c\.rx_hz && \(!w->at \|\| hz != w->at\)\)\)\s*return 0;", ho) is not None
+       and re.search(r"if\s*\(w->to && hz == w->at\)\s*\{\s*radio_request\(w->to, w->to_mode\);\s*return 1;\s*\}", ho) is not None
+       and len(re.findall(r"\bradio_request\(", ho)) == 2 and len(re.findall(r"\bhome\.\w+ = ", ho)) == 9,
+       "cp_tune_home(): the channel's frequency never asked for without the channel: %s" % at)
+    # where the way home is from: read in one step (the reference check's task is not the GUI's), into the page's own
+    fr = body(cpt, "cp_tune_from")
+    ok(0 <= fr.find("taskENTER_CRITICAL();") < fr.find("cp_tune_channel()") < fr.find("w->hz = radio.hz;") < fr.find("w->c = *c;")
+       < fr.rfind("taskEXIT_CRITICAL();") and fr.count("return") == 0 and not re.search(r"\bhome\.\w+ = ", fr),
+       "cp_tune_from(): the channel, the frequency and the mode in one step; nothing kept but the page's own")
     # every page that takes the radio elsewhere and puts it back: by the channel it was on
     for rel in ("app/dv_rpt_ui.c", "app/emg_ui.c", "app/refcal.c", "app/scout_run.c", "app/sweep_tx.c"):
         t = strip_comments((root / rel).read_text(encoding="utf-8"))
-        ok(re.search(r"\bcp_tune_from\(\)", t) is not None and re.search(r"\bcp_tune_home\(", t) is not None,
+        w = re.findall(r"\bcp_tune_from\(&((?:\w+\.)?cp_from)\);", t)
+        ok(len(w) == 1 and re.findall(r"\bcp_tune_home\(([^,]+),", t) == ["&" + w[0]]
+           and len(re.findall(r"\bstruct cp_tune_way cp_from;", t)) == 1 and t.count("cp_from") == 3 + t.count("cp_from.")
+           and (w[0] != "cp_from" or "static struct cp_tune_way cp_from;" in t),
            "%s: back to the code plug channel it was on, not to its frequency" % rel)
+    t = body(strip_comments((root / "app/refcal.c").read_text(encoding="utf-8")), "run")
+    ok(re.search(r"cp_tune_from\(&cp_from\);\s*old_hz = cp_from\.hz;\s*old_mode = cp_from\.mode;", t) is not None,
+       "refcal.c: what it goes back to is what cp_tune_from() read, not read again")
+    t = body(strip_comments((root / "app/scout_run.c").read_text(encoding="utf-8")), "scout_run_start")
+    ok(re.search(r"if\s*\(!scout_run_running\(\)\)\s*cp_tune_from\(&cp_from\);", t) is not None
+       and "cp_from.hz, cp_from.mode," in t and "radio.hz" not in t, "scout_run.c: the same, and a running scan's kept")
     t = strip_comments((root / "app/dv_rpt_ui.c").read_text(encoding="utf-8"))
-    ok(re.search(r"!cp_tune_home\(d\.cp_from, d\.out_hz, d\.out_mode\)\)\s*radio_request\(d\.out_hz, -1\);", body(t, "back")) is not None
-       and body(t, "on_listen").find("cp_tune_from()") < body(t, "on_listen").rfind("to_input(out)")
+    ok(re.search(r"!cp_tune_home\(&d\.cp_from, d\.out_hz, d\.out_mode\)\)\s*radio_request\(d\.out_hz, -1\);", body(t, "back")) is not None
+       and body(t, "on_listen").find("cp_tune_from(&d.cp_from);") < body(t, "on_listen").rfind("to_input(out)")
        and "radio_request(in, tuned_mode());" in body(t, "to_input") and len(re.findall(r"\bradio_request\(", t)) == 2,
        "dv_rpt_ui.c: the way home asked first, the input in the mode it is in")
     for rel, call in (("app/main.c", "cp_tune_load(&s, apps_back_moved());"), ("sim/sim_main.c", "cp_tune_load(&s, 0);")):
@@ -1898,6 +1916,48 @@ def main():
         ok(m is not None and m.end() <= u.find(first) < u.find(last)
            and not re.search(r"\b(cs_save|dr_access_set|radio_request|radio_want_\w+\s*=)", u[u.find("r = "):m.start()]),
            "%s use(): off a code plug channel, or refused with nothing saved; then its route, then the frequency" % rel)
+    # a page that sets one of them without tuning: the VFO's or the channel's, never while one goes over to the other
+    st = body(cpt, "cp_tune_stay")
+    ok(re.search(r"if\s*\(!vfo_on && !off_now && !\(home\.ch && home\.have\)\)\s*return 0;\s*"
+                 r"if\s*\(vfo_on && !off_now && tx_guard_cp_on\(&c\) && \(!radio_want_hz \|\| radio_want_hz == c\.hz\)\)\s*return 0;\s*"
+                 r"return cp_tune_keying\(\) \? -2 : -3;", st) is not None and st.count("return") == 3,
+       "cp_tune_stay(): on the VFO, or on a channel with no retune asked")
+    u = body(strip_comments((root / "app/dr_ui.c").read_text(encoding="utf-8")), "use")
+    ok(re.search(r"if\s*\(d\.sel == 0\)\s*\{\s*if\s*\(\(left = cp_tune_stay\(\)\) != 0\)\s*\{\s*"
+                 r"menu_ui_note\(left == -2 \? tr\(STR_CP_TRANSMITTING\) : tr\(STR_CP_PICK_BUSY\)\);\s*return;\s*\}\s*dr_access_clear\(\);", u)
+       is not None, "dr_ui.c use(): DIRECT asks first")
+    t = strip_comments((root / "app/cs_ui.c").read_text(encoding="utf-8"))
+    for fn in ("on_cq", "on_direct", "on_kbd", "on_rx_ur", "on_rx_rpt"):
+        u = body(t, fn)
+        ok(0 <= u.find("not_now()") < u.find("cs_save(") and re.search(r"not_now\(\)\)\s*return;", u) is not None,
+           "cs_ui.c %s(): the same" % fn)
+    ok("cp_tune_stay();" in body(t, "not_now") and len(re.findall(r"\bcs_save\(", t)) == 10, "cs_ui.c: every cs_save() after it")
+    u = body(strip_comments((root / "app/dvmode_ui.c").read_text(encoding="utf-8")), "tx_done")
+    ok(0 <= u.find("} else if ((bad = cp_tune_stay()) != 0) {") < u.find("} else {") < u.find("dv_tx_store(") < u.find("settings_set(&s);"),
+       "dvmode_ui.c tx_done(): the same")
+    # a command's change of what a pick sets: looked at, set and saved in one step, or said not kept
+    ok(re.search(r"int r = cp_tune_stay\(\);\s*return r \? r : now != turns \? -3 : 0;", body(cpt, "stay_since")) is not None
+       and len(re.findall(r"\bturns\+\+;", cpt)) == 2 and re.search(r"turns\+\+;\s*\}$", body(cpt, "put_back").strip()) is not None
+       and ct.find("tx_guard_cp_pick();") < ct.find("turns++;") < ct.find("settings_update(put_base"),
+       "cp_tune.c: a pick and a leaving's end each counted")
+    for fn, does in (("cp_tune_tone", "radio_tone = *c;"), ("cp_tune_dup", "duplex_cmd(argc, argv)"),
+                     ("cp_tune_dup_rev", "duplex_set_reverse(mode, to, dir);")):
+        b = body(cpt, fn)
+        ok(0 <= b.find("taskENTER_CRITICAL();") < b.find("= stay_since(now))") < b.find(does) < b.find("taskEXIT_CRITICAL();")
+           and b.count("return") == 1, "%s(): looked at, set and saved in one step" % fn)
+    uc = strip_comments((root / "app/ui_cmd.c").read_text(encoding="utf-8"))
+    for fn, calls in (("cmd_tone", ("cp_tune_tone(&c, now)",)), ("tone_scan_cmd", ("cp_tune_tone(&c, now)",)),
+                      ("cmd_dup", ("cp_tune_dup(argc, argv, now, &r)", "cp_tune_dup_rev(mode, to, dir, now)"))):
+        b = body(uc, fn)
+        ok(b.strip(" {\n").startswith("unsigned now = cp_tune_now();")
+           and all(re.search(r"if\s*\(" + re.escape(c) + r"\)\s*\{\s*return not_kept\(", b) is not None for c in calls)
+           and not re.search(r"\b(settings_set|settings_update|duplex_set\w*|duplex_store\w*|radio_request)\(|\bradio_tone\s*=[^=]", b),
+           "ui_cmd.c %s(): what it read is written only if nothing was picked or left since, else it says so" % fn)
+    ru = strip_comments((root / "app/radio_ui.c").read_text(encoding="utf-8"))
+    ok(len(re.findall(r"\bradio_tone\s*=[^=]", ru)) == 0 and ru.count("not_now(cp_tune_tone(&c, cp_tune_now()))") == 2
+       and len(re.findall(r"\bduplex_set\(", ru)) == 2 and "if (not_now(cp_tune_stay()))" in ru[:ru.find("duplex_set(")]
+       and "if (not_now(cp_tune_dup_rev(tuned_mode(), to, d, cp_tune_now())))" in ru,
+       "radio_ui.c: the FUNCTION and MULTI keys the same")
     # an app: told of the channel (the launch block), or its Transmit OFF
     ag = body(files.get(root / "app/apps.c", ""), "go")
     ok(0 <= ag.find("cp_tune_close();") < ag.find("on = cp_tune_carry(&s.in.cp);") < ag.find("if (on < 0)") < ag.find("handover_set_tx(")
@@ -1927,8 +1987,11 @@ def main():
     # REV: the direction and the frequency asked together, saved together
     for rel in ("app/radio_ui.c", "app/ui_cmd.c"):
         t = strip_comments((root / rel).read_text(encoding="utf-8"))
-        ok(re.search(r"taskENTER_CRITICAL\(\);\s*duplex_set_reverse\([^;]*;\s*radio_request\(to, -1\);\s*taskEXIT_CRITICAL\(\);", t)
-           is not None and len(re.findall(r"\bduplex_reverse\(", t)) == 1, "%s: REV's direction set with its tuning" % rel)
+        ok(len(re.findall(r"\bcp_tune_dup_rev\(", t)) == 1 and "duplex_set_reverse(" not in t
+           and len(re.findall(r"\bduplex_reverse\(", t)) == 1, "%s: REV's direction set with its tuning" % rel)
+    ok(re.search(r"taskENTER_CRITICAL\(\);\s*if\s*\(!\(n = stay_since\(now\)\)\)\s*\{\s*duplex_set_reverse\([^;]*;\s*"
+                 r"radio_request\(to, -1\);\s*\}\s*taskEXIT_CRITICAL\(\);", body(cpt, "cp_tune_dup_rev")) is not None,
+       "cp_tune_dup_rev(): the direction and the frequency in one step")
     ok("duplex_store_dir(s);" in body(mainc, "put_dials") and "s.dup_dir != duplex_dir_saved()" in body(mainc, "dsp_task"),
        "main.c put_dials(): DUP's direction saved with the frequency (REV)")
     ok(re.search(r"if\s*\(tx_guard_cp_vfo\(\)\)\s*radio_ui_remember\(s\);", body(mainc, "put_dials")) is not None
