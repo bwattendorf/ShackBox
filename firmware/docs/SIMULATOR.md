@@ -183,6 +183,20 @@ lists what it finds). The shots, a contact sheet (`sheet.png`, half size)
 and each run's script and stderr stay in `--out` (default a temporary
 folder). It takes about 30 s (45 s with `--san`).
 
+## Deep UI regression
+
+`tools/test_sim_ui_deep.py` goes deeper for a release candidate, on the same
+page list: on every page it fires every hardware key, each dial both ways and
+a grid of touches, then `fit` and EXIT from every depth (`--part inputs`);
+every page in each built-in theme with `fit` (`--part fit`); a page set under
+the states a script can set (no card, no GPS, receiving, a long call sign,
+extreme dials; `--part states`); seeded random walks under the sanitiser build
+(`--part walk --san`); and an HTML old/new/difference report against an
+approved baseline (`--part report`). `--part all` runs the first four. It
+prints the pages, inputs and states covered and lists what it could not cover
+(Japanese layout, settings across a restart, real touch sizes, and more are
+radio steps). See docs/cloud/b4-ui-deep.md.
+
 ## Scripts
 
 One command a line; `#` starts a comment. The radio's time only moves on
