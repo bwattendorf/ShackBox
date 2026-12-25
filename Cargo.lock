@@ -519,6 +519,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nwrsame"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "olivia"
 version = "0.1.0"
 dependencies = [
@@ -695,6 +702,7 @@ dependencies = [
  "navtex",
  "ncdxf",
  "netfinder",
+ "nwrsame",
  "olivia",
  "p25p2",
  "p25trunk",

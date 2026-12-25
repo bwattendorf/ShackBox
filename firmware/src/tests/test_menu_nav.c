@@ -191,7 +191,8 @@ static void back_on_its_row(void)
 
     CHECK_EQ(menu_nav_back(P_SELCAL), P_DIGI);      /* SELCAL: a tile of DIGITAL's "more decoders" */
     CHECK_EQ(menu_nav_digi_page(P_SELCAL), 4);
-    CHECK_EQ(MENU_DIGI_N, 57);
+
+    CHECK_EQ(MENU_DIGI_N, 58);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
     CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
     CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */

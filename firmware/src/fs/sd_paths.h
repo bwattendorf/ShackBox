@@ -71,6 +71,7 @@
 #define SDP_APP_NETS    "NETS.BIN"      /* APPS\NETS.BIN: the net finder (apps/nets); its picture on APPS */
 #define SDP_APP_WWV     "WWV.BIN"       /* APPS\WWV.BIN: the WWV/WWVH time-signal app (apps/wwv); its picture on APPS */
 #define SDP_APP_SELCAL  "SELCAL.BIN"    /* APPS\SELCAL.BIN: the SELCAL alert page (apps/selcal); airband, RX only */
+#define SDP_APP_NWRSAME "NWRSAME.BIN"   /* APPS\NWRSAME.BIN: the NOAA Weather Radio SAME alert app (apps/nwrsame); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -134,6 +135,7 @@
 #define KEYER_FILE      "KEYER.TXT"     /* kmem_file.c: the CW keyer's memories */
 #define SKIMCALL_FILE   "SKIMCALL.TXT"  /* CWSKIM.BIN (apps/cwskim): the calls the CW skimmer alerts on, read only */
 #define SELCAL_FILE     "SELCAL.TXT"    /* SELCAL.BIN (apps/selcal): tones=16|32 and target=ABCD, read only */
+#define COUNTIES_FILE   "COUNTIES.TXT"  /* NWRSAME.BIN (apps/nwrsame): the operator's SAME county codes (PSSCCC), read only */
 #define BBS_CFG_FILE    "BBS.CFG"       /* bbs_card.c (pkt_cfg.h): the packet BBS's AUTO limits, in the BBS folder */
 #define WINLINK_FILE    "WINLINK.TXT"   /* wl_cfg.c: Winlink settings and the operator's own API key, private, never logged */
 #define WLGW_FILE       "WLGW.BIN"      /* wlgw_run.c: the Winlink gateway list (SBXWLGW1, the library's), rewritten */

@@ -316,6 +316,8 @@ WEAK_SRC := apps/weak/weak_app.c apps/weak/weak_run.c apps/weak/weak_kit.c apps/
             $(RXKIT_SRC) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # CWSKIM (apps/cwskim/skim_run.h): the CW skimmer and its watch-list alerts
 CWSKIM_SRC := apps/cwskim/cwskim_app.c apps/cwskim/skim_run.c $(RXKIT_SRC) $(KIT_SRC)
+# NWRSAME (apps/nwrsame/same_run.h): NOAA Weather Radio SAME / EAS alerts
+NWRSAME_SRC := apps/nwrsame/nwrsame_app.c apps/nwrsame/same_run.c $(RXKIT_SRC) $(KIT_SRC)
 # The apps that are ShackBox's own pages (apps/pages.mk): the kit's page
 # (apps/kit/kit_page.c) and what the pages share, on the kit with a larger heap
 include apps/pages.mk
@@ -325,11 +327,12 @@ PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps
 $(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
 # (and app/'s files of the page apps: their pages are on the kit's page)
 $(sort $(call objs,app/dig_cfg.c $(foreach a,$(PAGE_APPS) $(TX_PAGE_APPS),$(filter app/%,$($(a)_PAGE))))): CFLAGS += $(PAGE_INC)
-APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/MAP.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN \
+APPS     := $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/MAP.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN $(OUT)/apps/NWRSAME.BIN \
             $(PAGE_APPS:%=$(OUT)/apps/%.BIN) $(TX_PAGE_APPS:%=$(OUT)/apps/%.BIN)
 apps: $(APPS)
 $(OUT)/obj/apps/%.o: CFLAGS += -Iapps/kit -Iapps/xara -Iapps/hamclock -Iapps/map -Iapps/rxkit -Iapp
 $(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
+$(OUT)/obj/apps/nwrsame/%.o: CFLAGS += -Iapps/nwrsame
 $(OUT)/obj/apps/wefax/%.o: CFLAGS += -Iapps/wefax
 $(OUT)/obj/apps/weak/%.o: CFLAGS += -Iapps/weak
 $(OUT)/obj/apps/freedv/%.o: CFLAGS += -Imodes -Ivocoder
@@ -410,6 +413,15 @@ $(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf && \
      $(call app_stacks,CWSKIM,gui_build gui_tick,skim_task apps/cwskim/cwskim_app.c:SKIM_STACK 8192 --via skim_run_audio --deep ~median_of_medians=6),\
     --app CWSKIM --app-version 0.1))
+# NWRSAME.BIN: the SAME / EAS receiver's state is the library's own .bss
+# (about 4 KB), not the stack; its task only drains the queue, so a small
+# stack. Receive only (no --app-tx)
+$(OUT)/apps/NWRSAME.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(eval $(call image,apps/NWRSAME.BIN,$(call objs,$(NWRSAME_SRC)),apps/kit/app.ld,0x20010400,\
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/NWRSAME.elf --need 0 && \
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/NWRSAME.elf && \
+     $(call app_stacks,NWRSAME,gui_build gui_tick,same_task apps/nwrsame/nwrsame_app.c:SAME_STACK 4096 --via same_run_audio),\
+    --app NWRSAME --app-version 0.1))
 # WEFAX.BIN: the receiver's 62 KB lent from the app's .bss, the chart's rows
 # (WEFAX_ROWS x WEFAX_VIEW_W, 547 KB) and the screen's picture there too;
 # its task's stack as CWSKIM's ("wefax" says what was never used)
@@ -878,6 +890,14 @@ TESTS += cwskim
 SKIM_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_skimalert_feed' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_cwskim := -Iapps/kit -Iapps/rxkit -Iapps/cwskim drivers/tx_guard.c \
     $(if $(SKIM_HOST_LIB),apps/rxkit/rx_feed.c apps/cwskim/skim_run.c $(SKIM_HOST_LIB) -lpthread -ldl,-DCWSKIM_NO_LIB)
+# test_nwrsame_app: NWRSAME.BIN's work (apps/nwrsame/same_run.c) on the
+# app's receive audio (apps/rxkit/rx_feed.c) with shackbox-modes' own SAME
+# receiver, its PC build, when that build has it; tx_guard linked, never
+# asked. Without the library only that it was not run is said.
+TESTS += nwrsame_app
+NWRSAME_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_nwr_init' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_nwrsame_app := -Iapps/kit -Iapps/rxkit -Iapps/nwrsame drivers/tx_guard.c \
+    $(if $(NWRSAME_HOST_LIB),apps/rxkit/rx_feed.c apps/nwrsame/same_run.c $(NWRSAME_HOST_LIB) -lpthread -ldl,-DNWRSAME_NO_LIB)
 # test_wefax_app: WEFAX.BIN's receiver and its rows (apps/wefax/wefax_run.c)
 # on the app's receive audio with shackbox-modes' own WEFAX, its PC build,
 # when that build has it; tx_guard linked, never asked

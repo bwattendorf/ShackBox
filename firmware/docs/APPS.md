@@ -16,18 +16,18 @@ too big for APP.BIN's RAM. **JS8.BIN** (docs/JS8.md) is JS8 (our own,
 from JS8Core, MIT), started from MENU 2 > DIGITAL > JS8; its transmit
 is locked (`GEN_TX_BENCH_JS8` 0).
 
-Three receive-only apps carry modes too big for APP.BIN (its RAM is full:
+Four receive-only apps carry modes too big for APP.BIN (its RAM is full:
 the skimmer's 64 KB, WEFAX's 62 KB, JT9's receiver in the library's shared
 area), each started from
-MENU 2 > DIGITAL > APPS like any card app. They add nothing to APP.BIN: no
-tile, no launcher page (APP.BIN has about 256 bytes to spare with JS8's
-tile; the app list already names each app by its own name and version):
+MENU 2 > DIGITAL > APPS, or from its own DIGITAL tile, like any card app.
+They add nothing to APP.BIN:
 
 | App | What | Source | RAM (program) |
 |---|---|---|---|
 | **CWSKIM.BIN** (`src/apps/cwskim`) | CW skimmer: up to 16 CW signals in the passband, the calls heard calling spotted, alerts for the calls in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, NEXT through the ranked spots | sbx_skim_*, sbx_skimalert_* | 1,965,056 B |
 | **WEFAX.BIN** (`src/apps/wefax`) | HF weather fax charts drawn as they come (IOC 576/288, 60-240 LPM, slant measured) | sbx_wefax_* | 3,013,632 B |
 | **JT9.BIN** (`src/apps/weak`) | JT9 receive, 60 s slots cut by UTC (the hand-over's, then the app's own GPS) | sbx_jt9_* | 3,144,704 B |
+| **NWRSAME.BIN** (`src/apps/nwrsame`) | NOAA Weather Radio SAME / EAS alerts (47 CFR 11.31) decoded from the FM audio: event, counties, expiry; a `\SHACKBOX\CONFIG\COUNTIES.TXT` filter flags alerts for your area; TUNE steps the seven NWR channels | sbx_nwr_* | 585,648 B |
 
 Why three apps and not one with pages: the hand-over carries a file
 name and the page to come back to, not an argument, so nothing outside

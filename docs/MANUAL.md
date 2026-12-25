@@ -1521,6 +1521,7 @@ for the next):
 | 6 Digital voice | FREEDV, DPMR, DR, RPT DIR, P25 TRUNK |
 | 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS |
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX, BEACONS |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, NWR SAME |
 | 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
 A tile that is a card app says **not installed** when its file is not in
@@ -2525,7 +2526,7 @@ loaded into memory each time.
 their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
 the page opens after a few seconds, while the radio loads it; EXIT comes back
 to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
-HAMCLOCK in 3, JS8, JT9, CW SKIM and WEFAX in 5, FREEDV in 6 (Digital voice).
+HAMCLOCK in 3, JS8, JT9, CW SKIM, WEFAX and NWR SAME in 5, FREEDV in 6 (Digital voice).
 Keep the files on the card, from the
 same release as APP.BIN. While such a page is open, the rest of ShackBox stops
 (FT8 decoding, the web page, the hotspot, APRS beacons), and Transmit is OFF
@@ -2837,6 +2838,41 @@ a UTC time from the GPS the schedule cannot be known, and the page says so.
   path here at all. Console: `beacons`.
 
 Status: **PC-tested, radio check pending** (not tried on a radio).
+#### NWR SAME (card app, receive only)
+
+**NWR SAME** (`\IC-705\APPS\NWRSAME.BIN`, MENU 2 > DIGITAL page 5 or
+DIGITAL > APPS) decodes the **SAME** (Specific Area Message Encoding)
+header that **NOAA Weather Radio** and the **Emergency Alert System**
+send before a warning (47 CFR 11.31): who sent it, what it is, which
+counties it covers and when it was issued and expires. It is receive
+only — it has no transmit path at all — and it reads the FM receive
+audio, so **the squelch must be open**.
+
+- **Tune a weather channel.** **TUNE** steps through the seven NOAA
+  Weather Radio channels (162.400 to 162.550 MHz, FM); leave the radio
+  on the strongest one for your area. The app also decodes SAME on an
+  EAS broadcast (FM or AM) you are tuned to.
+- **The list** shows each warning newest first: a `!` if it covers your
+  area, the event (`TOR (Tornado Warning)`; a code the app does not name
+  is shown with its category — Warning, Watch, Emergency, Statement,
+  Test — from its last letter), the originator, how many counties it
+  covers, and the expiry time (UTC day and HH:MM). The top line counts
+  the alerts, End-Of-Messages, bad (un-voted) and filtered headers, the
+  county filter size and seconds of audio; **ALERT TONE** shows while the
+  1050 Hz attention tone is present.
+- **Your counties.** Put your FIPS county codes (`PSSCCC`, six digits, or
+  `SSCCC` for a whole county) in `\SHACKBOX\CONFIG\COUNTIES.TXT`, one or
+  more a line, `#` starts a comment; **COUNTY** reads the file again. A
+  warning that covers one of them is flagged `!` and amber. With no file
+  every warning is shown but none is flagged.
+- **CLEAR** forgets the decoded warnings and counts. Console: `same`
+  (`same tune`, `same county`, `same clear`).
+
+The expiry time is worked out from the header's issue time plus its valid
+period, assuming a 365-day year (a one-day slip only across a leap-year
+New Year; expiry is shown for information). Status: **PC-tested, not
+tried on a radio.** The whole chain is unverified on real off-air SAME
+audio.
 
 ### SET > DV Modes > dPMR
 

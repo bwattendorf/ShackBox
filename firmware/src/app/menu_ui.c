@@ -123,6 +123,7 @@ enum icon {
     I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
     I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
     I_JT9,                              /* JT9: nine slow tones under a minute's arc */
+    I_NWRSAME,                          /* NWRSAME: a warning triangle with a bang, broadcast waves beside it */
     I_XARA,                             /* XARA: packets on a line, one asked for again (ARDOP has the arrows) */
     I_HAMCLOCK,                         /* HAMCLOCK: a world map, its night side, the sun (CLOCK has the clock face) */
     I_FREEDV,                           /* FREEDV: a voice going into bits (VOICE has the voice alone) */
@@ -523,6 +524,16 @@ static void draw_digi_icon(enum icon ic)
         poly(bar2, 4, 1);
         ln(5, 24, 31, 24, 3);
         ln(35, 24, 39, 24, 2);
+        break;
+    }
+    case I_NWRSAME: {                   /* a weather alert: a warning triangle with a bang, broadcast waves beside it */
+        static const int8_t tri[] = { 12, 2, 2, 24, 22, 24, 12, 2 };
+
+        poly(tri, 4, 2);
+        ln(12, 9, 12, 17, 2);           /* the bang */
+        rect(11, 20, 2, 2, 1, 1);
+        arc(28, 13, 6, 300, 60, 2);     /* two broadcast arcs */
+        arc(28, 13, 11, 310, 50, 2);
         break;
     }
     case I_JT9:                         /* nine slow tones, a minute's arc over them */
@@ -1618,6 +1629,7 @@ static enum icon digi_icon(enum page p)
     case P_JT9: return I_JT9;
     case P_P25TRUNK: return I_P25TRUNK;
     case P_CWSKIM: return I_CWSKIM;
+    case P_NWRSAME: return I_NWRSAME;
     case P_WEFAX: return I_WEFAX;
     case P_XARA: return I_XARA;
     case P_HAMCLOCK: return I_HAMCLOCK;
