@@ -201,8 +201,8 @@ mod tests {
             let input: [u8; 2000] = core::array::from_fn(|_| r.bit());
             let (mut ne, mut s) = (NrziEncoder::new(), Scrambler::new());
             let (mut d, mut nd) = (Descrambler::new(), NrziDecoder::new());
-            for i in 0..input.len() {
-                let mut level = s.push(ne.push(input[i]));
+            for (i, &bit) in input.iter().enumerate() {
+                let mut level = s.push(ne.push(bit));
                 if invert {
                     level ^= 1;
                 }
@@ -210,7 +210,7 @@ mod tests {
                 // NRZI needs one prior level to settle; from bit 18 on,
                 // after the descrambler has locked, the bit is right.
                 if i >= 18 {
-                    assert_eq!(got, input[i], "invert {invert}, bit {i}");
+                    assert_eq!(got, bit, "invert {invert}, bit {i}");
                 }
             }
         }
