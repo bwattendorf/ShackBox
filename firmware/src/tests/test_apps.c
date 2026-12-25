@@ -152,7 +152,11 @@ int tx_enable_carry(void) { return fake_carry; }
 #include "../app/apps.c"
 #include "../lib/app_image.c"
 #include "../lib/handover.c"
+#define put32 launch_put32              /* its own, beside app_image.c's */
+#define text_in launch_text_in
 #include "../lib/launch.c"
+#undef put32
+#undef text_in
 /* check_head (remote/card.c) with its card calls never made */
 int sd_init(void) { return E_CARD; }
 int sd_is_sdhc(void) { return 0; }

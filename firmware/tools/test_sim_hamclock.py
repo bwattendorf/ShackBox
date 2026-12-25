@@ -48,6 +48,8 @@ def main():
     check(start.get("utc", "").startswith("00:00:0"), f"start: utc {start.get('utc')}")
     check(start.get("sun") == "1", "start: no sun (no time)")
     check(start.get("stations") == "7", f"start: stations {start.get('stations')}, not 7")
+    # the panel at the right edge: the widest of its texts fits (cut off on the radio, 2026-12-25)
+    check(start.get("too_wide") == "0", f"start: {start.get('too_wide')} of the panel's texts are too wide")
     # the app's GPS has the time: it takes over
     check(gps.get("time") == "gps", f"after gps on: time {gps.get('time')}")
     check(gps.get("sun") == "1", "after gps on: no sun")
