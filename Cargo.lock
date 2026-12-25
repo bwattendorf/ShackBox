@@ -277,6 +277,7 @@ dependencies = [
  "mapbake",
  "mapfile",
  "marschat",
+ "mmdvmmodem",
  "morse_trainer",
  "mqtt",
  "navtex",
@@ -481,6 +482,17 @@ checksum = "1fa76a2c86f704bdb222d66965fb3d63269ce38518b83cb0575fca855ebb6316"
 dependencies = [
  "adler2",
 ]
+
+[[package]]
+name = "mmdvm-modem-sim"
+version = "0.1.0"
+dependencies = [
+ "mmdvmmodem",
+]
+
+[[package]]
+name = "mmdvmmodem"
+version = "0.1.0"
 
 [[package]]
 name = "morse_trainer"

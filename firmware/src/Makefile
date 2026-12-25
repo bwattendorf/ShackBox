@@ -1338,6 +1338,7 @@ test:
 	rt test_region_code_line python3 ../tools/test_region_code_line.py; \
 	rt mktz python3 ../tools/mktz.py --check; \
 	rt test_tx_paths python3 ../tools/test_tx_paths.py; \
+	rt test_mmdvm_modem python3 ../tools/test_mmdvm_modem.py; \
 	rt test_web_names python3 ../tools/test_web_names.py; \
 	rt test_c_math python3 ../tools/c_math.py --self-test; \
 	rt test_audio_rate python3 ../tools/test_audio_rate.py; \

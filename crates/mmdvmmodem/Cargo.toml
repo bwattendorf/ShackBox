@@ -1,0 +1,9 @@
+[package]
+name = "mmdvmmodem"
+description = "no_std, allocation-free parser and state machine for the MMDVM modem serial protocol (0xE0 framed), so a ShackBox radio can act as the modem of a Raspberry Pi hotspot host over USB. Covers the framing and the generic, D-STAR, DMR and System Fusion (YSF) and calibration frames described in the published MMDVM Specification (20150922); see docs/MMDVM_MODEM_RESEARCH.md and docs/PROVENANCE.md. Receive-first; nothing here keys the radio."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

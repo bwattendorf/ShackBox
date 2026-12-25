@@ -1,0 +1,15 @@
+[package]
+name = "mmdvm-modem-sim"
+description = "Test/dev tool: the modem side of the MMDVM serial link on stdin/stdout, built on crates/mmdvmmodem, so the Python Pi-host stand-in (firmware/tools/mmdvm_pi_stub.py) can drive the whole chain on a PC. Never built into the firmware."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish = false
+
+[[bin]]
+name = "mmdvm-modem-sim"
+path = "src/main.rs"
+
+[dependencies]
+mmdvmmodem = { path = "../../crates/mmdvmmodem" }
