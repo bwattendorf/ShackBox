@@ -1088,7 +1088,7 @@ card's `LANG.TXT`: see [Japanese language pack](#japanese-language-pack)).
 Status: **Tested on the radio** (earlier build); themes and Language:
 PC-tested, radio check pending.
 
-**Start-up Morse** (ON by default): on 24 and 25 December only (the
+**Start-up Morse** (ON by default): from 24 December to 1 January (the
 radio's local date, from the GPS), a greeting in Morse at switch-on,
 through the **speaker only**, at 20 WPM. The default text is
 `HAPPY HOLIDAYS DE {MYCALL}` (your call from SET > My Station; with no

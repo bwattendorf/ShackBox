@@ -13,17 +13,17 @@
 
 int startup_cw_date_ok(int year, int month, int day, int hh, int mm, int offset_q)
 {
-    int m, local;
+    int m, day_of, on;
 
     if (year < 2000 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31 ||
         hh < 0 || hh > 23 || mm < 0 || mm > 59 || offset_q < -64 || offset_q > 64)
         return 0;
     /* +-16 h at most: the local date is UTC's, the day before or the day
-     * after; December 24 and 25 locally come only from UTC's December
-     * 23..26, so no month or year is crossed */
+     * after. December 24 to January 1 counted as 24..32 */
     m = hh * 60 + mm + offset_q * 15;
-    local = day + (m < 0 ? -1 : m >= 1440 ? 1 : 0);
-    return month == 12 && (local == 24 || local == 25);
+    on = m < 0 ? -1 : m >= 1440 ? 1 : 0;
+    day_of = month == 12 ? day + on : month == 1 ? 31 + day + on : 0;
+    return day_of >= 24 && day_of <= 32;
 }
 
 int startup_cw_on(const struct settings *s)
@@ -183,7 +183,7 @@ const char *startup_cw_why_text(enum startup_cw_why why)
     case SCW_OFF:      return "OFF in SET > Display";
     case SCW_APP:      return "back from an app, not a power-up";
     case SCW_NO_CLOCK: return "no time from the GPS";
-    case SCW_NOT_XMAS: return "not December 24 or 25 here";
+    case SCW_NOT_XMAS: return "not December 24 to January 1 here";
     case SCW_MUTED:    return "AF gain 0";
     case SCW_HEADSET:  return "the audio on the Bluetooth headset alone";
     case SCW_TOUCHED:  return "a key, dial or touch first";

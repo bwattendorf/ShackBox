@@ -9,7 +9,7 @@
  * When it plays (Bruce, 2026-12-18 and 2026-12-20), all of:
  *   - the setting is ON (struct settings startup_cw: 0, the default, and
  *     2; 1 is OFF);
- *   - the radio's LOCAL date is December 24 or 25 (startup_cw_date_ok):
+ *   - the radio's LOCAL date is December 24 to January 1 (startup_cw_date_ok):
  *     the GPS's UTC time with the offset SET > Time Set applies
  *     (tz_clock_offset_q: Manual, or Auto from the GPS position). The
  *     radio has no clock of its own: with no current GPS time within
@@ -44,7 +44,8 @@
 #define STARTUP_CW_WPM      20
 #define STARTUP_CW_VOLUME   5           /* morse_tone volume 0..10: peak 7500 of 32767, before the AF gain */
 #define STARTUP_CW_SETTLE_MS 2500       /* after the radio is up: the start screen (SPLASH_MS) gone */
-#define STARTUP_CW_CLOCK_WAIT_MS 20000  /* the GPS's time waited for this long, then left out */
+#define STARTUP_CW_CLOCK_WAIT_MS 60000  /* the GPS's time waited for this long, then left out: after a
+                                         * power-on it came at 36 and 39 s (HW 2026-12-25) */
 /* the setting (struct settings startup_cw) */
 #define STARTUP_CW_DEFAULT_ON 0         /* 0: ON, the default (older files, a reset) */
 #define STARTUP_CW_OFF 1
@@ -56,7 +57,7 @@ enum startup_cw_why {
     SCW_OFF,                            /* the setting OFF */
     SCW_APP,                            /* back from an app, not a power-up */
     SCW_NO_CLOCK,                       /* no current time from the GPS (yet) */
-    SCW_NOT_XMAS,                       /* the local date is not Dec 24 or 25 */
+    SCW_NOT_XMAS,                       /* the local date is not Dec 24 to Jan 1 */
     SCW_MUTED,                          /* AF gain 0 */
     SCW_HEADSET,                        /* the audio on a Bluetooth headset alone */
     SCW_TOUCHED,                        /* a key, dial or touch before it started */
@@ -64,7 +65,7 @@ enum startup_cw_why {
 };
 
 /* 1 if UTC @year-@month-@day @hh:@mm, with @offset_q quarter hours (the
- * local time is UTC + offset), is December 24 or 25 locally; 0 otherwise,
+ * local time is UTC + offset), is December 24 to January 1 locally; 0 otherwise,
  * and 0 for a date that is not one (month 1..12, day 1..31, hh 0..23,
  * mm 0..59, year 2000..2099) */
 int startup_cw_date_ok(int year, int month, int day, int hh, int mm, int offset_q);
