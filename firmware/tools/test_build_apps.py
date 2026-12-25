@@ -64,6 +64,13 @@ def main():
     for name in in_make:
         check(name in known, f"{name} is in src/Makefile's APPS but build.py does not build it")
 
+    # the call an app waits for is one of the library's (its C headers): one
+    # of the firmware's own is never in it, and the app was left off the card
+    heads = "".join(h.read_text(encoding="utf-8") for h in sorted((REPO / "src" / "include").glob("shackbox_*.h")))
+    check(heads, "the library's headers are found")
+    for name, symbol, _ in build.APPS:
+        check(symbol is None or re.search(rf"\b{symbol}\s*\(", heads), f"{name} waits for {symbol}, not a call of the library")
+
     made = []
 
     def fake_run(cmd, env=None, capture_output=False, text=False, **kw):
