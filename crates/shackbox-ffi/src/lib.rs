@@ -88,6 +88,7 @@ pub mod kmem_if;
 mod lent;
 mod line_tx;
 pub mod log_if;
+pub mod logj_if;
 pub mod lookup_if;
 pub mod macro_if;
 pub mod map_if;
