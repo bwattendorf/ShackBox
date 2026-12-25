@@ -786,8 +786,16 @@ static void hotspot_task(void *arg)
     enum hs_link was = HS_OFF;
     uint32_t cfg_at = 0;
 
+    /* The P25 and NXDN reflector links are shims over shackbox-modes'
+     * Rust sessions (app/p25net.c, app/nxdnnet.c -> sbx_p25_*, sbx_nxdn_*),
+     * reached from configure()/rf_side() in this task; the library is built
+     * hard-float, so this task needs its own FPU context, as every other
+     * task that calls the library does (tools/test_task_fp.py). It does not
+     * run the vocoders or the transcoder (those stay in the voc task;
+     * hs_xcode.h). */
+    portTASK_USES_FLOATING_POINT();
+
     (void)arg;
-    portTASK_USES_FLOATING_POINT();     /* shackbox-modes' code runs here (P25 / NXDN networks) */
     for (;;) {
         struct rx_pkt k;
         struct udp_peer_info u;
