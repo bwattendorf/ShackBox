@@ -20,7 +20,7 @@
 struct radio_state radio;
 struct tone_cfg radio_tone;
 void (*volatile radio_cp_leave)(void);
-volatile int radio_want_filter = -1;
+volatile int radio_want_filter = -1, radio_filter_before = -1;
 static struct settings saved;
 static int kept_fm = -1;
 static uint8_t split_saved;
@@ -38,6 +38,10 @@ void radio_mode_keep(int mode, int f, int agc)
 /* radio.c: at @hz, @mode, then what radio_poll does off a channel */
 static void go(uint32_t hz, int mode)
 {
+    if (radio_want_filter >= 0) {               /* radio_request */
+        radio_filter_before = radio_want_filter;
+        radio_want_filter = -1;
+    }
     if (mode < 0)
         mode = tx_guard_cp_back_mode(hz, radio.mode);
     radio.hz = hz;
@@ -167,6 +171,7 @@ int main(void)
     CHECK_EQ(key(), TXG_CP_WAIT);
     poll();
     CHECK_EQ(radio_want_filter, -1);
+    CHECK_EQ(radio_filter_before, -1);
     own_vfo();
     CHECK_EQ(kept_fm, 0);
     txfreq_set_dtx(0);
@@ -175,6 +180,12 @@ int main(void)
     go(MHZ(146.80), RADIO_FM);                  /* and back there: the VFO in this run */
     poll();
     CHECK(tx_guard_cp_vfo());
+    start(&c, on, 0, MHZ(146.52), RADIO_USB);   /* a width asked with the leaving: that frequency's */
+    go(MHZ(147.42), RADIO_FM);
+    radio_want_filter = 1;
+    poll();
+    CHECK_EQ(radio_want_filter, 1);
+    radio_want_filter = -1;
 
     /* SIMPLEX by hand in ShackBox: talk around here too */
     c.around = 1;

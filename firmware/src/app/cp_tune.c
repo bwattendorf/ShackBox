@@ -47,6 +47,8 @@ static volatile uint8_t vfo_on;         /* @vfo holds them: a channel's are in t
 static uint8_t vfo_mode;                /* the VFO's, RADIO_* */
 static uint8_t homing;                  /* cp_tune is cp_tune_home_poll's: the wait is its own */
 static volatile uint8_t closing;        /* cp_tune_close: another program is about to start */
+static volatile uint8_t off_now;        /* the radio task in left(): the GUI task can come in between */
+static unsigned pick_seq;               /* the pick's request (radio_want_seq) */
 
 /* the channel to come back to: after a start, or after a page that had the
  * radio for itself (cp_tune_home_poll) */
@@ -496,10 +498,11 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
     radio_mode_keep(RADIO_FM, f, -1);   /* FIL2: FM-N; another mode's channel: the operator's own */
     taskENTER_CRITICAL();               /* the request and its number together (tx_guard_cp_asked) */
     radio_request(hz, mode);
+    pick_seq = radio_want_seq;
     tx_guard_cp_asked(radio_want_seq);
-    taskEXIT_CRITICAL();
     if (mode == RADIO_FM && radio_filter_count(RADIO_FM) >= 2)
         radio_want_filter = f;          /* after the mode: the DSP's too, on FM already */
+    taskEXIT_CRITICAL();
     if (not_set)
         *not_set = v.ns;
     return 0;
@@ -521,7 +524,11 @@ static void left(void)
         cur = was_cur;
     else
         cur.ch = 0;
-    radio_want_filter = -1;             /* one asked on the channel, or the pick's, not taken yet: not the VFO's */
+    taskENTER_CRITICAL();
+    radio_filter_before = -1;           /* one asked on the channel, not taken yet: not the VFO's */
+    if (failed && radio_want_seq == pick_seq)
+        radio_want_filter = -1;         /* nor the pick's; one asked with the leaving is: set after this */
+    taskEXIT_CRITICAL();
     if (radio.mode == RADIO_FM)
         radio_filter(f);                /* the DSP's too */
     else

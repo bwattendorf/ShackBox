@@ -2091,7 +2091,7 @@ volatile int radio_want_scope_fix = -1;
 volatile int radio_want_rit_on = -1;
 volatile int radio_want_xfc;
 volatile int radio_want_rit = RADIO_RIT_NONE;
-volatile int radio_want_filter = -1;
+volatile int radio_want_filter = -1, radio_filter_before = -1;
 volatile int radio_want_agc = -1;
 volatile int radio_want_preamp = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
@@ -3601,6 +3601,10 @@ static int tx_poll(void)
  * then the count, which radio_poll() watches */
 void radio_request(uint32_t hz, int mode)
 {
+    if (radio_want_filter >= 0) {       /* asked before: for where the radio was, not for where it goes */
+        radio_filter_before = radio_want_filter;
+        radio_want_filter = -1;
+    }
     radio_want_hz = hz;
     radio_want_mode = mode;
     __asm__ volatile("dmb" ::: "memory");
@@ -3748,8 +3752,8 @@ void radio_poll(void)
         }
     }
     /* filter, AGC, P.AMP, NB/NR/notch: taken once, then -1 again */
-    if ((v = radio_want_filter) >= 0) {
-        radio_want_filter = -1;
+    if (radio_want_seq == done && ((v = radio_want_filter) >= 0 || (v = radio_filter_before) >= 0)) {
+        radio_want_filter = radio_filter_before = -1;   /* one asked with a request: once it is carried out */
         radio_filter(v);
     }
     if ((v = radio_want_agc) >= 0) {

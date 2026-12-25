@@ -159,6 +159,10 @@ extern volatile int radio_want_xfc;
 extern volatile int radio_want_rit;         /* the offset, Hz; RADIO_RIT_NONE nothing asked */
 /* taken by radio_poll() once, then -1 again */
 extern volatile int radio_want_filter, radio_want_agc, radio_want_preamp;
+/* radio_request puts a radio_want_filter not taken yet here: asked before it,
+ * for where the radio was. Taken as that is (one asked since goes first), but
+ * dropped when the radio leaves a code plug channel, which the other is not */
+extern volatile int radio_filter_before;
 extern volatile int radio_want_nb, radio_want_nr, radio_want_notch;
 /* ours: 1 has the DSP send the carrier's IQ for the reference calibration
  * (src/dsp/fcal.c; scope_rx.h SCOPE_TAG_FCAL_*), 0 stops it */

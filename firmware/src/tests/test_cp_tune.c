@@ -44,7 +44,7 @@ struct radio_state radio;
 struct radio_tx_state radio_tx;
 struct tone_cfg radio_tone;
 volatile uint32_t radio_want_hz;
-volatile int radio_want_mode = -1, radio_want_filter = -1;
+volatile int radio_want_mode = -1, radio_want_filter = -1, radio_filter_before = -1;
 volatile unsigned radio_want_seq;
 volatile int radio_want_tx, radio_tx_hold;
 volatile int radio_cp_hand;
@@ -60,6 +60,10 @@ static const char gen_dummy;
 void radio_request(uint32_t hz, int mode)
 {
     requests++;
+    if (radio_want_filter >= 0) {
+        radio_filter_before = radio_want_filter;
+        radio_want_filter = -1;
+    }
     radio_want_hz = hz;
     radio_want_mode = mode;
     radio_want_seq++;
@@ -223,10 +227,12 @@ static void radio_turn(void)
     if (tx_guard_cp_away() || tx_guard_cp_failed())
         cp_poll();
     gap();
-    if (radio_want_filter >= 0) {
-        if (radio.mode == RADIO_FM)
-            radio_filter(radio_want_filter);
-        radio_want_filter = -1;
+    if (radio_want_seq == done) {
+        int f = radio_want_filter >= 0 ? radio_want_filter : radio_filter_before;
+
+        radio_want_filter = radio_filter_before = -1;
+        if (f >= 0 && radio.mode == RADIO_FM)
+            radio_filter(f);
     }
     gap();
     cp_poll();
@@ -482,7 +488,7 @@ static void power_on(void)
     radio_cp_leave = 0;
     settings_card = 0;
     radio_cp_hand = 0;
-    radio_want_filter = -1;
+    radio_want_filter = radio_filter_before = -1;
     done = radio_want_seq;              /* none asked */
 }
 

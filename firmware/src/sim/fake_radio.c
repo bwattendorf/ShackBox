@@ -39,7 +39,7 @@ volatile int radio_want_scope_fix = -1;
 volatile int radio_want_rit_on = -1;
 volatile int radio_want_xfc;
 volatile int radio_want_rit = RADIO_RIT_NONE;
-volatile int radio_want_filter = -1;
+volatile int radio_want_filter = -1, radio_filter_before = -1;
 volatile int radio_want_agc = -1;
 volatile int radio_want_preamp = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
@@ -714,6 +714,10 @@ void radio_audio_use(int who, int on)
 
 void radio_request(uint32_t hz, int mode)
 {
+    if (radio_want_filter >= 0) {       /* as radio.c */
+        radio_filter_before = radio_want_filter;
+        radio_want_filter = -1;
+    }
     radio_want_hz = hz;
     radio_want_mode = mode;
     radio_want_seq++;
@@ -798,8 +802,8 @@ static void requests(void)
         radio_rit(on, hz != RADIO_RIT_NONE ? hz : radio.rit);
     }
     radio_want_passband = 0;
-    if ((v = radio_want_filter) >= 0) {
-        radio_want_filter = -1;
+    if ((v = radio_want_filter) >= 0 || (v = radio_filter_before) >= 0) {
+        radio_want_filter = radio_filter_before = -1;
         radio_filter(v);
     }
     if ((v = radio_want_agc) >= 0) {

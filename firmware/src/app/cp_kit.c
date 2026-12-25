@@ -22,7 +22,7 @@ static void left(void)
     duplex_load_dir(s.dup_dir);
     txfreq_set_split(s.split_on == TXF_SAVED_ON);
     txfreq_set_dtx(s.dtx_on == TXF_SAVED_ON);
-    radio_want_filter = -1;             /* one asked on the channel, not taken yet */
+    radio_filter_before = -1;           /* one asked on the channel, not taken yet; with the leaving: kept */
     if (radio.mode == RADIO_FM)
         radio_filter(f);
     else

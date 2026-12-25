@@ -1617,6 +1617,12 @@ def main():
                  r"tx_guard_cp_left\(\);\s*\}\s*if\s*\(radio_cp_hand\)\s*\{\s*radio_cp_hand = 0;\s*"
                  r"tx_guard_cp_hand\(radio\.mode, cp_id_now\(TXG_SRC_MIC, 0\), radio_tx_cc \? radio_tx_cc\(\) : -1\);\s*\}", pl) is not None,
        "radio.c cp_poll(): the settings back first, then the VFO; a change by hand as a PTT would send it")
+    # a width: with a request, it waits for that; asked before one, it can be told apart (dropped off a channel)
+    ok(re.search(r"^\{?\s*if\s*\(radio_want_filter >= 0\)\s*\{\s*radio_filter_before = radio_want_filter;\s*radio_want_filter = -1;\s*\}",
+                 body(rc, "radio_request").strip()) is not None
+       and re.search(r"if\s*\(radio_want_seq == done && \(\(v = radio_want_filter\) >= 0 \|\| \(v = radio_filter_before\) >= 0\)\)\s*\{\s*"
+                     r"radio_want_filter = radio_filter_before = -1;\s*radio_filter\(v\);", rp) is not None,
+       "radio.c: a filter asked with a request is taken with it, never lost, one asked before it told apart")
     ok(len(re.findall(r"tx_guard_cp_left\(", radio)) == 1 and len(re.findall(r"tx_guard_cp_hand\(", radio)) == 1
        and len(re.findall(r"tx_guard_cp_tuned\(", radio)) == 1, "radio.c: each told once")
     ok(re.search(r"cp_refuses_now\(tx_guard_keyed_src\(\), radio_tx\.hz\);\s*if\s*\(w != TXG_OK\)\s*\{[^}]*tx_cut\s*=\s*1",

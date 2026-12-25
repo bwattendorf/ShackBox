@@ -21,7 +21,7 @@ volatile int radio_cp_hand;             /* radio.c's: a change by hand on a code
 /* ------------------------------------------------- the stand-in radio */
 
 struct radio_state radio;
-volatile int radio_want_filter = -1, radio_want_agc = -1, radio_want_preamp = -1;
+volatile int radio_want_filter = -1, radio_want_agc = -1, radio_want_preamp = -1, radio_filter_before = -1;
 volatile int radio_want_nb = -1, radio_want_nr = -1, radio_want_notch = -1;
 int radio_wfm_mono;                     /* radio.c's: the 66 word's bit 1 */
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;  /* radio.c's: SSB's 22 word's low byte */
@@ -436,6 +436,10 @@ static void test_waiting_not_tracked(void)
     voice_radio_poll();
     CHECK_EQ(set.vs_filter[RADIO_USB], 4);
     radio_want_filter = -1;
+    radio_filter_before = 2;            /* the same, a request asked after it */
+    voice_radio_poll();
+    CHECK_EQ(set.vs_filter[RADIO_USB], 4);
+    radio_filter_before = -1;
     radio_want_nb = 1;
     radio.filter = 3;
     radio.nb = 0;
