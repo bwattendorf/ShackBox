@@ -1470,6 +1470,8 @@ def main():
     tu = body(guard, "tx_guard_cp_tuned")
     ok("cp.asked" in tu and "(int)(done - cp.seq) >= 0" in tu and not re.search(r"cp\.lock\s*=", tu),
        "tx_guard_cp_tuned(): a request refused or overtaken lets nothing go")
+    ok(not re.search(r"\btask[A-Z]|vTask|vPort", body(guard, "tx_guard_set_dial")),
+       "tx_guard_set_dial(): no RTOS call (BOOT.BIN links set_at() and has no RTOS)")
     ok(re.search(r"radio\.hz\s*=\s*shown;\s*tx_guard_set_dial\(shown\);", body(radio, "set_at")) is not None,
        "set_at(): tx_guard told where the radio is, as it gets there")
     ok(re.search(r"tx_guard_cp_tuned\(done\);", body(radio, "radio_poll")) is not None,

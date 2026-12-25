@@ -1158,11 +1158,7 @@ int tx_guard_cp_unlock(void)
 
 void tx_guard_set_dial(uint32_t shown)
 {
-    taskENTER_CRITICAL();
-    cp.dial = shown;
-    if (cp.wait && cp.asked && shown == cp.next)
-        cp_arrive();                    /* its request made: the radio there */
-    taskEXIT_CRITICAL();
+    cp.dial = shown;                    /* one word, no RTOS call: BOOT.BIN links radio.c without one */
 }
 
 void tx_guard_cp_tuned(unsigned done)
