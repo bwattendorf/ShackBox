@@ -32,6 +32,7 @@ pub mod civ_if;
 pub mod codeplug_if;
 pub mod contest_if;
 pub mod crossmode_if;
+pub mod tq8_if;
 pub mod cw_if;
 pub mod cw_sidetone_if;
 pub mod dpmr_if;

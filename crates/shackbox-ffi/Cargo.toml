@@ -46,6 +46,7 @@ tz = { path = "../tz" }
 netfinder = { path = "../netfinder" }
 dxcluster = { path = "../dxcluster" }
 webptt = { path = "../webptt" }
+tq8 = { path = "../tq8" }
 pskreport = { path = "../pskreport" }
 sotaspot = { path = "../sotaspot" }
 update = { path = "../update" }

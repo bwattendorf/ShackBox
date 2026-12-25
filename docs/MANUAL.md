@@ -3579,3 +3579,50 @@ send them over USB or Wi-Fi.
 | TLE | Two-line element set: a satellite's orbit |
 | TOT | Time-out timer: ends a transmission that runs too long |
 | Watchdog | A check that stops transmit if the software stops answering, or if nobody has touched the radio for a while on an automatic source |
+
+## 9. Signing your log for the ARRL logbook (works with LoTW)
+
+*This is being built. The engine (reading your certificate, keeping its key
+sealed, signing contacts, writing the upload file) is done and tested on a
+PC; the on-radio screens and the one-touch upload come in a later beta. The
+feature ships OFF, and only after the ARRL has been asked and the owner has
+run one real upload. Nothing here uses the ARRL's marks; "works with LoTW"
+is only a description.*
+
+You already use TQSL on a computer to sign your contacts for the ARRL's
+logbook. ShackBox can do the signing itself, so you can send a log with no
+laptop. It never makes or changes your certificate; you still get that from
+the ARRL through TQSL on a computer, once.
+
+**Your key stays on the radio.** The private key is the whole value of your
+logbook record: if it is lost, the ARRL can remove every contact signed
+with it. So ShackBox keeps it on the SD card **sealed** under a passphrase
+you type on the radio, never in the clear, never on the network, and never
+in a bug report or a screen picture. If you lose the card, treat the
+certificate as lost: write to `LoTW-help@arrl.org` and make a new one in
+TQSL.
+
+**Getting your certificate onto the radio.** On the computer where TQSL
+holds your certificate, open *Callsign Certificates*, click your call, and
+choose *Save Callsign Certificate to File…*. Give it a passphrase you will
+remember (plain English letters and digits the radio's keyboard has) — do
+not leave it blank. You get a `.p12` file. Load that file into the radio
+(from the SD card, or over the radio's web page), type the file's
+passphrase on the radio, and choose a new passphrase to protect it on the
+card. TQSL on your computer still has the certificate.
+
+**The PC helper (available now).** On a computer you can also use the
+`shackbox-tq8` tool:
+
+- `shackbox-tq8 inspect yourcall.p12` — shows your call, entity, the dates
+  and the serial (it asks the file's passphrase, which is not shown).
+- `shackbox-tq8 sign --p12 yourcall.p12 --adif yourlog.adi --out log.tq8` —
+  signs every contact and writes the upload file. A contact the service
+  would refuse (a bad call, a date outside your certificate's range, a mode
+  it does not know) is skipped and listed.
+- `shackbox-tq8 unpack log.tq8` and `shackbox-tq8 compare a.tq8 b.tq8` —
+  look inside a file, or compare two.
+
+The tool never asks for a password on the command line and never uploads
+anything; you upload `log.tq8` yourself, or let the radio do it once that
+part is built.
