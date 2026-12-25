@@ -50,6 +50,7 @@
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_P25TRUNK "P25TRUNK.BIN" /* APPS\P25TRUNK.BIN: the P25 Phase 1 trunk follower (apps/p25trunk), receive only */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -89,6 +90,7 @@
 #define MEM_OLD_FILE    "MEMORY.OLD"    /* chirp_file.c: MEMORY.CSV as it was before an import, private */
 #define MEMEXT_OLD_FILE "MEMEXT.OLD"    /* chirp_file.c: MEMEXT.CSV as it was before an import, private */
 #define SCAN_FILE       "SCANNER.CSV"   /* scanner_file.c: SCAN > SCANNER's channel list, read only, private */
+#define TRUNK_FILE      "TRUNK.CSV"     /* P25TRUNK.BIN (apps/p25trunk): the P25 trunk follower's control channels, talk groups and names; read only, private */
 #define SCAN_LOG        "SCANLOG.CSV"   /* scanner_log.c: what the scanner heard, private */
 #define SCAN_LOG_OLD    "SCANLOG1.CSV"  /* ... its older part */
 #define EMG_NETS_FILE   "EMNETS.CSV"    /* emg_card.c: MENU > DIGITAL > EMERGENCY's nets, the operator's; read only, private */

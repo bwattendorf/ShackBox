@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2702 strings, 50806 bytes (the same text kept once) */
+/* 2735 strings, 51283 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2276,7 +2276,33 @@ const char lang_en_pool[] =
     "HAMCLOCK" "\0"
     "world map, propagation and DX (card app)" "\0"
     "FREEDV" "\0"
-    "digital voice on HF (card app); send TX-locked" "\0";
+    "digital voice on HF (card app); send TX-locked" "\0"
+    "P25 TRUNK" "\0"
+    "follow a P25 Phase 1 system, receive only (card app)" "\0"
+    "Reading %s again" "\0"
+    "IDLE" "\0"
+    "HUNTING" "\0"
+    "CONTROL" "\0"
+    "HANG" "\0"
+    "no call" "\0"
+    "site unknown" "\0"
+    "TSBK %lu ok %lu bad  calls %lu  enc %lu  refused %lu" "\0"
+    "No %s on the card. Receive only." "\0"
+    "No control channels in %s." "\0"
+    "Tuning to the control channel..." "\0"
+    "No P25 found (this radio cannot reach 700/800 MHz)." "\0"
+    "Following %d control, %d groups; %d locked. Receive only." "\0"
+    "grant" "\0"
+    "call" "\0"
+    "end" "\0"
+    "enc" "\0"
+    "TDMA (not followed)" "\0"
+    "blocked" "\0"
+    "no freq" "\0"
+    "control" "\0"
+    "control lost" "\0"
+    "site" "\0"
+    "unknown TSBK" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2504,7 +2530,9 @@ const uint16_t lang_en_at[STR_N] = {
     49577, 49621, 49669, 49702, 49768, 49804, 49854, 49907, 49960, 50025, 50045, 50086,
     50115, 50144, 50182, 50211, 50229, 50253, 50284, 50319, 50343, 50398, 50425, 50464,
     50480, 50480, 50484, 50523, 50531, 50571, 50577, 50613, 50617, 50656, 50661, 50702,
-    50711, 50752, 50759,
+    50711, 50752, 50759, 50806, 50816, 13027, 20918, 13705, 24121, 50869, 50886, 50891,
+    50899, 5916, 50907, 50912, 50920, 50933, 50986, 51019, 6718, 51046, 51079, 51131,
+    51189, 51195, 51200, 51204, 51208, 51228, 14897, 51236, 51244, 51252, 51265, 51270,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2846,5 +2874,9 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4,
     0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4,
     0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022, 0x327ff450, 0x05755657, 0x304acbf2, 0x7e8d869d,
-    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4,
+    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4, 0x7bca0e58, 0xacf2a06f,
+    0xf2c0ccca, 0x3d872da4, 0xd325c694, 0x019b8eb2, 0x4ed0108e, 0x2c99fc21, 0x370e2152, 0x3887ce0c,
+    0x18f5d8eb, 0xdb6ab68f, 0x1f677d21, 0x7e4e1136, 0xd5c5246b, 0xb47ce79b, 0x3339295b, 0x9fe64c68,
+    0xe069834e, 0x1aa8a3b1, 0x16f0240b, 0x0c3fd699, 0x51666415, 0xa5124476, 0xa812492f, 0x93b7d9ff,
+    0x0be5ff07, 0xeb5efa47, 0x2b2d89c8, 0xf92028ba, 0x4a127a73, 0x2ff6440a, 0x526c342d,
 };

@@ -164,6 +164,7 @@ APPS = (
     ("ARDOP.BIN", "sbx_ardop_init", "the ARDOP session"),
     ("WINLINK.BIN", "sbx_wl_config", "the Winlink session"),
     ("WLGW.BIN", "sbx_wlgw_query_begin", "the gateway list"),
+    ("P25TRUNK.BIN", "sbx_p25t_init", "the P25 Phase 1 trunk follower"),
     ("WEATHER.BIN", "sbx_wx_feed_in", "the weather data's reader"),
     ("OLIVIA.BIN", "sbx_olivia_rx_init", "the Olivia receiver"),
     ("PSK.BIN", None, "PSK (our own receiver, app/psk_dec.c, no library call)"),
