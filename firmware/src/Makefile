@@ -1352,6 +1352,7 @@ test:
 	rt "test_web_ptt_login" node ../tools/test_web_ptt_login.js; \
 	rt test_web_station node ../tools/test_web_station.js; \
 	rt test_hotspot_text python3 ../tools/test_hotspot_text.py; \
+	rt test_dv_lab_py python3 ../tools/test_dv_lab_py.py; \
 	rt test_fdv_absent python3 ../tools/fdv_absent.py --self-test; \
 	rt test_ui_open python3 ../tools/test_ui_open.py; \
 	rt test_menu_tiles python3 ../tools/test_menu_tiles.py; \
