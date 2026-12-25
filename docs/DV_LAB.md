@@ -67,6 +67,22 @@ starts listening. Useful options:
 Find the laptop's Wi-Fi address (e.g. `ip addr` on Linux, `ipconfig` on
 Windows); call it `LAPTOP` below.
 
+## The quickest check: hear yourself (no RF)
+
+```
+python -I firmware/tools/dv_lab.py --addr 0.0.0.0 --parrot --net dmr --port dmr=42062
+```
+
+- `--parrot` plays every call back after it ends; no control channel needed.
+- `--port dmr=42062`: Windows keeps ranges of ports to itself, different
+  after each start, and DMR's own 62031 is often in one. The lab says so
+  when it happens. Type the same number as PORT in DV GW's SETUP.
+- Windows asks once whether Python may use the network: allow it for
+  **private** networks only, and stop the lab (Ctrl+C) when done.
+- On the radio: DV GW > SETUP, NET DMR, SERVER the laptop's address, PORT
+  42062, the password, TG 9990; LINK. Then TERM on, Transmit ON, PTT, say a
+  few words, let go. The radio is not keyed; your words come back.
+
 ## Point the radio at the lab and link (no RF)
 
 On the radio, MENU > DV GW > SETUP. Set SET > My Station (and, for DMR,

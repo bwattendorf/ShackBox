@@ -161,7 +161,12 @@ class Net:
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 20)
         self.sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.sock.bind((lab.addr, self.port))
+        try:
+            self.sock.bind((lab.addr, self.port))
+        except OSError as err:
+            sys.exit("dv_lab: %s: UDP port %d can not be opened (%s). Windows keeps some ports to "
+                     "itself: give another, e.g. --port %s=%d, and the same PORT in DV GW's SETUP."
+                     % (name.upper(), self.port, err.strerror or err, name, 42062 if name == "dmr" else self.port + 100))
         self.sock.setblocking(False)
         self.clients = {}       # addr -> last_seen
         self.impair = Impair()
@@ -575,7 +580,7 @@ class Lab:
     def start_control(self, port):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        srv.bind((self.addr, port))
+        srv.bind(("127.0.0.1", port))   # this computer only, whatever --addr is
         srv.listen(4)
         srv.setblocking(False)
         self.ctrl_srv = srv
@@ -748,6 +753,10 @@ def main(argv):
     ap.add_argument("--addr", default="127.0.0.1")
     ap.add_argument("--net", action="append", choices=NET_NAMES,
                     help="a network to run (repeatable; default all)")
+    ap.add_argument("--port", action="append", default=[], metavar="NET=PORT",
+                    help="another UDP port for a network, e.g. dmr=42062 (repeatable)")
+    ap.add_argument("--parrot", action="store_true",
+                    help="every network plays a call back after it ends")
     ap.add_argument("--control", type=int, default=None,
                     help="control TCP port (0 picks a free one and prints it)")
     ap.add_argument("--log", default=None, help="also write the log to this file")
@@ -769,9 +778,16 @@ def main(argv):
         with open(args.dmr_pass_file) as f:
             dmr_pass = f.readline().rstrip("\n")
     nets = args.net or NET_NAMES
+    for p in args.port:
+        name, _, n = p.partition("=")
+        if name not in PORTS or not n.isdigit() or not 0 < int(n) < 65536:
+            ap.error("--port %s: NET=PORT, NET one of %s" % (p, ", ".join(PORTS)))
+        PORTS[name] = int(n)
     log_fp = open(args.log, "w") if args.log else None
     lab = Lab(args.addr, nets, log_fp, args.quiet, dmr_pass, args.room, args.m17_ping)
     lab.exit_with_parent = args.exit_with_parent
+    for net in lab.nets.values():
+        net.parrot = args.parrot
     if args.control is not None:
         lab.start_control(args.control)
     try:

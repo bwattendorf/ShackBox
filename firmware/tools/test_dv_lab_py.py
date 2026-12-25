@@ -334,11 +334,60 @@ def test_relay(ctrl):
     b.close()
 
 
+def free_ports():
+    """A free UDP port for each network: a fixed one can be taken (Windows
+    keeps ranges to itself, DMR's 62031 among them on some starts)."""
+    held = []
+    for name in PORTS:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind(("127.0.0.1", 0))
+        PORTS[name] = s.getsockname()[1]
+        held.append(s)
+    for s in held:
+        s.close()
+
+
+def test_options():
+    """--port refused when wrong; a port in use is said, not a traceback;
+    --parrot plays back without the control channel."""
+    p = subprocess.run([sys.executable, "-I", LAB, "--port", "dmr=x"], capture_output=True, text=True, timeout=20)
+    ok(p.returncode == 2 and "NET=PORT" in p.stderr, "--port: a bad one is refused")
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    s.bind(("127.0.0.1", 0))
+    n = s.getsockname()[1]
+    p = subprocess.run([sys.executable, "-I", LAB, "--net", "ysf", "--port", "ysf=%d" % n],
+                       capture_output=True, text=True, timeout=20)
+    ok(p.returncode != 0 and "can not be opened" in p.stderr and "Traceback" not in p.stderr,
+       "a port in use is said in words")
+    s.close()
+    p = subprocess.Popen([sys.executable, "-I", LAB, "--net", "p25", "--port", "p25=%d" % PORTS["p25"],
+                          "--parrot", "--control", "0", "--quiet"],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        p.stdout.readline()             # started
+        c = client("p25")
+        c.send(bytes([0xF0]) + call10("N0CALL"))
+        c.recv(64)
+        frame = bytes([0x65, 0x22]) + bytes(8)
+        c.send(frame)
+        c.send(bytes([0x80]) + bytes(16))
+        got = recv_frames(c, 1, 3.0)
+        ok(bool(got) and got[0] == frame, "--parrot: the call comes back")
+        c.close()
+    finally:
+        p.kill()
+        p.wait()
+
+
 def main():
     log = subprocess.PIPE
+    free_ports()
+    test_options()
     p = subprocess.Popen(
         [sys.executable, "-I", LAB, "--control", "0", "--quiet",
-         "--m17-ping", "0.2", "--seed", "1"],
+         "--m17-ping", "0.2", "--seed", "1"] + ["--port=%s=%d" % kv for kv in PORTS.items()],
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     try:
         line = p.stdout.readline().strip()
