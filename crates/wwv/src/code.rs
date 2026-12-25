@@ -323,7 +323,10 @@ mod tests {
     fn decodes_flags() {
         let f = build(2026, 359, 0, 0, true, true, true, false, 7);
         let tc = decode_frame(&f).unwrap();
-        assert_eq!((tc.year, tc.day_of_year, tc.hour, tc.minute), (2026, 359, 0, 0));
+        assert_eq!(
+            (tc.year, tc.day_of_year, tc.hour, tc.minute),
+            (2026, 359, 0, 0)
+        );
         assert!(tc.dst1 && tc.dst2 && tc.leap_warning);
         assert!(!tc.ut1_positive);
         assert_eq!(tc.ut1_dsec, 7);

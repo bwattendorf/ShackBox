@@ -123,9 +123,9 @@ impl Env {
 struct Frame {
     buf: [Sym; FRAME_LEN],
     prev: Sym,
-    pos: usize,     // next second index to fill, or 60 when idle
+    pos: usize, // next second index to fill, or 60 when idle
     synced: bool,
-    ref_blk: u64,   // block at the start of this frame's second 0
+    ref_blk: u64,                  // block at the start of this frame's second 0
     last: Option<(u16, u16, u16)>, // (minute-of-day, doy, year) of the last decode
     agree: u16,
 }
@@ -205,14 +205,14 @@ pub struct Receiver {
     tone: Tone,
     env: Env,
     frame: Frame,
-    blk: u64,         // blocks seen since reset
-    locked: bool,     // the one-second flywheel is anchored
-    sec_start: u64,   // block at the start of the current second window
-    win_len: u64,     // current window length (nominally 100 blocks)
-    oncount: u64,     // on-blocks so far this window
+    blk: u64,          // blocks seen since reset
+    locked: bool,      // the one-second flywheel is anchored
+    sec_start: u64,    // block at the start of the current second window
+    win_len: u64,      // current window length (nominally 100 blocks)
+    oncount: u64,      // on-blocks so far this window
     rise: Option<u64>, // first rising edge this window
     prev_on: bool,
-    signal: bool,     // the envelope has usable contrast
+    signal: bool, // the envelope has usable contrast
     frames: u32,
 }
 

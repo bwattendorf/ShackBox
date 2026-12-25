@@ -44,13 +44,21 @@ fn symbols(
         }
     };
     put(&mut f, &[(4, 1), (5, 2), (6, 4), (7, 8)], yy % 10);
-    put(&mut f, &[(51, 10), (52, 20), (53, 40), (54, 80)], (yy / 10) * 10);
+    put(
+        &mut f,
+        &[(51, 10), (52, 20), (53, 40), (54, 80)],
+        (yy / 10) * 10,
+    );
     put(&mut f, &[(10, 1), (11, 2), (12, 4), (13, 8)], minute % 10);
     put(&mut f, &[(15, 10), (16, 20), (17, 40)], (minute / 10) * 10);
     put(&mut f, &[(20, 1), (21, 2), (22, 4), (23, 8)], hour % 10);
     put(&mut f, &[(25, 10), (26, 20)], (hour / 10) * 10);
     put(&mut f, &[(30, 1), (31, 2), (32, 4), (33, 8)], doy % 10);
-    put(&mut f, &[(35, 10), (36, 20), (37, 40), (38, 80)], (doy / 10 % 10) * 10);
+    put(
+        &mut f,
+        &[(35, 10), (36, 20), (37, 40), (38, 80)],
+        (doy / 10 % 10) * 10,
+    );
     put(&mut f, &[(40, 100), (41, 200)], (doy / 100) * 100);
     put(&mut f, &[(56, 1), (57, 2), (58, 4)], ut1_dsec);
     if dst1 {
@@ -72,7 +80,10 @@ fn symbols(
 struct Rng(u64);
 impl Rng {
     fn next_u(&mut self) -> f64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         ((self.0 >> 40) & 0xFFFFFF) as f64 / (0x1000000 as f64)
     }
     fn gauss(&mut self) -> f64 {
@@ -152,7 +163,11 @@ fn clean_signal_decodes_time_date_and_flags() {
     assert!(d.tc.dst2 && !d.tc.dst1);
     assert!(d.tc.ut1_positive);
     assert_eq!(d.tc.ut1_dsec, 2);
-    assert!(d.tc.confidence >= 90, "clean frame confidence {}", d.tc.confidence);
+    assert!(
+        d.tc.confidence >= 90,
+        "clean frame confidence {}",
+        d.tc.confidence
+    );
     // since_ref_ms is about one minute (the frame takes ~59 s to arrive).
     assert!(
         (50_000..=61_000).contains(&d.since_ref_ms),
@@ -248,7 +263,10 @@ fn snr_sweep() {
     }
     // Strongest amplitude always decodes; the weakest (100, ~ -9.5 dB)
     // should essentially never (its bursts sink into the noise).
-    assert_eq!(summary[0].1, summary[0].2, "strong signal must always decode");
+    assert_eq!(
+        summary[0].1, summary[0].2,
+        "strong signal must always decode"
+    );
     assert!(
         summary.last().unwrap().1 <= 1,
         "the weakest signal should rarely or never decode"

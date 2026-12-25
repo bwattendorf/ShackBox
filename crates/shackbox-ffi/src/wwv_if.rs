@@ -127,18 +127,16 @@ pub unsafe extern "C" fn sbx_wwv_rx_push(x: *const i16, n: c_int) {
 pub extern "C" fn sbx_wwv_rx_state() -> c_int {
     match st().rx.as_ref() {
         None => 0,
-        Some(r) => {
-            (r.signal() as c_int)
-                | (r.locked() as c_int) << 1
-                | (r.synced() as c_int) << 2
-        }
+        Some(r) => (r.signal() as c_int) | (r.locked() as c_int) << 1 | (r.synced() as c_int) << 2,
     }
 }
 
 /// Frames decoded since `sbx_wwv_rx_start`.
 #[no_mangle]
 pub extern "C" fn sbx_wwv_frames() -> c_int {
-    st().rx.as_ref().map_or(0, |r| r.frames().min(c_int::MAX as u32) as c_int)
+    st().rx
+        .as_ref()
+        .map_or(0, |r| r.frames().min(c_int::MAX as u32) as c_int)
 }
 
 /// Take the newest decoded frame, if one waits: into `out`. Returns 1, or 0
@@ -188,7 +186,15 @@ mod tests {
     // Independent WWV frame + AM-audio encoder for the C-side chain, from
     // the NIST SP 432 second-by-second layout (not the crate's own field
     // constants).
-    fn syms(yy: u16, doy: u16, hour: u16, min: u16, dst2: bool, ut1pos: bool, ut1: u16) -> [u8; 60] {
+    fn syms(
+        yy: u16,
+        doy: u16,
+        hour: u16,
+        min: u16,
+        dst2: bool,
+        ut1pos: bool,
+        ut1: u16,
+    ) -> [u8; 60] {
         let mut f = [1u8; 60]; // 1 = binary 0
         f[0] = 0; // hole
         for &m in &[9usize, 19, 29, 39, 49, 59] {
@@ -211,7 +217,10 @@ mod tests {
         put(&[(20, 1), (21, 2), (22, 4), (23, 8)], hour % 10);
         put(&[(25, 10), (26, 20)], (hour / 10) * 10);
         put(&[(30, 1), (31, 2), (32, 4), (33, 8)], doy % 10);
-        put(&[(35, 10), (36, 20), (37, 40), (38, 80)], (doy / 10 % 10) * 10);
+        put(
+            &[(35, 10), (36, 20), (37, 40), (38, 80)],
+            (doy / 10 % 10) * 10,
+        );
         put(&[(40, 100), (41, 200)], (doy / 100) * 100);
         put(&[(56, 1), (57, 2), (58, 4)], ut1);
         if dst2 {
