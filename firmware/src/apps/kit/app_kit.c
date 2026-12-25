@@ -9,6 +9,7 @@
 #include "dials.h"
 #include "dsp.h"
 #include "dsp_files.h"
+#include "duplex.h"
 #include "fpga_choice.h"
 #include "gen_tx.h"
 #include "handover.h"
@@ -27,6 +28,7 @@
 #include "scope_rx.h"
 #include "settings.h"
 #include "stage_mem.h"
+#include "tone_sql.h"
 #include "tx_enable.h"
 #include "tx_guard.h"
 #include "txfreq.h"
@@ -261,6 +263,7 @@ static void dsp_task(void *arg)
     }
     radio_init();
     radio_volume(s.rx_saved ? s.af : 0x36);
+    tone_cfg_load(&radio_tone, s.tone_mode, s.tone_ctcss, s.tone_dcs, s.tone_dcs_inv);    /* FM's tone too */
     radio_tx_power = s.multi_saved ? s.rf_power : 100;
     if (s.rx_saved) {
         radio.rf_gain = s.rf;
@@ -301,6 +304,8 @@ static void card_ready(void)
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
     tx_enable_load_carried(&s, tx_carried);
+    duplex_load(&s);                    /* DUP-/DUP+, Auto Repeater, the offsets as ShackBox has them (duplex.h):
+                                           a key-up in an app on the frequency it has there; after the region */
     txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* Busy Lockout too */
     if (tx_carried & TX_CARRY_ON)
