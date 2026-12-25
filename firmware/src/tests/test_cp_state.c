@@ -140,6 +140,43 @@ static void all_back(void)
     }
 }
 
+/* the settings' mark: set with the file's first write, off with nothing left */
+static void marked(void)
+{
+    struct settings s;
+    uint32_t lo, hi;
+
+    start();
+    while (tx_guard_cp_unlocks(&lo, &hi) != TXG_CP_U_NONE && !tx_guard_cp_unlock(lo, hi))
+        ;
+    tx_guard_cp_put(&(struct tx_guard_cp_saved){ { 0 }, { { 0 } } });
+    turns(10);
+    settings_get(&s);
+    CHECK_EQ(s.cp_mark, 0);
+    tx_guard_cp_deny(MHZ(146.58), RADIO_FM);
+    settings_get(&s);
+    CHECK_EQ(s.cp_mark, 0);             /* never one without the file */
+    turns(10);
+    settings_get(&s);
+    CHECK_EQ(s.cp_mark, CP_MARK_SAVED);
+}
+
+/* a channel's mode is part of what it sends, the codes the same or not */
+static void other_mode(void)
+{
+    start();
+    tx_guard_cp_channel(&(struct tx_guard_cp_ch){ MHZ(445.0), MHZ(445.0), 77, RADIO_DMR });
+    tx_guard_set_dial(MHZ(445.0));
+    tx_guard_cp_sends(77);
+    CHECK_EQ(tx_guard_cp_refuses(MHZ(445.0), RADIO_DMR, 0), 0);
+    CHECK(tx_guard_cp_refuses(MHZ(445.0), RADIO_P25, 0) != 0);
+    CHECK(tx_guard_cp_refuses(MHZ(445.0), RADIO_FM, 0) != 0);
+    tx_guard_cp_sends(78);
+    CHECK(tx_guard_cp_refuses(MHZ(445.0), RADIO_DMR, 0) != 0);
+    tx_guard_cp_put(&(struct tx_guard_cp_saved){ { 0 }, { { 0 } } });
+    turns(10);
+}
+
 /* a write the card does not take: said once, again every 2 s till it does */
 static void retried(void)
 {
@@ -278,6 +315,8 @@ int main(void)
     make_card();
     nothing();
     all_back();
+    marked();
+    other_mode();
     retried();
     damaged();
     read_error();
