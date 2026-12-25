@@ -1405,6 +1405,16 @@ enum str_id {
     STR_APRS_NOTE_NEAR,
     STR_APRS_NOTE_FREQ,
     STR_APRS_NOTE_QSY,
+    STR_APRS_TXPLUS,
+    STR_APRS_TX_SETUP,
+    STR_APRS_SMART_BEACON,
+    STR_APRS_DIGIPEATER,
+    STR_APRS_OFF,
+    STR_APRS_ON,
+    STR_APRS_FILLIN,
+    STR_APRS_WIDE,
+    STR_APRS_SMART_HELP,
+    STR_APRS_DIGI_HELP,
     STR_WSPR_WSPR_CAN_T_TUNE,
     STR_WSPR_WSPR_MHZ_USB,
     STR_WSPR_WSPR,
@@ -4112,6 +4122,16 @@ enum str_id {
 #define STR_APRS_NOTE_NEAR_EN "%s is near: %u.%u km"
 #define STR_APRS_NOTE_FREQ_EN "%s gives %s: touch QSY to listen"
 #define STR_APRS_NOTE_QSY_EN "%s asks for a QSY to %s: touch QSY to listen"
+#define STR_APRS_TXPLUS_EN "TX+"
+#define STR_APRS_TX_SETUP_EN "APRS transmit"
+#define STR_APRS_SMART_BEACON_EN "Smart beacon"
+#define STR_APRS_DIGIPEATER_EN "Digipeater"
+#define STR_APRS_OFF_EN "Off"
+#define STR_APRS_ON_EN "On"
+#define STR_APRS_FILLIN_EN "Fill-in"
+#define STR_APRS_WIDE_EN "Wide"
+#define STR_APRS_SMART_HELP_EN "Beacons more often moving, less when parked, and on a turn"
+#define STR_APRS_DIGI_HELP_EN "Repeats heard frames (6 m up, FM); off until the bench check"
 #define STR_WSPR_WSPR_CAN_T_TUNE_EN "WSPR: can't tune there"
 #define STR_WSPR_WSPR_MHZ_USB_EN "WSPR: %lu.%04lu MHz USB"
 #define STR_WSPR_WSPR_EN "WSPR"
@@ -6819,6 +6839,16 @@ static const char *const lang_key_names[STR_N] = {
     "APRS_NOTE_NEAR",
     "APRS_NOTE_FREQ",
     "APRS_NOTE_QSY",
+    "APRS_TXPLUS",
+    "APRS_TX_SETUP",
+    "APRS_SMART_BEACON",
+    "APRS_DIGIPEATER",
+    "APRS_OFF",
+    "APRS_ON",
+    "APRS_FILLIN",
+    "APRS_WIDE",
+    "APRS_SMART_HELP",
+    "APRS_DIGI_HELP",
     "WSPR_WSPR_CAN_T_TUNE",
     "WSPR_WSPR_MHZ_USB",
     "WSPR_WSPR",

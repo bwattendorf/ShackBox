@@ -1506,6 +1506,16 @@ APRS_NOTE_MSG=Message from %s: %s
 APRS_NOTE_NEAR=%s is near: %u.%u km
 APRS_NOTE_FREQ=%s gives %s: touch QSY to listen
 APRS_NOTE_QSY=%s asks for a QSY to %s: touch QSY to listen
+APRS_TXPLUS=TX+
+APRS_TX_SETUP=APRS transmit
+APRS_SMART_BEACON=Smart beacon
+APRS_DIGIPEATER=Digipeater
+APRS_OFF=Off
+APRS_ON=On
+APRS_FILLIN=Fill-in
+APRS_WIDE=Wide
+APRS_SMART_HELP=Beacons more often moving, less when parked, and on a turn
+APRS_DIGI_HELP=Repeats heard frames (6 m up, FM); off until the bench check
 
 # src/app/wspr_ui.c
 WSPR_WSPR_CAN_T_TUNE=WSPR: can't tune there
