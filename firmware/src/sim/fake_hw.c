@@ -69,6 +69,26 @@ void log_secret(int slot, const char *text)
     (void)text;
 }
 
+/* the log's lines are printed here (log_write), not kept: an empty log to
+ * read back (the bug report's LOG section, lib/log.h) */
+int log_read_line(uint32_t *from, char *out, int max)
+{
+    (void)from;
+    if (out && max > 0)
+        out[0] = 0;
+    return 0;
+}
+
+uint32_t log_head(void)
+{
+    return 0;
+}
+
+uint32_t log_oldest(void)
+{
+    return 0;
+}
+
 void log_write(enum log_level level, const char *tag, const char *fmt, ...)
 {
     va_list ap;
@@ -725,6 +745,11 @@ const char *tcp_stream_name(enum tcp_stream_state s)
 }
 
 int web_listening(void)
+{
+    return 0;
+}
+
+int web_browsers(void)                  /* no web page here: no browser has it open */
 {
     return 0;
 }
