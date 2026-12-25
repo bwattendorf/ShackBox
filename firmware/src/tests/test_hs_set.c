@@ -28,13 +28,21 @@ int main(void)
     hs_set_text(&s, HSF_FREQ, t, sizeof t);
     CHECK_STR(t, "(none)");
 
-    /* NET cycles DExtra, DMR, YSF, M17, DExtra; a bad byte to DMR */
+    /* NET cycles DExtra, DMR, YSF, M17, P25, NXDN, DExtra; a bad byte to DMR */
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, HSN_DMR);
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, HSN_YSF);
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, HSN_M17);
+    hs_set_next(&s, HSF_NET);
+    CHECK_EQ(s.hsx_net, HSN_P25);
+    hs_set_text(&s, HSF_NET, t, sizeof t);
+    CHECK_STR(t, "P25");
+    hs_set_next(&s, HSF_NET);
+    CHECK_EQ(s.hsx_net, HSN_NXDN);
+    hs_set_text(&s, HSF_NET, t, sizeof t);
+    CHECK_STR(t, "NXDN");
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, 0);
     s.hsx_net = 200;
@@ -125,6 +133,19 @@ int main(void)
     CHECK(hs_set_field(&s, HSF_TG, "16776416") != 0);
     CHECK_EQ((int)s.hsx_tg, 16776415);
     CHECK(hs_set_field(&s, HSF_TG, "3100a") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "9990P") == 0);      /* a parrot's private call */
+    CHECK_EQ((int)settings_hsx_tg_id(&s), 9990);
+    CHECK_EQ(settings_hsx_tg_private(&s), 1);
+    hs_set_text(&s, HSF_TG, t, sizeof t);
+    CHECK_STR(t, "9990P");
+    CHECK(hs_set_field(&s, HSF_TG, "P") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "0P") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "16776416P") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "91PP") != 0);
+    CHECK(hs_set_field(&s, HSF_TG, "000000000000091") != 0);
+    CHECK_EQ((int)settings_hsx_tg_id(&s), 9990);        /* a bad one changes nothing */
+    CHECK(hs_set_field(&s, HSF_TG, "91") == 0);
+    CHECK_EQ(settings_hsx_tg_private(&s), 0);
     CHECK(hs_set_field(&s, HSF_TG, "") == 0);
     CHECK_EQ((int)s.hsx_tg, 0);
     s.hsx_tg = 0xFFFFFFFFu;             /* out of range in the file: none */

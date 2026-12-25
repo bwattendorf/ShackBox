@@ -5,6 +5,7 @@
 #include "task.h"
 #include "hotspot.h"
 #include "hotspot_ui.h"
+#include "hotspot_tx.h"
 #include "hs_set.h"
 #include "hs_net.h"
 #include "hs_pos.h"
@@ -15,6 +16,7 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "settings.h"
+#include "stn_touch.h"
 #include "theme.h"
 #include "lang.h"
 #include "web_kbd_lv.h"
@@ -46,6 +48,7 @@ static struct {
     lv_obj_t *kbd_panel, *kbd_ta;
     enum kbd_for kbd_for;
     int field;                          /* KBD_FIELD: hs_set.h HSF_* */
+    lv_obj_t *rf_tx;                    /* what the hotspot may put on the air now */
     lv_obj_t *set_panel, *set_val[HSF_N];
     int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..) */
     /* SETUP's LIST (dvdir_card.h, dvdir_pick.h): DVDIR.BIN, the heap only while open */
@@ -203,7 +206,8 @@ static void open_keyboard(enum kbd_for what)
     p.kbd_ta = lv_textarea_create(p.kbd_panel);
     lv_textarea_set_one_line(p.kbd_ta, true);
     if (!free_text)
-        lv_textarea_set_accepted_chars(p.kbd_ta, what == KBD_FIELD ? "0123456789." :
+        lv_textarea_set_accepted_chars(p.kbd_ta, what == KBD_FIELD && p.field == HSF_TG ? "0123456789P" :     /* 9990P: a private call */
+                                       what == KBD_FIELD ? "0123456789." :
                                        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-");
     lv_textarea_set_max_length(p.kbd_ta, what == KBD_REF ? 6 : what == KBD_SEARCH ? (int)sizeof p.l_q - 1 : what == KBD_FIELD && p.field == HSF_PASS ? 23 :
                                          what == KBD_FIELD && p.field == HSF_OPTS ? 63 : 39);
@@ -762,6 +766,42 @@ static lv_obj_t *text(int x, int y, const lv_font_t *f, uint32_t colour, const c
     return l;
 }
 
+/* who is on (0) or a last heard (1 ..) touched: its station, as the
+ * update below puts them there */
+static int pick_heard(intptr_t i, struct stn_open *o)
+{
+    const struct hs_heard_list *hl = hs_net_heard_ui();
+    struct hs_status s;
+    const struct hs_call *c;
+
+    o->h.have = 1;
+    if (i < hl->n) {
+        const struct hs_heard *h = &hl->h[i];
+
+        lv_snprintf(o->q.call, sizeof o->q.call, "%s", h->call);
+        o->q.id = h->id;
+        o->q.id_kind = !h->id ? STN_ID_NONE : h->mode == HSM_DMR ? STN_ID_DMR : h->mode == HSM_NXDN ? STN_ID_NXDN
+                       : h->mode == HSM_P25 ? STN_ID_P25 : STN_ID_NONE;
+        if (h->pos_src == HSP_SENT) {
+            o->q.has_pos = 1;
+            o->q.lat_e6 = h->lat_e6;
+            o->q.lon_e6 = h->lon_e6;
+        }
+        o->h.ago_s = h->active ? 0 : now_ms() / 1000 - h->last_s;
+        hs_pos_note(h, o->h.text, sizeof o->h.text);
+        return 1;
+    }
+    hotspot_status(&s);
+    if (i ? i > s.recent_n : !s.have_last)
+        return 0;
+    c = i ? &s.recent[i - 1] : &s.last;
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", c->my);
+    lv_snprintf(o->h.mode, sizeof o->h.mode, "D-STAR");
+    lv_snprintf(o->h.text, sizeof o->h.text, "%s", c->ur);
+    o->h.ago_s = c->active ? 0 : (now_ms() - c->start_ms - c->dur_ms) / 1000;
+    return o->q.call[0] != 0;
+}
+
 void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     lv_obj_t *k;
@@ -778,14 +818,17 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     p.link_more = text(VAL_X, top + 24, &ui_font_semi_12, UI_DIM, "");
     text(LBL_X, top + 44, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_HEARD));
     p.heard = text(VAL_X, top + 42, &ui_font_bold_16, UI_FG, "");
+    stn_touch(p.heard, STN_TAP, pick_heard, 0);
     p.ur = text(VAL_X + 160, top + 44, &ui_font_semi_14, UI_FG, "");
     p.rpts = text(VAL_X, top + 62, &ui_font_semi_14, UI_FG, "");
     p.msg = text(VAL_X, top + 80, &ui_font_semi_14, UI_CYAN, "");
     text(LBL_X, top + 100, &ui_font_semi_14, UI_DIM, tr(STR_HOTSPOT_RECENT));
-    for (int i = 0; i < HOTSPOT_RECENT; i++)
+    for (int i = 0; i < HOTSPOT_RECENT; i++) {
         p.recent[i] = text(VAL_X, top + 100 + i * 16, &ui_font_semi_14, UI_FG, "");
+        stn_touch(p.recent[i], STN_TAP, pick_heard, i + 1);
+    }
     p.web = text(LBL_X, top + 150, &ui_font_semi_12, UI_DIM, "");
-    text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK));
+    p.rf_tx = text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, "");
     p.term = text(LBL_X, top + 184, &ui_font_semi_14, UI_FG, "");
     p.term_why = text(LBL_X, top + 202, &ui_font_semi_12, UI_DIM, "");
     p.k_link_t = key(0, on_link, 0, &p.k_link);
@@ -961,6 +1004,14 @@ void hotspot_ui_update(void)
         struct nt_status n;
 
         nt_status(&n);
+        {
+            struct settings st;
+
+            settings_get(&st);
+            lv_label_set_text(p.rf_tx, !hotspot_tx_unlocked() ? tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK)
+                              : st.hsx_rf_tx == 1 ? tr(STR_HOTSPOT_RF_TX_ON) : tr(STR_HOTSPOT_RF_TX_OFF));
+            memset(&st, 0, sizeof st);  /* the password in it */
+        }
         lv_label_set_text(p.k_term_t, n.on ? tr(STR_HOTSPOT_TERM_ON) : tr(STR_HOTSPOT_TERM_OFF));
         ui_tile_style(p.k_term, n.talking ? UI_TILE_AMBER : n.on ? UI_TILE_CYAN : UI_TILE_NORMAL);
         if (n.net == HSN_DEXTRA)
@@ -969,7 +1020,8 @@ void hotspot_ui_update(void)
             struct settings st;
 
             settings_get(&st);
-            lv_snprintf(c, sizeof c, "TG %lu", (unsigned long)st.hsx_tg);
+            lv_snprintf(c, sizeof c, settings_hsx_tg_private(&st) ? "ID %lu" : "TG %lu",
+                        (unsigned long)settings_hsx_tg_id(&st));
         } else
             lv_snprintf(c, sizeof c, "%s", s.ref);
         if (!n.on)

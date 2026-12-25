@@ -10,12 +10,14 @@
 
 #include <string.h>
 
+#include "FreeRTOS.h"
+#include "task.h"
+
 #include "app_kit.h"
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
 #include "log.h"
-#include "rtos.h"
 #include "sd_paths.h"
 
 #define SCRATCH_BYTES  32768u           /* streaming other logs, and the export output */

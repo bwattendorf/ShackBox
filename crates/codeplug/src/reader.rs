@@ -70,6 +70,9 @@ pub struct ChanRec {
     pub rxgroup: u8,
     /// Reflector module A..=Z, or 0.
     pub module: u8,
+    /// TxRule: 0 always (and every file from before it had this byte), 1
+    /// channel free, 2 color code free.
+    pub tx_rule: u8,
     /// Talk group, private ID or reflector number.
     pub dest_id: u32,
     /// The destination's name, or the UR / M17 call.
@@ -435,6 +438,7 @@ impl<S: Source> Reader<S> {
             dest_kind: r[16],
             rxgroup: r[17],
             module: r[18],
+            tx_rule: r[19],
             dest_id: le32(&r, 20),
             dest_text: copy(&r, 24),
             rpt1: copy(&r, 40),

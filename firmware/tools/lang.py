@@ -263,7 +263,13 @@ def base_table(table, apps):
     return [(k, "" if k.startswith(tuple(apps)) else t) for k, t in table]
 
 
-def generate(table):
+def generate(table, base_n, is_base):
+    """@table is already base-first then app (cmd_gen partitions it). @base_n
+    is the number of ids in the base region (STR_NONE plus every key that is
+    not a card app's, which come first), so STR_N_BASE = @base_n; the loaded
+    translation table in ShackBox's APP.BIN has that many slots, the whole
+    one (STR_N) in a card app. @is_base picks which lang_str_n the str_en
+    file sets (docs/LANGUAGES.md)."""
     n = len(table)
     h = ["/* The screen's words' ids (lang.h): made by tools/lang.py gen from",
          " * ui/lang/en.txt. Do not edit; change en.txt and run it again. */",
@@ -271,7 +277,13 @@ def generate(table):
          "/* STR_NONE: no string (\"\"), for a table's gaps; not in a language file */",
          "enum str_id {", "    STR_NONE,"]
     h += ["    STR_%s," % k for k, _ in table]
-    h += ["    STR_N", "};", "", "/* the English, for gcc's format checks (tr() in lang.h); not stored */"]
+    h += ["    STR_N", "};", "",
+          "/* the card apps' words (lang/apps.txt) sort after the base ones, so the",
+          " * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.",
+          " * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots",
+          " * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */",
+          "#define STR_N_BASE %d" % base_n, "",
+          "/* the English, for gcc's format checks (tr() in lang.h); not stored */"]
     h += ['#define STR_NONE_EN ""']
     h += ["#define STR_%s_EN %s" % (k, c_literal(t)) for k, t in table]
     h += ["", "/* the keys' names, for the host tests only (not in the firmware) */",
@@ -302,7 +314,11 @@ def generate(table):
     c += ["};", "", "/* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */",
           "const uint32_t lang_key_hash[STR_N - 1] = {"]
     c += ["    " + ", ".join("0x%08x" % k for k in hashes[i:i + 8]) + "," for i in range(0, n, 8)]
-    c += ["};", ""]
+    c += ["};", "",
+          "/* the slots a loaded translation's table needs (lang.h LANG_MEM): the",
+          " * base ids for ShackBox's own table, the whole table for a card app,",
+          " * so the one is small though the apps' words are in the shared file */",
+          "const unsigned lang_str_n = %s;" % ("STR_N_BASE" if is_base else "STR_N"), ""]
     return "\n".join(h), "\n".join(c), off
 
 
@@ -323,8 +339,18 @@ def cmd_gen(check):
     for a in apps:
         if not any(k.startswith(a) for k, _ in table):
             raise ValueError("%s: no key starts with %s" % (APPS, a))
-    h, c, size = generate(table)
-    _, base, base_size = generate(base_table(table, apps))
+    # the card apps' keys sort after the base ones, each group in en.txt
+    # order, so the base ids are a block 0..STR_N_BASE-1 (lang.c's loaded
+    # table in ShackBox's APP.BIN covers just those). en.txt and apps.txt
+    # stay append-only; gen sorts the keys, so other branches' new keys fall
+    # into place without a conflict here.
+    pref = tuple(apps)
+    base_keys = [kt for kt in table if not kt[0].startswith(pref)]
+    app_keys = [kt for kt in table if kt[0].startswith(pref)]
+    table = base_keys + app_keys
+    base_n = 1 + len(base_keys)         # STR_NONE and the base keys
+    h, c, size = generate(table, base_n, False)
+    _, base, base_size = generate(base_table(table, apps), base_n, True)
     files = ((OUT_H, h), (OUT_C, c), (OUT_BASE, base))
     if check:
         same = True
@@ -341,8 +367,19 @@ def cmd_gen(check):
     for path, text in files:
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
-    print("%d strings, %d bytes of English, %d of them ShackBox's" % (len(table), size, base_size))
+    print("%d strings (%d base, %d app), %d bytes of English, %d of them ShackBox's"
+          % (len(table), base_n, len(table) - base_n + 1, size, base_size))
+    print(base_room(base_n))
     return 0
+
+
+def base_room(base_n):
+    """a line on how close ShackBox's own table is to its limit, so the next
+    app's words see it coming (lang.h LANG_MEM(0) = STR_N_BASE * 4, the test
+    test_lang_card asks it stay under LANG_ARENA / 8)"""
+    tbl, limit = base_n * 4, ARENA // 8
+    return ("ShackBox's table is %d of the %d bytes allowed (%d%%); room for about %d more base strings"
+            % (tbl, limit, tbl * 100 // limit, (limit - tbl) // 4))
 
 
 def cmd_check(path):

@@ -29,8 +29,12 @@
 #include "ui_inject.h"
 #include "call_rx.h"
 #include "ids.h"
+#include "stn_card.h"
+#include "stn_ui.h"
+#include "cp_card.h"
 #include "dig_cfg2.h"
 #include "duplex.h"
+#include "cp_tune.h"
 #include "tx_guard.h"
 #include "settings.h"
 #include "board.h"
@@ -283,6 +287,7 @@ static int cmd_ids(int argc, char **argv)
 
     if (argc < 1) {
         ids_report();
+        cp_card_report();               /* CODEPLUG.BIN, which takes IDS.BIN's place when it has people */
         return CMD_OK;
     }
     id = parse_number(argv[0], 10, &ok);
@@ -295,6 +300,53 @@ static int cmd_ids(int argc, char **argv)
         say("%u: %s, %s, %s, %s, %s\n", (unsigned)id, in.callsign, in.name, in.city, in.state, in.country);
     else
         say("%u: %s\n", (unsigned)id, r ? "not looked up" : "not found");
+    return CMD_OK;
+}
+
+/* "stn CALL|ID": one station as every page sees it (stn_card.h), each part
+ * with its source; reads the card, sends nothing */
+static int cmd_stn(int argc, char **argv)
+{
+    static const char *const src[] = { "-", "sent", "code plug contact", "code plug", IDS_FILE, STATIONS_FILE,
+                                       "saved online answer", "prefix" };
+    static const char *const st[] = { "not looked at", "found", "not in it", "no file", "damaged", "needs its ID",
+                                      "no card", "no memory", "not in this build", "being checked" };
+    static const char *const what[STN_F_N] = { "code plug", IDS_FILE, STATIONS_FILE, "saved online answers", "logs" };
+    struct stn_q q;
+    struct stn_info i;
+    int ok, turns = 0;
+
+    if (argc < 1) {
+        stn_card_report();
+        return CMD_OK;
+    }
+    if (same_text(argv[0], "page")) {
+        stn_ui_say();
+        return CMD_OK;
+    }
+    memset(&q, 0, sizeof q);
+    q.id = parse_number(argv[0], 10, &ok);
+    if (ok)
+        q.id_kind = STN_ID_DMR;
+    else
+        format(q.call, sizeof q.call, "%s", argv[0]);
+    while (!stn_ask(&q, STN_ASK_LOGS, &i) && turns++ < 5000) {     /* this is the card's owner: its turns here */
+        ids_poll();
+        stn_card_poll();
+    }
+    if (!i.call[0] && !q.id) {
+        say("%s: not a callsign or an ID\n", argv[0]);
+        return CMD_OK;
+    }
+    say("%s: %s (%s); %s, %s (%s); %s (%s)\n", i.call[0] ? i.call : argv[0], i.name, src[i.name_from.src], i.city,
+        i.state, src[i.place_from.src], i.country, src[i.country_from.src]);
+    if (i.has_pos)
+        say("  at %ld, %ld millionths of a degree%s%s (%s)\n", (long)i.lat_e6, (long)i.lon_e6,
+            i.approx ? ", approximate" : "", i.home ? ", its home" : "", src[i.pos_from.src]);
+    say("  DMR %lu, NXDN %lu, P25 %lu; %u logged contacts, the last %lu\n", (unsigned long)i.dmr[0],
+        (unsigned long)i.nxdn, (unsigned long)i.p25, i.past.n, (unsigned long)i.past.last.date);
+    for (int k = 0; k < STN_F_N; k++)
+        say("  %s: %s\n", what[k], st[i.st[k]]);
     return CMD_OK;
 }
 
@@ -348,14 +400,24 @@ static int cmd_aprs(int argc, char **argv)
     return CMD_OK;
 }
 
+/* a command's change of a setting a code plug channel has of its own, not
+ * made: a pick or a leaving since the command began, or one under way, would
+ * have gone over it (cp_tune_tone, cp_tune_dup) */
+static int not_kept(const char *what)
+{
+    say("%s: NOT changed: a code plug channel is being set or left; enter it again\n", what);
+    return CMD_OK;
+}
+
 /* "dup [simplex|-|+|offset BAND KHZ|auto on|off|default|rev]": FM/DV
  * repeater duplex (drivers/duplex.h): the direction, each band's offset,
- * the Auto Repeater; rev listens on the input (tunes, not saved). Set from
+ * the Auto Repeater; rev listens on the input (tunes). Set from
  * the USB console only; saved in the settings (bytes 876..887). Only
  * where a key-up would transmit: none of it keys, or changes Transmit, the
  * power cap or the band plan, which judges that frequency (tx_guard_freq) */
 static int cmd_dup(int argc, char **argv)
 {
+    unsigned now = cp_tune_now();       /* before anything is read */
     uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
     int mode = radio.mode, from_auto = 0, dir, r;
     uint32_t off, tx;
@@ -368,16 +430,19 @@ static int cmd_dup(int argc, char **argv)
         uint32_t to;
 
         if (duplex_reverse(mode, hz, &to, &dir) < 0) {
-            say("dup rev: refused, not in duplex here (or the input leaves the band)\n");
+            say("dup rev: refused, not in duplex here (or the input leaves the band, or a code plug channel: hold XFC)\n");
             return CMD_OK;
         }
-        duplex_set(dir);                /* not saved: as stock's REV, for now */
-        radio_request(to, -1);
-        say("dup rev: listening on %lu.%06lu MHz, %s (not saved; \"dup simplex\" or tune back)\n",
+        if (cp_tune_dup_rev(mode, to, dir, now)) {
+            return not_kept("dup rev");
+        }
+        say("dup rev: listening on %lu.%06lu MHz, %s (\"dup rev\" again: back)\n",
             (unsigned long)(to / 1000000), (unsigned long)(to % 1000000), duplex_name(dir));
         hz = to;
-    } else {
-        r = duplex_cmd(argc, argv);
+    } else if (argc) {
+        if (cp_tune_dup(argc, argv, now, &r)) {
+            return not_kept("dup");
+        }
         if (r == DUP_CMD_USAGE)
             return CMD_USAGE;
         if (r == DUP_CMD_REFUSED) {
@@ -387,13 +452,6 @@ static int cmd_dup(int argc, char **argv)
                 (unsigned long)(duplex_offset_max(DUP_BAND_2M) / 1000), (unsigned long)(duplex_offset_max(DUP_BAND_70CM) / 1000));
             return CMD_OK;
         }
-        if (r == DUP_CMD_SET) {
-            struct settings s;
-
-            settings_get(&s);
-            duplex_store(&s);
-            settings_set(&s);
-        }
     }
     say("Duplex: %s; Auto Repeater %s (%s)\n", duplex_name(duplex_get()),
         duplex_auto_on() ? "ON" : "OFF", duplex_auto_setting() == DUP_AUTO_DEFAULT ? "default" : "set");
@@ -402,7 +460,7 @@ static int cmd_dup(int argc, char **argv)
         say(" %s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
     say("\n");
     dir = duplex_dir_at(mode, hz, &from_auto);
-    off = dir == DUP_SIMPLEX ? 0 : duplex_offset(duplex_band(hz));
+    off = dir == DUP_SIMPLEX ? 0 : duplex_offset_at(hz);    /* a code plug channel's own there */
     tx = dir == DUP_MINUS ? hz - off : hz + off;        /* shown only: radio.c's key-up plans its own */
     say("  here (%lu.%06lu MHz): %s%s, the mic would transmit on %lu.%06lu MHz: %s\n",
         (unsigned long)(hz / 1000000), (unsigned long)(hz % 1000000), duplex_name(dir),
@@ -705,6 +763,7 @@ static int tone_dhz(const char *s)
  * Receive only: it never transmits or keys. */
 static int tone_scan_cmd(const char *arg)
 {
+    unsigned now = cp_tune_now();
     struct tone_cfg c = radio_tone;
     int f = radio_tone_found, dhz = f >= 0 && f < TONE_CTCSS_N ? tone_ctcss_dhz[f] : 0;
 
@@ -718,9 +777,11 @@ static int tone_scan_cmd(const char *arg)
             say("tone scan: no tone found yet\n");
             return CMD_OK;
         }
-        radio_tone_scan = 0;
         c.ctcss = f;
-        radio_ui_tone_save(&c);
+        if (cp_tune_tone(&c, now)) {
+            return not_kept("tone scan");       /* the scan goes on: what it found stays */
+        }
+        radio_tone_scan = 0;
         say("tone scan: CTCSS %d.%d Hz set (mode %s, as it was)\n", dhz / 10, dhz % 10, tone_mode_name(c.mode));
         return CMD_OK;
     }
@@ -755,6 +816,7 @@ static int tone_scan_cmd(const char *arg)
  * console only. It keys nothing. */
 static int cmd_tone(int argc, char **argv)
 {
+    unsigned now = cp_tune_now();       /* before anything is read */
     struct tone_cfg c = radio_tone;
     char tag[16];
     int i;
@@ -805,7 +867,9 @@ static int cmd_tone(int argc, char **argv)
             return CMD_OK;
         } else
             return CMD_USAGE;
-        radio_ui_tone_save(&c);
+        if (cp_tune_tone(&c, now)) {
+            return not_kept("tone");
+        }
     }
     tone_tag(&radio_tone, tag, sizeof tag);
     i = tone_ctcss_dhz[radio_tone.ctcss];
@@ -965,7 +1029,8 @@ const struct remote_command ui_commands[] = {
     { "filter", "", 0, "the receive filter: FIL1..3's widths (* a FILTER popup preset), the shape, PBT, what the settings keep (radio_ui.c)", cmd_filter },
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
-    { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
+    { "ids", "[ID]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN (ids.c, cp_card.c)", cmd_ids },
+    { "stn", "[CALL|ID|page]", 0, "one station from every source, each part with where it came from (stn_card.c); page: the station page on show", cmd_stn },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,

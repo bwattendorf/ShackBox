@@ -4,8 +4,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "cp_kit.h"
 #include "board.h"
 #include "boot_gap.h"
+#include "charger.h"
 #include "dials.h"
 #include "dsp.h"
 #include "dsp_files.h"
@@ -16,6 +18,7 @@
 #include "heap.h"
 #include "irq.h"
 #include "kit_launch.h"
+#include "kit_station.h"
 #include "kit_radio.h"
 #include "kit_ui.h"
 #include "lcd.h"
@@ -153,6 +156,7 @@ static void gui_task(void *arg)
 {
     TickType_t last = xTaskGetTickCount();
     struct input_event e;
+    int charger_tenths = 0;             /* towards once a second */
 
     lv_port_init();
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x10141C), 0);
@@ -165,14 +169,18 @@ static void gui_task(void *arg)
     lcd_auto_backlight(1);
     for (;;) {
         for (;;) {                      /* the panel's, then the console's "ui" (kit_ui.h) */
-            if (input_get(&e))
+            int hand = input_get(&e);
+
+            if (hand)
                 tx_guard_operator();    /* a hand on the radio (tx_guard.h): not the console's */
             else if (!ui_inject_get(&e))
                 break;
             last_input_ms = now_ms();
             if (e.type == INPUT_TOUCH)
                 lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
-            if (app_def.shell)
+            if (app_def.station && app_def.station->input(&e))
+                ;                       /* EXIT closed the station page, not the app's */
+            else if (app_def.shell)
                 app_def.shell->input(&e);
             else if (app_def.input)
                 app_def.input(&e);
@@ -185,6 +193,13 @@ static void gui_task(void *arg)
             lcd_auto_backlight(0);      /* the light sensor, as BOOT.BIN */
             radio_sub_apply();          /* the sub-CPU's part of tuning */
             radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported */
+            if (++charger_tenths % 10 == 0) {   /* once a second, as app/main.c: the battery on the status bar */
+                uint8_t off = 0;
+
+                SETTINGS_FIELD(charge_off, &off);   /* one byte, no 960-byte struct on the gui stack */
+                charger.enabled = !off;         /* charging while on, as SET says */
+                charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+            }
             if (app_def.gui_tick)
                 app_def.gui_tick();
         }
@@ -268,6 +283,7 @@ static volatile int tx_carried;
 
 /* the FPGA and the DSP as ShackBox starts them (app/main.c dsp_task), then
  * the radio where ShackBox left it */
+#define KIT_DSP_STACK 1536      /* words: 2832 bytes deep (tools/stack_depth.py) */
 static void dsp_task(void *arg)
 {
     const struct dsp_image *fpga, *prog;
@@ -330,6 +346,9 @@ static void dsp_task(void *arg)
                 mode = in->tune.mode - 1;
             if (!radio_mode_ok(mode, hz))
                 mode = hz >= 30000000u ? RADIO_FM : RADIO_USB;
+            cp_kit_start(in, 1, &hz, &mode);
+        } else {
+            cp_kit_start(in, 0, &hz, &mode);    /* on the code plug channel ShackBox is on */
         }
         radio_set(hz, mode);
     }
@@ -367,12 +386,14 @@ static void card_ready(void)
        ON (RAM only, this start only); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
     tx_carried = handover_tx_take(HANDOVER);
+    if (!cp_kit_load(kit_launch()) && (tx_carried & TX_CARRY_CP))   /* a code plug channel in force before it */
+        LOGW("the code plug channel ShackBox is on did not come with the start: Transmit OFF");
     tx_enable_load_carried(&s, tx_carried);
     duplex_load(&s);                    /* DUP-/DUP+, Auto Repeater, the offsets as ShackBox has them (duplex.h):
                                            a key-up in an app on the frequency it has there; after the region */
     txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* Busy Lockout too */
-    if (tx_carried & TX_CARRY_ON)
+    if (tx_guard_enabled())
         LOGW("Transmit ON, as the operator left it in ShackBox");
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
@@ -390,6 +411,8 @@ static void card_poll(void)
     log_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);
     if (app_def.shell)
         app_def.shell->card_turn();
+    if (app_def.station)
+        app_def.station->card_turn();
     if (app_def.card_poll)
         app_def.card_poll();
     if (exit_asked && !remote_busy()) {
@@ -471,7 +494,7 @@ int main(void)
     input_start();
     xTaskCreate(gui_task, "gui", APP_KIT_GUI_STACK, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
-    xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
+    xTaskCreate(dsp_task, "dsp", KIT_DSP_STACK, 0, 1, 0);
     if (app_def.shell)
         app_def.shell->start();
     if (app_def.start)

@@ -2,7 +2,14 @@
  * argv never read. A bare "tx" once read its argv[0] (the "ref" check
  * without an argc test) and stopped APP.BIN on the radio with a data abort
  * in same_text; here argv is NULL, so any read of it stops the test. The
- * rest of what dsp_cmd.c links: stand-ins, nothing on the air. */
+ * rest of what dsp_cmd.c links: stand-ins, nothing on the air.
+ *
+ * Also the "dsp pins" / "dsp pins-reset" split and the receive-only
+ * "rxcheck": "dsp pins" must only read the pin levels (never reset the
+ * SHARC), "dsp pins-reset" keeps the old reset-and-show, and "rxcheck"
+ * watches the radio task's state and says whether the DSP answers, whether
+ * status words arrive and whether the S-meter moves, with an on-screen note
+ * when the DSP stops answering. */
 #include <stdio.h>
 #include "host.h"
 #include "../remote/dsp_cmd.c"
@@ -144,7 +151,8 @@ int dsp_has_data(void) { return 0; }
 long dsp_load_answer(uint32_t w, int which) { return 0; }
 uint32_t dsp_load_ask(int which) { return 0; }
 void dsp_load_text(long avg, long most, char *out, int max) { if (max) out[0] = 0; }
-void dsp_pins(void) {}
+static int pins_resets;                 /* dsp_pins(): the step that resets the SHARC */
+void dsp_pins(void) { pins_resets++; }
 int dsp_reload(const struct dsp_image *prog) { return 0; }
 uint32_t dsp_version(int k) { return 0; }
 uint32_t dsp_word(uint32_t w) { return 0; }
@@ -177,6 +185,34 @@ struct scope_stats scope_stats;
 volatile uint32_t scope_sweeps;
 int scope_newest(uint32_t *out, int n) { return 0; }
 int scope_use_ssif(int n) { return 0; }
+
+/* The on-screen note (app/menu_ui.c; weak in dsp_cmd.c, so BOOT.BIN links
+ * without it). rxcheck calls it when the DSP has stopped answering. */
+static char last_note[120];
+static int notes;
+void menu_ui_note(const char *text)
+{
+    notes++;
+    for (int i = 0; i < (int)sizeof last_note - 1 && text[i]; i++)
+        last_note[i] = text[i], last_note[i + 1] = 0;
+    if (!text[0])
+        last_note[0] = 0;
+}
+
+/* The watchdog feed stands in for the radio task running alongside rxcheck:
+ * while sim_alive is set, each call polls the DSP once, files a status word
+ * and moves the S-meter (as a real receiving radio would). Off: nothing
+ * changes, as a dead receiver. dsp_cmd.c calls it in its wait loops. */
+static int sim_alive;
+void watchdog_feed(void)
+{
+    if (!sim_alive)
+        return;
+    radio_link.polls++;
+    radio_words[radio_words_n % RADIO_WORDS] = 0x1A000000u + radio_words_n;
+    radio_words_n++;
+    radio.smeter = 0x100 + (int)(radio_words_n % 6) * 8;    /* varies: moving */
+}
 
 /* ------------------------------------------------------------- the test */
 
@@ -270,5 +306,75 @@ int main(void)
     }
     raw_allowed = 0;
     radio_sub_reg = -1;
+
+    /* "dsp pins": shows the pin levels only, never resets the SHARC */
+    {
+        char w0[] = "pins", *argv[] = { w0, NULL };
+
+        pins_resets = 0;
+        host_text_clear();
+        CHECK_EQ(cmd_dsp(1, argv), CMD_OK);
+        CHECK_EQ(pins_resets, 0);               /* the SHARC was left alone */
+        CHECK(host_text_has("nSTATUS"));         /* the pin read-out */
+    }
+    /* "dsp pins-reset": the old reset-then-show step */
+    {
+        char w0[] = "pins-reset", *argv[] = { w0, NULL };
+
+        pins_resets = 0;
+        host_text_clear();
+        CHECK_EQ(cmd_dsp(1, argv), CMD_OK);
+        CHECK_EQ(pins_resets, 1);               /* step 1 ran: SHARC in reset */
+        CHECK(host_text_has("nSTATUS"));
+    }
+
+    /* "rxcheck": receive is not set up */
+    {
+        char w0[] = "rxcheck", *argv[] = { w0, NULL };
+
+        radio.rx = 0;
+        notes = 0;
+        host_text_clear();
+        CHECK_EQ(cmd_rxcheck(1, argv), CMD_OK);
+        CHECK(host_text_has("the receiver is not set up"));
+        CHECK_EQ(notes, 0);                     /* no on-screen note for this */
+    }
+    /* "rxcheck": the receiver is alive, the DSP answering, the S-meter moving */
+    {
+        char w0[] = "rxcheck", *argv[] = { w0, NULL };
+
+        radio.rx = 1;
+        radio.smeter = 0x100;
+        radio_words_n = 0;
+        radio_link.polls = radio_link.silent = 0;
+        sim_alive = 1;
+        notes = 0;
+        host_text_clear();
+        CHECK_EQ(cmd_rxcheck(1, argv), CMD_OK);
+        CHECK(host_text_has("the DSP is answering"));
+        CHECK(host_text_has("the S-meter is moving"));
+        CHECK(host_text_has("status words"));
+        CHECK_EQ(notes, 0);                     /* all well: no on-screen note */
+    }
+    /* "rxcheck": the receiver set up but the DSP has stopped answering;
+     * the S-meter is steady and an on-screen note is shown */
+    {
+        char w0[] = "rxcheck", *argv[] = { w0, NULL };
+
+        radio.rx = 1;
+        radio.smeter = 0x0a0;
+        radio_words_n = 0;
+        radio_link.polls = radio_link.silent = 0;
+        sim_alive = 0;                          /* nothing moves */
+        notes = 0;
+        last_note[0] = 0;
+        host_text_clear();
+        CHECK_EQ(cmd_rxcheck(1, argv), CMD_OK);
+        CHECK(host_text_has("the DSP is NOT answering"));
+        CHECK(host_text_has("the S-meter is steady"));
+        CHECK_EQ(notes, 1);                     /* the on-screen note fired once */
+        CHECK(last_note[0] != 0);               /* with some text */
+    }
+
     return check_done("test_tx_cmd");
 }

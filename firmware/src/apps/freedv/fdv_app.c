@@ -12,8 +12,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "kit_station.h"
 #include "dials.h"
 #include "dsp.h"
+#include "keys.h"
 #include "gen_tx.h"
 #include "lib.h"
 #include "log.h"
@@ -72,14 +74,20 @@ static const char *tx_state(void)
     return t;
 }
 
+/* EXIT, on the screen or the radio's key */
+static void leave_app(void)
+{
+    fdv_run_stop();                     /* nothing more to the SHARC, then back */
+    note("Back to ShackBox");
+    app_kit_exit();
+}
+
 static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
 
     if (k == K_EXIT) {
-        fdv_run_stop();                 /* nothing more to the SHARC, then back */
-        note("Back to ShackBox");
-        app_kit_exit();
+        leave_app();
         return;
     }
     radio_set_fdv_mode(k);              /* K_700D.. are FDV_700D..: fdv.c opens it next */
@@ -94,6 +102,7 @@ static void gui_build(lv_obj_t *scr)
     u.sync = text(scr, &lv_font_montserrat_20, 0x606878, 10, 72);
     u.snr = text(scr, &lv_font_montserrat_20, 0xE8ECF4, 110, 72);
     u.heard = text(scr, &lv_font_montserrat_20, 0x7FD1FF, 250, 72);
+    stn_touch_text(u.heard);
     u.us = text(scr, &lv_font_montserrat_14, 0x8890A0, 10, 106);
     u.tx = text(scr, &lv_font_montserrat_14, 0xFFD060, 10, 128);
     u.note = text(scr, &lv_font_montserrat_14, 0xFFD060, 10, 160);
@@ -168,6 +177,11 @@ static int af_now(void)
 /* the main dial tunes (USB, TUNE_HZ a count), AF the volume */
 static int input(const struct input_event *e)
 {
+    if (e->type == INPUT_KEY && e->id == KEY_EXIT) {
+        if (e->value)
+            leave_app();
+        return 1;
+    }
     if (e->type != INPUT_DIAL)
         return 0;
     if (e->id == DIAL_MAIN) {
@@ -276,4 +290,5 @@ const struct app_def app_def = {
     .radio_poll = on_radio_poll,
     .leaving = leaving,
     .info = info,
+    .station = &kit_station,            /* the call heard tapped: its station's page */
 };

@@ -16,6 +16,7 @@
 #include "gen_tx_text.h"
 #include "lang.h"
 #include "macro_ui.h"
+#include "stn_touch.h"
 
 #define SPAN_HZ  3000                   /* across the waterfall */
 #define STEP_HZ  2                      /* a MULTI step */
@@ -193,6 +194,7 @@ void psk_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     memset(&r, 0, sizeof r);
     (void)macro_ui_open();              /* the macros lent while open; none: no macro keys */
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, LO_HZ);
+    stn_touch_text(r.p.text);           /* a call in the text tapped: its station */
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.line = dig_page_line(&r.p, UI_AMBER);
     dig_page_key(&r.p, top + 2, KEY_H, on_mode, tr(STR_PSK_MODE), &r.mode_val);

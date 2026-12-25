@@ -64,7 +64,9 @@ static void closed(void)
 {
     nmd = nfil = npre = 0;              /* the objects went with the card */
     md_cur = fil_cur = -1;
-    md_card = tab[0] = tab[1] = 0;
+    md_card = 0;
+    for (int i = 0; i < (int)(sizeof tab / sizeof tab[0]); i++)
+        tab[i] = 0;
     more = 0;
     shape_tile = shape_value = shape_caption = 0;
 }
@@ -340,8 +342,9 @@ void ui_mode_popup_open(const struct ui_mode_item *modes, int n, int current,
 
         lv_obj_set_ext_click_area(t, 4);
         lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
+        static const char *const tabn[] = { "1", "2", "3" };
         lv_obj_add_event_cb(t, on_tab, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-        l = ui_text(t, &ui_font_bold_16, UI_FG, i ? "2" : "1");
+        l = ui_text(t, &ui_font_bold_16, UI_FG, i < (int)(sizeof tabn / sizeof tabn[0]) ? tabn[i] : "?");
         lv_obj_center(l);
         tab[i] = t;
     }

@@ -438,9 +438,13 @@ SET > Function's Auto Power OFF. Wanted:
 Bruce, 2026-12-24: "can you also add qrz look up for a call sign if we have
 web access and also make sure the codeplug and callsign database [works]
 accross all of the system including the world map and such". Issue #130.
-Planned, beta.4, after the code plug branch.
+Built for beta.4 except part 3, not checked on a radio
+([how it works](../firmware/docs/LOOKUPS.md)). Part 3, QRZ and HamQTH over
+Wi-Fi, waits for the root certificates on the Wi-Fi module (#108): LOOK UP says
+so and sends nothing. The code plug's people answer once the code plug's
+transmit branch is merged.
 
-Today (read in the code): `crates/lookups` builds and reads QRZ's requests
+Before it (read in the code): `crates/lookups` builds and reads QRZ's requests
 (PC tests with canned answers); the FT8 page's LOOKUP popup shows
 `\SHACKBOX\CONFIG\LOOKUP.BIN`, but nothing fetches or writes it. The code
 plug's people (`cp_call_get`) answer only the call screen (`call_ui.c`);

@@ -77,6 +77,8 @@ uint32_t handover_seq(const struct handover *h);
 
 #define HANDOVER_TX_ON   1              /* Transmit was ON */
 #define HANDOVER_TX_FPGA 2              /* TX on Test FPGA was allowed */
+#define HANDOVER_TX_CP   4              /* ShackBox is on a code plug channel (launch.h LT_CP): an app that
+                                           is not told which starts with Transmit OFF */
 /* ShackBox, after handover_put: its transmit state @tx (HANDOVER_TX_*)
  * into a whole hand-over @h (the CRC made again). 0, or -1 (nothing
  * written) if @h holds none */

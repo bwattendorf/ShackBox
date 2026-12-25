@@ -362,7 +362,7 @@ async function start(){
   }
   es=new EventSource('/stream');
   es.addEventListener('hello',e=>{
-    const a=e.data.split(' '); sid=+a[0]; tok=+a[1];
+    const a=e.data.split(' '); sid=+a[0]; tok=a[1];   // token: hex, echoed back unchanged
     clear(); st.textContent='connected'; log.focus({preventScroll:true});
     pttHello().catch(()=>{});                       // the PTT key shown if the radio allows it
   });

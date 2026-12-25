@@ -47,7 +47,7 @@ struct gps_state gps;
 static int we_talk;
 int nt_talking(void) { return we_talk; }
 static char card_pw[24];
-const char *hs_card_dmr_pass(void) { return card_pw; }
+const char *hs_card_dmr_pass(const char *host) { return host && card_pw[0] ? card_pw : 0; }
 static char secret[64];
 void log_secret(int slot, const char *t)
 {

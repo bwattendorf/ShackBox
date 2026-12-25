@@ -34,22 +34,26 @@ SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
 # the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
 SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/ardop.c app/ardop_tx.c app/ardop_id.c app/ardop_ui.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
+# the logbook writer and its SNTP time source use crates/logbook / crates/sntp
+# (the C interface); the simulator does not link that library, so sim/fake_qso.c
+# stands in for them (the on-card log and the network are not in the simulator)
+SIM_NOT += app/qso_log.c app/qso_ntp.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
-           lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
+           lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/launch_cp.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
            $(filter-out $(SIM_NOT),$(wildcard modes/*.c vocoder/*.c)) rtos/settings.c remote/card.c \
            drivers/keys.c drivers/dials.c drivers/bt_frames.c drivers/passband.c drivers/filpreset.c drivers/tx_guard.c drivers/ssb_rx.c drivers/rx_dsp.c drivers/cw_key.c drivers/flash_wait.c drivers/duplex.c drivers/txfreq.c drivers/tone_sql.c drivers/vox.c \
            apps/kit/kit_radio.c apps/hamclock/hc_ui.c apps/hamclock/hc_stations.c apps/hamclock/hc_clock.c \
-           $(filter-out sim/sim_app.c,$(wildcard sim/*.c))
+           $(filter-out sim/sim_app.c sim/label_fit.c,$(wildcard sim/*.c))
 # the card apps that are ShackBox pages (docs/APP_PLATFORM.md): a program
 # of each, its sources and the kit's page over the rest of the simulator
 # (what an app has a version of its own of, its text decoder's task, is
 # the app's: the first one linked)
-SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_launch.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/rxkit/rx_clock.c
+SIM_KIT  := sim/sim_app.c apps/kit/kit_page.c apps/kit/kit_launch.c apps/kit/kit_scope.c apps/kit/kit_ui.c apps/kit/kit_status.c apps/rxkit/rx_clock.c apps/kit/kit_station.c
 SIM_APPS := $(PAGE_APPS) $(TX_PAGE_APPS) $(TEMPLATE_APPS)
 LVGL_SRC := $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
-SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
+SIM_INC := -Isim/include -Isim -Iapp -Iapps/hamclock -Iapps/cwskim -Iapps/wefax $(PAGE_INC) -Itests/host -Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
            -Igui -Iui -I$(LVGL) -Iwifi -Imodes -Ivocoder -DLV_CONF_INCLUDE_SIMPLE
 # as the host tests (src/Makefile, test): no format checks, as uint32_t is
 # unsigned long on ARM (%lu) and unsigned int here
@@ -76,7 +80,26 @@ sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
 LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
 
-sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim)
+# The label-fit host test's render harness (tools/test_label_fit.py,
+# sim/label_fit.c) for the receive-only card apps whose decoder is the Rust
+# library, which the simulator cannot build: one small program per app, the
+# app's screen with the real LVGL and fonts, the library stood in for. Each
+# links only the app, the harness, rx_ui.c, fit.c (sim_fit_all) and lib.c
+# against LVGL; its objects are the sim's own. LABELFIT_APPS is set here,
+# before the sim: target below uses it, so `make sim` builds each -fit.
+LABELFIT_APPS   := CWSKIM WEFAX
+
+sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim) \
+     $(foreach a,$(LABELFIT_APPS),$(SIM_OUT)/$(a)-fit)
+
+CWSKIM_FIT_SRC  := apps/cwskim/cwskim_app.c
+WEFAX_FIT_SRC   := apps/wefax/wefax_app.c
+LABELFIT_COMMON := sim/label_fit.c sim/fit.c apps/rxkit/rx_ui.c lib/lib.c
+define label_fit
+$(SIM_OUT)/$(1)-fit: $(call sim_objs,$($(1)_FIT_SRC) $(LABELFIT_COMMON)) $(SIM_OUT)/liblvgl.a
+	$(HOSTCC) $$^ $(SIM_LIBS) -Wl,-z,muldefs -o $$@
+endef
+$(foreach a,$(LABELFIT_APPS),$(eval $(call label_fit,$(a))))
 
 # (Wi-Fi is made up here: sim/fake_hw.c, sim/sim_app.c)
 define sim_app
@@ -108,6 +131,15 @@ $(SIM_OUT)/obj/modes/ysf_core.o: SIM_CFLAGS += -Wno-maybe-uninitialized
 # the default layout goes in by .incbin, which -MMD does not see
 $(SIM_OUT)/obj/sim/layout.o: ui/layout/main.jsonc
 
-.PHONY: sim
+# the short soak: open and close every page and every app many times in a
+# random order and watch memory come back (tools/soak_pages.py,
+# tools/soak_apps.py; docs/cloud/b4-soak.md). Runs with the other simulator
+# tests, under a minute. The long soak is `python3 tools/soak_*.py --long`,
+# and `--san` uses the sanitizer build (make -C src sim SAN=1).
+soak: sim
+	python3 ../tools/soak_pages.py
+	python3 ../tools/soak_apps.py
+
+.PHONY: sim soak
 
 -include $(shell find $(SIM_OUT) -name '*.d' 2>/dev/null)

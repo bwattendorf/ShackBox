@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "ft8_rx.h"
+#include "cp_tune.h"
 #include "lang.h"
 #include "gps.h"
 #include "hotspot.h"
@@ -11,6 +12,7 @@
 #include "settings.h"
 
 static struct scout sc;
+static struct cp_tune_way cp_from;      /* the code plug channel it started from (cp_tune.h) */
 static int inited;
 static uint32_t seen;                   /* the FT8 receiver's decodes given to Scout */
 
@@ -96,7 +98,9 @@ int scout_run_start(void)
 
     init();
     hotspot_status(&hs);
-    r = scout_start(&sc, ft8_rx_utc_ms(), radio.hz, radio.mode, hs.link_on, now_ms(), &hz);
+    if (!scout_run_running())
+        cp_tune_from(&cp_from);         /* where to go back to, in one step */
+    r = scout_start(&sc, ft8_rx_utc_ms(), cp_from.hz, cp_from.mode, hs.link_on, now_ms(), &hz);
     if (r != SCOUT_OK)
         return r;
     seen = ft8_rx_seq();                /* what was decoded before is not the scan's */
@@ -113,7 +117,7 @@ void scout_run_stop(int why)
     if (!scout_run_running())
         return;
     ft8_rx_scout(0);
-    if (scout_stop(&sc, why, ft8_rx_utc_ms(), now_ms(), &hz, &mode) && hz)
+    if (scout_stop(&sc, why, ft8_rx_utc_ms(), now_ms(), &hz, &mode) && hz && !cp_tune_home(&cp_from, hz, mode))
         radio_request(hz, mode);        /* as before the start */
 }
 

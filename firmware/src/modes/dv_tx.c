@@ -1,13 +1,18 @@
 /* The DV modes' transmit settings: see dv_tx.h */
 #include <stdint.h>
 #include "dv_tx.h"
+#include "radio.h"
 #include "settings.h"
 
 static const char *const mode_names[DVTX_N] = { "dmr", "ysf", "p25", "nxdn", "m17" };
+/* each mode's switch at power-on (dv_tx.h) */
 static const uint8_t bench[DVTX_N] = {
     DV_TX_BENCH_DMR, DV_TX_BENCH_YSF, DV_TX_BENCH_P25, DV_TX_BENCH_NXDN, DV_TX_BENCH_M17,
 };
-static volatile uint8_t unlocked[DVTX_N];      /* the console's, not saved */
+/* open or locked: the switch, then the console's lock and unlock; not saved */
+static volatile uint8_t unlocked[DVTX_N] = {
+    DV_TX_BENCH_DMR, DV_TX_BENCH_YSF, DV_TX_BENCH_P25, DV_TX_BENCH_NXDN, DV_TX_BENCH_M17,
+};
 
 static const int8_t field_mode[DVTX_F_N] = {
     [DVTX_F_DMR_TG] = DVTX_DMR, [DVTX_F_DMR_CONTACT] = DVTX_DMR, [DVTX_F_DMR_CC] = DVTX_DMR,
@@ -299,7 +304,7 @@ int dv_tx_mode_of(const char *name)
 
 int dv_tx_locked(int mode)
 {
-    return mode < 0 || mode >= DVTX_N || (!bench[mode] && !unlocked[mode]);
+    return mode < 0 || mode >= DVTX_N || !unlocked[mode];
 }
 
 int dv_tx_unlock(int mode, int on, int allowed)
@@ -319,7 +324,7 @@ int dv_tx_unlock(int mode, int on, int allowed)
 void dv_tx_lock_all(void)
 {
     for (int m = 0; m < DVTX_N; m++)
-        unlocked[m] = 0;
+        unlocked[m] = bench[m];         /* as at power-on */
 }
 
 void dv_tx_effective(int mode, const struct settings *s, struct dv_tx_cfg *out)
@@ -328,4 +333,66 @@ void dv_tx_effective(int mode, const struct settings *s, struct dv_tx_cfg *out)
         dv_tx_fixed(out);
     else
         dv_tx_load(out, s);
+}
+
+int dv_tx_of_radio(int rmode)
+{
+    switch (rmode) {
+    case RADIO_DMR:    return DVTX_DMR;
+    case RADIO_YSF:    return DVTX_YSF;
+    case RADIO_P25:    return DVTX_P25;
+    case RADIO_NXDN48:
+    case RADIO_NXDN96: return DVTX_NXDN;
+    case RADIO_M17:    return DVTX_M17;
+    default:           return -1;
+    }
+}
+
+/* FNV-1a */
+static uint32_t mix(uint32_t h, uint32_t v)
+{
+    for (int i = 0; i < 4; i++, v >>= 8)
+        h = (h ^ (v & 0xFF)) * 16777619u;
+    return h;
+}
+
+uint32_t dv_tx_id(int rmode, const struct dv_tx_cfg *c)
+{
+    uint32_t h = mix(2166136261u, (uint32_t)rmode);
+
+    switch (rmode) {
+    case RADIO_DMR:
+        h = mix(h, c->dmr_cc);
+        h = mix(mix(h, c->dmr_contact != 0), c->dmr_contact ? c->dmr_contact : c->dmr_tg);
+        break;
+    case RADIO_YSF:
+        h = mix(h, c->ysf_dgid);
+        break;
+    case RADIO_P25:
+        h = mix(mix(h, c->p25_nac), c->p25_tg);
+        break;
+    case RADIO_NXDN48:
+    case RADIO_NXDN96:
+        h = mix(mix(h, c->nxdn_ran), c->nxdn_grp);
+        break;
+    case RADIO_M17:
+        h = mix(h, c->m17_can);
+        for (unsigned i = 0; i < sizeof c->m17_dst && c->m17_dst[i]; i++)
+            h = mix(h, (uint8_t)c->m17_dst[i]);
+        break;
+    default:
+        return 0;
+    }
+    return h <= DV_TX_ID_NONE ? h + 2 : h;
+}
+
+uint32_t dv_tx_sends(int rmode, const struct settings *s)
+{
+    int m = dv_tx_of_radio(rmode);
+    struct dv_tx_cfg c;
+
+    if (m < 0)
+        return 0;
+    dv_tx_effective(m, s, &c);
+    return dv_tx_id(rmode, &c);
 }

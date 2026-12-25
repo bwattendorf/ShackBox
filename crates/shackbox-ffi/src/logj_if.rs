@@ -432,6 +432,62 @@ pub unsafe extern "C" fn sbx_logj_filter_maybe(
     logbook::worked::maybe(b, unsafe { text(call) }) as c_int
 }
 
+/// The band id (0..`band::COUNT`, or `band::NONE` = 255 for an unknown
+/// band) a transmit frequency in Hz falls in; the worked-before table keys
+/// on it.
+#[no_mangle]
+pub extern "C" fn sbx_logj_band_id(freq_hz: u32) -> c_int {
+    logbook::band::id(logbook::band::name(freq_hz).as_bytes()) as c_int
+}
+
+/// The call hash of a 16-byte call-table entry (the binary-search key).
+///
+/// # Safety
+/// `entry` is null or `SBX_LOGJ_CALLTABLE_ENTRY` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logj_calltable_hash(entry: *const u8) -> u32 {
+    let Some(b) = (unsafe { in_bytes(entry, logbook::worked::ENTRY as u32) }) else {
+        return 0;
+    };
+    let Ok(a) = <&[u8; logbook::worked::ENTRY]>::try_from(b) else {
+        return 0;
+    };
+    logbook::worked::Entry::from_bytes(a).hash
+}
+
+/// 1 if a 16-byte call-table entry shows the call worked on `band` (from
+/// [`sbx_logj_band_id`]) and `class` (0 CW, 1 PHONE, 2 IMAGE, 3 DATA),
+/// else 0.
+///
+/// # Safety
+/// `entry` is null or `SBX_LOGJ_CALLTABLE_ENTRY` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_logj_calltable_worked(
+    entry: *const u8,
+    band: c_int,
+    class: c_int,
+) -> c_int {
+    let Some(b) = (unsafe { in_bytes(entry, logbook::worked::ENTRY as u32) }) else {
+        return 0;
+    };
+    let Ok(a) = <&[u8; logbook::worked::ENTRY]>::try_from(b) else {
+        return 0;
+    };
+    let mc = match class {
+        0 => ModeClass::Cw,
+        1 => ModeClass::Phone,
+        2 => ModeClass::Image,
+        3 => ModeClass::Data,
+        _ => return 0,
+    };
+    if !(0..=0xFF).contains(&band) {
+        return 0;
+    }
+    logbook::worked::Entry::from_bytes(a)
+        .worked
+        .has(band as u8, mc) as c_int
+}
+
 /// Check an index file against the number of records the log holds now.
 /// 0 good, -1 not an index, -2 short, -3 stale (wrong count), -4 bad CRC.
 ///

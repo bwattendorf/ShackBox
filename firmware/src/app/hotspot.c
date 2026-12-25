@@ -533,12 +533,15 @@ static void nt_settings(const struct settings *s, const char *call)
     memset(&nt_t, 0, sizeof nt_t);
     format(nt_x.call, sizeof nt_x.call, "%s", call);
     nt_x.dmr_id = s->dmr_id;
-    nt_x.tg = s->hsx_tg;
+    nt_x.tg = settings_hsx_tg_id(s);
     format(nt_t.call, sizeof nt_t.call, "%s", call);
     memcpy(nt_t.ref, s->hs_ref, sizeof nt_t.ref - 1);
     nt_t.mod = s->hs_mod >= 'A' && s->hs_mod <= 'Z' ? (char)s->hs_mod : 'A';
     nt_t.src = s->dmr_id;
-    nt_t.dst = s->hsx_tg;
+    nt_t.dst = settings_hsx_tg_id(s);
+    nt_t.priv = settings_hsx_tg_private(s);     /* a parrot that takes a private call */
+    if (s->hsx_net == HSN_M17 && nt_t.dst == HS_PARROT_TG)
+        format(nt_t.dst_call, sizeof nt_t.dst_call, "#PARROT");   /* an M17 reflector's own */
     nt_t.rptr = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);   /* as hs_net's login */
     nt_t.slot = s->hsx_slot == 1 ? 1 : 2;
     nt_t.cc = s->hsx_cc >= 1 && s->hsx_cc <= 15 ? s->hsx_cc : 1;
@@ -782,6 +785,15 @@ static void hotspot_task(void *arg)
 {
     enum hs_link was = HS_OFF;
     uint32_t cfg_at = 0;
+
+    /* The P25 and NXDN reflector links are shims over shackbox-modes'
+     * Rust sessions (app/p25net.c, app/nxdnnet.c -> sbx_p25_*, sbx_nxdn_*),
+     * reached from configure()/rf_side() in this task; the library is built
+     * hard-float, so this task needs its own FPU context, as every other
+     * task that calls the library does (tools/test_task_fp.py). It does not
+     * run the vocoders or the transcoder (those stay in the voc task;
+     * hs_xcode.h). */
+    portTASK_USES_FLOATING_POINT();
 
     (void)arg;
     for (;;) {

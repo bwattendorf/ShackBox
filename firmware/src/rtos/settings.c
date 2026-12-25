@@ -22,6 +22,7 @@
 #include "log.h"
 #include "remote.h"
 #include "settings.h"
+#include "settings_own.h"
 
 /* Version 3: int17's layout (docs/SETTINGS_MAP.md). Version 1 files were
  * written by every build before int16, and by test branches that each put
@@ -50,6 +51,8 @@ static struct settings now = {
     .bt_af = 0x33,                      /* stock's (its 52808033 at the start) */
     .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */
 };
+void (*volatile settings_card)(struct settings *s);
+static int failing;                     /* the last save the card did not take: said once */
 static int loaded;                      /* the card was read: saving is possible */
 static volatile int ready;              /* ... and the settings hold what it had (settings_ready) */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
@@ -102,12 +105,15 @@ static int read_named(const char *name, int *missing)
     return n;
 }
 
-/* names[i] into buf, its data size; -1 if missing or not good */
+/* names[i] into buf, its data size; -1 if missing or not good. A card's
+ * read error may pass: three tries */
 static int read_file(int i)
 {
-    int missing;
+    int missing = 0, n = -1;
 
-    return read_named(names[i], &missing);
+    for (int k = 0; k < 3 && n < 0 && !missing; k++)
+        n = read_named(names[i], &missing);
+    return n;
 }
 
 /* buf's file (@n bytes of data) loaded: what it has after our struct kept.
@@ -116,6 +122,14 @@ static void keep_more(int n)
 {
     more_n = le(buf + 8, 2) == VERSION && n > (int)sizeof(struct settings) ? n - sizeof(struct settings) : 0;
     memcpy(more, buf + HEADER + sizeof(struct settings), more_n);
+}
+
+/* v0.6.0-beta.0 wrote 864 bytes, and its 0 for Max TX Power was 1 %; since
+ * beta.2 (972) 0 is 100 %. buf's file (@n bytes) into @s: 1 % kept */
+static void keep_beta0_power(struct settings *s, int n)
+{
+    if (le(buf + 8, 2) == VERSION && n == 864 && !s->tx_max_pct)
+        s->tx_max_pct = 1;
 }
 
 /* @s, counted @count, into buf as a file; its size */
@@ -140,18 +154,25 @@ void settings_load(void)
         return;
     loaded = 1;
     more_n = 0;
-    for (int i = 0; i < 2; i++)
-        counts[i] = read_file(i) >= 0 ? le(buf + 12, 4) : 0;
+    for (int i = 0; i < 2; i++) {
+        n = read_file(i);
+        counts[i] = n >= 0 ? le(buf + 12, 4) : 0;
+    }
     if (counts[0] || counts[1]) {
         from = counts[1] > counts[0];
         n = read_file(from);
         if (n > 0) {                    /* read well the first time, not now (a card error): the defaults */
             memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
             keep_more(n);
+            keep_beta0_power(&s, n);
         }
     }
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
     s.starts++;
+    taskENTER_CRITICAL();
+    now.cp_ch = s.cp_ch;                /* the file's: settings_set keeps the ones in force, and all that is a */
+    now.cp_crc = s.cp_crc;              /* channel's of a copy with another */
+    taskEXIT_CRITICAL();
     settings_set(&s);
     dirty = 0;                          /* a start alone is not worth a write */
     ready = 1;
@@ -173,6 +194,8 @@ int settings_save(void)
         return E_NOCARD;
     taskENTER_CRITICAL();
     s = now;
+    if (settings_card && !held)
+        settings_card(&s);              /* on a code plug channel: the operator's own */
     dirty = 0;                          /* a change from here on saves again */
     taskEXIT_CRITICAL();
     if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0))))
@@ -196,7 +219,13 @@ int settings_copy_save(void)
         return E_NOCARD;
     if (read_named(SETTINGS_COPY, &missing) < 0 && !missing)
         return E_UNUSABLE;              /* not ours: left alone */
-    settings_get(&s);
+    taskENTER_CRITICAL();
+    s = now;
+    if (settings_card && !held)
+        settings_card(&s);
+    s.cp_ch = 0;                        /* the VFO's: a channel is not part of a copy */
+    s.cp_crc = 0;
+    taskEXIT_CRITICAL();
     return fat_done(fat_write(ic705_dir, SETTINGS_COPY, buf,
                              make_file(&s, from < 0 ? 0 : counts[from]), DATE, 0));
 }
@@ -220,8 +249,11 @@ int settings_copy_load(void)
         s.starts = starts;
     }
     keep_more(n);
+    keep_beta0_power(&s, n);
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
+    s.cp_ch = 0;                        /* the VFO at the restart, whatever an older copy says */
+    s.cp_crc = 0;
     now = s;
     held = 1;                           /* the running program's changes not over it */
     taskEXIT_CRITICAL();
@@ -336,6 +368,9 @@ void settings_set(const struct settings *s)
      * following */
     enum { AT = offsetof(struct settings, my_call), N = sizeof s->my_call };
     char call[N];
+    static struct settings old;         /* only under the lock below */
+    uint32_t crc;
+    uint16_t ch;
 
     memcpy(call, s->my_call, N);
     if (!s->dv_call_own)
@@ -343,7 +378,18 @@ void settings_set(const struct settings *s)
     taskENTER_CRITICAL();
     if (!held && (memcmp(&now, s, AT) || memcmp(now.my_call, call, N) ||
                   memcmp((const char *)&now + AT + N, (const char *)s + AT + N, sizeof now - AT - N))) {
+        /* never the code plug channel's number: @s may be older than a pick
+           (settings_update's alone) */
+        ch = now.cp_ch;
+        crc = now.cp_crc;
+        if (s->cp_ch != ch)             /* from the other side of a pick or a leaving (another task's, between
+                                           its get and its set): what they set stays, both ways */
+            old = now;
         memcpy(&now, s, sizeof now);
+        if (s->cp_ch != ch)
+            put_own(&now, &old);
+        now.cp_ch = ch;
+        now.cp_crc = crc;
         memcpy(now.my_call, call, N);
         dirty = 1;
         changed = xTaskGetTickCount();
@@ -357,10 +403,13 @@ void settings_poll(void)
 
     if (!loaded || !dirty || xTaskGetTickCount() - changed < pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS))
         return;
-    if ((r = settings_save())) {
-        LOGW("not saved: %s", error_name(r));
+    r = settings_save();
+    if (r) {
+        if (!failing)
+            LOGW("not saved: %s", error_name(r));
         dirty = 0;                      /* not again and again; switching off tries once more */
     }
+    failing = r != 0;
 }
 
 void settings_info(void)

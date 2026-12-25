@@ -235,7 +235,9 @@ int sbx_wx_period_in(void *work, int i, struct sbx_wx_period *o)
     static const char *const names[] = { "Tonight", "Monday", "Monday Night", "Tuesday", "Tuesday Night",
                                          "Wednesday", "Wednesday Night", "Thursday" };
     static const char *const texts[] = { "Chance Snow Showers", "Partly Sunny", "Mostly Cloudy", "Light Snow",
-                                         "Snow Likely", "Sunny", "Clear", "Mostly Sunny" };
+                                         /* a long NWS phrase, so the page's day line shows it ends in "..." */
+                                         "Slight Chance Rain And Snow Showers then Areas Of Fog", "Sunny",
+                                         "Clear", "Mostly Sunny" };
     static const int16_t c10[] = { -40, 20, -60, -10, -50, 30, -80, 40 };
 
     if (!made(work) || !have || i < 0 || i >= 8)

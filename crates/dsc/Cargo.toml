@@ -1,0 +1,10 @@
+[package]
+name = "dsc"
+description = "no_std marine Digital Selective Calling (DSC) receive for ShackBox: MF/HF 100 Bd and VHF channel 70 1200 Bd FSK demodulator, 10-bit symbol / time-diversity decoder and call parser (ITU-R M.493)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

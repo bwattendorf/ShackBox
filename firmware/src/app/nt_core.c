@@ -107,18 +107,35 @@ int nt_core_tick(struct nt_core *c, uint32_t now, int tx_enabled, const struct n
     return why == NTW_OK ? NTA_NONE : stop(c, why);
 }
 
-/* the line at @s (@n bytes, to its end): its DMR_PASSWORD= value, as nt_card_pass */
-static int pass_line(const char *s, int n, char *out, int cap)
+static int low(int c)
+{
+    return c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c;
+}
+
+/* the line at @s (@n bytes, to its end) into @e: 1 a DMR_PASSWORD line, 0
+ * another. "DMR_PASSWORD=" is every server's, "DMR_PASSWORD@host=" that
+ * one's. A value not to be taken leaves e->pass "" and e->bad 1 */
+static int pass_line(const char *s, int n, struct nt_pass *e)
 {
     static const char key[] = "DMR_PASSWORD";
-    int i = 0, k = 0, v;
+    int i = 0, k = 0, v, h = 0;
 
+    memset(e, 0, sizeof *e);
     while (i < n && (s[i] == ' ' || s[i] == '\t'))
         i++;
     while (key[k] && i < n && s[i] == key[k])
         i++, k++;
     if (key[k])
         return 0;
+    if (i < n && s[i] == '@') {
+        for (i++; i < n && s[i] != '=' && s[i] != ' ' && s[i] != '\t'; i++) {
+            if (h >= (int)sizeof e->host - 1)
+                return 0;               /* no such server name */
+            e->host[h++] = (char)low(s[i]);
+        }
+        if (!h)
+            return 0;
+    }
     while (i < n && (s[i] == ' ' || s[i] == '\t'))
         i++;
     if (i >= n || s[i] != '=')
@@ -129,39 +146,57 @@ static int pass_line(const char *s, int n, char *out, int cap)
     while (n > i && s[n - 1] == ' ')
         n--;
     v = n - i;
-    if (v >= cap)
-        return -1;
-    for (int j = 0; j < v; j++)
-        if ((unsigned char)s[i + j] < ' ' || s[i + j] == 127)
-            return -1;
-    memcpy(out, s + i, (unsigned)v);
-    out[v] = 0;
-    return v;
+    e->bad = v >= (int)sizeof e->pass;
+    for (int j = 0; j < v && !e->bad; j++)
+        e->bad = (unsigned char)s[i + j] < ' ' || s[i + j] == 127;
+    if (!e->bad)
+        memcpy(e->pass, s + i, (unsigned)v);
+    return 1;
 }
 
-int nt_card_pass(const char *text, int n, char *out, int cap)
+int nt_card_pass(const char *text, int n, struct nt_pass *out, int max)
 {
     int got = 0;
 
-    if (cap > 0)
-        out[0] = 0;
     for (int at = 0; at < n;) {
-        int e = at, len, r;
+        int e = at, len, i;
+        struct nt_pass one;
 
         while (e < n && text[e] != '\n')
             e++;
         len = e - at;
         if (len && text[at + len - 1] == '\r')
             len--;
-        r = pass_line(text + at, len, out, cap);
-        if (r < 0) {
-            if (cap > 0)
-                out[0] = 0;
-            return -1;
+        if (pass_line(text + at, len, &one)) {
+            for (i = 0; i < got && strcmp(out[i].host, one.host); i++)
+                ;
+            if (i < max && (one.pass[0] || one.bad || i < got)) {   /* the last line for a server wins */
+                out[i] = one;
+                got += i == got;
+            }
         }
-        if (r > 0)
-            got = r;
+        memset(&one, 0, sizeof one);
         at = e + 1;
     }
     return got;
+}
+
+const char *nt_pass_for(const struct nt_pass *t, int n, const char *host)
+{
+    const char *all = 0;
+
+    for (int i = 0; i < n; i++) {
+        int k = 0;
+
+        if (!t[i].host[0]) {
+            if (t[i].pass[0] || t[i].bad)
+                all = t[i].pass;
+            continue;
+        }
+        while (t[i].host[k] && t[i].host[k] == low(host[k]))
+            k++;
+        if (!t[i].host[k] && !host[k])
+            return t[i].pass;
+    }
+    return all;
 }

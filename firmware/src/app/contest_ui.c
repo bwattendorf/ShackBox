@@ -15,9 +15,14 @@
 #include "page_mem.h"
 #include "popup.h"
 #include "pota.h"                       /* pota_band */
+#include "qso_log.h"
+#include "qso_time.h"
 #include "radio.h"
+#include "shackbox_logj.h"
 #include "settings.h"
 #include "shackbox_contest.h"
+#include "stn_offer.h"
+#include "stn_touch.h"
 #include "theme.h"
 #include "timeset.h"
 
@@ -69,22 +74,14 @@ static const struct contest_preset *preset(void)
     return contest_preset(b ? b->set.preset : CONTEST_FD);
 }
 
-/* the GPS's UTC now: YYYYMMDD, HHMMSS; 0 if not known */
+/* the UTC now, through the logbook's one time rule (qso_time.c): date
+ * YYYYMMDD, time HHMMSS, 0 if not known. The contest page still logs only
+ * with a current GPS time (source 'G'), as it did before. */
 static int utc_now(uint32_t *date, uint32_t *time)
 {
-    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS, at;
-    int y, mo, d, hh, mm, ss;
+    char src;
 
-    if (!timeset_ok(&gps, now))
-        return 0;
-    do {
-        at = gps.rmc_ms;
-        y = gps.year, mo = gps.month, d = gps.day;
-        hh = gps.hh, mm = gps.mm, ss = gps.ss;
-    } while (at != gps.rmc_ms);
-    *date = (uint32_t)(y * 10000 + mo * 100 + d);
-    *time = (uint32_t)(hh * 10000 + mm * 100 + ss);
-    return y >= 2000;
+    return qso_time_now(date, time, &src) && src == 'G';
 }
 
 /* the mode a contact made now is logged in, "" none */
@@ -133,6 +130,7 @@ static void live(const char *call, const char *exch, char *note, int size, uint3
     char rcvd[CONTEST_RCVD_MAX + 1];
     int chk, r;
 
+    stn_offer_call(call);               /* who it is, offered: never put into the exchange */
     if (!call[0])
         return;
     if (!contest_call_ok(call)) {
@@ -231,6 +229,25 @@ static void log_now(const char *call, const char *rcvd)
     if (contest_card_line(line, n, q.date, q.time)) {
         say(tr(STR_CONTEST_CARD_BEHIND));
         return;
+    }
+    {   /* hand the same contact to the one whole-radio logbook (the contest
+         * exchange goes in the report fields; the entry has no CONTEST_ID) */
+        struct sbx_logj_entry e;
+        int id;
+
+        memset(&e, 0, sizeof e);
+        e.call = q.call;
+        e.date = q.date;
+        e.time = q.time;
+        e.freq_hz = q.hz;
+        e.mode = q.mode;
+        e.rst_sent = q.sent;
+        e.rst_rcvd = q.rcvd;
+        e.station_callsign = u.my_call[0] ? u.my_call : 0;
+        e.tsrc = 'G';                   /* utc_now gave a current GPS time */
+        id = qso_save(&e);
+        if (id > 0)
+            q.log_id = (uint32_t)id;
     }
     contest_book_add(b, &q);
     r = contest_lib_add(b, b->n - 1);
@@ -350,6 +367,8 @@ static void on_del(void)
         say(tr(STR_CONTEST_CARD_BEHIND));
         return;
     }
+    if (q->log_id)
+        qso_del(q->log_id, 0);          /* mark the logbook's copy deleted too */
     lv_snprintf(t, sizeof t, tr(STR_CONTEST_DELETED), q->call);
     sbx_contest_remove_in(contest_lib_work(), (uint32_t)(b->n - 1));
     contest_book_remove(b, b->n - 1);
@@ -491,6 +510,17 @@ static void on_box(lv_event_t *e)
     u.seq_shown = 0;
 }
 
+/* a contact in the list touched: its station */
+static int pick_recent(intptr_t r, struct stn_open *o)
+{
+    struct contest_book *b = bk();
+
+    if (!b || r >= b->n)
+        return 0;
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", b->q[b->n - 1 - (int)r].call);
+    return 1;
+}
+
 static void on_return(lv_event_t *e)
 {
     (void)e;
@@ -595,8 +625,10 @@ void contest_ui_build(lv_obj_t *root, int top, void (*exit)(void))
             word[n] = 0;
             u.head[c] = text(root, cx[c], y, cw[c], &ui_font_semi_12, UI_DIM);
             lv_label_set_text(u.head[c], word);
-            for (int i = 0; i < RECENT; i++)
+            for (int i = 0; i < RECENT; i++) {
                 u.recent[i][c] = text(root, cx[c], y + 16 + i * ROW_H, cw[c], &ui_font_semi_14, UI_FG);
+                stn_touch(u.recent[i][c], STN_TAP, pick_recent, i);
+            }
             if (c == COLS - 1) {
                 lv_obj_set_style_text_align(u.head[c], LV_TEXT_ALIGN_RIGHT, 0);
                 for (int i = 0; i < RECENT; i++)
@@ -799,6 +831,7 @@ void contest_ui_update(void)
 
     if (!u.built)
         return;
+    stn_offer_poll();
     contest_card_status(&s);
     card_news(&s);
     export_step();

@@ -20,7 +20,14 @@ use crate::ax25::{encode_frame, Addr, Fields, Frame, MAX_DIGIS};
 
 /// Seconds a repeated frame is remembered.
 pub const DUPE_SECONDS: u32 = 30;
-const DUPES: usize = 24;
+/// How many recently repeated frames are remembered for the duplicate guard
+/// (L3). A busy APRS channel can carry many distinct frames inside one 30 s
+/// window; the ring must hold the busiest expected channel's worth so the
+/// earliest is not evicted while still inside its window (which would let it
+/// be repeated again and, with another digipeater, loop). 64 entries is
+/// 512 bytes of the single static `Digipeater`; raise it if a bench on a
+/// very busy channel shows the need. Not measured on a radio.
+const DUPES: usize = 64;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {

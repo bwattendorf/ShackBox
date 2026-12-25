@@ -5,11 +5,12 @@
 #include "hs_core.h"
 #include "hs_air.h"
 
-static volatile int console_unlocked;   /* "hotspot unlock": never saved */
+/* the switch at power-on (hotspot_tx.h), then "hotspot lock|unlock": never saved */
+static volatile int console_unlocked = GEN_TX_BENCH_HOTSPOT;
 
 int hotspot_tx_unlocked(void)
 {
-    return GEN_TX_BENCH_HOTSPOT == 1 || console_unlocked == 1;
+    return console_unlocked == 1;
 }
 
 int hotspot_tx_unlock(int on, int allowed)

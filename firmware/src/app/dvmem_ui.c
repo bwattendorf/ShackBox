@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cs_ui.h"
+#include "cp_tune.h"
 #include "dv_cs.h"
 #include "dvmem_ui.h"
 #include "gps.h"
@@ -120,6 +121,7 @@ static void use(void)
     const struct rpt *list = rpt_file_list(&n);
     const struct rpt *r;
     char t[48], f[16];
+    int left;
 
     if (!d.root || rpt_file_state() != RPT_F_OK || sel < 0 || sel >= view_n || view[sel] >= n)
         return;
@@ -130,6 +132,10 @@ static void use(void)
         return;
     }
     freq_text(f, sizeof f, r->hz);
+    if ((left = cp_tune_leave(r->hz, r->mode)) != 0) {      /* off a code plug channel first: this route wins */
+        menu_ui_note(left == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+        return;                         /* not off it: nothing of this one saved */
+    }
     if (r->mode == RADIO_DV && r->call[0]) {
         cs_save(DV_CS_R1, r->call);
         cs_save(DV_CS_R2, r->gw);

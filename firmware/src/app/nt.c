@@ -39,7 +39,7 @@ struct nt_run {
 };
 
 static struct nt_run *volatile R;
-static struct nt_core core;             /* the radio task's (on, unlocked: one byte each, any task) */
+static struct nt_core core = { .unlocked = NT_TALK_OPEN };     /* the radio task's (on, unlocked: one byte each, any task) */
 static struct nt_ctx pub;               /* the hotspot task's copy for the radio task (critical section) */
 static volatile uint8_t talk;           /* the radio task: a talk is on */
 static volatile uint8_t codec_now;      /* its codec */
@@ -302,7 +302,7 @@ int nt_unlock(int on, int local)
     if (!tx_guard_console_ok("unlock", local))
         return -1;
     core.unlocked = 1;
-    LOGW("Terminal TX unlocked from the console (not saved; NOT tried on a radio)");
+    LOGW("Terminal TX unlocked from the console (not saved)");
     return 0;
 }
 

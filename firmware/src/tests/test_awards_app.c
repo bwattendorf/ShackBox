@@ -249,6 +249,15 @@ int main(void)
     p = fld(p, "MODE", "CW");
     p = eor(p);
     CHECK_EQ(aw_core_feed((const uint8_t *)adif, (uint32_t)(p - adif)), 1u);
+    CHECK_EQ(aw_core_dxcc_count(SBX_SLOT_MIXED, 0, 0), 0u);     /* undated: DXCC counts from 15 November 1945 */
+    p = adif;
+    p = fld(p, "CALL", "VE3XYZ");
+    p = fld(p, "QSO_DATE", "20260102");
+    p = fld(p, "TIME_ON", "0304");
+    p = fld(p, "BAND", "20M");
+    p = fld(p, "MODE", "CW");
+    p = eor(p);
+    CHECK_EQ(aw_core_feed((const uint8_t *)adif, (uint32_t)(p - adif)), 1u);
     CHECK_EQ(aw_core_dxcc_count(SBX_SLOT_MIXED, 0, 0), 1u);
 
     return check_done("test_awards_app");

@@ -189,7 +189,8 @@ static void all_made(void)
         SDP_D_MAPS, SDP_D_SPLASH, SDP_D_SSTV, SDP_D_RECORD, SDP_D_PICTURE, SDP_D_NAVTEX, SDP_D_BBS,
         SDP_D_ACARS, SDP_D_POCSAG, SDP_D_AIS, SDP_D_CONFIG, SDP_D_LOGS, SDP_D_THEMES, SDP_D_WINLINK, SDP_D_MORSE,
     };
-    static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX, SDP_D_TRACK };
+    static const char *const logs[] = { SDP_D_DMM, SDP_D_POTA, SDP_D_FOX, SDP_D_TRACK, SDP_D_BOOK,
+                                        SDP_D_IMPORT };
 
     for (unsigned i = 0; i < sizeof top / sizeof top[0]; i++)
         CHECK(folder(SDP_NEW_HOME, top[i], 0) != 0);
@@ -857,7 +858,8 @@ static void files_in_the_way(int fat32)
     CHECK_EQ(sdp_ready(SDP_FOX), 0);
     CHECK_EQ(sdp_ready(SDP_TRACK), 0);
     for (int k = 0; k < SDP_KINDS; k++)
-        if (k != SDP_LOGS && k != SDP_DMM && k != SDP_POTA && k != SDP_FOX && k != SDP_TRACK)
+        if (k != SDP_LOGS && k != SDP_DMM && k != SDP_POTA && k != SDP_FOX && k != SDP_TRACK &&
+            k != SDP_BOOK && k != SDP_IMPORT)
             CHECK_EQ(sdp_ready(k), 1);
     CHECK(folder(SDP_NEW_HOME, SDP_D_MORSE, 0) != 0);   /* after LOGS in the order: made */
     CHECK(folder(SDP_NEW_HOME, SDP_D_XARA, 0) != 0);

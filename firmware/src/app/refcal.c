@@ -36,6 +36,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "heap_room.h"
+#include "cp_tune.h"
 #include "lib.h"
 #include "log.h"
 #include "radio.h"
@@ -388,6 +389,7 @@ static int fine(float f0, float *hz)
 /* ------------------------------------------------------------ the run */
 
 static uint32_t old_hz;
+static struct cp_tune_way cp_from;      /* the code plug channel it started from (cp_tune.h) */
 static int old_mode;
 
 static int tune(int i, int settle_ms)
@@ -523,8 +525,9 @@ static void run(void)
     float f0;
     int st, r;
 
-    old_hz = radio.hz;
-    old_mode = radio.mode;
+    cp_tune_from(&cp_from);             /* the three in one step: this is not the GUI's task */
+    old_hz = cp_from.hz;
+    old_mode = cp_from.mode;
     refcal.trim_old = refcal.trim_new = radio_ref;
     refcal.have = refcal.round = refcal.progress = 0;
     refcal.station = -1;
@@ -561,7 +564,8 @@ static void run(void)
             message("Stopped", 0);
         LOGI("%s", refcal.msg);
     }
-    radio_request(old_hz, old_mode);
+    if (!cp_tune_home(&cp_from, old_hz, old_mode))
+        radio_request(old_hz, old_mode);
     refcal.scan_at = -1;
     changed();
 }

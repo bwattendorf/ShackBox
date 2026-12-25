@@ -32,6 +32,11 @@ changed in place (remove the old folder on purpose first).
 --sign PROGRAM: the shackbox-sign to run (default target/release/shackbox-sign;
 `cargo build --release -p shackbox-sign` makes it).
 
+--prev MANIFEST: the previously published MANIFEST.TXT (or its folder). The
+release number must go up with every release, so --seq is refused if it is
+not higher than the published one (the channel folder's own manifest is
+checked too). Omit --prev only for a first release or a deliberate downgrade.
+
 Exit status: 0 laid out, 1 usage, 2 refused (nothing written).
 """
 import argparse
@@ -44,7 +49,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_card  # noqa: E402
 
 TOP = site_card.TOP
-UPDATE = site_card.CARD                 # BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP
+# The program files an online update may carry. NOT BOOT.BIN: the loader is
+# installed from the card only (H1, docs/UPDATE_MANIFEST.md), so it is left
+# out of the manifest here and shackbox-sign would refuse it anyway.
+UPDATE = tuple(n for n in site_card.CARD if n != "IC-705/BOOT.BIN")  # APP.BIN, DSPPROG.BIN, WORLD.MAP
 
 
 def main(argv=None):
@@ -53,15 +61,46 @@ def main(argv=None):
     ap.add_argument("--seq", type=int, required=True, help="this release's number (each one higher)")
     ap.add_argument("--min-seq", type=int, required=True, help="the oldest release that may update to it")
     ap.add_argument("--channel", choices=("release", "beta"), required=True)
+    ap.add_argument("--model", default="IC-705",
+                    help="the radio model this release is for (M1; default IC-705)")
     ap.add_argument("--notes", help="one line the radio's page shows (1-64 ASCII characters)")
     ap.add_argument("--out", default=str(TOP / "site" / "update"), help="the site's update folder (site/update/)")
     ap.add_argument("--firmware", default=str(TOP / "firmware"), help="the firmware tree whose tools/release.py checks")
     ap.add_argument("--sign", default=str(TOP / "target" / "release" / "shackbox-sign"),
                     help="the shackbox-sign program")
+    ap.add_argument("--prev", help="the previously published MANIFEST.TXT (or its folder): --seq must be higher")
     a = ap.parse_args(argv)
     if a.seq < 1 or a.min_seq < 0 or a.min_seq > a.seq:
         print("site_update: --seq must be 1 or more and --min-seq from 0 to --seq", file=sys.stderr)
         return 1
+    # The release number must go up over anything already published (L1): a
+    # re-used or lower seq reads to the radio as "same/older" and needs the
+    # operator's explicit consent, so catch it here instead. Checks the
+    # channel folder's own manifest (an in-place replace) and, for the
+    # normal move-aside flow, a --prev manifest.
+    out = Path(a.out) / a.channel
+    for label, where in (("the one in %s" % out, out / "MANIFEST.TXT"), ("--prev", Path(a.prev) if a.prev else None)):
+        if where is None:
+            continue
+        if where.is_dir():
+            where = where / "MANIFEST.TXT"
+        if not where.is_file():
+            if label == "--prev":
+                print("site_update: --prev %s is not a manifest" % a.prev, file=sys.stderr)
+                return 1
+            continue
+        prev_seq = None
+        for line in where.read_text(errors="replace").splitlines():
+            if line.startswith("seq "):
+                try:
+                    prev_seq = int(line[4:])
+                except ValueError:
+                    prev_seq = None
+                break
+        if prev_seq is not None and a.seq <= prev_seq:
+            print("site_update: refused, nothing written: --seq %d is not higher than %s (seq %d); "
+                  "each release's number must go up" % (a.seq, label, prev_seq), file=sys.stderr)
+            return 2
     sign = Path(a.sign)
     if not sign.is_file():
         print("site_update: no %s (cargo build --release -p shackbox-sign)" % sign, file=sys.stderr)
@@ -77,7 +116,6 @@ def main(argv=None):
     if missing:
         print("site_update: refused, nothing written: missing %s" % ", ".join(missing), file=sys.stderr)
         return 2
-    out = Path(a.out) / a.channel
     if out.exists() and any(out.iterdir()):
         print("site_update: refused: %s is not empty (a published release is never changed in place)" % out,
               file=sys.stderr)
@@ -88,7 +126,8 @@ def main(argv=None):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(d)
     cmd = [str(sign), "manifest", "--dir", str(out), "--seq", str(a.seq), "--version", version,
-           "--channel", a.channel, "--min-seq", str(a.min_seq), "--out", str(out / "MANIFEST.TXT")]
+           "--channel", a.channel, "--model", a.model, "--min-seq", str(a.min_seq),
+           "--out", str(out / "MANIFEST.TXT")]
     if a.notes:
         cmd += ["--notes", a.notes]
     cmd += sorted(take)

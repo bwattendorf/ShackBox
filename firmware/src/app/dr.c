@@ -118,12 +118,19 @@ int dr_reflector(const char *typed, char name[9], int *module)
     return 1;
 }
 
-static struct {
-    int set;
-    char rpt1[9];
-    uint32_t out_hz;
-    int32_t offset_hz;
-} acc;
+uint32_t dr_id(const char *ur_saved, const char *r1_saved, const char *r2_saved)
+{
+    char f[3][9];
+    uint32_t h = 2166136261u;           /* FNV-1a */
+
+    dr_fields(ur_saved, r1_saved, r2_saved, f[0], f[1], f[2]);
+    for (int k = 0; k < 3; k++)
+        for (int i = 0; i < DR_FIELD; i++)
+            h = (h ^ (uint8_t)f[k][i]) * 16777619u;
+    return h < 2 ? h + 2 : h;
+}
+
+static struct dr_access acc;
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
@@ -143,6 +150,19 @@ void dr_access_set(const char *rpt1, uint32_t out_hz, int32_t offset_hz)
 void dr_access_clear(void)
 {
     acc.set = 0;
+}
+
+void dr_access_get(struct dr_access *a)
+{
+    *a = acc;
+}
+
+void dr_access_put(const struct dr_access *a)
+{
+    if (a->set)
+        dr_access_set(a->rpt1, a->out_hz, a->offset_hz);
+    else
+        dr_access_clear();
 }
 
 int dr_tx_block(const char *rpt1, uint32_t hz)

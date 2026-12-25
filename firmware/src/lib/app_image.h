@@ -11,6 +11,10 @@
  *   flags    4 bytes  APP_F_*
  *   crc      4 bytes  CRC-32 of the 44 bytes before it
  *
+ * and after it, at byte APP_KNOWS_AT, a word of APP_K_*: what the app
+ * holds itself to beyond the flags. 0 in an app made before 2026-12-25;
+ * an older ShackBox does not look at it, so it starts a newer app as ever.
+ *
  * Little-endian, as the header. BOOT.BIN checks only the header it checks
  * for APP.BIN (remote/card.c check_header); ShackBox checks all of it
  * before it asks BOOT.BIN to start one (app/apps.c), and says why not.
@@ -30,10 +34,15 @@
 #define APP_F_TX       1u               /* it has a transmit path (bench-locked, tx_guard) */
 #define APP_F_KNOWN    APP_F_TX
 
+#define APP_KNOWS_AT   112              /* bytes into the header */
+/* bit 0 is spent: earlier development builds set it for another
+ * rule (no channel in the launch block), so it is never read or set again */
+#define APP_K_CP       2u               /* it holds a key-up to the code plug channel ShackBox is on (app/cp_kit.h) */
+
 struct app_info {
     char name[APP_TEXT_MAX + 1];
     char version[APP_TEXT_MAX + 1];
-    uint32_t flags;
+    uint32_t flags, knows;
     uint32_t load, size, entry, image_crc;  /* from the header */
 };
 

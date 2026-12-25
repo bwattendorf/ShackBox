@@ -85,6 +85,8 @@ int civ_mode_code(int mode)
         return -1;
     if (mode < (int)sizeof mode_codes)
         return mode_codes[mode];
+    if (mode == RADIO_RTTYR)            /* RTTY-R: Icom's 08 (not in the table: its index is past the DV modes) */
+        return 0x08;
     if (RADIO_MODE_FDV(mode))
         return mode_codes[RADIO_USB];
     return 0x05;
@@ -92,10 +94,12 @@ int civ_mode_code(int mode)
 
 int civ_mode_of(int code)
 {
+    if (code == 0x08)                   /* RTTY-R: handled apart from the table (see civ_mode_code) */
+        return RADIO_RTTYR;
     for (int m = 0; m < (int)sizeof mode_codes; m++)
         if (mode_codes[m] == code)
             return m;
-    return -1;                          /* RTTY-R (08) and the others: none here */
+    return -1;                          /* the others: none here */
 }
 
 int civ_smeter(int field)
@@ -188,8 +192,10 @@ static int set_mode(const uint8_t *d, int n)
     if (n == 2 && radio_mode_filter(mode) >= 0)
         f = d[1] - 1 + (radio_filter_count(mode) > 3 ? radio_filter_count(mode) - 3 : 0);  /* SSB: after the two wide */
     radio_request(hz, mode);
-    if (f >= 0)
+    if (f >= 0) {
         radio_want_filter = f;          /* radio_poll(): after the mode */
+        radio_cp_hand = 1;              /* on a code plug channel: its own until the next pick */
+    }
     return 0;
 }
 

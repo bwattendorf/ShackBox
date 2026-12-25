@@ -39,6 +39,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # rustup honours rust-toolchain.toml here (channel 1.97.0 + rustfmt).
       - name: Toolchain
         run: rustc --version && cargo fmt --version
@@ -53,10 +55,17 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Toolchain
         run: rustc --version && cargo clippy --version
       - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@v2
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - name: cargo clippy --workspace --all-targets -- -D warnings
         run: cargo clippy --workspace --all-targets -- -D warnings
 
@@ -74,12 +83,20 @@ jobs:
       # host .a lives at target/release/libshackbox_modes.a and make test
       # never needs the ARM build, so point it straight there.
       SBX_MODES_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
+      SBX_MODES_HOST_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Toolchain
         run: rustc --version && cargo --version
       - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@v2
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ github.job }}-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       # mkfs.vfat / fsck.vfat for the FAT and SD-card host tests.
       - name: Install dosfstools
         run: sudo apt-get update && sudo apt-get install -y dosfstools

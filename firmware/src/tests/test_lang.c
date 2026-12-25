@@ -453,7 +453,7 @@ static void dr_texts(void)
     static const uint16_t ids[] = { STR_DR_TX_NOT_CHOSEN, STR_DR_TX_DUPLEX, STR_DR_TX_OFF_FREQ,
                                     STR_DR_TX_NO_HEADER };
     static char text[512 * 1024];
-    static uint16_t jmem[LANG_MEM(LANG_ARENA) / 2];
+    static uint16_t jmem[LANG_MEM_MAX(LANG_ARENA) / 2];     /* the whole table, the worst case */
     struct lang_load jl;
     FILE *f = fopen("../../ui/lang/ja.txt", "rb");
     size_t n = f ? fread(text, 1, sizeof text, f) : 0;

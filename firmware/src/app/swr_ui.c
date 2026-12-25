@@ -1,6 +1,6 @@
 /* The SWR page: see swr_ui.h. It reads the backend; START asks for the
  * antenna sweep (sweep_tx.h, locked until its bench check) and STOP ends
- * it; STEP and BAR are locked and call nothing but a note. */
+ * it; STEP and BAR are not built and call nothing but a note. */
 #include "lib.h"
 #include "gen_tx.h"
 #include "settings.h"
@@ -20,7 +20,7 @@
 #define G_W     324
 #define G_H     100
 #define MARK    7                       /* the last transmission's mark */
-#define LOCKED  "locked: bench check first"
+#define LOCKED  "not yet"
 #define DOT     5                       /* a sweep step's mark */
 
 static struct {

@@ -8,6 +8,8 @@
 #include "settings.h"
 #include "hs_core.h"
 
+#define HS_PARROT_TG 9990u               /* TG on an M17 link: talk to "#PARROT" */
+
 enum hs_field {
     HSF_NET,            /* cycles: DExtra, DMR, YSF, M17 */
     HSF_SERVER,         /* the DMR master / YSF / M17 reflector: a host name or address */
@@ -20,7 +22,9 @@ enum hs_field {
     HSF_FREQ,           /* MHz, the simplex frequency told to the DMR network */
     HSF_MOD,            /* cycles: the M17 module A..Z */
     HSF_POS,            /* cycles: the position told to the DMR network, NONE (the default) or GPS */
-    HSF_TG,             /* DMR: the talk group Network Terminal talks to (hsx_tg); "" none */
+    HSF_TG,             /* DMR: the talk group Network Terminal talks to (hsx_tg),
+                           "9990P" a private call to that ID; "" none.
+                           M17: 9990 calls the reflector's parrot */
     /* the RF side (SETUP's second page, "RF"): every one cycles */
     HSF_RF_DSTAR,       /* ON/OFF: the hotspot answers this RF mode (hsx_rf_modes' HSM_BIT) */
     HSF_RF_DMR,

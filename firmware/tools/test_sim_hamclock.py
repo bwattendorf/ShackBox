@@ -59,7 +59,12 @@ def main():
     check(nocall.get("line0") == "" and nocall.get("line1") == "",
           f"lookup with no call shows lines {nocall.get('line0')!r} {nocall.get('line1')!r}")
     check("tap a station" in nocall.get("note", ""), f"lookup with no call: note {nocall.get('note')!r}")
-    # a tap on a station on the map: its call looked up in the card's cache
+    # a tap on a station on the map: its station page over the map, then back
+    said = [l for l in out.splitlines() if l.startswith("station: call=")]
+    check(len(said) == 2, f"tap: {len(said)} station pages said, not 2")
+    check(said[:1] and 'call="K1ABC"' in said[0], f"tap: the station page {said[:1]}")
+    check(said[1:] and 'call="-"' in said[1], f"tap: the page still open after EXIT {said[1:]}")
+    # and its call looked up in the card's cache, LOOKUP's
     check(look.get("view") == "lookup", f"tap: view {look.get('view')}")
     check(look.get("call") == "K1ABC", f"tap: call {look.get('call')}")
     check("Example Ham" in look.get("line0", ""), f"tap: line0 {look.get('line0')!r}")

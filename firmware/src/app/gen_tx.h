@@ -75,87 +75,92 @@ enum gen_tx_kind {
     GEN_TX_FDV,                         /* FreeDV (modes/fdv.c, VA3BPF's #71): its bench lock only; the
                                            operator's PTT keys it in FreeDV, tx_guard refuses while locked
                                            (tx_guard_fdv_locked) */
+    GEN_TX_DIGI,                        /* the APRS digipeater (app/aprs_digi.c): a repeated UI frame */
     GEN_TX_KINDS
 };
 
-/* -- The bench switches: ONE LINE PER MODE. 0: the mode is locked
- * (refused "TX locked (bench check first)") unless the USB console's
- * "gen_tx unlock NAME" (not saved, for the bench) unlocked it. Set 1
- * only after that mode's bench check in docs/TX_STATUS.md has passed on
+/* -- The bench switches: ONE LINE PER MODE. ALL 1 since the release
+ * candidate (Bruce, 2026-12-25: "all turned on"): a mode starts open, and
+ * the console's "gen_tx lock NAME" shuts it until the next start. The
+ * bench checks below still stand as what each mode has to pass; they do
+ * not hold it any more. 0: the mode starts locked
+ * (refused "TX locked (bench check first)") until the USB console's
+ * "gen_tx unlock NAME" (not saved, for the bench) opens it; its bench
+ * check is in docs/TX_STATUS.md: on
  * the radio (low power, dummy load, the SDR: spectrum and decode). The
  * Transmit switch and everything else still hold when it is 1. */
 #ifndef GEN_TX_BENCH_FT8
-#define GEN_TX_BENCH_FT8  0
+#define GEN_TX_BENCH_FT8  1
 #endif
 #ifndef GEN_TX_BENCH_WSPR
-#define GEN_TX_BENCH_WSPR 0
+#define GEN_TX_BENCH_WSPR 1
 #endif
 #ifndef GEN_TX_BENCH_PSK
-#define GEN_TX_BENCH_PSK  0
+#define GEN_TX_BENCH_PSK  1
 #endif
 #ifndef GEN_TX_BENCH_RTTY
-#define GEN_TX_BENCH_RTTY 0
+#define GEN_TX_BENCH_RTTY 1
 #endif
 #ifndef GEN_TX_BENCH_FSKHELL
-#define GEN_TX_BENCH_FSKHELL 0
+#define GEN_TX_BENCH_FSKHELL 1
 #endif
 #ifndef GEN_TX_BENCH_APRS
-#define GEN_TX_BENCH_APRS 0
+#define GEN_TX_BENCH_APRS 1
 #endif
 /* the antenna sweep (app/sweep_tx.c, docs/ANTENNA_SWEEP.md): a carrier
  * per step into an antenna at up to 5 %; 1 only after its bench check
  * (dummy load, wattmeter, SDR; a mismatch; then an antenna) */
 #ifndef GEN_TX_BENCH_SWEEP
-#define GEN_TX_BENCH_SWEEP 0
+#define GEN_TX_BENCH_SWEEP 1
 #endif
 /* the packet link and BBS (pkt_link.h): its AUTO and the operator's own
  * connections; bench check: docs/TX_STATUS.md, a second TNC */
 #ifndef GEN_TX_BENCH_BBS
-#define GEN_TX_BENCH_BBS 0
+#define GEN_TX_BENCH_BBS 1
 #endif
 /* the timed APRS beacon (aprs_timer.h): bench check docs/TX_STATUS.md */
 #ifndef GEN_TX_BENCH_TBEACON
-#define GEN_TX_BENCH_TBEACON 0
+#define GEN_TX_BENCH_TBEACON 1
 #endif
 #ifndef GEN_TX_BENCH_FT4
-#define GEN_TX_BENCH_FT4  0
+#define GEN_TX_BENCH_FT4  1
 #endif
 #ifndef GEN_TX_BENCH_SSTV
-#define GEN_TX_BENCH_SSTV 0
+#define GEN_TX_BENCH_SSTV 1
 #endif
 #ifndef GEN_TX_BENCH_JT65
-#define GEN_TX_BENCH_JT65 0
+#define GEN_TX_BENCH_JT65 1
 #endif
 #ifndef GEN_TX_BENCH_OLIVIA
-#define GEN_TX_BENCH_OLIVIA 0
+#define GEN_TX_BENCH_OLIVIA 1
 #endif
 #ifndef GEN_TX_BENCH_JS8
-#define GEN_TX_BENCH_JS8 0
+#define GEN_TX_BENCH_JS8 1
 #endif
 #ifndef GEN_TX_BENCH_FELD
-#define GEN_TX_BENCH_FELD 0
+#define GEN_TX_BENCH_FELD 1
 #endif
 #ifndef GEN_TX_BENCH_DTMF
-#define GEN_TX_BENCH_DTMF 0
+#define GEN_TX_BENCH_DTMF 1
 #endif
 #ifndef GEN_TX_BENCH_VMEM
-#define GEN_TX_BENCH_VMEM 0
+#define GEN_TX_BENCH_VMEM 1
 #endif
 #ifndef GEN_TX_BENCH_ARDOP
-#define GEN_TX_BENCH_ARDOP 0
+#define GEN_TX_BENCH_ARDOP 1
 #endif
 #ifndef GEN_TX_BENCH_USBAUDIO
-#define GEN_TX_BENCH_USBAUDIO 0
+#define GEN_TX_BENCH_USBAUDIO 1
 #endif
 #ifndef GEN_TX_BENCH_XARA
-#define GEN_TX_BENCH_XARA 0
+#define GEN_TX_BENCH_XARA 1
 #endif
 /* the web page's PTT (app/web_ptt.h, docs/WEB_PTT.md): locked, the page's
  * login is refused ({"on":0,"lk":1}) and nothing is asked; the console's
  * "gen_tx unlock webptt" (USB only) for the bench check in docs/WEB_PTT.md
  * (dummy load, 1 %, deviation and spectrum) */
 #ifndef GEN_TX_BENCH_WEBPTT
-#define GEN_TX_BENCH_WEBPTT 0
+#define GEN_TX_BENCH_WEBPTT 1
 #endif
 /* FreeDV transmit (RADIO_FDV, modes/fdv.c; codec2's modem audio through
  * the SHARC's USB modulator): locked, tx_guard_may_key refuses every
@@ -165,7 +170,14 @@ enum gen_tx_kind {
  * second FreeDV decoder, spectrum). Transmit OFF and Max TX Power still
  * hold when it is 1 */
 #ifndef GEN_TX_BENCH_FDV
-#define GEN_TX_BENCH_FDV 0
+#define GEN_TX_BENCH_FDV 1
+#endif
+/* the APRS digipeater (app/aprs_digi.c, #13): an unattended repeat of a
+ * heard UI frame, only in band (6 m and up by default) and FM; locked
+ * until its bench check (docs/TX_STATUS.md: a second radio decoding the
+ * repeat, deviation and spectrum) */
+#ifndef GEN_TX_BENCH_DIGI
+#define GEN_TX_BENCH_DIGI 1
 #endif
 
 enum gen_tx_carrier { GEN_TX_FREQ, GEN_TX_AUDIO, GEN_TX_PC };

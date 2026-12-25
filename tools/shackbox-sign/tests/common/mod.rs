@@ -119,6 +119,8 @@ pub fn setup(tag: &str) -> Setup {
         "0.6.0-beta3",
         "--channel",
         "beta",
+        "--model",
+        "IC-705",
         "--min-seq",
         "12",
         "--out",

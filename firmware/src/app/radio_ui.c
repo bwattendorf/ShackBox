@@ -93,6 +93,7 @@
 #include "radio.h"
 #include "cw_key.h"
 #include "radio_ui.h"
+#include "cp_tune.h"
 #include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -174,7 +175,7 @@ static const struct band_key {
 
 static const char *const mode_names[RADIO_MODES] = {
     "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "FreeDV",
+    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "RTTY-R", "FreeDV",
 };
 
 int radio_ui_band_key(uint32_t hz)
@@ -465,6 +466,8 @@ static void tune_by(int cycles)
         return;
     if (!radio_mode_ok(mode, hz))
         mode = default_mode(hz);
+    else if (mode == radio.mode)
+        mode = -1;                      /* none asked: off a code plug channel the VFO's own (radio.c) */
     radio_request(hz, mode);
 }
 
@@ -574,6 +577,7 @@ static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
     [RADIO_CW]   = { M_RF_POWER, M_KEY_SPEED, M_CW_PITCH, M_BKIN_DELAY },
     [RADIO_CWR]  = { M_RF_POWER, M_KEY_SPEED, M_CW_PITCH, M_BKIN_DELAY },
     [RADIO_RTTY] = { M_RF_POWER, M_TPF, M_NONE, M_MONITOR },
+    [RADIO_RTTYR] = { M_RF_POWER, M_TPF, M_NONE, M_MONITOR },
     [RADIO_AM]   = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
     [RADIO_FM]   = { M_RF_POWER, M_MIC_GAIN, M_TONE, M_MONITOR },     /* TONE: ours (tone_sql.h) */
     [RADIO_WFM]  = { M_RF_POWER, M_MIC_GAIN, M_NONE, M_MONITOR },
@@ -589,18 +593,15 @@ static const uint8_t multi_places[RADIO_MODES][UI_MULTI_PLACES] = {
 
 static struct ui_multi_item multi[UI_MULTI_PLACES];
 
-/* FM's tone squelch (drivers/tone_sql.h): saved (settings 952..956) and
- * to the DSP (radio.c tone_send). It sets what an FM transmission carries
- * and when FM's audio opens; it keys nothing. */
-void radio_ui_tone_save(const struct tone_cfg *c)
+/* @r not 0 (cp_tune.h): a code plug channel is being set or left, so what
+ * a key would change now is not kept: said */
+static int not_now(int r)
 {
-    struct settings s;
-
-    settings_get(&s);
-    tone_cfg_store(c, &s.tone_mode, &s.tone_ctcss, &s.tone_dcs, &s.tone_dcs_inv);
-    settings_set(&s);
-    radio_tone = *c;
+    if (r)
+        menu_ui_note(r == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+    return r;
 }
+
 static int multi_mode;                  /* the mode the open popup's places are for */
 
 /* the settings, with stock's defaults when none are saved */
@@ -736,7 +737,7 @@ static void multi_adjust(int k, int steps)
         } else {
             c.ctcss = clamp(c.ctcss + steps, 0, TONE_CTCSS_N - 1);
         }
-        radio_ui_tone_save(&c);
+        not_now(cp_tune_tone(&c, cp_tune_now()));       /* FM's tone squelch: saved, to the DSP; it keys nothing */
         multi_values();
         return;
     }
@@ -784,8 +785,22 @@ static struct ui_mode_item modes[RADIO_MODES] = {
     /* page 2: the digital voice modes (our DSP program's) */
     { "DV", "D-STAR", false }, { "DMR", 0, false }, { "YSF", "C4FM", false }, { "P25", 0, false },
     { "M17", 0, false }, { "NXDN-N", "4800", false }, { "NXDN", "9600", false },
+    { "RTTY-R", "FSK", false },         /* RTTY on the upper sideband, receive only; shown after RTTY (mode_tiles) */
     { "FreeDV", "700D", false },        /* its sub: the FreeDV mode now (open_mode_popup) */
 };
+/* the MODE popup's tiles in the order shown, not the enum's (which keeps
+ * RTTY-R late so saved mode bytes do not move, radio.h): RTTY-R right after
+ * RTTY, then WFM and the digital voice modes. FreeDV only in a build with
+ * its modem; else it is an app (FREEDV.BIN) and not a tile. */
+static const uint8_t mode_tiles[] = {
+    RADIO_LSB, RADIO_USB, RADIO_CW, RADIO_CWR, RADIO_RTTY, RADIO_RTTYR, RADIO_AM, RADIO_FM,
+    RADIO_WFM, RADIO_DV, RADIO_DMR, RADIO_YSF, RADIO_P25, RADIO_M17, RADIO_NXDN48, RADIO_NXDN96,
+#ifdef SBX_FREEDV
+    RADIO_FDV,
+#endif
+};
+#define MODE_SCREEN ((int)(sizeof mode_tiles / sizeof mode_tiles[0]))
+static struct ui_mode_item mode_shown[MODE_SCREEN];   /* modes[] in mode_tiles order, built at each open */
 /* the filters: known by their widths alone (the DSP's, any width it is
  * given), not numbered */
 static struct ui_filter_item filters[RADIO_FILTERS];
@@ -797,7 +812,8 @@ static const uint16_t filter_bw[RADIO_MODES][RADIO_FILTERS] = {
     [RADIO_LSB] = { 5000, 4000, 3000, 2400, 1800 },
     [RADIO_USB] = { 5000, 4000, 3000, 2400, 1800 },
     [RADIO_CW] = { 1200, 500, 250 },    [RADIO_CWR] = { 1200, 500, 250 },
-    [RADIO_RTTY] = { 2400, 500, 250 },  [RADIO_AM] = { 9000, 6000, 3000 },
+    [RADIO_RTTY] = { 2400, 500, 250 },  [RADIO_RTTYR] = { 2400, 500, 250 },
+    [RADIO_AM] = { 9000, 6000, 3000 },
     [RADIO_FM] = { 15000, 10000, 7000 },
     [RADIO_FDV] = { 2400 },             /* 300..2700 Hz, its one (radio.c modes[]) */
 };
@@ -846,32 +862,44 @@ static const char *mode_label(int mode)
     return n ? n : mode_names[mode];
 }
 
-static void mode_chosen(int mode)
-{
-    radio_request(tuned(), mode);
-}
-
-/* the modes: those the radio can do at this frequency. FreeDV (the last)
- * only in a build with its modem (FREEDV=1); else it is an app, FREEDV.BIN
- * (MENU > DIGITAL > APPS), and not on this screen */
-#ifdef SBX_FREEDV
-#define MODE_SCREEN RADIO_MODES
-#else
-#define MODE_SCREEN RADIO_FDV
-#endif
-static void open_mode_popup(void)
+/* the tile index (mode_tiles) of @mode, or -1 if it is not shown */
+static int mode_tile_of(int mode)
 {
     for (int i = 0; i < MODE_SCREEN; i++)
-        modes[i].enabled = radio_mode_ok(i, tuned());
+        if ((int)mode_tiles[i] == mode)
+            return i;
+    return -1;
+}
+
+static void mode_chosen(int tile)
+{
+    if (tile >= 0 && tile < MODE_SCREEN)
+        radio_request(tuned(), mode_tiles[tile]);
+}
+
+/* the MODE popup: its tiles in mode_tiles order (not the enum's), each
+ * enabled only where the radio can do it now. FreeDV is a tile only in a
+ * build with its modem (SBX_FREEDV); else it is an app, FREEDV.BIN (MENU >
+ * DIGITAL > APPS), and mode_tiles leaves it out. */
+static void open_mode_popup(void)
+{
+    for (int i = 0; i < MODE_SCREEN; i++) {
+        int m = mode_tiles[i];
+
+        mode_shown[i] = modes[m];
+        mode_shown[i].enabled = radio_mode_ok(m, tuned());
 #ifdef SBX_FREEDV
-    modes[RADIO_FDV].sub = radio_fdv_name(radio_fdv_mode());
+        if (m == RADIO_FDV)
+            mode_shown[i].sub = radio_fdv_name(radio_fdv_mode());
 #endif
-    ui_mode_popup_open(modes, MODE_SCREEN, tuned_mode(), where_text(), mode_chosen);
+    }
+    ui_mode_popup_open(mode_shown, MODE_SCREEN, mode_tile_of(tuned_mode()), where_text(), mode_chosen);
 }
 
 static void filter_chosen(int filter)
 {
     radio_want_filter = filter;
+    radio_cp_hand = 1;
 }
 
 /* @mode's filter @f's width, Hz: the preset its stock slot is set to (the
@@ -1073,10 +1101,10 @@ static void func_item(int i, struct ui_func_item *it)
     if (i == F_DUP || i == F_REV) {     /* duplex: what a key-up here would do */
         int from_auto, d = duplex_dir_at(tuned_mode(), tuned(), &from_auto);
 
-        it->enabled = radio.rx && (i == F_DUP || d != DUP_SIMPLEX);
+        it->enabled = radio.rx && (i == F_DUP || (d != DUP_SIMPLEX && !cp_tune_channel()));
         it->value = i == F_REV ? (d == DUP_SIMPLEX ? tr(STR_RADIO_OFF) : duplex_name(d))
                   : v != DUP_SIMPLEX ? duplex_name(v)
-                  : d != DUP_SIMPLEX ? tr(STR_RADIO_AUTO) : duplex_name(DUP_SIMPLEX);
+                  : from_auto ? tr(STR_RADIO_AUTO) : duplex_name(d);       /* a code plug channel's own too */
         it->on = i == F_DUP && d != DUP_SIMPLEX;
         return;
     }
@@ -1116,19 +1144,29 @@ static void func_tapped(int tile)
     if (i == F_DUP) {                   /* SIMPLEX -> DUP- -> DUP+, saved (duplex_store) */
         struct settings s;
 
+        if (not_now(cp_tune_stay()))
+            return;
+        if (cp_tune_channel()) {        /* its own shift, or SIMPLEX by hand: talk around */
+            if (duplex_by_hand())
+                duplex_clear();
+            else
+                duplex_set(DUP_SIMPLEX);
+            func_state[i] = DUP_SIMPLEX;
+            return;
+        }
         func_state[i] = (func_state[i] + 1) % DUP_N;
         duplex_set(func_state[i]);
         settings_get(&s);
         duplex_store(&s);
         settings_set(&s);
-    } else if (i == F_REV) {            /* the input: tuned, the direction swapped (not saved) */
+    } else if (i == F_REV) {            /* the input: tuned, the direction swapped; saved with the frequency */
         uint32_t to;
         int d;
 
         if (duplex_reverse(tuned_mode(), tuned(), &to, &d) == 0) {
-            func_state[F_DUP] = d;
-            duplex_set(d);
-            radio_request(to, -1);
+            if (not_now(cp_tune_dup_rev(tuned_mode(), to, d, cp_tune_now())))
+                return;
+            func_state[F_DUP] = duplex_get();
         }
     } else if (i == F_CALL) {
         func_state[i] = (func_state[i] + 1) % CALL_SHOW_N;
@@ -1140,7 +1178,8 @@ static void func_tapped(int tile)
         struct tone_cfg c = radio_tone;
 
         c.mode = (c.mode + 1) % TONE_MODES;
-        radio_ui_tone_save(&c);
+        if (not_now(cp_tune_tone(&c, cp_tune_now())))
+            return;
         func_state[i] = c.mode;
     } else {
         func_state[i] = !func_state[i];
@@ -2032,6 +2071,9 @@ static void get(int bind, struct ui_value *v)
             lv_snprintf(text, sizeof text, tr(STR_RADIO_SPLIT_TX), (unsigned long)(t / 1000000),
                         (unsigned long)(t % 1000000 / 10));
             v->text = text;
+        } else if (cp_tune_channel()) {
+            lv_snprintf(text, sizeof text, tr(STR_CP_ON), cp_tune_channel()->ch);
+            v->text = text;
         } else {
             v->text = tr(STR_RADIO_VFO_A);
         }
@@ -2308,6 +2350,46 @@ static void setup_call(void)
     call_ui_attach(screen);
 }
 
+/* the code plug channel the radio is on, over the scope's foot; none on
+ * the VFO. And one to come back to after a start (cp_tune.h) */
+static lv_obj_t *cp_sign;
+static char cp_sign_text[64];
+
+static void cp_poll(void)
+{
+    char t[sizeof cp_sign_text] = "";
+    const struct sbx_cp_channel *c;
+    unsigned was = (unsigned)cp_tune_homing();
+    struct tx_guard_cp_ch g;
+
+    if (cp_tune_home_poll() == CPT_HOME_LOST) {
+        char n[160];
+
+        lv_snprintf(n, sizeof n, tr(STR_CP_LOST), was);
+        menu_ui_note_in(n, UI_AMBER);
+    }
+    c = cp_tune_channel();
+    if (c && tx_guard_cp_on(&g))
+        lv_snprintf(t, sizeof t, g.rx_only ? tr(STR_CP_ON_RX) : tr(STR_CP_ON_NAME), c->ch, c->name);
+    if (!strcmp(t, cp_sign_text) && (cp_sign || !t[0]))
+        return;
+    lv_snprintf(cp_sign_text, sizeof cp_sign_text, "%s", t);
+    if (cp_sign)
+        lv_obj_delete(cp_sign);
+    cp_sign = 0;
+    if (!t[0])
+        return;
+    cp_sign = ui_text(screen, &ui_font_semi_14, UI_FG, t);
+    lv_obj_set_style_bg_opa(cp_sign, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(cp_sign, ui_c(UI_PANEL), 0);
+    lv_obj_set_style_border_width(cp_sign, 1, 0);
+    lv_obj_set_style_border_color(cp_sign, ui_c(UI_EDGE), 0);
+    lv_obj_set_style_radius(cp_sign, 4, 0);
+    lv_obj_set_style_pad_hor(cp_sign, 6, 0);
+    lv_obj_set_style_pad_ver(cp_sign, 1, 0);
+    lv_obj_align(cp_sign, LV_ALIGN_BOTTOM_LEFT, 4, -36);        /* over the soft keys */
+}
+
 /* a few seconds of a message at the bottom of the screen */
 void radio_ui_toast(const char *text)
 {
@@ -2351,6 +2433,7 @@ int radio_ui_layout(const char *text, char *result, int size)
         if (lv_screen_active() == screen)
             lv_screen_load(scr);
         lv_obj_delete(screen);
+        cp_sign = 0;                    /* went with it: cp_poll's again */
     }
     screen = scr;
     setup_scope();
@@ -3018,6 +3101,7 @@ void radio_ui_update(void)
             menu_ui_note_in(t, radio_tx_refused_band ? UI_RED : UI_CYAN);
         }
     }
+    cp_poll();                          /* the code plug channel the radio is on */
     {                                   /* VOX turned itself OFF (radio.c: a cut, a refusal,
                                            Transmit OFF, no level from the DSP): why */
         static int vox_was;

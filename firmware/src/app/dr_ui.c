@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "call_log.h"
+#include "cp_tune.h"
 #include "cs_ui.h"
 #include "dr.h"
 #include "dv_cs.h"
@@ -132,9 +133,13 @@ static void use(void)
 {
     char ur[9], r1[9], r2[9], call[9], t[64], f[16];
     const struct rpt *r;
-    int m;
+    int m, left;
 
-    if (d.sel == 0) {                   /* DIRECT */
+    if (d.sel == 0) {                   /* DIRECT: the VFO's, or by hand the channel's */
+        if ((left = cp_tune_stay()) != 0) {
+            menu_ui_note(left == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+            return;                     /* on its way off or on to one: its route would go over this one */
+        }
         dr_access_clear();
         keep("CQCQCQ  ", "DIRECT  ", "DIRECT  ");
         menu_ui_note(tr(STR_DR_FROM_DIRECT));
@@ -150,6 +155,10 @@ static void use(void)
         format(t, sizeof t, tr(STR_DR_CANNOT_TUNE), r->call);
         menu_ui_note(t);
         return;
+    }
+    if ((left = cp_tune_leave(r->hz, RADIO_DV)) != 0) {     /* off a code plug channel first: this route wins */
+        menu_ui_note(left == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+        return;                         /* not off it: nothing of this one saved */
     }
     dr_access_set(r1, r->hz, (int32_t)r->duplex * (int32_t)r->offset_hz);
     keep(ur, r1, r2);

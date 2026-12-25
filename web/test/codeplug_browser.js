@@ -19,6 +19,9 @@ const cp = require('../codeplug.js');
 const ROOT = path.join(__dirname, '..', '..');
 const WEB = path.join(ROOT, 'web');
 const DATA = path.join(ROOT, 'crates', 'codeplug', 'tests', 'data');
+// the page's "Export to other radios"
+const EXPORTS = ['chirp.csv', 'Channel.CSV', 'TalkGroups.CSV', 'Zone.CSV', 'GD77_Channels.csv', 'GD77_Contacts.csv',
+  'GD77_TG_Lists.csv', 'GD77_Zones.csv', 'RPT.csv', 'export-report.txt'];
 
 // The dropped set: every vendor and ShackBox fixture, plus a junk file that
 // the page must recognise as "not recognised and left out". Fed one file at
@@ -136,11 +139,12 @@ function nodeBuild() {
   const unknownShown = await pg.evaluate(() => /junk\.csv/.test(document.getElementById('cp-report').textContent));
   assert.ok(unknownShown && want.counts.unknown === 1, 'junk.csv should be reported as left out');
 
-  // All five CSV links plus CODEPLUG.BIN are present, each a blob download.
+  // All five CSV links, CODEPLUG.BIN and the other programs' files are
+  // present, and nothing else, each a blob download.
   const links = await pg.evaluate(() =>
     Array.from(document.querySelectorAll('#cp-save a[download]')).map((a) => ({ name: a.getAttribute('download'), blob: a.href.startsWith('blob:') })));
   const names = links.map((l) => l.name).sort();
-  assert.deepStrictEqual(names, ['CHANNELS.CSV', 'CODEPLUG.BIN', 'DESTINATIONS.CSV', 'PEOPLE.CSV', 'RXGROUPS.CSV', 'ZONES.CSV'],
+  assert.deepStrictEqual(names, ['CHANNELS.CSV', 'CODEPLUG.BIN', 'DESTINATIONS.CSV', 'PEOPLE.CSV', 'RXGROUPS.CSV', 'ZONES.CSV'].concat(EXPORTS).sort(),
     'save links: ' + names.join(', '));
   assert.ok(links.every((l) => l.blob), 'every save link must be a blob: URL (built in the browser)');
 

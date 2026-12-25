@@ -60,6 +60,8 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_CWSKIM, STR_NAV_DIGI_CWSKIM_WHAT, P_CWSKIM },
     { STR_NAV_DIGI_WEFAX, STR_NAV_DIGI_WEFAX_WHAT, P_WEFAX },
     { STR_NAV_DIGI_JT9, STR_NAV_DIGI_JT9_WHAT, P_JT9 },
+    { STR_NAV_DIGI_BEACONS, STR_NAV_DIGI_BEACONS_WHAT, P_BEACONS },
+    { STR_NAV_DIGI_NWRSAME, STR_NAV_DIGI_NWRSAME_WHAT, P_NWRSAME },
     { STR_NAV_DIGI_XARA, STR_NAV_DIGI_XARA_WHAT, P_XARA },
     { STR_NAV_DIGI_HAMCLOCK, STR_NAV_DIGI_HAMCLOCK_WHAT, P_HAMCLOCK },
     { STR_NAV_DIGI_FREEDV, STR_NAV_DIGI_FREEDV_WHAT, P_FREEDV },
@@ -67,6 +69,9 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_ROUTE, STR_NAV_DIGI_ROUTE_WHAT, P_ROUTE },
     { STR_NAV_DIGI_P25TRUNK, STR_NAV_DIGI_P25TRUNK_WHAT, P_P25TRUNK },
     { STR_NAV_DIGI_PACKET, STR_NAV_DIGI_PACKET_WHAT, P_PACKET },
+    { STR_NAV_DIGI_SELCAL, STR_NAV_DIGI_SELCAL_WHAT, P_SELCAL },
+    { STR_NAV_DIGI_ALE, STR_NAV_DIGI_ALE_WHAT, P_ALE },
+    { STR_NAV_DIGI_DSC, STR_NAV_DIGI_DSC_WHAT, P_DSC },
     { STR_DVM_DPMR, STR_DVM_DPMR_WHAT, P_DPMR },
     { STR_NAV_DIGI_PROP, STR_NAV_DIGI_PROP_WHAT, P_PROP },
     { STR_NAV_DIGI_DXC, STR_NAV_DIGI_DXC_WHAT, P_DXC },
@@ -74,6 +79,9 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_AWARDS, STR_NAV_DIGI_AWARDS_WHAT, P_AWARDS },
     { STR_NAV_DIGI_MESSAGES, STR_NAV_DIGI_MESSAGES_WHAT, P_MESSAGES },
     { STR_NAV_DIGI_NETS, STR_NAV_DIGI_NETS_WHAT, P_NETS },
+    { STR_NAV_DIGI_WWV, STR_NAV_DIGI_WWV_WHAT, P_WWV },
+    { STR_NAV_DIGI_CODEPLUG, STR_NAV_DIGI_CODEPLUG_PICK, P_CODEPLUG },
+    { STR_NAV_DIGI_NETVOICE, STR_NAV_DIGI_NETVOICE_WHAT, P_NETVOICE },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -87,13 +95,13 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* maps, the sky and logs out in the field */
     { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_HAMCLOCK, P_CONTEST, P_FD, P_EMG, P_WEATHER },
     /* the operator's tools */
-    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_WWV, P_CODEPLUG, P_NONE, P_NONE },
     /* more decoders: the card apps' */
-    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_CUBESAT, P_PACKET, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_CUBESAT, P_PACKET, P_DSC, P_SELCAL, P_NWRSAME, P_ALE },
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
-    { P_FREEDV, P_DPMR, P_DR, P_RPTDIR, P_P25TRUNK, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+    { P_FREEDV, P_DPMR, P_NETVOICE, P_DR, P_RPTDIR, P_P25TRUNK, P_NONE, P_NONE, P_NONE, P_NONE },
     /* where to go, what is on, and what it counts for */
-    { P_MAP, P_ROUTE, P_PROP, P_DXC, P_AWARDS, P_MESSAGES, P_NETS, P_NONE, P_NONE, P_NONE },
+    { P_MAP, P_ROUTE, P_PROP, P_DXC, P_AWARDS, P_MESSAGES, P_NETS, P_BEACONS, P_NONE, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
@@ -247,6 +255,7 @@ const char *menu_nav_name(enum page p)
         [P_SETUP] = "SETUP WIZARD",
         [P_UPDATE] = "ONLINE UPDATE",
         [P_JS8] = "JS8",
+        [P_CODEPLUG] = "CODE PLUG",
         [P_CWSKIM] = "CW SKIM", [P_WEFAX] = "WEFAX", [P_JT9] = "JT9", [P_XARA] = "XARA",
         [P_HAMCLOCK] = "HAMCLOCK", [P_FREEDV] = "FREEDV", [P_MAP] = "MAP",
         [P_PROP] = "PROP",
@@ -258,6 +267,13 @@ const char *menu_nav_name(enum page p)
         [P_AWARDS] = "AWARDS",
         [P_MESSAGES] = "MESSAGES",
         [P_NETS] = "NETS",
+        [P_WWV] = "WWV",
+        [P_BEACONS] = "BEACONS",
+        [P_SELCAL] = "SELCAL",
+        [P_NWRSAME] = "NWR SAME",
+        [P_ALE] = "ALE",
+        [P_DSC] = "DSC",
+        [P_NETVOICE] = "NET VOICE",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";

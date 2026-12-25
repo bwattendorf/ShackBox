@@ -189,3 +189,15 @@ void tone_tag_short(const struct tone_cfg *c, char *buf, int n)
         tone_tag(c, buf, n);
     }
 }
+
+uint32_t tone_tx_id(const struct tone_cfg *c, int narrow, int digital)
+{
+    uint32_t id = 0x80000000u | (narrow ? 0x40000000u : 0);
+
+    if (digital || c->mode == TONE_OFF)
+        return id;
+    if (c->mode == TONE_DTCS)
+        return id | 0x20000000u | (c->dcs_inv ? 0x10000u : 0) | ((uint32_t)c->dcs & 0xFFFFu);
+    return id | 0x10000000u |
+           (c->ctcss >= 0 && c->ctcss < TONE_CTCSS_N ? tone_ctcss_dhz[c->ctcss] : 0xFFFFu);
+}

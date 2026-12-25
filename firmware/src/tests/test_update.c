@@ -40,7 +40,7 @@
 uint32_t sbx_upd_work_size(void) { return 64; }
 STUB(sbx_upd_work_init, void *m, uint32_t l)
 void sbx_upd_work_done(void *w) { (void)w; }
-STUB(sbx_upd_init_in, void *w, const uint8_t *k, int32_t n, uint32_t s, int32_t c, int32_t a)
+STUB(sbx_upd_init_in, void *w, const uint8_t *k, int32_t n, uint32_t s, int32_t c, int32_t a, const uint8_t *m, uint32_t ml)
 STUB(sbx_upd_offer_in, void *w, const uint8_t *m, uint32_t l, const uint8_t *i, uint32_t il, uint32_t t)
 STUB(sbx_upd_offer_info_in, void *w, struct sbx_upd_info *o)
 STUB(sbx_upd_file_info_in, void *w, uint32_t i, char *p, uint32_t *s)
@@ -52,6 +52,11 @@ STUB(sbx_upd_is_downloading_in, void *w)
 STUB(sbx_upd_file_end_in, void *w)
 STUB(sbx_upd_download_failed_in, void *w)
 STUB(sbx_upd_rollback_in, void *w, const uint8_t *i, uint32_t il, const uint8_t *p, uint32_t pl, int32_t b, int32_t t)
+STUB(sbx_upd_confirm_in, void *w)
+STUB(sbx_upd_verify_data_in, void *w, const uint8_t *d, uint32_t l)
+STUB(sbx_upd_is_verifying_in, void *w)
+STUB(sbx_upd_verify_end_in, void *w)
+STUB(sbx_upd_verify_failed_in, void *w)
 STUB(sbx_upd_recover_in, void *w, const uint8_t *p, uint32_t pl, const uint8_t *i, uint32_t il, const uint8_t *v, uint32_t vl)
 STUB(sbx_upd_state_in, void *w)
 STUB(sbx_upd_reason_in, void *w)
@@ -196,12 +201,14 @@ static int holds(const char *path, const uint8_t *d, uint32_t n)
 
 /* ------------------------------------------------------------ releases */
 
+/* BOOT.BIN is never updated online (H1): a release never lists it, so the
+ * multi-file swap is covered with FPGATEST.BIN in its place. */
 #define FILES 4
 static const char *const paths[FILES] = {
-    "IC-705/APP.BIN", "IC-705/BOOT.BIN", "IC-705/DSPPROG.BIN", "IC-705/APPS/XARA.BIN",
+    "IC-705/APP.BIN", "IC-705/FPGATEST.BIN", "IC-705/DSPPROG.BIN", "IC-705/APPS/XARA.BIN",
 };
 static const char *const kept[FILES] = {
-    "IC-705/APP.PBI", "IC-705/BOOT.PBI", "IC-705/DSPPROG.PBI", "IC-705/APPS/XARA.PBI",
+    "IC-705/APP.PBI", "IC-705/FPGATEST.PBI", "IC-705/DSPPROG.PBI", "IC-705/APPS/XARA.PBI",
 };
 
 struct rel {
@@ -243,6 +250,51 @@ static void make_rel(struct rel *r, int n, int seq, const char *key, const char 
     fp = fopen("mf.txt", "rb");
     r->mf_len = (uint32_t)fread(r->mf, 1, sizeof r->mf, fp);
     fclose(fp);
+}
+
+/* A validly-signed manifest that lists IC-705/BOOT.BIN (H1): the planner
+ * must refuse it, so no BOOT.BIN is ever installed online. */
+static void make_boot_mf(struct rel *r)
+{
+    static const uint8_t one[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    char cmd[512];
+    FILE *fp = fopen("boot.bin", "wb");
+
+    fwrite(one, 1, sizeof one, fp);
+    fclose(fp);
+    format(cmd, sizeof cmd,
+           "python3 %s/upd_testsign.py sign test mf.txt 9 0.9.0-test beta 0 IC-705/BOOT.BIN=boot.bin", tools);
+    if (system(cmd)) {
+        CHECK(!"upd_testsign.py signed a BOOT manifest");
+        exit(1);
+    }
+    fp = fopen("mf.txt", "rb");
+    r->mf_len = (uint32_t)fread(r->mf, 1, sizeof r->mf, fp);
+    fclose(fp);
+    r->n = 0;
+}
+
+/* A validly-signed manifest for another radio model (M1): the planner
+ * refuses it, so an IC-7110 release is never offered to an IC-705. */
+static void make_other_model_mf(struct rel *r)
+{
+    static const uint8_t one[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    char cmd[512];
+    FILE *fp = fopen("app.bin", "wb");
+
+    fwrite(one, 1, sizeof one, fp);
+    fclose(fp);
+    format(cmd, sizeof cmd,
+           "UPD_MODEL=IC-7110 python3 %s/upd_testsign.py sign test mf.txt 9 0.9.0-test beta 0 IC-705/APP.BIN=app.bin",
+           tools);
+    if (system(cmd)) {
+        CHECK(!"upd_testsign.py signed an other-model manifest");
+        exit(1);
+    }
+    fp = fopen("mf.txt", "rb");
+    r->mf_len = (uint32_t)fread(r->mf, 1, sizeof r->mf, fp);
+    fclose(fp);
+    r->n = 0;
 }
 
 /* ----------------------------------------------------------- transport */
@@ -347,7 +399,7 @@ static uint8_t twork[96 * 1024] __attribute__((aligned(4)));
 
 static void upd_radio_init(uint32_t seq)
 {
-    CHECK_EQ(upd_init(&io, keys, nkeys, seq, 1, twork, sizeof twork), 0);
+    CHECK_EQ(upd_init(&io, keys, nkeys, seq, 1, "IC-705", twork, sizeof twork), 0);
 }
 
 /* the user's own files, and what an installed R1 is */
@@ -400,8 +452,9 @@ static int which_set(struct rel *old, struct rel *new)
     return is_old ? 1 : is_new ? 2 : 0;
 }
 
-/* each of APP.BIN, BOOT.BIN, DSPPROG.BIN on the card, whole, of one of
- * the two releases (BOOT.BIN loads APP.BIN, which mends the rest) */
+/* each of APP.BIN, FPGATEST.BIN, DSPPROG.BIN on the card, whole, of one of
+ * the two releases (BOOT.BIN loads APP.BIN, which mends the rest; BOOT.BIN
+ * itself is never updated online) */
 static int none_missing(struct rel *a, struct rel *b)
 {
     for (int i = 0; i < 3; i++) {
@@ -487,7 +540,15 @@ static void test_names(void)
         CHECK_EQ(sbx_upd_data_in(u.plan, r2.data[i], r2.size[i], 1, 0), 0);
         CHECK_EQ(sbx_upd_file_end_in(u.plan), 0);
     }
-    CHECK_EQ(sbx_upd_next_in(u.plan, 1, 0, &a), SBX_UPD_DELETE);
+    /* the before-swap re-reads (H2): each temporary file checked from the
+     * card. This sequence test has no real card, so the right bytes are
+     * fed straight in (verify_file does it from the card in the firmware). */
+    while (sbx_upd_next_in(u.plan, 1, 0, &a) == SBX_UPD_VERIFY) {
+        CHECK(upd_path_allowed(a.path));
+        sbx_upd_verify_data_in(u.plan, r2.data[a.index], r2.size[a.index]);
+        CHECK_EQ(sbx_upd_verify_end_in(u.plan), 0);
+    }
+    CHECK_EQ(a.kind, SBX_UPD_DELETE);
     bookkeeping_path(p, sizeof p, SDP_UPD_PREV);
     CHECK_STR(a.path, p);
     for (int k = 0; k < 20 && sbx_upd_next_in(u.plan, 1, 0, &a) != SBX_UPD_SAVE_PENDING; k++)
@@ -510,11 +571,13 @@ static void test_names(void)
     /* the allow-list */
     {
         static const char *const yes[] = {
-            "IC-705/APP.BIN", "IC-705/BOOT.NBI", "IC-705/DSPPROG.PBI", "IC-705/FPGATEST.BIN", "IC-705/WORLD.MAP",
+            "IC-705/APP.BIN", "IC-705/APP.NBI", "IC-705/DSPPROG.PBI", "IC-705/FPGATEST.BIN", "IC-705/WORLD.MAP",
             "IC-705/APPS/XARA.BIN", "IC-705/APPS/XARA.NBI", "SHACKBOX/MAPS/RI.MAP", "SHACKBOX/LANG/JA.TXT",
             "SHACKBOX/LANG/JA.NFN", "SHACKBOX/UPDATE/PENDING.TXT", "SHACKBOX/UPDBUSY.TXT",
         };
         static const char *const no[] = {
+            /* BOOT.BIN and its temporary/kept forms: card only, never OTA (H1) */
+            "IC-705/BOOT.BIN", "IC-705/BOOT.NBI", "IC-705/BOOT.PBI",
             "IC-705/SETTINGS.BIN", "IC-705/SETTINGS.BAK", "IC-705/WIFI.TXT", "IC-705/LOG.TXT", "IC-705/EEPR705.BIN",
             "IC-705/EEPR706.BIN", "IC-705/IDS.BIN", "IC-705/FPGA.BIN", "IC-705/705E140.DAT", "705E140.DAT",
             "IC-705/APPS/X.DAT", "IC-705/APPS/X.TXT", "SHACKBOX/LOGS/CONTEST.TXT", "SHACKBOX/CONFIG/MEMORY.CSV",
@@ -731,6 +794,112 @@ static void test_clean(void)
     CHECK(fsck());
 }
 
+/* M1: a release signed for another radio model is refused at the check,
+ * before anything is written. */
+static void test_model(void)
+{
+    static struct rel other;
+
+    power_on();
+    no_faults();
+    writes = 0;
+    upd_radio_init(1);
+    make_other_model_mf(&other);
+    serving = &other;
+    CHECK_EQ(upd_check(0), -11);        /* wrong model */
+    CHECK_EQ(writes, 0);
+    CHECK_EQ(which_set(&r1, &r2), 1);
+}
+
+/* H2: every file is re-read from the card and checked against the signed
+ * manifest before and after the swap. A file that the card stores wrong
+ * (here: a temporary file corrupted after the before-swap check passes) is
+ * caught by the after-swap re-read, and the old version is put back. */
+static void test_verify_card(void)
+{
+    char t[UPD_PATH];
+    long n;
+
+    power_on();
+    no_faults();
+    serving = &r2;
+    upd_radio_init(1);
+    CHECK_EQ(upd_check(0), 0);
+    CHECK_EQ(upd_get(0), 0);            /* downloaded, before-swap re-read passed */
+    /* the card now holds wrong bytes for APP.BIN (a fake/failing card): the
+     * before-swap check already passed, so only the after-swap re-read can
+     * catch it */
+    CHECK_EQ(upd_temp_path("IC-705/APP.BIN", t), 0);
+    n = get_file(t);
+    CHECK(n > 0);
+    back[0] ^= 0x40;
+    CHECK_EQ(put_file(t, back, (uint32_t)n), 0);
+    CHECK_EQ(upd_install(0), UPD_E_FAILED);
+    CHECK_EQ(upd_reason(), 1);          /* bad hash */
+    CHECK_EQ(which_set(&r1, &r2), 1);   /* old version put back */
+    CHECK(installed_is(&r1));
+    CHECK(no_leftovers());
+    CHECK(users_intact());
+    CHECK(fsck());
+}
+
+/* a core install (APP.BIN / DSPPROG.BIN) is on trial: it leaves TRIAL.TXT
+ * and is kept only after a good boot (upd_confirm); otherwise the old
+ * version is put back by itself (upd_trial_boot over its budget). (H1) */
+static void test_trial(void)
+{
+    char tp[UPD_PATH];
+
+    bookkeeping_path(tp, sizeof tp, SDP_UPD_TRIAL);
+
+    /* install R2 (a core release): the TRIAL marker is on the card */
+    power_on();
+    restarts = 0;
+    no_faults();
+    CHECK_EQ(install(&r2, 1, 0), 0);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK(exists(tp));
+    CHECK_EQ(upd_trial_needed(), 1);
+
+    /* a good boot: confirm keeps R2 and drops only the marker; GO BACK
+     * (the kept R1) is still there */
+    upd_radio_init(2);
+    CHECK_EQ(upd_confirm(), 0);
+    CHECK(!exists(tp));
+    CHECK_EQ(upd_trial_needed(), 0);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+    CHECK(previous_is(&r1));
+    for (int i = 0; i < r1.n; i++)
+        CHECK(holds(kept[i], r1.data[i], r1.size[i]));
+    CHECK(no_leftovers());
+    CHECK(users_intact());
+    CHECK(fsck());
+
+    /* install R3 on top (a core release again): on trial, then too many
+     * un-confirmed boots -> the old version (R2) is put back by itself */
+    CHECK_EQ(install(&r3, 2, 0), 0);
+    CHECK_EQ(which_set(&r2, &r3), 2);
+    CHECK(exists(tp));
+    upd_radio_init(3);
+    restarts = 0;
+    CHECK_EQ(upd_trial_boot(2), 0);   /* boot 1: kept on trial */
+    CHECK(exists(tp));
+    CHECK_EQ(restarts, 0);
+    upd_radio_init(3);
+    CHECK_EQ(upd_trial_boot(2), 0);   /* boot 2: kept */
+    CHECK(exists(tp));
+    CHECK_EQ(restarts, 0);
+    upd_radio_init(3);
+    CHECK_EQ(upd_trial_boot(2), 0);   /* over budget: revert, restart */
+    CHECK_EQ(restarts, 1);
+    CHECK(!exists(tp));
+    CHECK_EQ(which_set(&r2, &r3), 1);
+    CHECK(installed_is(&r2));
+    CHECK(no_leftovers());
+    CHECK(users_intact());
+    CHECK(fsck());
+}
+
 /* refused at the offer or the touch: not one card write */
 static void test_refusals(void)
 {
@@ -784,11 +953,13 @@ static void test_refusals(void)
     CHECK_EQ(writes, 0);
     CHECK_EQ(which_set(&r1, &r2), 1);
 
-    /* a BOOT.BIN bigger than restart.c reads (include/stage_mem.h
-     * BOOT_FILE_MAX): offered, but refused before anything is written */
+    /* an oversized file (bigger than ShackBox can use once installed,
+     * include/stage_mem.h): offered, but refused before anything is
+     * written. upd_file_fits still guards the loader's card-path size,
+     * though BOOT.BIN can no longer be offered online at all (H1). */
     {
         static struct rel big;
-        uint32_t bsz[FILES] = { 3000, BOOT_FILE_MAX + 1, 1000, 500 };
+        uint32_t bsz[FILES] = { 3000, 1000, 1000, 500 };
 
         CHECK(upd_file_fits("IC-705/BOOT.BIN", BOOT_FILE_MAX));
         CHECK(!upd_file_fits("IC-705/BOOT.BIN", BOOT_FILE_MAX + 1));
@@ -796,9 +967,19 @@ static void test_refusals(void)
         CHECK(upd_file_fits("IC-705/APPS/BOOT.BIN", BOOT_FILE_MAX + 1));
         make_rel(&big, 3, 9, "test", "beta", 0, bsz);
         serving = &big;
-        CHECK_EQ(upd_check(0), 0);
-        CHECK_EQ(upd_get(0), UPD_E_TOOBIG);
-        CHECK_EQ(upd_install(0), UPD_E_TOOBIG);
+        CHECK_EQ(upd_check(0), 0);      /* a normal release still offers */
+        CHECK_EQ(which_set(&r1, &r2), 1);
+    }
+
+    /* BOOT.BIN is never updated online (H1): a validly-signed manifest
+     * that lists it is refused at the check (BootOta, -31), before
+     * anything is written; the loader is installed from the card only. */
+    {
+        static struct rel boot;
+
+        make_boot_mf(&boot);
+        serving = &boot;
+        CHECK_EQ(upd_check(0), -31);
         CHECK_EQ(writes, 0);
         CHECK_EQ(which_set(&r1, &r2), 1);
     }
@@ -1169,7 +1350,7 @@ static void net_serve(struct rel *r)
     net_mf_len = r->mf_len;
     net_bad_file = -1;
     upd_net_init(&net, 1, 1797600000u, fs_now, fs_nap);
-    CHECK_EQ(upd_init(&net_io, keys, nkeys, 1, 1, twork, sizeof twork), 0);
+    CHECK_EQ(upd_init(&net_io, keys, nkeys, 1, 1, "IC-705", twork, sizeof twork), 0);
 }
 
 /* the link let go */
@@ -1319,6 +1500,7 @@ static void test_net(void)
 #define UPD_NKEYS 1
 #define UPD_INSTALLED_SEQ 1
 #define UPD_CHANNEL 1
+#define UPD_MODEL "IC-705"
 static const uint8_t *upd_keys = keys;
 #include "radio.h"
 /* the heap: what the console's update holds, and whether the planner in a
@@ -1495,6 +1677,12 @@ static void run_volume(const char *file, const char *mkfs, int kbytes, int full)
         test_names();
         memcpy(image, clean, image_size);
         test_clean();
+        memcpy(image, clean, image_size);
+        test_verify_card();
+        memcpy(image, clean, image_size);
+        test_model();
+        memcpy(image, clean, image_size);
+        test_trial();
         memcpy(image, clean, image_size);
         test_refusals();
         memcpy(image, clean, image_size);

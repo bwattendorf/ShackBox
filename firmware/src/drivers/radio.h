@@ -4,13 +4,17 @@
 
 #include <stdint.h>
 
-/* the modes, in the order of the MODE screen: its page 1, the stock ones,
- * then page 2, the digital voice modes (ours: src/modes on the ARM, our
- * DSP program their front end): DV is D-STAR, NXDN48 NXDN-N (4800 bit/s), NXDN96 NXDN
- * (9600 bit/s), FDV FreeDV (700D, 700E or 1600: radio_fdv_mode) */
+/* the modes: the stock ones, then the digital voice modes (ours: src/modes
+ * on the ARM, our DSP program their front end): DV is D-STAR, NXDN48 NXDN-N
+ * (4800 bit/s), NXDN96 NXDN (9600 bit/s), FDV FreeDV (700D, 700E or 1600:
+ * radio_fdv_mode). RTTY-R (RTTY on the upper sideband, receive only) is
+ * appended, not next to RTTY, so beta.3's saved mode bytes (SETTINGS.BIN,
+ * the band stack, memories) and the kit's numbers (apps/kit/kit_radio.c)
+ * keep their values; radio_ui.c orders the MODE popup for display, so the
+ * enum order is not the screen order. */
 enum { RADIO_LSB, RADIO_USB, RADIO_CW, RADIO_CWR, RADIO_RTTY, RADIO_AM, RADIO_FM, RADIO_WFM,
        RADIO_DV, RADIO_DMR, RADIO_YSF, RADIO_P25, RADIO_M17, RADIO_NXDN48, RADIO_NXDN96,
-       RADIO_FDV, RADIO_MODES };
+       RADIO_RTTYR, RADIO_FDV, RADIO_MODES };
 
 /* a digital voice mode: received through FM's front end, demodulated and
  * decoded on the ARM, our DSP program its front end */
@@ -159,6 +163,10 @@ extern volatile int radio_want_xfc;
 extern volatile int radio_want_rit;         /* the offset, Hz; RADIO_RIT_NONE nothing asked */
 /* taken by radio_poll() once, then -1 again */
 extern volatile int radio_want_filter, radio_want_agc, radio_want_preamp;
+/* radio_request puts a radio_want_filter not taken yet here: asked before it,
+ * for where the radio was. Taken as that is (one asked since goes first), but
+ * dropped when the radio leaves a code plug channel, which the other is not */
+extern volatile int radio_filter_before;
 extern volatile int radio_want_nb, radio_want_nr, radio_want_notch;
 /* ours: 1 has the DSP send the carrier's IQ for the reference calibration
  * (src/dsp/fcal.c; scope_rx.h SCOPE_TAG_FCAL_*), 0 stops it */
@@ -268,7 +276,7 @@ extern volatile int radio_tx_digital;
  * in). Returns the samples taken, or -1 refused (not enabled, or source
  * 4 not selected). */
 #ifndef TX_AUDIO_ARM_ENABLED
-#define TX_AUDIO_ARM_ENABLED 0          /* 1 only after src/dsp/TX_AUDIO.md's bench checks pass */
+#define TX_AUDIO_ARM_ENABLED 1          /* on since the release candidate (Bruce, 2026-12-25); the checks: src/dsp/TX_AUDIO.md */
 #endif
 #define RADIO_TX_AUDIO_AUTO    -1
 #define RADIO_TX_AUDIO_MIC     0        /* the microphone */
@@ -392,6 +400,29 @@ int radio_scope_max_khz(void);           /* the widest span now */
  * for tx_guard source @src (the one that would key); a transmission is
  * refused then, and counted for the screen's note */
 extern const char *(*radio_tx_check)(int mode, int src);
+/* the app: what a key-up by tx_guard source @src in DV mode @mode would
+ * send now (app/cp_tune.h cp_tune_sends), 0 not known; a code plug
+ * channel's key-up is held to it (tx_guard.h tx_guard_cp_sends). Not set
+ * (the apps): never as such a channel says */
+extern uint32_t (*radio_tx_dv)(int mode, int src);
+/* On a code plug channel (tx_guard.h "A code plug channel"):
+ *   radio_cp_hand   set to 1 by whoever changes, for the operator, what a
+ *                   key-up sends (the tone, the FM filter, a DV code or
+ *                   destination, D-STAR's route), once it is set: the
+ *                   channel's from then on, until the next pick. Nothing
+ *                   on the VFO. The radio task takes it once not keyed
+ *   radio_cp_leave  the radio task calls it when the radio has left the
+ *                   channel, or a pick was not carried out: the operator's
+ *                   own settings back (app/cp_tune.c; app/cp_kit.c)
+ *   radio_dmr_cc    the DMR color codes decoded so far, counted, and the
+ *                   last (modes/dv_filter.h dvf_dmr_codes); not set: DMR
+ *                   is not decoded, so its color code never known free
+ *   radio_tx_cc     the app: the color code a DMR key-up would send now
+ *                   (app/cp_tune.h cp_tune_sends_cc); not set: not known */
+extern volatile int radio_cp_hand;
+extern void (*volatile radio_cp_leave)(void);
+extern uint32_t (*volatile radio_dmr_cc)(int *cc);
+extern int (*volatile radio_tx_cc)(void);
 /* Network Terminal mode (app/nt.h, docs/NET_TERMINAL.md), the radio task:
  * while radio_net_ptt is set, each PTT edge (1 pressed, 0 let go; the
  * microphone's or a Bluetooth headset's) goes to it and NOT to the

@@ -9,6 +9,8 @@ const char *hs_set_net_name(int net)
     case HSN_DMR: return "DMR";
     case HSN_YSF: return "YSF";
     case HSN_M17: return "M17";
+    case HSN_P25: return "P25";
+    case HSN_NXDN: return "NXDN";
     default:      return "DExtra";
     }
 }
@@ -116,9 +118,19 @@ const char *hs_set_field(struct settings *s, int f, const char *t)
         s->hsx_rx_hz = v;
         return 0;
     case HSF_TG:        /* a DMR talk group, 1..16776415 (hs_core.h hs_dmr_id_ok); "" none */
-        if (number(t, 16776415, &v))
-            return "a talk group: 1 to 16776415, or empty";
-        s->hsx_tg = v;
+        {                       /* "9990P": a private call to it, as some parrots want */
+            char d[12];
+            int priv = n > 1 && (t[n - 1] == 'P' || t[n - 1] == 'p');
+
+            if (n >= (int)sizeof d)
+                return "a talk group: 1 to 16776415, or empty";
+            memcpy(d, t, (unsigned)n + 1);
+            if (priv)
+                d[n - 1] = 0;
+            if (number(d, 16776415, &v) || (priv && !v))
+                return "a talk group: 1 to 16776415, or empty";
+            s->hsx_tg = v | (priv ? HSX_TG_PRIVATE : 0);
+        }
         return 0;
     }
     return "not typed";
@@ -158,7 +170,10 @@ int hs_set_tot_s(const struct settings *s)
 /* hs_net.c hs_net_of's rule, here so the core's view needs no task code */
 static int net_of(const struct settings *s)
 {
-    return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 ? s->hsx_net : HSN_DEXTRA;
+    return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 || s->hsx_net == HSN_P25 ||
+                   s->hsx_net == HSN_NXDN
+               ? s->hsx_net
+               : HSN_DEXTRA;
 }
 
 void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c)
@@ -213,9 +228,15 @@ void hs_set_next(struct settings *s, int f)
     }
     }
     switch (f) {
-    case HSF_NET:       /* 0 DExtra, then DMR, YSF, M17, back to DExtra */
-        s->hsx_net = s->hsx_net >= HSN_DMR && s->hsx_net < HSN_M17 ? (uint8_t)(s->hsx_net + 1) :
-                     s->hsx_net == HSN_M17 ? 0 : HSN_DMR;
+    case HSF_NET:       /* 0 DExtra, then DMR, YSF, M17, P25, NXDN, back to DExtra */
+        switch (s->hsx_net) {
+        case HSN_DMR:  s->hsx_net = HSN_YSF; break;
+        case HSN_YSF:  s->hsx_net = HSN_M17; break;
+        case HSN_M17:  s->hsx_net = HSN_P25; break;
+        case HSN_P25:  s->hsx_net = HSN_NXDN; break;
+        case HSN_NXDN: s->hsx_net = 0; break;           /* back to DExtra */
+        default:       s->hsx_net = HSN_DMR; break;      /* DExtra (0) -> DMR */
+        }
         break;
     case HSF_SLOT:
         s->hsx_slot = s->hsx_slot == 1 ? 2 : 1;
@@ -294,8 +315,8 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         format(out, size, "%s", s->hsx_pos == 1 ? "GPS" : "NONE");
         return;
     case HSF_TG:
-        if (s->hsx_tg && s->hsx_tg <= 16776415)
-            format(out, size, "%lu", (unsigned long)s->hsx_tg);
+        if (settings_hsx_tg_id(s) && settings_hsx_tg_id(s) <= 16776415)
+            format(out, size, "%lu%s", (unsigned long)settings_hsx_tg_id(s), settings_hsx_tg_private(s) ? "P" : "");
         else
             format(out, size, "%s", "(none)");
         return;

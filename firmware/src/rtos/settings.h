@@ -363,7 +363,8 @@ struct settings {
     uint8_t hsx_relay;                  /* 466: exactly 1: RF calls to the network */
     uint8_t hsx_rf_tx;                  /* 467: exactly 1: network calls asked on the air (bench lock still holds) */
     uint32_t hsx_rx_hz;                 /* 468: the simplex frequency the handheld uses; 0 not set */
-    uint32_t hsx_tg;                    /* 472: DMR talk group for calls from other modes; 0 none */
+    uint32_t hsx_tg;                    /* 472: DMR talk group for calls from other modes and Terminal; 0 none;
+                                           HSX_TG_PRIVATE set: a private call to that ID (a parrot's) */
     uint8_t hsx_cc;                     /* 476: DMR colour code 1..15; else 1 */
     uint8_t hsx_essid;                  /* 477: the DMR hotspot ID's suffix 0..99; else 0 */
     uint8_t hsx_tx_mode;                /* 478: HSM_* network calls go on the air in; else DMR */
@@ -635,10 +636,16 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..932: free, saved as 0. Kept for the branches that take bytes
-     * after VOX's (dsbsq): each takes its bytes from this padding at its
-     * merge, so the bytes below never move */
-    uint8_t pad900[33];
+    uint8_t pad900[24];                 /* 900..923: free, saved as 0 */
+    /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
+     * CRC-32 of it 924, its number 928 (0, every file before it and a
+     * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if
+     * it is there and still the same; every other field in the file is the
+     * operator's own, never the channel's (settings_card). settings_set
+     * never takes them from its copy, a settings copy loaded neither */
+    uint32_t cp_crc;
+    uint16_t cp_ch;
+    uint8_t pad930[3];                  /* 930..932: free, saved as 0 */
     /* 933 SET > Display > Language (app/lang_card.h): exactly
      * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
      * anything else (every file before it, a reset, another branch's
@@ -707,6 +714,15 @@ static inline int settings_hw_wdt_on(const struct settings *s)
  * branch's byte and no older file (hs-transcode's own had 1 at 864) can
  * turn on a path that puts transcoded calls on the air */
 #define HSX_XCODE_ON 0x5A
+#define HSX_TG_PRIVATE 0x80000000u      /* older firmware reads it as out of range: none */
+static inline uint32_t settings_hsx_tg_id(const struct settings *s)
+{
+    return s->hsx_tg & ~HSX_TG_PRIVATE;
+}
+static inline int settings_hsx_tg_private(const struct settings *s)
+{
+    return (s->hsx_tg & HSX_TG_PRIVATE) != 0;
+}
 static inline int settings_hsx_xcode_on(const struct settings *s)
 {
     return s->hsx_xcode == HSX_XCODE_ON;
@@ -723,6 +739,11 @@ void settings_load(void);
 /* any task: 1 once settings_load has read the card (its file, or the
  * defaults for none) and the settings hold it; 0 before, and with no card */
 int settings_ready(void);
+/* any task's, or 0: the settings as the file is to have them, called on the
+ * copy about to be written (never in one loaded: settings_held), in a
+ * critical section. app/cp_tune.c's: on a code plug channel the operator's
+ * own, not the channel's */
+extern void (*volatile settings_card)(struct settings *s);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */

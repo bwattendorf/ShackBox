@@ -10,6 +10,7 @@
 #include "page_mem.h"
 #include "popup.h"
 #include "radio.h"
+#include "stn_touch.h"
 #include "radio_ui.h"
 #include "theme.h"
 #include "wspr_rx.h"
@@ -117,6 +118,25 @@ static uint32_t row_mc(int r)
     struct sbx_marschat_msg m;
 
     return wspr_rx_mc_msg(r, &m) ? 0 : m.id;
+}
+
+/* a spot held (a touch picks it): its station. MarsChat's messages carry
+ * no callsign: nothing there */
+static int pick_row(intptr_t r, struct stn_open *o)
+{
+    uint32_t s = f.chat ? 0 : row_seq((int)r);
+    struct wspr_spot x;
+
+    if (!s || wspr_rx_spot(s - 1, &x))
+        return 0;
+    lv_snprintf(o->q.call, sizeof o->q.call, "%s", x.call);
+    lv_snprintf(o->q.grid, sizeof o->q.grid, "%s", x.grid);
+    lv_snprintf(o->h.mode, sizeof o->h.mode, "WSPR");
+    o->h.have = o->h.has_snr = 1;
+    o->h.snr = x.snr_db;
+    o->h.hz = x.dial_hz ? x.dial_hz + (uint32_t)(x.freq_dhz / 10) : 0;
+    o->h.ago_s = stn_slot_ago(x.slot_s);
+    return 1;
 }
 
 static void on_row(lv_event_t *e)
@@ -337,6 +357,7 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+        stn_touch(b, STN_HOLD, pick_row, r);
         f.row[r] = b;
         f.time[r] = cell(b, &ui_font_semi_12, UI_DIM, LV_ALIGN_LEFT_MID, 6);           /* UTC hh:mm */
         f.snr[r] = cell(b, &ui_font_semi_12, UI_DIM, LV_ALIGN_RIGHT_MID, -(w - 78));   /* "-23 dB" */

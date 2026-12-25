@@ -2,13 +2,13 @@ channels:7: 41 value dropped
 Summary { channels: 6, dests: 0, group_members: 0, zone_members: 6, people: 0, refused: 0, notes: 1, rx_only: 0, merged: 0 }
 ==> CHANNELS.CSV
 # ShackBox code plug: channels (docs/CODEPLUG.md)
-CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
-1,Simplex,,FM,146.520,,,,,,,,,,,,
-2,Rpt Tone,,FM,145.330,144.730,,,,,,100.0,,,,,
-3,Rpt TSQL,,FM,147.000,147.600,,,,,,123.0,123.0,,,,
-4,DTCS NR,,NFM,146.550,,,,,,,D754N,D754I,,,,
-5,DStar RPT,,DV,439.000,434.000,,CQCQCQ,,Q1ABC  B,Q1ABC  G,,,,,,
-6,AO Bird,,FM,145.960,435.250,,,,,,67.0,,,,,
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT,TXRULE
+1,Simplex,,FM,146.520,,,,,,,,,,,,,
+2,Rpt Tone,,FM,145.330,144.730,,,,,,100.0,,,,,,
+3,Rpt TSQL,,FM,147.000,147.600,,,,,,123.0,123.0,,,,,
+4,DTCS NR,,NFM,146.550,,,,,,,D754N,D754I,,,,,
+5,DStar RPT,,DV,439.000,434.000,,CQCQCQ,,Q1ABC  B,Q1ABC  G,,,,,,,
+6,AO Bird,,FM,145.960,435.250,,,,,,67.0,,,,,,
 ==> DESTINATIONS.CSV
 # ShackBox code plug: destinations (talk groups, reflectors, rooms)
 NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT

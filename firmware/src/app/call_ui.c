@@ -8,6 +8,9 @@
  *   NXDN       the IDs (no database: NXDN IDs are the network's own)
  *   YSF, M17   the callsigns sent
  *   D-STAR     MY / its suffix, UR, the repeaters, the slow-data message
+ *
+ * and what is still open then (a callsign mode's name and place, an ID that
+ * is not in the database) from the one station look-up (stn_card.h).
  */
 #include "FreeRTOS.h"
 #include "task.h"
@@ -16,12 +19,17 @@
 #include "call_ui.h"
 #include "dials.h"
 #include "ids.h"
+#include "cp_call.h"
 #include "keys.h"
 #include "layout.h"
 #include "popup.h"
 #include "scope.h"
 #include "settings.h"
 #include "softkeys.h"
+#include "stn_guard.h"
+#include "stn_touch.h"
+#include "stn_card.h"
+#include "stn_heard.h"
 #include "theme.h"
 #include "lang.h"
 #include "radio.h"
@@ -83,6 +91,83 @@ static void join(char *out, int size, const char *b)
         lv_snprintf(out + n, size - n, "%s%s", n ? ", " : "", b);
 }
 
+/* @e's caller as a question for the station look-up */
+static void caller_of(const struct call_entry *e, struct stn_q *q)
+{
+    lv_memzero(q, sizeof *q);
+    if (e->have_ids) {
+        q->id = e->src;
+        q->id_kind = e->mode == CALL_P25 ? STN_ID_P25 : e->mode == CALL_DMR ? STN_ID_DMR : STN_ID_NXDN;
+    } else {
+        lv_snprintf(q->call, sizeof q->call, "%s", e->text[CALL_T_SRC]);
+    }
+}
+
+/* what the call and the ID database leave open in @d, from the station
+ * look-up; a D-STAR message stays where it is */
+static void from_lookup(const struct call_entry *e, struct desc *d)
+{
+    struct stn_q q;
+    struct stn_info i;
+
+    if (e->mode == CALL_FDV || (d->place[0] && !d->place_msg && d->name[0]))
+        return;
+    caller_of(e, &q);
+    if (!q.id && !q.call[0])
+        return;
+    (void)stn_ask(&q, 0, &i);
+    if (e->have_ids && i.call[0] && !d->sub[0]) {
+        lv_snprintf(d->caller, sizeof d->caller, "%s", i.call);
+        lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
+    }
+    if (i.name[0] && (!d->name[0] || d->name[0] == '/')) {      /* D-STAR: "/ 705", the suffix, after it */
+        char sfx[8];
+
+        lv_snprintf(sfx, sizeof sfx, "%s", d->name);
+        lv_snprintf(d->name, sizeof d->name, "%s%s%s", i.name, sfx[0] ? " " : "", sfx);
+    }
+    if (!d->place[0]) {
+        join(d->place, sizeof d->place, i.city);
+        join(d->place, sizeof d->place, i.state);
+        join(d->place, sizeof d->place, i.country);
+    }
+}
+
+/* a call's RADIO_* mode (CALL_* is the DSP's) */
+static int radio_of(int mode)
+{
+    switch (mode) {
+    case CALL_DSTAR:  return RADIO_DV;
+    case CALL_DMR:    return RADIO_DMR;
+    case CALL_YSF:    return RADIO_YSF;
+    case CALL_P25:    return RADIO_P25;
+    case CALL_M17:    return RADIO_M17;
+    case CALL_NXDN48: return RADIO_NXDN48;
+    default:          return RADIO_NXDN96;
+    }
+}
+
+/* the code plug's word on the caller (cp_call.h: its own contact, then
+ * its people): CPW_*; CPW_YES with the callsign, name and place in @d (a
+ * name or place @d has already, the D-STAR suffix or message, kept) */
+static int from_codeplug(const struct call_entry *e, struct desc *d)
+{
+    struct cp_who w;
+    int id = e->mode == CALL_DMR || e->mode == CALL_P25 || e->mode == CALL_NXDN48 || e->mode == CALL_NXDN96;
+    int r = cp_call_get(radio_of(e->mode), id ? e->src : 0, id ? "" : e->text[CALL_T_SRC], &w);
+
+    if (r == CPW_YES) {
+        char sfx[sizeof d->name];
+
+        lv_snprintf(sfx, sizeof sfx, "%s", d->name);
+        lv_snprintf(d->caller, sizeof d->caller, "%s", w.call);
+        lv_snprintf(d->name, sizeof d->name, "%s%s%s", w.name, w.name[0] && sfx[0] ? "  " : "", sfx);
+        if (!d->place[0])
+            lv_snprintf(d->place, sizeof d->place, "%s", w.place);
+    }
+    return r;
+}
+
 static void describe(const struct call_entry *e, struct desc *d)
 {
     const char (*t)[CALL_TEXT_MAX + 1] = e->text;
@@ -97,7 +182,20 @@ static void describe(const struct call_entry *e, struct desc *d)
 
         if (!e->have_ids)
             break;
-        if (e->src && e->mode != CALL_NXDN48 && e->mode != CALL_NXDN96 && lookup(e->src, &in)) {
+        int cp = e->src ? from_codeplug(e, d) : CPW_NO;
+
+        if (cp == CPW_YES) {
+            lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
+        } else if (cp != CPW_IDS && e->src) {
+            /* not in the code plug (or not yet): what the call sends, its
+             * talker alias, else the ID; IDS.BIN is not asked */
+            if (t[CALL_T_ALIAS][0]) {
+                lv_snprintf(d->caller, sizeof d->caller, "%s", t[CALL_T_ALIAS]);
+                lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
+            } else {
+                lv_snprintf(d->caller, sizeof d->caller, "%lu", (unsigned long)e->src);
+            }
+        } else if (e->src && e->mode != CALL_NXDN48 && e->mode != CALL_NXDN96 && lookup(e->src, &in)) {
             lv_snprintf(d->caller, sizeof d->caller, "%s", in.callsign);
             lv_snprintf(d->sub, sizeof d->sub, tr(STR_CALL_ID), (unsigned long)e->src);
             lv_snprintf(d->name, sizeof d->name, "%s", in.name);
@@ -112,6 +210,15 @@ static void describe(const struct call_entry *e, struct desc *d)
         else
             lv_snprintf(d->dst, sizeof d->dst, e->flags & CALL_GROUP ? tr(STR_CALL_TG) : ARROW " %lu",
                         (unsigned long)e->dst);
+        {
+            char tg[17];                /* the talk group's name, from the code plug's destinations */
+
+            if ((e->flags & (CALL_GROUP | CALL_ALL)) == CALL_GROUP && cp_call_tg(radio_of(e->mode), e->dst, tg)) {
+                int n = lv_strlen(d->dst);
+
+                lv_snprintf(d->dst + n, sizeof d->dst - n, " %s", tg);
+            }
+        }
         if (e->mode == CALL_DMR)
             lv_snprintf(d->extra, sizeof d->extra, "TS%d " DOT " CC%d", e->x1, e->x2);
         else if (e->mode == CALL_P25)
@@ -137,6 +244,8 @@ static void describe(const struct call_entry *e, struct desc *d)
             lv_snprintf(d->place, sizeof d->place, "\"%s\"", t[CALL_T_MSG]);
             d->place_msg = 1;
         }
+        if (t[CALL_T_SRC][0])
+            (void)from_codeplug(e, d);  /* the station's name and place, MY as sent kept if not found */
         break;
     default: {                          /* YSF, M17: the callsigns; FreeDV's text */
         const char *s = t[CALL_T_DST];
@@ -146,6 +255,8 @@ static void describe(const struct call_entry *e, struct desc *d)
         lv_snprintf(d->caller, sizeof d->caller, "%s", t[CALL_T_SRC]);
         /* YSF's "**********" is everyone, as M17's "ALL" */
         lv_snprintf(d->dst, sizeof d->dst, "%s", t[CALL_T_DST][0] && !*s ? tr(STR_CALL_ALL) : t[CALL_T_DST]);
+        if ((e->mode == CALL_YSF || e->mode == CALL_M17) && t[CALL_T_SRC][0])
+            (void)from_codeplug(e, d);
         break;
     }
     }
@@ -154,6 +265,7 @@ static void describe(const struct call_entry *e, struct desc *d)
 
         lv_snprintf(d->extra + n, sizeof d->extra - n, tr(STR_CALL_ENC), n ? "  " : "");
     }
+    from_lookup(e, d);
 }
 
 /* "0:12", "12:05", "1:02:03" */
@@ -239,6 +351,38 @@ static void on_call_tap(lv_event_t *e)
     call_ui_history_open();
 }
 
+/* the station page's question for @e's caller; when it was heard with it */
+static int station_of(const struct call_entry *e, struct stn_open *o)
+{
+    struct settings s;
+    struct desc d;
+
+    if (e->mode == CALL_FDV)
+        return 0;                       /* free text, no callsign of its own */
+    caller_of(e, &o->q);
+    if (!o->q.id && !o->q.call[0])
+        return 0;
+    settings_get(&s);
+    describe(e, &d);
+    o->h.have = 1;
+    if (e->start == s.starts)
+        o->h.ago_s = now_ms() / 1000 - e->at_s;
+    o->h.hz = e->hz;
+    lv_snprintf(o->h.mode, sizeof o->h.mode, "%s", mode_name(e->mode));
+    lv_snprintf(o->h.text, sizeof o->h.text, "%s", d.dst);
+    return 1;
+}
+
+static struct call_entry live;          /* the call on show, for its touch */
+static int live_on;
+
+/* the call on show, held: its station (a tap opens the history) */
+static int pick_live(intptr_t user, struct stn_open *o)
+{
+    (void)user;
+    return live_on ? station_of(&live, o) : 0;
+}
+
 /* ------------------------------------------------------------ the line and the card */
 
 /* The line: two, one on show at a time, never over anything else.
@@ -292,6 +436,8 @@ void call_ui_attach(lv_obj_t *screen)
 
     lv_memzero(lines, sizeof lines);
     lv_memzero(&card, sizeof card);
+    stn_sending_also(stn_own_sending);
+    stn_ui_heard_from(stn_heard_fill);  /* what ShackBox remembers of a station, for its page */
     line_side = ui_layout_find("call_side");
     line_scope = sc;
     tx_row = ui_layout_find("tx_row");
@@ -302,6 +448,7 @@ void call_ui_attach(lv_obj_t *screen)
         o = l->box = ui_box(line_side, 0, 0, w, h);
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(o, on_call_tap, LV_EVENT_CLICKED, 0);
+        stn_touch(o, STN_HOLD, pick_live, 0);
         l->caller = ui_text(o, &ui_font_bold_16, UI_FG, "");
         one_line(l->caller, w - 44);
         l->time = ui_text(o, &ui_font_semi_14, UI_GREEN, "");
@@ -322,6 +469,7 @@ void call_ui_attach(lv_obj_t *screen)
         o = l->box = ui_box(mid, 0, 0, w, UI_SCOPE_HEAD_H);
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(o, on_call_tap, LV_EVENT_CLICKED, 0);
+        stn_touch(o, STN_HOLD, pick_live, 0);
         row = ui_box(o, 0, 0, w - 64, UI_SCOPE_HEAD_H);     /* the mode at the right end */
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -343,6 +491,7 @@ void call_ui_attach(lv_obj_t *screen)
         ui_panel_style(o, 8, UI_PANEL, UI_PANEL_HI, 0x2E6E86);
         lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(o, on_call_tap, LV_EVENT_CLICKED, 0);
+        stn_touch(o, STN_HOLD, pick_live, 0);
         card.caller = ui_text(o, &ui_font_bold_28, UI_FG, "");
         lv_obj_set_pos(card.caller, 12, 4);
         card.sub = ui_text(o, &ui_font_semi_12, UI_DIM, "");
@@ -446,6 +595,22 @@ static struct {
     lv_obj_t *caller, *name, *place, *k[7], *v[7];
 } pg;
 
+/* the history's row held, its STATION key, the details' callsign */
+static int pick_row(intptr_t r, struct stn_open *o)
+{
+    struct call_entry e;
+
+    return call_log_get(pg.top + (int)r, &e) ? station_of(&e, o) : 0;
+}
+
+static int pick_sel(intptr_t user, struct stn_open *o)
+{
+    struct call_entry e;
+
+    (void)user;
+    return call_log_get(pg.sel, &e) ? station_of(&e, o) : 0;
+}
+
 static void page_close(void)
 {
     if (pg.root)
@@ -481,7 +646,11 @@ static void list_move(int by)
 
 static void on_key(int i)
 {
-    if (pg.detail) {                    /* <  >  ...  BACK */
+    if (i == 4) {                       /* STATION: the one chosen */
+        stn_pick_open(pick_sel, 0);
+        return;
+    }
+    if (pg.detail) {                    /* <  >  ...  STATION  BACK */
         if (i == 0)
             list_move(-1);
         else if (i == 1)
@@ -490,7 +659,7 @@ static void on_key(int i)
             go(W_LIST);
         return;
     }
-    switch (i) {                        /* up  down  DETAIL  CLEAR  -  BACK */
+    switch (i) {                        /* up  down  DETAIL  CLEAR  STATION  BACK */
     case 0: list_move(-1); break;
     case 1: list_move(1); break;
     case 2:
@@ -581,6 +750,7 @@ static void page_build(int detail)
             lv_obj_set_style_bg_color(b, ui_c(0x1C3A5A), 0);
             lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
+            stn_touch(b, STN_HOLD, pick_row, r);
             pg.row[r].box = b;
             pg.row[r].ago = cell(b, &ui_font_semi_14, UI_DIM, C_AGO, C_MODE - C_AGO - 4);
             pg.row[r].mode = cell(b, &ui_font_semi_14, UI_CYAN, C_MODE, C_CALLER - C_MODE - 4);
@@ -595,12 +765,12 @@ static void page_build(int detail)
         ui_softkeys_font(pg.keys, 1, &ui_font_bold_28);
         ui_softkeys_set(pg.keys, 2, tr(STR_CALL_DETAIL), 0, false);
         ui_softkeys_set(pg.keys, 3, tr(STR_CALL_CLEAR), 0, false);
-        ui_softkeys_set(pg.keys, 4, "", 0, false);
-        ui_softkeys_enable(pg.keys, 4, false);
+        ui_softkeys_set(pg.keys, 4, tr(STR_STN_INFO_KEY), 0, false);
         ui_softkeys_return(pg.keys, 5);       /* BACK */
     } else {
         pg.caller = ui_text(pg.root, &ui_font_bold_28, UI_FG, "");
         lv_obj_set_pos(pg.caller, 12, 52);
+        stn_touch(pg.caller, STN_TAP, pick_sel, 0);
         pg.name = ui_text(pg.root, &ui_font_bold_16, UI_FG, "");
         lv_obj_set_pos(pg.name, 200, 54);
         pg.place = ui_text(pg.root, &ui_font_semi_12, UI_DIM, "");
@@ -617,7 +787,8 @@ static void page_build(int detail)
         ui_softkeys_set(pg.keys, 1, "\xE2\x96\xB6", 0, false);    /* the older */
         ui_softkeys_font(pg.keys, 0, &ui_font_bold_28);
         ui_softkeys_font(pg.keys, 1, &ui_font_bold_28);
-        for (int i = 2; i < 5; i++) {
+        ui_softkeys_set(pg.keys, 4, tr(STR_STN_INFO_KEY), 0, false);
+        for (int i = 2; i < 4; i++) {
             ui_softkeys_set(pg.keys, i, "", 0, false);
             ui_softkeys_enable(pg.keys, i, false);
         }
@@ -743,6 +914,8 @@ int call_ui_input(const struct input_event *e)
         return 1;
     }
     if (e->type == INPUT_KEY && e->id == KEY_EXIT) {
+        if (ui_popup_is_open())
+            return 0;                   /* the station page over this one: EXIT is its (radio_ui.c) */
         if (e->value)
             go(pg.detail ? W_LIST : W_CLOSE);
         return 1;
@@ -836,8 +1009,10 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
 
     on = dv && mode != CALL_SHOW_OFF && (c.have_ids || c.text[CALL_T_SRC][0]) &&
          (c.active || now - c.last_ms < HOLD_MS);
+    live_on = on;
     if (on) {
         call_log_make(&c, hz, peak, &e);
+        live = e;
         describe(&e, &d);
         duration(t, sizeof t, ((c.active ? now : c.last_ms) - c.start_ms) / 1000);
         if (mode == CALL_SHOW_CARD && card.box)

@@ -1,0 +1,10 @@
+[package]
+name = "nwrsame"
+description = "no_std NOAA Weather Radio SAME / EAS (47 CFR 11.31) receive for ShackBox: AFSK demodulator, 2-of-3 burst voting, ZCZC header and NNNN end-of-message parsing, 1050 Hz attention tone and a county filter"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

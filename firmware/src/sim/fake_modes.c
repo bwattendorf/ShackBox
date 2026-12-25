@@ -31,6 +31,7 @@
 #include "ardop.h"
 #include "shackbox_pocsag.h"
 #include "shackbox_traffic.h"
+#include "shackbox_wwv.h"
 #include "shackbox_aprsfreq.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
@@ -46,6 +47,8 @@
 #include "shackbox_hellt.h"
 #include "shackbox_marschat.h"
 #include "shackbox_navtex.h"
+#include "shackbox_selcal.h"
+#include "shackbox_dsc.h"
 #include "shackbox_olivia.h"
 #include "shackbox_radar.h"
 #include "shackbox_rtty.h"
@@ -1459,6 +1462,183 @@ int sbx_acars_take(struct sbx_acars_msg *m, char *text, int cap)
     return 1;
 }
 
+/* ------------------------------------------------------------ SELCAL */
+
+/* made-up SELCAL codes (SELCAL-16 designation characters), a few seconds
+ * apart, so the simulator's page shows something; nothing real */
+static const char *const SELCAL_HEARD[] = { "ABCD", "JKPS", "KMGQ" };
+#define SELCAL_N ((int)(sizeof SELCAL_HEARD / sizeof SELCAL_HEARD[0]))
+
+static uint32_t sc_next, sc_seq;
+static int sc_i, sc_on, sc_tones, sc_have_target;
+static char sc_target[4];
+
+int sbx_selcal_init(int tones, int rate_hz)
+{
+    if ((tones != 16 && tones != 32) || rate_hz < 4000 || rate_hz > 96000)
+        return -1;
+    sc_tones = tones;
+    sc_i = 0;
+    sc_on = 1;
+    sc_have_target = 0;
+    sc_next = sim_ms + 2000;
+    return 0;
+}
+
+int sbx_selcal_set_target(const char *code)
+{
+    if (!code) {
+        sc_have_target = 0;
+        return 0;
+    }
+    for (int i = 0; i < 4; i++) {
+        char c = code[i];
+
+        if (c >= 'a' && c <= 'z')
+            c = (char)(c - 32);
+        sc_target[i] = c;
+    }
+    sc_have_target = 1;
+    return 0;
+}
+
+void sbx_selcal_push(const int16_t *x, int n)
+{
+}
+
+void sbx_selcal_flush(void)
+{
+}
+
+void sbx_selcal_counts(struct sbx_selcal_counts *out)
+{
+    memset(out, 0, sizeof *out);
+    out->codes = (uint32_t)sc_i;
+    out->pulses = (uint32_t)sc_i * 2u;
+    for (int i = 0; i < sc_i; i++)
+        if (sc_have_target && !memcmp(SELCAL_HEARD[i], sc_target, 4))
+            out->targets++;
+}
+
+int sbx_selcal_take(struct sbx_selcal_code *out)
+{
+    if (!sc_on || sc_i >= SELCAL_N || (int32_t)(sim_ms - sc_next) < 0)
+        return 0;
+    memset(out, 0, sizeof *out);
+    for (int i = 0; i < 4; i++)
+        out->code[i] = SELCAL_HEARD[sc_i][i];
+    out->code[4] = 0;
+    out->is_target = sc_have_target && !memcmp(SELCAL_HEARD[sc_i], sc_target, 4) ? 1 : 0;
+    out->seq = ++sc_seq;
+    sc_i++;
+    sc_next = sim_ms + 2500;
+    return 1;
+}
+
+/* ------------------------------------------------------------ DSC */
+
+/* made-up marine DSC calls (ship MMSIs 316/338.., no real vessel), a few
+ * seconds apart: a distress (sinking, a position and time off New
+ * England), an individual routine telephony call, an all-ships safety
+ * call, and a group call. The sim keeps no decoder; it hands these over. */
+static const struct {
+    uint8_t format, category, nature;
+    uint8_t self_id[9];
+    int has_address;
+    uint8_t address[9];
+    int position;                       /* 1 valid, 2 none-sent, 0 none */
+    uint8_t quadrant, lat_deg, lat_min, lon_min;
+    uint16_t lon_deg;
+    int have_time;
+    uint8_t hour, minute, tc1, tc2, eos;
+    uint8_t msg[4];
+    int msg_len;
+} DSC_SIM[] = {
+    { 112, 112, 105, { 3, 1, 6, 1, 2, 3, 4, 5, 6 }, 0, { 0 }, 1, 1, 41, 18, 42, 70, 1, 14, 32, 126, 255, 127,
+      { 0 }, 0 },
+    { 120, 100, 255, { 3, 3, 8, 6, 5, 4, 3, 2, 1 }, 1, { 3, 1, 6, 1, 2, 3, 4, 5, 6 }, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      100, 126, 117, { 21, 87 }, 2 },
+    { 116, 108, 255, { 3, 6, 6, 1, 1, 1, 2, 2, 2 }, 0, { 0 }, 0, 0, 0, 0, 0, 0, 0, 0, 0, 104, 126, 127, { 0 }, 0 },
+    { 114, 100, 255, { 3, 3, 8, 9, 9, 0, 0, 0, 0 }, 1, { 0, 3, 1, 6, 0, 0, 0, 0, 0 }, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+      103, 126, 127, { 0 }, 0 },
+};
+#define DSC_N ((int)(sizeof DSC_SIM / sizeof DSC_SIM[0]))
+
+static int dsc_work, dsc_on, dsc_i;
+static uint32_t dsc_next, dsc_seq;
+
+uint32_t sbx_dsc_work_size(void) { return 64; }
+int sbx_dsc_work_init(void *mem, uint32_t len)
+{
+    if (!mem)
+        return -1;
+    if (len < 64)
+        return -2;
+    if (dsc_work)
+        return -3;
+    dsc_work = 1;
+    return 0;
+}
+void sbx_dsc_work_done(void) { dsc_work = 0; dsc_on = 0; }
+
+int sbx_dsc_rx_init(int channel, int rate_hz, int center_hz)
+{
+    if ((channel != SBX_DSC_MF && channel != SBX_DSC_VHF) || rate_hz <= 0 || center_hz <= 0)
+        return -1;
+    dsc_i = 0;
+    dsc_on = 1;
+    dsc_next = sim_ms + 2500;
+    return 0;
+}
+
+void sbx_dsc_rx_push(const int16_t *x, int n) { (void)x; (void)n; }
+
+int sbx_dsc_rx_poll(struct sbx_dsc_call *out)
+{
+    int k;
+
+    if (!dsc_on || dsc_i >= DSC_N || (int32_t)(sim_ms - dsc_next) < 0)
+        return 0;
+    memset(out, 0, sizeof *out);
+    out->format = DSC_SIM[dsc_i].format;
+    out->category = DSC_SIM[dsc_i].category;
+    out->nature = DSC_SIM[dsc_i].nature;
+    out->has_self_id = 1;
+    memcpy(out->self_id, DSC_SIM[dsc_i].self_id, 9);
+    if (DSC_SIM[dsc_i].has_address) {
+        out->has_address = 1;
+        memcpy(out->address, DSC_SIM[dsc_i].address, 9);
+    }
+    out->position = (uint8_t)DSC_SIM[dsc_i].position;
+    out->quadrant = DSC_SIM[dsc_i].quadrant;
+    out->lat_deg = DSC_SIM[dsc_i].lat_deg;
+    out->lat_min = DSC_SIM[dsc_i].lat_min;
+    out->lon_deg = DSC_SIM[dsc_i].lon_deg;
+    out->lon_min = DSC_SIM[dsc_i].lon_min;
+    out->have_time = (uint8_t)DSC_SIM[dsc_i].have_time;
+    out->hour = DSC_SIM[dsc_i].hour;
+    out->minute = DSC_SIM[dsc_i].minute;
+    out->telecommand1 = DSC_SIM[dsc_i].tc1;
+    out->telecommand2 = DSC_SIM[dsc_i].tc2;
+    out->eos = DSC_SIM[dsc_i].eos;
+    out->ecc_ok = 1;
+    for (k = 0; k < DSC_SIM[dsc_i].msg_len && k < SBX_DSC_MESSAGE_MAX; k++)
+        out->message[k] = DSC_SIM[dsc_i].msg[k];
+    out->message_len = (uint8_t)k;
+    out->seq = ++dsc_seq;
+    dsc_i++;
+    dsc_next = sim_ms + 3000;
+    return 1;
+}
+
+int sbx_dsc_rx_state(void)
+{
+    return dsc_on && dsc_i < DSC_N && (int32_t)(sim_ms - dsc_next) >= -600 ? 1 : 0;
+}
+int sbx_dsc_rx_afc(void) { return dsc_on ? 3 : 0; }
+int sbx_dsc_rx_syncs(void) { return dsc_i; }
+int sbx_dsc_rx_calls(void) { return dsc_i; }
+
 /* ------------------------------------------------------------ POCSAG */
 
 /* made-up pages (addresses no network gave out; calls N0CALL and K1ABC),
@@ -2159,6 +2339,96 @@ int sbx_aprs_tx_pending(void)
     return 0;                           /* no frame ever waits */
 }
 
+/* ---- SmartBeaconing (shackbox_smartbeacon.h, crates/aprs/src/
+ * smartbeacon.rs): the real HamHUD rule, so the APRS page's SmartBeacon
+ * decides here as it would on the radio (the Rust library is not linked
+ * into the simulator). Mirrors smartbeacon.rs line for line. */
+static struct {
+    float fast_speed, fast_rate, slow_speed, slow_rate;
+    float min_turn_time, min_turn_angle, turn_slope;
+    uint32_t last_time;
+    float last_heading;
+    int have_last;
+} fk_sb = {
+    90.0f, 60.0f, 5.0f, 1800.0f, 15.0f, 28.0f, 255.0f,     /* Params::CAR */
+    0, 0.0f, 0,
+};
+
+static float fk_sb_interval(float speed)
+{
+    float v;
+
+    if (speed <= fk_sb.slow_speed)
+        v = fk_sb.slow_rate;
+    else if (speed >= fk_sb.fast_speed)
+        v = fk_sb.fast_rate;
+    else
+        v = fk_sb.fast_rate * fk_sb.fast_speed / speed;
+    return v < fk_sb.slow_rate ? v : fk_sb.slow_rate;
+}
+
+int sbx_sb_set_params(int fast_speed, int fast_rate_s, int slow_speed, int slow_rate_s,
+                      int min_turn_time_s, int min_turn_angle, int turn_slope)
+{
+    if (slow_speed <= 0 || fast_speed <= slow_speed || fast_rate_s <= 0 ||
+        fast_rate_s > slow_rate_s || min_turn_time_s < 0 ||
+        min_turn_angle < 1 || min_turn_angle > 180 || turn_slope < 0)
+        return -1;
+    fk_sb.fast_speed = (float)fast_speed;
+    fk_sb.fast_rate = (float)fast_rate_s;
+    fk_sb.slow_speed = (float)slow_speed;
+    fk_sb.slow_rate = (float)slow_rate_s;
+    fk_sb.min_turn_time = (float)min_turn_time_s;
+    fk_sb.min_turn_angle = (float)min_turn_angle;
+    fk_sb.turn_slope = (float)turn_slope;
+    return 0;
+}
+
+int sbx_sb_update(uint32_t now_s, int speed_kmh_x10, int heading_deg)
+{
+    float speed = (speed_kmh_x10 > 0 ? (float)speed_kmh_x10 : 0.0f) / 10.0f;
+    float heading = (float)(((heading_deg % 360) + 360) % 360);
+    float since = (float)(now_s - fk_sb.last_time);     /* wrapping u32 */
+    int send;
+
+    if (!fk_sb.have_last || since >= fk_sb_interval(speed)) {
+        send = 1;
+    } else if (speed >= fk_sb.slow_speed && since >= fk_sb.min_turn_time) {
+        float d = fmodf(fabsf(heading - fk_sb.last_heading), 360.0f);
+
+        if (d > 180.0f)
+            d = 360.0f - d;
+        send = d > fk_sb.min_turn_angle + fk_sb.turn_slope / (speed > 1.0f ? speed : 1.0f);
+    } else {
+        send = 0;
+    }
+    if (send) {
+        fk_sb.last_time = now_s;
+        fk_sb.last_heading = heading;
+        fk_sb.have_last = 1;
+    }
+    return send;
+}
+
+void sbx_sb_reset(void)
+{
+    fk_sb.have_last = 0;
+}
+
+/* ---- the APRS digipeater (shackbox_digi.h, app/aprs_digi.c): the
+ * simulator hears nothing, so nothing is ever repeated */
+int sbx_digi_enable(const char *call, int mode, int max_n)
+{
+    (void)mode, (void)max_n;
+    return call && call[0] ? 0 : -1;
+}
+void sbx_digi_disable(void) {}
+void sbx_digi_set_frequency(uint32_t hz) { (void)hz; }
+void sbx_digi_allow_clear(void) {}
+int sbx_digi_allow_add(uint32_t low_hz, uint32_t high_hz) { (void)low_hz, (void)high_hz; return 0; }
+int sbx_digi_allow_hf_automatic(void) { return 0; }
+int sbx_digi_pending(void) { return 0; }
+
 /* ---- the AX.25 connected-mode link (shackbox_ax25.h, app/pkt_link.c):
  * the simulator hears nothing, so the link stays down and sends nothing */
 int sbx_ax25_set_call(const char *call)
@@ -2854,4 +3124,70 @@ int sbx_rgram_parse(const uint8_t *data, uint32_t len, struct sbx_traffic_error 
     if (err)
         memset(err, 0, sizeof *err);
     return 0;                           /* the simulator has no card to load from */
+}
+/* --- WWV/WWVH 100 Hz time code (apps/wwv): a canned decode, so the page
+ * shows a real-looking UTC time and a live clock. 2026 day 359 (25 Dec)
+ * 20:08 UTC on, DST in effect, UT1 +0.2 s, as the host test's. --- */
+static int wv_on, wv_frames, wv_agree;
+static uint32_t wv_next;
+
+int sbx_wwv_rx_start(int rate_hz)
+{
+    if (rate_hz <= 0 || rate_hz % 100)
+        return -1;
+    wv_on = 1;
+    wv_frames = 0;
+    wv_agree = 0;
+    wv_next = sim_ms + 3000;            /* the first frame after a few seconds */
+    return 0;
+}
+
+void sbx_wwv_rx_stop(void)
+{
+    wv_on = 0;
+}
+
+void sbx_wwv_rx_push(const int16_t *x, int n)
+{
+    (void)x;
+    (void)n;
+}
+
+int sbx_wwv_rx_state(void)
+{
+    if (!wv_on)
+        return 0;
+    return SBX_WWV_SIGNAL | (sim_ms + 1500 >= wv_next ? SBX_WWV_LOCKED : 0) | (wv_frames ? SBX_WWV_SYNCED : 0);
+}
+
+int sbx_wwv_frames(void)
+{
+    return wv_frames;
+}
+
+int sbx_wwv_take(struct sbx_wwv_time *out)
+{
+    if (!wv_on || sim_ms < wv_next)
+        return 0;
+    wv_next = sim_ms + 3000;            /* the next (demo pace; a real frame is a minute) */
+    wv_frames++;
+    if (wv_agree < 3)
+        wv_agree++;
+    if (out) {
+        memset(out, 0, sizeof *out);
+        out->year = 2026;
+        out->day_of_year = 359;
+        out->month = 12;
+        out->day = 25;
+        out->hour = 20;
+        out->minute = (uint8_t)((8 + wv_frames) % 60);
+        out->dst2 = 1;
+        out->ut1_positive = 1;
+        out->ut1_dsec = 2;
+        out->confidence = 100;
+        out->agree = (uint16_t)wv_agree;
+        out->since_ref_ms = 59000;
+        out->seq = (uint32_t)wv_frames;
+    }
+    return 1;
 }

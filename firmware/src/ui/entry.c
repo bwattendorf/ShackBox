@@ -25,8 +25,9 @@ static char text[UI_ENTRY_MAX + 1];
 static int len, max_len;
 static void (*done_cb)(const char *);
 static void (*watch_cb)(const char *, char *, int, uint32_t *);
-static lv_obj_t *field, *title_lbl;
+static lv_obj_t *field, *title_lbl, *offer;
 static char title_text[40];
+static int opened;                      /* popups so far */
 static uint8_t is_open, kind_now, web_enter_ok;     /* for the web keyboard (ui_entry_web_*) */
 
 static void show(void)
@@ -58,6 +59,7 @@ static void closed(void)
     done_cb = 0;
     watch_cb = 0;
     title_lbl = 0;
+    offer = 0;
 }
 
 void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32_t *colour))
@@ -66,6 +68,23 @@ void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32
         return;
     watch_cb = watch;
     show();
+}
+
+void ui_entry_offer(const char *who)
+{
+    int w;
+
+    if (!is_open || !offer)
+        return;
+    lv_obj_update_layout(field);
+    w = lv_obj_get_width(lv_obj_get_parent(offer)) - lv_obj_get_width(field) - 28;
+    lv_obj_set_width(offer, w > 20 ? w : 20);
+    lv_label_set_text(offer, w > 20 ? who : "");
+}
+
+int ui_entry_now(void)
+{
+    return is_open ? opened : 0;
 }
 
 /* a key: a character, '\b' DEL, '\n' ENT */
@@ -166,6 +185,7 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
         text[len] = initial[len];
     card = ui_popup_push(X, Y, W, H, title, closed);
     is_open = 1;
+    opened = opened < 0x7FFFFFFF ? opened + 1 : 1;
     kind_now = (uint8_t)kind;
     web_enter_ok = 0;                   /* until the opener says its ENT sends nothing */
     done_cb = done;
@@ -191,6 +211,10 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
     ui_panel_style(box, 4, 0x0A0E14, 0x0A0E14, UI_EDGE);
     field = ui_text(box, &ui_font_bold_16, UI_AMBER, "");
     lv_obj_align(field, LV_ALIGN_RIGHT_MID, -8, 0);
+    offer = ui_text(box, &ui_font_semi_12, UI_DIM, "");
+    lv_label_set_long_mode(offer, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(offer, lv_font_get_line_height(&ui_font_semi_12));
+    lv_obj_align(offer, LV_ALIGN_LEFT_MID, 8, 0);
 
     if (kind == UI_ENTRY_DIGITS) {      /* 1 2 3 / 4 5 6 / 7 8 9 / DEL 0, ENT beside */
         static const char digits[12] = "123456789\b0";

@@ -20,7 +20,8 @@ static struct hs_cache *cache;          /* heap; 0 none */
 static char *refl;                      /* REFLECT.CSV's text, heap; 0 none */
 static int refl_n, refl_bad;            /* its entries and bad lines */
 static int refl_big;                    /* 1: on the card but past REFL_LIST_MAX, not read */
-static char dmr_pass[24];              /* HOTSPOT.TXT's DMR_PASSWORD; "" none (settings hsx_pass's size) */
+static struct nt_pass *dmr_pass;        /* HOTSPOT.TXT's DMR_PASSWORD lines, heap; 0 none */
+static int dmr_pass_n;
 
 #define BARRIER() __asm__ volatile("" ::: "memory")
 
@@ -63,9 +64,9 @@ int hs_card_refl_big(void)
     return state == HCF_DONE && refl_big;
 }
 
-const char *hs_card_dmr_pass(void)
+const char *hs_card_dmr_pass(const char *host)
 {
-    return state == HCF_DONE ? dmr_pass : "";
+    return state == HCF_DONE && dmr_pass ? nt_pass_for(dmr_pass, dmr_pass_n, host) : 0;
 }
 
 /* @name in \SHACKBOX\CONFIG into a new heap buffer, NUL-ended: it, or 0
@@ -129,11 +130,17 @@ void hs_card_poll(void)
                logs in with (this one or SETUP's) with log_secret within
                100 ms: not here, where a file without one would unregister
                SETUP's */
-            int n = nt_card_pass(text, (int)strlen(text), dmr_pass, sizeof dmr_pass);
+            int good = 0, bad = 0;      /* lines, counted */
+
+            if (heap_room(NT_PASS_MAX * sizeof *dmr_pass) &&
+                (dmr_pass = pvPortMalloc(NT_PASS_MAX * sizeof *dmr_pass)) != 0)
+                dmr_pass_n = nt_card_pass(text, (int)strlen(text), dmr_pass, NT_PASS_MAX);
+            for (int i = 0; i < dmr_pass_n; i++)
+                dmr_pass[i].bad ? bad++ : good++;
 
             memset(text, 0, strlen(text));
             vPortFree(text);
-            LOGI("%s: DMR password %s", HOTSPOT_FILE, n > 0 ? "read" : n < 0 ? "not taken (too long or a control character)" : "none");
+            LOGI("%s: %d DMR passwords%s", HOTSPOT_FILE, good, bad ? ", some not taken (too long or a control character)" : "");
         }
     }
     BARRIER();

@@ -11,7 +11,8 @@ hook loads the file to load - 512 and jumps to the entry. Copy the result to
 
 --app makes a ShackBox app (docs/APPS.md, src/lib/app_image.h): the same
 header with an app block at byte 64 (magic SBXAPP1, the name and version
-the APPS page shows, flags, its CRC-32). Copy it to \\IC-705\\APPS.
+the APPS page shows, flags, its CRC-32) and at byte 112 what the app
+holds itself to (APP_K_*). Copy it to \\IC-705\\APPS.
 """
 import argparse
 import struct
@@ -21,6 +22,8 @@ from pathlib import Path
 
 APP_BLOCK_AT = 64
 APP_F_TX = 1
+APP_KNOWS_AT = 112
+APP_K_CP = 2          # app_kit.c takes the code plug channel ShackBox is on (app/cp_kit.h); bit 0: spent
 
 
 def app_block(name, version, flags):
@@ -53,6 +56,7 @@ def main():
     head += struct.pack("<I", zlib.crc32(head))
     if a.app is not None:
         head = head.ljust(APP_BLOCK_AT, b"\0") + app_block(a.app, a.app_version, APP_F_TX if a.app_tx else 0)
+        head = head.ljust(APP_KNOWS_AT, b"\0") + struct.pack("<I", APP_K_CP)
     a.out.write_bytes(head + bytes(512 - len(head)) + image)
     print(f"{a.out}: {len(image)} bytes at {a.load:#x}, entry {entry:#x}")
 

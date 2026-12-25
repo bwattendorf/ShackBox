@@ -1,0 +1,88 @@
+/* The simulator's stand-in for the on-card logbook (app/qso_log.c) and its
+ * network-time source (app/qso_ntp.c). The simulator has no card logbook
+ * and no network, and does not link crates/logbook or crates/sntp, so these
+ * do nothing: a save is accepted (a fake rising id), the read side is empty,
+ * network time is never known. The pages (contest, POTA) still render and
+ * their own files are the real ones; only the unified logbook is faked. */
+#include "qso_log.h"
+#include "qso_ntp.h"
+
+static uint32_t fake_id;
+
+int qso_save(struct sbx_logj_entry *e)
+{
+    if (!e)
+        return -1;
+    e->id = ++fake_id;
+    e->rev = 0;
+    return (int)fake_id;
+}
+
+int qso_save_adif(const char *adif, int n)
+{
+    (void)adif;
+    (void)n;
+    return (int)++fake_id;
+}
+
+int qso_del(uint32_t id, uint32_t rev)
+{
+    (void)rev;
+    return id ? 0 : -1;
+}
+
+int qso_status(uint32_t id, uint32_t rev, int service, int state, uint32_t yyyymmdd)
+{
+    (void)id;
+    (void)rev;
+    (void)service;
+    (void)state;
+    (void)yyyymmdd;
+    return 0;
+}
+
+int qso_recent(int i, struct sbx_logj_entry *e, uint8_t *line, uint32_t cap)
+{
+    (void)i;
+    (void)e;
+    (void)line;
+    (void)cap;
+    return 0;
+}
+
+void qso_worked_ask(const char *call, int band, int class)
+{
+    (void)call;
+    (void)band;
+    (void)class;
+}
+
+int qso_worked_answer(const char *call, int band, int class)
+{
+    (void)call;
+    (void)band;
+    (void)class;
+    return QSO_WB_UNKNOWN;
+}
+
+void qso_log_poll(void) {}
+
+void qso_log_status(struct qso_log_status *s)
+{
+    if (s) {
+        s->pend = 0;
+        s->written = 0;
+        s->next_id = fake_id + 1;
+        s->full = 0;
+        s->error = 0;
+        s->seq = 0;
+    }
+}
+
+uint32_t qso_net_time(uint32_t now_ms)
+{
+    (void)now_ms;
+    return 0;                           /* no network time in the simulator */
+}
+
+void qso_ntp_poll(void) {}

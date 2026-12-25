@@ -10,6 +10,7 @@
 #include "scout_run.h"
 #include "scout_ui.h"
 #include "settings.h"
+#include "stn_touch.h"
 #include "sun.h"
 #include "theme.h"
 #include "timeset.h"
@@ -288,6 +289,41 @@ static void on_map_draw(lv_event_t *e)
     }
 }
 
+/* a station on the map touched: the nearest of those heard (its place and
+ * time are stn_heard.c's, from the same list) and of those that heard us */
+static int pick_marker(intptr_t user, struct stn_open *o)
+{
+    const struct wst_list *list = world_feed_list();
+    static struct heard_map hm;         /* 3 KB: not on the stack */
+    struct stn_near n;
+    uint32_t now = world_feed_now();
+    int x, y, found = 0;
+
+    (void)user;
+    stn_near_begin(&n, w.map);
+    for (int i = 0; i < list->n; i++) {
+        const struct wst *s = &list->s[i];
+
+        wmap_xy(s->lat_e6, s->lon_e6, WMAP_W, WMAP_H, &x, &y);
+        if (wst_fade(s, now) && stn_near(&n, x, y)) {
+            lv_snprintf(o->q.call, sizeof o->q.call, "%s", s->call);
+            found = 1;
+        }
+    }
+    heard_run_snapshot(&hm);
+    for (int i = 0; i < hm.n; i++) {
+        const sbx_heard_spot *s = &hm.s[i];
+
+        wmap_xy(s->lat_e6, s->lon_e6, WMAP_W, WMAP_H, &x, &y);
+        if (heard_fade(s, 0, hm.as_of_utc) && stn_near(&n, x, y)) {
+            lv_snprintf(o->q.call, sizeof o->q.call, "%.*s", (int)sizeof s->call, s->call);
+            lv_snprintf(o->q.grid, sizeof o->q.grid, "%.*s", (int)sizeof s->grid, s->grid);
+            found = 1;
+        }
+    }
+    return found;
+}
+
 static lv_obj_t *line(int y, const lv_font_t *font, uint32_t colour)
 {
     lv_obj_t *l = ui_text(w.root, font, colour, "");
@@ -315,6 +351,7 @@ void world_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     w.have_sun = 0;
     w.map = ui_box(root, MAP_X, top, WMAP_W, WMAP_H);
     lv_obj_add_event_cb(w.map, on_map_draw, LV_EVENT_DRAW_MAIN, 0);
+    stn_touch(w.map, STN_TAP, pick_marker, 0);
     w.note = ui_text(root, &ui_font_bold_16, UI_AMBER, "");
     lv_obj_set_width(w.note, WMAP_W - 20);
     lv_obj_set_style_text_align(w.note, LV_TEXT_ALIGN_CENTER, 0);

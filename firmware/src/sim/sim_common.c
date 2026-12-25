@@ -9,6 +9,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "FreeRTOS.h"
+#include "task.h"
 #include "board.h"
 #include "gps.h"
 #include "handover.h"
@@ -19,6 +20,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "sd_paths.h"
+#include "settings.h"
 #include "sim.h"
 #include "ui_inject.h"
 #include "world_map.h"
@@ -33,11 +35,19 @@ char sim_out[512] = "sim/out";
 void sim_card_load(const char *dir, const char *root)
 {
     char img[] = "/tmp/shackbox-sim-XXXXXX", cmd[2048];
-    int fd = mkstemp(img);
+    int fd;
     uint8_t *image = 0;
     long size = 0;
     FILE *f;
 
+    /* "-c none": boot with no card at all (the slot empty), so the start
+     * code, the settings and every app meet a missing card from the first
+     * read. sd_init then says E_NOCARD (sim/fake_hw.c). */
+    if (dir && same_text(dir, "none")) {
+        sim_card_present(0);
+        return;
+    }
+    fd = mkstemp(img);
     if (fd < 0)
         return;
     close(fd);
@@ -240,7 +250,7 @@ int sim_common(int argc, char **argv)
     if (same_text(argv[0], "radio") && (argc == 2 || argc == 3)) {  /* radio 7074000 USB */
         static const char *const modes[RADIO_MODES] = {
             "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-            "DV", "DMR", "YSF", "P25", "M17", "NXDN48", "NXDN96", "FDV",
+            "DV", "DMR", "YSF", "P25", "M17", "NXDN48", "NXDN96", "RTTY-R", "FDV",
         };
         int mode = -1;
 
@@ -262,6 +272,10 @@ int sim_common(int argc, char **argv)
         sim_run(20);
         return 0;
     }
+    if (same_text(argv[0], "sending") && argc == 2) {     /* sending on|off: radio_tx.on, as a sender's; nothing transmits */
+        radio_tx.on = same_text(argv[1], "on");
+        return 0;
+    }
     if (same_text(argv[0], "audio") && argc == 2) {   /* audio pd120.raw, or audio off */
         if (audio_file)
             fclose(audio_file);
@@ -279,8 +293,66 @@ int sim_common(int argc, char **argv)
             printf("%s%s", argv[i], i + 1 < argc ? " " : "\n");
         return 0;
     }
+    /* "heap [TAG]": a line of what memory is in use now, for the soak tests
+     * (tools/soak_pages.py, tools/soak_apps.py). rtos_free is the FreeRTOS
+     * heap free (xPortGetFreeHeapSize, exact in the simulator: sim_rtos.c);
+     * lv_used/lv_free the LVGL pool (its own allocator, lv_mem_monitor), so
+     * a screen, object or timer left behind shows; lv_timers the running
+     * LVGL timers, a classic thing to leave behind. Returns to the same
+     * line after a page or app is closed when nothing leaked. */
+    if (same_text(argv[0], "heap")) {
+        lv_mem_monitor_t mon;
+        unsigned long timers = 0;
+        lv_timer_t *t = lv_timer_get_next(0);
+
+        lv_mem_monitor(&mon);
+        while (t) {
+            timers++;
+            t = lv_timer_get_next(t);
+        }
+        printf("heap %s: rtos_free %lu lv_used %lu lv_free %lu lv_timers %lu\n",
+               argc >= 2 ? argv[1] : "-", (unsigned long)xPortGetFreeHeapSize(),
+               (unsigned long)(mon.total_size - mon.free_size), (unsigned long)mon.free_size, timers);
+        return 0;
+    }
     if (same_text(argv[0], "ui") && argc == 5 && same_text(argv[1], "touch"))
         return touch_held(argv + 1) ? (fprintf(stderr, "sim: ui touch X Y MS: X, Y on the screen\n"), -1) : 0;
+    /* an SD card fault (tools/test_sim_card_faults.py) and the soak tests'
+     * pull-and-reinsert (tools/soak_apps.py): one handler for both. The card
+     * image in RAM is kept across "out", so the same files come back on
+     * "in", which remounts as the remote task does (card_open, sdp_start). */
+    if (same_text(argv[0], "card") && argc == 2) {    /* an SD card fault (tools/test_sim_card_faults.py) */
+        if (same_text(argv[1], "out")) {              /* the card pulled out: gone, so every read and write fails too */
+            host_card_all_read_fail(1);
+            host_card_all_write_fail(1);
+            sim_card_present(0);
+            return 0;
+        }
+        if (same_text(argv[1], "in")) {               /* a card put back in, well, and remounted */
+            host_card_all_read_fail(0);
+            host_card_all_write_fail(0);
+            sim_card_present(1);
+            card_open();
+            sdp_start();
+            return 0;
+        }
+        if (same_text(argv[1], "writefail")) {        /* a full, write-protected or dying card: writes fail */
+            host_card_all_write_fail(1);
+            return 0;
+        }
+        if (same_text(argv[1], "readfail")) {         /* a card gone bad: reads fail */
+            host_card_all_read_fail(1);
+            return 0;
+        }
+        if (same_text(argv[1], "ok")) {               /* the faults cleared, the card well again */
+            host_card_all_write_fail(0);
+            host_card_all_read_fail(0);
+            sim_card_present(1);
+            return 0;
+        }
+        fprintf(stderr, "sim: card out|in|writefail|readfail|ok\n");
+        return -1;
+    }
     return 1;
 usage:
     fprintf(stderr, "sim: not understood: %s (docs/SIMULATOR.md, Scripts)\n", argv[0]);
@@ -289,3 +361,16 @@ usage:
 
 /* no card or console work to wait for here */
 int remote_may_leave(const char *what) { return 1; }
+
+int sim_card_lang;
+
+void sim_choose_lang(void)
+{
+    struct settings s;
+
+    if (!sim_card_lang)
+        return;
+    settings_get(&s);
+    s.lang_card = LANG_SAVED_CARD;
+    settings_set(&s);
+}

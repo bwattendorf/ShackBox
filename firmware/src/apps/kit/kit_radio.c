@@ -53,11 +53,11 @@ int kit_rx_can(int rx, uint32_t hz, int mode)
 
 int kit_rx_tune(int rx, uint32_t hz, int mode)
 {
-    if (mode == KIT_MODE_KEEP)
-        mode = radio_want_mode >= 0 ? radio_want_mode : radio.mode;
     if (!kit_rx_can(rx, hz, mode))
         return -1;
-    radio_request(hz, mode);
+    /* the mode kept, and none asked for: off a code plug channel the
+       operator's own (radio.c) */
+    radio_request(hz, mode == KIT_MODE_KEEP ? -1 : mode);
     return 0;
 }
 
@@ -113,7 +113,7 @@ void kit_rx_sample(int rx, int16_t s)
 const char *kit_mode_name(int mode)
 {
     static const char *const names[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM", "DV", "DMR", "YSF",
-                                         "P25", "M17", "NXDN48", "NXDN96", "FDV" };
+                                         "P25", "M17", "NXDN48", "NXDN96", "RTTY-R", "FDV" };
 
     _Static_assert(sizeof names / sizeof names[0] == RADIO_MODES, "a name a mode");
     return mode >= 0 && mode < RADIO_MODES ? names[mode] : "";

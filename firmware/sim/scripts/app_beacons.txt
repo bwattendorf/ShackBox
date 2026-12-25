@@ -1,0 +1,25 @@
+# BEACONS.BIN (docs/MANUAL.md): the NCDXF/IARU HF beacon monitor, receive
+# only. From a fixed UTC and place (Greenwich): which beacon is on each
+# band, the distance and bearing, a band chosen with MULTI, then TUNE
+# (receive tuning only; nothing transmits).
+#   src/build/sim/BEACONS-sim -f 14100000 CW -o OUT sim/scripts/app_beacons.txt
+utc 2026-12-17 15:04:00
+pos 51.4779 -0.0015
+wait 1500
+ui page
+fit
+shot beacons_1_open.png
+beacons
+
+# choose another band with MULTI, then TUNE to its beacon frequency (CW)
+ui dial MULTI 1
+wait 400
+ui dial MULTI 1
+wait 400
+shot beacons_2_sel.png
+ui touch 442 70
+wait 800
+shot beacons_3_tuned.png
+
+ui key EXIT
+wait 1000

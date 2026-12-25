@@ -11,6 +11,7 @@
 #include "keys.h"
 #include "kit_page.h"
 #include "kit_radio.h"
+#include "kit_status.h"
 #include "lang.h"
 #include "lang_card.h"
 #include "level_box.h"
@@ -41,9 +42,13 @@ static uint32_t start_utc;
 
 void kit_note_in(const char *t, uint32_t colour)
 {
+    int w;
+
     if (u.note)
         lv_obj_delete(u.note);
-    u.note = ui_box(lv_layer_top(), 0, 0, 280, 44);
+    /* as wide as its text needs, the screen's width at most */
+    w = lv_text_get_width(t, (uint32_t)strlen(t), &ui_font_bold_16, 0) + 24;
+    u.note = ui_box(lv_layer_top(), 0, 0, w < 280 ? 280 : w > LV_HOR_RES - 8 ? LV_HOR_RES - 8 : w, 44);
     ui_panel_style(u.note, 8, UI_PANEL, UI_PANEL_HI, colour);
     lv_obj_center(ui_text(u.note, &ui_font_bold_16, UI_FG, t));
     lv_obj_align(u.note, LV_ALIGN_BOTTOM_MID, 0, -46);
@@ -68,8 +73,9 @@ static int local_minutes(uint32_t now)
     return ((m + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
 }
 
-/* as radio_ui.c's; the battery, Wi-Fi and Bluetooth are not an app's to
- * know (nothing polls them here): not shown rather than guessed */
+/* as radio_ui.c's; the battery from the charger (app_kit polls it once a
+ * second) and the Wi-Fi from the module (kit_status.c); Bluetooth is not
+ * an app's to know (nothing pairs here): not shown rather than guessed */
 static void status(void)
 {
     struct ui_status s = {
@@ -77,7 +83,6 @@ static void status(void)
         .fpga_test = radio_fpga_ours != 0,
         .fpga_tx_refused = radio_fpga_ours != 0 && tx_guard_test_fpga_state() == TXG_FPGA_REFUSED,
         .tx_ok = radio_tx_possible(),
-        .batt_pct = -1,
         .minutes = local_minutes((uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS),
         .gps = !gps.on ? UI_GPS_OFF : gps.fix ? UI_GPS_FIX : UI_GPS_NO_FIX,
         .phones = radio_phones() != 0,
@@ -85,6 +90,8 @@ static void status(void)
                         : card_result > 0 || card_result == E_NOCARD ? UI_SD_NONE : UI_SD_ERROR,
     };
 
+    kit_status_battery(&s);
+    kit_status_net(&s);
     ui_status_bar_set(u.status, &s);
 }
 

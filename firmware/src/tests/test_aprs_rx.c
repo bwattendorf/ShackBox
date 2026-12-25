@@ -35,6 +35,12 @@ void aprs_note_poll(uint32_t now_s)
     (void)now_s;
 }
 
+/* the transmit-side VFP work the aprs task drives (SmartBeacon, the
+ * digipeater; their own tests cover them): counted here */
+static int smart_ticks, digi_ticks;
+void aprs_smart_vfp(void) { smart_ticks++; }
+void aprs_digi_vfp(void) { digi_ticks++; }
+
 void radio_audio_use(int who, int on)
 {
     audio_users = on ? audio_users | who : audio_users & ~who;
@@ -58,9 +64,6 @@ static void bbs_poll(void)
 {
     polls++;
 }
-
-/* the beacon's movement decision, app/aprs_tx.c (test_aprs_tx.c has it) */
-void aprs_smart_vfp(void) {}
 
 static const struct aprs_rx_hook bbs_hook = { 0, bbs_poll };
 

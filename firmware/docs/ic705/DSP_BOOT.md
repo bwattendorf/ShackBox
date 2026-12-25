@@ -66,8 +66,15 @@ A 32-bit word goes out as four bytes written to SPDR3, with SPCR = `48`
 (enabled, master). Then the four received bytes are read and SPCR goes back
 to `08`. The stock firmware does the same with interrupts (SPCR = `E8`).
 
-`dsp pins` runs this step. It puts the SHARC back into reset, so don't
-run it once the SHARC is running.
+`dsp pins-reset` runs this step. It puts the SHARC back into reset, so
+don't run it once the SHARC is running. `dsp pins` on its own only shows
+the pin levels; it changes nothing, so it is safe at any time, including
+while the SHARC is running.
+
+`rxcheck` is a receive-only check for when the radio is already running: it
+watches the poll counters, the status words and the S-meter for a moment
+and says whether the DSP is answering and whether the S-meter is moving. It
+sends nothing to the DSP and never keys the transmitter.
 
 ## Step 2: FPGA configuration  [FW 0x2011D1D4] [HW]
 
@@ -248,7 +255,7 @@ After loading our firmware (`tools/ic705_update.py APP.BIN --boot`, then
 `--run`):
 
 ```
-python tools/ic705_update.py --cmd "dsp pins" --cmd "dsp fpga" --cmd "dsp boot" \
+python tools/ic705_update.py --cmd "dsp pins-reset" --cmd "dsp fpga" --cmd "dsp boot" \
   --cmd "dsp w 00000000 01000200 020000A0 11000000 13000000 20000000 22000000 2300FF00 24000000 25000000 27000000 4007BDEF" \
   --cmd "dsp w 41000000 42000000 43000000 44000000 45000000 46000000 50000000 51000000 52000000 57000000 58000000 59000000" \
   --cmd "dsp w 61000000 62000000 71000000" --cmd "dsp ver"

@@ -3,10 +3,13 @@ crates/shackbox-ffi/c/test_host
 crates/shackbox-ffi/c/test_dvdir
 crates/shackbox-ffi/c/test_iax2
 crates/shackbox-ffi/c/test_codeplug
+crates/shackbox-ffi/c/test_wwv
+crates/shackbox-ffi/c/test_nwrsame
 crates/shackbox-ffi/c/test_update
 crates/shackbox-ffi/c/test_weather
 crates/shackbox-ffi/c/test_sota
 crates/shackbox-ffi/c/test_heard
+crates/shackbox-ffi/c/test_ncdxf
 crates/shackbox-ffi/c/test_wspr
 crates/shackbox-ffi/c/test_ft8
 crates/shackbox-ffi/c/test_js8
@@ -16,6 +19,7 @@ crates/shackbox-ffi/c/test_fmhell
 crates/shackbox-ffi/c/test_vara_rx
 crates/shackbox-ffi/c/test_ardop
 crates/shackbox-ffi/c/test_acars
+crates/shackbox-ffi/c/test_selcal
 crates/shackbox-ffi/c/test_jt65
 crates/shackbox-ffi/c/test_jt9
 crates/shackbox-ffi/c/test_psk

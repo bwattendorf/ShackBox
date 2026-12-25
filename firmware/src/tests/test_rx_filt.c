@@ -246,6 +246,12 @@ static const struct ssb_case cases[] = {
     { "CW FIL2 500", RX_CW, 351.25f, 851.25f, 600.0f },
     { "CW FIL3 250", RX_CW, 476.25f, 726.25f, 600.0f },
     { "RTTY FIL1 2.4k", RX_RTTY, 1000.0f, 3400.0f, 2125.0f },
+    /* the reverse modes: the same passband and BFO as CW and RTTY, the
+       mode code alone flips the sideband (upper_of, ssb.c): CW-R hears the
+       lower sideband, RTTY-R the upper, each rejecting the other 80 dB
+       down */
+    { "CW-R FIL2 500", RX_CWR, 351.25f, 851.25f, 600.0f },
+    { "RTTY-R FIL1 2.4k", RX_RTTYR, 1000.0f, 3400.0f, 2125.0f },
 };
 
 struct ssb_figs {

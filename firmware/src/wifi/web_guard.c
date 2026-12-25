@@ -217,3 +217,47 @@ int web_guard_http_line(const char *p, int n)
     }
     return 0;                           /* ("GET LOG.TXT", typed: the console's get) */
 }
+
+/* --- the login throttle (finding 2) and the page token (finding 3) --- */
+
+unsigned web_throttle_wait(unsigned fails)
+{
+    unsigned w = WEB_THROTTLE_BASE_MS;
+
+    if (!fails)
+        return 0;
+    for (unsigned i = 1; i < fails; i++) {
+        if (w >= WEB_THROTTLE_MAX_MS)
+            return WEB_THROTTLE_MAX_MS;
+        w <<= 1;                        /* w < MAX here, so no overflow */
+    }
+    return w > WEB_THROTTLE_MAX_MS ? WEB_THROTTLE_MAX_MS : w;
+}
+
+int web_throttle_allow(const struct web_throttle *t, unsigned now)
+{
+    if (!t->fails)
+        return 1;
+    return now - t->last_ms >= web_throttle_wait(t->fails);
+}
+
+void web_throttle_fail(struct web_throttle *t, unsigned now)
+{
+    if (t->fails < WEB_THROTTLE_FAILS_MAX)
+        t->fails++;
+    t->last_ms = now;
+}
+
+void web_throttle_ok(struct web_throttle *t)
+{
+    t->fails = 0;
+    t->last_ms = 0;
+}
+
+unsigned web_token_from(const unsigned char r[4])
+{
+    unsigned t = (unsigned)r[0] | (unsigned)r[1] << 8 |
+                 (unsigned)r[2] << 16 | (unsigned)r[3] << 24;
+
+    return t ? t : 1u;                  /* all 32 bits; never 0 */
+}

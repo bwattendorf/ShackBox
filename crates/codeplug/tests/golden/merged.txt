@@ -1,5 +1,6 @@
 destinations:5: 22 destination ID
 channels:3: 41 value dropped
+channels:6: 41 value dropped
 channels:7: 50 RX only: TX off
 channels:8: 40 text cut
 channels:9: 7 RX frequency
@@ -15,25 +16,25 @@ people:11: 32 station ID
 people:12: 32 station ID
 people:7: 44 differs from earlier row
 people:9: 45 ID on two callsigns
-Summary { channels: 15, dests: 3, group_members: 0, zone_members: 4, people: 5, refused: 7, notes: 4, rx_only: 2, merged: 3 }
+Summary { channels: 15, dests: 3, group_members: 0, zone_members: 4, people: 5, refused: 7, notes: 5, rx_only: 2, merged: 3 }
 ==> CHANNELS.CSV
 # ShackBox code plug: channels (docs/CODEPLUG.md)
-CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT
-1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,,,,,,,,,
-2,Q1RPT TG99901,,DMR,442.0125,447.0125,1/1,Test TG 99901,,,,,,,,,
-3,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,,,
-4,Simplex Narrow,,NFM,446.000,,,,,,,D023N,D023N,,,,
-5,Mixed A+D,,NFM,145.500,,,,,,,,,,,,
-6,Listen Only DMR,,DMR,439.500,OFF,3/2,Private Q1BBB,,,,,,,,,
-7,A very long chan,,FM,146.550,,,,,,,,,,,,
-8,Q1RPT B,Q1RPT,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,10.5,-30.25,Testville
-9,Q1RPT C,Q1RPT,DV,446.130,441.130,,CQCQCQ,,Q1RPT  C,Q1RPT  G,,,Y,10.5,-30.25,Testville
-10,Q1RPT FM,Q1RPT,FM,146.940,146.340,,,,,,100.0,,,,,Testville
-11,Q5RPT B,Q5RPT,DV,145.300,144.700,,CQCQCQ,,Q5RPT  B,Q5RPT  G,,,,12.0,-33.0,Otherton
-12,Weather,,FM,162.550,,,,,,,,,Y,,,
-13,Priority,,NFM,146.520,,,,,,,,,,,,
-14,No Location,,FM,446.200,441.200,,,,,,D023I,D023N,,,,
-250,High Location,,FM,446.100,,,,,,,D023N,100.0,,,,
+CH,NAME,SITE,MODE,RX,TX,CODE,DEST,RXGROUP,RPT1,RPT2,TXTONE,RXTONE,SKIP,LAT,LON,COMMENT,TXRULE
+1,Q1RPT TG9,,DMR,442.0125,447.0125,1/2,Local 9,,,,,,,,,,CCFREE
+2,Q1RPT TG99901,,DMR,442.0125,447.0125,1/1,Test TG 99901,,,,,,,,,,FREE
+3,Q1RPT FM,,FM,146.940,146.340,,,,,,100.0,100.0,,,,,
+4,Simplex Narrow,,NFM,446.000,,,,,,,D023N,D023N,,,,,FREE
+5,Mixed A+D,,NFM,145.500,,,,,,,,,,,,,FREE
+6,Listen Only DMR,,DMR,439.500,OFF,3/2,Private Q1BBB,,,,,,,,,,FREE
+7,A very long chan,,FM,146.550,,,,,,,,,,,,,FREE
+8,Q1RPT B,Q1RPT,DV,145.130,144.530,,CQCQCQ,,Q1RPT  B,Q1RPT  G,,,,10.5,-30.25,Testville,
+9,Q1RPT C,Q1RPT,DV,446.130,441.130,,CQCQCQ,,Q1RPT  C,Q1RPT  G,,,Y,10.5,-30.25,Testville,
+10,Q1RPT FM,Q1RPT,FM,146.940,146.340,,,,,,100.0,,,,,Testville,
+11,Q5RPT B,Q5RPT,DV,145.300,144.700,,CQCQCQ,,Q5RPT  B,Q5RPT  G,,,,12.0,-33.0,Otherton,
+12,Weather,,FM,162.550,,,,,,,,,Y,,,,
+13,Priority,,NFM,146.520,,,,,,,,,,,,,
+14,No Location,,FM,446.200,441.200,,,,,,D023I,D023N,,,,,
+250,High Location,,FM,446.100,,,,,,,D023N,100.0,,,,,
 ==> DESTINATIONS.CSV
 # ShackBox code plug: destinations (talk groups, reflectors, rooms)
 NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT

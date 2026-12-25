@@ -1,7 +1,9 @@
 /* Wi-Fi in a card app: see kit_wifi.h */
 #include "kit_wifi.h"
+#include "kit_status.h"
 #include "netcon.h"
 #include "remote.h"
+#include "status_bar.h"
 #include "tci_server.h"
 #include "tcp_client.h"
 #include "tcp_stream.h"
@@ -39,6 +41,23 @@ void kit_net_get(struct kit_net *out)
     wifi_status(&w);
     out->on = w.on;
     out->joined = w.on && w.state == WIFI_CONNECTED;
+}
+
+/* the strong kit_status_net (kit_status.h): the module's state for the
+ * status bar, as app/radio_ui.c's icon_states(). Only a Wi-Fi app links
+ * this file; the others keep kit_status.c's weak OFF. */
+void kit_status_net(struct ui_status *s)
+{
+    struct wifi_status w;
+
+    wifi_status(&w);
+    switch (w.state) {
+    case WIFI_OFF:       s->wifi = UI_WIFI_OFF; break;
+    case WIFI_CONNECTED: s->wifi = UI_WIFI_CONNECTED; break;
+    case WIFI_FAILED:    s->wifi = UI_WIFI_FAILED; break;
+    default:             s->wifi = UI_WIFI_JOINING; break;
+    }
+    s->wifi_bars = w.rssi >= -60 ? 3 : w.rssi >= -75 ? 2 : 1;
 }
 
 int kit_wifi_cmd(int argc, char **argv)

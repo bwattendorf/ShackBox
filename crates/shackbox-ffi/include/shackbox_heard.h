@@ -104,6 +104,22 @@ int32_t sbx_heard_parse_psk(const uint8_t *body, uint32_t body_len,
                             int64_t now_utc, uint32_t max_age_s,
                             sbx_heard_spot *out, uint32_t out_cap);
 
+/* The MQTT feed on mqtt.pskreporter.info (recommended over polling the
+ * retrieve interface). Build the topic filter for our call into out
+ * (out_cap bytes, not NUL-terminated): pskr/filter/v2/+/+/CALL/# with the
+ * call normalised. Returns its length, or a negative error. */
+int32_t sbx_heard_mqtt_topic(const uint8_t *call, uint32_t call_len,
+                             uint8_t *out, uint32_t out_cap);
+
+/* Parse one MQTT spot (its topic and flat-JSON payload) into out, as
+ * sbx_heard_parse_psk parses a whole XML answer. Returns 0 or 1 spots
+ * placed, or a negative error; spots carry SBX_HEARD_SRC_PSKREPORTER. */
+int32_t sbx_heard_parse_mqtt(const uint8_t *topic, uint32_t topic_len,
+                             const uint8_t *payload, uint32_t payload_len,
+                             int32_t own_lat_e6, int32_t own_lon_e6,
+                             int64_t now_utc, uint32_t max_age_s,
+                             sbx_heard_spot *out, uint32_t out_cap);
+
 #ifdef __cplusplus
 }
 #endif

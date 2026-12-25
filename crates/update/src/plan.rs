@@ -19,7 +19,9 @@
 //!   start;
 //! - [`Planner::rollback`] puts the kept previous version back.
 
-use crate::manifest::{self, Channel, Entry, Manifest, MfError, MAX_FILES, MAX_KEYS, PATH_MAX};
+use crate::manifest::{
+    self, Channel, Entry, Manifest, MfError, MAX_FILES, MAX_KEYS, MODEL_MAX, PATH_MAX,
+};
 use webptt::sha256::Sha256;
 
 /// The signed manifest of an install in progress (the "swap" marker).
@@ -28,6 +30,14 @@ pub const PENDING: &[u8] = b"SHACKBOX/UPDATE/PENDING.TXT";
 pub const INSTALLED: &[u8] = b"SHACKBOX/UPDATE/INSTALLD.TXT";
 /// The signed manifest of the release kept to go back to.
 pub const PREVIOUS: &[u8] = b"SHACKBOX/UPDATE/PREVIOUS.TXT";
+/// The signed manifest of a core-program install (APP.BIN / DSPPROG.BIN)
+/// that is on trial: written as the swap commits and present until the
+/// new build confirms a good start ([`Planner::confirm`]) or is put back
+/// ([`Planner::rollback`] / [`Planner::recover`]). While it is on the
+/// card the new build is live but not yet trusted (H1): the firmware
+/// confirms it after a clean start, or reverts to the kept old version if
+/// the new build does not start well.
+pub const TRIAL: &[u8] = b"SHACKBOX/UPDATE/TRIAL.TXT";
 
 /// Seconds between automatic checks (when the setting is ON).
 pub const AUTO_EVERY_S: u32 = 24 * 60 * 60;
@@ -113,6 +123,9 @@ pub enum PlanError {
     NoOffer,
     /// See [`Verdict::TooOld`].
     TooOld,
+    /// The manifest is for another radio model (M1): refused, nothing
+    /// downloaded.
+    WrongModel,
     /// Older or same release, and the operator did not agree to it.
     NeedsOlderConsent,
     /// Other channel, and the operator did not agree to it.
@@ -167,6 +180,14 @@ pub enum Kind {
     MoveIfExists,
     /// Answer done(true) if `path` is there, done(false) if not.
     Exists,
+    /// Re-read file `index` from the card at `path` (`size` bytes) and feed
+    /// every byte to [`Planner::verify_data`], then [`Planner::verify_end`]
+    /// (or [`Planner::verify_failed`] on a card error). The planner checks
+    /// the bytes that actually landed on the card against the signed
+    /// manifest's SHA-256 (H2): a card that stored wrong or short data
+    /// (a fake-capacity card, a FAT write-back fault) is caught here even
+    /// though the download's own hash of the received bytes passed.
+    Verify,
     /// Write the exact manifest bytes given to [`Planner::offer`] to
     /// `path` (replacing it) and flush the card before done(true): it is
     /// the marker a power cut is recovered from.
@@ -228,18 +249,27 @@ impl Action {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
     Download,
+    /// Re-read every downloaded temporary file from the card and check its
+    /// SHA-256 before the swap (H2); a mismatch cleans up, nothing installed.
+    VerifyNew,
     /// Delete every temporary file and PENDING, then Failed.
     Cleanup,
     /// Delete PREVIOUS and the old kept files, then save PENDING.
     PreSwap,
     Swap,
     Commit,
+    /// Re-read every installed file from the card and check its SHA-256
+    /// after the swap (H2); a mismatch rolls back to the old version.
+    VerifyInst,
     /// Operator rollback: check every kept file is there.
     RbCheck,
     /// Operator rollback: INSTALLED becomes PENDING (the marker).
     RbMark,
     /// Put the kept files back.
     Rollback,
+    /// The new build started well: delete the TRIAL marker, keep the new
+    /// release (and the kept old one for a manual GO BACK).
+    Confirm,
     Restart,
     Stopped,
 }
@@ -254,6 +284,8 @@ enum Step {
 pub struct Planner {
     keys: [[u8; 32]; MAX_KEYS],
     nkeys: usize,
+    model: [u8; MODEL_MAX],
+    model_len: usize,
     installed_seq: u32,
     channel: Channel,
     auto: bool,
@@ -282,19 +314,33 @@ fn file_at(m: &Option<Manifest>, i: usize) -> Option<&Entry> {
 
 impl Planner {
     /// `keys`: the trusted release public keys built into the firmware
-    /// (at most [`MAX_KEYS`]); `installed_seq` and `channel`: the running
-    /// release; `auto_check`: the SET switch for a daily check (OFF by
-    /// default).
-    pub fn new(keys: &[[u8; 32]], installed_seq: u32, channel: Channel, auto_check: bool) -> Self {
+    /// (at most [`MAX_KEYS`]); `model`: this build's radio model (e.g.
+    /// `IC-705`), so a release signed for another model is refused (M1);
+    /// `installed_seq` and `channel`: the running release; `auto_check`:
+    /// the SET switch for a daily check (OFF by default).
+    pub fn new(
+        keys: &[[u8; 32]],
+        model: &[u8],
+        installed_seq: u32,
+        channel: Channel,
+        auto_check: bool,
+    ) -> Self {
         let mut k = [[0u8; 32]; MAX_KEYS];
         let mut n = 0;
         for (d, s) in k.iter_mut().zip(keys.iter()) {
             *d = *s;
             n += 1;
         }
+        let mut md = [0u8; MODEL_MAX];
+        let mlen = model.len().min(MODEL_MAX);
+        if let (Some(d), Some(s)) = (md.get_mut(..mlen), model.get(..mlen)) {
+            d.copy_from_slice(s);
+        }
         Planner {
             keys: k,
             nkeys: n,
+            model: md,
+            model_len: mlen,
             installed_seq,
             channel,
             auto: auto_check,
@@ -317,6 +363,10 @@ impl Planner {
 
     fn keys(&self) -> &[[u8; 32]] {
         self.keys.get(..self.nkeys).unwrap_or(&[])
+    }
+
+    fn model(&self) -> &[u8] {
+        self.model.get(..self.model_len).unwrap_or(&[])
     }
 
     pub fn state(&self) -> State {
@@ -379,6 +429,11 @@ impl Planner {
         }
         self.last_check = Some(now_s);
         let m = manifest::read(bytes, self.keys()).map_err(PlanError::Manifest)?;
+        // The model is signed, so a release for another radio cannot be
+        // offered here, whatever the network does (M1).
+        if m.model() != self.model() {
+            return Err(PlanError::WrongModel);
+        }
         let verdict = if self.installed_seq < m.min_seq {
             Verdict::TooOld
         } else if m.channel != self.channel {
@@ -487,6 +542,24 @@ impl Planner {
                 }
                 _ => Step::End,
             },
+            Phase::VerifyNew => match (file_at(new, step), tmp(step)) {
+                (Some(e), Some((p, l))) => {
+                    let mut a = Action::new(Kind::Verify, p.get(..l).unwrap_or(&[]), &[]);
+                    a.index = step as u8;
+                    a.size = e.size;
+                    Step::Act(a)
+                }
+                _ => Step::End,
+            },
+            Phase::VerifyInst => match (file_at(new, step), cur(step)) {
+                (Some(e), Some(c)) => {
+                    let mut a = Action::new(Kind::Verify, c, &[]);
+                    a.index = step as u8;
+                    a.size = e.size;
+                    Step::Act(a)
+                }
+                _ => Step::End,
+            },
             Phase::Cleanup => {
                 if step < n {
                     act(Kind::Delete, tmp(step), &[])
@@ -525,11 +598,20 @@ impl Planner {
                     Step::Act(Action::new(Kind::Rename, t.get(..tl).unwrap_or(&[]), c))
                 }
             }
-            Phase::Commit => match step {
-                0 => Step::Act(Action::new(Kind::MoveIfExists, INSTALLED, PREVIOUS)),
-                1 => Step::Act(Action::new(Kind::Rename, PENDING, INSTALLED)),
-                _ => Step::End,
-            },
+            Phase::Commit => {
+                // A core-program install (APP.BIN / DSPPROG.BIN) leaves a
+                // TRIAL marker so the new build must prove it starts well;
+                // it is written before the final rename, so it is present
+                // whenever INSTALLD.TXT is the new release (H1).
+                let trial = self.new.as_ref().is_some_and(Manifest::installs_core);
+                match step {
+                    0 => Step::Act(Action::new(Kind::MoveIfExists, INSTALLED, PREVIOUS)),
+                    1 if trial => Step::Act(Action::new(Kind::SavePending, TRIAL, &[])),
+                    1 => Step::Skip,
+                    2 => Step::Act(Action::new(Kind::Rename, PENDING, INSTALLED)),
+                    _ => Step::End,
+                }
+            }
             Phase::RbCheck => match (cur(step), prv(step)) {
                 (Some(c), Some((p, l))) => {
                     // A file the previous release did not have was not kept.
@@ -571,10 +653,17 @@ impl Planner {
                     Step::Act(Action::new(Kind::MoveIfExists, PREVIOUS, INSTALLED))
                 } else if step == 3 * n + 1 {
                     Step::Act(Action::new(Kind::Delete, PENDING, &[]))
+                } else if step == 3 * n + 2 {
+                    // The trial marker, if a cut swap had reached it.
+                    Step::Act(Action::new(Kind::Delete, TRIAL, &[]))
                 } else {
                     Step::End
                 }
             }
+            Phase::Confirm => match step {
+                0 => Step::Act(Action::new(Kind::Delete, TRIAL, &[])),
+                _ => Step::End,
+            },
             Phase::Restart => match step {
                 0 => Step::Act(Action::new(Kind::Restart, &[], &[])),
                 _ => Step::End,
@@ -588,8 +677,15 @@ impl Planner {
         match self.phase {
             Phase::Download => match cond.refusal() {
                 Some(r) => self.cleanup(r),
-                None => self.begin(Phase::PreSwap),
+                None => {
+                    // Re-read every temporary file from the card and check
+                    // it against the signed manifest before the swap (H2).
+                    self.got = 0;
+                    self.hash = Sha256::new();
+                    self.begin(Phase::VerifyNew);
+                }
             },
+            Phase::VerifyNew => self.begin(Phase::PreSwap),
             Phase::Cleanup => {
                 // A cleared half-saved PENDING (recover) offers nothing.
                 self.state = if self.new.is_some() {
@@ -602,6 +698,14 @@ impl Planner {
             Phase::PreSwap => self.begin(Phase::Swap),
             Phase::Swap => self.begin(Phase::Commit),
             Phase::Commit => {
+                // Re-read every installed file from the card and check it
+                // against the signed manifest after the swap (H2); a
+                // mismatch rolls back to the old version.
+                self.got = 0;
+                self.hash = Sha256::new();
+                self.begin(Phase::VerifyInst);
+            }
+            Phase::VerifyInst => {
                 self.restart_after = true;
                 self.begin(Phase::Restart);
             }
@@ -617,6 +721,10 @@ impl Planner {
                     self.state = State::RolledBack;
                     self.begin(Phase::Stopped);
                 }
+            }
+            Phase::Confirm => {
+                self.state = State::Idle;
+                self.begin(Phase::Stopped);
             }
             Phase::Restart => {
                 self.state = State::Done;
@@ -654,12 +762,21 @@ impl Planner {
 
     /// The result of the outstanding action (not a download).
     pub fn done(&mut self, ok: bool) -> Result<(), PlanError> {
-        if self.state != State::Busy || !self.out || self.phase == Phase::Download {
+        if self.state != State::Busy
+            || !self.out
+            || matches!(
+                self.phase,
+                Phase::Download | Phase::VerifyNew | Phase::VerifyInst
+            )
+        {
             return Err(PlanError::Unexpected);
         }
         self.out = false;
         match self.phase {
-            Phase::Cleanup | Phase::Restart => self.step += 1,
+            // A failed TRIAL delete is harmless: the new release is kept,
+            // only the marker lingers, and the next start's trial check
+            // deletes it again.
+            Phase::Cleanup | Phase::Restart | Phase::Confirm => self.step += 1,
             Phase::PreSwap => {
                 if ok {
                     self.step += 1;
@@ -699,7 +816,9 @@ impl Planner {
                 }
                 self.step += 1;
             }
-            Phase::Download | Phase::Stopped => return Err(PlanError::Unexpected),
+            Phase::Download | Phase::VerifyNew | Phase::VerifyInst | Phase::Stopped => {
+                return Err(PlanError::Unexpected)
+            }
         }
         Ok(())
     }
@@ -779,6 +898,87 @@ impl Planner {
         Ok(())
     }
 
+    /// Is a card file still being re-read for a [`Kind::Verify`] action?
+    /// False once a byte was over the expected size: stop reading and call
+    /// [`Planner::verify_end`].
+    pub fn is_verifying(&self) -> bool {
+        self.verifying().is_some()
+    }
+
+    fn verifying(&self) -> Option<Entry> {
+        if self.state == State::Busy
+            && matches!(self.phase, Phase::VerifyNew | Phase::VerifyInst)
+            && self.out
+        {
+            file_at(&self.new, self.step).copied()
+        } else {
+            None
+        }
+    }
+
+    /// Bytes read back from the card for a [`Kind::Verify`] action, in
+    /// order. More than the manifest says ends the verify at once as a
+    /// mismatch (H2).
+    pub fn verify_data(&mut self, chunk: &[u8]) -> Result<(), PlanError> {
+        let Some(e) = self.verifying() else {
+            return Err(PlanError::Unexpected);
+        };
+        let len = u32::try_from(chunk.len()).unwrap_or(u32::MAX);
+        match self.got.checked_add(len) {
+            Some(g) if g <= e.size => {
+                self.got = g;
+                self.hash.update(chunk);
+                Ok(())
+            }
+            _ => {
+                self.fail_verify();
+                Ok(())
+            }
+        }
+    }
+
+    /// The card file's read-back ended: its size and SHA-256 are checked
+    /// against the signed manifest now. A mismatch keeps the old version
+    /// and installs nothing (before the swap) or rolls back (after it).
+    pub fn verify_end(&mut self) -> Result<(), PlanError> {
+        let Some(e) = self.verifying() else {
+            return Err(PlanError::Unexpected);
+        };
+        let h = core::mem::take(&mut self.hash).finish();
+        if self.got != e.size || !webptt::sha256::same(&h, &e.sha256) {
+            self.fail_verify();
+            return Ok(());
+        }
+        self.got = 0;
+        self.hash = Sha256::new();
+        self.out = false;
+        self.step += 1;
+        Ok(())
+    }
+
+    /// The card file could not be read for a [`Kind::Verify`] action: the
+    /// same as a mismatch.
+    pub fn verify_failed(&mut self) -> Result<(), PlanError> {
+        if self.verifying().is_none() {
+            return Err(PlanError::Unexpected);
+        }
+        self.fail_verify();
+        Ok(())
+    }
+
+    /// A verify mismatch: nothing installed (before the swap) or the old
+    /// version put back (after it). Always [`Reason::BadHash`].
+    fn fail_verify(&mut self) {
+        self.got = 0;
+        self.hash = Sha256::new();
+        self.out = false;
+        if self.phase == Phase::VerifyInst {
+            self.rollback_in_session(Reason::BadHash);
+        } else {
+            self.cleanup(Reason::BadHash);
+        }
+    }
+
     /// The operator asked to go back to the previous release. `installed`
     /// and `previous` are the signed manifests from the card (`INSTALLED`
     /// and `PREVIOUS`); both must verify. First every kept file is
@@ -812,6 +1012,24 @@ impl Planner {
         self.restart_after = true;
         self.rb_errors = false;
         self.begin(Phase::RbCheck);
+        Ok(())
+    }
+
+    /// The new build has started well: keep it and drop the TRIAL marker
+    /// (H1). The kept old release and `PREVIOUS` stay, so the operator can
+    /// still GO BACK by hand. Called by the firmware once the radio has
+    /// run cleanly for a while after a core-program install; refused while
+    /// another job is under way.
+    pub fn confirm(&mut self) -> Result<(), PlanError> {
+        if !self.idle() {
+            return Err(PlanError::Busy);
+        }
+        self.new = None;
+        self.base = None;
+        self.state = State::Busy;
+        self.reason = Reason::None;
+        self.restart_after = false;
+        self.begin(Phase::Confirm);
         Ok(())
     }
 

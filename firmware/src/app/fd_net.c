@@ -25,7 +25,7 @@ int fd_net_mode(int m)
     case RADIO_DV: case RADIO_DMR: case RADIO_YSF: case RADIO_P25: case RADIO_M17:
     case RADIO_NXDN48: case RADIO_NXDN96:
         return SBX_FDNET_PHONE;
-    case RADIO_RTTY:
+    case RADIO_RTTY: case RADIO_RTTYR:
         return SBX_FDNET_DIGITAL;
     default:
         return -1;

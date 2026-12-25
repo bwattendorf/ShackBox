@@ -71,6 +71,7 @@ Values over two days old are marked "old" on the page.
 | `GET /hamclock` (or `/hamclock.html`) | the page (`src/wifi/hamclock_page.html`, in APP.BIN); open to anyone, as the other pages |
 | `GET /hamclock.js` | its script (`src/wifi/hamclock.js`, the library's file as it is) |
 | `GET /hamclock/feed.json?p=PW` | the feed (`app/hc_feed.c`: `sbx_hamclock_json_in` into an 8 kB buffer from the heap, the head and about 55 stations; the newest kept when more do not fit, never half a record); `503` while another connection is being sent one, or when the heap had no room for the stations (the page asks again in 5 s) |
+| `GET /hamclock/station.json?c=CALL&g=GRID` | the station page's rows for a call (docs/LOOKUPS.md), `g` the grid it sent if any: `whole` 0 while the card is still being read (asked again in 0.5 s); `400` if it is not a callsign; `503` when busy. The hotspot page asks it too |
 | `GET /hamclock/world.map?p=PW` | `WORLD.MAP`'s bytes (`\SHACKBOX\MAPS`, else `\IC-705`; the CLOCK page's map), read by the remote task (the card's owner) when first asked; the request waits for it (at most 20 s); `404` if there is none (the page then draws a plain sea) |
 | `POST /hamclock/solar?k=KIND&p=PW` | an SWPC file (`KIND` `kp`, `f107`, `xray`, `dsolar`, `dgeomag`), at most 16384 bytes, the body taken into the heap as it comes: `204`, `400` if it does not read, `413` if longer, `503` when the heap had no room for the stations |
 | `POST /hamclock/reload?p=PW` | the card's SWPC files read again at the remote task's next turn: `204` |

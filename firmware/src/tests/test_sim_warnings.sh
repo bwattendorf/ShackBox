@@ -29,12 +29,12 @@ cd "$(dirname "$0")/.." || exit 2
 checks=0
 failed=0
 
-HOST_INC="-Isim/include -Isim -Iapp -Iapps/hamclock -Itests/host -Iinclude -Ilib \
+HOST_INC="-Isim/include -Isim -Iapp -Iapps/hamclock -Iapps/weather -Iapps/kit -Iapps/rxkit -Itests/host -Iinclude -Ilib \
   -Idrivers -Ifs -Iremote -Irtos -Igui -Iui -Ithird_party/lvgl -Iwifi -Imodes -Ivocoder"
 HOST_CFLAGS="-O1 -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-builtin -Werror \
   -include sim/include/sim_pre.h $HOST_INC -DSIM=1"
 
-ARM_INC="-Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos \
+ARM_INC="-Iinclude -Ilib -Idrivers -Ifs -Iremote -Irtos -Iapps/weather -Iapps/kit -Iapps/rxkit \
   -Ithird_party/FreeRTOS-Kernel/include -Ithird_party/FreeRTOS-Kernel/portable/GCC/ARM_CA9 \
   -Igui -Iui -Ithird_party/lvgl -Iwifi -Imodes"
 ARM_CFLAGS="-mcpu=cortex-a9 -marm -O2 -ffreestanding -fno-tree-loop-distribute-patterns \
@@ -52,14 +52,14 @@ try() {  # desc, compiler, cflags, file
 }
 
 # host sim build (always): catches wx_ui.c:236
-try "host sim wx_ui.c -Werror"      gcc "$HOST_CFLAGS" app/wx_ui.c
+try "host sim wx_ui.c -Werror"      gcc "$HOST_CFLAGS" apps/weather/wx_ui.c
 try "host sim dvdir_pick.c -Werror" gcc "$HOST_CFLAGS" app/dvdir_pick.c
 
 # ARM build (when the radio's toolchain is present): catches dvdir_pick.c:91
 if command -v arm-none-eabi-gcc >/dev/null 2>&1 && \
    [ -f third_party/FreeRTOS-Kernel/include/FreeRTOS.h ]; then
     try "arm dvdir_pick.c -Werror=format" arm-none-eabi-gcc "$ARM_CFLAGS" app/dvdir_pick.c
-    try "arm wx_ui.c -Werror"             arm-none-eabi-gcc "$ARM_CFLAGS" app/wx_ui.c
+    try "arm wx_ui.c -Werror"             arm-none-eabi-gcc "$ARM_CFLAGS" apps/weather/wx_ui.c
 else
     echo "test_sim_warnings: note - arm-none-eabi-gcc or FreeRTOS headers absent;" \
          "the dvdir_pick.c:91 %d/int32_t(long) warning is ARM-only and was not checked here"

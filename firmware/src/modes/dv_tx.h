@@ -43,25 +43,26 @@ struct settings;
 
 enum { DVTX_DMR, DVTX_YSF, DVTX_P25, DVTX_NXDN, DVTX_M17, DVTX_N };
 
-/* -- The bench switches: ONE LINE PER MODE. 0: a PTT sends the fixed
+/* -- The bench switches: ONE LINE PER MODE. All 1 since the
+ * release candidate (Bruce, 2026-12-25). 0: a PTT sends the fixed
  * values below whatever is saved, unless the USB console's "dvtx unlock
  * NAME" (not saved, for the bench) unlocked the mode. Set 1 only after
  * that mode's bench check in docs/TX_STATUS.md passed on the radio (low
  * power, dummy load, the SDR, a second radio decoding the call). */
 #ifndef DV_TX_BENCH_DMR
-#define DV_TX_BENCH_DMR  0
+#define DV_TX_BENCH_DMR  1
 #endif
 #ifndef DV_TX_BENCH_YSF
-#define DV_TX_BENCH_YSF  0
+#define DV_TX_BENCH_YSF  1
 #endif
 #ifndef DV_TX_BENCH_P25
-#define DV_TX_BENCH_P25  0
+#define DV_TX_BENCH_P25  1
 #endif
 #ifndef DV_TX_BENCH_NXDN
-#define DV_TX_BENCH_NXDN 0
+#define DV_TX_BENCH_NXDN 1
 #endif
 #ifndef DV_TX_BENCH_M17
-#define DV_TX_BENCH_M17  0
+#define DV_TX_BENCH_M17  1
 #endif
 
 /* what upstream always sent (src/modes before these settings) */
@@ -145,5 +146,17 @@ void dv_tx_lock_all(void);              /* the power-on state; the tests' fresh 
 /* What a PTT sends now in @mode (the modes' tx_start, the voc task): the
  * saved choice of @s if the mode is unlocked, else the fixed values */
 void dv_tx_effective(int mode, const struct settings *s, struct dv_tx_cfg *out);
+
+/* What a call in radio mode @rmode (radio.h RADIO_*) with @c says who it is
+ * for, as one number: the colour code and the talk group or contact, the
+ * DG-ID, the NAC and talk group, the RAN and group, the CAN and
+ * destination. Equal: the same call. 0 for a mode without them;
+ * DV_TX_ID_NONE never comes back (a channel the radio cannot send as). */
+#define DV_TX_ID_NONE 1u
+uint32_t dv_tx_id(int rmode, const struct dv_tx_cfg *c);
+/* a radio mode's DVTX_*; -1 none */
+int dv_tx_of_radio(int rmode);
+/* the id of what a PTT in @rmode sends now (dv_tx_effective) */
+uint32_t dv_tx_sends(int rmode, const struct settings *s);
 
 #endif

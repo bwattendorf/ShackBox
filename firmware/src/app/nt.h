@@ -34,6 +34,12 @@ int nt_is_on(void);
 /* "netterm unlock|lock": @on 1 unlocks, only from the USB console
  * (@local, tx_guard_console_ok); 0 locks from anywhere. 0, or -1 refused */
 int nt_unlock(int on, int local);
+/* open at every start since the release candidate (Bruce, 2026-12-25:
+ * "all turned on"); "netterm lock" shuts it until the next. Terminal
+ * itself is still OFF at every start and needs Transmit ON */
+#ifndef NT_TALK_OPEN
+#define NT_TALK_OPEN 1
+#endif
 /* 1 while a talk goes to the network (any task: the hotspot mutes the
  * network's audio meanwhile) */
 int nt_talking(void);

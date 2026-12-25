@@ -16,6 +16,7 @@
 
 extern crate alloc;
 
+pub mod announce_if;
 pub mod aprsfreq_if;
 pub mod aprsmsg_if;
 pub mod ardop_if;
@@ -39,10 +40,13 @@ pub mod dpmr_if;
 pub mod dvdir_if;
 pub mod eq_if;
 pub mod heard_if;
+pub mod hsnet_if;
 pub mod iax2_if;
 pub mod logsync_if;
 pub mod morse_if;
+pub mod mqtt_if;
 pub mod msk144_if;
+pub mod ncdxf_if;
 pub mod needed_if;
 pub mod p25p2_if;
 pub mod p25t_if;
@@ -61,11 +65,13 @@ pub(crate) static SHARED: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub mod acars_if;
 pub mod ais_if;
+pub mod ale_if;
 pub mod audio_if;
 pub mod bpsk1200_if;
 pub mod cwassist_if;
 pub mod detect_if;
 pub mod digi_if;
+pub mod dsc_if;
 pub mod dstar_if;
 pub mod dxc_if;
 pub mod emergency_if;
@@ -98,6 +104,7 @@ pub mod mapfile_if;
 pub mod marschat_if;
 pub mod navtex_if;
 pub mod net_if;
+pub mod nwrsame_if;
 pub mod olivia_if;
 pub mod pktmon_if;
 pub mod pocsag_if;
@@ -110,6 +117,7 @@ pub mod rxmode_if;
 pub mod sat_if;
 pub mod satup_if;
 pub mod sb_if;
+pub mod selcal_if;
 pub mod sideband_if;
 pub mod skim_if;
 pub mod skimalert_if;
@@ -132,6 +140,7 @@ pub mod wlgw_if;
 pub mod work;
 pub mod wspr_if;
 pub mod wsprrx_if;
+pub mod wwv_if;
 
 use aprs::ax25::{self, Addr, SliceWriter};
 use aprs::Aprs;
@@ -650,7 +659,11 @@ mod abi_guard {
             include_str!("webmic_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
+            include_str!("nwrsame_if.rs"),
+            include_str!("dsc_if.rs"),
             include_str!("acars_if.rs"),
+            include_str!("selcal_if.rs"),
+            include_str!("ale_if.rs"),
             include_str!("fx25_if.rs"),
             include_str!("il2p_if.rs"),
             include_str!("line_tx.rs"),
@@ -708,6 +721,8 @@ mod abi_guard {
             include_str!("iax2_if.rs"),
             include_str!("cardcheck_if.rs"),
             include_str!("codeplug_if.rs"),
+            include_str!("wwv_if.rs"),
+            include_str!("announce_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -769,7 +784,10 @@ mod abi_guard {
             include_str!("../include/shackbox_webmic.h"),
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
+            include_str!("../include/shackbox_nwrsame.h"),
+            include_str!("../include/shackbox_dsc.h"),
             include_str!("../include/shackbox_acars.h"),
+            include_str!("../include/shackbox_ale.h"),
             include_str!("../include/shackbox_fx25.h"),
             include_str!("../include/shackbox_il2p.h"),
             include_str!("../include/shackbox_jt65.h"),
@@ -818,6 +836,7 @@ mod abi_guard {
             include_str!("../include/shackbox_msk144.h"),
             include_str!("../include/shackbox_iax2.h"),
             include_str!("../include/shackbox_cardcheck.h"),
+            include_str!("../include/shackbox_announce.h"),
         ];
         for line in hs
             .iter()

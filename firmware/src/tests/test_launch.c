@@ -28,6 +28,8 @@ static void full_in(struct launch_in *in)
     in->source = LAUNCH_SRC_CONSOLE;
     in->has_tune = 1;
     in->tune = (struct launch_tune){ 0, 14078000, 2 };
+    in->has_cp = 1;
+    in->cp = (struct launch_cp){ 146940000, 146340000, 0x80010203u, 1, 1, 2, 3, 4, 1, 1, 5, 6, 1, 0754 };
     CHECK_EQ(launch_in_add_arg(in, "call=W1AW"), 0);
     CHECK_EQ(launch_in_add_arg(in, "view=LOOKUP"), 0);
     CHECK_EQ(launch_in_add_arg(in, "empty="), 0);
@@ -37,7 +39,8 @@ static int same_in(const struct launch_in *a, const struct launch_in *b)
 {
     return a->source == b->source && a->has_tune == b->has_tune && a->tune.rx == b->tune.rx &&
            a->tune.hz == b->tune.hz && a->tune.mode == b->tune.mode && a->n_args == b->n_args &&
-           a->args_len == b->args_len && !memcmp(a->args, b->args, a->args_len);
+           a->args_len == b->args_len && !memcmp(a->args, b->args, a->args_len) && a->has_cp == b->has_cp &&
+           (!a->has_cp || !memcmp(&a->cp, &b->cp, sizeof a->cp));
 }
 
 /* a sealed IN half of @used bytes of records @rec, version @ver, @seq */
@@ -112,6 +115,33 @@ int main(void)
     CHECK_EQ(launch_in_put(ih, seq, &in), 0);
     CHECK_EQ(launch_in_get(ih, seq, &got), LAUNCH_OK);
     CHECK(same_in(&in, &got));
+
+    /* ---- the code plug channel: whole or not at all (a part of it this
+     * side does not know could be the one that refuses) */
+    {
+        uint8_t rec[2 + LAUNCH_CP_LEN + 4];
+        struct launch_cp c;
+        static const uint8_t bytes[LAUNCH_CP_LEN] = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                                                      21, 22, 23, 24 };
+
+        for (unsigned n = 0; n <= LAUNCH_CP_LEN + 4; n++) {
+            memset(rec, 0, sizeof rec);
+            launch_w_begin(&w, ih, LAUNCH_IN_SIZE);
+            memcpy(rec, bytes, sizeof bytes);
+            CHECK_EQ(launch_w_add(&w, LT_CP, rec, n), 0);
+            launch_w_seal(&w, LAUNCH_IN_MAGIC, seq);
+            CHECK_EQ(launch_in_get(ih, seq, &got), LAUNCH_OK);
+            CHECK_EQ(got.has_cp, n == LAUNCH_CP_LEN);
+        }
+        CHECK_EQ(launch_cp_get(bytes, LAUNCH_CP_LEN, &c), 1);       /* each byte its place */
+        CHECK_EQ(c.hz, 0x04030201u);
+        CHECK_EQ(c.tx_hz, 0x08070605u);
+        CHECK_EQ(c.id, 0x0C0B0A09u);
+        CHECK_EQ(c.rx_only, 14);
+        CHECK_EQ(c.rule, 15);
+        launch_cp_put(rec, &c);
+        CHECK(!memcmp(rec, bytes, LAUNCH_CP_LEN));
+    }
 
     /* ---- the args: keys checked, room counted */
     launch_in_init(&in);

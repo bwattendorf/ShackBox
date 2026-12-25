@@ -93,6 +93,15 @@ missing feature, B21).
 
 ## (B) Deliberate locks after Transmit ON: Bruce decides for the release
 
+**Decided for the release candidate (Bruce, 2026-12-25): everything on,
+100 % power.** B2, B3, B5, B6, B7, B8, B9, B11 (its bench lock), B13 and
+B20 (its lock; the sweep's own 5 % ceiling stays) are open at power-on;
+`gen_tx lock NAME`, `dvtx lock NAME` and `hotspot lock` on the console
+shut one until the next start. None of this was measured on the air: the
+bench checks in `firmware/docs/TX_STATUS.md` and `src/dsp/TX_AUDIO.md` are
+still to be done, into a dummy load. As before: Transmit OFF at every
+power-on (B1), the band plans (B4), B12, B14 to B18 and B22.
+
 | # | Lock | What it refuses | How to lift |
 |---|---|---|---|
 | B1 | Transmit OFF at every power-on | everything | SET > Function > Transmit (APP.BIN only, A1) |

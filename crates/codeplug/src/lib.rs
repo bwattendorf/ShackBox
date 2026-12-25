@@ -284,6 +284,8 @@ pub enum Why {
     DestNetwork = 33,
     /// SITE not a callsign.
     Site = 34,
+    /// TXRULE not ALWAYS, FREE or (DMR only) CCFREE.
+    TxRule = 35,
     // ---- notes on rows kept
     /// A name or comment was cut or had characters dropped.
     NameCut = 40,
@@ -311,7 +313,7 @@ pub enum Why {
     RxOnlyTxBand = 53,
 }
 
-const WHYS: [(Why, &str); 44] = [
+const WHYS: [(Why, &str); 45] = [
     (Why::Header, "header"),
     (Why::Fields, "bad CSV"),
     (Why::Ch, "channel number"),
@@ -346,6 +348,7 @@ const WHYS: [(Why, &str); 44] = [
     (Why::PersonId, "station ID"),
     (Why::DestNetwork, "network or host"),
     (Why::Site, "site"),
+    (Why::TxRule, "transmit rule"),
     (Why::NameCut, "text cut"),
     (Why::Dropped, "value dropped"),
     (Why::DestDropped, "destination dropped"),
@@ -572,6 +575,53 @@ pub enum Target {
 }
 
 /// One channel: a site's mode (or a plain frequency) and where it talks.
+/// When a channel may be keyed, as DMR radios have it ("TX permit"). It is
+/// asked once, at the key-up, and only ever refuses one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum TxRule {
+    /// Nothing asked (a blank TXRULE).
+    #[default]
+    Always = 0,
+    /// Not while there is a signal on the channel.
+    Free = 1,
+    /// DMR: not while the channel's color code is heard.
+    CcFree = 2,
+}
+
+impl TxRule {
+    /// As CHANNELS.CSV writes it.
+    pub fn text(self) -> &'static str {
+        match self {
+            TxRule::Always => "",
+            TxRule::Free => "FREE",
+            TxRule::CcFree => "CCFREE",
+        }
+    }
+
+    fn parse(s: &[u8]) -> Option<TxRule> {
+        if s.is_empty() || s.eq_ignore_ascii_case(b"ALWAYS") {
+            Some(TxRule::Always)
+        } else if s.eq_ignore_ascii_case(b"FREE") {
+            Some(TxRule::Free)
+        } else if s.eq_ignore_ascii_case(b"CCFREE") {
+            Some(TxRule::CcFree)
+        } else {
+            None
+        }
+    }
+
+    /// One rule for two files' same channel: none is lost, and two
+    /// different ones give the one asked in every mode.
+    fn with(self, o: TxRule) -> TxRule {
+        match (self, o) {
+            (a, b) if a == b => a,
+            (TxRule::Always, r) | (r, TxRule::Always) => r,
+            _ => TxRule::Free,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Channel {
     /// 1..=MAX_CHANNELS.
@@ -599,6 +649,7 @@ pub struct Channel {
     /// Latitude and longitude, millionths of a degree.
     pub pos: Option<(i32, i32)>,
     pub comment: Text<COMMENT_LEN>,
+    pub tx_rule: TxRule,
 }
 
 /// [`Channel::rxgroup`] when there is none.
@@ -623,6 +674,7 @@ impl Channel {
         skip: false,
         pos: None,
         comment: Text::EMPTY,
+        tx_rule: TxRule::Always,
     };
 
     /// The same radio channel as `o`: mode, frequencies, code, destination,
@@ -1100,7 +1152,8 @@ impl<'a> Book<'a> {
         self.channels().iter().position(|o| o.same_as(c))
     }
 
-    /// Merge `c` into channel `i`: a site or position it lacked is taken.
+    /// Merge `c` into channel `i`: a site, a position or a transmit rule it
+    /// lacked is taken.
     pub fn merge_into(&mut self, i: usize, c: &Channel) {
         if let Some(o) = self.chans.get_mut(i) {
             if o.site.is_empty() {
@@ -1109,6 +1162,7 @@ impl<'a> Book<'a> {
             if o.pos.is_none() {
                 o.pos = c.pos;
             }
+            o.tx_rule = o.tx_rule.with(c.tx_rule);
         }
     }
 
@@ -1186,6 +1240,11 @@ impl<'a> Book<'a> {
         if comment.len() > COMMENT_LEN || !printable(comment) {
             return Err(Why::Comment);
         }
+        let tx_rule = row
+            .get(C::TxRule)
+            .and_then(TxRule::parse)
+            .filter(|&r| r != TxRule::CcFree || mode == Mode::Dmr)
+            .ok_or(Why::TxRule)?;
         Ok(Channel {
             ch,
             name: Text::from(name).ok_or(Why::Name)?,
@@ -1204,6 +1263,7 @@ impl<'a> Book<'a> {
             skip,
             pos,
             comment: Text::from(comment).ok_or(Why::Comment)?,
+            tx_rule,
         })
     }
 
@@ -1340,14 +1400,15 @@ pub enum ChanCol {
     Lat,
     Lon,
     Comment,
+    TxRule,
 }
 
-pub const CHAN_COLS: usize = 17;
+pub const CHAN_COLS: usize = 18;
 
 /// The header names, in order.
 pub const CHAN_HEADS: [&str; CHAN_COLS] = [
     "CH", "NAME", "SITE", "MODE", "RX", "TX", "CODE", "DEST", "RXGROUP", "RPT1", "RPT2", "TXTONE",
-    "RXTONE", "SKIP", "LAT", "LON", "COMMENT",
+    "RXTONE", "SKIP", "LAT", "LON", "COMMENT", "TXRULE",
 ];
 
 /// DESTINATIONS.CSV's columns.
@@ -2154,6 +2215,8 @@ pub fn write_channel_line(book: &Book, c: &Channel, o: &mut Out) {
     }
     o.put(b",");
     o.field(c.comment.as_bytes());
+    o.put(b",");
+    o.put(c.tx_rule.text().as_bytes());
     o.put(b"\r\n");
 }
 

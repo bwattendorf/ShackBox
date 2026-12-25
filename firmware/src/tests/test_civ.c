@@ -29,6 +29,7 @@ struct radio_tx_state radio_tx;
 volatile uint32_t radio_want_hz;
 volatile int radio_want_mode = -1;
 volatile int radio_want_filter = -1;
+volatile int radio_cp_hand;             /* a code plug channel changed by hand (radio.h) */
 static int requests;                    /* radio_request() calls */
 static uint32_t req_hz;
 static int req_mode;
@@ -128,6 +129,7 @@ static void fresh(void)
     radio_want_hz = 0;
     radio_want_mode = -1;
     radio_want_filter = -1;
+    radio_cp_hand = 0;
     radio.hz = 14074000;
     radio.mode = RADIO_USB;
     radio.filter = 3;                   /* 2.4k, stock's FIL2 */
@@ -194,7 +196,8 @@ static void test_bcd(void)
 static void test_modes_and_meter(void)
 {
     static const int code[RADIO_MODES] = { 0x00, 0x01, 0x03, 0x07, 0x04, 0x02, 0x05, 0x06, 0x17,
-                                           0x05, 0x05, 0x05, 0x05, 0x05, 0x05, 0x01 /* FreeDV: USB */ };
+                                           0x05, 0x05, 0x05, 0x05, 0x05, 0x05,
+                                           0x08 /* RTTY-R */, 0x01 /* FreeDV: USB */ };
 
     for (int m = 0; m < RADIO_MODES; m++)
         CHECK_EQ(civ_mode_code(m), code[m]);
@@ -202,7 +205,7 @@ static void test_modes_and_meter(void)
     CHECK_EQ(civ_mode_code(RADIO_MODES), -1);
     for (int m = 0; m <= RADIO_DV; m++)
         CHECK_EQ(civ_mode_of(code[m]), m);
-    CHECK_EQ(civ_mode_of(0x08), -1);    /* RTTY-R: none here */
+    CHECK_EQ(civ_mode_of(0x08), RADIO_RTTYR);   /* RTTY-R: handled apart from the table */
     CHECK_EQ(civ_mode_of(0x12), -1);
     CHECK_EQ(civ_mode_of(0xFF), -1);
 
@@ -505,20 +508,28 @@ static void test_set(void)
     CHECK_EQ(req_hz, 7075000);
     CHECK_EQ(req_mode, RADIO_LSB);
     CHECK_EQ(radio_want_filter, 4);     /* stock's FIL3, after SSB's two wide */
+    CHECK_EQ(radio_cp_hand, 1);         /* a width by hand, for a code plug channel */
+    radio_cp_hand = 0;
     got_n = 0;
     radio_want_filter = -1;
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x03, 0xFD);                    /* CW, its filter kept */
     REPLIED(OK_FRAME);
     CHECK_EQ(req_mode, RADIO_CW);
     CHECK_EQ(radio_want_filter, -1);
+    CHECK_EQ(radio_cp_hand, 0);         /* none asked */
     got_n = 0;
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x06, 0x02, 0xFD);              /* WFM: no filter to set */
     REPLIED(OK_FRAME);
     CHECK_EQ(req_mode, RADIO_WFM);
     CHECK_EQ(radio_want_filter, -1);
-    /* modes not here, a filter not 1..3, CW-R (not yet), DV with no program, lengths */
+    /* RTTY-R (08, receive only): now set, the upper sideband (radio.c) */
+    got_n = 0;
     fresh();
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x08, 0xFD);
+    REPLIED(OK_FRAME);
+    CHECK_EQ(req_mode, RADIO_RTTYR);
+    /* modes not here, a filter not 1..3, CW-R (not yet), DV with no program, lengths */
+    fresh();
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x12, 0xFD);
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x01, 0x00, 0xFD);
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x01, 0x04, 0xFD);
@@ -526,7 +537,7 @@ static void test_set(void)
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x17, 0xFD);
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0xFD);
     FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x01, 0x01, 0x01, 0xFD);
-    REPLIED(NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME);
+    REPLIED(NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME, NG_FRAME);
     CHECK_EQ(requests, 0);
     CHECK_EQ(radio_want_filter, -1);
     dv_ok = 1;

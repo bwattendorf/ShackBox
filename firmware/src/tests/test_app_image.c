@@ -60,6 +60,14 @@ static void test_good(void)
     CHECK_STR(a.name, "XARA");
     CHECK_STR(a.version, "0.1");
     CHECK_EQ(a.flags, APP_F_TX);
+    CHECK_EQ(a.knows, 0);               /* an app from before the word */
+    file[APP_KNOWS_AT] = APP_K_CP;
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_EQ(a.knows, APP_K_CP);
+    file[APP_KNOWS_AT] = 1;             /* a development build's, before the channel was in the launch block */
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_EQ(a.knows & APP_K_CP, 0);
+    file[APP_KNOWS_AT] = 0;
     CHECK_EQ(a.load, LOAD);
     CHECK_EQ(a.size, IMAGE);
     CHECK_EQ(a.entry, LOAD + 64);
@@ -187,10 +195,10 @@ static void test_handover(void)
     CHECK_EQ(handover_tx_take(&h), 0);
     CHECK_EQ(handover_put(&h, 14105000, 2, 63, "XARA.BIN", 1797897600u), 0);
     CHECK_EQ(h.tx, 0);                          /* none unless set */
-    CHECK_EQ(handover_set_tx(&h, HANDOVER_TX_ON | HANDOVER_TX_FPGA | 0xF0), 0);
-    CHECK_EQ(h.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA);  /* nothing else kept */
+    CHECK_EQ(handover_set_tx(&h, HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP | 0xF0), 0);
+    CHECK_EQ(h.tx, HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP);  /* nothing else kept */
     CHECK_EQ(handover_peek(&h, &got), 1);       /* sealed again */
-    CHECK_EQ(handover_tx_take(&h), HANDOVER_TX_ON | HANDOVER_TX_FPGA);
+    CHECK_EQ(handover_tx_take(&h), HANDOVER_TX_ON | HANDOVER_TX_FPGA | HANDOVER_TX_CP);
     CHECK_EQ(handover_tx_take(&h), 0);          /* once */
     CHECK_EQ(handover_take(&h, &got), 1);       /* ShackBox's way back still there */
     CHECK_EQ(got.utc, 1797897600u);

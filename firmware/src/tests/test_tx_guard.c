@@ -47,10 +47,13 @@ static void edges(void)
         CHECK(tx_guard_band_of(law[i].lo, law[i].hi) >= 0);
         CHECK_EQ(tx_guard_band_of(law[i].lo - 1, law[i].lo + 10), -1);
         CHECK_EQ(tx_guard_band_of(law[i].hi - 10, law[i].hi + 1), -1);
-        /* the middle, in each transmitting mode */
+        /* the middle, in each transmitting mode; WFM and RTTY-R are receive
+           only, so refused everywhere (RTTY-R: RTTY on the upper sideband,
+           a receive mode, no tx_guard emission) */
         for (int m = RADIO_LSB; m < RADIO_MODES; m++)
-            if (m != RADIO_WFM)
+            if (m != RADIO_WFM && m != RADIO_RTTYR)
                 CHECK(ok(law[i].lo / 2 + law[i].hi / 2, m));
+        CHECK_EQ(tx_guard_freq(law[i].lo / 2 + law[i].hi / 2, RADIO_RTTYR, 0), TXG_NO_MODE);
     }
 }
 

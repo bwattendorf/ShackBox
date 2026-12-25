@@ -175,18 +175,34 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_WEATHER), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's */
     CHECK_EQ(menu_nav_back(P_JS8), P_DIGI);
+    CHECK_EQ(menu_nav_back_row(P_CODEPLUG), 60);        /* after the card apps: CODE PLUG's */
+    CHECK_EQ(menu_nav_back(P_CODEPLUG), P_DIGI);
+    CHECK_EQ(menu_nav_digi_page(P_CODEPLUG), 3);        /* the tools page */
+    CHECK_EQ(menu_digi_tiles[3][6], P_WWV);             /* WWV sits before it on the tools page */
+    CHECK_EQ(menu_digi_tiles[3][7], P_CODEPLUG);
     CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
     CHECK_EQ(menu_nav_back(P_MAP), P_DIGI);         /* MAP: a DIGITAL tile */
     CHECK_EQ(menu_nav_back(P_PROP), P_DIGI);        /* PROP (the HF propagation estimate) is a DIGITAL tile */
-    CHECK_EQ(MENU_DIGI_N, 54);
     CHECK_EQ(menu_nav_back(P_DXC), P_DIGI);     /* DX CLUSTER: a tile of DIGITAL, back there */
     CHECK_EQ(menu_nav_back(P_CUBESAT), P_DIGI);     /* CUBESAT: a tile of the card-app decoders */
     CHECK_EQ(menu_nav_digi_page(P_CUBESAT), 4);     /* the "more decoders" tile page */
     CHECK_EQ(menu_nav_back(P_PACKET), P_DIGI);      /* the packet monitor's */
-    CHECK_EQ(menu_nav_back(P_AWARDS), P_DIGI);      /* AWARDS: a tile of the operator's tools */
-    CHECK_EQ(menu_nav_digi_page(P_AWARDS), 3);
-    CHECK_EQ(menu_nav_back(P_MESSAGES), P_DIGI);    /* MESSAGES: a tile of the operator's tools */
-    CHECK_EQ(menu_nav_digi_page(P_MESSAGES), 3);    /* the operator's tools group */
+    CHECK_EQ(menu_nav_back(P_AWARDS), P_DIGI);      /* AWARDS: a tile of the "what it counts for" page */
+    CHECK_EQ(menu_nav_digi_page(P_AWARDS), 6);
+    CHECK_EQ(menu_nav_back(P_MESSAGES), P_DIGI);    /* MESSAGES: a tile of the "what it counts for" page */
+    CHECK_EQ(menu_nav_digi_page(P_MESSAGES), 6);    /* the where-to-go/what-is-on/counts group */
+    CHECK_EQ(menu_nav_back(P_WWV), P_DIGI);        /* WWV: a tile of the Tools section */
+    CHECK_EQ(menu_nav_digi_page(P_WWV), 3);
+
+    CHECK_EQ(menu_nav_back(P_SELCAL), P_DIGI);      /* SELCAL: a tile of DIGITAL's "more decoders" */
+    CHECK_EQ(menu_nav_digi_page(P_SELCAL), 4);
+
+    CHECK_EQ(menu_nav_back(P_ALE), P_DIGI);         /* ALE: a card app, a tile of DIGITAL */
+    CHECK_EQ(MENU_DIGI_N, 62);
+    CHECK_EQ(menu_nav_back_row(P_DSC), 51);     /* DSC's, the marine DSC card app */
+    CHECK_EQ(menu_nav_back(P_DSC), P_DIGI);
+    CHECK_EQ(menu_nav_digi_page(P_DSC), 4);
+    CHECK_EQ(menu_nav_digi_page(P_BEACONS), 6);     /* with PROP and the DX cluster: what is on */
     CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
     CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
     CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */
@@ -389,7 +405,7 @@ static void open_by_name(void)
     CHECK_EQ(menu_nav_find("CLOCK", &digi), P_WORLD);
     CHECK_EQ(menu_nav_find("digital", &digi), P_DIGI);
     CHECK_EQ(digi, 0);
-    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 6": a tile page */
+    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 7": a tile page */
         char t[16] = "DIGITAL 1";
 
         t[8] = (char)('1' + g);
@@ -399,7 +415,7 @@ static void open_by_name(void)
     /* refused: unknown, half a name, a page past the last, a key's or an action's word */
     {
         static const char *const bad[] = { "", "x", "FT", "FT8 ", " FT8", "FT88", "none", "?", "DIGITAL 0",
-                                           "DIGITAL 7", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
+                                           "DIGITAL 8", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
                                            "START", "TX", "PTT", "TRANSMIT", "TUNE", "CQ", "REPLY", "FT8 CQ",
                                            "PC TX START", "SCOPE", "CD", "VOICE", "history" };
 

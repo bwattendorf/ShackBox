@@ -552,7 +552,7 @@ def main():
            and all((card / f).is_dir() and not any((card / f).iterdir()) for f in S.CARD_FOLDERS
                    if f not in ("SHACKBOX", "SHACKBOX/LOGS")),
            "every folder the radio uses made, empty, nothing else in \\SHACKBOX: %s" % sorted(shack))
-        ok("made 23 folder(s)" in out, "the folders made are said")
+        ok("made %d folder(s)" % len(S.CARD_FOLDERS) in out, "the folders made are said")
         listed = [ln.strip() for ln in (HERE / "card_folders.txt").read_text().splitlines()
                   if ln.strip() and not ln.startswith("#")]
         ok(list(S.CARD_FOLDERS) == listed,

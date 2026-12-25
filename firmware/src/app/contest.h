@@ -122,6 +122,7 @@ struct contest_qso {
     char sent[CONTEST_SENT_MAX + 1];
     char rcvd[CONTEST_RCVD_MAX + 1];
     uint32_t date, time, hz;
+    uint32_t log_id;                    /* its id in the one whole-radio logbook (0 none); not in CONTEST_FILE, RAM only */
 };
 
 struct contest_setup {

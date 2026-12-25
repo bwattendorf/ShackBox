@@ -3,8 +3,9 @@
  * hands back when it ends (OUT), beside the hand-over (handover.h), which
  * keeps its own role (the frequency, mode and page to come back to, the
  * app's name, the UTC, and the transmit carry of 2026-12-23, #109).
- * Nothing about transmit is ever in this block: no record can turn
- * Transmit ON, raise a power or key the radio, on either side. What the
+ * No record can turn Transmit ON, raise a power or key the radio, on
+ * either side; one can only refuse: LT_CP, the code plug channel the radio
+ * is on, which a key-up in the app is held to as in ShackBox. What the
  * settings file already carries (the call, the language, the units, the
  * theme) is not in it either: an app reads them there (settings_get),
  * and saves its own page's settings there (docs/APP_PLATFORM.md).
@@ -63,6 +64,7 @@ enum {
     LT_SOURCE = 1,                      /* IN u8 LAUNCH_SRC_* */
     LT_TUNE,                            /* IN struct launch_tune */
     LT_ARG,                             /* IN text "key=value", one a record */
+    LT_CP,                              /* IN struct launch_cp: the code plug channel the radio is on */
     LT_TUNED = 0x41,                    /* OUT struct launch_tune: a receiver at the app's end */
     LT_LOG,                             /* OUT text: one ADIF record (CALL, QSO_DATE, TIME_ON ...) */
     LT_MSG,                             /* OUT text, LAUNCH_MSG_MAX: for ShackBox's screen */
@@ -86,10 +88,25 @@ struct launch_tune {
 };
 #define LAUNCH_TUNE_LEN 6
 
+/* the code plug channel the radio is on (app/cp_tune.h cp_tune_carry, the
+ * app's app/cp_kit.c), as tx_guard holds a key-up to it (tx_guard.h struct
+ * tx_guard_cp_ch), and FM's tone and width on it: the settings file has the
+ * operator's own */
+struct launch_cp {
+    uint32_t hz, tx_hz, id;
+    uint8_t mode, rx_only, rule, cc, back;
+    uint8_t around, narrow;             /* SIMPLEX by hand; FM's narrow filter */
+    uint8_t tone_mode, tone_ctcss, tone_dcs_inv;        /* as in the settings */
+    uint16_t tone_dcs;
+};
+#define LAUNCH_CP_LEN 24
+
 struct launch_in {
     uint8_t source;                     /* LAUNCH_SRC_* */
     uint8_t has_tune;
     struct launch_tune tune;
+    uint8_t has_cp;
+    struct launch_cp cp;
     uint16_t args_len;                  /* bytes of args used */
     uint8_t n_args;
     char args[LAUNCH_ARGS_MAX];         /* "k=v\0k=v\0" */
@@ -178,5 +195,8 @@ int launch_adif_ok(const char *s, unsigned n);
 /* tune record <-> bytes (LAUNCH_TUNE_LEN) */
 void launch_tune_put(uint8_t *b, const struct launch_tune *t);
 void launch_tune_get(const uint8_t *b, unsigned len, struct launch_tune *t);
+/* and the channel's (LAUNCH_CP_LEN; one of another length is not taken: 0) */
+void launch_cp_put(uint8_t *b, const struct launch_cp *c);
+int launch_cp_get(const uint8_t *b, unsigned len, struct launch_cp *c);
 
 #endif

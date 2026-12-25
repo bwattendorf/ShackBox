@@ -199,7 +199,7 @@ static void talk(void)
 
 static void card(void)
 {
-    char out[25];
+    static struct nt_pass pw[NT_PASS_MAX];
     static const char a[] = "# ShackBox hotspot\r\nOTHER=1\r\n  DMR_PASSWORD = s3cret-Test \r\n";
     static const char b[] = "DMR_PASSWORD=first\nDMR_PASSWORD=second";
     static const char c[] = "DMR_PASSWORDX=no\nDMR_PASS=no\n#DMR_PASSWORD=no\n";
@@ -207,19 +207,34 @@ static void card(void)
     static const char e[] = "DMR_PASSWORD=tab\there\n";
     static const char f[] = "DMR_PASSWORD=\n";
 
-    CHECK_EQ(nt_card_pass(a, (int)strlen(a), out, sizeof out), 11);
-    CHECK_STR(out, "s3cret-Test");              /* the spaces around it skipped */
-    CHECK_EQ(nt_card_pass(b, (int)strlen(b), out, sizeof out), 6);
-    CHECK_STR(out, "second");                   /* the last line wins; no newline at the end */
-    CHECK_EQ(nt_card_pass(c, (int)strlen(c), out, sizeof out), 0);
-    CHECK_STR(out, "");
-    CHECK_EQ(nt_card_pass(d, (int)strlen(d), out, sizeof out), -1);
-    CHECK_STR(out, "");
-    CHECK_EQ(nt_card_pass(e, (int)strlen(e), out, sizeof out), -1);
-    CHECK_STR(out, "");
-    CHECK_EQ(nt_card_pass(f, (int)strlen(f), out, sizeof out), 0);
-    CHECK_EQ(nt_card_pass("", 0, out, sizeof out), 0);
-    CHECK_EQ(nt_card_pass(a, 10, out, sizeof out), 0);  /* only @n bytes read */
+    static const char g[] = "DMR_PASSWORD=any\nDMR_PASSWORD@Master.Example.net = one\r\n"
+                            "DMR_PASSWORD@tgif.example.net=two\nDMR_PASSWORD@=no\nDMR_PASSWORD@bad.example.net=tab\there\n";
+#define N(t) nt_card_pass(t, (int)strlen(t), pw, NT_PASS_MAX)
+
+    CHECK_EQ(N(a), 1);
+    CHECK_STR(nt_pass_for(pw, 1, "x.example.net"), "s3cret-Test");      /* the spaces around it skipped */
+    CHECK_EQ(N(b), 1);
+    CHECK_STR(nt_pass_for(pw, 1, ""), "second");        /* the last line wins; no newline at the end */
+    CHECK_EQ(N(c), 0);
+    CHECK(!nt_pass_for(pw, 0, "x.example.net"));
+    CHECK_EQ(N(d), 1);                                  /* too long: no login, not SETUP's password instead */
+    CHECK_STR(nt_pass_for(pw, 1, "x.example.net"), "");
+    CHECK_EQ(N(e), 1);
+    CHECK_STR(nt_pass_for(pw, 1, "x.example.net"), "");
+    CHECK_EQ(N(f), 0);
+    CHECK_EQ(nt_card_pass("", 0, pw, NT_PASS_MAX), 0);
+    CHECK_EQ(nt_card_pass(a, 10, pw, NT_PASS_MAX), 0);  /* only @n bytes read */
+    /* a password per server: no server is sent another's */
+    CHECK_EQ(N(g), 4);
+    CHECK_STR(nt_pass_for(pw, 4, "master.example.NET"), "one");
+    CHECK_STR(nt_pass_for(pw, 4, "tgif.example.net"), "two");
+    CHECK_STR(nt_pass_for(pw, 4, "other.example.net"), "any");
+    CHECK_STR(nt_pass_for(pw, 4, "tgif.example.net.evil"), "any");
+    CHECK_STR(nt_pass_for(pw, 4, "tgif.example"), "any");
+    CHECK_STR(nt_pass_for(pw, 4, "bad.example.net"), "");       /* its own line is bad: not the general one */
+    CHECK_EQ(nt_card_pass(g, (int)strlen(g), pw, 2), 2);        /* never past @max */
+    CHECK_STR(pw[2].host, "tgif.example.net");                  /* (what was there before) */
+#undef N
 }
 
 int main(void)

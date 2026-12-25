@@ -1,10 +1,17 @@
 # The ShackBox release key
 
-Status (2026-12-20): **no release key exists and nothing here is decided.**
-Every choice below (which machine, where the secret is kept, how many
-backups, when to change keys) is Bruce's. This page describes how the tool
-`shackbox-sign` (tools/shackbox-sign) supports a careful setup; it is a
-proposal, not a rule.
+Status (2026-12-25): **one release key exists; a second (spare) key must be
+added before the first signed beta.4.** Bruce made release **key 1** on
+2026-12-24 with `shackbox-sign keygen`; its public half is built into the
+firmware (`firmware/src/app/update_keys.h`, `UPD_NKEYS 1`), its secret half
+is Bruce's alone. The online update is first used in beta.4, and the public
+keys cannot be added to already-installed radios except by an update they
+can only take if they already trust the signer — so **key 2 (an offline,
+unused spare) has to ship in the first signed beta.4**, or a lost/stolen
+key 1 could never be retired over the air (H3 below). Making key 2, where
+the secrets live, how many backups, and when to change keys are all
+Bruce's: the steps below are how the tool `shackbox-sign`
+(tools/shackbox-sign) supports a careful setup.
 
 The online update (docs/UPDATE_MANIFEST.md) installs a release only if its
 manifest is signed by one of the 1 to 4 public keys built into the
@@ -16,10 +23,18 @@ project.
 
 ```
 shackbox-sign keygen   --out SECRET_FILE --pub PUBLIC_FILE
-shackbox-sign manifest --dir RELEASE_DIR --seq N --version V --channel release|beta --min-seq M --out MANIFEST.TXT
+shackbox-sign manifest --dir RELEASE_DIR --seq N --version V --channel release|beta --model IC-705 --min-seq M --out MANIFEST.TXT
 shackbox-sign sign     --key SECRET_FILE MANIFEST.TXT
 shackbox-sign verify   --pub PUBLIC_FILE --dir RELEASE_DIR MANIFEST.TXT
 ```
+
+The manifest also carries a signed `model` (M1): a radio refuses a release
+whose model is not its own, so a build for another radio (e.g. an IC-7110)
+can never be offered to an IC-705. `IC-705/BOOT.BIN` is never updated
+online (H1): the loader is installed from the card only, and both
+`shackbox-sign` and `tools/site_update.py` leave it out. `tools/site_update.py`
+also refuses a release number that does not go up over the published one
+(L1, its `--prev`).
 
 - `keygen` takes 32 bytes from the operating system's random source
   (`getrandom`), never overwrites a file, writes the secret file with mode
@@ -85,21 +100,53 @@ machine that goes online.
 { 0xcb, 0x29, ... }, /* ShackBox release key cb29ae4629cb090b */
 ```
 
-The firmware's table of trusted keys (given to `sbx_upd_init`, 1 to 4
-keys) gets the line of key 1 **and** key 2. Public keys are not secret: they
-can be in the public repository and in every APP.BIN. With both in, a
-release signed by either installs, so the spare can take over without a
-card-reader update.
+The firmware's table of trusted keys (`firmware/src/app/update_keys.h`,
+given to `sbx_upd_init`, 1 to 4 keys) should hold the line of key 1 **and**
+key 2. Public keys are not secret: they can be in the public repository and
+in every APP.BIN. With both in, a release signed by either installs, so the
+spare can take over without a card-reader update. Today `update_keys.h` has
+only key 1 (`UPD_NKEYS 1`).
+
+### H3 — add key 2 before the first signed beta.4 (Bruce's own steps)
+
+This is Bruce's to do; nothing here makes a key, and no secret key is ever
+asked for, printed, committed or sent anywhere.
+
+1. On the offline PC (networking off; see "Making the key"), make the spare:
+   `shackbox-sign keygen --out shackbox-release-2.secret --pub
+   shackbox-release-2.pub` with both files on an encrypted stick. Do **not**
+   use key 2 to sign anything: it stays offline and unused.
+2. Copy only `shackbox-release-2.pub` back to the build PC. From it, get the
+   firmware line: `shackbox-sign` prints it at keygen, or run it again on the
+   `.pub` — never on the secret.
+3. Edit `firmware/src/app/update_keys.h`: set `#define UPD_NKEYS 2` and add
+   key 2's `{ 0x.., ... }` line after key 1's in `upd_keys[]`. Keep key 1
+   first (it is the one that signs). Do not remove key 1.
+4. Build and ship beta.4 with both keys in. Because the public keys travel
+   only inside APP.BIN, every radio that installs this first signed beta.4
+   then trusts both keys, so a later release signed by key 2 can retire key 1
+   without a card reader. If key 2 is added only after radios are in the
+   field, those radios can never be moved to it over the air.
+5. Store key 2's secret offline, apart from key 1's, and never let either
+   secret touch the repository, the site, GitHub, a cloud machine, CI, a
+   chat, the radio or its card.
+
+Until key 2 is added, `UPD_NKEYS` is 1: a lost or stolen key 1 would leave
+already-deployed radios with no safe over-the-air recovery (a card reader
+for each). That is why key 2 goes in before the first signed release.
 
 ## Signing a release
 
-1. On the normal PC, build the release folder (the card files only: APP.BIN,
-   BOOT.BIN, DSPPROG.BIN, apps, maps, language packs) and write the
-   unsigned manifest:
+1. On the normal PC, build the release folder (the online-updatable card
+   files: APP.BIN, DSPPROG.BIN, FPGATEST.BIN, apps, maps, language packs —
+   **not** BOOT.BIN, which is card-only, H1) and write the unsigned
+   manifest:
    `shackbox-sign manifest --dir release --seq 18 --version 0.6.0 --channel
-   release --min-seq 12 --out MANIFEST.TXT`.
+   release --model IC-705 --min-seq 12 --out MANIFEST.TXT`
+   (or lay the whole thing out with `tools/site_update.py`, which fills in
+   `--model` and, with `--prev`, refuses a non-increasing `--seq`, L1).
    It refuses anything an update may not write (any `.DAT`, settings,
-   EEPROM backups, WIFI.TXT, logs).
+   EEPROM backups, WIFI.TXT, logs, and BOOT.BIN).
 2. Read MANIFEST.TXT (it is short and plain), copy it to the offline PC.
 3. On the offline PC: `shackbox-sign sign --key /media/stick/shackbox-release-1.secret
    MANIFEST.TXT`. The tool refuses a manifest already signed or one the
@@ -134,8 +181,8 @@ update straight to this one.
 
 ## Not decided (Bruce)
 
-- Whether to make the key at all before the online update is in the
-  firmware.
+- Making key 2 (the spare) and adding it to the firmware before the first
+  signed beta.4 (H3 above) — this one should be done before that release.
 - The machine, the media, the number and places of backups, paper or not.
 - Whether one person or two must be present to sign.
 - Where the signed manifest is published, and one per channel or one in

@@ -16,18 +16,18 @@ too big for APP.BIN's RAM. **JS8.BIN** (docs/JS8.md) is JS8 (our own,
 from JS8Core, MIT), started from MENU 2 > DIGITAL > JS8; its transmit
 is locked (`GEN_TX_BENCH_JS8` 0).
 
-Three receive-only apps carry modes too big for APP.BIN (its RAM is full:
+Four receive-only apps carry modes too big for APP.BIN (its RAM is full:
 the skimmer's 64 KB, WEFAX's 62 KB, JT9's receiver in the library's shared
 area), each started from
-MENU 2 > DIGITAL > APPS like any card app. They add nothing to APP.BIN: no
-tile, no launcher page (APP.BIN has about 256 bytes to spare with JS8's
-tile; the app list already names each app by its own name and version):
+MENU 2 > DIGITAL > APPS, or from its own DIGITAL tile, like any card app.
+They add nothing to APP.BIN:
 
 | App | What | Source | RAM (program) |
 |---|---|---|---|
 | **CWSKIM.BIN** (`src/apps/cwskim`) | CW skimmer: up to 16 CW signals in the passband, the calls heard calling spotted, alerts for the calls in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, NEXT through the ranked spots | sbx_skim_*, sbx_skimalert_* | 1,965,056 B |
 | **WEFAX.BIN** (`src/apps/wefax`) | HF weather fax charts drawn as they come (IOC 576/288, 60-240 LPM, slant measured) | sbx_wefax_* | 3,013,632 B |
 | **JT9.BIN** (`src/apps/weak`) | JT9 receive, 60 s slots cut by UTC (the hand-over's, then the app's own GPS) | sbx_jt9_* | 3,144,704 B |
+| **NWRSAME.BIN** (`src/apps/nwrsame`) | NOAA Weather Radio SAME / EAS alerts (47 CFR 11.31) decoded from the FM audio: event, counties, expiry; a `\SHACKBOX\CONFIG\COUNTIES.TXT` filter flags alerts for your area; TUNE steps the seven NWR channels | sbx_nwr_* | 585,648 B |
 
 Why three apps and not one with pages: the hand-over carries a file
 name and the page to come back to, not an argument, so nothing outside
@@ -121,8 +121,10 @@ one left by an earlier start among them, is ignored whole. A record of an
 unknown kind is skipped by its length, so old apps and new ShackBoxes work
 together. The block is RAM only and used once.
 
-Nothing about transmit is in it, on either side: no record can turn
-Transmit ON, raise a power or key the radio (tests/test_launch_tx.c).
+No record can turn Transmit ON, raise a power or key the radio, on either
+side (tests/test_launch_tx.c). One can only refuse: `LT_CP` (24 bytes, no
+other length taken), the code plug channel ShackBox is on, to which every
+key-up in the app is held (docs/CODEPLUG.md "Restart, and the apps").
 Transmit still comes only with the hand-over, as described below.
 
 The app's side is `apps/kit/kit_launch.h`. From the USB console:
@@ -140,7 +142,11 @@ app: a power-on, a second start on the same hand-over, or a hand-over
 without them starts with Transmit OFF and the test FPGA refused, as
 ShackBox does. The bench locks are not carried: unlock them on the app's
 own USB console (`gen_tx unlock xara`, `gen_tx unlock freedv`) as in
-APP.BIN. One exception: FREEDV.BIN saves FreeDV's sub-mode
+APP.BIN. With the radio on a code plug channel the app must know of it: it
+says it reads `LT_CP` with bit 1 of the word at byte 112 of its header
+(`APP_K_CP`, tools/mkboot.py; bit 0 is spent: development builds set it for
+another rule); one that does not (built before 2026-12-25),
+or whose block has no good record, starts with Transmit OFF. One exception: FREEDV.BIN saves FreeDV's sub-mode
 (700D/700E/1600, byte 864), which ShackBox itself kept there when FreeDV
 was in APP.BIN (docs/FREEDV.md).
 
@@ -225,6 +231,8 @@ its console commands, and the hooks the kit calls:
 - `shell` and `page` (beta.4): the app is a ShackBox page
   (`kit_page.h`): the status bar, the title bar, the theme, the language
   and the dials are the kit's, and the app gives the page itself.
+- `station` (beta.4): `&kit_station` (`kit_station.h`) gives the app
+  ShackBox's station page (below).
 - `keep_tune` (not a hook, 1 or 0): 1 leaves the radio where the app tuned
   it instead of where ShackBox was.
 
@@ -255,6 +263,30 @@ many there are (1 on the IC-705), and one that is not there is refused.
 It has nothing that transmits. `tools/app_port.py` fails the build's tests
 when an app names a driver, a register or a RAM address;
 `tools/app_port_known.txt` lists the ones that still do.
+
+### Who a callsign is (`kit_station.h`)
+
+One call, `kit_station_open("K1ABC")`, opens the page every callsign in
+ShackBox opens ([LOOKUPS.md](LOOKUPS.md)): name, place, distance, IDs, past
+contacts and saved online answers, each with its source and age, or why it
+is missing. It goes over the app's page; EXIT, its return key or a touch
+outside goes back. `stn_touch(row, STN_TAP or STN_HOLD, pick, i)` opens it
+from a row and `stn_touch_text(label)` from a call in decoded text.
+
+While it is open the app gets no key and no dial but AF. With the radio sending
+or a mode armed (`gen_tx_armed`) it does not open, and it closes when one
+starts, so the app's TX state and STOP are never covered, and the first EXIT
+is always the app's own (`app/stn_guard.c`). An app that sends in another way
+gives `stn_sending_also(fn)` a function that says when.
+
+The app gives `.station = &kit_station` in its `app_def` and links
+`$(KIT_STATION_SRC)`, or `$(KIT_STATION_OWN)` if it draws its own screen (the
+fonts and the popup come with it, about 110 KB of program). The kit then reads
+the card for it in the remote task, a part a turn. It never tunes, keys,
+writes or reaches a network. In an app with its own screen the page is in
+English and ShackBox's own colours; on the kit's page it has the theme and the
+language chosen. An app keeps no RX HISTORY, so the HEARD line has only what
+the app's `pick` says.
 
 What an app can include: anything in `src/` that does not need
 ShackBox's pages: the drivers, `app/gen_tx.c`, the receivers of

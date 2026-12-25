@@ -26,6 +26,8 @@ void sim_busy(int n, const uint32_t *hz);
 void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt);
 
 /* the fake hardware (fake_hw.c) */
+extern int sim_card_lang;               /* -l: the card's LANG.TXT chosen (SET > Display > Language) */
+void sim_choose_lang(void);             /* ... into the settings, once they are read */
 extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
 void sim_card_present(int in);
 void sim_set_utc(int64_t unix_s);       /* the UTC time now, seconds since 1970 */
@@ -46,6 +48,15 @@ int sim_shot(const char *name);         /* a PNG into the output folder: 0, or -
 /* the script's "fit" (fit.c): keys off the screen, texts covered; the
  * faults said on stdout, their number returned */
 int sim_fit(void);
+int sim_fit_all(void);                  /* fit.c: every object, for a flat card-app screen */
+/* "fit text" too: a text cut off, by its own box or the one it is in */
+int sim_fit_text(void);
+/* the script's "cptexts [SHOT]" (cp_texts.c): every message of the code
+ * plug's, as long as it gets, in a note's box and on the CODE PLUG page
+ * (open it first), each checked with sim_fit_text; with SHOT, a picture of
+ * each, SHOT-NAME-note.png and SHOT-NAME-page.png */
+void sim_cp_texts(const char *shot);
+int sim_cp_channel(int n);              /* a made-up channel picked, 1..3; -1 not */
 
 /* both simulators' (sim_common.c) */
 extern char sim_out[512];               /* where the shots go */

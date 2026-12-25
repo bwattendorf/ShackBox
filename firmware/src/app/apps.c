@@ -3,11 +3,13 @@
 #include "task.h"
 #include "app_tiles.h"
 #include "apps.h"
+#include "cp_tune.h"
 #include "board.h"
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
 #include "log.h"
+#include "qso_log.h"
 #include "radio.h"
 #include "remote.h"
 #include "remote_task.h"
@@ -38,6 +40,7 @@ static struct {
 
 static struct handover back;
 static int back_ok;
+static int back_moved;                  /* ... it left the radio on another frequency than it found */
 static struct launch_out back_out;      /* what the app handed back */
 static int log_at, log_tries;           /* its log records written so far; the card failed so often */
 static uint8_t part[APPS_PART];         /* the remote task's: the CRC read */
@@ -48,6 +51,7 @@ void apps_back_take(void)
     int r;
 
     memset(&back_out, 0, sizeof back_out);
+    back_moved = 0;
     log_at = log_tries = 0;
     back_ok = handover_take(HANDOVER, &back);
     launch_clear(LAUNCH_IN(LAUNCH_BLOCK));
@@ -59,6 +63,7 @@ void apps_back_take(void)
         return;
     if (back_out.has_tuned && radio_can_tune(back_out.tuned.hz) &&
         (!back_out.tuned.mode || radio_mode_ok(back_out.tuned.mode - 1, back_out.tuned.hz))) {
+        back_moved = back.hz != back_out.tuned.hz;
         back.hz = back_out.tuned.hz;
         if (back_out.tuned.mode)
             back.mode = back_out.tuned.mode;
@@ -74,6 +79,11 @@ const char *apps_back_msg(void)
     memcpy(msg, back_out.msg, sizeof msg);
     back_out.msg[0] = 0;
     return msg;
+}
+
+int apps_back_moved(void)
+{
+    return back_moved;
 }
 
 int apps_back(struct handover *h)
@@ -212,6 +222,7 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
     memcpy(e->name, info.name, sizeof e->name);
     memcpy(e->version, info.version, sizeof e->version);
     e->flags = info.flags;
+    e->knows = info.knows;
     return 0;
 }
 
@@ -303,7 +314,7 @@ static void launch_put(void)
     launch_clear(LAUNCH_OUT(LAUNCH_BLOCK));
     if (handover_set_seq(HANDOVER, seq))
         return;
-    if (launch_in_put(LAUNCH_IN(LAUNCH_BLOCK), seq, &s.in))
+    if (launch_in_put(LAUNCH_IN(LAUNCH_BLOCK), seq, &s.in))     /* the channel is before the arguments */
         LOGW("not all of the app's arguments fitted");
 }
 
@@ -329,7 +340,26 @@ static void go(void)
                                    : 0))
         why = "not an app's file name";
     if (!why) {
-        handover_set_tx(HANDOVER, tx_enable_carry());  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
+        int on;
+
+        cp_tune_close();                /* no code plug pick after what is carried */
+        on = cp_tune_carry(&s.in.cp);   /* the channel the radio is on */
+        s.in.has_cp = on > 0;
+        if (on < 0) {
+            struct handover gone;
+
+            why = "a code plug channel is being set or left: try again";
+            handover_take(HANDOVER, &gone);     /* stayed: as below */
+        }
+    }
+    if (!why) {
+        int carry = tx_enable_carry();  /* Transmit and TX on Test FPGA, RAM only (tx_enable.h) */
+
+        if ((carry & TX_CARRY_CP) && !(e.knows & APP_K_CP) && (carry & TX_CARRY_ON)) {
+            carry &= ~TX_CARRY_ON;      /* it would key there as on any frequency */
+            LOGW("%s does not know the code plug channel the radio is on: Transmit OFF in it", file);
+        }
+        handover_set_tx(HANDOVER, carry);
         launch_put();
     }
     if (!why) {
@@ -352,17 +382,17 @@ static void go(void)
     taskEXIT_CRITICAL();
 }
 
-/* one of the app's log records to the card a turn; the block wiped after
- * the last. A record not ADIF is left out; a card that fails LOG_TRIES
- * times ends it (they are lost: said in the log) */
+/* one of the app's log records into the one whole-radio logbook a turn,
+ * through qso_save (qso_log.h); the block wiped after the last. A record
+ * not ADIF, or one the logbook reader cannot parse, is left out; a record
+ * the logbook queue has no room for is tried again next turn, and after
+ * LOG_TRIES turns the block is given up (said in the log). APPLOG.ADI is
+ * no longer written: an old one is left for the LOG app to import. */
 #define LOG_TRIES 3
-#define LOG_DATE  0x5B87                /* 2025-12-07, as the settings': the QSO's own date is in it */
 
 static void log_poll(void)
 {
-    static const char head[] = "ShackBox: contacts logged by its card apps\n<ADIF_VER:5>3.1.4<EOH>\n";
     char t[LAUNCH_LOG_MAX + 2];
-    uint32_t dir, cl, size;
     int n, r;
 
     if (log_at >= back_out.n_log)
@@ -375,19 +405,15 @@ static void log_poll(void)
         LOGW("log record %d from %s is not ADIF: left out", log_at + 1, back.app);
         log_at++;
     } else {
-        t[n++] = '\n';
-        r = !ic705_dir && card_open() ? card_result : sdp_write_dir(SDP_LOGS, LOG_DATE, 0, &dir);
-        if (!r && fat_find_in(dir, APPLOG_FILE, 0, &cl, &size) == E_NOFILE)
-            r = fat_done(fat_append(dir, APPLOG_FILE, (const uint8_t *)head, sizeof head - 1, LOG_DATE, 0));
-        if (!r)
-            r = fat_done(fat_append(dir, APPLOG_FILE, (const uint8_t *)t, (uint32_t)n, LOG_DATE, 0));
-        if (!r) {
+        r = qso_save_adif(t, n);        /* into the one whole-radio logbook */
+        if (r > 0) {
             log_at++;
             log_tries = 0;
         } else if (++log_tries >= LOG_TRIES) {
-            LOGE("%d log records from %s not written: %s", back_out.n_log - log_at, back.app, error_name(r));
+            LOGE("%d log records from %s not logged (logbook busy)", back_out.n_log - log_at, back.app);
             back_out.n_log = 0;
         }
+        /* else: the logbook queue is full or not ready: tried again next turn */
     }
     if (log_at >= back_out.n_log)
         launch_clear(LAUNCH_OUT(LAUNCH_BLOCK));
