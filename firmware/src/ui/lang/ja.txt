@@ -2887,3 +2887,27 @@ NAV_DIGI_HAMCLOCK=HAMCLOCK
 NAV_DIGI_HAMCLOCK_WHAT=世界地図と DX (カードのアプリ)
 NAV_DIGI_FREEDV=FREEDV
 NAV_DIGI_FREEDV_WHAT=HF のデジタル音声 (カードのアプリ)、送信はロック中
+
+# src/apps/wwv/wwv_ui.c: WWV/WWVH 時報ページ (受信のみ)
+NAV_DIGI_WWV=WWV
+NAV_DIGI_WWV_WHAT=WWV/WWVH 時報; 受信のみ (カードアプリ)
+WWV_SEARCHING=探索中...
+WWV_SIGNAL=信号あり
+WWV_LOCKED=ロック
+WWV_SYNCED=同期
+WWV_OFF=受信オフ
+WWV_WAITING=待機中...
+WWV_UTC=UTC
+WWV_DAY=通日
+WWV_CONF=信頼度
+WWV_AGREE=一致
+WWV_FRAMES=フレーム
+WWV_DST_ON=夏時間
+WWV_DST_STD=標準時
+WWV_DST_CHANGE=今月 夏時間切替
+WWV_LEAP=うるう秒あり
+WWV_UT1=UT1
+WWV_NO_SIG=信号なし
+WWV_CANT_RX=このバンドは受信できません
+WWV_NOTE=電波から時刻を表示します。時計は SET > Time で手動設定してください; 自動設定はしません。
+WWV_HINT=MAIN: 同調   MULTI: WWV 周波数

@@ -165,6 +165,7 @@ APPS = (
     ("WINLINK.BIN", "sbx_wl_config", "the Winlink session"),
     ("WLGW.BIN", "sbx_wlgw_query_begin", "the gateway list"),
     ("WEATHER.BIN", "sbx_wx_feed_in", "the weather data's reader"),
+    ("WWV.BIN", "sbx_wwv_rx_start", "the WWV/WWVH time-code receiver"),
     ("OLIVIA.BIN", "sbx_olivia_rx_init", "the Olivia receiver"),
     ("PSK.BIN", None, "PSK (our own receiver, app/psk_dec.c, no library call)"),
     ("RTTY.BIN", "sbx_rtty_rx_push", "the RTTY receiver"),

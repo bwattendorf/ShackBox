@@ -27,6 +27,7 @@
 #include "shackbox_ardop.h"
 #include "ardop.h"
 #include "shackbox_pocsag.h"
+#include "shackbox_wwv.h"
 #include "shackbox_aprsfreq.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
@@ -2408,4 +2409,71 @@ int sbx_macro_expand_in(void *work, int mode, int slot, const struct sbx_macro_c
     if (at)
         *at = -1;
     return SBX_MACRO_E_WORK;
+}
+
+/* --- WWV/WWVH 100 Hz time code (apps/wwv): a canned decode, so the page
+ * shows a real-looking UTC time and a live clock. 2026 day 359 (25 Dec)
+ * 20:08 UTC on, DST in effect, UT1 +0.2 s, as the host test's. --- */
+static int wv_on, wv_frames, wv_agree;
+static uint32_t wv_next;
+
+int sbx_wwv_rx_start(int rate_hz)
+{
+    if (rate_hz <= 0 || rate_hz % 100)
+        return -1;
+    wv_on = 1;
+    wv_frames = 0;
+    wv_agree = 0;
+    wv_next = sim_ms + 3000;            /* the first frame after a few seconds */
+    return 0;
+}
+
+void sbx_wwv_rx_stop(void)
+{
+    wv_on = 0;
+}
+
+void sbx_wwv_rx_push(const int16_t *x, int n)
+{
+    (void)x;
+    (void)n;
+}
+
+int sbx_wwv_rx_state(void)
+{
+    if (!wv_on)
+        return 0;
+    return SBX_WWV_SIGNAL | (sim_ms + 1500 >= wv_next ? SBX_WWV_LOCKED : 0) | (wv_frames ? SBX_WWV_SYNCED : 0);
+}
+
+int sbx_wwv_frames(void)
+{
+    return wv_frames;
+}
+
+int sbx_wwv_take(struct sbx_wwv_time *out)
+{
+    if (!wv_on || sim_ms < wv_next)
+        return 0;
+    wv_next = sim_ms + 3000;            /* the next (demo pace; a real frame is a minute) */
+    wv_frames++;
+    if (wv_agree < 3)
+        wv_agree++;
+    if (out) {
+        memset(out, 0, sizeof *out);
+        out->year = 2026;
+        out->day_of_year = 359;
+        out->month = 12;
+        out->day = 25;
+        out->hour = 20;
+        out->minute = (uint8_t)((8 + wv_frames) % 60);
+        out->dst2 = 1;
+        out->ut1_positive = 1;
+        out->ut1_dsec = 2;
+        out->confidence = 100;
+        out->agree = (uint16_t)wv_agree;
+        out->since_ref_ms = 59000;
+        out->seq = (uint32_t)wv_frames;
+    }
+    return 1;
 }

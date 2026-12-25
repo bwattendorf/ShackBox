@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2702 strings, 39449 bytes (the same text kept once) */
+/* 2724 strings, 39492 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1854,7 +1854,9 @@ const char lang_en_pool[] =
     "HAMCLOCK" "\0"
     "world map, propagation and DX (card app)" "\0"
     "FREEDV" "\0"
-    "digital voice on HF (card app); send TX-locked" "\0";
+    "digital voice on HF (card app); send TX-locked" "\0"
+    "WWV" "\0"
+    "WWV/WWVH time code; RX only (card app)" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2082,7 +2084,9 @@ const uint16_t lang_en_at[STR_N] = {
     38220, 38264, 38312, 38345, 38411, 38447, 38497, 38550, 38603, 38668, 38688, 38729,
     38758, 38787, 38825, 38854, 38872, 38896, 38927, 38962, 38986, 39041, 39068, 39107,
     39123, 39123, 39127, 39166, 39174, 39214, 39220, 39256, 39260, 39299, 39304, 39345,
-    39354, 39395, 39402,
+    39354, 39395, 39402, 39449, 39453, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2424,5 +2428,8 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4,
     0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4,
     0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022, 0x327ff450, 0x05755657, 0x304acbf2, 0x7e8d869d,
-    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4,
+    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4, 0x0182211b, 0x8a810c3e,
+    0xfce1c4dc, 0x17cb4614, 0x67d8b906, 0xa14ffa3a, 0x236ebe85, 0xe59b42ff, 0xabf99c26, 0xd14f2d6a,
+    0xa165c506, 0xa09f55e8, 0x8e13de7a, 0xba782f55, 0x98533dcd, 0x56fe25bc, 0xcf7fc812, 0x19fa4950,
+    0xc352a5e5, 0xf717f385, 0xa772c1bc, 0xa5e614d9,
 };

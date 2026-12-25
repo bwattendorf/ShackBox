@@ -2880,3 +2880,27 @@ NAV_DIGI_HAMCLOCK=HAMCLOCK
 NAV_DIGI_HAMCLOCK_WHAT=world map, propagation and DX (card app)
 NAV_DIGI_FREEDV=FREEDV
 NAV_DIGI_FREEDV_WHAT=digital voice on HF (card app); send TX-locked
+NAV_DIGI_WWV=WWV
+NAV_DIGI_WWV_WHAT=WWV/WWVH time code; RX only (card app)
+
+# src/apps/wwv/wwv_ui.c: the WWV/WWVH time-signal page (receive only)
+WWV_SEARCHING=Searching...
+WWV_SIGNAL=Signal
+WWV_LOCKED=Locked
+WWV_SYNCED=Synced
+WWV_OFF=Receiver off
+WWV_WAITING=Waiting...
+WWV_UTC=UTC
+WWV_DAY=day
+WWV_CONF=conf
+WWV_AGREE=agree
+WWV_FRAMES=frames
+WWV_DST_ON=DST in effect
+WWV_DST_STD=standard time
+WWV_DST_CHANGE=DST change this month
+WWV_LEAP=leap second coming
+WWV_UT1=UT1
+WWV_NO_SIG=no signal
+WWV_CANT_RX=Cannot receive this band
+WWV_NOTE=Shows the time off the air. Set the clock yourself in SET > Time; this never changes it.
+WWV_HINT=MAIN: tune   MULTI: WWV band
