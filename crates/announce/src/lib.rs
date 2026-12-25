@@ -268,6 +268,94 @@ impl Word {
         }
     }
 
+    /// The clip file-name stem the PC packer expects (lower-case,
+    /// filename-safe: `[a-z0-9]+`), one per word in index order. The digits
+    /// and letters are `0`..`9` and `a`..`z`; the named words have readable
+    /// stems (`point`, `plus`, `mhz`, `usb`, …). `tools/vpk/words.txt` is
+    /// this list and a test here keeps the two in step, so the packer never
+    /// drifts from the vocabulary.
+    pub fn stem(self) -> &'static str {
+        use Word::*;
+        match self {
+            Zero => "0",
+            One => "1",
+            Two => "2",
+            Three => "3",
+            Four => "4",
+            Five => "5",
+            Six => "6",
+            Seven => "7",
+            Eight => "8",
+            Nine => "9",
+            A => "a",
+            B => "b",
+            C => "c",
+            D => "d",
+            E => "e",
+            F => "f",
+            G => "g",
+            H => "h",
+            I => "i",
+            J => "j",
+            K => "k",
+            L => "l",
+            M => "m",
+            N => "n",
+            O => "o",
+            P => "p",
+            Q => "q",
+            R => "r",
+            S => "s",
+            T => "t",
+            U => "u",
+            V => "v",
+            W => "w",
+            X => "x",
+            Y => "y",
+            Z => "z",
+            Point => "point",
+            Plus => "plus",
+            Minus => "minus",
+            Megahertz => "mhz",
+            Kilohertz => "khz",
+            Hertz => "hz",
+            SUnit => "sunit",
+            Decibel => "db",
+            Volts => "volts",
+            Percent => "pct",
+            Battery => "batt",
+            Mode => "mode",
+            Menu => "menu",
+            Power => "pwr",
+            Watts => "watts",
+            On => "on",
+            Off => "off",
+            Low => "low",
+            High => "high",
+            Charging => "chg",
+            External => "ext",
+            Transmit => "tx",
+            Receive => "rx",
+            Error => "err",
+            Space => "space",
+            Usb => "usb",
+            Lsb => "lsb",
+            Cw => "cw",
+            Am => "am",
+            Fm => "fm",
+            Wfm => "wfm",
+            Rtty => "rtty",
+            Data => "data",
+            Freedv => "freedv",
+            Dstar => "dstar",
+            Dmr => "dmr",
+            Ysf => "ysf",
+            Nxdn => "nxdn",
+            P25 => "p25",
+            M17 => "m17",
+        }
+    }
+
     /// A single digit 0..=9 as its word. Values above 9 wrap to the low
     /// digit (callers pass only 0..=9).
     #[inline]
@@ -525,6 +613,39 @@ mod tests {
         // The ALL table matches the discriminants exactly.
         for (i, &w) in ALL.iter().enumerate() {
             assert_eq!(w.index() as usize, i);
+        }
+    }
+
+    #[test]
+    fn stems_are_unique_filename_safe_and_match_words_txt() {
+        extern crate std;
+        use std::collections::BTreeSet;
+        let mut seen = BTreeSet::new();
+        for i in 0..Word::COUNT {
+            let stem = Word::from_index(i).unwrap().stem();
+            assert!(!stem.is_empty());
+            assert!(
+                stem.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()),
+                "stem {stem:?} is not filename-safe"
+            );
+            assert!(seen.insert(stem), "duplicate stem {stem:?}");
+        }
+        // tools/vpk/words.txt is the packer's copy of this list; keep them
+        // in lock-step so the PC tool never drifts from the vocabulary.
+        let txt = include_str!("../../../tools/vpk/words.txt");
+        let lines: std::vec::Vec<&str> = txt.lines().filter(|l| !l.is_empty()).collect();
+        assert_eq!(
+            lines.len(),
+            Word::COUNT as usize,
+            "words.txt has the wrong count"
+        );
+        for (i, line) in lines.iter().enumerate() {
+            assert_eq!(
+                *line,
+                Word::from_index(i as u16).unwrap().stem(),
+                "words.txt line {i} does not match stem()"
+            );
         }
     }
 
