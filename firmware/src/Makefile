@@ -344,6 +344,19 @@ $(OUT)/obj/apps/kit/kit_voice.o: CFLAGS += -Imodes -Ivocoder
 # shackbox-modes' library (below): its default set here, before the first
 # := line that reads it (tools/test_relink.py)
 SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
+# Opt-in per-app static libraries (docs/cloud/b4-build-speed.md,
+# firmware/tools/app_libs.py). With APP_LIBS set, a card app that has its own
+# crates/sbx-ffi-<app> links libshackbox_ffi_<app>.a (only the shackbox-ffi
+# modules it uses) instead of the whole libshackbox_modes.a, so a change to
+# one mode crate relinks only the apps that use it, not every app. Build each
+# with:  cargo build --release -p sbx-ffi-<app> --target armv7a-none-eabihf
+# (it lands beside libshackbox_modes.a). Default (APP_LIBS empty): the whole
+# library, byte-identical to before. Wired here for the standalone apps that
+# link SBX_MODES_LIB directly; the page apps link SBX_MODES_FDV (c_math.py
+# --rename of the library), so wiring them needs a per-app renamed copy too
+# (see the doc); they are left on the whole library for now.
+APP_LIB_DIR := $(dir $(SBX_MODES_LIB))
+sbx_lib = $(if $(APP_LIBS),$(APP_LIB_DIR)libshackbox_ffi_$(shell echo $(1) | tr A-Z a-z).a,$(SBX_MODES_LIB))
 $(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf && \
@@ -355,7 +368,7 @@ $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x200
 # holds the transmitter in an app is the kit's path, the same as ShackBox's,
 # tx_guard (radio_tx_ask) and Transmit OFF at every start (tx_enable_load).
 # HamClock's own code asks for no transmit at all.
-$(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(call sbx_lib,HAMCLOCK) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf && \
@@ -374,7 +387,7 @@ $(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010
 # a decode about 15): it was 8 KB once and hung at the start (2026-12-25).
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
-$(OUT)/apps/JS8.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(OUT)/apps/JS8.BIN: LDLIBS := $(call sbx_lib,JS8) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JS8.BIN,$(call objs,$(JS8_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
@@ -410,7 +423,7 @@ $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0
 # CWSKIM.BIN: the skimmer's 64 KB and its alerts' few in its own .bss. Its
 # spectrum's median (Rust core's select_nth_unstable) recurses, each time on
 # a ninth of the bins: six deep would be half a million of them
-$(OUT)/apps/CWSKIM.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(OUT)/apps/CWSKIM.BIN: LDLIBS := $(call sbx_lib,CWSKIM) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf && \
@@ -439,7 +452,7 @@ $(eval $(call image,apps/ALE.BIN,$(call objs,$(ALE_SRC)),apps/kit/app.ld,0x20010
 # its task's stack as CWSKIM's ("wefax" says what was never used)
 # wefax_task's stack: the receiver is built on it (about 60 KB) before it goes
 # to its work area; it was 16 KB once (found 2026-12-25)
-$(OUT)/apps/WEFAX.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(OUT)/apps/WEFAX.BIN: LDLIBS := $(call sbx_lib,WEFAX) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/WEFAX.elf && \
@@ -451,7 +464,7 @@ $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x2
 # the decoder's task on 160 KB (weak_app.c WEAK_STACK). The build
 # fails if MSK144 or FST4W (our own codes, which decode no real signal)
 # were linked in
-$(OUT)/apps/JT9.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
+$(OUT)/apps/JT9.BIN: LDLIBS := $(call sbx_lib,JT9) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
      ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
@@ -1017,7 +1030,11 @@ export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LI
 # to the ARM library by default; without it that part of the test says so
 # a new library links again what links it (tools/test_relink.py): here,
 # where both are set; none when it is not there (the link says so)
-$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/HAMCLOCK.BIN $(OUT)/apps/FREEDV.BIN $(OUT)/apps/JS8.BIN $(OUT)/apps/CWSKIM.BIN $(OUT)/apps/WEFAX.BIN $(OUT)/apps/JT9.BIN $(PAGE_APPS:%=$(OUT)/apps/%.BIN): $(wildcard $(SBX_MODES_LIB))
+$(OUT)/app/APP.BIN $(OUT)/apps/XARA.BIN $(OUT)/apps/FREEDV.BIN $(PAGE_APPS:%=$(OUT)/apps/%.BIN): $(wildcard $(SBX_MODES_LIB))
+# The standalone apps relink when the library they link changes: the whole
+# library by default, or their own per-app one under APP_LIBS (sbx_lib). With
+# APP_LIBS empty this is the same prerequisite as the line above.
+$(foreach a,HAMCLOCK JS8 CWSKIM WEFAX JT9,$(eval $(OUT)/apps/$(a).BIN: $(wildcard $(call sbx_lib,$(a)))))
 $(OUT)/test/xara_bench_pc: $(wildcard $(SBX_MODES_HOST_LIB))
 export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DACARS_NO_LIB)
 # test_update: the online update's radio side (app/update.c, app/upd_sweep.c,
