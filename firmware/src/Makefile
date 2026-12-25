@@ -1271,4 +1271,6 @@ TESTS += ardop
 # test_usb_tx: the PC's sound on the PC carrier, its level watched
 TESTS += usb_tx
 export TEST_SRC_usb_tx := drivers/tx_guard.c
+# MAP.BIN's drawing and text (apps/map/map_draw.c), pure: the test includes it
+TESTS += map_draw
 export TEST_SRC_ardop := drivers/tx_guard.c app/sstv_pic.c
