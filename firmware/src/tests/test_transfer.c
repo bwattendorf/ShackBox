@@ -1365,6 +1365,19 @@ static void test_get(const char *file, const char *mkfs, int kbytes)
         get_refused_ok(wifi_names[i], 0);
         CHECK(host_text_has("passwords"));
     }
+    /* a logbook certificate: never sent, over the cable either, in any
+     * folder or case (docs/LOGGING_DESIGN.md B5.7). The files need not be
+     * on the card: the refusal comes before any read */
+    static const char *const cert_names[] = {
+        "K1ABC.P12", "k1abc.p12", "CONFIG\\K1ABC.P12", "C1.SEA", "config\\c1.sea",
+        "C1.CRT", "CONFIG\\C7.CRT", "IC-705.P12", "LOGS\\X.P12",
+    };
+    card_file(ic705_dir, "K1ABC.P12", file_b, 1900);   /* present, still refused */
+    for (unsigned i = 0; i < sizeof cert_names / sizeof cert_names[0]; i++) {
+        get_refused_ok(cert_names[i], 0);
+        CHECK(host_text_has("certificate"));
+    }
+
     /* not a name of the layout: usage, nothing read */
     for (unsigned i = 0; i < sizeof bad_names / sizeof bad_names[0]; i++)
         get_refused_ok(bad_names[i], 1);
@@ -1382,6 +1395,12 @@ static void test_get(const char *file, const char *mkfs, int kbytes)
         get_refused_ok(not_on_network[i], 0);
     get_cmd("SETTINGS.BIN");
     CHECK(host_text_has("over the network only the log"));
+    /* the certificate files: refused over the network with their own reason,
+     * not the generic "network only the log" */
+    for (unsigned i = 0; i < sizeof cert_names / sizeof cert_names[0]; i++) {
+        get_refused_ok(cert_names[i], 0);
+        CHECK(host_text_has("certificate"));
+    }
     host_local = 1;
 
     /* transmitting: refused before the card is read */

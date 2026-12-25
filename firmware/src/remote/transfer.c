@@ -768,6 +768,18 @@ static int get_name(const char *s, int *kind, char *name, char *shown)
     return 1;
 }
 
+/* 1 if upper-case @name ends in upper-case @ext (".P12") */
+static int name_ends(const char *name, const char *ext)
+{
+    int n = 0, e = 0;
+
+    while (name[n])
+        n++;
+    while (ext[e])
+        e++;
+    return n >= e && same_text(name + n - e, ext);
+}
+
 /* why file @name (upper case) of folder @kind may not be sent on this
  * link (@local: the USB cable); 0 if it may */
 static const char *get_refused(int kind, const char *name, int local)
@@ -776,6 +788,13 @@ static const char *get_refused(int kind, const char *name, int local)
 
     if (same_text(name, WIFI_FILE))     /* in any folder: CONFIG\ falls back to \IC-705 */
         return "it holds the Wi-Fi and console passwords: never sent (read it with a card reader)";
+    /* a logbook certificate: the loaded .p12, the sealed key (CONFIG\TQ8\
+     * *.SEA) and its record (*.CRT) hold or guard the private key and never
+     * leave the radio over any link (docs/LOGGING_DESIGN.md B5.7). The USB
+     * cable is no exception: a card reader is the only way out. */
+    if (name_ends(name, ".P12") || name_ends(name, ".SEA") || name_ends(name, ".CRT"))
+        return "it is part of a logbook certificate (its private key): never sent "
+               "(read it with a card reader)";
     if (local)
         return 0;
     for (int i = 0; kind == GET_HOME && i < (int)(sizeof logs / sizeof logs[0]); i++)
