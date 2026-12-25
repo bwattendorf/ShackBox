@@ -11,6 +11,7 @@ refused and one inside it passed; STACK read from a #define.
 Prints "test_stack_depth.py: N checks, M failed" as the C tests do.
 """
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -172,6 +173,22 @@ with tempfile.TemporaryDirectory() as d:
     bad, text = S.check_all(CODE, [t for t in tasks if t[0] in ("small", "task")], 1024,
                             {"task": ["cb"]})
     ok(bad == 1 and "at most %d bytes" % worst in "\n".join(text), "--all: --via TASK=F adds F (%s)" % text)
+
+# the radio task's calls by pointer named to the build's check (src/Makefile
+# DSP_VIA): a D-STAR key-up's went unseen, deeper than its stack (2026-12-25)
+SRC = Path(__file__).resolve().parent.parent / "src"
+mk = (SRC / "Makefile").read_text(encoding="utf-8")
+via = re.search(r"^DSP_VIA := (\S+)$", mk, re.M)
+via = via.group(1).split(",") if via else []
+ok("--via dsp_task=$(DSP_VIA)" in mk, "Makefile: STACK_CHECK with the dsp task's calls by pointer")
+hooks = set()
+for f in sorted((SRC / "app").glob("*.c")):
+    hooks |= set(re.findall(r"\bradio_(?:tx_check|tx_dv|net_poll|net_ptt) = ([a-z]\w*);", f.read_text(encoding="utf-8")))
+ok(len(hooks) >= 4 and hooks <= set(via), "Makefile DSP_VIA: every one set in app/: %s" % sorted(hooks - set(via)))
+ok(mk.count("$(call kit_dsp,") == mk.count("$(eval $(call image,apps/"), "Makefile: every app's radio task checked")
+m = re.search(r"^STACK_CHECK := --all \. (\d+) ", mk, re.M)
+ok(m is not None and int(m.group(1)) >= 2048 and re.search(r"^kit_dsp = .*KIT_DSP_STACK 2048 ", mk, re.M) is not None,
+   "Makefile: 2 kB wanted left over")
 
 print("test_stack_depth.py: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)

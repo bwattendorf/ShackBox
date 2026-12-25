@@ -220,6 +220,7 @@ static volatile int tx_carried;
 
 /* the FPGA and the DSP as ShackBox starts them (app/main.c dsp_task), then
  * the radio where ShackBox left it */
+#define KIT_DSP_STACK 1536      /* words: 2832 bytes deep (tools/stack_depth.py) */
 static void dsp_task(void *arg)
 {
     const struct dsp_image *fpga, *prog;
@@ -383,7 +384,7 @@ int main(void)
     input_start();
     xTaskCreate(gui_task, "gui", 4096, 0, 2, 0);
     xTaskCreate(power_task, "power", 512, 0, 3, 0);
-    xTaskCreate(dsp_task, "dsp", 1024, 0, 1, 0);
+    xTaskCreate(dsp_task, "dsp", KIT_DSP_STACK, 0, 1, 0);
     if (app_def.start)
         app_def.start();
     commands[0] = (struct remote_command){ "exit", "", 0, "back to ShackBox (APP.BIN)", cmd_exit };
