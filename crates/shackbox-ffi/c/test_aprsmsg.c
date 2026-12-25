@@ -12,6 +12,7 @@ static int fails;
 _Static_assert(sizeof(sbx_aprs_msg_out) == 87, "out layout");
 _Static_assert(sizeof(sbx_aprs_msg_in) == 92, "in layout");
 _Static_assert(sizeof(sbx_aprs_msg_post) == 96, "post layout");
+_Static_assert(sizeof(sbx_aprs_msg_thread) == 84, "thread layout");
 
 static int tick_str(uint32_t now, char *s, uint32_t *tok)
 {
@@ -105,6 +106,32 @@ int main(void)
     CHECK(tick_str(200000 + 1200000, s, &tok) > 0);
     CHECK(sbx_aprs_msg_bulletin('X', "", "x", 0) == -1);
     CHECK(sbx_aprs_msg_announce('q', "x", 0) == -1);
+
+    /* Conversation threads (a fresh box). */
+    CHECK(sbx_aprs_msg_init("W1BAW-9") == 0);
+    CHECK(sbx_aprs_msg_thread_count() == 0);
+    rx("N0CALL-7>APRS::W1BAW-9  :hi there{01", 1000, NULL);
+    CHECK(sbx_aprs_msg_send("N0CALL-7", "hello back", 2000) >= 0);
+    rx("K1ABC-1>APRS::W1BAW-9  :ping{01", 3000, NULL);
+    CHECK(sbx_aprs_msg_thread_count() == 2);
+    char who[12];
+    CHECK(sbx_aprs_msg_thread_call(0, who, sizeof who) == 0 && strcmp(who, "K1ABC-1") == 0);
+    CHECK(sbx_aprs_msg_thread_call(1, who, sizeof who) == 0 && strcmp(who, "N0CALL-7") == 0);
+    CHECK(sbx_aprs_msg_thread_call(2, who, sizeof who) == -1);
+    CHECK(sbx_aprs_msg_thread_len("N0CALL-7") == 2);
+    CHECK(sbx_aprs_msg_thread_unread("N0CALL-7") == 1);
+    sbx_aprs_msg_thread th;
+    CHECK(sbx_aprs_msg_thread_get("N0CALL-7", 0, &th) == 0 && th.outgoing == 0
+          && strcmp(th.text, "hi there") == 0 && th.at_ms == 1000 && th.state == 0xFF);
+    CHECK(sbx_aprs_msg_thread_get("N0CALL-7", 1, &th) == 0 && th.outgoing == 1
+          && strcmp(th.text, "hello back") == 0 && th.state != 0xFF && th.at_ms == 0);
+    CHECK(sbx_aprs_msg_thread_get("N0CALL-7", 2, &th) == -1);
+    CHECK(sbx_aprs_msg_thread_mark_read("N0CALL-7") == 1);
+    CHECK(sbx_aprs_msg_thread_unread("N0CALL-7") == 0);
+    CHECK(sbx_aprs_msg_thread_len("NOBODY-1") == 0);
+    /* A callsign buffer that is too small is refused, not overrun. */
+    char tinybuf[4];
+    CHECK(sbx_aprs_msg_thread_call(0, tinybuf, sizeof tinybuf) == -1);
 
     /* A full outbox. */
     int full = 0;

@@ -1258,6 +1258,198 @@ impl MsgBox {
     }
 }
 
+// ---- conversation threads ------------------------------------------------
+
+/// The most correspondents a thread list can hold at once: every direct
+/// inbox message and outbox message is with one correspondent, so no more
+/// than `INBOX + OUTBOX` distinct callsigns can appear.
+pub const THREADS_MAX: usize = INBOX + OUTBOX;
+
+/// One line of a conversation thread (a direct message to or from one
+/// station), as the screens and the web panel show it. Bulletins,
+/// announcements and group messages (ALL/QST/CQ) are never in a thread.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct ThreadItem {
+    /// Our message (true) or theirs (false).
+    pub outgoing: bool,
+    pub text: Text,
+    /// The message number, if it had one.
+    pub id: Option<Id>,
+    /// The ordering key shared by the inbox and the outbox: items of a
+    /// thread come back oldest first by this.
+    pub seq: u32,
+    /// The inbox slot (incoming) or outbox slot (outgoing) it lives in,
+    /// for mark-read / cancel / delete.
+    pub slot: usize,
+    /// When it arrived (incoming only; 0 for outgoing, which keeps no
+    /// arrival time).
+    pub at: u32,
+    /// Still unread (incoming only; always false for outgoing).
+    pub unread: bool,
+    /// Where it is (outgoing only; `None` for incoming).
+    pub state: Option<OutState>,
+    /// Sends so far (outgoing only; 0 for incoming).
+    pub tries: u8,
+}
+
+/// A correspondent and the newest `seq` of any message with them.
+#[derive(Clone, Copy)]
+struct Corr {
+    who: Call,
+    newest: u32,
+}
+
+impl MsgBox {
+    /// Gather the direct-message items of the thread with `who`, oldest
+    /// first. Direct = an inbox message that is not a group broadcast, or
+    /// an outbox entry of kind Message, whose other station is `who`.
+    /// Returns the filled prefix of a fixed stack array (no allocation).
+    fn thread_items(&self, who: &Call) -> ([ThreadItem; THREADS_MAX], usize) {
+        let blank = ThreadItem {
+            outgoing: false,
+            text: Text::EMPTY,
+            id: None,
+            seq: 0,
+            slot: 0,
+            at: 0,
+            unread: false,
+            state: None,
+            tries: 0,
+        };
+        let mut items = [blank; THREADS_MAX];
+        let mut n = 0;
+        for (slot, m) in self.inbox.iter().enumerate() {
+            if let Some(m) = m.get() {
+                if !m.group && m.from == *who {
+                    if let Some(d) = items.get_mut(n) {
+                        *d = ThreadItem {
+                            outgoing: false,
+                            text: m.text,
+                            id: m.id,
+                            seq: m.seq,
+                            slot,
+                            at: m.at,
+                            unread: m.unread,
+                            state: None,
+                            tries: 0,
+                        };
+                        n += 1;
+                    }
+                }
+            }
+        }
+        for (slot, o) in self.out.iter().enumerate() {
+            if let Some(o) = o.get() {
+                if o.kind == OutKind::Message && o.to == *who {
+                    if let Some(d) = items.get_mut(n) {
+                        *d = ThreadItem {
+                            outgoing: true,
+                            text: o.text,
+                            id: Some(o.id),
+                            seq: o.seq,
+                            slot,
+                            at: 0,
+                            unread: false,
+                            state: Some(o.state),
+                            tries: o.tries,
+                        };
+                        n += 1;
+                    }
+                }
+            }
+        }
+        if let Some(v) = items.get_mut(..n) {
+            v.sort_unstable_by_key(|it| it.seq);
+        }
+        (items, n)
+    }
+
+    /// Every correspondent with at least one direct message, newest
+    /// activity first (the most recent `seq`), filled prefix of a stack
+    /// array.
+    fn correspondents(&self) -> ([Corr; THREADS_MAX], usize) {
+        let mut cs = [Corr {
+            who: Call::EMPTY,
+            newest: 0,
+        }; THREADS_MAX];
+        let mut n = 0;
+        let note = |who: Call, seq: u32, cs: &mut [Corr], n: &mut usize| {
+            for c in cs.iter_mut().take(*n) {
+                if c.who == who {
+                    if seq > c.newest {
+                        c.newest = seq;
+                    }
+                    return;
+                }
+            }
+            if let Some(d) = cs.get_mut(*n) {
+                *d = Corr { who, newest: seq };
+                *n += 1;
+            }
+        };
+        for m in self.inbox.iter().filter_map(Slot::get) {
+            if !m.group {
+                note(m.from, m.seq, &mut cs, &mut n);
+            }
+        }
+        for o in self.out.iter().filter_map(Slot::get) {
+            if o.kind == OutKind::Message {
+                note(o.to, o.seq, &mut cs, &mut n);
+            }
+        }
+        if let Some(v) = cs.get_mut(..n) {
+            v.sort_unstable_by_key(|c| core::cmp::Reverse(c.newest));
+        }
+        (cs, n)
+    }
+
+    /// How many correspondents have a direct-message thread.
+    pub fn thread_count(&self) -> usize {
+        self.correspondents().1
+    }
+
+    /// The `n`-th correspondent (0 = most recent activity), or `None`.
+    pub fn thread_call(&self, n: usize) -> Option<Call> {
+        let (cs, k) = self.correspondents();
+        cs.get(..k)?.get(n).map(|c| c.who)
+    }
+
+    /// How many direct messages the thread with `who` holds.
+    pub fn thread_len(&self, who: &Call) -> usize {
+        self.thread_items(who).1
+    }
+
+    /// Unread incoming messages in the thread with `who`.
+    pub fn thread_unread(&self, who: &Call) -> usize {
+        let (items, n) = self.thread_items(who);
+        items
+            .get(..n)
+            .unwrap_or(&[])
+            .iter()
+            .filter(|it| it.unread)
+            .count()
+    }
+
+    /// The `i`-th message of the thread with `who`, oldest first.
+    pub fn thread_item(&self, who: &Call, i: usize) -> Option<ThreadItem> {
+        let (items, n) = self.thread_items(who);
+        items.get(..n)?.get(i).copied()
+    }
+
+    /// Mark every unread incoming message of the thread with `who` read.
+    /// Returns how many it changed.
+    pub fn thread_mark_read(&mut self, who: &Call) -> usize {
+        let mut k = 0;
+        for m in self.inbox.iter_mut().filter_map(Slot::get_mut) {
+            if !m.group && m.from == *who && m.unread {
+                m.unread = false;
+                k += 1;
+            }
+        }
+        k
+    }
+}
+
 impl Default for MsgBox {
     fn default() -> Self {
         Self::new()
