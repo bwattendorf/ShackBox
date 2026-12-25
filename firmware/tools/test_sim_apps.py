@@ -45,6 +45,12 @@ VIEWS = {
 }
 
 
+# pictures whose names stand where the stations are, so may touch: only their
+# text over text is let pass, nothing off the screen. AIS's radar at 10 km a
+# ring: the script's ships are a few pixels apart
+CROWDED = {"ais_6_radar_out.png"}
+
+
 def app_list():
     mk = (REPO / "src" / "apps" / "pages.mk").read_text()
     return [a for line in re.findall(r"^(?:PAGE|TX_PAGE|TEMPLATE)_APPS\s*:=\s*(.*)$", mk, re.M) for a in line.split()]
@@ -113,7 +119,8 @@ def one(app, sims, out, san):
     fitted.write_text("\n".join(lines) + "\n")
     rc, text = run(str(sim), out, fitted, script_args(script))
     for n, said in re.findall(r"^at (\S+)$\n((?:(?!at ).*\n)*)", text, re.M):
-        bad = re.findall(r"^fit: (?:off screen|over text).*(?:\n^fit:   and .*)?", said, re.M)
+        what = "off screen" if n in CROWDED else "off screen|over text"
+        bad = re.findall(r"^fit: (?:" + what + r").*(?:\n^fit:   and .*)?", said, re.M)
         ok(re.search(r"^fit: \d+ faults$", said, re.M) and not bad, "%s: %s laid out: %s" % (app, n, "; ".join(bad)))
     ok(len(re.findall(r"^at \S+$", text, re.M)) == len(want), "%s: each picture's layout looked at" % app)
     pathlib.Path(out, app + "_script.err").write_text(text)

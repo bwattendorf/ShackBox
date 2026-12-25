@@ -305,6 +305,14 @@ through automatically every night by the [nightly test](#tools-and-testing).
 All of these are in **MENU > DIGITAL**. Each page takes its memory when it
 opens and gives it back when it closes (see [Memory](#memory)).
 
+From beta.4 most of them are card apps, a program each in `\IC-705\APPS`:
+RTTY, PSK, Olivia, Hell, SSTV, NAVTEX, ACARS, SAT, FOX, AIS, POCSAG, dPMR,
+MORSE, WEATHER, ARDOP, WINLINK and WL GW, beside JS8, JT9, CW SKIM, WEFAX,
+XARA, HAMCLOCK and FREEDV. The tile starts the app, and EXIT comes back to
+the tiles; ShackBox itself, with FT8, WSPR, the hotspot and Wi-Fi's pages,
+does not run meanwhile. "ON RADIO" below was seen with the page inside
+ShackBox: **as an app, none of the first seventeen has run on a radio yet**.
+
 <p align="center">
   <img src="docs/images/digital-list.png" width="400" alt="MENU > DIGITAL list">
   <img src="docs/images/ft8.png" width="400" alt="FT8 page">
@@ -645,7 +653,7 @@ checked (see their rows above); nothing else here has run on a radio yet.
 | Net finder | **COMING** (library only) | A net list with CSV import and export, what is on now and next, and reminders. No screen yet. |
 | SOTA spotting | **COMING** (library only, offline) | Summit references, spot requests and the spot list, a queue for when Wi-Fi is down. **Nothing connects to SOTA** until the SOTA team approves ShackBox. |
 | Porting layer | **COMING** (groundwork) | [docs/PORTING.md](docs/PORTING.md) lists the IC-705-specific places; the transmit band tables moved behind a per-radio file with no change in behaviour. |
-| FreeDV | **COMING** (not in v0.6.0-beta.0) | Not in this release. VA3BPF's FreeDV (700D, 700E, 1600) from Open705 comes later as its own app (`APPS\FREEDV.BIN`), with its codec2 (LGPL-2.1) notice. Its transmit stays bench-locked until checked into a dummy load. |
+| FreeDV | **ON RADIO** (starts and runs), **TX LOCKED** | VA3BPF's FreeDV (700D, 700E, 1600) from Open705 as its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`), with its codec2 (LGPL-2.1) notice. No signal decoded off the air yet; its own signal was decoded in an ARM emulator. Its transmit stays bench-locked until checked into a dummy load. |
 
 ## Roadmap
 

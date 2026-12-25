@@ -129,7 +129,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 | Phone keyboard (`/kbd`) | Coming | Type into the field open on the radio from a phone or computer on the same Wi-Fi. Not yet tried from a phone ([Phone keyboard](#phone-keyboard)) |
 | Bluetooth SEARCH and PAIR | Beta | Find and pair a new device from ShackBox. On a radio a keyboard was found and paired (the module cannot connect to it: use the phone keyboard); a new headset not yet tried ([SET > Bluetooth Set](#set--bluetooth-set)) |
 | Wi-Fi console password | Coming | The web pages and the network console (port 7050) stay closed until `CONSOLE_PASSWORD` is set; `md` works over USB only ([Console password](#console-password)) |
-| FreeDV | Not in this release | It comes later as its own app (`APPS\FREEDV.BIN`) |
+| FreeDV | Beta, receive | Its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`): 700D, 700E, 1600. On the radio it starts, runs and comes back; no signal decoded off the air yet. Transmit is locked until its bench check |
 
 ---
 
@@ -2249,7 +2249,8 @@ on ShackBox; transmit: **Transmit: bench only**.
 The hotspot (MENU 2 > DV GW) links D-STAR, DMR, YSF and M17 networks; its
 RF transmit to a handheld is locked (see [DV GW](#dv-gw-hotspot)). P25
 and NXDN networks, and the 705 as an MMDVM modem, are not built. FreeDV is
-not in this release: it comes later as its own app (`APPS\FREEDV.BIN`).
+its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`); its transmit is
+locked.
 
 ### Instant replay
 
@@ -2852,8 +2853,8 @@ These are the release notes' known issues for v0.6.0-beta.0.
 - **Two call fields:** SET > My Station's call (FT8, APRS, KEYER,
   PSKReporter and others) and SET > DV My Station's call are kept apart:
   set both.
-- **FreeDV** is not in this release. It comes later as its own app
-  (`APPS\FREEDV.BIN`).
+- **FreeDV** is its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`).
+  No signal decoded off the air yet; its transmit is locked.
 
 ### Recovering from a crash or hang
 
@@ -2984,8 +2985,8 @@ CHIRP's generic CSV file.
 You write them. ShackBox ships no scanner, repeater or net lists.
 
 **Is FreeDV in it?**
-No. FreeDV is not in this release; it comes later as its own app
-(`APPS\FREEDV.BIN`).
+Yes, as its own app: MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`).
+Receive only for now: its transmit is locked until its bench check.
 
 **Is there a Japanese screen?**
 Yes, as a test: a machine-drafted language pack for the card.
