@@ -126,6 +126,7 @@ enum icon {
     I_XARA,                             /* XARA: packets on a line, one asked for again (ARDOP has the arrows) */
     I_HAMCLOCK,                         /* HAMCLOCK: a world map, its night side, the sun (CLOCK has the clock face) */
     I_FREEDV,                           /* FREEDV: a voice going into bits (VOICE has the voice alone) */
+    I_TRACK,                            /* ROUTE: a winding road with repeater masts along it */
 };
 
 static lv_layer_t *ilayer;
@@ -535,6 +536,16 @@ static void draw_digi_icon(enum icon ic)
         rect(23, 21, 6, 6, 0, 1);
         rect(32, 21, 6, 6, 0, 1);
         break;
+    case I_TRACK: {                     /* a winding road with two repeater masts on it */
+        static const int8_t road[] = { 2, 28, 11, 22, 20, 20, 29, 12, 38, 5 };
+
+        poly(road, 5, 3);
+        ln(11, 22, 11, 15, 2);
+        arc(11, 14, 3, 200, 340, 1);
+        ln(29, 12, 29, 5, 2);
+        arc(29, 4, 3, 200, 340, 1);
+        break;
+    }
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -1512,6 +1523,7 @@ static enum icon digi_icon(enum page p)
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
+    case P_ROUTE: return I_TRACK;
     case P_PRESETS: return I_PRESET;
     case P_WEATHER: return I_CLOUD;
     case P_CONTEST: return I_CUP;
