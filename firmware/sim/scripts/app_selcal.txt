@@ -1,0 +1,28 @@
+# SELCAL.BIN (docs/MANUAL.md): aircraft SELCAL alert, receive only.
+# ShackBox had the radio on 40 m USB; the page keeps it there (tune the
+# aeronautical channel with MAIN in AM or USB). Made-up codes come in from
+# the simulator's decoder (sim/fake_modes.c SELCAL_HEARD: ABCD, JKPS,
+# KMGQ, which no aircraft can have). TONES switches SELCAL-16 / SELCAL-32,
+# CLEAR forgets the list, EXIT puts the radio back on 7.074 USB. Nothing
+# here transmits.
+#   src/build/sim/SELCAL-sim -f 7074000 USB -o OUT sim/scripts/app_selcal.txt
+utc 2026-12-17 15:04:00
+wait 1500
+shot selcal_1_open.png
+
+# the codes as they come, newest first
+wait 9000
+shot selcal_2_codes.png
+
+# TONES: switch to SELCAL-32 (the list clears, the alphabet line changes)
+ui touch 238 248
+wait 1500
+shot selcal_3_tones32.png
+
+# CLEAR: forget the list
+ui touch 332 248
+wait 500
+shot selcal_4_cleared.png
+
+selcal
+ui key EXIT

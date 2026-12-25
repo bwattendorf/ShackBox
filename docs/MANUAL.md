@@ -1756,6 +1756,39 @@ you open it again.
 and Germany. Airband transmit is impossible: the band plan refuses it.
 Status: **Tested on the radio** (the page opens and runs).
 
+#### SELCAL
+
+DIGITAL > SELCAL: an aircraft **SELCAL** (selective-calling) alert, receive
+only. SELCAL lets a ground station call one aircraft's crew without their
+listening all the time: it sends a short burst of two tone pulses, two tones
+each, that spell the aircraft's four-character code (for example `AB-CD`).
+SELCAL works on the aeronautical HF and VHF channels, which use SSB or AM. A
+card app (`SELCAL.BIN`): the list is empty when you open it again.
+
+- The page keeps the radio where ShackBox left it. **Tune the aeronautical
+  channel yourself** with the MAIN dial, in AM or USB; the top line shows the
+  frequency, mode and S-meter.
+- **Heard:** the four-character codes decoded, newest first. A code that
+  matches your alert code is marked with `!` and in amber, and a note flashes
+  up ("SELCAL for `ABCD`").
+- **Alert code and tone set** come from `\SHACKBOX\CONFIG\SELCAL.TXT`, a plain
+  text file you make: a line `target=ABCD` (your aircraft's code) and a line
+  `tones=16` or `tones=32`. Without the file the page still lists every code
+  it hears, with no alert. Two tone sets are supported: the original 16 tones
+  (SELCAL-16, A–S) and the 32-tone expansion (SELCAL-32, adding T–Z and 1–9).
+- **TONES:** switch SELCAL-16 / SELCAL-32 on the radio (this clears the list).
+  **CLEAR:** forget the list. **EXIT:** back to DIGITAL, radio unchanged.
+- On the USB console: `selcal` shows the state and the codes heard, `selcal
+  clear` empties the list, and `selcal watch` reads `SELCAL.TXT` again.
+
+**Check the law where you are**: airband listening is allowed in the US; in
+the UK (Wireless Telegraphy Act 2006 s.48) and Germany it is an offence, and
+Japan forbids divulging or using what is heard. Airband transmit is
+impossible: the band plan refuses it, and nothing on this page can transmit.
+Status: **Not tried on a radio** (built and checked in the screen simulator
+and against synthetic signals only). The decode thresholds want checking
+against a real off-air SELCAL recording.
+
 #### CONTEST
 
 DIGITAL > CONTEST: a contest log on the radio, logging only (no keyer here;
