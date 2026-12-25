@@ -50,6 +50,7 @@
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_NETS    "NETS.BIN"      /* APPS\NETS.BIN: the net finder (apps/nets); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -120,6 +121,7 @@
 #define HOTSPOT_FILE    "HOTSPOT.TXT"   /* hs_card.c: DMR_PASSWORD=, the DMR network's password, private, never logged */
 #define REFL_FILE       "REFLECT.CSV"   /* hs_card.c (app/refl_list.h): the hotspot's reflector host list, yours, read only */
 #define DVDIR_FILE      "DVDIR.BIN"     /* dvdir_card.c: DV GW SETUP's LIST, the network directory (docs/DVDIR_FORMAT.md, tools/dvdir_fetch.py), read only */
+#define NETS_FILE       "NETS.CSV"      /* apps/nets/nets_card.c: the NETS app's net list (docs/NETS.md), read only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -279,6 +281,7 @@ enum sdp_file {
     SDF_HEARD,                          /* HEARD.BIN, CONFIG, new (SET > Function > Heard Map's cached spots) */
     SDF_REFL,                           /* REFLECT.CSV, CONFIG, moved (the hotspot's reflector host list) */
     SDF_DVDIR,                          /* DVDIR.BIN, CONFIG, moved (DV GW SETUP's LIST: the network directory) */
+    SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
     SDF_FILES
 };
 

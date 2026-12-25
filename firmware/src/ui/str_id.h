@@ -2708,6 +2708,39 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_NAV_DIGI_NETS,
+    STR_NAV_DIGI_NETS_WHAT,
+    STR_NETS_ON_NOW,
+    STR_NETS_NEXT,
+    STR_NETS_ALL_NETS,
+    STR_NETS_NONE,
+    STR_NETS_NO_FILE,
+    STR_NETS_NO_CARD,
+    STR_NETS_NO_MEM,
+    STR_NETS_WAIT_TIME,
+    STR_NETS_FILTER,
+    STR_NETS_TUNE,
+    STR_NETS_DAY,
+    STR_NETS_BAND,
+    STR_NETS_ALL,
+    STR_NETS_TODAY,
+    STR_NETS_DAILY,
+    STR_NETS_LAST,
+    STR_NETS_WD,
+    STR_NETS_FREQ,
+    STR_NETS_DAYS,
+    STR_NETS_TIME,
+    STR_NETS_NEXT_START,
+    STR_NETS_ZONE,
+    STR_NETS_CONTROL,
+    STR_NETS_NOTES,
+    STR_NETS_FOLLOWING,
+    STR_NETS_OFFSET,
+    STR_NETS_MIN,
+    STR_NETS_REMIND,
+    STR_NETS_RX_ONLY,
+    STR_NETS_TUNED,
+    STR_NETS_OFFBAND,
     STR_N
 };
 
@@ -5415,6 +5448,39 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_NETS_EN "NETS"
+#define STR_NAV_DIGI_NETS_WHAT_EN "nets on now and next; a touch tunes; RX only"
+#define STR_NETS_ON_NOW_EN "On now"
+#define STR_NETS_NEXT_EN "Next"
+#define STR_NETS_ALL_NETS_EN "All nets"
+#define STR_NETS_NONE_EN "No nets on the list"
+#define STR_NETS_NO_FILE_EN "No net list on the card."
+#define STR_NETS_NO_CARD_EN "No card."
+#define STR_NETS_NO_MEM_EN "Out of memory for the list."
+#define STR_NETS_WAIT_TIME_EN "Waiting for the time (GPS)"
+#define STR_NETS_FILTER_EN "FILTER"
+#define STR_NETS_TUNE_EN "TUNE"
+#define STR_NETS_DAY_EN "Day"
+#define STR_NETS_BAND_EN "Band"
+#define STR_NETS_ALL_EN "All"
+#define STR_NETS_TODAY_EN "Today"
+#define STR_NETS_DAILY_EN "Daily"
+#define STR_NETS_LAST_EN "Last"
+#define STR_NETS_WD_EN "Sun Mon Tue Wed Thu Fri Sat"
+#define STR_NETS_FREQ_EN "Freq"
+#define STR_NETS_DAYS_EN "Days"
+#define STR_NETS_TIME_EN "Time"
+#define STR_NETS_NEXT_START_EN "Next"
+#define STR_NETS_ZONE_EN "Zone"
+#define STR_NETS_CONTROL_EN "Control"
+#define STR_NETS_NOTES_EN "Notes"
+#define STR_NETS_FOLLOWING_EN "Following"
+#define STR_NETS_OFFSET_EN "offset"
+#define STR_NETS_MIN_EN "min"
+#define STR_NETS_REMIND_EN "remind"
+#define STR_NETS_RX_ONLY_EN "Receive only: a touch tunes, nothing is sent."
+#define STR_NETS_TUNED_EN "Tuned %s %s"
+#define STR_NETS_OFFBAND_EN "Off the bands"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8122,6 +8188,39 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "NAV_DIGI_NETS",
+    "NAV_DIGI_NETS_WHAT",
+    "NETS_ON_NOW",
+    "NETS_NEXT",
+    "NETS_ALL_NETS",
+    "NETS_NONE",
+    "NETS_NO_FILE",
+    "NETS_NO_CARD",
+    "NETS_NO_MEM",
+    "NETS_WAIT_TIME",
+    "NETS_FILTER",
+    "NETS_TUNE",
+    "NETS_DAY",
+    "NETS_BAND",
+    "NETS_ALL",
+    "NETS_TODAY",
+    "NETS_DAILY",
+    "NETS_LAST",
+    "NETS_WD",
+    "NETS_FREQ",
+    "NETS_DAYS",
+    "NETS_TIME",
+    "NETS_NEXT_START",
+    "NETS_ZONE",
+    "NETS_CONTROL",
+    "NETS_NOTES",
+    "NETS_FOLLOWING",
+    "NETS_OFFSET",
+    "NETS_MIN",
+    "NETS_REMIND",
+    "NETS_RX_ONLY",
+    "NETS_TUNED",
+    "NETS_OFFBAND",
 };
 #endif
 
