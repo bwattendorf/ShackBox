@@ -55,12 +55,22 @@ static unsigned pick_seq;               /* the pick's request (radio_want_seq) *
 static struct {
     volatile uint16_t ch;               /* the channel; 0 none */
     uint32_t crc;
-    unsigned seq;                       /* radio_want_seq as it should still be */
+    unsigned seq;                       /* radio_want_seq as it should still be, ... */
+    uint32_t hz;                        /* or its frequency: another request for the same is no tuning away */
+    volatile uint8_t mid;               /* asked under another pick: its channel's settings are in, the radio not there */
+    uint32_t at;                        /* the radio's as the page began, a pick still under way (cp_tune_from) */
     volatile uint8_t have;              /* @c is it (cp_tune_home): no card needed, and the VFO was here: */
     uint32_t vfo_hz;
     uint8_t vfo_mode;
     struct sbx_cp_channel c;
 } home;
+
+/* the channel to come back to, picked over a pick the radio did not get to:
+ * @was, @was_cur and @was_acc are still what it really was on */
+static int over_pick(void)
+{
+    return homing && home.mid && vfo_on;
+}
 
 /* settings_update's: what is in force into them, a copy of all into @was,
  * the VFO's back in (a channel's never built on another's) */
@@ -73,10 +83,11 @@ static int put_base(struct settings *s, void *arg)
     tone_cfg_store(&radio_tone, &s->tone_mode, &s->tone_ctcss, &s->tone_dcs, &s->tone_dcs_inv);
     dvf_store(&dv_filter, s);
     s->vs_filter[RADIO_FM] = (uint8_t)(radio_mode_filter(RADIO_FM) + 1);
-    was = *s;
+    if (!over_pick())
+        was = *s;
     if (!vfo_on) {
         was.cp_ch = 0;                  /* one to come back to, not one it is on */
-        s->hz = home.have ? home.vfo_hz : radio.hz;
+        s->hz = home.have ? home.vfo_hz : homing ? home.hz : radio.hz;
         s->mode = (uint8_t)(vfo_mode + 1);
         vfo = *s;
         vfo.cp_ch = 0;
@@ -437,7 +448,7 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
         *not_set = 0;
     if (cp_tune_keying())
         return -2;                      /* nothing changed under a transmission */
-    if ((tx_guard_cp_waiting() && !homing) || tx_guard_cp_away() || closing)
+    if ((tx_guard_cp_waiting() && !homing) || tx_guard_cp_away() || off_now || closing)
         return -3;                      /* the last pick not carried out yet, or a channel being left; or this
                                            program about to end */
     if (!radio_can_tune(hz) || !radio_mode_ok(mode, hz))
@@ -450,13 +461,16 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
     radio_cp_hand = 0;                  /* what was changed before is not a change of this channel */
     if (!vfo_on)
         vfo_mode = home.have ? home.vfo_mode : (uint8_t)radio.mode;
-    dr_access_get(&was_acc);
+    if (!over_pick()) {
+        dr_access_get(&was_acc);
+        was_cur = cur;
+    }
     if (!vfo_on)
         vfo_acc = was_acc;
-    was_cur = cur;
     settings_update(put_base, &took);
     if (!took) {                        /* the settings held (a copy loaded, a restart due): nothing changed */
-        tx_guard_cp_drop();
+        if (!homing)                    /* one to come back to: refused still, without a gap */
+            tx_guard_cp_drop();
         return -3;
     }
     in_force(&vfo);
@@ -481,7 +495,8 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
     settings_update(put_all, &v);
     if (!v.ran) {                       /* held meanwhile: as above */
         put_back(&was, &was_acc);
-        tx_guard_cp_drop();
+        if (!homing)
+            tx_guard_cp_drop();
         return -3;
     }
     if (v.tone_set)
@@ -513,11 +528,17 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
  * as one, before tx_guard lets a key-up be asked again */
 static void left(void)
 {
-    int failed = tx_guard_cp_failed(), was_on = failed && was.cp_ch && radio.hz == was_cur.rx_hz, f;
-    const struct settings *to = was_on ? &was : &vfo;
+    int failed, was_on, f;
+    const struct settings *to;
 
-    if (!vfo_on)
+    taskENTER_CRITICAL();               /* the GUI task may have asked for the channel again since (cp_tune_home) */
+    off_now = vfo_on && (tx_guard_cp_away() || tx_guard_cp_failed());
+    taskEXIT_CRITICAL();
+    if (!off_now)
         return;
+    failed = tx_guard_cp_failed();
+    was_on = failed && was.cp_ch && radio.hz == was_cur.rx_hz;
+    to = was_on ? &was : &vfo;
     f = fm_filter(to);
     put_back(to, was_on ? &was_acc : &vfo_acc);
     if (was_on)
@@ -535,6 +556,7 @@ static void left(void)
         radio_mode_keep(RADIO_FM, f, -1);
     if (failed)
         tx_guard_cp_back();
+    off_now = 0;
     LOGI("%s", was_on ? "the pick not carried out: on the channel before it" : "off the channel: the VFO's own settings");
 }
 
@@ -575,6 +597,7 @@ void cp_tune_load(const struct settings *s, int moved)
     home.crc = s->cp_crc;
     home.have = 0;
     home.seq = radio_want_seq;
+    home.hz = radio_want_hz ? radio_want_hz : s->hz;
     tx_guard_cp_pick();                 /* nothing keys until it is on the channel, or known not to be */
     home.ch = s->cp_ch;
 }
@@ -594,15 +617,21 @@ void cp_tune_forget(void)
 
 int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
 {
-    if (!ch || home.c.ch != ch || home.c.rx_hz != hz || !tx_guard_cp_vfo())
+    if (!ch || home.c.ch != ch || (hz != home.c.rx_hz && (!home.at || hz != home.at)))
         return 0;
-    home.have = 1;
+    /* wherever the radio is by now, on the channel still or half way off it
+     * too: a plain request here would have the VFO on the channel's
+     * frequency, a receive-only one's as well */
+    taskENTER_CRITICAL();               /* one step, for the GUI task's cp_tune_home_poll and left() */
+    if (!home.ch)
+        home.mid = vfo_on && tx_guard_cp_waiting();
     tx_guard_cp_pick();
-    taskENTER_CRITICAL();
-    radio_request(hz, mode);
+    radio_request(home.c.rx_hz, mode);
     home.seq = radio_want_seq;
-    taskEXIT_CRITICAL();
+    home.hz = home.c.rx_hz;
+    home.have = 1;
     home.ch = ch;
+    taskEXIT_CRITICAL();
     return 1;
 }
 
@@ -610,6 +639,16 @@ uint16_t cp_tune_from(void)
 {
     const struct sbx_cp_channel *c = cp_tune_channel();
 
+    home.at = 0;
+    if (!c && home.ch && home.have) {   /* on its way back to one */
+        home.at = radio.hz;
+        return home.ch;
+    }
+    if (!c && vfo_on && tx_guard_cp_waiting()) {        /* a pick under way: to it, or if it was refused back
+                                                           to the channel before it */
+        c = !tx_guard_cp_failed() ? &cur : was.cp_ch && radio.hz == was_cur.rx_hz ? &was_cur : 0;
+        home.at = radio.hz;
+    }
     if (!c)
         return 0;
     home.c = *c;
@@ -623,6 +662,22 @@ int cp_tune_homing(void)
     return home.ch;
 }
 
+/* not back to the channel: his VFO; or the channel the radio had not left
+ * yet when it was asked for, on it still or off it by way of left(). With the
+ * settings of one it never got to in, by way of left() too, every key-up
+ * refused until then */
+static void home_off(void)
+{
+    home.ch = home.have = 0;
+    if (vfo_on && home.mid) {
+        tx_guard_cp_fail();
+        return;
+    }
+    tx_guard_cp_drop();
+    if (!vfo_on)
+        cp_tune_forget();
+}
+
 int cp_tune_home_poll(void)
 {
     struct sbx_cp_channel c;
@@ -630,9 +685,12 @@ int cp_tune_home_poll(void)
 
     if (!home.ch || !radio.rx || cp_tune_keying())
         return CPT_HOME_NONE;
-    if (radio_want_seq != home.seq) {   /* the operator tuned first: his VFO */
+    if (radio_want_seq != home.seq && radio_want_hz != home.hz) {    /* the operator tuned first: his VFO */
+        if (radio.hz == home.hz)
+            return CPT_HOME_NONE;       /* once the radio is there: never his VFO on the channel's frequency */
         cp_list_one_cancel();
-        goto off;
+        home_off();
+        return CPT_HOME_NONE;
     }
     if (home.have)
         c = home.c;
@@ -651,12 +709,8 @@ int cp_tune_home_poll(void)
             return CPT_HOME_BACK;
         }
     }
-    r = -1;
-off:
-    home.ch = home.have = 0;
-    tx_guard_cp_drop();
-    cp_tune_forget();
-    return r == -1 ? CPT_HOME_LOST : CPT_HOME_NONE;
+    home_off();
+    return CPT_HOME_LOST;
 }
 
 /* ---- another program */

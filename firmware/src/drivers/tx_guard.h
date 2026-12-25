@@ -684,6 +684,9 @@ int tx_guard_rx_page(void);
  *                       out; all put back: on the channel before it if the
  *                       radio is still there, else on the VFO
  *   tx_guard_cp_drop    app/cp_tune.c only: a pick not asked yet given up
+ *   tx_guard_cp_fail    app/cp_tune.c only: one given up with a channel's
+ *                       settings in: refused still, as a pick not carried
+ *                       out, until they are put back
  *   tx_guard_cp_put     an app's start (app/cp_kit.c): on @c, once the
  *                       radio is there
  *   tx_guard_cp_leave   app/cp_tune.c only: the VFO's settings are coming
@@ -737,6 +740,7 @@ void tx_guard_cp_asked(unsigned seq);
 int tx_guard_cp_failed(void);
 void tx_guard_cp_back(void);
 void tx_guard_cp_drop(void);
+void tx_guard_cp_fail(void);
 void tx_guard_cp_put(const struct tx_guard_cp_ch *c);
 void tx_guard_cp_leave(void);
 int tx_guard_cp_away(void);

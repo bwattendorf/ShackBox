@@ -1205,6 +1205,16 @@ void tx_guard_cp_drop(void)
     taskEXIT_CRITICAL();
 }
 
+void tx_guard_cp_fail(void)
+{
+    taskENTER_CRITICAL();
+    if (cp.wait) {
+        cp.asked = 0;
+        cp.failed = 1;
+    }
+    taskEXIT_CRITICAL();
+}
+
 void tx_guard_cp_put(const struct tx_guard_cp_ch *c)
 {
     taskENTER_CRITICAL();
@@ -1228,7 +1238,7 @@ int tx_guard_cp_away(void)
 void tx_guard_cp_left(void)
 {
     taskENTER_CRITICAL();
-    if (cp.on.hz != cp.dial)
+    if (!cp.wait && cp.on.hz != cp.dial)        /* a pick begun meanwhile: its own to end */
         cp.on.hz = 0;
     taskEXIT_CRITICAL();
 }
