@@ -551,7 +551,9 @@ def main():
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
                  "app/cfg_file.h",
                  "apps/weather/wx.c", "apps/weather/wx.h", "apps/weather/wx_ui.c", "apps/weather/wx_ui.h",
-                 "app/lookup_view.c", "app/lookup_view.h", "app/lookup_ui.c", "app/lookup_ui.h",
+                 "app/lookup_view.c", "app/lookup_view.h", "app/stn_look.c", "app/stn_look.h", "app/stn_card.c",
+                 "app/stn_card.h", "app/stn_cp.c", "app/stn_text.c", "app/stn_text.h", "app/stn_ui.c", "app/stn_ui.h", "app/stn_touch.c",
+                 "app/stn_touch.h", "app/stn_heard.c", "app/stn_heard.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h",
                  "apps/rxkit/rx_feed.c",
@@ -687,13 +689,16 @@ def main():
     s2 = strip_comments((root / "apps/weather/wx_ui.c").read_text(errors="replace"))
     writes = re.findall(r"\bcfg_file_write\s*\(\s*(\w+)", s2)
     ok(writes == ["SDF_WEATHER"], "apps/weather/wx_ui.c writes WEATHER.BIN only (%s)" % writes)
-    # -- the LOOKUP popup (app/lookup_*, docs/LOOKUPS.md): the card's cached
-    # lookups only. No network call, no login or lookup request built, no
-    # credential, nothing written to the card, no setting, never tunes (and
-    # names nothing that transmits: checked above). On the FT8 page a row
-    # held opens it, and that row's release answers nothing: on_row()
-    # returns on f.held before reply(), and on_row_held() only opens it
-    for name in ("app/lookup_view.c", "app/lookup_ui.c"):
+    # -- the station page and its look-up (app/stn_*, app/lookup_view.c,
+    # docs/LOOKUPS.md): the card only. No network call, no login or lookup
+    # request built, no credential, nothing written to the card, no setting,
+    # never tunes (and names nothing that transmits: checked above). On the
+    # FT8 page a row held opens it, and that row's release answers nothing:
+    # on_row() returns on f.held before reply(), pick_row() (the held
+    # row's) marks it held first and only says who sent it, and
+    # stn_touch.c, which calls it, opens the station page and no more
+    for name in ("app/lookup_view.c", "app/stn_look.c", "app/stn_card.c", "app/stn_cp.c", "app/stn_text.c", "app/stn_ui.c",
+                 "app/stn_touch.c", "app/stn_heard.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_\w+|tcp_\w+|udp_\w+"
                          r"|sbx_lookup_(login_path|call_path|wx_path|id_path|redact|parse_\w+|csv_\w+|work_\w+"
@@ -707,9 +712,18 @@ def main():
     row = body(ft8u, "on_row")
     ok(0 <= row.find("if (f.held)") < row.find("reply()") and "return;" in row[:row.find("reply()")],
        "ft8_ui.c on_row(): a held row's release returns before reply()")
-    held = body(ft8u, "on_row_held")
-    ok("lookup_ui_open(" in held and not re.search(r"\b(reply|ft8_tx_\w+|radio_\w+)\s*\(", held),
-       "ft8_ui.c on_row_held(): opens the LOOKUP popup only")
+    held = body(ft8u, "pick_row")
+    ok(0 <= held.find("f.held = 1;") < held.find("ft8_rx_line(") and "return" not in held[:held.find("f.held = 1;")]
+       and not re.search(r"\b(reply|ft8_tx_\w+|radio_\w+)\s*\(", held),
+       "ft8_ui.c pick_row(): marks the row held first, answers and tunes nothing")
+    ok(re.findall(r"stn_touch\(([^;]*)\);", ft8u) == ["b, STN_HOLD, pick_row, r"] and "lookup_ui" not in ft8u,
+       "ft8_ui.c: a row held opens the station page (stn_touch, once)")
+    touch = strip_comments((root / "app/stn_touch.c").read_text(errors="replace"))
+    calls = set(re.findall(r"\b(\w+)\s*\(", touch)) - {"if", "sizeof", "return", "void", "on_open", "on_gone"}
+    ok(calls <= {"memset", "pick", "stn_ui_open", "stn_pick_open", "stn_touch", "stn_open_call", "lv_event_get_user_data",
+                 "lv_event_get_code", "lv_indev_active", "lv_indev_wait_release", "lv_free", "lv_malloc",
+                 "lv_obj_add_flag", "lv_obj_add_event_cb", "lv_snprintf"},
+       "stn_touch.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
     # -- voice memories (app/vmem*): they play to the speaker only. Sending
     # one on the air would need the ARM's transmit audio, off at compile
     # time (radio.h TX_AUDIO_ARM_ENABLED 0) until its bench checks pass:

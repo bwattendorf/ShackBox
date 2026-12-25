@@ -1,0 +1,298 @@
+/* The station page: see stn_ui.h. Reads, shows; tunes and keys nothing. */
+#include <string.h>
+#include "FreeRTOS.h"
+#include "task.h"
+#include "gps.h"
+#include "lang.h"
+#include "lookup_view.h"
+#include "maiden.h"
+#include "popup.h"
+#include "radio.h"
+#include "remote.h"
+#include "settings.h"
+#include "stn_card.h"
+#include "stn_ui.h"
+#include "theme.h"
+#include "timeset.h"
+
+#define PX      4                       /* the card on the screen, under the status bar */
+#define PY      25
+#define PW      (LV_HOR_RES - 2 * PX)
+#define PH      (LV_VER_RES - PY - 3)
+#define ROW_Y   28
+#define ROW_H   20
+#define NAME_X  12
+#define TEXT_X  78
+#define EDGE    12
+#define NOTE_Y  (ROW_Y + STN_ROWS * ROW_H + 1)          /* two lines: the sources, or why not */
+#define KEY_Y   (PH - 8 - UI_POPUP_RETURN_H)
+#define KEY_W   104
+#define LINE_H  17                      /* SAVED's lines */
+#define TICK_MS 200
+_Static_assert(2 * LOOKUP_SERVICES * LINE_H <= STN_ROWS * ROW_H, "SAVED's lines in the rows' place");
+
+static void (*fill_heard)(struct stn_open *o);
+
+static struct {
+    lv_obj_t *title, *note, *key[2], *key_l[2];
+    lv_obj_t *name[STN_ROWS], *text[STN_ROWS], *from[STN_ROWS];
+    lv_obj_t *line[LOOKUP_LINES];
+    lv_timer_t *tick;
+    struct stn_open o;
+    struct stn_info i;
+    int open, whole, saved;             /* saved: SAVED's lines on show */
+    int why;                            /* LOOK UP touched: STN_WHY_* + 1; 0 not */
+    uint32_t since;                     /* ms at the opening: "2 min ago" goes on */
+} k;
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+}
+
+void stn_ui_heard_from(void (*fill)(struct stn_open *o))
+{
+    fill_heard = fill;
+}
+
+int stn_ui_is_open(void)
+{
+    return k.open;
+}
+
+int stn_own_place(int32_t *lat_e6, int32_t *lon_e6)
+{
+    struct settings s;
+    char g[sizeof s.ft8_grid + 1];
+
+    if (gps.fix) {
+        *lat_e6 = gps.lat_e6;
+        *lon_e6 = gps.lon_e6;
+        return 1;
+    }
+    settings_get(&s);
+    memcpy(g, s.ft8_grid, sizeof s.ft8_grid);
+    g[sizeof s.ft8_grid] = 0;
+    return maiden_pos(g, lat_e6, lon_e6) == 0;
+}
+
+static void set(lv_obj_t *l, const char *t)
+{
+    if (strcmp(lv_label_get_text(l), t))
+        lv_label_set_text(l, t);
+}
+
+static void show(lv_obj_t *o, int on)
+{
+    if (on)
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void view(struct stn_view *v, struct stn_heard *h)
+{
+    *h = k.o.h;
+    if (h->have && h->ago_s != STN_AGO_NONE)
+        h->ago_s += (now_ms() - k.since) / 1000;
+    memset(v, 0, sizeof *v);
+    v->i = &k.i;
+    v->h = h;
+    v->whole = k.whole;
+    v->now = timeset_unix(&gps, now_ms());
+    v->have_own = stn_own_place(&v->own_lat_e6, &v->own_lon_e6);
+}
+
+/* the rows: the value as wide as the source beside it leaves it */
+static void draw_rows(const struct stn_view *v)
+{
+    struct stn_row r;
+
+    for (int n = 0; n < STN_ROWS; n++) {
+        int w;
+
+        stn_row(v, n, &r);
+        set(k.from[n], r.from);
+        w = r.from[0] ? lv_text_get_width(r.from, strlen(r.from), &ui_font_semi_12, 0) + 10 : 0;
+        lv_obj_set_width(k.text[n], PW - TEXT_X - EDGE - w);
+        set(k.text[n], r.text);
+        lv_obj_set_style_text_color(k.text[n], ui_c(r.missing ? UI_DIM : UI_FG), 0);
+    }
+}
+
+/* every saved online answer, two lines each (lookup_view.h) */
+static void draw_saved(uint32_t now)
+{
+    char t[2][LOOKUP_LINE_MAX];
+    struct sbx_lookup_rec r;
+    int at = 0;
+
+    for (int n = 0; stn_saved(&k.o.q, n, &r) && at + 1 < LOOKUP_LINES; n++, at += 2) {
+        lookup_view_rec(&r, now, t[0], t[1]);
+        set(k.line[at], t[0]);
+        set(k.line[at + 1], t[1]);
+    }
+    if (!at) {
+        struct stn_row row;
+        struct stn_heard h;
+        struct stn_view v;
+
+        view(&v, &h);
+        stn_row(&v, STN_R_SAVED, &row);
+        set(k.line[at++], row.text);
+    }
+    for (; at < LOOKUP_LINES; at++)
+        set(k.line[at], "");
+}
+
+static void draw(void)
+{
+    char t[256];
+    struct stn_heard h;
+    struct stn_view v;
+
+    k.whole = stn_ask(&k.o.q, 1, &k.i);
+    view(&v, &h);
+    if (k.i.call[0])
+        set(k.title, k.i.call);
+    for (int n = 0; n < STN_ROWS; n++) {
+        show(k.name[n], !k.saved);
+        show(k.text[n], !k.saved);
+        show(k.from[n], !k.saved);
+    }
+    for (int n = 0; n < LOOKUP_LINES; n++)
+        show(k.line[n], k.saved);
+    if (k.saved)
+        draw_saved(v.now);
+    else
+        draw_rows(&v);
+    if (k.why) {
+        lv_snprintf(t, sizeof t, "%s", stn_why_text(k.why - 1));
+    } else if (k.saved) {
+        struct sbx_lookup_rec r;
+        int aprsfi = 0;
+
+        for (int n = 0; stn_saved(&k.o.q, n, &r); n++)
+            aprsfi |= r.source == SBX_LOOKUP_APRSFI;
+        lv_snprintf(t, sizeof t, "%s", aprsfi ? sbx_lookup_aprsfi_credit() : tr(STR_STN_CARD_ONLY));
+    } else {
+        stn_looked(&v, t, sizeof t);
+    }
+    set(k.note, t);
+    lv_obj_set_style_text_color(k.note, ui_c(k.why ? UI_AMBER : UI_DIM), 0);
+    set(k.key_l[1], k.saved ? tr(STR_STN_BACK_KEY) : tr(STR_STN_SAVED_KEY));
+}
+
+static void on_tick(lv_timer_t *t)
+{
+    (void)t;
+    if (k.open)
+        draw();
+}
+
+static void on_look_up(lv_event_t *e)
+{
+    (void)e;
+    k.why = stn_lookup_why(&k.i) + 1;   /* nothing is sent: it says why */
+    draw();
+}
+
+static void on_saved(lv_event_t *e)
+{
+    (void)e;
+    k.saved = !k.saved;
+    k.why = 0;
+    draw();
+}
+
+static void closed(void)
+{
+    if (k.tick)
+        lv_timer_delete(k.tick);
+    k.tick = 0;
+    k.open = 0;
+}
+
+void stn_ui_say(void)
+{
+    static const char *const names[STN_ROWS] = { "name", "place", "where", "ids", "heard", "logs", "saved" };
+
+    say("station: call=\"%s\"\n", k.open ? lv_label_get_text(k.title) : "-");
+    if (!k.open)
+        return;
+    for (int r = 0; r < STN_ROWS; r++)
+        say("station: %s=\"%s|%s\"\n", names[r], lv_label_get_text(k.text[r]), lv_label_get_text(k.from[r]));
+    say("station: note=\"%s\"\n", lv_label_get_text(k.note));
+    say("station: hz=\"%lu\" mode=\"%d\"\n", (unsigned long)radio.hz, (int)radio.mode);
+}
+
+void stn_ui_close(void)
+{
+    if (k.open)
+        ui_popup_close();
+}
+
+static lv_obj_t *text(lv_obj_t *card, int x, int y, int w, const lv_font_t *f, uint32_t colour, const char *t)
+{
+    lv_obj_t *l = ui_text(card, f, colour, t);
+
+    lv_obj_set_pos(l, x, y);
+    lv_obj_set_size(l, w, lv_font_get_line_height(f));
+    lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    return l;
+}
+
+static void key(lv_obj_t *card, int n, int x, const char *t, lv_event_cb_t cb)
+{
+    lv_obj_t *b = ui_box(card, x, KEY_Y, KEY_W, UI_POPUP_RETURN_H);
+
+    ui_tile_style(b, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, 0);
+    k.key[n] = b;
+    k.key_l[n] = ui_text(b, &ui_font_semi_14, UI_FG, t);
+    lv_obj_center(k.key_l[n]);
+}
+
+void stn_ui_open(const struct stn_open *o)
+{
+    char title[24];
+    lv_obj_t *card;
+
+    if (k.open)
+        return;                         /* one at a time: it lies over every page */
+    memset(&k, 0, sizeof k);
+    k.o = *o;
+    if (!k.o.h.have)
+        k.o.h.ago_s = STN_AGO_NONE;
+    if (fill_heard)
+        fill_heard(&k.o);
+    k.since = now_ms();
+    if (k.o.q.call[0] || !k.o.q.id)
+        lv_snprintf(title, sizeof title, "%s", k.o.q.call[0] ? k.o.q.call : "?");
+    else
+        lv_snprintf(title, sizeof title, tr(STR_STN_TITLE_ID), (unsigned long)k.o.q.id);
+    card = ui_popup_push(PX, PY, PW, PH, "", closed);
+    k.title = ui_text(card, &ui_font_bold_18, UI_CYAN, title);
+    lv_obj_set_pos(k.title, NAME_X, 5);
+    for (int n = 0; n < STN_ROWS; n++) {
+        int y = ROW_Y + n * ROW_H;
+
+        k.name[n] = text(card, NAME_X, y + 2, TEXT_X - NAME_X - 4, &ui_font_semi_12, UI_DIM, tr_id(stn_row_name(n)));
+        k.text[n] = text(card, TEXT_X, y, PW - TEXT_X - EDGE, &ui_font_semi_14, UI_FG, "");
+        k.from[n] = text(card, PW - EDGE - 170, y + 2, 170, &ui_font_semi_12, UI_DIM, "");
+        lv_obj_set_style_text_align(k.from[n], LV_TEXT_ALIGN_RIGHT, 0);
+    }
+    for (int n = 0; n < LOOKUP_LINES; n++)
+        k.line[n] = text(card, NAME_X, ROW_Y + n * LINE_H, PW - NAME_X - EDGE, n % 2 ? &ui_font_semi_12 : &ui_font_semi_14,
+                         n % 2 ? UI_DIM : UI_FG, "");
+    k.note = text(card, NAME_X, NOTE_Y, PW - NAME_X - EDGE, &ui_font_semi_12, UI_DIM, "");
+    lv_obj_set_height(k.note, KEY_Y - NOTE_Y - 1);
+    lv_label_set_long_mode(k.note, LV_LABEL_LONG_WRAP);
+    key(card, 0, 10, tr(STR_STN_LOOK_UP), on_look_up);
+    key(card, 1, 10 + KEY_W + 8, tr(STR_STN_SAVED_KEY), on_saved);
+    k.open = 1;
+    k.tick = lv_timer_create(on_tick, TICK_MS, 0);
+    draw();
+}

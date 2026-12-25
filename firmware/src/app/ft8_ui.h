@@ -7,8 +7,8 @@
  * The frequency rides on the title's line. Each decode: the time, SNR,
  * who sent it (left, green for a CQ) and the message (right). MULTI turned
  * (or a touch) picks a decode, highlighted; MULTI pushed (or REPLY, or a
- * second touch) answers it. A row held opens the LOOKUP popup for who
- * sent it (the card's cached lookups only, lookup_ui.h); that touch's
+ * second touch) answers it. A row held opens the station page for who
+ * sent it (stn_ui.h); that touch's
  * release picks and answers nothing. CQ calls, STOP ends a contact. A tap on the
  * waterfall picks the decode at that audio frequency; held, it hides the
  * waterfall (a row more; a tap on the bar left shows it); a tap on its

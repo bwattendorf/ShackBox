@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2702 strings, 39449 bytes (the same text kept once) */
+/* 2762 strings, 40624 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1757,13 +1757,70 @@ const char lang_en_pool[] =
     "a setting twice" "\0"
     "a name already used" "\0"
     "more than 32 presets" "\0"
-    "LOOKUP %s" "\0"
-    "From the card's cache only: nothing is fetched" "\0"
-    "%s: no lookup cached on the card" "\0"
-    "No lookups on the card (%s)" "\0"
-    "%s could not be read (too big, or no memory)" "\0"
-    "Not enough memory: close the page, try again" "\0"
-    "No call sign in that message" "\0"
+    "NAME" "\0"
+    "PLACE" "\0"
+    "WHERE" "\0"
+    "IDs" "\0"
+    "LOGS" "\0"
+    "ONLINE" "\0"
+    "LOOK UP" "\0"
+    "SAVED" "\0"
+    "STATION" "\0"
+    "looking ..." "\0"
+    "sent" "\0"
+    "your contact" "\0"
+    "code plug" "\0"
+    "IDS.BIN" "\0"
+    "STATIONS.CSV" "\0"
+    "call prefix" "\0"
+    "just now" "\0"
+    "%d min ago" "\0"
+    "%d h ago" "\0"
+    "%d days ago" "\0"
+    "not known: see below where it was looked for" "\0"
+    "its callsign is not known, only its ID" "\0"
+    "no country has this call's prefix" "\0"
+    "%sabout %lu km  %d° %s" "\0"
+    "(no distance: no GPS fix, no own grid set)" "\0"
+    "home" "\0"
+    "none known" "\0"
+    "not heard since the radio was switched on" "\0"
+    "heard here" "\0"
+    "%d contact" "\0"
+    "%d contacts" "\0"
+    ", last %04d-%02d-%02d %s %s" "\0"
+    "(newest logs)" "\0"
+    "no contact with it in the card's logs" "\0"
+    "no contact with it in the newest logs" "\0"
+    "no log on the card yet" "\0"
+    "a log could not be read" "\0"
+    "app log" "\0"
+    "net log" "\0"
+    "POTA log" "\0"
+    "contest log" "\0"
+    "answer saved: DXCC %d, CQ %d, ITU %d" "\0"
+    "answer saved: see SAVED" "\0"
+    "no saved answer for it" "\0"
+    "no saved answers on the card" "\0"
+    "the saved answers could not be read" "\0"
+    "looking" "\0"
+    "found" "\0"
+    "not in it" "\0"
+    "damaged" "\0"
+    "needs its ID, not known" "\0"
+    "no memory: close a page" "\0"
+    "not in this version" "\0"
+    "being checked, try soon" "\0"
+    "LOOK UP needs a secure link that checks the server, which this version does not have. Nothing was sent." "\0"
+    "The online look-up is off (nothing was sent)" "\0"
+    "No Wi-Fi: not looked up" "\0"
+    "No login entered: not looked up" "\0"
+    "The service refused the login" "\0"
+    "QRZ gives the full record to its XML subscribers only" "\0"
+    "Today's limit of look-ups is reached" "\0"
+    "Too soon after the last look-up: try again shortly" "\0"
+    "The service does not have this call" "\0"
+    "Saved answers from the card, each as its service gave it. Nothing is fetched." "\0"
     "from My Station" "\0"
     "own" "\0"
     "DUP" "\0"
@@ -2072,17 +2129,22 @@ const uint16_t lang_en_at[STR_N] = {
     35974, 35981, 35993, 36001, 36016, 36030, 36039, 36059, 36079, 36088, 36102, 36115,
     36136, 36149, 36173, 36214, 36237, 36253, 36273, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 36294, 36304,
-    14447, 36351, 36384, 8879, 36412, 36457, 36502, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 36531, 36547, 36551, 36555, 36559, 36573, 36587,
-    36618, 36626, 36634, 6667, 32620, 36640, 36649, 36657, 36665, 36685, 36693, 36698,
-    36750, 36776, 36813, 36819, 36840, 36860, 36881, 36904, 36915, 36933, 36958, 37017,
-    37047, 37069, 37119, 37156, 37207, 37241, 37257, 37319, 37359, 37417, 37473, 37531,
-    37581, 37637, 37681, 37739, 37794, 37849, 37882, 37946, 37984, 38052, 38120, 38173,
-    38220, 38264, 38312, 38345, 38411, 38447, 38497, 38550, 38603, 38668, 38688, 38729,
-    38758, 38787, 38825, 38854, 38872, 38896, 38927, 38962, 38986, 39041, 39068, 39107,
-    39123, 39123, 39127, 39166, 39174, 39214, 39220, 39256, 39260, 39299, 39304, 39345,
-    39354, 39395, 39402,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20241, 36294,
+    36299, 36305, 36311, 18938, 36315, 36320, 36327, 36335, 36341, 36341, 36349, 36361,
+    36366, 36379, 36389, 36397, 36410, 36422, 36431, 36442, 36451, 36463, 36508, 36547,
+    36581, 36605, 36648, 36653, 36664, 36706, 36717, 36728, 36740, 36768, 36782, 36820,
+    36858, 36881, 36905, 36913, 36921, 36930, 36942, 36979, 37003, 37026, 37055, 37091,
+    37099, 37105, 28823, 37115, 37123, 28839, 37147, 37171, 37191, 37215, 37319, 37364,
+    37388, 37420, 37450, 37504, 37541, 37592, 37628, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 37706, 37722, 37726, 37730, 37734, 37748, 37762,
+    37793, 37801, 37809, 6667, 32620, 37815, 37824, 37832, 37840, 37860, 37868, 37873,
+    37925, 37951, 37988, 37994, 38015, 38035, 38056, 38079, 38090, 38108, 38133, 38192,
+    38222, 38244, 38294, 38331, 38382, 38416, 38432, 38494, 38534, 38592, 38648, 38706,
+    38756, 38812, 38856, 38914, 38969, 39024, 39057, 39121, 39159, 39227, 39295, 39348,
+    39395, 39439, 39487, 39520, 39586, 39622, 39672, 39725, 39778, 39843, 39863, 39904,
+    39933, 39962, 40000, 40029, 40047, 40071, 40102, 40137, 40161, 40216, 40243, 40282,
+    40298, 40298, 40302, 40341, 40349, 40389, 40395, 40431, 40435, 40474, 40479, 40520,
+    40529, 40570, 40577,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2410,19 +2472,27 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xd869d538, 0xc6c0b9e2, 0x4fe43539, 0xa136ef19, 0x5ea89066, 0xec6f91cf, 0x39cd8d0e, 0xba8aa23e,
     0x38f23212, 0x6e6846a0, 0xa02a0fb4, 0x2389d465, 0x9ebccb57, 0xebf1d6b3, 0x0bd8f589, 0x4c8c82c1,
     0x2eb69d9b, 0x648e515d, 0x27a74880, 0xf7b27e43, 0xd57323a5, 0xf77f9ab3, 0x8a186fdb, 0xd69ba5f4,
-    0x0c1ff19e, 0xaeeffa9b, 0xe3a630de, 0x4cdb8681, 0x40db20fd, 0x63c6647a, 0x4b5ce759, 0x4c279cd8,
-    0xd787c75e, 0x7cb537da, 0xe8739e22, 0x596867d6, 0x9d26d65d, 0x0ca0f66c, 0x2a3bd9fb, 0xf0c0c3c0,
-    0x3e6a19a8, 0xa0c27e8d, 0x66523963, 0xf2b9405e, 0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e,
-    0xd75902d8, 0xfc357ca1, 0xee445f1a, 0x2ff7bb06, 0x5b683b41, 0xa4e42f31, 0x3055b34a, 0xf919923f,
-    0x75ec8217, 0xe8b747fd, 0x5df7afe2, 0xac2b312d, 0x2ee0b42f, 0x62de97ba, 0xac0fd834, 0x23ba0700,
-    0x8cce069c, 0x22314afd, 0x8322995c, 0x92b0b17d, 0x3e00dfd9, 0x3e0a6d17, 0x150bfbb0, 0x0596b300,
-    0xb8891cd1, 0x33e3275a, 0x50adac60, 0xb87b36df, 0xc793c96b, 0xb210d5fc, 0x020b67cc, 0xead4d83d,
-    0x7a9d87f1, 0x691b1d63, 0xe56bdd59, 0xa0e77199, 0xe15d0d5f, 0x7907429e, 0x708e43c8, 0x01bdc7f3,
-    0x1773772a, 0x7465f215, 0x9e83e9a4, 0xf9be64c2, 0xbc5cec48, 0xd05eb3af, 0xf7a024f3, 0xe81d85ed,
-    0x84a8bc63, 0xea58db54, 0xed8f7e21, 0x1d611e4e, 0x537c65f4, 0x7a8f475a, 0xc5c1eb33, 0x53703036,
-    0x144e70b0, 0x680a9bfd, 0xd7f92718, 0x816a15e1, 0x197112a1, 0x64a745d9, 0xe4cd40dc, 0xadd8903d,
-    0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4,
-    0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4,
-    0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022, 0x327ff450, 0x05755657, 0x304acbf2, 0x7e8d869d,
-    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4,
+    0x0c1ff19e, 0xaeeffa9b, 0xe3a630de, 0x4cdb8681, 0x40db20fd, 0x2276886b, 0xf74d0bda, 0x92e7f930,
+    0x033c5be4, 0x81617565, 0x982cc6c7, 0x0ec6ccca, 0x47fdc8d0, 0xface24da, 0x7a94f774, 0x40b1b47a,
+    0xca56e759, 0x0d746ad6, 0xaab2374c, 0x12d79126, 0x6828c915, 0x46812098, 0x4e80153b, 0x5204213a,
+    0x29d6eb3d, 0x3fa9d645, 0x8d8ec701, 0xd45b0524, 0x2e928530, 0xf33be23b, 0x7ed60e93, 0x4fa9f6d3,
+    0x6998725d, 0xbe84ad71, 0x9bd8628f, 0x32f4bbc9, 0xe9865ff6, 0x7c65fde0, 0xf9ce357c, 0x900f4517,
+    0xeb9cce63, 0xda855f0d, 0xbfaaf84e, 0x1870113b, 0x27ff8229, 0x94de5ada, 0x0809f521, 0x973149c8,
+    0xa2c5d85a, 0x2b06b377, 0xd585ada8, 0x7ee84df1, 0xc83d6d43, 0x32e03a20, 0x79fe6fa2, 0x9008a60d,
+    0x9bfcd4cf, 0xe91545d6, 0x6e1e039e, 0xeb6b2f3d, 0xdbf60d3e, 0xc00314a1, 0x8b46fbe0, 0x8d6d42b3,
+    0xeeae6227, 0xaaff66ab, 0x6c15e1d3, 0x216a2bb9, 0x78937056, 0x25b1b824, 0x8987307b, 0xd523fd23,
+    0x3204bcb5, 0xb9cb240e, 0x2a3bd9fb, 0xf0c0c3c0, 0x3e6a19a8, 0xa0c27e8d, 0x66523963, 0xf2b9405e,
+    0x4889162d, 0xdd6746e1, 0x60326529, 0x90530f2e, 0xd75902d8, 0xfc357ca1, 0xee445f1a, 0x2ff7bb06,
+    0x5b683b41, 0xa4e42f31, 0x3055b34a, 0xf919923f, 0x75ec8217, 0xe8b747fd, 0x5df7afe2, 0xac2b312d,
+    0x2ee0b42f, 0x62de97ba, 0xac0fd834, 0x23ba0700, 0x8cce069c, 0x22314afd, 0x8322995c, 0x92b0b17d,
+    0x3e00dfd9, 0x3e0a6d17, 0x150bfbb0, 0x0596b300, 0xb8891cd1, 0x33e3275a, 0x50adac60, 0xb87b36df,
+    0xc793c96b, 0xb210d5fc, 0x020b67cc, 0xead4d83d, 0x7a9d87f1, 0x691b1d63, 0xe56bdd59, 0xa0e77199,
+    0xe15d0d5f, 0x7907429e, 0x708e43c8, 0x01bdc7f3, 0x1773772a, 0x7465f215, 0x9e83e9a4, 0xf9be64c2,
+    0xbc5cec48, 0xd05eb3af, 0xf7a024f3, 0xe81d85ed, 0x84a8bc63, 0xea58db54, 0xed8f7e21, 0x1d611e4e,
+    0x537c65f4, 0x7a8f475a, 0xc5c1eb33, 0x53703036, 0x144e70b0, 0x680a9bfd, 0xd7f92718, 0x816a15e1,
+    0x197112a1, 0x64a745d9, 0xe4cd40dc, 0xadd8903d, 0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0,
+    0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4, 0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f,
+    0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4, 0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022,
+    0x327ff450, 0x05755657, 0x304acbf2, 0x7e8d869d, 0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8,
+    0xc485fae5, 0x094089c4,
 };

@@ -10,7 +10,6 @@
 #include "ft8_ui.h"
 #include "ft8_view.h"
 #include "gps.h"
-#include "lookup_ui.h"
 #include "maiden.h"
 #include "menu_ui.h"
 #include "page_mem.h"
@@ -18,7 +17,9 @@
 #include "radio.h"
 #include "radio_ui.h"
 #include "settings.h"
+#include "stn_touch.h"
 #include "theme.h"
+#include "timeset.h"
 #include "lang.h"
 
 #define ROWS    8                       /* the most rows: the waterfall hidden */
@@ -81,7 +82,7 @@ static struct {
     int32_t floor10;                    /* the noise's level, tenths of a dB, 0 not yet */
     char status_shown[64], tx_shown[64], info_shown[24];
     int problem_shown, par_shown, fill_shown, colour_shown;
-    int held;                           /* a row held (LOOKUP): its release is no touch */
+    int held;                           /* a row held (its station): its release is no touch */
 } f;
 
 /* the calls over the waterfall as labels() placed them (ft8_labels):
@@ -229,7 +230,7 @@ static void on_row(lv_event_t *e)
 {
     uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
 
-    if (f.held) {                       /* the release of a row held: LOOKUP had it */
+    if (f.held) {                       /* the release of a row held: the station page had it */
         f.held = 0;
         return;
     }
@@ -239,22 +240,31 @@ static void on_row(lv_event_t *e)
         f.sel = s;
 }
 
-/* a row pressed: not held yet; held: the LOOKUP popup for who sent it,
- * the card's cached lookups only (lookup_ui.h). Its release then picks
- * nothing and answers nothing (on_row) */
-static void on_row_held(lv_event_t *e)
+/* a row pressed: not held yet */
+static void on_row_down(lv_event_t *e)
 {
-    uint32_t s = row_seq((int)(intptr_t)lv_event_get_user_data(e));
-    struct ft8_line l;
-    char call[FT8_CALL_MAX + 1];
+    (void)e;
+    f.held = 0;
+}
 
-    if (lv_event_get_code(e) != LV_EVENT_LONG_PRESSED) {
-        f.held = 0;
-        return;
-    }
+/* a row held: the station page for who sent it (stn_touch.h). Its release
+ * then picks nothing and answers nothing (on_row) */
+static int pick_row(intptr_t r, struct stn_open *o)
+{
+    uint32_t s = row_seq((int)r), now = timeset_unix(&gps, xTaskGetTickCount() * portTICK_PERIOD_MS);
+    static const char *const modes[FT8_MODES] = { "FT8", "FT4", "JT65" };
+    struct ft8_line l;
+
     f.held = 1;
-    if (s && !ft8_rx_line(s - 1, &l) && !ft8_sender(l.text, call, sizeof call))
-        lookup_ui_open(call);
+    if (!s || ft8_rx_line(s - 1, &l) || ft8_sender(l.text, o->q.call, sizeof o->q.call))
+        return 0;
+    o->h.have = o->h.has_snr = 1;
+    o->h.snr = l.snr_db;
+    o->h.hz = l.dial_hz ? l.dial_hz + l.hz : 0;
+    if (now)
+        o->h.ago_s = (now % 86400u + 86400u - l.slot_s) % 86400u;
+    lv_snprintf(o->h.mode, sizeof o->h.mode, "%s", l.mode < FT8_MODES ? modes[l.mode] : "");
+    return 1;
 }
 
 static void layout(void);
@@ -630,8 +640,8 @@ void ft8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_style_bg_color(b, ui_c(SEL_BG), 0);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
-        lv_obj_add_event_cb(b, on_row_held, LV_EVENT_PRESSED, (void *)(intptr_t)r);
-        lv_obj_add_event_cb(b, on_row_held, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)r);
+        lv_obj_add_event_cb(b, on_row_down, LV_EVENT_PRESSED, 0);
+        stn_touch(b, STN_HOLD, pick_row, r);
         f.row[r] = b;
         f.time[r] = ui_text(b, &ui_font_semi_12, UI_DIM, "");
         lv_obj_align(f.time[r], LV_ALIGN_LEFT_MID, 6, 0);
@@ -765,7 +775,6 @@ void ft8_ui_update(void)
 
     if (!f.root)
         return;
-    lookup_ui_update();                 /* a LOOKUP popup over the page: the card's answer */
     ft8_tx_poll();                      /* keys at our slot's start */
     if (tuned_hz() != f.hz_shown) {
         uint32_t hz = f.hz_shown = tuned_hz();
@@ -900,7 +909,7 @@ void ft8_ui_push(void)
 
 void ft8_ui_closed(void)
 {
-    lookup_ui_close();                  /* its popup and the card's memory with the page */
+    stn_ui_close();                     /* the station page goes with the page it was opened from */
     f.root = 0;
     cfg_save();                         /* a console "ft8 offset" while it was open too */
     ft8_tx_stop();                      /* no transmitting with the page gone */

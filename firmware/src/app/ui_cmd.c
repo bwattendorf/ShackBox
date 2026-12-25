@@ -30,6 +30,7 @@
 #include "call_rx.h"
 #include "ids.h"
 #include "stn_card.h"
+#include "stn_ui.h"
 #include "dig_cfg2.h"
 #include "duplex.h"
 #include "tx_guard.h"
@@ -314,6 +315,10 @@ static int cmd_stn(int argc, char **argv)
 
     if (argc < 1) {
         stn_card_report();
+        return CMD_OK;
+    }
+    if (same_text(argv[0], "page")) {
+        stn_ui_say();
         return CMD_OK;
     }
     memset(&q, 0, sizeof q);
@@ -1010,7 +1015,7 @@ const struct remote_command ui_commands[] = {
     { "rds", "[clear]", 0, "WFM's RDS: the station's PI, PTY, PS name, radio text, time; the decoder's state (modes/rds.c)", cmd_rds },
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE ", or an ID in it (ids.c)", cmd_ids },
-    { "stn", "[CALL|ID]", 0, "one station from every source, each part with where it came from (stn_card.c)", cmd_stn },
+    { "stn", "[CALL|ID|page]", 0, "one station from every source, each part with where it came from (stn_card.c); page: the station page on show", cmd_stn },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,

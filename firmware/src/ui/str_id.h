@@ -2595,15 +2595,75 @@ enum str_id {
     STR_WX_DONE_NO_ANSWER,
     STR_WX_NEED_WIFI,
     STR_WX_ALERT_MORE,
-    STR_LOOKUP_TITLE,
-    STR_LOOKUP_CARD_ONLY,
-    STR_LOOKUP_READING,
-    STR_LOOKUP_NONE,
-    STR_LOOKUP_NO_FILE,
-    STR_LOOKUP_NO_CARD,
-    STR_LOOKUP_BAD_FILE,
-    STR_LOOKUP_NO_MEM,
-    STR_LOOKUP_NO_CALL,
+    STR_STN_TITLE_ID,
+    STR_STN_NAME,
+    STR_STN_PLACE,
+    STR_STN_WHERE,
+    STR_STN_IDS,
+    STR_STN_HEARD,
+    STR_STN_LOGS,
+    STR_STN_SAVED,
+    STR_STN_LOOK_UP,
+    STR_STN_SAVED_KEY,
+    STR_STN_BACK_KEY,
+    STR_STN_INFO_KEY,
+    STR_STN_LOOKING,
+    STR_STN_SRC_SENT,
+    STR_STN_SRC_CONTACT,
+    STR_STN_SRC_PEOPLE,
+    STR_STN_SRC_IDS,
+    STR_STN_SRC_STATIONS,
+    STR_STN_SRC_PREFIX,
+    STR_STN_AGO_NOW,
+    STR_STN_AGO_MIN,
+    STR_STN_AGO_H,
+    STR_STN_AGO_DAYS,
+    STR_STN_NO_NAME,
+    STR_STN_NO_CALL,
+    STR_STN_NO_COUNTRY,
+    STR_STN_ABOUT_KM,
+    STR_STN_NO_OWN,
+    STR_STN_ITS_HOME,
+    STR_STN_NO_IDS,
+    STR_STN_NOT_HEARD,
+    STR_STN_HEARD_HERE,
+    STR_STN_ONE_CONTACT,
+    STR_STN_CONTACTS,
+    STR_STN_LAST_ON,
+    STR_STN_NEWEST_LOGS,
+    STR_STN_NO_CONTACT,
+    STR_STN_NO_CONTACT_CUT,
+    STR_STN_NO_LOG,
+    STR_STN_LOG_BAD,
+    STR_STN_LOG_APPS,
+    STR_STN_LOG_EMG,
+    STR_STN_LOG_POTA,
+    STR_STN_LOG_CONTEST,
+    STR_STN_SAVED_DXCC,
+    STR_STN_SAVED_YES,
+    STR_STN_SAVED_MISS,
+    STR_STN_SAVED_NONE,
+    STR_STN_SAVED_BAD,
+    STR_STN_ST_WAIT,
+    STR_STN_ST_FOUND,
+    STR_STN_ST_MISS,
+    STR_STN_ST_NOFILE,
+    STR_STN_ST_BAD,
+    STR_STN_ST_NOID,
+    STR_STN_ST_NOCARD,
+    STR_STN_ST_NOMEM,
+    STR_STN_ST_NOBUILD,
+    STR_STN_ST_CHECKING,
+    STR_STN_WHY_NO_TLS,
+    STR_STN_WHY_OFF,
+    STR_STN_WHY_NO_WIFI,
+    STR_STN_WHY_NO_ACCOUNT,
+    STR_STN_WHY_REFUSED,
+    STR_STN_WHY_NO_SUB,
+    STR_STN_WHY_DAILY,
+    STR_STN_WHY_WAIT,
+    STR_STN_WHY_NOT_LISTED,
+    STR_STN_CARD_ONLY,
     STR_MORSE_TAB_BOOK,
     STR_MORSE_PLAY,
     STR_MORSE_PAUSE,
@@ -5302,15 +5362,75 @@ enum str_id {
 #define STR_WX_DONE_NO_ANSWER_EN "no answer"
 #define STR_WX_NEED_WIFI_EN "Fetching waits for Wi-Fi joined and the GPS time"
 #define STR_WX_ALERT_MORE_EN "%s (+%d more): %s"
-#define STR_LOOKUP_TITLE_EN "LOOKUP %s"
-#define STR_LOOKUP_CARD_ONLY_EN "From the card's cache only: nothing is fetched"
-#define STR_LOOKUP_READING_EN "Reading %s ..."
-#define STR_LOOKUP_NONE_EN "%s: no lookup cached on the card"
-#define STR_LOOKUP_NO_FILE_EN "No lookups on the card (%s)"
-#define STR_LOOKUP_NO_CARD_EN "No card"
-#define STR_LOOKUP_BAD_FILE_EN "%s could not be read (too big, or no memory)"
-#define STR_LOOKUP_NO_MEM_EN "Not enough memory: close the page, try again"
-#define STR_LOOKUP_NO_CALL_EN "No call sign in that message"
+#define STR_STN_TITLE_ID_EN "ID %lu"
+#define STR_STN_NAME_EN "NAME"
+#define STR_STN_PLACE_EN "PLACE"
+#define STR_STN_WHERE_EN "WHERE"
+#define STR_STN_IDS_EN "IDs"
+#define STR_STN_HEARD_EN "HEARD"
+#define STR_STN_LOGS_EN "LOGS"
+#define STR_STN_SAVED_EN "ONLINE"
+#define STR_STN_LOOK_UP_EN "LOOK UP"
+#define STR_STN_SAVED_KEY_EN "SAVED"
+#define STR_STN_BACK_KEY_EN "STATION"
+#define STR_STN_INFO_KEY_EN "STATION"
+#define STR_STN_LOOKING_EN "looking ..."
+#define STR_STN_SRC_SENT_EN "sent"
+#define STR_STN_SRC_CONTACT_EN "your contact"
+#define STR_STN_SRC_PEOPLE_EN "code plug"
+#define STR_STN_SRC_IDS_EN "IDS.BIN"
+#define STR_STN_SRC_STATIONS_EN "STATIONS.CSV"
+#define STR_STN_SRC_PREFIX_EN "call prefix"
+#define STR_STN_AGO_NOW_EN "just now"
+#define STR_STN_AGO_MIN_EN "%d min ago"
+#define STR_STN_AGO_H_EN "%d h ago"
+#define STR_STN_AGO_DAYS_EN "%d days ago"
+#define STR_STN_NO_NAME_EN "not known: see below where it was looked for"
+#define STR_STN_NO_CALL_EN "its callsign is not known, only its ID"
+#define STR_STN_NO_COUNTRY_EN "no country has this call's prefix"
+#define STR_STN_ABOUT_KM_EN "%sabout %lu km  %d° %s"
+#define STR_STN_NO_OWN_EN "(no distance: no GPS fix, no own grid set)"
+#define STR_STN_ITS_HOME_EN "home"
+#define STR_STN_NO_IDS_EN "none known"
+#define STR_STN_NOT_HEARD_EN "not heard since the radio was switched on"
+#define STR_STN_HEARD_HERE_EN "heard here"
+#define STR_STN_ONE_CONTACT_EN "%d contact"
+#define STR_STN_CONTACTS_EN "%d contacts"
+#define STR_STN_LAST_ON_EN ", last %04d-%02d-%02d %s %s"
+#define STR_STN_NEWEST_LOGS_EN "(newest logs)"
+#define STR_STN_NO_CONTACT_EN "no contact with it in the card's logs"
+#define STR_STN_NO_CONTACT_CUT_EN "no contact with it in the newest logs"
+#define STR_STN_NO_LOG_EN "no log on the card yet"
+#define STR_STN_LOG_BAD_EN "a log could not be read"
+#define STR_STN_LOG_APPS_EN "app log"
+#define STR_STN_LOG_EMG_EN "net log"
+#define STR_STN_LOG_POTA_EN "POTA log"
+#define STR_STN_LOG_CONTEST_EN "contest log"
+#define STR_STN_SAVED_DXCC_EN "answer saved: DXCC %d, CQ %d, ITU %d"
+#define STR_STN_SAVED_YES_EN "answer saved: see SAVED"
+#define STR_STN_SAVED_MISS_EN "no saved answer for it"
+#define STR_STN_SAVED_NONE_EN "no saved answers on the card"
+#define STR_STN_SAVED_BAD_EN "the saved answers could not be read"
+#define STR_STN_ST_WAIT_EN "looking"
+#define STR_STN_ST_FOUND_EN "found"
+#define STR_STN_ST_MISS_EN "not in it"
+#define STR_STN_ST_NOFILE_EN "not on the card"
+#define STR_STN_ST_BAD_EN "damaged"
+#define STR_STN_ST_NOID_EN "needs its ID, not known"
+#define STR_STN_ST_NOCARD_EN "no SD card"
+#define STR_STN_ST_NOMEM_EN "no memory: close a page"
+#define STR_STN_ST_NOBUILD_EN "not in this version"
+#define STR_STN_ST_CHECKING_EN "being checked, try soon"
+#define STR_STN_WHY_NO_TLS_EN "LOOK UP needs a secure link that checks the server, which this version does not have. Nothing was sent."
+#define STR_STN_WHY_OFF_EN "The online look-up is off (nothing was sent)"
+#define STR_STN_WHY_NO_WIFI_EN "No Wi-Fi: not looked up"
+#define STR_STN_WHY_NO_ACCOUNT_EN "No login entered: not looked up"
+#define STR_STN_WHY_REFUSED_EN "The service refused the login"
+#define STR_STN_WHY_NO_SUB_EN "QRZ gives the full record to its XML subscribers only"
+#define STR_STN_WHY_DAILY_EN "Today's limit of look-ups is reached"
+#define STR_STN_WHY_WAIT_EN "Too soon after the last look-up: try again shortly"
+#define STR_STN_WHY_NOT_LISTED_EN "The service does not have this call"
+#define STR_STN_CARD_ONLY_EN "Saved answers from the card, each as its service gave it. Nothing is fetched."
 #define STR_MORSE_TAB_BOOK_EN "BOOK"
 #define STR_MORSE_PLAY_EN "PLAY"
 #define STR_MORSE_PAUSE_EN "PAUSE"
@@ -8009,15 +8129,75 @@ static const char *const lang_key_names[STR_N] = {
     "WX_DONE_NO_ANSWER",
     "WX_NEED_WIFI",
     "WX_ALERT_MORE",
-    "LOOKUP_TITLE",
-    "LOOKUP_CARD_ONLY",
-    "LOOKUP_READING",
-    "LOOKUP_NONE",
-    "LOOKUP_NO_FILE",
-    "LOOKUP_NO_CARD",
-    "LOOKUP_BAD_FILE",
-    "LOOKUP_NO_MEM",
-    "LOOKUP_NO_CALL",
+    "STN_TITLE_ID",
+    "STN_NAME",
+    "STN_PLACE",
+    "STN_WHERE",
+    "STN_IDS",
+    "STN_HEARD",
+    "STN_LOGS",
+    "STN_SAVED",
+    "STN_LOOK_UP",
+    "STN_SAVED_KEY",
+    "STN_BACK_KEY",
+    "STN_INFO_KEY",
+    "STN_LOOKING",
+    "STN_SRC_SENT",
+    "STN_SRC_CONTACT",
+    "STN_SRC_PEOPLE",
+    "STN_SRC_IDS",
+    "STN_SRC_STATIONS",
+    "STN_SRC_PREFIX",
+    "STN_AGO_NOW",
+    "STN_AGO_MIN",
+    "STN_AGO_H",
+    "STN_AGO_DAYS",
+    "STN_NO_NAME",
+    "STN_NO_CALL",
+    "STN_NO_COUNTRY",
+    "STN_ABOUT_KM",
+    "STN_NO_OWN",
+    "STN_ITS_HOME",
+    "STN_NO_IDS",
+    "STN_NOT_HEARD",
+    "STN_HEARD_HERE",
+    "STN_ONE_CONTACT",
+    "STN_CONTACTS",
+    "STN_LAST_ON",
+    "STN_NEWEST_LOGS",
+    "STN_NO_CONTACT",
+    "STN_NO_CONTACT_CUT",
+    "STN_NO_LOG",
+    "STN_LOG_BAD",
+    "STN_LOG_APPS",
+    "STN_LOG_EMG",
+    "STN_LOG_POTA",
+    "STN_LOG_CONTEST",
+    "STN_SAVED_DXCC",
+    "STN_SAVED_YES",
+    "STN_SAVED_MISS",
+    "STN_SAVED_NONE",
+    "STN_SAVED_BAD",
+    "STN_ST_WAIT",
+    "STN_ST_FOUND",
+    "STN_ST_MISS",
+    "STN_ST_NOFILE",
+    "STN_ST_BAD",
+    "STN_ST_NOID",
+    "STN_ST_NOCARD",
+    "STN_ST_NOMEM",
+    "STN_ST_NOBUILD",
+    "STN_ST_CHECKING",
+    "STN_WHY_NO_TLS",
+    "STN_WHY_OFF",
+    "STN_WHY_NO_WIFI",
+    "STN_WHY_NO_ACCOUNT",
+    "STN_WHY_REFUSED",
+    "STN_WHY_NO_SUB",
+    "STN_WHY_DAILY",
+    "STN_WHY_WAIT",
+    "STN_WHY_NOT_LISTED",
+    "STN_CARD_ONLY",
     "MORSE_TAB_BOOK",
     "MORSE_PLAY",
     "MORSE_PAUSE",

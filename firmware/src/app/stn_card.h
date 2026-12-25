@@ -19,7 +19,7 @@
 
 #include "stn_look.h"
 
-#define STN_KEEP       8                /* answers kept; the one not asked for longest goes */
+#define STN_KEEP       16               /* answers kept; the one not asked for longest goes */
 #define STN_KEEP_MS    60000            /* a kept answer older than this is looked up again */
 #define STN_LOG_FILES  64               /* POTA's logs: the newest so many are read */
 #define STN_LOG_TAIL   (512u * 1024u)   /* a log's last so many bytes are read */
@@ -28,6 +28,12 @@
  * it was not: 1 whole, 0 more to come. @logs: the past contacts too (the
  * station page; a list does without). */
 int stn_ask(const struct stn_q *q, int logs, struct stn_info *out);
+/* the station page's: saved online record @n (0..) of the station last
+ * asked with @logs, QRZ's, HamQTH's, RadioID's, then aprs.fi's: 1, or 0 no
+ * more (or @q is not that station) */
+#define STN_SAVED_N 4
+struct sbx_lookup_rec;
+int stn_saved(const struct stn_q *q, int n, struct sbx_lookup_rec *out);
 /* the kept answers thrown away (a file on the card changed) */
 void stn_forget(void);
 

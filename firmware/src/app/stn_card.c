@@ -7,6 +7,7 @@
 #include "ids.h"
 #include "lib.h"
 #include "remote.h"
+#include "maiden.h"
 #include "sd_paths.h"
 #include "shackbox_lookup.h"
 #include "stn_card.h"
@@ -30,6 +31,11 @@ struct slot {
     uint8_t logs, had_logs;
 };
 static struct slot slots[STN_KEEP];
+static struct {                         /* stn_saved()'s: of one question */
+    struct stn_q q;
+    int n;
+    struct sbx_lookup_rec rec[STN_SAVED_N];
+} online;
 static uint32_t gens;                   /* questions so far */
 static uint32_t answered, last_sectors;
 
@@ -142,6 +148,7 @@ struct work {
     char line[LINE];
     int line_n, line_over;
     int hit;                            /* 1 the home call's line found, 2 the call's own */
+    struct sbx_lookup_rec rec[STN_SAVED_N];     /* each service's, its call "" none */
     struct hs_cache *cache;             /* LOOKUP.CSV, a line at a time: hs_pos.c's reader */
     /* the logs */
     struct stn_log log;
@@ -355,18 +362,51 @@ static void saved(const struct sbx_lookup_rec *r)
 {
     struct stn_from f = { r->fetched, STN_S_ONLINE, (uint8_t)r->source };
     const uint32_t dmr[2] = { r->dmr_id, 0 };
+    int32_t lat, lon;
 
     w->hit = 1;
+    if (r->source >= 0 && r->source < STN_SAVED_N && (!w->rec[r->source].call[0] || r->fetched > w->rec[r->source].fetched))
+        w->rec[r->source] = *r;
     stn_name(&w->i, f, r->name);
     stn_place(&w->i, f, r->qth, r->state, r->country);
     if (r->has_pos)
         stn_pos(&w->i, f, r->lat_e6, r->lon_e6, strcmp(r->call, w->i.call) != 0);
+    else if (r->grid[0] && !maiden_pos(r->grid, &lat, &lon))
+        stn_pos(&w->i, f, lat, lon, strcmp(r->call, w->i.call) != 0);
+    if (r->grid[0] && w->i.pos_from.src == STN_S_ONLINE && w->i.pos_from.at == f.at && w->i.pos_from.svc == f.svc)
+        format(w->i.grid, sizeof w->i.grid, "%s", r->grid);     /* as it was given: 4 characters stay 4 */
     stn_ids(&w->i, f, dmr, 1, 0, 0);
     if (r->dxcc && (!w->i.dxcc || r->source == SBX_LOOKUP_QRZ)) {
         w->i.dxcc = r->dxcc;
         w->i.cq = r->cq;
         w->i.itu = r->itu;
     }
+}
+
+/* the saved records for the station page */
+static void keep_saved(void)
+{
+    taskENTER_CRITICAL();
+    online.q = w->q;
+    online.n = 0;
+    for (int k = 0; k < STN_SAVED_N; k++)
+        if (w->rec[k].call[0])
+            online.rec[online.n++] = w->rec[k];
+    taskEXIT_CRITICAL();
+}
+
+int stn_saved(const struct stn_q *q, int n, struct sbx_lookup_rec *out)
+{
+    char call[STN_CALL];
+    int r;
+
+    stn_norm(q->call, call);
+    taskENTER_CRITICAL();
+    r = n >= 0 && n < online.n && online.q.id == (q->id_kind ? q->id : 0) && !strcmp(online.q.call, call);
+    if (r)
+        *out = online.rec[n];
+    taskEXIT_CRITICAL();
+    return r;
 }
 
 static void bin_part(int n)
@@ -394,13 +434,13 @@ static uint32_t digits(const char *s)
 }
 
 /* POTA's logs, H<yymmdd>.ADI and A<yymmdd><k>.ADI: the newest STN_LOG_FILES */
-static void pota_name(const char *name, uint32_t size, int is_dir, void *ctx)
+static void pota_name(const char *name, uint32_t size, int is_dir, void *arg)
 {
     unsigned n = strlen(name);
     uint32_t day = digits(&name[1]) / (name[0] == 'A' && n > 11 ? 10 : 1);
     int k;
 
-    (void)ctx;
+    (void)arg;
     if (is_dir || !size || n < 5 || n > 12 || strcmp(&name[n - 4], ".ADI"))
         return;
     for (k = 0; k < w->names; k++)
@@ -507,6 +547,8 @@ static void turn(void)
         if ((r = file_turn(SDF_LOOKUP, SLOTS, bin_part)) == STN_ST_WAIT)
             return;
         w->i.st[STN_F_ONLINE] = (uint8_t)r;
+        if (w->logs)
+            keep_saved();
         step_to(AT_CSV);
         break;
     case AT_CSV: {
