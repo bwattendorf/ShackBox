@@ -9,35 +9,25 @@ issues and maintainers.
 **Read first, every session, and keep checking (Bruce, 2026-12-16):** this
 file is updated from Bruce's phone chats while you work (new ideas, the
 release must-pass list, safety rules). At the start of every session, before
-every new task, and about every 5 minutes during long work, run
-`git pull --rebase` in this repo and re-read the "Ideas list" and "Release
-must-pass" sections below. If ShackBox work happens in another repo, that
+every new task, and between the steps of long work, run
+`git pull --rebase` in this repo and read what changed in this file, above
+all in the "Ideas list" and "Release must-pass" sections. If ShackBox work
+happens in another repo, that
 repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
-**TODAY (Bruce, 2026-12-23 ~06:00, before work):** while Bruce is at work,
-run very extensive regression and UI tests (receive only, radio on DC +
-USB + antenna, nothing keys), fix the bugs and unfinished things found
-(each with a failing-first test, a radio retest, Ideas/site/issue), and
-make a build before 15:00 for tonight's tinySA bench test
-(docs BENCH_TINYSA.md). beta.1 build first; the web SD maker test with
-the beta.1 card when Bruce is back if not done before he leaves.
-Scope (Bruce, 2026-12-23): BUG FIXES ONLY today. Test until 12:00 (UI,
-regression, Wi-Fi/network: web page, console, update over Wi-Fi, web
-keyboard, hotspot linking receive-only), then fix, then the 15:00 build.
-Missing features found: add them to the Ideas list, the site and an issue,
-but do NOT build them today.
-Timeline (Bruce, 2026-12-23 ~06:40, exact):
-- until 12:00: test beta.1 (the card from the running build, loaded over
-  USB); fix the bugs found (commits with failing-first tests) but make NO
-  new build before 12:00; keep testing until 12:00.
-- 12:00: one build from master with the fixes, loaded over USB, then the
-  tests again on it. Plan to be done by 15:00.
-- after 15:00: testing only, NO new builds.
-- tonight/overnight: Bruce's tinySA RF test with FPGA and SHARC tweaks
-  (Bruce at the bench for every key-up; effort high for that work).
-- tomorrow morning: the final release (still needs Bruce's OK then).
+**BENCH TESTS AT 100 % POWER (Bruce, 2026-12-24 night):** "we can turn on
+100% power on tests now". Bench key-ups may run at Max TX Power 100 %
+(about 10 W). This replaces every "at 1 %" and "1 % cap" in the bench
+instructions in this file and the bench docs; results already measured at
+1 % stay as written. Unchanged: Bruce at the bench for every key-up, never
+unattended; dummy load or the 50 dB attenuator, never an open port;
+Transmit OFF at every power-on and at the end of every test; tx_guard, the
+SWR trip, the PA protection and the watchdog; the antenna sweep's own 5 %
+limit; the band limits. At 100 %: 13.8 V DC supply, short key-ups with
+rests, a load rated for 10 W at that band (70 cm needs a UHF-rated one),
+the attenuator's loss measured before the tinySA is cabled to the radio.
 
 **BETA.3 WAITS FOR EVERYTHING (Bruce, 2026-12-24 afternoon):** after the
 list of what was left, "and can we work thru all of these for the
@@ -63,6 +53,23 @@ licence: never read or use them). The planning agent's measured move
 list and design may be finished now (design only, no code). Beta.3
 carries what is already built: the merges, the memory change, JS8 and
 the CWSKIM/WEFAX/JT9 card apps.
+Move plan accepted (Bruce, 2026-12-24, after the SSTV trade-off: SSTV as
+an app has no background picture receive): "This works and will help for
+moving to the ic7110". So the measured plan (docs/APP_PLATFORM_PLAN.md on
+beta4) stands, SSTV moves in batch 2. Portability is a goal of the app
+kit: apps reach the radio ONLY through the kit (tune, mode, audio feeds,
+gen_tx/tx_guard, settings, card, screen), never radio registers, FPGA
+words or IC-705 board details, so an IC-7110 port (docs/RADIO_RESEARCH.md,
+docs/PORTING.md) ports the base radio and the kit and reuses the apps.
+Two receivers (Bruce, 2026-12-24: "The only thing on the 7110 theee are 2
+VFO's"; Icom's IC-7110 announcement lists dual receive): design the kit
+for N receivers from the start: every kit call that tunes, reads the
+S-meter or takes audio names a receiver (0 = main), the kit reports how
+many there are (1 on the IC-705, 2 on the IC-7110), apps default to
+receiver 0, the top bar shows both when there are two, and the launch
+block's tune record carries the receiver. Transmit stays one path through
+tx_guard (which receiver/VFO transmits is the base radio's choice, checked
+there). The IC-705's VFO A/B stay a base-radio feature (one receiver).
 Beta.4 branch (Bruce, 2026-12-24: "And a new branch and a lot of radio
 testing o feel"): beta.4 work goes on branch `beta4` (from bench-1223;
 rebased onto beta.3 once it is released), never on bench-1223 or master
@@ -73,6 +80,31 @@ PSKReporter; the library wiring batches; the language chooser and APPS
 icons if they still don't fit in beta.3). Each feature gets its own radio
 test steps in docs/BETA4_RADIO_TESTS.md before it is called done.
 
+**NO SIGNED UPDATE FOR BETA.3 (Bruce, 2026-12-24 night):** "The sign of the
+radio upload can wait untill beta 4 because beta 3 is the first that has the
+upload function". So beta.3 is published without signing and without an
+update manifest on the site: users install it from the card. Beta.4 is the
+first signed online update (Bruce signs it himself). Beta.3 must still carry
+his public key, or its radios could not take beta.4.
+
+**MOVE AS MUCH AS POSSIBLE (Bruce, 2026-12-24 night):** "keep going on the
+app kit when a slot frees up i want to [move] as much as possible for the
+ic 7110 work". So after the kit, batches 1, 2 and 3 of
+docs/APP_PLATFORM_PLAN.md, then its "later" rows (PSK/RTTY/Olivia, JT65,
+web pages from the card). The EMERGENCY page and the SWR sweep wait for
+Bruce's own yes (safety). Transmit apps stay bench-locked until his check.
+Again the same night: "i also want to make sure mmost everythin is it own
+app on beta 4". So a card app is the default for every page; APP.BIN keeps
+only what runs in the background or while operating (the plan's "keep" and
+"stays" rows: radio, voice and DV, FT8, APRS, CW, BBS, hotspot, web server,
+DR and repeater lists, voice memories, presets).
+
+**NEW APPS FROM THE FINISHED LIBRARIES (Bruce, 2026-12-24 night):** "can
+we make radio pages for the 40 apps". The 43 library interfaces no
+firmware code calls are sorted in docs/NEW_APPS_PLAN.md: 10 new card apps,
+15 that improve pages we have, 3 waiting for permission, 10 others (three
+duplicates removed at Bruce's request; the doc says why the rest stay). After the kit and batch 1 of the moves; never in APP.BIN.
+
 **APP.BIN IS FULL (2026-12-24, measured):** APP.BIN's code, data and
 .bss share one region; bench-1223 has 34,848 bytes free against the
 32,768 floor (~2 KB of room). CW skimmer (+88 KB), MSK144 (+77 KB),
@@ -81,26 +113,20 @@ FST4W (~1 MB), WEFAX (+11 KB), IL2P/FX.25/9600 (+20 KB) and P25 trunk
 proposed defaults (2026-12-24): heavy modes become card apps
 (APPS\NAME.BIN via the app kit, like XARA/HAMCLOCK) launched from DIGITAL
 tiles, JS8 too if it does not fit; the memory map change: Bruce OK'd it (2026-12-24: "Yes the memory
-should change") for this release: move LVGL's memory, rec.c's buffers and
-the scope's spectrum picture (~660 KB) into the staging area's cached
-tail (0x20900000-0x209BFFFF), with a high-effort review, failing-first
+should change") for this release. Built on branch memmap (32b790c1, PC
+tests only): FT8's ring (512 KB) and RECORD's ring (256 KB) moved into the
+staging area's cached half (0x20900000-0x209BFFFF, exactly full; chosen
+over LVGL/rec/scope: our own CPU-only rings, they free the most); put and
+restart capped to USB's 768 KB uncached window (0x20840000-0x208FFFFF);
+`load` refused over the rings; 64 KB USB reserve (APP_USB_RESERVE,
+printed, not enforced yet). APP.BIN free 34,848 -> 821,024 bytes (755,488
+after the USB reserve). Radio test plan: firmware/docs/card.md and the
+memmap report; still needs a high-effort review, failing-first
 tests and a full radio test (start-up, put over USB, restart/BOOT.BIN,
 card apps, FT8, recording, every page in the self-test) before the
 release. NTP over Wi-Fi and a DX cluster page: OFF by default, the user
 types the server, a Services row each. The VARA receive-only monitor
 waits for EA5HVK's reply. Never lower RAM_MARGIN to make room.
-
-**TONIGHT TO 10:00 TOMORROW (Bruce, 2026-12-23 ~14:30, replaces "no
-builds after 15:00"):** "lets load the 4th" (the 4th build of the day,
-master 17521d905, onto the site's SD builder once its UI self-test passes
-0 failed, fixed2 default + VA3BPF.BIN spare). "tonight when we are running
-the tinySA tests I do not want to do a final merge until tomorrow morning
-at 10:00 so what ever bugs and tweak's we do I want to build and test on
-my radio until 10:00 AM". So: tonight's bench fixes and FPGA/SHARC tweaks
-go on branch bench-1223 (each with its tests), are built and loaded on
-Bruce's radio as often as needed until 10:00 on 2026-12-24; the final
-merge to master is at 10:00, then the release with Bruce's OK. Bruce at
-the bench for every key-up.
 
 **TONIGHT'S FIXES (Bruce, 2026-12-23 ~16:00, "work on these so we can
 test"):** on bench-1223: #109 (transmit paths blocked by accident; Bruce
@@ -231,29 +257,6 @@ only VA3BPF's pinned FPGATEST.BIN on the card and make no FPGA.BIN
 (docs-merge, in next 41b1b4b2d). Bruce's card has no FPGA.BIN now; the backup
 is kept off the repo (Icom's file: never committed or hosted).
 
-**NOW (Bruce, 2026-12-17 08:52): push what is done and test it.** Do not
-wait for the weekend listen test. (1) Push the firmware work that is
-finished and passing to GitHub now: the combined build beta2-next
-(open705-int6, 64540f4) and each finished branch, so nothing lives only in
-WSL. (2) Load card-beta2-int6 on the radio and run the full nightly UI test
-plus receive checks of the new pages (POTA, SCOUT, FOX, replay, CHIRP,
-CLOCK). Receive only: never key up. Bruce believes the big-app-put,
-sd-log and fpga-choice work was already in the beta.2 card he loaded this
-morning; check which branches beta2-next and int6 actually contain and say
-so in the report (the chat could not see the WSL branches). If APP.BIN is
-still too big for `put`, say so in one line and ask Bruce to copy the card
-with a card reader. (3) Report in one line: loaded or not,
-UI test passed/failed counts, anything broken (broken items go on the list
-as Fix: per the rule above). Then carry on with the DO TONIGHT list.
-
-**STATUS CHECK (Bruce, 2026-12-18 07:50):** Bruce has had agents running on
-the laptop for almost 2 hours and has seen nothing pushed since 06:03. Within
-5 minutes of reading this, push a short status to this file (one line per
-running agent or branch: what it is doing, how far, what is blocking, ETA),
-including the vhf-fix bisect of int14's DSPPROG.BIN and the brown-out/log-get
-work. Stop and report any agent that has been stuck for more than 30 minutes
-with no commit. Then carry on.
-
 **OPEN705 NEWS (checked 2026-12-18 08:52 ET):** nothing new on develop in
 the last 11 hours; last evening (12-17, 16:47-21:36 ET) VA3BPF merged #33
 eSSB filters, #39 filter width/PBT/shape, #41 (TCI receive-only on port
@@ -277,112 +280,6 @@ battery display overlaps our low-battery work; WFM stereo touches the DSP
 program like the V/UHF bug. Merge his where they clash, then re-test V/UHF
 receive.
 
-**CLOUD WORK STARTED 2026-12-18 09:52 ET (to avoid doing it twice):**
-cloud/tx-hooks writes docs/TX_HOOKS.md (the list) and any missing
-library-only modulators in crates/ (no firmware); cloud/xmas-morse adds
-the speaker-only Morse sidetone in crates/cw (sbx_cw_sidetone_*);
-cloud/launch-posts drafts docs/launch/; cloud/winlink builds crates/winlink
-(B2F login and mail over ARDOP/packet). This session keeps the transmit
-work in firmware/ (hooks, tx_guard, bench build) and skips writing those
-files itself; merge the cloud branches when they land and use their list.
-
-**CLOUD SETTINGS PASS STARTED 2026-12-18 15:52 ET (Bruce):** two cloud
-sessions do the "Settings pass for every mode" in firmware/ on their own
-branches (Bruce allowed firmware edits for this task only):
-cloud/settings-voice (SSB/AM/FM/WFM and digital voice, new settings bytes
-450..599, docs/SETTINGS_VOICE.md) and cloud/settings-digital (data modes,
-bytes 600 and up, docs/SETTINGS_DIGITAL.md). EVERY PAGE (Bruce, 16:00:
-"an audit of all the pages ... any settings that page would need got an
-area for it"): cloud/settings-digital also audits every non-voice page and
-system screen not named in its task: CLOCK/HamClock, SCOUT, SAT, FOX,
-instant replay, CHIRP import/export, repeater directory, GPS logger, voice
-memories, keyer memories, DV GW/hotspot, MMDVM, CI-V/USB audio, Wi-Fi/web
-page, themes and display, SD layout/logs, FPGA choice, transmit switch and
-power cap, sweep, D-STAR DR, awards/log sync, Winlink. For each: what it
-needs to be set, whether it has a place to set it, saved and read. Pages
-it cannot finish go in its doc as a list for the laptop. MMDVM/hotspot
-needs a full set (Bruce, 16:00, "a whole bunch"): mode on/off per DV mode,
-RX/TX frequencies and offset, colour code and DMR ID, YSF/P25/NXDN/M17
-network IDs and rooms, talkgroups/static groups, network server, port and
-password (masked, never logged), callsign and location, timeouts, relay
-on/off (RF relay stays receive-only), Wi-Fi network choice. This session does not build
-the settings pages itself; it merges those branches (renumbering their
-settings bytes if they clash with ones taken since) and walks the pages on
-the radio.
-
-**CLOUD WORK STARTED 2026-12-20 11:21 ET (Bruce):** cloud/weather
-(crates/weather: NWS and SWPC parsers, cache, units, why-no-data, fetch
-planner; no network code), cloud/presets (crates/presets: one-tap preset
-file and defaults, nearest repeaters, K9EID/Ragchew/Flat/user EQ biquads),
-cloud/settings-voice2 and cloud/settings-digital2 (the settings pass again,
-firmware/ allowed for this task; the 12-18 branches cloud/settings-voice and
-cloud/settings-digital never saved anything and are dead). Merge when they
-land; renumber settings bytes at the int16 merge.
-
-**CLOUD WORK STARTED 2026-12-20 12:24 ET (Bruce, 4 more):**
-cloud/web-mic-dv (11:24: web page mic to DV, via the radio or straight to
-the network; secure-page research first), cloud/online-update (signed
-manifest, Ed25519, SHA-256, delete-on-fail planner, rollback),
-cloud/map-pbf (OSM .osm.pbf to our map file in the browser, byte-identical
-to mapbake; page in web/ for the laptop to move to site/), cloud/pskreporter
-(spot encoder and queue, OFF by default; rules from PSKReporter's docs),
-cloud/civ-safety (refuse CI-V 1A D0..EF and other dangerous writes; band
-plan by region vs firmware's table, differences listed for Bruce). Merge
-when they land.
-
-**CLOUD WORK STARTED 2026-12-20 evening ET (Bruce):** cloud/fd-rate
-(Field Day rate meter, Cabrillo/ADIF download), cloud/sat-uplink (uplink
-planner, Doppler, CTCSS, linear transponders; no keying), cloud/morse-extend
-(game save bytes and accuracy speed-up, QSO copy check, audiobook pause,
-paragraph skip, resume bytes), cloud/shackbox-sign (release signing tool,
-docs/RELEASE_KEY.md; test key only), cloud/adif-check (logbook bands and
-modes against the ADIF spec). Merge when they land.
-
-**CLOUD WORK STARTED 2026-12-21 11:43 ET (Bruce, 5 more; he merges them
-after the release):** cloud/sim-all-pages (simulator opens every `ui open`
-page with stand-in data, screenshot test; firmware/src/sim and tests
-allowed for this task only), cloud/chirp-import (CHIRP CSV to MEMORY.CSV
-library, tones/DCS/offsets/duplex/modes, out-of-band TX refused),
-cloud/street-map (tiles on top of the existing map format, caller-lent
-reader), cloud/pota-activator (10-count, park file, dupes, ADIF POTA
-fields; no network, no SOTA spotting), cloud/winlink-lib (compose/parse,
-card inbox/outbox, B2F handshake tests; no plain-text passwords).
-
-**CLOUD WORK STARTED 2026-12-21 15:46 ET (Bruce, 6 more):**
-cloud/update-radio (radio-side online update driving crates/update on the
-card file layer; firmware/ allowed for a new update module, its tests and
-a console command only, not wired into start-up or menus; card files only,
-never flash/EEPROM; power loss at every write tested), cloud/awards
-(extends crates/awards: DXCC/WAS/VUCC/POTA/SOTA, sync file formats only),
-cloud/p25-trunk (receive-only TSBK and grants, no decryption, 824-849 and
-869-894 MHz always refused), cloud/freedv-research (docs/FREEDV_RESEARCH.md,
-no code), cloud/radio-research (docs/RADIO_RESEARCH.md: IC-7100, IC-7110,
-IC-9700; no Icom files), cloud/settings-tx-matrix
-(docs/SETTINGS_TX_MATRIX.md from the code, plus PC-testable library
-modulators only; nothing unlocked).
-
-**CLOUD WORK STARTED 2026-12-21 16:26 ET (Bruce, 4 more):**
-cloud/net-finder (crates/netfinder: net list, CSV import/export, next/on
-now, reminders, sbx_net_*; made-up nets only, no network), cloud/sota-spot
-(offline library only: summit refs, spot request/response from SOTA's
-public API docs, Wi-Fi-down queue; Bruce approved SOTA spotting code
-2026-12-21, but nothing connects to SOTA until the SOTA team approves),
-cloud/morse-pages-sim (Morse trainer pages in firmware/src/app + sim
-screenshots, firmware/ allowed for this task; tx_guard must see no request),
-cloud/porting-layer (docs/PORTING.md from the code, then ONE piece, band
-tables or screen size, behind a per-radio interface with no behaviour
-change; firmware/ allowed for this task).
-
-**CLOUD WORK STARTED 2026-12-22 (Bruce):** firmware/ allowed for these two
-tasks only: cloud/rx800-build (470-900 MHz receive option, OFF by default,
-824-849 and 869-894 MHz refused from every entry point, never transmits)
-and cloud/hamclock-app (HAMCLOCK.BIN through the app loader; QRZ/HamQTH/
-RadioID lookups OFF until the user's own credentials, masked, never logged,
-HTTPS only). Also offered the same day (library/tools/web only):
-cloud/nr-lab, cloud/rds, cloud/ft8-ab, cloud/aprs-pos, cloud/hs-dash. The
-laptop keeps the SHARC DSP work (NB/NR, WFM de-emphasis, monitor path,
-RTTY TPF) and hotspot transcoding (branch hs-transcode). Review rx800-build
-and hamclock-app at high effort before merging.
 800 MHz range (Bruce, 2026-12-22): the high-effort review found the
 harmonic receive also hears an image 78.7 MHz up (800.000 shown hears
 878.7 cellular), so the option is narrowed to 851-868 MHz (its image is
@@ -396,40 +293,12 @@ the cellular guard above that); raise the top to ~867.1 MHz only if the
 bench shows no response at f - IF. RISCON's towers (FCC WQDV555,
 851-862 MHz) are inside.
 
-**CLOUD WORK STARTED 2026-12-22 afternoon (Bruce, 7 more):**
-cloud/ram-find (firmware/ allowed: free or lend >= 8 KB of static RAM;
-master is near the 32768 floor and sharc-rx leaves 296 B), cloud/test-fixes
-(firmware tests/sim/tools: test_update UPD_NO_LIB stubs, sim sbx_upd_*
-stand-ins, test_dsp_boot.py), cloud/settings-bytes (one byte map for master
-+ sharc-rx 864..869, hs-transcode, rx800, freedv; overlap test),
-cloud/web-auth (firmware/src/wifi: web audit M1 password out of URLs, M2
-TCI login), cloud/my-call (firmware/: one call everywhere, DV editable),
-cloud/p25-phase2 (library, receive only, no vocoder, no decryption),
-cloud/riscon-research (docs/RISCON.md, public sources). The laptop does
-the nightly self-test additions. Merge when they land.
-
-**CLOUD WORK STARTED 2026-12-22 ~14:45 ET (Bruce, one session, 6 tasks
-in order):** cloud/ram-rec (lend rec.c's ~65 KB staging buffers),
-cloud/tinysa-tool (tools/tinysa_log.py for BENCH_TINYSA.md),
-cloud/p25-trunk-follow (P25 Phase 1 trunk following in the scanner,
-receive only), cloud/small-fixes (KEY SPEED range, FPGATEST re-check,
-`tx on 31` answer, `bt found` name, KEYER double SEND note),
-cloud/heard-fetch (who-heard-me fetch and CLOCK layer, OFF by default),
-cloud/release-notes-refresh (docs/site text). Merge when they land.
-
 **LATER, NOT STARTED (Bruce, 2026-12-22 evening: "good for later"):** the
 four site "Planned" items nobody has touched: control dashboard (browser
 radio control over Wi-Fi or USB), one-click bug report (logs, settings,
 version, screenshot in one card file), setup wizard (call, grid from GPS,
 band plan, Wi-Fi), start-up card check (fake-capacity SD). Cloud tasks
 after the release; the other ten "Planned" items are already in progress.
-
-**CLOUD DEADLINE (Bruce, 2026-12-20 21:29 ET): every cloud/* branch
-pushed, finished and tested by Tuesday 2026-12-22 18:00 ET (23:00 UTC).**
-If something won't be finished, cut it back to what passes and list the
-rest as not done in its docs/cloud/ file. Never push half-working code.
-Laptop: a branch whose tests fail at the deadline is not merged; list it
-for Bruce.
 
 **DO TONIGHT, AS SOON AS YOU CAN (Bruce, 2026-12-17 08:50, before Friday's
 transmit tests and the freeze; ahead of everything else, including ideas):**
@@ -582,17 +451,13 @@ OFF and how to turn it on. Keep the default OFF through the beta period
 it working); Bruce decides when, or whether, the default changes.
 Next to it, a "Max transmit power" setting in percent (Bruce,
 2026-12-16): a ceiling on RF power that no feature or knob can go above,
-checked in the transmit code like the switch. Default 1% through the beta
-(Bruce: just enough for an SDR on the bench to listen in and check the
-signal, deviation and spectrum). Open705's README also says output above RF
-POWER 10% has not been verified to follow the setting (power control and
-ALC are not done), so 1% is well inside the tested range. Check on the
-bench that 1% really gives a low, steady output (some radios have a minimum
-power floor), and that the SDR is far enough away or attenuated so its
-front end is not overloaded. The
-user can raise it from the menu; the notes say so and warn that higher
-power is untested until power control is verified on the bench with a
-power meter. Tests: no transmit path exceeds the ceiling, and raising the
+checked in the transmit code like the switch. Default 100 % (Bruce,
+2026-12-24; it was 1 % before), a saved value kept. Open705's README says
+output above RF POWER 10% has not been verified to follow the setting, so
+check on the bench with a power meter or the tinySA that it does, and that
+the SDR is far enough away or attenuated so its front end is not
+overloaded. The user can lower it from the menu; the notes say so and warn
+that higher power is untested until that check is done. Tests: no transmit path exceeds the ceiling, and raising the
 RF POWER knob above it is clamped.
 
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
@@ -616,7 +481,8 @@ plans change.
 - https://github.com/va3bpf/Open705, MIT. Clone it next to this repo:
   `git clone https://github.com/va3bpf/Open705.git ../Open705`.
 - ARM: Renesas RZ/A1H Cortex-A9, FreeRTOS, LVGL. SHARC DSP runs Open705's
-  own program (`src/dsp`). FPGA is Icom's stock bitstream (can't change it).
+  own program (`src/dsp`). FPGA: Icom's stock bitstream, or
+  an open build from the card (`FPGATEST.BIN`; see the next section).
 - Digital modes: `struct dv_mode` in `src/modes/modes.h`. The SHARC sends
   the FM discriminator at 24 kHz (5 units a Hz), and takes back frequency at
   24 kHz, Q15 of 4000 Hz, 3 samples per 8 kHz mic sample. See
@@ -649,8 +515,7 @@ plans change.
   fails. Not the default yet (their steps 10-13: band-by-band receive tests,
   transmit harmonics and spurs against stock). With it: a 0-32 MHz band
   scope, WFM RDS, and later WFM stereo, a continuous wide scope and a second
-  receiver. The earlier note "FPGA is Icom's stock bitstream (can't change
-  it)" is out of date.
+  receiver.
 - Transmit from 25 MHz up (28 and 50 MHz), 200-400 MHz receive only, RF
   POWER sets the power, hand-mic PTT, SET > My Station.
 - **PA protection** (PR #28, ce31492): reflected power over 1 W folds the
@@ -752,172 +617,15 @@ release notes.
 
 ## Where things stand
 
-Done (phase 1 start), PC-tested only:
-- `crates/aprs`: AFSK 1200 modem, HDLC, AX.25, APRS parsing (matches
-  aprslib), station table. `cargo test --workspace --release` passes.
-- `crates/shackbox-ffi`: C interface, `dv_aprs`, host C test against
-  Open705's real `modes.h` (passes). Builds for `armv7a-none-eabihf`.
-- `crates/cw`: Morse table, text keyer (WPM, Farnsworth, weight,
-  prosigns), adaptive decoder (Goertzel at the pitch, noise and tone level
-  tracking, dot/dah clusters, character-gap median). Passes clean,
-  Farnsworth, speed-change, hand-sent and moderate-noise tests. Decoder
-  has an SNR squelch (noise alone prints nothing; it used to print about 100
-  junk characters per 30 s), a filter centred on the exact pitch, a
-  dot-length averaging window and gaps kept in dots. Measured on synthetic
-  audio (tone 2000, white noise, 20 WPM): about 0.4% of characters wrong at
-  11 dB in 250 Hz, 4% at 9 dB, 25% at 7 dB, and below about 5 dB it prints
-  little instead of garbage. Short dropouts inside a mark are merged. Tried and rejected: a longer
-  averaging window (dot/2, dot/1.5, dot/1.2 instead of dot/3): dot/2 cut errors at 9 dB from
-  4.0% to 1.2% but doubled them at 7 dB (25% to 52%) and broke the hand-sent
-  test, wider was worse everywhere (short elements lose their timing). Not tried:
-  real-radio audio (AGC, QSB, fading), a true matched filter with its own
-  timing recovery. C interface done
-  (`sbx_cw_*`, `include/shackbox_cw.h`): keyer ticked at 1 ms, decoder fed
-  8 kHz audio. The key-line driver is not (needs the KEY jack bench work).
-- `crates/wspr`: type 1 message packing, FEC, interleave, 162 symbols
-  (matches a published known answer), frequency modulator for the 24 kHz
-  transmit path, start-time helper. C interface and `dv_wspr` done
-  (`sbx_wspr_*`, transmit only); host C test passes. Receive back end done in
-  `wspr::decode` (Fano sequential decoder from soft symbols; tested with
-  simulated noncoherent 4-FSK: decodes at about -29 dB in 2500 Hz with
-  perfect timing, never returned a wrong message in testing, noise alone
-  decoded 0 of 60; no CRC in WSPR so callers must require a repeat). Front end done
-  in `wspr::rx` (12 kHz audio streams through a mixer, FIR decimator and
-  FFT spectrogram; sync-pattern search; no audio is stored). C interface
-  `shackbox_wsprrx.h`. On synthetic white noise the whole chain decodes
-  10 of 10 at -27 dB in 2500 Hz, 6 of 10 at -28, 2 of 10 at -29, several
-  signals at once, band edges and starts from 0 to 7.6 s; the SNR
-  estimate is within about 1.5 dB; noise alone decodes nothing. Uses about
-  946 KB of static RAM (check that fits in the firmware). Not handled: drift
-  during the two minutes, signals closer than about 3 Hz, real receiver
-  audio. Not done: the audio tap it needs in the firmware, the firmware transmit hook, 2 m frequency/T-R handling.
-- `crates/ft8`: FT8 message packing (standard, free text, hashed calls shown
-  as `<...>`; other types reported unsupported), CRC-14, LDPC encode and
-  belief-propagation decode, and `ft8::rx` (streaming 12 kHz audio into a
-  quarter-symbol spectrogram, Costas sync search, soft bits, decode). Tested
-  on synthetic audio (single, offset, weak, four at once, noise alone). On
-  ft8_lib's real recordings (run in place, `#[ignore]`d `real_audio` test)
-  it decodes 85% (299 of 353) of what WSJT-X reported, plus 21 messages it
-  did not (all passed the CRC and read as real QSOs, several matching
-  neighbouring recordings). It makes up to three rounds: each decoded signal
-  is refined against the audio and subtracted from it (one fitted amplitude
-  and phase per symbol), the spectrogram is rebuilt, and the search runs
-  again. That took it from 69% (one round) to 85%; blanking spectrogram cells
-  instead gave only 72%, and a Hann window was far worse (46%). By WSJT-X's
-  own SNR: 97 of 99 at 0 dB and above, 119 of 132 from -9 to -1, 52 of 68
-  from -15 to -10, 31 of 54 at -16 and below. The belief-propagation decoder
-  is normalised min-sum (same decodes as sum-product on the recordings, and
-  it does not depend on the soft bits being scaled just right). About 0.3 s
-  a slot on the PC; NOT measured on the ARM (the Cortex-A9 will be several
-  times slower: use `sbx_ft8_finish_fast`, one round, when a reply is
-  due soon after the slot ends). Needs about 750 KB of RAM. Not done: a
-  slot-by-slot decode while the slot is still running, a-priori decoding,
-  multi-symbol detection. Signals starting up to 2.3 s early are searched for. C interface done (`sbx_ft8_*`,
-  `include/shackbox_ft8.h`: receive, plus message to 79 symbols). Transmit
-  modulator done (`ft8::modulator`, Gaussian-shaped frequency samples for
-  Open705's 24 kHz path, `sbx_ft8_tx_*`; synthesised and decoded back by our
-  own receiver). Not done: the audio tap, slot timing from the radio clock,
-  the firmware transmit hook, any bench check of deviation and spectrum.
-  `ft8::qso` is the contact sequencer (CQ, grid, report, R+report, RR73, 73;
-  retries, gives up after 5 sends, ignores other stations; two sequencers
-  tested against each other with every message passed through the real
-  packing and each of the first seven lost in turn). C interface
-  `shackbox_ft8q.h`, with `sbx_ft8q_log_done` putting the finished contact
-  in the logbook as FT8. Not done: choosing whom to answer, even/odd slot
-  choice, the FT8 screen.
-- `crates/antenna`: contained SWR sweep with the radio's own bridge (plan
-  limits, state machine, analysis). C interface done (`sbx_ant_*`,
-  `include/shackbox_antenna.h`; nothing allowed until ranges are added). Not
-  done: the transmit hook, power control and the scope plot. See docs/ANTENNA_ANALYZER.md.
-- `crates/ax25link`: AX.25 v2.0 connected mode for one link (SABM/UA/DISC/DM,
-  windowed I frames, RR/RNR/REJ, retries, keep-alive, digipeater paths),
-  FRMR (sent for a bad N(R), an undefined control field, or an information field that is too long or not allowed; a received FRMR resets the link, losing unacknowledged data); tested over a lossy simulated channel. `ax25link::switch::Switch<N>` runs
-  several links at once (frames routed by source address, a new caller takes a
-  free link, a caller beyond the last gets DM, transmit takes the links in
-  turn; tested with three callers at once). C interface done for ONE link
-  (`sbx_ax25_*`, `include/shackbox_ax25.h`), sharing the APRS modem, and
-  tested through the real AFSK modem both ways; the Switch has a C interface (`shackbox_axsw.h`, four links, tested through the modem with two callers and one call out; the BBS serves several callers on it after `sbx_bbs_use_switch(1)`, tested with two callers at once; the terminal still uses the single link). Modulo 128 is done (off by default: `sbx_ax25_set_extended(1)` / `sbx_axsw_set_extended(1)`; SABME with fall back to SABM on DM or FRMR; tested between our own links including N(S) wrapping at 128, and through the modem; never against another vendor's station, and the modulo-128 FRMR layout is from memory of the standard). Not done: the rest of v2.2 (XID negotiation, SREJ), the
-  terminal screen and a terminal on the switch.
-- `crates/bbs` + `shackbox-ffi/src/bbs_if.rs`: personal mailbox on the AX.25
-  link (L/R/S/K/B/H), private mail, text cleaned to printable ASCII, band
-  lock (default 6 m and up; HF off until the operator adds ranges; unknown
-  frequency = not allowed), ID at the end of each contact and every 9 min.
-  Store behind a C callback interface (`sbx_bbs_store_ops`) so the SD card
-  can back it; RAM store (16 messages, lost at power-off) until then.
-  Tested through the real modem with a caller. Not done: the FAT-backed
-  store (Open705's `src/fs/fat.h`, one file per message is the plan), the
-  terminal screen, forwarding over Wi-Fi. The band list is NOT checked
-  against the rule text: Bruce must read Part 97.221 before using HF. (2026-12-15: read through from eCFR, see docs/PART97.md; the default list was narrowed, a 97.221(b) HF list added; still a programmer's reading, not legal advice.)
-- `crates/aprs` also has SmartBeaconing (`smartbeacon.rs`, C interface
-  `shackbox_smartbeacon.h`) and a digipeater (`digi.rs`, fill-in and WIDEn-N,
-  30 s dedupe). The digipeater C interface (`shackbox_digi.h`) is off by
-  default, band-locked like the BBS, and hooked into the APRS modem's
-  receive and transmit paths. PC-tested only; nothing on air.
-- `crates/cw` keyer also has a PTT hold (`sbx_cw_set_hang_ms`,
-  `sbx_cw_ptt`) so the T/R relay does not chatter between characters.
-- `crates/logbook`: QSO records, ADIF 3 write and read, dupe check (call,
-  band, kind of mode, UTC day), POTA activation count. C interface
-  (`shackbox_log.h`, 256 contacts in RAM; the ARM side keeps the file on the
-  card). Not done: the logbook screen, the SD file code, rig and WSPR/CW
-  auto-logging, the ADIF band table is unchecked against the spec.
-- `crates/aprs/src/map.rs` + `shackbox_map.h`: map geometry (lat/lon to
-  pixels, pan, zoom, scale bar, distance, hiding crowded stations by
-  priority). Equirectangular, integer, for local maps only. Not done: the
-  LVGL map screen and symbols, base map tiles from the SD card.
-- `crates/rtty`: RTTY. ITA2 Baudot (US figures), FSK decoder (45.45/50/75/100
-  baud, mark and space channels plus two noise-reference channels, squelch,
-  unshift-on-space setting, any of 8/12/24/48 kHz) and a transmit modulator
-  (1 start, 5 data, 1.5 stop; LTRS/FIGS inserted; LF sent as CR LF; idles
-  on mark). C interface `shackbox_rtty.h` (`sbx_rtty_*`, `dv_rtty` in
-  `c/rtty_mode.c`, transmit only). Tested on synthetic audio only (see
-  README for the noise figures); no real recordings, nothing on air. Not
-  done: the SSB audio tap, the screen, auto-tune, RTTY contest logging.
-- `crates/navtex` + `shackbox_navtex.h` (`sbx_navtex_*`): NAVTEX receive
-  (SITOR-B / CCIR 476 Mode B FEC, 100 baud, 170 Hz shift; ITU-R M.476-5,
-  M.540-2). 7-unit code table typed from M.476-5 Tables 1-2; FSK
-  demodulator (8/12/16 kHz, any centre, +-60 Hz AFC, Gardner timing once
-  phased); phasing sync in both polarities and late entry; DX/RX repair,
-  '*' when both copies are mutilated; ZCZC B1B2B3B4 ... NNNN messages,
-  printed only with a clean header, repeats marked (00 never); filter with
-  A, B, D, L and 00 never hidden. IMO subject names are from memory,
-  unchecked. Tested only on a test-only encoder's audio (tests/rx.rs): text CER
-  0% at 4 dB, 0.06% at 3 dB, 0.95% at 2 dB, 16% at 0 dB (SNR in 500 Hz). No real
-  NAVTEX recording available; nothing tested on air. Receive only.
-- `crates/vara` + `shackbox_vara_rx.h`: receive-only VARA HF monitor
-  (never transmits or connects), a Rust port of vara-by-ear's method (MIT):
-  bursts reported, VARA's two seeds learned from the signal (incremental
-  search, saved to a caller's 18-byte buffer for the SD card), 500 Hz
-  tone-shift levels 1-3 and the callsign frame decoded. On vara-by-ear's
-  real recordings it learns the seeds and decodes all 6 tone-shift frames
-  with valid checksums. 235 kB in the shared work area (`SBX_RXMODE_VARA`).
-  Not done: PSK/OFDM levels, control frames, compressed text, beacon
-  unpacking; ARM time not measured. Format facts only in
-  `crates/vara/src/format.rs`; see `docs/VARA_RX.md` (including the open
-  provenance question about vara-by-ear's level table).
-- `docs/OPEN705_ISSUE.md`: draft issue, not posted yet.
-- `docs/INTEGRATION.md`: how to link into the ShackBox firmware (Open705-based).
+What is built is in the code, firmware/docs and docs/IDEAS.md. The first
+library crates' test results and limits are in docs/LIBRARY_NOTES.md.
 
-## Next steps, in order
+## Still open from the first plan
 
-1. Bruce: fill in the blanks in `docs/OPEN705_ISSUE.md` and post it. Wait
-   for the maintainer's answer on Rust before writing integration code.
-2. Flash Open705 itself on the 705 and bench-test its existing digital
-   voice at low power (needed anyway; also proves the setup).
-3. Run the WA8LMF TNC test CD (track 2) through the demodulator (resample
-   to 24 kHz, scale as discriminator) and compare with Dire Wolf's count.
-   Improve the demod if it falls short (multiple slicers, better filter).
-4. Integrate per `docs/INTEGRATION.md` on a branch of a fork; build with
-   `python3 build.py`; test in the emulator, then on the radio.
-5. APRS screens: station list, then the map (roadmap: APRS maps).
-6. Phase 1 continued: connected-mode AX.25 (packet terminal), then the
-   personal packet BBS (below).
-7. Phase 1 also: 2 m WSPR transmit hook (the crate and C interface are
-   done); CW text keyer on 2 m and 70 cm (key-line driver); antenna sweep
-   C interface, transmit hook and scope plot (needs its own Open705 issue,
-   see the second draft in docs/OPEN705_ISSUE.md).
-8. Phase 2: SSB audio to the ARM (mostly exists already: see "Receive
-   audio already reaches the ARM" below); FT8/WSPR receive (MIT ft8_lib or a
-   Rust port); CW decoder on that audio; logbook with ADIF and POTA.
+- Post `docs/OPEN705_ISSUE.md` (Bruce's step; the draft lists the blanks).
+- Run the WA8LMF TNC test CD (track 2) through the APRS demodulator
+  (resample to 24 kHz, scale as discriminator) and compare with Dire Wolf's
+  count. Improve the demodulator if it falls short.
 
 ## Added late in the chat (all in the roadmap doc)
 
@@ -950,40 +658,6 @@ Done (phase 1 start), PC-tested only:
   an optional low-power sweep with the radio's own SWR bridge.
 - Also: repeater directory by GPS, CHIRP/CS-705 memories, AH-705 tuner,
   transverters, spoken frequency, CI and a HIL rig (offer in the issue).
-
-## Added 2026-12-15 (late)
-
-- **Hellschreiber** (`crates/hell`): Feld Hell done, PC-tested on synthetic
-  audio only. Own 5x7 font (drawn here, nothing copied), keyed-tone audio
-  transmitter (122.5 pixels/s, 7 pixels a column, 7 columns a character, soft
-  edges), receiver that outputs columns of seven grey pixels (envelope, peak and
-  valley scaling, percentile squelch, second-order clock loop). C interface
-  `shackbox_hell.h` (`sbx_hell_*`); audio transmit, not frequency, so no
-  `dv_mode`. Not done: Slow Hell, PSK Hell (FM Hell is done, below; the one that fits the
-  frequency path), automatic column alignment, a noise-limit sweep, the screen,
-  the SSB audio paths. The first two columns can be wrong.
-- **FM Hell** (`crates/hell/src/fm.rs`, `shackbox_fmhell.h`, `dv_fmhell`): the same pixel stream, ink = upper frequency. Transmit gives Q15-of-4000 Hz frequency (3 a call); receive takes the discriminator (5 units a Hz) with level scaling, a percentile signal test (spread near the expected shift) and an optional radio squelch (`allow`). The default shift is 245 Hz, that of IZ8BLY's FSK-Hell (980 Hz black / 1225 Hz white, so ink LOW there: `set_ink_low`); this is NOT the MSK "FM-Hell" (105/245 baud, phase continuous) of IZ8BLY/ZL1BPU, which is not built. Source: ZL1BPU's Hell pages (qsl.net/zl1bpu/HELL). No FSK-Hell receiver or recording was available to test against. PC-tested only (synthetic discriminator, offset, noise, 0.5% slow clock, reversed polarity); nothing on air. The pixel clock's rate gain was lowered to 0.005 for both Hell receivers after the FM test showed edge noise moving the rate 1.5% and slipping a row after a long blank. Not done: the screen, bench check, a real discriminator recording.
-- **APRS radar** (2026-12-15, from Bruce's email spec "APRS map for shackbox-modes": radar first, then a baked street map on the SD card, then the Wi-Fi page map; ideas only, the GPL DM-32UV firmware must not be read): phase 1 logic done in `crates/aprs/src/radar.rs` + `shackbox_radar.h` (`sbx_radar_*`): azimuthal equidistant around your position from great-circle distance and bearing, so right at any range, across the date line and over the poles; fading by age to a floor then expiry; moving > recent > old for the keep-out; 1-2-5 range rings (none beyond half the Earth's circumference); tap hit test; distance text. Tested against independently computed pairs (Boston-New York 306 km, London-Paris 344 km at 148 degrees, Sydney-Auckland), date line, poles, antipodes, expiry, crowding, rings; seven mutants killed. Not done: the LVGL drawing, symbol glyphs, a fixed-position setting, anything in the firmware. 
-- **Baked street map, phase 2 of the same spec** (`docs/MAP_FORMAT.md`, `crates/mapfile`, `tools/mapbake`, `shackbox_mapfile.h`): file format with a CRC-32, lines as zigzag varint deltas on a 16-bit grid, labels; a streaming reader (1288 bytes of `.bss`: a 256-byte read-ahead and one 1024-byte record, no allocation) that clips to the window and skips a file that does not touch it; a PC tool that bakes OpenStreetMap XML (roads in 3 classes, water, place names; own XML reading, no dependencies). Tested: the tool's output read back against the projection; a file written by hand from the document with an independent script; clipping at the area edge and at the window; a 600-point way split and rejoined; every single flipped byte and every truncation refused; 4000 random record corruptions under a good CRC give errors not panics; a far-away file read zero times; file picking; fourteen mutants killed after adding the tests that three survivors showed were needed. Not done: real OpenStreetMap data (the tests use a made-up extract; this container has no OSM extract), relations (large lakes), the FAT callbacks and LVGL drawing in the firmware, symbol glyphs, timing on the radio. 
-- **Wi-Fi page, phase 3 of the same spec**: `crates/aprs/src/json.rs` + `shackbox_webmap.h` (`sbx_webmap_stations_json`), `web/aprsmap.html` and `web/o7map.js` (JS reader of the same map files, same checks, CRC included). Tested: the JSON parsed by a test parser at every buffer size (never half a station), five mutants; `node web/test/o7map.test.js [baked file]` (golden file, every flipped byte and cut refused, a file baked from `tools/mapbake/tests/fixture.osm` with `mapbake ... --bbox 41.999 -71.001 42.011 -70.986 10`); the page screenshotted in headless Chromium with mock data. Not done: online tiles (a library and the phone's internet), the Open705 web.c endpoints (need the issue). The map spec's "done" list: phase 1 logic + tests, format documented, tool and reader round-tripping: all done on the PC; **nothing is in the firmware and nothing ran on a radio**.
-- **Audio feed fan-out** (`crates/audio`, `shackbox_audio.h`, `sbx_audio_*`): one sample in (the shape of Open705's `scope_audio_sample`), four consumers each at its own rate (polyphase windowed-sinc, up to 8 phases, 64 taps; 12 kHz from 8/9.6/16/24/48 kHz). PC-tested (level, phase against an ideal sine, alias rejection, the detector reading CW through a 16 kHz feed); not in the firmware yet and the feed itself is unmeasured on a radio.
-- **Real-audio survey** (2026-12-15, `crates/detect/tests/real_audio.rs`, ignored, files used in place): CW decodes ("CQ DE WS1SM ... K"), RTTY-45 decodes (needs the right polarity), the detector names RTTY, PSK31 and Hell samples right, the WSPR receiver reads 4 stations from a real band recording. After fixes (search starts at 300 Hz so mains hum is not a second signal; narrow lines are followed in a 100 Hz band; a narrow four-tone line is called WSPR before the keying is judged): the CW sample is CW, and the WSPR recording is WSPR in 15 of 20 windows (the rest unknown, carrier or FT8). Longer real JT65B recordings (54 s, WSJT samples) read as unknown (and two near-silent ones as noise), so the earlier JT65 "RTTY/WSPR" answers came from looping a 5 s clip (a comb of lines), not from the detector; 300-baud packet (WSPR) and high-speed CW (carrier) were also looped clips under 6 s and are not tested on proper audio. **Feld Hell format checked against ZL1BPU's description (qsl.net/zl1bpu/HELL/Feld.htm):** 122.5 baud, 8.163 ms pixels, 14x7 field with Hell's "two pixel rule" (half-height pixels, 4.08 ms, never sent alone), 17.5 columns/s, 5 glyph columns and 2 blank, bottom to top, left to right, 980 Hz typical, raised-cosine dot shaping. The real sample's 4.08 ms runs are those half pixels. Our full-height pixels are the same timing with half-pixel resolution dropped, so it should read on real receivers, but that is unverified by any real receiver; `hell::tall::TallDecoder` reads full-resolution Hell (14 slots a column at 245 slots/s, 14 slips) and gives 14-row columns; the real sample's picture shows text in the lower half with strokes reaching the upper half, but I could not read it as text, so that is not shown to work on real audio, only on a synthesiser (random strokes, tests/tall.rs). The plain 122.5 receiver reads the sample poorly because the real signal has half-pixel timing. C interface `shackbox_hellt.h` (`sbx_hellt_*`, receive only). Default tone: use 980 Hz.
-- **SSTV Martin M1/M2** (`crates/sstv`, `shackbox_sstv.h`, `sbx_sstv_*`): encoder (audio samples, picture pulled line by line) and streaming decoder at 12 kHz (analytic-signal frequency, VIS with parity, sync found line by line from means over the edge, tuning corrected from the VIS and the sync tone; reports Start, Line, End, Lost). PC-tested on synthetic audio only: clean M1 and M2, transmitter rates 8/24/48 kHz, 0.2-0.4% wrong sample clock, receiver tuned -40..+60 Hz, noise down to 20 dB in 3 kHz (at 15 dB the VIS is missed), noise and wrong parity start nothing, two pictures in a row, a cut transmission ends as Lost; five mutants killed. **The format is from memory of the published Martin descriptions and has NOT been checked against any real SSTV program, recording or station**; nothing was decoded from real audio. The decoder needs about 50 ms of audio after the last line. Not done: Scottie and other modes, real recordings, slant correction beyond the per-line sync, the picture screen, SD file, the audio transmit path (SSTV transmit needs SSB audio out, which Open705, and so the firmware, does not have).
-- **ARDOP** (2026-12-16, branch `ardop`, `crates/ardop`, `shackbox_ardop.h`, `sbx_ardop_*`): frame types, CRCs, Reed-Solomon, modulator and demodulator at 12 kHz (4FSK, 4PSK, 8PSK, 16QAM, 1 to 8 carriers, 200 to 2000 Hz; not the 600 baud FM frames), ARQ session (ConReq/ConAck handshake, session ID, bandwidth negotiation, even/odd data with ACK/NAK, Gearshift_9, IDLE/BREAK turnover, DISC/END, timeout). Sources: ARDOP spec 2.0 (public domain) and ardopcf (MIT, notice in crates/ardop/LICENSE-ardopcf); ardopcf's lib/ (other licences, includes its RS code) not read; RS conventions measured by running ardopcf's encoder as a black box (roots alpha^-n..alpha^-1; fixed 2026-12-16). PC-tested against itself (round trips with offsets, clock error, noise sweep in the crate docs; two ARQ stations over noisy lossy simulated audio) and, 2026-12-16, against ardopcf 1.0.4.1.3 built in WSL: encoding byte for byte for every frame type, every frame type decoded both ways through WAV files, live ARQ sessions with ardopcf both ways through pipes (scratch harness outside the repo). Two ARQ fixes came out of that (auto-BREAK only on IDLE; END with session 0xFF). **Never tried against ARDOP_Win, Winlink or a station on the air.** Our DataACK qualities run higher than ardopcf's own. Transmit gives audio only and is locked: needs the SSB audio transmit path and PTT. RAM about 38 kB .bss + 2.6 kB data, stack about 4.5 kB (ARM frame sizes). Not done: FEC mode, ID frame, host protocol, the screen.
-- **Automatic mode detection** (`crates/detect`): first version done, PC-tested
-  on synthetic signals only. Six seconds of 12 kHz audio in; out comes noise,
-  carrier, CW, RTTY (with the shift), AFSK 1200, Hell, FT8, PSK31 or WSPR, with a
-  confidence, or "unknown" when the signal is too weak or matches nothing. It
-  uses a Welch spectrum, a noise floor by median, peak pairs and their
-  envelopes' correlation (RTTY), the keying statistics of the strongest peak
-  (CW against Hell: shortest marks 8 ms against 30 ms or more) and a gate
-  against a quiet part of the spectrum. C interface `shackbox_detect.h`
-  (`sbx_detect_*`, 262 kB bss). It only guesses: the screen must offer, never
-  switch or transmit on it. SSTV (code 11) is named from the spectrum's shape only (nearly every bin in 1500..2300 Hz up, almost none outside 1400..2400): tested on a synthetic Martin-M1-shaped signal at 20 and 10 dB; at 6 dB it was missed and read as RTTY; no real recording, no SSTV receiver. Not done: QPSK31, DMR and the other
-  voice modes, packet at 9600, real audio, voice recordings, two signals at once,
-  slot timing for FT8/WSPR, sharing the receivers' buffers. WSPR is named in
-  about half of the six second windows (the rest read as carrier or unknown);
-  PSK31 is found by its 31.25 Hz level dips, PSK63 (code 10) by 62.5 Hz dips or, idle, two lines 62.5 Hz apart (so two equal stations exactly 62.5 Hz apart read as PSK63).
 
 ## Packet terminal and BBS
 
@@ -1072,16 +746,6 @@ or CLAUDE.md (no conflicts with this session). Started 2026-12-17:
   scoring (merged as its own crate, crates/contest).
 Each branch ends with docs/cloud/<branch>.md: what was built, what was
 tested, what was not.
-TIMING (Bruce, 2026-12-17 07:42, changed): he wants these MERGED before
-Friday's transmit tests, and all building stops tonight (feature freeze).
-Cloud sessions: get each branch to a finished, fully tested state and push
-it by 18:00 ET today (23:00 UTC); a half-done item is cut back to what
-passes, or left out and listed as not done, never pushed half-working.
-This (local) session: tonight, before the freeze, review each pushed cloud/*
-branch, run the full tests, and merge them into master one at a time
-(library crates only; wiring into the firmware and the site status can wait
-until after the weekend). Anything not ready by the freeze waits until
-after the weekend bench session.
 KEEP GOING (Bruce, 2026-12-17 07:42): when a cloud session finishes its
 assigned branches, it does not stop: it works through the Ideas list top
 to bottom, taking every item (or the part of an item) that can be built
@@ -1095,9 +759,7 @@ a firmware branch named in this file, or needing the radio. Before
 starting an item, claim it: `git ls-remote --heads origin 'cloud/*'`; if
 nobody has it, push an empty branch cloud/<item> at once so the other
 cloud sessions skip it. One branch per item, same rules and docs/cloud/
-status file. Stop starting new items at 16:00 ET; everything pushed and
-tested by 18:00 ET for tonight's merge. After the weekend, new cloud runs
-pick up where this left off.
+status file.
 Check `git ls-remote --heads origin 'cloud/*'` to see them.
 
 ## Ideas list (after transmit is solid)
@@ -1130,6 +792,17 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   and zones mixing modes; imports from DMR CPS, Icom (D-STAR), Yaesu ADMS,
   CHIRP, DVRef, a user-supplied RadioID file, merged on callsign and
   frequency; export back to AnyTone/CHIRP/Icom where clean.
+
+- Call lookup everywhere (Bruce, 2026-12-24 night: "can you also add qrz
+  look up for a call sign if we have web access and also make sure the
+  codeplug and callsign database [works] accross all of the system including
+  the world map and such"; issue #130; [details](docs/IDEAS.md#call-lookup-everywhere)):
+  ONE station lookup every page asks (code plug people, IDS.BIN, own
+  station files, saved online answers, then QRZ over Wi-Fi), used by the
+  world map, HamClock, heard lists, decoders, hotspot and logs. And "click
+  on a call sign and open the info page for them any where in the system":
+  one station page from any callsign (hold where a tap already acts). Beta.4,
+  after the code plug branch lands. Planned.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
@@ -2340,7 +2013,7 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   stock firmware, and list what ShackBox would need (likely more 1A 05
   reads, 27 scope data, 15 xx meters, 14 xx levels). Add each missing read
   to crates/civ with a test; anything that writes a setting or keys stays
-  refused (guard::RULES). Report what works in docs/CIV.md.
+  refused (guard::RULES). Report what works in firmware/docs/CIV.md.
   (2) Feature ideas for ShackBox's own CW skimmer (crates/skimmer, the CW
   page), from the public description: a DX alert when a wanted call or a
   new DXCC entity (crates/awards) is decoded; a list of the strongest or
@@ -3444,7 +3117,7 @@ Licensing and release:
   writes it too), the CSVs and CALLLOG.BIN (rewritten in place: phase 2
   moves them to CONFIG with a migration), DMM logs. PACK.TXT manifest
   parser only (fuzzed). One path module, src/fs/sd_paths.c, with a test
-  that no other code spells a card path. docs/SD_LAYOUT.md. NOT on a radio.
+  that no other code spells a card path. firmware/docs/SD_LAYOUT.md. NOT on a radio.
 - Japanese menus (added 2026-12-16): Japan is likely a big share of users;
   plan the language file and card fonts above early. Check how Open705
   handles US/EU/Japanese band limits: if they come from the radio's own
@@ -3678,7 +3351,7 @@ Licensing and release:
   Encrypted traffic is never decoded: show "encrypted" and move on.
   Status (2026-12-17): phase 1 built on firmware branch scanner (SCAN >
   SCANNER; 207597 checks, 0 failed; NOT on a radio): \IC-705\SCANNER.CSV
-  (FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT; docs/SCANNER.md) or the
+  (FREQUENCY,MODE,NAME,GROUP,PRIORITY,LOCKOUT; firmware/docs/SCANNER.md) or the
   memory channels; up to 8 groups, priority every 2 s, hold/skip/lockout,
   60 s busy-carrier skip, 2 s resume; P25 unit/talkgroup IDs; P25
   encrypted calls skipped (other modes don't flag encryption);
@@ -4040,18 +3713,11 @@ stock still comes up.
 - Also must pass: the SWR trip in the transmit path and the transmit
   watchdog, dummy-load transmit tests, a backup-and-restore guide, and a bug
   report template.
-- Beta bug report template (Bruce, 2026-12-16: do this next): today only
-  .github/ISSUE_TEMPLATE/finding.yml exists (where, what, build optional,
-  kind). Add a separate "Beta bug report" form for testers (keep Finding as
-  it is for Nick) that REQUIRES: ShackBox build (APP.BIN date or the `info`
-  line), radio model E or J, Icom firmware version, mode, band and
-  frequency, steps to reproduce, what was expected and what happened; and
-  asks for, optional: the USB console log, a photo or screenshot, whether
-  stock firmware (hold POWER) does the same, the SD card size and format.
-  Keep the privacy line (no grid squares, Bluetooth addresses, serial
-  numbers, EEPROM files) and say "never paste WIFI.TXT or passwords". Label
-  it `beta-bug`, not `finding`, so Nick's to-do rule does not act on public
-  reports. Link it from docs/INSTALL.md and the release notes.
+- Beta bug reports use .github/ISSUE_TEMPLATE/beta-bug.yml, labelled
+  `beta-bug`, not `finding`, so Nick's to-do rule does not act on public
+  reports. Keep its privacy line (no grid squares, Bluetooth addresses,
+  serial numbers, EEPROM files, WIFI.TXT or passwords). Link it from
+  docs/INSTALL.md and the release notes.
 
 
 - Easy install release (added 2026-12-16, Bruce): a release anyone can put
