@@ -13,7 +13,6 @@
 #include "../drivers/tx_guard.c"
 #include "../drivers/vox.c"
 #include "../app/tx_enable.c"
-#include "../app/cp_state.c"
 #include "../app/fpga_choice.c"
 #include "../drivers/tone_sql.c"
 
@@ -54,14 +53,15 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-/* the bytes that were free, the code plug mark and its number in @s: 0
- * none set */
+/* the free bytes from 900 and the code plug channel's in @s: 0 none set */
 static int cp_words(const struct settings *s)
 {
-    int v = s->cp_mark | (s->cp_seq != 0);
+    int v = s->cp_ch != 0 || s->cp_crc != 0;
 
     for (unsigned i = 0; i < sizeof s->pad900; i++)
         v |= s->pad900[i];
+    for (unsigned i = 0; i < sizeof s->pad930; i++)
+        v |= s->pad930[i];
     return v != 0;
 }
 
@@ -517,9 +517,11 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
     CHECK_EQ((int)offsetof(struct settings, pad900), 900);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 28);         /* 900..927, free */
-    CHECK_EQ((int)offsetof(struct settings, cp_seq), 928);    /* ... the number of the newest one (cp_state.h) */
-    CHECK_EQ((int)offsetof(struct settings, cp_mark), 932);   /* CPLOCKS.BIN holds something (cp_state.h) */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 24);         /* 900..923, free */
+    CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
+    CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
+    CHECK_EQ((int)offsetof(struct settings, pad930), 930);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad930, 3);          /* 930..932, free */
     CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
     CHECK_EQ((int)offsetof(struct settings, sleep_code), 934);        /* SET > Function: Sleep (app/sleep.h) */
     CHECK_EQ((int)offsetof(struct settings, dim_code), 935);
@@ -2906,14 +2908,12 @@ static void test_second_read_fails(void)
     settings_load();
     CHECK(host_card_read_failed());
     CHECK_EQ(starts(), 8);              /* one error: read again (three tries) */
-    CHECK_EQ(settings_unread(), 0);
     restart();
     host_card_fail_read(v.data_lba + (cluster - 2) * v.spc, 2);
     host_card_fail_reads(3);
     settings_load();
     CHECK(host_card_read_failed());
     CHECK_EQ(starts(), 1);              /* the defaults' 0, this start counted */
-    CHECK_EQ(settings_unread(), 1);     /* what it held is not known */
     host_card_fail_read(0, 0);
 }
 
@@ -3327,16 +3327,31 @@ static void test_field_access(void)
     held = 0;
 }
 
-/* the code plug locks' mark, byte 932 (CPLOCKS.BIN holds something,
- * app/cp_state.h; the locks themselves: tests/test_cp_state.c): 0 from an
- * older file; set and cleared by settings_cp_mark alone, with a settings
- * copy loaded too; a page's settings_set with an older copy, a reset's
- * zeros or a loaded copy never changes it */
+/* the code plug channel the radio is on, its number at 928 and its CRC at
+ * 924 (app/cp_tune.h; what it does with them: tests/test_cp_tune.c): 0 from
+ * an older file; the file has the operator's own VFO's values, the image of
+ * settings_card, never what a channel put in force; a page's settings_set
+ * with an older copy, a reset's zeros or a loaded settings copy never
+ * changes them, and a copy never has them */
+static void own_values(struct settings *s)
+{
+    s->tone_ctcss = 9;
+    s->af = 31;
+}
+
+static int cp_put(struct settings *s, void *ctx)
+{
+    s->cp_ch = *(const uint16_t *)ctx;
+    s->cp_crc = s->cp_ch ? 0x01020304 : 0;
+    return 1;
+}
+
 static void test_cp_bytes(void)
 {
     static uint8_t old[sizeof(struct settings)];
     static const int lens[] = { 876, 900, 960, 972 };
     struct settings s, t;
+    uint16_t n = 300;
 
     for (int k = 0; k < 4; k++) {
         memset(old, 0, sizeof old);
@@ -3360,74 +3375,58 @@ static void test_cp_bytes(void)
         CHECK_EQ(s.sleep_code, lens[k] >= 960 ? 0xB2 : 0);
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
-    settings_cp_mark(1);
-    CHECK_EQ(dirty, 1);
+    s.tone_ctcss = 20;                  /* the channel's, in force */
+    s.af = 77;
+    settings_set(&s);
+    settings_update(cp_put, &n);        /* on channel 300 */
+    settings_card = own_values;
+    settings_get(&t);
+    CHECK_EQ(t.tone_ctcss, 20);
+    CHECK_EQ(t.cp_ch, 300);
     CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(settings_copy_save(), 0);
+    settings_get(&t);
+    CHECK_EQ(t.tone_ctcss, 20);         /* only the file */
+    CHECK_EQ(t.af, 77);
+    settings_card = 0;
     restart();
     settings_load();
     settings_get(&t);
-    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
-    CHECK_EQ(t.heard, 0x5A);
+    CHECK_EQ(t.tone_ctcss, 9);
+    CHECK_EQ(t.af, 31);
+    CHECK_EQ(t.cp_ch, 300);
+    CHECK_EQ(t.cp_crc, 0x01020304);
+    CHECK_EQ(((const uint8_t *)&t)[924], 0x04);
+    CHECK_EQ(((const uint8_t *)&t)[928], 300 & 0xFF);
+    CHECK_EQ(((const uint8_t *)&t)[929], 300 >> 8);
     CHECK_EQ(t.lang_card, LANG_SAVED_CARD);
     CHECK_EQ(t.sleep_code, 0xB2);
     CHECK_EQ(t.setup_done, SETUP_DONE_SAVED);
     CHECK_EQ(t.tx_enable | t.tx_max_pct | t.web_ptt, 0);
-    s.af = 77;                          /* @s: a copy from before the mark */
+    s.af = 78;                          /* @s: a copy from before the channel */
+    CHECK_EQ(s.cp_ch, 0);
     settings_set(&s);
     settings_get(&t);
-    CHECK_EQ(t.af, 77);                 /* the page's own change taken */
-    CHECK_EQ(t.cp_mark, CP_MARK_SAVED); /* the mark as it is */
-    /* the settings' copy (SET > SD Card) saved before the mark, loaded
-     * after it: the mark stays, and after the restart it asks for too; one
-     * set while the copy is held is kept as well */
-    settings_cp_mark(0);
+    CHECK_EQ(t.af, 78);                 /* the page's own change taken */
+    CHECK_EQ(t.cp_ch, 300);             /* the channel as it is */
+    CHECK_EQ(t.cp_crc, 0x01020304);
+    n = 0;                              /* left since; @t a copy from when on it */
+    settings_update(cp_put, &n);
+    settings_set(&t);
+    settings_get(&t);
+    CHECK_EQ(cp_words(&t), 0);
+    /* the settings copy (SET > SD Card) saved on the channel: loaded, none */
+    n = 300;
+    settings_update(cp_put, &n);
     CHECK_EQ(settings_copy_save(), 0);
-    settings_cp_mark(1);
     CHECK_EQ(settings_copy_load(), 0);
-    settings_get(&t);
-    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
     CHECK_EQ(settings_held(), 1);
-    settings_cp_mark(0);
-    settings_get(&t);
-    CHECK_EQ(t.cp_mark, 0);
-    settings_cp_mark(1);
     CHECK_EQ(settings_save(), 0);
     restart();
     settings_load();
-    settings_get(&t);
-    CHECK_EQ(t.af, 77);
-    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
-    /* the number of the newest CPLOCKS.BIN, 928..931: kept as the mark is */
-    settings_cp_seq(0x01020304, 0);
-    CHECK_EQ(settings_cp_unsaved(), 1);
-    CHECK_EQ(settings_save(), 0);
-    CHECK_EQ(settings_cp_unsaved(), 0);
-    restart();
-    settings_load();
-    settings_get(&t);
-    CHECK_EQ(t.cp_seq, 0x01020304);
-    CHECK_EQ(((const uint8_t *)&t)[928], 0x04);
-    settings_cp_seq(5, 0);
-    t.af = 79;                          /* @t: a copy with the old number */
-    settings_set(&t);
-    settings_get(&t);
-    CHECK_EQ(t.af, 79);
-    CHECK_EQ(t.cp_seq, 5);
-    CHECK_EQ(settings_copy_load(), 0);  /* the copy saved without one */
-    settings_get(&t);
-    CHECK_EQ(t.cp_seq, 5);
-    CHECK_EQ(t.cp_mark, CP_MARK_SAVED);
-    CHECK_EQ(settings_save(), 0);
-    restart();
-    settings_load();
-    settings_cp_seq(0, 0);
-    settings_cp_mark(0);                /* UNLOCK */
-    settings_get(&t);
-    t.af = 78;                          /* a copy from before it */
-    settings_set(&t);
     settings_get(&t);
     CHECK_EQ(t.af, 78);
-    CHECK_EQ(cp_words(&t), 0);          /* not back */
+    CHECK_EQ(cp_words(&t), 0);
 }
 
 /* The setup wizard's byte 939 (setup_done, app/setup_wiz.h): taken from
@@ -3502,7 +3501,7 @@ static void test_sleep_bytes(void)
     static const int sizes[] = { 728, 900, 934, 939, 940, 972 };
     struct settings s;
 
-    CHECK(offsetof(struct settings, cp_mark) + 1 == offsetof(struct settings, lang_card));
+    CHECK(offsetof(struct settings, pad930) + 3 == offsetof(struct settings, lang_card));
     CHECK(offsetof(struct settings, lang_card) + 1 == offsetof(struct settings, sleep_code));
     CHECK(offsetof(struct settings, nap_gps) + 1 == offsetof(struct settings, setup_done));
     for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {

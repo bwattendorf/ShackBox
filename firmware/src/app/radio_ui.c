@@ -93,7 +93,7 @@
 #include "radio.h"
 #include "cw_key.h"
 #include "radio_ui.h"
-#include "cp_state.h"
+#include "cp_tune.h"
 #include "duplex.h"
 #include "ssb_rx.h"
 #include "remote.h"
@@ -466,6 +466,8 @@ static void tune_by(int cycles)
         return;
     if (!radio_mode_ok(mode, hz))
         mode = default_mode(hz);
+    else if (mode == radio.mode)
+        mode = -1;                      /* none asked: off a code plug channel the VFO's own (radio.c) */
     radio_request(hz, mode);
 }
 
@@ -601,6 +603,7 @@ void radio_ui_tone_save(const struct tone_cfg *c)
     tone_cfg_store(c, &s.tone_mode, &s.tone_ctcss, &s.tone_dcs, &s.tone_dcs_inv);
     settings_set(&s);
     radio_tone = *c;
+    radio_cp_hand = 1;                  /* on a code plug channel: its own until the next pick */
 }
 static int multi_mode;                  /* the mode the open popup's places are for */
 
@@ -873,6 +876,7 @@ static void open_mode_popup(void)
 static void filter_chosen(int filter)
 {
     radio_want_filter = filter;
+    radio_cp_hand = 1;
 }
 
 /* @mode's filter @f's width, Hz: the preset its stock slot is set to (the
@@ -1074,7 +1078,7 @@ static void func_item(int i, struct ui_func_item *it)
     if (i == F_DUP || i == F_REV) {     /* duplex: what a key-up here would do */
         int from_auto, d = duplex_dir_at(tuned_mode(), tuned(), &from_auto);
 
-        it->enabled = radio.rx && (i == F_DUP || d != DUP_SIMPLEX);
+        it->enabled = radio.rx && (i == F_DUP || (d != DUP_SIMPLEX && !cp_tune_channel()));
         it->value = i == F_REV ? (d == DUP_SIMPLEX ? tr(STR_RADIO_OFF) : duplex_name(d))
                   : v != DUP_SIMPLEX ? duplex_name(v)
                   : from_auto ? tr(STR_RADIO_AUTO) : duplex_name(d);       /* a code plug channel's own too */
@@ -1117,6 +1121,14 @@ static void func_tapped(int tile)
     if (i == F_DUP) {                   /* SIMPLEX -> DUP- -> DUP+, saved (duplex_store) */
         struct settings s;
 
+        if (cp_tune_channel()) {        /* its own shift, or SIMPLEX by hand: talk around */
+            if (duplex_by_hand())
+                duplex_clear();
+            else
+                duplex_set(DUP_SIMPLEX);
+            func_state[i] = DUP_SIMPLEX;
+            return;
+        }
         func_state[i] = (func_state[i] + 1) % DUP_N;
         duplex_set(func_state[i]);
         settings_get(&s);
@@ -2035,6 +2047,9 @@ static void get(int bind, struct ui_value *v)
             lv_snprintf(text, sizeof text, tr(STR_RADIO_SPLIT_TX), (unsigned long)(t / 1000000),
                         (unsigned long)(t % 1000000 / 10));
             v->text = text;
+        } else if (cp_tune_channel()) {
+            lv_snprintf(text, sizeof text, tr(STR_CP_ON), cp_tune_channel()->ch);
+            v->text = text;
         } else {
             v->text = tr(STR_RADIO_VFO_A);
         }
@@ -2311,37 +2326,44 @@ static void setup_call(void)
     call_ui_attach(screen);
 }
 
-/* what stays on the main screen as long as it is so: every key-up refused
- * by the code plug's locks (not read at the start), or a change of them
- * the card did not take (cp_state.h) */
+/* the code plug channel the radio is on, over the scope's foot; none on
+ * the VFO. And one to come back to after a start (cp_tune.h) */
 static lv_obj_t *cp_sign;
-static int cp_sign_says;
+static char cp_sign_text[64];
 
-static void cp_sign_poll(void)
+static void cp_poll(void)
 {
-    int s = tx_guard_cp_held() ? STR_CP_HELD : cp_state_unsaved() ? STR_CP_UNSAVED : 0;
+    char t[sizeof cp_sign_text] = "";
+    const struct sbx_cp_channel *c;
+    unsigned was = (unsigned)cp_tune_homing();
+    struct tx_guard_cp_ch g;
 
-    if (s == cp_sign_says && (cp_sign || !s))
+    if (cp_tune_home_poll() == CPT_HOME_LOST) {
+        char n[160];
+
+        lv_snprintf(n, sizeof n, tr(STR_CP_LOST), was);
+        menu_ui_note_in(n, UI_AMBER);
+    }
+    c = cp_tune_channel();
+    if (c && tx_guard_cp_on(&g))
+        lv_snprintf(t, sizeof t, g.rx_only ? tr(STR_CP_ON_RX) : tr(STR_CP_ON_NAME), c->ch, c->name);
+    if (!strcmp(t, cp_sign_text) && (cp_sign || !t[0]))
         return;
-    if (s && s != cp_sign_says)
-        menu_ui_note_in(tr_id(s), UI_RED);      /* on any page, once */
-    cp_sign_says = s;
+    lv_snprintf(cp_sign_text, sizeof cp_sign_text, "%s", t);
     if (cp_sign)
         lv_obj_delete(cp_sign);
     cp_sign = 0;
-    if (!s)
+    if (!t[0])
         return;
-    cp_sign = ui_text(screen, &ui_font_semi_14, UI_FG, tr_id(s));
-    lv_label_set_long_mode(cp_sign, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(cp_sign, LV_HOR_RES - 12);
-    lv_obj_set_style_text_align(cp_sign, LV_TEXT_ALIGN_CENTER, 0);
+    cp_sign = ui_text(screen, &ui_font_semi_14, UI_FG, t);
     lv_obj_set_style_bg_opa(cp_sign, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(cp_sign, ui_c(0x5A1814), 0);
+    lv_obj_set_style_bg_color(cp_sign, ui_c(UI_PANEL), 0);
     lv_obj_set_style_border_width(cp_sign, 1, 0);
-    lv_obj_set_style_border_color(cp_sign, ui_c(UI_RED), 0);
+    lv_obj_set_style_border_color(cp_sign, ui_c(UI_EDGE), 0);
     lv_obj_set_style_radius(cp_sign, 4, 0);
-    lv_obj_set_style_pad_all(cp_sign, 4, 0);
-    lv_obj_align(cp_sign, LV_ALIGN_BOTTOM_MID, 0, -36);         /* the scope's foot, over the soft keys */
+    lv_obj_set_style_pad_hor(cp_sign, 6, 0);
+    lv_obj_set_style_pad_ver(cp_sign, 1, 0);
+    lv_obj_align(cp_sign, LV_ALIGN_BOTTOM_LEFT, 4, -36);        /* over the soft keys */
 }
 
 /* a few seconds of a message at the bottom of the screen */
@@ -2387,7 +2409,7 @@ int radio_ui_layout(const char *text, char *result, int size)
         if (lv_screen_active() == screen)
             lv_screen_load(scr);
         lv_obj_delete(screen);
-        cp_sign = 0;                    /* went with it: cp_sign_poll's again */
+        cp_sign = 0;                    /* went with it: cp_poll's again */
     }
     screen = scr;
     setup_scope();
@@ -3055,7 +3077,7 @@ void radio_ui_update(void)
             menu_ui_note_in(t, radio_tx_refused_band ? UI_RED : UI_CYAN);
         }
     }
-    cp_sign_poll();                     /* a code plug's locks not read, or not saved */
+    cp_poll();                          /* the code plug channel the radio is on */
     {                                   /* VOX turned itself OFF (radio.c: a cut, a refusal,
                                            Transmit OFF, no level from the DSP): why */
         static int vox_was;

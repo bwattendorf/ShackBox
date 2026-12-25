@@ -261,6 +261,46 @@ static int cpl_nearest(void *rd, struct cp_list *l, int32_t lat, int32_t lon)
     return 0;
 }
 
+static struct sbx_cp_channel one_ch;    /* the remote task's until one_state is not CPL_BUSY */
+static volatile uint16_t one_want;
+static volatile int one_state = CPL_IDLE;
+
+int cp_list_one(uint16_t ch, struct sbx_cp_channel *out)
+{
+    int s = one_state;
+
+    if (s == CPL_IDLE || (s != CPL_BUSY && one_want != ch)) {
+        one_want = ch;
+        one_state = s = CPL_BUSY;
+    }
+    if (s != CPL_BUSY) {
+        if (s == CPL_DONE)
+            *out = one_ch;
+        one_state = CPL_IDLE;
+    }
+    return s;
+}
+
+void cp_list_one_cancel(void)
+{
+    one_state = CPL_IDLE;
+}
+
+static void one_poll(void)
+{
+    int st = cp_card_state(), r = CPL_NOPLUG;
+    void *rd;
+
+    if (one_state != CPL_BUSY || st == CPC_CHECKING)
+        return;
+    if (st == CPC_READY && (rd = cp_card_reader()) != 0)
+        r = sbx_cp_channel(rd, one_want, &one_ch) == 1 ? CPL_DONE : CPL_FAULT;
+    taskENTER_CRITICAL();
+    if (one_state == CPL_BUSY)          /* not let go meanwhile */
+        one_state = r;
+    taskEXIT_CRITICAL();
+}
+
 void cp_list_poll(void)
 {
     struct cp_ask a;
@@ -268,6 +308,7 @@ void cp_list_poll(void)
     void *rd;
     int r;
 
+    one_poll();
     taskENTER_CRITICAL();
     if (cpl_state != CPL_BUSY) {
         taskEXIT_CRITICAL();

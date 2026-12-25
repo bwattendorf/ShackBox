@@ -370,7 +370,7 @@ static int cmd_dup(int argc, char **argv)
         uint32_t to;
 
         if (duplex_reverse(mode, hz, &to, &dir) < 0) {
-            say("dup rev: refused, not in duplex here (or the input leaves the band)\n");
+            say("dup rev: refused, not in duplex here (or the input leaves the band, or a code plug channel: hold XFC)\n");
             return CMD_OK;
         }
         taskENTER_CRITICAL();           /* together: put_dials saves the two at once */

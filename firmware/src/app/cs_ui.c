@@ -6,6 +6,7 @@
 #include "lib.h"
 #include "menu_ui.h"
 #include "popup.h"
+#include "radio.h"
 #include "settings.h"
 #include "theme.h"
 #include "lang.h"
@@ -87,6 +88,7 @@ void cs_save(int f, const char *v)
     if (f < 0 || f >= DV_CS_N || !v)
         return;
     settings_update(put_field, &c);     /* at once: no other task's change lost between a get and a set */
+    radio_cp_hand = 1;                  /* on a code plug channel: its own until the next pick */
 }
 
 static void header_now(struct dv_cs_header *h)

@@ -188,8 +188,10 @@ static int set_mode(const uint8_t *d, int n)
     if (n == 2 && radio_mode_filter(mode) >= 0)
         f = d[1] - 1 + (radio_filter_count(mode) > 3 ? radio_filter_count(mode) - 3 : 0);  /* SSB: after the two wide */
     radio_request(hz, mode);
-    if (f >= 0)
+    if (f >= 0) {
         radio_want_filter = f;          /* radio_poll(): after the mode */
+        radio_cp_hand = 1;              /* on a code plug channel: its own until the next pick */
+    }
     return 0;
 }
 

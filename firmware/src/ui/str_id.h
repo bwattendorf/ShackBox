@@ -2745,21 +2745,14 @@ enum str_id {
     STR_CP_N_NARROW,
     STR_CP_N_RPT,
     STR_CP_TUNED_RX_PARTS,
-    STR_CP_STILL,
     STR_CP_PICK_BUSY,
-    STR_CP_UNLOCK,
-    STR_CP_NO_LOCK,
-    STR_CP_UNLOCK_AGAIN,
-    STR_CP_UNLOCK_CH,
-    STR_CP_UNLOCK_ALL,
-    STR_CP_UNLOCK_HAND,
-    STR_CP_UNLOCKED,
-    STR_CP_UNLOCK_MORE,
-    STR_CP_HELD,
-    STR_CP_UNSAVED,
-    STR_CP_UNLOCK_OLD,
-    STR_CP_FULL,
     STR_CP_TRANSMITTING,
+    STR_CP_ON,
+    STR_CP_ON_NAME,
+    STR_CP_ON_RX,
+    STR_CP_LOST,
+    STR_CP_RULE_FREE,
+    STR_CP_RULE_CC,
     STR_N
 };
 
@@ -5492,7 +5485,7 @@ enum str_id {
 #define STR_CP_NO_FIX_EN "No GPS fix yet: no nearest list"
 #define STR_CP_CALL_PROMPT_EN "Callsign or its first letters (empty: all)"
 #define STR_CP_PICKED_EN "CH %u %s; site %s. %s"
-#define STR_CP_NOTE_EN "Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit."
+#define STR_CP_NOTE_EN "On the VFO. Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit."
 #define STR_CP_TUNED_EN "Tuned CH %u %s"
 #define STR_CP_TUNED_RX_EN "Tuned CH %u %s: receive only (its TX is off)"
 #define STR_CP_CANNOT_TUNE_EN "The radio cannot receive CH %u %s"
@@ -5504,21 +5497,14 @@ enum str_id {
 #define STR_CP_N_NARROW_EN "narrow FM"
 #define STR_CP_N_RPT_EN "D-STAR repeater shift (not ready in ShackBox)"
 #define STR_CP_TUNED_RX_PARTS_EN "CH %u %s: receive only, not set: %s"
-#define STR_CP_STILL_EN "; still receive only (UNLOCK releases it)"
 #define STR_CP_PICK_BUSY_EN "The radio is still tuning to the last pick: touch it again"
-#define STR_CP_UNLOCK_EN "UNLOCK"
-#define STR_CP_NO_LOCK_EN "Nothing locked"
-#define STR_CP_UNLOCK_AGAIN_EN "Receive only: %lu.%03lu to %lu.%03lu MHz. Touch UNLOCK again to release it"
-#define STR_CP_UNLOCK_CH_EN "Channel on %lu.%03lu MHz: it sends only as the code plug says. Touch UNLOCK again to release it"
-#define STR_CP_UNLOCK_ALL_EN "No transmit on any frequency now. Touch UNLOCK again to release that; the receive-only channels that are known stay"
-#define STR_CP_UNLOCK_HAND_EN "UNLOCK works only from the radio's own screen"
-#define STR_CP_UNLOCKED_EN "Released. The transmit rules still apply"
-#define STR_CP_UNLOCK_MORE_EN "Released, but another receive-only range is still here. UNLOCK again"
-#define STR_CP_HELD_EN "No transmit: the receive-only list on the card is missing, old or unreadable. MENU > DIGITAL > CODE PLUG, then UNLOCK twice"
-#define STR_CP_UNSAVED_EN "Receive-only list NOT SAVED: the card did not take it. Trying again. Check the card before switching off"
-#define STR_CP_UNLOCK_OLD_EN "Channel on %lu.%03lu MHz, picked long ago: its shift and tone are not known any more. Touch UNLOCK again to release it"
-#define STR_CP_FULL_EN "%d receive-only channels are locked: release one with UNLOCK before picking another"
 #define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
+#define STR_CP_ON_EN "CH %u"
+#define STR_CP_ON_NAME_EN "CH %u %s"
+#define STR_CP_ON_RX_EN "CH %u %s: receive only"
+#define STR_CP_LOST_EN "CH %u is not in the code plug any more, or was changed: on the VFO"
+#define STR_CP_RULE_FREE_EN "; transmits only when the channel is free"
+#define STR_CP_RULE_CC_EN "; transmits only when its color code is free"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8263,21 +8249,14 @@ static const char *const lang_key_names[STR_N] = {
     "CP_N_NARROW",
     "CP_N_RPT",
     "CP_TUNED_RX_PARTS",
-    "CP_STILL",
     "CP_PICK_BUSY",
-    "CP_UNLOCK",
-    "CP_NO_LOCK",
-    "CP_UNLOCK_AGAIN",
-    "CP_UNLOCK_CH",
-    "CP_UNLOCK_ALL",
-    "CP_UNLOCK_HAND",
-    "CP_UNLOCKED",
-    "CP_UNLOCK_MORE",
-    "CP_HELD",
-    "CP_UNSAVED",
-    "CP_UNLOCK_OLD",
-    "CP_FULL",
     "CP_TRANSMITTING",
+    "CP_ON",
+    "CP_ON_NAME",
+    "CP_ON_RX",
+    "CP_LOST",
+    "CP_RULE_FREE",
+    "CP_RULE_CC",
 };
 #endif
 

@@ -35,7 +35,7 @@
 #define APP_F_KNOWN    APP_F_TX
 
 #define APP_KNOWS_AT   112              /* bytes into the header */
-#define APP_K_CP       1u               /* it reads a code plug's receive-only locks and channels (cp_state.h) */
+#define APP_K_CP       1u               /* it holds a key-up to the code plug channel ShackBox is on (app/cp_kit.h) */
 
 struct app_info {
     char name[APP_TEXT_MAX + 1];

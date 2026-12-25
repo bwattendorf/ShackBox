@@ -397,6 +397,21 @@ extern const char *(*radio_tx_check)(int mode, int src);
  * channel's key-up is held to it (tx_guard.h tx_guard_cp_sends). Not set
  * (the apps): never as such a channel says */
 extern uint32_t (*radio_tx_dv)(int mode, int src);
+/* On a code plug channel (tx_guard.h "A code plug channel"):
+ *   radio_cp_hand   set to 1 by whoever changes, for the operator, what a
+ *                   key-up sends (the tone, the FM filter, a DV code or
+ *                   destination, D-STAR's route), once it is set: the
+ *                   channel's from then on, until the next pick. Nothing
+ *                   on the VFO. The radio task takes it once not keyed
+ *   radio_cp_leave  the radio task calls it when the radio has left the
+ *                   channel, or a pick was not carried out: the operator's
+ *                   own settings back (app/cp_tune.c; app/cp_kit.c)
+ *   radio_dmr_cc    the DMR color codes decoded so far, counted, and the
+ *                   last (modes/dv_filter.h dvf_dmr_codes); not set: DMR
+ *                   is not decoded, so its color code never known free */
+extern volatile int radio_cp_hand;
+extern void (*volatile radio_cp_leave)(void);
+extern uint32_t (*volatile radio_dmr_cc)(int *cc);
 /* Network Terminal mode (app/nt.h, docs/NET_TERMINAL.md), the radio task:
  * while radio_net_ptt is set, each PTT edge (1 pressed, 0 let go; the
  * microphone's or a Bluetooth headset's) goes to it and NOT to the

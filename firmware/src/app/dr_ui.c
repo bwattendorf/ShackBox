@@ -3,6 +3,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "call_log.h"
+#include "cp_tune.h"
 #include "cs_ui.h"
 #include "dr.h"
 #include "dv_cs.h"
@@ -151,6 +152,7 @@ static void use(void)
         menu_ui_note(t);
         return;
     }
+    cp_tune_leave(r->hz, RADIO_DV);     /* off a code plug channel first: this route wins */
     dr_access_set(r1, r->hz, (int32_t)r->duplex * (int32_t)r->offset_hz);
     keep(ur, r1, r2);
     radio_request(r->hz, RADIO_DV);     /* receive: as DV MEMORY's */

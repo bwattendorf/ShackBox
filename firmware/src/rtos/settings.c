@@ -50,9 +50,7 @@ static struct settings now = {
     .bt_af = 0x33,                      /* stock's (its 52808033 at the start) */
     .fpga_choice = FPGA_CHOICE_DEFAULT, /* Open705's FPGA; a file's own byte over it */
 };
-static int unread;                      /* a file there, not good, and no good one (settings_unread) */
-static struct { uint32_t seq; uint8_t mark; } cp_in[2];     /* each file's cp_seq and cp_mark; 0 none or bad */
-static volatile int cp_soon;            /* cp_seq to be saved at the next turn */
+void (*volatile settings_card)(struct settings *s);
 static int failing;                     /* the last save the card did not take: said once */
 static int loaded;                      /* the card was read: saving is possible */
 static volatile int ready;              /* ... and the settings hold what it had (settings_ready) */
@@ -114,8 +112,6 @@ static int read_file(int i)
 
     for (int k = 0; k < 3 && n < 0 && !missing; k++)
         n = read_named(names[i], &missing);
-    if (n < 0 && !missing)
-        unread = 1;
     return n;
 }
 
@@ -150,15 +146,10 @@ void settings_load(void)
     loaded = 1;
     more_n = 0;
     for (int i = 0; i < 2; i++) {
-        enum { MARK = HEADER + offsetof(struct settings, cp_mark), SEQ = HEADER + offsetof(struct settings, cp_seq) };
-
         n = read_file(i);
         counts[i] = n >= 0 ? le(buf + 12, 4) : 0;
-        cp_in[i].mark = HEADER + n > MARK ? buf[MARK] : 0;
-        cp_in[i].seq = HEADER + n >= SEQ + 4 ? le(buf + SEQ, 4) : 0;
     }
     if (counts[0] || counts[1]) {
-        unread = 0;                     /* one good file: what it says */
         from = counts[1] > counts[0];
         n = read_file(from);
         if (n > 0) {                    /* read well the first time, not now (a card error): the defaults */
@@ -170,53 +161,11 @@ void settings_load(void)
     s.starts++;
     settings_set(&s);
     taskENTER_CRITICAL();
-    now.cp_mark = s.cp_mark;            /* the file's: settings_set keeps the ones in force */
-    now.cp_seq = s.cp_seq;
+    now.cp_ch = s.cp_ch;                /* the file's: settings_set keeps the ones in force */
+    now.cp_crc = s.cp_crc;
     taskEXIT_CRITICAL();
     dirty = 0;                          /* a start alone is not worth a write */
     ready = 1;
-}
-
-int settings_unread(void)
-{
-    return unread;
-}
-
-void settings_cp_mark(int on)
-{
-    uint8_t m = on ? CP_MARK_SAVED : 0;
-
-    taskENTER_CRITICAL();
-    if (now.cp_mark != m) {
-        now.cp_mark = m;
-        dirty = 1;
-        changed = xTaskGetTickCount();
-    }
-    taskEXIT_CRITICAL();
-}
-
-void settings_cp_seq(uint32_t seq, int soon)
-{
-    taskENTER_CRITICAL();
-    if (now.cp_seq != seq) {
-        now.cp_seq = seq;
-        dirty = 1;
-        changed = xTaskGetTickCount();
-    }
-    if (soon)
-        cp_soon = 1;
-    taskEXIT_CRITICAL();
-}
-
-/* file @i does not say what is in force of the code plug's locks file */
-static int cp_lacks(int i)
-{
-    return cp_in[i].mark != now.cp_mark || cp_in[i].seq != now.cp_seq;
-}
-
-int settings_cp_unsaved(void)
-{
-    return from < 0 ? now.cp_mark || now.cp_seq : cp_lacks(from);
 }
 
 int settings_ready(void)
@@ -235,13 +184,13 @@ int settings_save(void)
         return E_NOCARD;
     taskENTER_CRITICAL();
     s = now;
+    if (settings_card && !held)
+        settings_card(&s);              /* on a code plug channel: the operator's own */
     dirty = 0;                          /* a change from here on saves again */
     taskEXIT_CRITICAL();
     if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0))))
         return r;
     counts[to] = count;
-    cp_in[to].mark = s.cp_mark;
-    cp_in[to].seq = s.cp_seq;
     from = to;
     return 0;
 }
@@ -260,7 +209,13 @@ int settings_copy_save(void)
         return E_NOCARD;
     if (read_named(SETTINGS_COPY, &missing) < 0 && !missing)
         return E_UNUSABLE;              /* not ours: left alone */
-    settings_get(&s);
+    taskENTER_CRITICAL();
+    s = now;
+    if (settings_card && !held)
+        settings_card(&s);
+    s.cp_ch = 0;                        /* the VFO's: a channel is not part of a copy */
+    s.cp_crc = 0;
+    taskEXIT_CRITICAL();
     return fat_done(fat_write(ic705_dir, SETTINGS_COPY, buf,
                              make_file(&s, from < 0 ? 0 : counts[from]), DATE, 0));
 }
@@ -286,8 +241,8 @@ int settings_copy_load(void)
     keep_more(n);
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
-    s.cp_mark = now.cp_mark;            /* a code plug's locks file as it is, not as it was at the copy */
-    s.cp_seq = now.cp_seq;
+    s.cp_ch = 0;                        /* the VFO at the restart, whatever an older copy says */
+    s.cp_crc = 0;
     now = s;
     held = 1;                           /* the running program's changes not over it */
     taskEXIT_CRITICAL();
@@ -402,8 +357,8 @@ void settings_set(const struct settings *s)
      * following */
     enum { AT = offsetof(struct settings, my_call), N = sizeof s->my_call };
     char call[N];
-    uint32_t seq;
-    uint8_t mark;
+    uint32_t crc;
+    uint16_t ch;
 
     memcpy(call, s->my_call, N);
     if (!s->dv_call_own)
@@ -411,13 +366,13 @@ void settings_set(const struct settings *s)
     taskENTER_CRITICAL();
     if (!held && (memcmp(&now, s, AT) || memcmp(now.my_call, call, N) ||
                   memcmp((const char *)&now + AT + N, (const char *)s + AT + N, sizeof now - AT - N))) {
-        /* never the code plug locks' mark and number: @s may be older than
-           a pick or an UNLOCK (settings_cp_mark, settings_cp_seq) */
-        mark = now.cp_mark;
-        seq = now.cp_seq;
+        /* never the code plug channel's number: @s may be older than a pick
+           (settings_update's alone) */
+        ch = now.cp_ch;
+        crc = now.cp_crc;
         memcpy(&now, s, sizeof now);
-        now.cp_mark = mark;
-        now.cp_seq = seq;
+        now.cp_ch = ch;
+        now.cp_crc = crc;
         memcpy(now.my_call, call, N);
         dirty = 1;
         changed = xTaskGetTickCount();
@@ -429,16 +384,13 @@ void settings_poll(void)
 {
     int r;
 
-    if (!loaded || !(dirty || cp_lacks(0) || cp_lacks(1)) ||
-        (!cp_soon && xTaskGetTickCount() - changed < pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS)))
+    if (!loaded || !dirty || xTaskGetTickCount() - changed < pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS))
         return;
-    cp_soon = 0;
     r = settings_save();
-    changed = xTaskGetTickCount();      /* the code plug's part into the other file too, or again: after the delay */
     if (r) {
         if (!failing)
             LOGW("not saved: %s", error_name(r));
-        dirty = 0;                      /* not again and again (that part is); switching off tries once more */
+        dirty = 0;                      /* not again and again; switching off tries once more */
     }
     failing = r != 0;
 }

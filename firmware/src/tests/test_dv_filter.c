@@ -201,6 +201,23 @@ static void heard_and_use(void)
     CHECK(!dvf_use_heard(&f, DVF_F_DMR_TG, &dv_heard[DVF_DMR]));
     CHECK_EQ(f.dmr_tg, 3100);
 
+    /* DMR's color codes counted, the same one again too (a code plug
+     * channel's COLOR CODE FREE: is it in use now), and no other mode's */
+    {
+        int cc = 0;
+        uint32_t n = dvf_dmr_codes(&cc);
+
+        CHECK_EQ(cc, 7);
+        dvf_heard_code(DVF_DMR, 7);
+        CHECK_EQ(dvf_dmr_codes(&cc), n + 1);
+        dvf_heard_code(DVF_DMR, 3);
+        CHECK_EQ(dvf_dmr_codes(&cc), n + 2);
+        CHECK_EQ(cc, 3);
+        dvf_heard_code(DVF_P25, 5);
+        CHECK_EQ(dvf_dmr_codes(&cc), n + 2);
+        CHECK_EQ(cc, 3);
+    }
+
     dvf_heard_code(DVF_YSF, 42);
     CHECK(dvf_use_heard(&f, DVF_F_YSF_DGID, &dv_heard[DVF_YSF]));
     CHECK_EQ(f.ysf_dgid, 42);

@@ -635,19 +635,16 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    uint8_t pad900[28];                 /* 900..927: free, saved as 0 */
-    /* 928..931 the number of the newest CPLOCKS.BIN (app/cp_state.h): one
-     * on the card with a lower number is older than what was picked and
-     * unlocked since, so every key-up is refused at the start. 0 (every
-     * file before it, a reset): none known. Written through
-     * settings_cp_seq alone, kept as cp_mark is */
-    uint32_t cp_seq;
-    /* 932 exactly CP_MARK_SAVED (0xA5): \IC-705\CPLOCKS.BIN holds a code
-     * plug's receive-only locks or channels (app/cp_state.h), so that file
-     * missing refuses every key-up. Anything else (every file before it, a
-     * reset): none. Written through settings_cp_mark alone: settings_set
-     * never takes it from its copy, a settings copy loaded neither */
-    uint8_t cp_mark;
+    uint8_t pad900[24];                 /* 900..923: free, saved as 0 */
+    /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
+     * CRC-32 of it 924, its number 928 (0, every file before it and a
+     * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if
+     * it is there and still the same; every other field in the file is the
+     * operator's own, never the channel's (settings_card). settings_set
+     * never takes them from its copy, a settings copy loaded neither */
+    uint32_t cp_crc;
+    uint16_t cp_ch;
+    uint8_t pad930[3];                  /* 930..932: free, saved as 0 */
     /* 933 SET > Display > Language (app/lang_card.h): exactly
      * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
      * anything else (every file before it, a reset, another branch's
@@ -721,8 +718,6 @@ static inline int settings_hsx_xcode_on(const struct settings *s)
     return s->hsx_xcode == HSX_XCODE_ON;
 }
 
-/* byte 932 (cp_mark): CPLOCKS.BIN holds something, exactly this value */
-#define CP_MARK_SAVED 0xA5
 /* byte 933 (lang_card): the card's language chosen, exactly this value */
 #define LANG_SAVED_CARD 0x5A
 /* byte 939 (setup_done): the setup wizard seen, exactly this value */
@@ -734,18 +729,11 @@ void settings_load(void);
 /* any task: 1 once settings_load has read the card (its file, or the
  * defaults for none) and the settings hold it; 0 before, and with no card */
 int settings_ready(void);
-/* the remote task, after settings_load: 1 a settings file was there and
- * could not be read, in three tries, nor the other one (what they held is
- * not known). One good file is enough: cp_mark and cp_seq are saved until
- * both files have them (settings_poll) */
-int settings_unread(void);
-/* any task: cp_mark set or cleared, a copy loaded (settings_held) or not */
-void settings_cp_mark(int on);
-/* the same for cp_seq; @now: saved at settings_poll's next turn, not
- * SAVE_DELAY_MS after (the card did not take CPLOCKS.BIN) */
-void settings_cp_seq(uint32_t seq, int now);
-/* any task: cp_mark or cp_seq is not on the card yet */
-int settings_cp_unsaved(void);
+/* any task's, or 0: the settings as the file is to have them, called on the
+ * copy about to be written (never in one loaded: settings_held), in a
+ * critical section. app/cp_tune.c's: on a code plug channel the operator's
+ * own, not the channel's */
+extern void (*volatile settings_card)(struct settings *s);
 /* the settings into the older file; 0 or an E_ code. When the program
  * stops (switching off, "boot"), from the task that owns the card or with
  * the others stopped. */

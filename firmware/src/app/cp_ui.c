@@ -4,7 +4,6 @@
 #include "task.h"
 #include "cp_card.h"
 #include "cp_list.h"
-#include "cp_state.h"
 #include "cp_tune.h"
 #include "cp_ui.h"
 #include "dig_ui.h"
@@ -12,7 +11,6 @@
 #include "lang.h"
 #include "lv_port.h"
 #include "menu_ui.h"
-#include "tx_guard.h"
 #include "popup.h"
 #include "theme.h"
 #include "log.h"
@@ -44,8 +42,7 @@ static struct {
     struct sbx_cp_channel ch;           /* the channel picked last; ch.ch 0 none */
     char note[CP_UI_NOTE];                    /* the status line, when not the page's own */
     TickType_t note_at;
-    int lock_says;                      /* STR_*: nothing keys, or the locks not saved; 0 */
-    struct cp_unlock unlock;            /* UNLOCK touched once (cp_tune.h) */
+    unsigned on;                        /* the channel the radio is on, as shown; 0 the VFO */
 } u;
 
 static const char *const kb_map[] = {
@@ -67,12 +64,6 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
 
 #define NOTE_MS 8000                    /* a note, without a code plug: then the card's state again */
 
-/* anything but UNLOCK touched: its first touch forgotten */
-static void not_unlock(void)
-{
-    memset(&u.unlock, 0, sizeof u.unlock);
-}
-
 void cp_ui_note(const char *t)
 {
     lv_snprintf(u.note, sizeof u.note, "%s", t);
@@ -83,7 +74,6 @@ void cp_ui_note(const char *t)
 /* the list @q asked for (shown when it comes) */
 static void show(const struct cp_ask *q)
 {
-    not_unlock();
     u.q = *q;
     u.have = 0;
     u.picked = -1;
@@ -121,7 +111,6 @@ static void on_site(lv_event_t *e)
     struct cp_ask q;
 
     (void)e;
-    not_unlock();
     if (!u.ch.ch || !u.ch.site[0]) {
         cp_ui_note(tr(STR_CP_NO_SITE));
         return;
@@ -137,7 +126,6 @@ static void on_near(lv_event_t *e)
     struct cp_ask q;
 
     (void)e;
-    not_unlock();
     if (!gps.on) {
         cp_ui_note(tr(STR_CP_GPS_OFF));
         return;
@@ -174,50 +162,6 @@ static void on_more(lv_event_t *e)
 {
     (void)e;
     page_by(1);
-}
-
-/* UNLOCK: a receive-only lock let go, by the operator, touched twice on
- * the panel (cp_tune.h says which, and when that counts) */
-static void on_unlock(lv_event_t *e)
-{
-    char t[sizeof u.note];
-    unsigned long lo, hi;
-
-    (void)e;
-    switch (cp_tune_unlock(&u.unlock, xTaskGetTickCount() * portTICK_PERIOD_MS, lv_port_hand())) {
-    case CPU_NONE:
-        cp_ui_note(tr(STR_CP_NO_LOCK));
-        break;
-    case CPU_AGAIN:
-        lo = u.unlock.lo;
-        hi = u.unlock.hi;
-        if (u.unlock.what == TXG_CP_U_CHANNEL)
-            lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_CH), lo / 1000000, lo % 1000000 / 1000);
-        else if (u.unlock.what == TXG_CP_U_OLD)
-            lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_OLD), lo / 1000000, lo % 1000000 / 1000);
-        else if (u.unlock.what == TXG_CP_U_ALL)
-            lv_snprintf(t, sizeof t, "%s", tr(STR_CP_UNLOCK_ALL));
-        else
-            lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_AGAIN), lo / 1000000, lo % 1000000 / 1000,
-                        hi / 1000000, hi % 1000000 / 1000);
-        cp_ui_note(t);
-        break;
-    case CPU_MORE:
-        LOGI("code plug: a receive-only lock let go (UNLOCK), another there still");
-        cp_ui_note(tr(STR_CP_UNLOCK_MORE));
-        break;
-    case CPU_BUSY:
-        cp_ui_note(tr(STR_CP_PICK_BUSY));
-        break;
-    case CPU_HAND:
-        LOGW("code plug: UNLOCK refused, not a touch on the radio's own screen");
-        cp_ui_note(tr(STR_CP_UNLOCK_HAND));
-        break;
-    default:
-        LOGI("code plug: a receive-only lock or channel let go (UNLOCK)");
-        cp_ui_note(tr(STR_CP_UNLOCKED));
-        break;
-    }
 }
 
 /* ---- the callsign keyboard */
@@ -280,7 +224,6 @@ static void touch(int i)
     const struct cp_row *r;
     struct cp_ask q;
 
-    not_unlock();
     if (!u.have || i < 0 || i >= u.l.n)
         return;
     u.picked = i;
@@ -367,7 +310,6 @@ void cp_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(top + 64, 28, on_call, tr(STR_CP_CALL));
     key(top + 94, 28, on_near, tr(STR_CP_NEAR));
     key(top + 124, 28, on_more, tr(STR_CP_MORE));
-    key(top + 154, 28, on_unlock, tr(STR_CP_UNLOCK));
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0));
     u.built = 1;
     show_kind(CPL_ZONES);
@@ -413,8 +355,7 @@ static void draw_rows(void)
     }
 }
 
-/* the note (what a touch did, or asks); else nothing keys, or the locks not
- * saved; else the card's state, else the list's */
+/* the note (what a touch did); else the card's state, else the list's */
 static void draw_status(void)
 {
     char t[sizeof u.note];
@@ -422,8 +363,6 @@ static void draw_status(void)
 
     if (u.note[0])
         lv_snprintf(t, sizeof t, "%s", u.note);
-    else if (u.lock_says)
-        lv_snprintf(t, sizeof t, "%s", tr_id(u.lock_says));
     else if (st == CPC_NONE)
         lv_snprintf(t, sizeof t, "%s", tr(STR_CP_NO_FILE));
     else if (st == CPC_CHECKING)
@@ -440,13 +379,14 @@ static void draw_status(void)
     lv_obj_set_style_text_color(u.status, ui_c(bad ? UI_AMBER : UI_FG), 0);
 }
 
+/* the channel the radio is on; else that it is on the VFO */
 static void draw_detail(void)
 {
+    const struct sbx_cp_channel *c = cp_tune_channel();
     char t[CP_UI_NOTE];
 
-    if (u.ch.ch)
-        lv_snprintf(t, sizeof t, tr(STR_CP_PICKED), u.ch.ch, u.ch.name, u.ch.site[0] ? u.ch.site : "-",
-                    u.ch.comment);
+    if (c)
+        lv_snprintf(t, sizeof t, tr(STR_CP_PICKED), c->ch, c->name, c->site[0] ? c->site : "-", c->comment);
     else
         lv_snprintf(t, sizeof t, "%s", tr(STR_CP_NOTE));
     lv_label_set_text(u.detail, t);
@@ -479,8 +419,6 @@ static void picked(const struct sbx_cp_channel *c)
             lv_snprintf(t, sizeof t, "%s", tr(STR_CP_TRANSMITTING));
         else if (n == -3)
             lv_snprintf(t, sizeof t, "%s", tr(STR_CP_PICK_BUSY));
-        else if (n == -4)
-            lv_snprintf(t, sizeof t, tr(STR_CP_FULL), TXG_CP_LOCKS);
         else
             lv_snprintf(t, sizeof t, tr(STR_CP_CANNOT_TUNE), c->ch, c->name);
         cp_ui_note(t);
@@ -508,10 +446,10 @@ static void picked(const struct sbx_cp_channel *c)
         lv_snprintf(t, sizeof t, tr(STR_CP_TUNED_RX_PARTS), c->ch, c->name, parts);
     } else {
         lv_snprintf(t, sizeof t, tr(STR_CP_TUNED), c->ch, c->name);
-    }
-    if (ns & CPT_STILL) {
         n = lv_strlen(t);
-        lv_snprintf(t + n, sizeof t - n, "%s", tr(STR_CP_STILL));
+        if (c->tx_rule != SBX_CP_RULE_ALWAYS)
+            lv_snprintf(t + n, sizeof t - n, "%s",
+                        c->tx_rule == SBX_CP_RULE_CC_FREE ? tr(STR_CP_RULE_CC) : tr(STR_CP_RULE_FREE));
     }
     cp_ui_note(t);
     menu_ui_note(t);
@@ -519,17 +457,18 @@ static void picked(const struct sbx_cp_channel *c)
 
 void cp_ui_update(void)
 {
-    int st, card, says;
+    const struct sbx_cp_channel *c;
+    int st, card;
 
     if (!u.built)
         return;
     card = cp_card_state();
-    says = tx_guard_cp_held() ? STR_CP_HELD : cp_state_unsaved() ? STR_CP_UNSAVED : 0;
-    if (says != u.lock_says) {
-        u.lock_says = says;
+    c = cp_tune_channel();
+    if ((c ? c->ch : 0u) != u.on) {
+        u.on = c ? c->ch : 0;
         u.dirty = 1;
     }
-    if (u.note[0] && (card != CPC_READY || says) && xTaskGetTickCount() - u.note_at > pdMS_TO_TICKS(NOTE_MS)) {
+    if (u.note[0] && card != CPC_READY && xTaskGetTickCount() - u.note_at > pdMS_TO_TICKS(NOTE_MS)) {
         u.note[0] = 0;
         u.dirty = 1;
     }

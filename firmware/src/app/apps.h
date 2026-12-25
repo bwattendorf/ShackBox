@@ -69,6 +69,7 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
  * task: 1 and *@h if ShackBox came back from an app */
 void apps_back_take(void);
 int apps_back(struct handover *h);
+int apps_back_moved(void);              /* 1: it left the radio on another frequency than it found (kit_out_tuned) */
 /* What the app handed back (lib/launch.h), taken with the hand-over: a
  * frequency it left the main receiver on is in apps_back's hand-over (if
  * the radio can tune there); its line for the screen here, once ("" none;

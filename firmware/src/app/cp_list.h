@@ -80,7 +80,14 @@ int cp_list_take_channel(struct sbx_cp_channel *out);
 /* the page closed: a question under way dropped, an answer let go */
 void cp_list_cancel(void);
 
-/* the remote task, between transfers */
+/* one channel, beside the page's questions (cp_tune.c, coming back to it):
+ * number @ch asked for at the first call; CPL_BUSY until known (the file
+ * still being checked too), then CPL_DONE and *@out, CPL_NOPLUG (no code
+ * plug) or CPL_FAULT (not in it), once. The GUI task */
+int cp_list_one(uint16_t ch, struct sbx_cp_channel *out);
+void cp_list_one_cancel(void);
+
+/* the remote task, between transfers, after cp_card_poll */
 void cp_list_poll(void);
 
 /* a channel as a row: "  4 Q1RPT REF       145.1300 DV  -0.600"; the

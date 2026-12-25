@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2754 strings, 52720 bytes (the same text kept once) */
+/* 2747 strings, 51985 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2297,7 +2297,7 @@ const char lang_en_pool[] =
     "No GPS fix yet: no nearest list" "\0"
     "Callsign or its first letters (empty: all)" "\0"
     "CH %u %s; site %s. %s" "\0"
-    "Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit." "\0"
+    "On the VFO. Touch a zone to open it, a channel to pick it. A code plug never widens the band plan, the power or Transmit." "\0"
     "Tuned CH %u %s" "\0"
     "Tuned CH %u %s: receive only (its TX is off)" "\0"
     "The radio cannot receive CH %u %s" "\0"
@@ -2308,21 +2308,14 @@ const char lang_en_pool[] =
     "narrow FM" "\0"
     "D-STAR repeater shift (not ready in ShackBox)" "\0"
     "CH %u %s: receive only, not set: %s" "\0"
-    "; still receive only (UNLOCK releases it)" "\0"
     "The radio is still tuning to the last pick: touch it again" "\0"
-    "UNLOCK" "\0"
-    "Nothing locked" "\0"
-    "Receive only: %lu.%03lu to %lu.%03lu MHz. Touch UNLOCK again to release it" "\0"
-    "Channel on %lu.%03lu MHz: it sends only as the code plug says. Touch UNLOCK again to release it" "\0"
-    "No transmit on any frequency now. Touch UNLOCK again to release that; the receive-only channels that are known stay" "\0"
-    "UNLOCK works only from the radio's own screen" "\0"
-    "Released. The transmit rules still apply" "\0"
-    "Released, but another receive-only range is still here. UNLOCK again" "\0"
-    "No transmit: the receive-only list on the card is missing, old or unreadable. MENU > DIGITAL > CODE PLUG, then UNLOCK twice" "\0"
-    "Receive-only list NOT SAVED: the card did not take it. Trying again. Check the card before switching off" "\0"
-    "Channel on %lu.%03lu MHz, picked long ago: its shift and tone are not known any more. Touch UNLOCK again to release it" "\0"
-    "%d receive-only channels are locked: release one with UNLOCK before picking another" "\0"
-    "Not while transmitting: pick it again after" "\0";
+    "Not while transmitting: pick it again after" "\0"
+    "CH %u" "\0"
+    "CH %u %s" "\0"
+    "CH %u %s: receive only" "\0"
+    "CH %u is not in the code plug any more, or was changed: on the VFO" "\0"
+    "; transmits only when the channel is free" "\0"
+    "; transmits only when its color code is free" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2552,9 +2545,8 @@ const uint16_t lang_en_at[STR_N] = {
     50468, 50495, 50534, 50550, 50550, 50554, 50593, 50601, 50641, 50647, 50683, 50687,
     50726, 50731, 50772, 50781, 50822, 50829, 50876, 50882, 5986, 16003, 29276, 50887,
     50910, 50923, 50931, 50950, 36544, 50967, 51036, 51064, 51089, 51111, 51124, 51156,
-    51189, 51229, 51261, 51304, 51326, 51436, 51451, 51496, 51530, 51544, 15036, 51550,
-    51573, 51586, 51596, 51642, 51678, 51720, 51779, 51786, 51801, 51876, 51972, 52088,
-    52134, 52175, 52244, 52368, 52473, 52592, 52676,
+    51189, 51229, 51261, 51304, 51326, 51448, 51463, 51508, 51542, 51556, 15036, 51562,
+    51585, 51598, 51608, 51654, 51690, 51749, 51793, 51799, 51808, 51831, 51898, 51940,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2901,7 +2893,6 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xb5d7dfe8, 0xc3f692d5, 0x22008abb, 0x2c324d60, 0x8de4896b, 0xcc07da73, 0x7af59e71, 0xc57183e9,
     0x22ffa4d8, 0xfb0ee980, 0x2a340646, 0xe85c4133, 0x8e13b270, 0x64d9daca, 0x07b5456f, 0xe92ce0fb,
     0x06b3cd73, 0x30396b8e, 0x5ca7629b, 0xb2905a2f, 0x0efb70f4, 0x7259de90, 0x6870577e, 0x2c198add,
-    0x5a98e8c7, 0xd9b8b1c2, 0xa5ae9b97, 0x943d85b7, 0x5117d67e, 0xcd130a63, 0x0cae761a, 0x1ea27d28,
-    0x580d39e7, 0x489659cf, 0xbd45da15, 0xabf0e722, 0x4b225e1d, 0x4f3e3e94, 0x071df537, 0xd2393de9,
-    0x64d55a66, 0x19f5e05b,
+    0x5a98e8c7, 0xd9b8b1c2, 0xa5ae9b97, 0x5117d67e, 0x19f5e05b, 0xb26c2976, 0xe4b375f0, 0x8c0f44f9,
+    0xc341e009, 0x6bc0edac, 0xfd9417dc,
 };

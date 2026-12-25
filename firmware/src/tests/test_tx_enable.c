@@ -18,16 +18,6 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 #include "../lib/app_image.c"
 #include "../lib/handover.c"
 
-/* cp_state.c's, tests/test_cp_state.c's: the card's locks and channels */
-static struct tx_guard_cp_saved on_card, room;
-int cp_state_load(const struct settings *s)
-{
-    (void)s;
-    tx_guard_cp_room(&room);
-    tx_guard_cp_put(&on_card);
-    return 0;
-}
-
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
 
 /* every source there is, and two numbers that are none */
@@ -742,43 +732,44 @@ static void handover_carry(void)
     CHECK_EQ(TX_CARRY_FPGA, HANDOVER_TX_FPGA);
     CHECK_EQ(TX_CARRY_CP, HANDOVER_TX_CP);
 
-    /* a code plug's receive-only channel in ShackBox (tx_guard_cp_deny):
-       refused in the app from its start, Transmit carried ON or not */
+    /* on a code plug channel in ShackBox: Transmit is carried ON only into
+       an app that has been told of the channel (app/cp_kit.c cp_kit_load,
+       here tx_guard_cp_put; tests/test_cp_kit.c), and it is held to it */
     {
-        const struct tx_guard_cp_ch c = { MHZ(146.80), MHZ(145.80), 0x80000000u, RADIO_FM };
+        struct tx_guard_cp_ch c = { .hz = MHZ(146.58), .mode = RADIO_FM, .rx_only = 1 };
 
         fresh(1);
-        tx_guard_cp_room(&room);
         CHECK_EQ(tx_enable_carry() & TX_CARRY_CP, 0);
-        tx_guard_cp_deny(MHZ(146.58), RADIO_FM);
-        tx_guard_cp_channel(&c);
+        tx_guard_cp_put(&c);
         CHECK_EQ(tx_enable_carry(), TX_CARRY_ON | TX_CARRY_CP);
-        memset(&s, 0, sizeof s);
-        tx_guard_cp_get(&on_card);
         CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
         CHECK_EQ(handover_set_tx(&h, tx_enable_carry()), 0);
-        app_start(&h, &s);
-        CHECK_EQ(tx_guard_enabled(), 1);
+        fresh(0);
+        tx_guard_cp_put(&c);
         tx_guard_set_dial(MHZ(146.58));
+        tx_enable_load_carried(&s, handover_tx_take(&h));
+        CHECK_EQ(tx_guard_enabled(), 1);
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.58), RADIO_FM, 0), TXG_CP_RX_ONLY);
-        tx_guard_cp_sends(c.id);
-        tx_guard_set_dial(MHZ(146.80));         /* the channel: its TX, nothing else */
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(145.80), RADIO_FM, 0), TXG_OK);
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.80), RADIO_FM, 0), TXG_CP_RX_ONLY);
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.20), RADIO_FM, 0), TXG_CP_RX_ONLY);
-        tx_guard_set_dial(MHZ(146.52));
+        tx_guard_set_dial(MHZ(146.52));         /* off it, his settings not back yet, then back */
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_CP_WAIT);
+        tx_guard_cp_left();
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
-        /* the card's not read in the app: it knows of locks it does not
-           have, so nothing keys; with none in ShackBox it is as before */
-        memset(&on_card, 0, sizeof on_card);
+        /* the app not told of it (the block lost): a plain frequency there,
+           a receive-only one too: Transmit OFF */
+        CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
         CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON | TX_CARRY_CP), 0);
         app_start(&h, &s);
-        tx_guard_set_dial(MHZ(146.52));
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_CP_RX_ONLY);
-        CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON), 0);
+        CHECK_EQ(tx_guard_enabled(), 0);
+        CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.58), RADIO_FM, 0), TXG_TX_OFF);
+        CHECK_EQ(handover_put(&h, MHZ(146.58), RADIO_FM + 1, 0, "XARA.BIN", 0), 0);
+        CHECK_EQ(handover_set_tx(&h, TX_CARRY_ON), 0);  /* on the VFO: as ever */
         app_start(&h, &s);
+        CHECK_EQ(tx_guard_enabled(), 1);
         tx_guard_set_dial(MHZ(146.52));
         CHECK_EQ(tx_guard_may_key(TXG_SRC_ASKED, MHZ(146.52), RADIO_FM, 0), TXG_OK);
+        /* ShackBox's own start, whatever was before: OFF */
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_enabled(), 0);
     }
 }
 

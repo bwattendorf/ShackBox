@@ -97,7 +97,10 @@ void voice_radio_poll(void)
                 radio_mode_keep(mode, f, a);
                 if (mode == radio.mode && radio.rx) {
                     if (f >= 0 && f != radio.filter)
+                    {
                         radio_filter(f);
+                        radio_cp_hand = 1;      /* FM's width: a code plug channel's until the next pick */
+                    }
                     if (a >= 0 && a != radio.agc)
                         radio_agc(a);
                 }

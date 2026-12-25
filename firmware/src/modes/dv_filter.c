@@ -83,6 +83,16 @@ void dvf_heard_code(int mode, int code)
         h->code = code;
         h->seen++;
     }
+    if (h)
+        h->codes++;                     /* after the code: dvf_dmr_codes */
+}
+
+uint32_t dvf_dmr_codes(int *cc)
+{
+    uint32_t n = ((volatile struct dv_heard *)&dv_heard[DVF_DMR])->codes;
+
+    *cc = dv_heard[DVF_DMR].code;
+    return n;
 }
 
 void dvf_heard_ts(int ts)

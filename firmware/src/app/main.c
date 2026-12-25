@@ -58,8 +58,8 @@
 #include "cp_card.h"
 #include "cp_call.h"
 #include "cp_list.h"
-#include "cp_state.h"
 #include "cp_tune.h"
+#include "dv_filter.h"
 #include "dvdir_card.h"
 #include "hs_card.h"
 #include "call_log.h"
@@ -201,9 +201,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
     int turned_now = 0;
 
     for (;;) {                          /* the panel's, then the console's */
-        int hand = input_get(&e);
-
-        if (hand)
+        if (input_get(&e))
             tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
         else if (!ui_inject_get(&e))
             break;
@@ -226,7 +224,7 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             if (e.id != TOUCH_MOVE && !wifi_ui_typing_secret())    /* nor where */
                 log_write(LOG_DEBUG, "input", "%s %u, %u", input_name(&e), e.x, e.y);
             lv_label_set_text_fmt(key, "Key:  %s  %u, %u", input_name(&e), e.x, e.y);
-            lv_port_touch(e.id != TOUCH_UP, e.x, e.y, hand);
+            lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
             break;
         }
     }
@@ -557,7 +555,6 @@ void app_switch_off(void)
     charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
     if (!remote_busy()) {               /* not with the card mid-write */
-        cp_state_saved();               /* a code plug pick or an UNLOCK just made; not taken: the settings say so */
         settings_save();
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
@@ -580,8 +577,7 @@ void app_switch_off(void)
  * what was said until then */
 void app_leaving(void)
 {
-    cp_tune_close();                    /* no code plug pick or UNLOCK in the seconds this takes */
-    cp_state_saved();                   /* one just made; not taken: the settings say so */
+    cp_tune_close();                    /* no code plug pick in the seconds this takes */
     settings_save();
     hotspot_off_wait(1000);             /* the reflector told: unlinked */
     wifi_leave_wait(3000);
@@ -626,7 +622,8 @@ static void power_task(void *arg)
 static int put_dials(struct settings *s, void *arg)
 {
     (void)arg;
-    radio_ui_remember(s);               /* the station, its mode, its band key */
+    if (tx_guard_cp_vfo())
+        radio_ui_remember(s);           /* the station, its mode, its band key: the VFO's */
     s->af = radio.volume;
     s->bt_af = (uint8_t)radio.bt_volume;
     s->rf = radio.rf_gain;
@@ -668,6 +665,7 @@ static void dsp_task(void *arg)
 
     }
     radio_tx_check = menu_ui_tx_missing;        /* who we are (SET > DV My Station) */
+    radio_dmr_cc = dvf_dmr_codes;               /* a code plug channel's COLOR CODE FREE */
     radio_tx_dv = cp_tune_sends;                /* what a DV key-up sends, for a code plug channel's */
     /* Open705's FPGA (FPGATEST.BIN) when SET > Function > FPGA says so and
      * it is on the card, else stock's; and stock's if ours does not start:
@@ -763,8 +761,9 @@ static void dsp_task(void *arg)
             int mode = radio_ui_start_mode();
 
             /* back from an app: the frequency and mode left (the settings
-               have them too, unless their save failed) */
-            if (apps_back(&h) && radio_can_tune(h.hz) && h.mode && radio_mode_ok(h.mode - 1, h.hz)) {
+               have them too, unless their save failed); a code plug channel
+               is picked again from the VFO (cp_tune.h) */
+            if (apps_back(&h) && !cp_tune_homing() && radio_can_tune(h.hz) && h.mode && radio_mode_ok(h.mode - 1, h.hz)) {
                 hz = h.hz;
                 mode = h.mode - 1;
             }
@@ -807,7 +806,8 @@ static void dsp_task(void *arg)
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
             dv_send_badge();            /* the auto reply's ON badge, on every screen */
-            if (radio.hz && (s.hz != radio.hz || s.mode != radio.mode + 1 || s.af != radio.volume ||
+            /* a code plug channel's frequency is not the VFO's (cp_tune.h) */
+            if (radio.hz && ((tx_guard_cp_vfo() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
                              s.dup_dir != duplex_dir_saved() || !s.rx_saved))
@@ -850,7 +850,8 @@ static void card_ready(void)
     duplex_load(&s);                    /* FM/DV duplex: DUP-/DUP+, Auto Repeater, the offsets (duplex.h);
                                            after the region (Auto's default is the US band plan's) */
     txfreq_load(&s);                    /* dTX and SPLIT, OFF unless saved (txfreq.h) */
-    cp_state_load(&s);                  /* a code plug's receive-only locks and channels, as saved (cp_state.h) */
+    cp_tune_load(&s, apps_back_moved());        /* the code plug channel the radio was on: nothing keys until it is
+                                           picked again, or known gone (cp_tune.h) */
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));    /* SET > Function > Busy Lockout, OFF unless saved */
 #ifdef SBX_RX800
     rx800_load(s.rx800_on);             /* SET > Function > 800 MHz RX: OFF unless saved (rx800.h) */
@@ -889,7 +890,7 @@ static void card_poll(void)
     cp_card_poll();                     /* CODEPLUG.BIN: a new one opened and checked, a part a turn (cp_card.h) */
     cp_call_poll();                     /* the callers asked of the code plug (cp_call.h) */
     cp_list_poll();                     /* MENU > DIGITAL > CODE PLUG: its lists, when asked (cp_list.h) */
-    cp_tune_watch();                    /* a code plug's receive-only lock saved when it changes (cp_tune.h) */
+    cp_tune_open();                     /* still here: no other program started (cp_tune.h) */
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
     dvdir_card_poll();                  /* DV GW SETUP's LIST: DVDIR.BIN while the page is open (dvdir_card.h) */
     call_log_poll();

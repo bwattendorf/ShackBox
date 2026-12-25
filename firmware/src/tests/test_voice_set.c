@@ -12,6 +12,7 @@
 #include "lib.h"
 #include "radio.h"
 #include "settings.h"
+volatile int radio_cp_hand;             /* radio.c's: a change by hand on a code plug channel */
 #include "../app/voice_set.c"
 #include "../apps/dpmr/dpmr_cfg.c"
 #include "../app/voice_radio.c"
@@ -377,11 +378,11 @@ static void test_requests(void)
     }
 }
 
-/* a code plug pick's lock and another page's byte, saved by another task
+/* a code plug pick's channel and another page's byte, saved by another task
  * between this poll's look at the settings and its save: both stay */
 static void pick_saved(void)
 {
-    set.cp_mark = CP_MARK_SAVED;
+    set.cp_ch = 300;
     set.split_hz = 14205000;
 }
 
@@ -394,16 +395,16 @@ static void test_other_saves_stay(void)
     voice_radio_poll();                 /* the filter tracked */
     CHECK(!other);
     CHECK_EQ(set.vs_filter[RADIO_USB], 5);
-    CHECK_EQ(set.cp_mark, CP_MARK_SAVED);
+    CHECK_EQ(set.cp_ch, 300);
     CHECK_EQ(set.split_hz, 14205000);
-    set.cp_mark = 0;
+    set.cp_ch = 0;
     set.split_hz = 0;
     other = pick_saved;
     voice_set_req = VOICE_REQ(VOICE_REQ_AGC, RADIO_USB, RADIO_AGC_FAST);
     voice_radio_poll();                 /* the page's request */
     CHECK(!other);
     CHECK_EQ(set.vs_agc[RADIO_USB], RADIO_AGC_FAST + 1);
-    CHECK_EQ(set.cp_mark, CP_MARK_SAVED);
+    CHECK_EQ(set.cp_ch, 300);
     CHECK_EQ(set.split_hz, 14205000);
 }
 

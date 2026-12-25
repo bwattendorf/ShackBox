@@ -46,17 +46,13 @@ static uint32_t now_ms(void)
  * and LVGL reads them one by one (continue_reading); moves only update the
  * last entry. Both sides run in the gui task. */
 #define TOUCH_QUEUE 8
-static struct touch_state { int pressed; int32_t x, y; int hand; } pointer, queue[TOUCH_QUEUE];
+static struct touch_state { int pressed; int32_t x, y; } pointer, queue[TOUCH_QUEUE];
 static int queued;
 
 static void read_pointer(lv_indev_t *indev, lv_indev_data_t *data)
 {
     if (queued) {
-        /* by a hand from its press to its end, or not at all */
-        int hand = queue[0].hand && (!pointer.pressed || pointer.hand);
-
         pointer = queue[0];
-        pointer.hand = hand;
         for (int i = 1; i < queued; i++)
             queue[i - 1] = queue[i];
         queued--;
@@ -67,17 +63,10 @@ static void read_pointer(lv_indev_t *indev, lv_indev_data_t *data)
     data->continue_reading = queued > 0;
 }
 
-int lv_port_hand(void)
+void lv_port_touch(int pressed, int x, int y)
 {
-    return pointer.hand;
-}
+    struct touch_state t = { pressed, x, y };
 
-void lv_port_touch(int pressed, int x, int y, int hand)
-{
-    struct touch_state t = { pressed, x, y, hand };
-
-    if (queued && (queue[queued - 1].pressed == pressed || queued == TOUCH_QUEUE))
-        t.hand = hand && queue[queued - 1].hand;    /* it takes that one's place */
     if (queued && queue[queued - 1].pressed == pressed)
         queue[queued - 1] = t;          /* a move: the newest place */
     else if (queued < TOUCH_QUEUE)

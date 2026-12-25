@@ -58,10 +58,12 @@ uint32_t duplex_offset_max(int band);
 
 /* -- the operator's settings (any task; not saved here: the callers keep
  * them in the settings with duplex_store) */
-void duplex_set(int dir);               /* DUP_*; anything else SIMPLEX, by hand: a code plug channel's own
-                                           shift does not come back over it (a key-up there is refused as
-                                           not the channel's, tx_guard.h) until duplex_clear or a REV */
+void duplex_set(int dir);               /* DUP_*; anything else SIMPLEX, by hand: on a code plug channel, talk
+                                           around: its own shift off, a key-up on its RX frequency (tx_guard.h
+                                           tx_guard_cp_around), until duplex_clear, another direction or the
+                                           next pick */
 void duplex_clear(void);                /* SIMPLEX, nothing chosen by hand (a code plug pick) */
+int duplex_by_hand(void);               /* 1: SIMPLEX by duplex_set */
 int duplex_get(void);                   /* the DUP setting (not the Auto Repeater's) */
 /* @band's offset, Hz: 0 done, -1 refused (no such band, under 1 kHz,
  * not whole kHz, over duplex_offset_max), nothing changed. 0 Hz: back to
@@ -108,12 +110,10 @@ int duplex_src_ok(int src);
 int duplex_dir_at(int mode, uint32_t hz, int *from_auto);
 
 /* A code plug channel's own shift (tx_guard.h tx_guard_cp_at): on a
- * channel picked, duplex_dir_at and duplex_offset_at give the channel's, in
- * any mode, and never the band's or the Auto Repeater's; on the last one's
- * input, simplex. The operator's own settings above never change from a
- * pick. A direction set by hand (REV too) is the operator's there, and
- * tx_guard refuses a key-up it would send anywhere but on the channel's TX
- * frequency. */
+ * channel, duplex_dir_at and duplex_offset_at give the channel's, in any
+ * mode, and never the band's or the Auto Repeater's. The operator's own
+ * offsets above never change from a pick. DUP- or DUP+ by hand on a channel
+ * with another shift: tx_guard refuses the key-up. */
 /* the offset a key-up from @hz uses: the channel's there, else the band's */
 uint32_t duplex_offset_at(uint32_t hz);
 
@@ -136,7 +136,8 @@ void duplex_plan(int src, int mode, uint32_t shown, uint32_t rx_hz, struct duple
 /* REV, the input checked: where to tune to listen on the repeater's input
  * from its output @hz in @mode, and the direction that then transmits on
  * the output (DUP- at 146.940 -> 146.340 DUP+). 0 and *@to, *@dir set;
- * -1 not in duplex there (nothing to swap) or it would leave the band. */
+ * -1 not in duplex there (nothing to swap), it would leave the band, or on a
+ * code plug channel (tuning leaves it: XFC held listens there). */
 int duplex_reverse(int mode, uint32_t hz, uint32_t *to, int *dir);
 /* REV's direction set with the tuning to @to: SIMPLEX when @dir is what
  * @to has of itself (the Auto Repeater, a code plug channel), so REV twice
@@ -152,7 +153,6 @@ void duplex_set_reverse(int mode, uint32_t to, int dir);
  * included) reads as the band's default */
 #define DUP_SAVED_MINUS    0xD1
 #define DUP_SAVED_PLUS     0xD2
-#define DUP_SAVED_HAND     0xD3         /* SIMPLEX chosen by hand (an older build reads it as SIMPLEX) */
 #define DUP_AUTO_SAVED_OFF 0xA0
 #define DUP_AUTO_SAVED_ON  0xA1
 void duplex_load(const struct settings *s);

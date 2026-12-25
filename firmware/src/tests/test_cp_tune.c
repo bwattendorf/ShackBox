@@ -1,28 +1,24 @@
-/* A code plug channel picked (app/cp_tune.c): the golden own.bin's
- * channels (made-up data) through the library's PC build, each set
- * through the radio's own setters (duplex.c, txfreq.c, tone_sql.c,
- * dv_tx.c, dv_filter.c, dv_cs.c: the real ones), and tx_guard.c (the real
- * one) deciding every key-up after the pick, from where the radio IS
- * (radio.hz, as radio.c radio_tx_freq works it out), the radio task's
- * request handling played by radio_turn() as radio_poll does it:
+/* A code plug channel (app/cp_tune.c): the golden own.bin's channels
+ * (made-up data) through the library's PC build, each set through the
+ * radio's own setters (duplex.c, txfreq.c, tone_sql.c, dv_tx.c,
+ * dv_filter.c, dv_cs.c, dr.c: the real ones), and tx_guard.c (the real
+ * one) deciding every key-up from where the radio IS (radio.hz, as radio.c
+ * radio_tx_freq works it out). radio_turn() plays the radio task's part as
+ * radio.c radio_poll does it (tools/test_tx_paths.py holds that text):
  *   - Transmit stays OFF at power-on, whatever is picked;
- *   - a receive-only channel (TX off, or a part the radio cannot send) is
- *     refused at every key-up there, as wide as its mode, whatever tunes
- *     the radio there and whatever is picked after it, a restart and an
- *     app too, until UNLOCK; a full list never lets one go;
- *   - on any other channel a key-up goes out on the channel's TX
- *     frequency, with its DV codes, or not at all, whatever the source;
- *   - a request refused or overtaken: every key-up refused until what the
- *     pick had set is put back;
- *   - every key-up is refused while a pick is under way;
- *   - no pick while a transmission is under way or asked;
- *   - a channel whose TX is outside the band plan is refused there
- *     (TXG_OUT_OF_BAND): the code plug never widens a band edge;
- *   - the operator's offsets, SPLIT frequency and Auto Repeater never
- *     change from a pick;
- *   - the power cap is not touched; everything saved through
- *     settings_update, the locks and channels in CPLOCKS.BIN
- *     (app/cp_state.c, the real one) at once. */
+ *   - on a channel a key-up goes out as the channel says or not at all,
+ *     whatever the source; a receive-only one never, whatever is changed;
+ *   - off it, however, the operator's own settings are back as one whole
+ *     step, the frequency kept, the mode the source's or his own; no
+ *     key-up sees one's frequency with the other's settings; back on its
+ *     frequency by the dial: his VFO, under every other rule;
+ *   - another channel from a channel keeps the VFO's settings, not the
+ *     first one's; what is changed by hand is the channel's until then;
+ *   - a pick refused, overtaken or not possible leaves all as it was;
+ *   - the settings file never has a channel's values, at any moment;
+ *   - a start comes back to the same channel, or to the VFO and says so,
+ *     nothing keying until then;
+ *   - the band plan, the power cap and Busy Lockout as without one. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
@@ -38,12 +34,7 @@
 #include "dv_filter.h"
 #include "dv_cs.h"
 #include "shackbox_codeplug.h"
-#include "cp_state.h"
 #include "dr.h"
-#include "errors.h"
-#include "fat.h"
-#include "remote.h"
-#include "sd_paths.h"
 #include "../app/cp_tune.c"
 
 #define MHZ(x) ((uint32_t)((x) * 1000000.0 + 0.5))
@@ -56,15 +47,13 @@ volatile uint32_t radio_want_hz;
 volatile int radio_want_mode = -1, radio_want_filter = -1;
 volatile unsigned radio_want_seq;
 volatile int radio_want_tx, radio_tx_hold;
+volatile int radio_cp_hand;
+void (*volatile radio_cp_leave)(void);
+void (*volatile settings_card)(struct settings *s);
 static int requests, can_tune = 1, can_set = 1, fm_filters = 3;
+static uint8_t mode_f[RADIO_MODES];     /* the filter each mode keeps */
 static struct settings saved;
 static int held, updates, sets;
-/* the card: CPLOCKS.BIN alone (app/cp_state.c, the real one, writes it) */
-static uint8_t card[32768];
-static uint32_t card_n;
-static int card_err, card_writes;
-uint32_t ic705_dir = 2;
-static uint32_t ms = 100000;            /* UNLOCK's clock */
 static const struct gen_tx_mode *gen_now;
 static const char gen_dummy;
 
@@ -89,6 +78,30 @@ int radio_mode_ok(int mode, uint32_t hz)
 int radio_filter_count(int mode)
 {
     return mode == RADIO_FM ? fm_filters : 0;
+}
+
+int radio_filter_ok(int mode, int f)
+{
+    return mode == RADIO_FM && f >= 0 && f < 3;
+}
+
+int radio_mode_filter(int mode)
+{
+    return mode_f[mode];
+}
+
+void radio_mode_keep(int mode, int f, int agc)
+{
+    (void)agc;
+    if (f >= 0)
+        mode_f[mode] = (uint8_t)f;
+}
+
+void radio_filter(int f)                /* the mode the radio is in: the DSP's too */
+{
+    CHECK_EQ(radio.mode, RADIO_FM);
+    mode_f[RADIO_FM] = (uint8_t)f;
+    radio.filter = f;
 }
 
 const struct gen_tx_mode *gen_tx_now(void)
@@ -118,66 +131,14 @@ void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
         updates++;
 }
 
-int settings_unread(void)
+/* the settings file as it would be written now (settings.c settings_save) */
+static struct settings on_card(void)
 {
-    return 0;
-}
+    struct settings s = saved;
 
-void settings_cp_mark(int on)
-{
-    saved.cp_mark = on ? CP_MARK_SAVED : 0;
-}
-
-void settings_cp_seq(uint32_t seq, int soon)
-{
-    (void)soon;
-    saved.cp_seq = seq;
-}
-
-int fat_find_in(uint32_t dir, const char *name, int want_dir, uint32_t *cluster, uint32_t *size)
-{
-    CHECK_EQ(dir, 2);
-    CHECK_STR(name, SDP_CP_STATE);
-    *cluster = 9;
-    *size = card_n;
-    return card_n ? 0 : E_NOFILE;
-}
-
-int fat_load(uint32_t cluster, uint32_t size, uint8_t *dest, uint32_t room)
-{
-    CHECK(size <= room);
-    memcpy(dest, card, size);
-    return 0;
-}
-
-int fat_write(uint32_t dir, const char *name, const uint8_t *data, uint32_t size, uint16_t date, uint16_t time)
-{
-    CHECK_EQ(dir, 2);
-    CHECK_STR(name, SDP_CP_STATE);
-    CHECK(size <= sizeof card);
-    if (card_err)
-        return card_err;
-    memcpy(card, data, card_n = size);
-    card_writes++;
-    return 0;
-}
-
-int fat_done(int r)
-{
-    return r;
-}
-
-/* what the card holds */
-static struct tx_guard_cp_saved on_card(void)
-{
-    struct tx_guard_cp_saved v;
-
-    memset(&v, 0, sizeof v);
-    if (card_n) {
-        CHECK_EQ(card_n, 20 + sizeof v);
-        memcpy(&v, card + 20, sizeof v);
-    }
-    return v;
+    if (settings_card)
+        settings_card(&s);
+    return s;
 }
 
 /* radio.c set_at: the radio there */
@@ -185,21 +146,68 @@ static void set_at(uint32_t hz, int mode)
 {
     radio.hz = hz;
     radio.mode = mode;
+    radio.filter = mode == RADIO_FM ? mode_f[RADIO_FM] : 0;
     tx_guard_set_dial(hz);
 }
 
-/* radio.c radio_poll's request handling, a turn of the radio task */
+/* radio.c cp_id_now, and cp_sends_now */
+static uint32_t id_now(int src)
+{
+    if (radio.mode == RADIO_FM)
+        return tone_tx_id(&radio_tone, radio.filter != 0, 0);
+    return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) ? cp_tune_sends(radio.mode, src) : 0;
+}
+
+static int last_src;
+static void sends(int src)
+{
+    struct tx_guard_cp_ch c;
+
+    last_src = src;
+    if (tx_guard_cp_on(&c))
+        tx_guard_cp_sends(id_now(src));
+}
+
+/* radio.c cp_poll */
+static void cp_poll(void)
+{
+    if ((tx_guard_cp_away() || tx_guard_cp_failed()) && radio_cp_leave) {
+        radio_cp_leave();
+        tx_guard_cp_left();
+    }
+    if (radio_cp_hand) {
+        radio_cp_hand = 0;
+        tx_guard_cp_hand(radio.mode, id_now(TXG_SRC_MIC));
+    }
+}
+
+/* radio.c radio_poll's part, a turn of the radio task; @between called at
+ * each place the GUI task could come in */
+static void (*between)(void);
+static void gap(void)
+{
+    if (between)
+        between();
+}
+
+static unsigned done;                   /* radio.c's: the last request handled */
 static void radio_turn(void)
 {
-    static unsigned done;
-
     if (radio_want_seq != done) {
+        struct tx_guard_cp_ch c;
         uint32_t hz;
         int mode;
 
         done = radio_want_seq;
         hz = radio_want_hz;
-        mode = radio_want_mode >= 0 ? radio_want_mode : radio.mode;
+        mode = radio_want_mode;
+        if (mode < 0) {
+            mode = tx_guard_cp_back_mode(hz, radio.mode);
+            if (!radio_mode_ok(mode, hz))
+                mode = radio.mode;
+        } else if (tx_guard_cp_on(&c) && hz == c.hz && mode != c.mode) {
+            radio_cp_hand = 1;
+        }
         if (hz != radio.hz || mode != radio.mode) {
             if (can_set)
                 set_at(hz, mode);
@@ -208,13 +216,23 @@ static void radio_turn(void)
                 radio_want_mode = radio.mode;
             }
         }
-        if (radio_want_filter >= 0 && radio.mode == RADIO_FM)
-            radio.filter = radio_want_filter;   /* after the mode, as radio_poll */
+        gap();
         tx_guard_cp_tuned(done);
+        gap();
     }
+    if (tx_guard_cp_away() || tx_guard_cp_failed())
+        cp_poll();
+    gap();
+    if (radio_want_filter >= 0) {
+        if (radio.mode == RADIO_FM)
+            radio_filter(radio_want_filter);
+        radio_want_filter = -1;
+    }
+    gap();
+    cp_poll();
 }
 
-/* the operator tunes by hand (the dial, a page, the console): a request */
+/* the operator tunes: a request; @mode -1 none asked (the dial, a band key, CI-V) */
 static void tune(uint32_t hz, int mode)
 {
     radio_request(hz, mode);
@@ -257,6 +275,27 @@ static struct sbx_cp_channel ch(int n)
     return c;
 }
 
+/* cp_list.c's one channel (tests/test_cp_list.c), from what is in the "card" */
+static struct sbx_cp_channel plug[4];
+static int plug_state = CPL_DONE, one_asked, one_cancelled;
+int cp_list_one(uint16_t n, struct sbx_cp_channel *out)
+{
+    one_asked++;
+    if (plug_state != CPL_DONE)
+        return plug_state;
+    for (unsigned i = 0; i < sizeof plug / sizeof plug[0]; i++)
+        if (plug[i].ch == n) {
+            *out = plug[i];
+            return CPL_DONE;
+        }
+    return CPL_FAULT;
+}
+
+void cp_list_one_cancel(void)
+{
+    one_cancelled++;
+}
+
 /* @c picked, the radio's turn after: what was not set (0xFFFF refused) */
 static unsigned pick_c(const struct sbx_cp_channel *c)
 {
@@ -264,7 +303,6 @@ static unsigned pick_c(const struct sbx_cp_channel *c)
 
     CHECK_EQ(cp_tune(c, &ns), 0);
     radio_turn();
-    cp_tune_watch();                    /* the remote task's turn */
     return ns;
 }
 
@@ -289,6 +327,30 @@ static struct sbx_cp_channel made(uint32_t rx, uint32_t tx, int mode)
     return c;
 }
 
+/* an FM channel, its tone sent @dhz (0 none) */
+static struct sbx_cp_channel fm_tone(uint32_t rx, uint32_t tx, int dhz)
+{
+    struct sbx_cp_channel c = made(rx, tx, RADIO_FM);
+
+    if (dhz) {
+        c.tx_sq_kind = SBX_CP_SQ_TONE;
+        c.tx_sq_value = (uint16_t)dhz;
+    }
+    return c;
+}
+
+/* a D-STAR channel to @ur through @r1, @r2 ("" simplex) */
+static struct sbx_cp_channel dstar(uint32_t rx, uint32_t tx, const char *ur, const char *r1, const char *r2)
+{
+    struct sbx_cp_channel c = made(rx, tx, RADIO_DV);
+
+    c.dest_kind = SBX_CP_KIND_CALL;
+    format(c.dest_text, sizeof c.dest_text, "%s", ur);
+    format(c.rpt1, sizeof c.rpt1, "%s", r1);
+    format(c.rpt2, sizeof c.rpt2, "%s", r2);
+    return c;
+}
+
 /* where a key-up by @src would transmit from where the radio is, as
  * radio.c radio_tx_freq: TXF_OK and *@tx, or why not */
 static int tx_freq(int src, uint32_t *tx)
@@ -301,16 +363,6 @@ static int tx_freq(int src, uint32_t *tx)
         d.ok = 1;
     }
     return txfreq_plan(src, radio.mode, radio.hz, d.tx_hz, radio.rit, tx);
-}
-
-/* what a key-up by @src would send, to tx_guard, as radio.c cp_sends_now */
-static int last_src;
-static void sends(int src)
-{
-    last_src = src;
-    if (tx_guard_cp_asks())
-        tx_guard_cp_sends(radio.mode == RADIO_FM ? tone_tx_id(&radio_tone, radio.filter != 0, 0)
-                          : src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) ? cp_tune_sends(radio.mode, src) : 0);
 }
 
 /* a key-up by @src: tx_guard's word as radio.c tx_poll asks it (Transmit
@@ -354,7 +406,7 @@ static uint32_t tx_now(void)
 static int cuts(uint32_t tx)
 {
     sends(last_src);
-    return tx_guard_cp_refuses(tx, radio.mode, 0);
+    return tx_guard_cp_why(tx, radio.mode, 0);
 }
 
 /* a D-STAR field of the settings as text */
@@ -369,190 +421,635 @@ static const char *cs8(const char *f)
     return t[k];
 }
 
-/* UNLOCK touched twice, a second apart, on a page just opened: the last answer */
-static int unlock(void)
+/* the settings of own[] as text, to compare; the channel's number not */
+#define OWN_N 200
+static void own_of(const struct settings *s, uint8_t *b)
 {
-    struct cp_unlock u = { 0, 0, 0, 0 };
-    int r = cp_tune_unlock(&u, ms += 10000, 1);
+    unsigned n = 0;
 
-    return r == CPU_AGAIN ? cp_tune_unlock(&u, ms += 1000, 1) : r;
+    memset(b, 0, OWN_N);
+    for (unsigned i = 0; i + 2 < sizeof own / sizeof own[0]; i++) {
+        CHECK(n + own[i].n <= OWN_N);
+        memcpy(b + n, (const char *)s + own[i].at, own[i].n);
+        n += own[i].n;
+    }
+}
+
+/* what is in force (radio_tone, dv_filter, DUP, SPLIT, dTX, FM's filter)
+ * over @s's */
+static struct settings force_of(const struct settings *s)
+{
+    struct settings f = *s;
+
+    duplex_store_dir(&f);
+    f.split_on = txfreq_split() ? TXF_SAVED_ON : 0;
+    f.dtx_on = txfreq_dtx() ? TXF_SAVED_ON : 0;
+    tone_cfg_store(&radio_tone, &f.tone_mode, &f.tone_ctcss, &f.tone_dcs, &f.tone_dcs_inv);
+    dvf_store(&dv_filter, &f);
+    f.vs_filter[RADIO_FM] = (uint8_t)(mode_f[RADIO_FM] + 1);
+    return f;
+}
+
+/* the settings, and what is in force, are both @s's; all_is: the filter
+ * the DSP has too */
+static int set_is(const struct settings *s)
+{
+    uint8_t a[OWN_N], b[OWN_N], c[OWN_N];
+    struct settings f = force_of(&saved);
+
+    own_of(s, a);
+    own_of(&saved, b);
+    own_of(&f, c);
+    return !memcmp(a, b, OWN_N) && !memcmp(a, c, OWN_N);
+}
+
+static int all_is(const struct settings *s)
+{
+    return set_is(s) && (radio.mode != RADIO_FM || radio.filter == mode_f[RADIO_FM]);
 }
 
 static void power_on(void)
 {
-    tx_guard_init();                    /* the US plan, Transmit OFF, no lock */
+    tx_guard_init();                    /* the US plan, Transmit OFF, the VFO */
     duplex_init();
     txfreq_init();
     radio.hz = 0;
+    /* cp_tune.c's own, 0 at a start */
+    vfo_on = closing = homing = 0;
+    memset(&cur, 0, sizeof cur);
+    memset(&home, 0, sizeof home);
+    memset(mode_f, 0, sizeof mode_f);
+    radio_cp_leave = 0;
+    settings_card = 0;
+    radio_cp_hand = 0;
+    radio_want_filter = -1;
+    done = radio_want_seq;              /* none asked */
 }
 
-/* a restart: what main.c card_ready reads back; Transmit ON by the operator */
-static void restart_on(uint32_t hz, int mode)
+/* a start with the settings file @s: what main.c card_ready reads back, the
+ * radio on its frequency, the channel to come back to asked for; Transmit
+ * ON by the operator */
+static void start_with(const struct settings *s)
 {
+    struct settings f = *s;
+
     power_on();
+    saved = f;
     duplex_load(&saved);
     txfreq_load(&saved);
-    cp_state_load(&saved);
-    set_at(hz, mode);
+    tone_cfg_load(&radio_tone, saved.tone_mode, saved.tone_ctcss, saved.tone_dcs, saved.tone_dcs_inv);
+    dvf_load(&dv_filter, &saved);
+    mode_f[RADIO_FM] = (uint8_t)fm_filter(&saved);
+    dv_tx_lock_all();
+    cp_tune_load(&saved, 0);
+    set_at(saved.hz, saved.mode - 1);
+    radio.rx = 1;
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(key_up(), TXG_TX_OFF);
     tx_guard_set_enabled(1);
     tx_guard_operator();
 }
 
-/* a new start with nothing locked and no channel, Transmit ON, on 146.520 */
+/* a new start on the VFO, 146.520 FM, Transmit ON, nothing set */
 static void fresh(void)
 {
-    card_n = 0;
-    saved.cp_mark = 0;
-    saved.cp_seq = 0;
-    saved.dup_dir = 0;
-    saved.split_on = saved.dtx_on = 0;
+    memset(&saved, 0, sizeof saved);
+    saved.hz = MHZ(146.52);
+    saved.mode = RADIO_FM + 1;
+    saved.vs_filter[RADIO_FM] = 1;
     radio.rit = 0;
+    plug_state = CPL_DONE;
+    memset(plug, 0, sizeof plug);
+    dr_access_set("", 0, 0);
     radio_want_seq++;                   /* nothing of the last test's still asked */
     radio_want_hz = radio.hz;
+    radio_want_mode = radio.mode;
     radio_turn();
-    restart_on(MHZ(146.52), RADIO_FM);
-    dv_tx_lock_all();
+    start_with(&saved);
 }
 
-/* the card has tx_guard's */
-static int saved_is_guard(void)
+/* the operator's own, none of them a channel's or a default: tone, DUP,
+ * every DV code, the route, FM narrow */
+static struct settings mine(void)
 {
-    struct tx_guard_cp_saved g, c = on_card();
-
-    tx_guard_cp_get(&g);
-    return !memcmp(&g, &c, sizeof g);
-}
-
-/* H5, M6: a receive-only channel stays refused however the radio gets
- * there, as wide as its mode, until UNLOCK */
-static void locks_stay(void)
-{
-    struct sbx_cp_channel c;
-    uint32_t lo, hi;
+    struct dv_tx_cfg t;
+    struct settings s;
 
     fresh();
-    c = made(MHZ(146.58), 0, RADIO_FM);
-    pick_c(&c);
-    c = made(MHZ(146.52), MHZ(146.52), RADIO_FM);
-    pick_c(&c);                                 /* another channel, its TX on */
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK(tx_guard_cp_locked(MHZ(146.58), RADIO_FM));
-    tune(MHZ(146.58), RADIO_FM);                /* back by a band key, the dial, a memory, CI-V */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    c = made(MHZ(146.70), 0, RADIO_FM);
-    pick_c(&c);                                 /* a second receive-only one */
-    tune(MHZ(146.58), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(146.70), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(cuts(MHZ(146.70)), 1);
-    /* a restart, and the app kit's card_ready: both still */
-    restart_on(MHZ(146.58), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(146.70), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* off it by 10 Hz, by a kHz, up to FM's 8 kHz: the same channel */
-    {
-        static const int off[] = { 10, -10, 1000, -5000, 7990, -7990 };
+    radio_tone.mode = TONE_TSQL;
+    radio_tone.ctcss = ctcss_index(1318);
+    radio_tone.dcs = 0754;
+    radio_tone.dcs_inv = 1;
+    duplex_set(DUP_PLUS);
+    dv_tx_load(&t, &saved);
+    t.dmr_tg = 31000;
+    t.dmr_cc = 11;
+    t.ysf_dgid = 44;
+    t.p25_nac = 0x456;
+    t.p25_tg = 777;
+    t.nxdn_ran = 33;
+    t.nxdn_grp = 888;
+    t.m17_can = 9;
+    format(t.m17_dst, sizeof t.m17_dst, "Q1VFO");
+    dv_tx_store(&t, &saved);
+    dv_filter.dmr_cc = 12;
+    dv_filter.dmr_ts = 1;
+    dv_filter.ysf_dgid = 55;
+    dv_filter.p25_nac = 0x234;
+    dv_filter.nxdn_ran = 22;
+    dv_filter.m17_can = 8;
+    memcpy(saved.dv_ur, "Q1OWN   ", 8);
+    memcpy(saved.dv_r1, "Q1MY   C", 8);
+    memcpy(saved.dv_r2, "Q1MY   G", 8);
+    dr_access_set("Q1MY   C", MHZ(438.5), 0);
+    radio_filter(2);
+    s = force_of(&saved);
+    saved = s;
+    for (int m = 0; m < DVTX_N; m++)
+        dv_tx_unlock(m, 1, 1);
+    CHECK(all_is(&s));
+    return s;
+}
 
-        for (unsigned i = 0; i < sizeof off / sizeof off[0]; i++) {
-            tune(MHZ(146.58) + (uint32_t)off[i], RADIO_FM);
+/* ---- the golden file's channels: what each sets, and what a key-up there
+ * does */
+static void golden_channels(void)
+{
+    struct dv_tx_cfg t;
+    struct sbx_cp_channel c;
+    struct settings me = mine();
+    unsigned ns;
+    int pct = tx_guard_max_power();
+
+    sets = updates = requests = 0;
+
+    /* 1: FM 146.940, DUP- 600 kHz (the channel's own), TSQL 100.0 */
+    ns = pick(1);
+    CHECK_EQ(ns, 0u);
+    CHECK_EQ(requests, 1);
+    CHECK_EQ(radio.hz, MHZ(146.94));
+    CHECK_EQ(radio.mode, RADIO_FM);
+    CHECK_EQ(duplex_get(), DUP_SIMPLEX);        /* the operator's DUP: off; the channel's own shift */
+    CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.94), 0), DUP_MINUS);
+    CHECK_EQ(duplex_offset_at(MHZ(146.94)), 600000u);
+    CHECK_EQ(txfreq_split(), 0);
+    CHECK_EQ(radio_tone.mode, TONE_TSQL);
+    CHECK_EQ(tone_ctcss_dhz[radio_tone.ctcss], 1000);
+    CHECK_EQ(radio.filter, 0);          /* FM wide */
+    CHECK_EQ(saved.dup_offset_khz[DUP_BAND_2M], 0);     /* the operator's offset never saved from a pick */
+    CHECK_EQ(tx_now(), MHZ(146.34));
+    tx_guard_set_air(TXG_AIR_FREE, TXG_AIR_UNKNOWN);    /* its rule is CHANNEL FREE */
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK_EQ(sets, 0);                  /* every save through settings_update */
+    CHECK_EQ(cp_tune_channel()->ch, 1);
+    CHECK_EQ(on_card().cp_ch, 1);
+    CHECK_EQ(on_card().tone_ctcss, me.tone_ctcss);      /* the operator's, on the card */
+
+    /* 2: DMR 442.0125 +5 MHz, CC 1, TS 2, talk group 9: set to receive it;
+     * the DV modes unlocked at the bench here (locked: dv_ids()), its slot
+     * has no transmit setting, so receive only */
+    ns = pick(2);
+    CHECK_EQ(ns, (unsigned)(CPT_N_DV | CPT_RX_ONLY));
+    CHECK_EQ(radio.mode, RADIO_DMR);
+    CHECK_EQ(duplex_dir_at(RADIO_DMR, radio.hz, 0), DUP_PLUS);
+    CHECK_EQ(tx_now(), MHZ(447.0125));
+    CHECK_EQ(saved.dup_offset_khz[DUP_BAND_70CM], 0);
+    dv_tx_load(&t, &saved);
+    CHECK_EQ(t.dmr_cc, 1);
+    CHECK_EQ(t.dmr_tg, 9u);
+    CHECK_EQ(t.dmr_contact, 0u);
+    CHECK_EQ(dv_filter.dmr_cc, 1);
+    CHECK_EQ(dv_filter.dmr_ts, 2);
+    CHECK_EQ(saved.dv_dmr_cc, 2);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    c = ch(2);                          /* the same simplex: as the channel says */
+    c.rx_hz = c.tx_hz = MHZ(443.0);
+    CHECK_EQ(pick_c(&c), 0u);
+    tx_guard_set_air(TXG_AIR_UNKNOWN, TXG_AIR_FREE);    /* its rule is COLOR CODE FREE */
+    CHECK_EQ(key_up(), TXG_OK);
+
+    /* 3: D-STAR CQCQCQ through Q1RPT B; 4: linking REF999 C */
+    pick(3);
+    CHECK_EQ(radio.mode, RADIO_DV);
+    CHECK_STR(cs8(saved.dv_ur), "CQCQCQ  ");
+    CHECK_STR(cs8(saved.dv_r1), "Q1RPT  B");
+    CHECK_STR(cs8(saved.dv_r2), "Q1RPT  G");
+    CHECK_EQ(duplex_dir_at(RADIO_DV, radio.hz, 0), DUP_MINUS);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    ns = pick(4);                       /* its input 600 kHz away: D-STAR duplex waits (dr.h), so receive only */
+    CHECK_EQ(ns, (unsigned)(CPT_N_RPT | CPT_RX_ONLY));
+    CHECK_STR(cs8(saved.dv_ur), "REF999CL");
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    c = ch(4);                          /* the same on a simplex hotspot */
+    c.rx_hz = c.tx_hz = MHZ(145.67);
+    CHECK_EQ(pick_c(&c), 0u);
+    CHECK_STR(cs8(saved.dv_ur), "REF999CL");
+    CHECK_EQ(key_up(), TXG_OK);
+    /* a D-STAR channel whose UR the radio cannot take: receive only, said */
+    c = ch(4);
+    c.dest_kind = SBX_CP_KIND_CALL;
+    format(c.dest_text, sizeof c.dest_text, "BAD#CALL!");
+    c.rx_hz = c.tx_hz = MHZ(145.15);
+    ns = pick_c(&c);
+    CHECK_EQ(ns & (CPT_N_ROUTE | CPT_RX_ONLY), CPT_N_ROUTE | CPT_RX_ONLY);
+    CHECK_STR(cs8(saved.dv_ur), "Q1OWN   ");    /* the operator's, never the last channel's */
+    CHECK_EQ(radio.hz, MHZ(145.15));
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+
+    /* 5: YSF DG-ID 10 sent, all listened for */
+    ns = pick(5);
+    CHECK_EQ(ns & CPT_RX_ONLY, 0u);
+    dv_tx_load(&t, &saved);
+    CHECK_EQ(t.ysf_dgid, 10);
+    CHECK_EQ(dv_filter.ysf_dgid, 0);
+
+    /* 6: P25 NAC 293, talk group 10200 */
+    pick(6);
+    dv_tx_load(&t, &saved);
+    CHECK_EQ(t.p25_nac, 0x293);
+    CHECK_EQ(t.p25_tg, 10200);
+    CHECK_EQ(dv_filter.p25_nac, 0x293);
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK_EQ(t.ysf_dgid, 44);           /* the operator's, not channel 5's */
+
+    /* 7: NXDN RAN 1, group 65000 */
+    pick(7);
+    dv_tx_load(&t, &saved);
+    CHECK_EQ(t.nxdn_ran, 1);
+    CHECK_EQ(t.nxdn_grp, 65000);
+    CHECK_EQ(dv_filter.nxdn_ran, 1);
+
+    /* 9: M17 to a call; 8: to a reflector (the hotspot's: not the radio's):
+     * receive only */
+    ns = pick(9);
+    CHECK_EQ(ns, 0u);
+    dv_tx_load(&t, &saved);
+    CHECK_STR(t.m17_dst, "Q1BBB");
+    CHECK_EQ(t.m17_can, 0);
+    CHECK_EQ(key_up(), TXG_OK);
+    ns = pick(8);
+    CHECK_EQ(ns & (CPT_N_DV | CPT_RX_ONLY), CPT_N_DV | CPT_RX_ONLY);
+    dv_tx_load(&t, &saved);
+    CHECK_EQ(t.m17_can, 5);
+    CHECK_EQ(dv_filter.m17_can, 5);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+
+    /* a DMR talk group out of the radio's range */
+    c = ch(2);
+    c.dest_id = 0x7FFFFFFFu;
+    ns = pick_c(&c);
+    CHECK_EQ(ns & (CPT_N_DV | CPT_RX_ONLY), CPT_N_DV | CPT_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+
+    /* 13: NFM 446.000 DCS 023 both ways: DTCS, the narrow filter */
+    ns = pick(13);
+    CHECK_EQ(ns, 0u);
+    CHECK_EQ(radio_tone.mode, TONE_DTCS);
+    CHECK_EQ(radio_tone.dcs, 023);
+    CHECK_EQ(radio_tone.dcs_inv, 0);
+    CHECK_EQ(radio.filter, 1);
+    CHECK_EQ(key_up(), TXG_OK);
+    fm_filters = 0;                     /* no FM filter to choose: receive only, said */
+    ns = pick(13);
+    CHECK_EQ(ns & (CPT_N_NARROW | CPT_RX_ONLY), CPT_N_NARROW | CPT_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    fm_filters = 3;
+
+    /* a tone the radio does not have */
+    c = ch(1);
+    c.tx_sq_value = c.rx_sq_value = 777;        /* 77.7 Hz: not a standard tone */
+    ns = pick_c(&c);
+    CHECK_EQ(ns & (CPT_N_TONE | CPT_RX_ONLY), CPT_N_TONE | CPT_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+
+    /* item 1: a shift the radio cannot set (a 23 cm satellite uplink):
+     * left simplex it would key on the RX frequency, so receive only */
+    c = made(MHZ(436.0), MHZ(1269.0), RADIO_FM);        /* another band */
+    ns = pick_c(&c);
+    CHECK_EQ(ns & (CPT_N_SHIFT | CPT_RX_ONLY), CPT_N_SHIFT | CPT_RX_ONLY);
+    CHECK_EQ(radio.hz, MHZ(436.0));
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+
+    /* 11: WFM 162.550, TX off */
+    ns = pick(11);
+    CHECK_EQ(ns & CPT_RX_ONLY, CPT_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    CHECK_STR(tx_guard_why_text(TXG_CP_RX_ONLY), "code plug channel: receive only");
+
+    /* 12: "Out of band", FM 150.000, its TX on in the file: picked, and
+     * the band plan refuses the key-up there (TXG_OUT_OF_BAND) */
+    c = ch(12);
+    CHECK_EQ(c.tx_hz, MHZ(150.0));
+    pick(12);
+    CHECK_EQ(radio.hz, MHZ(150.0));
+    CHECK_EQ(key_up(), TXG_OUT_OF_BAND);
+    c.flags |= SBX_CP_FLAG_TX_OFF;      /* its TX OFF flag: receive only first */
+    pick_c(&c);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    /* an output inside the band whose input is not: 147.990 with its TX on 148.590 */
+    c = made(MHZ(147.99), MHZ(148.59), RADIO_FM);
+    ns = pick_c(&c);
+    CHECK_EQ(ns & (CPT_N_SHIFT | CPT_RX_ONLY), CPT_N_SHIFT | CPT_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+
+    CHECK_EQ(tx_guard_max_power(), pct);        /* the power cap as it was */
+    CHECK_EQ(sets, 0);
+    tune(MHZ(146.52), -1);
+    CHECK(all_is(&me));                 /* after all of them: the operator's own */
+}
+
+/* Transmit OFF at power-on stays OFF whatever is picked, and is said first */
+static void tx_off_first(void)
+{
+    struct sbx_cp_channel c = ch(1);
+
+    fresh();
+    tx_guard_set_enabled(0);
+    for (int n = 1; n <= 13; n++) {
+        pick(n);
+        CHECK_EQ(tx_guard_enabled(), 0);
+        CHECK_EQ(key_up(), TXG_TX_OFF);
+        CHECK_EQ(cp_tune(&c, 0), 0);            /* under way */
+        CHECK_EQ(key_up(), TXG_TX_OFF);
+        radio_turn();
+    }
+}
+
+/* ---- LEAVING: every golden channel, to every kind of place, with and
+ * without a mode asked: his settings as one, the frequency kept */
+static void leaving(void)
+{
+    static const uint32_t to[] = { MHZ(146.52), MHZ(446.0), MHZ(14.2), MHZ(146.94) + 10, MHZ(442.0125) - 5000 };
+    struct settings me;
+
+    for (int n = 1; n <= 13; n++)
+        for (unsigned k = 0; k < sizeof to / sizeof to[0]; k++)
+            for (int asked = -1; asked < RADIO_MODES; asked += 3) {
+                if (ch(n).rx_hz == to[k])
+                    continue;
+                me = mine();
+                pick(n);
+                CHECK_EQ(on_card().hz, MHZ(146.52));    /* the file: his VFO, whatever the radio is on */
+                CHECK_EQ(on_card().mode, RADIO_FM + 1);
+                CHECK_EQ(on_card().cp_ch, n);
+                tune(to[k], asked);
+                CHECK_EQ(radio.hz, to[k]);              /* the new frequency kept */
+                CHECK_EQ(radio.mode, asked < 0 ? RADIO_FM : asked);     /* his mode, unless the source asks */
+                CHECK(all_is(&me));
+                CHECK(tx_guard_cp_vfo());
+                CHECK(!cp_tune_channel());
+                CHECK_EQ(on_card().cp_ch, 0);
+                CHECK_EQ(on_card().cp_crc, 0u);
+            }
+    /* D-STAR's repeater chosen on the DR page is his again too */
+    me = mine();
+    pick(4);
+    tune(MHZ(438.5), RADIO_DV);
+    CHECK_EQ(dr_tx_block("Q1MY   C", MHZ(438.5)), DR_TX_OK);
+    /* RIT does not leave it, and SPLIT, dTX and DUP of before come back */
+    fresh();
+    txfreq_set_split_hz(MHZ(146.40));
+    txfreq_set_split(1);
+    pick(10);
+    CHECK_EQ(txfreq_split(), 0);
+    radio.rit = 5000;
+    radio_turn();
+    CHECK(cp_tune_channel() != 0);
+    CHECK_EQ(key_up(), TXG_OK);
+    tune(MHZ(146.70), -1);
+    CHECK_EQ(txfreq_split(), 1);
+    CHECK_EQ(tx_now(), MHZ(146.40));
+    txfreq_set_split(0);
+    txfreq_set_dtx(1);
+    pick(10);
+    CHECK_EQ(txfreq_dtx(), 0);
+    tune(MHZ(146.70), -1);
+    CHECK_EQ(txfreq_dtx(), 1);
+    radio.rit = 0;
+}
+
+/* AWAY from a channel nothing of it holds, back on its frequency by the
+ * dial neither: his VFO, with the band plan as always */
+static void away(void)
+{
+    struct sbx_cp_channel c = made(MHZ(146.58), 0, RADIO_FM);
+    struct settings me;
+
+    fresh();
+    CHECK_EQ(pick_c(&c) & CPT_RX_ONLY, CPT_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    tune(MHZ(146.58) + 10, -1);                 /* one step of the dial */
+    CHECK_EQ(key_up(), TXG_OK);
+    tune(MHZ(146.58), -1);                      /* and back: his VFO there */
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK_EQ(tx_now(), MHZ(146.58));
+    CHECK(!cp_tune_channel());
+    c = made(MHZ(162.55), 0, RADIO_WFM);        /* outside the band plan: refused by that */
+    pick_c(&c);
+    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    tune(MHZ(162.55) + 1000, RADIO_FM);
+    CHECK_EQ(key_up(), TXG_OUT_OF_BAND);
+    tune(MHZ(162.55), RADIO_FM);
+    CHECK_EQ(key_up(), TXG_OUT_OF_BAND);
+    /* a repeater channel's shift, tone and offset: none of them left */
+    me = mine();
+    duplex_clear();
+    me.dup_dir = 0;
+    c = fm_tone(MHZ(146.80), MHZ(145.80), 885);
+    CHECK_EQ(pick_c(&c), 0u);
+    CHECK_EQ(tx_now(), MHZ(145.80));
+    CHECK_EQ(duplex_offset(DUP_BAND_2M), 600000u);      /* his offset as it is */
+    tune(MHZ(146.79), -1);
+    tune(MHZ(146.80), -1);
+    CHECK_EQ(tx_now(), MHZ(146.20));            /* the Auto Repeater's of his */
+    CHECK(all_is(&me));
+    /* a simplex channel in a repeater output range: no Auto Repeater on it */
+    CHECK_EQ(duplex_auto_on(), 1);
+    c = made(MHZ(146.94), MHZ(146.94), RADIO_FM);
+    CHECK_EQ(pick_c(&c), 0u);
+    CHECK_EQ(tx_now(), MHZ(146.94));
+    CHECK_EQ(duplex_auto_setting(), DUP_AUTO_DEFAULT);
+    tune(MHZ(146.97), -1);
+    CHECK_EQ(tx_now(), MHZ(146.37));
+}
+
+/* a channel from a channel: his settings kept, never the first one's, and
+ * nothing of the first on the second */
+static void from_channel(void)
+{
+    struct settings me = mine();
+    struct sbx_cp_channel c;
+
+    for (int a = 1; a <= 13; a++)
+        for (int b = 1; b <= 13; b++) {
+            struct settings one;
+
+            me = mine();
+            pick(b);
+            one = saved;
+            me = mine();
+            pick(a);
+            radio_tone.mode = TONE_OFF;         /* changed by hand on it: gone too */
+            radio_cp_hand = 1;
+            radio_turn();
+            pick(b);
+            CHECK(all_is(&one));                /* as if picked from the VFO */
+            CHECK_EQ(saved.cp_ch, b);
+            CHECK_EQ(on_card().hz, MHZ(146.52));
+            tune(MHZ(441.3), -1);
+            CHECK_EQ(radio.mode, RADIO_FM);
+            CHECK(all_is(&me));
+        }
+    /* his VFO in another mode: that one, after two channels */
+    me = mine();
+    tune(14250000, RADIO_USB);
+    pick(1);
+    pick(3);
+    tune(14100000, -1);
+    CHECK_EQ(radio.mode, RADIO_USB);
+    CHECK(all_is(&me));
+    /* the same channel again: its own settings again */
+    c = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+    pick_c(&c);
+    CHECK_EQ(key_up(), TXG_OK);
+    radio_tone.mode = TONE_OFF;
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    CHECK_EQ(pick_c(&c), 0u);
+    CHECK_EQ(key_up(), TXG_OK);
+}
+
+/* changed BY HAND on a channel: that channel's until the next pick, in no
+ * file; a receive-only one stays so */
+static void by_hand(void)
+{
+    struct sbx_cp_channel c = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = c;
+    struct settings me = mine();
+
+    pick_c(&c);
+    radio_tone.ctcss = ctcss_index(885);
+    CHECK_EQ(key_up(), TXG_CP_NOT);             /* not said to be his hand yet: refused */
+    radio_cp_hand = 1;                          /* the tone page (radio_ui_tone_save) */
+    CHECK_EQ(key_up(), TXG_CP_NOT);             /* the radio task has not taken it */
+    radio_turn();
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK_EQ(on_card().tone_ctcss, me.tone_ctcss);
+    pick_c(&c);
+    CHECK_EQ(tone_ctcss_dhz[radio_tone.ctcss], 1000);
+    /* the width */
+    radio_want_filter = 1;
+    radio_cp_hand = 1;
+    radio_turn();
+    CHECK_EQ(radio.filter, 1);
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK_EQ(on_card().vs_filter[RADIO_FM], 3);
+    pick_c(&c);
+    CHECK_EQ(radio.filter, 0);
+    /* another mode there: his, the frequency the channel's */
+    tune(MHZ(146.94), RADIO_USB);
+    CHECK(cp_tune_channel() != 0);
+    CHECK_EQ(tx_now(), MHZ(146.34));            /* its shift still: never simplex on a repeater */
+    CHECK_EQ(key_up(), TXG_OK);
+    tune(MHZ(146.94), RADIO_FM);
+    CHECK_EQ(key_up(), TXG_OK);
+    /* SIMPLEX: talk around, on the RX frequency */
+    duplex_set(DUP_SIMPLEX);
+    CHECK_EQ(tx_now(), MHZ(146.94));
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK_EQ(cuts(MHZ(146.34)), TXG_OK);        /* and the channel's own is no fault */
+    duplex_clear();
+    CHECK_EQ(tx_now(), MHZ(146.34));
+    duplex_set(DUP_SIMPLEX);
+    pick_c(&c);
+    CHECK_EQ(tx_now(), MHZ(146.34));            /* gone at the next pick */
+    /* DUP the other way, SPLIT, dTX: never anywhere else */
+    duplex_set(DUP_PLUS);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    duplex_set(DUP_MINUS);                      /* the channel's own way */
+    CHECK_EQ(key_up(), TXG_OK);
+    duplex_clear();
+    txfreq_set_split_hz(MHZ(146.40));
+    txfreq_set_split(1);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    txfreq_set_split(0);
+    radio.rit = 5000;
+    txfreq_set_dtx(1);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    txfreq_set_dtx(0);
+    radio.rit = 0;
+    CHECK_EQ(key_up(), TXG_OK);
+    tune(MHZ(146.52), -1);
+    CHECK(all_is(&me));
+    /* on a receive-only one, all of them: never */
+    rx.flags = SBX_CP_FLAG_TX_OFF;
+    pick_c(&rx);
+    for (int m = 0; m < RADIO_MODES; m++) {
+        tune(MHZ(146.94), m);
+        CHECK(cp_tune_channel() != 0);
+        for (int how = 0; how < 8; how++) {
+            radio_tone.mode = how & 1 ? TONE_OFF : TONE_TONE;
+            if (how & 2)
+                duplex_set(DUP_SIMPLEX);
+            else
+                duplex_clear();
+            if (how & 4)
+                memcpy(saved.dv_ur, "CQCQCQ  ", 8);
+            radio_cp_hand = 1;
+            radio_turn();
+            for (int src = 0; src < TXG_SRC_N; src++)
+                CHECK(key_src(src) != TXG_OK);
             CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
         }
     }
-    tune(MHZ(146.58) + 12500, RADIO_FM);        /* the next channel: not */
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(146.58) - 12500, RADIO_FM);
-    CHECK_EQ(key_up(), TXG_OK);
-    /* narrower: a USB channel is 3 kHz each side, and an FM key-up over it
-     * reaches it from further */
-    c = made(MHZ(144.25), 0, RADIO_USB);
-    pick_c(&c);
-    tune(MHZ(144.25) + 2990, RADIO_USB);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(144.25) + 5000, RADIO_USB);
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(144.25) + 5000, RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* transmitting onto one from outside it: tx_hz alone refuses */
     tune(MHZ(146.52), RADIO_FM);
-    CHECK_EQ(cuts(MHZ(146.52)), 0);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.70), RADIO_FM, 0), TXG_CP_RX_ONLY);
-    {
-        static const struct tx_guard_cp_chs none;
-
-        tx_guard_cp_pick(1);                    /* no channel here either: the lock's word alone */
-        tx_guard_cp_asked(radio_want_seq);
-        tx_guard_cp_tuned(radio_want_seq);
-        tx_guard_cp_back(&none);
-        CHECK_EQ(tx_guard_cp_waiting(), 0);
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.70), RADIO_FM, 0), TXG_CP_RX_ONLY);
-        CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, MHZ(146.76), RADIO_FM, 0), TXG_OK);
-    }
-    /* UNLOCK: the one the radio is on, and no other */
-    tune(MHZ(146.58), RADIO_FM);
-    CHECK_EQ(tx_guard_cp_unlocks(&lo, &hi), TXG_CP_U_LOCK);
-    CHECK_EQ(lo, MHZ(146.572));
-    CHECK_EQ(hi, MHZ(146.588));
-    CHECK_EQ(unlock(), CPU_DONE);
+    CHECK(all_is(&me));
+    /* a mode changed on it does not become the VFO's */
+    pick_c(&c);
+    tune(MHZ(146.94), RADIO_AM);
+    tune(MHZ(146.52), -1);
+    CHECK_EQ(radio.mode, RADIO_FM);
+    /* on the VFO the flag is nothing */
+    radio_cp_hand = 1;
+    radio_turn();
+    CHECK(tx_guard_cp_vfo());
     CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(146.70), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    cp_tune_watch();
-    restart_on(MHZ(146.58), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(146.70), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
 }
 
-/* H5: receive-only channels one after another: not one let go, whatever
- * else is picked, and no other one with them */
-static void locks_full(void)
+/* every source, on a shifted, a simplex and a receive-only channel, and a
+ * D-STAR and a DMR one: out as the channel says, or refused */
+static void all_sources(void)
 {
-    struct sbx_cp_channel c;
+    struct sbx_cp_channel c[5];
 
-    fresh();
-    for (int i = 0; i < 40; i++) {              /* 40 in 2 m and 70 cm */
-        c = made(i & 1 ? MHZ(440.0) + (uint32_t)i * 200000u : MHZ(144.40) + (uint32_t)i * 50000u, 0, RADIO_FM);
-        pick_c(&c);
-        for (int k = 0; k <= i; k++) {
-            tune(k & 1 ? MHZ(440.0) + (uint32_t)k * 200000u : MHZ(144.40) + (uint32_t)k * 50000u, RADIO_FM);
-            CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    c[0] = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+    c[1] = fm_tone(MHZ(146.55), MHZ(146.55), 0);
+    c[2] = made(MHZ(146.58), 0, RADIO_FM);
+    c[3] = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+    c[4] = made(MHZ(441.0), MHZ(441.0), RADIO_DMR);
+    c[4].code_a = 7;
+    c[4].dest_kind = SBX_CP_KIND_GROUP;
+    c[4].dest_id = 9;
+    for (int i = 0; i < 5; i++) {
+        mine();
+        pick_c(&c[i]);
+        for (int src = 0; src < TXG_SRC_N; src++) {
+            uint32_t tx = 0;
+            int r = key_src(src), f = tx_freq(src, &tx);
+
+            if (r == TXG_OK) {
+                CHECK_EQ(f, TXF_OK);
+                CHECK_EQ(tx, c[i].tx_hz);
+                CHECK(i != 2);
+                CHECK(src != TXG_SRC_HOTSPOT || i < 3);         /* its network's codes: never the channel's */
+                CHECK(src != TXG_SRC_DVREPLY || i < 3);         /* to its caller, not the channel's UR */
+            }
         }
+        CHECK_EQ(key_up(), i == 2 ? TXG_CP_RX_ONLY : TXG_OK);
+        CHECK_EQ(key_src(TXG_SRC_BEACON), i == 0 ? TXG_CP_NOT : key_src(TXG_SRC_BEACON));     /* no shift: refused */
+        /* and the cut while keyed */
+        key_up();
+        CHECK_EQ(cuts(c[i].tx_hz) == TXG_OK, i != 2);
+        CHECK(cuts(c[i].rx_hz + 5000) != TXG_OK);
     }
-    tune(MHZ(146.94), RADIO_FM);                /* clear of them: still the operator's */
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(saved_is_guard(), 1);
-    restart_on(MHZ(144.40), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* channels no region's plan has are the first to go: refused by the
-     * plan whatever happens, and the bands stay as they were */
-    fresh();
-    c = made(MHZ(146.58), 0, RADIO_FM);
-    pick_c(&c);
-    for (int i = 0; i < 20; i++) {
-        c = made(MHZ(155.0) + (uint32_t)i * 100000u, 0, RADIO_FM);
-        pick_c(&c);
-    }
-    tune(MHZ(155.0), RADIO_FM);
-    CHECK(key_up() != TXG_OK);
-    tune(MHZ(146.58), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(146.61), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_OK);
-    /* a list that should be there and is not (the app kit): everything,
-     * until UNLOCK */
-    tx_guard_cp_hold();
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(446.0), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    c = made(MHZ(146.52), MHZ(146.52), RADIO_FM);
-    CHECK_EQ(pick_c(&c) & CPT_STILL, CPT_STILL);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
 }
 
 /* H1: a DV channel goes out with its own codes or not at all */
@@ -584,29 +1081,27 @@ static void dv_ids(void)
         CHECK_EQ(ns, 0u);
         CHECK_EQ(key_up(), TXG_OK);
         CHECK_EQ(key_src(TXG_SRC_HOTSPOT) == TXG_OK, 0);        /* its network's codes: never the channel's */
-        CHECK_EQ(cuts(MHZ(441.0)), 1);
+        CHECK_EQ(cuts(MHZ(441.0)), TXG_CP_NOT);
         CHECK_EQ(key_up(), TXG_OK);
         dv_tx_lock_all();                       /* locked again since */
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+        CHECK_EQ(key_up(), TXG_CP_NOT);
         dv_tx_unlock(m[i].dvtx, 1, 1);
         CHECK_EQ(key_up(), TXG_OK);
-        dv_tx_load(&t, &saved);                 /* a destination or code set by hand since */
+        dv_tx_load(&t, &saved);                 /* a destination or code changed since, by anything */
         t.dmr_cc = 3;
         t.ysf_dgid = 3;
         t.p25_tg = 3;
         t.nxdn_grp = 3;
         t.m17_can = 3;
         dv_tx_store(&t, &saved);
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+        CHECK_EQ(key_up(), TXG_CP_NOT);
+        radio_cp_hand = 1;                      /* by hand (DV Modes): the channel's from here */
+        radio_turn();
+        CHECK_EQ(key_up(), TXG_OK);
         pick_c(&c);
         CHECK_EQ(key_up(), TXG_OK);
-        restart_on(MHZ(441.0), m[i].mode);      /* a restart locks them (dv_tx.h) */
-        dv_tx_lock_all();
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-        tune(MHZ(441.0), RADIO_FM);             /* FM there, with the last FM pick's tone: not the channel's */
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-        CHECK_EQ(unlock(), CPU_DONE);           /* the frequency the operator's: his FM */
-        CHECK_EQ(key_up(), TXG_OK);
+        dv_tx_load(&t, &saved);
+        CHECK(t.dmr_cc != 3 && t.ysf_dgid != 3 && t.p25_tg != 3 && t.nxdn_grp != 3 && t.m17_can != 3);
     }
     /* what the fixed codes are: the channel that has them goes out */
     fresh();
@@ -619,833 +1114,70 @@ static void dv_ids(void)
     c.dest_kind = SBX_CP_KIND_PRIVATE;          /* the same number, a private call: not */
     CHECK_EQ(pick_c(&c) & CPT_RX_ONLY, CPT_RX_ONLY);
     CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* a DMR repeater: its slot has no setting; receive only, unlocked too */
-    for (int slot = 0; slot < 3; slot++) {
-        fresh();
-        dv_tx_unlock(DVTX_DMR, 1, 1);
-        c = made(MHZ(442.0125), MHZ(447.0125), RADIO_DMR);
-        c.code_a = 7;
-        c.code_b = (uint8_t)slot;
-        c.dest_kind = SBX_CP_KIND_GROUP;
-        c.dest_id = 9;
-        ns = pick_c(&c);
-        CHECK_EQ(ns & (CPT_N_DV | CPT_RX_ONLY), CPT_N_DV | CPT_RX_ONLY);
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-        CHECK_EQ(unlock(), CPU_DONE);           /* the lock let go: still not as the channel says */
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    }
-    dv_tx_lock_all();
 }
 
-/* H2, H4, M3, M5: a channel's TX frequency, or nothing */
-static void tx_is_channels(void)
-{
-    static const int plain[] = { TXG_SRC_BEACON, TXG_SRC_DIGI, TXG_SRC_BBS, TXG_SRC_FT8, TXG_SRC_KEY };
-    struct sbx_cp_channel c;
-    unsigned ns;
-
-    /* dTX left on: off at a pick; put on after it: refused there */
-    fresh();
-    radio.rit = 5000;
-    txfreq_set_dtx(1);
-    c = made(MHZ(146.94), MHZ(146.34), RADIO_FM);
-    pick_c(&c);
-    CHECK_EQ(txfreq_dtx(), 0);
-    CHECK_EQ(saved.dtx_on, 0);
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    CHECK_EQ(key_up(), TXG_OK);
-    txfreq_set_dtx(1);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    txfreq_set_dtx(0);
-    radio.rit = 0;
-    /* SPLIT and DUP by hand there: the same; off the channel they work */
-    txfreq_set_split_hz(MHZ(146.40));
-    txfreq_set_split(1);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(146.70), RADIO_FM);
-    CHECK_EQ(tx_now(), MHZ(146.40));
-    CHECK_EQ(key_up(), TXG_OK);
-    txfreq_set_split(0);
-    tune(MHZ(146.94), RADIO_FM);
-    duplex_set(DUP_PLUS);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    duplex_set(DUP_SIMPLEX);                    /* by hand, on a shifted channel */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    pick_c(&c);
-    CHECK_EQ(key_up(), TXG_OK);
-    /* sources that take no shift: refused on a shifted channel, off it and
-     * on a simplex one as without a code plug */
-    for (unsigned i = 0; i < sizeof plain / sizeof plain[0]; i++) {
-        tune(MHZ(146.94), RADIO_FM);
-        CHECK_EQ(key_src(plain[i]), TXG_CP_RX_ONLY);
-        CHECK_EQ(key_up(), TXG_OK);
-        CHECK_EQ(cuts(MHZ(146.94)), 1);
-        CHECK_EQ(cuts(MHZ(146.34)), 0);
-        tune(MHZ(146.49), RADIO_FM);
-        CHECK(key_src(plain[i]) != TXG_CP_RX_ONLY);
-    }
-    c = made(MHZ(146.52), MHZ(146.52), RADIO_FM);
-    pick_c(&c);
-    CHECK_EQ(key_src(TXG_SRC_KEY), TXG_OK);
-    /* across the bands: receive only, for every source */
-    fresh();
-    c = made(MHZ(145.15), MHZ(446.0), RADIO_DV);
-    format(c.dest_text, sizeof c.dest_text, "CQCQCQ");
-    ns = pick_c(&c);
-    CHECK_EQ(ns & (CPT_N_SHIFT | CPT_RX_ONLY), CPT_N_SHIFT | CPT_RX_ONLY);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_src(TXG_SRC_DVREPLY), TXG_CP_RX_ONLY);
-    c = made(MHZ(146.52), MHZ(446.0), RADIO_FM);
-    ns = pick_c(&c);
-    CHECK_EQ(ns & (CPT_N_SHIFT | CPT_RX_ONLY), CPT_N_SHIFT | CPT_RX_ONLY);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_src(TXG_SRC_BEACON), TXG_CP_RX_ONLY);
-    c = made(14200000, 7200000, RADIO_USB);
-    CHECK_EQ(pick_c(&c) & (CPT_N_SHIFT | CPT_RX_ONLY), CPT_N_SHIFT | CPT_RX_ONLY);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* an offset no DUP setting has (12.5 kHz, 7.6 MHz + 6.25 kHz): the channel's all the same */
-    fresh();
-    c = made(MHZ(146.94), MHZ(146.3275), RADIO_FM);
-    CHECK_EQ(pick_c(&c), 0u);
-    CHECK_EQ(tx_now(), MHZ(146.3275));
-    CHECK_EQ(key_up(), TXG_OK);
-    /* back on an earlier channel, however: its own shift, not the band's
-     * nor the last one's (M3); a restart too for the last two */
-    fresh();
-    c = made(MHZ(146.80), MHZ(145.80), RADIO_FM);
-    pick_c(&c);
-    c = made(MHZ(147.12), MHZ(147.72), RADIO_FM);
-    pick_c(&c);
-    tune(MHZ(146.80), RADIO_FM);
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(146.80) + 10, RADIO_FM);           /* 10 Hz off: the same channel */
-    CHECK_EQ(tx_now(), MHZ(145.80) + 10);
-    CHECK_EQ(key_up(), TXG_OK);
-    restart_on(MHZ(146.80), RADIO_FM);
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_OK);
-    c = made(MHZ(146.94), MHZ(146.94), RADIO_FM);       /* simplex: none of the last one's DUP */
-    pick_c(&c);
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    c = made(MHZ(147.12), MHZ(147.72), RADIO_FM);
-    pick_c(&c);
-    tune(MHZ(146.94), RADIO_FM);
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    CHECK_EQ(key_up(), TXG_OK);
-    /* the operator's SPLIT frequency (M5): never the channel's, and SPLIT
-     * not left on after the channel */
-    fresh();
-    txfreq_set_split_hz(14205000);
-    txfreq_store(&saved);
-    c = made(14195000, 14225000, RADIO_USB);
-    CHECK_EQ(pick_c(&c), 0u);
-    CHECK_EQ(tx_now(), 14225000u);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(saved.split_hz, 14205000u);
-    CHECK_EQ(txfreq_split_hz(), 14205000u);
-    tune(14250000, RADIO_USB);
-    CHECK_EQ(tx_now(), 14250000u);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(saved.split_hz, 14205000u);
-    /* below 28 MHz a simplex channel is the operator's again once another
-     * is picked: SPLIT works there */
-    c = made(14250000, 14250000, RADIO_USB);
-    pick_c(&c);
-    c = made(14300000, 14300000, RADIO_USB);
-    pick_c(&c);
-    tune(14250000, RADIO_USB);
-    txfreq_set_split_hz(14260000);
-    txfreq_set_split(1);
-    CHECK_EQ(key_up(), TXG_OK);
-    txfreq_set_split(0);
-    /* UNLOCK on a channel whose key-up was refused: the operator's own
-     * frequency again; not before one was refused */
-    c = made(MHZ(146.94), MHZ(146.34), RADIO_FM);
-    pick_c(&c);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(unlock(), CPU_NONE);
-    duplex_set(DUP_PLUS);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(tx_now(), MHZ(147.54));
-    CHECK_EQ(key_up(), TXG_OK);
-    duplex_set(DUP_SIMPLEX);
-}
-
-/* M1: a tone to listen for and none to send: the radio would send it */
-static void tone_rx_only(void)
-{
-    struct sbx_cp_channel c;
-    unsigned ns;
-
-    for (int k = 0; k < 2; k++) {
-        fresh();
-        c = made(MHZ(146.46), MHZ(146.46), RADIO_FM);
-        c.rx_sq_kind = k ? SBX_CP_SQ_DCS : SBX_CP_SQ_TONE;
-        c.rx_sq_value = k ? 023 : 1000;
-        ns = pick_c(&c);
-        CHECK_EQ(radio_tone.mode, k ? TONE_DTCS : TONE_TSQL);   /* listened for */
-        CHECK_EQ(ns & (CPT_N_TONE | CPT_RX_ONLY), CPT_N_TONE | CPT_RX_ONLY);
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-        c.tx_sq_kind = c.rx_sq_kind;            /* sent too: the radio's own way */
-        c.tx_sq_value = c.rx_sq_value;
-        fresh();
-        CHECK_EQ(pick_c(&c), 0u);
-        CHECK_EQ(key_up(), TXG_OK);
-        c.rx_sq_kind = SBX_CP_SQ_NONE;          /* sent alone: TONE; DTCS listens as well */
-        CHECK_EQ(pick_c(&c), 0u);
-        CHECK_EQ(key_up(), TXG_OK);
-    }
-}
-
-/* M2: a pick the radio does not carry out: refused until all it had set
- * is as it was, on the channel the radio is still on */
-static void pick_refused(int overtaken)
-{
-    struct sbx_cp_channel a, b;
-    struct settings before;
-    struct tone_cfg tone;
-    unsigned ns;
-
-    fresh();
-    a = made(MHZ(146.80), MHZ(145.80), RADIO_FM);
-    a.tx_sq_kind = SBX_CP_SQ_TONE;
-    a.tx_sq_value = 1000;
-    pick_c(&a);
-    before = saved;
-    tone = radio_tone;
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_OK);
-    b = made(MHZ(147.12), MHZ(147.72), RADIO_FM);
-    b.tx_sq_kind = SBX_CP_SQ_DCS;
-    b.tx_sq_value = 023;
-    can_set = overtaken;
-    CHECK_EQ(cp_tune(&b, &ns), 0);
-    CHECK_EQ(radio_tone.mode, TONE_DTCS);
-    if (overtaken)
-        radio_request(MHZ(146.80) + 0, RADIO_FM);       /* the dial, before the radio's turn */
-    radio_turn();
-    can_set = 1;
-    CHECK_EQ(radio.hz, MHZ(146.80));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);         /* its tone still set: held */
-    CHECK_EQ(cp_tune(&b, &ns), -3);
-    cp_tune_watch();                            /* put back */
-    CHECK_EQ(tx_guard_cp_waiting(), 0);
-    CHECK(!memcmp(&radio_tone, &tone, sizeof tone));
-    before.cp_seq = saved.cp_seq;               /* the count of CPLOCKS.BIN's writes goes on */
-    CHECK(!memcmp(&saved, &before, sizeof saved));
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_OK);
-    /* a receive-only one never reached: locked all the same */
-    b = made(MHZ(146.58), 0, RADIO_FM);
-    can_set = overtaken;
-    CHECK_EQ(cp_tune(&b, &ns), 0);
-    if (overtaken)
-        radio_request(MHZ(146.61), RADIO_FM);
-    radio_turn();
-    can_set = 1;
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    cp_tune_watch();
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(saved_is_guard(), 1);
-    tune(MHZ(146.58), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* the DV settings, SPLIT, dTX and DUP as they were too */
-    fresh();
-    duplex_set(DUP_MINUS);
-    txfreq_set_split_hz(MHZ(146.10));
-    txfreq_set_split(1);
-    duplex_store(&saved);
-    txfreq_store(&saved);
-    before = saved;
-    b = ch(2);
-    can_set = 0;
-    CHECK_EQ(cp_tune(&b, &ns), 0);
-    CHECK(memcmp(&saved, &before, sizeof saved) != 0);
-    radio_turn();
-    can_set = 1;
-    cp_tune_watch();
-    CHECK_EQ(duplex_get(), DUP_MINUS);
-    CHECK_EQ(txfreq_split(), 1);
-    CHECK(tx_guard_cp_locked(b.rx_hz, RADIO_DMR));      /* its lock stays */
-    before.cp_mark = saved.cp_mark;
-    before.cp_seq = saved.cp_seq;
-    CHECK(!memcmp(&saved, &before, sizeof saved));
-    txfreq_set_split(0);
-    duplex_set(DUP_SIMPLEX);
-    /* a pick while a granted key-up waits for the LO (radio_tx.on still 0):
-     * tx_on's recheck, before the PA's bias, refuses (L1) */
-    fresh();
-    pick_c(&a);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(cp_tune(&b, &ns), 0);
-    CHECK_EQ(cuts(MHZ(145.80)), 1);
-    radio_turn();
-    cp_tune_watch();
-}
-
-/* M4: UNLOCK is a hand's on the panel alone */
-static void unlock_hand(void)
-{
-    struct cp_unlock u = { 0, 0, 0, 0 };
-    struct sbx_cp_channel c = made(MHZ(146.58), 0, RADIO_FM);
-
-    fresh();
-    pick_c(&c);
-    CHECK_EQ(cp_tune_unlock(&u, ms += 10000, 0), CPU_HAND);
-    CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 0), CPU_HAND);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 1), CPU_AGAIN);
-    CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 0), CPU_HAND);      /* nor the second touch, nor with it */
-    CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 1), CPU_AGAIN);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 1), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-}
-
-/* L3: an app reads the locks from the card: not there, no start */
-static void saved_for_app(void)
-{
-    struct sbx_cp_channel c = made(MHZ(146.58), 0, RADIO_FM);
-    struct settings older;
-    unsigned ns;
-
-    fresh();
-    older = saved;
-    card_err = E_CARD;
-    CHECK_EQ(cp_tune_saved(), 1);               /* nothing to lose */
-    pick_c(&c);
-    CHECK_EQ(cp_tune_saved(), 0);               /* the card did not take it */
-    CHECK_EQ(saved_is_guard(), 0);
-    card_err = 0;
-    CHECK_EQ(cp_tune_saved(), 1);
-    CHECK_EQ(saved_is_guard(), 1);
-    saved = older;                              /* an older copy of the settings over them: nothing lost */
-    CHECK_EQ(cp_tune_saved(), 1);
-    CHECK_EQ(saved_is_guard(), 1);
-    held = 1;                                   /* the settings take nothing: on the card all the same */
-    c = made(MHZ(146.61), 0, RADIO_FM);
-    pick_c(&c);
-    CHECK_EQ(cp_tune_saved(), 1);
-    CHECK_EQ(saved_is_guard(), 1);
-    held = 0;
-    CHECK_EQ(cp_tune(&c, &ns), 0);              /* a pick under way */
-    CHECK_EQ(cp_tune_saved(), 0);
-    radio_turn();
-    cp_tune_watch();
-    CHECK_EQ(cp_tune_saved(), 1);
-}
-
-/* 4: a pick is on the card at the remote task's next turn, before the
- * radio is there; a write the card did not take is tried again until it
- * does; an UNLOCK is on the card as soon */
-static void saved_at_once(void)
-{
-    struct sbx_cp_channel c = made(MHZ(146.58), 0, RADIO_FM);
-    unsigned ns;
-    int n;
-
-    fresh();
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    cp_tune_watch();
-    CHECK_EQ(saved_is_guard(), 1);
-    CHECK_EQ(saved.cp_mark, CP_MARK_SAVED);
-    radio_turn();
-    n = card_writes;
-    for (int i = 0; i < 100; i++)
-        cp_tune_watch();
-    CHECK(card_writes <= n + 1);                /* once, not every turn */
-    card_err = E_CARD;
-    c = made(MHZ(146.70), 0, RADIO_FM);
-    pick_c(&c);
-    CHECK_EQ(saved_is_guard(), 0);
-    card_err = 0;
-    host_rtos_ticks += pdMS_TO_TICKS(CP_STATE_RETRY_MS);
-    cp_tune_watch();
-    CHECK_EQ(saved_is_guard(), 1);
-    restart_on(MHZ(146.70), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    cp_tune_watch();
-    restart_on(MHZ(146.70), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_OK);
-}
-
-/* the @i'th of many channels with a shift, 12.5 kHz apart: 144.300 up (2 m,
- * sent below 146.2), then 433.000 up */
-static uint32_t many(int i)
-{
-    return i < 100 ? MHZ(144.30) + (uint32_t)i * 12500u : MHZ(433.0) + (uint32_t)(i - 100) * 12500u;
-}
-
-static uint32_t many_tx(int i)
-{
-    return i < 100 ? many(i) + 600000u : i < 500 ? many(i) + 5000000u : many(i) - 5000000u;
-}
-
-static unsigned pick_on(uint32_t hz, uint32_t tx)
-{
-    struct sbx_cp_channel c = made(hz, tx, RADIO_FM);
-
-    return pick_c(&c);
-}
-
-/* tuned there by hand and a key-up */
-static int key_on(uint32_t hz)
-{
-    tune(hz, RADIO_FM);
-    return key_up();
-}
-
-/* 2, C: more TX-on channels than the list holds. Each just picked sends;
- * the oldest are not known any more, so nothing is sent there (never on
- * the band's shift), which is no receive-only lock: it blocks nothing
- * else, and a real receive-only channel is let go by its own name alone.
- * A plain simplex channel needs no memory: still the operator's */
-static void chans_full(void)
-{
-    enum { N = 1200, OLD = N - 512 };
-    uint32_t lo, hi;
-    int bad = 0, simplex = 0, wrong = 0, locks = 0, real = 0;
-
-    fresh();
-    pick_on(MHZ(146.46), MHZ(146.46));          /* plain simplex, the first to go */
-    pick_on(MHZ(146.97), MHZ(146.97));          /* simplex where the Auto Repeater shifts */
-    pick_on(MHZ(146.58), 0);                    /* the real receive-only one */
-    for (int i = 0; i < N; i++) {
-        pick_on(many(i), many_tx(i));
-        bad += key_up() != TXG_OK || tx_now() != many_tx(i);
-        simplex += key_on(MHZ(146.52)) != TXG_OK;
-        real += key_on(MHZ(146.58)) != TXG_CP_RX_ONLY;
-    }
-    CHECK_EQ(bad, 0);
-    CHECK_EQ(simplex, 0);
-    CHECK_EQ(real, 0);
-    for (int r = 0; r < 2; r++) {
-        for (int i = 0; i < N; i++) {
-            int k = key_on(many(i));
-
-            if (i >= OLD)
-                wrong += k != TXG_OK || tx_now() != many_tx(i);
-            else
-                wrong += k != TXG_CP_RX_ONLY || tx_guard_cp_unlocks(&lo, &hi) != TXG_CP_U_OLD;
-            locks += tx_guard_cp_locked(many(i), RADIO_FM);     /* refused as an old one, not as a lock */
-        }
-        CHECK_EQ(wrong, 0);
-        CHECK_EQ(locks, 0);
-        CHECK_EQ(key_on(MHZ(146.46)), TXG_OK);
-        CHECK_EQ(tx_now(), MHZ(146.46));
-        CHECK_EQ(key_on(MHZ(146.97)), TXG_CP_RX_ONLY);          /* not sent on the Auto Repeater's shift */
-        CHECK_EQ(key_on(MHZ(146.58)), TXG_CP_RX_ONLY);
-        CHECK_EQ(key_on(MHZ(146.52)), TXG_OK);
-        restart_on(MHZ(146.52), RADIO_FM);
-    }
-    /* off an old one by up to 2.5 kHz too, in every mode; not its neighbour */
-    CHECK_EQ(key_on(many(150) + 2490), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_on(many(150) - 2490), TXG_CP_RX_ONLY);
-    tune(many(150), RADIO_USB);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK(key_on(many(150) + 6250) == TXG_OK);
-    /* UNLOCK on one: that one, and no other */
-    CHECK_EQ(key_on(many(200)), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(key_on(many(199)), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_on(many(201)), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_on(MHZ(146.58)), TXG_CP_RX_ONLY);
-    /* picked again: known again, its own shift; a pick that fails puts the
-     * one it pushed out back, its shift with it */
-    pick_on(many(210), many_tx(210));
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(tx_now(), many_tx(210));
-    CHECK_EQ(key_on(many(OLD)), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_on(many(OLD + 1)), TXG_OK);
-    {
-        struct sbx_cp_channel c = made(MHZ(147.12), MHZ(147.72), RADIO_FM);
-        unsigned ns;
-
-        can_set = 0;
-        CHECK_EQ(cp_tune(&c, &ns), 0);
-        radio_turn();
-        can_set = 1;
-        cp_tune_watch();
-        CHECK_EQ(key_on(many(OLD + 1)), TXG_OK);
-        CHECK_EQ(tx_now(), many_tx(OLD + 1));
-    }
-    /* the real one, by its own name */
-    CHECK_EQ(key_on(MHZ(146.58)), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_unlocks(&lo, &hi), TXG_CP_U_LOCK);
-    CHECK_EQ(lo, MHZ(146.572));
-    CHECK_EQ(hi, MHZ(146.588));
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(key_on(many(100)), TXG_CP_RX_ONLY);
-}
-
-/* C: one simplex channel with a tone, 512 others after it: its tone is
- * not known any more, so refused; picked again and let go, the operator's
- * and nothing left of it. Of two locks on the dial UNLOCK names the
- * nearer one, not the newer */
-static void old_tone(void)
-{
-    struct sbx_cp_channel c = made(MHZ(146.49), MHZ(146.49), RADIO_FM);
-    uint32_t lo, hi;
-
-    c.tx_sq_kind = SBX_CP_SQ_TONE;
-    c.tx_sq_value = 1000;
-    fresh();
-    CHECK_EQ(pick_c(&c), 0);
-    CHECK_EQ(key_up(), TXG_OK);
-    for (int i = 0; i < 512; i++)
-        pick_on(many(100 + i), many_tx(100 + i));
-    CHECK_EQ(key_on(MHZ(146.49)), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_unlocks(&lo, &hi), TXG_CP_U_OLD);
-    pick_c(&c);
-    CHECK_EQ(key_up(), TXG_OK);
-    radio_tone.mode = TONE_OFF;
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_unlocks(&lo, &hi), TXG_CP_U_CHANNEL);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-    pick_on(MHZ(145.0), 0);
-    pick_on(MHZ(145.005), 0);
-    CHECK_EQ(key_on(MHZ(145.0)), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_unlocks(&lo, &hi), TXG_CP_U_LOCK);
-    CHECK_EQ(lo, MHZ(145.0) - 8000u);
-    CHECK_EQ(unlock(), CPU_MORE);               /* the other one covers it too */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-}
-
-/* C: many receive-only channels: each its own lock. One UNLOCK, one
- * channel; between two of them the operator's; the list full, no pick
- * until one is let go, and none lost */
-static uint32_t rxo(int i)
-{
-    return i < 60 ? MHZ(145.60) + (uint32_t)i * 40000u : MHZ(430.0) + (uint32_t)(i - 60) * 40000u;
-}
-
-static int rxo_open(int n)
-{
-    int k = 0;
-
-    for (int i = 0; i < n; i++)
-        k += key_on(rxo(i)) != TXG_CP_RX_ONLY;
-    return k;
-}
-
-static void rx_only_many(void)
-{
-    enum { N = 512 };
-    struct sbx_cp_channel c;
-    unsigned ns;
-    uint32_t lo, hi;
-    int between = 0, w;
-
-    fresh();
-    for (int i = 0; i < 100; i++)
-        pick_on(rxo(i), 0);
-    duplex_set_auto(DUP_AUTO_OFF);              /* where the dial is, nothing shifted onto another */
-    CHECK_EQ(rxo_open(100), 0);
-    for (int i = 0; i < 59; i++)
-        between += key_on(rxo(i) + 20000) != TXG_OK;
-    CHECK_EQ(between, 0);
-    CHECK_EQ(key_on(rxo(30)), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_unlocks(&lo, &hi), TXG_CP_U_LOCK);
-    CHECK_EQ(lo, rxo(30) - 8000);
-    CHECK_EQ(hi, rxo(30) + 8000);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(rxo_open(100), 1);
-    cp_tune_watch();
-    restart_on(MHZ(146.52), RADIO_FM);
-    duplex_set_auto(DUP_AUTO_OFF);
-    CHECK_EQ(rxo_open(100), 1);
-    /* beside a lock, the key-up reaching over it: UNLOCK there names that
-     * one, not the newest */
-    c = made(MHZ(145.0), 0, RADIO_USB);
-    pick_c(&c);
-    pick_on(MHZ(145.2), 0);
-    CHECK_EQ(key_on(MHZ(145.0) + 5000u), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_unlocks(&lo, &hi), TXG_CP_U_LOCK);
-    CHECK_EQ(lo, MHZ(145.0) - 3000u);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(key_on(MHZ(145.2)), TXG_CP_RX_ONLY);
-    /* two beside each other, both there: the nearest first, said */
-    pick_on(rxo(50) + 10000, 0);
-    CHECK_EQ(key_on(rxo(50) + 6000), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_MORE);
-    CHECK_EQ(tx_guard_cp_locked(rxo(50), RADIO_CW), 1);
-    CHECK_EQ(tx_guard_cp_locked(rxo(50) + 10000, RADIO_CW), 0);
-    /* the same one again, as another mode: one lock, as wide as the wider */
-    c = made(rxo(50), 0, RADIO_USB);
-    pick_c(&c);
-    tune(rxo(50) + 7000, RADIO_CW);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(rxo(50), RADIO_FM);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-    /* full */
-    fresh();
-    duplex_set_auto(DUP_AUTO_OFF);
-    for (int i = 0; i < N; i++)
-        pick_on(rxo(i), 0);
-    CHECK_EQ(rxo_open(N), 0);
-    CHECK_EQ(key_on(MHZ(146.0) + 500000u), TXG_OK);
-    c = made(MHZ(147.99), 0, RADIO_FM);
-    w = card_writes;
-    ns = 77;
-    CHECK_EQ(cp_tune(&c, &ns), -4);
-    CHECK_EQ(ns, 0);
-    CHECK_EQ(tx_guard_cp_waiting(), 0);
-    CHECK_EQ(tx_guard_cp_held(), 0);
-    radio_turn();
-    cp_tune_watch();
-    CHECK_EQ(card_writes, w);
-    CHECK_EQ(radio.hz, MHZ(146.0) + 500000u);
-    CHECK_EQ(key_up(), TXG_OK);
-    c = made(rxo(7), 0, RADIO_FM);              /* one it has already: no place needed */
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    radio_turn();
-    cp_tune_watch();
-    CHECK_EQ(rxo_open(N), 0);
-    c = made(MHZ(155.0), 0, RADIO_FM);          /* out of every plan: refused by it, no place either */
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    radio_turn();
-    cp_tune_watch();
-    CHECK(key_up() != TXG_OK);
-    CHECK_EQ(rxo_open(N), 0);
-    tune(rxo(3), RADIO_FM);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(rxo_open(N), 1);
-    pick_on(MHZ(147.99), 0);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(rxo_open(N), 1);
-    CHECK_EQ(saved_is_guard(), 1);
-    /* full of ones no plan has: they go first */
-    fresh();
-    for (int i = 0; i < N; i++)
-        pick_on(MHZ(155.0) + (uint32_t)i * 20000u, 0);
-    for (int i = 0; i < 100; i++)
-        pick_on(rxo(i), 0);
-    CHECK_EQ(rxo_open(100), 0);
-    CHECK(key_on(MHZ(155.0)) != TXG_OK);
-    /* a deny with no place for it all the same: everything, never nothing */
-    fresh();
-    for (int i = 0; i < N; i++)
-        tx_guard_cp_deny(rxo(i), RADIO_FM);
-    CHECK_EQ(tx_guard_cp_held(), 0);
-    tx_guard_cp_deny(MHZ(147.99), RADIO_FM);
-    CHECK_EQ(tx_guard_cp_held(), 1);
-    CHECK_EQ(key_on(MHZ(146.0) + 500000u), TXG_CP_RX_ONLY);
-    duplex_set_auto(DUP_AUTO_DEFAULT);
-}
-
-/* F: another program about to start: no pick and no UNLOCK that the card
- * would miss; back at the remote task's next turn if it did not start */
-static void about_to_leave(void)
-{
-    struct sbx_cp_channel c = made(MHZ(146.61), 0, RADIO_FM);
-    unsigned ns;
-
-    fresh();
-    pick_on(MHZ(146.58), 0);
-    cp_tune_close();
-    CHECK_EQ(cp_tune_saved(), 1);
-    CHECK_EQ(cp_tune(&c, &ns), -3);
-    radio_turn();
-    CHECK_EQ(radio.hz, MHZ(146.58));
-    CHECK_EQ(tx_guard_cp_locked(MHZ(146.61), RADIO_FM), 0);
-    CHECK_EQ(unlock(), CPU_BUSY);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(saved_is_guard(), 1);
-    cp_tune_watch();
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    radio_turn();
-    cp_tune_watch();
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-}
-
-/* what FM sends with no tone, wide: tx_guard's name for it */
-static void open_id(void)
-{
-    struct tone_cfg none = radio_tone;
-
-    none.mode = TONE_OFF;
-    CHECK_EQ(tone_tx_id(&none, 0, 0), TXG_CP_ID_OPEN);
-    CHECK(tone_tx_id(&none, 1, 0) != TXG_CP_ID_OPEN);
-}
-
-/* everything refused, a known lock with it (a file older than the last
- * change): the first UNLOCK lets go of the first alone */
-static void hold_and_lock(void)
-{
-    fresh();
-    pick_on(MHZ(146.58), 0);
-    tx_guard_cp_hold();
-    CHECK_EQ(key_on(MHZ(146.52)), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_on(MHZ(146.58)), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_MORE);               /* this one is still here */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(key_on(MHZ(146.52)), TXG_OK);
-    CHECK_EQ(key_on(MHZ(146.58)), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OK);
-}
-
-/* L4: REV: the direction saved with the frequency, so the same after a
- * restart; on a channel nothing sent anywhere but its TX frequency */
-static void rev(uint32_t *hz)
-{
-    int d = 0;
-
-    CHECK_EQ(duplex_reverse(radio.mode, radio.hz, hz, &d), 0);
-    duplex_set_reverse(radio.mode, *hz, d);
-    tune(*hz, radio.mode);
-    duplex_store_dir(&saved);                   /* main.c put_dials, with the frequency */
-}
-
-static void rev_restart(void)
-{
-    struct sbx_cp_channel c;
-    uint32_t to = 0;
-
-    fresh();
-    tune(MHZ(146.94), RADIO_FM);                /* the Auto Repeater's DUP- */
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    rev(&to);
-    CHECK_EQ(to, MHZ(146.34));
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    restart_on(to, RADIO_FM);
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    rev(&to);
-    CHECK_EQ(to, MHZ(146.94));
-    CHECK_EQ(duplex_get(), DUP_SIMPLEX);        /* nothing left set */
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    duplex_set_auto(DUP_AUTO_OFF);              /* set by hand: DUP- stays so */
-    duplex_set(DUP_MINUS);
-    rev(&to);
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    rev(&to);
-    CHECK_EQ(duplex_get(), DUP_MINUS);
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    c = made(MHZ(146.80), MHZ(145.80), RADIO_FM);
-    pick_c(&c);
-    rev(&to);
-    CHECK_EQ(to, MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);         /* listening on the input: not onto the output */
-    restart_on(to, RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    rev(&to);
-    CHECK_EQ(to, MHZ(146.80));
-    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(145.80), RADIO_FM);                /* the input by hand: simplex, the channel's TX */
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_OK);
-}
-
-/* ---- the second review (2026-12-25): what a channel sends besides its
- * frequency and DV codes */
-
-/* an FM channel, its tone sent @dhz (0 none) */
-static struct sbx_cp_channel fm_tone(uint32_t rx, uint32_t tx, int dhz)
-{
-    struct sbx_cp_channel c = made(rx, tx, RADIO_FM);
-
-    if (dhz) {
-        c.tx_sq_kind = SBX_CP_SQ_TONE;
-        c.tx_sq_value = (uint16_t)dhz;
-    }
-    return c;
-}
-
-/* a D-STAR channel to @ur through @r1, @r2 ("" simplex) */
-static struct sbx_cp_channel dstar(uint32_t rx, uint32_t tx, const char *ur, const char *r1, const char *r2)
-{
-    struct sbx_cp_channel c = made(rx, tx, RADIO_DV);
-
-    c.dest_kind = SBX_CP_KIND_CALL;
-    format(c.dest_text, sizeof c.dest_text, "%s", ur);
-    format(c.rpt1, sizeof c.rpt1, "%s", r1);
-    format(c.rpt2, sizeof c.rpt2, "%s", r2);
-    return c;
-}
-
-/* 1: back on an earlier FM channel, the last pick's tone (or none, or a
- * DCS code, or FM narrow) is not sent there */
+/* a tone, a DCS code, a width not the channel's: refused; a tone to listen
+ * for and none to send: receive only; what cannot be had: said */
 static void own_tone(void)
 {
-    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), b = fm_tone(MHZ(147.12), MHZ(147.72), 885);
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), b;
+    static const int off[] = { 3000, 5000 };
 
     fresh();
     pick_c(&a);
     CHECK_EQ(key_up(), TXG_OK);
-    pick_c(&b);
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(146.94), RADIO_FM);
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);         /* 88.5 on A's input */
-    CHECK_EQ(cuts(MHZ(146.34)), 1);
-    radio_tone.ctcss = ctcss_index(1000);       /* A's own set by hand: as the channel says */
+    radio_tone.ctcss = ctcss_index(885);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    CHECK_EQ(cuts(MHZ(146.34)), TXG_CP_NOT);
+    radio_tone.ctcss = ctcss_index(1000);
     CHECK_EQ(key_up(), TXG_OK);
     radio_tone.mode = TONE_TSQL;                /* the same sent, listened for too */
     CHECK_EQ(key_up(), TXG_OK);
     radio_tone.mode = TONE_OFF;
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
     radio_tone.mode = TONE_DTCS;
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* a channel with no tone, after one with */
-    fresh();
-    a = fm_tone(MHZ(146.94), MHZ(146.34), 0);
-    pick_c(&a);
-    CHECK_EQ(key_up(), TXG_OK);
-    pick_c(&b);
-    tune(MHZ(146.94), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
     /* DCS: another code, the same code inverted */
-    fresh();
     a = made(MHZ(146.94), MHZ(146.34), RADIO_FM);
     a.tx_sq_kind = SBX_CP_SQ_DCS;
     a.tx_sq_value = 023;
     pick_c(&a);
     CHECK_EQ(key_up(), TXG_OK);
     radio_tone.dcs_inv = 1;
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
     radio_tone.dcs_inv = 0;
     radio_tone.dcs = 0754;
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    radio_tone.dcs = 023;
-    CHECK_EQ(key_up(), TXG_OK);
-    /* the width: a narrow channel, a wide one picked, back on it */
-    fresh();
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    /* the width */
     a = made(MHZ(146.55), MHZ(146.55), RADIO_FM);
     a.flags = SBX_CP_FLAG_NARROW;
     pick_c(&a);
     CHECK_EQ(key_up(), TXG_OK);
-    b = made(MHZ(146.52), MHZ(146.52), RADIO_FM);
-    pick_c(&b);
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(146.55), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* and over a restart, the settings' tone changed meanwhile */
-    fresh();
-    a = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
-    pick_c(&a);
-    restart_on(MHZ(146.94), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_OK);
-    radio_tone.ctcss = ctcss_index(885);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    radio_tone.mode = TONE_OFF;
+    radio.filter = 0;
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    /* listened for, none sent; different ones; DCS likewise */
+    for (int k = 0; k < 5; k++) {
+        unsigned ns;
+
+        b = made(MHZ(146.67), MHZ(146.07), RADIO_FM);
+        b.rx_sq_kind = k == 1 || k == 3 ? SBX_CP_SQ_DCS : SBX_CP_SQ_TONE;
+        b.rx_sq_value = k == 1 || k == 3 ? 023 : 1000;
+        if (k >= 2)
+            b.tx_sq_kind = k == 4 ? SBX_CP_SQ_DCS : SBX_CP_SQ_TONE, b.tx_sq_value = k == 4 ? 023 : 885;
+        ns = pick_c(&b);
+        CHECK_EQ(ns & (CPT_N_TONE | CPT_RX_ONLY), CPT_N_TONE | CPT_RX_ONLY);
+        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    }
+    for (unsigned i = 0; i < 2; i++) {          /* an offset no DUP setting has */
+        a = made(MHZ(146.94), MHZ(146.34) - 12500 + (uint32_t)off[i], RADIO_FM);
+        CHECK_EQ(pick_c(&a), 0u);
+        CHECK_EQ(tx_now(), a.tx_hz);
+        CHECK_EQ(key_up(), TXG_OK);
+    }
 }
 
-/* 1, 5: D-STAR's route is the channel's too; a repeater with an offset
- * waits for D-STAR duplex (app/dr.h): receive only, and said */
+/* D-STAR's route is the channel's too; a repeater with an offset waits for
+ * D-STAR duplex (app/dr.h): receive only, and said */
 static void own_route(void)
 {
     struct sbx_cp_channel a, b;
@@ -1454,25 +1186,22 @@ static void own_route(void)
     fresh();
     a = dstar(MHZ(145.61), MHZ(145.61), "CQCQCQ", "", "");
     b = dstar(MHZ(145.67), MHZ(145.67), "Q1BBB", "", "");
-    pick_c(&a);
-    CHECK_EQ(key_up(), TXG_OK);
     pick_c(&b);
     CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(key_src(TXG_SRC_DVREPLY), TXG_CP_RX_ONLY);    /* to its caller, not the channel's UR */
-    tune(MHZ(145.61), RADIO_DV);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);         /* B's UR on A */
-    CHECK_EQ(cuts(MHZ(145.61)), 1);
-    memset(saved.dv_ur, 0, sizeof saved.dv_ur); /* MENU > CS: CQCQCQ again */
+    CHECK_EQ(key_src(TXG_SRC_DVREPLY), TXG_CP_NOT);     /* to its caller, not the channel's UR */
+    pick_c(&a);
+    CHECK_EQ(key_up(), TXG_OK);
+    memcpy(saved.dv_ur, "Q1BBB   ", 8);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
+    CHECK_EQ(cuts(MHZ(145.61)), TXG_CP_NOT);
+    memset(saved.dv_ur, 0, sizeof saved.dv_ur); /* CQCQCQ again */
     CHECK_EQ(key_up(), TXG_OK);
     memcpy(saved.dv_r1, "Q1RPT  C", 8);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+    CHECK_EQ(key_up(), TXG_CP_NOT);
     /* a repeater, its input elsewhere */
-    fresh();
     a = dstar(MHZ(145.21), MHZ(144.61), "CQCQCQ", "Q1RPT  C", "Q1RPT  G");
     ns = pick_c(&a);
-    CHECK(ns & CPT_RX_ONLY);
-    CHECK(ns & CPT_N_RPT);
-    CHECK(!memcmp(saved.dv_r1, "Q1RPT  C", 8));
+    CHECK_EQ(ns & (CPT_RX_ONLY | CPT_N_RPT), CPT_RX_ONLY | CPT_N_RPT);
     CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
     CHECK_EQ(dr_tx_block("Q1RPT  C", MHZ(145.21)), DR_TX_DUPLEX);
     /* a simplex hotspot: picked here, so not "R1 not picked on DR" */
@@ -1485,606 +1214,644 @@ static void own_route(void)
     CHECK_EQ(cp_tune(&b, &ns), 0);
     radio_turn();
     can_set = 1;
-    cp_tune_watch();
     CHECK_EQ(key_up(), TXG_OK);
 }
 
-/* 2: every channel picked keeps its shift over a restart, not the last two */
-static void all_kept(void)
+/* a pick the radio does not carry out (@how 0), or overtaken by the dial
+ * (1), from his VFO and from a channel: refused until all it had set is as
+ * it was, on what the radio is still on */
+static void pick_refused(int how, int from)
 {
-    static const uint32_t rx[] = { 146800, 147120, 146760, 146640, 146880, 147240, 147300, 146700, 146610, 147180, 146730, 147060 };
-    struct sbx_cp_channel c;
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), b;
+    struct settings me = mine(), on;
+    struct sbx_cp_channel to[4];
 
-    fresh();
-    for (unsigned i = 0; i < 12; i++) {
-        c = made(rx[i] * 1000, rx[i] * 1000 - 1000000, RADIO_FM);
-        pick_c(&c);
-    }
-    for (int r = 0; r < 2; r++) {
-        for (unsigned i = 0; i < 12; i++) {
-            tune(rx[i] * 1000, RADIO_FM);
-            CHECK(key_up() != TXG_OK || tx_now() == rx[i] * 1000 - 1000000);
-            CHECK_EQ(tx_now(), rx[i] * 1000 - 1000000);
+    a.ch = 7;
+    to[0] = fm_tone(MHZ(147.12), MHZ(147.72), 885);
+    to[1] = made(MHZ(146.58), 0, RADIO_FM);
+    to[2] = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+    to[3] = made(MHZ(441.0), MHZ(441.0), RADIO_NXDN48);
+    for (int i = 0; i < 4; i++) {
+        b = to[i];
+        me = mine();
+        if (from) {
+            pick_c(&a);
+            if (from == 2) {                    /* a tone by hand there before: still there after */
+                radio_tone.ctcss = ctcss_index(1318);
+                tone_cfg_store(&radio_tone, &saved.tone_mode, &saved.tone_ctcss, &saved.tone_dcs, &saved.tone_dcs_inv);
+                radio_cp_hand = 1;
+                radio_turn();
+            }
         }
-        restart_on(MHZ(146.52), RADIO_FM);
+        on = saved;
+        CHECK_EQ(key_up(), TXG_OK);
+        CHECK_EQ(cp_tune(&b, 0), 0);
+        CHECK_EQ(key_up(), TXG_CP_WAIT);        /* under way */
+        CHECK_EQ(cp_tune(&a, 0), -3);           /* another before it is carried out: not now */
+        if (how)
+            radio_request(MHZ(441.1), -1);
+        else
+            can_set = 0;
+        between = 0;
+        radio_turn();
+        can_set = 1;
+        CHECK_EQ(tx_guard_cp_waiting(), 0);
+        if (how) {                              /* where the dial went: his VFO */
+            CHECK_EQ(radio.hz, MHZ(441.1));
+            CHECK_EQ(radio.mode, RADIO_FM);
+            CHECK(tx_guard_cp_vfo());
+            CHECK(all_is(&me));
+            CHECK_EQ(on_card().cp_ch, 0);
+        } else if (from) {
+            CHECK_EQ(radio.hz, MHZ(146.94));
+            CHECK_EQ(cp_tune_channel()->ch, 7);
+            CHECK(all_is(&on));
+            CHECK_EQ(on_card().cp_ch, 7);
+            CHECK_EQ(tx_now(), MHZ(146.34));
+        } else {
+            CHECK_EQ(radio.hz, MHZ(146.52));
+            CHECK(tx_guard_cp_vfo());
+            CHECK(all_is(&me));
+        }
+        CHECK_EQ(key_up(), TXG_OK);
+        tune(MHZ(146.52), -1);
+        CHECK(all_is(&me));
+        CHECK_EQ(on_card().tone_ctcss, me.tone_ctcss);
     }
 }
 
-/* 6: SIMPLEX chosen by hand on a channel with a shift, and another mode
- * than the channel's: never shifted; refused */
-static void by_hand(void)
+/* no pick while a transmission is under way or asked, the settings held,
+ * another program about to start, or a frequency not to be had: nothing
+ * changed */
+static void no_pick(void)
 {
-    struct sbx_cp_channel a = made(MHZ(146.94), MHZ(146.34), RADIO_FM);
+    struct sbx_cp_channel c = ch(11);
+    struct settings me = mine();
 
+    requests = 0;
+    for (int from = 0; from < 2; from++) {
+        if (from) {
+            pick(10);
+            me = saved;
+            requests = 0;
+        }
+        for (int k = 0; k < 7; k++) {
+            int want = k < 4 ? -2 : k < 6 ? -3 : -1;
+
+            radio_tx.on = k == 0;
+            radio_want_tx = k == 1 ? 3 : 0;     /* a key-up asked */
+            radio_tx_hold = k == 2;             /* a digital mode's tail */
+            gen_now = k == 3 ? (const struct gen_tx_mode *)(const void *)&gen_dummy : 0;     /* data queued */
+            held = k == 4;                      /* a settings copy loaded, a restart due */
+            if (k == 5)
+                cp_tune_close();
+            can_tune = k != 6;
+            CHECK_EQ(cp_tune(&c, 0), want);
+            radio_tx.on = radio_tx_hold = held = 0;
+            gen_now = 0;
+            can_tune = 1;
+            cp_tune_open();
+            CHECK_EQ(requests, 0);
+            CHECK_EQ(tx_guard_cp_waiting(), 0);
+            CHECK(all_is(&me));
+            CHECK_EQ(key_up(), TXG_OK);
+            CHECK_EQ(cp_tune_channel() != 0, from);
+        }
+    }
+}
+
+/* "nothing changes while keyed": the leaving waits (radio.c radio_poll does
+ * no request while it transmits); cp_tune_leave does nothing */
+static void keyed_stays(void)
+{
+    struct settings on;
+
+    mine();
+    pick(10);
+    on = saved;
+    radio_tx.on = 1;
+    cp_tune_leave(MHZ(145.61), RADIO_DV);
+    CHECK(all_is(&on));
+    CHECK(cp_tune_channel() != 0);
+    CHECK_EQ(key_up(), TXG_OK);
+    radio_tx.on = 0;
+}
+
+/* a page that sets a route of its own with its frequency (DR, DV MEMORY):
+ * off the channel first, so its route is not put back over */
+static void page_route(void)
+{
+    struct settings me = mine();
+
+    pick(1);
+    cp_tune_leave(MHZ(145.61), RADIO_DV);
+    CHECK(set_is(&me));
+    CHECK_EQ(key_up(), TXG_CP_WAIT);            /* the radio is on the channel's frequency still */
+    memcpy(saved.dv_ur, "Q1BBB   ", 8);
+    memset(saved.dv_r1, 0, 8);
+    memset(saved.dv_r2, 0, 8);
+    CHECK_EQ(key_up(), TXG_CP_WAIT);
+    tune(MHZ(145.61), RADIO_DV);
+    CHECK(tx_guard_cp_vfo());
+    CHECK_STR(cs8(saved.dv_ur), "Q1BBB   ");
+    CHECK_EQ(saved.cp_ch, 0);
+    CHECK_EQ(key_up(), TXG_OK);
+    /* the radio refuses to go: nothing keys as the channel does not say */
+    me = mine();
+    pick(1);
+    can_set = 0;
+    cp_tune_leave(MHZ(145.61), RADIO_DV);
+    tune(MHZ(145.61), RADIO_DV);
+    can_set = 1;
+    CHECK_EQ(radio.hz, MHZ(146.94));
+    CHECK_EQ(key_up(), TXG_CP_NOT);             /* his tone on its frequency: no */
+    tune(MHZ(146.52), -1);
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK(all_is(&me));
+    /* on the channel's own frequency, and on the VFO: nothing */
+    pick(1);
+    me = saved;
+    cp_tune_leave(MHZ(146.94), RADIO_FM);
+    CHECK(all_is(&me));
+    CHECK(cp_tune_channel() != 0);
+}
+
+/* the transmit rule: only a yes into a no, at the key-up; never a cut */
+static void rules(void)
+{
+    struct sbx_cp_channel f = fm_tone(MHZ(146.94), MHZ(146.34), 1000), d = made(MHZ(441.0), MHZ(441.0), RADIO_DMR), o;
+    static const int air[3] = { TXG_AIR_UNKNOWN, TXG_AIR_FREE, TXG_AIR_BUSY };
+
+    d.code_a = 7;
+    d.dest_kind = SBX_CP_KIND_GROUP;
+    d.dest_id = 9;
+    mine();
+    for (int r = 0; r < 5; r++)                 /* 3, 4: a rule not known here: as CHANNEL FREE */
+        for (int a = 0; a < 3; a++)
+            for (int cc = 0; cc < 3; cc++) {
+                int free = a == 1 ? TXG_OK : a == 2 ? TXG_BUSY : TXG_CP_TELL;
+                int code = cc == 1 ? TXG_OK : cc == 2 ? TXG_CP_CC : TXG_CP_TELL;
+
+                tx_guard_set_air(air[a], air[cc]);
+                f.tx_rule = d.tx_rule = (uint8_t)r;
+                CHECK_EQ(pick_c(&f), 0u);
+                for (int src = 0; src < TXG_SRC_N; src++)       /* every source that could key */
+                    if (key_src(src) == TXG_OK)
+                        CHECK(r == SBX_CP_RULE_ALWAYS || a == 1);
+                CHECK_EQ(key_up(), r == SBX_CP_RULE_ALWAYS ? TXG_OK : free);
+                CHECK_EQ(cuts(MHZ(146.34)), TXG_OK);            /* keyed already: never cut */
+                CHECK_EQ(pick_c(&d), 0u);
+                CHECK_EQ(key_up(), r == SBX_CP_RULE_ALWAYS ? TXG_OK : r == SBX_CP_RULE_CC_FREE ? code : free);
+                CHECK_EQ(cuts(MHZ(441.0)), TXG_OK);
+                /* FM by hand on the DMR channel: a color code means nothing there */
+                tune(MHZ(441.0), RADIO_FM);
+                CHECK_EQ(key_up(), r == SBX_CP_RULE_ALWAYS ? TXG_OK : free);
+                /* never a no into a yes */
+                o = f;
+                o.tx_hz = 0;
+                pick_c(&o);
+                CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+                o = made(MHZ(150.0), MHZ(150.0), RADIO_FM);
+                o.tx_rule = (uint8_t)r;
+                pick_c(&o);
+                CHECK_EQ(key_up(), TXG_OUT_OF_BAND);
+                tune(MHZ(146.52), -1);          /* off it: none of it */
+                CHECK_EQ(key_up(), TXG_OK);
+            }
+}
+
+/* ---- a start */
+
+/* the start's turns: the GUI's (cp_tune_home_poll), then the radio's */
+static int home_turn(void)
+{
+    int r = cp_tune_home_poll();
+
+    radio_turn();
+    return r;
+}
+
+static void restart(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = made(MHZ(146.58), 0, RADIO_FM);
+    struct settings me = mine(), f;
+
+    a.ch = 5;
+    rx.ch = 6;
+    for (int n = 0; n < 2; n++) {
+        const struct sbx_cp_channel *c = n ? &rx : &a;
+
+        me = mine();
+        pick_c(c);
+        f = on_card();
+        CHECK_EQ(f.hz, MHZ(146.52));
+        start_with(&f);
+        plug[0] = *c;
+        CHECK_EQ(radio.hz, MHZ(146.52));        /* his VFO, his settings, nothing keys yet */
+        CHECK(all_is(&me));
+        CHECK_EQ(cp_tune_homing(), c->ch);
+        for (int src = 0; src < TXG_SRC_N; src++)
+            CHECK(key_src(src) != TXG_OK);
+        CHECK_EQ(key_up(), TXG_CP_WAIT);
+        plug_state = CPL_BUSY;                  /* CODEPLUG.BIN being checked */
+        CHECK_EQ(home_turn(), CPT_HOME_NONE);
+        CHECK_EQ(key_up(), TXG_CP_WAIT);
+        plug_state = CPL_DONE;
+        CHECK_EQ(home_turn(), CPT_HOME_BACK);
+        CHECK_EQ(cp_tune_channel()->ch, c->ch);
+        CHECK_EQ(radio.hz, c->rx_hz);
+        CHECK_EQ(key_up(), n ? TXG_CP_RX_ONLY : TXG_OK);
+        CHECK_EQ(on_card().cp_ch, c->ch);
+        CHECK_EQ(on_card().hz, MHZ(146.52));
+        CHECK_EQ(cp_tune_home_poll(), CPT_HOME_NONE);
+        tune(MHZ(441.3), -1);
+        CHECK(all_is(&me));                     /* the VFO behind it is still his */
+        /* not there, changed, no code plug, unreadable: his VFO, said */
+        for (int k = 0; k < 5; k++) {
+            start_with(&f);
+            plug[0] = *c;
+            plug_state = k == 0 ? CPL_NOPLUG : k == 1 ? CPL_FAULT : CPL_DONE;
+            if (k == 2)
+                plug[0].ch = 9;
+            if (k == 3)
+                plug[0].flags ^= SBX_CP_FLAG_TX_OFF;    /* another file's */
+            if (k == 4)
+                can_tune = 0;
+            CHECK_EQ(key_up(), TXG_CP_WAIT);
+            CHECK_EQ(home_turn(), CPT_HOME_LOST);
+            can_tune = 1;
+            CHECK_EQ(cp_tune_homing(), 0);
+            CHECK_EQ(radio.hz, MHZ(146.52));
+            CHECK(all_is(&me));
+            CHECK(tx_guard_cp_vfo());
+            CHECK_EQ(on_card().cp_ch, 0);
+            CHECK_EQ(key_up(), TXG_OK);
+            plug_state = CPL_DONE;
+        }
+        /* he tunes before it is there: his VFO */
+        start_with(&f);
+        plug_state = CPL_BUSY;
+        plug[0] = *c;
+        CHECK_EQ(home_turn(), CPT_HOME_NONE);
+        one_cancelled = 0;
+        tune(MHZ(441.3), -1);
+        CHECK_EQ(key_up(), TXG_CP_WAIT);
+        CHECK_EQ(home_turn(), CPT_HOME_NONE);
+        CHECK_EQ(one_cancelled, 1);
+        CHECK_EQ(radio.hz, MHZ(441.3));
+        CHECK_EQ(key_up(), TXG_OK);
+        CHECK_EQ(on_card().cp_ch, 0);
+        plug_state = CPL_DONE;
+        /* another channel by hand before it is there: not now; keyed: later */
+        start_with(&f);
+        plug[0] = *c;
+        CHECK_EQ(cp_tune(&a, 0), -3);
+        radio_tx_hold = 1;
+        CHECK_EQ(home_turn(), CPT_HOME_NONE);
+        CHECK_EQ(cp_tune_homing(), c->ch);
+        radio_tx_hold = 0;
+        held = 1;
+        CHECK_EQ(home_turn(), CPT_HOME_NONE);
+        CHECK_EQ(key_up(), TXG_CP_WAIT);        /* still */
+        held = 0;
+        CHECK_EQ(home_turn(), CPT_HOME_BACK);
+        /* the radio refuses it: his VFO */
+        start_with(&f);
+        plug[0] = *c;
+        can_set = 0;
+        CHECK_EQ(home_turn(), CPT_HOME_BACK);
+        can_set = 1;
+        CHECK(tx_guard_cp_vfo());
+        CHECK(all_is(&me));
+        CHECK_EQ(on_card().cp_ch, 0);
+        /* an app left the radio on another frequency: off the channel */
+        power_on();
+        saved = f;
+        cp_tune_load(&saved, 1);
+        CHECK_EQ(cp_tune_homing(), 0);
+        CHECK_EQ(saved.cp_ch, 0);
+        CHECK(tx_guard_cp_vfo());
+    }
+    /* an older file, and a reset: none */
     fresh();
-    pick_c(&a);
-    tune(MHZ(146.94), RADIO_USB);
-    CHECK_EQ(tx_now(), MHZ(146.94));            /* FM's shift not in USB */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(146.94), RADIO_FM);
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    CHECK_EQ(key_up(), TXG_OK);
-    duplex_set(DUP_SIMPLEX);                    /* the DUP key, the console */
-    CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.94), 0), DUP_SIMPLEX);
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    duplex_store(&saved);
-    restart_on(MHZ(146.94), RADIO_FM);          /* and after a restart */
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);               /* the frequency the operator's again */
-    CHECK_EQ(key_up(), TXG_OK);
-    pick_c(&a);                                 /* a pick: the channel's own */
-    CHECK_EQ(tx_now(), MHZ(146.34));
+    CHECK_EQ(cp_tune_homing(), 0);
     CHECK_EQ(key_up(), TXG_OK);
 }
 
-/* 7: two locks on one place; the settings held; a DUP, a tone set while a
- * pick was failing */
-static void small_ones(void)
+/* the CRC of a channel: every part of it counts */
+static void crc(void)
 {
-    struct sbx_cp_channel a, b;
-    unsigned ns;
+    struct sbx_cp_channel a = ch(4), b;
+    uint32_t was = cp_tune_crc(&a);
 
-    fresh();
-    a = made(14200000, 0, RADIO_CW);
-    b = made(14200000, 0, RADIO_USB);
-    pick_c(&a);
-    pick_c(&b);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(tx_guard_cp_locked(14200000, RADIO_USB), 0);
-    /* two that overlap, neither inside the other: said when one is let go */
-    fresh();
-    a = made(MHZ(144.25), 0, RADIO_USB);
-    b = made(MHZ(144.254), 0, RADIO_USB);
-    pick_c(&a);
-    pick_c(&b);
-    CHECK_EQ(unlock(), CPU_MORE);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(tx_guard_cp_any(), 0);
-    /* the settings held (a settings copy loaded): the lock kept all the same */
-    fresh();
-    held = 1;
-    a = made(MHZ(146.58), 0, RADIO_FM);
-    pick_c(&a);
-    held = 0;
-    restart_on(MHZ(146.58), RADIO_FM);
+    CHECK_EQ(cp_tune_crc(&a), was);
+#define DIFF(what) do { b = a; what; CHECK(cp_tune_crc(&b) != was); } while (0)
+    DIFF(b.rx_hz++);
+    DIFF(b.tx_hz++);
+    DIFF(b.dest_id++);
+    DIFF(b.ch++);
+    DIFF(b.nac++);
+    DIFF(b.mode++);
+    DIFF(b.flags ^= SBX_CP_FLAG_TX_OFF);
+    DIFF(b.flags ^= SBX_CP_FLAG_NARROW);
+    DIFF(b.code_a++);
+    DIFF(b.code_b++);
+    DIFF(b.dest_kind++);
+    DIFF(b.module++);
+    DIFF(b.tx_rule++);
+    DIFF(b.tx_sq_kind++);
+    DIFF(b.tx_sq_value++);
+    DIFF(b.tx_sq_inv++);
+    DIFF(b.rx_sq_kind++);
+    DIFF(b.rx_sq_value++);
+    DIFF(b.rx_sq_inv++);
+    DIFF(b.name[0]++);
+    DIFF(b.dest_text[0]++);
+    DIFF(b.rpt1[7]++);
+    DIFF(b.rpt2[7]++);
+    memset(a.name, 'W', sizeof a.name - 1);     /* the longest texts: the last letter counts */
+    memset(a.dest_text, 'W', sizeof a.dest_text - 1);
+    memset(a.rpt1, 'W', sizeof a.rpt1 - 1);
+    memset(a.rpt2, 'W', sizeof a.rpt2 - 1);
+    was = cp_tune_crc(&a);
+    DIFF(b.rpt2[7]++);
+#undef DIFF
+}
+
+/* a page that had the radio for itself (the antenna sweep, EMERGENCY, the
+ * scout, the reference check): back on the channel, his VFO still behind */
+static void borrowed(void)
+{
+    struct sbx_cp_channel rx = made(MHZ(146.58), 0, RADIO_FM);
+    struct settings me = mine();
+    uint16_t from;
+
+    CHECK_EQ(cp_tune_from(), 0);                /* on the VFO: nothing */
+    CHECK_EQ(cp_tune_home(0, MHZ(146.52), RADIO_FM), 0);
+    rx.ch = 6;
+    pick_c(&rx);
+    from = cp_tune_from();
+    CHECK_EQ(from, 6);
+    tune(MHZ(28.4), RADIO_CW);
+    CHECK(tx_guard_cp_vfo());
+    CHECK(all_is(&me));
+    tune(MHZ(50.1), RADIO_CW);
+    CHECK_EQ(cp_tune_home(from, MHZ(146.58), RADIO_FM), 1);
+    CHECK_EQ(key_up(), TXG_CP_WAIT);            /* never the receive-only channel's frequency as a VFO */
+    radio_turn();
+    CHECK_EQ(radio.hz, MHZ(146.58));
+    CHECK_EQ(key_up(), TXG_CP_WAIT);
+    CHECK_EQ(on_card().cp_ch, 0);               /* a start here: his VFO */
+    one_asked = 0;
+    CHECK_EQ(home_turn(), CPT_HOME_BACK);
+    CHECK_EQ(one_asked, 0);                     /* no card needed */
+    CHECK_EQ(cp_tune_channel()->ch, 6);
     CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* a pick the radio refuses; the operator sets DUP+ and a tone before
-     * what it had set is put back */
-    fresh();
-    radio_tone.mode = TONE_OFF;
-    a = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
-    can_set = 0;
-    CHECK_EQ(cp_tune(&a, &ns), 0);
+    CHECK_EQ(on_card().hz, MHZ(146.52));        /* his VFO: not where the page was */
+    CHECK_EQ(on_card().mode, RADIO_FM + 1);
+    tune(MHZ(146.52), -1);
+    CHECK_EQ(radio.mode, RADIO_FM);
+    CHECK(all_is(&me));
+    /* another place asked, or a channel picked since: a plain request */
+    CHECK_EQ(cp_tune_home(from, MHZ(146.60), RADIO_FM), 0);
+    pick(10);
+    CHECK_EQ(cp_tune_home(from, MHZ(146.58), RADIO_FM), 0);
+    CHECK(cp_tune_channel() != 0);
+}
+
+/* what an app is told of the channel (launch.h LT_CP) */
+static void carried(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+    struct launch_cp o;
+
+    mine();
+    CHECK_EQ(cp_tune_carry(&o), 0);
+    CHECK_EQ(o.hz, 0u);
+    a.tx_rule = SBX_CP_RULE_FREE;
+    a.flags = SBX_CP_FLAG_NARROW;
+    CHECK_EQ(cp_tune(&a, 0), 0);
+    CHECK_EQ(cp_tune_carry(&o), -1);            /* being set: no app now */
     radio_turn();
+    duplex_set(DUP_SIMPLEX);
+    CHECK_EQ(cp_tune_carry(&o), 1);
+    CHECK_EQ(o.hz, MHZ(146.94));
+    CHECK_EQ(o.tx_hz, MHZ(146.34));
+    CHECK_EQ(o.id, tone_tx_id(&radio_tone, 1, 0));
+    CHECK_EQ(o.mode, RADIO_FM);
+    CHECK_EQ(o.rx_only, 0);
+    CHECK_EQ(o.rule, TXG_CP_FREE);
+    CHECK_EQ(o.back, RADIO_FM + 1);
+    CHECK_EQ(o.around, 1);
+    CHECK_EQ(o.narrow, 1);
+    CHECK(o.tone_mode != 0);
+    CHECK_EQ(tone_ctcss_dhz[o.tone_ctcss - 1], 1000);
+    a.tx_hz = 0;
+    pick_c(&a);
+    CHECK_EQ(cp_tune_carry(&o), 1);
+    CHECK_EQ(o.rx_only, 1);
+    CHECK_EQ(o.around, 0);
+    set_at(MHZ(146.52), RADIO_FM);              /* left, the settings not back yet */
+    CHECK_EQ(cp_tune_carry(&o), -1);
+}
+
+/* ---- any order of things, a key-up tried at every point, the settings
+ * file taken at every point. What may never be: a key-up that is neither
+ * the channel's as picked (or changed by hand on it) nor his own VFO's; a
+ * receive-only channel keyed; a file with a channel's values, or a
+ * receive-only channel's frequency as the VFO's */
+static struct {
+    struct sbx_cp_channel c;            /* the last pick */
+    struct settings me, on;             /* the VFO's; as the pick left them */
+    uint8_t hand;
+    uint32_t vfo_hz;
+    int bad, keyed, waits, vfo, on_ch;
+} z;
+
+static uint32_t rnd(uint32_t n)
+{
+    static uint32_t x = 2463534242u;
+
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    return x % n;
+}
+
+static void look(void)
+{
+    static const int srcs[] = { TXG_SRC_MIC, TXG_SRC_FT8, TXG_SRC_KEY, TXG_SRC_HOTSPOT, TXG_SRC_BEACON, TXG_SRC_DVREPLY };
+    struct settings f = on_card();
+    uint8_t a[OWN_N], b[OWN_N];
+    struct tx_guard_cp_ch g;
+
+    own_of(&f, a);
+    own_of(&z.me, b);
+    if (memcmp(a, b, OWN_N))
+        z.bad |= 1;                     /* the file: his own, always */
+    if (f.hz != z.vfo_hz)
+        z.bad |= 2;
+    for (unsigned i = 0; i < sizeof srcs / sizeof srcs[0]; i++) {
+        uint32_t tx = 0;
+        int why;
+
+        tx_freq(srcs[i], &tx);
+        why = key_src(srcs[i]);
+        if (why == TXG_CP_WAIT)
+            z.waits++;
+        if (why != TXG_OK)
+            continue;
+        z.keyed++;
+        if (tx_guard_cp_on(&g)) {
+            struct settings now = force_of(&saved);
+            const struct sbx_cp_channel *c = cp_tune_channel();
+            uint8_t p[OWN_N], q[OWN_N];
+
+            z.on_ch++;
+            if (!c) {                   /* keyed on a channel the screen does not name */
+                z.bad |= 64;
+                continue;
+            }
+            if (c->ch != z.c.ch) {      /* the last pick not carried out: on the one before it */
+                z.c = *c;
+                z.hand = 1;
+            }
+            if (g.rx_only || g.hz != z.c.rx_hz || radio.hz != z.c.rx_hz)
+                z.bad |= 4;
+            if (tx != z.c.tx_hz && !(duplex_by_hand() && tx == z.c.rx_hz))
+                z.bad |= 8;
+            own_of(&now, p);
+            own_of(&z.on, q);
+            if (!z.hand && (memcmp(p, q, OWN_N) || radio.mode != z.c.mode))
+                z.bad |= 16;
+        } else {
+            z.vfo++;
+            if (!all_is(&z.me) || (cur.ch && cp_tune_channel()))
+                z.bad |= 32;
+        }
+    }
+}
+
+static void any_order(void)
+{
+    static const uint32_t place[] = { MHZ(146.52), MHZ(146.94), MHZ(146.58), MHZ(441.0), MHZ(145.61), 14200000 };
+    struct sbx_cp_channel pool[6];
+    int back = 0, lost = 0;
+
+    pool[0] = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+    pool[1] = made(MHZ(146.58), 0, RADIO_FM);
+    pool[2] = made(MHZ(441.0), MHZ(441.0), RADIO_DMR);
+    pool[2].code_a = 7;
+    pool[2].dest_kind = SBX_CP_KIND_GROUP;
+    pool[2].dest_id = 9;
+    pool[3] = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+    pool[4] = made(14200000, 14210000, RADIO_USB);
+    pool[5] = made(MHZ(146.94), MHZ(146.94), RADIO_FM);
+    pool[5].flags = SBX_CP_FLAG_NARROW;
+    for (int i = 0; i < 6; i++)
+        pool[i].ch = (uint16_t)(20 + i);
+    memset(&z, 0, sizeof z);
+    z.me = mine();
+    z.vfo_hz = saved.hz;
+    between = look;
+    for (int k = 0; k < 60000 && !z.bad; k++) {
+        int op = (int)rnd(16);
+
+        if (op < 4) {
+            struct sbx_cp_channel c = pool[rnd(6)];
+            int from_vfo = !vfo_on;
+
+            if (from_vfo && tx_guard_cp_vfo() && !home.have)
+                saved.hz = radio.hz;            /* main.c put_dials: his VFO's, saved */
+            if (from_vfo && tx_guard_cp_vfo() && !home.have)
+                z.vfo_hz = radio.hz;
+            if (!cp_tune(&c, 0)) {
+                z.c = c;
+                z.on = force_of(&saved);
+                z.on.vs_filter[RADIO_FM] = saved.vs_filter[RADIO_FM];
+                z.hand = 0;
+            }
+        } else if (op < 8) {
+            radio_request(place[rnd(6)] + (rnd(3) ? 0 : 10), rnd(3) ? -1 : (int)(rnd(2) ? RADIO_FM : RADIO_DV));
+        } else if (op == 8 && cp_tune_channel()) {      /* a tone by hand */
+            struct tone_cfg t = radio_tone;
+
+            t.ctcss = (int)rnd(20);
+            t.mode = (int)rnd(TONE_MODES);
+            radio_tone = t;
+            tone_cfg_store(&t, &saved.tone_mode, &saved.tone_ctcss, &saved.tone_dcs, &saved.tone_dcs_inv);
+            radio_cp_hand = 1;
+            z.hand = 1;
+        } else if (op == 9 && cp_tune_channel()) {
+            duplex_set(DUP_SIMPLEX);
+            z.hand = 1;
+        } else if (op == 10 && cp_tune_channel()) {
+            radio_want_filter = (int)rnd(3);
+            radio_cp_hand = 1;
+            z.hand = 1;
+        } else if (op == 11) {
+            can_set = rnd(4) != 0;
+        } else if (op == 12 && rnd(8) == 0) {           /* the power off here, and on again */
+            struct settings f = on_card();
+
+            start_with(&f);
+            for (int m = 0; m < DVTX_N; m++)
+                dv_tx_unlock(m, 1, 1);
+            for (int i = 0; i < 4; i++)
+                plug[i] = pool[i];
+            if (rnd(4) == 0)
+                memset(plug, 0, sizeof plug);
+            z.hand = 1;                 /* what the pick will leave: not looked at until the next */
+            if (cp_tune_homing())
+                z.c = pool[cp_tune_homing() - 20];
+        } else if (op == 13) {
+            int r = cp_tune_home_poll();
+
+            back += r == CPT_HOME_BACK;
+            lost += r == CPT_HOME_LOST;
+        } else {
+            look();
+            radio_turn();
+        }
+        if (cp_tune_channel() && radio.mode != z.c.mode)
+            z.hand = 1;
+        look();
+    }
+    between = 0;
     can_set = 1;
-    duplex_set(DUP_PLUS);
-    radio_tone.mode = TONE_TONE;
-    radio_tone.ctcss = ctcss_index(1230);
-    cp_tune_watch();
-    CHECK_EQ(duplex_get(), DUP_PLUS);
-    CHECK_EQ(radio_tone.ctcss, ctcss_index(1230));
-    CHECK_EQ(radio_tone.mode, TONE_TONE);
-    radio_tone.mode = TONE_OFF;
-    /* a DV destination and D-STAR's UR set on their pages meanwhile */
-    fresh();
-    a = dstar(MHZ(145.67), MHZ(145.67), "Q1BBB", "", "");
-    can_set = 0;
-    CHECK_EQ(cp_tune(&a, &ns), 0);
-    radio_turn();
-    can_set = 1;
-    memcpy(saved.dv_ur, "Q1CCC   ", 8);
-    cp_tune_watch();
-    CHECK(!memcmp(saved.dv_ur, "Q1CCC   ", 8));
+    CHECK_EQ(z.bad, 0);
+    CHECK(z.keyed > 1000 && z.waits > 1000 && z.vfo > 1000 && z.on_ch > 1000);
+    CHECK(back > 20 && lost > 5);
 }
 
 int main(void)
 {
-    struct dv_tx_cfg t;
-    struct sbx_cp_channel c;
-    unsigned ns;
-    int pct;
-
     power_on();
-    cp_state_load(&saved);              /* a new card */
-    dv_tx_lock_all();
     open_golden();
-    set_at(MHZ(146.52), RADIO_FM);      /* where the radio starts */
-    pct = tx_guard_max_power();
-
-    /* Transmit OFF at power-on stays OFF whatever is picked */
-    CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(tx_guard_cp_lock(), 0u);
-    pick(10);
-    CHECK_EQ(radio.hz, MHZ(146.52));
-    CHECK_EQ(key_up(), TXG_TX_OFF);
-    pick(1);
-    pick(2);
-    pick(11);
-    CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(key_up(), TXG_TX_OFF);     /* Transmit OFF first, as ever */
-    CHECK_EQ(tx_guard_max_power(), pct);
-    tune(MHZ(146.52), RADIO_FM);
-    pick(10);                           /* carried out elsewhere: 11 still locked (H5) */
-    CHECK_EQ(tx_guard_cp_lock(), MHZ(162.55));
-
-    /* the operator turns Transmit ON (SET > Function), as on the radio */
-    tx_guard_set_enabled(1);
-    sets = updates = 0;
-
-    /* 1: FM 146.940, DUP- 600 kHz (the channel's own), TSQL 100.0 */
-    requests = 0;
-    ns = pick(1);
-    CHECK_EQ(ns, 0u);
-    CHECK_EQ(requests, 1);
-    CHECK_EQ(radio.hz, MHZ(146.94));
-    CHECK_EQ(radio.mode, RADIO_FM);
-    CHECK_EQ(duplex_get(), DUP_SIMPLEX);        /* the operator's DUP: off; the channel's own shift */
-    CHECK_EQ(duplex_dir_at(RADIO_FM, MHZ(146.94), 0), DUP_MINUS);
-    CHECK_EQ(duplex_offset_at(MHZ(146.94)), 600000u);
-    CHECK_EQ(txfreq_split(), 0);
-    CHECK_EQ(radio_tone.mode, TONE_TSQL);
-    CHECK_EQ(tone_ctcss_dhz[radio_tone.ctcss], 1000);
-    CHECK_EQ(saved.tone_mode != 0, 1);  /* saved */
-    CHECK_EQ(radio_want_filter, 0);     /* FM wide */
-    CHECK_EQ(saved.dup_dir, 0);
-    CHECK_EQ(on_card().c.ch[0].hz, MHZ(146.94));  /* the channel, saved */
-    CHECK_EQ(on_card().c.ch[0].tx_hz, MHZ(146.34));
-    CHECK_EQ(saved.dup_offset_khz[DUP_BAND_2M], 0);     /* the operator's offset never saved from a pick */
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK(updates >= 1);
-    CHECK_EQ(sets, 0);                  /* every save through settings_update */
-
-    /* 2: DMR 442.0125 +5 MHz, CC 1, TS 2, talk group 9: set to receive it;
-     * the DV modes unlocked at the bench here (locked: dv_ids()), its slot
-     * has no transmit setting, so receive only */
-    for (int m = 0; m < DVTX_N; m++)
-        dv_tx_unlock(m, 1, 1);
-    ns = pick(2);
-    CHECK_EQ(ns, (unsigned)(CPT_N_DV | CPT_RX_ONLY));
-    CHECK_EQ(radio.mode, RADIO_DMR);
-    CHECK_EQ(duplex_dir_at(RADIO_DMR, radio.hz, 0), DUP_PLUS);
-    CHECK_EQ(tx_now(), MHZ(447.0125));
-    CHECK_EQ(saved.dup_offset_khz[DUP_BAND_70CM], 0);
-    dv_tx_load(&t, &saved);
-    CHECK_EQ(t.dmr_cc, 1);
-    CHECK_EQ(t.dmr_tg, 9u);
-    CHECK_EQ(t.dmr_contact, 0u);
-    CHECK_EQ(dv_filter.dmr_cc, 1);
-    CHECK_EQ(dv_filter.dmr_ts, 2);
-    CHECK_EQ(saved.dv_dmr_cc, 2);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    c = ch(2);                          /* the same simplex: as the channel says */
-    c.rx_hz = c.tx_hz = MHZ(443.0);
-    CHECK_EQ(pick_c(&c), 0u);
-    CHECK_EQ(key_up(), TXG_OK);
-
-    /* 3: D-STAR CQCQCQ through Q1RPT B; 4: linking REF999 C */
-    pick(3);
-    CHECK_EQ(radio.mode, RADIO_DV);
-    CHECK_STR(cs8(saved.dv_ur), "CQCQCQ  ");
-    CHECK_STR(cs8(saved.dv_r1), "Q1RPT  B");
-    CHECK_STR(cs8(saved.dv_r2), "Q1RPT  G");
-    CHECK_EQ(duplex_dir_at(RADIO_DV, radio.hz, 0), DUP_MINUS);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    ns = pick(4);                       /* its input 600 kHz away: D-STAR duplex waits (dr.h), so receive only */
-    CHECK_EQ(ns, (unsigned)(CPT_N_RPT | CPT_RX_ONLY));
-    CHECK_STR(cs8(saved.dv_ur), "REF999CL");
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);       /* (the list below stays short) */
-    c = ch(4);                          /* the same on a simplex hotspot */
-    c.rx_hz = c.tx_hz = MHZ(145.67);
-    CHECK_EQ(pick_c(&c), 0u);
-    CHECK_STR(cs8(saved.dv_ur), "REF999CL");
-    CHECK_EQ(key_up(), TXG_OK);
-    /* a D-STAR channel whose UR the radio cannot take: the last UR
-     * (REF999CL) would stay, so receive only, and said */
-    c = ch(4);
-    c.dest_kind = SBX_CP_KIND_CALL;
-    format(c.dest_text, sizeof c.dest_text, "BAD#CALL!");
-    c.rx_hz = MHZ(145.15);
-    c.tx_hz = MHZ(144.55);
-    ns = pick_c(&c);
-    CHECK_EQ(ns & (CPT_N_ROUTE | CPT_RX_ONLY), CPT_N_ROUTE | CPT_RX_ONLY);
-    CHECK_STR(cs8(saved.dv_ur), "REF999CL");
-    CHECK_EQ(radio.hz, MHZ(145.15));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_lock(), MHZ(145.15));
-
-    /* 5: YSF DG-ID 10 sent, all listened for */
-    ns = pick(5);
-    CHECK_EQ(ns & CPT_RX_ONLY, 0u);
-    CHECK(tx_guard_cp_locked(MHZ(145.15), RADIO_DV));   /* carried out elsewhere: 145.15 still locked */
-    dv_tx_load(&t, &saved);
-    CHECK_EQ(t.ysf_dgid, 10);
-    CHECK_EQ(dv_filter.ysf_dgid, 0);
-
-    /* 6: P25 NAC 293, talk group 10200 */
-    pick(6);
-    dv_tx_load(&t, &saved);
-    CHECK_EQ(t.p25_nac, 0x293);
-    CHECK_EQ(t.p25_tg, 10200);
-    CHECK_EQ(dv_filter.p25_nac, 0x293);
-    CHECK_EQ(key_up(), TXG_OK);
-
-    /* 7: NXDN RAN 1, group 65000 */
-    pick(7);
-    dv_tx_load(&t, &saved);
-    CHECK_EQ(t.nxdn_ran, 1);
-    CHECK_EQ(t.nxdn_grp, 65000);
-    CHECK_EQ(dv_filter.nxdn_ran, 1);
-
-    /* 9: M17 to a call; 8: to a reflector (the hotspot's: not the radio's,
-     * the last destination would stay): receive only */
-    ns = pick(9);
-    CHECK_EQ(ns, 0u);
-    dv_tx_load(&t, &saved);
-    CHECK_STR(t.m17_dst, "Q1BBB");
-    CHECK_EQ(t.m17_can, 0);
-    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
-    CHECK_EQ(key_up(), TXG_OK);
-    ns = pick(8);
-    CHECK_EQ(ns & (CPT_N_DV | CPT_RX_ONLY), CPT_N_DV | CPT_RX_ONLY);
-    dv_tx_load(&t, &saved);
-    CHECK_EQ(t.m17_can, 5);
-    CHECK_EQ(dv_filter.m17_can, 5);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-
-    /* a DMR talk group out of the radio's range: the last one would stay */
-    c = ch(2);
-    c.dest_id = 0x7FFFFFFFu;
-    ns = pick_c(&c);
-    CHECK_EQ(ns & (CPT_N_DV | CPT_RX_ONLY), CPT_N_DV | CPT_RX_ONLY);
-    dv_tx_load(&t, &saved);
-    CHECK_EQ(t.dmr_tg, 9u);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-
-    /* 13: NFM 446.000 DCS 023 both ways: DTCS, the narrow filter */
-    ns = pick(13);
-    CHECK_EQ(ns, 0u);
-    CHECK_EQ(radio_tone.mode, TONE_DTCS);
-    CHECK_EQ(radio_tone.dcs, 023);
-    CHECK_EQ(radio_tone.dcs_inv, 0);
-    CHECK_EQ(radio_want_filter, 1);
-    CHECK_EQ(key_up(), TXG_OK);
-    fm_filters = 0;                     /* no FM filter to choose: receive only, said */
-    ns = pick(13);
-    CHECK_EQ(ns & (CPT_N_NARROW | CPT_RX_ONLY), CPT_N_NARROW | CPT_RX_ONLY);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    fm_filters = 3;
-
-    /* a tone the radio does not have: the last tone would stay */
-    pick(1);
-    c = ch(1);
-    c.tx_sq_value = c.rx_sq_value = 777;        /* 77.7 Hz: not a standard tone */
-    c.rx_hz = MHZ(146.97);
-    c.tx_hz = MHZ(146.37);
-    ns = pick_c(&c);
-    CHECK_EQ(ns & (CPT_N_TONE | CPT_RX_ONLY), CPT_N_TONE | CPT_RX_ONLY);
-    CHECK_EQ(tone_ctcss_dhz[radio_tone.ctcss], 1000);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-
-    /* item 1: a shift the radio cannot set (a 23 cm satellite uplink):
-     * left simplex it would key on the RX frequency, so receive only */
-    pick(10);
-    c = made(MHZ(436.0), MHZ(1269.0), RADIO_FM);        /* another band */
-    ns = pick_c(&c);
-    CHECK_EQ(ns & (CPT_N_SHIFT | CPT_RX_ONLY), CPT_N_SHIFT | CPT_RX_ONLY);
-    CHECK_EQ(radio.hz, MHZ(436.0));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-
-    /* 11: WFM 162.550, TX off: every key-up refused while the radio is on
-     * its frequency, whatever tunes it there */
-    pick(10);
-    ns = pick(11);
-    CHECK_EQ(ns & CPT_RX_ONLY, CPT_RX_ONLY);
-    CHECK_EQ(tx_guard_cp_lock(), MHZ(162.55));
-    CHECK_EQ(saved_is_guard(), 1);              /* saved (cp_tune_watch) */
-    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(162.55), RADIO_FM);                /* another mode there too */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(tx_guard_may_key(TXG_SRC_FT8, MHZ(14.074), RADIO_USB, 1), TXG_CP_RX_ONLY);    /* and every source */
-    CHECK_STR(tx_guard_why_text(TXG_CP_RX_ONLY), "code plug: receive only here, or not as the channel says");
-    CHECK_EQ(cuts(MHZ(162.55)), 1);             /* radio.c tx_poll's cut */
-    tune(MHZ(146.52), RADIO_FM);                /* off it by hand: the operator's */
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(cuts(MHZ(146.52)), 0);
-    tune(MHZ(162.55), RADIO_WFM);               /* back (a page closing, a scan, the console): */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);         /* refused again */
-    CHECK_EQ(tx_guard_cp_lock(), MHZ(162.55));
-    /* a TX-on channel's frequency transmitting onto the lock: refused too */
-    tune(MHZ(146.52), RADIO_FM);
-    txfreq_set_split_hz(MHZ(162.55));
-    txfreq_set_split(1);
-    CHECK(key_up() != TXG_OK);          /* SPLIT across the bands; the lock's own word: locks_stay() */
-    CHECK_EQ(cuts(MHZ(162.55)), 1);
-    txfreq_set_split(0);
-
-    /* item 2: a restart keeps it (saved), Transmit OFF again */
-    tune(MHZ(162.55), RADIO_WFM);
-    power_on();
-    CHECK_EQ(tx_guard_cp_lock(), 0u);
-    CHECK_EQ(cp_tune_keying(), 0);
-    duplex_load(&saved);
-    cp_state_load(&saved);                      /* main.c card_ready */
-    set_at(MHZ(162.55), RADIO_WFM);             /* the start frequency restored */
-    CHECK_EQ(tx_guard_enabled(), 0);
-    CHECK_EQ(key_up(), TXG_TX_OFF);
-    tx_guard_set_enabled(1);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    tune(MHZ(146.52), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_OK);
-    radio_request(MHZ(162.55), RADIO_WFM);      /* back again */
-    radio_turn();
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-
-    /* item 4: a TX-on pick while the radio is on the lock: refused until
-     * the radio is on the new channel; the lock stays (H5: a TX-on pick
-     * carried out used to let it go) */
-    c = ch(10);
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    CHECK_EQ(tx_guard_cp_waiting(), 1);
-    CHECK_EQ(radio.hz, MHZ(162.55));            /* not there yet: */
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* another pick before it is carried out: not now */
-    c = ch(1);
-    CHECK_EQ(cp_tune(&c, &ns), -3);
-    radio_turn();
-    cp_tune_watch();
-    CHECK_EQ(radio.hz, MHZ(146.52));
-    CHECK_EQ(tx_guard_cp_waiting(), 0);
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(162.55), RADIO_WFM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-
-    /* item 3: a refused request lets nothing go, and leaves nothing stuck
-     * (M2: it used to end the refusal at once, the new channel's settings
-     * still in force; the receive-only one never reached was not locked) */
-    pick(11);
-    tune(MHZ(146.52), RADIO_FM);
-    can_set = 0;
-    c = ch(1);
-    CHECK_EQ(cp_tune(&c, &ns), 0);              /* TX on, 146.940: the radio cannot go there */
-    radio_turn();
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);         /* held until put back */
-    cp_tune_watch();
-    CHECK_EQ(tx_guard_cp_waiting(), 0);         /* not stuck */
-    CHECK(tx_guard_cp_locked(MHZ(162.55), RADIO_WFM));  /* nothing let go */
-    CHECK_EQ(radio.hz, MHZ(146.52));
-    c = made(MHZ(146.58), 0, RADIO_FM);         /* receive only, the radio cannot go there */
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);         /* under way: refused */
-    radio_turn();
-    cp_tune_watch();
-    CHECK_EQ(tx_guard_cp_waiting(), 0);
-    CHECK_EQ(key_up(), TXG_OK);                 /* 146.520: never locked */
-    can_set = 1;
-    tune(MHZ(162.55), RADIO_WFM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* a request the operator makes while a pick is under way: the radio
-     * never on the pick's channel, which is locked all the same */
-    tune(MHZ(146.52), RADIO_FM);
-    c = made(MHZ(146.58), 0, RADIO_FM);
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    radio_request(MHZ(146.61), RADIO_FM);       /* the dial, before the radio's turn */
-    radio_turn();
-    cp_tune_watch();
-    CHECK_EQ(radio.hz, MHZ(146.61));
-    CHECK_EQ(tx_guard_cp_waiting(), 0);
-    CHECK_EQ(key_up(), TXG_OK);
-    tune(MHZ(146.58), RADIO_FM);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-
-    /* the same frequency picked again with its TX on: it stays receive only */
-    tune(MHZ(162.55), RADIO_WFM);
-    c = made(MHZ(162.55), MHZ(162.55), RADIO_FM);
-    ns = pick_c(&c);
-    CHECK_EQ(ns & CPT_STILL, CPT_STILL);
-    CHECK_EQ(tx_guard_cp_lock(), MHZ(162.55));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* the operator's UNLOCK: never one touch, nor a run of quick ones (a
-     * slip from the key above), nor two too far apart, nor one asked about
-     * another lock; then it lets go (tx_guard still decides) */
-    {
-        struct cp_unlock u = { 0, 0, 0, 0 };
-
-        ms = 0;                                 /* the clock at 0, as at a start */
-        CHECK_EQ(cp_tune_unlock(&u, ms, 1), CPU_AGAIN);
-        for (int k = 0; k < 20; k++)
-            CHECK_EQ(cp_tune_unlock(&u, ms += 200, 1), CPU_AGAIN);
-        CHECK_EQ(cp_tune_unlock(&u, ms += CP_UNLOCK_MAX_MS + 1, 1), CPU_AGAIN);
-        CHECK_EQ(tx_guard_cp_lock(), MHZ(162.55));
-        u.lo = MHZ(146.572);                    /* another lock's touch */
-        u.hi = MHZ(146.588);
-        CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 1), CPU_AGAIN);
-        memset(&u, 0, sizeof u);                /* something else touched between */
-        CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 1), CPU_AGAIN);
-        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-        CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 1), CPU_DONE);
-        CHECK_EQ(cp_tune_unlock(&u, ms += 1000, 1) == CPU_DONE, 0);
-    }
-    cp_tune_watch();
-    CHECK_EQ(tx_guard_cp_locked(MHZ(162.55), RADIO_WFM), 0);
-    CHECK_EQ(saved_is_guard(), 1);
-    CHECK(key_up() != TXG_CP_RX_ONLY);
-    fresh();
-    CHECK_EQ(unlock(), CPU_NONE);
-    pick(11);
-    c = ch(11);
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    CHECK_EQ(unlock(), CPU_BUSY);               /* not while a pick is under way */
-    CHECK_EQ(tx_guard_cp_lock(), MHZ(162.55));
-    radio_turn();
-
-    /* the lock saved with the pick itself, before the radio is there (the
-     * power off in between), at the remote task's next turn */
-    tune(MHZ(146.52), RADIO_FM);
-    c = made(MHZ(146.58), 0, RADIO_FM);
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    CHECK(tx_guard_cp_locked(MHZ(146.58), RADIO_FM));
-    cp_tune_watch();                            /* the remote task before the radio's turn */
-    CHECK_EQ(saved_is_guard(), 1);
-    can_set = 0;
-    radio_turn();
-    can_set = 1;
-    cp_tune_watch();
-    CHECK_EQ(saved_is_guard(), 1);
-    c = ch(2);                                  /* a part of the DV settings not to be had: the same */
-    c.dest_id = 0x7FFFFFFFu;
-    CHECK_EQ(cp_tune(&c, &ns), 0);
-    cp_tune_watch();
-    CHECK_EQ(saved_is_guard(), 1);
-    CHECK(tx_guard_cp_locked(c.rx_hz, RADIO_DMR));
-    radio_turn();
-    fresh();
-
-    /* item 5: no pick while a transmission is under way or asked */
-    pick(10);
-    CHECK_EQ(tx_guard_cp_lock(), 0u);
-    requests = 0;
-    c = ch(11);
-    radio_tx.on = 1;
-    CHECK_EQ(cp_tune(&c, &ns), -2);
-    radio_tx.on = 0;
-    radio_want_tx = 3;                  /* a key-up asked */
-    CHECK_EQ(cp_tune(&c, &ns), -2);
-    radio_want_tx = 0;
-    radio_tx_hold = 1;                  /* a digital mode's tail */
-    CHECK_EQ(cp_tune(&c, &ns), -2);
-    radio_tx_hold = 0;
-    gen_now = (const struct gen_tx_mode *)(const void *)&gen_dummy;    /* a data transmission queued */
-    CHECK_EQ(cp_tune(&c, &ns), -2);
-    gen_now = 0;
-    CHECK_EQ(requests, 0);
-    CHECK_EQ(tx_guard_cp_waiting(), 0);
-    CHECK_EQ(tx_guard_cp_lock(), 0u);
-
-    /* item 7: the channel's own offset, never the operator's: a -1 MHz
-     * 2 m repeater, then 146.940 by hand with DUP-: the operator's 600 kHz */
-    c = made(MHZ(146.80), MHZ(145.80), RADIO_FM);
-    ns = pick_c(&c);
-    CHECK_EQ(ns, 0u);
-    CHECK_EQ(duplex_get(), DUP_SIMPLEX);
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(key_up(), TXG_OK);
-    CHECK_EQ(duplex_offset(DUP_BAND_2M), 600000u);
-    CHECK_EQ(saved.dup_offset_khz[DUP_BAND_2M], 0);
-    tune(MHZ(146.94), RADIO_FM);
-    duplex_set(DUP_MINUS);
-    CHECK_EQ(tx_now(), MHZ(146.34));
-    tune(MHZ(146.80), RADIO_FM);                /* back on the channel: its own again */
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    restart_on(MHZ(146.80), RADIO_FM);          /* a restart: still its own, not the band's 600 kHz */
-    CHECK_EQ(tx_now(), MHZ(145.80));
-    CHECK_EQ(duplex_offset(DUP_BAND_2M), 600000u);
-
-    /* item 8: a simplex channel in a repeater output range: no Auto
-     * Repeater shift on it; the operator's setting as it was */
-    CHECK_EQ(duplex_auto_on(), 1);              /* the US plan's default */
-    c = made(MHZ(146.94), MHZ(146.94), RADIO_FM);
-    ns = pick_c(&c);
-    CHECK_EQ(ns, 0u);
-    CHECK_EQ(tx_now(), MHZ(146.94));
-    CHECK_EQ(duplex_auto_setting(), DUP_AUTO_DEFAULT);
-    tune(MHZ(146.97), RADIO_FM);                /* off it: the Auto Repeater's again */
-    CHECK_EQ(tx_now(), MHZ(146.37));
-
-    /* 12: "Out of band", FM 150.000, its TX on in the file: picked, and
-     * the band plan refuses the key-up there (TXG_OUT_OF_BAND) */
-    c = ch(12);
-    CHECK_EQ(c.tx_hz, MHZ(150.0));
-    CHECK_EQ(c.flags & SBX_CP_FLAG_TX_OFF, 0);
-    ns = pick(12);
-    CHECK_EQ(radio.hz, MHZ(150.0));
-    CHECK_EQ(tx_guard_cp_lock(), 0u);
-    CHECK_EQ(key_up(), TXG_OUT_OF_BAND);
-    /* the same with its TX OFF flag: receive only first */
-    c.flags |= SBX_CP_FLAG_TX_OFF;
-    pick_c(&c);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    /* an output inside the band whose input is not: 147.990 with its TX on
-     * 148.590: receive only, and the plan refuses that TX whatever else */
-    c = made(MHZ(147.99), MHZ(148.59), RADIO_FM);
-    ns = pick_c(&c);
-    CHECK_EQ(ns & (CPT_N_SHIFT | CPT_RX_ONLY), CPT_N_SHIFT | CPT_RX_ONLY);
-    CHECK_EQ(duplex_dir_at(RADIO_FM, radio.hz, 0), DUP_PLUS);
-    CHECK_EQ(tx_now(), MHZ(148.59));
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    CHECK_EQ(unlock(), CPU_DONE);
-    CHECK_EQ(key_up(), TXG_OUT_OF_BAND);
-    CHECK_EQ(tx_guard_max_power(), pct);        /* the power cap as it was */
-
-    /* the settings held (a save under way): nothing of it in force, so a
-     * DV channel is receive only */
-    dv_tx_unlock(DVTX_DMR, 1, 1);
-    c = ch(2);
-    c.rx_hz = c.tx_hz = MHZ(443.0);
-    held = 1;
-    ns = pick_c(&c);
-    CHECK_EQ(ns & CPT_RX_ONLY, CPT_RX_ONLY);
-    CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
-    held = 0;
-    cp_tune_watch();
-    CHECK_EQ(saved_is_guard(), 1);
-    pick(10);
-
-    /* the radio cannot receive it: nothing changed */
-    can_tune = 0;
-    requests = 0;
-    c = ch(1);
-    CHECK_EQ(cp_tune(&c, &ns), -1);
-    CHECK_EQ(requests, 0);
-    CHECK_EQ(tx_guard_cp_waiting(), 0);
-    can_tune = 1;
-
-    locks_stay();
-    locks_full();
+    golden_channels();
+    tx_off_first();
+    leaving();
+    away();
+    from_channel();
+    by_hand();
+    all_sources();
     dv_ids();
-    tx_is_channels();
-    tone_rx_only();
-    pick_refused(0);
-    pick_refused(1);
-    unlock_hand();
-    saved_for_app();
-    saved_at_once();
-    chans_full();
-    old_tone();
-    rx_only_many();
-    about_to_leave();
-    open_id();
-    hold_and_lock();
-    rev_restart();
-    CHECK_EQ(sets, 0);                          /* settings_update only, throughout */
-
-    sbx_cp_done(mem);
     own_tone();
     own_route();
-    all_kept();
-    by_hand();
-    small_ones();
+    for (int from = 0; from < 3; from++) {
+        pick_refused(0, from);
+        pick_refused(1, from);
+    }
+    no_pick();
+    keyed_stays();
+    page_route();
+    rules();
+    restart();
+    crc();
+    borrowed();
+    carried();
+    any_order();
+    CHECK_EQ(sets, 0);                          /* settings_update only, throughout */
+    sbx_cp_done(mem);
     return check_done("cp_tune");
 }

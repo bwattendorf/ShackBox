@@ -107,7 +107,6 @@ void sbx_aprs_tx_stop(void) {}
 #include "../app/gen_tx.c"
 #include "../app/aprs_timer.c"
 #include "../app/aprs_tx.c"
-int cp_state_load(const struct settings *s) { (void)s; return 0; }     /* no code plug here (cp_state.h) */
 #include "../app/tx_enable.c"
 
 #define HZ_APRS 144390000u

@@ -155,6 +155,17 @@ static void off(void)
     k.cw = 0;
 }
 
+/* a code plug channel the radio is on at @cp_at; cp_tune.c's calls for a
+ * page that borrows the radio: here always from the operator's VFO */
+static uint32_t cp_at;
+static struct tx_guard_cp_ch cp_ch;
+uint16_t cp_tune_from(void) { return 0; }
+int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
+{
+    CHECK_EQ(ch, 0);
+    return 0;
+}
+
 static void radio_poll_10ms(void)
 {
     int want = radio_want_tx, src = want_src;
@@ -167,6 +178,7 @@ static void radio_poll_10ms(void)
         radio.hz = req_hz;
         radio.mode = req_mode;
         tx_guard_set_dial(radio.hz);            /* radio.c set_at */
+        tx_guard_cp_put(cp_at && radio.hz == cp_at ? &cp_ch : &(struct tx_guard_cp_ch){ 0 });
         req_mode = -1;
         tunes++;
     }
@@ -928,42 +940,46 @@ static void limits(void)
     tx_guard_sweep_end();
 }
 
-/* a code plug channel (its shift another way than a sweep keys) and a
- * receive-only one inside the band: their steps are never keyed, the rest
- * of the sweep is, and the ID goes out elsewhere */
+/* a code plug channel's frequency inside the band, the radio still on it
+ * when the sweep is there (its settings not put back): that step is never
+ * keyed, whatever the channel says, the rest of the sweep is, and the ID
+ * goes out elsewhere */
 static void test_code_plug(void)
 {
     struct sweep_point p[SWEEP_POINTS_MAX];
-    static struct tx_guard_cp_saved room;
-    int n, skipped = 0;
+    int n;
 
+    for (int k = 0; k < 2; k++) {       /* receive only; its shift another way than a sweep keys */
+        int skipped = 0;
+
+        fresh();
+        bridge = dummy;
+        CHECK_EQ(sweep_plan(radio.hz, p, &n), TXG_OK);
+        cp_at = p[3 + k].hz;
+        cp_ch = (struct tx_guard_cp_ch){ .hz = cp_at, .tx_hz = cp_at + 10000, .mode = RADIO_CW, .rx_only = !k };
+        CHECK_EQ(sweep_start("Q1TEST"), TXG_OK);
+        run_to_end();
+        cp_at = 0;
+        CHECK_EQ(sweep_end(), SWEEP_END_DONE);
+        CHECK_EQ(sweep_done(), n);
+        for (int i = 0; i < n; i++)
+            if (sweep_point(i)->mark == SWEEP_MARK_NONE)
+                skipped++;
+            else
+                CHECK_EQ(sweep_point(i)->mark, SWEEP_MARK_OK);
+        CHECK_EQ(sweep_point(3 + k)->mark, SWEEP_MARK_NONE);
+        CHECK_EQ(skipped, 1);
+        CHECK_EQ(keyups_src[TXG_SRC_SWEEP], n - 1);
+        CHECK_EQ(cw_keyups, 1);
+    }
+    /* a channel being set: nothing keyed, no ID */
     fresh();
-    tx_guard_cp_room(&room);
-    bridge = dummy;
-    CHECK_EQ(sweep_plan(radio.hz, p, &n), TXG_OK);
-    tx_guard_cp_deny(p[3].hz, RADIO_CW);
-    tx_guard_cp_channel(&(struct tx_guard_cp_ch){ .hz = p[10].hz, .tx_hz = p[10].hz + 10000 });
-    CHECK_EQ(sweep_start("Q1TEST"), TXG_OK);
-    run_to_end();
-    CHECK_EQ(sweep_end(), SWEEP_END_DONE);
-    CHECK_EQ(sweep_done(), n);
-    for (int i = 0; i < n; i++)
-        if (sweep_point(i)->mark == SWEEP_MARK_NONE)
-            skipped++;
-        else
-            CHECK_EQ(sweep_point(i)->mark, SWEEP_MARK_OK);
-    CHECK_EQ(sweep_point(3)->mark, SWEEP_MARK_NONE);
-    CHECK_EQ(sweep_point(10)->mark, SWEEP_MARK_NONE);
-    CHECK_EQ(skipped, 2);
-    CHECK_EQ(keyups_src[TXG_SRC_SWEEP], n - 2);
-    CHECK_EQ(cw_keyups, 1);
-    /* everything refused: nothing keyed, no ID */
-    fresh();
-    tx_guard_cp_hold();
+    tx_guard_cp_pick();
     CHECK_EQ(sweep_start("Q1TEST"), TXG_OK);
     run_to_end();
     CHECK_EQ(keyups, 0);
     CHECK_EQ(sweep_end(), SWEEP_END_NO_ID);
+    tx_guard_cp_drop();
 }
 
 int main(void)

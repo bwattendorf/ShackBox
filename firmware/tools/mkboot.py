@@ -23,7 +23,7 @@ from pathlib import Path
 APP_BLOCK_AT = 64
 APP_F_TX = 1
 APP_KNOWS_AT = 112
-APP_K_CP = 1          # app_kit.c reads a code plug's receive-only locks (app/cp_state.h)
+APP_K_CP = 1          # app_kit.c takes the code plug channel ShackBox is on (app/cp_kit.h)
 
 
 def app_block(name, version, flags):

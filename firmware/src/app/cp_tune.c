@@ -2,22 +2,27 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "lib.h"
-#include "cp_state.h"
 #include "cp_tune.h"
 #include "dr.h"
+#include "cp_list.h"
 #include "duplex.h"
 #include "dv_cs.h"
 #include "dv_filter.h"
 #include "dv_tx.h"
 #include "gen_tx.h"
+#include "log.h"
 #include "radio.h"
 #include "settings.h"
 #include "tone_sql.h"
 #include "tx_guard.h"
 #include "txfreq.h"
 
+#undef LOG_TAG
+#define LOG_TAG "cp"
+
 /* what a pick writes to the settings, all at once (put_all) */
 struct save {
+    uint32_t crc;                       /* cp_tune_crc */
     const struct sbx_cp_channel *c;
     struct tone_cfg tone;               /* FM's tone (tone_set) */
     struct dv_filter f;                 /* the receive filters (dv) */
@@ -27,42 +32,125 @@ struct save {
     unsigned ns;                        /* the parts not to be had (CPT_N_*) */
 };
 
-/* what a pick changes besides the frequency: as it was before the pick
- * under way, and as the pick set it. Put back when the radio does not go
- * there (cp_tune_watch), each only if it still is as the pick set it: the
- * operator's own change meanwhile stays. Written by the GUI task while no
- * pick waits, read by the remote task while one has failed: never both */
-struct set {
-    struct tone_cfg tone;
-    struct dv_filter f;
-    struct dv_tx_cfg t;                 /* the settings': in force only if @ran */
-    char ur[DV_CS_LEN], r1[DV_CS_LEN], r2[DV_CS_LEN];
-    int split, dtx, filter;             /* @filter: FM's, -1 not in FM */
-    uint8_t dir;                        /* duplex_dir_saved's */
+/* the settings a channel's pick sets: the operator's own (@vfo, as before
+ * the first pick, while @vfo_on) are all put back at once when the channel
+ * is left. Nothing else is: a page's other settings changed on a channel
+ * stay changed */
+#define F(f) { offsetof(struct settings, f), sizeof ((struct settings *)0)->f }
+static const struct { uint16_t at, n; } own[] = {
+    F(tone_mode), F(tone_ctcss), F(tone_dcs), F(tone_dcs_inv),
+    F(dup_dir), F(split_on), F(dtx_on),
+    F(dv_dmr_cc), F(dv_dmr_ts), F(dv_ysf_dgid), F(dv_p25_nac), F(dv_nxdn_ran), F(dv_m17_can),
+    F(dvtx_dmr_tg), F(dvtx_dmr_contact), F(dvtx_dmr_cc), F(dvtx_ysf_dgid), F(dvtx_p25_nac), F(dvtx_p25_tg),
+    F(dvtx_nxdn_ran), F(dvtx_nxdn_grp), F(dvtx_m17_can), F(dvtx_m17_dst),
+    F(dv_ur), F(dv_r1), F(dv_r2),
+    { offsetof(struct settings, vs_filter) + RADIO_FM, 1 },     /* FM's filter: a channel's width */
+    F(cp_ch), F(cp_crc),
 };
-static struct set was, did;
-static struct tx_guard_cp_chs was_ch;
-static struct dr_access was_acc, did_acc;
-static uint8_t ran;                     /* the settings took the pick */
-static volatile uint8_t closing;        /* cp_tune_close: another program is about to start */
+#undef F
 
-static void set_now(struct set *w)
+static void put_own(struct settings *to, const struct settings *f)
 {
-    w->tone = radio_tone;
-    w->f = dv_filter;
-    w->split = txfreq_split();
-    w->dtx = txfreq_dtx();
-    w->filter = radio.mode == RADIO_FM ? radio.filter : -1;
-    w->dir = duplex_dir_saved();
+    for (unsigned i = 0; i < sizeof own / sizeof own[0]; i++)
+        memcpy((char *)to + own[i].at, (const char *)f + own[i].at, own[i].n);
 }
 
-/* the settings' part: the DV codes and D-STAR's route */
-static void set_saved(struct set *w, const struct settings *s)
+/* the VFO's (cp_ch 0), and all as it was before the pick under way: written
+ * by the GUI task while every key-up is refused, read by the radio task
+ * once the radio has left or the pick has failed: never both */
+static struct settings vfo, was;
+static struct dr_access vfo_acc, was_acc;
+static struct sbx_cp_channel cur, was_cur;      /* the channel set last (cp_tune_channel) */
+static volatile uint8_t vfo_on;         /* @vfo holds them: a channel's are in the settings */
+static uint8_t vfo_mode;                /* the VFO's, RADIO_* */
+static uint8_t homing;                  /* cp_tune is cp_tune_home_poll's: the wait is its own */
+static volatile uint8_t closing;        /* cp_tune_close: another program is about to start */
+
+/* the channel to come back to: after a start, or after a page that had the
+ * radio for itself (cp_tune_home_poll) */
+static struct {
+    volatile uint16_t ch;               /* the channel; 0 none */
+    uint32_t crc;
+    unsigned seq;                       /* radio_want_seq as it should still be */
+    volatile uint8_t have;              /* @c is it (cp_tune_home): no card needed, and the VFO was here: */
+    uint32_t vfo_hz;
+    uint8_t vfo_mode;
+    struct sbx_cp_channel c;
+} home;
+
+/* settings_update's: what is in force into them, a copy of all into @was,
+ * the VFO's back in (a channel's never built on another's) */
+static int put_base(struct settings *s, void *arg)
 {
-    dv_tx_load(&w->t, s);
-    memcpy(w->ur, s->dv_ur, DV_CS_LEN);
-    memcpy(w->r1, s->dv_r1, DV_CS_LEN);
-    memcpy(w->r2, s->dv_r2, DV_CS_LEN);
+    *(int *)arg = 1;
+    duplex_store_dir(s);
+    s->split_on = txfreq_split() ? TXF_SAVED_ON : 0;
+    s->dtx_on = txfreq_dtx() ? TXF_SAVED_ON : 0;
+    tone_cfg_store(&radio_tone, &s->tone_mode, &s->tone_ctcss, &s->tone_dcs, &s->tone_dcs_inv);
+    dvf_store(&dv_filter, s);
+    s->vs_filter[RADIO_FM] = (uint8_t)(radio_mode_filter(RADIO_FM) + 1);
+    was = *s;
+    if (!vfo_on) {
+        was.cp_ch = 0;                  /* one to come back to, not one it is on */
+        s->hz = home.have ? home.vfo_hz : radio.hz;
+        s->mode = (uint8_t)(vfo_mode + 1);
+        vfo = *s;
+        vfo.cp_ch = 0;
+        vfo.cp_crc = 0;
+        vfo_on = 1;
+    }
+    put_own(s, &vfo);
+    return 1;
+}
+
+/* the settings' into force, but FM's filter (radio.c's to set) */
+static void in_force(const struct settings *s)
+{
+    tone_cfg_load(&radio_tone, s->tone_mode, s->tone_ctcss, s->tone_dcs, s->tone_dcs_inv);
+    dvf_load(&dv_filter, s);
+    duplex_load_dir(s->dup_dir);
+    txfreq_set_split(s->split_on == TXF_SAVED_ON);
+    txfreq_set_dtx(s->dtx_on == TXF_SAVED_ON);
+}
+
+/* the VFO's FM filter: 0 the widest unless one was kept */
+static int fm_filter(const struct settings *s)
+{
+    int f = s->vs_filter[RADIO_FM] - 1;
+
+    return f < 0 || !radio_filter_ok(RADIO_FM, f) ? 0 : f;
+}
+
+/* settings_update's: @arg's, one of the two above */
+static int put_set(struct settings *s, void *arg)
+{
+    put_own(s, arg);
+    vfo_on = arg == &was && was.cp_ch;
+    return 1;
+}
+
+/* the settings and what is in force back to @f: the VFO's, or those of the
+ * channel a failed pick was made from */
+static void put_back(const struct settings *f, const struct dr_access *a)
+{
+    settings_update(put_set, (void *)f);
+    in_force(f);
+    dr_access_put(a);
+}
+
+/* the settings file (settings.c, in a critical section): never a channel's
+ * values in it, the operator's own with the channel's number, so whatever
+ * happens a start has either the channel picked again or his VFO */
+static void to_card(struct settings *s)
+{
+    if (vfo_on) {
+        uint16_t ch = s->cp_ch;
+        uint32_t crc = s->cp_crc;
+
+        put_own(s, &vfo);
+        s->cp_ch = ch;
+        s->cp_crc = crc;
+    }
 }
 
 /* ---- the shift */
@@ -254,25 +342,20 @@ static void put_cs(char *to, const char *v)
         to[i] = 0;
 }
 
-/* some region's Auto Repeater shifts an FM key-up on @hz (duplex.h) */
-static int auto_shifts(uint32_t hz)
-{
-    for (int r = 0; r < TXG_REGION_N; r++)
-        if (duplex_auto_dir(hz, r) != DUP_SIMPLEX)
-            return 1;
-    return 0;
-}
-
 /* what the pick makes of key-ups there, to tx_guard: the channel's TX and
- * what it sends (@id), and receive only if a part is not to be had */
+ * what it sends (@id); receive only if its TX is off or a part is not to
+ * be had */
 static void to_guard(const struct save *v, uint32_t id)
 {
-    const struct tx_guard_cp_ch g = { v->c->rx_hz, v->c->tx_hz, id, v->c->mode, (uint16_t)auto_shifts(v->c->rx_hz) };
+    const struct sbx_cp_channel *c = v->c;
+    struct tx_guard_cp_ch g = {
+        .hz = c->rx_hz, .tx_hz = c->tx_hz, .id = id, .mode = c->mode, .cc = c->code_a, .back = (uint8_t)(vfo_mode + 1),
+        .rx_only = v->tx_off || (v->ns & CPT_N_PARTS),
+        .rule = c->tx_rule == SBX_CP_RULE_ALWAYS ? TXG_CP_ALWAYS
+              : c->tx_rule == SBX_CP_RULE_CC_FREE && c->mode == RADIO_DMR ? TXG_CP_CC_FREE : TXG_CP_FREE,
+    };
 
-    if (!v->tx_off)
-        tx_guard_cp_channel(&g);
-    if (v->tx_off || (v->ns & CPT_N_PARTS))
-        tx_guard_cp_deny(v->c->rx_hz, v->c->mode);
+    tx_guard_cp_channel(&g);
 }
 
 /* settings_update's: everything the pick saves, at once */
@@ -282,16 +365,22 @@ static int put_all(struct settings *s, void *arg)
     uint32_t id = 0;
 
     v->ran = 1;
-    set_saved(&was, s);
-    duplex_store_dir(s);                /* DUP, SPLIT and dTX off; the operator's offsets never the channel's */
-    txfreq_store(s);
+    s->cp_ch = v->c->ch;
+    s->cp_crc = v->crc;
+    s->dup_dir = 0;                     /* DUP, SPLIT and dTX off; the operator's offsets never the channel's */
+    s->split_on = s->dtx_on = 0;
+    if (v->c->mode == RADIO_FM)
+        s->vs_filter[RADIO_FM] = (uint8_t)((v->c->flags & SBX_CP_FLAG_NARROW ? 1 : 0) + 1);
     if (v->tone_set) {
         id = tone_tx_id(&v->tone, (v->c->flags & SBX_CP_FLAG_NARROW) != 0, 0);
         tone_cfg_store(&v->tone, &s->tone_mode, &s->tone_ctcss, &s->tone_dcs, &s->tone_dcs_inv);
     }
     if (v->dv) {
-        struct dv_tx_cfg t = was.t;
-        unsigned no = dv_apply(v->c, &t);
+        struct dv_tx_cfg t;
+        unsigned no;
+
+        dv_tx_load(&t, s);
+        no = dv_apply(v->c, &t);
 
         dv_tx_store(&t, s);
         dvf_store(&v->f, s);
@@ -307,7 +396,6 @@ static int put_all(struct settings *s, void *arg)
     }
     if (v->c->mode == RADIO_DV)
         id = v->ur_set && v->rpt_set ? dr_id(s->dv_ur, s->dv_r1, s->dv_r2) : DV_TX_ID_NONE;
-    set_saved(&did, s);
     to_guard(v, id);
     return 1;
 }
@@ -327,10 +415,27 @@ int cp_tune_keying(void)
     return radio_tx.on || radio_tx_hold || radio_want_tx > 0 || gen_tx_now() != 0;
 }
 
+/* a channel as it was picked: another file's, or one changed in it, is not
+ * the one to come back to */
+uint32_t cp_tune_crc(const struct sbx_cp_channel *c)
+{
+    uint32_t w[] = { c->rx_hz, c->tx_hz, c->dest_id, c->ch, c->nac, c->mode, c->flags, c->code_a, c->code_b,
+                     c->dest_kind, c->module, c->tx_rule, c->tx_sq_kind, c->tx_sq_value, c->tx_sq_inv,
+                     c->rx_sq_kind, c->rx_sq_value, c->rx_sq_inv };
+    char t[sizeof w + 64];
+    int n = sizeof w;
+
+    memcpy(t, w, sizeof w);
+    n += format(t + n, sizeof t - n, "%s|%s|%s|%s", c->name, c->dest_text, c->rpt1, c->rpt2);
+    return crc32((const uint8_t *)t, (uint32_t)n);
+}
+
+static void left(void);
+
 int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
 {
     uint32_t hz = c->rx_hz;
-    int mode = c->mode, tx_off = (c->flags & SBX_CP_FLAG_TX_OFF) || !c->tx_hz;
+    int mode = c->mode, tx_off = (c->flags & SBX_CP_FLAG_TX_OFF) || !c->tx_hz, took = 0, f;
     int narrow = (c->flags & SBX_CP_FLAG_NARROW) != 0;
     struct save v;
 
@@ -338,23 +443,33 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
         *not_set = 0;
     if (cp_tune_keying())
         return -2;                      /* nothing changed under a transmission */
-    if (tx_guard_cp_waiting() || closing)
-        return -3;                      /* the last pick not carried out yet; or leaving, the card written last */
+    if ((tx_guard_cp_waiting() && !homing) || tx_guard_cp_away() || closing)
+        return -3;                      /* the last pick not carried out yet, or a channel being left; or this
+                                           program about to end */
     if (!radio_can_tune(hz) || !radio_mode_ok(mode, hz))
         return -1;
-    if (!tx_guard_cp_room_for(hz, mode))
-        return -4;                      /* no place for a lock, if it needs one: known only once set */
+    radio_cp_leave = left;
+    settings_card = to_card;
     /* first: every key-up refused from here until the radio is on the
-     * channel (and there after, if receive only) */
-    tx_guard_cp_pick(hz);
-    memset(&was, 0, sizeof was);        /* no padding to differ */
-    memset(&did, 0, sizeof did);
-    set_now(&was);
-    ran = 0;
+     * channel, or all of it is put back */
+    tx_guard_cp_pick();
+    radio_cp_hand = 0;                  /* what was changed before is not a change of this channel */
+    if (!vfo_on)
+        vfo_mode = home.have ? home.vfo_mode : (uint8_t)radio.mode;
     dr_access_get(&was_acc);
-    tx_guard_cp_chans(&was_ch);
+    if (!vfo_on)
+        vfo_acc = was_acc;
+    was_cur = cur;
+    settings_update(put_base, &took);
+    if (!took) {                        /* the settings held (a copy loaded, a restart due): nothing changed */
+        tx_guard_cp_drop();
+        return -3;
+    }
+    in_force(&vfo);
+    dr_access_put(&vfo_acc);
     memset(&v, 0, sizeof v);
     v.c = c;
+    v.crc = cp_tune_crc(c);
     v.tx_off = (uint8_t)tx_off;
     duplex_clear();                     /* the channel's own shift is tx_guard's (duplex.h) */
     txfreq_set_split(0);
@@ -370,129 +485,212 @@ int cp_tune(const struct sbx_cp_channel *c, unsigned *not_set)
     if (mode == RADIO_FM && narrow && radio_filter_count(RADIO_FM) < 2)
         v.ns |= CPT_N_NARROW;
     settings_update(put_all, &v);
-    if (v.ran) {
-        ran = 1;
-        if (v.tone_set)
-            radio_tone = v.tone;        /* in force, as the radio's tone page sets it */
-        if (v.dv)
-            dv_filter = v.f;            /* the receivers', as SET > DV Modes sets them */
-        if (mode == RADIO_DV && v.rpt_set && v.r1[0] && !tx_off)
-            dr_access_set(v.r1, hz, (int32_t)(c->tx_hz - hz));  /* chosen, as the DR page chooses it: a simplex
-                                                                   hotspot sends, a repeater says why not */
-    } else {                            /* the settings held: none of it in force */
-        v.ns |= (v.tone_set ? CPT_N_TONE : 0) | (v.dv ? CPT_N_DV : 0) | (mode == RADIO_DV ? CPT_N_ROUTE : 0);
-        to_guard(&v, v.tone_set || v.dv || mode == RADIO_DV ? DV_TX_ID_NONE : 0);
+    if (!v.ran) {                       /* held meanwhile: as above */
+        put_back(&was, &was_acc);
+        tx_guard_cp_drop();
+        return -3;
     }
-    set_now(&did);
-    dr_access_get(&did_acc);
-    did.filter = mode == RADIO_FM && radio_filter_count(RADIO_FM) >= 2 ? narrow : -1;
+    if (v.tone_set)
+        radio_tone = v.tone;            /* in force, as the radio's tone page sets it */
+    if (v.dv)
+        dv_filter = v.f;                /* the receivers', as SET > DV Modes sets them */
+    if (mode == RADIO_DV && v.rpt_set && v.r1[0] && !tx_off)
+        dr_access_set(v.r1, hz, (int32_t)(c->tx_hz - hz));  /* chosen, as the DR page chooses it: a simplex
+                                                               hotspot sends, a repeater says why not */
     if (tx_off || (v.ns & CPT_N_PARTS))
         v.ns |= CPT_RX_ONLY;
-    else if (tx_guard_cp_locked(hz, mode))
-        v.ns |= CPT_STILL;              /* where a receive-only channel is locked: it stays */
+    cur = *c;
+    f = mode != RADIO_FM ? fm_filter(&vfo) : radio_filter_count(RADIO_FM) >= 2 ? narrow : 0;
+    radio_mode_keep(RADIO_FM, f, -1);   /* FIL2: FM-N; another mode's channel: the operator's own */
     taskENTER_CRITICAL();               /* the request and its number together (tx_guard_cp_asked) */
     radio_request(hz, mode);
     tx_guard_cp_asked(radio_want_seq);
     taskEXIT_CRITICAL();
     if (mode == RADIO_FM && radio_filter_count(RADIO_FM) >= 2)
-        radio_want_filter = narrow ? 1 : 0;     /* FIL2: FM-N; after the mode */
+        radio_want_filter = f;          /* after the mode: the DSP's too, on FM already */
     if (not_set)
         *not_set = v.ns;
     return 0;
 }
 
-int cp_tune_unlock(struct cp_unlock *u, uint32_t now_ms, int hand)
+/* radio.c's radio_cp_leave, the radio task, between two key-ups: the radio
+ * is off the channel, or the pick was not carried out. The settings go back
+ * as one, before tx_guard lets a key-up be asked again */
+static void left(void)
 {
-    uint32_t since = now_ms - u->at, lo, hi;
-    int what = tx_guard_cp_unlocks(&lo, &hi), again = u->what && u->what == what && u->lo == lo && u->hi == hi;
+    int failed = tx_guard_cp_failed(), was_on = failed && was.cp_ch && radio.hz == was_cur.rx_hz, f;
+    const struct settings *to = was_on ? &was : &vfo;
 
-    if (!hand) {                        /* the console's, the web page's: never, nor a first touch */
-        memset(u, 0, sizeof *u);
-        return CPU_HAND;
-    }
-    u->at = now_ms;
-    u->what = what;
-    u->lo = lo;
-    u->hi = hi;
-    if (closing)
-        return CPU_BUSY;
-    if (what == TXG_CP_U_NONE)
-        return CPU_NONE;
-    if (!again || since < CP_UNLOCK_MIN_MS || since > CP_UNLOCK_MAX_MS)
-        return CPU_AGAIN;               /* the first touch, or a run of quick ones: another asked */
-    u->what = TXG_CP_U_NONE;
-    if (tx_guard_cp_unlock(lo, hi))
-        return CPU_BUSY;
-    if (what == TXG_CP_U_ALL)
-        lo = hi = radio.hz;             /* a lock here is still there */
-    return tx_guard_cp_overlaps(lo, hi) ? CPU_MORE : CPU_DONE;
+    if (!vfo_on)
+        return;
+    f = fm_filter(to);
+    put_back(to, was_on ? &was_acc : &vfo_acc);
+    if (was_on)
+        cur = was_cur;
+    else
+        cur.ch = 0;
+    radio_want_filter = -1;             /* one asked on the channel, or the pick's, not taken yet: not the VFO's */
+    if (radio.mode == RADIO_FM)
+        radio_filter(f);                /* the DSP's too */
+    else
+        radio_mode_keep(RADIO_FM, f, -1);
+    if (failed)
+        tx_guard_cp_back();
+    LOGI("%s", was_on ? "the pick not carried out: on the channel before it" : "off the channel: the VFO's own settings");
 }
 
-/* settings_update's: what a pick the radio did not carry out had set */
-static int put_was(struct settings *s, void *arg)
+void cp_tune_leave(uint32_t hz, int mode)
 {
-    struct set now;
+    struct tx_guard_cp_ch c;
+    int f;
 
-    (void)arg;
-    duplex_store_dir(s);
-    txfreq_store(s);
-    tone_cfg_store(&radio_tone, &s->tone_mode, &s->tone_ctcss, &s->tone_dcs, &s->tone_dcs_inv);
-    dvf_store(&dv_filter, s);
-    memset(&now, 0, sizeof now);
-    set_saved(&now, s);
-    if (!memcmp(&now.t, &did.t, sizeof now.t))
-        dv_tx_store(&was.t, s);
-    if (!memcmp(now.ur, did.ur, sizeof now.ur))
-        memcpy(s->dv_ur, was.ur, DV_CS_LEN);
-    if (!memcmp(now.r1, did.r1, sizeof now.r1) && !memcmp(now.r2, did.r2, sizeof now.r2)) {
-        memcpy(s->dv_r1, was.r1, DV_CS_LEN);
-        memcpy(s->dv_r2, was.r2, DV_CS_LEN);
+    if (!tx_guard_cp_on(&c) || c.hz == hz || !vfo_on || cp_tune_keying() || !radio_can_tune(hz))
+        return;                         /* on the VFO, or staying: what is set is */
+    tx_guard_cp_leave();
+    f = fm_filter(&vfo);
+    put_back(&vfo, &vfo_acc);
+    cur.ch = 0;
+    if (mode == RADIO_FM)
+        radio_want_filter = f;
+    else
+        radio_mode_keep(RADIO_FM, f, -1);
+}
+
+const struct sbx_cp_channel *cp_tune_channel(void)
+{
+    struct tx_guard_cp_ch c;
+
+    return tx_guard_cp_on(&c) && cur.ch && c.hz == cur.rx_hz ? &cur : 0;
+}
+
+/* ---- coming back to a channel */
+
+void cp_tune_load(const struct settings *s, int moved)
+{
+    if (!s->cp_ch)
+        return;
+    if (moved) {                        /* an app left the radio elsewhere: off the channel */
+        cp_tune_forget();
+        return;
     }
+    home.crc = s->cp_crc;
+    home.have = 0;
+    home.seq = radio_want_seq;
+    tx_guard_cp_pick();                 /* nothing keys until it is on the channel, or known not to be */
+    home.ch = s->cp_ch;
+}
+
+static int put_none(struct settings *s, void *arg)
+{
+    (void)arg;
+    s->cp_ch = 0;
+    s->cp_crc = 0;
     return 1;
 }
 
-static void put_back(void)
+void cp_tune_forget(void)
 {
-    struct dr_access a;
-
-    if (duplex_dir_saved() == did.dir)
-        duplex_load_dir(was.dir);
-    if (txfreq_split() == did.split)
-        txfreq_set_split(was.split);
-    if (txfreq_dtx() == did.dtx)
-        txfreq_set_dtx(was.dtx);
-    if (!memcmp(&radio_tone, &did.tone, sizeof did.tone))
-        radio_tone = was.tone;
-    if (!memcmp(&dv_filter, &did.f, sizeof did.f))
-        dv_filter = was.f;
-    if (was.filter >= 0 && radio.mode == RADIO_FM && did.filter >= 0 &&
-        (radio.filter == did.filter || radio_want_filter == did.filter))
-        radio_want_filter = was.filter;
-    dr_access_get(&a);
-    if (!memcmp(&a, &did_acc, sizeof a))
-        dr_access_put(&was_acc);
-    if (ran)
-        settings_update(put_was, 0);
+    settings_update(put_none, 0);
 }
+
+int cp_tune_home(uint16_t ch, uint32_t hz, int mode)
+{
+    if (!ch || home.c.ch != ch || home.c.rx_hz != hz || !tx_guard_cp_vfo())
+        return 0;
+    home.have = 1;
+    tx_guard_cp_pick();
+    taskENTER_CRITICAL();
+    radio_request(hz, mode);
+    home.seq = radio_want_seq;
+    taskEXIT_CRITICAL();
+    home.ch = ch;
+    return 1;
+}
+
+uint16_t cp_tune_from(void)
+{
+    const struct sbx_cp_channel *c = cp_tune_channel();
+
+    if (!c)
+        return 0;
+    home.c = *c;
+    home.vfo_hz = vfo.hz;
+    home.vfo_mode = vfo_mode;
+    return c->ch;
+}
+
+int cp_tune_homing(void)
+{
+    return home.ch;
+}
+
+int cp_tune_home_poll(void)
+{
+    struct sbx_cp_channel c;
+    int r = CPL_DONE;
+
+    if (!home.ch || !radio.rx || cp_tune_keying())
+        return CPT_HOME_NONE;
+    if (radio_want_seq != home.seq) {   /* the operator tuned first: his VFO */
+        cp_list_one_cancel();
+        goto off;
+    }
+    if (home.have)
+        c = home.c;
+    else if ((r = cp_list_one(home.ch, &c)) == CPL_BUSY)
+        return CPT_HOME_NONE;
+    if (r == CPL_DONE && (home.have || cp_tune_crc(&c) == home.crc)) {
+        homing = 1;
+        r = cp_tune(&c, 0);
+        homing = 0;
+        if (r == -2 || r == -3) {
+            tx_guard_cp_pick();         /* still every key-up refused */
+            return CPT_HOME_NONE;       /* not now: at the next turn */
+        }
+        if (!r) {
+            home.ch = home.have = 0;
+            return CPT_HOME_BACK;
+        }
+    }
+    r = -1;
+off:
+    home.ch = home.have = 0;
+    tx_guard_cp_drop();
+    cp_tune_forget();
+    return r == -1 ? CPT_HOME_LOST : CPT_HOME_NONE;
+}
+
+/* ---- another program */
 
 void cp_tune_close(void)
 {
     closing = 1;
 }
 
-void cp_tune_watch(void)
+void cp_tune_open(void)
 {
-    closing = 0;                        /* the remote task is back at its turns: the other program did not start */
-    if (tx_guard_cp_failed()) {
-        put_back();
-        tx_guard_cp_back(&was_ch);      /* key-ups judged again; a lock the pick made stays */
-    }
-    cp_state_poll();                    /* a pick, a lock let go: on the card now, not 5 s later */
+    closing = 0;
 }
 
-int cp_tune_saved(void)
+int cp_tune_carry(struct launch_cp *o)
 {
-    if (tx_guard_cp_waiting())
+    struct tx_guard_cp_ch c;
+
+    memset(o, 0, sizeof *o);
+    if (tx_guard_cp_vfo())
         return 0;
-    return cp_state_saved() || !tx_guard_cp_any();
+    if (!tx_guard_cp_on(&c))
+        return -1;                      /* one being set, or left */
+    o->hz = c.hz;
+    o->tx_hz = c.tx_hz;
+    o->id = c.id;
+    o->mode = c.mode;
+    o->rx_only = c.rx_only;
+    o->rule = c.rule;
+    o->cc = c.cc;
+    o->back = c.back;
+    o->around = duplex_by_hand();
+    o->narrow = radio_mode_filter(RADIO_FM) != 0;
+    tone_cfg_store(&radio_tone, &o->tone_mode, &o->tone_ctcss, &o->tone_dcs, &o->tone_dcs_inv);
+    return 1;
 }

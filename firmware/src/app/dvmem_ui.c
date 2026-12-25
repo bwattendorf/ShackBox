@@ -2,6 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "cs_ui.h"
+#include "cp_tune.h"
 #include "dv_cs.h"
 #include "dvmem_ui.h"
 #include "gps.h"
@@ -130,6 +131,7 @@ static void use(void)
         return;
     }
     freq_text(f, sizeof f, r->hz);
+    cp_tune_leave(r->hz, r->mode);      /* off a code plug channel first: this route wins */
     if (r->mode == RADIO_DV && r->call[0]) {
         cs_save(DV_CS_R1, r->call);
         cs_save(DV_CS_R2, r->gw);

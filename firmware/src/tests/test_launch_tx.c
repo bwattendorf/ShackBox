@@ -42,8 +42,6 @@ const char *check_head(const uint8_t *file, uint32_t size, uint32_t limit) { ret
 
 #include "../drivers/tx_guard.c"
 #include "../drivers/alc_peak.c"
-#include "cp_state.h"
-int cp_state_load(const struct settings *s) { (void)s; return 0; }     /* no code plug here (cp_state.h) */
 #include "../app/tx_enable.c"
 #include "../lib/app_image.c"
 #include "../lib/handover.c"
@@ -51,6 +49,11 @@ int cp_state_load(const struct settings *s) { (void)s; return 0; }     /* no cod
 #define text_in launch_text_in
 #include "../lib/launch.c"
 #undef put32
+#define put32 cp_put32
+#define get32 cp_get32
+#include "../lib/launch_cp.c"
+#undef put32
+#undef get32
 #undef text_in
 #include "../app/apps.c"
 #undef LOG_TAG
