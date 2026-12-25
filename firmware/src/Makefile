@@ -90,7 +90,10 @@ RTOS    := rtos/start.S rtos/irq.c rtos/tick.c rtos/hooks.c rtos/locks.c rtos/wa
            $(FREERTOS)/tasks.c $(FREERTOS)/list.c $(FREERTOS)/queue.c \
            $(FREERTOS)/timers.c $(FREERTOS)/portable/MemMang/heap_5.c \
            $(PORT)/port.c $(PORT)/portASM.S
-GUI     := gui/lv_port.c gui/tiles.c $(wildcard ui/*.c ui/fonts/*.c) ui/layout_default.S \
+# the screen's words: ShackBox's own table, the card apps' texts not in it
+# (ui/lang/apps.txt, tools/lang.py); an app links ui/str_en.c, all of them
+GUI     := gui/lv_port.c gui/tiles.c $(filter-out ui/str_en.c,$(wildcard ui/*.c ui/fonts/*.c)) \
+           ui/lang/str_en_base.c ui/layout_default.S \
            $(shell find $(LVGL)/src -name '*.c' 2>/dev/null)
 
 BOOT_SRC   := boot/start.S boot/main.c boot/screen.c $(COMMON)
@@ -678,6 +681,9 @@ export TEST_SRC_launch := lib/launch.c -fsanitize=address,undefined -fno-sanitiz
 # test_launch_tx: no block turns Transmit ON or raises a power, with the
 # real tx_guard, tx_enable, apps.c and the kit's side
 TESTS += launch_tx
+# test_lang_base: ShackBox's own words, the card apps' left out
+TESTS += lang_base
+export TEST_SRC_lang_base := -Iui
 # test_kit_radio: the radio kit (apps/kit/kit_radio.c, #included)
 TESTS += kit_radio
 export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit

@@ -278,6 +278,8 @@ static void take_line(struct lang_load *l)
         skip(l, "a key this firmware does not have");
         return;
     }
+    if (!lang_en(id)[0])
+        return;                         /* a card app's words (lang/apps.txt): in its table, not in ours */
     if (l->seen[id / 8] & 1 << id % 8) {
         skip(l, "the key again (the first kept)");
         return;

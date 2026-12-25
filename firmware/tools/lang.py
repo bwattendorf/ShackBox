@@ -4,6 +4,9 @@ translation files.
 
     python3 tools/lang.py gen             src/ui/str_id.h and src/ui/str_en.c
                                           from src/ui/lang/en.txt
+                                          and src/ui/lang/str_en_base.c, ShackBox's
+                                          own: the texts of the card apps
+                                          (src/ui/lang/apps.txt) left out of it
     python3 tools/lang.py gen --check     1 failed if they are not what gen makes
     python3 tools/lang.py en OUT.TXT      the English file, a translator's start
     python3 tools/lang.py check FILE.TXT  a translation checked as the radio
@@ -28,6 +31,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(REPO, "src", "ui", "lang", "en.txt")
 OUT_H = os.path.join(REPO, "src", "ui", "str_id.h")
 OUT_C = os.path.join(REPO, "src", "ui", "str_en.c")
+OUT_BASE = os.path.join(REPO, "src", "ui", "lang", "str_en_base.c")
+APPS = os.path.join(REPO, "src", "ui", "lang", "apps.txt")
 
 LINE_MAX = 480          # lang.h LANG_LINE_MAX: a line's bytes, its end not counted
 KEY_MAX = 40            # lang.h LANG_KEY_MAX
@@ -239,6 +244,25 @@ def c_literal(t):
     return s.replace("??", '?""?')
 
 
+def load_apps(path=APPS):
+    """the card apps' key prefixes: [prefix], one "PREFIX_ APP" a line"""
+    out = []
+    with open(path, encoding="utf-8") as f:
+        for no, line in enumerate(f, 1):
+            line = line.split("#")[0].split()
+            if not line:
+                continue
+            if len(line) != 2 or not re.fullmatch(r"[A-Z0-9_]+_", line[0]) or line[0] in out:
+                raise ValueError("%s:%d: not PREFIX_ APP" % (path, no))
+            out.append(line[0])
+    return out
+
+
+def base_table(table, apps):
+    """ShackBox's own table: an app's text empty, its id kept"""
+    return [(k, "" if k.startswith(tuple(apps)) else t) for k, t in table]
+
+
 def generate(table):
     n = len(table)
     h = ["/* The screen's words' ids (lang.h): made by tools/lang.py gen from",
@@ -295,23 +319,29 @@ def english_file(table):
 
 def cmd_gen(check):
     table = load_english()
+    apps = load_apps()
+    for a in apps:
+        if not any(k.startswith(a) for k, _ in table):
+            raise ValueError("%s: no key starts with %s" % (APPS, a))
     h, c, size = generate(table)
+    _, base, base_size = generate(base_table(table, apps))
+    files = ((OUT_H, h), (OUT_C, c), (OUT_BASE, base))
     if check:
         same = True
-        for path, text in ((OUT_H, h), (OUT_C, c)):
+        for path, text in files:
             try:
                 with open(path, encoding="utf-8") as f:
                     same = same and f.read() == text
             except OSError:
                 same = False
         if not same:
-            print("lang: src/ui/str_id.h or str_en.c is not what tools/lang.py gen makes: run it")
+            print("lang: src/ui/str_id.h, str_en.c or lang/str_en_base.c is not what tools/lang.py gen makes: run it")
         print("lang: 1 checks, %d failed" % (0 if same else 1))
         return 0 if same else 1
-    for path, text in ((OUT_H, h), (OUT_C, c)):
+    for path, text in files:
         with open(path, "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
-    print("%d strings, %d bytes of English" % (len(table), size))
+    print("%d strings, %d bytes of English, %d of them ShackBox's" % (len(table), size, base_size))
     return 0
 
 
