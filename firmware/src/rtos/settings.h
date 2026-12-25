@@ -635,7 +635,7 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    /* 900..919 and 932..938: free, saved as 0. Kept for the branches that
+    /* 900..919 and 932: free, saved as 0. Kept for the branches that
      * take bytes after VOX's (dsbsq): each takes its bytes from this
      * padding at its merge, so the bytes below never move */
     uint8_t pad900[20];
@@ -650,9 +650,30 @@ struct settings {
      * tx_guard_cp_lock, app/cp_tune.c): the frequency, Hz, as shown,
      * where every key-up stays refused; 0 none (every file before it, a
      * reset). Any other value only refuses more: it never allows
-     * anything. Taken from the end of the free range, below b3-int's 933 */
+     * anything. Taken from the end of the free range, below lang_card's 933 */
     uint32_t cp_lock_hz;
-    uint8_t pad932[7];                  /* 932..938: free, saved as 0 (see pad900) */
+    uint8_t pad932[1];                  /* 932: free, saved as 0 (see pad900) */
+    /* 933 SET > Display > Language (app/lang_card.h): exactly
+     * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
+     * anything else (every file before it, a reset, another branch's
+     * byte) English. Taken from the end of the free range, below the
+     * sleep branch's 934..938 */
+    uint8_t lang_card;
+    /* 934..938 SET > Function's power save rows (app/sleep.h, issue
+     * #127), taken from the END of the free range, before the setup
+     * wizard's 939. Every file
+     * before them is shorter or has 0 there, so they read 0: all OFF, as
+     * a reset does; so does any value not listed (sleep_cfg_load). Sleep
+     * 934: 0xB1..0xB5, the time's index + 1 (1, 2, 5, 10, 30 min); dim
+     * 935: 0xD1..0xD3 (15, 30, 60 s); Wi-Fi 936, Bluetooth 937, GPS 938
+     * off while asleep on the battery: exactly SLEEP_SAVED_ON (0x5A) ON.
+     * Only the screen and those three modules: never transmit, the power
+     * or the receiver */
+    uint8_t sleep_code;
+    uint8_t dim_code;
+    uint8_t nap_wifi;
+    uint8_t nap_bt;
+    uint8_t nap_gps;
     /* 939 the first-run setup wizard (app/setup_wiz.h; the last byte of
      * the free range, so 900.. stay free): exactly SETUP_DONE_SAVED (0x5A)
      * seen (finished, skipped or left); anything else (every file before
@@ -705,6 +726,8 @@ static inline int settings_hsx_xcode_on(const struct settings *s)
     return s->hsx_xcode == HSX_XCODE_ON;
 }
 
+/* byte 933 (lang_card): the card's language chosen, exactly this value */
+#define LANG_SAVED_CARD 0x5A
 /* byte 939 (setup_done): the setup wizard seen, exactly this value */
 #define SETUP_DONE_SAVED 0x5A
 

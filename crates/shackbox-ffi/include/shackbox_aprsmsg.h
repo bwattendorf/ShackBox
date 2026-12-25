@@ -126,6 +126,27 @@ int  sbx_aprs_msg_post_get(int slot, sbx_aprs_msg_post *o); /* slot 0..BOARD-1 *
 int  sbx_aprs_msg_post_read(int slot);
 int  sbx_aprs_msg_post_delete(int slot);
 
+/* Conversation threads: direct messages (to or from one station) grouped
+ * by correspondent. Bulletins, announcements and ALL/QST/CQ group
+ * messages are never in a thread. Correspondents come newest-activity
+ * first (0 = most recent); a thread's items come oldest first. */
+typedef struct {
+    char     text[68];
+    char     id[6];       /* message number, "" when unnumbered */
+    uint8_t  outgoing;    /* 1 ours, 0 theirs */
+    uint8_t  unread;      /* incoming only */
+    uint8_t  state;       /* outgoing: SBX_APRS_MSG_OUT_*; incoming: 0xFF */
+    uint8_t  tries;       /* outgoing: sends so far; incoming: 0 */
+    uint16_t slot;        /* inbox slot (incoming) or outbox slot (outgoing) */
+    uint32_t at_ms;       /* arrival time (incoming); 0 outgoing */
+} sbx_aprs_msg_thread;
+int  sbx_aprs_msg_thread_count(void);
+int  sbx_aprs_msg_thread_call(int n, char *buf, int cap); /* n-th correspondent, 0 or -1 */
+int  sbx_aprs_msg_thread_len(const char *who);            /* messages, or -1 */
+int  sbx_aprs_msg_thread_unread(const char *who);         /* unread incoming, or -1 */
+int  sbx_aprs_msg_thread_get(const char *who, int i, sbx_aprs_msg_thread *o);
+int  sbx_aprs_msg_thread_mark_read(const char *who);      /* count changed, or -1 */
+
 #ifdef __cplusplus
 }
 #endif

@@ -868,6 +868,155 @@
     return out;
   }
 
+  // ---------------------------------------------------------------- export: OpenGD77
+  var GD77_CHANNEL_HEADS = ['Channel Number', 'Channel Name', 'Channel Type', 'Rx Frequency', 'Tx Frequency',
+    'Bandwidth (kHz)', 'Colour Code', 'Timeslot', 'Contact', 'TG List', 'RX Tone', 'TX Tone', 'Squelch', 'Power',
+    'Rx Only', 'Latitude', 'Longitude'];
+  var GD77_CONTACT_HEADS = ['Contact Name', 'ID', 'ID Type'];
+  function gdChannel(c) { return c.mode === M.FM || c.mode === M.DMR; }
+  function gdTone(s) { return s === null ? 'None' : sqText(s); }
+  function gdCallType(kind) { return kind === 2 ? 'Private Call' : kind === 3 ? 'All Call' : 'Group Call'; }
+  function gd77Channels(book) {
+    var out = GD77_CHANNEL_HEADS.join(',') + '\r\n', n = 0;
+    book.chans.forEach(function (c) {
+      if (!gdChannel(c)) return;
+      n++;
+      var digital = c.mode === M.DMR;
+      var cc = '', ts = '';
+      if (c.code.k === 'dmr') { cc = String(c.code.a); ts = String(c.code.b); }
+      var contact = '';
+      if (digital) {
+        if (c.dest.k === 'dest') contact = field(book.dests[c.dest.i].name);
+        else if (c.dest.k === 'num') contact = String(c.dest.v);
+      }
+      var tgl = (digital && c.rxgroup !== NO_GROUP && book.groups[c.rxgroup]) ? field(book.groups[c.rxgroup].name) : '';
+      var rxt = digital ? 'None' : gdTone(c.rxSq), txt = digital ? 'None' : gdTone(c.txSq);
+      out += [n, field(c.name), digital ? 'Digital' : 'Analogue', mhz(c.rx), mhz(c.tx === 0 ? c.rx : c.tx),
+        (c.narrow || digital) ? '12.5' : '25', cc, ts, contact, tgl, rxt, txt, 'Disabled', 'Master',
+        c.tx === 0 ? 'Yes' : 'No', c.pos ? deg(c.pos[0]) : '', c.pos ? deg(c.pos[1]) : ''].join(',') + '\r\n';
+    });
+    return out;
+  }
+  function gd77Contacts(book) {
+    var out = GD77_CONTACT_HEADS.join(',') + '\r\n';
+    book.dests.forEach(function (d) {
+      if (d.mode !== M.DMR || d.kind === 4) return;
+      out += [field(d.name), String(d.id), gdCallType(d.kind)].join(',') + '\r\n';
+    });
+    return out;
+  }
+  function gdDmrMembers(book, g) {
+    return g.members.filter(function (i) { var d = book.dests[i]; return d && d.mode === M.DMR && d.kind !== 4; })
+      .map(function (i) { return book.dests[i].name; });
+  }
+  function maxDmrMembers(book) {
+    var m = 1;
+    book.groups.forEach(function (g) { if (g.mode !== M.DMR) return; var n = gdDmrMembers(book, g).length; if (n > m) m = n; });
+    return m;
+  }
+  function gd77TgLists(book) {
+    var wide = maxDmrMembers(book), head = 'TG List Name';
+    for (var i = 0; i < wide; i++) head += ',Contact' + (i + 1);
+    var out = head + '\r\n';
+    book.groups.forEach(function (g) {
+      if (g.mode !== M.DMR) return;
+      var names = gdDmrMembers(book, g);
+      if (names.length === 0) return;
+      var row = [field(g.name)];
+      for (var i = 0; i < wide; i++) row.push(i < names.length ? field(names[i]) : '');
+      out += row.join(',') + '\r\n';
+    });
+    return out;
+  }
+  function gdZoneChans(book, z) {
+    return z.chans.map(function (ch) { return book.channel(ch); }).filter(function (c) { return c && gdChannel(c); });
+  }
+  function maxZoneMembers(book) {
+    var m = 1;
+    book.zones.forEach(function (z) { var n = gdZoneChans(book, z).length; if (n > m) m = n; });
+    return m;
+  }
+  function gd77Zones(book) {
+    var wide = maxZoneMembers(book), head = 'Zone Name';
+    for (var i = 0; i < wide; i++) head += ',Channel' + (i + 1);
+    var out = head + '\r\n';
+    book.zones.forEach(function (z) {
+      var chans = gdZoneChans(book, z);
+      if (chans.length === 0) return;
+      var row = [field(z.name)];
+      for (var i = 0; i < wide; i++) row.push(i < chans.length ? field(chans[i].name) : '');
+      out += row.join(',') + '\r\n';
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- export: Icom repeater list
+  var ICOM_HEADS = ['Group No', 'Group Name', 'Name', 'Sub Name', 'Repeater Call Sign', 'Gateway Call Sign',
+    'Frequency', 'Dup', 'Offset', 'Mode', 'TONE', 'Repeater Tone', 'USE (FROM)', 'Latitude', 'Longitude'];
+  function icomChannel(c) { return c.mode === M.FM || c.mode === M.DV; }
+  function zoneOf(book, ch) {
+    for (var i = 0; i < book.zones.length; i++) if (book.zones[i].chans.indexOf(ch) >= 0) return { no: i + 1, name: book.zones[i].name };
+    return null;
+  }
+  function icomWrite(book) {
+    var out = ICOM_HEADS.join(',') + '\r\n';
+    book.chans.forEach(function (c) {
+      if (!icomChannel(c)) return;
+      var dv = c.mode === M.DV, z = zoneOf(book, c.ch);
+      var groupNo = z ? String(z.no) : '', groupName = z ? field(z.name) : '';
+      var call = dv ? field(c.rpt1) : field(c.site), gw = dv ? field(c.rpt2) : '';
+      var dup = '', off = '';
+      if (c.tx !== 0 && c.tx > c.rx) { dup = 'DUP+'; off = mhz(c.tx - c.rx); }
+      else if (c.tx !== 0 && c.tx < c.rx) { dup = 'DUP-'; off = mhz(c.rx - c.tx); }
+      var mode = dv ? 'DV' : (c.narrow ? 'FM-N' : 'FM');
+      var tone = '', rptTone = '';
+      if (!dv) {
+        var isTone = function (s) { return s !== null && s.t !== undefined; };
+        if (isTone(c.txSq) && sqEq(c.txSq, c.rxSq)) { tone = 'TSQL'; rptTone = sqText(c.txSq); }
+        else if (isTone(c.txSq)) { tone = 'TONE'; rptTone = sqText(c.txSq); }
+      }
+      var use = (c.skip || c.tx === 0) ? 'NO' : 'YES';
+      out += [groupNo, groupName, field(c.name), field(c.comment), call, gw, mhz(c.rx), dup, off, mode, tone, rptTone,
+        use, c.pos ? deg(c.pos[0]) : '', c.pos ? deg(c.pos[1]) : ''].join(',') + '\r\n';
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- export: what each target leaves out
+  var EXPORT_FORMATS = ['anytone', 'gd77', 'chirp', 'icom'];
+  function fmtLabel(f) {
+    return { anytone: 'AnyTone: analog FM and DMR', gd77: 'OpenGD77: analog FM and DMR',
+      chirp: 'CHIRP: analog FM/WFM/AM/SSB/CW/RTTY and D-STAR', icom: 'Icom repeater list: analog FM and D-STAR' }[f];
+  }
+  function fmtHolds(f, c) {
+    if (f === 'anytone' || f === 'gd77') return c.mode === M.FM || c.mode === M.DMR;
+    if (f === 'chirp') return [M.FM, M.WFM, M.AM, M.USB, M.LSB, M.CW, M.RTTY, M.DV].indexOf(c.mode) >= 0;
+    return c.mode === M.FM || c.mode === M.DV;
+  }
+  function exportReport(book) {
+    var out = '# ShackBox code plug export: what each target leaves out\r\n';
+    EXPORT_FORMATS.forEach(function (f) {
+      out += fmtLabel(f) + '\r\n';
+      var any = false, head = function (c) { return '  CH ' + c.ch + ' ' + c.name + ': '; };
+      book.chans.forEach(function (c) {
+        if (!fmtHolds(f, c)) { out += head(c) + modeText(c.mode, c.narrow) + ' channel left out\r\n'; any = true; return; }
+        if ((f === 'anytone' || f === 'gd77') && c.mode === M.DMR && c.dest.k === 'num') {
+          out += head(c) + 'talk group ' + c.dest.v + ' has no contact name\r\n'; any = true;
+        }
+        if (f === 'icom') {
+          if (c.tx === 0) { out += head(c) + 'receive-only kept as transmit\r\n'; any = true; }
+          var dcs = function (s) { return s !== null && s.t === undefined; };
+          if (dcs(c.rxSq) || dcs(c.txSq)) { out += head(c) + 'DCS tone left out\r\n'; any = true; }
+          if (c.mode === M.DV && c.dest.k === 'dest' && book.dests[c.dest.i] && book.dests[c.dest.i].kind === 4) {
+            out += head(c) + 'reflector link left out (set to CQCQCQ)\r\n'; any = true;
+          }
+        }
+      });
+      if (!any) out += '  (nothing left out)\r\n';
+    });
+    return out;
+  }
+
   // ---------------------------------------------------------------- importers: shared
   function unset(s) {
     s = trim(s);
@@ -1767,7 +1916,16 @@
         '<p>' + link('Channel.CSV', toBytes(anytoneChannels(b)), 'text/csv') + ' ' +
         link('TalkGroups.CSV', toBytes(anytoneTalkgroups(b)), 'text/csv') + ' ' +
         link('Zone.CSV', toBytes(anytoneZones(b)), 'text/csv') +
-        ' <span class="mute">AnyTone (analog + DMR)</span></p>';
+        ' <span class="mute">AnyTone (analog + DMR)</span></p>' +
+        '<p>' + link('GD77_Channels.csv', toBytes(gd77Channels(b)), 'text/csv') + ' ' +
+        link('GD77_Contacts.csv', toBytes(gd77Contacts(b)), 'text/csv') + ' ' +
+        link('GD77_TG_Lists.csv', toBytes(gd77TgLists(b)), 'text/csv') + ' ' +
+        link('GD77_Zones.csv', toBytes(gd77Zones(b)), 'text/csv') +
+        ' <span class="mute">OpenGD77 (analog + DMR)</span></p>' +
+        '<p>' + link('RPT.csv', toBytes(icomWrite(b)), 'text/csv') +
+        ' <span class="mute">Icom repeater list (analog + D-STAR)</span></p>' +
+        '<p>' + link('export-report.txt', toBytes(exportReport(b)), 'text/plain') +
+        ' <span class="mute">what each radio leaves out</span></p>';
       $('cp-out').classList.remove('hide');
     });
     listFiles();
@@ -1778,6 +1936,7 @@
     Book: Book, Sink: Sink, load: load, options: options, anytone: anytone, gd77: gd77, icom: icom, icomMem: icomMem, chirp: chirp,
     importPeople: importPeople, importDests: importDests, dvref: dvref, compile: compile, size: size, sharedIds: sharedIds,
     writeChannels: writeChannels, writeDests: writeDests, writeRxgroups: writeRxgroups, writeZones: writeZones, writeChirp: writeChirp, anytoneChannels: anytoneChannels, anytoneTalkgroups: anytoneTalkgroups, anytoneZones: anytoneZones,
+    gd77Channels: gd77Channels, gd77Contacts: gd77Contacts, gd77TgLists: gd77TgLists, gd77Zones: gd77Zones, icomWrite: icomWrite, exportReport: exportReport,
     writePeople: writePeople, problemText: problemText, summaryText: summaryText, whyText: whyText, FILES: FILES,
     toBytes: toBytes, fromBytes: fromBytes, crc32: crc32, sniffDelim: sniffDelim, classify: classify, build: build,
     loadInto: loadInto

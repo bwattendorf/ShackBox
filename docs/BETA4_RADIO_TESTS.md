@@ -21,7 +21,7 @@ in the default build:
 |---|---|---|
 | 1. CODEPLUG.BIN reader | `app/cp_card.c` | opens `\SHACKBOX\CONFIG\CODEPLUG.BIN` a block at a time, checks it once, says why a file is refused |
 | 2. Caller line | `app/cp_call.c`, `call_ui.c` | names a heard DV station and talk group from the code plug; IDS.BIN as before without one |
-| 3. CODE PLUG page | `app/cp_ui.c`, `app/cp_list.c` | MENU > DIGITAL (tools page, after PRESETS) > CODE PLUG: zones, then channels; a site's modes; callsign search; nearest channels from GPS |
+| 3. CODE PLUG page | `app/cp_ui.c`, `app/cp_list.c` | MENU > DIGITAL (tools page, after JS8) > CODE PLUG: zones, then channels; a site's modes; callsign search; nearest channels from GPS |
 | 4. Picking a channel | `app/cp_tune.c`, `drivers/tx_guard.c` | touching a channel sets the radio to it through its own setters; a TX-off channel, or one with a part the radio cannot set, is receive only |
 
 The `CPLUG=1` switch of the first build is gone: with the memory change
@@ -125,8 +125,8 @@ the air.
 ### Piece 3: the CODE PLUG page
 
 With the test `CODEPLUG.BIN` on the card. MENU > DIGITAL, the operator's
-tools page (KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS): the CODE PLUG
-tile is the one after PRESETS. Opening the page keys nothing; touching a
+tools page (KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS, JS8): the CODE PLUG
+tile is the one after JS8. Opening the page keys nothing; touching a
 channel tunes the radio (piece 4).
 
 1. **No file / checking / refused.** Without the file the page says `No

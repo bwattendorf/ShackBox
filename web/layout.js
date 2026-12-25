@@ -31,7 +31,7 @@
     'meter', 'tx_row', 'm_po', 'm_swr', 'm_id', 'm_vd', 'm_alc',
     'vfo', 'tag_pamp', 'tag_nb', 'tag_nr', 'tag_att', 'tag_agc', 'tag_split',
     'freq_text', 's_text', 'scope_normal', 'scope_expd', 'key_scope_view', 'band', 'mode_name',
-    'rds_ps', 'rds_rt',
+    'rds_ps', 'rds_rt', 'tag_tone',
   ];
   const ACTIONS = ['mode', 'filter', 'span', 'agc', 'func', 'scope_mode', 'scope_expd', 'scope_view', 'span_panel'];
   // layout.c's tables
@@ -422,7 +422,7 @@
     m_po: '0.10 W', m_swr: '1.2', m_id: '0.60 A', m_vd: '13.8 V', m_alc: '12%', vfo: 'VFO A',
     tag_pamp: 'P.AMP1', tag_nb: 'NB', tag_nr: 'NR', tag_att: '', tag_agc: 'AGC-M', tag_split: '',
     freq_text: '7.074.00', s_text: 'S9+10', scope_normal: '', scope_expd: '', key_scope_view: 'SP+WF',
-    band: '40m', mode_name: 'USB', rds_ps: '', rds_rt: '',
+    band: '40m', mode_name: 'USB', rds_ps: '', rds_rt: '', tag_tone: '',
   };
   const FREQ_W = 262, FREQ_H = 68;      // estimate: 60 px digits, the step mark over them
   const ALIGN_AT = {                    // LVGL's align points: [across, down]

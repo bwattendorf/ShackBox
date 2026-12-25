@@ -9,6 +9,7 @@ crates/shackbox-ffi/c/test_sota
 crates/shackbox-ffi/c/test_heard
 crates/shackbox-ffi/c/test_wspr
 crates/shackbox-ffi/c/test_ft8
+crates/shackbox-ffi/c/test_js8
 crates/shackbox-ffi/c/test_rtty
 crates/shackbox-ffi/c/test_hell
 crates/shackbox-ffi/c/test_fmhell
@@ -91,3 +92,6 @@ crates/shackbox-ffi/c/test_aprsmsg
 # Python bytecode caches
 __pycache__/
 *.pyc
+tools/js8ref/obj/
+tools/js8ref/libjs8core.a
+tools/js8ref/js8ref

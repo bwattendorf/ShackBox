@@ -58,6 +58,7 @@ static volatile int file_dirty;         /* cfg changed on the radio: to the card
 static volatile int connect_asked, scan_asked;
 static volatile int off_asked;          /* 1: off for good (switching off); 2: the same,
                                          * the module left powered (restart) */
+static volatile int napping;            /* 1: off while the radio sleeps (wifi_nap) */
 
 /* the task's own */
 static int running;                     /* sl_Start done */
@@ -494,7 +495,7 @@ static void wifi_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(50));
     cfg.loaded = 1;
     for (;;) {
-        int want = cfg.on && !off_asked, busy, tci, tci_pass;
+        int want = cfg.on && !off_asked && !napping, busy, tci, tci_pass;
 
         if (want && !running && st.state != WIFI_FAILED)
             start();
@@ -650,7 +651,7 @@ int wifi_scanning(void)
 
 int wifi_scan_possible(void)
 {
-    return cfg.on && !off_asked && st.state != WIFI_FAILED && st.state != WIFI_OFF;
+    return cfg.on && !off_asked && !napping && st.state != WIFI_FAILED && st.state != WIFI_OFF;
 }
 
 void wifi_set_console(int on, const char *pass)
@@ -681,6 +682,19 @@ void wifi_set_power_save(int on)
     file_dirty = 1;
     changed();
     taskEXIT_CRITICAL();
+}
+
+void wifi_nap(int on)
+{
+    taskENTER_CRITICAL();
+    napping = !!on;                     /* cfg.on and WIFI.TXT as they are */
+    changed();
+    taskEXIT_CRITICAL();
+}
+
+int wifi_clients(void)
+{
+    return netcon_client() != 0 || tci_server_clients() > 0;
 }
 
 static void off_wait(int how, uint32_t ms)

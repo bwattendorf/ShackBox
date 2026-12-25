@@ -305,8 +305,40 @@ static void test_back(void)
     CHECK_EQ(apps_back(&h), 0);
 }
 
+/* the APPS list's pictures (apps_icon): each known app its own, any other
+ * file (and none) the generic one */
+static void test_icons(void)
+{
+    CHECK_EQ(apps_icon("XARA.BIN"), APPS_ICON_XARA);
+    CHECK_EQ(apps_icon("HAMCLOCK.BIN"), APPS_ICON_HAMCLOCK);
+    CHECK_EQ(apps_icon("FREEDV.BIN"), APPS_ICON_FREEDV);
+    CHECK(apps_icon("XARA.BIN") != apps_icon("HAMCLOCK.BIN"));
+    CHECK(apps_icon("HAMCLOCK.BIN") != apps_icon("FREEDV.BIN"));
+    CHECK(apps_icon("FREEDV.BIN") != apps_icon("XARA.BIN"));
+    CHECK_EQ(apps_icon("JS8.BIN"), APPS_ICON_JS8);
+    CHECK_EQ(apps_icon("CWSKIM.BIN"), APPS_ICON_CWSKIM);
+    CHECK_EQ(apps_icon("WEFAX.BIN"), APPS_ICON_WEFAX);
+    CHECK_EQ(apps_icon("JT9.BIN"), APPS_ICON_JT9);
+    {                                   /* each app src/Makefile builds its own picture, none the generic one */
+        static const char *const app[] = { "XARA.BIN", "HAMCLOCK.BIN", "FREEDV.BIN", "JS8.BIN", "CWSKIM.BIN",
+                                           "WEFAX.BIN", "JT9.BIN" };
+        const int n = (int)(sizeof app / sizeof app[0]);
+
+        for (int i = 0; i < n; i++) {
+            CHECK(apps_icon(app[i]) != APPS_ICON_APP);
+            for (int j = i + 1; j < n; j++)
+                CHECK(apps_icon(app[i]) != apps_icon(app[j]));
+        }
+    }
+    CHECK_EQ(apps_icon("MYAPP.BIN"), APPS_ICON_APP);
+    CHECK_EQ(apps_icon("XARA.BI"), APPS_ICON_APP);
+    CHECK_EQ(apps_icon(""), APPS_ICON_APP);
+    CHECK_EQ(apps_icon(0), APPS_ICON_APP);
+}
+
 int main(void)
 {
+    test_icons();
     test_list();
     test_start();
     test_back();

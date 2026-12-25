@@ -15,12 +15,22 @@
 #include "timeset.h"
 
 #define ROW_X 6
+/* every app the list holds, two columns (tools/test_apps_page.py) */
+#define COLS  2
+#define ROWS  4
 #define ROW_W (DIG_UI_KEYS_X - 12)
-#define ROW_H 30
-#define ROWS  6
+#define COL_W ((ROW_W - COL_GAP) / COLS)
+#define COL_GAP 4
+#define ROW_TOP 44
+#define ROW_H 42
+#define ROW_GAP 3
+#define PLACES (ROWS * COLS)
+#define LINE_H 19                       /* ui_font_semi_14's */
+_Static_assert(2 * LINE_H <= ROW_H, "a row holds its two lines");
+_Static_assert(PLACES >= APPS_MAX, "an app listed with no place on the page");
 
 static struct {
-    lv_obj_t *root, *head, *row[ROWS], *start_l;
+    lv_obj_t *root, *head, *row[PLACES], *start_l;
     void (*exit)(void);
     int built, state, n, pick;
     struct apps_entry list[APPS_MAX];
@@ -95,14 +105,18 @@ void apps_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_pos(u.head, ROW_X, top + 4);
     lv_obj_set_width(u.head, ROW_W);
     lv_label_set_long_mode(u.head, LV_LABEL_LONG_WRAP);
-    for (int i = 0; i < ROWS; i++) {
-        lv_obj_t *b = ui_box(root, ROW_X, top + 44 + i * (ROW_H + 4), ROW_W, ROW_H), *l;
+    for (int i = 0; i < PLACES; i++) {
+        lv_obj_t *b = ui_box(root, ROW_X + i / ROWS * (COL_W + COL_GAP),
+                             top + ROW_TOP + i % ROWS * (ROW_H + ROW_GAP), COL_W, ROW_H), *l;
 
         ui_tile_style(b, UI_TILE_NORMAL);
         lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         l = ui_text(b, &ui_font_semi_14, UI_FG, "");
-        lv_obj_align(l, LV_ALIGN_LEFT_MID, 6, 0);
+        lv_obj_set_style_text_line_space(l, 0, 0);
+        lv_obj_set_size(l, COL_W - 54, 2 * LINE_H);     /* two lines: the name, then the rest */
+        lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 50, 0);      /* the app's picture before it (show) */
         lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
         u.row[i] = l;
     }
@@ -118,22 +132,25 @@ static void show(void)
 {
     char t[96];
 
-    for (int i = 0; i < ROWS; i++) {
+    for (int i = 0; i < PLACES; i++) {
         lv_obj_t *box = lv_obj_get_parent(u.row[i]);
-        const struct apps_entry *e = &u.list[i];
+        const struct apps_entry *e;
 
         if (i >= u.n) {
             lv_obj_add_flag(box, LV_OBJ_FLAG_HIDDEN);
             continue;
         }
+        e = &u.list[i];
         lv_obj_remove_flag(box, LV_OBJ_FLAG_HIDDEN);
+        menu_ui_app_icon(box, apps_icon(e->file));     /* the picture of the app now on this row */
+        lv_obj_invalidate(box);
         if (e->why) {
             char r[64];
 
             lv_snprintf(r, sizeof r, tr(STR_APPS_REFUSED), e->why);
-            lv_snprintf(t, sizeof t, "%s  %s", e->file, r);
+            lv_snprintf(t, sizeof t, "%s\n%s", e->file, r);
         } else {
-            lv_snprintf(t, sizeof t, "%s %s  %lu KB%s", e->name, e->version, (unsigned long)(e->size >> 10),
+            lv_snprintf(t, sizeof t, "%s\n%s  %lu KB%s", e->name, e->version, (unsigned long)(e->size >> 10),
                         e->flags & APP_F_TX ? "  TX" : "");
         }
         lv_label_set_text(u.row[i], t);
@@ -170,7 +187,7 @@ void apps_ui_update(void)
         return;
     u.state = state;
     if (state == APPS_LISTED) {
-        u.n = apps_list(u.list, ROWS);
+        u.n = apps_list(u.list, APPS_MAX);
         if (u.pick >= u.n || (u.pick >= 0 && u.list[u.pick].why))
             u.pick = -1;
         for (int i = 0; u.pick < 0 && i < u.n; i++)

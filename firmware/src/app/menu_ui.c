@@ -7,6 +7,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "apo.h"
+#include "sleep.h"
 #include "call_ui.h"
 #include "dials.h"
 #include "gps.h"
@@ -25,6 +26,7 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "olivia_ui.h"
+#include "js8_go.h"
 #include "sstv_ui.h"
 #include "navtex_ui.h"
 #include "dmm_ui.h"
@@ -129,6 +131,15 @@ enum icon {
     I_FT8, I_CW, I_RTTY, I_PSK, I_OLIVIA, I_WSPR, I_HELL, I_NAVTEX, I_PLANE, I_PIN, I_SHIP, I_PAGER,
     I_SERVER, I_ARQ, I_PC, I_ROUTE, I_HOUSE, I_MAIL, I_CLOCK, I_SAT, I_TREE, I_LENS, I_COMPASS, I_TOWER,
     I_CUP, I_TENT, I_WARN, I_SPEAKER, I_DMM, I_APPS, I_MORSE, I_CLOUD,
+    I_CWMEM,                            /* KEYER's CW memories (KEY SET has the paddle) */
+    I_SSTV,                             /* SSTV: a TV (PICTURE has the frame and hill) */
+    I_WLGW,                             /* WL GW: a mast and a letter (DV GW has the cloud) */
+    I_DIGITAL,                          /* MENU 2's DIGITAL: bits (PRESETS has the stacked cards) */
+    I_JS8,                              /* JS8: a chat bubble */
+    /* the APPS list's own (menu_ui_app_icon) */
+    I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
+    I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
+    I_JT9,                              /* JT9: nine slow tones under a minute's arc */
 };
 
 static lv_layer_t *ilayer;
@@ -193,6 +204,13 @@ static void text(int x, int y, const char *t)
     lv_draw_label(ilayer, &d, &a);
 }
 
+/* a line through @n points @p (x, y pairs), @w wide: a picture's outline from a table */
+static void poly(const int8_t *p, int n, int w)
+{
+    for (int i = 1; i < n; i++)
+        ln(p[2 * i - 2], p[2 * i - 1], p[2 * i], p[2 * i + 1], w);
+}
+
 /* MENU > DIGITAL's pictures: ours, a few lines each, in the 40 x 30 box */
 static void draw_digi_icon(enum icon ic)
 {
@@ -225,6 +243,14 @@ static void draw_digi_icon(enum icon ic)
         arc(19, 15, 6, 0, 180, 2);
         arc(32, 15, 6, 0, 180, 2);
         ln(26, 4, 26, 26, 1);
+        break;
+    case I_JS8:                         /* a chat bubble, three tones stepping inside */
+        rect(2, 2, 36, 20, 4, 0);
+        ln(9, 21, 6, 29, 2);
+        ln(6, 29, 16, 21, 2);
+        ln(8, 16, 16, 16, 2);
+        ln(16, 12, 24, 12, 2);
+        ln(24, 8, 32, 8, 2);
         break;
     case I_OLIVIA:                      /* tones scattered in time */
         for (int i = 0; i < 8; i++)
@@ -334,6 +360,39 @@ static void draw_digi_icon(enum icon ic)
         ln(20, 19, 20, 25, 2);
         arc(20, 30, 5, 200, 340, 2);
         break;
+    case I_CWMEM:                       /* a memory slot: "M1" over a dot and a dash */
+        rect(2, 0, 36, 30, 3, 0);
+        text(7, 1, "M1");
+        rect(8, 21, 5, 5, 1, 1);
+        rect(17, 21, 15, 5, 1, 1);
+        break;
+    case I_SSTV: {                      /* a television: rabbit ears, a screen of scan lines */
+        static const int8_t ears[] = { 13, 1, 20, 8, 27, 1 };
+
+        poly(ears, 3, 2);
+        rect(3, 8, 34, 22, 4, 0);
+        for (int y = 13; y <= 25; y += 4)
+            ln(8, y, 32, y, 1);
+        break;
+    }
+    case I_WLGW: {                      /* a gateway: a mast sending, a letter beside it */
+        static const int8_t flap[] = { 20, 13, 29, 20, 38, 13 };
+
+        ln(9, 9, 9, 29, 2);
+        ln(4, 29, 14, 29, 2);
+        arc(9, 9, 6, 300, 60, 2);
+        arc(9, 9, 6, 120, 240, 2);
+        rect(19, 12, 20, 15, 1, 0);
+        poly(flap, 3, 2);
+        break;
+    }
+    case I_DIGITAL: {                   /* data: bits over a keyed pulse train */
+        static const int8_t pulse[] = { 2, 27, 8, 27, 8, 20, 16, 20, 16, 27, 22, 27, 22, 20, 30, 20, 30, 27, 38, 27 };
+
+        text(2, -2, "0101");
+        poly(pulse, 10, 2);
+        break;
+    }
     case I_CLOUD:                       /* weather: a cloud and rain */
         arc(13, 17, 7, 90, 270, 2);
         arc(21, 13, 9, 180, 360, 2);
@@ -416,6 +475,36 @@ static void draw_digi_icon(enum icon ic)
         rect(21, 1, 11, 11, 2, 1);
         rect(8, 16, 11, 11, 2, 1);
         rect(21, 16, 11, 11, 2, 0);
+        break;
+    case I_CWSKIM:                      /* many CW signals read at once: rows of Morse, a magnifier on them */
+        rect(1, 3, 4, 4, 2, 1);
+        rect(7, 3, 10, 4, 2, 1);
+        rect(1, 12, 10, 4, 2, 1);
+        rect(13, 12, 4, 4, 2, 1);
+        rect(1, 21, 4, 4, 2, 1);
+        rect(7, 21, 4, 4, 2, 1);
+        arc(27, 13, 8, 0, 360, 2);
+        ln(33, 19, 39, 27, 3);
+        break;
+    case I_WEFAX: {                     /* a weather chart: the page, two isobars, the line being drawn */
+        static const int8_t bar1[] = { 6, 9, 14, 6, 22, 9, 30, 7 };
+        static const int8_t bar2[] = { 6, 17, 13, 14, 21, 18, 30, 15 };
+
+        rect(2, 1, 32, 28, 2, 0);
+        poly(bar1, 4, 1);
+        poly(bar2, 4, 1);
+        ln(5, 24, 31, 24, 3);
+        ln(35, 24, 39, 24, 2);
+        break;
+    }
+    case I_JT9:                         /* nine slow tones, a minute's arc over them */
+        for (int i = 0; i < 9; i++) {
+            static const int tone[] = { 3, 0, 5, 2, 8, 1, 6, 4, 7 };
+
+            ln(2 + i * 4, 28 - tone[i] * 2, 4 + i * 4, 28 - tone[i] * 2, 2);
+        }
+        arc(20, 11, 9, 180, 360, 2);
+        ln(20, 11, 20, 4, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -570,6 +659,28 @@ static void on_icon_draw(lv_event_t *e)
     draw_icon((enum icon)ic);
 }
 
+/* the APPS list's rows (apps_ui.c): an app's picture at the row's left */
+static void on_app_icon_draw(lv_event_t *e)
+{
+    static const uint8_t pic[] = { I_APPS, I_ARQ, I_CLOCK, I_VOICE, I_JS8, I_CWSKIM, I_WEFAX, I_JT9 };  /* APPS_ICON_* (apps.h) */
+    lv_obj_t *o = lv_event_get_target(e);
+    unsigned ic = (unsigned)(uintptr_t)lv_event_get_user_data(e);
+    lv_area_t a;
+
+    lv_obj_get_coords(o, &a);
+    ilayer = lv_event_get_layer(e);
+    ix = a.x1 + 4;
+    iy = a.y1 + (lv_area_get_height(&a) - 30) / 2;
+    icol = ui_c(UI_CYAN);
+    draw_icon((enum icon)pic[ic < sizeof pic ? ic : 0]);
+}
+
+void menu_ui_app_icon(lv_obj_t *o, int icon)
+{
+    lv_obj_remove_event_cb(o, on_app_icon_draw);        /* the row's app before, if any */
+    lv_obj_add_event_cb(o, on_app_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(uintptr_t)icon);
+}
+
 /* ------------------------------------------------------------ what the pages hold */
 
 enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,
@@ -584,17 +695,17 @@ struct tile_def {
 
 #define MENU_PAGES 3
 static const struct tile_def menu_tiles[MENU_PAGES][10] = {
-    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE, 0 }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO, 0 }, { STR_MENU_TILE_VOICE, I_VOICE, A_NONE, 0 },
+    { { STR_MENU_TILE_SCOPE, I_SCOPE, A_SCOPE, 0 }, { STR_MENU_TILE_AUDIO, I_AUDIO, A_AUDIO, 0 }, { STR_MENU_TILE_VOICE, I_VOICE, A_OPEN, P_VMEM },
       { STR_MENU_TILE_METER, I_METER, A_METER, 0 }, { STR_MENU_TILE_SWR, I_SWR, A_SWR, 0 }, { STR_MENU_TILE_MEMORY, I_MEMORY, A_MEMORY, 0 },
       { STR_MENU_TILE_SCAN, I_SCAN, A_SCAN, 0 }, { STR_MENU_TILE_MPAD, I_MPAD, A_MPAD, 0 }, { STR_MENU_TILE_RECORD, I_RECORD, A_RECORD, 0 },
       { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
     { { STR_MENU_TILE_DV_MEMORY, I_DVMEM, A_DVMEM, 0 }, { STR_MENU_TILE_CS, I_CS, A_CS, 0 }, { STR_MENU_TILE_CD, I_CD, A_HISTORY, 0 },
       { STR_MENU_TILE_DV_A_RPLY, I_REPLY, A_REPLY, 0 }, { STR_MENU_TILE_DV_GW, I_GW, A_HOTSPOT, 0 }, { STR_MENU_TILE_PICTURE, I_PICTURE, A_PICTURE, 0 },
-      { STR_MENU_TILE_GPS, I_GPS, A_GPS, 0 }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF, 0 }, { STR_MENU_TILE_DIGITAL, I_PRESET, A_DIGI, 0 },
+      { STR_MENU_TILE_GPS, I_GPS, A_GPS, 0 }, { STR_MENU_TILE_DTMF, I_DTMF, A_DTMF, 0 }, { STR_MENU_TILE_DIGITAL, I_DIGITAL, A_DIGI, 0 },
       { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
     /* ShackBox's: the DIGITAL modes used most, a touch each (back: here) */
     { { STR_NAV_DIGI_FT8, I_FT8, A_OPEN, P_FT8 }, { STR_NAV_DIGI_APRS, I_PIN, A_OPEN, P_APRS },
-      { STR_NAV_DIGI_CW, I_CW, A_OPEN, P_CW }, { STR_NAV_DIGI_KEYER, I_KEYER, A_OPEN, P_KEYER },
+      { STR_NAV_DIGI_CW, I_CW, A_OPEN, P_CW }, { STR_NAV_DIGI_TILE_KEYER, I_CWMEM, A_OPEN, P_KEYER },
       { STR_NAV_DIGI_MORSE, I_MORSE, A_OPEN, P_MORSE }, { STR_NAV_DIGI_CLOCK, I_CLOCK, A_OPEN, P_WORLD },
       { STR_NAV_DIGI_SCOUT, I_LENS, A_OPEN, P_SCOUT }, { STR_NAV_DIGI_POTA, I_TREE, A_OPEN, P_POTA },
       { STR_NAV_DIGI_SAT, I_SAT, A_OPEN, P_SAT }, { STR_MENU_TILE_SET, I_SET, A_SET, 0 } },
@@ -631,7 +742,9 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_L
 #endif
        F_FPGA, F_FPGA_RUN, F_FPGA_TX, F_EMG_KEY,
        F_TRACK, F_TRACK_IV, F_TRACK_FMT,
-       F_DUP_AUTO, F_DUP_OFFSET,        /* FM/DV duplex (drivers/duplex.h): last, so the rows above stay put */
+       F_DUP_AUTO, F_DUP_OFFSET,        /* FM/DV duplex (drivers/duplex.h) */
+       /* Power Save (sleep.h, sleep_run.h, #127): last, so the rows above stay put */
+       F_SLEEP, F_DIM, F_NAP_WIFI, F_NAP_BT, F_NAP_GPS,
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
@@ -639,6 +752,9 @@ static const uint16_t func_not_yet[] = {
     [F_CAPTURE] = STR_MENU_SCREEN_CAPTURE,     /* the console's screenshots only */
 #if !PSKREP_BUILD
     [F_PSKREP] = STR_MENU_PSKREPORTER,         /* not linked until there is RAM for it (pskrep.h) */
+#endif
+#if !HEARD_FETCH_WIRED
+    [F_HEARD] = STR_MENU_HEARD_MAP,            /* the fetch is a stub: nothing would show (heard.h) */
 #endif
 };
 
@@ -675,7 +791,8 @@ static struct {
     int dv_mode;                        /* DV MODES: the mode whose page is open (DVMODE_*) */
     int digi;                           /* DIGITAL: its tile page shown (menu_digi_tiles) */
     int held;                           /* DIGITAL: a tile held (its status shown), not opened */
-    enum page via;                      /* the page MENU 3's tile opened (its way back: MENU 3) */
+    enum page via;                      /* the page a MENU tile opened straight (A_OPEN: its way back) */
+    enum page via_from;                 /* ... that tile's MENU page (MENU 3's modes, MENU 1's VOICE) */
     enum page wiz_to;                   /* the page the setup wizard handed over to (its way back: the wizard) */
     int wiz_back;                       /* the wizard opened again from that page: on the screen it left */
 } pg;
@@ -741,7 +858,11 @@ static void act(const struct tile_def *d, const char *name)
     case A_HOTSPOT: want(P_HOTSPOT); break;
     case A_MYST: pg.sel = pg.top = 0; want(P_MYST); break;
     case A_KEYSET: pg.sel = pg.top = 0; want(P_KEYSET); break;
-    case A_OPEN: want((enum page)d->page); pg.via = (enum page)d->page; break;
+    case A_OPEN:                        /* back to the MENU page it was opened from (menu_nav_back_via) */
+        want((enum page)d->page);
+        pg.via = (enum page)d->page;
+        pg.via_from = menu_no(pg.at) >= 0 ? pg.at : P_MENU3;
+        break;
     default:
         lv_snprintf(t, sizeof t, tr(STR_MENU_NOT_YET), name);
         menu_ui_note(t);
@@ -773,7 +894,7 @@ static void on_page_no(lv_event_t *e)
  * row the page was opened from */
 static void go_back(void)
 {
-    enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? P_MENU3 : P_NONE);
+    enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR ? DVMODE_N : menu_nav_back_row(pg.at);
 
     if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {
@@ -1092,6 +1213,13 @@ static void build_fd(void)
 {
     pg.root = frame(0, tr(STR_MENU_FIELD_DAY));
     fd_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
+}
+
+/* MENU > DIGITAL > JS8: the card app JS8.BIN started (js8_go.h) */
+static void build_js8(void)
+{
+    pg.root = frame(0, tr(STR_MENU_JS8));
+    js8_go_build(pg.root, BAR_H, go_back);     /* START: the card app JS8.BIN; back to the tiles */
 }
 
 /* MENU > DIGITAL > OLIVIA: receive, and a typed line sent (TX-locked) */
@@ -1444,9 +1572,10 @@ static enum icon digi_icon(enum page p)
     case P_RTTY: return I_RTTY;
     case P_PSK: return I_PSK;
     case P_OLIVIA: return I_OLIVIA;
+    case P_JS8: return I_JS8;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
-    case P_SSTV: return I_PICTURE;
+    case P_SSTV: return I_SSTV;
     case P_NAVTEX: return I_NAVTEX;
     case P_ACARS: return I_PLANE;
     case P_APRS: return I_PIN;
@@ -1455,7 +1584,7 @@ static enum icon digi_icon(enum page p)
     case P_BBS: return I_SERVER;
     case P_ARDOP: return I_ARQ;
     case P_WINLINK: return I_MAIL;
-    case P_WLGW: return I_GW;
+    case P_WLGW: return I_WLGW;
     case P_PCTX: return I_PC;
     case P_DR: return I_ROUTE;
     case P_HOME: return I_HOUSE;
@@ -1471,12 +1600,12 @@ static enum icon digi_icon(enum page p)
     case P_CONTEST: return I_CUP;
     case P_FD: return I_TENT;
     case P_EMG: return I_WARN;
-    case P_KEYER: return I_KEYER;
+    case P_KEYER: return I_CWMEM;
     case P_MORSE: return I_MORSE;
     case P_VMEM: return I_SPEAKER;
     case P_DMM: return I_DMM;
     case P_APPS: return I_APPS;
-    default: return I_PRESET;
+    default: return I_DIGITAL;          /* a mode with no picture of its own: DIGITAL's (none: test_menu_tiles.py) */
     }
 }
 
@@ -1487,7 +1616,7 @@ static const char *digi_tile_name(int r)
     enum page p = menu_digi_modes[r].page;
 
     return p == P_WLGW ? tr(STR_NAV_DIGI_TILE_WLGW) : p == P_VMEM ? tr(STR_NAV_DIGI_TILE_VMEM)
-           : tr_id(menu_digi_modes[r].name);
+           : p == P_KEYER ? tr(STR_NAV_DIGI_TILE_KEYER) : tr_id(menu_digi_modes[r].name);
 }
 
 /* the DIGITAL row of tile @i on the page shown, -1 an empty place */
@@ -1832,10 +1961,12 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", rx800_on_of(s.rx800_on) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
 #endif
+#if HEARD_FETCH_WIRED
     case F_HEARD:                       /* who heard our call, on the CLOCK map over Wi-Fi (heard.h) */
         *name = tr(STR_MENU_HEARD_MAP);
         lv_snprintf(t, size, "%s", heard_on_of(s.heard) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+#endif
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -1879,6 +2010,29 @@ static int func_row(int i, const char **name, char *t, int size)
             lv_snprintf(t, size, "-");
         else
             lv_snprintf(t, size, "%s %lu kHz", duplex_band_name(b), (unsigned long)(duplex_offset(b) / 1000));
+        return 0;
+    }
+    case F_SLEEP:                       /* no input that long: the backlight off (sleep.h) */
+    case F_DIM: {                       /* ... the backlight at its darkest */
+        struct sleep_cfg c;
+
+        sleep_cfg_load(&c, s.sleep_code, s.dim_code, 0, 0, 0);
+        *name = i == F_SLEEP ? tr(STR_MENU_SLEEP) : tr(STR_MENU_BACKLIGHT_DIM);
+        if (i == F_SLEEP ? c.min : c.dim_s)
+            lv_snprintf(t, size, i == F_SLEEP ? "%d min" : "%d s", i == F_SLEEP ? c.min : c.dim_s);
+        else
+            lv_snprintf(t, size, "%s", tr(STR_MENU_OFF));
+        return 0;
+    }
+    case F_NAP_WIFI:                    /* off while asleep on the battery, nothing using it */
+    case F_NAP_BT:
+    case F_NAP_GPS: {
+        static const uint16_t names[3] = { STR_MENU_WIFI_OFF_ASLEEP, STR_MENU_BT_OFF_ASLEEP,
+                                           STR_MENU_GPS_OFF_ASLEEP };
+        const uint8_t *b = i == F_NAP_WIFI ? &s.nap_wifi : i == F_NAP_BT ? &s.nap_bt : &s.nap_gps;
+
+        *name = tr_id(names[i - F_NAP_WIFI]);
+        lv_snprintf(t, size, "%s", *b == SLEEP_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
     }
     default:
@@ -2071,6 +2225,7 @@ static void func_open(int i)
             menu_ui_note("800 MHz RX: receive only, 851 MHz up to where an image would reach cellular");
         break;
 #endif
+#if HEARD_FETCH_WIRED
     case F_HEARD:                       /* the value only: heard_run_poll reads it */
         s.heard = heard_on_of(s.heard) ? 0 : HEARD_SAVED_ON;
         settings_set(&s);
@@ -2078,6 +2233,7 @@ static void func_open(int i)
         if (heard_on_of(s.heard))
             menu_ui_note(tr(STR_MENU_HEARD_MAP_NOTE));
         break;
+#endif
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int to = fpga_choice_toggle(&s.fpga_choice);
 
@@ -2128,6 +2284,27 @@ static void func_open(int i)
     case F_DUP_OFFSET:
         menu_ui_note(tr(STR_MENU_DUPLEX_OFFSET_SET));
         break;
+    case F_SLEEP:                       /* OFF, 1, 2, 5, 10, 30 min, OFF; sleep_run reads it within 1 s */
+    case F_DIM: {                       /* OFF, 15, 30, 60 s, OFF */
+        struct sleep_cfg c;
+
+        sleep_cfg_load(&c, s.sleep_code, s.dim_code, 0, 0, 0);
+        if (i == F_SLEEP)
+            s.sleep_code = sleep_code_of(sleep_next_min(c.min));
+        else
+            s.dim_code = sleep_dim_code_of(sleep_next_dim(c.dim_s));
+        settings_set(&s);
+        break;
+    }
+    case F_NAP_WIFI:
+    case F_NAP_BT:
+    case F_NAP_GPS: {
+        uint8_t *b = i == F_NAP_WIFI ? &s.nap_wifi : i == F_NAP_BT ? &s.nap_bt : &s.nap_gps;
+
+        *b = sleep_nap_code_of(*b != SLEEP_SAVED_ON);
+        settings_set(&s);
+        break;
+    }
     default:
         if (i < F_N) {
             char t[40];
@@ -3071,6 +3248,8 @@ void menu_ui_update(int dv)
             morse_ui_closed();          /* saved, the paddle back to the keyer */
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
+        if (pg.at == P_JS8)
+            js8_go_closed();
         if (pg.at == P_OLIVIA)
             olivia_ui_closed();         /* a line being sent stopped, the work area let go */
         pg.root = 0;
@@ -3224,6 +3403,8 @@ void menu_ui_update(int dv)
                 build_fd();
             else if (pg.at == P_OLIVIA)
                 build_olivia();
+            else if (pg.at == P_JS8)
+                build_js8();
             else if (pg.at == P_DIGI)
                 build_digi();
             else
@@ -3378,5 +3559,7 @@ void menu_ui_update(int dv)
         fd_ui_update();
     if (pg.at == P_OLIVIA)
         olivia_ui_update();
+    if (pg.at == P_JS8)
+        js8_go_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

@@ -2042,6 +2042,24 @@ static void olivia_source(void)
     CHECK(tx_guard_ask_max(TXG_SRC_OLIVIA) <= r->key_s);
 }
 
+/* JS8 (app/js8_tx.c): its own limits, automatic (frames at slot starts
+ * after one touch); Slow's frame (79 symbols of 0.32 s, 25.3 s, from 0.5 s
+ * into its slot) inside radio.c's 30 s ask; 4 frames a message on a touch,
+ * and Turbo's 6 s slots past its gap */
+static void js8_source(void)
+{
+    const struct tx_guard_rule *r = &tx_guard_rules[TXG_SRC_JS8];
+
+    CHECK(TXG_SRC_JS8 > TXG_SRC_OLIVIA && TXG_SRC_JS8 < TXG_SRC_N);
+    CHECK(TXG_SRC_AUTOMATIC(TXG_SRC_JS8));
+    CHECK(r->key_s * 1000 > 25280 + 500);
+    CHECK(r->key_s <= 30);
+    CHECK(r->tries >= 4 && r->tries <= 5);
+    CHECK(r->per_hour > 0 && r->per_hour <= 60);
+    CHECK(r->gap_s >= 3 && r->gap_s < 6);
+    CHECK_EQ(tx_guard_ask_max(TXG_SRC_JS8), 30);
+}
+
 /* D-STAR's DV memory send and automatic reply (app/dv_send.c): their own
  * limits, automatic (the watchdog's operator clock holds them) */
 static void dv_sources(void)
@@ -3222,6 +3240,7 @@ int main(void)
     sstv_source();
     jt65_source();
     olivia_source();
+    js8_source();
     dv_sources();
     keyed_src();
     feld_source();

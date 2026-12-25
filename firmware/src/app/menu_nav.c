@@ -56,6 +56,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_MORSE, STR_NAV_DIGI_MORSE_TRAINER_AND_GAME, P_MORSE },
     { STR_NAV_DIGI_PRESETS, STR_NAV_DIGI_PRESETS_ONE_TAP, P_PRESETS },
     { STR_NAV_DIGI_WEATHER, STR_NAV_DIGI_WEATHER_CACHED, P_WEATHER },
+    { STR_NAV_DIGI_JS8, STR_NAV_DIGI_JS8_RECEIVE_SEND, P_JS8 },
     { STR_NAV_DIGI_CODEPLUG, STR_NAV_DIGI_CODEPLUG_PICK, P_CODEPLUG },
 };
 
@@ -70,7 +71,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* maps, the sky and logs out in the field */
     { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_WEATHER },
     /* the operator's tools */
-    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_CODEPLUG, P_NONE, P_NONE, P_NONE },
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_JS8, P_CODEPLUG, P_NONE, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
@@ -146,7 +147,7 @@ enum page menu_nav_back_via(enum page p, enum page from)
 {
     enum page to = menu_nav_back(p);
 
-    return from == P_MENU3 && to == P_DIGI ? P_MENU3 : to;
+    return (from == P_MENU1 || from == P_MENU2 || from == P_MENU3) && to == P_DIGI ? from : to;
 }
 
 int menu_nav_back_row(enum page p)
@@ -221,6 +222,7 @@ const char *menu_nav_name(enum page p)
         [P_WEATHER] = "WEATHER",
         [P_SETUP] = "SETUP WIZARD",
         [P_UPDATE] = "ONLINE UPDATE",
+        [P_JS8] = "JS8",
         [P_CODEPLUG] = "CODE PLUG",
     };
 

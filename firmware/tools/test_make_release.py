@@ -306,6 +306,17 @@ def main():
        "THIRD_PARTY_NOTICES.txt: FPGATEST.BIN, its SHA-256 and Open705's MIT notice")
     ok("VA3BPF.BIN" in notices and getattr(release, "VA3BPF_SHA256", "-") in notices,
        "THIRD_PARTY_NOTICES.txt: the spare FPGA/VA3BPF.BIN and its SHA-256")
+    # every ported crate's own licence file, whole, and what the outside crates and FREEDV.BIN bring
+    flat = " ".join(notices.split())
+    ported = sorted((release.REPO.parent / "crates").glob("*/LICENSE*"))
+    ok(len(ported) >= 5, "the ported crates' licence files are found")
+    for lic in ported:
+        ok(" ".join(lic.read_text(encoding="utf-8").split()) in flat,
+           "THIRD_PARTY_NOTICES.txt: the whole of crates/%s/%s" % (lic.parent.name, lic.name))
+    for name in ("miniz_oxide", "adler2", "num-complex", "num-traits", "newlib"):
+        ok(name in notices, "THIRD_PARTY_NOTICES.txt: " + name)
+    ok("codec2" in notices and "GNU LESSER GENERAL PUBLIC LICENSE" in notices and
+       "END OF TERMS AND CONDITIONS" in notices, "THIRD_PARTY_NOTICES.txt: codec2 (FREEDV.BIN) and the whole LGPL-2.1")
 
     print("test_make_release: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0

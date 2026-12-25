@@ -394,6 +394,26 @@ Status: In progress.
 Bruce, 2026-12-24: "we also need sleep to conserve battery". Issue #127.
 In progress.
 
+Built (branch sleep, 2026-12-24; PC-tested, radio check pending): the
+last five rows of SET > Function (app/sleep.c, sleep_run.c; settings
+bytes 934..938, all OFF by default; rows, not a page of their own, as
+APP.BIN had only 2 KB over its 32 KB RAM margin): Sleep after 1/2/5/10/30
+min (the backlight off; the panel stays on, as lcd_on() would restart the
+sub-CPU), Backlight Dim after 15/30/60 s (DISPLAY_PWM_MIN); woken by a
+touch, key, dial, a key-up or the receiver hearing something (the squelch
+opening, a DV call), the first input only waking it; never while
+transmitting. On the battery, Wi-Fi (wifi_nap: the switch and WIFI.TXT
+kept), Bluetooth and GPS each switched off while asleep when nothing uses
+them, and back on at waking or external power. The ARM idles with WFI in
+the FreeRTOS idle hook (it used to spin). tests/test_sleep.c,
+test_settings test_sleep_bytes. Not done: receiver power save (stock's
+DSP words are only partly known, docs/ic705/DSP.md "The power saver
+cycle"; none is in the code, so none is sent), a SLEEP key, the
+SHARC/FPGA kept from busy work. Still on the radio: the current drawn
+before and after each step (receive only, battery), the time to wake,
+that the dial and keys wake it while the backlight is off, and Wi-Fi
+rejoining after a nap.
+
 There today: SET > Display's backlight (a level or AUTO) and Screen Saver,
 SET > Function's Auto Power OFF. Wanted:
 - Sleep: screen off, audio and receive kept (or power-saved), woken by a
@@ -401,6 +421,10 @@ SET > Function's Auto Power OFF. Wanted:
 - Receiver power save like stock's: the receiver duty-cycled while the
   channel stays quiet (off, 1:1, 1:4, 1:8), never during scan, FT8 or a
   decoder that needs every sample, off while transmitting.
+- (Taken out again on 2026-12-24, before beta.3: WFI stops the CPU cycle
+  counter that ticks() keeps time with, so the transmit time-out and the log
+  ran at about a quarter speed. It comes back in beta.4 with a clock that
+  runs through the wait.)
 - The ARM idling between ticks (FreeRTOS idle, WFI), and the SHARC and
   FPGA kept from busy work while asleep, where that is known to be safe.
 - Wi-Fi, Bluetooth and GPS off on battery when nothing uses them (each a
@@ -408,6 +432,59 @@ SET > Function's Auto Power OFF. Wanted:
 - The radio's current draw measured before and after each step (bench,
   receive only). Never wakes the transmitter; Transmit OFF at every start
   and tx_guard unchanged.
+
+### Call lookup everywhere
+
+Bruce, 2026-12-24: "can you also add qrz look up for a call sign if we have
+web access and also make sure the codeplug and callsign database [works]
+accross all of the system including the world map and such". Issue #130.
+Planned, beta.4, after the code plug branch.
+
+Today (read in the code): `crates/lookups` builds and reads QRZ's requests
+(PC tests with canned answers); the FT8 page's LOOKUP popup shows
+`\SHACKBOX\CONFIG\LOOKUP.BIN`, but nothing fetches or writes it. The code
+plug's people (`cp_call_get`) answer only the call screen (`call_ui.c`);
+the hotspot page and the world map ask `IDS.BIN` and place a station by its
+call's prefix.
+
+To build:
+
+1. **One lookup**, by callsign or by mode and ID, that says where each part
+   of its answer came from. Order for the name: the code plug's own
+   contacts, its people, `IDS.BIN`, the saved online answer, the call's
+   prefix (country only). Order for the place: what the station sent (grid,
+   GPS), `STATIONS.CSV`, the saved online answer, the prefix centroid,
+   marked approximate. Never on the audio path; the remote task owns the
+   card. It finds a call in 100,000 people with a few block reads.
+2. **Every page asks it**: call screen, RX history and logs, the world map
+   and `/hamclock`, HAMCLOCK.BIN, hotspot, FT8 and the other decoders,
+   APRS, contest and POTA (name and state offered, never written over what
+   the operator typed). The app kit passes it to card apps.
+3. **QRZ over Wi-Fi**: a LOOK UP key, for a heard station or a typed call,
+   plus an automatic lookup of heard stations as its own switch. OFF until
+   the user turns it on and enters their own QRZ login (masked, never
+   logged). Only over a TLS link whose certificate was checked, so it needs
+   the root certificates (#108). QRZ gives the full record (grid, position)
+   only to its XML subscribers; the page says so. Daily limit, one request
+   at a time, answers saved on the card with their age. HamQTH, with the
+   user's own login, is the free second choice.
+4. **Never a bare "not found"**: say why (Wi-Fi off, no login, no
+   subscription, daily limit, not in QRZ).
+5. **One station page, opened from any callsign** (Bruce, the same night:
+   "can we make it so we can click on a call sign and open the info page
+   for them any where in the system"): name, place, grid, distance and
+   bearing, IDs, when and where heard, past contacts in the log, each with
+   its source and age; a LOOK UP key; EXIT returns to the page it came
+   from. A tap on a callsign opens it. Where a tap already does something
+   (on FT8 it picks the station to answer), hold the row instead, as the
+   LOOKUP popup does now. Opening it never tunes and never keys. One shared
+   touch helper, so every list and map marker behaves alike, and card apps
+   get it through the app kit. The web pages' callsigns open the same facts.
+
+Tests first: the order of sources, a call in two sources, portable calls
+(`W1ABC/P`), a missing or damaged file, a full 100,000-person file, every
+"why not" answer, and that no password reaches a log. Then radio steps in
+docs/BETA4_RADIO_TESTS.md. Receive and Wi-Fi only; nothing transmits.
 
 ### DV code plugs
 

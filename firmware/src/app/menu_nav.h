@@ -26,6 +26,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_PRESETS,                  /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
             P_SETUP,                    /* SET > Setup Wizard: the first-run setup wizard (setup_ui.h; never transmits) */
             P_UPDATE,                   /* SET > Online Update: check, download, install, go back (upd_ui.h; never transmits) */
+            P_JS8,                      /* MENU > DIGITAL > JS8: JS8 receive; its send TX-locked (js8_ui.h) */
             P_CODEPLUG,                 /* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
             P_N };
 
@@ -58,7 +59,7 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 37
+#define MENU_DIGI_N 38
 
 /* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a
@@ -76,8 +77,9 @@ enum page menu_nav_set_page(int group);
  * the radio's screen). A keyboard, list or viewer over the page closes
  * first (menu_ui.c), before this. */
 enum page menu_nav_back(enum page p);
-/* EXIT on page @p opened from MENU page @from's tile (P_MENU3's: straight
- * to a DIGITAL mode), else P_NONE: back to that MENU page, not DIGITAL */
+/* EXIT on page @p opened from MENU page @from's tile (MENU 3's: straight
+ * to a DIGITAL mode; MENU 1's VOICE: VOICE MEM), else P_NONE: back to
+ * that MENU page, not DIGITAL */
 enum page menu_nav_back_via(enum page p, enum page from);
 /* the row to pick on the list menu_nav_back(@p) goes to, -1: as it was */
 int menu_nav_back_row(enum page p);

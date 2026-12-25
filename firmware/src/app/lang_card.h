@@ -20,11 +20,13 @@
  *
  * The file's place: \IC-705\LANG.TXT for now, its name LANG_CARD_NAME in
  * fs/sd_paths.h with the card's other names; one language on the card.
- * To become \SHACKBOX\LANG\<code>.TXT with a choice in SET. */
+ * Read only when SET > Display > Language chooses it (lang_card_load_if).
+ * To become \SHACKBOX\LANG\<code>.TXT. */
 #ifndef APP_LANG_CARD_H
 #define APP_LANG_CARD_H
 
 #include "sd_paths.h"                           /* LANG_CARD_NAME, in \IC-705 */
+#include "settings.h"                           /* LANG_SAVED_CARD */
 
 #define LANG_CARD_MAX  (256 * 1024)             /* a bigger file is not one of these */
 
@@ -32,5 +34,22 @@
  * a translation is now in use (the main screen, built before it, wants
  * building again), 0 if not */
 int lang_card_load(void);
+
+/* SET > Display > Language (settings byte 933, LANG_SAVED_CARD): English,
+ * the default, or the card's LANG.TXT, used from the next start. */
+enum { LANG_C_NONE, LANG_C_OFF, LANG_C_ON, LANG_C_BAD };
+/* the card's language at this start: no LANG.TXT (NONE), there but
+ * English chosen (OFF), in use (ON), chosen but not usable (BAD: the log
+ * says why) */
+int lang_card_state(void);
+/* the remote task, in lang_card_load's place: the file read only when
+ * @use (lang_card_chosen); else only looked for. As lang_card_load. */
+int lang_card_load_if(int use);
+/* the saved byte: 1 the card's language chosen */
+int lang_card_chosen(int saved);
+/* the saved byte after the row's key @card (1 the card's, 0 English) is
+ * touched with the card's language in @state: the card's only when its
+ * file is there; English always */
+int lang_card_pick(int state, int card, int saved);
 
 #endif

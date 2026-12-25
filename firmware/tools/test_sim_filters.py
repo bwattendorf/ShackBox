@@ -18,18 +18,19 @@ SCRIPT = REPO / "sim" / "scripts" / "filters.txt"
 
 # the "filter" lines, in the script's order
 EXPECT = [
-    # USB at the start: FIL2, the stock widths, SHARP, no shift, nothing kept
-    "USB FIL2: 3.0k 2.4k 1.8k | SHARP | PBT 0 | kept 0 0 0 0",
-    # FIL3 touched, then the 4.5k preset: preset 7 (index 6 + 1) kept
-    "USB FIL3: 3.0k 2.4k 4.5k* | SHARP | PBT 0 | kept 0 0 7 0",
+    # USB at the start: FIL4 of five (5.0k and 4.0k for eSSB, issue #31, then
+    # the stock widths, so FIL4 and FIL5 are stock's FIL2 and FIL3), SHARP, no shift, nothing kept
+    "USB FIL4: 5.0k 4.0k 3.0k 2.4k 1.8k | SHARP | PBT 0 | kept 0 0 0 0",
+    # FIL5 touched, then the 4.5k preset: preset 7 (index 6 + 1) kept
+    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 4.5k* | SHARP | PBT 0 | kept 0 0 7 0",
     # SHAPE touched: SOFT
-    "USB FIL3: 3.0k 2.4k 4.5k* | SOFT | PBT 0 | kept 0 0 7 0",
-    # 1.8k, FIL3's stock width: kept as 0
-    "USB FIL3: 3.0k 2.4k 1.8k | SOFT | PBT 0 | kept 0 0 0 0",
+    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 4.5k* | SOFT | PBT 0 | kept 0 0 7 0",
+    # 1.8k, FIL5's stock width: kept as 0
+    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 1.8k | SOFT | PBT 0 | kept 0 0 0 0",
     # SHAPE back to SHARP, popup closed, PBT three clicks: +150 Hz, 3 steps kept
-    "USB FIL3: 3.0k 2.4k 1.8k | SHARP | PBT +150 | kept 0 0 0 +3",
+    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 1.8k | SHARP | PBT +150 | kept 0 0 0 +3",
     # PBT pushed: back to 0, kept
-    "USB FIL3: 3.0k 2.4k 1.8k | SHARP | PBT 0 | kept 0 0 0 0",
+    "USB FIL5: 5.0k 4.0k 3.0k 2.4k 1.8k | SHARP | PBT 0 | kept 0 0 0 0",
     # AM: SHAPE dim (no change), +-6 kHz on FIL2 (preset 5)
     "AM FIL2: 9.0k 12.0k* 3.0k | - | PBT 0 | kept 0 5 0 0",
     # FM: no presets

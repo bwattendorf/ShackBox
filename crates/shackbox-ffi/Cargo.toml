@@ -21,6 +21,7 @@ fst4w = { path = "../fst4w" }
 marschat = { path = "../marschat" }
 vara = { path = "../vara" }
 ft8 = { path = "../ft8" }
+js8 = { path = "../js8" }
 ax25link = { path = "../ax25link" }
 logbook = { path = "../logbook" }
 pota = { path = "../pota" }

@@ -20,6 +20,10 @@ void vAssertCalled(const char *file, int line)
     rtos_recover(why);
 }
 
+/* No idle hook: a WFI here stops the CPU's cycle counter, which ticks()
+ * (board/rza1.h) keeps all time with, the transmit time-out too
+ * (tests/test_sleep.c idle_keeps_the_clock). Waiting in idle needs a clock
+ * that runs through it first. */
 void vApplicationMallocFailedHook(void)
 {
     rtos_recover("FreeRTOS heap full");

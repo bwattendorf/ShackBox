@@ -129,9 +129,9 @@ void heard_run_poll(uint32_t now_ms, const struct heard_run_set *s)
     call[sizeof s->ft8_call] = 0;
     wspr_rx_grid(grid);                 /* the GPS's, else the settings' */
     call_len = (int)strlen(call);
-    ready = heard_on_of(s->heard) && call[0] && grid[0] && wifi_address(0) != 0;
+    ready = heard_active(s->heard) && call[0] && grid[0] && wifi_address(0) != 0;
 
-    in.on = heard_on_of(s->heard);
+    in.on = heard_active(s->heard);
     in.ready = ready;
     in.now_utc = utc;
     in.wspr_min_s = sbx_heard_wspr_min_interval_s();
@@ -141,7 +141,7 @@ void heard_run_poll(uint32_t now_ms, const struct heard_run_set *s)
         do_query(act, call, call_len, utc);
 
     taskENTER_CRITICAL();
-    seen.on = heard_on_of(s->heard);
+    seen.on = heard_active(s->heard);
     seen.ready = ready;
     seen.wait_s = heard_plan_wait_s(&plan, &in);
     seen.n = map.n;
@@ -199,6 +199,11 @@ void heard_run_info(void)
     n = seen.n;
     fetches = seen.fetches;
     taskEXIT_CRITICAL();
+    if (!HEARD_FETCH_WIRED) {
+        say("heard: not yet: the HTTPS fetch is not wired, so SET > Function > Heard Map is greyed and nothing "
+            "is fetched (docs/cloud/heard-fetch.md)\n");
+        return;
+    }
     if (!on) {
         say("heard: off (SET > Function > Heard Map ON; a call, a locator and Wi-Fi needed); %d spots on the map\n",
             n);

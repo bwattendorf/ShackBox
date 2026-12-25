@@ -5,6 +5,11 @@ from reading the code at master `2e501b60`. Nothing here ran on a radio. One
 piece (the transmit band tables) has moved behind the per-radio layer on this
 branch; everything else below is a map and a proposal.
 
+Section 5 (Two receivers) added 2026-12-24 on branch `cloud/porting-receivers`
+by a cloud session, from reading the code at `b3-int` and the public IC-7110
+facts in `docs/RADIO_RESEARCH.md`. Docs only; no code changed, nothing ran on a
+radio.
+
 Why: Bruce, Nick and John want ShackBox on mobile rigs next (IC-7100, later the
 IC-7110; see CLAUDE.md "Portability to other radios"). What is publicly known
 about those radios (and the IC-9700) is in **`docs/RADIO_RESEARCH.md`** on branch
@@ -178,7 +183,8 @@ the radio. What a board supplies, in order of need:
    `enum key` / `enum dial`, plus which logical keys it lacks.
 5. **Radio control**: the lower half of `drivers/radio.c` (tune, mode, filter,
    RX path, key/unkey, drive level, meters) behind one header, with the FPGA
-   and synthesiser specifics inside (`fpga_link.c` already is).
+   and synthesiser specifics inside (`fpga_link.c` already is). A radio with
+   two receivers needs more than this: see section 4.
 6. **Audio**: one receive-audio callback at a stated rate, one transmit
    path (frequency samples or audio) at a stated rate.
 7. **Identity and region**: how the radio says which model and plan it is
@@ -191,9 +197,131 @@ What stays shared and must not fork per radio: `crates/`, tx_guard's
 decisions (switch OFF by default, power cap, SWR trip, watchdog, limits),
 the app pages' logic, `\SHACKBOX` on the card, the web page.
 
-## 4. Order for a real port (suggestion)
+## 4. Two receivers
+
+The IC-705 has one receiver, and ShackBox is built that way throughout: a new
+radio with two receivers (the IC-7110's headline feature, and a thing the
+IC-9700 also has) does not "fall out" of the per-radio layer in section 3. It
+is its own body of work, listed here so a port estimate is honest and so the
+single-receiver assumptions are not quietly broken.
+
+**Two senses of "two receivers" (do not confuse them).** `docs/INTEGRATION.md`
+("The two receivers are by far the biggest") and `shackbox_rxmode.h` use
+"receiver" for the two heavy *mode* receivers (the WSPR and FT8 software
+decoders) that share one RAM work area, claimed by one at a time. That is a
+RAM-budget matter inside one radio and has nothing to do with hardware. This
+section is about a second *physical* RF receiver: a separate front end, LO and
+demodulator that can be tuned to another band at the same time (the IC-7110:
+"Two independent receivers (HF/50/70 MHz plus 2 m or 70 cm at once), each with
+its own SO-239", from Icom's published material via RADIO_RESEARCH.md). When a
+port is written, the rename of one or the other would save confusion.
+
+### What assumes a single receiver today
+
+The firmware does not model a receiver as an object; it has exactly one,
+reached through one global and one hardware chain. Nothing takes a "which
+receiver" argument.
+
+- **One global `struct radio_state radio`** (`drivers/radio.h:40-66`, the
+  `extern` at line 67): the tuned `hz`, `mode`, `band`, `filter`, `volume`,
+  `rf_gain`, `agc`, `preamp`, `nb/nr/notch`, `sql`, the S-meter `smeter`,
+  `stereo`, `quiet`, `ovf`, `squelch_open`, the whole band scope
+  (`scope_khz`, `scope_centre`, `scope_lo/hi`, `scope_fix`) and `rit`. About
+  120 `.c`/`.h` files read or write `radio.<field>` directly (measured by
+  grep on `b3-int`), from pages to modes to tx_guard. There is no second
+  instance and no "current receiver" selector; every one of those reads would
+  have to say which receiver it means.
+- **One RSPI3 "radio task" owns the receiver** (`drivers/radio.h:74-75,
+  105,117`): `radio_set`, `radio_tune`, `radio_restart`, `radio_rit`, the
+  `radio_want_*` requests and the status poll all drive the one chain. A
+  second receiver needs either a second owner or a receiver argument through
+  all of them, and the request queue (`radio_request`) would have to carry
+  the target.
+- **One SHARC demodulator chain.** Our DSP program (`src/dsp/`) demodulates
+  one signal; the ARM-SHARC word link (`src/dsp/armlink.h`) and
+  `drivers/dsp.h` carry one receiver's words. The receive-audio tap is a set
+  of single function pointers, one sample stream each
+  (`drivers/scope_rx.h:48-60`: `scope_audio_sample`, `scope_audio_right`,
+  `scope_probe_sample`, the RDS and f-cal taps), and `app/main.c`'s
+  `audio_sample` fan-out (the `RADIO_AUDIO_*` users mask) routes that one
+  stream to the web page and the decoders. A second receiver would need a
+  second demod chain on whatever does the demodulation (FPGA or DSP; on the
+  7110 that is not public yet, RADIO_RESEARCH.md) and a second tagged audio
+  stream, and the fan-out and every decoder would have to say which receiver
+  they are listening to.
+- **One FPGA scope/IQ stream** (`drivers/fpga_link.h`): one band scope, one
+  tuned window. A second receiver implies a second scope source.
+- **One synthesiser path** through the sub-CPU (`drivers/sublink.h`,
+  `sublink_radio_init`: the LMX2571 reset and table): one LO. Two receivers
+  need two LOs set independently.
+- **One transmit frequency, no VFO B.** `radio_tx_freq`
+  (`drivers/radio.h:81-91`) works out the one place a key-up goes from the one
+  shown frequency plus duplex/split/dTX; tx_guard checks that one frequency.
+  `app/civ.c:250` notes plainly "VFO B, A=B, exchange: not here": the CI-V
+  layer has no second VFO. Split today is one receiver retuned at PTT
+  (`txfreq.h`), not two receivers.
+- **The UI shows one receiver.** The main screen, the scope, the S-meter and
+  the mode/filter row all read the one `radio` struct; there is no second-VFO
+  display, no "which receiver has focus", and no dual-watch audio mix.
+
+### A proposed shape (for whenever a two-receiver radio is real)
+
+Nothing here should be built until a two-receiver radio ships and its demod
+path is understood; it is a sketch so the work is not under-counted.
+
+1. **Make a receiver an object.** Turn `struct radio_state radio` into an
+   array (say `radio[RX_MAIN]`, `radio[RX_SUB]`) or a `radio_rx(i)` accessor,
+   with `RX_COUNT` from the board layer (1 for the IC-705, 2 for a
+   two-receiver radio). A compatibility shim `#define radio radio_rx(RX_MAIN)`
+   could keep the ~120 single-receiver sites working unchanged at first, so
+   the split lands without a 120-file churn; only code that genuinely needs
+   the second receiver takes an index. The board declares `RX_COUNT`, and a
+   one-receiver board keeps exactly today's behaviour (the shim resolves to
+   the only receiver).
+2. **A receiver index through the control path.** `radio_set`, `radio_tune`,
+   `radio_rit`, the `radio_want_*` requests, `radio_request` and the poll take
+   a receiver index; the RSPI3 task keeps per-receiver state. A one-receiver
+   board ignores the index.
+3. **A tagged, per-receiver audio tap.** `scope_rx` tags carry which receiver
+   (today's single tags = main); the `audio_sample` fan-out and each decoder
+   subscribe to a named receiver. Which receiver feeds the speaker, which the
+   decoders, and how dual-watch mixes the two to the one speaker, is a product
+   decision for that radio.
+4. **Two scopes, or one scope with a receiver choice**, from two FPGA/DSP
+   scope sources.
+5. **The UI.** A second-VFO line, focus between receivers, and dual-watch
+   audio: a screen-layout job on top of the display work in section 3, and
+   larger than it.
+6. **tx_guard still guards the transmit frequency only.** Transmit stays one
+   path; `radio_tx_freq` resolves from whichever receiver is the transmit VFO.
+   The switch, power cap, SWR trip and watchdog are unchanged and still
+   shared. A second receiver must never become a second transmit path by
+   accident.
+7. **CI-V.** Real VFO A/B, A=B and exchange (the gap `app/civ.c:250` marks)
+   come with this, so CHIRP/wfview and contest split work as on a stock radio.
+
+What stays shared and must not fork per receiver: the mode library
+(`crates/`, which only ever sees one stream at a time and does not care which
+receiver it came from), tx_guard's decisions, the logbook, maps and the rest
+of the app logic. The split is in the *radio control and audio plumbing*, not
+in the modes.
+
+### Cost note for a port estimate
+
+On a two-receiver radio this is a large, separate chunk on top of the section 3
+layer: the `radio` global touches ~120 files, the demod path is doubled on
+hardware ShackBox does not yet understand for the 7110, and the UI gains a
+whole second-VFO story. RADIO_RESEARCH.md already carries it as an explicit
+extra ("a port would be in the 9700's range plus the dual-receiver and
+head-link work"). A first port to a two-receiver radio can reasonably ship
+*single-receiver* (use only the main receiver, `RX_COUNT` 1 behaviour) and add
+the second receiver later, since every ShackBox feature works on one receiver.
+
+## 5. Order for a real port (suggestion)
 
 Do 3 (display) and 4 (input) next on the IC-705 itself, with no behaviour
 change and a test each, like this branch: then a second board can be brought
 up in the simulator before any hardware work. 5 and 8 are the large parts and
-need the radio's own facts (RADIO_RESEARCH.md: IC-9700 first).
+need the radio's own facts (RADIO_RESEARCH.md: IC-9700 first). A second
+*physical* receiver (section 4) is a later, separate chunk again; a port can
+ship on the main receiver alone first.

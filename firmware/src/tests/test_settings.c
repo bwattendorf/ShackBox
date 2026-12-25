@@ -510,7 +510,13 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, cp_ch_tx_hz), 924);
     CHECK_EQ((int)offsetof(struct settings, cp_lock_hz), 928);        /* a code plug's receive-only lock (tx_guard.h) */
     CHECK_EQ((int)offsetof(struct settings, pad932), 932);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad932, 7);  /* 932..938 */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad932, 1);  /* 932 */
+    CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
+    CHECK_EQ((int)offsetof(struct settings, sleep_code), 934);        /* SET > Function: Sleep (app/sleep.h) */
+    CHECK_EQ((int)offsetof(struct settings, dim_code), 935);
+    CHECK_EQ((int)offsetof(struct settings, nap_wifi), 936);
+    CHECK_EQ((int)offsetof(struct settings, nap_bt), 937);
+    CHECK_EQ((int)offsetof(struct settings, nap_gps), 938);
     CHECK_EQ((int)offsetof(struct settings, setup_done), 939);        /* the setup wizard seen (setup_wiz.h) */
     CHECK_EQ((int)offsetof(struct settings, dtx_on), 940);    /* dTX / XIT (txfreq.h) */
     CHECK_EQ((int)offsetof(struct settings, split_on), 941);  /* SPLIT */
@@ -2217,7 +2223,7 @@ static void test_vox_bytes(void)
         CHECK_EQ(vox_anti_of(s.vox_anti), 100 - v);
         CHECK_EQ(vox_delay_of(s.vox_delay), v * VOX_DELAY_MAX / 100);
         CHECK_EQ(s.heard | s.rx800_on | s.pad874[0] | s.pad874[1] | s.pad899, 0);
-        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[19] | s.cp_ch_hz | s.cp_ch_tx_hz | s.cp_lock_hz | s.pad932[6] | s.setup_done, 0);  /* the neighbours untouched */
+        CHECK_EQ(s.tone_mode | s.dup_dir | s.dtx_on | s.pad900[0] | s.pad900[19] | s.cp_ch_hz | s.cp_ch_tx_hz | s.cp_lock_hz | s.pad932[0] | s.lang_card | s.sleep_code | s.nap_gps | s.setup_done, 0);  /* the neighbours untouched */
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
     vox_init();
@@ -3238,7 +3244,7 @@ static void test_field_access(void)
 
 /* the code plug's bytes 920..931 (codeplug-radio): a file from before them
  * (every length short of 920, and the b3-int layout's 960 with its own
- * bytes at 933..939) reads no channel and no lock with the rest kept; saved
+ * bytes at 933, 934 and 939) reads no channel and no lock with the rest kept; saved
  * and read back where the map says; Transmit OFF whatever they say */
 static void test_cp_bytes(void)
 {
@@ -3249,8 +3255,11 @@ static void test_cp_bytes(void)
     for (int k = 0; k < 3; k++) {
         memset(old, 0, sizeof old);
         old[873] = 0x5A;                /* Heard Map ON in it */
-        if (lens[k] == 960)
+        if (lens[k] == 960) {
+            old[933] = LANG_SAVED_CARD;
+            old[934] = 0xB2;            /* Sleep: 2 min */
             old[939] = SETUP_DONE_SAVED;
+        }
         put_version = 3;
         put_file("SETTINGS.BIN", 2600 + k, old, lens[k], 1);
         put_file("SETTINGS.BAK", 0, "", 0, 0);
@@ -3261,6 +3270,8 @@ static void test_cp_bytes(void)
         CHECK_EQ(s.heard, 0x5A);
         CHECK_EQ(s.cp_ch_hz | s.cp_ch_tx_hz | s.cp_lock_hz, 0u);
         CHECK_EQ(s.setup_done, lens[k] == 960 ? SETUP_DONE_SAVED : 0);
+        CHECK_EQ(s.lang_card, lens[k] == 960 ? LANG_SAVED_CARD : 0);
+        CHECK_EQ(s.sleep_code, lens[k] == 960 ? 0xB2 : 0);
         CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
     }
     s.cp_ch_hz = 146800000u;
@@ -3275,8 +3286,10 @@ static void test_cp_bytes(void)
     CHECK_EQ(s.cp_ch_tx_hz, 145800000u);
     CHECK_EQ(s.cp_lock_hz, 162550000u);
     CHECK_EQ(s.heard, 0x5A);
+    CHECK_EQ(s.lang_card, LANG_SAVED_CARD);
+    CHECK_EQ(s.sleep_code, 0xB2);
     CHECK_EQ(s.setup_done, SETUP_DONE_SAVED);
-    CHECK_EQ(s.pad900[0] | s.pad900[19] | s.pad932[0] | s.pad932[6], 0);
+    CHECK_EQ(s.pad900[0] | s.pad900[19] | s.pad932[0], 0);
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
@@ -3344,6 +3357,110 @@ static void test_setup_done_byte(void)
     CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
 }
 
+/* SET > Function's power save bytes 934..938 (app/sleep.h): taken from the end of
+ * the free range, next to the setup wizard's 939, so 900..933 stay free
+ * for the branch that takes them (dsbsq). Every file before them is
+ * shorter or has 0 there, so they read 0 (sleep_cfg_load: all OFF); each
+ * saved and read back; the free bytes, the wizard's byte and Transmit
+ * untouched */
+static void test_sleep_bytes(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 728, 900, 934, 939, 940, 972 };
+    struct settings s;
+
+    CHECK(offsetof(struct settings, pad932) + sizeof s.pad932 == offsetof(struct settings, lang_card));
+    CHECK(offsetof(struct settings, lang_card) + 1 == offsetof(struct settings, sleep_code));
+    CHECK(offsetof(struct settings, nap_gps) + 1 == offsetof(struct settings, setup_done));
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        memset(old, 0, sizeof old);
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2900 + (int)i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.sleep_code | s.dim_code | s.nap_wifi | s.nap_bt | s.nap_gps, 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.sleep_code | s.dim_code | s.nap_wifi | s.nap_bt | s.nap_gps, 0);   /* a reset: OFF */
+    s.sleep_code = 0xB3;
+    s.dim_code = 0xD2;
+    s.nap_wifi = 0x5A;
+    s.nap_bt = 0x5A;
+    s.nap_gps = 0x5A;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.sleep_code, 0xB3);
+    CHECK_EQ(s.dim_code, 0xD2);
+    CHECK_EQ(s.nap_wifi & s.nap_bt & s.nap_gps, 0x5A);
+    for (int k = 0; k < (int)sizeof s.pad900; k++)
+        CHECK_EQ(s.pad900[k], 0);
+    CHECK_EQ(s.lang_card | s.setup_done | s.dtx_on | s.vox_gain | s.pad899, 0);
+    CHECK_EQ(s.tx_enable | s.tx_max_pct | s.web_ptt, 0);
+}
+
+/* SET > Display > Language's byte 933 (lang_card, app/lang_card.h):
+ * taken from the end of the free range 900..938, below the sleep
+ * branch's 934..938. Every file before it (shorter, or longer with 0
+ * there), a reset, another branch's byte and any value but exactly
+ * LANG_SAVED_CARD (0x5A) read English; the card's language saved reads
+ * back, its neighbours untouched; Transmit stays OFF throughout. */
+static void test_lang_byte(void)
+{
+    static uint8_t old[sizeof(struct settings)];
+    static const int sizes[] = { 728, 900, 933, 934, 939, 972 };
+    struct settings s;
+
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
+        memset(old, 0, sizeof old);
+        put_version = 3;
+        put_file("SETTINGS.BIN", 2900 + (int)i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK(s.lang_card != LANG_SAVED_CARD);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    for (int v = 1; v < 256; v++) {     /* only 0x5A is the card's language */
+        if (v == LANG_SAVED_CARD)
+            continue;
+        memset(old, 0, sizeof old);
+        old[933] = (uint8_t)v;
+        put_file("SETTINGS.BIN", 3000 + v, old, sizeof old, 1);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK(s.lang_card != LANG_SAVED_CARD);
+    }
+    put_version = 1;
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.lang_card, 0);           /* a reset: English */
+    s.lang_card = LANG_SAVED_CARD;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.lang_card, LANG_SAVED_CARD);
+    for (int k = 0; k < (int)sizeof s.pad900; k++)
+        CHECK_EQ(s.pad900[k], 0);
+    CHECK_EQ(s.sleep_code | s.dim_code | s.nap_wifi | s.nap_bt | s.nap_gps, 0);   /* the sleep branch's 934..938 */
+    CHECK_EQ(s.setup_done | s.tx_enable, 0);
+}
+
 int main(void)
 {
     make_card();
@@ -3392,6 +3509,10 @@ int main(void)
     make_card();
     test_setup_done_byte();
     test_cp_bytes();
+    make_card();
+    test_lang_byte();
+    make_card();
+    test_sleep_bytes();
     make_card();
     test_xcode_byte();
     make_card();

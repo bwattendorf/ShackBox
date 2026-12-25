@@ -134,6 +134,49 @@ fn snr_descriptor_is_the_pages_without_imd() {
     assert_eq!(Layout::SnrLoc.template_len(), w.len());
 }
 
+/// A whole SNR datagram, byte for byte: header, the receiver template,
+/// the SNR-without-IMD sender template (0x9995), the receiver record and
+/// one SNR sender record. This exercises the SNR template end to end (the
+/// descriptor PSKReporter's author confirmed is a template with the IMD
+/// attribute left out, email 2026-12-24, CLAUDE.md).
+#[test]
+fn complete_snr_datagram_with_descriptors() {
+    let rx = Receiver {
+        call: "N0CL",
+        locator: "FN42",
+        software: "SBX",
+        antenna: None,
+    };
+    let s = Sender {
+        call: "K1ABC",
+        freq_hz: 7_074_000,
+        snr: -12,
+        mode: "FT8",
+        source: 1,
+        locator: "",
+        start: 0x6000_0000,
+    };
+    let want = hex(
+        "00 0A 00 94 60 00 00 00 00 00 00 01 00 00 00 00
+         00 03 00 24 99 92 00 03 00 01 80 02 FF FF 00 00 76 8F 80 04 FF FF 00 00 76 8F 80 08 FF FF 00 00 76 8F 00 00
+         00 02 00 34 99 95 00 06 80 01 FF FF 00 00 76 8F 80 05 00 04 00 00 76 8F 80 06 00 01 00 00 76 8F 80 0A FF FF 00 00 76 8F 80 0B 00 01 00 00 76 8F 00 96 00 04
+         99 92 00 14 04 4E 30 43 4C 04 46 4E 34 32 03 53 42 58 00 00
+         99 95 00 18 05 4B 31 41 42 43 00 6B F0 D0 F4 03 46 54 38 01 60 00 00 00",
+    );
+    let mut out = [0u8; 1400];
+    let n = encode::datagram(
+        &mut out,
+        0x6000_0000,
+        1,
+        0,
+        Some(&[Layout::Snr]),
+        &rx,
+        &[(Layout::Snr, s)],
+    )
+    .unwrap();
+    assert_eq!(&out[..n], &want[..]);
+}
+
 #[test]
 fn records_with_snr_and_locator() {
     let s = Sender {

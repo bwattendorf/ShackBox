@@ -147,6 +147,10 @@ APPS = (
     ("XARA.BIN", "sbx_xara_heap_add", "XARA's heap"),
     ("HAMCLOCK.BIN", "sbx_lookup_cache_find", "the lookup cache"),
     ("FREEDV.BIN", None, "FreeDV (codec2, built into the app)"),
+    ("JS8.BIN", "sbx_js8_init", "the JS8 receiver"),
+    ("WEFAX.BIN", "sbx_wefax_work_init", "the WEFAX receiver"),
+    ("JT9.BIN", "sbx_jt9_finish", "the JT9 receiver"),
+    ("CWSKIM.BIN", "sbx_skimalert_feed", "the CW skimmer's alerts"),
 )
 
 
