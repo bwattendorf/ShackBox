@@ -106,6 +106,16 @@ site/make-an-app/ carries the same prompt (test_make_app.mjs fails if they
 differ). Any change to the app kit, the app format or the Makefile rules
 updates both, and firmware/docs/APPS.md, in the same change.
 
+**EVERY APP HAS AN ICON AND SITS IN ITS SECTION (Bruce, 2026-12-25, for
+beta.4):** "i want to make sure the new apps all have icons and are added to
+the section they pertain to like DV for the new digital voice apps". So each
+card app, moved or new, has its own distinct icon and its tile in the menu
+section it belongs to, not only on the APPS page: digital voice (FREEDV and
+any new voice app) under DV, text and picture modes under DIGITAL, clocks,
+maps and tools with their own kind. A missing card file shows the tile as
+not installed, never a dead key. EXIT goes back to the section it was opened
+from. A test fails for an app with no icon, a shared icon or no section.
+
 **NEW APPS FROM THE FINISHED LIBRARIES (Bruce, 2026-12-24 night):** "can
 we make radio pages for the 40 apps". The 43 library interfaces no
 firmware code calls are sorted in docs/NEW_APPS_PLAN.md: 10 new card apps,
