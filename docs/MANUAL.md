@@ -721,10 +721,10 @@ when you touch it:
    the card.
 5. **GO BACK** puts the kept version back and restarts.
 
-A new version is on trial until it has run well for a minute. If it keeps
-crashing back to the loader, the old one is put back by itself after two
-bad starts. A version that freezes without restarting is not caught: put
-the old files back with a card reader.
+**Keep a card reader at hand.** The radio is meant to put the old version
+back by itself when a new one keeps crashing, but that part is still being
+corrected: do not count on it. If a new version does not start, copy the
+old files back with a card reader.
 
 Only ShackBox's own files are changed (APP.BIN, DSPPROG.BIN, WORLD.MAP, its
 apps). **BOOT.BIN is never updated over Wi-Fi**, only by copying it to the
