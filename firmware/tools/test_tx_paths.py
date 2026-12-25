@@ -1524,9 +1524,9 @@ def main():
        and re.search(r"int r = TXG_OK;", cw) is not None and len(re.findall(r"\breturn\b", cw)) == 1,
        "tx_guard_cp_why(): one being set or left, then the VFO, then receive only, whatever is set there")
     ok(re.search(r"else if\s*\(\(tx_hz != cp\.on\.tx_hz && !\(cp\.around && tx_hz == cp\.on\.hz\)\) \|\| mode != cp\.on\.mode \|\|\s*"
-                 r"\(\(mode == RADIO_FM \|\| RADIO_MODE_DV\(mode\)\) && \(cp\.id != cp\.on\.id \|\| cp\.id == TXG_CP_ID_NONE\)\)\)\s*"
+                 r"\(\(mode == RADIO_FM \|\| RADIO_MODE_DV\(mode\)\) && \(cp\.id != cp\.on\.id \|\| !cp\.id \|\| cp\.id == TXG_CP_ID_NONE\)\)\)\s*"
                  r"r = TXG_CP_NOT;", cw) is not None,
-       "tx_guard_cp_why(): the channel's TX frequency (or its RX one by hand), its mode, and what it sends, or nothing")
+       "tx_guard_cp_why(): the channel's TX frequency (or its RX one by hand), its mode, and what it sends: not known, or nothing, never")
     # off "refused" only where the pick was carried out, put back or given up
     waits = {fn: len(re.findall(r"\bcp\.wait\s*=\s*0|\bcp\.failed\s*=\s*cp\.wait\s*=\s*0", body(guard, fn))) for fn in
              ("tx_guard_cp_tuned", "tx_guard_cp_back", "tx_guard_cp_drop")}

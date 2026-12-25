@@ -227,6 +227,22 @@ int main(void)
     start(&c, on, 0, MHZ(146.52), RADIO_USB);
     CHECK_EQ(radio.mode, RADIO_DMR);
     CHECK_EQ(key(), TXG_CP_NOT);
+    /* nor once changed by hand: what a DV key-up here would send is not known
+       (radio.c: 0), so it is not the channel's, whatever mode it was */
+    for (int m = 0; m < RADIO_MODES; m++) {
+        uint32_t id = m == RADIO_FM ? tone_tx_id(&radio_tone, radio.filter != 0, 0) : 0;
+
+        go(MHZ(441.0), m);
+        tx_guard_cp_hand(radio.mode, id, -1);
+        CHECK_EQ(key() == TXG_CP_NOT, RADIO_MODE_DV(m));        /* some of the others are refused for reasons of their own */
+        CHECK(m != RADIO_FM || key() == TXG_OK);
+    }
+    c = fm(MHZ(146.55), MHZ(146.55));
+    start(&c, on, 0, MHZ(146.52), RADIO_USB);
+    CHECK_EQ(key(), TXG_OK);
+    go(MHZ(146.55), RADIO_DV);
+    tx_guard_cp_hand(radio.mode, 0, -1);
+    CHECK_EQ(key(), TXG_CP_NOT);
     /* its transmit rule: with what the receiver there knows */
     c = fm(MHZ(146.55), MHZ(146.55));
     c.rule = TXG_CP_FREE;

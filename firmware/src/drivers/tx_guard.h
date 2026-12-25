@@ -699,7 +699,8 @@ int tx_guard_rx_page(void);
  *   tx_guard_cp_sends   drivers/radio.c only, before a key-up is asked:
  *                       what it would send (FM: drivers/tone_sql.h
  *                       tone_tx_id; DV: app/cp_tune.h cp_tune_sends; 0 not
- *                       known)
+ *                       known: refused in FM and the DV modes, a card
+ *                       app's DV key-up too)
  *   tx_guard_cp_hand    drivers/radio.c only: changed by hand on the
  *                       channel: @mode, what a key-up sends now (@id), and
  *                       the color code a DMR one sends (@cc, -1 not known:

@@ -1867,6 +1867,23 @@ static void guard_alone(void)
     tx_guard_set_dial(c.hz);
     tx_guard_cp_sends(TXG_CP_ID_NONE);
     CHECK_EQ(tx_guard_cp_why(c.tx_hz, RADIO_FM, 0), TXG_CP_NOT);
+    for (int m = 0; m < RADIO_MODES; m++) {     /* nothing known of what it sends (0): not in FM or a DV mode, even as asked */
+        c.id = 0;
+        c.mode = (uint8_t)m;
+        tx_guard_cp_put(&c);
+        tx_guard_cp_sends(0);
+        CHECK_EQ(tx_guard_cp_why(c.tx_hz, m, 0), m == RADIO_FM || RADIO_MODE_DV(m) ? TXG_CP_NOT : TXG_OK);
+    }
+    c.mode = RADIO_FM;
+    c.cc = 7;                           /* a hand change's color code; one not known never as the one before */
+    tx_guard_cp_put(&c);
+    for (int k = -2; k < 18; k++) {
+        tx_guard_cp_hand(RADIO_DMR, 0x99, k);
+        CHECK_EQ(tx_guard_cp_on(&b), 1);
+        CHECK_EQ(b.cc, k >= 0 && k <= 15 ? k : (int)TXG_CP_CC_NONE);
+    }
+    b = c;
+    c.cc = 0;
     c.id = 0x1234;
     c.tx_hz = 0;                        /* no TX frequency: receive only, said so or not */
     tx_guard_cp_put(&c);

@@ -1295,7 +1295,7 @@ int tx_guard_cp_why(uint32_t tx_hz, int mode, int digital)
     else if (cp.on.rx_only || !cp.on.tx_hz)
         r = TXG_CP_RX_ONLY;
     else if ((tx_hz != cp.on.tx_hz && !(cp.around && tx_hz == cp.on.hz)) || mode != cp.on.mode ||
-             ((mode == RADIO_FM || RADIO_MODE_DV(mode)) && (cp.id != cp.on.id || cp.id == TXG_CP_ID_NONE)))
+             ((mode == RADIO_FM || RADIO_MODE_DV(mode)) && (cp.id != cp.on.id || !cp.id || cp.id == TXG_CP_ID_NONE)))
         r = TXG_CP_NOT;
     taskEXIT_CRITICAL();
     return r;
