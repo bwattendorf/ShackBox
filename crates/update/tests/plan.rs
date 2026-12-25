@@ -205,6 +205,131 @@ fn confirm_is_refused_while_busy() {
 }
 
 #[test]
+fn every_file_is_re_read_from_the_card_before_and_after_the_swap() {
+    // H2: the planner asks the firmware to re-read each file from the card
+    // and check its SHA-256 both before the swap (temporary files) and
+    // after it (installed files).
+    let mut w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(p.state(), State::Done);
+    let verifies = run
+        .actions
+        .iter()
+        .filter(|a| a.kind == Kind::Verify)
+        .count();
+    assert_eq!(
+        verifies,
+        2 * w.new.len(),
+        "each file re-read once before and once after the swap"
+    );
+}
+
+#[test]
+fn a_card_that_corrupts_a_file_before_the_swap_installs_nothing() {
+    // The download's own hash of the received bytes passes, but the card
+    // stored a wrong byte: the before-swap re-read catches it, so nothing
+    // is installed and the old version keeps running (H2).
+    let n = world().new.len();
+    for fi in 0..n {
+        let mut w = world();
+        let before = w.card.clone();
+        let mut p = offered(&w);
+        p.start(OK, Consent::default()).unwrap();
+        let f = Faults {
+            verify_rot: Some((fi, 0, false)),
+            ..Faults::default()
+        };
+        let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+        assert_eq!(
+            (p.state(), p.reason()),
+            (State::Failed, Reason::BadHash),
+            "file {fi}"
+        );
+        assert!(!run.restarted);
+        assert_eq!(w.card, before, "card changed for file {fi}");
+    }
+}
+
+#[test]
+fn a_card_that_corrupts_a_file_after_the_swap_reverts() {
+    // The temporary files re-read clean, but the installed copy reads back
+    // wrong (a fault in the rename, or a card that lies): the after-swap
+    // re-read catches it and the old version is put back (H2).
+    let n = world().new.len();
+    for fi in 0..n {
+        let mut w = world();
+        let before = w.card.clone();
+        let mut p = offered(&w);
+        p.start(OK, Consent::default()).unwrap();
+        let f = Faults {
+            verify_rot: Some((fi, 0, true)),
+            ..Faults::default()
+        };
+        let run = drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+        assert_eq!(
+            (p.state(), p.reason()),
+            (State::RolledBack, Reason::BadHash),
+            "file {fi}"
+        );
+        assert!(
+            w.card.holds(&w.old),
+            "file {fi}: not put back to the old release"
+        );
+        assert!(w.card.get(&s(PENDING)).is_none());
+        assert_eq!(w.card.get(&s(INSTALLED)), Some(&w.old_m), "file {fi}");
+        assert!(w.card.user_files_untouched(&before));
+        for path in w.new.keys().filter(|x| !w.old.contains_key(*x)) {
+            assert!(w.card.get(path).is_none(), "file {fi}: {path} left");
+        }
+        // The revert happens during install, before the restart into the new
+        // build, so the still-running old build needs no restart.
+        assert!(!run.restarted, "file {fi}");
+    }
+}
+
+#[test]
+fn a_card_that_cannot_be_read_back_installs_nothing() {
+    // The before-swap re-read cannot open a temporary file (a card read
+    // error): nothing is installed (H2). Modelled by removing the file the
+    // Verify action names before it is read.
+    let mut w = world();
+    let before = w.card.clone();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    // Drive by hand up to the first Verify, drop its file, then verify_failed.
+    loop {
+        let a = p.next(OK);
+        match a.kind {
+            Kind::Download => {
+                w.card.files.insert(
+                    s(a.path()),
+                    w.new.values().nth(usize::from(a.index)).unwrap().clone(),
+                );
+                let d = w.new.values().nth(usize::from(a.index)).unwrap().clone();
+                for c in d.chunks(17) {
+                    if !p.is_downloading() {
+                        break;
+                    }
+                    p.data(c, OK).unwrap();
+                }
+                p.file_end().unwrap();
+            }
+            Kind::Verify => {
+                w.card.files.remove(&s(a.path()));
+                p.verify_failed().unwrap();
+                break;
+            }
+            _ => panic!("unexpected {:?} before any verify", a.kind),
+        }
+    }
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!((p.state(), p.reason()), (State::Failed, Reason::BadHash));
+    assert_eq!(w.card, before);
+}
+
+#[test]
 fn nothing_starts_without_a_touch_and_a_valid_signature() {
     let w = world();
     let mut p = planner();

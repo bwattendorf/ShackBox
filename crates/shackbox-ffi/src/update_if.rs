@@ -466,6 +466,7 @@ pub unsafe extern "C" fn sbx_upd_next_in(
         Kind::Exists => 5,
         Kind::SavePending => 6,
         Kind::Restart => 7,
+        Kind::Verify => 8,
     };
     let mut x = SbxUpdAction {
         kind,
@@ -568,6 +569,76 @@ pub unsafe extern "C" fn sbx_upd_download_failed_in(work: *mut c_void) -> i32 {
         return E_ARG;
     };
     let r = p.download_failed();
+    res(s, r)
+}
+
+/// Bytes read back from the card for a SBX_UPD_VERIFY action (H2).
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`; `d` points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_verify_data_in(work: *mut c_void, d: *const u8, len: u32) -> i32 {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    // SAFETY: as documented.
+    let Some(d) = (unsafe { bytes(d, len) }) else {
+        return E_ARG;
+    };
+    let r = p.verify_data(d);
+    res(s, r)
+}
+
+/// 1 while the card read-back of a SBX_UPD_VERIFY action is still wanted.
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_is_verifying_in(work: *mut c_void) -> i32 {
+    // SAFETY: as documented.
+    unsafe { g(work) }
+        .and_then(|s| s.planner.as_ref())
+        .map_or(0, |p| i32::from(p.is_verifying()))
+}
+
+/// The card read-back ended: check its size and SHA-256 against the signed
+/// manifest (H2). A mismatch installs nothing (before the swap) or rolls
+/// back (after it).
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_verify_end_in(work: *mut c_void) -> i32 {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    let r = p.verify_end();
+    res(s, r)
+}
+
+/// The card file could not be read for a SBX_UPD_VERIFY action: the same
+/// as a mismatch.
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_verify_failed_in(work: *mut c_void) -> i32 {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    let r = p.verify_failed();
     res(s, r)
 }
 

@@ -94,6 +94,12 @@ pub struct Faults {
     pub power_cut: Option<usize>,
     /// Transmitting from this card action on (downloads count).
     pub tx_from: Option<usize>,
+    /// The card gives back a wrong byte when a file is re-read for a
+    /// Verify action (H2): (file index, offset, after the swap). The
+    /// download wrote the right bytes, but the card stored wrong ones;
+    /// `installed` picks the installed path (after the swap) or the
+    /// temporary path (before it).
+    pub verify_rot: Option<(usize, usize, bool)>,
 }
 
 /// A simulated SD card: path -> contents.
@@ -161,7 +167,7 @@ impl Card {
                 self.files.insert(p, pending.to_vec());
                 true
             }
-            Kind::Restart | Kind::None | Kind::Download => true,
+            Kind::Restart | Kind::None | Kind::Download | Kind::Verify => true,
         }
     }
 
@@ -222,6 +228,34 @@ pub fn drive(
             return run;
         }
         run.actions.push(a);
+        if a.kind == Kind::Verify {
+            let i = usize::from(a.index);
+            let path = s(a.path());
+            let is_temp = path
+                .rsplit('.')
+                .next()
+                .is_some_and(|e| e.len() == 3 && e.starts_with('N'));
+            match card.files.get(&path).cloned() {
+                Some(mut data) => {
+                    if let Some((fi, off, inst)) = f.verify_rot {
+                        if fi == i && inst != is_temp && off < data.len() {
+                            data[off] ^= 0x40;
+                        }
+                    }
+                    for c in data.chunks(17) {
+                        if !pl.is_verifying() {
+                            break;
+                        }
+                        pl.verify_data(c).unwrap();
+                    }
+                    if pl.is_verifying() {
+                        pl.verify_end().unwrap();
+                    }
+                }
+                None => pl.verify_failed().unwrap(),
+            }
+            continue;
+        }
         if a.kind == Kind::Download {
             run.downloads_started += 1;
             let i = usize::from(a.index);

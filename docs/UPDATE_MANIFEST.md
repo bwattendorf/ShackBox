@@ -154,6 +154,12 @@ action at a time and checks every byte; the firmware fetches and writes.
    short, cut off or has a wrong hash stops everything: every temporary
    file is deleted at once, nothing is installed, the old version keeps
    running, and RETRY starts again.
+   After every file has downloaded, each temporary file is **re-read from
+   the card** and its SHA-256 checked against the signed manifest again
+   (H2), so a card that stored wrong or short data (a fake-capacity card, a
+   FAT write-back fault) is caught even though the hash of the received
+   bytes passed; a mismatch deletes the temporary files and installs
+   nothing.
 4. **Before the swap**: `PREVIOUS.TXT` and the old kept files are deleted,
    then the signed manifest is saved as `SHACKBOX/UPDATE/PENDING.TXT`
    (and the card flushed). `PENDING.TXT` on the card means "a swap is in
@@ -161,6 +167,10 @@ action at a time and checks every byte; the firmware fetches and writes.
 5. **Swap**: for each file, the current one is renamed to the kept name
    (`P` plus two letters: `APP.BIN` -> `APP.PBI`), then the temporary one
    to the real name.
+   After the renames, each installed file is **re-read from the card**
+   once more and its SHA-256 checked against the signed manifest (H2); a
+   mismatch (a card that lies, a bad rename) rolls back to the old version
+   at once, before the radio restarts into the new build.
 6. **Commit**: `INSTALLD.TXT` becomes `PREVIOUS.TXT`; for a **core install**
    (one that replaces `APP.BIN` or `DSPPROG.BIN`) the signed manifest is also
    written as `SHACKBOX/UPDATE/TRIAL.TXT` before the next step, so that

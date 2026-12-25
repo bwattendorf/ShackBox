@@ -492,6 +492,34 @@ static int download(const struct sbx_upd_action *a)
     return sbx_upd_file_end_in(u.plan);
 }
 
+/* Re-read a file from the card and hand every byte to the planner, which
+ * checks it against the signed manifest (H2): the bytes that LANDED on the
+ * card, not the ones that arrived over Wi-Fi. */
+static int verify_file(const struct sbx_upd_action *a)
+{
+    struct fat_reader rd;
+    uint32_t c, size, chunk = chunk_size();
+    int r;
+
+    if (!chunk) {
+        note(E_NOMEM);
+        return sbx_upd_verify_failed_in(u.plan);
+    }
+    if ((r = note(find(a->path, &c, &size))))
+        return sbx_upd_verify_failed_in(u.plan);
+    fat_reader_open(&rd, c, size);
+    for (uint32_t off = 0; off < size; off += chunk) {
+        uint32_t n = size - off < chunk ? size - off : chunk;
+
+        if ((r = note(fat_read_at(&rd, off, u.buf, n))))
+            return sbx_upd_verify_failed_in(u.plan);
+        sbx_upd_verify_data_in(u.plan, u.buf, n);
+        if (!sbx_upd_is_verifying_in(u.plan))   /* too long: a mismatch already */
+            return 0;
+    }
+    return sbx_upd_verify_end_in(u.plan);
+}
+
 static int act(const struct sbx_upd_action *a)
 {
     int r;
@@ -545,6 +573,10 @@ static int run(int before_swap)
             return 0;
         if (k == SBX_UPD_DOWNLOAD) {
             download(&a);
+            continue;
+        }
+        if (k == SBX_UPD_VERIFY) {
+            verify_file(&a);
             continue;
         }
         if (before_swap && k == SBX_UPD_DELETE) {

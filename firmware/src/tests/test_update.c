@@ -513,7 +513,15 @@ static void test_names(void)
         CHECK_EQ(sbx_upd_data_in(u.plan, r2.data[i], r2.size[i], 1, 0), 0);
         CHECK_EQ(sbx_upd_file_end_in(u.plan), 0);
     }
-    CHECK_EQ(sbx_upd_next_in(u.plan, 1, 0, &a), SBX_UPD_DELETE);
+    /* the before-swap re-reads (H2): each temporary file checked from the
+     * card. This sequence test has no real card, so the right bytes are
+     * fed straight in (verify_file does it from the card in the firmware). */
+    while (sbx_upd_next_in(u.plan, 1, 0, &a) == SBX_UPD_VERIFY) {
+        CHECK(upd_path_allowed(a.path));
+        sbx_upd_verify_data_in(u.plan, r2.data[a.index], r2.size[a.index]);
+        CHECK_EQ(sbx_upd_verify_end_in(u.plan), 0);
+    }
+    CHECK_EQ(a.kind, SBX_UPD_DELETE);
     bookkeeping_path(p, sizeof p, SDP_UPD_PREV);
     CHECK_STR(a.path, p);
     for (int k = 0; k < 20 && sbx_upd_next_in(u.plan, 1, 0, &a) != SBX_UPD_SAVE_PENDING; k++)
@@ -756,6 +764,38 @@ static void test_clean(void)
     CHECK_EQ(upd_rollback(), 0);
     CHECK_EQ(which_set(&r2, &r3), 1);
     CHECK(installed_is(&r2));
+    CHECK(fsck());
+}
+
+/* H2: every file is re-read from the card and checked against the signed
+ * manifest before and after the swap. A file that the card stores wrong
+ * (here: a temporary file corrupted after the before-swap check passes) is
+ * caught by the after-swap re-read, and the old version is put back. */
+static void test_verify_card(void)
+{
+    char t[UPD_PATH];
+    long n;
+
+    power_on();
+    no_faults();
+    serving = &r2;
+    upd_radio_init(1);
+    CHECK_EQ(upd_check(0), 0);
+    CHECK_EQ(upd_get(0), 0);            /* downloaded, before-swap re-read passed */
+    /* the card now holds wrong bytes for APP.BIN (a fake/failing card): the
+     * before-swap check already passed, so only the after-swap re-read can
+     * catch it */
+    CHECK_EQ(upd_temp_path("IC-705/APP.BIN", t), 0);
+    n = get_file(t);
+    CHECK(n > 0);
+    back[0] ^= 0x40;
+    CHECK_EQ(put_file(t, back, (uint32_t)n), 0);
+    CHECK_EQ(upd_install(0), UPD_E_FAILED);
+    CHECK_EQ(upd_reason(), 1);          /* bad hash */
+    CHECK_EQ(which_set(&r1, &r2), 1);   /* old version put back */
+    CHECK(installed_is(&r1));
+    CHECK(no_leftovers());
+    CHECK(users_intact());
     CHECK(fsck());
 }
 
@@ -1592,6 +1632,8 @@ static void run_volume(const char *file, const char *mkfs, int kbytes, int full)
         test_names();
         memcpy(image, clean, image_size);
         test_clean();
+        memcpy(image, clean, image_size);
+        test_verify_card();
         memcpy(image, clean, image_size);
         test_trial();
         memcpy(image, clean, image_size);

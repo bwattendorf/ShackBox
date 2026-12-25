@@ -53,6 +53,9 @@ extern "C" {
 #define SBX_UPD_EXISTS      5 /* done(1) if path is there, done(0) if not */
 #define SBX_UPD_SAVE_PENDING 6 /* write the offered manifest's bytes to path, flush */
 #define SBX_UPD_RESTART     7
+#define SBX_UPD_VERIFY      8 /* re-read file `index` from the card at path, feed every
+                               * byte to sbx_upd_verify_data_in, then sbx_upd_verify_end_in
+                               * (or sbx_upd_verify_failed_in on a card error) (H2) */
 
 struct sbx_upd_action {
     int32_t  kind;
@@ -107,6 +110,11 @@ int  sbx_upd_data_in(void *work, const uint8_t *data, uint32_t len, int32_t batt
 int  sbx_upd_is_downloading_in(void *work);
 int  sbx_upd_file_end_in(void *work);
 int  sbx_upd_download_failed_in(void *work);
+/* SBX_UPD_VERIFY: re-read a card file and check it against the manifest (H2) */
+int  sbx_upd_verify_data_in(void *work, const uint8_t *data, uint32_t len);
+int  sbx_upd_is_verifying_in(void *work);
+int  sbx_upd_verify_end_in(void *work);
+int  sbx_upd_verify_failed_in(void *work);
 int  sbx_upd_abort_in(void *work);
 int  sbx_upd_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
                          int32_t battery_ok, int32_t transmitting);
