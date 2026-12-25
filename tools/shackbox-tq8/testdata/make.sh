@@ -105,6 +105,12 @@ cp ee.crt a_pem.pem
 printf '%s' "FN4220M14.074FT82026-12-25T18:05:00Z" > signdata1.txt
 openssl dgst -sha1 -sign ee.key -out signdata1.sig signdata1.txt
 
+# The exact string the .tq8 writer produces for the example in the writer
+# tests (location FN42/MA/Middlesex/CQ5/ITU8, contact K1XYZ 20M FT8), and
+# its SHA-1 RSA signature with the EE key. The writer must match this.
+printf '%s' "5FN428MIDDLESEXMA20MK1XYZ14.074FT82026-12-2518:05:00Z" > signdata2.txt
+openssl dgst -sha1 -sign ee.key -out signdata2.sig signdata2.txt
+
 # Save the EE public modulus/exponent for the self-check golden.
 openssl rsa -in ee.key -pubout -out ee.pub 2>/dev/null
 

@@ -47,8 +47,20 @@ pub mod sha256 {
 }
 
 pub mod p12;
-// Added part by part on this branch: filekind, seal, writer, gzip,
-// base64, http.
+
+pub mod base64;
+pub mod filekind;
+pub mod gzip;
+pub mod http;
+pub mod writer;
+
+
+/// Where the `.tq8` writer sends its bytes a block at a time (a file on the
+/// PC, the card on the radio). A real implementation returns an error if
+/// the write fails; the writer stops and reports it.
+pub trait Sink {
+    fn put(&mut self, data: &[u8]) -> Result<()>;
+}
 
 /// One error code for every refusal, so the C side and the host tool name
 /// the same thing. Negative numbers; `Ok` is 0 for the C side.
