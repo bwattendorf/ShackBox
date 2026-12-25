@@ -291,6 +291,7 @@ int radio_set(uint32_t shown, int mode)
     radio.rx = 1;
     radio.squelch_open = squelch_at(shown);
     radio.hz = shown;
+    tx_guard_set_dial(shown);           /* as radio.c set_at */
     if (radio.scope_khz > radio_scope_max_khz())
         radio_scope_span(radio_scope_max_khz());
     return 0;
@@ -727,6 +728,7 @@ static void requests(void)
             radio_want_hz = radio.hz;
             radio_want_mode = radio.mode;
         }
+        tx_guard_cp_tuned(done);        /* as radio.c radio_poll */
     }
     if ((v = radio_want_volume) >= 0 && v != radio.volume)
         radio_volume(v);

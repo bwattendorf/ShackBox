@@ -1282,6 +1282,7 @@ static int set_at(uint32_t shown, uint32_t hz, int mode)
     radio.squelch_open = 1;                     /* squelch() closes it again if it must */
     radio.rx = 1;
     radio.hz = shown;
+    tx_guard_set_dial(shown);                   /* a code plug's receive-only lock: where the radio is (tx_guard.h) */
     sub_hz = route.sub_hz;
     hw_hz = hz;
     radio_band_tuned(shown, hz);
@@ -3367,6 +3368,10 @@ static int tx_poll(void)
         LOGW("TX cut: %s", tx_guard_why_text(TXG_RX_PAGE));
         tx_cut = 1;
     }
+    if (tx_guard_cp_refuses(radio_tx.hz) && !tx_cut) {     /* a code plug's receive-only lock here meanwhile */
+        LOGW("TX cut: %s", tx_guard_why_text(TXG_CP_RX_ONLY));
+        tx_cut = 1;
+    }
     if (RADIO_MODE_FDV(radio.mode) && tx_guard_fdv_locked() && !tx_cut) {  /* FreeDV locked meanwhile */
         LOGW("TX cut: FreeDV %s", tx_guard_why_text(TXG_LOCKED));
         tx_cut = 1;
@@ -3585,6 +3590,7 @@ void radio_poll(void)
             radio_want_hz = radio.hz;   /* not possible: back to what it is */
             radio_want_mode = radio.mode;
         }
+        tx_guard_cp_tuned(done);        /* a code plug pick carried out, or not (tx_guard.h) */
     }
 #ifdef SBX_RX800
     rx800_watch();

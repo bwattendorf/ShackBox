@@ -299,6 +299,7 @@ static void card_ready(void)
     /* Transmit: OFF at every start, unless ShackBox handed over with it
        ON (RAM only, this start only); Max TX Power: 100 % and Auto TX
        minutes 10 unless saved */
+    tx_guard_cp_restore(s.cp_lock_hz);  /* a code plug's receive-only lock, before any Transmit ON (tx_guard.h) */
     tx_carried = handover_tx_take(HANDOVER);
     tx_enable_load_carried(&s, tx_carried);
     txfreq_load(&s);                    /* dTX and SPLIT as ShackBox has them (txfreq.h) */

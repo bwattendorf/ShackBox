@@ -1,4 +1,6 @@
 /* Transmit safeguards: see tx_guard.h. No hardware here. */
+#include "FreeRTOS.h"
+#include "task.h"
 #include "lib.h"
 #include "radio.h"
 #include "rx800.h"
@@ -1093,18 +1095,107 @@ int tx_guard_rx_page(void)
     return rx_page;
 }
 
-/* a code plug channel with its TX off has the receiver: everything
- * refused. 0 at power-on (.bss) and tx_guard_init */
-static volatile uint8_t cp_rx;
+/* a code plug channel picked (tx_guard.h): where the radio is, the lock,
+ * a pick under way. 0 at power-on (.bss) and tx_guard_init */
+static struct {
+    volatile uint32_t dial;             /* the radio's frequency as shown (radio.c set_at) */
+    volatile uint32_t lock;             /* a receive-only channel's: refused there */
+    volatile uint32_t next;             /* the pick under way: its frequency */
+    volatile uint32_t next_lock;        /* and that, if receive only (refused there from the pick on) */
+    volatile unsigned seq;              /* its request's radio_want_seq (asked) */
+    volatile uint8_t wait, asked;
+} cp;
 
-void tx_guard_set_cp_rx(int on)
+/* the pick under way carried out: the radio on its channel */
+static void cp_arrive(void)
 {
-    cp_rx = on != 0;
+    if (cp.next_lock)
+        cp.lock = cp.next_lock;         /* receive only: the lock is the new channel's */
+    else if (cp.lock != cp.next)
+        cp.lock = 0;                    /* TX on, the radio off the locked frequency: let go */
+    cp.wait = cp.asked = 0;
+    cp.next = cp.next_lock = 0;
 }
 
-int tx_guard_cp_rx(void)
+void tx_guard_cp_pick(uint32_t hz, int rx_only)
 {
-    return cp_rx;
+    taskENTER_CRITICAL();
+    cp.next = hz;
+    cp.next_lock = rx_only ? hz : 0;
+    cp.asked = 0;
+    cp.wait = 1;                        /* every key-up refused from here until carried out */
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_asked(unsigned seq)
+{
+    taskENTER_CRITICAL();
+    if (cp.wait) {
+        cp.seq = seq;
+        cp.asked = 1;
+    }
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_restore(uint32_t hz)
+{
+    cp.lock = hz;
+}
+
+int tx_guard_cp_unlock(void)
+{
+    int r = -1;
+
+    taskENTER_CRITICAL();
+    if (!cp.wait) {
+        cp.lock = 0;
+        r = 0;
+    }
+    taskEXIT_CRITICAL();
+    return r;
+}
+
+void tx_guard_set_dial(uint32_t shown)
+{
+    taskENTER_CRITICAL();
+    cp.dial = shown;
+    if (cp.wait && cp.asked && shown == cp.next)
+        cp_arrive();                    /* its request made: the radio there */
+    taskEXIT_CRITICAL();
+}
+
+void tx_guard_cp_tuned(unsigned done)
+{
+    taskENTER_CRITICAL();
+    if (cp.wait && cp.asked && (int)(done - cp.seq) >= 0) {
+        if (cp.dial == cp.next)
+            cp_arrive();                /* already there (nothing to set) */
+        else {
+            cp.wait = cp.asked = 0;     /* refused, or a later request took the radio elsewhere: */
+            cp.next = cp.next_lock = 0; /* never there, the lock as it was */
+        }
+    }
+    taskEXIT_CRITICAL();
+}
+
+uint32_t tx_guard_cp_lock(void)
+{
+    return cp.lock;
+}
+
+int tx_guard_cp_waiting(void)
+{
+    return cp.wait;
+}
+
+static int cp_locked_at(uint32_t hz)
+{
+    return hz && ((cp.lock && hz == cp.lock) || (cp.wait && cp.next_lock && hz == cp.next_lock));
+}
+
+int tx_guard_cp_refuses(uint32_t tx_hz)
+{
+    return cp.wait || cp_locked_at(cp.dial) || cp_locked_at(tx_hz);
 }
 
 /* FreeDV unlocked from the USB console (gen_tx_unlock). 0 at power-on (.bss) and tx_guard_init */
@@ -1218,7 +1309,7 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
               : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY       /* ISB: receive only */
               : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA   /* DSB: voice only */
               : rx_page ? TXG_RX_PAGE                           /* POCSAG, AIS, dPMR: receive only */
-              : cp_rx ? TXG_CP_RX_ONLY                          /* a code plug channel, its TX off */
+              : tx_guard_cp_refuses(hz) ? TXG_CP_RX_ONLY        /* a code plug channel: receive only, or a pick under way */
               : mode == RADIO_FDV && tx_guard_fdv_locked() ? TXG_LOCKED     /* FreeDV: bench lock */
               : src == TXG_SRC_VOX && !tx_guard_vox_mode(mode, digital) ? TXG_VOX_MODE  /* VOX: voice only */
               : (src == TXG_SRC_MIC || src == TXG_SRC_BT || src == TXG_SRC_KEY || src == TXG_SRC_VOX) && ptt_lock
@@ -1611,7 +1702,7 @@ void tx_guard_init(void)
     rx_only = 0;
     dsb = 0;
     rx_page = 0;
-    cp_rx = 0;
+    memset((void *)&cp, 0, sizeof cp);
     fdv_open = 0;
     note.seq = note.shown = 0;
     note.text[0] = 0;

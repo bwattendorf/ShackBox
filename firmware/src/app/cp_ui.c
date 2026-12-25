@@ -12,7 +12,11 @@
 #include "menu_ui.h"
 #include "popup.h"
 #include "theme.h"
+#include "log.h"
 #include "web_kbd_lv.h"
+
+#undef LOG_TAG
+#define LOG_TAG "cp"
 
 #define LIST_X  2
 #define LIST_W  (DIG_UI_KEYS_X - 8)
@@ -35,7 +39,8 @@ static struct {
     int want;                           /* WANT_*: a channel asked for */
     int card_shown, pct_shown;
     struct sbx_cp_channel ch;           /* the channel picked last; ch.ch 0 none */
-    char note[96];                      /* the status line, when not the page's own */
+    char note[160];                     /* the status line, when not the page's own */
+    struct cp_unlock unlock;            /* UNLOCK touched once (cp_tune.h) */
 } u;
 
 static const char *const kb_map[] = {
@@ -55,6 +60,12 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
     LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3,
 };
 
+/* anything but UNLOCK touched: its first touch forgotten */
+static void not_unlock(void)
+{
+    memset(&u.unlock, 0, sizeof u.unlock);
+}
+
 static void say(const char *t)
 {
     lv_snprintf(u.note, sizeof u.note, "%s", t);
@@ -64,6 +75,7 @@ static void say(const char *t)
 /* the list @q asked for (shown when it comes) */
 static void show(const struct cp_ask *q)
 {
+    not_unlock();
     u.q = *q;
     u.have = 0;
     u.picked = -1;
@@ -101,6 +113,7 @@ static void on_site(lv_event_t *e)
     struct cp_ask q;
 
     (void)e;
+    not_unlock();
     if (!u.ch.ch || !u.ch.site[0]) {
         say(tr(STR_CP_NO_SITE));
         return;
@@ -116,6 +129,7 @@ static void on_near(lv_event_t *e)
     struct cp_ask q;
 
     (void)e;
+    not_unlock();
     if (!gps.on) {
         say(tr(STR_CP_GPS_OFF));
         return;
@@ -152,6 +166,32 @@ static void on_more(lv_event_t *e)
 {
     (void)e;
     page_by(1);
+}
+
+/* UNLOCK: the receive-only lock let go, by the operator, touched twice
+ * (cp_tune.h says when that counts) */
+static void on_unlock(lv_event_t *e)
+{
+    char t[160];
+
+    (void)e;
+    switch (cp_tune_unlock(&u.unlock, xTaskGetTickCount() * portTICK_PERIOD_MS)) {
+    case CPU_NONE:
+        say(tr(STR_CP_NO_LOCK));
+        break;
+    case CPU_AGAIN:
+        lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_AGAIN), (unsigned long)(u.unlock.hz / 1000000),
+                    (unsigned long)(u.unlock.hz % 1000000 / 1000));
+        say(t);
+        break;
+    case CPU_BUSY:
+        say(tr(STR_CP_PICK_BUSY));
+        break;
+    default:
+        LOGI("code plug: receive-only lock let go (UNLOCK)");
+        say(tr(STR_CP_UNLOCKED));
+        break;
+    }
 }
 
 /* ---- the callsign keyboard */
@@ -214,6 +254,7 @@ static void touch(int i)
     const struct cp_row *r;
     struct cp_ask q;
 
+    not_unlock();
     if (!u.have || i < 0 || i >= u.l.n)
         return;
     u.picked = i;
@@ -292,11 +333,12 @@ void cp_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_long_mode(u.detail, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(u.detail, LIST_W - 8);
     lv_obj_set_pos(u.detail, LIST_X + 4, top + LIST_Y + ROWS * ROW_H + 20);
-    key(top + 4, 30, on_zones, tr(STR_CP_ZONES));
-    key(top + 36, 30, on_site, tr(STR_CP_SITE));
-    key(top + 68, 30, on_call, tr(STR_CP_CALL));
-    key(top + 100, 30, on_near, tr(STR_CP_NEAR));
-    key(top + 132, 30, on_more, tr(STR_CP_MORE));
+    key(top + 4, 28, on_zones, tr(STR_CP_ZONES));
+    key(top + 34, 28, on_site, tr(STR_CP_SITE));
+    key(top + 64, 28, on_call, tr(STR_CP_CALL));
+    key(top + 94, 28, on_near, tr(STR_CP_NEAR));
+    key(top + 124, 28, on_more, tr(STR_CP_MORE));
+    key(top + 154, 28, on_unlock, tr(STR_CP_UNLOCK));
     ui_return_icon(key(UI_PAGE_RETURN_Y, UI_POPUP_RETURN_H, on_return, 0));
     u.built = 1;
     show_kind(CPL_ZONES);
@@ -389,7 +431,7 @@ static void join(char *t, int size, const char *b)
 /* a channel's answer: picked, the radio set to it (cp_tune.h), said */
 static void picked(const struct sbx_cp_channel *c)
 {
-    char t[200], parts[120] = "";
+    char t[sizeof u.note], parts[100] = "";
     unsigned ns = 0;
     int n;
 
@@ -398,14 +440,14 @@ static void picked(const struct sbx_cp_channel *c)
     if ((n = cp_tune(c, &ns)) != 0) {
         if (n == -2)
             lv_snprintf(t, sizeof t, "%s", tr(STR_CP_TRANSMITTING));
+        else if (n == -3)
+            lv_snprintf(t, sizeof t, "%s", tr(STR_CP_PICK_BUSY));
         else
             lv_snprintf(t, sizeof t, tr(STR_CP_CANNOT_TUNE), c->ch, c->name);
         say(t);
         menu_ui_note(t);
         return;
     }
-    lv_snprintf(t, sizeof t, (c->flags & SBX_CP_FLAG_TX_OFF) || !c->tx_hz ? tr(STR_CP_TUNED_RX) : tr(STR_CP_TUNED),
-                c->ch, c->name);
     if (ns & CPT_N_SHIFT)
         join(parts, sizeof parts, tr(STR_CP_N_SHIFT));
     if (ns & CPT_N_TONE)
@@ -416,11 +458,20 @@ static void picked(const struct sbx_cp_channel *c)
         join(parts, sizeof parts, tr(STR_CP_N_ROUTE));
     if (ns & CPT_N_NARROW)
         join(parts, sizeof parts, tr(STR_CP_N_NARROW));
-    if (ns & CPT_N_AUTO)
-        join(parts, sizeof parts, tr(STR_CP_N_AUTO));
-    n = lv_strlen(t);
-    if (parts[0])
-        lv_snprintf(t + n, sizeof t - n, tr(STR_CP_NOT_SET), parts);
+    if ((c->flags & SBX_CP_FLAG_TX_OFF) || !c->tx_hz) {
+        lv_snprintf(t, sizeof t, tr(STR_CP_TUNED_RX), c->ch, c->name);
+        n = lv_strlen(t);
+        if (parts[0])
+            lv_snprintf(t + n, sizeof t - n, tr(STR_CP_NOT_SET), parts);
+    } else if (ns & CPT_RX_ONLY) {
+        lv_snprintf(t, sizeof t, tr(STR_CP_TUNED_RX_PARTS), c->ch, c->name, parts);
+    } else {
+        lv_snprintf(t, sizeof t, tr(STR_CP_TUNED), c->ch, c->name);
+    }
+    if (ns & CPT_STILL) {
+        n = lv_strlen(t);
+        lv_snprintf(t + n, sizeof t - n, "%s", tr(STR_CP_STILL));
+    }
     say(t);
     menu_ui_note(t);
 }

@@ -90,6 +90,7 @@
 #include "voc_cmd.h"
 #include "tx_guard.h"
 #include "tx_enable.h"
+#include "cp_tune.h"
 #include "duplex.h"
 #include "txfreq.h"
 #include "dsp_files.h"
@@ -190,6 +191,7 @@ static void card_ready(void)
     tx_enable_load(&s);
     duplex_load(&s);                    /* as main.c card_ready */
     txfreq_load(&s);
+    cp_tune_load(&s);
     tx_guard_set_bcl(tx_guard_bcl_of(s.bcl_on));
     dvmode_ui_load(&s);
     /* the FPGA's files as main.c reads them (SET > Function > FPGA): the

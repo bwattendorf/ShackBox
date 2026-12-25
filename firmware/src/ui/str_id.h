@@ -2714,7 +2714,13 @@ enum str_id {
     STR_CP_N_DV,
     STR_CP_N_ROUTE,
     STR_CP_N_NARROW,
-    STR_CP_N_AUTO,
+    STR_CP_TUNED_RX_PARTS,
+    STR_CP_STILL,
+    STR_CP_PICK_BUSY,
+    STR_CP_UNLOCK,
+    STR_CP_NO_LOCK,
+    STR_CP_UNLOCK_AGAIN,
+    STR_CP_UNLOCKED,
     STR_CP_TRANSMITTING,
     STR_N
 };
@@ -5429,7 +5435,13 @@ enum str_id {
 #define STR_CP_N_DV_EN "DV code or destination"
 #define STR_CP_N_ROUTE_EN "D-STAR route"
 #define STR_CP_N_NARROW_EN "narrow FM"
-#define STR_CP_N_AUTO_EN "the Auto Repeater adds a shift (SET > Function)"
+#define STR_CP_TUNED_RX_PARTS_EN "CH %u %s: receive only, not set: %s"
+#define STR_CP_STILL_EN "; still receive only (UNLOCK releases it)"
+#define STR_CP_PICK_BUSY_EN "The radio is still tuning to the last pick: touch it again"
+#define STR_CP_UNLOCK_EN "UNLOCK"
+#define STR_CP_NO_LOCK_EN "No receive-only lock"
+#define STR_CP_UNLOCK_AGAIN_EN "Receive only: %lu.%03lu MHz. Touch UNLOCK again to release it"
+#define STR_CP_UNLOCKED_EN "Receive-only lock released. The transmit rules still apply"
 #define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
 
 /* the keys' names, for the host tests only (not in the firmware) */
@@ -8144,7 +8156,13 @@ static const char *const lang_key_names[STR_N] = {
     "CP_N_DV",
     "CP_N_ROUTE",
     "CP_N_NARROW",
-    "CP_N_AUTO",
+    "CP_TUNED_RX_PARTS",
+    "CP_STILL",
+    "CP_PICK_BUSY",
+    "CP_UNLOCK",
+    "CP_NO_LOCK",
+    "CP_UNLOCK_AGAIN",
+    "CP_UNLOCKED",
     "CP_TRANSMITTING",
 };
 #endif
