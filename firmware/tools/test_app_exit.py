@@ -92,7 +92,11 @@ def bin_to_var(d, makefile_text, pages_text):
     the image rules (own-screen apps) and the page_app macro (PAGE_APPS and
     TX_PAGE_APPS, whose var is NAME_PAGE)."""
     bv = {}
-    for m in re.finditer(r"image,apps/(\w+)\.BIN,\$\(call objs,\$\((\w+)\)\)", makefile_text):
+    # an own-screen app's image rule names its source var as either
+    # $(call objs,$(FOO_SRC)) or $(sort $(call objs,$(FOO_SRC))) (some apps
+    # sort for a deterministic link order), so the $(sort ...) wrapper is
+    # optional here.
+    for m in re.finditer(r"image,apps/(\w+)\.BIN,(?:\$\(sort\s+)?\$\(call objs,\$\((\w+)\)\)", makefile_text):
         bv[m.group(1)] = m.group(2)
     for name in expand("PAGE_APPS", d).split() + expand("TX_PAGE_APPS", d).split():
         bv[name] = name + "_PAGE"
