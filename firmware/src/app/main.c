@@ -191,7 +191,7 @@ static uint32_t now_ms(void)
 
 static void show_input(lv_obj_t *key, lv_obj_t *dials)
 {
-    static int turned[DIAL_COUNT];
+    static int turned[DIAL_COUNT], first_said;
     struct input_event e;
     int turned_now = 0;
 
@@ -200,6 +200,13 @@ static void show_input(lv_obj_t *key, lv_obj_t *dials)
             tx_guard_operator();        /* a hand on the radio (tx_guard.h): not the console's */
         else if (!ui_inject_get(&e))
             break;
+        if (!first_said) {              /* what ended the start-up greeting, if it did (startup_cw.h) */
+            first_said = 1;
+            if (e.type != INPUT_TOUCH)  /* never where */
+                LOGI("first input since the start: %s %d", input_name(&e), e.value);
+            else
+                LOGI("first input since the start: the screen");
+        }
         apo_last = now_ms();
         startup_cw_input();             /* the start-up greeting: not, or no more (startup_cw.h) */
         if (display_ui_input(&e))       /* it only woke the screen saver */
@@ -325,6 +332,7 @@ static void gui_task(void *arg)
         ui_request = UI_REQ_DEBUG;      /* the screen that says so, not a dead radio */
     }
 
+    input_dials_drop();                 /* turns read before the screen was up: nobody's */
     for (;;) {
         uint32_t t = ticks(), ms;
 

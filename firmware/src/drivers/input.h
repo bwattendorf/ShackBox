@@ -25,6 +25,8 @@ void input_start(void);
  * the sub-CPU link are read here, so one task calls it, every few ms.
  * dials_sample() runs elsewhere, every 1 ms. */
 int input_get(struct input_event *e);
+/* the dials' turns so far not counted (a start: the encoders' lines settle) */
+void input_dials_drop(void);
 const char *input_name(const struct input_event *e);   /* for logs */
 
 #endif
