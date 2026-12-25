@@ -377,17 +377,27 @@ through a callback and checks each lookup and each refusal.
 
 ## On the radio
 
-Not built yet (firmware is not touched by this work). What it will need:
+Built on branch `codeplug-radio` (beta.4; the radio test steps are in
+docs/BETA4_RADIO_TESTS.md):
 
-- **RAM:** the reader is one 512-byte block, the 160-byte section table
-  and a few counters: about 0.7 KB, one instance, plus one record copy on
-  the stack (at most 148 bytes). No allocation. People lookups at a key-up
-  or a heard header are a handful of reads.
-- **Pages:** a code plug picker (zones, then channels; a site view
-  listing its modes); a "caller" line on the DV receive screen (callsign,
-  name, place from the people section; codeplug destinations name a
-  heard talk group); a callsign search (prefix list, paged by `skip`);
-  "nearest repeaters" from GPS (the near section).
+- **RAM:** the reader (`app/cp_card.c`) is one 512-byte block, the
+  section table and a few counters, about 1.3 KB of its own (.bss), one
+  instance, plus one record copy on the stack. No allocation. People
+  lookups at a key-up or a heard header are a handful of reads, in the
+  remote task (which owns the card).
+- **Pages:** MENU > DIGITAL > CODE PLUG (`app/cp_ui.c`, its lists read
+  in the remote task by `app/cp_list.c`): zones, then channels; a site
+  view listing its modes; a callsign search (prefix list, paged by
+  `skip`); "nearest" from GPS (the near section; GPS off or no fix
+  said). The "caller" line on the DV receive screen (`app/cp_call.c`:
+  callsign, name, place from the people section; code plug destinations
+  name a heard talk group).
+- **Picking a channel** (`app/cp_tune.c`) sets the radio through its own
+  setters only: frequency and mode, DUP and the band's offset or SPLIT,
+  FM tone / TSQL / DCS, the DV codes and destination, D-STAR's UR, RPT1,
+  RPT2. A channel with no TX frequency is receive only: tx_guard refuses
+  every key-up while the radio is on it (`TXG_CP_RX_ONLY`), until tuned
+  elsewhere; not saved.
 - **Lookup order for a heard station:** the code plug's own
   destinations (a private contact), then the people section, then the
   talker alias / D-STAR / YSF / M17 callsign sent over the air.
@@ -399,7 +409,8 @@ Not built yet (firmware is not touched by this work). What it will need:
 - **DVDIR.BIN** (`crates/dvdir`) stays the hotspot's network directory
   (every reflector and master, for browsing). Code plug destinations are
   the user's own chosen ones, with hosts where the hotspot needs them.
-- **tx_guard** is unchanged: the code plug never widens what may be sent.
+- **tx_guard** still decides every key-up: the code plug can only narrow
+  what may be sent (the receive-only refusal above), never widen it.
 
 ## Data sources and their terms
 
