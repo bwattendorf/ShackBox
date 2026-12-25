@@ -3820,9 +3820,30 @@ confirmations; nothing is duplicated. A LoTW confirmation is trusted only
 from a real LoTW report (one whose header says it came from LoTW), so a
 hand-made file cannot mark a contact confirmed by LoTW.
 
+Exporting for an upload: when the LOG page lands it will write your log out
+in the form each service wants, from the one logbook on the card, counting
+only the current version of each contact (an edited contact at its latest,
+a deleted one not at all):
+
+- a plain ADIF 3.1.8 file by date range, for any logger;
+- **for POTA** — one file per park and UTC day, with the station call, the
+  call worked, the date and time, band, mode and your park reference; the
+  export is refused with a plain message naming the field if a contact is
+  missing one it needs, rather than sending a bad file;
+- **for WWFF** — a file named `<call>@<reference><yyyymmdd>.adi` (the card's
+  short file names cannot hold that, so the radio writes a short name and
+  shows you the full name to rename the file to on your computer);
+- **for SOTA** — ADIF carrying your summit and the summit worked;
+- **for the ARRL's Logbook of the World** (TQSL) — only the contacts and
+  fields LoTW accepts: a contact through a repeater, the internet, EchoLink
+  or IRLP is left out, a propagation note LoTW does not know is dropped, and
+  a satellite contact is kept only with its satellite named.
+
 The logbook writing described above is in this release; the entry card, the
 LOG page and the awards and upload tools are not yet, and none of this has
-been tried on a radio.
+been tried on a radio. The export logic listed just above is built and
+tested on a PC (`crates/logbook`, `export`); its on-radio LOG page is not
+built.
 
 ---
 
