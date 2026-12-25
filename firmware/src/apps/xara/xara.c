@@ -22,7 +22,10 @@
 #define Q_N      8192u                  /* each way: the bytes waiting between the task and the rest */
 /* words: 32 KB. The library's frames are not measured on the radio; the
  * status keeps what was never used (console "xara"). */
-#define STACK    8192
+/* words: 160 KB. What we send is compressed on it: the library's deflate
+ * has one frame of 64 KB, 100 KB with what is over and under it
+ * (tools/stack_depth.py at the link; it was 32 KB until 2026-12-25) */
+#define STACK    (40 * 1024)
 #define SPANS    4
 
 static int16_t rx_ring[RING_N] __attribute__((aligned(4)));

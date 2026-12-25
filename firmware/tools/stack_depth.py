@@ -12,6 +12,8 @@ always rtos_recover, which goes on to a fresh stack of its own: start.S):
 only their own frame counts. --deep F=N: a recursion through F (the
 screen's objects drawn inside each other: LVGL's refr_obj) is taken N
 deep, its loop's frames counted N - 1 times more; any other is an error.
+F "~PART": any function with PART in its name (Rust's mangled ones: core's
+sorts, whose depth the length sorted bounds).
 
 The build fails when TASK's worst case and MARGIN do not fit in its
 STACK bytes, so that a decoder whose state is built on the stack (a Rust
@@ -146,7 +148,8 @@ def depth(funcs, root, stop=(), deep=None):
             return memo[f]
         if f in on:
             loop = on[on.index(f):]
-            n = max(deep.get(x.split("@")[0], 0) for x in loop)
+            n = max(max([deep.get(x.split("@")[0], 0)] + [k for d, k in deep.items() if d[0] == "~" and d[1:] in x])
+                    for x in loop)
             if not n:
                 raise NoBound("stack_depth: recursion, no bound: " + " -> ".join(loop + [f]))
             loops.append((sum(funcs[x][0] for x in loop) * (n - 1), loop, n))

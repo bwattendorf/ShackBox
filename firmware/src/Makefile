@@ -251,13 +251,21 @@ STAGE_MEM_H := include/stage_mem.h
 # shared transmit path and the way back. Not in "all": "make apps" (build.py
 # makes them when the library has what they need). APP.BIN is not changed
 # by them.
+comma := ,
+space := $(subst ,, )
+# $(1)'s stacks at its link: the kit's gui task with the hooks it calls by
+# app_def's pointers ($(2)), LVGL's recursion as ShackBox's (STACK_CHECK
+# below); and the app's own task: TASK FILE:SIZE SPARE ... ($(3))
+app_stacks = python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
+     --deep refr_obj=16$(comma)value=33 --call $(subst $(space),$(comma),$(2)) \
+     $(if $(3),&& python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/$(1).elf $(3))
 KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/kit_radio.c lib/ui_inject.c app/gen_tx.c app/dsp_files.c app/fpga_choice.c app/radio_region.c \
             app/tx_enable.c gui/lv_port.c gui/tiles.c $(shell find $(LVGL)/src -name '*.c' 2>/dev/null) \
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # XARA (apps/xara/xara.h): the ARQ modem of shackbox-modes, its heap the
 # app's free RAM (about 7 MB)
-XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c app/sstv_pic.c \
-            $(KIT_SRC)
+XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xara_app.c apps/xara/xara_kit.c app/sstv_pic.c \
+            $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # FreeDV (apps/freedv, docs/FREEDV.md): VA3BPF's FreeDV mode (modes/fdv.c)
 # and codec2 (LGPL-2.1: fetched, built and linked as it is), the radio put
 # in RADIO_FDV, the modem's task (fdv_run.c) and its page; the kit with a
@@ -322,7 +330,8 @@ SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libsha
 $(OUT)/apps/XARA.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/XARA.elf && \
-     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/XARA.elf,\
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/XARA.elf && \
+     $(call app_stacks,XARA,gui_build gui_tick,xara_task apps/xara/xara.c:STACK 32768 --deep ~sort6stable=2$(comma)~quicksort=24),\
     --app XARA --app-version 0.1 --app-tx))
 # HAMCLOCK.BIN: receive and display only, so no --app-tx. That flag is only
 # a label in the app's header (APP_F_TX, lib/app_image.h), not a lock: what
@@ -332,7 +341,8 @@ $(eval $(call image,apps/XARA.BIN,$(call objs,$(XARA_SRC)),apps/kit/app.ld,0x200
 $(OUT)/apps/HAMCLOCK.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/HAMCLOCK.BIN,$(call objs,$(HAMCLOCK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/HAMCLOCK.elf && \
-     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf,\
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/HAMCLOCK.elf && \
+     $(call app_stacks,HAMCLOCK,gui_build gui_tick on_input),\
     --app HAMCLOCK --app-version 0.1))
 # js8_task's stack against the library's deepest (setting it up is over 9 KB,
 # a decode about 15): it was 8 KB once and hung at the start (2026-12-25).
@@ -342,6 +352,7 @@ $(OUT)/apps/JS8.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JS8.BIN,$(call objs,$(JS8_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
+     $(call app_stacks,JS8,gui_build gui_tick on_input) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf js8_task apps/js8/js8_app.c:STACK \
        4096 --via push12k --stop $(JS8_STOP),\
     --app JS8 --app-version 0.1 --app-tx))
@@ -366,17 +377,18 @@ $(OUT)/apps/FREEDV.BIN: LDLIBS := $(SBX_MODES_FDV) -Wl,--no-warn-mismatch $(LIBM
 $(eval $(call image,apps/FREEDV.BIN,$(call objs,$(FREEDV_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/FREEDV.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/FREEDV.elf && \
+     $(call app_stacks,FREEDV,gui_build gui_tick input) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/FREEDV.elf fdv_task apps/freedv/fdv_run.h:FDV_STACK \
        16384 --via $(FDV_VIA) --stop $(FDV_VLA),\
     --app FREEDV --app-version 0.1 --app-tx))
 # CWSKIM.BIN: the skimmer's 64 KB and its alerts' few in its own .bss. Its
-# task's stack is not bounded by stack_depth.py: the skimmer's spectrum
-# median (Rust core's select_nth_unstable) recurses, so it has no static
-# bound; "skim" on the console says how much of it was never used
+# spectrum's median (Rust core's select_nth_unstable) recurses, each time on
+# a ninth of the bins: six deep would be half a million of them
 $(OUT)/apps/CWSKIM.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/CWSKIM.BIN,$(call objs,$(CWSKIM_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/CWSKIM.elf --need 0 && \
-     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf,\
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/CWSKIM.elf && \
+     $(call app_stacks,CWSKIM,gui_build gui_tick,skim_task apps/cwskim/cwskim_app.c:SKIM_STACK 8192 --via skim_run_audio --deep ~median_of_medians=6),\
     --app CWSKIM --app-version 0.1))
 # WEFAX.BIN: the receiver's 62 KB lent from the app's .bss, the chart's rows
 # (WEFAX_ROWS x WEFAX_VIEW_W, 547 KB) and the screen's picture there too;
@@ -387,19 +399,20 @@ $(OUT)/apps/WEFAX.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIB
 $(eval $(call image,apps/WEFAX.BIN,$(call objs,$(WEFAX_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/WEFAX.elf --need 0 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/WEFAX.elf && \
+     $(call app_stacks,WEFAX,gui_build gui_tick) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/WEFAX.elf wefax_task apps/wefax/wefax_app.c:WEFAX_STACK \
        8192 --via wefax_run_audio,\
     --app WEFAX --app-version 0.1))
 # JT9.BIN: the JT9 receiver in the library's shared work area in its .bss;
-# the decoder's task's stack has no static bound (the Rust decoder's
-# recursion, as CWSKIM's), so "weak" says what was never used. The build
+# the decoder's task on 160 KB (weak_app.c WEAK_STACK). The build
 # fails if MSK144 or FST4W (our own codes, which decode no real signal)
 # were linked in
 $(OUT)/apps/JT9.BIN: LDLIBS := $(SBX_MODES_LIB) -Wl,--no-warn-mismatch $(LDLIBS)
 $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x20010400,\
     @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JT9.elf --need 0 && \
      ! $(NM) $(OUT)/apps/JT9.elf | grep -E ' sbx_(msk144|fst4w)_' && \
-     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf,\
+     python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JT9.elf && \
+     $(call app_stacks,JT9,gui_build gui_tick,weak_task 163840 32768 --via weak_run_audio),\
     --app JT9 --app-version 0.1))
 # the page apps, each the same way: --app-tx for the ones that ask for a transmission.
 # Their C may have maths (SAT, FOX): libm's, by the renamed library as FREEDV's
@@ -408,8 +421,6 @@ $(eval $(call image,apps/JT9.BIN,$(call objs,$(WEAK_SRC)),apps/kit/app.ld,0x2001
 # Each task of the app too: its own (NAME_STACK), and the kit's that sends
 # (NAME_TXLIB: what its modes run of the library there) or listens to the
 # discriminator (NAME_DISC)
-comma := ,
-space := $(subst ,, )
 define page_calls
 page_calls_$(1) := $(or $($(1)_CALLS),$(shell echo $(1)_ui | tr A-Z a-z | sed 's/.*/&_build,&_update,&_closed/'))
 page_stacks_$(1) := $(if $($(1)_STACK),$(subst $(space),;,$(strip $($(1)_STACK)))) \

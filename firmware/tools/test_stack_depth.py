@@ -144,6 +144,13 @@ ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep redraw=5: the loop four times m
 used, path = S.depth(fr, "draw_task", deep={"obj": 5})
 ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep: any function of the loop names it: %d" % used)
 ok(refused(REC, "draw_task", "recursion"), "a recursion not listed: no bound")
+used, path = S.depth(fr, "draw_task", deep={"~edra": 5})
+ok(used == 4 + 48 + 100 + (48 + 16) * 4, "--deep ~edra=5: by a part of the name: %d" % used)
+try:
+    S.depth(fr, "draw_task", deep={"~nowhere": 5})
+    ok(0, "--deep ~PART of no function in the loop: still no bound")
+except SystemExit:
+    ok(1, "")
 
 # --all: every xTaskCreate found under a source folder, each against its
 # own stack (a number, a #define in its file or a header), tests/ and the
@@ -203,6 +210,14 @@ rules = (SRC / "Makefile").read_text()
 rules = rules[rules.index("define page_calls"):rules.index("$(eval $(call page_app,")]
 ok("gui_task apps/kit/app_kit_big.c:APP_KIT_GUI_STACK" in rules and "$$(foreach s,$$(page_stacks_$(1))" in rules
    and "wifi_task;8192;2048" in rules and "kit_tx_task;" in rules and "kit_disc_task;" in rules, "src/Makefile page_app: each of them checked at the link")
+
+# and the apps with a screen of their own: the gui task and their own task
+whole = re.sub(r"\\\n", " ", (SRC / "Makefile").read_text())
+for a in ("XARA", "HAMCLOCK", "FREEDV", "JS8", "CWSKIM", "WEFAX", "JT9"):
+    m = re.search(r"\$\(call image,apps/%s\.BIN,.*" % a, whole)
+    line = m.group(0) if m else ""
+    ok("$(call app_stacks,%s,gui_build gui_tick" % a in line, "%s.BIN: its gui task checked" % a)
+    ok(a == "HAMCLOCK" or re.search(r"\b\w+_task \S+\s+\d+", line), "%s.BIN: its own task checked" % a)
 
 print("test_stack_depth.py: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)
