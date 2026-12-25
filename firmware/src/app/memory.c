@@ -39,7 +39,7 @@ static struct file_job *job_take(void)
 /* the radio's own names (radio_ui.c), for the file */
 static const char *const names[RADIO_MODES] = {
     "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM",
-    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "FreeDV",
+    "DV", "DMR", "YSF", "P25", "M17", "NXDN-N", "NXDN", "RTTY-R", "FreeDV",
 };
 
 const char *memory_mode_name(int mode)

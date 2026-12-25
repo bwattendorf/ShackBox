@@ -113,7 +113,7 @@ void kit_rx_sample(int rx, int16_t s)
 const char *kit_mode_name(int mode)
 {
     static const char *const names[] = { "LSB", "USB", "CW", "CW-R", "RTTY", "AM", "FM", "WFM", "DV", "DMR", "YSF",
-                                         "P25", "M17", "NXDN48", "NXDN96", "FDV" };
+                                         "P25", "M17", "NXDN48", "NXDN96", "RTTY-R", "FDV" };
 
     _Static_assert(sizeof names / sizeof names[0] == RADIO_MODES, "a name a mode");
     return mode >= 0 && mode < RADIO_MODES ? names[mode] : "";
