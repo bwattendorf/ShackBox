@@ -224,6 +224,90 @@ static void test_missing(void)
     CHECK_STR(i.call, "");
 }
 
+/* the station page's draws and the remote task's turns until it is
+ * answered: 1, or 0 not within @most turns */
+static int page_asks(const struct stn_q *q, int most)
+{
+    struct stn_info i;
+
+    for (int n = 0; n < most; n++) {
+        if (stn_ask(q, STN_ASK_PAGE, &i))
+            return 1;
+        stn_card_poll();
+        host_rtos_ticks += 1;
+    }
+    return 0;
+}
+
+/* SAVED on the station page: the records are those of the station on show,
+ * whoever asked for what in between, and within the minute an answer is
+ * kept too (the rows were there and SAVED was blank) */
+static void test_saved(void)
+{
+    struct stn_q a = { .call = "K1ABC" }, b = { .call = "W2XYZ" };
+    struct sbx_lookup_rec r;
+    struct stn_info i;
+    uint32_t was;
+
+    CHECK(page_asks(&a, 500));
+    CHECK_EQ(stn_saved(&a, 0, &r), 1);
+    CHECK_STR(r.call, "K1ABC");
+    CHECK_EQ(stn_saved(&a, 1, &r), 1);
+    CHECK_EQ(stn_saved(&a, 2, &r), 0);
+    CHECK_EQ(stn_saved(&b, 0, &r), 0);
+    CHECK(page_asks(&b, 500));                          /* another station's page ... */
+    CHECK_EQ(stn_saved(&b, 0, &r), 1);
+    CHECK_STR(r.name, "Portable Pat");
+    CHECK(page_asks(&a, 500));                          /* ... and the first one's again */
+    CHECK_EQ(stn_saved(&a, 0, &r), 1);
+    CHECK_EQ(stn_saved(&a, 1, &r), 1);
+    /* the web page asks for another call meanwhile: the page's stay */
+    while (!stn_ask(&b, STN_ASK_LOGS, &i))
+        stn_card_poll();
+    CHECK(page_asks(&a, 500));
+    CHECK_EQ(stn_saved(&a, 0, &r), 1);
+    /* the web page asked for it first, then the station page */
+    stn_forget();
+    for (int k = 0; k < STN_KEEP; k++)
+        slots[k].gen = 0;
+    CHECK(page_asks(&a, 500));
+    while (!stn_ask(&b, STN_ASK_LOGS, &i))
+        stn_card_poll();
+    CHECK(page_asks(&b, 500));
+    CHECK_EQ(stn_saved(&b, 0, &r), 1);
+    /* both at once, for a while: neither makes the other ask for ever */
+    was = answered;
+    for (int n = 0; n < 2000; n++) {
+        (void)stn_ask(&b, STN_ASK_PAGE, &i);
+        if (n % 5 == 0)
+            (void)stn_ask(&a, STN_ASK_LOGS, &i);
+        stn_card_poll();
+        host_rtos_ticks += 1;
+    }
+    CHECK(answered - was <= 1);
+    CHECK_EQ(stn_saved(&b, 0, &r), 1);
+    /* a station with none saved, and no card: settled too */
+    strcpy(a.call, "K1ABD");
+    CHECK(page_asks(&a, 500));
+    CHECK_EQ(stn_saved(&a, 0, &r), 0);
+    was = answered;
+    for (int n = 0; n < 200; n++) {
+        CHECK_EQ(stn_ask(&a, STN_ASK_PAGE, &i), 1);
+        stn_card_poll();
+    }
+    CHECK_EQ(answered, was);
+    was = ic705_dir;
+    ic705_dir = 0;
+    host_card(0, 0);
+    strcpy(a.call, "K1ABE");
+    CHECK(page_asks(&a, 5));
+    CHECK_EQ(stn_ask(&a, STN_ASK_PAGE, &i), 1);
+    ic705_dir = was;
+    host_card(image, sizeof image);
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(host_heap_used, 0);
+}
+
 static void test_files(void)
 {
     struct stn_info i;
@@ -281,6 +365,8 @@ static void test_files(void)
             stn_card_poll();
         CHECK_EQ(answered, was + 1);
     }
+
+    test_saved();
 
     /* the last line of a file, with no line end */
     CHECK_EQ(look_call("Q1AAA").st[STN_F_STATIONS], STN_ST_FOUND);

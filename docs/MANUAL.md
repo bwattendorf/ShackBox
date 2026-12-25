@@ -898,11 +898,12 @@ and bearing, IDs, when it was heard, your past contacts, and any saved online
 answer. Each line says where it came from and how old it is, or why there is
 nothing. EXIT goes back to the page you were on.
 
-- **Tap** a call in RX HISTORY's details, the call screen, CW text, your POTA
-  and CONTEST contacts, the hotspot's lists, or a station on the CLOCK map, the
-  APRS radar or HAMCLOCK's map.
-- **Hold** a row where a tap already does something: FT8 (a tap answers it),
-  RX HISTORY, WSPR, APRS, SCOUT, and POTA and SOTA spots.
+- **Tap** a call in RX HISTORY's details, CW text, your POTA and CONTEST
+  contacts, the hotspot's lists, or a station on the CLOCK map, the APRS radar
+  or HAMCLOCK's map.
+- **Hold** a row where a tap already does something: the caller on the call
+  screen (a tap opens RX HISTORY), FT8 (a tap answers it), RX HISTORY, WSPR,
+  APRS, SCOUT, and POTA and SOTA spots.
 - In the card apps: a call in the text of RTTY, PSK, OLIVIA and JS8, a
   message in JT9, a spot in CWSKIM; hold a row in WINLINK and WL GATEWAYS.
 - On the web pages `/hamclock` and `/hotspot`, touch a station or a call.
@@ -914,8 +915,10 @@ are shown beside it. They are never typed in for you.
 yet: a QRZ or HamQTH login may only be sent over a link whose server was
 checked, and this version has none. The page says so and sends nothing.
 
-The station page never tunes and never transmits. Status: **PC-tested, radio
-check pending**.
+The station page never tunes and never transmits. While it is open the keys and
+dials (but AF) do nothing to the page under it. It does not open while the radio
+is sending or a transmission is armed, and closes when one starts, so STOP stays
+in sight. Status: **PC-tested, radio check pending**.
 
 ### The radio's web page
 

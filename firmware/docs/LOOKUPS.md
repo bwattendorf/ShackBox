@@ -8,7 +8,7 @@ same look-up, so they all give the same answer (issue #130).
 
 | Where | How |
 |---|---|
-| Call screen (a DV call heard) | tap the caller's line, or hold the last-call card |
+| Call screen (a DV call heard) | hold the caller's line or the last-call card (a tap opens RX HISTORY) |
 | RX HISTORY | hold a row, or the STATION key; in a call's details, tap the callsign |
 | FT8, FT4, JT65 | hold a row (a tap answers it); the release answers nothing |
 | WSPR | hold a spot |
@@ -30,6 +30,14 @@ EXIT, the return key or a touch outside goes back to the page it came from, as
 it was. It shows only: it never tunes, never keys and changes no setting
 (`tools/test_tx_paths.py` checks the page and each page's part of it). A row
 with no callsign in it opens nothing.
+
+It is never over a sender. While the radio sends, or anything is armed to
+(FT8, WSPR, JS8, the APRS timer, the BBS, the D-STAR reply, a linked hotspot
+free to key and so on), it does not open and says so, and an open one closes
+when a sender starts, so the sender's state and its STOP key stay in sight.
+While it is open no key and no dial reaches the page under it but the AF
+knob: MULTI cannot pick or answer there. The same in the card apps
+(`app/stn_guard.c`).
 
 In CONTEST, POTA and the EMERGENCY log the name and state of a call are shown
 beside it while it is typed. They are never written into the field: ENT gives

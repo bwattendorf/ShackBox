@@ -327,7 +327,7 @@ static int cmd_stn(int argc, char **argv)
         q.id_kind = STN_ID_DMR;
     else
         format(q.call, sizeof q.call, "%s", argv[0]);
-    while (!stn_ask(&q, 1, &i) && turns++ < 5000) {     /* this is the card's owner: its turns here */
+    while (!stn_ask(&q, STN_ASK_LOGS, &i) && turns++ < 5000) {     /* this is the card's owner: its turns here */
         ids_poll();
         stn_card_poll();
     }

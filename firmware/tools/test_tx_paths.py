@@ -699,7 +699,7 @@ def main():
     # row's) marks it held first and only says who sent it, and
     # stn_touch.c, which calls it, opens the station page and no more
     for name in ("app/lookup_view.c", "app/stn_look.c", "app/stn_card.c", "app/stn_cp.c", "app/stn_text.c", "app/stn_ui.c",
-                 "app/stn_touch.c", "app/stn_heard.c", "app/stn_offer.c"):
+                 "app/stn_touch.c", "app/stn_heard.c", "app/stn_offer.c", "app/stn_guard.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_\w+|tcp_\w+|udp_\w+"
                          r"|sbx_lookup_(login_path|call_path|wx_path|id_path|redact|parse_\w+|csv_\w+|work_\w+"
@@ -741,9 +741,60 @@ def main():
     # the same in a card app (apps/kit/kit_station.c): the card's files, the page, no more
     ks = strip_comments((root / "apps/kit/kit_station.c").read_text(errors="replace"))
     calls = set(re.findall(r"\b(\w+)\s*\(", ks)) - {"if", "defined", "__has_include", "PLUG_POLL", "void"}
-    ok(calls <= {"cp_card_poll", "station_turn", "ids_poll", "stn_card_poll", "station_input", "stn_ui_is_open", "stn_ui_close",
+    ok(calls <= {"cp_card_poll", "station_turn", "ids_poll", "stn_card_poll", "station_input", "stn_ui_is_open", "stn_ui_input",
                  "kit_station_open", "stn_open_call", "kit_station_is_open"},
        "kit_station.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
+    # -- the station page is never over a sender (stn_guard.c): it is asked
+    # first for every key and dial, in ShackBox (menu_ui_input, before any
+    # page's own: MULTI pushed on FT8 answers) and in a card app (app_kit.c,
+    # before the app's); it takes all but the AF knob while the page is
+    # open; and with the radio sending or a sender armed the page does not
+    # open, goes at its next tick, and the first EXIT is the page's under it
+    # too. stn_guard.c and stn_own.c read those states and nothing else
+    def st_flat(name, fn=None):
+        t = strip_comments((root / name).read_text(errors="replace")) if (root / name).exists() else ""
+        return re.sub(r"\s+", " ", body(t, fn) if fn else t)
+    st_guard = st_flat("app/stn_guard.c")
+    ok(st_flat("app/stn_guard.c", "stn_sending").strip(" {}").endswith(
+        "if (radio_tx.on || radio_want_tx > 0 || gen_tx_now()) return 1; "
+        "for (int k = 0; k < GEN_TX_KINDS; k++) if (gen_tx_armed(k)) return 1; return also && also();"),
+       "stn_guard.c stn_sending(): the radio sending or asked to, gen_tx, every mode armed, the program's own")
+    st_names = {n for n in re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r'"[^"]*"', '""', st_guard)) if re.search(r"tx|ptt", n, flags=re.I)}
+    ok(st_names == {"radio_tx", "radio_want_tx", "gen_tx_now", "gen_tx_armed", "GEN_TX_KINDS"}
+       and not re.search(r"\bradio_tx\b(?!\.on\b)|\bradio_(tx\.on|want_tx)\s*=[^=]", st_guard),
+       "stn_guard.c reads the transmit state and no more (%s)" % ", ".join(sorted(st_names)))
+    st_own = st_flat("app/stn_own.c")
+    calls = set(re.findall(r"\b(\w+)\s*\(", st_own)) - {"if", "return", "void"}
+    ok(calls == {"stn_own_sending", "dv_reply_armed", "dv_send_busy", "cw_key_busy", "hotspot_air_busy", "web_ptt_keyed",
+                 "hotspot_tx_unlocked", "tx_guard_enabled", "hotspot_status"} and not re.search(r"[^<>=!]=[^=]", st_own),
+       "stn_own.c reads ShackBox's own senders' states and no more (%s)" % ", ".join(sorted(calls)))
+    ok("stn_sending_also(stn_own_sending);" in st_flat("app/call_ui.c", "call_ui_attach"),
+       "call_ui.c: ShackBox's own senders are asked too")
+    st_keys = st_flat("app/stn_guard.c", "stn_ui_input")
+    ok(re.search(r"\(e->type == INPUT_DIAL && e->id == DIAL_AF\) \|\| \(e->type == INPUT_KEY && e->id == KEY_AF_PUSH\)\) return 0;", st_keys)
+       and "busy = stn_sending(); stn_ui_close(); taken |= busy ? 0 : bit; return !busy;" in st_keys and st_keys.rstrip(" }").endswith("return 1;")
+       and st_keys.count("return 0;") == 3,
+       "stn_guard.c stn_ui_input(): all but the AF knob taken while the page is open; EXIT the page's under it too while sending")
+    ok(st_flat("app/menu_ui.c", "menu_ui_input").startswith("{ if (stn_ui_input(e)) return 1;"),
+       "menu_ui_input(): the station page asked before any page's keys and dials")
+    st_ri = st_flat("app/radio_ui.c", "radio_ui_input")
+    ok(0 <= st_ri.find("if (menu_ui_input(e)) return 1;") < st_ri.find("call_ui_input(e)") < st_ri.find("switch (e->type)"),
+       "radio_ui_input(): .. and before RX HISTORY's and the radio's")
+    for fn in ("ft8_ui_push", "ft8_ui_dial"):
+        ok(sorted(str(f.relative_to(root)) for f in root.glob("app/*.c")
+                  if re.search(r"\b%s\(" % fn, strip_comments(f.read_text(errors="replace")))) == ["app/ft8_ui.c", "app/menu_ui.c"],
+           "%s(): asked by menu_ui.c only" % fn)
+    ok(st_flat("apps/kit/kit_station.c", "station_input").strip(" {}") == "return stn_ui_input(e);"
+       and ".input = station_input" in st_flat("apps/kit/kit_station.c"), "kit_station.c: the same in a card app")
+    st_ak = st_flat("apps/kit/app_kit.c")
+    ok(0 <= st_ak.find("if (app_def.station && app_def.station->input(&e)) ; else if (app_def.shell) app_def.shell->input(&e); "
+                    "else if (app_def.input) app_def.input(&e);") and st_ak.count("app_def.input(") == 1
+       and st_ak.count("app_def.shell->input(") == 1, "app_kit.c: the station page asked before the app's own keys and dials")
+    st_op = st_flat("app/stn_ui.c", "stn_ui_open")
+    ok(0 <= st_op.find("if (stn_sending()) { not_now(); return; }") < st_op.find("ui_popup_push(") and st_op.count("ui_popup_push(") == 1
+       and st_flat("app/stn_ui.c").count("ui_popup_push(") == 1, "stn_ui_open(): refused while sending or armed, before it draws")
+    ok(st_flat("app/stn_ui.c", "on_tick").strip(" {}").endswith("if (k.open && stn_sending()) stn_ui_close(); if (k.open) draw();"),
+       "stn_ui.c on_tick(): closed as soon as a sender is armed or starts")
     # each page's pick function (what a hold or a tap of the station page
     # asks for) only says who it is: it tunes, answers and sends nothing
     picks = 0

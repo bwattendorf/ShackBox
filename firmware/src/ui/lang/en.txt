@@ -2828,6 +2828,7 @@ STN_WHY_NO_SUB=QRZ gives the full record to its XML subscribers only
 STN_WHY_DAILY=Today's limit of look-ups is reached
 STN_WHY_WAIT=Too soon after the last look-up: try again shortly
 STN_WHY_NOT_LISTED=The service does not have this call
+STN_SENDING=Station page: not while sending or armed to send
 STN_CARD_ONLY=Saved answers from the card, each as its service gave it. Nothing is fetched.
 
 MORSE_TAB_BOOK=BOOK

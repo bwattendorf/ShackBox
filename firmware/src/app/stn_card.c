@@ -53,6 +53,12 @@ static int unsettled(const struct stn_info *i)
     return 0;
 }
 
+/* 1: the saved records kept are @q's (inside the lock) */
+static int saved_of(const struct stn_q *q)
+{
+    return online.q.id == q->id && online.q.id_kind == q->id_kind && !strcmp(online.q.call, q->call);
+}
+
 int stn_ask(const struct stn_q *q, int logs, struct stn_info *out)
 {
     struct stn_q key;
@@ -90,13 +96,14 @@ int stn_ask(const struct stn_q *q, int logs, struct stn_info *out)
         s->gen = ++gens ? gens : ++gens;
         s->asked = 1;
         s->i = *out;
-    } else if (!s->asked && ((logs && !s->had_logs) || now - s->made > keep)) {
+    } else if (!s->asked && (logs > s->had_logs || (logs == STN_ASK_PAGE && !saved_of(&key)) || now - s->made > keep)) {
         s->asked = 1;                   /* again: what is known stays shown meanwhile */
         s->gen = ++gens ? gens : ++gens;
-    } else if (s->asked && logs && !s->logs) {
+    } else if (s->asked && logs > s->logs) {
         s->gen = ++gens ? gens : ++gens;        /* under way without the logs: from the start */
     }
-    s->logs |= (uint8_t)(logs != 0);
+    if (logs > s->logs)
+        s->logs = (uint8_t)logs;
     s->used = now;
     *out = s->i;
     whole = !s->asked;
@@ -383,13 +390,13 @@ static void saved(const struct sbx_lookup_rec *r)
     }
 }
 
-/* the saved records for the station page */
-static void keep_saved(void)
+/* the saved records for the station page; @w 0: no card, none */
+static void keep_saved(const struct stn_q *q, const struct work *w)
 {
     taskENTER_CRITICAL();
-    online.q = w->q;
+    online.q = *q;
     online.n = 0;
-    for (int k = 0; k < STN_SAVED_N; k++)
+    for (int k = 0; w && k < STN_SAVED_N; k++)
         if (w->rec[k].call[0])
             online.rec[online.n++] = w->rec[k];
     taskEXIT_CRITICAL();
@@ -547,8 +554,8 @@ static void turn(void)
         if ((r = file_turn(SDF_LOOKUP, SLOTS, bin_part)) == STN_ST_WAIT)
             return;
         w->i.st[STN_F_ONLINE] = (uint8_t)r;
-        if (w->logs)
-            keep_saved();
+        if (w->logs == STN_ASK_PAGE)
+            keep_saved(&w->q, w);
         step_to(AT_CSV);
         break;
     case AT_CSV: {
@@ -604,10 +611,12 @@ static void turn(void)
 }
 
 /* the question answered without the card: every source in state @st */
-static void no_answer(const struct stn_q *q, uint32_t gen, int st)
+static void no_answer(const struct stn_q *q, uint32_t gen, int logs, int st)
 {
     struct stn_info i;
 
+    if (logs == STN_ASK_PAGE)
+        keep_saved(q, 0);
     stn_begin(&i, q);
     for (int k = 0; k < STN_F_N; k++)
         i.st[k] = (uint8_t)st;
@@ -641,11 +650,11 @@ void stn_card_poll(void)
         if (!next_question(&q, &gen, &logs))
             return;
         if (!ic705_dir && card_open()) {
-            no_answer(&q, gen, STN_ST_NOCARD);
+            no_answer(&q, gen, logs, STN_ST_NOCARD);
             return;
         }
         if (!(w = pvPortMalloc(sizeof *w))) {
-            no_answer(&q, gen, STN_ST_NOMEM);
+            no_answer(&q, gen, logs, STN_ST_NOMEM);
             return;
         }
         memset(w, 0, sizeof *w);

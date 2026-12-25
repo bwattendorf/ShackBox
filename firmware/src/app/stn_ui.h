@@ -16,7 +16,9 @@
 
 #include "stn_text.h"
 
-/* @o copied; a call that is not one still opens, and says so */
+/* @o copied; a call that is not one still opens, and says so. With the
+ * radio sending or a sender armed (stn_guard.h) it does not open: a short
+ * note says so; and it closes when one starts */
 void stn_ui_open(const struct stn_open *o);
 void stn_ui_close(void);
 int stn_ui_is_open(void);

@@ -25,11 +25,14 @@
 #define STN_LOG_TAIL   (512u * 1024u)   /* a log's last so many bytes are read */
 
 /* What is known of @q's station now, into @out, the look-up asked for if
- * it was not: 1 whole, 0 more to come. @logs: the past contacts too (the
- * station page; a list does without). */
+ * it was not: 1 whole, 0 more to come. @logs, enum stn_ask_logs: the past
+ * contacts too (a list does without); the station page's own also keeps the
+ * saved online records for stn_saved(), and asks again when they are
+ * another station's (the web page never takes them from it). */
+enum stn_ask_logs { STN_ASK_LIST, STN_ASK_LOGS, STN_ASK_PAGE };
 int stn_ask(const struct stn_q *q, int logs, struct stn_info *out);
 /* the station page's: saved online record @n (0..) of the station last
- * asked with @logs, QRZ's, HamQTH's, RadioID's, then aprs.fi's: 1, or 0 no
+ * asked for by STN_ASK_PAGE, QRZ's, HamQTH's, RadioID's, then aprs.fi's: 1, or 0 no
  * more (or @q is not that station) */
 #define STN_SAVED_N 4
 struct sbx_lookup_rec;

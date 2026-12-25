@@ -267,6 +267,12 @@ is missing. It goes over the app's page; EXIT, its return key or a touch
 outside goes back. `stn_touch(row, STN_TAP or STN_HOLD, pick, i)` opens it
 from a row and `stn_touch_text(label)` from a call in decoded text.
 
+While it is open the app gets no key and no dial but AF. With the radio sending
+or a mode armed (`gen_tx_armed`) it does not open, and it closes when one
+starts, so the app's TX state and STOP are never covered, and the first EXIT
+is always the app's own (`app/stn_guard.c`). An app that sends in another way
+gives `stn_sending_also(fn)` a function that says when.
+
 The app gives `.station = &kit_station` in its `app_def` and links
 `$(KIT_STATION_SRC)`, or `$(KIT_STATION_OWN)` if it draws its own screen (the
 fonts and the popup come with it, about 110 KB of program). The kit then reads

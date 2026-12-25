@@ -39,6 +39,8 @@ void ui_entry_watch(void (*watch)(const char *text, char *note, int size, uint32
  * field's left end; "" none. The popup open now; it goes with the popup.
  * Never part of the text: ENT gives @done what was typed. */
 void ui_entry_offer(const char *who);
+/* which popup is open: another number each time one opens, 0 none */
+int ui_entry_now(void);
 
 /* The web keyboard (app/web_kbd_lv.c), in the gui task. While a popup is
  * open: its title and text; a key typed on the page as if touched here

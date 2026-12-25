@@ -2839,6 +2839,7 @@ STN_WHY_NO_SUB=QRZ の全項目は XML 購読者のみです
 STN_WHY_DAILY=今日の検索の上限に達しました
 STN_WHY_WAIT=前の検索から間がありません。少し後で
 STN_WHY_NOT_LISTED=サービスにこのコールはありません
+STN_SENDING=送信中・送信準備中は局情報を開けません
 STN_CARD_ONLY=カードの保存分です (各サービスの回答のまま)。取得はしません。
 
 MORSE_TAB_BOOK=BOOK

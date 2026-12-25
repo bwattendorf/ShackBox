@@ -5,6 +5,7 @@
  * up / down / return column at the right), drawn in this firmware's own
  * look (theme.h). The tiles' pictures are ours: a few lines each. */
 #include "FreeRTOS.h"
+#include "stn_guard.h"
 #include "task.h"
 #include "apo.h"
 #include "sleep.h"
@@ -2772,6 +2773,8 @@ const char *menu_ui_page(void)
 
 int menu_ui_input(const struct input_event *e)
 {
+    if (stn_ui_input(e))                /* the station page, over any page and the main screen */
+        return 1;
     if (pg.at == P_NONE || menu_nav_radios(e->type, e->id))
         return 0;                       /* the AF knob: the radio's, on every page */
     /* a popup over the page (the FUNCTION key's, My Station's entry):

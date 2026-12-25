@@ -211,6 +211,7 @@ pictures every time.
 | `dvcall SRC DST [group] [crypt]`, `dvcall off` | a digital call (P25) being received while the radio is in a digital mode with its squelch open: its IDs, to a talkgroup, flagged encrypted; for SCAN > SCANNER and the call display |
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
 | `ptt` | the microphone's PTT pressed (PTT Lock off): tx_guard answers as on the radio, and its note shows (with SET > Function > Transmit OFF: "transmit is off"); nothing transmits |
+| `sending on`, `sending off` | the pages see the radio transmitting (`radio_tx.on`), or no more: what a page does then; nothing transmits. Card apps too |
 | `echo TEXT` | TEXT on stdout |
 | `fit` | the page opened last and the popups checked for a key partly off the screen, a text covered by a box drawn over it, or two texts printed over each other (`src/sim/fit.c`): each fault a `fit: ...` line, then `fit: N faults`; `sim/scripts/fit_pages.txt` and `python3 tools/test_sim_fit.py` run it on pages found faulty on the radio |
 | `nav` | on stderr, from `app/menu_nav.c`: a `nav name NAME\|PAGE\|BACK` line for each name `ui open` takes (the page it opens, where EXIT goes from it), then a `nav page PAGE` line for each page; for `tools/test_sim_all_pages.py` |

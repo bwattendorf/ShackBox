@@ -49,6 +49,8 @@ def run(name, script, out, sim=SIM, args=()):
         m = re.fullmatch(r"(?:.*\s)?page ([^ ,]+(, popup)?)\s*", line)
         if m:
             got.append(m[1])
+        if "app EXIT:" in line:
+            got.append("left the app")
     return got
 
 
@@ -316,6 +318,91 @@ wait 11000
     app("RTTY", 133, 240, "W9XYZ", ["-f", "14080000", "USB"])
 
 
+def under(out):
+    """the keys and the dials while the station page is open go no further:
+    the FT8 page under it has the same pick, and answers nobody"""
+    def one(name, keys):
+        got = run(name, f"""radio {HZ} USB
+ui open FT8
+wait 32000
+ui touch 150 193 800
+wait 1500
+{keys}wait 300
+{STATE}ui key EXIT
+wait 300
+{STATE}{PAGE}shot {name}.png
+""", out)
+        opened(got, 0, name, "K1ABC", hz=HZ)
+        back(got, 1, name, "FT8")
+        return (pathlib.Path(out) / (name + ".png")).read_bytes()
+
+    plain = one("under_none", "ui dial AF 0\n" * 4)
+    check(one("under_multi", "ui dial MULTI 2\nui dial MULTI 1\nui key MULTI_push\nui key MULTI_push\n") == plain,
+          "MULTI turned and pushed on the station page: the FT8 page under it is not as it was")
+    check(one("under_keys", "ui dial MAIN 40\nui key MENU\nui key QUICK\nui key FUNCTION\n") == plain,
+          "MAIN, MENU, QUICK and FUNCTION on the station page: the FT8 page under it is not as it was")
+    # over the main screen (RX HISTORY): the radio stays where it is
+    got = run("under_main", f"""radio 145670000 DV
+dvheard K1ABC
+ui history
+wait 500
+ui touch 150 76 800
+wait 1500
+ui dial MAIN 40
+ui key SCAN
+wait 500
+{STATE}ui key EXIT
+wait 300
+{STATE}""", out)
+    opened(got, 0, "RX HISTORY, MAIN turned", "K1ABC", hz="145670000")
+    check(got[1:2] == [{"call": "-"}], f"RX HISTORY: one EXIT does not close the station page ({got[1:2]})")
+
+
+def sending(out):
+    """nothing over a sender's page: with the radio sending the station page
+    does not open, and says so; open, it goes as soon as a sender starts"""
+    got = run("sending", f"""radio {HZ} USB
+ui open FT8
+wait 32000
+sending on
+ui touch 150 193 800
+wait 300
+shot station_sending.png
+{STATE}{PAGE}wait 4000
+shot station_sending_after.png
+sending off
+wait 500
+ui touch 150 193 800
+wait 1500
+{STATE}sending on
+wait 400
+{STATE}{PAGE}""", out)
+    back(got, 0, "FT8 row held while sending", "FT8")
+    opened(got, 2, "FT8 row held, sending over", "K1ABC")
+    back(got, 3, "a sender started under the page", "FT8")
+
+    # the card apps that send: the first EXIT leaves the app (and so stops
+    # the sending) whether the page was refused, was closed, or the sender
+    # started that very moment
+    for name in ("RTTY", "PSK", "OLIVIA"):
+        for how, script in (("refused", "sending on\nstn W1ABC\nwait 300\n"),
+                            ("closed", "stn W1ABC\nwait 1500\nstn page\nsending on\nwait 400\n"),
+                            ("that moment", "stn W1ABC\nwait 1500\nstn page\nsending on\n")):
+            sim = SIM.parent / (name + "-sim")
+            got = run(f"sending_{name}_{how.replace(' ', '_')}", f"""wait 2000
+{script}{"" if how == "that moment" else STATE}ui key EXIT
+wait 11000
+""", out, sim, ["-f", "14080000", "USB"])
+            what = f"{name}, {how}"
+            if how != "refused":
+                opened(got, 0, what, "W1ABC")
+                got = got[1:]
+            if how != "that moment":
+                check(got[:1] == [{"call": "-"}], f"{what}: the page is over the sender ({got[:1]})")
+                got = got[1:]
+            check(got == ["left the app"], f"{what}: the first EXIT does not leave the app ({got})")
+
+
 def main():
     if not SIM.exists():
         print(f"test_sim_station: {SIM} not built (python3 build.py --sim)")
@@ -324,7 +411,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         out = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else pathlib.Path(tmp)
         out.mkdir(parents=True, exist_ok=True)
-        for part in (ft8, history, pages, logs, text, apps):
+        for part in (ft8, history, pages, logs, text, apps, under, sending):
             part(out)
     print(f"test_sim_station {checks} checks, {failed} failed")
     return 1 if failed else 0

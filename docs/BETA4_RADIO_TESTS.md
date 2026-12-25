@@ -76,7 +76,7 @@ On each row also look that the frequency did not move and the radio did not key.
 | 1 | FT8, decodes on the list: hold a row, let go | the station page of the sender; letting go answers nothing |
 | 2 | FT8: a short tap on a row | the row is picked as before, no page |
 | 3 | EXIT, the return key, a touch outside | FT8 again each time, still decoding |
-| 4 | A DV call (DMR or D-STAR): tap the caller on the call screen | name from `IDS.BIN` or the code plug, HEARD with mode and time; the audio does not break while it opens |
+| 4 | A DV call (DMR or D-STAR): hold the caller on the call screen (a tap opens RX HISTORY) | name from `IDS.BIN` or the code plug, HEARD with mode and time; the audio does not break while it opens |
 | 5 | RX HISTORY: hold a row; STATION; the call in the details | the same page; EXIT goes back to the list or the details |
 | 6 | CLOCK map with stations: tap a dot; then two dots close together | the nearest one's page |
 | 7 | HAMCLOCK: tap a station, EXIT, LOOKUP | its page over the map; the map; its saved records |
@@ -90,6 +90,7 @@ On each row also look that the frequency did not move and the radio did not key.
 | 15 | A card with a full `CODEPLUG.BIN` (once the code plug branch is in) | the first page within 2 s; sound, scope and decoding go on |
 | 16 | Take the card out, open a page | each source says "no card"; nothing hangs |
 | 17 | LOOK UP | says it needs a secure link and that nothing was sent |
+| 18 | FT8, a row held, the station page open: turn and push MULTI, turn MAIN, press MENU | nothing happens; after EXIT the FT8 page is as it was, nothing picked, nothing answered |
 
 ## 6. Transmit, at the bench only
 
@@ -109,3 +110,4 @@ have keyed a plain carrier.
 | 3 | Unlock one mode (USB console), send, look at the tinySA | the mode's own tones, not a plain carrier; the power is Max TX Power's |
 | 4 | The same, and STOP or EXIT half way | the transmitter is off at once |
 | 5 | EXIT to ShackBox | Transmit as the hand-over leaves it, the mode locked again |
+| 6 | RTTY or JS8 unlocked and sending (JS8: also while it waits for its slot): tap a call in the text | a short note, no station page; the TX state and STOP stay in sight; one EXIT leaves the app and the transmitter is off |

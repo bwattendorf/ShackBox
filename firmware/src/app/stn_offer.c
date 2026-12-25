@@ -12,6 +12,7 @@
 static struct {
     char call[STN_CALL];                /* the call to look up, "" none */
     uint32_t at;                        /* ms when it was typed */
+    int entry;                          /* the entry popup it was typed in (ui_entry_now) */
     int known;                          /* the answer is in text */
     char text[40];
 } o;
@@ -36,6 +37,7 @@ void stn_offer_call(const char *call)
         o.known = 0;
         o.text[0] = 0;
     }
+    o.entry = ui_entry_now();
     ui_entry_offer(o.known ? o.text : "");
 }
 
@@ -46,6 +48,10 @@ void stn_offer_poll(void)
 
     if (!o.call[0] || o.known || now_ms() - o.at < STILL_MS)
         return;
+    if (o.entry != ui_entry_now()) {    /* it closed: the one open now is not the call's */
+        o.call[0] = 0;
+        return;
+    }
     memset(&q, 0, sizeof q);
     memcpy(q.call, o.call, sizeof o.call);
     if (!stn_ask(&q, 0, &i))

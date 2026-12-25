@@ -263,6 +263,10 @@ int sim_common(int argc, char **argv)
         sim_run(20);
         return 0;
     }
+    if (same_text(argv[0], "sending") && argc == 2) {     /* sending on|off: radio_tx.on, as a sender's; nothing transmits */
+        radio_tx.on = same_text(argv[1], "on");
+        return 0;
+    }
     if (same_text(argv[0], "audio") && argc == 2) {   /* audio pd120.raw, or audio off */
         if (audio_file)
             fclose(audio_file);

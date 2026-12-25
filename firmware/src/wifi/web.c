@@ -986,7 +986,7 @@ static void hc_station_reply(struct conn *c, const char *q)
         return;
     }
     (void)param(q, "g", s.grid, sizeof s.grid);
-    v.whole = stn_ask(&s, 1, &i);
+    v.whole = stn_ask(&s, STN_ASK_LOGS, &i);
     v.i = &i;
     v.now = timeset_unix(&gps, now_ms());
     v.have_own = stn_own_place(&v.own_lat_e6, &v.own_lon_e6);

@@ -25,6 +25,7 @@
 #include "scope.h"
 #include "settings.h"
 #include "softkeys.h"
+#include "stn_guard.h"
 #include "stn_touch.h"
 #include "stn_card.h"
 #include "stn_heard.h"
@@ -373,6 +374,7 @@ void call_ui_attach(lv_obj_t *screen)
 
     lv_memzero(lines, sizeof lines);
     lv_memzero(&card, sizeof card);
+    stn_sending_also(stn_own_sending);
     stn_ui_heard_from(stn_heard_fill);  /* what ShackBox remembers of a station, for its page */
     line_side = ui_layout_find("call_side");
     line_scope = sc;

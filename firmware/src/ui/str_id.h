@@ -2664,6 +2664,7 @@ enum str_id {
     STR_STN_WHY_DAILY,
     STR_STN_WHY_WAIT,
     STR_STN_WHY_NOT_LISTED,
+    STR_STN_SENDING,
     STR_STN_CARD_ONLY,
     STR_MORSE_TAB_BOOK,
     STR_MORSE_PLAY,
@@ -5432,6 +5433,7 @@ enum str_id {
 #define STR_STN_WHY_DAILY_EN "Today's limit of look-ups is reached"
 #define STR_STN_WHY_WAIT_EN "Too soon after the last look-up: try again shortly"
 #define STR_STN_WHY_NOT_LISTED_EN "The service does not have this call"
+#define STR_STN_SENDING_EN "Station page: not while sending or armed to send"
 #define STR_STN_CARD_ONLY_EN "Saved answers from the card, each as its service gave it. Nothing is fetched."
 #define STR_MORSE_TAB_BOOK_EN "BOOK"
 #define STR_MORSE_PLAY_EN "PLAY"
@@ -8200,6 +8202,7 @@ static const char *const lang_key_names[STR_N] = {
     "STN_WHY_DAILY",
     "STN_WHY_WAIT",
     "STN_WHY_NOT_LISTED",
+    "STN_SENDING",
     "STN_CARD_ONLY",
     "MORSE_TAB_BOOK",
     "MORSE_PLAY",

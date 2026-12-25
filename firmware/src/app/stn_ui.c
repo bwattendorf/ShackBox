@@ -11,6 +11,7 @@
 #include "remote.h"
 #include "settings.h"
 #include "stn_card.h"
+#include "stn_guard.h"
 #include "stn_ui.h"
 #include "theme.h"
 #include "timeset.h"
@@ -29,6 +30,7 @@
 #define KEY_W   104
 #define LINE_H  17                      /* SAVED's lines */
 #define TICK_MS 200
+#define SAID_MS 2000                    /* "not while sending" on the screen */
 _Static_assert(2 * LOOKUP_SERVICES * LINE_H <= STN_ROWS * ROW_H, "SAVED's lines in the rows' place");
 
 static void (*fill_heard)(struct stn_open *o);
@@ -151,7 +153,7 @@ static void draw(void)
     struct stn_heard h;
     struct stn_view v;
 
-    k.whole = stn_ask(&k.o.q, 1, &k.i);
+    k.whole = stn_ask(&k.o.q, STN_ASK_PAGE, &k.i);
     view(&v, &h);
     if (k.i.call[0])
         set(k.title, k.i.call);
@@ -186,6 +188,8 @@ static void draw(void)
 static void on_tick(lv_timer_t *t)
 {
     (void)t;
+    if (k.open && stn_sending())        /* the page under it has its state and its STOP */
+        stn_ui_close();
     if (k.open)
         draw();
 }
@@ -228,7 +232,7 @@ void stn_ui_say(void)
 
 void stn_ui_close(void)
 {
-    if (k.open)
+    while (k.open && ui_popup_is_open())
         ui_popup_close();
 }
 
@@ -255,6 +259,29 @@ static void key(lv_obj_t *card, int n, int x, const char *t, lv_event_cb_t cb)
     lv_obj_center(k.key_l[n]);
 }
 
+/* a touch goes through it: the keys under it stay the page's */
+static lv_obj_t *said;
+static lv_timer_t *said_end;
+
+static void unsay(lv_timer_t *t)
+{
+    lv_timer_delete(t);
+    lv_obj_delete(said);
+    said = 0;
+    said_end = 0;
+}
+
+static void not_now(void)
+{
+    if (said_end)
+        unsay(said_end);
+    said = ui_box(lv_layer_top(), 0, 0, 380, 36);
+    ui_panel_style(said, 8, UI_PANEL, UI_PANEL_HI, UI_AMBER);
+    lv_obj_center(ui_text(said, &ui_font_semi_14, UI_FG, tr(STR_STN_SENDING)));
+    lv_obj_align(said, LV_ALIGN_CENTER, 0, 0);
+    said_end = lv_timer_create(unsay, SAID_MS, 0);
+}
+
 void stn_ui_open(const struct stn_open *o)
 {
     char title[24];
@@ -262,6 +289,10 @@ void stn_ui_open(const struct stn_open *o)
 
     if (k.open)
         return;                         /* one at a time: it lies over every page */
+    if (stn_sending()) {
+        not_now();
+        return;
+    }
     memset(&k, 0, sizeof k);
     k.o = *o;
     if (!k.o.h.have)

@@ -1,8 +1,8 @@
 /* The station page in a card app: see kit_station.h */
 #include "ids.h"
-#include "keys.h"
 #include "kit_station.h"
 #include "stn_card.h"
+#include "stn_guard.h"
 #include "stn_ui.h"
 #if __has_include("cp_card.h")
 #include "cp_card.h"
@@ -21,10 +21,7 @@ static void station_turn(void)
 
 static int station_input(const struct input_event *e)
 {
-    if (e->type != INPUT_KEY || e->id != KEY_EXIT || !e->value || !stn_ui_is_open())
-        return 0;
-    stn_ui_close();
-    return 1;
+    return stn_ui_input(e);
 }
 
 const struct kit_station_if kit_station = { .card_turn = station_turn, .input = station_input };
