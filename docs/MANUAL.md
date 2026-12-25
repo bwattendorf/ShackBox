@@ -2602,6 +2602,19 @@ contacts export again), and only contacts the card apps numbered are
 exported. Copy `EXPORT.ADI` to a PC and upload it to LoTW, Club Log, QRZ
 or eQSL yourself; ShackBox sends nothing and signs nothing.
 
+**What counts, and the LoTW file.** The AWARDS app and the main program
+count by one set of award rules, so a contact is credited the same way
+everywhere. In short: a contact made through a repeater, the internet,
+EchoLink or IRLP counts for nothing; the District of Columbia counts for
+WAS as Maryland; a satellite contact counts only toward the satellite
+award (not toward Mixed or the mode awards); 60 m is in no ARRL award (but
+it counts for POTA and SOTA); SSTV, FAX and ATV are image modes, not Data;
+and a ship (/MM) or aircraft (/AM) station counts for nothing except that
+/MM counts for VUCC. The LoTW file written for ARRL's TQSL leaves out the
+relayed contacts above, and carries a propagation mode only when it is one
+ARRL's Logbook of the World knows (so LOS and GWAVE, which it does not
+take, are left off the contact rather than making TQSL reject the file).
+
 Status: **PC-tested, radio check pending** (built and tested on a PC; not
 yet run on a radio).
 

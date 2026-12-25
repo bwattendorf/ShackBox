@@ -1,8 +1,69 @@
 mod common;
 
-use awards::adif::{write_header, write_record, Fields, Item, Reader};
+use awards::adif::{
+    tqsl_ready, write_header, write_record, write_tqsl_record, Fields, Item, Reader, TqslProblem,
+};
+use awards::sync::export::export_tqsl;
 use awards::{AwardQso, QSL_CARD, QSL_EQSL, QSL_LOTW};
 use common::*;
+
+/// The PROP_MODE the TQSL record carries for `q`, or `None` when it writes
+/// none (round-tripped through the reader).
+fn tqsl_prop(q: &AwardQso) -> Option<Vec<u8>> {
+    let mut buf = [0u8; 512];
+    let n = write_tqsl_record(q, b"N0CALL", &mut buf).unwrap();
+    let got = Reader::new(&buf[..n]).next_record().unwrap();
+    let p = got.prop.as_bytes();
+    (!p.is_empty()).then(|| p.to_vec())
+}
+
+// The TQSL file carries a PROP_MODE only when it is one of ARRL's LoTW
+// enumeration; LOS, GWAVE and anything else are dropped (the contact still
+// goes in without the field). ARRL "Propagation Mode" enumeration, read
+// 2026-12-25 from lotw.arrl.org / adif.org: no LOS or GWAVE.
+#[test]
+fn tqsl_writes_only_arrl_known_prop_modes() {
+    let mk = |p: &[u8]| {
+        let mut q = qso("K1ABC", 20261215, 134502, "20M", "SSB");
+        q.prop.set(p);
+        q.sat.set(b"AO-91"); // so a SAT value is still signable
+        q
+    };
+    for p in [&b"ES"[..], b"SAT", b"EME", b"TR", b"F2", b"AUR", b"MS"] {
+        assert_eq!(
+            tqsl_prop(&mk(p)).as_deref(),
+            Some(p),
+            "{p:?} should be kept"
+        );
+    }
+    for p in [&b"LOS"[..], b"GWAVE", b"XYZ", b"INTERNET"] {
+        assert_eq!(tqsl_prop(&mk(p)), None, "{p:?} should be dropped");
+    }
+}
+
+// A contact made through a repeater, the internet, EchoLink or IRLP is left
+// out of the TQSL file entirely (counted in `skipped`): the ARRL awards do
+// not count relayed contacts.
+#[test]
+fn tqsl_leaves_out_relayed_contacts() {
+    let mut log = vec![];
+    for (i, p) in [&b"RPT"[..], b"INTERNET", b"ECH", b"IRL", b"ES"]
+        .iter()
+        .enumerate()
+    {
+        let mut q = qso("K1ABC", 20261215, 134502 + i as u32, "20M", "SSB");
+        q.id = i as u32 + 1;
+        q.prop.set(p);
+        log.push(q);
+    }
+    let mut out = [0u8; 4096];
+    let r = export_tqsl(&log, 0, b"N0CALL", true, &mut out).unwrap();
+    assert_eq!(r.records, 1, "only the ES contact is signable");
+    assert_eq!(r.skipped, 4, "the four relayed contacts are left out");
+    assert_eq!(tqsl_ready(&log[0]), Err(TqslProblem::Relayed));
+    assert_eq!(tqsl_ready(&log[2]), Err(TqslProblem::Relayed)); // ECH
+    assert!(tqsl_ready(&log[4]).is_ok()); // ES
+}
 
 fn full() -> AwardQso {
     let mut q = qso("ve3/n0call/p", 20261215, 134502, "", "ft8");
