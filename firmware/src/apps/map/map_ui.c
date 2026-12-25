@@ -72,6 +72,7 @@ void map_ui_build(lv_obj_t *root, void (*exit)(void))
     lv_canvas_set_buffer(u.canvas, (void *)(intptr_t)map_render_fb(), MAP_W, MAP_H,
                          LV_COLOR_FORMAT_RGB565);
     lv_obj_set_pos(u.canvas, 0, 0);
+    lv_obj_clear_flag(u.canvas, LV_OBJ_FLAG_SCROLLABLE);    /* a drag pans, not scrolls */
 
     /* the OpenStreetMap credit, over the map's bottom-right (ODbL) */
     u.credit = label(root, 0xC8D0E0, 110, MAP_H - 15, -(MAP_W - 116));
