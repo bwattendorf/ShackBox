@@ -2743,6 +2743,9 @@ enum str_id {
     STR_CP_UNLOCKED,
     STR_CP_UNLOCK_MORE,
     STR_CP_HELD,
+    STR_CP_UNSAVED,
+    STR_CP_UNLOCK_OLD,
+    STR_CP_FULL,
     STR_CP_TRANSMITTING,
     STR_N
 };
@@ -5481,11 +5484,14 @@ enum str_id {
 #define STR_CP_NO_LOCK_EN "Nothing locked"
 #define STR_CP_UNLOCK_AGAIN_EN "Receive only: %lu.%03lu to %lu.%03lu MHz. Touch UNLOCK again to release it"
 #define STR_CP_UNLOCK_CH_EN "Channel on %lu.%03lu MHz: it sends only as the code plug says. Touch UNLOCK again to release it"
-#define STR_CP_UNLOCK_ALL_EN "Receive only: every frequency. Touch UNLOCK again to release them"
+#define STR_CP_UNLOCK_ALL_EN "No transmit on any frequency now. Touch UNLOCK again to release that; the receive-only channels that are known stay"
 #define STR_CP_UNLOCK_HAND_EN "UNLOCK works only from the radio's own screen"
 #define STR_CP_UNLOCKED_EN "Released. The transmit rules still apply"
 #define STR_CP_UNLOCK_MORE_EN "Released, but another receive-only range is still here. UNLOCK again"
-#define STR_CP_HELD_EN "Code plug locks not read: no transmit until MENU > CODE PLUG > UNLOCK"
+#define STR_CP_HELD_EN "No transmit: the receive-only list on the card is missing, old or unreadable. MENU > DIGITAL > CODE PLUG, then UNLOCK twice"
+#define STR_CP_UNSAVED_EN "Receive-only list NOT SAVED: the card did not take it. Trying again. Check the card before switching off"
+#define STR_CP_UNLOCK_OLD_EN "Channel on %lu.%03lu MHz, picked long ago: its shift and tone are not known any more. Touch UNLOCK again to release it"
+#define STR_CP_FULL_EN "%d receive-only channels are locked: release one with UNLOCK before picking another"
 #define STR_CP_TRANSMITTING_EN "Not while transmitting: pick it again after"
 
 /* the keys' names, for the host tests only (not in the firmware) */
@@ -8229,6 +8235,9 @@ static const char *const lang_key_names[STR_N] = {
     "CP_UNLOCKED",
     "CP_UNLOCK_MORE",
     "CP_HELD",
+    "CP_UNSAVED",
+    "CP_UNLOCK_OLD",
+    "CP_FULL",
     "CP_TRANSMITTING",
 };
 #endif

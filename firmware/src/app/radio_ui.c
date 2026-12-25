@@ -2311,6 +2311,39 @@ static void setup_call(void)
     call_ui_attach(screen);
 }
 
+/* what stays on the main screen as long as it is so: every key-up refused
+ * by the code plug's locks (not read at the start), or a change of them
+ * the card did not take (cp_state.h) */
+static lv_obj_t *cp_sign;
+static int cp_sign_says;
+
+static void cp_sign_poll(void)
+{
+    int s = tx_guard_cp_held() ? STR_CP_HELD : cp_state_unsaved() ? STR_CP_UNSAVED : 0;
+
+    if (s == cp_sign_says && (cp_sign || !s))
+        return;
+    if (s && s != cp_sign_says)
+        menu_ui_note_in(tr_id(s), UI_RED);      /* on any page, once */
+    cp_sign_says = s;
+    if (cp_sign)
+        lv_obj_delete(cp_sign);
+    cp_sign = 0;
+    if (!s)
+        return;
+    cp_sign = ui_text(screen, &ui_font_semi_14, UI_FG, tr_id(s));
+    lv_label_set_long_mode(cp_sign, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(cp_sign, LV_HOR_RES - 12);
+    lv_obj_set_style_text_align(cp_sign, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_bg_opa(cp_sign, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(cp_sign, ui_c(0x5A1814), 0);
+    lv_obj_set_style_border_width(cp_sign, 1, 0);
+    lv_obj_set_style_border_color(cp_sign, ui_c(UI_RED), 0);
+    lv_obj_set_style_radius(cp_sign, 4, 0);
+    lv_obj_set_style_pad_all(cp_sign, 4, 0);
+    lv_obj_align(cp_sign, LV_ALIGN_BOTTOM_MID, 0, -36);         /* the scope's foot, over the soft keys */
+}
+
 /* a few seconds of a message at the bottom of the screen */
 void radio_ui_toast(const char *text)
 {
@@ -2354,6 +2387,7 @@ int radio_ui_layout(const char *text, char *result, int size)
         if (lv_screen_active() == screen)
             lv_screen_load(scr);
         lv_obj_delete(screen);
+        cp_sign = 0;                    /* went with it: cp_sign_poll's again */
     }
     screen = scr;
     setup_scope();
@@ -2987,14 +3021,7 @@ void radio_ui_update(void)
             menu_ui_note_in(t, radio_tx_refused_band ? UI_RED : UI_CYAN);
         }
     }
-    {                                   /* a code plug's locks not read at the start: nothing keys (cp_state.h) */
-        static int said;
-
-        if (!said && cp_state_trouble()) {
-            said = 1;
-            menu_ui_note_in(tr(STR_CP_HELD), UI_RED);
-        }
-    }
+    cp_sign_poll();                     /* a code plug's locks not read, or not saved */
     {                                   /* VOX turned itself OFF (radio.c: a cut, a refusal,
                                            Transmit OFF, no level from the DSP): why */
         static int vox_was;

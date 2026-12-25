@@ -45,6 +45,13 @@ int sim_shot(const char *name);         /* a PNG into the output folder: 0, or -
 /* the script's "fit" (fit.c): keys off the screen, texts covered; the
  * faults said on stdout, their number returned */
 int sim_fit(void);
+/* "fit text" too: a text cut off, by its own box or the one it is in */
+int sim_fit_text(void);
+/* the script's "cptexts [SHOT]" (cp_texts.c): every message of the code
+ * plug's, as long as it gets, in a note's box and on the CODE PLUG page
+ * (open it first), each checked with sim_fit_text; with SHOT, a picture of
+ * each, SHOT-NAME-note.png and SHOT-NAME-page.png */
+void sim_cp_texts(const char *shot);
 
 /* PNG of the frame buffer (png.c): 0, or -1 */
 int sim_png_write(const char *file, const uint16_t *fb, int w, int h);

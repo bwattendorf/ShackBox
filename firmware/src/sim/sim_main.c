@@ -244,6 +244,7 @@ static void fpga_started(int ours)
 /* app/main.c's card_poll(): the remote task's turn with the card */
 static void card_poll(void)
 {
+    cp_tune_watch();
     settings_poll();
     ids_poll();
     hs_card_poll();                     /* the hotspot map's STATIONS.CSV and LOOKUP.CSV, when asked (hs_card.h) */
@@ -619,6 +620,22 @@ int sim_command(char *line)
         return sim_shot(argv[1]);
     if (same_text(argv[0], "fit") && argc == 1) {     /* fit: the layout now checked (fit.c) */
         sim_fit();
+        return 0;
+    }
+    if (same_text(argv[0], "fit") && argc == 2 && same_text(argv[1], "text")) {
+        sim_fit_text();
+        return 0;
+    }
+    if (same_text(argv[0], "cptexts") && argc <= 2) {
+        sim_cp_texts(argc == 2 ? argv[1] : 0);
+        return 0;
+    }
+    if (same_text(argv[0], "card") && argc == 2) {    /* card gone: no write taken; card back */
+        static uint32_t dir;
+
+        if (!dir)
+            dir = ic705_dir;
+        ic705_dir = same_text(argv[1], "gone") ? 0 : dir;
         return 0;
     }
     if (same_text(argv[0], "utc") && argc == 3) {     /* utc 2026-12-16 14:46:55 */

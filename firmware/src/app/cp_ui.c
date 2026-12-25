@@ -4,6 +4,7 @@
 #include "task.h"
 #include "cp_card.h"
 #include "cp_list.h"
+#include "cp_state.h"
 #include "cp_tune.h"
 #include "cp_ui.h"
 #include "dig_ui.h"
@@ -41,7 +42,9 @@ static struct {
     int want;                           /* WANT_*: a channel asked for */
     int card_shown, pct_shown;
     struct sbx_cp_channel ch;           /* the channel picked last; ch.ch 0 none */
-    char note[160];                     /* the status line, when not the page's own */
+    char note[CP_UI_NOTE];                    /* the status line, when not the page's own */
+    TickType_t note_at;
+    int lock_says;                      /* STR_*: nothing keys, or the locks not saved; 0 */
     struct cp_unlock unlock;            /* UNLOCK touched once (cp_tune.h) */
 } u;
 
@@ -62,15 +65,18 @@ static const lv_buttonmatrix_ctrl_t kb_ctrl[] = {
     LV_BUTTONMATRIX_CTRL_CHECKED | 2, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 3,
 };
 
+#define NOTE_MS 8000                    /* a note, without a code plug: then the card's state again */
+
 /* anything but UNLOCK touched: its first touch forgotten */
 static void not_unlock(void)
 {
     memset(&u.unlock, 0, sizeof u.unlock);
 }
 
-static void say(const char *t)
+void cp_ui_note(const char *t)
 {
     lv_snprintf(u.note, sizeof u.note, "%s", t);
+    u.note_at = xTaskGetTickCount();
     u.dirty = 1;
 }
 
@@ -117,7 +123,7 @@ static void on_site(lv_event_t *e)
     (void)e;
     not_unlock();
     if (!u.ch.ch || !u.ch.site[0]) {
-        say(tr(STR_CP_NO_SITE));
+        cp_ui_note(tr(STR_CP_NO_SITE));
         return;
     }
     memset(&q, 0, sizeof q);
@@ -133,11 +139,11 @@ static void on_near(lv_event_t *e)
     (void)e;
     not_unlock();
     if (!gps.on) {
-        say(tr(STR_CP_GPS_OFF));
+        cp_ui_note(tr(STR_CP_GPS_OFF));
         return;
     }
     if (!gps.fix) {
-        say(tr(STR_CP_NO_FIX));
+        cp_ui_note(tr(STR_CP_NO_FIX));
         return;
     }
     memset(&q, 0, sizeof q);
@@ -174,40 +180,42 @@ static void on_more(lv_event_t *e)
  * the panel (cp_tune.h says which, and when that counts) */
 static void on_unlock(lv_event_t *e)
 {
-    char t[160];
+    char t[sizeof u.note];
     unsigned long lo, hi;
 
     (void)e;
     switch (cp_tune_unlock(&u.unlock, xTaskGetTickCount() * portTICK_PERIOD_MS, lv_port_hand())) {
     case CPU_NONE:
-        say(tr(STR_CP_NO_LOCK));
+        cp_ui_note(tr(STR_CP_NO_LOCK));
         break;
     case CPU_AGAIN:
         lo = u.unlock.lo;
         hi = u.unlock.hi;
         if (u.unlock.what == TXG_CP_U_CHANNEL)
             lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_CH), lo / 1000000, lo % 1000000 / 1000);
+        else if (u.unlock.what == TXG_CP_U_OLD)
+            lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_OLD), lo / 1000000, lo % 1000000 / 1000);
         else if (u.unlock.what == TXG_CP_U_ALL)
             lv_snprintf(t, sizeof t, "%s", tr(STR_CP_UNLOCK_ALL));
         else
             lv_snprintf(t, sizeof t, tr(STR_CP_UNLOCK_AGAIN), lo / 1000000, lo % 1000000 / 1000,
                         hi / 1000000, hi % 1000000 / 1000);
-        say(t);
+        cp_ui_note(t);
         break;
     case CPU_MORE:
         LOGI("code plug: a receive-only lock let go (UNLOCK), another there still");
-        say(tr(STR_CP_UNLOCK_MORE));
+        cp_ui_note(tr(STR_CP_UNLOCK_MORE));
         break;
     case CPU_BUSY:
-        say(tr(STR_CP_PICK_BUSY));
+        cp_ui_note(tr(STR_CP_PICK_BUSY));
         break;
     case CPU_HAND:
         LOGW("code plug: UNLOCK refused, not a touch on the radio's own screen");
-        say(tr(STR_CP_UNLOCK_HAND));
+        cp_ui_note(tr(STR_CP_UNLOCK_HAND));
         break;
     default:
         LOGI("code plug: a receive-only lock or channel let go (UNLOCK)");
-        say(tr(STR_CP_UNLOCKED));
+        cp_ui_note(tr(STR_CP_UNLOCKED));
         break;
     }
 }
@@ -346,7 +354,10 @@ void cp_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         u.row[i] = b;
         u.row_l[i] = clipped(b, 4, 2, LIST_W - 8, &ui_font_semi_12, UI_FG);
     }
-    u.status = clipped(root, LIST_X + 4, top + LIST_Y + ROWS * ROW_H + 4, LIST_W - 8, &ui_font_semi_12, UI_FG);
+    u.status = ui_text(root, &ui_font_semi_12, UI_FG, "");
+    lv_label_set_long_mode(u.status, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(u.status, LIST_W - 8);
+    lv_obj_set_pos(u.status, LIST_X + 4, top + LIST_Y + ROWS * ROW_H + 4);
     u.detail = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_label_set_long_mode(u.detail, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(u.detail, LIST_W - 8);
@@ -402,20 +413,23 @@ static void draw_rows(void)
     }
 }
 
-/* the card's state, else the list's, else the note */
+/* the note (what a touch did, or asks); else nothing keys, or the locks not
+ * saved; else the card's state, else the list's */
 static void draw_status(void)
 {
-    char t[120];
+    char t[sizeof u.note];
     int st = cp_card_state(), bad = 1;
 
-    if (st == CPC_NONE)
+    if (u.note[0])
+        lv_snprintf(t, sizeof t, "%s", u.note);
+    else if (u.lock_says)
+        lv_snprintf(t, sizeof t, "%s", tr_id(u.lock_says));
+    else if (st == CPC_NONE)
         lv_snprintf(t, sizeof t, "%s", tr(STR_CP_NO_FILE));
     else if (st == CPC_CHECKING)
         lv_snprintf(t, sizeof t, tr(STR_CP_CHECKING), cp_card_percent()), bad = 0;
     else if (st == CPC_BAD)
         lv_snprintf(t, sizeof t, tr(STR_CP_REFUSED), cp_card_why_text());
-    else if (u.note[0])
-        lv_snprintf(t, sizeof t, "%s", u.note);
     else if (u.asking || cp_list_state() == CPL_BUSY)
         lv_snprintf(t, sizeof t, "%s", tr(STR_CP_READING)), bad = 0;
     else if (u.have && !u.l.n)
@@ -428,7 +442,7 @@ static void draw_status(void)
 
 static void draw_detail(void)
 {
-    char t[120];
+    char t[CP_UI_NOTE];
 
     if (u.ch.ch)
         lv_snprintf(t, sizeof t, tr(STR_CP_PICKED), u.ch.ch, u.ch.name, u.ch.site[0] ? u.ch.site : "-",
@@ -436,6 +450,11 @@ static void draw_detail(void)
     else
         lv_snprintf(t, sizeof t, "%s", tr(STR_CP_NOTE));
     lv_label_set_text(u.detail, t);
+    lv_obj_update_layout(u.status);     /* more than a line of status: in the detail's place */
+    if (lv_obj_get_height(u.status) > ui_font_semi_12.line_height)
+        lv_obj_add_flag(u.detail, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_remove_flag(u.detail, LV_OBJ_FLAG_HIDDEN);
 }
 
 /* ", " and @b after what @t holds */
@@ -449,7 +468,7 @@ static void join(char *t, int size, const char *b)
 /* a channel's answer: picked, the radio set to it (cp_tune.h), said */
 static void picked(const struct sbx_cp_channel *c)
 {
-    char t[sizeof u.note], parts[100] = "";
+    char t[sizeof u.note], parts[200] = "";
     unsigned ns = 0;
     int n;
 
@@ -460,9 +479,11 @@ static void picked(const struct sbx_cp_channel *c)
             lv_snprintf(t, sizeof t, "%s", tr(STR_CP_TRANSMITTING));
         else if (n == -3)
             lv_snprintf(t, sizeof t, "%s", tr(STR_CP_PICK_BUSY));
+        else if (n == -4)
+            lv_snprintf(t, sizeof t, tr(STR_CP_FULL), TXG_CP_LOCKS);
         else
             lv_snprintf(t, sizeof t, tr(STR_CP_CANNOT_TUNE), c->ch, c->name);
-        say(t);
+        cp_ui_note(t);
         menu_ui_note(t);
         return;
     }
@@ -492,17 +513,26 @@ static void picked(const struct sbx_cp_channel *c)
         n = lv_strlen(t);
         lv_snprintf(t + n, sizeof t - n, "%s", tr(STR_CP_STILL));
     }
-    say(t);
+    cp_ui_note(t);
     menu_ui_note(t);
 }
 
 void cp_ui_update(void)
 {
-    int st, card;
+    int st, card, says;
 
     if (!u.built)
         return;
     card = cp_card_state();
+    says = tx_guard_cp_held() ? STR_CP_HELD : cp_state_unsaved() ? STR_CP_UNSAVED : 0;
+    if (says != u.lock_says) {
+        u.lock_says = says;
+        u.dirty = 1;
+    }
+    if (u.note[0] && (card != CPC_READY || says) && xTaskGetTickCount() - u.note_at > pdMS_TO_TICKS(NOTE_MS)) {
+        u.note[0] = 0;
+        u.dirty = 1;
+    }
     if (card != u.card_shown || (card == CPC_CHECKING && cp_card_percent() != u.pct_shown)) {
         if (card == CPC_READY && u.card_shown != CPC_READY)
             show(&u.q);                 /* a code plug now: the list asked again */
@@ -541,7 +571,7 @@ void cp_ui_update(void)
         }
         u.want = WANT_NONE;
         if (st == CPL_FAULT)
-            say(tr(STR_CP_CARD_ERROR));
+            cp_ui_note(tr(STR_CP_CARD_ERROR));
         u.dirty = 1;
     }
     if (u.dirty) {

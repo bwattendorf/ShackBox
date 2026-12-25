@@ -27,5 +27,9 @@ void cp_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void cp_ui_update(void);                /* often, while the page is open */
 void cp_ui_closed(void);                /* the page's @root deleted */
 void cp_ui_dial(int steps);             /* MULTI: the row picked */
+/* @t under the list, in the place of the status and the channel: up to
+ * CP_UI_NOTE - 1 bytes, three lines */
+#define CP_UI_NOTE 320
+void cp_ui_note(const char *t);
 
 #endif

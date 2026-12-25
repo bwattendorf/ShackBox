@@ -121,6 +121,9 @@
 #define TOP      23                     /* under the status bar */
 #define BAR_H    22                     /* the title bar */
 #define NOTE_MS  1500
+#define NOTE_LONG_MS 7000               /* one of more than a line: time to read it */
+#define NOTE_W   280
+#define NOTE_WIDE 440
 
 /* ------------------------------------------------------------ the tiles' pictures */
 
@@ -807,7 +810,7 @@ static struct {
 } pg;
 
 static lv_obj_t *note;
-static TickType_t note_at;
+static TickType_t note_at, note_for;
 
 void menu_ui_note(const char *t)
 {
@@ -818,9 +821,19 @@ void menu_ui_note_in(const char *t, uint32_t colour)
 {
     if (note)
         lv_obj_delete(note);
-    note = ui_box(lv_layer_top(), 0, 0, 280, 44);
+    note = ui_box(lv_layer_top(), 0, 0, NOTE_W, 44);
     ui_panel_style(note, 8, UI_PANEL, UI_PANEL_HI, colour);
     lv_obj_t *l = ui_text(note, &ui_font_bold_16, UI_FG, t);
+    note_for = pdMS_TO_TICKS(NOTE_MS);
+    lv_obj_update_layout(note);
+    if (lv_obj_get_width(l) > NOTE_W - 16) {    /* too long for a line of it: a wider box, as many as it takes */
+        lv_obj_set_width(l, NOTE_WIDE - 20);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_update_layout(note);
+        lv_obj_set_size(note, NOTE_WIDE, lv_obj_get_height(l) + 20 > 44 ? lv_obj_get_height(l) + 20 : 44);
+        note_for = pdMS_TO_TICKS(NOTE_LONG_MS);
+    }
     lv_obj_center(l);
     lv_obj_align(note, LV_ALIGN_CENTER, 0, 0);
     note_at = xTaskGetTickCount();
@@ -3112,7 +3125,7 @@ void menu_ui_update(int dv)
         asked = 0;
         open_asked((enum page)((a - 1) & 0xFF), (a - 1) >> 8);
     }
-    if (note && xTaskGetTickCount() - note_at > pdMS_TO_TICKS(NOTE_MS)) {
+    if (note && xTaskGetTickCount() - note_at > note_for) {
         lv_obj_delete(note);
         note = 0;
     }
