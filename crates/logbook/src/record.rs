@@ -346,7 +346,7 @@ pub fn within_30_min(d1: u32, t1: u32, d2: u32, t2: u32) -> bool {
 }
 
 /// The four classes a mode falls in, wider than [`crate::ModeGroup`].
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum ModeClass {
     Cw,
     /// Voice: SSB, AM, FM and every digital-voice submode.
@@ -354,6 +354,7 @@ pub enum ModeClass {
     /// Picture: SSTV, FAX, ATV.
     Image,
     /// Everything else (FT8, RTTY, PSK, packet ...).
+    #[default]
     Data,
 }
 
