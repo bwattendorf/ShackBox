@@ -197,6 +197,11 @@ int xara_tx_locked(void)
     return gen_tx_locked(GEN_TX_XARA);
 }
 
+int xara_tx_sound_built(void)
+{
+    return TX_AUDIO_ARM_ENABLED;
+}
+
 int xara_tx_frames(void)
 {
     return x.frames;

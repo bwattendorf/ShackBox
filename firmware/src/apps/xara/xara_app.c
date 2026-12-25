@@ -220,7 +220,7 @@ static int cmd_xara(int argc, char **argv)
         (unsigned long)s.heap_peak, (unsigned long)s.stack_free);
     say("  transmit: %s, %s%s; frames %d, underruns %d\n", tx_guard_enabled() ? "ON" : "OFF",
         xara_tx_locked() ? "locked (GEN_TX_BENCH_XARA 0)" : "unlocked",
-        TX_AUDIO_ARM_ENABLED ? "" : ", the ARM's audio compiled off (TX_AUDIO_ARM_ENABLED 0)",
+        xara_tx_sound_built() ? "" : ", the ARM's audio compiled off (TX_AUDIO_ARM_ENABLED 0)",
         xara_tx_frames(), xara_tx_underruns());
     if (b.asked && !b.done)
         say("  bench: running\n");

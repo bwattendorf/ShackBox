@@ -22,7 +22,7 @@ FOX_PAGE := apps/fox/fox_app.c apps/fox/fox_ui.c apps/fox/fox_card.c apps/fox/fo
             app/aprs_view.c app/maiden.c app/recfile.c
 
 SAT_PAGE := apps/sat/sat_app.c apps/sat/sat_ui.c apps/sat/sat_trk.c apps/sat/sat_list.c apps/sat/sat_look.c \
-            apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c
+            apps/sat/sat_math.c apps/sat/sat_sgp4.c apps/sat/sat_sky.c apps/sat/sat_tune.c app/maiden.c app/civil.c
 SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
 
 # the side tone and the paddle (app/morse_play.c) are ShackBox's too: the start-up greeting

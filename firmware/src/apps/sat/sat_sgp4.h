@@ -16,10 +16,9 @@
 #define SAT_SGP4_H
 
 #include <stdint.h>
+#include "civil.h"
 
 /* --- dates --- */
-/* days from 1970-01-01 to a Gregorian date */
-int64_t sat_days_from_civil(int y, int m, int d);
 /* the Greenwich mean sidereal time (IAU 1982), radians 0..2 pi, at a
  * Julian date (UT1 = UTC here) or at Unix milliseconds */
 double sat_gmst_jd(double jd);

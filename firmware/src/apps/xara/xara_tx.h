@@ -56,6 +56,7 @@ int xara_tx_on_air(void);               /* a frame asked for or on the air */
 int xara_tx_failed(void);               /* a frame refused, cut or stopped: end the session (taken: 0 after) */
 int xara_tx_why(void);                  /* the last refusal (TXG_*), TXG_OK none */
 int xara_tx_locked(void);               /* its bench switch (or the console) still locks it */
+int xara_tx_sound_built(void);          /* the ARM's transmit audio is compiled in (TX_AUDIO_ARM_ENABLED) */
 int xara_tx_frames(void);               /* frames asked for this session */
 int xara_tx_underruns(void);            /* samples gen_tx wanted before the ring had them */
 

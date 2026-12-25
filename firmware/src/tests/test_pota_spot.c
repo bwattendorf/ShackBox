@@ -8,8 +8,7 @@
 #include "lib.h"
 #include "../app/pota.c"
 #include "../app/pota_spot.c"
-#include "../apps/sat/sat_math.c"
-#include "../apps/sat/sat_sgp4.c"
+#include "../app/civil.c"
 
 /* -- the radio, as pota_tune.c sees it: a request recorded; every way to
  * transmit counted, and each must stay at none */

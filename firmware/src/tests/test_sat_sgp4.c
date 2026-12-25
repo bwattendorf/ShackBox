@@ -10,6 +10,7 @@
 #include <string.h>
 #include "host.h"
 #include "../apps/sat/sat_math.c"
+#include "../app/civil.c"
 #include "../apps/sat/sat_sgp4.c"
 #include "../apps/sat/sat_look.c"
 
