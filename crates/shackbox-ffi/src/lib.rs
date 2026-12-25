@@ -16,6 +16,7 @@
 
 extern crate alloc;
 
+pub mod announce_if;
 pub mod aprsfreq_if;
 pub mod aprsmsg_if;
 pub mod ardop_if;
@@ -716,6 +717,7 @@ mod abi_guard {
             include_str!("cardcheck_if.rs"),
             include_str!("codeplug_if.rs"),
             include_str!("wwv_if.rs"),
+            include_str!("announce_if.rs"),
         ];
         let mut sig = String::new();
         let mut in_sig = false;
@@ -829,6 +831,7 @@ mod abi_guard {
             include_str!("../include/shackbox_msk144.h"),
             include_str!("../include/shackbox_iax2.h"),
             include_str!("../include/shackbox_cardcheck.h"),
+            include_str!("../include/shackbox_announce.h"),
         ];
         for line in hs
             .iter()

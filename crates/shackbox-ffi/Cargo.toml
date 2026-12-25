@@ -103,3 +103,4 @@ iax2 = { path = "../iax2" }
 cardcheck = { path = "../cardcheck" }
 wwv = { path = "../wwv" }
 ale = { path = "../ale" }
+announce = { path = "../announce" }
