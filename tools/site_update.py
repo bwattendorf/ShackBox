@@ -32,6 +32,11 @@ changed in place (remove the old folder on purpose first).
 --sign PROGRAM: the shackbox-sign to run (default target/release/shackbox-sign;
 `cargo build --release -p shackbox-sign` makes it).
 
+--prev MANIFEST: the previously published MANIFEST.TXT (or its folder). The
+release number must go up with every release, so --seq is refused if it is
+not higher than the published one (the channel folder's own manifest is
+checked too). Omit --prev only for a first release or a deliberate downgrade.
+
 Exit status: 0 laid out, 1 usage, 2 refused (nothing written).
 """
 import argparse
@@ -63,10 +68,39 @@ def main(argv=None):
     ap.add_argument("--firmware", default=str(TOP / "firmware"), help="the firmware tree whose tools/release.py checks")
     ap.add_argument("--sign", default=str(TOP / "target" / "release" / "shackbox-sign"),
                     help="the shackbox-sign program")
+    ap.add_argument("--prev", help="the previously published MANIFEST.TXT (or its folder): --seq must be higher")
     a = ap.parse_args(argv)
     if a.seq < 1 or a.min_seq < 0 or a.min_seq > a.seq:
         print("site_update: --seq must be 1 or more and --min-seq from 0 to --seq", file=sys.stderr)
         return 1
+    # The release number must go up over anything already published (L1): a
+    # re-used or lower seq reads to the radio as "same/older" and needs the
+    # operator's explicit consent, so catch it here instead. Checks the
+    # channel folder's own manifest (an in-place replace) and, for the
+    # normal move-aside flow, a --prev manifest.
+    out = Path(a.out) / a.channel
+    for label, where in (("the one in %s" % out, out / "MANIFEST.TXT"), ("--prev", Path(a.prev) if a.prev else None)):
+        if where is None:
+            continue
+        if where.is_dir():
+            where = where / "MANIFEST.TXT"
+        if not where.is_file():
+            if label == "--prev":
+                print("site_update: --prev %s is not a manifest" % a.prev, file=sys.stderr)
+                return 1
+            continue
+        prev_seq = None
+        for line in where.read_text(errors="replace").splitlines():
+            if line.startswith("seq "):
+                try:
+                    prev_seq = int(line[4:])
+                except ValueError:
+                    prev_seq = None
+                break
+        if prev_seq is not None and a.seq <= prev_seq:
+            print("site_update: refused, nothing written: --seq %d is not higher than %s (seq %d); "
+                  "each release's number must go up" % (a.seq, label, prev_seq), file=sys.stderr)
+            return 2
     sign = Path(a.sign)
     if not sign.is_file():
         print("site_update: no %s (cargo build --release -p shackbox-sign)" % sign, file=sys.stderr)
@@ -82,7 +116,6 @@ def main(argv=None):
     if missing:
         print("site_update: refused, nothing written: missing %s" % ", ".join(missing), file=sys.stderr)
         return 2
-    out = Path(a.out) / a.channel
     if out.exists() and any(out.iterdir()):
         print("site_update: refused: %s is not empty (a published release is never changed in place)" % out,
               file=sys.stderr)
