@@ -2509,7 +2509,7 @@ const char lang_en_pool[] =
     "The card could not be read." "\0"
     "%d repeaters along a %d-point %s, %u km" "\0"
     "within %s of the route; %d matched, %d lines skipped" "\0"
-    "Listening to %s on %u.%03u MHz %s" "\0"
+    "Listening to %s\non %u.%03u MHz %s" "\0"
     "The receiver cannot tune that." "\0"
     "CONT" "\0"
     "SERVER" "\0"

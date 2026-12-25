@@ -6212,7 +6212,7 @@ enum str_id {
 #define STR_ROUTE_ERROR_EN "The card could not be read."
 #define STR_ROUTE_SUMMARY_EN "%d repeaters along a %d-point %s, %u km"
 #define STR_ROUTE_WITHIN_EN "within %s of the route; %d matched, %d lines skipped"
-#define STR_ROUTE_TUNED_EN "Listening to %s on %u.%03u MHz %s"
+#define STR_ROUTE_TUNED_EN "Listening to %s\non %u.%03u MHz %s"
 #define STR_ROUTE_CANNOT_TUNE_EN "The receiver cannot tune that."
 #define STR_DXC_BAND_EN "BAND"
 #define STR_DXC_MODE_EN "MODE"
