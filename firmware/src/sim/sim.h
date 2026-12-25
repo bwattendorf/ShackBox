@@ -46,6 +46,7 @@ int sim_shot(const char *name);         /* a PNG into the output folder: 0, or -
 /* the script's "fit" (fit.c): keys off the screen, texts covered; the
  * faults said on stdout, their number returned */
 int sim_fit(void);
+int sim_fit_all(void);                  /* fit.c: every object, for a flat card-app screen */
 
 /* both simulators' (sim_common.c) */
 extern char sim_out[512];               /* where the shots go */

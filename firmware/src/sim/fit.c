@@ -1,5 +1,5 @@
 /* The script's "fit" (sim.h): what is on the screen now, checked for
- * three layout faults the eye catches on the radio, so a test can catch
+ * four layout faults the eye catches on the radio, so a test can catch
  * them on the PC first:
  *
  *   off screen  a key (a clickable object) not wholly on the 480 x 272
@@ -14,19 +14,84 @@
  *               one's height or more up and down (texts on lines next to
  *               each other only touch: their boxes take in the line
  *               spacing) (SCANNER's "Nothing heard" and its file's line,
- *               2026-12-22).
+ *               2026-12-22);
+ *   too wide    a caption that sizes to its own text (a key or button
+ *               label, not a set width) wider than the styled box it sits
+ *               in, so it spills over the box's edges, measured with the
+ *               font's own glyph widths (NAVTEX/SSTV "AUTO SAVE", WEFAX
+ *               "NEW CHART"/"SLANT AUTO"; see too_wide below; 2026-12-25).
  *
  * The page or panel opened last (the screen's last visible child: what
  * lies under it is not seen) and the top layer (the popups), visible
  * objects only. Each fault is a line "fit: off screen ...", "fit:
- * covered ..." or "fit: over text ..."; then "fit: N faults". */
+ * covered ...", "fit: over text ..." or "fit: too wide ..."; then
+ * "fit: N faults". */
 #include <stdio.h>
+#include <string.h>
 #include "lvgl.h"
 #include "sim.h"
 
 #define FIT_MIN 3
 
 static int faults;
+
+/* the widest hard line of @txt (split on '\n') in @font, real glyph widths */
+static int line_width(const char *txt, const lv_font_t *font, int32_t ls)
+{
+    int32_t best = 0;
+
+    for (const char *p = txt; *p;) {
+        const char *nl = strchr(p, '\n');
+        uint32_t len = nl ? (uint32_t)(nl - p) : (uint32_t)strlen(p);
+        int32_t w = lv_text_get_width(p, len, font, ls);
+
+        if (w > best)
+            best = w;
+        if (!nl)
+            break;
+        p = nl + 1;
+    }
+    return (int)best;
+}
+
+/* a styled box that holds a caption: a button, a key or a tile (a visible
+ * fill or border), not the screen or a see-through layout group */
+static int holds_caption(lv_obj_t *o)
+{
+    return o && o != lv_screen_active() && o != lv_layer_top() &&
+           (lv_obj_get_style_bg_opa(o, LV_PART_MAIN) > LV_OPA_TRANSP ||
+            lv_obj_get_style_border_width(o, LV_PART_MAIN) > 0);
+}
+
+/* A caption whose real text (the font's own glyph widths) is wider than the
+ * box it sits in (fit.c's head, "too wide"): a key or button label that
+ * sizes to its own text (not a set width) placed in a styled box that is
+ * narrower than the text, so it spills over the box's edges on the radio
+ * (NAVTEX/SSTV "AUTO SAVE" in a 64 px key; WEFAX "NEW CHART"/"SLANT AUTO" in
+ * an 88 px button; SSTV's "TX locked (bench first)"). A label of a set
+ * width (a list cell, a help line) is left to the covered and over-text
+ * checks, so a cell meant to clip long names is not called a fault. */
+static int too_wide(lv_obj_t *o)
+{
+    const char *txt;
+    const lv_font_t *font;
+    int32_t ls;
+    lv_obj_t *p;
+
+    if (!lv_obj_check_type(o, &lv_label_class))
+        return 0;
+    txt = lv_label_get_text(o);
+    if (!txt[0])
+        return 0;
+    if (lv_obj_get_style_width(o, LV_PART_MAIN) != LV_SIZE_CONTENT)
+        return 0;                       /* a set width: not a sizes-to-text caption */
+    p = lv_obj_get_parent(o);
+    if (!holds_caption(p))
+        return 0;
+    font = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+    ls = lv_obj_get_style_text_letter_space(o, LV_PART_MAIN);
+    return line_width(txt, font, ls) > (int)lv_obj_get_width(p);
+}
 
 static const char *text_of(lv_obj_t *o)
 {
@@ -87,6 +152,10 @@ static void check(lv_obj_t *parent, uint32_t i)
         say_area("off screen", c, &a);
         faults++;
     }
+    if (too_wide(c)) {
+        say_area("too wide", c, &a);
+        faults++;
+    }
     if (has_text(c))
         for (uint32_t j = i + 1; j < n; j++) {
             lv_obj_t *s = lv_obj_get_child(parent, (int32_t)j);
@@ -127,6 +196,22 @@ int sim_fit(void)
             check(scr, (uint32_t)i);    /* the page opened last */
             break;
         }
+    walk(lv_layer_top());
+    printf("fit: %d faults\n", faults);
+    return faults;
+}
+
+/* Every visible object of the screen, not just the page opened last: for a
+ * card app that draws straight on the screen (a receive-only app on the
+ * kit, apps/rxkit/rx_ui.c) rather than inside one page object, where every
+ * widget is a direct child of the screen and nothing lies under anything.
+ * The label-fit host test (tools/test_label_fit.py) uses it; sim_fit stays
+ * for ShackBox's own stacked pages. */
+int sim_fit_all(void)
+{
+    lv_refr_now(0);
+    faults = 0;
+    walk(lv_screen_active());
     walk(lv_layer_top());
     printf("fit: %d faults\n", faults);
     return faults;

@@ -189,7 +189,7 @@ static void gui_build(lv_obj_t *scr)
         u.spot[i] = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_FG, 298, 52 + i * 19, 176);
     u.note = rx_ui_label(scr, &lv_font_montserrat_14, RX_UI_AMBER, 8, 206, 464);
     rx_ui_keys(scr, key_names, K_N, on_key, u.keys);
-    lv_label_set_text(u.note, "Receive only. Tune a CW band in CW or USB; NEXT shows where to tune.");
+    lv_label_set_text(u.note, "Receive only. Tune a CW band in CW/USB; NEXT shows where.");
 }
 
 /* "14.025.30" for @hz, "" for 0 */
@@ -223,9 +223,8 @@ static void gui_tick(void)
                 rx.mode == KIT_CW ? "CW" : rx.mode == KIT_CWR ? "CW-R" : rx.mode == KIT_USB ? "USB"
                 : rx.mode == KIT_LSB ? "LSB" : "not CW/SSB");
     lv_label_set_text(u.dial, t);
-    lv_snprintf(t, sizeof t, "Signals %d   Spots %lu   Alerts %lu   Watch %d call%s%s   %lu s heard", v.n_chan,
-                (unsigned long)v.spots, (unsigned long)v.alerts, v.watch, v.watch == 1 ? "" : "s",
-                watch_found ? "" : " (no SKIMCALL.TXT)", (unsigned long)(v.audio_ms / 1000u));
+    lv_snprintf(t, sizeof t, "Signals %d  Spots %lu  Alerts %lu  Watch %d  %lu s heard", v.n_chan,
+                (unsigned long)v.spots, (unsigned long)v.alerts, v.watch, (unsigned long)(v.audio_ms / 1000u));
     lv_label_set_text(u.counts, t);
     for (int i = 0; i < CHAN_LINES; i++) {
         if (i < v.n_chan) {
@@ -260,7 +259,7 @@ static void gui_tick(void)
         u.next_seen = nn;
         if (nl.call[0]) {
             freq_text(f, sizeof f, skim_run_rf(rx.hz, rx.mode, rx.cw_pitch, nl.offset_dhz));
-            lv_snprintf(t, sizeof t, "NEXT: %s at %s (%ld Hz), %ld dB, %u wpm: tune there", nl.call, f,
+            lv_snprintf(t, sizeof t, "NEXT: %s at %s (%ld Hz), %ld dB, %u wpm", nl.call, f,
                         (long)((nl.offset_dhz + 5) / 10), (long)(nl.snr_ddb / 10), (unsigned)((nl.wpm_x10 + 5) / 10));
         } else {
             lv_snprintf(t, sizeof t, "NEXT: nothing spotted yet");
@@ -271,6 +270,9 @@ static void gui_tick(void)
         lv_snprintf(t, sizeof t, "ALERT: %s (watch list) at %s, %ld dB", v.last_alert.call, f,
                     (long)(v.last_alert.snr_ddb / 10));
         lv_label_set_text(u.note, t);
+    } else {                            /* the tip, and whether the watch list was found */
+        lv_label_set_text(u.note, watch_found ? "Receive only. Tune a CW band in CW/USB; NEXT shows where."
+                                              : "Receive only. No SKIMCALL.TXT (watch list) on the card.");
     }
 }
 

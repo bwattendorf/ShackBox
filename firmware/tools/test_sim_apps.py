@@ -104,10 +104,11 @@ def one(app, sims, out, san):
     script = REPO / "sim" / "scripts" / ("app_%s.txt" % app.lower())
     if not ok(script.exists(), "%s: has a script (%s)" % (app, script.name)):
         return
-    # every picture of the script: nothing off the screen, no text over text.
-    # "covered" is not a fault here: a reader, a keyboard or a note opened over
-    # the page is what many of them show (the page as it opens is held to it,
-    # above)
+    # every picture of the script: nothing off the screen, no text over text,
+    # no caption too wide for its key (src/sim/fit.c), so a caption the app
+    # only shows at run time is caught too. "covered" is not a fault here: a
+    # reader, a keyboard or a note opened over the page is what many of them
+    # show (the page as it opens is held to it, above)
     lines, want = [], []
     for line in script.read_text().splitlines():
         m = re.match(r"shot (\S+)", line)
@@ -119,7 +120,7 @@ def one(app, sims, out, san):
     fitted.write_text("\n".join(lines) + "\n")
     rc, text = run(str(sim), out, fitted, script_args(script))
     for n, said in re.findall(r"^at (\S+)$\n((?:(?!at ).*\n)*)", text, re.M):
-        what = "off screen" if n in CROWDED else "off screen|over text"
+        what = "off screen|too wide" if n in CROWDED else "off screen|over text|too wide"
         bad = re.findall(r"^fit: (?:" + what + r").*(?:\n^fit:   and .*)?", said, re.M)
         ok(re.search(r"^fit: \d+ faults$", said, re.M) and not bad, "%s: %s laid out: %s" % (app, n, "; ".join(bad)))
     ok(len(re.findall(r"^at \S+$", text, re.M)) == len(want), "%s: each picture's layout looked at" % app)
