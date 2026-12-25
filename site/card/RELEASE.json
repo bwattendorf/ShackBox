@@ -3,8 +3,8 @@
   "tag": "v0.6.0-beta.3",
   "zip": {
     "name": "ShackBox-0.6.0-beta.3.zip",
-    "bytes": 5048337,
-    "sha256": "7ee9b7d999b29eef2b47d685fbf231e36b3bce257deb859b956206712febba06",
+    "bytes": 5048531,
+    "sha256": "9c70121ea120e8a7b479933b8f4b6344b2ff75a0315313b87cbc68e48023ea39",
     "url": "https://github.com/bwattendorf/ShackBox/releases/download/v0.6.0-beta.3/ShackBox-0.6.0-beta.3.zip",
     "page": "https://github.com/bwattendorf/ShackBox/releases/tag/v0.6.0-beta.3"
   },
