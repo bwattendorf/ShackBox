@@ -172,9 +172,11 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_MORSE), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_PRESETS), 34); /* and PRESETS' */
     CHECK_EQ(menu_nav_back(P_PRESETS), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_WEATHER), 35); /* and WEATHER's, the last */
+    CHECK_EQ(menu_nav_back_row(P_WEATHER), 35); /* and WEATHER's */
     CHECK_EQ(menu_nav_back(P_WEATHER), P_DIGI);
-    CHECK_EQ(MENU_DIGI_N, 36);
+    CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's, the last */
+    CHECK_EQ(menu_nav_back(P_JS8), P_DIGI);
+    CHECK_EQ(MENU_DIGI_N, 37);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DVM);         /* dPMR: SET > DV MODES's last row */
     CHECK_EQ(menu_nav_back(P_DVM), P_SET);
     CHECK_EQ(menu_nav_back_row(P_WORLD), -1);       /* to the radio: no list */
@@ -199,6 +201,20 @@ static void back_to_menu3(void)
         if (menu_nav_back((enum page)p) != P_DIGI)
             CHECK_EQ(menu_nav_back_via((enum page)p, P_MENU3), menu_nav_back((enum page)p));
     CHECK_STR(menu_nav_name(P_MENU3), "MENU 3");
+}
+
+/* MENU 1's VOICE tile opens DIGITAL's VOICE MEM (the voice memories: REC
+ * MIC and SEND, stock's TX voice memories' place): EXIT goes back to MENU
+ * 1, not to DIGITAL, as MENU 3's tiles go back to MENU 3 */
+static void back_to_menu1(void)
+{
+    CHECK_EQ(menu_nav_back(P_VMEM), P_DIGI);
+    CHECK_EQ(menu_nav_back_via(P_VMEM, P_MENU1), P_MENU1);
+    CHECK_EQ(menu_nav_back_via(P_VMEM, P_MENU2), P_MENU2);
+    CHECK_EQ(menu_nav_back_via(P_VMEM, P_NONE), P_DIGI);
+    for (int p = P_NONE; p < P_N; p++)          /* the others: as they always were */
+        if (menu_nav_back((enum page)p) != P_DIGI)
+            CHECK_EQ(menu_nav_back_via((enum page)p, P_MENU1), menu_nav_back((enum page)p));
 }
 
 static void names(void)
@@ -318,6 +334,8 @@ static void digital_tiles(void)
     CHECK_EQ(menu_nav_digi_page(P_FT8), 0);             /* the decoders first */
     CHECK_EQ(menu_nav_digi_page(P_KEYER), MENU_DIGI_PAGES - 1);   /* KEYER: two touches from DIGITAL */
     CHECK_STR(tr_id(menu_digi_groups[0]), "Decoders");
+    CHECK_EQ(menu_digi_tiles[3][6], P_JS8);             /* JS8: Tools, its first free tile (12-24) */
+    CHECK_STR(menu_nav_name(P_JS8), "JS8");
 }
 
 /* the console's `ui open NAME`: every page by the name `ui page` gives
@@ -493,6 +511,7 @@ int main(void)
     names();
     digital_tiles();
     back_to_menu3();
+    back_to_menu1();
     open_by_name();
     band_plan_row();
     af_knob_is_the_radios();

@@ -11,6 +11,7 @@ name = "shackbox_modes"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+bugreport = { path = "../bugreport" }
 aprs = { path = "../aprs" }
 cw = { path = "../cw" }
 morse_trainer = { path = "../morse_trainer" }
@@ -20,6 +21,7 @@ fst4w = { path = "../fst4w" }
 marschat = { path = "../marschat" }
 vara = { path = "../vara" }
 ft8 = { path = "../ft8" }
+js8 = { path = "../js8" }
 ax25link = { path = "../ax25link" }
 logbook = { path = "../logbook" }
 pota = { path = "../pota" }
@@ -80,6 +82,7 @@ civ = { path = "../civ" }
 dpmr = { path = "../dpmr" }
 crossmode = { path = "../crossmode" }
 dvdir = { path = "../dvdir" }
+codeplug = { path = "../codeplug" }
 winlink = { path = "../winlink" }
 hamclock = { path = "../hamclock" }
 weather = { path = "../weather" }
@@ -95,3 +98,5 @@ msk144 = { path = "../msk144" }
 p25p2 = { path = "../p25p2" }
 libm = "0.2"
 heardmap = { path = "../heardmap" }
+iax2 = { path = "../iax2" }
+cardcheck = { path = "../cardcheck" }

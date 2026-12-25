@@ -1,9 +1,10 @@
 /* remote/transfer.c's put on card images in RAM (mkfs.vfat, FAT16 and
- * FAT32), as the console runs it: a BOOT.BIN or APP.BIN bigger than the
- * staging area (beta.2's APP.BIN is 1698496 bytes, STAGE_MAX 1572864)
- * goes to the card a piece at a time and replaces the old file only if
- * its header and CRCs are right; a bad one leaves the old file and no
- * clusters behind. Then a power cut at each card write of a big APP.BIN
+ * FAT32), as the console runs it: an APP.BIN bigger than the staging
+ * area (beta.2's APP.BIN is 1698496 bytes, STAGE_MAX 1572864) goes to the
+ * card a piece at a time and replaces the old file only if its header and
+ * CRCs are right; a bad one leaves the old file and no clusters behind; a
+ * BOOT.BIN bigger than restart.c reads (stage_mem.h BOOT_FILE_MAX) is
+ * refused. Then a power cut at each card write of a big APP.BIN
  * put: a valid APP.BIN (the old or the new) is on the card after every
  * one. Then a card write error at each write after the new entry's,
  * as the old file's clusters are given back: the new file is whole and
@@ -31,6 +32,15 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
 #undef STAGE
 #define STAGE stage
 
+/* the room put has in it (include/stage_mem.h STAGE_ROOM) and the running
+ * program's buffers there (STAGE_MEM_LO..STAGE_MEM_HI): BOOT.BIN's, all of
+ * it and none, unless a test says APP.BIN's (test_room) */
+static uint32_t room = STAGE_MAX, mem_lo, mem_hi;
+#define STAGE_ROOM   room
+#define STAGE_MEM_LO mem_lo
+#define STAGE_MEM_HI mem_hi
+#include "stage_mem.h"
+
 /* one of Icom's files' SHA-256, in transfer.c's list for this test only:
  * the test's own text (make_text(.., 20000, 99)), as no Icom file may be
  * here; the real ones are tools/release.py's (test_release.py checks) */
@@ -45,6 +55,11 @@ static uint8_t stage[STAGE_MAX] __attribute__((aligned(4)));
  * not used here (load, shot) */
 #pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
+/* what it keeps past the staging area (transfer.c KEPT_LO..KEPT_HI):
+ * BOOT.BIN's, nothing, unless a test says APP.BIN's (test_kept) */
+static uint32_t kept_lo, kept_hi;
+#define KEPT_LO kept_lo
+#define KEPT_HI kept_hi
 #include "../remote/transfer.c"
 
 /* remote/guard.c (upstream's ee4b374): the radio receiving here; the
@@ -373,11 +388,18 @@ static void test_volume(const char *file, const char *mkfs, int kbytes)
     CHECK_EQ(free_now(), free0);
     CHECK(fsck(file));
 
-    /* BOOT.BIN the same way (below BOOT_MAX) */
+    /* a BOOT.BIN this big (below BOOT_MAX, but past what restart.c reads,
+     * stage_mem.h BOOT_FILE_MAX): refused before "ready", nothing taken */
     make_prog(bad, BIG, 0x20100000, 7);
     put("BOOT.BIN", bad, BIG, 0);
-    CHECK(host_text_has("ok BOOT.BIN 1698496 bytes written"));
-    CHECK(card_holds("BOOT.BIN", bad, BIG));
+    CHECK(host_text_has("error: BOOT.BIN: 1698496 bytes; it takes at most 786432"));
+    CHECK(!host_text_has("ready"));
+    CHECK_EQ(feed_left, BIG);
+    {
+        uint32_t c, sz;
+
+        CHECK(fat_find_in(ic705_dir, "BOOT.BIN", 0, &c, &sz) != 0);     /* none made */
+    }
     CHECK(fsck(file));
 
     /* a power cut at each card write of a big APP.BIN put (file_b on the
@@ -1424,8 +1446,223 @@ static void test_get(const char *file, const char *mkfs, int kbytes)
     restart();
 }
 
+/* ------------------- APP.BIN's room: USB's window (include/stage_mem.h) */
+
+#define APP_ROOM STAGE_USB_SIZE         /* 786432: then APP.BIN's buffers */
+#define MID      1000000u               /* past APP.BIN's room, within BOOT.BIN's */
+#define GUARD    0xA5
+
+/* the staging area past APP.BIN's room: its buffers there (FT8's ring,
+ * RECORD's), which put must never write */
+static void guard_set(void)
+{
+    memset(stage + APP_ROOM, GUARD, STAGE_MAX - APP_ROOM);
+}
+
+static int guard_whole(void)
+{
+    for (uint32_t i = APP_ROOM; i < STAGE_MAX; i++)
+        if (stage[i] != GUARD)
+            return 0;
+    return 1;
+}
+
+static void test_room(const char *file, const char *mkfs, int kbytes)
+{
+    char a0[16] = "20900000", a1[16] = "1000", a2[16] = "0";
+    char *load_argv[] = { a0, a1, a2 };
+    uint32_t d;
+
+    restart();
+    if (!make_image(file, mkfs, kbytes)) {
+        CHECK(!"mkfs.vfat made an image");
+        return;
+    }
+    CHECK_EQ(fat_mount(), 0);
+    CHECK_EQ(fat_mkdir(0, "IC-705", 0x5B87, 0, &d), 0);
+    CHECK_EQ(card_open(), 0);
+    room = APP_ROOM;
+    mem_lo = STAGE_MEM_START;
+    mem_hi = STAGE_MEM_END;
+    guard_set();
+
+    /* as big as the room: held whole, as a small one */
+    make_text(file_a, APP_ROOM, 21);
+    put("WORLD.MAP", file_a, APP_ROOM, 0);
+    CHECK(host_text_has("ok WORLD.MAP 786432 bytes written"));
+    CHECK(card_file_is("WORLD.MAP", file_a, APP_ROOM));
+    CHECK(guard_whole());
+
+    /* bigger than the room (BOOT.BIN held these whole): streamed, in
+     * pieces no bigger than the room; nothing past it written */
+    make_text(file_b, APP_ROOM + 1, 22);
+    put("WORLD.MAP", file_b, APP_ROOM + 1, 0);
+    CHECK(host_text_has("ok WORLD.MAP 786433 bytes written"));
+    CHECK(card_file_is("WORLD.MAP", file_b, APP_ROOM + 1));
+    CHECK(guard_whole());
+    make_text(file_a, MID, 23);
+    put("WORLD.MAP", file_a, MID, 0);
+    CHECK(host_text_has("ok WORLD.MAP 1000000 bytes written"));
+    CHECK(card_file_is("WORLD.MAP", file_a, MID));
+    CHECK(guard_whole());
+
+    /* a big APP.BIN and a 1 MB BOOT.BIN: streamed, their headers and
+     * image CRCs checked piece by piece, as before */
+    make_prog(file_b, BIG, 0x20100000, 24);
+    put("APP.BIN", file_b, BIG, 0);
+    CHECK(host_text_has("ok APP.BIN 1698496 bytes written"));
+    CHECK(card_holds("APP.BIN", file_b, BIG));
+    CHECK(guard_whole());
+    /* BOOT.BIN: as big as restart.c reads (BOOT_FILE_MAX, the room)
+     * held whole and written; its image damaged, refused; one byte more,
+     * or 1 MB (within BOOT_MAX), refused before "ready", the old one kept */
+    make_prog(file_a, BOOT_FILE_MAX, 0x20700000, 25);
+    put("BOOT.BIN", file_a, BOOT_FILE_MAX, 0);
+    CHECK(host_text_has("ok BOOT.BIN 786432 bytes written"));
+    CHECK(card_file_is("BOOT.BIN", file_a, BOOT_FILE_MAX));
+    CHECK(guard_whole());
+    make_prog(bad, BOOT_FILE_MAX, 0x20700000, 26);
+    bad[BOOT_FILE_MAX - 1000] ^= 0x40;
+    put("BOOT.BIN", bad, BOOT_FILE_MAX, 0);
+    CHECK(host_text_has("image CRC wrong"));
+    CHECK(card_file_is("BOOT.BIN", file_a, BOOT_FILE_MAX));
+    make_prog(bad, BOOT_FILE_MAX + 1, 0x20700000, 27);
+    put("BOOT.BIN", bad, BOOT_FILE_MAX + 1, 0);
+    CHECK(host_text_has("error: BOOT.BIN: 786433 bytes; it takes at most 786432"));
+    CHECK(!host_text_has("ready"));
+    CHECK_EQ(feed_left, BOOT_FILE_MAX + 1);
+    make_prog(bad, MID, 0x20700000, 28);
+    put("BOOT.BIN", bad, MID, 0);
+    CHECK(host_text_has("error: BOOT.BIN: 1000000 bytes; it takes at most 786432"));
+    CHECK(card_file_is("BOOT.BIN", file_a, BOOT_FILE_MAX));
+    CHECK(guard_whole());
+
+    /* restart.c's read of BOOT.BIN (card.c load_boot): into USB's window
+     * only, whatever room the program has (an app's is all of the staging
+     * area, its cached part lent to its heap): as big as the window, read;
+     * one byte more (copied to the card some other way), refused, nothing
+     * past the window written */
+    for (int r = 0; r < 2; r++) {
+        const struct header *h;
+
+        room = r ? STAGE_MAX : APP_ROOM;
+        memset(stage, 0, APP_ROOM);
+        host_text_clear();
+        h = load_boot(stage);
+        CHECK(h != 0);
+        CHECK(h && !memcmp(stage, file_a, BOOT_FILE_MAX));
+        CHECK(guard_whole());
+        make_prog(bad, BOOT_FILE_MAX + 1, 0x20700000, 29);
+        card_file(ic705_dir, "BOOT.BIN", bad, BOOT_FILE_MAX + 1);
+        host_text_clear();
+        CHECK(load_boot(stage) == 0);
+        CHECK(host_text_has("BOOT.BIN: "));
+        CHECK(guard_whole());
+        card_file(ic705_dir, "BOOT.BIN", file_a, BOOT_FILE_MAX);
+    }
+    room = APP_ROOM;
+
+    /* "load" over the buffers: refused before "ready", nothing taken */
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("not free RAM"));
+    CHECK(host_text_has("staging area, 20900000..209bffff"));
+    CHECK(!host_text_has("ready"));
+    CHECK(!transfer_busy());
+    format(a0, sizeof a0, "%s", "209bfff0");   /* its last bytes */
+    format(a1, sizeof a1, "%s", "16");
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("not free RAM"));
+    CHECK(!transfer_busy());
+    format(a0, sizeof a0, "%s", "208ffc00");   /* USB's window up to them: as before */
+    format(a1, sizeof a1, "%s", "1024");
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("ready"));
+    CHECK(transfer_busy());
+    transfer_cancel();
+    format(a1, sizeof a1, "%s", "1025");       /* one byte into them */
+    host_text_clear();
+    cmd_load(3, load_argv);
+    CHECK(host_text_has("not free RAM"));
+    CHECK(!transfer_busy());
+    CHECK(guard_whole());
+    CHECK(fsck(file));
+
+    room = STAGE_MAX;                   /* BOOT.BIN's again */
+    mem_lo = mem_hi = 0;
+    restart();
+}
+
+/* "load" while APP.BIN runs: never over what it keeps after the staging
+ * area (rtos/app.ld __kept_start..__kept_end: the copy loop, REMOTE_STAY
+ * and REMOTE_WHY, the hand-over, .midbss, the log, .highram), each edge;
+ * the 32 KB under the stacks still free; BOOT.BIN's as before */
+static int load_ok(uint32_t a, uint32_t n)
+{
+    char a0[16], a1[16], a2[16] = "0";
+    char *argv[] = { a0, a1, a2 };
+    int r;
+
+    format(a0, sizeof a0, "%08lx", a);
+    format(a1, sizeof a1, "%lu", n);
+    host_text_clear();
+    cmd_load(3, argv);
+    r = host_text_has("ready") && transfer_busy();
+    if (transfer_busy())
+        transfer_cancel();
+    if (!r && !host_text_has("not free RAM"))
+        CHECK(!"load either ready or refused as not free RAM");
+    return r;
+}
+
+static void test_kept(void)
+{
+    static const struct { uint32_t a, n; } in[] = {
+        { 0x209C0000, 1 },              /* the copy loop's first byte */
+        { 0x209C0100, 4 },              /* REMOTE_STAY */
+        { 0x209C0104, 64 },             /* REMOTE_WHY */
+        { 0x209C0200, 256 },            /* the hand-over */
+        { 0x209C0400, 8 },              /* .midbss's first bytes */
+        { 0x209C7FFC, 4 },              /* MID's last */
+        { 0x209C8000, 64 },             /* the log's header */
+        { 0x209D0000, 64 },             /* the log's end, the gap after it */
+        { 0x209D1000, 4 },              /* HIGH's first bytes */
+        { 0x209E7FFF, 1 },              /* HIGH's last byte */
+        { 0x209E7000, 0x1001 },         /* from HIGH into the free part */
+    };
+
+    restart();
+    for (int k = 0; k < 2; k++) {
+        /* BOOT.BIN's (none kept), then APP.BIN's */
+        kept_lo = k ? 0x209C0000 : 0;
+        kept_hi = k ? 0x209E8000 : 0;
+        for (unsigned i = 0; i < sizeof in / sizeof in[0]; i++)
+            if (load_ok(in[i].a, in[i].n) != !k) {
+                printf("test_kept: load %08lx %lu with %s running: %s\n", (unsigned long)in[i].a,
+                       (unsigned long)in[i].n, k ? "APP.BIN" : "BOOT.BIN", k ? "taken" : "refused");
+                CHECK(!"as the program running keeps it");
+            }
+        CHECK(load_ok(0x209BFC00, 0x400));             /* the staging area to its end */
+        CHECK(load_ok(0x209BFC00, 0x401) == !k);       /* one byte into the copy loop */
+        CHECK(load_ok(0x209E8000, 1));                 /* the free 32 KB under the stacks */
+        CHECK(load_ok(0x209E8000, RAM_STACK - 0x209E8000));
+        CHECK(!load_ok(0x209E8000, RAM_STACK - 0x209E8000 + 1));
+    }
+    CHECK(!load_ok(0x209C0000, 16));
+    CHECK(host_text_has("nor what it keeps after them, 209c0000..209e7fff"));
+    kept_lo = kept_hi = 0;
+    CHECK(load_ok(0x209C0000, 16));
+    CHECK(!host_text_has("nor what it keeps"));
+    restart();
+}
+
 int main(void)
 {
+    test_kept();
+    test_room("xroom16.img", "mkfs.vfat -C -F 16", 32768);
+    test_room("xroom32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_get("xget16.img", "mkfs.vfat -C -F 16", 32768);
     test_get("xget32.img", "mkfs.vfat -C -F 32 -s 1", 66000);
     test_volume("xfer16.img", "mkfs.vfat -C -F 16", 32768);

@@ -71,6 +71,8 @@
 #include "cfg_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
+#include "card_boot.h"
+#include "bug_card.h"
 #include "splash.h"
 #include "start_why.h"
 #include "wdt.h"
@@ -430,6 +432,10 @@ static void gui_task(void *arg)
 
                 if (tx_guard_note(t, sizeof t))
                     menu_ui_note(t);
+            }
+            if (card_boot_note && radio_ui_shown()) {   /* a fake or failing SD card, once (card_boot.h) */
+                radio_ui_toast(card_boot_note);
+                card_boot_note = 0;
             }
             if (fpga_start_note && radio_ui_shown()) {  /* the FPGA's start, once (fpga_choice.h) */
                 radio_ui_toast(fpga_start_note);
@@ -838,13 +844,14 @@ static void card_ready(void)
      * Function > FPGA says so (settings_load ran before this: remote_task.c) */
     fpga_choice_now = fpga_choice_decode(s.fpga_choice);
     dsp_files_load(fpga_choice_try(fpga_choice_now, 1));
+    card_boot_check();                  /* a fake-capacity card named, before anything writes it; reads only (card_boot.h) */
     sdp_start();                        /* \SHACKBOX and its folders, where missing (sd_paths.h) */
     upd_run_start();                    /* a cut online update mended (and a restart) before anything else
                                            writes the card (upd_run.h); nothing taken when none */
     sdp_move();                         /* \IC-705's MEMORY.CSV and the like, once, into \SHACKBOX\CONFIG */
     splash_load();                      /* SPLASH.BMP: the gui task shows it (splash.h) */
     {
-        int rebuild = lang_card_load(); /* LANG.TXT (lang_card.h) */
+        int rebuild = lang_card_load_if(lang_card_chosen(s.lang_card));    /* LANG.TXT if chosen (lang_card.h) */
 
         rebuild |= theme_card_start(&s);    /* SET > Display > Theme (theme_card.h) */
         ui_cmd_started(rebuild);        /* then LAYOUT.JSN; the screen built again if either changed it */
@@ -878,6 +885,9 @@ static void card_poll(void)
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
+#ifdef SBX_BUGRPT
+    bug_card_poll();                    /* SET > SD Card > Bug report, when asked (bug_card.h; BUGRPT=1 builds) */
+#endif
     dsp_files_poll();                   /* SET > Function > FPGA: FPGATEST.BIN looked for again, when asked */
     dtmf_poll();
     sdcard_poll();                      /* SET > SD Card's jobs */

@@ -1,0 +1,10 @@
+[package]
+name = "js8"
+description = "no_std JS8 for ShackBox: the modem (Normal, Fast, Turbo, Slow, Ultra), LDPC(174,87), CRC-12, message frames and JSC text, ported from JS8Core (MIT)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"

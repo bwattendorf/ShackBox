@@ -1,0 +1,19 @@
+# Made-up destinations.
+NAME,MODE,ID,TYPE,NETWORK,MODULE,HOST,PORT
+Local 9,DMR,9,GROUP,BM,,,
+Test TG 99901,DMR,99901,GROUP,BM,,,
+Q1AAA,DMR,9990001,PRIVATE,,,,
+All Call,DMR,16777215,ALL,,,,
+REF999 C,DV,999,REFLECTOR,REF,C,ref999.example.invalid,20001
+XLX998 A,DV,998,,XLX,A,xlx998.example.invalid,
+Room 99999,YSF,99999,,FCS,,fcs.example.invalid,62500
+P25 Tac 2,P25,10200,GROUP,,,,
+P25 Ref,P25,10201,REFLECTOR,,,p25.example.invalid,41000
+NX Test,NXDN,65000,GROUP,,,,
+M17-T99 A,M17,,,M17,A,m17.example.invalid,17000
+local 9,DMR,10,GROUP,,,,
+Bad mode,FM,1,GROUP,,,,
+Bad id,DMR,16777216,GROUP,,,,
+Bad type,DV,5,GROUP,REF,A,,
+No module,DV,5,,REF,,,
+Bad net,YSF,1,,BM,,,

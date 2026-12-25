@@ -96,6 +96,48 @@ fn m17_name_host_port() {
 }
 
 #[test]
+fn fcs_designator_name_no_host() {
+    let mut p = Parser::new();
+    let e = p
+        .fcs_line(b"FCS00199;Test Room Ninety Nine;Testland")
+        .unwrap()
+        .unwrap();
+    assert_eq!(e.kind, Kind::FcsReflector);
+    assert!(!e.supported, "FCS carried but not linkable yet");
+    assert_eq!(name(&e), "FCS00199");
+    // The digits after FCS (server 001 + room 99).
+    assert_eq!(e.number, 199);
+    assert_eq!(loc(&e), "Test Room Ninety Nine");
+    // No host or port in the file: both derived from the room id.
+    assert!(e.host_bytes().is_empty());
+    assert_eq!(e.port, 0);
+    // A bare designator with no name is still usable.
+    let b = p.fcs_line(b"FCS00205").unwrap().unwrap();
+    assert_eq!(name(&b), "FCS00205");
+    assert_eq!(b.number, 205);
+    assert!(b.loc_bytes().is_empty());
+    // Case-insensitive prefix.
+    assert_eq!(
+        name(&p.fcs_line(b"fcs00301;x").unwrap().unwrap()),
+        "fcs00301"
+    );
+}
+
+#[test]
+fn fcs_bad_designator_refused() {
+    let mut p = Parser::new();
+    // Missing digits.
+    assert_eq!(p.fcs_line(b"FCS;name"), Err(LineError::BadValue));
+    // Wrong prefix.
+    assert_eq!(p.fcs_line(b"XRF001;name"), Err(LineError::BadValue));
+    // Non-digit tail.
+    assert_eq!(p.fcs_line(b"FCS00A;name"), Err(LineError::BadValue));
+    // Blanks and comments are skipped, not errors.
+    assert_eq!(p.fcs_line(b""), Ok(None));
+    assert_eq!(p.fcs_line(b"# comment"), Ok(None));
+}
+
+#[test]
 fn xlx_semicolon() {
     let mut p = Parser::new();
     let e = p.xlx_line(b"950;xlx.example.org;4001").unwrap().unwrap();

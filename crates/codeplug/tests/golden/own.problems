@@ -1,0 +1,28 @@
+destinations:14: 20 destination again
+destinations:15: 21 destination mode
+destinations:16: 22 destination ID
+destinations:17: 23 destination type
+destinations:18: 33 network or host
+destinations:19: 33 network or host
+rxgroups:6: 25 unknown destination
+rxgroups:7: 26 group mode
+rxgroups:9: 26 group mode
+channels:13: 50 RX only: TX off
+channels:14: 52 RX only: RX outside band plan
+channels:16: 4 channel again
+channels:17: 6 mode
+channels:18: 14 tone
+channels:19: 10 code
+channels:20: 5 name
+channels:21: 11 destination
+channels:22: 14 tone
+channels:23: 16 position
+channels:24: 34 site
+channels:26: 12 RX group
+zones:11: 29 unknown channel
+people:10: 31 callsign
+people:11: 32 station ID
+people:12: 32 station ID
+people:7: 44 differs from earlier row
+people:9: 45 ID on two callsigns
+Summary { channels: 14, dests: 11, group_members: 4, zone_members: 10, people: 5, refused: 23, notes: 1, rx_only: 2, merged: 0 }

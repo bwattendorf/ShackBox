@@ -61,8 +61,10 @@ void refl_from_text(int from, int list, int entries, int bad, char *out, int siz
 
 /* The host to link to on network @net: @typed (the HOST or SERVER field
  * as saved) or the list's entry for @name.
- *  - DExtra: a typed HOST always wins; an empty one: @name (the REFL,
- *    "XRF757") looked up.
+ *  - DExtra: a typed HOST with a '.' (a host or IPv4) always wins; a
+ *    bare name typed there ("XRF757") is looked up in the list (#93: a
+ *    typed name finds its host), kept as typed if not in it; an empty
+ *    HOST: @name (the REFL, "XRF757") looked up.
  *  - DMR, YSF, M17 have no reflector-name field: a SERVER that is a bare
  *    name (no '.': "M17-M17", "REFLECTOR") is looked up in the list first
  *    (@name is not used); a SERVER with a '.' (a host or IPv4) always wins;

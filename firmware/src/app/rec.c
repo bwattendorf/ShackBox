@@ -14,6 +14,7 @@
 #include "sd.h"
 #include "sd_text.h"
 #include "sd_paths.h"
+#include "stage_mem.h"
 
 #define DATE       0x5B87               /* 2025-12-07: without the GPS's date (as memory.c) */
 #define RING_N     (1u << 17)           /* 8 s of the feed: the card's slowest moments */
@@ -22,7 +23,9 @@
 #define MARGIN     (1024u * 1024)       /* stopped this far from a full card */
 #define MAX_BYTES  0x7FFF0000u          /* 2 GB: a FAT file may be 4, players like 2 */
 
-static int16_t ring_buf[RING_N];
+/* 256 kB, in the staging area's cached part (include/stage_mem.h), all
+ * zero at the start (start.S), as in .bss */
+static int16_t ring_buf[RING_N] STAGE_MEM;
 static struct rec_ring ring = { ring_buf, RING_N, 0, 0, 0 };
 static volatile int feeding;
 

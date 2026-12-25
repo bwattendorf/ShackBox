@@ -15,7 +15,9 @@
  *                             while APP.BIN runs 0x20748000 up is the bulk of its
  *                             heap (rtos/heap.c, boot_gap.h)
  *   0x20800000 - 0x2083FBFF   the LCD frame buffer, 480 x 272 RGB565
- *   0x20840000 - 0x209BFFFF   BOOT.BIN: files as they arrive
+ *   0x20840000 - 0x209BFFFF   BOOT.BIN: files as they arrive (the staging area); while
+ *                             APP.BIN runs USB's window to 0x208FFFFF (put, get, BOOT.BIN
+ *                             for restart.c), then APP.BIN's .stagemem (include/stage_mem.h)
  *   0x209C0000 - 0x209C01FF   BOOT.BIN: the copy loop that starts a new one
  *   0x209C0200 - 0x209C02FF   the hand-over between ShackBox and an app (lib/handover.h)
  *   0x209C0400 - 0x209C7FFF   APP.BIN's .midbss (rtos/app.ld MID): the web server's

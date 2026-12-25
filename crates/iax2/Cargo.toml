@@ -1,0 +1,9 @@
+[package]
+name = "iax2"
+description = "no_std IAX2 (RFC 5456) node library for ShackBox: full/mini/meta frame coding, information elements, the call and registration state machines (MD5 challenge), G.711 mu-law and a jitter buffer. No sockets or network code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

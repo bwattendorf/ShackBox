@@ -57,6 +57,32 @@ static void test_on_of(void)
     CHECK_EQ(heard_on_of(255), 0);
 }
 
+/* the saved byte as it acts (heard_active): with the fetch a stub
+ * (HEARD_FETCH_WIRED 0), an ON saved by an earlier build acts as OFF, so
+ * nothing is planned and the row cannot claim the map shows what it
+ * cannot; a byte that is not ON never acts as ON either way */
+static void test_active(void)
+{
+    struct heard_plan p;
+    struct heard_in in;
+
+    CHECK_EQ(heard_active(HEARD_SAVED_ON), HEARD_FETCH_WIRED ? 1 : 0);
+    CHECK_EQ(heard_active(0), 0);
+    CHECK_EQ(heard_active(1), 0);
+    CHECK_EQ(heard_active(255), 0);
+    /* not wired: ON saved plans nothing, as OFF does */
+    heard_plan_init(&p);
+    in.on = heard_active(HEARD_SAVED_ON);
+    in.ready = 1;
+    in.now_utc = 1766000000;
+    in.wspr_min_s = 60;
+    in.psk_min_s = 300;
+    if (!HEARD_FETCH_WIRED) {
+        CHECK_EQ(heard_plan_step(&p, &in), HEARD_DO_NONE);
+        CHECK_EQ(heard_plan_wait_s(&p, &in), -1);
+    }
+}
+
 static struct heard_in make_in(int on, int ready, int64_t now)
 {
     struct heard_in in;
@@ -330,6 +356,7 @@ static void test_library_pipeline(void)
 int main(void)
 {
     test_on_of();
+    test_active();
     test_planner();
     test_fade();
     test_cache();

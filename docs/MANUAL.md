@@ -35,7 +35,7 @@ what has actually been done, not what is hoped.
 | **Tested on the radio** | Seen working on a real IC-705. For a receive page this means the page opens and runs with real signals or data; where its decoder has not yet been proven on real off-air signals, the text says so. "(earlier build)" means it ran on a radio in an earlier test build of December 2026. |
 | **Page checked on the radio** | The page opens on a real IC-705 and its keys answer, but the feature has not yet been used for real (a real import, a real contact, a real network). The text says what was checked. |
 | **PC-tested, radio check pending** | In this release and checked on a computer (host tests and the screen simulator), but not yet checked on a radio. Treat it as coming, not working. |
-| **Transmit: bench only** | Anything that can make the radio transmit. It is off unless you turn transmit on, held to 1 % power by default, and must be checked into a dummy load on the bench before it goes near an antenna. Some transmit features are also locked outright in this release; the text says which. |
+| **Transmit: bench only** | Anything that can make the radio transmit. It is off at every power-on until you turn transmit on, held to the Max TX Power ceiling (100 % on a new install; set 1 % for bench work), and must be checked into a dummy load on the bench before it goes near an antenna. Some transmit features are also locked outright in this release; the text says which. |
 
 What has run on a radio in December 2026: basic receive and the S-meter,
 the SAT pass list, CLOCK, POTA, SCOUT (FT8 decodes on 80 m), FOX, ACARS,
@@ -920,12 +920,15 @@ MENU again, or touch a page number for the next page.
 - **MENU 2:** DV MEMORY, CS, CD, DV A-RPLY, DV GW, PICTURE, GPS, DTMF,
   DIGITAL, SET.
 - **MENU 3** (ShackBox's own): the DIGITAL pages used most, a touch each:
-  FT8, APRS, CW, KEYER, MORSE, CLOCK, SCOUT, POTA, SAT, SET. A page opened
+  FT8, APRS, CW, CW MEM, MORSE, CLOCK, SCOUT, POTA, SAT, SET. A page opened
   here goes back to MENU 3 (CLOCK still goes to the main screen).
 
 ![MENU, page 2](../site/manual/img/menu-page2.png)
 
-The VOICE tile is dimmed ("not yet"); in CW it is a KEYER tile instead.
+The VOICE tile opens the voice memories, DIGITAL's
+[VOICE MEM](#voice-mem) page, and goes back to MENU 1. In CW it is a KEY
+SET tile instead (KEYER SET: the keyer's settings). CW MEM (MENU 3 and
+DIGITAL) is the [KEYER](#keyer) page's CW memories.
 Every page has a return key (usually
 bottom right or in the right column); EXIT does the same. Paths below are
 written as you touch them, for example MENU > SET > Function.
@@ -935,7 +938,8 @@ written as you touch them, for example MENU > SET > Function.
 MENU > SET (on any MENU page) lists, in order: Tone Control/TBW,
 Function, My Station, DV Set, DV Repeater Monitor Set, QSO/RX Log,
 Connectors, Display, Time Set, Bluetooth Set, WLAN Set, SD Card, Others,
-Battery, DV Modes, DV My Station, Voice Modes, Setup Wizard. Each goes
+Battery, DV Modes, DV My Station, Voice Modes, Setup Wizard, Online
+Update ([Online update](#online-update-radio-check-pending)). Each goes
 back to SET on its own row.
 
 ![MENU > SET, the first of its groups](../site/manual/img/set-list.png)
@@ -957,7 +961,10 @@ The rows, top to bottom:
 | **Transmit** | The master transmit switch, OFF at every start ([Safety first](#2-safety-first)) | Transmit: bench only |
 | **Max TX Power** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
+| Busy Lockout | FM and DV: the PTT refused while the channel is busy, OFF by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Transmit: bench only |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
+| VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
+| **Auto TX minutes** | The automatic sources' watchdog (FT8, the CW keyer, RTTY, Web PTT): with no touch on the radio for this long they stop. 10 minutes by default; steps 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |
 | TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
@@ -970,6 +977,7 @@ The rows, top to bottom:
 | **USB Audio** | The receive audio to the PC, OFF by default ([USB audio](#usb-audio)) | PC-tested, radio check pending |
 | **Web PTT** | A PTT key on the web page, OFF by default; leave it OFF ([Web PTT](#web-ptt)) | Transmit: bench only |
 | **PSKReporter** | Reports the stations your decoders hear to the PSKReporter map over Wi-Fi, OFF by default ([PSKReporter](#pskreporter)) | PC-tested, radio check pending |
+| Heard Map | Greyed: "not yet". Meant to draw on the CLOCK map the stations that reported your call; its fetch is not built yet, so the row cannot be turned ON (an ON saved by an earlier beta acts as OFF) | - |
 | **FPGA** | Stock or Open705 (test), used at the next start; it offers a restart. Open705's is the default when `FPGATEST.BIN` is on the card (a saved Stock stays Stock). Transmit on Open705's is refused. The USB console's `fpga stock` does not switch a running radio: it answers with a pointer to this row and a restart | Tested on the radio (receive, December 2026 builds) |
 | **FPGA Running** | Which FPGA runs now; a touch offers the restart | Tested on the radio (December 2026 builds) |
 | **TX on Test FPGA** | Allows transmit on Open705's FPGA until the next start (asks you to confirm). For a dummy-load test only: never on the air in this release | Transmit: bench only |
@@ -977,9 +985,56 @@ The rows, top to bottom:
 | **GPS Logger** | The GPS track log, OFF by default ([GPS logger](#gps-logger)) | PC-tested, radio check pending |
 | **GPS Log Interval** | Auto (the default), 1, 5, 10, 30, 60 s | PC-tested, radio check pending |
 | **GPS Log Format** | GPX (the default) or CSV | PC-tested, radio check pending |
+| **Auto Repeater** | FM on 2 m and 70 cm: DUP- or DUP+ set by itself from the US band plan, ON by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Works (bench) |
+| **Duplex Offset** | The tuned band's repeater offset; a touch says how to change it (the USB console's `dup offset`) | Works (bench) |
+| **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
+| **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
+| **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
 
 All of these are saved in `SETTINGS.BIN` except PTT Lock (OFF at every
 start) and TX on Test FPGA (refused again at every start).
+
+##### Power save: sleep, dim, modules off
+
+The last five rows of SET > Function make the battery last (issue #127).
+Each is OFF until you pick it, so nothing changes until you do; each is
+saved at once (bytes 934..938 of the settings). A touch on a row steps to
+its next value.
+
+- **Sleep**: OFF, 1, 2, 5, 10 or 30 minutes with no touch, key or dial,
+  then the backlight goes off. Receive and the audio carry on. The LCD
+  panel itself stays on: switching it off would restart the sub-CPU, so
+  only the backlight is used.
+- **Backlight Dim**: OFF, 15, 30 or 60 seconds, then the backlight drops
+  to its darkest until the next input. A dimmed screen can still be read,
+  so the touch that brightens it also acts. If the dim time is not shorter
+  than the sleep time, it goes straight to sleep.
+- **Wi-Fi Off Asleep (Batt)**, **BT Off Asleep (Batt)**, **GPS Off Asleep
+  (Batt)**: while the radio sleeps on its battery (not on USB or DC
+  power), the modules set ON are switched off, unless something is using
+  them, and come back on as it wakes or as external power comes. In use
+  means: Wi-Fi, a browser on the radio's web page, a network console or
+  TCI client, the hotspot's or Field Day's link, or a Winlink /
+  gateway-list connection; Bluetooth, a headset connected or a search or
+  pairing under way; GPS, the GPS logger or the APRS beacon timer running,
+  or the hotspot linked. Your own switches (SET > WLAN Set, Bluetooth Set,
+  GPS) and `WIFI.TXT` are never changed, and a module you switched off
+  stays off. Wi-Fi joins its network again after waking, which takes a few
+  seconds.
+
+It wakes on any touch, key or dial, on PTT or any other key-up, and when
+the receiver hears something: the squelch opening, or a DV call coming
+in (a squelch left open does not keep it awake). The first touch, key or
+dial step only wakes the screen; it does not press anything on the page.
+It never dims or sleeps while transmitting. Power save never keys, never
+changes Transmit, Max TX Power or RF POWER, and does not touch the
+receiver. SET > Display's Screen Saver (15, 30, 60 min) still works as
+before; whichever comes first turns the backlight off.
+
+Not done yet: a receiver power saver like stock's (its SET > Function >
+Power Saver) is not in ShackBox; the DSP words stock uses for it are only
+partly known (docs/ic705/DSP.md, "The power saver cycle"). The current
+drawn and the time to wake are not measured yet.
 
 #### SET > Tone Control/TBW
 
@@ -1028,8 +1083,10 @@ USB Audio lines: PC-tested, radio check pending.
 LCD Backlight (a level, or AUTO from the light sensor), Screen Saver (OFF,
 15, 30, 60 min), Opening Msg., **Start screen** (shows `SPLASH.BMP` for 2 s
 at start; OFF leaves it out), Meter Peak Hold, **Theme** with EDIT (see
-[Themes](#themes)), and **Start-up Morse**. Status: **Tested on the radio**
-(earlier build); themes: PC-tested, radio check pending.
+[Themes](#themes)), **Start-up Morse**, and **Language** (English, or the
+card's `LANG.TXT`: see [Japanese language pack](#japanese-language-pack)).
+Status: **Tested on the radio** (earlier build); themes and Language:
+PC-tested, radio check pending.
 
 **Start-up Morse** (ON by default): on 24 and 25 December only (the
 radio's local date, from the GPS), a greeting in Morse at switch-on,
@@ -1414,15 +1471,16 @@ for the next):
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
 | 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, DR, HOME |
 | 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | KEYER, MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, JS8 |
 
 Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
-OLIVIA, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
+OLIVIA, JS8, ARDOP, WINLINK, WL GW, PC TX, FIELD DAY and APPS have not run on a
 radio yet: treat them as coming (see their sections below). Anything on
 them that could transmit goes through the same transmit guard (Transmit
-OFF by default, the 1 % cap), is locked in this release, and is for the
-bench only.
+OFF at every power-on, and the Max TX Power ceiling: 100 % on a new
+install, at most 100 % in this build; set it to 1 % for the bench), is
+locked in this release, and is for the bench only.
 
 Most digital pages decode the receive audio as the speaker gets it, before
 the volume knob: **the squelch must be open** (SQL to 0 for SSB work). Many
@@ -1929,6 +1987,42 @@ receiver and transmitter have been tested only against each other, not
 against other Olivia programs. Status: **PC-tested, radio check
 pending**; TX: **Transmit: bench only** (locked).
 
+#### JS8
+
+DIGITAL > JS8 (page 4, Tools): JS8 keyboard chat. JS8 runs as a card
+app, `\IC-705\APPS\JS8.BIN`, because its receiver needs 0.2 to 1.6 MB
+of memory, more than ShackBox has free. The page says so; **START** hands
+the radio over to JS8.BIN (checked whole first, as APPS does), and
+**EXIT** in JS8.BIN brings ShackBox back on this page, band and mode.
+JS8.BIN is built with the firmware (`build/apps/JS8.BIN`); copy it to
+`\IC-705\APPS` on the card.
+
+In JS8.BIN: put the radio in USB. Slots follow the GPS's UTC time (none
+without it). Each slot's frames are listed, newest at the bottom: the
+time, SNR, audio Hz and the text; a message's last frame shows the whole
+message. The top line shows the speed, the band searched and the TX
+offset.
+
+- **SPEED** steps Normal (15 s slots), Fast (10 s), Turbo (6 s) and Slow
+  (30 s).
+- **OFFSET** puts the TX offset back at 1500 Hz; MULTI moves it 10 Hz a
+  step (300 to 2650 Hz).
+- **CLEAR** empties the list.
+- **TX** opens a keyboard for one message (up to 40 characters), sent a
+  frame a slot, USB and HF only. **STOP** ends it; EXIT does too.
+
+Heartbeats, CQs, directed commands, compound calls and plain text are
+read. JSC-compressed text needs JS8's dictionary, which is not on the
+radio yet (its third-party rights are being reviewed): such frames show
+as not readable, and only Normal can send plain text.
+
+Our own JS8, ported from JS8Core (MIT): it decodes our frames and
+JS8Core's on a PC (about 1.5 to 2 dB less sensitive than JS8Core's
+decoder); Turbo follows JS8Core's test tool only. Not tried on the air or
+against other JS8 programs yet. TX is **locked** in this release ("JS8
+TX: locked (bench check first)"). Status: **PC-tested, radio check
+pending**; TX: **Transmit: bench only** (locked).
+
 #### ARDOP
 
 DIGITAL > ARDOP: one ARDOP ARQ session (a link to one other station).
@@ -2058,6 +2152,41 @@ than ShackBox can spare beside its other pages). An app marked "may
 transmit" can key only through the transmit guard, and is **locked**
 until bench-checked: XARA receives only in this release. Status:
 **PC-tested, radio check pending**.
+
+#### CWSKIM, WEFAX and JT9 (card apps, receive only)
+
+Three more card apps, started from DIGITAL > APPS as above: **CWSKIM**
+(`\IC-705\APPS\CWSKIM.BIN`, the CW skimmer), **WEFAX** (`WEFAX.BIN`,
+weather fax) and **JT9** (`JT9.BIN`, JT9 receive). They
+are in the release's `IC-705\APPS` folder; copy them to the card if your
+card does not have them. **EXIT** in the app comes back to APPS. None of them can transmit: they have no
+transmit path at all. The receive audio is the speaker's, before the
+volume knob: **the squelch must be open**. Status of all three:
+**PC-tested, radio check pending**.
+
+- **CWSKIM**: the CW signals in the passband (up to 16 at once) with
+  their offset, speed and text; the calls heard calling, newest first,
+  with the RF frequency the dial and mode give. Calls you want are
+  alerts (in amber): put them in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, one
+  or more a line, `#` starts a comment, then **WATCH** reads the file
+  again. **NEXT** shows the next best signal not looked at yet (it does
+  not tune), **CLEAR** forgets what was heard (the watch list stays),
+  **PAUSE**. New-country alerts are not there yet. Console: `skim`.
+- **WEFAX**: HF weather fax charts. Tune USB **1.9 kHz below** the
+  station's published frequency at the time of its schedule, and set
+  **LPM** to the schedule's line rate (120 at start; 120, 90, 60, 240).
+  The chart is drawn as it comes, kept shaped as sent (up to about 4800
+  lines); **LATEST/TOP** shows its newest rows or its top; **NEW CHART**
+  drops the one coming in; **SLANT AUTO/OFF**. The line above the chart
+  says the state, IOC, LPM, line, how far off tune you are and the slant.
+  Charts are shown, not saved to the card yet. Console: `wefax`.
+- **JT9**: JT9 receive in 60 s slots, the sync tone searched from 1000
+  to 2757 Hz audio. The slots need UTC: the app takes ShackBox's time at
+  the start and the GPS's once it has it (shown at the top). The minute
+  you start in is not decoded; the next whole one is. Decodes are listed
+  newest first (UTC, dB, DT, Hz, message). **CLEAR** clears the list.
+  MSK144 and FST4W are not offered: ShackBox's own versions of them
+  cannot decode real signals yet. Console: `weak`.
 
 ### SET > DV Modes > dPMR
 
@@ -2399,8 +2528,12 @@ ShackBox's screens can be shown in Japanese. Every screen string comes from
 one table, and a translation file on the card replaces it.
 
 - Copy the language file to `\IC-705\LANG.TXT` and its font to
-  `\IC-705\LANG.FNT`, then restart. Remove both for English. One language
-  at a time.
+  `\IC-705\LANG.FNT`, pick it in **SET > Display > Language** (the
+  key reads `LANG.TXT`, or "no LANG.TXT" and stays English when the file
+  is missing), then switch off and on. **English** there goes back to
+  English at the next start. One language at a time.
+- English is the default, also after updating from an earlier beta: if
+  you used Japanese before, pick it once in SET > Display > Language.
 - The Japanese text (`src/ui/lang/ja.txt` in the firmware source) is
   **machine-drafted** and needs a native speaker's review. Mode names and
   ham terms (FT8, SWR, CW, SSB, CI-V) stay in English letters.
@@ -2736,7 +2869,7 @@ These are the release notes' known issues for v0.6.0-beta.0.
 ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
 `SETTINGS.BAK`, written in turn. At start it reads both and uses the
 newer good one; if neither is good, it starts with the defaults
-(Transmit OFF, Max TX Power 1 %). It saves the settings only when it
+(Transmit OFF, Max TX Power 100 %: set it lower before any bench test). It saves the settings only when it
 switches off normally, so a crash or a battery pull loses the changes
 made since the last switch-off, not the file. To restore:
 
@@ -2799,8 +2932,9 @@ time. Copy those files somewhere safe and private.
 **Why will it not transmit?**
 Transmit is OFF at every start until you turn it on in SET > Function > Transmit, PTT Lock
 (OFF at every start) must be OFF, Open705's FPGA refuses transmit (use
-Stock), the band plan may refuse the frequency, and the power is capped at
-1 % by default and 10 % at most in this release. Transmit features are for
+Stock), the band plan may refuse the frequency, and the power is held to
+SET > Function > Max TX Power (100 % on a new install, a value you set
+is kept). Transmit features are for
 a bench with a dummy load until they are checked.
 
 **Does FT8 transmit?**

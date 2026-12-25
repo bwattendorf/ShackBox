@@ -7,6 +7,7 @@
 #include "lib.h"
 #include "log.h"
 #include "sd_paths.h"
+#include "stage_mem.h"
 #include "shackbox_update.h"
 
 #define TAG "update"
@@ -644,6 +645,33 @@ static int room_enough(void)
     return free >= need;
 }
 
+int upd_file_fits(const char *path, uint32_t size)
+{
+    return !(!strcmp(path, SDP_OLD_HOME "/" SDP_BOOT) && size > BOOT_FILE_MAX);
+}
+
+/* every file of the offer usable once installed (upd_file_fits) */
+static int files_fit(void)
+{
+    struct sbx_upd_info info;
+
+    if (sbx_upd_offer_info_in(u.plan, &info))
+        return 0;
+    for (uint32_t i = 0; i < info.nfiles; i++) {
+        char path[SBX_UPD_PATH];
+        uint32_t size;
+
+        if (sbx_upd_file_info_in(u.plan, i, path, &size))
+            return 0;
+        if (!upd_file_fits(path, size)) {
+            log_write(LOG_ERROR, TAG, "%s: %lu bytes, more than ShackBox can restart (%lu): not downloaded",
+                      path, (unsigned long)size, (unsigned long)BOOT_FILE_MAX);
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int upd_get(int consent)
 {
     char p[UPD_PATH];
@@ -674,6 +702,8 @@ int upd_get(int consent)
         if (info.seq <= u.seq && !(consent & 1))
             return -4;
     }
+    if (!files_fit())
+        return UPD_E_TOOBIG;
     u.card_err = 0;
     u.leaky = 0;
     if (!room_enough()) {

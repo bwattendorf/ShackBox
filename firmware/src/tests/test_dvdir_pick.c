@@ -37,10 +37,14 @@ static struct sbx_dv_entry entry(int kind, int supported, const char *name, cons
 
 static void masks(void)
 {
-    CHECK_EQ(dvdir_pick_mask(HSN_DMR), SBX_DV_BIT(SBX_DV_DMR) | SBX_DV_BIT(SBX_DV_XLX));
-    CHECK_EQ(dvdir_pick_mask(HSN_YSF), SBX_DV_BIT(SBX_DV_YSF));
+    /* DMR: masters, talk groups (a pick sets the TG), XLX greyed */
+    CHECK_EQ(dvdir_pick_mask(HSN_DMR), SBX_DV_BIT(SBX_DV_DMR) | SBX_DV_BIT(SBX_DV_XLX) | SBX_DV_BIT(SBX_DV_TG));
+    /* YSF: its rooms and FCS's (FCS shown greyed: no FCS link yet) */
+    CHECK_EQ(dvdir_pick_mask(HSN_YSF), SBX_DV_BIT(SBX_DV_YSF) | SBX_DV_BIT(SBX_DV_FCS));
     CHECK_EQ(dvdir_pick_mask(HSN_M17), SBX_DV_BIT(SBX_DV_M17));
-    CHECK_EQ(dvdir_pick_mask(HSN_DEXTRA), SBX_DV_BIT(SBX_DV_XRF));
+    /* D-STAR: XRF linkable; REF, DCS, XLX listed greyed (no link code for them) */
+    CHECK_EQ(dvdir_pick_mask(HSN_DEXTRA), SBX_DV_BIT(SBX_DV_XRF) | SBX_DV_BIT(SBX_DV_REF) |
+                                          SBX_DV_BIT(SBX_DV_DCS) | SBX_DV_BIT(SBX_DV_XLX));
     /* never 0: 0 is "any kind" to sbx_dvdir_filter */
     CHECK(dvdir_pick_mask(HSN_OFF) != 0);
     CHECK_EQ(dvdir_pick_mask(HSN_OFF), dvdir_pick_mask(HSN_DEXTRA));
@@ -212,6 +216,134 @@ static void numbers(void)
     CHECK_EQ(dvdir_pick_number_hit(4000000000u, "4000000000"), 1);
 }
 
+/* the YSF/FCS room picker (docs/WIRESX_RESEARCH.md "The open path"):
+ * YSF rooms linkable; FCS rooms listed but greyed "FCS link not built
+ * yet", whatever their supported byte; a typed 5-digit room number */
+static void ysf_fcs(void)
+{
+    static struct settings s;
+    struct sbx_dv_entry e;
+    struct dvdir_fill f;
+    uint32_t n = 7;
+
+    CHECK_EQ(dvdir_pick_grey(HSN_YSF, SBX_DV_YSF, 1), DVG_OK);
+    CHECK_EQ(dvdir_pick_grey(HSN_YSF, SBX_DV_FCS, 0), DVG_FCS);
+    CHECK_EQ(dvdir_pick_grey(HSN_YSF, SBX_DV_FCS, 1), DVG_FCS);   /* never linkable here */
+    CHECK_EQ(dvdir_pick_grey(HSN_YSF, SBX_DV_YSF, 0), DVG_NO);
+    CHECK_EQ(dvdir_pick_grey(HSN_YSF, SBX_DV_M17, 1), DVG_NO);
+    CHECK_EQ(dvdir_pick_grey(HSN_DMR, SBX_DV_XLX, 1), DVG_XLX_DMR);
+    CHECK_EQ(dvdir_pick_ok(HSN_YSF, SBX_DV_FCS, 1), 0);
+    CHECK_EQ(dvdir_pick_ok(HSN_M17, SBX_DV_FCS, 1), 0);
+    CHECK(!(dvdir_pick_mask(HSN_M17) & SBX_DV_BIT(SBX_DV_FCS)));
+    CHECK(!(dvdir_pick_mask(HSN_DEXTRA) & SBX_DV_BIT(SBX_DV_FCS)));
+
+    e = entry(SBX_DV_FCS, 0, "FCS00199", "", 0);
+    CHECK_STR(dvdir_pick_fill(HSN_YSF, &e, &f), "FCS link not built yet");
+    CHECK_EQ(f.host[0], 0);
+    e = entry(SBX_DV_XLX, 1, "XLX001", "xlx.example.net", 0);
+    CHECK_STR(dvdir_pick_fill(HSN_DMR, &e, &f), "XLX: not on the DMR link yet");
+
+    /* a YSF room picked: SERVER and PORT, never the password */
+    memset(&s, 0, sizeof s);
+    cpy(s.hsx_pass, "typedpw", sizeof s.hsx_pass);
+    e = entry(SBX_DV_YSF, 1, "ROOM", "ysf9.example.net", 42001);
+    e.number = 12345;
+    CHECK(dvdir_pick_fill(HSN_YSF, &e, &f) == 0);
+    CHECK(dvdir_pick_apply(&s, &f) == 0);
+    CHECK_STR(s.hsx_host, "ysf9.example.net");
+    CHECK_EQ(s.hsx_port, 42001);
+    CHECK_STR(s.hsx_pass, "typedpw");
+
+    /* the typed room number: exactly five digits */
+    CHECK_EQ(dvdir_pick_room("12345", &n), 1);
+    CHECK_EQ(n, 12345);
+    CHECK_EQ(dvdir_pick_room("00042", &n), 1);
+    CHECK_EQ(n, 42);
+    n = 7;
+    CHECK_EQ(dvdir_pick_room("1234", &n), 0);
+    CHECK_EQ(dvdir_pick_room("123456", &n), 0);
+    CHECK_EQ(dvdir_pick_room("12a45", &n), 0);
+    CHECK_EQ(dvdir_pick_room("", &n), 0);
+    CHECK_EQ(dvdir_pick_room("00000", &n), 0);                  /* 0: no number */
+    CHECK_EQ(n, 7);
+}
+
+/* every DV network on the one LIST: D-STAR's other kinds greyed, DMR
+ * talk groups set the TG on the DMR link (nothing else), M17 fills the
+ * module too; P25 and NXDN have no NET (no link code) so no LIST shows
+ * them */
+static void all_nets(void)
+{
+    static struct settings s, typed;
+    struct sbx_dv_entry e;
+    struct dvdir_fill f;
+
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XRF, 1), DVG_OK);
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_REF, 0), DVG_NOT_BUILT);
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_DCS, 0), DVG_NOT_BUILT);
+    CHECK_EQ(dvdir_pick_grey(HSN_DEXTRA, SBX_DV_XLX, 1), DVG_NOT_BUILT);
+    e = entry(SBX_DV_DCS, 0, "DCS001", "dcs.example.net", 0);
+    CHECK_STR(dvdir_pick_fill(HSN_DEXTRA, &e, &f), "link not built yet");
+    CHECK_EQ(dvdir_pick_grey(HSN_DMR, SBX_DV_TG, 1), DVG_OK);
+    for (int net = HSN_OFF; net < HSN_N; net++) {
+        CHECK(!(dvdir_pick_mask(net) & SBX_DV_BIT(SBX_DV_P25)));
+        CHECK(!(dvdir_pick_mask(net) & SBX_DV_BIT(SBX_DV_NXDN)));
+        CHECK(!(dvdir_pick_mask(net) & SBX_DV_BIT(SBX_DV_REPEATER)));
+    }
+    CHECK(!(dvdir_pick_mask(HSN_YSF) & SBX_DV_BIT(SBX_DV_TG)));
+
+    /* a talk group: the TG as typing it sets it; SERVER, PORT, the slot
+       and the password as they were */
+    memset(&s, 0, sizeof s);
+    cpy(s.hsx_host, "master.example.net", sizeof s.hsx_host);
+    s.hsx_port = 62031;
+    s.hsx_slot = 1;
+    cpy(s.hsx_pass, "typedpw", sizeof s.hsx_pass);
+    memcpy(&typed, &s, sizeof typed);
+    e = entry(SBX_DV_TG, 1, "Example TG", "", 0);
+    e.number = 91;
+    CHECK(dvdir_pick_fill(HSN_DMR, &e, &f) == 0);
+    CHECK_EQ(f.tg, 91);
+    CHECK(dvdir_pick_apply(&s, &f) == 0);
+    CHECK(hs_set_field(&typed, HSF_TG, "91") == 0);
+    CHECK(!memcmp(&s, &typed, sizeof s));
+    CHECK_EQ(s.hsx_tg, 91);
+    CHECK_EQ(s.hsx_slot, 1);
+    CHECK_STR(s.hsx_pass, "typedpw");
+    e.number = 0;
+    CHECK(dvdir_pick_fill(HSN_DMR, &e, &f) != 0);                 /* no number: nothing */
+    e.number = 16776416;
+    CHECK(dvdir_pick_fill(HSN_DMR, &e, &f) != 0);                 /* past a DMR ID */
+    e.number = 91;
+    CHECK(dvdir_pick_fill(HSN_YSF, &e, &f) != 0);                 /* not on YSF */
+
+    /* M17: SERVER, PORT and the module the directory gives */
+    memset(&s, 0, sizeof s);
+    s.hsx_mod = 'A';
+    e = entry(SBX_DV_M17, 1, "M17-XYZ", "m17.example.net", 17000);
+    e.module = 'C';
+    CHECK(dvdir_pick_fill(HSN_M17, &e, &f) == 0);
+    CHECK_EQ(f.mod, 'C');
+    CHECK(dvdir_pick_apply(&s, &f) == 0);
+    CHECK_STR(s.hsx_host, "m17.example.net");
+    CHECK_EQ(s.hsx_port, 17000);
+    CHECK_EQ(s.hsx_mod, 'C');
+    e.module = 0;                                                  /* none: the module kept */
+    CHECK(dvdir_pick_fill(HSN_M17, &e, &f) == 0);
+    CHECK_EQ(f.mod, 0);
+    CHECK(dvdir_pick_apply(&s, &f) == 0);
+    CHECK_EQ(s.hsx_mod, 'C');
+    e.module = '7';                                                /* not a module: kept */
+    CHECK(dvdir_pick_fill(HSN_M17, &e, &f) == 0);
+    CHECK_EQ(f.mod, 0);
+    /* a YSF pick has no module or TG to set */
+    e = entry(SBX_DV_YSF, 1, "ROOM", "ysf.example.net", 0);
+    e.module = 'B';
+    CHECK(dvdir_pick_fill(HSN_YSF, &e, &f) == 0);
+    CHECK_EQ(f.mod, 0);
+    CHECK_EQ(f.tg, 0);
+}
+
 static void ages(void)
 {
     char t[16];
@@ -279,5 +411,7 @@ int main(void)
     header();
     ages();
     numbers();
+    ysf_fcs();
+    all_nets();
     return check_done("test_dvdir_pick");
 }

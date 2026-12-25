@@ -14,6 +14,8 @@ enum str_id {
     STR_BANDPOP_CLR,
     STR_LOWBATT_WARN,
     STR_LOWBATT_OFF,
+    STR_CARD_FAKE,
+    STR_CARD_UNREADABLE,
     STR_ENTRY_DEL,
     STR_ENTRY_ENT,
     STR_ENTRY_SPACE,
@@ -149,6 +151,11 @@ enum str_id {
     STR_MENU_OFF,
     STR_MENU_ON,
     STR_MENU_AUTO_POWER_OFF,
+    STR_MENU_SLEEP,
+    STR_MENU_BACKLIGHT_DIM,
+    STR_MENU_WIFI_OFF_ASLEEP,
+    STR_MENU_BT_OFF_ASLEEP,
+    STR_MENU_GPS_OFF_ASLEEP,
     STR_MENU_TRANSMIT,
     STR_MENU_MAX_TX_POWER,
     STR_MENU_PTT_LOCK,
@@ -357,6 +364,7 @@ enum str_id {
     STR_NAV_DIGI_GROUP_TOOLS,
     STR_NAV_DIGI_TILE_WLGW,
     STR_NAV_DIGI_TILE_VMEM,
+    STR_NAV_DIGI_TILE_KEYER,
     STR_NAV_REGION_JAPAN_LOCKED,
     STR_NAV_REGION_TX_BAND_PLAN_LOCKED,
     STR_NAV_REGION_US,
@@ -572,6 +580,10 @@ enum str_id {
     STR_DISP_NOW_PWM_LIGHT_SENSOR,
     STR_DISP_THEME,
     STR_DISP_EDIT,
+    STR_DISP_LANGUAGE,
+    STR_DISP_ENGLISH,
+    STR_DISP_LANG_NONE,
+    STR_DISP_LANG_NEXT,
     STR_DISP_THEME_CARD,
     STR_DISP_THEME_READING,
     STR_DISP_STARTUP_CW,
@@ -628,6 +640,10 @@ enum str_id {
     STR_SD_NO_YET_SAVE_COPY,
     STR_SD_LOADED_SWITCH_OFF_AND,
     STR_SD_SETTINGS_SAVED_TO,
+    STR_SD_BUG_REPORT,
+    STR_SD_BUG_WRITING,
+    STR_SD_BUG_SAVED,
+    STR_SD_BUG_NOT_SAVED,
     STR_SD_SPEED_TEST_DONE_DATA,
     STR_SD_NO_CARD,
     STR_SD_COUNTING,
@@ -1223,6 +1239,10 @@ enum str_id {
     STR_HOTSPOT_LIST_DOWN,
     STR_HOTSPOT_LIST_SEARCH_PROMPT,
     STR_HOTSPOT_LIST_PICKED,
+    STR_HOTSPOT_LIST_XLX_DMR,
+    STR_HOTSPOT_LIST_FCS_NOT_BUILT,
+    STR_HOTSPOT_LIST_NOT_BUILT,
+    STR_HOTSPOT_LIST_LINKED_TO,
     STR_HOTSPOT_NOT_LINKED,
     STR_HOTSPOT_SET_MY_CALL_FIRST,
     STR_HOTSPOT_CHOOSE_A_REFLECTOR,
@@ -2669,6 +2689,12 @@ enum str_id {
     STR_UPD_N_SHORT,
     STR_UPD_N_BAD_ANSWER,
     STR_UPD_N_UNKNOWN,
+    STR_MENU_JS8,
+    STR_NAV_DIGI_JS8,
+    STR_NAV_DIGI_JS8_RECEIVE_SEND,
+    STR_JS8_GO_ABOUT,
+    STR_JS8_GO_START,
+    STR_JS8_GO_STARTING,
     STR_N
 };
 
@@ -2682,6 +2708,8 @@ enum str_id {
 #define STR_BANDPOP_CLR_EN "CLR"
 #define STR_LOWBATT_WARN_EN "Battery low: charge it or connect external power soon."
 #define STR_LOWBATT_OFF_EN "Battery nearly empty: saving the settings and the log, switching off."
+#define STR_CARD_FAKE_EN "This SD card may be FAKE: it says %u MB but repeats after %u MB. Copy your files off and use another card."
+#define STR_CARD_UNREADABLE_EN "This SD card does not read %u MB in: it may be fake or failing. Copy your files off."
 #define STR_ENTRY_DEL_EN "DEL"
 #define STR_ENTRY_ENT_EN "ENT"
 #define STR_ENTRY_SPACE_EN "SPACE"
@@ -2817,6 +2845,11 @@ enum str_id {
 #define STR_MENU_OFF_EN "OFF"
 #define STR_MENU_ON_EN "ON"
 #define STR_MENU_AUTO_POWER_OFF_EN "Auto Power OFF"
+#define STR_MENU_SLEEP_EN "Sleep"
+#define STR_MENU_BACKLIGHT_DIM_EN "Backlight Dim"
+#define STR_MENU_WIFI_OFF_ASLEEP_EN "Wi-Fi Off Asleep (Batt)"
+#define STR_MENU_BT_OFF_ASLEEP_EN "BT Off Asleep (Batt)"
+#define STR_MENU_GPS_OFF_ASLEEP_EN "GPS Off Asleep (Batt)"
 #define STR_MENU_TRANSMIT_EN "Transmit"
 #define STR_MENU_MAX_TX_POWER_EN "Max TX Power"
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
@@ -2910,7 +2943,7 @@ enum str_id {
 #define STR_MENU_TILE_MPAD_EN "MPAD"
 #define STR_MENU_TILE_RECORD_EN "RECORD"
 #define STR_MENU_TILE_SET_EN "SET"
-#define STR_MENU_TILE_KEYER_EN "KEYER"
+#define STR_MENU_TILE_KEYER_EN "KEY SET"
 #define STR_MENU_KEYER_SET_EN "KEYER SET"
 #define STR_MENU_KEY_TYPE_EN "Key Type"
 #define STR_MENU_PADDLE_POLARITY_EN "Paddle Polarity"
@@ -3025,6 +3058,7 @@ enum str_id {
 #define STR_NAV_DIGI_GROUP_TOOLS_EN "Tools"
 #define STR_NAV_DIGI_TILE_WLGW_EN "WL GW"
 #define STR_NAV_DIGI_TILE_VMEM_EN "VOICE MEM"
+#define STR_NAV_DIGI_TILE_KEYER_EN "CW MEM"
 #define STR_NAV_REGION_JAPAN_LOCKED_EN "Japan (locked)"
 #define STR_NAV_REGION_TX_BAND_PLAN_LOCKED_EN "TX Band Plan: locked\na J radio keeps Japan's"
 #define STR_NAV_REGION_US_EN "US"
@@ -3240,6 +3274,10 @@ enum str_id {
 #define STR_DISP_NOW_PWM_LIGHT_SENSOR_EN "Now: %d%% (PWM %u), light sensor %u"
 #define STR_DISP_THEME_EN "Theme"
 #define STR_DISP_EDIT_EN "EDIT"
+#define STR_DISP_LANGUAGE_EN "Language"
+#define STR_DISP_ENGLISH_EN "English"
+#define STR_DISP_LANG_NONE_EN "no LANG.TXT"
+#define STR_DISP_LANG_NEXT_EN "Language: at the next start"
 #define STR_DISP_THEME_CARD_EN "%s (card)"
 #define STR_DISP_THEME_READING_EN "reading %s"
 #define STR_DISP_STARTUP_CW_EN "Start-up Morse"
@@ -3296,6 +3334,10 @@ enum str_id {
 #define STR_SD_NO_YET_SAVE_COPY_EN "No %s yet: Save copy makes it"
 #define STR_SD_LOADED_SWITCH_OFF_AND_EN "%s loaded: switch off and on to use it"
 #define STR_SD_SETTINGS_SAVED_TO_EN "Settings saved to %s"
+#define STR_SD_BUG_REPORT_EN "Bug report"
+#define STR_SD_BUG_WRITING_EN "Writing the bug report..."
+#define STR_SD_BUG_SAVED_EN "Bug report saved: %s (no passwords, grid or addresses in it)"
+#define STR_SD_BUG_NOT_SAVED_EN "Bug report not saved: %s"
 #define STR_SD_SPEED_TEST_DONE_DATA_EN "Speed test done: data checked, no file left"
 #define STR_SD_NO_CARD_EN "No card"
 #define STR_SD_COUNTING_EN "counting %d%%"
@@ -3891,6 +3933,10 @@ enum str_id {
 #define STR_HOTSPOT_LIST_DOWN_EN "PG DN"
 #define STR_HOTSPOT_LIST_SEARCH_PROMPT_EN "Search: part of a name, or of a number, then OK"
 #define STR_HOTSPOT_LIST_PICKED_EN "%s picked"
+#define STR_HOTSPOT_LIST_XLX_DMR_EN "XLX: not on the DMR link yet"
+#define STR_HOTSPOT_LIST_FCS_NOT_BUILT_EN "FCS link not built yet"
+#define STR_HOTSPOT_LIST_NOT_BUILT_EN "link not built yet"
+#define STR_HOTSPOT_LIST_LINKED_TO_EN "; linked: %s"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
 #define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
 #define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
@@ -5337,6 +5383,12 @@ enum str_id {
 #define STR_UPD_N_SHORT_EN "the download was cut short"
 #define STR_UPD_N_BAD_ANSWER_EN "the server's answer was not understood"
 #define STR_UPD_N_UNKNOWN_EN "no reason given"
+#define STR_MENU_JS8_EN "JS8"
+#define STR_NAV_DIGI_JS8_EN "JS8"
+#define STR_NAV_DIGI_JS8_RECEIVE_SEND_EN "JS8 receive (card app); send TX-locked"
+#define STR_JS8_GO_ABOUT_EN "JS8 runs as a card app, JS8.BIN in the card's APPS folder (its receiver needs more memory than ShackBox has free). START hands the radio to it; EXIT there comes back here. Radio in USB; slots need the GPS's time. Receive PC-tested only; TX locked (bench check first)."
+#define STR_JS8_GO_START_EN "START"
+#define STR_JS8_GO_STARTING_EN "Starting JS8.BIN ..."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -5350,6 +5402,8 @@ static const char *const lang_key_names[STR_N] = {
     "BANDPOP_CLR",
     "LOWBATT_WARN",
     "LOWBATT_OFF",
+    "CARD_FAKE",
+    "CARD_UNREADABLE",
     "ENTRY_DEL",
     "ENTRY_ENT",
     "ENTRY_SPACE",
@@ -5485,6 +5539,11 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_OFF",
     "MENU_ON",
     "MENU_AUTO_POWER_OFF",
+    "MENU_SLEEP",
+    "MENU_BACKLIGHT_DIM",
+    "MENU_WIFI_OFF_ASLEEP",
+    "MENU_BT_OFF_ASLEEP",
+    "MENU_GPS_OFF_ASLEEP",
     "MENU_TRANSMIT",
     "MENU_MAX_TX_POWER",
     "MENU_PTT_LOCK",
@@ -5693,6 +5752,7 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_GROUP_TOOLS",
     "NAV_DIGI_TILE_WLGW",
     "NAV_DIGI_TILE_VMEM",
+    "NAV_DIGI_TILE_KEYER",
     "NAV_REGION_JAPAN_LOCKED",
     "NAV_REGION_TX_BAND_PLAN_LOCKED",
     "NAV_REGION_US",
@@ -5908,6 +5968,10 @@ static const char *const lang_key_names[STR_N] = {
     "DISP_NOW_PWM_LIGHT_SENSOR",
     "DISP_THEME",
     "DISP_EDIT",
+    "DISP_LANGUAGE",
+    "DISP_ENGLISH",
+    "DISP_LANG_NONE",
+    "DISP_LANG_NEXT",
     "DISP_THEME_CARD",
     "DISP_THEME_READING",
     "DISP_STARTUP_CW",
@@ -5964,6 +6028,10 @@ static const char *const lang_key_names[STR_N] = {
     "SD_NO_YET_SAVE_COPY",
     "SD_LOADED_SWITCH_OFF_AND",
     "SD_SETTINGS_SAVED_TO",
+    "SD_BUG_REPORT",
+    "SD_BUG_WRITING",
+    "SD_BUG_SAVED",
+    "SD_BUG_NOT_SAVED",
     "SD_SPEED_TEST_DONE_DATA",
     "SD_NO_CARD",
     "SD_COUNTING",
@@ -6559,6 +6627,10 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LIST_DOWN",
     "HOTSPOT_LIST_SEARCH_PROMPT",
     "HOTSPOT_LIST_PICKED",
+    "HOTSPOT_LIST_XLX_DMR",
+    "HOTSPOT_LIST_FCS_NOT_BUILT",
+    "HOTSPOT_LIST_NOT_BUILT",
+    "HOTSPOT_LIST_LINKED_TO",
     "HOTSPOT_NOT_LINKED",
     "HOTSPOT_SET_MY_CALL_FIRST",
     "HOTSPOT_CHOOSE_A_REFLECTOR",
@@ -8005,6 +8077,12 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_N_SHORT",
     "UPD_N_BAD_ANSWER",
     "UPD_N_UNKNOWN",
+    "MENU_JS8",
+    "NAV_DIGI_JS8",
+    "NAV_DIGI_JS8_RECEIVE_SEND",
+    "JS8_GO_ABOUT",
+    "JS8_GO_START",
+    "JS8_GO_STARTING",
 };
 #endif
 

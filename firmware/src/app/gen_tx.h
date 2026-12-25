@@ -71,6 +71,7 @@ enum gen_tx_kind {
     GEN_TX_XARA,                        /* XARA.BIN's frames (apps/xara/xara_tx.c) */
     GEN_TX_WEBPTT,                      /* the web page's PTT (app/web_ptt.c): its bench lock only; it
                                            keys by radio_tx_ask(.., TXG_SRC_WEB), not through gen_tx */
+    GEN_TX_JS8,                         /* JS8 (app/js8_tx.c): a message's frames, one a slot */
     GEN_TX_FDV,                         /* FreeDV (modes/fdv.c, VA3BPF's #71): its bench lock only; the
                                            operator's PTT keys it in FreeDV, tx_guard refuses while locked
                                            (tx_guard_fdv_locked) */
@@ -127,6 +128,9 @@ enum gen_tx_kind {
 #endif
 #ifndef GEN_TX_BENCH_OLIVIA
 #define GEN_TX_BENCH_OLIVIA 0
+#endif
+#ifndef GEN_TX_BENCH_JS8
+#define GEN_TX_BENCH_JS8 0
 #endif
 #ifndef GEN_TX_BENCH_FELD
 #define GEN_TX_BENCH_FELD 0

@@ -10,6 +10,8 @@
 #include "popup.h"
 #include "radio.h"
 #include "settings.h"
+#include "sleep.h"
+#include "sleep_run.h"
 #include "theme.h"
 #include "lang.h"
 #include "sd_paths.h"
@@ -17,10 +19,11 @@
 #include "ui_cmd.h"
 #include "startup_cw.h"
 #include "web_kbd_lv.h"
+#include "lang_card.h"
 
 #define LBL_X   14
 #define VAL_X   150
-#define ROW_H   34
+#define ROW_H   32
 #define KEY_H   28
 #define STEP    10                      /* %, a touch of - or + */
 
@@ -34,11 +37,12 @@ static struct {
     lv_obj_t *root;
     lv_obj_t *k_auto, *k_saver[4], *k_splash[2], *value, *now, *theme;
     lv_obj_t *k_scw[2], *scw_text;      /* Start-up Morse: ON, OFF, its text (a key: EDIT) */
+    lv_obj_t *k_lang[2];                /* Language: English, the card's (lang_card.h) */
     lv_obj_t *kbd_panel, *kbd_ta;       /* its keyboard, while open */
     int top;
     char scw_shown[STARTUP_CW_PLAY_MAX + 1];
     void (*exit)(void);
-    int light_shown, saver_shown, splash_shown, scw_on_shown;
+    int light_shown, saver_shown, splash_shown, scw_on_shown, lang_shown;
     unsigned pwm_shown, sensor_shown;
 } d;
 
@@ -54,11 +58,24 @@ static uint32_t now_ms(void)
 
 void display_ui_tick(void)
 {
+    static int sleep_was;
     int light = display_backlight;
+    int sleep = sleep_run_tick();       /* SET > Function's power save rows (sleep.h): dim, asleep */
 
-    if (display_saver_dark(&saver, display_saver_min, radio_tx.on, now_ms())) {
+    if (sleep_was == SLEEP_ASLEEP && sleep != SLEEP_ASLEEP) {
+        saver.dark = 0;                 /* woken (a signal heard, a key-up): the screen saver too */
+        saver.last = now_ms();
+    }
+    sleep_was = sleep;
+    if (display_saver_dark(&saver, display_saver_min, radio_tx.on, now_ms()) || sleep == SLEEP_ASLEEP) {
         if (lcd_backlight_level())
             lcd_backlight(0);
+        auto_lit = 0;
+        return;
+    }
+    if (sleep == SLEEP_DIM) {           /* the darkest the automatic backlight goes: still readable */
+        if (lcd_backlight_level() != DISPLAY_PWM_MIN)
+            lcd_backlight(DISPLAY_PWM_MIN);
         auto_lit = 0;
         return;
     }
@@ -76,7 +93,10 @@ void display_ui_tick(void)
 
 int display_ui_input(const struct input_event *e)
 {
-    return display_saver_input(&saver, e, now_ms());
+    int saver_ate = display_saver_input(&saver, e, now_ms());
+    int sleep_ate = sleep_run_input(e); /* both see every input: each counts from it */
+
+    return saver_ate || sleep_ate;
 }
 
 /* ------------------------------------------------------------ the page */
@@ -164,6 +184,20 @@ static void on_scw(lv_event_t *e)
     settings_set(&s);
     if (on)
         menu_ui_note(tr(STR_DISP_STARTUP_CW_NOTE));    /* when it plays: Dec 24-25 */
+}
+
+/* Language: English or the card's LANG.TXT, saved, used from the next start */
+static void on_lang(lv_event_t *e)
+{
+    struct settings s;
+    int was;
+
+    settings_get(&s);
+    was = s.lang_card;
+    s.lang_card = (uint8_t)lang_card_pick(lang_card_state(), (int)(intptr_t)lv_event_get_user_data(e), s.lang_card);
+    settings_set(&s);
+    if (s.lang_card != was)
+        menu_ui_note(tr(STR_DISP_LANG_NEXT));
 }
 
 static void close_keyboard(void)
@@ -667,9 +701,22 @@ void display_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     key(VAL_X + 262, y, 62, KEY_H, on_edit, 0, tr(STR_DISP_EDIT));
     y += ROW_H;
 
-    for (unsigned i = 0; i < sizeof not_yet / sizeof not_yet[0]; i++, y += 22) {
-        label(y, tr_id(not_yet[i]), UI_FAINT);
-        lv_obj_set_pos(ui_text(root, &ui_font_semi_14, UI_FAINT, tr(STR_DISP_NOT_YET)), VAL_X, y + 6);
+    label(y, tr(STR_DISP_LANGUAGE), UI_DIM);   /* LANG.TXT's name only once it is in use: its font */
+    d.k_lang[0] = key(VAL_X, y, 98, KEY_H, on_lang, 0, tr(STR_DISP_ENGLISH));
+    d.k_lang[1] = key(VAL_X + 104, y, 150, KEY_H, on_lang, 1,
+                      lang_card_state() == LANG_C_ON ? tr(STR_LANG_NAME)
+                      : lang_card_state() == LANG_C_NONE ? tr(STR_DISP_LANG_NONE) : LANG_CARD_NAME);
+    if (lang_card_state() == LANG_C_NONE)
+        ui_tile_style(d.k_lang[1], UI_TILE_OFF);        /* no file: English stays */
+    d.lang_shown = -2;
+    y += ROW_H;
+
+    {                                   /* stock's rows with nothing behind yet: one line, for Language's room */
+        char t[96];
+
+        lv_snprintf(t, sizeof t, "%s, %s: %s", tr_id(not_yet[0]), tr_id(not_yet[1]), tr(STR_DISP_NOT_YET));
+        label(y, t, UI_FAINT);
+        y += 22;
     }
     d.now = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(d.now, LBL_X, y + 6);
@@ -729,6 +776,11 @@ void display_ui_update(void)
             d.splash_shown = !!s.splash_off;
             pick_style(d.k_splash[0], !s.splash_off);
             pick_style(d.k_splash[1], s.splash_off);
+        }
+        if (lang_card_chosen(s.lang_card) != d.lang_shown) {
+            d.lang_shown = lang_card_chosen(s.lang_card);
+            pick_style(d.k_lang[0], !d.lang_shown);
+            pick_style(d.k_lang[1], d.lang_shown);
         }
         if (startup_cw_on(&s) != d.scw_on_shown) {
             d.scw_on_shown = startup_cw_on(&s);

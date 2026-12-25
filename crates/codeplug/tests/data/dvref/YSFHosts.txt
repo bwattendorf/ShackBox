@@ -1,0 +1,4 @@
+# DVRef YSF reflector list (made-up for the test)
+00001;QT-TEST-ROOM;Open ocean test net;ysf1.example.invalid;42000;00000
+00002;QT-SECOND;Second test room;ysf2.example.invalid;42000;
+12345;QT-NUMBERED;Numbered room;ysf3.example.invalid;42001;00001

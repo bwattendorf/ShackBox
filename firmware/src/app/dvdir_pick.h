@@ -18,9 +18,12 @@
  * hs_core.h HSN_DMR, HSN_YSF, HSN_M17 or HSN_DEXTRA */
 int dvdir_pick_net(const struct settings *s);
 
-/* the kinds the LIST shows for @net, as an sbx_dvdir_filter kind mask:
- * DMR: DMR masters and XLX (XLX greyed: the DMR link logs in to a
- * Homebrew master only); YSF: YSF; M17: M17; DExtra: XRF */
+/* the kinds the LIST shows for @net, as an sbx_dvdir_filter kind mask
+ * (dvdir_pick.c's table, one row a kind): DMR: DMR masters and XLX (XLX
+ * greyed: the DMR link logs in to a Homebrew master only) and talk
+ * groups; YSF: YSF rooms and FCS rooms (FCS greyed: no FCS link yet);
+ * M17: M17; DExtra: XRF, and REF, DCS, XLX greyed (no link for them).
+ * P25 and NXDN have no NET (no link code), so no LIST shows them */
 uint32_t dvdir_pick_mask(int net);
 
 /* 1 if an entry of @kind (with its @supported byte) can be picked on
@@ -30,12 +33,15 @@ int dvdir_pick_ok(int net, int kind, int supported);
 /* the SETUP fields a pick fills, as text, as the keyboard would take
  * them. DExtra: refl ("XRF757", hotspot_set_ref) and host
  * (hotspot_set_host); DMR, YSF, M17: host (HSF_SERVER) and port (HSF_PORT,
- * "" for the protocol's own). */
+ * "" for the protocol's own), and M17 the module; a DMR talk group: the
+ * TG (HSF_TG) only, on the master SETUP already has. */
 struct dvdir_fill {
     int dextra;                         /* 1: refl and host; 0: host and port */
     char refl[8];
     char host[40];
     char port[6];
+    uint32_t tg;                        /* DMR: a talk group picked (HSF_TG only); 0 none */
+    char mod;                           /* M17: the module 'A'..'Z' the directory gives; 0 kept */
 };
 
 /* @e for @net into @f: 0, or why not (shown; nothing filled) */
@@ -65,5 +71,14 @@ void dvdir_pick_query(char *out, int cap, const char *q);
 /* the file's age for the footer: "3 h", "2 d", "40 min"; "?" when either
  * time is 0 (not known) or it is from the future */
 void dvdir_pick_age(uint32_t built_unix, uint32_t now_unix, char *out, int size);
+
+/* why a row is greyed, for the page's words (tr() strings): DVG_OK
+ * pickable; DVG_NO not linkable (the directory's supported byte not 1, or
+ * not @net's kind); the rest a kind @net lists that ShackBox has no link
+ * for (the table's) */
+enum dvdir_grey { DVG_OK, DVG_NO, DVG_XLX_DMR, DVG_FCS, DVG_NOT_BUILT };
+int dvdir_pick_grey(int net, int kind, int supported);
+/* 1 and *@n if @q is a room number typed whole: exactly five digits, not 0 */
+int dvdir_pick_room(const char *q, uint32_t *n);
 
 #endif

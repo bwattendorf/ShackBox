@@ -9,6 +9,11 @@ int heard_on_of(int saved)
     return saved == HEARD_SAVED_ON;
 }
 
+int heard_active(int saved)
+{
+    return HEARD_FETCH_WIRED && heard_on_of(saved);
+}
+
 /* ------------------------------------------------- the fetch planner */
 
 void heard_plan_init(struct heard_plan *p)

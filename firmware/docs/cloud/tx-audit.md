@@ -101,13 +101,16 @@ All in `drivers/tx_guard.c` / `.h` unless noted. Checked in this order inside
    also re-checked live (`radio.c:2981`).
 9. **4 m bench lock** (`TXG_BENCH_4M`, `tx_guard.c:1126`).
 
-Power ceiling (separate from the gate, applied to drive):
-- **Build cap** `TX_GUARD_POWER_MAX_PCT` default **10 %**
+Power ceiling (separate from the gate, applied to drive). Both were raised
+to 100 % for the v0.6.0 release (Bruce, 2026-12-24: full power, 10 W); the
+values below are the current ones, not the branch-point ones:
+- **Build cap** `TX_GUARD_POWER_MAX_PCT` default **100 %**
   (`tx_guard.h:674-676`).
-- **Operator cap** `Max TX Power` default **1 %**
-  (`TX_GUARD_MAX_POWER_DEFAULT 1`, `tx_guard.h:683`; `max_pct` static-init 1,
-  `tx_guard.c:276`). `tx_guard_ceiling()` = lower of the two (also clamps a
-  bad value back to 1 %, `tx_guard.c:372-381`). Enforced in
+- **Operator cap** `Max TX Power` default **100 %**
+  (`TX_GUARD_MAX_POWER_DEFAULT 100`, `tx_guard.h:683`; `max_pct` static-init
+  100, `tx_guard.c:276`). `tx_guard_ceiling()` = lower of the two (still
+  clamps a bad in-memory word back to 1 %, never the default,
+  `tx_guard.c:372-381`). Enforced in
   `tx_guard_drive_target` (`tx_guard.c:1325,1332`) and `tx_guard_power`
   (`tx_guard.c:1296`). A console `tx power N` is pre-clamped
   (`remote/dsp_cmd.c:800-803`).
@@ -144,7 +147,7 @@ USB-console unlock.
 
 | # | Path / `TXG_SRC_*` | Entry (file:line) | Reaches gate? | Feature lock (default) | Notes |
 |---|---|---|---|---|---|
-| 1 | Mic PTT `MIC` | `radio.c:2766-2771` → `tx_poll` gate `2858` | yes | Transmit OFF; PTT Lock; band plan; 1 % cap; TOT | operator's own |
+| 1 | Mic PTT `MIC` | `radio.c:2766-2771` → `tx_poll` gate `2858` | yes | Transmit OFF; PTT Lock; band plan; power cap; TOT | operator's own |
 | 2 | Bluetooth PTT `BT` | `radio.c:2769` (`ptt_src==2`), gate `2858` | yes | as mic | operator's own |
 | 3 | Console `tx on` `ASKED` | `remote/dsp_cmd.c:762` → `radio_tx_ask` | yes | Transmit OFF; USB-only (`console_ok`); band plan; cap; 31 s rule | key `ASKED` rule `tx_guard.c:648` |
 | 4 | KEY jack / BK-IN `KEY` | `radio_key_poll` → `key_tx_want` `radio.c:2014,2772` | yes, gate `2858` | Transmit OFF; PTT Lock; CW/CW-R only (`radio.c:2842`); cap; TOT | operator's own |
@@ -220,7 +223,7 @@ plan, power cap, or latches. They are ranked by how much they matter.
   operator turned Transmit ON and saved comes back **ON** after a restart —
   unlike PTT Lock, which is forced OFF every start (`tx_guard.c:1476`). This
   matches the stated rule ("OFF by default / after a fresh install or reset",
-  CLAUDE.md), and every other guard (1 % cap, band plan, bench locks, region
+  CLAUDE.md), and every other guard (power cap, band plan, bench locks, region
   hold) still holds, so a stored-ON radio still cannot key an untested
   feature. *Flag only because it is a reasonable surprise:* if Bruce wants
   Transmit to be OFF at **every** power-on (defence-in-depth, like PTT Lock),
@@ -245,8 +248,9 @@ plan, power cap, or latches. They are ranked by how much they matter.
   **not** latch a trip (`tx_guard.c:1243-1248`), and `tx_guard_swr_fast`
   returns 0 (no fast trip) with no calibration (`tx_guard.c:1278`). So on an
   uncalibrated band a genuine high SWR only folds to the MIN drive point
-  rather than cutting. At the 1 % default cap the delivered power is tiny, and
-  this is the documented meter limitation (`tx_guard.h:741-745`), but it means
+  rather than cutting. At a low Max TX Power the delivered power is tiny, but
+  the release now defaults to full power, so this matters more; it is the
+  documented meter limitation (`tx_guard.h:741-745`), and it means
   "SWR trip" is not guaranteed on every band. Verify on the bench which bands
   have `cal_swr` populated.
 
@@ -272,8 +276,9 @@ plan, power cap, or latches. They are ranked by how much they matter.
 - **L3. PA over-temperature protection is a hook only.** `tx_guard_temp`
   exists (`tx_guard.c:1193`) but nothing feeds it (the THML reading location
   is unknown, `tx_guard.h:831-843`), so `TXG_HOT` never fires and a live
-  transmission is not cut on temperature. At 1 % this is low risk, but it is
-  an unfinished safeguard; the band/SWR/TOT/heartbeat guards are unaffected.
+  transmission is not cut on temperature. It is an unfinished safeguard (more
+  so now that the release allows full power); the band/SWR/TOT/heartbeat
+  guards are unaffected.
 
 ### INFORMATIONAL — confirmed resolved / out of keying-lock scope
 
@@ -284,7 +289,7 @@ plan, power cap, or latches. They are ranked by how much they matter.
   (`radio.c:1490`).
 - **I2.** `tx_guard_init()` is not called by the app (`grep` finds it only in
   tests); the firmware relies on `.bss`/static initialisers, which match the
-  safe power-on state exactly (`tx_enabled` 0, `max_pct` 1, `ptt_lock` 0,
+  safe power-on state exactly (`tx_enabled` 0, `max_pct` 100, `ptt_lock` 0,
   `test_fpga` 0, `rx_only`/`rx_page` 0, `bench4m` 0, `hold` 0 then set to WAIT
   by `radio_region_begin`). A fresh program load zeroes `.bss`, so this is a
   genuine cold-start state. Not a defect; recorded because the function's

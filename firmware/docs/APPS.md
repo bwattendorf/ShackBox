@@ -12,7 +12,47 @@ shackbox-modes, which needs about 6 MB of heap, more than ShackBox can
 spare beside everything else it runs. The next one planned is a
 full-screen HamClock (HAMCLOCK.BIN) that also runs the hotspot.
 **FREEDV.BIN** (docs/FREEDV.md) is FreeDV 700D/700E/1600 with codec2,
-too big for APP.BIN's RAM.
+too big for APP.BIN's RAM. **JS8.BIN** (docs/JS8.md) is JS8 (our own,
+from JS8Core, MIT), started from MENU 2 > DIGITAL > JS8; its transmit
+is locked (`GEN_TX_BENCH_JS8` 0).
+
+Three receive-only apps carry modes too big for APP.BIN (its RAM is full:
+the skimmer's 64 KB, WEFAX's 62 KB, JT9's receiver in the library's shared
+area), each started from
+MENU 2 > DIGITAL > APPS like any card app. They add nothing to APP.BIN: no
+tile, no launcher page (APP.BIN has about 256 bytes to spare with JS8's
+tile; the app list already names each app by its own name and version):
+
+| App | What | Source | RAM (program) |
+|---|---|---|---|
+| **CWSKIM.BIN** (`src/apps/cwskim`) | CW skimmer: up to 16 CW signals in the passband, the calls heard calling spotted, alerts for the calls in `\SHACKBOX\CONFIG\SKIMCALL.TXT`, NEXT through the ranked spots | sbx_skim_*, sbx_skimalert_* | 1,965,056 B |
+| **WEFAX.BIN** (`src/apps/wefax`) | HF weather fax charts drawn as they come (IOC 576/288, 60-240 LPM, slant measured) | sbx_wefax_* | 2,653,184 B |
+| **JT9.BIN** (`src/apps/weak`) | JT9 receive, 60 s slots cut by UTC (the hand-over's, then the app's own GPS) | sbx_jt9_* | 3,144,704 B |
+
+Why three apps and not one with pages: the hand-over carries a file
+name and the page to come back to, not an argument, so nothing outside
+an app can open a page inside it; each file holds only its own receiver
+(a small file, a quick load, less RAM: the skimmer's 2 MB against
+JT9's 3.1 MB), and each is one row in the app list, named for what
+it does. The three share
+`src/apps/rxkit` (the 16 kHz receive feed into a 20 s ring, 12 kHz out
+through the library's converter; the UTC clock; the screen's labels and
+keys).
+
+JT9.BIN has no MSK144 or FST4W (Bruce, 2026-12-24): shackbox-modes'
+MSK144 and FST4W are ShackBox's own codes (the published papers leave out
+WSJT-X's LDPC matrices and sync words), so they decode no real on-air
+signal, and shipping them as modes would present a placeholder as
+working. Their code stays in `apps/weak/weak_run.c` behind WEAK_OWN_CODES
+(0 by default, so JT9.BIN offers JT9 alone and its build fails if either
+were linked); test_weak_own builds and tests them with it on, for the
+day a compatible code from a citable source replaces them. None of the three has a transmit path
+(tools/test_tx_paths.py checks their sources); their host tests
+(test_cwskim, test_wefax_app, test_weak_app, test_weak_own) link tx_guard and check it
+sees no request. Not done: WEFAX charts are not saved to the card; the
+skimmer alerts on the watch list only (new-country alerts need the
+country table and the log's worked list); decode times on the radio are
+not measured; none has run on a radio yet.
 
 ## On the card
 
@@ -115,7 +155,7 @@ Make one with
 | 0x20750000-0x207FFFFF | free once BOOT.BIN is known to end below it (`rtos/boot_gap.h`) |
 | 0x20800000-0x2083FFFF | the frame buffer |
 | 0x20840000-0x208FFFFF | uncached: the FPGA's and the SHARC's images as read from the card |
-| 0x20900000-0x209BFFFF | free: the staging area's cached part (BOOT.BIN is copied below it on the way back) |
+| 0x20900000-0x209BFFFF | free: the staging area's cached part, APP.BIN's .stagemem when it runs (`include/stage_mem.h`; BOOT.BIN is copied below it on the way back) |
 | 0x209C0000-0x209C02FF | the trampoline, BOOT.BIN's words, the hand-over |
 | 0x209C8000-0x209D0FFF | the log (BOOT.BIN's, the app's, ShackBox's: one log) |
 | 0x209D1000-0x209E7FFF | free: APP.BIN's .highram, unused by an app |
@@ -164,7 +204,7 @@ from `app/hotspot.c` and `wifi/`, the DV modes, under the same rules.
   only by `gen_tx_start` (`app/gen_tx.h`) with a source of its own in
   `tx_guard` (`TXG_SRC_*`) and its rule there, so the Transmit switch
   (OFF at every power-on; ON in the app only if ShackBox handed over with
-  it ON), Max TX Power (1 % unless saved), the band plan, the
+  it ON), Max TX Power (100 % unless saved), the band plan, the
   SWR trip, the time-out timer and the automatic-transmit watchdog hold
   as in ShackBox. No `radio_tx_ask`, no `radio_want_tx`, no CAT PTT of
   its own. A voice app (FREEDV.BIN) keys nothing itself either: there the
