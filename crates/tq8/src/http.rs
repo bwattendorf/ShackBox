@@ -10,13 +10,19 @@ use crate::{Error, Result};
 /// The `Content-Type` header value for a request with this boundary.
 /// Writes into `out`, returns the length.
 pub fn content_type(boundary: &str, out: &mut [u8]) -> Result<usize> {
-    write_all(out, &[b"multipart/form-data; boundary=", boundary.as_bytes()])
+    write_all(
+        out,
+        &[b"multipart/form-data; boundary=", boundary.as_bytes()],
+    )
 }
 
 /// The bytes before the file content: the boundary line and the part
 /// headers. `filename` should be a plain name (no quotes or CR/LF).
 pub fn part_header(boundary: &str, filename: &str, out: &mut [u8]) -> Result<usize> {
-    if filename.bytes().any(|b| b == b'"' || b == b'\r' || b == b'\n') {
+    if filename
+        .bytes()
+        .any(|b| b == b'"' || b == b'\r' || b == b'\n')
+    {
         return Err(Error::BadInput);
     }
     write_all(

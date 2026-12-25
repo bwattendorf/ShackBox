@@ -19,8 +19,7 @@ const LONG_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1a
 const SHORT_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/k1abc_shortpass.p12");
 const Q0XYZ_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_sha256.p12");
 const SIGNDATA1: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.txt");
-const SIGNDATA1_SIG: &[u8] =
-    include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.sig");
+const SIGNDATA1_SIG: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.sig");
 
 fn open_ok(p12: &[u8], pw: &[u8]) {
     let mut s = Scratch::new();
@@ -81,7 +80,10 @@ fn legacy_form_refused() {
         p12::open(LEGACY_P12, PASS, &mut s),
         Err(Error::OldFormatP12)
     ));
-    assert!(matches!(p12::classify(LEGACY_P12), Err(Error::OldFormatP12)));
+    assert!(matches!(
+        p12::classify(LEGACY_P12),
+        Err(Error::OldFormatP12)
+    ));
 }
 
 #[test]

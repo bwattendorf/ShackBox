@@ -326,9 +326,10 @@ impl<'s, S: Sink> TqWriter<'s, S> {
         if changed {
             self.station_uid += 1;
             self.write_station(cert, loc)?;
-            self.last_loc.get_mut(..plen).ok_or(Error::BadInput)?.copy_from_slice(
-                packed.get(..plen).ok_or(Error::BadInput)?,
-            );
+            self.last_loc
+                .get_mut(..plen)
+                .ok_or(Error::BadInput)?
+                .copy_from_slice(packed.get(..plen).ok_or(Error::BadInput)?);
             self.last_loc_len = plen;
             self.have_loc = true;
         }
@@ -395,7 +396,11 @@ impl<'s, S: Sink> TqWriter<'s, S> {
         self.opt_field("BAND_RX", contact.band_rx)?;
         self.field("QSO_DATE", None, contact.qso_date.as_bytes())?;
         self.field("QSO_TIME", None, contact.qso_time.as_bytes())?;
-        self.field("SIGN_LOTW_V2.0", Some(b'6'), sigb64.get(..bl).ok_or(Error::BadInput)?)?;
+        self.field(
+            "SIGN_LOTW_V2.0",
+            Some(b'6'),
+            sigb64.get(..bl).ok_or(Error::BadInput)?,
+        )?;
         self.field("SIGNDATA", None, signdata)?;
         self.eor()
     }

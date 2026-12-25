@@ -53,7 +53,11 @@ pub const fn sealed_len(plain_len: usize) -> usize {
     HDR + padded + MAC_LEN
 }
 
-fn derive<const N: usize>(pass: &Secret<N>, salt: &[u8; 16], rounds: u32) -> Result<([u8; 32], [u8; 32])> {
+fn derive<const N: usize>(
+    pass: &Secret<N>,
+    salt: &[u8; 16],
+    rounds: u32,
+) -> Result<([u8; 32], [u8; 32])> {
     let mut dk = [0u8; 64];
     pbkdf2::pbkdf2_hmac_sha256(pass.bytes(), salt, rounds, &mut dk)?;
     let mut enc = [0u8; 32];
@@ -89,25 +93,40 @@ pub fn seal<const N: usize>(
     let (mut enc, mut mac) = derive(pass, salt, rounds)?;
 
     // header
-    out.get_mut(0..4).ok_or(Error::BadInput)?.copy_from_slice(&MAGIC);
+    out.get_mut(0..4)
+        .ok_or(Error::BadInput)?
+        .copy_from_slice(&MAGIC);
     out[4] = VERSION;
     out[5] = 0;
-    out.get_mut(6..10).ok_or(Error::BadInput)?.copy_from_slice(&rounds.to_be_bytes());
-    out.get_mut(10..26).ok_or(Error::BadInput)?.copy_from_slice(salt);
-    out.get_mut(26..42).ok_or(Error::BadInput)?.copy_from_slice(iv);
+    out.get_mut(6..10)
+        .ok_or(Error::BadInput)?
+        .copy_from_slice(&rounds.to_be_bytes());
+    out.get_mut(10..26)
+        .ok_or(Error::BadInput)?
+        .copy_from_slice(salt);
+    out.get_mut(26..42)
+        .ok_or(Error::BadInput)?
+        .copy_from_slice(iv);
 
     // ciphertext: pad then encrypt in place in `out`
     let ct_region = out.get_mut(HDR..).ok_or(Error::BadInput)?;
-    ct_region.get_mut(..plain.len()).ok_or(Error::OutputTooSmall)?.copy_from_slice(plain);
+    ct_region
+        .get_mut(..plain.len())
+        .ok_or(Error::OutputTooSmall)?
+        .copy_from_slice(plain);
     let ctlen = aes::pkcs7_pad(ct_region, plain.len())?;
     let ctbuf = out.get_mut(HDR..HDR + ctlen).ok_or(Error::BadInput)?;
     aes::cbc_encrypt(&enc, iv, ctbuf)?;
-    out.get_mut(42..46).ok_or(Error::BadInput)?.copy_from_slice(&(ctlen as u32).to_be_bytes());
+    out.get_mut(42..46)
+        .ok_or(Error::BadInput)?
+        .copy_from_slice(&(ctlen as u32).to_be_bytes());
 
     // MAC over everything before it
     let mac_off = HDR + ctlen;
     let tag = sha256::hmac_sha256(&mac, &[out.get(..mac_off).ok_or(Error::BadInput)?]);
-    out.get_mut(mac_off..mac_off + MAC_LEN).ok_or(Error::OutputTooSmall)?.copy_from_slice(&tag);
+    out.get_mut(mac_off..mac_off + MAC_LEN)
+        .ok_or(Error::OutputTooSmall)?
+        .copy_from_slice(&tag);
 
     for b in enc.iter_mut() {
         *b = 0;
@@ -147,7 +166,9 @@ pub fn open<const N: usize>(sealed: &[u8], pass: &Secret<N>, out: &mut [u8]) -> 
     let (mut enc, mut mac) = derive(pass, &salt, rounds)?;
 
     // HMAC first.
-    let want = sealed.get(mac_off..mac_off + MAC_LEN).ok_or(Error::BadInput)?;
+    let want = sealed
+        .get(mac_off..mac_off + MAC_LEN)
+        .ok_or(Error::BadInput)?;
     let got = sha256::hmac_sha256(&mac, &[sealed.get(..mac_off).ok_or(Error::BadInput)?]);
     let ok = sha256_same(&got, want);
     if !ok {
@@ -209,7 +230,15 @@ mod tests {
     fn wrong_passphrase_refused() {
         let plain = b"secret key material";
         let mut sealed = [0u8; 256];
-        let n = seal(plain, &pass(), MIN_ROUNDS, &[1u8; 16], &[2u8; 16], &mut sealed).unwrap();
+        let n = seal(
+            plain,
+            &pass(),
+            MIN_ROUNDS,
+            &[1u8; 16],
+            &[2u8; 16],
+            &mut sealed,
+        )
+        .unwrap();
         let other = Secret::<64>::from_bytes(b"a different passphrase entirely").0;
         let mut out = [0u8; 256];
         assert!(matches!(
@@ -222,7 +251,15 @@ mod tests {
     fn one_changed_byte_refused() {
         let plain = b"secret key material to protect";
         let mut sealed = [0u8; 256];
-        let n = seal(plain, &pass(), MIN_ROUNDS, &[3u8; 16], &[4u8; 16], &mut sealed).unwrap();
+        let n = seal(
+            plain,
+            &pass(),
+            MIN_ROUNDS,
+            &[3u8; 16],
+            &[4u8; 16],
+            &mut sealed,
+        )
+        .unwrap();
         for i in 0..n {
             let mut bad = sealed;
             bad[i] ^= 1;
@@ -236,23 +273,48 @@ mod tests {
     fn rounds_floor_enforced() {
         let mut sealed = [0u8; 256];
         assert!(matches!(
-            seal(b"k", &pass(), MIN_ROUNDS - 1, &[0u8; 16], &[0u8; 16], &mut sealed),
+            seal(
+                b"k",
+                &pass(),
+                MIN_ROUNDS - 1,
+                &[0u8; 16],
+                &[0u8; 16],
+                &mut sealed
+            ),
             Err(Error::RoundsTooLow)
         ));
         // A header claiming too few rounds is refused on open.
-        let n = seal(b"keymaterialx", &pass(), MIN_ROUNDS, &[0u8; 16], &[0u8; 16], &mut sealed)
-            .unwrap();
+        let n = seal(
+            b"keymaterialx",
+            &pass(),
+            MIN_ROUNDS,
+            &[0u8; 16],
+            &[0u8; 16],
+            &mut sealed,
+        )
+        .unwrap();
         let mut bad = sealed;
         bad[6..10].copy_from_slice(&(MIN_ROUNDS - 1).to_be_bytes());
         let mut out = [0u8; 256];
-        assert!(matches!(open(&bad[..n], &pass(), &mut out), Err(Error::RoundsTooLow)));
+        assert!(matches!(
+            open(&bad[..n], &pass(), &mut out),
+            Err(Error::RoundsTooLow)
+        ));
     }
 
     #[test]
     fn plaintext_not_in_sealed() {
         let plain = b"UNIQUEKEYMARKER-0123456789abcdef";
         let mut sealed = [0u8; 256];
-        let n = seal(plain, &pass(), MIN_ROUNDS, &[5u8; 16], &[6u8; 16], &mut sealed).unwrap();
+        let n = seal(
+            plain,
+            &pass(),
+            MIN_ROUNDS,
+            &[5u8; 16],
+            &[6u8; 16],
+            &mut sealed,
+        )
+        .unwrap();
         assert!(
             !sealed[..n].windows(plain.len()).any(|w| w == plain),
             "the key must not appear in the sealed bytes"

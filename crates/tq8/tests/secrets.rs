@@ -22,7 +22,9 @@ impl Sink for VecSink {
 }
 
 fn has(hay: &[u8], needle: &[u8]) -> bool {
-    !needle.is_empty() && hay.len() >= needle.len() && hay.windows(needle.len()).any(|w| w == needle)
+    !needle.is_empty()
+        && hay.len() >= needle.len()
+        && hay.windows(needle.len()).any(|w| w == needle)
 }
 
 #[test]
@@ -47,8 +49,16 @@ fn artifacts_do_not_leak_secrets() {
             qso_time: "18:05:00Z",
             ..Default::default()
         };
-        w.contact(&opened.key, &info, &Location { gridsquare: "FN42", ..Default::default() }, &c)
-            .unwrap();
+        w.contact(
+            &opened.key,
+            &info,
+            &Location {
+                gridsquare: "FN42",
+                ..Default::default()
+            },
+            &c,
+        )
+        .unwrap();
         w.finish().unwrap();
     }
 

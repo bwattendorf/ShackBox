@@ -54,7 +54,6 @@ pub mod gzip;
 pub mod http;
 pub mod writer;
 
-
 /// Where the `.tq8` writer sends its bytes a block at a time (a file on the
 /// PC, the card on the radio). A real implementation returns an error if
 /// the write fails; the writer stops and reports it.

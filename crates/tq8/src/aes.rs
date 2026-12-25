@@ -119,7 +119,12 @@ impl Aes256 {
                 ];
             }
             let prev = rk[i - NK];
-            rk[i] = [t[0] ^ prev[0], t[1] ^ prev[1], t[2] ^ prev[2], t[3] ^ prev[3]];
+            rk[i] = [
+                t[0] ^ prev[0],
+                t[1] ^ prev[1],
+                t[2] ^ prev[2],
+                t[3] ^ prev[3],
+            ];
         }
         Aes256 { rk }
     }

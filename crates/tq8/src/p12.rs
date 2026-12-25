@@ -222,14 +222,17 @@ pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result
     // Walk the AuthenticatedSafe, decrypting each bag.
     let mut key: Option<RsaPrivate> = None;
     let mut safe = Reader::new(pfx.authsafe).seq()?; // SEQUENCE OF ContentInfo
-    // First pass: find and decrypt the private key (needs `work`).
+                                                     // First pass: find and decrypt the private key (needs `work`).
     collect_key(&mut safe, password, scratch, &mut key)?;
     // Second pass for the certificate (reuse `work`).
     let mut safe2 = Reader::new(pfx.authsafe).seq()?;
     collect_cert(&mut safe2, password, scratch)?;
 
     let key = key.ok_or(Error::BadInput)?;
-    let cert_der = scratch.cert.get(..scratch.cert_len).ok_or(Error::BadInput)?;
+    let cert_der = scratch
+        .cert
+        .get(..scratch.cert_len)
+        .ok_or(Error::BadInput)?;
     Ok(Opened { key, cert_der })
 }
 
@@ -356,7 +359,11 @@ fn find_cert_in_safecontents(contents: &[u8], scratch: &mut Scratch) -> Result<b
             if cert.len() > scratch.cert.len() {
                 return Err(Error::BadInput);
             }
-            scratch.cert.get_mut(..cert.len()).ok_or(Error::BadInput)?.copy_from_slice(cert);
+            scratch
+                .cert
+                .get_mut(..cert.len())
+                .ok_or(Error::BadInput)?
+                .copy_from_slice(cert);
             scratch.cert_len = cert.len();
             return Ok(true);
         }
@@ -366,7 +373,11 @@ fn find_cert_in_safecontents(contents: &[u8], scratch: &mut Scratch) -> Result<b
 
 /// Decrypt an EncryptedData `[0]`-wrapped content into scratch.work;
 /// returns the plaintext length.
-fn decrypt_encrypted_data(c0: &mut Reader, password: &[u8], scratch: &mut Scratch) -> Result<usize> {
+fn decrypt_encrypted_data(
+    c0: &mut Reader,
+    password: &[u8],
+    scratch: &mut Scratch,
+) -> Result<usize> {
     // content is an OCTET STRING wrapping the EncryptedData DER, OR the
     // EncryptedData SEQUENCE directly. OpenSSL wraps it in an OCTET STRING
     // only for the outer authSafe; here the [0] holds the EncryptedData
@@ -393,7 +404,7 @@ fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], scratch: &mut Scratch
         return Err(Error::BadDer);
     }
     let mut params = a.seq()?; // { kdf, enc }
-    // keyDerivationFunc
+                               // keyDerivationFunc
     let mut kdf = params.seq()?;
     let koid = kdf.oid()?;
     if !der::oid_is(koid, OID_PBKDF2) {

@@ -42,7 +42,6 @@ impl Hash {
             }
         }
     }
-
 }
 
 /// HMAC-SHA-256 of the concatenation of `parts`, written as one call.
@@ -308,19 +307,13 @@ mod tests {
     fn sha256_vec1() {
         let mut out = [0u8; 64];
         pbkdf2_hmac_sha256(b"passwd", b"salt", 1, &mut out).unwrap();
-        eq(
-            &out[..16],
-            "55ac046e56e3089fec1691c22544b605",
-        );
+        eq(&out[..16], "55ac046e56e3089fec1691c22544b605");
     }
     #[test]
     fn sha256_vec2() {
         let mut out = [0u8; 64];
         pbkdf2_hmac_sha256(b"Password", b"NaCl", 80000, &mut out).unwrap();
-        eq(
-            &out[..16],
-            "4ddcd8f60b98be21830cee5ef22701f9",
-        );
+        eq(&out[..16], "4ddcd8f60b98be21830cee5ef22701f9");
     }
 
     #[test]

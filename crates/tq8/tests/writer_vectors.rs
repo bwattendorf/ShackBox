@@ -71,7 +71,9 @@ fn fields(text: &[u8]) -> Vec<(Vec<u8>, Vec<u8>)> {
 }
 
 fn find<'a>(fs: &'a [(Vec<u8>, Vec<u8>)], name: &[u8]) -> Option<&'a [u8]> {
-    fs.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_slice())
+    fs.iter()
+        .find(|(n, _)| n == name)
+        .map(|(_, v)| v.as_slice())
 }
 
 #[test]
@@ -141,9 +143,15 @@ fn two_locations_make_two_stations() {
         w.finish().unwrap();
     }
     let text = gunzip(&sink.0);
-    let stations = text.windows(b"tSTATION".len()).filter(|w| *w == b"tSTATION").count();
+    let stations = text
+        .windows(b"tSTATION".len())
+        .filter(|w| *w == b"tSTATION")
+        .count();
     assert_eq!(stations, 2);
-    let contacts = text.windows(b"tCONTACT".len()).filter(|w| *w == b"tCONTACT").count();
+    let contacts = text
+        .windows(b"tCONTACT".len())
+        .filter(|w| *w == b"tCONTACT")
+        .count();
     assert_eq!(contacts, 3);
 }
 
@@ -194,27 +202,42 @@ fn refusals() {
     // Bad call.
     let mut c = example_contact();
     c.call = "HELLO";
-    assert!(matches!(sink_write(SHA256_P12, PASS, &c), Err(Error::BadCall)));
+    assert!(matches!(
+        sink_write(SHA256_P12, PASS, &c),
+        Err(Error::BadCall)
+    ));
 
     // Unknown mode.
     let mut c = example_contact();
     c.mode = "MFSK";
-    assert!(matches!(sink_write(SHA256_P12, PASS, &c), Err(Error::UnknownMode)));
+    assert!(matches!(
+        sink_write(SHA256_P12, PASS, &c),
+        Err(Error::UnknownMode)
+    ));
 
     // Bad prop mode.
     let mut c = example_contact();
     c.prop_mode = "ZZ";
-    assert!(matches!(sink_write(SHA256_P12, PASS, &c), Err(Error::BadPropMode)));
+    assert!(matches!(
+        sink_write(SHA256_P12, PASS, &c),
+        Err(Error::BadPropMode)
+    ));
 
     // SAT without a name.
     let mut c = example_contact();
     c.prop_mode = "SAT";
-    assert!(matches!(sink_write(SHA256_P12, PASS, &c), Err(Error::SatMismatch)));
+    assert!(matches!(
+        sink_write(SHA256_P12, PASS, &c),
+        Err(Error::SatMismatch)
+    ));
 
     // Name without SAT.
     let mut c = example_contact();
     c.sat_name = "AO-7";
-    assert!(matches!(sink_write(SHA256_P12, PASS, &c), Err(Error::SatMismatch)));
+    assert!(matches!(
+        sink_write(SHA256_P12, PASS, &c),
+        Err(Error::SatMismatch)
+    ));
 
     // A date before the certificate is valid.
     let mut c = example_contact();

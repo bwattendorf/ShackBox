@@ -6,7 +6,13 @@
 //! No allocation and no panics: indexing is through `get`/`get_mut` and
 //! fixed arrays, as the rest of the crate.
 
-const H0: [u32; 5] = [0x6745_2301, 0xefcd_ab89, 0x98ba_dcfe, 0x1032_5476, 0xc3d2_e1f0];
+const H0: [u32; 5] = [
+    0x6745_2301,
+    0xefcd_ab89,
+    0x98ba_dcfe,
+    0x1032_5476,
+    0xc3d2_e1f0,
+];
 
 /// A running SHA-1.
 #[derive(Clone)]
@@ -222,7 +228,10 @@ mod tests {
     fn hmac_long_key() {
         let key = [0xaa; 80];
         hexeq(
-            &hmac(&key, &[b"Test Using Larger Than Block-Size Key - Hash Key First"]),
+            &hmac(
+                &key,
+                &[b"Test Using Larger Than Block-Size Key - Hash Key First"],
+            ),
             "aa4ae5e15272d00e95705637ce8a3b55ed402112",
         );
     }

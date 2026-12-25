@@ -293,7 +293,10 @@ mod tests {
         // rsaEncryption 1.2.840.113549.1.1.1
         let mut out = [0u8; 32];
         let n = encode_oid("1.2.840.113549.1.1.1", &mut out).unwrap();
-        assert_eq!(&out[..n], &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01]);
+        assert_eq!(
+            &out[..n],
+            &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01]
+        );
         assert!(oid_is(&out[..n], "1.2.840.113549.1.1.1"));
         assert!(!oid_is(&out[..n], "1.2.840.113549.1.1.5"));
     }

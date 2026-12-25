@@ -383,7 +383,10 @@ mod tests {
         b
     }
     fn val(b: &Big) -> u128 {
-        (b.v[0] as u128) | ((b.v[1] as u128) << 32) | ((b.v[2] as u128) << 64) | ((b.v[3] as u128) << 96)
+        (b.v[0] as u128)
+            | ((b.v[1] as u128) << 32)
+            | ((b.v[2] as u128) << 64)
+            | ((b.v[3] as u128) << 96)
     }
 
     #[test]
@@ -454,7 +457,10 @@ mod tests {
 
     #[test]
     fn modexp_even_modulus_refused() {
-        assert!(matches!(modexp(&big(3), &big(5), &big(8)), Err(Error::BadInput)));
+        assert!(matches!(
+            modexp(&big(3), &big(5), &big(8)),
+            Err(Error::BadInput)
+        ));
     }
 
     #[test]

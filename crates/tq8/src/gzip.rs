@@ -16,7 +16,11 @@ const fn build_crc_table() -> [u32; 256] {
         let mut c = i as u32;
         let mut k = 0;
         while k < 8 {
-            c = if c & 1 != 0 { CRC_POLY ^ (c >> 1) } else { c >> 1 };
+            c = if c & 1 != 0 {
+                CRC_POLY ^ (c >> 1)
+            } else {
+                c >> 1
+            };
             k += 1;
         }
         t[i] = c;
@@ -84,7 +88,8 @@ impl<'s, S: Sink> GzipStored<'s, S> {
             return Ok(());
         }
         // ID1 ID2 CM FLG MTIME(4) XFL OS
-        self.sink.put(&[0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0xff])?;
+        self.sink
+            .put(&[0x1f, 0x8b, 0x08, 0x00, 0, 0, 0, 0, 0x00, 0xff])?;
         self.header_done = true;
         Ok(())
     }
@@ -116,7 +121,10 @@ impl<'s, S: Sink> GzipStored<'s, S> {
         while !rest.is_empty() {
             let room = STORE_MAX - self.fill;
             let take = room.min(rest.len());
-            let dst = self.buf.get_mut(self.fill..self.fill + take).ok_or(Error::BadInput)?;
+            let dst = self
+                .buf
+                .get_mut(self.fill..self.fill + take)
+                .ok_or(Error::BadInput)?;
             dst.copy_from_slice(rest.get(..take).ok_or(Error::BadInput)?);
             self.fill += take;
             rest = rest.get(take..).ok_or(Error::BadInput)?;
