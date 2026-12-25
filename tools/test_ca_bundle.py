@@ -117,6 +117,34 @@ with tempfile.TemporaryDirectory() as out:
     check(not os.path.exists(os.path.join(out, "shackbox-roots.pem")),
           "no bundle written when a pin is wrong")
 
+# 10. --c-header generates the firmware embedded-DER header, and the copy
+#     committed at firmware/src/wifi/wifi_roots_der.h matches it exactly
+#     (so the firmware's shipped roots cannot drift from the pins). The header
+#     must name every root's DER array/file and every task host.
+with tempfile.TemporaryDirectory() as out:
+    hp = os.path.join(out, "wifi_roots_der.h")
+    check(b.cmd_c_header(cfg, hp, warn_days=0) == 0, "cmd_c_header should succeed")
+    gen = open(hp, "r", encoding="utf-8").read()
+check("WIFI_ROOTS_EMBEDDED_N %d" % len(cfg["roots"]) in gen,
+      "c-header declares the root count")
+check("WIFI_ROOTS_HOSTS_EMBEDDED_N %d" % len(cfg["hosts"]) in gen,
+      "c-header declares the host count")
+for name in cfg["roots"]:
+    check(b.c_ident(name) in gen, "c-header has a DER array for %s" % name)
+    check(('"%s"' % b.der_filename(name)) in gen,
+          "c-header names %s's DER file" % name)
+for host in cfg["hosts"]:
+    check(('"%s"' % host) in gen, "c-header maps host %s" % host)
+header_path = os.path.join(os.path.dirname(b.HERE), "firmware", "src", "wifi",
+                           "wifi_roots_der.h")
+if os.path.exists(header_path):
+    committed = open(header_path, "r", encoding="utf-8").read()
+    check(committed == gen,
+          "firmware/src/wifi/wifi_roots_der.h is stale: regenerate with "
+          "`python3 tools/build_ca_bundle.py --c-header firmware/src/wifi/wifi_roots_der.h`")
+else:
+    check(False, "firmware/src/wifi/wifi_roots_der.h is missing")
+
 if fails:
     print("%d test(s) failed." % fails)
     sys.exit(1)
