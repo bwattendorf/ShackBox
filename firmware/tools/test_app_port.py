@@ -60,6 +60,8 @@ ok(len(files) > 25, "the apps' sources found: %d" % len(files))
 ok(not any("apps/kit/" in p.as_posix() for p in files), "the kit is this board's part")
 for e in app_port.EXTRA:
     ok((SRC / e).exists(), "%s is there" % e)
+linked = [p.relative_to(SRC).as_posix() for p in app_port.page_sources(SRC)]
+ok("app/dig_ui.c" in linked and all(p in files for p in app_port.page_sources(SRC)), "app/'s part of the page apps too")
 for b in app_port.problems(app_port.scan(SRC), app_port.known()):
     ok(False, b)
 print("test_app_port: %d of the apps' files, %d names known" % (len(files), len(app_port.known())))

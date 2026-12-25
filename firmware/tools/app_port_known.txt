@@ -38,3 +38,7 @@ apps/freedv/fdv_run.c: radio_tx_hold
 apps/xara/xara_tx.c: #include radio.h
 apps/xara/xara_tx.c: radio.hz
 apps/xara/xara_tx.c: radio.mode
+# The pages' own choices (docs/APP_PLATFORM.md "Settings"): dig_cfg.c alone
+# writes them for every page app; the kit takes this over with batch 2.
+app/dig_cfg.c: settings_set
+app/dig_cfg2.c: settings_set

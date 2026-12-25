@@ -10,7 +10,8 @@ go over as they are.
     python3 tools/app_port.py --list    what is found now, as the list has it
 
 Checked: every .c and .h of apps/ but apps/kit's (the kit is this board's
-part), and EXTRA, sources of an app that are not in its folder. Refused in
+part), EXTRA, sources of an app that are not in its folder, and what the
+page apps link of app/ (apps/pages.mk). Refused in
 them:
   - #include of a header of drivers/, board/, rtos/ or include/, but ALLOWED's
   - the names of NAMES (the radio's state and calls, RAM_*, a RAM or
@@ -70,10 +71,19 @@ def radio_names(src):
     return set(re.findall(r"\bradio_\w+", text))
 
 
+def page_sources(src):
+    """app/'s files the page apps link (apps/pages.mk NAME_PAGE), and their headers"""
+    mk = src / "apps" / "pages.mk"
+    out = []
+    for name in sorted(set(re.findall(r"\bapp/\w+\.c\b", mk.read_text()))) if mk.exists() else []:
+        out += [src / name] + [h for h in [(src / name).with_suffix(".h")] if h.exists()]
+    return out
+
+
 def sources(src):
     files = [p for p in (src / "apps").rglob("*") if p.suffix in (".c", ".h") and p.is_file()]
     files = [p for p in files if p.relative_to(src).parts[1] != "kit"]
-    return sorted(files) + [src / e for e in EXTRA if (src / e).exists()]
+    return sorted(files) + [src / e for e in EXTRA if (src / e).exists()] + page_sources(src)
 
 
 def scan_text(text, headers, radio=frozenset()):
