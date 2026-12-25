@@ -1848,6 +1848,35 @@ ShackBox's digital modes 12.5 kHz, so at best strong, near ships decode. It
 needs `DSPPROG.BIN`. Status: **PC-tested, radio check pending**; it
 has not heard a real ship.
 
+#### PACKET
+
+DIGITAL > PACKET: a packet monitor, receive only (every keying refused while
+it is open). It listens on the flat FM discriminator where the radio is
+tuned (2 m APRS, 144.390 MHz, is a good place) and shows every frame it
+hears. A card app (`PACKET.BIN`), from `\IC-705\APPS`.
+
+- At 1200 baud it reads plain **AX.25**, **FX.25** (AX.25 with error
+  correction, shown `FX`, with the bytes it repaired) and **IL2P** (shown
+  `IL`). At 9600 baud it reads **G3RUH** FSK.
+- **MON**: the frames, newest first, as `SRC>DST,path:text`, with a tag for
+  the connected-mode type (`[SABM]`, `[UA]`, `[I]`, `[RR]`, `[DISC]` ...);
+  FX.25 and IL2P frames are green.
+- **LINKS**: the connected-mode links it has seen on the air, each as
+  `A <-> B  state  frames` (linking / up / closing / down). This watches
+  other stations' links; it does not make your own.
+- **BAUD** (1200 / 9600), **FLT** (type a call to show only frames that
+  name it), **CLR**. MULTI scrolls the list.
+
+**1200 works on the 12.5 kHz discriminator; 9600 does not yet:** G3RUH needs
+a wider discriminator (about ±7 kHz) than ShackBox's FM path gives, so 9600
+decodes nothing until that DSP work is done. The frames are kept in RAM and
+are gone when you EXIT. It needs `DSPPROG.BIN`.
+
+This release monitors only; it does not transmit. An operator's own
+transmitting terminal over several links is a later step (it needs a
+half-duplex transmit path on the app kit, and stays bench-locked until a
+bench check). Status: **PC-tested, radio check pending**.
+
 #### RPT DIR
 
 DIGITAL > RPT DIR: the repeaters nearest you from **your own list**,
