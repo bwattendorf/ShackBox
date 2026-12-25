@@ -9,6 +9,8 @@ const char *hs_set_net_name(int net)
     case HSN_DMR: return "DMR";
     case HSN_YSF: return "YSF";
     case HSN_M17: return "M17";
+    case HSN_P25: return "P25";
+    case HSN_NXDN: return "NXDN";
     default:      return "DExtra";
     }
 }
@@ -158,7 +160,10 @@ int hs_set_tot_s(const struct settings *s)
 /* hs_net.c hs_net_of's rule, here so the core's view needs no task code */
 static int net_of(const struct settings *s)
 {
-    return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 ? s->hsx_net : HSN_DEXTRA;
+    return s->hsx_net == HSN_DMR || s->hsx_net == HSN_YSF || s->hsx_net == HSN_M17 || s->hsx_net == HSN_P25 ||
+                   s->hsx_net == HSN_NXDN
+               ? s->hsx_net
+               : HSN_DEXTRA;
 }
 
 void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c)
@@ -213,9 +218,15 @@ void hs_set_next(struct settings *s, int f)
     }
     }
     switch (f) {
-    case HSF_NET:       /* 0 DExtra, then DMR, YSF, M17, back to DExtra */
-        s->hsx_net = s->hsx_net >= HSN_DMR && s->hsx_net < HSN_M17 ? (uint8_t)(s->hsx_net + 1) :
-                     s->hsx_net == HSN_M17 ? 0 : HSN_DMR;
+    case HSF_NET:       /* 0 DExtra, then DMR, YSF, M17, P25, NXDN, back to DExtra */
+        switch (s->hsx_net) {
+        case HSN_DMR:  s->hsx_net = HSN_YSF; break;
+        case HSN_YSF:  s->hsx_net = HSN_M17; break;
+        case HSN_M17:  s->hsx_net = HSN_P25; break;
+        case HSN_P25:  s->hsx_net = HSN_NXDN; break;
+        case HSN_NXDN: s->hsx_net = 0; break;           /* back to DExtra */
+        default:       s->hsx_net = HSN_DMR; break;      /* DExtra (0) -> DMR */
+        }
         break;
     case HSF_SLOT:
         s->hsx_slot = s->hsx_slot == 1 ? 2 : 1;

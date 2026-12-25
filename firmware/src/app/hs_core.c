@@ -48,6 +48,8 @@ int hs_net_mode(int net)
     case HSN_YSF: return HSM_YSF;
     case HSN_M17: return HSM_M17;
     case HSN_DEXTRA: return HSM_DSTAR;
+    case HSN_P25: return HSM_P25;
+    case HSN_NXDN: return HSM_NXDN;
     }
     return -1;
 }
@@ -59,6 +61,8 @@ const char *hs_net_name(int net)
     case HSN_YSF: return "YSF reflector";
     case HSN_M17: return "M17 reflector";
     case HSN_DEXTRA: return "D-STAR DExtra";
+    case HSN_P25: return "P25 reflector";
+    case HSN_NXDN: return "NXDN reflector";
     }
     return "off";
 }
