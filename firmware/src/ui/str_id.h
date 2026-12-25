@@ -2708,6 +2708,77 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_NAV_DIGI_MESSAGES,
+    STR_NAV_DIGI_MESSAGES_WHAT,
+    STR_MSG_TITLE_RG,
+    STR_MSG_TITLE_ICS,
+    STR_MSG_NEW_RG,
+    STR_MSG_NEW_ICS,
+    STR_MSG_NONE_YET,
+    STR_MSG_NO_CARD,
+    STR_MSG_DRAFT,
+    STR_MSG_LIST_HINT,
+    STR_MSG_CHECK,
+    STR_MSG_VIEW,
+    STR_MSG_SAVE,
+    STR_MSG_SETCK,
+    STR_MSG_DELETE,
+    STR_MSG_DELETE_SURE,
+    STR_MSG_EDIT,
+    STR_MSG_SAVED,
+    STR_MSG_SAVE_FAIL,
+    STR_MSG_DELETED,
+    STR_MSG_BUSY,
+    STR_MSG_LOAD_FAIL,
+    STR_MSG_BAD_FILE,
+    STR_MSG_READ_HINT,
+    STR_MSG_READ_HINT_FORM,
+    STR_MSG_CHECK_OK_ICS,
+    STR_MSG_CHECK_RG,
+    STR_MSG_CHECK_RG_WARN,
+    STR_MSG_CHECK_ERR_ICS,
+    STR_MSG_CHECK_ERR_RG,
+    STR_MSG_CK_SET,
+    STR_MSG_E_MISSING,
+    STR_MSG_E_DATE,
+    STR_MSG_E_LONG,
+    STR_MSG_E_REPLY,
+    STR_MSG_E_OTHER,
+    STR_MSG_E_TEXT,
+    STR_MSG_E_VALUE,
+    STR_MSG_L_INCIDENT,
+    STR_MSG_L_TO_NAME,
+    STR_MSG_L_TO_POS,
+    STR_MSG_L_FROM_NAME,
+    STR_MSG_L_FROM_POS,
+    STR_MSG_L_SUBJECT,
+    STR_MSG_L_DATE,
+    STR_MSG_L_TIME,
+    STR_MSG_L_MESSAGE,
+    STR_MSG_L_APP_NAME,
+    STR_MSG_L_APP_POS,
+    STR_MSG_L_APP_SIG,
+    STR_MSG_L_REPLY,
+    STR_MSG_L_REP_NAME,
+    STR_MSG_L_REP_POS,
+    STR_MSG_L_REP_SIG,
+    STR_MSG_L_REP_DATE,
+    STR_MSG_L_REP_TIME,
+    STR_MSG_L_SERVICE,
+    STR_MSG_L_NUMBER,
+    STR_MSG_L_PREC,
+    STR_MSG_L_HANDLING,
+    STR_MSG_L_STATION,
+    STR_MSG_L_CHECK,
+    STR_MSG_L_PLACE,
+    STR_MSG_L_TFILED,
+    STR_MSG_L_ADDRESS,
+    STR_MSG_L_PHONE,
+    STR_MSG_L_ADDR_NOTE,
+    STR_MSG_L_TEXT,
+    STR_MSG_L_SIG,
+    STR_MSG_L_SIG_NOTE,
+    STR_MSG_MORE,
     STR_N
 };
 
@@ -5415,6 +5486,77 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_MESSAGES_EN "MESSAGES"
+#define STR_NAV_DIGI_MESSAGES_WHAT_EN "Radiogram and ICS-213 forms"
+#define STR_MSG_TITLE_RG_EN "Radiogram"
+#define STR_MSG_TITLE_ICS_EN "ICS-213"
+#define STR_MSG_NEW_RG_EN "New radiogram"
+#define STR_MSG_NEW_ICS_EN "New ICS-213"
+#define STR_MSG_NONE_YET_EN "No saved messages. Start a new one above."
+#define STR_MSG_NO_CARD_EN "No card: messages cannot be saved."
+#define STR_MSG_DRAFT_EN "Draft"
+#define STR_MSG_LIST_HINT_EN "Tap a message to read it; new above."
+#define STR_MSG_CHECK_EN "CHECK"
+#define STR_MSG_VIEW_EN "VIEW"
+#define STR_MSG_SAVE_EN "SAVE"
+#define STR_MSG_SETCK_EN "SET CK"
+#define STR_MSG_DELETE_EN "DELETE"
+#define STR_MSG_DELETE_SURE_EN "DELETE?"
+#define STR_MSG_EDIT_EN "EDIT"
+#define STR_MSG_SAVED_EN "Saved"
+#define STR_MSG_SAVE_FAIL_EN "Not saved: %s"
+#define STR_MSG_DELETED_EN "Deleted"
+#define STR_MSG_BUSY_EN "Card busy, try again"
+#define STR_MSG_LOAD_FAIL_EN "Could not open: %s"
+#define STR_MSG_BAD_FILE_EN "Not a message file"
+#define STR_MSG_READ_HINT_EN "Read it on the air; EDIT or DELETE below."
+#define STR_MSG_READ_HINT_FORM_EN "A preview of the form. Return to keep editing."
+#define STR_MSG_CHECK_OK_ICS_EN "Complete; ready to save."
+#define STR_MSG_CHECK_RG_EN "%d groups, check %s"
+#define STR_MSG_CHECK_RG_WARN_EN "%d groups, check %s - warnings"
+#define STR_MSG_CHECK_ERR_ICS_EN "Not complete: block %d (%s)"
+#define STR_MSG_CHECK_ERR_RG_EN "Not complete: field %d (%s)"
+#define STR_MSG_CK_SET_EN "Check set to %s"
+#define STR_MSG_E_MISSING_EN "missing"
+#define STR_MSG_E_DATE_EN "bad date or time"
+#define STR_MSG_E_LONG_EN "a line too long"
+#define STR_MSG_E_REPLY_EN "reply mismatch"
+#define STR_MSG_E_OTHER_EN "invalid"
+#define STR_MSG_E_TEXT_EN "Too long or not plain text"
+#define STR_MSG_E_VALUE_EN "That value is not valid"
+#define STR_MSG_L_INCIDENT_EN "Incident name"
+#define STR_MSG_L_TO_NAME_EN "To: name"
+#define STR_MSG_L_TO_POS_EN "To: position"
+#define STR_MSG_L_FROM_NAME_EN "From: name"
+#define STR_MSG_L_FROM_POS_EN "From: position"
+#define STR_MSG_L_SUBJECT_EN "Subject"
+#define STR_MSG_L_DATE_EN "Date"
+#define STR_MSG_L_TIME_EN "Time"
+#define STR_MSG_L_MESSAGE_EN "Message"
+#define STR_MSG_L_APP_NAME_EN "Approved: name"
+#define STR_MSG_L_APP_POS_EN "Approved: position"
+#define STR_MSG_L_APP_SIG_EN "Approved: signature"
+#define STR_MSG_L_REPLY_EN "Reply"
+#define STR_MSG_L_REP_NAME_EN "Reply: name"
+#define STR_MSG_L_REP_POS_EN "Reply: position"
+#define STR_MSG_L_REP_SIG_EN "Reply: signature"
+#define STR_MSG_L_REP_DATE_EN "Reply: date"
+#define STR_MSG_L_REP_TIME_EN "Reply: time"
+#define STR_MSG_L_SERVICE_EN "Service (SVC)"
+#define STR_MSG_L_NUMBER_EN "Number"
+#define STR_MSG_L_PREC_EN "Precedence"
+#define STR_MSG_L_HANDLING_EN "Handling (HX)"
+#define STR_MSG_L_STATION_EN "Station of origin"
+#define STR_MSG_L_CHECK_EN "Check"
+#define STR_MSG_L_PLACE_EN "Place of origin"
+#define STR_MSG_L_TFILED_EN "Time filed"
+#define STR_MSG_L_ADDRESS_EN "Address"
+#define STR_MSG_L_PHONE_EN "Telephone"
+#define STR_MSG_L_ADDR_NOTE_EN "Address op note"
+#define STR_MSG_L_TEXT_EN "Text"
+#define STR_MSG_L_SIG_EN "Signature"
+#define STR_MSG_L_SIG_NOTE_EN "Signature op note"
+#define STR_MSG_MORE_EN "%d-%d of %d"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8122,6 +8264,77 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "NAV_DIGI_MESSAGES",
+    "NAV_DIGI_MESSAGES_WHAT",
+    "MSG_TITLE_RG",
+    "MSG_TITLE_ICS",
+    "MSG_NEW_RG",
+    "MSG_NEW_ICS",
+    "MSG_NONE_YET",
+    "MSG_NO_CARD",
+    "MSG_DRAFT",
+    "MSG_LIST_HINT",
+    "MSG_CHECK",
+    "MSG_VIEW",
+    "MSG_SAVE",
+    "MSG_SETCK",
+    "MSG_DELETE",
+    "MSG_DELETE_SURE",
+    "MSG_EDIT",
+    "MSG_SAVED",
+    "MSG_SAVE_FAIL",
+    "MSG_DELETED",
+    "MSG_BUSY",
+    "MSG_LOAD_FAIL",
+    "MSG_BAD_FILE",
+    "MSG_READ_HINT",
+    "MSG_READ_HINT_FORM",
+    "MSG_CHECK_OK_ICS",
+    "MSG_CHECK_RG",
+    "MSG_CHECK_RG_WARN",
+    "MSG_CHECK_ERR_ICS",
+    "MSG_CHECK_ERR_RG",
+    "MSG_CK_SET",
+    "MSG_E_MISSING",
+    "MSG_E_DATE",
+    "MSG_E_LONG",
+    "MSG_E_REPLY",
+    "MSG_E_OTHER",
+    "MSG_E_TEXT",
+    "MSG_E_VALUE",
+    "MSG_L_INCIDENT",
+    "MSG_L_TO_NAME",
+    "MSG_L_TO_POS",
+    "MSG_L_FROM_NAME",
+    "MSG_L_FROM_POS",
+    "MSG_L_SUBJECT",
+    "MSG_L_DATE",
+    "MSG_L_TIME",
+    "MSG_L_MESSAGE",
+    "MSG_L_APP_NAME",
+    "MSG_L_APP_POS",
+    "MSG_L_APP_SIG",
+    "MSG_L_REPLY",
+    "MSG_L_REP_NAME",
+    "MSG_L_REP_POS",
+    "MSG_L_REP_SIG",
+    "MSG_L_REP_DATE",
+    "MSG_L_REP_TIME",
+    "MSG_L_SERVICE",
+    "MSG_L_NUMBER",
+    "MSG_L_PREC",
+    "MSG_L_HANDLING",
+    "MSG_L_STATION",
+    "MSG_L_CHECK",
+    "MSG_L_PLACE",
+    "MSG_L_TFILED",
+    "MSG_L_ADDRESS",
+    "MSG_L_PHONE",
+    "MSG_L_ADDR_NOTE",
+    "MSG_L_TEXT",
+    "MSG_L_SIG",
+    "MSG_L_SIG_NOTE",
+    "MSG_MORE",
 };
 #endif
 
