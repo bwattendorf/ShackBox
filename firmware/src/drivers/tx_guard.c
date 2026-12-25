@@ -1495,11 +1495,45 @@ int tx_guard_sweep_clear_swr(void)
     return 0;
 }
 
+uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow)
+{
+    int step = slow ? 1 : TX_GUARD_SLEW_UP;
+
+    if (target > now && target - now > step)
+        return (uint8_t)(now + step);
+    return target;
+}
+
 uint8_t tx_guard_slew(uint8_t now, uint8_t target)
 {
-    if (target > now)
-        return (uint8_t)(now + 1);
-    return target;
+    return tx_guard_climb(now, target, 0);
+}
+
+uint8_t tx_guard_protect(struct tx_guard_protect *p, uint8_t now, uint8_t target, int gamma, int refl_mw, int ma,
+                         int forl)
+{
+    int d = now, high = 0, low = 1, hard = 0;
+
+    if (gamma >= 0 && refl_mw >= 0) {
+        high = refl_mw > TXG_PROTECT_REFL_MW, low = refl_mw < TXG_PROTECT_BACK_MW;
+        hard = refl_mw > TXG_PROTECT_HARD_MW;
+    } else if (gamma >= 0) {
+        high = gamma >= TXG_PROTECT_FOLD_G, low = gamma < TXG_PROTECT_BACK_G;
+    }
+    p->why = hard || high ? TXG_PROTECT_SWR : ma >= TXG_PROTECT_FOLD_MA ? TXG_PROTECT_CURRENT : TXG_PROTECT_OK;
+    if (hard)
+        d /= 2;                         /* far over: halved */
+    else if (p->why != TXG_PROTECT_OK)
+        d -= d / 8 > 0 ? d / 8 : 1;     /* fold back */
+    else if (low && d < target)
+        d = tx_guard_climb(now, target, p->lowered || forl <= TX_GUARD_FORL_MIN);
+    if (d > target)
+        d = target;                     /* RF POWER turned down meanwhile */
+    if (d < 0)
+        d = 0;
+    if (d < now)
+        p->lowered = 1;
+    return (uint8_t)d;
 }
 
 uint8_t tx_guard_bias(uint8_t cal, int by_hand)

@@ -49,7 +49,7 @@ option 2).
    CW (TXG_NO_MODE), and tx_guard_may_key refuses it outside an open
    sweep, outside the plan, with no operator, or once the sweep has had
    20 s on the air. Keyed: the drive climbs from MIN to the sweep's 5 %
-   point a DAC step per 10 ms (stock's slew), CW's steady carrier.
+   point up to 5 DAC steps per 10 ms (tx_guard_slew), CW's steady carrier.
    From 40 ms on, each 10 ms reading (FORL, REFL through the band's SWR
    calibration) is checked: over 5:1 twice running, or tx_guard's own
    trip first: **over 5:1**, unkeyed at once; three readings in a row
