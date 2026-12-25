@@ -2292,7 +2292,7 @@ def main():
        "ft8_tx.c: FT8 in USB only, with FT8's limits and TX_MAX_S")
     for p, s2 in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/gen_tx.c", "app/voc_cmd.c") and "sim" not in p.parts:
+        if rel not in ("app/gen_tx.c", "app/voc_cmd.c", "apps/kit/kit_tx.c") and "sim" not in p.parts:
             ok(not re.search(r"\bgen_tx_voc_mode\(", s2), "%s runs gen_tx's transmitter" % rel)
         if rel != "app/ft8_tx.c" and "sim" not in p.parts:
             ok(not re.search(r"\bsbx_jt65_tx_\w+\b", s2), "%s runs JT65's modulator (ft8_tx.c only)" % rel)
@@ -2300,6 +2300,36 @@ def main():
             ok(not re.search(r"\bgen_tx_poll\(", s2),
                "%s polls gen_tx (main.c's radio loop only, or an app's: apps/kit)" % rel)
 
+    # apps/kit/kit_tx.c does voc_cmd.c's part of it in a card app, and is held
+    # to more: it names nothing that keys, unlocks, arms or sets a power,
+    # and gives a signal or holds the transmitter in turn() only, with the
+    # DSP's transmit audio (which comes only while radio.c keys, after
+    # tx_guard said yes) and gen_tx's own mode there
+    kt = files.get(root / "apps/kit/kit_tx.c", "")
+    ok(kt != "", "apps/kit/kit_tx.c is there")
+    ok(not re.search(r"\b(radio_tx_ask|radio_want_tx|radio_tx_power\w*|tx_guard_\w+|tx_enable_\w+|tx_on|"
+                     r"gen_tx_(?!voc_mode\b)\w+|radio_tx_digital|radio_tx_audio_\w+|rf_dac|rf_frame|dsp_word|"
+                     r"pin_set|radio_restart|radio_request|settings_\w+|handover_\w+)\b", kt)
+       and not re.search(r"\bradio_tx_end\s*=[^=]", kt),
+       "kit_tx.c names nothing that keys, arms, unlocks or sets a power")
+    tn = body(kt, "turn")
+    i_none, i_empty = tn.find("if (!m) {"), tn.find("if (wr == rd) {")
+    i_hold, i_put = tn.find("radio_tx_hold = 1"), tn.find("play_tx_put(")
+    ok(re.search(r"\*m = RADIO_MODE_DV\(radio\.mode\) \? 0 : gen_tx_voc_mode\(\);", tn) is not None
+       and len(re.findall(r"\bgen_tx_voc_mode\(", kt)) == 1,
+       "kit_tx.c turn(): the mode is gen_tx's, asked each turn")
+    ok(re.search(r"if \(m != on\) \{\s*let_go\(\);", tn) is not None
+       and "radio_tx_hold = 0" in body(kt, "let_go"),
+       "kit_tx.c turn(): the mode over or gone, the transmitter let go")
+    ok(re.search(r"if \(!m\) \{\s*rd = wr;\s*return;\s*\}", tn) is not None
+       and re.search(r"if \(wr == rd\) \{[^}]*return;\s*\}", tn) is not None
+       and 0 <= i_none < i_empty < i_hold < i_put,
+       "kit_tx.c turn(): no mode, or no transmit audio: back before anything is held or sent")
+    ok(len(re.findall(r"radio_tx_hold\s*=(?!\s*0;)", kt)) == 1 and len(re.findall(r"\bplay_tx_put\(", kt)) == 1
+       and len(re.findall(r"->tx_start\(", kt)) == 1 and i_empty < tn.find("->tx_start("),
+       "kit_tx.c: the transmitter held, fed and its mode started in turn() only")
+    ok(re.search(r"if \(tag != SCOPE_TAG_MIC\)\s*return;", body(kt, "take")) is not None,
+       "kit_tx.c take(): the transmit audio only, never the receiver's samples")
     # -- WSPR (app/wspr_tx.c): on gen_tx only; armed only by the page's TX
     #    key (wspr_tx_request), started only by gen_tx_start(&wspr_mode,
     #    ...) in wspr_tx_poll, USB only, WSPR's limits; disarmed after each

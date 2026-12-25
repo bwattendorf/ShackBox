@@ -24,6 +24,7 @@
 #include "js8_tx.h"
 #include "js8_ui.h"
 #include "kit_radio.h"
+#include "kit_tx.h"
 #include "lib.h"
 #include "log.h"
 #include "remote.h"
@@ -122,8 +123,11 @@ static void js8_task(void *arg)
     }
 }
 
+/* the message's tones once keyed (kit_tx.h; TX-locked, gen_tx.h GEN_TX_BENCH_JS8) */
 static void start(void)
 {
+    if (kit_tx_start())
+        LOGE("no room for the transmit signal's task");
     gps_init();
     if (!task)
         xTaskCreate(js8_task, "js8", STACK, 0, 1, &task);
@@ -208,6 +212,7 @@ const struct app_def app_def = {
     .commands = commands,
     .n_commands = (int)(sizeof commands / sizeof commands[0]),
     .start = start,
+    .radio_poll = kit_tx_poll,
     .card_ready = card_ready,
     .gui_build = gui_build,
     .gui_tick = gui_tick,

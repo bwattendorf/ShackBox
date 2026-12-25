@@ -282,7 +282,7 @@ HAMCLOCK_SRC := apps/hamclock/hamclock_app.c apps/hamclock/hc_ui.c apps/hamclock
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
 # (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c $(KIT_SRC)
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
 # decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
 # 12 kHz through the library's converter, on a task of its own. Receive
@@ -318,6 +318,7 @@ $(OUT)/obj/apps/cwskim/%.o: CFLAGS += -Iapps/cwskim
 $(OUT)/obj/apps/wefax/%.o: CFLAGS += -Iapps/wefax
 $(OUT)/obj/apps/weak/%.o: CFLAGS += -Iapps/weak
 $(OUT)/obj/apps/freedv/%.o: CFLAGS += -Imodes -Ivocoder
+$(OUT)/obj/apps/kit/kit_tx.o: CFLAGS += -Imodes
 # shackbox-modes' library (below): its default set here, before the first
 # := line that reads it (tools/test_relink.py)
 SBX_MODES_LIB ?= $(HOME)/shackbox-modes/target/armv7a-none-eabihf/release/libshackbox_modes.a
@@ -740,6 +741,9 @@ export TEST_SRC_navtex_dec := drivers/tx_guard.c
 # test_app_tiles: the tiles that are card apps (app/app_tiles.c), the way back
 TESTS += app_tiles
 export TEST_SRC_app_tiles := app/menu_nav.c drivers/tx_guard.c lib/app_image.c $(LANG_SRC)
+# test_kit_tx: a FREQ mode's signal sent in an app (apps/kit/kit_tx.c, #included)
+TESTS += kit_tx
+export TEST_SRC_kit_tx := -Iapps/kit -Imodes
 # test_kit_radio: the radio kit (apps/kit/kit_radio.c, #included)
 TESTS += kit_radio
 export TEST_SRC_kit_radio := -DSIM -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit
