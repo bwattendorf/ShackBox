@@ -108,6 +108,9 @@ dependencies = [
 [[package]]
 name = "civ"
 version = "0.1.0"
+dependencies = [
+ "civ",
+]
 
 [[package]]
 name = "contest"

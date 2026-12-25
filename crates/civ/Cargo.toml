@@ -7,3 +7,11 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+
+[features]
+# The IC-7110 client and band tables (docs/ports/IC7110.md). Off: no build
+# of ShackBox has them in it. The tests turn it on for themselves, below.
+ic7110 = []
+
+[dev-dependencies]
+civ = { path = ".", features = ["ic7110"] }

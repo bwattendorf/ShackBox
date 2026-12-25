@@ -22,6 +22,8 @@ pub mod bcd;
 pub mod command;
 pub mod frame;
 pub mod guard;
+#[cfg(feature = "ic7110")]
+pub mod ic7110;
 pub mod mem;
 pub mod model;
 pub mod responder;
