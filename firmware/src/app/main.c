@@ -148,6 +148,7 @@
 #include "setup_ui.h"
 #include "civ_usb.h"
 #include "usb_audio.h"
+#include "app_tiles.h"
 #include "apps.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
@@ -298,8 +299,14 @@ static void gui_task(void *arg)
     {
         struct handover h;
 
-        if (apps_back(&h) && h.page > P_NONE && h.page < P_N)
-            menu_ui_show((enum page)h.page);    /* back from an app: the page it was started from */
+        int page, digi;
+
+        if (apps_back(&h) && (page = app_tile_back(h.page, &digi)) != P_NONE) {
+            if (page == P_DIGI)
+                menu_ui_ask(P_DIGI, digi);      /* its tile's page */
+            else
+                menu_ui_show((enum page)page);  /* back from an app: the page it was started from */
+        }
         {
             const char *m = apps_back_msg();    /* what it says at its end (launch.h MSG) */
 

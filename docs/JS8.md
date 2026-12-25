@@ -127,7 +127,7 @@ this branch; the floor is 32,768 bytes free, so about 83 kB short). So it
 is a card app, `\IC-705\APPS\JS8.BIN` (firmware/src/apps/js8/js8_app.c,
 on the app kit, docs/APPS.md), started from MENU 2 > DIGITAL > JS8 (page
 4, Tools, its own icon: a chat bubble with three stepping tones; the page
-is app/js8_go.c). APP.BIN keeps 33,056 bytes free with the launcher page
+is app/app_go.c). APP.BIN keeps 33,056 bytes free with the launcher page
 (measured).
 
 - Receive (app/js8_rx.c): the app's js8 task (VFP) takes the 16 kHz

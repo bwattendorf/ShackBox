@@ -2860,7 +2860,7 @@ UPD_N_SHORT=the download was cut short
 UPD_N_BAD_ANSWER=the server's answer was not understood
 UPD_N_UNKNOWN=no reason given
 
-# src/app/js8_go.c: MENU 2 > DIGITAL > JS8, the card app JS8.BIN started
+# src/app/app_go.c: MENU 2 > DIGITAL, a tile whose page is a card app: JS8.BIN started
 MENU_JS8=JS8
 NAV_DIGI_JS8=JS8
 NAV_DIGI_JS8_RECEIVE_SEND=JS8 receive (card app); send TX-locked

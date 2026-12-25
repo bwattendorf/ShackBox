@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 KNOWN = Path(__file__).resolve().parent / "app_port_known.txt"
 
-# sources of an app outside apps/ (js8_go.c is ShackBox's tile, not the app's)
+# sources of an app outside apps/ (app_go.c is ShackBox's tile, not the app's)
 EXTRA = ["app/js8_rx.c", "app/js8_rx.h", "app/js8_tx.c", "app/js8_tx.h", "app/js8_ui.c", "app/js8_ui.h"]
 
 # of drivers/, rtos/, include/: what is the same on every radio

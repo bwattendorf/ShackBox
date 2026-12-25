@@ -26,7 +26,6 @@
 #include "bbs_ui.h"
 #include "hell_ui.h"
 #include "olivia_ui.h"
-#include "js8_go.h"
 #include "sstv_ui.h"
 #include "navtex_ui.h"
 #include "dmm_ui.h"
@@ -65,6 +64,7 @@
 #include "scout_ui.h"
 #include "fox_ui.h"
 #include "acars_ui.h"
+#include "app_go.h"
 #include "contest_ui.h"
 #include "emg.h"
 #include "emg_ui.h"
@@ -1173,11 +1173,11 @@ static void build_fd(void)
     fd_ui_build(pg.root, BAR_H, go_back);     /* back to the DIGITAL list */
 }
 
-/* MENU > DIGITAL > JS8: the card app JS8.BIN started (js8_go.h) */
-static void build_js8(void)
+/* a page that is a card app (app_tiles.h: JS8, NAVTEX ..): started from here */
+static void build_app(const struct app_tile *t)
 {
-    pg.root = frame(0, tr(STR_MENU_JS8));
-    js8_go_build(pg.root, BAR_H, go_back);     /* START: the card app JS8.BIN; back to the tiles */
+    pg.root = frame(0, tr_id(t->title));
+    app_go_build(pg.root, BAR_H, go_back, t, pg.via == pg.at ? (int)pg.via_from : P_NONE);
 }
 
 /* MENU > DIGITAL > OLIVIA: receive, and a typed line sent (TX-locked) */
@@ -3199,8 +3199,8 @@ void menu_ui_update(int dv)
             morse_ui_closed();          /* saved, the paddle back to the keyer */
         if (pg.at == P_FD)
             fd_ui_closed();             /* the network closed, the log kept */
-        if (pg.at == P_JS8)
-            js8_go_closed();
+        if (app_tile(pg.at))
+            app_go_closed();
         if (pg.at == P_OLIVIA)
             olivia_ui_closed();         /* a line being sent stopped, the work area let go */
         pg.root = 0;
@@ -3216,6 +3216,8 @@ void menu_ui_update(int dv)
                 pg.wiz_to = P_NONE;     /* the wizard's way back: for the page it handed over to only */
             if (menu_no(pg.at) >= 0)
                 build_menu(menu_no(pg.at));
+            else if (app_tile(pg.at))
+                build_app(app_tile(pg.at));
             else if (pg.at == P_GPS)
                 build_gps();
             else if (pg.at == P_REF)
@@ -3352,8 +3354,6 @@ void menu_ui_update(int dv)
                 build_fd();
             else if (pg.at == P_OLIVIA)
                 build_olivia();
-            else if (pg.at == P_JS8)
-                build_js8();
             else if (pg.at == P_DIGI)
                 build_digi();
             else
@@ -3506,7 +3506,7 @@ void menu_ui_update(int dv)
         fd_ui_update();
     if (pg.at == P_OLIVIA)
         olivia_ui_update();
-    if (pg.at == P_JS8)
-        js8_go_update();
+    if (app_tile(pg.at))
+        app_go_update();
     dmm_ui_tick();                      /* the DMM alarm's bubble, the page open or not */
 }

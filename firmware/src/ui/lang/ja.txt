@@ -2867,7 +2867,7 @@ UPD_N_SHORT=取得が途中で切れました
 UPD_N_BAD_ANSWER=サーバーの応答を解釈できません
 UPD_N_UNKNOWN=理由不明
 
-# src/app/js8_go.c
+# src/app/app_go.c
 MENU_JS8=JS8
 NAV_DIGI_JS8=JS8
 NAV_DIGI_JS8_RECEIVE_SEND=JS8 受信 (カードのアプリ)、送信はロック中
