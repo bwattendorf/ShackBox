@@ -69,6 +69,7 @@ static const struct {
     [SDF_ROUTE_GPX] = { ROUTE_FILE,  SDP_CONFIG, 1 },
     [SDF_ROUTE_WPT] = { ROUTEW_FILE, SDP_CONFIG, 1 },
     [SDF_DXC]     = { DXC_FILE,      SDP_CONFIG, 0 },
+    [SDF_NETS]    = { NETS_FILE,     SDP_CONFIG, 0 },
 };
 
 static uint32_t ready;                  /* bit k: kind k's new folder, after sdp_start */

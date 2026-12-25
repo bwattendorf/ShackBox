@@ -178,7 +178,7 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_FREEDV), P_DIGI);
     CHECK_EQ(menu_nav_back(P_MAP), P_DIGI);         /* MAP: a DIGITAL tile */
     CHECK_EQ(menu_nav_back(P_PROP), P_DIGI);        /* PROP (the HF propagation estimate) is a DIGITAL tile */
-    CHECK_EQ(MENU_DIGI_N, 53);
+    CHECK_EQ(MENU_DIGI_N, 54);
     CHECK_EQ(menu_nav_back(P_DXC), P_DIGI);     /* DX CLUSTER: a tile of DIGITAL, back there */
     CHECK_EQ(menu_nav_back(P_CUBESAT), P_DIGI);     /* CUBESAT: a tile of the card-app decoders */
     CHECK_EQ(menu_nav_digi_page(P_CUBESAT), 4);     /* the "more decoders" tile page */

@@ -67,6 +67,7 @@
 #define SDP_D_MESSAGES  "MESSAGES"
 #define SDP_MSG_RG_DRAFT  "RGDRAFT.TXT"  /* a radiogram being written */
 #define SDP_MSG_ICS_DRAFT "ICSDRAFT.TXT" /* an ICS-213 being written */
+#define SDP_APP_NETS    "NETS.BIN"      /* APPS\NETS.BIN: the net finder (apps/nets); its picture on APPS */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
@@ -147,6 +148,7 @@
 #define CUBESAT_CFG     "CUBESAT.TXT"   /* cubesat_rx.c: CUBESAT's settings, in CONFIG */
 #define CUBESAT_LOG     "CUBESAT.TXT"   /* cubesat_rx.c: the frames heard, in LOGS, private; CUBESAT.OLD the older part */
 #define CUBESAT_LOG_OLD "CUBESAT.OLD"
+#define NETS_FILE       "NETS.CSV"      /* apps/nets/nets_card.c: the NETS app's net list (docs/NETS.md), read only */
 
 /* ---- what is seen, swapped or kept: \IC-705 has them on an older card;
  * the logs' folders (DMM, POTA, FOX, TRACK) are in \SHACKBOX\LOGS */
@@ -309,6 +311,7 @@ enum sdp_file {
     SDF_ROUTE_GPX,                      /* ROUTE.GPX, CONFIG, moved (ROUTE.BIN: your GPX track) */
     SDF_ROUTE_WPT,                      /* ROUTE.TXT, CONFIG, moved (ROUTE.BIN: your waypoint list) */
     SDF_DXC,                            /* DXC.TXT, CONFIG, new (DX CLUSTER's server and filters) */
+    SDF_NETS,                           /* NETS.CSV, CONFIG, new (the NETS app's net list) */
     SDF_FILES
 };
 

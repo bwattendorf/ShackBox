@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3002 strings, 40611 bytes (the same text kept once) */
+/* 3035 strings, 40963 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -1892,7 +1892,33 @@ const char lang_en_pool[] =
     "AWARDS" "\0"
     "DXCC, WAS, VUCC, POTA, SOTA from your log (card app)" "\0"
     "MESSAGES" "\0"
-    "Radiogram and ICS-213 forms" "\0";
+    "Radiogram and ICS-213 forms" "\0"
+    "NETS" "\0"
+    "nets on now and next; a touch tunes; RX only" "\0"
+    "On now" "\0"
+    "Next" "\0"
+    "All nets" "\0"
+    "No nets on the list" "\0"
+    "No net list on the card." "\0"
+    "No card." "\0"
+    "Out of memory for the list." "\0"
+    "Waiting for the time (GPS)" "\0"
+    "FILTER" "\0"
+    "Day" "\0"
+    "Band" "\0"
+    "Today" "\0"
+    "Daily" "\0"
+    "Last" "\0"
+    "Sun Mon Tue Wed Thu Fri Sat" "\0"
+    "Days" "\0"
+    "Zone" "\0"
+    "Control" "\0"
+    "Following" "\0"
+    "min" "\0"
+    "remind" "\0"
+    "Receive only: a touch tunes, nothing is sent." "\0"
+    "Tuned %s %s" "\0"
+    "Off the bands" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2145,7 +2171,9 @@ const uint16_t lang_en_at[STR_N] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0,
+    0, 0, 0, 40611, 40616, 40661, 40668, 40673, 40682, 40702, 40727, 40736,
+    40764, 40791, 21473, 40798, 40802, 30422, 40807, 40813, 40819, 40824, 21124, 40852,
+    21129, 40668, 40857, 40862, 37333, 40870, 15651, 40880, 40884, 40891, 40937, 40949,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2525,5 +2553,9 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x7a61846b, 0x7b7cdaf1, 0xaa410fd9, 0xf56d2448, 0xbc9107cb, 0x3f1c6c96, 0xa6705bed, 0xb0d98d34,
     0x30108717, 0xec2d49da, 0xb04ae707, 0x330c82b1, 0x3c148057, 0x3a0b5820, 0xbe0ba9e7, 0x1a9cdfc6,
     0x2788cf1a, 0x261e1d95, 0x669af228, 0xf0b31e82, 0x8db8210a, 0x7188ee7e, 0xe9143ce1, 0xd0a72543,
-    0x8f703920, 0xfd9f4352,
+    0x8f703920, 0xfd9f4352, 0x053854e5, 0x7e1117c4, 0xb4a00e4c, 0x7a8c7047, 0x6ac95d1a, 0xec0a8390,
+    0x264db734, 0x12552068, 0x45193eef, 0x84a58529, 0x51b59a64, 0xeaa88784, 0x1c681178, 0x7cd109b1,
+    0x8d92e391, 0x66b4a98b, 0xd1f1e8ef, 0xd7efa22e, 0x09eaceb9, 0x9fef4e5c, 0xe2d306b1, 0x9d127acb,
+    0x5e038dd4, 0xea6e15b4, 0x339d088f, 0x5fc6cfbf, 0x335f4f21, 0xf8b2453d, 0xd728e9fe, 0x7260ddaf,
+    0x46e87d0f, 0x274db340, 0xa8e7f088,
 };

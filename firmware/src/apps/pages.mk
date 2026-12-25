@@ -9,7 +9,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES NETS
 
 # MESSAGES.BIN (apps/messages): the ARRL radiogram and ICS-213 forms, built
 # and read with the library (shackbox_traffic.h); it writes forms to the
@@ -143,6 +143,11 @@ WINLINK_PAGE := apps/winlink/wl_app.c apps/winlink/wl_ui.c apps/winlink/wl_run.c
 WINLINK_CALLS := wl_ui_build,wl_ui_update,wl_ui_closed
 WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 
+# the net finder and calendar (apps/nets): the net list on the card, what is
+# on now and next, a touch tunes. No decoder task, no transmit, receive only.
+NETS_PAGE := apps/nets/nets_app.c apps/nets/nets_ui.c apps/nets/nets_card.c \
+             apps/nets/nets_view.c apps/nets/nets_band.c apps/nets/nets_clock.c
+
 # The app to copy (docs/MAKE_AN_APP.md): built and tested as the pages are
 # (firmware/build.py --test, tools/test_sim_apps.py), not put on the card.
 TEMPLATE_APPS := TEMPLATE
@@ -157,4 +162,4 @@ AWARDS_CALLS := awards_ui_build,awards_ui_update,awards_ui_closed
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/nets

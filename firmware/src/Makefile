@@ -646,6 +646,11 @@ TESTS += web_guard
 TESTS += md_net
 # test_dvdir_card: DV GW SETUP's LIST file (app/dvdir_card.c) on a card image
 TESTS += dvdir_card
+# test_nets: the NETS app's pure helpers (apps/nets/nets_band.c, nets_view.c,
+# nets_clock.c): band, day/band filter, local and UTC time, days text, tune
+# mode, clock. The schedule itself is the library's (crates/netfinder).
+TESTS += nets
+export TEST_SRC_nets := -Iapps/nets -Iapps/kit apps/nets/nets_band.c apps/nets/nets_view.c apps/nets/nets_clock.c
 export TEST_SRC_web_guard := -Iwifi wifi/web_guard.c
 # test_web_sess: the web page's login sessions (wifi/web_sess.c, included
 # by the test; it needs the cookie parser and secret compare)

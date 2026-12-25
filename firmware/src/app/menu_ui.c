@@ -135,6 +135,8 @@ enum icon {
     I_PACKET,                           /* PACKET: a frame between two HDLC flags */
     I_AWARD,                            /* AWARDS: a medal, a ribbon and a star */
     I_MESSAGES,                         /* MESSAGES: a form page with ruled lines (MAIL has the envelope) */
+
+    I_NETS,                             /* NETS: a schedule page with a clock (net calendar) */
 };
 
 static lv_layer_t *ilayer;
@@ -626,6 +628,16 @@ static void draw_digi_icon(enum icon ic)
         ln(37, 6, 37, 26, 2);           /* right flag staff */
         ln(37, 6, 32, 11, 2);
         ln(37, 16, 32, 11, 2);
+        break;
+
+    case I_NETS:                        /* a schedule page with a clock: a net calendar */
+        rect(4, 2, 26, 26, 2, 0);
+        ln(8, 10, 26, 10, 2);
+        ln(8, 16, 26, 16, 2);
+        ln(8, 22, 20, 22, 2);
+        arc(31, 9, 6, 0, 360, 2);
+        ln(31, 9, 31, 5, 2);
+        ln(31, 9, 34, 11, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1589,6 +1601,8 @@ static enum icon digi_icon(enum page p)
     case P_CUBESAT: return I_CUBESAT;
     case P_PACKET: return I_PACKET;
     case P_MESSAGES: return I_MESSAGES;
+
+    case P_NETS: return I_NETS;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;

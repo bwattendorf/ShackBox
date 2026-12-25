@@ -1,0 +1,37 @@
+# NETS.BIN (apps/nets, docs/NETS.md): the net finder and calendar, receive
+# only. The simulator's stand-in (src/sim/fake_nets.c) gives a made-up net
+# list (K1ABC/N0CALL); the real radio reads \SHACKBOX\CONFIG\NETS.CSV with
+# the library (crates/netfinder). A touch opens a net's details, where TUNE
+# tunes the main receiver; nothing is keyed or sent.
+#   src/build/sim/NETS-sim -o OUT sim/scripts/app_nets.txt
+utc 2026-12-22 18:30:00
+wait 1500
+ui page
+fit
+shot nets_1_list.png
+# a net's details (touch the net on now)
+ui touch 150 120
+wait 400
+fit
+shot nets_2_details.png
+# the console word
+nets
+# back to the list
+ui key EXIT
+wait 400
+# the FILTER view
+ui touch 440 65
+wait 400
+fit
+shot nets_3_filter.png
+# cycle Day (All -> Today) and Band (All -> 160m)
+ui touch 110 78
+wait 200
+ui touch 110 124
+wait 300
+shot nets_4_filter_set.png
+# EXIT: filter -> list, then list -> back to ShackBox
+ui key EXIT
+wait 300
+ui key EXIT
+wait 600
