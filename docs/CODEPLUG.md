@@ -247,7 +247,7 @@ the radio uses are never merged.
 | DMR contact lists (TYT/Retevis MD-380 family contacts, any Name/ID/Type list) | done (contacts only) | contacts CSV | Name/Contact Name, Radio ID/ID/Call_ID, Call Type/Call_Type/ID Type/Type |
 | DVRef host lists (YSF, P25, NXDN reflectors) | done | `YSFHosts.txt`, `P25Hosts.txt`, `NXDNHosts.txt` | `crates/codeplug/src/dvref.rs` runs `crates/dvdir`'s host-file line parsers and turns each reflector into a DESTINATIONS row: a YSF reflector (its ID, host, port), a P25 or NXDN reflector (REFLECTOR type, number, host, port). D-STAR (XRF/REF/DCS) and M17 reflectors need a module letter the host files do not carry, so the operator adds those by hand; DMR masters and XLX servers are networks, not talk targets, so they are not destinations |
 | Icom memory CSV (CS-705 "Memory CH", the IC-705's own `Csv\MemoryCh` export) | done | the memory-channel CSV | each row a channel in file order (the group-relative CH No is not used); Dup OFF/DUP+/DUP- with Offset, or Split ON = transmit on Frequency(2); Mode FM/FM-N (narrow)/AM/USB/LSB/CW/RTTY/DV; TONE OFF/TONE (Repeater Tone, TX CTCSS)/TSQL (TSQL Frequency both ways)/DTCS (DTCS Code + Polarity); DV keeps Your/RPT1/RPT2 Call Sign; group = zone; `;` + decimal comma handled. `crates/codeplug/src/icommem.rs`; the split channel's own `(2)` tone settings are `value dropped` |
-| Yaesu ADMS (FT-5D, FTM-300, FT3D) | skipped for now | | the export columns change between ADMS versions and no public description was found to work from |
+| Yaesu ADMS (FT-5D, FTM-300, FT3D, FTM-6000, ...) | skipped for now | | RepeaterBook's wiki publishes per-model ADMS field pages, but there is no single ADMS format: each version (ADMS-7..17, FTM-6000) has its own, often column-position-based, layout with model-specific C4FM fields, and no real ADMS file was available to test against. Deferred, not shipped untested (docs/cloud/codeplug-export.md) |
 | TYT/Retevis MD-380, Baofeng DM-1701, Ailunce HD1, Connect Systems channel files | skipped | | their CPS write binary code plugs; the only readers found are GPL programs, which ShackBox does not read |
 | qdmr YAML | skipped | | GPL program; its format is defined by its source |
 
@@ -269,8 +269,48 @@ Zone.CSV (members and RX frequencies joined with `|`). AnyTone holds
 analog FM and DMR, so the D-STAR/YSF/P25/NXDN/M17 channels are left out
 (CHIRP export carries the D-STAR ones); the receive group list is written
 `None` (AnyTone keeps it in a file this crate does not read). A round trip
-through our own AnyTone importer keeps every field. Icom's
-repeater/memory export is not built.
+through our own AnyTone importer keeps every field.
+
+`gd77::write_channels` / `write_contacts` / `write_tg_lists` /
+`write_zones` (JS `gd77Channels` / `gd77Contacts` / `gd77TgLists` /
+`gd77Zones`) write OpenGD77 / Radioddity GD-77 CPS files: Channels.csv
+(channel number, name, Analogue/Digital, RX/TX frequency, bandwidth
+12.5/25, Colour Code, Timeslot, Contact, TG List, RX/TX tone, Rx Only =
+TX OFF, latitude/longitude), Contacts.csv (the DMR group/private/all
+contacts), TG_Lists.csv (one RX group a row, its DMR members as
+Contact1..N) and Zones.csv (one zone a row, its GD-77 channels as
+Channel1..N). OpenGD77 holds analog FM/NFM and DMR, so the other modes are
+left out. A round trip through our own OpenGD77 importer keeps every
+field.
+
+`icom::write` (JS `icomWrite`) writes an Icom D-STAR repeater-list CSV
+(CS-705 / CS-9700 style): each analog FM/NFM and D-STAR channel becomes a
+repeater entry (group = the first zone that holds it, name, sub name =
+comment, call sign = the D-STAR access repeater RPT1 or the FM site,
+gateway = RPT2, frequency, DUP+/DUP- and offset from the transmit
+frequency, Mode FM/FM-N/DV, a CTCSS TONE/TSQL tone, USE(FROM) NO for a
+skipped or receive-only channel, position). The DMR/YSF/P25/NXDN/M17
+channels are left out; a D-STAR reflector link has no place in a repeater
+row and becomes CQCQCQ; a DCS tone and a receive-only (TX OFF) state have
+no place either. A round trip through our own Icom importer refuses
+nothing. The Icom **memory** CSV export is not built (only the repeater
+list).
+
+`export::report` (JS `exportReport`) writes a plain report of what each of
+the four targets (AnyTone, OpenGD77, CHIRP, Icom) leaves out: a line for
+every channel whose mode the target cannot hold, and for every field it
+cannot keep on a channel it does hold (a DMR talk group with no named
+contact for AnyTone/OpenGD77; a receive-only state, a DCS tone or a
+reflector link for the Icom repeater list). It is for the operator, not a
+file any radio reads; the builder offers it as `export-report.txt`.
+
+Not built: a **Yaesu ADMS** export or import. RepeaterBook's wiki does
+publish ADMS import/export field pages, but there is no one "ADMS format":
+each version (ADMS-7 through ADMS-17, and the FTM-6000's own CSV) uses a
+different, often column-position-based layout with model-specific C4FM
+fields, and no real ADMS file was available to test an importer against.
+It is deferred rather than shipped untested; see
+`docs/cloud/codeplug-export.md`.
 
 ## The card file CODEPLUG.BIN
 

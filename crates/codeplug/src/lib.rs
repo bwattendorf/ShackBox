@@ -44,6 +44,7 @@ pub mod compile;
 pub mod csv;
 pub mod directory;
 pub mod dvref;
+pub mod export;
 pub mod gd77;
 pub mod icom;
 pub mod icommem;

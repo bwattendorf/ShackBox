@@ -1,5 +1,8 @@
 //! Icom's D-STAR repeater list CSV (CS-705, CS-9700, CS-52 and the like;
-//! RepeaterBook's "Repeater Group List" export) into a book.
+//! RepeaterBook's "Repeater Group List" export): [`import`] reads one into
+//! a book, and [`write`] writes a book's analog FM/NFM and D-STAR channels
+//! back out as a repeater list (the network modes are left out, see
+//! [`crate::export::report`]).
 //!
 //! The fields are those the IC-705 Advanced Manual lists for a repeater
 //! list entry (type, name, sub name, call sign, gateway call sign, group,
@@ -15,7 +18,8 @@
 use crate::csv::Record;
 use crate::directory::{add_imported, name16, num_fix, rows, unset, Notes};
 use crate::{
-    text_of, trim, Book, ChanCol, ChanRow, File, Options, Sink, Why, COMMENT_LEN, NAME_LEN,
+    text_of, trim, Book, ChanCol, ChanRow, Channel, File, Mode, Options, Out, Sink, Why,
+    COMMENT_LEN, NAME_LEN,
 };
 
 const COLS: [&[&str]; 15] = [
@@ -201,4 +205,143 @@ pub fn import(text: &[u8], book: &mut Book, opts: &Options, rec: &mut Record, si
             }
         },
     );
+}
+
+// ------------------------------------------------------------------ export
+
+/// The columns of the repeater-list CSV we write, matched by [`import`]'s
+/// aliases (docs/PROVENANCE.md).
+pub const ICOM_HEADS: [&str; 15] = [
+    "Group No",
+    "Group Name",
+    "Name",
+    "Sub Name",
+    "Repeater Call Sign",
+    "Gateway Call Sign",
+    "Frequency",
+    "Dup",
+    "Offset",
+    "Mode",
+    "TONE",
+    "Repeater Tone",
+    "USE (FROM)",
+    "Latitude",
+    "Longitude",
+];
+
+/// Is a channel one an Icom D-STAR repeater list can hold (analog FM/NFM
+/// or D-STAR)?
+fn icom_channel(c: &Channel) -> bool {
+    matches!(c.mode, Mode::Fm | Mode::Dv)
+}
+
+/// The first zone that holds channel `ch`: its 1-based number and name.
+fn zone_of<'b>(book: &'b Book, ch: u16) -> Option<(u32, &'b [u8])> {
+    book.zones()
+        .iter()
+        .enumerate()
+        .find(|(_, z)| z.chans().contains(&ch))
+        .map(|(i, z)| (i as u32 + 1, z.name.as_bytes()))
+}
+
+/// Write an Icom repeater-list CSV (CS-705 / CS-9700 style): the book's
+/// analog FM/NFM and D-STAR channels as repeater entries; DMR, YSF, P25,
+/// NXDN and M17 and the other modes are left out (see
+/// [`crate::export::report`]). A channel's group is the first zone that
+/// holds it. Bytes written, or `None` if `out` is too small.
+pub fn write(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    for (i, h) in ICOM_HEADS.iter().enumerate() {
+        if i > 0 {
+            o.put(b",");
+        }
+        o.put(h.as_bytes());
+    }
+    o.put(b"\r\n");
+    for c in book.channels() {
+        if !icom_channel(c) {
+            continue;
+        }
+        let dv = c.mode == Mode::Dv;
+        // Group No, Group Name
+        match zone_of(book, c.ch) {
+            Some((no, name)) => {
+                o.num(no);
+                o.put(b",");
+                o.field(name);
+            }
+            None => o.put(b","),
+        }
+        o.put(b",");
+        o.field(c.name.as_bytes());
+        o.put(b",");
+        o.field(c.comment.as_bytes());
+        o.put(b",");
+        // Repeater Call Sign, Gateway Call Sign
+        if dv {
+            o.field(c.rpt1.as_bytes());
+            o.put(b",");
+            o.field(c.rpt2.as_bytes());
+        } else {
+            o.field(c.site.as_bytes());
+            o.put(b",");
+        }
+        o.put(b",");
+        // Frequency, Dup, Offset
+        o.mhz(c.rx_hz);
+        o.put(b",");
+        if c.tx_hz != 0 && c.tx_hz > c.rx_hz {
+            o.put(b"DUP+,");
+            o.mhz(c.tx_hz - c.rx_hz);
+        } else if c.tx_hz != 0 && c.tx_hz < c.rx_hz {
+            o.put(b"DUP-,");
+            o.mhz(c.rx_hz - c.tx_hz);
+        } else {
+            o.put(b",");
+        }
+        o.put(b",");
+        // Mode
+        o.put(if dv {
+            b"DV"
+        } else if c.narrow {
+            b"FM-N"
+        } else {
+            b"FM"
+        });
+        o.put(b",");
+        // TONE, Repeater Tone (FM with a CTCSS tone only; DCS has no place
+        // here and is left out, reported by export::report)
+        if !dv {
+            let ctcss = |s: crate::Sq| matches!(s, crate::Sq::Tone(_));
+            if ctcss(c.tx_sq) && c.tx_sq == c.rx_sq {
+                o.put(b"TSQL,");
+                o.sq(c.tx_sq);
+            } else if ctcss(c.tx_sq) {
+                o.put(b"TONE,");
+                o.sq(c.tx_sq);
+            } else {
+                o.put(b",");
+            }
+        } else {
+            o.put(b",");
+        }
+        o.put(b",");
+        // USE (FROM)
+        o.put(if c.skip || c.tx_hz == 0 {
+            b"NO"
+        } else {
+            b"YES"
+        });
+        o.put(b",");
+        // Latitude, Longitude
+        if let Some((lat, lon)) = c.pos {
+            o.deg(lat);
+            o.put(b",");
+            o.deg(lon);
+        } else {
+            o.put(b",");
+        }
+        o.put(b"\r\n");
+    }
+    o.done()
 }

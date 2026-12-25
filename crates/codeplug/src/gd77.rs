@@ -1,5 +1,8 @@
-//! OpenGD77 / Radioddity GD-77 CPS CSV exports (Channels.csv,
-//! Contacts.csv, TG_Lists.csv, Zones.csv) into a book.
+//! OpenGD77 / Radioddity GD-77 CPS CSV files (Channels.csv, Contacts.csv,
+//! TG_Lists.csv, Zones.csv): [`import`] reads them into a book, and
+//! [`write_channels`], [`write_contacts`], [`write_tg_lists`] and
+//! [`write_zones`] write a book back out (analog FM/NFM and DMR only; the
+//! other modes are left out, see [`crate::export::report`]).
 //!
 //! Channels.csv's columns are from RepeaterBook's public-domain wiki page
 //! "Import/Export Fields - OpenGD77": Channel Number, Channel Name, Channel
@@ -13,7 +16,21 @@
 
 use crate::csv::Record;
 use crate::directory::{add_imported, import_dests, name16, num_fix, rows, unset, Notes};
-use crate::{text_of, trim, Book, ChanCol, ChanRow, File, Options, Sink, Why, NAME_LEN};
+use crate::{
+    text_of, trim, Book, ChanCol, ChanRow, Channel, Code, File, Mode, Options, Out, Sink, Target,
+    Why, NAME_LEN,
+};
+
+/// Write a header row (CRLF-terminated) from a list of column names.
+fn heads(o: &mut Out, hs: &[&str]) {
+    for (i, h) in hs.iter().enumerate() {
+        if i > 0 {
+            o.put(b",");
+        }
+        o.put(h.as_bytes());
+    }
+    o.put(b"\r\n");
+}
 
 /// The export's files (any may be empty).
 #[derive(Clone, Copy, Default)]
@@ -286,4 +303,267 @@ fn tone_text<'b>(raw: &'b [u8], fixed: &'b [u8; 24], n: usize) -> &'b [u8] {
     } else {
         fixed.get(..n).unwrap_or(&[])
     }
+}
+
+// ------------------------------------------------------------------ export
+
+/// The OpenGD77 Channels.csv columns we write. The names and order follow
+/// the public "Import/Export Fields - OpenGD77" page used by [`import`]
+/// (docs/PROVENANCE.md); only the fields the code plug models are written,
+/// with a leading channel number and the receive-only/power columns the
+/// CPS expects.
+pub const GD77_CHANNEL_HEADS: [&str; 17] = [
+    "Channel Number",
+    "Channel Name",
+    "Channel Type",
+    "Rx Frequency",
+    "Tx Frequency",
+    "Bandwidth (kHz)",
+    "Colour Code",
+    "Timeslot",
+    "Contact",
+    "TG List",
+    "RX Tone",
+    "TX Tone",
+    "Squelch",
+    "Power",
+    "Rx Only",
+    "Latitude",
+    "Longitude",
+];
+
+/// OpenGD77 Contacts.csv columns.
+pub const GD77_CONTACT_HEADS: [&str; 3] = ["Contact Name", "ID", "ID Type"];
+
+/// Is a channel one OpenGD77 can hold (analog FM/NFM or DMR)?
+fn gd_channel(c: &Channel) -> bool {
+    matches!(c.mode, Mode::Fm | Mode::Dmr)
+}
+
+/// A tone/DCS as GD-77 writes it, or `None` when there is none.
+fn gd_tone(o: &mut Out, s: crate::Sq) {
+    if s == crate::Sq::None {
+        o.put(b"None");
+    } else {
+        o.sq(s);
+    }
+}
+
+/// Write Channels.csv (analog FM/NFM and DMR; every other mode is left
+/// out, see [`crate::export::report`]). Bytes written, or `None` if `out`
+/// is too small.
+pub fn write_channels(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    heads(&mut o, &GD77_CHANNEL_HEADS);
+    let mut n = 0u32;
+    for c in book.channels() {
+        if !gd_channel(c) {
+            continue;
+        }
+        n += 1;
+        let digital = c.mode == Mode::Dmr;
+        o.num(n);
+        o.put(b",");
+        o.field(c.name.as_bytes());
+        o.put(b",");
+        o.put(if digital { b"Digital" } else { b"Analogue" });
+        o.put(b",");
+        o.mhz(c.rx_hz);
+        o.put(b",");
+        // OpenGD77 always carries a transmit frequency; receive-only is the
+        // Rx Only column, so a TX-off channel keeps its receive frequency.
+        o.mhz(if c.tx_hz == 0 { c.rx_hz } else { c.tx_hz });
+        o.put(b",");
+        o.put(if c.narrow || digital { b"12.5" } else { b"25" });
+        o.put(b",");
+        // Colour Code, Timeslot
+        if let Code::Dmr { cc, ts } = c.code {
+            o.num(cc.into());
+            o.put(b",");
+            o.num(ts.into());
+        } else {
+            o.put(b",");
+        }
+        o.put(b",");
+        // Contact (digital only)
+        if digital {
+            match c.dest {
+                Target::Dest(i) => {
+                    if let Some(d) = book.dests().get(i as usize) {
+                        o.field(d.name.as_bytes());
+                    }
+                }
+                Target::Number(v) => o.num(v),
+                _ => {}
+            }
+        }
+        o.put(b",");
+        // TG List
+        if digital {
+            if let Some(g) = book.groups().get(c.rxgroup as usize) {
+                o.field(g.name.as_bytes());
+            }
+        }
+        o.put(b",");
+        // RX Tone, TX Tone (analog only)
+        if digital {
+            o.put(b"None,None");
+        } else {
+            gd_tone(&mut o, c.rx_sq);
+            o.put(b",");
+            gd_tone(&mut o, c.tx_sq);
+        }
+        o.put(b",");
+        // Squelch, Power (kept at the CPS defaults; not read back)
+        o.put(b"Disabled,Master,");
+        // Rx Only
+        o.put(if c.tx_hz == 0 { b"Yes" } else { b"No" });
+        o.put(b",");
+        // Latitude, Longitude
+        if let Some((lat, lon)) = c.pos {
+            o.deg(lat);
+            o.put(b",");
+            o.deg(lon);
+        } else {
+            o.put(b",");
+        }
+        o.put(b"\r\n");
+    }
+    o.done()
+}
+
+/// The GD-77 call-type word for a destination kind.
+fn gd_call_type(kind: crate::Kind) -> &'static [u8] {
+    match kind {
+        crate::Kind::Private => b"Private Call",
+        crate::Kind::All => b"All Call",
+        _ => b"Group Call",
+    }
+}
+
+/// Write Contacts.csv (the DMR talk groups and private/all contacts; the
+/// network reflectors and the other modes' destinations are left out).
+pub fn write_contacts(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    heads(&mut o, &GD77_CONTACT_HEADS);
+    for d in book.dests() {
+        if d.mode != Mode::Dmr || d.kind == crate::Kind::Reflector {
+            continue;
+        }
+        o.field(d.name.as_bytes());
+        o.put(b",");
+        o.num(d.id);
+        o.put(b",");
+        o.put(gd_call_type(d.kind));
+        o.put(b"\r\n");
+    }
+    o.done()
+}
+
+/// The widest member count across the book's RX groups' DMR members (for
+/// sizing the TG_Lists.csv header), at least 1.
+fn max_dmr_members(book: &Book) -> usize {
+    let mut m = 1usize;
+    for g in book.groups() {
+        if g.mode != Mode::Dmr {
+            continue;
+        }
+        let n = g
+            .members()
+            .iter()
+            .filter(|&&i| {
+                book.dests()
+                    .get(i as usize)
+                    .is_some_and(|d| d.mode == Mode::Dmr && d.kind != crate::Kind::Reflector)
+            })
+            .count();
+        if n > m {
+            m = n;
+        }
+    }
+    m
+}
+
+/// Write TG_Lists.csv (one DMR RX group a row: its name then its DMR
+/// members' contact names, as Contact1..ContactN).
+pub fn write_tg_lists(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    let wide = max_dmr_members(book);
+    o.put(b"TG List Name");
+    for i in 0..wide {
+        o.put(b",Contact");
+        o.num((i + 1) as u32);
+    }
+    o.put(b"\r\n");
+    for g in book.groups() {
+        if g.mode != Mode::Dmr {
+            continue;
+        }
+        let mut names = g.members().iter().filter_map(|&i| {
+            book.dests()
+                .get(i as usize)
+                .filter(|d| d.mode == Mode::Dmr && d.kind != crate::Kind::Reflector)
+                .map(|d| d.name.as_bytes())
+        });
+        if names.clone().next().is_none() {
+            continue;
+        }
+        o.field(g.name.as_bytes());
+        for _ in 0..wide {
+            o.put(b",");
+            if let Some(nm) = names.next() {
+                o.field(nm);
+            }
+        }
+        o.put(b"\r\n");
+    }
+    o.done()
+}
+
+/// The widest zone (members OpenGD77 holds) for sizing Zones.csv, at least 1.
+fn max_zone_members(book: &Book) -> usize {
+    let mut m = 1usize;
+    for z in book.zones() {
+        let n = z
+            .chans()
+            .iter()
+            .filter(|&&ch| book.channel(ch).is_some_and(gd_channel))
+            .count();
+        if n > m {
+            m = n;
+        }
+    }
+    m
+}
+
+/// Write Zones.csv (one zone a row: its name then the names of the
+/// channels OpenGD77 holds, as Channel1..ChannelN).
+pub fn write_zones(book: &Book, out: &mut [u8]) -> Option<usize> {
+    let mut o = Out::new(out);
+    let wide = max_zone_members(book);
+    o.put(b"Zone Name");
+    for i in 0..wide {
+        o.put(b",Channel");
+        o.num((i + 1) as u32);
+    }
+    o.put(b"\r\n");
+    for z in book.zones() {
+        let mut chans = z
+            .chans()
+            .iter()
+            .filter_map(|&ch| book.channel(ch))
+            .filter(|c| gd_channel(c));
+        if chans.clone().next().is_none() {
+            continue;
+        }
+        o.field(z.name.as_bytes());
+        for _ in 0..wide {
+            o.put(b",");
+            if let Some(c) = chans.next() {
+                o.field(c.name.as_bytes());
+            }
+        }
+        o.put(b"\r\n");
+    }
+    o.done()
 }

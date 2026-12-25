@@ -157,6 +157,42 @@ t('AnyTone export as Rust', () => {
   assert.ok(whys.every((w) => w >= 40), 'AnyTone round trip refused a row: ' + whys.join(','));
 });
 
+t('OpenGD77 export as Rust', () => {
+  const book = new cp.Book();
+  cp.load(ownFiles(), book, opts, () => {});
+  const chan = cp.gd77Channels(book), ct = cp.gd77Contacts(book), tgl = cp.gd77TgLists(book), zn = cp.gd77Zones(book);
+  const out = '==> Channels.csv\r\n' + chan + '==> Contacts.csv\r\n' + ct + '==> TG_Lists.csv\r\n' + tgl +
+    '==> Zones.csv\r\n' + zn;
+  sameText('own.gd77.txt', out, golden('own.gd77.txt'));
+  // round trip: re-import refuses nothing (notes >= 40 ok)
+  const b2 = new cp.Book();
+  const whys = [];
+  const sink = new cp.Sink((p) => whys.push(p.why));
+  cp.gd77({ channels: chan, contacts: ct, tg_lists: tgl, zones: zn }, b2, opts, sink);
+  b2.finish(sink);
+  assert.ok(whys.every((w) => w >= 40), 'OpenGD77 round trip refused a row: ' + whys.join(','));
+});
+
+t('Icom repeater list export as Rust', () => {
+  const book = new cp.Book();
+  cp.load(ownFiles(), book, opts, () => {});
+  const csv = cp.icomWrite(book);
+  sameText('own.icom.csv', csv, golden('own.icom.csv'));
+  // round trip: re-import refuses nothing (notes >= 40 ok)
+  const b2 = new cp.Book();
+  const whys = [];
+  const sink = new cp.Sink((p) => whys.push(p.why));
+  cp.icom(csv, b2, opts, sink);
+  b2.finish(sink);
+  assert.ok(whys.every((w) => w >= 40), 'Icom round trip refused a row: ' + whys.join(','));
+});
+
+t('export report as Rust', () => {
+  const book = new cp.Book();
+  cp.load(ownFiles(), book, opts, () => {});
+  sameText('own.export_report.txt', cp.exportReport(book), golden('own.export_report.txt'));
+});
+
 t('DVRef reflector lists into DESTINATIONS as Rust', () => {
   const r = importText((b, s) => {
     cp.dvref(data('dvref/YSFHosts.txt'), 'ysf', b, s);
