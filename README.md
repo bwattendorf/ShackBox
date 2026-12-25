@@ -908,6 +908,12 @@ not the newest master, whose added crates take about 26 KB more RAM. See
 [docs/RENAME.md](docs/RENAME.md) maps the library's old names
 (`libopen705_modes.a`, `o705_`) to the new.
 
+### Making your own app
+
+An app is one file on the SD card, started from the radio's menu.
+[docs/MAKE_AN_APP.md](docs/MAKE_AN_APP.md) has the steps, the integration spec
+and a prompt you can give Claude.
+
 ## Testing
 
 - **Library:** `cargo test --workspace --release`. Slower or data-dependent

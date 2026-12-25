@@ -92,6 +92,13 @@ only what runs in the background or while operating (the plan's "keep" and
 "stays" rows: radio, voice and DV, FT8, APRS, CW, BBS, hotspot, web server,
 DR and repeater lists, voice memories, presets).
 
+**HOW TO MAKE AN APP (Bruce, 2026-12-24 night):** "add to the repo ways to make
+new apps with a sample prompt for claude and a [integration] spec", "also add
+that to the web site". docs/MAKE_AN_APP.md is the source;
+site/make-an-app/ carries the same prompt (test_make_app.mjs fails if they
+differ). Any change to the app kit, the app format or the Makefile rules
+updates both, and firmware/docs/APPS.md, in the same change.
+
 **NEW APPS FROM THE FINISHED LIBRARIES (Bruce, 2026-12-24 night):** "can
 we make radio pages for the 40 apps". The 43 library interfaces no
 firmware code calls are sorted in docs/NEW_APPS_PLAN.md: 10 new card apps,
