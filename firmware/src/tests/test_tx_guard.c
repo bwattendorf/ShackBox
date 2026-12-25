@@ -331,7 +331,9 @@ static void power(void)
     CHECK_EQ(tx_guard_drive_target(table_odd, 1, -1), 0x40);
     CHECK_EQ(tx_guard_drive_target(0, 100, 0xFF), 0);             /* no table, no drive */
 
-    /* the ramp: one step a call up, at once down, never past the target */
+    /* the ramp: TX_GUARD_SLEW_UP steps a call up, at once down, never past
+       the target. One step a call took 1.5 to 1.8 s to full power at every
+       key-up (the bench, 2026-12-25) */
     {
         uint8_t d = table_a[0], to = tx_guard_drive_target(table_a, 100, -1);
         int calls = 0, past = 0;
@@ -339,17 +341,91 @@ static void power(void)
         while (d != to && calls < 1000) {
             uint8_t n = tx_guard_slew(d, to);
 
-            if (n != d + 1 || n > to)
+            if (n > to || n <= d || (n != d + TX_GUARD_SLEW_UP && n != to))
                 past++;
             d = n;
             calls++;
         }
         CHECK_EQ(past, 0);
-        CHECK_EQ(calls, to - table_a[0]);
+        CHECK_EQ(calls, (to - table_a[0] + TX_GUARD_SLEW_UP - 1) / TX_GUARD_SLEW_UP);
+        /* the most there can be, 0 to FF at a poll of 10 ms: about half a second */
+        for (d = 0, calls = 0; d != 0xFF && calls < 1000; calls++)
+            d = tx_guard_slew(d, 0xFF);
+        CHECK(calls <= 52);
+        /* every pair: never past the target, never a wrap, down at once */
+        for (int a = 0; a < 256; a++)
+            for (int b = 0; b < 256; b++) {
+                int n = tx_guard_slew((uint8_t)a, (uint8_t)b), s = tx_guard_climb((uint8_t)a, (uint8_t)b, 1);
+
+                if (b <= a ? n != b || s != b : n <= a || n > b || n - a > TX_GUARD_SLEW_UP || s != a + 1)
+                    past++;
+            }
+        CHECK_EQ(past, 0);                  /* and one step a call when slow */
         CHECK_EQ(tx_guard_slew(to, table_a[0]), table_a[0]);
         CHECK_EQ(tx_guard_slew(0xFF, 0xFF), 0xFF);
         CHECK_EQ(tx_guard_slew(0, 0), 0);
     }
+
+    /* the PA's protection (tx_guard_protect; radio.c tx_protect) */
+    {
+        struct tx_guard_protect p = { 0, 0 };
+        const int on = TX_GUARD_FORL_MIN + 1;
+        uint8_t d = 0x20;
+        int n;
+
+        /* a good antenna: TX_GUARD_SLEW_UP steps with RF, to the target and no further */
+        CHECK_EQ(tx_guard_protect(&p, d, 0xC8, 0, 0, 1000, on), d + TX_GUARD_SLEW_UP);
+        CHECK_EQ(p.why, TXG_PROTECT_OK);
+        CHECK_EQ(tx_guard_protect(&p, 0xC7, 0xC8, 0, 0, 1000, on), 0xC8);
+        CHECK_EQ(tx_guard_protect(&p, 0xC8, 0xC8, 0, 0, 1000, on), 0xC8);
+        CHECK_EQ(p.lowered, 0);
+        /* no RF yet (SSB before the first word): one step, so a word 0.3 s
+           after the PTT does not meet the full drive */
+        for (n = 0; n < 30; n++)
+            d = tx_guard_protect(&p, d, 0xC8, 0, 0, 400, TX_GUARD_FORL_MIN);
+        CHECK_EQ(d, 0x20 + 30);
+        CHECK_EQ(tx_guard_protect(&p, d, 0xC8, 0, 0, 1000, on), d + TX_GUARD_SLEW_UP);   /* RF: quick again */
+        /* between the limits it stays; over the first an eighth down, over the second halved */
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 500, TXG_PROTECT_BACK_MW, 1000, on), 0x80);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 500, TXG_PROTECT_REFL_MW, 1000, on), 0x80);
+        CHECK_EQ(p.lowered, 0);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 500, TXG_PROTECT_REFL_MW + 1, 1000, on), 0x70);
+        CHECK_EQ(p.why, TXG_PROTECT_SWR);
+        CHECK_EQ(p.lowered, 1);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, 900, TXG_PROTECT_HARD_MW + 1, 1000, on), 0x40);
+        /* cut back once: one step a poll for the rest of the transmission */
+        CHECK_EQ(tx_guard_protect(&p, 0x40, 0xC8, 0, 0, 1000, on), 0x41);
+        /* the next key-up is quick again */
+        memset(&p, 0, sizeof p);
+        CHECK_EQ(tx_guard_protect(&p, 0x40, 0xC8, 0, 0, 1000, on), 0x40 + TX_GUARD_SLEW_UP);
+        /* the current: the same way down, with or without an SWR calibration */
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, -1, -1, TXG_PROTECT_FOLD_MA, on), 0x70);
+        CHECK_EQ(p.why, TXG_PROTECT_CURRENT);
+        CHECK_EQ(p.lowered, 1);
+        CHECK_EQ(tx_guard_protect(&p, 1, 0xC8, -1, -1, TXG_PROTECT_FOLD_MA, on), 0);
+        CHECK_EQ(tx_guard_protect(&p, 0, 0xC8, -1, -1, TXG_PROTECT_FOLD_MA, on), 0);     /* no wrap */
+        /* no Po table: by |G| */
+        memset(&p, 0, sizeof p);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, TXG_PROTECT_FOLD_G, -1, 1000, on), 0x70);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0xC8, TXG_PROTECT_BACK_G, -1, 1000, on), 0x80);
+        /* a lower target (RF POWER, or the SWR fold to MIN) is taken at once, and remembered */
+        memset(&p, 0, sizeof p);
+        CHECK_EQ(tx_guard_protect(&p, 0x80, 0x20, 0, 0, 1000, on), 0x20);
+        CHECK_EQ(tx_guard_protect(&p, 0x20, 0x80, 0, 0, 1000, on), 0x21);
+    }
+
+    /* REFL at the end of its 10 bits (70 cm at full power into an open: it
+       would read 1023 and work out as SWR 2.3): over 5:1, and off */
+    CHECK_EQ(tx_guard_gamma_refl(403, 1023), 1023);
+    CHECK_EQ(tx_guard_gamma_refl(0, TX_GUARD_REFL_FULL), 1023);
+    CHECK(tx_guard_gamma_refl(403, 1023) > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10));
+    /* under it, as measured: 2:1 at 10 W reads 925 there, 11 W 970 */
+    CHECK_EQ(tx_guard_gamma_refl(341, 925), 341);
+    CHECK_EQ(tx_guard_gamma_refl(341, 970), 341);
+    CHECK_EQ(tx_guard_gamma_refl(0, 0), 0);
+    CHECK_EQ(tx_guard_gamma_refl(403, TX_GUARD_REFL_FULL - 1), 403);
+    /* no calibration stays none (tx_guard_swr holds the power at MIN) */
+    CHECK_EQ(tx_guard_gamma_refl(-1, 1023), -1);
 
     /* the bias: the radio's own; by hand held near it; none where none */
     CHECK_EQ(tx_guard_bias(0xB0, -1), 0xB0);
@@ -766,6 +842,53 @@ static int fast(int g, int forl, int n)
 /* The SWR trip in the watchdog's interrupt (radio.c radio_tx_swr_fast,
  * every TX_GUARD_FAST_MS): it acts on its own samples alone, so it trips
  * with the radio task starved (no beat, no tx_guard_swr pass at all) */
+/* REFL at the end of its scale: longer, so a poll can halve the drive and
+   the true SWR be read, but not without end */
+static int fast_full(int full, int g, int n)
+{
+    int trips = 0;
+
+    while (n-- > 0)
+        trips += tx_guard_swr_fast_at(g, 400, full);
+    return trips;
+}
+
+static void swr_fast_full(void)
+{
+    const int trip = tx_guard_gamma_of(TX_GUARD_TRIP_SWR10), n = TX_GUARD_FAST_SAMPLES, m = TX_GUARD_FAST_FULL;
+    const int part = tx_guard_gamma_of(25);     /* a full REFL's |G| as measured: too low */
+
+    CHECK(m > n && m * TX_GUARD_FAST_MS <= 20);
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    /* full, then the halved drive shows 2.5:1: no trip, and the count starts again */
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
+    CHECK_EQ(fast_full(0, tx_guard_gamma_of(25), 1), 0);
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* full, then the halved drive shows over 5:1: off at that sample */
+    CHECK_EQ(fast_full(0, trip + 1, 1), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+    /* full and it stays so: off, once */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
+    CHECK_EQ(fast_full(1, part, 50), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+    /* full, and over 5:1 even as measured (medium power): no longer than ever */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    CHECK_EQ(fast_full(1, trip + 1, n - 1), 0);
+    CHECK_EQ(fast_full(1, trip + 1, 1), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+}
+
 static void swr_fast(void)
 {
     char t[64];
@@ -3277,6 +3400,7 @@ int main(void)
     time_out();
     temperature();
     swr_fast();
+    swr_fast_full();
     operator_budget();
     key_caps();
     auto_limits();

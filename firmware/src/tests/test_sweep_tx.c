@@ -199,7 +199,7 @@ static void radio_poll_10ms(void)
                 k.cw = cw;
                 k.hz = radio.hz;
                 k.ask_ms = (uint32_t)want * 1000u;
-                k.drive = table[0];     /* from MIN up, a step a poll */
+                k.drive = table[0];     /* from MIN up, TX_GUARD_SLEW_UP steps a poll */
                 keyups++;
                 keyups_src[src >= 0 && src < TXG_SRC_N ? src : TXG_SRC_N]++;
                 if (cw)

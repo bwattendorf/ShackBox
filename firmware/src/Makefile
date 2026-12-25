@@ -1121,128 +1121,77 @@ TEST_CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wno-format -fno-built
 
 test:
 	@mkdir -p $(OUT)/test
-	@{ for t in $(TESTS); do \
+	@# rt NAME COMMAND: run it; ended badly with no failure of its own in its
+	@# results (a crash, a Python error) counts as one failure
+	@rt() { n=$$1; shift; o=$$("$$@"); s=$$?; printf '%s\n' "$$o"; [ $$s -eq 0 ] \
+	    || printf '%s\n' "$$o" | grep -qE ' checks, [1-9][0-9]* failed' \
+	    || echo "$$n: stopped (status $$s), 1 checks, 1 failed"; }; \
+	in_test() { (cd $(OUT)/test && "$$@"); }; \
+	{ for t in $(TESTS); do \
 	    eval "src=\$${TEST_SRC_$$t:-}"; \
 	    if $(HOSTCC) $(TEST_CFLAGS) tests/test_$$t.c $$src tests/host/host.c lib/lib.c lib/json.c \
 	            -lm -o $(OUT)/test/test_$$t; then \
-	        (cd $(OUT)/test && ./test_$$t); s=$$?; \
-	        [ $$s -le 1 ] || echo "test_$$t: stopped (status $$s), 1 checks, 1 failed"; \
+	        rt test_$$t in_test ./test_$$t; \
 	    else \
 	        echo "test_$$t: did not build, 1 checks, 1 failed"; \
 	    fi; \
 	done; \
-	python3 ../tools/test_release.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_release: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_shackbox_setup.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_shackbox_setup: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_build_apps.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_build_apps: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_make_release.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_make_release: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_eeprom_backup.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_eeprom_backup: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_ic705_update.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_ic705_update: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_update_keys.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_update_keys: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_upd_start.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_upd_start: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_region_code_line.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_region_code_line: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/mktz.py --check; s=$$?; \
-	[ $$s -le 1 ] || echo "mktz: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_tx_paths.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_tx_paths: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_web_names.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_web_names: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/c_math.py --self-test; s=$$?; \
-	[ $$s -le 1 ] || echo "test_c_math: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_audio_rate.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_audio_rate: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_apps_page.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_apps_page: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_fdv_heap.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_fdv_heap: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_fdv_text_readers.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_fdv_text_readers: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_wifi_settings_wipe.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_wifi_settings_wipe: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_hotspot_open.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_hotspot_open: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_txcap.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_txcap: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_lo_settled.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_lo_settled: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_tone_wiring.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_tone_wiring: stopped (status $$s), 1 checks, 1 failed"; \
-	node ../tools/test_web_ptt_login.js; s=$$?; \
-	[ $$s -le 1 ] || echo "test_web_ptt_login: stopped (status $$s), 1 checks, 1 failed"; \
-	node ../tools/test_web_station.js; s=$$?; \
-	[ $$s -le 1 ] || echo "test_web_station: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_hotspot_text.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_hotspot_text: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/fdv_absent.py --self-test; s=$$?; \
-	[ $$s -le 1 ] || echo "test_fdv_absent: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_ui_open.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_ui_open: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_menu_tiles.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_menu_tiles: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_tx_fp.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_tx_fp: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_task_fp.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_task_fp: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_dsp_words.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_dsp_words: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_start_order.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_start_order: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_audio_mono.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_audio_mono: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_sd_paths.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_sd_paths: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_settings_bytes.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_settings_bytes: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_log_secrets.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_log_secrets: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_device_ids.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_device_ids: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_fpga_link.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_fpga_link: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_lmx_start.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_lmx_start: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/check_fpga_pins.py; s=$$?; \
-	[ $$s -le 1 ] || echo "check_fpga_pins: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_mkboot_app.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_mkboot_app: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_boot_gap.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_boot_gap.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_stage_mem.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_stage_mem.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_web_gz.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_web_gz.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_web_links.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_web_links.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_layout_fonts.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_layout_fonts.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_cmd_table.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_cmd_table.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_multi_live.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_multi_live.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_relink.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_relink.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_stack_depth.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_stack_depth.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_lang.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_lang.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_lang_font.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_lang_font.py: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_tr_choice.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_tr_choice: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_app_port.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_app_port: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/test_format_subset.py; s=$$?; \
-	[ $$s -le 1 ] || echo "test_format_subset: stopped (status $$s), 1 checks, 1 failed"; \
-	python3 ../tools/lang.py gen --check; s=$$?; \
-	[ $$s -le 1 ] || echo "lang gen: stopped (status $$s), 1 checks, 1 failed"; \
+	rt test_release python3 ../tools/test_release.py; \
+	rt test_shackbox_setup python3 ../tools/test_shackbox_setup.py; \
+	rt test_build_apps python3 ../tools/test_build_apps.py; \
+	rt test_make_release python3 ../tools/test_make_release.py; \
+	rt test_eeprom_backup python3 ../tools/test_eeprom_backup.py; \
+	rt test_ic705_update python3 ../tools/test_ic705_update.py; \
+	rt test_update_keys python3 ../tools/test_update_keys.py; \
+	rt test_upd_start python3 ../tools/test_upd_start.py; \
+	rt test_region_code_line python3 ../tools/test_region_code_line.py; \
+	rt mktz python3 ../tools/mktz.py --check; \
+	rt test_tx_paths python3 ../tools/test_tx_paths.py; \
+	rt test_web_names python3 ../tools/test_web_names.py; \
+	rt test_c_math python3 ../tools/c_math.py --self-test; \
+	rt test_audio_rate python3 ../tools/test_audio_rate.py; \
+	rt test_apps_page python3 ../tools/test_apps_page.py; \
+	rt test_fdv_heap python3 ../tools/test_fdv_heap.py; \
+	rt test_fdv_text_readers python3 ../tools/test_fdv_text_readers.py; \
+	rt test_wifi_settings_wipe python3 ../tools/test_wifi_settings_wipe.py; \
+	rt test_hotspot_open python3 ../tools/test_hotspot_open.py; \
+	rt test_txcap python3 ../tools/test_txcap.py; \
+	rt test_lo_settled python3 ../tools/test_lo_settled.py; \
+	rt test_tone_wiring python3 ../tools/test_tone_wiring.py; \
+	rt "test_web_ptt_login" node ../tools/test_web_ptt_login.js; \
+	rt test_web_station node ../tools/test_web_station.js; \
+	rt test_hotspot_text python3 ../tools/test_hotspot_text.py; \
+	rt test_fdv_absent python3 ../tools/fdv_absent.py --self-test; \
+	rt test_ui_open python3 ../tools/test_ui_open.py; \
+	rt test_menu_tiles python3 ../tools/test_menu_tiles.py; \
+	rt test_tx_fp python3 ../tools/test_tx_fp.py; \
+	rt test_task_fp python3 ../tools/test_task_fp.py; \
+	rt test_dsp_words python3 ../tools/test_dsp_words.py; \
+	rt test_start_order python3 ../tools/test_start_order.py; \
+	rt test_audio_mono python3 ../tools/test_audio_mono.py; \
+	rt test_sd_paths python3 ../tools/test_sd_paths.py; \
+	rt test_settings_bytes python3 ../tools/test_settings_bytes.py; \
+	rt test_log_secrets python3 ../tools/test_log_secrets.py; \
+	rt test_device_ids python3 ../tools/test_device_ids.py; \
+	rt test_fpga_link python3 ../tools/test_fpga_link.py; \
+	rt test_lmx_start python3 ../tools/test_lmx_start.py; \
+	rt check_fpga_pins python3 ../tools/check_fpga_pins.py; \
+	rt test_mkboot_app python3 ../tools/test_mkboot_app.py; \
+	rt "test_boot_gap.py" python3 ../tools/test_boot_gap.py; \
+	rt "test_stage_mem.py" python3 ../tools/test_stage_mem.py; \
+	rt "test_web_gz.py" python3 ../tools/test_web_gz.py; \
+	rt "test_web_links.py" python3 ../tools/test_web_links.py; \
+	rt "test_layout_fonts.py" python3 ../tools/test_layout_fonts.py; \
+	rt "test_cmd_table.py" python3 ../tools/test_cmd_table.py; \
+	rt "test_multi_live.py" python3 ../tools/test_multi_live.py; \
+	rt "test_relink.py" python3 ../tools/test_relink.py; \
+	rt "test_stack_depth.py" python3 ../tools/test_stack_depth.py; \
+	rt "test_lang.py" python3 ../tools/test_lang.py; \
+	rt "test_lang_font.py" python3 ../tools/test_lang_font.py; \
+	rt test_tr_choice python3 ../tools/test_tr_choice.py; \
+	rt test_app_port python3 ../tools/test_app_port.py; \
+	rt test_format_subset python3 ../tools/test_format_subset.py; \
+	rt "lang gen" python3 ../tools/lang.py gen --check; \
 	} | awk '{ print } / checks, / { n += $$(NF-3); m += $$(NF-1) } \
 	    END { printf "all: %d checks, %d failed\n", n, m; exit m != 0 }'
 

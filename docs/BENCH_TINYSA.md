@@ -1910,7 +1910,37 @@ end by itself after about 3 s on 2 m, 70 cm, 80 m and 160 m.
 1500 Hz the tinySA's 0.3 kHz filter hides it). A shelf near -50 dBc from
 about 3.5 kHz off the tone moves with the tone; its source is not known.
 
-**Open: 2 m and 80 m opposite sideband** (target: more than 50 dB down).
+**Repeated 2026-12-25 with 20 m as the control** (beta.3, 50 dB attenuator,
+tinySA attenuator 30 dB, tone and opposite sideband held, 28 readings a
+key-up, dB below the tone, median and worst single reading):
+
+| | 100 % | 100 % again | 50 % |
+|---|---|---|---|
+| 2 m | -58 (-55) | -58 (-54) | -60 (-42, its first reading only) |
+| 80 m | -58 (-54) | -57 (-53) | -59 (-55) |
+| 20 m | -56 (-53) | - | 1 %: -60 (-53) |
+
+2 m and 80 m read as well as 20 m, and the tone's own reading jumps by about
+9 to 11 dB on 20 m too. So last night's poor single readings point to the
+tinySA, not to these bands. Over the 50 dB target by the median everywhere;
+223 of 224 readings pass. The tone rose by 4 to 6 dB between 0.6 s and 1.8 s
+at 100 %, 2 to 3 dB at 50 % and not at 1 %.
+
+**The rise is the radio's own drive ramp** (2026-12-25, four 4 s key-ups at
+100 %, FORL read every 65 ms beside the tinySA). The drive starts at the MIN
+point at every key-up and `tx_guard_slew` raises it one step of 256 a poll,
+a poll about 10 ms: 1.8 s to full power on 20 m (drive CC), 1.5 s on 2 m (AD).
+FORL climbs in a straight line, then stays flat; a tinySA started 1.6 s in
+reads the full level at once. At 0.65 s 20 m was 7.5 dB under full power.
+Short transmissions at high power (packet, CW, FT8's start, quick voice
+overs) are therefore weak. How fast stock steps was not measured.
+
+**Repeater offset inside an app** (2026-12-25, beta.3, 1 %, listening on
+146.940 FM, `tx on`, which takes the offset as the mic's PTT does): the main
+screen and CWSKIM both transmitted on 146.340 at -28.2 dBm; 146.940 read
+-91 dBm or lower.
+
+**Measured first, 2026-12-24: 2 m and 80 m opposite sideband** (target: more than 50 dB down).
 tinySA held on the spot, median (worst single reading):
 
 | | 2 m | 80 m |

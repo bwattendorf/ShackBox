@@ -774,10 +774,45 @@ uint8_t tx_guard_drive_of(const uint8_t *t, int pct);
  * never above the ceiling's (tx_guard_ceiling) drive on @t; MIN while folded back (SWR);
  * 0 with no table (@t 0) */
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand);
-/* the drive DAC one step from @now toward @target, as stock's (one step a
- * call, TX_SAFETY.md 1.1 step 8); down at once (less power is never the
- * danger) */
+/* the drive DAC from @now toward @target, TX_GUARD_SLEW_UP steps a call
+ * (a poll, about 10 ms: full power in 0.3 to 0.4 s; one step a poll took
+ * 1.5 to 1.8 s at every key-up, measured 2026-12-25), never past it; down
+ * at once (less power is never the danger) */
+#define TX_GUARD_SLEW_UP 5
 uint8_t tx_guard_slew(uint8_t now, uint8_t target);
+/* the same, but one step a call when @slow */
+uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow);
+/* The SWR's |G| x 1023 (@gamma, -1 no calibration), 1023 when the
+ * reflected power's reading @refl is at the end of its scale (10 bits):
+ * the true one is higher and not known, so it counts as over 5:1. On
+ * 70 cm (REFL 795 at 2:1 and FORL 703, Bruce's radio) a full power key-up
+ * into an open would else work out as 2.3:1. A 2:1 antenna at 10 W reads
+ * about 925 there (805 on HF, 942 on 70 MHz), so only the very end counts. */
+#define TX_GUARD_REFL_FULL 1020
+int tx_guard_gamma_refl(int gamma, int refl);
+/* The PA's protection, the drive's part (radio.c tx_protect, every poll
+ * while transmitting; its limits are above it there): the drive it allows
+ * from @now toward @target, by the reflected power @refl_mw (-1: no Po
+ * table, then |G| @gamma, 0..1023; @gamma -1: no SWR calibration, the
+ * current alone), the PA's current @ma and FORL @forl. It cuts back at
+ * once, and climbs TX_GUARD_SLEW_UP steps only while the transmitter puts
+ * out power it can judge (FORL over TX_GUARD_FORL_MIN) and nothing has
+ * lowered the drive in this transmission, else one step: with no RF yet
+ * (SSB before the first word, CW's gaps) nothing has been seen of the
+ * antenna. @p: zeroed at each key-up. */
+#define TXG_PROTECT_REFL_MW  1000       /* reflected power: fold back over this */
+#define TXG_PROTECT_HARD_MW  2000       /* ... over this, the drive halved at once */
+#define TXG_PROTECT_BACK_MW  700        /* ... and back up under this */
+#define TXG_PROTECT_FOLD_G   438        /* no Po table: |G| x 1023 at SWR 2.5 */
+#define TXG_PROTECT_BACK_G   341        /* ... and SWR 2.0 */
+#define TXG_PROTECT_FOLD_MA  2600
+enum { TXG_PROTECT_OK, TXG_PROTECT_SWR, TXG_PROTECT_CURRENT };
+struct tx_guard_protect {
+    uint8_t lowered;                    /* the drive went down in this transmission */
+    uint8_t why;                        /* this pass: TXG_PROTECT_* */
+};
+uint8_t tx_guard_protect(struct tx_guard_protect *p, uint8_t now, uint8_t target, int gamma, int refl_mw, int ma,
+                         int forl);
 /* the PA bias to use: the radio's @cal, or @by_hand (0..FF; -1 none) held
  * to cal + TX_GUARD_BIAS_MARGIN; 0 when cal is 0 (no PA on that group) */
 uint8_t tx_guard_bias(uint8_t cal, int by_hand);
@@ -847,6 +882,17 @@ int tx_guard_folded(void);              /* the drive held at MIN for this transm
 #define TX_GUARD_FAST_MS      2
 #define TX_GUARD_FAST_SAMPLES 5
 int tx_guard_swr_fast(int gamma, int forl);
+/* the same, @full: REFL at the end of its scale (tx_guard_refl_full). From
+ * SWR 2.1 to 2.5 up a sudden full power reads so on HF, 50, 70 and
+ * 430 MHz (Bruce's radio, EEPROM 0x3FDA5, 2026-12-25), and an SWR under
+ * 5:1 is the fold back's to handle: TX_GUARD_FAST_FULL samples (20 ms)
+ * instead, so a poll (10 ms) can halve the drive and the true SWR be read.
+ * Over 5:1 then it is off within 20 ms (TX_GUARD_FAST_FULL); full all the while, off too. */
+#define TX_GUARD_FAST_FULL    10
+/* @gamma here is as measured, before tx_guard_gamma_refl: over 5:1 by
+ * itself on TX_GUARD_FAST_SAMPLES samples it is off, full or not. */
+int tx_guard_swr_fast_at(int gamma, int forl, int full);
+int tx_guard_refl_full(int refl);
 /* keyed (between tx_guard_keyed(1) and (0)): for the interrupt, before it
  * reads the ADC */
 int tx_guard_keyed_now(void);
