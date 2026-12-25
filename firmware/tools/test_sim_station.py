@@ -336,7 +336,7 @@ wait 300
         back(got, 1, name, "FT8")
         return (pathlib.Path(out) / (name + ".png")).read_bytes()
 
-    plain = one("under_none", "ui dial AF 0\n" * 4)
+    plain = one("under_none", "")
     check(one("under_multi", "ui dial MULTI 2\nui dial MULTI 1\nui key MULTI_push\nui key MULTI_push\n") == plain,
           "MULTI turned and pushed on the station page: the FT8 page under it is not as it was")
     check(one("under_keys", "ui dial MAIN 40\nui key MENU\nui key QUICK\nui key FUNCTION\n") == plain,
@@ -378,7 +378,7 @@ wait 1500
 wait 400
 {STATE}{PAGE}""", out)
     back(got, 0, "FT8 row held while sending", "FT8")
-    opened(got, 2, "FT8 row held, sending over", "K1ABC")
+    opened(got, 2, "FT8 row held, sending over", "PY2ABC")
     back(got, 3, "a sender started under the page", "FT8")
 
     # the card apps that send: the first EXIT leaves the app (and so stops

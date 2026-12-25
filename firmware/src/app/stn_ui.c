@@ -259,7 +259,7 @@ static void key(lv_obj_t *card, int n, int x, const char *t, lv_event_cb_t cb)
     lv_obj_center(k.key_l[n]);
 }
 
-/* a touch goes through it: the keys under it stay the page's */
+/* left of the pages' keys (STOP is one), and a touch goes through it */
 static lv_obj_t *said;
 static lv_timer_t *said_end;
 
@@ -275,10 +275,10 @@ static void not_now(void)
 {
     if (said_end)
         unsay(said_end);
-    said = ui_box(lv_layer_top(), 0, 0, 380, 36);
+    said = ui_box(lv_layer_top(), 0, 0, 392, 36);
     ui_panel_style(said, 8, UI_PANEL, UI_PANEL_HI, UI_AMBER);
     lv_obj_center(ui_text(said, &ui_font_semi_14, UI_FG, tr(STR_STN_SENDING)));
-    lv_obj_align(said, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_align(said, LV_ALIGN_LEFT_MID, 8, 0);
     said_end = lv_timer_create(unsay, SAID_MS, 0);
 }
 
