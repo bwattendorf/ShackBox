@@ -301,7 +301,13 @@ static int timer_send(void)
     struct settings s;
     int why;
 
-    if (b.sending || gen_tx_now() || radio_tx.on)
+    /* listen before transmit (M1): a beacon (timed or SmartBeacon) does not
+     * key over a busy channel. radio.squelch_open is the live FM channel-busy
+     * reading; a busy channel is treated like the radio being busy (0 = keep
+     * it), so the due beacon is deferred and goes out once the channel clears,
+     * never dropped. The check is here in the app's request path, ahead of
+     * gen_tx_start / tx_guard. */
+    if (b.sending || gen_tx_now() || radio_tx.on || radio.squelch_open)
         return 0;
     settings_get(&s);
     if (station_from(&s) || where(&b.lat_e6, &b.lon_e6))
