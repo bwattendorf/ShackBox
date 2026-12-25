@@ -96,6 +96,7 @@ pub mod map_if;
 pub mod mapfile_if;
 pub mod marschat_if;
 pub mod navtex_if;
+pub mod dsc_if;
 pub mod net_if;
 pub mod nmea_if;
 pub mod olivia_if;
@@ -651,6 +652,7 @@ mod abi_guard {
             include_str!("webmic_if.rs"),
             include_str!("olivia_if.rs"),
             include_str!("navtex_if.rs"),
+            include_str!("dsc_if.rs"),
             include_str!("acars_if.rs"),
             include_str!("fx25_if.rs"),
             include_str!("il2p_if.rs"),
@@ -773,6 +775,7 @@ mod abi_guard {
             include_str!("../include/shackbox_webmic.h"),
             include_str!("../include/shackbox_olivia.h"),
             include_str!("../include/shackbox_navtex.h"),
+            include_str!("../include/shackbox_dsc.h"),
             include_str!("../include/shackbox_acars.h"),
             include_str!("../include/shackbox_fx25.h"),
             include_str!("../include/shackbox_il2p.h"),
