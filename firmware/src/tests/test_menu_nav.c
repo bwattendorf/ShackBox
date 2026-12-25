@@ -182,10 +182,10 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_CUBESAT), P_DIGI);     /* CUBESAT: a tile of the card-app decoders */
     CHECK_EQ(menu_nav_digi_page(P_CUBESAT), 4);     /* the "more decoders" tile page */
     CHECK_EQ(menu_nav_back(P_PACKET), P_DIGI);      /* the packet monitor's */
-    CHECK_EQ(menu_nav_back(P_AWARDS), P_DIGI);      /* AWARDS: a tile of the operator's tools */
-    CHECK_EQ(menu_nav_digi_page(P_AWARDS), 3);
-    CHECK_EQ(menu_nav_back(P_MESSAGES), P_DIGI);    /* MESSAGES: a tile of the operator's tools */
-    CHECK_EQ(menu_nav_digi_page(P_MESSAGES), 3);    /* the operator's tools group */
+    CHECK_EQ(menu_nav_back(P_AWARDS), P_DIGI);      /* AWARDS: a tile of the "what it counts for" page */
+    CHECK_EQ(menu_nav_digi_page(P_AWARDS), 6);
+    CHECK_EQ(menu_nav_back(P_MESSAGES), P_DIGI);    /* MESSAGES: a tile of the "what it counts for" page */
+    CHECK_EQ(menu_nav_digi_page(P_MESSAGES), 6);    /* the where-to-go/what-is-on/counts group */
     CHECK_EQ(menu_nav_back(P_WWV), P_DIGI);        /* WWV: a tile of the Tools section */
     CHECK_EQ(menu_nav_digi_page(P_WWV), 3);
     CHECK_EQ(MENU_DIGI_N, 55);
@@ -391,7 +391,7 @@ static void open_by_name(void)
     CHECK_EQ(menu_nav_find("CLOCK", &digi), P_WORLD);
     CHECK_EQ(menu_nav_find("digital", &digi), P_DIGI);
     CHECK_EQ(digi, 0);
-    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 6": a tile page */
+    for (int g = 0; g < MENU_DIGI_PAGES; g++) {   /* "DIGITAL 1" .. "DIGITAL 7": a tile page */
         char t[16] = "DIGITAL 1";
 
         t[8] = (char)('1' + g);
@@ -401,7 +401,7 @@ static void open_by_name(void)
     /* refused: unknown, half a name, a page past the last, a key's or an action's word */
     {
         static const char *const bad[] = { "", "x", "FT", "FT8 ", " FT8", "FT88", "none", "?", "DIGITAL 0",
-                                           "DIGITAL 7", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
+                                           "DIGITAL 8", "DIGITAL 12", "DIGITAL1", "DIGITAL x", "MENU 4", "SEND",
                                            "START", "TX", "PTT", "TRANSMIT", "TUNE", "CQ", "REPLY", "FT8 CQ",
                                            "PC TX START", "SCOPE", "CD", "VOICE", "history" };
 
