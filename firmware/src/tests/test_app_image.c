@@ -64,6 +64,9 @@ static void test_good(void)
     file[APP_KNOWS_AT] = APP_K_CP;
     CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
     CHECK_EQ(a.knows, APP_K_CP);
+    file[APP_KNOWS_AT] = 1;             /* a development build's, before the channel was in the launch block */
+    CHECK(app_image_check(file, sizeof file, APP_MAX, &a) == 0);
+    CHECK_EQ(a.knows & APP_K_CP, 0);
     file[APP_KNOWS_AT] = 0;
     CHECK_EQ(a.load, LOAD);
     CHECK_EQ(a.size, IMAGE);

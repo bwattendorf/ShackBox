@@ -35,7 +35,9 @@
 #define APP_F_KNOWN    APP_F_TX
 
 #define APP_KNOWS_AT   112              /* bytes into the header */
-#define APP_K_CP       1u               /* it holds a key-up to the code plug channel ShackBox is on (app/cp_kit.h) */
+/* bit 0 is spent: earlier development builds set it for another
+ * rule (no channel in the launch block), so it is never read or set again */
+#define APP_K_CP       2u               /* it holds a key-up to the code plug channel ShackBox is on (app/cp_kit.h) */
 
 struct app_info {
     char name[APP_TEXT_MAX + 1];

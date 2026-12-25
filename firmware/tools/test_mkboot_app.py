@@ -9,6 +9,7 @@ expects of the firmware's own maker; bad names and versions refused.
 
 Prints "test_mkboot_app: N checks, M failed" as the C tests do (src/Makefile).
 """
+import re
 import struct
 import subprocess
 import sys
@@ -56,7 +57,10 @@ def main():
         ok(rc == 0, "an app made")
         ok(app[:64] == plain[:64], "with --app: the first 64 bytes as without (BOOT.BIN's checks unchanged)")
         ok(app[64:112] == XARA_BLOCK, "the app block as the firmware's app_block_make makes it")
-        ok(app[112:116] == bytes([1, 0, 0, 0]), "byte 112: an app of this kit reads the code plug's receive-only locks")
+        ok(app[112:116] == bytes([2, 0, 0, 0]),
+           "byte 112: an app of this kit takes the code plug channel (bit 1); bit 0, a development build's, never again")
+        h = (MKBOOT.parent.parent / "src/lib/app_image.h").read_text(encoding="utf-8")
+        ok(re.search(r"#define APP_K_CP\s+2u\b", h) is not None, "app_image.h: the same bit")
         ok(app[116:512] == bytes(396) and app[512:] == image, "the rest of the header zero, the image as given")
         blk = app[64:112]
         ok(zlib.crc32(blk[:44]) == struct.unpack("<I", blk[44:])[0], "the block's CRC over its first 44 bytes")

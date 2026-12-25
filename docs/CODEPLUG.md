@@ -561,7 +561,8 @@ radio does not know is taken as `FREE`.
   has none of a channel's DV codes: a DV key-up on a channel is refused
   there. Transmit carried ON (Bruce, #109) needs the channel known: an app
   whose block has no good record, or one built before this (nothing in its
-  header at byte 112, `APP_K_CP`), starts with Transmit OFF. No app starts
+  header at byte 112, `APP_K_CP`, bit 1; bit 0, which development builds
+  before 2026-12-25 set, does not count), starts with Transmit OFF. No app starts
   while a channel is being set or left. Back in ShackBox the channel is
   picked again, unless the app left the radio on another frequency.
 - **Pages that borrow the radio** (antenna sweep, EMERGENCY, scout,

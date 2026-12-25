@@ -439,6 +439,12 @@ static void test_start(void)
     apps_card_poll();
     CHECK_EQ(ran, 1);
     CHECK_EQ(ran_with.tx, HANDOVER_TX_CP);
+    put32(card[0].data + APP_KNOWS_AT, 1);      /* a development build's bit, of another rule: not it */
+    CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
+    apps_card_poll();
+    CHECK_EQ(ran, 2);
+    CHECK_EQ(ran_with.tx, HANDOVER_TX_CP);
+    ran = 1;
     put32(card[0].data + APP_KNOWS_AT, APP_K_CP);
     CHECK_EQ(apps_start("XARA.BIN", 7074000, 1, 69, 0), 0);
     apps_card_poll();

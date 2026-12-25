@@ -143,8 +143,9 @@ without them starts with Transmit OFF and the test FPGA refused, as
 ShackBox does. The bench locks are not carried: unlock them on the app's
 own USB console (`gen_tx unlock xara`, `gen_tx unlock freedv`) as in
 APP.BIN. With the radio on a code plug channel the app must know of it: it
-says it reads `LT_CP` with bit 0 of the word at byte 112 of its header
-(`APP_K_CP`, tools/mkboot.py); one that does not (built before 2026-12-25),
+says it reads `LT_CP` with bit 1 of the word at byte 112 of its header
+(`APP_K_CP`, tools/mkboot.py; bit 0 is spent: development builds set it for
+another rule); one that does not (built before 2026-12-25),
 or whose block has no good record, starts with Transmit OFF. One exception: FREEDV.BIN saves FreeDV's sub-mode
 (700D/700E/1600, byte 864), which ShackBox itself kept there when FreeDV
 was in APP.BIN (docs/FREEDV.md).
