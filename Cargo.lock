@@ -696,6 +696,7 @@ dependencies = [
  "sotaspot",
  "sstv",
  "tonesq",
+ "tq8",
  "track",
  "tz",
  "update",
@@ -728,6 +729,13 @@ version = "0.1.0"
 dependencies = [
  "awards",
  "getrandom",
+]
+
+[[package]]
+name = "shackbox-tq8"
+version = "0.1.0"
+dependencies = [
+ "tq8",
 ]
 
 [[package]]
@@ -766,6 +774,13 @@ name = "tonesq"
 version = "0.1.0"
 dependencies = [
  "libm",
+]
+
+[[package]]
+name = "tq8"
+version = "0.1.0"
+dependencies = [
+ "webptt",
 ]
 
 [[package]]

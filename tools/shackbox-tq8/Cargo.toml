@@ -1,8 +1,3 @@
-# NOTE (cloud/b4-log-tq8): the empty [workspace] table keeps this tool its
-# own workspace root while the branch is developed. The "Register tq8"
-# commit removes it and adds the tool to the root Cargo.toml `members`.
-[workspace]
-
 [package]
 name = "shackbox-tq8"
 description = "Offline PC tool for the ARRL logbook signer (works with LoTW): inspect a .p12, sign an ADIF log into a .tq8, unpack a .tq8, and compare two .tq8 files field by field. Never takes a password on the command line and never uploads."
