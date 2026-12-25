@@ -787,7 +787,7 @@ uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow);
  * the true one is higher and not known, so it counts as over 5:1. On
  * 70 cm (REFL 795 at 2:1 and FORL 703, Bruce's radio) a full power key-up
  * into an open would else work out as 2.3:1. A 2:1 antenna at 10 W reads
- * about 925 there, so only the very end counts. */
+ * about 925 there (805 on HF, 942 on 70 MHz), so only the very end counts. */
 #define TX_GUARD_REFL_FULL 1020
 int tx_guard_gamma_refl(int gamma, int refl);
 /* The PA's protection, the drive's part (radio.c tx_protect, every poll
@@ -882,6 +882,15 @@ int tx_guard_folded(void);              /* the drive held at MIN for this transm
 #define TX_GUARD_FAST_MS      2
 #define TX_GUARD_FAST_SAMPLES 5
 int tx_guard_swr_fast(int gamma, int forl);
+/* the same, @full: REFL at the end of its scale (tx_guard_refl_full). From
+ * SWR 2.1 to 2.5 up a sudden full power reads so on HF, 50, 70 and
+ * 430 MHz (Bruce's radio, EEPROM 0x3FDA5, 2026-12-25), and an SWR under
+ * 5:1 is the fold back's to handle: TX_GUARD_FAST_FULL samples (20 ms)
+ * instead, so a poll (10 ms) can halve the drive and the true SWR be read.
+ * Over 5:1 then it is off at that sample; full all the while, off too. */
+#define TX_GUARD_FAST_FULL    10
+int tx_guard_swr_fast_at(int gamma, int forl, int full);
+int tx_guard_refl_full(int refl);
 /* keyed (between tx_guard_keyed(1) and (0)): for the interrupt, before it
  * reads the ADC */
 int tx_guard_keyed_now(void);

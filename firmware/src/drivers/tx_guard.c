@@ -1366,14 +1366,24 @@ int tx_guard_keyed_now(void)
     return st.keyed;
 }
 
+int tx_guard_refl_full(int refl)
+{
+    return refl >= TX_GUARD_REFL_FULL;
+}
+
 int tx_guard_swr_fast(int gamma, int forl)
+{
+    return tx_guard_swr_fast_at(gamma, forl, 0);
+}
+
+int tx_guard_swr_fast_at(int gamma, int forl, int full)
 {
     if (!st.keyed || gamma < 0 || forl <= TX_GUARD_FORL_MIN) {
         st.fast_hi = 0;
         return 0;
     }
     st.fast_hi = gamma > tx_guard_gamma_of(TX_GUARD_TRIP_SWR10) ? st.fast_hi + 1 : 0;
-    if (st.fast_hi < TX_GUARD_FAST_SAMPLES || st.swr_latch)
+    if (st.fast_hi < (full ? TX_GUARD_FAST_FULL : TX_GUARD_FAST_SAMPLES) || st.swr_latch)
         return 0;
     st.swr_latch = 1;
     st.swr_src = au.keyed_src;
@@ -1497,7 +1507,7 @@ int tx_guard_sweep_clear_swr(void)
 
 int tx_guard_gamma_refl(int gamma, int refl)
 {
-    return gamma >= 0 && refl >= TX_GUARD_REFL_FULL ? 1023 : gamma;
+    return gamma >= 0 && tx_guard_refl_full(refl) ? 1023 : gamma;
 }
 
 uint8_t tx_guard_climb(uint8_t now, uint8_t target, int slow)

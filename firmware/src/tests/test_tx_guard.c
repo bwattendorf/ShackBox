@@ -842,6 +842,44 @@ static int fast(int g, int forl, int n)
 /* The SWR trip in the watchdog's interrupt (radio.c radio_tx_swr_fast,
  * every TX_GUARD_FAST_MS): it acts on its own samples alone, so it trips
  * with the radio task starved (no beat, no tx_guard_swr pass at all) */
+/* REFL at the end of its scale: longer, so a poll can halve the drive and
+   the true SWR be read, but not without end */
+static int fast_full(int full, int g, int n)
+{
+    int trips = 0;
+
+    while (n-- > 0)
+        trips += tx_guard_swr_fast_at(g, 400, full);
+    return trips;
+}
+
+static void swr_fast_full(void)
+{
+    const int trip = tx_guard_gamma_of(TX_GUARD_TRIP_SWR10), n = TX_GUARD_FAST_SAMPLES, m = TX_GUARD_FAST_FULL;
+
+    CHECK(m > n && m * TX_GUARD_FAST_MS <= 20);
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    /* full, then the halved drive shows 2.5:1: no trip, and the count starts again */
+    CHECK_EQ(fast_full(1, 1023, m - 1), 0);
+    CHECK_EQ(fast_full(0, tx_guard_gamma_of(25), 1), 0);
+    CHECK_EQ(fast_full(1, 1023, m - 1), 0);
+    CHECK_EQ(tx_guard_latched(), TXG_OK);
+    /* full, then the halved drive shows over 5:1: off at that sample */
+    CHECK_EQ(fast_full(0, trip + 1, 1), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+    /* full and it stays so: off, once */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    CHECK_EQ(fast_full(1, 1023, m - 1), 0);
+    CHECK_EQ(fast_full(1, 1023, 50), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+}
+
 static void swr_fast(void)
 {
     char t[64];
@@ -3353,6 +3391,7 @@ int main(void)
     time_out();
     temperature();
     swr_fast();
+    swr_fast_full();
     operator_budget();
     key_caps();
     auto_limits();
