@@ -392,4 +392,10 @@ its lowest and the dummy load on:
    channel's frequency.
 19. **A pick on the way to transmitting.** With an APRS beacon or an FT8
    reply queued, touch a channel: `Not while transmitting`.
-20. Transmit OFF again.
+20. **DR and DV MEMORY while transmitting.** On channel 1, PTT held, USE a
+   repeater of the DR page, then of DV MEMORY: `Not while transmitting:
+   pick it again after`; PTT let go and pressed again: 146.340 with 100.0
+   as before. USE it with the PTT up: tuned, and MENU > CS has its route.
+21. **No readings.** Channel 27 (FREE), console `fm status off`: refused,
+   `cannot tell if the channel is free (SQL)`. `fm status on`: keys.
+22. Transmit OFF again.

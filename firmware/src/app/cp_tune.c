@@ -560,13 +560,25 @@ static void left(void)
     LOGI("%s", was_on ? "the pick not carried out: on the channel before it" : "off the channel: the VFO's own settings");
 }
 
-void cp_tune_leave(uint32_t hz, int mode)
+int cp_tune_leave(uint32_t hz, int mode)
 {
     struct tx_guard_cp_ch c;
     int f;
 
-    if (!tx_guard_cp_on(&c) || c.hz == hz || !vfo_on || cp_tune_keying() || !radio_can_tune(hz))
-        return;                         /* on the VFO, or staying: what is set is */
+    if (!vfo_on && !off_now) {
+        if (home.ch && home.have)
+            return -3;                  /* on its way back to a channel */
+        home.hz = 0;                    /* one to come back to after a start: not any more, whatever @hz is */
+        return 0;                       /* on the VFO: what is set is his */
+    }
+    if (cp_tune_keying())
+        return -2;                      /* the request waits for its end, and the VFO's settings then go over the page's */
+    if (off_now || !tx_guard_cp_on(&c))
+        return -3;                      /* a pick under way, or being left: the same */
+    if (c.hz == hz)
+        return 0;                       /* staying: a change by hand on it */
+    if (!radio_can_tune(hz))
+        return -1;
     tx_guard_cp_leave();
     f = fm_filter(&vfo);
     put_back(&vfo, &vfo_acc);
@@ -575,6 +587,7 @@ void cp_tune_leave(uint32_t hz, int mode)
         radio_want_filter = f;
     else
         radio_mode_keep(RADIO_FM, f, -1);
+    return 0;
 }
 
 const struct sbx_cp_channel *cp_tune_channel(void)

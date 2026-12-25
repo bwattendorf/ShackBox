@@ -1707,6 +1707,11 @@ def main():
     ok("tx_guard_cp_leave();" in (cl := body(cpt, "cp_tune_leave"))
        and cl.find("cp_tune_keying()") < cl.find("tx_guard_cp_leave();") < cl.find("put_back("),
        "cp_tune_leave(): nothing while keyed; every key-up refused, then the settings")
+    ok(re.search(r"if\s*\(cp_tune_keying\(\)\)\s*return -2;\s*if\s*\(off_now \|\| !tx_guard_cp_on\(&c\)\)\s*return -3;\s*"
+                 r"if\s*\(c\.hz == hz\)\s*return 0;\s*if\s*\(!radio_can_tune\(hz\)\)\s*return -1;\s*tx_guard_cp_leave\(\);", cl) is not None
+       and re.search(r"if\s*\(!vfo_on && !off_now\)\s*\{\s*if\s*\(home\.ch && home\.have\)\s*return -3;\s*home\.hz = 0;\s*return 0;\s*\}", cl)
+       is not None and len(re.findall(r"return 0;", cl)) == 3 and re.search(r"return 0;\s*\}$", cl.strip()) is not None,
+       "cp_tune_leave(): 0 only when the page may go on; keyed, under a pick or half way off: said so")
     # the settings file never holds a channel's values
     tc = body(cpt, "to_card")
     ok(re.search(r"if\s*\(vfo_on\)\s*\{.*put_own\(s, &vfo\);\s*s->cp_ch = ch;\s*s->cp_crc = crc;\s*\}", tc, flags=re.S) is not None,
@@ -1768,8 +1773,11 @@ def main():
     for rel, first, last in (("app/dr_ui.c", "dr_access_set(r1", "radio_request(r->hz, RADIO_DV);"),
                              ("app/dvmem_ui.c", "cs_save(DV_CS_R1", "radio_request(r->hz, r->mode);")):
         u = body(strip_comments((root / rel).read_text(encoding="utf-8")), "use")
-        ok(0 <= u.find("cp_tune_leave(r->hz, " + last.split(", ")[1][:-1] + ";") < u.find(first) < u.find(last),
-           "%s use(): off a code plug channel, then its route, then the frequency" % rel)
+        m = re.search(r"if\s*\(\(left = cp_tune_leave\(r->hz, " + re.escape(last.split(", ")[1][:-2]) + r"\)\) != 0\)\s*\{\s*"
+                      r"menu_ui_note\(left == -2 \? tr\(STR_CP_TRANSMITTING\) : tr\(STR_CP_PICK_BUSY\)\);\s*return;\s*\}", u)
+        ok(m is not None and m.end() <= u.find(first) < u.find(last)
+           and not re.search(r"\b(cs_save|dr_access_set|radio_request|radio_want_\w+\s*=)", u[u.find("r = "):m.start()]),
+           "%s use(): off a code plug channel, or refused with nothing saved; then its route, then the frequency" % rel)
     # an app: told of the channel (the launch block), or its Transmit OFF
     ag = body(files.get(root / "app/apps.c", ""), "go")
     ok(0 <= ag.find("cp_tune_close();") < ag.find("on = cp_tune_carry(&s.in.cp);") < ag.find("if (on < 0)") < ag.find("handover_set_tx(")

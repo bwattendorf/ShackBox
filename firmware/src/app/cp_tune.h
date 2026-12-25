@@ -26,7 +26,8 @@
  * own), and all of the operator's own settings back, in the radio task
  * between two key-ups (radio_cp_leave), so none sees one's frequency with
  * the other's settings. A page that sets a route of its own with its
- * frequency (DR, DV MEMORY) calls cp_tune_leave first, so its own wins.
+ * frequency (DR, DV MEMORY) calls cp_tune_leave first, so its own wins, or
+ * the page says why not (transmitting) and sets nothing.
  * RIT, XFC held and what is tuned to the same frequency do not leave it.
  *
  * TRANSMIT: a channel only ever narrows (tx_guard.h "A code plug
@@ -79,8 +80,11 @@ const struct sbx_cp_channel *cp_tune_channel(void);
 
 /* the GUI task, before a page sets something of its own (D-STAR's route)
  * and tunes to @hz in @mode: off the channel first, if it is on one and
- * @hz is not its frequency. radio_request(@hz, @mode) must follow */
-void cp_tune_leave(uint32_t hz, int mode);
+ * @hz is not its frequency. 0: radio_request(@hz, @mode) must follow. Else
+ * nothing changed, and the page must save and tune nothing (the VFO's own
+ * settings would go over its): -1 the radio cannot receive @hz, -2 it
+ * transmits or is about to, -3 a pick is under way or a channel being left */
+int cp_tune_leave(uint32_t hz, int mode);
 
 /* the radio task (radio.c radio_tx_dv): what a key-up by @src in DV mode
  * @mode would send now, as the code plug's channels say it (dv_tx_sends;
