@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2702 strings, 50806 bytes (the same text kept once) */
+/* 2739 strings, 51224 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2276,7 +2276,39 @@ const char lang_en_pool[] =
     "HAMCLOCK" "\0"
     "world map, propagation and DX (card app)" "\0"
     "FREEDV" "\0"
-    "digital voice on HF (card app); send TX-locked" "\0";
+    "digital voice on HF (card app); send TX-locked" "\0"
+    "PROP" "\0"
+    "bands likely open, hour by hour (card app)" "\0"
+    "FROM" "\0"
+    "SFI" "\0"
+    "Kp" "\0"
+    "PATH" "\0"
+    "SHORT" "\0"
+    "LONG" "\0"
+    "estimate" "\0"
+    "YOUR GRID (e.g. FN42)" "\0"
+    "DESTINATION GRID (e.g. JN48)" "\0"
+    "SOLAR FLUX SFI (60-300)" "\0"
+    "K INDEX Kp (0-9)" "\0"
+    "Not a grid square (like FN42)." "\0"
+    "Set a FROM grid and a TO destination." "\0"
+    "Clock not set: a default day shown" "\0"
+    "entered %d min ago" "\0"
+    "default values" "\0"
+    "absorbed" "\0"
+    "closed" "\0"
+    "day" "\0"
+    "night" "\0"
+    "NE US" "\0"
+    "W US" "\0"
+    "Europe" "\0"
+    "Australia" "\0"
+    "S America" "\0"
+    "Africa" "\0"
+    "Caribbean" "\0"
+    "Pacific" "\0"
+    "S Asia" "\0"
+    "Custom" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2504,7 +2536,10 @@ const uint16_t lang_en_at[STR_N] = {
     49577, 49621, 49669, 49702, 49768, 49804, 49854, 49907, 49960, 50025, 50045, 50086,
     50115, 50144, 50182, 50211, 50229, 50253, 50284, 50319, 50343, 50398, 50425, 50464,
     50480, 50480, 50484, 50523, 50531, 50571, 50577, 50613, 50617, 50656, 50661, 50702,
-    50711, 50752, 50759,
+    50711, 50752, 50759, 50806, 50811, 50854, 20324, 50859, 50863, 50866, 50871, 50877,
+    50882, 50891, 50913, 50942, 50966, 50983, 51014, 51052, 51087, 51106, 11129, 51121,
+    51130, 51137, 51141, 24783, 51147, 51153, 51158, 5175, 5169, 51165, 51175, 51185,
+    51192, 51202, 51210, 51217,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2846,5 +2881,10 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x22e2dff3, 0x35eb6b8b, 0x937b35a3, 0x57c810d0, 0x9e39c6f6, 0xba2e1cef, 0xa785b6b9, 0x46d478f4,
     0xf11d35e6, 0x3abe18b2, 0x9d8598a5, 0x9e087c6f, 0x3c3ae688, 0x1e6bf19c, 0xb36792d4, 0x2ed17fe4,
     0x2f440e9a, 0x03823663, 0xda42052f, 0xbebc8022, 0x327ff450, 0x05755657, 0x304acbf2, 0x7e8d869d,
-    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4,
+    0x5925f44f, 0x1e092c82, 0x92520459, 0x220761f8, 0xc485fae5, 0x094089c4, 0xd979653c, 0x3f0ffc23,
+    0xb1846695, 0x90dd1784, 0xf97c861f, 0xa5d4e9ce, 0x96d33116, 0xaf447095, 0xdea3c573, 0x002f0c97,
+    0xebca0a38, 0xa2211dad, 0x3d82cbd6, 0x6f7fc553, 0x3b665431, 0x097f8725, 0xd34e506e, 0xa53bc1dc,
+    0xac37e177, 0xac9c7029, 0x721ef01a, 0x7ce174a6, 0x5d4b2d3d, 0xf27a57e1, 0x75f1b05d, 0xc2052bc4,
+    0x83a1a448, 0x886c5148, 0x7c21c88e, 0x2c8b8eb6, 0xda06e778, 0x7c7a869c, 0xdb064a18, 0x80c28c8d,
+    0xe39bc0f1, 0x0a73c5a6, 0x65e00f95,
 };

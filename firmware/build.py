@@ -169,6 +169,7 @@ APPS = (
     ("PSK.BIN", None, "PSK (our own receiver, app/psk_dec.c, no library call)"),
     ("RTTY.BIN", "sbx_rtty_rx_push", "the RTTY receiver"),
     ("SSTV.BIN", "sbx_sstv_tx_read_freq", "SSTV"),
+    ("PROP.BIN", "sbx_prop_estimate", "the HF propagation estimate"),
 )
 
 # built with --test so that it cannot go stale, never on the card (src/apps/template)

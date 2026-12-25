@@ -2708,6 +2708,43 @@ enum str_id {
     STR_NAV_DIGI_HAMCLOCK_WHAT,
     STR_NAV_DIGI_FREEDV,
     STR_NAV_DIGI_FREEDV_WHAT,
+    STR_NAV_DIGI_PROP,
+    STR_NAV_DIGI_PROP_WHAT,
+    STR_PROP_FROM,
+    STR_PROP_TO,
+    STR_PROP_SFI,
+    STR_PROP_KP,
+    STR_PROP_PATH,
+    STR_PROP_SHORT,
+    STR_PROP_LONG,
+    STR_PROP_ESTIMATE,
+    STR_PROP_FROM_TITLE,
+    STR_PROP_TO_TITLE,
+    STR_PROP_SFI_TITLE,
+    STR_PROP_KP_TITLE,
+    STR_PROP_BAD_GRID,
+    STR_PROP_SET_GRIDS,
+    STR_PROP_NO_TIME,
+    STR_PROP_AGE,
+    STR_PROP_DEFAULTS,
+    STR_PROP_OPEN,
+    STR_PROP_ABSORBED_L,
+    STR_PROP_CLOSED_L,
+    STR_PROP_DAY,
+    STR_PROP_NIGHT,
+    STR_PROP_UTC,
+    STR_PROP_R_NE_US,
+    STR_PROP_R_W_US,
+    STR_PROP_R_EUROPE,
+    STR_PROP_R_UK,
+    STR_PROP_R_JAPAN,
+    STR_PROP_R_AUSTRALIA,
+    STR_PROP_R_S_AMERICA,
+    STR_PROP_R_AFRICA,
+    STR_PROP_R_CARIBBEAN,
+    STR_PROP_R_PACIFIC,
+    STR_PROP_R_S_ASIA,
+    STR_PROP_R_CUSTOM,
     STR_N
 };
 
@@ -5415,6 +5452,43 @@ enum str_id {
 #define STR_NAV_DIGI_HAMCLOCK_WHAT_EN "world map, propagation and DX (card app)"
 #define STR_NAV_DIGI_FREEDV_EN "FREEDV"
 #define STR_NAV_DIGI_FREEDV_WHAT_EN "digital voice on HF (card app); send TX-locked"
+#define STR_NAV_DIGI_PROP_EN "PROP"
+#define STR_NAV_DIGI_PROP_WHAT_EN "bands likely open, hour by hour (card app)"
+#define STR_PROP_FROM_EN "FROM"
+#define STR_PROP_TO_EN "TO"
+#define STR_PROP_SFI_EN "SFI"
+#define STR_PROP_KP_EN "Kp"
+#define STR_PROP_PATH_EN "PATH"
+#define STR_PROP_SHORT_EN "SHORT"
+#define STR_PROP_LONG_EN "LONG"
+#define STR_PROP_ESTIMATE_EN "estimate"
+#define STR_PROP_FROM_TITLE_EN "YOUR GRID (e.g. FN42)"
+#define STR_PROP_TO_TITLE_EN "DESTINATION GRID (e.g. JN48)"
+#define STR_PROP_SFI_TITLE_EN "SOLAR FLUX SFI (60-300)"
+#define STR_PROP_KP_TITLE_EN "K INDEX Kp (0-9)"
+#define STR_PROP_BAD_GRID_EN "Not a grid square (like FN42)."
+#define STR_PROP_SET_GRIDS_EN "Set a FROM grid and a TO destination."
+#define STR_PROP_NO_TIME_EN "Clock not set: a default day shown"
+#define STR_PROP_AGE_EN "entered %d min ago"
+#define STR_PROP_DEFAULTS_EN "default values"
+#define STR_PROP_OPEN_EN "open"
+#define STR_PROP_ABSORBED_L_EN "absorbed"
+#define STR_PROP_CLOSED_L_EN "closed"
+#define STR_PROP_DAY_EN "day"
+#define STR_PROP_NIGHT_EN "night"
+#define STR_PROP_UTC_EN "UTC"
+#define STR_PROP_R_NE_US_EN "NE US"
+#define STR_PROP_R_W_US_EN "W US"
+#define STR_PROP_R_EUROPE_EN "Europe"
+#define STR_PROP_R_UK_EN "UK"
+#define STR_PROP_R_JAPAN_EN "Japan"
+#define STR_PROP_R_AUSTRALIA_EN "Australia"
+#define STR_PROP_R_S_AMERICA_EN "S America"
+#define STR_PROP_R_AFRICA_EN "Africa"
+#define STR_PROP_R_CARIBBEAN_EN "Caribbean"
+#define STR_PROP_R_PACIFIC_EN "Pacific"
+#define STR_PROP_R_S_ASIA_EN "S Asia"
+#define STR_PROP_R_CUSTOM_EN "Custom"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -8122,6 +8196,43 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_HAMCLOCK_WHAT",
     "NAV_DIGI_FREEDV",
     "NAV_DIGI_FREEDV_WHAT",
+    "NAV_DIGI_PROP",
+    "NAV_DIGI_PROP_WHAT",
+    "PROP_FROM",
+    "PROP_TO",
+    "PROP_SFI",
+    "PROP_KP",
+    "PROP_PATH",
+    "PROP_SHORT",
+    "PROP_LONG",
+    "PROP_ESTIMATE",
+    "PROP_FROM_TITLE",
+    "PROP_TO_TITLE",
+    "PROP_SFI_TITLE",
+    "PROP_KP_TITLE",
+    "PROP_BAD_GRID",
+    "PROP_SET_GRIDS",
+    "PROP_NO_TIME",
+    "PROP_AGE",
+    "PROP_DEFAULTS",
+    "PROP_OPEN",
+    "PROP_ABSORBED_L",
+    "PROP_CLOSED_L",
+    "PROP_DAY",
+    "PROP_NIGHT",
+    "PROP_UTC",
+    "PROP_R_NE_US",
+    "PROP_R_W_US",
+    "PROP_R_EUROPE",
+    "PROP_R_UK",
+    "PROP_R_JAPAN",
+    "PROP_R_AUSTRALIA",
+    "PROP_R_S_AMERICA",
+    "PROP_R_AFRICA",
+    "PROP_R_CARIBBEAN",
+    "PROP_R_PACIFIC",
+    "PROP_R_S_ASIA",
+    "PROP_R_CUSTOM",
 };
 #endif
 
