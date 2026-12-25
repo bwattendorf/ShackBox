@@ -1828,6 +1828,30 @@ static void two_borrow(void)
     }
 }
 
+/* a settings copy loaded (sdcard_ui.c) while on a channel: the settings are
+ * held until the restart, and the channel is left all the same. DR and DV
+ * MEMORY are not refused after it */
+static void left_held(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+    struct settings me = mine();
+    struct settings copy = me;
+
+    copy.rf_power = 1;
+    pick_c(&a);
+    held = 1;
+    saved = copy;
+    CHECK_EQ(key_up(), TXG_OK);                 /* on it still, by its rules */
+    tune(MHZ(146.52), -1);
+    CHECK(tx_guard_cp_vfo());
+    CHECK_EQ(radio_tone.ctcss, me.tone_ctcss - 1);
+    CHECK_EQ(key_up(), TXG_OK);
+    CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+    CHECK_EQ(vfo_on, 0);
+    CHECK(!memcmp(&saved, &copy, sizeof saved));        /* the copy as it was loaded */
+    held = 0;
+}
+
 /* a page ends at any moment of the radio's turn that takes it off the
  * channel, and a page's start and end in any gap: the way home is known.
  * Never the VFO on the receive-only channel's frequency */
@@ -2508,6 +2532,7 @@ int main(void)
     crc();
     borrowed();
     two_borrow();
+    left_held();
     home_from_a_gap();
     width_asked();
     sent_cc();

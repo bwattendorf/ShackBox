@@ -1699,7 +1699,8 @@ def main():
        and "radio_filter_before = -1;" in body(ck_, "left"),
        "left(): a filter asked together with the leaving is not dropped")
     ok(0 <= lf.find("put_back(to,") < lf.find("tx_guard_cp_back();") and re.search(r"if\s*\(failed\)\s*tx_guard_cp_back\(\);", lf)
-       is not None and re.search(r"settings_update\(put_set, \(void \*\)f\);\s*in_force\(f\);\s*dr_access_put\(a\);", body(cpt, "put_back"))
+       is not None and re.search(r"settings_update\(put_set, \(void \*\)f\);\s*in_force\(f\);\s*dr_access_put\(a\);\s*vfo_on = f == &was && was\.cp_ch;",
+                                         body(cpt, "put_back"))
        is not None, "cp_tune.c left(): the settings, what is in force and D-STAR's repeater, then the refusal ends")
     fc_ = body(cpt, "in_force")
     ok(all(w in fc_ for w in ("tone_cfg_load(&radio_tone,", "dvf_load(&dv_filter,", "duplex_load_dir(", "txfreq_set_split(",

@@ -505,8 +505,10 @@ frequency (a preset, CI-V) is the one it gets. RIT, XFC held, and another reques
 the same frequency do not leave. Leaving is one step: from the retune
 until the last setting is back every key-up is refused (`code plug channel
 being set or left`), so none sees the new frequency with the old settings
-or the other way round. Nothing is picked or left while the radio
-transmits. A pick the radio does not carry out puts everything back: on
+or the other way round. After `Load copy` (SET > SD Card: the settings are
+held until the radio is switched off and on) a channel is left all the
+same; no channel can be picked until then. Nothing is picked or left while
+the radio transmits. A pick the radio does not carry out puts everything back: on
 the channel before it if the radio is still there, else on the VFO.
 
 **Away from it** the channel's rules are over, on the same frequency by

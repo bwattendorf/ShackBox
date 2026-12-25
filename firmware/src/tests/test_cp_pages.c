@@ -111,6 +111,32 @@ static void route_pages(void)
     }
 }
 
+/* DR and DV MEMORY after a settings copy was loaded on a channel (the
+ * settings held until the restart) and the channel left: they tune */
+static void route_held(void)
+{
+    struct sbx_cp_channel c = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+
+    for (int page = 0; page < 3; page++) {
+        struct settings me = mine();
+
+        pick_c(&c);
+        held = 1;
+        saved = me;
+        tune(MHZ(146.52), -1);
+        note[0] = 0;
+        if (page)
+            dvmem_page_use(page - 1);
+        else
+            dr_page_use(1);
+        CHECK(!says("still tuning"));
+        radio_turn();
+        CHECK_EQ(radio.hz, page == 2 ? MHZ(147.06) : MHZ(145.61));
+        CHECK(tx_guard_cp_vfo());
+        held = 0;
+    }
+}
+
 /* the DV repeater monitor from a channel: @leave how it ends */
 static void monitor(void)
 {
@@ -187,6 +213,7 @@ int main(void)
 {
     power_on();
     route_pages();
+    route_held();
     monitor();
     return check_done("cp_pages");
 }

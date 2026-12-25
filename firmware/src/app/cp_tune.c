@@ -136,6 +136,8 @@ static void put_back(const struct settings *f, const struct dr_access *a)
     settings_update(put_set, (void *)f);
     in_force(f);
     dr_access_put(a);
+    vfo_on = f == &was && was.cp_ch;    /* with the settings held too (a copy loaded, the restart due): off the
+                                           channel is off it, or every page would be refused until then */
 }
 
 /* the settings file (settings.c, in a critical section): never a channel's
