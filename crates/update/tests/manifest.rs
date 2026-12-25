@@ -21,7 +21,7 @@ fn rel() -> Release {
 }
 
 fn hdr() -> &'static str {
-    "SBXUPD 1\nseq 7\nversion 0.7.0-beta1\nchannel beta\nmin-seq 3\n"
+    "SBXUPD 1\nseq 7\nversion 0.7.0-beta1\nchannel beta\nmodel IC-705\nmin-seq 3\n"
 }
 
 fn line(p: &str, size: usize) -> String {
@@ -42,6 +42,7 @@ fn a_good_manifest_reads_back() {
     .unwrap();
     assert_eq!((m.seq, m.min_seq, m.channel), (9, 4, Channel::Beta));
     assert_eq!(m.label(), b"0.9.0-test");
+    assert_eq!(m.model(), b"IC-705");
     assert_eq!(m.files().len(), r.len());
     for (e, (p, d)) in m.files().iter().zip(r.iter()) {
         assert_eq!(e.path(), p.as_bytes());
@@ -195,6 +196,47 @@ fn malformed_paths_are_refused() {
 }
 
 #[test]
+fn the_model_line_is_required_and_read_back() {
+    // M1: the manifest carries a signed radio model. It is required and in
+    // its place (line 5, after channel); the planner then refuses a model
+    // that is not the build's (tested in plan.rs).
+    let m = read(&with(&line("IC-705/APP.BIN", 5)), &[test_pk()]).unwrap();
+    assert_eq!(m.model(), b"IC-705");
+    assert_eq!(update::manifest::MODEL_MAX, 16);
+    // A header without the model line is refused.
+    let no_model = signed(
+        &format!(
+            "SBXUPD 1\nseq 7\nversion x\nchannel beta\nmin-seq 3\n{}end\n",
+            line("IC-705/APP.BIN", 5)
+        ),
+        &test_secret(),
+    );
+    assert!(matches!(
+        read(&no_model, &[test_pk()]),
+        Err(MfError::Format(_))
+    ));
+    // A malformed model (empty, too long, bad characters, a space) is refused.
+    for bad in [
+        "model \n".to_string(),
+        format!("model {}\n", "A".repeat(17)),
+        "model ic/705\n".to_string(),
+        "model IC 705\n".to_string(),
+    ] {
+        let b = signed(
+            &format!(
+                "SBXUPD 1\nseq 7\nversion x\nchannel beta\n{bad}min-seq 3\n{}end\n",
+                line("IC-705/APP.BIN", 5)
+            ),
+            &test_secret(),
+        );
+        assert!(
+            matches!(read(&b, &[test_pk()]), Err(MfError::Format(5))),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
 fn boot_bin_is_never_updated_online() {
     // BOOT.BIN (the loader) is installed from the card only: a manifest
     // that lists it is refused with the clear BootOta reason, so a broken
@@ -202,7 +244,7 @@ fn boot_bin_is_never_updated_online() {
     assert!(!allowed(b"IC-705/BOOT.BIN"));
     assert_eq!(
         read(&with(&line("IC-705/BOOT.BIN", 5)), &[test_pk()]),
-        Err(MfError::BootOta(6))
+        Err(MfError::BootOta(7))
     );
     // Even next to good files, and whatever its size.
     let l = line("IC-705/APP.BIN", 5) + &line("IC-705/BOOT.BIN", 245760);
@@ -414,15 +456,15 @@ fn an_optional_notes_line_after_min_seq_is_signed_text() {
     ] {
         let b = with(&format!("{bad}{}", line("IC-705/APP.BIN", 5)));
         assert!(
-            matches!(read(&b, &[test_pk()]), Err(MfError::Format(6))),
+            matches!(read(&b, &[test_pk()]), Err(MfError::Format(7))),
             "{bad:?}"
         );
     }
-    // Only in its place, and once.
+    // Only in its place (line 7, right after min-seq), and once.
     let twice = with(&format!("notes a\nnotes b\n{}", line("IC-705/APP.BIN", 5)));
-    assert_eq!(read(&twice, &[test_pk()]), Err(MfError::Format(7)));
+    assert_eq!(read(&twice, &[test_pk()]), Err(MfError::Format(8)));
     let late = with(&format!("{}notes a\n", line("IC-705/APP.BIN", 5)));
-    assert_eq!(read(&late, &[test_pk()]), Err(MfError::Format(7)));
+    assert_eq!(read(&late, &[test_pk()]), Err(MfError::Format(8)));
     let early = signed(
         &format!(
             "SBXUPD 1\nseq 7\nnotes a\nversion x\nchannel beta\nmin-seq 3\n{}end\n",

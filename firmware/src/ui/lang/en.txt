@@ -2848,6 +2848,7 @@ UPD_E_SIG=Refused: the manifest is not signed by ShackBox's release key
 UPD_E_MANIFEST=Refused: the manifest is not valid (%d)
 UPD_E_BOOT_OTA=Refused: the loader (BOOT.BIN) is installed from the card only
 UPD_E_TOO_OLD=Refused: it cannot update this release; use a card reader
+UPD_E_MODEL=Refused: this release is for a different radio model
 UPD_E_BATTERY=Refused: the battery is low; charge it or connect power
 UPD_E_TX=Refused: Transmit is ON or keyed; turn Transmit OFF first
 UPD_E_NOTHING_BACK=Nothing to go back to: no earlier version is kept

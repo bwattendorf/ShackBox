@@ -21,6 +21,9 @@ pub const MAX_FILE: u32 = 16 * 1024 * 1024;
 pub const MAX_TOTAL: u64 = 64 * 1024 * 1024;
 /// Longest version label.
 pub const LABEL_MAX: usize = 32;
+/// Longest radio-model name (e.g. `IC-705`). A signed `model` line, so a
+/// release for one radio cannot be offered to another (M1).
+pub const MODEL_MAX: usize = 16;
 /// Most trusted keys (an old and a new release key while changing over).
 pub const MAX_KEYS: usize = 4;
 /// Longest `notes` text (the optional line after `min-seq`: what the
@@ -137,6 +140,8 @@ pub struct Manifest {
     pub channel: Channel,
     label: [u8; LABEL_MAX],
     label_len: u8,
+    model: [u8; MODEL_MAX],
+    model_len: u8,
     files: [Entry; MAX_FILES],
     nfiles: u8,
 }
@@ -145,6 +150,12 @@ impl Manifest {
     /// The version text shown to the operator (e.g. `0.5.0-beta3`).
     pub fn label(&self) -> &[u8] {
         self.label.get(..usize::from(self.label_len)).unwrap_or(&[])
+    }
+
+    /// The radio model this release is for (e.g. `IC-705`). A release is
+    /// refused unless this matches the build's own model (M1).
+    pub fn model(&self) -> &[u8] {
+        self.model.get(..usize::from(self.model_len)).unwrap_or(&[])
     }
 
     pub fn files(&self) -> &[Entry] {
@@ -390,6 +401,8 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
         channel: Channel::Release,
         label: [0; LABEL_MAX],
         label_len: 0,
+        model: [0; MODEL_MAX],
+        model_len: 0,
         files: [Entry::EMPTY; MAX_FILES],
         nfiles: 0,
     };
@@ -432,13 +445,23 @@ fn parse(body: &[u8]) -> Result<Manifest, MfError> {
                 }
             }
             4 => {
+                let v = field(line, b"model").ok_or(bad)?;
+                if !name_ok(v, MODEL_MAX) {
+                    return Err(bad);
+                }
+                if let Some(d) = m.model.get_mut(..v.len()) {
+                    d.copy_from_slice(v);
+                }
+                m.model_len = v.len() as u8;
+            }
+            5 => {
                 m.min_seq = field(line, b"min-seq").and_then(num).ok_or(bad)?;
                 if m.min_seq > m.seq {
                     return Err(bad);
                 }
             }
             // The optional notes: only right after min-seq, so at most once.
-            5 if line.starts_with(b"notes") && !line.starts_with(b"notes-") => {
+            6 if line.starts_with(b"notes") && !line.starts_with(b"notes-") => {
                 let t = line.strip_prefix(b"notes ").ok_or(bad)?;
                 if !notes_ok(t) {
                     return Err(bad);

@@ -34,9 +34,12 @@ pub fn signed(body: &str, secret: &[u8; 32]) -> Vec<u8> {
 /// A release: card path -> contents.
 pub type Release = BTreeMap<String, Vec<u8>>;
 
+/// The radio model the test manifests and planner use (M1).
+pub const TEST_MODEL: &str = "IC-705";
+
 pub fn body(seq: u32, channel: &str, min_seq: u32, files: &Release) -> String {
     let mut s = format!(
-        "SBXUPD 1\nseq {seq}\nversion 0.{seq}.0-test\nchannel {channel}\nmin-seq {min_seq}\n"
+        "SBXUPD 1\nseq {seq}\nversion 0.{seq}.0-test\nchannel {channel}\nmodel {TEST_MODEL}\nmin-seq {min_seq}\n"
     );
     for (p, c) in files {
         s += &format!("file {p} {} {}\n", c.len(), hexs(&sha256(c)));

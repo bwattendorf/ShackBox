@@ -44,7 +44,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import site_card  # noqa: E402
 
 TOP = site_card.TOP
-UPDATE = site_card.CARD                 # BOOT.BIN, APP.BIN, DSPPROG.BIN, WORLD.MAP
+# The program files an online update may carry. NOT BOOT.BIN: the loader is
+# installed from the card only (H1, docs/UPDATE_MANIFEST.md), so it is left
+# out of the manifest here and shackbox-sign would refuse it anyway.
+UPDATE = tuple(n for n in site_card.CARD if n != "IC-705/BOOT.BIN")  # APP.BIN, DSPPROG.BIN, WORLD.MAP
 
 
 def main(argv=None):
@@ -53,6 +56,8 @@ def main(argv=None):
     ap.add_argument("--seq", type=int, required=True, help="this release's number (each one higher)")
     ap.add_argument("--min-seq", type=int, required=True, help="the oldest release that may update to it")
     ap.add_argument("--channel", choices=("release", "beta"), required=True)
+    ap.add_argument("--model", default="IC-705",
+                    help="the radio model this release is for (M1; default IC-705)")
     ap.add_argument("--notes", help="one line the radio's page shows (1-64 ASCII characters)")
     ap.add_argument("--out", default=str(TOP / "site" / "update"), help="the site's update folder (site/update/)")
     ap.add_argument("--firmware", default=str(TOP / "firmware"), help="the firmware tree whose tools/release.py checks")
@@ -88,7 +93,8 @@ def main(argv=None):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(d)
     cmd = [str(sign), "manifest", "--dir", str(out), "--seq", str(a.seq), "--version", version,
-           "--channel", a.channel, "--min-seq", str(a.min_seq), "--out", str(out / "MANIFEST.TXT")]
+           "--channel", a.channel, "--model", a.model, "--min-seq", str(a.min_seq),
+           "--out", str(out / "MANIFEST.TXT")]
     if a.notes:
         cmd += ["--notes", a.notes]
     cmd += sorted(take)

@@ -78,10 +78,11 @@ struct sbx_upd_info {
 /* Errors: -1 busy, -2 no offer, -3 too old, -4 needs older/same consent,
  * -5 needs other-channel consent, -6 low battery, -7 transmitting,
  * -8 nothing to roll back, -9 unexpected call, -10 bad argument, bad work
- * area or not initialised; manifest: -20 size, -21 no signature, -22 bad
- * signature, -23 unknown format, -24 format, -25 bad path, -26 forbidden
- * path, -27 duplicate, -28 file count, -29 file size, -31 BOOT.BIN is not
- * updated online (install it from the card). */
+ * area or not initialised, -11 the manifest is for another radio model;
+ * manifest: -20 size, -21 no signature, -22 bad signature, -23 unknown
+ * format, -24 format, -25 bad path, -26 forbidden path, -27 duplicate,
+ * -28 file count, -29 file size, -31 BOOT.BIN is not updated online
+ * (install it from the card). */
 
 /* Bytes the caller must lend (about 5.5 kB). */
 uint32_t sbx_upd_work_size(void);
@@ -92,7 +93,10 @@ int  sbx_upd_work_init(void *mem, uint32_t len);
 /* Mark the work area unused before the caller frees it. */
 void sbx_upd_work_done(void *work);
 
-int  sbx_upd_init_in(void *work, const uint8_t *keys32, int32_t nkeys, uint32_t installed_seq, int32_t channel, int32_t auto_check);
+/* model/model_len: this build's radio model (e.g. "IC-705"), so a release
+ * signed for another model is refused (M1). */
+int  sbx_upd_init_in(void *work, const uint8_t *keys32, int32_t nkeys, uint32_t installed_seq, int32_t channel, int32_t auto_check,
+                     const uint8_t *model, uint32_t model_len);
 /* Stateless (no work area). */
 int  sbx_upd_ed25519_verify(const uint8_t *pk32, const uint8_t *msg, uint32_t len, const uint8_t *sig64);
 void sbx_upd_set_auto_in(void *work, int32_t on);

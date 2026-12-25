@@ -57,6 +57,7 @@ SBXUPD 1
 seq 17
 version 0.6.0-beta3
 channel beta
+model IC-705
 min-seq 12
 notes Fixes: FM squelch, D-STAR level. 70 cm still in testing.
 file IC-705/APP.BIN 1698496 bef7a4e0...  (64 lowercase hex digits)
@@ -72,6 +73,11 @@ sig 3f2a...  (128 lowercase hex digits)
   rises with every release and is the only thing compared for newer or
   older; `version` is only the text shown (1..32 characters, no spaces).
 - `channel`: `release` or `beta`.
+- `model`: the radio model this release is for (1 to 16 characters,
+  capitals, digits, `_` and `-`; e.g. `IC-705`). The firmware refuses a
+  manifest whose model is not its own build's (M1, error -11), so a
+  release signed for one radio can never be offered to another even on the
+  same channel and key.
 - `min-seq`: the oldest installed release this one may update from (at
   most `seq`). A radio below it is refused, whatever the operator says;
   it needs an intermediate release (or a card reader).

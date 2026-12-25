@@ -596,18 +596,19 @@ static int run(int before_swap)
 /* ------------------------------------------------------------------ API */
 
 int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t installed_seq,
-             int channel, uint8_t *work, uint32_t work_size)
+             int channel, const char *model, uint8_t *work, uint32_t work_size)
 {
     uint32_t ps = upd_plan_size();
     int r;
 
     upd_end();
     if (!io || !io->fetch_manifest || !io->file_open || !io->file_read || !keys32 || nkeys < 1 ||
-        nkeys > 4 || !work || ((uintptr_t)work & 3) || work_size < ps + UPD_WORK_MIN)
+        nkeys > 4 || !model || !model[0] || !work || ((uintptr_t)work & 3) || work_size < ps + UPD_WORK_MIN)
         return UPD_E_ARG;
     /* the planner in the work memory's head, the rest after it */
     if ((r = sbx_upd_work_init(work, ps)) ||
-        (r = sbx_upd_init_in(work, keys32, nkeys, installed_seq, channel, 0))) {
+        (r = sbx_upd_init_in(work, keys32, nkeys, installed_seq, channel, 0,
+                             (const uint8_t *)model, (uint32_t)strlen(model)))) {
         sbx_upd_work_done(work);
         return r < 0 ? r : UPD_E_ARG;
     }

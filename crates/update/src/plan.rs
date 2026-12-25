@@ -19,7 +19,9 @@
 //!   start;
 //! - [`Planner::rollback`] puts the kept previous version back.
 
-use crate::manifest::{self, Channel, Entry, Manifest, MfError, MAX_FILES, MAX_KEYS, PATH_MAX};
+use crate::manifest::{
+    self, Channel, Entry, Manifest, MfError, MAX_FILES, MAX_KEYS, MODEL_MAX, PATH_MAX,
+};
 use webptt::sha256::Sha256;
 
 /// The signed manifest of an install in progress (the "swap" marker).
@@ -121,6 +123,9 @@ pub enum PlanError {
     NoOffer,
     /// See [`Verdict::TooOld`].
     TooOld,
+    /// The manifest is for another radio model (M1): refused, nothing
+    /// downloaded.
+    WrongModel,
     /// Older or same release, and the operator did not agree to it.
     NeedsOlderConsent,
     /// Other channel, and the operator did not agree to it.
@@ -279,6 +284,8 @@ enum Step {
 pub struct Planner {
     keys: [[u8; 32]; MAX_KEYS],
     nkeys: usize,
+    model: [u8; MODEL_MAX],
+    model_len: usize,
     installed_seq: u32,
     channel: Channel,
     auto: bool,
@@ -307,19 +314,33 @@ fn file_at(m: &Option<Manifest>, i: usize) -> Option<&Entry> {
 
 impl Planner {
     /// `keys`: the trusted release public keys built into the firmware
-    /// (at most [`MAX_KEYS`]); `installed_seq` and `channel`: the running
-    /// release; `auto_check`: the SET switch for a daily check (OFF by
-    /// default).
-    pub fn new(keys: &[[u8; 32]], installed_seq: u32, channel: Channel, auto_check: bool) -> Self {
+    /// (at most [`MAX_KEYS`]); `model`: this build's radio model (e.g.
+    /// `IC-705`), so a release signed for another model is refused (M1);
+    /// `installed_seq` and `channel`: the running release; `auto_check`:
+    /// the SET switch for a daily check (OFF by default).
+    pub fn new(
+        keys: &[[u8; 32]],
+        model: &[u8],
+        installed_seq: u32,
+        channel: Channel,
+        auto_check: bool,
+    ) -> Self {
         let mut k = [[0u8; 32]; MAX_KEYS];
         let mut n = 0;
         for (d, s) in k.iter_mut().zip(keys.iter()) {
             *d = *s;
             n += 1;
         }
+        let mut md = [0u8; MODEL_MAX];
+        let mlen = model.len().min(MODEL_MAX);
+        if let (Some(d), Some(s)) = (md.get_mut(..mlen), model.get(..mlen)) {
+            d.copy_from_slice(s);
+        }
         Planner {
             keys: k,
             nkeys: n,
+            model: md,
+            model_len: mlen,
             installed_seq,
             channel,
             auto: auto_check,
@@ -342,6 +363,10 @@ impl Planner {
 
     fn keys(&self) -> &[[u8; 32]] {
         self.keys.get(..self.nkeys).unwrap_or(&[])
+    }
+
+    fn model(&self) -> &[u8] {
+        self.model.get(..self.model_len).unwrap_or(&[])
     }
 
     pub fn state(&self) -> State {
@@ -404,6 +429,11 @@ impl Planner {
         }
         self.last_check = Some(now_s);
         let m = manifest::read(bytes, self.keys()).map_err(PlanError::Manifest)?;
+        // The model is signed, so a release for another radio cannot be
+        // offered here, whatever the network does (M1).
+        if m.model() != self.model() {
+            return Err(PlanError::WrongModel);
+        }
         let verdict = if self.installed_seq < m.min_seq {
             Verdict::TooOld
         } else if m.channel != self.channel {

@@ -84,11 +84,12 @@ enum {
 int upd_file_fits(const char *path, uint32_t size);
 
 /* @keys32: the trusted release public keys (1..4, 32 bytes each);
- * @installed_seq and @channel (0 release, 1 beta) the running release.
- * @work: @work_size bytes, at least upd_plan_size() + UPD_WORK_MIN, the
- * caller's until upd_end(). */
+ * @installed_seq and @channel (0 release, 1 beta) the running release;
+ * @model this build's radio model (UPD_MODEL, e.g. "IC-705"): a manifest
+ * for another model is refused (M1). @work: @work_size bytes, at least
+ * upd_plan_size() + UPD_WORK_MIN, the caller's until upd_end(). */
 int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t installed_seq,
-             int channel, uint8_t *work, uint32_t work_size);
+             int channel, const char *model, uint8_t *work, uint32_t work_size);
 
 /* Bytes of the work memory the planner takes (a multiple of 4). */
 uint32_t upd_plan_size(void);

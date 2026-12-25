@@ -40,7 +40,7 @@
 uint32_t sbx_upd_work_size(void) { return 64; }
 STUB(sbx_upd_work_init, void *m, uint32_t l)
 void sbx_upd_work_done(void *w) { (void)w; }
-STUB(sbx_upd_init_in, void *w, const uint8_t *k, int32_t n, uint32_t s, int32_t c, int32_t a)
+STUB(sbx_upd_init_in, void *w, const uint8_t *k, int32_t n, uint32_t s, int32_t c, int32_t a, const uint8_t *m, uint32_t ml)
 STUB(sbx_upd_offer_in, void *w, const uint8_t *m, uint32_t l, const uint8_t *i, uint32_t il, uint32_t t)
 STUB(sbx_upd_offer_info_in, void *w, struct sbx_upd_info *o)
 STUB(sbx_upd_file_info_in, void *w, uint32_t i, char *p, uint32_t *s)
@@ -53,6 +53,10 @@ STUB(sbx_upd_file_end_in, void *w)
 STUB(sbx_upd_download_failed_in, void *w)
 STUB(sbx_upd_rollback_in, void *w, const uint8_t *i, uint32_t il, const uint8_t *p, uint32_t pl, int32_t b, int32_t t)
 STUB(sbx_upd_confirm_in, void *w)
+STUB(sbx_upd_verify_data_in, void *w, const uint8_t *d, uint32_t l)
+STUB(sbx_upd_is_verifying_in, void *w)
+STUB(sbx_upd_verify_end_in, void *w)
+STUB(sbx_upd_verify_failed_in, void *w)
 STUB(sbx_upd_recover_in, void *w, const uint8_t *p, uint32_t pl, const uint8_t *i, uint32_t il, const uint8_t *v, uint32_t vl)
 STUB(sbx_upd_state_in, void *w)
 STUB(sbx_upd_reason_in, void *w)
@@ -270,6 +274,29 @@ static void make_boot_mf(struct rel *r)
     r->n = 0;
 }
 
+/* A validly-signed manifest for another radio model (M1): the planner
+ * refuses it, so an IC-7110 release is never offered to an IC-705. */
+static void make_other_model_mf(struct rel *r)
+{
+    static const uint8_t one[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
+    char cmd[512];
+    FILE *fp = fopen("app.bin", "wb");
+
+    fwrite(one, 1, sizeof one, fp);
+    fclose(fp);
+    format(cmd, sizeof cmd,
+           "UPD_MODEL=IC-7110 python3 %s/upd_testsign.py sign test mf.txt 9 0.9.0-test beta 0 IC-705/APP.BIN=app.bin",
+           tools);
+    if (system(cmd)) {
+        CHECK(!"upd_testsign.py signed an other-model manifest");
+        exit(1);
+    }
+    fp = fopen("mf.txt", "rb");
+    r->mf_len = (uint32_t)fread(r->mf, 1, sizeof r->mf, fp);
+    fclose(fp);
+    r->n = 0;
+}
+
 /* ----------------------------------------------------------- transport */
 
 static struct rel *serving;
@@ -372,7 +399,7 @@ static uint8_t twork[96 * 1024] __attribute__((aligned(4)));
 
 static void upd_radio_init(uint32_t seq)
 {
-    CHECK_EQ(upd_init(&io, keys, nkeys, seq, 1, twork, sizeof twork), 0);
+    CHECK_EQ(upd_init(&io, keys, nkeys, seq, 1, "IC-705", twork, sizeof twork), 0);
 }
 
 /* the user's own files, and what an installed R1 is */
@@ -765,6 +792,23 @@ static void test_clean(void)
     CHECK_EQ(which_set(&r2, &r3), 1);
     CHECK(installed_is(&r2));
     CHECK(fsck());
+}
+
+/* M1: a release signed for another radio model is refused at the check,
+ * before anything is written. */
+static void test_model(void)
+{
+    static struct rel other;
+
+    power_on();
+    no_faults();
+    writes = 0;
+    upd_radio_init(1);
+    make_other_model_mf(&other);
+    serving = &other;
+    CHECK_EQ(upd_check(0), -11);        /* wrong model */
+    CHECK_EQ(writes, 0);
+    CHECK_EQ(which_set(&r1, &r2), 1);
 }
 
 /* H2: every file is re-read from the card and checked against the signed
@@ -1306,7 +1350,7 @@ static void net_serve(struct rel *r)
     net_mf_len = r->mf_len;
     net_bad_file = -1;
     upd_net_init(&net, 1, 1797600000u, fs_now, fs_nap);
-    CHECK_EQ(upd_init(&net_io, keys, nkeys, 1, 1, twork, sizeof twork), 0);
+    CHECK_EQ(upd_init(&net_io, keys, nkeys, 1, 1, "IC-705", twork, sizeof twork), 0);
 }
 
 /* the link let go */
@@ -1456,6 +1500,7 @@ static void test_net(void)
 #define UPD_NKEYS 1
 #define UPD_INSTALLED_SEQ 1
 #define UPD_CHANNEL 1
+#define UPD_MODEL "IC-705"
 static const uint8_t *upd_keys = keys;
 #include "radio.h"
 /* the heap: what the console's update holds, and whether the planner in a
@@ -1634,6 +1679,8 @@ static void run_volume(const char *file, const char *mkfs, int kbytes, int full)
         test_clean();
         memcpy(image, clean, image_size);
         test_verify_card();
+        memcpy(image, clean, image_size);
+        test_model();
         memcpy(image, clean, image_size);
         test_trial();
         memcpy(image, clean, image_size);

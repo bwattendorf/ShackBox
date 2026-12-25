@@ -51,14 +51,16 @@ def main():
         ch = out / "beta"
         ok(status == 0, "laid out: %s" % err.strip())
         got = sorted(str(p.relative_to(ch)) for p in ch.rglob("*") if p.is_file())
-        ok(got == ["IC-705/APP.BIN", "IC-705/BOOT.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
-           "only ShackBox's program files and the manifest: %s" % got)
+        # BOOT.BIN is never updated online (H1): it is not copied or listed.
+        ok(got == ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN", "IC-705/WORLD.MAP", "MANIFEST.TXT"],
+           "only ShackBox's online-updatable program files and the manifest: %s" % got)
         mf = (ch / "MANIFEST.TXT").read_text() if (ch / "MANIFEST.TXT").exists() else ""
-        ok(mf.startswith("SBXUPD 1\nseq 7\nversion 9.9.9\nchannel beta\nmin-seq 1\nnotes Fixes: FM squelch.\n"),
+        ok(mf.startswith("SBXUPD 1\nseq 7\nversion 9.9.9\nchannel beta\nmodel IC-705\nmin-seq 1\nnotes Fixes: FM squelch.\n"),
            "the manifest's head: %r" % mf[:120])
         ok("\nsig " not in mf and mf.endswith("end\n"), "not signed")
-        for n in ("IC-705/APP.BIN", "IC-705/BOOT.BIN"):
+        for n in ("IC-705/APP.BIN", "IC-705/DSPPROG.BIN"):
             ok(n in mf, "%s listed" % n)
+        ok("IC-705/BOOT.BIN" not in mf, "BOOT.BIN not listed (card only)")
         ok("FPGATEST" not in mf and "hook" not in mf and ".bat" not in mf, "no FPGA, hook or Windows tool listed")
         # signed with a throwaway key, then the firmware's own check
         sec, pub = d / "throwaway.key", d / "throwaway.pub"

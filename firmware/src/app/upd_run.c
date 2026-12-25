@@ -134,7 +134,7 @@ static int open_work(void)
     if (!(work = page_mem_take(n, "update")))
         return UPD_E_NOMEM;
     upd_net_init(&net, UPD_CHANNEL, utc_now(), ms_now, nap);
-    if ((r = upd_init(&net_io, upd_keys, UPD_NKEYS, UPD_INSTALLED_SEQ, UPD_CHANNEL, work, n))) {
+    if ((r = upd_init(&net_io, upd_keys, UPD_NKEYS, UPD_INSTALLED_SEQ, UPD_CHANNEL, UPD_MODEL, work, n))) {
         upd_end();
         vPortFree(work);
         work = 0;

@@ -24,7 +24,13 @@ fn a_whole_update_fits_in_a_24k_stack() {
     let nm = manifest(2, &new);
     let mut card = Card::with_release(&old, Some(&om));
     // The planner itself lives in the firmware's .bss, not on the stack.
-    let mut p = Box::new(Planner::new(&[test_pk()], 1, Channel::Release, false));
+    let mut p = Box::new(Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        1,
+        Channel::Release,
+        false,
+    ));
     let h = std::thread::Builder::new()
         .stack_size(24 * 1024)
         .spawn(move || {

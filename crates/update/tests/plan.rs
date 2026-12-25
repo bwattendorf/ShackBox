@@ -46,7 +46,13 @@ fn world() -> World {
 }
 
 fn planner() -> Planner {
-    Planner::new(&[test_pk()], 4, Channel::Release, false)
+    Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        4,
+        Channel::Release,
+        false,
+    )
 }
 
 fn offered(w: &World) -> Planner {
@@ -131,7 +137,13 @@ fn a_core_install_leaves_a_trial_marker_a_map_install_does_not() {
     let newmap = release(6, &maps);
     let newmap_m = manifest(6, &newmap);
     let mut card = Card::with_release(&release(5, &maps), Some(&manifest(5, &newmap)));
-    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
     assert_eq!(
         q.offer(
             &newmap_m,
@@ -158,7 +170,13 @@ fn confirming_a_good_boot_drops_the_trial_and_keeps_go_back() {
     drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
     assert!(w.card.get(&s(TRIAL)).is_some());
     // The new build started well: confirm drops only the TRIAL marker.
-    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
     q.confirm().unwrap();
     drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
     assert_eq!(q.state(), State::Idle);
@@ -187,13 +205,36 @@ fn a_failed_trial_reverts_to_the_old_version() {
     // TRIAL marker.
     let inst = w.card.get(&s(INSTALLED)).cloned().unwrap();
     let prev = w.card.get(&s(PREVIOUS)).cloned().unwrap();
-    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
     q.rollback(&inst, &prev, OK).unwrap();
     let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
     assert!(r.restarted);
     assert_eq!(q.state(), State::Done);
     whole(&w.card, &before, &w.old, &w.old_m, &w.new);
     assert!(w.card.get(&s(TRIAL)).is_none(), "TRIAL dropped on revert");
+}
+
+#[test]
+fn a_manifest_for_another_model_is_refused() {
+    // M1: a release signed for another radio is refused before anything is
+    // downloaded, whatever the network does.
+    let w = world();
+    let other = signed(
+        &body(5, "release", 0, &w.new).replace("model IC-705", "model IC-7110"),
+        &test_secret(),
+    );
+    let mut p = planner();
+    assert_eq!(p.offer(&other, None, 0), Err(PlanError::WrongModel));
+    assert_eq!(p.state(), State::Idle);
+    assert_eq!(p.next(OK).kind, Kind::None);
+    // The right model still installs.
+    assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Newer));
 }
 
 #[test]
@@ -554,7 +595,13 @@ fn the_operator_can_stop_the_download() {
 fn downgrade_same_and_other_channel_need_the_operators_choice() {
     let w = world();
     // Older.
-    let mut p = Planner::new(&[test_pk()], 9, Channel::Release, false);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        9,
+        Channel::Release,
+        false,
+    );
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Older));
     assert_eq!(
         p.start(OK, Consent::default()),
@@ -570,14 +617,20 @@ fn downgrade_same_and_other_channel_need_the_operators_choice() {
         )
         .is_ok());
     // Same.
-    let mut p = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::Same));
     assert_eq!(
         p.start(OK, Consent::default()),
         Err(PlanError::NeedsOlderConsent)
     );
     // Other channel.
-    let mut p = Planner::new(&[test_pk()], 4, Channel::Beta, false);
+    let mut p = Planner::new(&[test_pk()], TEST_MODEL.as_bytes(), 4, Channel::Beta, false);
     assert_eq!(p.offer(&w.new_m, None, 0), Ok(Verdict::OtherChannel));
     assert_eq!(
         p.start(
@@ -625,11 +678,23 @@ fn automatic_check_only_when_on_and_once_a_day() {
     assert!(!p.check_due(1000 + 3600));
     assert!(p.check_due(1000 + 86_400));
     // A refused manifest also counts as a check.
-    let mut p = Planner::new(&[test_pk()], 4, Channel::Release, true);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        4,
+        Channel::Release,
+        true,
+    );
     let _ = p.offer(b"junk", None, 5);
     assert!(!p.check_due(10));
     // The clock may wrap.
-    let mut p = Planner::new(&[test_pk()], 4, Channel::Release, true);
+    let mut p = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        4,
+        Channel::Release,
+        true,
+    );
     p.offer(&w.new_m, None, u32::MAX - 10).unwrap();
     assert!(!p.check_due(100));
     assert!(p.check_due(86_400));
@@ -822,7 +887,13 @@ fn rollback_puts_the_previous_release_back() {
     drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
     assert_eq!(p.state(), State::Done);
     // After the restart, the new release runs.
-    let mut q = Planner::new(&[test_pk()], 5, Channel::Release, false);
+    let mut q = Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    );
     let inst = w.card.get(&s(INSTALLED)).cloned().unwrap();
     let prev = w.card.get(&s(PREVIOUS)).cloned().unwrap();
     assert_eq!(

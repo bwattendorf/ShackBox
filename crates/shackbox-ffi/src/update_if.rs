@@ -42,6 +42,7 @@ fn code(e: PlanError) -> (i32, u16) {
         PlanError::Busy => (-1, 0),
         PlanError::NoOffer => (-2, 0),
         PlanError::TooOld => (-3, 0),
+        PlanError::WrongModel => (-11, 0),
         PlanError::NeedsOlderConsent => (-4, 0),
         PlanError::NeedsChannelConsent => (-5, 0),
         PlanError::LowBattery => (-6, 0),
@@ -176,10 +177,13 @@ pub unsafe extern "C" fn sbx_upd_work_done(work: *mut c_void) {
 /// Start (or restart) the planner in `work`: `keys` points to `nkeys`
 /// (1..4) trusted 32-byte release public keys; the running release's
 /// number and channel (0 release, 1 beta); the daily automatic check
-/// switch (OFF by default). 0, or -10.
+/// switch (OFF by default); `model`/`model_len` this build's radio model
+/// (e.g. "IC-705"), so a release signed for another model is refused (M1).
+/// 0, or -10.
 ///
 /// # Safety
-/// `work` as for `sbx_upd_work_done`; `keys` points to `nkeys * 32` bytes.
+/// `work` as for `sbx_upd_work_done`; `keys` points to `nkeys * 32` bytes;
+/// `model` is NULL or `model_len` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_init_in(
     work: *mut c_void,
@@ -188,6 +192,8 @@ pub unsafe extern "C" fn sbx_upd_init_in(
     installed_seq: u32,
     channel: i32,
     auto_check: i32,
+    model: *const u8,
+    model_len: u32,
 ) -> i32 {
     // SAFETY: as documented.
     let Some(s) = (unsafe { g(work) }) else {
@@ -196,6 +202,10 @@ pub unsafe extern "C" fn sbx_upd_init_in(
     if keys.is_null() || !(1..=update::manifest::MAX_KEYS as i32).contains(&nkeys) {
         return E_ARG;
     }
+    // SAFETY: as documented (NULL or model_len bytes).
+    let Some(md) = (unsafe { bytes(model, model_len) }) else {
+        return E_ARG;
+    };
     let mut k = [[0u8; 32]; update::manifest::MAX_KEYS];
     // SAFETY: as documented.
     let src = unsafe { core::slice::from_raw_parts(keys, nkeys as usize * 32) };
@@ -209,6 +219,7 @@ pub unsafe extern "C" fn sbx_upd_init_in(
     };
     s.planner = Some(Planner::new(
         k.get(..nkeys as usize).unwrap_or(&[]),
+        md,
         installed_seq,
         ch,
         auto_check != 0,

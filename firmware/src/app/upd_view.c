@@ -40,6 +40,9 @@ static void result_line(const struct upd_run_status *s, struct upd_view *v)
     case -31:
         format(v->status, UPV_LINE, "%s", tr(STR_UPD_E_BOOT_OTA));
         return;
+    case -11:
+        format(v->status, UPV_LINE, "%s", tr(STR_UPD_E_MODEL));
+        return;
     case -3:
         format(v->status, UPV_LINE, "%s", tr(STR_UPD_E_TOO_OLD));
         return;
