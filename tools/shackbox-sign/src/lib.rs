@@ -268,6 +268,9 @@ pub fn mf_reason(e: MfError) -> String {
             format!("line {n}: not a card path (8.3 names, capitals, digits, _ and -)")
         }
         MfError::Forbidden(n) => format!("line {n}: a file an update may never write"),
+        MfError::BootOta(n) => {
+            format!("line {n}: IC-705/BOOT.BIN is not updated online; install it from the card")
+        }
         MfError::Duplicate(n) => {
             format!("line {n}: the same file twice, or two whose temporary names clash")
         }
@@ -285,6 +288,9 @@ pub struct Release {
     pub version: String,
     /// `release` or `beta`.
     pub channel: String,
+    /// The radio model (e.g. `IC-705`): a release for one model cannot be
+    /// offered to another (M1).
+    pub model: String,
     pub min_seq: u32,
     /// The optional `notes` line (docs/UPDATE_MANIFEST.md): one line of
     /// what the release changes, shown on the radio's update page.
@@ -399,8 +405,8 @@ pub fn build_manifest(
         ));
     }
     let mut body = format!(
-        "SBXUPD 1\nseq {}\nversion {}\nchannel {}\nmin-seq {}\n",
-        rel.seq, rel.version, rel.channel, rel.min_seq
+        "SBXUPD 1\nseq {}\nversion {}\nchannel {}\nmodel {}\nmin-seq {}\n",
+        rel.seq, rel.version, rel.channel, rel.model, rel.min_seq
     );
     if let Some(n) = &rel.notes {
         body += &format!("notes {n}\n");

@@ -35,4 +35,11 @@ static const uint8_t upd_keys[32 * UPD_NKEYS] = {
 #define UPD_INSTALLED_SEQ ((uint32_t)(UPD_SEQ))
 #define UPD_CHANNEL (UPD_CHAN)          /* 0 release, 1 beta */
 
+/* This build's radio model: a signed manifest for another model is refused
+ * (M1, docs/UPDATE_MANIFEST.md). Only IC-705 today; an IC-7110 port sets
+ * its own at build time. */
+#ifndef UPD_MODEL
+#define UPD_MODEL "IC-705"
+#endif
+
 #endif

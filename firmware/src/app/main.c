@@ -944,6 +944,7 @@ static void card_poll(void)
     apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
     upd_run_poll();                     /* SET > Online Update's CHECK, DOWNLOAD, INSTALL, GO BACK (upd_run.h) */
+    upd_run_confirm_tick();             /* H1: keep a core install once its trial has run cleanly a while */
 }
 
 

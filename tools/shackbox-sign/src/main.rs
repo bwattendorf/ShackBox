@@ -18,8 +18,8 @@ shackbox-sign: the ShackBox release manifest tool (offline PC only)
       public key and the line for the firmware's trusted-key table.
 
   shackbox-sign manifest --dir RELEASE_DIR --seq N --version V
-                         --channel release|beta --min-seq M --out FILE
-                         [--notes TEXT] [CARD_PATH ...]
+                         --channel release|beta --model IC-705 --min-seq M
+                         --out FILE [--notes TEXT] [CARD_PATH ...]
       Write the UNSIGNED manifest: every file under RELEASE_DIR (or only
       the card paths given, e.g. IC-705/APP.BIN), sizes and SHA-256.
       Refuses any path an update may not write (.DAT, settings, EEPROM
@@ -130,13 +130,14 @@ fn run(cmd: &str, rest: impl Iterator<Item = String>) -> Result<(), Fail> {
             let a = Args::parse(
                 rest,
                 &[
-                    "dir", "seq", "version", "channel", "min-seq", "out", "notes",
+                    "dir", "seq", "version", "channel", "model", "min-seq", "out", "notes",
                 ],
             )?;
             let rel = Release {
                 seq: number("seq", &a.need("seq")?)?,
                 version: a.need("version")?,
                 channel: a.need("channel")?,
+                model: a.need("model")?,
                 min_seq: number("min-seq", &a.need("min-seq")?)?,
                 notes: a.one("notes")?,
             };

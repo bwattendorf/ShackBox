@@ -261,6 +261,8 @@
 #define SDP_UPD_PENDING "PENDING.TXT"   /* ... the planner's: a swap in progress (tests/test_update.c checks */
 #define SDP_UPD_INSTALL "INSTALLD.TXT"  /* ... the installed release      these three against its actions) */
 #define SDP_UPD_PREV    "PREVIOUS.TXT"  /* ... the release kept to go back to */
+#define SDP_UPD_TRIAL   "TRIAL.TXT"     /* ... a core install on trial (H1): the new build must start well */
+#define SDP_UPD_TRYCNT  "TRYCOUNT.TXT"  /* ... the trial's boot-attempt count (one ASCII digit) */
 #define SDP_D_LANG      "LANG"          /* \SHACKBOX\LANG: language packs an update may bring (docs/UPDATE_MANIFEST.md) */
 #define SDP_D_UPD_IN    "IN"            /* ... \SHACKBOX\UPDATE\IN: a release copied in, for the console's test */
 #define SDP_UPD_IN_MF   "MANIFEST.TXT"  /* ... its manifest; its files under their card paths */

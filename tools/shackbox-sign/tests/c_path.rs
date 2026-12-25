@@ -18,7 +18,16 @@ fn offer(work: *mut c_void, keys: &[[u8; 32]], installed_seq: u32, m: &[u8]) -> 
     // keys.len() * 32 bytes and `m` m.len() bytes.
     unsafe {
         assert_eq!(
-            sbx_upd_init_in(work, flat.as_ptr(), keys.len() as i32, installed_seq, 1, 0),
+            sbx_upd_init_in(
+                work,
+                flat.as_ptr(),
+                keys.len() as i32,
+                installed_seq,
+                1,
+                0,
+                b"IC-705".as_ptr(),
+                6
+            ),
             0
         );
         sbx_upd_offer_in(work, m.as_ptr(), m.len() as u32, core::ptr::null(), 0, 1000)
