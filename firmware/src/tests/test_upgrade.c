@@ -205,15 +205,10 @@ static void test_transmit_off_every_version(void)
     }
 }
 
-/* FINDING (reported, not fixed; tx_guard/settings are do-not-touch): a
- * v0.6.0-beta.0 file written when the owner never opened SET > Function >
- * Max TX Power holds tx_max_pct == 0. beta.0's tx_guard_max_power_of(0)
- * meant 1 % (its TX_GUARD_MAX_POWER_DEFAULT was 1); beta.4's means 100 %.
- * So the 1 % limit the owner had on beta.0 becomes 100 % after the update.
- * Transmit still starts OFF and tx_guard still clamps to the build ceiling,
- * so nothing transmits above spec, but the limit is raised. This test
- * records the current behaviour so a change to it is visible; the proposed
- * migration (treat a 864-byte beta.0 file's 0 as 1 %) is in the report. */
+/* A v0.6.0-beta.0 file written when the owner never opened SET > Function >
+ * Max TX Power holds tx_max_pct == 0, which meant 1 % there and means 100 %
+ * now: settings.c (keep_beta0_power) reads that file's 0 as 1 %, so the
+ * update does not raise the owner's limit. Transmit still starts OFF. */
 static void test_max_power_beta0_zero(void)
 {
     uint8_t d[SZ_BETA0];
@@ -221,12 +216,11 @@ static void test_max_power_beta0_zero(void)
 
     memset(d, 0, sizeof d);                      /* tx_max_pct == 0, as beta.0 saved it */
     s = load_of(3, d, sizeof d, 1);
-    CHECK_EQ(s.tx_max_pct, 0);
+    CHECK_EQ(s.tx_max_pct, 1);
     tx_guard_init();
     tx_enable_load(&s);
-    printf("  FINDING: a beta.0 file (tx_max_pct=0) loads Max TX Power %d%% "
-           "(beta.0 meant 1%%)\n", tx_guard_max_power());
-    /* the safety invariants still hold whatever Bruce decides about the limit */
+    CHECK_EQ(tx_guard_max_power(), 1);
+    /* the safety invariants still hold */
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK(tx_guard_max_power() <= tx_guard_ceiling());
     /* a beta.0 file that DID hold a chosen limit keeps it exactly */
