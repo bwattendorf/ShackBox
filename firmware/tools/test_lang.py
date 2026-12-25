@@ -92,8 +92,12 @@ def reading():
 def generator():
     table = [("B_KEY", 'say "hi"\\now'), ("A_KEY", "%d of %s"), ("C_KEY", "say \"hi\"\\now"),
              ("D_KEY", "what??!"), ("E_KEY", "two\nlines")]
-    h, c, size = lang.generate(table)
+    h, c, size = lang.generate(table, 1 + len(table), False)
     ok("STR_NONE,\n    STR_B_KEY,\n    STR_A_KEY," in h and h.index("    STR_N\n") > h.index("STR_E_KEY,"), "ids in the file's order")
+    ok("#define STR_N_BASE %d" % (1 + len(table)) in h, "STR_N_BASE: STR_NONE and the base keys")
+    ok("const unsigned lang_str_n = STR_N;" in c, "a card app's table (str_en.c) is the whole one")
+    _, bc, _ = lang.generate(table, 3, True)
+    ok("const unsigned lang_str_n = STR_N_BASE;" in bc, "ShackBox's table (str_en_base.c) is the base one")
     ok('#define STR_B_KEY_EN "say \\"hi\\"\\\\now"' in h, "quotes and backslashes in C")
     ok('#define STR_D_KEY_EN "what?""?!"' in h, "no trigraphs")
     ok('#define STR_E_KEY_EN "two\\nlines"' in h, "a new line")
@@ -138,8 +142,33 @@ def apps():
     pre = lang.load_apps()
     base = lang.base_table([("A_X", "x"), ("APP_Y", "why"), ("APPLE", "z")], ["APP_"])
     ok(base == [("A_X", "x"), ("APP_Y", ""), ("APPLE", "z")], "an app's texts out, the ids kept")
-    _, c, _ = lang.generate(base)
+    _, c, _ = lang.generate(base, 1 + len(base), True)
     ok('"why"' not in c and '"z"' in c and "0x%08x" % lang.fnv1a("APP_Y") in c, "its text gone, its hash there")
+    # the real table: every card app's id sorts after STR_N_BASE, so
+    # ShackBox's loaded table (STR_N_BASE slots) covers only the base ids
+    ids, base_n = {}, None
+    with open(os.path.join(lang.REPO, "src", "ui", "str_id.h"), encoding="utf-8") as f:
+        v = 0
+        inenum = False
+        for line in f:
+            s = line.strip()
+            if s == "enum str_id {":
+                inenum = True
+            elif inenum and s == "STR_NONE,":
+                v = 0
+            elif inenum and re.match(r"STR_[A-Z0-9_]+,$", s):
+                v += 1
+                ids[s[:-1]] = v
+            elif inenum and s == "STR_N":
+                inenum = False
+            m = re.match(r"#define STR_N_BASE (\d+)", s)
+            if m:
+                base_n = int(m.group(1))
+    want = 1 + sum(1 for k in ids if not k.startswith(tuple("STR_" + p for p in pre)))
+    ok(base_n == want, "STR_N_BASE counts STR_NONE and every base key (%d)" % want)
+    app = [k for k in ids if k.startswith(tuple("STR_" + p for p in pre))]
+    ok(app and all(ids[k] >= base_n for k in app), "every card app's id is at or past STR_N_BASE")
+    ok(all(ids[k] < base_n for k in ids if k not in app), "every base id is below STR_N_BASE")
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "apps.txt")
         for bad in ("SAT\n", "SAT_\n", "sat_ SAT\n", "SAT_ SAT\nSAT_ SAT\n", "SAT_ SAT X\n"):

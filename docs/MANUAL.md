@@ -2981,6 +2981,12 @@ one table, and a translation file on the card replaces it.
 - The font is made on a PC from Noto Sans JP with `tools/lang_font.py`
   (about 138 KB). The firmware's `docs/LANGUAGES.md` says how to make and
   check a translation (`tools/lang.py`).
+- **One file covers the apps too.** The card apps (NAVTEX, WEATHER, the
+  rest) draw their words from the same `LANG.TXT`, so a single translation
+  file on the card is shown on every screen, ShackBox's and the apps'.
+  The radio keeps in memory only the words the program running can show, so
+  the main program's memory stays modest although the one file holds every
+  app's words; each app, when you open it, reads the file for its own.
 
 Status: **PC-tested, radio check pending** (seen in the
 simulator). Japanese radios themselves are untested.
