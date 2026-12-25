@@ -86,6 +86,11 @@ ic 7110 work". So after the kit, batches 1, 2 and 3 of
 docs/APP_PLATFORM_PLAN.md, then its "later" rows (PSK/RTTY/Olivia, JT65,
 web pages from the card). The EMERGENCY page and the SWR sweep wait for
 Bruce's own yes (safety). Transmit apps stay bench-locked until his check.
+Again the same night: "i also want to make sure mmost everythin is it own
+app on beta 4". So a card app is the default for every page; APP.BIN keeps
+only what runs in the background or while operating (the plan's "keep" and
+"stays" rows: radio, voice and DV, FT8, APRS, CW, BBS, hotspot, web server,
+DR and repeater lists, voice memories, presets).
 
 **NEW APPS FROM THE FINISHED LIBRARIES (Bruce, 2026-12-24 night):** "can
 we make radio pages for the 40 apps". The 43 library interfaces no
