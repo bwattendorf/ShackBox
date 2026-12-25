@@ -108,3 +108,82 @@ getting our code ready for a radio with two receivers.
 A status section at the end of this file: what was done, what was tested
 (with counts), what was not, the questions for Bruce, and the next three
 steps. Commit and push often. Keep going down the list until it is done.
+
+## Status (2026-12-25)
+
+All 14 items are done as far as they can be without a radio. **Nothing here has
+run on an IC-7110**, and nothing here can key one.
+
+### Done
+
+| Items | Result |
+|---|---|
+| 1-7, research | `docs/ports/IC7110.md`; `FIRMWARE_NOTES.md` brought up to date |
+| Other projects | `docs/ports/CUSTOM_FIRMWARE_PROJECTS.md`, with whom to contact and what to ask |
+| 8-11, our code | `docs/ports/IC7110_GAP.md`: 548 firmware files, card apps, two-receiver features, both plans |
+| 12, two receivers | `crates/receivers`, a model; `docs/ports/APP_KIT_TWO_RECEIVERS.md`, the proposal for the kit |
+| 13, CI-V client | `crates/civ/src/ic7110.rs` and `ic7110/{meter,visit,scope}.rs`: an allow-list; reads the Sub band and goes back |
+| 14, band tables | `crates/civ/src/ic7110/bands.rs`: legal segment and power by region, and what the radio covers |
+
+**The headline:** one researcher reports that the Japanese update package is
+signed (ECDSA P-384). Nobody has confirmed it, and nobody has checked the
+European one. Until that changes, the port is a program **beside** a stock radio,
+over USB.
+
+### Tested (on a PC)
+
+| Check | Result |
+|---|---|
+| `cargo test --workspace --release` | 3,148 passed, 0 failed, 43 ignored |
+| New tests among them | 56: receivers 20, CI-V client 18, scope 9, bands 9 |
+| Deliberate faults in the new `civ` code | 10 tried; 7 caught at first, 3 more after tests were added |
+| `cargo fmt --all --check`; clippy, all targets, warnings as errors | clean |
+| `libshackbox_modes.a`, before and after, PC and ARM | same size, same section sizes, same symbols; no new code in it |
+| `make test` in `firmware/src` | 2,986,196 checks; see below |
+| `firmware/`, `site/`, `CLAUDE.md` | not changed |
+
+`make test` ended with 2 failures, `test_meter_draw` and `test_layout_mem`: this
+cloud machine preloads a library that the address checker refuses to start
+under. Run alone with that start-up check off, both pass (18 and 33 checks).
+A second run against the real PC library (3,152,728 checks) also failed 3 checks
+of `test_relink`, because that run names another library path on the command
+line, which is what the test looks for.
+
+### Not done, or not known
+
+- No test on a radio. The CI-V frames are made up from Icom's guide.
+- The USB audio and serial part of the program beside the radio: not started.
+- The ARM firmware was not built (no ARM C compiler here), only our library.
+- CPU, DSP, FPGA, the head-to-body link, the Wi-Fi remote's protocol and the
+  Japanese radio's transmit ranges are not public.
+- Not known: whether USB audio carries both receivers, whether Sub hears while
+  Main transmits, and which side airband counts on.
+- UK power limits come from a wiki that quotes Ofcom; Ofcom's site refuses
+  automated reads. The edges match the firmware's own UK table.
+- Codeberg, closed groups and conference talks were not searched.
+
+### Questions for Bruce
+
+1. Build the program beside the radio first, whatever happens with signing?
+2. Will you buy or borrow an IC-7110, and about when?
+3. First home for that program: a laptop, or a small Linux box for the RV?
+4. Will you write to Craig Magee, M9XDT, about the signature? The question is in
+   `CUSTOM_FIRMWARE_PROJECTS.md`.
+5. Keep the study of your own firmware copy on hold? Suggested: yes, until 4 is
+   answered.
+6. Which starting power for a 100 W radio? Suggested: 5 %, about 5 W, with
+   Transmit OFF as always.
+7. Where the limit depends on the antenna or the country (UK 430-431 MHz, all of
+   Europe), the tables give no power until the operator enters one. Right?
+8. Leave 60 m refused on this radio too? Suggested: yes.
+9. Could the laptop session check IC-705 CI-V guide p. 18? Its memory record
+   probably has a second block for split, which `crates/civ/src/mem.rs` lacks.
+
+### Next three steps
+
+1. Laptop session: take `APP_KIT_TWO_RECEIVERS.md` into the kit before the first
+   app uses a tune or audio call.
+2. Cloud: the PC program's serial and audio layer, against a made-up radio.
+3. With a radio, receive only, about ten minutes (stage S1 in `IC7110_GAP.md`):
+   read the ID and both bands, take one scope line, and record USB audio with a
+   different signal on each receiver.
