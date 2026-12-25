@@ -13,8 +13,22 @@ against its source before building on it.
   0xce465 bytes) nearly fill its 13,488,853 bytes. The MD5s are not where the
   705 keeps them, and the 705's codec does not give start-up vectors.
 - So `make_dat.py`, the decoder and the hook do not apply as they are.
-- Not known: whether the package is signed, the CPU, the DSP and FPGA parts,
-  the head-to-unit link.
+- **Signing (added 2026-12-24):** reported signed, ECDSA P-384 over SHA-384,
+  for the Japanese 1.02 package. One researcher (Craig Magee), told by one
+  blog (9H1LO, 2026-12-03) that did not reproduce it; the European package not
+  checked [Comm]. Not confirmed, but plan as if it is true. Details and what
+  would settle it: `IC7110.md` section 2.
+- **Parts of 1.02 (added 2026-12-24, Icom's page):** Main CPU 1.02, Front CPU
+  1.00, Main DSP Program and Data 1.00, RF CPU 1.00, RF DSP Program 1.02 and
+  Data 1.00, RF FPGA 1.00, RF DV DSP 1.00, GPS, Bluetooth, Wi-Fi [Icom]. So
+  the package serves two computers, the controller and the RF unit. This may
+  explain the five large sections, but that is a guess [Inf].
+- **Update rules (added 2026-12-24, Icom's Advanced manual):** the online check
+  is ON by default, at power-on and every 24 hours. A failed update means
+  sending the radio to Icom, out of warranty; no recovery key is described.
+- Not known: the CPU, the DSP and FPGA parts, the memory, the head-to-unit
+  link, and whether the radio itself refuses a changed package. The FCC's
+  internal photos open on 2027-03-06 (AFJ455900).
 - That format study is on hold by the owner's decision (2026-12-21).
 
 ## Where our own tools and notes are
