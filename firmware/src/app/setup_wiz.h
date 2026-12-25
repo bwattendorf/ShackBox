@@ -10,9 +10,16 @@
  * a screen of its own:
  *
  *   WELCOME   always: what the wizard is for; Transmit stays OFF
+ *   LANG      a card translation is there to choose (\IC-705\LANG.TXT): the
+ *             screen language, ENGLISH or that file's, saved for the next
+ *             start (SET > Display > Language's own byte). English-only: no
+ *             screen. No text field; the password is never near here
  *   STATION   the call or the grid not saved (SET > My Station): the GPS's
  *             square offered for the grid, DV My Station's MY CALL for the
  *             call, else EDIT hands over to SET > My Station
+ *   CLOCK     the UTC offset is Manual (Auto (GPS) not on): the clock from
+ *             the GPS, the offset in force, AUTO (GPS) in one key, or TIME
+ *             SET hands over to SET > Time Set
  *   PLAN      always: the transmit band plan in force, why it is that one
  *             (the radio's region and destination code, app/radio_region.c,
  *             or the operator's choice), and a NARROWER key. A wider plan
@@ -20,6 +27,10 @@
  *             Transmit OFF), and the screen says so
  *   WIFI      no network chosen: hands over to SET > WLAN Set (the network
  *             and its password are typed there, masked) or names WIFI.TXT
+ *   CARD      always: the SD card checked, that it is there and ShackBox
+ *             reads and writes its settings, with its size; a plain line
+ *             when there is none or it could not be saved. Read-only: it
+ *             makes nothing, formats nothing and never scans the whole card
  *   DONE      always: what is set, and that Transmit is OFF
  *
  * The wizard never turns Transmit on, never changes Max TX Power or RF
@@ -31,10 +42,10 @@
 #include <stdint.h>
 #include "settings.h"                   /* SETUP_DONE_SAVED: byte 939, setup_done */
 
-enum setup_step { SW_WELCOME, SW_STATION, SW_PLAN, SW_WIFI, SW_DONE, SW_N };
+enum setup_step { SW_WELCOME, SW_LANG, SW_STATION, SW_CLOCK, SW_PLAN, SW_WIFI, SW_CARD, SW_DONE, SW_N };
 #define SW_BIT(s) (1u << (s))
 /* the screens every run shows */
-#define SW_ALWAYS (SW_BIT(SW_WELCOME) | SW_BIT(SW_PLAN) | SW_BIT(SW_DONE))
+#define SW_ALWAYS (SW_BIT(SW_WELCOME) | SW_BIT(SW_PLAN) | SW_BIT(SW_CARD) | SW_BIT(SW_DONE))
 
 /* What the radio holds, as the page reads it (each NUL-ended) */
 struct setup_have {
@@ -43,6 +54,8 @@ struct setup_have {
     char dv_call[9];                    /* DV My Station's MY CALL (my_call), "" none */
     char gps[8];                        /* gps_grid(): the GPS's locator, "" without a fix */
     int wifi_net;                       /* 1: Wi-Fi has a network chosen */
+    int lang_avail;                     /* 1: a card translation is there to choose (LANG screen) */
+    int clock_manual;                   /* 1: the UTC offset is Manual, not Auto (GPS) (CLOCK screen) */
 };
 
 /* At a power-up: 1 to open the wizard. @done the settings byte (above);
@@ -54,8 +67,10 @@ int setup_wiz_at_start(uint8_t done, int ready, int from_app);
 
 /* the screens to show for @h: SW_BIT()s, SW_ALWAYS and STATION when the
  * call or the grid is missing (or not a good one), WIFI when no network
- * is chosen. Taken once when the wizard opens, so a screen does not go
- * away under the operator once its value is set. */
+ * is chosen, LANG when a card translation is there to choose (lang_avail),
+ * CLOCK when the UTC offset is Manual (clock_manual). Taken once when the
+ * wizard opens, so a screen does not go away under the operator once its
+ * value is set. */
 unsigned setup_wiz_steps(const struct setup_have *h);
 /* the screen after @at among @steps (SW_DONE the last: stays there) and
  * the one before (SW_WELCOME the first: stays there) */
