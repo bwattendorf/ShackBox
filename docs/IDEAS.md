@@ -1496,6 +1496,15 @@ host-tested and built, not yet run on a radio).
   DV My Station's MY CALL, the GPS, the region and destination code, the
   Wi-Fi module's state). Not yet: the stock radio's own MY CALL from its
   EEPROM (where stock keeps it is not documented in this repo).
+- Beta.4 (branch cloud/b4-wizard, 2026-12-25; PC-tested, not on a radio):
+  three more screens so the wizard covers Bruce's whole list (language,
+  callsign, grid/GPS, clock, region, Wi-Fi, card check). LANG (only when a
+  card translation is there to choose: English or `\IC-705\LANG.TXT`, the
+  SET > Display > Language byte, used from the next start); CLOCK (only
+  while the UTC offset is Manual: the GPS's time and the offset, Auto (GPS)
+  in one key, or TIME SET hands over to SET > Time Set); CARD (always: the
+  SD card is in and settings save, with its size; read-only, nothing made
+  or scanned). No new settings bytes; no transmit. docs/cloud/b4-wizard.md.
 - To do: Bruce's radio check (fresh card, then an older SETTINGS.BIN;
   each screen; the hand-overs; that the band plan only narrows).
 
