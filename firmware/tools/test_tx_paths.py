@@ -529,9 +529,9 @@ def main():
     # no transmit entry point at all: no identifier with "tx" or "ptt" in
     # it (radio_tx_ask, radio_want_tx, tx_guard_*, play_tx_*, ft8_tx_*,
     # the PTT), and no T/R line or RF DAC
-    for name in ("app/pocsag_msg.c", "app/pocsag_rx.c", "app/pocsag_ui.c",
-                 "app/pocsag_msg.h", "app/pocsag_rx.h", "app/pocsag_ui.h", "app/ais_msg.c", "app/ais_rx.c",
-                 "app/ais_ui.c", "app/ais_msg.h", "app/ais_rx.h", "app/ais_ui.h", "app/dpmr_rx.c",
+    for name in ("apps/pocsag/pocsag_msg.c", "apps/pocsag/pocsag_rx.c", "apps/pocsag/pocsag_ui.c",
+                 "apps/pocsag/pocsag_msg.h", "apps/pocsag/pocsag_rx.h", "apps/pocsag/pocsag_ui.h", "apps/ais/ais_msg.c", "apps/ais/ais_rx.c",
+                 "apps/ais/ais_ui.c", "apps/ais/ais_msg.h", "apps/ais/ais_rx.h", "apps/ais/ais_ui.h", "app/dpmr_rx.c",
                  "app/dpmr_ui.c", "app/dpmr_rx.h", "app/dpmr_ui.h", "app/track_log.c", "app/track_card.c",
                  "app/track_log.h", "app/track_card.h", "app/rptdir.c", "app/rptdir.h", "app/rptdir_file.c",
                  "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
@@ -1140,39 +1140,39 @@ def main():
         ok(not re.search(r"\bsettings_(?!get\b)\w+\s*\(", s), "%s changes a setting (settings_get() only)" % name)
         ok(not re.search(r"\bradio_want_\w+|\bradio_(set|tune|restart|request)\w*\s*\(", s),
            "%s tunes or sets the mode (it only reads them)" % name)
-    # -- POCSAG (receive only): tunes by radio_request() only, on the digital
+    # -- POCSAG (receive only): tunes by kit_rx_tune() only, on the digital
     # modes' receive path, after its listener is set; back before it is let go
-    pui = strip_comments((root / "app/pocsag_ui.c").read_text()) if (root / "app/pocsag_ui.c").exists() else ""
-    ok(re.search(r"#define\s+PATH\s+RADIO_DMR\b", pui) is not None, "pocsag_ui.c: the receive path is RADIO_DMR")
-    ok("radio_request(hz, PATH)" in body(pui, "tune"), "pocsag_ui.c tune(): radio_request() on PATH only")
+    pui = strip_comments((root / "apps/pocsag/pocsag_ui.c").read_text()) if (root / "apps/pocsag/pocsag_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+KIT_DISC_12K5\b", pui) is not None, "pocsag_ui.c: the receive path is the 12.5 kHz discriminator's")
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, PATH)" in body(pui, "tune"), "pocsag_ui.c tune(): kit_rx_tune() on PATH only")
     ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
        "pocsag_ui.c tune(): never before the listener is set")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "pocsag_ui.c tunes by radio_request() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", pui), "pocsag_ui.c tunes by kit_rx_tune() only")
     bld = body(pui, "pocsag_ui_build")
     ok(0 <= bld.find("u.listening = !pocsag_rx_want(1)") < bld.find("tune(chan_hz())"),
        "pocsag_ui_build(): the listener (keying refused) before the radio is tuned")
     cl = body(pui, "pocsag_ui_closed")
-    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("pocsag_rx_want(0)"),
+    ok(0 <= cl.find("kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode)") < cl.find("pocsag_rx_want(0)"),
        "pocsag_ui_closed(): the radio back, then the listener let go")
-    prx = strip_comments((root / "app/pocsag_rx.c").read_text()) if (root / "app/pocsag_rx.c").exists() else ""
+    prx = strip_comments((root / "apps/pocsag/pocsag_rx.c").read_text()) if (root / "apps/pocsag/pocsag_rx.c").exists() else ""
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 3, "pocsag_rx.c: voc_link_listen() in pocsag_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "pocsag_rx_want"))) == 3,
        "pocsag_rx_want(): sets and lets go of the listener")
-    # -- AIS (receive only): tunes by radio_request() only, on the digital
+    # -- AIS (receive only): tunes by kit_rx_tune() only, on the digital
     # modes' receive path, after its listener is set; back before it is let go
-    pui = strip_comments((root / "app/ais_ui.c").read_text()) if (root / "app/ais_ui.c").exists() else ""
-    ok(re.search(r"#define\s+PATH\s+RADIO_DMR\b", pui) is not None, "ais_ui.c: the receive path is RADIO_DMR")
-    ok("radio_request(hz, PATH)" in body(pui, "tune"), "ais_ui.c tune(): radio_request() on PATH only")
+    pui = strip_comments((root / "apps/ais/ais_ui.c").read_text()) if (root / "apps/ais/ais_ui.c").exists() else ""
+    ok(re.search(r"#define\s+PATH\s+KIT_DISC_12K5\b", pui) is not None, "ais_ui.c: the receive path is the 12.5 kHz discriminator's")
+    ok("kit_rx_tune(KIT_RX_MAIN, hz, PATH)" in body(pui, "tune"), "ais_ui.c tune(): kit_rx_tune() on PATH only")
     ok(re.search(r"if\s*\(\s*!u\.listening\s*\)\s*return\s*-1\s*;", body(pui, "tune")) is not None,
        "ais_ui.c tune(): never before the listener is set")
-    ok(not re.search(r"\bradio_(set|tune|restart)\s*\(", pui), "ais_ui.c tunes by radio_request() only")
+    ok(not re.search(r"\bradio_\w+\s*\(", pui), "ais_ui.c tunes by kit_rx_tune() only")
     bld = body(pui, "ais_ui_build")
     ok(0 <= bld.find("u.listening = !ais_rx_want(1)") < bld.find("tune(chan_hz())"),
        "ais_ui_build(): the listener (keying refused) before the radio is tuned")
     cl = body(pui, "ais_ui_closed")
-    ok(0 <= cl.find("radio_request(u.was_hz, u.was_mode)") < cl.find("ais_rx_want(0)"),
+    ok(0 <= cl.find("kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode)") < cl.find("ais_rx_want(0)"),
        "ais_ui_closed(): the radio back, then the listener let go")
-    prx = strip_comments((root / "app/ais_rx.c").read_text()) if (root / "app/ais_rx.c").exists() else ""
+    prx = strip_comments((root / "apps/ais/ais_rx.c").read_text()) if (root / "apps/ais/ais_rx.c").exists() else ""
     ok(len(re.findall(r"\bvoc_link_listen\(", prx)) == 3, "ais_rx.c: voc_link_listen() in ais_rx_want() only")
     ok(len(re.findall(r"\bvoc_link_listen\(", body(prx, "ais_rx_want"))) == 3,
        "ais_rx_want(): sets and lets go of the listener")
@@ -1478,14 +1478,27 @@ def main():
     voc = strip_comments((root / "app/voc_cmd.c").read_text())
     for p, s in files.items():
         rel = p.relative_to(root).as_posix()
-        if rel not in ("app/voc_cmd.c", "drivers/tx_guard.c"):
-            ok(not re.search(r"\btx_guard_set_rx_page\(", s), "%s sets the receive-only page refusal (voc_cmd.c only)" % rel)
+        if rel not in ("app/voc_cmd.c", "drivers/tx_guard.c", "apps/kit/kit_disc.c"):
+            ok(not re.search(r"\btx_guard_set_rx_page\(", s), "%s sets the receive-only page refusal (voc_cmd.c, kit_disc.c only)" % rel)
             ok(not re.search(r"\brx_page\s*=", s), "%s writes rx_page" % rel)
     ll = body(voc, "voc_link_listen")
     i_on, i_set, i_off = ll.find("tx_guard_set_rx_page(1)"), ll.find("listen_want = l"), ll.find("tx_guard_set_rx_page(0)")
     ok(0 <= i_on < i_set < i_off, "voc_link_listen(): refused first, then the listener; let go, then allowed")
     ok(len(re.findall(r"\btx_guard_set_rx_page\(", voc)) == 2, "voc_cmd.c: tx_guard_set_rx_page() only in voc_link_listen()")
     ok(len(re.findall(r"\blisten_want\s*=(?!=)", voc)) == 1, "voc_cmd.c: the listener set only in voc_link_listen()")
+    # apps/kit/kit_disc.c: the same call in a card app, held to the same, and
+    # with nothing of a transmitter's in it but the refusal
+    kd = files.get(root / "apps/kit/kit_disc.c", "")
+    ll = body(kd, "voc_link_listen")
+    i_on, i_set, i_off = ll.find("tx_guard_set_rx_page(1)"), ll.find("want = l"), ll.find("tx_guard_set_rx_page(0)")
+    ok(0 <= i_on < i_set < i_off, "kit_disc.c voc_link_listen(): refused first, then the listener; let go, then allowed")
+    ok(re.search(r"if\s*\(l\)\s*tx_guard_set_rx_page\(1\);", ll) is not None
+       and re.search(r"if\s*\(!l\)\s*tx_guard_set_rx_page\(0\);", ll) is not None
+       and len(re.findall(r"\btx_guard_\w+\(", kd)) == 2 and len(re.findall(r"(?<![.\w])want\s*=(?!=)", kd)) == 1,
+       "kit_disc.c: the refusal and the listener set only in voc_link_listen()")
+    ok(re.search(r"if\s*\(tag != SCOPE_TAG_RX\)\s*return;", body(kd, "take")) is not None
+       and not re.search(r"\b(radio_\w+|gen_tx_\w+|play_\w+|tx_enable_\w+|rf_dac|pin_set|tx_start|tx_sample|dsp_word)\b", kd),
+       "kit_disc.c: the discriminator only, nothing that sends")
     lr = body(voc, "listen_run")
     ok(lr != "", "voc_cmd.c has listen_run()")
     ok(not re.search(r"\b(tx_start|tx_sample|tx_stop|play_tx_put|play_audio_start)\b|radio_tx_hold\s*=\s*1", lr),

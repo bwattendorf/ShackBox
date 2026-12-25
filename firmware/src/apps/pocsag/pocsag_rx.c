@@ -2,7 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "pocsag_rx.h"
-#include "board.h"
+#include "kit_time.h"
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
@@ -11,7 +11,7 @@
 #include "log.h"
 #include "modes.h"
 #include "page_mem.h"
-#include "radio.h"
+#include "kit_radio.h"
 #include "recfile.h"
 #include "remote.h"
 #include "sd_paths.h"
@@ -143,9 +143,11 @@ void pocsag_rx_heard(const struct sbx_pocsag_msg *m, uint32_t hz)
 static void take_out(struct pocsag_blk *b)
 {
     struct sbx_pocsag_counts c;
+    struct kit_rx rx;
 
+    kit_rx_get(KIT_RX_MAIN, &rx);
     while (sbx_pocsag_read(&b->m) == 1)
-        pocsag_rx_heard(&b->m, radio.hz);
+        pocsag_rx_heard(&b->m, rx.hz);
     sbx_pocsag_counts(&c);
     taskENTER_CRITICAL();
     st.counts = c;
@@ -412,4 +414,14 @@ void pocsag_rx_poll(void)
     if (r)
         LOGW("%s: %u records not written: %s", POCSAG_FILE, (unsigned)k, error_name(r));
     card_done(r, r ? 0 : k, r ? k : 0);
+}
+
+int pocsag_rx_busy(void)
+{
+    int busy;
+
+    taskENTER_CRITICAL();
+    busy = cur && cur->queued && st.save;
+    taskEXIT_CRITICAL();
+    return busy;
 }

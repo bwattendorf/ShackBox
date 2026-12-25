@@ -9,9 +9,9 @@
 #include "gps.h"
 #include "heap_room.h"
 #include "lang.h"
-#include "menu_ui.h"
+#include "kit_page.h"
 #include "popup.h"
-#include "radio.h"
+#include "kit_radio.h"
 #include "theme.h"
 
 #define LIST_X   2
@@ -26,7 +26,7 @@
 #define RINGS    3
 #define DOT      6
 #define SEL_BG   0x0E6A80
-#define PATH     RADIO_DMR              /* the digital modes' receive path (12.5 kHz: see docs/AIS.md) */
+#define PATH     KIT_DISC_12K5            /* the digital modes' receive path (12.5 kHz: see docs/AIS.md) */
 #define QUIET_MS 1500
 #define SCALE0   100u                   /* m a pixel at the start: about 7 km to the radar's top */
 
@@ -55,6 +55,15 @@ static struct {
     int was_mode, tuned;
 } u;
 
+/* the main receiver as it is now */
+static struct kit_rx rx_now(void)
+{
+    struct kit_rx r;
+
+    kit_rx_get(KIT_RX_MAIN, &r);
+    return r;
+}
+
 static uint32_t chan_hz(void)
 {
     return chan_b ? AIS_B_HZ : AIS_A_HZ;
@@ -64,16 +73,16 @@ static int tune(uint32_t hz)
 {
     if (!u.listening)
         return -1;
-    if (!radio_can_tune(hz) || !radio_mode_ok(PATH, hz)) {
-        menu_ui_note(tr(STR_AIS_CANNOT_TUNE));
+    if (!kit_rx_can(KIT_RX_MAIN, hz, PATH)) {
+        kit_note(tr(STR_AIS_CANNOT_TUNE));
         return -1;
     }
     if (!u.tuned) {
-        u.was_hz = radio_want_hz ? radio_want_hz : radio.hz;
-        u.was_mode = radio.mode;
+        u.was_hz = rx_now().hz;
+        u.was_mode = rx_now().mode;
         u.tuned = 1;
     }
-    radio_request(hz, PATH);
+    kit_rx_tune(KIT_RX_MAIN, hz, PATH);
     return 0;
 }
 
@@ -519,7 +528,7 @@ static void draw_status(const struct ais_rx_status *s)
     quiet = now - u.samples_at > QUIET_MS;
     if (s->no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
-    else if (radio.mode != PATH)
+    else if (rx_now().mode != PATH)
         lv_snprintf(t, sizeof t, "%s", tr(STR_AIS_NOT_PATH));
     else if (!s->run)
         lv_snprintf(t, sizeof t, "%s", tr(STR_AIS_STARTING));
@@ -531,7 +540,7 @@ static void draw_status(const struct ais_rx_status *s)
         lv_snprintf(t, sizeof t, tr(STR_AIS_COUNTS), (unsigned long)s->counts.frames,
                     (unsigned long)s->counts.short_frames, (unsigned long)s->card_lost, cpu10 / 10, cpu10 % 10);
     set_text(u.status, t);
-    colour = s->run && !s->bad && !s->no_mem && !quiet && radio.mode == PATH ? UI_FG : UI_AMBER;
+    colour = s->run && !s->bad && !s->no_mem && !quiet && rx_now().mode == PATH ? UI_FG : UI_AMBER;
     if (colour != u.status_colour) {
         u.status_colour = colour;
         lv_obj_set_style_text_color(u.status, ui_c(colour), 0);
@@ -541,7 +550,7 @@ static void draw_status(const struct ais_rx_status *s)
 void ais_ui_update(void)
 {
     struct ais_rx_status s;
-    uint32_t now = ais_rx_now(), hz = radio_want_hz ? radio_want_hz : radio.hz;
+    uint32_t now = ais_rx_now(), hz = rx_now().hz;
     char t[96];
 
     if (!u.built)
@@ -611,6 +620,6 @@ void ais_ui_closed(void)
     u.built = 0;
     u.root = 0;
     if (u.tuned)
-        radio_request(u.was_hz, u.was_mode);    /* the radio as the page found it */
+        kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode);    /* the radio as the page found it */
     ais_rx_want(0);                     /* the listener let go (keying allowed again), the task ends */
 }

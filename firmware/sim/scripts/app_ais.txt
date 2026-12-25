@@ -1,22 +1,14 @@
-# MENU > DIGITAL > AIS (docs/AIS.md): receive only. The GPS is put on open
+# AIS.BIN (docs/AIS.md): receive only. The GPS is put on open
 # sea (50 N, 4 W); opening the page tunes channel A (161.975 MHz) on the
 # digital modes' receive path and refuses every keying while it is open.
 # Made-up ships come in (the simulator's decoder, sim/fake_modes.c
 # AIS_HEARD: MMSIs with country digits no country has, made-up names and
 # calls), placed around the GPS's position: the list, the reader, the
 # radar and its zoom, channel B, SAVE, and EXIT puts the radio back.
-#   src/build/sim/shackbox-sim -o OUT sim/scripts/ais.txt
+#   src/build/sim/AIS-sim -f 145500000 FM -o OUT sim/scripts/app_ais.txt
 utc 2026-12-17 15:04:00
 pos 50.000 -4.000
-radio 145500000 FM
-wait 1500
-
-# MENU > DIGITAL (its second page) and AIS, by their names (ui open)
-ui open DIGITAL 2
-wait 300
-shot ais_0_digital.png
-ui open AIS
-wait 1000
+wait 2500
 shot ais_1_open.png
 
 # the ships as they come, newest first

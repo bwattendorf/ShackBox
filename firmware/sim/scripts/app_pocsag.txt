@@ -1,4 +1,4 @@
-# MENU > DIGITAL > POCSAG (docs/POCSAG.md): receive only. The radio starts
+# POCSAG.BIN (docs/POCSAG.md): receive only. The radio starts
 # on 439.9875 MHz FM (DAPNET's channel); opening the page keeps it, puts the
 # radio on the digital modes' receive path (DMR's, for the flat
 # discriminator) and refuses every keying while it is open. Made-up pages
@@ -6,17 +6,9 @@
 # addresses no network gave out, calls N0CALL and K1ABC): alphanumeric,
 # numeric, tone only, one with a codeword not put right. Then the reader,
 # BAUD, the RIC filter, SAVE, and EXIT puts the radio back on FM.
-#   src/build/sim/shackbox-sim -o OUT sim/scripts/pocsag.txt
+#   src/build/sim/POCSAG-sim -f 439987500 FM -o OUT sim/scripts/app_pocsag.txt
 utc 2026-12-17 15:04:00
-radio 439987500 FM
-wait 1500
-
-# MENU > DIGITAL (its second page) and POCSAG, by their names (ui open)
-ui open DIGITAL 2
-wait 300
-shot pocsag_0_digital.png
-ui open POCSAG
-wait 1000
+wait 2500
 shot pocsag_1_open.png
 
 # the pages as they come, newest first

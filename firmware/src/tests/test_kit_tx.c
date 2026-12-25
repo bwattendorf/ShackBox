@@ -11,8 +11,6 @@ struct radio_state radio;
 volatile int radio_tx_hold, radio_tx_end;
 volatile int radio_want_tx = 77;        /* never written here */
 void (*scope_rx_sample)(int tag, int16_t s);
-static uint32_t now;
-uint32_t ticks(void) { return now; }
 
 static int starts, stops, asked, ends_at;
 static int line_started, put_n, put_step, ahead = 20, polls;
@@ -46,7 +44,7 @@ static void keyed(int ms)
     for (int t = 0; t < ms; t += POLL_MS) {
         for (int i = 0; i < 8 * POLL_MS; i++)
             scope_rx_sample(SCOPE_TAG_MIC, 5);
-        now += POLL_MS * TICKS_PER_MS;
+        delay_ms(POLL_MS);
         turn();
     }
 }
@@ -54,7 +52,7 @@ static void keyed(int ms)
 static void idle(int ms)
 {
     for (int t = 0; t < ms; t += POLL_MS) {
-        now += POLL_MS * TICKS_PER_MS;
+        delay_ms(POLL_MS);
         turn();
     }
 }

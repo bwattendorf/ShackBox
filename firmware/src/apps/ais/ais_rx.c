@@ -2,7 +2,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "ais_rx.h"
-#include "board.h"
+#include "kit_time.h"
 #include "errors.h"
 #include "fat.h"
 #include "gps.h"
@@ -357,4 +357,14 @@ void ais_rx_poll(void)
     if (r)
         LOGW("%s: %u messages not written: %s", AIS_FILE, (unsigned)k, error_name(r));
     card_done(r, r ? 0 : k, r ? k : 0);
+}
+
+int ais_rx_busy(void)
+{
+    int busy;
+
+    taskENTER_CRITICAL();
+    busy = cur && cur->queued && st.save;
+    taskEXIT_CRITICAL();
+    return busy;
 }

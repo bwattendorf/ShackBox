@@ -139,10 +139,25 @@ int main(void)
         CHECK(in.args_len <= LAUNCH_ARGS_MAX);
         CHECK_EQ(added, (LAUNCH_ARGS_MAX - (int)strlen("peer_call-2=VE3XYZ") - 1) / (LAUNCH_ARG_MAX + 1));
     }
-    /* more than IN holds: what fitted written and sealed, -1 said */
+    /* as many args as there is room for, the longest and the shortest: IN holds them all */
+    CHECK_EQ(launch_in_put(ih, seq, &in), 0);
+    CHECK_EQ(launch_in_get(ih, seq, &got), LAUNCH_OK);
+    CHECK(same_in(&in, &got));
+    full_in(&in);
+    while (!launch_in_add_arg(&in, "k="))
+        ;
+    CHECK(in.args_len > LAUNCH_ARGS_MAX - 3);
+    CHECK_EQ(launch_in_put(ih, seq, &in), 0);
+    CHECK_EQ(launch_in_get(ih, seq, &got), LAUNCH_OK);
+    CHECK(same_in(&in, &got));
+    /* more than IN holds (only args not made by launch_in_add_arg: empty
+     * ones, two bytes of record each): what fitted written and sealed, -1 said */
+    launch_in_init(&in);
+    CHECK_EQ(launch_in_add_arg(&in, "peer_call-2=VE3XYZ"), 0);
+    in.args_len = LAUNCH_ARGS_MAX;
     CHECK_EQ(launch_in_put(ih, seq, &in), -1);
     CHECK_EQ(launch_in_get(ih, seq, &got), LAUNCH_OK);
-    CHECK(got.n_args >= 1 && got.n_args < in.n_args);
+    CHECK_EQ(got.n_args, 1);
     CHECK(host_same(launch_in_arg(&got, "peer_call-2"), "VE3XYZ"));
 
     /* ---- every corruption: the whole half ignored */

@@ -8,9 +8,9 @@
 #include "entry.h"
 #include "heap_room.h"
 #include "lang.h"
-#include "menu_ui.h"
+#include "kit_page.h"
 #include "popup.h"
-#include "radio.h"
+#include "kit_radio.h"
 #include "theme.h"
 
 #define LIST_X   2
@@ -22,7 +22,7 @@
 #define READ_H   (LIST_Y + ROWS * ROW_H - READ_Y + 2)
 #define BODY_Y   40                     /* in the reader */
 #define SEL_BG   0x0E6A80               /* the row picked, as MEMORY's */
-#define PATH     RADIO_DMR              /* the digital modes' receive path: 12.5 kHz, the flat discriminator */
+#define PATH     KIT_DISC_12K5            /* the digital modes' receive path: 12.5 kHz, the flat discriminator */
 #define QUIET_MS 1500                   /* no samples this long: said */
 
 /* kept while the radio is on (not saved), but baud_i, ric_want and SAVE:
@@ -53,9 +53,18 @@ static struct {
 
 static char body[POCSAG_TEXT + 1];      /* the page being read */
 
+/* the main receiver as it is now */
+static struct kit_rx rx_now(void)
+{
+    struct kit_rx r;
+
+    kit_rx_get(KIT_RX_MAIN, &r);
+    return r;
+}
+
 static uint32_t hz_now(void)
 {
-    return radio_want_hz ? radio_want_hz : radio.hz;
+    return rx_now().hz;
 }
 
 /* the frequency CHAN has chosen */
@@ -70,16 +79,16 @@ static int tune(uint32_t hz)
 {
     if (!u.listening)
         return -1;
-    if (!radio_can_tune(hz) || !radio_mode_ok(PATH, hz)) {
-        menu_ui_note(tr(STR_POCSAG_CANNOT_TUNE));
+    if (!kit_rx_can(KIT_RX_MAIN, hz, PATH)) {
+        kit_note(tr(STR_POCSAG_CANNOT_TUNE));
         return -1;
     }
     if (!u.tuned) {                     /* the first time: what to go back to */
         u.was_hz = hz_now();
-        u.was_mode = radio.mode;
+        u.was_mode = rx_now().mode;
         u.tuned = 1;
     }
-    radio_request(hz, PATH);
+    kit_rx_tune(KIT_RX_MAIN, hz, PATH);
     return 0;
 }
 
@@ -127,7 +136,7 @@ static void ric_typed(const char *t)
     int32_t v = pocsag_ric_parse(t);
 
     if (v < 0) {
-        menu_ui_note(tr(STR_POCSAG_BAD_RIC));
+        kit_note(tr(STR_POCSAG_BAD_RIC));
         return;
     }
     ric_want = (uint32_t)v;
@@ -257,7 +266,7 @@ void pocsag_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.root = root;
     u.exit = exit;
     /* the channel the radio is on, if it listens to FM there (or a digital mode) */
-    if ((radio.mode == RADIO_FM || RADIO_MODE_DV(radio.mode)) && radio_mode_ok(PATH, hz))
+    if (kit_mode_channel(rx_now().mode) && kit_rx_can(KIT_RX_MAIN, hz, PATH))
         u.found_hz = hz;
     u.info = clipped(root, LIST_X + 4, top + 2, LIST_W - 8, &ui_font_bold_16, UI_FG);
     u.heads = clipped(root, LIST_X + 6, top + 22, LIST_W - 10, &ui_font_semi_12, UI_DIM);
@@ -407,7 +416,7 @@ static void draw_status(const struct pocsag_rx_status *s)
     quiet = now - u.samples_at > QUIET_MS;
     if (s->no_mem)
         lv_snprintf(t, sizeof t, "%s", HEAP_NO_ROOM);
-    else if (radio.mode != PATH)
+    else if (rx_now().mode != PATH)
         lv_snprintf(t, sizeof t, "%s", tr(STR_POCSAG_NOT_PATH));
     else if (!s->run)
         lv_snprintf(t, sizeof t, "%s", tr(STR_POCSAG_STARTING));
@@ -419,7 +428,7 @@ static void draw_status(const struct pocsag_rx_status *s)
         lv_snprintf(t, sizeof t, tr(STR_POCSAG_COUNTS), (unsigned long)s->counts.batches,
                     (unsigned long)s->counts.messages, (unsigned long)s->counts.bad_codewords, cpu10 / 10, cpu10 % 10);
     set_text(u.status, t);
-    colour = s->run && !s->bad && !s->no_mem && !quiet && radio.mode == PATH ? UI_FG : UI_AMBER;
+    colour = s->run && !s->bad && !s->no_mem && !quiet && rx_now().mode == PATH ? UI_FG : UI_AMBER;
     if (colour != u.status_colour) {
         u.status_colour = colour;
         lv_obj_set_style_text_color(u.status, ui_c(colour), 0);
@@ -515,6 +524,6 @@ void pocsag_ui_closed(void)
     u.built = 0;
     u.root = 0;
     if (u.tuned)
-        radio_request(u.was_hz, u.was_mode);    /* the radio as the page found it */
+        kit_rx_tune(KIT_RX_MAIN, u.was_hz, u.was_mode);    /* the radio as the page found it */
     pocsag_rx_want(0);                  /* the listener let go (keying allowed again), the task ends */
 }

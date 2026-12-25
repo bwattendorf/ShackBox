@@ -3,7 +3,7 @@
 # firmware (src/Makefile) links them on PAGE_KIT, the simulator
 # (sim/sim.mk) on its own parts. NAME_STACK: its decoder's task against the
 # deepest it can go (tools/stack_depth.py: TASK HEADER:SIZE SPARE ...).
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -26,6 +26,14 @@ SAT_STACK := sat_task apps/sat/sat_trk.c:STACK 2048
 MORSE_PAGE := apps/morse/morse_app.c apps/kit/kit_paddle.c apps/morse/morse_ui.c apps/morse/morse_run.c apps/morse/morse_card.c \
               app/morse_play.c
 
+# on the FM discriminator (apps/kit/kit_disc.c: every keying refused meanwhile)
+POCSAG_PAGE := apps/pocsag/pocsag_app.c apps/pocsag/pocsag_ui.c apps/pocsag/pocsag_rx.c apps/pocsag/pocsag_msg.c \
+               apps/kit/kit_disc.c app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+POCSAG_STACK := pocsag_task apps/pocsag/pocsag_rx.c:STACK 2048
+AIS_PAGE := apps/ais/ais_app.c apps/ais/ais_ui.c apps/ais/ais_rx.c apps/ais/ais_msg.c apps/kit/kit_disc.c \
+            app/aprs_view.c app/maiden.c app/dig_cfg.c app/dig_cfg2.c app/recfile.c
+AIS_STACK := ais_task apps/ais/ais_rx.c:STACK 2048
+
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
 # transmit tests hold them; kit_tx.c sends their FREQ carrier. Built as the
@@ -47,4 +55,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais

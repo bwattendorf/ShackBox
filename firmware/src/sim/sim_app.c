@@ -32,6 +32,7 @@
 #include "lvgl.h"
 #include "radio.h"
 #include "remote.h"
+#include "scope_rx.h"
 #include "sd_paths.h"
 #include "settings.h"
 #include "sim.h"
@@ -100,6 +101,13 @@ void sim_step(void)
         if (app_def.gui_tick)
             app_def.gui_tick();
     }
+    if (scope_rx_sample && RADIO_MODE_DV(radio.mode))   /* the discriminator, 24 kHz: noise */
+        for (int i = 0; i < 120; i++) {
+            static uint32_t seed = 12345;
+
+            seed = seed * 1103515245u + 12345u;
+            scope_rx_sample(SCOPE_TAG_RX, (int16_t)((int32_t)(seed >> 16 & 0x3FFF) - 0x2000));
+        }
     if (sim_audio_on())                 /* 16 kHz: 80 samples in 5 ms */
         for (uint32_t i = 0; i < 80; i++) {
             int16_t s = sim_next_sample(i, -1);

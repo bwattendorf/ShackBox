@@ -32,11 +32,17 @@
 #include "../fs/sd_paths.c"
 #include "../app/recfile.c"
 #include "../app/page_mem.c"
-#include "../app/pocsag_msg.c"
-#include "../app/pocsag_rx.c"
+#include "../apps/pocsag/pocsag_msg.c"
+#include "../apps/pocsag/pocsag_rx.c"
 
 struct gps_state gps;
-struct radio_state radio;
+static uint32_t radio_hz;
+int kit_rx_get(int rx, struct kit_rx *r)
+{
+    memset(r, 0, sizeof *r);
+    r->hz = radio_hz;
+    return rx == KIT_RX_MAIN ? 0 : -1;
+}
 static const struct dv_listen *listening;
 static int listen_calls;
 
@@ -546,7 +552,7 @@ static void test_path(void)
 
 int main(void)
 {
-    radio.hz = POCSAG_DAPNET_HZ;
+    radio_hz = POCSAG_DAPNET_HZ;
     radio.mode = RADIO_DMR;
     test_card();
     test_block();

@@ -37,8 +37,8 @@
 #include "../fs/sd_paths.c"
 #include "../app/recfile.c"
 #include "../app/page_mem.c"
-#include "../app/ais_msg.c"
-#include "../app/ais_rx.c"
+#include "../apps/ais/ais_msg.c"
+#include "../apps/ais/ais_rx.c"
 
 double erf(double x);                   /* libm (-lm); math.h would bring the C library's string.h */
 

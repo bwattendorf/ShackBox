@@ -79,5 +79,6 @@ void pocsag_rx_heard(const struct sbx_pocsag_msg *m, uint32_t hz);
 
 /* the remote task, between transfers: the queue to the card */
 void pocsag_rx_poll(void);
+int pocsag_rx_busy(void);                   /* any task: the card still has some to write */
 
 #endif

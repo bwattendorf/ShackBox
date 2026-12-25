@@ -3,7 +3,7 @@
  * when AIS.TXT is full. MMSIs are made up with country digits no country
  * has (100, 101), so no real ship is named; positions are open sea. */
 #include "host.h"
-#include "../app/ais_msg.c"
+#include "../apps/ais/ais_msg.c"
 
 static struct sbx_ais_msg pos_msg(uint32_t mmsi, int type, int32_t lat, int32_t lon, int sog, int cog)
 {

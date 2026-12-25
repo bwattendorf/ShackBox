@@ -55,6 +55,7 @@ void ais_rx_save(int on);
 void ais_rx_chan(int ch);               /* 'A' or 'B' */
 /* the remote task (main.c's card_poll): queued sentences to the card */
 void ais_rx_poll(void);
+int ais_rx_busy(void);                   /* any task: the card still has some to write */
 
 /* the listener's: samples to the ring (the vocoders' task) */
 void ais_rx_samples(const int16_t *x, int n);

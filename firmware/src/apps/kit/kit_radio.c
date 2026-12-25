@@ -7,6 +7,7 @@
 _Static_assert(KIT_LSB == RADIO_LSB && KIT_USB == RADIO_USB && KIT_CW == RADIO_CW && KIT_CWR == RADIO_CWR &&
                KIT_RTTY == RADIO_RTTY && KIT_AM == RADIO_AM && KIT_FM == RADIO_FM && KIT_WFM == RADIO_WFM,
                "the kit's modes are the radio's numbers");
+_Static_assert(KIT_DISC_12K5 == RADIO_DMR && KIT_DISC_6K25 == RADIO_NXDN48, "the digital modes' receive paths");
 
 #define RECEIVERS 1                     /* the IC-705: one */
 
@@ -116,4 +117,9 @@ const char *kit_mode_name(int mode)
 
     _Static_assert(sizeof names / sizeof names[0] == RADIO_MODES, "a name a mode");
     return mode >= 0 && mode < RADIO_MODES ? names[mode] : "";
+}
+
+int kit_mode_channel(int mode)
+{
+    return mode == RADIO_FM || RADIO_MODE_DV(mode);
 }

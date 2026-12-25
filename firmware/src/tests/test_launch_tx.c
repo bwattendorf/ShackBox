@@ -12,6 +12,7 @@
 #include "lib.h"
 #include "fat.h"
 #include "apps.h"
+#include "app_tiles.h"
 #include "radio.h"
 #include "sd_paths.h"
 
@@ -26,6 +27,7 @@ int radio_can_tune(uint32_t hz) { return hz >= 30000 && hz < 200000000; }
 int radio_mode_ok(int mode, uint32_t hz) { return mode >= 0 && mode < RADIO_MODES && radio_can_tune(hz); }
 uint32_t ic705_dir = 2;
 int card_result;
+const struct app_tile *app_tile_at(int i) { return 0; }
 int card_open(void) { return 0; }
 int remote_busy(void) { return 0; }
 void remote_task_run_app(const char *file) { }

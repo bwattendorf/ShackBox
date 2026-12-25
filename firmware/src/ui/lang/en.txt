@@ -2156,7 +2156,7 @@ EMG_CLOCK_GPS=GPS
 EMG_STATUS=%d nets  %lu.%03lu MHz  %s
 EMG_LOG_LINE=Logged %d (card %u), last %s%s
 EMG_CARD_TROUBLE=  card error
-# src/app/pocsag_ui.c
+# src/apps/pocsag/pocsag_ui.c
 POCSAG_CANNOT_TUNE=POCSAG: needs ShackBox's DSP\nprogram, and a frequency\nthe radio receives
 POCSAG_LIST=LIST
 POCSAG_READ=READ
@@ -2185,7 +2185,7 @@ POCSAG_NO_SAMPLES=No discriminator samples (ShackBox's DSP program?)
 POCSAG_COUNTS=batches %lu  pages %lu  bad codewords %lu  CPU %d.%d%%
 POCSAG_CARD_ERROR=  card error
 POCSAG_INFO=%lu.%04lu MHz   %d kept   %lu other RIC   %u saved%s
-# src/app/ais_ui.c
+# src/apps/ais/ais_ui.c
 AIS_CANNOT_TUNE=AIS: needs ShackBox's DSP\nprogram, and 162 MHz\nthe radio receives
 AIS_LIST=LIST
 AIS_RADAR=RADAR

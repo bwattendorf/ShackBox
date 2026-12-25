@@ -86,8 +86,6 @@
 #include "sweep_tx.h"
 #include "pic.h"
 #include "emg_card.h"
-#include "pocsag_rx.h"
-#include "ais_rx.h"
 #include "web_ptt.h"
 #include "pskrep.h"
 #include "track_card.h"
@@ -897,8 +895,6 @@ static void card_poll(void)
     pic_poll();                         /* MENU > PICTURE: D-STAR calls with data to the card */
     bbs_card_poll();                    /* MENU > DIGITAL > BBS: its mail (nothing until opened) */
     emg_card_poll();                    /* MENU > DIGITAL > EMERGENCY: its files, the net log (nothing until opened) */
-    pocsag_rx_poll();                   /* MENU > DIGITAL > POCSAG: pager messages to the card */
-    ais_rx_poll();                      /* MENU > DIGITAL > AIS: ships heard to the card */
     track_card_poll(xTaskGetTickCount() * portTICK_PERIOD_MS); /* SET > Function > GPS Logger: the track (nothing while OFF) */
     home_card_poll();                   /* MENU > DIGITAL > HOME: HOME.CSV (nothing until opened) */
     dmm_poll();                         /* MENU > DIGITAL > DMM: the bridge, its log (nothing until opened) */

@@ -78,8 +78,6 @@
 #include "lang_card.h"
 #include "track_card.h"
 #include "emg_card.h"
-#include "pocsag_rx.h"
-#include "ais_rx.h"
 #include "gps.h"
 #include "modes.h"
 #include "voc_cmd.h"
@@ -204,8 +202,6 @@ static void card_poll(void)
     bbs_card_poll();
     track_card_poll(sim_ms);
     emg_card_poll();
-    pocsag_rx_poll();
-    ais_rx_poll();
     home_card_poll();
     dmm_poll();
     world_file_poll();

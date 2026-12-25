@@ -157,6 +157,8 @@ APPS = (
     ("FOX.BIN", "sbx_radar_format_distance", "the radar's distances"),
     ("SAT.BIN", None, "SAT (our own SGP4, no library call)"),
     ("MORSE.BIN", "sbx_morse_work_init", "the Morse trainer"),
+    ("POCSAG.BIN", "sbx_pocsag_init", "the POCSAG receiver"),
+    ("AIS.BIN", "sbx_ais_init", "the AIS receiver"),
     ("HELL.BIN", "sbx_hellt_rx_init", "the Hell receiver"),
     ("SSTV.BIN", "sbx_sstv_tx_read_freq", "SSTV"),
 )

@@ -85,8 +85,8 @@ service paging. That is the listener's responsibility; the page says so.
 
 ## How it works
 
-- `src/app/pocsag_ui.c`: the page.
-- `src/app/pocsag_rx.c`: a listener on the discriminator
+- `src/apps/pocsag/pocsag_ui.c`: the page.
+- `src/apps/pocsag/pocsag_rx.c`: a listener on the discriminator
   (`voc_link_listen`, `src/app/voc_cmd.h`; setting it refuses every
   keying, `tx_guard` `TXG_RX_PAGE`) copies the 24 kHz samples into a ring;
   a task of its own, made when the page opens, feeds shackbox-modes'
@@ -94,7 +94,7 @@ service paging. That is the listener's responsibility; the page says so.
   the pages. The ring, the list and the card's queue are one heap block
   lent while the page is open (about 30 KB with the task's stack), given
   back when it closes, after the card has had the last pages.
-- `src/app/pocsag_msg.c`: the list, the rows, the card's records (pure, host
+- `src/apps/pocsag/pocsag_msg.c`: the list, the rows, the card's records (pure, host
   tested).
 
 The decoder (shackbox-modes, crates/pocsag) finds batches by their sync

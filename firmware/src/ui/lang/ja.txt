@@ -2165,7 +2165,7 @@ EMG_CLOCK_GPS=GPS
 EMG_STATUS=%d ネット  %lu.%03lu MHz  %s
 EMG_LOG_LINE=記録 %d (カード %u), 最後 %s%s
 EMG_CARD_TROUBLE=  カードエラー
-# src/app/pocsag_ui.c
+# src/apps/pocsag/pocsag_ui.c
 POCSAG_CANNOT_TUNE=POCSAG: ShackBoxのDSPプログラムと\n受信できる周波数が必要です
 POCSAG_LIST=リスト
 POCSAG_READ=読む
@@ -2194,7 +2194,7 @@ POCSAG_NO_SAMPLES=受信データなし (ShackBoxのDSPプログラム?)
 POCSAG_COUNTS=バッチ %lu  メッセージ %lu  誤り %lu  CPU %d.%d%%
 POCSAG_CARD_ERROR=  カードエラー
 POCSAG_INFO=%lu.%04lu MHz   保持 %d   他のRIC %lu   保存 %u%s
-# src/app/ais_ui.c
+# src/apps/ais/ais_ui.c
 AIS_CANNOT_TUNE=AIS: ShackBox の DSP\nプログラムと、受信できる\n162 MHz が必要です
 AIS_LIST=リスト
 AIS_RADAR=レーダー

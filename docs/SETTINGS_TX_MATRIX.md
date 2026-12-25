@@ -147,9 +147,9 @@ decoding.
 | Page / mode | Why | Where |
 |---|---|---|
 | ACARS (airband) | not allowed for amateurs | `apps/acars/acars_ui.c:1`; airband refusal tested (CLAUDE.md) |
-| AIS | maritime; receive-only page | `app/ais_ui.c:1`, `TXG_RX_PAGE` (`app/voc_cmd.c:197`) |
+| AIS | maritime; receive-only page | `apps/ais/ais_ui.c:1`, `TXG_RX_PAGE` (`app/voc_cmd.c:197`) |
 | NAVTEX | maritime broadcast | `crates/navtex`; `apps/navtex/navtex_ui.c` |
-| POCSAG | paging receive | `app/pocsag_ui.c:1`, `TXG_RX_PAGE` |
+| POCSAG | paging receive | `apps/pocsag/pocsag_ui.c:1`, `TXG_RX_PAGE` |
 | Scanner | listening | `app/scanner.c:1` |
 | 800 MHz (rx800 test build, P25 trunk) | receive-only test build; 824-849/869-894 MHz always refused (`cloud/p25-trunk`) | not on master |
 | VARA monitor | never transmits or connects | `crates/vara` |
@@ -291,7 +291,7 @@ in `\IC-705\SETTINGS.BIN` through `settings_set`/`settings_save`.
 
 All saved and read through `app/dig_cfg.c:76-131` and their page (each
 field's page reads its `dig_cfg` member: `apps/navtex/navtex_ui.c`,
-`apps/acars/acars_ui.c`, `app/ais_ui.c`, `app/pocsag_ui.c`, `app/pota_ui.c`,
+`apps/acars/acars_ui.c`, `apps/ais/ais_ui.c`, `apps/pocsag/pocsag_ui.c`, `app/pota_ui.c`,
 `app/rptdir_ui.c`, `app/scout_ui.c`, `app/cw_ui.c`, `app/sstv_ui.c`):
 NAVTEX 659..667, ACARS 669..670, AIS 671..672, POCSAG 673..679, POTA
 680..715, RPT DIR 720..722, SCOUT 723..725, CW decoder 646..648. Scanner
