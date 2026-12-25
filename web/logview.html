@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Offline: nothing is fetched, nothing is sent. The log file comes in
+     through the file picker, is read in this browser, and is never changed;
+     a selection leaves only as a download. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Log viewer</title>
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --fg: #1b2430; --mute: #5b6675; --line: #d5dbe3; --acc: #1f6fb2; --accfg: #fff; --bad: #b3261e; --dupe: #fff4e5; --drop: #eef4fb; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #101418; --card: #182029; --fg: #dde3ea; --mute: #93a1b1; --line: #2c3a48; --acc: #4f97d6; --accfg: #08121c; --bad: #ef8a80; --dupe: #332a16; --drop: #16263a; }
+  }
+  :root[data-theme="dark"] { --bg: #101418; --card: #182029; --fg: #dde3ea; --mute: #93a1b1; --line: #2c3a48; --acc: #4f97d6; --accfg: #08121c; --bad: #ef8a80; --dupe: #332a16; --drop: #16263a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6em; margin: 0 0 4px; }
+  .lead { color: var(--mute); margin: 0 0 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 0 0 16px; }
+  p { margin: 6px 0; }
+  .mute { color: var(--mute); font-size: 0.92em; }
+  a { color: var(--acc); }
+  #lv-drop { border: 2px dashed var(--line); border-radius: 10px; padding: 22px 12px; text-align: center; background: var(--drop); cursor: pointer; }
+  #lv-drop.over { border-color: var(--acc); }
+  .hide { display: none; }
+  button, a.btn { background: var(--acc); color: var(--accfg); border: 0; border-radius: 6px; padding: 9px 16px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
+  a.btn.disabled { opacity: 0.45; pointer-events: none; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
+  .controls label { display: flex; flex-direction: column; font-size: 0.82em; color: var(--mute); gap: 2px; }
+  input[type=text], input[type=date], select { padding: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-size: 15px; }
+  input[type=text] { min-width: 180px; }
+  .chk { flex-direction: row; align-items: center; gap: 6px; font-size: 0.95em; color: var(--fg); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th[data-sort] { cursor: pointer; user-select: none; }
+  th[data-sort]:hover { color: var(--acc); }
+  tr.dupe { background: var(--dupe); }
+  #lv-table-wrap { overflow-x: auto; }
+  #lv-totals { margin-top: 10px; }
+  .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Log viewer</h1>
+  <p class="lead">Open your ShackBox log (an ADIF <code>.adi</code> file from the card's <code>\SHACKBOX\LOGS</code>),
+    search and sort it, filter by band, mode and date, find duplicates and see your totals. Everything happens in this
+    browser: the file is read here and never changed, and nothing is uploaded.</p>
+
+  <section>
+    <div id="lv-drop">Drop an ADIF log here, or click to choose<input id="lv-pick" type="file" accept=".adi,.ADI,.adif,.ADIF,.txt" hidden></div>
+    <p id="lv-loaded" class="mute hide"></p>
+  </section>
+
+  <section id="lv-controls" class="hide">
+    <div class="controls">
+      <label>Search<input id="lv-search" type="text" placeholder="call, name, grid, anything"></label>
+      <label>Band<select id="lv-band"></select></label>
+      <label>Mode<select id="lv-mode"></select></label>
+      <label>From<input id="lv-from" type="date"></label>
+      <label>To<input id="lv-to" type="date"></label>
+      <label class="chk"><input id="lv-dupes" type="checkbox">Duplicates only</label>
+      <a id="lv-export" class="btn" download>Export shown</a>
+    </div>
+    <p id="lv-totals" class="mute"></p>
+  </section>
+
+  <section id="lv-table-wrap" class="hide">
+    <p class="mute" id="lv-count"></p>
+    <table>
+      <thead><tr>
+        <th data-sort="datetime">Date</th><th>Time</th><th data-sort="call">Call</th>
+        <th data-sort="band">Band</th><th data-sort="mode">Mode</th><th data-sort="freq">Freq</th>
+        <th>RST s/r</th><th data-sort="grid">Grid</th><th data-sort="name">Name</th>
+      </tr></thead>
+      <tbody id="lv-rows"></tbody>
+    </table>
+    <p id="lv-empty" class="mute hide">No contacts match these filters.</p>
+  </section>
+
+  <p class="mute">Duplicate contacts (same call, band, mode and UTC day) are shaded. "Export shown" saves the
+    contacts currently listed as a new ADIF file; your original log is left as it is.</p>
+</main>
+<script src="logview.js"></script>
+</body>
+</html>
