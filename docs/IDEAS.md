@@ -446,6 +446,16 @@ To build:
    user's own login, is the free second choice.
 4. **Never a bare "not found"**: say why (Wi-Fi off, no login, no
    subscription, daily limit, not in QRZ).
+5. **One station page, opened from any callsign** (Bruce, the same night:
+   "can we make it so we can click on a call sign and open the info page
+   for them any where in the system"): name, place, grid, distance and
+   bearing, IDs, when and where heard, past contacts in the log, each with
+   its source and age; a LOOK UP key; EXIT returns to the page it came
+   from. A tap on a callsign opens it. Where a tap already does something
+   (on FT8 it picks the station to answer), hold the row instead, as the
+   LOOKUP popup does now. Opening it never tunes and never keys. One shared
+   touch helper, so every list and map marker behaves alike, and card apps
+   get it through the app kit. The web pages' callsigns open the same facts.
 
 Tests first: the order of sources, a call in two sources, portable calls
 (`W1ABC/P`), a missing or damaged file, a full 100,000-person file, every
