@@ -163,6 +163,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsc"
+version = "0.1.0"
+dependencies = [
+ "libm",
+]
+
+[[package]]
 name = "dstar-dr"
 version = "0.1.0"
 dependencies = [
@@ -645,6 +652,7 @@ dependencies = [
  "cwassist",
  "detect",
  "dpmr",
+ "dsc",
  "dstar-dr",
  "dvdir",
  "dxcluster",

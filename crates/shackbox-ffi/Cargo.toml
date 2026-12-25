@@ -51,6 +51,7 @@ update = { path = "../update" }
 webmic = { path = "../webmic" }
 olivia = { path = "../olivia" }
 navtex = { path = "../navtex" }
+dsc = { path = "../dsc" }
 acars = { path = "../acars" }
 fx25 = { path = "../fx25" }
 il2p = { path = "../il2p" }
