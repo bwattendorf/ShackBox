@@ -80,6 +80,13 @@ PSKReporter; the library wiring batches; the language chooser and APPS
 icons if they still don't fit in beta.3). Each feature gets its own radio
 test steps in docs/BETA4_RADIO_TESTS.md before it is called done.
 
+**MOVE AS MUCH AS POSSIBLE (Bruce, 2026-12-24 night):** "keep going on the
+app kit when a slot frees up i want to [move] as much as possible for the
+ic 7110 work". So after the kit, batches 1, 2 and 3 of
+docs/APP_PLATFORM_PLAN.md, then its "later" rows (PSK/RTTY/Olivia, JT65,
+web pages from the card). The EMERGENCY page and the SWR sweep wait for
+Bruce's own yes (safety). Transmit apps stay bench-locked until his check.
+
 **APP.BIN IS FULL (2026-12-24, measured):** APP.BIN's code, data and
 .bss share one region; bench-1223 has 34,848 bytes free against the
 32,768 floor (~2 KB of room). CW skimmer (+88 KB), MSK144 (+77 KB),
