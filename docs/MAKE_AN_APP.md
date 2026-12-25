@@ -1,7 +1,7 @@
 # Make a ShackBox app
 
 A ShackBox app is one file, `NAME.BIN`, in `\IC-705\APPS` on the SD card.
-ShackBox starts it from MENU 2 > DIGITAL > APPS. The app gets the screen,
+ShackBox starts it from its tile in MENU 2 > DIGITAL, or from the APPS page. The app gets the screen,
 the receiver and most of the memory, and EXIT returns to ShackBox. Nothing
 is written to the radio's flash.
 
@@ -51,6 +51,10 @@ Read the source, or trust who built it, before you put an app on your card.
    task of its own (as `NAVTEX_STACK`). The link rule with the memory checks
    comes with it. Then add its line to `APPS` in `firmware/build.py`, which puts
    it on the card.
+   An app for the release also gets a tile in the DIGITAL section it belongs to
+   and an icon of its own: [APP_PLATFORM.md, "Tiles"](APP_PLATFORM.md#tiles).
+   `tools/test_menu_tiles.py` fails without them. An app of your own on your own
+   card needs neither: the APPS page lists it.
 4. Add a PC test, `firmware/src/tests/test_yourapp.c`, with its `TESTS +=` and
    `TEST_SRC_` lines in `firmware/src/Makefile` (`test_template` is the example),
    and a simulator script, `firmware/sim/scripts/app_yourapp.txt`. See your
@@ -214,7 +218,8 @@ Then build it:
    first, including bad input, missing files and full buffers.
 2. Add the app_def, the screen and an EXIT key.
 3. Add its lines to firmware/src/apps/pages.mk and firmware/build.py as the
-   template's guide says, keeping the memory and stack checks.
+   template's guide says, keeping the memory and stack checks. Give it a tile
+   in its DIGITAL section and an icon of its own (docs/APP_PLATFORM.md, Tiles).
 4. Run "python3 build.py --test" in firmware/ and fix what fails. Do not
    skip or weaken a test, and do not change the memory limits.
 

@@ -54,10 +54,11 @@ skimmer alerts on the watch list only (new-country alerts need the
 country table and the log's worked list); decode times on the radio are
 not measured; none has run on a radio yet.
 
-ShackBox's own pages that are apps now (NAVTEX, ACARS, FOX, SAT: beta.4,
-docs/APP_PLATFORM.md) are started by their tiles in DIGITAL and are not
-listed in APPS. `src/apps/pages.mk` lists them, `src/apps/template` is the
-one to copy.
+Every app of the release has a tile of its own in MENU 2 > DIGITAL
+(docs/APP_PLATFORM.md, "Tiles"), ShackBox's own pages that are apps now
+(NAVTEX, ACARS, FOX, SAT: beta.4) among them. `src/apps/pages.mk` lists
+those, `src/apps/template` is the one to copy. An app of your own needs no
+tile: APPS lists every app in the folder, eight a page (**MORE** or MULTI).
 
 ## On the card
 

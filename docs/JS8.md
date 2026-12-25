@@ -126,7 +126,7 @@ bytes past the MMU table that ends APP.BIN's RAM (measured, ARM link of
 this branch; the floor is 32,768 bytes free, so about 83 kB short). So it
 is a card app, `\IC-705\APPS\JS8.BIN` (firmware/src/apps/js8/js8_app.c,
 on the app kit, docs/APPS.md), started from MENU 2 > DIGITAL > JS8 (page
-4, Tools, its own icon: a chat bubble with three stepping tones; the page
+5, More decoders, its own icon: a chat bubble with three stepping tones; the page
 is app/app_go.c). APP.BIN keeps 33,056 bytes free with the launcher page
 (measured).
 

@@ -42,7 +42,14 @@ and what the settings turn on starts again.
 `src/app/app_tiles.c` is the whole list of tiles that are apps: the page, the
 file, the title. Moving a page changes one line there. `app_tile_back()`
 decides where EXIT comes back to, and never to a page that would start the
-app again. MENU > DIGITAL > APPS lists every other app on the card.
+app again. MENU > DIGITAL > APPS lists every app on the card.
+
+Every app of a release has a tile in the section it belongs to
+(`menu_digi_tiles` in `src/app/menu_nav.c`; the voice apps' is Digital voice)
+and a picture no other tile has (`digi_icon()` in `src/app/menu_ui.c`).
+`tools/test_menu_tiles.py` fails without them. The APPS list draws the same
+picture. A tile whose file is not on the card is dimmed and says "not
+installed" (`apps_there()`), and its page says which file to copy.
 
 ## Launch block
 
@@ -109,7 +116,9 @@ so does one that is gone but still listed.
 4. Add it to `src/apps/pages.mk` (its sources and its task's stack check)
    and to `APPS` in `firmware/build.py`.
 5. Add its line to `src/app/app_tiles.c` and its texts' prefix to
-   `ui/lang/apps.txt`.
+   `ui/lang/apps.txt`. An app that was no page before also needs its page
+   number and its place in `src/app/menu_nav.c`, and its picture in
+   `digi_icon()`.
 6. Take it out of `menu_ui.c`, `main.c`, `sim_main.c` and `APP_SRC`.
 7. Give it a script, `firmware/sim/scripts/app_name.txt`, for its simulator
    (`tools/test_sim_apps.py` fails without one).

@@ -1462,16 +1462,21 @@ bench only** (locked).
 
 ### MENU 2 > DIGITAL
 
-MENU 2 > DIGITAL holds the digital modes and ShackBox's own pages as four
+MENU 2 > DIGITAL holds the digital modes and ShackBox's own pages as six
 pages of tiles, a group a page (turn the MAIN dial or touch a page number
 for the next):
 
 | Page | Tiles |
 |---|---|
 | 1 Decoders | FT8, CW, RTTY, PSK, OLIVIA, WSPR, HELL, SSTV, NAVTEX, ACARS |
-| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, DR, HOME |
-| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, RPT DIR, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
-| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS, JS8 |
+| 2 Data and links | APRS, AIS, POCSAG, BBS, ARDOP, WINLINK, WL GW, PC TX, XARA, HOME |
+| 3 Maps and field | CLOCK, SAT, POTA, SCOUT, FOX, HAMCLOCK, CONTEST, FIELD DAY, EMERGENCY, WEATHER |
+| 4 Tools | CW MEM (the KEYER page), MORSE, VOICE MEM, DMM, APPS, PRESETS |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX |
+| 6 Digital voice | FREEDV, DR, RPT DIR |
+
+A tile that is a card app says **not installed** when its file is not in
+`\IC-705\APPS` on the card; touch it and the page says which file to copy.
 
 Each page goes back to its DIGITAL tile page, except CLOCK, which goes
 straight back to the main screen. The most used ones are also on MENU 3.
@@ -1989,11 +1994,11 @@ pending**; TX: **Transmit: bench only** (locked).
 
 #### JS8
 
-DIGITAL > JS8 (page 4, Tools): JS8 keyboard chat. JS8 runs as a card
+DIGITAL > JS8 (page 5, More decoders): JS8 keyboard chat. JS8 runs as a card
 app, `\IC-705\APPS\JS8.BIN`, because its receiver needs 0.2 to 1.6 MB
-of memory, more than ShackBox has free. The page says so; **START** hands
+of memory, more than ShackBox has free. The tile hands
 the radio over to JS8.BIN (checked whole first, as APPS does), and
-**EXIT** in JS8.BIN brings ShackBox back on this page, band and mode.
+**EXIT** in JS8.BIN brings ShackBox back on DIGITAL, on the same band and mode.
 JS8.BIN is built with the firmware (`build/apps/JS8.BIN`); copy it to
 `\IC-705\APPS` on the card.
 
@@ -2151,7 +2156,9 @@ loaded into memory each time.
 **Pages that are apps (beta.4).** NAVTEX, ACARS, FOX and SAT are now files of
 their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
 the page opens after a few seconds, while the radio loads it; EXIT comes back
-to the tile. They are not in this list. Keep the files on the card, from the
+to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
+HAMCLOCK in 3, JS8, JT9, CW SKIM and WEFAX in 5, FREEDV in 6 (Digital voice).
+Keep the files on the card, from the
 same release as APP.BIN. While such a page is open, the rest of ShackBox stops
 (FT8 decoding, the web page, the hotspot, APRS beacons), and Transmit is OFF
 when you come back. Status: **PC-tested, radio check pending**.
