@@ -2042,6 +2042,48 @@ int sbx_webptt_logged_in(void)
     return 0;
 }
 
+/* ---- the web page's microphone (shackbox_webmic.h): the simulator has
+ * no web page and the gate above is never keyed, so no packet ever has a
+ * session: every push is refused (-4), nothing plays, the state is idle */
+void sbx_webmic_init(uint32_t gain_q8, uint32_t prefill_ms, uint32_t gap_ms, uint32_t max_over_ms)
+{
+    (void)gain_q8, (void)prefill_ms, (void)gap_ms, (void)max_over_ms;
+}
+
+int sbx_webmic_push(uint32_t now_ms, const uint8_t *pkt, uint32_t len)
+{
+    (void)now_ms, (void)pkt, (void)len;
+    return -4;
+}
+
+int sbx_webmic_pull(uint32_t now_ms, int16_t *out, uint32_t n)
+{
+    (void)now_ms, (void)out, (void)n;
+    return 0;
+}
+
+int sbx_webmic_state(void)
+{
+    return 0;
+}
+
+int sbx_webmic_level(uint32_t *peak, uint32_t *clipped)
+{
+    if (peak)
+        *peak = 0;
+    if (clipped)
+        *clipped = 0;
+    return 0;
+}
+
+void sbx_webmic_counters(uint32_t *underruns, uint32_t *refused)
+{
+    if (underruns)
+        *underruns = 0;
+    if (refused)
+        *refused = 0;
+}
+
 /* ---- the CW keyer (shackbox_cw.h): the keyer memories' SEND goes to
  * drivers/cw_key.c; the simulator has no transmitter, so the keyer takes
  * the text and keys nothing */

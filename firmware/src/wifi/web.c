@@ -79,6 +79,20 @@
  *                             on, off, log out) with its rising counter.
  *                             Transmit only through tx_guard, with SET >
  *                             Function > Transmit and Web PTT both ON.
+ *   POST /mic?p=PW            the page's microphone (app/web_mic.h,
+ *                             docs/WEB_MIC_DV.md): one signed 8 kHz audio
+ *                             packet (binary body, at most WEB_MIC_POST_MAX;
+ *                             longer is 413). Taken in only while a
+ *                             logged-in page holds web PTT; a packet with
+ *                             no session, a forged one or a replay is
+ *                             refused. The answer is JSON {"n":..,"st":..}
+ *                             (and "err" on a refusal). THIS NEVER KEYS:
+ *                             it only fills a buffer; the air is keyed by
+ *                             the web PTT alone, and until a later radio
+ *                             session wires the buffer into the transmit
+ *                             audio path and Bruce's bench check passes,
+ *                             no browser audio is transmitted. The audio
+ *                             is never logged.
  *
  * Each event stream is a browser: a console link of its own (the log kept
  * so far first, then what comes) and a screen viewer of its own. A third
@@ -123,6 +137,7 @@
 #include "../app/bbs.h"
 #include "../app/bbs_json.h"
 #include "../app/web_ptt.h"
+#include "../app/web_mic.h"
 #include "../app/web_kbd.h"
 #include "../app/hc_card.h"
 #include "../app/hc_feed.h"
@@ -199,7 +214,11 @@ struct conn {
     int coded_len, coded_off;
     int browser;                        /* a stream's, a screen request's */
     uint32_t audio_at;                  /* B_AUDIO: the next sample, as audio_in counts */
+    uint8_t up_kind;                    /* C_UPLOAD: UP_SOLAR or UP_MIC */
 };
+
+/* what a C_UPLOAD connection is receiving (its own buffer and done step) */
+enum { UP_SOLAR, UP_MIC };
 
 struct browser {
     volatile unsigned session;          /* the console's: 0 none */
@@ -247,6 +266,12 @@ static char *hc_buf;
 static int hc_user = -1;                /* the connection using hc_buf; -1 none */
 static uint32_t hc_up_len, hc_up_need;  /* C_UPLOAD: come so far, the whole */
 static int hc_up_kind;
+/* the page's microphone: one packet comes into mic_buf (C_UPLOAD, up_kind
+ * UP_MIC), one connection at a time; a mic packet is larger than REQ_MAX,
+ * so it streams in like a solar file. Never logged. */
+static uint8_t mic_buf[WEB_MIC_POST_MAX];
+static int mic_user = -1;               /* the connection filling mic_buf; -1 none */
+static uint32_t mic_up_len, mic_up_need;
 
 static const char bbs_off_page[] =
     "<!DOCTYPE html><meta charset=\"utf-8\"><title>ShackBox BBS</title>"
@@ -358,6 +383,8 @@ static void conn_close(struct conn *c)
         hc_buf = 0;
         hc_user = -1;
     }
+    if (mic_user == c - conns)          /* a mic packet half-received, gone */
+        mic_user = -1;
     if (c->body == B_MAP)
         hc_map_drop();
     c->sd = -1;
@@ -1064,6 +1091,7 @@ static void hc_upload_begin(struct conn *c, const char *body, long have, long bo
     hc_up_need = (uint32_t)body_len;
     hc_up_len = (uint32_t)(have < body_len ? have : body_len);
     memcpy(hc_buf, body, hc_up_len);
+    c->up_kind = UP_SOLAR;
     c->st = C_UPLOAD;
     c->at = now_ms();
     if (hc_up_len == hc_up_need)
@@ -1085,6 +1113,91 @@ static void hc_upload_in(struct conn *c)
     c->at = now_ms();
     if (hc_up_len >= hc_up_need)
         hc_upload_done(c);
+}
+
+/* a mic packet taken in (POST /mic): forward it to the glue (it is
+ * refused unless a logged-in page holds PTT), and answer JSON with the
+ * samples taken, the stream state and the level, so the page can show the
+ * bar; a refusal carries "err". The answer is built where the request
+ * was (c->req): it is read. The audio is never logged. */
+static void mic_upload_done(struct conn *c)
+{
+    uint32_t now = now_ms(), peak = 0;
+    int r = web_mic_push(now, mic_buf, mic_up_len);
+    int n;
+
+    mic_user = -1;                      /* mic_buf free for the next */
+    web_mic_level(&peak, 0);
+    if (r >= 0)
+        n = format(c->req, sizeof c->req, "{\"n\":%d,\"st\":%d,\"pk\":%lu}",
+                   r, web_mic_state(), (unsigned long)peak);
+    else
+        n = format(c->req, sizeof c->req, "{\"n\":0,\"err\":%d,\"st\":%d}", r, web_mic_state());
+    if (n <= 0 || n >= (int)sizeof c->req) {
+        reply_short(c, "500 Internal Server Error");
+        return;
+    }
+    reply_start(c, "200 OK", "application/json", n);
+    c->body = B_PAGE;
+    c->src = (const uint8_t *)c->req;
+    c->src_left = (uint32_t)n;
+}
+
+/* POST /mic?p=PW: its header read (the request line in c->req, ended),
+ * @have bytes of its body at @body, @body_len the whole. A mic packet is
+ * larger than a request may be, so it comes into mic_buf (C_UPLOAD). */
+static void mic_upload_begin(struct conn *c, const char *body, long have, long body_len)
+{
+    char *path = c->req + 5, *e, *q;
+    const char *cookie = header(c->req, "Cookie");      /* before the line is cut */
+
+    c->browser = -1;
+    if ((e = strchr(path, ' ')))
+        *e = 0;
+    if ((q = strchr(path, '?')))
+        *q++ = 0;
+    if (strcmp(path, "/mic")) {
+        reply_short(c, "404 Not Found");
+        return;
+    }
+    if (!authorised(q, cookie)) {
+        reply_short(c, "403 Forbidden");
+        return;
+    }
+    if (body_len <= 0 || body_len > WEB_MIC_POST_MAX) {
+        reply_short(c, "413 Content Too Large");
+        return;
+    }
+    if (mic_user >= 0) {                /* another packet is coming in */
+        reply_short(c, "503 Service Unavailable");
+        return;
+    }
+    mic_user = (int)(c - conns);
+    c->up_kind = UP_MIC;
+    mic_up_need = (uint32_t)body_len;
+    mic_up_len = (uint32_t)(have < body_len ? have : body_len);
+    memcpy(mic_buf, body, mic_up_len);
+    c->st = C_UPLOAD;
+    c->at = now_ms();
+    if (mic_up_len == mic_up_need)
+        mic_upload_done(c);
+}
+
+/* more of a mic packet */
+static void mic_upload_in(struct conn *c)
+{
+    int r = sl_Recv(c->sd, mic_buf + mic_up_len, (_i16)(mic_up_need - mic_up_len), 0);
+
+    if (r == SL_ERROR_BSD_EAGAIN)
+        return;
+    if (r <= 0) {
+        conn_close(c);                  /* mic_buf free again */
+        return;
+    }
+    mic_up_len += (uint32_t)r;
+    c->at = now_ms();
+    if (mic_up_len >= mic_up_need)
+        mic_upload_done(c);
 }
 
 /* the web PTT's requests (app/web_ptt.h): a JSON answer each, made where
@@ -1376,6 +1489,15 @@ static void request_in(struct conn *c)
         hc_upload_begin(c, end + 4, (long)(c->req + c->req_len - (end + 4)), body_len);
         return;
     }
+    if (!strncmp(c->req, "POST /mic?", 10) || !strncmp(c->req, "POST /mic ", 10)) {
+        /* a mic packet: longer than a request may be (up to 200 ms of
+         * audio); streamed in like a solar file */
+        if (!guarded(c, header(c->req, "Host"), header(c->req, "Origin"), header(c->req, "Sec-Fetch-Site"),
+                     "/mic"))
+            return;
+        mic_upload_begin(c, end + 4, (long)(c->req + c->req_len - (end + 4)), body_len);
+        return;
+    }
     if ((end + 4 - c->req) + body_len > REQ_MAX) {
         reply_short(c, "413 Content Too Large");
         return;
@@ -1453,6 +1575,7 @@ void web_open(void)
     set_nonblocking(sd);
     listen_sd = sd;
     failed = 0;
+    web_mic_init();                     /* the page's mic buffer starts empty */
     LOGI("listening on port %d", WEB_PORT);
     return;
 fail:
@@ -1564,7 +1687,10 @@ void web_reads(SlFdSet_t *rd)
         if (c->st == C_REQUEST) {
             request_in(c);
         } else if (c->st == C_UPLOAD) {
-            hc_upload_in(c);
+            if (c->up_kind == UP_MIC)
+                mic_upload_in(c);
+            else
+                hc_upload_in(c);
         } else {
             /* a stream, the audio or a waiting screen request: nothing
              * more should come; the browser closing it does */
