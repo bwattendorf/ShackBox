@@ -50,6 +50,9 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 | OLIVIA | 14.072 or 14.106 MHz USB, a signal or a recording | "locked" and text; MODE and CENTRE are kept; FT8 decodes again after EXIT. `olivia`: the same |
 | RTTY, PSK | Mode Labels on Scope ON, touch an RTTY or PSK label | the app opens with its tones on the signal |
 | SSTV | 14.230 MHz USB, a picture | it draws line by line; SAVE and AUTO SAVE write `\SHACKBOX\SSTV`; VIEW shows it. EXIT during a save: the file is whole |
+| WEATHER | Wi-Fi on in ShackBox, GPS outside, then WEATHER | within a minute it has joined and the forecast comes (the first real test of Wi-Fi in an app). `wifi` on the console: connected; `weather`: answers taken. The web page and the network console do not answer meanwhile |
+| WEATHER | EXIT, and ShackBox's Wi-Fi | ShackBox joins again by itself; do it five times: the module must start each time |
+| WEATHER | Wi-Fi off in ShackBox, then WEATHER | it says so and shows the last data with its age |
 | MORSE | GEN, ECHO with a paddle, KOCH, GAME, BOOK | the side tone in the speaker only, even in CW with Transmit ON and BK-IN on: the radio never keys. Settings and the book's place are kept after EXIT |
 | POCSAG | in FM on an amateur pager channel, then POCSAG | it stays on that frequency; messages come up; the PTT is refused while it is open and works as before after EXIT (Transmit OFF: still OFF). `pocsag`: no lost samples, spare stack above 2,000 |
 | AIS | near a harbour, 161.975 MHz | ships in the list and on RADAR (few: the channel is narrow); EXIT puts the radio back. `ais`: no lost samples, spare stack above 2,000 |

@@ -110,7 +110,7 @@ made-up `sim/card/SHACKBOX/CONFIG/PRESETS.TXT` (one line refused for its
 and opens POTA (docs/PRESETS.md), on the stand-in library
 `src/sim/fake_presets.c`.
 
-`sim/scripts/weather.txt` opens MENU > DIGITAL > WEATHER with the
+`sim/scripts/app_weather.txt` runs WEATHER.BIN (`WEATHER-sim`) with the
 card's `sim/card/SHACKBOX/CONFIG/WEATHER.BIN` (a record only the stand-in
 `src/sim/fake_weather.c` reads: made-up place, forecast and alert) and
 switches the units to metric (docs/WEATHER.md). Nothing is fetched.

@@ -32,6 +32,7 @@ RAM and every hook: [firmware/docs/APPS.md](../firmware/docs/APPS.md).
 | DIGITAL > RTTY | RTTY.BIN | the text is gone when you EXIT; the tones, BAUD, REV and UOS are kept |
 | DIGITAL > PSK | PSK.BIN | the same; MODE, the carrier, AFC and SQL are kept |
 | DIGITAL > OLIVIA | OLIVIA.BIN | the same; MODE and CENTRE are kept |
+| DIGITAL > WEATHER | WEATHER.BIN | it joins your Wi-Fi itself, some 5 to 10 s after it opens; the units and the last data are kept |
 | DIGITAL > MORSE | MORSE.BIN | settings, progress and the book's place are on the card as before |
 | DIGITAL > POCSAG | POCSAG.BIN | the pages kept in RAM are gone when you EXIT; SAVE's file stays on the card |
 | DIGITAL > AIS | AIS.BIN | the same, for the ships |
@@ -64,7 +65,9 @@ signal's tone in the page's settings first; the app opens on it.
 JT65 stays a mode of the FT8 page: it shares FT8's contacts, log, map and PSK
 Reporter. WSPR has not moved: PSK Reporter, the world map and "who heard me" read its
 spots while other pages are open. ARDOP and WL GW have not either: WINLINK uses
-ARDOP and Wi-Fi in one session, and the kit has no Wi-Fi yet.
+ARDOP and Wi-Fi in one session. DMM keeps its alarm with the page closed, and
+CONTEST, POTA and FIELD DAY are used while you operate, with the keyer, which
+no app has.
 
 ## Tiles
 
@@ -112,6 +115,14 @@ goes to an app, and comes back OFF, as it did in beta.3.
 | one decoder's task | `../rxkit/dig_app.h` | audio in, text and state out |
 | the FM discriminator | `kit_disc.h` | 24 kHz samples for a receive-only app; no keying while it listens |
 | digital voice | `kit_voice.h` | AMBE+2 frames to the speaker |
+| Wi-Fi | `kit_wifi.h` | joins the network `WIFI.TXT` names, for an app's own connections |
+
+**Wi-Fi.** An app that links `KIT_WIFI_SRC` gets ShackBox's own driver and
+Wi-Fi task. It reads `WIFI.TXT` and never writes it. Nothing serves in an app:
+no web page, no network command line, no TCI, whatever `WIFI.TXT` says.
+
+**Stacks.** A page app's screen runs on 32 KB, as in ShackBox. Each link
+checks that its page and its decoder's task fit (`tools/stack_depth.py`).
 
 **Receivers.** 0 is the main one. `kit_rx_count()` is 1 on the IC-705. A call
 for a receiver that is not there is refused.
@@ -133,7 +144,7 @@ for it, so an app must not write a lookup of its own.
 
 An app's source may not include a header of `drivers/`, `board/`, `rtos/` or
 `include/`, nor name the radio's state, a register, an FPGA word or a RAM
-address. `tools/app_port.py` checks this in the tests, for `apps/` (but the
+address, nor drive the Wi-Fi module or serve on the network. `tools/app_port.py` checks this in the tests, for `apps/` (but the
 kit) and for every source a page app links from `app/`.
 `tools/app_port_known.txt` lists the names still there. A new one fails, and
 so does one that is gone but still listed.

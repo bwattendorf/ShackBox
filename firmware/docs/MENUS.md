@@ -333,7 +333,7 @@ page, except CLOCK (the radio's screen).
 | XARA (card app XARA.BIN) | 2, tile 9 | EXIT key | DIGITAL | send TX-locked |
 | HAMCLOCK (card app HAMCLOCK.BIN) | 3, tile 6 | EXIT key | DIGITAL | display only |
 | FREEDV (card app FREEDV.BIN) | 6, tile 1 | EXIT key | DIGITAL | send TX-locked |
-| WEATHER | 3, tile 10 | bottom right | DIGITAL; a file being read let go | forecast, alerts, conditions and space weather from the card's cache (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
+| WEATHER (card app WEATHER.BIN) | 3, tile 10 | bottom right | DIGITAL; a file being read let go | forecast, alerts, conditions and space weather, fetched over Wi-Fi while it is open (docs/WEATHER.md); why there is no fresh data; what it would fetch (nothing is fetched); TEMP/WIND/PRESS/DIST units kept (byte 860) |
 | PRESETS | 4, tile 6 | bottom right | DIGITAL; a file being read let go | one-tap presets (docs/PRESETS.md): a touch tunes frequency, mode and filter and opens the preset's page; never turns Transmit on, never keys; its mode settings shown, not set; no editor yet |
 | MORSE | 4, tile 2 | its return key | DIGITAL; settings saved, the paddle back to the keyer | the Morse trainer and its game: the speaker's side tone only, never keys (docs/MORSE.md) |
 

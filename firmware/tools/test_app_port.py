@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """tools/app_port.py: it finds what an app may not name, passes what it
 may, and this tree has no more and no less than tools/app_port_known.txt."""
+import re
 import sys
 from pathlib import Path
 
@@ -39,6 +40,11 @@ for text, want in [
     ("void f(void) { tx_enable_load(&s); }", "tx_enable_load"),
     ("void f(void) { dsp_start (a, b); }", "dsp_start"),
     ("void f(void) { fpga_word(1); }", "fpga_word"),
+    ("void f(void) { wifi_set_on(1); }", "wifi_set_on"),
+    ("void f(void) { wifi_file_poll(); }", "wifi_file_poll"),
+    ("void f(void) { sl_Start(0, 0, 0); }", "sl_Start"),
+    ("void f(void) { netcon_config(1, 0); }", "netcon_config"),
+    ("void f(void) { tci_server_config(1, 1); }", "tci_server_config"),
 ]:
     ok(want in app_port.scan_text(text, H, R), "%r found in %r: %s" % (want, text, app_port.scan_text(text, H, R)))
 for text in [
@@ -47,6 +53,7 @@ for text in [
     'say("radio.hz radio_request 0x209E8000");',
     "void f(void) { settings_get(&s); tx_guard_refusals(1, &w); kit_rx_tune(0, 518000, KIT_USB); }",
     '#include "errors.h"\n#include "shackbox_navtex.h"\n',
+    '#include "kit_wifi.h"\nvoid f(void) { kit_wifi_start(); tcp_stream_open(h, 443, 1, 0); }',
     "static int f(int radio_mode) { return radio_mode; } struct app_def d = { .radio_poll = f };",
     "int scope; int radios; uint32_t h = 0x2000;",
 ]:
@@ -54,6 +61,19 @@ for text in [
 ok(app_port.problems({("a", "x")}, set()) != [], "a new name fails")
 ok(app_port.problems(set(), {("a", "x")}) != [], "an entry no longer true fails")
 ok(app_port.problems({("a", "x")}, {("a", "x")}) == [], "a known one passes")
+
+# an app with Wi-Fi: the module's driver and task from the kit's own list
+# (KIT_WIFI_SRC), and no server on the network, not one of APP.BIN's
+mk = (SRC / "apps" / "pages.mk").read_text()
+wifi = set(re.findall(r"\bwifi/\w+\.c\b", mk))
+ok(wifi <= {"wifi/nwp.c", "wifi/wifi.c", "wifi/tcp_stream.c", "wifi/tcp_client.c", "wifi/udp_bcast.c"},
+   "a page app links Wi-Fi's client parts only: %s" % sorted(wifi))
+ok(mk.count("wifi/wifi.c") == 1 and mk.count("wifi/nwp.c") == 1, "wifi.c and nwp.c only in KIT_WIFI_SRC")
+kw = app_port.strip((SRC / "apps" / "kit" / "kit_wifi.c").read_text())
+for f in ("netcon_config", "netcon_poll", "tci_server_config"):
+    ok(re.search(r"^ABSENT \w+ %s\([^)]*\) \{(?: \(void\)\w+;)*(?: return 0;)? \}$" % f, kw, re.M) is not None,
+       "kit_wifi.c %s: an empty stand-in" % f)
+ok(re.search(r"\bwifi_(set|file_poll|scan)\w*\s*\(", kw) is None, "kit_wifi.c sets nothing and writes no WIFI.TXT")
 
 files = app_port.sources(SRC)
 ok(len(files) > 25, "the apps' sources found: %d" % len(files))

@@ -15,7 +15,8 @@ page apps link of app/ (apps/pages.mk). Refused in
 them:
   - #include of a header of drivers/, board/, rtos/ or include/, but ALLOWED's
   - the names of NAMES (the radio's state and calls, RAM_*, a RAM or
-    register address, a write to the settings, the transmit switch, limits)
+    register address, a write to the settings, the transmit switch, limits,
+    the Wi-Fi module, its settings, a server on the network)
 
 tools/app_port_known.txt lists what an app still names and why; an entry
 no longer true fails too, so the list only gets shorter.
@@ -46,6 +47,10 @@ NAMES = [
     ("register address", r"\b0x(?:E8|FC|3F)[0-9A-Fa-f]{6}[uUlL]*\b"),
     ("settings write", r"\bsettings_(?:set|update|save|flush)\b"),
     ("transmit switch or limit", r"\btx_guard_(?:set\w*|test_fpga\w*|load_\w+|operator)\b|\btx_enable\w*"),
+    # Wi-Fi is the kit's (kit_wifi.h): an app makes its connections, and
+    # serves nothing, turns nothing on and writes no WIFI.TXT
+    ("Wi-Fi module or its settings", r"\bwifi_\w+\s*\(|\bnwp_\w+\s*\(|\bsl_[A-Z]\w+\s*\("),
+    ("server on the network", r"\b(?:netcon|web|tci|tci_server)_\w+\s*\("),
     ("pin or FPGA word", r"\bpin_set\b|\brf_dac\b|\brf_frame\b|\bFB\b"),
 ]
 

@@ -118,7 +118,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 | Scanner groups, codes, AUTO, cellular block | Coming | `SCANNER.CSV` groups and times, a CODE column, AUTO channels. Receive only ([SCAN > SCANNER](#scan--scanner)) |
 | Morse trainer (DIGITAL > MORSE) | Coming | Generator, echo trainer, Koch lessons, a game and a BOOK view. Speaker only, never keys ([MORSE](#morse)) |
 | PRESETS page | Coming | One touch sets frequency, mode and filter and opens that page; it never touches transmit or power ([PRESETS](#presets)) |
-| WEATHER page | Coming | The page is there, but this release fetches nothing yet ([WEATHER](#weather)) |
+| WEATHER | Coming | Fetches over Wi-Fi while it is open; not yet checked on a radio ([WEATHER](#weather)) |
 | PSKReporter spotting | Coming | OFF by default. Reports what your decoders hear to the public PSKReporter map, over Wi-Fi ([PSKReporter](#pskreporter)) |
 | Holiday Morse greeting | Coming | On 24 and 25 December (local date), "HAPPY HOLIDAYS DE" and your call in Morse at switch-on, through the speaker only. It never keys the radio |
 | Transmit band plans by country | Coming | US, Japan, UK, EU and a narrowest plan, picked from the radio's own code ([Band and legal notes](#band-and-legal-notes)) |
@@ -405,8 +405,8 @@ the **Beta bug report** form:
 - **Online services send data about you.** PSKReporter spotting sends
   your call and a 4-character grid square to a public website, but only
   if you turn it ON (it starts OFF; see [PSKReporter](#pskreporter)). The
-  WEATHER page fetches nothing in this release; when it does, it will send
-  your position to the US National Weather Service.
+  WEATHER app, while it is open with Wi-Fi joined, sends your position to
+  the US National Weather Service.
 - **Automatic control (BBS, digipeater).** A packet mailbox that answers
   calls unattended runs under automatic control (FCC 97.221 in the US),
   which is allowed only on certain bands and sub-bands. ShackBox's BBS
@@ -1972,10 +1972,11 @@ pending** (simulator only so far).
 
 DIGITAL > WEATHER: the forecast, alerts (the worst first, in red or
 amber), the conditions now and space weather (solar flux, K index), for
-the US only (the National Weather Service and NOAA SWPC). **This release
-fetches nothing**: the page reads a cached file,
-`\SHACKBOX\CONFIG\WEATHER.BIN`, and with none it says why there is no
-data. Receive and Wi-Fi only. Status: **PC-tested, radio check pending**
+the US only (the National Weather Service and NOAA SWPC). A card app
+(`WEATHER.BIN`), from `\IC-705\APPS`. While it is open, with Wi-Fi set up and
+the GPS's time known, it fetches the data; **this sends your position to the
+National Weather Service** (4 decimals). It keeps the last answer in
+`\SHACKBOX\CONFIG\WEATHER.BIN` and says why when there is no fresh data. Status: **PC-tested, radio check pending**
 (simulator only so far).
 
 #### OLIVIA
