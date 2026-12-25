@@ -33,17 +33,21 @@
 
 pub mod aes;
 pub mod bignum;
+pub mod cert;
+pub mod der;
 pub mod pbkdf2;
 pub mod rsa;
 pub mod secret;
 pub mod sha1;
-// Added part by part on this branch: rsa, der, p12, cert, filekind,
-// seal, writer, gzip, base64, http.
 
 /// SHA-256 and HMAC-SHA-256, reused from `webptt`.
 pub mod sha256 {
     pub use webptt::sha256::{hmac as hmac_sha256, sha256, Sha256};
 }
+
+pub mod p12;
+// Added part by part on this branch: filekind, seal, writer, gzip,
+// base64, http.
 
 /// One error code for every refusal, so the C side and the host tool name
 /// the same thing. Negative numbers; `Ok` is 0 for the C side.
