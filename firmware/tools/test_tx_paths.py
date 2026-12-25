@@ -1729,7 +1729,8 @@ def main():
     at = [gh.find(w) for w in ("tx_guard_cp_pick();", "radio_request(home.hz, mode);", "home.seq = radio_want_seq;", "home.off = home.to_vfo = 0;")]
     ok(at[0] >= 0 and at == sorted(at) and len(set(at)) == len(at),
        "cp_tune.c go_home(): refused first, then the request and its number: %s" % at)
-    ok(re.search(r"return !vfo_on && !off_now && !home\.ch && gone\.c\.ch && tx_guard_cp_on\(&g\) && g\.hz == gone\.c\.rx_hz;",
+    ok(re.search(r"return !vfo_on && !off_now && !home\.ch && gone\.c\.ch && tx_guard_cp_on\(&g\) && g\.hz == gone\.c\.rx_hz &&\s*"
+                 r"!\(vfo\.hz == g\.hz && settings_held\(\)\);",
                  body(cpt, "refused_leave")) is not None and len(re.findall(r"\bgone\.c = ", cpt)) == 1
        and len(re.findall(r"\bgone = ", cpt)) == 0, "cp_tune.c refused_leave(): the guard still on the channel just left")
     bp = re.sub(r"\s+", " ", body(cpt, "base_place"))

@@ -516,9 +516,13 @@ held until the radio is switched off and on) a channel is left all the
 same; no channel can be picked until then. A page that had the radio when
 the copy was loaded (EMERGENCY, the scout, the sweep, the reference check,
 the DV repeater monitor) then ends on the operator's own VFO, not on the
-channel it began on, and key-ups are allowed again there by itself. Nothing is picked or left while
-the radio transmits. A pick the radio does not carry out puts everything back: on
-the channel before it if the radio is still there, else on the VFO. The
+channel it began on, and key-ups are allowed again there by itself. One
+case waits for the operator: the radio refused a retune off a channel (DR,
+DV MEMORY), his own VFO is on that channel's frequency too, and a settings
+copy was loaded. The channel's rules, receive only as well, then stay until
+the dial is turned. Nothing is picked or left while the radio transmits. A
+pick the radio does not carry out puts everything back: on the channel
+before it if the radio is still there, else on the VFO. The
 same for a retune off a channel: refused, the radio is on that channel
 still, by its rules (a page that had already left it, DR or DV MEMORY, goes
 back to the channel, all of it). A page that took the radio to other

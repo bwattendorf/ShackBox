@@ -2806,6 +2806,53 @@ static void refused_retunes(void)
     }
 }
 
+/* DR's retune off a channel refused, the VFO on that channel's frequency
+ * under it, and a settings copy loaded: no channel can be set, nor is there
+ * another frequency to go to. The channel's rules stay, nothing is asked
+ * over and over, and he, or a page, tunes away as ever */
+static void held_on_its_frequency(void)
+{
+    struct sbx_cp_channel rx = made(MHZ(146.58), 0, RADIO_FM);
+
+    rx.ch = 6;
+    for (int how = 0; how < 3; how++) {
+        mine();
+        tune(MHZ(146.58), -1);
+        pick_c(&rx);
+        CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+        can_set = 0;
+        tune(MHZ(145.61), RADIO_DV);
+        can_set = 1;
+        if (how == 2) {                 /* no copy loaded: on the channel again, all of it */
+            for (int i = 0; i < 3; i++)
+                home_turn();
+            CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->ch : 0, 6);
+            settled(TXG_CP_RX_ONLY);
+            tune(MHZ(146.52), -1);
+            break;
+        }
+        held = 1;
+        requests = 0;
+        for (int i = 0; i < 100; i++) {
+            home_turn();
+            CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+        }
+        CHECK(requests <= 3);
+        CHECK(!cp_tune_homing());
+        CHECK(!tx_guard_cp_waiting());
+        if (how) {
+            CHECK_EQ(cp_tune_leave(MHZ(146.52), RADIO_FM), 0);
+            tune(MHZ(146.52), RADIO_FM);
+        } else {
+            tune(MHZ(146.52), -1);
+        }
+        home_turn();
+        CHECK(tx_guard_cp_vfo());
+        settled(TXG_OK);
+        held = 0;
+    }
+}
+
 /* a mode the radio refuses, on the frequency it is on, and the dial turned
  * while it was being set: the dial's request is carried out, not written
  * over by what the radio was on */
@@ -3142,6 +3189,7 @@ int main(void)
     any_page();
     refused_retunes();
     refused_begins();
+    held_on_its_frequency();
     refused_then_dialled();
     five_borrowers();
     CHECK_EQ(sets, 0);                          /* settings_update only, throughout */

@@ -124,7 +124,8 @@ int cp_tune_homing(void);               /* one to come back to, not there yet */
  * only when the radio has really moved (a refused retune leaves it on its
  * way home). A leaving the radio refused comes back here to its channel. A
  * settings copy loaded meanwhile (no channel can be set until the restart):
- * his VFO */
+ * his VFO; but after a refused leaving with his VFO on the channel's own
+ * frequency, nothing: the channel's rules stay until he tunes away */
 enum { CPT_HOME_NONE, CPT_HOME_BACK, CPT_HOME_LOST };
 int cp_tune_home_poll(void);
 /* a page that takes the radio to other frequencies by itself and puts it
