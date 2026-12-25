@@ -889,6 +889,8 @@ int tx_guard_swr_fast(int gamma, int forl);
  * instead, so a poll (10 ms) can halve the drive and the true SWR be read.
  * Over 5:1 then it is off at that sample; full all the while, off too. */
 #define TX_GUARD_FAST_FULL    10
+/* @gamma here is as measured, before tx_guard_gamma_refl: over 5:1 by
+ * itself on TX_GUARD_FAST_SAMPLES samples it is off, full or not. */
 int tx_guard_swr_fast_at(int gamma, int forl, int full);
 int tx_guard_refl_full(int refl);
 /* keyed (between tx_guard_keyed(1) and (0)): for the interrupt, before it

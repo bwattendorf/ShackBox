@@ -856,15 +856,16 @@ static int fast_full(int full, int g, int n)
 static void swr_fast_full(void)
 {
     const int trip = tx_guard_gamma_of(TX_GUARD_TRIP_SWR10), n = TX_GUARD_FAST_SAMPLES, m = TX_GUARD_FAST_FULL;
+    const int part = tx_guard_gamma_of(25);     /* a full REFL's |G| as measured: too low */
 
     CHECK(m > n && m * TX_GUARD_FAST_MS <= 20);
     tx_guard_init();
     tx_guard_set_ptt_lock(0);
     tx_guard_keyed(1);
     /* full, then the halved drive shows 2.5:1: no trip, and the count starts again */
-    CHECK_EQ(fast_full(1, 1023, m - 1), 0);
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
     CHECK_EQ(fast_full(0, tx_guard_gamma_of(25), 1), 0);
-    CHECK_EQ(fast_full(1, 1023, m - 1), 0);
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
     CHECK_EQ(tx_guard_latched(), TXG_OK);
     /* full, then the halved drive shows over 5:1: off at that sample */
     CHECK_EQ(fast_full(0, trip + 1, 1), 1);
@@ -874,8 +875,16 @@ static void swr_fast_full(void)
     tx_guard_init();
     tx_guard_set_ptt_lock(0);
     tx_guard_keyed(1);
-    CHECK_EQ(fast_full(1, 1023, m - 1), 0);
-    CHECK_EQ(fast_full(1, 1023, 50), 1);
+    CHECK_EQ(fast_full(1, part, m - 1), 0);
+    CHECK_EQ(fast_full(1, part, 50), 1);
+    CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
+    tx_guard_keyed(0);
+    /* full, and over 5:1 even as measured (medium power): no longer than ever */
+    tx_guard_init();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_keyed(1);
+    CHECK_EQ(fast_full(1, trip + 1, n - 1), 0);
+    CHECK_EQ(fast_full(1, trip + 1, 1), 1);
     CHECK_EQ(tx_guard_latched(), TXG_HIGH_SWR);
     tx_guard_keyed(0);
 }

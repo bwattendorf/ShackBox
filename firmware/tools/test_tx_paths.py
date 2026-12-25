@@ -441,6 +441,8 @@ def main():
     ok("tx_guard_drive_target(" in body(radio, "tx_drive_of"), "tx_drive_of() goes through tx_guard_drive_target()")
     ok(re.search(r"radio_tx\.drive\s*=\s*min\s*<\s*to\s*\?\s*min\s*:\s*to", tx_on) is not None,
        "tx_on(): the first drive is the lower of MIN and tx_drive_of()")
+    ok(re.search(r"tx_guard_swr_fast_at\(gamma_of\(radio\.band, f, r\), f, tx_guard_refl_full\(r\)\)", body(radio, "radio_tx_swr_fast")) is not None,
+       "the interrupt gives tx_guard_swr_fast_at the measured |G| and whether REFL is full")
     ok(re.search(r"int radio_tx_gamma\(int band, int forl, int refl\)\s*\{\s*return tx_guard_gamma_refl\(gamma_of\(band, forl, refl\), refl\);", radio) is not None,
        "every SWR goes through tx_guard_gamma_refl (a REFL at its end is over 5:1)")
     ok(re.search(r"tx_guard_slew\(radio_tx\.drive,\s*tx_drive_of\(", tx_poll) is not None,

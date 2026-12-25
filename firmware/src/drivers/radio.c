@@ -2697,7 +2697,7 @@ void radio_tx_swr_fast(void)
         return;
     f = (int)adc_read(2);               /* FORL */
     r = (int)adc_read(3);               /* REFL */
-    if (tx_guard_swr_fast_at(radio_tx_gamma(radio.band, f, r), f, tx_guard_refl_full(r)))
+    if (tx_guard_swr_fast_at(gamma_of(radio.band, f, r), f, tx_guard_refl_full(r)))
         radio_tx_force_off(1);
 }
 
