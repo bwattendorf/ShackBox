@@ -32,7 +32,7 @@ know that beforehand. So the first real try belongs at the bench with Bruce:
 2. TX inhibit on, and a dummy load on the antenna sockets.
 3. Then open the port, receive only.
 
-The code that opens a port is written for that day, with these steps in front.
+The code that opens a port does not exist yet. It will show these steps first.
 
 ## Known limits
 
