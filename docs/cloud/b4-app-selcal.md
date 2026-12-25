@@ -139,6 +139,9 @@ Run here (all pass):
 - Simulator: `make -C src sim SDL=0` builds `SELCAL-sim` (and every other
   app) with no error. `tools/test_sim_apps.py --only SELCAL`: **24 checks,
   0 failed**. `tools/test_sim_all_pages.py`: **1162 checks, 0 failed**.
+  Under AddressSanitizer + UBSan (`make -C src sim SAN=1` then
+  `tools/test_sim_apps.py --only SELCAL --san`): **24 checks, 0 failed**,
+  no memory error or undefined behaviour in the task, ring or heard list.
 - `tools/test_menu_tiles.py`: **461 / 0** (SELCAL has one app_tiles line, a
   DIGITAL tile, its own un-shared icon, the right section).
 - `tools/test_build_apps.py`: **67 / 0**. `tools/test_tx_paths.py`:
