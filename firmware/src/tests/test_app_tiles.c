@@ -36,6 +36,9 @@ int main(void)
         }
     }
     CHECK(n > 0);
+    CHECK_EQ(app_tile_own(SDP_APP_JS8), 0);             /* it has a START of its own: listed too */
+    CHECK_EQ(app_tile_own(SDP_APP_NAVTEX), 1);
+    CHECK_EQ(app_tile_own("XARA.BIN"), 0);
     CHECK(app_tile_at(-1) == 0);
     CHECK(app_tile(P_NONE) == 0);
     CHECK(app_tile(P_DIGI) == 0);

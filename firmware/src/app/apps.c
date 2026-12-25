@@ -1,6 +1,7 @@
 /* MENU > DIGITAL > APPS: the card's side and the way back; see apps.h */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "app_tiles.h"
 #include "apps.h"
 #include "board.h"
 #include "errors.h"
@@ -213,7 +214,7 @@ static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 {
     struct scan_ctx *c = ctx;
 
-    if (is_dir || !is_bin(name) || c->n >= APPS_MAX)
+    if (is_dir || !is_bin(name) || c->n >= APPS_MAX || app_tile_own(name))
         return;
     memcpy(c->names[c->n], name, strlen(name) + 1);
     c->sizes[c->n++] = size;

@@ -1,3 +1,7 @@
 # The card apps' words: a key that starts with PREFIX_ is the app's alone,
 # and is left out of ShackBox's own table (tools/lang.py gen: a page moved
 # to the card takes its words with it). An app links them all. PREFIX_ APP
+NAVTEX_ NAVTEX
+ACARS_ ACARS
+FOX_ FOX
+SAT_ SAT

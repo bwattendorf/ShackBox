@@ -1,6 +1,7 @@
 /* The tiles that are card apps: see app_tiles.h */
 #include "app_tiles.h"
 #include "lang.h"
+#include "lib.h"
 #include "menu_nav.h"
 #include "sd_paths.h"
 
@@ -24,6 +25,16 @@ const struct app_tile *app_tile(int page)
     for (int i = 0; (t = app_tile_at(i)); i++)
         if (t->page == page)
             return t;
+    return 0;
+}
+
+int app_tile_own(const char *file)
+{
+    const struct app_tile *t;
+
+    for (int i = 0; (t = app_tile_at(i)); i++)
+        if (!t->about && !strcmp(t->file, file))
+            return 1;
     return 0;
 }
 

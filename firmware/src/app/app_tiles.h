@@ -17,6 +17,9 @@ struct app_tile {
 /* @page's line, 0 if the page is ShackBox's own */
 const struct app_tile *app_tile(int page);
 const struct app_tile *app_tile_at(int i);  /* the i-th line, 0 past the last */
+/* 1 if @file is a page moved to the card, started by its tile alone: the
+ * APPS list leaves it out (its whole-file check would be waited for) */
+int app_tile_own(const char *file);
 /* the page number to hand over for @page, opened from MENU page @via (0
  * the DIGITAL list): where EXIT comes back to (app_tile_back) */
 int app_tile_from(int page, int via);

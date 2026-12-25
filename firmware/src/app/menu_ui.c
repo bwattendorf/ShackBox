@@ -2844,6 +2844,10 @@ int menu_ui_input(const struct input_event *e)
         preset_ui_dial(e->value);       /* MULTI: the preset picked */
         return 1;
     }
+    if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_APPS) {
+        apps_ui_dial(e->value);         /* MULTI: the app picked */
+        return 1;
+    }
     if (e->type == INPUT_DIAL && e->id == DIAL_MULTI && pg.at == P_VMEM) {
         vmem_ui_dial(e->value);         /* MULTI: the memory picked */
         return 1;

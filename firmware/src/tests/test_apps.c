@@ -65,7 +65,7 @@ int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, 
 int fat_done(int r) { return r; }
 
 /* ---- the pretend card: \IC-705 is cluster 2, its APPS folder 3 */
-#define FILES 6
+#define FILES 10
 #define BIG   (512 + 10000)
 static struct {
     const char *name;
@@ -198,6 +198,26 @@ static void card_reset(void)
     memset(&s, 0, sizeof s);
     memset(&fake_ram, 0, sizeof fake_ram);
     ran = 0;
+}
+
+/* app_tiles.c's: the pages that are apps, started by their tiles */
+int app_tile_own(const char *file) { return !strcmp(file, "NAVTEX.BIN"); }
+
+static void test_many(void)
+{
+    static const char *const names[] = { "A1.BIN", "NAVTEX.BIN", "A2.BIN", "A3.BIN", "A4.BIN", "A5.BIN", "A6.BIN",
+                                         "A7.BIN", "A8.BIN", "A9.BIN" };
+    struct apps_entry e[APPS_MAX];
+
+    card_reset();
+    for (int i = 0; i < 10; i++)
+        make(i, names[i], "X", 10, 0);
+    n_files = 10;
+    apps_scan();
+    apps_card_poll();
+    CHECK_EQ(apps_list(e, APPS_MAX), 9);                /* more than eight; a page's own app left out */
+    CHECK_STR(e[1].file, "A2.BIN");
+    CHECK_STR(e[8].file, "A9.BIN");
 }
 
 static void test_list(void)
@@ -514,6 +534,7 @@ int main(void)
 {
     test_icons();
     test_list();
+    test_many();
     test_start();
     test_back();
     test_launch_in();
