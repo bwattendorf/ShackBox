@@ -35,6 +35,8 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 | D-STAR reflectors (XLX, XRF, REF, DCS) | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | YSF and FCS reflectors | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | M17 reflectors (M17 Project) | Hotspot links | Own call | OFF | Courtesy | Not sent |
+| P25 reflectors | Hotspot links (monitor only, no RF relay, not decoded) | Own call | OFF | Courtesy | Not sent |
+| NXDN reflectors | Hotspot links (monitor only, no RF relay, not decoded) | Own call, talk group | OFF | Courtesy | Not sent |
 | DVRef (dvref.com) | Reflector and room lists, cached on the card | Nothing personal | OFF | Not needed | Allowed by its AUP and CC BY 4.0 (Bruce read it 2026-12-23); credited; at most once per list every 6 hours |
 | QRZ.com (XML) | Callsign look-ups on the station page (not built: needs #108) | Each user's own QRZ login | OFF | Courtesy | Not sent |
 | HamQTH | Callsign look-ups on the station page (not built: needs #108) | Each user's own HamQTH login | OFF | Courtesy | Not sent |
