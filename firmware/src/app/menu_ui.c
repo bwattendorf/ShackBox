@@ -136,6 +136,7 @@ enum icon {
     I_WLGW,                             /* WL GW: a mast and a letter (DV GW has the cloud) */
     I_DIGITAL,                          /* MENU 2's DIGITAL: bits (PRESETS has the stacked cards) */
     I_JS8,                              /* JS8: a chat bubble */
+    I_CODEPLUG,                         /* CODE PLUG: a plug and its channels (RPT DIR has the mast) */
     /* the APPS list's own (menu_ui_app_icon) */
     I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
     I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
@@ -243,6 +244,14 @@ static void draw_digi_icon(enum icon ic)
         arc(19, 15, 6, 0, 180, 2);
         arc(32, 15, 6, 0, 180, 2);
         ln(26, 4, 26, 26, 1);
+        break;
+    case I_CODEPLUG:                    /* a plug on its cord, the channels it brings */
+        ln(2, 10, 8, 10, 2);
+        ln(2, 18, 8, 18, 2);
+        rect(8, 6, 9, 17, 3, 1);
+        ln(17, 14, 23, 14, 2);
+        for (int i = 0; i < 3; i++)
+            ln(26, 6 + i * 8, 38, 6 + i * 8, 2);
         break;
     case I_JS8:                         /* a chat bubble, three tones stepping inside */
         rect(2, 2, 36, 20, 4, 0);
@@ -1594,7 +1603,7 @@ static enum icon digi_icon(enum page p)
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
-    case P_CODEPLUG: return I_TOWER;
+    case P_CODEPLUG: return I_CODEPLUG;
     case P_PRESETS: return I_PRESET;
     case P_WEATHER: return I_CLOUD;
     case P_CONTEST: return I_CUP;
