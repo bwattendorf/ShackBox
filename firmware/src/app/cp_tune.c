@@ -634,8 +634,12 @@ static void left(void)
     given_up = failed && home.off;
     off_now = given_up ? !still_home() : vfo_on && (tx_guard_cp_away() || failed);
     taskEXIT_CRITICAL();
-    if (!off_now)
+    if (!off_now) {
+        if (!vfo_on && !given_up)
+            tx_guard_cp_left();         /* his settings are in already: the channel left behind goes too. Else they
+                                           are not back, and it stays until they are */
         return;
+    }
     if (given_up && (!vfo_on || (cur.ch && radio.hz == cur.rx_hz))) {
         if (!vfo_on)
             cp_tune_forget();           /* on the VFO, its settings in */
@@ -659,6 +663,8 @@ static void left(void)
         radio_filter(f);                /* the DSP's too */
     else
         radio_mode_keep(RADIO_FM, f, -1);
+    tx_guard_cp_left();                 /* they are back: the channel goes, whatever was asked meanwhile (nothing
+                                           if the radio is on it: the one before a refused pick) */
     if (failed)
         end_failed();
     off_now = 0;

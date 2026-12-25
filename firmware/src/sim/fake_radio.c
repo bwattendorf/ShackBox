@@ -736,7 +736,6 @@ static void cp_poll(void)
 {
     if ((tx_guard_cp_away() || tx_guard_cp_failed()) && radio_cp_leave) {
         radio_cp_leave();
-        tx_guard_cp_left();
     }
     if (radio_cp_hand) {
         radio_cp_hand = 0;
