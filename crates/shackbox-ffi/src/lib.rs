@@ -42,6 +42,7 @@ pub mod heard_if;
 pub mod iax2_if;
 pub mod logsync_if;
 pub mod morse_if;
+pub mod mqtt_if;
 pub mod msk144_if;
 pub mod p25p2_if;
 pub mod p25t_if;

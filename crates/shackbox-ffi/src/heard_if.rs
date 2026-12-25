@@ -245,3 +245,84 @@ pub unsafe extern "C" fn sbx_heard_parse_psk(
     let _ = psk::parse(body, &mut c);
     i32::try_from(c.len()).unwrap_or(i32::MAX)
 }
+
+/// Build the MQTT topic filter the firmware subscribes to on
+/// `mqtt.pskreporter.info` to be told who heard `call`
+/// (`pskr/filter/v2/+/+/CALL/#`, the call normalised and any `/` shown as
+/// `.`). Writes it into `out` (`out_cap` bytes, not NUL-terminated) and
+/// returns its length, or a negative error.
+///
+/// # Safety
+/// `call` is `call_len` readable bytes; `out` has room for `out_cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_heard_mqtt_topic(
+    call: *const u8,
+    call_len: u32,
+    out: *mut u8,
+    out_cap: u32,
+) -> i32 {
+    // SAFETY: as the caller promises.
+    let (Some(call), Some(out)) = (unsafe { in_bytes(call, call_len) }, unsafe {
+        out_bytes(out, out_cap)
+    }) else {
+        return SBX_HEARD_BAD_ARG;
+    };
+    match heardmap::mqtt::subscribe_topic(call, out) {
+        Some(n) => i32::try_from(n).unwrap_or(SBX_HEARD_TOO_SMALL),
+        // Either the call is not a plain callsign or the buffer is too
+        // small; tell the two apart with a throwaway large buffer.
+        None => {
+            let mut scratch = [0u8; 64];
+            if heardmap::mqtt::subscribe_topic(call, &mut scratch).is_some() {
+                SBX_HEARD_TOO_SMALL
+            } else {
+                SBX_HEARD_BAD_CALL
+            }
+        }
+    }
+}
+
+/// Parse one MQTT spot from `mqtt.pskreporter.info` (its `topic` and flat
+/// JSON `payload`, as [`sbx_heard_parse_psk`] takes a whole XML answer)
+/// into `out`. Returns the number of spots placed (0 or 1) or a negative
+/// error. Spots carry `SBX_HEARD_SRC_PSKREPORTER` (the MQTT feed is the
+/// same service, a different transport).
+///
+/// # Safety
+/// `topic`/`payload` are their lengths of readable bytes (either may be
+/// NULL only with a 0 length); `out` has room for `out_cap` spots.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn sbx_heard_parse_mqtt(
+    topic: *const u8,
+    topic_len: u32,
+    payload: *const u8,
+    payload_len: u32,
+    own_lat_e6: i32,
+    own_lon_e6: i32,
+    now_utc: i64,
+    max_age_s: u32,
+    out: *mut c_void,
+    out_cap: u32,
+) -> i32 {
+    // An empty topic or payload (NULL with length 0) is read as empty, not
+    // an error; a non-NULL pointer must carry its bytes.
+    let topic = if topic.is_null() && topic_len == 0 {
+        Some(&[][..])
+    } else {
+        unsafe { in_bytes(topic, topic_len) }
+    };
+    let payload = if payload.is_null() && payload_len == 0 {
+        Some(&[][..])
+    } else {
+        unsafe { in_bytes(payload, payload_len) }
+    };
+    let (Some(topic), Some(payload), Some(out)) =
+        (topic, payload, unsafe { spots_out(out, out_cap) })
+    else {
+        return SBX_HEARD_BAD_ARG;
+    };
+    let mut c = Collector::new(out, own_lat_e6, own_lon_e6, now_utc, max_age_s);
+    let _ = heardmap::mqtt::parse(topic, payload, &mut c);
+    i32::try_from(c.len()).unwrap_or(i32::MAX)
+}
