@@ -483,8 +483,8 @@ group, the D-STAR route): a change for now, on that channel. It is what a
 key-up sends from then on, it is saved in no file, and it is gone at the
 next pick or when the channel is left. In another mode the channel keeps
 its own shift. SIMPLEX by hand is talk around: transmit on the channel's
-receive frequency (picked again after a pick that failed, it is not kept:
-the channel's shift is back). DUP the other way, SPLIT and dTX are no part
+receive frequency; after a pick that fails the channel is back with its own
+shift. DUP the other way, SPLIT and dTX are no part
 of a channel: a key-up with one of them is refused. REV does nothing on a
 channel; XFC held listens on the input. **A receive-only channel stays
 receive only, and the transmit rule stays, whatever is changed.**
