@@ -36,6 +36,28 @@ getting our code ready for a radio with two receivers.
   study is on hold (his decision, 2026-12-21). Do not ask for it or build on
   guesses about it.
 
+## Added by Bruce, 2026-12-24: notes and other projects
+
+- Read docs/ports/FIRMWARE_NOTES.md first: what we already know about this
+  radio's firmware, and where our tools are. Keep it up to date.
+- **Search for other projects building custom firmware**, into
+  docs/ports/CUSTOM_FIRMWARE_PROJECTS.md: for this radio, for its Icom family
+  (IC-705, IC-7100, IC-7300, IC-7300MK2, IC-7610, IC-905, IC-9700, IC-7110),
+  and for other makers' radios where the method could help (for example the
+  open firmware projects for DMR handhelds and small HF sets). Search GitHub,
+  GitLab, Codeberg, forums, groups, conference talks and blogs, in Japanese,
+  Polish, German, Russian and Chinese as well as English.
+- One row each: name, link, radio, what it does, proven on a real radio or
+  not, how it gets onto the radio, how it goes back to stock, last activity,
+  **licence**, and what we could use.
+- Check the licence before opening any source. GPL, LGPL, AGPL or no licence:
+  use only the project's public description, and never read its code. MIT,
+  BSD and Apache: may be read, and are listed in docs/PROVENANCE.md if used.
+- Include projects that failed or were stopped, and why (signing, bricked
+  radios, legal letters).
+- List the projects worth contacting, with a suggested question for each.
+  Bruce sends any message himself.
+
 ## Part 1: research, into docs/ports/IC7110.md
 
 1. **What has changed since 2026-12-21:** has it shipped, where; new firmware
