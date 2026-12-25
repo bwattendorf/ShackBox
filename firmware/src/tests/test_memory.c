@@ -266,9 +266,64 @@ static void test_card_config(void)
     CHECK_EQ(memory_get(3, &out), 1);
 }
 
+/* MEMORY.CSV's one cross-version change: beta.4 added the "FreeDV" mode
+ * name (RADIO_FDV). A beta.0..beta.3 file (the modes LSB..NXDN) loads
+ * unchanged; beta.4 parses the new "FreeDV" name too. The other way, an
+ * older build (no "FreeDV") treats that mode as an unknown name and skips
+ * the channel, keeping the rest of the file and never crashing: the same
+ * path as any unknown mode (memory_parse_mode returns -1). */
+static void test_upgrade(void)
+{
+    int bad = -1;
+    int n;
+
+    /* a file an older version wrote (every mode name that existed before
+     * beta.4), loaded by beta.4: all parse, in order, mode kept */
+    n = memory_parse("CH,FREQUENCY,MODE,NAME\r\n"
+                     "1,1.840,LSB,a\r\n"
+                     "2,14.074,USB,b\r\n"
+                     "3,7.030,CW,c\r\n"
+                     "4,7.030,CW-R,d\r\n"
+                     "5,14.083,RTTY,e\r\n"
+                     "6,1.000,AM,f\r\n"
+                     "7,146.52,FM,g\r\n"
+                     "8,101.1,WFM,h\r\n"
+                     "9,145.0,DV,i\r\n"
+                     "10,441.0,DMR,j\r\n"
+                     "11,146.0,YSF,k\r\n"
+                     "12,440.0,P25,l\r\n"
+                     "13,433.0,M17,m\r\n"
+                     "14,445.0,NXDN-N,n\r\n"
+                     "15,445.0,NXDN,o\r\n", got, &bad);
+    CHECK_EQ(n, 15);
+    CHECK_EQ(bad, 0);
+    CHECK_EQ(got[0].mode, RADIO_LSB);
+    CHECK_EQ(got[1].mode, RADIO_USB);
+    CHECK_EQ(got[13].mode, RADIO_NXDN48);
+    CHECK_EQ(got[14].mode, RADIO_NXDN96);
+
+    /* beta.4's new name parses to the new mode; older names still do */
+    CHECK_EQ(memory_parse_mode("FreeDV"), RADIO_FDV);
+    CHECK_EQ(memory_parse_mode("freedv"), RADIO_FDV);
+    CHECK_EQ(memory_parse_mode("LSB"), RADIO_LSB);
+
+    /* the reverse: a beta.4 file whose first channel is in the new mode,
+     * read by a build that does not know the name. memory_parse_mode
+     * returns -1 for any name not in its table, so such a channel is a bad
+     * line and skipped while the rest load. Shown here with a name no
+     * build knows, the same mechanism a pre-beta.4 build hits on "FreeDV" */
+    n = memory_parse("1,14.236,NEWMODE,lost\r\n"
+                     "2,14.074,USB,kept\r\n", got, &bad);
+    CHECK_EQ(n, 1);                      /* only the known-mode channel */
+    CHECK_EQ(bad, 1);                    /* the unknown-mode line counted bad, not a crash */
+    CHECK_EQ(got[1].mode, RADIO_USB);
+    CHECK(host_same(got[1].name, "kept"));
+}
+
 int main(void)
 {
     test_parse();
+    test_upgrade();
     test_fields();
     test_round_trip();
     test_card();
