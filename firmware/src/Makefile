@@ -652,6 +652,9 @@ export TEST_SRC_transfer := lib/app_image.c app/sha256.c
 # test_cert_recv: the certificate web upload window and its RAM buffer
 TESTS += cert_recv
 export TEST_SRC_cert_recv := wifi/cert_recv.c
+# test_cert_logic: the LOG SEND certificate screens' decisions
+TESTS += cert_logic
+export TEST_SRC_cert_logic := app/cert_logic.c -I../../crates/shackbox-ffi/include
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
