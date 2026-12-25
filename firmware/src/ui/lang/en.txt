@@ -2880,3 +2880,23 @@ NAV_DIGI_HAMCLOCK=HAMCLOCK
 NAV_DIGI_HAMCLOCK_WHAT=world map, propagation and DX (card app)
 NAV_DIGI_FREEDV=FREEDV
 NAV_DIGI_FREEDV_WHAT=digital voice on HF (card app); send TX-locked
+NAV_DIGI_PACKET=PACKET
+NAV_DIGI_PACKET_WHAT=1200/9600 AX.25, FX.25, IL2P monitor (card app)
+
+# src/apps/packet (PACKET.BIN): the packet monitor
+PKT_MON=MON
+PKT_LINKS=LINKS
+PKT_1200=1200
+PKT_9600=9600
+PKT_FILTER=FLT
+PKT_CLEAR=CLR
+PKT_FILTER_TITLE=CALL TO SHOW (empty: all)
+PKT_NONE_YET=No frames yet
+PKT_NO_LINKS=No links heard
+PKT_LEGAL=Receive only; transmit is refused here.
+PKT_STATUS=%s baud  %lu frames  %s
+PKT_9600_NOTE=9600 needs a wide discriminator (not yet)
+PKT_ST_LINKING=linking
+PKT_ST_UP=up
+PKT_ST_CLOSING=closing
+PKT_ST_DOWN=down
