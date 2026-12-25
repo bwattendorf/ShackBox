@@ -16,8 +16,12 @@ unsigned setup_wiz_steps(const struct setup_have *h)
     char call[STATION_CALL_MAX + 1], grid[STATION_GRID_LEN + 1];
     unsigned steps = SW_ALWAYS;
 
+    if (h->lang_avail)
+        steps |= SW_BIT(SW_LANG);
     if (station_call(h->call, call, sizeof call) || station_grid(h->grid, grid))
         steps |= SW_BIT(SW_STATION);
+    if (h->clock_manual)
+        steps |= SW_BIT(SW_CLOCK);
     if (!h->wifi_net)
         steps |= SW_BIT(SW_WIFI);
     return steps;
