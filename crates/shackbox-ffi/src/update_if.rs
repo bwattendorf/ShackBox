@@ -4,7 +4,7 @@
 //! The firmware fetches the manifest and the files and does the card
 //! actions; this decides and checks. Integers and pointers only; one task.
 //!
-//! The planner (about 5.5 kB) is kept in memory the caller lends (from its
+//! The planner (about 7 kB) is kept in memory the caller lends (from its
 //! heap while the update page is open, say), not in a static:
 //! `sbx_upd_work_size`, `sbx_upd_work_init`, the `*_in` calls on that
 //! memory, `sbx_upd_work_done` (see `work.rs`). A program that calls only
@@ -133,7 +133,7 @@ pub struct SbxUpdInfo {
     pub label: [u8; 36],
 }
 
-/// Bytes the caller must lend for the update state (about 5.5 kB).
+/// Bytes the caller must lend for the update state (about 7 kB).
 #[no_mangle]
 pub extern "C" fn sbx_upd_work_size() -> u32 {
     work::size::<Upd>()
@@ -179,7 +179,7 @@ pub unsafe extern "C" fn sbx_upd_work_done(work: *mut c_void) {
 /// number and channel (0 release, 1 beta); the daily automatic check
 /// switch (OFF by default); `model`/`model_len` this build's radio model
 /// (e.g. "IC-705"), so a release signed for another model is refused (M1).
-/// 0, or -10.
+/// 0, or -10 (also for a model name over 16 bytes: refused, not cut).
 ///
 /// # Safety
 /// `work` as for `sbx_upd_work_done`; `keys` points to `nkeys * 32` bytes;
@@ -206,6 +206,9 @@ pub unsafe extern "C" fn sbx_upd_init_in(
     let Some(md) = (unsafe { bytes(model, model_len) }) else {
         return E_ARG;
     };
+    if md.len() > update::manifest::MODEL_MAX {
+        return E_ARG;
+    }
     let mut k = [[0u8; 32]; update::manifest::MAX_KEYS];
     // SAFETY: as documented.
     let src = unsafe { core::slice::from_raw_parts(keys, nkeys as usize * 32) };
@@ -478,6 +481,10 @@ pub unsafe extern "C" fn sbx_upd_next_in(
         Kind::SavePending => 6,
         Kind::Restart => 7,
         Kind::Verify => 8,
+        Kind::Hash => 9,
+        Kind::Ours => 10,
+        Kind::SaveKept => 11,
+        Kind::Copy => 12,
     };
     let mut x = SbxUpdAction {
         kind,
@@ -583,7 +590,7 @@ pub unsafe extern "C" fn sbx_upd_download_failed_in(work: *mut c_void) -> i32 {
     res(s, r)
 }
 
-/// Bytes read back from the card for a SBX_UPD_VERIFY action (H2).
+/// Bytes read from the card for a SBX_UPD_VERIFY or SBX_UPD_HASH action.
 ///
 /// # Safety
 /// `work` as for `sbx_upd_work_done`; `d` points to `len` bytes.
@@ -604,7 +611,8 @@ pub unsafe extern "C" fn sbx_upd_verify_data_in(work: *mut c_void, d: *const u8,
     res(s, r)
 }
 
-/// 1 while the card read-back of a SBX_UPD_VERIFY action is still wanted.
+/// 1 while the card read-back of a SBX_UPD_VERIFY or SBX_UPD_HASH action is
+/// still wanted.
 ///
 /// # Safety
 /// `work` as for `sbx_upd_work_done`.
@@ -635,8 +643,8 @@ pub unsafe extern "C" fn sbx_upd_verify_end_in(work: *mut c_void) -> i32 {
     res(s, r)
 }
 
-/// The card file could not be read for a SBX_UPD_VERIFY action: the same
-/// as a mismatch.
+/// The card file could not be read for a SBX_UPD_VERIFY action (the same
+/// as a mismatch), a SBX_UPD_HASH or a SBX_UPD_OURS.
 ///
 /// # Safety
 /// `work` as for `sbx_upd_work_done`.
@@ -650,6 +658,88 @@ pub unsafe extern "C" fn sbx_upd_verify_failed_in(work: *mut c_void) -> i32 {
         return E_ARG;
     };
     let r = p.verify_failed();
+    res(s, r)
+}
+
+/// There is no file at a SBX_UPD_HASH action's path.
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_verify_missing_in(work: *mut c_void) -> i32 {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    let r = p.verify_missing();
+    res(s, r)
+}
+
+/// The text a SBX_UPD_SAVE_KEPT action writes, into `out` (`cap` bytes;
+/// SBX_UPD_KEPT_MAX is enough): its length, or -10.
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`; `out` points to `cap` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_kept_text_in(work: *mut c_void, out: *mut u8, cap: u32) -> i32 {
+    // SAFETY: as documented.
+    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_ref()) else {
+        return E_ARG;
+    };
+    if out.is_null() {
+        return E_ARG;
+    }
+    // SAFETY: as documented.
+    let out = unsafe { core::slice::from_raw_parts_mut(out, cap as usize) };
+    p.kept_text(out)
+        .and_then(|n| i32::try_from(n).ok())
+        .unwrap_or(E_ARG)
+}
+
+/// The card's KEPT.TXT, before `sbx_upd_rollback_in`,
+/// `sbx_upd_trial_rollback_in` or `sbx_upd_recover_in`. 1 taken, 0 not a
+/// whole one (not used), -10.
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`; `t` points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_set_kept_in(work: *mut c_void, t: *const u8, len: u32) -> i32 {
+    // SAFETY: as documented.
+    let Some(p) = (unsafe { g(work) }).and_then(|s| s.planner.as_mut()) else {
+        return E_ARG;
+    };
+    // SAFETY: as documented.
+    let Some(t) = (unsafe { bytes(t, len) }) else {
+        return E_ARG;
+    };
+    i32::from(p.set_kept(t))
+}
+
+/// At a start with TRIAL.TXT (its bytes) on the card: are APP.BIN and
+/// DSPPROG.BIN still that release's? Run the actions; then
+/// `sbx_upd_reason_in` is 0 yes, 9 no (the owner replaced them: the marks
+/// dropped, the files left), 6 a card error. 0, -1, -10, or a manifest
+/// error.
+///
+/// # Safety
+/// `work` as for `sbx_upd_work_done`; `m` points to `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_trial_check_in(work: *mut c_void, m: *const u8, len: u32) -> i32 {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    // SAFETY: as documented.
+    let Some(m) = (unsafe { bytes(m, len) }) else {
+        return E_ARG;
+    };
+    let r = p.trial_check(m);
     res(s, r)
 }
 
@@ -670,12 +760,41 @@ pub unsafe extern "C" fn sbx_upd_abort_in(work: *mut c_void) -> i32 {
     res(s, r)
 }
 
+/// # Safety
+/// As for `sbx_upd_rollback_in`.
+unsafe fn go_back(
+    work: *mut c_void,
+    inst: (*const u8, u32),
+    prev: (*const u8, u32),
+    c: Cond,
+    trial: bool,
+) -> i32 {
+    // SAFETY: as documented.
+    let Some(s) = (unsafe { g(work) }) else {
+        return E_ARG;
+    };
+    let Some(p) = s.planner.as_mut() else {
+        return E_ARG;
+    };
+    // SAFETY: as documented.
+    let (i, v) = unsafe { (bytes(inst.0, inst.1), bytes(prev.0, prev.1)) };
+    let Some(i) = i else { return -8 };
+    let v = v.unwrap_or(&[]);
+    let r = if trial {
+        p.trial_rollback(i, v, c)
+    } else {
+        p.rollback(i, v, c)
+    };
+    res(s, r)
+}
+
 /// Go back to the previous release: the card's INSTALLD.TXT and
-/// PREVIOUS.TXT. 0, or -1, -6, -7, -8.
+/// PREVIOUS.TXT (or NULL: then KEPT.TXT must have been given to
+/// `sbx_upd_set_kept_in`). 0, or -1, -6, -7, -8, -11.
 ///
 /// # Safety
-/// `work` as for `sbx_upd_work_done`; the pointers point to `ilen` and
-/// `plen` bytes.
+/// `work` as for `sbx_upd_work_done`; the pointers are NULL or point to
+/// `ilen` and `plen` bytes.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_upd_rollback_in(
     work: *mut c_void,
@@ -686,19 +805,29 @@ pub unsafe extern "C" fn sbx_upd_rollback_in(
     battery_ok: i32,
     transmitting: i32,
 ) -> i32 {
+    let c = cond(battery_ok, transmitting);
     // SAFETY: as documented.
-    let Some(s) = (unsafe { g(work) }) else {
-        return E_ARG;
-    };
-    let Some(p) = s.planner.as_mut() else {
-        return E_ARG;
-    };
+    unsafe { go_back(work, (inst, ilen), (prev, plen), c, false) }
+}
+
+/// The same, by itself: the release on trial did not start well. Files
+/// the owner has replaced by hand since are left.
+///
+/// # Safety
+/// As for `sbx_upd_rollback_in`.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_upd_trial_rollback_in(
+    work: *mut c_void,
+    inst: *const u8,
+    ilen: u32,
+    prev: *const u8,
+    plen: u32,
+    battery_ok: i32,
+    transmitting: i32,
+) -> i32 {
+    let c = cond(battery_ok, transmitting);
     // SAFETY: as documented.
-    let (Some(i), Some(v)) = (unsafe { bytes(inst, ilen) }, unsafe { bytes(prev, plen) }) else {
-        return -8;
-    };
-    let r = p.rollback(i, v, cond(battery_ok, transmitting));
-    res(s, r)
+    unsafe { go_back(work, (inst, ilen), (prev, plen), c, true) }
 }
 
 /// At start, when PENDING.TXT is on the card: undo the cut-off swap.
@@ -756,7 +885,8 @@ pub unsafe extern "C" fn sbx_upd_state_in(work: *mut c_void) -> i32 {
 }
 
 /// 0 none, 1 bad hash, 2 too long, 3 cut, 4 low battery, 5 transmitting,
-/// 6 card error, 7 aborted, 8 not restorable.
+/// 6 card error, 7 aborted, 8 not restorable, 9 the owner replaced the
+/// files by hand (left as they are).
 ///
 /// # Safety
 /// `work` as for `sbx_upd_work_done`.
@@ -775,6 +905,7 @@ pub unsafe extern "C" fn sbx_upd_reason_in(work: *mut c_void) -> i32 {
             Reason::CardError => 6,
             Reason::Aborted => 7,
             Reason::NotRestorable => 8,
+            Reason::Replaced => 9,
         })
 }
 

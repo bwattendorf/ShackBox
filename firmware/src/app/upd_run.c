@@ -26,6 +26,11 @@ static volatile int asked_op, asked_consent;
 static uint8_t *work;
 static struct upd_net net;
 static uint32_t trial_watch;            /* H1: ms when a core install's trial boot was kept (0 none) */
+static uint32_t proof_at;               /* ... when the tasks' turns were noted (0 not yet) */
+static uint32_t proof[UPD_ALIVE_N];
+static volatile uint32_t turns[UPD_ALIVE_N];
+static int trial_counted;               /* this start is on the card as one that has not ended well */
+static int restarting;                  /* asked for by the job just run */
 
 uint32_t upd_run_seq(void)
 {
@@ -70,9 +75,18 @@ static uint32_t utc_now(void)
     return track_unix(y, mo, d, hh, mm, ss);
 }
 
+static struct {
+    volatile int busy;
+    int op, consent, result;
+} job;
+
 static int battery_ok(void *ctx)
 {
     (void)ctx;
+    /* the start's own rollback comes before the first reading (-1): it is
+       as safe against a power cut as the recovery, which asks no battery */
+    if (job.op == UPR_TRIAL && radio_vd_mv < 0)
+        return 1;
     return radio_vd_mv >= BATT_CLEAR_MV;
 }
 
@@ -87,6 +101,7 @@ static void restart(void *ctx)
 {
     (void)ctx;
     LOGI("the card is changed: restarting");
+    restarting = 1;
     remote_task_restart();              /* the remote task does it once this job is over */
 }
 
@@ -126,6 +141,8 @@ static int open_work(void)
         return 0;
     if (UPD_NKEYS < 1)
         return UPD_E_ARG;               /* no release key built in: nothing would be accepted */
+    if (upd_in_use())
+        return UPD_E_STATE;             /* the console's "update" has a release open */
     if (need > n)
         n = need;
     if (n > 320 * 1024u)
@@ -155,11 +172,6 @@ static void close_work(int keep)
 
 /* ------------------------------------------------------------ the task */
 
-static struct {
-    volatile int busy;
-    int op, consent, result;
-} job;
-
 static void net_task(void *arg)
 {
     (void)arg;
@@ -180,9 +192,6 @@ static void net_task(void *arg)
         break;
     case UPR_TRIAL:
         job.result = upd_trial_boot(UPD_TRIAL_BOOTS);
-        break;
-    case UPR_CONFIRM:
-        job.result = upd_confirm();
         break;
     default:
         job.result = upd_recover();
@@ -302,56 +311,102 @@ void upd_run_poll(void)
     taskEXIT_CRITICAL();
 }
 
+/* one of the start's jobs, with the work memory only for it */
+static int start_job(int op, int *by_hand)
+{
+    int r = open_work();
+
+    if (r)
+        return r;
+    r = run_job(op, 0);
+    *by_hand = upd_reason() == 9;       /* the owner's own files are there: left */
+    close_work(0);
+    return r;
+}
+
 void upd_run_start(void)
 {
-    int r = 0, need_rec = upd_recovery_needed(), trial = 0;
+    int r = 0, by_hand = 0, mended = 0, start_err = 0, trial_err = 0;
 
-    if (!need_rec)
-        trial = upd_trial_needed();     /* H1: a committed core install awaiting its first good boot */
-    if (!need_rec && !trial)
-        return;                         /* nothing to mend, nothing on trial */
-    if (need_rec)
+    restarting = trial_counted = 0;
+    trial_watch = proof_at = 0;
+    if (upd_recovery_needed()) {
         LOGW("an update was cut off: mending the card");
-    if ((r = open_work()) == 0) {
-        r = run_job(need_rec ? UPR_RECOVER : UPR_TRIAL, 0);
-        close_work(0);
+        r = start_job(UPR_RECOVER, &by_hand);
+        mended = r == 1 && !by_hand;
+        if (r < 0) {
+            start_err = r;
+            LOGE("the cut update could not be done (%d): tried again at the next start", r);
+        }
     }
-    /* trial kept (r == 0, no revert): watch for a good boot to confirm it */
-    if (trial && r == 0) {
-        trial_watch = ms_now();
-        if (!trial_watch)
-            trial_watch = 1;
+    /* H1: a committed core install that has not proved itself yet */
+    if (!start_err && !restarting && upd_trial_needed()) {
+        r = start_job(UPR_TRIAL, &by_hand);
+        if (r < 0) {
+            trial_err = r;
+            LOGE("the trial of the new version: %d; tried again at the next start", r);
+        }
+        if (!restarting && upd_trial_needed()) {
+            trial_counted = 1;          /* a normal end takes the count back, also after a failure */
+            trial_watch = ms_now();     /* and running well confirms it */
+            if (!trial_watch)
+                trial_watch = 1;
+        }
     }
     taskENTER_CRITICAL();
-    st.mended = need_rec && r == 1;
-    st.start_err = r < 0 ? r : 0;
+    st.mended = mended;
+    st.start_err = start_err;
+    st.trial_err = trial_err;
     taskEXIT_CRITICAL();
-    if (r < 0)
-        LOGE("%s could not be done (%d): tried again at the next start",
-             need_rec ? "the cut update" : "the trial revert", r);
+}
+
+void upd_run_alive(int who)
+{
+    turns[who]++;
+}
+
+void upd_run_leaving(void)
+{
+    if (!trial_counted)
+        return;
+    trial_counted = 0;
+    upd_trial_clean_end();
 }
 
 void upd_run_confirm_tick(void)
 {
-    int taken;
+    uint32_t now;
 
     if (!trial_watch)
         return;                         /* nothing on trial this boot */
-    if (ms_now() - trial_watch < UPD_CONFIRM_MS)
-        return;                         /* not up long enough yet */
-    taskENTER_CRITICAL();
-    taken = !st.busy;
-    if (taken)
-        st.busy = 1;                    /* don't clash with a user job */
-    taskEXIT_CRITICAL();
-    if (!taken)
-        return;                         /* try again next turn */
-    if (open_work() == 0) {
-        run_job(UPR_CONFIRM, 0);
-        close_work(0);
+    if (upd_card_changed()) {           /* another version is on the card, waiting for the restart: */
+        trial_watch = 0;                /* the trial there is its own, and not proved by this one */
+        return;
     }
-    trial_watch = 0;                    /* once only */
-    taskENTER_CRITICAL();
-    st.busy = 0;
-    taskEXIT_CRITICAL();
+    now = ms_now();
+    if (now - trial_watch < UPD_CONFIRM_MS)
+        return;                         /* not up long enough yet */
+    if (!proof_at) {
+        for (int i = 0; i < UPD_ALIVE_N; i++)
+            proof[i] = turns[i];
+        proof_at = now ? now : 1;
+        return;
+    }
+    if (now - proof_at < UPD_PROOF_MS)
+        return;
+    proof_at = 0;                       /* from here on the next turn looks afresh */
+    for (int i = 0; i < UPD_ALIVE_N; i++)
+        if (turns[i] == proof[i])
+            return;                     /* the screen or the radio stands still: not proved, still on trial */
+    /* two small files: no work memory, and an offer or a download the page
+       holds stays as it is */
+    if (upd_confirm()) {
+        LOGW("the new version runs well, but the card did not take it: again soon");
+        trial_watch = now - UPD_CONFIRM_MS + UPD_RETRY_MS;
+        if (!trial_watch)
+            trial_watch = 1;
+        return;
+    }
+    trial_watch = 0;
+    trial_counted = 0;                  /* the count went too */
 }

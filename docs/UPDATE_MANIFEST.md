@@ -166,37 +166,31 @@ action at a time and checks every byte; the firmware fetches and writes.
    FAT write-back fault) is caught even though the hash of the received
    bytes passed; a mismatch deletes the temporary files and installs
    nothing.
-4. **Before the swap**: `PREVIOUS.TXT` and the old kept files are deleted,
-   then the signed manifest is saved as `SHACKBOX/UPDATE/PENDING.TXT`
-   (and the card flushed). `PENDING.TXT` on the card means "a swap is in
-   progress".
-5. **Swap**: for each file, the current one is renamed to the kept name
-   (`P` plus two letters: `APP.BIN` -> `APP.PBI`), then the temporary one
-   to the real name.
-   After the renames, each installed file is **re-read from the card**
-   once more and its SHA-256 checked against the signed manifest (H2); a
-   mismatch (a card that lies, a bad rename) rolls back to the old version
-   at once, before the radio restarts into the new build.
+4. **Before the swap**: `PREVIOUS.TXT`, `KEPT.TXT` and the old kept files
+   are deleted. Each file about to be replaced is read, and its size and
+   SHA-256 (or that there was none) are written to
+   `SHACKBOX/UPDATE/KEPT.TXT`: this is the way back, and it is there from a
+   radio's first online update on. Then the signed manifest is saved as
+   `SHACKBOX/UPDATE/PENDING.TXT` (and the card flushed). `PENDING.TXT` on
+   the card means "a swap is in progress".
+5. **Swap**: for each file, the current one is copied to the kept name
+   (`P` plus two letters: `APP.BIN` -> `APP.PBI`), the copy is read back
+   and checked against `KEPT.TXT`, then the temporary one goes over the
+   real name. After the last one, each installed file is **re-read from the
+   card** and its SHA-256 checked against the signed manifest (H2), while
+   `PENDING.TXT` is still there: a mismatch, or a power cut during this
+   check, goes back to the old version.
 6. **Commit**: `INSTALLD.TXT` becomes `PREVIOUS.TXT`; for a **core install**
    (one that replaces `APP.BIN` or `DSPPROG.BIN`) the signed manifest is also
    written as `SHACKBOX/UPDATE/TRIAL.TXT` before the next step, so that
    marker is present whenever `INSTALLD.TXT` is the new release; then
    `PENDING.TXT` becomes `INSTALLD.TXT` (this last rename ends the swap),
-   then restart.
-7. **Trial** (core installs only, H1): after the restart the new build is
-   live but on trial. The firmware counts its boot attempts
-   (`TRYCOUNT.TXT`); once the radio has run cleanly for a while the build is
-   **confirmed** (`sbx_upd_confirm_in` drops `TRIAL.TXT`, keeping the new
-   release and the kept old one for a manual GO BACK). If instead the new
-   build does not start well, after a few un-confirmed boots the firmware
-   **reverts** to the kept old version by itself (the ordinary rollback,
-   which also drops `TRIAL.TXT`). A new build that crashes back to the
-   loader is caught by the boot count; a new build that *hangs* without
-   restarting needs the loader's own trial count and the hardware watchdog
-   (for Bruce; docs/cloud/b4-update-fix.md). BOOT.BIN is never replaced
-   online, so the loader that starts `APP.BIN` is always the known-good one.
+   then restart. A restart asked for while transmitting waits for the end
+   of the transmission.
+7. **Trial** (core installs only, H1): see "The trial" below.
 
-A card error during steps 5 and 6 puts the kept files back at once. A
+A card error during steps 5 and 6 puts the kept files back at once (if that
+fails too, `PENDING.TXT` stays for the next start). A
 power cut anywhere is mended at the next start: if `PENDING.TXT` is
 there, the firmware hands it (and `INSTALLD.TXT`, `PREVIOUS.TXT` if
 there) to `sbx_upd_recover`, which puts every kept file back, removes
@@ -205,15 +199,76 @@ temporary files, mends the two manifests and restarts. When in doubt the
 old version wins. A `PENDING.TXT` that does not verify (cut while being
 saved, so nothing was swapped) is only deleted.
 
-**Rollback** (the operator asks): `INSTALLD.TXT` and `PREVIOUS.TXT` must
-both verify and every kept file must be on the card (checked first; if one
-is missing nothing changes). Then `INSTALLD.TXT` is renamed to
-`PENDING.TXT` and the same putting-back runs, so a power cut during a
-rollback is recovered the same way. Only one previous version is kept.
+**Going back** (GO BACK on the page, `update rollback` on the console, or
+the trial by itself): `INSTALLD.TXT` must verify and be for this radio
+model, and so must `PREVIOUS.TXT` if it is there. What each file was comes
+from `KEPT.TXT` (it names the manifest it belongs to and carries its own
+SHA-256; a damaged one, or another release's, is not used), else from
+`PREVIOUS.TXT`. First every kept file is read and checked; if one is missing
+or damaged, or the card has no room for the largest one, nothing changes.
+Then `INSTALLD.TXT` is renamed to `PENDING.TXT` and, file by file: the kept
+one is checked, copied over the one in place, read back, and only then
+deleted. **The first file that cannot be put back stops it**, before any
+bookkeeping: `PENDING.TXT` stays and the next start goes on from there, as
+after a power cut. Only one previous version is kept.
+
+**The owner's own files.** A start never replaces an `APP.BIN` or
+`DSPPROG.BIN` that the owner copied to the card with a card reader or over
+USB. Before a recovery, before a trial's start is counted and before a
+trial goes back, both are compared with the release and with what it
+replaced. One that is neither, and does not carry the fixed date and time
+the update gives its own files (2025-12-07 07:05:10), is the owner's: all
+files stay as they are, the update's marks (`PENDING.TXT`, `TRIAL.TXT`,
+`TRYCOUNT.TXT`) and temporary files are deleted, and nothing restarts. An
+app or a map of his own stays too while the rest goes back. GO BACK and
+INSTALL, which he touches himself, do replace them.
+
+### The trial
+
+After a core install the new version is live but on trial until it has run
+well. The firmware (`firmware/src/app/upd_run.c`) works like this:
+
+- **What counts.** Each start writes itself down in `TRYCOUNT.TXT` as a
+  start that has not ended well. When the program ends as it should
+  (switched off with POWER, by the auto power-off or by the low battery;
+  restarted; an app started) the count is deleted. A crash, a hang, or the
+  power pulled leaves it. So only bad ends **in a row** add up: switching
+  off soon after the start, however often, never puts a good version back.
+- **Going back.** With three bad ends in a row on the card, the next start
+  puts the old version back and restarts. That start does not wait for the
+  battery's first reading; a battery measured as low puts it off to a later
+  start. If it cannot be done (a kept file damaged, a card error, no room)
+  the count stays, the page says so, and every start tries again.
+- **Confirmed.** Once the radio has been up for 60 s, and the screen's task
+  and the radio's task are then both seen running over 2 s, `TRIAL.TXT` and
+  the count are deleted: the new version is kept, and the old one stays on
+  the card for GO BACK. If either stands still the version is only not
+  confirmed yet; that alone never puts it back. If the card refuses, it is
+  asked again every 10 s. An offer or a download on the page is not touched.
+
+**What the trial does not catch.** `BOOT.BIN` is never replaced online, so
+the loader that starts `APP.BIN` is always the known-good one; but:
+
+- **It needs the owner's hand.** After a crash, or a hang that the watchdog
+  ends, the loader does not start `APP.BIN` again: it waits, with the
+  reason on its screen. Each of the starts above is the owner switching
+  off and on.
+- A crash or a hang **very early**, in the program's own start before
+  `upd_run_start`, is never counted, so nothing goes back. The way out is
+  the old files from a card reader (`APP.PBI` is the old `APP.BIN`).
+- A hang inside `card_ready` **after** `upd_run_start` is counted.
+- A version whose **screen is dark or frozen but which switches off
+  normally** is never confirmed and never put back by itself: GO BACK over
+  the console (`update rollback`), or a card reader.
+- A crash **after it was confirmed** (after about a minute) is not on trial
+  any more: GO BACK.
+- **The power pulled** cannot be told from a hang. A radio run from a supply
+  that is cut at the wall three times in a row, each within a minute of
+  switching on, goes back to the old version.
 
 The tests check these by relation: one bad byte anywhere, a cut or long
 download, a card error at every step, a power cut before every step (and
-during recovery and rollback): the card always ends with one whole
+during recovery, rollback and a trial's own way back): the card always ends with one whole
 release, never a mix, and the user's files are never touched.
 
 ## Not decided or not built
@@ -225,7 +280,8 @@ release, never a mix, and the user's files are never touched.
 - Root certificates on the Wi-Fi chip (#108): then the connection is
   checked too (the signature stays the trust).
 - BOOT.BIN is never updated online (H1): it is installed from the card
-  only, so the loader that starts `APP.BIN` is always known-good. The
-  loader's own trial count and the hardware watchdog (for a new `APP.BIN`
-  that hangs rather than crashes) are left for Bruce
+  only, so the loader that starts `APP.BIN` is always known-good. A trial
+  count in the loader itself and the hardware watchdog would catch the
+  early crash and restart after a hang without the owner ("What the trial
+  does not catch"); both need a new BOOT.BIN and are left for Bruce
   (docs/cloud/b4-update-fix.md "H1").

@@ -2220,6 +2220,7 @@ enum str_id {
     STR_UPD_H_BATTERY,
     STR_UPD_H_MENDED,
     STR_UPD_H_START_ERR,
+    STR_UPD_H_TRIAL_ERR,
     STR_UPD_H_CHECKED,
     STR_UPD_N_NO_WIFI,
     STR_UPD_N_BUSY,
@@ -3276,7 +3277,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2384
+#define STR_N_BASE 2385
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5474,13 +5475,13 @@ enum str_id {
 #define STR_UPD_E_BATTERY_EN "Refused: the battery is low; charge it or connect power"
 #define STR_UPD_E_TX_EN "Refused: Transmit is ON or keyed; turn Transmit OFF first"
 #define STR_UPD_E_NOTHING_BACK_EN "Nothing to go back to: no earlier version is kept"
-#define STR_UPD_E_KEPT_MISSING_EN "Cannot go back: a kept file is missing; nothing changed"
-#define STR_UPD_E_FULL_EN "Not enough room on the card for this update"
+#define STR_UPD_E_KEPT_MISSING_EN "Cannot go back: a kept file is missing or damaged; nothing changed"
+#define STR_UPD_E_FULL_EN "Not enough room on the card; nothing changed"
 #define STR_UPD_E_RECOVER_EN "A cut update is on the card: restart the radio to mend it"
 #define STR_UPD_E_NOMEM_EN "Not enough memory now: close other pages and try again"
 #define STR_UPD_E_NOKEY_EN "This build has no release key: nothing can be accepted"
 #define STR_UPD_E_CARD_EN "Card error %d: nothing installed"
-#define STR_UPD_E_BROKEN_EN "The card may hold a mix of versions: copy it with a card reader"
+#define STR_UPD_E_BROKEN_EN "Card error: restart to try again; if it stays, use a card reader"
 #define STR_UPD_E_OTHER_EN "Stopped (%d): the old version is kept"
 #define STR_UPD_R_HASH_EN "Stopped: a file did not match the signed manifest; old version kept"
 #define STR_UPD_R_LONG_EN "Stopped: a file was longer than the manifest says; old version kept"
@@ -5494,6 +5495,7 @@ enum str_id {
 #define STR_UPD_H_BATTERY_EN "Battery low: charge it or connect power to update"
 #define STR_UPD_H_MENDED_EN "This start mended a cut update: the old version runs"
 #define STR_UPD_H_START_ERR_EN "A cut update could not be mended (%d): copy the card"
+#define STR_UPD_H_TRIAL_ERR_EN "This version kept failing; the old one could not be put back (%d)"
 #define STR_UPD_H_CHECKED_EN "Every file is checked against the signed manifest before install"
 #define STR_UPD_N_NO_WIFI_EN "Wi-Fi is not joined"
 #define STR_UPD_N_BUSY_EN "the Wi-Fi link is in use by another page"
@@ -8762,6 +8764,7 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_H_BATTERY",
     "UPD_H_MENDED",
     "UPD_H_START_ERR",
+    "UPD_H_TRIAL_ERR",
     "UPD_H_CHECKED",
     "UPD_N_NO_WIFI",
     "UPD_N_BUSY",

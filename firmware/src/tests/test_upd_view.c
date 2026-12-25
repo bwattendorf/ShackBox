@@ -180,6 +180,13 @@ static void test_radio(void)
     s.start_err = UPD_E_CARD;
     upd_view_make(&s, &in, &v);
     CHECK(has(v.hint, "could not be mended (-42)"));
+    /* a new version that kept failing, and no way back: said, with why */
+    s.start_err = 0;
+    s.mended = 0;
+    s.trial_err = -30;
+    upd_view_make(&s, &in, &v);
+    CHECK(has(v.hint, "kept failing"));
+    CHECK(has(v.hint, "could not be put back (-30)"));
 }
 
 /* every failure has its own words, and none is a bare "failed" */
@@ -207,7 +214,7 @@ static void test_failures(void)
         { UPD_E_RECOVER, 0, 0, 0, 0, "restart the radio to mend it" },
         { UPD_E_NOMEM, 0, 0, 0, 0, "Not enough memory" },
         { UPD_E_CARD, 0, 0, 0, -5, "Card error -5" },
-        { UPD_E_BROKEN, 0, 0, 0, 0, "copy it with a card reader" },
+        { UPD_E_BROKEN, 0, 0, 0, 0, "restart to try again; if it stays, use a card reader" },
         { UPD_E_FAILED, 1, 0, 0, 0, "did not match the signed manifest" },
         { UPD_E_FAILED, 2, 0, 0, 0, "longer than the manifest" },
         { UPD_E_FAILED, 3, UPN_LOST, 0, 0, "cut (the connection was lost)" },

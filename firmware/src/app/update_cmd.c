@@ -147,6 +147,10 @@ static int open_work(void)
         fail("no release key is built in (app/update_keys.h): nothing would be accepted\n");
         return -1;
     }
+    if (upd_in_use()) {
+        fail("SET > Online Update has a release open: install it there, or restart the radio\n");
+        return -1;
+    }
     if (need > n)
         n = need;
     if (n > 320 * 1024u)

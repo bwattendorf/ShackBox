@@ -1139,6 +1139,10 @@ export TEST_SRC_acars_rx := app/sstv_pic.c $(if $(wildcard $(SBX_MODES_HOST_LIB)
 # the test says it did not run. Manifests signed by tools/upd_testsign.py.
 TESTS += update
 export TEST_SRC_update := -Iwifi app/http_req.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DUPD_NO_LIB)
+# test_upd_run: the same as the radio runs it: app/upd_run.c's starts, its
+# trial of a new version and the page's jobs, over test_update.c's cards
+TESTS += upd_run
+export TEST_SRC_upd_run := -Iwifi tests/host/upd_run_unit.c app/http_req.c $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DUPD_NO_LIB)
 # the contest page's logic and its card, with the screen's words (the
 # contests' names) and pota.c's band names; test_contest with the host
 # build of shackbox-modes (as test_acars_rx), else the simulator's

@@ -57,6 +57,11 @@ STUB(sbx_upd_verify_data_in, void *w, const uint8_t *d, uint32_t l)
 STUB(sbx_upd_is_verifying_in, void *w)
 STUB(sbx_upd_verify_end_in, void *w)
 STUB(sbx_upd_verify_failed_in, void *w)
+STUB(sbx_upd_verify_missing_in, void *w)
+STUB(sbx_upd_kept_text_in, void *w, uint8_t *o, uint32_t c)
+STUB(sbx_upd_set_kept_in, void *w, const uint8_t *t, uint32_t l)
+STUB(sbx_upd_trial_check_in, void *w, const uint8_t *m, uint32_t l)
+STUB(sbx_upd_trial_rollback_in, void *w, const uint8_t *i, uint32_t il, const uint8_t *p, uint32_t pl, int32_t b, int32_t t)
 STUB(sbx_upd_recover_in, void *w, const uint8_t *p, uint32_t pl, const uint8_t *i, uint32_t il, const uint8_t *v, uint32_t vl)
 STUB(sbx_upd_state_in, void *w)
 STUB(sbx_upd_reason_in, void *w)
@@ -74,9 +79,12 @@ static long image_size;
 static long writes;                     /* sd_write calls so far */
 static long cut_at = -1;                /* the power goes at this write: it and all after are lost */
 static long fail_one = -1;              /* this write alone fails */
+static long reads, fail_read = -1;      /* sd_read calls so far; this read alone fails */
 
 int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
+    if (reads++ == fail_read)
+        return E_CARD;
     if (!image || (uint64_t)(sector + count) * 512 > (uint64_t)image_size)
         return E_CARD;
     memcpy(buffer, image + (uint64_t)sector * 512, count * 512);
@@ -155,7 +163,7 @@ static uint32_t free_now(void)
 /* the radio started again: nothing in RAM, the card mounted afresh */
 static void power_on(void)
 {
-    cut_at = fail_one = -1;
+    cut_at = fail_one = fail_read = -1;
     cache_valid = 0;
     dirty = 0;
     hint = 2;
@@ -551,8 +559,20 @@ static void test_names(void)
     CHECK_EQ(a.kind, SBX_UPD_DELETE);
     bookkeeping_path(p, sizeof p, SDP_UPD_PREV);
     CHECK_STR(a.path, p);
-    for (int k = 0; k < 20 && sbx_upd_next_in(u.plan, 1, 0, &a) != SBX_UPD_SAVE_PENDING; k++)
+    for (int k = 0; k < 20 && sbx_upd_next_in(u.plan, 1, 0, &a) != SBX_UPD_SAVE_PENDING; k++) {
+        CHECK(upd_path_allowed(a.path));
+        if (a.kind == SBX_UPD_HASH) {   /* what is about to be replaced: nothing, on this card */
+            CHECK_EQ(sbx_upd_verify_missing_in(u.plan), 0);
+            continue;
+        }
+        if (a.kind == SBX_UPD_SAVE_KEPT) {
+            bookkeeping_path(p, sizeof p, SDP_UPD_KEPT);
+            CHECK_STR(a.path, p);
+            size = 1;
+        }
         sbx_upd_done_in(u.plan, 1);
+    }
+    CHECK_EQ(size, 1);                  /* the way back was written first */
     bookkeeping_path(p, sizeof p, SDP_UPD_PENDING);
     CHECK_STR(a.path, p);
     for (int k = 0; k < 40; k++) {
@@ -565,6 +585,11 @@ static void test_names(void)
         }
         CHECK(kind != SBX_UPD_NONE);
         CHECK(upd_path_allowed(a.path));
+        if (kind == SBX_UPD_VERIFY) {   /* the after-swap re-reads: before the commit */
+            sbx_upd_verify_data_in(u.plan, r2.data[a.index], r2.size[a.index]);
+            CHECK_EQ(sbx_upd_verify_end_in(u.plan), 0);
+            continue;
+        }
         sbx_upd_done_in(u.plan, 1);
     }
 
@@ -968,6 +993,18 @@ static void test_refusals(void)
         make_rel(&big, 3, 9, "test", "beta", 0, bsz);
         serving = &big;
         CHECK_EQ(upd_check(0), 0);      /* a normal release still offers */
+        CHECK_EQ(which_set(&r1, &r2), 1);
+        /* an APP.BIN one byte over what BOOT.BIN can load: offered, and
+         * neither downloaded nor installed */
+        CHECK(upd_file_fits("IC-705/APP.BIN", APP_MAX - APP_MIN));
+        CHECK(!upd_file_fits("IC-705/APP.BIN", APP_MAX - APP_MIN + 1));
+        bsz[0] = APP_MAX - APP_MIN + 1;
+        make_rel(&big, 3, 9, "test", "beta", 0, bsz);
+        writes = 0;
+        CHECK_EQ(upd_check(0), 0);
+        CHECK_EQ(upd_get(0), UPD_E_TOOBIG);
+        CHECK_EQ(upd_install(0), UPD_E_TOOBIG);
+        CHECK_EQ(writes, 0);
         CHECK_EQ(which_set(&r1, &r2), 1);
     }
 
@@ -1573,6 +1610,16 @@ static void test_console(void)
 
     power_on();
     no_faults();
+    /* a session somebody else has open (the page): refused, left as it is */
+    upd_radio_init(1);
+    argv[0] = a0;
+    format(a0, sizeof a0, "check");
+    host_text_clear();
+    CHECK_EQ(cmd_update(1, argv), CMD_OK);
+    CHECK(host_text_has("has a release open"));
+    CHECK_EQ(upd_in_use(), 1);
+    CHECK(work == 0);
+    upd_end();
     memcpy(base, image, image_size);
     {   /* a release copied to \SHACKBOX\UPDATE\IN */
         char p[UPD_PATH + 16];
