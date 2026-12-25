@@ -41,6 +41,16 @@ static int run(int flip, int *seen, int *nseen) {
                 if (sbx_upd_data_in(WORK, buf + off, n, 1, 0)) return -102;
             }
             if (sbx_upd_is_downloading_in(WORK) && sbx_upd_file_end_in(WORK)) return -103;
+        } else if (k == SBX_UPD_VERIFY) {
+            /* Re-read the card file and feed it back for the SHA-256
+             * re-check, before and after the swap (H2). */
+            const uint8_t *src = a.index == 0 ? FILE0 : FILE1;
+            uint32_t len = a.index == 0 ? sizeof FILE0 : sizeof FILE1;
+            for (uint32_t off = 0; off < len && sbx_upd_is_verifying_in(WORK); off += 50) {
+                uint32_t n = len - off < 50 ? len - off : 50;
+                if (sbx_upd_verify_data_in(WORK, src + off, n)) return -106;
+            }
+            if (sbx_upd_is_verifying_in(WORK) && sbx_upd_verify_end_in(WORK)) return -107;
         } else if (sbx_upd_done_in(WORK, 1)) {
             return -104;
         }
@@ -76,13 +86,19 @@ int main(void) {
     sig[10] ^= 1;
     if (sbx_upd_ed25519_verify(pk, (const uint8_t *)"", 0, sig) != 0) return 2;
 
-    if (sbx_upd_init_in(work, TEST_PK, 1, 1, 0, 0)) return 4;
+    if (sbx_upd_init_in(work, TEST_PK, 1, 1, 0, 0, (const uint8_t *)"IC-705", 6)) return 4;
     if (sbx_upd_check_due_in(work, 0)) return 5; /* daily check OFF by default */
 
     uint8_t forged[sizeof MANIFEST];
     memcpy(forged, MANIFEST, sizeof forged);
     forged[20] ^= 1;
     if (sbx_upd_offer_in(work, forged, sizeof forged, 0, 0, 0) != -22) return 6;
+
+    /* A release signed for another radio model is refused (M1): the same
+     * (validly signed) manifest, offered on a build that is not IC-705. */
+    if (sbx_upd_init_in(work, TEST_PK, 1, 1, 0, 0, (const uint8_t *)"IC-7110", 7)) return 39;
+    if (sbx_upd_offer_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 0) != -11) return 40;
+    if (sbx_upd_init_in(work, TEST_PK, 1, 1, 0, 0, (const uint8_t *)"IC-705", 6)) return 41;
 
     if (sbx_upd_offer_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 0) != 0) return 7;
     struct sbx_upd_info info;
@@ -118,7 +134,7 @@ int main(void) {
     if (d != t || t != sizeof FILE0 + sizeof FILE1) return 18;
 
     /* The same release again needs consent. */
-    if (sbx_upd_init_in(work, TEST_PK, 1, 2, 0, 1)) return 19;
+    if (sbx_upd_init_in(work, TEST_PK, 1, 2, 0, 1, (const uint8_t *)"IC-705", 6)) return 19;
     if (!sbx_upd_check_due_in(work, 0)) return 20;
     if (sbx_upd_offer_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 0) != 1) return 21;
     if (sbx_upd_start_in(work, 1, 0, 0) != -4) return 22;
