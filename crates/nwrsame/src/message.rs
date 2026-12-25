@@ -91,8 +91,7 @@ impl Header {
     /// `year_days` (365 or 366). The caller supplies the year length
     /// because the header carries no year.
     pub fn expiry(&self, year_days: u16) -> (u16, u8, u8) {
-        let total =
-            self.issue_hour as u32 * 60 + self.issue_min as u32 + self.purge_min as u32;
+        let total = self.issue_hour as u32 * 60 + self.issue_min as u32 + self.purge_min as u32;
         let add_days = total / (24 * 60);
         let rem = total % (24 * 60);
         let hour = (rem / 60) as u8;
@@ -108,7 +107,11 @@ impl Header {
     /// own `user` locations (see [`Location::covers`]). An empty `user`
     /// list means "no filter": always true.
     pub fn covers_any(&self, user: &[Location]) -> bool {
-        user.is_empty() || self.locs().iter().any(|m| user.iter().any(|u| m.covers(*u)))
+        user.is_empty()
+            || self
+                .locs()
+                .iter()
+                .any(|m| user.iter().any(|u| m.covers(*u)))
     }
 }
 

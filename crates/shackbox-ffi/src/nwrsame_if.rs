@@ -11,7 +11,7 @@
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int};
 use nwrsame::message::{Header, Location, MAX_LOC, STATION_MAX};
-use nwrsame::rx::{Counts, Event, Receiver};
+use nwrsame::rx::{Event, Receiver};
 
 const QUEUE: usize = 4;
 /// The longest raw header kept (the voted bytes up to the terminator).
@@ -308,7 +308,7 @@ pub unsafe extern "C" fn sbx_nwr_counts(out: *mut SbxNwrCounts) {
         return;
     }
     let s = st();
-    let c = s.rx.as_ref().map(|r| r.counts()).unwrap_or(Counts::default());
+    let c = s.rx.as_ref().map(|r| r.counts()).unwrap_or_default();
     let v = SbxNwrCounts {
         preambles: c.preambles,
         alerts: c.alerts,

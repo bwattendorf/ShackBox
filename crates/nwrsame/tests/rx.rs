@@ -197,10 +197,12 @@ fn snr_sweep() {
             let mut a: Vec<f64> = tx.samples().to_vec();
             add_noise(&mut a, tx.amp, snr, rate, seed * 7 + 1);
             let ev = decode(&to_i16(&a), rate);
-            if ev.iter().any(|e| matches!(
-                e,
-                Event::Alert { header, .. } if &header.event == b"TOR" && header.loc_count == 2
-            )) {
+            if ev.iter().any(|e| {
+                matches!(
+                    e,
+                    Event::Alert { header, .. } if &header.event == b"TOR" && header.loc_count == 2
+                )
+            }) {
                 ok += 1;
             }
         }
@@ -214,9 +216,17 @@ fn snr_sweep() {
     // decoding every trial down to 10 dB here is already well below where a
     // real NOAA Weather Radio signal sits. Below ~8 dB it is marginal, so
     // those rows are reported, not asserted.
-    assert_eq!(results[0].1, results[0].2, "every trial should decode at 20 dB");
+    assert_eq!(
+        results[0].1, results[0].2,
+        "every trial should decode at 20 dB"
+    );
     let at10 = results[1]; // 10 dB
-    assert!(at10.1 >= 9, "should decode almost all at 10 dB, got {}/{}", at10.1, at10.2);
+    assert!(
+        at10.1 >= 9,
+        "should decode almost all at 10 dB, got {}/{}",
+        at10.1,
+        at10.2
+    );
 }
 
 #[test]

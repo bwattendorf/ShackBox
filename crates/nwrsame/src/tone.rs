@@ -74,7 +74,11 @@ impl ToneDetect {
         self.power = 0.0;
         self.k = 0;
 
-        let want = if self.on { share > OFF_FRAC } else { share > ON_FRAC };
+        let want = if self.on {
+            share > OFF_FRAC
+        } else {
+            share > ON_FRAC
+        };
         if want == self.on {
             self.run = 0;
         } else {
