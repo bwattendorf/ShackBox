@@ -28,13 +28,21 @@ int main(void)
     hs_set_text(&s, HSF_FREQ, t, sizeof t);
     CHECK_STR(t, "(none)");
 
-    /* NET cycles DExtra, DMR, YSF, M17, DExtra; a bad byte to DMR */
+    /* NET cycles DExtra, DMR, YSF, M17, P25, NXDN, DExtra; a bad byte to DMR */
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, HSN_DMR);
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, HSN_YSF);
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, HSN_M17);
+    hs_set_next(&s, HSF_NET);
+    CHECK_EQ(s.hsx_net, HSN_P25);
+    hs_set_text(&s, HSF_NET, t, sizeof t);
+    CHECK_STR(t, "P25");
+    hs_set_next(&s, HSF_NET);
+    CHECK_EQ(s.hsx_net, HSN_NXDN);
+    hs_set_text(&s, HSF_NET, t, sizeof t);
+    CHECK_STR(t, "NXDN");
     hs_set_next(&s, HSF_NET);
     CHECK_EQ(s.hsx_net, 0);
     s.hsx_net = 200;

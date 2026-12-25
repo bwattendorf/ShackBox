@@ -48,6 +48,9 @@ int hs_net_mode(int net)
     case HSN_YSF: return HSM_YSF;
     case HSN_M17: return HSM_M17;
     case HSN_DEXTRA: return HSM_DSTAR;
+    /* P25 and NXDN are monitor-only (joined and heard, never relayed to
+     * RF), so they have no RF-relay mode here: hs_route_rf/hs_route_net
+     * return HSW_NO_NET for them. */
     }
     return -1;
 }
@@ -59,6 +62,8 @@ const char *hs_net_name(int net)
     case HSN_YSF: return "YSF reflector";
     case HSN_M17: return "M17 reflector";
     case HSN_DEXTRA: return "D-STAR DExtra";
+    case HSN_P25: return "P25 reflector";
+    case HSN_NXDN: return "NXDN reflector";
     }
     return "off";
 }

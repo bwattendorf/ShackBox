@@ -1500,12 +1500,19 @@ duplex: one call at a time.
   see [Wi-Fi](#wi-fi)). The hotspot needs Wi-Fi and SET > My
   Station's call (and DMR ID for DMR). LINK is refused while SCOUT runs
   (one receiver).
-- **SETUP**, network page: NET (DExtra for D-STAR, DMR, YSF or M17),
-  SERVER, PORT, PASSWORD (shown as stars, never logged; the DMR password
-  can also come from `\SHACKBOX\CONFIG\HOTSPOT.TXT`), OPTIONS (DMR talk
-  groups as the network takes them), SLOT, CC, ESSID, FREQ (the hotspot
-  frequency), MODULE (M17) and POSITION (NONE by default, or the GPS
-  position sent to the DMR network).
+- **SETUP**, network page: NET (DExtra for D-STAR, DMR, YSF, M17, P25 or
+  NXDN), SERVER, PORT, PASSWORD (shown as stars, never logged; the DMR
+  password can also come from `\SHACKBOX\CONFIG\HOTSPOT.TXT`), OPTIONS (DMR
+  talk groups as the network takes them), SLOT, CC, ESSID, FREQ (the
+  hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
+  position sent to the DMR network) and TG (the DMR talk group, and the
+  NXDN reflector's talk group).
+- **P25 and NXDN** reflectors are **monitor only**: LINK joins the
+  reflector over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no
+  server list is shipped) and HEARD/RECENT show who is talking and, for
+  NXDN, the talk group, but the call is **not decoded to audio** (the
+  reflector frame body is not described by a published source) and is
+  never relayed to RF or keyed. P25 and NXDN reflectors use no password.
 - **SETUP**, RF page (the key left of return): each DV mode on or off,
   RELAY, RF TX, TX MODE, TOT (1 or 2 min) and HANG (1 to 20 s).
 - **RELAY ON** sends the calls the radio hears on FREQ to the network:
@@ -3035,8 +3042,10 @@ Status: receive: from Open705, **PC-tested, radio check pending**
 on ShackBox; transmit: **Transmit: bench only**.
 
 The hotspot (MENU 2 > DV GW) links D-STAR, DMR, YSF and M17 networks; its
-RF transmit to a handheld is locked (see [DV GW](#dv-gw-hotspot)). P25
-and NXDN networks, and the 705 as an MMDVM modem, are not built. FreeDV is
+RF transmit to a handheld is locked (see [DV GW](#dv-gw-hotspot)). P25 and
+NXDN reflectors link too, but monitor only: who is talking is shown, the
+call is not decoded to audio and is never relayed to RF. The 705 as an
+MMDVM modem is not built. FreeDV is
 its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`); its transmit is
 locked.
 
@@ -3174,9 +3183,11 @@ has its own locks:
   private, like `WIFI.TXT`.
 
 Codecs: D-STAR AMBE for DExtra, AMBE+2 for DMR and YSF, Codec 2 3200 for
-M17. Status: **PC-tested, radio check pending**: tested on a
-computer against made-up servers only; nothing has yet been sent to a real
-reflector or network.
+M17. **P25 and NXDN cannot be used with Terminal mode**: no public source
+describes their reflector frame body, so a PTT on a P25 or NXDN link is
+refused ("no published network format"). Status: **PC-tested, radio check
+pending**: tested on a computer against made-up servers only; nothing has
+yet been sent to a real reflector or network.
 
 ### Phone keyboard
 
