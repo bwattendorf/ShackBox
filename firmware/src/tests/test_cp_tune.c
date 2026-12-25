@@ -2641,6 +2641,38 @@ static void refused_begins(void)
         CHECK(tx_guard_cp_vfo());
         CHECK(all_is(&me));
     }
+
+    /* a start's channel, not read yet as a page begins, and let go while the
+       page had the radio: read from the card as it ends, all of it */
+    struct settings s = mine();
+
+    s.cp_ch = 5;
+    s.cp_crc = cp_tune_crc(&a);
+    plug[0] = a;
+    saved = s;
+    plug_state = CPL_BUSY;
+    cp_tune_load(&s, 0);
+    home_turn();
+    memset(&mid_way, 0, sizeof mid_way);
+    cp_tune_from(&mid_way);
+    CHECK_EQ(mid_way.unread, 1);
+    tune(MHZ(28.4), RADIO_CW);
+    for (int i = 0; i < 3; i++)
+        home_turn();
+    CHECK(tx_guard_cp_vfo());
+    CHECK(!cp_tune_homing());
+    CHECK_EQ(cp_tune_home(&mid_way, mid_way.hz, mid_way.mode), 1);
+    for (int i = 0; i < 3; i++) {
+        home_turn();
+        CHECK_EQ(key_up(), TXG_CP_WAIT);        /* not read yet */
+    }
+    plug_state = CPL_DONE;
+    for (int i = 0; i < 4; i++)
+        home_turn();
+    CHECK_EQ(radio.hz, MHZ(146.94));
+    CHECK_EQ(radio.mode, RADIO_FM);
+    CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->tx_hz : 0, MHZ(146.34));
+    settled(TXG_OK);
 }
 
 static void refused_retunes(void)
