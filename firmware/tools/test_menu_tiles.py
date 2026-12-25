@@ -21,9 +21,13 @@ nothing. The checks (the pages and icons audit, 2026-12-24):
     picture a tile uses has its own drawing (a case in draw_icon or
     draw_digi_icon), and every DIGITAL mode has its own case in
     digi_icon, none left to the default.
-  - The APPS list draws a picture by each row's app (menu_ui_app_icon): a
-    picture a known app (APPS_ICON_* in apps.h), each different and drawn,
-    and every app src/Makefile builds one of them.
+  - Every app src/Makefile builds (APPS, PAGE_APPS; the template is no
+    app of a release) has its place (Bruce, 2026-12-25: "make sure the new
+    apps all have icons and are added to the section they pertain to"): one
+    line in app_tiles.c, whose page is a tile of a DIGITAL section
+    (menu_digi_tiles) with a picture of its own, shared with no other tile;
+    a voice app's section is the DV one; and no line without an app. The
+    APPS list draws the same picture.
 
 Prints "test_menu_tiles: N checks, M failed" as the C tests do (src/Makefile).
 """
@@ -202,35 +206,50 @@ def check_icons(src):
             check(icon in drawn, "the picture %s has its own drawing (a case in draw_icon/draw_digi_icon)" % icon)
 
 
+VOICE_APPS = ("FREEDV",)                # digital voice: their section is DV's
+
+
+def built_apps(src):
+    """the apps a release carries: src/Makefile's APPS and pages.mk's PAGE_APPS"""
+    m = re.search(r"^APPS\s*:=\s*((?:.*\\\n)*.*)$", read(src, "Makefile"), re.M)
+    p = re.search(r"^PAGE_APPS\s*:=\s*(.*)$", read(src, "apps/pages.mk"), re.M)
+    return re.findall(r"apps/(\w+)\.BIN", m.group(1)) + p.group(1).split() if m and p else []
+
+
 def check_apps(src):
     menu = nocomment(read(src, "app/menu_ui.c"))
-    apps_h = nocomment(read(src, "app/apps.h"))
+    nav = nocomment(read(src, "app/menu_nav.c"))
     apps_ui = nocomment(read(src, "app/apps_ui.c"))
-    m = re.search(r"enum\s*\{\s*(APPS_ICON_\w+(?:\s*,\s*APPS_ICON_\w+)*)\s*\}", apps_h)
-    check(m is not None, "apps.h lists the APPS_ICON_* pictures")
-    names = [n.strip() for n in m.group(1).split(",")] if m else []
-    t = re.search(r"pic\[\]\s*=\s*\{([^}]*)\}", block_of(menu, "static void on_app_icon_draw(", "\n}"))
-    check(t is not None, "on_app_icon_draw has its table of pictures")
-    pics = [p.strip() for p in t.group(1).split(",") if p.strip()] if t else []
-    check(len(pics) == len(names) and len(names) >= 2,
-          "a picture for each APPS_ICON_* (%d pictures, %d icons)" % (len(pics), len(names)))
-    check(len(set(pics)) == len(pics), "the apps' pictures all differ: %s" % ", ".join(pics))
-    drawn = set(re.findall(r"case\s+(I_\w+)\s*:", menu))
-    for p in pics:
-        check(p in drawn, "the app picture %s has its own drawing" % p)
-    check("menu_ui_app_icon(" in apps_ui and "apps_icon(" in apps_ui,
-          "apps_ui.c draws each row's picture by its app (menu_ui_app_icon(apps_icon(...)))")
-    # every app src/Makefile builds (APPS) has its own picture: its file's
-    # name (SDP_APP_*, fs/sd_paths.h) in apps_icon's table
-    mk = read(src, "Makefile")
-    m = re.search(r"^APPS\s*:=\s*(.*)$", mk, re.M)
-    built = re.findall(r"apps/(\w+\.BIN)", m.group(1)) if m else []
-    check(len(built) >= 1, "src/Makefile's APPS read")
-    sdp = dict((v, k) for k, v in re.findall(r'#define\s+(SDP_APP_\w+)\s+"([^"]+)"', read(src, "fs/sd_paths.h")))
-    known = block_of(nocomment(read(src, "app/apps.c")), "int apps_icon(", "\n}")
-    for f in built:
-        check(f in sdp and re.search(r"\{\s*%s\s*,\s*APPS_ICON_\w+\s*\}" % sdp[f], known) is not None,
-              "%s (built by src/Makefile) has its own picture in apps_icon" % f)
+    table = re.findall(r"\{\s*(P_\w+),\s*(SDP_APP_\w+),\s*STR_\w+\s*\}",
+                       block_of(nocomment(read(src, "app/app_tiles.c")), "struct app_tile tiles[] = {", "};"))
+    sdp = dict(re.findall(r'#define\s+(SDP_APP_\w+)\s+"([^"]+)"', read(src, "fs/sd_paths.h")))
+    page_of = {}
+    for page, name in table:
+        f = sdp.get(name, name)
+        check(f not in page_of and page not in page_of.values(), "%s and %s: once in app_tiles.c" % (f, page))
+        page_of[f] = page
+    built = built_apps(src)
+    check(len(built) >= 11, "the apps src/Makefile builds read (%d)" % len(built))
+    check(len(set(built)) == len(built), "an app is built once")
+    sections = [re.findall(r"P_\w+", g) for g in re.findall(r"\{([^{}]*)\}", block_of(
+        nav, "menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {", "};"))]
+    dv = int(define(read(src, "app/menu_nav.h"), "MENU_DIGI_DV") or -1)
+    tiles = all_tiles(src)
+    for a in built:
+        page = page_of.get(a + ".BIN")
+        check(page is not None, "%s.BIN has a tile (a line in app_tiles.c), not only a row in APPS" % a)
+        at = [g for g, s in enumerate(sections) if page in s]
+        check(len(at) == 1, "%s.BIN's tile (%s) is in one section of DIGITAL's" % (a, page))
+        icons = set(t[2] for t in tiles if t[3] == page)
+        check(len(icons) == 1 and "(default)" not in icons, "%s.BIN has a picture of its own (%s)"
+              % (a, ", ".join(sorted(icons)) or "no tile"))
+        check(not any(t[2] in icons and t[3] != page for t in tiles), "%s.BIN shares its picture with no other tile" % a)
+        if a in VOICE_APPS:
+            check(at == [dv], "%s.BIN, digital voice, is in the DV section" % a)
+    for f in page_of:
+        check(f[:-4] in built, "app_tiles.c's %s is an app src/Makefile builds" % f)
+    check("menu_ui_app_icon(box, e->file)" in apps_ui and "digi_icon((enum page)t->page) : I_APPS" in
+          block_of(menu, "void menu_ui_app_icon(", "\n}"), "the APPS list draws the tile's picture by each row's file")
 
 
 def main():

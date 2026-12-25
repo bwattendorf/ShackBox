@@ -193,7 +193,7 @@ int main(int argc, char **argv)
     }
     sim_set_position(41714000, -72727000);      /* FN31pr, as ShackBox's simulator */
 
-    handover_put(HANDOVER, hz, mode + 1, 1, "APP.SIM", 1766412000u);
+    handover_put(HANDOVER, hz, mode + 1, 1, SDP_APP_FOX, 1766412000u);
     handover_set_seq(HANDOVER, 77);
     launch_clear(LAUNCH_OUT(LAUNCH_BLOCK));
     launch_in_put(LAUNCH_IN(LAUNCH_BLOCK), 77, &in);

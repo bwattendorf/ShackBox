@@ -43,11 +43,12 @@ int menu_ui_input(const struct input_event *e);
 void menu_ui_update(int dv);
 /* a short note in the middle of the screen, ~1.5 s ("not yet") */
 void menu_ui_note(const char *text);
-/* the APPS list: the picture of app @icon (APPS_ICON_*, apps.h) drawn at
+/* the APPS list: the picture of the app in @file (its tile's, app_tiles.h;
+ * any other app's the generic one) drawn at
  * @o's left, as MENU's tiles draw theirs (40 x 30; @o at least 30 high);
  * called again, it replaces the one before */
 struct lv_obj_t;                        /* (lvgl.h: lv_obj_t) */
-void menu_ui_app_icon(struct lv_obj_t *o, int icon);
+void menu_ui_app_icon(struct lv_obj_t *o, const char *file);
 /* the same with its frame in @colour (UI_AMBER, UI_RED: a warning) */
 void menu_ui_note_in(const char *text, uint32_t colour);
 /* SET > DV My Station: what @mode would send that is not set ("MY CALL",

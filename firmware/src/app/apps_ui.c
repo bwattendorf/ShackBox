@@ -28,7 +28,7 @@
 #define PLACES (ROWS * COLS)
 #define LINE_H 19                       /* ui_font_semi_14's */
 _Static_assert(2 * LINE_H <= ROW_H, "a row holds its two lines");
-#define PAGES 3
+#define PAGES 4
 _Static_assert(PLACES * PAGES >= APPS_MAX, "an app listed with no place on the pages");
 
 static struct {
@@ -147,7 +147,7 @@ static void show(void)
         }
         e = &u.list[u.top + i];
         lv_obj_remove_flag(box, LV_OBJ_FLAG_HIDDEN);
-        menu_ui_app_icon(box, apps_icon(e->file));     /* the picture of the app now on this row */
+        menu_ui_app_icon(box, e->file);     /* the picture of the app now on this row */
         lv_obj_invalidate(box);
         if (e->why) {
             char r[64];
@@ -202,7 +202,7 @@ void apps_ui_dial(int steps)
 {
     int i = u.pick;
 
-    if (!u.built || u.state != APPS_LISTED || !steps)
+    if (!u.built || !u.n || !steps)
         return;
     for (int n = steps < 0 ? -steps : steps; n > 0; n--) {
         int k = i + (steps < 0 ? -1 : 1);
@@ -235,17 +235,18 @@ void apps_ui_update(void)
         apps_scan();                    /* the card may have changed: read it again */
     }
     state = apps_state();
-    if (state == u.state)
+    if (state == u.state && apps_count() == u.n)
         return;
     u.state = state;
-    if (state == APPS_LISTED) {
+    if (state == APPS_LISTED || state == APPS_SCANNING) {       /* the list grows a file at a time */
         u.n = apps_list(u.list, APPS_MAX);
         if (u.pick >= u.n || (u.pick >= 0 && u.list[u.pick].why))
             u.pick = -1;
         for (int i = 0; u.pick < 0 && i < u.n; i++)
             if (!u.list[i].why)
                 u.pick = i;             /* the first good one, ready for START */
-        in_view();
+        if (u.top >= u.n)
+            in_view();
     }
     if (state != APPS_STARTING)
         show();

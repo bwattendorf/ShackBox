@@ -6,12 +6,19 @@
 #include "sd_paths.h"
 
 static const struct app_tile tiles[] = {
-    { P_SAT, SDP_APP_SAT, STR_MENU_SAT, 0 },
-    { P_FOX, SDP_APP_FOX, STR_MENU_FOX, 0 },
-    { P_ACARS, SDP_APP_ACARS, STR_MENU_ACARS, 0 },
-    { P_NAVTEX, SDP_APP_NAVTEX, STR_MENU_NAVTEX, 0 },
-    { P_JS8, SDP_APP_JS8, STR_MENU_JS8, STR_JS8_GO_ABOUT },
+    { P_SAT, SDP_APP_SAT, STR_MENU_SAT },
+    { P_FOX, SDP_APP_FOX, STR_MENU_FOX },
+    { P_ACARS, SDP_APP_ACARS, STR_MENU_ACARS },
+    { P_NAVTEX, SDP_APP_NAVTEX, STR_MENU_NAVTEX },
+    { P_JS8, SDP_APP_JS8, STR_MENU_JS8 },
+    { P_CWSKIM, SDP_APP_CWSKIM, STR_NAV_DIGI_CWSKIM },
+    { P_WEFAX, SDP_APP_WEFAX, STR_NAV_DIGI_WEFAX },
+    { P_JT9, SDP_APP_JT9, STR_NAV_DIGI_JT9 },
+    { P_XARA, SDP_APP_XARA, STR_NAV_DIGI_XARA },
+    { P_HAMCLOCK, SDP_APP_HAMCLOCK, STR_NAV_DIGI_HAMCLOCK },
+    { P_FREEDV, SDP_APP_FREEDV, STR_NAV_DIGI_FREEDV },
 };
+_Static_assert(sizeof tiles / sizeof tiles[0] <= 32, "apps.c's set of the apps on the card is 32 bits");
 
 const struct app_tile *app_tile_at(int i)
 {
@@ -28,14 +35,14 @@ const struct app_tile *app_tile(int page)
     return 0;
 }
 
-int app_tile_own(const char *file)
+int app_tile_of(const char *file)
 {
     const struct app_tile *t;
 
-    for (int i = 0; (t = app_tile_at(i)); i++)
-        if (!t->about && !strcmp(t->file, file))
-            return 1;
-    return 0;
+    for (int i = 0; file && (t = app_tile_at(i)); i++)
+        if (!strcmp(t->file, file))
+            return i;
+    return -1;
 }
 
 int app_tile_from(int page, int via)
@@ -47,15 +54,16 @@ int app_tile_from(int page, int via)
 
 int app_tile_back(int page, int *digi)
 {
-    const struct app_tile *t = app_tile(page);
+    int g;
 
     *digi = 0;
     if (page <= P_NONE || page >= P_N)
         return P_NONE;
-    if (!t || t->about)
-        return page;                    /* ShackBox's own, or one that waits for START */
+    if (!app_tile(page))
+        return page;                    /* ShackBox's own */
+    g = menu_nav_digi_page((enum page)page);
     page = menu_nav_back((enum page)page);
-    if (page == P_DIGI && menu_nav_digi_page((enum page)t->page) >= 0)
-        *digi = menu_nav_digi_page((enum page)t->page);
+    if (page == P_DIGI && g >= 0)
+        *digi = g;
     return app_tile(page) ? P_NONE : page;
 }

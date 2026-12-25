@@ -14,7 +14,7 @@
 #include "handover.h"
 #include "launch.h"
 
-#define APPS_MAX  24                    /* listed at most (the pages' own not: app_tiles.h) */
+#define APPS_MAX  32                    /* listed at most */
 #define APPS_PART 4096                  /* the CRC read this much at a time */
 
 struct apps_entry {
@@ -28,14 +28,18 @@ struct apps_entry {
 
 enum { APPS_IDLE, APPS_SCANNING, APPS_LISTED, APPS_STARTING };
 
-/* the picture the APPS list shows by an app's file (menu_ui_app_icon):
- * the known apps their own, any other the generic one */
-enum { APPS_ICON_APP, APPS_ICON_XARA, APPS_ICON_HAMCLOCK, APPS_ICON_FREEDV, APPS_ICON_JS8, APPS_ICON_CWSKIM,
-       APPS_ICON_WEFAX, APPS_ICON_JT9 };
-int apps_icon(const char *file);
-
-/* gui task: list the folder again */
+/* gui task: list the folder again. Its files are checked one a turn of the
+ * remote task (a whole file's CRC each), so nothing else of the card's
+ * waits for all of them; apps_list has those checked so far */
 void apps_scan(void);
+int apps_count(void);                   /* any task: how many those are */
+/* The apps with a tile (app_tiles.h): their files looked for (names only)
+ * when a menu page with such a tile opens; any task. apps_there: 1 on the
+ * card, 0 not, -1 not looked yet, for table line @tile. apps_there_seq
+ * changes when an answer did. */
+void apps_look(void);
+int apps_there(int tile);
+unsigned apps_there_seq(void);
 /* any task: APPS_*; the entries listed (a copy, @max at most): their number */
 int apps_state(void);
 int apps_list(struct apps_entry *out, int max);
@@ -49,7 +53,9 @@ int apps_start(const char *file, uint32_t hz, int mode, int page, uint32_t utc);
  * frequency for a receiver); @in copied, 0 nothing. The console's "app"
  * comes this way too (app_cmd.h) */
 int apps_start_with(const char *file, uint32_t hz, int mode, int page, uint32_t utc, const struct launch_in *in);
-/* gui task: the last START's refusal, once ("" none) */
+/* gui task: the last START's refusal, once ("" none); apps_not_there: the
+ * file is not in the folder */
+extern const char apps_not_there[];
 const char *apps_note(void);
 /* the remote task, every turn */
 void apps_card_poll(void);

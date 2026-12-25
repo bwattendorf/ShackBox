@@ -27,6 +27,8 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_SETUP,                    /* SET > Setup Wizard: the first-run setup wizard (setup_ui.h; never transmits) */
             P_UPDATE,                   /* SET > Online Update: check, download, install, go back (upd_ui.h; never transmits) */
             P_JS8,                      /* MENU > DIGITAL > JS8: JS8 receive; its send TX-locked (js8_ui.h) */
+            /* card apps from the start (app_tiles.h), each a tile of DIGITAL's */
+            P_CWSKIM, P_WEFAX, P_JT9, P_XARA, P_HAMCLOCK, P_FREEDV,
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
@@ -58,13 +60,14 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 37
+#define MENU_DIGI_N 43
 
 /* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a
  * group a page; every mode on one tile (tests/test_menu_nav.c) */
 #define MENU_TILES 10
-#define MENU_DIGI_PAGES 4
+#define MENU_DIGI_PAGES 6
+#define MENU_DIGI_DV 5                  /* the page of the digital voice modes and apps */
 extern const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES];     /* enum page */
 extern const uint16_t menu_digi_groups[MENU_DIGI_PAGES];               /* the pages' names: tr_id() */
 /* the DIGITAL tile page with @p's tile, -1 none */

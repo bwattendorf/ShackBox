@@ -43,12 +43,8 @@ static void go(void)
                    timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS))))
         return;                         /* busy: the last START still going */
     u.asked = 1;
-    if (u.t->about) {
-        lv_label_set_text(u.state, tr(STR_JS8_GO_STARTING));
-    } else {
-        lv_snprintf(t, sizeof t, tr(STR_APPS_STARTING), tr_id(u.t->title));
-        lv_label_set_text(u.state, t);
-    }
+    lv_snprintf(t, sizeof t, tr(STR_APPS_STARTING), tr_id(u.t->title));
+    lv_label_set_text(u.state, t);
 }
 
 static void on_start(lv_event_t *e)
@@ -74,31 +70,24 @@ static lv_obj_t *key(int y, int h, lv_event_cb_t cb, const char *name)
 
 void app_go_build(lv_obj_t *root, int top, void (*exit)(void), const struct app_tile *a, int via)
 {
-    lv_obj_t *t;
-
     memset(&u, 0, sizeof u);
     u.root = root;
     u.exit = exit;
     u.t = a;
     u.from = app_tile_from(a->page, via);
-    t = ui_text(root, &ui_font_semi_14, UI_FG, a->about ? tr_id(a->about) : "");
-    lv_obj_set_pos(t, TEXT_X, top + 6);
-    lv_obj_set_width(t, TEXT_W);
-    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
     u.state = ui_text(root, &ui_font_semi_14, UI_AMBER, "");
-    lv_obj_set_pos(u.state, TEXT_X, top + (a->about ? 180 : 6));
+    lv_obj_set_pos(u.state, TEXT_X, top + 6);
     lv_obj_set_width(u.state, TEXT_W);
     lv_label_set_long_mode(u.state, LV_LABEL_LONG_WRAP);
-    key(top + 4, 50, on_start, tr(STR_JS8_GO_START));
+    key(top + 4, 50, on_start, tr(STR_APPS_START));
     ui_return_icon(key(LV_VER_RES - 6 - UI_POPUP_RETURN_H, UI_POPUP_RETURN_H, on_return, 0));
     apps_note();                        /* an old refusal is not this one's */
-    if (!a->about)
-        go();
+    go();
 }
 
 void app_go_update(void)
 {
-    char t[96];
+    char t[192];
     const char *n;
 
     if (!u.root || !u.asked)
@@ -106,8 +95,12 @@ void app_go_update(void)
     n = apps_note();
     if (n && n[0]) {                    /* refused: why (not on the card, a bad file) */
         u.asked = 0;
-        lv_snprintf(t, sizeof t, "%s: %s", u.t->file, n);
-        lv_label_set_text(u.state, u.t->about ? n : t);
+        if (n == apps_not_there)
+            lv_snprintf(t, sizeof t, tr(STR_APPS_NOT_INSTALLED), u.t->file);
+        else
+            lv_snprintf(t, sizeof t, tr(STR_APPS_NOT_STARTED), u.t->file, n);
+        lv_label_set_text(u.state, t);
+        apps_look();                    /* the menu's tiles as the card is now */
     }
 }
 

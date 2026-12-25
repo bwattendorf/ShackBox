@@ -61,6 +61,7 @@
 #include "scout_run.h"
 #include "scout_ui.h"
 #include "app_go.h"
+#include "apps.h"
 #include "contest_ui.h"
 #include "emg.h"
 #include "emg_ui.h"
@@ -131,10 +132,13 @@ enum icon {
     I_WLGW,                             /* WL GW: a mast and a letter (DV GW has the cloud) */
     I_DIGITAL,                          /* MENU 2's DIGITAL: bits (PRESETS has the stacked cards) */
     I_JS8,                              /* JS8: a chat bubble */
-    /* the APPS list's own (menu_ui_app_icon) */
+    /* the card apps' (app_tiles.c); the APPS list draws the same ones */
     I_CWSKIM,                           /* CWSKIM: rows of Morse under a magnifier */
     I_WEFAX,                            /* WEFAX: a chart page, isobars and the scan line */
     I_JT9,                              /* JT9: nine slow tones under a minute's arc */
+    I_XARA,                             /* XARA: packets on a line, one asked for again (ARDOP has the arrows) */
+    I_HAMCLOCK,                         /* HAMCLOCK: a world map, its night side, the sun (CLOCK has the clock face) */
+    I_FREEDV,                           /* FREEDV: a voice going into bits (VOICE has the voice alone) */
 };
 
 static lv_layer_t *ilayer;
@@ -501,6 +505,38 @@ static void draw_digi_icon(enum icon ic)
         arc(20, 11, 9, 180, 360, 2);
         ln(20, 11, 20, 4, 2);
         break;
+    case I_XARA:                        /* packets sent on, the second one asked for again */
+        rect(1, 3, 9, 9, 1, 1);
+        rect(14, 3, 9, 9, 1, 0);
+        rect(27, 3, 9, 9, 1, 1);
+        ln(18, 15, 18, 25, 2);
+        ln(18, 25, 6, 25, 2);
+        ln(6, 25, 11, 20, 2);
+        ln(6, 25, 11, 30, 2);
+        break;
+    case I_HAMCLOCK: {                  /* the world map: its frame, the gray line, the sun, the night's half */
+        static const int8_t gray[] = { 6, 25, 12, 24, 17, 18, 21, 11, 27, 6, 34, 5 };
+
+        rect(1, 2, 38, 27, 2, 0);
+        poly(gray, 6, 2);
+        rect(7, 7, 7, 7, 3, 1);
+        rect(27, 13, 4, 4, 1, 1);
+        rect(32, 18, 4, 4, 1, 1);
+        rect(24, 21, 4, 4, 1, 1);
+        break;
+    }
+    case I_FREEDV:                      /* a voice's wave going into bits */
+        ln(2, 12, 2, 18, 2);
+        ln(7, 7, 7, 23, 2);
+        ln(12, 2, 12, 28, 2);
+        ln(17, 8, 17, 22, 2);
+        rect(23, 3, 6, 6, 0, 1);
+        rect(32, 3, 6, 6, 0, 0);
+        rect(23, 12, 6, 6, 0, 0);
+        rect(32, 12, 6, 6, 0, 1);
+        rect(23, 21, 6, 6, 0, 1);
+        rect(32, 21, 6, 6, 0, 1);
+        break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -653,30 +689,6 @@ static void on_icon_draw(lv_event_t *e)
     icol = ui_c(lv_obj_has_flag(o, LV_OBJ_FLAG_USER_1) ? UI_FAINT : UI_CYAN);
     draw_icon((enum icon)ic);
 }
-
-/* the APPS list's rows (apps_ui.c): an app's picture at the row's left */
-static void on_app_icon_draw(lv_event_t *e)
-{
-    static const uint8_t pic[] = { I_APPS, I_ARQ, I_CLOCK, I_VOICE, I_JS8, I_CWSKIM, I_WEFAX, I_JT9 };  /* APPS_ICON_* (apps.h) */
-    lv_obj_t *o = lv_event_get_target(e);
-    unsigned ic = (unsigned)(uintptr_t)lv_event_get_user_data(e);
-    lv_area_t a;
-
-    lv_obj_get_coords(o, &a);
-    ilayer = lv_event_get_layer(e);
-    ix = a.x1 + 4;
-    iy = a.y1 + (lv_area_get_height(&a) - 30) / 2;
-    icol = ui_c(UI_CYAN);
-    draw_icon((enum icon)pic[ic < sizeof pic ? ic : 0]);
-}
-
-void menu_ui_app_icon(lv_obj_t *o, int icon)
-{
-    lv_obj_remove_event_cb(o, on_app_icon_draw);        /* the row's app before, if any */
-    lv_obj_add_event_cb(o, on_app_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(uintptr_t)icon);
-}
-
-/* ------------------------------------------------------------ what the pages hold */
 
 enum act { A_NONE, A_SCOPE, A_SET, A_HISTORY, A_GPS, A_MEMORY, A_SCAN, A_FT8, A_METER, A_SWR, A_DIGI, A_MPAD, A_AUDIO, A_RECORD, A_CS, A_DVMEM, A_REPLY, A_DTMF, A_PICTURE, A_HOTSPOT,
            A_MYST, A_KEYSET, A_OPEN };
@@ -1472,29 +1484,56 @@ static void build_batt(void)
     battery_ui_build(pg.root, BAR_H, go_back);       /* its return: back to SET too */
 }
 
-/* tile @i of a page of 5 x 2 (MENU's, DIGITAL's): @name under @icon, @off
- * dimmed; @cb on a touch */
+/* a page that is a card app whose file is not on the card (apps.h) */
+static int not_installed(enum page p)
+{
+    const struct app_tile *t = app_tile(p);
+
+    return t && apps_there(app_tile_of(t->file)) == 0;
+}
+
+/* the page shows tiles that may be card apps: their files looked for, and
+ * the page built again if the answer is not the one it was built with */
+static unsigned tiles_seq;
+
+static void look_for_apps(void)
+{
+    tiles_seq = apps_there_seq();
+    apps_look();
+}
+
+enum { TILE_ON, TILE_OFF, TILE_NO_FILE };
+
+/* tile @i of a page of 5 x 2 (MENU's, DIGITAL's): @name under @icon; @off
+ * TILE_OFF dimmed, TILE_NO_FILE too and "not installed" on it (its page
+ * says what to copy); @cb on a touch */
 static lv_obj_t *page_tile(int i, const char *name, enum icon icon, int off, lv_event_cb_t cb)
 {
     lv_obj_t *t = key(pg.root, 6 + (i % 5) * 94, BAR_H + 6 + (i / 5) * 88, 88, 82, cb, (void *)(intptr_t)i), *l;
 
-    if (off) {                          /* not there yet: dim, as stock's DTMF without a mic */
+    if (off) {                          /* not there: dim, as stock's DTMF without a mic */
         ui_tile_style(t, UI_TILE_OFF);
         lv_obj_add_flag(t, LV_OBJ_FLAG_USER_1);
     }
     lv_obj_add_event_cb(t, on_icon_draw, LV_EVENT_DRAW_MAIN_END, (void *)(intptr_t)icon);
     l = ui_text(t, lv_strlen(name) > 7 ? &ui_font_semi_14 : &ui_font_bold_16, off ? UI_FAINT : UI_FG,
                 name);                  /* "DV A-RPLY" fits */
-    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, -6);
+    lv_obj_align(l, LV_ALIGN_BOTTOM_MID, 0, off == TILE_NO_FILE ? -18 : -6);
+    if (off == TILE_NO_FILE)
+        lv_obj_align(ui_text(t, &ui_font_semi_14, UI_AMBER, tr(STR_APPS_NOT_INSTALLED_TILE)),
+                     LV_ALIGN_BOTTOM_MID, 0, -2);
     return t;
 }
 
 /* the page numbers under the tiles, @n of them, @at the one shown, a touch
- * each, 75 px apart, the last by the return key; and the return key */
+ * each, 75 px apart (60 with more than five), the last by the return key;
+ * and the return key */
 static void page_dots(int n, int at)
 {
+    int gap = n > 5 ? 60 : 75;
+
     for (int p = 0; p < n; p++) {
-        int x = 333 - (n - 1 - p) * 75;
+        int x = 333 - (n - 1 - p) * gap;
         lv_obj_t *c = ui_box(pg.root, x, 210, 34, 34), *l;
         char t[4];
 
@@ -1518,8 +1557,10 @@ static void build_menu(int m)
     for (int i = 0; i < 10; i++) {
         const struct tile_def *d = tile_at(m, i);
 
-        page_tile(i, tr_id(d->name), d->icon, d->act == A_NONE, on_tile);
+        page_tile(i, tr_id(d->name), d->icon, d->act == A_NONE ? TILE_OFF
+                  : d->act == A_OPEN && not_installed((enum page)d->page) ? TILE_NO_FILE : TILE_ON, on_tile);
     }
+    look_for_apps();
     page_dots(MENU_PAGES, m);
 }
 
@@ -1534,6 +1575,12 @@ static enum icon digi_icon(enum page p)
     case P_PSK: return I_PSK;
     case P_OLIVIA: return I_OLIVIA;
     case P_JS8: return I_JS8;
+    case P_JT9: return I_JT9;
+    case P_CWSKIM: return I_CWSKIM;
+    case P_WEFAX: return I_WEFAX;
+    case P_XARA: return I_XARA;
+    case P_HAMCLOCK: return I_HAMCLOCK;
+    case P_FREEDV: return I_FREEDV;
     case P_WSPR: return I_WSPR;
     case P_HELL: return I_HELL;
     case P_SSTV: return I_SSTV;
@@ -1567,6 +1614,29 @@ static enum icon digi_icon(enum page p)
     case P_APPS: return I_APPS;
     default: return I_DIGITAL;          /* a mode with no picture of its own: DIGITAL's (none: test_menu_tiles.py) */
     }
+}
+
+/* the APPS list's rows (apps_ui.c): an app's picture at the row's left */
+static void on_app_icon_draw(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    lv_area_t a;
+
+    lv_obj_get_coords(o, &a);
+    ilayer = lv_event_get_layer(e);
+    ix = a.x1 + 4;
+    iy = a.y1 + (lv_area_get_height(&a) - 30) / 2;
+    icol = ui_c(UI_CYAN);
+    draw_icon((enum icon)(uintptr_t)lv_event_get_user_data(e));
+}
+
+void menu_ui_app_icon(lv_obj_t *o, const char *file)
+{
+    const struct app_tile *t = app_tile_at(app_tile_of(file));
+
+    lv_obj_remove_event_cb(o, on_app_icon_draw);        /* the row's app before, if any */
+    lv_obj_add_event_cb(o, on_app_icon_draw, LV_EVENT_DRAW_MAIN_END,
+                        (void *)(uintptr_t)(t ? digi_icon((enum page)t->page) : I_APPS));
 }
 
 /* the name on DIGITAL's tile for row @r: the list's, shorter where it
@@ -1643,11 +1713,13 @@ static void build_digi(void)
 
         if (r < 0)
             continue;                   /* the page's empty places: no tile */
-        k = page_tile(i, digi_tile_name(r), digi_icon(menu_digi_modes[r].page), 0, on_digi_tile);
+        k = page_tile(i, digi_tile_name(r), digi_icon(menu_digi_modes[r].page),
+                      not_installed(menu_digi_modes[r].page) ? TILE_NO_FILE : TILE_ON, on_digi_tile);
         lv_obj_add_event_cb(k, on_digi_press, LV_EVENT_PRESSED, 0);
         lv_obj_add_event_cb(k, on_digi_hold, LV_EVENT_LONG_PRESSED, (void *)(intptr_t)i);
     }
     page_dots(MENU_DIGI_PAGES, pg.digi);
+    look_for_apps();
 }
 
 /* the MAIN dial on DIGITAL: @steps tile pages on, or back */
@@ -3050,6 +3122,9 @@ void menu_ui_update(int dv)
         note = 0;
     }
     fpga_look_poll();                   /* SET > Function > FPGA's answer, once looked */
+    if ((pg.at == P_DIGI || menu_no(pg.at) >= 0) && tiles_seq != apps_there_seq() && !pg.held && pg.want == P_NONE &&
+        !pg.close)
+        want(pg.at);                    /* a card app's file come or gone: its tile says so */
     if (pg.close || pg.want != P_NONE) {
         ask_close();                    /* a question over the page goes with it */
         if (pg.root)

@@ -25,6 +25,9 @@ static struct {
     int scan;                           /* asked */
     int n;
     struct apps_entry list[APPS_MAX];
+    volatile int look, looked;          /* asked which tiles' files are there; answered once */
+    uint32_t there;                     /* a bit a line of app_tiles.c */
+    unsigned there_seq;
     char go[APP_FILE_MAX + 1];          /* START asked for this file */
     uint32_t hz;
     int mode, page;
@@ -94,18 +97,24 @@ int apps_state(void)
     return s.state;
 }
 
-int apps_icon(const char *file)
+int apps_count(void)
 {
-    static const struct { const char *file; int icon; } known[] = {
-        { SDP_APP_XARA, APPS_ICON_XARA }, { SDP_APP_HAMCLOCK, APPS_ICON_HAMCLOCK }, { SDP_APP_FREEDV, APPS_ICON_FREEDV },
-        { SDP_APP_JS8, APPS_ICON_JS8 }, { SDP_APP_CWSKIM, APPS_ICON_CWSKIM }, { SDP_APP_WEFAX, APPS_ICON_WEFAX },
-        { SDP_APP_JT9, APPS_ICON_JT9 },
-    };
+    return s.n;
+}
 
-    for (unsigned i = 0; file && i < sizeof known / sizeof known[0]; i++)
-        if (!strcmp(file, known[i].file))
-            return known[i].icon;
-    return APPS_ICON_APP;
+void apps_look(void)
+{
+    s.look = 1;
+}
+
+int apps_there(int tile)
+{
+    return !s.looked || tile < 0 ? -1 : (int)(s.there >> tile & 1);
+}
+
+unsigned apps_there_seq(void)
+{
+    return s.there_seq;
 }
 
 int apps_list(struct apps_entry *out, int max)
@@ -163,6 +172,8 @@ const char *apps_note(void)
 
 /* ------------------------------------------------------- the remote task */
 
+const char apps_not_there[] = "not on the card now";
+
 const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct apps_entry *e)
 {
     struct app_info info;
@@ -199,11 +210,13 @@ const char *apps_check(uint32_t dir, const char *file, uint32_t size, struct app
     return 0;
 }
 
-struct scan_ctx {
-    int n;
+/* the listing: the folder's names first, then one of them checked a turn */
+static struct scan_ctx {
+    int n, at;                          /* at: the next to check; >= n: none left */
+    uint32_t dir, there;
     char names[APPS_MAX][APP_FILE_MAX + 1];
     uint32_t sizes[APPS_MAX];
-};
+} sc;
 
 static int is_bin(const char *name)
 {
@@ -215,8 +228,13 @@ static int is_bin(const char *name)
 static void each(const char *name, uint32_t size, int is_dir, void *ctx)
 {
     struct scan_ctx *c = ctx;
+    int t;
 
-    if (is_dir || !is_bin(name) || c->n >= APPS_MAX || app_tile_own(name))
+    if (is_dir || !is_bin(name))
+        return;
+    if ((t = app_tile_of(name)) >= 0)
+        c->there |= 1u << t;
+    if (c->n >= APPS_MAX)
         return;
     memcpy(c->names[c->n], name, strlen(name) + 1);
     c->sizes[c->n++] = size;
@@ -234,25 +252,37 @@ static const char *apps_dir(uint32_t *dir)
     return 0;
 }
 
-static void scan(void)
+/* the folder read: its .BIN names into sc, and which tiles' files are there */
+static void folder(void)
 {
-    static struct scan_ctx c;
-    static struct apps_entry list[APPS_MAX];
-    uint32_t dir;
-    int n = 0;
+    uint32_t all = 0;
 
-    memset(&c, 0, sizeof c);
-    if (!apps_dir(&dir))
-        fat_dir(dir, each, &c);
-    for (int i = 0; i < c.n; i++) {
-        apps_check(dir, c.names[i], c.sizes[i], &list[n]);
-        n++;
-    }
+    memset(&sc, 0, sizeof sc);
+    if (!apps_dir(&sc.dir))
+        fat_dir(sc.dir, each, &sc);
+    for (int i = 0; app_tile_at(i); i++)
+        all |= 1u << i;
     taskENTER_CRITICAL();
-    for (int i = 0; i < n; i++)
-        s.list[i] = list[i];
-    s.n = n;
-    if (s.state == APPS_SCANNING)
+    if (sc.there != (s.looked ? s.there : all))
+        s.there_seq++;                  /* not for the first look that finds them all */
+    s.there = sc.there;
+    s.looked = 1;
+    taskEXIT_CRITICAL();
+}
+
+/* the next file checked, and listed; after the last: all of them */
+static void scan_step(void)
+{
+    static struct apps_entry e;
+    int have = sc.at < sc.n;
+
+    if (have)
+        apps_check(sc.dir, sc.names[sc.at], sc.sizes[sc.at], &e);
+    sc.at++;
+    taskENTER_CRITICAL();
+    if (have)
+        s.list[s.n++] = e;
+    if (sc.at >= sc.n && s.state == APPS_SCANNING)
         s.state = APPS_LISTED;
     taskEXIT_CRITICAL();
 }
@@ -283,7 +313,7 @@ static void go(void)
     taskEXIT_CRITICAL();
     why = apps_dir(&dir);
     if (!why && fat_find_in(dir, file, 0, &cl, &size))
-        why = "not on the card now";
+        why = apps_not_there;
     if (!why)
         why = apps_check(dir, file, size, &e);  /* again: the card may have changed */
     if (!why && fat_find_in(ic705_dir, SDP_BOOT, 0, &cl, &size))
@@ -359,7 +389,7 @@ static void log_poll(void)
 
 void apps_card_poll(void)
 {
-    int want_scan, want_go;
+    int want_scan, want_go, want_look;
 
     if (remote_busy())
         return;
@@ -367,12 +397,25 @@ void apps_card_poll(void)
     if (log_at < back_out.n_log)
         return;                         /* the last app's contacts first: a START wipes the block */
     taskENTER_CRITICAL();
-    want_scan = s.scan;
-    s.scan = 0;
     want_go = s.go[0] != 0;
+    want_scan = !want_go && s.scan;
+    if (want_scan) {
+        s.scan = 0;
+        s.n = 0;
+        s.state = APPS_SCANNING;
+    }
+    want_look = s.look;
+    s.look = 0;
     taskEXIT_CRITICAL();
-    if (want_go)
+    if (want_go) {
+        sc.at = sc.n;                    /* a listing still going: ended (START's refusal asks again) */
         go();
-    else if (want_scan)
-        scan();
+    } else if (want_scan) {
+        folder();
+    } else if (want_look && sc.at >= sc.n) {
+        folder();
+        sc.at = sc.n;
+    } else if (s.state == APPS_SCANNING) {
+        scan_step();
+    }
 }

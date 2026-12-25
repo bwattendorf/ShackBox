@@ -23,22 +23,27 @@ int main(void)
         CHECK(app_image_name_ok(t->file));
         CHECK(lang_str(t->title)[0] != 0);
         CHECK(app_tile(menu_nav_back((enum page)t->page)) == 0);
+        CHECK_EQ(app_tile_of(t->file), n);
+        CHECK(menu_nav_digi_page((enum page)t->page) >= 0);     /* a tile in a section */
         for (unsigned v = 0; v < sizeof menus / sizeof menus[0]; v++) {
             int from = app_tile_from(t->page, menus[v]);
             int back = app_tile_back(from, &digi);
             int want = menu_nav_back_via((enum page)t->page, (enum page)menus[v]);
 
             CHECK(from >= P_NONE && from < P_N && from < 256);  /* the hand-over's byte */
-            CHECK_EQ(back, t->about && want == P_DIGI ? t->page : want);
-            CHECK(app_tile(back) == 0 || app_tile(back)->about);    /* never started again by itself */
+            CHECK_EQ(back, want);
+            CHECK(app_tile(back) == 0);         /* never started again by itself */
             if (back == P_DIGI)
                 CHECK_EQ(digi, menu_nav_digi_page((enum page)t->page));
         }
     }
     CHECK(n > 0);
-    CHECK_EQ(app_tile_own(SDP_APP_JS8), 0);             /* it has a START of its own: listed too */
-    CHECK_EQ(app_tile_own(SDP_APP_NAVTEX), 1);
-    CHECK_EQ(app_tile_own("XARA.BIN"), 0);
+    CHECK(app_tile_of(SDP_APP_FREEDV) >= 0);
+    CHECK_EQ(menu_nav_digi_page(P_FREEDV), MENU_DIGI_DV);       /* the voice apps: under DV */
+    CHECK_EQ(app_tile_back(P_FREEDV, &digi), P_DIGI);
+    CHECK_EQ(digi, MENU_DIGI_DV);
+    CHECK_EQ(app_tile_of("MYAPP.BIN"), -1);
+    CHECK_EQ(app_tile_of(0), -1);
     CHECK(app_tile_at(-1) == 0);
     CHECK(app_tile(P_NONE) == 0);
     CHECK(app_tile(P_DIGI) == 0);

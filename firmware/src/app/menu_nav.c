@@ -57,6 +57,12 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_PRESETS, STR_NAV_DIGI_PRESETS_ONE_TAP, P_PRESETS },
     { STR_NAV_DIGI_WEATHER, STR_NAV_DIGI_WEATHER_CACHED, P_WEATHER },
     { STR_NAV_DIGI_JS8, STR_NAV_DIGI_JS8_RECEIVE_SEND, P_JS8 },
+    { STR_NAV_DIGI_CWSKIM, STR_NAV_DIGI_CWSKIM_WHAT, P_CWSKIM },
+    { STR_NAV_DIGI_WEFAX, STR_NAV_DIGI_WEFAX_WHAT, P_WEFAX },
+    { STR_NAV_DIGI_JT9, STR_NAV_DIGI_JT9_WHAT, P_JT9 },
+    { STR_NAV_DIGI_XARA, STR_NAV_DIGI_XARA_WHAT, P_XARA },
+    { STR_NAV_DIGI_HAMCLOCK, STR_NAV_DIGI_HAMCLOCK_WHAT, P_HAMCLOCK },
+    { STR_NAV_DIGI_FREEDV, STR_NAV_DIGI_FREEDV_WHAT, P_FREEDV },
 };
 
 /* DIGITAL's tile pages: what each mode is for, so the one wanted is a
@@ -65,15 +71,20 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
 const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* the decoders: receive (and the keyboard modes' TX lines, locked) */
     { P_FT8, P_CW, P_RTTY, P_PSK, P_OLIVIA, P_WSPR, P_HELL, P_SSTV, P_NAVTEX, P_ACARS },
-    /* data, packet and digital voice links */
-    { P_APRS, P_AIS, P_POCSAG, P_BBS, P_ARDOP, P_WINLINK, P_WLGW, P_PCTX, P_DR, P_HOME },
+    /* data and packet links */
+    { P_APRS, P_AIS, P_POCSAG, P_BBS, P_ARDOP, P_WINLINK, P_WLGW, P_PCTX, P_XARA, P_HOME },
     /* maps, the sky and logs out in the field */
-    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_RPTDIR, P_CONTEST, P_FD, P_EMG, P_WEATHER },
+    { P_WORLD, P_SAT, P_POTA, P_SCOUT, P_FOX, P_HAMCLOCK, P_CONTEST, P_FD, P_EMG, P_WEATHER },
     /* the operator's tools */
-    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_JS8, P_NONE, P_NONE, P_NONE },
+    { P_KEYER, P_MORSE, P_VMEM, P_DMM, P_APPS, P_PRESETS, P_NONE, P_NONE, P_NONE, P_NONE },
+    /* more decoders: the card apps' */
+    { P_JS8, P_JT9, P_CWSKIM, P_WEFAX, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
+    /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
+    { P_FREEDV, P_DR, P_RPTDIR, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
+    STR_NAV_DIGI_GROUP_MORE, STR_NAV_DIGI_GROUP_DV,
 };
 
 int menu_nav_digi_page(enum page p)
@@ -222,6 +233,8 @@ const char *menu_nav_name(enum page p)
         [P_SETUP] = "SETUP WIZARD",
         [P_UPDATE] = "ONLINE UPDATE",
         [P_JS8] = "JS8",
+        [P_CWSKIM] = "CW SKIM", [P_WEFAX] = "WEFAX", [P_JT9] = "JT9", [P_XARA] = "XARA",
+        [P_HAMCLOCK] = "HAMCLOCK", [P_FREEDV] = "FREEDV",
     };
 
     return (unsigned)p < P_N && names[p] ? names[p] : "?";
@@ -236,7 +249,8 @@ static const struct {
     { "MENU", P_MENU1 }, { "DV A-RPLY", P_REPLY }, { "DV GW", P_HOTSPOT }, { "WL GW", P_WLGW },
 };
 #define OPEN_ALIAS_N (int)(sizeof open_alias / sizeof open_alias[0])
-static const char *const digi_page_names[MENU_DIGI_PAGES] = { "DIGITAL 1", "DIGITAL 2", "DIGITAL 3", "DIGITAL 4" };
+static const char *const digi_page_names[MENU_DIGI_PAGES] = { "DIGITAL 1", "DIGITAL 2", "DIGITAL 3", "DIGITAL 4",
+                                                             "DIGITAL 5", "DIGITAL 6" };
 
 /* @typed is @name, case ignored, '_' for a space */
 static int same_page_name(const char *typed, const char *name)

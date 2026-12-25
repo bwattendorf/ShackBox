@@ -257,8 +257,8 @@ const char *dig_page_radio_problem(int page)
     if (page == DIG_PAGE_PSK ? m != KIT_USB && m != KIT_LSB
         : page == DIG_PAGE_RTTY ? m != KIT_RTTY && m != KIT_USB && m != KIT_LSB
         : m != KIT_CW && m != KIT_CWR && m != KIT_USB && m != KIT_LSB)
-        return page == DIG_PAGE_PSK ? tr(STR_DIG_PSK_THE_KIT_IN)
-             : page == DIG_PAGE_RTTY ? tr(STR_DIG_RTTY_THE_KIT_IN) : tr(STR_DIG_CW_THE_KIT_IN);
+        return page == DIG_PAGE_PSK ? tr(STR_DIG_PSK_THE_RADIO_IN)
+             : page == DIG_PAGE_RTTY ? tr(STR_DIG_RTTY_THE_RADIO_IN) : tr(STR_DIG_CW_THE_RADIO_IN);
     if (!rx.open)
         return tr(STR_DIG_THE_SQUELCH_IS_CLOSED);
     return 0;
