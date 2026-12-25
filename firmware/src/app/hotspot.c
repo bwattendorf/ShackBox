@@ -540,6 +540,8 @@ static void nt_settings(const struct settings *s, const char *call)
     nt_t.src = s->dmr_id;
     nt_t.dst = settings_hsx_tg_id(s);
     nt_t.priv = settings_hsx_tg_private(s);     /* a parrot that takes a private call */
+    if (s->hsx_net == HSN_M17 && nt_t.dst == HS_PARROT_TG)
+        format(nt_t.dst_call, sizeof nt_t.dst_call, "#PARROT");   /* an M17 reflector's own */
     nt_t.rptr = hs_dmr_hotspot_id(s->dmr_id, s->hsx_essid <= 99 ? s->hsx_essid : 0);   /* as hs_net's login */
     nt_t.slot = s->hsx_slot == 1 ? 1 : 2;
     nt_t.cc = s->hsx_cc >= 1 && s->hsx_cc <= 15 ? s->hsx_cc : 1;

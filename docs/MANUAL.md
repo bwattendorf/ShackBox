@@ -3206,6 +3206,9 @@ has its own locks:
   add a P to the number for a private call: `9990P`. Some networks' parrot
   (it plays your call back) wants a private call, some a talk group call
   (`9990`).
+- **M17 parrot:** on an M17 link, TG `9990` calls the reflector's own
+  parrot (up to 10 seconds), if that reflector has one. Clear TG again
+  to talk to everyone.
 
 Codecs: D-STAR AMBE for DExtra, AMBE+2 for DMR and YSF, Codec 2 3200 for
 M17. **P25 and NXDN cannot be used with Terminal mode**: no public source

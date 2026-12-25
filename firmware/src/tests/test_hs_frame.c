@@ -292,6 +292,20 @@ static void m17(void)
     m17_address(t.lich, d);
     CHECK_STR(d, "ALL");
     CHECK_EQ(t.lich[13] & 0x07, 0x05);  /* stream, voice 3200 */
+    {   /* a reflector's parrot: '#', then "PARROT" from 40^9 up */
+        static const char name[] = "PARROT", ab[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-/.";
+        struct hs_m17_tx q;
+        uint64_t want = 262144000000000ULL, m = 1, got = 0;
+
+        for (int i = 0; name[i]; i++, m *= 40)
+            want += (uint64_t)(strchr(ab, name[i]) - ab) * m;
+        hs_m17_tx_begin(&q, "#PARROT", "N0CALL");
+        for (int i = 0; i < 6; i++)
+            got = got << 8 | q.lich[i];
+        CHECK(got == want);
+        hs_m17_src(q.lich, s);
+        CHECK_STR(s, "N0CALL");
+    }
     for (int i = 0; i < 5; i++) {
         memset(c2, i, 8);
         if (hs_m17_tx_frame(&t, c2, p, &fn)) {
