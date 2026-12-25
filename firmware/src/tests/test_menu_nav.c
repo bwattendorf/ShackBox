@@ -188,7 +188,8 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_digi_page(P_MESSAGES), 6);    /* the where-to-go/what-is-on/counts group */
     CHECK_EQ(menu_nav_back(P_WWV), P_DIGI);        /* WWV: a tile of the Tools section */
     CHECK_EQ(menu_nav_digi_page(P_WWV), 3);
-    CHECK_EQ(MENU_DIGI_N, 55);
+
+    CHECK_EQ(MENU_DIGI_N, 56);
     CHECK_EQ(menu_nav_back(P_DPMR), P_DIGI);        /* dPMR: a tile of Digital voice */
     CHECK_EQ(menu_nav_digi_page(P_DPMR), MENU_DIGI_DV);
     CHECK_EQ(menu_nav_back_via(P_DPMR, P_DVM), P_DVM);      /* and SET > DV MODES's last row, back there */

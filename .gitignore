@@ -8,6 +8,7 @@ crates/shackbox-ffi/c/test_update
 crates/shackbox-ffi/c/test_weather
 crates/shackbox-ffi/c/test_sota
 crates/shackbox-ffi/c/test_heard
+crates/shackbox-ffi/c/test_ncdxf
 crates/shackbox-ffi/c/test_wspr
 crates/shackbox-ffi/c/test_ft8
 crates/shackbox-ffi/c/test_js8

@@ -3063,6 +3063,20 @@ enum str_id {
     STR_WWV_CANT_RX,
     STR_WWV_NOTE,
     STR_WWV_HINT,
+    STR_NAV_DIGI_BEACONS,
+    STR_NAV_DIGI_BEACONS_WHAT,
+    STR_BEACONS_BAND,
+    STR_BEACONS_ONNOW,
+    STR_BEACONS_QTH,
+    STR_BEACONS_DIST,
+    STR_BEACONS_BRG,
+    STR_BEACONS_TUNE,
+    STR_BEACONS_RXONLY,
+    STR_BEACONS_NO_GRID,
+    STR_BEACONS_FROM_FIX,
+    STR_BEACONS_FROM_GRID,
+    STR_BEACONS_WAIT_UTC,
+    STR_BEACONS_SLOT,
     STR_N
 };
 
@@ -6125,6 +6139,20 @@ enum str_id {
 #define STR_WWV_CANT_RX_EN "Cannot receive this band"
 #define STR_WWV_NOTE_EN "Shows the time off the air. Set the clock yourself in SET > Time; this never changes it."
 #define STR_WWV_HINT_EN "MAIN: tune   MULTI: WWV band"
+#define STR_NAV_DIGI_BEACONS_EN "BEACONS"
+#define STR_NAV_DIGI_BEACONS_WHAT_EN "NCDXF/IARU HF beacon monitor (card app)"
+#define STR_BEACONS_BAND_EN "BAND"
+#define STR_BEACONS_ONNOW_EN "ON NOW"
+#define STR_BEACONS_QTH_EN "QTH"
+#define STR_BEACONS_DIST_EN "DIST km"
+#define STR_BEACONS_BRG_EN "BRG"
+#define STR_BEACONS_TUNE_EN "TUNE"
+#define STR_BEACONS_RXONLY_EN "Receive only; nothing transmits"
+#define STR_BEACONS_NO_GRID_EN "No grid: set it in SET > My Station"
+#define STR_BEACONS_FROM_FIX_EN "from the GPS fix"
+#define STR_BEACONS_FROM_GRID_EN "from grid %s"
+#define STR_BEACONS_WAIT_UTC_EN "Waiting for UTC from the GPS"
+#define STR_BEACONS_SLOT_EN "%s  slot %d/18  %d s"
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -9187,6 +9215,20 @@ static const char *const lang_key_names[STR_N] = {
     "WWV_CANT_RX",
     "WWV_NOTE",
     "WWV_HINT",
+    "NAV_DIGI_BEACONS",
+    "NAV_DIGI_BEACONS_WHAT",
+    "BEACONS_BAND",
+    "BEACONS_ONNOW",
+    "BEACONS_QTH",
+    "BEACONS_DIST",
+    "BEACONS_BRG",
+    "BEACONS_TUNE",
+    "BEACONS_RXONLY",
+    "BEACONS_NO_GRID",
+    "BEACONS_FROM_FIX",
+    "BEACONS_FROM_GRID",
+    "BEACONS_WAIT_UTC",
+    "BEACONS_SLOT",
 };
 #endif
 

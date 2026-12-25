@@ -1520,6 +1520,8 @@ for the next):
 | 5 More decoders | JS8, JT9, CW SKIM, WEFAX, CUBESAT, PACKET |
 | 6 Digital voice | FREEDV, DPMR, DR, RPT DIR, P25 TRUNK |
 | 7 Planning and awards | MAP, ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS |
+| 5 More decoders | JS8, JT9, CW SKIM, WEFAX, BEACONS |
+| 6 Digital voice | FREEDV, dPMR, DR, RPT DIR |
 
 A tile that is a card app says **not installed** when its file is not in
 `\IC-705\APPS` on the card; touch it and the page says which file to copy.
@@ -2779,6 +2781,29 @@ the app tunes **10 MHz AM**; **MULTI** steps through the six frequencies
 Console: `wwv`. Status: **PC-tested on synthetic audio; radio check
 pending** — it has not been tried against a real WWV/WWVH signal, so its
 sensitivity and real-signal behaviour are unmeasured.
+#### BEACONS (card app, receive only)
+
+**BEACONS** (`\IC-705\APPS\BEACONS.BIN`), on MENU > DIGITAL (the "card
+apps' decoders" tile page) and in DIGITAL > APPS, is a monitor for the
+**NCDXF/IARU International Beacon Project**. Eighteen beacons share five HF
+bands (20, 17, 15, 12 and 10 m); every ten seconds one beacon is on each
+band, and the set steps round a 180-second cycle aligned to the top of the
+UTC hour. The schedule and the beacons' positions are the published
+NCDXF/IARU timetable (ncdxf.org/beacon), not taken from any program.
+
+The page shows, for each band, the beacon transmitting on it **now**
+(callsign and location), and the great-circle **distance** and **bearing**
+to it from your place — your GPS fix, or SET > My Station's grid when there
+is no fix (the line below the list says which). A line gives the selected
+band's beacon frequency, the UTC time, and the slot in the cycle. Without
+a UTC time from the GPS the schedule cannot be known, and the page says so.
+
+- A touch on a band row, or **MULTI**, chooses a band; **TUNE** sets the
+  **receive** frequency to that band's beacon (14.100, 18.110, 21.150,
+  24.930 or 28.200 MHz) in CW. It never transmits — there is no transmit
+  path here at all. Console: `beacons`.
+
+Status: **PC-tested, radio check pending** (not tried on a radio).
 
 ### SET > DV Modes > dPMR
 

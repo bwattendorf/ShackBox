@@ -180,6 +180,7 @@ APPS = (
     ("ROUTE.BIN", "sbx_route_work_size", "the route planner"),
     ("MESSAGES.BIN", "sbx_ics213_build", "the radiogram and ICS-213 forms"),
     ("NETS.BIN", "sbx_net_work_init", "the net finder"),
+    ("BEACONS.BIN", "sbx_ncdxf_slot", "the NCDXF/IARU beacon schedule"),
 )
 
 # built with --test so that it cannot go stale, never on the card (src/apps/template)

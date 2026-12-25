@@ -40,6 +40,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_MESSAGES,                 /* MENU > DIGITAL > MESSAGES: radiogram and ICS-213 forms (messages_ui.h; never transmits) */
             P_NETS,                     /* MENU > DIGITAL > NETS: the net finder (apps/nets; never transmits) */
             P_WWV,                      /* MENU > DIGITAL > WWV: WWV/WWVH time signals (wwv_ui.h; receive only) */
+            P_BEACONS,                  /* MENU > DIGITAL > BEACONS: the NCDXF/IARU HF beacon monitor (beacons_ui.h) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */
@@ -71,7 +72,7 @@ struct menu_digi {
     enum page page;
 };
 extern const struct menu_digi menu_digi_modes[];
-#define MENU_DIGI_N 55
+#define MENU_DIGI_N 56
 
 /* MENU > DIGITAL's tiles: MENU_DIGI_PAGES pages of MENU_TILES (5 x 2, as
  * MENU's), each a page of menu_digi_modes (P_NONE: an empty place), a

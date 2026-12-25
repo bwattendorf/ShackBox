@@ -1,0 +1,10 @@
+[package]
+name = "ncdxf"
+description = "no_std NCDXF/IARU HF beacon schedule for ShackBox: which of the 18 International Beacon Project stations is transmitting on each of the five HF bands (20/17/15/12/10 m) at a given UTC time, plus the great-circle distance and bearing to each from a Maidenhead grid, and a 'which did I hear' table that carries the operator's per-band signal levels. Receive only; nothing transmits or connects. From the published NCDXF/IARU timetable (see docs/PROVENANCE.md), not from any code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+libm = "0.2"
