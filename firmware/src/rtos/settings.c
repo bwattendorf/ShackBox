@@ -58,6 +58,10 @@ static uint8_t buf[1024] __attribute__((aligned(4)));  /* one file (the header a
 /* an older program (buffer 512) refuses a file this one saves: it starts on
  * its defaults, Transmit OFF (docs/SETTINGS_MAP.md) */
 _Static_assert(HEADER + sizeof(struct settings) <= sizeof buf, "a settings file fits buf");
+/* what the file loaded had after this program's struct (a newer program's
+ * fields; ShackBox and its card apps share the file): saved back as it was */
+static uint8_t more[sizeof buf - HEADER - sizeof(struct settings) + 1];
+static uint32_t more_n;
 static int held;                        /* the copy loaded: no change taken until the next start */
 static int dirty;                       /* changed since the last save */
 static TickType_t changed;              /* when, the last time */
@@ -106,16 +110,25 @@ static int read_file(int i)
     return read_named(names[i], &missing);
 }
 
+/* buf's file (@n bytes of data) loaded: what it has after our struct kept.
+ * Another layout version's is not */
+static void keep_more(int n)
+{
+    more_n = le(buf + 8, 2) == VERSION && n > (int)sizeof(struct settings) ? n - sizeof(struct settings) : 0;
+    memcpy(more, buf + HEADER + sizeof(struct settings), more_n);
+}
+
 /* @s, counted @count, into buf as a file; its size */
 static uint32_t make_file(const struct settings *s, uint32_t count)
 {
     memcpy(buf, "IC705SET", 8);
     put_le(buf + 8, VERSION, 2);
-    put_le(buf + 10, sizeof *s, 2);
+    put_le(buf + 10, sizeof *s + more_n, 2);
     put_le(buf + 12, count, 4);
     memcpy(buf + HEADER, s, sizeof *s);
-    put_le(buf + 16, crc32(buf + HEADER, sizeof *s), 4);
-    return HEADER + sizeof *s;
+    memcpy(buf + HEADER + sizeof *s, more, more_n);
+    put_le(buf + 16, crc32(buf + HEADER, sizeof *s + more_n), 4);
+    return HEADER + sizeof *s + more_n;
 }
 
 void settings_load(void)
@@ -126,13 +139,16 @@ void settings_load(void)
     if (!ic705_dir)
         return;
     loaded = 1;
+    more_n = 0;
     for (int i = 0; i < 2; i++)
         counts[i] = read_file(i) >= 0 ? le(buf + 12, 4) : 0;
     if (counts[0] || counts[1]) {
         from = counts[1] > counts[0];
         n = read_file(from);
-        if (n > 0)                      /* read well the first time, not now (a card error): the defaults */
+        if (n > 0) {                    /* read well the first time, not now (a card error): the defaults */
             memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
+            keep_more(n);
+        }
     }
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
     s.starts++;
@@ -198,6 +214,7 @@ int settings_copy_load(void)
         memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
         s.starts = starts;
     }
+    keep_more(n);
     settings_dv_call_migrate(&s);       /* an older copy's DV call kept or made to follow */
     taskENTER_CRITICAL();
     now = s;

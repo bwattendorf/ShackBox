@@ -3137,6 +3137,52 @@ static int set_ft8_call(struct settings *s, void *arg)
     return 1;
 }
 
+/* the settings file is shared by ShackBox and its card apps, not all of one
+ * age: fields a newer one added at the end are kept by an older one's save
+ * (each of the two files, the copy, and a load of it), never read by it */
+static void test_newer_tail(void)
+{
+    static uint8_t d[sizeof(struct settings) + 24];
+    static uint8_t old[sizeof(struct settings) + 24];
+    uint32_t cluster, size;
+    int big = sizeof d + HEADER <= sizeof buf ? (int)sizeof d : (int)(sizeof buf - HEADER);
+    int more = big - (int)sizeof(struct settings);
+    struct settings s;
+
+    CHECK(more > 0);
+    restart();
+    memcpy(d, &now, sizeof now);
+    for (int i = 0; i < more; i++)
+        d[sizeof(struct settings) + i] = (uint8_t)(0xA1 + i);
+    put_version = VERSION;
+    put_file("SETTINGS.BIN", 30, d, big, 1);
+    restart();
+    settings_load();
+    for (int k = 0; k < 3; k++) {       /* BAK, BIN, BAK: every one whole */
+        CHECK_EQ(settings_save(), 0);
+        CHECK_EQ(fat_find_in(ic705_dir, k & 1 ? "SETTINGS.BIN" : "SETTINGS.BAK", 0, &cluster, &size), 0);
+        CHECK_EQ((int)size, HEADER + big);
+        CHECK_EQ(read_file(!(k & 1)), big);
+        CHECK(!memcmp(buf + HEADER + sizeof s, d + sizeof s, (size_t)more));
+        restart();
+        settings_load();
+    }
+    CHECK_EQ(settings_copy_save(), 0);
+    /* an older, shorter file is the newest now: nothing made up after it */
+    memcpy(old, &now, sizeof now);
+    put_file("SETTINGS.BIN", 90, old, sizeof now, 1);
+    restart();
+    settings_load();
+    CHECK_EQ(settings_save(), 0);
+    CHECK_EQ(fat_find_in(ic705_dir, "SETTINGS.BAK", 0, &cluster, &size), 0);
+    CHECK_EQ((int)size, HEADER + (int)sizeof now);
+    /* the copy brings its own back */
+    CHECK_EQ(settings_copy_load(), 0);
+    CHECK_EQ(read_file(from), big);
+    CHECK(!memcmp(buf + HEADER + sizeof s, d + sizeof s, (size_t)more));
+    put_version = 1;
+}
+
 static void test_field_access(void)
 {
     struct settings s, g;
@@ -3477,6 +3523,8 @@ int main(void)
     test_dv_call();
     make_card();
     test_second_read_fails();
+    make_card();
+    test_newer_tail();
     make_card();
     test_field_access();
     return check_done("test_settings");
