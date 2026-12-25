@@ -88,7 +88,6 @@ fn byte_entry_points() {
             while civ_if::sbx_civ_read(out.as_mut_ptr(), out.len() as c_int) > 0 {}
             civ_if::sbx_civ_read(null_mut(), 10);
             civ_if::sbx_civ_forbidden(c_int::from(b.first().copied().unwrap_or(0)), p, n);
-            let mut used = 0;
             let mut err = emergency_if::SbxEmgError::default();
             emergency_if::sbx_emg_nets_load(p, if ptr { u } else { 5 }, &mut err);
             emergency_if::sbx_emg_nets_load(p, if ptr { u } else { 5 }, null_mut());
