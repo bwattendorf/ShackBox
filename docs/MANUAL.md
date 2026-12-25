@@ -891,6 +891,32 @@ screens, white text, rounded tiles and each list row its own tile. Copy
 Status: the four built-in themes, the editor and the Tiles theme:
 **PC-tested, radio check pending.**
 
+### Who is this station?
+
+Touch a callsign and its **station page** opens: name, place, grid, distance
+and bearing, IDs, when it was heard, your past contacts, and any saved online
+answer. Each line says where it came from and how old it is, or why there is
+nothing. EXIT goes back to the page you were on.
+
+- **Tap** a call in RX HISTORY's details, the call screen, CW text, your POTA
+  and CONTEST contacts, the hotspot's lists, or a station on the CLOCK map, the
+  APRS radar or HAMCLOCK's map.
+- **Hold** a row where a tap already does something: FT8 (a tap answers it),
+  RX HISTORY, WSPR, APRS, SCOUT, and POTA and SOTA spots.
+- In the card apps: a call in the text of RTTY, PSK, OLIVIA and JS8, a
+  message in JT9, a spot in CWSKIM; hold a row in WINLINK and WL GATEWAYS.
+- On the web pages `/hamclock` and `/hotspot`, touch a station or a call.
+
+While you type a call in CONTEST, POTA or the EMERGENCY log, the name and state
+are shown beside it. They are never typed in for you.
+
+**SAVED** shows the saved online answers. **LOOK UP** does not look anything up
+yet: a QRZ or HamQTH login may only be sent over a link whose server was
+checked, and this version has none. The page says so and sends nothing.
+
+The station page never tunes and never transmits. Status: **PC-tested, radio
+check pending**.
+
 ### The radio's web page
 
 With Wi-Fi joined, a browser at `http://ic705.local/` (your `NAME` from
@@ -1392,7 +1418,7 @@ CQ, RX>CS (the last caller heard) and DIRECT (simplex). Status: **PC-tested, rad
 
 MENU > CD, or QUICK > RX History: the last 100 digital voice calls (mode,
 caller, name or message, to whom, how long, how long ago). Touch one for
-DETAIL; CLEAR empties the list. Kept in `\SHACKBOX\CONFIG\CALLLOG.BIN`.
+DETAIL, hold one (or **STATION**) for [its station page](#who-is-this-station); CLEAR empties the list. Kept in `\SHACKBOX\CONFIG\CALLLOG.BIN`.
 Status: **Tested on the radio** (earlier build).
 
 #### DV A-RPLY

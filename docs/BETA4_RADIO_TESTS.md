@@ -66,7 +66,32 @@ card. "Back" means EXIT, then ShackBox's screen within about 10 s.
 The nightly self-test touches tiles that now start an app. It needs the patch
 handed over with this change before it runs on a radio.
 
-## 5. Transmit, at the bench only
+## 5. Station page
+
+Transmit OFF. Needs `IDS.BIN` and `STATIONS.CSV` on the card, and GPS or a grid.
+On each row also look that the frequency did not move and the radio did not key.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | FT8, decodes on the list: hold a row, let go | the station page of the sender; letting go answers nothing |
+| 2 | FT8: a short tap on a row | the row is picked as before, no page |
+| 3 | EXIT, the return key, a touch outside | FT8 again each time, still decoding |
+| 4 | A DV call (DMR or D-STAR): tap the caller on the call screen | name from `IDS.BIN` or the code plug, HEARD with mode and time; the audio does not break while it opens |
+| 5 | RX HISTORY: hold a row; STATION; the call in the details | the same page; EXIT goes back to the list or the details |
+| 6 | CLOCK map with stations: tap a dot; then two dots close together | the nearest one's page |
+| 7 | HAMCLOCK: tap a station, EXIT, LOOKUP | its page over the map; the map; its saved records |
+| 8 | APRS: hold a row, tap a dot on RADAR | the page, WHERE from the position it sent |
+| 9 | Hotspot linked, a call heard: tap it | the page (never seen in the simulator: it has no heard calls) |
+| 10 | POTA and SOTA: tap a spot, hold a spot | the tap tunes as before; the hold only opens the page |
+| 11 | CONTEST and POTA: type a call that is in `IDS.BIN`'s people or saved answers | its name and state beside the field about 1 s later; what is logged is what you typed |
+| 12 | CW, and RTTY.BIN, PSK.BIN: tap a call in the text while it scrolls | that call's page, or nothing on other words. Is a finger precise enough? |
+| 13 | JT9, CWSKIM, JS8: tap a decode | the page in English; EXIT goes back to the app, the next EXIT to ShackBox |
+| 14 | `/hamclock` and `/hotspot` on a phone: touch a station | the same facts within about 2 s |
+| 15 | A card with a full `CODEPLUG.BIN` (once the code plug branch is in) | the first page within 2 s; sound, scope and decoding go on |
+| 16 | Take the card out, open a page | each source says "no card"; nothing hangs |
+| 17 | LOOK UP | says it needs a secure link and that nothing was sent |
+
+## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX
 Power 1 %, the operator there. All of these modes are locked

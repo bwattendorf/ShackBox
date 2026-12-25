@@ -818,8 +818,9 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   station files, saved online answers, then QRZ over Wi-Fi), used by the
   world map, HamClock, heard lists, decoders, hotspot and logs. And "click
   on a call sign and open the info page for them any where in the system":
-  one station page from any callsign (hold where a tap already acts). Beta.4,
-  after the code plug branch lands. Planned.
+  one station page from any callsign (hold where a tap already acts). Beta.4.
+  Built (firmware/docs/LOOKUPS.md), not radio-tested; QRZ/HamQTH over Wi-Fi
+  waits for #108's root certificates and is not built.
 
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging

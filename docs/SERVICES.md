@@ -36,8 +36,8 @@ Status words: **Not needed** (public data or open terms); **Not asked**;
 | YSF and FCS reflectors | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | M17 reflectors (M17 Project) | Hotspot links | Own call | OFF | Courtesy | Not sent |
 | DVRef (dvref.com) | Reflector and room lists, cached on the card | Nothing personal | OFF | Not needed | Allowed by its AUP and CC BY 4.0 (Bruce read it 2026-12-23); credited; at most once per list every 6 hours |
-| QRZ.com (XML) | Callsign lookups in the HamClock app | Each user's own QRZ login | OFF | Courtesy | Not sent |
-| HamQTH | Callsign lookups in the HamClock app | Each user's own HamQTH login | OFF | Courtesy | Not sent |
+| QRZ.com (XML) | Callsign look-ups on the station page (not built: needs #108) | Each user's own QRZ login | OFF | Courtesy | Not sent |
+| HamQTH | Callsign look-ups on the station page (not built: needs #108) | Each user's own HamQTH login | OFF | Courtesy | Not sent |
 | RadioID | DMR ID lists: the user's own file only; never shipped | Nothing (no fetch) | n/a | Ask first before any fetch | Not asked |
 | AllStarLink | AllStar node (library only) | Own node number and password | Never connects yet | Ask first | Asked 2026-12-24 on community.allstarlink.org (Third-Party Apps, from the W1BAW account; awaiting moderator approval, no link yet). Terms read 2026-12-24: no published term forbids a third-party node; users need a current licence and their own portal account. Sign-in by AppAuth (ASL002, released; the old WebTransceiver login is deprecated). AllStarLink's AI-use standard ASL003 applies to code, issues and posts; we disclosed that ShackBox is built with heavy AI help (Claude) and reviewed by Bruce. Never connects until their answer is recorded |
 | EchoLink (Synergenics) | Research only | n/a | Not built | Ask first | Not asked; research doc waits on Bruce's decisions |
