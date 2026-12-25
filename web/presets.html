@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Offline: nothing is fetched, nothing is sent. A PRESETS.TXT comes in
+     through the file picker or is typed here, is checked in this browser,
+     and leaves only as a download. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+<title>Presets editor</title>
+<style>
+  :root { --bg: #f6f7f9; --card: #fff; --fg: #1b2430; --mute: #5b6675; --line: #d5dbe3; --acc: #1f6fb2; --accfg: #fff; --bad: #b3261e; --drop: #eef4fb; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg: #101418; --card: #182029; --fg: #dde3ea; --mute: #93a1b1; --line: #2c3a48; --acc: #4f97d6; --accfg: #08121c; --bad: #ef8a80; --drop: #16263a; }
+  }
+  :root[data-theme="dark"] { --bg: #101418; --card: #182029; --fg: #dde3ea; --mute: #93a1b1; --line: #2c3a48; --acc: #4f97d6; --accfg: #08121c; --bad: #ef8a80; --drop: #16263a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6em; margin: 0 0 4px; }
+  h2 { font-size: 1.05em; margin: 14px 0 6px; }
+  .lead { color: var(--mute); margin: 0 0 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 0 0 16px; }
+  p { margin: 6px 0; }
+  .mute { color: var(--mute); font-size: 0.92em; }
+  code { background: rgba(127,127,127,.15); padding: 0 3px; border-radius: 4px; }
+  a { color: var(--acc); }
+  #pr-drop { border: 2px dashed var(--line); border-radius: 10px; padding: 16px 12px; text-align: center; background: var(--drop); cursor: pointer; margin-bottom: 10px; }
+  #pr-drop.over { border-color: var(--acc); }
+  textarea { width: 100%; min-height: 180px; font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); resize: vertical; }
+  button, a.btn { background: var(--acc); color: var(--accfg); border: 0; border-radius: 6px; padding: 8px 14px; font-size: 15px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; margin: 6px 6px 0 0; }
+  button.ghost { background: transparent; color: var(--acc); border: 1px solid var(--acc); }
+  a.btn.disabled { opacity: 0.45; pointer-events: none; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+  th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+  .hide { display: none; }
+  ul.problems { margin: 6px 0; padding-left: 20px; }
+  ul.problems li { color: var(--bad); }
+  ul.problems .mute { color: var(--mute); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Presets editor</h1>
+  <p class="lead">Build or fix your one-tap presets file (<code>\SHACKBOX\CONFIG\PRESETS.TXT</code>). Each preset
+    tunes the radio, sets the mode and filter and opens a page: a preset <b>never keys the radio, never changes the
+    power</b>. Everything is checked here in your browser; nothing is uploaded, and your file is only changed when you
+    download it.</p>
+
+  <section>
+    <div id="pr-drop">Drop a PRESETS.TXT here, or click to choose<input id="pr-pick" type="file" accept=".txt,.TXT" hidden></div>
+    <textarea id="pr-text" spellcheck="false" placeholder="name;frequency;mode;filter;page[;key=value]..."></textarea>
+    <div>
+      <button id="pr-sample" class="ghost" type="button">Load a sample</button>
+      <button id="pr-reformat" class="ghost" type="button">Reformat (canonical)</button>
+      <a id="pr-save" class="btn" download>Download PRESETS.TXT</a>
+    </div>
+    <p id="pr-count" class="mute"></p>
+  </section>
+
+  <section id="pr-table-wrap" class="hide">
+    <h2>Presets</h2>
+    <table>
+      <thead><tr><th>Name</th><th>Frequency (MHz)</th><th>Mode</th><th>Filter</th><th>Page</th><th>Settings</th></tr></thead>
+      <tbody id="pr-rows"></tbody>
+    </table>
+  </section>
+
+  <section id="pr-problems-wrap" class="hide">
+    <h2 class="bad">Refused lines</h2>
+    <p class="mute">Each refused line is skipped; the rest of the file still loads. Nothing is clamped or guessed.</p>
+    <ul id="pr-problems" class="problems"></ul>
+  </section>
+
+  <section>
+    <h2>The format</h2>
+    <p class="mute"><code>name;frequency;mode;filter;page</code> then optional <code>key=value</code> settings. Frequency
+      is whole hertz (<code>14074000</code>) or MHz (<code>14.074</code>). Modes: LSB USB CW CW-R RTTY AM FM WFM DV DMR
+      YSF P25 M17 NXDN48 NXDN96. Filter 1&ndash;3. Pages: MAIN FT8 FT4 WSPR KEYER RTTY PSK APRS WINLINK POTA SSTV RPTDIR
+      SAT SCANNER CLOCK DV. Settings: <code>ft8off</code>, <code>wpm</code>, <code>pitch</code>, <code>path</code>,
+      <code>duplex</code>, <code>tone</code>, <code>dcs</code>. Up to 32 presets. See the radio's docs/PRESETS.md.</p>
+  </section>
+</main>
+<script src="presets.js"></script>
+</body>
+</html>
