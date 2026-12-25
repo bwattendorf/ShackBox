@@ -1834,9 +1834,9 @@ def main():
        "dvmode_ui.c tx_done(): the same")
     # a command's change of what a pick sets: looked at, set and saved in one step, or said not kept
     ok(re.search(r"int r = cp_tune_stay\(\);\s*return r \? r : now != turns \? -3 : 0;", body(cpt, "stay_since")) is not None
-       and len(re.findall(r"\bturns\+\+;", cpt)) == 3 and len(re.findall(r"\bturns\+\+;", body(cpt, "put_back"))) == 2
+       and len(re.findall(r"\bturns\+\+;", cpt)) == 2 and re.search(r"turns\+\+;\s*\}$", body(cpt, "put_back").strip()) is not None
        and ct.find("tx_guard_cp_pick();") < ct.find("turns++;") < ct.find("settings_update(put_base"),
-       "cp_tune.c: a pick, a leaving and a leaving's end each counted")
+       "cp_tune.c: a pick and a leaving's end each counted")
     for fn, does in (("cp_tune_tone", "radio_tone = *c;"), ("cp_tune_dup", "duplex_cmd(argc, argv)"),
                      ("cp_tune_dup_rev", "duplex_set_reverse(mode, to, dir);")):
         b = body(cpt, fn)

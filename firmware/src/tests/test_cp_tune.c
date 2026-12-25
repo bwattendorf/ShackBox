@@ -1946,12 +1946,15 @@ static void commands(void)
         d++;
     }
     CHECK_EQ(d, 7);
+    a.tx_sq_kind = a.rx_sq_kind = SBX_CP_SQ_DCS;        /* another code than his: read half way, it shows */
+    a.tx_sq_value = a.rx_sq_value = 023;
     /* read and written at any two moments of the radio's turn off the
        channel, or before and after it */
     for (cmd_read = 0; cmd_read < 14; cmd_read++)
         for (cmd_write = cmd_read; cmd_write < 14; cmd_write++) {
             cmd_me = mine();
             pick_c(&a);
+            CHECK_EQ(radio_tone.dcs, 023);
             cmd_n = -1;
             cmd_r = -9;
             radio_request(MHZ(146.52), -1);

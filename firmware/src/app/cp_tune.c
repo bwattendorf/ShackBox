@@ -48,7 +48,7 @@ static uint8_t vfo_mode;                /* the VFO's, RADIO_* */
 static uint8_t homing;                  /* cp_tune is cp_tune_home_poll's: the wait is its own */
 static volatile uint8_t closing;        /* cp_tune_close: another program is about to start */
 static volatile uint8_t off_now;        /* the radio task in left(): the GUI task can come in between */
-static volatile unsigned turns;         /* one more at each pick and leaving, and at a leaving's end (cp_tune_now) */
+static volatile unsigned turns;         /* one more at each pick, and at each leaving's end (cp_tune_now) */
 static unsigned pick_seq;               /* the pick's request (radio_want_seq) */
 
 /* the channel to come back to: after a start, or after a page that had the
@@ -134,13 +134,13 @@ static int put_set(struct settings *s, void *arg)
  * channel a failed pick was made from */
 static void put_back(const struct settings *f, const struct dr_access *a)
 {
-    turns++;
     settings_update(put_set, (void *)f);
     in_force(f);
     dr_access_put(a);
     vfo_on = f == &was && was.cp_ch;    /* with the settings held too (a copy loaded, the restart due): off the
                                            channel is off it, or every page would be refused until then */
-    turns++;                            /* what another task read half way through is neither side's */
+    turns++;                            /* at the end: until then stay_since refuses, and what another task read half
+                                           way through is neither side's */
 }
 
 /* the settings file (settings.c, in a critical section): never a channel's
