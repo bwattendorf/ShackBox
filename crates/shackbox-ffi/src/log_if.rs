@@ -1,8 +1,11 @@
 //! C interface for the logbook (see `include/shackbox_log.h`).
 //!
-//! The log lives in RAM (256 contacts). The ARM side appends each record to
-//! a file on the SD card as it is made (`sbx_log_record`), and reloads the
-//! file at start (`sbx_log_load`). Integers and pointers only; one task.
+//! The log lives in RAM (256 contacts). `sbx_log_record` formats one contact
+//! as an ADIF record and `sbx_log_load` reads an ADIF file back. The radio's
+//! on-card QSO log today is `\SHACKBOX\LOGS\APPLOG.ADI`, which `apps_card_poll`
+//! (`app/apps.c`) appends to from the records card apps hand back through the
+//! kit; these calls are not wired into that card path. Integers and pointers
+//! only; one task.
 
 use core::cell::UnsafeCell;
 use core::ffi::{c_char, c_int, CStr};

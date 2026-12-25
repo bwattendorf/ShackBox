@@ -138,12 +138,23 @@ uses only the library's lent-memory functions (sbx_contest_work_* and the
 linked and costs no RAM while the page is closed. If the heap has not the
 room for both, the page says so and does nothing.
 
+## Networked Field Day logging
+
+Field Day stations in one tent can share a log over Wi-Fi (`app/fd_net.c`,
+`app/fd_net.h`, the library's `fdnet`): every station is a node 1..255, and a
+contact logged or struck out is broadcast at once over UDP (port 52705) so
+the others pick up what they missed; every five seconds a STATUS says what a
+node holds. The shared log lives in heap lent only while the page is open
+(about 42 kB) and nothing here keys or tunes the radio — the page reads the
+radio's frequency and mode to log them. Contact numbering survives a restart
+(the node's highest own entry number is kept in the settings). Built and
+host-tested; **not tried on a radio** (no Wi-Fi tent to test against yet).
+
 ## Not built yet
 
 - Field Day bonus points (shown in Cabrillo as the claimed score without
   them).
 - CW and voice keyer memories, and anything else that transmits.
-- Networked Field Day logging between radios.
 - A USB or Bluetooth keyboard.
 - Contests beyond the five kinds above (named contests with their own
   rules).
