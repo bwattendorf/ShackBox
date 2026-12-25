@@ -4,13 +4,17 @@
 
 #include <stdint.h>
 
-/* the modes, in the order of the MODE screen: its page 1, the stock ones,
- * then page 2, the digital voice modes (ours: src/modes on the ARM, our
- * DSP program their front end): DV is D-STAR, NXDN48 NXDN-N (4800 bit/s), NXDN96 NXDN
- * (9600 bit/s), FDV FreeDV (700D, 700E or 1600: radio_fdv_mode) */
+/* the modes: the stock ones, then the digital voice modes (ours: src/modes
+ * on the ARM, our DSP program their front end): DV is D-STAR, NXDN48 NXDN-N
+ * (4800 bit/s), NXDN96 NXDN (9600 bit/s), FDV FreeDV (700D, 700E or 1600:
+ * radio_fdv_mode). RTTY-R (RTTY on the upper sideband, receive only) is
+ * appended, not next to RTTY, so beta.3's saved mode bytes (SETTINGS.BIN,
+ * the band stack, memories) and the kit's numbers (apps/kit/kit_radio.c)
+ * keep their values; radio_ui.c orders the MODE popup for display, so the
+ * enum order is not the screen order. */
 enum { RADIO_LSB, RADIO_USB, RADIO_CW, RADIO_CWR, RADIO_RTTY, RADIO_AM, RADIO_FM, RADIO_WFM,
        RADIO_DV, RADIO_DMR, RADIO_YSF, RADIO_P25, RADIO_M17, RADIO_NXDN48, RADIO_NXDN96,
-       RADIO_FDV, RADIO_MODES };
+       RADIO_RTTYR, RADIO_FDV, RADIO_MODES };
 
 /* a digital voice mode: received through FM's front end, demodulated and
  * decoded on the ARM, our DSP program its front end */

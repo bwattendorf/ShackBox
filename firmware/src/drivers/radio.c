@@ -785,6 +785,11 @@ static const struct {
                      { 0x2042983C, 0x2103C20A, 0x2103C205 }, 0x22020213, 0, 0x4201C222 },
     [RADIO_RTTY] = { 6, 0x09, { 0x00, 0x03, 0x05 }, 0x1100084D,
                      { 0x2042D088, 0x210DD20A, 0x210DD205 }, 0x22040413, 0, 0x4221C222 },
+    /* RTTY-R: RTTY's words, our DSP program's mode code 0x05 (RX_RTTYR,
+       dsp/rx.h), so the SHARC's ssb.c hears the upper sideband (mark 2125);
+       receive only (tx_guard_emission has no case for it: TXG_NO_MODE) */
+    [RADIO_RTTYR] = { 6, 0x09, { 0x00, 0x03, 0x05 }, 0x1100084D,
+                      { 0x2042D088, 0x210DD20A, 0x210DD205 }, 0x22050513, 0, 0x4221C222 },
     [RADIO_AM]   = { 5, 0x03, { 0x09, 0x0B, 0x0D }, 0x11000000,
                      { 0x200118B4, 0x20019078, 0x2002083C }, 0x220A0A13, 0, 0x4201C222 },
     [RADIO_FM]   = { 6, 0x03, { 0x00, 0x00, 0x00 }, 0x11000000,
@@ -995,7 +1000,7 @@ int radio_pbt_ok(int mode)
     if (ssb_rx_active(mode, dsp_from_sd))
         return 0;                       /* DSB, ISB: fixed passbands (ssb_rx.h) */
     return mode == RADIO_LSB || mode == RADIO_USB || mode == RADIO_CW || mode == RADIO_CWR ||
-           mode == RADIO_RTTY;
+           mode == RADIO_RTTY || mode == RADIO_RTTYR;
 }
 
 int radio_shape_of(int mode)

@@ -107,6 +107,8 @@ static void test_fields(void)
     CHECK_EQ(memory_parse_hz("1.2345678", &hz), 0);
     CHECK_EQ(memory_parse_hz("", &hz), 0);
     CHECK_EQ(memory_parse_mode("cw-r"), RADIO_CWR);
+    CHECK_EQ(memory_parse_mode("rtty-r"), RADIO_RTTYR);     /* saved and recalled by name */
+    CHECK_STR(memory_mode_name(RADIO_RTTYR), "RTTY-R");
     CHECK_EQ(memory_parse_mode("NXDN-N"), RADIO_NXDN48);
     CHECK_EQ(memory_parse_mode("XX"), -1);
 }

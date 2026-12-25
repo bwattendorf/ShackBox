@@ -809,6 +809,11 @@ the scanner.
   the TS popup, to pick the step.
 - **Touch the mode:** the **MODE** popup (with SHAPE, SOFT or SHARP, for
   the filter shape).
+- **RTTY-R** (RTTY on the upper sideband, next to RTTY on the MODE popup's
+  first page) is a receive mode for the stations that send mark-high: it
+  hears the mark tone where RTTY would hear space. It never transmits (the
+  screen says "no transmit in this mode"); send RTTY in LSB or USB as
+  before. CW-R (CW's other sideband) is on the popup but still greyed out.
 - **Touch the filter chip:** the **FILTER** popup.
 - In LSB or USB the mode chip shows DSB, ISB, ISB-U or ISB-L when that
   receive choice is made on the QUICK MENU (see
