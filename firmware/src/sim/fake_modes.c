@@ -30,6 +30,7 @@
 #include "shackbox_ardop.h"
 #include "ardop.h"
 #include "shackbox_pocsag.h"
+#include "shackbox_traffic.h"
 #include "shackbox_aprsfreq.h"
 #include "shackbox_audio.h"
 #include "shackbox_cw.h"
@@ -2615,4 +2616,197 @@ void sbx_g3ruh_status(struct sbx_g3ruh_status *out)
 {
     if (out)
         memset(out, 0, sizeof *out);
+
+/* ---- traffic (shackbox_traffic.h): a stand-in for MESSAGES.BIN's screen.
+ * The real ICS-213 and radiogram rules are the library's; this keeps the
+ * fields, builds a recognisable layout, and checks only a few required
+ * fields, so the simulator can edit, build, view and check. Nothing here
+ * is on the air. */
+#define TR_ICS_N 18
+#define TR_RG_N 17
+#define TR_FLD 1024
+static char tr_ics[TR_ICS_N][TR_FLD];
+static char tr_rg[TR_RG_N][TR_FLD];
+
+static int tr_set(char f[][TR_FLD], int n, uint8_t field, const char *v)
+{
+    if (field >= n)
+        return SBX_TR_BAD_FIELD;
+    if (!v)
+        v = "";
+    if ((int)strlen(v) >= TR_FLD)
+        return SBX_TR_TEXT;
+    for (const char *p = v; *p; p++)
+        if ((unsigned char)*p < 0x20 && *p != '\n' && *p != '\r')
+            return SBX_TR_TEXT;
+    strcpy(f[field], v);
+    return SBX_TR_OK;
+}
+
+static int tr_get(char f[][TR_FLD], int n, uint8_t field, char *b, uint32_t cap)
+{
+    int len;
+
+    if (field >= n)
+        return SBX_TR_BAD_FIELD;
+    len = (int)strlen(f[field]);
+    if ((uint32_t)len + 1 > cap)
+        return SBX_TR_VALUE;
+    strcpy(b, f[field]);
+    return len;
+}
+
+void sbx_ics213_clear(void)
+{
+    memset(tr_ics, 0, sizeof tr_ics);
+}
+
+int sbx_ics213_set(uint8_t field, const char *value)
+{
+    return tr_set(tr_ics, TR_ICS_N, field, value);
+}
+
+int sbx_ics213_get(uint8_t field, char *buf, uint32_t cap)
+{
+    return tr_get(tr_ics, TR_ICS_N, field, buf, cap);
+}
+
+int sbx_ics213_wrap(uint8_t field, uint8_t width)
+{
+    (void)width;
+    return field < TR_ICS_N ? SBX_TR_OK : SBX_TR_BAD_FIELD;
+}
+
+int sbx_ics213_build(uint8_t body_width, int crlf, char *buf, uint32_t cap, struct sbx_traffic_error *err)
+{
+    static const int need[] = { SBX_ICS_FROM_NAME, SBX_ICS_SUBJECT, SBX_ICS_DATE, SBX_ICS_TIME, SBX_ICS_MESSAGE };
+    int n;
+
+    (void)body_width;
+    (void)crlf;
+    if (err)
+        memset(err, 0, sizeof *err);
+    for (unsigned i = 0; i < sizeof need / sizeof need[0]; i++)
+        if (!tr_ics[need[i]][0]) {
+            if (err) {
+                err->field = (uint8_t)(need[i] + 1);
+                err->kind = 1;
+            }
+            return -1;
+        }
+    n = snprintf(buf, cap, "ICS-213 GENERAL MESSAGE\nTO NAME: %s\nFROM NAME: %s\nSUBJECT: %s\n"
+                 "DATE: %s\nTIME: %s\nMESSAGE:\n%s\nEND MESSAGE\nEND ICS-213\n",
+                 tr_ics[SBX_ICS_TO_NAME], tr_ics[SBX_ICS_FROM_NAME], tr_ics[SBX_ICS_SUBJECT],
+                 tr_ics[SBX_ICS_DATE], tr_ics[SBX_ICS_TIME], tr_ics[SBX_ICS_MESSAGE]);
+    return n < 0 || (uint32_t)n >= cap ? -3 : n;
+}
+
+int sbx_ics213_view(uint8_t width, int crlf, char *buf, uint32_t cap, struct sbx_traffic_error *err)
+{
+    (void)width;
+    return sbx_ics213_build(80, crlf, buf, cap, err);
+}
+
+int sbx_ics213_parse(const uint8_t *data, uint32_t len, struct sbx_traffic_error *err)
+{
+    (void)data;
+    (void)len;
+    if (err)
+        memset(err, 0, sizeof *err);
+    return 0;                           /* the simulator has no card to load from */
+}
+
+void sbx_rgram_clear(void)
+{
+    memset(tr_rg, 0, sizeof tr_rg);
+}
+
+int sbx_rgram_set(uint8_t field, const char *value)
+{
+    return tr_set(tr_rg, TR_RG_N, field, value);
+}
+
+int sbx_rgram_get(uint8_t field, char *buf, uint32_t cap)
+{
+    return tr_get(tr_rg, TR_RG_N, field, buf, cap);
+}
+
+uint32_t sbx_rgram_count(const uint8_t *text, uint32_t len, uint8_t *arl)
+{
+    uint32_t groups = 0;
+    int in = 0;
+
+    if (arl)
+        *arl = 0;
+    for (uint32_t i = 0; i < len && text; i++) {
+        int sp = text[i] == ' ' || text[i] == '\n' || text[i] == '\r' || text[i] == '\t';
+
+        if (!sp && !in)
+            groups++;
+        in = !sp;
+    }
+    return groups;
+}
+
+void sbx_rgram_set_check(void)
+{
+    uint32_t g = sbx_rgram_count((const uint8_t *)tr_rg[SBX_RG_TEXT], (uint32_t)strlen(tr_rg[SBX_RG_TEXT]), 0);
+
+    snprintf(tr_rg[SBX_RG_CHECK], TR_FLD, "%u", g);
+}
+
+uint16_t sbx_rgram_warnings(void)
+{
+    uint32_t g = sbx_rgram_count((const uint8_t *)tr_rg[SBX_RG_TEXT], (uint32_t)strlen(tr_rg[SBX_RG_TEXT]), 0);
+    char ck[16];
+
+    snprintf(ck, sizeof ck, "%u", g);
+    return tr_rg[SBX_RG_CHECK][0] && strcmp(ck, tr_rg[SBX_RG_CHECK]) ? SBX_RG_W_CHECK_MISMATCH : 0;
+}
+
+int sbx_rgram_build(uint8_t groups_per_line, int crlf, int nr, char *buf, uint32_t cap, struct sbx_traffic_error *err)
+{
+    int n;
+
+    (void)crlf;
+    if (err)
+        memset(err, 0, sizeof *err);
+    if (groups_per_line != 5 && groups_per_line != 10)
+        return -2;
+    if (!tr_rg[SBX_RG_STATION][0]) {
+        if (err) {
+            err->field = SBX_RG_F_STATION;
+            err->kind = 1;
+        }
+        return -1;
+    }
+    if (!tr_rg[SBX_RG_TEXT][0]) {
+        if (err) {
+            err->field = SBX_RG_F_TEXT;
+            err->kind = 1;
+        }
+        return -1;
+    }
+    n = snprintf(buf, cap, "%sNR %s %s %s %s %s %s %s %s\n%s\nBT\n%s\nBT\n%s\nAR\n",
+                 nr ? "" : "", tr_rg[SBX_RG_NUMBER][0] ? tr_rg[SBX_RG_NUMBER] : "1",
+                 tr_rg[SBX_RG_PRECEDENCE][0] ? tr_rg[SBX_RG_PRECEDENCE] : "R",
+                 tr_rg[SBX_RG_HANDLING], tr_rg[SBX_RG_STATION], tr_rg[SBX_RG_CHECK],
+                 tr_rg[SBX_RG_PLACE], tr_rg[SBX_RG_TIME], tr_rg[SBX_RG_DATE],
+                 tr_rg[SBX_RG_ADDRESS], tr_rg[SBX_RG_TEXT], tr_rg[SBX_RG_SIGNATURE]);
+    return n < 0 || (uint32_t)n >= cap ? -3 : n;
+}
+
+int sbx_rgram_view(uint8_t width, char *buf, uint32_t cap, struct sbx_traffic_error *err)
+{
+    (void)width;
+    return sbx_rgram_build(5, 0, 1, buf, cap, err);
+}
+
+int sbx_rgram_parse(const uint8_t *data, uint32_t len, struct sbx_traffic_error *err)
+{
+    (void)data;
+    (void)len;
+    if (err)
+        memset(err, 0, sizeof *err);
+    return 0;                           /* the simulator has no card to load from */
 }

@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 2930 strings, 54813 bytes (the same text kept once) */
+/* 3001 strings, 55822 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2462,7 +2462,68 @@ const char lang_en_pool[] =
     "Export failed" "\0"
     "Reading the log..." "\0"
     "No log on the card yet" "\0"
-    "Not enough memory for the tracker" "\0";
+    "Not enough memory for the tracker" "\0"
+    "MESSAGES" "\0"
+    "Radiogram and ICS-213 forms" "\0"
+    "Radiogram" "\0"
+    "ICS-213" "\0"
+    "New radiogram" "\0"
+    "New ICS-213" "\0"
+    "No saved messages. Start a new one above." "\0"
+    "No card: messages cannot be saved." "\0"
+    "Draft" "\0"
+    "Tap a message to read it; new above." "\0"
+    "SET CK" "\0"
+    "DELETE?" "\0"
+    "Not saved: %s" "\0"
+    "Deleted" "\0"
+    "Card busy, try again" "\0"
+    "Could not open: %s" "\0"
+    "Not a message file" "\0"
+    "Read it on the air; EDIT or DELETE below." "\0"
+    "A preview of the form. Return to keep editing." "\0"
+    "Complete; ready to save." "\0"
+    "%d groups, check %s" "\0"
+    "%d groups, check %s - warnings" "\0"
+    "Not complete: block %d (%s)" "\0"
+    "Not complete: field %d (%s)" "\0"
+    "Check set to %s" "\0"
+    "missing" "\0"
+    "bad date or time" "\0"
+    "a line too long" "\0"
+    "reply mismatch" "\0"
+    "invalid" "\0"
+    "Too long or not plain text" "\0"
+    "That value is not valid" "\0"
+    "Incident name" "\0"
+    "To: name" "\0"
+    "To: position" "\0"
+    "From: name" "\0"
+    "From: position" "\0"
+    "Date" "\0"
+    "Approved: name" "\0"
+    "Approved: position" "\0"
+    "Approved: signature" "\0"
+    "Reply" "\0"
+    "Reply: name" "\0"
+    "Reply: position" "\0"
+    "Reply: signature" "\0"
+    "Reply: date" "\0"
+    "Reply: time" "\0"
+    "Service (SVC)" "\0"
+    "Number" "\0"
+    "Precedence" "\0"
+    "Handling (HX)" "\0"
+    "Station of origin" "\0"
+    "Check" "\0"
+    "Place of origin" "\0"
+    "Time filed" "\0"
+    "Address" "\0"
+    "Telephone" "\0"
+    "Address op note" "\0"
+    "Text" "\0"
+    "Signature" "\0"
+    "Signature op note" "\0";
 
 const uint16_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
@@ -2709,7 +2770,13 @@ const uint16_t lang_en_at[STR_N] = {
     54261, 54314, 54328, 54339, 54350, 54361, 54378, 54391, 54408, 901, 54414, 54420,
     54425, 54430, 54438, 54448, 54455, 54468, 54510, 54514, 21010, 21044, 9270, 15190,
     54519, 54527, 54535, 54548, 54570, 54588, 54624, 54641, 54660, 54682, 54701, 54723,
-    54737, 54756, 54779,
+    54737, 54756, 54779, 54813, 54822, 54850, 54860, 54868, 54882, 54894, 54936, 54971,
+    54977, 40035, 12186, 8187, 55014, 16021, 55021, 7840, 9677, 55029, 55043, 55051,
+    55072, 55091, 55110, 55152, 55199, 55224, 55244, 55275, 55303, 55331, 55347, 55355,
+    55372, 55388, 55403, 55411, 55438, 55462, 55476, 55485, 55498, 55509, 43445, 55524,
+    21109, 21066, 55529, 55544, 55563, 55583, 55589, 55601, 55617, 55634, 55646, 55658,
+    55672, 55679, 55690, 55704, 55722, 55728, 55744, 55755, 55763, 55773, 55789, 55794,
+    55804, 14390,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -3080,5 +3147,14 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x03efb68b, 0xf2226e45, 0xb6fd7de7, 0xe052ca0d, 0x96dde2b7, 0x5b8f15d5, 0x4ece0107, 0x48cdd83a,
     0x86d6cabc, 0x45201864, 0xfd37a521, 0xbe344c34, 0xe9c3ced4, 0x2bcfbb4e, 0xcda57397, 0xd5bb8d95,
     0x4a7ec12a, 0x5c19caa9, 0x8ca4afd1, 0xdafe72df, 0x3f6c12f8, 0xe9020b4b, 0xfc116d1a, 0x930bb679,
-    0x7b3a4fb2, 0xf2034611,
+    0x7b3a4fb2, 0xf2034611, 0x062c7531, 0xf9adca80, 0xcc0a4073, 0xee203cc1, 0xd3aaedcb, 0x5a54e4d9,
+    0xffabd7b8, 0xac4e410b, 0x6b7b36c2, 0xc84e76e9, 0x3c66dc49, 0x16cd6b02, 0x6a0a0f72, 0xa24d4d83,
+    0x27e01bf4, 0x14fe7bac, 0xdd4d102b, 0x23d5f202, 0xea427f63, 0x75cb9610, 0x415bf90a, 0xa06d8b04,
+    0xb7e1d1f1, 0xccf3fc45, 0xa4890198, 0x77f22026, 0x098aceb5, 0x300e201e, 0x348863d3, 0xa8e08409,
+    0xda5e7d36, 0x8b5d9d69, 0x006f34af, 0x9e343ae5, 0x4e2ad54d, 0xdbb12d47, 0xcc60178c, 0x16573b38,
+    0xefa76eac, 0x2200a553, 0xcafae18a, 0xfbb76f08, 0x01d232d3, 0xf9f4c97e, 0x62c1d1ae, 0x7a61846b,
+    0x7b7cdaf1, 0xaa410fd9, 0xf56d2448, 0xbc9107cb, 0x3f1c6c96, 0xa6705bed, 0xb0d98d34, 0x30108717,
+    0xec2d49da, 0xb04ae707, 0x330c82b1, 0x3c148057, 0x3a0b5820, 0xbe0ba9e7, 0x1a9cdfc6, 0x2788cf1a,
+    0x261e1d95, 0x669af228, 0xf0b31e82, 0x8db8210a, 0x7188ee7e, 0xe9143ce1, 0xd0a72543, 0x8f703920,
+    0xfd9f4352,
 };

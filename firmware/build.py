@@ -177,6 +177,7 @@ APPS = (
     ("SSTV.BIN", "sbx_sstv_tx_read_freq", "SSTV"),
     ("PROP.BIN", "sbx_prop_estimate", "the HF propagation estimate"),
     ("ROUTE.BIN", "sbx_route_work_size", "the route planner"),
+    ("MESSAGES.BIN", "sbx_ics213_build", "the radiogram and ICS-213 forms"),
 )
 
 # built with --test so that it cannot go stale, never on the card (src/apps/template)

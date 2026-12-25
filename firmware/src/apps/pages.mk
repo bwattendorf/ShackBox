@@ -9,7 +9,13 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES
+
+# MESSAGES.BIN (apps/messages): the ARRL radiogram and ICS-213 forms, built
+# and read with the library (shackbox_traffic.h); it writes forms to the
+# card and never transmits. No decoder task, so no *_STACK line.
+MESSAGES_PAGE := apps/messages/messages_app.c apps/messages/messages_ui.c \
+                 apps/messages/msg_store.c apps/messages/msg_form.c
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \

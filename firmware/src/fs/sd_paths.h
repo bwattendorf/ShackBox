@@ -58,6 +58,15 @@
 #define SDP_APP_CUBESAT "CUBESAT.BIN"   /* APPS\CUBESAT.BIN: the 1200 bps BPSK satellite telemetry app (apps/cubesat); its picture on APPS */
 #define SDP_APP_P25TRUNK "P25TRUNK.BIN" /* APPS\P25TRUNK.BIN: the P25 Phase 1 trunk follower (apps/p25trunk), receive only */
 #define SDP_APP_AWARDS  "AWARDS.BIN"    /* APPS\AWARDS.BIN: the AWARDS page (apps/awards); its picture on APPS */
+#define SDP_APP_MESSAGES "MESSAGES.BIN" /* APPS\MESSAGES.BIN: the message forms app (apps/messages); its picture on APPS */
+/* MESSAGES.BIN's folder (apps/messages/msg_store.c): its own folder in
+ * \SHACKBOX, made by the app if missing (not a kind: only the app reads
+ * and writes it). Saved messages are MSGnnnnn.TXT (msg_form.c's name
+ * pattern); the two draft files keep a half-finished form so it survives a
+ * power cut */
+#define SDP_D_MESSAGES  "MESSAGES"
+#define SDP_MSG_RG_DRAFT  "RGDRAFT.TXT"  /* a radiogram being written */
+#define SDP_MSG_ICS_DRAFT "ICSDRAFT.TXT" /* an ICS-213 being written */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */
