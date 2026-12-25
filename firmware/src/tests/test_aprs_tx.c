@@ -1083,6 +1083,43 @@ static void smart_busy(void)
     radio_want_tx = -1;
 }
 
+/* L4: once the automatic-transmit watchdog has suspended keying (no operator
+ * touch for Auto TX minutes), the status line says "waiting for operator"
+ * instead of looking as if it were still repeating. A touch (the watchdog's
+ * next poll takes it) brings it back to the running line. */
+static void digi_watchdog_status(void)
+{
+    char t[96];
+    uint32_t limit_ms;
+
+    reset();
+    sel = APRS_DIGI_OFF;
+    applied = APRS_DIGI_OFF;
+    repeats = 0;
+    sending = 0;
+    sbx_digi_disable();
+    fk_digi_pending_v = 0;
+    gen_tx_unlock(GEN_TX_DIGI, 1, 1);
+    tx_guard_operator();
+    CHECK_EQ(aprs_digi_set(APRS_DIGI_FILLIN), TXG_OK);
+    limit_ms = (uint32_t)tx_guard_auto_min() * 60000u;
+
+    /* just turned on: running, not waiting */
+    CHECK(aprs_digi_status(t, sizeof t) && has(t, "fill-in") && !has(t, "waiting"));
+
+    /* Auto TX minutes with no touch: the watchdog has suspended keying */
+    tx_guard_clock(limit_ms + 1);
+    CHECK(aprs_digi_status(t, sizeof t) && has(t, "waiting for operator"));
+
+    /* a touch (and the next watchdog poll takes it): running again */
+    tx_guard_operator();
+    tx_guard_clock(1);
+    CHECK(aprs_digi_status(t, sizeof t) && has(t, "fill-in") && !has(t, "waiting"));
+
+    aprs_digi_off();
+    radio_want_tx = -1;
+}
+
 #endif
 
 int main(void)
@@ -1106,6 +1143,7 @@ int main(void)
     digi();
     digi_busy();
     smart_busy();
+    digi_watchdog_status();
 #endif
     return check_done("test_aprs_tx");
 }

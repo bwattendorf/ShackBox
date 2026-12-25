@@ -135,10 +135,20 @@ void aprs_digi_vfp(void)
 
 int aprs_digi_status(char *out, int size)
 {
+    const char *wait = "";
+
     if (sel == APRS_DIGI_OFF)
         return 0;
-    format(out, size, "APRS digipeater: %s, %lu repeated%s",
+    /* L4: the automatic-transmit watchdog stops keying after Auto TX minutes
+     * with no operator touch (tx_guard, TXG_NO_OPERATOR), but the digipeater
+     * stays armed, so say it is waiting rather than look like it is still
+     * repeating. Any key (or TX+ > Off, EXIT, SET > Function > Transmit OFF)
+     * brings it back / stops it. Read-only tx_guard calls; nothing changed
+     * there. */
+    if (tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u)
+        wait = ", waiting for operator";
+    format(out, size, "APRS digipeater: %s, %lu repeated%s%s",
            sel == APRS_DIGI_WIDE ? "wide" : "fill-in", (unsigned long)repeats,
-           radio.mode == RADIO_FM ? "" : " (FM only)");
+           radio.mode == RADIO_FM ? "" : " (FM only)", wait);
     return 1;
 }
