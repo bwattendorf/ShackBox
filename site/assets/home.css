@@ -421,3 +421,14 @@ table.svc thead th { background: var(--bg-alt); color: var(--fg); white-space: n
 table.svc tbody th { color: var(--fg); font-weight: 600; min-width: 9rem; }
 table.svc td { color: var(--muted); }
 table.svc tr:last-child th, table.svc tr:last-child td { border-bottom: 0; }
+
+/* Apps page: app cards with an icon */
+.sprite { display: none; }
+.app-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .5rem; }
+.app-head h3 { margin: 0; }
+.app-ico {
+  flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem;
+  border-radius: 10px; background: var(--bg-alt); color: var(--accent-2);
+}
+.app-ico svg { width: 1.45rem; height: 1.45rem; }
+.app-card code { font-size: .78rem; color: var(--muted); }

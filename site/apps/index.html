@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Every ShackBox card app for the IC-705, with what it does and whether it is receive only or has a transmit side. Transmit sides stay locked until a bench check.">
+<meta name="color-scheme" content="light dark">
+<title>Apps: ShackBox</title>
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../assets/home.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/home.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="bar" id="top">
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="../" aria-label="ShackBox home">
+      <img src="../assets/icon.svg" alt="" width="28" height="28">
+      <span>Shack<b>Box</b></span>
+    </a>
+    <button type="button" class="menu-btn" aria-expanded="false" aria-controls="nav-links">
+      <span class="sr">Menu</span><span class="burger" aria-hidden="true"></span>
+    </button>
+    <ul id="nav-links" class="links">
+      <li><a href="../#how">How it works</a></li>
+      <li><a href="../#features">Features</a></li>
+      <li><a href="../#screens">Screens</a></li>
+      <li><a href="../#get">Downloads</a></li>
+      <li><a href="../#safety">Safety</a></li>
+      <li><a href="../#faq">FAQ</a></li>
+      <li><a href="../#credits">Credits</a></li>
+      <li><a href="../contact/">Contact</a></li>
+    </ul>
+    <button type="button" class="theme-btn" id="theme-btn" aria-label="Colour theme" title="Colour theme">
+      <span class="theme-ico" aria-hidden="true"></span>
+    </button>
+  </nav>
+</header>
+
+<!-- icon sprite: original line art drawn for ShackBox, currentColor, no third-party art -->
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="ico-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 12h3l2-6 3 12 3-16 3 14 2-4h4"/>
+    </symbol>
+    <symbol id="ico-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>
+    </symbol>
+    <symbol id="ico-slots" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 4v16"/><path d="M8 9v6M12 6v12M16 10v4M20 7v10"/>
+    </symbol>
+    <symbol id="ico-lens" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="10" cy="10" r="6"/><path d="M14.5 14.5 21 21"/>
+    </symbol>
+    <symbol id="ico-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-5 4 4 3-3 4 4"/>
+    </symbol>
+    <symbol id="ico-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15h6M9 18h4"/>
+    </symbol>
+    <symbol id="ico-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M11 3c1 0 1.6.8 1.6 2v4.2l8 4.6v2l-8-2.4V20l2.4 1.6V23L11 21.6 7 23v-1.4L9.4 20v-6.6l-8 2.4v-2l8-4.6V5c0-1.2.6-2 1.6-2z"/>
+    </symbol>
+    <symbol id="ico-ship" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 13h16l-2 6H6z"/><path d="M12 13V5"/><path d="M8 8h8"/><path d="M3 19c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0"/>
+    </symbol>
+    <symbol id="ico-pager" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h7"/><circle cx="17.5" cy="14" r="1.2"/><path d="M7 14h4"/>
+    </symbol>
+    <symbol id="ico-arq" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9h13l-3-3M20 15H7l3 3"/>
+    </symbol>
+    <symbol id="ico-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>
+    </symbol>
+    <symbol id="ico-sat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m6 10 4-4 4 4-4 4z"/><path d="m3 7 3 3M14 10l3-3M10 14l-3 3"/><path d="M15 6a5 5 0 0 1 3 3M15 3a8 8 0 0 1 6 6"/>
+    </symbol>
+    <symbol id="ico-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="m8 16 3-7 5-1-3 7z"/>
+    </symbol>
+    <symbol id="ico-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>
+    </symbol>
+    <symbol id="ico-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.6 1.5A3.5 3.5 0 0 1 17 17z"/><path d="M9 20l-1 2M13 20l-1 2M17 20l-1 2"/>
+    </symbol>
+    <symbol id="ico-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/>
+    </symbol>
+    <symbol id="ico-voice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9h3l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6"/>
+    </symbol>
+    <symbol id="ico-morse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M8 12h5"/><circle cx="16.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><path d="M20 12h0.01"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main id="main">
+<section class="hero hero-small" aria-labelledby="apps-h">
+  <div class="stars" aria-hidden="true"></div>
+  <div class="hero-in one">
+    <div class="hero-text">
+      <h1 id="apps-h">Apps</h1>
+      <p class="tagline">ShackBox's heavy modes are card apps: a program in
+      <code>IC-705\APPS</code> on the SD card, started from a tile and leaving the radio where it
+      was. Here is every one, what it does, and whether it is receive only or has a transmit side.</p>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="how-h">
+  <div class="wrap">
+    <h2 id="how-h">How to read this</h2>
+    <ul class="legend">
+      <li><span class="chip rx">RX only</span> never transmits: nothing on the page can key the radio</li>
+      <li><span class="chip tx">TX locked</span> has a transmit side, but it is locked until a bench check with Bruce (dummy load, then on-air)</li>
+    </ul>
+    <p>Every transmit side goes through the one guarded path (Transmit OFF at power-on, the Max TX
+    Power cap, the SWR trip, the PA protection and the watchdog) and stays locked until it is
+    checked on the bench, so an app marked <span class="chip tx">TX locked</span> cannot put a
+    signal on the air yet. Descriptions are the radio's own menu text. None of this has been tried
+    on a radio by the session that wrote this page.</p>
+    <p class="small">The list that the firmware builds from:
+    <a href="https://github.com/bwattendorf/ShackBox/blob/beta4/firmware/src/app/app_tiles.c">app_tiles.c</a>.
+    The apps themselves live in
+    <a href="https://github.com/bwattendorf/ShackBox/tree/beta4/firmware/src/apps">firmware/src/apps</a>.</p>
+  </div>
+</section>
+
+<section class="sec alt" aria-labelledby="dec-h">
+  <div class="wrap">
+    <h2 id="dec-h">Text and image decoders</h2>
+    <div class="cards">
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>RTTY</h3></div>
+        <p>Radioteletype decoder, with a typed transmit line.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>RTTY.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>PSK</h3></div>
+        <p>PSK31 and PSK63 receive. A transmit line exists in the code but is compiled off until its bench check.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>PSK.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-wave"/></svg></span><h3>OLIVIA</h3></div>
+        <p>Olivia receive, with a typed transmit line.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>OLIVIA.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-image"/></svg></span><h3>HELL</h3></div>
+        <p>Hellschreiber: Feld Hell and FM Hell receive, with a typed transmit line.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>HELL.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-image"/></svg></span><h3>SSTV</h3></div>
+        <p>Slow-scan TV pictures: Martin, Scottie, Robot and PD receive; a saved picture can be sent.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>SSTV.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-doc"/></svg></span><h3>NAVTEX</h3></div>
+        <p>NAVTEX marine safety messages on 518, 490 and 4209.5 kHz.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>NAVTEX.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-plane"/></svg></span><h3>ACARS</h3></div>
+        <p>Aircraft text messages on the VHF airband.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>ACARS.BIN</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="weak-h">
+  <div class="wrap">
+    <h2 id="weak-h">Weak-signal and wide decoders</h2>
+    <div class="cards">
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-chat"/></svg></span><h3>JS8</h3></div>
+        <p>JS8 keyboard chat on FT8's modulation: receive, with a send side.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>JS8.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-slots"/></svg></span><h3>JT9</h3></div>
+        <p>JT9 weak-signal receive in one-minute slots.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>JT9.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-lens"/></svg></span><h3>CWSKIM</h3></div>
+        <p>CW skimmer: many CW signals read at once, with alerts and a jump to the best new one.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>CWSKIM.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-image"/></svg></span><h3>WEFAX</h3></div>
+        <p>Weather fax charts on HF.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>WEFAX.BIN</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" aria-labelledby="data-h">
+  <div class="wrap">
+    <h2 id="data-h">Data and packet links</h2>
+    <div class="cards">
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-arq"/></svg></span><h3>ARDOP</h3></div>
+        <p>ARDOP ARQ data session over HF.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>ARDOP.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-arq"/></svg></span><h3>XARA</h3></div>
+        <p>A VARA-compatible ARQ data link.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>XARA.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-mail"/></svg></span><h3>WINLINK</h3></div>
+        <p>Winlink mail: the CMS over Wi-Fi, or over ARDOP on the air. Each ham's own account.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>WINLINK.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-mail"/></svg></span><h3>WLGW</h3></div>
+        <p>Winlink gateways, nearest first; a row tunes the receiver. Receive only.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>WLGW.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-ship"/></svg></span><h3>AIS</h3></div>
+        <p>Ships' positions by AIS (161.975 and 162.025 MHz).</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>AIS.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-pager"/></svg></span><h3>POCSAG</h3></div>
+        <p>Pager messages (for example DAPNET).</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>POCSAG.BIN</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="dv-h">
+  <div class="wrap">
+    <h2 id="dv-h">Digital voice</h2>
+    <div class="cards">
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-mic"/></svg></span><h3>FREEDV</h3></div>
+        <p>FreeDV digital voice on HF (codec2, built into the app). Transmit is the operator's PTT.</p>
+        <p class="chips"><span class="chip tx">TX locked</span> <code>FREEDV.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-voice"/></svg></span><h3>DPMR</h3></div>
+        <p>dPMR calls received: IDs shown, voice through the decoder. Every keying is refused; the voice is untested from a real dPMR radio.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>DPMR.BIN</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec alt" aria-labelledby="field-h">
+  <div class="wrap">
+    <h2 id="field-h">Field, maps and the sky</h2>
+    <div class="cards">
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-sat"/></svg></span><h3>SAT</h3></div>
+        <p>Satellite passes, a sky plot and a Doppler-tracked downlink (TLE and SATS files from the card).</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>SAT.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-compass"/></svg></span><h3>FOX</h3></div>
+        <p>Fox hunting, the hound's side: a signal-strength map and bearings from where you walk or drive.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>FOX.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-globe"/></svg></span><h3>HAMCLOCK</h3></div>
+        <p>A world map with the grey line, propagation and the calls heard. Receive and display only; keys nothing.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>HAMCLOCK.BIN</code></p>
+      </div>
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-cloud"/></svg></span><h3>WEATHER</h3></div>
+        <p>Forecast, alerts and space weather, cached on the card. Wi-Fi and the screen only; no RF.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>WEATHER.BIN</code></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="tools-h">
+  <div class="wrap">
+    <h2 id="tools-h">Tools</h2>
+    <div class="cards">
+      <div class="card app-card reveal">
+        <div class="app-head"><span class="app-ico"><svg aria-hidden="true"><use href="#ico-morse"/></svg></span><h3>MORSE</h3></div>
+        <p>A Morse trainer and game. The sidetone is on the speaker only; nothing keys the radio.</p>
+        <p class="chips"><span class="chip rx">RX only</span> <code>MORSE.BIN</code></p>
+      </div>
+    </div>
+    <p class="small">Want to write one of your own? See <a href="../make-an-app/">Make an app</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p class="brand small-brand"><img src="../assets/icon.svg" alt="" width="22" height="22"> <span>Shack<b>Box</b></span> <span id="foot-version"></span></p>
+    <ul class="foot-links">
+      <li><a href="https://github.com/bwattendorf/ShackBox">Source on GitHub</a></li>
+      <li><a href="https://github.com/bwattendorf/ShackBox/blob/master/docs/INSTALL.md">INSTALL.md</a></li>
+      <li><a href="../install/">Web installer</a></li>
+      <li><a href="../manual/">Manual</a></li>
+      <li><a href="../make-an-app/">Make an app</a></li>
+      <li><a href="../services/">Services and permissions</a></li>
+      <li><a href="../contact/">Contact</a></li>
+    </ul>
+    <p class="small">Email: <a href="mailto:contact@shackbox.app">contact@shackbox.app</a></p>
+    <p class="small">Icom and IC-705 are trademarks of Icom Inc. ShackBox is not affiliated with
+    Icom. This site has no tracking, no analytics and no cookies, and loads nothing from other sites.</p>
+  </div>
+</footer>
+</body>
+</html>
