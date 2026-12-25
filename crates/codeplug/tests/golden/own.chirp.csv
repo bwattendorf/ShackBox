@@ -6,3 +6,4 @@ Location,Name,Frequency,Duplex,Offset,Tone,rToneFreq,cToneFreq,DtcsCode,DtcsPola
 11,NOAA,162.550,off,,,,,,,,,WFM,,,,,
 12,Out of band,150.000,,,,,,,,,,FM,,,,,
 13,"Quoted, name",446.000,,,DTCS,,,023,NN,,,NFM,,,,,
+27,Free simplex,146.550,,,,,,,,,,FM,,,,,

@@ -564,6 +564,44 @@ fn why_codes() {
     }
 }
 
+/// A channel's transmit rule: a CHANNELS.CSV from before the column and a
+/// blank are ALWAYS; the card file keeps it in a byte that was 0 before;
+/// CCFREE is DMR's alone.
+#[test]
+fn transmit_rule() {
+    use codeplug::TxRule;
+    let load = |head: &str, rows: &str| {
+        let mut sp = Space::new(8);
+        let mut book = sp.book();
+        let f = [
+            format!("{head}\r\n{rows}").into_bytes(),
+            vec![],
+            vec![],
+            vec![],
+            vec![],
+        ];
+        let (probs, _) = load_own(&mut book, &f);
+        let bin = compile_vec(&book);
+        let rules: Vec<_> = book.channels().iter().map(|c| c.tx_rule).collect();
+        (probs, rules, bin)
+    };
+    let (probs, rules, old) = load("CH,NAME,MODE,RX", "1,A,FM,146.52\r\n2,B,DMR,442.0\r\n");
+    assert_eq!((probs.as_str(), rules), ("", vec![TxRule::Always; 2]));
+    let (probs, rules, bin) = load(
+        "CH,NAME,MODE,RX,TXRULE",
+        "1,A,FM,146.52,free\r\n2,B,DMR,442.0,CCFREE\r\n3,C,FM,146.52,CCFREE\r\n4,D,FM,146.52,NEVER\r\n",
+    );
+    assert_eq!(rules, [TxRule::Free, TxRule::CcFree]);
+    assert_eq!(probs.matches("transmit rule").count(), 2, "{probs}");
+    let at = |i: usize| 512 + 128 * i + 19;
+    assert_eq!((bin[at(0)], bin[at(1)]), (1, 2));
+    assert_eq!((old[at(0)], old[at(1)]), (0, 0));
+    let mut same = old.clone();
+    same[at(0)] = 1;
+    same[at(1)] = 2;
+    assert_eq!(same[512..], bin[512..]);
+}
+
 /// The size of a big card file and the reads a lookup takes.
 #[test]
 fn scale() {

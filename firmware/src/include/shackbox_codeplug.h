@@ -47,6 +47,12 @@ extern "C" {
 #define SBX_CP_FLAG_POS 4
 #define SBX_CP_FLAG_TX_OFF 8
 
+/* Transmit rules (sbx_cp_channel.tx_rule): asked at a key-up, and only
+ * ever refuse one. */
+#define SBX_CP_RULE_ALWAYS 0  /* nothing asked; every file without the rule */
+#define SBX_CP_RULE_FREE 1    /* not while there is a signal */
+#define SBX_CP_RULE_CC_FREE 2 /* DMR: not while its color code is heard */
+
 /* Destination kinds (sbx_cp_channel.dest_kind, sbx_cp_dest.kind). */
 #define SBX_CP_KIND_NONE 0
 #define SBX_CP_KIND_GROUP 1
@@ -93,6 +99,7 @@ struct sbx_cp_channel {
     uint8_t tx_sq_inv;
     uint8_t rx_sq_kind;
     uint8_t rx_sq_inv;
+    uint8_t tx_rule; /* SBX_CP_RULE_*; another value: as FREE */
     char name[17];
     char dest_text[17];
     char rpt1[9];

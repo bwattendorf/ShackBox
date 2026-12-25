@@ -13,7 +13,7 @@
 //! the export. The web builder shows the same text (web/codeplug.js
 //! `exportReport`), byte for byte.
 
-use crate::{mode_text, Book, Channel, Mode, Out, Target};
+use crate::{mode_text, Book, Channel, Mode, Out, Target, TxRule};
 
 /// An export target.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -125,6 +125,11 @@ pub fn report(book: &Book, out: &mut [u8]) -> Option<usize> {
                     }
                 }
                 Fmt::Chirp => {}
+            }
+            if fmt != Fmt::Anytone && c.tx_rule != TxRule::Always {
+                chan_head(&mut o, c);
+                o.put(b"transmit rule left out\r\n");
+                any = true;
             }
         }
         if !any {

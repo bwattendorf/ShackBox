@@ -5,8 +5,8 @@
 //! (docs/PROVENANCE.md): Channel.CSV ("No.", "Channel Name", "Receive
 //! Frequency", "Transmit Frequency", "Channel Type", "Band Width",
 //! "CTCSS/DCS Decode", "CTCSS/DCS Encode", "Contact", "Contact Call Type",
-//! "Contact TG/DMR ID", "Color Code", "Slot", "Receive Group List", "PTT
-//! Prohibit", ...), TalkGroups.CSV ("No.", "Radio ID", "Name", "Call
+//! "Contact TG/DMR ID", "Busy Lock/TX Permit", "Color Code", "Slot",
+//! "Receive Group List", "PTT Prohibit", ...), TalkGroups.CSV ("No.", "Radio ID", "Name", "Call
 //! Type", "Call Alert"), Zone.CSV ("Zone Name", "Zone Channel Member",
 //! "Zone Channel Member RX Frequency", members joined with `|`), and
 //! DigitalContactList.CSV (Radio ID, Callsign, Name, City, State,
@@ -20,7 +20,7 @@ use crate::directory::{
     add_dest_merging, add_imported, dmr_dest, import_dests, import_people, name16, rows, unset,
     IdIs, Notes,
 };
-use crate::{text_of, trim, Book, ChanCol, ChanRow, File, Options, Sink, Why, NAME_LEN};
+use crate::{text_of, trim, Book, ChanCol, ChanRow, File, Options, Sink, TxRule, Why, NAME_LEN};
 
 /// The export's files (any may be empty).
 #[derive(Clone, Copy, Default)]
@@ -31,7 +31,7 @@ pub struct Files<'f> {
     pub digital_contacts: &'f [u8],
 }
 
-const CH_COLS: [&[&str]; 15] = [
+const CH_COLS: [&[&str]; 16] = [
     &["Channel Name"],
     &["Receive Frequency"],
     &["Transmit Frequency"],
@@ -47,6 +47,7 @@ const CH_COLS: [&[&str]; 15] = [
     &["Receive Group List"],
     &["PTT Prohibit"],
     &["No."],
+    &["Busy Lock/TX Permit", "TX Permit", "Busy Lock"],
 ];
 
 /// A digital channel's contact: the name of one in the book, or one made
@@ -62,6 +63,36 @@ fn contact_for(book: &mut Book, name: &[u8], ctype: &[u8], id: &[u8]) -> Option<
     add_dest_merging(book, &dmr_dest(n.as_bytes(), id, ctype))
         .ok()
         .map(|(i, _)| i)
+}
+
+/// The transmit rule nearest a channel's "Busy Lock/TX Permit", and whether
+/// it is the same rule. Analog: Off, Repeater, Busy. DMR: Always, Channel
+/// Free, Different Color Code, Same Color Code. The words are compared
+/// without regard to case or spaces; one not known here is taken as Channel
+/// Free, never as Always.
+fn permit(v: &[u8], digital: bool) -> (TxRule, bool) {
+    let mut b = [0u8; 32];
+    let mut n = 0;
+    for (d, c) in b
+        .iter_mut()
+        .zip(v.iter().filter(|c| c.is_ascii_alphanumeric()))
+    {
+        *d = c.to_ascii_lowercase();
+        n += 1;
+    }
+    let t = b.get(..n).unwrap_or(&[]);
+    let has = |w: &[u8]| t.windows(w.len()).any(|x| x == w);
+    if v.is_empty() || has(b"always") {
+        (TxRule::Always, true)
+    } else if has(b"different") || has(b"codefree") {
+        if digital {
+            (TxRule::CcFree, true)
+        } else {
+            (TxRule::Free, false)
+        }
+    } else {
+        (TxRule::Free, has(b"free") || has(b"busy"))
+    }
 }
 
 /// Add an AnyTone export to `book` (call [`Book::finish`] after the
@@ -134,6 +165,11 @@ pub fn import(files: &Files, book: &mut Book, opts: &Options, rec: &mut Record, 
                 row.set(ChanCol::TxTone, unset(f[6]));
                 row.set(ChanCol::RxTone, unset(f[5]));
             }
+            let (rule, same) = permit(unset(f[15]), digital);
+            row.set(ChanCol::TxRule, rule.text().as_bytes());
+            if !same {
+                notes.add(Why::Dropped);
+            }
             add_imported(book, &row, &notes, opts, File::Channels, line, s);
         },
     );
@@ -194,7 +230,7 @@ use crate::{Channel, Code, Kind, Mode, Out, Target};
 /// the publicly documented columns are written; a channel's receive group
 /// list is written as `None` (AnyTone keeps the group membership in a
 /// separate file this crate does not read).
-pub const AT_CHANNEL_HEADS: [&str; 15] = [
+pub const AT_CHANNEL_HEADS: [&str; 16] = [
     "No.",
     "Channel Name",
     "Receive Frequency",
@@ -206,6 +242,7 @@ pub const AT_CHANNEL_HEADS: [&str; 15] = [
     "Contact",
     "Contact Call Type",
     "Contact TG/DMR ID",
+    "Busy Lock/TX Permit",
     "Color Code",
     "Slot",
     "Receive Group List",
@@ -311,6 +348,15 @@ pub fn write_channels(book: &Book, out: &mut [u8]) -> Option<usize> {
         } else {
             o.put(b",,");
         }
+        o.put(b",");
+        // Busy Lock/TX Permit
+        o.put(match (c.tx_rule, digital) {
+            (TxRule::Always, false) => b"Off",
+            (TxRule::Always, true) => b"Always",
+            (TxRule::CcFree, true) => b"Different Color Code",
+            (_, false) => b"Busy",
+            (_, true) => b"Channel Free",
+        });
         o.put(b",");
         // Color Code, Slot
         if let Code::Dmr { cc, ts } = c.code {

@@ -5,6 +5,7 @@ Channel Number,Channel Name,Channel Type,Rx Frequency,Tx Frequency,Bandwidth (kH
 3,Simplex 2m,Analogue,146.520,146.520,25,,,,,None,None,Disabled,Master,No,,
 4,Out of band,Analogue,150.000,150.000,25,,,,,None,None,Disabled,Master,No,,
 5,"Quoted, name",Analogue,446.000,446.000,12.5,,,,,D023N,D023N,Disabled,Master,No,,
+6,Free simplex,Analogue,146.550,146.550,25,,,,,None,None,Disabled,Master,No,,
 ==> Contacts.csv
 Contact Name,ID,ID Type
 Local 9,9,Group Call
