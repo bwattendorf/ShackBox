@@ -1,5 +1,11 @@
 # Release-candidate bench session
 
+**Power (Bruce, 2026-12-24: "we can turn on 100% power on tests now"):**
+where a step says 1 %, it may run at 100 % (about 10 W), with 13.8 V DC, a
+load rated for 10 W at that band, and key-ups of 10 s at most with rests.
+The 3-minute time-out key-down stays at 1 %: it tests the timer, not the
+power.
+
 The checks to run with Bruce at the radio before v0.6.0 is called a release
 candidate. **Nothing here runs without Bruce present.** Every transmit check
 goes into the 50 Ω dummy load, at 1 % (set Max TX Power to 1 % for the

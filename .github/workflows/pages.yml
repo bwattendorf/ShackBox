@@ -46,6 +46,8 @@ jobs:
         run: node tools/site_test/test_site.mjs
       - name: The ideas list (site items, CLAUDE.md links to docs/IDEAS.md)
         run: node tools/site_test/test_ideas.mjs
+      - name: The Make an app page (same prompt as docs/MAKE_AN_APP.md)
+        run: node tools/site_test/test_make_app.mjs
       - name: The Downloads section and card/RELEASE.json
         run: node tools/site_test/test_release_json.mjs
       - name: No Icom file on the site

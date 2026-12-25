@@ -1,0 +1,189 @@
+# Make a ShackBox app
+
+A ShackBox app is one file, `NAME.BIN`, in `\IC-705\APPS` on the SD card.
+ShackBox starts it from MENU 2 > DIGITAL > APPS. The app gets the screen,
+the receiver and most of the memory, and EXIT returns to ShackBox. Nothing
+is written to the radio's flash.
+
+This page has the steps, the integration spec (what an app must do) and a
+prompt you can give Claude. The format in full detail, byte by byte, is in
+[firmware/docs/APPS.md](../firmware/docs/APPS.md).
+
+**This is the interface of v0.6.0-beta.3.** Beta.4 is extending it (start-up
+arguments, shared screen parts, more than one receiver), so expect to rebuild
+an app for each release until the interface is declared stable.
+
+**An app has full control of the radio's hardware.** There is no sandbox.
+Read the source, or trust who built it, before you put an app on your card.
+
+## Ways to make one
+
+1. **Start from an app we ship** (recommended). Copy the closest one:
+
+   | You want | Start from |
+   |---|---|
+   | A receive decoder with text | `firmware/src/apps/cwskim` |
+   | A receive decoder with a picture | `firmware/src/apps/wefax` |
+   | Timed slots (UTC) | `firmware/src/apps/weak` (JT9) |
+   | A display with no decoder | `firmware/src/apps/hamclock` |
+   | Something that transmits | `firmware/src/apps/js8`, after a receive-only version works |
+
+2. **With Claude:** use the [prompt](#prompt-for-claude) below in Claude Code,
+   opened in your clone of this repository.
+3. **Move a page out of ShackBox** into an app: open an issue first, because
+   beta.4 is already moving most of them.
+
+## Steps
+
+1. Get the source: `git clone https://github.com/bwattendorf/ShackBox`, on
+   Linux or in WSL on Windows. `firmware/README.en.md` lists what to install.
+2. Put your app in `firmware/src/apps/yourapp/`. Keep the logic (decoding,
+   parsing, state) in a file with no screen or radio calls, so it can be
+   tested on a PC.
+3. Add it to `firmware/src/Makefile`. Copy WEFAX's lines: `WEFAX_SRC`, its
+   place in `APPS`, its `CFLAGS` line, and its `$(OUT)/apps/WEFAX.BIN` link
+   rule with the `app_room.py` and `stage_mem.py` checks.
+4. Add a PC test, `firmware/src/tests/test_yourapp.c`, with its `TESTS +=` and
+   `TEST_SRC_` lines (`test_wefax_app` is the example).
+5. Build and test: `cd firmware && python3 build.py --test`. Your file is
+   `firmware/build/card/IC-705/APPS/YOURAPP.BIN`.
+6. Copy it to `\IC-705\APPS` on the card, or send it over USB:
+   `python3 tools/ic705_update.py "YOURAPP.BIN=APPS\YOURAPP.BIN"`.
+7. On the radio, with Transmit OFF: start it, use every key, press EXIT, and
+   check that ShackBox returns on the same frequency and mode.
+8. To share it, open a pull request with the test results and what you saw
+   on the radio.
+
+## Integration spec
+
+MUST means a pull request is not merged without it.
+
+### The file
+
+- The name MUST be 1 to 8 of `A-Z 0-9 _ -`, then `.BIN`. Not `APP.BIN` or
+  `BOOT.BIN`.
+- The program MUST load at `0x20010400` and carry the app block, both made by
+  `tools/mkboot.py --load 0x20010400 --app NAME --app-version X.Y`. Name and
+  version are at most 15 printable characters.
+- Add `--app-tx` only if the app can transmit. ShackBox refuses a file whose
+  header, app block or CRC is wrong.
+
+### The program
+
+- It MUST be built on the app kit (`firmware/src/apps/kit`) and define one
+  `const struct app_def app_def`. Any hook may be 0.
+
+  | Hook | Task | Use it for |
+  |---|---|---|
+  | `start` | before the tasks run | create your own tasks |
+  | `card_ready`, `card_poll` | remote | all SD card work |
+  | `gui_build`, `gui_tick` (100 ms), `input` | gui | all screen work |
+  | `radio_up`, `radio_poll` (10 ms) | dsp | tuning and radio state |
+  | `audio_sample` | radio | take one 16 kHz sample and return at once |
+  | `leaving` | remote | stop work and close files before EXIT |
+  | `commands`, `info` | remote | your USB console words |
+
+- Screen calls MUST be made only from the gui task, and card calls only from
+  the remote task.
+- `audio_sample` MUST NOT block, allocate or decode. Put samples in a ring and
+  decode in your own task. `apps/rxkit` does this and gives 12 kHz audio.
+- A task that uses floating point MUST declare it
+  (`portTASK_USES_FLOATING_POINT`).
+- It MUST NOT touch radio registers, FPGA words or the sub-CPU directly. Use
+  the kit and the driver calls the shipped apps use, so the app can move to
+  other radios.
+- It MUST offer an EXIT key that calls `app_kit_exit()`.
+- It MUST fit: the build's `app_room.py` and `stage_mem.py` checks pass
+  unchanged. Large buffers come from the app's own `.bss` or `app_kit_spans`.
+
+### Settings, files and privacy
+
+- ShackBox's settings are read-only to an app.
+- An app's own files go in `\SHACKBOX` on the card, in the folder that fits
+  (`CONFIG`, `LOGS`), through `fs/sd_paths.h`.
+- A missing, empty, huge or damaged file MUST give a message, never a crash.
+- It MUST NOT log or show passwords, or send anything off the radio unless
+  the user turned that on. A new outside service needs a row in
+  [docs/SERVICES.md](SERVICES.md) first.
+
+### Transmit
+
+- A receive-only app MUST have no transmit code at all, and its test MUST
+  show that `tx_guard` saw no request.
+- A transmitting app MUST key only through `gen_tx` (`app/gen_tx.h`). That
+  path checks the Transmit switch, Max TX Power, the band plan, the SWR trip,
+  the time-out timer and the watchdog. It MUST NOT bypass or change any of
+  them.
+- It MUST have its own `gen_tx` kind with its bench lock (`GEN_TX_BENCH_...`)
+  at 0. The lock is changed only after a bench check into a dummy load.
+- Tests MUST show that it is refused with Transmit OFF and held to Max TX
+  Power. Only the operator starts a transmission.
+
+### Code and licence
+
+- Your code is MIT, or another licence that allows it to be used here. Do not
+  copy or port GPL, LGPL or AGPL code, or code with no licence. Write from
+  published specifications.
+- List every outside table, sample file and specification in
+  [docs/PROVENANCE.md](PROVENANCE.md), with its source and licence.
+- No compiler warnings. Do not delete, skip or weaken a test to make it pass.
+
+### Checklist for a pull request
+
+- [ ] `python3 build.py --test` passes, with the numbers in the pull request
+- [ ] Start, every key, EXIT and return checked on a radio, or stated as not
+      done
+- [ ] Bad and missing files tried
+- [ ] Transmit: none, or bench-locked with the tests above
+- [ ] PROVENANCE.md and, if needed, SERVICES.md updated
+- [ ] A short section for the manual, saying what is untested
+
+## Prompt for Claude
+
+Open Claude Code in your clone of the repository, fill in the first four
+lines, and paste:
+
+```text
+Build a ShackBox card app for the Icom IC-705.
+
+App name (up to 8 letters): MYAPP
+What it does: ...
+What it needs from the radio (audio, frequency, GPS, card files): ...
+Receive only, or does it transmit: receive only
+
+Read these first: docs/MAKE_AN_APP.md (its integration spec is the set of
+rules), firmware/docs/APPS.md, firmware/src/apps/kit/app_kit.h, and the
+shipped app closest to mine in firmware/src/apps. Follow that app's
+structure.
+
+Before writing code, show me a short plan: the screen layout with its keys,
+the tasks, the memory it needs, the files it reads or writes, the published
+specifications you will work from, and anything the app kit cannot do yet.
+Wait for my OK.
+
+Then build it:
+1. Put the logic in files with no screen or radio calls. Write its PC tests
+   first, including bad input, missing files and full buffers.
+2. Add the app_def, the screen and an EXIT key.
+3. Add the Makefile lines by copying the WEFAX app's, with its memory checks.
+4. Run "python3 build.py --test" in firmware/ and fix what fails. Do not
+   skip or weaken a test, and do not change the memory limits.
+
+Limits:
+- Do not read or copy GPL, LGPL or AGPL source, or code with no licence. Work
+  from published specifications and list each one in docs/PROVENANCE.md.
+- If it is receive only, include no transmit code. If it transmits, key only
+  through gen_tx, leave its bench lock at 0, and test that it is refused with
+  Transmit OFF and held to Max TX Power.
+- Do not load anything onto a radio, key a transmitter, push, or open a pull
+  request unless I ask.
+
+When you finish, tell me what you built, the test counts, how much memory it
+uses, how to install it, what to check on the radio with Transmit OFF, and
+what is untested.
+```
+
+For a second round, tell Claude what you saw on the radio: the app's name and
+version, what you pressed, what the screen showed, and the lines the USB
+console's `info` prints. Leave out Wi-Fi names, passwords, serial numbers and
+your exact position.
