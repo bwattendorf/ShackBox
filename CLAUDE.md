@@ -781,6 +781,15 @@ Check `git ls-remote --heads origin 'cloud/*'` to see them.
   CHIRP, DVRef, a user-supplied RadioID file, merged on callsign and
   frequency; export back to AnyTone/CHIRP/Icom where clean.
 
+- Call lookup everywhere (Bruce, 2026-12-24 night: "can you also add qrz
+  look up for a call sign if we have web access and also make sure the
+  codeplug and callsign database [works] accross all of the system including
+  the world map and such"; issue #130; [details](docs/IDEAS.md#call-lookup-everywhere)):
+  ONE station lookup every page asks (code plug people, IDS.BIN, own
+  station files, saved online answers, then QRZ over Wi-Fi), used by the
+  world map, HamClock, heard lists, decoders, hotspot and logs. Beta.4,
+  after the code plug branch lands. Planned.
+
 - JS8Call (Bruce, 2026-12-24: "I need to add js8call to the list"; issue
   #125; [details](docs/IDEAS.md#js8call-js8)): keyboard chat and messaging
   on FT8's modulation. Research (12-24): no clean spec exists (the LDPC

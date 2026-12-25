@@ -409,6 +409,49 @@ SET > Function's Auto Power OFF. Wanted:
   receive only). Never wakes the transmitter; Transmit OFF at every start
   and tx_guard unchanged.
 
+### Call lookup everywhere
+
+Bruce, 2026-12-24: "can you also add qrz look up for a call sign if we have
+web access and also make sure the codeplug and callsign database [works]
+accross all of the system including the world map and such". Issue #130.
+Planned, beta.4, after the code plug branch.
+
+Today (read in the code): `crates/lookups` builds and reads QRZ's requests
+(PC tests with canned answers); the FT8 page's LOOKUP popup shows
+`\SHACKBOX\CONFIG\LOOKUP.BIN`, but nothing fetches or writes it. The code
+plug's people (`cp_call_get`) answer only the call screen (`call_ui.c`);
+the hotspot page and the world map ask `IDS.BIN` and place a station by its
+call's prefix.
+
+To build:
+
+1. **One lookup**, by callsign or by mode and ID, that says where each part
+   of its answer came from. Order for the name: the code plug's own
+   contacts, its people, `IDS.BIN`, the saved online answer, the call's
+   prefix (country only). Order for the place: what the station sent (grid,
+   GPS), `STATIONS.CSV`, the saved online answer, the prefix centroid,
+   marked approximate. Never on the audio path; the remote task owns the
+   card. It finds a call in 100,000 people with a few block reads.
+2. **Every page asks it**: call screen, RX history and logs, the world map
+   and `/hamclock`, HAMCLOCK.BIN, hotspot, FT8 and the other decoders,
+   APRS, contest and POTA (name and state offered, never written over what
+   the operator typed). The app kit passes it to card apps.
+3. **QRZ over Wi-Fi**: a LOOK UP key, for a heard station or a typed call,
+   plus an automatic lookup of heard stations as its own switch. OFF until
+   the user turns it on and enters their own QRZ login (masked, never
+   logged). Only over a TLS link whose certificate was checked, so it needs
+   the root certificates (#108). QRZ gives the full record (grid, position)
+   only to its XML subscribers; the page says so. Daily limit, one request
+   at a time, answers saved on the card with their age. HamQTH, with the
+   user's own login, is the free second choice.
+4. **Never a bare "not found"**: say why (Wi-Fi off, no login, no
+   subscription, daily limit, not in QRZ).
+
+Tests first: the order of sources, a call in two sources, portable calls
+(`W1ABC/P`), a missing or damaged file, a full 100,000-person file, every
+"why not" answer, and that no password reaches a log. Then radio steps in
+docs/BETA4_RADIO_TESTS.md. Receive and Wi-Fi only; nothing transmits.
+
 ### DV code plugs
 
 Bruce, 2026-12-24: "do we have any manual and software on building code
