@@ -85,10 +85,13 @@ Kept in full on purpose (Bruce). Read them again before each step.
    OFF at every fresh install and settings reset. Turn it ON only for the
    step in hand. Turn it OFF at the end of every step. Check with
    `tx guard`: the first line must read `transmit: OFF`.
-2. **Max TX Power 1 %.** SET > Function > Max TX Power stays at 1 % all
-   day. Before each key-up, `tx guard` must show `Max TX Power 1%` and
-   `ceiling 1% RF POWER`. The build also holds every transmission to 10 %
-   (`TX_GUARD_POWER_MAX_PCT`), but 1 % is the bench setting.
+2. **Max TX Power: up to 100 %** (Bruce, 2026-12-24: "we can turn on 100%
+   power on tests now"; it was 1 %). Where a step below says 1 %, it may
+   now run at 100 %, except where 1 % is itself what is measured (1c) and
+   the pass figures written for 1 % (scale them, or run that step at 1 %).
+   Before each key-up, `tx guard` must show the Max TX Power you mean to
+   use. At 100 % (about 10 W): step 1a's loss measured first, 13.8 V DC
+   supply, and step 9's key-up times, rests and stop rules apply.
 3. **Never key into an open port.** The radio's antenna jack goes to the
    50 W attenuator's input or to the dummy load, nothing else. No antenna
    on the radio today. The AH-705 tuner stays disconnected.
@@ -125,10 +128,12 @@ Kept in full on purpose (Bruce). Read them again before each step.
     switched off, the next POWER press can start stock. **Plug USB in
     after switching on.** If stock comes up, do not key: switch off,
     unplug USB, switch on again.
-12. **Hands off the connectors while keyed.** At 0.1 W the risk is small.
-    Keep the habit anyway.
-13. **The dummy load and attenuator should stay cool at 1 %.** If either
-    is warm after a key-up, stop and find out why.
+12. **Hands off the connectors while keyed.** At 10 W a connector or a
+    bare centre pin can give an RF burn.
+13. **Feel the dummy load and attenuator between key-ups.** At 1 % they
+    should stay cool. At 100 % they may get warm; if either is hot to the
+    touch, stop and let it cool. Both must be rated for 10 W at the band
+    in use (70 cm needs a UHF-rated load).
 14. **Part 97 still applies.** Into a load nothing goes on the air, but
     keep inside the amateur bands (tx_guard refuses outside them) and
     never put an antenna on during this session.
@@ -1458,7 +1463,11 @@ corrections):
 Bruce asked for it (2026-12-23 ~17:45). Bruce at the bench for every
 key-up; dummy load and the 50 dB attenuator; nothing on an antenna.
 
-**Why bench builds:** the normal build holds every drive at or under the
+(Since 2026-12-24 the normal build's cap is 100 % and Max TX Power starts
+at 100 %: no bench card is needed, set Max TX Power to each step's value.
+The bench cards below are how it was done before that.)
+
+**Why bench builds:** the normal build held every drive at or under the
 10 % point of the radio's own drive table (about 1 W;
 `TX_GUARD_POWER_MAX_PCT`, drivers/tx_guard.h), whatever Max TX Power
 says. tx_guard.h says to raise it one table point at a time, recompiling,
