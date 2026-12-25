@@ -76,16 +76,18 @@ sim_objs = $(patsubst %,$(SIM_OUT)/obj/%.o,$(basename $(1)))
 SIM_OBJ  := $(call sim_objs,$(SIM_SRC))
 LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
 
-sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim) \
-     $(foreach a,$(LABELFIT_APPS),$(SIM_OUT)/$(a)-fit)
-
 # The label-fit host test's render harness (tools/test_label_fit.py,
 # sim/label_fit.c) for the receive-only card apps whose decoder is the Rust
 # library, which the simulator cannot build: one small program per app, the
 # app's screen with the real LVGL and fonts, the library stood in for. Each
 # links only the app, the harness, rx_ui.c, fit.c (sim_fit_all) and lib.c
-# against LVGL; its objects are the sim's own.
+# against LVGL; its objects are the sim's own. LABELFIT_APPS is set here,
+# before the sim: target below uses it, so `make sim` builds each -fit.
 LABELFIT_APPS   := CWSKIM WEFAX
+
+sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim) \
+     $(foreach a,$(LABELFIT_APPS),$(SIM_OUT)/$(a)-fit)
+
 CWSKIM_FIT_SRC  := apps/cwskim/cwskim_app.c
 WEFAX_FIT_SRC   := apps/wefax/wefax_app.c
 LABELFIT_COMMON := sim/label_fit.c sim/fit.c apps/rxkit/rx_ui.c lib/lib.c
