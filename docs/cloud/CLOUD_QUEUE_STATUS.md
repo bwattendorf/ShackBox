@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 16:45 ET. "Based on" comes from
+Checked against GitHub 2026-12-25, about 16:53 ET. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -12,13 +12,13 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | Branch | Based on | Status |
 |---|---|---|
 | `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (3fd284d4 and later): every transmit feature open, 100 %. Builds for the radio; full test 19.2 million checks, 2 failed, both old tests, fixed; simulator: all pages and apps pass. Still to come: the code plug transmit fixes (in safety review) and the jobs below |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (9703cb5b and later): every transmit feature open, 100 %. 9703cb5b builds for the radio; its full test is running. Still to come: the code plug transmit fixes (one serious finding in their safety review, being fixed) and the jobs below |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
 | `b4-log-rules` | `beta4` | in RC-next |
 | `b4-log-tq8` | `beta4` | in RC-next |
-| `b4-log-awards-fix` | `b4-rc-next` | started: commits, no report yet |
+| `b4-log-awards-fix` | `b4-rc-next` | in RC-next |
 | `b4-log-store` | `b4-log-base` | started 16:30 ET by the phone; four later logging jobs wait for it |
 | `b4-log-cert` | `b4-log-base` | started 16:40 ET by the phone; `b4-log-upload` waits for it |
 | `b4-merge-2` | `b4-integration` | in RC |
@@ -37,9 +37,11 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-rc-test` | `b4-rc` | started: fixes pushed, no report yet; **gate**. Its ALE fix is already in RC-next |
 | `b4-rc-txreview` | `b4-rc` | in RC-next; **gate passed**: nothing Critical, High or Medium |
 | `b4-review-fixes` | `b4-rc` | report-only, done: merge both fix branches |
-| `b4-net-nxdn-p25` | `b4-rc` | started: commits, no report yet; merge before `b4-net-voice` |
-| `b4-net-voice` | `b4-rc` | started: commits, no report yet |
+| `b4-net-nxdn-p25` | `b4-rc` | in RC-next. P25 and NXDN reflectors: caller IDs only, no sound and no talk (no permitted description of the voice part) |
+| `b4-net-voice` | `b4-rc` | in RC-next, with its room handling fixed and the page linked into the radio's program |
 | `b4-rc-docs` | `b4-rc` | started: commits, no report yet; must also say the transmit features ship open |
+| `b4-dv-lab` | `b4-rc-next` | not on GitHub; prompt given to Bruce: a private test network, every mode and cross-mode pair end to end |
+| `b4-mmdvm-modem` | `b4-rc-next` | not on GitHub; prompt given to Bruce: research first, built only from a permitted description |
 
 Standing notes:
 
