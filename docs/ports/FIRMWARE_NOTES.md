@@ -25,7 +25,7 @@ against its source before building on it.
 |---|---|
 | Decoder for the 705 family's package (sq6emm's, MIT) and its notes | `firmware/decoder/` (README.md, IC705_DAT_FORMAT.md, IC705_FLASH_LAYOUT.md) |
 | Our boot hook, and how the user's own package is changed | `firmware/hook/` (README.md, hook.c, decide.h, make_dat.py) |
-| Setup tool and its checks | `tools/shackbox_setup.py` |
+| Setup tool and its checks | `firmware/tools/shackbox_setup.py` |
 | The 705's board, sub CPU, DSP, FPGA and transmit notes | `firmware/docs/ic705/`, `firmware/docs/fpga/` |
 | What is public about other Icom radios | `docs/RADIO_RESEARCH.md` |
 | What a new radio needs from the code | `docs/PORTING.md`, `docs/APP_PLATFORM_PLAN.md` |
@@ -37,3 +37,8 @@ so no package, decoded image, service manual or schematic is ever committed
 or hosted (CLAUDE.md). Steps that need one run on the owner's own computer
 with the owner's own copy: write such a step as a small tool plus
 instructions, tested on made-up data.
+
+Our `firmware/decoder/` is a cut-down copy (IC-705 files only, commit a91231f).
+The IC-9700 parts (family decoder, repacker, IC9700_FLASH_LAYOUT.md, the TRV
+patch) are in the full project, MIT:
+https://github.com/sq6emm/ic705-ic9700-ic905-bring-your-own-firmware
