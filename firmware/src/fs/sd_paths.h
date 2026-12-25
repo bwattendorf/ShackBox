@@ -50,6 +50,15 @@
 #define SDP_APP_CWSKIM  "CWSKIM.BIN"    /* APPS\CWSKIM.BIN: the CW skimmer app (apps/cwskim); its picture on APPS */
 #define SDP_APP_WEFAX   "WEFAX.BIN"     /* APPS\WEFAX.BIN: the weather fax app (apps/wefax); its picture on APPS */
 #define SDP_APP_JT9     "JT9.BIN"       /* APPS\JT9.BIN: the JT9 receive app (apps/weak); its picture on APPS */
+#define SDP_APP_MESSAGES "MESSAGES.BIN" /* APPS\MESSAGES.BIN: the message forms app (apps/messages); its picture on APPS */
+/* MESSAGES.BIN's folder (apps/messages/msg_store.c): its own folder in
+ * \SHACKBOX, made by the app if missing (not a kind: only the app reads
+ * and writes it). Saved messages are MSGnnnnn.TXT (msg_form.c's name
+ * pattern); the two draft files keep a half-finished form so it survives a
+ * power cut */
+#define SDP_D_MESSAGES  "MESSAGES"
+#define SDP_MSG_RG_DRAFT  "RGDRAFT.TXT"  /* a radiogram being written */
+#define SDP_MSG_ICS_DRAFT "ICSDRAFT.TXT" /* an ICS-213 being written */
 /* XARA.BIN's card queue (apps/xara/xara_q.h): its own folder in \SHACKBOX,
  * made at start with the others (sdp_start) and by the app if missing (not
  * a kind: only the app reads and writes it) */

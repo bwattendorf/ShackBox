@@ -1956,6 +1956,50 @@ the KEY jack while the page is open. Files: `\SHACKBOX\MORSE\` (your
 with a card reader. Status: **PC-tested, radio check pending** (simulator
 only so far).
 
+#### MESSAGES (radiogram and ICS-213)
+
+MENU 2 > DIGITAL > MESSAGES writes two kinds of message form and keeps them
+on the card, so you can prepare traffic at the bench and read it on the air,
+or hand it to Winlink or packet. It never sends anything itself: you read
+the finished form over your own microphone or key.
+
+- **New radiogram** starts an ARRL (NTS) radiogram: the preamble (number,
+  precedence, handling, station of origin, check, place, time, date), the
+  address and telephone, the text (in groups) and the signature.
+- **New ICS-213** starts a FEMA ICS-213 General Message: who it is to and
+  from, the subject, the date and time, the message, and the reply block.
+
+Tap a field to type its value on the on-screen keyboard; the MULTI dial
+scrolls the field list. The keys at the bottom:
+
+- **CHECK** says whether the form is complete, and for a radiogram the
+  number of groups in the text and the check you have set (the group count
+  should match the check). It names the first field that is missing or not
+  valid.
+- **SET CK** (radiogram) sets the check from the text's group count.
+- **VIEW** shows the form wrapped for reading on the air (the plain layout
+  a receiving station would copy down).
+- **SAVE** writes the form to the card as plain text, `MSGnnnnn.TXT` in
+  `\SHACKBOX\MESSAGES`. That file is the "export": copy it off with a card
+  reader, over USB (`msg` is receive-only), or feed it to a Winlink message
+  or a BBS. SAVE needs a complete form; CHECK first if it refuses.
+
+The list shows the saved messages and any **drafts**. While you edit, the
+form is kept as a draft on the card (`RGDRAFT.TXT` or `ICSDRAFT.TXT`), so a
+power cut does not lose it; tap the draft to pick the form up again. Tap a
+saved message to read it; there **DELETE** (a second touch confirms) removes
+it and **EDIT** opens it in the form. A missing or damaged file gives a
+plain message, never a crash.
+
+No card means no saving: the editor still works, but SAVE says so.
+
+The forms are the ARRL radiogram (NTS) and the ICS-213 General Message, both
+public standards; ShackBox builds and checks them in its own code
+(`docs/cloud/ics-radiogram.md`). Status: **PC-tested (host and simulator),
+radio check pending**. On the radio, with Transmit OFF: start it, type a few
+fields, CHECK, VIEW, SAVE, reopen from the list, EDIT and DELETE, and check a
+draft survives a power-off. Japanese and English screens are both included.
+
 #### PRESETS
 
 DIGITAL > PRESETS: one-tap presets such as "FT8 40m" or "2m APRS". A touch
@@ -2614,6 +2658,7 @@ made at the first start.
         DMM\  POTA\  FOX\  TRACK\      the meter's, POTA/SOTA's, fox hunts', GPS tracks
     THEMES\NAME.THM                    colour themes
     MORSE\                             the Morse trainer's files and books
+    MESSAGES\                          radiogram and ICS-213 forms (MESSAGES app)
 ```
 
 On a card used with an older build, the files now in `CONFIG` are copied

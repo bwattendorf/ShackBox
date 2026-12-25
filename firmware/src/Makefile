@@ -758,6 +758,14 @@ export TEST_SRC_lang_base := -Iui
 # test_template: the app to copy (apps/template): its work, and no request to transmit
 TESTS += template
 export TEST_SRC_template := drivers/tx_guard.c
+# test_messages: MESSAGES.BIN's helpers (apps/messages/msg_form.c: kind, label,
+# names, the draft file) and, with shackbox-modes' PC build, a round trip
+# through the message-text library (shackbox_traffic.h); tx_guard linked,
+# never asked. Without the library only the pure helpers run.
+TESTS += messages
+MSG_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_ics213_build' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_messages := -Iapps/messages drivers/tx_guard.c \
+    $(if $(MSG_HOST_LIB),$(MSG_HOST_LIB) -lpthread -ldl,-DMSG_NO_LIB)
 # test_psk_run, test_rtty_dec: PSK.BIN's and RTTY.BIN's receivers in their task
 TESTS += psk_run rtty_dec olivia_run
 export TEST_SRC_psk_run := app/psk_dec.c vocoder/vmath.c drivers/tx_guard.c

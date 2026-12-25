@@ -1,0 +1,38 @@
+# MESSAGES.BIN (docs/MANUAL.md): the ARRL radiogram and the ICS-213 forms.
+# It writes forms to the card and never transmits. The simulator here has no
+# card (mkfs.fat and mtools make one), so the list shows "No card"; the
+# editor, the keyboard, CHECK and VIEW still work on the form in memory.
+#   src/build/sim/MESSAGES-sim -o OUT sim/scripts/app_messages.txt
+# Keys on the list: New radiogram ~90,86; New ICS-213 ~250,86; return top
+# right. In the editor: field rows from y 95; CHECK ~38,255, VIEW ~110,255,
+# SET CK ~190,255, SAVE ~265,255, return bottom right.
+wait 600
+shot messages_1_list.png
+
+# a new radiogram: its fields, and the keyboard for one
+ui touch 90 86
+wait 400
+shot messages_2_edit.png
+ui touch 100 95
+wait 400
+shot messages_3_keyboard.png
+ui key EXIT
+wait 300
+
+# the MULTI dial scrolls the fields; CHECK says what is still needed
+ui dial MULTI 5
+wait 300
+shot messages_4_scrolled.png
+ui touch 38 255
+wait 400
+shot messages_5_check.png
+ui key EXIT
+wait 300
+
+# a new ICS-213 form
+ui touch 250 86
+wait 400
+shot messages_6_ics.png
+ui key EXIT
+wait 300
+shot messages_7_list.png
