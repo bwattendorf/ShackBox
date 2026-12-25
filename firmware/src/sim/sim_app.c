@@ -18,6 +18,7 @@
 #include "task.h"
 #include "app_kit.h"
 #include "board.h"
+#include "charger.h"
 #include "gps.h"
 #include "handover.h"
 #include "host.h"
@@ -134,6 +135,8 @@ void sim_step(void)
     }
     if (sim_ms % 100 == 0) {
         sim_hw_poll();
+        if (sim_ms % 1000 == 0)
+            charger_poll();             /* once a second, as app_kit.c: the made-up battery on the status bar */
         if (app_def.gui_tick)
             app_def.gui_tick();
     }

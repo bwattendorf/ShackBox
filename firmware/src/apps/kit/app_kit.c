@@ -6,6 +6,7 @@
 #include "app_kit.h"
 #include "board.h"
 #include "boot_gap.h"
+#include "charger.h"
 #include "dials.h"
 #include "dsp.h"
 #include "dsp_files.h"
@@ -153,6 +154,7 @@ static void gui_task(void *arg)
 {
     TickType_t last = xTaskGetTickCount();
     struct input_event e;
+    int charger_tenths = 0;             /* towards once a second */
 
     lv_port_init();
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x10141C), 0);
@@ -185,6 +187,13 @@ static void gui_task(void *arg)
             lcd_auto_backlight(0);      /* the light sensor, as BOOT.BIN */
             radio_sub_apply();          /* the sub-CPU's part of tuning */
             radio_region_poll(now_ms());    /* E or J, once the sub-CPU has reported */
+            if (++charger_tenths % 10 == 0) {   /* once a second, as app/main.c: the battery on the status bar */
+                uint8_t off = 0;
+
+                SETTINGS_FIELD(charge_off, &off);   /* one byte, no 960-byte struct on the gui stack */
+                charger.enabled = !off;         /* charging while on, as SET says */
+                charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+            }
             if (app_def.gui_tick)
                 app_def.gui_tick();
         }

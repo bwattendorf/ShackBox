@@ -11,6 +11,7 @@
 #include "keys.h"
 #include "kit_page.h"
 #include "kit_radio.h"
+#include "kit_status.h"
 #include "lang.h"
 #include "lang_card.h"
 #include "level_box.h"
@@ -68,8 +69,9 @@ static int local_minutes(uint32_t now)
     return ((m + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
 }
 
-/* as radio_ui.c's; the battery, Wi-Fi and Bluetooth are not an app's to
- * know (nothing polls them here): not shown rather than guessed */
+/* as radio_ui.c's; the battery from the charger (app_kit polls it once a
+ * second) and the Wi-Fi from the module (kit_status.c); Bluetooth is not
+ * an app's to know (nothing pairs here): not shown rather than guessed */
 static void status(void)
 {
     struct ui_status s = {
@@ -77,7 +79,6 @@ static void status(void)
         .fpga_test = radio_fpga_ours != 0,
         .fpga_tx_refused = radio_fpga_ours != 0 && tx_guard_test_fpga_state() == TXG_FPGA_REFUSED,
         .tx_ok = radio_tx_possible(),
-        .batt_pct = -1,
         .minutes = local_minutes((uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS),
         .gps = !gps.on ? UI_GPS_OFF : gps.fix ? UI_GPS_FIX : UI_GPS_NO_FIX,
         .phones = radio_phones() != 0,
@@ -85,6 +86,8 @@ static void status(void)
                         : card_result > 0 || card_result == E_NOCARD ? UI_SD_NONE : UI_SD_ERROR,
     };
 
+    kit_status_battery(&s);
+    kit_status_net(&s);
     ui_status_bar_set(u.status, &s);
 }
 

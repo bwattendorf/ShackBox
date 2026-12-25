@@ -786,6 +786,15 @@ safety:
 
 ![SET > Function, with the amber TEST FPGA tag in the status bar](../site/manual/img/function-test-fpga.png)
 
+The right of the bar carries the small icons, as the stock screen does:
+the GPS fix, the Wi-Fi signal, headphones, the battery with its charge (a
+percentage or four bars, SET > Battery; a bolt while it charges; amber low,
+a red cross with no battery) and, after it, the power source (DC or USB).
+A **card app** that fills the screen (such as NAVTEX, WEATHER or any app
+started from APPS) draws the same bar, so the battery and the Wi-Fi sign
+are there too while the app runs. The Wi-Fi sign shows only in an app that
+uses Wi-Fi (for example WEATHER); an app that has no network draws none.
+
 When the scanner runs with its page closed, a chip at the top says SCANNER
 (or the channel's name on a signal); touch it, or press any key, to stop
 the scanner.
