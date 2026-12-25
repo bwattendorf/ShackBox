@@ -6,7 +6,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER
 
 NAVTEX_PAGE := apps/navtex/navtex_app.c apps/navtex/navtex_ui.c apps/navtex/navtex_rx.c \
                apps/navtex/navtex_msg.c apps/navtex/navtex_dec.c apps/rxkit/dig_app.c \
@@ -41,6 +41,14 @@ AIS_STACK := ais_task apps/ais/ais_rx.c:STACK 2048
 DPMR_PAGE := apps/dpmr/dpmr_app.c apps/dpmr/dpmr_ui.c apps/dpmr/dpmr_rx.c apps/dpmr/dpmr_cfg.c apps/kit/kit_disc.c apps/kit/kit_voice.c \
              app/recfile.c $(KIT_VOICE_SRC)
 DPMR_STACK := kit_disc_task apps/kit/kit_disc.h:KIT_DISC_STACK 2048 --via lis_start,dpmr_rx_samples,voice_in
+
+# Wi-Fi in an app (apps/kit/kit_wifi.h): the module's driver and task, and
+# TI's host driver; an app adds the connections it makes
+KIT_WIFI_SRC := apps/kit/kit_wifi.c wifi/nwp.c wifi/wifi.c $(SL_FILES)
+WEATHER_PAGE := apps/weather/weather_app.c apps/weather/wx.c apps/weather/wx_fetch.c apps/weather/wx_ui.c app/cfg_file.c \
+                app/track_log.c app/dig_ui.c wifi/tcp_stream.c $(KIT_WIFI_SRC)
+WEATHER_STACK := wifi_task 8192 2048
+WEATHER_CALLS := wx_ui_build,wx_ui_update,wx_ui_closed
 
 # The pages that also transmit: only on the shared path (app/gen_tx.h), each
 # mode locked until its bench check. Their files are app/'s, where the
@@ -79,4 +87,4 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iwifi

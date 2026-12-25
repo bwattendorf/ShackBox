@@ -286,3 +286,6 @@ usage:
     fprintf(stderr, "sim: not understood: %s (docs/SIMULATOR.md, Scripts)\n", argv[0]);
     return -1;
 }
+
+/* no card or console work to wait for here */
+int remote_may_leave(const char *what) { return 1; }

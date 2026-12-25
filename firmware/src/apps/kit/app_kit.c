@@ -194,6 +194,8 @@ static void gui_task(void *arg)
 
 void app_switch_off(void)
 {
+    if (app_def.switching_off)
+        app_def.switching_off();
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     watchdog_stop();
     if (!remote_busy()) {

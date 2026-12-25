@@ -1,4 +1,4 @@
-/* MENU > DIGITAL > WEATHER: see wx_ui.h. Reads the card; fetches nothing. */
+/* WEATHER's page: see wx_ui.h */
 #include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
@@ -6,16 +6,16 @@
 #include "dig_ui.h"
 #include "gps.h"
 #include "heap_room.h"
+#include "kit_wifi.h"
 #include "lang.h"
-#include "menu_ui.h"
 #include "page_mem.h"
 #include "popup.h"
+#include "remote.h"
 #include "sd_paths.h"
 #include "settings.h"
 #include "theme.h"
 #include "timeset.h"
 #include "track_log.h"
-#include "wifi.h"
 #include "tcp_stream.h"
 #include "wx.h"
 #include "wx_fetch.h"
@@ -118,16 +118,16 @@ static void return_state(void)
 static void tell(void)
 {
     struct settings s;
-    struct wifi_status w;
+    struct kit_net net;
     char grid[7];
 
     settings_get(&s);
     memcpy(grid, s.ft8_grid, 6);
     grid[6] = 0;
     sbx_wx_set_position_in(u.w, gps.on && gps.fix, gps.lat_e6, gps.lon_e6, grid);
-    wifi_status(&w);
-    u.joined = w.on && w.state == WIFI_CONNECTED;
-    sbx_wx_set_net_in(u.w, w.on, u.joined);
+    kit_net_get(&net);
+    u.joined = net.joined;
+    sbx_wx_set_net_in(u.w, net.on, u.joined);
 }
 
 static void on_return(lv_event_t *e)
@@ -367,4 +367,12 @@ void wx_ui_closed(void)
     u.rec = 0;
     wx_fetch_stop(&u.f, u.w);           /* a fetch under way closed, before the library's state goes */
     return_state();                     /* and the library's state: the page's memory only */
+}
+
+void wx_ui_say(void)
+{
+    const struct wx_fetch *f = &u.f;
+
+    say("WEATHER: Wi-Fi %s, %lu answers taken; last asked for: %s\n", u.joined ? "joined" : "not joined",
+        (unsigned long)f->fetched, f->last_res ? wx_res_name(f->last_res) : "nothing yet");
 }

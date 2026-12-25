@@ -26,6 +26,7 @@
 #include "kit_page.h"
 #include "kit_radio.h"
 #include "kit_ui.h"
+#include "kit_wifi.h"
 #include "launch.h"
 #include "lib.h"
 #include "lv_port.h"
@@ -37,6 +38,7 @@
 #include "settings.h"
 #include "sim.h"
 #include "ui_inject.h"
+#include "wifi.h"
 
 static int exiting, gone;
 
@@ -49,7 +51,21 @@ int app_kit_radio_up(void) { return radio.hz != 0; }
 void gps_init(void) { }                 /* the made-up GPS runs already (sim_common.c) */
 void play_poll(void) { }                /* the sound's ring: fake_radio.c's clock */
 void radio_key_poll(void) { }           /* no paddle */
-int remote_may_leave(const char *what) { return 1; }
+
+/* apps/kit/kit_wifi.c on the made-up Wi-Fi (fake_hw.c: off) */
+void kit_wifi_start(void) { }
+void kit_wifi_card(void) { }
+void kit_wifi_leave(void) { }
+void kit_wifi_off(void) { }
+int kit_wifi_cmd(int argc, char **argv) { return CMD_OK; }
+void kit_net_get(struct kit_net *out)
+{
+    struct wifi_status w;
+
+    wifi_status(&w);
+    out->on = w.on;
+    out->joined = w.on && w.state == WIFI_CONNECTED;
+}
 
 /* the way back: what ShackBox would take */
 static void leave(void)

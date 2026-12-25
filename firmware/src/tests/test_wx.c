@@ -1,4 +1,4 @@
-/* app/wx.c (MENU > DIGITAL > WEATHER's words) on shackbox-modes' weather
+/* apps/weather/wx.c (MENU > DIGITAL > WEATHER's words) on shackbox-modes' weather
  * data: its PC build when it is there (src/Makefile, WX_HOST_LIB), the
  * simulator's stand-in otherwise (WX_FAKE_LIB: only what the stand-in can
  * say is checked then). Units switch one at a time and the saved byte
@@ -7,7 +7,7 @@
  * position, and the page's file round-trips. Nothing here opens a
  * connection: sbx_wx_next only writes a URL. */
 #include "host.h"
-#include "../app/wx.c"
+#include "../apps/weather/wx.c"
 
 static void *W;                         /* the library's state, lent as the page lends it */
 

@@ -62,7 +62,6 @@
 #include "emg_ui.h"
 #include "rptdir_ui.h"
 #include "preset_ui.h"
-#include "wx_ui.h"
 #include "vmem_ui.h"
 #include "ardop_ui.h"
 #include "wl_ui.h"
@@ -1111,13 +1110,6 @@ static void build_rptdir(void)
 {
     pg.root = frame(0, tr(STR_MENU_RPTDIR));
     rptdir_ui_build(pg.root, BAR_H, go_back);   /* back to the DIGITAL list */
-}
-
-/* MENU > DIGITAL > WEATHER: the cached forecast (nothing fetched) */
-static void build_weather(void)
-{
-    pg.root = frame(0, tr(STR_MENU_WEATHER));
-    wx_ui_build(pg.root, BAR_H, go_back);       /* back to the DIGITAL list */
 }
 
 /* MENU > DIGITAL > PRESETS: one-tap presets (tune and open a page; never transmit) */
@@ -3126,8 +3118,6 @@ void menu_ui_update(int dv)
             rptdir_ui_closed();         /* the search stopped, its memory back */
         if (pg.at == P_PRESETS)
             preset_ui_closed();         /* a read under way let go, its buffer back */
-        if (pg.at == P_WEATHER)
-            wx_ui_closed();             /* the same */
         if (pg.at == P_VMEM)
             vmem_ui_closed();           /* stopped, the memory back */
         if (pg.at == P_ARDOP)
@@ -3257,8 +3247,6 @@ void menu_ui_update(int dv)
                 build_rptdir();
             else if (pg.at == P_PRESETS)
                 build_presets();
-            else if (pg.at == P_WEATHER)
-                build_weather();
             else if (pg.at == P_VMEM)
                 build_vmem();
             else if (pg.at == P_ARDOP)
@@ -3383,8 +3371,6 @@ void menu_ui_update(int dv)
         rptdir_ui_update();
     if (pg.at == P_PRESETS)
         preset_ui_update();
-    if (pg.at == P_WEATHER)
-        wx_ui_update();
     if (pg.at == P_VMEM)
         vmem_ui_update();
     if (pg.at == P_ARDOP)

@@ -36,7 +36,7 @@ SIM_NOT += modes/fdv.c modes/fdv_port.c modes/fdv_neon.c
 # APP.BIN's; APP.BIN has only its tile (app/app_tiles.c), which starts the app
 SIM_NOT += app/js8_rx.c app/js8_tx.c app/js8_ui.c
 # the pages that transmit and are apps now (apps/pages.mk TX_PAGE_APPS)
-SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/psk_dec.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
+SIM_NOT += app/hell_rx.c app/hell_tx.c app/hell_ui.c app/feld_tx.c app/rtty_ui.c app/rtty_tx.c app/psk_ui.c app/psk_tx.c app/olivia_ui.c app/olivia_rx.c app/olivia_tx.c app/sstv_pd.c app/sstv_rx.c app/sstv_tx.c app/sstv_ui.c
 SIM_SRC := $(filter-out $(SIM_NOT),$(wildcard app/*.c)) \
            $(wildcard ui/*.c ui/fonts/*.c) gui/lv_port.c gui/tiles.c \
            lib/lib.c lib/json.c lib/app_image.c lib/handover.c lib/launch.c lib/ui_inject.c fs/fat.c fs/sd_paths.c tests/host/host.c tests/host/psk_gen.c \
@@ -81,8 +81,9 @@ LVGL_OBJ := $(call sim_objs,$(LVGL_SRC))
 
 sim: $(SIM_BIN) $(foreach a,$(SIM_APPS),$(SIM_OUT)/$(a)-sim)
 
+# (Wi-Fi is made up here: sim/fake_hw.c, sim/sim_app.c)
 define sim_app
-$(SIM_OUT)/$(1)-sim: $(call sim_objs,$($(1)_PAGE) $(SIM_KIT)) $(filter-out $(SIM_OUT)/obj/sim/sim_main.o,$(SIM_OBJ)) $(SIM_OUT)/liblvgl.a
+$(SIM_OUT)/$(1)-sim: $(call sim_objs,$(filter-out $(KIT_WIFI_SRC) wifi/%,$($(1)_PAGE)) $(SIM_KIT)) $(filter-out $(SIM_OUT)/obj/sim/sim_main.o,$(SIM_OBJ)) $(SIM_OUT)/liblvgl.a
 	$(HOSTCC) $$^ $(SIM_LIBS) -Wl,-z,muldefs -o $$@
 endef
 $(foreach a,$(SIM_APPS),$(eval $(call sim_app,$(a))))

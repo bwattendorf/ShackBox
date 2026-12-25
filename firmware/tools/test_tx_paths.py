@@ -26,7 +26,7 @@ the code that keys asks it, and that nothing else keys:
     (app/track_*) name no transmit entry point;
   - the repeater directory (app/rptdir_*) names no transmit entry point
     and tunes by radio_request() only (no shift, no tone);
-  - MENU > DIGITAL > WEATHER (app/wx*) names no transmit entry point and
+  - MENU > DIGITAL > WEATHER (apps/weather/wx*) names no transmit entry point and
     no network call: it reads the card's cache and fetches nothing;
   - MENU > DIGITAL > POTA's activator library (shackbox_pota.h) is
     called from app/pota_card.c alone, which names no transmit, tuning,
@@ -537,7 +537,7 @@ def main():
                  "app/rptdir_file.h", "app/rptdir_ui.c", "app/rptdir_ui.h",
                  "app/preset.c", "app/preset.h", "app/preset_ui.c", "app/preset_ui.h", "app/cfg_file.c",
                  "app/cfg_file.h",
-                 "app/wx.c", "app/wx.h", "app/wx_ui.c", "app/wx_ui.h",
+                 "apps/weather/wx.c", "apps/weather/wx.h", "apps/weather/wx_ui.c", "apps/weather/wx_ui.h",
                  "app/lookup_view.c", "app/lookup_view.h", "app/lookup_ui.c", "app/lookup_ui.h",
                  "app/fd_net.c", "app/fd_net.h", "app/fd_ui.c", "app/fd_ui.h", "wifi/udp_bcast.c",
                  "wifi/udp_bcast.h",
@@ -659,21 +659,21 @@ def main():
         ok(not re.search(r"\bsettings_(put|store|set|save)\w*\s*\(|\b\w*(power|transmit)\w*\s*=", s2, flags=re.I),
            "%s writes a setting, the power or the transmit switch" % name)
 
-    # -- MENU > DIGITAL > WEATHER (app/wx*): no network call of its own (the
-    # fetch is app/wx_fetch.c, over tcp_stream), no answer fed to the
+    # -- MENU > DIGITAL > WEATHER (apps/weather/wx*): no network call of its own (the
+    # fetch is apps/weather/wx_fetch.c, over tcp_stream), no answer fed to the
     # library here, and no card write but its own cache record: since #103
     # (2026-12-23) wx_ui.c hands WEATHER.BIN to cfg_file_write, that file
     # only; wx.c writes nothing
-    for name in ("app/wx.c", "app/wx_ui.c"):
+    for name in ("apps/weather/wx.c", "apps/weather/wx_ui.c"):
         s2 = strip_comments((root / name).read_text(errors="replace"))
         ok(not re.search(r"\b(http_\w+|netcon_\w+|sl_\w+|socket|connect|web_\w+|wifi_(send|connect|join)\w*"
                          r"|sbx_wx_done|fat_write\w*)\s*\(", s2),
            "%s fetches nothing and writes no card file directly" % name)
-    s2 = strip_comments((root / "app/wx.c").read_text(errors="replace"))
-    ok(not re.search(r"\b(sbx_wx_cache_save|cfg_file_write)\w*\s*\(", s2), "app/wx.c writes nothing")
-    s2 = strip_comments((root / "app/wx_ui.c").read_text(errors="replace"))
+    s2 = strip_comments((root / "apps/weather/wx.c").read_text(errors="replace"))
+    ok(not re.search(r"\b(sbx_wx_cache_save|cfg_file_write)\w*\s*\(", s2), "apps/weather/wx.c writes nothing")
+    s2 = strip_comments((root / "apps/weather/wx_ui.c").read_text(errors="replace"))
     writes = re.findall(r"\bcfg_file_write\s*\(\s*(\w+)", s2)
-    ok(writes == ["SDF_WEATHER"], "app/wx_ui.c writes WEATHER.BIN only (%s)" % writes)
+    ok(writes == ["SDF_WEATHER"], "apps/weather/wx_ui.c writes WEATHER.BIN only (%s)" % writes)
     # -- the LOOKUP popup (app/lookup_*, docs/LOOKUPS.md): the card's cached
     # lookups only. No network call, no login or lookup request built, no
     # credential, nothing written to the card, no setting, never tunes (and

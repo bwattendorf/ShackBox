@@ -6,8 +6,8 @@
  * NOAA R/S/G scales. Never a bare "no data": the library's reason (Wi-Fi
  * off, not joined, no position ...) and the last data with its age.
  *
- * This firmware fetches nothing: the page shows what the library's planner
- * would fetch next. TEMP, WIND, PRESS and DIST switch each unit (US or
+ * With Wi-Fi joined and the time known the library's planner says what to
+ * fetch and wx_fetch.c does. TEMP, WIND, PRESS and DIST switch each unit (US or
  * metric), kept in the settings (byte 860, docs/SETTINGS_MAP.md).
  *
  * The cache record's buffer (3.1 KB) is taken from the heap when the page
@@ -21,5 +21,6 @@
 void wx_ui_build(lv_obj_t *root, int top, void (*exit)(void));
 void wx_ui_update(void);                /* often, while the page is open */
 void wx_ui_closed(void);                /* the page's @root deleted: the buffer given back */
+void wx_ui_say(void);                   /* the console's "weather": Wi-Fi, the last fetch (no place, no URL) */
 
 #endif

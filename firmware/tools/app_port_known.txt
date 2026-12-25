@@ -59,6 +59,7 @@ app/psk_tx.c: #include radio.h
 app/dig_cfg.c: settings_set
 app/dig_cfg2.c: settings_set
 apps/dpmr/dpmr_cfg.c: settings_set
+apps/weather/wx_ui.c: settings_set
 # a saved picture read back a sector at a time
 app/sstv_rx.c: #include sd.h
 # the side tone gives way to a transmission (as ShackBox's greeting does), and

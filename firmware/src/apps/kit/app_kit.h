@@ -100,6 +100,9 @@ struct app_def {
     /* the remote task, before BOOT.BIN starts again (going back, "boot",
        "restart"): the app's work stopped, its files closed */
     void (*leaving)(void);
+    /* the power task, POWER held: before the radio goes off, for a part
+       that has to be told first (Wi-Fi: kit_wifi_off); 3 s at most */
+    void (*switching_off)(void);
     /* more lines for the console's "info" */
     void (*info)(void);
     /* the console's "ui page" (kit_ui.h, docs/APP_PLATFORM.md): the page or
