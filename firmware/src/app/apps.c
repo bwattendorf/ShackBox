@@ -66,6 +66,8 @@ int apps_icon(const char *file)
 {
     static const struct { const char *file; int icon; } known[] = {
         { SDP_APP_XARA, APPS_ICON_XARA }, { SDP_APP_HAMCLOCK, APPS_ICON_HAMCLOCK }, { SDP_APP_FREEDV, APPS_ICON_FREEDV },
+        { SDP_APP_JS8, APPS_ICON_JS8 }, { SDP_APP_CWSKIM, APPS_ICON_CWSKIM }, { SDP_APP_WEFAX, APPS_ICON_WEFAX },
+        { SDP_APP_JT9, APPS_ICON_JT9 },
     };
 
     for (unsigned i = 0; file && i < sizeof known / sizeof known[0]; i++)
