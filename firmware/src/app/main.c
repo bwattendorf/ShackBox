@@ -125,6 +125,8 @@
 #include "hc_card.h"
 #include "pota_card.h"
 #include "contest_card.h"
+#include "qso_log.h"
+#include "qso_ntp.h"
 #include "scout_run.h"
 #include "menu_ui.h"
 #include "tx_guard.h"
@@ -941,6 +943,8 @@ static void card_poll(void)
     civ_usb_poll();                     /* the CI-V port, when ON (civ_usb.h) */
     usb_audio_poll();                   /* USB audio: the feed while the PC streams (usb_audio.h) */
     contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
+    qso_log_poll();                     /* the one whole-radio logbook: BOOK\LOG.ADI appended, the read side (qso_log.h) */
+    qso_ntp_poll();                     /* network time for the logbook, when on (qso_ntp.h; off by default) */
     apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
     upd_run_poll();                     /* SET > Online Update's CHECK, DOWNLOAD, INSTALL, GO BACK (upd_run.h) */

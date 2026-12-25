@@ -3772,12 +3772,17 @@ Never post them, attach them to a bug report or put them on a shared card:
 
 The ShackBox tools never pack or overwrite these files.
 
-### The one logbook on the card (format ready; pages come in a later release)
+### The one logbook on the card (now written; its own pages come in a later release)
 
-ShackBox is moving to a single logbook that every mode writes to, kept in
-`\SHACKBOX\LOGS\BOOK`. The file format is finished and tested; the on-radio
-pages that read and write it, and the awards and upload tools, come in a
-later release. When they land you will find:
+ShackBox keeps a single logbook that every mode writes to, in
+`\SHACKBOX\LOGS\BOOK`. The radio now writes it: when you log a contest
+contact (CONTEST), a park or summit contact (POTA), or a contact from one of
+the card apps (JT9 and the rest), ShackBox adds it to this one logbook as
+well as to that mode's own file, so your whole log is in one place. CONTEST,
+POTA and the other modes keep their own files and rules exactly as before.
+The entry card you fill in by hand, and the LOG page that browses, searches,
+edits, imports, exports and tidies the logbook, come in a later release. In
+`\SHACKBOX\LOGS\BOOK` you will find:
 
 - `LOG.ADI` — every contact, standard ADIF 3.1.8, one record a line ended
   `<EOR>`. **Any logging program reads it as it is**, so it doubles as your
@@ -3799,20 +3804,25 @@ later release. When they land you will find:
   to keep or edit them.
 
 The time written with each contact is marked with where it came from: GPS,
-network time, the radio's own clock since power-on, or typed by you. A
-contact is never refused for want of a clock, and never saved with a made-up
-time.
+network time, the radio's own clock since power-on (held for up to 12 hours
+after the last good time), or typed by you. A contact is never refused for
+want of a clock, and never saved with a made-up time; a held or typed time
+is flagged "check time" and is not uploaded on its own until you confirm it.
+(Network time uses SNTP and is off until you set a server in your own file
+on the card; the radio never asks a time server you did not name, and asks
+at most once an hour.)
 
 Importing another log: drop an ADIF file (your own logger's export, or a
-LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it.
-A contact that matches one already logged (same call, band, kind of mode,
-within 30 minutes) only adds its confirmations; nothing is duplicated. A
-LoTW confirmation is trusted only from a real LoTW report (one whose header
-says it came from LoTW), so a hand-made file cannot mark a contact confirmed
-by LoTW.
+LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it
+(the LOG page comes in a later release). A contact that matches one already
+logged (same call, band, kind of mode, within 30 minutes) only adds its
+confirmations; nothing is duplicated. A LoTW confirmation is trusted only
+from a real LoTW report (one whose header says it came from LoTW), so a
+hand-made file cannot mark a contact confirmed by LoTW.
 
-This is a developer preview of the format only — nothing above has been
-tried on a radio yet, and the pages are not in this release.
+The logbook writing described above is in this release; the entry card, the
+LOG page and the awards and upload tools are not yet, and none of this has
+been tried on a radio.
 
 ---
 

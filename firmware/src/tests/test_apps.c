@@ -50,20 +50,33 @@ int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir)
     *dir = 70;
     return 0;
 }
-int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, uint16_t date, uint16_t time)
+int fat_append(uint32_t dir, const char *name, const uint8_t *data, uint32_t n, uint16_t date,
+               uint16_t time)
 {
-    CHECK_EQ(dir, 70);
-    CHECK_STR(name, "APPLOG.ADI");
-    appends++;
-    if (append_fails)
-        return E_CARD;
-    CHECK(logged_n + n < sizeof logged);
-    memcpy(logged + logged_n, data, n);
-    logged_n += (int)n;
-    logged[logged_n] = 0;
-    return 0;
+    (void)dir;
+    (void)name;
+    (void)data;
+    (void)n;
+    (void)date;
+    (void)time;
+    return 0;                           /* apps.c no longer appends the log itself */
 }
 int fat_done(int r) { return r; }
+/* a card app's record now goes through the one logbook (qso_save_adif); the
+ * stub captures it, honouring the simulated card-busy (append_fails) so the
+ * retry path is still exercised */
+int qso_save_adif(const char *adif, int n)
+{
+    appends++;
+    if (append_fails)
+        return -1;
+    CHECK(logged_n + n + 1 < (int)sizeof logged);
+    memcpy(logged + logged_n, adif, (unsigned)n);
+    logged_n += n;
+    logged[logged_n++] = '\n';
+    logged[logged_n] = 0;
+    return logged_n;                    /* a positive id */
+}
 
 /* ---- the pretend card: \IC-705 is cluster 2, its APPS folder 3 */
 #define FILES 10
@@ -626,9 +639,9 @@ static void test_launch_out(void)
     append_fails = 0;
     for (int i = 0; i < 6; i++)
         apps_card_poll();
-    CHECK(has(logged, "<EOH>\n" ADIF1 "\n" ADIF2 "\n"));                  /* a head once, both, once each */
+    CHECK(has(logged, ADIF1 "\n" ADIF2 "\n"));                  /* both, once each, into the one logbook */
     CHECK_EQ(launch_out_get(LAUNCH_OUT(fake_block), 77, &o), LAUNCH_NONE);  /* and wiped */
-    /* again to the file that is there: no second head */
+    /* again: more records, appended after the first app's */
     left(&w, 78);
     CHECK_EQ(launch_out_text(&w, 78, LT_LOG, ADIF1), 0);
     apps_back_take();

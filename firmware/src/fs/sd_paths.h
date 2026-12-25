@@ -190,6 +190,10 @@
 #define DSC_FILE        "DSC.TXT"       /* dsc_rx.c: the calls, appended; DSC1.TXT the older part */
 #define DSC_FILE_OLD    "DSC1.TXT"
 #define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c (SDP_LOGS): the contest log, appended; CONTnnnn.TXT older logs */
+#define BOOK_LOG_FILE   "LOG.ADI"       /* qso_log.c (SDP_BOOK): the one whole-radio logbook, ADIF 3.1.8, appended; the only writer */
+#define BOOK_STA_FILE   "LOG.STA"       /* qso_log.c (SDP_BOOK): upload and confirmation status lines, appended */
+#define BOOK_IDX_FILE   "LOG.IDX"       /* the LOG app (SDP_BOOK, beta.4): the 16-byte search index cache (read here by qso_log) */
+#define BOOK_CALLS_FILE "CALLS.IDX"     /* the LOG app (SDP_BOOK, beta.4): the sorted worked-before call table cache (read here by qso_log) */
 #define POCSAG_DIR      "POCSAG"        /* pocsag_rx.c: pages heard, private (SDP_POCSAG) */
 #define POCSAG_FILE     "POCSAG.TXT"    /* pocsag_rx.c: appended; POCSAG1.TXT the older part */
 #define POCSAG_FILE_OLD "POCSAG1.TXT"
@@ -227,6 +231,8 @@
 #define SDP_THEME_EXT   "THM"           /* ... their extension */
 #define SDP_THEME_TMP   "THEME.TMP"     /* ... one being saved, renamed NAME.THM once written */
 #define SDP_D_TRACK     "TRACK"         /* in LOGS: the GPS track log */
+#define SDP_D_BOOK      "BOOK"          /* in LOGS: the one whole-radio logbook (qso_log.c): LOG.ADI and its caches */
+#define SDP_D_IMPORT    "IMPORT"        /* in LOGS: ADIF files the operator drops in for the LOG app to import (beta.4) */
 #define SDP_D_WINLINK   "WINLINK"       /* Winlink mail: inbox, outbox, sent (docs/WINLINK.md) */
 /* SET > SD Card > Bug report (app/bug_card.h, docs/BUG_REPORT.md): its own
  * folder in \SHACKBOX, made by it when missing (not a kind: only it writes
@@ -292,6 +298,8 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_WINLINK,                        /* \IC-705\WINLINK (none before) */
     SDP_MORSE,                          /* \SHACKBOX\MORSE; \IC-705\MORSE */
     SDP_DSC,                            /* \SHACKBOX\DSC; \IC-705\DSC */
+    SDP_BOOK,                           /* \SHACKBOX\LOGS\BOOK; \IC-705\BOOK (new) */
+    SDP_IMPORT,                         /* \SHACKBOX\LOGS\IMPORT; \IC-705\IMPORT (new) */
     SDP_KINDS
 };
 
