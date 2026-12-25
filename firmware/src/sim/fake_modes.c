@@ -2523,6 +2523,8 @@ int sbx_bpsk1200_read_tnc2(char *out, int cap)
 /* shackbox_pktmon.h and shackbox_g3ruh.h (apps/packet): a few canned frames
  * so the PACKET monitor's MON and LINKS views show something. Made-up calls
  * (K1ABC, N0XYZ, W1ABC). No real demodulation here. */
+}
+
 static const struct {
     uint8_t kind, ftype;
     uint16_t corrected;
@@ -2616,6 +2618,7 @@ void sbx_g3ruh_status(struct sbx_g3ruh_status *out)
 {
     if (out)
         memset(out, 0, sizeof *out);
+}
 
 /* ---- traffic (shackbox_traffic.h): a stand-in for MESSAGES.BIN's screen.
  * The real ICS-213 and radiogram rules are the library's; this keeps the

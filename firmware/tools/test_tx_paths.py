@@ -2586,7 +2586,7 @@ def main():
     ok(re.search(r"smart_mode = \{[^}]*\.kind\s*=\s*GEN_TX_TBEACON,[^}]*\.src\s*=\s*TXG_SRC_BEACON,[^}]*"
                  r"\.carrier\s*=\s*GEN_TX_FREQ,[^}]*\.modes\s*=\s*1u << RADIO_FM,", asx) is not None,
        "aprs_tx.c: SmartBeacon's mode: the beacon slot (GEN_TX_TBEACON lock), TXG_SRC_BEACON, FREQ, FM only")
-    ok(re.findall(r"\btimer_send\(\)", asx).count("timer_send()") >= 1 and "timer_send()" in body(asx, "timer_poll")
+    ok(len(re.findall(r"\btimer_send\(\)", asx)) == 2 and len(re.findall(r"\btimer_send\(\)", body(asx, "timer_poll"))) == 2
        and "aprs_timer_start(" in tstart and "aprs_timer_start_smart(" in sstart,
        "aprs_tx.c: a beacon only when the clock says (timer_poll); timed by TIMER, smart by SMART")
     # SmartBeacon's movement decision uses the hard-float library (sbx_sb_*):

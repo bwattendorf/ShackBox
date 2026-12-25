@@ -585,8 +585,8 @@ static void draw_digi_icon(enum icon ic)
         arc(11, 14, 3, 200, 340, 1);
         ln(29, 12, 29, 5, 2);
         arc(29, 4, 3, 200, 340, 1);
-    }
         break;
+    }
     case I_DXC:                         /* a DX cluster: a hub with spots radiating out */
         arc(20, 15, 4, 0, 360, 2);
         ln(20, 15, 6, 5, 2);
@@ -615,6 +615,7 @@ static void draw_digi_icon(enum icon ic)
         rect(28, 12, 7, 7, 1, 1);       /* the channel being followed */
         arc(8, 6, 6, 300, 360, 2);      /* waves from the top */
         arc(8, 6, 11, 300, 350, 2);
+        break;
     case I_PACKET:                      /* a frame between two HDLC flags */
         ln(3, 6, 3, 26, 2);             /* left flag staff */
         ln(3, 6, 8, 11, 2);
