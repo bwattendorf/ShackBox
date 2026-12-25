@@ -36,6 +36,8 @@ static const struct {
     [SDP_TRACK]   = { SDP_D_TRACK,   TRACK_DIR,  SDP_LOGS },
     [SDP_WINLINK] = { SDP_D_WINLINK, WL_DIR,     TOP },
     [SDP_MORSE]   = { SDP_D_MORSE,   MORSE_DIR,  TOP },
+    [SDP_BOOK]    = { SDP_D_BOOK,    SDP_D_BOOK, SDP_LOGS },
+    [SDP_IMPORT]  = { SDP_D_IMPORT,  SDP_D_IMPORT, SDP_LOGS },
 };
 
 static const struct {
