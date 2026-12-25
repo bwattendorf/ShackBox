@@ -17,6 +17,18 @@ repo's CLAUDE.md must point here
 (https://github.com/bwattendorf/ShackBox/blob/master/CLAUDE.md) and do
 the same. Tell Bruce in one line when something new has appeared.
 
+**BENCH TESTS AT 100 % POWER (Bruce, 2026-12-24 night):** "we can turn on
+100% power on tests now". Bench key-ups may run at Max TX Power 100 %
+(about 10 W). This replaces every "at 1 %" and "1 % cap" in the bench
+instructions in this file and the bench docs; results already measured at
+1 % stay as written. Unchanged: Bruce at the bench for every key-up, never
+unattended; dummy load or the 50 dB attenuator, never an open port;
+Transmit OFF at every power-on and at the end of every test; tx_guard, the
+SWR trip, the PA protection and the watchdog; the antenna sweep's own 5 %
+limit; the band limits. At 100 %: 13.8 V DC supply, short key-ups with
+rests, a load rated for 10 W at that band (70 cm needs a UHF-rated one),
+the attenuator's loss measured before the tinySA is cabled to the radio.
+
 **BETA.3 WAITS FOR EVERYTHING (Bruce, 2026-12-24 afternoon):** after the
 list of what was left, "and can we work thru all of these for the
 release". So no beta.3 publish yet: first the beta.3 fixes (Heard Map
@@ -414,17 +426,13 @@ OFF and how to turn it on. Keep the default OFF through the beta period
 it working); Bruce decides when, or whether, the default changes.
 Next to it, a "Max transmit power" setting in percent (Bruce,
 2026-12-16): a ceiling on RF power that no feature or knob can go above,
-checked in the transmit code like the switch. Default 1% through the beta
-(Bruce: just enough for an SDR on the bench to listen in and check the
-signal, deviation and spectrum). Open705's README also says output above RF
-POWER 10% has not been verified to follow the setting (power control and
-ALC are not done), so 1% is well inside the tested range. Check on the
-bench that 1% really gives a low, steady output (some radios have a minimum
-power floor), and that the SDR is far enough away or attenuated so its
-front end is not overloaded. The
-user can raise it from the menu; the notes say so and warn that higher
-power is untested until power control is verified on the bench with a
-power meter. Tests: no transmit path exceeds the ceiling, and raising the
+checked in the transmit code like the switch. Default 100 % (Bruce,
+2026-12-24; it was 1 % before), a saved value kept. Open705's README says
+output above RF POWER 10% has not been verified to follow the setting, so
+check on the bench with a power meter or the tinySA that it does, and that
+the SDR is far enough away or attenuated so its front end is not
+overloaded. The user can lower it from the menu; the notes say so and warn
+that higher power is untested until that check is done. Tests: no transmit path exceeds the ceiling, and raising the
 RF POWER knob above it is clamped.
 
 Started in a Claude chat on 2026-12-14 and moved here so the work can use
