@@ -191,8 +191,8 @@ pub fn oid_is(content: &[u8], want: &str) -> bool {
 /// this crate names (all fit in 32 bytes).
 pub fn encode_oid(dotted: &str, out: &mut [u8]) -> Result<usize> {
     let mut parts = dotted.split('.');
-    let a: u32 = parts.next().and_then(|p| parse_u32(p)).ok_or(Error::BadInput)?;
-    let b: u32 = parts.next().and_then(|p| parse_u32(p)).ok_or(Error::BadInput)?;
+    let a: u32 = parts.next().and_then(parse_u32).ok_or(Error::BadInput)?;
+    let b: u32 = parts.next().and_then(parse_u32).ok_or(Error::BadInput)?;
     if a > 2 || (a < 2 && b >= 40) {
         return Err(Error::BadInput);
     }

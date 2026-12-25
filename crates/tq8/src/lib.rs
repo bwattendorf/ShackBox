@@ -37,6 +37,7 @@ pub mod cert;
 pub mod der;
 pub mod pbkdf2;
 pub mod rsa;
+pub mod seal;
 pub mod secret;
 pub mod sha1;
 
