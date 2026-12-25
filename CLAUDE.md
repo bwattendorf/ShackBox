@@ -90,8 +90,8 @@ Bruce's own yes (safety). Transmit apps stay bench-locked until his check.
 **NEW APPS FROM THE FINISHED LIBRARIES (Bruce, 2026-12-24 night):** "can
 we make radio pages for the 40 apps". The 43 library interfaces no
 firmware code calls are sorted in docs/NEW_APPS_PLAN.md: 10 new card apps,
-15 that improve pages we have, 3 waiting for permission, 10 not needed as
-pages. After the kit and batch 1 of the moves; never in APP.BIN.
+15 that improve pages we have, 3 waiting for permission, 10 others (three
+duplicates removed at Bruce's request; the doc says why the rest stay). After the kit and batch 1 of the moves; never in APP.BIN.
 
 **APP.BIN IS FULL (2026-12-24, measured):** APP.BIN's code, data and
 .bss share one region; bench-1223 has 34,848 bytes free against the

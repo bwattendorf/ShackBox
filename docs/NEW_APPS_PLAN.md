@@ -41,11 +41,23 @@ iax2 (AllStarLink), sota (SOTA Management Team), vara_rx (EA5HVK). A page
 may be prepared, but it never connects or ships ON before the answer is in
 docs/SERVICES.md.
 
-## Not needed as pages (10)
+## Duplicates and the rest (10)
 
-antenna, ascope, civ, ids, log, nmea, sat, sideband, tonesq: the firmware
-has its own version of each. Compare before replacing any. codeplug is
-being built already (branch codeplug-radio).
+Bruce, 2026-12-24 night: "if any is a duplictae please clean up the list
+and the code and the ui". Checked one by one against the firmware:
+
+- Removed (branch beta4-dedupe): antenna, ascope, nmea. The firmware has
+  its own SWR sweep, AUDIO page and GPS/track logger, and nothing else
+  used these.
+- Kept, other code is built on them: log (contest, POTA, awards, Field
+  Day), sat (the SAT uplink planner), tonesq (code plugs, CHIRP, SAT),
+  civ (CHIRP, the CI-V safety rules).
+- Kept, not duplicates: ids (search by callsign, which the radio cannot
+  do yet: for the DMR contact picker), sideband (ISB transmit, which the
+  firmware does not have).
+- codeplug: being built already (branch codeplug-radio).
+- UI: the CLOCK page and HAMCLOCK.BIN do the same job; the CLOCK tile
+  starts HAMCLOCK.BIN and the old page goes, in batch 1 of the moves.
 
 ## Order of work
 
