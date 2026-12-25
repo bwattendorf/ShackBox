@@ -649,6 +649,9 @@ export TEST_SRC_dig_half := -fsanitize=address,undefined -fno-sanitize-recover=a
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
+# test_cert_recv: the certificate web upload window and its RAM buffer
+TESTS += cert_recv
+export TEST_SRC_cert_recv := wifi/cert_recv.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
