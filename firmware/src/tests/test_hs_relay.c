@@ -106,8 +106,31 @@ static void call(const struct hs_cfg *c, const struct nt_tx_ctx *me, int linked,
         hs_relay_event(&r, &e, c, linked, &fl, t0 + 20 * (uint32_t)npk, me, 0x4321, collect, 0);
 }
 
+/* the caller turns the call away before its first voice frame (another
+ * network's call has the channel): nothing of it goes out */
+static void turned_away(void)
+{
+    struct hs_relay r;
+
+    memset(&r, 0, sizeof r);
+    hs_relay_refuse(&r, HSW_FLOOR);             /* no call: nothing */
+    CHECK_EQ(r.state, HSRL_IDLE);
+    CHECK_EQ(r.refused, 0);
+    r.state = HSRL_HEARD;
+    r.tap_id = 5;
+    hs_relay_refuse(&r, HSW_FLOOR);
+    CHECK_EQ(r.state, HSRL_REFUSED);
+    CHECK_EQ(r.why, HSW_FLOOR);
+    CHECK_EQ(r.refused, 1);
+    CHECK_EQ(hs_relay_tap_stop(&r), 5);
+    r.state = HSRL_SENDING;                     /* already out: not this way */
+    hs_relay_refuse(&r, HSW_FLOOR);
+    CHECK_EQ(r.state, HSRL_SENDING);
+}
+
 int main(void)
 {
+    turned_away();
     struct hs_cfg c;
     struct nt_tx_ctx me;
 

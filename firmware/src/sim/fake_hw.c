@@ -690,6 +690,35 @@ void udp_peer_info(struct udp_peer_info *i)
     *i = (struct udp_peer_info){ .state = UDPP_NO_NET };
 }
 
+int udp_peer_open_n(int k, const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx)
+{
+    return 1;
+}
+
+void udp_peer_close_n(int k)
+{
+}
+
+int udp_peer_send_n(int k, const void *p, int n)
+{
+    return 0;
+}
+
+int udp_peer_idle_n(int k)
+{
+    return 1;
+}
+
+void udp_peer_info_n(int k, struct udp_peer_info *i)
+{
+    udp_peer_info(i);
+}
+
+int udp_peer_any(void)
+{
+    return 1;
+}
+
 uint32_t tcp_client_start(const struct tcp_client_job *j)
 {
     return 0;

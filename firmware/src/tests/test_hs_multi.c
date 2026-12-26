@@ -6,9 +6,9 @@
 #include "host.h"
 #include "../app/hs_multi.c"
 
-static struct hs_link dmr(uint32_t tg, uint32_t prefix, int deflt, int linked)
+static struct hs_mlink dmr(uint32_t tg, uint32_t prefix, int deflt, int linked)
 {
-    struct hs_link l = { 0 };
+    struct hs_mlink l = { 0 };
 
     l.net = HSN_DMR;
     l.linked = (uint8_t)linked;
@@ -18,9 +18,9 @@ static struct hs_link dmr(uint32_t tg, uint32_t prefix, int deflt, int linked)
     return l;
 }
 
-static struct hs_link net(int n, int deflt, int linked)
+static struct hs_mlink net(int n, int deflt, int linked)
 {
-    struct hs_link l = { 0 };
+    struct hs_mlink l = { 0 };
 
     l.net = (uint8_t)n;
     l.linked = (uint8_t)linked;
@@ -223,8 +223,68 @@ static void cross_mode(void)
     CHECK_EQ(r.why, HSW_NO_NET);
 }
 
+/* would a take be granted: asks only, takes and counts nothing */
+static void can(void)
+{
+    struct hs_mfloor f;
+
+    hs_mfloor_init(&f, 1000);
+    CHECK_EQ(hs_mfloor_can(&f, HS_MF_RF, -1, 10), 1);
+    CHECK_EQ(hs_mfloor_owner(&f, 10, 0), HS_MF_NONE);
+    CHECK_EQ(hs_mfloor_take(&f, HS_MF_NET, 1, 20), 1);
+    CHECK_EQ(hs_mfloor_can(&f, HS_MF_RF, -1, 30), 0);
+    CHECK_EQ(hs_mfloor_can(&f, HS_MF_NET, 2, 30), 0);
+    CHECK_EQ(f.refused, 0);
+    hs_mfloor_end(&f, HS_MF_NET, 1, 40);
+    CHECK_EQ(hs_mfloor_can(&f, HS_MF_RF, -1, 50), hs_mfloor_take(&f, HS_MF_RF, -1, 50));
+    CHECK_EQ(hs_mfloor_can(&f, HS_MF_RF, -1, 40 + 1001), 1);
+}
+
+/* a network's call turned away stays so to its end: never queued, never
+ * begun in its middle when the floor frees */
+static void turned_away(void)
+{
+    struct hs_mfloor f;
+    struct hs_mrefused r;
+    uint32_t now = 1000;
+
+    hs_mfloor_init(&f, 500);
+    memset(&r, 0, sizeof r);
+    CHECK_EQ(hs_mfloor_net(&f, &r, 0, 77, now), 1);
+    CHECK_EQ(hs_mfloor_net(&f, &r, 1, 88, now), 0);
+    CHECK_EQ(f.refused, 1);
+    hs_mfloor_end(&f, HS_MF_NET, 0, now);
+    for (int i = 0; i < 200; i++) {             /* 12 s more of it, long past the hang time */
+        now += 60;
+        CHECK_EQ(hs_mfloor_net(&f, &r, 1, 88, now), 0);
+    }
+    CHECK_EQ(f.refused, 1);                     /* one call, counted once */
+    CHECK_EQ(hs_mfloor_net(&f, &r, 1, 89, now), 1);     /* its next one */
+    hs_mfloor_end(&f, HS_MF_NET, 1, now);
+    /* a network without stream numbers: its end, or silence, frees it */
+    now += 10000;
+    CHECK_EQ(hs_mfloor_take(&f, HS_MF_RF, -1, now), 1);
+    CHECK_EQ(hs_mfloor_net(&f, &r, 2, 1, now), 0);
+    hs_mfloor_end(&f, HS_MF_RF, -1, now);
+    now += 1000;
+    CHECK_EQ(hs_mfloor_net(&f, &r, 2, 1, now), 0);
+    hs_mrefused_end(&r, 2);
+    CHECK_EQ(hs_mfloor_net(&f, &r, 2, 1, now), 1);
+    hs_mfloor_end(&f, HS_MF_NET, 2, now);
+    now += 10000;
+    CHECK_EQ(hs_mfloor_take(&f, HS_MF_RF, -1, now), 1);
+    CHECK_EQ(hs_mfloor_net(&f, &r, 2, 1, now), 0);
+    hs_mfloor_end(&f, HS_MF_RF, -1, now);
+    now += HS_MF_LOST_MS + 500;
+    CHECK_EQ(hs_mfloor_net(&f, &r, 2, 1, now), 1);
+    CHECK_EQ(hs_mfloor_net(&f, &r, 9, 1, now), 0);
+    hs_mrefused_end(&r, 9);
+}
+
 int main(void)
 {
+    can();
+    turned_away();
     routes();
     linked_only();
     validate();

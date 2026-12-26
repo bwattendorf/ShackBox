@@ -22,7 +22,7 @@
 
 #define HS_LINK_N 3
 
-struct hs_link {
+struct hs_mlink {
     uint8_t net;            /* hs_core.h HSN_*; HSN_OFF: the slot is unused */
     uint8_t linked;         /* 1: this link is up */
     uint8_t is_default;     /* 1: unmatched calls go here (at most one default) */
@@ -32,7 +32,7 @@ struct hs_link {
 };
 
 struct hs_links {
-    struct hs_link l[HS_LINK_N];
+    struct hs_mlink l[HS_LINK_N];
 };
 
 /* Which link a handheld RF call goes to, or -1 if none accepts it. @mode is
@@ -93,9 +93,27 @@ void hs_mfloor_init(struct hs_mfloor *f, uint32_t hang_ms);
  * it, or its hang time has not run out, or the same owner's call is still
  * on). */
 int hs_mfloor_take(struct hs_mfloor *f, int who, int link, uint32_t now);
+/* 1 if that take would be granted now (nothing taken, nothing counted) */
+int hs_mfloor_can(struct hs_mfloor *f, int who, int link, uint32_t now);
 void hs_mfloor_frame(struct hs_mfloor *f, int who, int link, uint32_t now);
 void hs_mfloor_end(struct hs_mfloor *f, int who, int link, uint32_t now);
 /* HS_MF_*, the time passed; *link (if given) is the owning net link, or -1 */
 int hs_mfloor_owner(struct hs_mfloor *f, uint32_t now, int *link);
+
+/* A network call turned away stays turned away to its end: its frames go on
+ * coming, and when the floor frees they must not begin it in the middle
+ * (that would be a queue). One a link: the stream refused, until its end
+ * or HS_MF_LOST_MS without a packet of it. */
+struct hs_mrefused {
+    uint8_t on[HS_LINK_N];
+    uint32_t stream[HS_LINK_N];
+    uint32_t at[HS_LINK_N];
+};
+/* a packet of stream @stream (0: the network has no numbers) on net link
+ * @link, no call of that link on: 1 its call begins (the floor taken), 0
+ * refused. Counted once a call. */
+int hs_mfloor_net(struct hs_mfloor *f, struct hs_mrefused *r, int link, uint32_t stream, uint32_t now);
+/* the network said that stream is over */
+void hs_mrefused_end(struct hs_mrefused *r, int link);
 
 #endif

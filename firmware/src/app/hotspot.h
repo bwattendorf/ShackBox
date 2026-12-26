@@ -78,6 +78,35 @@ struct hs_status {
     uint32_t changes;                   /* counts each change: the page redraws */
 };
 
+/* all the networks (hs_nets.h), RF MODE and where the handheld's last call
+ * went: apart from hs_status, so its many readers' stacks stay as they are */
+struct hotspot_net {
+    uint8_t net;                        /* hs_core.h HSN_*; HSN_OFF not run */
+    uint8_t link;                       /* enum hs_link */
+    uint8_t bad;                        /* hs_nets.h HSX_*: why it is not run */
+    uint8_t is_default, talking;
+    char ref[12], mod;
+    uint32_t tg, prefix;
+    const char *why;
+    uint32_t retry_s;
+};
+struct hotspot_nets {
+    uint8_t count;                      /* asked for, 1..3 (SETUP's NETWORKS) */
+    uint8_t rf_auto;                    /* RF MODE AUTO */
+    uint8_t tune;                       /* hs_tune.h HST_* */
+    uint8_t held;                       /* AUTO: a call holds the mode */
+    int8_t mode;                        /* AUTO: HSM_* it is in, -1 none */
+    int8_t heard_mode;                  /* the handheld's last call: HSM_*, -1 none yet */
+    int8_t to_link;                     /* the network that took it (or refused it), -1 none */
+    uint8_t how, why;                   /* hs_core.h HSR_*, HSW_* */
+    uint32_t refused;                   /* calls turned away: another had the channel */
+    struct hotspot_net l[3];
+};
+void hotspot_nets_get(struct hotspot_nets *n);  /* any task: a copy */
+/* any task: 1 while RF MODE AUTO has the radio (hs_tune.h hs_tune_owned):
+ * its frequency and mode are the hotspot's, not the operator's to save */
+int hotspot_tuned(void);
+
 void hotspot_open(void);                /* the page opened: the task, the first time */
 void hotspot_link(int on);              /* LINK */
 void hotspot_status(struct hs_status *s);       /* any task: a copy */

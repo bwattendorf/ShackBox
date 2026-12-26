@@ -67,6 +67,11 @@ void hs_auto_call_end(struct hs_auto *a, uint32_t now);
  * then *mode is the new HSM_* to tune to. */
 int hs_auto_poll(struct hs_auto *a, int busy, uint32_t now, int *mode);
 
+/* The caller sent the receiver to @mode (HSM_*) itself: a call heard there
+ * as the finder moved on, or a network call for the handheld. The finder
+ * goes on from it, its dwell anew. Ignored when inactive or not enabled. */
+void hs_auto_put(struct hs_auto *a, int mode, uint32_t now);
+
 int hs_auto_mode(const struct hs_auto *a);      /* HSM_* to be in, or -1 (leave the operator's) */
 int hs_auto_is_auto(const struct hs_auto *a);    /* 1 when active */
 int hs_auto_held(const struct hs_auto *a);       /* 1 when a found call is held */

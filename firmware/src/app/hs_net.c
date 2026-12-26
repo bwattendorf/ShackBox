@@ -25,20 +25,31 @@
 #define CI_IDS     3
 #define CI_TEXT    4
 
-static int net;                         /* HSN_* running, HSN_OFF none */
-/* the networks' state, lent from the heap at the first hs_net_init
-   (hotspot_open: never freed; the hotspot task's alone) */
-static struct hs_net_mem {
+/* one link: its network and that network's session. HS_LINK_N of them
+ * (hs_multi.h); every function below works on the one hs_net_select()
+ * chose (0 at the start: a single network never selects) */
+struct hsn_link {
+    int net;                            /* HSN_* running, HSN_OFF none */
+    uint8_t slot;                       /* DMR: the network's slot */
+    char pass_was[sizeof ((struct settings *)0)->hsx_pass + 1];
     struct hbl hb;
     struct ysfl ys;
     struct m17l mk;
-    struct hs_jb jb;
+};
+/* the networks' state, lent from the heap at the first hs_net_init
+   (hotspot_open: never freed; the hotspot task's alone) */
+static struct hs_net_mem {
+    struct hsn_link k[HS_LINK_N];
+    struct hs_jb jb;                    /* one call at a time, whichever link's */
     struct hs_heard_list heard;
 } *nm;
+static struct hsn_link *L;              /* the selected link */
+static int cur;                         /* its number */
 static struct hs_heard_list heard_shown;  /* any task's (hs_net_heard) */
 
 /* the call being played */
 static struct {
+    int link;                           /* whose: the link's number */
     int on;                             /* a call: frames go to the jitter buffer */
     int posting;                        /* on the call display */
     int dropped;                        /* the radio's own receiver had the display: not played */
@@ -52,7 +63,6 @@ static struct {
 } c;
 
 #define MON_SILENT_MS 2000              /* P25/NXDN: a stream with no end, ended after this */
-static uint8_t dmr_slot = 2;
 const struct hs_net_hooks *volatile hs_net_hooks;
 
 int hs_net_of(const struct settings *s)
@@ -81,25 +91,48 @@ int hs_net_init(void)
         nm = pvPortMalloc(sizeof *nm);
     if (!nm)
         return -1;
-    hbl_init(&nm->hb);
-    ysfl_init(&nm->ys);
-    m17l_init(&nm->mk);
+    for (int i = 0; i < HS_LINK_N; i++) {
+        struct hsn_link *k = &nm->k[i];
+
+        memset(k, 0, sizeof *k);
+        k->net = HSN_OFF;
+        k->slot = 2;
+        hbl_init(&k->hb);
+        ysfl_init(&k->ys);
+        m17l_init(&k->mk);
+    }
+    hs_net_select(0);
     hsj_init(&nm->jb, 9);
     hs_heard_clear(&nm->heard);
     hs_heard_clear(&heard_shown);
     memset(&c, 0, sizeof c);
-    net = HSN_OFF;
     return 0;
+}
+
+void hs_net_select(int link)
+{
+    cur = link >= 0 && link < HS_LINK_N ? link : 0;
+    L = nm ? &nm->k[cur] : 0;
+}
+
+/* the network of the call on (or the last one) */
+static int call_net(void)
+{
+    return nm->k[c.link].net;
 }
 
 static int call_mode(void)
 {
+    int net = call_net();
+
     return net == HSN_DMR ? CALL_DMR : net == HSN_YSF ? CALL_YSF : net == HSN_M17 ? CALL_M17 :
            net == HSN_P25 ? CALL_P25 : net == HSN_NXDN ? CALL_NXDN48 : CALL_DMR;
 }
 
 static int hs_mode(void)
 {
+    int net = call_net();
+
     return net == HSN_DMR ? HSM_DMR : net == HSN_YSF ? HSM_YSF : net == HSN_M17 ? HSM_M17 :
            net == HSN_P25 ? HSM_P25 : net == HSN_NXDN ? HSM_NXDN : HSM_DMR;
 }
@@ -165,7 +198,7 @@ static void post_text(int f, const char *t)
 
 static void post_pending(void)
 {
-    if (net == HSN_DMR && c.pending) {
+    if (call_net() == HSN_DMR && c.pending) {
         uint8_t p[10] = { CALL_DMR, (uint8_t)(c.group ? CALL_GROUP : 0),
                           (uint8_t)(c.src >> 16), (uint8_t)(c.src >> 8), (uint8_t)c.src,
                           (uint8_t)(c.dst >> 16), (uint8_t)(c.dst >> 8), (uint8_t)c.dst, 0, 0 };
@@ -180,13 +213,53 @@ static void post_pending(void)
         post_text(CALL_T_DST, c.room);
 }
 
-/* a call from the network begins: the floor, the display, the heard list */
+static void call_end(uint32_t now);
+static void call_done(void);
+
+/* a packet of voice (stream @stream) on the selected link, whose call is
+ * not on: 1 its call may begin now, 0 it is not heard. With several
+ * networks another's call, or the handheld's, turns it away to its end
+ * (hotspot.c, hs_multi.h hs_mfloor_net); never kept for later. A
+ * monitor-only network (no sound) begins only on a free channel, takes
+ * it from nobody, and gives way to a call with a voice. */
+static int may_begin(uint32_t stream, uint32_t now)
+{
+    int other = c.link != cur;
+
+    if (net_monitor_only(L->net))
+        return !c.on && !(c.posting && other);
+    if ((c.on || c.posting) && other && net_monitor_only(call_net())) {
+        call_end(now);
+        call_done();
+    }
+    if (hs_net_hooks && hs_net_hooks->may && !hs_net_hooks->may(cur, stream, now))
+        return 0;
+    return !((c.on || c.posting) && other);
+}
+
+/* its end, if it was turned away */
+static void refused_end(void)
+{
+    if (hs_net_hooks && hs_net_hooks->refused_end)
+        hs_net_hooks->refused_end(cur);
+}
+
+/* the call on is the selected link's */
+static int mine(void)
+{
+    return c.on && c.link == cur;
+}
+
+/* a call from the network begins (may_begin said so): the display, the
+ * heard list */
 static void call_begin(uint32_t now, uint32_t stream)
 {
     struct hs_heard w;
+    int net = L->net;
 
     if (c.on)
         return;
+    c.link = cur;
     memset(&w, 0, sizeof w);
     c.on = 1;
     c.stream = stream;
@@ -230,7 +303,7 @@ static void call_end(uint32_t now)
         return;
     hsj_end(&nm->jb);
     c.on = 0;
-    if (hs_net_hooks && !net_monitor_only(net))
+    if (hs_net_hooks && !net_monitor_only(call_net()))
         hs_net_hooks->end();
     hs_heard_touch(&nm->heard, 0, now / 1000);
     publish_heard();
@@ -253,19 +326,21 @@ static void dmr_in(const uint8_t *p, int n, uint32_t now)
 {
     uint32_t value = 0;
     struct hbp_dmrd d;
-    enum hbp_kind k = hbp_parse(p, n, nm->hb.id, &value, &d);
+    enum hbp_kind k = hbp_parse(p, n, L->hb.id, &value, &d);
     uint8_t f[3][9];
     uint32_t src = 0, dst = 0;
     int group = 0;
     enum hs_dmr_kind r;
 
-    hbl_heard(&nm->hb, now, k, value);
-    if (k != HBP_DMRD || nm->hb.state != HBL_LINKED || d.slot != dmr_slot)
+    hbl_heard(&L->hb, now, k, value);
+    if (k != HBP_DMRD || L->hb.state != HBL_LINKED || d.slot != L->slot)
         return;
-    if (c.on && d.stream != c.stream)
+    if (mine() && d.stream != c.stream)
         return;                         /* another stream: the one playing keeps the floor */
     r = hs_dmr_rx(d.burst, d.frame_type, d.dtype, f, &src, &dst, &group);
-    if (!c.on && (r == HSD_HEADER || r == HSD_VOICE)) {
+    if (!mine() && (r == HSD_HEADER || r == HSD_VOICE)) {
+        if (!may_begin(d.stream, now))
+            return;
         c.src = d.src;                  /* the packet's own IDs: a late entry has them too */
         c.dst = d.dst;
         c.group = !d.priv;
@@ -273,10 +348,10 @@ static void dmr_in(const uint8_t *p, int n, uint32_t now)
         format(c.room, sizeof c.room, "%s %lu", c.group ? "TG" : "ID", (unsigned long)d.dst);
         call_begin(now, d.stream ? d.stream : 1);
     }
-    if (r == HSD_VOICE && c.on)
+    if (r == HSD_VOICE && mine())
         for (int i = 0; i < 3; i++)
             hsj_put(&nm->jb, f[i], now);
-    else if (r == HSD_TERM && c.on)
+    else if (r == HSD_TERM && mine())
         call_end(now);
 }
 
@@ -288,19 +363,27 @@ static void ysf_in(const uint8_t *p, int n, uint32_t now)
     uint8_t v[5][9];
     int hdr = 0, term = 0, got;
 
-    ysfl_heard(&nm->ys, now, k, room);
-    if (nm->ys.state != YSFL_LINKED)
+    ysfl_heard(&L->ys, now, k, room);
+    if (L->ys.state != YSFL_LINKED)
         return;
     if (k == YSFN_END) {
-        call_end(now);
+        if (mine())
+            call_end(now);
+        else
+            refused_end();
         return;
     }
     if (k != YSFN_DATA)
         return;
-    if (!c.on) {
+    if (!mine()) {
+        if (!may_begin(1, now)) {
+            if (d.end)
+                refused_end();
+            return;
+        }
         hs_ysf_rx_reset(hs_ysf_rx_get());
         format(c.call, sizeof c.call, "%s", d.src);
-        format(c.room, sizeof c.room, "%s", nm->ys.room[0] ? nm->ys.room : d.dst);
+        format(c.room, sizeof c.room, "%s", L->ys.room[0] ? L->ys.room : d.dst);
         c.src = c.dst = 0;
         c.group = 1;
         call_begin(now, 1);
@@ -317,17 +400,19 @@ static void m17_in(const uint8_t *p, int n, uint32_t now)
     struct m17n_stream s;
     enum m17n_kind k = m17n_parse(p, n, &s);
 
-    m17l_heard(&nm->mk, now, k);
-    if (k != M17N_STREAM || nm->mk.state != M17L_LINKED)
+    m17l_heard(&L->mk, now, k);
+    if (k != M17N_STREAM || L->mk.state != M17L_LINKED)
         return;
-    if (c.on && s.id != c.stream)
+    if (mine() && s.id != c.stream)
         return;
-    if (!c.on) {
+    if (!mine()) {
         char src[10];
 
+        if (!may_begin(s.id, now))
+            return;
         hs_m17_src(s.lich, src);
         format(c.call, sizeof c.call, "%s", src);
-        format(c.room, sizeof c.room, "%c", nm->mk.mod);
+        format(c.room, sizeof c.room, "%c", L->mk.mod);
         c.src = c.dst = 0;
         c.group = 1;
         call_begin(now, s.id ? s.id : 1);
@@ -351,7 +436,9 @@ static void mon_in(int is_p25, const uint8_t *p, int n, uint32_t now)
         return;
     if (k != SBX_HSN_DATA)
         return;
-    if (!c.on) {
+    if (!mine()) {
+        if (!may_begin(1, now))
+            return;
         c.src = ev.source;
         c.dst = ev.dest;
         c.group = ev.group ? 1 : 0;
@@ -370,6 +457,8 @@ static void mon_in(int is_p25, const uint8_t *p, int n, uint32_t now)
 
 void hs_net_datagram(const uint8_t *p, int n, uint32_t now)
 {
+    int net = L->net;
+
     if (net == HSN_DMR)
         dmr_in(p, n, now);
     else if (net == HSN_YSF)
@@ -386,6 +475,7 @@ void hs_net_play(uint32_t now)
 {
     uint8_t f[HS_FRAME_MAX + 1];
     enum hsj_out r;
+    int net = call_net();
 
     /* monitor-only networks make no frames, so end a shown call on the
      * reflector's stream-end or after it goes quiet, and close the display */
@@ -432,23 +522,24 @@ void hs_net_play(uint32_t now)
 /* ------------------------------------------------------------ the links */
 void hs_net_configure(int n, const struct settings *s, const char *call, int want, const char **why)
 {
-    static char pass_was[sizeof s->hsx_pass + 1];
     char pass[sizeof s->hsx_pass + 1], opts[sizeof s->hsx_opts + 1];
     struct hbp_config cfg;
     uint32_t id;
 
     *why = "";
-    if (n != net) {                     /* another network: the old one let go */
+    if (n != L->net) {                  /* another network: the old one let go */
         const char *w;
 
-        hbl_want(&nm->hb, 0, 0, "", "", 0);
-        ysfl_want(&nm->ys, 0, "");
-        m17l_want(&nm->mk, 0, "", 'A');
-        p25net_configure("", 0, &w);
-        nxdnnet_configure("", 0, 0, &w);
-        if (c.on)
+        hbl_want(&L->hb, 0, 0, "", "", 0);
+        ysfl_want(&L->ys, 0, "");
+        m17l_want(&L->mk, 0, "", 'A');
+        if (L->net == HSN_P25)          /* (one session each in the library) */
+            p25net_configure("", 0, &w);
+        if (L->net == HSN_NXDN)
+            nxdnnet_configure("", 0, 0, &w);
+        if (mine())
             call_end(0);
-        net = n;
+        L->net = n;
     }
     if (!call[0] && want) {
         *why = "no My Call (SET > My Station)";
@@ -469,9 +560,9 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         }
         memcpy(opts, s->hsx_opts, sizeof s->hsx_opts);
         opts[sizeof s->hsx_opts] = 0;
-        if (strcmp(pass, pass_was)) {
-            log_secret(LOG_SECRET_HOTSPOT, pass[0] ? pass : 0);    /* never in the log (log.h) */
-            memcpy(pass_was, pass, sizeof pass);
+        if (strcmp(pass, L->pass_was)) {
+            log_secret(LOG_SECRET_HOTSPOT + cur, pass[0] ? pass : 0);      /* never in the log (log.h) */
+            memcpy(L->pass_was, pass, sizeof pass);
         }
         if (want && !id) {
             *why = "no DMR ID (SET > My Station)";
@@ -488,13 +579,13 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
            never logged */
         hs_set_position(s, gps.fix, gps.lat_e6, gps.lon_e6, &cfg.lat_e6, &cfg.lon_e6);
         cfg.description = "ShackBox hotspot";
-        dmr_slot = s->hsx_slot == 1 ? 1 : 2;
-        hbl_want(&nm->hb, want, id, pass, opts, &cfg);
+        L->slot = s->hsx_slot == 1 ? 1 : 2;
+        hbl_want(&L->hb, want, id, pass, opts, &cfg);
         memset(pass, 0, sizeof pass);
     } else if (n == HSN_YSF) {
-        ysfl_want(&nm->ys, want, call);
+        ysfl_want(&L->ys, want, call);
     } else if (n == HSN_M17) {
-        m17l_want(&nm->mk, want, call, s->hsx_mod >= 'A' && s->hsx_mod <= 'Z' ? (char)s->hsx_mod : 'A');
+        m17l_want(&L->mk, want, call, s->hsx_mod >= 'A' && s->hsx_mod <= 'Z' ? (char)s->hsx_mod : 'A');
     } else if (n == HSN_P25) {
         p25net_configure(call, want, why);
     } else if (n == HSN_NXDN) {
@@ -504,12 +595,14 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
 
 int hs_net_step(uint32_t now, int net_ok, uint8_t *out)
 {
+    int net = L->net;
+
     if (net == HSN_DMR)
-        return hbl_step(&nm->hb, now, net_ok, out);
+        return hbl_step(&L->hb, now, net_ok, out);
     if (net == HSN_YSF)
-        return ysfl_step(&nm->ys, now, net_ok, out);
+        return ysfl_step(&L->ys, now, net_ok, out);
     if (net == HSN_M17)
-        return m17l_step(&nm->mk, now, net_ok, out);
+        return m17l_step(&L->mk, now, net_ok, out);
     if (net == HSN_P25)
         return p25net_step(now, net_ok, out, HS_NET_OUT_MAX);
     if (net == HSN_NXDN)
@@ -519,49 +612,51 @@ int hs_net_step(uint32_t now, int net_ok, uint8_t *out)
 
 int hs_net_close_now(uint8_t *out)
 {
-    int n = 0;
+    int n = 0, net = L->net;
 
     if (net == HSN_DMR)
-        n = hbl_close_now(&nm->hb, out);
+        n = hbl_close_now(&L->hb, out);
     else if (net == HSN_YSF)
-        n = ysfl_unlink_now(&nm->ys, out);
+        n = ysfl_unlink_now(&L->ys, out);
     else if (net == HSN_M17)
-        n = m17l_disc_now(&nm->mk, out);
+        n = m17l_disc_now(&L->mk, out);
     else if (net == HSN_P25)
         n = p25net_close(out, HS_NET_OUT_MAX);
     else if (net == HSN_NXDN)
         n = nxdnnet_close(out, HS_NET_OUT_MAX);
-    if (c.on)
-        call_end(0);
-    call_done();
+    if (c.link == cur) {
+        if (c.on)
+            call_end(0);
+        call_done();
+    }
     return n;
 }
 
 int hs_net_leave(int to, int moved, uint8_t *out)
 {
-    if (net == HSN_OFF || (to == net && !moved))
+    if (L->net == HSN_OFF || (to == L->net && !moved))
         return 0;
     return hs_net_close_now(out);
 }
 
 int hs_net_link(const char **why, uint32_t *retry_at)
 {
-    int st = 0;
+    int st = 0, net = L->net;
 
     *why = "";
     *retry_at = 0;
     if (net == HSN_DMR) {
-        st = nm->hb.state == HBL_OFF ? 0 : nm->hb.state == HBL_LINKED ? 2 : nm->hb.state == HBL_WAITING ? 3 : 1;
-        *why = nm->hb.why ? nm->hb.why : "";
-        *retry_at = nm->hb.retry_at;
+        st = L->hb.state == HBL_OFF ? 0 : L->hb.state == HBL_LINKED ? 2 : L->hb.state == HBL_WAITING ? 3 : 1;
+        *why = L->hb.why ? L->hb.why : "";
+        *retry_at = L->hb.retry_at;
     } else if (net == HSN_YSF) {
-        st = nm->ys.state == YSFL_OFF ? 0 : nm->ys.state == YSFL_LINKED ? 2 : nm->ys.state == YSFL_WAITING ? 3 : 1;
-        *why = nm->ys.why ? nm->ys.why : "";
-        *retry_at = nm->ys.retry_at;
+        st = L->ys.state == YSFL_OFF ? 0 : L->ys.state == YSFL_LINKED ? 2 : L->ys.state == YSFL_WAITING ? 3 : 1;
+        *why = L->ys.why ? L->ys.why : "";
+        *retry_at = L->ys.retry_at;
     } else if (net == HSN_M17) {
-        st = nm->mk.state == M17L_OFF ? 0 : nm->mk.state == M17L_LINKED ? 2 : nm->mk.state == M17L_WAITING ? 3 : 1;
-        *why = nm->mk.why ? nm->mk.why : "";
-        *retry_at = nm->mk.retry_at;
+        st = L->mk.state == M17L_OFF ? 0 : L->mk.state == M17L_LINKED ? 2 : L->mk.state == M17L_WAITING ? 3 : 1;
+        *why = L->mk.why ? L->mk.why : "";
+        *retry_at = L->mk.retry_at;
     } else if (net == HSN_P25) {
         st = p25net_state();
         *why = p25net_why_text();
@@ -574,14 +669,14 @@ int hs_net_link(const char **why, uint32_t *retry_at)
 
 uint32_t hs_net_polls(void)
 {
-    if (!nm)
-        return 0;
+    int net = L ? L->net : HSN_OFF;
+
     if (net == HSN_DMR)
-        return nm->hb.pings;
+        return L->hb.pings;
     if (net == HSN_YSF)
-        return nm->ys.polls;
+        return L->ys.polls;
     if (net == HSN_M17)
-        return nm->mk.pongs;
+        return L->mk.pongs;
     if (net == HSN_P25)
         return p25net_polls();
     if (net == HSN_NXDN)
@@ -594,14 +689,21 @@ int hs_net_active(void)
     return c.on || c.posting;
 }
 
+int hs_net_call_link(void)
+{
+    return hs_net_active() ? c.link : -1;
+}
+
 void hs_net_where(char *out, int size)
 {
+    int net = L->net;
+
     if (net == HSN_YSF)
-        format(out, size, "%s", nm->ys.room[0] ? nm->ys.room : "YSF");
+        format(out, size, "%s", L->ys.room[0] ? L->ys.room : "YSF");
     else if (net == HSN_M17)
-        format(out, size, "M17 %c", nm->mk.mod ? nm->mk.mod : 'A');
+        format(out, size, "M17 %c", L->mk.mod ? L->mk.mod : 'A');
     else if (net == HSN_DMR)
-        format(out, size, "TS%d", dmr_slot);
+        format(out, size, "TS%d", L->slot);
     else if (net == HSN_P25)
         format(out, size, "%s", "P25");
     else if (net == HSN_NXDN)

@@ -456,7 +456,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_opts), 548);
     CHECK_EQ((int)offsetof(struct settings, hsx_hang_s), 612);
     CHECK_EQ((int)offsetof(struct settings, hsx_pos), 613);
-    CHECK_EQ((int)offsetof(struct settings, pad614), 614);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rf_auto), 614);
+    CHECK_EQ((int)offsetof(struct settings, hsx_links), 615);
     /* SET > Voice Modes' bytes (cloud/settings-voice 450..468), renumbered past them */
     CHECK_EQ((int)offsetof(struct settings, vs_agc), 616);
     CHECK_EQ((int)offsetof(struct settings, vs_filter), 622);
@@ -2825,7 +2826,8 @@ static void test_voice_fields(void)
         if (sizes[i] == 0)
             CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
         if (sizes[i] == 616) {
-            CHECK_EQ(s.pad614[1], 0);       /* version 1: nothing past 424 read */
+            CHECK_EQ(s.hsx_links, 0);       /* version 1: nothing past 424 read: one network, */
+            CHECK_EQ(settings_hsx_rf_auto(&s), 0);  /* FIXED */
             CHECK(s.hsx_pos != 1);          /* no position sent */
             CHECK_EQ(s.hsx_hang_s, 0);
         }

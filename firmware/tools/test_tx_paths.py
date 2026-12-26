@@ -2082,9 +2082,11 @@ def main():
        "cp_tune_dup_rev(): the direction and the frequency in one step")
     ok("duplex_store_dir(s);" in body(mainc, "put_dials") and "s.dup_dir != duplex_dir_saved()" in body(mainc, "dsp_task"),
        "main.c put_dials(): DUP's direction saved with the frequency (REV)")
-    ok(re.search(r"if\s*\(tx_guard_cp_vfo\(\)\)\s*radio_ui_remember\(s\);", body(mainc, "put_dials")) is not None
+    ok(re.search(r"if\s*\(tx_guard_cp_vfo\(\) && !hotspot_tuned\(\)\)\s*radio_ui_remember\(s\);", body(mainc, "put_dials")) is not None
        and len(re.findall(r"\bradio_ui_remember\(", mainc)) == 1,
-       "main.c put_dials(): a channel's frequency never saved as the operator's VFO")
+       "main.c put_dials(): a channel's frequency, or the hotspot's (RF MODE AUTO), never saved as the operator's VFO")
+    ok("tx_guard_cp_vfo() && !hotspot_tuned() && (" in body(mainc, "dsp_task"),
+       "main.c dsp_task(): nor a save asked for because of it")
     # the receiver's own values saved alone (settings_update), never an
     # older copy of the settings over what a pick has just saved
     ok("settings_set(" not in body(mainc, "dsp_task"),
@@ -2388,7 +2390,23 @@ def main():
         if q.name == "dv_feed.c":
             continue
         ok(not re.search(r"\bdv_feed(_hotspot)?\s*=[^=]", s2), "%s sets the feed (voc_cmd.c's alone)" % q.name)
+    # RF MODE AUTO (docs/HOTSPOT_AUTO.md): the hotspot moves the receiver in
+    # one place, never while anything keys, holds the PTT or is about to key,
+    # and only if nobody asked since; the check and the request in one step
+    ta = body(hsc, "tune_ask")
+    ok(re.findall(r"\bradio_request\(([^;]*)\)\s*;", hsc) == ["hz, mode"] and
+       re.search(r"taskENTER_CRITICAL\(\);\s*if \(radio_want_seq == seq && !keyed_now\(\)\) \{\s*radio_request\(hz, mode\);"
+                 r"[^}]*\}\s*taskEXIT_CRITICAL\(\);", ta) is not None,
+       "hotspot.c: radio_request only in tune_ask(), not while keyed, not over another's request")
+    ok(re.search(r"return radio_tx\.on \|\| radio_want_tx > 0 \|\| tx_guard_keyed_src\(\) >= 0 \|\| radio_ptt_held\(\);",
+                 body(hsc, "keyed_now")) is not None, "hotspot.c keyed_now(): on, asked, keyed by anyone, the PTT held")
+    ok("in.keyed = keyed_now();" in body(hsc, "tune_tick"), "hotspot.c tune_tick(): hs_tune.c told of it")
+    aw = body(hsc, "air_wait")
+    ok(re.search(r"if \(go > 0\)\s*air_ask\(", aw) is not None and len(re.findall(r"\bhs_air_begin\(", hsc)) == 1
+       and "hs_air_begin(&lent->air, &k, &r, &air_me, &fl, c, &air_ops, air_tick_ms)" in body(hsc, "air_ask"),
+       "hotspot.c: a network call waiting for its mode asked only once the radio is there, through hs_air_begin()")
     for name in ("app/hs_relay.c", "app/hs_net.c", "app/hs_core.c", "app/hs_set.c", "app/hs_frame.c",
+                 "app/hs_auto.c", "app/hs_multi.c", "app/hs_nets.c", "app/hs_tune.c",
                  "modes/dv_feed.c", "modes/dv_call.c"):
         q = root / name
         s2 = strip_comments(q.read_text(errors="replace")) if q.exists() else ""

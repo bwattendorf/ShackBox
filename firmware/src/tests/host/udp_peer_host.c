@@ -13,7 +13,9 @@
  * udp_peer_poll() is called by the test's pump loop (standing in for the
  * Wi-Fi task): it hands each datagram from the peer to the receiver. Sends
  * go out at once (the queue is always idle), which is enough for the
- * hotspot's "send the unlink then wait to be idle" path. */
+ * hotspot's "send the unlink then wait to be idle" path. Three peers
+ * (udp_peer.h UDP_PEERS), a socket each; udp_peer_host_full stands for the
+ * Wi-Fi chip with no socket left for peers 1 and 2. */
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <netdb.h>
@@ -32,20 +34,28 @@ static void zero(void *p, unsigned n)
         *b++ = 0;
 }
 
-static int fd = -1;
-static udp_peer_rx_fn rxcb;
-static struct sockaddr_in peer;
-static enum udp_peer_state st = UDPP_CLOSED;
-static uint32_t sent_n, recv_n, drop_n, peer_ip;
+static struct {
+    int fd;                             /* the socket + 1; 0 none */
+    udp_peer_rx_fn rxcb;
+    struct sockaddr_in peer;
+    enum udp_peer_state st;
+    uint32_t sent_n, recv_n, drop_n, peer_ip;
+    int no_socket;
+    /* what was asked for: the same again changes nothing, as on the radio */
+    char host[40];
+    uint32_t ip;
+    uint16_t port;
+} P[UDP_PEERS];
+int udp_peer_host_full;                 /* 1: no socket to be had for peers 1, 2 */
 
-static int resolve(const char *host, uint32_t ip, uint16_t port)
+static int resolve(int k, const char *host, uint32_t ip, uint16_t port)
 {
-    zero(&peer, sizeof peer);
-    peer.sin_family = AF_INET;
-    peer.sin_port = htons(port);
+    zero(&P[k].peer, sizeof P[k].peer);
+    P[k].peer.sin_family = AF_INET;
+    P[k].peer.sin_port = htons(port);
     if (ip) {
-        peer.sin_addr.s_addr = htonl(ip);
-        peer_ip = ip;
+        P[k].peer.sin_addr.s_addr = htonl(ip);
+        P[k].peer_ip = ip;
         return 1;
     }
     struct addrinfo hints, *res = 0;
@@ -55,26 +65,46 @@ static int resolve(const char *host, uint32_t ip, uint16_t port)
     hints.ai_socktype = SOCK_DGRAM;
     if (getaddrinfo(host && host[0] ? host : "127.0.0.1", 0, &hints, &res) || !res)
         return 0;
-    peer.sin_addr = ((struct sockaddr_in *)res->ai_addr)->sin_addr;
-    peer_ip = ntohl(peer.sin_addr.s_addr);
+    P[k].peer.sin_addr = ((struct sockaddr_in *)res->ai_addr)->sin_addr;
+    P[k].peer_ip = ntohl(P[k].peer.sin_addr.s_addr);
     freeaddrinfo(res);
     return 1;
 }
 
-void udp_peer_open(const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx)
+static int same(int k, const char *host, uint32_t ip, uint16_t port, udp_peer_rx_fn rx)
 {
+    int i = 0;
+
+    if (P[k].st == UDPP_CLOSED || P[k].ip != ip || P[k].port != port || P[k].rxcb != rx || (udp_peer_host_full && k) != P[k].no_socket)
+        return 0;
+    for (; host && host[i] && i < 39; i++)
+        if (host[i] != P[k].host[i])
+            return 0;
+    return !P[k].host[i];
+}
+
+int udp_peer_open_n(int k, const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx)
+{
+    int fd;
+
     (void)local_port;                   /* ephemeral on the host; see the file comment */
-    udp_peer_close();
-    rxcb = rx;
-    if (!resolve(host, ip, port)) {
-        st = UDPP_NO_ADDRESS;
-        return;
-    }
+    if (k < 0 || k >= UDP_PEERS)
+        return 0;
+    if (same(k, host, ip, port, rx))
+        return 1;
+    udp_peer_close_n(k);
+    P[k].rxcb = rx;
+    P[k].ip = ip;
+    P[k].port = port;
+    P[k].no_socket = udp_peer_host_full && k;
+    for (int i = 0; host && host[i] && i < 39; i++)
+        P[k].host[i] = host[i];
+    P[k].st = UDPP_NO_ADDRESS;
+    if (P[k].no_socket || !resolve(k, host, ip, port))
+        return 1;
     fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (fd < 0) {
-        st = UDPP_NO_ADDRESS;
-        return;
-    }
+    if (fd < 0)
+        return 1;
     fcntl(fd, F_SETFL, O_NONBLOCK);
     int big = 1 << 20;
     setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &big, sizeof big);
@@ -84,77 +114,112 @@ void udp_peer_open(const char *host, uint32_t ip, uint16_t port, uint16_t local_
     me.sin_family = AF_INET;
     me.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
     me.sin_port = 0;
-    if (bind(fd, (struct sockaddr *)&me, sizeof me) || connect(fd, (struct sockaddr *)&peer, sizeof peer)) {
+    if (bind(fd, (struct sockaddr *)&me, sizeof me) ||
+        connect(fd, (struct sockaddr *)&P[k].peer, sizeof P[k].peer)) {
         close(fd);
-        fd = -1;
-        st = UDPP_NO_ADDRESS;
-        return;
+        return 1;
     }
-    st = UDPP_OPEN;
+    P[k].fd = fd + 1;
+    P[k].st = UDPP_OPEN;
+    return 1;
 }
 
-void udp_peer_close(void)
+void udp_peer_close_n(int k)
 {
-    if (fd >= 0)
-        close(fd);
-    fd = -1;
-    rxcb = 0;
-    st = UDPP_CLOSED;
+    if (k < 0 || k >= UDP_PEERS)
+        return;
+    if (P[k].fd)
+        close(P[k].fd - 1);
+    P[k].fd = 0;
+    P[k].rxcb = 0;
+    P[k].no_socket = 0;
+    zero(P[k].host, sizeof P[k].host);
+    P[k].st = UDPP_CLOSED;
 }
 
-int udp_peer_send(const void *p, int n)
+int udp_peer_send_n(int k, const void *p, int n)
 {
-    if (fd < 0 || n <= 0 || n > UDP_PEER_MAX_OUT)
+    if (k < 0 || k >= UDP_PEERS || !P[k].fd || n <= 0 || n > UDP_PEER_MAX_OUT)
         return 0;
-    ssize_t w = send(fd, p, (size_t)n, 0);
+    ssize_t w = send(P[k].fd - 1, p, (size_t)n, 0);
     if (w == n) {
-        sent_n++;
+        P[k].sent_n++;
         return 1;
     }
     return 0;
 }
 
-int udp_peer_idle(void)
+int udp_peer_idle_n(int k)
 {
+    (void)k;
     return 1;                           /* sends go out at once */
 }
 
-void udp_peer_info(struct udp_peer_info *i)
+void udp_peer_info_n(int k, struct udp_peer_info *i)
 {
     zero(i, sizeof *i);
-    i->state = st;
-    i->ip = st == UDPP_OPEN ? peer_ip : 0;
-    i->sent = sent_n;
-    i->received = recv_n;
-    i->dropped = drop_n;
+    if (k < 0 || k >= UDP_PEERS)
+        return;
+    i->state = P[k].st;
+    i->ip = P[k].st == UDPP_OPEN ? P[k].peer_ip : 0;
+    i->sent = P[k].sent_n;
+    i->received = P[k].recv_n;
+    i->dropped = P[k].drop_n;
+    i->no_socket = P[k].no_socket;
 }
 
-int udp_peer_poll(int have_ip)
+int udp_peer_any(void)
+{
+    for (int k = 0; k < UDP_PEERS; k++)
+        if (P[k].st != UDPP_CLOSED)
+            return 1;
+    return 0;
+}
+
+static int poll_one(int k)
 {
     uint8_t b[UDP_PEER_MAX_IN + 64];
     int moved = 0;
 
-    (void)have_ip;
-    if (fd < 0)
-        return 0;
-    for (;;) {
-        ssize_t n = recv(fd, b, sizeof b, 0);
+    while (P[k].fd) {
+        ssize_t n = recv(P[k].fd - 1, b, sizeof b, 0);
 
         if (n <= 0)
             break;
         if (n > UDP_PEER_MAX_IN) {
-            drop_n++;
+            P[k].drop_n++;
             continue;
         }
-        recv_n++;
+        P[k].recv_n++;
         moved = 1;
-        if (rxcb)
-            rxcb(b, (int)n);
+        if (P[k].rxcb)
+            P[k].rxcb(b, (int)n);
     }
+    return moved;
+}
+
+int udp_peer_poll(int have_ip)
+{
+    int moved = 0;
+
+    (void)have_ip;
+    for (int k = 0; k < UDP_PEERS; k++)
+        moved |= poll_one(k);
     return moved;
 }
 
 void udp_peer_lost(void)
 {
-    udp_peer_close();
+    for (int k = 0; k < UDP_PEERS; k++)
+        udp_peer_close_n(k);
 }
+
+/* peer 0 */
+void udp_peer_open(const char *host, uint32_t ip, uint16_t port, uint16_t local_port, udp_peer_rx_fn rx)
+{
+    udp_peer_open_n(0, host, ip, port, local_port, rx);
+}
+void udp_peer_close(void) { udp_peer_close_n(0); }
+int udp_peer_send(const void *p, int n) { return udp_peer_send_n(0, p, n); }
+int udp_peer_idle(void) { return 1; }
+void udp_peer_info(struct udp_peer_info *i) { udp_peer_info_n(0, i); }

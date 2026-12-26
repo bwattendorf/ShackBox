@@ -8,6 +8,8 @@
 #include "hotspot_tx.h"
 #include "hs_set.h"
 #include "hs_net.h"
+#include "hs_nets.h"
+#include "hs_tune.h"
 #include "hs_pos.h"
 #include "nt.h"
 #include "ids.h"
@@ -50,7 +52,9 @@ static struct {
     int field;                          /* KBD_FIELD: hs_set.h HSF_* */
     lv_obj_t *rf_tx;                    /* what the hotspot may put on the air now */
     lv_obj_t *set_panel, *set_val[HSF_N];
-    int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..) */
+    int set_page;                       /* SETUP's page: 0 NET (HSF_NET..), 1 RF (HSF_RF_FIRST..), 2 LINKS */
+    lv_obj_t *set_net[3], *set_auto;    /* LINKS: each network, and RF MODE now */
+    struct hotspot_nets nets;           /* as last read (not on the GUI's stack) */
     /* SETUP's LIST (dvdir_card.h, dvdir_pick.h): DVDIR.BIN, the heap only while open */
     lv_obj_t *l_panel, *l_title, *l_foot, *l_row[LIST_ROWS], *l_txt[LIST_ROWS], *l_link_t;
     int l_open;                         /* the library has the file (sbx_dvdir_open) */
@@ -249,6 +253,75 @@ static void on_edit(lv_event_t *e)
  * The hotspot's network (hs_set.h): one row a field, its value; a tap
  * cycles it (NET, SLOT, CC, MODULE, POSITION) or opens the keyboard. The password is
  * shown as stars only. Changes take effect at the next LINK. */
+static const char *net_word(int link)
+{
+    return link == HS_LINKED ? tr(STR_HOTSPOT_LINKED) : link == HS_LINKING ? tr(STR_HOTSPOT_LINKING) :
+           link == HS_RESOLVING ? tr(STR_HOTSPOT_FINDING_THE_REFLECTOR) : tr(STR_HOTSPOT_NOT_LINKED);
+}
+
+/* what RF MODE AUTO does now, "" in FIXED */
+static void auto_line(char *t, int size)
+{
+    const struct hotspot_nets *n = &p.nets;
+
+    if (!n->rf_auto || n->tune == HST_OFF)
+        lv_snprintf(t, size, "%s", "");
+    else if (n->tune == HST_RUN && n->mode >= 0)
+        lv_snprintf(t, size, n->held ? tr(STR_HOTSPOT_AUTO_HOLDS) : tr(STR_HOTSPOT_AUTO_IN), hs_mode_name(n->mode));
+    else
+        lv_snprintf(t, size, "RF MODE AUTO: %s", hs_tune_text(n->tune));
+}
+
+/* the handheld's last call: its mode, the network it went to (converted or
+ * not), or why to none; "" none yet */
+static void route_line(char *t, int size)
+{
+    const struct hotspot_nets *n = &p.nets;
+    const char *to = n->to_link >= 0 && n->to_link < 3 ? hs_net_name(n->l[n->to_link].net) : "";
+
+    if (n->heard_mode < 0)
+        lv_snprintf(t, size, "%s", "");
+    else if (n->why || n->to_link < 0)
+        lv_snprintf(t, size, tr(STR_HOTSPOT_HEARD_NOT_SENT), hs_mode_name(n->heard_mode),
+                    hs_why_text(n->why ? n->why : HSW_NO_NET));
+    else
+        lv_snprintf(t, size, n->how == HSR_TRANSCODE ? tr(STR_HOTSPOT_HEARD_CONVERTED) : tr(STR_HOTSPOT_HEARD_TO),
+                    hs_mode_name(n->heard_mode), to);
+}
+
+/* SETUP's LINKS page: a line a network, RF MODE's state */
+static void setup_nets(void)
+{
+    char t[96], more[40];
+
+    if (!p.set_panel || p.set_page != 2)
+        return;
+    for (int i = 0; i < 3; i++) {
+        const struct hotspot_net *l = &p.nets.l[i];
+
+        if (i >= p.nets.count && i) {
+            lv_snprintf(t, sizeof t, "NET%d  -", i + 1);
+        } else if (l->bad) {
+            lv_snprintf(t, sizeof t, "NET%d  %s", i + 1, hs_xnet_why(l->bad));
+        } else {
+            more[0] = 0;
+            if (l->tg)
+                lv_snprintf(more, sizeof more, "  TG %lu", (unsigned long)l->tg);
+            if (l->prefix)
+                lv_snprintf(more + strlen(more), sizeof more - strlen(more), "  %lu...", (unsigned long)l->prefix);
+            lv_snprintf(t, sizeof t, "NET%d  %s %s%s%s%s  %s", i + 1, hs_net_name(l->net), l->ref, more,
+                        p.nets.count > 1 && l->is_default ? "  " : "",
+                        p.nets.count > 1 && l->is_default ? tr(STR_HOTSPOT_DEFAULT) : "",
+                        l->link == HS_WAITING && l->why && l->why[0] ? l->why : net_word(l->link));
+        }
+        lv_label_set_text(p.set_net[i], t);
+        lv_obj_set_style_text_color(p.set_net[i], ui_c(i && i >= p.nets.count ? UI_DIM : l->bad ? UI_AMBER :
+                                                       l->link == HS_LINKED ? UI_GREEN : UI_FG), 0);
+    }
+    auto_line(t, sizeof t);
+    lv_label_set_text(p.set_auto, t[0] ? t : p.nets.rf_auto ? tr(STR_HOTSPOT_AUTO_HINT) : tr(STR_HOTSPOT_FIXED_HINT));
+}
+
 static void setup_values(void)
 {
     struct settings s;
@@ -264,6 +337,7 @@ static void setup_values(void)
         lv_label_set_text(p.set_val[f], v);
     }
     memset(&s, 0, sizeof s);
+    setup_nets();
 }
 
 static void close_setup(void)
@@ -272,6 +346,8 @@ static void close_setup(void)
         lv_obj_delete_async(p.set_panel);
     p.set_panel = 0;
     memset(p.set_val, 0, sizeof p.set_val);
+    memset(p.set_net, 0, sizeof p.set_net);
+    p.set_auto = 0;
 }
 
 static void on_setup_row(lv_event_t *e)
@@ -681,18 +757,19 @@ static void on_setup(lv_event_t *e)
     build_setup();
 }
 
-/* SETUP's NET / RF key: the other page */
+/* SETUP's RF / LINKS / NET key: the next page */
 static void on_setup_page(lv_event_t *e)
 {
     (void)e;
-    p.set_page = !p.set_page;
+    p.set_page = (p.set_page + 1) % 3;
     build_setup();
 }
 
 static void build_setup(void)
 {
     int ph = p.h - p.top - 4, row_h = 22, col = (LV_HOR_RES - 30) / 2;
-    int first = p.set_page ? HSF_RF_FIRST : 0, last = p.set_page ? HSF_N : HSF_RF_FIRST;
+    static const uint8_t from[] = { 0, HSF_RF_FIRST, HSF_LINKS_FIRST, HSF_N };
+    int first = from[p.set_page], last = from[p.set_page + 1], links = p.set_page == 2;
     lv_obj_t *t, *b;
 
     close_setup();
@@ -700,11 +777,17 @@ static void build_setup(void)
     ui_panel_style(p.set_panel, 0, UI_PANEL, UI_PANEL_HI, UI_EDGE);
     lv_obj_add_flag(p.set_panel, LV_OBJ_FLAG_CLICKABLE);        /* touches stop here */
     t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM,
+                links ? tr(STR_HOTSPOT_LINKS_TITLE) :
                 p.set_page ? "Hotspot RF: one simplex FREQ (NET page), TX = RX" : tr(STR_HOTSPOT_SETUP_TITLE));
     lv_obj_set_pos(t, 10, 4);
     for (int f = first; f < last; f++) {
         int i = f - first, x = 10 + (i / 6) * (col + 10), y = 24 + (i % 6) * (row_h + 6);  /* 6 a column, 12 a page */
 
+        if (links) {                    /* two keys, side by side, and what they do below */
+            x = 10 + i * (col + 10);
+            y = 24;
+            row_h = 30;
+        }
         b = ui_box(p.set_panel, x, y, col, row_h);
         ui_tile_style(b, UI_TILE_NORMAL);
         lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
@@ -714,6 +797,18 @@ static void build_setup(void)
         lv_obj_align(t, LV_ALIGN_LEFT_MID, 4, 0);
         p.set_val[f] = ui_text(b, &ui_font_semi_12, UI_FG, "");
         lv_obj_align(p.set_val[f], LV_ALIGN_RIGHT_MID, -4, 0);
+    }
+    if (links) {
+        for (int i = 0; i <= 3; i++) {
+            t = ui_text(p.set_panel, &ui_font_semi_12, UI_DIM, "");
+            lv_label_set_long_mode(t, LV_LABEL_LONG_CLIP);
+            lv_obj_set_width(t, LV_HOR_RES - 20);
+            lv_obj_set_pos(t, 10, i < 3 ? 86 + i * 20 : 62);
+            if (i < 3)
+                p.set_net[i] = t;
+            else
+                p.set_auto = t;
+        }
     }
     b = ui_box(p.set_panel, KEY_X, ph - UI_POPUP_RETURN_H - 4, UI_POPUP_RETURN_W, UI_POPUP_RETURN_H);
     ui_tile_style(b, UI_TILE_NORMAL);
@@ -727,7 +822,7 @@ static void build_setup(void)
     lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(b, on_setup_page, LV_EVENT_CLICKED, 0);
-    t = ui_text(b, &ui_font_semi_14, UI_FG, p.set_page ? "NET" : "RF");
+    t = ui_text(b, &ui_font_semi_14, UI_FG, links ? "NET" : p.set_page ? tr(STR_HOTSPOT_LINKS) : "RF");
     lv_obj_center(t);
     if (!p.set_page) {                  /* the directory (DVDIR.BIN) */
         b = ui_box(p.set_panel, KEY_X - 2 * (UI_POPUP_RETURN_W + 8), ph - UI_POPUP_RETURN_H - 4,
@@ -891,6 +986,8 @@ void hotspot_ui_update(void)
         return;
     p.shown = s.changes;
     p.shown_s = sec;
+    hotspot_nets_get(&p.nets);
+    setup_nets();
     /* the link */
     if (s.link == HS_LINKED)
         lv_snprintf(t, sizeof t, "%s  %s %c  %lu:%02lu", link_word(&s), s.ref, s.mod,
@@ -913,6 +1010,21 @@ void hotspot_ui_update(void)
     else
         lv_snprintf(t, sizeof t, "%s", s.host[0] ? s.host : "");
     lv_label_set_text(p.link_more, t);
+    if (p.nets.count > 1 && s.started && s.link_on) {   /* several networks: how many, and which */
+        int up = 0, n = 0;
+
+        for (int i = 0; i < p.nets.count; i++)
+            up += p.nets.l[i].link == HS_LINKED;
+        lv_snprintf(t, sizeof t, tr(STR_HOTSPOT_NETS_LINKED), up, p.nets.count);
+        lv_label_set_text(p.link_val, t);
+        lv_obj_set_style_text_color(p.link_val, ui_c(up == p.nets.count ? UI_GREEN : up ? UI_FG : UI_AMBER), 0);
+        t[0] = 0;
+        for (int i = 0; i < p.nets.count && n < (int)sizeof t - 1; i++, n = (int)strlen(t))
+            lv_snprintf(t + n, sizeof t - (unsigned)n, "%s%d %s %s%s", i ? "   " : "", i + 1,
+                        p.nets.l[i].bad ? "-" : hs_net_name(p.nets.l[i].net),
+                        p.nets.l[i].link == HS_LINKED ? LV_SYMBOL_OK : "...", p.nets.l[i].talking ? " *" : "");
+        lv_label_set_text(p.link_more, t);
+    }
     /* the keys: LINK as it is, the reflector, the module */
     lv_label_set_text(p.k_link_t, s.link_on ? tr(STR_HOTSPOT_LINK_ON) : tr(STR_HOTSPOT_LINK_OFF));
     ui_tile_style(p.k_link, s.link_on ? UI_TILE_CYAN : UI_TILE_NORMAL);
@@ -985,6 +1097,14 @@ void hotspot_ui_update(void)
                 lv_label_set_text(p.recent[i - 1], t);
             }
         }
+    }
+    /* where the handheld's last call went, and RF MODE AUTO: in the lines
+     * a D-STAR call does not use */
+    if (!s.have_last || hs_net_heard_ui()->n > 0) {
+        route_line(t, sizeof t);
+        lv_label_set_text(p.rpts, t);
+        auto_line(t, sizeof t);
+        lv_label_set_text(p.msg, t);
     }
     /* the web page: only with Wi-Fi on, connected and the server up */
     if (!s.wifi_on)

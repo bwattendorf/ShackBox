@@ -1,0 +1,1056 @@
+/* The radio's own hotspot end to end on the PC: the REAL task code
+ * (app/hotspot.c, #included, and everything it runs: the links, the
+ * floors, the relay, the transcoder, RF MODE AUTO, network -> RF)
+ * against tools/dv_lab.py over real UDP sockets (tests/host/
+ * udp_peer_host.c), as test_dv_lab.c does for the parts one by one.
+ *
+ * What is pretended: the receiver (a request carried out some ms later,
+ * never while transmitting, refused where told), a handheld that calls in
+ * one mode and is heard only while the receiver is in that mode, the
+ * transmitter (keyed when tx_guard would let it: there is no RF here, and
+ * nothing about a real key-up is proven), the card and the Wi-Fi switch.
+ *
+ * It proves the chain against a correct peer built from the same
+ * documents, not that a public reflector takes it, nor the receiver's own
+ * sync times (docs/HOTSPOT_AUTO.md, "On the bench").
+ *
+ * Call signs and ids are placeholders. */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <sys/wait.h>
+#include <signal.h>
+#include "host.h"
+#include "rtos.h"
+#include "ambe.h"
+#include "c2enc.h"
+#include "../app/hotspot.c"
+#include "../app/nt_enc.h"
+
+#define PASS1 "passw0rd-test"           /* SETUP's: network 1's server's */
+#define PASS2 "an0ther-secret"          /* HOTSPOT.TXT's, for the second DMR server */
+#define OUR_ID 1234567u
+#define FAR_ID 1234568u
+#define HOME_HZ 145500000u
+#define SPOT_HZ 438800000u
+
+extern int udp_peer_host_full;
+int hs_net_init(void);
+
+/* ------------------------------------------------------ the pretend radio */
+struct radio_state radio;
+struct radio_tx_state radio_tx;
+volatile unsigned radio_want_seq;
+volatile int radio_want_tx;
+struct gps_state gps;
+static struct {
+    uint32_t hz;
+    int mode, pending;                  /* ms until carried out, 0 none */
+    unsigned refuse;                    /* RADIO_* bits not taken */
+    int asked, keyed_asked;             /* requests, and those made while anything keyed */
+    int ptt, tx_on;                     /* the operator's PTT; SET > Transmit ON */
+    int src;                            /* tx_guard_keyed_src */
+    int keyups, key_mode, key_pending;  /* the hotspot's key-ups, the mode of the last; a mode change under way then */
+    int key_wait, taken;                /* ms until keyed; frames taken by the voc task */
+    int moved_keyed;                    /* the mode or frequency changed while keyed: never */
+} R = { .src = -1 };
+
+int radio_ptt_held(void) { return R.ptt; }
+int radio_mode_ok(int m, uint32_t hz) { return hz != 0 && m >= 0; }
+void radio_request(uint32_t hz, int mode)
+{
+    R.asked++;
+    if (radio_tx.on || radio_want_tx > 0 || R.ptt)
+        R.keyed_asked++;
+    R.hz = hz;
+    R.mode = mode;
+    R.pending = 25;
+    radio_want_seq++;
+}
+void radio_tx_ask(int seconds, int src)
+{
+    CHECK_EQ(src, TXG_SRC_HOTSPOT);
+    if (!seconds) {
+        radio_tx.on = 0;
+        R.src = -1;
+        R.key_wait = 0;
+        return;
+    }
+    CHECK(R.tx_on);
+    CHECK(seconds <= 120);
+    R.keyups++;
+    R.key_mode = radio.mode;
+    R.key_pending = R.pending;
+    R.key_wait = 10;
+}
+int tx_guard_enabled(void) { return R.tx_on; }
+int tx_guard_keyed_src(void) { return R.src; }
+void tx_guard_auto_reply(int src) { (void)src; }
+static int unattended;
+void tx_guard_hotspot_unattended(int on) { unattended = on; }
+int tx_guard_console_ok(const char *what, int local) { (void)what; return local; }
+int tx_guard_cp_on(struct tx_guard_cp_ch *c) { (void)c; return 0; }
+int tx_guard_cp_vfo(void) { return 1; }
+
+/* ------------------------------------------------------ the rest of the firmware */
+static struct settings S;
+void settings_get(struct settings *s) { *s = S; }
+void settings_set(const struct settings *s) { S = *s; }
+static uint32_t my_ip = 0x7F000001u;
+uint32_t wifi_address(int *on) { *on = 1; return my_ip; }
+int web_listening(void) { return 0; }
+void web_set_hotspot(int (*json)(char *out, int size)) { (void)json; }
+int remote_local(void) { return 1; }
+int nt_talking(void) { return 0; }
+void nt_publish(const struct nt_ctx *x, const struct nt_tx_ctx *t) { (void)x; (void)t; }
+void nt_net_run(nt_send_fn send, void *arg) { (void)send; (void)arg; }
+int scout_run_running(void) { return 0; }
+void (*volatile voc_tick_hook)(void);
+volatile int voc_bench_on;
+const struct dv_feed *volatile dv_feed_hotspot;
+void (*volatile dv_call_tap)(int, int, uint32_t, uint32_t, const uint8_t *, int);
+int call_rx_active(void) { return 0; }
+int call_rx_post(int type, const uint8_t *p, int n) { (void)type; (void)p; (void)n; return 1; }
+static int spk_frames;
+static void speaker(int codec, const uint8_t *b, int n) { (void)codec; (void)b; (void)n; spk_frames++; }
+void (*call_rx_frame)(int codec, const uint8_t *b, int n) = speaker;
+void timeset_local(char *out, int size, const struct gps_state *g, uint32_t t, int q) { (void)g; (void)t; (void)q; format(out, size, "%s", ""); }
+void timeset_utc(char *out, int size, const struct gps_state *g, uint32_t t) { (void)g; (void)t; format(out, size, "%s", ""); }
+int tz_clock_offset_q(void) { return 0; }
+int same_text(const char *a, const char *b) { return !strcmp(a, b); }
+/* the passwords told to the log so it never prints them: a slot a link */
+static int secret_slots;
+void log_secret(int slot, const char *t) { if (t) secret_slots |= 1 << slot; }
+
+/* the card */
+static struct hs_xnet xnets[HS_LINK_N];
+static int have_nets;
+/* the lab's ports: ours alone, as test_dv_lab, or this test from another
+ * folder, may run at the same time (its lab would pass its calls to us) */
+enum { P_DEXTRA, P_DMR, P_YSF, P_M17, P_P25, P_NXDN, P_DMR2 };
+static int port0;
+static char refl[48];
+void hs_card_request(void) {}
+int hs_card_done(void) { return 1; }
+const struct hs_xnet *hs_card_nets(void) { return have_nets ? xnets : 0; }
+const char *hs_card_refl(int *n, int *bad) { if (n) *n = 1; if (bad) *bad = 0; return refl; }
+int hs_card_refl_big(void) { return 0; }
+const char *hs_card_dmr_pass(const char *host) { return host[0] == 'l' ? PASS2 : 0; }   /* localhost's */
+static void card(const char *text)       /* a %d each: port0's offsets there */
+{
+    static char t[256];
+
+    format(t, sizeof t, text, port0 + P_YSF, port0 + P_M17, port0 + P_DMR2);
+    have_nets = hs_nets_read(t, (int)strlen(t), xnets) > 0;
+}
+
+/* ------------------------------------------------------ the handheld */
+static struct {
+    int hsm, left;                      /* the mode it calls in, ms left of its call; 0 off */
+    int in, heard;                      /* ms the receiver has been in its mode; its call is received */
+    int since, found_ms;                /* ms since it keyed; when it was heard, -1 not */
+    uint32_t dst;
+    int group, frame_at, lost;          /* @lost 1: its end is never heard */
+    uint32_t syncs;
+} H = { .found_ms = -1 };
+static uint8_t frames[HSC_C2 + 1][24][9];
+static int frames_n[HSC_C2 + 1];
+int dv_call_active(void) { return H.heard; }
+uint32_t scanner_found_count(int mode) { return mode == hs_tune_radio(H.hsm, 0) ? H.syncs : 7; }
+
+static int call_of(int hsm)
+{
+    static const uint8_t c[HSM_N] = { CALL_DSTAR, CALL_DMR, CALL_YSF, CALL_P25, CALL_NXDN48, CALL_M17 };
+
+    return c[hsm];
+}
+
+static void ht_key(int hsm, int ms, uint32_t dst, int group)
+{
+    H.hsm = hsm;
+    H.left = ms;
+    H.dst = dst;
+    H.group = group;
+    H.in = H.heard = H.since = H.lost = 0;
+    H.found_ms = -1;
+}
+
+static void tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, int n)
+{
+    if (dv_call_tap)
+        dv_call_tap(type, a, src, dst, d, n);
+}
+
+static void ht_step(int ms)
+{
+    int here = radio.mode == hs_tune_radio(H.hsm, 0) && radio.hz == (S.hsx_rx_hz ? S.hsx_rx_hz : radio.hz) && !radio_tx.on;
+    int codec = hs_codec_of(H.hsm);
+
+    if (H.left <= 0)
+        return;
+    H.left -= ms;
+    H.since += ms;
+    if (!here) {
+        H.in = 0;                       /* (a call under way is lost: the mode must not change) */
+        H.heard = 0;
+        return;
+    }
+    H.in += ms;
+    if (H.in >= 30 && !(H.in % 60))
+        H.syncs++;
+    if (H.in >= 120 && !H.heard) {      /* a sync and a header */
+        H.heard = 1;
+        H.found_ms = H.since;
+        H.frame_at = 0;
+        tap(HSE_BEGIN, call_of(H.hsm), 0, 0, 0, 0);
+        tap(HSE_IDS, H.group ? CALL_GROUP : 0, OUR_ID, H.dst, 0, 0);
+        tap(HSE_TEXT, CALL_T_SRC, 0, 0, (const uint8_t *)"N0CALL", 6);
+    }
+    if (H.heard && (H.frame_at += ms) >= 20) {
+        H.frame_at -= 20;
+        if (codec > 0 && codec <= HSC_C2 && frames_n[codec])
+            tap(HSE_FRAME, codec, 0, 0, frames[codec][H.since / 20 % frames_n[codec]], codec == HSC_C2 ? 8 : 9);
+    }
+    if (H.left <= 0 && H.heard) {
+        H.heard = 0;
+        if (!H.lost)
+            tap(HSE_END, 0, 0, 0, 0, 0);
+    }
+}
+
+/* ------------------------------------------------------ time */
+static uint32_t now;
+static void radio_step(int ms)
+{
+    static int voc;
+    uint8_t f[18];
+
+    if (R.key_wait && (R.key_wait -= ms) <= 0) {
+        R.key_wait = 0;
+        radio_tx.on = 1;
+        R.src = TXG_SRC_HOTSPOT;
+    }
+    if (R.pending && !radio_tx.on && (R.pending -= ms) <= 0) {
+        R.pending = 0;
+        if (!(R.refuse >> R.mode & 1)) {
+            radio.hz = R.hz;
+            radio.mode = R.mode;
+        }
+    }
+    if ((voc += ms) >= 20) {            /* the voc task: the feed's next frame while we send */
+        voc -= 20;
+        if (radio_tx.on && R.src == TXG_SRC_HOTSPOT && dv_feed_hotspot)
+            R.taken += dv_feed_hotspot->take(hs_codec_of(hs_tune_hsm(radio.mode)), f) > 0;
+    }
+    if (voc_tick_hook)
+        voc_tick_hook();
+}
+
+static void run(int ms)
+{
+    for (; ms > 0; ms -= 5) {
+        int m = radio.mode, on = radio_tx.on;
+        uint32_t hz = radio.hz;
+
+        udp_peer_poll(1);
+        host_rtos_ticks = now;
+        pass(0);
+        ht_step(5);
+        radio_step(5);
+        if (on && radio_tx.on && (m != radio.mode || hz != radio.hz))
+            R.moved_keyed++;
+        now += 5;
+        usleep(5000);                   /* the lab's clock is the wall's */
+    }
+}
+
+/* until @k links are linked, @ms at most */
+static int linked_n(void)
+{
+    int n = 0;
+
+    for (int i = 0; i < HS_LINK_N; i++)
+        n += lent->k[i].link == HS_LINKED;
+    return n;
+}
+static int wait_linked(int k, int ms)
+{
+    for (; ms > 0 && linked_n() < k; ms -= 50)
+        run(50);
+    return linked_n() >= k;
+}
+/* the channel free: nobody's call, the hang times over */
+static void quiet(void)
+{
+    H.left = 0;
+    run(300);
+    for (int i = 0; i < 80 && (hs_floor_owner(&fl, now) != HS_SIDE_NONE || hs_mfloor_owner(&lent->mf, now, 0) != HS_MF_NONE ||
+                               lent->relay.state != HSRL_IDLE || hs_net_active() || lent->ds.active); i++)
+        run(50);
+}
+
+/* ------------------------------------------------------ the lab(s) */
+static struct { pid_t pid; int fd; } lab[2] = { { -1, -1 }, { -1, -1 } };
+
+static int lab_cmd(int l, const char *cmd, char *out, int cap)
+{
+    int n = 0, len = (int)strlen(cmd);
+    char c;
+
+    if (write(lab[l].fd, cmd, (size_t)len) != len || write(lab[l].fd, "\n", 1) != 1)
+        return 0;
+    while (n < cap - 1 && read(lab[l].fd, &c, 1) == 1 && c != '\n')
+        out[n++] = c;
+    out[n] = 0;
+    return out[0] == 'O';
+}
+
+static void lab_stop(int l)
+{
+    char out[32];
+
+    if (lab[l].fd >= 0) {
+        lab_cmd(l, "QUIT", out, sizeof out);
+        close(lab[l].fd);
+    }
+    if (lab[l].pid > 0) {
+        for (int i = 0; i < 50; i++, usleep(20000))
+            if (waitpid(lab[l].pid, 0, WNOHANG) == lab[l].pid)
+                goto gone;
+        kill(lab[l].pid, SIGTERM);      /* (the one this test started) */
+        waitpid(lab[l].pid, 0, 0);
+    }
+gone:
+    lab[l].fd = lab[l].pid = -1;
+}
+
+/* the second lab: another DMR server */
+static int lab_start(int l)
+{
+    static const char *const word[] = { "dextra", "dmr", "ysf", "m17", "p25", "nxdn" };
+    static char ports[7][24];
+    const char *av[32];
+    int pr[2], n = 0, k = 0, port = 0;
+    char line[64], c;
+    struct sockaddr_in a;
+
+    if (pipe(pr))
+        return 0;
+#ifndef DV_LAB_PY
+#define DV_LAB_PY "../tools/dv_lab.py"
+#endif
+    av[k++] = getenv("PYTHON") ? getenv("PYTHON") : "python3";
+    av[k++] = "-I";
+    av[k++] = getenv("DV_LAB_PY") ? getenv("DV_LAB_PY") : DV_LAB_PY;
+    av[k++] = "--control";
+    av[k++] = "0";
+    av[k++] = "--quiet";
+    av[k++] = "--m17-ping";
+    av[k++] = "0.3";
+    av[k++] = "--exit-with-parent";
+    for (int i = l ? P_DMR2 : 0; i < (l ? P_DMR2 + 1 : P_DMR2); i++) {
+        format(ports[i], sizeof ports[i], "%s=%d", l ? "dmr" : word[i], port0 + i);
+        av[k++] = "--port";
+        av[k++] = ports[i];
+    }
+    if (l) {
+        av[k++] = "--net";
+        av[k++] = "dmr";
+    }
+    av[k] = 0;
+    fflush(0);
+    if ((lab[l].pid = fork()) == 0) {
+        dup2(pr[1], 1);
+        close(pr[0]);
+        close(pr[1]);
+        execvp(av[0], (char *const *)av);
+        _exit(127);
+    }
+    close(pr[1]);
+    while (n < (int)sizeof line - 1 && read(pr[0], &c, 1) == 1 && c != '\n')
+        line[n++] = c;
+    line[n] = 0;
+    close(pr[0]);
+    if (sscanf(line, "control %d", &port) != 1) {
+        waitpid(lab[l].pid, 0, 0);      /* (a port taken) */
+        lab[l].pid = -1;
+        return 0;
+    }
+    lab[l].fd = socket(AF_INET, SOCK_STREAM, 0);
+    a = (struct sockaddr_in){ .sin_family = AF_INET, .sin_port = htons((uint16_t)port) };
+    a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    for (int i = 0; i < 100; i++, usleep(20000))
+        if (!connect(lab[l].fd, (struct sockaddr *)&a, sizeof a)) {
+            char out[32];
+
+            return !l || lab_cmd(l, "DMRPASS " PASS2, out, sizeof out);
+        }
+    return 0;
+}
+
+/* a STAT value of the lab's network */
+static long stat_of(int l, const char *net, const char *key)
+{
+    char cmd[32], out[256];
+    int n = (int)strlen(key);
+
+    format(cmd, sizeof cmd, "STAT %s", net);
+    lab_cmd(l, cmd, out, sizeof out);
+    for (char *p = out; *p; p++)
+        if ((p == out || p[-1] == ' ') && !memcmp(p, key, (unsigned)n) && p[n] == '=')
+            return atol(p + n + 1);
+    return -1;
+}
+
+/* ------------------------------------------------------ a far station's call on a network */
+static ambe_encoder ae;
+static struct c2enc ce;
+static char cmd[140000];
+static int cmd_n;
+static void to_cmd(void *arg, const uint8_t *p, int n)
+{
+    (void)arg;
+    if (cmd[cmd_n - 1] != ' ')
+        cmd[cmd_n++] = ';';
+    for (int i = 0; i < n; i++)
+        cmd_n += format(cmd + cmd_n, (int)sizeof cmd - cmd_n, "%02x", p[i]);
+    cmd[cmd_n] = 0;
+}
+
+static double voice(double t)
+{
+    double s = 0;
+
+    for (int k = 1; k * 140 < 3600; k++) {
+        double f = k * 140, a = 1.0 / (1 + pow((f - 600) / 200, 2)) + 0.5 / (1 + pow((f - 1700) / 300, 2));
+
+        s += a * sin(2 * M_PI * f * t + k);
+    }
+    return 4000 * s;
+}
+
+/* @ms of voice on @net of lab @l from K1ABC, stream @id: the lab sends it a
+ * packet every 20 ms (a DMR or YSF packet holds 60 or 100 ms: it plays faster) */
+static int net_call(int l, int net, int ms, uint32_t id)
+{
+    static const char *const word[] = { [HSN_DEXTRA] = "dextra", [HSN_DMR] = "dmr", [HSN_YSF] = "ysf", [HSN_M17] = "m17" };
+    struct nt_tx tx;
+    struct nt_tx_ctx x;
+    struct nt_enc e;
+    uint8_t f[9];
+    char out[64];
+
+    memset(&x, 0, sizeof x);
+    x.net = (uint8_t)net;
+    format(x.call, sizeof x.call, "%s", "K1ABC");
+    format(x.ref, sizeof x.ref, "%s", "XRF012");
+    x.mod = 'C';
+    x.src = x.rptr = FAR_ID;
+    x.dst = 91;
+    x.slot = 2;
+    x.cc = 1;
+    cmd_n = format(cmd, sizeof cmd, "PLAY %s ", word[net]);
+    nt_enc_start(&e, nt_codec_of_net(net), &ae, &ce);
+    nt_tx_begin(&tx, &x, id);
+    for (int i = 0; i < 8 * ms; i++)
+        if (nt_enc_put(&e, (int16_t)voice(i / 8000.0), f))
+            nt_tx_frame(&tx, f, to_cmd, 0);
+    while (nt_enc_flush(&e, f))
+        nt_tx_frame(&tx, f, to_cmd, 0);
+    nt_tx_end(&tx, to_cmd, 0);
+    return lab_cmd(l, cmd, out, sizeof out);
+}
+
+static void make_frames(void)
+{
+    static const uint8_t cod[] = { HSC_AMBE2, HSC_DSTAR, HSC_C2 };
+    struct nt_enc e;
+    uint8_t f[9];
+
+    for (unsigned c = 0; c < sizeof cod; c++) {
+        nt_enc_start(&e, cod[c], &ae, &ce);
+        for (int i = 0; i < 160 * 60 && frames_n[cod[c]] < 24; i++)
+            if (nt_enc_put(&e, (int16_t)voice(i / 8000.0), f)) {
+                memset(frames[cod[c]][frames_n[cod[c]]], 0, 9);
+                memcpy(frames[cod[c]][frames_n[cod[c]]++], f, cod[c] == HSC_C2 ? 8 : 9);
+            }
+        CHECK(frames_n[cod[c]] > 4);
+    }
+}
+
+/* ------------------------------------------------------ the settings */
+static void operator_at_home(void)
+{
+    radio.rx = 1;
+    radio.hz = HOME_HZ;
+    radio.mode = RADIO_FM;
+    R.pending = R.refuse = 0;
+}
+
+static void setup(int net)
+{
+    static const uint8_t port[] = { [HSN_DMR] = P_DMR, [HSN_YSF] = P_YSF, [HSN_M17] = P_M17 };
+
+    hotspot_link(0);
+    quiet();
+    run(400);
+    {   /* a socket made anew leaves its old one in the lab's list */
+        char out[32];
+
+        lab_cmd(0, "RESET dmr", out, sizeof out);
+        lab_cmd(0, "RESET ysf", out, sizeof out);
+    }
+    operator_at_home();
+    memset(&S, 0, sizeof S);
+    memcpy(S.ft8_call, "N0CALL", 7);
+    S.dmr_id = OUR_ID;
+    S.hsx_essid = 1;
+    S.hsx_slot = 2;
+    S.hsx_cc = 1;
+    S.hsx_tg = 91;
+    S.hsx_mod = S.hs_mod = 'C';
+    S.hsx_net = net == HSN_DEXTRA ? 0 : (uint8_t)net;
+    memcpy(S.hs_ref, "XRF012", 6);
+    memcpy(S.hsx_host, "127.0.0.1", 10);
+    memcpy(S.hsx_pass, PASS1, sizeof PASS1);
+    S.hsx_port = net == HSN_DEXTRA ? 0 : (uint16_t)(port0 + port[net]);
+    S.hsx_rf_modes = HSM_ALL;
+    S.hsx_rx_hz = SPOT_HZ;
+    S.hsx_hang_s = 1;
+    S.hsx_relay = 1;
+    have_nets = 0;
+    lent->nets.heard_mode = -1;
+}
+
+static void home_again(const char *when)
+{
+    int ok = radio.hz == HOME_HZ && radio.mode == RADIO_FM && !hotspot_tuned();
+
+    if (!ok)
+        printf("%s: %u Hz, mode %d, %s\n", when, (unsigned)radio.hz, radio.mode, hs_tune_text(lent->tune.state));
+    CHECK(ok);
+}
+
+/* ------------------------------------------------------ the tests */
+
+/* FIXED and one network, the default: as before there were more, and the
+ * radio is never asked for a mode or frequency */
+static void one_fixed(void)
+{
+    int asked;
+    struct hotspot_nets n;
+
+    setup(HSN_DMR);
+    asked = R.asked;
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    CHECK_EQ(several, 0);
+    radio.hz = SPOT_HZ;
+    radio.mode = RADIO_DMR;
+    ht_key(HSM_DMR, 700, 91, 1);
+    run(1300);
+    CHECK(stat_of(0, "dmr", "in") > 5);
+    hotspot_nets_get(&n);
+    CHECK_EQ(n.count, 1);
+    CHECK_EQ(n.rf_auto, 0);
+    CHECK_EQ(n.heard_mode, HSM_DMR);
+    CHECK_EQ(n.to_link, 0);
+    CHECK_EQ(n.how, HSR_SAME);
+    quiet();
+    spk_frames = 0;
+    CHECK(net_call(0, HSN_DMR, 600, 0x1001));
+    run(1000);
+    CHECK(spk_frames > 10);
+    hotspot_link(0);
+    run(500);
+    CHECK_EQ(linked_n(), 0);
+    CHECK_EQ(R.asked, asked);
+    CHECK_EQ(radio.hz, SPOT_HZ);        /* where the operator had it */
+    CHECK_EQ(lent->mf.refused, 0);
+    printf("one network, FIXED: relayed and heard, the radio never asked\n");
+}
+
+/* AUTO finds the handheld in each mode, holds it for the call, and gives
+ * the operator's frequency and mode back */
+static void auto_finds(void)
+{
+    static const uint8_t modes[] = { HSM_DMR, HSM_YSF, HSM_M17, HSM_DSTAR, HSM_NXDN, HSM_P25 };
+
+    setup(HSN_YSF);
+    S.hsx_rf_auto = HSX_RF_AUTO;
+    S.hsx_xcode = HSX_XCODE_ON;
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    run(300);
+    CHECK_EQ(radio.hz, SPOT_HZ);
+    CHECK_EQ(hotspot_tuned(), 1);
+    for (unsigned i = 0; i < sizeof modes; i++) {
+        int m = modes[i], stayed = 1;
+
+        ht_key(m, 4500, 91, 1);
+        for (int k = 0; k < 90; k++) {
+            run(50);
+            if (H.heard && lent->tune.a.held != 1)
+                stayed = 0;
+        }
+        if (H.found_ms < 0)
+            printf("not found: mode %d, %s, held %d, relay %d, act %u, call %d, net %d, air %d, floor %d, busy src %d\n", radio.mode,
+                   hs_tune_text(lent->tune.state), lent->tune.a.held, lent->relay.state, (unsigned)(now - lent->act_ms),
+                   dv_call_active(), hs_net_active(), hs_air_busy(&lent->air), hs_floor_owner(&fl, now), R.src);
+        CHECK(H.found_ms >= 0);
+        CHECK(H.found_ms <= 3200);              /* six modes on: at worst a whole turn */
+        CHECK_EQ(stayed, 1);
+        CHECK_EQ(lent->tune.a.last, m);
+        CHECK_EQ(radio.mode, hs_tune_radio(m, 0));
+        printf("AUTO: %-6s found after %d ms, held\n", hs_mode_name(m), H.found_ms);
+        quiet();
+    }
+    /* the same mode again: tried first after the hang time, found at once */
+    ht_key(HSM_P25, 1000, 91, 1);
+    run(1000);
+    CHECK(H.found_ms >= 0);
+    quiet();
+    hotspot_link(0);
+    run(400);
+    home_again("LINK off");
+    CHECK_EQ(R.keyed_asked, 0);
+}
+
+/* two networks: each call to its own, one at a time, none across */
+static void two_networks(void)
+{
+    long dmr, ysf;
+    uint32_t away;
+    struct hotspot_nets n;
+
+    setup(HSN_DMR);
+    card("NET2=YSF,127.0.0.1,%d\n");
+    S.hsx_links = HSX_LINKS_2;
+    hotspot_link(1);
+    CHECK(wait_linked(2, 5000));
+    CHECK_EQ(several, 1);
+    radio.hz = SPOT_HZ;
+    radio.mode = RADIO_DMR;
+    dmr = stat_of(0, "dmr", "in");
+    ysf = stat_of(0, "ysf", "in");
+    ht_key(HSM_DMR, 700, 4000, 1);
+    run(900);
+    CHECK(stat_of(0, "dmr", "in") > dmr + 5);
+    CHECK_EQ(stat_of(0, "ysf", "in"), ysf);
+    quiet();
+    radio.mode = RADIO_YSF;
+    dmr = stat_of(0, "dmr", "in");
+    ht_key(HSM_YSF, 700, 0, 1);
+    run(900);
+    CHECK(stat_of(0, "ysf", "in") > ysf + 2);
+    CHECK_EQ(stat_of(0, "dmr", "in"), dmr);
+    hotspot_nets_get(&n);
+    CHECK_EQ(n.to_link, 1);
+    CHECK_EQ(n.why, HSW_OK);
+    quiet();
+
+    /* a call on DMR; YSF's while it is on: turned away, to its end, and
+     * never sent on to the other network */
+    dmr = stat_of(0, "dmr", "in");
+    ysf = stat_of(0, "ysf", "in");
+    away = lent->mf.refused;
+    CHECK(net_call(0, HSN_DMR, 3000, 0x2001));
+    run(300);
+    CHECK_EQ(hs_net_call_link(), 0);
+    CHECK(net_call(0, HSN_YSF, 9000, 0x2002));  /* 90 packets, 1.8 s: past the first's end */
+    run(400);
+    CHECK_EQ(hs_net_call_link(), 0);
+    CHECK_EQ(lent->mf.refused, away + 1);
+    run(1600);
+    CHECK_EQ(lent->mf.refused, away + 1);       /* once a call */
+    CHECK_EQ(hs_net_call_link(), -1);           /* not begun in its middle when the channel freed */
+    quiet();
+    CHECK_EQ(stat_of(0, "dmr", "in"), dmr);
+    CHECK_EQ(stat_of(0, "ysf", "in"), ysf);
+    /* the next one is heard */
+    spk_frames = 0;
+    CHECK(net_call(0, HSN_YSF, 1500, 0x2003));
+    run(200);
+    CHECK_EQ(hs_net_call_link(), 1);
+    /* the handheld while it is on: turned away */
+    away = lent->mf.refused;
+    radio.mode = RADIO_DMR;
+    ht_key(HSM_DMR, 200, 91, 1);
+    run(250);
+    CHECK_EQ(lent->relay.why, HSW_FLOOR);
+    CHECK_EQ(lent->mf.refused, away + 1);
+    CHECK_EQ(stat_of(0, "dmr", "in"), dmr);
+    quiet();
+    CHECK(spk_frames > 20);
+    /* a network's call while the handheld talks: turned away */
+    ht_key(HSM_DMR, 1500, 91, 1);
+    run(500);
+    away = lent->mf.refused;
+    CHECK(net_call(0, HSN_YSF, 800, 0x2004));
+    run(400);
+    CHECK_EQ(lent->mf.refused, away + 1);
+    CHECK_EQ(hs_net_call_link(), -1);
+    CHECK_EQ(lent->relay.state, HSRL_SENDING);
+    quiet();
+    printf("two networks: %lu calls turned away, none passed on\n", (unsigned long)lent->mf.refused);
+}
+
+/* three networks, two of them DMR with their own passwords: by talk group,
+ * by its first digits, else the default; converted where the codecs differ */
+static void three_networks(void)
+{
+    struct hotspot_nets n;
+    long a, b, c;
+
+    setup(HSN_DMR);
+    card("#%d\nNET1=PREFIX=23\nNET3=M17,127.0.0.1,%d,MOD=C,DEFAULT\nNET2=DMR,localhost,%d,TG=31075,PREFIX=310\n");
+    S.hsx_links = HSX_LINKS_3;
+    S.hsx_xcode = HSX_XCODE_ON;
+    hotspot_link(1);
+    CHECK(wait_linked(3, 6000));        /* PASS2 for the second: SETUP's would be refused */
+    CHECK_EQ(stat_of(1, "dmr", "naks"), 0);
+    CHECK_EQ(secret_slots & 7 << LOG_SECRET_HOTSPOT, 3 << LOG_SECRET_HOTSPOT);
+    radio.hz = SPOT_HZ;
+    radio.mode = RADIO_DMR;
+#define COUNTS() (a = stat_of(0, "dmr", "in"), b = stat_of(1, "dmr", "in"), c = stat_of(0, "m17", "in"))
+    static const struct { uint32_t tg; int group, to; } t[] = {
+        { 91, 1, 0 },           /* SETUP's TG */
+        { 31075, 1, 1 },        /* NET2's */
+        { 31012, 1, 1 },        /* its first digits */
+        { 2350, 1, 0 },         /* NET1's */
+        { 31075, 0, 1 },        /* a private call to NET2's own (a parrot) */
+        { 9, 1, 0 },            /* no rule: a DMR network for a DMR call, the first */
+    };
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+        COUNTS();
+        ht_key(HSM_DMR, 600, t[i].tg, t[i].group);
+        run(800);
+        CHECK_EQ(stat_of(0, "dmr", "in") > a, t[i].to == 0);
+        CHECK_EQ(stat_of(1, "dmr", "in") > b, t[i].to == 1);
+        CHECK_EQ(stat_of(0, "m17", "in"), c);
+        quiet();
+    }
+    /* a YSF handheld: no YSF network, so the default, M17, transcoded */
+    radio.mode = RADIO_YSF;
+    COUNTS();
+    ht_key(HSM_YSF, 1500, 0, 1);
+    run(1800);
+    CHECK(stat_of(0, "m17", "in") > c + 10);
+    CHECK_EQ(stat_of(0, "dmr", "in"), a);
+    CHECK_EQ(stat_of(1, "dmr", "in"), b);
+    hotspot_nets_get(&n);
+    CHECK_EQ(n.heard_mode, HSM_YSF);
+    CHECK_EQ(n.to_link, 2);
+    CHECK_EQ(n.how, HSR_TRANSCODE);
+    CHECK_EQ(n.why, HSW_OK);
+    printf("three networks: YSF heard > %s, converted, %ld packets\n", hs_net_name(n.l[n.to_link].net),
+           stat_of(0, "m17", "in") - c);
+    quiet();
+    /* the same with XCODE off: refused, and it says why */
+    S.hsx_xcode = 0;
+    run(200);
+    COUNTS();
+    ht_key(HSM_YSF, 600, 0, 1);
+    run(800);
+    CHECK_EQ(stat_of(0, "m17", "in"), c);
+    hotspot_nets_get(&n);
+    CHECK_EQ(n.how, HSR_NONE);
+    CHECK(n.why != HSW_OK);
+    quiet();
+
+    /* the link lost in a call (the Wi-Fi gone): the call ends, nothing
+     * more is sent, the channel is free; back when it is back */
+    radio.mode = RADIO_DMR;
+    ht_key(HSM_DMR, 2500, 31075, 1);
+    run(500);
+    CHECK_EQ(lent->relay.state, HSRL_SENDING);
+    my_ip = 0;
+    run(300);
+    CHECK(lent->relay.state != HSRL_SENDING);
+    CHECK_EQ(linked_n(), 0);
+    b = stat_of(1, "dmr", "in");
+    run(1000);
+    CHECK_EQ(stat_of(1, "dmr", "in"), b);
+    quiet();
+    CHECK_EQ(hs_mfloor_owner(&lent->mf, now, 0), HS_MF_NONE);
+    my_ip = 0x7F000001u;
+    CHECK(wait_linked(3, 6000));
+    /* one server gone in its own call: the others go on */
+    CHECK(net_call(1, HSN_DMR, 6000, 0x3001));
+    run(300);
+    CHECK_EQ(hs_net_call_link(), 1);
+    lab_stop(1);
+    run(2500);
+    CHECK_EQ(hs_net_call_link(), -1);
+    quiet();
+    spk_frames = 0;
+    CHECK(net_call(0, HSN_DMR, 600, 0x3002));
+    run(700);
+    CHECK(spk_frames > 5);
+    quiet();
+}
+
+/* an off, or a refusal, at any moment: the operator's radio back */
+static void off_restores(void)
+{
+    /* in the middle of a call */
+    setup(HSN_DMR);
+    S.hsx_rf_auto = HSX_RF_AUTO;
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    ht_key(HSM_DMR, 8000, 91, 1);
+    run(3500);
+    CHECK_EQ(H.heard, 1);
+    CHECK_EQ(lent->relay.state, HSRL_SENDING);
+    hotspot_link(0);
+    run(400);
+    home_again("LINK off in a call");
+    /* FIXED chosen while it runs */
+    quiet();
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    run(400);
+    CHECK_EQ(hotspot_tuned(), 1);
+    S.hsx_rf_auto = 0;
+    run(300);
+    home_again("FIXED chosen");
+    CHECK_EQ(linked_n(), 1);            /* the hotspot goes on */
+    /* every mode refused by the radio */
+    S.hsx_rf_auto = HSX_RF_AUTO;
+    R.refuse = 0xFFFFu & ~(1u << RADIO_FM);
+    run(7000);
+    home_again("all modes refused");
+    CHECK_EQ(lent->tune.state, HST_NONE);
+    R.refuse = 0;
+    S.hsx_rf_auto = 0;
+    run(200);
+    /* the DMR mode alone refused: the others are used, then home */
+    S.hsx_rf_auto = HSX_RF_AUTO;
+    R.refuse = 1u << RADIO_DMR;
+    run(4000);
+    CHECK_EQ(lent->tune.state, HST_RUN);
+    CHECK_EQ(lent->tune.refused, HSM_BIT(HSM_DMR));
+    hotspot_link(0);
+    run(400);
+    home_again("one mode refused");
+    R.refuse = 0;
+    /* the operator tunes away: theirs, and it stays theirs */
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    run(500);
+    radio_request(7074000, RADIO_USB);
+    run(300);
+    CHECK_EQ(hotspot_tuned(), 0);
+    hotspot_link(0);
+    run(400);
+    CHECK_EQ(radio.hz, 7074000);
+    CHECK_EQ(radio.mode, RADIO_USB);
+    printf("off: the operator's frequency and mode back every time\n");
+}
+
+/* D-STAR beside DMR: its stream has its own path in the task */
+static void dstar_too(void)
+{
+    uint32_t away;
+    long d;
+
+    setup(HSN_DMR);
+    card("NET2=DEXTRA,XRF012,MOD=C\n");
+    S.hsx_links = HSX_LINKS_2;
+    S.hsx_xcode = HSX_XCODE_ON;
+    hotspot_link(1);
+    CHECK(wait_linked(2, 5000));
+    spk_frames = 0;
+    CHECK(net_call(0, HSN_DEXTRA, 1500, 0x61));
+    run(500);
+    CHECK_EQ(lent->ds.active, 1);
+    away = lent->mf.refused;
+    CHECK(net_call(0, HSN_DMR, 1500, 0x6001));
+    run(700);
+    CHECK_EQ(lent->mf.refused, away + 1);
+    CHECK_EQ(hs_net_call_link(), -1);
+    run(800);
+    CHECK(spk_frames > 40);
+    quiet();
+    CHECK(net_call(0, HSN_DMR, 6000, 0x6002));
+    run(300);
+    CHECK_EQ(hs_net_call_link(), 0);
+    CHECK(net_call(0, HSN_DEXTRA, 600, 0x62));
+    run(500);
+    CHECK_EQ(lent->ds.active, 0);
+    CHECK_EQ(lent->mf.refused, away + 2);
+    quiet();
+    /* a D-STAR handheld to it, as it is */
+    radio.hz = SPOT_HZ;
+    radio.mode = RADIO_DV;
+    d = stat_of(0, "dextra", "in");
+    ht_key(HSM_DSTAR, 700, 0, 1);
+    run(900);
+    CHECK(stat_of(0, "dextra", "in") > d + 10);
+    quiet();
+    printf("D-STAR and DMR together: one at a time both ways\n");
+}
+
+/* the Wi-Fi chip without a socket for a second network: it says so, the
+ * first goes on */
+static void no_socket(void)
+{
+    struct hotspot_nets n;
+
+    udp_peer_host_full = 1;
+    setup(HSN_DMR);
+    card("NET2=YSF,127.0.0.1,%d\n");
+    S.hsx_links = HSX_LINKS_2;
+    hotspot_link(1);
+    CHECK(wait_linked(1, 4000));
+    run(700);
+    CHECK_EQ(linked_n(), 1);
+    hotspot_nets_get(&n);
+    CHECK_EQ(n.l[1].link, HS_WAITING);
+    CHECK_STR(n.l[1].why, "the Wi-Fi chip has no socket free");
+    spk_frames = 0;
+    CHECK(net_call(0, HSN_DMR, 600, 0x4001));
+    run(700);
+    CHECK(spk_frames > 5);
+    udp_peer_host_full = 0;
+    CHECK(wait_linked(2, 4000));
+    quiet();
+}
+
+/* network -> RF: only with Transmit ON, RF TX on and the lock open; in
+ * AUTO the receiver goes to the handheld's mode first, and never moves
+ * while keyed */
+static void to_the_air(void)
+{
+    int k0;
+
+    setup(HSN_DMR);
+    card("NET2=YSF,127.0.0.1,%d\n");
+    S.hsx_links = HSX_LINKS_2;
+    S.hsx_rf_auto = HSX_RF_AUTO;
+    S.hsx_rf_modes = HSM_BIT(HSM_DMR) | HSM_BIT(HSM_YSF) | HSM_BIT(HSM_NXDN);
+    S.hsx_rf_tx = 1;
+    S.hsx_tx_mode = HSM_DMR;
+    hotspot_link(1);
+    CHECK(wait_linked(2, 5000));
+    run(300);
+    CHECK_EQ(R.keyups, 0);
+    /* Transmit OFF (as at every power-on): nothing asked */
+    CHECK(net_call(0, HSN_DMR, 600, 0x5001));
+    run(600);
+    CHECK_EQ(R.keyups, 0);
+    CHECK_EQ(hotspot_tuned(), 1);
+    quiet();
+    R.tx_on = 1;
+    /* the hotspot's lock shut: nothing */
+    hotspot_tx_unlock(0, 1);
+    CHECK(net_call(0, HSN_DMR, 600, 0x5002));
+    run(600);
+    CHECK_EQ(R.keyups, 0);
+    CHECK_EQ(unattended, 0);
+    quiet();
+    hotspot_tx_unlock(1, 1);
+    run(150);
+    CHECK_EQ(unattended, 1);
+    /* nothing heard yet: the TX MODE */
+    CHECK(net_call(0, HSN_YSF, 2500, 0x5003));
+    run(900);
+    CHECK_EQ(R.keyups, 1);
+    CHECK_EQ(R.key_mode, RADIO_DMR);
+    CHECK_EQ(R.key_pending, 0);
+    CHECK_EQ(radio_tx.on, 1);
+    CHECK(R.taken > 5);
+    /* another network's call meanwhile: not on the air */
+    CHECK(net_call(0, HSN_DMR, 900, 0x5004));
+    run(600);
+    CHECK_EQ(R.keyups, 1);
+    quiet();
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK(R.taken > 40);
+    /* the handheld heard in YSF: called back in YSF */
+    ht_key(HSM_YSF, 3000, 0, 1);
+    run(3000);
+    CHECK(H.found_ms >= 0);
+    quiet();
+    run(1500);                          /* the finder has gone on */
+    k0 = R.keyups;
+    CHECK(net_call(0, HSN_DMR, 6000, 0x5005));
+    run(900);
+    CHECK_EQ(R.keyups, k0 + 1);
+    CHECK_EQ(R.key_mode, RADIO_YSF);
+    CHECK_EQ(R.key_pending, 0);
+    /* LINK off while on the air: the sending ends, then home */
+    CHECK_EQ(radio_tx.on, 1);
+    hotspot_link(0);
+    run(600);
+    CHECK_EQ(radio_tx.on, 0);
+    home_again("LINK off on the air");
+    /* the operator's PTT: nothing is asked while it is held */
+    hotspot_link(1);
+    CHECK(wait_linked(2, 5000));
+    run(300);
+    R.ptt = 1;
+    run(50);
+    k0 = R.asked;
+    run(1500);
+    CHECK_EQ(R.asked, k0);
+    R.ptt = 0;
+    quiet();
+    CHECK_EQ(R.keyed_asked, 0);
+    CHECK_EQ(R.moved_keyed, 0);
+    printf("network > RF: %d key-ups, each in the handheld's mode; no mode change while keyed\n", R.keyups);
+    R.tx_on = 0;
+}
+
+/* the console's words, and switching off (app exit, restart, power): the
+ * networks told, the radio back, before hotspot_off_wait returns */
+static void console_and_exit(void)
+{
+    cmd_hotspot(0, 0);
+    CHECK_EQ(hotspot_tuned(), 1);
+    off_asked = 1;                      /* hotspot_off_wait, the task run here */
+    for (int i = 0; i < 100 && !off_done; i++)
+        run(10);
+    CHECK_EQ(off_done, 1);
+    home_again("switched off");
+    CHECK_EQ(linked_n() && udp_peer_any(), 0);
+    run(100);
+    CHECK_EQ(stat_of(0, "ysf", "clients"), 0);
+    CHECK_EQ(stat_of(0, "dmr", "clients"), 0);
+}
+
+int main(void)
+{
+    setvbuf(stdout, 0, _IOLBF, 0);
+    make_frames();
+    for (int i = 0; i < 20 && lab[0].fd < 0; i++) {     /* seven ports free */
+        port0 = 33000 + (int)(((unsigned)getpid() + 131u * (unsigned)i) % 3000u) * 8;
+        if (lab_start(0) && !lab_start(1))
+            lab_stop(0);
+    }
+    format(refl, sizeof refl, "XRF012,127.0.0.1,%d,DEXTRA\n", port0 + P_DEXTRA);
+    CHECK(lab[0].fd >= 0 && lab[1].fd >= 0);
+    CHECK(PASS2[0] != 0);
+    operator_at_home();
+    hotspot_open();
+    CHECK(task != 0);
+    if (!task)
+        return check_done("test_hs_e2e");
+    host_ticks = 0;
+    one_fixed();
+    auto_finds();
+    two_networks();
+    three_networks();
+    dstar_too();
+    no_socket();
+    off_restores();
+    to_the_air();
+    console_and_exit();
+    lab_stop(0);
+    lab_stop(1);
+    return check_done("test_hs_e2e");
+}

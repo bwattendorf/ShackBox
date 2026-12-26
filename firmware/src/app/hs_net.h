@@ -16,6 +16,7 @@
 
 #include <stdint.h>
 #include "hs_core.h"
+#include "hs_multi.h"
 #include "settings.h"
 
 #define HS_NET_PKT_MAX 160              /* the longest datagram taken in (YSFD, 155) */
@@ -30,6 +31,14 @@ uint16_t hs_net_port(int net);
 /* the networks' state lent from the heap the first time (never freed):
  * 0, or -1 no room (the hotspot does not start) */
 int hs_net_init(void);
+/* Several networks at once (hs_multi.h): the link, 0..HS_LINK_N - 1, that
+ * the calls below work on, until the next hs_net_select. 0 after
+ * hs_net_init. hs_net_play and hs_net_active are of the one call on,
+ * whichever link's. P25 and NXDN: on one link each (one session each in
+ * the library; hs_nets.h refuses a second). */
+void hs_net_select(int link);
+/* the link whose call is on (heard or still playing out), -1 none */
+int hs_net_call_link(void);
 /* the settings and LINK (@want) into the link of @net; our call @call.
  * "" and 0 into @why when it can go, else why not ("no DMR ID", ...) */
 void hs_net_configure(int net, const struct settings *s, const char *call, int want, const char **why);
@@ -76,6 +85,11 @@ struct hs_net_hooks {
     void (*begin)(const char *call, uint32_t src, uint32_t dst, int priv);
     int (*frame)(const uint8_t *f);
     void (*end)(void);
+    /* several networks: a call of stream @stream wants to begin on @link: 1
+     * it may (the channel is its own), 0 turned away, to its end; and that
+     * end. 0 pointers: one network, always */
+    int (*may)(int link, uint32_t stream, uint32_t now);
+    void (*refused_end)(int link);
 };
 extern const struct hs_net_hooks *volatile hs_net_hooks;
 

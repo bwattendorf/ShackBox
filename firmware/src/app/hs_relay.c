@@ -220,6 +220,15 @@ void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_sen
     end_call(r, fl, now, send, arg);
 }
 
+void hs_relay_refuse(struct hs_relay *r, int why)
+{
+    if (r->state != HSRL_HEARD)
+        return;
+    r->state = HSRL_REFUSED;
+    r->why = (uint8_t)why;
+    r->refused++;
+}
+
 uint32_t hs_relay_xc_want(uint32_t want, const struct nt_tx_ctx *me, struct hs_floor *fl, uint32_t now)
 {
     struct hs_rf_call c;

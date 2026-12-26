@@ -110,6 +110,16 @@ int hs_auto_poll(struct hs_auto *a, int busy, uint32_t now, int *mode)
     return 1;
 }
 
+void hs_auto_put(struct hs_auto *a, int mode, uint32_t now)
+{
+    if (!a->active || mode < 0 || mode >= HSM_N || !(a->enabled & HSM_BIT(mode)))
+        return;
+    if (mode != a->mode)
+        a->held = 0;
+    a->mode = (int8_t)mode;
+    a->try_ms = now;
+}
+
 int hs_auto_mode(const struct hs_auto *a)
 {
     return a->active ? a->mode : -1;

@@ -110,6 +110,10 @@ int hs_relay_event(struct hs_relay *r, const struct hs_rf_ev *e, const struct hs
  * lost it with no end): ended as if its end came */
 void hs_relay_lost(struct hs_relay *r, struct hs_floor *fl, uint32_t now, nt_send_fn send, void *arg);
 
+/* the call heard, before its first voice frame decided, turned away by the
+ * caller (@why HSW_*: another network's call has the channel) */
+void hs_relay_refuse(struct hs_relay *r, int why);
+
 /* The tap's word (hs_xcode.h hs_xtap_want) @want, its codec taken away
  * (HS_XTAP_ON kept) when a new transcoded call would be refused anyway:
  * no IDs to send it with (@me), or the floor @fl the network's (its call,

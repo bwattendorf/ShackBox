@@ -386,7 +386,12 @@ struct settings {
      * Anything else, the default and every older file: FIXED (the operator
      * sets the RF mode by hand, as the hotspot has always worked). */
     uint8_t hsx_rf_auto;
-    uint8_t pad615;                     /* to the struct's 4-byte end: saved as 0 */
+    /* 615: how many networks the hotspot links to at once (SETUP, third
+     * page, NETWORKS; app/hs_nets.h): exactly HSX_LINKS_2 (0xB2) two,
+     * exactly HSX_LINKS_3 (0xB3) three; anything else, the default and
+     * every older file (named padding before, saved as 0): one, SETUP's
+     * NET. The others' servers are the card's (HOTSPOT.TXT NET2=, NET3=). */
+    uint8_t hsx_links;
     /* SET > Voice Modes (app/voice_set.h, docs/SETTINGS_VOICE.md), bytes
      * 616..634 (450..468 on cloud/settings-voice, with named padding
      * 400..449 there; renumbered past the hotspot's bytes in int16,
@@ -721,6 +726,8 @@ static inline int settings_hw_wdt_on(const struct settings *s)
  * turn on a path that puts transcoded calls on the air */
 #define HSX_XCODE_ON 0x5A
 #define HSX_RF_AUTO 0x5A                /* hsx_rf_auto: AUTO; else FIXED */
+#define HSX_LINKS_2 0xB2                /* hsx_links: two networks; else ... */
+#define HSX_LINKS_3 0xB3                /* three; else one */
 #define HSX_TG_PRIVATE 0x80000000u      /* older firmware reads it as out of range: none */
 static inline uint32_t settings_hsx_tg_id(const struct settings *s)
 {

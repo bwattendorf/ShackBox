@@ -1277,6 +1277,17 @@ enum str_id {
     STR_HOTSPOT_LIST_NOT_BUILT,
     STR_HOTSPOT_LIST_LINKED_TO,
     STR_HOTSPOT_NOT_LINKED,
+    STR_HOTSPOT_LINKS,
+    STR_HOTSPOT_LINKS_TITLE,
+    STR_HOTSPOT_DEFAULT,
+    STR_HOTSPOT_AUTO_HINT,
+    STR_HOTSPOT_FIXED_HINT,
+    STR_HOTSPOT_AUTO_HOLDS,
+    STR_HOTSPOT_AUTO_IN,
+    STR_HOTSPOT_HEARD_TO,
+    STR_HOTSPOT_HEARD_CONVERTED,
+    STR_HOTSPOT_HEARD_NOT_SENT,
+    STR_HOTSPOT_NETS_LINKED,
     STR_HOTSPOT_SET_MY_CALL_FIRST,
     STR_HOTSPOT_CHOOSE_A_REFLECTOR,
     STR_HOTSPOT_WI_FI_NOT_CONNECTED,
@@ -3304,7 +3315,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2412
+#define STR_N_BASE 2423
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4579,6 +4590,17 @@ enum str_id {
 #define STR_HOTSPOT_LIST_NOT_BUILT_EN "link not built yet"
 #define STR_HOTSPOT_LIST_LINKED_TO_EN "; linked: %s"
 #define STR_HOTSPOT_NOT_LINKED_EN "not linked"
+#define STR_HOTSPOT_LINKS_EN "LINKS"
+#define STR_HOTSPOT_LINKS_TITLE_EN "RF MODE and networks (NET2=, NET3=: the card's HOTSPOT.TXT)"
+#define STR_HOTSPOT_DEFAULT_EN "default"
+#define STR_HOTSPOT_AUTO_HINT_EN "AUTO: with LINK ON it steps through the RF page's modes on FREQ"
+#define STR_HOTSPOT_FIXED_HINT_EN "FIXED: the radio stays in the mode you set"
+#define STR_HOTSPOT_AUTO_HOLDS_EN "RF MODE AUTO: %s call"
+#define STR_HOTSPOT_AUTO_IN_EN "RF MODE AUTO: listens in %s"
+#define STR_HOTSPOT_HEARD_TO_EN "%s heard > %s"
+#define STR_HOTSPOT_HEARD_CONVERTED_EN "%s heard > %s, converted"
+#define STR_HOTSPOT_HEARD_NOT_SENT_EN "%s heard, not sent: %s"
+#define STR_HOTSPOT_NETS_LINKED_EN "%d of %d networks linked"
 #define STR_HOTSPOT_SET_MY_CALL_FIRST_EN "Set My Call first (SET > My Station)"
 #define STR_HOTSPOT_CHOOSE_A_REFLECTOR_EN "choose a reflector"
 #define STR_HOTSPOT_WI_FI_NOT_CONNECTED_EN "Wi-Fi not connected"
@@ -7875,6 +7897,17 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_LIST_NOT_BUILT",
     "HOTSPOT_LIST_LINKED_TO",
     "HOTSPOT_NOT_LINKED",
+    "HOTSPOT_LINKS",
+    "HOTSPOT_LINKS_TITLE",
+    "HOTSPOT_DEFAULT",
+    "HOTSPOT_AUTO_HINT",
+    "HOTSPOT_FIXED_HINT",
+    "HOTSPOT_AUTO_HOLDS",
+    "HOTSPOT_AUTO_IN",
+    "HOTSPOT_HEARD_TO",
+    "HOTSPOT_HEARD_CONVERTED",
+    "HOTSPOT_HEARD_NOT_SENT",
+    "HOTSPOT_NETS_LINKED",
     "HOTSPOT_SET_MY_CALL_FIRST",
     "HOTSPOT_CHOOSE_A_REFLECTOR",
     "HOTSPOT_WI_FI_NOT_CONNECTED",

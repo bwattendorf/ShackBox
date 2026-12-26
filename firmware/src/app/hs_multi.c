@@ -126,7 +126,7 @@ int hs_links_ok(const struct hs_links *ls)
     int i, j, defs = 0;
 
     for (i = 0; i < HS_LINK_N; i++) {
-        const struct hs_link *a = &ls->l[i];
+        const struct hs_mlink *a = &ls->l[i];
 
         if (a->net == HSN_OFF)
             continue;
@@ -137,7 +137,7 @@ int hs_links_ok(const struct hs_links *ls)
         if (a->tg_prefix && (digits(a->tg_prefix) > 7))
             return 0;
         for (j = i + 1; j < HS_LINK_N; j++) {
-            const struct hs_link *b = &ls->l[j];
+            const struct hs_mlink *b = &ls->l[j];
 
             if (b->net == HSN_DMR && a->net == HSN_DMR && a->tg && a->tg == b->tg)
                 return 0;               /* two DMR links claiming the same talk group */
@@ -174,6 +174,13 @@ static int same_owner(const struct hs_mfloor *f, int who, int link)
     return f->who == who && (who != HS_MF_NET || f->link == link);
 }
 
+int hs_mfloor_can(struct hs_mfloor *f, int who, int link, uint32_t now)
+{
+    int o = hs_mfloor_owner(f, now, 0);
+
+    return o == HS_MF_NONE || (same_owner(f, who, link) && f->ended);
+}
+
 int hs_mfloor_take(struct hs_mfloor *f, int who, int link, uint32_t now)
 {
     int o = hs_mfloor_owner(f, now, 0);
@@ -207,4 +214,27 @@ void hs_mfloor_end(struct hs_mfloor *f, int who, int link, uint32_t now)
         f->ended = 1;
         f->last_ms = now;
     }
+}
+
+int hs_mfloor_net(struct hs_mfloor *f, struct hs_mrefused *r, int link, uint32_t stream, uint32_t now)
+{
+    if (link < 0 || link >= HS_LINK_N)
+        return 0;
+    if (r->on[link] && r->stream[link] == stream && now - r->at[link] < HS_MF_LOST_MS) {
+        r->at[link] = now;
+        return 0;                       /* the one refused, still going */
+    }
+    r->on[link] = 0;
+    if (hs_mfloor_take(f, HS_MF_NET, link, now))
+        return 1;
+    r->on[link] = 1;
+    r->stream[link] = stream;
+    r->at[link] = now;
+    return 0;
+}
+
+void hs_mrefused_end(struct hs_mrefused *r, int link)
+{
+    if (link >= 0 && link < HS_LINK_N)
+        r->on[link] = 0;
 }

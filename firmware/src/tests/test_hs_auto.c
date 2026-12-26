@@ -205,8 +205,33 @@ static void last_heard_persists(void)
     CHECK_EQ(hs_auto_mode(&a), HSM_M17); /* last heard, tried first */
 }
 
+/* sent to a mode by the caller: the finder goes on from it */
+static void put(void)
+{
+    struct hs_auto a;
+    int m = -1;
+
+    hs_auto_init(&a, HS_AUTO_DWELL_MS, HS_AUTO_SETTLE_MS);
+    hs_auto_put(&a, HSM_DMR, 0);
+    CHECK_EQ(hs_auto_mode(&a), -1);             /* inactive */
+    hs_auto_set(&a, HSM_BIT(HSM_DSTAR) | HSM_BIT(HSM_DMR) | HSM_BIT(HSM_YSF), 1, 0);
+    hs_auto_put(&a, HSM_M17, 0);
+    CHECK_EQ(hs_auto_mode(&a), HSM_DSTAR);      /* not enabled */
+    hs_auto_put(&a, HSM_DMR, 1000);
+    CHECK_EQ(hs_auto_mode(&a), HSM_DMR);
+    CHECK_EQ(hs_auto_poll(&a, 0, 1000 + HS_AUTO_DWELL_MS - 1, &m), 0);  /* its dwell anew */
+    CHECK_EQ(hs_auto_poll(&a, 0, 1000 + HS_AUTO_DWELL_MS + HS_AUTO_SETTLE_MS, &m), 1);
+    CHECK_EQ(m, HSM_YSF);
+    hs_auto_call_begin(&a, 3000);
+    hs_auto_put(&a, HSM_YSF, 3000);
+    CHECK_EQ(hs_auto_held(&a), 1);
+    hs_auto_put(&a, HSM_DMR, 3000);
+    CHECK_EQ(hs_auto_held(&a), 0);
+}
+
 int main(void)
 {
+    put();
     fixed_leaves_alone();
     one_mode();
     cycles_enabled_only();

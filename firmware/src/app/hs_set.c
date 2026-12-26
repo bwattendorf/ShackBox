@@ -20,6 +20,7 @@ const char *hs_set_name(int f)
     static const char *const names[HSF_N] = {
         "NET", "SERVER", "PORT", "PASSWORD", "OPTIONS", "SLOT", "CC", "ESSID", "FREQ", "MODULE", "POSITION", "TG",
         "D-STAR", "DMR", "YSF", "P25", "NXDN", "M17", "RELAY", "RF TX", "TX MODE", "TOT", "HANG", "XCODE",
+        "RF MODE", "NETWORKS",
     };
 
     return f >= 0 && f < HSF_N ? names[f] : "";
@@ -216,6 +217,12 @@ void hs_set_next(struct settings *s, int f)
     case HSF_XCODE:
         s->hsx_xcode = settings_hsx_xcode_on(s) ? 0 : HSX_XCODE_ON;
         return;
+    case HSF_RF_AUTO:
+        s->hsx_rf_auto = settings_hsx_rf_auto(s) ? 0 : HSX_RF_AUTO;
+        return;
+    case HSF_LINKS:     /* 1, 2, 3, 1 */
+        s->hsx_links = s->hsx_links == HSX_LINKS_2 ? HSX_LINKS_3 : s->hsx_links == HSX_LINKS_3 ? 0 : HSX_LINKS_2;
+        return;
     case HSF_TOT:
         s->hsx_tot_min = s->hsx_tot_min == 1 ? 2 : 1;
         return;
@@ -338,6 +345,12 @@ void hs_set_text(const struct settings *s, int f, char *out, int size)
         return;
     case HSF_XCODE:
         format(out, size, "%s", settings_hsx_xcode_on(s) ? "ON" : "OFF");
+        return;
+    case HSF_RF_AUTO:
+        format(out, size, "%s", settings_hsx_rf_auto(s) ? "AUTO" : "FIXED");
+        return;
+    case HSF_LINKS:
+        format(out, size, "%d", s->hsx_links == HSX_LINKS_3 ? 3 : s->hsx_links == HSX_LINKS_2 ? 2 : 1);
         return;
     }
     if (f >= HSF_RF_DSTAR && f <= HSF_RF_M17) {

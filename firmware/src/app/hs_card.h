@@ -9,6 +9,7 @@
 #define HS_CARD_H
 
 #include "hs_pos.h"
+#include "hs_nets.h"
 
 #define HS_CARD_MAX 8192                /* STATIONS.CSV's longest: bytes */
 
@@ -23,6 +24,9 @@ const struct hs_cache *hs_card_cache(void);
  * with log_secret when it takes it. Read with the map's files
  * (hs_card_request). */
 const char *hs_card_dmr_pass(const char *host);
+/* HOTSPOT.TXT's NET1= .. NET3= lines (hs_nets.h), once read: HS_LINK_N of
+ * them; 0 none (or not read yet) */
+const struct hs_xnet *hs_card_nets(void);
 /* REFLECT.CSV (sd_paths.h REFL_FILE, refl_list.h), read with the map's
  * files (at most REFL_LIST_MAX bytes, into the heap, kept): its text,
  * NUL-ended, or 0 (not read yet, none, too big, or no heap room); its
