@@ -3319,6 +3319,12 @@ over Wi-Fi, as a receiving station. Nothing goes on the air.
 - **OFF by default**, also after a settings reset and on a card from an
   older build. Nothing is sent until you set the row to ON.
 - The USB console's `pskrep` shows its state.
+- **Modes:** FT8, FT4, JT65 and WSPR are reported today. RC1 added the
+  glue to report JT9 and the free-text modes (PSK, RTTY, Olivia, CW) too,
+  taking a station's call only where the text makes it certain (after a
+  "DE", or a "CQ <call>" opening); those are not wired into the reporter
+  yet (JT9 is a card app, and the free-text pages feed a screen), so they
+  start reporting once the laptop connects them.
 
 Status: **PC-tested, radio check pending**: nothing has been sent to
 PSKReporter from a radio yet.
