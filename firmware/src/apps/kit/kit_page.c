@@ -9,8 +9,10 @@
 #include "gps.h"
 #include "handover.h"
 #include "keys.h"
+#include "kit_launch.h"
 #include "kit_page.h"
 #include "kit_radio.h"
+#include "timeset.h"
 #include "kit_status.h"
 #include "lang.h"
 #include "lang_card.h"
@@ -145,6 +147,22 @@ int kit_page_open(void)
 
 /* -------------------------------------------------------- the app kit's */
 
+/* the page's clock as a real UTC for the launch block: a contact logged on a
+ * page app then carries the exact press time, not now - age (kit_launch.h) */
+static int page_utc(uint32_t *date, uint32_t *time)
+{
+    uint32_t now = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    uint64_t ms;
+    struct timeset_tm tm;
+
+    if (rx_clock_ms(&utc, &gps, now, &ms) == RX_T_NONE || !ms)
+        return 0;                       /* no time known: the age mechanism stamps it */
+    timeset_civil((uint32_t)(ms / 1000), &tm);
+    *date = (uint32_t)(tm.year * 10000 + tm.month * 100 + tm.day);
+    *time = (uint32_t)(tm.hh * 10000 + tm.mm * 100 + tm.ss);
+    return 1;
+}
+
 static void start(void)
 {
     struct handover h;
@@ -152,6 +170,7 @@ static void start(void)
     if (handover_peek(HANDOVER, &h))
         start_utc = h.utc;
     rx_clock_start(&utc, start_utc, 0);
+    kit_launch_set_utc_src(page_utc);   /* page-app contacts carry the press time */
     gps_init();
 }
 
