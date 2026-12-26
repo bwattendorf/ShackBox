@@ -1291,6 +1291,7 @@ static void dextra_dropped(void)
             hotspot_tx_unlock(1, 1);
             hotspot_link(1);
             CHECK(wait_linked(1, 6000));
+            lent->tune.a.last = -1;     /* (a handheld of an earlier part: the TX MODE is meant) */
             run(waits ? 800 : 300);
             for (t = 0; waits && t < 3000 && radio.mode != RADIO_DMR; t += 5)
                 run(5);
@@ -1319,7 +1320,7 @@ static void dextra_dropped(void)
             CHECK_EQ(radio_tx.on, 0);
             CHECK_EQ(lent->ds.active, 0);
             R.slow = 0;
-            off_asked = 0;
+            off_asked = off_done = 0;
             S.hs_mod = 'C';
             quiet();
         }
@@ -1785,9 +1786,9 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(dstar_too),
     PART(no_socket),
     PART(off_restores),
-    PART(to_the_air),
     PART(keyed_where_checked),
     PART(dextra_dropped),
+    PART(to_the_air),                   /* (console_and_exit begins where it stops) */
     PART(console_and_exit),
 };
 
