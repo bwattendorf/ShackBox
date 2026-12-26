@@ -321,7 +321,7 @@ static void t_after(void)
                     if (way == SAME_CALLER) {
                         e.src = a.src;
                         if (pause < 200 && !h)
-                            continue;   /* nothing at all tells them apart until the LC: t_changes */
+                            continue;   /* nothing at all tells them apart until burst C: t_same */
                     }
                     fresh();
                     header(&a);
@@ -363,6 +363,97 @@ static void t_after(void)
                         CHECK_EQ(heard[CLEAR], 60);
                 }
     on_air = 0;
+}
+
+/* the same talker again, in the same stream or with none numbered, encrypted
+ * this time, the end and the header between them lost, no pause: the first
+ * thing that tells is the second fragment of its embedded LC, in burst C.
+ * A and B are out by then, not a frame more. With no stream number a voice
+ * burst out of its place tells it at once: nothing is out */
+static void t_same(void)
+{
+    int seen[2] = { 0 };
+
+    for (int none = 0; none < 2; none++)
+        for (int stop = 1; stop <= 12; stop++)
+            for (int at = 0; at < 6; at++)
+                for (int pause = 0; pause <= 120; pause += 60) {
+                    struct talk a = clear_call(), e = enc_call();
+                    int same_place = (stop + 5) % 6 + 1 == (at ? at : 6);
+
+                    e.src = a.src;
+                    if (none)
+                        a.stream = 0;
+                    e.stream = a.stream;
+                    on_air = stop & 1;
+                    fresh();
+                    header(&a);
+                    voice_(&a, 0, stop, 0);
+                    run(pause);
+                    voice_(&e, at, at + 20, 0);
+                    CHECK_EQ(ids[1], CALL_GROUP | CALL_CRYPT);
+                    terminator(&e);
+                    run(1500);
+                    CHECK(heard[ENC] <= (none && !same_place ? 0 : at ? 12 : 6));
+                    if (heard[ENC] > seen[none])
+                        seen[none] = heard[ENC];
+                    CHECK(heard[CLEAR] >= (none ? stop * 3 - 9 : stop * 3));
+                }
+    printf("the same talker encrypted at once after a clear call, no end, no header: %d frames of it heard at most, %d with no stream number\n",
+           seen[0], seen[1]);
+    on_air = 0;
+}
+
+/* a numbered stream that only stalls loses nothing, whatever its server puts
+ * into the embedded LC (nothing of use, a talker alias), and one with no
+ * stall is not held for that; encrypted after the stall: still nothing */
+static void alias(struct talk *t, int from, int to)
+{
+    static const uint8_t lcss[6] = { 0, DMR_LCSS_FIRST, DMR_LCSS_CONT, DMR_LCSS_CONT, DMR_LCSS_LAST, DMR_LCSS_SINGLE };
+
+    for (int i = from; i < to; i++) {
+        uint8_t f[3][9], l[9] = { (uint8_t)(4 + i / 6 % 4), 0, 0x4E, 0x30, 0x43, 0x41, 0x4C, 0x4C, 0x20 }, frag[4][4],
+            none[4] = { 0 }, b[DMR_BURST_BYTES];
+
+        for (int k = 0; k < 3; k++, t->i++) {
+            memset(f[k], 0x5A, 9);
+            f[k][0] = (uint8_t)t->who;
+            f[k][1] = (uint8_t)t->i;
+        }
+        dmr_emb_lc_make(l, frag);
+        if (i % 6)
+            dmr_burst_voice_emb(b, (const uint8_t(*)[9])f, 1, 0, lcss[i % 6], i % 6 < 5 ? frag[i % 6 - 1] : none);
+        else
+            dmr_burst_voice_sync(b, (const uint8_t(*)[9])f, DMR_SYNC_BS_VOICE);
+        send_(t, b, i % 6 ? HBP_FT_VOICE : HBP_FT_VOICE_SYNC, i % 6);
+    }
+}
+static void t_stall(void)
+{
+    for (int kind = 0; kind < 3; kind++)        /* its LC; nothing of use; an alias */
+        for (int stop = 1; stop <= 12; stop++)
+            for (int ms = 0; ms <= 480; ms += ms ? 60 : 240)
+                for (int end = 1; end < 14; end += 4) {
+                    struct talk a = clear_call();
+
+                    fresh();
+                    header(&a);
+                    for (int part = 0; part < 2; part++) {
+                        int from = part ? stop : 0, to = part ? stop + end : stop;
+
+                        if (kind == 2)
+                            alias(&a, from, to);
+                        else
+                            voice_(&a, from, to, kind ? 99 : 0);
+                        if (!part)
+                            run(ms);
+                    }
+                    terminator(&a);
+                    run(1500);
+                    CHECK_EQ(heard[CLEAR], (stop + end) * 3);
+                    CHECK_EQ(order_bad, 0);
+                    CHECK_EQ(h_begin, 1);
+                }
 }
 
 /* the answer changes in the middle: nothing more of it, the sending ended
@@ -595,6 +686,8 @@ int main(void)
     t_encrypted();
     t_late();
     t_after();
+    t_same();
+    t_stall();
     t_changes();
     t_two();
     t_others();

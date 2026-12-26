@@ -52,7 +52,8 @@ static void tap(int type, int a, uint32_t src, uint32_t dst, const uint8_t *d, i
     } else if (type == DV_TAP_FRAME) {
         CHECK_EQ(a, 1);
         CHECK_EQ(n, 9);
-        CHECK(playing >= 0 && slots[playing].crypt == 0);       /* its own data said clear */
+        /* its own data said clear, or it was held from before they were doubted */
+        CHECK(playing >= 0 && (slots[playing].crypt == 0 || (slots[playing].crypt < 0 && held.ok > 0)));
         heard[d[0]]++;
         total++;
         if (heard[d[0]] > 1 && d[1] != (uint8_t)(last_i + 1))
@@ -147,12 +148,14 @@ static void terminator(const struct talk *t)
     dmr_full_lc_make(l, DMR_MASK_TERMINATOR_LC, full);
     data(DMR_DT_TERMINATOR_LC, full);
 }
+static int pi_bad;                      /* what it holds does not match its CRC */
 static void pi_header(void)
 {
     static const uint8_t alg[10] = { 0x21, 0x10, 0x01, 1, 2, 3, 4, 0, 0, 91 };
     uint8_t out[12];
 
     dmr_crc_ccitt_make(alg, 0x6969, out);
+    out[3] ^= (uint8_t)pi_bad;
     data(DMR_DT_PI_HEADER, out);
 }
 static void silence_(int frames)
@@ -273,7 +276,7 @@ static void t_late(void)
         for (int bad = 0; bad < 4; bad++) {
             struct talk c = clear_, e = enc_;
             int first = (from + 5) / 6 * 6, lc = first + 6 * bad + 4;   /* its first A; the burst that ends its first good LC */
-            int want = (30 - lc) * 3 + (bad ? 15 : 12);
+            int want = (30 - lc) * 3 + (bad ? 18 : 12);
 
             fresh();
             voice_part(&c, from, lc, first + 6 * bad);
@@ -390,15 +393,17 @@ static void t_changes(void)
     voice_part(&t, 0, 6, 0);
     t.options = 0x40;
     voice_part(&t, 6, 10, 0);
-    CHECK_EQ(total, 30);
-    voice_part(&t, 10, 11, 0);          /* the LC is whole: not this burst either */
-    CHECK_EQ(total, 30);
+    CHECK_EQ(total, 24);                /* burst C has the privacy bit: A and B are out, no more */
+    CHECK_EQ(spk_n, 30);
+    voice_part(&t, 10, 11, 0);          /* the LC is whole: known */
+    CHECK_EQ(total, 24);
+    CHECK_EQ(spk_n, 30);
     CHECK_EQ(flags, DV_F_GROUP | DV_F_CRYPT);
     voice_part(&t, 11, 30, 0);
-    CHECK_EQ(total, 30);
+    CHECK_EQ(total, 24);
     t.options = 0;                      /* and back: not to this call's end */
     voice_part(&t, 30, 48, 0);
-    CHECK_EQ(total, 30);
+    CHECK_EQ(total, 24);
     CHECK_EQ(spk_n, 30);
     terminator(&t);
     CHECK_EQ(ends, 1);
@@ -417,6 +422,149 @@ static void t_changes(void)
     voice_part(&t, 0, 12, 0);
     CHECK_EQ(total, 0);
     CHECK_EQ(spk_n, 0);
+}
+
+/* another station's encrypted call received right after a clear one, on its
+ * very bursts, the end of the one and the header of the other lost, with up
+ * to three unreadable frames between: a few frames of it can be out before a
+ * fragment of its embedded LC tells it; an encrypted call by the same talker
+ * has to come as far as burst C */
+static uint32_t rnd_x = 5;
+static uint32_t rnd(uint32_t n) { rnd_x = rnd_x * 1103515245u + 12345u; return (rnd_x >> 16) % n; }
+static void t_adjoining(void)
+{
+    for (int quiet = 0; quiet <= 3; quiet++)
+        for (int same = 0; same < 2; same++) {
+            int cases = 0, worst = 0, sum = 0, n = 0;
+
+            for (int stop = 1; stop <= 12; stop++)
+                for (int at = 0; at < 6; at++)
+                    for (int k = 0; k < 10; k++, n++) {
+                        struct talk c = clear_, e = enc_;
+
+                        if (k) {
+                            c.src = 3100000 + rnd(90000);
+                            e.src = 3100000 + rnd(90000);
+                        }
+                        if (same)
+                            e.src = c.src;
+                        fresh();
+                        header(&c);
+                        voice_part(&c, 0, stop, 0);
+                        silence_(quiet);
+                        voice_part(&e, at, at + 20, 0);
+                        CHECK(heard[CLEAR] >= stop * 3);
+                        CHECK(any_crypt);
+                        cases += heard[ENC] > 0;
+                        sum += heard[ENC];
+                        worst = heard[ENC] > worst ? heard[ENC] : worst;
+                    }
+            printf("test_dmr_priv.c: encrypted %d frames after a clear call, %s: out in %d of %d, %d.%02d frames each, %d at most\n",
+                   quiet, same ? "the same talker" : "another", cases, n, sum / n, sum * 100 / n % 100, worst);
+            CHECK(worst <= (quiet < 2 ? 15 : 0));
+            CHECK(sum <= (quiet == 0 ? 3 * n : quiet == 1 ? n : 0));
+        }
+    /* another clear one instead: nothing of either is lost */
+    for (int stop = 1; stop <= 12; stop++) {
+        struct talk c = clear_, d = clear_;
+
+        d.src = 2222;
+        fresh();
+        header(&c);
+        voice_part(&c, 0, stop, 0);
+        voice_part(&d, stop % 6, 24, 0);
+        terminator(&d);
+        CHECK_EQ(total, (stop + 24 - stop % 6) * 3);
+        CHECK_EQ(any_crypt, 0);
+    }
+}
+
+/* a clear call that sends other things in its LC's place now and then (a
+ * talker alias in blocks, its position): not a frame is lost, and once they
+ * have been seen in it they do not hold it any more either. An encrypted
+ * call's alias tells nothing: it is held as any that has not said */
+static void alias_part(struct talk *t, int block, int first)
+{
+    static const uint8_t lcss[6] = { 0, DMR_LCSS_FIRST, DMR_LCSS_CONT, DMR_LCSS_CONT, DMR_LCSS_LAST, DMR_LCSS_SINGLE };
+    uint8_t l[9] = { (uint8_t)(4 + block), 0, 0x4E, 0x30, 0x43, 0x41, 0x4C, (uint8_t)(0x4C + 7 * block), 0x20 }, frag[4][4];
+
+    dmr_emb_lc_make(l, frag);
+    for (int v = first; v < 6; v++) {
+        uint8_t f[3][9], none[4] = { 0 }, b[DMR_BURST_BYTES];
+
+        for (int k = 0; k < 3; k++, t->i++) {
+            memset(f[k], 0x5A, 9);
+            f[k][0] = (uint8_t)t->who;
+            f[k][1] = (uint8_t)t->i;
+        }
+        if (v)
+            dmr_burst_voice_emb(b, (const uint8_t(*)[9])f, 1, 0, lcss[v], v < 5 ? frag[v - 1] : none);
+        else
+            dmr_burst_voice_sync(b, (const uint8_t(*)[9])f, VOICE_SYNC);
+        frame(b, v ? DMR_SYNC_NONE : VOICE_SYNC);
+    }
+}
+static void t_alias(void)
+{
+    struct talk c = clear_, e = enc_;
+    int want = 0;
+
+    fresh();
+    header(&c);
+    for (int k = 0; k < 20; k++) {      /* its LC, a block, its LC, the next block... */
+        if (k & 1)
+            alias_part(&c, k / 2 % 5, 0);
+        else
+            voice_part(&c, 0, 6, 0);
+        want += 18;
+        if (k >= 13)                    /* all five seen: no hold, nothing late */
+            CHECK_EQ(total, want);
+    }
+    terminator(&c);
+    CHECK_EQ(total, want);
+    CHECK_EQ(order_bad, 0);
+    CHECK_EQ(any_crypt, 0);
+    CHECK(most <= 6);
+    /* encrypted at once after a clear one, an alias first */
+    c = clear_;
+    fresh();
+    header(&c);
+    voice_part(&c, 0, 6, 0);
+    alias_part(&e, 0, 0);
+    voice_part(&e, 0, 12, 0);
+    CHECK_EQ(heard[CLEAR], 18);
+    CHECK(heard[ENC] <= 3);             /* its burst A */
+    CHECK(any_crypt);
+}
+
+/* a burst whose slot type alone says "PI header": a header with bit errors
+ * reads as one now and then. It mutes nothing for good: what comes waits
+ * until the call's LC says what it is. One with its CRC right does */
+static void t_pi(void)
+{
+    for (int k = 0; k < 6; k++)
+        for (int at = 0; at <= 12; at += 3) {
+            struct talk t = k & 1 ? enc_ : clear_;
+
+            pi_bad = k < 4;
+            fresh();
+            if (k < 2)
+                header(&t);
+            voice_part(&t, 0, at, 0);
+            pi_header();
+            voice_part(&t, 0, 18, 0);
+            terminator(&t);
+            CHECK_EQ(heard[ENC], 0);
+            if (k & 1 || k >= 4) {
+                CHECK(any_crypt);
+                CHECK(k & 1 || spk[CLEAR] == at * 3);
+            } else {
+                CHECK_EQ(any_crypt, 0);
+                CHECK_EQ(heard[CLEAR], k == 0 || at > 4 ? (at + 18) * 3 : 54);
+                CHECK_EQ(spk[CLEAR], (at + 18) * 3);
+            }
+        }
+    pi_bad = 0;
 }
 
 /* both timeslots at once: an encrypted call does not keep a clear one of the
@@ -573,7 +721,7 @@ static void add_noise(int n, int level)
 static void t_noise(void)
 {
     static const struct { int level, before, tap_min; } t[] = {
-        { 0, 1458, 1458 }, { 42, 1458, 1400 }, { 48, 1458, 1200 }, { 54, 1392, 0 }, { 60, 1143, 0 },
+        { 0, 1458, 1458 }, { 42, 1458, 1458 }, { 48, 1458, 1443 }, { 54, 1392, 0 }, { 60, 1143, 0 },
     };
     int n = sent(0, AIR_S), known;
 
@@ -688,6 +836,9 @@ int main(void)
     t_late();
     t_after();
     t_changes();
+    t_adjoining();
+    t_alias();
+    t_pi();
     t_both();
     t_data();
     t_air();

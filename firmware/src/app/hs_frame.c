@@ -163,6 +163,7 @@ void hs_dg_reset(struct hs_dgate *g)
     g->crypt = -1;
     g->next = -1;
     dmr_emb_lc_reset(&g->emb);
+    dmr_emb_cmp_reset(&g->cmp);
 }
 
 /* the voice from here on may be another call's: clear has to be said again,
@@ -171,34 +172,75 @@ static void dg_doubt(struct hs_dgate *g)
 {
     if (g->crypt == 0)
         g->crypt = -1;
-    g->n = 0;
+    g->n = g->sus = g->sus_priv = 0;
     g->next = -1;
     dmr_emb_lc_reset(&g->emb);
+    dmr_emb_cmp_reset(&g->cmp);
 }
 
-static void dg_says(struct hs_dgate *g, int says)
+/* the LC @lc says @says (dmr_lc_privacy) */
+static void dg_says(struct hs_dgate *g, int says, const uint8_t *lc)
 {
     if (says > 0 || (says == 0 && g->crypt < 0))
         g->crypt = (int8_t)says;
+    if (says == 0 && lc != g->lc)
+        memcpy(g->lc, lc, sizeof g->lc);
+    if (says >= 0)
+        g->sus = 0;
+}
+
+/* fragment @k of the embedded LC of a call that said it is clear, its LC not
+ * read whole with it. A call by other IDs has a gate of its own (hs_dg_in),
+ * so the one to look for is the same talker's, encrypted: the LC known with
+ * the other privacy bit. Anything else says nothing: a talker alias, or a
+ * server that fills it with something of its own */
+static void dg_watch(struct hs_dgate *g, int k, const uint8_t *frag)
+{
+    int priv;
+
+    dmr_emb_cmp_add(&g->cmp, g->lc, k, frag);
+    priv = dmr_emb_cmp_priv(&g->cmp);
+    if (g->crypt == 0 && priv) {
+        g->crypt = -1;                  /* held from this burst on, until its LC says it */
+        g->sus = 1;
+        g->sus_priv = 0;
+        g->n = 0;
+    } else if (g->sus == 1 && !priv && g->cmp.sn >= 2) {
+        g->crypt = 0;                   /* some errors only, or the gap was a stall */
+        g->sus = 0;
+    }
+    g->sus_priv |= g->sus && priv;
+    if (g->sus && k == 3) {
+        g->sus = 2;                     /* from here on: its LC */
+        if (dmr_emb_cmp_same(&g->cmp))
+            dg_says(g, 0, g->lc);
+    }
 }
 
 static void dg_voice(struct hs_dgate *g, const uint8_t *burst, int place)
 {
     uint8_t cc, pi, lcss, frag[4], lc[9];
+    int says = -1;
 
     if (g->next >= 0 && place != g->next) {
+        /* not the place due (six lost, a superframe, do not show): with no
+         * stream number the voice may be another call's */
         if (!g->stream)
             dg_doubt(g);
         dmr_emb_lc_reset(&g->emb);
     }
     g->next = (int8_t)((place + 1) % 6);
+    dmr_embedded(burst, frag);
     if (place && dmr_emb(burst, &cc, &pi, &lcss)) {
-        dmr_embedded(burst, frag);
         if (dmr_emb_lc_add(&g->emb, lcss, frag, lc))
-            dg_says(g, dmr_lc_privacy(lc));
+            dg_says(g, says = dmr_lc_privacy(lc), lc);
     } else {
         dmr_emb_lc_reset(&g->emb);      /* a new superframe, or a fragment lost */
     }
+    if (says >= 0)
+        dmr_emb_cmp_reset(&g->cmp);     /* it has said it */
+    else if (place >= 1 && place <= 4 && (g->crypt == 0 || g->sus))
+        dg_watch(g, place - 1, frag);
     if (g->bursts < 255)
         g->bursts++;
     if (g->n > HS_DG_HOLD - 3) {        /* full: the oldest go */
@@ -236,14 +278,22 @@ enum hs_dmr_kind hs_dg_in(struct hs_dgate *g, const uint8_t burst[HS_DMR_BURST],
         g->src = src;
         g->dst = dst;
         g->priv = !!priv;
-    } else if (now - g->last_ms >= HS_DG_GAP_MS || (k == HSD_HEADER && g->bursts)) {
+    } else if ((!stream && now - g->last_ms >= HS_DG_GAP_MS) || (k == HSD_HEADER && g->bursts)) {
         dg_doubt(g);
+    } else if (now - g->last_ms >= HS_DG_GAP_MS && g->crypt == 0) {
+        /* a numbered stream stalled: the same call, still clear. Only what
+         * comes now waits, for three bursts at most, until a fragment has
+         * shown that it is (dg_watch) */
+        dg_doubt(g);
+        g->sus = 1;
     }
     g->last_ms = now;
     if (voice)
         dg_voice(g, burst, frame_type == 1 ? 0 : dtype % 6);
+    else if (k == HSD_TERM && g->sus && !g->sus_priv && !memcmp(lc, g->lc, sizeof g->lc))
+        g->crypt = 0;                   /* the known clear call's own end: what waits is its */
     else if (k != HSD_TERM || says > 0)
-        dg_says(g, says);
+        dg_says(g, says, lc);           /* (a PI header: says 1, no LC looked at) */
     if (k == HSD_HEADER)
         g->bursts = 0;
     if (g->crypt > 0)

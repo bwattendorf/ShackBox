@@ -116,6 +116,26 @@ int dmr_lc_privacy(const uint8_t lc[9]);
 // (the privacy bit would change 4 or more of those)
 bool dmr_emb_lc_like(const dmr_emb_lc *e, const uint8_t lc[9]);
 
+// [IC-705] A superframe's fragments (bursts B - E: k 0 - 3) compared with those of a known LC as they come, before the
+// LC is whole. One bit says encrypted, and it changes others with it (Hamming, column parity, checksum); in row 1, whose
+// other bits are the feature set's and the options', always the same 4, whoever talks to whom
+typedef struct {
+    int8_t last;  // the fragment added last; -1 none of this superframe
+    uint8_t n;    // fragments of this superframe
+    uint8_t all;  // bits that differ from the LC's
+    uint8_t s, sn; // of the sn bits the privacy bit would change: those that differ
+    uint8_t row1; // of its 4 in row 1
+} dmr_emb_cmp;
+void dmr_emb_cmp_reset(dmr_emb_cmp *c);
+void dmr_emb_cmp_add(dmr_emb_cmp *c, const uint8_t lc[9], int k, const uint8_t frag[4]);
+// so far they are those of the same LC (IDs and all) with the other privacy bit
+bool dmr_emb_cmp_priv(const dmr_emb_cmp *c);
+// all four are in, and they are the LC's, more errors than its code corrects or not: 20 of the 128 bits at most and 1
+// of the 4, or 8 and 2 of the 4 (the same talker's with the other bit: 12, all 4 of them)
+bool dmr_emb_cmp_same(const dmr_emb_cmp *c);
+// they clearly are not the LC's: 8 bits after one fragment, 10 after two, 12 after three, 14 after four
+bool dmr_emb_cmp_other(const dmr_emb_cmp *c);
+
 
 /* ---- transmit: a burst's fields encoded (the same layout) ---- */
 

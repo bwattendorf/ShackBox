@@ -97,9 +97,16 @@ enum hs_dmr_kind hs_dmr_rx(const uint8_t burst[HS_DMR_BURST], int frame_type, in
  *   - joined late, or its header lost: its voice is held, the last
  *     superframe of it, until the first whole embedded LC (3 to 8 bursts
  *     after the first one received, 180 to 480 ms);
- *   - clear must be said again after 200 ms without a packet, for another
- *     stream, talker or destination, at a header, and (a server that numbers
- *     no streams: ID 0) whenever a burst is missing;
+ *   - clear must be said again for another stream, talker or destination and
+ *     at a header; with a server that numbers no streams (ID 0) also after
+ *     200 ms without a packet, and when a voice burst is not the next of the
+ *     superframe (one to five missing, or a multiple of six more);
+ *   - in a numbered stream packets lost cost themselves alone, and after a
+ *     stall of 200 ms what comes waits for three bursts at most. That the voice
+ *     is not another call's of the same talker, number and all, encrypted, is
+ *     seen in each embedded LC as it comes: its second fragment (burst C) has
+ *     the privacy bit; from there on it is held until the LC is whole. The
+ *     two bursts before it, A and B, are out by then;
  *   - encrypted stays so to the stream's end;
  *   - a terminator, whose voice is over, says "encrypted" or nothing. */
 #define HS_DG_HOLD   18                 /* frames */
@@ -115,6 +122,11 @@ struct hs_dgate {
     uint8_t n;                          /* frames held */
     uint8_t f[HS_DG_HOLD][9];
     dmr_emb_lc emb;
+    uint8_t sus;                        /* it said clear, then a stall or a fragment that looks encrypted: 1 since
+                                           this superframe, 2 longer */
+    uint8_t sus_priv;                   /* a fragment did look so */
+    uint8_t lc[9];                      /* the LC that said clear */
+    dmr_emb_cmp cmp;                    /* this superframe's fragments against it */
 };
 void hs_dg_reset(struct hs_dgate *g);
 /* a burst of the link's timeslot, as hs_dmr_rx, with the stream it came in
