@@ -63,9 +63,9 @@ static int cp_words(const struct settings *s)
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
     v |= s->hsx_tx_pct;
-    v |= s->tx_max_batt_pct;            /* 921: a real setting since 2026-12-26, 0 still "not set" */
-    for (unsigned i = 0; i < sizeof s->pad922; i++)
-        v |= s->pad922[i];
+    v |= s->pad921;
+    v |= s->tx_max_batt_pct;            /* 922: a real setting since 2026-12-26, 0 still "not set" */
+    v |= s->pad923;
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
@@ -534,10 +534,11 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
-    CHECK_EQ((int)offsetof(struct settings, tx_max_batt_pct), 921);     /* Max TX Power (Batt) */
+    CHECK_EQ((int)offsetof(struct settings, pad921), 921);    /* LOG SEND's: never the power's */
+    CHECK_EQ((int)offsetof(struct settings, tx_max_batt_pct), 922);     /* Max TX Power (Batt) */
     CHECK_EQ((int)sizeof ((struct settings *)0)->tx_max_batt_pct, 1);
-    CHECK_EQ((int)offsetof(struct settings, pad922), 922);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad922, 2);
+    CHECK_EQ((int)offsetof(struct settings, pad923), 923);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad923, 1);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
@@ -1508,13 +1509,13 @@ static void test_transmit_off(void)
     CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
 }
 
-/* Max TX Power (Batt), byte 921: free and 0 in every file before it; those
+/* Max TX Power (Batt), byte 922: free and 0 in every file before it; those
  * shorter, of any size and fill, and a reset read the default, 5 W; a
  * damaged byte too; what was saved comes back from either file, and the DC
  * one's byte is not touched */
 static void test_batt_power(void)
 {
-    static const int sizes[] = { 0, 344, 864, 896, 912, 920, 921 };
+    static const int sizes[] = { 0, 344, 864, 896, 912, 920, 921, 922 };
     static uint8_t f[sizeof(struct settings)];
     struct settings s;
 
@@ -1536,7 +1537,9 @@ static void test_batt_power(void)
         int want = b >= 1 && b <= 50 ? b : 50;
 
         memset(f, 0, sizeof f);
-        f[921] = (uint8_t)b;
+        f[922] = (uint8_t)b;
+        f[921] = (uint8_t)~b;           /* the neighbours' bytes are never read as this one */
+        f[923] = (uint8_t)(b + 7);
         f[345] = 25;
         make_card();
         put_file(b & 1 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
@@ -1548,6 +1551,22 @@ static void test_batt_power(void)
         CHECK_EQ(tx_guard_max_power(), 25);
         CHECK_EQ(tx_guard_tot_of(b), b >= 1 && b <= 30 ? b : 3);
     }
+    for (int b = 0; b < 256; b++) {     /* 921 is LOG SEND's (0x5a: set; any other, not): no value of
+                                           it is a power, whether 922 is not set or set */
+        memset(f, 0, sizeof f);
+        f[921] = (uint8_t)b;
+        f[922] = b & 1 ? 5 : 0;
+        make_card();
+        put_file(b & 2 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.tx_max_batt_pct, b & 1 ? 5 : 0);
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_max_power_batt(), b & 1 ? 5 : 50);
+        CHECK_EQ(tx_guard_max_power(), 100);
+    }
+    CHECK_EQ(tx_guard_max_power_batt_of(0x5a), 50);     /* and in 922 itself it is none */
     make_card();
     restart();
     settings_load();

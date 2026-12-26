@@ -685,12 +685,15 @@ struct settings {
     uint32_t hsx_pass_srv;
     uint32_t hsx_card_srv;
     uint8_t hsx_host_net;
-    /* 921 SET > Function > Max TX Power (battery): percent 1..50 (5 W); 0
+    /* 921: LOG SEND's (`logsend_set`, on its own branch), never a power:
+     * free here, saved as 0 */
+    uint8_t pad921;
+    /* 922 SET > Function > Max TX Power (battery): percent 1..50 (5 W); 0
      * (every older file, a reset) or anything else 50, the most there is
      * on the battery whatever is saved (drivers/tx_guard.h
      * tx_guard_max_power_batt_of) */
     uint8_t tx_max_batt_pct;
-    uint8_t pad922[2];                  /* 922..923: free, saved as 0 */
+    uint8_t pad923;                     /* 923: the "Root certificates" row's; free here, saved as 0 */
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if

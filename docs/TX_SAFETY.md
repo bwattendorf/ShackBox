@@ -80,7 +80,7 @@ handle it"):
   radio's thresholds were read. USB, no answer and not known count as the
   battery. DC lost in a transmission lowers the drive in the same poll that
   sees it, and it stays lowered until that transmission ends. A second
-  setting, **Max TX Power (Batt)** (byte 921, 1..50 %), can only lower it.
+  setting, **Max TX Power (Batt)** (byte 922, 1..50 %), can only lower it.
 - **Supply voltage (the same):** stock's curve and filter (1.2) in the
   drive's own steps, from the radio's thresholds. At or under the lowest:
   drive 0 at once, refused, and a transmission cut after three readings.
