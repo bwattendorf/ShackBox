@@ -125,6 +125,7 @@ typedef struct {
     int32_t home_lat_e6;
     int32_t home_lon_e6;
     int home_known;
+    char cont[3]; /* their continent, "EU" (WAC); "" not known */
 } sbx_needed_contact;
 
 /* classify: 0 if the contact counts for the award (0.. SBX_NA_COUNT-1),

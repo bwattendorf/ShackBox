@@ -37,6 +37,7 @@
 #include "theme.h"
 #include "lang.h"
 #include "needed.h"
+#include "needed_who.h"
 #include "radio.h"
 #include "qso_entry.h"
 #include "qso_needed.h"
@@ -620,6 +621,7 @@ static struct {
     lv_obj_t *title, *count, *keys;
     struct {
         lv_obj_t *box, *ago, *mode, *caller, *name, *dst, *len;
+        int name_x;
     } row[ROWS];
     /* the details page */
     lv_obj_t *caller, *name, *place, *k[7], *v[7];
@@ -800,6 +802,7 @@ static void page_build(int detail)
             lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
             stn_touch(b, STN_HOLD, pick_row, r);
             pg.row[r].box = b;
+            pg.row[r].name_x = C_NAME;
             pg.row[r].ago = cell(b, &ui_font_semi_14, UI_DIM, C_AGO, C_MODE - C_AGO - 4);
             pg.row[r].mode = cell(b, &ui_font_semi_14, UI_CYAN, C_MODE, C_CALLER - C_MODE - 4);
             pg.row[r].caller = cell(b, &ui_font_bold_16, UI_FG, C_CALLER, C_NAME - C_CALLER - 4);
@@ -843,6 +846,23 @@ static void page_build(int detail)
     }
 }
 
+/* row @r's name after its caller: a long call with its mark ("S? VE3ABC/MOB")
+ * is shown whole, and the name starts further right in that row */
+static void name_after(int r, const char *caller)
+{
+    lv_point_t p;
+    int x;
+
+    lv_text_get_size(&p, caller, &ui_font_bold_16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    x = LV_CLAMP(C_NAME, C_CALLER + p.x + 8, C_DST - 46);
+    if (x == pg.row[r].name_x)
+        return;
+    pg.row[r].name_x = x;
+    lv_obj_set_width(pg.row[r].caller, x - C_CALLER - 4);
+    lv_obj_set_width(pg.row[r].name, C_DST - x - 6);
+    lv_obj_set_x(pg.row[r].name, x);
+}
+
 static void list_update(void)
 {
     char text[32];
@@ -870,14 +890,16 @@ static void list_update(void)
         set(pg.row[r].ago, text);
         set(pg.row[r].mode, mode_name(e.mode));
         {                                 /* a NEEDED mark before the call (needed.h) */
-            char mk[8], disp[48];
+            char mk[8], us[3], disp[48];
             struct needed_extra nx;
             const char *who = d.caller[0] ? d.caller : "?";
             lv_memzero(&nx, sizeof nx);
+            needed_who(&nx, who, us);
             needed_mark(who, qso_needed_band(e.hz), needed_dv_mode(e.mode), NULL,
                         qso_needed_path(qso_path_prop(call_path_of(&e, shift_on(&e)))), &nx, mk, sizeof mk);
             lv_snprintf(disp, sizeof disp, "%s%s", mk, who);
             set(pg.row[r].caller, disp);
+            name_after(r, disp);
         }
         set(pg.row[r].name, d.place_msg ? d.place : d.name);
         set_colour(pg.row[r].name, d.place_msg ? UI_AMBER : UI_FG);

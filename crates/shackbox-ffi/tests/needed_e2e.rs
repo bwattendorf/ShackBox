@@ -55,6 +55,7 @@ fn contact(q: SbxAwardQso) -> SbxNeededContact {
         home_lat_e6: 0,
         home_lon_e6: 0,
         home_known: 0,
+        cont: [0; 3],
     }
 }
 
@@ -177,4 +178,25 @@ fn bad_work_area_is_refused() {
     let bad = core::ptr::null_mut::<c_void>();
     assert_eq!(unsafe { sbx_needed_add(bad, &c) }, -9);
     assert_eq!(unsafe { sbx_needed_status(bad, &c, DXCC_MIXED) }, -9);
+}
+
+#[test]
+fn a_continent_reaches_wac() {
+    const WAC_CW: u32 = 19;
+    let size = sbx_needed_work_size();
+    let mut mem = vec![0u8; size as usize];
+    let w = mem.as_mut_ptr() as *mut c_void;
+    assert_eq!(unsafe { sbx_needed_work_init(w, size) }, 0);
+    let (q, _keep) = qso("DL1ABC", "20M", "CW");
+    let mut c = contact(q);
+    // not known: WAC can say nothing about it
+    assert_ne!(unsafe { sbx_needed_classify(&c, WAC_CW, 0) }, 0);
+    c.cont = [b'e' as c_char, b'u' as c_char, 0];
+    assert_eq!(unsafe { sbx_needed_classify(&c, WAC_CW, 0) }, 0);
+    assert_eq!(unsafe { sbx_needed_status(w, &c, WAC_CW) }, 1);
+    assert_eq!(unsafe { sbx_needed_add(w, &c) }, 0);
+    assert_eq!(unsafe { sbx_needed_status(w, &c, WAC_CW) }, 6);
+    c.cont = [b'A' as c_char, b'S' as c_char, 0];
+    assert_eq!(unsafe { sbx_needed_status(w, &c, WAC_CW) }, 1);
+    unsafe { sbx_needed_work_done(w) };
 }

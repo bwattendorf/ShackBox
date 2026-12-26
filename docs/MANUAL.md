@@ -3984,20 +3984,39 @@ takes about 38 kB of memory (nothing when off). It never transmits.
 | `I` | a new island (IOTA) |
 | `X` | a new prefix (WPX) |
 | `P` / `T` | a new park (POTA) or summit (SOTA) |
+| `E?` | maybe a new entity or zone (the call does not tell it surely) |
 | `Eb` `Em` `Sb` `Sm` | worked already, but new on this **b**and or **m**ode |
 | `S?` | maybe a new state (the state is a guess) |
 | `?` | worked before, not yet confirmed |
 | `-` | counts for nothing here: through a repeater, a hotspot or the internet, or on 60 m |
 | (blank) | worked and confirmed, or not known, or the log is not read yet |
 
-**What it cannot say yet:** the radio does not look up a call's DXCC entity,
-state or zone, so `E`, `Z` and `S` do not appear on these lists; new
-prefixes, grids, parks and summits do. A contact turns from `?` to blank only
-when its confirmation is in `LOG.ADI` (`LOTW_QSL_RCVD`).
+**Where the entity comes from:** the call's prefix, by a table in the radio;
+your log's contacts without a `DXCC` field are looked up the same way. Where
+the prefix does not tell surely you get `E?` or no mark. `KH6`, `KL7`, `KP4`
+and the like are also held by people on the US mainland, so they are sure
+only with a grid square that lies there (FT8) or signed as `W1ABC/KH6`. A few
+stations live elsewhere than their call says (a `W` call kept in Alaska, an
+English one in Wales): the radio believes the call. `/MM` and `/AM` have no
+entity. The zone is left out where a call area lies in several (all of the
+USA, Quebec, China, Asiatic Russia).
+
+**Where the state comes from:** for a POTA spot, the park's own state. For
+other stations, your saved online look-up of that call (a station page you
+opened with QRZ or HamQTH set up), if it is not signing portable and its grid
+is not another one than the record's. The grid alone never gives a state.
+Without either there is no `S`. A state that comes a moment after the decode
+is marked, but does not sound.
+
+**Confirmed:** `?` goes away when the contact is confirmed by LoTW or eQSL in
+`LOG.ADI` (`LOTW_QSL_RCVD`, `EQSL_QSL_RCVD`) or in `BOOK\LOG.STA`, the
+radio's own list of uploads and confirmations. A confirmation by QRZ or Club
+Log counts for none of these awards. Nothing in the radio fetches
+confirmations yet.
 
 The marks come from `BOOK\LOG.ADI`, read by the radio itself. A contact you
-log counts at once. After an edit or a deletion the whole log is read again
-once you have logged nothing for 30 seconds. While a log is read for the
+log counts at once. After an edit, a deletion or a new confirmation the whole
+log is read again once you have logged nothing for 30 seconds. While a log is read for the
 first time, or if the card cannot be read, there are no marks (the reason is
 in the radio's log; it tries again by itself).
 

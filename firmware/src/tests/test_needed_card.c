@@ -25,6 +25,9 @@
 #define F_LOG 1
 #define F_NEEDED 2
 #define F_AWARDS 3
+#define F_STA 4
+static uint8_t f_sta[256 * 1024];
+static uint32_t f_sta_len;    /* 0 = no LOG.STA yet */
 static uint8_t f_log[20 * 1024 * 1024];
 static uint32_t f_log_len;
 static uint8_t f_needed[65536];
@@ -36,6 +39,7 @@ static uint32_t g_written;    /* the log's writer: records appended */
 static int g_marks_on;        /* the "Needed marks" setting the card owner reads */
 static int card_asks;         /* every call to the card */
 static int fail_at;           /* the log's read this many from now fails (0 none) */
+static int fail_sta;          /* the same for LOG.STA */
 static int full_reads;        /* times the log was read from its start */
 static uint32_t log_bytes;    /* read of the log */
 static int needed_writes, awards_writes;
@@ -58,6 +62,13 @@ int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cl, uint32_t *siz
             return E_NOFILE;
         *cl = F_LOG;
         *size = f_log_len;
+        return 0;
+    }
+    if (strcmp(name, "LOG.STA") == 0) {
+        if (!f_sta_len)
+            return E_NOFILE;
+        *cl = F_STA;
+        *size = f_sta_len;
         return 0;
     }
     if (strcmp(name, "NEEDED.BIN") == 0) {
@@ -109,7 +120,15 @@ int fat_read_at(struct fat_reader *r, uint32_t offset, uint8_t *dest, uint32_t n
     if ((offset & 511) || offset > r->size || n > r->size - offset)
         return E_TOOBIG;
     CHECK(((uintptr_t)dest & 3) == 0);
-    CHECK_EQ(r->first, F_LOG);
+    CHECK(r->first == F_LOG || r->first == F_STA);
+    if (r->first == F_STA) {
+        CHECK_EQ(r->size, f_sta_len);
+        if (fail_sta && !--fail_sta)
+            return -5;
+        memset(dest, 0xEE, (n + 511) / 512 * 512);
+        memcpy(dest, f_sta + offset, n);
+        return 0;
+    }
     if (fail_at && !--fail_at)
         return -5;
     if (!offset && n > 1024)
@@ -145,6 +164,7 @@ int fat_done(int r) { return r; }
 #define NC_IDS_MIN 64u        /* small tables: the growing and the overflow are reached */
 #define NC_IDS_MAX 1024u
 #endif
+#define NC_STA_IDS 4096u
 #include "../app/needed.c"
 #include "../app/needed_card.c"
 
@@ -612,6 +632,164 @@ static void test_awards(void)
     marks(0);
 }
 
+/* ---- LOG.STA ---- */
+static void sta(uint32_t id, int service, int state)
+{
+    uint8_t *p = f_sta + f_sta_len;
+    int n = sbx_logj_status_write(id, 0, service, state, 20250602, p, 80);
+
+    CHECK(n > 0);
+    f_sta_len += (uint32_t)n;           /* as qso_status() has it */
+    f_sta[f_sta_len++] = '\r';
+    f_sta[f_sta_len++] = '\n';
+}
+enum { LOTW = 0, QRZ = 1, EQSL = 3, SENT = 1, DONE = 2, REFUSED = 3, CONFIRMED = 5 };
+
+static const char *mark(const char *call)
+{
+    static char m[8];
+
+    needed_mark(call, "20M", "FT8", NULL, NEEDED_PATH_DIRECT, NULL, m, sizeof m);
+    return m;
+}
+
+static void fresh_card(uint32_t dir)
+{
+    f_log_len = f_needed_len = f_sta_len = f_awards_len = 0;
+    g_next_id = 1;
+    ic705_dir = dir;
+}
+
+/* "?" goes when LOG.STA says LoTW has confirmed the contact */
+static void test_confirmed(void)
+{
+    int blocks;
+
+    fresh_card(20);
+    for (uint32_t i = 1; i <= 9; i++) {
+        static const char *const who[] = { "DL1ABC", "F1ABC", "I1ABC", "JA1ABC", "VE3ABC", "OZ1ABC", "SM5ABC", "ON4ABC", "OH2ABC" };
+
+        logged(who[i - 1], 0, i, 0, 0);
+    }
+    sta(1, LOTW, SENT);
+    sta(1, LOTW, CONFIRMED);            /* DL */
+    sta(2, LOTW, DONE);                 /* F: only stored there */
+    sta(3, QRZ, CONFIRMED);             /* I: no award here counts that */
+    sta(4, LOTW, CONFIRMED);            /* JA: taken back, the last line stands */
+    sta(4, LOTW, REFUSED);
+    sta(5, LOTW, CONFIRMED);            /* VE: spoilt below */
+    f_sta[f_sta_len - 4] ^= 1;
+    sta(400000, LOTW, CONFIRMED);       /* a number no contact has */
+    marks(1);
+    needed_card_set_awards(1u << SBX_NA_DXCC_MIXED);
+    run(3000);
+    CHECK_STR(mark("DL9XYZ"), "");
+    CHECK_STR(mark("F9XYZ"), "? ");
+    CHECK_STR(mark("I9XYZ"), "? ");
+    CHECK_STR(mark("JA9XYZ"), "? ");
+    CHECK_STR(mark("VE9XYZ"), "? ");
+    CHECK_STR(mark("W1ABC"), "E ");
+
+    /* one more, while the marks are up: once the log is quiet */
+    run(60000);
+    full_reads = 0;
+    sta(2, LOTW, CONFIRMED);
+    g_written++;
+    run(5);
+    CHECK_STR(mark("F9XYZ"), "? ");
+    run(31000);
+    CHECK_STR(mark("F9XYZ"), "");
+    CHECK_STR(mark("DL9XYZ"), "");
+    CHECK_EQ(full_reads, 2);
+    /* the upload's other lines ask for no rebuild */
+    full_reads = 0;
+    sta(6, LOTW, SENT);
+    sta(6, LOTW, DONE);
+    g_written += 2;
+    run(60000);
+    CHECK_EQ(full_reads, 0);
+
+    /* confirmed while the marks were off: NEEDED.BIN is from before */
+    marks(0);
+    sta(6, LOTW, CONFIRMED);
+    f_sta[f_sta_len++] = 'S';           /* and the next line cut short */
+    full_reads = 0;
+    marks(1);
+    run(31000);
+    CHECK_STR(mark("OZ9XYZ"), "");
+    CHECK_EQ(full_reads, 2);
+    run(60000);
+    marks(0);
+    full_reads = 0;
+    marks(1);                           /* nothing new: just loaded */
+    run(31000);
+    CHECK_STR(mark("OZ9XYZ"), "");
+    CHECK_EQ(full_reads, 0);
+
+    /* LOG.STA of another card, or made anew: not what the store was built with */
+    marks(0);
+    f_sta_len = 0;
+    sta(7, LOTW, CONFIRMED);
+    marks(1);
+    run(31000);
+    CHECK_STR(mark("SM9XYZ"), "");
+    CHECK_STR(mark("DL9XYZ"), "? ");
+
+    /* a store from before this table of entities, or without its end: built anew */
+    run(60000);
+    marks(0);
+    f_needed[f_needed_len - 8] ^= 1;    /* dxcc */
+    full_reads = 0;
+    marks(1);
+    CHECK_EQ(full_reads, 2);
+    marks(0);
+    f_needed_len -= 20;
+    full_reads = 0;
+    marks(1);
+    CHECK_EQ(full_reads, 2);
+
+    /* LOG.STA can not be read: no marks, and later again */
+    marks(0);
+    f_needed_len = 0;
+    blocks = host_heap_blocks;
+    fail_sta = 1;
+    marks(1);
+    CHECK_STR(mark("SM9XYZ"), "");
+    CHECK(!needed_is_indexed());
+    run(12000);
+    CHECK(needed_is_indexed());
+    CHECK_STR(mark("DL9XYZ"), "? ");
+    marks(0);
+    CHECK_EQ(host_heap_blocks, blocks);
+
+    /* a longer file than a window; the numbers past the table's end */
+    f_sta_len = 0;
+    for (uint32_t i = 0; i < 3000; i++)
+        sta(i % 2 ? 8 : 9, LOTW, i > 2990 ? CONFIRMED : SENT);
+    memset(f_sta + 20000, 'x', 20000);  /* and a hole in it */
+    f_needed_len = 0;
+    marks(1);
+    run(50);
+    CHECK_STR(mark("ON9XYZ"), "");
+    CHECK_STR(mark("OH9XYZ"), "");
+    marks(0);
+    logged("PA1ABC", 0, 3000, 0, 0);    /* the table grows; what it had stays */
+    sta(3000, LOTW, CONFIRMED);
+    logged("LA1ABC", 0, NC_STA_IDS + 5u, 0, 0);
+    sta(NC_STA_IDS + 5u, LOTW, CONFIRMED);
+    f_needed_len = 0;
+    warnings = 0;
+    marks(1);
+    run(50);
+    CHECK_STR(mark("LA9XYZ"), "? ");
+    CHECK_STR(mark("PA9XYZ"), "");
+    CHECK_STR(mark("ON9XYZ"), "");
+    CHECK_EQ(warnings, 1);
+    marks(0);
+    CHECK_EQ(host_heap_blocks, blocks);
+    CHECK_EQ(host_heap_full, 0);
+}
+
 int main(void)
 {
     test_first();
@@ -622,6 +800,7 @@ int main(void)
     test_many_edits();
     test_big();
     test_awards();
+    test_confirmed();
     CHECK(!needed_is_on());
     return check_done("test_needed_card");
 }

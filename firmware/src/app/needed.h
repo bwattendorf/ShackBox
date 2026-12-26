@@ -65,9 +65,13 @@ struct needed_extra {
     const char *park;         /* their POTA reference, or NULL */
     const char *summit;       /* their SOTA reference, or NULL */
     const char *iota;         /* "NA-001", or NULL */
-    uint16_t dxcc;            /* ADIF entity, 0 = not resolved (the caller may fill it from the awards table) */
+    uint16_t dxcc;            /* ADIF entity, 0 = not known: worked out from the call (dxcc.h) */
     int wanted;              /* 1 the operator marked this a wanted call */
 };
+
+/* needed_result.flag, after the engine's SBX_FLAG_*: the call's likely entity
+ * would be a new one, but it does not tell it surely ("E?") */
+#define NEEDED_FLAG_MAYBE_ENTITY 100
 
 /* How to draw the mark at the row's left edge. NEVER colour alone: the
  * letter(s) and the shape tell every flag apart in grey-scale. */
@@ -95,7 +99,7 @@ struct needed_result {
     uint32_t more;  /* how many further awards also flag this station */
     uint32_t maybe; /* when the state is a guess: how many candidate states would be new */
     int reason;     /* the SBX_REASON_* for the "-" (0 when the top flag counts) */
-    char letter[6]; /* the letter(s) to draw, NUL-terminated: "E", "Eb", "S", "S?", "?", "-", "" */
+    char letter[6]; /* the letter(s) to draw, NUL-terminated: "E", "Eb", "E?", "S", "S?", "?", "-", "" */
     int shape;      /* enum needed_shape */
     int colour;     /* enum needed_colour */
 };
@@ -235,6 +239,8 @@ uint32_t needed_store_max_bytes(void);
 void needed_index_begin(uint32_t log_id);
 /* Fold one logged contact (one ADIF record, @n bytes ending <EOR>). */
 void needed_index_add_adif(const char *adif, int n);
+/* The same, confirmed by the SBX_QSL_* in @qsl as well as by its own fields. */
+void needed_index_add_qsl(const char *adif, int n, int qsl);
 /* The index is complete: the store is good, the marks show. */
 void needed_index_done(void);
 /* Not good any more, or given up half way (a card error, another card): no

@@ -110,6 +110,100 @@ static void shot(struct needed_result *r, char *tag, int cap)
     snprintf(tag, cap, "%s/%s", r->letter[0] ? r->letter : "(blank)", sh);
 }
 
+/* one contact into a store being built or a good one */
+static void log1(const char *call, const char *grid, const char *more)
+{
+    char b[300];
+    int n = sprintf(b, "<CALL:%u>%s<QSO_DATE:8>20250601<TIME_ON:6>120000<BAND:3>20M<MODE:3>FT8<GRIDSQUARE:%u>%s%s<EOR>",
+                    (unsigned)strlen(call), call, (unsigned)strlen(grid), grid, more);
+
+    needed_index_add_adif(b, n);
+}
+
+/* logged now, the index being good */
+static void log1w(const char *call, const char *more)
+{
+    char b[200];
+    int n = sprintf(b, "<CALL:%u>%s<QSO_DATE:8>20250601<TIME_ON:6>120000<BAND:3>20M<MODE:3>FT8%s<EOR>",
+                    (unsigned)strlen(call), call, more);
+
+    needed_after_save(b, n);
+}
+
+static const char *mark(const char *call, const char *grid)
+{
+    static char m[8];
+    struct needed_extra x;
+
+    memset(&x, 0, sizeof x);
+    x.grid = grid;
+    needed_mark(call, "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &x, m, sizeof m);
+    return m;
+}
+
+/* (m) nobody gives the entity, neither for the station heard nor in the
+ *     log: both are looked up by the call, by one rule (dxcc.h) */
+static void from_the_call(void)
+{
+    const uint32_t dxcc = 1u << SBX_NA_DXCC_MIXED, waz = 1u << SBX_NA_WAZ,
+                   wac = (2u << SBX_NA_WAC_SAT) - (1u << SBX_NA_WAC_PHONE);
+    struct needed_result r;
+    char buf[600];
+
+    needed_set_on(1, dxcc);
+    needed_index_begin(0);
+    needed_index_done();
+    CHECK_STR(mark("DL1ABC", 0), "E ");
+    CHECK_STR(mark("DL1ABC/P", 0), "E ");
+    CHECK_STR(mark("DL1ABC/MM", 0), "- ");      /* at sea counts for no entity */
+    CHECK_STR(mark("KH6ABC", 0), "E? ");        /* likely Hawaii */
+    CHECK_STR(mark("KH6ABC", "BL11"), "E ");
+    needed_flag("KH6ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, NULL, &r);
+    CHECK_EQ(r.flag, NEEDED_FLAG_MAYBE_ENTITY);
+    CHECK_EQ(r.shape, NEEDED_SHAPE_HOLLOW);
+    CHECK_EQ(needed_sound(1, r.flag, "KH6ABC", 0, 5000000), NEEDED_SOUND_NONE);
+    CHECK(needed_line("KH6ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, NULL, 0, buf, sizeof buf) > 0);
+    CHECK_STR(buf, "maybe a new entity");
+    CHECK(needed_line("KH6ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, NULL, 1, buf, sizeof buf) > 0);
+    CHECK((uint8_t)buf[0] == 0xE6);
+    needed_detail_text("KH6ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, NULL, 0, buf, sizeof buf);
+    CHECK_STR(buf, "E DXCC Mixed: the call alone does not tell\n");
+    CHECK_STR(mark("QA1ABC", 0), "");
+
+    /* logged without DXCC=: worked all the same */
+    needed_index_begin(0);
+    log1("DL2ABC", "", "");
+    log1("KH6ABC", "", "<LOTW_QSL_RCVD:1>Y");
+    log1("SM5ABC", "", "<DXCC:3>221");          /* the record's word: Denmark */
+    needed_index_done();
+    CHECK_STR(mark("DL1ABC", 0), "? ");
+    CHECK_STR(mark("OZ1ABC", 0), "? ");
+    CHECK_STR(mark("SM5XYZ", 0), "E ");
+    /* one that may have been Hawaii or the USA: neither is "new", nor confirmed */
+    CHECK_STR(mark("KH6XYZ", "BL11"), "? ");
+    CHECK_STR(mark("W1ABC", 0), "? ");
+    CHECK_STR(mark("KH6XYZ", 0), "");
+
+    /* zones and continents the same way */
+    needed_set_awards(waz);
+    CHECK_STR(mark("DL1ABC", 0), "? ");         /* 14 */
+    CHECK_STR(mark("JA1ABC", 0), "Z ");
+    CHECK_STR(mark("VE3ABC", 0), "? ");         /* 4: the American may have been there */
+    CHECK_STR(mark("W1ABC", 0), "");            /* its zone is not known */
+    CHECK_STR(mark("KH6XYZ", "BL11"), "? ");
+    log1w("W1XYZ", "<DXCC:3>202");              /* Puerto Rico, says the record: zone 8 */
+    CHECK_STR(mark("KP4XYZ", "FK68"), "? ");
+    CHECK_STR(mark("HI8ABC", 0), "? ");
+    needed_set_awards(wac);
+    CHECK_STR(mark("JA1ABC", 0), "Z ");
+    CHECK_STR(mark("F1ABC", 0), "? ");
+    log1("JA2ABC", "", "");                     /* (no store being built: nothing) */
+    CHECK_STR(mark("JA1ABC", 0), "Z ");
+    log1w("JA2ABC", "");
+    CHECK_STR(mark("JA1ABC", 0), "? ");
+    needed_set_on(0, 0);
+}
+
 int main(void)
 {
     char adif[256];
@@ -306,7 +400,7 @@ int main(void)
 
         memset(&none, 0, sizeof none);
         needed_set_awards(1u << SBX_NA_DXCC_MIXED);
-        needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &none, &r);
+        needed_flag("QA1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &none, &r);  /* (no country has Q) */
         CHECK(r.on && r.letter[0] == 0);
         CHECK_EQ(r.reason, SBX_REASON_NOT_THIS_UNIT);
         needed_set_awards(0xFFFFFFFFu);
@@ -426,6 +520,9 @@ int main(void)
         CHECK(w > 0);
         CHECK(strstr(buf, "new entity") != NULL);
     }
+
+    from_the_call();
+    needed_set_on(1, mask);
 
     /* (l) AWARDS.TXT round-trips the mask */
     {

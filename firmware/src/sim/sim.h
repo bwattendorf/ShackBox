@@ -51,6 +51,7 @@ int sim_fit(void);
 int sim_fit_all(void);                  /* fit.c: every object, for a flat card-app screen */
 /* "fit text" too: a text cut off, by its own box or the one it is in */
 int sim_fit_text(void);
+void sim_fit_dots(void);                 /* "fit dots": the texts cut with dots */
 /* the script's "cptexts [SHOT]" (cp_texts.c): every message of the code
  * plug's, as long as it gets, in a note's box and on the CODE PLUG page
  * (open it first), each checked with sim_fit_text; with SHOT, a picture of

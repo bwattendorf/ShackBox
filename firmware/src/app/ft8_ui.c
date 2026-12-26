@@ -16,6 +16,7 @@
 #include "page_mem.h"
 #include "popup.h"
 #include "needed.h"
+#include "needed_who.h"
 #include "qso_log.h"
 #include "qso_entry.h"
 #include "qso_needed.h"
@@ -887,7 +888,7 @@ void ft8_ui_update(void)
             sel_row = r;
     if (f.sel && sel_row < 0 && seq - f.sel >= (uint32_t)rows())
         f.sel = 0;                      /* gone off the bottom */
-    if (seq == f.seq_shown && sel_row == f.sel_shown && needed_gen() == f.marks_shown)
+    if (seq == f.seq_shown && sel_row == f.sel_shown && needed_gen() == f.marks_shown && !needed_who_due())
         return;
     f.marks_shown = needed_gen();
     f.seq_shown = seq;
@@ -931,11 +932,12 @@ void ft8_ui_update(void)
         lv_snprintf(t, sizeof t, "%+d", l.snr_db);
         lv_label_set_text(f.snr[r], t);
         if (have_call) {                  /* a NEEDED mark before the call (needed.h) */
-            char mk[8], sg[5], disp[FT8_CALL_MAX + 9];
+            char mk[8], sg[5], us[3], disp[FT8_CALL_MAX + 9];
             struct needed_extra nx;
             memset(&nx, 0, sizeof nx);
             if (!ft8_msg_grid(l.text, sg))
                 nx.grid = sg;
+            needed_who(&nx, call, us);
             const char *amode = l.mode == FT8_M_FT4 ? "FT4" : l.mode == FT8_M_JT65 ? "JT65" : "FT8";
             /* the band it was heard on; the dial moved in the slot: not known, no mark */
             const char *band = l.dial_hz ? qso_needed_band(l.dial_hz + l.hz) : NULL;

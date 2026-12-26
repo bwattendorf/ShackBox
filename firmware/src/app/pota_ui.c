@@ -10,6 +10,7 @@
 #include "lang.h"
 #include "menu_ui.h"
 #include "needed.h"
+#include "needed_who.h"
 #include "popup.h"
 #include "pota.h"
 #include "pota_card.h"
@@ -723,13 +724,18 @@ static void draw_hunter(int64_t now)
         ui_tile_style(u.row[r], i == u.sel ? UI_TILE_CYAN : UI_TILE_NORMAL);
         lv_obj_set_style_radius(u.row[r], 3, 0);
         {                                 /* a NEEDED mark before the spot's call (needed.h) */
-            char mk[8], disp[POTA_CALL_MAX + 9];
+            char mk[8], us[3], disp[POTA_CALL_MAX + 9];
             struct needed_extra nx;
             memset(&nx, 0, sizeof nx);
+            needed_who(&nx, s->call, us);
             if (st.prog == POTA_PROG_SOTA)
                 nx.summit = s->ref;
             else
                 nx.park = s->ref;
+            if (s->state[0]) {              /* the park's, and it is there */
+                nx.state = s->state;
+                nx.state_sure = 1;
+            }
             needed_mark(s->call, qso_needed_band(s->hz), s->mode[0] ? s->mode : "SSB",
                         NULL, NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
             lv_snprintf(disp, sizeof disp, "%s%s", mk, s->call);

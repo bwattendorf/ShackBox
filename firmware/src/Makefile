@@ -151,7 +151,9 @@ APP_SRC += app/web_mic.c
 # "is this station needed?" flags (app/needed.c, docs/cloud/b4-log-needed.md):
 # the award-rules glue every list asks. Receive/display only; nothing keys
 # or touches the network (the store lives in heap only while flags are ON).
-APP_SRC += app/needed.c
+APP_SRC += app/needed.c app/needed_who.c
+# a call's DXCC entity (app/dxcc.c; the table: tools/mkdxcc.py)
+APP_SRC += app/dxcc.c app/dxcc_tab.c
 # the needed flags' card owner (app/needed_card.c): loads/rebuilds
 # BOOK\NEEDED.BIN on the remote task; receive/display only
 APP_SRC += app/needed_card.c
@@ -707,6 +709,12 @@ TESTS += web_mic
 # store as "not indexed", the memory freed when off, the sound rules, and
 # the English and Japanese text for every reason. No library: it says so.
 TESTS += needed
+# test_dxcc: a call's entity, zone and continent (app/dxcc.c), and where it says it is not sure
+TESTS += dxcc
+export TEST_SRC_dxcc := app/dxcc.c app/dxcc_tab.c -fsanitize=address,undefined -fno-sanitize-recover=all
+# test_needed_who: the state and entity from the saved online records (app/needed_who.c)
+TESTS += needed_who
+export TEST_SRC_needed_who := app/dxcc.c app/dxcc_tab.c -I../../crates/shackbox-ffi/include
 # test_needed_card: the card owner (app/needed_card.c) over a fake card -- a
 # re-logged and a deleted contact rebuilt into the store (newest revision,
 # deletion left out), NEEDED.BIN saved then loaded, a stale store rebuilt.
@@ -1024,11 +1032,13 @@ TESTS += kit_station
 export TEST_SRC_kit_station := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iapps/kit -Idrivers apps/kit/kit_station.c app/stn_guard.c
 # test_stn_card: the one station look-up (app/stn_card.c, app/stn_cp.c) on a
 # card image, with the library's readers from its PC build: LOOKUP.BIN and
-# the code plug, a golden one and, when it has been made, one of 100,000
-# made-up people: cargo run --release -p codeplug --example big_people --
-# $(OUT)/test/people100k.bin 100000.
+# the code plug, a golden one and one of 100,000 made-up people, made here
+# the first time (11 MB, some seconds; a PC without cargo does without).
 STN_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_cp_person_by_call' && echo $(SBX_MODES_HOST_LIB)))
 TESTS += stn_card
+BIG_PEOPLE = $(if $(STN_HOST_LIB),$(if $(filter stn_card,$(TESTS)),big=$(abspath $(OUT)/test/people100k.bin); \
+    [ -s $$big ] || ! command -v cargo > /dev/null || { cargo run -q --release --manifest-path ../../Cargo.toml \
+    -p codeplug --example big_people -- $$big.new 100000 && mv $$big.new $$big; } || true,:),:)
 export TEST_SRC_stn_card := $(if $(STN_HOST_LIB),app/stn_look.c app/stn_cp.c app/maiden.c app/prefix.c app/prefix_tab.c \
     app/prefix_name.c app/hs_pos.c app/hs_core.c app/world_st.c app/timeset.c app/qso_resolve.c -DSTN_CODEPLUG \
     -DSTN_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" -DSTN_BIG_DIR="$(abspath $(OUT)/test)" \
@@ -1097,9 +1107,9 @@ export TEST_SRC_awards_app := -Iapps/awards \
     $(if $(AWARDS_HOST_LIB),apps/awards/awards_work.c app/qso_resolve.c $(AWARDS_HOST_LIB) -lpthread -ldl,-DAWARDS_NO_LIB)
 # the needed-flags module links the award-rules engine (sbx_needed_*)
 NEEDED_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_needed_evaluate' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_needed := -I../../crates/shackbox-ffi/include \
+export TEST_SRC_needed := -I../../crates/shackbox-ffi/include app/dxcc.c app/dxcc_tab.c \
     $(if $(NEEDED_HOST_LIB),$(NEEDED_HOST_LIB) -lpthread -ldl,-DNEEDED_NO_LIB)
-export TEST_SRC_needed_card := -I../../crates/shackbox-ffi/include app/qso_resolve.c \
+export TEST_SRC_needed_card := -I../../crates/shackbox-ffi/include app/qso_resolve.c app/dxcc.c app/dxcc_tab.c \
     $(if $(NEEDED_HOST_LIB),$(NEEDED_HOST_LIB) -lpthread -ldl,-DNEEDED_NO_LIB)
 # test_qso_needed: the entry card asks the needed engine for the record it will save
 TESTS += qso_needed
@@ -1385,6 +1395,7 @@ export TEST_SRC_tx_open := $(addprefix -U,$(TX_SWITCHES)) drivers/tx_guard.c
 
 test:
 	@mkdir -p $(OUT)/test
+	@$(BIG_PEOPLE)
 	@# rt NAME COMMAND: run it; ended badly with no failure of its own in its
 	@# results (a crash, a Python error) counts as one failure
 	@rt() { n=$$1; shift; o=$$("$$@"); s=$$?; printf '%s\n' "$$o"; [ $$s -eq 0 ] \

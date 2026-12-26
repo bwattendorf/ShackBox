@@ -258,3 +258,30 @@ int sim_fit_all(void)
     printf("fit: %d faults\n", faults);
     return faults;
 }
+
+/* "fit dots": the visible texts too long for their label, ended by dots */
+static int dots(lv_obj_t *o)
+{
+    int n = 0;
+
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN))
+        return 0;
+    if (lv_obj_check_type(o, &lv_label_class) && lv_label_get_long_mode(o) == LV_LABEL_LONG_DOT) {
+        const char *t = lv_label_get_text(o);
+        size_t l = strlen(t);
+
+        if (l >= 3 && !strcmp(t + l - 3, "...")) {
+            printf("dots: \"%s\"\n", t);
+            n++;
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+        n += dots(lv_obj_get_child(o, (int32_t)i));
+    return n;
+}
+
+void sim_fit_dots(void)
+{
+    lv_obj_update_layout(lv_layer_top());
+    printf("dots: %d texts cut\n", dots(lv_layer_top()));
+}

@@ -13,6 +13,7 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "dxcc.h"        /* dxcc_tab_id: the store was built with this table */
 #include "errors.h"
 #include "fat.h"
 #include "heap_room.h"
@@ -21,7 +22,9 @@
 #include "qso_resolve.h"
 #include "qso_time.h"    /* qso_time_now: the UTC for a decode's date */
 #include "remote.h"      /* ic705_dir: 0 no card */
-#include "sd_paths.h"    /* SDP_BOOK, BOOK_LOG_FILE, BOOK_NEEDED_FILE, BOOK_AWARDS_FILE */
+#include "sd_paths.h"    /* SDP_BOOK, BOOK_LOG_FILE, BOOK_STA_FILE, BOOK_NEEDED_FILE, BOOK_AWARDS_FILE */
+#include "shackbox_awards.h"     /* SBX_QSL_* */
+#include "shackbox_logj.h"       /* a line of LOG.STA */
 #include "settings.h"    /* settings_get: the "Needed marks" switch */
 
 uint32_t crc32(const void *data, uint32_t n);   /* lib.c */
@@ -33,6 +36,9 @@ uint32_t crc32(const void *data, uint32_t n);   /* lib.c */
 #endif
 #ifndef NC_IDS_MAX
 #define NC_IDS_MAX 16384u
+#endif
+#ifndef NC_STA_IDS
+#define NC_STA_IDS 131072u              /* contact numbers LOG.STA's confirmations are kept for: 2 bits each */
 #endif
 #define RETRY_MS   10000u               /* after a card error or no heap; doubled up to RETRY_MAX */
 #define RETRY_MAX  600000u
@@ -49,7 +55,17 @@ static volatile uint32_t g_awards = ALL_AWARDS;     /* as picked, or as AWARDS.T
 static volatile uint32_t g_awards_seq;  /* a pick: counts */
 
 /* ---- the remote task's ---- */
-enum job { J_NONE, J_IDS, J_FOLD, J_TAIL };
+/* a rebuild: LOG.STA, then the log twice; the news: the log's, then LOG.STA's */
+enum job { J_NONE, J_STA, J_IDS, J_FOLD, J_TAIL, J_STATAIL };
+
+/* after the store's own bytes in NEEDED.BIN */
+struct nb_tail {
+    uint32_t magic;                     /* NB_MAGIC */
+    uint32_t sta, sta_sum;              /* how far into LOG.STA it goes, and log_sum() there */
+    uint32_t dxcc;                      /* dxcc_tab_id: the entities it was built with */
+    uint32_t crc;                       /* of what is before it */
+};
+#define NB_MAGIC 0x3154424Eu            /* "NBT1" */
 
 static struct {
     uint32_t dir;                       /* ic705_dir as last seen */
@@ -66,6 +82,10 @@ static struct {
     uint32_t nslots;
     int good;                           /* the store answers for the log up to @covered */
     uint32_t covered;                   /* the end of the last whole record folded in */
+    uint32_t sta_size, sta_at;          /* LOG.STA's size, and the start of its first line not read */
+    uint8_t *conf;                      /* a rebuild's: CONF_* a contact number, from LOG.STA; 0 none yet */
+    uint32_t conf_n;                    /* the numbers it has room for */
+    int conf_lost;                      /* a confirmation it had no room for */
     uint32_t written;                   /* qso_log's count as last seen */
     int grown;                          /* the log has more than that */
     uint32_t grown_at;
@@ -100,8 +120,12 @@ static void job_end(void)
         vPortFree(c.win);
     if (c.slots)
         vPortFree(c.slots);
+    if (c.conf)
+        vPortFree(c.conf);
     c.win = 0;
     c.slots = 0;
+    c.conf = 0;
+    c.conf_n = 0;
     c.job = J_NONE;
 }
 
@@ -123,8 +147,9 @@ static int rd_log(void *user, uint32_t off, uint8_t *dst, uint32_t n)
     return fat_read_at(&c.rd, off, dst, n);
 }
 
-/* A check value of the log's last bytes before @end: the same log, longer,
- * still has it; another log does not. 0 ok. */
+/* A check value of the last bytes before @end of the file open in c.rd (the
+ * log, LOG.STA): the same file, longer, still has it; another one does not.
+ * 0 ok. */
 static int log_sum(uint32_t end, uint32_t *sum)
 {
     uint32_t from = end > SUM_BYTES ? end - SUM_BYTES : 0, at = from & ~511u, n = c.rd.size - at;
@@ -146,24 +171,55 @@ static int log_sum(uint32_t end, uint32_t *sum)
     return r;
 }
 
+/* a file of ours opened in c.rd: 0, E_NOFILE (@size 0) or the card's error */
+static int open_file(const char *name, uint32_t *size)
+{
+    uint32_t dir, cl;
+    int r = sdp_find(SDP_BOOK, name, &dir, &cl, size);
+
+    if (r)
+        cl = *size = 0;
+    fat_reader_open(&c.rd, cl, *size);
+    return r;
+}
+
+/* the log opened: 0, E_NOFILE (none yet: nothing worked) or the card's error */
+static int open_log(void)
+{
+    return open_file(BOOK_LOG_FILE, &c.size);
+}
+
 /* NEEDED.BIN into the store: 1 if it was built from this log (c.covered is
  * how far), 0 if there is none, or it is not this log's */
 static int load_store(void)
 {
     uint32_t dir, cl, size, room, end = 0, sum = 0, want;
+    struct nb_tail t;
     uint8_t *b;
     int ok;
 
-    if (sdp_find(SDP_BOOK, BOOK_NEEDED_FILE, &dir, &cl, &size) || !size || size > needed_store_max_bytes())
+    if (sdp_find(SDP_BOOK, BOOK_NEEDED_FILE, &dir, &cl, &size) || size <= sizeof t ||
+        size > needed_store_max_bytes() + sizeof t)
         return 0;
     room = (size + 511u) & ~511u;       /* fat_load reads whole sectors */
     if (!(b = take(room)))
         return 0;
-    ok = !fat_load(cl, size, b, room) && needed_store_read(b, size, &end, &sum);
+    ok = !fat_load(cl, size, b, room);
+    size -= sizeof t;
+    memcpy(&t, b + size, sizeof t);
+    ok = ok && t.magic == NB_MAGIC && t.crc == crc32(&t, sizeof t - 4u) && t.dxcc == dxcc_tab_id &&
+         needed_store_read(b, size, &end, &sum);
     vPortFree(b);
     if (!ok || log_sum(end, &want) || sum != want)
         return 0;
+    if ((ok = open_file(BOOK_STA_FILE, &c.sta_size)) && ok != E_NOFILE)
+        return 0;
+    ok = !log_sum(t.sta, &want) && want == t.sta_sum;
+    open_log();
+    if (!ok)
+        return 0;
     c.covered = end;
+    c.sta_at = t.sta;
     return 1;
 }
 
@@ -195,22 +251,28 @@ static int put_file(const char *name, const uint8_t *b, uint32_t n)
 /* the store to NEEDED.BIN, with how far into the log it goes */
 static void save_store(void)
 {
-    uint32_t dir, cl, size, sum, cap = needed_store_max_bytes();
+    uint32_t size, sum, cap = needed_store_max_bytes();
+    struct nb_tail t = { NB_MAGIC, c.sta_at, 0, dxcc_tab_id, 0 };
     uint8_t *b;
     int n, r;
 
     c.saved_try = now_ms();             /* not at once again, whatever comes of it */
-    if ((r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size))) {
+    if ((r = open_file(BOOK_LOG_FILE, &size))) {
         if (r == E_NOFILE)
             c.unsaved = 0;              /* no log: an empty store needs no file */
         return;
     }
-    fat_reader_open(&c.rd, cl, size);
-    if (log_sum(c.covered, &sum) || !(b = take(cap)))
+    if (log_sum(c.covered, &sum))
         return;
+    if (((r = open_file(BOOK_STA_FILE, &size)) && r != E_NOFILE) || log_sum(c.sta_at, &t.sta_sum) ||
+        !(b = take(cap + sizeof t)))
+        return;
+    t.crc = crc32(&t, sizeof t - 4u);
     needed_store_stamp(c.covered, sum);
     n = needed_store_save(b, cap);
-    if (n > 0 && !put_file(BOOK_NEEDED_FILE, b, (uint32_t)n))
+    if (n > 0)
+        memcpy(b + n, &t, sizeof t);
+    if (n > 0 && !put_file(BOOK_NEEDED_FILE, b, (uint32_t)n + sizeof t))
         c.unsaved = 0;
     vPortFree(b);
 }
@@ -277,27 +339,102 @@ static int start_pass(enum job j, uint32_t from)
     return 0;
 }
 
-/* the whole log again, from its start (c.rd open, c.size its size) */
+/* ---- LOG.STA: which contacts are confirmed ---- */
+
+#define CONF_LOTW 1u
+#define CONF_EQSL 2u
+
+/* the table of confirmations made, or larger, for contact @id: 1 byte for 4 */
+static void conf_room(uint32_t id)
+{
+    uint32_t n = c.conf_n ? c.conf_n : 1024u;
+    uint8_t *b;
+
+    while (n <= id)
+        n *= 2u;
+    if (!(b = take(n / 4u)))
+        return;
+    memset(b, 0, n / 4u);
+    if (c.conf) {
+        memcpy(b, c.conf, c.conf_n / 4u);
+        vPortFree(c.conf);
+    }
+    c.conf = b;
+    c.conf_n = n;
+}
+
+/* A line of it: 1 if it says a contact is confirmed by a service that an
+ * award here reads. While rebuilding it is noted for the contact: the last
+ * line of a contact and a service is the one that stands (status.rs). */
+static int sta_line(const uint8_t *s, uint32_t n)
+{
+    uint32_t id, bit;
+    int service, state;
+
+    if (n < 8 || sbx_logj_status_parse(s, n, &id, 0, &service, &state, 0) || (service != 0 && service != 3))
+        return 0;
+    bit = service ? CONF_EQSL : CONF_LOTW;
+    if (c.job == J_STA) {
+        if (state == 5 && id >= c.conf_n && id < NC_STA_IDS)
+            conf_room(id);
+        if (id < c.conf_n) {
+            uint8_t *b = &c.conf[id / 4u], m = (uint8_t)(bit << (id % 4u * 2u));
+
+            *b = state == 5 ? *b | m : *b & (uint8_t)~m;
+        } else if (state == 5) {
+            c.conf_lost = 1;
+        }
+    }
+    return state == 5;
+}
+
+/* A window of LOG.STA from c.sta_at on: 1 more, 0 done, <0 the card. A line
+ * cut short at the end of the file waits for its rest. */
+static int sta_step(int *confirmed)
+{
+    uint32_t at = c.sta_at & ~511u, n = c.sta_size - at, i, from;
+    int r;
+
+    if (c.sta_at >= c.sta_size)
+        return 0;
+    if (n > WIN)
+        n = WIN;
+    if ((r = fat_read_at(&c.rd, at, c.win, n)))
+        return r < 0 ? r : -1;
+    for (i = from = c.sta_at - at; i < n; i++)
+        if (c.win[i] == '\n') {
+            *confirmed |= sta_line(c.win + from, i - from);
+            from = i + 1u;
+        }
+    if (from == c.sta_at - at && n == WIN)
+        from = n;                       /* no line is this long: damaged, on to the next */
+    if (from == c.sta_at - at)
+        return 0;
+    c.sta_at = at + from;
+    return c.sta_at < c.sta_size;
+}
+
+static int start_ids(void)
+{
+    int r = open_log();
+
+    c.nslots = NC_IDS_MIN;
+    return r ? r : start_pass(J_IDS, 0);
+}
+
+/* the whole log again, from its start, LOG.STA first */
 static void start_rebuild(void)
 {
     int r;
 
-    c.nslots = NC_IDS_MIN;
-    if ((r = start_pass(J_IDS, 0)))
+    job_end();
+    c.sta_at = 0;
+    c.conf_lost = 0;
+    r = open_file(BOOK_STA_FILE, &c.sta_size);
+    if (r && r != E_NOFILE)
+        give_up(BOOK_STA_FILE, error_name(r));
+    else if ((r = c.sta_size ? start_pass(J_STA, 0) : start_ids()))
         give_up(BOOK_LOG_FILE, error_name(r));
-}
-
-/* the log opened: 0, E_NOFILE (none yet: nothing worked) or the card's error */
-static int open_log(void)
-{
-    uint32_t dir, cl, size;
-    int r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size);
-
-    if (r)
-        cl = size = 0;
-    fat_reader_open(&c.rd, cl, size);
-    c.size = size;
-    return r;
 }
 
 static void now_good(void)
@@ -324,13 +461,13 @@ static void start(void)
         now_good();
         c.unsaved = 0;
         LOGI("%s loaded", BOOK_NEEDED_FILE);
-        c.grown = c.covered < c.size;   /* logged since it was saved */
+        c.grown = c.covered < c.size || c.sta_at < c.sta_size;  /* logged since it was saved */
         c.grown_at = now_ms();
         return;
     }
     if (!c.size) {                      /* no contact yet */
         needed_index_begin(0);
-        c.covered = 0;
+        c.covered = c.sta_at = 0;
         c.unsaved = 0;
         now_good();
         return;
@@ -341,8 +478,21 @@ static void start(void)
 /* a rebuild's record: the newest revision, not deleted */
 static void fold(const uint8_t *rec, uint32_t n, void *user)
 {
+    uint32_t id, rev, m = 0;
+    int del;
+
     (void)user;
-    needed_index_add_adif((const char *)rec, (int)n);
+    if (c.conf_n && qso_rec_id(rec, n, &id, &rev, &del) && id < c.conf_n)
+        m = c.conf[id / 4u] >> (id % 4u * 2u);
+    needed_index_add_qsl((const char *)rec, (int)n, (m & CONF_LOTW ? SBX_QSL_LOTW : 0) | (m & CONF_EQSL ? SBX_QSL_EQSL : 0));
+}
+
+/* only a rebuild forgets a contact, or finds the one a confirmation is of */
+static void want_redo(void)
+{
+    if (!c.redo)
+        c.redo_first = now_ms();
+    c.redo = 1;
 }
 
 /* a record new in the log. A new contact, or an edited one as it is now, is
@@ -354,9 +504,7 @@ static void tail_rec(const uint8_t *rec, uint32_t n, void *user)
 
     (void)user;
     if (qso_rec_id(rec, n, &id, &rev, &del) && (rev || del)) {
-        if (!c.redo)
-            c.redo_first = now_ms();
-        c.redo = 1;
+        want_redo();
     } else {
         del = 0;
     }
@@ -364,11 +512,37 @@ static void tail_rec(const uint8_t *rec, uint32_t n, void *user)
         needed_after_save((const char *)rec, (int)n);
 }
 
+/* LOG.STA's turn */
+static void step_sta(void)
+{
+    int confirmed = 0, r = sta_step(&confirmed);
+
+    if (confirmed && c.job == J_STATAIL)
+        want_redo();
+    if (r < 0) {
+        give_up(BOOK_STA_FILE, "the card could not be read");
+    } else if (!r && c.job == J_STA) {
+        if (c.conf_lost)
+            LOGW("%s: no room for all its confirmations: some contacts stay not confirmed", BOOK_STA_FILE);
+        if ((r = start_ids()))
+            give_up(BOOK_LOG_FILE, error_name(r));
+    } else if (!r) {
+        c.unsaved = 1;
+        job_end();
+    }
+}
+
 static void step(void)
 {
     static const enum qso_rpass what[] = { [J_IDS] = QSO_R_REVISED, [J_FOLD] = QSO_R_EMIT, [J_TAIL] = QSO_R_ALL };
     uint32_t full;
-    int r = qso_rslv_step(&c.rs, 0, rd_log, c.size, c.win, WIN, c.slots, c.nslots, what[c.job],
+    int r;
+
+    if (c.job == J_STA || c.job == J_STATAIL) {
+        step_sta();
+        return;
+    }
+    r = qso_rslv_step(&c.rs, 0, rd_log, c.size, c.win, WIN, c.slots, c.nslots, what[c.job],
                           c.job == J_TAIL ? tail_rec : fold, 0);
 
     if (r < 0) {
@@ -395,6 +569,14 @@ static void step(void)
     if (c.rs.flag & QSO_R_BIG)
         LOGW("%s: a record of more than %u bytes left out", BOOK_LOG_FILE, WIN - 516u);
     c.covered = qso_rslv_end(&c.rs);
+    if (c.job == J_TAIL) {              /* then what LOG.STA has more */
+        if ((r = open_file(BOOK_STA_FILE, &c.sta_size)) && r != E_NOFILE)
+            give_up(BOOK_STA_FILE, error_name(r));
+        else if (c.sta_size < c.sta_at)
+            want_redo();                /* another file: all of it again */
+        c.job = c.job ? J_STATAIL : J_NONE;
+        return;
+    }
     if (c.job == J_FOLD) {
         now_good();
         if ((full = needed_store_full()))
@@ -439,10 +621,7 @@ static void turn(uint32_t now)
         if (now - c.grown_at < REDO_MS && now - c.redo_first < REDO_MAX)
             return;
         c.redo = 0;
-        if ((r = open_log()))
-            give_up(BOOK_LOG_FILE, error_name(r));
-        else
-            start_rebuild();            /* the marks stay up as they are until it is done */
+        start_rebuild();                /* the marks stay up as they are until it is done */
         return;
     }
     if (c.unsaved && now - c.grown_at >= SAVE_MS && now - c.saved_try >= SAVE_MS)

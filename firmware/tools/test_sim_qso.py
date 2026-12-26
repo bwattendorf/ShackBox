@@ -59,6 +59,12 @@ else:
         out = r.stdout + r.stderr
         check('qso: call="K1ABC"' in out, "RX HISTORY LOG, a repeater's: the call is not on the card")
         check('path="Repeater"' in out, "RX HISTORY LOG: a call through a repeater is not logged so")
+        # a long call with its needed mark is not cut in the list
+        r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/history_long.txt")], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        out = r.stdout + r.stderr
+        check("dots: 0 texts cut" in out, "RX HISTORY: a long call is cut:\n" +
+              "\n".join(re.findall(r"dots: .*", out)))
         # the FT8 LOG at 73: a finished contact offered on the card, mode FT8
         r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_ft8.txt")], cwd=REPO,
                            capture_output=True, text=True, timeout=120)

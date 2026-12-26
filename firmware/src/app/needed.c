@@ -26,11 +26,14 @@
 
 #include "FreeRTOS.h"
 #include "semphr.h"
+#include "dxcc.h"
 #include "heap_room.h"
 
 /* small helpers defined below, declared here so they may be used earlier */
 static unsigned long nd_dec(const char *s);
 static void nd_copy(char *d, const char *s, int cap);
+struct adif_bufs;
+static void add_all(void *store, struct adif_bufs *b, sbx_needed_contact *c);
 
 /* ---------- the store ---------- */
 
@@ -57,6 +60,7 @@ static int32_t g_home_lat, g_home_lon, g_here_lat, g_here_lon;
 /* the UTC now a decode happens: a contact must carry a valid date/time or
  * the rules reject it as unusable. The radio sets it from its clock; a
  * sensible default lets flags work before the clock is set. */
+static uint8_t g_zones;      /* bit n: the store being filled has all zones of dxcc_zones() entity n */
 static uint32_t g_now_date = 20240101u, g_now_time = 120000u;
 
 /* the remote task's: until the screen's one answer is done */
@@ -229,6 +233,7 @@ void needed_index_drop(void)
 int needed_store_read(const uint8_t *bytes, uint32_t len, uint32_t *log_id, uint32_t *log_sum)
 {
     needed_index_drop();                /* the screen lets go of it: read in place */
+    g_zones = 0;
     if (!g_work || sbx_needed_load(g_work, bytes, len) != 1)
         return 0;
     *log_id = sbx_needed_log_id(g_work);
@@ -278,6 +283,7 @@ void needed_index_begin(uint32_t log_id)
         g_build = g_work;
     }
     sbx_needed_set_log_id(g_build, log_id);
+    g_zones = 0;
 }
 
 /* ---------- ADIF -> a contact the rules understand ---------- */
@@ -290,6 +296,8 @@ struct adif_bufs {
     char vucc[24];
     uint16_t dxcc;
     uint8_t cqz, ituz, qsl;
+    char cont[3];
+    struct dxcc_info may; /* the likely entity, when the call does not tell it surely; dxcc 0: none */
     uint32_t freq_hz;
     uint32_t date, time; /* QSO_DATE YYYYMMDD, TIME_ON HHMMSS */
 };
@@ -412,6 +420,7 @@ static int adif_parse(const char *rec, int n, struct adif_bufs *b)
         b->cqz = (uint8_t)nd_dec(tmp);
     if (adif_field(rec, n, "ITUZ", tmp, sizeof tmp))
         b->ituz = (uint8_t)nd_dec(tmp);
+    adif_field(rec, n, "CONT", b->cont, sizeof b->cont);
     if (adif_field(rec, n, "LOTW_QSL_RCVD", tmp, sizeof tmp) && yes(tmp))
         b->qsl |= SBX_QSL_LOTW;
     if (adif_field(rec, n, "QSL_RCVD", tmp, sizeof tmp) && yes(tmp))
@@ -427,6 +436,31 @@ static unsigned long nd_dec(const char *s)
     while (*s >= '0' && *s <= '9')
         v = v * 10 + (unsigned long)(*s++ - '0');
     return v;
+}
+
+/* The entity, zone and continent @b does not have, from its call: the same
+ * rule for a station heard and for a contact in the log, so the two agree.
+ * What the record or the caller says goes before what the call says. */
+static void place(struct adif_bufs *b)
+{
+    struct dxcc_info i;
+    int known = dxcc_of(b->call, b->grid, &i);
+
+    if (!b->dxcc && known) {
+        if (!i.sure) {
+            b->may = i;
+            return;
+        }
+        b->dxcc = i.dxcc;
+    }
+    if (!b->dxcc)
+        return;
+    if (!known || i.dxcc != b->dxcc)
+        dxcc_about(b->dxcc, i.cont, &i.cq);
+    if (!b->cqz)
+        b->cqz = i.cq;
+    if (!b->cont[0])
+        memcpy(b->cont, i.cont, sizeof b->cont);
 }
 
 static const char *nz(const char *s) { return (s && s[0]) ? s : 0; }
@@ -457,17 +491,55 @@ static void fill_contact(sbx_needed_contact *c, const struct adif_bufs *b)
     c->home_known = g_home_known;
     c->home_lat_e6 = g_home_lat;
     c->home_lon_e6 = g_home_lon;
+    memcpy(c->cont, b->cont, sizeof c->cont);
 }
 
-void needed_index_add_adif(const char *adif, int n)
+/* One logged contact into @store. What its call does not tell surely is
+ * worked too, but not confirmed: "new" is not said of what may have been
+ * worked. An unsure entity counts for the likely one, and for the USA with
+ * an American call; a contact of an entity in several zones, without its
+ * own, for all of them. */
+static void add_all(void *store, struct adif_bufs *b, sbx_needed_contact *c)
+{
+    uint64_t zones;
+    int k;
+
+    place(b);
+    fill_contact(c, b);
+    sbx_needed_add(store, c);
+    c->qso.qsl = 0;
+    if (b->may.dxcc) {
+        c->qso.dxcc = b->may.dxcc;
+        c->qso.cqz = b->may.cq;
+        memcpy(c->cont, b->may.cont, sizeof c->cont);
+        sbx_needed_add(store, c);
+        if (b->may.us && b->may.dxcc != DXCC_USA) {
+            c->qso.dxcc = DXCC_USA;
+            c->qso.cqz = 0;
+            sbx_needed_add(store, c);
+        }
+    }
+    if (!c->qso.cqz && (zones = dxcc_zones(c->qso.dxcc, &k)) && !(g_zones & (1u << k))) {
+        g_zones |= (uint8_t)(1u << k);
+        c->qso.dxcc = 0;
+        c->cont[0] = 0;
+        for (c->qso.cqz = 1; c->qso.cqz <= 40; c->qso.cqz++)
+            if (zones >> c->qso.cqz & 1)
+                sbx_needed_add(store, c);
+    }
+}
+
+void needed_index_add_qsl(const char *adif, int n, int qsl)
 {
     struct adif_bufs b;
     sbx_needed_contact c;
     if (!g_build || !adif_parse(adif, n, &b))
         return;
-    fill_contact(&c, &b);
-    sbx_needed_add(g_build, &c);        /* not the screen's yet: no lock */
+    b.qsl |= (uint8_t)qsl;
+    add_all(g_build, &b, &c);           /* not the screen's yet: no lock */
 }
+
+void needed_index_add_adif(const char *adif, int n) { needed_index_add_qsl(adif, n, 0); }
 
 void needed_index_done(void)
 {
@@ -493,10 +565,9 @@ void needed_after_save(const char *adif, int n)
 
     if (!needed_is_indexed() || !adif_parse(adif, n, &b))
         return;
-    fill_contact(&c, &b);
     if (!wr_lock())
         return;
-    sbx_needed_add(g_work, &c);
+    add_all(g_work, &b, &c);
     changed();
     unlock();
 }
@@ -549,6 +620,7 @@ static void cand_contact(sbx_needed_contact *c, struct adif_bufs *b,
         if (p)
             nd_copy(b->prop, p, sizeof b->prop);
     }
+    place(b);
     fill_contact(c, b);
 }
 
@@ -730,6 +802,13 @@ static void render(struct needed_result *o, sbx_needed_contact *c,
         o->shape = NEEDED_SHAPE_HOLLOW;
         o->colour = NEEDED_COL_GREY;
         break;
+    case NEEDED_FLAG_MAYBE_ENTITY:
+        o->letter[0] = 'E';
+        o->letter[1] = '?';
+        o->letter[2] = 0;
+        o->shape = NEEDED_SHAPE_HOLLOW;
+        o->colour = NEEDED_COL_GREY;
+        break;
     case SBX_FLAG_WORKED_NOT_CONFIRMED:
         o->letter[0] = '?';
         o->letter[1] = 0;
@@ -756,6 +835,10 @@ static void render(struct needed_result *o, sbx_needed_contact *c,
     }
 }
 
+/* DXCC, WAC and WAZ */
+#define ENTITY_MASK ((2u << SBX_NA_DXCC_5BAND) - 1u | (1u << SBX_NA_WAZ) | \
+                     ((2u << SBX_NA_WAC_SAT) - (1u << SBX_NA_WAC_PHONE)))
+
 /* locked, on and indexed */
 static void answer(const char *call, const char *band, const char *mode,
                    const char *submode, int path, const struct needed_extra *extra,
@@ -771,6 +854,20 @@ static void answer(const char *call, const char *band, const char *mode,
         int wanted = (extra && extra->wanted) ? 1 : 0;
         if (sbx_needed_evaluate(g_work, &c, g_mask, sure, maybe_states, wanted, &flag, &more, &maybe) != 0)
             return;
+    }
+    /* the call tells only the likely entity: a guess, after all that is sure */
+    if (b.may.dxcc && (flag == SBX_FLAG_NONE || flag == SBX_FLAG_WORKED_NOT_CONFIRMED)) {
+        sbx_needed_contact g = c;
+        uint32_t f = 0, m, y;
+
+        g.qso.dxcc = b.may.dxcc;
+        g.qso.cqz = b.may.cq;
+        memcpy(g.cont, b.may.cont, sizeof g.cont);
+        if (!sbx_needed_evaluate(g_work, &g, g_mask & ENTITY_MASK, 1, 0, 0, &f, &m, &y) &&
+            (f == SBX_FLAG_NEW_ENTITY || f == SBX_FLAG_NEW_ZONE)) {
+            flag = NEEDED_FLAG_MAYBE_ENTITY;
+            more = maybe = 0;
+        }
     }
     out->on = 1;
     out->flag = flag;
@@ -946,7 +1043,10 @@ int needed_detail_text(const char *call, const char *band, const char *mode,
         w = app(out, w, cap, needed_award_name(a, lang));
         w = app(out, w, cap, ": ");
         int r = sbx_needed_classify(&c, a, 0);
-        if (r != SBX_REASON_NONE) {
+        if (r == SBX_REASON_NOT_THIS_UNIT && !c.qso.dxcc && (1u << a) & ENTITY_MASK) {
+            w = app(out, w, cap, lang ? "\xe5\x91\xbc\xe5\x87\xba\xe7\xac\xa6\xe5\x8f\xb7\xe3\x81\xa0\xe3\x81\x91\xe3\x81\xa7\xe3\x81\xaf\xe4\xb8\x8d\xe6\x98\x8e" /* 呼出符号だけでは不明 */
+                                      : "the call alone does not tell");
+        } else if (r != SBX_REASON_NONE) {
             w = app(out, w, cap, reason_str(r, lang));
         } else {
             int st = sbx_needed_status(g_work, &c, a);
@@ -1006,6 +1106,9 @@ int needed_line(const char *call, const char *band, const char *mode,
         break;
     case SBX_FLAG_MAYBE_STATE:
         w = app(out, w, cap, lang ? "\xe6\x96\xb0\xe8\xa6\x8f\xe5\xb7\x9e\xe3\x81\x8b\xe3\x82\x82" /* 新規州かも */ : "maybe a new state");
+        break;
+    case NEEDED_FLAG_MAYBE_ENTITY:
+        w = app(out, w, cap, lang ? "\xe6\x96\xb0\xe8\xa6\x8f\xe3\x82\xa8\xe3\x83\xb3\xe3\x83\x86\xe3\x82\xa3\xe3\x83\x86\xe3\x82\xa3\xe3\x81\x8b\xe3\x82\x82" /* 新規エンティティかも */ : "maybe a new entity");
         break;
     case SBX_FLAG_WORKED_NOT_CONFIRMED:
         w = app(out, w, cap, status_str(SBX_STATUS_WORKED_NOT_CONFIRMED, lang));
@@ -1257,6 +1360,7 @@ int needed_store_save(uint8_t *o, uint32_t cap) { (void)o; (void)cap; return -1;
 uint32_t needed_store_max_bytes(void) { return 0; }
 void needed_index_begin(uint32_t id) { (void)id; }
 void needed_index_add_adif(const char *a, int n) { (void)a; (void)n; }
+void needed_index_add_qsl(const char *a, int n, int q) { (void)a; (void)n; (void)q; }
 void needed_index_done(void) {}
 void needed_after_save(const char *a, int n) { (void)a; (void)n; }
 void needed_index_drop(void) {}

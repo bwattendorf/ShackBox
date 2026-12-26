@@ -9,6 +9,7 @@
  * The flags read ON here so the pictures show the feature; on a radio the
  * operator turns "needed flags" on in SET (OFF by default). */
 #include "needed.h"
+#include "shackbox_logj.h"
 
 #include <string.h>
 
@@ -45,6 +46,13 @@ void needed_flag(const char *call, const char *band, const char *mode, const cha
         out->shape = NEEDED_SHAPE_NONE;
         out->colour = NEEDED_COL_GREY;
         out->reason = path == NEEDED_PATH_REPEATER ? SBX_REASON_VIA_REPEATER : SBX_REASON_VIA_LINK;
+        return;
+    }
+    if (!strncmp(call, "KH6", 3)) {     /* the real one asks dxcc.c: likely Hawaii */
+        strcpy(out->letter, "E?");
+        out->flag = NEEDED_FLAG_MAYBE_ENTITY;
+        out->shape = NEEDED_SHAPE_HOLLOW;
+        out->colour = NEEDED_COL_GREY;
         return;
     }
     h = call_hash(call) % 6u;
@@ -137,6 +145,7 @@ int needed_store_save(uint8_t *o, uint32_t cap) { (void)o; (void)cap; return -1;
 uint32_t needed_store_max_bytes(void) { return 0; }
 void needed_index_begin(uint32_t id) { (void)id; }
 void needed_index_add_adif(const char *a, int n) { (void)a; (void)n; }
+void needed_index_add_qsl(const char *a, int n, int q) { (void)a; (void)n; (void)q; }
 void needed_index_done(void) {}
 void needed_after_save(const char *a, int n) { (void)a; (void)n; }
 void needed_index_drop(void) {}
@@ -144,3 +153,11 @@ uint32_t needed_gen(void) { return 0; }
 int needed_store_read(const uint8_t *b, uint32_t n, uint32_t *id, uint32_t *sum) { (void)b; (void)n; (void)id; (void)sum; return 0; }
 void needed_store_stamp(uint32_t id, uint32_t sum) { (void)id; (void)sum; }
 uint32_t needed_store_full(void) { return 0; }
+
+/* BOOK\LOG.STA's lines (needed_card.c): none in the simulator */
+int sbx_logj_status_parse(const uint8_t *line, uint32_t len, uint32_t *id, uint32_t *rev, int *service, int *state,
+                          uint32_t *yyyymmdd)
+{
+    (void)line; (void)len; (void)id; (void)rev; (void)service; (void)state; (void)yyyymmdd;
+    return -1;
+}

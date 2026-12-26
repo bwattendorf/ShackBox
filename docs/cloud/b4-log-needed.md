@@ -43,12 +43,27 @@ are out of date.
   and a second store of 38 kB (without room for that the marks are blank
   until it is done). Nothing but the mutex when off.
 
-**Open:** nothing on the radio fills `needed_extra.dxcc`, the state or the
-zone, and `LOG.ADI`'s records carry no `DXCC`, so new entities, states and
-zones are never marked; prefixes, grids, parks and summits are. It needs a
-compact entity table (about 45 kB from `CTY.CSV`) read by the card owner.
-Confirmations kept in `LOG.STA` are not read either: `?` goes away only with
-`LOTW_QSL_RCVD` in `LOG.ADI`. No marks in the card apps (CW skimmer).
+- **Entity, zone, continent** (`dxcc.c`, `dxcc_tab.c` made by
+  `firmware/tools/mkdxcc.py` from the Country Files' `cty.csv`, MIT, without
+  its whole calls: 11.5 kB of flash). One look-up for the station heard and
+  for a logged contact without `DXCC`. An unsure entity: `E?` at most; in the
+  log it counts as worked for the likely entity (and the USA for an American
+  call), never as confirmed. A contact in an entity of several zones, zone not
+  known: all of them count as worked. So "new" is said too seldom, not falsely.
+- **State** (`needed_who.c`): the saved online record through `stn_ask()`
+  (one question a call a minute, only for calls it could help), or the POTA
+  spot's `locationDesc` when the park is in one state.
+- **LOG.STA**: read before the log in a rebuild; 2 bits a contact number
+  (32 kB at most, for 131,072 contacts; nothing without a confirmation in
+  it). The last line of a contact and service stands. A new confirmation asks
+  for one rebuild like an edit; other lines do not. `NEEDED.BIN` has 20 bytes
+  after the store: how far into LOG.STA, its check value, and the entity
+  table it was built with; a `NEEDED.BIN` without them is rebuilt.
+
+**Open:** no marks in the card apps (CW skimmer). An IOTA number is never
+known for a station heard. A confirmation is not tied to the contact's
+revision. The entity table is as old as the firmware: `mkdxcc.py` with a new
+`cty.csv` makes a new one, and the store is then rebuilt by itself.
 
 ## Session 3 (continuation, 2026-12-25): the marks, settings, page and sound
 

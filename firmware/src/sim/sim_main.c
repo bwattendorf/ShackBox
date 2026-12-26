@@ -485,6 +485,10 @@ int sim_command(char *line)
         sim_fit_text();
         return 0;
     }
+    if (same_text(argv[0], "fit") && argc == 2 && same_text(argv[1], "dots")) {
+        sim_fit_dots();
+        return 0;
+    }
     if (same_text(argv[0], "cptexts") && argc <= 2) {
         sim_cp_texts(argc == 2 ? argv[1] : 0);
         return 0;

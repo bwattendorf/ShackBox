@@ -38,6 +38,8 @@ pub struct SbxNeededContact {
     pub home_lat_e6: i32,
     pub home_lon_e6: i32,
     pub home_known: c_int,
+    /// Their continent, "EU" (WAC); empty when not known.
+    pub cont: [c_char; 3],
 }
 
 /// # Safety
@@ -47,6 +49,9 @@ unsafe fn build<'a>(c: *const SbxNeededContact, q: &'a mut AwardQso) -> Option<C
     let c = unsafe { c.as_ref()? };
     // SAFETY: the QSO's pointers are the caller's NUL-terminated strings.
     *q = unsafe { to_qso(&c.qso) };
+    if c.cont[0] != 0 && c.cont[1] != 0 {
+        q.cont.set_upper(&[c.cont[0] as u8, c.cont[1] as u8]);
+    }
     let here = if c.here_known != 0 {
         Loc::at(c.here_lat_e6, c.here_lon_e6)
     } else {
