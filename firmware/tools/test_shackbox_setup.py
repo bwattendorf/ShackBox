@@ -550,7 +550,7 @@ def main():
         shack = {p.relative_to(card).as_posix() for p in (card / "SHACKBOX").rglob("*")} | {"SHACKBOX"}
         ok(shack == {f for f in S.CARD_FOLDERS if f.startswith("SHACKBOX")}
            and all((card / f).is_dir() and not any((card / f).iterdir()) for f in S.CARD_FOLDERS
-                   if f not in ("SHACKBOX", "SHACKBOX/LOGS")),
+                   if f not in ("SHACKBOX", "SHACKBOX/LOGS", "SHACKBOX/CONFIG")),
            "every folder the radio uses made, empty, nothing else in \\SHACKBOX: %s" % sorted(shack))
         ok("made %d folder(s)" % len(S.CARD_FOLDERS) in out, "the folders made are said")
         listed = [ln.strip() for ln in (HERE / "card_folders.txt").read_text().splitlines()

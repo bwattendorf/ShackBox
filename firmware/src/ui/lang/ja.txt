@@ -3270,6 +3270,8 @@ AWARD_NOMEM=トラッカー用メモリ不足
 # LOG app (apps/log): the one logbook, newest first
 NAV_DIGI_LOG=ログ
 NAV_DIGI_LOG_WHAT=一つのログを新しい順に。検索・書き出し（カードアプリ）
+NAV_DIGI_LOGSEND=ログ送信
+NAV_DIGI_LOGSEND_WHAT=LoTW証明書を読み込みログに署名（カードアプリ）
 LOGBK_READING=ログを読み込み中...
 LOGBK_EMPTY=まだ交信がありません
 LOGBK_NOMEM=メモリ不足

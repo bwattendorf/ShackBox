@@ -19,7 +19,7 @@
 #include "log.h"
 #include "sd_paths.h"
 
-#define CS_DIR    "TQ8"
+#define CS_DIR    SDP_D_TQ8             /* \SHACKBOX\CONFIG\TQ8 (sd_paths.h) */
 #define CS_ZCAP   2048u                 /* an aligned scratch; a sealed key and a Cn.CRT both fit */
 #define CS_DATE   0x5D97                /* a file date without a clock (as awards_card.c) */
 

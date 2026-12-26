@@ -3266,6 +3266,10 @@ AWARD_NOMEM=Not enough memory for the tracker
 # menu's (base); LOG_* are the app's own (apps.txt).
 NAV_DIGI_LOG=LOG
 NAV_DIGI_LOG_WHAT=the one logbook, newest first; search and export (card app)
+# LOG SEND app (apps/logsend): load the ham's own LoTW certificate onto the
+# radio, sealed under a passphrase. Receive only; it never transmits.
+NAV_DIGI_LOGSEND=LOG SEND
+NAV_DIGI_LOGSEND_WHAT=load your LoTW certificate to sign the log (card app)
 LOGBK_READING=Reading the log...
 LOGBK_EMPTY=No contacts yet
 LOGBK_NOMEM=Not enough memory

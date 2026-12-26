@@ -503,7 +503,7 @@ static void find_card_files(void)
 
     u.n_files = 0;
     scan_dir(0);                                        /* the card's top folder */
-    if (fat_find_in(0, "SHACKBOX", 1, &cl, &sz) == 0)
+    if (fat_find_in(0, SDP_NEW_HOME, 1, &cl, &sz) == 0) /* \SHACKBOX */
         scan_dir(cl);
     if (sdp_new_dir(SDP_CONFIG, &cl) == 0)              /* \SHACKBOX\CONFIG */
         scan_dir(cl);
@@ -1071,8 +1071,7 @@ void logsend_ui_demo(int kind)
     memcpy(u.load.p12, good, sizeof good);
     u.load.p12_len = sizeof good - 1;
     if (kind == 2) {
-        u.load.from_card = 1;
-        strcpy(u.load.card_name, "Q0ABCL~1.P12");
+        u.load.from_card = 1;           /* a card file (its name is set by the real finder) */
         look_file();                    /* -> the password keyboard (step 3) */
         return;
     }

@@ -176,7 +176,7 @@ static void back_on_its_row(void)
     CHECK_EQ(menu_nav_back(P_WEATHER), P_DIGI);
     CHECK_EQ(menu_nav_back_row(P_JS8), 36);     /* and JS8's */
     CHECK_EQ(menu_nav_back(P_JS8), P_DIGI);
-    CHECK_EQ(menu_nav_back_row(P_CODEPLUG), 61);        /* after the card apps: CODE PLUG's */
+    CHECK_EQ(menu_nav_back_row(P_CODEPLUG), 62);        /* after the card apps (+1 for LOG SEND): CODE PLUG's */
     CHECK_EQ(menu_nav_back(P_CODEPLUG), P_DIGI);
     CHECK_EQ(menu_nav_digi_page(P_CODEPLUG), 3);        /* the tools page */
     CHECK_EQ(menu_digi_tiles[3][6], P_WWV);             /* WWV sits before it on the tools page */
@@ -200,7 +200,9 @@ static void back_on_its_row(void)
 
     CHECK_EQ(menu_nav_back(P_ALE), P_DIGI);         /* ALE: a card app, a tile of DIGITAL */
     CHECK_EQ(menu_nav_back(P_LOGBOOK), P_DIGI);     /* LOG: the logbook, a card app */
-    CHECK_EQ(MENU_DIGI_N, 63);
+    CHECK_EQ(menu_nav_back(P_LOGSEND), P_DIGI);     /* LOG SEND: the certificate manager, a card app */
+    CHECK_EQ(menu_nav_digi_page(P_LOGSEND), 6);     /* with LOG and AWARDS: the operating row */
+    CHECK_EQ(MENU_DIGI_N, 64);
     CHECK_EQ(menu_nav_back_row(P_DSC), 51);     /* DSC's, the marine DSC card app */
     CHECK_EQ(menu_nav_back(P_DSC), P_DIGI);
     CHECK_EQ(menu_nav_digi_page(P_DSC), 4);

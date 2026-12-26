@@ -2302,6 +2302,8 @@ enum str_id {
     STR_NAV_DIGI_AWARDS_WHAT,
     STR_NAV_DIGI_LOG,
     STR_NAV_DIGI_LOG_WHAT,
+    STR_NAV_DIGI_LOGSEND,
+    STR_NAV_DIGI_LOGSEND_WHAT,
     STR_NAV_DIGI_MESSAGES,
     STR_NAV_DIGI_MESSAGES_WHAT,
     STR_NAV_DIGI_NETS,
@@ -3345,7 +3347,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2438
+#define STR_N_BASE 2440
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5645,6 +5647,8 @@ enum str_id {
 #define STR_NAV_DIGI_AWARDS_WHAT_EN "DXCC, WAS, VUCC, POTA, SOTA from your log (card app)"
 #define STR_NAV_DIGI_LOG_EN "LOG"
 #define STR_NAV_DIGI_LOG_WHAT_EN "the one logbook, newest first; search and export (card app)"
+#define STR_NAV_DIGI_LOGSEND_EN "LOG SEND"
+#define STR_NAV_DIGI_LOGSEND_WHAT_EN "load your LoTW certificate to sign the log (card app)"
 #define STR_NAV_DIGI_MESSAGES_EN "MESSAGES"
 #define STR_NAV_DIGI_MESSAGES_WHAT_EN "Radiogram and ICS-213 forms"
 #define STR_NAV_DIGI_NETS_EN "NETS"
@@ -8982,6 +8986,8 @@ static const char *const lang_key_names[STR_N] = {
     "NAV_DIGI_AWARDS_WHAT",
     "NAV_DIGI_LOG",
     "NAV_DIGI_LOG_WHAT",
+    "NAV_DIGI_LOGSEND",
+    "NAV_DIGI_LOGSEND_WHAT",
     "NAV_DIGI_MESSAGES",
     "NAV_DIGI_MESSAGES_WHAT",
     "NAV_DIGI_NETS",
