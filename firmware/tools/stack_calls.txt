@@ -57,6 +57,8 @@ scanner.c:line_end: radio_can_tune
 ~8chirp_if6covers: radio_can_tune
 ~4pota8parkfile: park_read
 ~8codeplug6reader: cp_read
+qso_rslv_feed: =qso_rslv_feed:5                 # the one logbook's winning contacts (qso_resolve.h)
+qso_resolve.c:stream: =qso_rslv_scan_stream:2 =qso_rslv_feed_stream:2 =qso_rslv_feed_stream:8
 ~JournalReader5drain: =sbx_logj_read:6
 # (each reader gives sbx_logj_read its own: only qso_save_adif's saves)
 qso_save_adif/~JournalReader5drain: =sbx_logj_read:6@qso_save_adif
