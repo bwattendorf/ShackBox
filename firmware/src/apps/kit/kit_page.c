@@ -10,6 +10,7 @@
 #include "gps.h"
 #include "handover.h"
 #include "keys.h"
+#include "kit_guard.h"
 #include "kit_launch.h"
 #include "kit_page.h"
 #include "kit_radio.h"
@@ -40,6 +41,8 @@ static struct {
 static struct rx_clock utc;             /* the status bar's clock, the gui task's */
 static volatile int card_done;          /* the settings, the theme and the language read */
 static uint32_t start_utc;
+static uint32_t gps_ms;                 /* when utc was last the GPS's ... */
+static int gps_heard;                   /* ... if it ever was */
 
 /* ------------------------------------------------------------ the notes */
 
@@ -70,7 +73,12 @@ static int local_minutes(uint32_t now)
     uint64_t ms;
     int m;
 
-    if (rx_clock_ms(&utc, &gps, now, &ms) == RX_T_NONE)
+    m = rx_clock_ms(&utc, &gps, now, &ms);      /* ten times a second (status) */
+    if (m == RX_T_GPS) {
+        gps_ms = now;
+        gps_heard = 1;
+    }
+    if (m == RX_T_NONE)
         return -1;
     m = (int)(ms / 60000u % 1440u);
     return ((m + tz_clock_offset_q() * 15) % 1440 + 1440) % 1440;
@@ -162,6 +170,23 @@ static int page_utc(uint32_t *date, uint32_t *time)
     *date = (uint32_t)(tm.year * 10000 + tm.month * 100 + tm.day);
     *time = (uint32_t)(tm.hh * 10000 + tm.mm * 100 + tm.ss);
     return 1;
+}
+
+enum kit_date_src kit_date(struct kit_date *out)
+{
+    uint32_t now = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+    uint64_t ms = 0;
+    struct timeset_tm tm;
+    enum kit_date_src src = kit_date_good(rx_clock_ms(&utc, &gps, now, &ms), gps_heard ? now - gps_ms : UINT32_MAX);
+
+    memset(out, 0, sizeof *out);
+    if (!ms)
+        return KIT_DATE_NONE;
+    timeset_civil((uint32_t)(ms / 1000), &tm);
+    out->y = (uint16_t)tm.year;
+    out->m = (uint8_t)tm.month;
+    out->d = (uint8_t)tm.day;
+    return src;
 }
 
 static void start(void)
