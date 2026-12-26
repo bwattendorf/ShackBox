@@ -30,6 +30,16 @@ static char title_text[40];
 static int opened;                      /* popups so far */
 static uint8_t is_open, kind_now, web_enter_ok;     /* for the web keyboard (ui_entry_web_*) */
 static uint8_t secret;                  /* a radio-only passphrase: masked, never mirrored */
+static uint8_t ent_closing;             /* ENT is closing the popup: its @done still needs the text */
+
+/* Zero the typed text (and the one '_'-slot byte past it) so a radio-only
+ * passphrase (B5.7) never lingers in this module's static buffer. Safe for a
+ * plain entry too. */
+static void wipe_text(void)
+{
+    lib_memset(text, 0, sizeof text);
+    len = 0;
+}
 
 static void show(void)
 {
@@ -56,7 +66,14 @@ static void show(void)
 
 static void closed(void)
 {
-    is_open = web_enter_ok = secret = 0;
+    /* On ENT, press() keeps the text for its @done callback and wipes it
+     * itself right after; on every OTHER way out -- the return key, a touch
+     * outside, EXIT (radio_ui.c), a popup replaced under it -- a radio-only
+     * passphrase is wiped from RAM here and now (B5.7). */
+    if (secret && !ent_closing)
+        wipe_text();
+    secret = 0;
+    is_open = web_enter_ok = 0;         /* the web-ENT mark is cleared at every close */
     done_cb = 0;
     watch_cb = 0;
     title_lbl = 0;
@@ -93,11 +110,16 @@ static void press(int k)
 {
     if (k == '\n') {                    /* ENT: the text, and closed */
         void (*cb)(const char *) = done_cb;
+        int was_secret = secret;
 
         text[len] = 0;
+        ent_closing = 1;                /* closed() leaves the text for @cb */
         ui_popup_close();               /* done_cb cleared by closed() */
+        ent_closing = 0;
         if (cb)
             cb(text);
+        if (was_secret)                 /* the passphrase is wiped once @cb has copied/sealed it (B5.7) */
+            wipe_text();
         return;
     }
     if (k == '\b') {
@@ -252,6 +274,7 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
                    void (*done)(const char *text))
 {
     secret = 0;
+    web_enter_ok = 0;                   /* the web-ENT mark is cleared at every open */
     open_core(title, kind, initial, max, done);
 }
 

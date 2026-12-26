@@ -24,4 +24,13 @@ int logsend_ui_back(void);              /* EXIT: 1 if a screen of its own closed
 /* the console's "logsend": one line of what is loaded (receive only) */
 void logsend_ui_status(char *out, int size);
 
+#if SIM
+/* simulator only (never in a radio build): inject a made-up candidate file to
+ * screenshot the deeper LOAD screens without a card or web server.
+ *   kind 0: a good .p12 -> straight to CONFIRM (step 4)
+ *   kind 1: a .tq6       -> the "not the right file" screen (step 2)
+ *   kind 2: a good .p12 from the card -> the password keyboard (step 3) */
+void logsend_ui_demo(int kind);
+#endif
+
 #endif /* LOGSEND_UI_H */

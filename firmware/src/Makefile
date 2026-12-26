@@ -782,6 +782,10 @@ export TEST_SRC_cert_flow := app/cert_flow.c app/cert_logic.c
 # test_cert_store: the on-card certificate store policy (add, replace, remove)
 TESTS += cert_store
 export TEST_SRC_cert_store := app/cert_store.c
+# test_logsend_load: the LOG SEND load session wipes every secret on each way
+# out, and reads a .p12's fields into a store record (apps/logsend/logsend_load.c)
+TESTS += logsend_load
+export TEST_SRC_logsend_load := apps/logsend/logsend_load.c app/cert_logic.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net

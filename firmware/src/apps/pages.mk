@@ -172,6 +172,7 @@ WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 # no decoder task, no transmit, nothing sent to a service (the log upload is a
 # separate app). The gui task (logsend_ui_*) is the default page_calls.
 LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
+                apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c \
                 app/cert_store.c app/cert_store_card.c app/cert_logic.c app/cert_flow.c \
                 app/cert_recv.c
 

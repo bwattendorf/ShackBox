@@ -20,6 +20,17 @@ static int cmd_logsend(int argc, char **argv)
 {
     char line[160];
 
+#if SIM
+    /* simulator only: drive the deeper LOAD screens for the screenshots.
+     * Never built into a radio image (it would inject a made-up certificate). */
+    if (argc == 2 && same_text(argv[0], "demo")) {
+        char c0 = argv[1][0];
+        int kind = c0 == 'b' ? 1 : c0 == 'c' ? 2 : c0 == 'w' ? 3 : c0 == 'l' ? 4 :
+                   c0 == 's' ? 5 : c0 == 'h' ? 6 : c0 == 'f' ? 7 : c0 == 'd' ? 8 : 0;
+        logsend_ui_demo(kind);
+        return CMD_OK;
+    }
+#endif
     (void)argv;
     if (argc)
         return CMD_USAGE;
