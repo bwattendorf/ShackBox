@@ -15,11 +15,16 @@ int sbx_p25_step(uint32_t now, int net, uint8_t *out, int cap)
 int sbx_p25_on_packet(uint32_t now, const uint8_t *p, int n, struct sbx_hsn_event *ev)
 {
     (void)now; (void)p; (void)n;
-    if (ev) { ev->kind = SBX_HSN_JUNK; ev->source = 0; ev->dest = 0; ev->group = 0; ev->end = 0; }
+    if (ev) *ev = (struct sbx_hsn_event){ .kind = SBX_HSN_JUNK, .crypt = -1, .slot = -1 };
     return SBX_HSN_JUNK;
 }
 int sbx_p25_state(void) { return SBX_HSN_OFF; }
 int sbx_p25_why(void) { return SBX_HSN_WHY_NONE; }
+int sbx_p25_send_proven(void) { return 0; }
+int sbx_p25_build(int slot, const uint8_t *voice, uint32_t source, uint32_t tg, uint8_t *out, int cap)
+{
+    (void)slot; (void)voice; (void)source; (void)tg; (void)out; (void)cap; return 0;
+}
 void sbx_p25_counters(struct sbx_hsn_counters *out)
 {
     if (out) { out->connects = 0; out->keepalives = 0; out->losses = 0; }
@@ -35,11 +40,13 @@ int sbx_nxdn_step(uint32_t now, int net, uint8_t *out, int cap)
 int sbx_nxdn_on_packet(uint32_t now, const uint8_t *p, int n, struct sbx_hsn_event *ev)
 {
     (void)now; (void)p; (void)n;
-    if (ev) { ev->kind = SBX_HSN_JUNK; ev->source = 0; ev->dest = 0; ev->group = 0; ev->end = 0; }
+    if (ev) *ev = (struct sbx_hsn_event){ .kind = SBX_HSN_JUNK, .crypt = -1, .slot = -1 };
     return SBX_HSN_JUNK;
 }
 int sbx_nxdn_state(void) { return SBX_HSN_OFF; }
 int sbx_nxdn_why(void) { return SBX_HSN_WHY_NONE; }
+int sbx_nxdn_voice_known(void) { return 0; }
+int sbx_nxdn_set_layout(const struct sbx_nxdn_layout *l) { (void)l; return 0; }
 void sbx_nxdn_counters(struct sbx_hsn_counters *out)
 {
     if (out) { out->connects = 0; out->keepalives = 0; out->losses = 0; }
