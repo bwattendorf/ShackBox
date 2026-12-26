@@ -1,0 +1,11 @@
+# the main screen's LOG key (FUNCTION > LOG, radio_ui.c): the entry card
+# opened filled from the radio now. FM, so the LOG tile is on the third row.
+radio 146520000 FM
+wait 800
+ui key FUNCTION
+wait 600
+ui touch 63 226
+wait 600
+qso page
+shot qso_funckey.png
+qso close
