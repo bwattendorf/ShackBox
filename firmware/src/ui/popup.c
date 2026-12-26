@@ -12,8 +12,10 @@ struct level {
     lv_obj_t *ret;                      /* its return key */
     ui_popup_closed_cb closed;
     struct level *under;                /* the popup under it, 0 for the first */
+    int id;                             /* ui_popup_id() */
 };
 static struct level *top;               /* the open popup, 0 when none; as many as are pushed */
+static int ids;                         /* popups so far */
 
 static void on_dim_click(lv_event_t *e)
 {
@@ -104,6 +106,8 @@ lv_obj_t *ui_popup_push(int x, int y, int w, int h, const char *title, ui_popup_
     l->ret = ret;
     l->closed = closed;
     l->under = top;
+    ids = ids < 0x7FFFFFFF ? ids + 1 : 1;
+    l->id = ids;
     top = l;
     return card;
 }
@@ -129,6 +133,34 @@ void ui_popup_close_all(void)
 {
     while (top)
         ui_popup_close();
+}
+
+int ui_popup_id(void)
+{
+    return top ? top->id : 0;
+}
+
+bool ui_popup_has(int id)
+{
+    for (struct level *l = top; l; l = l->under)
+        if (l->id == id)
+            return true;
+    return false;
+}
+
+void ui_popup_close_id(int id)
+{
+    struct level **at = &top, *l;
+
+    while (*at && (*at)->id != id)
+        at = &(*at)->under;
+    l = *at;
+    if (!l)
+        return;
+    *at = l->under;                     /* out from between the others .. */
+    l->under = top;
+    top = l;
+    ui_popup_close();                   /* .. and closed as the top one: the others as they were */
 }
 
 void ui_popup_place_return(int x, int y, int w, int h)

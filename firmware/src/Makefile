@@ -416,7 +416,7 @@ $(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
 # The LOG key's callbacks and its card's (apps/kit/kit_qso.c), which LVGL
 # calls by pointers: the deepest of them on top of the gui task's deepest
-JS8_CARD := on_log,on_save,on_call,note_gone,card_closed
+JS8_CARD := on_log,on_save,on_call,note_gone,log_watch
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(call sbx_lib,JS8) -Wl,--no-warn-mismatch $(LDLIBS)
 # What it lends must hold the largest speed's receiver and the JSC dictionary

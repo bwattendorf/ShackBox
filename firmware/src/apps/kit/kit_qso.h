@@ -4,8 +4,13 @@
  * outside and EXIT close it and keep nothing. SAVE hands the contact to the
  * one whole-radio logbook through kit_out_qso (kit_launch.h) and shows how
  * many are logged this session, or that the log is full. It keys nothing and
- * changes no transmit path, and will not open while the app is transmitting
- * (kit_qso_set_busy). The gui task. */
+ * changes no transmit path.
+ *
+ * It never lies over an app's STOP key: while the radio transmits
+ * (radio_tx.on, whoever keyed it) or the app says it is about to
+ * (kit_qso_set_busy) it does not open, and an open card or call entry shuts
+ * at once when either starts, nothing kept; a note says why. Only its own
+ * popup is shut, never another one. The gui task. */
 #ifndef KIT_QSO_H
 #define KIT_QSO_H
 
@@ -16,9 +21,10 @@
 void kit_qso_log(const char *call, const char *mode, const char *submode,
                  const char *rst_sent, const char *rst_rcvd);
 
-/* An app that transmits registers a predicate that is 1 while it is sending;
- * the card then refuses to open (a note instead), so the LOG key never
- * covers the moment a stop key is needed. Receive-only apps need not call it. */
+/* An app's own word for "sending", for what radio_tx.on does not show: 1
+ * while a message is queued or asked for and not on the air yet. The LOG key
+ * looks at radio_tx.on by itself, so an app without such a state need not
+ * call it. */
 void kit_qso_set_busy(int (*sending)(void));
 
 #endif

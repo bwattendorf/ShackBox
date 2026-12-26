@@ -335,6 +335,7 @@ void sstv_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(k, on_log, LV_EVENT_CLICKED, 0);
     lv_obj_center(ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_QSO_LOG)));
+    kit_qso_set_busy(sstv_tx_on_air);   /* never over the stop key, also before it is on the air */
 
     sstv_rx_on(1);                      /* the task the first time; decoding while open */
     sstv_rx_ask(SSTV_J_LOOK, 0);

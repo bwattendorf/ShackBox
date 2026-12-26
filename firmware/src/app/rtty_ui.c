@@ -213,6 +213,7 @@ void rtty_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_build(&r.p, root, top, exit, SPAN_HZ, scale, DIG_RTTY_LO);
     stn_touch_text(r.p.text);           /* a call in the text tapped: its station */
     dig_page_log_key(&r.p, on_log);
+    kit_qso_set_busy(rtty_tx_on_air);   /* never over the stop key, also before it is on the air */
     lv_obj_add_event_cb(r.p.wf, on_wf, LV_EVENT_CLICKED, 0);
     r.space_line = dig_page_line(&r.p, UI_CYAN);
     r.mark_line = dig_page_line(&r.p, UI_AMBER);

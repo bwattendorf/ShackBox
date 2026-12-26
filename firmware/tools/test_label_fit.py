@@ -132,6 +132,23 @@ def check_js8(out):
        "JS8: its lines are whole and the LOG key clear: %s" % "; ".join(sorted(set(said))[:8]))
 
 
+
+def check_qso_card():
+    """the LOG card every card app shares (sim/qso_card.c): never over a page's STOP key"""
+    binp = SIM / "QSO-card"
+    if not ok(binp.exists(), "the LOG card's harness is built (QSO-card)"):
+        return
+    try:
+        r = subprocess.run([str(binp)], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        ok(False, "the LOG card's harness ran")
+        return
+    ok(r.returncode == 0, "the LOG card's harness ran (status %s)" % r.returncode)
+    said = re.findall(r"^wrong: .*$", r.stdout, re.M)
+    ok(re.search(r"^qso card: 79 checks, 0 wrong$", r.stdout, re.M) and not said,
+       "the LOG card stays off STOP: %s" % "; ".join(sorted(set(said))[:8]))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out")
@@ -142,6 +159,7 @@ def main():
         check_page_apps(out)
         check_rx_apps(out)
         check_js8(out)
+        check_qso_card()
     print("fit reports in %s" % out)
     print("test_label_fit: %d checks, %d failed" % (checks, failed))
     sys.exit(1 if failed else 0)

@@ -183,6 +183,7 @@ void olivia_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_align(o.p.text, LV_ALIGN_BOTTOM_LEFT, 6, -3);
     stn_touch_text(o.p.text);           /* a call in the text tapped: its station */
     dig_page_log_key(&o.p, on_log);
+    kit_qso_set_busy(olivia_tx_on_air); /* never over the stop key, also before it is on the air */
     o.p.status = ui_text(root, &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(o.p.status, 8, top + STATUS_Y);
     dig_page_key(&o.p, top + 2, KEY_H, on_mode, tr(STR_OLIVIA_MODE), &o.mode_val);

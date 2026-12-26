@@ -130,6 +130,9 @@ have keyed a plain carrier.
 | 4 | The same, and STOP or EXIT half way | the transmitter is off at once |
 | 5 | EXIT to ShackBox | Transmit as the hand-over leaves it, the mode locked again |
 | 6 | RTTY or JS8 unlocked and sending (JS8: also while it waits for its slot): tap a call in the text | a short note, no station page; the TX state and STOP stay in sight; one EXIT leaves the app and the transmitter is off |
+| 7 | JS8, PSK, RTTY, OLIVIA, HELL, SSTV and FREEDV, one of them sending (or the PTT held): LOG | "Stop sending first", no card; STOP works |
+| 8 | The same apps receiving: open LOG (once with a call, once without, so that the keyboard opens), then press the PTT | the card or the keyboard shuts at once with the same note; nothing is in the log; after the PTT is let go LOG opens again |
+| 9 | JS8 in Fast, no JS8JSC.BIN on the card: send a line of text | "this message cannot be sent in this speed"; the radio does not key, not even for a moment |
 
 ## 7. Code plug database
 
