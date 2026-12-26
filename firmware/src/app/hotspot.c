@@ -747,6 +747,17 @@ static int ds_link(void)
     return 0;
 }
 
+/* the D-STAR call on goes away with its link: also what is on the air of
+ * it, and a key-up that waits for the radio's mode */
+static void ds_cut(uint32_t now, const char *how)
+{
+    finish(now, how);
+    if (!lent->ds.active)
+        return;
+    dvs_drop(&lent->ds, now);
+    air_end();
+}
+
 static void stream_events(uint32_t now)
 {
     if (lent->ds.started) {
@@ -1048,6 +1059,8 @@ static void configure_link(struct hs_run *k, struct settings *s, const char *cal
     host_from(k, from, list_n, list_bad);
     hs_net_configure(HSN_DEXTRA, s, "", 0, &k->net_why);     /* the others let go */
     format(k->ref, sizeof k->ref, "%s", s->hs_ref);
+    if (k->mod != mod && lent->ds.active)
+        ds_cut(now, "cut off (another module)");        /* (its socket stays) */
     k->mod = mod;
     format(k->host, sizeof k->host, "%s", host);
     if (k->sock_open && (strcmp(host, k->open_host) || k->open_port != lport))
@@ -1161,8 +1174,7 @@ static void leave_net(struct hs_run *k, int to, uint32_t now)
     k->sock_open = 0;
     k->unlink_at = 0;
     if (k->net == HSN_DEXTRA && lent->ds.active) {
-        finish(now, "cut off (NET or host changed)");
-        dvs_drop(&lent->ds, now);
+        ds_cut(now, "cut off (NET or host changed)");
     }
 }
 
@@ -1206,8 +1218,7 @@ static void switch_off(uint32_t now)
         udp_peer_close_n(i);
         lent->k[i].sock_open = 0;
     }
-    finish(now, "cut off (switching off)");
-    dvs_drop(&lent->ds, now);
+    ds_cut(now, "cut off (switching off)");
 }
 
 /* the Wi-Fi task: /hotspot.json, from the copy the task made (shown) */
@@ -1266,8 +1277,7 @@ static void run_link(struct hs_run *k, uint32_t now)
     }
     if (k->net == HSN_DEXTRA) {
         if (!k->dx.want && lent->ds.active) {   /* unlinked: the call stops */
-            finish(now, "cut off (unlinked)");
-            dvs_drop(&lent->ds, now);
+            ds_cut(now, "cut off (unlinked)");
         }
         if (k->dx.want && k->want)
             k->link = link_state(k, &u);

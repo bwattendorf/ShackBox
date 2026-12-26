@@ -55,6 +55,7 @@ struct gps_state gps;
 static struct {
     uint32_t hz;
     int mode, pending;                  /* ms until carried out, 0 none */
+    int slow;                           /* ms a request takes, 0 the usual */
     unsigned refuse;                    /* RADIO_* bits not taken */
     int asked, keyed_asked;             /* requests, and those made while anything keyed */
     int ptt, tx_on;                     /* the operator's PTT; SET > Transmit ON */
@@ -76,7 +77,7 @@ void radio_request(uint32_t hz, int mode)
         R.keyed_asked++;
     R.hz = hz;
     R.mode = mode;
-    R.pending = 25;
+    R.pending = R.slow ? R.slow : 25;
     radio_want_seq++;
 }
 #ifdef HS_OLD
@@ -1250,6 +1251,82 @@ static void to_the_air(void)
     R.tx_on = 0;
 }
 
+/* a D-STAR reflector's call that goes away with its link (LINK OFF, another
+ * module, another network, switching off): what is on the air of it ends
+ * at once, and a key-up that waits for the radio's mode is forgotten */
+static void drop_way(int way)
+{
+    if (way == 0)
+        hotspot_link(0);
+    else if (way == 1)
+        S.hs_mod = 'D';
+    else if (way == 2)
+        S.hsx_net = HSN_DMR, S.hsx_port = (uint16_t)(port0 + P_DMR);
+    else
+        off_asked = 1;
+}
+
+static void dextra_dropped(void)
+{
+    static const char *const how[] = { "LINK OFF", "another module", "another network", "switching off" };
+
+    for (int way = 0; way < 4; way++)
+        for (int waits = 0; waits < 2; waits++) {
+            int k0, t, still;
+
+            setup(HSN_DEXTRA);
+            S.hsx_rf_tx = 1;
+            S.hsx_tx_mode = HSM_DSTAR;
+            S.hsx_rf_auto = waits ? HSX_RF_AUTO : 0;
+            S.hsx_rf_modes = HSM_BIT(HSM_DSTAR) | HSM_BIT(HSM_DMR);
+            if (!waits) {
+                radio.hz = S.hsx_rx_hz;
+                radio.mode = RADIO_DV;
+            }
+            R.tx_on = 1;
+            hotspot_tx_unlock(1, 1);
+            hotspot_link(1);
+            CHECK(wait_linked(1, 6000));
+            run(waits ? 800 : 300);
+            for (t = 0; waits && t < 3000 && radio.mode != RADIO_DMR; t += 5)
+                run(5);
+            k0 = R.keyups;
+            R.slow = waits ? 500 : 0;
+            CHECK(net_call(0, HSN_DEXTRA, 4000, 0x71u + 16u * (uint32_t)way + (uint32_t)waits));
+            if (waits) {
+                for (t = 0; t < 400 && !lent->wait.on; t += 5)
+                    run(5);
+                CHECK_EQ(lent->wait.on, 1);
+                CHECK_EQ(R.keyups, k0);
+            } else {
+                run(900);
+                CHECK_EQ(R.keyups, k0 + 1);
+                CHECK_EQ(radio_tx.on, 1);
+            }
+            drop_way(way);
+            for (still = 0; still < 3000 && (waits ? lent->wait.on : lent->air.state != HSA_IDLE); still += 5)
+                run(5);
+            if (still > 900 || (waits && R.keyups != k0))
+                printf("%s, %s: %d ms more, %d key-ups after\n", how[way], waits ? "waiting for the mode" : "on the air", still,
+                       waits ? R.keyups - k0 : 0);
+            CHECK(still <= 900);
+            run(1200);
+            CHECK_EQ(R.keyups, k0 + !waits);
+            CHECK_EQ(radio_tx.on, 0);
+            CHECK_EQ(lent->ds.active, 0);
+            R.slow = 0;
+            off_asked = 0;
+            S.hs_mod = 'C';
+            quiet();
+        }
+    R.keyups = 0;
+    R.tx_on = 0;
+    hotspot_tx_unlock(0, 1);
+    hotspot_link(0);
+    run(300);
+    operator_at_home();
+}
+
 /* a network call at the moment the radio goes home (FIXED chosen in AUTO):
  * keyed on the hotspot's frequency, where it was checked, or not at all */
 static void keyed_where_checked(void)
@@ -1706,6 +1783,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(off_restores),
     PART(to_the_air),
     PART(keyed_where_checked),
+    PART(dextra_dropped),
     PART(console_and_exit),
 };
 
