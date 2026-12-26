@@ -1,0 +1,13 @@
+# RX HISTORY: long calls with their needed marks are shown whole ("fit dots"
+# lists a text that is cut), the name gives way in that row (call_ui.c).
+radio 145650000 DV
+wait 400
+dvheard K1ABC
+dvheard VE3ABC/MOB
+dvheard KH6ABC/MOB
+dvheard 9H1ABC/P
+wait 300
+ui history
+wait 700
+fit dots
+shot history_long.png

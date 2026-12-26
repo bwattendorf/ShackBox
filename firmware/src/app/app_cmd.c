@@ -12,6 +12,7 @@
 #include "radio.h"
 #include "remote.h"
 #include "timeset.h"
+#include "utc_clock.h"
 
 static int no_key(const char *name)
 {
@@ -91,7 +92,7 @@ int cmd_app(int argc, char **argv)
     if (!remote_may_leave("app"))
         return CMD_OK;
     if (apps_start_with(file, radio.hz, radio.mode, menu_nav_find(menu_ui_page(), &digi),
-                        timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS)), &in))
+                        utc_clock_unix(), &in))
         fail("busy: an app is starting already");
     else
         say("starting %s (the screen says if it cannot)\n", file);

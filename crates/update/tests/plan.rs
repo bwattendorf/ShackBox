@@ -18,6 +18,7 @@ const NAMES: [&str; 5] = [
     "IC-705/APPS/XARA.BIN",
 ];
 
+#[derive(Clone)]
 struct World {
     old: Release,
     new: Release,
@@ -1031,4 +1032,724 @@ fn calls_out_of_turn_are_refused() {
         Err(PlanError::Unexpected),
         "a download ends with file_end"
     );
+}
+
+// ---------------------------------------------------------------------
+// The way back, as the firmware walks it: KEPT.TXT given first, whatever
+// manifests the card has (docs/UPDATE_MANIFEST.md "Going back").
+
+use update::plan::{KEPT, KEPT_MAX, MIXED, TRIAL, TRYCOUNT};
+
+/// The whole name of a kept copy.
+fn kept_name(path: &str) -> String {
+    let n = path.len();
+    format!("{}P{}", &path[..n - 3], &path[n - 3..n - 1])
+}
+
+fn planner5() -> Planner {
+    Planner::new(
+        &[test_pk()],
+        TEST_MODEL.as_bytes(),
+        5,
+        Channel::Release,
+        false,
+    )
+}
+
+/// `world`, updated to release 5; `record`: with the old release's
+/// INSTALLD.TXT on the card before, or as a radio before its first online
+/// update has it (none).
+fn updated(record: bool) -> World {
+    static W: std::sync::OnceLock<[World; 2]> = std::sync::OnceLock::new();
+    W.get_or_init(|| [make_updated(false), make_updated(true)])[usize::from(record)].clone()
+}
+
+fn make_updated(record: bool) -> World {
+    let mut w = world();
+    if !record {
+        w.card.files.remove(&s(INSTALLED));
+    }
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(p.state(), State::Done);
+    w.card.files.insert(s(TRYCOUNT), b"2".to_vec());
+    w
+}
+
+/// Go back from the card as it is.
+fn go_back(w: &mut World, trial: bool, f: Faults) -> (Result<(), PlanError>, Planner, bool) {
+    let mut q = planner5();
+    let get = |c: &Card, p: &[u8]| c.get(&s(p)).cloned().unwrap_or_default();
+    q.set_kept(&get(&w.card, KEPT));
+    let (i, v) = (get(&w.card, INSTALLED), get(&w.card, PREVIOUS));
+    let r = if trial {
+        q.trial_rollback(&i, &v, OK)
+    } else {
+        q.rollback(&i, &v, OK)
+    };
+    let mut again = false;
+    if r.is_ok() {
+        again = drive(&mut q, &mut w.card, &w.new, &w.new_m, f).restarted;
+    }
+    (r, q, again)
+}
+
+/// The next start's recovery, if one is due.
+fn next_start(w: &mut World, f: Faults) -> Option<(State, Reason, bool)> {
+    next_start_reads(w, f).map(|(s, r, again, _)| (s, r, again))
+}
+
+/// next_start, and how many whole-file reads it asked for.
+fn next_start_reads(w: &mut World, f: Faults) -> Option<(State, Reason, bool, usize)> {
+    let pend = w.card.get(&s(PENDING)).cloned()?;
+    let mut q = planner();
+    if let Some(k) = w.card.get(&s(KEPT)).cloned() {
+        q.set_kept(&k);
+    }
+    let i = w.card.get(&s(INSTALLED)).cloned();
+    let v = w.card.get(&s(PREVIOUS)).cloned();
+    q.recover(&pend, i.as_deref(), v.as_deref()).unwrap();
+    let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, f);
+    Some((q.state(), q.reason(), r.restarted, r.reads))
+}
+
+/// The old release whole, no mark of an update left.
+fn back_to_old(w: &World, record: bool) {
+    assert!(w.card.holds(&w.old), "not the old release");
+    for p in w.new.keys().filter(|p| !w.old.contains_key(*p)) {
+        assert!(w.card.get(p).is_none(), "{p} left");
+    }
+    for m in [PENDING, PREVIOUS, TRIAL, TRYCOUNT] {
+        assert!(w.card.get(&s(m)).is_none(), "{} left", s(m));
+    }
+    let want = record.then_some(&w.old_m);
+    assert_eq!(w.card.get(&s(INSTALLED)), want);
+}
+
+#[test]
+fn the_first_online_update_can_be_gone_back_from() {
+    // C1: no INSTALLD.TXT before it, so no PREVIOUS.TXT after it.
+    for trial in [false, true] {
+        for record in [false, true] {
+            let mut w = updated(record);
+            assert_eq!(w.card.get(&s(PREVIOUS)).is_some(), record);
+            let (r, q, again) = go_back(&mut w, trial, Faults::default());
+            assert_eq!(r, Ok(()));
+            assert_eq!(q.state(), State::Done);
+            assert!(again);
+            back_to_old(&w, record);
+            assert!(w.card.get(&s(KEPT)).is_none());
+            // Nothing more to go back to.
+            let (r, _, _) = go_back(&mut w, trial, Faults::default());
+            assert_eq!(r, Err(PlanError::NothingToRollBack));
+        }
+    }
+}
+
+#[test]
+fn a_hand_copied_old_version_is_what_going_back_gives() {
+    // The card's INSTALLD.TXT says release 4, but the owner had put his own
+    // APP.BIN over it before the update: his is what comes back.
+    let mut w = world();
+    w.card
+        .put_by_hand("IC-705/APP.BIN", b"the owner's own build");
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    let (r, q, _) = go_back(&mut w, true, Faults::default());
+    assert_eq!((r, q.state()), (Ok(()), State::Done));
+    assert_eq!(
+        w.card.get("IC-705/APP.BIN").map(Vec::as_slice),
+        Some(&b"the owner's own build"[..])
+    );
+    assert_eq!(
+        w.card.get("IC-705/DSPPROG.BIN"),
+        w.old.get("IC-705/DSPPROG.BIN")
+    );
+}
+
+#[test]
+fn a_failed_write_anywhere_while_going_back_is_done_again_at_the_next_start() {
+    // H-E: PENDING.TXT stays until every file is back.
+    for trial in [false, true] {
+        for record in [false, true] {
+            let mut w = updated(record);
+            let _ = go_back(&mut w, trial, Faults::default());
+            let mut broken = 0;
+            for k in 0..60 {
+                let mut w = updated(record);
+                let f = Faults {
+                    card_fail: Some(k),
+                    ..Faults::default()
+                };
+                let (_, q, _) = go_back(&mut w, trial, f);
+                if w.card.holds(&w.new) && w.card.get(&s(INSTALLED)) == Some(&w.new_m) {
+                    // The mark itself failed: nothing changed.
+                    assert_eq!((q.state(), q.reason()), (State::Idle, Reason::CardError));
+                    continue;
+                }
+                if q.state() == State::Broken {
+                    broken += 1;
+                    assert!(w.card.get(&s(PENDING)).is_some(), "write {k}: PENDING gone");
+                    // It may fail there again, any number of times.
+                    let st = next_start(&mut w, f);
+                    assert!(st.is_some());
+                    next_start(&mut w, Faults::default());
+                }
+                back_to_old(&w, record);
+            }
+            assert!(broken > 10, "{broken}");
+        }
+    }
+}
+
+#[test]
+fn a_file_not_read_once_while_going_back_is_done_again_at_the_next_start() {
+    // Never a mix with its marks gone: not one app or map of the new
+    // release stays behind because the card missed one read.
+    for trial in [false, true] {
+        for record in [false, true] {
+            let mut broken = 0;
+            for k in 0..40 {
+                let mut w = updated(record);
+                let f = Faults {
+                    read_fail: Some(k),
+                    ..Faults::default()
+                };
+                let (_, q, _) = go_back(&mut w, trial, f);
+                if q.state() == State::Idle {
+                    assert_eq!(q.reason(), Reason::NotRestorable, "read {k}");
+                    assert!(w.card.holds(&w.new));
+                    continue;
+                }
+                if q.state() == State::Broken {
+                    broken += 1;
+                    assert!(w.card.get(&s(PENDING)).is_some(), "read {k}");
+                    next_start(&mut w, f); // and once more there
+                    next_start(&mut w, Faults::default());
+                }
+                back_to_old(&w, record);
+            }
+            assert!(broken > 3, "{broken}");
+        }
+    }
+}
+
+#[test]
+fn a_power_cut_anywhere_while_going_back_is_done_again_at_the_next_start() {
+    for trial in [false, true] {
+        for record in [false, true] {
+            for k in 0..90 {
+                for j in [0, 1, 2, 3, 5, 8, 13, 21, 34, 1000] {
+                    let mut w = updated(record);
+                    let cut = |k| Faults {
+                        power_cut: Some(k),
+                        ..Faults::default()
+                    };
+                    let _ = go_back(&mut w, trial, cut(k));
+                    if w.card.get(&s(PENDING)).is_none() && w.card.get(&s(TRIAL)).is_some() {
+                        assert!(w.card.holds(&w.new), "cut {k}");
+                        assert_eq!(w.card.get(&s(INSTALLED)), Some(&w.new_m));
+                        break;
+                    }
+                    next_start(&mut w, cut(j)); // and cut again
+                    next_start(&mut w, Faults::default());
+                    back_to_old(&w, record);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_update_failing_or_cut_anywhere_is_undone_with_or_without_a_record() {
+    for record in [false, true] {
+        for k in 0..120 {
+            for cut in [false, true] {
+                let mut w = world();
+                if !record {
+                    w.card.files.remove(&s(INSTALLED));
+                }
+                let mut p = offered(&w);
+                p.start(OK, Consent::default()).unwrap();
+                let f = Faults {
+                    card_fail: (!cut).then_some(k),
+                    power_cut: cut.then_some(k),
+                    ..Faults::default()
+                };
+                drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+                next_start(&mut w, Faults::default());
+                for t in w.card.temps() {
+                    w.card.files.remove(&t); // DOWNLOAD.TXT's work
+                }
+                if w.card.get(&s(INSTALLED)) == Some(&w.new_m) {
+                    assert!(w.card.holds(&w.new), "{k} {cut}");
+                    assert!(w.card.get(&s(PENDING)).is_none());
+                } else {
+                    back_to_old(&w, record);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_file_that_went_bad_in_the_swap_never_stays_whatever_cuts_the_way_back() {
+    // M-C: the after-swap check comes before the commit, so PENDING.TXT is
+    // still there while the old release is put back.
+    for bad in ["IC-705/APP.NBI", "IC-705/DSPPROG.NBI", "IC-705/WORLD.NMA"] {
+        for k in 0..140 {
+            let mut w = world();
+            let mut p = offered(&w);
+            p.start(OK, Consent::default()).unwrap();
+            // Up to the first action after the swap's mark, then the card
+            // turns one stored byte.
+            let to_mark = {
+                let mut w2 = world();
+                let mut p2 = offered(&w2);
+                p2.start(OK, Consent::default()).unwrap();
+                let a = drive(&mut p2, &mut w2.card, &w2.new, &w2.new_m, Faults::default()).actions;
+                a.iter().position(|a| a.kind == Kind::SavePending).unwrap() + 1
+            };
+            let f = |n| Faults {
+                power_cut: Some(n),
+                ..Faults::default()
+            };
+            drive(&mut p, &mut w.card, &w.new, &w.new_m, f(to_mark));
+            w.card.files.get_mut(bad).unwrap()[3] ^= 0x40;
+            drive(&mut p, &mut w.card, &w.new, &w.new_m, f(k));
+            next_start(&mut w, Faults::default());
+            back_to_old(&w, true);
+        }
+    }
+}
+
+#[test]
+fn a_kept_copy_that_went_bad_is_never_put_back() {
+    // M-B: checked against what the file was, with nothing changed.
+    for record in [false, true] {
+        for trial in [false, true] {
+            for f in ["IC-705/APP.BIN", "IC-705/WORLD.MAP"] {
+                let mut w = updated(record);
+                w.card.files.get_mut(&kept_name(f)).unwrap()[5] ^= 1;
+                let before = w.card.clone();
+                let (r, q, again) = go_back(&mut w, trial, Faults::default());
+                assert_eq!(r, Ok(()));
+                assert_eq!(
+                    (q.state(), q.reason()),
+                    (State::Idle, Reason::NotRestorable)
+                );
+                assert!(!again);
+                assert_eq!(w.card, before);
+            }
+        }
+    }
+    // Without KEPT.TXT, PREVIOUS.TXT's word is what it is checked against.
+    let mut w = updated(true);
+    w.card.files.remove(&s(KEPT));
+    w.card.files.get_mut("IC-705/APP.PBI").unwrap()[5] ^= 1;
+    let (_, q, _) = go_back(&mut w, false, Faults::default());
+    assert_eq!(q.reason(), Reason::NotRestorable);
+}
+
+#[test]
+fn a_kept_copy_made_wrong_stops_the_swap() {
+    // The card stores the kept copy of file 0 wrong: seen before the file
+    // it was made from is replaced.
+    let mut w = world();
+    let mut p = offered(&w);
+    p.start(OK, Consent::default()).unwrap();
+    let acts = {
+        let mut w2 = world();
+        let mut p2 = offered(&w2);
+        p2.start(OK, Consent::default()).unwrap();
+        drive(&mut p2, &mut w2.card, &w2.new, &w2.new_m, Faults::default()).actions
+    };
+    let at = acts
+        .iter()
+        .position(|a| a.kind == Kind::MoveIfExists)
+        .unwrap()
+        + 1;
+    drive(
+        &mut p,
+        &mut w.card,
+        &w.new,
+        &w.new_m,
+        Faults {
+            power_cut: Some(at),
+            ..Faults::default()
+        },
+    );
+    let name = s(acts[at - 1].path2());
+    // On the radio the file itself is copied, not renamed: still there.
+    let live = s(acts[at - 1].path());
+    w.card.files.insert(live.clone(), w.old[&live].clone());
+    w.card.files.get_mut(&name).unwrap()[0] ^= 1;
+    drive(&mut p, &mut w.card, &w.new, &w.new_m, Faults::default());
+    assert_eq!(
+        (p.state(), p.reason()),
+        (State::RolledBack, Reason::CardError)
+    );
+    back_to_old(&w, true);
+}
+
+#[test]
+fn the_owners_own_file_is_never_overwritten_without_his_touch() {
+    // H-B. A cut swap at every point, then the owner copies a program file
+    // of his own there: it stays, the marks go, nothing restarts.
+    let mine = b"a newer build, copied by hand".to_vec();
+    for core in ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN"] {
+        let mut seen = 0;
+        for k in 0..120 {
+            let mut w = world();
+            let mut p = offered(&w);
+            p.start(OK, Consent::default()).unwrap();
+            let f = Faults {
+                power_cut: Some(k),
+                ..Faults::default()
+            };
+            drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+            if w.card.get(&s(PENDING)).is_none() {
+                continue;
+            }
+            seen += 1;
+            w.card.put_by_hand(core, &mine);
+            let all: Vec<_> = w.new.keys().map(|p| w.card.get(p).cloned()).collect();
+            let (st, why, again) = next_start(&mut w, Faults::default()).unwrap();
+            assert_eq!((st, why), (State::Idle, Reason::Replaced), "cut {k}");
+            assert!(!again);
+            let after: Vec<_> = w.new.keys().map(|p| w.card.get(p).cloned()).collect();
+            assert_eq!(all, after, "cut {k}: a file changed");
+            assert!(w.card.get(&s(PENDING)).is_none());
+            assert!(w.card.get(&s(TRIAL)).is_none());
+            assert!(w.card.temps().is_empty());
+            assert!(w.card.get(&s(INSTALLED)).is_some());
+        }
+        assert!(seen > 20, "{seen}");
+    }
+    // The rollback of a trial: a map of the owner's stays, the rest goes back.
+    let mut w = updated(true);
+    w.card.put_by_hand("IC-705/WORLD.MAP", &mine);
+    let (_, q, _) = go_back(&mut w, true, Faults::default());
+    assert_eq!(q.state(), State::Done);
+    assert_eq!(w.card.get("IC-705/WORLD.MAP"), Some(&mine));
+    assert_eq!(w.card.get("IC-705/APP.BIN"), w.old.get("IC-705/APP.BIN"));
+    // GO BACK, which he asked for, puts the old version back whole.
+    let mut w = updated(true);
+    w.card.put_by_hand("IC-705/APP.BIN", &mine);
+    let (_, q, _) = go_back(&mut w, false, Faults::default());
+    assert_eq!(q.state(), State::Done);
+    back_to_old(&w, true);
+}
+
+#[test]
+fn a_trial_ends_when_the_owner_replaces_a_core_file() {
+    let check = |w: &mut World| {
+        let mut q = planner5();
+        let t = w.card.get(&s(TRIAL)).cloned().unwrap();
+        q.trial_check(&t).unwrap();
+        let r = drive(&mut q, &mut w.card, &w.new, &w.new_m, Faults::default());
+        assert!(!r.restarted);
+        assert_eq!(q.state(), State::Idle);
+        q.reason()
+    };
+    let mut w = updated(true);
+    let before = w.card.clone();
+    assert_eq!(check(&mut w), Reason::None);
+    assert_eq!(w.card, before, "still on trial, nothing touched");
+    // A map of his own does not end it.
+    w.card.put_by_hand("IC-705/WORLD.MAP", b"mine");
+    assert_eq!(check(&mut w), Reason::None);
+    for core in ["IC-705/APP.BIN", "IC-705/DSPPROG.BIN"] {
+        let mut w = updated(true);
+        w.card.put_by_hand(core, b"mine");
+        assert_eq!(check(&mut w), Reason::Replaced);
+        assert!(w.card.get(&s(TRIAL)).is_none());
+        assert!(w.card.get(&s(TRYCOUNT)).is_none());
+        assert_eq!(w.card.get(core).map(Vec::as_slice), Some(&b"mine"[..]));
+        // GO BACK by hand is still there.
+        let (_, q, _) = go_back(&mut w, false, Faults::default());
+        assert_eq!(q.state(), State::Done);
+        back_to_old(&w, true);
+    }
+    let mut q = planner5();
+    assert!(matches!(
+        q.trial_check(b"junk"),
+        Err(PlanError::Manifest(_))
+    ));
+}
+
+#[test]
+fn a_kept_text_that_is_cut_damaged_or_anothers_is_not_used() {
+    let w = updated(false);
+    let good = w.card.get(&s(KEPT)).cloned().unwrap();
+    let mut q = planner5();
+    assert!(q.set_kept(&good));
+    for n in 0..good.len() {
+        assert!(!q.set_kept(&good[..n]), "cut at {n}");
+        let mut b = good.clone();
+        b[n] ^= 1;
+        assert!(!q.set_kept(&b), "byte {n}");
+    }
+    // Another release's record: as none.
+    let mut w2 = updated(false);
+    let other = manifest(6, &w2.new);
+    w2.card.files.insert(s(INSTALLED), other);
+    let (r, _, _) = go_back(&mut w2, false, Faults::default());
+    assert_eq!(r, Err(PlanError::NothingToRollBack));
+    // The largest there can be fits.
+    let names: Vec<String> = (0..32).map(|i| format!("IC-705/APPS/A{i}.BIN")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let big = release(5, &names);
+    let line = 10 + 1 + 64 + 1;
+    assert!(75 + big.len() * line + 69 <= KEPT_MAX);
+}
+
+#[test]
+fn a_model_name_too_long_accepts_nothing_and_going_back_checks_the_model() {
+    let w = world();
+    let long = signed(
+        &body(5, "release", 0, &w.new).replace("model IC-705", "model ABCDEFGHIJKLMNOP"),
+        &test_secret(),
+    );
+    let mut p = Planner::new(
+        &[test_pk()],
+        b"ABCDEFGHIJKLMNOPQ",
+        4,
+        Channel::Release,
+        false,
+    );
+    assert_eq!(p.offer(&long, None, 0), Err(PlanError::WrongModel));
+    let other = signed(
+        &body(5, "release", 0, &w.new).replace("model IC-705", "model IC-7110"),
+        &test_secret(),
+    );
+    let mut q = planner5();
+    assert_eq!(q.rollback(&other, &w.old_m, OK), Err(PlanError::WrongModel));
+    assert_eq!(q.rollback(&w.new_m, &other, OK), Err(PlanError::WrongModel));
+}
+
+#[test]
+fn a_cut_then_a_file_not_read_in_the_repair_never_leaves_a_mix() {
+    // Re-review B2: a core file the repairing start cannot read was taken
+    // for the owner's own, and the marks dropped with half the files back.
+    // Every cut x every read, for an install, GO BACK and a trial's own way
+    // back, the old files the update's or copied by hand.
+    let whole = |w: &World| {
+        let set = |r: &Release| {
+            let all: std::collections::BTreeSet<_> = w.old.keys().chain(w.new.keys()).collect();
+            all.iter().all(|p| w.card.get(p.as_str()) == r.get(*p))
+        };
+        set(&w.old) || set(&w.new)
+    };
+    let mut stopped = 0;
+    for op in 0..3 {
+        for by_hand in [false, true] {
+            for record in [false, true] {
+                for k in 0.. {
+                    let mut w = if op == 0 { world() } else { updated(record) };
+                    if op == 0 && !record {
+                        w.card.files.remove(&s(INSTALLED));
+                    }
+                    if by_hand && op == 0 {
+                        w.card.hand.extend(w.old.keys().cloned());
+                    }
+                    let cut = Faults {
+                        power_cut: Some(k),
+                        ..Faults::default()
+                    };
+                    let done = if op == 0 {
+                        let mut p = offered(&w);
+                        p.start(OK, Consent::default()).unwrap();
+                        !drive(&mut p, &mut w.card, &w.new, &w.new_m, cut).powered_off
+                    } else {
+                        go_back(&mut w, op == 2, cut).2
+                    };
+                    if done {
+                        break;
+                    }
+                    if w.card.get(&s(PENDING)).is_none() {
+                        continue;
+                    }
+                    for n in 0.. {
+                        let mut v = w.clone();
+                        let f = Faults {
+                            read_fail: Some(n),
+                            ..Faults::default()
+                        };
+                        let reads = next_start_reads(&mut v, f).unwrap().3;
+                        if v.card.get(&s(PENDING)).is_some() {
+                            stopped += 1;
+                        } else {
+                            assert!(whole(&v), "{op} {by_hand} {record} cut {k} read {n}: a mix");
+                        }
+                        next_start(&mut v, Faults::default());
+                        assert!(whole(&v), "{op} {by_hand} {record} cut {k} read {n}: a mix");
+                        assert!(v.card.get(&s(PENDING)).is_none());
+                        if reads <= n {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(stopped > 100, "{stopped}");
+}
+
+#[test]
+fn going_back_refused_leaves_the_offer_as_it_was() {
+    let mut w = updated(true);
+    let six = manifest(6, &w.new);
+    let mut q = planner5();
+    q.offer(&six, None, 0).unwrap();
+    // No PREVIOUS, no KEPT; then another model; then too low a battery.
+    assert_eq!(
+        q.rollback(&w.new_m, b"", OK),
+        Err(PlanError::NothingToRollBack)
+    );
+    let other = signed(
+        &body(5, "release", 0, &w.new).replace("model IC-705", "model IC-7110"),
+        &test_secret(),
+    );
+    assert_eq!(q.rollback(&w.new_m, &other, OK), Err(PlanError::WrongModel));
+    assert_eq!(q.state(), State::Offer);
+    assert_eq!(q.offered().map(|m| m.seq), Some(6));
+    q.start(OK, Consent::default()).unwrap();
+    drive(&mut q, &mut w.card, &w.new, &six, Faults::default());
+    assert_eq!(q.state(), State::Done);
+    assert_eq!(w.card.get(&s(INSTALLED)), Some(&six));
+}
+
+#[test]
+fn a_kept_text_that_says_nothing_changed_is_no_way_back() {
+    // Whole by its checksum, but what it names is what is installed:
+    // refused, with the way back unspent; PREVIOUS, if there, is used.
+    use webptt::sha256::Sha256;
+    let hex = |b: &[u8]| {
+        let mut h = Sha256::new();
+        h.update(b);
+        h.finish()
+            .iter()
+            .map(|x| format!("{x:02x}"))
+            .collect::<String>()
+    };
+    for record in [false, true] {
+        let mut w = updated(record);
+        let mut t = format!("SBXKEPT 1 {}\n", hex(&w.new_m));
+        for d in w.new.values() {
+            t += &format!("{} {}\n", d.len(), hex(d));
+        }
+        t += &format!("sum {}\n", hex(t.as_bytes()));
+        w.card.files.insert(s(KEPT), t.into_bytes());
+        let before = w.card.clone();
+        let (r, q, _) = go_back(&mut w, false, Faults::default());
+        if record {
+            assert_eq!((r, q.state()), (Ok(()), State::Done));
+            back_to_old(&w, true);
+        } else {
+            assert_eq!(r, Err(PlanError::NothingToRollBack));
+            assert_eq!(w.card, before);
+        }
+    }
+}
+
+#[test]
+fn a_new_file_left_because_nothing_said_what_was_there_is_told() {
+    let mut told = 0;
+    for k in 0..120 {
+        let mut w = world();
+        w.card.files.remove(&s(INSTALLED));
+        let mut p = offered(&w);
+        p.start(OK, Consent::default()).unwrap();
+        let f = Faults {
+            power_cut: Some(k),
+            ..Faults::default()
+        };
+        drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+        w.card.files.remove(&s(KEPT));
+        let Some((st, why, _)) = next_start(&mut w, Faults::default()) else {
+            continue;
+        };
+        assert_eq!(st, State::Done);
+        assert!(w.card.holds(&w.old), "cut {k}");
+        let left = w
+            .new
+            .keys()
+            .any(|p| !w.old.contains_key(p) && w.card.get(p).is_some());
+        assert_eq!(why == Reason::Leftover, left, "cut {k}");
+        assert_eq!(w.card.get(&s(MIXED)).is_some(), left, "cut {k}");
+        told += usize::from(left);
+    }
+    assert!(told > 0);
+}
+
+#[test]
+fn a_planner_made_in_place_does_not_depend_on_what_was_there() {
+    use std::mem::MaybeUninit;
+    let w = world();
+    for fill in [0u8, 0xA5, 0xFF] {
+        let mut slot: Box<MaybeUninit<Planner>> = Box::new(MaybeUninit::uninit());
+        // SAFETY: plain bytes into the box's own memory.
+        unsafe { slot.as_mut_ptr().write_bytes(fill, 1) };
+        let mut card = w.card.clone();
+        let p = Planner::init_in(
+            &mut slot,
+            &[test_pk()],
+            TEST_MODEL.as_bytes(),
+            4,
+            Channel::Release,
+            false,
+        );
+        assert_eq!((p.state(), p.reason()), (State::Idle, Reason::None));
+        assert_eq!(p.progress(), (0, 0));
+        assert!(p.offered().is_none());
+        p.offer(&w.new_m, card.get(&s(INSTALLED)).map(Vec::as_slice), 0)
+            .unwrap();
+        p.start(OK, Consent::default()).unwrap();
+        drive(p, &mut card, &w.new, &w.new_m, Faults::default());
+        assert_eq!(p.state(), State::Done);
+        assert!(card.holds(&w.new));
+    }
+}
+
+/// The same, and the power goes again at any action of the start that mends
+/// it: MIXED.TXT is there before PENDING.TXT goes, so it is still told.
+#[test]
+fn a_new_file_left_is_told_after_a_second_cut_too() {
+    let mut told = 0;
+    for k in 0..120 {
+        for j in 0..60 {
+            let mut w = world();
+            w.card.files.remove(&s(INSTALLED));
+            let mut p = offered(&w);
+            p.start(OK, Consent::default()).unwrap();
+            let f = Faults {
+                power_cut: Some(k),
+                ..Faults::default()
+            };
+            drive(&mut p, &mut w.card, &w.new, &w.new_m, f);
+            w.card.files.remove(&s(KEPT));
+            let f = Faults {
+                power_cut: Some(j),
+                ..Faults::default()
+            };
+            if next_start(&mut w, f).is_none() {
+                break;
+            }
+            while next_start(&mut w, Faults::default()).is_some() {}
+            assert!(w.card.holds(&w.old), "cut {k}, {j}");
+            let left = w
+                .new
+                .keys()
+                .any(|p| !w.old.contains_key(p) && w.card.get(p).is_some());
+            assert!(
+                !left || w.card.get(&s(MIXED)).is_some(),
+                "cut {k}, {j}: not told"
+            );
+            told += usize::from(left);
+        }
+    }
+    assert!(told > 0);
 }

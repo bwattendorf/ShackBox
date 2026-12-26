@@ -546,8 +546,8 @@ static void feed_book_resolved(void)
     int ov;
 
     ov = qso_rslv_scan_stream(0, book_tail_fill, tail, w->buf, PART, w->book_slot, STN_BOOK_IDS);
-    qso_rslv_feed_stream(0, book_tail_fill, tail, w->buf, PART, w->book_slot, STN_BOOK_IDS,
-                         book_emit, 0);
+    ov |= qso_rslv_feed_stream(0, book_tail_fill, tail, w->buf, PART, w->book_slot, STN_BOOK_IDS,
+                               book_emit, 0);
     w->sectors += 2u * ((tail + 511u) / 512u);
     if (ov)
         w->past.cut = 1;

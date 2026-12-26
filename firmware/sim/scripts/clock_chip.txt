@@ -1,0 +1,18 @@
+# SET > Time Set and where its time is from (docs/SIMULATOR.md,
+# app/utc_clock.h): the GPS's; the GPS lost, the time runs on. The clock
+# chip keeps a local time, UTC-05:00: its difference is learned (the log
+# says so). A power-on with the chip alone: tests/test_utc_clock.c.
+#
+#   src/build/sim/shackbox-sim -v sim/scripts/clock_chip.txt
+clockchip ok -18000
+wait 12000
+ui key MENU
+wait 300
+ui open Time Set
+wait 500
+ui dial MAIN 24
+wait 500
+shot clock_chip_1_gps.png
+gps off
+wait 62000
+shot clock_chip_2_runs_on.png

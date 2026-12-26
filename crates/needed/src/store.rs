@@ -7,8 +7,8 @@
 //! for confirmed, so "new", "new on this band" and "new on this mode" are a
 //! few bit reads. VUCC and FFMA grids, POTA and SOTA references, IOTA
 //! groups and WPX prefixes are fixed-capacity lists. A list that fills sets
-//! the [`Needed::full`] flag; a "needed?" question against a full list then
-//! answers "maybe", never a wrong "new".
+//! its own bit in [`Needed::full`]; a "needed?" question against that list
+//! then never answers a wrong "new". The other lists go on answering.
 //!
 //! An all-zero area is an empty store (so caller-lent, zeroed memory needs
 //! no init). Everything is fixed size: [`core::mem::size_of`] of [`Needed`]
@@ -53,11 +53,20 @@ pub const VUCC_CAP: usize = 512;
 pub const FFMA_CAP: usize = 512;
 pub const REF_CAP: usize = 1024;
 pub const IOTA_CAP: usize = 128;
-pub const PFX_CAP: usize = 128;
+/// Prefixes run out first: 128 of them is a few hundred contacts.
+pub const PFX_CAP: usize = 1024;
+
+/// The bits of [`Needed::full`], one a list.
+pub const FULL_VUCC: u8 = 1;
+pub const FULL_FFMA: u8 = 2;
+pub const FULL_REFS: u8 = 4;
+pub const FULL_IOTA: u8 = 8;
+pub const FULL_PFX: u8 = 16;
 
 /// Format magic and version, written into every saved store.
 const MAGIC: u32 = 0x4e45_4431; // "NED1"
-const VERSION: u16 = 1;
+/// 2: 1024 prefixes, a full bit a list, the log's check value.
+const VERSION: u16 = 2;
 
 /// Reference kinds in the reference list.
 const REF_POTA_THEIR: u8 = 1;
@@ -100,8 +109,10 @@ struct IotaE {
 pub struct Needed {
     /// The log id this store is good through (the last contact folded in).
     pub log_id: u32,
-    /// A list overflowed: "needed?" answers for that kind are "maybe".
-    pub full: bool,
+    /// The caller's check value of the log this was built from (0 none).
+    pub log_sum: u32,
+    /// The lists that overflowed (`FULL_*`): no "new" from those.
+    pub full: u8,
     worked: [u32; WORDS],
     conf: [u32; WORDS],
     vucc_n: u16,
@@ -187,7 +198,8 @@ impl Needed {
     pub const fn new() -> Self {
         Needed {
             log_id: 0,
-            full: false,
+            log_sum: 0,
+            full: 0,
             worked: [0; WORDS],
             conf: [0; WORDS],
             vucc_n: 0,
@@ -220,9 +232,19 @@ impl Needed {
         }
     }
 
-    /// Forget everything.
+    /// Forget everything. In place: a new store by value is 40 kB of the
+    /// caller's stack, and the radio's task has 8.
     pub fn clear(&mut self) {
-        *self = Needed::new();
+        self.log_id = 0;
+        self.log_sum = 0;
+        self.full = 0;
+        self.worked.fill(0);
+        self.conf.fill(0);
+        self.vucc_n = 0;
+        self.ffma_n = 0;
+        self.refs_n = 0;
+        self.iota_n = 0;
+        self.pfx_n = 0;
     }
 
     // --- bit-grid queries (worked status of a unit on a slot) ---
@@ -273,7 +295,8 @@ impl Needed {
     fn grid_record_list(
         list: &mut [GridE],
         n: &mut u16,
-        full: &mut bool,
+        full: &mut u8,
+        full_bit: u8,
         grid: u16,
         band: u8,
         confirmed: bool,
@@ -293,7 +316,7 @@ impl Needed {
             };
             *n += 1;
         } else {
-            *full = true;
+            *full |= full_bit;
         }
     }
 
@@ -322,7 +345,7 @@ impl Needed {
             self.refs[self.refs_n as usize] = e;
             self.refs_n += 1;
         } else {
-            self.full = true;
+            self.full |= FULL_REFS;
         }
     }
 
@@ -343,7 +366,7 @@ impl Needed {
             };
             self.iota_n += 1;
         } else {
-            self.full = true;
+            self.full |= FULL_IOTA;
         }
     }
 
@@ -368,7 +391,7 @@ impl Needed {
             self.pfx[self.pfx_n as usize] = e;
             self.pfx_n += 1;
         } else {
-            self.full = true;
+            self.full |= FULL_PFX;
         }
     }
 
@@ -404,6 +427,7 @@ impl Needed {
                             &mut self.vucc,
                             &mut self.vucc_n,
                             &mut full,
+                            FULL_VUCC,
                             g,
                             b as u8,
                             conf,
@@ -418,6 +442,7 @@ impl Needed {
                             &mut self.ffma,
                             &mut self.ffma_n,
                             &mut full,
+                            FULL_FFMA,
                             g,
                             SLOT_BAND0 as u8,
                             conf,
@@ -565,7 +590,7 @@ impl Needed {
         w.u16(VERSION)?;
         w.u16(self.full as u16)?;
         w.u32(self.log_id)?;
-        w.u32(0)?; // reserved
+        w.u32(self.log_sum)?;
         for &x in &self.worked {
             w.u32(x)?;
         }
@@ -599,91 +624,84 @@ impl Needed {
 
     /// Replace the store from `bytes`. On any problem (bad magic, version,
     /// length, CRC, or a count past capacity) the store is left unchanged
-    /// and `false` is returned.
+    /// and `false` is returned. The bytes are checked first and then read
+    /// into the store itself, never into a second one on the stack.
     pub fn load(&mut self, bytes: &[u8]) -> bool {
-        match Self::parse(bytes) {
-            Some(n) => {
-                *self = n;
-                true
-            }
-            None => false,
+        let Some(body) = Self::check(bytes) else {
+            return false;
+        };
+        self.clear();
+        if self.fill(body).is_none() {
+            self.clear(); // not reached: `check` walked the same bytes
+            return false;
         }
+        true
     }
 
-    fn parse(bytes: &[u8]) -> Option<Needed> {
+    /// The bytes without their CRC, if they are a whole store of ours.
+    fn check(bytes: &[u8]) -> Option<&[u8]> {
         if bytes.len() < 20 {
             return None;
         }
-        let body = bytes.get(..bytes.len() - 4)?;
-        let want = u32::from_le_bytes(bytes.get(bytes.len() - 4..)?.try_into().ok()?);
-        if crc32(body) != want {
+        let (body, crc) = bytes.split_at(bytes.len() - 4);
+        if crc32(body) != u32::from_le_bytes(crc.try_into().ok()?) {
             return None;
         }
         let mut r = Reader::new(body);
         if r.u32()? != MAGIC || r.u16()? != VERSION {
             return None;
         }
-        let mut n = Needed::new();
-        n.full = r.u16()? != 0;
-        n.log_id = r.u32()?;
-        let _reserved = r.u32()?;
-        for x in n.worked.iter_mut() {
+        r.skip(2 + 4 + 4 + WORDS * 4 * 2)?;
+        for (cap, each) in [
+            (VUCC_CAP, 4),
+            (FFMA_CAP, 4),
+            (REF_CAP, REF_LEN + 3),
+            (IOTA_CAP, 3),
+            (PFX_CAP, PFX_LEN + 2),
+        ] {
+            let n = r.u16()? as usize;
+            if n > cap {
+                return None;
+            }
+            r.skip(n * each)?;
+        }
+        r.at_end().then_some(body)
+    }
+
+    /// Read checked bytes into this empty store.
+    fn fill(&mut self, body: &[u8]) -> Option<()> {
+        let mut r = Reader::new(body);
+        r.skip(4 + 2)?; // magic, version
+        self.full = r.u16()? as u8;
+        self.log_id = r.u32()?;
+        self.log_sum = r.u32()?;
+        for x in self.worked.iter_mut().chain(self.conf.iter_mut()) {
             *x = r.u32()?;
         }
-        for x in n.conf.iter_mut() {
-            *x = r.u32()?;
-        }
-        n.vucc_n = r.grid_list(&mut n.vucc)?;
-        n.ffma_n = r.grid_list(&mut n.ffma)?;
-        let rn = r.u16()?;
-        if rn as usize > REF_CAP {
-            return None;
-        }
-        for i in 0..rn as usize {
-            let mut e = RefE {
-                text: [0; REF_LEN],
-                len: 0,
-                kind: 0,
-                conf: 0,
-            };
+        self.vucc_n = r.grid_list(&mut self.vucc)?;
+        self.ffma_n = r.grid_list(&mut self.ffma)?;
+        let n = r.u16()?;
+        for e in self.refs.get_mut(..n as usize)? {
             r.bytes(&mut e.text)?;
             e.len = r.u8()?.min(REF_LEN as u8);
             e.kind = r.u8()?;
             e.conf = r.u8()?;
-            n.refs[i] = e;
         }
-        n.refs_n = rn;
-        let iin = r.u16()?;
-        if iin as usize > IOTA_CAP {
-            return None;
+        self.refs_n = n;
+        let n = r.u16()?;
+        for e in self.iota.get_mut(..n as usize)? {
+            e.id = r.u16()?;
+            e.conf = r.u8()?;
         }
-        for i in 0..iin as usize {
-            n.iota[i] = IotaE {
-                id: r.u16()?,
-                conf: r.u8()?,
-            };
-        }
-        n.iota_n = iin;
-        let pn = r.u16()?;
-        if pn as usize > PFX_CAP {
-            return None;
-        }
-        for i in 0..pn as usize {
-            let mut e = PfxE {
-                text: [0; PFX_LEN],
-                len: 0,
-                conf: 0,
-            };
+        self.iota_n = n;
+        let n = r.u16()?;
+        for e in self.pfx.get_mut(..n as usize)? {
             r.bytes(&mut e.text)?;
             e.len = r.u8()?.min(PFX_LEN as u8);
             e.conf = r.u8()?;
-            n.pfx[i] = e;
         }
-        n.pfx_n = pn;
-        if !r.at_end() {
-            return None;
-        }
-        Some(n)
+        self.pfx_n = n;
+        Some(())
     }
 }
 
@@ -757,6 +775,12 @@ impl<'a> Reader<'a> {
         self.pos = end;
         Some(())
     }
+    fn skip(&mut self, n: usize) -> Option<()> {
+        let end = self.pos.checked_add(n)?;
+        self.buf.get(self.pos..end)?;
+        self.pos = end;
+        Some(())
+    }
     fn grid_list(&mut self, list: &mut [GridE]) -> Option<u16> {
         let n = self.u16()?;
         if n as usize > list.len() {
@@ -803,7 +827,7 @@ mod tests {
     #[test]
     fn empty_is_all_zero() {
         let n = Needed::new();
-        assert!(!n.full);
+        assert_eq!(n.full, 0);
         assert_eq!(n.vucc_n, 0);
         assert_eq!(n.refs_n, 0);
     }

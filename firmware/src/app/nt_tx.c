@@ -82,6 +82,16 @@ static void m17_packet(struct nt_tx *t, int last, nt_send_fn send, void *arg)
     out(t, m17n_stream(t->pkt, (uint16_t)t->stream, t->f.m.lich, t->pend_fn, last, t->pend), send, arg);
 }
 
+/* ------------------------------------------------------------ P25 */
+int (*nt_tx_p25_build)(int slot, const uint8_t *voice, uint32_t source, uint32_t tg, uint8_t *out, int cap);
+
+/* @what: sbx_p25_build's slot, -1 the start, 18 the end */
+static void p25_packet(struct nt_tx *t, int what, const uint8_t *f, nt_send_fn send, void *arg)
+{
+    if (nt_tx_p25_build)
+        out(t, nt_tx_p25_build(what, f, t->x.src, t->x.dst, t->pkt, sizeof t->pkt), send, arg);
+}
+
 /* the first frame's start: the header */
 static void start(struct nt_tx *t, nt_send_fn send, void *arg)
 {
@@ -97,6 +107,9 @@ static void start(struct nt_tx *t, nt_send_fn send, void *arg)
         break;
     case HSN_M17:
         hs_m17_tx_begin(&t->f.m, t->x.dst_call, speaker(t));
+        break;
+    case HSN_P25:
+        p25_packet(t, -1, 0, send, arg);
         break;
     case HSN_DEXTRA: {
         char call8[DEXTRA_CALL_LEN + 1];
@@ -149,6 +162,10 @@ void nt_tx_frame(struct nt_tx *t, const uint8_t *f, nt_send_fn send, void *arg)
         memcpy(t->pend, f, 9);
         t->have_pend = 1;
         break;
+    case HSN_P25:
+        p25_packet(t, t->seq, f, send, arg);
+        t->seq = (uint8_t)((t->seq + 1) % 18);
+        break;
     }
 }
 
@@ -184,6 +201,9 @@ void nt_tx_end(struct nt_tx *t, nt_send_fn send, void *arg)
     case HSN_DEXTRA:
         if (t->have_pend)
             dsvt_voice(t, 1, send, arg);
+        break;
+    case HSN_P25:
+        p25_packet(t, 18, 0, send, arg);
         break;
     }
     t->have_pend = 0;

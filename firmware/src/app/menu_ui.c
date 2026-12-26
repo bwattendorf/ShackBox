@@ -9,6 +9,8 @@
 #include "task.h"
 #include "apo.h"
 #include "sleep.h"
+#include "needed.h"
+#include "needed_card.h"
 #include "call_ui.h"
 #include "dials.h"
 #include "gps.h"
@@ -83,6 +85,7 @@
 #include "theme.h"
 #include "timeset.h"
 #include "tz_clock.h"
+#include "utc_clock.h"
 #include "tx_guard.h"
 #include "vox.h"
 #include "tx_enable.h"
@@ -943,8 +946,9 @@ static enum page menu_page(int m)
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_BCL, F_TOT,
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
-       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
+       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
+       F_NEEDED, F_NEEDED_SND, F_NEEDED_AWARDS,   /* "is this station needed?" flags, alert, which awards (needed.h) */
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
 #endif
@@ -968,7 +972,7 @@ static const uint16_t func_not_yet[] = {
 
 /* TIME SET's rows: where the offset comes from (Manual, or Auto from the
  * GPS position: tz_clock.h), the offset, the zone Auto picked, then what
- * the clock is now (the GPS's time: no clock chip of its own; timeset.h) */
+ * the clock is now and what it comes from (utc_clock.h) */
 enum { T_MODE, T_OFFSET, T_ZONE, T_LOCAL, T_DATE, T_UTC, T_SYNC, T_NTP, T_N };
 
 /* the QUICK MENU's items: in the digital voice modes these; in LSB and
@@ -979,7 +983,7 @@ enum { Q_HISTORY, Q_CALL, Q_N };
 
 /* the pages that are lists */
 #define IS_LIST(p) ((p) == P_SET || (p) == P_QUICK || (p) == P_TIME || (p) == P_FUNC \
-                    || (p) == P_DVM || (p) == P_MYST || (p) == P_KEYSET)
+                    || (p) == P_DVM || (p) == P_MYST || (p) == P_KEYSET || (p) == P_AWARDSEL)
 /* the lists whose rows' values the MAIN dial changes (a second touch: on,
  * again: off; TIME SET's UTC Offset alone, its own way: list_open) */
 #define IS_EDIT(p) ((p) == P_TIME || (p) == P_KEYSET)
@@ -1114,6 +1118,7 @@ static void go_back(void)
 {
     enum page to = menu_nav_back_via(pg.at, pg.at == pg.via ? pg.via_from : P_NONE);
     int row = pg.at == P_DVMODE ? pg.dv_mode : pg.at == P_DPMR && to == P_DVM ? DVMODE_N : menu_nav_back_row(pg.at);
+
 
     if (pg.wiz_to != P_NONE && pg.at == pg.wiz_to) {
         pg.wiz_to = P_NONE;             /* My Station or WLAN Set from the setup wizard: back to it */
@@ -2028,6 +2033,23 @@ static void fpga_allow(void)
     menu_ui_note(tr(STR_MENU_TX_ON_TEST_FPGA_2));
 }
 
+/* the UI's language now (0 English, 1 Japanese): the needed engine's award
+ * names come in one or the other, so the page asks for the right one */
+static int menu_is_ja(void)
+{
+    return (unsigned char)tr(STR_MENU_NEEDED_MARKS)[0] >= 0xE3;
+}
+
+/* P_AWARDSEL (SET > Function > Awards to Flag: which awards the needed marks
+ * count) row @i (award i): its name, ON/OFF into @t */
+static int awardsel_row(int i, const char **name, char *t, int size)
+{
+    const char *nm = needed_award_name((uint32_t)i, menu_is_ja());
+    *name = nm ? nm : "?";
+    lv_snprintf(t, size, "%s", (needed_card_awards() & (1u << i)) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+    return 0;
+}
+
 /* FUNCTION's row @i: its name, its value into @t; 1 when it is greyed */
 static int func_row(int i, const char **name, char *t, int size)
 {
@@ -2107,6 +2129,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_FT8_IN_BACKGROUND);
         lv_snprintf(t, size, "%s", s.ft8_bg ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_FT8_LOGASK:                  /* a finished FT8/FT4 contact: saved at once, or the card asks (ft8_ui.c) */
+        *name = tr(STR_MENU_LOG_FT8_NO_ASK);
+        lv_snprintf(t, size, "%s", s.ft8_log_ask ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_SCOPE_ID:                    /* the mode detector's guesses on the band scope (autoid.h) */
         *name = tr(STR_MENU_MODE_LABELS_ON_SCOPE);
         lv_snprintf(t, size, "%s", s.scope_labels ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
@@ -2160,6 +2186,24 @@ static int func_row(int i, const char **name, char *t, int size)
         lv_snprintf(t, size, "%s", heard_on_of(s.heard) ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
 #endif
+    case F_NEEDED:                      /* "is this station needed?" marks on every list (needed.h) */
+        *name = tr(STR_MENU_NEEDED_MARKS);
+        lv_snprintf(t, size, "%s", s.needed_marks == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_NEEDED_SND:                  /* the short alert for a needed one (speaker only) */
+        *name = tr(STR_MENU_NEEDED_SOUND);
+        lv_snprintf(t, size, "%s", s.needed_sound == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_NEEDED_AWARDS: {             /* which awards the marks count: opens the list */
+        uint32_t m = needed_card_awards();
+        int on = 0;
+        for (int a = 0; a < SBX_NA_COUNT; a++)
+            if (m & (1u << a))
+                on++;
+        *name = tr(STR_MENU_NEEDED_AWARDS_ROW);
+        lv_snprintf(t, size, "%d/%d", on, SBX_NA_COUNT);
+        return 0;
+    }
     case F_FPGA:                        /* which FPGA at the next start (fpga_choice.h) */
         *name = tr(STR_MENU_FPGA);
         lv_snprintf(t, size, "%s", fpga_choice_name(fpga_choice_decode(s.fpga_choice)));
@@ -2348,6 +2392,11 @@ static void func_open(int i)
         settings_set(&s);
         LOGI("FT8 in Background %s (SET > Function)", s.ft8_bg ? "on" : "off");
         break;
+    case F_FT8_LOGASK:
+        s.ft8_log_ask = !s.ft8_log_ask;
+        settings_set(&s);
+        LOGI("Log FT8 without asking %s (SET > Function)", s.ft8_log_ask ? "on" : "off");
+        break;
     case F_SCOPE_ID:
         s.scope_labels = !s.scope_labels;
         settings_set(&s);
@@ -2427,6 +2476,21 @@ static void func_open(int i)
             menu_ui_note(tr(STR_MENU_HEARD_MAP_NOTE));
         break;
 #endif
+    case F_NEEDED:                      /* the card owner (needed_card.c) turns the engine on/off */
+        s.needed_marks = s.needed_marks == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
+        settings_set(&s);
+        needed_card_recheck();          /* the remote task re-evaluates next turn */
+        LOGI("Needed marks %s (SET > Function)", s.needed_marks == NEEDED_SAVED_ON ? "ON" : "OFF");
+        break;
+    case F_NEEDED_SND:                  /* the value only: the decoders read it (needed_sound) */
+        s.needed_sound = s.needed_sound == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
+        settings_set(&s);
+        LOGI("Needed sound %s (SET > Function)", s.needed_sound == NEEDED_SAVED_ON ? "ON" : "OFF");
+        break;
+    case F_NEEDED_AWARDS:               /* open the "Awards I flag" checklist */
+        pg.sel = pg.top = 0;
+        want(P_AWARDSEL);
+        break;
     case F_FPGA: {                      /* the setting only: used at the next start (main.c) */
         int to = fpga_choice_toggle(&s.fpga_choice);
 
@@ -2727,6 +2791,11 @@ static void list_open(int i)
 {
     char t[48];
 
+    if (pg.at == P_AWARDSEL) {          /* a tap flips an award; the remote task keeps it in AWARDS.TXT */
+        if (i >= 0 && i < SBX_NA_COUNT)
+            needed_card_set_awards(needed_card_awards() ^ (1u << i));
+        return;
+    }
     if (pg.at == P_KEYSET) {            /* KEYER SET (upstream's): the MAIN dial changes the value, or stops */
         pg.edit = !pg.edit;
         return;
@@ -2830,9 +2899,11 @@ static void build_list(enum page p)
     pg.root = frame(x, p == P_QUICK ? tr(STR_MENU_QUICK_MENU) : p == P_TIME ? tr(STR_MENU_TIME_SET)
                        : p == P_FUNC ? tr(STR_MENU_FUNCTION)
                        : p == P_DVM ? tr(STR_MENU_DV_MODES) : p == P_MYST ? tr(STR_MENU_DV_MY_STATION)
+                       : p == P_AWARDSEL ? tr(STR_MENU_NEEDED_AWARDS)
                        : p == P_KEYSET ? tr(STR_MENU_KEYER_SET) : tr(STR_MENU_SET));
     pg.n = p == P_QUICK ? (pg.dv ? Q_N : quick_ssb() ? SSBRX_ROWS : 0) : p == P_TIME ? T_N : p == P_FUNC ? F_N
            : p == P_DVM ? DVMODE_N + 1 : p == P_MYST ? MY_N
+           : p == P_AWARDSEL ? SBX_NA_COUNT
            : p == P_KEYSET ? K_N : MENU_SET_N;
     for (int r = 0; r < ROWS; r++) {
         lv_obj_t *b;
@@ -2900,7 +2971,6 @@ static int time_row(int i, const char **name, char *t, int size)
         STR_MENU_UTC_OFFSET_MODE, STR_MENU_UTC_OFFSET, STR_MENU_TIME_ZONE, STR_MENU_LOCAL_TIME, STR_MENU_DATE_UTC, STR_MENU_TIME_UTC,
         STR_MENU_GPS_TIME_SYNC, STR_MENU_NTP_FUNCTION,
     };
-    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;  /* as gps.c's */
 
     *name = i >= 0 && i < T_N ? tr_id(names[i]) : "";
     switch (i) {
@@ -2911,10 +2981,10 @@ static int time_row(int i, const char **name, char *t, int size)
             lv_snprintf(t + lv_strlen(t), size - (int)lv_strlen(t), tr(STR_MENU_AUTO));
         return 0;
     case T_ZONE:   tz_clock_zone(t, size); return !tz_clock_auto();
-    case T_DATE:   timeset_date(t, size, &gps, now); return 0;
-    case T_UTC:    timeset_utc(t, size, &gps, now); return 0;
-    case T_LOCAL:  timeset_local(t, size, &gps, now, tz_clock_offset_q()); return 0;
-    case T_SYNC:   timeset_sync(t, size, &gps, now); return 0;
+    case T_DATE:   utc_clock_date(t, size); return 0;
+    case T_UTC:    utc_clock_utc(t, size); return 0;
+    case T_LOCAL:  utc_clock_local(t, size); return 0;
+    case T_SYNC:   utc_clock_sync(t, size); return 0;
     default:       lv_snprintf(t, size, tr(STR_MENU_NOT_YET_2)); return 1;     /* NTP: Wi-Fi has none yet */
     }
 }
@@ -2935,6 +3005,9 @@ static void list_update(void)
                 value = t;
             } else if (pg.at == P_FUNC) {
                 grey = func_row(i, &name, t, sizeof t);
+                value = t;
+            } else if (pg.at == P_AWARDSEL) {
+                grey = awardsel_row(i, &name, t, sizeof t);
                 value = t;
             } else if (pg.at == P_KEYSET) {
                 name = tr_id(key_names[i]);

@@ -1,6 +1,6 @@
 /* The HamClock app's clock (hc_clock.c): UTC for the map, the sun, the
- * moon and the LOOKUP ages. The radio has no clock chip; in ShackBox the
- * time is the GPS's. An app starts with nothing, so it begins from the
+ * moon and the LOOKUP ages. An app does not read the clock chip, so it
+ * starts with nothing and begins from the
  * UTC ShackBox passed in the hand-over (lib/handover.h; a few seconds
  * behind, the time BOOT.BIN took to load the app), and takes the GPS's as
  * soon as its own GPS has the time; if the GPS loses it later, the last

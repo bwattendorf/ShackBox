@@ -716,22 +716,50 @@ when you touch it:
    progress. Every file is checked against the signed list before
    anything changes; a download that is cut (Wi-Fi lost, the server)
    or does not match is removed and your version keeps running.
-4. **INSTALL** reads every file back from the card, checks it, swaps the
-   files in, checks them again and restarts. The version before is kept on
-   the card.
-5. **GO BACK** puts the kept version back and restarts.
+4. **INSTALL** swaps the files in and restarts. The version before is kept
+   on the card, also at your first online update.
+5. **GO BACK** puts the kept version back and restarts. If a kept file is
+   missing or damaged it says so and changes nothing.
 
-**Keep a card reader at hand.** The radio is meant to put the old version
-back by itself when a new one keeps crashing, but that part is still being
-corrected: do not count on it. If a new version does not start, copy the
-old files back with a card reader.
+**Keep a card reader at hand** until this has been checked on a radio.
 
-Only ShackBox's own files are changed (APP.BIN, DSPPROG.BIN, WORLD.MAP, its
-apps). **BOOT.BIN is never updated over Wi-Fi**, only by copying it to the
-card. An update made for another radio model is refused. Never touched: the radio's flash or EEPROM, Icom's files,
-your settings, backups, WIFI.TXT or logs. If the radio is switched off
-in the middle, the next start mends the card and says so. Updates are
-signed by ShackBox's release key; anything else is refused.
+**The first minute.** A new version is on trial until it has run for about
+a minute with the screen and the radio working. You need do nothing.
+Switching off with POWER, restarting or opening an app is fine, but not
+while a file is being sent to or from the radio: that counts as a bad
+start.
+
+**If the new version crashes or hangs,** the radio waits with the reason on
+its screen, or stands still. Hold POWER for 1 second to switch off, then
+switch on again. After three bad starts in a row, the next start puts the
+old version back by itself and restarts. Pulling the power in the first
+minute also counts as a bad start.
+
+**When you must help yourself:**
+
+- The screen stays dark or frozen, but the radio switches off normally: the
+  old version does not come back by itself. Use a card reader.
+- The new version stops at once at every start, and four or five starts
+  change nothing: use a card reader.
+- It crashes later than the first minute: use GO BACK.
+
+**With a card reader:** look in `\IC-705\`. Delete `APP.BIN` only if
+`APP.PBI` is there, then rename `APP.PBI` to `APP.BIN`. If there is a
+`DSPPROG.PBI`, do the same with `DSPPROG.BIN`. Apps and FPGATEST stay new
+until you touch GO BACK. Or copy a full ShackBox release to the card.
+
+If you copy your own `APP.BIN` or `DSPPROG.BIN` to the card, no start
+replaces it. Only INSTALL and GO BACK do.
+
+Only ShackBox's own files are changed (APP.BIN, DSPPROG.BIN, FPGATEST.BIN,
+maps, languages, its apps). **BOOT.BIN is never updated over Wi-Fi**, only
+by copying it to the card. An update made for another radio model is
+refused. Never touched: the radio's flash or EEPROM, Icom's files, your
+settings, backups, WIFI.TXT or logs. If the radio is switched off in the
+middle, the next start mends the card and says so. If the page says a newer
+app or map may be left, INSTALL again. If the card cannot be read, nothing
+is changed and the next start tries again. Updates are signed by ShackBox's
+release key; anything else is refused.
 
 ### Going back to stock
 
@@ -1047,6 +1075,7 @@ The rows, top to bottom:
 | TX Band Plan | The transmit band plan in force: US, Japan, UK, EU (CEPT) or Narrowest, from the radio's own code at start ([Band and legal notes](#band-and-legal-notes)). A touch moves to a narrower plan; a wider one only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu`, `jp`). On a Japanese radio: "Japan (locked)" | Transmit: bench only |
 | RDS | WFM broadcast station names (needs Open705's FPGA) | Tested on the radio (earlier build) |
 | FT8 in Background | Keeps the FT8 receiver running with its page closed | PC-tested, radio check pending |
+| Log FT8 without asking | OFF by default: a finished FT8/FT4 contact (73) pops up the log entry card for one touch. ON: it is logged at once with no card | Simulator-tested, radio check pending |
 | Mode Labels on Scope | The mode detector's labels on the scope, OFF by default | PC-tested, radio check pending |
 | SSB Filter Shape, CW Filter Shape | SOFT or SHARP | Tested on the radio (earlier build) |
 | **Instant Replay** | OFF, 10 s, 20 s, 30 s, 60 s ([Instant replay](#instant-replay)) | PC-tested, radio check pending |
@@ -1182,6 +1211,12 @@ the radio** (heard after a power-on, December 2026).
   borders: switch to Manual if it is wrong).
 - **UTC Offset:** set with the MAIN dial in quarter hours (Manual only).
 - Time Zone, Local Time, Date (UTC), Time (UTC), GPS Time Sync: read only.
+  GPS Time Sync says where the time shown comes from: *from the GPS*; *runs
+  on, GPS lost 60 s* (up to 12 hours); *from the clock chip* (the radio's own
+  battery-backed clock, used from power-on until the GPS has the time); or
+  *clock chip, zone unknown* (the first time, until the GPS has had a fix
+  once: the time is then not shown). After you change the clock in the stock
+  firmware, the clock chip's time is wrong until the next GPS fix.
   The radio has no clock of its own: the time comes from the GPS.
 - NTP Function: "not yet".
 
@@ -1522,12 +1557,20 @@ duplex: one call at a time.
   hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
   position sent to the DMR network) and TG (the DMR talk group, and the
   NXDN reflector's talk group).
-- **P25 and NXDN** reflectors are **monitor only**: LINK joins the
-  reflector over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no
-  server list is shipped) and HEARD/RECENT show who is talking and, for
-  NXDN, the talk group, but the call is **not decoded to audio** (the
-  reflector frame body is not described by a published source) and is
-  never relayed to RF or keyed. P25 and NXDN reflectors use no password.
+- **P25 and NXDN** reflectors use no password: LINK joins the reflector
+  over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
+  is shipped) and HEARD/RECENT show who is talking.
+  - **P25 has sound**, from the reflector to the speaker, and to a P25
+    handheld when RF TX is on. A call is heard only once it has said that
+    it is not encrypted; encrypted calls are shown but never played.
+    A handheld's call is **not sent to a P25 reflector** yet: some bytes
+    of those packets are not explained anywhere, so it says "not proven on
+    this network yet". The sound is checked on the computer, not yet with
+    a live reflector.
+  - **NXDN shows who is talking and the talk group, with no sound**: no
+    published source says where the voice is in the packet. It is never
+    relayed to RF. A recording of a real reflector can settle it
+    (`tools/dv_capture.py`, docs/HS_NETWORKS.md).
 - **SETUP**, RF page (the key left of return): each DV mode on or off,
   RELAY, RF TX, TX MODE, TOT (1 or 2 min) and HANG (1 to 20 s).
 - **RELAY ON** sends the calls the radio hears on FREQ to the network:
@@ -1540,15 +1583,28 @@ duplex: one call at a time.
 - **RF TX** puts network calls on the air to the handheld. It is **OFF until you turn it on** in SETUP > RF, and not yet checked on a radio: first a dummy load, 1 % and a second radio decoding. DV GW shows "RF TX ON" while it may send. It
   goes through the transmit check like everything else: Transmit ON, Max TX Power, band plan, 2 minutes a call, 60 an
   hour, and Transmit OFF stops it at once.
+- **SETUP > LINKS** (the third SETUP page), both OFF until you choose them
+  and tested on the PC only:
+  - **RF MODE AUTO**: with LINK ON the radio goes to FREQ and steps through
+    the RF page's modes until it hears your handheld, then holds that mode
+    for the call and the hang time. Turn on only the modes you use: each
+    extra one can cost about half a second of a first call. LINK OFF gives
+    you back your own frequency and mode. Turning the dial takes the radio
+    back at once. FIXED: you set the mode, as before.
+  - **NETWORKS 2 or 3**: more networks at the same time, from `NET2=` and
+    `NET3=` lines in `\SHACKBOX\CONFIG\HOTSPOT.TXT`, for example
+    `NET2=DMR,tgif.example.net,TG=31075,PREFIX=310`. Your talk group, then
+    your mode, chooses the network. One call at a time; a call from one
+    network never goes to another.
 - **TERM** (Network Terminal) talks to the linked network on the radio's
   own microphone, never on the air.
 
 Settings from an older build load with NET DExtra, RELAY off and RF TX
-off. Status: **Page checked on the radio** (2026-12-22: SETUP's network
+off, one network and RF MODE FIXED. Status: **Page checked on the radio** (2026-12-22: SETUP's network
 and RF pages open, RF TX and RELAY off). Linking and relaying:
 **PC-tested, radio check pending**; no network has been linked from a
 radio yet. RF transmit: **Transmit: bench only**. Details:
-`firmware/docs/HOTSPOT.md`.
+`firmware/docs/HOTSPOT.md`, `firmware/docs/HOTSPOT_AUTO.md`.
 
 ##### Using the hotspot, step by step
 
@@ -1570,13 +1626,21 @@ radio yet. RF transmit: **Transmit: bench only**. Details:
 
 BrandMeister, TGIF, FreeDMR and DMR+ hotspots use the same kind of login,
 and SETUP has every field it needs. **None has been linked from a radio
-yet.** One DMR network at a time.
+yet.** One DMR network at a time, or up to three with NETWORKS.
 
 - Use the **hotspot password** or security key from your account on that
   network, not the password you log in to its web site with.
 - Several networks: give each server its own `DMR_PASSWORD@server=` line
   (see [Network Terminal mode](#network-terminal-mode)).
 - Follow each network's own rules for hotspots.
+
+- **Encrypted DMR is not detected.** ShackBox does not look at a DMR call's
+  privacy bit: an encrypted call is relayed and played as it is, and sounds
+  like noise. This goes for calls from the network, and for your handheld's
+  calls to it. Do not use encryption on a handheld that talks to the
+  hotspot: amateur rules in most countries forbid it.
+- A network's call is ended after 4 minutes, so that one that never stops
+  does not hold the channel.
 
 ##### Parrot: hear yourself first
 
@@ -3066,9 +3130,9 @@ Status: receive: from Open705, **PC-tested, radio check pending**
 on ShackBox; transmit: **Transmit: bench only**.
 
 The hotspot (MENU 2 > DV GW) links D-STAR, DMR, YSF and M17 networks; its
-RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25 and
-NXDN reflectors link too, but monitor only: who is talking is shown, the
-call is not decoded to audio and is never relayed to RF. The 705 as an
+RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25
+reflectors have sound but take no call from here yet; NXDN reflectors show
+who is talking only, with no sound and no relay to RF. The 705 as an
 MMDVM modem is not built. FreeDV is
 its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`); its transmit is open, not yet checked on a radio.
 
@@ -3200,8 +3264,12 @@ has its own locks:
   private, like `WIFI.TXT`.
 - **More than one DMR network:** give each server its own line,
   `DMR_PASSWORD@master.example.net=...`, with the server's name exactly as
-  in SETUP. A line without a server is used for every other server. The
-  radio links to one DMR network at a time.
+  in SETUP. A line without a server, and the password typed in SETUP, are
+  sent only to the first server (name and port) they were sent to. Make sure
+  SERVER is right before you turn LINK on. Change SERVER and the
+  page says "no password for this server": type PASSWORD again, or add that
+  server's line. Nothing changes for one server. A password has 4 to 23
+  characters.
 - **Private calls and parrots:** in SETUP's TG, or a saved NET VOICE room,
   add a P to the number for a private call: `9990P`. Some networks' parrot
   (it plays your call back) wants a private call, some a talk group call
@@ -3227,9 +3295,9 @@ its own and has no transmit key.
 - **The network tiles** show D-STAR, DMR, YSF, M17, P25, NXDN, AllStar and
   EchoLink. A tile that is ready is bright; one that needs something shows
   it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
-  dimmed, and a touch on it says so. **P25 and NXDN show who is talking
-  but have no sound yet** ("IDs only"): the voice inside their network
-  packets has no published description. AllStar and EchoLink wait on
+  dimmed, and a touch on it says so. **NXDN shows who is talking but has
+  no sound yet** ("IDs only"): the voice inside its network packets has no
+  published description. AllStar and EchoLink wait on
   their networks' terms.
 - **Your saved rooms** (FAVORITES) are kept in
   `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
@@ -3843,9 +3911,33 @@ well as on the screen.
 On the FT8 page, a callsign you have worked before (on that band and mode)
 is drawn dimmed, so you can see at a glance who is new.
 
-*This release builds the card and wires it to the USB console (`qso offer`)
-for testing; the one-touch LOG keys on each page (FT8, voice, CW, the DV
-history and the card apps) are added in the following releases.*
+**Where the LOG key is.** You reach the card from wherever you make a
+contact:
+
+- **The main screen (SSB, AM, FM, CW and the digital voice modes):** press
+  **FUNCTION**, then the **LOG** tile. On a digital voice mode the card is
+  pre-filled with the last callsign you received.
+- **RX HISTORY** (the list of calls you have heard): select a call and press
+  **LOG** to log it, with the band and mode it was heard on and, for a
+  digital voice call, the mode as the submode.
+- **FT8 / FT4:** when a contact finishes (73), the card pops up filled in —
+  the call, their grid, both reports and the slot's frequency — ready for
+  one touch on SAVE. If you would rather not be asked, turn on
+  **SET > Function > "Log FT8 without asking"** (off by default) and finished
+  contacts are logged straight away.
+- **The CW skimmer** (CWSKIM card app): press **LOG** to log the station
+  shown by NEXT as a CW contact.
+
+The card is also reachable from the USB console (`qso offer`) for testing.
+Logging never keys or tunes the radio.
+
+**The time a contact is logged** is the time you pressed LOG, not the time
+you left the app. A card app (the CW skimmer and the other card modes) has
+no clock of its own that the logbook trusts, so it records how long ago each
+contact was made and ShackBox stamps it from the radio's own UTC when it
+saves. If the radio has no time (no GPS fix and no network time), the
+contact is logged without a date and the logbook marks it "check time" for
+you to confirm later; it is never given a made-up time.
 
 Importing another log: drop an ADIF file (your own logger's export, or a
 LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it
@@ -3922,17 +4014,13 @@ the on-radio awards page and log sync are being built separately (beta.4).
 
 #### Needed flags
 
-Turn **needed flags** on and ShackBox marks every station it decodes, spots
-or hears -- in the FT8/FT4 list, the CW skimmer, the POTA and SOTA spot
-lists, the D-STAR/DMR/C4FM last-heard and history rows, and on the entry
-card when you log a contact -- as one you still need, one you have worked,
-or one that counts for nothing, from the awards you turned on in
-`AWARDS.TXT`. It is **off by default** and, while on, uses about 29 kB of
-memory only for as long as it is on (nothing when off). It never transmits.
-
-The mark on the left of a row is a **letter**, a **bar shape** and a colour,
-so you can read it in sunlight, in grey-scale, and if you are colour-blind --
-the colour never carries the meaning on its own:
+Turn **SET > Function > Needed Marks** on and ShackBox puts a letter before
+the call of every station in the FT8/FT4 list, the POTA and SOTA spot lists
+and the digital voice RX HISTORY: one you still need, one you have worked,
+or one that counts for nothing, for the awards you turned on in **SET >
+Function > Awards to Flag** (kept in `BOOK\AWARDS.TXT`). The entry card says
+it in words when you log a contact. It is **off by default**; while on it
+takes about 38 kB of memory (nothing when off). It never transmits.
 
 | Letter | Meaning |
 |---|---|
@@ -3943,30 +4031,49 @@ the colour never carries the meaning on its own:
 | `I` | a new island (IOTA) |
 | `X` | a new prefix (WPX) |
 | `P` / `T` | a new park (POTA) or summit (SOTA) |
-| `W` | a call you marked as wanted |
+| `E?` | maybe a new entity or zone (the call does not tell it surely) |
 | `Eb` `Em` `Sb` `Sm` | worked already, but new on this **b**and or **m**ode |
 | `S?` | maybe a new state (the state is a guess) |
 | `?` | worked before, not yet confirmed |
-| `-` | counts for nothing here (see why below) |
-| (blank) | worked and confirmed -- nothing needed |
+| `-` | counts for nothing here: through a repeater, a hotspot or the internet, or on 60 m |
+| (blank) | worked and confirmed, or not known, or the log is not read yet |
 
-The bar shape: a **solid** bar is a brand new one, a **hollow** bar is new on
-a band or mode (or a guess), a **dotted** bar is worked-but-not-confirmed,
-and no bar means nothing is needed. Touch a row to see every award's answer
-in words, and, when a contact would not count, exactly why -- for example
-"via a repeater: counts for nothing", "digital voice counts as Phone, not
-Digital", "60 m: no ARRL award counts 60 m", or "satellite: counts only for
-the Satellite award". A station heard **through a repeater or a hotspot**
-shows `-` on every award, because such a contact counts for none of them.
+**Where the entity comes from:** the call's prefix, by a table in the radio;
+your log's contacts without a `DXCC` field are looked up the same way. Where
+the prefix does not tell surely you get `E?` or no mark. `KH6`, `KL7`, `KP4`
+and the like are also held by people on the US mainland, so they are sure
+only with a grid square that lies there (FT8) or signed as `W1ABC/KH6`. A few
+stations live elsewhere than their call says (a `W` call kept in Alaska, an
+English one in Wales): the radio believes the call. `/MM` and `/AM` have no
+entity. The zone is left out where a call area lies in several (all of the
+USA, Quebec, China, Asiatic Russia).
 
-The alert sound (optional, off by default) plays a short two-tone for a
-brand new one and a single tick for new-on-a-band-or-mode. It never sounds
-while you are transmitting, never twice for the same call within ten
-minutes, and never for a guess.
+**Where the state comes from:** for a POTA spot, the park's own state. For
+other stations, your saved online look-up of that call (a station page you
+opened with QRZ or HamQTH set up), if it is not signing portable and its grid
+is not another one than the record's. The grid alone never gives a state.
+Without either there is no `S`. A state that comes a moment after the decode
+is marked, but does not sound.
 
-Status: **the flag engine and its text are built and tested on a PC, not
-yet on a radio**; the on-screen marks on each list, the "Awards I am working
-on" page and the alert tone are wired up in beta.4.
+**Confirmed:** `?` goes away when the contact is confirmed by LoTW or eQSL in
+`LOG.ADI` (`LOTW_QSL_RCVD`, `EQSL_QSL_RCVD`) or in `BOOK\LOG.STA`, the
+radio's own list of uploads and confirmations. A confirmation by QRZ or Club
+Log counts for none of these awards. Nothing in the radio fetches
+confirmations yet.
+
+The marks come from `BOOK\LOG.ADI`, read by the radio itself. A contact you
+log counts at once. After an edit, a deletion or a new confirmation the whole
+log is read again once you have logged nothing for 30 seconds. While a log is read for the
+first time, or if the card cannot be read, there are no marks (the reason is
+in the radio's log; it tries again by itself).
+
+**Needed Sound** (off by default) plays a short *di-dah* on the FT8/FT4 page
+for a brand new one and a single *dit* for one new on the band or mode, in
+place of the receive audio for that moment. It never sounds while you are
+transmitting, never twice for the same call within ten minutes, and never
+for a guess.
+
+Status: **tested on a PC and in the simulator, not yet on a radio.**
 
 ## 7. Troubleshooting, bug reports and FAQ
 

@@ -75,5 +75,27 @@ int main(void)
     CHECK_EQ(t, 190000);
     CHECK(h.unix_s == u2 && h.at_ms == 1000 + 120000);
 
+    {   /* the glue: nothing known, then the clock chip's (H: "check time"), then the GPS's */
+        extern struct utc_now utc_stub;
+
+        CHECK_EQ(qso_time_now(&d, &t, &s), 0);
+        CHECK_EQ(s, 'M');
+        utc_stub.src = UTC_CHIP_RAW;            /* a time of no known zone never stamps a contact */
+        utc_stub.unix_s = u1;
+        CHECK_EQ(qso_time_now(&d, &t, &s), 0);
+        CHECK_EQ(s, 'M');
+        CHECK_EQ(d, 0);
+        utc_stub.src = UTC_CHIP;
+        CHECK_EQ(qso_time_now(&d, &t, &s), 1);
+        CHECK_EQ(s, 'H');
+        CHECK_EQ(d, 20261102);
+        CHECK_EQ(t, 180522);
+        gps.on = gps.time_ok = 1;
+        gps.year = 2026, gps.month = 11, gps.day = 2, gps.hh = 19;
+        gps.rmc_ms = host_rtos_ticks;
+        CHECK_EQ(qso_time_now(&d, &t, &s), 1);
+        CHECK_EQ(s, 'G');
+        CHECK_EQ(t, 190000);
+    }
     return check_done("test_qso_time");
 }

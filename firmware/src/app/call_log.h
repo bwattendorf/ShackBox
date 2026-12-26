@@ -25,7 +25,7 @@ struct call_entry {
     uint32_t src, dst;                  /* as struct call */
     uint16_t len_s;                     /* how long it lasted */
     uint8_t mode;                       /* CALL_DSTAR .. */
-    uint8_t flags;                      /* CALL_GROUP | ... */
+    uint8_t flags;                      /* CALL_GROUP | ...; CALL_P_*: how it was heard (call_path.h) */
     uint8_t have_ids;
     int8_t sig_db;                      /* the strongest S-meter reading, dB over S9 */
     int16_t x1, x2;

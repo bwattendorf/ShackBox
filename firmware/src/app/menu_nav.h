@@ -48,6 +48,7 @@ enum page { P_NONE, P_MENU1, P_MENU2, P_SET, P_QUICK, P_GPS, P_TIME, P_FUNC, P_R
             P_CODEPLUG,                 /* MENU > DIGITAL > CODE PLUG: CODEPLUG.BIN's zones, channels, sites, stations (cp_ui.h) */
             P_DSC,                      /* MENU > DIGITAL > DSC: marine DSC receive (dsc_ui.h; receive only) */
             P_NETVOICE,                 /* MENU > DIGITAL > NET VOICE: pick a voice network/room, listen (net_voice_ui.h; no TX key) */
+            P_AWARDSEL,                 /* SET > Function > Awards to Flag: which awards the needed marks count (needed.h; receive only) */
             P_N };
 
 /* SET's groups: stock's, in its order, then ours (menu_nav.c) */

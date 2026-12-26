@@ -76,21 +76,26 @@ static int emitted_id(const struct seen *s, int id)
     return c;
 }
 
-/* A card stand-in for the streaming path: whole-sector reads (off and n are
- * multiples of 512) out of a padded memory buffer, as fat_read_at does. */
+/* A card stand-in for the streaming path, as strict as the radio's:
+ * fat_read_at refuses a part past the file's end and an offset inside a
+ * sector, sd_read needs 4-byte aligned memory; whole sectors are written. */
 struct card {
     const uint8_t *buf;
     uint32_t size;
     uint32_t reads;
+    uint32_t bad;                       /* the read that fails, 0 none */
+    uint32_t refused;
 };
 
 static int card_rd(void *user, uint32_t off, uint8_t *dst, uint32_t n)
 {
     struct card *c = user;
-    if ((off % 512u) || (n % 512u))
-        return 1;                       /* the reader is sector-aligned */
     c->reads++;
-    memcpy(dst, c->buf + off, n);       /* buf is padded to a whole sector */
+    if ((off % 512u) || off > c->size || n > c->size - off || ((uintptr_t)dst & 3u) || c->reads == c->bad) {
+        c->refused++;
+        return 1;
+    }
+    memcpy(dst, c->buf + off, (n + 511u) / 512u * 512u);    /* buf is padded to a whole sector */
     return 0;
 }
 
@@ -163,13 +168,13 @@ int main(void)
         static uint8_t card[4096];
         struct card c;
         struct seen ss;
-        uint8_t win[1024];              /* a window far smaller than the log */
+        uint8_t win[1024] __attribute__((aligned(4)));  /* a window far smaller than the log */
         struct qso_rslot sl[64];
         memset(card, 0, sizeof card);
         memcpy(card, LOG, len);
         c.buf = card;
         c.size = len;
-        c.reads = 0;
+        c.reads = c.bad = c.refused = 0;
         memset(&ss, 0, sizeof ss);
         int ov = qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
         qso_rslv_feed_stream(&c, card_rd, c.size, win, sizeof win, sl, 64, collect, &ss);
@@ -183,6 +188,40 @@ int main(void)
         CHECK(emitted_id(&ss, 0) == 2, "stream: both unnumbered kept, got %d", emitted_id(&ss, 0));
         CHECK(!ss.saw_w9trn, "stream: torn tail left out");
         CHECK(ss.n == 4, "stream: 4 records emitted, got %d", ss.n);
+    }
+
+    /* Every length of file and of record: 40 numbered contacts whose
+     * comments shift every record's place, read through the window as the
+     * card gives them, must all come; and a card error must be said. */
+    {
+        static uint8_t card[16384] __attribute__((aligned(4)));
+        static uint8_t win[2048] __attribute__((aligned(4)));
+        struct qso_rslot sl[64];
+        uint32_t bad = 0, refused = 0, unsaid = 0;
+        for (uint32_t extra = 0; extra < 130; extra++) {
+            struct card c = { card, 0, 0, 0, 0 };
+            struct seen ss;
+            memset(card, 0, sizeof card);
+            memset(&ss, 0, sizeof ss);
+            for (int k = 1; k <= 40; k++) {
+                uint32_t pad = (extra * 7u + (uint32_t)k * 13u) % 150u;
+                c.size += (uint32_t)snprintf((char *)card + c.size, sizeof card - c.size,
+                    "<CALL:5>K1ABC<COMMENT:%u>%0*d<APP_SHACKBOX_ID:%d>%d<APP_SHACKBOX_REV:1>0<EOR>\r\n",
+                    pad + 1, (int)pad + 1, 0, k > 9 ? 2 : 1, k);
+            }
+            int ov = qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+            uint32_t reads = c.reads;
+            ov |= qso_rslv_feed_stream(&c, card_rd, c.size, win, sizeof win, sl, 64, collect, &ss);
+            bad += ov != 0 || ss.n != 40;
+            refused += c.refused;
+            for (uint32_t k = 1; k <= reads; k++) {
+                c.reads = 0;
+                c.bad = k;
+                unsaid += !qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+            }
+        }
+        CHECK(!bad && !refused, "stream: %u of 130 files wrong, %u reads the card refuses", bad, refused);
+        CHECK(!unsaid, "stream: %u card errors not said", unsaid);
     }
 
     /* The signature set (count a contact once across files). */
@@ -215,6 +254,55 @@ int main(void)
         CHECK(n == 7, "qso_rec_end should step the 7 whole records, got %u", n);
         CHECK(numbered == 5, "5 of the records are numbered (ids 1,2,2,3,3), got %u", numbered);
         CHECK(maxid == 3, "the highest id is 3, got %u", maxid);
+    }
+
+    /* The same a window at a time (app/needed_card.c, one window a poll):
+     * the pass of the edited and deleted only, whose table stays small, then
+     * the emitting one; and a start in the middle, on a record of the tail. */
+    {
+        static uint8_t card[8192];
+        struct card c = { card, 0, 0, 0, 0 };
+        uint8_t win[1024] __attribute__((aligned(4)));
+        struct qso_rslot sl[2];         /* ids 2 and 3: the edited and the deleted one, no other */
+        struct qso_rstream t;
+        struct seen ss;
+        uint32_t second, first;
+        int r, steps = 0;
+
+        len = 0;                        /* 20 more without a number before it, for a few windows */
+        for (int k = 0; k < 20; k++)
+            len += (uint32_t)snprintf((char *)card + len, 200,
+                "<CALL:5>N0ONE <QSO_DATE:8>20261225 <TIME_ON:6>1200%02d <BAND:3>80M <MODE:3>SSB <EOR>\r\n", k);
+        first = len;
+        memcpy(card + len, LOG, sizeof LOG - 1);
+        c.size = len += (uint32_t)(sizeof LOG - 1);
+        memset(sl, 0, sizeof sl);
+        memset(&ss, 0, sizeof ss);
+        qso_rslv_start(&t, 0);
+        while ((r = qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, sl, 2, QSO_R_REVISED, 0, 0)) == 1)
+            steps++;
+        CHECK(r == 0 && steps >= 1, "the first pass ends well in steps, got %d after %d", r, steps);
+        CHECK(!(t.flag & QSO_R_FULL), "two slots hold the two revised ids");
+        CHECK(c.reads <= (uint32_t)steps + 1, "one read a step, got %u in %d", c.reads, steps);
+        qso_rslv_start(&t, 0);
+        while ((r = qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, sl, 2, QSO_R_EMIT, collect, &ss)) == 1)
+            ;
+        CHECK(r == 0 && ss.n == 24 && ss.calls_w1aw == 1 && !ss.saw_k5xyz && !ss.saw_w9trn,
+              "steps: the same 4 and 20 records as whole, got %d (%d)", ss.n, r);
+        CHECK(qso_rslv_end(&t) == (uint32_t)(first + (strstr(LOG, "<CALL:5>W9TRN") - LOG)),
+              "it ends before the torn tail, got %u", qso_rslv_end(&t));
+
+        second = qso_rec_end(card, len, first);
+        memset(&ss, 0, sizeof ss);
+        qso_rslv_start(&t, second);
+        while ((r = qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, 0, 0, QSO_R_ALL, collect, &ss)) == 1)
+            ;
+        CHECK(r == 0 && ss.n == 6 && emitted_id(&ss, 1) == 0, "from its second record: 6 of 7, got %d", ss.n);
+        c.reads = 0;
+        c.bad = 1;
+        qso_rslv_start(&t, 0);
+        CHECK(qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, 0, 0, QSO_R_ALL, collect, &ss) == -1,
+              "a card error is told from the end");
     }
 
     if (fails) {

@@ -15,6 +15,7 @@
 #include "theme.h"
 #include "timeset.h"
 #include "tz_clock.h"
+#include "utc_clock.h"
 #include "world_feed.h"
 #include "world_file.h"
 #include "world_map.h"
@@ -448,11 +449,11 @@ static void texts(uint32_t now_ms)
     int count[WST_SRC_N];
 
     settings_get(&set);
-    timeset_utc(t, sizeof t, &gps, now_ms);
+    utc_clock_utc(t, sizeof t);
     lv_label_set_text(w.utc, t);
-    timeset_date(t, sizeof t, &gps, now_ms);
+    utc_clock_date(t, sizeof t);
     lv_label_set_text(w.date, t);
-    timeset_local(u, sizeof u, &gps, now_ms, tz_clock_offset_q());
+    utc_clock_local(u, sizeof u);
     lv_snprintf(t, sizeof t, tr(STR_WORLD_LOCAL), u);
     lv_label_set_text(w.local, t);
     tz_clock_short(t, sizeof t);
@@ -586,17 +587,20 @@ static void scout_legend(void)
 void world_ui_update(void)
 {
     uint32_t now_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+    uint32_t utc;
     int state = world_file_state(), redraw = 0;
 
     if (!w.root)
         return;
-    /* the sun: from the GPS's time, a new shading each minute */
-    if (timeset_ok(&gps, now_ms)) {
-        int32_t minute = gps.hh * 60 + gps.mm;
+    /* the sun: from the UTC now, a new shading each minute */
+    if ((utc = utc_clock_unix()) != 0) {
+        int32_t minute = (int32_t)(utc / 60 % 1440);
 
         if (minute != w.minute || !w.have_sun) {
-            if (!sun_subsolar(gps.year, gps.month, gps.day, gps.hh * 3600 + gps.mm * 60 + gps.ss,
-                              &w.sun)) {
+            struct timeset_tm tm;
+
+            timeset_civil(utc, &tm);
+            if (!sun_subsolar(tm.year, tm.month, tm.day, (int)(utc % 86400), &w.sun)) {
                 wmap_shade_init(&shade, &w.sun);
                 w.have_sun = 1;
                 w.minute = minute;

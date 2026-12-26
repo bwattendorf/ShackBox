@@ -75,21 +75,19 @@ static unsigned modules_on(void)
 /* the modules something uses now (sleep_run.h) */
 static unsigned modules_busy(void)
 {
-    struct udp_peer_info p;
     struct udp_bcast_info b;
     enum tcp_stream_state ts = tcp_stream_state(0);
     unsigned busy = 0;
     uint8_t track = 0;
 
-    udp_peer_info(&p);
     udp_bcast_info(&b);
-    if (web_browsers() || wifi_clients() || p.state != UDPP_CLOSED || b.open || ts == TCPS_OPENING ||
+    if (web_browsers() || wifi_clients() || udp_peer_any() || b.open || ts == TCPS_OPENING ||
         ts == TCPS_OPEN)
         busy |= SLEEP_R_WIFI;
     if (bt.connected || bt.audio || bt.scanning || bt.pairing || bt.ptt)
         busy |= SLEEP_R_BT;
     SETTINGS_FIELD(track_on, &track);
-    if (track_on_of(track) || aprs_tx_timer_on() || p.state != UDPP_CLOSED)
+    if (track_on_of(track) || aprs_tx_timer_on() || udp_peer_any())
         busy |= SLEEP_R_GPS;
     return busy;
 }

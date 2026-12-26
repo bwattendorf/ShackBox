@@ -3,6 +3,7 @@
 #include "tx_guard.h"
 #include "hotspot_tx.h"
 #include "hs_core.h"
+#include "hs_refl.h"
 #include "hs_air.h"
 
 /* the switch at power-on (hotspot_tx.h), then "hotspot lock|unlock": never saved */
@@ -105,6 +106,20 @@ static void rpt(char out[9], const char *call, char m)
     out[8] = 0;
 }
 
+/* the channel let go */
+static void over(struct hs_air *a, struct hs_floor *fl, int why, uint32_t now)
+{
+    a->state = HSA_IDLE;
+    a->why = (uint8_t)why;
+    hs_floor_end(fl, HS_SIDE_NET, now);
+}
+
+/* radio.c ends it, the voc task its terminator; or an ask not taken yet is gone */
+static void let_go(const struct hs_air_ops *ops, const struct hs_air_radio *rd)
+{
+    ops->ask(0, TXG_SRC_HOTSPOT, rd->hz, rd->radio_mode);
+}
+
 static int refuse(struct hs_air *a, int why)
 {
     a->why = (uint8_t)why;
@@ -140,7 +155,7 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     if (rd->other_tx)
         return refuse(a, HSA_BUSY);
     if (r.how == HSR_TRANSCODE) {       /* the transcoder's memory taken here, before any ask */
-        int from = hs_codec_of(hs_net_mode(cfg->net)), to = hs_codec_of(r.to_mode);
+        int from = hs_codec_of(hs_net_voice(cfg->net, HS_FROM_NET)), to = hs_codec_of(r.to_mode);
         uint16_t pair = (uint16_t)(from << 8 | to);
 
         /* the last call's still held (the voc task was inside its last
@@ -176,7 +191,7 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     a->feed.priv = c->priv == 1;
     a->feed.cc = me->cc <= 15 ? me->cc : 1;
     a->codec = (uint8_t)hs_codec_of(r.to_mode);
-    a->net_codec = (uint8_t)hs_codec_of(hs_net_mode(cfg->net));
+    a->net_codec = (uint8_t)hs_codec_of(hs_net_voice(cfg->net, HS_FROM_NET));
     a->xc_on = r.how == HSR_TRANSCODE;
     a->xc_why = 0;
     a->xc_done = 0;
@@ -184,19 +199,24 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         a->xcoded++;
     a->mode = r.to_mode;
     a->wr = a->rd = 0;
+    a->cut = 0;
     a->net_ended = 0;
     a->why = HSA_OK;
     a->asked_ms = a->frame_ms = now;
     __asm__ volatile("" ::: "memory");  /* xc_mem and the rest before the state the voc task reads */
     a->state = HSA_ASKED;
     s = me->tot_s > 0 && me->tot_s < HS_AIR_ASK_MAX_S ? me->tot_s : HS_AIR_ASK_MAX_S;
-    ops->ask(s, TXG_SRC_HOTSPOT);       /* radio.c and tx_guard decide */
+    if (!ops->ask(s, TXG_SRC_HOTSPOT, rd->hz, rd->radio_mode)) {        /* radio.c and tx_guard decide */
+        over(a, fl, HSA_BUSY, now);     /* another's request came in between: not over it */
+        a->refused++;
+        return HSA_BUSY;
+    }
     return HSA_OK;
 }
 
 void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint32_t now)
 {
-    if (a->state != HSA_ASKED && a->state != HSA_ON)
+    if ((a->state != HSA_ASKED && a->state != HSA_ON) || a->cut)
         return;
     a->frame_ms = now;
     hs_floor_frame(fl, HS_SIDE_NET, now);
@@ -204,7 +224,7 @@ void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint3
         a->dropped++;
         return;
     }
-    memcpy(a->ring[a->wr % HS_AIR_RING], f, HS_AIR_NET_FRAME);
+    memcpy(a->ring[a->wr % HS_AIR_RING], f, a->net_codec == HSC_IMBE ? HS_AIR_NET_FRAME : HS_AIR_NET_9);
     __asm__ volatile("" ::: "memory");  /* the frame before the index */
     a->wr++;
     a->frames++;
@@ -215,11 +235,36 @@ void hs_air_end(struct hs_air *a)
     a->net_ended = 1;
 }
 
+void hs_air_cut(struct hs_air *a)
+{
+    /* a word, not the ring emptied: the voc task may be in the middle of
+       taking a frame, and moves rd itself (hs_air_take looks again after) */
+    a->cut = 1;
+}
+
+/* the ring's next frame into @f (HS_AIR_FRAME bytes) as the radio's codec
+ * takes it: its bytes (the voc task; the ring is not empty) */
+static int ring_get(struct hs_air *a, uint8_t *f)
+{
+    const uint8_t *r = a->ring[a->rd % HS_AIR_RING];
+    int n = HS_AIR_NET_9;
+
+    if (a->net_codec == HSC_IMBE) {
+        hs_imbe_unpack(r, f);           /* its error correction put back */
+        n = HS_AIR_FRAME;
+    } else {
+        memcpy(f, r, HS_AIR_NET_9);
+    }
+    __asm__ volatile("" ::: "memory");
+    a->rd++;
+    return n;
+}
+
 /* a transcoded call's next frame (the voc task) */
 static int take_xc(struct hs_air *a, uint8_t *f)
 {
-    uint8_t in[HS_AIR_NET_FRAME];
-    int r;
+    uint8_t in[HS_AIR_FRAME];
+    int r, n;
 
     if (a->xc_why || !a->xc)
         return 0;                       /* stopped: hs_air_poll lets go */
@@ -234,10 +279,8 @@ static int take_xc(struct hs_air *a, uint8_t *f)
         a->underruns++;
         return 0;
     }
-    memcpy(in, a->ring[a->rd % HS_AIR_RING], sizeof in);
-    __asm__ volatile("" ::: "memory");
-    a->rd++;
-    r = a->xc(a, in, (int)sizeof in, f);
+    n = ring_get(a, in);
+    r = a->xc(a, in, n, f);
     if (r < 0) {
         a->xc_why = (uint8_t)(-r == HSA_XC_MEM ? HSA_XC_MEM : HSA_XC_SLOW);
         return 0;
@@ -251,9 +294,7 @@ static int take_plain(struct hs_air *a, uint8_t *f)
         a->underruns++;
         return 0;
     }
-    memcpy(f, a->ring[a->rd % HS_AIR_RING], HS_AIR_NET_FRAME);
-    __asm__ volatile("" ::: "memory");
-    a->rd++;
+    ring_get(a, f);
     return 1;
 }
 
@@ -263,18 +304,14 @@ int hs_air_take(struct hs_air *a, int codec, uint8_t *f)
 
     a->voc_in = 1;                      /* in before the state is looked at (xc_give_back) */
     __asm__ volatile("" ::: "memory");
-    if (a->state != HSA_IDLE && codec == a->codec)
+    if (a->state != HSA_IDLE && !a->cut && codec == a->codec)
         r = a->xc_on ? take_xc(a, f) : take_plain(a, f);
+    __asm__ volatile("" ::: "memory");
+    if (a->cut)
+        r = 0;                          /* cut in the middle of this take: not this one either */
     __asm__ volatile("" ::: "memory");
     a->voc_in = 0;
     return r;
-}
-
-static void over(struct hs_air *a, struct hs_floor *fl, int why, uint32_t now)
-{
-    a->state = HSA_IDLE;
-    a->why = (uint8_t)why;
-    hs_floor_end(fl, HS_SIDE_NET, now);
 }
 
 void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
@@ -283,6 +320,7 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     int mine = ops->keyed_src() == TXG_SRC_HOTSPOT;
     int stop = !ops->tx_enabled() || cfg->tx_unlocked != 1 || cfg->rf_tx != 1 || !cfg->on ||
                rd->mode != a->mode || rd->hz != me->rx_hz || now - a->frame_ms >= HS_FLOOR_LOST_MS ||
+               a->cut ||                        /* its voice is not to be sent (hs_air_cut) */
                (a->xc_on && cfg->xcode != 1);   /* XCODE turned off during a transcoded call */
 
     xc_give_back(a);                    /* a call over (an earlier poll): its transcoder's memory back */
@@ -292,7 +330,7 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
             a->state = HSA_ON;          /* keyed now: on below */
             a->keyed++;
         } else if (stop || now - a->asked_ms >= HS_AIR_REFUSED_MS) {
-            ops->ask(0, TXG_SRC_HOTSPOT);       /* an ask never taken can not key later */
+            let_go(ops, rd);            /* an ask never taken can not key later */
             a->refused++;
             over(a, fl, stop ? HSA_STOPPED : HSA_REFUSED, now);
             return;
@@ -304,19 +342,24 @@ void hs_air_poll(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
         if (!mine) {
             over(a, fl, HSA_CUT, now);
         } else if (stop) {
-            ops->ask(0, TXG_SRC_HOTSPOT);       /* radio.c ends it, the voc task its terminator */
+            let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = HSA_STOPPED;
         } else if (a->xc_on && a->xc_why) {     /* the transcoder stopped (memory, the CPU guard) */
-            ops->ask(0, TXG_SRC_HOTSPOT);
+            let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = a->xc_why;
         } else if (a->net_ended && a->rd == a->wr && (!a->xc_on || a->xc_done)) {
-            ops->ask(0, TXG_SRC_HOTSPOT);
+            let_go(ops, rd);
             a->state = HSA_ENDING;
             a->why = HSA_SENT;
         }
-    } else if (a->state == HSA_ENDING && !mine) {
-        over(a, fl, a->why, now);
+    } else if (a->state == HSA_ENDING) {
+        if (mine)
+            let_go(ops, rd);            /* again, till it is off: the one before may be lost */
+        else
+            over(a, fl, a->why, now);
+    } else if (a->state == HSA_IDLE && mine) {
+        let_go(ops, rd);                /* keyed the very moment it was given up */
     }
 }

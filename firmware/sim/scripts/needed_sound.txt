@@ -1,0 +1,15 @@
+# SET > Function > Needed Sound on the FT8 page: one sound for a slot with a
+# needed station in it, none for the decodes there when the page opens.
+utc 2026-12-16 16:49:00
+radio 14074000 USB
+needsound
+ui open FT8
+wait 1000
+needsound ?
+wait 30000
+needsound ?
+ui key EXIT
+wait 500
+ui open FT8
+wait 1000
+needsound ?

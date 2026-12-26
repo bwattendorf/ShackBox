@@ -47,17 +47,18 @@ int qso_rslv_feed(const uint8_t *log, uint32_t len,
 
 /* The one logbook can be 11 MB (50,000 contacts): too big for any buffer, so
  * it is resolved by reading the card twice through a small window. @rd reads
- * @n bytes at card offset @off into @dst (both multiples of 512, as
- * fat_read_at does), returning 0 on success or non-zero on a card error
- * (streaming then stops, keeping what it has). @size is the file's real
- * length in bytes; bytes a sector holds past @size are ignored. @win
- * (@wincap bytes, a multiple of 512, larger than the biggest record) is the
- * caller's sliding window; @slots the id table, sized from the file so it
- * does not overflow. The same bytes must come back on the second pass. */
+ * @n bytes at card offset @off into @dst as fat_read_at does: @off a
+ * multiple of 512, @n too except the last part's, which ends with the file
+ * (@dst has room for its whole sector), @dst 4-byte aligned; 0 on success,
+ * non-zero on a card error (streaming then stops and says 1). @size is the
+ * file's real length. @win (4-byte aligned, @wincap bytes, a multiple of
+ * 512, larger than the biggest record by 516) is the caller's sliding
+ * window; @slots the id table, sized from the file so it does not overflow.
+ * The same bytes must come back on the second pass. */
 typedef int (*qso_rd512)(void *user, uint32_t off, uint8_t *dst, uint32_t n);
 
 /* Pass one, streamed: note every record's id/rev/del into @slots. Returns 1
- * if the table overflowed or a record was larger than the window (the count
+ * if the table overflowed, the card failed or a record was larger than the window (the count
  * may then be low), else 0. */
 int qso_rslv_scan_stream(void *user, qso_rd512 rd, uint32_t size,
                          uint8_t *win, uint32_t wincap,
@@ -65,12 +66,40 @@ int qso_rslv_scan_stream(void *user, qso_rd512 rd, uint32_t size,
 
 /* Pass two, streamed: re-read the file and call @emit(rec, n, euser) for each
  * winning, non-deleted record (its bytes live in @win only until @emit
- * returns). Returns 1 if a record was larger than the window, else 0. */
+ * returns). Returns 1 if a record was larger than the window or the card
+ * failed, else 0. */
 int qso_rslv_feed_stream(void *user, qso_rd512 rd, uint32_t size,
                          uint8_t *win, uint32_t wincap,
                          const struct qso_rslot *slots, uint32_t nslots,
                          void (*emit)(const uint8_t *rec, uint32_t n, void *euser),
                          void *euser);
+
+/* The same a window a call, for a task with other work to do between them:
+ * qso_rslv_start() at byte @from (0, or the end of a whole record), then
+ * qso_rslv_step() until it is not 1: 1 more to read, 0 done, -1 the card
+ * failed (ask nothing more of it; start again later). @what: QSO_R_IDS is
+ * pass one (@slots zeroed first), QSO_R_REVISED too, but notes only the
+ * contacts that were edited or deleted -- enough for pass two, which keeps
+ * an id it does not find, and a table a few contacts long instead of the
+ * whole log's; QSO_R_EMIT is pass two; QSO_R_ALL emits every record, no
+ * table. @flag: what went wrong so far; qso_rslv_end(): the offset just past
+ * the last whole record (a torn tail is after it). */
+enum qso_rpass { QSO_R_IDS, QSO_R_REVISED, QSO_R_EMIT, QSO_R_ALL };
+#define QSO_R_FULL 1            /* more ids than the table holds */
+#define QSO_R_BIG  2            /* a record larger than the window left out */
+struct qso_rstream {
+    uint32_t pos;               /* next 512-aligned card offset to read */
+    uint32_t carry, base;       /* unconsumed bytes of a partial record, at win[base] */
+    uint32_t skip;              /* bytes before @from in the first sector */
+    int flag;
+};
+void qso_rslv_start(struct qso_rstream *t, uint32_t from);
+int qso_rslv_step(struct qso_rstream *t, void *user, qso_rd512 rd, uint32_t size,
+                  uint8_t *win, uint32_t wincap, struct qso_rslot *slots,
+                  uint32_t nslots, enum qso_rpass what,
+                  void (*emit)(const uint8_t *rec, uint32_t n, void *euser),
+                  void *euser);
+uint32_t qso_rslv_end(const struct qso_rstream *t);
 
 /* The end (exclusive) of the ADIF record beginning at @s in @log[0..len),
  * just past its <EOR> and any trailing CR/LF; 0 if no complete record is

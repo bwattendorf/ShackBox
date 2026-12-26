@@ -6,7 +6,14 @@ mended at each start before anything uses the card's program files.
     folders made) and before anything else in it that reads or writes the
     card (the moves, the settings, the logs, the apps' list);
   - card_poll() calls upd_run_poll() (the page's jobs, in the remote task
-    that owns the card), and no interrupt handler calls either.
+    that owns the card), and no interrupt handler calls either;
+  - the trial of a new version (app/upd_run.h): both ways the program ends
+    as it should, app_switch_off() and app_leaving(), call
+    upd_run_leaving() once, before the log's last write; card_poll() calls
+    upd_run_confirm_tick(); the screen's and the radio's tasks each say
+    they run, once, from their own loop;
+  - rtos/remote_task.c: a restart asked for while transmitting waits for
+    the end of it, and is not forgotten.
 
     python3 tools/test_upd_start.py [main.c]
 
@@ -16,6 +23,7 @@ import re
 import sys
 from pathlib import Path
 
+REMOTE = Path(__file__).resolve().parent.parent / "src" / "rtos" / "remote_task.c"
 MAIN = Path(__file__).resolve().parent.parent / "src" / "app" / "main.c"
 checks = failed = 0
 
@@ -28,8 +36,8 @@ def check(ok, what):
         print(f"test_upd_start: FAILED: {what}")
 
 
-def body(src, name):
-    m = re.search(r"\n(?:static\s+)?void\s+" + name + r"\s*\(void\)\s*\{", src)
+def body(src, name, args="void"):
+    m = re.search(r"\n(?:static\s+)?void\s+" + name + r"\s*\(" + args + r"\)\s*\{", src)
     if not m:
         return ""
     i, depth = m.end(), 1
@@ -56,8 +64,24 @@ def main():
         check(False, "card_ready calls sdp_start then upd_run_start")
     poll = calls(body(src, "card_poll"))
     check("upd_run_poll" in poll, "card_poll calls upd_run_poll")
+    check("upd_run_confirm_tick" in poll, "card_poll calls upd_run_confirm_tick")
+    for name in ("app_switch_off", "app_leaving"):
+        end = calls(body(src, name))
+        check(end.count("upd_run_leaving") == 1, f"{name} calls upd_run_leaving once")
+        check("upd_run_leaving" in end and "log_card_save_all" in end and
+              end.index("upd_run_leaving") < end.index("log_card_save_all"),
+              f"{name}: upd_run_leaving before the log's last write")
+    for task, who in (("gui_task", "SCREEN"), ("dsp_task", "RADIO")):
+        code = body(src, task, r"void\s*\*\s*\w+")
+        sign = f"upd_run_alive(UPD_ALIVE_{who})"
+        check(src.count(sign) == 1 and code.count(sign) == 1, f"{task} alone calls {sign}")
+        loop = re.search(r"for \(;;\)|while \(1\)", code)
+        check(bool(loop) and sign in code and code.index(sign) > loop.start(), f"{task}: {sign} in its loop")
     for isr in re.findall(r"\n(?:static\s+)?void\s+(\w*(?:irq|isr|IRQ|ISR)\w*)\s*\(", src):
         check(not {"upd_run_start", "upd_run_poll"} & set(calls(body(src, isr))), f"{isr} calls no update")
+    task = body(REMOTE.read_text(), "remote_task", r"void\s*\*\s*\w+")
+    check(bool(re.search(r"if \(restart_asked && !remote_tx_busy\(\)\) \{\s*restart_asked = 0;\s*cmd_restart\(", task)),
+          "remote_task: restart_asked is cleared only when not transmitting")
     print(f"test_upd_start: {checks} checks, {failed} failed")
     return 1 if failed else 0
 

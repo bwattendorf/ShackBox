@@ -4,9 +4,9 @@
  * the link with our callsign, sends what p25net_step() gives to the
  * reflector (P25 UDP 41000), and hands every datagram to p25net_in().
  *
- * Receive only: a call on the reflector is shown (who is talking, from the
- * caller id, and stream-end), never decoded to audio (the reflector frame
- * body is not described by a published source) and never put on the air.
+ * Here only the link and what each datagram says (the talker, the talk
+ * group, the voice frame, the stream's end: shackbox_hsnet.h); hs_net.c
+ * plays it.
  * No password. Link state for the page. */
 #ifndef P25NET_H
 #define P25NET_H

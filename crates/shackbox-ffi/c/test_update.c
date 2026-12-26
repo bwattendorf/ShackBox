@@ -19,6 +19,9 @@ static int hexb(const char *h, uint8_t *o, int n) {
     return 0;
 }
 
+static uint8_t kept[SBX_UPD_KEPT_MAX]; /* KEPT.TXT, as SBX_UPD_SAVE_KEPT gave it */
+static int kept_len;
+
 /* Run the action loop; `flip` >= 0 flips that byte of file 0. Returns the
  * final state; kinds seen are written to `seen`. */
 static int run(int flip, int *seen, int *nseen) {
@@ -51,6 +54,13 @@ static int run(int flip, int *seen, int *nseen) {
                 if (sbx_upd_verify_data_in(WORK, src + off, n)) return -106;
             }
             if (sbx_upd_is_verifying_in(WORK) && sbx_upd_verify_end_in(WORK)) return -107;
+        } else if (k == SBX_UPD_HASH) { /* nothing on the pretend card before */
+            if (!sbx_upd_is_verifying_in(WORK) || sbx_upd_verify_missing_in(WORK)) return -108;
+        } else if (k == SBX_UPD_SAVE_KEPT) {
+            if (sbx_upd_kept_text_in(WORK, kept, 8) != -10) return -109; /* no room */
+            kept_len = sbx_upd_kept_text_in(WORK, kept, sizeof kept);
+            if (kept_len <= 0 || strcmp(a.path, "SHACKBOX/UPDATE/KEPT.TXT")) return -110;
+            if (sbx_upd_done_in(WORK, 1)) return -111;
         } else if (sbx_upd_done_in(WORK, 1)) {
             return -104;
         }
@@ -139,6 +149,26 @@ int main(void) {
     if (sbx_upd_offer_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 0) != 1) return 21;
     if (sbx_upd_start_in(work, 1, 0, 0) != -4) return 22;
     if (sbx_upd_check_due_in(work, 3600)) return 23;
+
+    /* Going back: without PREVIOUS.TXT only with KEPT.TXT whole. */
+    if (kept_len <= 0) return 50;
+    if (sbx_upd_rollback_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 1, 0) != -8) return 51;
+    kept[20] ^= 1;
+    if (sbx_upd_set_kept_in(work, kept, (uint32_t)kept_len) != 0) return 52;
+    if (sbx_upd_rollback_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 1, 0) != -8) return 53;
+    kept[20] ^= 1;
+    if (sbx_upd_set_kept_in(work, kept, (uint32_t)kept_len) != 1) return 54;
+    if (sbx_upd_trial_rollback_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 0, 0) != -6) return 55;
+    if (sbx_upd_trial_rollback_in(work, MANIFEST, sizeof MANIFEST, 0, 0, 1, 0) != 0) return 56;
+    if (sbx_upd_state_in(work) != 2) return 57;
+    /* A model name that does not fit is refused, not cut. */
+    if (sbx_upd_init_in(work, TEST_PK, 1, 2, 0, 1, (const uint8_t *)"IC-705-0123456789", 17) != -10) return 58;
+    /* A trial whose files are not there any more is over. */
+    if (sbx_upd_init_in(work, TEST_PK, 1, 2, 0, 1, (const uint8_t *)"IC-705", 6)) return 59;
+    if (sbx_upd_trial_check_in(work, MANIFEST, 10) >= 0) return 60;
+    if (sbx_upd_trial_check_in(work, MANIFEST, sizeof MANIFEST)) return 61;
+    if (run(-1, seen, &n) != 0 || sbx_upd_reason_in(work) != 9) return 62;
+    if (sbx_upd_verify_missing_in(work) == 0) return 63; /* out of turn */
 
     /* After done the work area is refused (round-trip init/done). */
     sbx_upd_work_done(work);

@@ -876,12 +876,15 @@ static int room_ok = 1;
 static struct hs_xair air_xl;
 static const struct hs_xc_env *air_env = &env;
 
-static void t_ask(int s, int src)
+static int t_ask(int s, int src, uint32_t hz, int mode)
 {
+    (void)hz;
+    (void)mode;
     asks++;
     key_asks += s > 0;
     ask_s = s;
     (void)src;
+    return 1;
 }
 
 static int t_keyed(void)

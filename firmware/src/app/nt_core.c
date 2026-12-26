@@ -113,7 +113,7 @@ static int low(int c)
 }
 
 /* the line at @s (@n bytes, to its end) into @e: 1 a DMR_PASSWORD line, 0
- * another. "DMR_PASSWORD=" is every server's, "DMR_PASSWORD@host=" that
+ * another. "DMR_PASSWORD=" names no server, "DMR_PASSWORD@host=" is that
  * one's. A value not to be taken leaves e->pass "" and e->bad 1 */
 static int pass_line(const char *s, int n, struct nt_pass *e)
 {
@@ -183,20 +183,13 @@ int nt_card_pass(const char *text, int n, struct nt_pass *out, int max)
 
 const char *nt_pass_for(const struct nt_pass *t, int n, const char *host)
 {
-    const char *all = 0;
-
     for (int i = 0; i < n; i++) {
         int k = 0;
 
-        if (!t[i].host[0]) {
-            if (t[i].pass[0] || t[i].bad)
-                all = t[i].pass;
-            continue;
-        }
         while (t[i].host[k] && t[i].host[k] == low(host[k]))
             k++;
-        if (!t[i].host[k] && !host[k])
+        if (!t[i].host[k] && !host[k] && (t[i].host[0] || t[i].pass[0] || t[i].bad))
             return t[i].pass;
     }
-    return all;
+    return 0;
 }

@@ -43,6 +43,7 @@ static struct {
     struct stn_open o;
     struct stn_info i;
     int open, whole, saved;             /* saved: SAVED's lines on show */
+    char head[24];                      /* the title's text */
     int why;                            /* LOOK UP touched: STN_WHY_* + 1; 0 not */
     uint32_t since;                     /* ms at the opening: "2 min ago" goes on */
 } k;
@@ -92,15 +93,15 @@ static void show(lv_obj_t *o, int on)
         lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
 
-static void view(struct stn_view *v, struct stn_heard *h)
+static void view(struct stn_view *v, struct stn_heard *h, const struct stn_info *i, int whole)
 {
     *h = k.o.h;
     if (h->have && h->ago_s != STN_AGO_NONE)
         h->ago_s += (now_ms() - k.since) / 1000;
     memset(v, 0, sizeof *v);
-    v->i = &k.i;
+    v->i = i;
     v->h = h;
-    v->whole = k.whole;
+    v->whole = whole;
     v->now = timeset_unix(&gps, now_ms());
     v->have_own = stn_own_place(&v->own_lat_e6, &v->own_lon_e6);
 }
@@ -139,7 +140,7 @@ static void draw_saved(uint32_t now)
         struct stn_heard h;
         struct stn_view v;
 
-        view(&v, &h);
+        view(&v, &h, &k.i, k.whole);
         stn_row(&v, STN_R_SAVED, &row);
         set(k.line[at++], row.text);
     }
@@ -147,16 +148,39 @@ static void draw_saved(uint32_t now)
         set(k.line[at], "");
 }
 
+/* the last lines: why no look-up, SAVED's credit, or each source */
+static void note_text(const struct stn_view *v, int why, int saved, char *t, int size)
+{
+    if (why) {
+        lv_snprintf(t, size, "%s", stn_why_text(why - 1));
+    } else if (saved) {
+        struct sbx_lookup_rec r;
+        int aprsfi = 0;
+
+        for (int n = 0; stn_saved(&k.o.q, n, &r); n++)
+            aprsfi |= r.source == SBX_LOOKUP_APRSFI;
+        lv_snprintf(t, size, "%s", aprsfi ? sbx_lookup_aprsfi_credit() : tr(STR_STN_CARD_ONLY));
+    } else {
+        stn_looked(v, t, size);
+    }
+}
+
 static void draw(void)
 {
     char t[256];
     struct stn_heard h;
     struct stn_view v;
+    struct stn_info i;
+    int whole = stn_ask(&k.o.q, STN_ASK_PAGE, &i);
 
-    k.whole = stn_ask(&k.o.q, STN_ASK_PAGE, &k.i);
-    view(&v, &h);
-    if (k.i.call[0])
-        set(k.title, k.i.call);
+    taskENTER_CRITICAL();               /* the console's task copies it (stn_ui_say) */
+    k.i = i;
+    k.whole = whole;
+    if (i.call[0])
+        lv_snprintf(k.head, sizeof k.head, "%s", i.call);
+    taskEXIT_CRITICAL();
+    view(&v, &h, &k.i, k.whole);
+    set(k.title, k.head);
     for (int n = 0; n < STN_ROWS; n++) {
         show(k.name[n], !k.saved);
         show(k.text[n], !k.saved);
@@ -168,18 +192,7 @@ static void draw(void)
         draw_saved(v.now);
     else
         draw_rows(&v);
-    if (k.why) {
-        lv_snprintf(t, sizeof t, "%s", stn_why_text(k.why - 1));
-    } else if (k.saved) {
-        struct sbx_lookup_rec r;
-        int aprsfi = 0;
-
-        for (int n = 0; stn_saved(&k.o.q, n, &r); n++)
-            aprsfi |= r.source == SBX_LOOKUP_APRSFI;
-        lv_snprintf(t, sizeof t, "%s", aprsfi ? sbx_lookup_aprsfi_credit() : tr(STR_STN_CARD_ONLY));
-    } else {
-        stn_looked(&v, t, sizeof t);
-    }
+    note_text(&v, k.why, k.saved, t, sizeof t);
     set(k.note, t);
     lv_obj_set_style_text_color(k.note, ui_c(k.why ? UI_AMBER : UI_DIM), 0);
     set(k.key_l[1], k.saved ? tr(STR_STN_BACK_KEY) : tr(STR_STN_SAVED_KEY));
@@ -217,16 +230,36 @@ static void closed(void)
     k.open = 0;
 }
 
+/* The console's task, not the gui's: what the page shows, made again from
+ * its data. A label's text is the gui task's: it may go while it is read. */
 void stn_ui_say(void)
 {
     static const char *const names[STN_ROWS] = { "name", "place", "where", "ids", "heard", "logs", "saved" };
+    char head[sizeof k.head], t[256];
+    struct stn_info i;
+    struct stn_heard h;
+    struct stn_view v;
+    struct stn_row row;
+    int whole, why, saved, open;
 
-    say("station: call=\"%s\"\n", k.open ? lv_label_get_text(k.title) : "-");
-    if (!k.open)
+    taskENTER_CRITICAL();
+    open = k.open;
+    i = k.i;
+    whole = k.whole;
+    why = k.why;
+    saved = k.saved;
+    memcpy(head, k.head, sizeof head);
+    taskEXIT_CRITICAL();
+    say("station: call=\"%s\"\n", open ? head : "-");
+    if (!open)
         return;
-    for (int r = 0; r < STN_ROWS; r++)
-        say("station: %s=\"%s|%s\"\n", names[r], lv_label_get_text(k.text[r]), lv_label_get_text(k.from[r]));
-    say("station: note=\"%s\"\n", lv_label_get_text(k.note));
+    view(&v, &h, &i, whole);
+    for (int r = 0; r < STN_ROWS; r++) {
+        stn_row(&v, r, &row);
+        say("station: %s=\"%s|%s\"\n", names[r], row.text, row.from);
+    }
+    note_text(&v, why, saved, t, sizeof t);
+    say("station: note=\"%s\"\n", t);
     say("station: hz=\"%lu\" mode=\"%d\"\n", (unsigned long)radio.hz, (int)radio.mode);
 }
 
@@ -284,7 +317,6 @@ static void not_now(void)
 
 void stn_ui_open(const struct stn_open *o)
 {
-    char title[24];
     lv_obj_t *card;
 
     if (k.open)
@@ -306,11 +338,11 @@ void stn_ui_open(const struct stn_open *o)
     if (!k.o.q.sent_at && k.o.h.have && k.o.h.ago_s != STN_AGO_NONE && timeset_unix(&gps, k.since))
         k.o.q.sent_at = timeset_unix(&gps, k.since) - k.o.h.ago_s;  /* the place came with what was heard */
     if (k.o.q.call[0] || !k.o.q.id)
-        lv_snprintf(title, sizeof title, "%s", k.o.q.call[0] ? k.o.q.call : "?");
+        lv_snprintf(k.head, sizeof k.head, "%s", k.o.q.call[0] ? k.o.q.call : "?");
     else
-        lv_snprintf(title, sizeof title, tr(STR_STN_TITLE_ID), (unsigned long)k.o.q.id);
+        lv_snprintf(k.head, sizeof k.head, tr(STR_STN_TITLE_ID), (unsigned long)k.o.q.id);
     card = ui_popup_push(PX, PY, PW, PH, "", closed);
-    k.title = ui_text(card, &ui_font_bold_18, UI_CYAN, title);
+    k.title = ui_text(card, &ui_font_bold_18, UI_CYAN, k.head);
     lv_obj_set_pos(k.title, NAME_X, 5);
     for (int n = 0; n < STN_ROWS; n++) {
         int y = ROW_Y + n * ROW_H;

@@ -1,0 +1,14 @@
+# the way a call was heard is the call's own (call_path.c), not the radio's
+# now: a made-up D-STAR call through a repeater (its header names it), LOG
+# tapped with the radio on a simplex channel.
+radio 145650000 DV
+wait 400
+dvheard K1ABC N0CALLB N0CALLG
+wait 300
+ui history
+wait 700
+shot qso_history_rpt.png
+ui touch 213 247
+wait 600
+qso page
+qso close

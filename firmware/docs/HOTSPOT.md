@@ -100,17 +100,27 @@ M17 transmitters.)
 
 ## Not done, and why
 
-- P25 and NXDN networks: no published description of the frames inside
-  the reflectors' packets was found (Vexillum's references give the link
-  packets and say the voice payload is opaque; TIA-102.BAHA, P25's DFSI,
-  is not freely published). The GPL sources that define them may not be
-  read. NXDN and P25 handhelds still work on the RF side; NXDN reaches DMR
-  and YSF networks by reframing.
+- **NXDN networks have no sound**, either way: no published description of
+  where the voice is in the reflector's 43-byte packet was found
+  (Vexillum's reference calls it opaque), and the GPL sources that define
+  it may not be read. The parser, the player and the tests are there; one
+  line is missing, `LAYOUT` in `crates/hsnet/src/nxdn.rs`, and
+  `tools/dv_capture.py` finds it from a recording (docs/HS_NETWORKS.md).
+  NXDN handhelds still work on the RF side and reach DMR and YSF networks
+  by reframing.
+- **Sending to a P25 network** is built but closed (`SEND_PROVEN` false in
+  `crates/hsnet/src/p25.rs`; the screen says "not proven on this network
+  yet"). The voice records are published (docs/PROVENANCE.md) and P25
+  receives with sound, but nothing says what bytes 1 to 9 of records 62 and
+  6B, the tails of 63 and 6C and the headers mean. For a test with an echo
+  reflector of one's own, `hotspot p25send on` at the USB console opens it
+  until power-off or `hotspot p25send off`. It sends network packets only
+  and keys nothing.
 - D-STAR DPlus (REF) and DCS: no published description found; DExtra
   stays the D-STAR network.
 - YSF's FCS rooms: no published description found.
-- P25 has no network, so a P25 handheld reaches the others only through
-  XCODE (below).
+- P25's network takes no calls yet, so a P25 handheld reaches the others
+  only through XCODE (below).
 
 ## Transcoding (XCODE, `app/hs_xcode.c`)
 
@@ -384,16 +394,28 @@ MENU > DV GW > TERM: talk to the linked network on the radio's own
 microphone, never on the air (stock Icom's D-STAR Terminal Mode, for
 DExtra, DMR, YSF and M17): docs/NET_TERMINAL.md. Its talk group is SETUP's
 TG (byte 472, hsx_tg; "9990P" is a private call, `HSX_TG_PRIVATE`); the DMR password can come from the card's
-`\SHACKBOX\CONFIG\HOTSPOT.TXT` (`DMR_PASSWORD=`, or `DMR_PASSWORD@host=` a server's own) in place of SETUP's.
+`\SHACKBOX\CONFIG\HOTSPOT.TXT` (`DMR_PASSWORD=`, or `DMR_PASSWORD@host=` a server's own) in place of SETUP's;
+each goes only to the server it is for (docs/HOTSPOT_AUTO.md).
 
-## TRANSMIT LOCKED
+## Automatic RF mode, several networks at once
 
-`src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 0`. A network call is never
-put on the air (hs_route_net gives HSW_TX_LOCKED; test_hs_core checks the
-constant) unless the USB console's `hotspot unlock` opened it (until
-restart, never saved; `hotspot lock` shuts it, and a call on the air
-ends). Unlocked, app/hs_air.c asks `radio_tx_ask(s, TXG_SRC_HOTSPOT)`
-and tx_guard decides at key-up: automatic, 2 min a call, 10 calls in a
+SETUP's third page, LINKS: RF MODE (FIXED, or AUTO: the hotspot finds the
+handheld's mode) and NETWORKS (1 to 3 at once; the second and third are
+HOTSPOT.TXT's `NET2=` and `NET3=` lines). Off by default: docs/HOTSPOT_AUTO.md.
+
+## Transmit
+
+`src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 1`, the owner's decision of
+2026-12-25: the hotspot's own lock is open at power-on. A network call
+still goes on the air only with SET > Function > Transmit ON (OFF at every
+power-on) and RF TX ON. The console's `hotspot lock` shuts the lock until
+the next start (a call on the air ends, hs_route_net gives HSW_TX_LOCKED),
+`hotspot unlock` (USB only) opens it. app/hs_air.c asks
+`radio_tx_ask_at(s, TXG_SRC_HOTSPOT, hz, mode)` with the frequency and mode
+it checked: radio.c drops the request if the radio is anywhere else at the
+moment of keying (drivers/tx_ask.h). The hotspot never replaces another's
+waiting request, asks its stop at every poll until the transmitter is off,
+and never stops another's transmission. tx_guard decides at key-up: automatic, 2 min a call, 10 calls in a
 row with nobody heard on RF, 60 an hour (docs/TX_WATCHDOG.md). Bruce
 (2026-12-18): after the bench check it may key unattended with those
 limits; with the lock open and RF TX on, tx_guard's operator-idle stop

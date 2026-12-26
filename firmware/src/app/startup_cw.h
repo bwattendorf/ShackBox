@@ -11,8 +11,10 @@
  *     2; 1 is OFF);
  *   - the radio's LOCAL date is December 24 to January 1 (startup_cw_date_ok):
  *     the GPS's UTC time with the offset SET > Time Set applies
- *     (tz_clock_offset_q: Manual, or Auto from the GPS position). The
- *     radio has no clock of its own: with no current GPS time within
+ *     (tz_clock_offset_q: Manual, or Auto from the GPS position), or,
+ *     so that it need not wait for the GPS, the clock chip's date when it
+ *     is inside whatever zone the chip and the radio are in
+ *     (startup_cw_chip_ok, utc_clock.h). With neither within
  *     STARTUP_CW_CLOCK_WAIT_MS of the radio being up, it does NOT play;
  *   - a power-up, not the return from an app (apps_back);
  *   - the speaker can sound: AF gain above 0, and the audio not on a
@@ -57,7 +59,7 @@ enum startup_cw_why {
     SCW_PLAY,
     SCW_OFF,                            /* the setting OFF */
     SCW_APP,                            /* back from an app, not a power-up */
-    SCW_NO_CLOCK,                       /* no current time from the GPS (yet) */
+    SCW_NO_CLOCK,                       /* no current time from the GPS, no sure date from the clock chip (yet) */
     SCW_NOT_XMAS,                       /* the local date is not Dec 24 to Jan 1 */
     SCW_MUTED,                          /* AF gain 0 */
     SCW_HEADSET,                        /* the audio on a Bluetooth headset alone */
@@ -70,6 +72,10 @@ enum startup_cw_why {
  * and 0 for a date that is not one (month 1..12, day 1..31, hh 0..23,
  * mm 0..59, year 2000..2099) */
 int startup_cw_date_ok(int year, int month, int day, int hh, int mm, int offset_q);
+/* 1 if the date is inside for certain by the clock chip's @t (Unix
+ * seconds): UTC, or with @raw either UTC or the local time; the local time
+ * being UTC + @offset_q, or with !@tz_known any zone's */
+int startup_cw_chip_ok(uint32_t t, int raw, int tz_known, int offset_q);
 int startup_cw_on(const struct settings *s);    /* 1: the setting ON (0 or 2) */
 /* @in made fit to keep or play into @out (@size, at least 1, the NUL
  * included): capitals, the Morse set only (A-Z 0-9 . , ? / = + - ' " : @

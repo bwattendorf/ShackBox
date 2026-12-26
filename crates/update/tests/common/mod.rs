@@ -2,7 +2,7 @@
 //! simulated SD card and update server, and a driver for the planner.
 #![allow(dead_code, clippy::unwrap_used, clippy::indexing_slicing)]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use update::ed25519::{public_key, sign};
 use update::{Action, Cond, Kind, Planner, State};
 use webptt::sha256::sha256;
@@ -95,6 +95,8 @@ pub struct Faults {
     /// Power is cut just before the n-th card action (downloads count as
     /// one action each); the driver returns.
     pub power_cut: Option<usize>,
+    /// The n-th whole-file read (`Kind::Hash`, 0-based) fails.
+    pub read_fail: Option<usize>,
     /// Transmitting from this card action on (downloads count).
     pub tx_from: Option<usize>,
     /// The card gives back a wrong byte when a file is re-read for a
@@ -109,6 +111,9 @@ pub struct Faults {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Card {
     pub files: BTreeMap<String, Vec<u8>>,
+    /// Files the owner copied there by hand (`put_by_hand`), until
+    /// something is written over them: what `Kind::Ours` says no to.
+    pub hand: BTreeSet<String>,
 }
 
 pub struct Run {
@@ -116,6 +121,8 @@ pub struct Run {
     pub powered_off: bool,
     pub restarted: bool,
     pub downloads_started: usize,
+    /// Whole-file reads (`Kind::Hash`) asked for.
+    pub reads: usize,
 }
 
 fn s(p: &[u8]) -> String {
@@ -144,9 +151,25 @@ impl Card {
         self.files.get(p)
     }
 
+    /// The owner copies a file there with a card reader.
+    pub fn put_by_hand(&mut self, p: &str, d: &[u8]) {
+        self.files.insert(p.into(), d.to_vec());
+        self.hand.insert(p.into());
+    }
+
     /// Do one card action; false if it fails.
     pub fn apply(&mut self, a: &Action, pending: &[u8]) -> bool {
         let (p, q) = (s(a.path()), s(a.path2()));
+        match a.kind {
+            Kind::Delete | Kind::SavePending | Kind::SaveKept => {
+                self.hand.remove(&p);
+            }
+            Kind::Rename | Kind::MoveIfExists | Kind::Copy if self.files.contains_key(&p) => {
+                self.hand.remove(&q);
+                self.hand.remove(&p);
+            }
+            _ => {}
+        }
         match a.kind {
             Kind::Delete => {
                 self.files.remove(&p);
@@ -170,7 +193,17 @@ impl Card {
                 self.files.insert(p, pending.to_vec());
                 true
             }
-            Kind::Restart | Kind::None | Kind::Download | Kind::Verify => true,
+            Kind::Copy => match self.files.get(&p).cloned() {
+                Some(d) => {
+                    self.files.insert(q, d);
+                    true
+                }
+                None => false,
+            },
+            Kind::Ours => !self.hand.contains(&p),
+            // drive() writes the planner's own text first
+            Kind::SaveKept => self.files.contains_key(&p),
+            Kind::Restart | Kind::None | Kind::Download | Kind::Verify | Kind::Hash => true,
         }
     }
 
@@ -214,8 +247,10 @@ pub fn drive(
         powered_off: false,
         restarted: false,
         downloads_started: 0,
+        reads: 0,
     };
     let mut n_card = 0usize;
+    let mut n_read = 0usize;
     for n_all in 0..10_000usize {
         let cond = Cond {
             battery_ok: true,
@@ -256,6 +291,26 @@ pub fn drive(
                     }
                 }
                 None => pl.verify_failed().unwrap(),
+            }
+            continue;
+        }
+        if a.kind == Kind::Hash {
+            n_read += 1;
+            run.reads = n_read;
+            if f.read_fail == Some(n_read - 1) {
+                pl.verify_failed().unwrap();
+                continue;
+            }
+            // Whatever is there, whole.
+            match card.files.get(&s(a.path())) {
+                Some(data) => {
+                    for c in data.chunks(17) {
+                        assert!(pl.is_verifying());
+                        pl.verify_data(c).unwrap();
+                    }
+                    pl.verify_end().unwrap();
+                }
+                None => pl.verify_missing().unwrap(),
             }
             continue;
         }
@@ -301,6 +356,11 @@ pub fn drive(
         let ok = if f.card_fail == Some(n_card) {
             false
         } else {
+            if a.kind == Kind::SaveKept {
+                let mut t = [0u8; update::plan::KEPT_MAX];
+                let n = pl.kept_text(&mut t).unwrap();
+                card.files.insert(s(a.path()), t[..n].to_vec());
+            }
             card.apply(&a, pending)
         };
         n_card += 1;

@@ -3,6 +3,7 @@
 #include "qso_ntp.h"
 #include "gps.h"
 #include "timeset.h"
+#include "utc_clock.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -62,7 +63,7 @@ int qso_time_now(uint32_t *date, uint32_t *time, char *src)
 {
     static struct qso_time_hold hold;
     uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
-    uint32_t gps_unix, net_unix;
+    uint32_t gps_unix, net_unix, u;
     int r;
     uint32_t d, t;
     char s;
@@ -72,6 +73,11 @@ int qso_time_now(uint32_t *date, uint32_t *time, char *src)
     taskENTER_CRITICAL();
     r = qso_time_pick(gps_unix != 0, gps_unix, net_unix != 0, net_unix, now, &hold, &d, &t, &s);
     taskEXIT_CRITICAL();
+    if (!r && (u = utc_clock_unix()) != 0) {    /* the clock chip's: H, "check time" */
+        fill(u, &d, &t);
+        s = 'H';
+        r = 1;
+    }
     if (date)
         *date = d;
     if (time)

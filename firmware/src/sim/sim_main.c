@@ -113,9 +113,11 @@
 #include "hc_ui.h"
 #include "world_card.h"
 #include "timeset.h"
+#include "utc_clock.h"
 #include "shackbox_lookup.h"
 #include "keys.h"
 #include "morse_play.h"
+#include "needed.h"
 
 
 /* ------------------------------------------------------------- the card */
@@ -270,6 +272,8 @@ static void tenth(void)
         return;                         /* the app owns the screen now */
     }
     sim_hw_poll();
+    if (sim_ms % 1000 == 0)
+        utc_clock_poll();               /* once a second, as main.c: the clock chip */
     display_ui_tick();
     scout_run_poll();
     splash_poll();
@@ -484,6 +488,10 @@ int sim_command(char *line)
         sim_fit_text();
         return 0;
     }
+    if (same_text(argv[0], "fit") && argc == 2 && same_text(argv[1], "dots")) {
+        sim_fit_dots();
+        return 0;
+    }
     if (same_text(argv[0], "cptexts") && argc <= 2) {
         sim_cp_texts(argc == 2 ? argv[1] : 0);
         return 0;
@@ -518,7 +526,25 @@ int sim_command(char *line)
         sim_step();
         return 0;
     }
-    if (same_text(argv[0], "dvheard") && argc == 2) {  /* dvheard K1ABC: a D-STAR call ended (RX HISTORY) */
+    if (same_text(argv[0], "ft8done") && argc == 1) {  /* a finished FT8 contact for the LOG path (ft8_ui.c) */
+        void fake_ft8q_done(void);
+
+        fake_ft8q_done();
+        sim_step();
+        return 0;
+    }
+    if (same_text(argv[0], "needsound")) {              /* needsound: SET's Needed Sound ON; needsound ?: what it played */
+        struct settings st;
+
+        if (argc == 1) {
+            settings_get(&st);
+            st.needed_sound = NEEDED_SAVED_ON;
+            settings_set(&st);
+        }
+        fprintf(stderr, "sim: needed sound %lu\n", (unsigned long)morse_play_stats.texts);
+        return 0;
+    }
+    if (same_text(argv[0], "dvheard") && argc >= 2) {  /* dvheard K1ABC [RPT1 [RPT2]]: a D-STAR call ended (RX HISTORY) */
         struct call_entry e;
         struct settings st;
 
@@ -529,6 +555,8 @@ int sim_command(char *line)
         e.mode = CALL_DSTAR;
         e.len_s = 5;
         snprintf(e.text[CALL_T_SRC], sizeof e.text[CALL_T_SRC], "%s", argv[1]);
+        for (int i = 2; i < argc && i < 4; i++)
+            snprintf(e.text[i == 2 ? CALL_T_RPT1 : CALL_T_RPT2], sizeof e.text[0], "%s", argv[i]);
         call_log_add(&e);
         sim_step();
         return 0;

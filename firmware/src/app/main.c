@@ -94,6 +94,7 @@
 #include "pskrep.h"
 #include "track_card.h"
 #include "eebackup.h"
+#include "update.h"
 #include "upd_run.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -126,6 +127,7 @@
 #include "pota_card.h"
 #include "contest_card.h"
 #include "qso_log.h"
+#include "needed_card.h"
 #include "qso_ntp.h"
 #include "scout_run.h"
 #include "menu_ui.h"
@@ -147,6 +149,7 @@
 #include "usb_audio.h"
 #include "app_tiles.h"
 #include "apps.h"
+#include "utc_clock.h"
 
 #define APP_NAME "IC-705 LVGL 0.2 (FreeRTOS " tskKERNEL_VERSION_NUMBER ", LVGL 9.2.2)"
 const char app_name[] = APP_NAME;      /* SET > Others (others_ui.h) */
@@ -353,6 +356,7 @@ static void gui_task(void *arg)
             stats.worst_ms = ms;
         stats.frames++;
         stats.flush_ms = lv_port_flush_ms();
+        upd_run_alive(UPD_ALIVE_SCREEN);
 
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
@@ -382,6 +386,7 @@ static void gui_task(void *arg)
                 settings_get(&set);     /* charging while on, as SET (or "charger") says */
                 charger.enabled = !set.charge_off;
                 charger_poll();         /* the source, the charger's limits, the CHARGE LED */
+                utc_clock_poll();       /* the clock chip, on the same bus (utc_clock.h) */
                 /* the pack time-left estimate (battery_est.h, #86): the
                  * charger's ADC and the transmit flag, once a second */
                 battery_est_feed(now_ms(), charger.ok, charger_power(), charger_no_battery(),
@@ -569,10 +574,11 @@ void app_switch_off(void)
     bt_off_wait(2500);                  /* the BT module told and off first, as stock */
     hotspot_off_wait(1000);             /* the reflector told: unlinked (if the hotspot ran) */
     wifi_off_wait(3000);                /* the Wi-Fi module stopped (sl_Stop), as stock */
+    upd_run_off_wait(15000);            /* an online update's card write: its file whole (upd_run.h) */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
-    if (!remote_busy()) {               /* not with the card mid-write */
+    if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
         settings_save();
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */
@@ -581,6 +587,7 @@ void app_switch_off(void)
         rec_flush();                    /* a recording: ended and kept */
         pic_flush();                    /* a D-STAR capture: the same */
         track_card_flush();             /* the GPS track: written, its file closed */
+        upd_run_leaving();              /* a version on trial ended as it should (upd_run.h) */
         log_write(LOG_INFO, "power", "switching off");
         log_card_save_all(2000);        /* the log's last lines (log_card.h) */
     }
@@ -606,6 +613,7 @@ void app_leaving(void)
     rec_flush();
     pic_flush();
     track_card_flush();
+    upd_run_leaving();                  /* a version on trial ended as it should (upd_run.h) */
     log_card_save_all(2000);            /* the log's last lines (log_card.h) */
 }
 
@@ -640,7 +648,7 @@ static void power_task(void *arg)
 static int put_dials(struct settings *s, void *arg)
 {
     (void)arg;
-    if (tx_guard_cp_vfo())
+    if (tx_guard_cp_vfo() && !hotspot_tuned())
         radio_ui_remember(s);           /* the station, its mode, its band key: the VFO's */
     s->af = radio.volume;
     s->bt_af = (uint8_t)radio.bt_volume;
@@ -808,6 +816,7 @@ static void dsp_task(void *arg)
                 morse_play_tick();  /* MENU > DIGITAL > MORSE: the paddle and touch keys sampled */
             }
             radio_poll();
+            upd_run_alive(UPD_ALIVE_RADIO);
             if (radio_ptt_held())
                 morse_play_cut();       /* the start-up greeting (startup_cw.h) ends at the PTT */
             voice_radio_poll();         /* SET > Voice Modes: its requests, the AGC / filters / NB kept */
@@ -824,8 +833,9 @@ static void dsp_task(void *arg)
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
-            /* a code plug channel's frequency is not the VFO's (cp_tune.h) */
-            if (radio.hz && ((tx_guard_cp_vfo() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
+            /* a code plug channel's frequency is not the VFO's (cp_tune.h),
+             * nor where the hotspot's RF MODE AUTO has the radio (hs_tune.h) */
+            if (radio.hz && ((tx_guard_cp_vfo() && !hotspot_tuned() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
                              s.scope_khz != radio.scope_khz || s.scope_fix != radio.scope_fix ||
                              s.dup_dir != duplex_dir_saved() || !s.rx_saved))
@@ -945,6 +955,7 @@ static void card_poll(void)
     contest_card_poll();                /* MENU > DIGITAL > CONTEST: the log read, appended, exported */
     qso_log_poll();                     /* the one whole-radio logbook: BOOK\LOG.ADI appended, the read side (qso_log.h) */
     qso_ntp_poll();                     /* network time for the logbook, when on (qso_ntp.h; off by default) */
+    needed_card_poll();                 /* the needed flags' store: BOOK\NEEDED.BIN loaded/rebuilt (needed_card.h) */
     apps_card_poll();                   /* MENU > DIGITAL > APPS: the list, START (nothing until opened) */
     eebackup_poll();                    /* the EEPROMs to \IC-705, once the radio is up (eebackup.h) */
     upd_run_poll();                     /* SET > Online Update's CHECK, DOWNLOAD, INSTALL, GO BACK (upd_run.h) */

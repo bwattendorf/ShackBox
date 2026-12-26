@@ -32,6 +32,7 @@ extern int sim_verbose;                 /* say(), fail(), the log onto stderr */
 void sim_card_present(int in);
 void sim_set_utc(int64_t unix_s);       /* the UTC time now, seconds since 1970 */
 void sim_set_position(int32_t lat_e6, int32_t lon_e6);
+void sim_clock_chip(int state, int32_t off);    /* 0 well, UTC + @off seconds; 1 lost its time; 2 no answer */
 void sim_hw_poll(void);                 /* every 100 ms: the GPS's second */
 void sim_sub_region(int letter);        /* the sub-CPU's region letter, 0: it never reports */
 
@@ -51,6 +52,7 @@ int sim_fit(void);
 int sim_fit_all(void);                  /* fit.c: every object, for a flat card-app screen */
 /* "fit text" too: a text cut off, by its own box or the one it is in */
 int sim_fit_text(void);
+void sim_fit_dots(void);                 /* "fit dots": the texts cut with dots */
 /* the script's "cptexts [SHOT]" (cp_texts.c): every message of the code
  * plug's, as long as it gets, in a note's box and on the CODE PLUG page
  * (open it first), each checked with sim_fit_text; with SHOT, a picture of

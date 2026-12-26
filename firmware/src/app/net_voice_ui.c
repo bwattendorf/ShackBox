@@ -385,7 +385,7 @@ void net_voice_ui_update(void)
     /* listening / talking (receive only here; talk is DV GW's, with its lock) */
     if (nt.talking)
         lv_label_set_text(p.talk, tr(STR_NETVOICE_TALKING));
-    else if (hs.link_on && (s.hsx_net == HSN_P25 || s.hsx_net == HSN_NXDN))
+    else if (hs.link_on && hs_net_voice(s.hsx_net, HS_FROM_NET) < 0 && s.hsx_net == HSN_NXDN)
         lv_label_set_text(p.talk, tr(STR_NETVOICE_IDS_ONLY));
     else if (hs.link_on && hs.link == HS_LINKED)
         lv_label_set_text(p.talk, tr(STR_NETVOICE_LISTENING));

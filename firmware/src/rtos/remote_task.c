@@ -296,7 +296,9 @@ static void remote_task(void *arg)
         if (remote_busy()) {
             taskYIELD();
         } else {
-            if (restart_asked) {        /* from the screen: as the console's "restart" */
+            /* from the screen: as the console's "restart", but one asked while
+               keyed waits for the end of it instead of being dropped */
+            if (restart_asked && !remote_tx_busy()) {
                 restart_asked = 0;
                 cmd_restart(0, 0);      /* back here only if BOOT.BIN cannot be loaded */
             }

@@ -53,13 +53,18 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-/* the free bytes from 900 and the code plug channel's in @s: 0 none set */
+/* the free bytes from 903 and the code plug channel's in @s: 0 none set
+ * (900 ft8_log_ask, 901 needed_marks, 902 needed_sound are real settings
+ * now, not counted here) */
 static int cp_words(const struct settings *s)
 {
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
-    for (unsigned i = 0; i < sizeof s->pad900; i++)
-        v |= s->pad900[i];
+    for (unsigned i = 0; i < sizeof s->pad903; i++)
+        v |= s->pad903[i];
+    for (unsigned i = 0; i < sizeof s->pad921; i++)
+        v |= s->pad921[i];
+    v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
     return v != 0;
@@ -373,6 +378,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, my_note), 289);
     CHECK_EQ((int)offsetof(struct settings, old_padding9), 294);
     CHECK_EQ((int)offsetof(struct settings, dmr_id), 296);
+    CHECK_EQ((int)offsetof(struct settings, ft8_call), 133);  /* tools/test_sim_fit.py writes it */
     CHECK_EQ((int)offsetof(struct settings, p25_id), 300);
     CHECK_EQ((int)offsetof(struct settings, nxdn_id), 304);
     CHECK_EQ((int)offsetof(struct settings, rds_off), 306);
@@ -456,7 +462,8 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_opts), 548);
     CHECK_EQ((int)offsetof(struct settings, hsx_hang_s), 612);
     CHECK_EQ((int)offsetof(struct settings, hsx_pos), 613);
-    CHECK_EQ((int)offsetof(struct settings, pad614), 614);
+    CHECK_EQ((int)offsetof(struct settings, hsx_rf_auto), 614);
+    CHECK_EQ((int)offsetof(struct settings, hsx_links), 615);
     /* SET > Voice Modes' bytes (cloud/settings-voice 450..468), renumbered past them */
     CHECK_EQ((int)offsetof(struct settings, vs_agc), 616);
     CHECK_EQ((int)offsetof(struct settings, vs_filter), 622);
@@ -516,8 +523,18 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_anti), 897);  /* ... ANTI VOX */
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
-    CHECK_EQ((int)offsetof(struct settings, pad900), 900);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 24);         /* 900..923, free */
+    CHECK_EQ((int)offsetof(struct settings, ft8_log_ask), 900);       /* SET > Function "log FT8 without asking" */
+    CHECK_EQ((int)offsetof(struct settings, needed_marks), 901);      /* SET > Function "Needed marks" (needed.h) */
+    CHECK_EQ((int)offsetof(struct settings, needed_sound), 902);      /* SET > Function "Needed sound" */
+    CHECK_EQ((int)offsetof(struct settings, pad903), 903);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad903, 1);          /* 903, free */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off), 904);   /* the clock chip (utc_clock.h) */
+    CHECK_EQ((int)offsetof(struct settings, rtc_off_at), 908);
+    CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
+    CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
+    CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
+    CHECK_EQ((int)offsetof(struct settings, pad921), 921);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad921, 3);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
@@ -1526,6 +1543,42 @@ static void test_web_ptt(void)
     CHECK_EQ(s.web_ptt, 1);
     CHECK_EQ(s.track_on | s.track_iv | s.track_fmt | s.theme | s.theme_card[7], 0);
     CHECK_EQ(s.usb_audio | s.civ_usb | s.tx_enable | s.tx_max_pct, 0);
+}
+
+/* SET > Function "Needed marks" 901 and "Needed sound" 902 (needed.h):
+ * exactly 0x5A (NEEDED_SAVED_ON) ON, anything else OFF. Both OFF for every
+ * older file (the byte absent) and a reset; saved and read back. */
+static void test_needed_bytes(void)
+{
+    static const int sizes[] = { 0, 344, 728, 860, 900, 901 };
+    struct settings s;
+    uint8_t old[904];
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, 0xFF, sizeof old);          /* bytes 901/902 not in such a file: read 0 */
+        put_file("SETTINGS.BIN", 1200 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.needed_marks, 0);
+        CHECK_EQ(s.needed_sound, 0);
+    }
+    make_card();                                /* a reset: both OFF */
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.needed_marks, 0);
+    CHECK_EQ(s.needed_sound, 0);
+    s.needed_marks = 0x5A;                       /* NEEDED_SAVED_ON */
+    s.needed_sound = 0x5A;
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.needed_marks, 0x5A);
+    CHECK_EQ(s.needed_sound, 0x5A);
 }
 
 /* MENU > DIGITAL > FIELD DAY's node and its last entry number (bytes
@@ -2825,7 +2878,8 @@ static void test_voice_fields(void)
         if (sizes[i] == 0)
             CHECK_EQ(s.tx_enable | s.tx_max_pct, 0);
         if (sizes[i] == 616) {
-            CHECK_EQ(s.pad614[1], 0);       /* version 1: nothing past 424 read */
+            CHECK_EQ(s.hsx_links, 0);       /* version 1: nothing past 424 read: one network, */
+            CHECK_EQ(settings_hsx_rf_auto(&s), 0);  /* FIXED */
             CHECK(s.hsx_pos != 1);          /* no position sent */
             CHECK_EQ(s.hsx_hang_s, 0);
         }
@@ -3712,6 +3766,8 @@ int main(void)
     test_track();
     make_card();
     test_web_ptt();
+    make_card();
+    test_needed_bytes();
     test_fd_last();
     make_card();
     test_pskrep_byte();

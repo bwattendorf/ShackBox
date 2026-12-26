@@ -4,7 +4,7 @@
 use crate::classify::{classify, Contact, Credit};
 use crate::reason::Reason;
 use crate::rule::{Award, Family, AWARDS};
-use crate::store::Needed;
+use crate::store::{Needed, FULL_FFMA, FULL_IOTA, FULL_PFX, FULL_REFS, FULL_VUCC};
 
 /// Where a candidate stands for one award.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -178,16 +178,16 @@ impl Needed {
         if !v.counts() {
             return AwardStatus::DoesNotCount(v.reason());
         }
-        // For the list-backed families: a full store must not claim a
-        // false "new", so an absent unit then reads as already held.
-        let list_credit = |present: bool, conf: bool| {
+        // For the list-backed families: a full list must not claim a
+        // false "new", so a unit absent from it then reads as already held.
+        let list_credit = |list: u8, present: bool, conf: bool| {
             if present {
                 if conf || rule.confirm == 0 {
                     AwardStatus::Confirmed
                 } else {
                     AwardStatus::WorkedNotConfirmed
                 }
-            } else if self.full {
+            } else if self.full & list != 0 {
                 AwardStatus::Confirmed
             } else {
                 AwardStatus::New
@@ -216,11 +216,11 @@ impl Needed {
             }
             Family::Vucc => {
                 let (p, cf) = self.grid_list_status(c.q, false).unwrap_or((false, false));
-                list_credit(p, cf)
+                list_credit(FULL_VUCC, p, cf)
             }
             Family::Ffma => {
                 let (p, cf) = self.grid_list_status(c.q, true).unwrap_or((false, false));
-                list_credit(p, cf)
+                list_credit(FULL_FFMA, p, cf)
             }
             Family::Pota => {
                 let (text, kind) = if award == Award::PotaHunter {
@@ -229,7 +229,7 @@ impl Needed {
                     (c.q.my_pota.as_bytes(), Needed::REF_POTA_MINE)
                 };
                 let (p, cf) = self.ref_status(text, kind);
-                list_credit(p, cf)
+                list_credit(FULL_REFS, p, cf)
             }
             Family::Sota => {
                 let (text, kind) = if award == Award::SotaChaser {
@@ -238,18 +238,18 @@ impl Needed {
                     (c.q.my_sota.as_bytes(), Needed::REF_SOTA_MINE)
                 };
                 let (p, cf) = self.ref_status(text, kind);
-                list_credit(p, cf)
+                list_credit(FULL_REFS, p, cf)
             }
             Family::Iota => match awards::tracker::iota_index(c.q.iota.as_bytes()) {
                 Some(id) => {
                     let (p, cf) = self.iota_status(id as u16);
-                    list_credit(p, cf)
+                    list_credit(FULL_IOTA, p, cf)
                 }
                 None => AwardStatus::New,
             },
             Family::Wpx => {
                 let (p, cf) = self.pfx_status(awards::call::prefix_of(c.q.base.call.as_bytes()));
-                list_credit(p, cf)
+                list_credit(FULL_PFX, p, cf)
             }
             Family::UsaCa | Family::Wwff => AwardStatus::Confirmed,
         }

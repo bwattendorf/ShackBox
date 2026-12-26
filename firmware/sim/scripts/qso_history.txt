@@ -1,0 +1,14 @@
+# the RX HISTORY LOG key (call_ui.c): a received call logged with one touch.
+# a made-up D-STAR call heard, the history opened, LOG tapped: the entry
+# card filled from that call (call and the DV mode).
+radio 145650000 DV
+wait 400
+dvheard K1ABC
+wait 300
+ui history
+wait 700
+shot qso_history.png
+ui touch 213 247
+wait 600
+qso page
+qso close

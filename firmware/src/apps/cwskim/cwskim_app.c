@@ -12,6 +12,7 @@
 #include "task.h"
 #include "app_kit.h"
 #include "fat.h"
+#include "kit_launch.h"
 #include "kit_radio.h"
 #include "kit_station.h"
 #include "lib.h"
@@ -150,8 +151,8 @@ static void card_poll(void)
 
 /* ------------------------------------------------------------ the screen */
 
-enum { K_NEXT, K_CLEAR, K_PAUSE, K_WATCH, K_EXIT, K_N };
-static const char *const key_names[K_N] = { "NEXT", "CLEAR", "PAUSE", "WATCH", "EXIT" };
+enum { K_NEXT, K_CLEAR, K_PAUSE, K_WATCH, K_LOG, K_EXIT, K_N };
+static const char *const key_names[K_N] = { "NEXT", "CLEAR", "PAUSE", "WATCH", "LOG", "EXIT" };
 
 static struct {
     lv_obj_t *state, *dial, *counts, *chan[CHAN_LINES], *spot[SPOT_LINES], *note, *keys[K_N];
@@ -172,6 +173,15 @@ static void on_key(lv_event_t *e)
     taskEXIT_CRITICAL();
     if (k == K_WATCH)
         reread = 1;
+    if (k == K_LOG) {                   /* the picked station (NEXT) into the log; keys nothing */
+        struct skim_spot_line nl;
+
+        taskENTER_CRITICAL();
+        nl = next_line;
+        taskEXIT_CRITICAL();
+        if (nl.call[0])
+            kit_out_qso(nl.call, "", "CW", "", "599", "599");
+    }
     if (k == K_EXIT)
         app_kit_exit();
 }

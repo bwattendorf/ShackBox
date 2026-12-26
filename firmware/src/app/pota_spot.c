@@ -270,10 +270,10 @@ int pota_spot_parse(int prog, const char *text, int len, struct pota_spots *out)
     if (peek(&r) == ']')
         goto done;
     for (;;) {
-        char key[24], call[24], ref[24], assoc[12], summit[12], freq[24], mode[16], when[40], v[40];
+        char key[24], call[24], ref[24], assoc[12], summit[12], freq[24], mode[16], when[40], loc[24], v[40];
         struct pota_spot sp;
 
-        call[0] = ref[0] = assoc[0] = summit[0] = freq[0] = mode[0] = when[0] = 0;
+        call[0] = ref[0] = assoc[0] = summit[0] = freq[0] = mode[0] = when[0] = loc[0] = 0;
         if (!take(&r, '{'))
             break;
         if (peek(&r) != '}') {
@@ -293,6 +293,7 @@ int pota_spot_parse(int prog, const char *text, int len, struct pota_spots *out)
                 KEY("summitCode", summit);
                 KEY("frequency", freq);
                 KEY("mode", mode);
+                KEY("locationDesc", loc);
                 KEY(prog == POTA_PROG_POTA ? "spotTime" : "timeStamp", when);
 #undef KEY
                 if (peek(&r) == ',') {
@@ -319,6 +320,8 @@ int pota_spot_parse(int prog, const char *text, int len, struct pota_spots *out)
         sp.hz = pota_hz(freq, (int)strlen(freq), prog == POTA_PROG_POTA ? 1000 : 1000000);
         for (int k = 0; mode[k] && k < POTA_MODE_MAX; k++)
             sp.mode[k] = (char)sp_up((unsigned char)mode[k]);
+        if (prog == POTA_PROG_POTA && !memcmp(loc, "US-", 3) && strlen(loc) == 5)
+            memcpy(sp.state, loc + 3, 3);
         sp.t = pota_spot_time(when, (int)strlen(when));
         if (sp.t < 0)
             sp.t = 0;

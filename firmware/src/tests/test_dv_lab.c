@@ -6,8 +6,9 @@
  * built and run.
  *
  * For each network (DExtra, DMR Homebrew, YSF, M17, P25, NXDN) it links to
- * the lab, hears a call the lab plays (sound for the four voice networks; a
- * caller id for P25 / NXDN, which have no published voice payload), rides
+ * the lab, hears a call the lab plays (sound for every one but NXDN, whose
+ * reflector packets' voice is not published: a caller id, and the sound
+ * only with a made-up layout, to try the rest of the way), rides
  * out packet loss / duplication / reordering / delay, relays an RF call to
  * the lab (RF -> network), and routes a NET VOICE saved room to the right
  * server. The transcoder (hs_xcode.c) is measured on every codec pair in
@@ -37,6 +38,7 @@
 #include "rtos.h"
 #include "udp_peer.h"
 #include "ambe.h"
+#include "imbe.h"
 #include "c2enc.h"
 #include "c2dec.h"
 #include "../app/hs_net.c"
@@ -48,6 +50,7 @@
 #include "../app/sha256.h"
 #include "../app/hs_core.h"
 #include "../app/hs_relay.h"
+#include "../app/hs_refl.h"
 #include "../app/net_voice.h"
 
 #define PASS "passw0rd-test"
@@ -104,11 +107,16 @@ struct gps_state gps;
 static int we_talk;
 int nt_talking(void) { return we_talk; }
 static char card_pw[24];
-const char *hs_card_dmr_pass(const char *host) { return card_pw; }
+const char *hs_card_dmr_own(const char *host) { (void)host; return 0; }
+const char *hs_card_dmr_plain(void) { return card_pw; }
 void log_secret(int slot, const char *t) { (void)slot; (void)t; }
 
 static ambe_decoder spk_ad;
+static imbe_decoder spk_id;
 static c2dec_t spk_cd;
+/* the sound itself, to hold against the direct decode of the frames played */
+#define PCM_FRAMES 96
+static int16_t spk_pcm[PCM_FRAMES][160], direct_pcm[PCM_FRAMES][160];
 static double spk_sq;
 static int spk_frames;
 static void speaker(int codec, const uint8_t *b, int n)
@@ -119,12 +127,17 @@ static void speaker(int codec, const uint8_t *b, int n)
         ambe_dec_frame(&spk_ad, b, pcm);
     else if (codec == 2)
         ambe_dec_frame_dstar(&spk_ad, b, pcm);
+    else if (codec == 3 && n == 18)
+        imbe_dec_frame(&spk_id, b, pcm);
     else if (codec == 4 && n == 9 && b[8])
         c2dec_decode(&spk_cd, b, pcm);
     else
         return;
-    for (int i = 0; i < AMBE_N; i++)
+    for (int i = 0; i < AMBE_N; i++) {
         spk_sq += (double)pcm[i] * pcm[i];
+        if (spk_frames < PCM_FRAMES)
+            spk_pcm[spk_frames][i] = pcm[i];
+    }
     spk_frames++;
 }
 void (*call_rx_frame)(int codec, const uint8_t *b, int n) = speaker;
@@ -132,7 +145,7 @@ int call_rx_post(int type, const uint8_t *p, int n) { (void)type; (void)p; (void
 int call_rx_active(void) { return 0; }
 
 /* ------------------------------------------------------ a far-end call (nt_tx) */
-#define CAP_MAX 64
+#define CAP_MAX 96
 static uint8_t cap_buf[CAP_MAX][160];
 static int cap_len[CAP_MAX], cap_count;
 static void cap_reset(void) { cap_count = 0; }
@@ -205,7 +218,83 @@ static int build_voice_call(int net)
     return cap_to_hex();
 }
 
-/* P25 / NXDN opaque frames (no nt_tx support): a short id-bearing stream */
+/* P25: @frames of voice from @first on, IMBE by the radio's own encoder, in the
+ * reflector's records; the direct decode of the same frames in direct_pcm */
+static int build_p25_voice(int first, int frames)
+{
+    imbe_encoder *e = malloc(sizeof *e);
+    imbe_decoder d;
+    int k = 0;
+
+    imbe_enc_init(e);
+    imbe_dec_init(&d);
+    cap_reset();
+    cap_len[0] = sbx_p25_build(-1, 0, 0, 0, cap_buf[0], 160);
+    cap_count = 1;
+    for (long i = 0; k < frames; i++) {
+        int16_t in[160];
+        uint8_t f18[18], v[HS_IMBE_BITS];
+
+        for (int s = 0; s < 160; s++)
+            in[s] = (int16_t)voice((i * 160 + s) / 8000.0);
+        if (!imbe_enc_frame18(e, in, f18))
+            continue;
+        CHECK_EQ(hs_imbe_pack(f18, v), 0);
+        imbe_dec_frame(&d, f18, direct_pcm[k]);
+        cap_len[cap_count] = sbx_p25_build((first + k) % 18, v, FAR_ID, TG, cap_buf[cap_count], 160);
+        cap_count++;
+        k++;
+    }
+    cap_len[cap_count] = sbx_p25_build(18, 0, 0, 0, cap_buf[cap_count], 160);
+    cap_count++;
+    free(e);
+    return cap_to_hex();
+}
+
+/* NXDN with a MADE-UP layout: where a real reflector has the voice is not
+ * published (crates/hsnet/src/nxdn.rs); this only tries the way after it */
+static const struct sbx_nxdn_layout nx_made_up = {
+    .frames = 4, .bits = 49, .flag_at = 10, .flag_mask = 0xFF, .flag_value = 0x3C, .first_bit = { 91, 155, 219, 283 }
+};
+static int build_nxdn_voice(int packets)
+{
+    ambe_decoder d;
+    struct nt_enc e;
+    uint8_t f[9], d49[49];
+    long i = 0;
+
+    ambe_dec_init(&d);
+    nt_enc_start(&e, HSC_AMBE2, &ae, &ce);
+    cap_reset();
+    for (int p = 0; p < packets; p++) {
+        uint8_t *b = cap_buf[cap_count];
+
+        for (int k = 0; k < 43; k++)
+            b[k] = 0;
+        b[0] = 'N'; b[1] = 'X'; b[2] = 'D'; b[3] = 'N'; b[4] = 'D';
+        b[5] = (FAR_ID >> 8) & 0xff; b[6] = FAR_ID & 0xff;
+        b[8] = TG & 0xff;
+        b[9] = p == packets - 1 ? (0x01 | 0x08) : 0x01;
+        b[10] = nx_made_up.flag_value;
+        for (int k = 0; k < 4; k++) {
+            while (!nt_enc_put(&e, (int16_t)voice(i / 8000.0), f))
+                i++;
+            i++;
+            ambe_decode_frame(f, d49);
+            ambe_encode_frame(d49, f);
+            ambe_dec_frame(&d, f, direct_pcm[p * 4 + k]);
+            for (int n = 0; n < 49; n++) {
+                int at = nx_made_up.first_bit[k] + n;
+
+                b[at / 8] |= (uint8_t)(d49[n] << (7 - at % 8));
+            }
+        }
+        cap_len[cap_count++] = 43;
+    }
+    return cap_to_hex();
+}
+
+/* P25 / NXDN frames whose voice can not be read: a short id-bearing stream */
 static int build_p25_call(void)
 {
     cap_count = 0;
@@ -266,9 +355,42 @@ static void lab_stop(void)
     }
 }
 
+/* the lab's ports, HSN_* each: free ones, ours alone. The networks' own
+ * numbers would do for one run; two at a time (another folder's make
+ * test) would each get the other's packets, as the lab may share a port */
+static uint16_t ports[HSN_NXDN + 1];
+static int ports_pick(void)
+{
+    int fd[HSN_NXDN + 1], ok = 1;
+
+    for (int i = 1; i <= HSN_NXDN; i++) {       /* all held at once: no number twice */
+        struct sockaddr_in a;
+        socklen_t n = sizeof a;
+
+        memz(&a, sizeof a);
+        a.sin_family = AF_INET;
+        a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        fd[i] = socket(AF_INET, SOCK_DGRAM, 0);
+        ok &= fd[i] >= 0 && !bind(fd[i], (struct sockaddr *)&a, sizeof a) &&
+              !getsockname(fd[i], (struct sockaddr *)&a, &n);
+        ports[i] = ntohs(a.sin_port);
+    }
+    for (int i = 1; i <= HSN_NXDN; i++)
+        close(fd[i]);
+    return ok;
+}
+
 static int lab_start(void)
 {
+    static const char *const word[] = { [HSN_DMR] = "dmr", [HSN_YSF] = "ysf", [HSN_M17] = "m17",
+                                        [HSN_DEXTRA] = "dextra", [HSN_P25] = "p25", [HSN_NXDN] = "nxdn" };
+    static char opt[HSN_NXDN + 1][32];
     int pr[2];
+
+    if (!ports_pick())
+        return 0;
+    for (int i = 1; i <= HSN_NXDN; i++)
+        format(opt[i], sizeof opt[i], "--port=%s=%d", word[i], ports[i]);
 
     if (pipe(pr))
         return 0;
@@ -287,7 +409,8 @@ static int lab_start(void)
 
         execlp(py ? py : "python3", py ? py : "python3", "-I",
                path ? path : DV_LAB_PY, "--control", "0", "--quiet",
-               "--m17-ping", "0.3", "--seed", "1", "--exit-with-parent", (char *)0);
+               "--m17-ping", "0.3", "--seed", "1", "--exit-with-parent",
+               opt[1], opt[2], opt[3], opt[4], opt[5], opt[6], (char *)0);
         _exit(127);
     }
     close(pr[1]);
@@ -341,7 +464,8 @@ static int lab_play(const char *net)
     static char cmd[140000];
     char out[64];
 
-    format(cmd, sizeof cmd, "PLAY %s %s", net, playbuf);
+    /* a datagram each 20 ms, or NXDN's with four frames in it each 80 */
+    format(cmd, sizeof cmd, "PLAY %s %s %d", net, playbuf, cur_net == HSN_NXDN ? 80 : 20);
     return lab_cmd(cmd, out, sizeof out) && out[0] == 'O';
 }
 
@@ -470,15 +594,7 @@ static const char *net_key(int net)
 }
 static uint16_t net_port(int net)
 {
-    switch (net) {
-    case HSN_DEXTRA: return 30001;
-    case HSN_DMR: return 62031;
-    case HSN_YSF: return 42000;
-    case HSN_M17: return 17000;
-    case HSN_P25: return 41000;
-    case HSN_NXDN: return 41400;
-    }
-    return 0;
+    return net > HSN_OFF && net <= HSN_NXDN ? ports[net] : 0;
 }
 
 static void rx_cb(const uint8_t *p, int n) { rx_dispatch(p, n); }
@@ -534,7 +650,7 @@ static void unlink_net(void)
 static void t_link_and_hear(int net)
 {
     const char *k = net_key(net);
-    int sound = net != HSN_P25 && net != HSN_NXDN;
+    int sound = net != HSN_P25 && net != HSN_NXDN;      /* (their sound: t_refl_sound) */
     char lab[40], out[64];
 
     format(lab, sizeof lab, "RESET %s", k);
@@ -557,7 +673,7 @@ static void t_link_and_hear(int net)
     else
         build_nxdn_call();
     CHECK(lab_play(k));
-    pump_for(sound ? 1200 : 600);
+    pump_for(sound || net == HSN_NXDN ? 1200 : 600);
 
     if (sound) {
         int n = spk_frames - before;
@@ -580,6 +696,42 @@ static void t_link_and_hear(int net)
     (void)out;
 }
 
+/* a P25 or NXDN reflector's call as sound: every frame, in order, and the
+ * same samples as the direct decode of what was put in */
+static void t_refl_sound(int net)
+{
+    const char *k = net_key(net);
+    struct hs_heard_list hl;
+    int frames = 40, same = 1;
+    double sq = 0;
+
+    pump_for(2500);                     /* the call before it over */
+    if (net == HSN_P25)
+        build_p25_voice(0, frames);
+    else
+        build_nxdn_voice(frames / 4);
+    ambe_dec_init(&spk_ad);
+    imbe_dec_init(&spk_id);
+    spk_frames = 0;
+    CHECK(lab_play(k));
+    pump_for(2500);
+    CHECK_EQ(spk_frames, frames);
+    for (int f = 0; f < frames && f < spk_frames; f++)
+        for (int i = 0; i < 160; i++) {
+            same &= spk_pcm[f][i] == direct_pcm[f][i];
+            sq += (double)spk_pcm[f][i] * spk_pcm[f][i];
+        }
+    CHECK(same);
+    sq = sqrt(sq / (frames * 160));
+    CHECK(sq > 300);                    /* a voice, not silence */
+    hs_net_heard(&hl);
+    CHECK(hl.n >= 1);
+    CHECK_EQ(hl.h[0].id, net == HSN_NXDN ? (FAR_ID & 0xffffu) : FAR_ID);
+    CHECK_EQ(hl.h[0].dst, TG);
+    CHECK_EQ(hl.h[0].active, 0);
+    printf("%-6s network -> speaker: %d frames, the same samples as the direct decode (rms %.0f)\n", k, spk_frames, sq);
+}
+
 static void t_impair(int net)
 {
     const char *k = net_key(net);
@@ -592,9 +744,12 @@ static void t_impair(int net)
     c2dec_init(&spk_cd);
     int before = spk_frames;
 
-    build_voice_call(net);
+    if (net == HSN_P25)
+        build_p25_voice(5, 90);         /* (it is heard once it has said it is clear: five times in this) */
+    else
+        build_voice_call(net);
     CHECK(lab_play(k));
-    pump_for(1500);
+    pump_for(net == HSN_P25 ? 2500 : 1500);
     int n = spk_frames - before;
 
     CHECK(fw_linked());                            /* the link rode it out */
@@ -612,6 +767,72 @@ static struct hs_floor rfl;
 static struct hs_rf_ring ring;
 static int relay_sent;
 static void relay_send(void *arg, const uint8_t *p, int n) { (void)arg; relay_sent += udp_peer_send(p, n); }
+
+/* a P25 handheld's call -> the P25 reflector: closed as it ships; opened
+ * (hs_net_proven, the console's bench switch), the lab, whose own table of
+ * the records is not the firmware's, reads every voice frame of it */
+static void t_relay_p25(void)
+{
+    static uint8_t f18[40][18];
+    struct hs_cfg c = { .on = 1, .net = HSN_P25, .rf_modes = HSM_BIT(HSM_P25), .relay = 1 };
+    struct nt_tx_ctx me = { .net = HSN_P25, .call = "N0CALL", .src = OUR_ID, .dst = TG };
+    imbe_encoder *e = malloc(sizeof *e);
+    struct sha256 h;
+    uint8_t dig[32];
+    char want[24], out[256];
+    int k = 0;
+
+    imbe_enc_init(e);
+    sha256_init(&h);
+    for (long i = 0; k < 40; i++) {
+        int16_t in[160];
+        uint8_t v[HS_IMBE_BITS];
+
+        for (int s = 0; s < 160; s++)
+            in[s] = (int16_t)voice((i * 160 + s) / 8000.0);
+        if (!imbe_enc_frame18(e, in, f18[k]))
+            continue;
+        hs_imbe_pack(f18[k++], v);
+        sha256_add(&h, v, sizeof v);
+    }
+    sha256_end(&h, dig);
+    free(e);
+    for (int open = 0; open < 2; open++) {
+        struct hs_rf_ev ev;
+
+        hs_net_proven(HSN_P25, HS_TO_NET, open);
+        lab_reply_ok("RESET p25");
+        hs_relay_init(&relay);
+        hs_floor_init(&rfl, 3000);
+        hs_rf_put(&ring, HSE_BEGIN, CALL_P25, 0, 0, 0, 0);
+        hs_rf_put(&ring, HSE_IDS, CALL_GROUP, OUR_ID, TG, 0, 0);
+        for (int i = 0; i < 40; i++)
+            hs_rf_put(&ring, HSE_FRAME, HSC_IMBE, 0, 0, f18[i], 18);
+        hs_rf_put(&ring, HSE_END, 0, 0, 0, 0, 0);
+        while (hs_rf_get(&ring, &ev)) {
+            hs_relay_event(&relay, &ev, &c, 1, &rfl, now, &me, 0x4321, relay_send, 0);
+            pump();
+        }
+        pump_for(100);
+        CHECK_EQ(lab_stat_int("p25", "voice"), open ? 40 : 0);
+        CHECK_EQ(lab_stat_int("p25", "badrec"), 0);
+        CHECK_EQ(lab_stat_int("p25", "gaps"), 0);
+        CHECK_EQ(lab_stat_int("p25", "ends"), open);
+        CHECK_EQ(relay.why, open ? HSW_OK : HSW_NOT_PROVEN);
+    }
+    hs_net_proven(HSN_P25, HS_TO_NET, 0);
+    CHECK_EQ(lab_stat_int("p25", "last_src"), OUR_ID);
+    format(want, sizeof want, "imbe=%02x%02x%02x%02x", dig[0], dig[1], dig[2], dig[3]);
+    CHECK(lab_cmd("STAT p25", out, sizeof out));
+    {
+        const char *q = out;
+
+        while (*q && !strncmp_c(q, want))
+            q++;
+        CHECK(*q != 0);                 /* the same voice bytes, in order */
+    }
+    printf("p25    RF -> network: closed as it ships; opened, 40 voice frames read by the lab\n");
+}
 
 static int call_mode_of(int net)
 {
@@ -758,6 +979,15 @@ int main(void)
 
     for (unsigned i = 0; i < sizeof nets / sizeof nets[0]; i++) {
         t_link_and_hear(nets[i]);
+        if (nets[i] == HSN_P25) {
+            t_refl_sound(HSN_P25);
+            t_impair(HSN_P25);
+            t_relay_p25();
+        } else if (nets[i] == HSN_NXDN) {
+            CHECK_EQ(sbx_nxdn_set_layout(&nx_made_up), 0);
+            t_refl_sound(HSN_NXDN);
+            CHECK_EQ(sbx_nxdn_set_layout(0), 0);
+        }
         if (nets[i] != HSN_P25 && nets[i] != HSN_NXDN) {
             t_impair(nets[i]);
             t_relay(nets[i]);

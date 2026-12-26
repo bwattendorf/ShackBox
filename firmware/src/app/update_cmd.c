@@ -147,6 +147,10 @@ static int open_work(void)
         fail("no release key is built in (app/update_keys.h): nothing would be accepted\n");
         return -1;
     }
+    if (upd_in_use()) {
+        fail("SET > Online Update has a release open: install it there, or restart the radio\n");
+        return -1;
+    }
     if (need > n)
         n = need;
     if (n > 320 * 1024u)
@@ -233,8 +237,10 @@ static int run_job(int op, int consent)
     job.consent = consent;
     job.result = UPD_E_ARG;
     job.busy = 1;
+    upd_set_working(1);
     if (!heap_room(HEAP_TASK(STACK)) || xTaskCreate(upd_task, "upd", STACK, 0, tskIDLE_PRIORITY + 1, &t) != pdPASS) {
         job.busy = 0;
+        upd_set_working(0);
         fail("no room in the heap for the update's task\n");
         return UPD_E_NOMEM;
     }
@@ -242,6 +248,7 @@ static int run_job(int op, int consent)
         watchdog_feed();                /* the remote task is alive: it waits for the card's one user */
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+    upd_set_working(0);
     return job.result;
 }
 
@@ -258,6 +265,9 @@ int cmd_update(int argc, char **argv)
         else
             format(line, sizeof line, "update: idle");
         say("%s\n", line);
+        /* this runs in the remote task, which also does the start's card work */
+        say("the remote task's stack: %lu bytes never used\n",
+            (unsigned long)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
         return CMD_OK;
     }
     if (same_text(argv[0], "check"))

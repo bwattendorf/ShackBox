@@ -21,6 +21,21 @@
  *  - Card files only (update.c's allow-list): never the radio's flash or
  *    EEPROM, Icom's files, settings, EEPROM backups, WIFI.TXT or logs.
  *
+ * The trial of a new APP.BIN or DSPPROG.BIN (update.h). What it catches:
+ * a new version that crashes, hangs or has to be cut off in UPD_TRIAL_BOOTS
+ * starts in a row; the start after those puts the old version back. After a
+ * crash BOOT.BIN waits with the reason on its screen, so each of these
+ * starts is the owner's: POWER held for 1 s to switch off, then on.
+ * Switching off, restarting or starting an app the normal way is a good
+ * end, however soon, and takes the count back to none. The power pulled
+ * cannot be told from a hang: it counts until the version is confirmed.
+ * What it does NOT catch (a card reader, or GO BACK where the screen works):
+ *  - a crash or a hang before upd_run_start, in main.c's start or in
+ *    card_ready's lines above it: the count is never reached;
+ *  - a version whose screen stays dark or frozen but that switches off
+ *    normally: it is never confirmed, and never put back by itself either;
+ *  - a crash after it was confirmed.
+ *
  * NOT YET TRIED ON A RADIO: the module's TLS to shackbox.app, a whole
  * download and swap over Wi-Fi, a power cut during one. */
 #ifndef UPD_RUN_H
@@ -29,15 +44,19 @@
 #include <stdint.h>
 #include "shackbox_update.h"
 
-enum { UPR_NONE, UPR_CHECK, UPR_GET, UPR_INSTALL, UPR_ROLLBACK, UPR_RECOVER, UPR_TRIAL, UPR_CONFIRM };
+enum { UPR_NONE, UPR_CHECK, UPR_GET, UPR_INSTALL, UPR_ROLLBACK, UPR_RECOVER, UPR_TRIAL };
 
-/* A core-program install (APP.BIN / DSPPROG.BIN) is on trial (H1): the new
- * build gets UPD_TRIAL_BOOTS starts to run well; after that many
- * un-confirmed boots the old version is put back by itself. It is
- * confirmed (kept) once the radio has been up UPD_CONFIRM_MS without a
- * crash since the trial boot. */
-#define UPD_TRIAL_BOOTS 2
+/* A core-program install (APP.BIN / DSPPROG.BIN) is on trial (H1): after
+ * UPD_TRIAL_BOOTS starts in a row that ended badly the next one puts the
+ * old version back by itself. Three, not two: a radio run from a mains
+ * supply that is switched off at the wall ends badly each time too. It is
+ * confirmed (kept) once the radio has been up UPD_CONFIRM_MS and then the
+ * screen's task and the radio's (the DSP started) are both seen running
+ * UPD_PROOF_MS apart; until then it stays on trial. */
+#define UPD_TRIAL_BOOTS 3
 #define UPD_CONFIRM_MS  60000u
+#define UPD_PROOF_MS    2000u
+#define UPD_RETRY_MS    10000u          /* the card refused: asked again */
 
 /* consent bits, as sbx_upd_start_in's */
 #define UPR_OLDER   1                   /* the same or an older release agreed */
@@ -54,6 +73,9 @@ struct upd_run_status {
     uint32_t done, total;               /* bytes checked, in all, while downloading */
     int mended;                         /* this start mended a cut update (upd_recover 1) */
     int start_err;                      /* < 0: this start's recovery failed (left for the next) */
+    int unread;                         /* ... no: the card could not be read, so it is not known if there is one */
+    int mixed;                          /* a cut update was undone, but a file of the new version may be left */
+    int trial_err;                      /* < 0: the new version kept failing, and the old one could not be put back */
 };
 
 /* the gui task: ask for @op (UPR_CHECK ... UPR_ROLLBACK) with @consent;
@@ -67,9 +89,19 @@ void upd_run_poll(void);
  * sdp_start: the start's recovery, and a trial boot's count/auto-revert */
 void upd_run_start(void);
 /* the remote task, every turn (main.c card_poll): once a core install's
- * trial has run cleanly for UPD_CONFIRM_MS, keep the new version (confirm,
- * dropping TRIAL.TXT). Cheap until then (a tick compare). */
+ * trial has run well (UPD_CONFIRM_MS, UPD_PROOF_MS), keep the new version:
+ * two small files deleted, no work memory, whatever the page holds. Cheap
+ * until then (a tick compare). */
 void upd_run_confirm_tick(void);
+/* the screen's task and the radio's, every turn: still running */
+enum { UPD_ALIVE_SCREEN, UPD_ALIVE_RADIO, UPD_ALIVE_N };
+void upd_run_alive(int who);
+/* switching off: wait up to @ms for a job's end (its card write whole; a
+ * download ends by itself once Wi-Fi is off). 1 if none runs any more. */
+int upd_run_off_wait(unsigned ms);
+/* the program is ending as it should (main.c app_switch_off, app_leaving):
+ * this start counts as good. Nothing when none was counted. */
+void upd_run_leaving(void);
 
 /* the running build's release number and channel (0 release, 1 beta):
  * update_keys.h's, set by the release build (Makefile UPD_SEQ, UPD_CHANNEL) */

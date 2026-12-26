@@ -13,6 +13,7 @@
 #include "radio.h"
 #include "theme.h"
 #include "timeset.h"
+#include "utc_clock.h"
 
 #define ROW_X 6
 /* a page of the list, two columns; every app the list holds is on one of
@@ -74,7 +75,7 @@ static void on_start(lv_event_t *e)
     if (u.pick < 0 || u.pick >= u.n || u.list[u.pick].why)
         return;
     if (apps_start(u.list[u.pick].file, radio.hz, radio.mode, P_APPS,
-                   timeset_unix(&gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS))))
+                   utc_clock_unix()))
         return;
     lv_snprintf(t, sizeof t, tr(STR_APPS_STARTING), u.list[u.pick].name);
     lv_label_set_text(u.head, t);

@@ -72,11 +72,45 @@ main.c), test_site_update 15/0, cargo test for update and shackbox-sign.
   on shackbox.app (none is published yet), over the module's TLS.
 - Wi-Fi switched off, and the battery pulled, in the middle of a
   download and of an install; the start after it.
-- A new BOOT.BIN installed this way (whether the hook is happy with it).
 - The page's layout and words on the screen (the Japanese ones too).
 - Other card writers (log_card, the power task's settings save) are not
   paused while an update runs: only the remote task's card work is.
   Not seen to clash on the PC; watch for it on the radio.
+
+### Must be seen on a radio before a release is signed
+
+`BOOT.BIN` is card-only now, so it is not part of this. Use a dummy load
+and Transmit OFF, and have a card reader and a full copy of the card ready.
+
+1. **The remote task's free stack.** The start's work with the card runs
+   there. The build computes at most 5752 of its 8192 bytes. Type
+   `update status` on the console: its second line gives the fewest bytes of
+   that stack ever free since power-on. Read it after (a) a start with
+   nothing to do, (b) a start on trial, (c) a start after the one that mended
+   a cut update (the mending start restarts the radio by itself, so its own
+   figure is in LOG.TXT: "the remote task's stack: ... bytes never used").
+   By the build's count 2440 are left, less the registers a task switch
+   saves there. Under 2048 the count is wrong: do not sign.
+2. **The whole cycle**: CHECK, DOWNLOAD, INSTALL, the restart, the new
+   version confirmed after 60 s (`TRIAL.TXT` gone from the card), GO BACK.
+3. **Three bad starts in a row** of a version on trial; the fourth start
+   puts the old version back.
+4. **A real power cut during the swap**: the next start mends the card and
+   the page says so.
+5. **The card out, or bad, at a start**: the time until the screen comes
+   (reckoned: about 6 s, 11 s at worst; with a version on trial about 10 s,
+   21 s at worst), the page says that the card could
+   not be read, and the radio does not restart over and over. Also whether
+   the second read works right after a real card error: the driver abandons
+   the transfer, then waits 50 ms (`upd_card_pause`).
+6. **POWER held during a DOWNLOAD and during an INSTALL**, Transmit OFF: the
+   radio goes off (27.5 s at the very worst) and the next start is good. If
+   the 15 s wait for the card runs out, the settings, the memories and the
+   log are not saved, and a start on trial counts as a bad one.
+7. **POWER with the card out, on trial**: with a version on trial, take the
+   card out within 60 s of the start and hold POWER. The radio must go off,
+   and must not start the loader. (The update's start count is taken back
+   there with the tasks held: a FreeRTOS wait would stop the program.)
 
 The format and the planner are `docs/UPDATE_MANIFEST.md` and
 `crates/update` (cloud/online-update, merged). **No change to

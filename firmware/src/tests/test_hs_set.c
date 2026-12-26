@@ -4,8 +4,54 @@
 #include "host.h"
 #include "../app/hs_set.c"
 
+/* SETUP's third page: FIXED and one network unless exactly told */
+static void links_page(void)
+{
+    struct settings s;
+    struct hs_cfg c;
+    char t[16];
+
+    memset(&s, 0, sizeof s);
+    hs_set_text(&s, HSF_RF_AUTO, t, sizeof t);
+    CHECK_STR(t, "FIXED");
+    hs_set_text(&s, HSF_LINKS, t, sizeof t);
+    CHECK_STR(t, "1");
+    hs_set_next(&s, HSF_RF_AUTO);
+    CHECK_EQ(s.hsx_rf_auto, HSX_RF_AUTO);
+    hs_set_text(&s, HSF_RF_AUTO, t, sizeof t);
+    CHECK_STR(t, "AUTO");
+    hs_set_cfg(&s, 1, 0, &c);
+    CHECK_EQ(c.rf_auto, 1);
+    CHECK_EQ(c.tx_unlocked, 0);
+    hs_set_next(&s, HSF_RF_AUTO);
+    CHECK_EQ(s.hsx_rf_auto, 0);
+    s.hsx_rf_auto = 1;                          /* a stray byte: FIXED */
+    s.hsx_links = 3;                            /* and one network */
+    hs_set_text(&s, HSF_RF_AUTO, t, sizeof t);
+    CHECK_STR(t, "FIXED");
+    hs_set_text(&s, HSF_LINKS, t, sizeof t);
+    CHECK_STR(t, "1");
+    hs_set_next(&s, HSF_LINKS);
+    CHECK_EQ(s.hsx_links, HSX_LINKS_2);
+    hs_set_text(&s, HSF_LINKS, t, sizeof t);
+    CHECK_STR(t, "2");
+    hs_set_next(&s, HSF_LINKS);
+    CHECK_EQ(s.hsx_links, HSX_LINKS_3);
+    hs_set_text(&s, HSF_LINKS, t, sizeof t);
+    CHECK_STR(t, "3");
+    hs_set_next(&s, HSF_LINKS);
+    CHECK_EQ(s.hsx_links, 0);
+    CHECK_STR(hs_set_name(HSF_RF_AUTO), "RF MODE");
+    CHECK_STR(hs_set_name(HSF_LINKS), "NETWORKS");
+    CHECK(hs_set_cycles(HSF_RF_AUTO) && hs_set_cycles(HSF_LINKS));
+    /* the two older pages are as they were: 12 keys each */
+    CHECK_EQ(HSF_LINKS_FIRST - HSF_RF_FIRST, HSF_PAGE_N);
+    CHECK_EQ(HSF_RF_FIRST, HSF_PAGE_N);
+}
+
 int main(void)
 {
+    links_page();
     static struct settings s;
     char t[80];
 
@@ -88,6 +134,12 @@ int main(void)
     CHECK(hs_set_field(&s, HSF_PASS, "has space") != 0);
     CHECK(hs_set_field(&s, HSF_PASS, "123456789012345678901234") != 0);    /* 24: no room for the 0 */
     CHECK_STR(s.hsx_pass, "fake-Pass#1");
+    /* under 4 characters the log could not hide it (log.h LOG_SECRET_MIN) */
+    CHECK(hs_set_field(&s, HSF_PASS, "a") != 0);
+    CHECK(hs_set_field(&s, HSF_PASS, "abc") != 0);
+    CHECK_STR(s.hsx_pass, "fake-Pass#1");
+    CHECK(hs_set_field(&s, HSF_PASS, "abcd") == 0);
+    CHECK_STR(s.hsx_pass, "abcd");
     CHECK(hs_set_field(&s, HSF_PASS, "12345678901234567890123") == 0);     /* 23 */
     CHECK_EQ(s.hsx_pass[23], 0);
     CHECK(hs_set_field(&s, HSF_PASS, "") == 0);
@@ -211,7 +263,8 @@ int main(void)
         CHECK(!hs_set_cycles(HSF_SERVER));
         CHECK(!hs_set_cycles(HSF_PASS));
         CHECK(hs_set_cycles(HSF_NET));
-        CHECK_EQ(HSF_N - HSF_RF_FIRST <= HSF_PAGE_N, 1);
+        CHECK_EQ(HSF_LINKS_FIRST - HSF_RF_FIRST <= HSF_PAGE_N, 1);
+        CHECK_EQ(HSF_N - HSF_LINKS_FIRST, 2);       /* LINKS: two keys, the lines under them */
         CHECK_EQ(HSF_RF_FIRST <= HSF_PAGE_N, 1);
         hs_set_text(&z, HSF_RF_DMR, t, sizeof t);
         CHECK_STR(t, "OFF");
