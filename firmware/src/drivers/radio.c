@@ -1366,17 +1366,50 @@ int radio_tune(uint32_t hz)
 }
 
 /* a filter (0 the widest) in the mode the radio is in; each mode keeps its own */
-void radio_filter(int f)
+static int filter_can(int mode, int f)
 {
-    int mode = radio.mode;
+    return radio.rx && radio_filter_ok(mode, f) && radio_func_ok(RADIO_FUNC_FILTER, mode);
+}
 
-    if (!radio.rx || !radio_filter_ok(mode, f) || !radio_func_ok(RADIO_FUNC_FILTER, mode))
-        return;
-    mode_filter[mode] = (uint8_t)(f + 1);
+/* the DSP's; what the mode keeps is not touched */
+static void filter_now(int mode, int f)
+{
     cmd(0x01845E51);                    /* muted while the DSP changes */
     filter_words(mode, f);
     cmd(audio_word(radio.squelch_open));
     radio.filter = f;
+}
+
+void radio_filter(int f)
+{
+    int mode = radio.mode;
+
+    if (!filter_can(mode, f))
+        return;
+    mode_filter[mode] = (uint8_t)(f + 1);
+    filter_now(mode, f);
+}
+
+/* radio_poll()'s: the filter asked, once the request @done it came with is
+ * carried out. Taken and kept in one step: a page may leave a code plug
+ * channel at any moment, and the width it puts back for the VFO is not to
+ * be the channel's again (radio_mode_keep) */
+static void filter_take(unsigned done)
+{
+    uint32_t irq = pins_irq_off();
+    int mode = radio.mode, f = -1;
+
+    if (radio_want_seq == done) {
+        f = radio_want_filter >= 0 ? radio_want_filter : radio_filter_before;
+        radio_want_filter = radio_filter_before = -1;
+        if (f >= 0 && filter_can(mode, f))
+            mode_filter[mode] = (uint8_t)(f + 1);
+        else
+            f = -1;
+    }
+    pins_irq_restore(irq);
+    if (f >= 0)
+        filter_now(mode, f);
 }
 
 /* AGC FAST / MID / SLOW in the mode the radio is in; FM and WFM: FAST only */
@@ -3872,10 +3905,7 @@ void radio_poll(void)
         }
     }
     /* filter, AGC, P.AMP, NB/NR/notch: taken once, then -1 again */
-    if (radio_want_seq == done && ((v = radio_want_filter) >= 0 || (v = radio_filter_before) >= 0)) {
-        radio_want_filter = radio_filter_before = -1;   /* one asked with a request: once it is carried out */
-        radio_filter(v);
-    }
+    filter_take(done);
     if ((v = radio_want_agc) >= 0) {
         radio_want_agc = -1;
         radio_agc(v);

@@ -2011,8 +2011,12 @@ def main():
     ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\);\s*if\s*\(radio_want_filter >= 0\)\s*\{\s*radio_filter_before = radio_want_filter;\s*"
                  r"radio_want_filter = -1;\s*\}\s*radio_want_hz = hz;\s*radio_want_mode = mode;[^;]*;\s*radio_want_seq\+\+;\s*hz_seq = radio_want_seq;\s*pins_irq_restore\(irq\);\s*\}?$",
                  body(rc, "radio_request").strip()) is not None
-       and re.search(r"if\s*\(radio_want_seq == done && \(\(v = radio_want_filter\) >= 0 \|\| \(v = radio_filter_before\) >= 0\)\)\s*\{\s*"
-                     r"radio_want_filter = radio_filter_before = -1;\s*radio_filter\(v\);", rp) is not None,
+       and re.findall(r"\bfilter_take\([^)]*\);", rp) == ["filter_take(done);"]
+       and re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\);\s*int mode = radio\.mode, f = -1;\s*if\s*\(radio_want_seq == done\)\s*\{\s*"
+                     r"f = radio_want_filter >= 0 \? radio_want_filter : radio_filter_before;\s*radio_want_filter = radio_filter_before = -1;\s*"
+                     r"if\s*\(f >= 0 && filter_can\(mode, f\)\)\s*mode_filter\[mode\] = \(uint8_t\)\(f \+ 1\);\s*else\s*f = -1;\s*\}\s*"
+                     r"pins_irq_restore\(irq\);\s*if\s*\(f >= 0\)\s*filter_now\(mode, f\);\s*\}?$", body(rc, "filter_take").strip()) is not None
+       and "mode_filter" not in body(rc, "filter_now"),
        "radio.c: a filter asked with a request is taken with it, never lost, one asked before it told apart")
     ok(len(re.findall(r"tx_guard_cp_left\(", radio)) == 0 and len(re.findall(r"tx_guard_cp_hand\(", radio)) == 1
        and len(re.findall(r"tx_guard_cp_tuned\(", radio)) == 1, "radio.c: each told once")

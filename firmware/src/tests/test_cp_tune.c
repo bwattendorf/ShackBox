@@ -278,8 +278,11 @@ static void radio_turn(void)
         int f = radio_want_filter >= 0 ? radio_want_filter : radio_filter_before;
 
         radio_want_filter = radio_filter_before = -1;
-        if (f >= 0 && radio.mode == RADIO_FM)
-            radio_filter(f);
+        if (f >= 0 && radio.mode == RADIO_FM) {
+            mode_f[RADIO_FM] = (uint8_t)f;      /* taken and kept in one step (filter_take), then the DSP's */
+            gap();
+            radio.filter = f;
+        }
     }
     gap();
     cp_poll();
@@ -3718,6 +3721,48 @@ static void width_between(void)
     }
 }
 
+/* and a page leaving the narrow channel at any moment of the turn that
+ * brings the radio to it */
+static int leave_at, leave_done;
+static void leave_then(void)
+{
+    if (leave_done || --leave_at >= 0)
+        return;
+    leave_done = 1;
+    if (!cp_tune_leave(MHZ(147.5), RADIO_DV))
+        radio_request(MHZ(147.5), RADIO_DV);
+}
+
+static void width_in_turn(void)
+{
+    struct sbx_cp_channel n = made(MHZ(146.58), MHZ(146.58), RADIO_FM);
+    int left_n = 0;
+
+    n.flags |= SBX_CP_FLAG_NARROW;
+    for (int at = 0, more = 1; more; at++) {
+        CHECK_EQ(cp_tune(&n, 0), 0);
+        leave_at = at;
+        leave_done = 0;
+        between = leave_then;
+        radio_turn();
+        between = 0;
+        more = leave_done;
+        left_n += more && !cp_tune_channel();
+        for (int i = 0; i < 2; i++)
+            radio_turn();
+        if (!cp_tune_channel()) {
+            CHECK_EQ(radio.hz, MHZ(147.5));
+            CHECK_EQ(radio_mode_filter(RADIO_FM), 2);
+            CHECK_EQ(on_card().vs_filter[RADIO_FM], 3);
+        }
+        tune(MHZ(146.52), RADIO_FM);
+        radio_turn();
+        CHECK_EQ(radio.filter, 2);
+        CHECK_EQ(saved.vs_filter[RADIO_FM], 3);
+    }
+    CHECK(left_n >= 3);
+}
+
 /* CI-V or TCI name a mode while the radio finds it cannot go to a channel
  * picked: a mode for where he is, never his VFO on the channel's frequency.
  * A frequency named meanwhile is asked as ever */
@@ -3964,6 +4009,7 @@ int main(void)
     refused_on_simplex();
     own_width();
     width_between();
+    width_in_turn();
     refused_then_mode();
     pick_in_key_up();
     two_ask();
