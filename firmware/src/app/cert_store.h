@@ -133,5 +133,7 @@ int cert_store_remove(const struct cert_io *io, int slot);
  * cert_store_card.c). The remote (card) task's; not host-tested here (no
  * FAT formatter in the cloud) -- exercised in the simulator through the app. */
 void cert_store_card_io(struct cert_io *io);
+/* the same card's Cn.SEA of @slot, as it is (sealed), into @buf: 0, or -1 */
+int cert_store_card_key(int slot, uint8_t *buf, uint32_t cap, uint32_t *len);
 
 #endif /* CERT_STORE_H */

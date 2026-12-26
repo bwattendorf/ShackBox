@@ -455,25 +455,61 @@ its lowest and the dummy load on:
    `cannot tell if the channel is free (SQL)`. `fm status on`: keys.
 22. Transmit OFF again.
 
-## 8. LOG SEND: loading a certificate (receive only)
+## 8. LOG SEND: a certificate, and the log signed (receive only)
 
 A made-up certificate on the card: `q0xyz_keyspass.p12` from
 `tools/shackbox-tq8/testdata`, its password `QTH FN42 4 LOWLANDS`. Transmit
-OFF. Nothing is sent to any service.
+OFF. **Sending stays OFF in 1 to 12**, and the made-up certificate is never
+sent to LoTW: 13 to 15 stop before a byte goes.
+
+Loading:
 
 1. Wi-Fi ON: MENU > DIGITAL > LOG SEND, LOAD NEW, ON THE CARD, the file, the
    password, YES, the place, PASSPHRASE twice. DONE comes; note the seconds
-   from the last ENT (5 to 10 expected) and that the screen and the clock go
-   on meanwhile.
+   from the last ENT (2.5 to 3.5 expected) and that the screen and the clock
+   go on meanwhile.
 2. DELETE: the `.P12` is gone from the card. The list shows Q0XYZ.
 3. Wi-Fi OFF, the power off and on: the same again. SEAL says that the
    module is started for a moment; it takes some seconds more, and Wi-Fi is
    still OFF after (no address, no name on the network).
-4. At the password half typed: EXIT, MENU, the card pulled, the microphone's
-   key pressed, five minutes of nothing. Each goes back to the list with its
-   reason and asks for everything again.
-5. With the GPS's time in: CONFIRM does not say that the date is not known.
+4. The keys: a passphrase with small letters, capitals and signs; SHOW shows
+   it only while it is held.
+5. At the password half typed, each on its own: EXIT, MENU, the card pulled,
+   the microphone's key pressed, five minutes of nothing. Each goes back to
+   the list with its reason and asks for everything again.
+6. POWER held at the password half typed: the radio goes off as always (its
+   lights too), and on again asks for everything again.
+7. While the password's keys are open: `shot` over USB and over Wi-Fi is
+   refused; a browser at the radio's address shows no screen and no keys (the
+   app serves no such page); the browser's keyboard types nothing into them.
+   On the radio's own main screen after EXIT the mirror works again.
+8. With the GPS's time in: CONFIRM does not say that the date is not known.
    Without it: it does, and YES is still there.
-6. REMOVE twice: Q0XYZ is gone, and still gone after the power was off.
-7. `get` of the `.P12`, and of `C0.SEA` and `C0.CRT` in
-   `\SHACKBOX\CONFIG\TQ8`, over USB: refused.
+9. FROM THE WEB PAGE is grey and says that it is not in this version. With
+   Wi-Fi joined, CONSOLE=ON and a CONSOLE_PASSWORD, the radio's address
+   answers nothing at all while the app runs (ports 80 and 23).
+10. REMOVE twice: Q0XYZ is gone, and still gone after the power was off.
+11. `get` of the `.P12`, and of `C0.SEA`, `C0.DER` and `C0.CRT` in
+    `\SHACKBOX\CONFIG\TQ8`, over USB: refused.
+12. After every piece of the app's sums the log has a line "worked ... ms,
+    ... bytes of the stack left": note the least of 1, 14 and 15 (2048
+    bytes wanted; the build's check says at least 2520).
+
+Sending (a card with a made-up log of Q calls, one of them by a repeater and
+one with a typed time):
+
+13. The first SEND shows what is sent and to whom; every switch is OFF, and
+    SEND with them OFF says so. SET > reset the settings: OFF again with the
+    same card.
+14. Sending and LoTW ON, Wi-Fi joined, "Server not checked" OFF: SEND asks for
+    the passphrase, signs (note the seconds for 100 contacts, and that the
+    clock goes on) and then says that the server could not be checked. The
+    file is in `\SHACKBOX\LOGS\TQ8` and nothing was sent. If the module can
+    check the server (its root certificates are there), do **not** do this
+    with Wi-Fi joined to the internet: use a network without it, and expect
+    "LoTW could not be reached".
+15. STOP while it signs, POWER while it signs, the card pulled while it signs:
+    each ends it; the counts are right the next time and nothing waits twice.
+    HELD names the repeater's and the typed time's contact with the reason.
+16. The owner alone, with the owner's own certificate, two or three real
+    contacts and "Server not checked" as he decides: the one real upload.

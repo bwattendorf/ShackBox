@@ -72,7 +72,8 @@ enum {
     LSH_IRLP,
     LSH_CERT_ENDED,     /* LoTW: the certificate for it is past its end */
     LSH_NO_MODE,        /* LoTW has no such mode */
-    LSH_NO_PLACE        /* LoTW: where it was made from is not known (LOCS.TXT) */
+    LSH_NO_PLACE,       /* LoTW: where it was made from is not known (LOCS.TXT) */
+    LSH_NO_DER          /* LoTW: that certificate was loaded by a version that did not keep all of it */
 };
 
 /* What SEND does with a (contact, revision, service) that resumes in a
@@ -94,6 +95,7 @@ struct ls_contact {
     uint8_t ended;         /* LoTW: 1 if that certificate is past its end today */
     uint8_t no_mode;       /* LoTW: 1 if it has no name for the mode */
     uint8_t no_place;      /* LoTW: 1 if no station location is known for it */
+    uint8_t no_der;        /* LoTW: 1 if the certificate's own file (Cn.DER) is not there */
 };
 
 /* One service's setup (no secret: only whether one is present). */

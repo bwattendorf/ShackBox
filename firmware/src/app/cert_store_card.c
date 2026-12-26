@@ -118,6 +118,24 @@ static int cs_read_crt(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t
     return CERT_IO_OK;
 }
 
+/* the sealed key of @slot, for the sender: it is opened in RAM only, under
+ * the passphrase typed then */
+int cert_store_card_key(int slot, uint8_t *buf, uint32_t cap, uint32_t *len)
+{
+    uint32_t dir, cl, size;
+    char name[12];
+
+    if (cs_dir(0, &dir))
+        return -1;
+    cs_name(name, slot, CERT_WHICH_SEA);
+    if (fat_find_in(dir, name, 0, &cl, &size) || !size || size > cap || size > CS_ZCAP ||
+        fat_load(cl, size, (uint8_t *)cs_buf, sizeof cs_buf))
+        return -1;
+    memcpy(buf, cs_buf, size);
+    *len = size;
+    return 0;
+}
+
 /* the certificate itself, for the signed file (B4.2). A slot of a build
  * before it has none: that certificate has to be loaded again to sign */
 static int cs_read_der(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len)

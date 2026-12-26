@@ -4,9 +4,8 @@
  * connections as a ShackBox page does (wifi/tcp_stream.h and the others it
  * lists in its own files).
  *
- * Nothing of ShackBox's serves in an app: not its web page, no command line
- * on the network, no TCI, whatever WIFI.TXT says of them (LOG SEND has one
- * page of its own while it waits for a file: wifi/cert_web.h). kit_wifi.c has empty stand-ins for
+ * Nothing serves in an app: no web page, no command line on the network, no
+ * TCI, whatever WIFI.TXT says of them. kit_wifi.c has empty stand-ins for
  * them and for the connections an app does not link, which its own files
  * replace (weak). WIFI.TXT is read, never written, and no name or password
  * of it is offered here.

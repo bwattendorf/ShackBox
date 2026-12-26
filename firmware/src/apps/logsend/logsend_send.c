@@ -190,7 +190,7 @@ static int http_post(char *out, int cap, const char *host, const char *path,
     if (extra && !put(out, cap, &n, extra))
         return -1;
     if (!put(out, cap, &n, "User-Agent: ") ||
-        !put(out, cap, &n, ua && ua[0] ? ua : "ShackBox/1.0") ||
+        !put(out, cap, &n, ua && ua[0] ? ua : "ShackBox") ||
         !put(out, cap, &n, "\r\nContent-Type: ") || !put(out, cap, &n, ctype) ||
         !put(out, cap, &n, "\r\nContent-Length: "))
         return -1;
@@ -204,12 +204,15 @@ static int http_post(char *out, int cap, const char *host, const char *path,
 
 /* ---- per-service request builders (B2) ---- */
 
+/* the body while it is built: a login's password is in it, so it is one
+ * place, zeros again after every request (ls_http_request) */
+static char body[2048];
+
 static int req_qrz(const char *adif, const struct ls_login *login,
                    char *out, int cap)
 {
     if (!login || !login->secret || !login->secret[0])
         return -1;
-    char body[2048];
     int b = 0;
     if (!put(body, (int)sizeof body, &b, "KEY=") ||
         !put_form(body, (int)sizeof body, &b, login->secret) ||
@@ -227,7 +230,6 @@ static int req_clublog(const char *adif, const struct ls_login *login,
     if (!login || !login->user || !login->user[0] || !login->secret ||
         !login->secret[0] || !login->prog_key || !login->prog_key[0])
         return -1;
-    char body[2048];
     int b = 0;
     if (!put(body, (int)sizeof body, &b, "email=") ||
         !put_form(body, (int)sizeof body, &b, login->user) ||
@@ -251,7 +253,6 @@ static int req_hamqth(const char *adif, const struct ls_login *login,
     if (!login || !login->secret || !login->secret[0])
         return -1;
     /* v2: an ADIF upload keyed by the user's API key, sent as JSON. */
-    char body[2048];
     int b = 0;
     if (!put(body, (int)sizeof body, &b, "{\"key\":\"") ||
         !put_json(body, (int)sizeof body, &b, login->secret) ||
@@ -269,7 +270,6 @@ static int req_wavelog(const char *adif, const struct ls_login *login,
     if (!login || !login->server || !login->server[0] || !login->secret ||
         !login->secret[0] || !login->profile || !login->profile[0])
         return -1;
-    char body[2048];
     int b = 0;
     if (!put(body, (int)sizeof body, &b, "{\"key\":\"") ||
         !put_json(body, (int)sizeof body, &b, login->secret) ||
@@ -292,7 +292,6 @@ static int req_eqsl(const char *adif, const struct ls_login *login,
     /* A multipart body: the user/password as form fields and the ADIF (an
      * <EOH> header then the record) as the file field "Filename". */
     const char *bnd = "shackboxEQSL";
-    char body[2048];
     int b = 0;
     /* EQSL_USER */
     if (!put(body, (int)sizeof body, &b, "--") || !put(body, (int)sizeof body, &b, bnd) ||
@@ -322,7 +321,7 @@ static int req_eqsl(const char *adif, const struct ls_login *login,
                      login->app_name, 0, body, b);
 }
 
-int ls_http_request(int svc, const char *adif, const struct ls_login *login,
+static int http_request(int svc, const char *adif, const struct ls_login *login,
                     char *out, int cap)
 {
     switch (svc) {
@@ -339,6 +338,17 @@ int ls_http_request(int svc, const char *adif, const struct ls_login *login,
     default:
         return -1; /* LoTW is built with sbx_tq8_multipart, not here */
     }
+}
+
+int ls_http_request(int svc, const char *adif, const struct ls_login *login,
+                    char *out, int cap)
+{
+    int n = http_request(svc, adif, login, out, cap);
+
+    zero_bytes(body, sizeof body);
+    if (n < 0 && out && cap > 0)
+        zero_bytes(out, (uint32_t)cap);         /* half of one may have the password in it */
+    return n;
 }
 
 /* ---- per-service answer readers (B2) ---- */
@@ -505,14 +515,14 @@ void ls_cfg_to_queue(const struct ls_cfg *c, int checked_tls,
 int ls_sta_sent(uint8_t *sta, uint32_t cap, uint32_t *len,
                 uint32_t id, uint16_t rev, int svc)
 {
-    struct ls_sta_rec r = { id, rev, (uint8_t)svc, LSQ_SENT };
+    struct ls_sta_rec r = { id, rev, (uint8_t)svc, LSQ_SENT, 0 };
     return logsend_sta_append(sta, cap, len, &r, "");
 }
 
 int ls_record(uint8_t *sta, uint32_t cap, uint32_t *len,
               uint32_t id, uint16_t rev, int svc, int outcome, const char *msg)
 {
-    struct ls_sta_rec r = { id, rev, (uint8_t)svc, 0 };
+    struct ls_sta_rec r = { id, rev, (uint8_t)svc, 0, 0 };
     switch (outcome) {
     case LSS_OK:
     case LSS_DUP:
@@ -526,7 +536,7 @@ int ls_record(uint8_t *sta, uint32_t cap, uint32_t *len,
     case LSS_BAD_LOGIN: {
         r.state = LSQ_REFUSED;
         logsend_sta_append(sta, cap, len, &r, msg && msg[0] ? msg : "bad login");
-        struct ls_sta_rec stop = { 0, 0, (uint8_t)svc, LSQ_STOP };
+        struct ls_sta_rec stop = { 0, 0, (uint8_t)svc, LSQ_STOP, 0 };
         logsend_sta_append(sta, cap, len, &stop, "");
         return LSQ_STOP;
     }

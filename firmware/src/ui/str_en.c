@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3583 strings, 70248 bytes (the same text kept once) */
+/* 3620 strings, 72285 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2717,31 +2717,68 @@ const char lang_en_pool[] =
     "Reading the log..." "\0"
     "No log on the card yet" "\0"
     "Not enough memory for the tracker" "\0"
-    "SEND TO LOG SERVICES" "\0"
-    "Master" "\0"
-    "master off" "\0"
-    "needs secure Wi-Fi" "\0"
-    "set up the login" "\0"
-    "needs a program key" "\0"
-    "stopped: open to retry" "\0"
-    "Waiting %d  Sent %d  Done %d  Refused %d  Held %d" "\0"
-    "Connect Wi-Fi, then press SEND." "\0"
-    "Sending... watch each service." "\0"
+    "SEND THE LOG TO LoTW" "\0"
+    "HELD" "\0"
+    "TRY AGAIN" "\0"
+    "Sending" "\0"
+    "Server not checked" "\0"
+    "nothing is sent" "\0"
+    "the ARRL's logbook, signed" "\0"
+    "only to a server the radio checked" "\0"
+    "allowed: also to one it could not check" "\0"
+    "touch it again to allow it" "\0"
+    "If the radio can not tell LoTW's server from a false one, nothing is sent. Allow it, and the file goes all the same: no password or key is in it, but someone on the way could read your contacts, or take the file and say it arrived." "\0"
+    "Waiting %d. In doubt %d. Taken by LoTW %d. Refused %d. Held %d." "\0"
+    "Of those waiting %d are for another certificate: %s goes first." "\0"
+    "QRZ, eQSL, Club Log, HamQTH and Wavelog: not in this version. They need your password sent, and that only goes to a checked server." "\0"
+    "Not sent: no Wi-Fi network now." "\0"
     "Nothing waiting. Log some contacts first." "\0"
+    "The log is still being read. Touch SEND again in a moment." "\0"
+    "Not sent: switch Sending and LoTW ON first." "\0"
+    "Not sent: the log could not be read." "\0"
+    "A file had no answer. It may go again an hour after it was sent; HELD has TRY AGAIN." "\0"
+    "Not sent: the radio does not know the time. Let the GPS find it." "\0"
+    "PASSPHRASE OF %s" "\0"
+    "LoTW took it: %d contacts." "\0"
+    "LoTW refused the file: %s" "\0"
+    "Sent, but no answer came. The contacts are in doubt: they are not signed again; the same file may go once more in an hour. %s" "\0"
+    "Wrong passphrase. Nothing was sent." "\0"
+    "The certificate could not sign. Load it again." "\0"
+    "Stopped. Nothing of it was sent." "\0"
+    "LoTW could not be reached. Nothing was sent." "\0"
+    "Not sent: the radio could not check that the server is LoTW's." "\0"
+    "Too many files today. Go on tomorrow." "\0"
+    "The file in doubt is no longer on the card. TRY AGAIN signs its contacts anew." "\0"
+    "The card could not be read or written." "\0"
+    "The log is too long for the radio's memory. Nothing is sent." "\0"
+    "Stopped. Go back and touch SEND to read the log again." "\0"
+    "SENDING TO LoTW" "\0"
+    "The passphrase and the key are gone from memory before the radio connects. STOP ends it; a file half sent is then in doubt." "\0"
+    "Opening the key..." "\0"
+    "Signing: %lu of %lu contacts" "\0"
+    "Connecting..." "\0"
+    "Sending: %lu of %lu bytes" "\0"
+    "Sent. Waiting for the answer..." "\0"
     "time not checked" "\0"
-    "no certificate for this call" "\0"
+    "no certificate for its call and date" "\0"
     "via a repeater: log only" "\0"
     "over the internet: log only" "\0"
     "EchoLink: log only" "\0"
     "IRLP: log only" "\0"
     "incomplete record" "\0"
-    "HELD" "\0"
-    "WHAT IS WAITING" "\0"
+    "its certificate has ended" "\0"
+    "LoTW has no such mode" "\0"
+    "its place (grid) is not one of yours" "\0"
+    "load its certificate again" "\0"
+    "refused by LoTW" "\0"
+    "HELD, AND WHY" "\0"
+    "None is held." "\0"
+    "TRY AGAIN lets the refused ones and a file with no answer go once more." "\0"
     "BEFORE YOU SEND" "\0"
-    "Turn on a service to send it your logged contacts." "\0"
-    "LoTW gets a signed file. QRZ, eQSL, Club Log, HamQTH and Wavelog each get one record over a secure link, with the login you set." "\0"
-    "Repeater, internet, EchoLink and IRLP contacts, and ones with no checked time, never go to an award service." "\0"
-    "Everything is off until you turn it on. Nothing is sent without this." "\0"
+    "SEND signs your new contacts with your certificate and sends them to LoTW, the ARRL's logbook. Only when you touch it." "\0"
+    "In the file: your call, place and certificate, and of each contact the call, date, time, band, frequency and mode. No name, notes or reports." "\0"
+    "Never sent: contacts over a repeater, the internet, EchoLink or IRLP, those with a time you typed, and those made from a place not in your list." "\0"
+    "Everything is OFF until you switch it ON." "\0"
     "GOT IT" "\0"
     "Not enough memory" "\0"
     "NEWER" "\0"
@@ -2917,6 +2954,7 @@ const char lang_en_pool[] =
     "A FILE CAME" "\0"
     "%lu bytes from %lu.%lu.%lu.%lu" "\0"
     "Go on only if you sent it just now. The return key throws it away." "\0"
+    "Not in this version. Use the card." "\0"
     "Not now: Wi-Fi is OFF. Use the card." "\0"
     "Not now: not on a Wi-Fi network. Use the card." "\0"
     "Not here: this Wi-Fi has no password, so anyone near could copy the file. Use the card." "\0"
@@ -2925,7 +2963,7 @@ const char lang_en_pool[] =
     "1. In TQSL open Callsign Certificates and click your call." "\0"
     "2. Menu Callsign Certificate: Save Callsign Certificate to File." "\0"
     "3. TQSL asks for a password: type one, do not leave it blank." "\0"
-    "4. Copy the .p12 to this card, or send it from the radio's web page." "\0"
+    "4. Copy the .p12 to this card." "\0"
     "The radio types small and capital letters, digits and every sign of a US keyboard, 128 at most. Accented letters it can not." "\0"
     "Once it is loaded, let the radio delete the .p12 from the card." "\0"
     "No .p12 file on the card." "\0"
@@ -2989,7 +3027,7 @@ const char lang_en_pool[] =
     "Not removed: the card could not be written." "\0"
     "The 5 minutes are over. Open it again when you are ready." "\0"
     "That file could not be read." "\0"
-    "The last one is still being put away: try again in a moment." "\0"
+    "The last work is not over yet: try again in a moment." "\0"
     "Wrong password, or the file is damaged. Try again." "\0"
     "12 characters or more, please." "\0"
     "6 digits or more, please." "\0"
@@ -3283,36 +3321,39 @@ static const uint32_t lang_en_at[STR_N] = {
     60609, 26014, 60651, 24361, 24335, 60654, 60668, 60679, 60690, 60701, 60718, 60731,
     60748, 969, 60754, 60760, 60765, 60770, 60778, 60788, 60795, 60808, 60850, 60854,
     21960, 21994, 9636, 15603, 60859, 60867, 60875, 60888, 60910, 60928, 60964, 60981,
-    61000, 61022, 61041, 61063, 61077, 61096, 61119, 61153, 19721, 20211, 61174, 1649,
-    1645, 34611, 61181, 12408, 61192, 61211, 61228, 61248, 61271, 61321, 61353, 61384,
-    61426, 61443, 61472, 61497, 61525, 61544, 61559, 61577, 7271, 61582, 61598, 61614,
-    61665, 61794, 61903, 61973, 61077, 29783, 61980, 61998, 62004, 62010, 62015, 9,
-    383, 62020, 62025, 31526, 62031, 62038, 62052, 9636, 62062, 62088, 16434, 8553,
-    62096, 7267, 7271, 62117, 62141, 62149, 62162, 22059, 62167, 11682, 62175, 62183,
-    62188, 62195, 15603, 62200, 62207, 22009, 62212, 61063, 62221, 62234, 15596, 62240,
-    62253, 62267, 62273, 62281, 62285, 62313, 62320, 62325, 62339, 62350, 62360, 12063,
-    62378, 43260, 62384, 62394, 62402, 62416, 62428, 62470, 62505, 62511, 34427, 12599,
-    8553, 62548, 16434, 62555, 8201, 10047, 62563, 62141, 62577, 62598, 62617, 62636,
-    62678, 62725, 62750, 62770, 62801, 62829, 62857, 62873, 62881, 62898, 62914, 62929,
-    62937, 62964, 62988, 63002, 63011, 63024, 63035, 55007, 62162, 22059, 22016, 63050,
-    63065, 63084, 63104, 63110, 63122, 63138, 63155, 63167, 63179, 63193, 63200, 63211,
-    63225, 63243, 63249, 63265, 63276, 63284, 63294, 63310, 63315, 63325, 14803, 63343,
-    22086, 63356, 63363, 63370, 63383, 25975, 58539, 63394, 63399, 63405, 63412, 63426,
-    63440, 63462, 63481, 47060, 63485, 63510, 63599, 9, 63628, 63635, 63639, 63647,
-    22403, 63651, 63683, 63719, 63736, 63749, 63778, 63799, 63812, 63821, 63828, 63836,
-    63848, 63866, 63871, 63879, 8553, 63889, 7618, 63900, 63911, 63928, 63942, 915,
-    63947, 63956, 63961, 63974, 64001, 64070, 64139, 58923, 64213, 64222, 64233, 64250,
-    64261, 64267, 64276, 64283, 64293, 28848, 64305, 64311, 64321, 64328, 64337, 64363,
-    64397, 64452, 64509, 64572, 64688, 64707, 64765, 64797, 64872, 64893, 65002, 65067,
-    7113, 65113, 65125, 65156, 65223, 65260, 65307, 65395, 65468, 65491, 65550, 65615,
-    65677, 65746, 65871, 63836, 65935, 65961, 66053, 66063, 66080, 66143, 66162, 66228,
-    66278, 66336, 66383, 66464, 66537, 66561, 66624, 66705, 66726, 66782, 66893, 66995,
-    67021, 67112, 918, 67180, 67197, 67257, 67347, 67402, 67490, 38085, 28738, 67523,
-    67529, 67538, 67545, 67553, 67562, 67572, 67598, 67639, 67675, 67731, 67807, 67831,
-    67906, 67965, 68012, 68084, 68214, 68229, 68237, 68251, 68396, 68413, 68429, 68441,
-    47644, 68583, 68616, 68643, 68690, 68792, 68826, 68870, 68928, 68957, 69018, 69069,
-    69100, 69126, 69185, 69225, 69322, 69386, 69450, 69549, 69602, 69655, 69752, 69790,
-    69846, 69905, 69994, 70037, 70073, 70129, 70176, 70219,
+    61000, 61022, 61041, 61063, 61077, 61096, 61119, 61153, 19721, 61174, 27321, 61179,
+    577, 61189, 61197, 1649, 1645, 61216, 61232, 61259, 61294, 61334, 61361, 61593,
+    61657, 61721, 61853, 61885, 61927, 61986, 62030, 62067, 62152, 62217, 62234, 62261,
+    62287, 62413, 62449, 62496, 62529, 62574, 62637, 62675, 62754, 62793, 62854, 62909,
+    62925, 61077, 63049, 63068, 63097, 63111, 63137, 63169, 63186, 63223, 63248, 63276,
+    63295, 63310, 63328, 63354, 63376, 63413, 63440, 63456, 63470, 63484, 63556, 63572,
+    63691, 63833, 63978, 64020, 61077, 29783, 64027, 64045, 64051, 64057, 64062, 9,
+    383, 64067, 64072, 31526, 64078, 64085, 64099, 9636, 64109, 64135, 16434, 8553,
+    64143, 7267, 7271, 64164, 64188, 64196, 64209, 22059, 64214, 11682, 64222, 64230,
+    64235, 64242, 15603, 64247, 64254, 22009, 64259, 61063, 64268, 64281, 15596, 64287,
+    64300, 64314, 64320, 64328, 64332, 64360, 64367, 64372, 64386, 64397, 64407, 12063,
+    64425, 43260, 64431, 64441, 64449, 64463, 64475, 64517, 64552, 64558, 34427, 12599,
+    8553, 64595, 16434, 64602, 8201, 10047, 64610, 64188, 64624, 64645, 64664, 64683,
+    64725, 64772, 64797, 64817, 64848, 64876, 64904, 64920, 64928, 64945, 64961, 64976,
+    64984, 65011, 65035, 65049, 65058, 65071, 65082, 55007, 64209, 22059, 22016, 65097,
+    65112, 65131, 65151, 65157, 65169, 65185, 65202, 65214, 65226, 65240, 65247, 65258,
+    65272, 65290, 65296, 65312, 65323, 65331, 65341, 65357, 65362, 65372, 14803, 65390,
+    22086, 65403, 65410, 65417, 65430, 25975, 58539, 65441, 65446, 65452, 65459, 65473,
+    65487, 65509, 65528, 47060, 65532, 65557, 65646, 9, 65675, 65682, 65686, 65694,
+    22403, 65698, 65730, 65766, 65783, 65796, 65825, 65846, 65859, 65868, 65875, 65883,
+    65895, 65913, 65918, 65926, 8553, 65936, 7618, 65947, 65958, 65975, 65989, 915,
+    65994, 66003, 66008, 66021, 66048, 66117, 66186, 58923, 66260, 66269, 66280, 66297,
+    66308, 66314, 66323, 66330, 66340, 28848, 66352, 66358, 66368, 66375, 66384, 66410,
+    66444, 66499, 66556, 66619, 66735, 66754, 66812, 66844, 66919, 66940, 67049, 67114,
+    7113, 67160, 67172, 67203, 67270, 67305, 67342, 67389, 67477, 67550, 67573, 67632,
+    67697, 67759, 67790, 67915, 65883, 67979, 68005, 68097, 68107, 68124, 68187, 68206,
+    68272, 68322, 68380, 68427, 68508, 68581, 68605, 68668, 68749, 68770, 68826, 68937,
+    69039, 69065, 69156, 918, 69224, 69241, 69301, 69391, 69446, 69534, 38085, 28738,
+    69567, 69573, 69582, 69589, 69597, 69606, 69616, 69642, 69683, 69719, 69775, 69851,
+    69875, 69950, 70009, 70056, 70128, 70258, 70273, 70281, 70295, 70440, 70457, 70473,
+    70485, 47644, 70627, 70660, 70687, 70734, 70836, 70870, 70914, 70972, 71001, 71055,
+    71106, 71137, 71163, 71222, 71262, 71359, 71423, 71487, 71586, 71639, 71692, 71789,
+    71827, 71883, 71942, 72031, 72074, 72110, 72166, 72213, 72256,
 };
 uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 
@@ -3722,50 +3763,55 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x03efb68b, 0xf2226e45, 0xb6fd7de7, 0xe052ca0d, 0x96dde2b7, 0x5b8f15d5, 0x4ece0107, 0x48cdd83a,
     0x86d6cabc, 0x45201864, 0xfd37a521, 0xbe344c34, 0xe9c3ced4, 0x2bcfbb4e, 0xcda57397, 0xd5bb8d95,
     0x4a7ec12a, 0x5c19caa9, 0x8ca4afd1, 0xdafe72df, 0x3f6c12f8, 0xe9020b4b, 0xfc116d1a, 0x930bb679,
-    0x7b3a4fb2, 0xf2034611, 0xc02fe107, 0xa3aa50f6, 0x0883c16d, 0x6cbef722, 0xc218a59d, 0x37b94479,
-    0x9ab022e3, 0x40ef2af4, 0x14097779, 0x5107d9e5, 0x5834bdd9, 0xa1f72843, 0xabae3395, 0x13d19be8,
-    0xf15d6598, 0x0366d896, 0xb26f5501, 0x0b827ce8, 0x4f07af40, 0xc6ecf6cd, 0xa9073824, 0x08b5b290,
-    0xfea50c62, 0x5b2827ea, 0x6993182e, 0xe66e4eea, 0x6b322128, 0xe1d5da67, 0x7001d57a, 0x6f01d3e7,
-    0x6e01d254, 0x6d01d0c1, 0x699a3daf, 0x986bc8c9, 0x400056b8, 0x81b02ac1, 0x0e810d68, 0x35de7fab,
-    0xd4af69cb, 0xf84dcdd8, 0x97163c0c, 0x9479e364, 0x411b9055, 0xeec2d3dd, 0xeebd78db, 0x6b29c483,
-    0xae3768ea, 0x317fc4e5, 0x0635ab74, 0x1727a428, 0x5a366657, 0x8890f988, 0xac4c4056, 0x1facae1e,
-    0x01fb425e, 0x1e39f320, 0x4e08dc56, 0xc8393c24, 0x46ef3345, 0x786a9e5c, 0xc8ba5a41, 0xe0127b12,
-    0x6305ea1b, 0x27bfe261, 0x38d1bf10, 0x9e6f7137, 0x7469361a, 0x24f3fbf1, 0xd01b6724, 0xeb85b877,
-    0x3e2b1af6, 0xd96d99c8, 0x23437d33, 0x9b6675cf, 0xc41a6372, 0x32e21482, 0xa6e9b47e, 0xdc143248,
-    0x7df6af0f, 0x9108d161, 0x565228b0, 0x589ebdbc, 0x0bd26c99, 0x73d5d503, 0xa5c4a904, 0xb2835e75,
-    0x1d6bcbc3, 0xcd3bd792, 0xcf7e26e3, 0x3b4cf866, 0x9663a194, 0xcc0a4073, 0xee203cc1, 0xd3aaedcb,
-    0x5a54e4d9, 0xffabd7b8, 0xac4e410b, 0x6b7b36c2, 0xc84e76e9, 0x3c66dc49, 0x16cd6b02, 0x6a0a0f72,
-    0xa24d4d83, 0x27e01bf4, 0x14fe7bac, 0xdd4d102b, 0x23d5f202, 0xea427f63, 0x75cb9610, 0x415bf90a,
-    0xa06d8b04, 0xb7e1d1f1, 0xccf3fc45, 0xa4890198, 0x77f22026, 0x098aceb5, 0x300e201e, 0x348863d3,
-    0xa8e08409, 0xda5e7d36, 0x8b5d9d69, 0x006f34af, 0x9e343ae5, 0x4e2ad54d, 0xdbb12d47, 0xcc60178c,
-    0x16573b38, 0xefa76eac, 0x2200a553, 0xcafae18a, 0xfbb76f08, 0x01d232d3, 0xf9f4c97e, 0x62c1d1ae,
-    0x7a61846b, 0x7b7cdaf1, 0xaa410fd9, 0xf56d2448, 0xbc9107cb, 0x3f1c6c96, 0xa6705bed, 0xb0d98d34,
-    0x30108717, 0xec2d49da, 0xb04ae707, 0x330c82b1, 0x3c148057, 0x3a0b5820, 0xbe0ba9e7, 0x1a9cdfc6,
-    0x2788cf1a, 0x261e1d95, 0x669af228, 0xf0b31e82, 0x8db8210a, 0x7188ee7e, 0xe9143ce1, 0xd0a72543,
-    0x8f703920, 0xfd9f4352, 0xfce1c4dc, 0x17cb4614, 0x67d8b906, 0xa14ffa3a, 0x236ebe85, 0xe59b42ff,
-    0xabf99c26, 0xd14f2d6a, 0xa165c506, 0xa09f55e8, 0x8e13de7a, 0xba782f55, 0x98533dcd, 0x56fe25bc,
-    0xcf7fc812, 0x19fa4950, 0xc352a5e5, 0xf717f385, 0xa772c1bc, 0xa5e614d9, 0xed6ba194, 0x85a507fe,
-    0x35e11aba, 0x938596c3, 0xaa6b4f6c, 0x79bc8b6d, 0x529d78ab, 0x2d5e8851, 0x3af54dab, 0x9bfe26a0,
-    0x0f3d0817, 0x6d99461f, 0xd468c286, 0xea2580c1, 0x92919b94, 0x699cbd8c, 0xb8b365fa, 0x5ce82792,
-    0x73b3a5a7, 0x51b8026c, 0x909233c7, 0xe8c46fc1, 0xe00cbef9, 0x8fb53013, 0x86875e29, 0xf8d5d212,
-    0x5ec3b0cf, 0xbc597105, 0x97f629ce, 0xf9216d45, 0xec4cfe3d, 0xca2aa995, 0xc0ee105f, 0x5d00af46,
-    0xb23a1000, 0xd9583c4c, 0x7199f81f, 0xa128a782, 0x1cf31733, 0xefb278f8, 0x55a1be27, 0xcab2824c,
-    0x4336ea4c, 0x6d574a59, 0xb293ebdb, 0xef569974, 0xf35b3bf1, 0x4babcad7, 0xa6679a50, 0x0b03f14f,
-    0x1b01152c, 0xcaa59e9d, 0xf09c2122, 0xa7f540b5, 0x644da0c1, 0x19ee9524, 0x3335025c, 0x631daa69,
-    0xc109021f, 0x45aee931, 0xb17f996d, 0xd94c060f, 0x8f738ab3, 0x74f9051c, 0x47595c8e, 0x14d6bf53,
-    0x476288f1, 0x1f07272e, 0xedd937f4, 0x700280d9, 0x7c188640, 0x8ce58119, 0x90d94668, 0x641856fe,
-    0x6058c92b, 0x6158cabe, 0x6258cc51, 0x6358cde4, 0x21dd487c, 0x8c930036, 0x184752c7, 0x47eb8971,
-    0xc411c074, 0xdc17f63a, 0x334fb870, 0x54c3717a, 0x0f3d6ec6, 0xc0d8efc3, 0xc1d8f156, 0xb728c524,
-    0x475e0d16, 0x6ee68875, 0x10fd0e29, 0x8ec8e84a, 0x230474c9, 0xf502f38d, 0x5b810aa0, 0xaf35c8dc,
-    0x1abb3ddc, 0xe6f4ca63, 0xfac96e45, 0x6f7ace2a, 0x08ae465b, 0x7820c70b, 0xe6db5ed6, 0x7e0d3d80,
-    0x2b354c5b, 0x81811eac, 0x3d89b150, 0x5527ab9f, 0xb52be0d4, 0x1671b91b, 0x82935a78, 0xd1ed0ecb,
-    0x028470f5, 0xf0d53f77, 0x4e04d095, 0xd42fad10, 0xda119a00, 0x81794750, 0xda4aa82e, 0xf002e5fa,
-    0x4281e839, 0x1d699f40, 0x09de2d03, 0x25f9727d, 0xb592a1b0, 0x9b9f539a, 0x1d179a56, 0xd527e9e0,
-    0x428ba80c, 0x0afa5bee, 0xeeb2f6c7, 0x4b4220e2, 0x7068c647, 0xc0eb7edf, 0x82b5e63e, 0x89cfa69d,
-    0x0df10d38, 0x3282cbfd, 0xb80287df, 0x7e1b0ec6, 0xf6b0ed31, 0x1b987a9f, 0x0cd452e0, 0xe7ea5937,
-    0x48f6e01e, 0x802e6cf2, 0xc2b85393, 0x135b88e7, 0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018,
-    0x443f304e, 0xb73d257c, 0xcceedbd2, 0x50d9298e, 0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e,
-    0x1678c4c2, 0x3b6895df, 0xe60d21f1, 0x90f95c58, 0xedfc8f58, 0x3c636143, 0x80d6ebe8,
+    0x7b3a4fb2, 0xf2034611, 0xc02fe107, 0xa3aa50f6, 0x0883c16d, 0x6d4a0c6d, 0xd09cafb8, 0xb42460cc,
+    0x6cbef722, 0x3c2973c0, 0xc218a59d, 0x37b94479, 0x40ef2af4, 0xb25247fc, 0x52530c0d, 0xd6600ec0,
+    0xefd58039, 0x638636fa, 0x13d19be8, 0x1497491f, 0xdd7f220c, 0xf15d6598, 0xb26f5501, 0xd76639c3,
+    0x3039690b, 0x24ef375d, 0xafecd3e0, 0xb746e5df, 0x2e0dd70b, 0x60928454, 0x01689c6c, 0x099006be,
+    0x7471e76d, 0x9422e053, 0xef0ff0d5, 0x59b3242f, 0x0dad949f, 0x77e9f0ce, 0x63b68783, 0x8d8f8c0a,
+    0xf90195f6, 0x3952a250, 0x0366d896, 0xcc6e536f, 0xc0445775, 0x65df4375, 0xe37084b8, 0x5705c63d,
+    0x60729deb, 0xffb0a0cb, 0x0b827ce8, 0x4f07af40, 0xc6ecf6cd, 0xa9073824, 0x08b5b290, 0xfea50c62,
+    0x5b2827ea, 0xbb811077, 0xc9ecb5ee, 0x90049920, 0xaf4098c4, 0xda836bbf, 0x6b322128, 0x9b4e16b2,
+    0x01bfe8df, 0xe1d5da67, 0x7001d57a, 0x6f01d3e7, 0x6e01d254, 0x6d01d0c1, 0x699a3daf, 0x986bc8c9,
+    0x400056b8, 0x81b02ac1, 0x0e810d68, 0x35de7fab, 0xd4af69cb, 0xf84dcdd8, 0x97163c0c, 0x9479e364,
+    0x411b9055, 0xeec2d3dd, 0xeebd78db, 0x6b29c483, 0xae3768ea, 0x317fc4e5, 0x0635ab74, 0x1727a428,
+    0x5a366657, 0x8890f988, 0xac4c4056, 0x1facae1e, 0x01fb425e, 0x1e39f320, 0x4e08dc56, 0xc8393c24,
+    0x46ef3345, 0x786a9e5c, 0xc8ba5a41, 0xe0127b12, 0x6305ea1b, 0x27bfe261, 0x38d1bf10, 0x9e6f7137,
+    0x7469361a, 0x24f3fbf1, 0xd01b6724, 0xeb85b877, 0x3e2b1af6, 0xd96d99c8, 0x23437d33, 0x9b6675cf,
+    0xc41a6372, 0x32e21482, 0xa6e9b47e, 0xdc143248, 0x7df6af0f, 0x9108d161, 0x565228b0, 0x589ebdbc,
+    0x0bd26c99, 0x73d5d503, 0xa5c4a904, 0xb2835e75, 0x1d6bcbc3, 0xcd3bd792, 0xcf7e26e3, 0x3b4cf866,
+    0x9663a194, 0xcc0a4073, 0xee203cc1, 0xd3aaedcb, 0x5a54e4d9, 0xffabd7b8, 0xac4e410b, 0x6b7b36c2,
+    0xc84e76e9, 0x3c66dc49, 0x16cd6b02, 0x6a0a0f72, 0xa24d4d83, 0x27e01bf4, 0x14fe7bac, 0xdd4d102b,
+    0x23d5f202, 0xea427f63, 0x75cb9610, 0x415bf90a, 0xa06d8b04, 0xb7e1d1f1, 0xccf3fc45, 0xa4890198,
+    0x77f22026, 0x098aceb5, 0x300e201e, 0x348863d3, 0xa8e08409, 0xda5e7d36, 0x8b5d9d69, 0x006f34af,
+    0x9e343ae5, 0x4e2ad54d, 0xdbb12d47, 0xcc60178c, 0x16573b38, 0xefa76eac, 0x2200a553, 0xcafae18a,
+    0xfbb76f08, 0x01d232d3, 0xf9f4c97e, 0x62c1d1ae, 0x7a61846b, 0x7b7cdaf1, 0xaa410fd9, 0xf56d2448,
+    0xbc9107cb, 0x3f1c6c96, 0xa6705bed, 0xb0d98d34, 0x30108717, 0xec2d49da, 0xb04ae707, 0x330c82b1,
+    0x3c148057, 0x3a0b5820, 0xbe0ba9e7, 0x1a9cdfc6, 0x2788cf1a, 0x261e1d95, 0x669af228, 0xf0b31e82,
+    0x8db8210a, 0x7188ee7e, 0xe9143ce1, 0xd0a72543, 0x8f703920, 0xfd9f4352, 0xfce1c4dc, 0x17cb4614,
+    0x67d8b906, 0xa14ffa3a, 0x236ebe85, 0xe59b42ff, 0xabf99c26, 0xd14f2d6a, 0xa165c506, 0xa09f55e8,
+    0x8e13de7a, 0xba782f55, 0x98533dcd, 0x56fe25bc, 0xcf7fc812, 0x19fa4950, 0xc352a5e5, 0xf717f385,
+    0xa772c1bc, 0xa5e614d9, 0xed6ba194, 0x85a507fe, 0x35e11aba, 0x938596c3, 0xaa6b4f6c, 0x79bc8b6d,
+    0x529d78ab, 0x2d5e8851, 0x3af54dab, 0x9bfe26a0, 0x0f3d0817, 0x6d99461f, 0xd468c286, 0xea2580c1,
+    0x92919b94, 0x699cbd8c, 0xb8b365fa, 0x5ce82792, 0x73b3a5a7, 0x51b8026c, 0x909233c7, 0xe8c46fc1,
+    0xe00cbef9, 0x8fb53013, 0x86875e29, 0xf8d5d212, 0x5ec3b0cf, 0xbc597105, 0x97f629ce, 0xf9216d45,
+    0xec4cfe3d, 0xca2aa995, 0xc0ee105f, 0x5d00af46, 0xb23a1000, 0xd9583c4c, 0x7199f81f, 0xa128a782,
+    0x1cf31733, 0xefb278f8, 0x55a1be27, 0xcab2824c, 0x4336ea4c, 0x6d574a59, 0xb293ebdb, 0xef569974,
+    0xf35b3bf1, 0x4babcad7, 0xa6679a50, 0x0b03f14f, 0x1b01152c, 0xcaa59e9d, 0xf09c2122, 0xa7f540b5,
+    0x644da0c1, 0x19ee9524, 0x3335025c, 0x631daa69, 0xc109021f, 0x45aee931, 0xb17f996d, 0xd94c060f,
+    0x8f738ab3, 0x74f9051c, 0x47595c8e, 0x14d6bf53, 0x476288f1, 0x1f07272e, 0xedd937f4, 0x23b052db,
+    0x700280d9, 0x7c188640, 0x8ce58119, 0x90d94668, 0x641856fe, 0x6058c92b, 0x6158cabe, 0x6258cc51,
+    0x6358cde4, 0x21dd487c, 0x8c930036, 0x184752c7, 0x47eb8971, 0xc411c074, 0xdc17f63a, 0x334fb870,
+    0x54c3717a, 0x0f3d6ec6, 0xc0d8efc3, 0xc1d8f156, 0xb728c524, 0x475e0d16, 0x6ee68875, 0x10fd0e29,
+    0x8ec8e84a, 0x230474c9, 0xf502f38d, 0x5b810aa0, 0xaf35c8dc, 0x1abb3ddc, 0xe6f4ca63, 0xfac96e45,
+    0x6f7ace2a, 0x08ae465b, 0x7820c70b, 0xe6db5ed6, 0x7e0d3d80, 0x2b354c5b, 0x81811eac, 0x3d89b150,
+    0x5527ab9f, 0xb52be0d4, 0x1671b91b, 0x82935a78, 0xd1ed0ecb, 0x028470f5, 0xf0d53f77, 0x4e04d095,
+    0xd42fad10, 0xda119a00, 0x81794750, 0xda4aa82e, 0xf002e5fa, 0x4281e839, 0x1d699f40, 0x09de2d03,
+    0x25f9727d, 0xb592a1b0, 0x9b9f539a, 0x1d179a56, 0xd527e9e0, 0x428ba80c, 0x0afa5bee, 0xeeb2f6c7,
+    0x4b4220e2, 0x7068c647, 0xc0eb7edf, 0x82b5e63e, 0x89cfa69d, 0x0df10d38, 0x3282cbfd, 0xb80287df,
+    0x7e1b0ec6, 0xf6b0ed31, 0x1b987a9f, 0x0cd452e0, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2, 0xc2b85393,
+    0x135b88e7, 0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c, 0xcceedbd2,
+    0x50d9298e, 0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df, 0xe60d21f1,
+    0x90f95c58, 0xedfc8f58, 0x3c636143, 0x80d6ebe8,
 };
 
 /* the slots a loaded translation's table needs (lang.h LANG_MEM): the

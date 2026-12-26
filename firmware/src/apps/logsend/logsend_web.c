@@ -15,6 +15,7 @@ const char *ls_web_why_not(void)
     case CERT_WEB_READY:      return 0;
     case CERT_WEB_WLAN_OFF:   return T(WEB_NOT_WLAN);
     case CERT_WEB_NOT_JOINED: return T(WEB_NOT_JOINED);
+    case CERT_WEB_ABSENT:     return T(WEB_NOT_HERE);
     case CERT_WEB_OPEN_NET:   return T(WEB_NOT_OPEN);
     default:                  return T(WEB_NOT_PASS);
     }
@@ -25,7 +26,7 @@ int ls_web_changed(void)
     return cert_web_why() != said;
 }
 
-static void left(void)
+static void time_left(void)
 {
     char b[LANG_LINE_MAX + 16];
 
@@ -63,7 +64,7 @@ void ls_web_build(lv_event_cb_t go_on)
     y = ls_para(4, y + 4, LS_ALL_W, &ui_font_semi_12, UI_FG, T(WEB_NO_PASS));
     secs_line = ui_text(ls_root(), &ui_font_semi_12, UI_DIM, "");
     lv_obj_set_pos(secs_line, 4, y + 6);
-    left();
+    time_left();
 }
 
 int ls_web_update(void)
@@ -83,6 +84,6 @@ int ls_web_update(void)
         return 0;
     }
     if (secs_line)
-        left();
+        time_left();
     return 1;
 }

@@ -12,6 +12,7 @@
 #define FPGA_CHOICE_DEFAULT 1
 
 /* A new field goes at the end, with its default in settings.c */
+#define LOGSEND_SET 0x5a                /* logsend_set */
 struct settings {
     uint32_t starts;                    /* times the program started with the card */
     /* the lvgl program's receiver, as it was left */
@@ -685,7 +686,10 @@ struct settings {
     uint32_t hsx_pass_srv;
     uint32_t hsx_card_srv;
     uint8_t hsx_host_net;
-    uint8_t pad921[3];                  /* 921..923: free, saved as 0 */
+    /* 921: LOGSEND_SET: LOG SEND's switches (LOGSEND.CFG) were set on this
+     * radio since its last reset; else they are all OFF */
+    uint8_t logsend_set;
+    uint8_t pad922[2];                  /* 922, 923: free, saved as 0 */
     /* 924..929 the code plug channel the radio is on (app/cp_tune.h): a
      * CRC-32 of it 924, its number 928 (0, every file before it and a
      * reset: none, the VFO). What a start picks again from CODEPLUG.BIN, if

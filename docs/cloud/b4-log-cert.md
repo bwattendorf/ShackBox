@@ -441,18 +441,27 @@ What the list of open points became:
    the microphone's key, the card out, POWER. The sums are done in a task of
    the app's own (`logsend_job.h`), whose stack is overwritten after each.
 6. **The sealing time**, counted from the library's ARM code: 50,000 rounds
-   are 100,000 HMACs of 4 compressions and 192 bytes put in one by one,
-   about 20,000 cycles each: **5 to 7 seconds** at 384 MHz, not the 1 second
-   of B5.3. The worker shares its priority with the task that feeds the
-   watchdog and is under the screen's, so neither waits for it. Keeping the
-   two hashes' states after the pads (HMAC midstates) in `tq8::pbkdf2` would
-   more than halve it.
-
-Open: **FROM THE WEB PAGE** is drawn off (`LOGSEND_WEB` 0): `wifi/web.c` has
-no `/cert` page and an app serves no pages. The radio's keys type capitals,
-digits, `/`, `-` and space, 24 at most, and a TQSL password may have small
-letters: the HELP and PASSWORD screens say to choose one the radio can type;
-B5.4's full keyboard with SHOW is not built.
+   were 100,000 HMACs of 4 compressions, 5 to 7 seconds at 384 MHz. The two
+   hashes' states after the pads are now kept (`crates/tq8/src/pbkdf2.rs`,
+   RFC 6070's vectors unchanged): 2 compressions each, **about 2.5 to 3.5
+   seconds**. The worker shares its priority with the task that feeds the
+   watchdog and is under the screen's, so neither waits for it.
+7. **The password's keys** (`ui/secret_kbd.h`): small and capital letters,
+   digits and every printable sign, 128 characters, SHOW while it is held.
+   No lv_keyboard, so the browser's keyboard does not find it; the console
+   gives no picture of the screen while it is open.
+8. **FROM THE WEB PAGE is off.** `wifi/cert_web.c` is a server of the app's
+   own for this one page, open only while the WAITING screen is and for 5
+   minutes, behind the console password, the Host and Origin checks and a
+   login; `tests/test_cert_web.c` and `tools/test_cert_page.js` test it. It is
+   **not linked**: docs/APP_PLATFORM.md says that nothing serves in an app, and
+   `tools/test_app_port.py` holds to it. That exception is the owner's to
+   make. Then: `LOGSEND_WEB` in `apps/pages.mk`, that rule and that test, and
+   the words HELP_4 and MANUAL.md. The key is grey and says why.
+9. **The worker's stack.** Its jobs are called through a pointer and the
+   build's check did not count them: reading a `.p12` needed 40 kB of the
+   32 kB there are. The unpacked parts are now in the library's one block
+   (wiped as before), and `apps/pages.mk` names each job to the check.
 
 ### How to test
 

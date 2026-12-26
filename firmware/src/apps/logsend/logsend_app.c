@@ -1,16 +1,17 @@
-/* LOGSEND.BIN: LOG SEND, the LoTW certificate manager, as a card app on the
- * kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md). It lists the
- * certificates sealed on the card (cert_store) and loads a new one from the
- * web page or the card (cert_recv, crates/tq8), sealing the private key under
- * the passphrase the ham typed on the radio.
+/* LOGSEND.BIN: LOG SEND, the LoTW certificates and the sending of the log, as
+ * a card app on the kit's page (apps/kit/kit_page.h, docs/APP_PLATFORM.md).
+ * It lists the certificates sealed on the card (cert_store), loads a new one
+ * from the web page or the card (cert_recv, crates/tq8), its private key
+ * sealed under the passphrase the ham typed on the radio, and signs and sends
+ * the log's contacts to LoTW (logsend_run.c) when the operator has switched
+ * that ON and touches SEND: never by itself.
  *
- * Receive side only: nothing here keys, transmits, asks gen_tx or tunes the
- * radio, and nothing is ever sent to a service. Sending the signed log is a
- * separate app (cloud/b4-log-upload). The passphrase is typed on the radio
- * and never leaves it (docs/LOGGING_DESIGN.md B5.7).
+ * Nothing here keys, transmits, asks gen_tx or tunes the radio. A passphrase
+ * is typed on the radio and never leaves it (docs/LOGGING_DESIGN.md B5.7).
  *
  * Wi-Fi: the kit's own (kit_wifi.h), for the module's random numbers that
- * seal a key (kit_random.h); nothing here makes a connection.
+ * seal a key (kit_random.h), for the web page that takes a certificate's
+ * file, and for the one connection to LoTW (logsend_net.c).
  *
  * Arguments (lib/launch.h): none. */
 #include "app_kit.h"
@@ -32,7 +33,7 @@ static int cmd_logsend(int argc, char **argv)
         char c0 = argv[1][0];
         int kind = c0 == 'b' ? 1 : c0 == 'c' ? 2 : c0 == 'w' ? 3 : c0 == 'l' ? 4 :
                    c0 == 's' ? 5 : c0 == 'h' ? 6 : c0 == 'f' ? 7 : c0 == 'd' ? 8 : c0 == 'r' ? 9 :
-                   c0 == 'q' ? 10 : c0 == 'p' ? 11 : c0 == 'v' ? 12 : 0;
+                   c0 == 'q' ? 10 : c0 == 'p' ? 11 : c0 == 'v' ? 12 : c0 == 'x' ? 13 : c0 == 'u' ? 14 : 0;
         logsend_ui_demo(kind);
         return CMD_OK;
     }
@@ -46,7 +47,7 @@ static int cmd_logsend(int argc, char **argv)
 }
 
 static const struct remote_command commands[] = {
-    { "logsend", "", 0, "LOG SEND: how many certificates are loaded (receive only)", cmd_logsend },
+    { "logsend", "", 0, "LOG SEND: how many certificates are loaded, and if sending is ON", cmd_logsend },
 };
 
 static const struct kit_page page = {

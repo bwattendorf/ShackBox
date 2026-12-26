@@ -5,7 +5,10 @@
  * card after every way out of every step, that an expired certificate is
  * refused only by a good date, and that without good random numbers nothing
  * is sealed. LVGL is lv_stub.h's; the worker's and the card's tasks are
- * stood in for here. No radio, no network, nothing sent. */
+ * stood in for here. Then the sending: the switches OFF until they are
+ * touched and after a settings reset, and the passphrase and the opened key
+ * gone on every way out, and before a connection is asked for. No radio, no
+ * network: the server is a few lines here (tcp_stream.h stood in for). */
 #include "host.h"
 
 #ifdef LOGSEND_NO_LIB
@@ -19,7 +22,12 @@ int main(void)
 #include "FreeRTOS.h"
 #include "host/lv_stub.h"
 static void vTaskDelay(TickType_t t);
+#include "../apps/logsend/logsend_net.c"
 #include "../apps/logsend/logsend_ui.c"
+#include "app_kit.h"
+#include "logsend_send.h"
+#include "shackbox_logj.h"
+#include "tcp_stream.h"
 #include "errors.h"
 #include "gps.h"
 #include "log_locs.h"
@@ -31,6 +39,8 @@ static void vTaskDelay(TickType_t t);
 
 static struct kit_date date;
 static enum kit_date_src date_src;
+static int joined = 1;
+static uint8_t set_flag;                /* settings.h logsend_set */
 static int mic, card_in = 1, wifi_on = 1, exited;
 static int rnd_r;                       /* what the module answers */
 static void (*while_waiting)(void);     /* ... and what happens before it does */
@@ -39,7 +49,7 @@ static int rnd_asked;
 enum kit_date_src kit_date(struct kit_date *out) { *out = date; return date_src; }
 int kit_guard_mic(void) { return mic; }
 int kit_guard_card_in(void) { return card_in; }
-void kit_net_get(struct kit_net *n) { memset(n, 0, sizeof *n); n->on = wifi_on; }
+void kit_net_get(struct kit_net *n) { memset(n, 0, sizeof *n); n->on = wifi_on; n->joined = joined; }
 void gps_grid(char *out) { strcpy(out, "FN42ab"); }
 int kit_random_source(uint8_t *out, int n, uint32_t ms)
 {
@@ -57,7 +67,68 @@ void settings_read(size_t off, void *dst, size_t n)
     memset(dst, 0, n);
     if (off == offsetof(struct settings, ft8_call))
         strcpy(dst, "Q0XYZ");
+    if (off == offsetof(struct settings, logsend_set))
+        *(uint8_t *)dst = set_flag;
 }
+void kit_logsend_set(int on) { set_flag = on ? LOGSEND_SET : 0; }
+static uint32_t utc_now;
+uint32_t kit_utc(void) { return utc_now; }
+static uint8_t ram[2 << 20] __attribute__((aligned(32)));      /* the app's RAM: searched with the rest */
+int app_kit_spans(struct app_kit_span *s, int max)
+{
+    static int lent;
+
+    if (lent++ || max < 1)
+        return 0;
+    s[0] = (struct app_kit_span){ ram, sizeof ram, "test" };
+    return 1;
+}
+
+/* the server that is not there */
+static struct {
+    int opened, open, secure, checked, sent, read;
+    void (*opening)(void);              /* while it connects */
+    const char *answer;
+} srv;
+int tcp_stream_open(const char *host, uint16_t port, int secure, uint32_t utc)
+{
+    CHECK_STR(host, "lotw.arrl.org");
+    CHECK(port == 443 && utc && secure != TCP_STREAM_PLAIN);
+    srv.opened++;
+    srv.open = 1;
+    srv.secure = secure;
+    srv.sent = srv.read = 0;
+    return 0;
+}
+int tcp_stream_checked(void) { return srv.checked; }
+enum tcp_stream_state tcp_stream_state(int *err)
+{
+    void (*fn)(void) = srv.opening;
+
+    (void)err;
+    if (fn) {
+        srv.opening = 0;
+        fn();
+        return TCPS_OPENING;
+    }
+    if (!srv.open)
+        return TCPS_IDLE;
+    if (!srv.checked && srv.secure == TCP_STREAM_TLS)
+        return TCPS_NOT_VERIFIED;
+    return srv.read && srv.read == (int)strlen(srv.answer) ? TCPS_CLOSED : TCPS_OPEN;
+}
+int tcp_stream_write(const uint8_t *d, int n) { (void)d; CHECK(srv.open); srv.sent += n; return n; }
+int tcp_stream_read(uint8_t *out, int cap)
+{
+    int n = (int)strlen(srv.answer) - srv.read;
+
+    n = n > cap ? cap : n;
+    memcpy(out, srv.answer + srv.read, (unsigned)n);
+    srv.read += n;
+    return n;
+}
+int tcp_stream_unsent(void) { return 0; }
+void tcp_stream_close(void) { srv.open = 0; }
 
 /* the page for a phone or computer (wifi/cert_web.c, test_cert_web's) */
 static struct {
@@ -120,7 +191,8 @@ static void worker(void)
     pending = 0;
     is_over = 1;
 }
-int ls_on_card(void (*fn)(void *), void *arg) { fn(arg); return 0; }
+static int no_card_task;                /* it does not come round */
+int ls_on_card(void (*fn)(void *), void *arg) { if (no_card_task) return -1; fn(arg); return 0; }
 void ls_card_poll(void) {}
 
 /* the screen's task, some turns of it */
@@ -574,7 +646,8 @@ static void sealed_and_deleted(void)
     CHECK(sbx_tq8_open_seal(sea, (int)size, (const uint8_t *)phrase, sizeof phrase - 1, key_der, sizeof key_der) < 0);
     n = sbx_tq8_open_seal(sea, (int)size, (const uint8_t *)file_pass, sizeof file_pass - 1, key_der, sizeof key_der);
     CHECK(n > 500);
-    for (int i = 0; i + 16 <= n; i += 16)
+    /* past the modulus: that is no secret, and in C0.DER */
+    for (int i = 176; i + 16 <= n; i += 16)
         CHECK(!card_has(key_der + i, 16));
     memset(key_der, 0, sizeof key_der);
 
@@ -768,6 +841,272 @@ static void from_the_web(void)
     CHECK_EQ(loaded(), 0);
 }
 
+/* ---------------------------------------------------------- the sending */
+
+static const uint8_t *key_was;          /* a piece of the open key, on the heap: that is not searched */
+
+static void no_key(int line)
+{
+    if (left_of((const char *)key_was, 24)) {
+        printf("line %d: the key is still in RAM\n", line);
+        CHECK(!"the key is gone from RAM");
+    }
+    CHECK(!card_has(key_was, 24));
+    CHECK(!ls_run_secret());
+}
+
+static void find_key(void)
+{
+    uint8_t *k = malloc(4096), *piece = malloc(24);
+    uint32_t n;
+
+    CHECK_EQ(cert_store_card_key(0, k, 2048, &n), 0);
+    CHECK(sbx_tq8_open_seal(k, (int)n, (const uint8_t *)file_pass, sizeof file_pass - 1, k + 2048, 2048) > 500);
+    memcpy(piece, k + 2048 + 220, 24);          /* past the modulus, which is no secret */
+    memset(k, 0, 4096);
+    free(k);
+    key_was = piece;
+}
+
+static void put_log(int n)
+{
+    static uint8_t adi[8192] __attribute__((aligned(4)));
+    struct log_loc l;
+    uint32_t dir;
+    int len = 0;
+
+    memset(&l, 0, sizeof l);
+    strcpy(l.name, "Home");
+    strcpy(l.grid, "FN42ab");
+    CHECK_EQ(log_locs_save(&l, 1), 0);
+    for (int i = 1; i <= n; i++) {
+        struct sbx_logj_entry e;
+
+        memset(&e, 0, sizeof e);
+        e.call = "Q1AAA";
+        e.date = 20050607;                      /* in that certificate's QSO range */
+        e.time = (uint32_t)i * 100;
+        e.freq_hz = 7030000;
+        e.mode = "CW";
+        e.my_gridsquare = "FN42ab";
+        e.tsrc = 'G';
+        e.id = (uint32_t)i;
+        e.rev = 1;
+        len += sbx_logj_write(&e, adi + len, (uint32_t)(sizeof adi - (unsigned)len));
+    }
+    CHECK_EQ(sdp_write_dir(SDP_BOOK, 0x5D97, 0, &dir), 0);
+    CHECK_EQ(fat_done(fat_write(dir, BOOK_LOG_FILE, adi, (uint32_t)len, 0x5D97, 0)), 0);
+}
+
+static int sta_there(void)
+{
+    uint32_t dir, cl, size;
+
+    return !sdp_find(SDP_BOOK, BOOK_STA_FILE, &dir, &cl, &size);
+}
+
+/* from the list to SEND's page, both switches ON */
+static void to_send(void)
+{
+    CHECK_EQ(u.sc, SC_LIST);
+    touch(T(SEND_KEY));
+    CHECK_EQ(u.sc, SC_SEND);
+}
+
+static void by_back(void) { CHECK_EQ(logsend_ui_back(), 1); }
+static void by_stop(void) { CHECK(stub_touch(T(KEY_STOP))); }
+
+static int way_line;
+static void (*way_fn)(void);
+static void way_out(void)               /* while it connects: the secrets are gone before the way out */
+{
+    check_gone(way_line);
+    no_key(way_line);
+    way_fn();
+}
+
+static void sending(void)
+{
+    char b[400];
+
+    srv.checked = 1;
+    srv.answer = "HTTP/1.1 200 OK\r\n\r\n<!-- .UPL. accepted -->\n<!-- .UPLMESSAGE. File queued -->\n";
+    utc_now = 1798308000;
+    find_key();
+    put_log(3);
+
+    /* the first time: said what goes, everything OFF, nothing sent */
+    touch(T(SEND_KEY));
+    CHECK_EQ(u.sc, SC_SEND_FIRST);
+    CHECK(!set_flag);
+    touch(T(GOTIT));
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK_EQ(set_flag, LOGSEND_SET);
+    CHECK(!ls_send_on());
+    CHECK(stub_shows(T(OFF)) && !stub_shows(T(ST_UNCHECKED)));
+    lv_snprintf(b, sizeof b, T(COUNTS), 3, 0, 0, 0, 0);
+    CHECK(stub_shows(b));
+    touch(T(SEND_KEY));
+    CHECK(stub_shows(T(S_OFF)) && !keys_open());
+    touch(T(MASTER));
+    CHECK(!ls_send_on());
+    touch(T(SEND_KEY));
+    CHECK(stub_shows(T(S_OFF)) && !keys_open());
+    touch("LoTW");
+    CHECK(ls_send_on());
+    by_back();
+    CHECK_EQ(u.sc, SC_LIST);
+    again();
+    to_send();                          /* kept */
+    CHECK(ls_send_on());
+
+    /* the settings reset, the same card: OFF, all of it, and told anew */
+    set_flag = 0;
+    again();
+    touch(T(SEND_KEY));
+    CHECK_EQ(u.sc, SC_SEND_FIRST);
+    CHECK(!ls_send_on());
+    touch(T(GOTIT));
+    touch(T(SEND_KEY));
+    CHECK(stub_shows(T(S_OFF)));
+    CHECK_EQ(srv.opened, 0);
+    touch(T(MASTER));
+    touch("LoTW");
+
+    /* turned OFF with a card that does not take it: its file still says ON,
+     * and must not be believed */
+    CHECK(ls_send_on());
+    no_card_task = 1;
+    touch(T(MASTER));
+    no_card_task = 0;
+    CHECK(!ls_send_on());
+    again();
+    touch(T(SEND_KEY));
+    CHECK_EQ(u.sc, SC_SEND_FIRST);
+    CHECK(!ls_send_on());
+    touch(T(GOTIT));
+    touch(T(MASTER));
+    touch("LoTW");
+
+    /* no network, no time: said before a passphrase is asked for */
+    joined = 0;
+    touch(T(SEND_KEY));
+    CHECK(stub_shows(T(NEED_WIFI)) && !keys_open());
+    joined = 1;
+    utc_now = 0;
+    touch(T(SEND_KEY));
+    CHECK(stub_shows(T(S_NO_TIME)) && !keys_open());
+    utc_now = 1798308000;
+    again();
+
+    /* every way out: the passphrase half typed; the key at its sums */
+    for (int w = 0; w < WAYS; w++) {
+        to_send();
+        touch(T(SEND_KEY));
+        type(file_pass, 0);
+        ways[w]();
+        check_gone(8000 + w);
+        again();
+        to_send();
+        touch(T(SEND_KEY));
+        hold = 1;
+        type(file_pass, 1);
+        CHECK_EQ(u.sc, SC_SENDING);
+        CHECK(ls_run_secret() && holding() && logsend_ui_busy());
+        if (ways[w] == by_time) {       /* its own time does not count */
+            by_stop();
+        } else if (ways[w] == by_exit) {
+            by_back();
+        } else {
+            ways[w]();
+        }
+        hold = 0;
+        worker();
+        if (u.built)
+            turn();
+        else
+            logsend_ui_forget();
+        turn();
+        check_gone(8100 + w);
+        no_key(8100 + w);
+        CHECK_EQ(srv.opened, 0);
+        CHECK(!sta_there());
+        again();
+    }
+
+    /* a wrong one: said, and gone */
+    to_send();
+    touch(T(SEND_KEY));
+    type(phrase, 1);
+    turn();
+    CHECK_EQ(u.sc, SC_SEND);
+    CHECK(stub_shows(T(E_PASS)));
+    check_gone(8190);
+    again();
+
+    /* and while it connects: the secrets went before, nothing is sent */
+    {
+        static void (*const out[])(void) = { by_back, by_stop, by_menu, by_power };
+
+        for (int w = 0; w < 4; w++) {
+            to_send();
+            way_fn = out[w];
+            way_line = 8200 + w;
+            srv.opening = way_out;
+            touch(T(SEND_KEY));
+            CHECK_EQ(keys_open(), !w);  /* the file made at the first is there still: signed already */
+            if (!w)
+                type(file_pass, 1);
+            turn();
+            CHECK_EQ(srv.opened, w + 1);
+            CHECK_EQ(srv.sent, 0);
+            CHECK(!srv.open);
+            CHECK(!sta_there());
+            check_gone(8300 + w);
+            if (w < 2)
+                CHECK(stub_shows(T(E_STOPPED)));
+            again();
+        }
+    }
+    srv.opened = 0;
+
+    /* a server the radio could not check, and the owner's allowance: two
+     * touches */
+    to_send();
+    srv.checked = 0;
+    touch(T(SEND_KEY));
+    turn();
+    CHECK(stub_shows(T(E_NOT_CHECKED)));
+    CHECK_EQ(srv.sent, 0);
+    touch(T(UNCHECKED));
+    CHECK(stub_shows(T(UNCHECKED_ASK)));
+    touch(T(MASTER));                   /* another key between: not allowed */
+    touch(T(MASTER));
+    CHECK(!stub_shows(T(UNCHECKED_ASK)) && stub_shows(T(ST_CHECKED)));
+    touch(T(UNCHECKED));
+    touch(T(UNCHECKED));
+    CHECK(stub_shows(T(ST_UNCHECKED)));
+    touch(T(SEND_KEY));                 /* signed already: no passphrase again */
+    CHECK(!keys_open());
+    turn();
+    CHECK_EQ(srv.secure, TCP_STREAM_TLS_UNCHECKED);
+    lv_snprintf(b, sizeof b, T(E_DONE), 3);
+    CHECK(stub_shows(b));
+    lv_snprintf(b, sizeof b, T(COUNTS), 0, 0, 3, 0, 0);
+    CHECK(stub_shows(b));
+    CHECK(sta_there());
+    check_gone(8500);
+    no_key(8500);
+    touch(T(SEND_KEY));                 /* once more: nothing goes twice */
+    CHECK(stub_shows(T(NOTHING)));
+    CHECK_EQ(srv.opened, 2);
+    touch(T(VIEW_KEY));
+    CHECK_EQ(u.sc, SC_SEND_LIST);
+    CHECK(stub_shows(T(LIST_EMPTY)));
+    by_exit();
+    CHECK_EQ(u.sc, SC_LIST);
+}
+
 int main(void)
 {
     if (!make_card()) {
@@ -789,6 +1128,8 @@ int main(void)
     again();
     no_random();
     sealed_and_deleted();
+    again();
+    sending();
     CHECK(!host_text_has("Q0XYZ"));             /* nor is the call in the log */
     CHECK_EQ(exited, 0);
     return check_done("test_logsend_flow");

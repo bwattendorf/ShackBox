@@ -1,5 +1,5 @@
 /* The simulator's stand-in for LOG SEND's certificate page (wifi/cert_web.h):
- * no network; the screens only. OFF, as the made-up Wi-Fi, until
+ * no network; the screens only. Not in this version, as in the radio's build, until
  * cert_web_sim() (the console's "logsend demo f" and "logsend demo r"). */
 #if !SIM
 #error "sim/fake_cert_web.c is the simulator's: never in a radio build"
@@ -15,7 +15,7 @@ void cert_web_sim(int file)
     came = file;
 }
 
-enum cert_web_why cert_web_why(void) { return there ? CERT_WEB_READY : CERT_WEB_WLAN_OFF; }
+enum cert_web_why cert_web_why(void) { return there ? CERT_WEB_READY : CERT_WEB_ABSENT; }
 void cert_web_open(void) { open = 1; }
 void cert_web_close(void) { open = came = 0; }
 uint32_t cert_web_secs(void) { return open && !came ? 287 : 0; }

@@ -57,6 +57,7 @@ int logsend_decide(const struct ls_contact *c, int svc,
              * list, and where the contact was made from (B4.3) */
             r = !c->has_cert  ? LSH_NO_CERT
                 : c->ended    ? LSH_CERT_ENDED
+                : c->no_der   ? LSH_NO_DER
                 : c->no_mode  ? LSH_NO_MODE
                 : c->no_place ? LSH_NO_PLACE
                               : LSH_NONE;

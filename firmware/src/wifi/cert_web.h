@@ -27,7 +27,8 @@ enum cert_web_why {                     /* why the page can not be used now */
     CERT_WEB_WLAN_OFF,
     CERT_WEB_NOT_JOINED,
     CERT_WEB_OPEN_NET,                  /* a network without a password: all of it could be heard */
-    CERT_WEB_NO_PASS                    /* CONSOLE=OFF, or no CONSOLE_PASSWORD */
+    CERT_WEB_NO_PASS,                   /* CONSOLE=OFF, or no CONSOLE_PASSWORD */
+    CERT_WEB_ABSENT                     /* this build has no such page (apps/logsend/logsend_noweb.c) */
 };
 
 /* the gui task */

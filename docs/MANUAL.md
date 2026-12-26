@@ -3880,6 +3880,8 @@ Never post them, attach them to a bug report or put them on a shared card:
 | `LOG.TXT` .. `LOG3.TXT` | The radio's log: may show positions, networks and calls heard |
 | `\SHACKBOX\LOGS\TRACK\`, `FOX\`, `POTA\`, `CONTEST.TXT`, `SCANLOG.CSV`, `EMLOG.*` | Where you have been, who you worked, what you listened to |
 | `HOME.CSV` | Your home system's addresses, tokens and PIN |
+| `*.P12`, `\SHACKBOX\CONFIG\TQ8\` | Your LoTW certificate and its key, sealed (chapter 9) |
+| `\SHACKBOX\LOGS\TQ8\`, `LOCS.TXT` | Your signed contacts, and where you were |
 | `ACARS\`, `POCSAG\`, `AIS\` | Messages heard; pager messages can be personal |
 
 The ShackBox tools never pack or overwrite these files.
@@ -4371,17 +4373,16 @@ yours is the cause.
 
 ## 9. Signing your log for the ARRL logbook (works with LoTW)
 
-*This is being built. The engine (reading your certificate, keeping its key
-sealed, signing contacts, writing the upload file) is done and tested on a
-PC; the on-radio screens and the one-touch upload come in a later beta. The
-feature ships OFF, and only after the ARRL has been asked and the owner has
-run one real upload. Nothing here uses the ARRL's marks; "works with LoTW"
-is only a description.*
+*LOG SEND is a card app (MENU > DIGITAL > LOG SEND). It never transmits. It
+is new: it has been tested on a computer with made-up certificates, and no
+log has been sent to the ARRL with it yet. Sending is OFF until you turn it
+on. Nothing here uses the ARRL's marks; "works with LoTW" is only a
+description.*
 
 You already use TQSL on a computer to sign your contacts for the ARRL's
-logbook. ShackBox can do the signing itself, so you can send a log with no
-laptop. It never makes or changes your certificate; you still get that from
-the ARRL through TQSL on a computer, once.
+logbook. The radio can sign and send them itself, with no laptop. It never
+makes or changes your certificate; you still get that from the ARRL through
+TQSL on a computer, once.
 
 **Your key stays on the radio.** The private key is the whole value of your
 logbook record: if it is lost, the ARRL can remove every contact signed
@@ -4391,14 +4392,69 @@ in a bug report or a screen picture. If you lose the card, treat the
 certificate as lost: write to `LoTW-help@arrl.org` and make a new one in
 TQSL.
 
-**Getting your certificate onto the radio.** On the computer where TQSL
-holds your certificate, open *Callsign Certificates*, click your call, and
-choose *Save Callsign Certificate to File…*. Give it a passphrase you will
-remember (plain English letters and digits the radio's keyboard has) — do
-not leave it blank. You get a `.p12` file. Load that file into the radio
-(from the SD card, or over the radio's web page), type the file's
-passphrase on the radio, and choose a new passphrase to protect it on the
-card. TQSL on your computer still has the certificate.
+### Loading your certificate
+
+You need the computer where TQSL holds your certificate, once.
+
+1. **In TQSL** open *Callsign Certificates*, click your call, and choose
+   *Save Callsign Certificate to File…*. TQSL asks for a password: type one
+   and do not leave it blank. You get a file that ends in `.p12`.
+2. **Copy the `.p12` to the SD card's top folder** and put the card back in
+   the radio. Then: MENU > DIGITAL > LOG SEND, **LOAD NEW**, **ON THE CARD**,
+   and touch the file. (**FROM THE WEB PAGE**, sending it over Wi-Fi, is not
+   in this version; the key is grey.)
+3. **Type the file's password on the radio** (the one from step 1). The keys
+   have small letters, capitals (**ABC**), digits and signs (**!#$**). Stars
+   are shown; hold **SHOW** to see what you typed. Type it nowhere but in
+   TQSL and on the radio.
+4. **Is this yours?** The radio shows the call, the entity and the dates.
+   Touch YES.
+5. **Where are you transmitting from?** Check the grid, the state, the county
+   and the zones. They are signed with every contact, as TQSL's station
+   location is.
+6. **Protect it.** Choose a passphrase, twice: several words are best. The
+   radio asks for it each time you sign. A PIN of digits is offered too; it
+   is easier to guess if the card is lost. The radio takes a few seconds, and
+   starts its Wi-Fi module for a moment if it was off, because it gets good
+   random numbers from there.
+7. **DONE.** Touch **DELETE** to take the `.p12` off the card. TQSL on your
+   computer still has your certificate.
+
+Up to eight certificates fit (a club's, an old call). Touch one for its dates
+and for REMOVE. If you leave in the middle, pull the card, press PTT, or
+touch nothing for five minutes, the radio forgets all of it and you start
+again.
+
+### Sending your log
+
+1. Touch **SEND** on the certificates' page. The first time it tells you what
+   is sent and to whom: the ARRL, and nobody else.
+2. Switch **Sending** and **LoTW** ON. Both stay as you set them; a settings
+   reset turns them OFF.
+3. Touch **SEND** and type the certificate's passphrase. The radio signs what
+   is waiting, forgets the key and the passphrase, and only then connects.
+   **STOP** ends it at any time.
+4. The page says what LoTW answered. "Taken" means that LoTW has the file; it
+   checks the contacts later, and your matches are on its web site as always.
+
+**Server not checked.** The radio sends only to a server that it could check
+is LoTW's. Today the Wi-Fi module may not be able to, and then nothing is
+sent and the page says so. You can allow it with the third switch. The file
+holds your signed contacts and no password or key, but someone on the way
+could read them, or take the file and answer in LoTW's place.
+
+**In doubt** means that a file was sent and no answer came. Its contacts are
+not signed again; the same file goes once more after an hour, at your next
+SEND. LoTW ignores a contact it has already.
+
+**HELD** lists what is not sent, and why: contacts through a repeater, the
+internet, EchoLink or IRLP; a time that you typed or that the radio had only
+held (confirm it in the LOG app); no certificate for that call and date; no
+place known; a mode LoTW does not have. **TRY AGAIN** there puts refused and
+doubtful contacts back.
+
+QRZ, eQSL, Club Log, HamQTH and Wavelog are not in this version: they need
+your password sent, and that will only ever go to a checked server.
 
 **The PC helper (available now).** On a computer you can also use the
 `shackbox-tq8` tool:
@@ -4413,5 +4469,4 @@ card. TQSL on your computer still has the certificate.
   look inside a file, or compare two.
 
 The tool never asks for a password on the command line and never uploads
-anything; you upload `log.tq8` yourself, or let the radio do it once that
-part is built.
+anything; you upload `log.tq8` yourself.

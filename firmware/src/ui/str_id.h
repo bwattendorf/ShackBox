@@ -3243,20 +3243,51 @@ enum str_id {
     STR_LOGSEND_SEND_TITLE,
     STR_LOGSEND_SEND_KEY,
     STR_LOGSEND_VIEW_KEY,
+    STR_LOGSEND_KEY_MORE,
+    STR_LOGSEND_KEY_AGAIN,
+    STR_LOGSEND_KEY_STOP,
     STR_LOGSEND_MASTER,
+    STR_LOGSEND_UNCHECKED,
     STR_LOGSEND_ON,
     STR_LOGSEND_OFF,
-    STR_LOGSEND_READY,
     STR_LOGSEND_ST_MASTER_OFF,
-    STR_LOGSEND_ST_OFF,
-    STR_LOGSEND_ST_NO_TLS,
-    STR_LOGSEND_ST_NO_LOGIN,
-    STR_LOGSEND_ST_NO_KEY,
-    STR_LOGSEND_ST_STOPPED,
+    STR_LOGSEND_ST_LOTW,
+    STR_LOGSEND_ST_CHECKED,
+    STR_LOGSEND_ST_UNCHECKED,
+    STR_LOGSEND_ST_SURE,
+    STR_LOGSEND_UNCHECKED_ASK,
     STR_LOGSEND_COUNTS,
+    STR_LOGSEND_OTHERS,
+    STR_LOGSEND_NOT_YET,
     STR_LOGSEND_NEED_WIFI,
-    STR_LOGSEND_SENDING,
     STR_LOGSEND_NOTHING,
+    STR_LOGSEND_S_WAIT,
+    STR_LOGSEND_S_OFF,
+    STR_LOGSEND_S_NO_LOOK,
+    STR_LOGSEND_S_LATER,
+    STR_LOGSEND_S_NO_TIME,
+    STR_LOGSEND_S_PHRASE,
+    STR_LOGSEND_E_DONE,
+    STR_LOGSEND_E_REFUSED,
+    STR_LOGSEND_E_DOUBT,
+    STR_LOGSEND_E_PASS,
+    STR_LOGSEND_E_KEY,
+    STR_LOGSEND_E_STOPPED,
+    STR_LOGSEND_E_NO_NET,
+    STR_LOGSEND_E_NOT_CHECKED,
+    STR_LOGSEND_E_DAY,
+    STR_LOGSEND_E_GONE,
+    STR_LOGSEND_E_CARD,
+    STR_LOGSEND_V_NO_MEM,
+    STR_LOGSEND_V_STOPPED,
+    STR_LOGSEND_SENDING,
+    STR_LOGSEND_SENDING_HOW,
+    STR_LOGSEND_P_LOG,
+    STR_LOGSEND_P_OPEN,
+    STR_LOGSEND_P_SIGN,
+    STR_LOGSEND_P_LINK,
+    STR_LOGSEND_P_SEND,
+    STR_LOGSEND_P_ANSWER,
     STR_LOGSEND_H_TIME,
     STR_LOGSEND_H_NOCERT,
     STR_LOGSEND_H_RPT,
@@ -3264,9 +3295,14 @@ enum str_id {
     STR_LOGSEND_H_ECHO,
     STR_LOGSEND_H_IRLP,
     STR_LOGSEND_H_BADADIF,
-    STR_LOGSEND_L_HELD,
-    STR_LOGSEND_L_NO,
+    STR_LOGSEND_H_ENDED,
+    STR_LOGSEND_H_MODE,
+    STR_LOGSEND_H_PLACE,
+    STR_LOGSEND_H_DER,
+    STR_LOGSEND_H_REFUSED,
     STR_LOGSEND_WAIT_TITLE,
+    STR_LOGSEND_LIST_EMPTY,
+    STR_LOGSEND_AGAIN_WHAT,
     STR_LOGSEND_FIRST_TITLE,
     STR_LOGSEND_FIRST_1,
     STR_LOGSEND_FIRST_2,
@@ -3489,6 +3525,7 @@ enum str_id {
     STR_LOGSEND_WEB_CAME,
     STR_LOGSEND_WEB_CAME_FROM,
     STR_LOGSEND_WEB_CAME_HOW,
+    STR_LOGSEND_WEB_NOT_HERE,
     STR_LOGSEND_WEB_NOT_WLAN,
     STR_LOGSEND_WEB_NOT_JOINED,
     STR_LOGSEND_WEB_NOT_OPEN,
@@ -6834,38 +6871,74 @@ enum str_id {
 #define STR_AWARD_READING_EN "Reading the log..."
 #define STR_AWARD_NOLOG_EN "No log on the card yet"
 #define STR_AWARD_NOMEM_EN "Not enough memory for the tracker"
-#define STR_LOGSEND_SEND_TITLE_EN "SEND TO LOG SERVICES"
+#define STR_LOGSEND_SEND_TITLE_EN "SEND THE LOG TO LoTW"
 #define STR_LOGSEND_SEND_KEY_EN "SEND"
-#define STR_LOGSEND_VIEW_KEY_EN "LIST"
-#define STR_LOGSEND_MASTER_EN "Master"
+#define STR_LOGSEND_VIEW_KEY_EN "HELD"
+#define STR_LOGSEND_KEY_MORE_EN "MORE"
+#define STR_LOGSEND_KEY_AGAIN_EN "TRY AGAIN"
+#define STR_LOGSEND_KEY_STOP_EN "STOP"
+#define STR_LOGSEND_MASTER_EN "Sending"
+#define STR_LOGSEND_UNCHECKED_EN "Server not checked"
 #define STR_LOGSEND_ON_EN "ON"
 #define STR_LOGSEND_OFF_EN "OFF"
-#define STR_LOGSEND_READY_EN "ready"
-#define STR_LOGSEND_ST_MASTER_OFF_EN "master off"
-#define STR_LOGSEND_ST_OFF_EN "off"
-#define STR_LOGSEND_ST_NO_TLS_EN "needs secure Wi-Fi"
-#define STR_LOGSEND_ST_NO_LOGIN_EN "set up the login"
-#define STR_LOGSEND_ST_NO_KEY_EN "needs a program key"
-#define STR_LOGSEND_ST_STOPPED_EN "stopped: open to retry"
-#define STR_LOGSEND_COUNTS_EN "Waiting %d  Sent %d  Done %d  Refused %d  Held %d"
-#define STR_LOGSEND_NEED_WIFI_EN "Connect Wi-Fi, then press SEND."
-#define STR_LOGSEND_SENDING_EN "Sending... watch each service."
+#define STR_LOGSEND_ST_MASTER_OFF_EN "nothing is sent"
+#define STR_LOGSEND_ST_LOTW_EN "the ARRL's logbook, signed"
+#define STR_LOGSEND_ST_CHECKED_EN "only to a server the radio checked"
+#define STR_LOGSEND_ST_UNCHECKED_EN "allowed: also to one it could not check"
+#define STR_LOGSEND_ST_SURE_EN "touch it again to allow it"
+#define STR_LOGSEND_UNCHECKED_ASK_EN "If the radio can not tell LoTW's server from a false one, nothing is sent. Allow it, and the file goes all the same: no password or key is in it, but someone on the way could read your contacts, or take the file and say it arrived."
+#define STR_LOGSEND_COUNTS_EN "Waiting %d. In doubt %d. Taken by LoTW %d. Refused %d. Held %d."
+#define STR_LOGSEND_OTHERS_EN "Of those waiting %d are for another certificate: %s goes first."
+#define STR_LOGSEND_NOT_YET_EN "QRZ, eQSL, Club Log, HamQTH and Wavelog: not in this version. They need your password sent, and that only goes to a checked server."
+#define STR_LOGSEND_NEED_WIFI_EN "Not sent: no Wi-Fi network now."
 #define STR_LOGSEND_NOTHING_EN "Nothing waiting. Log some contacts first."
+#define STR_LOGSEND_S_WAIT_EN "The log is still being read. Touch SEND again in a moment."
+#define STR_LOGSEND_S_OFF_EN "Not sent: switch Sending and LoTW ON first."
+#define STR_LOGSEND_S_NO_LOOK_EN "Not sent: the log could not be read."
+#define STR_LOGSEND_S_LATER_EN "A file had no answer. It may go again an hour after it was sent; HELD has TRY AGAIN."
+#define STR_LOGSEND_S_NO_TIME_EN "Not sent: the radio does not know the time. Let the GPS find it."
+#define STR_LOGSEND_S_PHRASE_EN "PASSPHRASE OF %s"
+#define STR_LOGSEND_E_DONE_EN "LoTW took it: %d contacts."
+#define STR_LOGSEND_E_REFUSED_EN "LoTW refused the file: %s"
+#define STR_LOGSEND_E_DOUBT_EN "Sent, but no answer came. The contacts are in doubt: they are not signed again; the same file may go once more in an hour. %s"
+#define STR_LOGSEND_E_PASS_EN "Wrong passphrase. Nothing was sent."
+#define STR_LOGSEND_E_KEY_EN "The certificate could not sign. Load it again."
+#define STR_LOGSEND_E_STOPPED_EN "Stopped. Nothing of it was sent."
+#define STR_LOGSEND_E_NO_NET_EN "LoTW could not be reached. Nothing was sent."
+#define STR_LOGSEND_E_NOT_CHECKED_EN "Not sent: the radio could not check that the server is LoTW's."
+#define STR_LOGSEND_E_DAY_EN "Too many files today. Go on tomorrow."
+#define STR_LOGSEND_E_GONE_EN "The file in doubt is no longer on the card. TRY AGAIN signs its contacts anew."
+#define STR_LOGSEND_E_CARD_EN "The card could not be read or written."
+#define STR_LOGSEND_V_NO_MEM_EN "The log is too long for the radio's memory. Nothing is sent."
+#define STR_LOGSEND_V_STOPPED_EN "Stopped. Go back and touch SEND to read the log again."
+#define STR_LOGSEND_SENDING_EN "SENDING TO LoTW"
+#define STR_LOGSEND_SENDING_HOW_EN "The passphrase and the key are gone from memory before the radio connects. STOP ends it; a file half sent is then in doubt."
+#define STR_LOGSEND_P_LOG_EN "Reading the log..."
+#define STR_LOGSEND_P_OPEN_EN "Opening the key..."
+#define STR_LOGSEND_P_SIGN_EN "Signing: %lu of %lu contacts"
+#define STR_LOGSEND_P_LINK_EN "Connecting..."
+#define STR_LOGSEND_P_SEND_EN "Sending: %lu of %lu bytes"
+#define STR_LOGSEND_P_ANSWER_EN "Sent. Waiting for the answer..."
 #define STR_LOGSEND_H_TIME_EN "time not checked"
-#define STR_LOGSEND_H_NOCERT_EN "no certificate for this call"
+#define STR_LOGSEND_H_NOCERT_EN "no certificate for its call and date"
 #define STR_LOGSEND_H_RPT_EN "via a repeater: log only"
 #define STR_LOGSEND_H_NET_EN "over the internet: log only"
 #define STR_LOGSEND_H_ECHO_EN "EchoLink: log only"
 #define STR_LOGSEND_H_IRLP_EN "IRLP: log only"
 #define STR_LOGSEND_H_BADADIF_EN "incomplete record"
-#define STR_LOGSEND_L_HELD_EN "HELD"
-#define STR_LOGSEND_L_NO_EN "NO"
-#define STR_LOGSEND_WAIT_TITLE_EN "WHAT IS WAITING"
+#define STR_LOGSEND_H_ENDED_EN "its certificate has ended"
+#define STR_LOGSEND_H_MODE_EN "LoTW has no such mode"
+#define STR_LOGSEND_H_PLACE_EN "its place (grid) is not one of yours"
+#define STR_LOGSEND_H_DER_EN "load its certificate again"
+#define STR_LOGSEND_H_REFUSED_EN "refused by LoTW"
+#define STR_LOGSEND_WAIT_TITLE_EN "HELD, AND WHY"
+#define STR_LOGSEND_LIST_EMPTY_EN "None is held."
+#define STR_LOGSEND_AGAIN_WHAT_EN "TRY AGAIN lets the refused ones and a file with no answer go once more."
 #define STR_LOGSEND_FIRST_TITLE_EN "BEFORE YOU SEND"
-#define STR_LOGSEND_FIRST_1_EN "Turn on a service to send it your logged contacts."
-#define STR_LOGSEND_FIRST_2_EN "LoTW gets a signed file. QRZ, eQSL, Club Log, HamQTH and Wavelog each get one record over a secure link, with the login you set."
-#define STR_LOGSEND_FIRST_3_EN "Repeater, internet, EchoLink and IRLP contacts, and ones with no checked time, never go to an award service."
-#define STR_LOGSEND_FIRST_4_EN "Everything is off until you turn it on. Nothing is sent without this."
+#define STR_LOGSEND_FIRST_1_EN "SEND signs your new contacts with your certificate and sends them to LoTW, the ARRL's logbook. Only when you touch it."
+#define STR_LOGSEND_FIRST_2_EN "In the file: your call, place and certificate, and of each contact the call, date, time, band, frequency and mode. No name, notes or reports."
+#define STR_LOGSEND_FIRST_3_EN "Never sent: contacts over a repeater, the internet, EchoLink or IRLP, those with a time you typed, and those made from a place not in your list."
+#define STR_LOGSEND_FIRST_4_EN "Everything is OFF until you switch it ON."
 #define STR_LOGSEND_GOTIT_EN "GOT IT"
 #define STR_LOGBK_READING_EN "Reading the log..."
 #define STR_LOGBK_EMPTY_EN "No contacts"
@@ -7083,6 +7156,7 @@ enum str_id {
 #define STR_LOGSEND_WEB_CAME_EN "A FILE CAME"
 #define STR_LOGSEND_WEB_CAME_FROM_EN "%lu bytes from %lu.%lu.%lu.%lu"
 #define STR_LOGSEND_WEB_CAME_HOW_EN "Go on only if you sent it just now. The return key throws it away."
+#define STR_LOGSEND_WEB_NOT_HERE_EN "Not in this version. Use the card."
 #define STR_LOGSEND_WEB_NOT_WLAN_EN "Not now: Wi-Fi is OFF. Use the card."
 #define STR_LOGSEND_WEB_NOT_JOINED_EN "Not now: not on a Wi-Fi network. Use the card."
 #define STR_LOGSEND_WEB_NOT_OPEN_EN "Not here: this Wi-Fi has no password, so anyone near could copy the file. Use the card."
@@ -7091,7 +7165,7 @@ enum str_id {
 #define STR_LOGSEND_HELP_1_EN "1. In TQSL open Callsign Certificates and click your call."
 #define STR_LOGSEND_HELP_2_EN "2. Menu Callsign Certificate: Save Callsign Certificate to File."
 #define STR_LOGSEND_HELP_3_EN "3. TQSL asks for a password: type one, do not leave it blank."
-#define STR_LOGSEND_HELP_4_EN "4. Copy the .p12 to this card, or send it from the radio's web page."
+#define STR_LOGSEND_HELP_4_EN "4. Copy the .p12 to this card."
 #define STR_LOGSEND_HELP_KEYS_EN "The radio types small and capital letters, digits and every sign of a US keyboard, 128 at most. Accented letters it can not."
 #define STR_LOGSEND_HELP_CARD_EN "Once it is loaded, let the radio delete the .p12 from the card."
 #define STR_LOGSEND_CARD_TITLE_EN "ON THE CARD"
@@ -7160,7 +7234,7 @@ enum str_id {
 #define STR_LOGSEND_WHY_NOT_REMOVED_EN "Not removed: the card could not be written."
 #define STR_LOGSEND_WHY_WEB_LATE_EN "The 5 minutes are over. Open it again when you are ready."
 #define STR_LOGSEND_WHY_READ_EN "That file could not be read."
-#define STR_LOGSEND_WHY_BUSY_EN "The last one is still being put away: try again in a moment."
+#define STR_LOGSEND_WHY_BUSY_EN "The last work is not over yet: try again in a moment."
 #define STR_LOGSEND_WHY_PASSWORD_EN "Wrong password, or the file is damaged. Try again."
 #define STR_LOGSEND_WHY_PHRASE_SHORT_EN "12 characters or more, please."
 #define STR_LOGSEND_WHY_PIN_SHORT_EN "6 digits or more, please."
@@ -10425,20 +10499,51 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_SEND_TITLE",
     "LOGSEND_SEND_KEY",
     "LOGSEND_VIEW_KEY",
+    "LOGSEND_KEY_MORE",
+    "LOGSEND_KEY_AGAIN",
+    "LOGSEND_KEY_STOP",
     "LOGSEND_MASTER",
+    "LOGSEND_UNCHECKED",
     "LOGSEND_ON",
     "LOGSEND_OFF",
-    "LOGSEND_READY",
     "LOGSEND_ST_MASTER_OFF",
-    "LOGSEND_ST_OFF",
-    "LOGSEND_ST_NO_TLS",
-    "LOGSEND_ST_NO_LOGIN",
-    "LOGSEND_ST_NO_KEY",
-    "LOGSEND_ST_STOPPED",
+    "LOGSEND_ST_LOTW",
+    "LOGSEND_ST_CHECKED",
+    "LOGSEND_ST_UNCHECKED",
+    "LOGSEND_ST_SURE",
+    "LOGSEND_UNCHECKED_ASK",
     "LOGSEND_COUNTS",
+    "LOGSEND_OTHERS",
+    "LOGSEND_NOT_YET",
     "LOGSEND_NEED_WIFI",
-    "LOGSEND_SENDING",
     "LOGSEND_NOTHING",
+    "LOGSEND_S_WAIT",
+    "LOGSEND_S_OFF",
+    "LOGSEND_S_NO_LOOK",
+    "LOGSEND_S_LATER",
+    "LOGSEND_S_NO_TIME",
+    "LOGSEND_S_PHRASE",
+    "LOGSEND_E_DONE",
+    "LOGSEND_E_REFUSED",
+    "LOGSEND_E_DOUBT",
+    "LOGSEND_E_PASS",
+    "LOGSEND_E_KEY",
+    "LOGSEND_E_STOPPED",
+    "LOGSEND_E_NO_NET",
+    "LOGSEND_E_NOT_CHECKED",
+    "LOGSEND_E_DAY",
+    "LOGSEND_E_GONE",
+    "LOGSEND_E_CARD",
+    "LOGSEND_V_NO_MEM",
+    "LOGSEND_V_STOPPED",
+    "LOGSEND_SENDING",
+    "LOGSEND_SENDING_HOW",
+    "LOGSEND_P_LOG",
+    "LOGSEND_P_OPEN",
+    "LOGSEND_P_SIGN",
+    "LOGSEND_P_LINK",
+    "LOGSEND_P_SEND",
+    "LOGSEND_P_ANSWER",
     "LOGSEND_H_TIME",
     "LOGSEND_H_NOCERT",
     "LOGSEND_H_RPT",
@@ -10446,9 +10551,14 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_H_ECHO",
     "LOGSEND_H_IRLP",
     "LOGSEND_H_BADADIF",
-    "LOGSEND_L_HELD",
-    "LOGSEND_L_NO",
+    "LOGSEND_H_ENDED",
+    "LOGSEND_H_MODE",
+    "LOGSEND_H_PLACE",
+    "LOGSEND_H_DER",
+    "LOGSEND_H_REFUSED",
     "LOGSEND_WAIT_TITLE",
+    "LOGSEND_LIST_EMPTY",
+    "LOGSEND_AGAIN_WHAT",
     "LOGSEND_FIRST_TITLE",
     "LOGSEND_FIRST_1",
     "LOGSEND_FIRST_2",
@@ -10671,6 +10781,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_WEB_CAME",
     "LOGSEND_WEB_CAME_FROM",
     "LOGSEND_WEB_CAME_HOW",
+    "LOGSEND_WEB_NOT_HERE",
     "LOGSEND_WEB_NOT_WLAN",
     "LOGSEND_WEB_NOT_JOINED",
     "LOGSEND_WEB_NOT_OPEN",

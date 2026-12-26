@@ -189,6 +189,29 @@ enum kit_date_src kit_date(struct kit_date *out)
     return src;
 }
 
+static int logsend_mark(struct settings *s, void *arg)
+{
+    uint8_t to = *(int *)arg ? LOGSEND_SET : 0;
+
+    if (s->logsend_set == to)
+        return 0;
+    s->logsend_set = to;
+    return 1;
+}
+
+void kit_logsend_set(int on)
+{
+    settings_update(logsend_mark, &on);
+}
+
+uint32_t kit_utc(void)
+{
+    uint64_t ms = 0;
+
+    rx_clock_ms(&utc, &gps, (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS), &ms);
+    return (uint32_t)(ms / 1000);
+}
+
 static void start(void)
 {
     struct handover h;

@@ -1,10 +1,9 @@
-# LOGSEND.BIN, the SEND side (docs/LOGGING_DESIGN.md C3): send the logged
-# contacts to the log services. Receive side only -- nothing here keys,
-# tunes or asks to transmit; the actual upload runs on the radio over the
-# kit's checked-TLS socket. Every SEND screen is shot here, driven by the
-# sim-only "logsend demo" command (never in a radio build,
-# apps/logsend/logsend_app.c), which injects made-up switches and a made-up
-# LOG.STA so the screens can be walked with no card or Wi-Fi.
+# LOGSEND.BIN, the SEND side (docs/LOGGING_DESIGN.md C3): the logged contacts
+# signed and sent to LoTW. Nothing here keys, tunes or asks to transmit, and
+# the simulator has no Wi-Fi: nothing leaves it. Every SEND screen is shot,
+# by the sim-only "logsend demo" command (never in a radio build,
+# apps/logsend/logsend_app.c), which puts made-up counts and a made-up list
+# there. The switches touched for real: tools/test_sim_logsend.py.
 #   src/build/sim/LOGSEND-sim -o OUT sim/scripts/app_logsend_send.txt
 wait 1200
 # the CERTIFICATES list carries the SEND key (receive side)
@@ -16,8 +15,7 @@ logsend demo q
 wait 400
 fit
 shot logsend_send_2_first.png
-# the SEND page: the master switch and one switch per service, with each
-# service's status, and the counts
+# the SEND page: the switches, the counts, how the last one ended
 logsend demo p
 wait 400
 fit
@@ -27,6 +25,16 @@ logsend demo v
 wait 400
 fit
 shot logsend_send_4_list.png
+# SIGNING, with STOP
+logsend demo x
+wait 400
+fit
+shot logsend_send_5_sending.png
+# a server that could not be checked: what allowing it means
+logsend demo u
+wait 400
+fit
+shot logsend_send_6_unchecked.png
 # EXIT hands back to ShackBox
 ui key EXIT
 wait 300

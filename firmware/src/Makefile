@@ -611,7 +611,7 @@ $(OUT)/obj/lib/ui_inject.o: CFLAGS += -Os
 # others' code as it is, without our warnings
 $(OUT)/obj/third_party/%.o: CFLAGS += -w
 # the host driver's headers, with our porting/user.h before TI's tree
-$(call objs,$(WIFI) apps/kit/kit_wifi.c): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
+$(call objs,$(WIFI) apps/kit/kit_wifi.c wifi/cert_web.c): CFLAGS += -Iwifi/port -I$(SIMPLELINK)
 # the port saves the VFP registers of tasks that ask for it
 $(OUT)/obj/$(PORT)/port.o: CFLAGS += -mfloat-abi=softfp -mfpu=vfpv3-d16
 # The VFP for the vocoders: the soft-float calling convention, as the rest
@@ -834,7 +834,7 @@ export TEST_SRC_log_locs := app/log_locs.c
 # numbers refused, the wipes
 TESTS += logsend_flow
 LOGSEND_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_tq8_p12_seal' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_loc.c apps/logsend/logsend_web.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/secret_kbd.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iwifi -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_loc.c apps/logsend/logsend_web.c apps/logsend/logsend_sendui.c apps/logsend/logsend_run.c apps/logsend/logsend_rows.c apps/logsend/logsend_queue.c apps/logsend/logsend_send.c app/qso_resolve.c app/timeset.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/secret_kbd.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
 # test_entry: the entry popup's secret kind, with ui/popup.c and stand-ins for
 # LVGL (tests/host/lv_stub.h): masked, out of the web's reach, wiped
 TESTS += entry
@@ -848,6 +848,12 @@ export TEST_SRC_kit_random := -Iapps/kit
 # test_kit_guard: the date good enough to refuse a certificate by (apps/kit/kit_guard.c, #included)
 TESTS += kit_guard
 export TEST_SRC_kit_guard := -Iapps/kit -Iapp
+# test_logsend_run: LOG SEND's sending from the log to LoTW's answer, on a FAT
+# image, with the library's PC build and a server that is not there
+# (tests/logsend_card.h): what is held, a power cut at every write, nothing
+# twice, no secret on the wire or left in RAM
+TESTS += logsend_run
+export TEST_SRC_logsend_run := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Itests -Iapp -Iwifi -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_queue.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/logsend/logsend_rows.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c app/qso_resolve.c app/timeset.c fs/fat_wipe.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
 # test_logsend_queue: the upload queue's gate and never-sent decision (C4.2),
 # the LOG.STA state machine (SENT before / DONE after, a cut leaves SENT), a
 # scripted fake server, bad-login stops the service, no secret written
@@ -896,6 +902,9 @@ export TEST_SRC_upd_net := -Iwifi app/http_req.c
 # test_upd_view: what SET > Online Update shows and lets be touched
 TESTS += upd_view
 export TEST_SRC_upd_view = -Iwifi $(LANG_SRC)
+# test_cert_web: LOG SEND's certificate page: who may send a file, and nothing left of one
+TESTS += cert_web
+export TEST_SRC_cert_web := -Iwifi -Iwifi/port -I$(SIMPLELINK) app/cert_recv.c wifi/web_guard.c wifi/web_sess.c wifi/web_enc.c
 export TEST_SRC_tci_server := -Iwifi -Iwifi/port -I$(SIMPLELINK) wifi/tci.c
 # shackbox-modes' PC build, next to the ARM library (SBX_MODES_LIB) by
 # default: set before the first test that reads it (the := lines below
@@ -1619,6 +1628,7 @@ test:
 	rt test_sd_paths python3 ../tools/test_sd_paths.py; \
 	rt test_settings_bytes python3 ../tools/test_settings_bytes.py; \
 	rt test_utc_users python3 ../tools/test_utc_users.py; \
+	rt test_secret_kbd_apps python3 ../tools/test_secret_kbd.py; \
 	rt test_log_secrets python3 ../tools/test_log_secrets.py; \
 	rt test_device_ids python3 ../tools/test_device_ids.py; \
 	rt test_fpga_link python3 ../tools/test_fpga_link.py; \

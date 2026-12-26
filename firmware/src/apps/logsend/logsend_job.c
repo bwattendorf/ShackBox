@@ -2,6 +2,7 @@
 #define LOG_TAG "logsend"
 #include "FreeRTOS.h"
 #include "task.h"
+#include "log.h"
 #include "logsend_job.h"
 
 #if SIM
@@ -32,7 +33,9 @@ static TaskHandle_t task;
 
 /* what the sums left on the stack (the opened key was on it) overwritten:
  * a frame as deep as the stack check lets the deepest call go. It is
- * written word by word through a volatile pointer: not left out. */
+ * written word by word through a volatile pointer: not left out. FreeRTOS's
+ * own fill: so the high-water mark before it is this work's. */
+#define FILL 0xA5A5A5A5u
 #define SCRUB (LS_JOB_STACK - 640)
 static void __attribute__((noinline)) scrub(void)
 {
@@ -40,11 +43,13 @@ static void __attribute__((noinline)) scrub(void)
     volatile uint32_t *p = b;
 
     for (int i = 0; i < SCRUB; i++)
-        p[i] = 0;
+        p[i] = FILL;
 }
 
 static void ls_task(void *arg)
 {
+    TickType_t t0;
+
     (void)arg;
     /* crates/tq8 is built hard-float: without this its VFP registers are
        not saved on a switch (tools/test_task_fp.py) */
@@ -53,7 +58,11 @@ static void ls_task(void *arg)
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         if (!job)
             continue;
+        t0 = xTaskGetTickCount();
         job();
+        LOGI("worked %lu ms, %lu bytes of the stack left",
+             (unsigned long)((xTaskGetTickCount() - t0) * portTICK_PERIOD_MS),
+             (unsigned long)(uxTaskGetStackHighWaterMark(0) * sizeof(StackType_t)));
         scrub();
         over = 1;
         job = 0;
@@ -80,24 +89,27 @@ int ls_job_start(void (*work)(void))
     return 0;
 }
 
-/* the card: one asked at a time, by the gui task */
+/* the card: one asked at a time by the gui task and one by the worker */
 enum { IDLE, ASKED, AT_WORK, DONE };
-static volatile int card;
-static void (*card_fn)(void *arg);
-static void *card_arg;
+static struct {
+    volatile int st;
+    void (*fn)(void *arg);
+    void *arg;
+} card[2];
 
 int ls_on_card(void (*fn)(void *arg), void *arg)
 {
+    int i = xTaskGetCurrentTaskHandle() == task;
     TickType_t t0 = xTaskGetTickCount();
     int r = 0;
 
-    card_fn = fn;
-    card_arg = arg;
-    card = ASKED;
-    while (card != DONE) {
+    card[i].fn = fn;
+    card[i].arg = arg;
+    card[i].st = ASKED;
+    while (card[i].st != DONE) {
         taskENTER_CRITICAL();
-        if (card == ASKED && xTaskGetTickCount() - t0 > pdMS_TO_TICKS(LS_CARD_MS)) {
-            card = IDLE;                /* taken back: not begun */
+        if (card[i].st == ASKED && xTaskGetTickCount() - t0 > pdMS_TO_TICKS(LS_CARD_MS)) {
+            card[i].st = IDLE;          /* taken back: not begun */
             r = -1;
         }
         taskEXIT_CRITICAL();
@@ -105,22 +117,24 @@ int ls_on_card(void (*fn)(void *arg), void *arg)
             return r;
         vTaskDelay(pdMS_TO_TICKS(2));   /* once begun it is waited for: @arg is the caller's */
     }
-    card = IDLE;
+    card[i].st = IDLE;
     return 0;
 }
 
 void ls_card_poll(void)
 {
-    int go;
+    for (int i = 0; i < 2; i++) {
+        int go;
 
-    taskENTER_CRITICAL();
-    if ((go = card == ASKED) != 0)
-        card = AT_WORK;
-    taskEXIT_CRITICAL();
-    if (!go)
-        return;
-    card_fn(card_arg);
-    card = DONE;
+        taskENTER_CRITICAL();
+        if ((go = card[i].st == ASKED) != 0)
+            card[i].st = AT_WORK;
+        taskEXIT_CRITICAL();
+        if (!go)
+            continue;
+        card[i].fn(card[i].arg);
+        card[i].st = DONE;
+    }
 }
 #endif
 

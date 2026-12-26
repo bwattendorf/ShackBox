@@ -11,12 +11,13 @@
  *
  * The fake .p12 the simulator feeds starts with the tag "SBXFAKEP12"; a few
  * other tags stand in for the wrong-file kinds so the "not the right file"
- * message can be shown. The only password it accepts is "test1234". */
+ * message can be shown. The only password it accepts is "Test/1234". */
 #if !SIM
 #error "sim/fake_tq8.c is the simulator's: never in a radio build"
 #endif
 #include <string.h>
 #include "kit_random.h"
+#include "shackbox_logj.h"
 #include "shackbox_tq8.h"
 
 /* a deterministic "random" source so the sim's seal is repeatable, in the
@@ -75,7 +76,7 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int p
     if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
         return -2;                      /* not a p12 */
     /* the second one can be typed on the radio's keys */
-    if (!(pass_len == 8 && pass && (memcmp(pass, "test1234", 8) == 0 || memcmp(pass, "TEST1234", 8) == 0)))
+    if (!(pass_len == 9 && pass && memcmp(pass, "Test/1234", 9) == 0))
         return -3;                      /* a "wrong password" for the sim */
 
     memset(out, 0, sizeof *out);
@@ -107,7 +108,7 @@ int sbx_tq8_p12_cert_der(const uint8_t *p12, int p12_len, const uint8_t *pass,
         return -1;
     if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
         return -2;
-    if (!(pass_len == 8 && pass && (memcmp(pass, "test1234", 8) == 0 || memcmp(pass, "TEST1234", 8) == 0)))
+    if (!(pass_len == 9 && pass && memcmp(pass, "Test/1234", 9) == 0))
         return -3;
     if ((int)sizeof der > out_cap)
         return -4;
@@ -169,4 +170,54 @@ int sbx_tq8_open_seal(const uint8_t *sealed, int sealed_len, const uint8_t *pass
         return -22;
     memcpy(out, sealed + 8, (size_t)n);
     return n;
+}
+
+/* ---- the sending's: the simulator has no Wi-Fi, so nothing of it is ever
+ * sent; logsend_run.c only has to link ---- */
+
+uint32_t sbx_logj_crc32(const uint8_t *data, uint32_t len)
+{
+    (void)data, (void)len;
+    return 1;
+}
+
+int sbx_logj_lotw_mode(const char *mode, const char *submode, uint8_t *out, uint32_t cap)
+{
+    (void)mode, (void)submode, (void)out, (void)cap;
+    return -1;
+}
+
+int sbx_logj_lotw_sat_ok(const char *prop, const char *sat_name)
+{
+    (void)prop, (void)sat_name;
+    return 1;
+}
+
+int sbx_tq8_build_lotw(const uint8_t *key_der, int key_der_len, const uint8_t *cert_der, int cert_der_len,
+                       const uint8_t *ident, int ident_len, const sbx_tq8_item *items, int n_items, int32_t *outcomes,
+                       uint8_t *out, int out_cap, int *out_len, int (*go)(void *ctx, int done), void *ctx)
+{
+    (void)key_der, (void)key_der_len, (void)cert_der, (void)cert_der_len, (void)ident, (void)ident_len, (void)items;
+    (void)n_items, (void)outcomes, (void)out, (void)out_cap, (void)out_len, (void)go, (void)ctx;
+    return -1;
+}
+
+int sbx_tq8_multipart(const uint8_t *boundary, int boundary_len, const uint8_t *filename, int filename_len,
+                      const uint8_t *content, int content_len, uint8_t *out, int out_cap)
+{
+    (void)boundary, (void)boundary_len, (void)filename, (void)filename_len, (void)content, (void)content_len;
+    (void)out, (void)out_cap;
+    return -1;
+}
+
+int sbx_tq8_content_type(const uint8_t *boundary, int boundary_len, uint8_t *out, int out_cap)
+{
+    (void)boundary, (void)boundary_len, (void)out, (void)out_cap;
+    return -1;
+}
+
+int sbx_tq8_upload_reply(const uint8_t *html, int html_len, uint8_t *msg, int msg_cap, int *msg_len)
+{
+    (void)html, (void)html_len, (void)msg, (void)msg_cap, (void)msg_len;
+    return SBX_TQ8_UPL_NONE;
 }

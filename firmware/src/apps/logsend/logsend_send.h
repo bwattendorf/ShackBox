@@ -20,7 +20,7 @@
 #include "logsend_queue.h"   /* LSVC_* */
 
 #define LS_SEND_KEY_MAX  4096   /* the opened PKCS#8 key DER */
-#define LS_SEND_PASS_MAX 64     /* the unlock passphrase */
+#define LS_SEND_PASS_MAX 129    /* the unlock passphrase: 128 and its end, as TQSL's longest */
 #define LS_SEND_UNLOCK_MS (10u * 60u * 1000u) /* the open key's life (B4.4 #2) */
 
 /* A send session: the key opened from a sealed file and the passphrase that

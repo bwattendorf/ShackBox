@@ -24,8 +24,8 @@ int ls_job_busy(void);                  /* any task: 1 while one is at work */
 /* the gui task: 1 once, when the one started is over */
 int ls_job_over(void);
 
-/* the gui task: @fn(@arg) done by the remote task, and waited for. 0, or -1
- * when that task did not come round to it in LS_CARD_MS (then it is not
+/* the gui task or the worker, each its own one at a time: @fn(@arg) done
+ * by the remote task, and waited for. 0, or -1 when that task did not come round to it in LS_CARD_MS (then it is not
  * done, and will not be) */
 int ls_on_card(void (*fn)(void *arg), void *arg);
 #define LS_CARD_MS 4000

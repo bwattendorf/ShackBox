@@ -63,8 +63,8 @@ static int cp_words(const struct settings *s)
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
     v |= s->hsx_tx_pct;
-    for (unsigned i = 0; i < sizeof s->pad921; i++)
-        v |= s->pad921[i];
+    for (unsigned i = 0; i < sizeof s->pad922; i++)
+        v |= s->pad922[i];
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
@@ -533,8 +533,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
-    CHECK_EQ((int)offsetof(struct settings, pad921), 921);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad921, 3);
+    CHECK_EQ((int)offsetof(struct settings, logsend_set), 921);
+    CHECK_EQ((int)offsetof(struct settings, pad922), 922);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad922, 2);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);

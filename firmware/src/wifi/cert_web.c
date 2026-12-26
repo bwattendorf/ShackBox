@@ -6,7 +6,7 @@
 #define LOG_TAG "cert"
 #include "FreeRTOS.h"
 #include "task.h"
-#include "cert_recv.h"
+#include "../app/cert_recv.h"
 #include "cert_web.h"
 #include "lib.h"
 #include "log.h"

@@ -26,6 +26,16 @@ logsend demo f
 wait 400
 fit
 shot logsend_4_web_wait.png
+# ... and the file that came
+logsend demo r
+wait 400
+fit
+shot logsend_4_web_came.png
+# LOAD A CERTIFICATE with the web page ready
+logsend demo w
+wait 400
+fit
+shot logsend_4_load_ready.png
 # ON THE CARD: the file finder (no card here, so "none found")
 logsend demo d
 wait 400

@@ -1,0 +1,515 @@
+/* LOG SEND's SEND screens (docs/LOGGING_DESIGN.md C3): what is sent and to
+ * whom, before the first time; the switches with how many contacts wait; the
+ * contacts held and why; the signing and sending with STOP. The work is
+ * logsend_run.c's, in the worker; all this is the gui task's.
+ *
+ * The switches are all OFF until the operator turns them on: they are in
+ * LOGSEND.CFG on the card, which counts only while the radio's own settings
+ * say it was written since their last reset (settings.h logsend_set). A card
+ * put into another radio, or a reset, is OFF again. */
+#include "FreeRTOS.h"
+#include "task.h"
+#include "cert_logic.h"
+#include "fat.h"
+#include "kit_guard.h"
+#include "kit_wifi.h"
+#include "lib.h"
+#include "logsend_in.h"
+#include "logsend_job.h"
+#include "logsend_run.h"
+#include "logsend_send.h"
+#include "popup.h"
+#include "sd_paths.h"
+#include "settings.h"
+#include "theme.h"
+
+static struct {
+    struct ls_cfg cfg;
+    volatile int on;                    /* the master and LoTW both, for the console */
+    int have_cfg;
+    int asked_unchecked;                /* its row touched once: a second allows it */
+    enum { AT_NOTHING, AT_LOOK, AT_SIGN, AT_SEND, AT_AGAIN } at;
+    char said[LANG_LINE_MAX + 160];     /* how the last SEND ended, until the next */
+    int said_well;
+    int from;                           /* the list's first line */
+    lv_obj_t *line;                     /* SC_SENDING's, SC_SEND's while it reads */
+    int line_phase;
+    uint32_t line_done;
+} s;
+
+/* ---- the switches ---- */
+
+static uint32_t raw[512 / 4];
+
+static void c_cfg_load(void *arg)
+{
+    uint32_t dir, cl, size;
+
+    (void)arg;
+    if (!sdp_find(SDP_CONFIG, LOGSEND_CFG_FILE, &dir, &cl, &size) && size && size <= sizeof raw &&
+        !fat_load(cl, size, (uint8_t *)raw, sizeof raw))
+        ls_cfg_parse((const uint8_t *)raw, size, &s.cfg);
+}
+
+static void c_cfg_save(void *arg)
+{
+    uint32_t dir;
+    int n = ls_cfg_write(&s.cfg, (uint8_t *)raw, sizeof raw);
+
+    *(int *)arg = n <= 0 || sdp_write_dir(SDP_CONFIG, 0x5D97, 0, &dir) ||
+                  fat_done(fat_write(dir, LOGSEND_CFG_FILE, (const uint8_t *)raw, (uint32_t)n, 0x5D97, 0));
+}
+
+static void cfg_load(void)
+{
+    uint8_t set = 0;
+
+    ls_cfg_default(&s.cfg);
+    SETTINGS_FIELD(logsend_set, &set);
+    if (set == LOGSEND_SET)
+        ls_on_card(c_cfg_load, 0);
+    s.on = s.cfg.master && s.cfg.on[LSVC_LOTW];
+    s.have_cfg = 1;
+}
+
+static void cfg_save(void)
+{
+    int bad = 1;
+
+    s.on = s.cfg.master && s.cfg.on[LSVC_LOTW];
+    if (ls_on_card(c_cfg_save, &bad))
+        bad = 1;
+    if (bad)
+        ls_why(T(CARD_ERROR));          /* as shown for now; the next time all OFF, whatever the card says */
+    kit_logsend_set(!bad);
+}
+
+int ls_send_on(void)
+{
+    return s.on;
+}
+
+/* ---- going to work ---- */
+
+static struct cert_date today(void)
+{
+    struct cert_date t = { 0, 0, 0 };
+    struct kit_date d;
+
+    if (kit_date(&d) >= KIT_DATE_HELD) {
+        t.y = d.y;
+        t.m = d.m;
+        t.d = d.d;
+    }
+    return t;
+}
+
+static int start(int what, void (*work)(void))
+{
+    ls_run_with(kit_utc(), today(), s.on, s.cfg.lotw_unchecked);
+    if (ls_work(work))
+        return -1;
+    s.at = what;
+    s.line_phase = -1;
+    return 0;
+}
+
+static void look(void)
+{
+    if (start(AT_LOOK, ls_run_look))
+        s.at = AT_NOTHING;
+}
+
+void ls_send_enter(void)
+{
+    cfg_load();
+    s.said[0] = 0;
+    s.asked_unchecked = 0;
+    if (!s.cfg.seen_first) {
+        ls_go(SC_SEND_FIRST);
+        return;
+    }
+    look();
+    ls_go(SC_SEND);
+}
+
+static void on_got_it(lv_event_t *e)
+{
+    (void)e;
+    s.cfg.seen_first = 1;
+    cfg_save();
+    look();
+    ls_go(SC_SEND);
+}
+
+static void on_phrase(const char *text)
+{
+    ls_run_pass(text);
+    if (start(AT_SIGN, ls_run_sign)) {
+        ls_run_wipe();
+        ls_go(SC_SEND);
+        return;
+    }
+    ls_go(SC_SENDING);
+}
+
+static void go_send(void)
+{
+    if (start(AT_SEND, ls_run_send))
+        ls_go(SC_SEND);
+    else
+        ls_go(SC_SENDING);
+}
+
+static void say(const char *t, int well)
+{
+    lv_snprintf(s.said, sizeof s.said, "%s", t);
+    s.said_well = well;
+}
+
+static void on_send(lv_event_t *e)
+{
+    const struct ls_view *v = ls_view();
+    struct kit_net net;
+
+    (void)e;
+    kit_net_get(&net);
+    s.said[0] = 0;
+    if (ls_job_busy())
+        say(T(S_WAIT), 0);
+    else if (!s.on)
+        say(T(S_OFF), 0);
+    else if (v->state == LSV_NO_LOG)
+        ;                               /* the page says so already */
+    else if (v->state != LSV_READY)
+        say(T(S_NO_LOOK), 0);
+    else if (!v->waiting && !v->due && !v->signed_files)
+        say(v->later ? T(S_LATER) : T(NOTHING), 0);
+    else if (!net.on || !net.joined)
+        say(T(NEED_WIFI), 0);
+    else if (!kit_utc())
+        say(T(S_NO_TIME), 0);
+    else if (v->signed_files || !v->waiting) {
+        go_send();
+        return;
+    } else {
+        char b[80];
+
+        lv_snprintf(b, sizeof b, T(S_PHRASE), v->call);
+        ls_ask(b, on_phrase);
+        return;
+    }
+    ls_again();
+}
+
+static const char *end_text(const struct ls_end *r)
+{
+    static char b[LANG_LINE_MAX + 160];
+    const char *t;
+
+    switch (r->why) {
+    case LSE_DONE:
+        lv_snprintf(b, sizeof b, T(E_DONE), r->taken);
+        return b;
+    case LSE_REFUSED:
+        lv_snprintf(b, sizeof b, T(E_REFUSED), r->words);
+        return b;
+    case LSE_DOUBT:
+        lv_snprintf(b, sizeof b, T(E_DOUBT), r->words);
+        return b;
+    case LSE_PASS:        t = T(E_PASS); break;
+    case LSE_KEY:         t = T(E_KEY); break;
+    case LSE_STOPPED:     t = T(E_STOPPED); break;
+    case LSE_NO_NET:      t = T(E_NO_NET); break;
+    case LSE_NOT_CHECKED: t = T(E_NOT_CHECKED); break;
+    case LSE_DAY:         t = T(E_DAY); break;
+    case LSE_GONE:        t = T(E_GONE); break;
+    case LSE_OFF:         t = T(S_OFF); break;
+    default:              t = T(E_CARD); break;
+    }
+    return t;
+}
+
+void ls_send_over(int dropped)
+{
+    const struct ls_end *r = ls_end();
+    int was = s.at;
+
+    s.at = AT_NOTHING;
+    if (dropped)
+        return;
+    if (was == AT_LOOK) {
+        ls_again();
+        return;
+    }
+    if (was == AT_SIGN && r->why == LSE_SIGNED) {
+        go_send();
+        return;
+    }
+    if (was != AT_AGAIN || r->why != LSE_NONE)
+        say(end_text(r), r->why == LSE_DONE);
+    look();                             /* how it stands now */
+    ls_go(SC_SEND);
+}
+
+void ls_send_stop(void)
+{
+    ls_run_stop();
+    if (!ls_job_busy())
+        ls_run_wipe();
+}
+
+/* ---- the screens ---- */
+
+static void build_first(void)
+{
+    int y = ls_top() + 24;
+
+    ls_title(T(FIRST_TITLE), 0);
+    y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_FG, T(FIRST_1));
+    y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(FIRST_2));
+    y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_AMBER, T(FIRST_3));
+    ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_FG, T(FIRST_4));
+    ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(GOTIT), on_got_it, 0);
+    ls_return_key();
+}
+
+enum { SW_MASTER, SW_LOTW, SW_UNCHECKED };
+
+static void on_switch(lv_event_t *e)
+{
+    int which = (int)(intptr_t)lv_event_get_user_data(e), was = s.asked_unchecked;
+
+    s.asked_unchecked = 0;
+    s.said[0] = 0;
+    if (which == SW_MASTER) {
+        s.cfg.master = !s.cfg.master;
+    } else if (which == SW_LOTW) {
+        s.cfg.on[LSVC_LOTW] = !s.cfg.on[LSVC_LOTW];
+    } else if (!s.cfg.lotw_unchecked && !was) {
+        s.asked_unchecked = 1;          /* what it means is said; a second touch */
+        ls_again();
+        return;
+    } else {
+        s.cfg.lotw_unchecked = !s.cfg.lotw_unchecked;
+    }
+    cfg_save();
+    ls_again();
+}
+
+static int switch_row(int y, int which, const char *name, int on, const char *more)
+{
+    lv_obj_t *k = ls_key(2, y, LS_KEY_X - 8, 21, "", on_switch, (void *)(intptr_t)which);
+
+    lv_obj_align(ui_text(k, &ui_font_semi_12, UI_FG, name), LV_ALIGN_LEFT_MID, 4, 0);
+    lv_obj_align(ui_text(k, &ui_font_semi_12, on ? UI_FG : UI_DIM, on ? T(ON) : T(OFF)), LV_ALIGN_LEFT_MID, 138, 0);
+    lv_obj_align(ui_text(k, &ui_font_semi_10, UI_DIM, more), LV_ALIGN_LEFT_MID, 178, 0);
+    return y + 23;
+}
+
+static const char *look_text(int state)
+{
+    switch (state) {
+    case LSV_NO_LOG:  return T(NOTHING);
+    case LSV_NO_MEM:  return T(V_NO_MEM);
+    case LSV_CARD:    return T(CARD_ERROR);
+    case LSV_STOPPED: return T(V_STOPPED);
+    default:          return "";
+    }
+}
+
+static void on_list(lv_event_t *e)
+{
+    (void)e;
+    if (s.at != AT_NOTHING)
+        return;                         /* the worker writes the list now */
+    s.from = 0;
+    ls_go(SC_SEND_LIST);
+}
+
+static void build_send(void)
+{
+    const struct ls_view *v = ls_view();
+    char b[LANG_LINE_MAX + 64];
+    int y = ls_top() + 22;
+
+    ls_title(T(SEND_TITLE), 0);
+    y = switch_row(y, SW_MASTER, T(MASTER), s.cfg.master, s.cfg.master ? "" : T(ST_MASTER_OFF));
+    y = switch_row(y, SW_LOTW, "LoTW", s.cfg.on[LSVC_LOTW], T(ST_LOTW));
+    y = switch_row(y, SW_UNCHECKED, T(UNCHECKED), s.cfg.lotw_unchecked,
+                   s.asked_unchecked ? T(ST_SURE) : s.cfg.lotw_unchecked ? T(ST_UNCHECKED) : T(ST_CHECKED));
+    y += 2;
+    s.line = 0;
+    if (s.asked_unchecked) {
+        ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_AMBER, T(UNCHECKED_ASK));
+    } else {
+        if (s.at == AT_LOOK) {
+            s.line = ui_text(ls_root(), &ui_font_semi_12, UI_FG, T(P_LOG));
+            lv_obj_set_pos(s.line, 4, y);
+            y += 18;
+        } else if (v->state != LSV_READY) {
+            y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_AMBER, look_text(v->state));
+        } else {
+            lv_snprintf(b, sizeof b, T(COUNTS), v->waiting, v->doubt, v->taken, v->refused, v->held);
+            y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_FG, b);
+            if (v->others) {
+                lv_snprintf(b, sizeof b, T(OTHERS), v->call, v->others);
+                y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, b);
+            }
+        }
+        y = ls_why_line(y, LS_LEFT_W);
+        if (s.said[0])
+            ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, s.said_well ? UI_FG : UI_AMBER, s.said);
+        else
+            ls_para(4, y, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(NOT_YET));
+    }
+    ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(SEND_KEY), on_send, 0);
+    ls_key(LS_KEY_X, ls_top() + 2 + LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(VIEW_KEY), on_list, 0);
+    ls_return_key();
+}
+
+static const char *held_text(int why)
+{
+    switch (why) {
+    case LSH_TIME_UNCHECKED: return T(H_TIME);
+    case LSH_NO_CERT:        return T(H_NOCERT);
+    case LSH_RPT:            return T(H_RPT);
+    case LSH_INTERNET:       return T(H_NET);
+    case LSH_ECHO:           return T(H_ECHO);
+    case LSH_IRLP:           return T(H_IRLP);
+    case LSH_CERT_ENDED:     return T(H_ENDED);
+    case LSH_NO_MODE:        return T(H_MODE);
+    case LSH_NO_PLACE:       return T(H_PLACE);
+    case LSH_NO_DER:         return T(H_DER);
+    case LS_WHY_REFUSED:     return T(H_REFUSED);
+    default:                 return T(H_BADADIF);
+    }
+}
+
+#define LINES 9
+static void on_more(lv_event_t *e)
+{
+    (void)e;
+    s.from = s.from + LINES < ls_view()->listed ? s.from + LINES : 0;
+    ls_again();
+}
+
+static void on_again(lv_event_t *e)
+{
+    (void)e;
+    if (start(AT_AGAIN, ls_run_again)) {
+        ls_again();
+        return;
+    }
+    s.said[0] = 0;
+    ls_go(SC_SEND);
+}
+
+/* the held and the refused, the newest first */
+static void build_list(void)
+{
+    const struct ls_view *v = ls_view();
+    int y = ls_top() + 24, again = v->refused || v->later;
+
+    ls_title(T(WAIT_TITLE), 0);
+    y = ls_why_line(y, LS_LEFT_W);
+    if (!v->listed)
+        y = ls_para(4, y, LS_LEFT_W, &ui_font_semi_12, UI_DIM, T(LIST_EMPTY));
+    for (int i = s.from; i < v->listed && i < s.from + LINES && y < UI_PAGE_RETURN_Y + 20; i++, y += 16) {
+        int k = v->listed - 1 - i;
+
+        ls_text(4, y, &ui_font_semi_12, UI_FG, v->list[k].call);
+        ls_text(92, y + 1, &ui_font_semi_10, UI_DIM, v->list[k].date);
+        ls_text(158, y + 1, &ui_font_semi_10, v->list[k].why == LS_WHY_REFUSED ? UI_AMBER : UI_DIM,
+                held_text(v->list[k].why));
+    }
+    if (again)
+        ls_para(4, y + 2, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(AGAIN_WHAT));
+    if (v->listed > LINES)
+        ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(KEY_MORE), on_more, 0);
+    if (again)
+        ls_key(LS_KEY_X, ls_top() + 2 + LS_KEY_H + LS_KEY_GAP, LS_KEY_W, LS_KEY_H, T(KEY_AGAIN), on_again, 0);
+    ls_return_key();
+}
+
+static void on_stop(lv_event_t *e)
+{
+    (void)e;
+    ls_send_stop();
+}
+
+static void progress(void)
+{
+    char b[LANG_LINE_MAX + 32];
+    uint32_t d, o;
+    int p;
+
+    ls_progress(&p, &d, &o);
+    if (!s.line || (p == s.line_phase && d == s.line_done))
+        return;
+    s.line_phase = p;
+    s.line_done = d;
+    switch (p) {
+    case LSP_LOG:
+        lv_snprintf(b, sizeof b, "%s %lu %%", T(P_LOG), (unsigned long)(o ? (d > o ? o : d) * 100 / o : 0));
+        break;
+    case LSP_SIGN:
+        lv_snprintf(b, sizeof b, T(P_SIGN), (unsigned long)d, (unsigned long)o);
+        break;
+    case LSP_SEND:
+        lv_snprintf(b, sizeof b, T(P_SEND), (unsigned long)d, (unsigned long)o);
+        break;
+    default:
+        lv_snprintf(b, sizeof b, "%s", p == LSP_OPEN ? T(P_OPEN) : p == LSP_LINK ? T(P_LINK) : T(P_ANSWER));
+        break;
+    }
+    lv_label_set_text(s.line, b);
+}
+
+static void build_sending(void)
+{
+    int y = ls_top() + 30;
+
+    ls_title(T(SENDING), 0);
+    s.line = ui_text(ls_root(), &ui_font_semi_14, UI_FG, "");
+    lv_obj_set_pos(s.line, 4, y);
+    s.line_phase = -1;
+    progress();
+    ls_para(4, y + 28, LS_LEFT_W, &ui_font_semi_10, UI_DIM, T(SENDING_HOW));
+    ls_key(LS_KEY_X, ls_top() + 2, LS_KEY_W, LS_KEY_H, T(KEY_STOP), on_stop, 0);
+}
+
+void ls_send_build(int sc)
+{
+    s.line = 0;
+    switch (sc) {
+    case SC_SEND_FIRST: build_first();   break;
+    case SC_SEND_LIST:  build_list();    break;
+    case SC_SENDING:    build_sending(); break;
+    default:            build_send();    break;
+    }
+}
+
+void ls_send_update(int sc)
+{
+    if ((sc == SC_SENDING || sc == SC_SEND) && s.at != AT_NOTHING)
+        progress();
+}
+
+#if SIM
+void ls_send_demo(int kind)
+{
+    ls_run_demo(kind == 13);
+    ls_cfg_default(&s.cfg);
+    s.said[0] = 0;
+    s.at = AT_NOTHING;
+    s.from = 0;
+    s.cfg.master = s.cfg.on[LSVC_LOTW] = kind == 11;
+    s.asked_unchecked = kind == 14;
+    if (kind == 11)
+        say(end_text(&(struct ls_end){ LSE_REFUSED, 0, "Certificate not known here" }), 0);
+    if (kind == 13)
+        s.at = AT_SIGN;
+    ls_go(kind == 10 ? SC_SEND_FIRST : kind == 12 ? SC_SEND_LIST : kind == 13 ? SC_SENDING : SC_SEND);
+}
+#endif
