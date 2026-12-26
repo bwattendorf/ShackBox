@@ -40,6 +40,21 @@ void ft8_tx_poll(void);                 /* often: keys and lets go the transmitt
 int ft8_tx_locked(void);                /* the page's mode's lock */
 int ft8_tx_offset(void);                /* Hz */
 void ft8_tx_set_offset(int hz);         /* 300..2600 */
+
+/* the CQ slot the operator chose (mode_cfg.h MODE_FT8_SLOT_*): 0 auto (the
+ * next slot to come, as before), 1 even, 2 odd. Shapes only a CQ the
+ * operator starts; answering always takes the turn opposite the station
+ * answered. */
+#define FT8_CQ_SLOT_AUTO 0
+#define FT8_CQ_SLOT_EVEN 1
+#define FT8_CQ_SLOT_ODD  2
+int ft8_tx_slot(void);
+void ft8_tx_set_slot(int slot);         /* out of range: auto */
+/* how many times a CQ repeats unanswered before it stops. 1..FT8_CQ_TRIES_DEF:
+ * only fewer than the library's 5, never more than tx_guard's FT8 try limit. */
+#define FT8_CQ_TRIES_DEF 5
+int ft8_tx_tries(void);
+void ft8_tx_set_tries(int n);           /* out of range: the default */
 /* a line for the page: what it is doing ("TX locked", "CQ W1ABC FN42 in
  * 41:15", "sending R-07") */
 void ft8_tx_status(char *out, int size);

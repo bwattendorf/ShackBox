@@ -1487,7 +1487,7 @@ export TEST_SRC_sstv_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DSSTVTX_FAKE_LIB)
 # test_ft8_tx: the FT8 page's contacts in FT8 and FT4, with the library's
 # sequencer and transmitters when its PC build is there, else a stand-in
-export TEST_SRC_ft8_tx := drivers/tx_guard.c app/ft8_slot.c \
+export TEST_SRC_ft8_tx := drivers/tx_guard.c app/ft8_slot.c app/mode_cfg.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DFT8TX_FAKE_LIB)
 export TEST_SRC_wspr_tx := drivers/tx_guard.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DWSPR_FAKE_LIB)

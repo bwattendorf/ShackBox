@@ -4,6 +4,7 @@
 #include "task.h"
 #include "audio_spec.h"
 #include "dig_cfg2.h"
+#include "mode_cfg.h"
 #include "ft8_slot.h"
 #include "ft8_rx.h"
 #include "ft8_tx.h"
@@ -171,6 +172,13 @@ static void cfg_restore(void)
     dig_cfg2_load(&c);
     ft8_tx_set_offset(c.ft8.offset);
     ft8_rx_set_mode(c.ft8.mode);
+    {
+        struct mode_cfg m;
+
+        mode_cfg_load(&m);
+        ft8_tx_set_slot(m.ft8_slot);
+        ft8_tx_set_tries(m.ft8_tries);
+    }
 }
 
 /* the offset (the page's or the console's "ft8 offset") and the mode now,

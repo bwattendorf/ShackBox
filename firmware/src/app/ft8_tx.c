@@ -9,6 +9,7 @@
 #include "log.h"
 #include "modes.h"
 #include "menu_ui.h"
+#include "mode_cfg.h"
 #include "shackbox_ft4.h"
 #include "shackbox_ft8.h"
 #include "shackbox_ft8q.h"
@@ -41,6 +42,8 @@ enum req { REQ_NONE, REQ_CQ, REQ_ANSWER, REQ_STOP };
 
 static struct {
     int offset_hz;
+    int cq_slot;                        /* FT8_CQ_SLOT_* the operator chose */
+    int cq_tries;                       /* a CQ repeats this often, then stops (<= CQ_TIMES) */
     /* the gui's request, for the ft8 task */
     enum req req;
     char req_call[FT8_CALL_MAX + 1];
@@ -61,7 +64,9 @@ static struct {
     int sent_hz;                        /* ... at this offset */
     volatile int bad;                   /* the voc task: the modulator refused it */
     char note[48];                      /* the last thing gone wrong */
-} t = { .offset_hz = FT8_TX_HZ_DEF, .slot = -1 };
+} t = { .offset_hz = FT8_TX_HZ_DEF, .cq_slot = FT8_CQ_SLOT_AUTO, .cq_tries = CQ_TIMES, .slot = -1 };
+
+_Static_assert(FT8_CQ_TRIES_DEF == CQ_TIMES, "ft8_tx's CQ tries default is the header's");
 
 /* the voc task, once keyed: the message (checked by the ft8 task when it
    was scheduled) and the offset loaded, the symbols started. The library
@@ -403,6 +408,26 @@ void ft8_tx_set_offset(int hz)
     t.offset_hz = hz < 300 ? 300 : hz > 2600 ? 2600 : hz;
 }
 
+int ft8_tx_slot(void)
+{
+    return t.cq_slot;
+}
+
+void ft8_tx_set_slot(int slot)
+{
+    t.cq_slot = slot >= FT8_CQ_SLOT_EVEN && slot <= FT8_CQ_SLOT_ODD ? slot : FT8_CQ_SLOT_AUTO;
+}
+
+int ft8_tx_tries(void)
+{
+    return t.cq_tries;
+}
+
+void ft8_tx_set_tries(int n)
+{
+    t.cq_tries = n >= 1 && n <= CQ_TIMES ? n : CQ_TIMES;
+}
+
 int ft8_tx_on_air(void)
 {
     return t.keyed;
@@ -478,9 +503,13 @@ static void begin(enum req r)
         int32_t utc = ft8_rx_utc_ms(), ms = cycle_ms(t.mode);
 
         sbx_ft8q_call_cq();
-        /* the next slot to come, whichever its turn */
-        t.parity = (unsigned)(utc / ms + (utc % ms > key_at_ms(t.mode) - 100)) & 1u;
-        t.cq_left = CQ_TIMES;
+        if (t.cq_slot == FT8_CQ_SLOT_EVEN)
+            t.parity = 0;               /* the even cycles (:00, :30 ...) */
+        else if (t.cq_slot == FT8_CQ_SLOT_ODD)
+            t.parity = 1;               /* the odd cycles */
+        else                            /* auto: the next slot to come, whichever its turn */
+            t.parity = (unsigned)(utc / ms + (utc % ms > key_at_ms(t.mode) - 100)) & 1u;
+        t.cq_left = t.cq_tries;
     } else {
         sbx_ft8q_answer(t.req_call, t.req_snr);
         t.parity = ((unsigned)cycle_of(t.mode, t.req_slot_s) & 1u) ^ 1u;  /* the other turn to theirs */
@@ -536,7 +565,7 @@ void ft8_tx_heard_done(uint32_t slot_s)
         sbx_ft8q_abort();
         t.active = 0;
         gen_tx_disarm(kind_of(t.mode));
-        format(t.note, sizeof t.note, "CQ %d times, no answer", CQ_TIMES);
+        format(t.note, sizeof t.note, "CQ %d times, no answer", t.cq_tries);
         return;
     }
     schedule(n);
@@ -663,6 +692,33 @@ int ft8_cmd(int argc, char **argv)
         if (!ok)
             return CMD_USAGE;
         ft8_tx_set_offset((int)hz);
+    } else if (argc >= 2 && same_text(argv[0], "slot")) {
+        struct mode_cfg m;
+        int slot = same_text(argv[1], "auto") ? FT8_CQ_SLOT_AUTO
+                 : same_text(argv[1], "even") ? FT8_CQ_SLOT_EVEN
+                 : same_text(argv[1], "odd")  ? FT8_CQ_SLOT_ODD : -1;
+
+        if (slot < 0) {
+            say("ft8 slot: auto, even or odd\n");
+            return CMD_USAGE;
+        }
+        ft8_tx_set_slot(slot);
+        mode_cfg_load(&m);
+        m.ft8_slot = slot;
+        mode_cfg_store(&m);
+    } else if (argc >= 2 && same_text(argv[0], "tries")) {
+        int ok;
+        uint32_t n = parse_number(argv[1], 10, &ok);
+        struct mode_cfg m;
+
+        if (!ok || n < 1 || n > FT8_CQ_TRIES_DEF) {
+            say("ft8 tries: 1 to %d (fewer CQ calls before it stops)\n", FT8_CQ_TRIES_DEF);
+            return CMD_USAGE;
+        }
+        ft8_tx_set_tries((int)n);
+        mode_cfg_load(&m);
+        m.ft8_tries = (int)n;
+        mode_cfg_store(&m);
     } else if (argc) {
         return CMD_USAGE;
     }
@@ -671,9 +727,11 @@ int ft8_cmd(int argc, char **argv)
 
         me(call, grid);
         ft8_tx_status(st, sizeof st);
-        say("FT8 TX %s; call %s, grid %s, offset %d Hz, power %d %%\n%s\n",
+        static const char *const slot_name[] = { "auto", "even", "odd" };
+
+        say("FT8 TX %s; call %s, grid %s, offset %d Hz, slot %s, tries %d, power %d %%\n%s\n",
             ft8_tx_locked() ? "locked" : "UNLOCKED", call[0] ? call : "(none)", grid[0] ? grid : "(none)",
-            t.offset_hz, tx_guard_power(radio_tx_power), st);
+            t.offset_hz, slot_name[t.cq_slot], t.cq_tries, tx_guard_power(radio_tx_power), st);
     }
     return CMD_OK;
 }

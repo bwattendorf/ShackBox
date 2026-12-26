@@ -137,6 +137,8 @@ static void reset(void)
     memset(&g, 0, sizeof g);
     memset(&t, 0, sizeof t);
     t.offset_hz = FT8_TX_HZ_DEF;
+    t.cq_slot = FT8_CQ_SLOT_AUTO;
+    t.cq_tries = CQ_TIMES;
     t.slot = -1;
     memset(&radio_tx, 0, sizeof radio_tx);
     memset((void *)unlocked, 0, sizeof unlocked);
@@ -721,6 +723,78 @@ static void power_said(void)
     radio_tx_power = 1;
 }
 
+/* job 02: the operator's CQ slot (auto/even/odd) and CQ tries. The slot
+ * shapes only a CQ; answering always takes the turn opposite theirs. Tries
+ * can only be fewer than the library's 5, never more than tx_guard's. */
+static void cq_slot_tries(void)
+{
+    /* even: parity 0, whatever slot is next */
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FT8, 1, 1), 0);
+    utc = 10000;                        /* the next cycle to come is 1 (odd) */
+    ft8_tx_set_slot(FT8_CQ_SLOT_EVEN);
+    CHECK_EQ(ft8_tx_slot(), FT8_CQ_SLOT_EVEN);
+    CHECK_EQ(ft8_tx_cq(), 0);
+    ft8_tx_work();
+    CHECK_EQ(t.parity, 0u);
+    CHECK_EQ(t.slot, 2);                /* cycle 1 is odd: pushed to 2 */
+    CHECK_EQ(ft8_tx_ours(30), 1);       /* cycle 2 (even): ours */
+    CHECK_EQ(ft8_tx_ours(15), 0);       /* cycle 1 (odd): theirs */
+    ft8_tx_stop();
+    ft8_tx_work();
+
+    /* odd: parity 1 */
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FT8, 1, 1), 0);
+    utc = 10000;
+    ft8_tx_set_slot(FT8_CQ_SLOT_ODD);
+    CHECK_EQ(ft8_tx_cq(), 0);
+    ft8_tx_work();
+    CHECK_EQ(t.parity, 1u);
+    CHECK_EQ(t.slot, 1);
+    CHECK_EQ(ft8_tx_ours(15), 1);
+    ft8_tx_stop();
+    ft8_tx_work();
+
+    /* auto: the next slot to come (cycle 1, odd here), as it always was */
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FT8, 1, 1), 0);
+    utc = 10000;
+    ft8_tx_set_slot(99);                /* out of range: auto */
+    CHECK_EQ(ft8_tx_slot(), FT8_CQ_SLOT_AUTO);
+    CHECK_EQ(ft8_tx_cq(), 0);
+    ft8_tx_work();
+    CHECK_EQ(t.parity, 1u);
+    CHECK_EQ(t.slot, 1);
+    ft8_tx_stop();
+    ft8_tx_work();
+
+    /* tries: never above the library's 5, out of range is the default */
+    ft8_tx_set_tries(2);
+    CHECK_EQ(ft8_tx_tries(), 2);
+    ft8_tx_set_tries(99);
+    CHECK_EQ(ft8_tx_tries(), CQ_TIMES);
+    ft8_tx_set_tries(0);
+    CHECK_EQ(ft8_tx_tries(), CQ_TIMES);
+
+    /* a CQ with tries 2 gives up after two unanswered turns */
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_FT8, 1, 1), 0);
+    utc = 10000;
+    ft8_tx_set_slot(FT8_CQ_SLOT_ODD);   /* ours is odd, theirs even */
+    ft8_tx_set_tries(2);
+    CHECK_EQ(ft8_tx_cq(), 0);
+    ft8_tx_work();
+    CHECK_EQ(t.active, 1);
+    ft8_tx_heard_done(30);              /* cycle 2 (even, theirs) done, next ours: 1 of 2 */
+    CHECK_EQ(t.active, 1);
+    ft8_tx_heard_done(60);              /* 2 of 2: give up */
+    CHECK_EQ(t.active, 0);
+    CHECK(has(t.note, "CQ 2 times, no answer"));
+    ft8_tx_stop();
+    ft8_tx_work();
+}
+
 int main(void)
 {
 #ifdef FT8TX_FAKE_LIB
@@ -739,5 +813,6 @@ int main(void)
     cq_jt65();
     answer_jt65();
     power_said();
+    cq_slot_tries();
     return check_done("test_ft8_tx");
 }
