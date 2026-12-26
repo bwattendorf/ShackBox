@@ -94,6 +94,7 @@
 #include "pskrep.h"
 #include "track_card.h"
 #include "eebackup.h"
+#include "update.h"
 #include "upd_run.h"
 #include "call_ui.h"
 #include "dsp_files.h"
@@ -567,10 +568,11 @@ void app_switch_off(void)
     bt_off_wait(2500);                  /* the BT module told and off first, as stock */
     hotspot_off_wait(1000);             /* the reflector told: unlinked (if the hotspot ran) */
     wifi_off_wait(3000);                /* the Wi-Fi module stopped (sl_Stop), as stock */
+    upd_run_off_wait(15000);            /* an online update's card write: its file whole (upd_run.h) */
     vTaskSuspendAll();                  /* nobody else draws or touches USB now */
     charger_switch_off();               /* the CHARGE LED off; the charger goes on as set */
     watchdog_stop();                    /* the remote task stops too; POWER may stay held */
-    if (!remote_busy()) {               /* not with the card mid-write */
+    if (!remote_busy() && !upd_working()) {     /* not with the card mid-write */
         settings_save();
         wifi_file_poll();               /* a Wi-Fi change not yet on the card */
         memory_flush();                 /* a memory channel just written */

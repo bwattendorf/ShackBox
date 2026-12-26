@@ -2984,6 +2984,7 @@ UPD_H_BATTERY=Battery low: charge it or connect power to update
 UPD_H_MENDED=This start mended a cut update: the old version runs
 UPD_H_START_ERR=A cut update could not be mended (%d): copy the card
 UPD_H_TRIAL_ERR=This version kept failing; the old one could not be put back (%d)
+UPD_H_MIXED=The cut update may have left a newer app or map: INSTALL again
 UPD_H_CHECKED=Every file is checked against the signed manifest before install
 UPD_N_NO_WIFI=Wi-Fi is not joined
 UPD_N_BUSY=the Wi-Fi link is in use by another page

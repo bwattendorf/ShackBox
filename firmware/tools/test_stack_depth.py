@@ -248,5 +248,90 @@ m = re.search(r"^STACK_CHECK := --all \. (\d+) ", mk, re.M)
 ok(m is not None and int(m.group(1)) >= 2048 and re.search(r"^kit_dsp = .*KIT_DSP_STACK 2048 ", mk, re.M) is not None,
    "Makefile: 2 kB wanted left over")
 
+# --calls: the calls through a pointer, said in a file. HOOKS: a task whose
+# hook starts something deep; a table of commands; an event's callback that
+# sends an event; drawing told apart from the rest
+HOOKS = dis({
+    "h_task": ["push\t{lr}", "bl\t1 <flat>", "blx\tr3"],                 # 4
+    "flat": ["sub\tsp, sp, #200"],
+    "ready": ["push\t{r4, lr}", "bl\t1 <start_job>"],                    # 8
+    "start_job": ["sub\tsp, sp, #100", "bl\t1 <planner>"],
+    "planner": ["sub\tsp, sp, #7104"],
+    "t_task": ["push\t{lr}", "bx\tr3"],
+    "cmd_a": ["sub\tsp, sp, #16"],
+    "cmd_b": ["sub\tsp, sp, #500"],
+    "e_task": ["push\t{lr}", "bl\t1 <send>", "bl\t1 <paint>"],
+    "send": ["sub\tsp, sp, #20", "blx\tr2"],
+    "on_click": ["sub\tsp, sp, #1000", "bl\t1 <send>"],
+    "on_draw": ["sub\tsp, sp, #30"],
+    "paint": ["sub\tsp, sp, #4000", "bl\t1 <send>"],
+})
+fh = S.parse(HOOKS)
+took = {"ready": {"main"}, "cmd_a": {"%cmds"}, "cmd_b": {"%cmds"}, "on_click": {"page"}, "on_draw": {"page"}}
+page = ["void p(void)\n{\n    lv_add(o, on_click, CLICKED, 0);\n    lv_add(f(a, b),\n           on_draw, DRAW, 0);\n}\n"]
+
+
+def with_calls(text, task, stack=8192, margin=0, via=()):
+    return S.check(HOOKS, task, stack, margin, via, (), fh, None, (), S.read_calls(text, fh, took, page))
+
+
+def bad_calls(text, why):
+    try:
+        S.read_calls(text, fh, took, page)
+    except SystemExit as e:
+        return why in str(e)
+    return False
+
+
+bad, text = S.check(HOOKS, "h_task", 8192, 1024)
+ok(bad == 0 and "at most 204 bytes" in text, "the blind spot: without --calls the hook is not seen (%s)" % text)
+bad, text = with_calls("", "h_task")
+ok(bad == 1 and "calls through a pointer in h_task" in text, "--calls: a pointer not said is refused (%s)" % text)
+bad, text = with_calls("h_task: ready  # main sets it\n", "h_task", 8192, 1024)
+ok(bad == 1 and "at most %d bytes" % (4 + 8 + 100 + 7104) in text and "h_task > ready > start_job > planner" in text,
+   "--calls: the hook followed, too deep with the margin (%s)" % text)
+ok(with_calls("h_task: ready\n", "h_task", 8192, 976)[0] == 0 and with_calls("h_task: ready\n", "h_task", 8192, 977)[0] == 1,
+   "--calls: the margin to the byte")
+bad, text = with_calls("h_task: -\n", "h_task", via=["ready"])
+ok("at most %d bytes" % (4 + 200 + 8 + 100 + 7104) in text, "--via of one --calls does not follow: still on top (%s)" % text)
+bad, text = with_calls("h_task: ready\n", "h_task", via=["ready"])
+ok("at most %d bytes" % (4 + 8 + 100 + 7104) in text, "--via of one --calls follows: once (%s)" % text)
+ok("at most 504 bytes" in with_calls("t_task: %cmds\n", "t_task")[1], "--calls: %TABLE, its deepest; bx is a call")
+ok("at most 20 bytes" in with_calls("t_task: cmd_a\n", "t_task")[1], "--calls: by name")
+ok("at most 504 bytes" in with_calls("t_task: ~md_b\n", "t_task")[1] and
+   "at most 504 bytes" in with_calls("~t_ta: cmd_*\n", "t_task")[1], "--calls: ~PART and *")
+ok("at most 34 bytes" in with_calls("t_task: =lv_add:2/DRAW\n", "t_task")[1] and
+   "at most 1024 bytes" in with_calls("t_task: =lv_add:2\nsend: -\n", "t_task")[1], "--calls: =F:N/TEXT from the source")
+try:
+    with_calls("send: =lv_add:2\n", "e_task")
+    ok(False, "--calls: an event in an event, not said: no bound")
+except SystemExit as e:
+    ok("recursion" in str(e), "--calls: an event in an event, not said: no bound")
+bad, text = with_calls("nest 2\nsend*: =lv_add:2\n", "e_task", 1 << 20)
+ok("at most %d bytes" % (4 + 4000 + 20 + 1000 + 20 + 1000 + 20) in text, "--calls: CALLER* and nest 2 (%s)" % text)
+bad, text = with_calls("nest 2\nsend*: =lv_add:2\npaint/send: =lv_add:2/DRAW\n", "e_task", 1 << 20)
+ok("at most %d bytes" % (4 + 4000 + 20 + 30) in text, "--calls: ABOVE/CALLER: a drawing's own (%s)" % text)
+ok(bad_calls("t_task: nobody\n", "nobody") and bad_calls("nobody: cmd_a\n", "nobody:") and
+   bad_calls("t_task: %none\n", "%none") and bad_calls("flat: cmd_a\n", "flat:"), "--calls: a name not there is refused")
+ok(not bad_calls("t_task: ?nobody cmd_a\n?nobody: cmd_a\n", ""), "--calls: but not with ?")
+ok(bad_calls("absent: gone cmd_a\n", "cmd_a now in the program") and not bad_calls("absent: gone\n", ""),
+   "--calls: absent: refused once it is there")
+at = {n: a for a, n in ((int(ln.split()[0], 16), ln.split("<")[1][:-2]) for ln in HOOKS if ln.endswith(">:"))}
+MOVES = HOOKS + ["", "20200000 <setter>:", "20200000:\tmovw\tr3, #%d\t; 0x0" % (at["ready"] & 0xffff),
+                 "20200004:\tmov\tr2, #1", "20200008:\tmovt\tr3, #%d\t; 0x0" % (at["ready"] >> 16)]
+ok(S.addresses(MOVES, None)[0] == {"ready": {"setter"}}, "an address made by movw and movt: who takes it (%r)"
+   % (S.addresses(MOVES, None)[0],))
+
+# the build says every pointer: the online update's planner ran on the
+# remote task's stack through card_ready and card_poll, in no list (2026-12-25)
+said = (Path(__file__).resolve().parent / "stack_calls.txt").read_text(encoding="utf-8")
+ok("--calls ../tools/stack_calls.txt " in mk, "Makefile: STACK_CHECK with --calls")
+main_c = (SRC / "app" / "main.c").read_text(encoding="utf-8")
+first = re.search(r"remote_task_extend\(\w+, \w+, (\w+)\);", main_c).group(1)
+poll = re.search(r"remote_task_poll\((\w+)\);", main_c).group(1)
+ok(re.search(r"^remote_task: %s %s\b" % (first, poll), said, re.M) is not None, "stack_calls.txt: main.c's %s and %s" % (first, poll))
+radio = re.search(r"^radio_poll: (.*)$", said, re.M).group(1).split()
+ok(hooks <= set(radio), "stack_calls.txt: radio_poll's: %s" % sorted(hooks - set(radio)))
+
 print("test_stack_depth.py: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)

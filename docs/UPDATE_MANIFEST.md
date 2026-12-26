@@ -196,15 +196,32 @@ there, the firmware hands it (and `INSTALLD.TXT`, `PREVIOUS.TXT` if
 there) to `sbx_upd_recover`, which puts every kept file back, removes
 files the old release did not have (when that release is known), deletes
 temporary files, mends the two manifests and restarts. When in doubt the
-old version wins. A `PENDING.TXT` that does not verify (cut while being
-saved, so nothing was swapped) is only deleted.
+old version wins. A `PENDING.TXT` that was read and does not verify (cut
+while being saved, so nothing was swapped) is only deleted.
+
+**Not read is not "not there".** Every read is tried twice. If the card
+still does not give up `PENDING.TXT`, `KEPT.TXT`, `INSTALLD.TXT`,
+`PREVIOUS.TXT`, `APP.BIN`, `DSPPROG.BIN` or a kept copy of those two,
+nothing is decided from that: the start stops, `PENDING.TXT` stays, and the
+next start looks again. For an app or a map the rest goes back first and
+`PENDING.TXT` stays as well. The same for GO BACK and a trial: an error,
+nothing changed.
+
+**Without `KEPT.TXT`.** If a radio's first online update is cut and
+`KEPT.TXT` is damaged or gone too, nothing on the card says what the files
+were. The kept files still go back, so `APP.BIN` and `DSPPROG.BIN` belong
+together, but an app or a map that came with the new version may be left.
+That can not be mended by itself: `MIXED.TXT` is written and the page says
+"The cut update may have left a newer app or map: INSTALL again", until an
+install or GO BACK works.
 
 **Going back** (GO BACK on the page, `update rollback` on the console, or
 the trial by itself): `INSTALLD.TXT` must verify and be for this radio
 model, and so must `PREVIOUS.TXT` if it is there. What each file was comes
 from `KEPT.TXT` (it names the manifest it belongs to and carries its own
-SHA-256; a damaged one, or another release's, is not used), else from
-`PREVIOUS.TXT`. First every kept file is read and checked; if one is missing
+SHA-256; a damaged one, another release's, or one that names just what is
+installed is not used), else from `PREVIOUS.TXT`. With nothing to go back
+to it is refused, and an offer on the page stays as it was. First every kept file is read and checked; if one is missing
 or damaged, or the card has no room for the largest one, nothing changes.
 Then `INSTALLD.TXT` is renamed to `PENDING.TXT` and, file by file: the kept
 one is checked, copied over the one in place, read back, and only then
@@ -234,6 +251,9 @@ well. The firmware (`firmware/src/app/upd_run.c`) works like this:
   restarted; an app started) the count is deleted. A crash, a hang, or the
   power pulled leaves it. So only bad ends **in a row** add up: switching
   off soon after the start, however often, never puts a good version back.
+  Switching off while a file is being sent to or from the radio (USB,
+  Wi-Fi) counts as a bad end: the card is busy and nothing more is written.
+  A job of the update itself is waited for, up to 15 s.
 - **Going back.** With three bad ends in a row on the card, the next start
   puts the old version back and restarts. That start does not wait for the
   battery's first reading; a battery measured as low puts it off to a later
@@ -262,13 +282,16 @@ the loader that starts `APP.BIN` is always the known-good one; but:
   the console (`update rollback`), or a card reader.
 - A crash **after it was confirmed** (after about a minute) is not on trial
   any more: GO BACK.
+- **After the card reader's way back** the apps, the maps and `FPGATEST.BIN`
+  are still the new version's until GO BACK.
 - **The power pulled** cannot be told from a hang. A radio run from a supply
   that is cut at the wall three times in a row, each within a minute of
   switching on, goes back to the old version.
 
 The tests check these by relation: one bad byte anywhere, a cut or long
 download, a card error at every step, a power cut before every step (and
-during recovery, rollback and a trial's own way back): the card always ends with one whole
+during recovery, rollback and a trial's own way back), a power cut and then
+a sector that cannot be read in the start that mends it: the card always ends with one whole
 release, never a mix, and the user's files are never touched.
 
 ## Not decided or not built

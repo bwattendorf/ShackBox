@@ -2991,6 +2991,7 @@ UPD_H_BATTERY=電池残量低下: 更新には充電か外部電源を
 UPD_H_MENDED=今回の起動で中断した更新を修復: 旧版で動作中
 UPD_H_START_ERR=中断した更新を修復できません (%d): カードをコピー
 UPD_H_TRIAL_ERR=この版は起動失敗が続き、旧版に戻せません (%d)
+UPD_H_MIXED=中断した更新の新しいアプリや地図が残る恐れ: もう一度「導入」を
 UPD_H_CHECKED=導入前に全ファイルを署名済みマニフェストで確認
 UPD_N_NO_WIFI=Wi-Fi 未接続
 UPD_N_BUSY=Wi-Fi 接続は他のページが使用中

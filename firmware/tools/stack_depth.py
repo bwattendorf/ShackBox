@@ -6,7 +6,8 @@ deepest of what it calls (bl, blx, and a branch into another function: a
 tail call), down to the leaves. A call through a register is not seen:
 the functions a task reaches that way (the decoders' callbacks) are
 named with --via and the deepest of them is added on top, as if called
-from the task's deepest point. Recursion, or a frame sized at run time
+from the task's deepest point (one that --calls follows from its own caller
+is not added again). Recursion, or a frame sized at run time
 ("sub sp, sp, rN"), is an error: no bound. Not followed (--stop, and
 always rtos_recover, which goes on to a fresh stack of its own: start.S):
 only their own frame counts. --deep F=N: a recursion through F (the
@@ -26,7 +27,7 @@ and the deepest of them, if that is more than what the code shows; its
 callers in between (a loop's pass) are in the margin.
 
     stack_depth.py OBJDUMP ELF TASK STACK MARGIN_BYTES [--via F,G,...] [--stop F,...] [--call F,...] [--deep F=N,...]
-    stack_depth.py OBJDUMP ELF --all SRC MARGIN_BYTES [--via TASK=F,G,...] [--stop F,...] [--deep F=N,...]
+    stack_depth.py OBJDUMP ELF --all SRC MARGIN_BYTES [--via TASK=F,G,...] [--stop F,...] [--deep F=N,...] [--calls FILE]
 
 STACK is bytes, or FILE:NAME, the task's "#define NAME N" in FILE (N
 words of 4 bytes, as xTaskCreate takes it), so the number is the
@@ -38,17 +39,51 @@ boot/, third_party/), each against its own stack: WORDS a number, or a
 #define in its file or a header of SRC. A stack that cannot be read, or a
 task with no bound, fails as a task over its stack does: none is
 skipped. A task not in ELF (not linked) is said and not counted.
+
+--calls FILE (with --all): the calls through a pointer, followed as any
+other call. A function a task reaches that calls through a register and is
+not in FILE fails the task: a new hook can not go unseen (the online
+update's, called by the remote task through card_ready and card_poll,
+overflowed its 8 kB unseen, 2026-12-25). FILE's lines ("#": a comment):
+
+    CALLER: TARGET ...      what CALLER may call through its pointers
+    CALLER*: TARGET ...     the same, and CALLER is called again below itself
+                            (an event's callback that sends an event): the
+                            CALLERs with * are taken "nest N" deep in all, the
+                            next one inside them as its own frame only
+    ABOVE/CALLER: ...       below ABOVE, CALLER's targets are these, not its
+                            own (a drawing sends drawing events only); the
+                            nearest ABOVE counts
+    nest N
+    CALLER: -               nothing to follow (never set, or not from a task)
+    absent: FUNCTION ...    not in the program: once one is, its callbacks
+                            need a line
+
+A function is its name (every one of that name), FILE.c:NAME
+(a static one), or :NAME (the one that is not static); a CALLER may also be
+~PART or have * and ? in it: every function so named that calls through a
+pointer.
+TARGET is a function; %OBJECT every function whose address is in that table
+(of any file; * and ? match); &FUNCTION every one whose address FUNCTION
+takes; ~PART every one whose address is taken with PART in its name, or one
+with * and ? in it that so matches;
+=F:N/TEXT the functions given as F's Nth argument (from 1) anywhere in SRC,
+in calls with TEXT in them (/TEXT may be left out). A name not in ELF is an error,
+but not with ? before it.
 """
 import ast
+import bisect
+import fnmatch
 import os
 import re
+import struct
 import subprocess
 import sys
 
 USAGE = ("stack_depth.py OBJDUMP ELF TASK STACK MARGIN_BYTES [--via F,G,...] [--stop F,...] [--call F,...] "
          "[--deep F=N,...]\n"
          "stack_depth.py OBJDUMP ELF --all SRC MARGIN_BYTES [--via TASK=F,G,...] [--stop F,...] "
-         "[--deep F=N,...]")
+         "[--deep F=N,...] [--calls FILE]")
 
 
 class NoBound(SystemExit):
@@ -177,13 +212,301 @@ def depth(funcs, root, stop=(), deep=None):
     return used, path
 
 
-def check(lines, task, stack, margin, via=(), stop=(), funcs=None, deep=None, call=()):
+class Calls:
+    """--calls: @edges {caller: [targets]}, @nested the callers with *,
+    @inner {above: {caller: [targets]}}, @nest"""
+
+    def __init__(self):
+        self.edges, self.nested, self.inner, self.nest = {}, set(), {}, 1
+
+
+def base(f):
+    """a static function's name without the compiler's additions"""
+    return f if f.startswith("_R") else re.sub(r"(\.(constprop|isra|part|cold)(\.\d+)?)+$", "", f.split("@")[0])
+
+
+MOVE = re.compile(r"^\s*[0-9a-f]+:\s+(movw|movt|mov)\w*\s+(\w+), #(\d+)")
+
+
+def addresses(lines, elf):
+    """{function: {holder}}: each function whose address the program holds
+    as a value, with who holds it: "%" and a table's name, or a function's;
+    and {function: its file}"""
+    heads = {}
+    for line in lines:
+        m = HEAD.match(line)
+        if m:
+            heads[int(m.group(1), 16)] = m.group(2)
+    count = {}
+    for n in heads.values():
+        count[n] = count.get(n, 0) + 1
+    key = {a: (n if count[n] == 1 else "%s@%x" % (n, a)) for a, n in heads.items()}
+    taken = {}
+    cur, low = None, {}
+    for line in lines:
+        m = HEAD.match(line)
+        if m:
+            cur, low = m.group(2), {}
+            continue
+        m = MOVE.match(line)
+        if not m:
+            continue
+        op, reg, v = m.group(1), m.group(2), int(m.group(3))
+        if op != "movt":
+            low[reg] = v
+        elif reg in low and (low[reg] | v << 16) in key:
+            taken.setdefault(key[low[reg] | v << 16], set()).add(cur)
+    if elf is None:
+        return taken, {}
+    files = {}
+    shoff, = struct.unpack_from("<I", elf, 32)
+    size, n = struct.unpack_from("<HH", elf, 46)
+    secs = [struct.unpack_from("<10I", elf, shoff + i * size) for i in range(n)]
+    objs = []
+    for s in secs:
+        if s[1] != 2:                               # the symbols: tables and functions with their sizes
+            continue
+        names = secs[s[6]][4]
+        name = ""
+        for i in range(s[5] // 16):
+            a, v, sz, info, _, _ = struct.unpack_from("<IIIBBH", elf, s[4] + 16 * i)
+            what = elf[names + a:elf.index(b"\0", names + a)].decode()
+            if info & 15 == 4:                      # the file of the local ones after it
+                name = os.path.basename(what)
+            if info & 15 in (1, 2) and sz:
+                objs.append((v, sz, "%" * (info & 15 == 1) + what))
+                if v in key:
+                    files[key[v]] = name if info >> 4 == 0 else ""
+    objs.sort()
+    at = [o[0] for o in objs]
+    for s in secs:
+        if s[1] != 1 or not s[2] & 2:               # in the program, with contents
+            continue
+        for i, w in enumerate(struct.unpack_from("<%dI" % (s[5] // 4), elf, s[4])):
+            if w in key:
+                a = s[3] + 4 * i
+                k = bisect.bisect_right(at, a) - 1
+                inside = k >= 0 and a < objs[k][0] + objs[k][1]
+                taken.setdefault(key[w], set()).add(objs[k][2] if inside else "?")
+    return taken, files
+
+
+def args_of(text, at):
+    """the arguments of the call whose "(" is at @at, and its text"""
+    depth_, args, start = 0, [], at + 1
+    for i in range(at, min(len(text), at + 2000)):
+        c = text[i]
+        if c in "([{":
+            depth_ += 1
+        elif c in ")]}":
+            depth_ -= 1
+            if not depth_:
+                return args + [text[start:i].strip()], text[at:i + 1]
+        elif c == "," and depth_ == 1:
+            args.append(text[start:i].strip())
+            start = i + 1
+    return [], ""
+
+
+def sources(src):
+    out = []
+    for top, dirs, names in os.walk(src):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        for n in sorted(names):
+            if n.endswith(".c"):
+                with open(os.path.join(top, n), errors="replace") as f:
+                    out.append(f.read())
+    return out
+
+
+def read_calls(text, funcs, taken, src=(), files=None):
+    """--calls FILE's @text as Calls; SystemExit on a name not known"""
+    calls = Calls()
+    byname = {}
+    for f in funcs:
+        byname.setdefault(base(f), set()).add(f)
+        byname.setdefault(f, set()).add(f)
+        if f in (files or {}):
+            byname.setdefault("%s:%s" % (files[f], base(f)), set()).add(f)
+    missing = []
+
+    def bad(why):
+        sys.exit("stack_depth: --calls: " + why)
+
+    def functions(word):
+        maybe = word.startswith("?")
+        w = word.lstrip("?")
+        if w[0] == "%":
+            got = {f for f, hs in taken.items() if any(fnmatch.fnmatchcase(h.split(".")[0], w) for h in hs)}
+        elif w[0] == "&":
+            got = {f for f, hs in taken.items() if any(base(h) == w[1:] for h in hs)}
+        elif w[0] == "~":
+            got = {f for f in taken if w[1:] in f}
+        elif w[0] == "=":
+            m = re.fullmatch(r"=(\w+):(\d+)(?:/(.*))?", w)
+            if not m:
+                bad("%s: =F:N or =F:N/TEXT" % w)
+            got = set()
+            for t in src:
+                for c in re.finditer(r"\b%s\s*\(" % m.group(1), t):
+                    args, whole = args_of(t, c.end() - 1)
+                    if len(args) >= int(m.group(2)) and (m.group(3) or "") in whole:
+                        got |= {f for f in byname.get(args[int(m.group(2)) - 1], ()) if f in taken}
+        elif re.search(r"[*?]", w):
+            got = {f for f in taken if fnmatch.fnmatchcase(base(f), w)}
+        else:
+            got = byname.get(w, set())
+        if not got and not maybe:
+            missing.append(word)
+        return got
+
+    lines = [(i, ln.split("#")[0].strip()) for i, ln in enumerate(text.split("\n"), 1)]
+    joined = []
+    for i, ln in lines:
+        if not ln:
+            continue
+        if re.match(r"(\S+: |\S+:$|nest )", ln):
+            joined.append(ln)
+        elif joined:
+            joined[-1] += " " + ln
+        else:
+            bad("line %d" % i)
+    for ln in joined:
+        if ln.startswith("nest "):
+            calls.nest = int(ln.split()[1])
+            continue
+        who, _, what = ln.partition(": ")
+        if who == "absent":
+            here = [w for w in what.split() if w in byname]
+            if here:
+                bad("%s now in the program: say what it calls through its pointers" % " ".join(here))
+            continue
+        got = set()
+        for w in what.split():
+            if w != "-":
+                got |= functions(w)
+        maybe, who = who.startswith("?"), who.lstrip("?")
+        nested, who = who.endswith("*"), who.rstrip("*")
+        above, _, below = who.partition("/")
+        who = below or above
+        if who[0] == "~":
+            fs = {f for f in funcs if who[1:] in f}
+        elif re.search(r"[*?]", who):
+            fs = {f for f in funcs if fnmatch.fnmatchcase(base(f), who)}
+        else:
+            fs = byname.get(who, set())
+        fs = {f for f in fs if funcs[f][2]}         # the ones that do call through a pointer
+        if not fs and not maybe:
+            missing.append(who + ":")
+        for f in fs:
+            if below:
+                for a in byname.get(above, ()):
+                    calls.inner.setdefault(a, {}).setdefault(f, set()).update(got)
+                if above not in byname:
+                    missing.append(above + "/")
+                continue
+            calls.edges.setdefault(f, set()).update(got)
+            if nested:
+                calls.nested.add(f)
+    if missing:
+        bad("not in the program: " + " ".join(missing))
+    return calls
+
+
+def undeclared(funcs, root, calls, stop=()):
+    """(the functions @root reaches, by calls or by --calls' pointers, that
+    call through a register and are not in --calls; all it reaches)"""
+    seen, todo, out = set(), [root], set()
+    stop = set(stop) | set(STOP)
+    while todo:
+        f = todo.pop()
+        if f in seen or f not in funcs or f in stop:
+            continue
+        seen.add(f)
+        todo += list(funcs[f][1])
+        if f in calls.edges:
+            todo += list(calls.edges[f])
+        elif funcs[f][2]:
+            out.add(f)
+        for t in calls.inner.get(f, {}).values():
+            todo += list(t)
+    return sorted(out), seen
+
+
+def depth_calls(funcs, root, calls, stop=(), deep=None):
+    """depth(), with @calls' pointers followed too. A loop's more turns
+    (--deep) are added where the loop is entered, so a task's path that does
+    not go through it does not pay for it."""
+    stop = set(stop) | set(STOP)
+    deep = deep or {}
+    memo = {}
+
+    def turns(loop):
+        return max(max([deep.get(base(x), 0)] + [k for d, k in deep.items() if d[0] == "~" and d[1:] in x])
+                   for x in loop)
+
+    def go(f, left, above, on, at):
+        """(bytes, path, the outermost entry of @on it goes back to);
+        @above: the nearest function with --calls' ABOVE/CALLER lines"""
+        key = (f, left, above)
+        if key in memo:
+            return memo[key] + (len(on),)
+        if key in at:
+            i = at[key]
+            loop = [x[0] for x in on[i:]]
+            n = turns(loop)
+            if not n:
+                raise NoBound("stack_depth: recursion, no bound: " + " -> ".join(loop + [f]))
+            more = sum(funcs[x][0] for x in loop) * (n - 1)
+            on[i][1] = max(on[i][1], more)
+            return 0, [f + " (again)"], i
+        info = funcs.get(f)
+        if info is None:
+            return 0, [f + "?"], len(on)
+        if f in stop:
+            return info[0], [f], len(on)
+        if info[3]:
+            raise NoBound("stack_depth: %s sizes its frame at run time: no bound" % f)
+        me = len(on)
+        on.append([f, 0])
+        at[key] = me
+        best, back = (0, []), me
+        nxt = []
+        if f not in calls.nested or left > 0:
+            below = left - (f in calls.nested)
+            here = f if f in calls.inner else above
+            targets = calls.inner.get(above, {}).get(f, calls.edges.get(f, ()))
+            nxt = [(c, below, here) for c in set(info[1]) | set(targets)]
+        for c, k, m in sorted(nxt, key=lambda x: x[0]):
+            d = go(c, k, m, on, at)
+            back = min(back, d[2])
+            if d[0] > best[0]:
+                best = d[:2]
+        more = on.pop()[1]
+        del at[key]
+        out = (info[0] + best[0] + more, [f] + best[1] + (["(%s's loop: %d more)" % (f, more)] if more else []))
+        if back >= me:                      # nothing below goes back above it: the same from everywhere
+            memo[key] = out
+        return out + (min(back, me),) if back < me else out + (me,)
+
+    used, path, _ = go(root, calls.nest, None, [], {})
+    return used, path
+
+
+def check(lines, task, stack, margin, via=(), stop=(), funcs=None, deep=None, call=(), calls=None):
     """0 and a report if @task fits @stack bytes with @margin; else 1."""
     if funcs is None:
         funcs = parse(lines)
     if task not in funcs:
         return 1, "stack_depth: no function %s" % task
-    used, path = depth(funcs, task, stop, deep)
+    if calls:
+        out, reached = undeclared(funcs, task, calls, stop)
+        if out:
+            return 1, ("stack_depth: task %s calls through a pointer in %s: say what, in --calls' file"
+                       % (task, ", ".join(out)))
+        used, path = depth_calls(funcs, task, calls, stop, deep)
+    else:
+        used, path = depth(funcs, task, stop, deep)
     for c in call:
         if c not in funcs:
             return 1, "stack_depth: no function %s (--call)" % c
@@ -194,6 +517,8 @@ def check(lines, task, stack, margin, via=(), stop=(), funcs=None, deep=None, ca
     for v in via:
         if v not in funcs:
             return 1, "stack_depth: no function %s (--via)" % v
+        if calls and v in reached:      # counted where it is called: not again at the deepest point
+            continue
         d = depth(funcs, v, stop, deep)
         if d[0] > extra:
             extra, epath = d
@@ -275,9 +600,11 @@ def tasks_in(src):
     return found
 
 
-def check_all(lines, tasks, margin, via=None, stop=(), deep=None):
-    """(failures, report lines) for every task of @tasks (tasks_in)"""
+def check_all(lines, tasks, margin, via=None, stop=(), deep=None, calls=None):
+    """(failures, report lines) for every task of @tasks (tasks_in);
+    @calls: f(funcs) giving --calls' Calls"""
     funcs = parse(lines)
+    calls = calls(funcs) if calls else None
     bad, text = 0, []
     for fn, name, w, path in tasks:
         if fn not in funcs:
@@ -288,7 +615,7 @@ def check_all(lines, tasks, margin, via=None, stop=(), deep=None):
             text.append("stack_depth: FAIL task %s (%s, %s): its stack size not read" % (name, fn, path))
             continue
         try:
-            b, t = check(lines, fn, 4 * w, margin, (via or {}).get(fn, ()), stop, funcs, deep)
+            b, t = check(lines, fn, 4 * w, margin, (via or {}).get(fn, ()), stop, funcs, deep, (), calls)
         except NoBound as e:
             b, t = 1, str(e.code)
         bad += b
@@ -326,6 +653,7 @@ def main(argv):
             vias.append(v)
         argv, stop = option(argv, "--stop")
         argv, deeps = option(argv, "--deep")
+        argv, cfile = option(argv, "--calls")
         deep = deep_of(deeps)
         if len(argv) != 5:
             sys.exit(USAGE)
@@ -341,7 +669,16 @@ def main(argv):
         if not tasks:
             print("stack_depth: no xTaskCreate in %s" % src)
             return 1
-        bad, text = check_all(out.splitlines(), tasks, margin, via, stop, deep)
+        lines = out.splitlines()
+        calls = None
+        if cfile:
+            with open(cfile[0]) as f:
+                text = f.read()
+            with open(elf, "rb") as f:
+                taken, files = addresses(lines, f.read())
+            calls = lambda funcs: read_calls(text, funcs, taken, sources(src), files)  # noqa: E731
+        sys.setrecursionlimit(20000)
+        bad, text = check_all(lines, tasks, margin, via, stop, deep, calls)
         print("\n".join(text))
         print("stack_depth: %d tasks, %d over their stack" % (len(tasks), bad))
         return 1 if bad else 0

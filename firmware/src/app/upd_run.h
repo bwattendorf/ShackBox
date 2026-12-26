@@ -73,6 +73,7 @@ struct upd_run_status {
     uint32_t done, total;               /* bytes checked, in all, while downloading */
     int mended;                         /* this start mended a cut update (upd_recover 1) */
     int start_err;                      /* < 0: this start's recovery failed (left for the next) */
+    int mixed;                          /* a cut update was undone, but a file of the new version may be left */
     int trial_err;                      /* < 0: the new version kept failing, and the old one could not be put back */
 };
 
@@ -94,6 +95,9 @@ void upd_run_confirm_tick(void);
 /* the screen's task and the radio's, every turn: still running */
 enum { UPD_ALIVE_SCREEN, UPD_ALIVE_RADIO, UPD_ALIVE_N };
 void upd_run_alive(int who);
+/* switching off: wait up to @ms for a job's end (its card write whole; a
+ * download ends by itself once Wi-Fi is off). 1 if none runs any more. */
+int upd_run_off_wait(unsigned ms);
 /* the program is ending as it should (main.c app_switch_off, app_leaving):
  * this start counts as good. Nothing when none was counted. */
 void upd_run_leaving(void);

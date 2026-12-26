@@ -68,7 +68,7 @@ void unit_power_off(void)
     asked_op = 0;
     trial_watch = 0;
     unit_restarts = unit_tx_on = unit_heap_short = 0;
-    trial_counted = restarting = 0;
+    trial_counted = restarting = switching_off = 0;
     proof_at = 0;
 }
 

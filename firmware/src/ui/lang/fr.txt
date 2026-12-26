@@ -2262,6 +2262,7 @@ UPD_H_BATTERY=Batterie faible : rechargez-la ou branchez l'alimentation pour met
 UPD_H_MENDED=Ce démarrage a réparé une mise à jour tronquée : l'ancienne version tourne
 UPD_H_START_ERR=Une mise à jour tronquée n'a pu être réparée (%d) : copiez la carte
 UPD_H_TRIAL_ERR=Cette version a échoué plusieurs fois ; l'ancienne n'a pu être remise (%d)
+UPD_H_MIXED=La mise à jour coupée a pu laisser une appli ou carte plus récente : refaire INSTALLER
 UPD_H_CHECKED=Chaque fichier est vérifié par rapport au manifeste signé avant l'installation
 UPD_N_NO_WIFI=Wi-Fi non connecté
 UPD_N_BUSY=la liaison Wi-Fi est utilisée par une autre page

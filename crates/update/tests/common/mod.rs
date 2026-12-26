@@ -121,6 +121,8 @@ pub struct Run {
     pub powered_off: bool,
     pub restarted: bool,
     pub downloads_started: usize,
+    /// Whole-file reads (`Kind::Hash`) asked for.
+    pub reads: usize,
 }
 
 fn s(p: &[u8]) -> String {
@@ -245,6 +247,7 @@ pub fn drive(
         powered_off: false,
         restarted: false,
         downloads_started: 0,
+        reads: 0,
     };
     let mut n_card = 0usize;
     let mut n_read = 0usize;
@@ -293,6 +296,7 @@ pub fn drive(
         }
         if a.kind == Kind::Hash {
             n_read += 1;
+            run.reads = n_read;
             if f.read_fail == Some(n_read - 1) {
                 pl.verify_failed().unwrap();
                 continue;

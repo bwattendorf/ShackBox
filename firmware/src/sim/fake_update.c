@@ -274,6 +274,16 @@ void upd_run_leaving(void)
 {
 }
 
+int upd_run_off_wait(unsigned ms)
+{
+    return 1;
+}
+
+int upd_working(void)
+{
+    return 0;
+}
+
 uint32_t upd_run_seq(void)
 {
     return 0;

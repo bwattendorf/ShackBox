@@ -138,7 +138,8 @@ int  sbx_upd_verify_missing_in(void *work);
 int  sbx_upd_kept_text_in(void *work, uint8_t *out, uint32_t cap);
 int  sbx_upd_set_kept_in(void *work, const uint8_t *text, uint32_t len);
 int  sbx_upd_abort_in(void *work);
-/* previous may be NULL when KEPT.TXT was given */
+/* previous may be NULL when KEPT.TXT was given. Refused with -8 (an offer
+ * stays as it was) when neither says that a file was another before. */
 int  sbx_upd_rollback_in(void *work, const uint8_t *installed, uint32_t ilen, const uint8_t *previous, uint32_t plen,
                          int32_t battery_ok, int32_t transmitting);
 /* A start with TRIAL.TXT on the card (its bytes): are APP.BIN and
@@ -161,7 +162,8 @@ int  sbx_upd_recover_in(void *work, const uint8_t *pending, uint32_t plen, const
 int  sbx_upd_state_in(void *work);
 /* 0 none, 1 bad hash, 2 too long, 3 cut, 4 low battery, 5 transmitting,
  * 6 card error, 7 aborted, 8 not restorable, 9 the owner replaced the
- * files by hand (they are left as they are) */
+ * files by hand (they are left as they are), 10 mended, but a file of the
+ * new release may be left (nothing said what was there before) */
 int  sbx_upd_reason_in(void *work);
 void sbx_upd_progress_in(void *work, uint32_t *done, uint32_t *total);
 

@@ -180,8 +180,14 @@ static void test_radio(void)
     s.start_err = UPD_E_CARD;
     upd_view_make(&s, &in, &v);
     CHECK(has(v.hint, "could not be mended (-42)"));
-    /* a new version that kept failing, and no way back: said, with why */
     s.start_err = 0;
+    /* a mended update of which a file may be left: that, not "mended" alone */
+    s.mixed = 1;
+    upd_view_make(&s, &in, &v);
+    CHECK(has(v.hint, "may have left a newer app"));
+    CHECK(has(v.hint, "INSTALL again"));
+    s.mixed = 0;
+    /* a new version that kept failing, and no way back: said, with why */
     s.mended = 0;
     s.trial_err = -30;
     upd_view_make(&s, &in, &v);

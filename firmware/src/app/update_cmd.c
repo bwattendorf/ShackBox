@@ -237,8 +237,10 @@ static int run_job(int op, int consent)
     job.consent = consent;
     job.result = UPD_E_ARG;
     job.busy = 1;
+    upd_set_working(1);
     if (!heap_room(HEAP_TASK(STACK)) || xTaskCreate(upd_task, "upd", STACK, 0, tskIDLE_PRIORITY + 1, &t) != pdPASS) {
         job.busy = 0;
+        upd_set_working(0);
         fail("no room in the heap for the update's task\n");
         return UPD_E_NOMEM;
     }
@@ -246,6 +248,7 @@ static int run_job(int op, int consent)
         watchdog_feed();                /* the remote task is alive: it waits for the card's one user */
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+    upd_set_working(0);
     return job.result;
 }
 

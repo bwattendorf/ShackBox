@@ -79,6 +79,7 @@ static struct {
     volatile int busy;
     int op, consent, result;
 } job;
+static volatile int switching_off;
 
 static int battery_ok(void *ctx)
 {
@@ -100,8 +101,10 @@ static int transmitting(void *ctx)
 static void restart(void *ctx)
 {
     (void)ctx;
-    LOGI("the card is changed: restarting");
     restarting = 1;
+    if (switching_off)                  /* POWER is held: off, not on again */
+        return;
+    LOGI("the card is changed: restarting");
     remote_task_restart();              /* the remote task does it once this job is over */
 }
 
@@ -210,14 +213,17 @@ static int run_job(int op, int consent)
     job.consent = consent;
     job.result = UPD_E_ARG;
     job.busy = 1;
+    upd_set_working(1);
     if (!heap_room(HEAP_TASK(STACK)) || xTaskCreate(net_task, "updnet", STACK, 0, tskIDLE_PRIORITY + 1, &t) != pdPASS) {
         job.busy = 0;
+        upd_set_working(0);
         return UPD_E_NOMEM;
     }
     while (job.busy) {
         watchdog_feed();                /* this task is alive: it waits for the card's one user */
         vTaskDelay(pdMS_TO_TICKS(10));
     }
+    upd_set_working(0);
     return job.result;
 }
 
@@ -326,11 +332,11 @@ static int start_job(int op, int *by_hand)
 
 void upd_run_start(void)
 {
-    int r = 0, by_hand = 0, mended = 0, start_err = 0, trial_err = 0;
+    int r = 0, by_hand = 0, mended = 0, start_err = 0, trial_err = 0, mixed;
 
     restarting = trial_counted = 0;
     trial_watch = proof_at = 0;
-    if (upd_recovery_needed()) {
+    if (upd_recovery_needed()) {        /* or the card could not say: looked at again there */
         LOGW("an update was cut off: mending the card");
         r = start_job(UPR_RECOVER, &by_hand);
         mended = r == 1 && !by_hand;
@@ -340,7 +346,10 @@ void upd_run_start(void)
         }
     }
     /* H1: a committed core install that has not proved itself yet */
-    if (!start_err && !restarting && upd_trial_needed()) {
+    if (!start_err && !restarting && (r = upd_trial_needed()) < 0) {
+        trial_err = r;
+        LOGE("the card did not say if a new version is on trial (%d)", r);
+    } else if (!start_err && !restarting && r) {
         r = start_job(UPR_TRIAL, &by_hand);
         if (r < 0) {
             trial_err = r;
@@ -353,16 +362,30 @@ void upd_run_start(void)
                 trial_watch = 1;
         }
     }
+    mixed = upd_mixed();
     taskENTER_CRITICAL();
     st.mended = mended;
     st.start_err = start_err;
     st.trial_err = trial_err;
+    st.mixed = mixed;
     taskEXIT_CRITICAL();
 }
 
 void upd_run_alive(int who)
 {
     turns[who]++;
+}
+
+int upd_run_off_wait(unsigned ms)
+{
+    switching_off = 1;
+    while (upd_working() && ms) {
+        unsigned n = ms < 10 ? ms : 10;
+
+        vTaskDelay(pdMS_TO_TICKS(n));
+        ms -= n;
+    }
+    return !upd_working();
 }
 
 void upd_run_leaving(void)

@@ -81,9 +81,19 @@ static long cut_at = -1;                /* the power goes at this write: it and 
 static long fail_one = -1;              /* this write alone fails */
 static long reads, fail_read = -1;      /* sd_read calls so far; this read alone fails */
 
+/* the sector fail_read met stays unreadable until no_faults()/power_on():
+ * the update's second try meets it too; 0 none. Only with @bad_stays. */
+static int bad_stays;
+static uint32_t bad_sector;
+
 int sd_read(uint32_t sector, uint32_t count, void *buffer)
 {
-    if (reads++ == fail_read)
+    if (reads++ == fail_read) {
+        if (bad_stays)
+            bad_sector = sector;
+        return E_CARD;
+    }
+    if (bad_sector && bad_sector >= sector && bad_sector < sector + count)
         return E_CARD;
     if (!image || (uint64_t)(sector + count) * 512 > (uint64_t)image_size)
         return E_CARD;
@@ -164,6 +174,7 @@ static uint32_t free_now(void)
 static void power_on(void)
 {
     cut_at = fail_one = fail_read = -1;
+    bad_sector = 0;
     cache_valid = 0;
     dirty = 0;
     hint = 2;
@@ -218,6 +229,11 @@ static const char *const paths[FILES] = {
 static const char *const kept[FILES] = {
     "IC-705/APP.PBI", "IC-705/FPGATEST.PBI", "IC-705/DSPPROG.PBI", "IC-705/APPS/XARA.PBI",
 };
+
+static int exists(const char *path)
+{
+    return there(path) == 1;
+}
 
 struct rel {
     int n;                              /* files: the first n of paths[] */

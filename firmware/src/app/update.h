@@ -100,6 +100,17 @@ int upd_init(const struct upd_io *io, const uint8_t *keys32, int nkeys, uint32_t
  * (update_cmd.c) share the one planner, so neither starts over the other. */
 int upd_in_use(void);
 
+/* A job of the update runs in a task of its own while the remote task waits
+ * (upd_run.c, update_cmd.c say so): it may be in the middle of a card write,
+ * so nobody else writes the card (main.c app_switch_off). */
+void upd_set_working(int on);
+int upd_working(void);
+
+/* 1 if a cut update was undone without a word of what the files were
+ * (neither KEPT.TXT nor an earlier manifest), so that an app or a map of the
+ * new version may be left: until the next install or way back. */
+int upd_mixed(void);
+
 /* 1 once an install or a way back is done and the restart is due: the
  * program running is not the card's any more. */
 int upd_card_changed(void);
@@ -151,7 +162,8 @@ int upd_rollback(void);
  * online (card only), so the loader that starts APP.BIN is unchanged. */
 
 /* 1 if a core install is on trial (TRIAL.TXT on the card and no cut
- * swap/rollback to mend first): only looks, needs no library. */
+ * swap/rollback to mend first), UPD_E_CARD if that could not be read: only
+ * looks, needs no library. */
 int upd_trial_needed(void);
 /* At start, when a trial is pending. TRYCOUNT.TXT counts the starts in a
  * row that did not end well: this start is written down as one, and

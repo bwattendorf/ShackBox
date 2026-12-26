@@ -2221,6 +2221,7 @@ enum str_id {
     STR_UPD_H_MENDED,
     STR_UPD_H_START_ERR,
     STR_UPD_H_TRIAL_ERR,
+    STR_UPD_H_MIXED,
     STR_UPD_H_CHECKED,
     STR_UPD_N_NO_WIFI,
     STR_UPD_N_BUSY,
@@ -3277,7 +3278,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2385
+#define STR_N_BASE 2386
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5496,6 +5497,7 @@ enum str_id {
 #define STR_UPD_H_MENDED_EN "This start mended a cut update: the old version runs"
 #define STR_UPD_H_START_ERR_EN "A cut update could not be mended (%d): copy the card"
 #define STR_UPD_H_TRIAL_ERR_EN "This version kept failing; the old one could not be put back (%d)"
+#define STR_UPD_H_MIXED_EN "The cut update may have left a newer app or map: INSTALL again"
 #define STR_UPD_H_CHECKED_EN "Every file is checked against the signed manifest before install"
 #define STR_UPD_N_NO_WIFI_EN "Wi-Fi is not joined"
 #define STR_UPD_N_BUSY_EN "the Wi-Fi link is in use by another page"
@@ -8765,6 +8767,7 @@ static const char *const lang_key_names[STR_N] = {
     "UPD_H_MENDED",
     "UPD_H_START_ERR",
     "UPD_H_TRIAL_ERR",
+    "UPD_H_MIXED",
     "UPD_H_CHECKED",
     "UPD_N_NO_WIFI",
     "UPD_N_BUSY",

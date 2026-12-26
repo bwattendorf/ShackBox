@@ -542,9 +542,14 @@ RAM_MARGIN := 32768
 # (the radio) calls by pointer: radio_tx_check and radio_tx_dv at a key-up,
 # Terminal's radio_net_poll and radio_net_ptt, an AUDIO mode's samples, a
 # code plug channel's left(), its color code sent and those decoded. The
-# settings saved (the remote and power tasks) call settings_card: to_card()
+# settings saved (the remote and power tasks) call settings_card: to_card().
+# Every call through a pointer, in every task, is in tools/stack_calls.txt (one
+# that is not fails the build): the remote task's card_ready and card_poll were
+# in no list, and the online update's planner, built on their stack, overflowed
+# it (2026-12-25). LVGL's text box puts a text in itself once more at most
+# (insert_handler)
 DSP_VIA := menu_ui_tx_missing,cp_tune_sends,cp_tune_sends_cc,left,dvf_dmr_codes,nt_poll,ptt_edge,vmem_up32,vmem_send_pcm
-STACK_CHECK := --all . 2048 --via dig_task=cw_text --via dsp_task=$(DSP_VIA) --via remote_task=to_card --via power_task=to_card --deep refr_obj=16,value=33
+STACK_CHECK := --all . 2048 --via dig_task=cw_text --via dsp_task=$(DSP_VIA) --via remote_task=to_card --via power_task=to_card --calls ../tools/stack_calls.txt --deep refr_obj=16,value=33,insert_handler=2
 # the web pages APP.BIN must serve whole (tools/web_gz.py check; their .gz below)
 WEB_GZ_CHECK := web_page=wifi/web_page.html hotspot_page=wifi/hotspot_page.html bbs_page=wifi/bbs_page.html \
                 kbd_page=wifi/kbd_page.html \

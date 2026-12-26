@@ -1,0 +1,339 @@
+# The calls through a pointer in APP.BIN, for tools/stack_depth.py --calls
+# (its head says how to read this). A function that a task reaches and that
+# calls through a register must be here: the build says which one is not.
+# Name what the pointer can hold; who sets it is said where that is not plain.
+
+# Events sent by an event's callback, and Rust's texts made of texts.
+nest 3
+
+# ------------------------------------------------------- in every task
+fat.c:walk: fat.c:match each_entry              # a folder's entries
+each_entry: =fat_dir:2 =sdp_each:2
+settings_save: to_card                          # settings_card (cp_tune.c)
+settings_copy_save: to_card
+settings_update: =settings_update:1
+log_card.c:step: -                              # log_card_stamp: nobody sets it in APP.BIN
+rec.c:save_done: save_ended                     # a recording's source (rec.h): the replay
+rec_save: save_ended
+rec.c:save_turn: save_take save_ended
+__aeabi_uidiv: -                                # a jump into the division's own steps
+__udivmodsi4: -
+# Rust's texts: a value's own writer, then the bytes to where they go
+~4core3fmt5write*: ~3fmt
+~8DebugSet*: ~3fmt
+~9DebugList*: ~3fmt
+~10PadAdapter*: *9write_str *10write_char
+~5DebugEL_Bx_3fmt*: ~5Debug3fmt
+~9Formatter: *9write_str *10write_char
+~fmtcNtB5_7Display3fmt: *9write_str *10write_char
+
+# ------------------------------------------------------- the remote task
+remote_task: card_ready card_poll               # remote_task_extend, remote_task_poll
+# the commands (remote.h struct remote_command) and the links
+remote_poll: %commands %common %ui_commands %usb_link %netcon_link %web_links %config
+remote_open: %usb_link %netcon_link %web_links
+remote_read: %usb_link %netcon_link %web_links
+remote_send: %usb_link %netcon_link %web_links
+:say: %usb_link %netcon_link %web_links
+remote_event: event
+cmd_info: %config
+remote_task.c:info: main.c:info
+lang_card.c:read_file: to_lang to_head to_font
+cmd_boot: %config
+cmd_go: -                                       # another program
+boot_again: -                                   # start.S's copy: never back
+usb_poll: usb_audio.c:pull
+civ.c:reply: to_pc
+card_check_run: read_sector
+band_cmd: radio_ui_band_named radio_can_tune
+app_cmd_parse: radio_mode_ok radio_can_tune no_key
+bbs_card_load: put_loaded
+stn_card.c:file_turn: use_stations bin_part
+stn_card.c:lines: stations_line csv_line
+rptdir.c:give: rptdir_file.c:one_line
+rptdir_tune: radio_can_tune
+scanner.c:line_end: radio_can_tune
+~5chirp: ~8chirp_if6covers
+~8chirp_if6covers: radio_can_tune
+~4pota8parkfile: park_read
+~8codeplug6reader: cp_read
+stn_look.c:better: name_rank pos_rank
+
+# ---------------------------------------------- the update's jobs (updnet)
+update.c:battery_ok: %net_io %card_io
+update.c:transmitting: %net_io %card_io
+update.c:run: %net_io %card_io
+upd_check: %net_io %card_io
+upd_install: %net_io %card_io
+upd_recover: %net_io %card_io
+update.c:go_back: %net_io %card_io sbx_upd_rollback_in sbx_upd_trial_rollback_in
+upd_net.c:get: ms_now nap
+upd_net_read: ms_now nap
+
+# ------------------------------------------------------- the radio (dsp)
+radio_poll: menu_ui_tx_missing cp_tune_sends cp_tune_sends_cc dvf_dmr_codes left nt_poll ptt_edge
+radio_tx_possible: menu_ui_tx_missing
+cp_id_now: cp_tune_sends
+radio.c:cp_poll: left cp_tune_sends_cc dvf_dmr_codes
+gen_tx_poll: %*_mode
+gen_tx.c:finish: %*_mode
+vmem_send.c:push: vmem_send_pcm
+pskrep_step: lend give_back
+pr_return: give_back
+scope_poll: audio_sample audio_right probe_sample rds_sample link_sample on_sample
+call_rx.c:message: voc_cmd.c:frame_in
+flash_wait_id: %ops
+
+# ------------------------------------------------------------ the decoders
+aprs_task: %hook
+aprs_rx.c:frame_in: %hook
+~4aprsNtB2_4Aprs: ~sbx_aprs_rx_samples
+~sbx_aprs_rx_samples: aprs_rx.c:frame_in
+~4aprs4ax25: ~SliceWriter
+bbs_cmd_begin: %store
+bbs_cmd_input: %store
+bbs_cmd.c:find: %store
+~2cw7decoder: ~5cw_if
+~2cw7matched: ~5cw_if
+~5cw_if: cw_text
+~5audio: push12k                                # sbx_audio_add (ft8_rx.c)
+~3ft82rx: ~3ft82rx ~3ft83ft4                    # each mode's tones and data places
+
+# ------------------------------------------------------------ the hotspot
+hotspot_task: voc_cmd.c:frame_in                # an echoed frame (call_rx_frame)
+hs_net.c:call_begin: %net_hooks
+hs_net.c:call_end: %net_hooks
+hs_net_play: %net_hooks voc_cmd.c:frame_in
+hs_air_begin: %air_ops xc_take
+hs_air_init: %air_ops vPortFree
+hs_air_poll: %air_ops
+xc_give_back: vPortFree
+nt_tx.c:dmrd: nt_send
+nt_tx.c:dsvt_voice: nt_send
+nt_tx.c:m17_packet: nt_send
+nt_tx_frame: nt_send
+nt_tx.c:ysfd: nt_send
+udp_peer_poll: rx_in
+
+# ------------------------------------------------------------ the voc task
+link_run: %dv_m17 %dv_dmr %dv_p25 %dv_ysf %dv_nxdn48 %dv_nxdn96 %dv_dstar %dv_gen voc_ticks xc_tick
+voc_task: %dv_m17 %dv_dmr %dv_p25 %dv_ysf %dv_nxdn48 %dv_nxdn96 %dv_dstar %dv_gen voc_ticks xc_tick
+voc_tx_start: %*_mode
+voc_tx_sample: %*_mode
+voc_tx_stop: %*_mode
+voc_bench: voc_ticks
+# the decoded bits, and the frames of voice (dv_voice)
+dstar_demod_samples: on_bit
+dmr_demod.c:burst: on_burst
+m17_demod_samples: on_symbol
+m17_demod.c:frame_out: on_symbol
+p25_demod_samples: on_dibit
+nxdn_rx_samples: nxdn.c:on_frame
+on_bit: voice_in pic_tap
+on_burst: voice_in
+on_symbol: voice_in
+nxdn.c:on_frame: voice_in
+ysf.c:voice: voice_in
+p25.c:voice: voice_in
+voice_in: air_xc
+dstar.c:call_begin: pic_tap
+dstar.c:call_end: pic_tap
+dstar.c:take_header: pic_tap
+dstar_tx_start: dv_send_ur
+txmod_sample: next_symbol
+dv_feed_step: feed_take
+hs_air_take: air_xc
+hs_xc_air: %xc_env
+hs_xslot_start: %xc_env
+hs_xslot_stop: %xc_env
+hs_xslot_frame: %xc_env
+hs_xtap_event: tap_put %xc_env
+hs_xcode.c:tap_fail: tap_put
+m17.c:call_begin: rf_tap
+m17.c:call_end: rf_tap
+m17.c:post_text: rf_tap
+dv_call_begin: rf_tap
+dv_call_end: rf_tap
+dv_call_ids: rf_tap
+dv_call_text: rf_tap
+
+# --------------------------------------------------------------- Wi-Fi
+_SlDrvAsyncEventGenericHandler*: %RxMsgClassLUT
+_SlNonOsHandleSpawnTask: _SlDrvMsgReadSpawnCtx
+tiDriverSpawnCallback: _SlDrvMsgReadSpawnCtx
+_SlDeviceHandleAsync_InitComplete: -
+_SlNetAppHandleAsync_PingResponse: -
+irq_poll: _SlDrvRxIrqHandler
+web_ptt_config: nwp_random
+web_ptt_hello: nwp_random
+web_reads: ui_remote_input web_json
+tci.c:meter: %ops
+tci.c:state: %ops
+tci_input: %ops
+tci_poll: %ops
+
+# ------------------------------------------- the screen (gui): its pages
+fd_net_poll: %io &fd_net_poll
+fd_net_start: %io
+fd_net.c:keep_last: %io
+fd_net.c:send_cb: %io
+~5fdnet4wire: ~8fdnet_if
+~8fdnet_if: fd_net.c:send_cb
+scan.c:advance: radio_mode_ok
+scan.c:next_mem: memory_get
+scan_start: memory_get radio_mode_ok
+scanner_list_from_mem: memory_get
+voice_set_next_filter: -
+stn_sending: stn_own_sending
+stn_pick_open: =stn_touch:3 text_pick
+stn_ui_open: stn_heard_fill
+ui_layout_update: radio_ui.c:get
+layout.c:on_tap: radio_ui.c:act
+on_softkey: radio_ui.c:act
+on_softkey_hold: radio_ui.c:act
+radio_ui_input: %key_fn
+preset_tune: %radio_if
+web_kbd_run: kb_key entry_key
+wspr_ui_dial: row_mc row_seq
+# what a small window says when touched, closed or typed in
+ui_popup_close: =ui_popup_push:6 =ui_popup_open:6 closed
+entry.c:show: =ui_entry_watch:1
+entry.c:press: =ui_entry_open:5
+ui_multi_popup_turn: multi_adjust
+ui_span_popup_turn: %cbs
+on_band: %cbs
+on_finp: %cbs
+on_full: %cbs
+on_kp: %cbs
+on_preset: %cbs
+span_popup.c:on_mode: %cbs
+scope.c:on_mode: scope_mode_tapped
+scope.c:on_auto: scope_auto_tapped
+scope.c:on_grid: scope_grid_tapped
+scope.c:on_spot: aid_spot_tapped
+scope.c:on_view: scope_view_tapped
+on_tile: ts_chosen preset_chosen shape_touched filter_chosen mode_chosen func_tapped scope_set_view
+level_box.c:on_tap: knob_tapped
+softkeys.c:on_click: =ui_softkeys_create:3 =ui_softkeys_create_right:4
+softkeys.c:on_long: =ui_softkeys_hold:3
+on_ask: =ask:3 fpga_restart
+# a page's way out, to the page before it
+on_return: menu_ui.c:close_all menu_ui.c:go_back wiz_open log_view scout_map
+on_key: menu_ui.c:close_all menu_ui.c:go_back
+log_ui.c:on_view: log_view
+on_map: scout_map
+on_memo: menu_ui.c:close_all menu_ui.c:go_back
+emg_ui.c:cancel: menu_ui.c:close_all menu_ui.c:go_back
+memory_ui.c:tune_to: menu_ui.c:close_all menu_ui.c:go_back
+dvmem_ui.c:use: menu_ui.c:close_all menu_ui.c:go_back
+
+# ------------------------------------------------- the screen (gui): LVGL
+# An event's callbacks by what sends it: any change of an object can tell of
+# a deletion or a value; only a touch clicks, only a keyboard is ready, only
+# a drawing draws, and a display is told of what is to be drawn again.
+lv_event_send*: =lv_obj_add_event_cb:2/LV_EVENT_DELETE =lv_obj_add_event_cb:2/LV_EVENT_VALUE_CHANGED
+    label_event_cb lv_keyboard_def_event_cb
+lv_indev_read_timer_cb/lv_event_send: =lv_obj_add_event_cb:2 label_event_cb lv_keyboard_def_event_cb
+lv_keyboard_def_event_cb/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_READY
+    =lv_obj_add_event_cb:2/LV_EVENT_CANCEL =lv_obj_add_event_cb:2/LV_EVENT_DELETE label_event_cb
+web_kbd_lv_poll/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_READY =lv_obj_add_event_cb:2/LV_EVENT_CANCEL
+    =lv_obj_add_event_cb:2/LV_EVENT_DELETE label_event_cb lv_keyboard_def_event_cb
+lv_display_send_event/lv_event_send: disp_event_cb
+refr_obj/lv_event_send: =lv_obj_add_event_cb:2/LV_EVENT_DRAW
+# two small windows made by another task than gui: a box and a text, no
+# picture, with no callback of their own (the radio's dv_send_badge, a command's menu_ui_note)
+dv_send_badge/lv_event_send: -
+dv_send_badge/image_decoder_get_info: -
+dv_send_badge/lv_obj_event_base: lv_obj_event lv_label_event
+dv_send_badge/lv_obj_construct: lv_obj_constructor lv_label_constructor
+dv_send_badge/lv_obj_destruct: lv_obj_destructor lv_label_destructor
+menu_ui_note_in/lv_event_send: -
+menu_ui_note_in/image_decoder_get_info: -
+menu_ui_note_in/lv_obj_event_base: lv_obj_event lv_label_event
+menu_ui_note_in/lv_obj_construct: lv_obj_constructor lv_label_constructor
+menu_ui_note_in/lv_obj_destruct: lv_obj_destructor lv_label_destructor
+# the kinds of object ShackBox makes; LVGL's others are linked but not made
+lv_obj_event_base*: %lv_obj_class %lv_canvas_class %lv_bar_class %lv_button_class %lv_textarea_class %lv_label_class
+    %lv_buttonmatrix_class %lv_keyboard_class %lv_dropdown_class %lv_dropdownlist_class %lv_image_class
+lv_obj_construct*: %lv_obj_class %lv_canvas_class %lv_bar_class %lv_button_class %lv_textarea_class %lv_label_class
+    %lv_buttonmatrix_class %lv_keyboard_class %lv_dropdown_class %lv_dropdownlist_class %lv_image_class
+lv_obj_destruct*: %lv_obj_class %lv_canvas_class %lv_bar_class %lv_button_class %lv_textarea_class %lv_label_class
+    %lv_buttonmatrix_class %lv_keyboard_class %lv_dropdown_class %lv_dropdownlist_class %lv_image_class
+absent: lv_switch_create lv_slider_create lv_menu_create lv_line_create lv_led_create lv_tabview_create
+    lv_win_create lv_calendar_create lv_chart_create lv_table_create lv_spinner_create lv_roller_create
+    lv_scale_create lv_tileview_create lv_arc_create lv_checkbox_create lv_spinbox_create lv_list_create
+    lv_msgbox_create lv_span_create lv_spangroup_create lv_animimg_create lv_imagebutton_create
+lv_anim_start*: ~_anim ~anim_path
+anim_timer: ~_anim ~anim_path set_y_anim set_x_anim scr_load_anim_start scr_anim_completed
+    scroll_end_cb set_ofs_x_anim set_ofs_y_anim
+remove_anim: -
+remove_concurrent_anims: ~anim_path
+lv_timer_handler: =lv_timer_create:1 lv_display_refr_timer lv_indev_read_timer_cb anim_timer lv_async_timer_cb
+lv_async_timer_cb: =lv_async_call:1 lv_obj_delete_async_cb
+lv_timer_create: -                              # a function told of a new timer: none here
+lv_timer_enable: -
+lv_timer_reset: now_ms
+lv_timer_resume: -
+lv_tick_get: now_ms
+lv_tick_elaps: now_ms
+lv_indev_read: read_pointer
+lv_display_create: theme_apply now_ms
+apply_theme: theme_apply
+lv_group_focus_next: lv_ll_get_next lv_ll_get_head
+lv_group_focus_prev: lv_ll_get_prev lv_ll_get_tail
+focus_next_core: lv_ll_get_next lv_ll_get_head lv_ll_get_prev lv_ll_get_tail
+lv_group_focus_obj: -                           # no group has a callback of its own
+lv_layout_apply: flex_update grid_update
+flex_update: &flex_update
+find_track_end: &find_track_end &flex_update
+lv_ll_clear_custom: -
+refr_area_part: flush
+wait_for_flushing: -
+# drawing
+# (a widget draws when told to, below refr_obj or refr_area_part only)
+lv_draw_dispatch_layer: -
+refr_obj/lv_draw_dispatch_layer: dispatch
+refr_area_part/lv_draw_dispatch_layer: dispatch
+absent: lv_canvas_init_layer lv_canvas_finish_layer lv_snapshot_take
+lv_draw_finalize_task_creation: evaluate
+img_decode_and_draw: img_draw_core
+lv_draw_label_iterate_characters: draw_letter_cb lv_text_encoded_get_char_id ~lv_text_utf8
+lv_draw_sw_box_shadow: -
+lv_draw_sw_mask_apply: lv_draw_mask_angle lv_draw_mask_radius lv_draw_mask_line
+lv_obj_style_apply_color_filter: dark_color_filter_cb grey_filter_cb
+draw_indic: lv_area_get_height lv_area_get_width
+lv_font_get_glyph_dsc: ~_fmt_txt
+lv_font_get_glyph_bitmap: ~_fmt_txt
+lv_font_glyph_release_draw_data: -
+~lv_draw_buf_: &lv_draw_buf_init_handlers
+_calculate_draw_buf_size: &lv_draw_buf_init_handlers
+# texts
+~lv_label_: ~lv_text_utf8
+~lv_textarea_: ~lv_text_utf8
+lv_roller_event: ~lv_text_utf8
+pwd_char_hider: ~lv_text_utf8
+refr_cursor_area: ~lv_text_utf8
+lv_vsnprintf_inner: _out_buffer _out_null
+_ntoa_format: _out_buffer _out_null
+lv_utils_bsearch: -
+# pictures: their readers, the store of those read, the files
+image_decoder_get_info: decoder_info lv_bin_decoder_info
+lv_image_decoder_open: decoder_open lv_bin_decoder_open
+lv_image_decoder_get_area: decoder_get_area lv_bin_decoder_get_area
+lv_image_decoder_close: decoder_close lv_bin_decoder_close
+~jd_: input_func
+bitext: input_func
+huffext: input_func
+~lv_cache_: %lv_cache_class_* ~cache_compare_cb ~cache_free_cb
+cache_add_internal_no_lock: %lv_cache_class_* ~cache_free_cb
+cache_evict_one_internal_no_lock: %lv_cache_class_* ~cache_free_cb
+add_cb: ~cache_free_cb
+get_cb: ~cache_free_cb
+remove_cb: ~cache_free_cb
+drop_cb: ~cache_free_cb
+drop_all_cb: ~cache_free_cb
+destroy_cb: ~cache_free_cb
+reserve_cond_cb: ~cache_free_cb
+lv_rb_find: ~compare_cb
+lv_rb_insert: ~compare_cb
+~lv_fs_: -                                      # no drive is given to LVGL

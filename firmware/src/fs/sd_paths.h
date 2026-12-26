@@ -263,6 +263,7 @@
 #define SDP_UPD_PREV    "PREVIOUS.TXT"  /* ... the release kept to go back to */
 #define SDP_UPD_TRIAL   "TRIAL.TXT"     /* ... a core install on trial (H1): the new build must start well */
 #define SDP_UPD_TRYCNT  "TRYCOUNT.TXT"  /* ... the trial's starts in a row that did not end well (one ASCII digit) */
+#define SDP_UPD_MIXED   "MIXED.TXT"     /* ... a cut update undone, but a file of the new version may be left */
 #define SDP_UPD_KEPT    "KEPT.TXT"      /* ... what the files were that the last install replaced: the way back */
 #define SDP_D_LANG      "LANG"          /* \SHACKBOX\LANG: language packs an update may bring (docs/UPDATE_MANIFEST.md) */
 #define SDP_D_UPD_IN    "IN"            /* ... \SHACKBOX\UPDATE\IN: a release copied in, for the console's test */

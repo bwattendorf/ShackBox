@@ -61,14 +61,22 @@ static void stamp(uint16_t *date, uint16_t *time)
 
 /* ------------------------------------------------------------- the card */
 
+/* The card itself failed: not a logical refusal (full, no such file ...).
+ * "Could not be read" is never "is not there": whoever decides by what is
+ * on the card stops on one, and the next start looks again. */
+static int card_error(int r)
+{
+    return r < 0 && r != E_FULL && r != E_DIRFULL && r != E_NOFILE && r != E_UNUSABLE && r != E_TOOBIG &&
+           r != E_NOMEM && r != E_EMPTY;
+}
+
 static int note(int r)
 {
     if (r) {
         u.card_err = r;
         /* a write that failed may have left a chain no entry points at;
-         * the logical refusals (full, no such file ...) leave none */
-        if (r != E_FULL && r != E_DIRFULL && r != E_NOFILE && r != E_UNUSABLE && r != E_TOOBIG &&
-            r != E_NOMEM && r != E_EMPTY)
+         * the logical refusals leave none */
+        if (card_error(r))
             u.leaky = 1;
     }
     return r;
@@ -126,23 +134,46 @@ static int resolve(const char *path, int make, uint32_t *dir, char *name)
     return 0;
 }
 
-static int find(const char *path, uint32_t *cluster, uint32_t *size)
+/* @at: the file's date and time (fat_find_stamp), or 0. Each read here and
+ * below is tried twice: a card's passing error is no reason to stop. */
+static int find_at(const char *path, uint32_t *cluster, uint32_t *size, uint32_t *at)
 {
     char name[13];
     uint32_t dir;
-    int r = resolve(path, 0, &dir, name);
+    int r = 0;
 
-    return r ? r : fat_find_in(dir, name, 0, cluster, size);
+    for (int i = 0; i < 2; i++) {
+        if (!(r = resolve(path, 0, &dir, name)))
+            r = fat_find_stamp(dir, name, 0, cluster, size, at);
+        if (!card_error(r))
+            break;
+    }
+    return r;
 }
 
-static int exists(const char *path)
+static int find(const char *path, uint32_t *cluster, uint32_t *size)
+{
+    return find_at(path, cluster, size, 0);
+}
+
+/* 1 there, 0 not, < 0 the card's error: not known */
+static int there(const char *path)
 {
     uint32_t c, s;
+    int r = find(path, &c, &s);
 
-    return find(path, &c, &s) == 0;
+    return r == E_NOFILE ? 0 : r ? r : 1;
 }
 
-/* a small file (a manifest) into @dest: its length, or < 0 */
+static int read_at(struct fat_reader *rd, uint32_t off, uint8_t *dest, uint32_t n)
+{
+    int r = fat_read_at(rd, off, dest, n);
+
+    return card_error(r) ? fat_read_at(rd, off, dest, n) : r;
+}
+
+/* a small file (a manifest) into @dest: its length; E_NOFILE, E_TOOBIG (its
+ * size is no manifest's), or the card's error (card_error) */
 static int read_small(const char *path, uint8_t *dest, uint32_t room)
 {
     uint32_t c, size;
@@ -152,9 +183,10 @@ static int read_small(const char *path, uint8_t *dest, uint32_t room)
         return r;
     if (!size || size > room || size > UPD_MANIFEST_MAX)
         return E_TOOBIG;
-    if ((r = fat_load(c, size, dest, room)))
-        return r;
-    return (int)size;
+    r = fat_load(c, size, dest, room);
+    if (card_error(r))
+        r = fat_load(c, size, dest, room);
+    return r ? r : (int)size;
 }
 
 /* the chunk streamed at a time: whole clusters of the buffer */
@@ -415,7 +447,8 @@ static int unmark_busy(void)
 }
 
 /* The trial's starts in a row that have not ended well (H1), one ASCII
- * digit in TRYCOUNT.TXT; 0 when the file is missing or junk. Reads into
+ * digit in TRYCOUNT.TXT; 0 when the file is missing or junk, < 0 when it
+ * could not be read. Reads into
  * u.buf (fat_load reads whole sectors, so the buffer must be at least one). */
 static int trial_count_read(void)
 {
@@ -424,28 +457,56 @@ static int trial_count_read(void)
 
     bookkeeping_path(p, sizeof p, SDP_UPD_TRYCNT);
     r = read_small(p, u.buf, u.buf_room);
+    if (card_error(r))
+        return note(r);
     if (r < 1 || u.buf[0] < '0' || u.buf[0] > '9')
         return 0;
     return u.buf[0] - '0';
 }
 
-static int trial_count_write(int n)
+/* a file of one character */
+static int small_write(const char *path, char what)
 {
-    char p[UPD_PATH], name[13];
+    char name[13];
     uint32_t dir;
     uint16_t date, time;
-    uint8_t c;
+    uint8_t c = (uint8_t)what;
+    int r;
 
-    if (n < 0)
-        n = 0;
-    if (n > 9)
-        n = 9;
-    c = (uint8_t)('0' + n);
-    bookkeeping_path(p, sizeof p, SDP_UPD_TRYCNT);
     stamp(&date, &time);
-    if (note(resolve(p, 1, &dir, name)))
-        return UPD_E_CARD;
-    return note(done_(fat_write(dir, name, &c, 1, date, time)));
+    if ((r = resolve(path, 1, &dir, name)))
+        return r;
+    return done_(fat_write(dir, name, &c, 1, date, time));
+}
+
+static int trial_count_write(int n)
+{
+    char p[UPD_PATH];
+
+    bookkeeping_path(p, sizeof p, SDP_UPD_TRYCNT);
+    return note(small_write(p, (char)('0' + (n < 0 ? 0 : n > 9 ? 9 : n))));
+}
+
+/* MIXED.TXT: a cut update was undone, but nothing on the card said what
+ * the files were, and one of the new version may be left. Until the next
+ * install or way back that works; the page says it. */
+static void mixed_mark(int on)
+{
+    char p[UPD_PATH];
+
+    bookkeeping_path(p, sizeof p, SDP_UPD_MIXED);
+    if (on)
+        note(small_write(p, '1'));
+    else
+        delete_path(p);
+}
+
+int upd_mixed(void)
+{
+    char p[UPD_PATH];
+
+    bookkeeping_path(p, sizeof p, SDP_UPD_MIXED);
+    return there(p) == 1;
 }
 
 static int download(const struct sbx_upd_action *a)
@@ -525,7 +586,7 @@ static int verify_file(const struct sbx_upd_action *a)
     for (uint32_t off = 0; off < size; off += chunk) {
         uint32_t n = size - off < chunk ? size - off : chunk;
 
-        if ((r = note(fat_read_at(&rd, off, u.buf, n))))
+        if ((r = note(read_at(&rd, off, u.buf, n))))
             return sbx_upd_verify_failed_in(u.plan);
         sbx_upd_verify_data_in(u.plan, u.buf, n);
         if (!sbx_upd_is_verifying_in(u.plan))   /* too long: a mismatch already */
@@ -556,7 +617,7 @@ static int hash_file(const struct sbx_upd_action *a)
     for (uint32_t off = 0; off < size; off += chunk) {
         uint32_t n = size - off < chunk ? size - off : chunk;
 
-        if (note(fat_read_at(&rd, off, u.buf, n)))
+        if (note(read_at(&rd, off, u.buf, n)))
             return sbx_upd_verify_failed_in(u.plan);
         sbx_upd_verify_data_in(u.plan, u.buf, n);
     }
@@ -566,13 +627,9 @@ static int hash_file(const struct sbx_upd_action *a)
 /* Did the update write the file at @path itself (MARK_DATE, MARK_TIME)? */
 static int whose_file(const struct sbx_upd_action *a)
 {
-    char name[13];
-    uint32_t dir, c, size, at;
-    int r = resolve(a->path, 0, &dir, name);
+    uint32_t c, size, at;
 
-    if (!r)
-        r = fat_find_stamp(dir, name, 0, &c, &size, &at);
-    if (note(r))
+    if (note(find_at(a->path, &c, &size, &at)))
         return sbx_upd_verify_failed_in(u.plan);
     return sbx_upd_done_in(u.plan, at == ((uint32_t)MARK_DATE << 16 | MARK_TIME));
 }
@@ -623,7 +680,7 @@ static int act(const struct sbx_upd_action *a)
     case SBX_UPD_DELETE:
         return note(delete_path(a->path)) == 0;
     case SBX_UPD_EXISTS:
-        return exists(a->path);
+        return there(a->path) == 1;
     case SBX_UPD_COPY:
         return note(copy_file(a->path, a->path2)) == 0;
     case SBX_UPD_RENAME:
@@ -636,7 +693,7 @@ static int act(const struct sbx_upd_action *a)
             }
         }
         r = move(a->path, a->path2);
-        if (r == E_NOFILE && !exists(a->path))
+        if (r == E_NOFILE && !there(a->path))
             return a->kind == SBX_UPD_MOVE_IF;
         return note(r) == 0;
     case SBX_UPD_SAVE_PENDING:
@@ -752,6 +809,18 @@ int upd_card_changed(void)
     return changed;
 }
 
+static volatile int working;
+
+void upd_set_working(int on)
+{
+    working = on;
+}
+
+int upd_working(void)
+{
+    return working;
+}
+
 int upd_in_use(void)
 {
     return u.ready;
@@ -777,18 +846,30 @@ static void upd_forget(void)
     u.offered = u.got = 0;
 }
 
+/* 1 yes, 0 no, < 0 not known (the card's error) */
 static int need_recovery(void)
 {
     char p[UPD_PATH];
+    int r;
 
     busy_path(p, sizeof p);
-    if (exists(p))
-        return 1;
+    if ((r = there(p)))
+        return r;
     bookkeeping_path(p, sizeof p, SDP_UPD_DL);
-    if (exists(p))
-        return 1;
+    if ((r = there(p)))
+        return r;
     bookkeeping_path(p, sizeof p, SDP_UPD_PENDING);
-    return exists(p);
+    return there(p);
+}
+
+/* 0 the card is in order, else what a job answers instead of starting */
+static int not_in_order(void)
+{
+    int r = need_recovery();
+
+    if (r < 0)
+        note(r);
+    return !r ? 0 : r < 0 ? UPD_E_CARD : UPD_E_RECOVER;
 }
 
 int upd_recovery_needed(void)
@@ -800,14 +881,14 @@ int upd_check(uint32_t now_s)
 {
     char p[UPD_PATH];
     uint32_t len = 0;
-    int il, v;
+    int il, r, v;
 
     if (!u.ready)
         return UPD_E_ARG;
     if (sbx_upd_state_in(u.plan) == 2)
         return -1;                      /* busy */
-    if (need_recovery())
-        return UPD_E_RECOVER;
+    if ((r = not_in_order()))
+        return r;
     u.offered = u.got = 0;
     if (u.io->fetch_manifest(u.io->ctx, u.mf, UPD_MANIFEST_MAX, &len) || !len || len > UPD_MANIFEST_MAX)
         return UPD_E_FETCH;
@@ -980,6 +1061,7 @@ int upd_install(int consent)
     u.offered = 0;
     if (st == 4) {
         changed = 1;
+        mixed_mark(0);
         log_write(LOG_INFO, TAG, "installed; restarting");
         if (u.restart_asked && u.io->restart)
             u.io->restart(u.io->ctx);
@@ -988,15 +1070,20 @@ int upd_install(int consent)
     return UPD_E_FAILED;
 }
 
-/* the card's KEPT.TXT to the planner, by way of u.prev */
-static void give_kept(void)
+/* the card's KEPT.TXT to the planner, by way of u.prev; the card's error
+ * if it could not be read */
+static int give_kept(void)
 {
     char p[UPD_PATH];
     int n;
 
     bookkeeping_path(p, sizeof p, SDP_UPD_KEPT);
-    if ((n = read_small(p, u.prev, UPD_MANIFEST_MAX)) > 0)
+    n = read_small(p, u.prev, UPD_MANIFEST_MAX);
+    if (card_error(n))
+        return n;
+    if (n > 0)
         sbx_upd_set_kept_in(u.plan, u.prev, (uint32_t)n);
+    return 0;
 }
 
 /* @trial: by itself, not the operator's GO BACK */
@@ -1007,15 +1094,20 @@ static int go_back(int trial)
 
     if (!u.ready)
         return UPD_E_ARG;
-    if (need_recovery())
-        return UPD_E_RECOVER;
+    if ((r = not_in_order()))
+        return r;
     bookkeeping_path(ip, sizeof ip, SDP_UPD_INSTALL);
     bookkeeping_path(pp, sizeof pp, SDP_UPD_PREV);
-    if ((il = read_small(ip, u.inst, UPD_MANIFEST_MAX)) <= 0)
-        return -8;
-    give_kept();
+    il = read_small(ip, u.inst, UPD_MANIFEST_MAX);
+    r = card_error(il) ? il : give_kept();
     /* none after a radio's first online update: KEPT.TXT is enough */
-    pl = read_small(pp, u.prev, UPD_MANIFEST_MAX);
+    pl = r ? 0 : read_small(pp, u.prev, UPD_MANIFEST_MAX);
+    if (r || card_error(pl)) {
+        note(r ? r : pl);
+        return UPD_E_CARD;              /* not read: nothing decided, nothing changed */
+    }
+    if (il <= 0)
+        return -8;
     u.card_err = 0;
     u.leaky = 0;
     r = (trial ? sbx_upd_trial_rollback_in : sbx_upd_rollback_in)(
@@ -1041,6 +1133,7 @@ static int go_back(int trial)
     unmark_busy();
     if (st == 4) {
         changed = 1;
+        mixed_mark(0);
         if (u.restart_asked && u.io->restart)
             u.io->restart(u.io->ctx);
         return 0;
@@ -1055,9 +1148,43 @@ int upd_rollback(void)
     return go_back(0);
 }
 
+/* A cut download: its temporary files deleted, then DOWNLOAD.TXT. 0, or
+ * UPD_E_CARD: still there for the next start. */
+static int drop_download(void)
+{
+    char dp[UPD_PATH];
+    struct sbx_upd_info info;
+    int r, dl;
+
+    bookkeeping_path(dp, sizeof dp, SDP_UPD_DL);
+    if ((r = there(dp)) < 0)
+        return note(r), UPD_E_CARD;
+    if (!r)
+        return 0;
+    dl = read_small(dp, u.mf, UPD_MANIFEST_MAX);
+    if (card_error(dl))
+        return note(dl), UPD_E_CARD;
+    if (dl > 0 && sbx_upd_offer_in(u.plan, u.mf, (uint32_t)dl, 0, 0, 0) >= 0 &&
+        !sbx_upd_offer_info_in(u.plan, &info)) {
+        for (uint32_t i = 0; i < info.nfiles; i++) {
+            char path[SBX_UPD_PATH], tmp[UPD_PATH];
+            uint32_t size;
+
+            if (sbx_upd_file_info_in(u.plan, i, path, &size) || upd_temp_path(path, tmp))
+                continue;
+            if (upd_path_allowed(tmp) && note(delete_path(tmp)))
+                return UPD_E_CARD;
+        }
+    }
+    if (note(delete_path(dp)))
+        return UPD_E_CARD;
+    u.offered = 0;
+    return 0;
+}
+
 int upd_recover(void)
 {
-    char p[UPD_PATH], ip[UPD_PATH], vp[UPD_PATH], dp[UPD_PATH];
+    char p[UPD_PATH], ip[UPD_PATH], vp[UPD_PATH];
     int r, pl, il, vl, mended = 0;
 
     if (!u.ready)
@@ -1078,20 +1205,31 @@ int upd_recover(void)
                   (unsigned)u.freed, (unsigned)u.mirrored);
     if (r == E_CARD || r == E_TIMEOUT || r == E_NOCARD)
         return UPD_E_CARD;
-    /* a cut swap or rollback: the planner puts the old files back */
+    /* a cut swap or rollback: the planner puts the old files back. What
+     * cannot be read stops here, PENDING.TXT kept: junk is what was read
+     * and is none, or what is not there. */
     bookkeeping_path(p, sizeof p, SDP_UPD_PENDING);
     bookkeeping_path(ip, sizeof ip, SDP_UPD_INSTALL);
     bookkeeping_path(vp, sizeof vp, SDP_UPD_PREV);
-    if (exists(p)) {
+    if ((r = there(p)) < 0) {
+        note(r);
+        return UPD_E_CARD;
+    }
+    if (r) {
         int st;
 
-        give_kept();                    /* before PREVIOUS.TXT is read: the same buffer */
-
+        r = give_kept();                /* before PREVIOUS.TXT is read: the same buffer */
         pl = read_small(p, u.mf, UPD_MANIFEST_MAX);
         il = read_small(ip, u.inst, UPD_MANIFEST_MAX);
         vl = read_small(vp, u.prev, UPD_MANIFEST_MAX);
+        if (!r)
+            r = card_error(pl) ? pl : card_error(il) ? il : card_error(vl) ? vl : 0;
+        if (r) {
+            note(r);
+            return UPD_E_CARD;
+        }
         if (pl <= 0) {
-            /* unreadable or cut while saved: nothing was swapped */
+            /* cut while saved: nothing was swapped */
             if (note(delete_path(p)))
                 return UPD_E_CARD;
         } else {
@@ -1101,50 +1239,40 @@ int upd_recover(void)
                 return r;
             run(0);
             st = sbx_upd_state_in(u.plan);
-            if (st == 6 || exists(p))
+            if (st == 6 || there(p))
                 return UPD_E_BROKEN;    /* the marker kept: tried again next start */
             if (sbx_upd_reason_in(u.plan) == 9)
                 log_write(LOG_WARN, TAG, "program files copied by hand since: left as they are");
+            if (sbx_upd_reason_in(u.plan) == 10) {
+                log_write(LOG_WARN, TAG, "nothing said what was there before: a file of the new version may be left");
+                mixed_mark(1);
+            }
             mended = u.restart_asked;
         }
     }
-    /* a cut download: its temporary files deleted */
-    bookkeeping_path(dp, sizeof dp, SDP_UPD_DL);
-    if (exists(dp)) {
-        int dl = read_small(dp, u.mf, UPD_MANIFEST_MAX);
-        struct sbx_upd_info info;
-
-        if (dl > 0 && sbx_upd_offer_in(u.plan, u.mf, (uint32_t)dl, 0, 0, 0) >= 0 && !sbx_upd_offer_info_in(u.plan, &info)) {
-            for (uint32_t i = 0; i < info.nfiles; i++) {
-                char path[SBX_UPD_PATH], tmp[UPD_PATH];
-                uint32_t size;
-
-                if (sbx_upd_file_info_in(u.plan, i, path, &size) || upd_temp_path(path, tmp))
-                    continue;
-                if (upd_path_allowed(tmp) && note(delete_path(tmp)))
-                    return UPD_E_CARD;
-            }
-        }
-        if (note(delete_path(dp)))
-            return UPD_E_CARD;
-        u.offered = 0;
-    }
-    if (unmark_busy())
-        return UPD_E_CARD;
-    log_write(LOG_INFO, TAG, "the card is mended%s", mended ? "; restarting" : "");
+    r = drop_download();
+    if (!r && unmark_busy())
+        r = UPD_E_CARD;
+    if (r)
+        log_write(LOG_WARN, TAG, "a cut download is not cleared (card error %d): at the next start", u.card_err);
+    else
+        log_write(LOG_INFO, TAG, "the card is mended%s", mended ? "; restarting" : "");
+    /* the program running is not the card's any more, whatever is left to clear */
     if (mended && u.io->restart)
         u.io->restart(u.io->ctx);
-    return 1;
+    return r ? r : 1;
 }
 
 int upd_trial_needed(void)
 {
     char p[UPD_PATH];
+    int r = need_recovery();
 
-    if (need_recovery())                /* a cut swap/rollback is mended first */
-        return 0;
+    if (r)                              /* a cut swap/rollback is mended first */
+        return r < 0 ? UPD_E_CARD : 0;
     bookkeeping_path(p, sizeof p, SDP_UPD_TRIAL);
-    return exists(p);
+    r = there(p);
+    return r < 0 ? UPD_E_CARD : r;
 }
 
 /* TRIAL.TXT and the count gone: 0, or UPD_E_CARD */
@@ -1167,13 +1295,15 @@ int upd_trial_boot(int budget)
     if (!u.ready)
         return UPD_E_ARG;
     bookkeeping_path(tp, sizeof tp, SDP_UPD_TRIAL);
-    if (!exists(tp))
-        return 0;                       /* nothing on trial */
     u.card_err = 0;
     u.leaky = 0;
+    if ((r = there(tp)) < 0)
+        return note(r), UPD_E_CARD;
+    if (!r)
+        return 0;                       /* nothing on trial */
     /* is what runs the release on trial, or has the owner put another there? */
     r = read_small(tp, u.mf, UPD_MANIFEST_MAX);
-    if (r < 0 && r != E_TOOBIG) {
+    if (card_error(r)) {
         note(r);
         return UPD_E_CARD;              /* not read this time: the trial goes on */
     }
@@ -1191,7 +1321,8 @@ int upd_trial_boot(int budget)
     default:
         break;
     }
-    n = trial_count_read();
+    if ((n = trial_count_read()) < 0)
+        return UPD_E_CARD;
     if (n < budget) {
         (void)trial_count_write(n + 1); /* this start, until it ends well (upd_trial_clean_end) */
         log_write(LOG_INFO, TAG, "a new version is on trial (%d of %d starts did not end well): kept once it runs well",
@@ -1291,9 +1422,9 @@ void upd_sweep_counts(uint32_t *freed, uint32_t *mirrored)
 int upd_status(char *buf, int room)
 {
     static const char *const states[] = { "idle", "offer", "busy", "failed", "done", "rolled back", "BROKEN" };
-    static const char *const reasons[10] = { "", "bad hash", "too long", "cut", "low battery",
+    static const char *const reasons[11] = { "", "bad hash", "too long", "cut", "low battery",
                                            "transmitting", "card error", "aborted", "not restorable",
-                                           "files copied by hand" };
+                                           "files copied by hand", "a new file may be left" };
     struct sbx_upd_info info;
     uint32_t done = 0, total = 0;
     int st = sbx_upd_state_in(u.plan), re = sbx_upd_reason_in(u.plan);
@@ -1303,12 +1434,12 @@ int upd_status(char *buf, int room)
     sbx_upd_progress_in(u.plan, &done, &total);
     if (u.offered && !sbx_upd_offer_info_in(u.plan, &info))
         return format(buf, room, "update: %s%s%s; offered %s (seq %u, %u files, %u bytes)%s; %u/%u bytes; card error %d",
-                      st >= 0 && st <= 6 ? states[st] : "?", re > 0 && re <= 9 ? ", " : "",
-                      re > 0 && re <= 9 ? reasons[re] : "", info.label, (unsigned)info.seq,
+                      st >= 0 && st <= 6 ? states[st] : "?", re > 0 && re <= 10 ? ", " : "",
+                      re > 0 && re <= 10 ? reasons[re] : "", info.label, (unsigned)info.seq,
                       (unsigned)info.nfiles, (unsigned)info.total, u.got ? ", downloaded" : "",
                       (unsigned)done, (unsigned)total, u.card_err);
     return format(buf, room, "update: %s%s%s; installed seq %u; card error %d; swept %u lost clusters, %u FAT sectors",
-                  st >= 0 && st <= 6 ? states[st] : "?", re > 0 && re <= 9 ? ", " : "",
-                  re > 0 && re <= 9 ? reasons[re] : "", (unsigned)u.seq, u.card_err,
+                  st >= 0 && st <= 6 ? states[st] : "?", re > 0 && re <= 10 ? ", " : "",
+                  re > 0 && re <= 10 ? reasons[re] : "", (unsigned)u.seq, u.card_err,
                   (unsigned)u.freed, (unsigned)u.mirrored);
 }

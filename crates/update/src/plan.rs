@@ -31,6 +31,8 @@
 use crate::manifest::{
     self, Channel, Entry, Manifest, MfError, MAX_FILES, MAX_KEYS, MODEL_MAX, PATH_MAX,
 };
+use core::mem::MaybeUninit;
+use core::ptr::addr_of_mut;
 use webptt::sha256::Sha256;
 
 /// The signed manifest of an install in progress (the "swap" marker).
@@ -128,6 +130,9 @@ pub enum Reason {
     /// Rollback: a kept file is missing or damaged, so the previous
     /// version cannot be put back whole; nothing was changed.
     NotRestorable,
+    /// Recovery, done: but nothing on the card said what the files were, and
+    /// a file of the new release is still there (a new app or map, say).
+    Leftover,
     /// APP.BIN or DSPPROG.BIN on the card is not the update's: the owner
     /// copied another there by hand. The update's marks were dropped and
     /// the files left as they are.
@@ -414,6 +419,9 @@ pub struct Planner {
     kept_bad: bool,
     /// Putting back: a kept app or map could not be read.
     unread: bool,
+    /// Recovery with no word of what the files were: one of the new
+    /// release is still there, and may not belong.
+    mixed: bool,
     /// KEPT is this install's: a cleanup deletes it.
     kept_ours: bool,
     /// SHA-256 of `new`'s manifest: what KEPT is tied to.
@@ -558,12 +566,23 @@ impl Planner {
         channel: Channel,
         auto_check: bool,
     ) -> Self {
-        let mut k = [[0u8; 32]; MAX_KEYS];
-        let mut n = 0;
-        for (d, s) in k.iter_mut().zip(keys.iter()) {
-            *d = *s;
-            n += 1;
-        }
+        let mut slot = MaybeUninit::uninit();
+        Self::init_in(&mut slot, keys, model, installed_seq, channel, auto_check);
+        // SAFETY: init_in writes every field.
+        unsafe { slot.assume_init() }
+    }
+
+    /// Make the same planner as `new` in `slot`, in place: about 7 KB, more
+    /// than a small task's stack has left, so the firmware's is never built
+    /// on one (its remote task's 8 KB overflowed so, 2026-12-25).
+    pub fn init_in<'a>(
+        slot: &'a mut MaybeUninit<Self>,
+        keys: &[[u8; 32]],
+        model: &[u8],
+        installed_seq: u32,
+        channel: Channel,
+        auto_check: bool,
+    ) -> &'a mut Self {
         let mut md = [0u8; MODEL_MAX];
         let mlen = if model.len() > MODEL_MAX {
             0 // refused, never cut to another model's name: no manifest has an empty one
@@ -573,40 +592,94 @@ impl Planner {
         if let (Some(d), Some(s)) = (md.get_mut(..mlen), model.get(..mlen)) {
             d.copy_from_slice(s);
         }
-        Planner {
-            keys: k,
-            nkeys: n,
-            model: md,
-            model_len: mlen,
-            installed_seq,
-            channel,
-            auto: auto_check,
-            last_check: None,
-            state: State::Idle,
-            reason: Reason::None,
-            phase: Phase::Stopped,
-            step: 0,
-            out: false,
-            new: None,
-            verdict: Verdict::Newer,
-            base: None,
-            restart_after: false,
-            keep_owner: false,
-            have_installed: false,
-            drop_all: false,
-            sub: Sub::Live,
-            live_new: false,
-            kept_bad: false,
-            unread: false,
-            kept_ours: false,
-            id: [0; 32],
-            old: [Old::Unknown; MAX_FILES],
-            kept_id: None,
-            kept_n: 0,
-            got: 0,
-            done_bytes: 0,
-            hash: Sha256::new(),
+        let p = slot.as_mut_ptr();
+        // SAFETY: p points at the slot's memory, aligned for Self; every
+        // field (`every_field` names them all; arrays one element at a
+        // time) is written once through raw pointers, so the whole value is
+        // initialised before assume_init_mut.
+        unsafe {
+            let dst = addr_of_mut!((*p).keys).cast::<[u8; 32]>();
+            for i in 0..MAX_KEYS {
+                dst.add(i).write(keys.get(i).copied().unwrap_or([0; 32]));
+            }
+            addr_of_mut!((*p).nkeys).write(keys.len().min(MAX_KEYS));
+            addr_of_mut!((*p).model).write(md);
+            addr_of_mut!((*p).model_len).write(mlen);
+            addr_of_mut!((*p).installed_seq).write(installed_seq);
+            addr_of_mut!((*p).channel).write(channel);
+            addr_of_mut!((*p).auto).write(auto_check);
+            addr_of_mut!((*p).last_check).write(None);
+            addr_of_mut!((*p).state).write(State::Idle);
+            addr_of_mut!((*p).reason).write(Reason::None);
+            addr_of_mut!((*p).phase).write(Phase::Stopped);
+            addr_of_mut!((*p).step).write(0);
+            addr_of_mut!((*p).out).write(false);
+            addr_of_mut!((*p).new).write(None);
+            addr_of_mut!((*p).verdict).write(Verdict::Newer);
+            addr_of_mut!((*p).base).write(None);
+            addr_of_mut!((*p).restart_after).write(false);
+            addr_of_mut!((*p).keep_owner).write(false);
+            addr_of_mut!((*p).have_installed).write(false);
+            addr_of_mut!((*p).drop_all).write(false);
+            addr_of_mut!((*p).sub).write(Sub::Live);
+            addr_of_mut!((*p).live_new).write(false);
+            addr_of_mut!((*p).kept_bad).write(false);
+            addr_of_mut!((*p).unread).write(false);
+            addr_of_mut!((*p).mixed).write(false);
+            addr_of_mut!((*p).kept_ours).write(false);
+            addr_of_mut!((*p).id).write([0; 32]);
+            let old = addr_of_mut!((*p).old).cast::<Old>();
+            for i in 0..MAX_FILES {
+                old.add(i).write(Old::Unknown);
+            }
+            addr_of_mut!((*p).kept_id).write(None);
+            addr_of_mut!((*p).kept_n).write(0);
+            addr_of_mut!((*p).got).write(0);
+            addr_of_mut!((*p).done_bytes).write(0);
+            addr_of_mut!((*p).hash).write(Sha256::new());
+            slot.assume_init_mut()
         }
+    }
+
+    /// Does not compile when a field is added: then write it in `init_in`
+    /// too.
+    #[allow(dead_code)]
+    fn every_field(self) {
+        let Planner {
+            keys: _,
+            nkeys: _,
+            model: _,
+            model_len: _,
+            installed_seq: _,
+            channel: _,
+            auto: _,
+            last_check: _,
+            state: _,
+            reason: _,
+            phase: _,
+            step: _,
+            out: _,
+            new: _,
+            verdict: _,
+            base: _,
+            restart_after: _,
+            keep_owner: _,
+            have_installed: _,
+            drop_all: _,
+            sub: _,
+            live_new: _,
+            kept_bad: _,
+            unread: _,
+            mixed: _,
+            kept_ours: _,
+            id: _,
+            old: _,
+            kept_id: _,
+            kept_n: _,
+            got: _,
+            done_bytes: _,
+            hash: _,
+        } = self;
     }
 
     fn keys(&self) -> &[[u8; 32]] {
@@ -855,8 +928,8 @@ impl Planner {
     }
 
     /// What `new`'s files were before it: KEPT's word if it is this
-    /// manifest's, else what the earlier manifest says. True for KEPT.
-    fn know_old(&mut self) -> bool {
+    /// manifest's, else what the earlier manifest says.
+    fn know_old(&mut self) {
         let n = self.n();
         let kept = self.kept_id.take() == Some(self.id) && self.kept_n == n;
         if !kept {
@@ -876,7 +949,6 @@ impl Planner {
                 }
             }
         }
-        kept
     }
 
     fn cleanup(&mut self, why: Reason) {
@@ -1028,7 +1100,7 @@ impl Planner {
                         return Step::End;
                     };
                     let kept = p.get(..l).unwrap_or(&[]);
-                    if self.old_at(step) == Old::Unknown {
+                    if self.old_at(step) == Old::Unknown && self.sub != Sub::After {
                         return Step::Act(Action::new(Kind::MoveIfExists, kept, c));
                     }
                     match self.sub {
@@ -1127,6 +1199,9 @@ impl Planner {
             Phase::Drop => self.stop(State::Idle, Reason::Replaced),
             Phase::Rollback => {
                 if self.restart_after {
+                    if self.mixed {
+                        self.reason = Reason::Leftover;
+                    }
                     self.begin(Phase::Restart);
                 } else {
                     self.state = State::RolledBack;
@@ -1268,7 +1343,7 @@ impl Planner {
             // Stop at the first file that could not be put back, before the
             // bookkeeping: PENDING stays, and the next start goes on here.
             self.stop(State::Broken, Reason::CardError);
-        } else if self.sub == Sub::Put {
+        } else if self.sub == Sub::Put || self.old_at(self.step) == Old::Unknown {
             self.go(Sub::After);
         } else {
             self.next_step();
@@ -1336,6 +1411,9 @@ impl Planner {
             Phase::Owner => match seen {
                 _ if new || is_old(seen, self.old_at(self.step)) => self.next_step(),
                 Seen::Missing => self.next_step(),
+                // Not read is not "not ours": the marks stay, and the next
+                // start looks again.
+                Seen::Unreadable => self.stop(State::Broken, Reason::CardError),
                 _ => self.go(Sub::Ours),
             },
             Phase::Rollback => self.rollback_seen(seen, new),
@@ -1344,6 +1422,25 @@ impl Planner {
     }
 
     fn rollback_seen(&mut self, seen: Seen, new: bool) {
+        if self.old_at(self.step) == Old::Unknown {
+            if seen == Seen::Unreadable {
+                return self.stop(State::Broken, Reason::CardError);
+            }
+            self.mixed |= new;
+            return self.next_step();
+        }
+        // A file that cannot be read decides nothing about itself. A core
+        // file stops here; an app or a map waits for the next start while
+        // the rest goes back.
+        if seen == Seen::Unreadable
+            && (self.sub == Sub::Kept || self.sub == Sub::Live && self.keep_owner)
+        {
+            if self.core_at(self.step) {
+                return self.stop(State::Broken, Reason::CardError);
+            }
+            self.unread = true;
+            return self.next_step();
+        }
         let good = is_old(seen, self.old_at(self.step));
         match self.sub {
             Sub::Live => {
@@ -1365,9 +1462,6 @@ impl Planner {
                 // rest, unless the owner put it there by hand.
                 self.kept_bad = true;
                 if self.live_new && !self.core_at(self.step) {
-                    // Not read, this time: the other files go back, and
-                    // the next start tries this one again.
-                    self.unread |= seen == Seen::Unreadable;
                     self.next_step();
                 } else if self.live_new && self.keep_owner {
                     self.go(Sub::Ours);
@@ -1629,12 +1723,32 @@ impl Planner {
         if new.model() != self.model() || base.as_ref().is_some_and(|b| b.model() != self.model()) {
             return Err(PlanError::WrongModel);
         }
-        self.new = Some(new);
-        self.base = base;
-        self.id = sha(installed);
-        if !self.know_old() && self.base.is_none() {
+        // The last refusal, with an offer (if any) still as it was: is
+        // there anything to go back to? KEPT's word counts if it is this
+        // release's and a file was another before; else PREVIOUS's.
+        let id = sha(installed);
+        let kept = self.kept_id == Some(id)
+            && self.kept_n == new.files().len()
+            && new.files().iter().enumerate().any(|(i, e)| {
+                !matches!(self.old_at(i), Old::File { size, sha } if size == e.size && sha == e.sha256)
+            });
+        let prev = base.as_ref().is_some_and(|b| {
+            new.files().iter().any(|e| {
+                b.find(e.path())
+                    .is_none_or(|f| f.size != e.size || f.sha256 != e.sha256)
+            })
+        });
+        if !kept && !prev {
             return Err(PlanError::NothingToRollBack);
         }
+        if !kept {
+            self.kept_id = None;
+        }
+        self.new = Some(new);
+        self.base = base;
+        self.id = id;
+        self.know_old();
+        self.mixed = false;
         self.state = State::Busy;
         self.reason = Reason::None;
         self.restart_after = true;
@@ -1686,7 +1800,10 @@ impl Planner {
     /// the old file is not in place already), the bookkeeping is mended and
     /// the radio restarts. If the owner has meanwhile copied an APP.BIN or
     /// DSPPROG.BIN of his own there, the files stay and only the marks go
-    /// ([`Reason::Replaced`], no restart). If
+    /// ([`Reason::Replaced`], no restart). With neither KEPT.TXT nor an
+    /// earlier manifest the kept files still go back, but what the new
+    /// release added stays ([`Reason::Leftover`]). The caller must not call
+    /// this when one of the four files is there and cannot be read. If
     /// `pending` does not verify (it was cut off while being saved, so no
     /// file had been swapped yet) it is only deleted. Runs whatever the
     /// battery: it is short, and another cut is recovered the same way.
@@ -1706,6 +1823,7 @@ impl Planner {
         self.state = State::Busy;
         self.reason = Reason::None;
         self.kept_ours = false;
+        self.mixed = false;
         match manifest::read(pending, self.keys()) {
             Ok(m) => {
                 self.new = Some(m);

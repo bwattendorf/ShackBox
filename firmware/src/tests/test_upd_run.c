@@ -547,10 +547,13 @@ static void test_lost_reads(int record)
         radio_vd_mv = -1;
         reads = 0;
         fail_read = k;
+        bad_stays = 1;
         upd_run_start();
         done = reads <= k;
         total = reads;
         fail_read = -1;
+        bad_stays = 0;
+        bad_sector = 0;
         CHECK(none_missing(&r1, &r2));
         /* the count itself not read: it begins again */
         for (n = 0; n < UPD_TRIAL_BOOTS + 2 && !back_to_r1(record); n++) {
@@ -570,6 +573,302 @@ static void test_lost_reads(int record)
            record ? "INSTALLD.TXT there" : "first online update", bad, put_off);
     CHECK(put_off > 10);
     free(before);
+}
+
+/* R1 on the card, each file dated by the update, or copied by hand */
+static void r1_card(int record, int hand)
+{
+    static uint8_t al[BIG] __attribute__((aligned(4)));
+
+    memcpy(image, clean, image_size);
+    power_on();
+    no_faults();
+    unit_power_off();
+    changed = 0;
+    for (int i = 0; i < r1.n; i++) {
+        uint32_t dir;
+        char name[13];
+
+        memcpy(al, r1.data[i], r1.size[i]);
+        CHECK_EQ(resolve(paths[i], 0, &dir, name), 0);
+        CHECK_EQ(fat_write(dir, name, al, r1.size[i], hand ? 0x5B99 : MARK_DATE, hand ? 0x6123 : MARK_TIME), 0);
+    }
+    if (!record)
+        take_off(SDP_UPD_INSTALL);
+}
+
+/* The re-review's B: the power goes at a write of an install, GO BACK or the
+ * trial's own way back, then the start that mends it meets a sector it can
+ * not read. Whatever is there then, PENDING.TXT stays until one version is
+ * whole, and the starts after it make it so. Every cut x every read (@step:
+ * every Nth read, a different one at each cut). */
+static void test_cut_then_unread(int op, int record, int hand, int step)
+{
+    static const char *const names[] = { "an install", "GO BACK", "the way back by itself" };
+    uint8_t *before = malloc(image_size), *cut = malloc(image_size);
+    long runs = 0, stopped = 0, mixes = 0, k;
+    int done = 0;
+
+    r1_card(record, hand);
+    if (op) {
+        CHECK_EQ(install(&r2, 1, 0), 0);
+        unit_power_off();
+        for (int i = 0; op == 2 && i < UPD_TRIAL_BOOTS; i++)
+            start();
+    }
+    memcpy(before, image, image_size);
+    for (k = 0; !done; k++) {
+        int all = 0;
+
+        memcpy(image, before, image_size);
+        power_on();
+        no_faults();
+        unit_power_off();
+        changed = 0;
+        radio_vd_mv = op == 2 ? -1 : 7400;
+        writes = 0;
+        if (op == 1)
+            upd_radio_init(2);
+        writes = 0;
+        cut_at = k;
+        if (op == 0)
+            install(&r2, 1, 0);
+        else if (op == 1)
+            upd_rollback();
+        else
+            upd_run_start();
+        done = writes <= k;
+        power_on();
+        if (!on_card(SDP_UPD_PENDING))
+            continue;
+        memcpy(cut, image, image_size);
+        for (long j = k % step; !all; j += step) {
+            memcpy(image, cut, image_size);
+            power_on();
+            unit_power_off();
+            changed = 0;
+            radio_vd_mv = -1;
+            host_rtos_ticks = 1000;
+            reads = 0;
+            fail_read = j;
+            bad_stays = 1;
+            upd_run_start();
+            all = reads <= j;
+            bad_stays = 0;
+            power_on();
+            runs++;
+            if (!none_missing(&r1, &r2))
+                CHECK(!"a program file missing or torn");
+            if (on_card(SDP_UPD_PENDING))
+                stopped++;
+            else if (!which_set(&r1, &r2)) {
+                mixes++;
+                if (mixes < 4)
+                    printf("test_upd_run: %s cut at write %ld, read %ld lost: a mix, the marks gone\n",
+                           names[op], k, j);
+            }
+            start();
+            start();
+            power_on();
+            if (!which_set(&r1, &r2) || on_card(SDP_UPD_PENDING)) {
+                mixes++;
+                if (mixes < 4)
+                    printf("test_upd_run: %s cut at write %ld, read %ld lost: set %d two starts later\n",
+                           names[op], k, j, which_set(&r1, &r2));
+            }
+        }
+    }
+    printf("test_upd_run: %s cut at each of %ld writes, then a sector unreadable in the start that mends it "
+           "(%s, files %s): %ld runs, put off %ld, a mix %ld\n", names[op], k,
+           record ? "INSTALLD.TXT there" : "first online update", hand ? "copied by hand" : "the update's",
+           runs, stopped, mixes);
+    CHECK_EQ(mixes, 0);
+    CHECK(runs > 500 / step && stopped > 100 / step);
+    no_faults();
+    free(before);
+    free(cut);
+}
+
+/* The same cuts, and the start that mends them can not read one file: each of
+ * the update's own texts and each program file by name, not by chance as
+ * above. PENDING.TXT stays, no file is touched, nothing restarts, the page has
+ * the error; the next start, the card read again, makes one version whole. */
+static void test_named_unread(int op, int record)
+{
+    static const char *const marks[] = { SDP_UPD_PENDING, SDP_UPD_KEPT, SDP_UPD_INSTALL, SDP_UPD_PREV };
+    uint8_t *before = malloc(image_size), *cut = malloc(image_size);
+    int seen[6] = { 0 }, done = 0;
+    long k;
+
+    r1_card(record, 1);
+    if (op) {
+        CHECK_EQ(install(&r2, 1, 0), 0);
+        unit_power_off();
+    }
+    memcpy(before, image, image_size);
+    for (k = 0; !done; k++) {
+        memcpy(image, before, image_size);
+        power_on();
+        no_faults();
+        unit_power_off();
+        changed = 0;
+        radio_vd_mv = 7400;
+        if (op)
+            upd_radio_init(2);
+        writes = 0;
+        cut_at = k;
+        if (op)
+            upd_rollback();
+        else
+            install(&r2, 1, 0);
+        done = writes <= k;
+        power_on();
+        if (!on_card(SDP_UPD_PENDING))
+            continue;
+        memcpy(cut, image, image_size);
+        for (int f = 0; f < 6; f++) {
+            struct upd_run_status s;
+            char p[UPD_PATH];
+            uint32_t c, size;
+            int ok = 1;
+
+            memcpy(image, cut, image_size);
+            power_on();
+            if (f < 4)
+                bookkeeping_path(p, sizeof p, marks[f]);
+            else
+                format(p, sizeof p, "%s", paths[f == 4 ? 0 : 2]);
+            if (find(p, &c, &size) || !size)
+                continue;               /* not there at this cut */
+            seen[f]++;
+            unit_power_off();
+            changed = 0;
+            host_rtos_ticks = 1000;
+            writes = 0;
+            bad_sector = cluster_lba(c);
+            upd_run_start();
+            upd_run_status(&s);
+            ok = s.start_err < 0 && !unit_restarts;
+            power_on();                 /* the sector read again */
+            ok = ok && on_card(SDP_UPD_PENDING);
+            for (int i = 0; i < FILES; i++) {
+                long now = get_file(paths[i]);
+                uint8_t *was = now > 0 ? malloc((size_t)now) : 0;
+
+                if (was)
+                    memcpy(was, back, (size_t)now);
+                /* against the card before that start */
+                uint8_t *after = malloc(image_size);
+                memcpy(after, image, image_size);
+                memcpy(image, cut, image_size);
+                power_on();
+                if (get_file(paths[i]) != now || (was && memcmp(was, back, (size_t)now)))
+                    ok = 0;
+                memcpy(image, after, image_size);
+                power_on();
+                free(after);
+                free(was);
+            }
+            if (!ok)
+                printf("test_upd_run: %s cut at write %ld, %s unreadable: start error %d, restarts %d, PENDING %d\n",
+                       op ? "GO BACK" : "an install", k, p, s.start_err, unit_restarts, on_card(SDP_UPD_PENDING));
+            CHECK(ok);
+            start();
+            start();
+            power_on();
+            CHECK(which_set(&r1, &r2) && !on_card(SDP_UPD_PENDING));
+        }
+    }
+    printf("test_upd_run: %s cut at each of %ld writes (%s), then one file unreadable: PENDING %d, KEPT %d, "
+           "INSTALLD %d, PREVIOUS %d, APP.BIN %d, DSPPROG.BIN %d times\n", op ? "GO BACK" : "an install", k,
+           record ? "INSTALLD.TXT there" : "first online update", seen[0], seen[1], seen[2], seen[3], seen[4], seen[5]);
+    CHECK(seen[0] && seen[1] && seen[4] && seen[5]);
+    CHECK(!record || (op ? seen[3] : seen[2]));
+    no_faults();
+    free(before);
+    free(cut);
+}
+
+/* GO BACK with an offer on the page and nothing to go back to: refused, and
+ * the offer is the same one after it */
+static void test_offer_kept(void)
+{
+    struct upd_run_status a, b;
+
+    r1_card(1, 0);
+    net_serve(&r2);
+    upd_end();
+    unit_seq = 1;
+    radio_vd_mv = 7400;
+    CHECK_EQ(upd_run_ask(UPR_CHECK, 0), 0);
+    upd_run_poll();
+    upd_run_status(&a);
+    CHECK(a.offered);
+    CHECK_EQ(a.info.seq, 2);
+    CHECK_EQ(upd_run_ask(UPR_ROLLBACK, 0), 0);
+    upd_run_poll();
+    upd_run_status(&b);
+    CHECK_EQ(b.result, -8);
+    CHECK(b.offered);
+    CHECK_EQ(b.info.seq, 2);
+    CHECK_EQ(b.info.verdict, a.info.verdict);
+    CHECK_EQ(upd_run_ask(UPR_GET, 0), 0);
+    upd_run_poll();
+    CHECK_EQ(upd_run_result(), 0);
+    CHECK_EQ(upd_run_ask(UPR_INSTALL, 0), 0);
+    upd_run_poll();
+    CHECK_EQ(upd_run_result(), 0);
+    CHECK_EQ(which_set(&r1, &r2), 2);
+}
+
+/* a first online update cut, and KEPT.TXT lost: the kept files go back, what
+ * the update added stays, and the page can say so until an install works */
+static void test_mixed_said(void)
+{
+    struct upd_run_status s;
+    int said = 0, done = 0;
+
+    for (long k = 0; !done; k++) {
+        char p[UPD_PATH];
+
+        r1_card(0, 1);
+        writes = 0;
+        cut_at = k;
+        install(&r2, 1, 0);
+        done = writes <= k;
+        power_on();
+        if (!on_card(SDP_UPD_PENDING))
+            continue;
+        bookkeeping_path(p, sizeof p, SDP_UPD_KEPT);
+        delete_path(p);
+        start();
+        start();
+        upd_run_status(&s);
+        CHECK(!on_card(SDP_UPD_PENDING));
+        for (int i = 0; i < r1.n; i++)
+            CHECK(holds(paths[i], r1.data[i], r1.size[i]));
+        CHECK_EQ(s.mixed, get_file(paths[3]) >= 0);
+        if (s.mixed && !said++) {
+            unit_seq = 1;
+            CHECK_EQ(install(&r2, 1, 0), 0);
+            start();
+            upd_run_status(&s);
+            CHECK_EQ(s.mixed, 0);
+            CHECK_EQ(which_set(&r1, &r2), 2);
+        }
+    }
+    CHECK(said > 0);
+}
+
+/* the job's own word, for app_switch_off (main.c): the card is its */
+static void test_working(void)
+{
+    upd_set_working(1);
+    host_rtos_ticks = 1000;
+    CHECK_EQ(upd_run_off_wait(50), 0);
+    upd_set_working(0);
+    CHECK_EQ(upd_run_off_wait(50), 1);
+    unit_power_off();
 }
 
 /* M-C: the card stores DSPPROG.BIN wrong after the check of the download,
@@ -767,6 +1066,27 @@ int main(void)
     test_lost_writes(1, 1);
     test_lost_reads(0);
     test_lost_reads(1);
+    test_offer_kept();
+    test_mixed_said();
+    test_working();
+    test_named_unread(0, 0);
+    test_named_unread(0, 1);
+    test_named_unread(1, 0);
+    test_named_unread(1, 1);
+    /* every 23rd read, another one at each cut; UPD_EVERY=1 in the
+     * environment: every read (about an hour) */
+    {
+        const char *every = getenv("UPD_EVERY");
+        int step = every && atoi(every) > 0 ? atoi(every) : 23;
+
+        test_cut_then_unread(0, 0, 1, step);
+        test_cut_then_unread(0, 1, 1, step);
+        test_cut_then_unread(0, 1, 0, step);
+        test_cut_then_unread(1, 0, 1, step);
+        test_cut_then_unread(1, 1, 0, step);
+        test_cut_then_unread(2, 0, 1, step);
+        test_cut_then_unread(2, 1, 0, step);
+    }
     test_bad_swap();
     test_no_way_back();
     test_shared();

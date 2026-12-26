@@ -2262,6 +2262,7 @@ UPD_H_BATTERY=Batería baja: cárguela o conecte alimentación para actualizar
 UPD_H_MENDED=Este arranque reparó una actualización cortada: corre la versión antigua
 UPD_H_START_ERR=No se pudo reparar una actualización cortada (%d): copie la tarjeta
 UPD_H_TRIAL_ERR=Esta versión falló varias veces; no se pudo volver a la antigua (%d)
+UPD_H_MIXED=La actualización cortada pudo dejar una app o mapa nuevo: INSTALAR otra vez
 UPD_H_CHECKED=Cada archivo se comprueba contra el manifiesto firmado antes de instalar
 UPD_N_NO_WIFI=Wi-Fi no conectado
 UPD_N_BUSY=el enlace Wi-Fi está en uso por otra página
