@@ -735,7 +735,7 @@ def main():
                  "lv_indev_get_point", "lv_obj_get_coords", "stn_ui_open", "stn_pick_open", "stn_touch", "stn_open_call", "lv_event_get_user_data",
                  "lv_event_get_code", "lv_indev_active", "lv_indev_wait_release", "lv_free", "lv_malloc",
                  "lv_obj_add_flag", "lv_obj_add_event_cb", "lv_snprintf", "stn_touch_text", "text_pick", "stn_at_text",
-                 "lv_label_get_text", "lv_label_get_letter_on", "tr"},
+                 "lv_label_get_text", "lv_label_get_letter_on", "tr", "stn_last_text_call"},
        "stn_touch.c opens the station page and no more (%s)" % ", ".join(sorted(calls)))
     # a login goes only over a link whose server was checked (docs/LOOKUPS.md, issue #108): the
     # link kept without the check is asked for by WEATHER and the online update, which send no

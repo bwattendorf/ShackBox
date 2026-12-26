@@ -218,6 +218,22 @@ void dig_page_return(struct dig_page *p, int y)
     ui_return_icon(k);
 }
 
+/* a LOG key on the title bar's right (freq is at its left, the page name
+ * centred): it opens the shared confirm card and keys nothing. It is up on
+ * the bar, clear of the mode keys below, so no transmit or stop key moves. */
+lv_obj_t *dig_page_log_key(struct dig_page *p, lv_event_cb_t cb)
+{
+    lv_obj_t *k = ui_box(p->root, LV_HOR_RES - 58, 1, 54, p->top - 2), *l;
+
+    ui_tile_style(k, UI_TILE_NORMAL);
+    lv_obj_set_style_bg_color(k, ui_c(UI_PRESSED), LV_STATE_PRESSED);
+    lv_obj_add_flag(k, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(k, cb, LV_EVENT_CLICKED, 0);
+    l = ui_text(k, &ui_font_bold_16, UI_FG, tr(STR_QSO_LOG));
+    lv_obj_center(l);
+    return k;
+}
+
 lv_obj_t *dig_page_line(struct dig_page *p, uint32_t colour)
 {
     lv_obj_t *l = ui_box(p->root, DIG_UI_WF_X, p->top + 2, 2, DIG_UI_WF_H + 4);
