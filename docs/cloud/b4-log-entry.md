@@ -261,12 +261,20 @@ and the verification path, for the next session:
   signal (additive, so b4-log-needed's later merge stays clean — do NOT change
   `kit_out_qso`'s 0/-1 return), and have the confirm card say "N saved" and,
   on a full block, "log full — this one not kept".
-- **Step 2 (JS8, FreeDV, XARA):** LOG filled with the call they already know
-  (FreeDV's decoded call, XARA's target, JS8's QSO partner). JS8 is its own
-  GPL-3 repo (ShackBox-JS8) per CLAUDE.md — a LOG key there belongs in that
-  repo, not here, even though `apps/js8/js8_app.c` exists in the tree; check
-  its provenance before touching it. No app simulator script for cwskim,
-  freedv, xara, js8 (verify on the radio or add a script).
+- **Step 2 (JS8, FreeDV):** LOG filled with the call they already know
+  (FreeDV's decoded call, JS8's QSO partner); none known -> the call entry.
+  The JS8 in this tree (`apps/js8/js8_app.c`) is the MIT port from JS8Core
+  (CLAUDE.md "JS8 through JS8Core, MIT", `crates/js8/LICENSE-js8core`), so a
+  LOG key belongs here; the older "separate GPL-3 app in the ShackBox-JS8
+  repo" rule is for that GPL app only and does NOT apply to the MIT JS8.
+  JS8Call's GPL source and that GPL app are never read or copied.
+  XARA is dropped: VARA/Winlink data sessions are not normally logged as
+  QSOs (Bruce, 2026-12-26), and the shared card's string table does not fit
+  the ARQ modem's 6.5 MiB heap anyway.
+  Done: FreeDV and JS8 (MFSK/JS8) carry a LOG key on the shared card. The
+  own-screen apps (cwskim, freedv, xara, js8) are not in the simulator's
+  app list, so they are checked by the ARM build and label-fit; the shared
+  card itself is shown through the PSK page sim.
 - **Step 3 (PSK, RTTY, Olivia, Hell):** the call is the last callsign the
   operator touched in the received text, shown before saving; none touched ->
   the kit's call entry (an on-screen keyboard the kit does not yet have).

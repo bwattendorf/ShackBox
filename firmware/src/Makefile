@@ -248,7 +248,7 @@ APP_SRC += app/dtmf_tx.c app/vmem_send.c
 APP_SRC += app/usb_tx.c app/usb_tx_ui.c
 # the apps on the card (app/apps.h, docs/APPS.md): MENU > DIGITAL > APPS, the way back
 APP_SRC += apps/kit/kit_radio.c         # the pages' parts shared with the apps (dig_ui.c)
-$(OUT)/obj/app/dig_ui.o: CFLAGS += -Iapps/kit
+$(OUT)/obj/app/dig_ui.o $(OUT)/obj/app/js8_ui.o: CFLAGS += -Iapps/kit
 APP_SRC += app/apps.c app/apps_ui.c app/app_cmd.c
 # the HamClock web page's feed and its card files (hamclock-web; left out of its merge)
 APP_SRC += app/hc_feed.c app/hc_card.c
@@ -323,7 +323,7 @@ MAP_SRC := apps/map/map_app.c apps/map/map_ui.c apps/map/map_render.c apps/map/m
 # sbx_js8_*, from JS8Core, MIT), the receiver's memory the app's free RAM
 # (0.2 to 1.6 MB by speed); its screen app/js8_ui.c; transmit on gen_tx,
 # TXG_SRC_JS8, locked by GEN_TX_BENCH_JS8 0
-JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
+JS8_SRC  := apps/js8/js8_app.c apps/kit/kit_tx.c apps/kit/kit_qso.c app/js8_rx.c app/js8_tx.c app/js8_ui.c app/ft8_slot.c \
             $(KIT_STATION_OWN) $(KIT_SRC)
 # The receive-only card apps (apps/rxkit/rx_feed.h, docs/APPS.md): the
 # decoders APP.BIN has no RAM for, each on the kit's 16 kHz receive audio,
@@ -414,8 +414,11 @@ $(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(call sbx_lib,JS8) -Wl,--no-warn-mismatch $(LDLIBS)
+# JS8's receiver needs only 0.2-1.6 MB (js8_rx), not XARA's 6.5 MiB HF2300
+# heap the default app_room floor assumes, so its need is its own: 2 MiB,
+# above the largest speed's, with room for the LOG confirm card's call entry.
 $(eval $(call image,apps/JS8.BIN,$(sort $(call objs,$(JS8_SRC))),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf && \
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf --need 2097152 && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
      $(call app_stacks,JS8,gui_build gui_tick on_input) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf js8_task apps/js8/js8_app.c:STACK \
