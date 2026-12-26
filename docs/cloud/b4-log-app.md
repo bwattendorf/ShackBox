@@ -147,3 +147,66 @@ does). Then the AWARDS app and station page must also read `BOOK\LOG.ADI`
 app's shared-list lines (icon, section, page number, language, simulator,
 FFI) in one "Register LOG" commit. Each with failing-first tests and
 simulator screenshots in English and Japanese.
+
+## Later session — step 1 (part 7) resolution core
+
+Step 1 of the order (AWARDS `awards_card.c` and the station page
+`stn_card.c`/`next_log` read `BOOK\LOG.ADI`: newest revision only, a deleted
+contact does not count, a copy in an old file counts once, a too-big log is
+said on the page) was started by building its decision core first, as a
+pure, host-tested C module — the awards engine (`crates/awards`, which must
+not be edited) streams raw ADIF and does NOT resolve a contact's revisions,
+deletions or duplicates, so that resolution has to live in the C driver.
+
+### Files (this session)
+
+- `firmware/src/app/log_merge.c` / `.h` (new) — the resolver. It works on
+  `(id, rev, deleted)` events (which a driver pulls from each ADIF record
+  with `sbx_logj_read`), over memory the caller lends:
+  - two passes: `lm_note` over every record of every file (learn each id's
+    winning revision and whether it is a deletion), then `lm_keep` per record
+    (1 if this is the record to count — the winning revision, not a deletion,
+    not already taken, so a copy counts once);
+  - an unnumbered record (`id == 0`) is its own contact, kept unless it is a
+    deletion;
+  - a deletion wins at an equal revision; a later non-deletion revision
+    revives a contact;
+  - `lm_overflow` is set when more ids are met than the lent buffer holds, so
+    the reader can say "too big to count in full" instead of a wrong total;
+  - `lm_seen(id)` lets a reader skip an id already met in an earlier file.
+- `firmware/src/Makefile` — one `TESTS += log_merge` block (host test).
+- `firmware/src/tests/test_log_merge.c` (new) — 30 checks, failing-first.
+
+### Exact test result (this session, host gcc)
+
+```
+test_log_merge   30 checks, 0 failed
+```
+
+Pure C, no FFI, no card, no radio; allocation-free over a lent buffer. Not
+run on a radio; made-up ids only.
+
+### NOT done this session, and why
+
+- **The driver wiring is not done.** `awards_card.c` still reads the old
+  `APPLOG.ADI` (plus POTA/emergency logs) and `stn_card.c`'s `next_log`
+  still reads the old per-app files; neither reads `BOOK\LOG.ADI` yet, and
+  the "too big" line is not on either page.
+- **It could not be verified here.** Wiring the drivers needs
+  `sbx_logj_read` (the Rust modes FFI). This cloud box has no built
+  `libshackbox_modes.a` (host or ARM) and no `arm-none-eabi-gcc` staged, and
+  the simulator links neither that lib nor a `sbx_logj_read` fake, so a
+  wired `awards_card.c`/`stn_card.c` can be neither host-tested
+  (`test_awards_app` needs the lib), sim-built, nor ARM-built here. Pushing
+  that wiring unverified would risk the branch. The laptop (with the modes
+  lib and a radio) is where the wiring and its tests belong.
+- Steps 2–7 (the LOG card app, edit/delete, export screens, import, backup/
+  tidy/rebuild, English/Japanese + icon + Register LOG + simulator pictures)
+  are not started.
+
+Next step: wire `log_merge` into `awards_card.c` (read `BOOK\LOG.ADI`, two
+passes, dedup the old files by `lm_seen`, feed only `lm_keep` winners to
+`aw_core_feed`, a `too_big` flag from `lm_overflow` on `aw_snap` and an
+`awards_ui` line) and into `stn_card.c`'s `next_log` (newest non-deleted
+record per call), with failing-first tests against the real modes lib — on
+the laptop.

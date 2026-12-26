@@ -719,6 +719,9 @@ export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
+# test_log_merge: resolving the one logbook's revisions for a counting reader
+TESTS += log_merge
+export TEST_SRC_log_merge := app/log_merge.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
