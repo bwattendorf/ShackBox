@@ -994,6 +994,9 @@ export TEST_SRC_navtex_dec := drivers/tx_guard.c
 # test_kit_tx: a FREQ mode's signal sent in an app (apps/kit/kit_tx.c, #included)
 TESTS += kit_tx
 export TEST_SRC_kit_tx := -Iapps/kit -Imodes
+# test_kit_keys: EXIT leaves an app that does not take it (apps/kit/kit_keys.h)
+TESTS += kit_keys
+export TEST_SRC_kit_keys := -Iapps/kit
 # test_kit_disc: the discriminator to a receive-only app, every keying refused (apps/kit/kit_disc.c, #included)
 TESTS += kit_disc
 export TEST_SRC_kit_disc := drivers/tx_guard.c -Iapps/kit -Imodes

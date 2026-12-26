@@ -17,6 +17,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "kit_keys.h"
 #include "board.h"
 #include "charger.h"
 #include "gps.h"
@@ -120,8 +121,8 @@ void sim_step(void)
             ;
         else if (app_def.shell)
             app_def.shell->input(&e);
-        else if (app_def.input)
-            app_def.input(&e);
+        else if (kit_key_leaves(&e, app_def.input ? app_def.input(&e) : 0))
+            app_kit_exit();
         if (e.type == INPUT_TOUCH)
             lv_port_touch(e.id != TOUCH_UP, e.x, e.y);
     }

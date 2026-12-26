@@ -4,6 +4,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"
+#include "kit_keys.h"
 #include "cp_kit.h"
 #include "board.h"
 #include "boot_gap.h"
@@ -182,8 +183,8 @@ static void gui_task(void *arg)
                 ;                       /* EXIT closed the station page, not the app's */
             else if (app_def.shell)
                 app_def.shell->input(&e);
-            else if (app_def.input)
-                app_def.input(&e);
+            else if (kit_key_leaves(&e, app_def.input ? app_def.input(&e) : 0))
+                app_kit_exit();
         }
         if (app_def.shell)
             app_def.shell->pass();

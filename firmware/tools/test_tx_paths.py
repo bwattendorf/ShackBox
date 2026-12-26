@@ -798,7 +798,7 @@ def main():
        and ".input = station_input" in st_flat("apps/kit/kit_station.c"), "kit_station.c: the same in a card app")
     st_ak = st_flat("apps/kit/app_kit.c")
     ok(0 <= st_ak.find("if (app_def.station && app_def.station->input(&e)) ; else if (app_def.shell) app_def.shell->input(&e); "
-                    "else if (app_def.input) app_def.input(&e);") and st_ak.count("app_def.input(") == 1
+                    "else if (kit_key_leaves(&e, app_def.input ? app_def.input(&e) : 0)) app_kit_exit();") and st_ak.count("app_def.input(") == 1
        and st_ak.count("app_def.shell->input(") == 1, "app_kit.c: the station page asked before the app's own keys and dials")
     st_op = st_flat("app/stn_ui.c", "stn_ui_open")
     ok(0 <= st_op.find("if (stn_sending()) { not_now(); return; }") < st_op.find("ui_popup_push(") and st_op.count("ui_popup_push(") == 1
