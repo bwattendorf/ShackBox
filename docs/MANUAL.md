@@ -177,7 +177,7 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-d
 ### Max transmit power: SET > Function > Max TX Power (DC)
 
 - A ceiling, in percent, that no feature and no knob can go above, RF
-  POWER included.
+  POWER included; only the SWR sweep has its own (below).
 - It starts at **100 %** (full power, the radio's 10 W) on a new install
   or after a settings reset (Bruce's decision, 2026-12-24). A value you set
   before is kept: if you had 1 % from an earlier beta, step it up yourself.
@@ -189,6 +189,11 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-d
   [Bench results](#bench-results-for-this-release)): the radio's Po meter
   reads high at low power, 160 m gives a little over 10 W, 80 m and 12 m
   give less.
+- **RF POWER** (MULTI) stays as you set it when you unplug the DC: while the
+  radio sends less, the popup says so beside it ("50% max").
+- **The SWR sweep** uses its own 5 %, whatever these two rows say, a lower
+  1 % too. The heat, supply voltage and SWR protections below hold for it
+  as for everything else.
 - **Max TX Power (Batt)**, the row below, is the same for when the radio is
   not on external DC: 1, 2, 5, 10, 25, 50 %. 50 % is 5 W and the most there
   is on the battery. The lower of the two rows holds there. While something
@@ -252,7 +257,9 @@ These hold for every transmission, whatever page started it:
   cooled well down or is read again; TX Protection cannot clear it. MENU >
   METER shows the reading as TEMP. It is the sensor's own number, not
   degrees: about 90 when cool. The marks are at 531 (minimum power) and 598
-  (off), and it must fall under 371 to be free again.
+  (off), and it must fall under 371 to be free again. A radio that is still
+  warm (371 or more) when it starts, or when you open or leave a card app,
+  sends at minimum power until it is under 371.
 - **Battery or external DC.** 10 W only on external DC. On the battery, on
   USB power, or when the radio cannot tell, 5 W at most. Pull the DC plug
   while you transmit and the power drops at once; plug it in and the full
@@ -260,13 +267,16 @@ These hold for every transmission, whatever page started it:
 - **Low supply voltage.** As on the stock radio, the power goes down as the
   voltage under load falls: full power needs about 13 V, near 12 V you get
   about 8 W or less, and when it is too low the radio does not transmit ("supply
-  voltage too low"). The exact voltages are set in each radio at the
+  voltage too low"). A battery so flat that it gives way three times in one
+  transmission ends it. The exact voltages are set in each radio at the
   factory; the USB console's `tx st` shows yours.
 - **PA protection** (from Open705): too much reflected power or PA current
   folds the drive back, or ends the transmission.
 - **Time-out timer.** 3 minutes by default (1 to 30 minutes at SET >
   Function > Time-Out Timer; it cannot be turned off). After it has ended a
-  transmission, let go of the PTT for a second before you press it again.
+  transmission, let go of the PTT for a second before you press it again. A
+  PTT pressed again within a second of letting go goes on with the same
+  time; the pauses of CW and VOX do not add up.
 - **Watchdogs.** If the radio's task stops while keyed, the transmitter is
   turned off within about 0.4 s. Automatic sources (FT8, the keyer, RTTY,
   the web page) have their own limits on key-down time and on how many
@@ -1537,7 +1547,7 @@ radio** (earlier build); TEMP on a computer only.
 #### SWR
 
 MENU > SWR: the SWR and output power of the last transmission ("No
-transmission since power-on" until then). **START** sweeps the band and draws the SWR; **STOP** ends it. **The sweep transmits**, at 5 % of full power at most, and needs Transmit ON. STEP and BAR say "not yet". Status: the page **Tested on the
+transmission since power-on" until then). **START** sweeps the band and draws the SWR; **STOP** ends it. **The sweep transmits**, at its own 5 % of full power whatever the Max TX Power rows say, and needs Transmit ON. STEP and BAR say "not yet". Status: the page **Tested on the
 radio** (earlier build); the sweep: **Transmit: bench only**.
 
 #### AUDIO

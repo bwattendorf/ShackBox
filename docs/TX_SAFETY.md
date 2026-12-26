@@ -69,9 +69,15 @@ handle it"):
   `tx_guard_temp_feed` at every poll. 531 and over: the drive at MIN (stock
   scales it by a byte instead; MIN is lower). 598 and over, or the sensor
   open or shorted: every keying refused, a transmission cut by the normal
-  way down. Back only under 371. THML is asked for ten times a second in
+  way down. Back only under 371, on three readings in a row. A reading no
+  good sensor gives puts the drive at MIN at once and counts as a bad sensor
+  at the third (0.3 s in transmit), and three good ones end that: one false
+  reading neither frees a hot PA nor locks a warm radio. A restart (opening
+  a card app is one) forgets the heat flags, so a first reading of 371 or
+  over starts at MIN until under it. THML is asked for ten times a second in
   transmit and twice in receive. **A reading counts only while new ones
-  come** (the number of reports is watched, not the value): none since the
+  come** (the number of reports is watched, not the value, and each is as old
+  as its arrival, not as the look that finds it): none since the
   start, refused; none for 2 s, MIN; none for 5 s, refused and cut; back
   after three new ones.
 - **Battery or external DC (the same):** 50 % (the table's 5 W point) at
@@ -79,16 +85,23 @@ handle it"):
   PA's supply (VDL) is fresh and over stock's 5 W threshold, and the
   radio's thresholds were read. USB, no answer and not known count as the
   battery. DC lost in a transmission lowers the drive in the same poll that
-  sees it, and it stays lowered until that transmission ends. A second
+  sees it: VDL falls at the next reading, 0.1 s at most in transmit. It stays
+  lowered until that transmission ends from the second such VDL on, or from
+  the charger's own word (once a second); one VDL alone holds nothing. A
+  charger poll that failed to read VBUS is not counted: the 3 s cover it. RF
+  POWER itself is kept as set (under Max TX Power); the ceiling is asked at
+  every drive. A second
   setting, **Max TX Power (Batt)** (byte 922, 1..50 %), can only lower it.
 - **Supply voltage (the same):** stock's curve and filter (1.2) in the
   drive's own steps, from the radio's thresholds. At or under the lowest:
-  drive 0 at once, refused, and a transmission cut after three readings.
+  drive 0 at once, refused, and a transmission cut at its third such reading,
+  running or not (a flat battery comes back each time the drive goes down).
   Thresholds not read or not plausible: 5 W at most. **Note:** at 12 to
   12.5 V under load the curve gives less than 10 W, as stock's does.
-- **Time-out timer:** ends every source (tested for each). A key-up of the
-  operator's own within 1 s of the last goes on counting, and after a
-  time-out the PTT must stay let go for 1 s, so a PTT that flaps cannot
+- **Time-out timer:** ends every source (tested for each). A PTT (mic or
+  Bluetooth) keyed again within 1 s of a PTT's transmission goes on
+  counting; not the key's and VOX's, whose pauses are Morse's and speech's.
+  After a time-out the PTT must stay let go for 1 s, so a PTT that flaps cannot
   start it again.
 - **The bench check without heat:** `tx temp N` (USB console) puts a
   made-up THML in place of the real one only while it is the hotter; `tx

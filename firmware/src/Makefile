@@ -705,6 +705,8 @@ TESTS += nfm_distortion
 # test_setup_wiz: the first-run setup wizard's rules (app/setup_wiz.c), its
 # NARROWER key on tx_guard's own answers and SET > Function's row (menu_nav.c)
 TESTS += setup_wiz
+TESTS += charger
+export TEST_SRC_charger := drivers/tx_guard.c
 # test_sleep: SET > Function's power save rules (app/sleep.c, #127): dim, sleep,
 # waking, never while transmitting, the modules off on the battery; and
 # no name on the way to the transmitter in the sleep code

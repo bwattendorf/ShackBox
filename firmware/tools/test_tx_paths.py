@@ -4199,11 +4199,14 @@ def stock_protections(root, files, radio, guard):
 
     poll = flat(body(radio, "tx_poll"))
     clock = poll.find("tx_guard_clock(d / TICKS_PER_MS);")
-    temp = poll.find("tx_guard_temp_feed(step_ms, sublink_thml());")
-    sup = poll.find("tx_guard_supply_feed(step_ms, sublink_vdl(), charger.ok ? charger_power() : -1, charger.polls);")
+    temp = poll.find("tx_guard_temp_feed(step_ms, thml, sublink_thml_age());")
+    sup = poll.find("tx_guard_supply_feed(step_ms, vdl, sublink_vdl_age(), charger.ok ? charger_power() : -1, charger.polls, "
+                    "(ticks() - charger.at) / TICKS_PER_MS);")
+    ok(len(re.findall(r"\b(?:thml|vdl)\s*=", poll)) == 2 and "&thml" not in poll and "&vdl" not in poll,
+       "tx_poll(): the two readings, each taken once, before its age")
     ok(0 <= poll.find("tx_guard_ptt(ptt_down);") < clock < temp < sup, "tx_poll(): the clock, then the temperature and the supply fed")
     head = poll[:sup] if sup > 0 else ""
-    ok(re.search(r"step_ms = d / TICKS_PER_MS; \} tx_guard_temp_feed\([^;]*; tx_guard_supply_feed\([^;]*;", poll) is not None and
+    ok(re.search(r"step_ms = d / TICKS_PER_MS; \} thml = sublink_thml\(\), vdl = sublink_vdl\(\); tx_guard_temp_feed\([^;]*; tx_guard_supply_feed\([^;]*;", poll) is not None and
        head.count("{") - head.count("}") == 1 and not re.search(r"\breturn\b|\bgoto\b", head),
        "tx_poll(): both fed at every poll, in receive and in transmit: no condition, no way out before them")
     ok(re.search(r"step_ms = d / TICKS_PER_MS;", head) is not None and len(re.findall(r"\bstep_ms\s*=", poll)) == 2,
@@ -4218,6 +4221,29 @@ def stock_protections(root, files, radio, guard):
                     r"w == TXG_TEMP_STALE \|\| w == TXG_SUPPLY\) \{[^{}]*tx_cut = 1; \} \}", poll)
     ok(cut is not None and poll.find("tx_guard_elapse(") < cut.start() < poll.find("tx_protect(&protect_drive)")
        < poll.find("tx_off();"), "tx_poll(): too hot, not read or no supply cuts a transmission, on the normal way down")
+    # once cut it stays cut: tx_cut goes back to 0 at a key-up and after tx_poll is through with the end, nowhere else
+    zero = [m.start() for m in re.finditer(r"\btx_cut = 0;", flat(radio))]
+    key = flat(radio).find("tx_guard_keyed(1)")
+    ok(len(zero) == 2 and len(re.findall(r"\btx_cut\s*(?:=(?!=)|[-+*/&|^]=)", radio)) == 2 + len(re.findall(r"\btx_cut = 1;", radio)) and
+       "&tx_cut" not in radio, "radio.c: tx_cut is set to 1, or put back in two places (%d)" % len(zero))
+    ok(re.search(r"a safeguard cut it \(the log\)\"\); tx_cut = 0; tx_open = 0; [^{}]*tx_off\(\); radio_tx\.on = 0; tx_guard_keyed\(0\);", poll) is not None and
+       re.search(r"\btx_cut = 0;", poll[:cut.start()] if cut else "") is not None and
+       not re.search(r"\btx_cut = 0;", poll[cut.start():poll.find("a safeguard cut it")] if cut else "tx_cut = 0;"),
+       "tx_poll(): nothing takes a cut back before the transmitter is off")
+    ok("if (tx_cut) { radio_tx.until = now; radio_tx_hold = 0; } if (!tx_cut) {" in poll and
+       "if ((int32_t)(now - radio_tx.until) < 0 && !tx_cut) return 1; if (radio_tx_hold && !radio_tx_end && !tx_cut) {" in poll,
+       "tx_poll(): a cut ends it in this poll, with no tail")
+    # a latch set while the key-up is on its way: no bias, so no power
+    on = flat(body(radio, "tx_on"))
+    ok(len(re.findall(r"if \(tx_guard_latched\(\) != TXG_OK \|\| !tx_guard_enabled\(\) \|\| "
+                      r"cp_refuses_now\(tx_guard_keyed_src\(\), radio_tx\.hz\) != TXG_OK\) return; rf_dac\(RF_DAC1, 1, tx_bias\(band\)\);", on)) == 1 and
+       on.count("tx_bias(") == 1 and on.count("RF_DAC2, 0, radio_tx.fidv") == 1 and
+       on.find("tx_guard_latched()") < on.find("RF_DAC2, 0, radio_tx.fidv"),
+       "tx_on(): every latch asked just before the PA's bias")
+    # radio_poll() reaches tx_poll() whatever else it does
+    ok(re.search(r"^\{ static unsigned done; int v = [^;]*; if \(radio_hold && !radio_tx\.on\) \{ radio_held = 1; return; \} "
+                 r"radio_held = 0; if \(tx_poll\(\)\) return;", flat(body(radio, "radio_poll"))) is not None,
+       "radio_poll(): tx_poll() first, at every poll; only the FPGA's trial (never keyed) goes before")
     ok(poll.find("tx_guard_slew(radio_tx.drive, tx_drive_of(") > sup, "tx_poll(): the drive from this poll's readings")
     # the calibration: only what the EEPROM really said
     cal = flat(body(radio, "tx_calibration"))
@@ -4236,21 +4262,22 @@ def stock_protections(root, files, radio, guard):
        "radio_sub_apply(): VDL and THML asked for ten times a second in transmit, twice in receive")
     link = strip_comments((root / "drivers/sublink.c").read_text())
     take = flat(body(link, "take_frame"))
-    ok("reading(&vdl_word, 0x29, first, at); reading(&thml_word, 0x2B, first, at); return 1;" in take and
-       link.count("vdl_word") == 3 and link.count("thml_word") == 3, "sublink.c: the two readings only from a whole frame")
+    ok("reading(&vdl_word, &vdl_at, 0x29, first, at); reading(&thml_word, &thml_at, 0x2B, first, at); return 1;" in take and
+       link.count("vdl_word") == 3 and link.count("thml_word") == 3 and
+       link.count("vdl_at") == 3 and link.count("thml_at") == 3 and re.search(r"\*when = ticks\(\);\s*\*w = ", link) is not None, "sublink.c: the two readings only from a whole frame")
     ok(re.search(r"#define SUBLINK_ASK_VDL_THML 0x06\b", (root / "drivers/sublink.h").read_text()) is not None, "register 12 bits 1 and 2")
     # inside tx_guard: what the readings do reaches every key-up and every drive
     lat = flat(body(guard, "tx_guard_latched"))
-    ok(re.search(r"if \(st\.fault\) return TXG_FAULT; if \(st\.temp_stop\) return pa\.bad \? TXG_TEMP_SENSOR : TXG_HOT; "
+    ok(re.search(r"if \(st\.fault\) return TXG_FAULT; if \(pa\.bad\) return TXG_TEMP_SENSOR; if \(st\.temp_stop\) return TXG_HOT; "
                  r"if \(pa\.armed && pa\.late == 2\) return TXG_TEMP_STALE; if \(ps\.armed && ps\.none\) return TXG_SUPPLY;", lat)
        is not None, "tx_guard_latched(): heat, its sensor, no reading, no supply")
     ok("m = m < b ? m : b;" in flat(body(guard, "tx_guard_ceiling")) and "if (as_battery())" in body(guard, "tx_guard_ceiling") and
-       re.fullmatch(r"\{? ?return ps\.armed && \(!ps\.dc \|\| ps\.kept\); ?\}?", flat(body(guard, "as_battery")).strip()) is not None,
+       re.fullmatch(r"\{? ?return ps\.armed && \(!ps\.dc \|\| \(ps\.kept && st\.keyed\)\); ?\}?", flat(body(guard, "as_battery")).strip()) is not None,
        "tx_guard_ceiling(): not on external DC, the battery's")
     tgt = flat(body(guard, "tx_guard_drive_target"))
     ok("if (held_at_min()) d = t[0];" in tgt and tgt.count("return") == 2 and
        "return tx_guard_supply_drive(t, d > cap ? cap : d);" in tgt, "tx_guard_drive_target(): MIN when hot or not read, and the supply's own limit")
-    ok("return st.folded || st.temp_down || (pa.armed && pa.late);" in flat(body(guard, "held_at_min")), "held_at_min()")
+    ok("return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd));" in flat(body(guard, "held_at_min")), "held_at_min()")
     m = re.search(r"#define TX_GUARD_BATT_MAX_PCT (\d+)", (root / "drivers/tx_guard.h").read_text())
     ok(m is not None and int(m.group(1)) == 50, "the battery's most is the drive table's 5 W point")
     # the bench's made-up reading: the USB console's word, saved nowhere
@@ -4259,6 +4286,18 @@ def stock_protections(root, files, radio, guard):
     ok(force == [("remote/dsp_cmd.c", ["v, remote_local()"])], "tx_guard_temp_force: \"tx temp\" on the USB console only (%s)" % force)
     ok('"temp",' in body(guard, "tx_guard_console_ok"), "tx_guard_console_ok: \"temp\" USB only")
     ok("pa.forced1 - 1 > c" in body(guard, "tx_guard_temp_feed"), "tx_guard_temp_feed(): the hotter of the two")
+    # RF POWER is kept as the operator set it, under Max TX Power; what holds it now is asked at every drive
+    ui = strip_comments((root / "app/radio_ui.c").read_text())
+    ok("s.rf_power = clamp(s.rf_power + steps, 0, tx_guard_max_power()); break;" in ui, "radio_ui.c: RF POWER kept under Max TX Power, not under the battery's")
+    cmdc = flat(strip_comments((root / "remote/dsp_cmd.c").read_text()))
+    ok(re.search(r"if \(v > tx_guard_max_power\(\)\) \{.*?v = tx_guard_max_power\(\); \}.*?radio_tx_power = v; radio_tx_drive = -1;", cmdc) is not None and
+       cmdc.count("radio_tx_power =") == 1, "\"tx power\": the same")
+    ok("d = tx_guard_drive_of(t, tx_guard_power(pct));" in tgt and "c = tx_guard_ceiling();" in flat(body(guard, "tx_guard_power")),
+       "tx_guard_drive_target(): RF POWER held to the ceiling in force at every drive")
+    chg = flat(strip_comments((root / "drivers/charger.c").read_text()))
+    ok("} else if (++unread >= VBUS_UNREAD) { charger.vbus_mv = 0; }" in chg and
+       "if (!unread) { charger.at = ticks(); charger.polls++; }" in chg and chg.count("charger.polls++") == 1,
+       "charger.c: a poll that did not read VBUS is not counted")
     # the time-out's minutes from a file: never off
     for p, s in files.items():
         for a in re.findall(r"\btx_guard_set_tot\(([^;]*)\);", s):

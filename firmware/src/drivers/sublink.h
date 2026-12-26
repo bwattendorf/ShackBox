@@ -23,6 +23,10 @@ const uint8_t *sublink_regs(void);      /* its block as last reported */
  * Register 12 bits 1 and 2 ask for them (SUBCPU.md 8). */
 uint32_t sublink_vdl(void);             /* 0x29, 0x2A: the PA's supply */
 uint32_t sublink_thml(void);            /* 0x2B, 0x2C: the PA's thermistor */
+/* how long ago the last report of each came, ms. Asked AFTER the word: then
+ * it is that word's age, or a still newer one's */
+uint32_t sublink_vdl_age(void);
+uint32_t sublink_thml_age(void);
 #define SUBLINK_ASK_VDL_THML 0x06       /* register 12: both */
 
 struct sublink_stats {

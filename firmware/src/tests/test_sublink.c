@@ -115,6 +115,16 @@ int main(void)
         TAKE(0xFC, 0x29, 0x05, 0x02, 0x00, 0x5B, 0xFE);
         CHECK_EQ(sublink_thml(), 1u << 16 | 91);
         CHECK_EQ(sublink_vdl(), 1u << 16 | 642);
+        /* how old each is: since ITS last report, whole frames only */
+        host_ticks += 700 * TICKS_PER_MS;
+        CHECK_EQ(sublink_vdl_age() / 10, 70);
+        TAKE(0xFC, 0x2B, 0x00, 0x5B, 0xFE);
+        CHECK_EQ(sublink_thml_age(), 0);
+        host_ticks += 300 * TICKS_PER_MS;
+        CHECK_EQ(sublink_thml_age() / 10, 30);
+        CHECK_EQ(sublink_vdl_age() / 10, 100);
+        TAKE(0xFC, 0x2B, 0x00, 0xFE);
+        CHECK_EQ(sublink_thml_age() / 10, 30);
     }
     return check_done("test_sublink");
 }

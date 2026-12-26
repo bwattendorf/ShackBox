@@ -3289,6 +3289,7 @@ static int tx_poll(void)
     static int by_vox;                  /* VOX (#118, drivers/vox.h): the mic's level */
     static int vox_lvl_sent;            /* the SHARC's levels asked for (VOX_LVL_ON_WORD) */
     uint32_t step_ms = 0;               /* since the last poll */
+    uint32_t thml, vdl;                 /* the sub-CPU's: the PA's temperature, its supply */
     int vox_st;
     int cw_want = 0;
 
@@ -3313,8 +3314,10 @@ static int tx_poll(void)
     }
     /* the PA's temperature and the power source, before anything is asked
        of tx_guard: how old each is counts too (tx_guard.h) */
-    tx_guard_temp_feed(step_ms, sublink_thml());
-    tx_guard_supply_feed(step_ms, sublink_vdl(), charger.ok ? charger_power() : -1, charger.polls);
+    thml = sublink_thml(), vdl = sublink_vdl();     /* each before its age (sublink.h) */
+    tx_guard_temp_feed(step_ms, thml, sublink_thml_age());
+    tx_guard_supply_feed(step_ms, vdl, sublink_vdl_age(), charger.ok ? charger_power() : -1, charger.polls,
+                         (ticks() - charger.at) / TICKS_PER_MS);
     tx_readings_log();
     /* VOX (#118, drivers/vox.h): ON only by the operator, OFF at every
        start; Transmit OFF or a mode it may not key in turns it OFF; the

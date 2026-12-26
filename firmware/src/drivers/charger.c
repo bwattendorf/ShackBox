@@ -27,6 +27,7 @@
 #include "charger.h"
 #include "i2c.h"
 #include "pins.h"
+#include "board.h"
 
 #define CHARGER   0x6B                  /* 7-bit device addresses */
 #define DETECTOR  0x35
@@ -38,6 +39,8 @@
 
 #define ST_SOURCE   (1u << 15)
 #define ST_CHARGING (3u << 9)           /* IN_FCHRG, IN_PCHRG */
+
+#define VBUS_UNREAD 3                   /* polls, a second each: tx_guard.h TX_GUARD_PWR_OLD_MS */
 
 #define BATTDS (1u << 5)                /* P10_5: the CHARGE LED, high = on */
 
@@ -107,6 +110,7 @@ void charger_poll(void)
 {
     uint16_t st, v;
     uint8_t code;
+    static int unread;                  /* polls in a row that did not read VBUS */
     int want;
 
     if (charger_dump_wanted) {
@@ -153,16 +157,26 @@ void charger_poll(void)
         charger.vbat_mv = (v & 0xFF) * 64 + 2880;
         charger.vsys_mv = (v >> 8) * 64 + 2880;
     }
-    /* not read: 0, so an old one never says "DC" (charger_power; the
-       transmitter's 10 W ask for it, tx_guard.h tx_guard_supply_feed) */
-    charger.vbus_mv = !charger_reg(0x26, &v) && (v >> 8) ? (v >> 8) * 64 + 3200 : 0;
+    /* not read: this poll says nothing of the source and is not counted, so
+       the transmitter's 10 W go when none came for 3 s (tx_guard.h
+       tx_guard_supply_feed). Not read again and again: 0, so an old one
+       does not say "DC" for good (charger_power) */
+    if (!charger_reg(0x26, &v)) {
+        charger.vbus_mv = v >> 8 ? (v >> 8) * 64 + 3200 : 0;
+        unread = 0;
+    } else if (++unread >= VBUS_UNREAD) {
+        charger.vbus_mv = 0;
+    }
     if (!charger_reg(0x2A, &v))
         charger.iin_ma = (v >> 8) * 50;
     charger_write(0x3A, ADC_ONE_SHOT);
 
     charger.charging = want && (st & ST_CHARGING);
     led(charger.charging);
-    charger.polls++;
+    if (!unread) {
+        charger.at = ticks();
+        charger.polls++;
+    }
 }
 
 int charger_power(void)

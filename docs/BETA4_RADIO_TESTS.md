@@ -142,6 +142,8 @@ The operator there, the radio into the 50 W 50 dB attenuator, the tinySA
 behind it, the USB console open with `log` running. 146.520 MHz FM. Set
 SET > Function > Max TX Power (DC) to 1 % for A and D. `tx st` prints four
 lines at its end: PA temperature, power source, supply limits, ceiling now.
+Do the parts in the order they stand here: A, B, E, C, D (heat and full
+power last, when the rest is known to work).
 
 **A. Readings, receiving.**
 
@@ -149,9 +151,11 @@ lines at its end: PA temperature, power source, supply limits, ceiling now.
 |---|---|---|
 | 1 | Power on, `tx st` at once and again after 5 s | PA temperature about 90 to 100 counts, never more than about 700 ms old, `ok`. "supply limits (the radio's own)" with four voltages: **write them down**. If it says "not read ... 5 W at most", stop: the thresholds are not where we think |
 | 2 | A voltmeter on the DC lead, `tx st` | `power source: DC`, the voltage within about 0.3 V of the meter |
-| 3 | DC plug out, wait 2 s, `tx st`; then USB only; then DC in, wait 3 s | `battery`; `USB`; `DC`. Ceiling 50 %, "on the battery"; with Max TX Power (DC) at 100 %, its row reads `100% (50% max)`; back on DC without the bracket |
+| 3 | **No USB cable** (with one in, DC out reads `USB`): the console over Wi-Fi. DC plug out, wait 2 s, `tx st`; USB cable in, `tx st`; cable out, DC in, wait 3 s, `tx st` | `battery`; `USB`; `DC`. Ceiling 50 %, "on the battery"; with Max TX Power (DC) at 100 %, its row reads `100% (50% max)`; back on DC without the bracket |
 | 4 | MENU > METER | TEMP shows the same number as `tx st`, a short bar, an amber mark past the middle and a red one right of it |
 | 5 | Leave it receiving 10 minutes, change pages, open a card app | no "PA temperature not read" in the log |
+| 6 | Bluetooth off, receiving: `tx sub 2 00` (takes the thermistor's supply away), `tx st` after 3 s, PTT; then `tx sub 2 04`, `tx st` after 3 s | the reading goes to an end of its scale, "the sensor open or shorted", the PTT refused with "PA temperature sensor"; then `ok` again by itself. **If it goes to neither end, write the number down**: then a broken sensor is not seen on this radio |
+| 7 | On the battery (no DC), RF POWER on the MULTI popup at 100 %, turn it one step down and up; DC in | `100%` with "50% max" beside it; on DC still 100 %, without it |
 
 **B. The made-up reading (no heat). Max TX Power (DC) 10 %, Transmit ON.**
 
@@ -160,13 +164,27 @@ lines at its end: PA temperature, power source, supply limits, ceiling now.
 | 1 | `tx temp 530`, `tx on 5` | keys at normal power |
 | 2 | `tx temp 531`, `tx on 5`, look at the tinySA | about 0.1 W; the note "TX power held at MIN: PA temperature" |
 | 3 | `tx temp 400`, `tx on 5` | still minimum power (it comes back under 371) |
-| 4 | `tx temp 300`, `tx on 5` | normal power |
+| 4 | `tx temp 300`, wait 2 s, `tx on 5` | normal power (each step down here needs three readings, 1.5 s in receive) |
 | 5 | `tx on 20`, and while it transmits `tx temp 598` | off within a tenth of a second; log `TX cut: PA temperature (598 counts ...)`; the note; the TX mark gone from the top bar |
 | 6 | Mic PTT, then `tx clear`, then SET > Function > TX Protection | refused, "PA temperature"; neither clears it |
-| 7 | `tx temp 371`, PTT; `tx temp 370`, PTT | refused; keys |
-| 8 | `tx temp 983`, PTT | refused, "PA temperature sensor" |
+| 7 | `tx temp 371`, wait 2 s, PTT; `tx temp 370`, wait 2 s, PTT | refused; keys |
+| 8 | `tx temp 983`, wait 2 s, PTT; `tx temp off`, wait 2 s, PTT | refused, "PA temperature sensor"; keys |
 | 9 | `tx temp 50`, `tx st` | the real reading, not 50: a cooler one is not taken |
 | 10 | `tx temp 700`, power off and on, `tx st` | no TEST line |
+| 11 | `tx temp off` first each time, then `tx temp 598` while it is keyed by: the paddle (BK-IN), VOX, FT8, a DV mode by the PTT, the SWR sweep | each off at once with "PA temperature"; the paddle and the PTT key nothing more until let go; VOX is OFF; FT8 and the sweep do not go on; every one refused while 598 stands |
+
+**E. The time-out.** Max TX Power (DC) 1 %, SET > Function > Time-Out Timer
+1 min.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Hold the mic PTT | off at 60 s, log `TX cut: time-out timer`, "time-out timer" on the screen |
+| 2 | Go on holding, 10 s | stays off |
+| 3 | Let go and press again within half a second | refused |
+| 4 | Let go for 2 s, press | keys |
+| 5 | Press 20 s, let go for a moment (under a second), press again, and so on | off after 60 s of transmitting in all, not 60 s after the last press |
+| 6 | Time-Out Timer 3 min (the default). CW with the paddle, BK-IN, for 5 minutes, about 20 WPM with normal pauses | never cut |
+| 7 | The same with the BK-IN delay at its longest (13.0) | cut only if it never drops to receive for 3 minutes; say so if it is cut otherwise |
 
 **C. A real warming check.** Max TX Power (DC) 50 %, on DC. `tx st`, then
 `tx on 30` four times with 10 s between, `tx st` after each, then every
@@ -185,19 +203,10 @@ and the protection cannot be trusted). Do not go for 531.
 | 2 | `tx on 15`, pull the DC plug at 5 s | the power falls to 5 W or less at once (watch the trace); the note "TX power lowered: no external DC: 5 W at most"; it goes on transmitting |
 | 3 | The same, the plug back in at 10 s | stays at 5 W until that transmission ends; the next one has full power |
 | 4 | On the battery, Max TX Power (Batt) 10 %, `tx on 5` | about 1 W |
+| 5 | A variable supply at 12.0, 12.5 and 13.0 V **under load**, FM, `tx on 5`, `tx st` | the power goes up with the voltage, steady at each, no jumping. Write the three down |
+| 6 | The same three in USB with speech or two tones, the tinySA at 10 kHz span | look for splatter: the ALC's peak follows the ceiling, not the supply's curve, so at 12.0 V the PA is driven for more than it can give. **If the skirts grow as the voltage goes down, write it down: then the ALC's peak must follow the curve too** |
 
-**E. The time-out.** Max TX Power (DC) 1 %, SET > Function > Time-Out Timer
-1 min.
-
-| # | Do | Expect |
-|---|---|---|
-| 1 | Hold the mic PTT | off at 60 s, log `TX cut: time-out timer`, "time-out timer" on the screen |
-| 2 | Go on holding, 10 s | stays off |
-| 3 | Let go and press again within half a second | refused |
-| 4 | Let go for 2 s, press | keys |
-| 5 | Press 20 s, let go for a moment (under a second), press again, and so on | off after 60 s of transmitting in all, not 60 s after the last press |
-
-Then Time-Out Timer 3 min, Transmit OFF, `tx temp off`.
+Then Transmit OFF, `tx temp off`, the settings as they were.
 
 ## 7. Code plug database
 

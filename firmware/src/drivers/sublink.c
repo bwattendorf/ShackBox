@@ -280,6 +280,7 @@ void sublink_radio_init(void)
 /* "fc <first> <values> fe" into regs[] */
 /* the readings that are watched for being new (sublink.h) */
 static volatile uint32_t vdl_word, thml_word;
+static volatile uint32_t vdl_at, thml_at;       /* ticks(), when each came */
 
 uint32_t sublink_vdl(void)
 {
@@ -291,14 +292,25 @@ uint32_t sublink_thml(void)
     return thml_word;
 }
 
+uint32_t sublink_vdl_age(void)
+{
+    return (ticks() - vdl_at) / TICKS_PER_MS;
+}
+
+uint32_t sublink_thml_age(void)
+{
+    return (ticks() - thml_at) / TICKS_PER_MS;
+}
+
 /* the reading at @at (7 bits in each of two bytes), if a frame of the bytes
  * @first.. up to before @end brought both */
-static void reading(volatile uint32_t *w, int at, int first, int end)
+static void reading(volatile uint32_t *w, volatile uint32_t *when, int at, int first, int end)
 {
     uint32_t n = (*w >> 16) + 1;
 
     if (at < first || at + 2 > end)
         return;
+    *when = ticks();                    /* before the word: who sees the word sees its time */
     *w = (n > 0xFFFF ? 1 : n) << 16 | ((uint32_t)(regs[at] << 7 | (regs[at + 1] & 0x7F)) & 0x3FF);
 }
 
@@ -324,8 +336,8 @@ static int take_frame(const uint8_t *b, int n)
         if (at < SUBLINK_REGS)
             regs[at] = v;
     }
-    reading(&vdl_word, 0x29, first, at);
-    reading(&thml_word, 0x2B, first, at);
+    reading(&vdl_word, &vdl_at, 0x29, first, at);
+    reading(&thml_word, &thml_at, 0x2B, first, at);
     return 1;
 }
 

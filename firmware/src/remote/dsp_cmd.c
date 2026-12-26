@@ -979,10 +979,14 @@ int cmd_tx(int argc, char **argv)
 
         if (!ok || v < 0 || v > 100)
             return CMD_USAGE;
-        if (v != tx_guard_power(v))
+        if (v > tx_guard_max_power()) {
             say("power %d%% asked: held at the ceiling, %d%% (SET > Function > Max TX Power, build cap %d%%)\n",
-                v, tx_guard_power(v), TX_GUARD_POWER_MAX_PCT);
-        radio_tx_power = tx_guard_power(v);
+                v, tx_guard_max_power(), TX_GUARD_POWER_MAX_PCT);
+            v = tx_guard_max_power();
+        }
+        if (v != tx_guard_power(v))     /* every drive is held to it (tx_guard_drive_target); not kept */
+            say("power %d%% set; at most %d%% goes out now: %s\n", v, tx_guard_power(v), tx_guard_ceiling_text());
+        radio_tx_power = v;
         radio_tx_drive = -1;            /* the drive from the power table */
     } else if (argc == 2 && same_text(argv[0], "comp")) {
         /* COMP by hand (not saved): off, or on at level 0..10 */

@@ -1222,7 +1222,8 @@ int tx_guard_temp(int counts);
 int tx_guard_hot(void);                 /* transmit inhibited by temperature */
 /* The feed. @ms since the last call; @word the reading as sublink.h gives
  * it: how many came so far (1..65535, round) << 16 | its 10 bits, 0 none
- * yet. The count is what says a reading is NEW: the same value again with
+ * yet; @age how long ago this one came, ms (a radio task that was away finds
+ * one that came early in the gap: it is as old as it is). The count is what says a reading is NEW: the same value again with
  * another count is fresh, the same count is not, however right its value
  * still looks. The rules (the numbers are ours; stock trusts its link):
  *   - none since the start (1023, "no sample yet", is none until a good one
@@ -1233,12 +1234,26 @@ int tx_guard_hot(void);                 /* transmit inhibited by temperature */
  *     them late, so a link that comes and goes does not flap the drive.
  * radio.c asks for a reading every 100 ms in transmit and every 500 ms in
  * receive, so 4 in receive, 20 in transmit, are missed before the first
- * step. Until the first feed none of this holds (the host tests; tx_poll
+ * step.
+ * One reading alone is not trusted to loosen, nor to lock the radio:
+ *   - 531 and 598 act at the first reading, always; the flags end only after
+ *     TX_GUARD_TEMP_COOL readings under 371 in a row;
+ *   - a reading no good sensor gives: the drive at MIN at once; the sensor
+ *     bad (refused, cut) at the TX_GUARD_TEMP_BADth with no run of as many
+ *     good ones between, 0.3 s in transmit; the first ever: at once. As many
+ *     good ones in a row end both, and the heat is then what they say (a 1023
+ *     by itself sets no heat flag);
+ *   - the first good one since the start at 371 or over: the drive at MIN
+ *     until under it. A restart (a card app is one) forgets the flags, and
+ *     the PA may have been too hot just before.
+ * Until the first feed none of this holds (the host tests; tx_poll
  * feeds before it asks anything, tools/test_tx_paths.py). */
 #define TX_GUARD_TEMP_OLD_MS  2000
 #define TX_GUARD_TEMP_LOST_MS 5000
 #define TX_GUARD_TEMP_FRESH   3
-void tx_guard_temp_feed(uint32_t ms, uint32_t word);
+#define TX_GUARD_TEMP_COOL    3
+#define TX_GUARD_TEMP_BAD     3
+void tx_guard_temp_feed(uint32_t ms, uint32_t word, uint32_t age);
 /* The bench check of all that, without heating the PA ("tx temp N", USB
  * console only): a reading of @counts (0..1023) taken instead of the real
  * one ONLY while it is the hotter of the two and the real one is good; so
@@ -1265,7 +1280,8 @@ const char *tx_guard_thermal_text(void);
  *           0x2A): the reading stock's own limiter takes [FW 0x201215B4 on ->
  *           G+0x29E -> 0x200625A8], volts = counts * 3300 / 1023 / 170.9 + 0.4
  *   @power  charger_power() (TXG_PWR_* = CHARGER_ON_*), -1 when the charger
- *           did not answer; @polls how many good polls it has had.
+ *           did not answer; @polls how many good polls it has had;
+ *   @age, @power_age  how long ago each came, ms.
  * External DC is believed only while ALL of these hold: the charger said DC,
  * at most TX_GUARD_PWR_OLD_MS ago; VDL is fresh and over the threshold under
  * which stock gives 5 W; the radio's thresholds were read. Anything else
@@ -1273,11 +1289,15 @@ const char *tx_guard_thermal_text(void);
  * TX_GUARD_BATT_MAX_PCT, the drive table's 5 W point, and the operator's
  * own battery ceiling. DC lost in a transmission lowers its drive at once,
  * and it stays the battery's until that transmission ends: DC coming back
- * raises nothing before the next key-up.
+ * raises nothing before the next key-up. One VDL alone (of the transmission)
+ * that external DC does not give lowers the drive at once as well, but only
+ * until the next one; the second is a loss. So a loss acts at the first
+ * reading after it, at most 0.1 s in transmit, and stays from the second.
  * The curve, in the drive's own steps, on whatever drive was asked (stock's,
  * [FW 0x200624C4]): the lower the filtered VDL, the lower the drive; at or
- * under the lowest threshold 0, and TXG_SUPPLY (a transmission: after
- * TX_GUARD_SUPPLY_LOW readings running). VDL follows a falling reading at
+ * under the lowest threshold 0, and TXG_SUPPLY (a transmission: at its
+ * TX_GUARD_SUPPLY_LOWth such reading, running or not: a flat battery comes
+ * back each time the drive goes down). VDL follows a falling reading at
  * once, a rising one only once it is 20 counts higher. */
 enum { TXG_PWR_BATTERY, TXG_PWR_USB, TXG_PWR_DC };
 #define TX_GUARD_BATT_MAX_PCT 50        /* 5 W on the drive table (service manual 5-4) */
@@ -1286,7 +1306,8 @@ enum { TXG_PWR_BATTERY, TXG_PWR_USB, TXG_PWR_DC };
 #define TX_GUARD_VDL_STEP     20        /* the filter's */
 #define TX_GUARD_VDL_FULL     1020      /* the end of the scale (1023: no sample): not known */
 #define TX_GUARD_SUPPLY_LOW   3
-void tx_guard_supply_feed(uint32_t ms, uint32_t word, int power, unsigned polls);
+#define TX_GUARD_DC_MISS      2
+void tx_guard_supply_feed(uint32_t ms, uint32_t word, uint32_t age, int power, unsigned polls, uint32_t power_age);
 /* the radio's own thresholds, 0.1 V each: @b[0] EEPROM 0x3FE33 no limit at
  * and over, [1] 0x3FE34 5 W at and under, [2] 0x3FE8D 5 W down to here, [3]
  * 0x3FE8E none at and under. 0: not read. Not read, or not in their order

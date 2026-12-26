@@ -707,7 +707,10 @@ static volatile struct {
     uint32_t word;                      /* the last reading's */
     int have, real, used;               /* one came; the sensor's; the one in force */
     int forced1;                        /* "tx temp": its counts + 1, 0 none */
-    int bad;                            /* the sensor open or shorted */
+    int bad;                            /* the sensor open or shorted: refused */
+    int odd, good;                      /* readings of a bad sensor (up to TX_GUARD_TEMP_BAD); good ones in a row since */
+    int cool;                           /* readings under 371 in a row */
+    int judged;                         /* a good one came since the start */
     int late, fresh;                    /* 0, 1 MIN, 2 refused; new ones in a row since */
     uint32_t age;
 } pa;
@@ -717,11 +720,12 @@ static volatile struct {
     int armed;
     uint32_t word, age, pwr_age;
     int vdl, level1;                    /* the last VDL + 1; the filtered one + 1 */
-    int low, none;                      /* readings running at or under the lowest threshold; TXG_SUPPLY */
+    int low, none;                      /* readings at or under the lowest threshold in this transmission; TXG_SUPPLY */
+    int miss;                           /* ... under what external DC gives */
     int th[4], cal;
     unsigned polls;
     int told, power1;
-    int dc, was_dc, kept;               /* external DC; at the last feed; lost in this transmission */
+    int dc, was_dc, kept;               /* external DC; at the key-up; lost in this transmission */
 } ps;
 static volatile int tot_min = TX_GUARD_TOT_DEFAULT;
 /* off at power-on (Bruce 2026-12-19: PTT Lock OFF by default; Transmit OFF
@@ -1109,8 +1113,10 @@ int tx_guard_latched(void)
 {
     if (st.fault)
         return TXG_FAULT;
+    if (pa.bad)
+        return TXG_TEMP_SENSOR;
     if (st.temp_stop)
-        return pa.bad ? TXG_TEMP_SENSOR : TXG_HOT;
+        return TXG_HOT;
     if (pa.armed && pa.late == 2)
         return TXG_TEMP_STALE;
     if (ps.armed && ps.none)
@@ -1713,6 +1719,12 @@ int tx_guard_keyed_src(void)
 
 static volatile uint32_t keyups_n;
 
+/* a PTT held in the hand */
+static int ptt_src(int src)
+{
+    return src == TXG_SRC_MIC || src == TXG_SRC_BT;
+}
+
 uint32_t tx_guard_keyups(void)
 {
     return keyups_n;
@@ -1721,16 +1733,20 @@ uint32_t tx_guard_keyups(void)
 void tx_guard_keyed(int on)
 {
     if (on) {
+        int before = au.keyed_src;      /* the last one's */
+
         au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;
         st.fast_hi = st.fast_full = 0;
-        /* the operator's own, keyed again at once: the timer goes on (a PTT
-           that flaps never starts it again); else from 0 */
-        if (TXG_SRC_AUTOMATIC(au.keyed_src) || au.keyed_src == TXG_SRC_ASKED || !st.clocked ||
-            st.off_ms >= TX_GUARD_TOT_REST_MS)
+        /* a PTT keyed again at once: the timer goes on (one that flaps
+           never starts it again); else from 0. Not the key's and VOX's:
+           the pauses of Morse and of speech are no fault of theirs */
+        if (!ptt_src(au.keyed_src) || !ptt_src(before) || !st.clocked || st.off_ms >= TX_GUARD_TOT_REST_MS)
             st.keyed_ms = 0;
-        ps.kept = 0;                    /* the source looked at again for each transmission */
+        ps.kept = ps.low = 0;           /* the source looked at again for each transmission */
+        ps.was_dc = ps.dc;
+        ps.miss = ps.dc ? 0 : TX_GUARD_DC_MISS;     /* not on DC now: the battery's from the start */
         __asm__ volatile("" ::: "memory");      /* its source before the count */
         keyups_n++;
     }
@@ -1792,22 +1808,21 @@ int tx_guard_feature(const char *what)
 
 /* ---------------------------------------------------------- temperature */
 
-int tx_guard_temp(int counts)
+static int temp_bad(int counts)
+{
+    return counts >= TX_GUARD_TEMP_OPEN || counts <= TX_GUARD_TEMP_SHORT;
+}
+
+/* stock's two flags from a good reading; @cool: under 371 ends them */
+static int temp_level(int counts, int cool)
 {
     int level = counts >= TX_GUARD_TEMP_STOP ? 3 : counts >= TX_GUARD_TEMP_DOWN ? 2
                 : counts >= TX_GUARD_TEMP_CLEAR ? 1 : 0;
 
-    if (counts >= TX_GUARD_TEMP_OPEN || counts <= TX_GUARD_TEMP_SHORT) {
-        if (!st.temp_stop)
-            note_set("TX inhibited:", tx_guard_why_text(TXG_TEMP_SENSOR));
-        st.temp_stop = 1;
-        pa.bad = 1;
-        return -1;
-    }
-    pa.bad = 0;
     switch (level) {
     case 0:
-        st.temp_down = st.temp_stop = 0;
+        if (cool)
+            st.temp_down = st.temp_stop = 0;
         break;
     case 1:                             /* as it was */
         break;
@@ -1825,19 +1840,46 @@ int tx_guard_temp(int counts)
     return level;
 }
 
-int tx_guard_hot(void)
+int tx_guard_temp(int counts)
 {
-    return st.temp_stop;
+    if (temp_bad(counts)) {
+        if (!pa.bad)
+            note_set("TX inhibited:", tx_guard_why_text(TXG_TEMP_SENSOR));
+        pa.bad = 1;
+        return -1;
+    }
+    pa.bad = 0;
+    return temp_level(counts, 1);
 }
 
-void tx_guard_temp_feed(uint32_t ms, uint32_t word)
+int tx_guard_hot(void)
+{
+    return st.temp_stop || pa.bad;
+}
+
+/* a new reading in force, @c, counted: tx_guard.h's threes */
+static void temp_count(int c)
+{
+    if (temp_bad(c)) {
+        pa.odd = !pa.judged || pa.odd >= TX_GUARD_TEMP_BAD ? TX_GUARD_TEMP_BAD : pa.odd + 1;
+        pa.good = pa.cool = 0;
+        return;
+    }
+    if (pa.odd && ++pa.good >= TX_GUARD_TEMP_BAD)
+        pa.odd = pa.good = 0;
+    if (c < TX_GUARD_TEMP_CLEAR && pa.cool < TX_GUARD_TEMP_COOL)
+        pa.cool++;
+}
+
+void tx_guard_temp_feed(uint32_t ms, uint32_t word, uint32_t age)
 {
     int c = (int)(word & 0x3FF), was = pa.late;
+    int fresh = word >> 16 && word != pa.word && (pa.have || c != 0x3FF);       /* a new one */
 
     pa.armed = 1;
-    if (word >> 16 && word != pa.word && (pa.have || c != 0x3FF)) {     /* a new one */
+    if (fresh) {
         pa.real = c;
-        pa.age = 0;
+        pa.age = age;                   /* it may have come long before this look */
         if (!pa.have)
             pa.late = 0;                /* the first since the start: it is there */
         else if (pa.late && ++pa.fresh >= TX_GUARD_TEMP_FRESH)
@@ -1845,13 +1887,13 @@ void tx_guard_temp_feed(uint32_t ms, uint32_t word)
         pa.have = 1;
     } else {
         pa.age = add_sat(pa.age, ms);
-        if (!pa.have || pa.age >= TX_GUARD_TEMP_LOST_MS)
-            pa.late = 2;
-        else if (pa.age >= TX_GUARD_TEMP_OLD_MS && !pa.late)
-            pa.late = 1;
-        if (!pa.have || pa.age >= TX_GUARD_TEMP_OLD_MS)
-            pa.fresh = 0;
     }
+    if (!pa.have || pa.age >= TX_GUARD_TEMP_LOST_MS)
+        pa.late = 2;
+    else if (pa.age >= TX_GUARD_TEMP_OLD_MS && !pa.late)
+        pa.late = 1;
+    if (!pa.have || pa.age >= TX_GUARD_TEMP_OLD_MS)
+        pa.fresh = 0;
     pa.word = word;
     if (pa.late > was && pa.have && (pa.late == 2 || st.keyed))
         note_set(pa.late == 2 ? "TX inhibited:" : "TX power held at MIN:", tx_guard_why_text(TXG_TEMP_STALE));
@@ -1861,7 +1903,23 @@ void tx_guard_temp_feed(uint32_t ms, uint32_t word)
     if (pa.forced1 && c > TX_GUARD_TEMP_SHORT && c < TX_GUARD_TEMP_OPEN && pa.forced1 - 1 > c)
         c = pa.forced1 - 1;
     pa.used = c;
-    tx_guard_temp(c);
+    if (c >= TX_GUARD_TEMP_CLEAR)       /* "tx temp" too, between two reports */
+        pa.cool = 0;
+    if (fresh)
+        temp_count(c);
+    if (temp_bad(c)) {                  /* the drive at MIN from the first (held_at_min) */
+        if (pa.odd >= TX_GUARD_TEMP_BAD)
+            tx_guard_temp(c);
+        return;
+    }
+    if (!pa.odd)
+        pa.bad = 0;                     /* the sensor reads again: the heat is what it says */
+    if (!pa.judged) {
+        pa.judged = 1;
+        if (c >= TX_GUARD_TEMP_CLEAR)   /* warm at the start: it may have been too hot before */
+            temp_level(TX_GUARD_TEMP_DOWN, 0);
+    }
+    temp_level(c, pa.cool >= TX_GUARD_TEMP_COOL);
 }
 
 int tx_guard_temp_force(int counts, int local)
@@ -1878,7 +1936,7 @@ void tx_guard_thermal(struct tx_guard_thermal *t)
     t->real = pa.have ? pa.real : -1;
     t->forced = pa.forced1 - 1;
     t->down = st.temp_down;
-    t->stop = st.temp_stop;
+    t->stop = tx_guard_hot();
     t->bad = pa.bad;
     t->late = pa.armed ? pa.late : 2;
     t->age_ms = pa.age;
@@ -1887,9 +1945,11 @@ void tx_guard_thermal(struct tx_guard_thermal *t)
 const char *tx_guard_thermal_text(void)
 {
     return !pa.armed || !pa.have ? "not read since the start: no transmit"
-           : st.temp_stop ? (pa.bad ? "the sensor open or shorted: no transmit" : "TOO HOT: no transmit until under 371")
+           : pa.bad ? "the sensor open or shorted: no transmit"
+           : st.temp_stop ? "TOO HOT: no transmit until under 371"
            : pa.late == 2 ? "no new reading: no transmit"
            : pa.late ? "no new reading: the drive at MIN"
+           : pa.odd ? "a reading no good sensor gives: the drive at MIN"
            : st.temp_down ? "hot: the drive at MIN until under 371" : "ok";
 }
 
@@ -1898,7 +1958,7 @@ const char *tx_guard_thermal_text(void)
 /* told that the radio is not on external DC, or not told that it is */
 static int as_battery(void)
 {
-    return ps.armed && (!ps.dc || ps.kept);
+    return ps.armed && (!ps.dc || (ps.kept && st.keyed));
 }
 
 int tx_guard_vdl_of(int tenths)
@@ -1929,12 +1989,12 @@ int tx_guard_supply_cal(const uint8_t *b)
     return 1;
 }
 
-void tx_guard_supply_feed(uint32_t ms, uint32_t word, int power, unsigned polls)
+void tx_guard_supply_feed(uint32_t ms, uint32_t word, uint32_t age, int power, unsigned polls, uint32_t power_age)
 {
     int r = (int)(word & 0x3FF);
 
     if (word >> 16 && word != ps.word) {        /* a new VDL */
-        ps.age = 0;
+        ps.age = age;
         ps.vdl = r + 1;
         if (r >= TX_GUARD_VDL_FULL)
             ps.level1 = 0;              /* no sample, or past the scale: not known */
@@ -1943,25 +2003,29 @@ void tx_guard_supply_feed(uint32_t ms, uint32_t word, int power, unsigned polls)
         else if (r > ps.level1 - 1 + TX_GUARD_VDL_STEP)
             ps.level1 = r + 1 - TX_GUARD_VDL_STEP;
         if (ps.cal && ps.level1) {      /* not known: as it was */
-            ps.low = ps.level1 - 1 <= ps.th[3] ? ps.low + 1 : 0;
-            if (!ps.low) {
-                ps.none = 0;
-            } else if (!st.keyed || ps.low >= TX_GUARD_SUPPLY_LOW) {
-                if (!ps.none && st.keyed)
-                    note_set("TX off:", tx_guard_why_text(TXG_SUPPLY));
+            int low = ps.level1 - 1 <= ps.th[3];
+
+            if (!st.keyed) {
+                ps.none = low;
+            } else if (low && ++ps.low >= TX_GUARD_SUPPLY_LOW && !ps.none) {
+                /* the third of this transmission, running or not: a supply
+                   that gives way whenever the drive comes up is empty */
+                note_set("TX off:", tx_guard_why_text(TXG_SUPPLY));
                 ps.none = 1;
             }
         }
+        if (st.keyed && ps.miss < TX_GUARD_DC_MISS && (r >= TX_GUARD_VDL_FULL || r <= ps.th[1]))
+            ps.miss++;
     } else {
         ps.age = add_sat(ps.age, ms);
-        if (ps.age >= TX_GUARD_VDL_OLD_MS)
-            ps.level1 = 0;              /* not known any more */
     }
+    if (ps.age >= TX_GUARD_VDL_OLD_MS)
+        ps.level1 = 0;                  /* not known any more */
     ps.word = word;
     if (polls != ps.polls) {
         ps.polls = polls;
         ps.told = 1;
-        ps.pwr_age = 0;
+        ps.pwr_age = power_age;
     } else {
         ps.pwr_age = add_sat(ps.pwr_age, ms);
     }
@@ -1970,12 +2034,14 @@ void tx_guard_supply_feed(uint32_t ms, uint32_t word, int power, unsigned polls)
     if (!ps.told || ps.pwr_age >= TX_GUARD_PWR_OLD_MS)
         ps.power1 = 0;                  /* the charger has not answered: not known */
     ps.dc = ps.power1 - 1 == TXG_PWR_DC && ps.cal && ps.level1 && ps.level1 - 1 > ps.th[1];
-    if (st.keyed && !ps.dc && !ps.kept) {
-        ps.kept = 1;                    /* the battery's until this one ends */
+    /* the battery's until this one ends. One VDL alone that external DC does
+       not give lowers the drive too, but only while it is the last */
+    if (st.keyed && !ps.dc && !ps.kept &&
+        (ps.miss >= TX_GUARD_DC_MISS || ps.power1 - 1 != TXG_PWR_DC || !ps.cal || ps.age >= TX_GUARD_VDL_OLD_MS)) {
+        ps.kept = 1;
         if (max_pct > TX_GUARD_BATT_MAX_PCT && ps.was_dc)
             note_set("TX power lowered:", "no external DC: 5 W at most");
     }
-    ps.was_dc = ps.dc;
     ps.armed = 1;
 }
 
@@ -2147,7 +2213,7 @@ uint8_t tx_guard_drive_of(const uint8_t *t, int pct)
  * not known any more */
 static int held_at_min(void)
 {
-    return st.folded || st.temp_down || (pa.armed && pa.late);
+    return st.folded || st.temp_down || (pa.armed && (pa.late || pa.odd));
 }
 
 uint8_t tx_guard_drive_target(const uint8_t *t, int pct, int by_hand)

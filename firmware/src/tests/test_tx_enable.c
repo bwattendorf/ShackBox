@@ -475,12 +475,12 @@ static void menu_batt(void)
     /* on the battery the DC row says what is in force */
     fresh(0);
     CHECK_EQ(tx_guard_supply_cal(cal), 1);
-    tx_guard_supply_feed(10, 1u << 16 | 700, TXG_PWR_DC, 1);
+    tx_guard_supply_feed(10, 1u << 16 | 700, 0, TXG_PWR_DC, 1, 0);
     tx_enable_max_text(t, sizeof t);
     CHECK_STR(t, "100%");
     tx_enable_batt_text(t, sizeof t);
     CHECK_STR(t, "50%");
-    tx_guard_supply_feed(10, 2u << 16 | 420, TXG_PWR_BATTERY, 2);
+    tx_guard_supply_feed(10, 2u << 16 | 420, 0, TXG_PWR_BATTERY, 2, 0);
     tx_enable_max_text(t, sizeof t);
     CHECK_STR(t, "100% (50% max)");
     tx_guard_set_max_power_batt(10);

@@ -795,7 +795,7 @@ static void requests(void)
     int v;
 
     therm = therm >= 0xFFFF ? 1 : therm + 1;
-    tx_guard_temp_feed(0, (uint32_t)therm << 16 | 96);  /* a cool PA, always read (radio.c tx_poll) */
+    tx_guard_temp_feed(0, (uint32_t)therm << 16 | 96, 0);  /* a cool PA, always read (radio.c tx_poll) */
     if (radio_want_seq != done) {
         int mode = radio_want_mode;
         struct tx_guard_cp_ch c;
