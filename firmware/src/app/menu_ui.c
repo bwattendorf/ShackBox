@@ -11,6 +11,8 @@
 #include "sleep.h"
 #include "needed.h"
 #include "needed_card.h"
+#include "call_alert.h"
+#include "call_alert_ui.h"
 #include "call_ui.h"
 #include "dials.h"
 #include "gps.h"
@@ -967,6 +969,7 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
        F_DUP_AUTO, F_DUP_OFFSET,        /* FM/DV duplex (drivers/duplex.h) */
        /* Power Save (sleep.h, sleep_run.h, #127): last, so the rows above stay put */
        F_SLEEP, F_DIM, F_NAP_WIFI, F_NAP_BT, F_NAP_GPS,
+       F_CALL_ALERT,                    /* somebody calls us in a digital voice mode (call_alert_ui.h) */
        F_N };
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
@@ -987,7 +990,7 @@ enum { T_MODE, T_OFFSET, T_ZONE, T_LOCAL, T_DATE, T_UTC, T_SYNC, T_NTP, T_N };
 
 /* the QUICK MENU's items: in the digital voice modes these; in LSB and
  * USB ssb_rx.h's rows, SSB RX (SSB, DSB, ISB) and ISB Listen */
-enum { Q_HISTORY, Q_CALL, Q_N };
+enum { Q_HISTORY, Q_CALL, Q_TO_YOU, Q_N };
 
 /* ------------------------------------------------------------ the pages */
 
@@ -1938,7 +1941,7 @@ static void list_move(int by)
 
 static const char *quick_name(int i)
 {
-    return i == Q_HISTORY ? tr(STR_MENU_RX_HISTORY) : tr(STR_MENU_CALL_DISPLAY);
+    return i == Q_HISTORY ? tr(STR_MENU_RX_HISTORY) : i == Q_CALL ? tr(STR_MENU_CALL_DISPLAY) : tr(STR_CALLTO_QUICK);
 }
 
 /* the QUICK MENU in LSB and USB: DSB and ISB (ssb_rx.h, docs/DSB_ISB.md) */
@@ -2229,6 +2232,10 @@ static int func_row(int i, const char **name, char *t, int size)
     case F_NEEDED_SND:                  /* the short alert for a needed one (speaker only) */
         *name = tr(STR_MENU_NEEDED_SOUND);
         lv_snprintf(t, size, "%s", s.needed_sound == NEEDED_SAVED_ON ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
+    case F_CALL_ALERT:                  /* a call to us in a digital voice mode: shown, heard */
+        *name = tr(STR_MENU_CALL_ALERT);
+        lv_snprintf(t, size, "%s", call_alert_set_name(s.call_alert));
         return 0;
     case F_NEEDED_AWARDS: {             /* which awards the marks count: opens the list */
         uint32_t m = needed_card_awards();
@@ -2532,6 +2539,10 @@ static void func_open(int i)
         s.needed_sound = s.needed_sound == NEEDED_SAVED_ON ? 0 : NEEDED_SAVED_ON;
         settings_set(&s);
         LOGI("Needed sound %s (SET > Function)", s.needed_sound == NEEDED_SAVED_ON ? "ON" : "OFF");
+        break;
+    case F_CALL_ALERT:                  /* the value only: call_alert_ui.c reads it at each call */
+        s.call_alert = ca_set_next(s.call_alert);
+        settings_set(&s);
         break;
     case F_NEEDED_AWARDS:               /* open the "Awards I flag" checklist */
         pg.sel = pg.top = 0;
@@ -2904,6 +2915,9 @@ static void list_open(int i)
         call_ui_history_open();
     } else if (i == Q_CALL) {           /* OFF -> LINE -> CARD, in place */
         call_ui_set_show((call_ui_show() + 1) % CALL_SHOW_N);
+    } else if (i == Q_TO_YOU) {
+        close_all();
+        call_alert_open();
     }
 }
 

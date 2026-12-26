@@ -102,6 +102,7 @@
 #include "hs_xcode.h"
 #include "hotspot.h"
 #include "voc_wait.h"
+#include "alert_tone.h"
 #include "fdv.h"
 
 #define VOC_STACK   8192                /* words: 32 KB */
@@ -290,6 +291,47 @@ static int listen_run(void)
     return 1;
 }
 
+/* ---- the call alert's beep (voc_alert_beep) ---- */
+#define TONE_ALONE_MS 130               /* no voice for this long (P25's frames come up to 100 ms apart): alone */
+#define TONE_AHEAD_MS 30
+#define TONE_N        80                /* 10 ms */
+static volatile int tone_ask;
+static struct alert_tone tone = { ALERT_TONE_N, 0 };
+static uint32_t voice_last;             /* ticks at the last voice frame played */
+
+void voc_alert_beep(void)
+{
+    tone_ask = 1;
+}
+
+/* this task, every turn: asked for, it starts; with no voice to go over, it
+ * is played alone. The ring's words here are the speaker's (play_audio_put),
+ * and none is put once the radio is asked to send */
+static void tone_run(void)
+{
+    static int16_t pcm[TONE_N], s48[TONE_N * UP6];
+
+    if (transmitting || radio_tx.on || radio_want_tx > 0 || !RADIO_MODE_DV(radio.mode) || !play) {
+        tone_ask = 0;
+        tone.at = ALERT_TONE_N;
+        return;
+    }
+    if (tone_ask) {
+        tone_ask = 0;
+        alert_tone_start(&tone);
+    }
+    if (!alert_tone_on(&tone) || ticks() - voice_last < TONE_ALONE_MS * TICKS_PER_MS)
+        return;
+    play_audio_start();                 /* once */
+    for (int k = 0; k < 4 && alert_tone_on(&tone) && play_ahead_ms() < TONE_AHEAD_MS; k++) {
+        memset(pcm, 0, sizeof pcm);
+        alert_tone_add(&tone, pcm, TONE_N);
+        voc_up6(&up, pcm, TONE_N, s48);
+        if (play_audio_put(s48, TONE_N * UP6) <= 0)
+            tone.at = ALERT_TONE_N;
+    }
+}
+
 /* this task: the samples come in */
 static void link_run(void)
 {
@@ -464,6 +506,8 @@ static void rx_frame(const struct job *j)
 
         for (int i = 0; i < PCM_N; i++)
             pcm[i] = (int16_t)(pcm[i] * PLAY_GAIN >> 8);
+        alert_tone_add(&tone, pcm, PCM_N);      /* the call alert's beep over the voice, if on */
+        voice_last = ticks();
         play_audio_start();             /* once */
         voc_up6(&up, pcm, PCM_N, s48);
         play_audio_put(s48, PCM_N * UP6);
@@ -594,6 +638,7 @@ static void voc_task(void *arg)
         int got = xQueueReceive(voc_queue, &j, pdMS_TO_TICKS(5)) == pdTRUE;
 
         link_run();
+        tone_run();
         if (voc_tick_hook)
             voc_tick_hook();            /* the hotspot's transcoders (hs_xcode.h) */
         if (!got)

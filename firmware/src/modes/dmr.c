@@ -267,6 +267,8 @@ static void call_lc(int ts, const uint8_t *lc, int cc)
     if (dvf_dmr_tg_on(&dv_filter)) {
         if (!dvf_dmr_lc_ok(&dv_filter, group, l.dst)) {
             dvf_heard_pass(DVF_DMR, 0);
+            if (!group)         /* not played, not shown: but it may be for us */
+                dv_call_page(DV_MODE_DMR, s->crypt == 1 ? DV_F_CRYPT : 0, l.src, l.dst);
             if (playing == ts) {
                 playing = -1;
                 held_drop();
@@ -295,6 +297,8 @@ static void call_lc(int ts, const uint8_t *lc, int cc)
     s->dst = l.dst;
     if (playing == ts)
         show_ids(ts);
+    else if (!group)            /* the other timeslot's, not shown: it may be for us */
+        dv_call_page(DV_MODE_DMR, s->crypt == 1 ? DV_F_CRYPT : 0, l.src, l.dst);
 }
 
 #define OWN_WRONG 4             /* bits of the 128 that may differ from the superframe before for that */
@@ -477,6 +481,13 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
             doubt(ts);
         } else if (dt == DMR_DT_PI_HEADER) {
             call_pi(ts);
+        } else if (dt == DMR_DT_CSBK && dmr_bptc196(b->bits, lc)) {
+            uint32_t src, dst;
+
+            /* "is this station there?", before a private call: for the call
+             * alert alone. It asks for an answer; none is sent */
+            if (dmr_csbk_uu_v_req(lc, &dst, &src))
+                dv_call_page(DV_MODE_DMR, 0, src, dst);
         }
         return;
     }

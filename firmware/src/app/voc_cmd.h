@@ -22,6 +22,11 @@ const struct dv_listen *voc_link_listener(void);    /* the one set, 0 none (any 
  * Set once by the hotspot task; 0 none. */
 extern void (*volatile voc_tick_hook)(void);
 
+/* the call alert's beep (alert_tone.h) in the speaker, in a digital voice
+ * mode: over the voice while one plays, else alone. Never while the radio
+ * sends (dropped, not put off). Any task. */
+void voc_alert_beep(void);
+
 /* 1 while this task runs a console bench ("voc bench", "voc xbench"): it
  * feeds no transmitter then, so the hotspot asks for none (hotspot.c
  * radio_now: other_tx). The benches are refused while anything transmits. */

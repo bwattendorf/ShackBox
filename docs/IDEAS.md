@@ -741,7 +741,14 @@ Status: In progress.
 
 ### Call alert: somebody is calling you, in every digital voice mode
 
-Status: Planned, for the release after v1.0.0-rc.1 (Bruce, 2026-12-26):
+Status: Built (v1.0.0-rc.1, tested on a computer, radio check pending):
+docs/CALL_ALERT.md says what alerts in each mode and what can not be known.
+Not built, still ideas: a list of friends to alert for when the call is not to
+you, an ON/OFF for each mode, the call back set up at one touch (today: the
+caller's station page), a DMR maker's own "call alert" page, P25's call alert
+message, dPMR (needs an own-ID setting), a beep level (the radio has none yet),
+the alert in the Network Terminal checked on a real network.
+Asked by Bruce, 2026-12-26:
 "the alert feature which I do know is in dstar where it will notify if
 somebody is looking for you, we should see if that can be in other dv
 modes". Receive only: it never answers by itself.

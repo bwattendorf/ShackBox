@@ -147,6 +147,10 @@ void dmr_full_lc_make(const uint8_t lc[9], uint32_t mask, uint8_t out[12]);
 // mask applied: B.3.12), checked
 #define DMR_MASK_CSBK        0xA5A5
 #define DMR_MASK_DATA_HEADER 0xCCCC
+// The Unit to Unit Voice Service Request, a CSBK (ETSI TS 102 361-2 7.1.2.2, table 7.5b): a station asks whether the
+// one it wants is there before it calls it (the standard's "presence check"). LB 1, PF 0, CSBKO 000100, FID 0, service
+// options, 8 bits 0, target 24, source 24. d: the 12 information bytes of a CSBK burst, their CRC checked here.
+bool dmr_csbk_uu_v_req(const uint8_t d[12], uint32_t *dst, uint32_t *src);
 void dmr_crc_ccitt_make(const uint8_t d[10], uint16_t mask, uint8_t out[12]);
 bool dmr_crc_ccitt_check(const uint8_t d[12], uint16_t mask);
 // The message CRC-32 (B.3.9) of a packet's user data and pad octets; sent after them least significant octet first

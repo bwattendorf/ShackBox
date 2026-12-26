@@ -1148,6 +1148,7 @@ The rows, top to bottom:
 | **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
 | **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
 | **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
+| **Call Alert** | A digital voice call addressed to your own call sign or ID: ON (note, beep, list), NO BEEP or OFF. ON by default ([Calls to you](#calls-to-you-call-alert)). It never transmits | PC-tested, radio check pending |
 
 All of these are saved in `SETTINGS.BIN` except PTT Lock and VOX (OFF at every
 start), Web PTT's ON (OFF at every start until you turn it on again) and TX
@@ -1589,6 +1590,33 @@ MENU > CD, or QUICK > RX History: the last 100 digital voice calls (mode,
 caller, name or message, to whom, how long, how long ago). Touch one for
 DETAIL, hold one (or **STATION**) for [its station page](#who-is-this-station); CLEAR empties the list. Kept in `\SHACKBOX\CONFIG\CALLLOG.BIN`.
 Status: **Tested on the radio** (earlier build).
+
+#### Calls to you (call alert)
+
+When somebody calls **your** call sign or ID in a digital voice mode, a note
+comes up over whatever page is open ("Q0ABC is calling you", the mode and the
+time), with a short beep, and **CALL** stays on the status bar until you have
+looked. Touch the note for the caller's [station page](#who-is-this-station);
+touch CALL, or QUICK > Calls to You, for the last 6 callers. Calls off the air
+and over the hotspot count alike. SET > Function > Call Alert: ON (by
+default), NO BEEP or OFF. **It never transmits and never answers.**
+
+| Mode | You are told of |
+|---|---|
+| D-STAR | a call with your call sign in UR |
+| DMR | a private call to your DMR ID. Not the "Call Alert" button of a handheld: each maker sends its own and it is not in the published standard |
+| P25 | a unit-to-unit call to your ID. Not P25's own call alert message (not decoded) |
+| NXDN | an individual call to your ID |
+| M17 | a call to your call sign, off the air |
+| YSF | a call to your call sign, off the air; most Fusion radios send ALL, so seldom |
+| dPMR, FreeDV | nothing: no address of yours to compare |
+
+Set your call sign and IDs first (SET > My Station, SET > DV My Station).
+Talk group calls are not calls to you. A caller who keys again and again
+beeps once; there are at most 5 beeps in 10 minutes. An encrypted call shows
+only that it came. While a card app runs there is no alert. More:
+[docs/CALL_ALERT.md](CALL_ALERT.md). Status: **PC-tested, radio check
+pending**.
 
 #### DV A-RPLY
 

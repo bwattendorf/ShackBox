@@ -14,6 +14,7 @@
  */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "call_alert_ui.h"
 #include "call_log.h"
 #include "call_path.h"
 #include "duplex.h"
@@ -1076,11 +1077,13 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
         }
         if (sig_db > peak)
             peak = sig_db;
+        call_alert_rx(&c, hz);          /* is it for us? */
     }
     /* every call that ended goes to the history, shown or not */
     while (call_rx_ended(&ended)) {
         if (!ended.have_ids && !ended.text[CALL_T_SRC][0])
             continue;                   /* nothing decoded of it: nothing to keep */
+        call_alert_rx(&ended, hz);      /* one that was over before the screen's turn */
         call_log_make(&ended, hz, ended.start_ms == peak_of ? peak : -128, &e);
         call_path_keep(&e, shift_on(&e), ended.net || nt_is_on() || hotspot_takes_rf());
         call_log_add(&e);

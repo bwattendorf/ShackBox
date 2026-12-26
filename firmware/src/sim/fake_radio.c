@@ -961,12 +961,38 @@ void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt)
     sim_call.flags = (group ? CALL_GROUP : 0) | (crypt ? CALL_CRYPT : 0);
 }
 
+void sim_callme(int mode, const char *from, int crypt, int net)
+{
+    static struct settings s;
+    uint32_t id = (uint32_t)atol(from);
+
+    settings_get(&s);
+    format(s.my_call, sizeof s.my_call, "Q0ME");
+    s.dv_call_own = 1;                  /* not SET > My Station's */
+    s.dmr_id = s.p25_id = 1000001;
+    s.nxdn_id = 1001;
+    settings_set(&s);
+    sim_dvcall(1, id, mode == CALL_NXDN96 || mode == CALL_NXDN48 ? 1001 : 1000001, 0, crypt);
+    sim_call.mode = mode;
+    sim_call.net = (uint8_t)net;
+    if (mode == CALL_DSTAR || mode == CALL_YSF || mode == CALL_M17) {
+        sim_call.have_ids = 0;
+        sim_call.src = sim_call.dst = 0;
+        format(sim_call.text[CALL_T_SRC], sizeof sim_call.text[0], "%s", from);
+        format(sim_call.text[CALL_T_DST], sizeof sim_call.text[0], "Q0ME");
+    }
+}
+
 uint32_t call_rx_get(struct call *out)
 {
+    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+
+    if (sim_call.active && !sim_call.start_ms)
+        sim_call.start_ms = now;        /* the same for as long as the call goes on */
     *out = sim_call;
     if (sim_call.active)                /* going on now, on a digital channel with its squelch open */
         out->active = RADIO_MODE_DV(radio.mode) && radio.squelch_open,
-        out->start_ms = out->last_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+        out->last_ms = now;
     return 1;
 }
 

@@ -390,6 +390,7 @@ warning at the top).
 | Feature | Status | Notes |
 |---|---|---|
 | D-STAR, DMR, YSF, P25, NXDN, M17 | from Open705 | Open705 reports receive and low-power transmit (into a dummy load) working. Not re-tested on ShackBox builds. ShackBox adds per-mode receive filters (SET > DV Modes). |
+| Call alert (SET > Function > Call Alert) | **PC-TESTED** (radio check pending), **RX ONLY** | A call to your own call sign or ID in D-STAR, DMR (private call), P25, NXDN, M17 or YSF: a note on any page, a beep, a mark until seen and a list of callers. Never answers by itself. See [docs/CALL_ALERT.md](docs/CALL_ALERT.md). |
 | MENU > CS | **PC-TESTED** (in the firmware) | D-STAR UR, R1, R2, MY and the note, set and saved. |
 | MENU > DV MEMORY | **PC-TESTED** (in the firmware) | Your repeater list from `RPT.CSV` (written on a PC); USE sets R1/R2 and tunes the receiver. Nothing transmits. |
 | MENU > DV A-RPLY | **PC-TESTED** (in the firmware) | The auto-reply choice is kept, and who called you is shown. Reply transmit is not built. |

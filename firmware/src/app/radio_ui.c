@@ -55,6 +55,7 @@
 #include "FreeRTOS.h"
 #include "band_popup.h"
 #include "call_log.h"
+#include "call_alert_ui.h"
 #include "call_ui.h"
 #include "task.h"
 #include "dials.h"
@@ -2734,6 +2735,8 @@ int radio_ui_input(const struct input_event *e)
         replay_stop();
         return 1;
     }
+    if (call_alert_input(e))            /* CALLS TO YOU, over any page */
+        return 1;
     if (menu_ui_input(e))               /* a MENU / SET / QUICK page open: its keys */
         return 1;
     if (call_ui_input(e))               /* a history page open: the dial and EXIT are its */
@@ -3259,6 +3262,7 @@ void radio_ui_update(void)
 #ifdef SBX_FREEDV
     call_ui_fdv(radio.rx && RADIO_MODE_FDV(radio.mode));
 #endif
+    call_alert_update(rx_hz());         /* somebody called us: the note, the beep, the mark */
 }
 
 void radio_ui_demo(int on)

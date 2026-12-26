@@ -702,7 +702,13 @@ struct settings {
      * never takes them from its copy, a settings copy loaded neither */
     uint32_t cp_crc;
     uint16_t cp_ch;
-    uint8_t pad930[3];                  /* 930..932: free, saved as 0 */
+    uint8_t pad930[2];                  /* 930..931: free, saved as 0 */
+    /* 932 SET > Function > Call Alert (app/call_alert.h ca_set_of): exactly
+     * CA_SAVED_OFF (0xA0) OFF, exactly CA_SAVED_QUIET (0xA1) shown and
+     * listed without the beep, anything else (0: every file before it, a
+     * reset) ON. The screen and the speaker only: never transmits. Taken
+     * from the end of the free range, as 933 was */
+    uint8_t call_alert;
     /* 933 SET > Display > Language (app/lang_card.h): exactly
      * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
      * anything else (every file before it, a reset, another branch's
