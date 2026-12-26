@@ -111,31 +111,42 @@ static void bus_init(struct i2c_bus *b)
     b->ready = 1;
 }
 
+/* a start, @dev's address to write, @wr; 1 if every byte was acknowledged */
+static int send(struct i2c_bus *b, uint8_t dev, const uint8_t *wr, int nw)
+{
+    b->refused = I2C_OK;
+    start(b);
+    if (!send_byte(b, dev << 1))
+        b->refused = I2C_NO_ADDRESS;
+    for (int i = 0; !b->refused && i < nw; i++)
+        if (!send_byte(b, wr[i]))
+            b->refused = i ? I2C_NO_DATA : I2C_NO_REGISTER;
+    return !b->refused;
+}
+
 int i2c_write(struct i2c_bus *b, uint8_t dev, const uint8_t *wr, int nw)
 {
     int ok;
 
     bus_init(b);
-    start(b);
-    ok = send_byte(b, dev << 1);
-    for (int i = 0; ok && i < nw; i++)
-        ok = send_byte(b, wr[i]);
+    ok = send(b, dev, wr, nw);
     stop(b);
     return ok ? 0 : -1;
 }
 
 int i2c_read(struct i2c_bus *b, uint8_t dev, const uint8_t *wr, int nw, uint8_t *buf, int n)
 {
-    int ok;
+    int ok = 1;
 
     bus_init(b);
-    start(b);
-    ok = send_byte(b, dev << 1);
-    for (int i = 0; ok && i < nw; i++)
-        ok = send_byte(b, wr[i]);
+    b->refused = I2C_OK;
+    if (nw >= 0)
+        ok = send(b, dev, wr, nw);
     if (ok) {
         start(b);
         ok = send_byte(b, dev << 1 | 1);
+        if (!ok)
+            b->refused = I2C_NO_READ;
     }
     for (int i = 0; ok && i < n; i++)
         buf[i] = receive_byte(b, i < n - 1);

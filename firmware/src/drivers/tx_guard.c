@@ -1502,17 +1502,17 @@ int tx_guard_keyed_src(void)
     return st.keyed ? au.keyed_src : -1;
 }
 
-static volatile uint32_t keyups;
+static volatile uint32_t keyups_n;
 
 uint32_t tx_guard_keyups(void)
 {
-    return keyups;
+    return keyups_n;
 }
 
 void tx_guard_keyed(int on)
 {
     if (on) {
-        keyups++;
+        keyups_n++;
         au.keyed_src = au.granted;
         st.folded = 0;
         st.hi_fold = st.hi_trip = 0;

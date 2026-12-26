@@ -309,9 +309,32 @@ static void set_chip(uint32_t g, uint32_t now)
     taskEXIT_CRITICAL();
 }
 
+/* 0x@dev acknowledged its address but its registers did not read: which
+ * byte it refused, and two other ways to read it: the register's address
+ * and the read apart (a stop between), and a read alone. Nothing but the
+ * register address 0 is sent, as every read sends */
+static void bus_ask_again(uint8_t dev)
+{
+    static const char *const at[] = { "nothing", "its address", "the register", "data", "the read" };
+    static const uint8_t from;
+    uint8_t r[8];
+    int whole = i2c_riic1.refused, reg, apart, alone;
+
+    i2c_write(&i2c_riic1, dev, &from, 1);
+    reg = i2c_riic1.refused;
+    apart = i2c_read(&i2c_riic1, dev, 0, -1, r, sizeof r);
+    LOGI("clock chip's bus: 0x%02x answers, its registers do not read: refused %s; the register alone: refused %s",
+         dev, at[whole], at[reg]);
+    if (!apart)
+        LOGI("clock chip's bus: 0x%02x read apart: %02x %02x %02x %02x %02x %02x %02x %02x",
+             dev, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
+    alone = i2c_read(&i2c_riic1, dev, 0, -1, r, sizeof r);
+    LOGI("clock chip's bus: 0x%02x read apart %s, read alone %s", dev, apart ? "no" : "yes", alone ? "no" : "yes");
+}
+
 /* No clock chip where it should be: which addresses of its bus answer, once
  * a start, in the log. Address bytes only and, of one that answers, its
- * first 16 registers read; nothing is written to any. The gui task, as the
+ * first 16 registers read; nothing is written to any register. The gui task, as the
  * charger's own use of the bus */
 static void bus_scan(void)
 {
@@ -329,7 +352,7 @@ static void bus_scan(void)
         if (i2c_write(&i2c_riic1, (uint8_t)dev, 0, 0))
             continue;
         if (i2c_read(&i2c_riic1, (uint8_t)dev, &from, 1, r, sizeof r))
-            LOGI("clock chip's bus: 0x%02x answers, its registers do not read", dev);
+            bus_ask_again((uint8_t)dev);
         else
             LOGI("clock chip's bus: 0x%02x answers: %02x %02x %02x %02x %02x %02x %02x %02x  %02x %02x %02x %02x %02x %02x %02x %02x",
                  dev, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12], r[13], r[14], r[15]);
