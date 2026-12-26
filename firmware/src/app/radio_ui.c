@@ -84,6 +84,7 @@
 #include "multi_place.h"
 #include "emg_ui.h"
 #include "menu_ui.h"
+#include "qso_entry.h"
 #include "mode_popup.h"
 #include "span_popup.h"
 #include "multi_popup.h"
@@ -1051,7 +1052,7 @@ static void open_filter_popup(void)
  * DUP and REV after those (drivers/duplex.h): DUP steps SIMPLEX -> DUP- ->
  * DUP+ (saved), REV listens on the input. In FM TONE in COMP's place
  * (drivers/tone_sql.h): OFF -> TONE -> TSQL -> DTCS (saved) */
-enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_COUNT };
+enum { F_PREAMP, F_NB, F_NR, F_NOTCH, F_COMP, F_CALL, F_HISTORY, F_BKIN, F_SPLIT, F_DUP, F_REV, F_TONE, F_LOG, F_COUNT };
 static const uint16_t preamp_names[RADIO_PREAMPS] = { STR_RADIO_P_AMP1, STR_RADIO_P_AMP2, STR_RADIO_OFF, STR_RADIO_ATT };
 static int func_state[F_COUNT];         /* what the popup shows */
 static int func_tiles[UI_FUNC_MAX], func_n;     /* the popup's tiles: F_* */
@@ -1060,7 +1061,7 @@ static void func_item(int i, struct ui_func_item *it)
 {
     static const uint16_t names[F_COUNT] = { STR_RADIO_P_AMP, STR_RADIO_NB, STR_RADIO_NR, STR_RADIO_NOTCH, STR_RADIO_COMP,
                                              STR_RADIO_CALL, STR_RADIO_HISTORY, STR_RADIO_BK_IN, STR_RADIO_SPLIT,
-                                             STR_RADIO_DUP, STR_RADIO_REV, STR_NONE };
+                                             STR_RADIO_DUP, STR_RADIO_REV, STR_NONE, STR_QSO_LOG };
     static char comp[24];
     static const int func[F_NOTCH + 1] = { RADIO_FUNC_PREAMP, RADIO_FUNC_NB, RADIO_FUNC_NR,
                                            RADIO_FUNC_NOTCH };
@@ -1121,6 +1122,12 @@ static void func_item(int i, struct ui_func_item *it)
         it->on = false;
         return;
     }
+    if (i == F_LOG) {                   /* the one-touch entry card (qso_entry.c); keys nothing */
+        it->enabled = true;
+        it->value = tr(STR_QSO_SAVE);
+        it->on = false;
+        return;
+    }
     it->enabled = radio.rx && radio_func_ok(func[i], radio.mode);
     if (i == F_PREAMP) {
         it->value = tr_id(preamp_names[v]);
@@ -1139,6 +1146,10 @@ static void func_tapped(int tile)
 
     if (i == F_HISTORY) {
         call_ui_history_open();         /* closes the popup */
+        return;
+    }
+    if (i == F_LOG) {                   /* the entry card, filled from the radio; keys nothing */
+        qso_offer_from_radio();
         return;
     }
     if (i == F_DUP) {                   /* SIMPLEX -> DUP- -> DUP+, saved (duplex_store) */
@@ -1245,6 +1256,7 @@ static void open_func_popup(void)
         func_tiles[func_n++] = F_DUP;
         func_tiles[func_n++] = F_REV;
     }
+    func_tiles[func_n++] = F_LOG;       /* last, so the other tiles keep their places */
     for (int t = 0; t < func_n; t++)
         func_item(func_tiles[t], &items[t]);
     ui_func_popup_open(items, func_n, where_text(), func_tapped);

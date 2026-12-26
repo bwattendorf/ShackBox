@@ -120,8 +120,9 @@ pub extern "C" fn sbx_needed_work_size() -> u32 {
 /// `mem` is null or `len` writable bytes owned until `sbx_needed_work_done`.
 #[no_mangle]
 pub unsafe extern "C" fn sbx_needed_work_init(mem: *mut c_void, len: u32) -> c_int {
-    // SAFETY: as the caller promises.
-    unsafe { work::place::<Needed>(mem, len, TAG, |p| p.write(Needed::new())) }
+    // SAFETY: as the caller promises; all zero is an empty store (integers
+    // and a false), and written so it takes no 40 kB of the task's stack.
+    unsafe { work::place::<Needed>(mem, len, TAG, |p| p.write_bytes(0, 1)) }
 }
 
 /// Mark the lent memory unused.

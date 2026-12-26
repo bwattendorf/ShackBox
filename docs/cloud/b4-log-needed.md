@@ -7,10 +7,51 @@ reason — and the text the "Awards I am working on" page writes
 `origin/cloud/b4-rc-next`, after `crates/needed` and
 `firmware/src/app/qso_log.h` had landed there.
 
-**No radio. Nothing here was tried on a radio.** The flag engine, its text
-and the file formats are built and tested on a PC against the library's
-host build; the on-screen marks on each list and the on-radio pages are
-not wired (see "What is not done").
+**No radio. Nothing here was tried on a radio.** The flag engine, its text,
+the file formats and now the card owner that builds/loads BOOK\NEEDED.BIN
+are built and tested on a PC against the library's host build; the
+on-screen marks on each list and the on-radio pages are not wired yet (see
+"What is not done").
+
+## Session 2 (continuation, 2026-12-25): the card owner
+
+The branch was synced with `origin/cloud/b4-rc-next` (the engine had been
+merged there; `qso_needed_line` became `needed_line`, and the base added
+`app/qso_resolve.c`, which this work reuses). Then **step 1 of the "What is
+NOT done" list was built: the card owner (`app/needed_card.c`)** — see "The
+card owner" below. It is driven from `main.c card_poll`, host-tested
+(`test_needed_card`, 15 checks), and the simulator, `test_gui_task`,
+`test_tx_paths` and `test_stack_depth` all stay green.
+
+The remaining steps from the order (the marks on each list, the "Awards I
+am working on" page, the SET on/off and sound toggles, the alert tone) are
+deep edits to large shared UI files that the sibling branch `cloud/b4-log-
+entry` is editing at the same time (it adds LOG keys to the very same
+lists), plus a new page's icon/section/page-number/language registration
+and contested settings bytes — none of it verifiable on a radio from this
+cloud session. Rather than push a dozen blind, unverifiable edits into
+shared pages other branches are merging, they are left with the ready,
+tested entry points below and the exact wiring in "What is NOT done", for
+the laptop/radio session where they can be seen. The engine, its text, the
+file formats and the card owner are the finished, tested foundation.
+
+## The card owner (needed_card.c)
+
+`app/needed_card.c`, called from `main.c card_poll` beside `qso_log_poll`:
+- loads `BOOK\NEEDED.BIN` and accepts it only when it was built through the
+  logbook's current newest contact id (else it is stale);
+- when missing or stale, rebuilds from `BOOK\LOG.ADI` through
+  `qso_resolve` (the newest revision of each contact wins; a deleted
+  contact counts for nothing — the same rule `crates/logbook::merge` uses),
+  folding the winning records into the store, and saves `NEEDED.BIN`;
+- lends the log buffer and the id table from the heap (nothing big on the
+  remote task's 8 kB stack) and frees them after; a log too large for the
+  heap to lend is left "not indexed" with a logged reason, never a partial
+  misleading index (**the streaming rebuild is the one remaining TODO
+  here**; today it indexes a log that fits a lent heap buffer, which covers
+  a realistic beta log but not the 50k–100k-contact goal).
+`needed_card_recheck()` asks for a load/rebuild at the next poll (to be
+called when the flags are turned on in SET, and after a contact is logged).
 
 ## What it does
 
@@ -178,38 +219,65 @@ AWARDS app's `CTY.CSV` loader, shared.
   pristine `origin/cloud/b4-rc-next`, verified by stashing this change).
   Those failures are unrelated to this branch.
 
-## What is NOT done (left for the beta.4 wiring step, needs a radio)
+## What is NOT done (and exactly how to wire it)
 
-The order asks for the flag on each list, the "Awards I am working on" page,
-and the alert tone. This session built and tested the **engine and its
-text**; the **call sites and the on-screen pages are not wired**, to avoid
-breaking the shared UI files (`ft8_ui.c`, `pota_ui.c`, the DV heard/history
-rows, `call_ui.c`) that other beta.4 branches are editing and that cannot be
-verified without a radio or a wired simulator page. Specifically still to do:
+DONE and tested so far: the engine and its text (session 1) and **the card
+owner, step 1 below (session 2)**. Still to wire — all deep edits to shared
+UI files the sibling `cloud/b4-log-entry` is editing at the same time, and
+none verifiable on a radio from this cloud session, so left with ready,
+tested entry points:
 
-1. **The list call sites.** Call `needed_flag`/`needed_render` from the
-   FT8/FT4 decode list (entity from the call, grid from the message), the CW
-   skimmer's calls (`apps/cwskim`), the POTA/SOTA spot lists (`pota_ui.c`),
-   the D-STAR/DMR/C4FM last-heard and RX-history rows (`heard`/`stn_heard`),
-   and the entry card (`qso_needed_line`). Each is a few lines: compute the
-   result, draw the bar + letter at the row's left, and on a row touch show
-   `needed_detail_text`. The avoid-list files this touches
-   (`call_ui.c`, `call_log*`, `dr.c`) were **not edited** here.
-2. **The card glue** (`needed_card.c`, driven by the remote task): load
-   `BOOK\NEEDED.BIN`; if missing or stale, re-index by streaming `LOG.ADI`
-   through `needed_index_add_adif` and save; add the `BOOK\NEEDED.BIN` name
-   to `fs/sd_paths.h`. The module's byte-level load/save/index API is done
-   and tested; only the FAT reading loop is left.
-3. **The "Awards I am working on" page** (on-screen): each award on/off with
-   its variants, "worked is enough" vs "must be confirmed", the home
-   location for the distance rules, the priority order; writing `AWARDS.TXT`.
-   The model (`needed_awards_load/save`, `needed_award_*`,
-   `needed_set_home/here`) is done and tested; the LVGL page and its menu
-   entry are not drawn.
-4. **The SET toggles** for "needed flags" on/off and the alert sound (free
-   SETTINGS_MAP.md bytes), and `needed_set_now` fed from the radio clock.
-5. **The alert tone** played through the speaker from `needed_sound` (the
-   decision is done and tested; the sidetone call is not wired).
+1. **The card glue — DONE** (`app/needed_card.c`, called from `main.c
+   card_poll`; `BOOK_NEEDED_FILE` added to `fs/sd_paths.h`). Loads/rebuilds
+   `BOOK\NEEDED.BIN` (newest revision, deleted left out, via `qso_resolve`).
+   Remaining sub-TODO: the **streaming rebuild** for a log larger than the
+   heap can lend in one buffer (today such a log is left "not indexed" with
+   a logged reason — correct, but it caps the full index at a heap-sized
+   log). `needed_card_recheck()` must be called when SET turns the flags on
+   and after a contact is logged.
+2. **The list call sites** (keep each edit small; `b4-log-entry` edits the
+   same lists). For each row call `needed_flag(call, band, mode, submode,
+   path, &extra, &out)` and, if `out.on` and `out.letter[0]`, draw the bar
+   (`out.shape`) and `out.letter` at the row's left in `out.colour`; on a
+   row touch show `needed_detail_text(...)`. Use `qso_resolve`/the station
+   look-up to fill `extra` (entity from the call, grid from the message):
+   - FT8/FT4 decode list — `app/ft8_ui.c` (`path` DIRECT; grid from the
+     message's grid; `extra.dxcc` from the call via the awards table).
+   - CW skimmer — `apps/cwskim` (the card app; `path` DIRECT).
+   - POTA/SOTA spot lists — `app/pota_ui.c` (`extra.park`/`.summit` set).
+   - D-STAR/DMR/C4FM last-heard and RX history — `app/stn_heard.c` /
+     `heard`: `path` = REPEATER or HOTSPOT **as it is now** (so every row
+     shows `-` "via a repeater"/"via a hotspot" — the engine already does
+     this), DIRECT only on simplex.
+   - The entry card line already asks the engine, through the base's
+     `app/qso_needed.c` → `needed_line` (renamed from `qso_needed_line`).
+   Avoid-list files (`call_ui.c`, `call_log*`, `dr.c`) still **not edited**.
+3. **The "Awards I am working on" page**: each award on/off with its
+   variants, "worked is enough" vs "must be confirmed", the home location
+   for the distance rules, the priority order; it writes `AWARDS.TXT` in
+   `\SHACKBOX\CONFIG` (read on the card into the on-mask by
+   `needed_awards_load`, written by `needed_awards_save`; `needed_award_key
+   /name/checked` back the rows). It needs its own distinct icon and its
+   tile in its menu section (Bruce's beta.4 rule; the icon/section test),
+   a page number, and EN/JA names — the multi-file registration. The model
+   (`needed_awards_*`, `needed_set_home/here`) is done and tested; the LVGL
+   page is not drawn. `needed_card.c` should also load `AWARDS.TXT` into the
+   mask (default a sensible set when the file is absent) and pass it to
+   `needed_set_on`.
+4. **The SET toggles** "Needed marks" and "Needed sound" in `app/menu_ui.c`
+   under SET > Function, both OFF by default, two free bytes carved from
+   `struct settings.pad900[24]` (`fs`/`rtos/settings.h`; the high end, as
+   `sleep`/`setup_done` did), with `test_settings` cases. At start and on a
+   change: `needed_set_on(on, mask)`, `needed_card_recheck()`, and
+   `needed_set_now(date, time)` from the radio clock.
+5. **The alert tone** through the speaker from `needed_sound(on, flag,
+   call, tx_active, now_ms)` when a new row appears (the decision — two-tone
+   / tick, never while transmitting, never twice in ten minutes, never for a
+   guess — is done and tested; only the sidetone call is unwired).
+6. **English and Japanese + simulator pictures** of each changed page. The
+   engine's reason/status/flag text is already EN+JA in `needed.c`; the page
+   titles and SET rows need their str_id EN/JA entries, and each changed
+   page needs a simulator screenshot checked for fit in both languages.
 
 ## Steps to test it on the radio (when wired)
 
@@ -229,16 +297,36 @@ verified without a radio or a wired simulator page. Specifically still to do:
 7. With the alert sound on, confirm a new one gives a two-tone once, nothing
    on the same call again soon, nothing while transmitting.
 
+## Test results (session 2, after the card owner + the base merge)
+
+- `test_needed`: 158 checks, 0 failed.
+- `test_needed_card`: 15 checks, 0 failed (the fake-card rebuild/load/stale
+  cases above).
+- `make sim` builds clean (`needed_card.c` compiles in the APP build; the
+  simulator links with `fake_needed.c` off and `fake_qso.c`'s
+  `qso_log_status`).
+- `test_sim_all_pages`: 1377 checks, 0 failed (every page still renders).
+- `test_gui_task`: 18 checks, 0 failed (only the gui task draws; the card
+  owner runs on the remote task).
+- `test_tx_paths`: 68,067 / 0; `test_stack_depth`: 151 / 0.
+- The ARM build (`firmware/build.py`) still did NOT run (no toolchain in
+  this cloud); `main.c`'s two-line hook (include + `needed_card_poll()`) is
+  validated only by eye and the sim's exclusion of `main.c`, not compiled
+  here for ARM.
+
 ## Commits on this branch
 
 On `cloud/b4-log-needed`, in order (all authored and committed as
 `local <local@localhost>`):
-1. `needed flags: the award-rules glue every list asks` — the module and
-   its host test.
-2. `Register NEEDED` — the `APP_SRC` / `TESTS` shared-list lines.
+1. `needed flags: the award-rules glue every list asks` — the module + host test.
+2. `Register NEEDED` — `APP_SRC` / `TESTS` lines.
 3. `Register NEEDED in the simulator and firmware include` — `SIM_NOT`, the
-   sim fake and the include header copy.
-4. this report and the manual section.
+   sim fake, the include header copy.
+4. report + manual section.
+5. (session 2) merge of `origin/cloud/b4-rc-next`.
+6. `needed flags: the card owner builds and loads BOOK\NEEDED.BIN` —
+   `needed_card.c/.h`, `test_needed_card.c`, the `main.c card_poll` hook.
+7. `Register NEEDED card owner` — `APP_SRC`, `TESTS`, `BOOK_NEEDED_FILE`.
+8. this report update.
 
-See `git log` for the exact hashes; the report's test numbers are from
-commit 3's tree.
+See `git log` for the exact hashes.

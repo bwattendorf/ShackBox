@@ -8,6 +8,7 @@
 #include "lib.h"
 #include "remote.h"
 #include "maiden.h"
+#include "qso_resolve.h"
 #include "sd_paths.h"
 #include "shackbox_lookup.h"
 #include "stn_card.h"
@@ -17,6 +18,8 @@
 #define SLOTS     1536                  /* ... LOOKUP.BIN: whole records too (8 of 192 bytes) */
 #define LINE      96                    /* a line of STATIONS.CSV or LOOKUP.CSV */
 #define ID_TURNS  50                    /* IDS.BIN's answer (ids.c, the same task) is given up on after */
+#define STN_BOOK_TAIL (192u * 1024u)    /* the one logbook: its last so much is resolved here */
+#define STN_BOOK_IDS  1024              /* ... its id table (12 B each); more ids marks cut */
 _Static_assert(SLOTS % SBX_LOOKUP_CACHE_LEN == 0 && SLOTS % 512 == 0, "LOOKUP.BIN: records whole in a part");
 
 /* ------------------------------------------------- questions and answers */
@@ -163,6 +166,10 @@ struct work {
     int log_i, log_read;
     struct log_name name[STN_LOG_FILES];
     int names;
+    /* the one logbook (BOOK\LOG.ADI): resolved to winning, non-deleted */
+    int book_file;                      /* the open log is BOOK */
+    uint32_t book_tail0;                /* where its tail began (sector-aligned) */
+    struct qso_rslot book_slot[STN_BOOK_IDS];
 };
 static struct work *w;
 
@@ -472,10 +479,11 @@ static void pota_name(const char *name, uint32_t size, int is_dir, void *arg)
 static int next_log(void)
 {
     /* BOOK\LOG.ADI (the one whole-radio logbook) is read first, from its own
-     * folder (SDP_BOOK); the older per-mode files follow. A contact in more
-     * than one file is counted once by stn_log's date-minute dedup. (Only
-     * the tail is read, so w->past.cut marks when there is more; AWARDS does
-     * the full winning-non-deleted resolution of this file.) */
+     * folder (SDP_BOOK), and its revisions are resolved (feed_book_resolved):
+     * the highest revision of each contact wins and a deleted one is not
+     * shown. The older per-mode files follow, read as they are. A contact in
+     * more than one file is counted once by stn_log's date-minute dedup.
+     * Only the tail is read, so w->past.cut marks when there is more. */
     static const struct { const char *name; uint8_t log; int sdp; } logs[] = {
         { BOOK_LOG_FILE, STN_L_APPS, SDP_BOOK },
         { APPLOG_FILE, STN_L_APPS, SDP_LOGS }, { EMG_ADIF_FILE, STN_L_EMG, SDP_LOGS },
@@ -483,11 +491,13 @@ static int next_log(void)
     };
     const int fixed = sizeof logs / sizeof logs[0];
 
+    w->book_file = 0;
     for (;;) {
         int k = w->log_i++, r;
+        int is_book = k == 0;
 
         if (k < fixed) {
-            r = open_file(logs[k].sdp, 0, logs[k].name, STN_LOG_TAIL);
+            r = open_file(logs[k].sdp, 0, logs[k].name, is_book ? STN_BOOK_TAIL : STN_LOG_TAIL);
             if (!r)
                 stn_log_file(&w->log, logs[k].log);
         } else if (k - fixed < w->names) {
@@ -499,12 +509,48 @@ static int next_log(void)
         }
         if (!r) {
             w->log_read = 1;
+            w->book_file = is_book;
+            w->book_tail0 = w->done;     /* open_file set it to the tail's start */
             w->past.cut |= w->done != 0;
             return 1;
         }
         if (r != E_NOFILE)
             w->i.st[STN_F_LOGS] = STN_ST_BAD;
     }
+}
+
+/* qso_rd512 over the open BOOK reader, offset into its tail */
+static int book_tail_fill(void *user, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    (void)user;
+    return fat_read_at(&w->r, w->book_tail0 + off, dst, n);
+}
+
+/* feed one winning, non-deleted record (one ADIF line) of BOOK to stn_log */
+static void book_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    (void)user;
+    stn_log_feed(&w->log, (const char *)rec, (int)n);
+}
+
+/* BOOK\LOG.ADI: resolve its tail to the winning, non-deleted revision of
+ * each contact (the rule crates/logbook::merge and AWARDS use) and feed only
+ * those to stn_log, so a deleted contact is not shown as worked and an edit
+ * shows its latest call and band. The tail is read from the card twice
+ * (fat_read_at is random-access; w->buf is the window), never held whole;
+ * its id table is w->book_slot. More ids than the table holds marks the
+ * result cut (an id that overflowed is kept, never silently lost). */
+static void feed_book_resolved(void)
+{
+    uint32_t tail = w->size - w->book_tail0;
+    int ov;
+
+    ov = qso_rslv_scan_stream(0, book_tail_fill, tail, w->buf, PART, w->book_slot, STN_BOOK_IDS);
+    ov |= qso_rslv_feed_stream(0, book_tail_fill, tail, w->buf, PART, w->book_slot, STN_BOOK_IDS,
+                               book_emit, 0);
+    w->sectors += 2u * ((tail + 511u) / 512u);
+    if (ov)
+        w->past.cut = 1;
 }
 
 /* ---- a turn */
@@ -596,6 +642,18 @@ static void turn(void)
             w->i.st[STN_F_LOGS] = STN_ST_NOFILE;
         break;
     case AT_POTA:                       /* each log in turn, a part a turn */
+        if (w->book_file) {             /* the one logbook: resolve it in one go */
+            feed_book_resolved();
+            stn_log_end(&w->log);
+            w->i.past = w->past;
+            w->book_file = 0;
+            if (next_log())
+                return;
+            if (w->i.st[STN_F_LOGS] != STN_ST_BAD)
+                w->i.st[STN_F_LOGS] = w->past.n ? STN_ST_FOUND : STN_ST_MISS;
+            step_to(AT_DONE);
+            break;
+        }
         r = part(PART);
         if (r > 0) {
             stn_log_feed(&w->log, (const char *)w->buf, r);

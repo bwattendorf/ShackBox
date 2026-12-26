@@ -76,6 +76,29 @@ static int emitted_id(const struct seen *s, int id)
     return c;
 }
 
+/* A card stand-in for the streaming path, as strict as the radio's:
+ * fat_read_at refuses a part past the file's end and an offset inside a
+ * sector, sd_read needs 4-byte aligned memory; whole sectors are written. */
+struct card {
+    const uint8_t *buf;
+    uint32_t size;
+    uint32_t reads;
+    uint32_t bad;                       /* the read that fails, 0 none */
+    uint32_t refused;
+};
+
+static int card_rd(void *user, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    struct card *c = user;
+    c->reads++;
+    if ((off % 512u) || off > c->size || n > c->size - off || ((uintptr_t)dst & 3u) || c->reads == c->bad) {
+        c->refused++;
+        return 1;
+    }
+    memcpy(dst, c->buf + off, (n + 511u) / 512u * 512u);    /* buf is padded to a whole sector */
+    return 0;
+}
+
 int main(void)
 {
     struct qso_rslot slots[64];
@@ -112,6 +135,125 @@ int main(void)
         struct qso_rslot tiny[1];
         int ov = qso_rslv_scan((const uint8_t *)LOG, len, tiny, 1);
         CHECK(ov == 1, "a 1-slot table must report overflow on 3 ids");
+    }
+
+    /* A field VALUE that contains the bytes "<EOR>" must not end the record.
+     * id 5 is logged (rev 0), then deleted (rev 1) by a record whose COMMENT
+     * text is "a<EOR>b", with the DEL field AFTER the comment. Walking fields
+     * by their declared length skips the value; searching the bytes for
+     * "<EOR>" would split the record there, lose the DEL field and wrongly
+     * keep id 5. Calls made up. */
+    {
+        static const char LOG2[] =
+            "<CALL:5>K1ABC <QSO_DATE:8>20261225 <BAND:3>20M <MODE:3>FT8 "
+            "<APP_SHACKBOX_ID:1>5 <APP_SHACKBOX_REV:1>0 <EOR>\r\n"
+            "<APP_SHACKBOX_ID:1>5 <APP_SHACKBOX_REV:1>1 <COMMENT:7>a<EOR>b "
+            "<APP_SHACKBOX_DEL:1>Y <EOR>\r\n";
+        uint32_t l2 = (uint32_t)(sizeof LOG2 - 1);
+        struct qso_rslot sl2[16];
+        struct seen s2;
+        memset(&s2, 0, sizeof s2);
+        qso_rslv_feed((const uint8_t *)LOG2, l2, sl2, 16, collect, &s2);
+        CHECK(emitted_id(&s2, 5) == 0,
+              "id 5 deleted by a record whose COMMENT holds <EOR> must not be emitted, got %d",
+              emitted_id(&s2, 5));
+        CHECK(s2.n == 0, "nothing should be emitted (id 5 deleted), got %d", s2.n);
+    }
+
+    /* The streaming path (for 50,000 contacts, never the whole log in RAM)
+     * must resolve exactly as the buffer path: read the log sector by sector
+     * through a small window with a partial-record carry across the reads. */
+    {
+        /* LOG padded to whole sectors, as a card holds it. */
+        static uint8_t card[4096];
+        struct card c;
+        struct seen ss;
+        uint8_t win[1024] __attribute__((aligned(4)));  /* a window far smaller than the log */
+        struct qso_rslot sl[64];
+        memset(card, 0, sizeof card);
+        memcpy(card, LOG, len);
+        c.buf = card;
+        c.size = len;
+        c.reads = c.bad = c.refused = 0;
+        memset(&ss, 0, sizeof ss);
+        int ov = qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+        qso_rslv_feed_stream(&c, card_rd, c.size, win, sizeof win, sl, 64, collect, &ss);
+        CHECK(!ov, "streaming scan should not overflow a 64-slot table");
+        CHECK(c.reads >= 2, "the window is smaller than the log: expected several reads, got %u", c.reads);
+        CHECK(emitted_id(&ss, 1) == 1, "stream: id 1 once, got %d", emitted_id(&ss, 1));
+        CHECK(emitted_id(&ss, 2) == 1, "stream: id 2 once (winning rev), got %d", emitted_id(&ss, 2));
+        CHECK(ss.calls_w1aw == 1, "stream: edited W1AW once, got %d", ss.calls_w1aw);
+        CHECK(emitted_id(&ss, 3) == 0, "stream: deleted id 3 not emitted");
+        CHECK(!ss.saw_k5xyz, "stream: deleted call must not appear");
+        CHECK(emitted_id(&ss, 0) == 2, "stream: both unnumbered kept, got %d", emitted_id(&ss, 0));
+        CHECK(!ss.saw_w9trn, "stream: torn tail left out");
+        CHECK(ss.n == 4, "stream: 4 records emitted, got %d", ss.n);
+    }
+
+    /* Every length of file and of record: 40 numbered contacts whose
+     * comments shift every record's place, read through the window as the
+     * card gives them, must all come; and a card error must be said. */
+    {
+        static uint8_t card[16384] __attribute__((aligned(4)));
+        static uint8_t win[2048] __attribute__((aligned(4)));
+        struct qso_rslot sl[64];
+        uint32_t bad = 0, refused = 0, unsaid = 0;
+        for (uint32_t extra = 0; extra < 130; extra++) {
+            struct card c = { card, 0, 0, 0, 0 };
+            struct seen ss;
+            memset(card, 0, sizeof card);
+            memset(&ss, 0, sizeof ss);
+            for (int k = 1; k <= 40; k++) {
+                uint32_t pad = (extra * 7u + (uint32_t)k * 13u) % 150u;
+                c.size += (uint32_t)snprintf((char *)card + c.size, sizeof card - c.size,
+                    "<CALL:5>K1ABC<COMMENT:%u>%0*d<APP_SHACKBOX_ID:%d>%d<APP_SHACKBOX_REV:1>0<EOR>\r\n",
+                    pad + 1, (int)pad + 1, 0, k > 9 ? 2 : 1, k);
+            }
+            int ov = qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+            uint32_t reads = c.reads;
+            ov |= qso_rslv_feed_stream(&c, card_rd, c.size, win, sizeof win, sl, 64, collect, &ss);
+            bad += ov != 0 || ss.n != 40;
+            refused += c.refused;
+            for (uint32_t k = 1; k <= reads; k++) {
+                c.reads = 0;
+                c.bad = k;
+                unsaid += !qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+            }
+        }
+        CHECK(!bad && !refused, "stream: %u of 130 files wrong, %u reads the card refuses", bad, refused);
+        CHECK(!unsaid, "stream: %u card errors not said", unsaid);
+    }
+
+    /* The signature set (count a contact once across files). */
+    {
+        uint32_t mem[16];
+        struct qso_seen set;
+        qso_seen_reset(&set, mem, 16);
+        CHECK(qso_seen_add(&set, 0x1111) == 1, "a new signature is new");
+        CHECK(qso_seen_add(&set, 0x2222) == 1, "a second new signature is new");
+        CHECK(qso_seen_add(&set, 0x1111) == 0, "a repeat signature is not new");
+        CHECK(qso_seen_add(&set, 0) == 1, "signature 0 (mapped) is new");
+        CHECK(qso_seen_add(&set, 0) == 0, "signature 0 repeats");
+    }
+
+    /* The public record iterator steps whole records, skipping a torn tail,
+     * and qso_rec_id reads the number of each (for the export's id > marker). */
+    {
+        uint32_t s = 0, e, n = 0, numbered = 0, maxid = 0;
+        while ((e = qso_rec_end((const uint8_t *)LOG, len, s)) != 0) {
+            uint32_t id, rev;
+            int del;
+            n++;
+            if (qso_rec_id((const uint8_t *)LOG + s, e - s, &id, &rev, &del)) {
+                numbered++;
+                if (id > maxid)
+                    maxid = id;
+            }
+            s = e;
+        }
+        CHECK(n == 7, "qso_rec_end should step the 7 whole records, got %u", n);
+        CHECK(numbered == 5, "5 of the records are numbered (ids 1,2,2,3,3), got %u", numbered);
+        CHECK(maxid == 3, "the highest id is 3, got %u", maxid);
     }
 
     if (fails) {

@@ -260,6 +260,66 @@ int main(void)
     CHECK_EQ(aw_core_feed((const uint8_t *)adif, (uint32_t)(p - adif)), 1u);
     CHECK_EQ(aw_core_dxcc_count(SBX_SLOT_MIXED, 0, 0), 1u);
 
+    /* ---- count a contact once across files (aw_core_feed_once) ---- */
+    /* The same contact in the one logbook AND in an old file (APPLOG, a POTA
+     * day file, the emergency log) must count once. The dupe key is (call,
+     * band, mode group, UTC day), so an edited time or a second band is a
+     * different contact. Made-up calls only. */
+    {
+        char book[512], old[512];
+        uint32_t seen_mem[256];
+
+        /* one BOOK contact (ShackBox's files always carry FREQ, so the band
+         * key is the frequency's band) */
+        p = book;
+        p = fld(p, "APP_SHACKBOX_ID", "1");
+        p = fld(p, "APP_SHACKBOX_REV", "0");
+        p = fld(p, "CALL", "K1ABC");
+        p = fld(p, "QSO_DATE", "20261225");
+        p = fld(p, "TIME_ON", "140000");
+        p = fld(p, "FREQ", "14.074000");
+        p = fld(p, "MODE", "FT8");
+        p = eor(p);
+        uint32_t book_len = (uint32_t)(p - book);
+
+        /* the SAME contact as an old file holds it (no id, a different exact
+         * time, same band): the band key still matches, so it is a dup */
+        p = old;
+        p = fld(p, "CALL", "K1ABC");
+        p = fld(p, "QSO_DATE", "20261225");
+        p = fld(p, "TIME_ON", "140132");
+        p = fld(p, "FREQ", "14.074500");
+        p = fld(p, "MODE", "FT8");
+        p = eor(p);
+        /* plus a genuinely different contact (another band) that must count */
+        p = fld(p, "CALL", "K1ABC");
+        p = fld(p, "QSO_DATE", "20261225");
+        p = fld(p, "FREQ", "7.074000");
+        p = fld(p, "MODE", "FT8");
+        p = eor(p);
+        uint32_t old_len = (uint32_t)(p - old);
+
+        /* BOOK fed first seeds the set; the old file's duplicate is skipped,
+         * its new-band contact is kept. Same for a POTA day and the
+         * emergency log: the three "old" sources share one set. */
+        CHECK_EQ(aw_core_reset(work, aw_core_work_size()), 0);
+        aw_core_dedup_reset(seen_mem, 256);
+        CHECK_EQ(aw_core_feed_once((const uint8_t *)book, book_len), 1u);   /* BOOK */
+        CHECK_EQ(aw_core_feed_once((const uint8_t *)old, old_len), 1u);     /* APPLOG: dup skipped, 1 new */
+        CHECK_EQ(aw_core_feed_once((const uint8_t *)old, old_len), 0u);     /* POTA day: both already seen */
+        CHECK_EQ(aw_core_feed_once((const uint8_t *)old, old_len), 0u);     /* emergency: both already seen */
+        aw_core_totals(&counted, &skipped, &overflow);
+        CHECK_EQ(counted, 2u);          /* the 20M contact once, the 40M one once */
+
+        /* with deduping off (words 0), the same feeds count every record */
+        CHECK_EQ(aw_core_reset(work, aw_core_work_size()), 0);
+        aw_core_dedup_reset(0, 0);
+        aw_core_feed_once((const uint8_t *)book, book_len);
+        aw_core_feed_once((const uint8_t *)old, old_len);
+        aw_core_totals(&counted, &skipped, &overflow);
+        CHECK_EQ(counted, 3u);          /* 1 (BOOK) + 2 (old), nothing deduped */
+    }
+
     return check_done("test_awards_app");
 }
 

@@ -11,7 +11,7 @@
 # the AMBE+2 decoder (apps/kit/kit_voice.c)
 KIT_VOICE_SRC := vocoder/ambe_dec.c vocoder/ambe_frame.c vocoder/ambe_parms.c vocoder/ambe_tables.c \
                  vocoder/ambe_dstar_tables.c vocoder/vmath.c vocoder/voc_up6.c
-PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS MESSAGES NETS WWV BEACONS SELCAL DSC
+PAGE_APPS := NAVTEX ACARS FOX SAT MORSE POCSAG AIS DPMR WEATHER WLGW PROP ROUTE DXC CUBESAT P25TRUNK PACKET AWARDS LOG MESSAGES NETS WWV BEACONS SELCAL DSC
 
 # MESSAGES.BIN (apps/messages): the ARRL radiogram and ICS-213 forms, built
 # and read with the library (shackbox_traffic.h); it writes forms to the
@@ -178,10 +178,15 @@ TEMPLATE_PAGE := apps/template/template_app.c apps/template/level.c
 # AWARDS: award progress from the radio's own ADIF logs, read-only; its ADIF
 # export for upload on a PC. No radio, no transmit, no Wi-Fi.
 AWARDS_PAGE := apps/awards/awards_app.c apps/awards/awards_work.c apps/awards/awards_card.c \
-               apps/awards/awards_ui.c
+               apps/awards/awards_ui.c app/qso_resolve.c
+
+# LOG: the one whole-radio logbook (BOOK\LOG.ADI), newest first, a screen at
+# a time; browse now, search/edit/export/import to come. Read-only, no TX.
+LOG_PAGE := apps/log/log_app.c apps/log/log_card.c apps/log/log_ui.c apps/log/log_browse.c \
+            app/qso_resolve.c
 AWARDS_CALLS := awards_ui_build,awards_ui_update,awards_ui_closed
 MESSAGES_CALLS := msg_ui_build,msg_ui_update,msg_ui_closed
 
 # where the moved pages' headers are, for them, dig_cfg.c (the settings all
 # of them share), the tests and the simulator
-PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/nets -Iapps/wwv -Iapps/selcal -Iapps/dsc
+PAGE_INC := -Iapps/kit -Iapps/rxkit -Iapps/navtex -Iapps/acars -Iapps/fox -Iapps/sat -Iapps/morse -Iapps/pocsag -Iapps/ais -Iapps/dpmr -Iapps/olivia -Iapps/weather -Iapps/winlink -Iapps/wlgw -Iapps/prop -Iwifi -Iapps/route -Iapps/dxc -Iapps/cubesat -Iapps/p25trunk -Iapps/packet -Iapps/awards -Iapps/log -Iapps/nets -Iapps/wwv -Iapps/selcal -Iapps/dsc

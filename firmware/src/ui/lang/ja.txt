@@ -200,6 +200,7 @@ MENU_TX_PROTECTION=送信保護
 MENU_TX_BAND_PLAN=送信バンドプラン
 MENU_RDS=RDS
 MENU_FT8_IN_BACKGROUND=FT8バックグラウンド
+MENU_LOG_FT8_NO_ASK=FT8を確認せず記録
 MENU_MODE_LABELS_ON_SCOPE=スコープにモード表示
 MENU_SSB_FILTER_SHAPE=SSBフィルター形状
 MENU_CW_FILTER_SHAPE=CWフィルター形状
@@ -3257,6 +3258,16 @@ AWARD_READING=ログを読み込み中...
 AWARD_NOLOG=カードにログがありません
 AWARD_NOMEM=トラッカー用メモリ不足
 
+# LOG app (apps/log): the one logbook, newest first
+NAV_DIGI_LOG=ログ
+NAV_DIGI_LOG_WHAT=一つのログを新しい順に。検索・書き出し（カードアプリ）
+LOGBK_READING=ログを読み込み中...
+LOGBK_EMPTY=まだ交信がありません
+LOGBK_NOMEM=メモリ不足
+LOGBK_NEWER=新しい
+LOGBK_OLDER=古い
+LOGBK_EXIT=戻る
+
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ
 NAV_DIGI_MESSAGES_WHAT=ラジオグラム・ICS-213 フォーム
@@ -3508,3 +3519,4 @@ QSO_PATH_SAT=衛星
 QSO_COUNTY=郡
 QSO_PARK=公園/番号
 QSO_COMMENT=コメント
+QSO_LOG=ログ

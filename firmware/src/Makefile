@@ -132,7 +132,7 @@ SL_FILES   := $(addprefix $(SL_SRC)/,device.c driver.c flowcont.c fs.c netapp.c 
                          sl_socket.c wlan.c)
 WIFI       := wifi/nwp.c wifi/wifi.c wifi/netcon.c wifi/web.c wifi/web_enc.c wifi/web_guard.c wifi/web_sess.c wifi/web_page.S wifi/hamclock_page.S wifi/udp_peer.c wifi/udp_bcast.c wifi/udp_psk.c wifi/tcp_client.c wifi/tcp_stream.c wifi/wifi_roots.c wifi/tci.c wifi/tci_server.c \
               $(SL_FILES)
-APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_digi.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/net_voice.c app/net_voice_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_pass.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_auto.c app/hs_multi.c app/hs_nets.c app/hs_tune.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c app/prefix_name.c app/stn_look.c app/stn_cp.c app/stn_card.c app/stn_text.c app/stn_ui.c app/stn_guard.c app/stn_own.c app/stn_touch.c app/stn_offer.c app/stn_heard.c app/cp_card.c app/cp_call.c app/cp_list.c app/cp_ui.c app/cp_tune.c app/p25net.c app/nxdnnet.c app/qso_time.c app/qso_ntp.c app/qso_log.c app/qso_entry_logic.c app/qso_needed.c app/qso_entry.c
+APP_SRC := app/main.c app/civil.c lib/ui_inject.c fs/sd_move.c app/eebackup.c app/radio_region.c app/tx_enable.c app/radio_ui.c app/ui_cmd.c app/dsp_files.c app/fpga_choice.c app/ids.c app/call_log.c app/call_ui.c app/menu_ui.c app/menu_nav.c app/gps_ui.c app/track_log.c app/track_card.c app/refcal.c app/refcal_ui.c app/wifi_ui.c app/battery_ui.c app/battery_est.c app/memory.c app/memory_ui.c app/chirp_csv.c app/chirp_file.c app/scan.c app/scanner.c app/scanner_found.c app/scanner_log.c app/scanner_file.c app/scanner_ui.c app/scan_ui.c app/ft8_slot.c app/ft8_rx.c app/ft8_ui.c app/audio_spec.c app/ft8_tx.c app/dig_text.c app/dig_half.c app/dig_tune.c app/dig_rx.c app/dig_ui.c app/cw_ui.c app/gen_tx.c app/dv_tx_cmd.c app/dv_send.c app/dv_send_ui.c app/sweep_tx.c app/bt_ui.c app/bt_cmd.c app/others.c app/others_ui.c app/display.c app/display_ui.c app/sleep.c app/sleep_run.c app/meters.c app/meter_ui.c app/swr_ui.c app/sd_text.c app/sdcard.c app/sdcard_ui.c app/aprs_view.c app/aprs_note.c app/aprs_rx.c app/aprs_tx.c app/aprs_digi.c app/aprs_timer.c app/aprs_ui.c app/log_ui.c app/mpad.c app/mpad_ui.c app/station.c app/station_ui.c app/setup_wiz.c app/setup_ui.c app/tone_ui.c app/conn.c app/conn_ui.c app/apo.c app/timeset.c app/tz.c app/tz_tab.c app/tz_clock.c app/dv_cs.c app/rpt.c app/kmem.c app/kmem_file.c app/kmem_ui.c app/dr.c app/dr_ui.c app/cs_ui.c app/rpt_file.c app/dvmem_ui.c app/dv_set.c app/dv_set_ui.c app/dv_rpt_ui.c app/dv_reply_ui.c app/dtmf.c app/dtmf_ui.c app/picfile.c app/pic.c app/pic_ui.c app/dextra.c app/dvstream.c app/hotspot.c app/hotspot_json.c app/hotspot_ui.c app/net_voice.c app/net_voice_ui.c app/hs_core.c app/hbp.c app/m17net.c app/ysfnet.c app/hs_frame.c app/hs_pos.c app/hs_lookup.c app/hs_net.c app/hs_card.c app/hs_pass.c app/refl_list.c app/dvdir_pick.c app/dvdir_card.c app/hs_set.c app/hs_auto.c app/hs_multi.c app/hs_nets.c app/hs_tune.c app/hs_relay.c app/hs_air.c app/hs_xcode.c app/nt_core.c app/nt_tx.c app/nt_mic.c app/nt_enc.c app/nt.c wifi/bbs_page.S app/bbs_msg.c app/bbs_card.c app/bbs_mon.c app/bbs.c app/bbs_ui.c app/bbs_json.c app/bbs_cmd.c app/pkt_csma.c app/pkt_auto.c app/pkt_cfg.c app/pkt_link.c app/voc_wait.c app/voc_cmd.c $(WIFI) $(VOCODER) $(MODES) $(GUI) $(RTOS) $(COMMON) app/af_scope.c app/audio_ui.c app/recfile.c app/rec.c app/rec_ui.c app/dvmode_ui.c app/hell_strip.c app/sstv_pic.c app/ft8_view.c app/ft8_bg.c app/maiden.c app/dtmf_det.c app/home_cfg.c app/home_seq.c app/http_req.c app/mqtt_pkt.c app/home.c app/home_ui.c app/wspr_slot.c app/wspr_rx.c app/wspr_tx.c app/wspr_ui.c app/splash.c app/start_why.c app/batt_low.c app/lang_card.c app/sun.c app/world_map.c app/prefix.c app/prefix_tab.c app/world_st.c app/world_feed.c app/world_file.c app/world_ui.c app/dmm_line.c app/dmm_stat.c app/dmm.c app/dmm_ui.c app/pota.c app/pota_spot.c app/pota_tune.c app/pota_card.c app/pota_ui.c app/scout.c app/scout_run.c app/scout_ui.c app/rptdir.c app/rptdir_file.c app/rptdir_ui.c app/fd_net.c app/fd_ui.c app/autoid.c app/autoid_rx.c app/page_mem.c app/replay_buf.c app/replay.c app/vmem.c app/vmem_card.c app/vmem_ui.c app/civ.c app/civ_usb.c app/uac_rate.c app/usb_audio.c app/web_ptt.c app/theme_card.c app/contest.c app/contest_lib.c app/contest_card.c app/contest_ui.c app/emg.c app/emg_card.c app/emg_ui.c app/app_go.c app/app_tiles.c app/voice_set.c app/voice_radio.c app/voice_ui.c app/dig_cfg.c app/dig_cfg2.c app/morse_play.c app/startup_cw.c app/web_kbd.c app/web_kbd_lv.c app/cfg_file.c app/preset.c app/preset_ui.c app/pskrep.c app/pskrep_run.c app/macro_set.c app/macro_ui.c app/lookup_view.c app/https_get.c app/heard.c app/heard_run.c app/card_check.c app/card_boot.c app/bug_report.c app/bug_card.c app/band_cmd.c app/prefix_name.c app/stn_look.c app/stn_cp.c app/stn_card.c app/stn_text.c app/stn_ui.c app/stn_guard.c app/stn_own.c app/stn_touch.c app/stn_offer.c app/stn_heard.c app/cp_card.c app/cp_call.c app/cp_list.c app/cp_ui.c app/cp_tune.c app/p25net.c app/nxdnnet.c app/qso_time.c app/qso_ntp.c app/qso_log.c app/qso_entry_logic.c app/qso_needed.c app/qso_entry.c app/qso_resolve.c
 # The online update (app/update.c, docs/cloud/update-radio.md): the card's
 # side, the Wi-Fi transport (upd_net.c), the radio's glue and task
 # (upd_run.c), the page SET > Online Update (upd_ui.c) and the console's
@@ -152,6 +152,9 @@ APP_SRC += app/web_mic.c
 # the award-rules glue every list asks. Receive/display only; nothing keys
 # or touches the network (the store lives in heap only while flags are ON).
 APP_SRC += app/needed.c
+# the needed flags' card owner (app/needed_card.c): loads/rebuilds
+# BOOK\NEEDED.BIN on the remote task; receive/display only
+APP_SRC += app/needed_card.c
 $(OUT)/obj/app/ui_cmd.o: CFLAGS += -DSBX_UPDATE
 UPD_SEQ ?= 0
 UPD_CHANNEL ?= 1
@@ -279,7 +282,7 @@ KIT_SRC  := apps/kit/app_kit.c apps/kit/kit_ui.c apps/kit/kit_launch.c apps/kit/
             $(filter-out rtos/heap.c,$(RTOS)) $(COMMON)
 # the station page (apps/kit/kit_station.h): ShackBox's own files, for a
 # page app; CODEPLUG.BIN's reader when the firmware has it
-KIT_STATION_SRC := apps/kit/kit_station.c app/stn_look.c app/stn_card.c app/stn_cp.c app/stn_text.c app/stn_ui.c app/stn_guard.c \
+KIT_STATION_SRC := apps/kit/kit_station.c app/stn_look.c app/stn_card.c app/qso_resolve.c app/stn_cp.c app/stn_text.c app/stn_ui.c app/stn_guard.c \
                    app/stn_touch.c app/lookup_view.c app/ids.c app/hs_pos.c app/maiden.c app/prefix.c \
                    app/prefix_tab.c app/prefix_name.c app/timeset.c app/civil.c $(wildcard app/cp_card.c)
 # ... and for an app that draws its own screen: what the page is drawn with
@@ -704,6 +707,10 @@ TESTS += web_mic
 # store as "not indexed", the memory freed when off, the sound rules, and
 # the English and Japanese text for every reason. No library: it says so.
 TESTS += needed
+# test_needed_card: the card owner (app/needed_card.c) over a fake card -- a
+# re-logged and a deleted contact rebuilt into the store (newest revision,
+# deletion left out), NEEDED.BIN saved then loaded, a stale store rebuilt.
+TESTS += needed_card
 export TEST_SRC_nfm_distortion := dsp/tonesq.c
 # test_wwv_app: WWV.BIN's work (apps/wwv/wwv_rx.c): the kit's AM audio rung
 # and pushed to shackbox-modes' WWV/WWVH time-code decoder, and no request
@@ -728,6 +735,12 @@ TESTS += nfm_voice
 # (app/qso_resolve.c), used by AWARDS and the station page when they read
 # BOOK\LOG.ADI. The test includes the module directly; no extra sources.
 TESTS += qso_resolve
+# test_log_browse: LOG.BIN's browse core (apps/log/log_browse.c) over the
+# library's ADIF parse: the one logbook resolved, newest-first windowing.
+TESTS += log_browse
+LOG_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_logj_read' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_log_browse := -Iapps/log \
+    $(if $(LOG_HOST_LIB),apps/log/log_browse.c app/qso_resolve.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_BROWSE_NO_LIB)
 export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
@@ -738,9 +751,6 @@ export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
-# test_log_merge: resolving the one logbook's revisions for a counting reader
-TESTS += log_merge
-export TEST_SRC_log_merge := app/log_merge.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
@@ -1038,7 +1048,7 @@ export TEST_SRC_kit_station := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) 
 STN_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_cp_person_by_call' && echo $(SBX_MODES_HOST_LIB)))
 TESTS += stn_card
 export TEST_SRC_stn_card := $(if $(STN_HOST_LIB),app/stn_look.c app/stn_cp.c app/maiden.c app/prefix.c app/prefix_tab.c \
-    app/prefix_name.c app/hs_pos.c app/hs_core.c app/world_st.c app/timeset.c -DSTN_CODEPLUG \
+    app/prefix_name.c app/hs_pos.c app/hs_core.c app/world_st.c app/timeset.c app/qso_resolve.c -DSTN_CODEPLUG \
     -DSTN_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" -DSTN_BIG_DIR="$(abspath $(OUT)/test)" \
     -Itests/stn_cp -I../../crates/shackbox-ffi/include $(STN_HOST_LIB) -lpthread -ldl,-DSTN_NO_LIB)
 # test_lookup_view: the LOOKUP popup's lines from the card's cache, on the
@@ -1102,10 +1112,12 @@ export TEST_SRC_weak_own := -DWEAK_OWN_CODES=1 $(TEST_SRC_weak_app)
 TESTS += awards_app
 AWARDS_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_awards_add_adif' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_awards_app := -Iapps/awards \
-    $(if $(AWARDS_HOST_LIB),apps/awards/awards_work.c $(AWARDS_HOST_LIB) -lpthread -ldl,-DAWARDS_NO_LIB)
+    $(if $(AWARDS_HOST_LIB),apps/awards/awards_work.c app/qso_resolve.c $(AWARDS_HOST_LIB) -lpthread -ldl,-DAWARDS_NO_LIB)
 # the needed-flags module links the award-rules engine (sbx_needed_*)
 NEEDED_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_needed_evaluate' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_needed := -I../../crates/shackbox-ffi/include \
+    $(if $(NEEDED_HOST_LIB),$(NEEDED_HOST_LIB) -lpthread -ldl,-DNEEDED_NO_LIB)
+export TEST_SRC_needed_card := -I../../crates/shackbox-ffi/include app/qso_resolve.c \
     $(if $(NEEDED_HOST_LIB),$(NEEDED_HOST_LIB) -lpthread -ldl,-DNEEDED_NO_LIB)
 # test_qso_needed: the entry card asks the needed engine for the record it will save
 TESTS += qso_needed

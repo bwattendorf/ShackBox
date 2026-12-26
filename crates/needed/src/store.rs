@@ -220,9 +220,18 @@ impl Needed {
         }
     }
 
-    /// Forget everything.
+    /// Forget everything. In place: a new store by value is 40 kB of the
+    /// caller's stack, and the radio's task has 8.
     pub fn clear(&mut self) {
-        *self = Needed::new();
+        self.log_id = 0;
+        self.full = false;
+        self.worked.fill(0);
+        self.conf.fill(0);
+        self.vucc_n = 0;
+        self.ffma_n = 0;
+        self.refs_n = 0;
+        self.iota_n = 0;
+        self.pfx_n = 0;
     }
 
     // --- bit-grid queries (worked status of a unit on a slot) ---
@@ -599,91 +608,84 @@ impl Needed {
 
     /// Replace the store from `bytes`. On any problem (bad magic, version,
     /// length, CRC, or a count past capacity) the store is left unchanged
-    /// and `false` is returned.
+    /// and `false` is returned. The bytes are checked first and then read
+    /// into the store itself, never into a second one on the stack.
     pub fn load(&mut self, bytes: &[u8]) -> bool {
-        match Self::parse(bytes) {
-            Some(n) => {
-                *self = n;
-                true
-            }
-            None => false,
+        let Some(body) = Self::check(bytes) else {
+            return false;
+        };
+        self.clear();
+        if self.fill(body).is_none() {
+            self.clear(); // not reached: `check` walked the same bytes
+            return false;
         }
+        true
     }
 
-    fn parse(bytes: &[u8]) -> Option<Needed> {
+    /// The bytes without their CRC, if they are a whole store of ours.
+    fn check(bytes: &[u8]) -> Option<&[u8]> {
         if bytes.len() < 20 {
             return None;
         }
-        let body = bytes.get(..bytes.len() - 4)?;
-        let want = u32::from_le_bytes(bytes.get(bytes.len() - 4..)?.try_into().ok()?);
-        if crc32(body) != want {
+        let (body, crc) = bytes.split_at(bytes.len() - 4);
+        if crc32(body) != u32::from_le_bytes(crc.try_into().ok()?) {
             return None;
         }
         let mut r = Reader::new(body);
         if r.u32()? != MAGIC || r.u16()? != VERSION {
             return None;
         }
-        let mut n = Needed::new();
-        n.full = r.u16()? != 0;
-        n.log_id = r.u32()?;
-        let _reserved = r.u32()?;
-        for x in n.worked.iter_mut() {
+        r.skip(2 + 4 + 4 + WORDS * 4 * 2)?;
+        for (cap, each) in [
+            (VUCC_CAP, 4),
+            (FFMA_CAP, 4),
+            (REF_CAP, REF_LEN + 3),
+            (IOTA_CAP, 3),
+            (PFX_CAP, PFX_LEN + 2),
+        ] {
+            let n = r.u16()? as usize;
+            if n > cap {
+                return None;
+            }
+            r.skip(n * each)?;
+        }
+        r.at_end().then_some(body)
+    }
+
+    /// Read checked bytes into this empty store.
+    fn fill(&mut self, body: &[u8]) -> Option<()> {
+        let mut r = Reader::new(body);
+        r.skip(4 + 2)?; // magic, version
+        self.full = r.u16()? != 0;
+        self.log_id = r.u32()?;
+        r.skip(4)?; // reserved
+        for x in self.worked.iter_mut().chain(self.conf.iter_mut()) {
             *x = r.u32()?;
         }
-        for x in n.conf.iter_mut() {
-            *x = r.u32()?;
-        }
-        n.vucc_n = r.grid_list(&mut n.vucc)?;
-        n.ffma_n = r.grid_list(&mut n.ffma)?;
-        let rn = r.u16()?;
-        if rn as usize > REF_CAP {
-            return None;
-        }
-        for i in 0..rn as usize {
-            let mut e = RefE {
-                text: [0; REF_LEN],
-                len: 0,
-                kind: 0,
-                conf: 0,
-            };
+        self.vucc_n = r.grid_list(&mut self.vucc)?;
+        self.ffma_n = r.grid_list(&mut self.ffma)?;
+        let n = r.u16()?;
+        for e in self.refs.get_mut(..n as usize)? {
             r.bytes(&mut e.text)?;
             e.len = r.u8()?.min(REF_LEN as u8);
             e.kind = r.u8()?;
             e.conf = r.u8()?;
-            n.refs[i] = e;
         }
-        n.refs_n = rn;
-        let iin = r.u16()?;
-        if iin as usize > IOTA_CAP {
-            return None;
+        self.refs_n = n;
+        let n = r.u16()?;
+        for e in self.iota.get_mut(..n as usize)? {
+            e.id = r.u16()?;
+            e.conf = r.u8()?;
         }
-        for i in 0..iin as usize {
-            n.iota[i] = IotaE {
-                id: r.u16()?,
-                conf: r.u8()?,
-            };
-        }
-        n.iota_n = iin;
-        let pn = r.u16()?;
-        if pn as usize > PFX_CAP {
-            return None;
-        }
-        for i in 0..pn as usize {
-            let mut e = PfxE {
-                text: [0; PFX_LEN],
-                len: 0,
-                conf: 0,
-            };
+        self.iota_n = n;
+        let n = r.u16()?;
+        for e in self.pfx.get_mut(..n as usize)? {
             r.bytes(&mut e.text)?;
             e.len = r.u8()?.min(PFX_LEN as u8);
             e.conf = r.u8()?;
-            n.pfx[i] = e;
         }
-        n.pfx_n = pn;
-        if !r.at_end() {
-            return None;
-        }
-        Some(n)
+        self.pfx_n = n;
+        Some(())
     }
 }
 
@@ -754,6 +756,12 @@ impl<'a> Reader<'a> {
     fn bytes(&mut self, out: &mut [u8]) -> Option<()> {
         let end = self.pos.checked_add(out.len())?;
         out.copy_from_slice(self.buf.get(self.pos..end)?);
+        self.pos = end;
+        Some(())
+    }
+    fn skip(&mut self, n: usize) -> Option<()> {
+        let end = self.pos.checked_add(n)?;
+        self.buf.get(self.pos..end)?;
         self.pos = end;
         Some(())
     }

@@ -647,7 +647,12 @@ struct settings {
      * start, whatever these say */
     uint8_t vox_gain, vox_anti, vox_delay;
     uint8_t pad899;                     /* 899: padding, saved as 0 */
-    uint8_t pad900[12];                 /* 900..911: free, saved as 0 */
+    uint8_t ft8_log_ask;                /* 900 SET > Function "log FT8 without asking":
+                                         * 1 ON (save a finished FT8/FT4 contact at once),
+                                         * 0 OFF (the entry card asks; the default and
+                                         * every older file). Read by app/ft8_ui.c; it
+                                         * only logs a contact, never transmits */
+    uint8_t pad901[11];                 /* 901..911: free, saved as 0 */
     /* 912..920 which server the hotspot's DMR passwords are for
      * (app/hs_pass.h): fingerprints (of its name, not of a password) of the
      * typed one's 912 and HOTSPOT.TXT's DMR_PASSWORD='s 916, 0 not bound

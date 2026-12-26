@@ -152,6 +152,7 @@ enum icon {
     I_ALE,                              /* ALE: a tower hailing another, a handshake arrow between them */
     I_DSC,                              /* DSC: a life-buoy (a ring with four lashings): marine distress */
     I_NETVOICE,                         /* NET VOICE: a globe with sound waves and a small mic (voice over a network) */
+    I_LOG,                              /* LOG: a bound ledger, ruled entry rows, a tick column (the one logbook) */
 };
 
 static lv_layer_t *ilayer;
@@ -727,6 +728,16 @@ static void draw_digi_icon(enum icon ic)
         arc(30, 15, 8, 120, 240, 2);
         arc(30, 15, 12, 120, 240, 2);
         break;
+    case I_LOG:                         /* a bound ledger: a spine, ruled rows, a tick column */
+        rect(5, 2, 5, 27, 0, 1);        /* the bound spine */
+        rect(10, 2, 26, 27, 2, 0);      /* the pages */
+        ln(14, 9, 28, 9, 1);            /* entry rows */
+        ln(14, 15, 28, 15, 1);
+        ln(14, 21, 28, 21, 1);
+        rect(30, 7, 3, 3, 0, 1);        /* the confirmation ticks */
+        rect(30, 13, 3, 3, 0, 1);
+        rect(30, 19, 3, 3, 0, 1);
+        break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
         rect(6, 6, 26, 18, 2, 0);
@@ -932,7 +943,7 @@ static enum page menu_page(int m)
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_PTT_LOCK, F_BCL, F_TOT,
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
-       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_SCOPE_ID,
+       F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
 #ifdef SBX_RX800
        F_RX800,                         /* 851..868 MHz receive-only build option (RX800=1, rx800.h) */
@@ -1746,6 +1757,7 @@ static enum icon digi_icon(enum page p)
     case P_SAT: return I_SAT;
     case P_POTA: return I_TREE;
     case P_AWARDS: return I_AWARD;
+    case P_LOGBOOK: return I_LOG;
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;
@@ -2095,6 +2107,10 @@ static int func_row(int i, const char **name, char *t, int size)
         *name = tr(STR_MENU_FT8_IN_BACKGROUND);
         lv_snprintf(t, size, "%s", s.ft8_bg ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
         return 0;
+    case F_FT8_LOGASK:                  /* a finished FT8/FT4 contact: saved at once, or the card asks (ft8_ui.c) */
+        *name = tr(STR_MENU_LOG_FT8_NO_ASK);
+        lv_snprintf(t, size, "%s", s.ft8_log_ask ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
+        return 0;
     case F_SCOPE_ID:                    /* the mode detector's guesses on the band scope (autoid.h) */
         *name = tr(STR_MENU_MODE_LABELS_ON_SCOPE);
         lv_snprintf(t, size, "%s", s.scope_labels ? tr(STR_MENU_ON) : tr(STR_MENU_OFF));
@@ -2335,6 +2351,11 @@ static void func_open(int i)
         s.ft8_bg = !s.ft8_bg;
         settings_set(&s);
         LOGI("FT8 in Background %s (SET > Function)", s.ft8_bg ? "on" : "off");
+        break;
+    case F_FT8_LOGASK:
+        s.ft8_log_ask = !s.ft8_log_ask;
+        settings_set(&s);
+        LOGI("Log FT8 without asking %s (SET > Function)", s.ft8_log_ask ? "on" : "off");
         break;
     case F_SCOPE_ID:
         s.scope_labels = !s.scope_labels;

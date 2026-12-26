@@ -53,13 +53,14 @@ static void make_card(void)
     ic705_dir = cluster;
 }
 
-/* the free bytes from 900 and the code plug channel's in @s: 0 none set */
+/* the free bytes from 901 and the code plug channel's in @s: 0 none set
+ * (900 is ft8_log_ask, a real setting now, not counted here) */
 static int cp_words(const struct settings *s)
 {
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
-    for (unsigned i = 0; i < sizeof s->pad900; i++)
-        v |= s->pad900[i];
+    for (unsigned i = 0; i < sizeof s->pad901; i++)
+        v |= s->pad901[i];
     for (unsigned i = 0; i < sizeof s->pad921; i++)
         v |= s->pad921[i];
     for (unsigned i = 0; i < sizeof s->pad930; i++)
@@ -375,6 +376,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, my_note), 289);
     CHECK_EQ((int)offsetof(struct settings, old_padding9), 294);
     CHECK_EQ((int)offsetof(struct settings, dmr_id), 296);
+    CHECK_EQ((int)offsetof(struct settings, ft8_call), 133);  /* tools/test_sim_fit.py writes it */
     CHECK_EQ((int)offsetof(struct settings, p25_id), 300);
     CHECK_EQ((int)offsetof(struct settings, nxdn_id), 304);
     CHECK_EQ((int)offsetof(struct settings, rds_off), 306);
@@ -519,8 +521,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, vox_anti), 897);  /* ... ANTI VOX */
     CHECK_EQ((int)offsetof(struct settings, vox_delay), 898); /* ... VOX DELAY */
     CHECK_EQ((int)offsetof(struct settings, pad899), 899);
-    CHECK_EQ((int)offsetof(struct settings, pad900), 900);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad900, 12);         /* 900..911, free */
+    CHECK_EQ((int)offsetof(struct settings, ft8_log_ask), 900);       /* SET > Function "log FT8 without asking" */
+    CHECK_EQ((int)offsetof(struct settings, pad901), 901);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad901, 11);         /* 901..911, free */
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);

@@ -8,6 +8,7 @@
 #include "errors.h"
 #include "fat.h"
 #include "lib.h"
+#include "qso_time.h"
 #include "log.h"
 #include "qso_log.h"
 #include "radio.h"
@@ -390,6 +391,28 @@ static void go(void)
  * no longer written: an old one is left for the LOG app to import. */
 #define LOG_TRIES 3
 
+/* A card app (kit_out_qso) has no clock the logbook trusts, so it leaves
+ * QSO_DATE/TIME_ON as a fixed placeholder at the start of the record;
+ * stamp it here with the radio's UTC now. The lengths and offset are
+ * fixed, so it is an in-place overwrite that keeps the record valid. When
+ * no time is known (src 'M') the placeholder is left and the contact is
+ * marked by the logbook. A record an app stamped itself is left as it is. */
+static void log_stamp_time(char *t, int n)
+{
+    uint32_t date = 0, time = 0;
+    char src = 'M', buf[9];
+
+    if (n < 37 || memcmp(t, "<QSO_DATE:8>00000000<TIME_ON:6>000000", 37) != 0)
+        return;
+    qso_time_now(&date, &time, &src);
+    if (!date)                          /* no time: leave 00000000 for the logbook to flag */
+        return;
+    format(buf, sizeof buf, "%08lu", (unsigned long)date);
+    memcpy(t + 12, buf, 8);
+    format(buf, sizeof buf, "%06lu", (unsigned long)time);
+    memcpy(t + 31, buf, 6);
+}
+
 static void log_poll(void)
 {
     char t[LAUNCH_LOG_MAX + 2];
@@ -401,7 +424,7 @@ static void log_poll(void)
     if (n < 0) {                        /* overwritten meanwhile (the console's load) */
         LOGW("the app's log records are gone: %d of %u written", log_at, back_out.n_log);
         back_out.n_log = 0;
-    } else if (!launch_adif_ok(t, (unsigned)n)) {
+    } else if (log_stamp_time(t, n), !launch_adif_ok(t, (unsigned)n)) {
         LOGW("log record %d from %s is not ADIF: left out", log_at + 1, back.app);
         log_at++;
     } else {

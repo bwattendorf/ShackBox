@@ -192,6 +192,7 @@ MENU_TX_PROTECTION=TX Protection
 MENU_TX_BAND_PLAN=TX Band Plan
 MENU_RDS=RDS
 MENU_FT8_IN_BACKGROUND=FT8 in Background
+MENU_LOG_FT8_NO_ASK=Log FT8 without asking
 MENU_MODE_LABELS_ON_SCOPE=Mode Labels on Scope
 MENU_SSB_FILTER_SHAPE=SSB Filter Shape
 MENU_CW_FILTER_SHAPE=CW Filter Shape
@@ -3252,6 +3253,17 @@ AWARD_READING=Reading the log...
 AWARD_NOLOG=No log on the card yet
 AWARD_NOMEM=Not enough memory for the tracker
 
+# LOG app (apps/log): the one logbook, newest first. NAV_DIGI_LOG* are the
+# menu's (base); LOG_* are the app's own (apps.txt).
+NAV_DIGI_LOG=LOG
+NAV_DIGI_LOG_WHAT=the one logbook, newest first; search and export (card app)
+LOGBK_READING=Reading the log...
+LOGBK_EMPTY=No contacts yet
+LOGBK_NOMEM=Not enough memory
+LOGBK_NEWER=NEWER
+LOGBK_OLDER=OLDER
+LOGBK_EXIT=EXIT
+
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=MESSAGES
 NAV_DIGI_MESSAGES_WHAT=Radiogram and ICS-213 forms
@@ -3504,3 +3516,4 @@ QSO_PATH_SAT=Satellite
 QSO_COUNTY=County
 QSO_PARK=Park/ref
 QSO_COMMENT=Comment
+QSO_LOG=LOG

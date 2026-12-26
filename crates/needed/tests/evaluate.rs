@@ -229,3 +229,35 @@ fn ten_thousand_random_candidates_never_panic() {
     let mut buf = vec![0u8; Needed::max_bytes()];
     assert!(s.save(&mut buf).is_some());
 }
+
+#[test]
+fn a_load_replaces_everything_and_a_count_past_capacity_changes_nothing() {
+    use needed::store::crc32;
+    let mut buf = [0u8; 64 * 1024];
+    let n = Needed::new().save(&mut buf).unwrap();
+    let mut t = Needed::new();
+    t.log_id = 5;
+    let mut a = q(b"K1ABC", b"20M", b"FT8");
+    a.dxcc = USA;
+    a.state.set_upper(b"CA");
+    t.add(&Contact::new(&a));
+    let mut before = [0u8; 64 * 1024];
+    let b = t.save(&mut before).unwrap();
+    // each list's count (the last ten bytes before the CRC), one at a time
+    // past its capacity, with a good CRC: refused, and nothing changed
+    for i in 0..5 {
+        let mut bad = buf;
+        bad[n - 14 + 2 * i..n - 12 + 2 * i].copy_from_slice(&5000u16.to_le_bytes());
+        let crc = crc32(&bad[..n - 4]);
+        bad[n - 4..n].copy_from_slice(&crc.to_le_bytes());
+        assert!(!t.load(&bad[..n]), "list {i}");
+        let mut after = [0u8; 64 * 1024];
+        assert_eq!(t.save(&mut after), Some(b));
+        assert_eq!(before[..b], after[..b]);
+    }
+    // an empty store loaded over it leaves nothing of the old one
+    assert!(t.load(&buf[..n]));
+    let mut after = [0u8; 64 * 1024];
+    assert_eq!(t.save(&mut after), Some(n));
+    assert_eq!(buf[..n], after[..n]);
+}
