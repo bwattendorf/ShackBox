@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 03:30 ET on 2026-12-26. "Based on" comes from
+Checked against GitHub 2026-12-25, about 04:00 ET on 2026-12-26. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -12,7 +12,7 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | Branch | Based on | Status |
 |---|---|---|
 | `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (ddd1ade9): every transmit feature open, 100 %; the online update and the first half of the logging work, with the needed marks, are in. Builds for the radio with 41 apps; full test 43.0 million checks, 0 failed. The radio on the bench runs the version before these (9b18f202), receive proven after a real power-on. Not proven yet: transmit at full power, the hotspot with a real handheld and network, the online update on a radio |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (2e397825): every transmit feature open, 100 %; the online update and the first half of the logging work, with the needed marks, are in. Builds for the radio with 41 apps; full test 43.0 million checks, 0 failed. The radio on the bench runs the version before these (9b18f202), receive proven after a real power-on. Not proven yet: transmit at full power, the hotspot with a real handheld and network, the online update on a radio |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
@@ -55,7 +55,7 @@ On the laptop, finished but not merged: faster DMR/YSF/NXDN to D-STAR voice conv
 for its timing on the radio); the time from the radio's clock chip; P25 reflector sound. NXDN
 reflector sound waits for a recording by Bruce.
 
-For every job that continues: merge `cloud/b4-rc-next` (ddd1ade9 or later) first. It has a fix in
+For every job that continues: merge `cloud/b4-rc-next` (2e397825 or later) first. It has a fix in
 `app/qso_resolve.c`: the last part of a log was not read before.
 
 Standing notes:
