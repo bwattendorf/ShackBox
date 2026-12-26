@@ -401,12 +401,13 @@ ShackBox 在卡上存两份设置，`SETTINGS.BIN` 和 `SETTINGS.BAK`，轮流�
 两份都读，用较新的那份好的；两份都坏，就用默认值启动（Transmit 关闭，Max TX
 Power 100 %）。改动后大约 5 秒保存一次，
 SET > Function > Transmit 立即保存，所以崩溃或拔电池只会丢掉最后几秒的改动，不会
-丢掉文件。要恢复：
+丢掉文件。只有两份都在、都好、都写着 ON 时，Transmit 启动时才是 ON；关掉它时两份
+都会写成 OFF。要恢复：
 
 - **SET > SD Card > Load copy**，如果你用 **Save copy** 存过一份
   （`\IC-705\SETBAK.BIN`）。然后关机再开机。
 - 或者在关机状态下，从你自己备份的卡里把 `SETTINGS.BIN` 和 `SETTINGS.BAK` 拷回
-  `\IC-705\`。别的电台的文件会带着它自己的 Transmit 状态：第一次启动后请看一下
+  `\IC-705\`。别的电台的这两份文件会带着它自己的 Transmit 状态（只拷一份则为 OFF）：第一次启动后请看一下
   SET > Function > Transmit。（用控制台的 `put` 传进去的文件总是 OFF。）
 
 **报告问题**

@@ -92,18 +92,31 @@ Bruce, 2026-12-16: ShackBox ships with transmit OFF. Bruce, 2026-12-26
 - Only the value `TXG_SAVED_ON` (0xA7) reads as ON. Older builds wrote 1
   while the switch still came up OFF, so 1 is OFF, as is every other
   value; those builds read 0xA7 as OFF.
-- A new install, a settings reset, a damaged or unreadable settings file
+- The two settings files are written in turn, so the older one holds the
+  state before the last change. Transmit is ON at a start only if both are
+  there, good, and say ON (`settings_load`): a file deleted (`rm`), damaged
+  or written over never brings ON back from the other one. A change of it
+  is written to both (`settings_save`), the older file first, which is then
+  the one that counts; a power cut between the two leaves OFF. Other
+  changes still write one file.
+- A new install, a settings reset, one settings file damaged or missing
   (even with a good backup copy), a settings copy loaded at SET > SD Card,
   no card, BOOT.BIN: OFF. So is a settings file sent by the console's `put`
   (USB, or the network with CONSOLE_PASSWORD): `settings_put` turns its
   byte OFF before it is written and keeps the rest.
 - **Not covered:** the file does not say which radio wrote it (the firmware
   reads no serial number, on purpose). A card moved from another radio, or
-  a SETTINGS.BIN copied with a card reader, brings its ON with it. The
+  its SETTINGS.BIN and SETTINGS.BAK both copied with a card reader, bring
+  their ON with them. The
   touch rule below still holds then: only the PTT and the key work before
   a hand touches this radio.
 - A change of it is written at the remote task's next turn, not 5 s later
   like the other settings; a write the card refuses is tried 5 times.
+- The console's `dsp fpga` and `dsp up` load stock's FPGA under the radio:
+  refused while transmitting; the receiver stops, the trust in the design
+  before ends ahead of the load, and nothing keys until `fpga stock` or a
+  restart. A restart after an update that can not be done (BOOT.BIN not
+  loaded) ends the update's hold on the transmitter.
 - It is saved as ON only when a hand on the radio turned it on (a touch in
   the last 3 s). The console's `ui touch` turns it on for that start only.
 - `tx_enable_remember` (app/tx_enable.c) sets it, called once, by APP.BIN's

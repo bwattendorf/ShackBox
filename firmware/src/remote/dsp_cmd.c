@@ -63,6 +63,35 @@ static void show_pins(void)
         p2 >> 3 & 1, p2 >> 7 & 1, p7 >> 5 & 1, p7 >> 6 & 1, p7 >> 7 & 1);
 }
 
+/* an FPGA design of the console's: 0 none, 1 ours, from "fpga try", 2
+ * stock's, from "dsp fpga"; until "fpga stock" */
+static int fpga_trial;
+
+/* "dsp fpga", "dsp up": stock's design from the image flash. As "fpga
+ * try": the receiver lets go of the DSP link first (0, refused, while
+ * transmitting), and what was trusted of the design before, our formats and
+ * any transmit on it, ends before the load. */
+static int stock_was_held;
+
+static int fpga_begin(const char *what)
+{
+    stock_was_held = radio_hold;
+    radio_hold = 1;
+    for (int i = 0; i < 100 && !radio_held; i++)
+        delay_ms(10);
+    if (radio_tx.on || (!radio_held && radio.rx)) {
+        radio_hold = stock_was_held;
+        say("dsp %s: refused%s\n", what, radio_tx.on ? " while transmitting" :
+            ", the receiver did not let go of the DSP link");
+        return 0;
+    }
+    radio_fpga_ours = 0;
+    tx_guard_test_fpga(1);
+    return 1;
+}
+
+/* The load. The SHARC and the radio are not started on it: held, nothing
+ * keys, until "fpga stock" or a restart. */
 static int fpga(void)
 {
     uint32_t n;
@@ -73,6 +102,14 @@ static int fpga(void)
     for (int i = 0; i < 16; i++)
         say(" %02x", dsp_fpga_head[i]);
     say("\n");
+    if (radio_held) {
+        fpga_trial = 2;
+        say("the receiver is stopped: \"fpga stock\" or \"restart\" starts it again\n");
+    } else {                            /* no receiver was running: a start step by step */
+        radio_hold = stock_was_held;
+        if (e == DSP_OK)
+            tx_guard_test_fpga(0);
+    }
     return e;
 }
 
@@ -193,6 +230,8 @@ int cmd_dsp(int argc, char **argv)
         dsp_pins();                     /* step 1: pins and RSPI3; this puts the SHARC back into reset */
         show_pins();
     } else if (same_text(c, "fpga")) {
+        if (!fpga_begin("fpga"))
+            return CMD_OK;
         fpga();
         show_pins();
     } else if (same_text(c, "boot")) {
@@ -349,6 +388,8 @@ int cmd_dsp(int argc, char **argv)
                 say("\n");
         }
     } else if (same_text(c, "up")) {
+        if (!fpga_begin("up"))
+            return CMD_OK;
         dsp_pins();
         show_pins();
         if (fpga() == DSP_OK && boot() == DSP_OK)
@@ -490,7 +531,6 @@ static const char *const listen_ch[] = {        /* fpga/rtl/listen.sv's order */
 #define LISTEN_ID   FPGA_LINK_ID_LISTEN
 #define LISTEN_N    (int)(sizeof listen_ch / sizeof listen_ch[0])
 
-static int fpga_trial;                  /* our FPGA configured, from "try" to "stock" */
 #define PATTERNS_ID FPGA_LINK_ID_PATTERNS         /* fpga/rtl/patterns.sv's SPORT4A slot 1 */
 
 static uint32_t gray_to_bin(uint32_t g)
@@ -594,7 +634,7 @@ int cmd_fpga(int argc, char **argv)
         const struct dsp_image *f = 0, *p = 0;
         int e;
 
-        if (!fpga_trial || !radio_hold) {
+        if (fpga_trial != 1 || !radio_hold) {
             say("no FPGA on trial, or the receiver runs already: \"fpga try\" first\n");
             return CMD_OK;
         }
@@ -627,7 +667,7 @@ int cmd_fpga(int argc, char **argv)
 
         if (!ok || s < 1 || s > 4)
             return CMD_USAGE;
-        if (!fpga_trial || radio_hold || !scope_stats.on) {
+        if (fpga_trial != 1 || radio_hold || !scope_stats.on) {
             say("no receiver on our FPGA: \"fpga try\", then \"fpga sharc\"\n");
             return CMD_OK;
         }
@@ -659,7 +699,7 @@ int cmd_fpga(int argc, char **argv)
          * tools/fpga_snap.py */
         struct scope_snap *s = &scope_snap;
 
-        if (!fpga_trial || radio_hold || !scope_stats.on) {
+        if (fpga_trial != 1 || radio_hold || !scope_stats.on) {
             say("no receiver on our FPGA: \"fpga try\", then \"fpga sharc\"\n");
             return CMD_OK;
         }

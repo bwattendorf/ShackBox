@@ -112,6 +112,19 @@ static int fail_written;                /* the failing write done all the same *
 static int all_write_fail;              /* every write fails (writefail) */
 static int all_read_fail;               /* every read fails (readfail) */
 
+static long cut_after = -1, writes_n;
+
+void host_card_cut_after(long n)
+{
+    cut_after = n;
+    writes_n = 0;
+}
+
+long host_card_writes(void)
+{
+    return writes_n;
+}
+
 void host_card(uint8_t *image, uint32_t size)
 {
     card = image;
@@ -122,6 +135,7 @@ void host_card(uint8_t *image, uint32_t size)
     rfail_done = 0;
     rfail_more = 0;
     all_write_fail = 0;
+    host_card_cut_after(-1);
     all_read_fail = 0;
 }
 
@@ -199,6 +213,8 @@ WEAK int sd_write(uint32_t sector, uint32_t count, const void *buffer)
 {
     if (!card || sector + count > card_sectors)
         return -3;
+    if (writes_n++ >= cut_after && cut_after >= 0)
+        return -3;                      /* no power */
     if (all_write_fail)
         return -3;                      /* a full, write-protected or dying card */
     if (fail_state == 2 || (fail_state == 4 && sector <= fail_lo && fail_lo < sector + count &&

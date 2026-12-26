@@ -110,7 +110,8 @@ int tx_guard_set_expert(int on, int local) { return 0; }
 void tx_guard_set_ptt_lock(int on) {}
 int tx_guard_set_region(int region, int local) { return 0; }
 void tx_guard_set_tot(int min) {}
-void tx_guard_test_fpga(int running) {}
+static int guard_fpga = -1;             /* the last told */
+void tx_guard_test_fpga(int running) { guard_fpga = running; }
 int tx_guard_test_fpga_state(void) { return 0; }
 int tx_guard_tot_min(void) { return 0; }
 const char *tx_guard_why_text(int why) { return "?"; }
@@ -149,7 +150,14 @@ void dsp_flash_bb(const uint8_t *cmd, int ncmd, int n,
     memset(pins, 0, 16 * sizeof pins[0]);
     *idle = *selected = 0;
 }
-int dsp_fpga_config(uint32_t *bytes, const struct dsp_image *img) { *bytes = 0; return 0; }
+static int configs, config_e, at_config[3];     /* our formats, the guard and the hold as the FPGA was loaded */
+int dsp_fpga_config(uint32_t *bytes, const struct dsp_image *img)
+{
+    configs++;
+    at_config[0] = radio_fpga_ours, at_config[1] = guard_fpga, at_config[2] = radio_hold;
+    *bytes = 0;
+    return config_e;
+}
 int dsp_has_data(void) { return 0; }
 long dsp_load_answer(uint32_t w, int which) { return 0; }
 uint32_t dsp_load_ask(int which) { return 0; }
@@ -284,6 +292,69 @@ int main(void)
         CHECK_EQ(fpga_trial, 0);
         CHECK_EQ(radio_hold, 0);
         radio_held = 0;
+    }
+    /* "dsp fpga": stock's FPGA from the flash under a running radio. As
+     * "fpga try": the receiver off the link, our formats and every trust
+     * off before the load, no key-up until "fpga stock" or a restart */
+    for (int k = 0; k < 8; k++) {
+        char w0[] = "fpga", w1[] = "sharc", w2[] = "stock", up[] = "up", *argv[] = { w0, NULL };
+
+        if (k & 4)                      /* "dsp up": the same, then the SHARC */
+            argv[0] = up, pins_resets = 0;
+        radio_fpga_ours = 1;
+        guard_fpga = 0;                 /* the release's design runs */
+        fpga_trial = 0;
+        configs = 0;
+        config_e = (k & 3) == 1 ? -1 : 0;
+        radio_hold = 0;
+        radio_held = (k & 3) != 3;
+        radio.rx = 1;
+        radio_tx.on = (k & 3) == 2;
+        host_text_clear();
+        CHECK_EQ(cmd_dsp(1, argv), CMD_OK);
+        radio_tx.on = 0;
+        if ((k & 3) >= 2) {             /* on the air; the receiver never let go: nothing touched */
+            CHECK(host_text_has("refused"));
+            CHECK_EQ(configs, 0);
+            if (k & 4)
+                CHECK_EQ(pins_resets, 0);       /* the SHARC runs on */
+            CHECK_EQ(radio_fpga_ours, 1);
+            CHECK_EQ(guard_fpga, 0);
+            CHECK_EQ(radio_hold, 0);
+            CHECK_EQ(fpga_trial, 0);
+            continue;
+        }
+        CHECK_EQ(configs, 1);
+        CHECK_EQ(at_config[0], 0);
+        CHECK_EQ(at_config[1], 1);
+        CHECK_EQ(at_config[2], 1);
+        CHECK_EQ(radio_fpga_ours, 0);
+        CHECK_EQ(guard_fpga, 1);
+        CHECK_EQ(radio_hold, 1);
+        CHECK(host_text_has("fpga stock"));
+        argv[0] = w1;                   /* "fpga sharc" is for ours: not on stock's */
+        CHECK_EQ(cmd_fpga(1, argv), CMD_OK);
+        CHECK_EQ(radio_fpga_ours, 0);
+        CHECK_EQ(radio_hold, 1);
+        argv[0] = w2;
+        stock_loads = 0;
+        CHECK_EQ(cmd_fpga(1, argv), CMD_OK);
+        CHECK_EQ(stock_loads, 1);
+        CHECK_EQ(radio_hold, 0);
+        CHECK_EQ(guard_fpga, 0);
+        CHECK_EQ(radio_fpga_ours, 0);
+    }
+    /* the receiver not running (BOOT.BIN, a step by step start): loaded, and the hold as it was */
+    {
+        char w0[] = "fpga", *argv[] = { w0, NULL };
+
+        radio.rx = 0;
+        radio_held = radio_hold = fpga_trial = configs = 0;
+        radio_fpga_ours = 1;
+        CHECK_EQ(cmd_dsp(1, argv), CMD_OK);
+        CHECK_EQ(configs, 1);
+        CHECK_EQ(radio_hold, 0);
+        CHECK_EQ(radio_fpga_ours, 0);
     }
     /* "tx sub R V": the sub-CPU's frequency registers 3..10 are refused
      * even where raw writes are allowed (a frequency must go through

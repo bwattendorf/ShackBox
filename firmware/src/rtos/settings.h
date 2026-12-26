@@ -198,8 +198,9 @@ struct settings {
      * TXG_SAVED_ON (0xA7) left ON, and ON again at the next start (Bruce,
      * 2026-12-26); anything else OFF, the default: 0 (files before it are
      * shorter than 345 bytes, a reset, no file), and 1, which builds up to
-     * v0.6.0-beta.3 wrote while the switch still started OFF. A damaged
-     * file, or a copy loaded (settings_copy_load): 0 */
+     * v0.6.0-beta.3 wrote while the switch still started OFF. ON
+     * only if both files say so (settings.c); a copy loaded
+     * (settings_copy_load): 0 */
     uint8_t tx_enable;
     /* SET > Function > Max TX Power, percent 1..100; 0 (files before it,
      * a reset) or out of range: TX_GUARD_MAX_POWER_DEFAULT (100 %) */

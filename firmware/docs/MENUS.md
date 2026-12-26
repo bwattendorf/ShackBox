@@ -161,7 +161,7 @@ FUNCTION's **Transmit** row is the master transmit switch: OFF after a
 fresh install, a settings reset or an update from an older version, until
 the operator turns it ON here (a touch switches it); then it stays as left,
 over a power-off too (byte 344, Bruce, 2026-12-26), saved at once. A damaged
-settings file, a settings copy loaded, a settings file sent by `put`, or no
+or missing settings file (of the two), a settings copy loaded, a settings file sent by `put`, or no
 card: OFF. After a start, whatever keys
 by itself or from away also waits for a touch on the radio
 (docs/TX_WATCHDOG.md, 2b). The row only sets
