@@ -95,6 +95,72 @@ void qso_draft_to_entry(const struct qso_draft *d, uint32_t date, uint32_t time,
     e->tsrc = tsrc;
 }
 
+/* amateur-band edges in Hz, low..high, in order; the index is the band id */
+static const uint32_t band_edge[][2] = {
+    {   135700u,    137800u },   /* 2200 m */
+    {   472000u,    479000u },   /* 630 m */
+    {  1800000u,   2000000u },   /* 160 m */
+    {  3500000u,   4000000u },   /* 80 m */
+    {  5330000u,   5410000u },   /* 60 m */
+    {  7000000u,   7300000u },   /* 40 m */
+    { 10100000u,  10150000u },   /* 30 m */
+    { 14000000u,  14350000u },   /* 20 m */
+    { 18068000u,  18168000u },   /* 17 m */
+    { 21000000u,  21450000u },   /* 15 m */
+    { 24890000u,  24990000u },   /* 12 m */
+    { 28000000u,  29700000u },   /* 10 m */
+    { 50000000u,  54000000u },   /* 6 m */
+    { 144000000u, 148000000u },  /* 2 m */
+    { 222000000u, 225000000u },  /* 1.25 m */
+    { 420000000u, 450000000u },  /* 70 cm */
+};
+
+int qso_band_id(uint32_t hz)
+{
+    int i;
+
+    for (i = 0; i < (int)(sizeof band_edge / sizeof band_edge[0]); i++)
+        if (hz >= band_edge[i][0] && hz <= band_edge[i][1])
+            return i;
+    return 255;
+}
+
+static int str_eq(const char *a, const char *b)
+{
+    if (!a || !b)
+        return 0;
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
+
+int qso_class_of(const char *mode, const char *submode)
+{
+    (void)submode;
+    if (!mode)
+        return 3;
+    if (str_eq(mode, "CW"))
+        return 0;
+    if (str_eq(mode, "SSB") || str_eq(mode, "AM") || str_eq(mode, "FM") ||
+        str_eq(mode, "DSTAR") || str_eq(mode, "DMR") || str_eq(mode, "C4FM") ||
+        str_eq(mode, "M17") || str_eq(mode, "DIGITALVOICE"))
+        return 1;
+    if (str_eq(mode, "SSTV") || str_eq(mode, "FAX") || str_eq(mode, "MFSK"))
+        return 2;
+    return 3;                            /* RTTY, FT8 and the rest: data */
+}
+
+int qso_path_from_flags(int rpt, int inet, int sat)
+{
+    if (sat)
+        return QSO_PATH_SAT;
+    if (inet)
+        return QSO_PATH_INET;
+    if (rpt)
+        return QSO_PATH_RPT;
+    return QSO_PATH_DIRECT;
+}
+
 static int call_eq(const char *a, const char *b)
 {
     if (!a || !b)

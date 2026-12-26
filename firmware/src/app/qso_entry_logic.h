@@ -78,6 +78,22 @@ struct qso_recent_key {
     uint32_t day;
 };
 
+/* The amateur band a frequency in Hz falls in, as an index (0 = 2200 m up
+ * to the VHF/UHF bands), or 255 for none. The dupe check keys on it. This
+ * is the entry card's own band map, so the card and the simulator need no
+ * logbook library; it only has to be consistent with itself. */
+int qso_band_id(uint32_t hz);
+
+/* The four-class mode kind (0 CW, 1 PHONE/voice, 2 IMAGE, 3 DATA) of an
+ * ADIF mode and submode, for grouping dupes. The card's own, consistent
+ * with itself (not the logbook library's). @submode may be NULL. */
+int qso_class_of(const char *mode, const char *submode);
+
+/* The PATH to preset from what the radio is doing: @rpt a repeater shift is
+ * on, @inet a network link (Network Terminal) is on, @sat the satellite app.
+ * Priority SAT, then Internet, then Repeater, else Direct (QSO_PATH_*). */
+int qso_path_from_flags(int rpt, int inet, int sat);
+
 /* Is a draft a duplicate of one of @n recent contacts? Same call (letter
  * case ignored), same band, same mode class and same UTC day, as CONTEST's
  * rule (docs/LOGGING_DESIGN.md C1.3). @band, @cls and @day are the draft's,

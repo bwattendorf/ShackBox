@@ -122,6 +122,37 @@ static void test_to_entry(void)
     CHECK_EQ(e.tsrc, 'H');
 }
 
+static void test_path_from_flags(void)
+{
+    CHECK_EQ(qso_path_from_flags(0, 0, 0), QSO_PATH_DIRECT);
+    CHECK_EQ(qso_path_from_flags(1, 0, 0), QSO_PATH_RPT);
+    CHECK_EQ(qso_path_from_flags(0, 1, 0), QSO_PATH_INET);
+    CHECK_EQ(qso_path_from_flags(0, 0, 1), QSO_PATH_SAT);
+    /* priority: SAT over Internet over Repeater */
+    CHECK_EQ(qso_path_from_flags(1, 1, 1), QSO_PATH_SAT);
+    CHECK_EQ(qso_path_from_flags(1, 1, 0), QSO_PATH_INET);
+}
+
+static void test_band_class(void)
+{
+    /* a few band edges and a gap */
+    CHECK(qso_band_id(14074000) == qso_band_id(14250000));   /* both 20 m */
+    CHECK(qso_band_id(7100000) != qso_band_id(14074000));    /* 40 m vs 20 m */
+    CHECK_EQ(qso_band_id(146520000) == qso_band_id(145000000), 1); /* 2 m */
+    CHECK_EQ(qso_band_id(100000000), 255);                   /* a gap */
+    CHECK_EQ(qso_band_id(5000000), 255);                     /* between 80 and 60 m */
+
+    CHECK_EQ(qso_class_of("CW", 0), 0);
+    CHECK_EQ(qso_class_of("SSB", "USB"), 1);
+    CHECK_EQ(qso_class_of("FM", 0), 1);
+    CHECK_EQ(qso_class_of("DMR", "DMR"), 1);
+    CHECK_EQ(qso_class_of("DIGITALVOICE", "P25"), 1);
+    CHECK_EQ(qso_class_of("SSTV", 0), 2);
+    CHECK_EQ(qso_class_of("RTTY", 0), 3);
+    CHECK_EQ(qso_class_of("FT8", 0), 3);
+    CHECK_EQ(qso_class_of(0, 0), 3);
+}
+
 static void test_dupe(void)
 {
     struct qso_recent_key rec[2];
@@ -149,6 +180,8 @@ int main(void)
     test_path_prop();
     test_defaults();
     test_to_entry();
+    test_path_from_flags();
+    test_band_class();
     test_dupe();
     return check_done("test_qso_entry");
 }

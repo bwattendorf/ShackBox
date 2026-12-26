@@ -31,6 +31,7 @@
 #include "ids.h"
 #include "stn_card.h"
 #include "stn_ui.h"
+#include "qso_entry.h"
 #include "cp_card.h"
 #include "dig_cfg2.h"
 #include "duplex.h"
@@ -347,6 +348,29 @@ static int cmd_stn(int argc, char **argv)
         (unsigned long)i.nxdn, (unsigned long)i.p25, i.past.n, (unsigned long)i.past.last.date);
     for (int k = 0; k < STN_F_N; k++)
         say("  %s: %s\n", what[k], st[i.st[k]]);
+    return CMD_OK;
+}
+
+/* "qso [offer [CALL]|page]": the one-touch entry card (app/qso_entry.c).
+ * "offer": open it, filled from the radio now (and a CALL if given), as a
+ * page's LOG key would, so the screen test can shoot it; it saves a contact
+ * and keys nothing. "page" (or no word): the card on show, a line a field. */
+static int cmd_qso(int argc, char **argv)
+{
+    if (argc >= 1 && same_text(argv[0], "offer")) {
+        struct qso_draft d;
+
+        qso_draft_init(&d);
+        if (argc >= 2)
+            format(d.call, sizeof d.call, "%s", argv[1]);
+        qso_offer(&d);
+        return CMD_OK;
+    }
+    if (argc >= 1 && same_text(argv[0], "close")) {
+        qso_entry_close();
+        return CMD_OK;
+    }
+    qso_entry_say();
     return CMD_OK;
 }
 
@@ -1031,6 +1055,7 @@ const struct remote_command ui_commands[] = {
     { "wifi", "[on|off|scan|join SSID [PW]|console on|off|pass [PW]|powersave on|off|tci on|off]", 0, "Wi-Fi: its state; on or off, a scan, a network to join; the command line on TCP port 7050, its password; 802.11 power save; receive-only TCI on port 40001 (wifi/wifi.c)", cmd_wifi },
     { "ids", "[ID]", 0, "the ID database, " IDS_FILE " and " CODEPLUG_FILE ", or an ID in IDS.BIN (ids.c, cp_card.c)", cmd_ids },
     { "stn", "[CALL|ID|page]", 0, "one station from every source, each part with where it came from (stn_card.c); page: the station page on show", cmd_stn },
+    { "qso", "[offer [CALL]|close|page]", 0, "the one-touch entry card (qso_entry.c): open it filled from the radio (offer), close it, or read it (page); saves a contact, keys nothing", cmd_qso },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ]", 0,
       "FT8 transmit: our call and grid, the TX offset; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
     { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,
