@@ -634,6 +634,25 @@ static void many(void)
     CHECK_EQ(ls_view()->waiting, 0);
 }
 
+/* ---- a card that says yes to the wipe and keeps what it had: read back,
+ * said, and the file not given back as if it were gone ---- */
+static void kept_all_the_same(void)
+{
+    struct cert_io io;
+    uint8_t sealed[2048];
+    uint32_t n;
+
+    fresh("-F 16", 16384, 1);
+    cert_store_card_io(&io);
+    deaf = 1;
+    CHECK(cert_store_remove(&io, 0) != 0);
+    deaf = 0;
+    CHECK_EQ(cert_store_card_key(0, sealed, sizeof sealed, &n), 0);     /* listed still: it can be tried again */
+    CHECK_EQ(cert_store_remove(&io, 0), 0);
+    CHECK(cert_store_card_key(0, sealed, sizeof sealed, &n) != 0);
+    CHECK(card_fsck());
+}
+
 /* ---- a certificate the ARRL did not issue: signed to look at, never sent ---- */
 
 static int on_the_card(const char *name);
@@ -1114,6 +1133,7 @@ int main(void)
     good("-F 32 -s 1", 40960);
     stopped_opening();
     wrong();
+    kept_all_the_same();
     test_one();
     many();
     cuts("-F 16", 16384);

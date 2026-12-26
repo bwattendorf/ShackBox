@@ -631,6 +631,108 @@ static void a_test_one(void)
     utc_now = 0;
 }
 
+static uint8_t *tq8_file(const char *name, uint32_t *size)     /* a file of the store, whole; 0 none */
+{
+    static uint8_t b[4096] __attribute__((aligned(4)));
+    uint32_t dir, cl, n;
+
+    if (fat_find_in(cfg_dir, SDP_D_TQ8, 1, &dir, &n) || fat_find_in(dir, name, 0, &cl, &n))
+        return 0;
+    CHECK(n <= sizeof b && !fat_load(cl, n, b, sizeof b));
+    *size = n;
+    return b;
+}
+static uint32_t tq8_sector(const char *name)
+{
+    uint32_t dir, cl, n, at[8], spc = 0;
+
+    CHECK_EQ(fat_find_in(cfg_dir, SDP_D_TQ8, 1, &dir, &n), 0);
+    CHECK_EQ(fat_find_in(dir, name, 0, &cl, &n), 0);
+    CHECK(fat_map(cl, n, at, 8, &spc) > 0);
+    return at[0];
+}
+static void tq8_put(const char *name, const uint8_t *d, uint32_t n)
+{
+    uint32_t dir, x;
+
+    CHECK_EQ(fat_find_in(cfg_dir, SDP_D_TQ8, 1, &dir, &x), 0);
+    CHECK_EQ(fat_done(d ? fat_write(dir, name, d, n, 0x5D97, 0) : fat_delete(dir, name)), 0);
+}
+
+/* the store on a real card: rests of a removal wiped at the next look, a
+ * record that can not be read shown as that, a card that does not erase */
+static void card_faults(void)
+{
+    static const uint8_t junk[512] __attribute__((aligned(4))) = "?????";
+    static const uint32_t bad[] = { 40, 0, 300 };       /* garbage, empty, too long */
+    static uint8_t name_in[32];
+    uint32_t n;
+    uint8_t *d;
+
+    go_to(AT_SEAL);
+    touch(T(KEY_SAME));
+    CHECK_EQ(u.sc, SC_DONE);
+    CHECK(!stub_shows(T(DONE_OLD)));
+    touch(T(KEY_KEEP));
+    CHECK_EQ(loaded(), 1);
+    CHECK((d = tq8_file("C0.DER", &n)) != 0);
+    memcpy(name_in, d + n / 2, sizeof name_in);
+    CHECK(card_has(name_in, sizeof name_in));
+    tq8_put("C0.SEA", 0, 0);                    /* the power went when the key was gone */
+    again();
+    CHECK(stub_shows(T(LIST_NONE)));
+    CHECK(!tq8_file("C0.DER", &n) && !tq8_file("C0.CRT", &n));
+    CHECK(!card_has(name_in, sizeof name_in));  /* overwritten, not only given back */
+
+    for (unsigned i = 0; i < sizeof bad / sizeof bad[0]; i++) {
+        go_to(AT_SEAL);
+        touch(T(KEY_SAME));
+        touch(T(KEY_KEEP));
+        tq8_put("C0.CRT", junk, bad[i]);
+        again();
+        CHECK(stub_shows(T(ROW_DAMAGED)) && !stub_shows(T(LIST_NONE)));
+        CHECK(tq8_file("C0.SEA", &n) != 0);
+        go_to(AT_SEAL);                         /* another one goes beside it */
+        touch(T(KEY_SAME));
+        touch(T(KEY_KEEP));
+        CHECK(tq8_file("C1.SEA", &n) && tq8_file("C0.SEA", &n));
+        CHECK_EQ(loaded(), 2);
+        touch("C0");
+        CHECK_EQ(u.sc, SC_DETAIL);
+        CHECK(stub_shows(T(DAMAGED)));
+        touch(T(KEY_REMOVE));
+        touch(T(KEY_REMOVE_SURE));
+        CHECK(!tq8_file("C0.SEA", &n) && !tq8_file("C0.CRT", &n));
+        CHECK_EQ(loaded(), 1);
+        touch("Q0XYZ");
+        touch(T(KEY_REMOVE));
+        touch(T(KEY_REMOVE_SURE));
+        CHECK_EQ(loaded(), 0);
+    }
+
+    /* replaced, and the old key does not go away */
+    go_to(AT_SEAL);
+    touch(T(KEY_SAME));
+    touch(T(KEY_KEEP));
+    go_to(AT_SEAL);
+    host_card_fail_write(tq8_sector("C0.SEA"), 1);
+    touch(T(KEY_SAME));
+    CHECK(host_card_failed());
+    host_card_fail_write(0, 0);
+    CHECK_EQ(u.sc, SC_DONE);
+    CHECK(stub_shows(T(DONE_OLD)));
+    CHECK(tq8_file("C1.SEA", &n) && tq8_file("C0.SEA", &n));
+    touch(T(KEY_KEEP));
+    CHECK_EQ(loaded(), 2);
+    for (int i = 0; i < 2; i++) {
+        touch("Q0XYZ");
+        touch(T(KEY_REMOVE));
+        touch(T(KEY_REMOVE_SURE));
+    }
+    CHECK_EQ(loaded(), 0);
+    again();
+}
+
 /* nobody waits any more: the sums of the file's password end at once */
 static void given_up_reading(void)
 {
@@ -1653,6 +1755,7 @@ int main(void)
     again();
     a_test_one();
     again();
+    card_faults();
     not_the_keys();
     again();
     place();

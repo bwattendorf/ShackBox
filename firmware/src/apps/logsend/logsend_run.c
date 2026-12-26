@@ -249,9 +249,10 @@ static void c_with(void *arg)
     int e;
 
     cert_store_card_io(&io);
+    cert_store_tidy(&io);
     *(int *)arg = cert_store_list(&io, with.cert, with.used, &e) < 0;
     for (int i = 0; i < CERT_SLOTS; i++)
-        with.has_der[i] = with.used[i] && cert_store_read_der(&io, i, der, sizeof der, &der_n) == CERT_IO_OK;
+        with.has_der[i] = with.used[i] == CERT_USED && cert_store_read_der(&io, i, der, sizeof der, &der_n) == CERT_IO_OK;
     with.locs = log_locs_load(with.loc);
     if (with.locs < 0) {
         with.locs = 0;

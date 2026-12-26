@@ -24,6 +24,8 @@ struct fake {
     int opn;
     int stop_after;             /* a "power cut": apply this many mutating ops, then fail the rest with no change (-1 = never) */
     int applied;                /* mutating ops applied so far */
+    int spoil;                  /* what is put as a Cn.CRT reads back wrong */
+    int no_wipe;                /* 1 + the CERT_WHICH_ that can not be wiped; 0 none */
 };
 
 static void logop(struct fake *f, const char *s)
@@ -69,6 +71,8 @@ static int fk_wipe(void *ctx, int slot, int which)
         return -5;
     if (f->stop_after >= 0 && f->applied >= f->stop_after)
         return -9;              /* a power cut: nothing more is written */
+    if (f->no_wipe == 1 + which)
+        return -7;
     f->applied++;
     if (which == CERT_WHICH_SEA) {
         memset(f->sea[slot], 0, SLOT_CAP);
@@ -105,6 +109,10 @@ static int fk_put(void *ctx, int slot, int which, const uint8_t *buf, uint32_t l
     } else {
         memcpy(f->crt[slot], buf, len);
         f->crt_len[slot] = len;
+        if (f->spoil == 1)
+            memset(f->crt[slot], '?', len);         /* the card says yes and keeps something else */
+        if (f->spoil == 2)
+            f->crt[slot][5] ^= 1;                   /* ... the call of somebody else */
     }
     return 0;
 }
@@ -121,6 +129,13 @@ static int fk_read_der(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t
     return CERT_IO_OK;
 }
 
+static int fk_state(void *ctx, int slot)
+{
+    struct fake *f = ctx;
+
+    return f->sea_len[slot] ? CERT_AT_KEY : f->crt_len[slot] || f->der_len[slot] ? CERT_AT_RESTS : CERT_AT_EMPTY;
+}
+
 static void fake_init(struct fake *f, struct cert_io *io)
 {
     memset(f, 0, sizeof *f);
@@ -130,6 +145,7 @@ static void fake_init(struct fake *f, struct cert_io *io)
     io->read_der = fk_read_der;
     io->wipe = fk_wipe;
     io->put = fk_put;
+    io->state = fk_state;
     io->ctx = f;
 }
 
@@ -289,6 +305,86 @@ int main(void)
         CHECK(op_after(&f, 0, "wipe") == -1);
         CHECK(cert_store_list(&io, recs, used, &e) == 2);
         CHECK(cert_store_find(&io, "Q0ABC", 291, 0) == 1 && cert_store_find(&io, "Q0ABC", 291, 1) == 0);
+    }
+
+    /* ---- the new one is proven before the old is touched: a card that says
+     *      yes and keeps something else leaves the old as it was ---- */
+    for (int spoil = 1; spoil <= 2; spoil++) {
+        struct cert_rec r2 = rec("Q0ABC", 291, "999", "Park");
+        uint8_t sealed[20];
+
+        memset(sealed, 0xBB, sizeof sealed);
+        fake_init(&f, &io);
+        CHECK(cert_store_add(&io, &r, der, sizeof der, sealed, sizeof sealed) == 0);
+        f.nops = 0;
+        f.spoil = spoil;
+        CHECK(cert_store_add(&io, &r2, der, sizeof der, sealed, sizeof sealed) == CERT_ADD_IO);
+        CHECK(op_after(&f, 0, "wipe 0") == -1);
+        CHECK(f.sea_len[0] == sizeof sealed && f.crt_len[0] && f.der_len[0]);
+        CHECK(cert_store_find(&io, "Q0ABC", 291, 1) == 0);
+        CHECK(!f.sea_len[1] && !f.der_len[1] && !f.crt_len[1]);
+    }
+
+    /* ---- the old one can not be erased: the new one is stored all the same,
+     *      and that is said; its public files are left to the next look ---- */
+    for (int which = CERT_WHICH_CRT; which <= CERT_WHICH_CER; which++) {
+        struct cert_rec r2 = rec("Q0ABC", 291, "999", "Park"), recs[CERT_SLOTS];
+        int used[CERT_SLOTS], e = 0, got;
+        uint8_t sealed[20];
+
+        memset(sealed, 0xBB, sizeof sealed);
+        fake_init(&f, &io);
+        CHECK(cert_store_add(&io, &r, der, sizeof der, sealed, sizeof sealed) == 0);
+        f.no_wipe = 1 + which;
+        got = cert_store_add(&io, &r2, der, sizeof der, sealed, sizeof sealed);
+        CHECK(got >= 0 && CERT_ADD_SLOT(got) == 1);
+        CHECK(((got & CERT_ADD_OLD_KEPT) != 0) == (which == CERT_WHICH_SEA));
+        CHECK(f.crt_len[1] && f.sea_len[1] && f.der_len[1]);
+        f.no_wipe = 0;
+        CHECK(cert_store_tidy(&io) == (which != CERT_WHICH_SEA));
+        CHECK(cert_store_list(&io, recs, used, &e) == 1 + (which == CERT_WHICH_SEA));
+        CHECK(which == CERT_WHICH_SEA || (!f.crt_len[0] && !f.der_len[0]));
+        CHECK(used[1] == CERT_USED && !strcmp(recs[1].serial, "999"));
+    }
+
+    /* ---- a power cut in a REMOVE: finished at the next look ---- */
+    for (int cut = 0; cut <= 3; cut++) {
+        struct cert_rec recs[CERT_SLOTS];
+        int used[CERT_SLOTS], e = 0;
+        uint8_t sealed[20];
+
+        memset(sealed, 0xBB, sizeof sealed);
+        fake_init(&f, &io);
+        CHECK(cert_store_add(&io, &r, der, sizeof der, sealed, sizeof sealed) == 0);
+        f.stop_after = f.applied + cut;
+        CHECK((cert_store_remove(&io, 0) == 0) == (cut == 3));
+        f.stop_after = -1;
+        CHECK(cert_store_tidy(&io) == (cut == 1 || cut == 2));
+        CHECK(cert_store_list(&io, recs, used, &e) == (cut == 0));
+        CHECK(cut ? !f.sea_len[0] && !f.der_len[0] && !f.crt_len[0] : f.sea_len[0] && f.der_len[0] && f.crt_len[0]);
+        CHECK(cert_store_tidy(&io) == 0);       /* and nothing of a whole one */
+    }
+
+    /* ---- a key whose Cn.CRT can not be read: listed as that, its slot not
+     *      free, never written over, and REMOVE takes it away ---- */
+    {
+        struct cert_rec recs[CERT_SLOTS];
+        int used[CERT_SLOTS], e = 0;
+        uint8_t sealed[20];
+
+        memset(sealed, 0xBB, sizeof sealed);
+        fake_init(&f, &io);
+        CHECK(cert_store_add(&io, &r, der, sizeof der, sealed, sizeof sealed) == 0);
+        memset(f.crt[0], '?', f.crt_len[0]);
+        CHECK(cert_store_tidy(&io) == 0);
+        CHECK(cert_store_list(&io, recs, used, &e) == 1);
+        CHECK(used[0] == CERT_DAMAGED && !recs[0].f.call[0]);
+        CHECK(cert_store_free_slot(&io) == 1);
+        CHECK(cert_store_find(&io, "", -1, 0) == -1);
+        CHECK(cert_store_add(&io, &r, der, sizeof der, sealed, sizeof sealed) == 1);
+        CHECK(f.sea_len[0] == sizeof sealed);
+        CHECK(cert_store_remove(&io, 0) == 0 && !f.sea_len[0]);
+        CHECK(cert_store_list(&io, recs, used, &e) == 1 && used[1] == CERT_USED);
     }
 
     /* ---- power cut at ANY step of a replace leaves old OR new usable,

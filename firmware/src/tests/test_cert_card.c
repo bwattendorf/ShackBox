@@ -302,8 +302,15 @@ static void cuts(int what)
         CHECK(n >= 0);
         /* it is said, but for a cut in giving back a wiped file's clusters:
          * by then it is done */
-        if (r >= 0)
-            CHECK_EQ(n, what == 2 ? 1 : 2);
+        if (r >= 0)                     /* (or the old one's key is there still, and that is said too) */
+            CHECK_EQ(n, what == 2 ? 1 : r & CERT_ADD_OLD_KEPT && n == 3 ? 3 : 2);
+        CHECK(cert_store_tidy(&io) >= 0);
+        CHECK_EQ(list(), n);                    /* nothing listed is touched, */
+        for (int s = 0; s < CERT_SLOTS; s++) {  /* and no rests are left (a cut add's key: written over by the next) */
+            CHECK(io.state(io.ctx, s) != CERT_AT_RESTS);
+            CHECK(!used[s] || io.state(io.ctx, s) == CERT_AT_KEY);
+            CHECK(what != 2 || used[s] || io.state(io.ctx, s) == CERT_AT_EMPTY);
+        }
         for (int s = 0; s < CERT_SLOTS; s++) {
             int kind;
 

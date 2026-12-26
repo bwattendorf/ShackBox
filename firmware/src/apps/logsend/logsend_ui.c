@@ -102,6 +102,7 @@ static struct {
     int sealed_n;
     uint8_t der[CERT_DER_MAX];          /* the certificate itself, public: Cn.DER */
     int der_n;
+    int old_kept;                       /* the one it replaces could not be erased: said on DONE */
 
     /* the worker (JOB_*) */
     int job, job_r;
@@ -285,6 +286,7 @@ static const char *date_text(char *b, int cap, struct cert_date d)
 static void card_list(void *arg)
 {
     (void)arg;
+    cert_store_tidy(&u.io);             /* a removal the power cut is finished first */
     u.n = cert_store_list(&u.io, u.recs, u.used, &u.list_err);
 }
 
@@ -375,6 +377,12 @@ static void build_list(void)
 
             if (!u.used[i])
                 continue;
+            if (u.used[i] == CERT_DAMAGED) {
+                lv_snprintf(entity, sizeof entity, "C%d", i);
+                cert_row(y, i, entity, "", T(ROW_DAMAGED));
+                y += u.why_now ? 18 : 20;
+                continue;
+            }
             if (u.recs[i].f.issuer_is_arrl)
                 row_tail(&u.recs[i], today, tail, sizeof tail);
             else
@@ -459,6 +467,12 @@ static void build_detail(void)
     int y = u.top + 24;
     int32_t left;
 
+    if (u.used[u.detail_slot] == CERT_DAMAGED) {        /* nothing to say of it but that; REMOVE */
+        lv_snprintf(b, sizeof b, "C%d", u.detail_slot);
+        ls_title(b, 0);
+        y = ls_para(4, y, KEY_X - 10, &ui_font_semi_12, UI_AMBER, T(DAMAGED));
+        goto remove;
+    }
     label(4, u.top + 2, &ui_font_semi_14, UI_FG, (const char *)r->f.call);
     y = cert_lines(y, r);
     y = line(y, T(F_LOCATION), r->profile[0] ? r->profile : "--") + 3;
@@ -473,6 +487,7 @@ static void build_detail(void)
         lv_snprintf(b, sizeof b, T(RENEW), (long)left);
         y = ls_para(4, y, KEY_X - 10, &ui_font_semi_10, UI_AMBER, b);
     }
+remove:
     if (u.detail_confirm)
         ls_para(4, y, KEY_X - 10, &ui_font_semi_12, UI_AMBER, T(REMOVE_SURE));
     else
@@ -735,6 +750,7 @@ static void seal_over(void)
     memset(u.sealed, 0, sizeof u.sealed);
     u.sealed_n = 0;
     if (n > 0 && slot >= 0) {
+        u.old_kept = (slot & CERT_ADD_OLD_KEPT) != 0;
         /* the DONE screen reads the public fields (u.load.rec, kept); both
          * passphrases and the file are wiped now that the key is sealed and
          * stored (B5.7) */
@@ -813,7 +829,7 @@ static int loaded_fields(struct cert_fields *out)
     int i, n = 0;
 
     for (i = 0; i < CERT_SLOTS; i++)
-        if (u.used[i])
+        if (u.used[i] == CERT_USED)
             out[n++] = u.recs[i].f;
     return n;
 }
@@ -1253,6 +1269,8 @@ static void build_done(void)
     lv_snprintf(b, sizeof b, T(DONE_VALID), date_text(d, sizeof d, u.load.rec.f.valid_to), u.load.rec.profile);
     y = ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_DIM, b);
     y = ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_DIM, T(DONE_LOCKED));
+    if (u.old_kept)
+        y = ls_para(4, y, LS_ALL_W, &ui_font_semi_10, UI_AMBER, T(DONE_OLD));
     if (u.load.from_card && u.load.card_name[0]) {
         lv_snprintf(b, sizeof b, T(DONE_DELETE), u.load.card_name);
         y = ls_para(4, y + 6, LS_ALL_W, &ui_font_semi_12, UI_FG, b);

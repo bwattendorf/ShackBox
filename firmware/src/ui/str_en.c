@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3671 strings, 74806 bytes (the same text kept once) */
+/* 3674 strings, 75148 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2975,6 +2975,7 @@ const char lang_en_pool[] =
     "QSOs to %s" "\0"
     "to %s" "\0"
     "TEST: never sent" "\0"
+    "damaged: touch to remove it" "\0"
     "%s to %s" "\0"
     "no end" "\0"
     "Call sign" "\0"
@@ -2986,6 +2987,7 @@ const char lang_en_pool[] =
     "ARRL Logbook of the World" "\0"
     "not the ARRL (a test certificate)" "\0"
     "TEST certificate: the ARRL did not issue it. What is signed with it stays on the card and is never sent." "\0"
+    "This certificate's record on the card can not be read. Its key is there, but nothing can be signed with it. Remove it, and load the certificate again." "\0"
     "Ended on %s: renew it in TQSL, then load the new .p12." "\0"
     "%ld days left: renew it in TQSL, then load the new .p12." "\0"
     "REMOVE overwrites the sealed key and deletes it from the card." "\0"
@@ -3069,6 +3071,7 @@ const char lang_en_pool[] =
     "The certificate for %s is ready." "\0"
     "Valid to %s. Location: %s." "\0"
     "Locked: the passphrase is asked when you send." "\0"
+    "The new one is stored, but the old one could not be erased. If it is still in the list, REMOVE it there; if that fails too, the card may be worn out: use another." "\0"
     "Delete %s from the card? The radio keeps its own sealed copy, and TQSL on your computer still has it." "\0"
     "Removed: its key was overwritten." "\0"
     "Not removed: the card could not be written." "\0"
@@ -3395,17 +3398,18 @@ static const uint32_t lang_en_at[STR_N] = {
     22748, 68004, 68036, 68072, 68089, 68102, 68131, 68152, 68165, 68174, 68181, 68189,
     68201, 68219, 68224, 68232, 8553, 68242, 7618, 68253, 68264, 68281, 68295, 915,
     68300, 68309, 68314, 68327, 68354, 68423, 68492, 59268, 68566, 68575, 68586, 68603,
-    68614, 68620, 68637, 68646, 68653, 68663, 29193, 68675, 68681, 68691, 68698, 68707,
-    68733, 68767, 68872, 68927, 68984, 69047, 69163, 69182, 69240, 69272, 69347, 69368,
-    69477, 69542, 7113, 69588, 69600, 69631, 69698, 69733, 69770, 69817, 69905, 69978,
-    70001, 70060, 70125, 70187, 70218, 70343, 68189, 70407, 70433, 70525, 70535, 70552,
-    70615, 70634, 70700, 70750, 70808, 70855, 70936, 71009, 71033, 71096, 71177, 71198,
-    71254, 71365, 71467, 71493, 71584, 918, 71652, 71669, 71729, 71819, 71874, 71962,
-    38430, 29083, 71995, 72001, 72010, 72017, 72025, 72034, 72044, 72070, 72111, 72147,
-    72203, 72279, 72303, 72378, 72437, 72484, 72556, 72686, 72701, 72709, 72723, 72868,
-    72885, 72901, 72913, 47989, 73055, 73088, 73115, 73162, 73264, 73298, 73342, 73400,
-    73429, 73483, 73534, 73627, 73658, 73684, 73743, 73783, 73880, 73944, 74008, 74107,
-    74160, 74213, 74310, 74348, 74404, 74463, 74552, 74595, 74631, 74687, 74734, 74777,
+    68614, 68620, 68637, 68665, 68674, 68681, 68691, 29193, 68703, 68709, 68719, 68726,
+    68735, 68761, 68795, 68900, 69051, 69106, 69163, 69226, 69342, 69361, 69419, 69451,
+    69526, 69547, 69656, 69721, 7113, 69767, 69779, 69810, 69877, 69912, 69949, 69996,
+    70084, 70157, 70180, 70239, 70304, 70366, 70397, 70522, 68189, 70586, 70612, 70704,
+    70714, 70731, 70794, 70813, 70879, 70929, 70987, 71034, 71115, 71188, 71212, 71275,
+    71356, 71377, 71433, 71544, 71646, 71672, 71763, 918, 71831, 71848, 71908, 71998,
+    72053, 72141, 38430, 29083, 72174, 72180, 72189, 72196, 72204, 72213, 72223, 72249,
+    72290, 72326, 72382, 72458, 72482, 72557, 72616, 72663, 72735, 72865, 72880, 72888,
+    72902, 73047, 73064, 73080, 73092, 47989, 73234, 73267, 73294, 73341, 73504, 73606,
+    73640, 73684, 73742, 73771, 73825, 73876, 73969, 74000, 74026, 74085, 74125, 74222,
+    74286, 74350, 74449, 74502, 74555, 74652, 74690, 74746, 74805, 74894, 74937, 74973,
+    75029, 75076, 75119,
 };
 uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 
@@ -3853,23 +3857,24 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x92919b94, 0x699cbd8c, 0xb8b365fa, 0x5ce82792, 0x73b3a5a7, 0x51b8026c, 0x909233c7, 0xe8c46fc1,
     0xe00cbef9, 0x8fb53013, 0x86875e29, 0xf8d5d212, 0x5ec3b0cf, 0xbc597105, 0x97f629ce, 0xf9216d45,
     0xec4cfe3d, 0xca2aa995, 0xc0ee105f, 0x5d00af46, 0xb23a1000, 0xd9583c4c, 0x7199f81f, 0xa128a782,
-    0x1cf31733, 0xefb278f8, 0x55a1be27, 0xcab2824c, 0xe5aec25d, 0x4336ea4c, 0x6d574a59, 0xb293ebdb,
-    0xef569974, 0xf35b3bf1, 0x4babcad7, 0xa6679a50, 0x0b03f14f, 0x1b01152c, 0xcaa59e9d, 0xf09c2122,
-    0x1a9786fb, 0xa7f540b5, 0x644da0c1, 0x19ee9524, 0x3335025c, 0x631daa69, 0xc109021f, 0x45aee931,
-    0xb17f996d, 0xd94c060f, 0x8f738ab3, 0x74f9051c, 0x47595c8e, 0x14d6bf53, 0x476288f1, 0x1f07272e,
-    0xedd937f4, 0x23b052db, 0x700280d9, 0x7c188640, 0x8ce58119, 0x90d94668, 0x641856fe, 0x6058c92b,
-    0x6158cabe, 0x6258cc51, 0x6358cde4, 0x21dd487c, 0x8c930036, 0x184752c7, 0x47eb8971, 0xc411c074,
-    0xdc17f63a, 0x334fb870, 0x54c3717a, 0x0f3d6ec6, 0xc0d8efc3, 0xc1d8f156, 0xb728c524, 0x475e0d16,
-    0x6ee68875, 0x10fd0e29, 0x8ec8e84a, 0x230474c9, 0xf502f38d, 0x5b810aa0, 0xaf35c8dc, 0x1abb3ddc,
-    0xe6f4ca63, 0xfac96e45, 0x6f7ace2a, 0x08ae465b, 0x7820c70b, 0xe6db5ed6, 0x7e0d3d80, 0x2b354c5b,
-    0x81811eac, 0x3d89b150, 0x5527ab9f, 0xb52be0d4, 0x1671b91b, 0x82935a78, 0xd1ed0ecb, 0x028470f5,
-    0xf0d53f77, 0x4e04d095, 0xd42fad10, 0xda119a00, 0x81794750, 0xda4aa82e, 0xf002e5fa, 0x4281e839,
-    0x1d699f40, 0x09de2d03, 0x25f9727d, 0xb592a1b0, 0x9b9f539a, 0x1d179a56, 0xd527e9e0, 0x428ba80c,
-    0x0afa5bee, 0xeeb2f6c7, 0x4b4220e2, 0x7068c647, 0xc0eb7edf, 0x82b5e63e, 0x89cfa69d, 0x0df10d38,
-    0x3282cbfd, 0xb80287df, 0x7e1b0ec6, 0xf6b0ed31, 0x1b987a9f, 0x0cd452e0, 0xe7ea5937, 0x48f6e01e,
-    0x802e6cf2, 0x1629abd1, 0xc2b85393, 0x135b88e7, 0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018,
-    0x443f304e, 0xb73d257c, 0xcceedbd2, 0x50d9298e, 0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e,
-    0x1678c4c2, 0x3b6895df, 0xe60d21f1, 0x90f95c58, 0xedfc8f58, 0x3c636143, 0x80d6ebe8,
+    0x1cf31733, 0xefb278f8, 0x55a1be27, 0xcab2824c, 0xe5aec25d, 0xeae2f384, 0x4336ea4c, 0x6d574a59,
+    0xb293ebdb, 0xef569974, 0xf35b3bf1, 0x4babcad7, 0xa6679a50, 0x0b03f14f, 0x1b01152c, 0xcaa59e9d,
+    0xf09c2122, 0x1a9786fb, 0x1fd46593, 0xa7f540b5, 0x644da0c1, 0x19ee9524, 0x3335025c, 0x631daa69,
+    0xc109021f, 0x45aee931, 0xb17f996d, 0xd94c060f, 0x8f738ab3, 0x74f9051c, 0x47595c8e, 0x14d6bf53,
+    0x476288f1, 0x1f07272e, 0xedd937f4, 0x23b052db, 0x700280d9, 0x7c188640, 0x8ce58119, 0x90d94668,
+    0x641856fe, 0x6058c92b, 0x6158cabe, 0x6258cc51, 0x6358cde4, 0x21dd487c, 0x8c930036, 0x184752c7,
+    0x47eb8971, 0xc411c074, 0xdc17f63a, 0x334fb870, 0x54c3717a, 0x0f3d6ec6, 0xc0d8efc3, 0xc1d8f156,
+    0xb728c524, 0x475e0d16, 0x6ee68875, 0x10fd0e29, 0x8ec8e84a, 0x230474c9, 0xf502f38d, 0x5b810aa0,
+    0xaf35c8dc, 0x1abb3ddc, 0xe6f4ca63, 0xfac96e45, 0x6f7ace2a, 0x08ae465b, 0x7820c70b, 0xe6db5ed6,
+    0x7e0d3d80, 0x2b354c5b, 0x81811eac, 0x3d89b150, 0x5527ab9f, 0xb52be0d4, 0x1671b91b, 0x82935a78,
+    0xd1ed0ecb, 0x028470f5, 0xf0d53f77, 0x4e04d095, 0xd42fad10, 0xda119a00, 0x81794750, 0xda4aa82e,
+    0xf002e5fa, 0x4281e839, 0x1d699f40, 0x09de2d03, 0x25f9727d, 0xb592a1b0, 0x9b9f539a, 0x1d179a56,
+    0xd527e9e0, 0x428ba80c, 0x0afa5bee, 0xeeb2f6c7, 0x4b4220e2, 0x7068c647, 0xc0eb7edf, 0x82b5e63e,
+    0x89cfa69d, 0x0df10d38, 0x3282cbfd, 0xb80287df, 0x008e6db2, 0x7e1b0ec6, 0xf6b0ed31, 0x1b987a9f,
+    0x0cd452e0, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2, 0x1629abd1, 0xc2b85393, 0x135b88e7, 0x3aa951b0,
+    0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c, 0xcceedbd2, 0x50d9298e, 0x23c120de,
+    0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df, 0xe60d21f1, 0x90f95c58, 0xedfc8f58,
+    0x3c636143, 0x80d6ebe8,
 };
 
 /* the slots a loaded translation's table needs (lang.h LANG_MEM): the

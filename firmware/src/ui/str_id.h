@@ -3547,6 +3547,7 @@ enum str_id {
     STR_LOGSEND_ROW_QSOS,
     STR_LOGSEND_ROW_TO,
     STR_LOGSEND_ROW_TEST,
+    STR_LOGSEND_ROW_DAMAGED,
     STR_LOGSEND_SPAN,
     STR_LOGSEND_NO_END,
     STR_LOGSEND_F_CALL,
@@ -3559,6 +3560,7 @@ enum str_id {
     STR_LOGSEND_ISSUER_ARRL,
     STR_LOGSEND_ISSUER_OTHER,
     STR_LOGSEND_TEST_CERT,
+    STR_LOGSEND_DAMAGED,
     STR_LOGSEND_EXPIRED,
     STR_LOGSEND_RENEW,
     STR_LOGSEND_REMOVE_HINT,
@@ -3648,6 +3650,7 @@ enum str_id {
     STR_LOGSEND_DONE_READY,
     STR_LOGSEND_DONE_VALID,
     STR_LOGSEND_DONE_LOCKED,
+    STR_LOGSEND_DONE_OLD,
     STR_LOGSEND_DONE_DELETE,
     STR_LOGSEND_WHY_REMOVED,
     STR_LOGSEND_WHY_NOT_REMOVED,
@@ -7229,6 +7232,7 @@ enum str_id {
 #define STR_LOGSEND_ROW_QSOS_EN "QSOs to %s"
 #define STR_LOGSEND_ROW_TO_EN "to %s"
 #define STR_LOGSEND_ROW_TEST_EN "TEST: never sent"
+#define STR_LOGSEND_ROW_DAMAGED_EN "damaged: touch to remove it"
 #define STR_LOGSEND_SPAN_EN "%s to %s"
 #define STR_LOGSEND_NO_END_EN "no end"
 #define STR_LOGSEND_F_CALL_EN "Call sign"
@@ -7241,6 +7245,7 @@ enum str_id {
 #define STR_LOGSEND_ISSUER_ARRL_EN "ARRL Logbook of the World"
 #define STR_LOGSEND_ISSUER_OTHER_EN "not the ARRL (a test certificate)"
 #define STR_LOGSEND_TEST_CERT_EN "TEST certificate: the ARRL did not issue it. What is signed with it stays on the card and is never sent."
+#define STR_LOGSEND_DAMAGED_EN "This certificate's record on the card can not be read. Its key is there, but nothing can be signed with it. Remove it, and load the certificate again."
 #define STR_LOGSEND_EXPIRED_EN "Ended on %s: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_RENEW_EN "%ld days left: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_REMOVE_HINT_EN "REMOVE overwrites the sealed key and deletes it from the card."
@@ -7330,6 +7335,7 @@ enum str_id {
 #define STR_LOGSEND_DONE_READY_EN "The certificate for %s is ready."
 #define STR_LOGSEND_DONE_VALID_EN "Valid to %s. Location: %s."
 #define STR_LOGSEND_DONE_LOCKED_EN "Locked: the passphrase is asked when you send."
+#define STR_LOGSEND_DONE_OLD_EN "The new one is stored, but the old one could not be erased. If it is still in the list, REMOVE it there; if that fails too, the card may be worn out: use another."
 #define STR_LOGSEND_DONE_DELETE_EN "Delete %s from the card? The radio keeps its own sealed copy, and TQSL on your computer still has it."
 #define STR_LOGSEND_WHY_REMOVED_EN "Removed: its key was overwritten."
 #define STR_LOGSEND_WHY_NOT_REMOVED_EN "Not removed: the card could not be written."
@@ -10905,6 +10911,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_ROW_QSOS",
     "LOGSEND_ROW_TO",
     "LOGSEND_ROW_TEST",
+    "LOGSEND_ROW_DAMAGED",
     "LOGSEND_SPAN",
     "LOGSEND_NO_END",
     "LOGSEND_F_CALL",
@@ -10917,6 +10924,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_ISSUER_ARRL",
     "LOGSEND_ISSUER_OTHER",
     "LOGSEND_TEST_CERT",
+    "LOGSEND_DAMAGED",
     "LOGSEND_EXPIRED",
     "LOGSEND_RENEW",
     "LOGSEND_REMOVE_HINT",
@@ -11006,6 +11014,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_DONE_READY",
     "LOGSEND_DONE_VALID",
     "LOGSEND_DONE_LOCKED",
+    "LOGSEND_DONE_OLD",
     "LOGSEND_DONE_DELETE",
     "LOGSEND_WHY_REMOVED",
     "LOGSEND_WHY_NOT_REMOVED",

@@ -253,7 +253,7 @@ static void taken(const struct sbx_logj_entry *e, void *user)
         other_band(t, e);
 
     for (int i = 0; i < CERT_SLOTS; i++)
-        if (t->w->used[i]) {
+        if (t->w->used[i] == CERT_USED) {
             f[n] = t->w->cert[i].f;
             slot[n++] = i;
         }

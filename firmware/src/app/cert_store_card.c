@@ -107,15 +107,36 @@ static int cs_read_crt(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t
         return CERT_IO_NONE;
     if (r)
         return -1;
-    if (!size || size > cap || size > CS_ZCAP)
-        return CERT_IO_NONE;            /* not one of ours: the slot counts as free */
     if ((r = cs_has_key(dir, slot)) <= 0)
         return r ? -1 : CERT_IO_NONE;
+    if (!size || size > cap || size > CS_ZCAP)
+        return CERT_IO_BAD;             /* not one of ours, but the key beside it may be */
     if (fat_load(cl, size, (uint8_t *)cs_buf, sizeof cs_buf))   /* whole sectors: @buf is shorter than one */
         return -1;
     memcpy(buf, cs_buf, size);
     *len = size;
     return CERT_IO_OK;
+}
+
+static int cs_state(void *ctx, int slot)
+{
+    uint32_t dir, cl, size;
+    char name[12];
+    int r;
+
+    (void)ctx;
+    if ((r = cs_dir(0, &dir)))
+        return r == E_NOFILE ? CERT_AT_EMPTY : -1;
+    if ((r = cs_has_key(dir, slot)))
+        return r < 0 ? -1 : CERT_AT_KEY;
+    for (int which = CERT_WHICH_CRT; which <= CERT_WHICH_CER; which++) {
+        cs_name(name, slot, which);
+        if (!(r = fat_find_in(dir, name, 0, &cl, &size)))
+            return CERT_AT_RESTS;
+        if (r != E_NOFILE)
+            return -1;
+    }
+    return CERT_AT_EMPTY;
 }
 
 /* the sealed key of @slot, for the sender: it is opened in RAM only, under
@@ -219,5 +240,6 @@ void cert_store_card_io(struct cert_io *io)
     io->read_der = cs_read_der;
     io->wipe = cs_wipe;
     io->put = cs_put;
+    io->state = cs_state;
     io->ctx = 0;
 }

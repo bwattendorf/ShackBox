@@ -14,6 +14,7 @@ static uint8_t *image, *kept;
 static long image_size;
 static int writes, cut_at = -1;         /* the writes so far; from this one on none lands */
 static int gone_out;                    /* the card is out, or the power off */
+static int deaf;                        /* the card says yes to a sector of zeros and keeps what it had */
 
 int sd_read(uint32_t s, uint32_t n, void *b)
 {
@@ -21,6 +22,13 @@ int sd_read(uint32_t s, uint32_t n, void *b)
         return E_CARD;
     memcpy(b, image + (size_t)s * 512, n * 512);
     return 0;
+}
+static int nothing(const uint8_t *b)
+{
+    for (int i = 0; i < 512; i++)
+        if (b[i])
+            return 0;
+    return 1;
 }
 int sd_write(uint32_t s, uint32_t n, const void *b)
 {
@@ -32,6 +40,8 @@ int sd_write(uint32_t s, uint32_t n, const void *b)
             return E_CARD;
         }
         writes++;
+        if (deaf && nothing((const uint8_t *)b + i * 512))
+            continue;
         memcpy(image + (size_t)(s + i) * 512, (const uint8_t *)b + i * 512, 512);
     }
     return 0;
