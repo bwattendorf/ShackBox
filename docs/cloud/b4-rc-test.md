@@ -36,8 +36,8 @@ OFF at power-on, `RAM_MARGIN` and every stack margin are unchanged, and
 | &nbsp;&nbsp;↳ `test_meter_draw`, `test_layout_mem` | env only (status 86) — **pass under `LD_PRELOAD=libasan.so`** | this container's gcc-13 links libasan second ("ASan runtime does not come first"); not a ShackBox defect | — (environment) |
 | `make -C firmware/src soak` | **187 checks, 0 failed** (exit 0) | — | — |
 | every `firmware/tools/test_*.py` | **all pass** | `test_app_exit`: regex missed apps whose image rule wraps `$(sort ...)` (5 apps silently skipped); `test_format_subset`: `ale_app.c` used `%-10s` (`-` flag absent from `vformat`) | `47141327`, `99327c3a` |
-| every repo `tools/test_*.py` | **all pass** except 2 below | `test_manual_render`: committed `build/site/manual/index.html` stale after MANUAL.md edits | `a09ced6d` |
-| &nbsp;&nbsp;↳ `tools/test_workflows.py` | **5 failed — PRE-EXISTING, reported, not fixed** | `ci.yml` uses the third-party `Swatinem/rust-cache@v2` and checkout keeps its token; present before the beta.4 merges (they only added a test-run step). CI-security config: left for Bruce | — (reported) |
+| every repo `tools/test_*.py` | **all pass** (`test_workflows` fixed on Bruce's go; 1 not-run below) | `test_manual_render`: committed `build/site/manual/index.html` stale after MANUAL.md edits | `a09ced6d` |
+| &nbsp;&nbsp;↳ `tools/test_workflows.py` | **25/0 pass** (was 5 failed, PRE-EXISTING) | `ci.yml` used the third-party `Swatinem/rust-cache@v2` and three `actions/checkout` steps kept the token; present before the beta.4 merges. Fixed on Bruce's go (reply "do the suggested fix"): cache action → GitHub's own `actions/cache@v4`, `persist-credentials: false` on the three checkouts. Branch-only; `pages.yml` already passed and is untouched | `a73f95c1` |
 | &nbsp;&nbsp;↳ `tools/test_site_real.mjs` | **not run** | needs a release zip and an Icom `.dat` package (off-limits / unavailable) | — |
 | `node web/test/*.test.js` | **15/15 pass** | `mapmake.test.js` builds `mapbake` via cargo; ran once the workspace build freed the cargo lock | — |
 | `tools/site_test/*.mjs` | **all pass** (`test_site_real` not run, as above) | — | — |
@@ -119,13 +119,20 @@ sources read.
   with "ASan runtime does not come first" (gcc-13 library order in this
   container), exit 86. They **pass under `LD_PRELOAD=$(gcc -print-file-name=libasan.so)`**
   (18/0 and 33/0), so this is the container, not ShackBox.
-- **`tools/test_workflows.py` (5 failed)** — `ci.yml` uses a third-party
-  action (`Swatinem/rust-cache@v2`) and keeps the checkout token in three
-  jobs. Pre-existing (the beta.4 merges only added a test-run step to
-  `ci.yml`), and changing CI security/credentials config from a test branch
-  could break the real CI, so left for Bruce. Suggested, if wanted: replace
-  the cache action with `actions/cache`, and add `persist-credentials: false`
-  to the three `actions/checkout` steps.
+- **`tools/test_workflows.py` (was 5 failed — now fixed on Bruce's go)** —
+  `ci.yml` used a third-party action (`Swatinem/rust-cache@v2`, twice) and
+  the three `actions/checkout` steps kept the checkout token. Pre-existing
+  (the beta.4 merges only added a test-run step to `ci.yml`). Bruce's reply
+  "do the suggested fix" authorized the documented fix, so applied on this
+  branch only: `Swatinem/rust-cache@v2` → GitHub's own `actions/cache@v4`
+  (caching `~/.cargo/{registry,git}` and `target`, keyed on `Cargo.lock`),
+  and `persist-credentials: false` added to the three `actions/checkout`
+  steps (format, clippy, rust-and-c-tests). `test_workflows.py` now 25/0,
+  both workflow files parse as YAML. `pages.yml` already passed and is
+  untouched. CI only reads the repo and runs tests (never pushes), so
+  dropping the persisted token is safe; caching is an optimization, so the
+  action swap does not change what CI verifies. Not run on GitHub's runners
+  from here (no CI trigger on this branch without a push to a watched ref).
 - **`test_site_real.mjs`** — needs a release zip and an Icom `.dat` package
   (off-limits / not present).
 - **The pinned `9-2020-q2` ARM toolchain** — not fetchable through the cloud
