@@ -100,13 +100,18 @@ static struct hs_route route(int how, int why, int to)
 }
 
 /* how a call goes from @from to @to: same mode, same codec, or neither */
-static int how_between(int from, int to)
+int hs_how_between(int from, int to)
 {
     if (from == to)
         return HSR_SAME;
     if (hs_codec_of(from) == hs_codec_of(to))
         return HSR_REFRAME;
     return HSR_TRANSCODE;
+}
+
+static int how_between(int from, int to)
+{
+    return hs_how_between(from, to);
 }
 
 struct hs_route hs_route_rf(const struct hs_cfg *c, int mode, int linked)
