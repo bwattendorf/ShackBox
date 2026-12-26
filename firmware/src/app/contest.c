@@ -374,6 +374,23 @@ void contest_book_clear(struct contest_book *b)
     b->set.power = CONTEST_PWR_QRP_NATURAL;
 }
 
+void contest_bonus_set(struct contest_book *b, int kind, uint32_t count)
+{
+    if (kind < 0 || kind >= CONTEST_BONUS_N)
+        return;
+    b->bonus[kind].set = 1;
+    b->bonus[kind].count = count > 0xFFFF ? 0xFFFF : (uint16_t)count;
+}
+
+int contest_bonus_get(const struct contest_book *b, int kind, uint32_t *count)
+{
+    if (kind < 0 || kind >= CONTEST_BONUS_N)
+        return 0;
+    if (count)
+        *count = b->bonus[kind].count;
+    return b->bonus[kind].set;
+}
+
 static int date_ok(uint32_t d)
 {
     static const uint8_t days[12] = { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
@@ -578,6 +595,19 @@ int contest_line_del(char *out, int size, const struct contest_qso *q)
     return seal(&o);
 }
 
+int contest_line_bonus(char *out, int size, int kind, uint32_t count)
+{
+    struct out o = { out, size, 0, 0 };
+    char t[40];
+
+    if (size < 1 || kind < 0 || kind >= CONTEST_BONUS_N)
+        return -1;
+    out[0] = 0;
+    format(t, sizeof t, "B|%d|%u", kind, (unsigned)count);
+    puts_(&o, t);
+    return seal(&o);
+}
+
 static int hex(int c)
 {
     if (is_digit(c))
@@ -711,6 +741,17 @@ int contest_apply(struct contest_book *b, const char *line, int n)
             field_at(line, body, 3, q.call, sizeof q.call))
             return -1;
         return contest_book_remove(b, contest_book_find(b, &q)) ? -3 : CONTEST_L_DEL;
+    }
+    case 'B': {
+        uint32_t kind, count;
+
+        if (fields_in(line, body) != 3)
+            return -1;
+        if (field_at(line, body, 1, f, sizeof f) || number(f, &kind) || kind >= CONTEST_BONUS_N ||
+            field_at(line, body, 2, f, sizeof f) || number(f, &count) || count > 0xFFFF)
+            return -1;
+        contest_bonus_set(b, (int)kind, count);
+        return CONTEST_L_BONUS;
     }
     default:
         return -1;

@@ -46,6 +46,16 @@
 /* the contests offered, in the page's order: Field Day first */
 enum { CONTEST_FD, CONTEST_SERIAL, CONTEST_STATE, CONTEST_ZONE, CONTEST_GRID, CONTEST_PRESETS };
 
+/* Field Day bonus kinds, as shackbox_contest.h sbx_fd_bonus numbers them:
+ * 0 emergency power (count = transmitters), 1 media, 2 public location,
+ * 3 information table, 4 message to SM/SEC, 5 messages handled (count),
+ * 6 satellite, 7 alternate power, 8 W1AW bulletin, 9 educational,
+ * 10 elected official, 11 agency visit, 12 GOTA contacts (count), 13 GOTA
+ * coach, 14 web submission, 15 youth (count), 16 social media, 17 safety
+ * officer, 18 site responsibilities. The library caps each and allows it
+ * only for the class set; here they are only kept and re-claimed. */
+#define CONTEST_BONUS_N 19
+
 #define CONTEST_MY_NONE 0xFF            /* struct contest_preset.my_kind: nothing to set */
 
 struct contest_preset {
@@ -132,14 +142,28 @@ struct contest_setup {
     char my_exch[CONTEST_SENT_MAX + 1]; /* our part: "1B CT", "CT", "5", "FN31"; "" not set */
 };
 
+/* one Field Day bonus claim: @set 1 once claimed (0 never claimed, so it
+ * adds nothing), @count for the counted kinds (emergency transmitters,
+ * messages, GOTA contacts, youth); 0 for the plain yes/no bonuses */
+struct contest_bonus {
+    uint8_t set;
+    uint16_t count;
+};
+
 struct contest_book {
     struct contest_setup set;
+    struct contest_bonus bonus[CONTEST_BONUS_N];        /* Field Day: journal B lines, RAM only, cleared by contest_book_clear */
     int n;
     struct contest_qso q[CONTEST_N];
 };
 
-/* empty, Field Day, QRP on batteries, nothing set */
+/* empty, Field Day, QRP on batteries, nothing set, no bonus claimed */
 void contest_book_clear(struct contest_book *b);
+/* claim bonus @kind (0..CONTEST_BONUS_N-1) with @count (capped at 65535);
+ * out of range changes nothing */
+void contest_bonus_set(struct contest_book *b, int kind, uint32_t count);
+/* bonus @kind's count into *@count (0 if none wanted): 1 claimed, 0 not */
+int contest_bonus_get(const struct contest_book *b, int kind, uint32_t *count);
 /* 0: a contact the library takes (call, date, time, mode); else -1 */
 int contest_qso_ok(const struct contest_qso *q);
 /* @q added at the end: 0, -1 not a contact, -2 full */
@@ -163,14 +187,18 @@ void contest_rates(const struct contest_book *b, uint32_t now, uint32_t *per10, 
  *   S|FD|K1ABC|1B CT|0*5A        setup: preset, our call, our part, power
  *   Q|20260627|180100|14025000|CW|W1AW|1B CT|3A CT*1C    a contact
  *   X|20260627|180100|W1AW*44    the last such contact removed
+ *   B|1|0*73                     a Field Day bonus claimed: kind, count
  *
  * '|' between fields, '*' and two hex digits (the XOR of the bytes before
  * the '*'), CR LF. A line written and read back is the same. */
 int contest_line_setup(char *out, int size, const struct contest_setup *s);
 int contest_line_qso(char *out, int size, const struct contest_qso *q);
 int contest_line_del(char *out, int size, const struct contest_qso *q);
+/* a Field Day bonus claim line "B|<kind>|<count>": its length, -1 if
+ * @kind is out of range or it does not fit */
+int contest_line_bonus(char *out, int size, int kind, uint32_t count);
 
-enum { CONTEST_L_SETUP = 1, CONTEST_L_QSO, CONTEST_L_DEL };
+enum { CONTEST_L_SETUP = 1, CONTEST_L_QSO, CONTEST_L_DEL, CONTEST_L_BONUS };
 /* one line (@n bytes, its line end left out) applied to @b: CONTEST_L_*,
  * or -1 not a line (a bad checksum, a field missing or bad), -2 the log
  * full, -3 a removal of a contact not there. A contact the same as the
