@@ -239,3 +239,92 @@ screen). Leave a clean seam for sending the log (`cloud/b4-log-upload`).
 Made-up certificates and Q-prefix calls only; nothing contacted LoTW or any
 service; no GPL source read; no transmit code touched; `crates/awards` and
 `crates/dxcluster` untouched.
+
+## Firing 2026-12-26 (later) — step 2 the app: list + load-where + help + web + details/remove; step 3 the passphrase field
+
+Built the `apps/logsend` card app (`LOGSEND.BIN`, pushed `acf7233a`, `8d60160a`)
+and registered it in `apps/pages.mk` (`PAGE_APPS`, `LOGSEND_PAGE`, `PAGE_INC`)
+so `LOGSEND-sim` builds. It is the kit page (`apps/kit/kit_page.h`), receive
+side only — nothing keys, tunes or is sent to a service; sending the log is a
+separate app (`cloud/b4-log-upload`).
+
+**Screens built and working in the simulator (empty card, `fit: 0 faults` on
+every shot, `ui page` = LOG SEND, EXIT hands back):**
+- CERTIFICATES (`SC_LIST`): the on-card store via `cert_store` +
+  `cert_store_card`; empty-state line when none; **when all 8 slots are full a
+  plain amber line "All 8 slots are full. REMOVE one before loading another."**;
+  rows are tappable.
+- DETAILS (`SC_DETAIL`): a certificate's call, DXCC entity, validity and QSO
+  date ranges, ARRL/test issuer, location profile, serial, a renewal note; a
+  REMOVE key that confirms on a second tap and calls `cert_store_remove`
+  (key wiped first, then deleted).
+- LOAD A CERTIFICATE / where (`SC_LOAD`, B5.4 step 1): FROM THE WEB PAGE / ON
+  THE CARD / HELP.
+- WAITING FOR THE FILE (`SC_WEB`): opens the `cert_recv` 5-minute window with a
+  live countdown; CANCEL closes it.
+- HELP (`SC_HELP`, B5.2): how to save the `.p12` out of TQSL.
+
+Shots (empty card): `firmware/sim/scripts/app_logsend.txt` →
+`logsend_1_list_empty`, `_2_load_where`, `_3_help`, `_4_web_wait`, all distinct,
+no overlaps or cut-off text.
+
+**Step 3 — the radio-only passphrase field:** `ui_entry_open_secret`
+(`ui/entry.c`, `ui/entry.h`) — the field shows `*` for every character, and the
+web keyboard is **shut out of the popup entirely** (`ui_entry_web_open`,
+`_title`, `_text` return empty and every web key is refused while a secret entry
+is open), so the passphrase is never mirrored to a phone/PC and never in a
+screen picture of the field. It is not written anywhere, so it cannot reach a
+log, the bug bundle, `get` or a backup. The persistent-secret doors are already
+in place and tested: `remote/transfer.c` refuses `.P12`/`.SEA`/`.CRT` over every
+link (`test_transfer.c` has the cases), and the bug bundle masks secret-named
+settings. The secret entry is built and compiles; it is **wired into the seal
+flow next** (not reachable on screen yet).
+
+**`cert_recv` moved `wifi/` → `app/`** (pure RAM-buffer policy, host-tested,
+names no radio part). This also lets the per-app simulator link it (`sim.mk`
+strips `wifi/`). References updated in the Makefile and `test_cert_recv.c`.
+
+**Host tests after the move (gcc):** `cert_recv` 2035/0, `cert_logic` 65/0,
+`cert_flow` 36/0, `cert_store` 56/0 (the last proving the crash-safe
+add/replace/remove order under a power-cut-at-each-write loop).
+
+**What did NOT run here, and why.** The populated-list, DETAILS and REMOVE
+screens and a real add/replace/remove/full exercise of `cert_store_card.c`
+could **not** be screenshotted or tested in this cloud box: it has no
+`mkfs.fat`/`mkfs.vfat`/`mtools` (apt has no candidates), and the simulator (and
+the FAT host tests) build their card by shelling out to those. A `pyfatfs`
+stand-in was tried for the sim's card command; it makes an image for the simple
+case but is not byte-faithful to real `mkfs.fat` for nested-directory reads (and
+`pyfatfs.mkfs` rejects some geometries), so `fat.c` could traverse the root and
+find `TQ8` but errored reading the records inside — a tooling limit, not a code
+bug. `cert_store_card.c` compiles clean and is a thin `fat.h` adapter; its
+ordering/wipe is the same the host test proves on the faithful RAM fake-io.
+
+**Radio / local (with `mkfs.fat`) test steps still owed:**
+1. Seed `\SHACKBOX\CONFIG\TQ8` with a couple of made-up `Cn.CRT`/`Cn.SEA`
+   (format: `CALL/DXCC/VF/VT/QF/QT/ARRL/SER/PROF` lines + any non-empty `.SEA`),
+   open LOG SEND: the list shows them, DETAILS opens, REMOVE deletes (the list
+   shrinks; `.SEA` then `.CRT` gone).
+2. Fill all 8 slots: the list shows the "REMOVE one first" line and LOAD NEW is
+   hidden.
+3. On the radio, confirm `get Cn.SEA`/`Cn.CRT`/`*.P12` are refused over USB and
+   Wi-Fi, the bug bundle holds no passphrase or key, and the passphrase popup is
+   NOT shown on the `/screen` mirror or typeable from the web keyboard.
+
+**Exact next step (next firing):** the LOAD flow's remaining screens —
+the card file-finder (ON THE CARD), then LOOK (B5.4 step 2/3: `cert_file_message`
+on the chosen file) → the passphrase prompt (`ui_entry_open_secret`) → CONFIRM
+(B5.4 step 4, `cert_confirm_flags`/`cert_confirm_blocked`) → the station-LOCATION
+step (step 4) → SEAL (`sbx_tq8_seal`, then `cert_store_add`). These call
+`crates/tq8` (`sbx_tq8_*`), which the simulator does not link, so add a
+`sim/fake_tq8.c` (made-up `p12_info`/`seal`/`open_seal` for the Q-prefix fixtures)
+so the whole flow and the real `cert_store_card` add/replace can be driven and
+screenshotted in the simulator. Then step 4 (station location, if not folded in),
+step 5 (one "Register LOG SEND" commit: `build.py`, `app_tiles`, `menu_nav`, icon,
+logbook section, `sd_paths`, `card_folders`, EN+JA), step 6 (pictures of every
+screen). Leave the seam for `cloud/b4-log-upload`.
+
+Made-up certificates and Q-prefix calls only; nothing contacted LoTW or any
+service; no GPL/TQSL source read; no transmit code touched; `crates/awards` and
+`crates/dxcluster` untouched. Not on a radio; no ARM build here (the ARM Rust
+lib lands at merge).
