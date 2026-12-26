@@ -143,3 +143,41 @@ ways in (web page and card); typing a 14-character passphrase on the touch
 screen; the time to open the seal; power off at each step leaves no open key
 on the card. Only then the owner's own certificate (B4.7). Nothing here is
 to be run against the real LoTW service or with a real certificate.
+
+## Later firing — merge + step 1 (the on-card store policy)
+
+Merged `origin/cloud/b4-rc-next` (9b18f202) into this branch and pushed the
+merge at once (one Makefile conflict — the test-registration list — resolved
+keeping both sides). This firing has the host modes lib and the simulator
+(`cargo build --release -p shackbox-ffi` →
+`target/release/libshackbox_modes.a`; `make -C firmware/src sim SDL=0`), so
+the earlier "can't verify firmware here" blocker is gone.
+
+**Step 1 — the on-card certificate store (policy): done and tested.**
+
+- `firmware/src/app/cert_store.c` / `.h` (new): the pure, host-tested policy
+  for `\SHACKBOX\CONFIG\TQ8` (B5.3): the `Cn.CRT` public-record format
+  (`cert_rec_write`/`cert_rec_parse`), the slot rules (a free slot, or
+  replace the slot with the same call + entity), and the add/replace/remove
+  sequence over a small card-I/O vtable. The safety-critical ordering is
+  tested: on replace and remove the OLD files are overwritten with zeros
+  BEFORE any new file is written or any file deleted (B5.5, B5.7), the key
+  (`Cn.SEA`) wiped first; a card error partway is reported, never a crash.
+- `firmware/src/tests/test_cert_store.c` (new): **47 checks, 0 failed**
+  (host gcc; a RAM fake records the operation order to assert zeros-first).
+- `firmware/src/Makefile`: `TESTS += cert_store`.
+
+Not done in step 1, and why: the firmware `fat.h`-backed driver that fills
+the vtable (`\SHACKBOX\CONFIG\TQ8\Cn.CRT`/`.SEA`, `fat_write` zeros then
+`fat_delete` for the wipe) and the `SDP_TQ8` folder plumbing
+(`sd_paths.c`, `card_folders.txt`) are **built with the LOG SEND app
+(step 2)**, where they are actually linked and exercised in the simulator
+end to end; a driver with no caller cannot be verified on its own here, and
+the pure policy above is the part with the real risk.
+
+**Still to do (order):** step 2 the LOG SEND app and its six CERTIFICATES
+screens (driven by cert_logic, cert_flow, cert_recv, cert_store and the tq8
+crate) + the card driver + `SDP_TQ8`; step 3 the "radio only" password
+field; step 4 the station-location step; step 5 English/Japanese, icon,
+menu section, the "Register LOG SEND" commit and simulator pictures of
+every screen. Made-up certificates only; not on a radio.
