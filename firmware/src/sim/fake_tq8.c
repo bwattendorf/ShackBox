@@ -93,6 +93,28 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int p
     return 0;
 }
 
+/* a made-up public certificate DER for the sim (never a radio build): the
+ * sender needs the DER for the .tq8 tCERT record (B4.2); here it is a short
+ * fixed blob so the LOAD flow can store a Cn.DER and the screens can walk. */
+int sbx_tq8_p12_cert_der(const uint8_t *p12, int p12_len, const uint8_t *pass,
+                         int pass_len, uint8_t *out, int out_cap)
+{
+    static const uint8_t der[] = {
+        0x30, 0x82, 0x00, 0x10, 'S', 'B', 'X', 'F', 'A', 'K', 'E', 'C',
+        'E', 'R', 'T', 0x00
+    };
+    if (!p12 || p12_len < 0 || !out || out_cap < 0)
+        return -1;
+    if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
+        return -2;
+    if (!(pass_len == 8 && pass && (memcmp(pass, "test1234", 8) == 0 || memcmp(pass, "TEST1234", 8) == 0)))
+        return -3;
+    if ((int)sizeof der > out_cap)
+        return -4;
+    memcpy(out, der, sizeof der);
+    return (int)sizeof der;
+}
+
 size_t sbx_tq8_sealed_len(size_t plain_len)
 {
     return plain_len + 64;              /* the real one's header + MAC, roughly */

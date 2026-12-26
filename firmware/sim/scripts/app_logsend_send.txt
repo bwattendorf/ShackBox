@@ -1,0 +1,34 @@
+# LOGSEND.BIN, the SEND side (docs/LOGGING_DESIGN.md C3): send the logged
+# contacts to the log services. Receive side only -- nothing here keys,
+# tunes or asks to transmit; the actual upload runs on the radio over the
+# kit's checked-TLS socket. Every SEND screen is shot here, driven by the
+# sim-only "logsend demo" command (never in a radio build,
+# apps/logsend/logsend_app.c), which injects made-up switches and a made-up
+# LOG.STA so the screens can be walked with no card or Wi-Fi.
+#   src/build/sim/LOGSEND-sim -o OUT sim/scripts/app_logsend_send.txt
+wait 1200
+# the CERTIFICATES list carries the SEND key (receive side)
+ui page
+fit
+shot logsend_send_1_list.png
+# BEFORE YOU SEND: the first-time page, what is sent and to whom
+logsend demo q
+wait 400
+fit
+shot logsend_send_2_first.png
+# the SEND page: the master switch and one switch per service, with each
+# service's status, and the counts
+logsend demo p
+wait 400
+fit
+shot logsend_send_3_switches.png
+# WHAT IS WAITING: each held or refused contact with the reason
+logsend demo v
+wait 400
+fit
+shot logsend_send_4_list.png
+# EXIT hands back to ShackBox
+ui key EXIT
+wait 300
+ui key EXIT
+wait 600

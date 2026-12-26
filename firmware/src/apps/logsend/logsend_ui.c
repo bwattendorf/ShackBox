@@ -111,6 +111,8 @@ static struct {
     int pin_warned;                     /* the PIN warning accepted */
     uint8_t sealed[SEAL_CAP];
     int sealed_n;
+    uint8_t der[CERT_DER_MAX];          /* the certificate itself, public: Cn.DER */
+    int der_n;
 
     /* the worker (JOB_*) */
     int job, job_r;
@@ -619,8 +621,14 @@ static int random_in(uint8_t *out, int n)
 static void job_seal(void)
 {
     u.sealed_n = 0;
+    u.der_n = 0;
     u.job_r = logsend_seal(u.load.p12, u.load.p12_len, u.load.file_pass, u.load.seal_pass,
                            u.sealed, sizeof u.sealed);
+    if (u.job_r > 0) {                  /* what signs a log is in the file too: with no way to it, no key */
+        u.der_n = logsend_cert_der(u.load.p12, u.load.p12_len, u.load.file_pass, u.der, sizeof u.der);
+        if (u.der_n <= 0)
+            u.job_r = u.der_n = 0;
+    }
 }
 
 static void work(int job)
@@ -671,7 +679,7 @@ static const char *random_why(void)
 
 static void card_add(void *arg)
 {
-    *(int *)arg = cert_store_add(&u.io, &u.load.rec, u.sealed, (uint32_t)u.sealed_n);
+    *(int *)arg = cert_store_add(&u.io, &u.load.rec, u.der, (uint32_t)u.der_n, u.sealed, (uint32_t)u.sealed_n);
 }
 
 static void seal_over(void)

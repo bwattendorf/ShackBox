@@ -74,3 +74,10 @@ int logsend_seal(const uint8_t *p12, uint32_t len,
         return LOGSEND_SEAL_BIG;
     return n;
 }
+
+int logsend_cert_der(const uint8_t *p12, uint32_t len, const char *file_pass,
+                     uint8_t *out, uint32_t cap)
+{
+    return sbx_tq8_p12_cert_der(p12, (int)len, (const uint8_t *)file_pass,
+                                (int)strlen(file_pass), out, (int)cap);
+}

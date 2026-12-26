@@ -56,17 +56,21 @@ pub struct CertInfo<'a> {
 }
 
 impl<'a> CertInfo<'a> {
-    /// Is the certificate valid for a QSO on `date` (cert window and, if
-    /// present, the QSO window)? Returns the specific refusal.
+    /// May the certificate sign a QSO of `date`? The QSO range says so, and
+    /// it begins years before the certificate was issued: a renewed one, or
+    /// one of a former call, signs contacts older than itself. Only one
+    /// without a range goes by its own first day; none signs a contact past
+    /// its own end. (That today is not past the end is the caller's to see.)
+    /// Returns the specific refusal.
     pub fn valid_on(&self, date: Date) -> Result<()> {
         let d = date.ord();
-        if d < self.not_before.ord() || d > self.not_after.ord() {
+        if d > self.not_after.ord() {
             return Err(Error::CertNotValidNow);
         }
-        if let Some(nb) = self.qso_not_before {
-            if d < nb.ord() {
-                return Err(Error::DateOutOfRange);
-            }
+        match self.qso_not_before {
+            Some(nb) if d < nb.ord() => return Err(Error::DateOutOfRange),
+            None if d < self.not_before.ord() => return Err(Error::CertNotValidNow),
+            _ => {}
         }
         if let Some(na) = self.qso_not_after {
             if d > na.ord() {

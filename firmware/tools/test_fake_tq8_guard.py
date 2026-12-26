@@ -67,7 +67,7 @@ if bp.exists():
 body = fake.read_text(errors="replace") if fake.exists() else ""
 for sym in ("sbx_tq8_file_kind", "sbx_tq8_p12_info", "sbx_tq8_p12_seal",
             "sbx_tq8_seal", "sbx_tq8_open_seal", "sbx_tq8_p12_password_state",
-            "sbx_tq8_sealed_len"):
+            "sbx_tq8_sealed_len", "sbx_tq8_p12_cert_der"):
     ok(re.search(r"\b%s\b\s*\(" % sym, body) is not None,
        "fake_tq8.c defines %s (a stand-in for the library)" % sym)
 ok(re.search(r"never\b.*\bradio build", body, re.I | re.S) is not None,

@@ -45,4 +45,9 @@ int logsend_seal(const uint8_t *p12, uint32_t len,
                  const char *file_pass, const char *seal_pass,
                  uint8_t *out, uint32_t cap);
 
+/* The certificate itself (DER, public) out of @p12, for the signed file's
+ * record of it: its length into @out, or a negative tq8 error. */
+int logsend_cert_der(const uint8_t *p12, uint32_t len, const char *file_pass,
+                     uint8_t *out, uint32_t cap);
+
 #endif /* LOGSEND_TQ8_H */

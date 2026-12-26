@@ -848,6 +848,17 @@ export TEST_SRC_kit_random := -Iapps/kit
 # test_kit_guard: the date good enough to refuse a certificate by (apps/kit/kit_guard.c, #included)
 TESTS += kit_guard
 export TEST_SRC_kit_guard := -Iapps/kit -Iapp
+# test_logsend_queue: the upload queue's gate and never-sent decision (C4.2),
+# the LOG.STA state machine (SENT before / DONE after, a cut leaves SENT), a
+# scripted fake server, bad-login stops the service, no secret written
+TESTS += logsend_queue
+export TEST_SRC_logsend_queue := apps/logsend/logsend_queue.c
+# test_logsend_send: the sending side (apps/logsend/logsend_send.c): secrets
+# wiped on every way out, each record service's request builder and answer
+# reader driven by a fake server, the LOG.STA states a send writes, no secret
+# written. -Werror on implicit declarations (the radio compiler is strict)
+TESTS += logsend_send
+export TEST_SRC_logsend_send := apps/logsend/logsend_send.c apps/logsend/logsend_queue.c -Iwifi -Werror=implicit-function-declaration
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
