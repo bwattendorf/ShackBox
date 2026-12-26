@@ -815,6 +815,51 @@ static void three_networks(void)
     quiet();
 }
 
+/* a talk group that belongs to a network which is down: not sent to the
+ * other one, where it is another talk group, and the page says why; a
+ * private call to an ID nobody has still goes to network 1 */
+static void claimed_down(void)
+{
+    static const struct { uint32_t tg; int group, one; } t[] = {
+        { 31075, 1, 0 }, { 31012, 1, 0 }, { 31075, 0, 0 }, { 9990, 0, 1 }, { 9, 1, 1 }, { 91, 1, 1 },
+    };
+    struct hotspot_nets n;
+
+    if (lab[1].fd < 0)
+        CHECK(lab_start(1));
+    setup(HSN_DMR);
+    card("#%d %d\nNET2=DMR,localhost,%d,TG=31075,PREFIX=310\n");
+    S.hsx_links = HSX_LINKS_2;
+    hotspot_link(1);
+    CHECK(wait_linked(2, 6000));
+    radio.hz = SPOT_HZ;
+    radio.mode = RADIO_DMR;
+    lab_stop(1);
+    for (int i = 0; i < 1200 && linked_n() > 1; i++)
+        run(50);
+    CHECK_EQ(linked_n(), 1);
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+        long a = stat_of(0, "dmr", "in"), sent;
+
+        ht_key(HSM_DMR, 700, t[i].tg, t[i].group);
+        run(900);
+        quiet();
+        sent = stat_of(0, "dmr", "in") - a;
+        if ((sent > 0) != t[i].one)
+            printf("NET2 down, %s %lu: %ld packets to NET1\n", t[i].group ? "TG" : "ID", (unsigned long)t[i].tg, sent);
+        CHECK_EQ(sent > 0, t[i].one);
+        hotspot_nets_get(&n);
+        CHECK_EQ(n.why, t[i].one ? HSW_OK : HSW_NO_NET);
+        CHECK_EQ(n.to_link, t[i].one ? 0 : -1);
+#ifndef HS_OLD
+        CHECK_EQ(n.claimed, t[i].one ? -1 : 1);
+#endif
+    }
+    CHECK(lab_start(1));
+    CHECK(wait_linked(2, 65000));
+    printf("a talk group of a network that is down: sent nowhere\n");
+}
+
 /* an off, or a refusal, at any moment: the operator's radio back */
 static void off_restores(void)
 {
@@ -1572,6 +1617,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(three_networks),
     PART(passwords_stay_home),
     PART(passwords_first_sent),
+    PART(claimed_down),
     PART(p25_too),
     PART(p25_encrypted),
     PART(dstar_too),

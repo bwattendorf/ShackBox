@@ -74,6 +74,41 @@ static void linked_only(void)
     CHECK_EQ(hs_links_linked(&ls), 0);
 }
 
+/* a talk group that a network which is down has for its own goes nowhere:
+ * on another network it would be another talk group. Whatever else is up,
+ * and wherever it stands; one that nobody has goes on as before */
+static void claimed_down(void)
+{
+    static const struct { uint32_t tg; int up, to, claimed; } t[] = {
+        /* up: bit 0 NET1 (TG 91), 1 NET2 (TG 31075, prefix 310), 2 NET3 (prefix 3) */
+        { 31075, 7, 1, -1 }, { 31012, 7, 1, -1 }, { 3500, 7, 2, -1 }, { 91, 7, 0, -1 }, { 9, 7, 0, -1 }, { 0, 7, 0, -1 },
+        { 31075, 5, -1, 1 },            /* not NET1, nor NET3 whose prefix it has too */
+        { 31012, 5, -1, 1 },
+        { 3500, 3, -1, 2 },
+        { 91, 6, -1, 0 },               /* network 1's own, when that is down */
+        { 9, 6, 1, -1 },                /* nobody's: the first DMR network up */
+        { 0, 5, 0, -1 },                /* a private call to an ID nobody has */
+        { 31075, 0, -1, 1 }, { 9, 0, -1, -1 },
+    };
+
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) {
+        struct hs_links ls = { 0 };
+        struct hs_mroute m;
+
+        ls.l[0] = dmr(91, 0, 1, t[i].up & 1);
+        ls.l[1] = dmr(31075, 310, 0, t[i].up >> 1 & 1);
+        ls.l[2] = dmr(0, 3, 0, t[i].up >> 2 & 1);
+        CHECK_EQ(hs_links_route_rf(&ls, HSM_DMR, t[i].tg), t[i].to);
+        hs_multi_route(&ls, HSM_DMR, t[i].tg, 1, &m);
+        CHECK_EQ(m.link, t[i].to);
+        CHECK_EQ(m.why, t[i].to < 0 ? HSW_NO_NET : HSW_OK);
+        CHECK_EQ(m.claimed, t[i].claimed);
+        /* another mode's call has no talk group: not held back */
+        hs_multi_route(&ls, HSM_YSF, t[i].tg, 1, &m);
+        CHECK_EQ(m.claimed, -1);
+    }
+}
+
 /* the config validator */
 static void validate(void)
 {
@@ -315,6 +350,7 @@ int main(void)
     turned_away();
     routes();
     linked_only();
+    claimed_down();
     validate();
     one_floor();
     rf_net_alternate();

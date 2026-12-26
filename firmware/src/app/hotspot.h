@@ -99,6 +99,7 @@ struct hotspot_nets {
     int8_t heard_mode;                  /* the handheld's last call: HSM_*, -1 none yet */
     int8_t to_link;                     /* the network that took it (or refused it), -1 none */
     uint8_t how, why;                   /* hs_core.h HSR_*, HSW_* */
+    int8_t claimed;                     /* HSW_NO_NET: the network whose talk group it was, which is down; -1 */
     uint32_t refused;                   /* calls turned away: another had the channel */
     struct hotspot_net l[3];
 };

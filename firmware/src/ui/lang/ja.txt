@@ -1366,6 +1366,7 @@ HOTSPOT_AUTO_IN=RF MODE AUTO: %s で待受
 HOTSPOT_HEARD_TO=%s 受信 > %s
 HOTSPOT_HEARD_CONVERTED=%s 受信 > %s (変換)
 HOTSPOT_HEARD_NOT_SENT=%s 受信、送信なし: %s
+HOTSPOT_TG_NET_DOWN=このTGはNET%d、未リンク
 HOTSPOT_NETS_LINKED=ネットワーク %d / %d リンク済
 HOTSPOT_NO_PASS_NET=このネットワークのパスワードなし
 HOTSPOT_NO_PASS_SERVER=このサーバーのパスワードなし

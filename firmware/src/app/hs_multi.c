@@ -60,6 +60,21 @@ static int prefix_match(uint32_t prefix, uint32_t tg)
     return lead == prefix;
 }
 
+int hs_links_claims(const struct hs_links *ls, int mode, uint32_t tg)
+{
+    int i;
+
+    if (mode != HSM_DMR || !tg)
+        return -1;
+    for (i = 0; i < HS_LINK_N; i++)
+        if (ls->l[i].net == HSN_DMR && ls->l[i].tg == tg)
+            return i;
+    for (i = 0; i < HS_LINK_N; i++)
+        if (ls->l[i].net == HSN_DMR && prefix_match(ls->l[i].tg_prefix, tg))
+            return i;
+    return -1;
+}
+
 int hs_links_route_rf(const struct hs_links *ls, int mode, uint32_t tg)
 {
     int i, want_net = -1;
@@ -71,15 +86,10 @@ int hs_links_route_rf(const struct hs_links *ls, int mode, uint32_t tg)
             break;
         }
 
-    /* 1. a DMR call with a talk group: exact tg, then a tg_prefix match */
-    if (mode == HSM_DMR && tg) {
-        for (i = 0; i < HS_LINK_N; i++)
-            if (ls->l[i].net == HSN_DMR && ls->l[i].linked && ls->l[i].tg == tg)
-                return i;
-        for (i = 0; i < HS_LINK_N; i++)
-            if (ls->l[i].net == HSN_DMR && ls->l[i].linked && prefix_match(ls->l[i].tg_prefix, tg))
-                return i;
-    }
+    /* 1. a DMR call with a talk group: the link it belongs to, or none */
+    i = hs_links_claims(ls, mode, tg);
+    if (i >= 0)
+        return ls->l[i].linked ? i : -1;
     /* 2. a link whose network's own RF mode is @mode */
     if (want_net > HSN_OFF)
         for (i = 0; i < HS_LINK_N; i++)
@@ -98,10 +108,12 @@ void hs_multi_route(const struct hs_links *ls, int mode, uint32_t tg, int xcode,
     int link = hs_links_route_rf(ls, mode, tg), to_mode;
 
     out->link = (int8_t)link;
+    out->claimed = -1;
     out->to_net = HSN_OFF;
     out->how = HSR_NONE;
     if (link < 0) {
         out->why = HSW_NO_NET;
+        out->claimed = (int8_t)hs_links_claims(ls, mode, tg);
         return;
     }
     out->to_net = ls->l[link].net;

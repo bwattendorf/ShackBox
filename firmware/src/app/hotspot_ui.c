@@ -286,12 +286,17 @@ static void route_line(char *t, int size)
 {
     const struct hotspot_nets *n = &p.nets;
     const char *to = n->to_link >= 0 && n->to_link < 3 ? hs_net_name(n->l[n->to_link].net) : "";
+    char no[48];
 
     if (n->heard_mode < 0)
         lv_snprintf(t, size, "%s", "");
-    else if (n->why || n->to_link < 0)
-        lv_snprintf(t, size, tr(STR_HOTSPOT_HEARD_NOT_SENT), hs_mode_name(n->heard_mode),
-                    hs_why_text(n->why ? n->why : HSW_NO_NET));
+    else if (n->why || n->to_link < 0) {
+        if (n->claimed >= 0 && (!n->why || n->why == HSW_NO_NET))
+            lv_snprintf(no, sizeof no, tr(STR_HOTSPOT_TG_NET_DOWN), n->claimed + 1);
+        else
+            lv_snprintf(no, sizeof no, "%s", hs_why_text(n->why ? n->why : HSW_NO_NET));
+        lv_snprintf(t, size, tr(STR_HOTSPOT_HEARD_NOT_SENT), hs_mode_name(n->heard_mode), no);
+    }
     else
         lv_snprintf(t, size, n->how == HSR_TRANSCODE ? tr(STR_HOTSPOT_HEARD_CONVERTED) : tr(STR_HOTSPOT_HEARD_TO),
                     hs_mode_name(n->heard_mode), to);

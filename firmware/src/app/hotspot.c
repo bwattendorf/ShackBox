@@ -443,8 +443,11 @@ static int rf_route(uint32_t now, struct hs_cfg *k)
     lent->nets.heard_mode = c->mode;
     lent->nets.how = m.how;
     lent->nets.to_link = m.link;
+    lent->nets.claimed = m.claimed;
     if (m.link < 0) {
         k->net = HSN_OFF;
+        if (m.claimed >= 0)
+            LOGI("RF call to a talk group of NET%d, which is not linked: sent nowhere", m.claimed + 1);
         return 0;
     }
     rf_link = m.link;
@@ -506,6 +509,7 @@ static void rf_event(const struct hs_rf_ev *e, uint32_t now)
         lent->nets.why = y->why;
         if (!several) {
             lent->nets.to_link = 0;
+            lent->nets.claimed = -1;
             lent->nets.how = (uint8_t)(y->state == HSRL_SENDING ? hs_how_between(y->c.mode, y->to_mode) : HSR_NONE);
         }
         if (y->state != HSRL_SENDING)
@@ -1470,7 +1474,7 @@ void hotspot_open(void)
         hs_xair_init(&lent->air_xl);
         hs_mfloor_init(&lent->mf, 3000);
         hs_tune_init(&lent->tune);
-        lent->nets.heard_mode = lent->nets.to_link = lent->nets.mode = -1;
+        lent->nets.heard_mode = lent->nets.to_link = lent->nets.mode = lent->nets.claimed = -1;
         voc_tick_hook = xc_tick;
         dv_feed_hotspot = &lent->air.feed;
         hs_net_hooks = &net_hooks;
@@ -1516,7 +1520,7 @@ void hotspot_nets_get(struct hotspot_nets *n)
 {
     memset(n, 0, sizeof *n);
     if (!task) {
-        n->heard_mode = n->to_link = n->mode = -1;
+        n->heard_mode = n->to_link = n->mode = n->claimed = -1;
         return;
     }
     taskENTER_CRITICAL();
@@ -1638,6 +1642,8 @@ static void say_nets(void)
             n.why ? hs_why_text(n.why) : n.to_link >= 0 ? hs_net_name(n.l[n.to_link].net) : "-",
             n.how == HSR_TRANSCODE ? ", converted" : n.how == HSR_REFRAME ? ", reframed" : "",
             !n.why && n.count > 1 && n.to_link >= 0 ? n.to_link == 0 ? " (NET1)" : n.to_link == 1 ? " (NET2)" : " (NET3)" : "");
+    if (n.heard_mode >= 0 && n.why == HSW_NO_NET && n.claimed >= 0)
+        say("  its talk group is NET%d's, which is not linked: sent nowhere else\n", n.claimed + 1);
 }
 
 int cmd_hotspot(int argc, char **argv)

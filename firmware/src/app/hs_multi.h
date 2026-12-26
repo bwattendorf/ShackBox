@@ -37,15 +37,20 @@ struct hs_links {
 
 /* Which link a handheld RF call goes to, or -1 if none accepts it. @mode is
  * HSM_*; @tg is the DMR talk group (0 for a non-DMR call or none). The
- * rules, in order (the first match wins), among LINKED links only:
- *   1. a DMR call with a talk group: a DMR link whose tg == @tg, else a DMR
- *      link whose tg_prefix matches @tg's leading digits;
+ * rules, in order (the first match wins):
+ *   1. a DMR call with a talk group: the DMR link whose tg == @tg, else the
+ *      DMR link whose tg_prefix matches @tg's leading digits. That link is
+ *      down: -1, never another one (there it is another talk group, with
+ *      other people in it);
+ *   and among the links that are up:
  *   2. a link whose network's own RF mode == @mode (a YSF handheld -> a YSF
  *      link, a DMR handheld -> a DMR link, ...);
  *   3. the default link.
  * The codec check (whether that link's network can carry @mode, and whether
  * XCODE is on) stays in hs_route_rf, called per chosen link by the task. */
 int hs_links_route_rf(const struct hs_links *ls, int mode, uint32_t tg);
+/* the link that rule 1 says a DMR call to @tg belongs to, up or not; -1 none */
+int hs_links_claims(const struct hs_links *ls, int mode, uint32_t tg);
 
 /* Part 3: the chosen link AND how the call travels there, for DV GW to show
  * "mode heard -> network used" and "converted" when transcoded. */
@@ -54,13 +59,15 @@ struct hs_mroute {
     uint8_t to_net;         /* that link's network (HSN_*) when link >= 0 */
     uint8_t how;            /* hs_core.h HSR_*: NONE when why != HSW_OK */
     uint8_t why;            /* hs_core.h HSW_* */
+    int8_t claimed;         /* HSW_NO_NET: the link whose talk group it is, which is down; else -1 */
 };
 /* Pick the link (hs_links_route_rf) and decide how an RF call of HSM_*
  * @mode (DMR talk group @tg) reaches it: HSR_SAME / HSR_REFRAME, or
  * HSR_TRANSCODE only when @xcode is 1 (else HSW_CODEC). A P25 or NXDN
  * network is no destination while sending to it is not proven
  * (hs_net_voice(net, HS_TO_NET), hs_core.h): HSW_NOT_PROVEN, link -1. No
- * link accepts: HSW_NO_NET, link -1. */
+ * link accepts, or the one it belongs to is down (.claimed says which):
+ * HSW_NO_NET, link -1. */
 void hs_multi_route(const struct hs_links *ls, int mode, uint32_t tg, int xcode,
                     struct hs_mroute *out);
 

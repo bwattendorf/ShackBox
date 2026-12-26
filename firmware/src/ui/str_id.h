@@ -1291,6 +1291,7 @@ enum str_id {
     STR_HOTSPOT_HEARD_TO,
     STR_HOTSPOT_HEARD_CONVERTED,
     STR_HOTSPOT_HEARD_NOT_SENT,
+    STR_HOTSPOT_TG_NET_DOWN,
     STR_HOTSPOT_NETS_LINKED,
     STR_HOTSPOT_NO_PASS_NET,
     STR_HOTSPOT_NO_PASS_SERVER,
@@ -3330,7 +3331,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2432
+#define STR_N_BASE 2433
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4619,6 +4620,7 @@ enum str_id {
 #define STR_HOTSPOT_HEARD_TO_EN "%s heard > %s"
 #define STR_HOTSPOT_HEARD_CONVERTED_EN "%s heard > %s, converted"
 #define STR_HOTSPOT_HEARD_NOT_SENT_EN "%s heard, not sent: %s"
+#define STR_HOTSPOT_TG_NET_DOWN_EN "NET%d has this TG, not linked"
 #define STR_HOTSPOT_NETS_LINKED_EN "%d of %d networks linked"
 #define STR_HOTSPOT_NO_PASS_NET_EN "no password for this network"
 #define STR_HOTSPOT_NO_PASS_SERVER_EN "no password for this server"
@@ -7941,6 +7943,7 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_HEARD_TO",
     "HOTSPOT_HEARD_CONVERTED",
     "HOTSPOT_HEARD_NOT_SENT",
+    "HOTSPOT_TG_NET_DOWN",
     "HOTSPOT_NETS_LINKED",
     "HOTSPOT_NO_PASS_NET",
     "HOTSPOT_NO_PASS_SERVER",

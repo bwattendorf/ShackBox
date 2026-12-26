@@ -1380,6 +1380,7 @@ HOTSPOT_AUTO_IN=RF MODE AUTO: listens in %s
 HOTSPOT_HEARD_TO=%s heard > %s
 HOTSPOT_HEARD_CONVERTED=%s heard > %s, converted
 HOTSPOT_HEARD_NOT_SENT=%s heard, not sent: %s
+HOTSPOT_TG_NET_DOWN=NET%d has this TG, not linked
 HOTSPOT_NETS_LINKED=%d of %d networks linked
 HOTSPOT_NO_PASS_NET=no password for this network
 HOTSPOT_NO_PASS_SERVER=no password for this server
