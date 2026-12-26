@@ -719,6 +719,10 @@ export TEST_SRC_radio_band := drivers/radio_band.c drivers/rx800.c
 export TEST_SRC_radio_band800 := -DSBX_RX800 drivers/radio_band.c drivers/rx800.c
 # test_nfm_voice: FM's speech high-pass for the speaker (dsp/nfm.c nfm_voice)
 TESTS += nfm_voice
+# test_qso_resolve: winning-non-deleted resolution of the one logbook
+# (app/qso_resolve.c), used by AWARDS and the station page when they read
+# BOOK\LOG.ADI. The test includes the module directly; no extra sources.
+TESTS += qso_resolve
 export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
@@ -729,6 +733,9 @@ export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
+# test_log_merge: resolving the one logbook's revisions for a counting reader
+TESTS += log_merge
+export TEST_SRC_log_merge := app/log_merge.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
