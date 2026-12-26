@@ -39,6 +39,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       # rustup honours rust-toolchain.toml here (channel 1.97.0 + rustfmt).
       - name: Toolchain
         run: rustc --version && cargo fmt --version
@@ -53,10 +55,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Toolchain
         run: rustc --version && cargo clippy --version
       - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@v2
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
       - name: cargo clippy --workspace --all-targets -- -D warnings
         run: cargo clippy --workspace --all-targets -- -D warnings
 
@@ -76,10 +88,20 @@ jobs:
       SBX_MODES_LIB: ${{ github.workspace }}/target/release/libshackbox_modes.a
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Toolchain
         run: rustc --version && cargo --version
       - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@v2
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
       # mkfs.vfat / fsck.vfat for the FAT and SD-card host tests.
       - name: Install dosfstools
         run: sudo apt-get update && sudo apt-get install -y dosfstools
