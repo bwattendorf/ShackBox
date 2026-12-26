@@ -3259,6 +3259,8 @@ LOGBK_ANY=すべて
 LOGBK_SEARCH=検索: バンド・モード・確認
 LOGBK_UNCONF=未確認
 LOGBK_FILTER= [検索]
+LOGBK_BACK=戻る
+LOGBK_LOOK=表示のみ (訂正・削除はログ書き込み対応後)
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ

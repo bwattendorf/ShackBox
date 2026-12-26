@@ -80,6 +80,8 @@ int main(void)
             if (!strcmp(w.rows[i].call, "K2BBB")) {
                 seen++;
                 CHECK_EQ(w.rows[i].freq_hz, 7074000u);
+                CHECK_EQ(w.rows[i].id, 2u);
+                CHECK_EQ(w.rows[i].rev, 1u);    /* delete must target the winning rev */
             }
         CHECK_EQ(seen, 1);
     }

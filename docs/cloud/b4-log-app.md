@@ -151,7 +151,51 @@ Verified: `test_log_search` 16/0, `test_log_browse` 13/0, `test_menu_tiles`
 `test_tx_paths` 0, both sims link. ARM build + `test_stack_depth` are the
 laptop's.
 
-## Not done — the LOG card app (parts 3–6, 7, 8)
+### LOG card app — step 3: look at a contact (DONE, pushed); correct/delete blocked on a kit write call
+
+Tapping a contact row opens a read-only **detail** view: call, date/time
+(UTC), frequency and mode, confirmations (card / LoTW / eQSL), and the
+contact number and revision. BACK returns to the list; the physical BACK
+leaves any sub-view, not the app.
+
+- `apps/log/log_browse.c`/`.h`: `log_row` now carries `rev` (the winning
+  record's `APP_SHACKBOX_REV`), set in `log_row_from_entry`, so a future
+  delete targets the right revision. `test_log_browse` (now 15 checks)
+  asserts the edited contact's winning id/rev.
+- `apps/log/log_ui.c`: a third view (`VIEW_DETAIL`); rows are clickable and
+  copy the tapped row into the view (immune to a later re-read). Verified in
+  the sim that the list, search and detail frames switch correctly (a
+  populated detail needs a card, so its screenshot is step 8 / the laptop —
+  the cloud sim cannot build a FAT card).
+- `ui/lang/*`: `LOGBK_BACK`, `LOGBK_LOOK` (EN+JA, regenerated).
+
+**Correct and delete are NOT built, and cannot be from this branch yet.** A
+card app reaches the radio **only through the app kit** (the portability
+rule in CLAUDE.md); the kit exposes no log-write call, and `qso_del` /
+`qso_save` live in `app/qso_log.c` in the base radio (APP.BIN), not in the
+kit. Linking `app/qso_log.c` into `LOG.BIN` would break the kit-only rule
+and clash in the simulator (which replaces it with `sim/fake_qso.c`). So:
+
+- **Delete** needs a kit call that appends a `qso_del(id, rev)` deletion
+  record (never an in-place rewrite — `qso_del` already appends `REV+1`) and
+  reports when it has landed, so the view can re-read. That kit write
+  interface is shared base/kit work the writing branches own
+  (`cloud/b4-log-entry`, `cloud/b4-log-cert`). Once it exists, the detail
+  view gets a DELETE key (two-tap confirm) that calls it, then `log_rescan`.
+- **Correct** needs the entry card's on-screen keyboard
+  (`cloud/b4-log-entry` owns the entry card and the LOG keys): CORRECT opens
+  the entry card pre-filled with the contact, and saving appends `REV+1`
+  through the same kit write call.
+
+Everything delete/correct need is already in place on the read side (the
+winning id+rev per contact, the detail view, the re-read path). This is the
+next step, blocked on the kit write call. Verified for step 3:
+`test_log_browse` 15/0, `test_log_search` 16/0, `test_menu_tiles` 0,
+`test_sd_paths` 0, `test_lang`/`test_lang_font` 0, `test_gui_task` 0,
+`test_tx_paths` 0, both sims link. ARM build + `test_stack_depth` are the
+laptop's.
+
+## Not done — the LOG card app (parts 3 edit, 4–6, 7, 8)
 
 Remaining steps. Everything needed to build them efficiently is below.
 

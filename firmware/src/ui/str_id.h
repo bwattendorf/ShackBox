@@ -3210,6 +3210,8 @@ enum str_id {
     STR_LOGBK_SEARCH,
     STR_LOGBK_UNCONF,
     STR_LOGBK_FILTER,
+    STR_LOGBK_BACK,
+    STR_LOGBK_LOOK,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -6526,6 +6528,8 @@ enum str_id {
 #define STR_LOGBK_SEARCH_EN "Search: band, mode, confirmation"
 #define STR_LOGBK_UNCONF_EN "not confirmed"
 #define STR_LOGBK_FILTER_EN " [search]"
+#define STR_LOGBK_BACK_EN "BACK"
+#define STR_LOGBK_LOOK_EN "View only (correct and delete come with the log writer)"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -9836,6 +9840,8 @@ static const char *const lang_key_names[STR_N] = {
     "LOGBK_SEARCH",
     "LOGBK_UNCONF",
     "LOGBK_FILTER",
+    "LOGBK_BACK",
+    "LOGBK_LOOK",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",
