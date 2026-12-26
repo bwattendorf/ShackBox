@@ -127,5 +127,15 @@ int main(void)
             printf("  year %d -> %d, wanted %d\n", yr, got, want);
     }
 
+    /* cert_issuer_is_arrl: a real LoTW issuer reads true, the made-up test
+     * CA and anything else reads false (B5.5 CERT_W_NON_ARRL). */
+    CHECK(cert_issuer_is_arrl("ARRL Logbook of the World") == 1);
+    CHECK(cert_issuer_is_arrl("arrl logbook of the world CA") == 1);
+    CHECK(cert_issuer_is_arrl("ShackBox TEST CA, not the ARRL") == 0);
+    CHECK(cert_issuer_is_arrl("TEST ARRL") == 0);       /* a test build of the name */
+    CHECK(cert_issuer_is_arrl("Some Other CA") == 0);
+    CHECK(cert_issuer_is_arrl("") == 0);
+    CHECK(cert_issuer_is_arrl(0) == 0);
+
     return check_done("test_cert_logic");
 }

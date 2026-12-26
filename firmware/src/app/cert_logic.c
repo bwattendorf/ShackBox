@@ -121,6 +121,39 @@ static int call_eq(const char *a, const char *b)
     return 1;                           /* both filled 16 with no NUL: equal */
 }
 
+/* upper-case ASCII letter */
+static char up(char c)
+{
+    return (c >= 'a' && c <= 'z') ? (char)(c - 32) : c;
+}
+
+/* 1 if the upper-cased @needle appears in @hay (also upper-cased), case
+ * ignored. @needle is an ASCII literal, upper case already. */
+static int has_ci(const char *hay, const char *needle)
+{
+    int i, j;
+
+    for (i = 0; hay[i]; i++) {
+        for (j = 0; needle[j]; j++)
+            if (up(hay[i + j]) != needle[j])
+                break;
+        if (!needle[j])
+            return 1;
+    }
+    return 0;
+}
+
+int cert_issuer_is_arrl(const char *cn)
+{
+    if (!cn || !cn[0])
+        return 0;
+    /* the made-up test CA is "ShackBox TEST CA, not the ARRL": both of these
+     * keep it out, so a test certificate reads as not-ARRL (CERT_W_NON_ARRL) */
+    if (has_ci(cn, "TEST") || has_ci(cn, "NOT THE ARRL"))
+        return 0;
+    return has_ci(cn, "ARRL");
+}
+
 int cert_pick(const struct cert_fields *certs, int n,
               const char *station_call, struct cert_date qso_date)
 {

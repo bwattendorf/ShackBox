@@ -60,6 +60,14 @@ int cert_file_message(int kind, int pw_state, int old_format, int from_card);
  * 0 if it must be refused (the web way). */
 int cert_nopass_taken(int from_card);
 
+/* Does the certificate's issuer common name @cn (NUL-ended, any case) read
+ * as the ARRL's LoTW certificate authority (B5.5: an issuer that is not the
+ * ARRL's marks a test certificate, CERT_W_NON_ARRL)? Best-effort from the
+ * name alone -- true when it mentions "ARRL" and is not a "TEST" or
+ * "...not the ARRL" CA (the made-up test CA reads false); to be confirmed
+ * against a real LoTW certificate on the radio (B4.7). @cn may be "". */
+int cert_issuer_is_arrl(const char *cn);
+
 /* A date's day ordinal (proleptic Gregorian), for comparisons. 0 for y == 0. */
 int32_t cert_date_ord(struct cert_date d);
 
