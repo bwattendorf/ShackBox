@@ -3256,6 +3256,13 @@ enum str_id {
     STR_LOGBK_F_PARK,
     STR_LOGBK_F_SUMMIT,
     STR_LOGBK_F_WWFF,
+    STR_LOGBK_EXPORT,
+    STR_LOGBK_FORMAT,
+    STR_LOGBK_FROM,
+    STR_LOGBK_TO,
+    STR_LOGBK_EXPORTED,
+    STR_LOGBK_EXP_FAIL,
+    STR_LOGBK_EXPORTING,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -6618,6 +6625,13 @@ enum str_id {
 #define STR_LOGBK_F_PARK_EN "Park"
 #define STR_LOGBK_F_SUMMIT_EN "Summit"
 #define STR_LOGBK_F_WWFF_EN "WWFF"
+#define STR_LOGBK_EXPORT_EN "EXPORT"
+#define STR_LOGBK_FORMAT_EN "Format"
+#define STR_LOGBK_FROM_EN "From"
+#define STR_LOGBK_TO_EN "To"
+#define STR_LOGBK_EXPORTED_EN "Exported"
+#define STR_LOGBK_EXP_FAIL_EN "Export failed"
+#define STR_LOGBK_EXPORTING_EN "Exporting..."
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -9974,6 +9988,13 @@ static const char *const lang_key_names[STR_N] = {
     "LOGBK_F_PARK",
     "LOGBK_F_SUMMIT",
     "LOGBK_F_WWFF",
+    "LOGBK_EXPORT",
+    "LOGBK_FORMAT",
+    "LOGBK_FROM",
+    "LOGBK_TO",
+    "LOGBK_EXPORTED",
+    "LOGBK_EXP_FAIL",
+    "LOGBK_EXPORTING",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

@@ -12,6 +12,7 @@
 #include "app_kit.h"
 #include "errors.h"
 #include "fat.h"
+#include "kit_launch.h"
 #include "lib.h"
 #include "log.h"
 #include "log_edit.h"
@@ -38,7 +39,7 @@ static uint32_t book_cl, book_size;
 
 /* the scan */
 static int phase;
-enum { PH_IDLE, PH_START, PH_OPEN, PH_COUNT, PH_PAGE, PH_FIND, PH_WRITE };
+enum { PH_IDLE, PH_START, PH_OPEN, PH_COUNT, PH_PAGE, PH_FIND, PH_WRITE, PH_EXPORT };
 static uint32_t want_top;               /* the view asked for */
 static int tbl_ready;                   /* the id table is built (filter re-use) */
 
@@ -48,6 +49,14 @@ static uint32_t find_id;                /* the id PH_FIND is looking for */
 static uint8_t recbuf[512];             /* the found record, then the one to write */
 static uint32_t recn;
 static int ed_state;            /* LGE_* from log_card.h */
+
+/* export (one file per format, a date range, on the logbook library) */
+static struct fat_stream exp_fs;
+static uint8_t exp_line[512];           /* the parse scratch for one record */
+static uint8_t exp_out[640];            /* one formatted record */
+static int exp_fmt;
+static uint32_t exp_from, exp_to;
+static uint32_t exp_records;
 
 /* the search filter (off = plain browse) */
 static struct log_filter flt;
@@ -92,6 +101,50 @@ static void set_err(const char *what, int r)
     format(snap.err, (int)sizeof snap.err, "%s: %s", what, error_name(r));
     snap.state = LGB_ERROR;
     phase = PH_IDLE;
+}
+
+/* the export file name for a format */
+static const char *export_name(int fmt)
+{
+    switch (fmt) {
+    case SBX_LOGJ_EXPORT_FULL: return LOG_EXP_FULL;
+    case SBX_LOGJ_EXPORT_POTA: return LOG_EXP_POTA;
+    case SBX_LOGJ_EXPORT_WWFF: return LOG_EXP_WWFF;
+    case SBX_LOGJ_EXPORT_SOTA: return LOG_EXP_SOTA;
+    case SBX_LOGJ_EXPORT_TQSL: return LOG_EXP_TQSL;
+    default:                   return 0;
+    }
+}
+
+/* the export's running tally, carried through qso_rslv_feed_stream's emit */
+struct export_ctx {
+    const char *my_call;
+    uint32_t records;
+    int err;
+};
+
+/* a winning, non-deleted record: write it in the chosen format, in range */
+static void export_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    struct export_ctx *c = (struct export_ctx *)user;
+    int k;
+
+    if (c->err)
+        return;
+    k = sbx_logj_export_record(rec, n, exp_fmt, c->my_call ? c->my_call : "",
+                               exp_from, exp_to, exp_line, sizeof exp_line,
+                               exp_out, sizeof exp_out);
+    if (k < 0) {
+        c->err = 1;
+        return;
+    }
+    if (k == 0)
+        return;                         /* out of range, or not in this file */
+    if (fat_stream_add(&exp_fs, exp_out, (uint32_t)k)) {
+        c->err = 1;
+        return;
+    }
+    c->records++;
 }
 
 /* PH_FIND's emit: keep the winning record whose id is the one we want */
@@ -264,6 +317,48 @@ void log_poll(void)
         phase = PH_OPEN;
         break;
     }
+    case PH_EXPORT: {                           /* one file of the chosen format */
+        struct export_ctx c = { kit_launch_arg("call"), 0, 0 };
+        const char *name = export_name(exp_fmt);
+        uint8_t hdr[96];
+        uint32_t dir;
+        int hn, r;
+
+        exp_records = 0;
+        hn = sbx_logj_export_header(exp_fmt, hdr, sizeof hdr);
+        if (hn <= 0 || !name) {
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        memset(&exp_fs, 0, sizeof exp_fs);
+        if (fat_stream_add(&exp_fs, hdr, (uint32_t)hn)) {
+            fat_stream_cancel(&exp_fs);
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        fat_reader_open(&book_rd, book_cl, book_size);     /* read the log while writing */
+        qso_rslv_feed_stream(0, book_fill, book_size, win, WIN_BYTES, slots, nslots,
+                             export_emit, &c);
+        if (c.err) {
+            fat_stream_cancel(&exp_fs);
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        if ((r = sdp_write_dir(SDP_LOGS, 0, 0, &dir)) ||
+            (r = fat_done(fat_stream_end(&exp_fs, dir, name, 0, 0)))) {
+            fat_stream_cancel(&exp_fs);
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        exp_records = c.records;
+        ed_state = LGE_DONE;
+        phase = PH_IDLE;
+        break;
+    }
     default:
         break;
     }
@@ -405,9 +500,32 @@ int log_delete(uint32_t id, uint32_t rev)
     return 0;
 }
 
+/* export the one logbook in @fmt (SBX_LOGJ_EXPORT_*) for dates in [from, to]
+ * (0 = open). One file per format in \SHACKBOX\LOGS; the log is read, never
+ * changed. 0 queued, -1 refused (busy, or the id table is not built yet). */
+int log_export_begin(int fmt, uint32_t from, uint32_t to)
+{
+    if (phase != PH_IDLE || snap.state == LGB_READING || !tbl_ready || !book_size)
+        return -1;
+    if (!export_name(fmt))
+        return -1;
+    exp_fmt = fmt;
+    exp_from = from;
+    exp_to = to;
+    ed_state = LGE_WRITING;
+    phase = PH_EXPORT;
+    return 0;
+}
+
+uint32_t log_export_count(void)
+{
+    return exp_records;
+}
+
 int log_busy(void)
 {
-    return phase == PH_WRITE || phase == PH_FIND || ed_state == LGE_WRITING;
+    return phase == PH_WRITE || phase == PH_FIND || phase == PH_EXPORT ||
+           ed_state == LGE_WRITING;
 }
 
 void log_leaving(void)

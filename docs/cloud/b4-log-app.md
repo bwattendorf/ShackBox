@@ -244,6 +244,43 @@ ARM build and `test_stack_depth` (no `arm-none-eabi-gcc`); a populated
 detail/edit/delete screenshot (the cloud sim cannot build a FAT card, so the
 list is empty and the row cannot be tapped) — that is the laptop's / step 7.
 
+### Export (order step 3) — DONE, pushed
+
+Five upload files, each the one logbook's winning non-deleted contacts in a
+date range, on `crates/logbook`'s `export` module: full ADIF, POTA, WWFF,
+SOTA, and the ADIF the ARRL's TQSL signs. The log is read (streamed), never
+changed.
+
+- `crates/shackbox-ffi/src/logj_if.rs` — new FFI over `logbook::export`:
+  `sbx_logj_export_header(format)` and `sbx_logj_export_record(rec, n,
+  format, my_call, from, to, …)` (parses one record, applies the date range,
+  writes the format; returns bytes / 0 out-of-range-or-skipped / -1).
+  `include/shackbox_logj.h` declares them and the `SBX_LOGJ_EXPORT_*` codes.
+- `apps/log/log_card.c` — `PH_EXPORT`: open a `fat_stream`, write the header,
+  stream the resolver's winning records through `export_emit` (format each,
+  `fat_stream_add`), then `fat_stream_end` to one file per format in
+  `\SHACKBOX\LOGS` (`LOGFULL/POTA/WWFF/SOTA/TQSL.ADI`, `fs/sd_paths.h`). Same
+  read-while-write pattern AWARDS already uses. `log_export_begin(fmt, from,
+  to)`, `log_export_count()`.
+- `apps/log/log_ui.c` — an EXPORT key on the list opens an export view:
+  FORMAT cycles the five, two tappable rows set From/To dates (`ui_entry`
+  digits, 0 = open), EXPORT writes and the footer shows "Exported N". The key
+  row is now five keys, right-aligned.
+- `tests/test_log_export.c` (31 checks, against the library): every format
+  writes a header and a record and reads the record back; the POTA/WWFF/SOTA
+  files carry their reference; the date range leaves a contact out on both
+  ends; an unknown format is refused. `sim/fake_qso.c` stubs the two export
+  symbols so `LOG-sim` links.
+
+STATION_CALLSIGN for a record with none of its own is filled from the launch
+arg `call` when present, else left to the record (as AWARDS does). Tested:
+`test_log_export` 31/0, `test_log_edit` 38/0, `test_log_browse` 15/0,
+`test_log_search` 16/0, `test_menu_tiles` 629/0, `test_sd_paths` 247/0,
+`test_lang` 3525/0, `test_lang_font` 280/0, `test_gui_task` 18/0,
+`test_tx_paths` 70444/0; `LOG-sim` builds, the list (5 keys) and export view
+render in the sim. Not run in the cloud: the ARM build + `test_stack_depth`;
+an export against a real card (the cloud sim has no FAT card) — the laptop's.
+
 ## Not done — the LOG card app (parts 4–6, 7, 8)
 
 Remaining steps. Everything needed to build them efficiently is below.

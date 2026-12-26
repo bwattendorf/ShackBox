@@ -21,10 +21,13 @@
 #define KEY_W  70
 #define KEY_H  UI_POPUP_RETURN_H
 #define KEY_GAP 4
-#define NKEY   4
+#define NKEY   5
 #define EF_PAGE LOG_VIS                 /* edit fields shown at once (reuse the rows) */
 
-enum { VIEW_LIST, VIEW_SEARCH, VIEW_DETAIL, VIEW_EDIT, VIEW_DELASK };
+enum { VIEW_LIST, VIEW_SEARCH, VIEW_DETAIL, VIEW_EDIT, VIEW_DELASK, VIEW_EXPORT };
+
+static const char *FMTNAME[] = { "Full ADIF", "POTA", "WWFF", "SOTA", "TQSL" };
+#define NFMT ((int)(sizeof FMTNAME / sizeof FMTNAME[0]))
 
 static const struct { int id; const char *name; } BANDS[] = {
     { -1, 0 },
@@ -55,6 +58,10 @@ static struct {
     int ef_top;                          /* first edit field shown (0 or EF_PAGE/2) */
     int edit_field;                      /* the field a text entry is editing */
     int need_fields;                     /* redraw the edit field list */
+    int exp_fmt;                         /* the export format (SBX_LOGJ_EXPORT_*) */
+    uint32_t exp_from, exp_to;           /* the export date range (0 = open) */
+    int exp_which;                       /* a date entry: 0 from, 1 to */
+    int need_export;                     /* redraw the export rows */
 } u;
 
 static void set_key(int i, const char *label)
@@ -62,13 +69,16 @@ static void set_key(int i, const char *label)
     lv_label_set_text(u.key_lbl[i], label);
 }
 
+/* show @n keys, right-aligned, and hide the rest */
 static void keys_shown(int n)
 {
     for (int i = 0; i < NKEY; i++) {
-        if (i < n)
+        if (i < n) {
+            lv_obj_set_x(u.key[i], LV_HOR_RES - (n - i) * (KEY_W + KEY_GAP) - 6 + KEY_GAP);
             lv_obj_clear_flag(u.key[i], LV_OBJ_FLAG_HIDDEN);
-        else
+        } else {
             lv_obj_add_flag(u.key[i], LV_OBJ_FLAG_HIDDEN);
+        }
     }
 }
 
@@ -76,11 +86,18 @@ static void refresh_keys(void)
 {
     switch (u.view) {
     case VIEW_LIST:
-        keys_shown(4);
+        keys_shown(5);
         set_key(0, tr_id(STR_LOGBK_OLDER));
         set_key(1, tr_id(STR_LOGBK_NEWER));
         set_key(2, tr_id(STR_LOGBK_FIND));
-        set_key(3, tr_id(STR_LOGBK_EXIT));
+        set_key(3, tr_id(STR_LOGBK_EXPORT));
+        set_key(4, tr_id(STR_LOGBK_EXIT));
+        break;
+    case VIEW_EXPORT:
+        keys_shown(3);
+        set_key(0, tr_id(STR_LOGBK_FORMAT));
+        set_key(1, tr_id(STR_LOGBK_EXPORT));
+        set_key(2, tr_id(STR_LOGBK_BACK));
         break;
     case VIEW_SEARCH:
         keys_shown(4);
@@ -172,11 +189,32 @@ static void fill_edit_fields(void)
         edit_row(i);
 }
 
+/* the export view's three rows: format, from-date, to-date */
+static void fill_export_rows(void)
+{
+    char line[48];
+
+    lv_snprintf(line, sizeof line, "%s: %s", tr_id(STR_LOGBK_FORMAT), FMTNAME[u.exp_fmt]);
+    lv_label_set_text(u.row[0], line);
+    if (u.exp_from)
+        lv_snprintf(line, sizeof line, "%s: %08lu", tr_id(STR_LOGBK_FROM), (unsigned long)u.exp_from);
+    else
+        lv_snprintf(line, sizeof line, "%s: %s", tr_id(STR_LOGBK_FROM), tr_id(STR_LOGBK_ANY));
+    lv_label_set_text(u.row[1], line);
+    if (u.exp_to)
+        lv_snprintf(line, sizeof line, "%s: %08lu", tr_id(STR_LOGBK_TO), (unsigned long)u.exp_to);
+    else
+        lv_snprintf(line, sizeof line, "%s: %s", tr_id(STR_LOGBK_TO), tr_id(STR_LOGBK_ANY));
+    lv_label_set_text(u.row[2], line);
+    for (int i = 3; i < LOG_VIS; i++)
+        lv_label_set_text(u.row[i], "");
+}
+
 static void show_view(void)
 {
     char t[160];
     int list = u.view == VIEW_LIST;
-    int rows_on = list || u.view == VIEW_EDIT;
+    int rows_on = list || u.view == VIEW_EDIT || u.view == VIEW_EXPORT;
 
     if (list)
         lv_obj_clear_flag(u.head, LV_OBJ_FLAG_HIDDEN);
@@ -214,7 +252,26 @@ static void show_view(void)
         fill_edit_fields();
         lv_label_set_text(u.foot, tr_id(STR_LOGBK_LOOK));
     }
+    if (u.view == VIEW_EXPORT) {
+        fill_export_rows();
+        lv_label_set_text(u.foot, "");
+    }
     refresh_keys();
+}
+
+/* a date entry for the export range finished */
+static void export_date_done(const char *text)
+{
+    uint32_t v = 0;
+
+    if (text)
+        for (const char *p = text; *p >= '0' && *p <= '9'; p++)
+            v = v * 10u + (uint32_t)(*p - '0');
+    if (u.exp_which == 0)
+        u.exp_from = v;                  /* 0 (empty) means open */
+    else
+        u.exp_to = v;
+    u.need_export = 1;
 }
 
 /* a text entry finished: apply it to the field and redraw */
@@ -249,6 +306,18 @@ static void on_row(lv_event_t *e)
             open_field(u.ef_top + i);
         return;
     }
+    if (u.view == VIEW_EXPORT) {
+        char cur[12];
+        if (i != 1 && i != 2)                            /* only the two date rows */
+            return;
+        u.exp_which = i - 1;
+        lv_snprintf(cur, sizeof cur, "%08lu",
+                    (unsigned long)(i == 1 ? u.exp_from : u.exp_to));
+        ui_entry_open(tr_id(i == 1 ? STR_LOGBK_FROM : STR_LOGBK_TO),
+                      UI_ENTRY_DIGITS, (i == 1 ? u.exp_from : u.exp_to) ? cur : "",
+                      8, export_date_done);
+        return;
+    }
     if (u.view != VIEW_LIST)
         return;
     log_snap_get(&s);
@@ -274,7 +343,24 @@ static void on_key(lv_event_t *e)
                 if (BANDS[i].id == u.pend.band) { u.bandi = i; break; }
             u.view = VIEW_SEARCH;
             show_view();
-        } else if (k == 3) u.exit();
+        } else if (k == 3) {                             /* EXPORT */
+            u.view = VIEW_EXPORT;
+            show_view();
+        } else if (k == 4) u.exit();
+        break;
+    case VIEW_EXPORT:
+        if (k == 0) {                                    /* FORMAT cycle */
+            u.exp_fmt = (u.exp_fmt + 1) % NFMT;
+            fill_export_rows();
+        } else if (k == 1) {                             /* EXPORT now */
+            if (log_export_begin(u.exp_fmt, u.exp_from, u.exp_to) == 0)
+                lv_label_set_text(u.foot, tr_id(STR_LOGBK_EXPORTING));
+            else
+                lv_label_set_text(u.foot, tr_id(STR_LOGBK_EXP_FAIL));
+        } else if (k == 2) {                             /* BACK */
+            u.view = VIEW_LIST;
+            show_view();
+        }
         break;
     case VIEW_SEARCH:
         if (k == 0) { u.bandi = (u.bandi + 1) % NBANDS; u.pend.band = BANDS[u.bandi].id; show_view(); }
@@ -426,6 +512,19 @@ void log_ui_update(void)
             lv_label_set_text(u.foot, tr_id(STR_LOGBK_WRERR));
         }
     }
+    /* an export finished: show how many contacts it wrote, or that it failed */
+    if (u.view == VIEW_EXPORT) {
+        st = log_edit_status();
+        if (st == LGE_DONE) {
+            log_edit_clear();
+            lv_snprintf(t, sizeof t, "%s: %lu", tr_id(STR_LOGBK_EXPORTED),
+                        (unsigned long)log_export_count());
+            lv_label_set_text(u.foot, t);
+        } else if (st == LGE_FAIL) {
+            log_edit_clear();
+            lv_label_set_text(u.foot, tr_id(STR_LOGBK_EXP_FAIL));
+        }
+    }
 
     if (u.view != u.shown_view) {
         show_view();
@@ -435,6 +534,10 @@ void log_ui_update(void)
     if (u.view == VIEW_EDIT && u.need_fields) {
         u.need_fields = 0;
         fill_edit_fields();
+    }
+    if (u.view == VIEW_EXPORT && u.need_export) {
+        u.need_export = 0;
+        fill_export_rows();
     }
     if (u.view != VIEW_LIST)
         return;

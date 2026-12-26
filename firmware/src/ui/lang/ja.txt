@@ -3304,6 +3304,13 @@ LOGBK_F_SUBMODE=サブモード
 LOGBK_F_PARK=パーク
 LOGBK_F_SUMMIT=サミット
 LOGBK_F_WWFF=WWFF
+LOGBK_EXPORT=書き出し
+LOGBK_FORMAT=形式
+LOGBK_FROM=開始日
+LOGBK_TO=終了日
+LOGBK_EXPORTED=書き出し完了
+LOGBK_EXP_FAIL=書き出し失敗
+LOGBK_EXPORTING=書き出し中...
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ

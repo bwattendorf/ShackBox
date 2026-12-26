@@ -50,6 +50,13 @@ void log_edit_clear(void);              /* leave the editor without saving */
 int log_correct_commit(void);           /* save the draft as a new revision */
 int log_delete(uint32_t id, uint32_t rev);  /* append a deletion record */
 
+/* export the one logbook in a format (SBX_LOGJ_EXPORT_* from shackbox_logj.h)
+ * for a date range; one file per format in \SHACKBOX\LOGS. Watch
+ * log_edit_status() for LGE_DONE/LGE_FAIL; log_export_count() is how many
+ * contacts the file holds. The log is read, never changed. */
+int log_export_begin(int fmt, uint32_t from, uint32_t to);
+uint32_t log_export_count(void);
+
 /* search: set (or clear, @f NULL) the filter and re-list; the page shows only
  * matching contacts. The id table is re-used, so no extra scan of the card. */
 void log_search_set(const struct log_filter *f);

@@ -127,6 +127,24 @@ int sbx_logj_status_parse(const uint8_t *line, uint32_t len, uint32_t *id, uint3
  * confirmation may be trusted from it), else 0. */
 int sbx_logj_file_is_lotw(const uint8_t *data, uint32_t len);
 
+/* Export (the LOG app, on crates/logbook export). A format code: */
+enum {
+    SBX_LOGJ_EXPORT_FULL,   /* plain ADIF 3.1.8, every field */
+    SBX_LOGJ_EXPORT_POTA,
+    SBX_LOGJ_EXPORT_WWFF,
+    SBX_LOGJ_EXPORT_SOTA,
+    SBX_LOGJ_EXPORT_TQSL,   /* what the ARRL's TQSL signs */
+};
+/* Write a format's ADIF header into out. Length, or -1 (unknown/too small). */
+int sbx_logj_export_header(int format, uint8_t *out, uint32_t cap);
+/* Write one record rec[0..n] for format into out, only if its date is in
+ * [from, to] (0 = open). my_call fills STATION_CALLSIGN when empty. line is a
+ * 512+ byte parse scratch. Returns the bytes written, 0 (out of range or not
+ * in this format), or -1 (bad arg / out too small). */
+int sbx_logj_export_record(const uint8_t *rec, uint32_t n, int format,
+                           const char *my_call, uint32_t from, uint32_t to,
+                           uint8_t *line, uint32_t line_cap, uint8_t *out, uint32_t cap);
+
 #ifdef __cplusplus
 }
 #endif

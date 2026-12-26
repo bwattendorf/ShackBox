@@ -124,6 +124,11 @@
 #define CTY_FILE        "CTY.CSV"       /* AWARDS.BIN (SDP_CONFIG): the operator's AD1C Country Files prefix table, read only */
 #define AWARDS_EXPORT   "EXPORT.ADI"    /* AWARDS.BIN (SDP_LOGS): the ADIF export for upload on a PC, rewritten each export; private */
 #define AWARDS_MARK     "AWARDS.CFG"    /* AWARDS.BIN (SDP_LOGS): MARK=<n>, the last contact number exported; private */
+#define LOG_EXP_FULL    "LOGFULL.ADI"   /* LOG.BIN (SDP_LOGS): the full ADIF export of the one logbook, a date range; rewritten each export */
+#define LOG_EXP_POTA    "LOGPOTA.ADI"   /* LOG.BIN (SDP_LOGS): the POTA upload file */
+#define LOG_EXP_WWFF    "LOGWWFF.ADI"   /* LOG.BIN (SDP_LOGS): the WWFF upload file */
+#define LOG_EXP_SOTA    "LOGSOTA.ADI"   /* LOG.BIN (SDP_LOGS): the SOTA upload file */
+#define LOG_EXP_TQSL    "LOGTQSL.ADI"   /* LOG.BIN (SDP_LOGS): the ADIF for the ARRL's TQSL to sign */
 #define EMG_ADIF_FILE   "EMLOG.ADI"     /* emg_card.c: ... the same entries as ADIF, appended; private */
 #define MPAD_FILE       "MPAD.CSV"      /* mpad.c */
 #define DTMF_FILE       "DTMF.CSV"      /* dtmf.c */
