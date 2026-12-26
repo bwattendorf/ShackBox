@@ -3761,7 +3761,13 @@ static void test_job_block(void)
     CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j##n, 4)
     /* a job puts its own fields' checks in place of its line */
     AT_JOB(01);
-    AT_JOB(02);
+    /* job 02 (app/mode_cfg.c) took its line: FT8 slot/tries, WSPR offset */
+    CHECK_EQ((int)offsetof(struct settings, ft8_slot), AT + 4);
+    CHECK_EQ((int)offsetof(struct settings, ft8_cq_tries), AT + 5);
+    CHECK_EQ((int)offsetof(struct settings, wspr_off), AT + 6);
+    CHECK_EQ((int)offsetof(struct settings, pad_j02r), AT + 7);
+    CHECK_EQ((int)(sizeof ((struct settings *)0)->ft8_slot + sizeof ((struct settings *)0)->ft8_cq_tries +
+                   sizeof ((struct settings *)0)->wspr_off + sizeof ((struct settings *)0)->pad_j02r), 4);
     AT_JOB(03);
     AT_JOB(04);
     AT_JOB(05);

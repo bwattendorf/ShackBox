@@ -762,7 +762,12 @@ struct settings {
      * reset) must be the default, and any value harmless. The file ends
      * after the last line in use (settings.c file_size) */
     uint8_t pad_j01[4];                   /* 972..975: job 01 */
-    uint8_t pad_j02[4];                   /* 976..979: job 02 */
+    /* 976..979: job 02 (missing mode settings, app/mode_cfg.c). 0 is every
+     * field's default; an out-of-range byte reads as the default. */
+    uint8_t ft8_slot;                     /* 976: FT8 CQ slot: 0 auto, 1 even, 2 odd */
+    uint8_t ft8_cq_tries;                 /* 977: FT8 CQ tries before giving up: 0 default (5), 1..5 fewer */
+    uint8_t wspr_off;                     /* 978: WSPR TX offset: 0 default 1500 Hz, 1..201 = 1400..1600 Hz */
+    uint8_t pad_j02r;                     /* 979: job 02 reserved (0) */
     uint8_t pad_j03[4];                   /* 980..983: job 03 */
     uint8_t pad_j04[4];                   /* 984..987: job 04 */
     uint8_t pad_j05[4];                   /* 988..991: job 05 */
