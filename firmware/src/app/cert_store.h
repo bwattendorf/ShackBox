@@ -1,0 +1,100 @@
+/* The LOG SEND certificate store on the card (docs/LOGGING_DESIGN.md B5.3):
+ * up to 8 certificates in \SHACKBOX\CONFIG\TQ8, each as two files,
+ *   Cn.CRT  the public fields (call, entity, dates, serial) and the name of
+ *           its location profile -- not secret, so the list shows without
+ *           unlocking;
+ *   Cn.SEA  the private key, sealed under the passphrase (crates/tq8).
+ *
+ * This module is the pure, host-tested policy over that store: the Cn.CRT
+ * record format, which slot a certificate takes (a free one, or the one it
+ * replaces), and the add / replace / remove sequence -- in particular that
+ * the OLD files are overwritten with zeros before a replace writes the new
+ * ones or a remove deletes them (B5.5 Remove/Replace, B5.7). The card I/O
+ * itself is a small vtable the firmware fills with fat.h (cert_store_card.c)
+ * and a test fills with RAM (tests/test_cert_store.c), so the ordering is
+ * checked without a formatted card. Nothing here parses ADIF, keys or tunes.
+ */
+#ifndef CERT_STORE_H
+#define CERT_STORE_H
+
+#include <stdint.h>
+#include "cert_logic.h"         /* struct cert_fields */
+
+#define CERT_SLOTS        8
+#define CERT_SERIAL_MAX   24    /* the certificate serial, as text */
+#define CERT_PROFILE_MAX  16    /* the location-profile name */
+#define CERT_REC_MAX      256   /* a serialized Cn.CRT record fits in this */
+
+/* One certificate's stored public record (its Cn.CRT). */
+struct cert_rec {
+    struct cert_fields f;               /* call, dxcc, the validity and QSO dates, issuer */
+    char serial[CERT_SERIAL_MAX];       /* NUL-ended */
+    char profile[CERT_PROFILE_MAX];     /* the location profile's name, NUL-ended */
+};
+
+/* Serialize @r into @out (at most @cap). Bytes written, or -1 if it will
+ * not fit. The format is our own small text; cert_rec_parse reads it back. */
+int cert_rec_write(const struct cert_rec *r, uint8_t *out, uint32_t cap);
+
+/* Parse a Cn.CRT record from @data (@len). 0 and *@r filled, or -1 if the
+ * record has no call (unusable). Unknown lines are ignored; missing fields
+ * default (dates 0, dxcc -1, profile ""). */
+int cert_rec_parse(const uint8_t *data, uint32_t len, struct cert_rec *r);
+
+/* Which file of a slot. */
+#define CERT_WHICH_CRT 0
+#define CERT_WHICH_SEA 1
+
+/* read_crt result codes (besides a negative card error). */
+#define CERT_IO_OK   0
+#define CERT_IO_NONE 1          /* the slot is empty (no Cn.CRT) */
+
+/* The card I/O the firmware or a test provides. All calls take the slot
+ * 0..CERT_SLOTS-1. A negative return is a card error (E_ code). */
+struct cert_io {
+    /* Read slot's Cn.CRT into @buf: CERT_IO_OK and *@len, CERT_IO_NONE, or
+     * a negative error. */
+    int (*read_crt)(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len);
+    /* Overwrite slot's @which file with zeros (its whole current length)
+     * and then delete it. 0, or a negative error. Deleting an absent file
+     * is 0. This is the "zeros first" secure wipe. */
+    int (*wipe)(void *ctx, int slot, int which);
+    /* Write slot's @which file with @len bytes at @buf. 0, or a negative
+     * error. */
+    int (*put)(void *ctx, int slot, int which, const uint8_t *buf, uint32_t len);
+    void *ctx;
+};
+
+/* List the store: for each slot, @used[slot] = 1 and @recs[slot] filled if
+ * a Cn.CRT is there (and parses), else @used[slot] = 0. Returns the number
+ * present, or -1 on a card error (then *@err is the slot that failed). */
+int cert_store_list(const struct cert_io *io, struct cert_rec recs[CERT_SLOTS],
+                    int used[CERT_SLOTS], int *err);
+
+/* The slot whose certificate has @call (upper-case, NUL-ended) and @dxcc,
+ * or -1 if none; -2 on a card error. */
+int cert_store_find(const struct cert_io *io, const char *call, int32_t dxcc);
+
+/* A free slot (0..CERT_SLOTS-1), or -1 if the store is full; -2 on a card
+ * error. */
+int cert_store_free_slot(const struct cert_io *io);
+
+/* add_result codes (negative; a success returns the slot 0..7). */
+#define CERT_ADD_FULL  -1      /* no free slot and nothing to replace */
+#define CERT_ADD_IO    -2      /* a card error partway (see the log) */
+
+/* Add or replace a certificate. If a slot already holds @r's call and
+ * entity, that slot is REPLACED: its old Cn.SEA then Cn.CRT are wiped
+ * (zeros, then deleted) before the new files are written. Otherwise a free
+ * slot is taken. The new Cn.SEA (@sealed, @sealed_len) is written first,
+ * then the new Cn.CRT, so an interrupted add never leaves a listable
+ * certificate with no key. Returns the slot used (>= 0), or CERT_ADD_FULL /
+ * CERT_ADD_IO. */
+int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
+                   const uint8_t *sealed, uint32_t sealed_len);
+
+/* Remove the certificate in @slot: its Cn.SEA (the key) then its Cn.CRT are
+ * wiped (zeros, then deleted). 0, or a negative card error. */
+int cert_store_remove(const struct cert_io *io, int slot);
+
+#endif /* CERT_STORE_H */

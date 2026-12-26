@@ -742,6 +742,9 @@ export TEST_SRC_cert_logic := app/cert_logic.c -I../../crates/shackbox-ffi/inclu
 # test_cert_flow: the CERTIFICATES flow (confirm checks, list rows, renewal note)
 TESTS += cert_flow
 export TEST_SRC_cert_flow := app/cert_flow.c app/cert_logic.c
+# test_cert_store: the on-card certificate store policy (add, replace, remove)
+TESTS += cert_store
+export TEST_SRC_cert_store := app/cert_store.c
 # test_log_merge: resolving the one logbook's revisions for a counting reader
 TESTS += log_merge
 export TEST_SRC_log_merge := app/log_merge.c
