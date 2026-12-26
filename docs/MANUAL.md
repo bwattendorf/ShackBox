@@ -3892,6 +3892,14 @@ contact:
 The card is also reachable from the USB console (`qso offer`) for testing.
 Logging never keys or tunes the radio.
 
+**The time a contact is logged** is the time you pressed LOG, not the time
+you left the app. A card app (the CW skimmer and the other card modes) has
+no clock of its own that the logbook trusts, so it records how long ago each
+contact was made and ShackBox stamps it from the radio's own UTC when it
+saves. If the radio has no time (no GPS fix and no network time), the
+contact is logged without a date and the logbook marks it "check time" for
+you to confirm later; it is never given a made-up time.
+
 Importing another log: drop an ADIF file (your own logger's export, or a
 LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it
 (the LOG page comes in a later release). A contact that matches one already
