@@ -3401,6 +3401,19 @@ static void guard_alone(void)
     tx_guard_cp_left();
     tx_guard_cp_drop();
     CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_RX_ONLY);
+    c.rx_only = 0;                      /* a page's leaving refused, then an app on the channel by itself
+                                           (cp_kit.c): SIMPLEX there is talk around again, not the VFO's */
+    tx_guard_cp_put(&c);
+    tx_guard_cp_sends(c.id);
+    tx_guard_cp_around(1);
+    CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_OK);
+    tx_guard_cp_leave();
+    CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_WAIT);
+    tx_guard_cp_tuned(8, c.mode);
+    CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_NOT);
+    tx_guard_cp_put(&c);
+    CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_OK);
+    tx_guard_cp_around(0);
 
     fresh();
     radio_cp_hand = 1;                  /* a change before the pick, not taken yet: not the channel's */
@@ -3669,6 +3682,89 @@ static void pick_in_key_up(void)
     CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
 }
 
+/* a page's way home to a D-STAR channel: on its frequency, its mode refused
+ * and nowhere to go back to: its rules, and receive only; nothing changed by
+ * hand there makes it transmit */
+static void home_mode_refused(void)
+{
+    struct sbx_cp_channel dv = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+    struct settings me = mine();
+    struct tx_guard_cp_ch g;
+
+    dv.ch = 25;
+    pick_c(&dv);
+    cp_tune_from(&gap_from);
+    tune(MHZ(28.4), RADIO_CW);
+    CHECK_EQ(cp_tune_home(&gap_from, MHZ(145.61), RADIO_FM), 1);
+    radio_turn();
+    CHECK_EQ(radio.hz, MHZ(145.61));
+    CHECK_EQ(radio.mode, RADIO_FM);
+    can_set = 0;
+    CHECK_EQ(cp_tune_home_poll(), CPT_HOME_BACK);
+    radio_turn();
+    CHECK_EQ(radio.mode, RADIO_FM);
+    CHECK_EQ(tx_guard_cp_on(&g), 1);
+    for (int i = 0; i < 3; i++) {
+        for (int src = 0; src < TXG_SRC_N; src++)
+            CHECK(key_src(src) != TXG_OK);
+        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+        radio_cp_hand = 1;                      /* a tone, a width: its own from then on, receive only stays */
+        radio_turn();
+    }
+    can_set = 1;
+    tune(MHZ(146.52), RADIO_FM);
+    CHECK(tx_guard_cp_vfo());
+    CHECK(all_is(&me));
+}
+
+/* the mode named by hand on a pick's own frequency is that pick's alone:
+ * the next pick there, its mode refused, is not carried out by it */
+static void named_for_one_pick(void)
+{
+    struct sbx_cp_channel a = made(MHZ(145.61), MHZ(145.61), RADIO_FM), dv = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+    struct settings me = mine(), on;
+
+    a.ch = 26;
+    dv.ch = 25;
+    CHECK_EQ(cp_tune(&a, 0), 0);
+    tune(MHZ(145.61), RADIO_USB);               /* before the radio's turn: on the channel, the mode by hand */
+    CHECK_EQ(radio.mode, RADIO_USB);
+    CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->ch : 0, 26);
+    CHECK_EQ(key_up(), TXG_OK);
+    on = force_of(&saved);
+    CHECK_EQ(cp_tune(&dv, 0), 0);
+    can_set = 0;
+    radio_turn();
+    can_set = 1;
+    CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->ch : 0, 26);
+    CHECK(all_is(&on));
+    tune(MHZ(146.52), RADIO_FM);
+    CHECK(all_is(&me));
+}
+
+/* a pick on the frequency the radio is on, and right after it a mode by
+ * name for another frequency, refused: the pick was not carried out, and
+ * that mode not one chosen on the channel */
+static void named_for_elsewhere(void)
+{
+    struct sbx_cp_channel dv = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+    struct settings me;
+
+    mine();
+    tune(MHZ(145.61), RADIO_USB);
+    me = force_of(&saved);
+    CHECK_EQ(cp_tune(&dv, 0), 0);
+    can_set = 0;
+    tune(MHZ(147.5), RADIO_USB);
+    can_set = 1;
+    CHECK_EQ(radio.hz, MHZ(145.61));
+    radio_turn();
+    CHECK(tx_guard_cp_vfo());
+    CHECK(!cp_tune_channel());
+    CHECK(all_is(&me));
+    tune(MHZ(146.52), RADIO_FM);
+}
+
 /* the GUI task in the middle of the radio task's question what a DV key-up
  * sends: a setting changed, and the TX mark asking the same (radio.c
  * radio_tx_possible). Each has the answer of what it read */
@@ -3755,6 +3851,9 @@ int main(void)
     own_width();
     pick_in_key_up();
     two_ask();
+    home_mode_refused();
+    named_for_one_pick();
+    named_for_elsewhere();
     CHECK_EQ(sets, 0);                          /* settings_update only, throughout */
     sbx_cp_done(mem);
     guard_alone();

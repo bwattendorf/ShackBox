@@ -1289,12 +1289,17 @@ static void why_not(void)
     hotspot_link(1);
     CHECK(wait_linked(2, 5000));
     run(1500);                          /* the finder's turn: in DMR or YSF */
+    for (int i = 0; i < 400 && !(radio.mode == RADIO_DMR && hs_tune_owned(&lent->tune)); i++)
+        run(20);                        /* in DMR: a call for YSF would first take the radio there (air_begin) */
+    CHECK_EQ(radio.mode, RADIO_DMR);
     k0 = R.keyups;
     a0 = (int)lent->air.calls;
     CHECK(net_call(0, HSN_DMR, 900, 0x6001));
-    run(700);
+    for (int i = 0; i < 100 && lent->air.calls == a0; i++) {
+        run(10);
+        CHECK_EQ(lent->wait.on, 0);     /* the receiver never asked to go there */
+    }
     CHECK_EQ(R.keyups, k0);
-    CHECK_EQ(lent->wait.on, 0);
     CHECK_EQ(lent->air.calls, a0 + 1);  /* refused at once, not after the wait for the mode */
     CHECK_EQ(lent->air.why, HSA_NO_ID);
     run(400);
