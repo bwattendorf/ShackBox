@@ -1002,7 +1002,7 @@ export TEST_SRC_kit_station := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) 
 STN_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_cp_person_by_call' && echo $(SBX_MODES_HOST_LIB)))
 TESTS += stn_card
 export TEST_SRC_stn_card := $(if $(STN_HOST_LIB),app/stn_look.c app/stn_cp.c app/maiden.c app/prefix.c app/prefix_tab.c \
-    app/prefix_name.c app/hs_pos.c app/hs_core.c app/world_st.c app/timeset.c -DSTN_CODEPLUG \
+    app/prefix_name.c app/hs_pos.c app/hs_core.c app/world_st.c app/timeset.c app/qso_resolve.c -DSTN_CODEPLUG \
     -DSTN_GOLDEN="$(abspath ../../crates/codeplug/tests/golden/own.bin)" -DSTN_BIG_DIR="$(abspath $(OUT)/test)" \
     -Itests/stn_cp -I../../crates/shackbox-ffi/include $(STN_HOST_LIB) -lpthread -ldl,-DSTN_NO_LIB)
 # test_lookup_view: the LOOKUP popup's lines from the card's cache, on the
