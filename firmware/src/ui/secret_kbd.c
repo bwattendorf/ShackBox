@@ -1,4 +1,6 @@
 /* The password's keys (secret_kbd.h). The gui task; ui_private() any. */
+#include "FreeRTOS.h"
+#include "task.h"
 #include "secret_kbd.h"
 #include "lang.h"
 #include "lib.h"
@@ -39,7 +41,7 @@ static int popup;                       /* the one all this is of (ui_popup_id) 
 static uint8_t in_sight;                /* SHOW held */
 static uint8_t ent_closing;             /* ENT is closing it: @done still needs the text */
 static volatile uint8_t is_open, was_open;
-static volatile uint32_t closed_at;
+static volatile TickType_t closed_at;   /* the RTOS's ticks, not LVGL's: ui_private() is asked in the remote task */
 
 static void wipe(void)
 {
@@ -55,7 +57,7 @@ int ui_secret_kbd_now(void)
 
 int ui_private(void)
 {
-    return is_open || (was_open && lv_tick_elaps(closed_at) < DRAWN_MS);
+    return is_open || (was_open && xTaskGetTickCount() - closed_at < pdMS_TO_TICKS(DRAWN_MS));
 }
 
 static void show(void)
@@ -100,7 +102,7 @@ static void closed(void)
         return;                         /* an older one, shut under it */
     if (!ent_closing)                   /* on ENT press() does it, after @done */
         wipe();
-    closed_at = lv_tick_get();
+    closed_at = xTaskGetTickCount();
     was_open = 1;
     is_open = in_sight = 0;
     done_cb = 0;

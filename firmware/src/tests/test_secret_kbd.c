@@ -56,6 +56,7 @@ static void reset(void)
     memset(got, 0, sizeof got);
     got_n = follow = 0;
     stub_tick += 1000;
+    host_rtos_ticks += pdMS_TO_TICKS(1000);
     CHECK(!ui_secret_kbd_now() && !ui_private());
 }
 
@@ -80,7 +81,9 @@ int main(void)
     CHECK(clean());
     CHECK(!ui_secret_kbd_now());
     CHECK(ui_private());                /* until it is drawn over */
-    stub_tick += DRAWN_MS;
+    host_rtos_ticks += pdMS_TO_TICKS(DRAWN_MS) - 1;
+    CHECK(ui_private());
+    host_rtos_ticks++;
     CHECK(!ui_private());
     reset();
 
