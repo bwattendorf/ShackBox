@@ -171,6 +171,7 @@ enum str_id {
     STR_MENU_TX_BAND_PLAN,
     STR_MENU_RDS,
     STR_MENU_FT8_IN_BACKGROUND,
+    STR_MENU_LOG_FT8_NO_ASK,
     STR_MENU_MODE_LABELS_ON_SCOPE,
     STR_MENU_SSB_FILTER_SHAPE,
     STR_MENU_CW_FILTER_SHAPE,
@@ -3302,7 +3303,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2410
+#define STR_N_BASE 2411
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3471,6 +3472,7 @@ enum str_id {
 #define STR_MENU_TX_BAND_PLAN_EN "TX Band Plan"
 #define STR_MENU_RDS_EN "RDS"
 #define STR_MENU_FT8_IN_BACKGROUND_EN "FT8 in Background"
+#define STR_MENU_LOG_FT8_NO_ASK_EN "Log FT8 without asking"
 #define STR_MENU_MODE_LABELS_ON_SCOPE_EN "Mode Labels on Scope"
 #define STR_MENU_SSB_FILTER_SHAPE_EN "SSB Filter Shape"
 #define STR_MENU_CW_FILTER_SHAPE_EN "CW Filter Shape"
@@ -6765,6 +6767,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_TX_BAND_PLAN",
     "MENU_RDS",
     "MENU_FT8_IN_BACKGROUND",
+    "MENU_LOG_FT8_NO_ASK",
     "MENU_MODE_LABELS_ON_SCOPE",
     "MENU_SSB_FILTER_SHAPE",
     "MENU_CW_FILTER_SHAPE",
