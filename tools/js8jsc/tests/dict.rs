@@ -135,3 +135,93 @@ fn js8cores_dictionary_round_trips() {
     }
     assert!(checked > 29_000);
 }
+
+/// A reader that counts: how many reads and bytes a use of the dictionary
+/// costs (why the radio keeps it in RAM instead of asking the card).
+struct Counted<'a> {
+    file: &'a [u8],
+    reads: &'a std::cell::Cell<u32>,
+    sectors: &'a std::cell::RefCell<std::collections::BTreeSet<u32>>,
+}
+
+impl jsc::BlockRead for Counted<'_> {
+    fn read(&mut self, offset: u32, buf: &mut [u8]) -> bool {
+        self.reads.set(self.reads.get() + 1);
+        for b in offset / 512..=(offset + buf.len() as u32 - 1) / 512 {
+            self.sectors.borrow_mut().insert(b);
+        }
+        let mut f = self.file;
+        f.read(offset, buf)
+    }
+}
+
+/// Prints what docs/JS8.md quotes: `cargo test --release -p js8jsc --
+/// --ignored --nocapture reads_per`.
+#[test]
+#[ignore = "needs the JSC dictionary file (JS8_JSC)"]
+fn reads_per_line_and_per_message() {
+    use js8::message::{build_frames, unpack, Message, Outgoing};
+    let p = std::env::var("JS8_JSC").expect("set JS8_JSC to the JS8JSC.BIN written by js8jsc");
+    let file = std::fs::read(p).expect("read JS8_JSC");
+    let reads = std::cell::Cell::new(0);
+    let sectors = std::cell::RefCell::new(std::collections::BTreeSet::new());
+    let open = || {
+        Dict::open(Counted {
+            file: &file,
+            reads: &reads,
+            sectors: &sectors,
+        })
+        .expect("a dictionary")
+    };
+    for (text, sub) in [
+        ("HELLO FROM THE BENCH", js8::Submode::Normal),
+        ("HELLO FROM THE BENCH", js8::Submode::Fast),
+        (
+            "THANKS FOR THE REPORT WX HERE IS SUNNY 73",
+            js8::Submode::Fast,
+        ),
+        ("QZJXQZJXQZJX", js8::Submode::Fast),
+    ] {
+        let mut frames = [js8::code::Frame::default(); 16];
+        reads.set(0);
+        sectors.borrow_mut().clear();
+        let t0 = std::time::Instant::now();
+        let n = build_frames(
+            &Outgoing {
+                mycall: b"W1BAW",
+                mygrid: b"JJ00",
+                selected: b"",
+                text: text.as_bytes(),
+                force_identify: false,
+                force_data: false,
+                sub,
+            },
+            Some(&mut open()),
+            &mut frames,
+        )
+        .expect("sent");
+        println!(
+            "send {text:?} {sub:?}: {n} frame(s), {} reads in {} sectors, {:?}",
+            reads.get(),
+            sectors.borrow().len(),
+            t0.elapsed()
+        );
+        assert!(reads.get() > 500, "far too many for a card read each");
+        let mut back = String::new();
+        for f in &frames[..n] {
+            reads.set(0);
+            sectors.borrow_mut().clear();
+            let m = unpack(f, Some(&mut open()));
+            if let Some(Message::Text { text: t, .. }) = &m {
+                back += t.as_str();
+            }
+            println!(
+                "  read back {m:?}: {} reads in {} sectors",
+                reads.get(),
+                sectors.borrow().len()
+            );
+            assert!(reads.get() < 100);
+        }
+        assert_eq!(back.trim_end(), text);
+    }
+}

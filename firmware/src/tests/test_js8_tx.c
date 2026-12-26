@@ -9,7 +9,12 @@
  * (SBX_MODES_HOST_LIB) its own frames and tones, the page's submode table
  * checked against the library's, and the frequency samples made audio and
  * read back by our JS8 receiver, frame for frame; without, a stand-in
- * (JS8_FAKE_LIB) for all but those checks. The bench lock is opened here,
+ * (JS8_FAKE_LIB) for all but those checks. The dictionary (js8_dict.h; here
+ * a small one of our own, js8_mini.h): text in every speed with it, refused
+ * in Fast without it, one packing for a whole message whenever it is
+ * loaded, and nothing sent when a read of it fails. A message the library
+ * refuses keys nothing: it is made once, off the air (js8_tx_check, the
+ * app's own task), before its first frame may be asked for. The bench lock is opened here,
  * in this test's own process only. Fixture: W1BAW, ocean grid JJ00. */
 #include <math.h>
 #include <stdio.h>
@@ -22,6 +27,8 @@
 #include "tx_guard.h"
 #include "modes.h"
 #include "shackbox_js8.h"
+#include "js8_dict.h"
+#include "js8_mini.h"
 
 struct radio_state radio;
 struct radio_tx_state radio_tx;
@@ -56,13 +63,37 @@ void gps_grid(char *out) { out[0] = 0; }
 static struct settings set;
 void settings_get(struct settings *s) { *s = set; }
 
+/* js8_dict.c's part: the small dictionary, its reads counted and made to fail */
+static uint8_t mini[1000];
+static uint32_t mini_n;
+static int dict_ready, dict_reads, dict_fail_at = -1;
+
+int js8_dict_ready(void) { return dict_ready; }
+
+int js8_dict_read(void *ctx, uint32_t offset, uint8_t *buf, uint32_t len)
+{
+    (void)ctx;
+    if (dict_fail_at >= 0 && dict_reads >= dict_fail_at)
+        return -1;
+    dict_reads++;
+    if (offset > mini_n || len > mini_n - offset)
+        return -1;
+    memcpy(buf, mini + offset, len);
+    return 0;
+}
+
 #ifdef JS8_FAKE_LIB
-/* the stand-in: two frames, tones counting up */
+/* the stand-in: two frames, tones counting up; Fast's text (all but the
+   heartbeat) only through the dictionary, a failed read refused */
 int sbx_js8_frames(const char *mycall, const char *grid, const char *to, const char *text, int submode,
                    int flags, sbx_js8_read_fn read, void *ctx, char *frames, uint8_t *types, int max)
 {
-    (void)mycall, (void)grid, (void)to, (void)flags, (void)read, (void)ctx;
+    (void)mycall, (void)grid, (void)to, (void)flags;
+    uint8_t head[32];
+
     if (!text || !text[0] || submode < 0 || submode > 4 || max < 2)
+        return -1;
+    if (read ? read(ctx, 0, head, sizeof head) != 0 : submode == 1 && text[0] != 'H')
         return -1;
     memcpy(frames, "AAAAAAAAAAAA", 13);
     memcpy(frames + 13, "BBBBBBBBBBBB", 13);
@@ -332,6 +363,11 @@ static void message(int sub)
     utc = SLOT0 + s->start_ms - 1;
     js8_tx_poll();
     CHECK_EQ(asks, 0);                  /* nor before its start into the slot */
+    utc++;
+    js8_tx_poll();
+    CHECK_EQ(asks, 0);                  /* nor before the message has been made once */
+    CHECK_EQ(js8_tx_busy(), 1);
+    js8_tx_check();
     for (int f = 0; f < nf; f++) {
         long n;
         int32_t at = SLOT0 + f * slot_ms + s->start_ms;
@@ -371,12 +407,159 @@ static void message(int sub)
     printf("%s: \"%s\" as %d frame(s), each slot at +%d ms\n", s->name, text, nf, s->start_ms);
 }
 
+/* a text of the small dictionary's words in submode @sub, sent to its end:
+   the frames that came out, or -1 the library refused it (nothing out).
+   @late: the dictionary loaded only after the line's OK. @fail_at: the
+   dictionary's read that fails, -1 none, while the message is made before
+   it is keyed, or with @keyed only once it is on the air */
+static int text_made(int sub, int have, int late, int fail_at, int keyed, char frames[][13], int nf,
+                     const uint8_t *types)
+{
+    const struct js8_sub *s = &js8_subs[sub];
+    int f = 0;
+
+    reset();
+    dict_ready = have;
+    CHECK_EQ(gen_tx_unlock(GEN_TX_JS8, 1, 1), 0);
+    CHECK_EQ(js8_tx_send("world world hello", sub, 1500, HZ_20, RADIO_USB), TXG_OK);
+    CHECK_EQ(js8_tx_near(), 1);         /* the dictionary's file left alone from now */
+    if (late)
+        dict_ready = 1;
+    dict_reads = 0;
+    dict_fail_at = keyed ? -1 : fail_at;
+    js8_tx_check();
+    dict_reads = 0;
+    dict_fail_at = keyed ? fail_at : -1;
+    for (; js8_tx_busy() && f < JS8_TX_FRAMES; f++) {
+        uint8_t want[SBX_JS8_SYMBOLS], got[SBX_JS8_SYMBOLS];
+        long n;
+
+        utc = SLOT0 + f * s->slot_s * 1000 + s->start_ms + 20;
+        tx_guard_clock((uint32_t)(f * s->slot_s * 1000 + 1000));
+        js8_tx_poll();
+        if (js8_tx_refused()) {         /* refused before it was keyed: nothing asked, not a block out */
+            CHECK_EQ(asks, 0);
+            CHECK_EQ(gen_tx_state(), GEN_TX_IDLE);
+            CHECK_EQ(radio_tx_digital, 0);
+            CHECK_EQ(js8_tx_busy(), 0);
+            CHECK_EQ(gen_tx_armed(GEN_TX_JS8), 0);
+            CHECK_EQ(js8_tx_near(), 0);
+            CHECK_EQ(keyed, 0);
+            return -1;
+        }
+        CHECK_EQ(asks, f + 1);
+        n = run_out();
+        js8_tx_poll();
+        if (js8_tx_refused()) {
+            CHECK_EQ(keyed, 1);         /* what the first making can tell never gets this far */
+            CHECK_EQ(n, 0);             /* no tone of it */
+            CHECK_EQ(js8_tx_busy(), 0);
+            CHECK_EQ(gen_tx_armed(GEN_TX_JS8), 0);
+            CHECK_EQ(js8_tx_near(), 0);
+            return -1;
+        }
+        CHECK(f < nf);
+        if (f >= nf)
+            break;
+        CHECK_EQ(tones_of(sub, 1500, n, got), 0);
+        CHECK_EQ(sbx_js8_tones(s->lib, frames[f], types[f], want), 0);
+        CHECK(memcmp(got, want, sizeof want) == 0);
+    }
+    CHECK_EQ(js8_tx_busy(), 0);
+    return f;
+}
+
+static int text_out(int sub, int have, int late, char frames[][13], int nf, const uint8_t *types)
+{
+    return text_made(sub, have, late, -1, 0, frames, nf, types);
+}
+
+static void dictionary(void)
+{
+    static char with[JS8_TX_FRAMES][13], without[JS8_TX_FRAMES][13];
+    uint8_t tw[JS8_TX_FRAMES], to[JS8_TX_FRAMES];
+    const char *text = "WORLD WORLD HELLO";
+    int nw, no, all;
+
+    mini_n = js8_mini(mini);
+    /* Fast: no text without it (as before), text with it */
+    CHECK_EQ(sbx_js8_frames("W1BAW", "JJ00", "", text, SBX_JS8_FAST, 0, 0, 0, without[0], to, JS8_TX_FRAMES), -1);
+    CHECK_EQ(text_out(1, 0, 0, without, 0, to), -1);
+    for (int sub = 1; sub < JS8_SUBS; sub++) {
+        dict_reads = 0;
+        nw = sbx_js8_frames("W1BAW", "JJ00", "", text, js8_subs[sub].lib, 0, js8_dict_read, 0, with[0], tw,
+                            JS8_TX_FRAMES);
+        all = dict_reads;
+        CHECK(nw >= 1 && all >= 1);
+        CHECK_EQ(text_out(sub, 1, 0, with, nw, tw), nw);
+        /* loaded after the OK: this message as it was at the OK */
+        if (sub == 1)
+            CHECK_EQ(text_out(sub, 0, 1, with, 0, tw), -1);
+        /* any read failing: nothing of it sent */
+        for (int k = 0; k < all; k += all > 40 ? 7 : 1) {
+            CHECK_EQ(text_made(sub, 1, 0, k, 0, with, 0, tw), -1);
+            CHECK_EQ(text_made(sub, 1, 0, k, 1, with, 0, tw), -1);
+            dict_fail_at = -1;
+        }
+    }
+    /* Normal: Huffman without it, whole, also when it is loaded in between */
+    no = sbx_js8_frames("W1BAW", "JJ00", "", text, SBX_JS8_NORMAL, 0, 0, 0, without[0], to, JS8_TX_FRAMES);
+    nw = sbx_js8_frames("W1BAW", "JJ00", "", text, SBX_JS8_NORMAL, 0, js8_dict_read, 0, with[0], tw, JS8_TX_FRAMES);
+    CHECK(no >= 2 && nw >= 1);
+#ifndef JS8_FAKE_LIB
+    CHECK(strcmp(with[0], without[0]) != 0);    /* the packings differ */
+#endif
+    CHECK_EQ(text_out(0, 0, 0, without, no, to), no);
+    CHECK_EQ(text_out(0, 0, 1, without, no, to), no);
+    CHECK_EQ(text_out(0, 1, 0, with, nw, tw), nw);
+    CHECK_EQ(text_made(0, 1, 0, 0, 0, with, 0, tw), -1);        /* not Huffman instead */
+    CHECK_EQ(text_made(0, 1, 0, 0, 1, with, 0, tw), -1);
+    dict_fail_at = -1;
+    dict_ready = 0;
+    printf("text with the dictionary: %d frame(s) in Normal (%d without)\n", nw, no);
+}
+
+/* the answer about one message is never another's: stopped while its answer
+   is out, the next one waits for its own */
+static void own_answer(void)
+{
+    mini_n = js8_mini(mini);
+    dict_fail_at = -1;
+    dict_ready = 0;
+    reset();
+    CHECK_EQ(gen_tx_unlock(GEN_TX_JS8, 1, 1), 0);
+    CHECK_EQ(js8_tx_send("HEARTBEAT", 1, 1500, HZ_20, RADIO_USB), TXG_OK);
+    js8_tx_check();                     /* this one can be sent */
+    js8_tx_stop();
+    js8_tx_poll();
+    CHECK_EQ(js8_tx_busy(), 0);
+    CHECK_EQ(js8_tx_send("WORLD WORLD HELLO", 1, 1500, HZ_20, RADIO_USB), TXG_OK);  /* Fast, no dictionary: not */
+    utc = SLOT0 + 210;
+    js8_tx_poll();
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(js8_tx_refused(), 0);      /* not known yet */
+    js8_tx_check();
+    js8_tx_poll();
+    CHECK_EQ(asks, 0);
+    CHECK_EQ(js8_tx_refused(), 1);
+    CHECK_EQ(js8_tx_busy(), 0);
+    CHECK_EQ(js8_tx_send("HEARTBEAT", 1, 1500, HZ_20, RADIO_USB), TXG_OK);
+    CHECK_EQ(js8_tx_refused(), 0);
+    js8_tx_poll();
+    CHECK_EQ(asks, 0);
+    js8_tx_check();
+    js8_tx_poll();                      /* the same slot, still inside its start */
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(js8_tx_near(), 1);
+}
+
 static void ending(void)
 {
     /* STOP while a frame is on the air: the message ends */
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_JS8, 1, 1), 0);
     CHECK_EQ(js8_tx_send("HELLO FROM THE BENCH", 0, 1500, HZ_20, RADIO_USB), TXG_OK);
+    js8_tx_check();
     utc = SLOT0 + 510;
     js8_tx_poll();
     CHECK_EQ(asks, 1);
@@ -397,6 +580,7 @@ static void ending(void)
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_JS8, 1, 1), 0);
     CHECK_EQ(js8_tx_send("HEARTBEAT", 1, 1500, HZ_20, RADIO_USB), TXG_OK);
+    js8_tx_check();
     tx_guard_set_enabled(0);
     utc = SLOT0 + 210;
     js8_tx_poll();
@@ -416,6 +600,7 @@ static void ending(void)
     reset();
     CHECK_EQ(gen_tx_unlock(GEN_TX_JS8, 1, 1), 0);
     CHECK_EQ(js8_tx_send("HEARTBEAT", 1, 1500, HZ_20, RADIO_USB), TXG_OK);
+    js8_tx_check();
     CHECK_EQ(gen_tx_unlock(GEN_TX_JS8, 0, 0), 0);
     utc = SLOT0 + 210;
     js8_tx_poll();
@@ -447,6 +632,8 @@ int main(void)
     refusals();
     for (int sub = 0; sub < JS8_SUBS; sub++)
         message(sub);
+    dictionary();
+    own_answer();
     ending();
     return check_done("test_js8_tx");
 }

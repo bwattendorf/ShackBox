@@ -6,8 +6,19 @@ submode timings, CRC-12, varicode and message tables, the JSC code and the
 message rules (see docs/PROVENANCE.md for each). JS8Core's licence follows.
 Its NOTICE also reads "Copyright (c) 2026 Kelly-Shane Fuller and
 contributors", and asks that third-party rights in its protocol data (the
-JSC dictionary above all) be reviewed before release; this crate does not
-contain the dictionary (tools/js8jsc writes it from a JS8Core checkout).
+JSC dictionary above all) be reviewed before release.
+
+This crate does not contain the dictionary. A ShackBox release may carry
+it as a card file of its own, IC-705/JS8JSC.BIN, written by tools/js8jsc
+from src/protocol/jsc_map.cpp.inc of the same commit (SHA-256
+174fe64bbdbcad5303ff48b644c06b9e9c1ff42acbbf1d09a1cb2d485535a667).
+JS8Core's docs/protocol-data-provenance.md says its source "was
+JS8Call/Jordan Sherer's JSC material. It is relicensed MIT for this
+library": the licence below covers the file by that statement. The review
+its NOTICE asks for has not been done; the JS8Call team was asked on
+2026-12-24 and no maintainer has answered yet. The file is taken out of
+ShackBox if they object. JS8 works without it: delete it from the card to
+be without it (docs/JS8.md).
 
 MIT License
 

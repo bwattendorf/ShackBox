@@ -1,12 +1,14 @@
 /* The JS8 screen: see js8_ui.h */
 #include <string.h>
 #include "gen_tx.h"
+#include "js8_dict.h"
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "js8_ui.h"
 #include "lib.h"
 #include "radio.h"
 #include "stn_touch.h"
+#include "theme.h"
 #include "tx_guard.h"
 #include "kit_qso.h"
 
@@ -188,6 +190,7 @@ void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_label_set_text(log_l, "LOG");
     lv_obj_center(log_l);
     lv_obj_add_event_cb(log, on_log, LV_EVENT_CLICKED, 0);
+    kit_qso_set_busy(js8_tx_busy);      /* never over STOP while a message waits or is sent */
     box = lv_obj_create(root);
     lv_obj_set_size(box, W - 12, LIST_H);
     lv_obj_set_pos(box, 6, top + LIST_Y - 10);
@@ -199,7 +202,7 @@ void js8_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     lv_obj_set_width(o.list, W - 24);
     lv_obj_align(o.list, LV_ALIGN_BOTTOM_LEFT, 0, 0);
     stn_touch_text(o.list);             /* a call in the messages tapped: its station's page */
-    o.status = text(root, &lv_font_montserrat_14, 0x8890A0, 10, top + LIST_Y - 10 + LIST_H + 2);
+    o.status = text(root, &ui_font_semi_14, 0x8890A0, 10, top + LIST_Y - 10 + LIST_H + 2);  /* LANG.FNT's letters too */
     o.note = text(root, &lv_font_montserrat_14, 0xFFD060, 10, top + LIST_Y - 10 + LIST_H + 18);
     lv_obj_set_width(o.note, W - 20);
     for (int k = 0; k < K_N; k++) {
@@ -249,12 +252,13 @@ void js8_ui_update(void)
     struct js8_rx_status s;
     const struct js8_sub *m = &js8_subs[sub_i];
     uint32_t seq;
-    char t[96];
+    char t[96], dict[40];
 
     js8_tx_poll();                      /* the next frame at its slot; over after the last */
     if (!o.root)
         return;
     js8_rx_status(&s);
+    js8_dict_text(dict, sizeof dict);
     seq = js8_rx_seq();
     if (seq != o.seq) {
         o.seq = seq;
@@ -278,10 +282,10 @@ void js8_ui_update(void)
     else if (!s.on)
         lv_snprintf(t, sizeof t, "Starting the receiver");
     else if (s.no_time)
-        lv_snprintf(t, sizeof t, "Waiting for UTC time (the GPS's): slots need it");
+        lv_snprintf(t, sizeof t, "Waiting for UTC time (the GPS's); %s", dict);
     else
-        lv_snprintf(t, sizeof t, "Listening: %u slots, %d frames last (no JSC dictionary)", (unsigned)s.slots,
-                    s.last_n < 0 ? 0 : s.last_n);
+        lv_snprintf(t, sizeof t, "Listening: %u slots, %d frames last; %s", (unsigned)s.slots,
+                    s.last_n < 0 ? 0 : s.last_n, dict);
     set(o.status, o.status_shown, t);
 }
 

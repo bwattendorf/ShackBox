@@ -12,10 +12,11 @@
  * decoded (sbx_js8_finish) in the ft8 task, and its frames put in the
  * page's list, a message's last frame with the whole message.
  *
- * No JSC dictionary is read on the radio yet (its rights are not reviewed;
- * docs/JS8.md): JSC text frames show as "[JSC text: dictionary not
- * loaded]". Heartbeats, CQs, directed commands, compound calls and Huffman
- * text read in full.
+ * JSC text is read with the dictionary (js8_dict.h: \IC-705\JS8JSC.BIN,
+ * in RAM once its CRC is right; taken from the next decode on); without it
+ * such frames show as "[JSC text: dictionary not loaded]". Heartbeats, CQs,
+ * directed commands, compound calls and Huffman text read in full either
+ * way.
  *
  * Receive only: nothing here keys or transmits (js8_tx.h sends). Decodes
  * our own frames on a PC (synthetic audio, also checked against JS8Core's
@@ -35,6 +36,12 @@ struct js8_sub {
     const char *name;
 };
 extern const struct js8_sub js8_subs[JS8_SUBS];
+
+/* the receiver's biggest need, sbx_js8_size of Slow, 100..3100 Hz, the
+ * audio kept, and some over: the app's room is checked against it at the
+ * link (src/Makefile, JS8.BIN), and it against the library in
+ * tests/test_js8_dict.c */
+#define JS8_RX_MOST   1640000u
 
 #define JS8_LINES     12                /* the page's list: the newest kept */
 #define JS8_LINE_TEXT 112

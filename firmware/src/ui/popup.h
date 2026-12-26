@@ -36,6 +36,14 @@ lv_obj_t *ui_popup_open(int x, int y, int w, int h, const char *title, ui_popup_
 lv_obj_t *ui_popup_push(int x, int y, int w, int h, const char *title, ui_popup_closed_cb closed);
 void ui_popup_close(void);              /* the top one */
 void ui_popup_close_all(void);
+/* One popup among others, for something that has to shut its own at a
+ * moment not the operator's (the LOG card when a transmission starts,
+ * apps/kit/kit_qso.c): the top one's number, never given again, 0 none */
+int ui_popup_id(void);
+bool ui_popup_has(int id);              /* that one is still open */
+/* that one closed, as ui_popup_close(), the ones over and under it left as
+ * they are; nothing if it is not open any more */
+void ui_popup_close_id(int id);
 /* the return key's icon drawn in the middle of @o (the soft keys' BACK too) */
 void ui_return_icon(lv_obj_t *o);
 /* the top popup's return key moved to x, y in its card and sized w x h,

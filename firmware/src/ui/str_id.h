@@ -3041,6 +3041,13 @@ enum str_id {
     STR_MORSE_BOOK_AT,
     STR_MORSE_BOOK_END,
     STR_MORSE_BOOK_PAUSED,
+    STR_JS8_DICT_LOADED,
+    STR_JS8_DICT_LOADING,
+    STR_JS8_DICT_WAIT,
+    STR_JS8_DICT_NONE,
+    STR_JS8_DICT_BAD,
+    STR_JS8_DICT_CARD,
+    STR_JS8_DICT_ROOM,
     STR_PROP_FROM,
     STR_PROP_TO,
     STR_PROP_SFI,
@@ -6392,6 +6399,13 @@ enum str_id {
 #define STR_MORSE_BOOK_AT_EN "%s: from chapter %d"
 #define STR_MORSE_BOOK_END_EN "The end of the book: PLAY starts it again"
 #define STR_MORSE_BOOK_PAUSED_EN "Paused: PLAY goes on from this sentence"
+#define STR_JS8_DICT_LOADED_EN "dictionary loaded"
+#define STR_JS8_DICT_LOADING_EN "dictionary loading %d%%"
+#define STR_JS8_DICT_WAIT_EN "dictionary not read yet"
+#define STR_JS8_DICT_NONE_EN "no dictionary file"
+#define STR_JS8_DICT_BAD_EN "dictionary file damaged"
+#define STR_JS8_DICT_CARD_EN "dictionary: card error"
+#define STR_JS8_DICT_ROOM_EN "dictionary: no memory"
 #define STR_PROP_FROM_EN "FROM"
 #define STR_PROP_TO_EN "TO"
 #define STR_PROP_SFI_EN "SFI"
@@ -9737,6 +9751,13 @@ static const char *const lang_key_names[STR_N] = {
     "MORSE_BOOK_AT",
     "MORSE_BOOK_END",
     "MORSE_BOOK_PAUSED",
+    "JS8_DICT_LOADED",
+    "JS8_DICT_LOADING",
+    "JS8_DICT_WAIT",
+    "JS8_DICT_NONE",
+    "JS8_DICT_BAD",
+    "JS8_DICT_CARD",
+    "JS8_DICT_ROOM",
     "PROP_FROM",
     "PROP_TO",
     "PROP_SFI",

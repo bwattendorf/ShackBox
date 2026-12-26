@@ -706,8 +706,7 @@ operator against effort; MIT-compatible specifications only):
 10. A 9600 baud path (then AIS and 9600 satellite telemetry), which needs
     DSP-side work first: **PLANNED**.
 
-Not planned, for licence or hardware reasons: JS8 (no specification outside
-GPL code), VARA transmit (closed), PACTOR II-IV, LoRa/Meshtastic, Meteor
+Not planned, for licence or hardware reasons: VARA transmit (closed), PACTOR II-IV, LoRa/Meshtastic, Meteor
 LRPT.
 
 **Other plans:**

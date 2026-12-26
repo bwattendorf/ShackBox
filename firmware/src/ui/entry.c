@@ -28,6 +28,7 @@ static void (*watch_cb)(const char *, char *, int, uint32_t *);
 static lv_obj_t *field, *title_lbl, *offer;
 static char title_text[40];
 static int opened;                      /* popups so far */
+static int popup;                       /* the one all this is of (ui_popup_id) */
 static uint8_t is_open, kind_now, web_enter_ok;     /* for the web keyboard (ui_entry_web_*) */
 
 static void show(void)
@@ -55,6 +56,8 @@ static void show(void)
 
 static void closed(void)
 {
+    if (ui_popup_has(popup))
+        return;                         /* an older one, shut under it (ui_popup_close_id) */
     is_open = web_enter_ok = 0;
     done_cb = 0;
     watch_cb = 0;
@@ -184,6 +187,7 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
     for (len = 0; initial && initial[len] && len < max_len; len++)
         text[len] = initial[len];
     card = ui_popup_push(X, Y, W, H, title, closed);
+    popup = ui_popup_id();
     is_open = 1;
     opened = opened < 0x7FFFFFFF ? opened + 1 : 1;
     kind_now = (uint8_t)kind;

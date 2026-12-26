@@ -1,8 +1,9 @@
 /* JS8 receive: see js8_rx.h */
-#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
+#include "js8_dict.h"
 #include "js8_rx.h"
+#include "lib.h"
 #include "log.h"
 #include "shackbox_audio.h"
 #include "shackbox_js8.h"
@@ -32,7 +33,7 @@ static volatile uint32_t want_gen;      /* each js8_rx_on with a change */
 static void *mem;                       /* lent (js8_rx_lend), the receiver in it */
 static uint32_t mem_len;
 static uint32_t run_gen;
-static int run_sub, passes;
+static int run_sub, passes, dict_set;     /* dict_set: the receiver has the dictionary */
 static enum { IDLE, ARMED, FEEDING } phase;
 static uint32_t first;                  /* the slot's first sample in the ring's count */
 static int32_t slot_t;                  /* its start, UTC ms of the day */
@@ -155,6 +156,7 @@ static void configure(void)
         hi = NARROW_HI;
     }
     passes = keep ? 3 : 1;
+    dict_set = 0;
     bad = sbx_js8_init(mem, room, s->lib, lo, hi, keep) != 0;
     if (bad)
         LOGW("the receiver refused %s in %u bytes", s->name, (unsigned)room);
@@ -192,6 +194,11 @@ void js8_rx_step(const int16_t *ring, uint32_t ring_n, uint32_t w, uint32_t *r, 
     st.no_time = utc_ms < 0;
     st.listening = phase == FEEDING;
     taskEXIT_CRITICAL();
+    if (!dict_set && !st.bad && js8_dict_ready()) {     /* from RAM: no card, no wait */
+        dict_set = 1;
+        if (sbx_js8_set_dict(mem, js8_dict_read, 0))
+            LOGW("the receiver refused the JSC dictionary");
+    }
     if (st.bad || utc_ms < 0) {
         phase = IDLE;
         *r = w;

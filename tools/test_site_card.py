@@ -36,6 +36,7 @@ FILES = {
     "IC-705/APP.BIN": b"IC705SDB" + b"app" * 200,
     "IC-705/DSPPROG.BIN": b"\xa5" + bytes(200),
     "IC-705/WORLD.MAP": b"SBWMAP1\n" + bytes(64),
+    "IC-705/JS8JSC.BIN": b"made-up dictionary",
     "tools/hook/hook.bin": b"\x00\x00\xa0\xe1" * 40,
     "INSTALL.md": b"# guide\n",
     "ShackBox-Setup.bat": b"@echo off\r\nrem setup\r\n",
@@ -46,7 +47,8 @@ FILES = {
     "tools/eeprom_backup.py": b"print('eeprom')\n",
     "README-WINDOWS.txt": b"ShackBox on Windows\r\n",
 }
-NOT_COPIED = {"INSTALL.md"} | set(site_card.DOWNLOADS)
+# (the JS8 dictionary is in the release's zip only: the site's card is in git, docs/JS8.md)
+NOT_COPIED = {"INSTALL.md", "IC-705/JS8JSC.BIN"} | set(site_card.DOWNLOADS)
 # made-up FPGAs, pinned for the tests as site_card.py pins fixed2's (FPGATEST.BIN) and
 # VA3BPF's original (the spare FPGA/VA3BPF.BIN); the real pins are checked in main()
 REAL_PINS = site_card.FPGATEST_SHA256, getattr(site_card, "VA3BPF_SHA256", None)

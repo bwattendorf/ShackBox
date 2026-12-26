@@ -1,6 +1,7 @@
 /* JS8 transmit: see js8_tx.h */
 #include "gen_tx.h"
 #include "gps.h"
+#include "js8_dict.h"
 #include "js8_rx.h"
 #include "js8_tx.h"
 #include "lib.h"
@@ -20,11 +21,14 @@ static struct {
     uint8_t sub;                        /* js8_subs index */
     uint8_t frame;                      /* the frame asked for or next */
     volatile uint8_t n;                 /* the voc task: the message's frames, 0 not known */
-    volatile uint8_t bad;               /* the voc task: the library refused it */
+    volatile uint8_t bad;               /* the library refused it: js8_tx_check, or the voc task */
+    volatile uint32_t ask, checked;     /* messages accepted; the last js8_tx_check has made */
+    volatile uint8_t fits;              /* .. and that one can be sent */
     int16_t base;                       /* tone 0, audio Hz */
     int16_t why;                        /* the last start's refusal */
     uint32_t hz;                        /* the dial */
     uint8_t radio_mode;
+    uint8_t dict;                       /* text through the JSC dictionary: as at the OK */
     int32_t last_slot;                  /* the slot (UTC ms / slot) of the last frame, -1 */
     char call[16], grid[8];
     char text[JS8_TX_TEXT];
@@ -57,6 +61,31 @@ int js8_tx_q15(int sub_i, int base_hz, int tone)
     return (int)(num / (125u * sym));
 }
 
+/* the message's frames, 13 bytes each; how many, 0 or less refused */
+static int make(char *frames, uint8_t *types)
+{
+    return sbx_js8_frames(t.call, t.grid, "", t.text, js8_subs[t.sub].lib, 0, t.dict ? js8_dict_read : 0, 0,
+                          frames, types, JS8_TX_FRAMES);
+}
+
+void js8_tx_check(void)
+{
+    static char frames[JS8_TX_FRAMES * 13];
+    static uint8_t types[JS8_TX_FRAMES], tones[SBX_JS8_SYMBOLS];
+    uint32_t ask = t.ask;
+    int n, ok;
+
+    if (ask == t.checked)
+        return;
+    __asm__ volatile("" ::: "memory");  /* the message as it was set before it was asked */
+    n = make(frames, types);
+    ok = n > 0;
+    for (int i = 0; i < n; i++)
+        ok = ok && sbx_js8_tones(js8_subs[t.sub].lib, &frames[i * 13], types[i], tones) == 0;
+    t.fits = (uint8_t)ok;
+    t.checked = ask;                    /* another message since: not its answer, made again */
+}
+
 /* the voc task, once keyed: the message's frames made again (the same
  * each time), this one's tones from them */
 static void start(void)
@@ -64,7 +93,7 @@ static void start(void)
     static char frames[JS8_TX_FRAMES * 13];
     static uint8_t types[JS8_TX_FRAMES];
     const struct js8_sub *s = &js8_subs[t.sub];
-    int n = sbx_js8_frames(t.call, t.grid, "", t.text, s->lib, 0, 0, 0, frames, types, JS8_TX_FRAMES);
+    int n = make(frames, types);
 
     t.sample = t.total = 0;
     t.bad = n <= 0 || t.frame >= n ||
@@ -164,11 +193,14 @@ int js8_tx_send(const char *text, int sub_i, int base_hz, uint32_t hz, int radio
     t.base = (int16_t)base_hz;
     t.hz = hz;
     t.radio_mode = (uint8_t)radio_mode;
+    t.dict = (uint8_t)js8_dict_ready();
     t.frame = 0;
     t.n = 0;
     t.bad = 0;
     t.why = TXG_OK;
     t.last_slot = -1;
+    __asm__ volatile("" ::: "memory");  /* all set before js8_tx_check sees it */
+    t.ask++;
     t.busy = 1;
     return TXG_OK;
 }
@@ -198,6 +230,13 @@ void js8_tx_poll(void)
     utc = js8_utc_ms();
     if (utc < 0) {
         t.why = GEN_TX_NOT_READY;
+        end();
+        return;
+    }
+    if (t.checked != t.ask)
+        return;                         /* not made yet (js8_task): this slot goes by */
+    if (!t.fits) {                      /* it cannot be sent: over, nothing asked, nothing keyed */
+        t.bad = 1;
         end();
         return;
     }
@@ -250,4 +289,9 @@ int js8_tx_last_why(void)
 int js8_tx_locked(void)
 {
     return gen_tx_locked(GEN_TX_JS8);
+}
+
+int js8_tx_near(void)
+{
+    return t.busy || gen_tx_now() || radio_tx.on;
 }

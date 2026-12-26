@@ -3874,6 +3874,37 @@ def main():
                  r"\s*if \(e->value\)\s*leave_app\(\);\s*return 1;", fa) is not None
        and "fdv_run_stop();" in body(fa, "leave_app") and "app_kit_exit();" in body(fa, "leave_app"),
        "fdv_app.c: the EXIT key does what EXIT on the screen does")
+    # the LOG card every card app shares never lies over STOP: refused while
+    # the radio transmits, whatever the app says, and shut when it starts
+    # (its behaviour: sim/qso_card.c, tools/test_label_fit.py)
+    kq = files.get(root / "apps/kit/kit_qso.c", "")
+    ok(re.fullmatch(r"\{?\s*return radio_tx\.on \|\| \(busy_fn && busy_fn\(\)\);\s*\}?", body(kq, "sending").strip()) is not None,
+       "kit_qso.c sending(): the radio's own radio_tx.on, and the app's word")
+    ok(re.match(r"\{?\s*if \(sending\(\)\)\s*\{[^}]*return;\s*\}", body(kq, "kit_qso_log").strip()) is not None,
+       "kit_qso_log(): refuses while sending() before it does anything")
+    ok(0 <= body(kq, "on_save").find("if (sending())") < body(kq, "on_save").find("kit_out_qso("),
+       "kit_qso.c on_save(): sending() asked before a contact is kept")
+    ok(0 <= body(kq, "on_call").find("if (sending())") < body(kq, "on_call").find("open_card("),
+       "kit_qso.c on_call(): sending() asked before the card opens")
+    ok("ui_popup_close_id(d.popup)" in body(kq, "log_watch") and "sending()" in body(kq, "log_watch")
+       and "lv_timer_create(log_watch" in body(kq, "watch")
+       and re.search(r"ui_popup_open\([^;]*;\s*watch\(\);", body(kq, "open_card")) is not None
+       and re.search(r"ui_entry_open\([^;]*;\s*ui_entry_web_enter_ok\(\);\s*watch\(\);", body(kq, "kit_qso_log")) is not None,
+       "kit_qso.c: the card and the call entry are both watched, and shut by their own number")
+    # .. and each app that sends says so from the moment it asks
+    for f, fn in (("psk", "psk_tx_on_air"), ("rtty", "rtty_tx_on_air"), ("olivia", "olivia_tx_on_air"),
+                  ("hell", "on_air"), ("sstv", "sstv_tx_on_air"), ("js8", "js8_tx_busy")):
+        ok("kit_qso_set_busy(%s);" % fn in body(files.get(root / ("app/%s_ui.c" % f), ""), f + "_ui_build"),
+           "%s_ui.c: the LOG card knows of a transmission asked for (%s)" % (f, fn))
+    # a JS8 message that cannot be sent is found out off the air
+    jt = files.get(root / "app/js8_tx.c", "")
+    jp = body(jt, "js8_tx_poll")
+    ok(0 <= jp.find("t.checked != t.ask") < jp.find("!t.fits") < jp.find("gen_tx_start("),
+       "js8_tx_poll(): no frame asked for before js8_tx_check has made the message")
+    ok(body(ja, "js8_task").count("js8_tx_check();") == 1 and
+       not any(re.search(r"\bjs8_tx_check\(\);", s2) for p, s2 in files.items() if p.name != "js8_app.c"
+               and "tests" not in p.parts),
+       "js8_tx_check() is called by js8_task (VFP) alone")
     for p, s2 in files.items():
         r = p.relative_to(root).as_posix()
         if not r.startswith("apps/freedv/"):

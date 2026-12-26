@@ -293,6 +293,12 @@ static void on_log(lv_event_t *e)
     kit_qso_log("", "HELL", "", "599", "599");
 }
 
+/* a line asked for or going out, FSK or Feld */
+static int on_air(void)
+{
+    return hell_tx_on_air() || feld_tx_on_air();
+}
+
 void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
 {
     static const char *const scale[4] = { "0", "1000", "2000", "3000 Hz" };
@@ -350,6 +356,7 @@ void hell_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     dig_page_key(&h.p, top + 2 + 4 * KEY_DY, KEY_H, on_clear, tr(STR_HELL_CLEAR), 0);
     dig_page_key(&h.p, top + 2 + 5 * KEY_DY, KEY_H, on_tx, tr(STR_HELL_TX), 0);
     dig_page_log_key(&h.p, on_log);
+    kit_qso_set_busy(on_air);           /* never over the stop key, also before it is on the air */
     dig_page_return(&h.p, top + 190);
     hell_rx_auto(autos);
     restart();
@@ -473,7 +480,7 @@ void hell_ui_update(void)
                         s.signal ? tr(STR_HELL_SIGNAL) : tr(STR_HELL_NO_SIGNAL), clk);
     }
     dig_page_set(h.info, h.info_shown, t);
-    if (hell_tx_on_air() || feld_tx_on_air())
+    if (on_air())
         lv_snprintf(t, sizeof t, "%s", tr(STR_HELL_TX));      /* sending */
     else if (r.mode != KIT_USB && r.mode != KIT_LSB)
         lv_snprintf(t, sizeof t, tr(STR_HELL_HELL_THE_RADIO_IN));

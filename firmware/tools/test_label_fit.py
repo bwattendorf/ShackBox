@@ -112,6 +112,43 @@ def check_rx_apps(out):
         ok(m and m.group(1) == "0", "%s: every run-time caption fits a key: %s" % (app, "; ".join(over)))
 
 
+def check_js8(out):
+    """JS8.BIN's page (sim/js8_fit.c): each speed, each state of its dictionary, the LOG key"""
+    binp = SIM / "JS8-fit"
+    if not ok(binp.exists(), "JS8: its label-fit harness is built (JS8-fit)"):
+        return
+    try:
+        r = subprocess.run([str(binp)], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        ok(False, "JS8: the harness ran")
+        return
+    text = r.stdout + r.stderr
+    pathlib.Path(out, "JS8_fit.txt").write_text(text)
+    ok(r.returncode == 0, "JS8: the harness ran (status %s)" % r.returncode)
+    bad = fit_faults(text)
+    ok(not bad, "JS8: its screens fit: %s" % "; ".join(sorted(set(bad))))
+    said = re.findall(r"^(?:wrong|cut|wide): .*$", text, re.M)
+    ok(re.search(r"^js8: 57 screens, 0 wrong$", text, re.M) and not said,
+       "JS8: its lines are whole and the LOG key clear: %s" % "; ".join(sorted(set(said))[:8]))
+
+
+
+def check_qso_card():
+    """the LOG card every card app shares (sim/qso_card.c): never over a page's STOP key"""
+    binp = SIM / "QSO-card"
+    if not ok(binp.exists(), "the LOG card's harness is built (QSO-card)"):
+        return
+    try:
+        r = subprocess.run([str(binp)], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        ok(False, "the LOG card's harness ran")
+        return
+    ok(r.returncode == 0, "the LOG card's harness ran (status %s)" % r.returncode)
+    said = re.findall(r"^wrong: .*$", r.stdout, re.M)
+    ok(re.search(r"^qso card: 79 checks, 0 wrong$", r.stdout, re.M) and not said,
+       "the LOG card stays off STOP: %s" % "; ".join(sorted(set(said))[:8]))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--out")
@@ -121,6 +158,8 @@ def main():
     if build():
         check_page_apps(out)
         check_rx_apps(out)
+        check_js8(out)
+        check_qso_card()
     print("fit reports in %s" % out)
     print("test_label_fit: %d checks, %d failed" % (checks, failed))
     sys.exit(1 if failed else 0)

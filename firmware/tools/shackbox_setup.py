@@ -27,6 +27,8 @@ firmware package (705E140.dat, from Icom's website):
          \IC-705\FPGA\VA3BPF.BIN                              (if the release has it: VA3BPF's
                                                               original, a spare for comparison
                                                               testing, pinned)
+         \IC-705\JS8JSC.BIN                                   (if the release has it: the JS8
+                                                              app's dictionary, pinned)
          \IC-705\APPS\NAME.BIN                                (the release's apps, each checked)
          \IC-705\SPLASH.BMP                                   (only with --splash)
          \IC-705\705SDB40.dat                                 (made in step 2)
@@ -119,6 +121,10 @@ FPGATEST_SHA256 = "32ef302512a9a48f152bff6956151a8b2de36223ab05cf54f911d240a879a
 # 0.6.0). The radio never loads it from there: to test it, copy it over FPGATEST.BIN.
 VA3BPF_SPARE = "FPGA/VA3BPF.BIN"
 VA3BPF_SHA256 = "64aeef0a5acb592c26932a5cd38c5859d08ac113ad4afdc9a50e7f5200005f65"
+# The JS8 app's dictionary, when the release has it (tools/release.py, docs/JS8.md): the app
+# works without it.
+JS8_DICT = "JS8JSC.BIN"
+JS8_DICT_SHA256 = "174fe64bbdbcad5303ff48b644c06b9e9c1ff42acbbf1d09a1cb2d485535a667"
 MAX_CARD = 32 * 1000 ** 3                # the IC-705 takes microSD/SDHC cards up to 32 GB
 HOOK_DAT = {False: ("hook.bin", "705SDB40.dat"), True: ("hook_diag.bin", "705SDB4D.dat")}
 
@@ -590,6 +596,18 @@ def release_files(tools, splash=None):
             raise SetupError("%s in this release is not VA3BPF's original Open705 FPGA (SHA-256 %s): refused. "
                              "Download the release again" % (VA3BPF_SPARE, VA3BPF_SHA256))
         files[VA3BPF_SPARE] = data
+    jsc = card / JS8_DICT
+    if jsc.is_file() or (sums is not None and "IC-705/" + JS8_DICT in sums):
+        if not jsc.is_file():
+            raise SetupError("%s is missing from this release (%s)" % (JS8_DICT, jsc))
+        data = jsc.read_bytes()
+        if sums is not None and sums.get("IC-705/" + JS8_DICT) != hashlib.sha256(data).hexdigest():
+            raise SetupError("%s does not match the release's SHA256SUMS.txt (or is not in it): the download "
+                             "or unzip is damaged. Download the release again" % JS8_DICT)
+        if hashlib.sha256(data).hexdigest() != JS8_DICT_SHA256:
+            raise SetupError("%s in this release is not the JS8 dictionary the app takes (SHA-256 %s): refused. "
+                             "Download the release again" % (JS8_DICT, JS8_DICT_SHA256))
+        files[JS8_DICT] = data
     apps = card / APPS_DIR
     names = set(p.name for p in apps.iterdir() if p.is_file()) if apps.is_dir() else set()
     if sums is not None:
@@ -804,6 +822,8 @@ def run(a, ui, tools=None, known=None, runner=run_make_dat, detect=detect_fs, us
         "needed (stock's is in the radio)")
     if any(rel == "IC-705/" + VA3BPF_SPARE for rel, _ in files):
         log("   FPGA\\VA3BPF.BIN: VA3BPF's original FPGA, a spare for comparison testing, SHA-256 as pinned")
+    if any(rel == "IC-705/" + JS8_DICT for rel, _ in files):
+        log("   JS8JSC.BIN: the JS8 app's dictionary, SHA-256 as pinned (JS8 works without it: delete it if you like)")
     files.append(("IC-705/" + dat_name, dat))   # stock lists only \IC-705\*.dat
     stock_name = info["name"] if info["tested"] else Path(package).name
     if not a.no_stock_copy:

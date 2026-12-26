@@ -7,8 +7,8 @@
 //! following space). Indices are into a dictionary of 262,144 words. The
 //! encoder takes the longest dictionary word that starts the remaining text.
 //!
-//! The dictionary (2.7 MB) is not in this library: it is read from a card
-//! file a block at a time through [`BlockRead`] ([`Dict`]). `tools/js8jsc`
+//! The dictionary (2.7 MB) is not in this library: it is read from its own
+//! file, a few bytes at a time, through [`BlockRead`] ([`Dict`]). `tools/js8jsc`
 //! writes that file from JS8Core's table. Layout, all little-endian:
 //!
 //! | at | what |

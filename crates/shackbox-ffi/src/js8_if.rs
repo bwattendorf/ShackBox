@@ -10,6 +10,7 @@
 //! through a callback the caller gives (`sbx_js8_set_dict`), a block at a
 //! time; it is never in this library.
 
+use core::cell::Cell;
 use core::ffi::{c_char, c_int, c_void, CStr};
 use core::mem::size_of;
 
@@ -55,6 +56,37 @@ impl BlockRead for Reader {
         // SAFETY: the caller's function, given a buffer of `n` bytes.
         unsafe { (self.f)(self.ctx, offset, buf.as_mut_ptr(), n) == 0 }
     }
+}
+
+/// A [`Reader`] that notes a read that failed: what was made of it then is
+/// not used (a dictionary word missing in the middle of a text reads, to
+/// the encoder, as text it cannot pack). The one reader here, so that the
+/// message code is in the program once.
+struct Watched<'a> {
+    r: Reader,
+    failed: &'a Cell<bool>,
+}
+
+impl BlockRead for Watched<'_> {
+    fn read(&mut self, offset: u32, buf: &mut [u8]) -> bool {
+        let ok = self.r.read(offset, buf);
+        if !ok {
+            self.failed.set(true);
+        }
+        ok
+    }
+}
+
+/// A frame read with the dictionary; when the dictionary could not be
+/// read, as without one.
+fn unpack_with(r: Reader, f: &Frame) -> Option<Message> {
+    let failed = Cell::new(false);
+    let m = Dict::open(Watched { r, failed: &failed })
+        .and_then(|mut dict| message::unpack(f, Some(&mut dict)));
+    if failed.get() {
+        return message::unpack_nodict(f);
+    }
+    m
 }
 
 struct State {
@@ -214,7 +246,8 @@ pub unsafe extern "C" fn sbx_js8_set_dict(
         return 0;
     };
     let r = Reader { f, ctx };
-    if Dict::open(r).is_none() {
+    let failed = Cell::new(false);
+    if Dict::open(Watched { r, failed: &failed }).is_none() {
         return -1;
     }
     s.dict = Some(r);
@@ -299,10 +332,7 @@ pub unsafe extern "C" fn sbx_js8_finish(mem: *mut c_void, passes: c_int) -> c_in
     for i in 0..s.n {
         let d = s.dec[i];
         let m = match s.dict {
-            Some(r) => match Dict::open(r) {
-                Some(mut dict) => message::unpack(&d.frame, Some(&mut dict)),
-                None => message::unpack_nodict(&d.frame),
-            },
+            Some(r) => unpack_with(r, &d.frame),
             None => message::unpack_nodict(&d.frame),
         };
         s.text[i].clear();
@@ -441,7 +471,8 @@ pub const SBX_JS8_FORCE_DATA: c_int = 2;
 /// each as 12 characters and a NUL in `frames` (13 bytes a frame) and its
 /// type in `types`, at most `max`. The dictionary through `read`/`ctx`
 /// (NULL: none; then only Normal can send text, as Huffman). The count, or
-/// -1 if the text cannot be sent. Nothing is keyed.
+/// -1 if the text cannot be sent or any read of the dictionary failed (no
+/// frames are given then, so never a part of the text). Nothing is keyed.
 ///
 /// # Safety
 /// The strings are NULL or NUL-terminated; `frames` has `13 * max` and
@@ -482,15 +513,20 @@ pub unsafe extern "C" fn sbx_js8_frames(
         force_data: flags & SBX_JS8_FORCE_DATA != 0,
         sub,
     };
+    let failed = Cell::new(false);
     let n = match read {
         Some(f) => {
-            let Some(mut d) = Dict::open(Reader { f, ctx }) else {
+            let r = Reader { f, ctx };
+            let Some(mut d) = Dict::open(Watched { r, failed: &failed }) else {
                 return -1;
             };
             message::build_frames(&msg, Some(&mut d), &mut out[..cap])
         }
-        None => message::build_frames::<Reader>(&msg, None, &mut out[..cap]),
+        None => message::build_frames::<Watched>(&msg, None, &mut out[..cap]),
     };
+    if failed.get() {
+        return -1;
+    }
     let Some(n) = n else {
         return -1;
     };
@@ -639,5 +675,129 @@ mod tests {
         assert!(n >= 1);
         assert_eq!(frames[12], 0);
         assert_eq!(types[0] & 1, 1);
+    }
+
+    /// A small dictionary file (`js8::jsc`'s layout) of `words`.
+    fn small_dict(words: &[&str]) -> Vec<u8> {
+        let mut f = js8::jsc::MAGIC.to_vec();
+        let text: Vec<u8> = words.iter().flat_map(|w| w.bytes()).collect();
+        let max = words.iter().map(|w| w.len()).max().unwrap_or(0);
+        for v in [words.len(), text.len(), max, 0, 0, 0] {
+            f.extend_from_slice(&(v as u32).to_le_bytes());
+        }
+        let mut at = 0u32;
+        f.extend_from_slice(&at.to_le_bytes());
+        for w in words {
+            at += w.len() as u32;
+            f.extend_from_slice(&at.to_le_bytes());
+        }
+        let mut order: Vec<u32> = (0..words.len() as u32).collect();
+        order.sort_by_key(|&i| words[i as usize]);
+        for i in order {
+            f.extend_from_slice(&i.to_le_bytes());
+        }
+        f.extend_from_slice(&text);
+        f
+    }
+
+    /// The file, how many reads it answers, how many were asked.
+    struct Failing {
+        file: Vec<u8>,
+        good: u32,
+        asked: u32,
+    }
+
+    unsafe extern "C" fn read_failing(
+        ctx: *mut c_void,
+        offset: u32,
+        buf: *mut u8,
+        len: u32,
+    ) -> c_int {
+        // SAFETY: ctx is the test's Failing; buf has len bytes.
+        let c = unsafe { &mut *ctx.cast::<Failing>() };
+        c.asked += 1;
+        if c.asked > c.good {
+            return -1;
+        }
+        match c.file.get(offset as usize..(offset + len) as usize) {
+            Some(s) => {
+                // SAFETY: as above.
+                unsafe { core::ptr::copy_nonoverlapping(s.as_ptr(), buf, s.len()) };
+                0
+            }
+            None => -1,
+        }
+    }
+
+    fn frames_of(c: &mut Failing, sub: c_int) -> (c_int, Vec<c_char>) {
+        let (mut frames, mut types) = (vec![0 as c_char; 13 * 8], [0u8; 8]);
+        c.asked = 0;
+        // SAFETY: strings with a NUL, room for 8 frames, the reader's context.
+        let n = unsafe {
+            sbx_js8_frames(
+                c"W1BAW".as_ptr(),
+                c"JJ00".as_ptr(),
+                core::ptr::null(),
+                c"HELLO WORLD HELLO WORLD".as_ptr(),
+                sub,
+                0,
+                Some(read_failing),
+                (c as *mut Failing).cast(),
+                frames.as_mut_ptr(),
+                types.as_mut_ptr(),
+                8,
+            )
+        };
+        (n, frames)
+    }
+
+    /// A dictionary read that fails, whichever one it is, refuses the whole
+    /// message: no frames of a part of it, none of it packed another way.
+    #[test]
+    fn a_failed_dictionary_read_sends_nothing() {
+        for sub in [0, 1] {
+            let mut c = Failing {
+                file: small_dict(&["E", "H", "HELLO", "L", "O", "WORLD", "W", "R", "D"]),
+                good: u32::MAX,
+                asked: 0,
+            };
+            let (n, _) = frames_of(&mut c, sub);
+            assert!(n >= 1);
+            let reads = c.asked;
+            assert!(reads > 20);
+            for good in 0..reads {
+                c.good = good;
+                let (n, frames) = frames_of(&mut c, sub);
+                assert_eq!(n, -1, "submode {sub}, read {good} of {reads} failed");
+                assert!(frames.iter().all(|&b| b == 0));
+            }
+        }
+    }
+
+    /// A frame of JSC text whose dictionary read fails reads as it does
+    /// without a dictionary, not as an unreadable frame.
+    #[test]
+    fn a_failed_read_reads_as_without_the_dictionary() {
+        let mut c = Failing {
+            file: small_dict(&["HELLO", "WORLD"]),
+            good: u32::MAX,
+            asked: 0,
+        };
+        let (n, frames) = frames_of(&mut c, 1);
+        assert!(n >= 1);
+        let text: Vec<u8> = frames[..12].iter().map(|&b| b as u8).collect();
+        let f = Frame::from_text(&text, 4).expect("a frame");
+        let r = Reader {
+            f: read_failing,
+            ctx: (&mut c as *mut Failing).cast(),
+        };
+        c.asked = 0;
+        assert!(matches!(unpack_with(r, &f), Some(Message::Text { .. })));
+        let reads = c.asked;
+        for good in 0..reads {
+            c.asked = 0;
+            c.good = good;
+            assert_eq!(unpack_with(r, &f), Some(Message::NeedsDict));
+        }
     }
 }
