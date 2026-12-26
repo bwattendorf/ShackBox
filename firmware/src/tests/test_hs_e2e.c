@@ -47,12 +47,14 @@
 
 extern int udp_peer_host_full;
 int hs_net_init(void);
+char *strstr(const char *s, const char *what);  /* (string.h and lib.h do not go together) */
 
 /* ------------------------------------------------------ the pretend radio */
 struct radio_state radio;
 struct radio_tx_state radio_tx;
 volatile unsigned radio_want_seq;
 volatile int radio_want_tx;
+volatile int radio_tx_hotspot_why;
 struct gps_state gps;
 static struct {
     uint32_t hz;
@@ -67,6 +69,7 @@ static struct {
     int moved_keyed;                    /* the mode or frequency changed while keyed: never */
     uint32_t at_hz;                     /* the place the hotspot's ask was checked for */
     int at_mode;
+    int guard;                          /* TXG_*: radio.c refuses every ask for this */
     int keyed, keyed_off, place_refused;        /* key-ups; elsewhere than checked: never; refused for that */
 } R = { .src = -1 };
 
@@ -108,6 +111,11 @@ int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
 #endif
     CHECK(R.tx_on);
     CHECK(seconds <= 120);
+#ifndef HS_OLD
+    radio_tx_hotspot_why = R.guard;
+    if (R.guard)
+        return 1;
+#endif
     R.keyups++;
     R.key_mode = radio.mode;
     R.key_pending = R.pending;
@@ -124,6 +132,7 @@ void tx_guard_hotspot_unattended(int on) { unattended = on; }
 int tx_guard_console_ok(const char *what, int local) { (void)what; return local; }
 int tx_guard_cp_on(struct tx_guard_cp_ch *c) { (void)c; return 0; }
 int tx_guard_cp_vfo(void) { return 1; }
+const char *tx_guard_why_text(int why) { return why == TXG_HIGH_SWR ? "high SWR (latched)" : "?"; }
 
 /* ------------------------------------------------------ the rest of the firmware */
 static struct settings S;
@@ -584,6 +593,9 @@ static void setup(int net)
     memset(&S, 0, sizeof S);
     memcpy(S.ft8_call, "N0CALL", 7);
     S.dmr_id = OUR_ID;
+    memcpy(S.my_call, "N0CALL", 7);     /* SET > DV My Station whole (why_not: not) */
+    S.nxdn_id = 1234;
+    S.p25_id = 1234;
     S.hsx_essid = 1;
     S.hsx_slot = 2;
     S.hsx_cc = 1;
@@ -1266,6 +1278,85 @@ static void to_the_air(void)
     CHECK_EQ(R.moved_keyed, 0);
     printf("network > RF: %d key-ups, each in the handheld's mode; no mode change while keyed\n", R.keyups);
     R.tx_on = 0;
+}
+
+/* a network call that is not on the air: the page, the console and the web
+ * say the reason. A missing ID is found before the receiver is brought to
+ * the mode, the channel is taken or the radio is asked */
+static void why_not(void)
+{
+    struct hs_status s;
+    char j[2048];
+    int k0, a0;
+
+    setup(HSN_DMR);
+    card("NET2=YSF,127.0.0.1,%d\n");
+    S.hsx_links = HSX_LINKS_2;
+    S.hsx_rf_auto = HSX_RF_AUTO;
+    S.hsx_rf_modes = HSM_BIT(HSM_DMR) | HSM_BIT(HSM_YSF);
+    S.hsx_rf_tx = 1;
+    S.hsx_tx_mode = HSM_YSF;
+    S.my_call[0] = 0;
+    R.tx_on = 1;
+    hotspot_tx_unlock(1, 1);
+    hotspot_link(1);
+    CHECK(wait_linked(2, 5000));
+    run(1500);                          /* the finder's turn: in DMR or YSF */
+    for (int i = 0; i < 400 && !(radio.mode == RADIO_DMR && hs_tune_owned(&lent->tune)); i++)
+        run(20);                        /* in DMR: a call for YSF would first take the radio there (air_begin) */
+    CHECK_EQ(radio.mode, RADIO_DMR);
+    k0 = R.keyups;
+    a0 = (int)lent->air.calls;
+    CHECK(net_call(0, HSN_DMR, 900, 0x6001));
+    for (int i = 0; i < 100 && lent->air.calls == a0; i++) {
+        run(10);
+        CHECK_EQ(lent->wait.on, 0);     /* the receiver never asked to go there */
+    }
+    CHECK_EQ(R.keyups, k0);
+    CHECK_EQ(lent->air.calls, a0 + 1);  /* refused at once, not after the wait for the mode */
+    CHECK_EQ(lent->air.why, HSA_NO_ID);
+    run(400);
+    hotspot_status(&s);
+    CHECK_EQ(s.rf_air, HSA_NO_ID);
+    CHECK_EQ(s.rf_sub, HSM_YSF);
+    CHECK_STR(s.rf_why, "no MY CALL (SET > DV My Station)");
+    CHECK(web_json(j, sizeof j) > 0);
+    CHECK(strstr(j, "\"rf\":\"no MY CALL (SET > DV My Station)\"") != 0);
+    quiet();
+    /* set: on the air, and nothing said; tx_guard's own reason when it refuses */
+    memcpy(S.my_call, "N0CALL", 7);
+    run(200);
+    R.guard = TXG_HIGH_SWR;
+    CHECK(net_call(0, HSN_DMR, 2500, 0x6002));
+    run(2300);
+    CHECK_EQ(R.keyups, k0);
+    CHECK_EQ(lent->air.why, HSA_REFUSED);
+    run(400);
+    hotspot_status(&s);
+    CHECK_EQ(s.rf_sub, TXG_HIGH_SWR);
+    CHECK_STR(s.rf_why, "high SWR (latched)");
+    quiet();
+    R.guard = 0;
+    CHECK(net_call(0, HSN_DMR, 1500, 0x6003));
+    run(1300);
+    CHECK_EQ(R.keyups, k0 + 1);
+    hotspot_status(&s);
+    CHECK_STR(s.rf_why, "");
+    quiet();
+    /* RF TX OFF: heard only, not a refusal */
+    S.hsx_rf_tx = 0;
+    CHECK(net_call(0, HSN_DMR, 600, 0x6004));
+    run(1200);
+    hotspot_status(&s);
+    CHECK_STR(s.rf_why, "");
+    quiet();
+    hotspot_link(0);
+    run(600);
+    home_again("why not");
+    R.tx_on = 0;
+    hotspot_tx_unlock(0, 1);
+    R.keyups = 0;                       /* (to_the_air counts its own) */
+    printf("a call not on the air says why: no MY CALL, high SWR\n");
 }
 
 /* a D-STAR reflector's call that goes away with its link (LINK OFF, another
@@ -2044,6 +2135,7 @@ static const struct { const char *name; void (*run)(void); } parts[] = {
     PART(off_restores),
     PART(keyed_where_checked),
     PART(dextra_dropped),
+    PART(why_not),
     PART(to_the_air),                   /* (console_and_exit begins where it stops) */
     PART(console_and_exit),
 };

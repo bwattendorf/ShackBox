@@ -1,7 +1,7 @@
 /* The TCI server (tci_server.h): SimpleLink's sockets for tci.c, and the
  * radio as tci.c sees it. The Wi-Fi task alone calls it (netcon_poll), as
  * it does the web page; the radio is reached as the web page reaches it,
- * by radio_request and the receive audio web.c keeps. */
+ * by a request to the radio task and the receive audio web.c keeps. */
 #define LOG_TAG "tci"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -69,60 +69,25 @@ static void get(struct tci_radio *r)
     r->dbm_x10 = r->meter_valid ? ((r->hz < 30000000 ? -73 : -93) + radio_smeter_db(s)) * 10 : 0;
 }
 
-/* What was last asked of the radio, and when. A request takes the radio
- * task a moment; a client's modulation then vfo come together, and each
- * builds on the other: built on radio.hz and radio.mode alone, the vfo
- * would ask for the old mode back (and a modulation the old frequency). */
-#define ASKED_MS 1000
-static uint32_t asked_hz, asked_at;
-static int asked_mode;
-
-/* @mode is the one there; asked for only if the client names it (@named):
- * a frequency alone leaves a code plug channel in the VFO's own (radio.c) */
-static void ask(uint32_t hz, int mode, int named)
-{
-    asked_hz = hz;
-    asked_mode = mode;
-    asked_at = now_ms();
-    radio_request(hz, named ? mode : -1);
-}
-
-/* the frequency and mode the radio is on, or is about to be */
-static void heading(uint32_t *hz, int *mode)
-{
-    int recent = asked_hz && now_ms() - asked_at < ASKED_MS;
-
-    *hz = recent ? asked_hz : radio.hz;
-    *mode = recent ? asked_mode : radio.mode;
-}
-
+/* A client's modulation then vfo come together, before the radio task's
+ * turn: radio_request_hz has the mode just asked, by name; the other way
+ * round radio_request_mode has the frequency. No mode named by the client:
+ * none asked, so a code plug channel is left in the VFO's own (radio.c),
+ * and a mode chosen on the radio meanwhile stays */
 static int tune(uint32_t hz)
 {
-    uint32_t was;
-    int mode;
-
-    heading(&was, &mode);
-    if (transmitting() || !radio_can_tune(hz) || !radio_mode_ok(mode, hz))
-        return 0;
-    ask(hz, mode, mode != radio.mode);
-    return 1;
+    return !transmitting() && radio_request_hz(hz);
 }
 
+/* where the radio is, or is about to be, as it is asked: not where this
+ * client tuned it a moment ago */
 static int mode(const char *name)
 {
-    uint32_t hz;
-    int was;
-
-    heading(&hz, &was);
-    if (transmitting() || !hz)
+    if (transmitting())
         return 0;
     for (unsigned i = 0; i < sizeof settable / sizeof settable[0]; i++)
-        if (!strcmp(name, settable[i].name)) {
-            if (!radio_mode_ok(settable[i].mode, hz))
-                return 0;
-            ask(hz, settable[i].mode, 1);
-            return 1;
-        }
+        if (!strcmp(name, settable[i].name))
+            return radio_request_mode(settable[i].mode, -1);
     return 0;
 }
 

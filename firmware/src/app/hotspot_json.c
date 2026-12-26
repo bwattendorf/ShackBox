@@ -110,6 +110,8 @@ int hs_json(char *out, int size, const struct hs_status *s)
     put_u(&w, s->link == HS_LINKED ? s->linked_s : 0);
     put(&w, ",\"why\":");
     put_s(&w, s->why ? s->why : "", 64);
+    put(&w, ",\"rf\":");
+    put_s(&w, s->rf_why ? s->rf_why : "", 64);
     put(&w, ",\"cur\":");
     n = w.n;
     if (s->have_last && s->last.active)

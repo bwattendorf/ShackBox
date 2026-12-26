@@ -78,6 +78,7 @@ static void fields(void)
     CHECK_STR(json_str(json_get(j, "ref"), "?"), "XRF012");
     CHECK_STR(json_str(json_get(j, "mod"), "?"), "C");
     CHECK_EQ(json_int(json_get(j, "on"), -1), 1);
+    CHECK_STR(json_str(json_get(j, "rf"), "?"), "");
     CHECK_EQ(json_int(json_get(j, "for"), -1), 75);
     CHECK_STR(json_str(json_get(j, "why"), "?"), "");
     c = json_get(j, "cur");
@@ -103,6 +104,7 @@ static void fields(void)
     s.last.active = 0;
     s.link = HS_WAITING;
     s.why = "no answer";
+    s.rf_why = "no P25 ID (SET > DV My Station)";
     s.recent_n = 0;
     s.link_on = 0;
     n = hs_json(out, sizeof out, &s);
@@ -113,6 +115,7 @@ static void fields(void)
     CHECK_EQ(json_int(json_get(j, "for"), -1), 0);
     CHECK_EQ(json_int(json_get(j, "on"), -1), 0);
     CHECK_STR(json_str(json_get(j, "why"), "?"), "no answer");
+    CHECK_STR(json_str(json_get(j, "rf"), "?"), "no P25 ID (SET > DV My Station)");
     CHECK(json_get(j, "cur") && json_get(j, "cur")->type == JSON_NULL);
     CHECK_EQ(json_count(json_get(j, "heard")), 0);
     s.why = 0;

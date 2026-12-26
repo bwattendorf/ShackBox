@@ -645,6 +645,7 @@ $(OUT)/obj/app/hotspot.o: CFLAGS += -Ivocoder
 $(OUT)/obj/app/hs_refl.o: CFLAGS += -Ivocoder
 $(OUT)/obj/app/hs_net.o: CFLAGS += -Imodes -Ivocoder
 $(OUT)/obj/app/dr_ui.o: CFLAGS += -Imodes  # hs_air.h's dv_feed.h (hs_air_own_header, #109 A6)
+$(OUT)/obj/app/hotspot_ui.o: CFLAGS += -Imodes  # hs_air.h's dv_feed.h (HSA_*: why a call was not on the air)
 $(OUT)/obj/app/stn_own.o: CFLAGS += -Imodes    # the same: hotspot_tx_unlocked
 # Network Terminal (app/nt.h): the encoders' runner in the voc task with the
 # vocoders' flags; the rest (the radio task's filter among them) without

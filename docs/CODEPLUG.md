@@ -520,9 +520,13 @@ channel it began on, and key-ups are allowed again there by itself. One
 case waits for the operator: the radio refused a retune off a channel (DR,
 DV MEMORY), his own VFO is on that channel's frequency too, and a settings
 copy was loaded. The channel's rules, receive only as well, then stay until
-the dial is turned, and the screen names the channel until then. Nothing is picked or left while the radio transmits. A
-pick the radio does not carry out puts everything back: on the channel
-before it if the radio is still there, else on the VFO. The
+the dial is turned, and the screen names the channel until then. Nothing is
+picked or left while the radio transmits, or from the moment it begins to
+key. A pick is carried out when the radio is on the channel's frequency and in
+its mode. Another request for that frequency before then is still that
+channel, and a mode it names is one changed by hand on it. A pick the radio
+does not carry out puts everything back: on the channel before it if the
+radio is still there, else on the VFO. The
 same for a retune off a channel: refused, the radio is on that channel
 still, by its rules (a page that had already left it, DR or DV MEMORY, goes
 back to the channel, all of it). A page that took the radio to other
@@ -600,7 +604,9 @@ radio does not know is taken as `FREE`.
   reference check, the DV repeater monitor) put it back on the channel, a
   receive-only one still receive only, however soon they end: also before
   the radio has left the channel, or while it is on its way back to it.
-  Every key-up is refused from then until it is there. The sweep skips the
+  Every key-up is refused from then until it is there. A page that began on
+  the VFO and ends on a frequency where a channel was picked meanwhile leaves
+  the radio on that channel, in the mode it has there. The sweep skips the
   steps that are refused. Each remembers its own channel, whole: with two
   of them at once from two channels (the reference check goes on when its
   page is closed) the radio goes to the channel of the one that ends last.

@@ -67,6 +67,7 @@ volatile int radio_vd_mv = 7800;        /* the supply: 7.8 V, as a charged batte
 volatile int radio_sub_cmd = -1, radio_sub_reg = -1, radio_sub_val;
 volatile const char *radio_tx_refused;
 volatile int radio_tx_refused_band;
+volatile int radio_tx_hotspot_why;
 volatile unsigned radio_tx_refusals;
 volatile const char *radio_tx_tripped;
 volatile unsigned radio_tx_trips;
@@ -739,6 +740,36 @@ void radio_request(uint32_t hz, int mode)
     radio_want_seq++;
 }
 
+/* as radio.c */
+static unsigned want_done, named_seq;
+
+int radio_request_mode(int mode, int f)
+{
+    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+
+    if (!hz || !radio_mode_ok(mode, hz))
+        return 0;
+    radio_request(hz, mode);
+    named_seq = radio_want_seq;
+    if (f >= 0) {
+        radio_want_filter = f;
+        radio_cp_hand = 1;
+    }
+    return 1;
+}
+
+int radio_request_hz(uint32_t hz)
+{
+    int named = radio_want_seq != want_done && named_seq == radio_want_seq;
+
+    if (!radio_can_tune(hz) || !radio_mode_ok(named ? radio_want_mode : radio.mode, hz))
+        return 0;
+    radio_request(hz, named ? radio_want_mode : -1);
+    if (named)
+        named_seq = radio_want_seq;
+    return 1;
+}
+
 /* as radio.c: what a PTT would send, of a code plug channel's */
 static uint32_t cp_id_now(void)
 {
@@ -771,15 +802,16 @@ static void requests(void)
             mode = tx_guard_cp_back_mode(radio_want_hz, radio.mode);
             if (!radio_mode_ok(mode, radio_want_hz))
                 mode = radio.mode;
-        } else if (tx_guard_cp_on(&c) && radio_want_hz == c.hz && mode != c.mode) {
+        } else if ((tx_guard_cp_on(&c) && radio_want_hz == c.hz && mode != c.mode) ||
+                   tx_guard_cp_named(radio_want_hz, mode, radio_want_seq)) {
             radio_cp_hand = 1;
         }
-        done = radio_want_seq;
+        done = want_done = radio_want_seq;
         if ((radio_want_hz != radio.hz || mode != radio.mode) && radio_set(radio_want_hz, mode) < 0 && radio_want_seq == done) {
             radio_want_hz = radio.hz;
             radio_want_mode = radio.mode;
         }
-        tx_guard_cp_tuned(done);        /* as radio.c radio_poll */
+        tx_guard_cp_tuned(done, radio.mode);    /* as radio.c radio_poll */
     }
     if (tx_guard_cp_away() || tx_guard_cp_failed())
         cp_poll();

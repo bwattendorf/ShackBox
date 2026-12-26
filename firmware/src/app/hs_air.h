@@ -15,6 +15,9 @@
  *                  bench lock: hotspot_tx.h); route_why says which
  *   HSA_TX_OFF     SET > Function > Transmit OFF
  *   HSA_NO_FREQ    no hotspot frequency set (SETUP FREQ)
+ *   HSA_NO_ID      the call or ID the TX MODE sends not set (SET > DV My
+ *                  Station; me->lacks): radio.c would refuse it as well,
+ *                  but only after the channel and the transcoder were taken
  *   HSA_OFF_FREQ   the radio not on it
  *   HSA_RADIO_MODE the radio not in the TX MODE
  *   HSA_RF_BUSY    an RF call being received (half duplex)
@@ -34,7 +37,8 @@
  * HS_AIR_ASK_MAX_S, under tx_guard's 120 s, so radio.c ends it before the
  * source's key-down limit cuts it). Letting go is asked at every poll until
  * the transmitter is off, and never of another's transmission. Asked and not keyed within
- * HS_AIR_REFUSED_MS: refused (tx_guard's note says why).
+ * HS_AIR_REFUSED_MS: refused (ops->refused: radio.c's own reason, kept in sub).
+ * hs_air_said is the last one's in words, for the page, the console and the web.
  *
  * The frames: the network's, in a ring here (the hotspot task puts, the
  * voc task takes through modes/dv_feed.h); a transcoded call's (hs_xcode.h)
@@ -74,6 +78,7 @@ enum hs_air_why {
     HSA_STOPPED,        /* let go here: Transmit OFF, the lock, RF TX off, XCODE off (a transcoded call), the radio moved, the network lost */
     HSA_XC_MEM,         /* transcoding: no room for the transcoder */
     HSA_XC_SLOW,        /* transcoding: too slow (hs_xcode.h's guard) */
+    HSA_NO_ID,          /* no call or ID of ours for the mode (sub: the mode) */
     HSA_WHY_N
 };
 const char *hs_air_why_text(int why);
@@ -85,6 +90,9 @@ struct hs_air_ops {
     int (*ask)(int seconds, int src, uint32_t hz, int radio_mode);
     int (*keyed_src)(void);             /* tx_guard_keyed_src: -1 not keyed */
     int (*tx_enabled)(void);            /* tx_guard_enabled */
+    /* why radio.c did not key the last ask to transmit: TXG_*, 0 not known
+       (not refused, or not looked at yet); may be 0 */
+    int (*refused)(void);
 };
 
 /* the radio now */
@@ -111,6 +119,7 @@ struct hs_air_me {
     uint8_t cc;                         /* DMR colour code */
     uint32_t rx_hz;                     /* SETUP FREQ: 0 none */
     int tot_s;                          /* SETUP TOT */
+    uint8_t lacks;                      /* HSM_BIT()s: the modes whose call or ID is not set (hs_air_lacks) */
 };
 
 struct hs_air;
@@ -130,6 +139,7 @@ typedef int (*hs_air_xc_fn)(struct hs_air *a, const uint8_t *in, int n, uint8_t 
 struct hs_air {
     volatile uint8_t state;             /* HSA_* state */
     uint8_t why, route_why;             /* the last refusal or end; HSW_* for HSA_ROUTE */
+    uint8_t sub;                        /* HSA_REFUSED: radio.c's reason, TXG_* (0 not known); HSA_NO_ID: HSM_* */
     uint8_t codec, mode;                /* the frames' codec on the air; the mode on the air (HSM_*) */
     uint8_t net_ended;
     volatile uint8_t cut;               /* hs_air_cut: nothing more of this call to the transmitter */
@@ -154,6 +164,14 @@ struct hs_air {
 };
 
 void hs_air_init(struct hs_air *a);
+/* the last refusal or end in words, radio.c's own reason with it (a text
+ * that stays; English): "no P25 ID (SET > DV My Station)". @guard:
+ * tx_guard_why_text(a->sub), said for HSA_REFUSED */
+const char *hs_air_said(const struct hs_air *a, const char *guard);
+/* the modes (HSM_BIT()s) with nothing to send as ours: SET > DV My Station's
+ * MY CALL for D-STAR, YSF and M17, else the mode's ID; as app/menu_ui.c
+ * menu_ui_tx_missing, which radio.c asks */
+uint8_t hs_air_lacks(const char *my_call, uint32_t dmr, uint32_t nxdn, uint32_t p25);
 /* a network call begins (its mode: the network's): HSA_OK asked, else why not */
 int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air_radio *rd, const struct hs_air_me *me,
                  struct hs_floor *fl, const struct hs_air_call *c, const struct hs_air_ops *ops, uint32_t now);
