@@ -274,15 +274,22 @@ static void radio_turn(void)
     if (tx_guard_cp_away() || tx_guard_cp_failed())
         cp_poll();
     gap();
-    if (radio_want_seq == done) {
-        int f = radio_want_filter >= 0 ? radio_want_filter : radio_filter_before;
+    {                                   /* filter_take: taken and kept in one step, then the DSP's */
+        uint32_t irq = pins_irq_off();
+        int f = -1;
 
-        radio_want_filter = radio_filter_before = -1;
-        if (f >= 0 && radio.mode == RADIO_FM) {
-            mode_f[RADIO_FM] = (uint8_t)f;      /* taken and kept in one step (filter_take), then the DSP's */
-            gap();
-            radio.filter = f;
+        if (radio_want_seq == done) {
+            f = radio_want_filter >= 0 ? radio_want_filter : radio_filter_before;
+            radio_want_filter = radio_filter_before = -1;
+            if (f >= 0 && radio.mode == RADIO_FM)
+                mode_f[RADIO_FM] = (uint8_t)f;
+            else
+                f = -1;
         }
+        pins_irq_restore(irq);
+        gap();
+        if (f >= 0)
+            radio.filter = f;
     }
     gap();
     cp_poll();
