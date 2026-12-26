@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 18:33 ET. "Based on" comes from
+Checked against GitHub 2026-12-25, about 19:00 ET. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -20,10 +20,10 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-log-tq8` | `beta4` | in RC-next |
 | `b4-log-awards-fix` | `b4-rc-next` | in RC-next |
 | `b4-log-store` | `b4-log-base` | in RC-next. Until `b4-log-app` lands, AWARDS and "worked before" do not see contacts logged by the card apps (**must be fixed before the release**) |
-| `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | continuing from 2129fde5, fires 18:40-18:44 ET: merges RC-next in first, then finishes LOG SEND + CERTIFICATES |
-| `b4-log-entry` | `b4-rc-next` | fires 18:40-18:44 ET; start condition checked at ebb34215: met. A LOG key wherever a contact is made; adds the `qso_needed_line` stub |
-| `b4-log-app` | `b4-rc-next` | fires 18:40-18:44 ET; start condition checked at ebb34215: met. LOG app; AWARDS and the station page read `BOOK\LOG.ADI` (**must be in before the release**). May edit `awards_card.c` and `stn_card.c`, not `crates/awards` |
-| `b4-log-needed` | `b4-rc-next` | fires 18:40-18:44 ET; start condition checked at ebb34215: met. `shackbox_needed.h` is only in `crates/shackbox-ffi/include` so far: this job brings it to `firmware/src/include`. Fills the `qso_needed_line` stub |
+| `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | running: pushed 3ce1fd34c at 18:49 ET, no report yet |
+| `b4-log-entry` | `b4-rc-next` | running: first push 1a434eaac at 18:49 ET, no report yet |
+| `b4-log-app` | `b4-rc-next` | **PARTLY done, must be continued** (9ddca320a, 18:55 ET): only the export formats (a PC library) are there. Missing: the LOG app itself, import, search, edit, tidy, and part 7, AWARDS and the station page reading `BOOK\LOG.ADI` (**must be in before the release**) |
+| `b4-log-needed` | `b4-rc-next` | branch made, no commits yet at 18:59 ET |
 | `b4-log-upload` | `b4-rc-next` | hold until `b4-log-cert` is merged |
 
 The four logging jobs above are merged one at a time (planned: entry, app, needed, cert; the order may change with who finishes first). After each merge: page numbers, tiles, icons, app list and language files are checked for collisions, then a radio build.
