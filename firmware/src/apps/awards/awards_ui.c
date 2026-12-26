@@ -199,9 +199,10 @@ static void fill_summary(const struct aw_snap *s)
     char t[72];
     int i;
 
-    lv_snprintf(t, sizeof t, "%s: %s   %s: %lu   %s",
+    lv_snprintf(t, sizeof t, "%s: %s   %s: %lu%s   %s",
                 tr(STR_AWARD_SLOT), tr_id(SLOT_NAME[u.slot]),
                 tr(STR_AWARD_COUNTED), (unsigned long)s->counted,
+                s->log_truncated ? "+" : "",   /* "+": the log was too big to read whole, counts may be low */
                 u.confirmed ? tr(STR_AWARD_CONF) : tr(STR_AWARD_WORKED));
     lv_label_set_text(u.head, t);
     if (s->have_table)

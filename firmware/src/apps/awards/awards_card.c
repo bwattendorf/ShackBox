@@ -20,6 +20,10 @@
 #include "log.h"
 #include "sd_paths.h"
 
+/* winning-non-deleted resolution of the one logbook (shared with the station
+ * page); #included so AWARDS.BIN carries it without a build-list line */
+#include "qso_resolve.c"
+
 #define SCRATCH_BYTES  32768u           /* streaming other logs, and the export output */
 #define MIN_LOG_BYTES  65536u           /* a span must leave at least this for the main log */
 #define POTA_FILES_MAX 64               /* POTA/SOTA day logs read in one scan */
@@ -39,7 +43,7 @@ static uint32_t log_cap, log_got;
 
 /* the scan */
 static int phase;
-enum { PH_IDLE, PH_START, PH_CTY, PH_APPLOG, PH_POTA_LIST, PH_POTA_READ, PH_EMLOG, PH_FINISH };
+enum { PH_IDLE, PH_START, PH_CTY, PH_BOOKLOG, PH_APPLOG, PH_POTA_LIST, PH_POTA_READ, PH_EMLOG, PH_FINISH };
 static int any_log;
 static char pota_names[POTA_FILES_MAX][13];
 static uint32_t pota_dir;
@@ -198,7 +202,7 @@ static void do_cty(void)
     uint32_t dir, cl, size, got, index_sz, text_room, line = 0;
     int kind = 0, r;
 
-    phase = PH_APPLOG;
+    phase = PH_BOOKLOG;
     if (sdp_find(SDP_CONFIG, CTY_FILE, &dir, &cl, &size) || !size)
         return;
     if (read_file(dir, CTY_FILE, cty_mem, log_cap, &got) || !got)
@@ -219,6 +223,48 @@ static void do_cty(void)
     snap.table_entities = (uint32_t)r;
     log_buf = cty_mem + text_room + index_sz;
     log_cap -= text_room + index_sz;
+}
+
+/* feed one winning, non-deleted record of BOOK\LOG.ADI to the tracker */
+static void book_feed(const uint8_t *rec, uint32_t n, void *user)
+{
+    (void)user;
+    aw_core_feed(rec, n);
+}
+
+/* The one whole-radio logbook. Read what fits into log_buf, resolve it to
+ * the winning, non-deleted revision of each contact (the id table lent from
+ * the scratch), and feed those. log_buf is reused by do_applog next, so
+ * nothing of BOOK is kept past the feed. A file bigger than the buffer, or
+ * more ids than the table holds, sets log_truncated: counts may be low. */
+static void do_booklog(void)
+{
+    uint32_t dir, cl, size, got;
+    int r;
+
+    phase = PH_APPLOG;
+    if ((r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size))) {
+        if (r != E_NOFILE)
+            set_err("log", r);
+        return;
+    }
+    if (!size)
+        return;
+    if ((r = read_adif(dir, BOOK_LOG_FILE, log_buf, log_cap, &got))) {
+        set_err("log", r);
+        return;
+    }
+    if (size > log_cap)
+        snap.log_truncated = 1;         /* more contacts than fit in memory */
+    if (got) {
+        struct qso_rslot *slots = (struct qso_rslot *)scratch;
+        uint32_t nslots = SCRATCH_BYTES / (uint32_t)sizeof *slots;
+        if (qso_rslv_feed(log_buf, got, slots, nslots, book_feed, 0))
+            snap.log_truncated = 1;     /* more ids than the table holds */
+        any_log = 1;
+        snap.logs++;
+        format(snap.log_src, (int)sizeof snap.log_src, "%s", BOOK_LOG_FILE);
+    }
 }
 
 static void do_applog(void)
@@ -360,6 +406,7 @@ void aw_poll(void)
     switch (phase) {
     case PH_START: start_mem(); break;
     case PH_CTY: do_cty(); break;
+    case PH_BOOKLOG: do_booklog(); break;
     case PH_APPLOG: do_applog(); break;
     case PH_POTA_LIST: do_pota_list(); break;
     case PH_POTA_READ: do_pota_read(); break;

@@ -1,0 +1,123 @@
+/* Winning-non-deleted resolution of the one logbook (app/qso_resolve.c):
+ * the highest APP_SHACKBOX_REV of an id wins, a deletion of that id drops it,
+ * an unnumbered record is always kept, two records of one id count once, and
+ * the id table reports when it overflows. Calls made up (K1ABC, W1AW). Pure:
+ * hand-written ADIF journal records, no card, no crate. */
+#include <stdio.h>
+#include <string.h>
+
+#include "../app/qso_resolve.c"
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL: "); printf(__VA_ARGS__); printf("\n"); fails++; } } while (0)
+
+/* The journal, made up: id 1 a plain contact; id 2 edited (rev 0 then 1);
+ * id 3 logged then deleted (rev 0 then a rev-1 deletion); two unnumbered
+ * records; and a torn tail with no <EOR> that must be ignored. */
+static const char LOG[] =
+    "<CALL:5>K1ABC <QSO_DATE:8>20261225 <TIME_ON:6>143000 <BAND:3>20M <MODE:3>FT8 "
+    "<APP_SHACKBOX_ID:1>1 <APP_SHACKBOX_REV:1>0 <APP_SHACKBOX_CK:8>00000000 <EOR>\r\n"
+    "<CALL:4>W1AW <QSO_DATE:8>20261225 <TIME_ON:6>150000 <BAND:3>40M <MODE:2>CW "
+    "<APP_SHACKBOX_ID:1>2 <APP_SHACKBOX_REV:1>0 <APP_SHACKBOX_CK:8>00000000 <EOR>\r\n"
+    "<CALL:4>W1AW <NAME:3>PAT <QSO_DATE:8>20261225 <TIME_ON:6>150000 <BAND:3>40M <MODE:2>CW "
+    "<APP_SHACKBOX_ID:1>2 <APP_SHACKBOX_REV:1>1 <APP_SHACKBOX_CK:8>00000000 <EOR>\r\n"
+    "<CALL:5>K5XYZ <QSO_DATE:8>20261225 <TIME_ON:6>160000 <BAND:3>15M <MODE:3>FT8 "
+    "<APP_SHACKBOX_ID:1>3 <APP_SHACKBOX_REV:1>0 <APP_SHACKBOX_CK:8>00000000 <EOR>\r\n"
+    "<APP_SHACKBOX_ID:1>3 <APP_SHACKBOX_REV:1>1 <APP_SHACKBOX_DEL:1>Y <APP_SHACKBOX_CK:8>00000000 <EOR>\r\n"
+    "<CALL:5>N0ONE <QSO_DATE:8>20261225 <TIME_ON:6>170000 <BAND:3>80M <MODE:3>SSB <EOR>\r\n"
+    "<CALL:5>N0TWO <QSO_DATE:8>20261225 <TIME_ON:6>171000 <BAND:3>80M <MODE:3>SSB <EOR>\r\n"
+    "<CALL:5>W9TRN <QSO_DATE:8>20261225 <TIME_ON:6>180000 <BAND:3>20M <MODE:3>FT8 ";
+/* the last line has no <EOR>: a torn tail, must be left out */
+
+struct seen {
+    int ids[16];      /* APP_SHACKBOX_ID of each emitted record, 0 unnumbered */
+    int calls_w1aw;   /* emitted records whose call is W1AW */
+    int saw_k5xyz;    /* an emitted record mentions K5XYZ (the deleted one) */
+    int saw_w9trn;    /* an emitted record mentions W9TRN (the torn tail) */
+    int n;
+};
+
+static int rec_id(const uint8_t *rec, uint32_t n)
+{
+    int has; uint32_t id, rev; int del;
+    rec_fields(rec, n, &has, &id, &rev, &del);
+    return has ? (int)id : 0;
+}
+
+static int rec_has_call(const uint8_t *rec, uint32_t n, const char *call)
+{
+    uint32_t cl = (uint32_t)strlen(call);
+    for (uint32_t i = 0; i + cl <= n; i++)
+        if (!memcmp(rec + i, call, cl))
+            return 1;
+    return 0;
+}
+
+static void collect(const uint8_t *rec, uint32_t n, void *user)
+{
+    struct seen *s = user;
+    if (s->n < 16)
+        s->ids[s->n] = rec_id(rec, n);
+    s->n++;
+    if (rec_has_call(rec, n, "W1AW"))
+        s->calls_w1aw++;
+    if (rec_has_call(rec, n, "K5XYZ"))
+        s->saw_k5xyz = 1;
+    if (rec_has_call(rec, n, "W9TRN"))
+        s->saw_w9trn = 1;
+}
+
+static int emitted_id(const struct seen *s, int id)
+{
+    int c = 0;
+    for (int i = 0; i < s->n && i < 16; i++)
+        if (s->ids[i] == id)
+            c++;
+    return c;
+}
+
+int main(void)
+{
+    struct qso_rslot slots[64];
+    struct seen s;
+    uint32_t len = (uint32_t)(sizeof LOG - 1);
+
+    memset(&s, 0, sizeof s);
+    int overflow = qso_rslv_feed((const uint8_t *)LOG, len, slots, 64, collect, &s);
+
+    CHECK(!overflow, "a 64-slot table should not overflow on 3 ids");
+
+    /* id 1: a new contact shows (worked before). */
+    CHECK(emitted_id(&s, 1) == 1, "id 1 should be emitted once, got %d", emitted_id(&s, 1));
+
+    /* id 2: edited, only the winning revision (rev 1, with NAME=PAT). */
+    CHECK(emitted_id(&s, 2) == 1, "id 2 should be emitted once, got %d", emitted_id(&s, 2));
+    CHECK(s.calls_w1aw == 1, "the edited contact (W1AW) counts once, got %d", s.calls_w1aw);
+
+    /* id 3: deleted, nothing for it. */
+    CHECK(emitted_id(&s, 3) == 0, "a deleted contact must not be emitted");
+    CHECK(!s.saw_k5xyz, "the deleted contact's call must not appear");
+
+    /* unnumbered records: both kept. */
+    CHECK(emitted_id(&s, 0) == 2, "both unnumbered records kept, got %d", emitted_id(&s, 0));
+
+    /* the torn tail is left out. */
+    CHECK(!s.saw_w9trn, "a record with no <EOR> must be left out");
+
+    /* total emitted: id1 + id2(rev1) + 2 unnumbered = 4. */
+    CHECK(s.n == 4, "expected 4 records emitted, got %d", s.n);
+
+    /* overflow is reported when the table is too small for the ids. */
+    {
+        struct qso_rslot tiny[1];
+        int ov = qso_rslv_scan((const uint8_t *)LOG, len, tiny, 1);
+        CHECK(ov == 1, "a 1-slot table must report overflow on 3 ids");
+    }
+
+    if (fails) {
+        printf("test_qso_resolve: %d checks failed\n", fails);
+        return 1;
+    }
+    printf("test_qso_resolve: all checks passed\n");
+    return 0;
+}
