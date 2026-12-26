@@ -436,6 +436,7 @@ static void guard_state(void)
 {
     say("transmit: %s (SET > Function > Transmit); Max TX Power %d%%, build cap %d%%: ceiling %d%% RF POWER\n",
         tx_guard_enabled() ? "ON" : "OFF", tx_guard_max_power(), TX_GUARD_POWER_MAX_PCT, tx_guard_ceiling());
+    say("hotspot: its own ceiling %d%% RF POWER (DV GW > SETUP > LINKS > TX POWER)\n", tx_guard_hotspot_power());
     say("guard: latched %s; drive %s; ceiling %d%% RF POWER; expert %s; PTT lock %s; TOT %d min; plan %s; region hold %s\n",
         tx_guard_latched() == TXG_OK ? "no" : tx_guard_why_text(tx_guard_latched()),
         tx_guard_folded() ? "folded back to MIN" : "normal", tx_guard_ceiling(),

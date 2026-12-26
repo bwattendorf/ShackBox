@@ -892,12 +892,22 @@ int tx_guard_set_max_power(int pct);
 int tx_guard_max_power_of(int saved);
 /* the ceiling in force, percent: the lower of the two above */
 int tx_guard_ceiling(void);
-/* The hotspot's own ceiling (Bruce, 2026-12-26: "the hotspot should be 1%
- * power"): a call relayed for a network (TXG_SRC_HOTSPOT) is never keyed
- * above this, whatever Max TX Power, RF POWER or a drive by hand say; its
- * handheld is in the same house. From the key-up to the unkey: a PTT
- * pressed meanwhile does not lift it. */
+/* The hotspot's own ceiling, DV GW > SETUP > LINKS > TX POWER (Bruce,
+ * 2026-12-26: "the hotspot should be 1% power", "we should be able to
+ * adjust the level but start at 1%"): a call relayed for a network
+ * (TXG_SRC_HOTSPOT) is never keyed above it, whatever Max TX Power, RF
+ * POWER or a drive by hand say, and never above Max TX Power either. From
+ * the key-up to the unkey: a PTT pressed meanwhile does not lift it.
+ * TX_GUARD_HOTSPOT_PCT at power-on, for a saved 0 and for any bad byte. */
 #define TX_GUARD_HOTSPOT_PCT 1
+int tx_guard_hotspot_power(void);
+/* @pct 1..100: 0 done; anything else -1, nothing changed */
+int tx_guard_set_hotspot_power(int pct);
+/* the saved byte as the setting: 1..100 as it is, anything else 1 */
+static inline int tx_guard_hotspot_power_of(int saved)
+{
+    return saved >= 1 && saved <= 100 ? saved : TX_GUARD_HOTSPOT_PCT;
+}
 /* the ceiling of the transmission now, percent: tx_guard_ceiling(), and
  * the hotspot's while it is the one keyed. The drive is held to this one;
  * the knobs and the pages show the other, which no call changes */

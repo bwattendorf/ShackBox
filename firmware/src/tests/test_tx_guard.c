@@ -3391,6 +3391,16 @@ static void hotspot_power(void)
         CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, hz, RADIO_DMR, 0), TXG_OK);
         CHECK_EQ(tx_guard_ceiling_now(), 1);            /* asked, the hotspot still the one keyed */
         CHECK_EQ(tx_guard_drive_target(table_b, 100, -1), table_b[1]);
+        for (int h = 1; h <= 100; h++) {                /* set higher: up to it, never over Max TX Power */
+            CHECK_EQ(tx_guard_set_hotspot_power(h), 0);
+            CHECK_EQ(tx_guard_ceiling_now(), h < max ? h : max);
+            CHECK(tx_guard_drive_target(table_b, 100, 0xFF) <= tx_guard_drive_of(table_b, h < max ? h : max));
+        }
+        CHECK_EQ(tx_guard_set_hotspot_power(5), 0);
+        CHECK_EQ(tx_guard_set_hotspot_power(0), -1);    /* bad: as it was */
+        CHECK_EQ(tx_guard_set_hotspot_power(101), -1);
+        CHECK_EQ(tx_guard_set_hotspot_power(-1), -1);
+        CHECK_EQ(tx_guard_hotspot_power(), 5);
         tx_guard_keyed(0);
         tx_guard_ptt(0);
         CHECK_EQ(tx_guard_ceiling_now(), max);          /* over: the operator's again */
@@ -3399,8 +3409,11 @@ static void hotspot_power(void)
         CHECK_EQ(tx_guard_ceiling_now(), max);
         CHECK_EQ(tx_guard_drive_target(table_b, 100, -1), tx_guard_drive_of(table_b, max));
         tx_guard_keyed(0);
+        tx_guard_init();
+        CHECK_EQ(tx_guard_hotspot_power(), 1);          /* every start: 1 % until the settings */
     }
-    tx_guard_init();
+    for (int b = -1; b < 256; b++)
+        CHECK_EQ(tx_guard_hotspot_power_of(b), b >= 1 && b <= 100 ? b : 1);
 }
 
 int main(void)

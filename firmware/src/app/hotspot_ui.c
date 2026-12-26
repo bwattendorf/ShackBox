@@ -30,6 +30,7 @@
 #include "gps.h"
 #include "timeset.h"
 #include "utc_clock.h"
+#include "tx_guard.h"
 
 #define LBL_X   10
 #define VAL_X   66
@@ -376,6 +377,8 @@ static void on_setup_row(lv_event_t *e)
         settings_get(&s);
         hs_set_next(&s, f);
         settings_set(&s);
+        if (f == HSF_POWER)
+            tx_guard_set_hotspot_power(tx_guard_hotspot_power_of(s.hsx_tx_pct));
         memset(&s, 0, sizeof s);
         setup_values();
         p.shown = 0;
@@ -799,7 +802,8 @@ static void build_setup(void)
     for (int f = first; f < last; f++) {
         int i = f - first, x = 10 + (i / 6) * (col + 10), y = 24 + (i % 6) * (row_h + 6);  /* 6 a column, 12 a page */
 
-        if (links) {                    /* two keys, side by side, and what they do below */
+        if (links) {                    /* three keys, side by side, and what they do below */
+            col = (LV_HOR_RES - 40) / 3;
             x = 10 + i * (col + 10);
             y = 24;
             row_h = 30;
