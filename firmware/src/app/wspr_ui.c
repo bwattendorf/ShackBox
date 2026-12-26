@@ -13,6 +13,7 @@
 #include "stn_touch.h"
 #include "radio_ui.h"
 #include "theme.h"
+#include "mode_cfg.h"
 #include "wspr_rx.h"
 #include "wspr_tx.h"
 #include "wspr_ui.h"
@@ -302,6 +303,12 @@ void wspr_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     int w = KEYS_X - 6;
     lv_obj_t *l;
 
+    {
+        struct mode_cfg m;              /* the saved TX offset back (job 02); keys nothing */
+
+        mode_cfg_load(&m);
+        wspr_tx_set_offset(m.wspr_offset);
+    }
     memset(&f, 0, sizeof f);
     f.root = root;
     f.exit = exit;

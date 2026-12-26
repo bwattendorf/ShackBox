@@ -6,8 +6,10 @@
 #include "gps.h"
 #include "lib.h"
 #include "log.h"
+#include "mode_cfg.h"
 #include "modes.h"
 #include "radio.h"
+#include "remote.h"
 #include "settings.h"
 #include "shackbox_wspr.h"
 #include "tx_guard.h"
@@ -22,10 +24,11 @@ static struct {
     uint8_t waiting, sending;
     volatile uint8_t bad;               /* the voc task: the transmitter refused the message */
     int dbm;
+    int offset_hz;                      /* the tones' audio Hz (WSPR's 1400..1600) */
     char call[12], grid[5];
     char note[56];
     TickType_t note_at;
-} w;
+} w = { .offset_hz = WSPR_TX_HZ_DEF };
 
 /* the voc task, once keyed: the message (checked by wspr_tx_message_ok
    at the press) and the offset loaded, the symbols started. The library
@@ -36,7 +39,7 @@ static void start(void)
     w.bad = sbx_wspr_set_message(w.call, w.grid, w.dbm) != 0;
     if (w.bad)
         return;
-    sbx_wspr_set_offset_hz(WSPR_TX_HZ_DEF);
+    sbx_wspr_set_offset_hz(w.offset_hz);
     sbx_wspr_tx_start();
 }
 
@@ -249,4 +252,38 @@ int wspr_tx_status(char *out, int size)
         return 1;
     }
     return 0;
+}
+
+int wspr_tx_offset(void)
+{
+    return w.offset_hz;
+}
+
+void wspr_tx_set_offset(int hz)
+{
+    w.offset_hz = hz < WSPR_TX_OFF_LO ? WSPR_TX_OFF_LO : hz > WSPR_TX_OFF_HI ? WSPR_TX_OFF_HI : hz;
+}
+
+/* the console: "wspr [offset HZ]" (1400..1600). Reads nothing else WSPR
+ * needs (call, grid, power are the FT8 / Max TX Power settings). */
+int wspr_cmd(int argc, char **argv)
+{
+    if (argc >= 2 && same_text(argv[0], "offset")) {
+        int ok;
+        uint32_t hz = parse_number(argv[1], 10, &ok);
+        struct mode_cfg m;
+
+        if (!ok || hz < WSPR_TX_OFF_LO || hz > WSPR_TX_OFF_HI) {
+            say("wspr offset: %d to %d Hz\n", WSPR_TX_OFF_LO, WSPR_TX_OFF_HI);
+            return CMD_USAGE;
+        }
+        wspr_tx_set_offset((int)hz);
+        mode_cfg_load(&m);
+        m.wspr_offset = (int)hz;
+        mode_cfg_store(&m);
+    } else if (argc) {
+        return CMD_USAGE;
+    }
+    say("WSPR TX offset %d Hz\n", w.offset_hz);
+    return CMD_OK;
 }

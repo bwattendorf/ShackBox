@@ -1489,7 +1489,7 @@ export TEST_SRC_sstv_tx := drivers/tx_guard.c \
 # sequencer and transmitters when its PC build is there, else a stand-in
 export TEST_SRC_ft8_tx := drivers/tx_guard.c app/ft8_slot.c app/mode_cfg.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DFT8TX_FAKE_LIB)
-export TEST_SRC_wspr_tx := drivers/tx_guard.c \
+export TEST_SRC_wspr_tx := drivers/tx_guard.c app/mode_cfg.c \
     $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(SBX_MODES_HOST_LIB) -lpthread -ldl,-DWSPR_FAKE_LIB)
 # test_aprs_tx: the APRS beacon on the shared path, with the library's AFSK
 # modulator and receiver when its PC build is there, else a stand-in

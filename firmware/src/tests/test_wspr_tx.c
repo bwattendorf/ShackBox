@@ -65,15 +65,17 @@ static char gps_g[8];
 void gps_grid(char *out) { memcpy(out, gps_g, sizeof gps_g); }
 static struct settings set;
 void settings_get(struct settings *s) { *s = set; }
+void settings_set(const struct settings *s) { set = *s; }
+uint32_t parse_number(const char *s, int base, int *ok) { (void)s; (void)base; *ok = 0; return 0; }
 
 #ifdef WSPR_FAKE_LIB
-static int fk_left, fk_msg;
+static int fk_left, fk_msg, fk_off = -1;
 int sbx_wspr_set_message(const char *call, const char *grid, int dbm)
 {
     fk_msg = call[0] && grid[0] && dbm >= 0;
     return fk_msg ? 0 : -1;
 }
-void sbx_wspr_set_offset_hz(int hz) { (void)hz; }
+void sbx_wspr_set_offset_hz(int hz) { fk_off = hz; }
 void sbx_wspr_tx_start(void) { fk_left = 162 * 8192 / 3; }
 int sbx_wspr_tx_sample(int16_t mic, int16_t out[3])
 {
@@ -390,6 +392,34 @@ static void message_check(void)
     CHECK_EQ(asks, 0);
 }
 
+/* job 02: the TX offset the operator may set (1400..1600 Hz). It only
+ * shapes a transmission the press starts; start() hands it to the
+ * transmitter. */
+static void offset(void)
+{
+    wspr_tx_set_offset(1450);
+    CHECK_EQ(wspr_tx_offset(), 1450);
+    wspr_tx_set_offset(1399);           /* below the window: the window's edge */
+    CHECK_EQ(wspr_tx_offset(), WSPR_TX_OFF_LO);
+    wspr_tx_set_offset(1601);           /* above: the edge */
+    CHECK_EQ(wspr_tx_offset(), WSPR_TX_OFF_HI);
+    wspr_tx_set_offset(WSPR_TX_HZ_DEF);
+    CHECK_EQ(wspr_tx_offset(), WSPR_TX_HZ_DEF);
+#ifdef WSPR_FAKE_LIB
+    /* start() loads the message and hands the chosen offset to the
+       transmitter (the lowest tone's audio Hz) */
+    memcpy(w.call, "K1ABC", 6);
+    memcpy(w.grid, "FN42", 5);
+    w.dbm = 20;
+    wspr_tx_set_offset(1550);
+    fk_off = -1;
+    start();
+    CHECK_EQ(w.bad, 0);
+    CHECK_EQ(fk_off, 1550);
+    sbx_wspr_tx_stop();
+#endif
+}
+
 int main(void)
 {
     power_and_time();
@@ -397,5 +427,6 @@ int main(void)
     refusals();
     others_kept();
     one_press();
+    offset();
     return check_done("test_wspr_tx");
 }

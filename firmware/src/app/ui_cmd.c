@@ -57,6 +57,7 @@
 #include "meters.h"
 #include "watchdog.h"
 #include "ft8_tx.h"
+#include "wspr_tx.h"
 #include "gen_tx.h"
 #include "pkt_link.h"
 #include "dv_tx_cmd.h"
@@ -1058,6 +1059,8 @@ const struct remote_command ui_commands[] = {
     { "qso", "[offer [CALL]|close|page]", 0, "the one-touch entry card (qso_entry.c): open it filled from the radio (offer), close it, or read it (page); saves a contact, keys nothing", cmd_qso },
     { "ft8", "[call CALL|grid GRID|unlock|lock|offset HZ|slot auto|even|odd|tries N]", 0,
       "FT8 transmit: our call and grid, the TX offset, the CQ slot and CQ tries; unlock (not saved, NOT bench-tested) (ft8_tx.c)", ft8_cmd },
+    { "wspr", "[offset HZ]", 0,
+      "WSPR transmit: the TX offset 1400..1600 Hz (saved; call/grid/power are the FT8 and Max TX Power settings; NOT bench-tested) (wspr_tx.c)", wspr_cmd },
     { "aprs", "[set ssid N|path N|symbol N|comment TEXT]", 0,
       "the APRS beacon's SSID, path, symbol and comment, from fixed lists (USB only; saved, app/dig_cfg2.h); sends nothing", cmd_aprs },
     { "bbs", "[set conns|conn|idle|keyed|rest|frame|window VALUE]", 0,

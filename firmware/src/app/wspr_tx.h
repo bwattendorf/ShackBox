@@ -28,6 +28,8 @@
 #define WSPR_TX_KEY_MS  800             /* into the even minute: the symbols start about 1 s in */
 #define WSPR_TX_LATE_MS 2000            /* later than this: wait for the next even minute */
 #define WSPR_TX_HZ_DEF  1500            /* the offset: the tones' audio Hz (WSPR's 1400..1600) */
+#define WSPR_TX_OFF_LO  1400            /* the offset the operator may set (the WSPR window) */
+#define WSPR_TX_OFF_HI  1600
 
 /* The power to report, dBm: Max TX Power's @pct of the radio's
  * calibrated 10 W (the drive table's points: 1 % 0.1 W, 10 % 1 W), as
@@ -55,6 +57,10 @@ int wspr_tx_request(void);
 void wspr_tx_cancel(void);              /* the page closed: stopped, disarmed */
 void wspr_tx_poll(void);                /* the gui task, often while the page is open */
 int wspr_tx_busy(void);                 /* waiting for the minute or sending */
+int wspr_tx_offset(void);               /* the tones' audio Hz */
+void wspr_tx_set_offset(int hz);        /* WSPR_TX_OFF_LO .. _HI; out of range: clamped to the window */
+/* the console: "wspr [offset HZ]" */
+int wspr_cmd(int argc, char **argv);
 /* a line for the page while busy, or for 15 s after the last thing that
  * happened: 1 and @out; 0 nothing to say */
 int wspr_tx_status(char *out, int size);
