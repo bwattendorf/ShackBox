@@ -32,8 +32,10 @@
 #include "stn_heard.h"
 #include "theme.h"
 #include "lang.h"
+#include "needed.h"
 #include "radio.h"
 #include "qso_entry.h"
+#include "qso_needed.h"
 #ifdef SBX_FREEDV
 #include "../modes/fdv.h"
 #endif
@@ -69,6 +71,23 @@ static const char *mode_name(int mode)
     case CALL_NXDN96: return "NXDN";
     case CALL_FDV:    return "FreeDV";
     default:          return "?";
+    }
+}
+
+/* a call's ADIF mode for the NEEDED flags (needed.h): the mode the awards
+ * rules read, not the short on-screen name */
+static const char *needed_dv_mode(int mode)
+{
+    switch (mode) {
+    case CALL_DSTAR:  return "DSTAR";
+    case CALL_DMR:    return "DMR";
+    case CALL_YSF:    return "C4FM";
+    case CALL_P25:    return "P25";
+    case CALL_M17:    return "M17";
+    case CALL_NXDN48:
+    case CALL_NXDN96: return "NXDN";
+    case CALL_FDV:    return "FREEDV";
+    default:          return "FM";
     }
 }
 
@@ -839,7 +858,16 @@ static void list_update(void)
         ago(text, sizeof text, &e);
         set(pg.row[r].ago, text);
         set(pg.row[r].mode, mode_name(e.mode));
-        set(pg.row[r].caller, d.caller[0] ? d.caller : "?");
+        {                                 /* a NEEDED mark before the call (needed.h) */
+            char mk[8], disp[48];
+            struct needed_extra nx;
+            const char *who = d.caller[0] ? d.caller : "?";
+            memset(&nx, 0, sizeof nx);
+            needed_mark(who, qso_needed_band(e.hz), needed_dv_mode(e.mode), NULL,
+                        NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
+            lv_snprintf(disp, sizeof disp, "%s%s", mk, who);
+            set(pg.row[r].caller, disp);
+        }
         set(pg.row[r].name, d.place_msg ? d.place : d.name);
         set_colour(pg.row[r].name, d.place_msg ? UI_AMBER : UI_FG);
         set(pg.row[r].dst, d.dst);
