@@ -48,11 +48,36 @@ int hs_net_mode(int net)
     case HSN_YSF: return HSM_YSF;
     case HSN_M17: return HSM_M17;
     case HSN_DEXTRA: return HSM_DSTAR;
-    /* P25 and NXDN are monitor-only (joined and heard, never relayed to
-     * RF), so they have no RF-relay mode here: hs_route_rf/hs_route_net
-     * return HSW_NO_NET for them. */
+    /* P25 and NXDN: hs_net_voice */
     }
     return -1;
+}
+
+/* open for P25 and NXDN, a bit a way (1 << HS_FROM_NET, 1 << HS_TO_NET) */
+static volatile uint8_t open_p25 = 1 << HS_FROM_NET, open_nxdn;
+
+int hs_net_voice(int net, int way)
+{
+    if (way != HS_FROM_NET && way != HS_TO_NET)
+        return -1;
+    if (net == HSN_P25)
+        return open_p25 >> way & 1 ? HSM_P25 : -1;
+    if (net == HSN_NXDN)
+        return open_nxdn >> way & 1 ? HSM_NXDN : -1;
+    return hs_net_mode(net);
+}
+
+void hs_net_proven(int net, int way, int ok)
+{
+    uint8_t bit;
+
+    if (way != HS_FROM_NET && way != HS_TO_NET)
+        return;
+    bit = (uint8_t)(1 << way);
+    if (net == HSN_P25)
+        open_p25 = (uint8_t)(ok == 1 ? open_p25 | bit : open_p25 & ~bit);
+    else if (net == HSN_NXDN && way == HS_FROM_NET)     /* (nothing makes its packets) */
+        open_nxdn = (uint8_t)(ok == 1 ? open_nxdn | bit : open_nxdn & ~bit);
 }
 
 const char *hs_net_name(int net)
@@ -85,6 +110,7 @@ const char *hs_why_text(int why)
         [HSW_XC_MEM] = "no memory to transcode",
         [HSW_XC_SLOW] = "transcoding too slow",
         [HSW_CRYPT] = "encrypted: not transcoded",
+        [HSW_NOT_PROVEN] = "not proven on this network yet",
     };
 
     return why >= 0 && why < HSW_N ? t[why] : "?";
@@ -116,7 +142,7 @@ static int how_between(int from, int to)
 
 struct hs_route hs_route_rf(const struct hs_cfg *c, int mode, int linked)
 {
-    int to = hs_net_mode(c->net), how;
+    int to = hs_net_voice(c->net, HS_TO_NET), how;
 
     if (hs_codec_of(mode) == HSC_NONE)
         return route(HSR_NONE, HSW_BAD_MODE, 0);
@@ -124,6 +150,8 @@ struct hs_route hs_route_rf(const struct hs_cfg *c, int mode, int linked)
         return route(HSR_NONE, HSW_OFF, 0);
     if (!(c->rf_modes & HSM_BIT(mode)))
         return route(HSR_NONE, HSW_MODE_OFF, 0);
+    if (to < 0 && linked && (c->net == HSN_P25 || c->net == HSN_NXDN))
+        return route(HSR_NONE, HSW_NOT_PROVEN, 0);
     if (to < 0 || !linked)
         return route(HSR_NONE, HSW_NO_NET, 0);
     if (c->relay != 1)
@@ -136,12 +164,12 @@ struct hs_route hs_route_rf(const struct hs_cfg *c, int mode, int linked)
 
 struct hs_route hs_route_net(const struct hs_cfg *c)
 {
-    int from = hs_net_mode(c->net), to = c->rf_tx_mode, how;
+    int from = hs_net_voice(c->net, HS_FROM_NET), to = c->rf_tx_mode, how;
 
     if (!c->on)
         return route(HSR_NONE, HSW_OFF, 0);
     if (from < 0)
-        return route(HSR_NONE, HSW_NO_NET, 0);
+        return route(HSR_NONE, c->net == HSN_P25 || c->net == HSN_NXDN ? HSW_NOT_PROVEN : HSW_NO_NET, 0);
     if (hs_codec_of(to) == HSC_NONE)
         return route(HSR_NONE, HSW_BAD_MODE, 0);
     if (c->rf_tx != 1)

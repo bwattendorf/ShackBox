@@ -107,9 +107,18 @@ path. Drive the lab through its control channel (start it with
 `--control 0`, which prints `control <port>`, then connect with `nc`/telnet
 to that port on the laptop), or use the end-to-end test
 (`firmware/tools/test_dv_lab_py.py` and the `test_dv_lab` host test) which
-does this for you. A call plays as sound on D-STAR/DMR/YSF/M17; on P25 and
+does this for you. A call plays as sound on D-STAR/DMR/YSF/M17 and P25; on
 NXDN ShackBox shows who is talking but no sound (no published voice
-payload). Nothing keys the radio.
+layout). Nothing keys the radio.
+
+P25: the lab has its own table of the 18 voice records and reads what it is
+sent with it; `STAT p25` counts the voice frames, the records that do not
+fit (`badrec`) and the gaps. `PLAY <net> <hex;hex;...> [gap_ms]` sends one
+packet every `gap_ms` (P25: 20).
+
+NXDN: `test_dv_lab` plays a voice hidden at a **made-up** place and gives
+that place to ShackBox (`sbx_nxdn_set_layout`), to prove everything but the
+place itself. No real reflector is known to use it.
 
 To hear yourself, turn **PARROT** on for a network (`PARROT dmr on`), then
 talk with Network Terminal (MENU > DV GW > TERM, Transmit ON) — the lab records your over and plays it back. Network

@@ -1071,7 +1071,7 @@ const struct remote_command ui_commands[] = {
     { "tone", "[off|tone|tsql|dtcs|ctcss HZ|dcs NNN [n|r]|burst [MS]|scan [stop|set]]", 0,
       "FM's tone squelch: its state; the mode, CTCSS tone, DCS code (saved); the 1750 Hz burst on a transmission going; tone scan: the CTCSS tone heard, set it (USB only; keys nothing) (drivers/tone_sql.h)", cmd_tone },
     { "replay", "[play|stop|save]", 0, "instant replay (SET > Function, the SPEECH key): play, stop or save the last seconds heard; its state (replay.c)", cmd_replay },
-    { "hotspot", "[unlock|lock]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock (USB console, never saved) (hotspot.c)", cmd_hotspot },
+    { "hotspot", "[unlock|lock|p25send on|off]", 0, "the hotspot (MENU > DV GW): the link, the calls, RF -> net and net -> RF, its stack and the heap; unlock|lock its RF TX bench lock; p25send on|off a handheld's P25 calls to a P25 reflector, not proven (both USB console, never saved) (hotspot.c)", cmd_hotspot },
     { "netterm", "[on|off|unlock|lock]", 0,
       "Network Terminal (MENU > DV GW > TERM): the mic to the network over Wi-Fi, never on the air; unlock its TX (USB only, not saved, NOT tried on a radio) (nt.c)", cmd_netterm },
 #ifdef SBX_UPDATE                       /* make UPDATE=1 (src/Makefile) */

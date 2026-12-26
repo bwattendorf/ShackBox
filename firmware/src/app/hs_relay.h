@@ -19,6 +19,9 @@
  *       DMR    -> DMR     the handheld's source ID and talk group (its
  *                         destination for a private call); missing: our
  *                         DMR ID, SETUP's TG
+ *       P25    -> P25     the handheld's unit ID and talk group, as DMR's;
+ *                         a unit to unit call does not go (closed: hs_core.h
+ *                         hs_net_voice)
  *       YSF    -> YSF     the handheld's source call
  *       M17    -> M17     the handheld's source call, to ALL
  *       cross-mode (AMBE+2: DMR, YSF, NXDN, reframed): our DMR ID and
@@ -44,7 +47,7 @@
  * stopped; a: hs_core.h HSW_XC_MEM or HSW_XC_SLOW */
 enum hs_rf_ev_type { HSE_BEGIN = 1, HSE_IDS, HSE_TEXT, HSE_FRAME, HSE_END, HSE_XFAIL };
 
-#define HSE_DATA 12                     /* a frame (9; Codec 2 8), or a text field's first 12 */
+#define HSE_DATA 12                     /* a frame (9; Codec 2 8; IMBE 11), or a text field's first 12 */
 
 struct hs_rf_ev {
     uint8_t type;                       /* HSE_* */

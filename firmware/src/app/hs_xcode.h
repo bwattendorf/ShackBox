@@ -184,7 +184,7 @@ struct hs_xtap {
 #define HS_XTAP_ON (1u << 16)
 static inline uint32_t hs_xtap_want(const struct hs_cfg *c, int linked)
 {
-    int net = hs_net_mode(c->net);
+    int net = hs_net_voice(c->net, HS_TO_NET);
 
     if (!c->on || c->relay != 1 || c->xcode != 1)
         return 0;

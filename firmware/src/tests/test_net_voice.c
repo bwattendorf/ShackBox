@@ -51,8 +51,8 @@ static void test_names(void)
     CHECK_EQ(nv_net_hs(NV_M17), HSN_M17);
     CHECK_EQ(nv_net_hs(NV_P25), HSN_P25);
     CHECK_EQ(nv_net_hs(NV_NXDN), HSN_NXDN);
-    for (int n = -1; n <= NV_N; n++)            /* no sound: P25, NXDN and what is not built */
-        CHECK_EQ(nv_net_has_sound(n), n == NV_DSTAR || n == NV_DMR || n == NV_YSF || n == NV_M17);
+    for (int n = -1; n <= NV_N; n++)            /* no sound: NXDN and what is not built */
+        CHECK_EQ(nv_net_has_sound(n), n == NV_DSTAR || n == NV_DMR || n == NV_YSF || n == NV_M17 || n == NV_P25);
     CHECK_EQ(nv_net_hs(NV_ALLSTAR), -1);
 
     CHECK_EQ(nv_net_needs_dmr_id(NV_DMR), 1);

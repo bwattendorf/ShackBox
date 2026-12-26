@@ -66,7 +66,7 @@ int hs_links_route_rf(const struct hs_links *ls, int mode, uint32_t tg)
 
     /* the network family that carries @mode on its own (HSN_* -> HSM_*) */
     for (i = HSN_OFF + 1; i <= HSN_NXDN; i++)
-        if (hs_net_mode(i) == mode) {
+        if (hs_net_voice(i, HS_TO_NET) == mode) {
             want_net = i;
             break;
         }
@@ -105,11 +105,11 @@ void hs_multi_route(const struct hs_links *ls, int mode, uint32_t tg, int xcode,
         return;
     }
     out->to_net = ls->l[link].net;
-    to_mode = hs_net_mode(out->to_net);
-    if (to_mode < 0) {                  /* a monitor-only net (P25, NXDN): no relay target */
+    to_mode = hs_net_voice(out->to_net, HS_TO_NET);
+    if (to_mode < 0) {                  /* nothing goes to it yet (P25, NXDN: hs_core.h) */
+        out->why = out->to_net == HSN_P25 || out->to_net == HSN_NXDN ? HSW_NOT_PROVEN : HSW_NO_NET;
         out->link = -1;
         out->to_net = HSN_OFF;
-        out->why = HSW_NO_NET;
         return;
     }
     out->how = (uint8_t)hs_how_between(mode, to_mode);

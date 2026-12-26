@@ -3,6 +3,7 @@
 #include "call_rx.h"
 #include "hs_core.h"
 #include "nt_tx.h"
+#include "hs_refl.h"
 #include "hs_relay.h"
 
 /* ------------------------------------------------------------ the tap's ring */
@@ -27,12 +28,17 @@ int hs_rf_put(struct hs_rf_ring *r, int type, int a, uint32_t src, uint32_t dst,
     e->dst = dst;
     if (n < 0 || !d)
         n = 0;
-    if (n > HSE_DATA)
-        n = HSE_DATA;
-    e->n = (uint8_t)n;
     memset(e->d, 0, sizeof e->d);
-    if (n)
-        memcpy(e->d, d, (unsigned)n);
+    if (type == HSE_FRAME && a == HSC_IMBE && n == HS_IMBE_AIR) {
+        hs_imbe_pack(d, e->d);          /* its errors corrected, as the network takes it */
+        n = HS_IMBE_BITS;
+    } else {
+        if (n > HSE_DATA)
+            n = HSE_DATA;
+        if (n)
+            memcpy(e->d, d, (unsigned)n);
+    }
+    e->n = (uint8_t)n;
     __asm__ volatile("" ::: "memory");  /* the event before the index */
     r->wr++;
     return 1;
@@ -99,6 +105,16 @@ int hs_relay_ctx(const struct nt_tx_ctx *me, const struct hs_rf_call *c, struct 
             }
         }                               /* cross-mode: ours (me) */
         return hs_dmr_id_ok(out->src) && hs_dmr_id_ok(out->dst) ? HSW_OK : HSW_NO_ID;
+    case HSN_P25:                       /* 24-bit unit IDs, as DMR's; 16-bit talk groups */
+        if (c->mode == HSM_P25) {
+            if (!c->group && c->dst)
+                return HSW_NO_ID;       /* unit to unit: a reflector has groups only */
+            if (hs_dmr_id_ok(c->src))
+                out->src = c->src;
+            if (c->group && c->dst)
+                out->dst = c->dst;
+        }                               /* cross-mode: ours (me) */
+        return hs_dmr_id_ok(out->src) && out->dst && out->dst <= 0xFFFFu ? HSW_OK : HSW_NO_ID;
     case HSN_YSF:
         if (c->mode == HSM_YSF && c->call[0])
             format(out->my, sizeof out->my, "%s", c->call);

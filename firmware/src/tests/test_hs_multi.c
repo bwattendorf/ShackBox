@@ -208,12 +208,40 @@ static void cross_mode(void)
     CHECK_EQ(r.to_net, HSN_DEXTRA);
     CHECK_EQ(r.how, HSR_TRANSCODE);
 
-    /* a monitor-only network (P25 reflector) is never a relay destination */
+    /* sending to a P25 reflector is not proven: never a relay destination */
     memset(&ls, 0, sizeof ls);
     ls.l[0] = net(HSN_P25, 1, 1);       /* P25 "link" as default */
     hs_multi_route(&ls, HSM_DMR, 0, 1, &r);
     CHECK_EQ(r.link, -1);
-    CHECK_EQ(r.why, HSW_NO_NET);
+    CHECK_EQ(r.why, HSW_NOT_PROVEN);
+    ls.l[0] = net(HSN_NXDN, 1, 1);
+    hs_multi_route(&ls, HSM_NXDN, 0, 1, &r);
+    CHECK_EQ(r.link, -1);
+    CHECK_EQ(r.why, HSW_NOT_PROVEN);
+    /* ... until sending to it is shown to be right (hs_core.h): then by its
+     * own mode, and converted; NXDN has nothing to send with, ever */
+    hs_net_proven(HSN_P25, HS_TO_NET, 1);
+    hs_net_proven(HSN_NXDN, HS_TO_NET, 1);
+    memset(&ls, 0, sizeof ls);
+    ls.l[0] = net(HSN_DMR, 1, 1);
+    ls.l[1] = net(HSN_P25, 0, 1);
+    ls.l[2] = net(HSN_NXDN, 0, 1);
+    hs_multi_route(&ls, HSM_P25, 0, 0, &r);
+    CHECK_EQ(r.link, 1);
+    CHECK_EQ(r.how, HSR_SAME);
+    hs_multi_route(&ls, HSM_NXDN, 0, 0, &r);
+    CHECK_EQ(r.link, 0);
+    ls.l[0].is_default = 0;
+    ls.l[1].is_default = 1;
+    hs_multi_route(&ls, HSM_DMR, 0, 0, &r);
+    CHECK_EQ(r.link, 0);
+    hs_multi_route(&ls, HSM_M17, 0, 1, &r);
+    CHECK_EQ(r.link, 1);
+    CHECK_EQ(r.how, HSR_TRANSCODE);
+    hs_net_proven(HSN_P25, HS_TO_NET, 0);
+    hs_multi_route(&ls, HSM_M17, 0, 1, &r);
+    CHECK_EQ(r.link, -1);
+    CHECK_EQ(r.why, HSW_NOT_PROVEN);
 
     /* no link at all accepts */
     memset(&ls, 0, sizeof ls);

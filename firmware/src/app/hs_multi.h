@@ -57,9 +57,10 @@ struct hs_mroute {
 };
 /* Pick the link (hs_links_route_rf) and decide how an RF call of HSM_*
  * @mode (DMR talk group @tg) reaches it: HSR_SAME / HSR_REFRAME, or
- * HSR_TRANSCODE only when @xcode is 1 (else HSW_CODEC). A monitor-only
- * network (P25, NXDN: no sound, no relay target) cannot be a destination
- * (HSW_NO_NET). No link accepts: HSW_NO_NET, link -1. */
+ * HSR_TRANSCODE only when @xcode is 1 (else HSW_CODEC). A P25 or NXDN
+ * network is no destination while sending to it is not proven
+ * (hs_net_voice(net, HS_TO_NET), hs_core.h): HSW_NOT_PROVEN, link -1. No
+ * link accepts: HSW_NO_NET, link -1. */
 void hs_multi_route(const struct hs_links *ls, int mode, uint32_t tg, int xcode,
                     struct hs_mroute *out);
 

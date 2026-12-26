@@ -142,11 +142,10 @@ of these networks offers TLS, so none is used.
 
 ## Not done, and why
 
-- P25 and NXDN networks: the P25Reflector / NXDNReflector link packets
-  are described publicly (Vexillum), but the voice payload inside them is
-  not (docs/HOTSPOT.md "Not done"); the GPL sources that define it may
-  not be read. Until a published description is found, Terminal refuses
-  P25 and NXDN ("no published network format").
+- P25 and NXDN networks: Terminal refuses both. P25's voice records are
+  published and play, but sending them is not proven (some bytes are not
+  explained); NXDN's voice places are not published at all
+  (docs/HOTSPOT.md "Not done", docs/HS_NETWORKS.md).
 - DPlus (REF) and DCS reflectors: no published description found.
 - The mic level: the probe gives the microphone before MIC GAIN; the
   level into the encoders is fixed (`NT_MIC_GAIN` in nt_mic.h; bench check

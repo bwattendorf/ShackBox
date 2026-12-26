@@ -373,12 +373,13 @@ static const struct hs_net_hooks net_hooks = { net_begin, air_frame, air_end, ne
 
 static void nt_send(void *arg, const uint8_t *p, int n);
 
-/* the network's call on @link is still on */
+/* the network's call on @link is still on, with a voice (one found to be
+ * encrypted lets the channel go) */
 static int net_on(int link)
 {
     if (link >= 0 && lent->k[link].net == HSN_DEXTRA)
         return lent->ds.active;
-    return hs_net_call_link() == link;
+    return hs_net_call_voice(link);
 }
 
 /* several networks: who has the channel, from what is really going on */
@@ -1629,6 +1630,22 @@ int cmd_hotspot(int argc, char **argv)
         if (on)
             LOGW("hotspot RF TX unlocked from the console (NOT bench-checked)");
         say("hotspot RF TX %s\n", hotspot_tx_unlocked() ? "UNLOCKED (until restart)" : "locked");
+        return CMD_OK;
+    }
+    if (argc >= 1 && same_text(argv[0], "p25send")) {
+        /* a handheld's call to a P25 reflector: not shown to be right on a
+           real one yet (hs_core.h hs_net_voice), so only for a bench test,
+           never saved. Keys nothing: packets to the network */
+        int on = argc >= 2 && same_text(argv[1], "on");
+
+        if (on && !remote_local()) {
+            say("hotspot p25send: refused (the USB console only)\n");
+            return CMD_OK;
+        }
+        if (argc >= 2)
+            hs_net_proven(HSN_P25, HS_TO_NET, on);
+        say("RF -> P25 reflector: %s\n", hs_net_voice(HSN_P25, HS_TO_NET) < 0 ? "off (not proven)" :
+            "ON for a test, NOT PROVEN (until restart)");
         return CMD_OK;
     }
     hotspot_status(&s);

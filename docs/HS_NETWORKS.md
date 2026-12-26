@@ -102,6 +102,48 @@ Two provenance qualifications for the record:
    the crate — no Vexillum *source* was read, only its published docs — but
    it is noted so no one later assumes the Vexillum server is open-source.
 
+## Voice in P25 and NXDN reflector packets (2026-12-25)
+
+What may be used, what it says, and what is still missing. Sources with
+dates are in docs/PROVENANCE.md.
+
+| | P25 | NXDN |
+| --- | --- | --- |
+| Voice in the packet | **published, twice**: 18 records `62`..`73`, one IMBE frame (11 bytes, error correction removed) in each | **not published** |
+| Packets | one a record, 50 a second; 18 a superframe (360 ms) | 43 bytes; the frames in each and the pace are not published |
+| Who is talking | record `66`, bytes 1..3 | bytes 5..6 of each packet, talk group 7..8 |
+| Encrypted | record `70`, byte 1: `80` is clear | not published |
+| End | a packet beginning with `80`, or the stop record | flag `08` in byte 9 |
+| Late entry | the call begins with any voice record; the ID comes with the next `66` | any packet |
+| ShackBox: network -> speaker | **works** (not yet checked on a live reflector) | off: `LAYOUT` is `None` |
+| ShackBox: network -> handheld | works on the PC; needs RF TX on | off |
+| ShackBox: handheld -> network | built, closed: `SEND_PROVEN` is false | not built |
+
+**What a recording would settle.** NXDN: everything missing. P25: that a
+live reflector sends the published records (if not, ShackBox plays nothing
+and still shows the ID), and what the unexplained bytes hold.
+
+**How to make one** (a PC with Python 3; it listens only, but your call sign
+shows on the reflector as any hotspot's does):
+
+```
+python -I tools/dv_capture.py capture nxdn HOST --tg TALKGROUP --call YOURCALL
+python -I tools/dv_capture.py capture p25  HOST --call YOURCALL
+python -I tools/dv_capture.py analyse FILE
+```
+
+Choose a public reflector that is busy now, from the published list (DV GW >
+SETUP > LIST), not one that asks for registration. It stops after 10
+minutes, needs about one minute of talking at the least, and is better with
+several talkers. Unlink the radio from that reflector first.
+
+**What to do with the answer.** NXDN: `analyse` prints a line
+`pub const LAYOUT ...`; it replaces the one in `crates/hsnet/src/nxdn.rs`.
+Nothing else changes: the parser, the player and the tests take it from
+there, and the reflector's sound is on. P25: "CONFIRMED" closes the open
+point above; `SEND_PROVEN` may become true only when the unexplained bytes
+in the recording equal what `build()` sends and an echo test was good.
+
 ## Open question: does P25 have a usable *standardized* network description?
 
 **Short answer: not a free, usable one. The hobby "P25 reflector" UDP format

@@ -28,6 +28,8 @@
 #include "rtos.h"
 #include "ambe.h"
 #include "c2enc.h"
+#include "imbe.h"
+#include "../app/hs_refl.h"
 #include "../app/hotspot.c"
 #include "../app/nt_enc.h"
 
@@ -115,9 +117,15 @@ volatile int voc_bench_on;
 const struct dv_feed *volatile dv_feed_hotspot;
 void (*volatile dv_call_tap)(int, int, uint32_t, uint32_t, const uint8_t *, int);
 int call_rx_active(void) { return 0; }
-int call_rx_post(int type, const uint8_t *p, int n) { (void)type; (void)p; (void)n; return 1; }
-static int spk_frames;
-static void speaker(int codec, const uint8_t *b, int n) { (void)codec; (void)b; (void)n; spk_frames++; }
+static int shown_flags = -1;           /* the call display's last IDs: CALL_GROUP, CALL_CRYPT */
+int call_rx_post(int type, const uint8_t *p, int n)
+{
+    if (type == 3 && n > 1)              /* CI_IDS (drivers/call_rx.h) */
+        shown_flags = p[1];
+    return 1;
+}
+static int spk_frames, spk_codec;
+static void speaker(int codec, const uint8_t *b, int n) { spk_codec = codec; (void)b; (void)n; spk_frames++; }
 void (*call_rx_frame)(int codec, const uint8_t *b, int n) = speaker;
 void timeset_local(char *out, int size, const struct gps_state *g, uint32_t t, int q) { (void)g; (void)t; (void)q; format(out, size, "%s", ""); }
 void timeset_utc(char *out, int size, const struct gps_state *g, uint32_t t) { (void)g; (void)t; format(out, size, "%s", ""); }
@@ -149,7 +157,7 @@ static void card(const char *text)       /* a %d each: port0's offsets there */
 {
     static char t[256];
 
-    format(t, sizeof t, text, port0 + P_YSF, port0 + P_M17, port0 + P_DMR2);
+    format(t, sizeof t, text, port0 + P_YSF, port0 + P_M17, port0 + P_DMR2, port0 + P_P25, port0 + P_NXDN);
     have_nets = hs_nets_read(t, (int)strlen(t), xnets) > 0;
 }
 
@@ -162,7 +170,7 @@ static struct {
     int group, frame_at, lost;          /* @lost 1: its end is never heard */
     uint32_t syncs;
 } H = { .found_ms = -1 };
-static uint8_t frames[HSC_C2 + 1][24][9];
+static uint8_t frames[HSC_C2 + 1][24][18];
 static int frames_n[HSC_C2 + 1];
 int dv_call_active(void) { return H.heard; }
 uint32_t scanner_found_count(int mode) { return mode == hs_tune_radio(H.hsm, 0) ? H.syncs : 7; }
@@ -218,7 +226,7 @@ static void ht_step(int ms)
     if (H.heard && (H.frame_at += ms) >= 20) {
         H.frame_at -= 20;
         if (codec > 0 && codec <= HSC_C2 && frames_n[codec])
-            tap(HSE_FRAME, codec, 0, 0, frames[codec][H.since / 20 % frames_n[codec]], codec == HSC_C2 ? 8 : 9);
+            tap(HSE_FRAME, codec, 0, 0, frames[codec][H.since / 20 % frames_n[codec]], codec == HSC_C2 ? 8 : codec == HSC_IMBE ? 18 : 9);
     }
     if (H.left <= 0 && H.heard) {
         H.heard = 0;
@@ -414,6 +422,7 @@ static long stat_of(int l, const char *net, const char *key)
 /* ------------------------------------------------------ a far station's call on a network */
 static ambe_encoder ae;
 static struct c2enc ce;
+static imbe_encoder ie;
 static char cmd[140000];
 static int cmd_n;
 static void to_cmd(void *arg, const uint8_t *p, int n)
@@ -484,6 +493,14 @@ static void make_frames(void)
                 memcpy(frames[cod[c]][frames_n[cod[c]]++], f, cod[c] == HSC_C2 ? 8 : 9);
             }
         CHECK(frames_n[cod[c]] > 4);
+    }
+    imbe_enc_init(&ie);
+    for (long i = 0; frames_n[HSC_IMBE] < 24; i++) {
+        int16_t in[160];
+
+        for (int s = 0; s < 160; s++)
+            in[s] = (int16_t)voice((i * 160 + s) / 8000.0);
+        frames_n[HSC_IMBE] += imbe_enc_frame18(&ie, in, frames[HSC_IMBE][frames_n[HSC_IMBE]]) != 0;
     }
 }
 
@@ -1097,6 +1114,264 @@ static void to_the_air(void)
     R.tx_on = 0;
 }
 
+/* ------------------------------------------------------ P25 and NXDN reflectors' calls */
+/* @frames of a P25 call from 4242 to TG 10200, encrypted from frame @crypt
+ * on (as its records say it; -1 never): the lab sends one every 20 ms */
+static int p25_call(int frames, int crypt)
+{
+    static imbe_encoder e;
+    int16_t in[160];
+    uint8_t f18[18], v[HS_IMBE_BITS], p[32];
+    char out[64];
+
+    imbe_enc_init(&e);
+    cmd_n = format(cmd, sizeof cmd, "PLAY p25 ");
+    to_cmd(0, p, sbx_p25_build(-1, 0, 0, 0, p, sizeof p));
+    for (long i = 0, k = 0; k < frames; i++) {
+        int n;
+
+        for (int s = 0; s < 160; s++)
+            in[s] = (int16_t)voice((i * 160 + s) / 8000.0);
+        if (!imbe_enc_frame18(&e, in, f18))
+            continue;
+        hs_imbe_pack(f18, v);
+        n = sbx_p25_build((int)(k % 18), v, 4242, 10200, p, sizeof p);
+        if (crypt >= 0 && k >= crypt && k % 18 == 2)
+            p[3] |= 0x40;               /* the service options */
+        if (crypt >= 0 && k >= crypt && k % 18 == 14)
+            p[1] = 0xAA;                /* the algorithm */
+        to_cmd(0, p, n);
+        k++;
+    }
+    to_cmd(0, p, sbx_p25_build(18, 0, 0, 0, p, sizeof p));
+    return lab_cmd(0, cmd, out, sizeof out);
+}
+
+/* @n packets of an NXDN call from 4321: who is talking, nothing more */
+static int nxdn_call(int n)
+{
+    uint8_t p[43] = { 'N', 'X', 'D', 'N', 'D', 4321 >> 8, 4321 & 255, 0, 91, 1 };
+    char out[64];
+
+    cmd_n = format(cmd, sizeof cmd, "PLAY nxdn ");
+    for (int i = 0; i < n; i++) {
+        p[9] = i == n - 1 ? 9 : 1;
+        to_cmd(0, p, sizeof p);
+    }
+    cmd_n += format(cmd + cmd_n, (int)sizeof cmd - cmd_n, " 80");
+    return lab_cmd(0, cmd, out, sizeof out);
+}
+
+static uint32_t heard_id(int *active)
+{
+    struct hs_heard_list hl;
+
+    hs_net_heard(&hl);
+    *active = hl.n ? hl.h[0].active : 0;
+    return hl.n ? hl.h[0].id : 0;
+}
+
+/* a P25 reflector beside DMR and NXDN: heard as any network's, one call at a
+ * time both ways; an encrypted call and NXDN's are shown, played and passed
+ * on to nobody, and hold up nobody; nothing is sent to P25 while that is
+ * not proven */
+static void p25_too(void)
+{
+    long dmr, nx, voc;
+    uint32_t away;
+    int on, k0;
+
+    setup(HSN_DMR);
+    card("#%d %d %d\nNET2=P25,127.0.0.1,%d\nNET3=NXDN,127.0.0.1,%d,TG=91\n");
+    S.hsx_links = HSX_LINKS_3;
+    S.hsx_xcode = HSX_XCODE_ON;
+    hotspot_link(1);
+    CHECK(wait_linked(3, 6000));
+    radio.hz = SPOT_HZ;
+    radio.mode = RADIO_DMR;
+    dmr = stat_of(0, "dmr", "in");
+    nx = stat_of(0, "nxdn", "in");
+
+    /* its call, with sound; DMR's meanwhile and the handheld's: turned away */
+    spk_frames = 0;
+    away = lent->mf.refused;
+    CHECK(p25_call(80, -1));
+    run(500);
+    CHECK_EQ(hs_net_call_link(), 1);
+    CHECK_EQ(heard_id(&on), 4242);
+    CHECK_EQ(on, 1);
+    CHECK_EQ(shown_flags, CALL_GROUP);
+    CHECK_EQ(hs_mfloor_owner(&lent->mf, now, 0), HS_MF_NET);
+    CHECK(net_call(0, HSN_DMR, 900, 0x6001));
+    run(300);
+    CHECK_EQ(hs_net_call_link(), 1);
+    CHECK_EQ(lent->mf.refused, away + 1);
+    ht_key(HSM_DMR, 200, 91, 1);
+    run(250);
+    CHECK_EQ(lent->relay.why, HSW_FLOOR);
+    CHECK_EQ(lent->mf.refused, away + 2);
+    quiet();
+    CHECK_EQ(spk_codec, 3);
+    CHECK_EQ(spk_frames, 80);
+    CHECK_EQ(stat_of(0, "dmr", "in"), dmr);
+    CHECK_EQ(stat_of(0, "nxdn", "in"), nx);
+
+    /* its call while DMR's is on: turned away to its end, not begun in the
+     * middle when the channel is free */
+    away = lent->mf.refused;
+    CHECK(net_call(0, HSN_DMR, 1500, 0x6002));
+    run(200);
+    CHECK_EQ(hs_net_call_link(), 0);
+    CHECK(p25_call(120, -1));
+    for (int i = 0; i < 26; i++) {
+        run(100);
+        CHECK(hs_net_call_link() != 1);
+    }
+    CHECK_EQ(lent->mf.refused, away + 1);
+    CHECK_EQ(spk_codec, 1);
+    quiet();
+    /* and while the handheld talks */
+    ht_key(HSM_DMR, 1500, 91, 1);
+    run(500);
+    away = lent->mf.refused;
+    CHECK(p25_call(30, -1));
+    run(500);
+    CHECK_EQ(lent->mf.refused, away + 1);
+    CHECK_EQ(hs_net_call_link(), -1);
+    CHECK_EQ(lent->relay.state, HSRL_SENDING);
+    quiet();
+
+    /* encrypted: shown as that, not one frame played, the channel free: the
+     * handheld gets through while it is on, and so does DMR's call */
+    dmr = stat_of(0, "dmr", "in");
+    spk_frames = 0;
+    away = lent->mf.refused;
+    CHECK(p25_call(150, 0));
+    run(400);
+    CHECK_EQ(hs_net_call_link(), 1);
+    CHECK_EQ(shown_flags, CALL_GROUP | CALL_CRYPT);
+    CHECK_EQ(hs_mfloor_owner(&lent->mf, now, 0), HS_MF_NONE);
+    ht_key(HSM_DMR, 700, 91, 1);
+    run(600);
+    CHECK_EQ(lent->relay.state, HSRL_SENDING);
+    CHECK_EQ(spk_frames, 0);
+    quiet();
+    CHECK(stat_of(0, "dmr", "in") > dmr + 5);
+    dmr = stat_of(0, "dmr", "in");
+    CHECK(p25_call(150, 0));
+    run(400);
+    CHECK_EQ(hs_net_call_link(), 1);
+    CHECK_EQ(spk_frames, 0);
+    CHECK(net_call(0, HSN_DMR, 900, 0x6003));
+    run(300);
+    CHECK_EQ(hs_net_call_link(), 0);
+    CHECK_EQ(lent->mf.refused, away + 1);       /* the encrypted one, for DMR's */
+    quiet();
+    CHECK(spk_frames > 10);
+    CHECK_EQ(spk_codec, 1);             /* DMR's only */
+    CHECK_EQ(stat_of(0, "dmr", "in"), dmr);
+    /* found to be encrypted after it began: no more of it, the channel let go */
+    spk_frames = 0;
+    CHECK(p25_call(260, 14));
+    run(700);
+    CHECK_EQ(hs_net_call_link(), 1);
+    CHECK_EQ(shown_flags, CALL_GROUP | CALL_CRYPT);
+    on = spk_frames;
+    CHECK(on <= 14);
+    run(1700);                          /* (its hang time) */
+    CHECK_EQ(hs_net_call_link(), 1);
+    CHECK_EQ(spk_frames, on);
+    CHECK_EQ(hs_mfloor_owner(&lent->mf, now, 0), HS_MF_NONE);
+    CHECK(net_call(0, HSN_DMR, 600, 0x6004));
+    run(300);
+    CHECK_EQ(hs_net_call_link(), 0);
+    quiet();
+    run(2500);
+
+    /* NXDN's: who is talking, no sound, nobody held up */
+    spk_frames = 0;
+    CHECK(nxdn_call(25));
+    run(500);
+    CHECK_EQ(hs_net_call_link(), 2);
+    CHECK_EQ(heard_id(&on), 4321);
+    CHECK_EQ(on, 1);
+    CHECK_EQ(hs_mfloor_owner(&lent->mf, now, 0), HS_MF_NONE);
+    CHECK_EQ(spk_frames, 0);
+    CHECK(p25_call(40, -1));
+    run(300);
+    CHECK_EQ(hs_net_call_link(), 1);
+    quiet();
+    CHECK_EQ(spk_frames, 40);
+    run(1500);
+
+    /* a P25 handheld: to P25 only once that is proven (the console's bench
+     * switch); until then as with no P25 network: the default, converted */
+    CHECK_EQ(frames_n[HSC_IMBE] > 4, 1);
+    radio.mode = RADIO_P25;
+    voc = stat_of(0, "p25", "voice");
+    dmr = stat_of(0, "dmr", "in");
+    ht_key(HSM_P25, 700, 10200, 1);
+    run(900);
+    CHECK_EQ(stat_of(0, "p25", "voice"), voc);
+    CHECK(stat_of(0, "dmr", "in") > dmr + 5);
+    CHECK_EQ(lent->nets.to_link, 0);
+    CHECK_EQ(lent->nets.how, HSR_TRANSCODE);
+    quiet();
+    dmr = stat_of(0, "dmr", "in");
+    hs_net_proven(HSN_P25, HS_TO_NET, 1);
+    ht_key(HSM_P25, 700, 10200, 1);
+    run(900);
+    CHECK(stat_of(0, "p25", "voice") > voc + 15);
+    CHECK_EQ(stat_of(0, "p25", "badrec"), 0);
+    CHECK_EQ(stat_of(0, "dmr", "in"), dmr);
+    CHECK_EQ(lent->nets.to_link, 1);
+    CHECK_EQ(lent->nets.how, HSR_SAME);
+    quiet();
+    hs_net_proven(HSN_P25, HS_TO_NET, 0);
+
+    /* on the air, everything unlocked: P25's voice as DMR; not an encrypted
+     * one's, nor NXDN's; one found out later: the sending ends */
+    radio.mode = RADIO_DMR;
+    S.hsx_rf_tx = 1;
+    S.hsx_tx_mode = HSM_DMR;
+    R.tx_on = 1;
+    hotspot_tx_unlock(1, 1);
+    run(200);
+    k0 = R.keyups;
+    CHECK(p25_call(60, 0));
+    run(1400);
+    CHECK_EQ(R.keyups, k0);
+    quiet();
+    CHECK(nxdn_call(10));
+    run(900);
+    CHECK_EQ(R.keyups, k0);
+    quiet();
+    R.taken = 0;
+    CHECK(p25_call(80, -1));
+    run(900);
+    CHECK_EQ(R.keyups, k0 + 1);
+    CHECK_EQ(R.key_mode, RADIO_DMR);
+    CHECK_EQ(radio_tx.on, 1);
+    CHECK(R.taken > 5);
+    quiet();
+    CHECK_EQ(radio_tx.on, 0);
+    CHECK_EQ(R.keyups, k0 + 1);
+    CHECK(p25_call(200, 14));
+    run(300);
+    CHECK_EQ(R.keyups, k0 + 2);
+    run(1200);
+    CHECK_EQ(hs_net_call_link(), 1);    /* still talking there */
+    CHECK_EQ(radio_tx.on, 0);
+    run(1500);
+    CHECK_EQ(R.keyups, k0 + 2);
+    quiet();
+    CHECK_EQ(R.moved_keyed, 0);
+    R.tx_on = 0;
+    hotspot_tx_unlock(0, 1);
+    R.keyups = 0;                       /* (to_the_air counts its own) */
+    printf("P25 beside DMR and NXDN: %d frames heard of one call, encrypted: none\n", 80);
+}
+
 /* the console's words, and switching off (app exit, restart, power): the
  * networks told, the radio back, before hotspot_off_wait returns */
 static void console_and_exit(void)
@@ -1137,6 +1412,7 @@ int main(void)
     two_networks();
     three_networks();
     passwords_stay_home();
+    p25_too();
     dstar_too();
     no_socket();
     off_restores();

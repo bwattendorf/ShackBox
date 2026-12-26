@@ -165,6 +165,17 @@ the hang time. Every other call, from the handheld or another network, is
 turned away to its end: never kept for later, never begun in its middle.
 Nothing goes from one network to another.
 
+**P25 and NXDN reflectors among them.** A P25 reflector's call is a call as
+any other: heard, and it has the channel. An encrypted one is shown as
+encrypted, never played or sent on RF, and holds up nobody; when that is
+found out only after it began (joined in its middle), it stops there and
+lets the channel go after the hang time. NXDN's is shown without sound and
+holds up nobody. Sending to a P25 reflector is off until it is proven
+(docs/HOTSPOT.md), and there is nothing to send to an NXDN one with: until
+then a P25 or NXDN handheld's call goes on as if that network were not
+there, to the DEFAULT one, converted if XCODE is on. A P25 or NXDN link as
+the DEFAULT takes no calls, and the page says why.
+
 **What cannot be together** (refused, with the reason): two D-STAR links
 (DExtra answers go to one port), two P25 or two NXDN links (the library has
 one session of each), two DEFAULTs, the same TG twice, the same server and
@@ -198,7 +209,8 @@ On the PC: `test_hs_auto`, `test_hs_tune`, `test_hs_multi`, `test_hs_nets`,
 against `tools/dv_lab.py` over UDP: FIXED with one network, AUTO finding all
 six modes (0.5 to 3.1 s after the pretend handheld keyed, all six enabled),
 two and three networks, two DMR servers with different passwords, a second
-call turned away both ways, YSF to M17 converted, the Wi-Fi lost and a
+call turned away both ways, YSF to M17 converted, P25 beside DMR and
+NXDN (heard, turned away, encrypted and never played or sent on), the Wi-Fi lost and a
 server gone in a call, no socket free, every way off, and network to RF in
 the handheld's mode.
 

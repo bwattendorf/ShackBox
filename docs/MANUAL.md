@@ -1551,12 +1551,19 @@ duplex: one call at a time.
   hotspot frequency), MODULE (M17), POSITION (NONE by default, or the GPS
   position sent to the DMR network) and TG (the DMR talk group, and the
   NXDN reflector's talk group).
-- **P25 and NXDN** reflectors are **monitor only**: LINK joins the
-  reflector over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no
-  server list is shipped) and HEARD/RECENT show who is talking and, for
-  NXDN, the talk group, but the call is **not decoded to audio** (the
-  reflector frame body is not described by a published source) and is
-  never relayed to RF or keyed. P25 and NXDN reflectors use no password.
+- **P25 and NXDN** reflectors use no password: LINK joins the reflector
+  over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
+  is shipped) and HEARD/RECENT show who is talking.
+  - **P25 has sound**, from the reflector to the speaker, and to a P25
+    handheld when RF TX is on. Encrypted calls are shown but never played.
+    A handheld's call is **not sent to a P25 reflector** yet: some bytes
+    of those packets are not explained anywhere, so it says "not proven on
+    this network yet". The sound is checked on the computer, not yet with
+    a live reflector.
+  - **NXDN shows who is talking and the talk group, with no sound**: no
+    published source says where the voice is in the packet. It is never
+    relayed to RF. A recording of a real reflector can settle it
+    (`tools/dv_capture.py`, docs/HS_NETWORKS.md).
 - **SETUP**, RF page (the key left of return): each DV mode on or off,
   RELAY, RF TX, TX MODE, TOT (1 or 2 min) and HANG (1 to 20 s).
 - **RELAY ON** sends the calls the radio hears on FREQ to the network:
@@ -3108,9 +3115,9 @@ Status: receive: from Open705, **PC-tested, radio check pending**
 on ShackBox; transmit: **Transmit: bench only**.
 
 The hotspot (MENU 2 > DV GW) links D-STAR, DMR, YSF and M17 networks; its
-RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25 and
-NXDN reflectors link too, but monitor only: who is talking is shown, the
-call is not decoded to audio and is never relayed to RF. The 705 as an
+RF transmit to a handheld is off until you turn it on (see [DV GW](#dv-gw-hotspot)). P25
+reflectors have sound but take no call from here yet; NXDN reflectors show
+who is talking only, with no sound and no relay to RF. The 705 as an
 MMDVM modem is not built. FreeDV is
 its own app, MENU 2 > DIGITAL > FREEDV (`APPS\FREEDV.BIN`); its transmit is open, not yet checked on a radio.
 
@@ -3271,9 +3278,9 @@ its own and has no transmit key.
 - **The network tiles** show D-STAR, DMR, YSF, M17, P25, NXDN, AllStar and
   EchoLink. A tile that is ready is bright; one that needs something shows
   it (Wi-Fi, your callsign, or a DMR ID); one that is not built yet is
-  dimmed, and a touch on it says so. **P25 and NXDN show who is talking
-  but have no sound yet** ("IDs only"): the voice inside their network
-  packets has no published description. AllStar and EchoLink wait on
+  dimmed, and a touch on it says so. **NXDN shows who is talking but has
+  no sound yet** ("IDs only"): the voice inside its network packets has no
+  published description. AllStar and EchoLink wait on
   their networks' terms.
 - **Your saved rooms** (FAVORITES) are kept in
   `\SHACKBOX\CONFIG\NETVOICE.TXT`, one line per room:
