@@ -45,4 +45,31 @@ int qso_rslv_feed(const uint8_t *log, uint32_t len,
                   void (*emit)(const uint8_t *rec, uint32_t n, void *user),
                   void *user);
 
+/* The one logbook can be 11 MB (50,000 contacts): too big for any buffer, so
+ * it is resolved by reading the card twice through a small window. @rd reads
+ * @n bytes at card offset @off into @dst (both multiples of 512, as
+ * fat_read_at does), returning 0 on success or non-zero on a card error
+ * (streaming then stops, keeping what it has). @size is the file's real
+ * length in bytes; bytes a sector holds past @size are ignored. @win
+ * (@wincap bytes, a multiple of 512, larger than the biggest record) is the
+ * caller's sliding window; @slots the id table, sized from the file so it
+ * does not overflow. The same bytes must come back on the second pass. */
+typedef int (*qso_rd512)(void *user, uint32_t off, uint8_t *dst, uint32_t n);
+
+/* Pass one, streamed: note every record's id/rev/del into @slots. Returns 1
+ * if the table overflowed or a record was larger than the window (the count
+ * may then be low), else 0. */
+int qso_rslv_scan_stream(void *user, qso_rd512 rd, uint32_t size,
+                         uint8_t *win, uint32_t wincap,
+                         struct qso_rslot *slots, uint32_t nslots);
+
+/* Pass two, streamed: re-read the file and call @emit(rec, n, euser) for each
+ * winning, non-deleted record (its bytes live in @win only until @emit
+ * returns). Returns 1 if a record was larger than the window, else 0. */
+int qso_rslv_feed_stream(void *user, qso_rd512 rd, uint32_t size,
+                         uint8_t *win, uint32_t wincap,
+                         const struct qso_rslot *slots, uint32_t nslots,
+                         void (*emit)(const uint8_t *rec, uint32_t n, void *euser),
+                         void *euser);
+
 #endif

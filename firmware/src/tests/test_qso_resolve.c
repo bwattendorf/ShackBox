@@ -76,6 +76,24 @@ static int emitted_id(const struct seen *s, int id)
     return c;
 }
 
+/* A card stand-in for the streaming path: whole-sector reads (off and n are
+ * multiples of 512) out of a padded memory buffer, as fat_read_at does. */
+struct card {
+    const uint8_t *buf;
+    uint32_t size;
+    uint32_t reads;
+};
+
+static int card_rd(void *user, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    struct card *c = user;
+    if ((off % 512u) || (n % 512u))
+        return 1;                       /* the reader is sector-aligned */
+    c->reads++;
+    memcpy(dst, c->buf + off, n);       /* buf is padded to a whole sector */
+    return 0;
+}
+
 int main(void)
 {
     struct qso_rslot slots[64];
@@ -135,6 +153,36 @@ int main(void)
               "id 5 deleted by a record whose COMMENT holds <EOR> must not be emitted, got %d",
               emitted_id(&s2, 5));
         CHECK(s2.n == 0, "nothing should be emitted (id 5 deleted), got %d", s2.n);
+    }
+
+    /* The streaming path (for 50,000 contacts, never the whole log in RAM)
+     * must resolve exactly as the buffer path: read the log sector by sector
+     * through a small window with a partial-record carry across the reads. */
+    {
+        /* LOG padded to whole sectors, as a card holds it. */
+        static uint8_t card[4096];
+        struct card c;
+        struct seen ss;
+        uint8_t win[1024];              /* a window far smaller than the log */
+        struct qso_rslot sl[64];
+        memset(card, 0, sizeof card);
+        memcpy(card, LOG, len);
+        c.buf = card;
+        c.size = len;
+        c.reads = 0;
+        memset(&ss, 0, sizeof ss);
+        int ov = qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+        qso_rslv_feed_stream(&c, card_rd, c.size, win, sizeof win, sl, 64, collect, &ss);
+        CHECK(!ov, "streaming scan should not overflow a 64-slot table");
+        CHECK(c.reads >= 2, "the window is smaller than the log: expected several reads, got %u", c.reads);
+        CHECK(emitted_id(&ss, 1) == 1, "stream: id 1 once, got %d", emitted_id(&ss, 1));
+        CHECK(emitted_id(&ss, 2) == 1, "stream: id 2 once (winning rev), got %d", emitted_id(&ss, 2));
+        CHECK(ss.calls_w1aw == 1, "stream: edited W1AW once, got %d", ss.calls_w1aw);
+        CHECK(emitted_id(&ss, 3) == 0, "stream: deleted id 3 not emitted");
+        CHECK(!ss.saw_k5xyz, "stream: deleted call must not appear");
+        CHECK(emitted_id(&ss, 0) == 2, "stream: both unnumbered kept, got %d", emitted_id(&ss, 0));
+        CHECK(!ss.saw_w9trn, "stream: torn tail left out");
+        CHECK(ss.n == 4, "stream: 4 records emitted, got %d", ss.n);
     }
 
     if (fails) {

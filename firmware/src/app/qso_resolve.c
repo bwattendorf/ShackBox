@@ -203,3 +203,82 @@ int qso_rslv_feed(const uint8_t *log, uint32_t len, struct qso_rslot *slots,
     }
     return overflow;
 }
+
+/* The shared streaming loop (both passes). @build 1: note ids into @slots.
+ * @build 0: emit each winning, non-deleted record. Reads whole sectors at a
+ * 512-aligned card offset into @win after a partial-record carry, processes
+ * the whole records, slides the carry down, and reads on. */
+static int stream(void *user, qso_rd512 rd, uint32_t size, uint8_t *win,
+                  uint32_t wincap, struct qso_rslot *slots, uint32_t nslots,
+                  int build,
+                  void (*emit)(const uint8_t *rec, uint32_t n, void *euser),
+                  void *euser)
+{
+    uint32_t pos = 0;       /* next 512-aligned card offset to read */
+    uint32_t carry = 0;     /* unconsumed partial-record bytes at win[0] */
+    int flag = 0;
+
+    for (;;) {
+        uint32_t room = ((wincap - carry) / 512u) * 512u;
+        uint32_t left = pos < size ? size - pos : 0;
+        uint32_t want = left > room ? room : left;
+        uint32_t valid;
+        want = ((want + 511u) / 512u) * 512u;   /* whole sectors */
+        if (want > room)
+            want = room;
+        valid = 0;
+        if (want && pos < size) {
+            if (rd(user, pos, win + carry, want))
+                return flag;                    /* a card error: stop */
+            valid = left < want ? left : want;  /* bytes within the file */
+            pos += want;
+        }
+        uint32_t have = carry + valid, s = 0, e;
+        while ((e = rec_end(win, have, s)) != 0) {
+            if (build) {
+                int has_id, del;
+                uint32_t id, rev;
+                rec_fields(&win[s], e - s, &has_id, &id, &rev, &del);
+                if (has_id && id && !table_put(slots, nslots, id, rev, del))
+                    flag = 1;
+            } else if (qso_rslv_keep(&win[s], e - s, slots, nslots)) {
+                emit(&win[s], e - s, euser);
+            }
+            s = e;
+        }
+        if (s < have) {                         /* a partial record remains */
+            if (pos >= size)
+                break;                          /* at end: a torn tail, done */
+            carry = have - s;
+            if (carry + 512u > wincap) {        /* a record bigger than the window */
+                flag = 1;
+                carry = 0;                      /* drop it and read on */
+            } else {
+                memmove(win, win + s, carry);
+            }
+        } else {
+            carry = 0;
+            if (pos >= size)
+                break;
+        }
+    }
+    return flag;
+}
+
+int qso_rslv_scan_stream(void *user, qso_rd512 rd, uint32_t size, uint8_t *win,
+                         uint32_t wincap, struct qso_rslot *slots,
+                         uint32_t nslots)
+{
+    memset(slots, 0, (size_t)nslots * sizeof *slots);
+    return stream(user, rd, size, win, wincap, slots, nslots, 1, 0, 0);
+}
+
+int qso_rslv_feed_stream(void *user, qso_rd512 rd, uint32_t size, uint8_t *win,
+                         uint32_t wincap, const struct qso_rslot *slots,
+                         uint32_t nslots,
+                         void (*emit)(const uint8_t *rec, uint32_t n, void *euser),
+                         void *euser)
+{
+    return stream(user, rd, size, win, wincap, (struct qso_rslot *)slots,
+                  nslots, 0, emit, euser);
+}

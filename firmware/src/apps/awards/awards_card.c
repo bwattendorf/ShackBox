@@ -232,14 +232,27 @@ static void book_feed(const uint8_t *rec, uint32_t n, void *user)
     aw_core_feed(rec, n);
 }
 
-/* The one whole-radio logbook. Read what fits into log_buf, resolve it to
- * the winning, non-deleted revision of each contact (the id table lent from
- * the scratch), and feed those. log_buf is reused by do_applog next, so
- * nothing of BOOK is kept past the feed. A file bigger than the buffer, or
- * more ids than the table holds, sets log_truncated: counts may be low. */
+/* the card reader for the streamed BOOK\LOG.ADI (both passes) */
+static struct fat_reader book_rd;
+
+/* qso_rd512: read whole sectors of BOOK at @off into @dst (0 ok, else error) */
+static int book_fill(void *user, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    (void)user;
+    return fat_read_at(&book_rd, off, dst, n);
+}
+
+/* The one whole-radio logbook, up to 50,000 contacts (11 MB): far too big
+ * for any buffer, so it is read from the card TWICE through a small window
+ * (scratch), never held whole. Pass one notes every id/rev/del into a table
+ * carved from the app's own memory (log_buf), sized from the span so it does
+ * not overflow; pass two feeds the winning, non-deleted record of each id.
+ * log_truncated (the "+" on the page) is set only if a log really does not
+ * fit: more ids than the table holds, or a record bigger than the window. */
 static void do_booklog(void)
 {
-    uint32_t dir, cl, size, got;
+    uint32_t dir, cl, size, nslots, pad;
+    struct qso_rslot *slots;
     int r;
 
     phase = PH_APPLOG;
@@ -250,21 +263,25 @@ static void do_booklog(void)
     }
     if (!size)
         return;
-    if ((r = read_adif(dir, BOOK_LOG_FILE, log_buf, log_cap, &got))) {
-        set_err("log", r);
+    /* log_buf may be odd after the CTY index: align the id table to 4 bytes
+     * (the Cortex-A9 faults on an unaligned uint32_t) */
+    pad = (uint32_t)((4u - ((uintptr_t)log_buf & 3u)) & 3u);
+    slots = (struct qso_rslot *)(log_buf + pad);
+    nslots = (log_cap > pad ? log_cap - pad : 0) / (uint32_t)sizeof *slots;
+    if (!nslots) {                      /* no room for even a small table */
+        snap.log_truncated = 1;
         return;
     }
-    if (size > log_cap)
-        snap.log_truncated = 1;         /* more contacts than fit in memory */
-    if (got) {
-        struct qso_rslot *slots = (struct qso_rslot *)scratch;
-        uint32_t nslots = SCRATCH_BYTES / (uint32_t)sizeof *slots;
-        if (qso_rslv_feed(log_buf, got, slots, nslots, book_feed, 0))
-            snap.log_truncated = 1;     /* more ids than the table holds */
-        any_log = 1;
-        snap.logs++;
-        format(snap.log_src, (int)sizeof snap.log_src, "%s", BOOK_LOG_FILE);
-    }
+    fat_reader_open(&book_rd, cl, size);
+    if (qso_rslv_scan_stream(0, book_fill, size, scratch, SCRATCH_BYTES, slots, nslots))
+        snap.log_truncated = 1;         /* more ids than fit, or a huge record */
+    fat_reader_open(&book_rd, cl, size);    /* rewind for pass two */
+    if (qso_rslv_feed_stream(0, book_fill, size, scratch, SCRATCH_BYTES, slots,
+                             nslots, book_feed, 0))
+        snap.log_truncated = 1;
+    any_log = 1;
+    snap.logs++;
+    format(snap.log_src, (int)sizeof snap.log_src, "%s", BOOK_LOG_FILE);
 }
 
 static void do_applog(void)
