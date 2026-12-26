@@ -31,18 +31,88 @@ app JS8.BIN (below), its transmit locked.
 ## The JSC dictionary card file
 
 JSC text (most Normal text, all fast-submode text) needs JS8Core's
-262,144-word dictionary (about 1.6 MB of text). It is not in this
-repository nor in APP.BIN: JS8Core's NOTICE asks that third-party rights
-in that compilation be reviewed before release, and that review has not
-been done. To make the card file from a JS8Core checkout:
+262,144-word dictionary. On the radio it is one optional card file,
+`\IC-705\JS8JSC.BIN` (3,748,919 bytes, SHA-256
+`174fe64bbdbcad5303ff48b644c06b9e9c1ff42acbbf1d09a1cb2d485535a667`).
+It is not in this repository, not in APP.BIN and not in JS8.BIN: a
+release carries it only when it is packed with `--js8-dict` (below).
+Without it JS8 works as it did before there was one: JSC frames show as
+"[JSC text: dictionary not loaded]" and only Normal can send text (as
+Huffman).
+
+To make the file from a JS8Core checkout at the commit above:
 
     cargo run --release -p js8jsc -- JS8Core/src/protocol/jsc_map.cpp.inc JS8JSC.BIN
 
-It checks JS8Core's digest (0x2c2236ac) and writes 3,748,919 bytes: the
-offsets, a sorted index for the encoder, and the words. The receiver reads
-it a block at a time through `sbx_js8_set_dict`'s callback. Without it
-JSC frames show as "[JSC text: dictionary not loaded]" and only Normal can
-send text (as Huffman).
+It checks JS8Core's digest of the words (0x2c2236ac) and writes the
+offsets, a sorted index for the encoder, and the words. `make
+test` in `firmware/src` with `JS8_JSC=` the file (test_js8_dict) checks it
+against the size and CRC-32 the app takes.
+
+### Its rights
+
+- **MIT by JS8Core's own statement.** `docs/protocol-data-provenance.md`:
+  "The historical dictionary compilation's source was JS8Call/Jordan
+  Sherer's JSC material. It is relicensed MIT for this library." Its NOTICE
+  lists "JS8Call-derived dictionary and varicode sources, License: MIT".
+- **JS8Core also asks for a review.** The same NOTICE says the
+  classification of protocol data does not "establish that a dictionary
+  compilation lacks protected selection or arrangement. Review third-party
+  rights before release", and that it "does not certify the licensing of
+  copied protocol compilations".
+- **The JS8Call team has been asked and has not answered** (2026-12-24,
+  github.com/orgs/JS8Call-improved/discussions/408: no maintainer's answer
+  yet). ShackBox includes the file for now (Bruce, 2026-12-26), and takes
+  it out if they object.
+
+The licence and the copyright lines are in the release's
+THIRD_PARTY_NOTICES.txt (section 13, JS8).
+
+### Taking it out
+
+- **From a card:** delete `\IC-705\JS8JSC.BIN`. Nothing else changes.
+- **From the releases:** pack the next one without `--js8-dict`
+  (`firmware/tools/make_release.py`, `release.py`). No code changes: the
+  setup and update tools, and the app, all work without it. Replace the
+  zip of a release already published, as its asset holds the file.
+- **From the repository:** nothing to take out; the file was never
+  committed (`*.BIN` is ignored in `firmware/`).
+
+The web card maker and the online update do not carry it: their files
+(`site/card`) are committed to git, and `tools/site_card.py` leaves it
+out. Such a card gets it by copying the file from the release's zip, or
+with `python3 tools/ic705_update.py JS8JSC.BIN` over the cable.
+
+### How the app reads it
+
+Reads of the file through `js8::jsc::Dict`, counted on the PC with the
+real dictionary (`reads_per_line_and_per_message` in `tools/js8jsc`):
+
+| What | Reads | 512-byte sectors |
+|---|---|---|
+| One JSC frame decoded | 4 to 16 | 3 to 9 |
+| "HELLO FROM THE BENCH" sent | 572 | 293 |
+| A 40-character text sent | 971 | 485 |
+| 12 letters that are no words | 4,733 | 283 |
+
+Frames are built again at each key-up, and only the remote task may touch
+the card, so a card read per lookup would sit between the PTT and the
+first tone. So the whole file goes to RAM once
+(`firmware/src/app/js8_dict.c`): the remote task copies it 16 kB a turn
+into the app's free RAM beside the receiver, and nothing uses it before
+its size and CRC-32 are right. Nothing is read while a JS8 message waits
+or anything transmits. After that the card is not read again: a card
+pulled out or gone bad changes nothing. A missing, damaged or unreadable
+file, or no room, means no dictionary until the app is started again.
+
+The line under the messages says which: "dictionary loading 40%",
+"dictionary loaded", "no dictionary file", "dictionary file damaged",
+"dictionary: card error" or "dictionary: no memory".
+
+Sending: whether the dictionary is used is settled once for a message, at
+its OK, so all its frames are packed the same way. If a read fails while
+the frames are built (from RAM it should not), `sbx_js8_frames` returns -1
+and the message is refused: never a wrong or shortened text.
 
 ## Memory (100..3100 Hz)
 
@@ -135,7 +205,9 @@ is app/app_go.c). APP.BIN keeps 33,056 bytes free with the launcher page
   on the GPS's UTC and decodes it at the slot's end (`sbx_js8_finish`).
   The receiver lives in the app's free RAM (`app_kit_spans`, 5.4 MB in
   the biggest span), so every speed runs with the slot's audio kept
-  (three passes). The decode time on the ARM is not measured yet.
+  (three passes). The dictionary, when the card has it, takes 3.7 MB more:
+  the other spans, then the end of the biggest, always leaving the
+  receiver what Slow needs (1.63 MB). The decode time on the ARM is not measured yet.
 - Screen (app/js8_ui.c): SPEED, OFFSET (MULTI 10 Hz a step), CLEAR, TX,
   STOP, EXIT; the frames heard, newest at the bottom. English only in the
   app; the launcher page has English and Japanese.
@@ -148,5 +220,7 @@ is app/app_go.c). APP.BIN keeps 33,056 bytes free with the launcher page
   `tests/test_js8_tx.c` checks the refusals, the slot timing, that each
   frame's values are the library's tones, and that our receiver reads
   every frame back from those values (host build of the library).
-- Not on the radio yet: the JSC dictionary (rights review pending), so
-  JSC frames show as not readable and only Normal sends plain text.
+- The JSC dictionary (above): with it JSC text is read, and every speed
+  sends plain text; without it as before. **Not tried on a radio yet**:
+  neither the time it takes to load nor the lookups' time on the ARM is
+  measured.

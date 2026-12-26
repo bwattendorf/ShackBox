@@ -83,8 +83,9 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
 - **Most radios start on the Narrowest transmit band plan.** Widen it from
   the USB console with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`);
   keep to your own licence.
-- JS8's word list is not on the card yet, so JS8 text that uses it shows as
-  not readable.
+- JS8's word list (`\IC-705\JS8JSC.BIN`) is in the release's zip, not in
+  the web installer or the online update. Without the file, JS8 text that
+  uses it shows as not readable.
 
 ## Report a bug
 

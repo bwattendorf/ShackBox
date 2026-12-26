@@ -97,6 +97,20 @@ On each row also look that the frequency did not move and the radio did not key.
 | 17 | LOOK UP | says it needs a secure link and that nothing was sent |
 | 18 | FT8, a row held, the station page open: turn and push MULTI, turn MAIN, press MENU | nothing happens; after EXIT the FT8 page is as it was, nothing picked, nothing answered |
 
+### JS8's dictionary (`\IC-705\JS8JSC.BIN`, docs/JS8.md)
+
+Receive only, Transmit OFF.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | JS8 without the file on the card | as beta.3: the status line ends "no dictionary file", frames are decoded, compressed text shows "[JSC text: dictionary not loaded]" |
+| 2 | The file on the card (compare its SHA-256 first), start JS8, a watch in hand | "dictionary loading" counts up, then "dictionary loaded": write down the seconds; the screen, scope and sound go on meanwhile |
+| 3 | 14.078 MHz USB, Normal, 15 minutes | text frames read as words; write down how many still say "dictionary not loaded" (only those before it was loaded) |
+| 4 | SPEED through Fast, Turbo, Slow and back | each decodes; the dictionary stays loaded |
+| 5 | Loaded: take the card out, 5 minutes more | text still reads as words; no error, no restart |
+| 6 | Card back, EXIT and start JS8, take the card out while it loads | "dictionary: card error" or "no dictionary file"; decoding goes on, nothing hangs |
+| 7 | A copy of the file cut short, or with one byte changed | "dictionary file damaged", never used; decoding goes on |
+
 ## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX

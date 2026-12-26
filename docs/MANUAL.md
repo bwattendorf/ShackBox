@@ -2533,9 +2533,18 @@ offset.
   frame a slot, USB and HF only. **STOP** ends it; EXIT does too.
 
 Heartbeats, CQs, directed commands, compound calls and plain text are
-read. JSC-compressed text needs JS8's dictionary, which is not on the
-radio yet (its third-party rights are being reviewed): such frames show
-as not readable, and only Normal can send plain text.
+read. JSC-compressed text needs JS8's dictionary, the file
+`\IC-705\JS8JSC.BIN` (3.7 MB, in the release's zip when it carries it;
+the web installer and the online update do not). The app loads it at its
+start, and the line under the messages says how far it is, or why there
+is none. With it, compressed text is read and every speed can send plain
+text. Without it JS8 works all the same: such frames show as "[JSC text:
+dictionary not loaded]", and only Normal can send plain text. To be
+without it, delete the file.
+
+The dictionary is JS8Core's, MIT by JS8Core's own statement. JS8Core asks
+for a review of third-party rights in it; we asked the JS8Call team on
+2026-12-24 and have no answer yet, so we take it out if they object.
 
 Our own JS8, ported from JS8Core (MIT): it decodes our frames and
 JS8Core's on a PC (about 1.5 to 2 dB less sensitive than JS8Core's
