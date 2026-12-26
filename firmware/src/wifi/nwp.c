@@ -323,6 +323,20 @@ int nwp_start(uint32_t ms)
     return init_status;
 }
 
+/* see nwp.h */
+int nwp_random(uint8_t *out, int n)
+{
+    for (int i = 0; i < n; i += 4) {
+        uint8_t r[4];
+        _u16 len = sizeof r;
+
+        if (sl_NetUtilGet(SL_NETUTIL_TRUE_RANDOM, 0, r, &len) < 0 || len != sizeof r)
+            return -1;
+        memcpy(out + i, r, (unsigned)(n - i < 4 ? n - i : 4));
+    }
+    return 0;
+}
+
 /* the driver waits for @obj (a count) up to @ms: meanwhile the NWP's
  * messages are read and the driver's queued work runs. 0 when it came. */
 int nwp_sync_wait(volatile uint32_t *obj, uint32_t ms)

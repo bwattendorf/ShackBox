@@ -326,21 +326,6 @@ static uint32_t now_ms(void)
     return xTaskGetTickCount() * portTICK_PERIOD_MS;
 }
 
-/* @n random bytes from the NWP's true random number generator (TI's
- * SL_NETUTIL_TRUE_RANDOM), 4 at a time: 0, or -1 */
-static int nwp_random(uint8_t *out, int n)
-{
-    for (int i = 0; i < n; i += 4) {
-        uint8_t r[4];
-        _u16 len = sizeof r;
-
-        if (sl_NetUtilGet(SL_NETUTIL_TRUE_RANDOM, 0, r, &len) < 0 || len != sizeof r)
-            return -1;
-        memcpy(out + i, r, (unsigned)(n - i < 4 ? n - i : 4));
-    }
-    return 0;
-}
-
 /* ------------------------------------------------------------ the console's links */
 
 static int link_write(int b, const void *p, int n)

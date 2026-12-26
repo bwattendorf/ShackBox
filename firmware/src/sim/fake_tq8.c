@@ -12,19 +12,24 @@
  * The fake .p12 the simulator feeds starts with the tag "SBXFAKEP12"; a few
  * other tags stand in for the wrong-file kinds so the "not the right file"
  * message can be shown. The only password it accepts is "test1234". */
+#if !SIM
+#error "sim/fake_tq8.c is the simulator's: never in a radio build"
+#endif
 #include <string.h>
+#include "kit_random.h"
 #include "shackbox_tq8.h"
 
-/* a deterministic "random" source so the sim's seal is repeatable; the app
- * picks this up through its weak logsend_platform_random hook */
-int logsend_platform_random(uint8_t *out, int n)
+/* a deterministic "random" source so the sim's seal is repeatable, in the
+ * place of kit_wifi.c's (kit_random.h: two of them do not link) */
+int kit_random_source(uint8_t *out, int n, uint32_t ms)
 {
     static uint8_t ctr = 1;
     int i;
 
+    (void)ms;
     for (i = 0; i < n; i++)
         out[i] = (uint8_t)(ctr++ ^ 0xA5);
-    return 0;
+    return KIT_RANDOM_OK;
 }
 
 static int tagged(const uint8_t *p, int len, const char *tag)
@@ -69,7 +74,8 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int p
         return -1;
     if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
         return -2;                      /* not a p12 */
-    if (!(pass_len == 8 && pass && memcmp(pass, "test1234", 8) == 0))
+    /* the second one can be typed on the radio's keys */
+    if (!(pass_len == 8 && pass && (memcmp(pass, "test1234", 8) == 0 || memcmp(pass, "TEST1234", 8) == 0)))
         return -3;                      /* a "wrong password" for the sim */
 
     memset(out, 0, sizeof *out);
@@ -99,7 +105,7 @@ static int fake_seal(const uint8_t *key, int key_len, uint8_t *out, int out_cap)
     if (out_cap < n)
         return -20;
     memset(out, 0, (size_t)n);
-    memcpy(out, "SBXSEAL\0", 8);
+    memcpy(out, "SBXKSIM\0", 8);          /* the real one's magic: cert_store_card.c looks at it */
     if (key_len > 0 && key)
         memcpy(out + 8, key, (size_t)(key_len < out_cap - 8 ? key_len : out_cap - 8));
     return n;
@@ -134,7 +140,7 @@ int sbx_tq8_open_seal(const uint8_t *sealed, int sealed_len, const uint8_t *pass
     int n;
 
     (void)pass; (void)pass_len;
-    if (!sealed || sealed_len < 8 || memcmp(sealed, "SBXSEAL\0", 8) != 0)
+    if (!sealed || sealed_len < 8 || memcmp(sealed, "SBXKSIM\0", 8) != 0)
         return -21;
     n = sealed_len - 64;
     if (n < 0 || n > out_cap)

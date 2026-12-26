@@ -20,4 +20,10 @@ int nwp_start(uint32_t ms);
 #define NWP_START_TIMEOUT (-30000)
 #define NWP_START_MS      10000         /* stock's module starts in about 1 s */
 
+/* @n random bytes from the NWP's true random number generator (TI's
+ * SL_NETUTIL_TRUE_RANDOM), 4 at a time: 0, or -1 (an error or a short
+ * answer: @out is then not to be used). The module started; the Wi-Fi task
+ * only. The web page's logins and keys (web.c), and wifi_random(). */
+int nwp_random(uint8_t *out, int n);
+
 #endif
