@@ -97,7 +97,7 @@ static int draft_dupe(void)
             break;
         if (e.deleted || !e.call)
             continue;
-        snprintf(calls[n], sizeof calls[n], "%s", e.call);
+        lv_snprintf(calls[n], sizeof calls[n], "%s", e.call);
         rk[n].call = calls[n];
         rk[n].band = qso_band_id(e.freq_hz);
         rk[n].cls = qso_class_of(e.mode, e.submode);
@@ -128,22 +128,22 @@ static void draw(void)
         char ts[32];
 
         if (k.tsrc == 'M' && !k.time && !k.date)
-            snprintf(ts, sizeof ts, "%s", tr(STR_QSO_SET_TIME));
+            lv_snprintf(ts, sizeof ts, "%s", tr(STR_QSO_SET_TIME));
         else
-            snprintf(ts, sizeof ts, "%02u:%02u:%02u UTC (%c)",
+            lv_snprintf(ts, sizeof ts, "%02u:%02u:%02u UTC (%c)",
                      (unsigned)(k.time / 10000 % 100), (unsigned)(k.time / 100 % 100),
                      (unsigned)(k.time % 100), k.tsrc);
-        snprintf(t, sizeof t, "%u.%03u.%03u  %s%s%s   %s", mhz, khz, hz, m,
+        lv_snprintf(t, sizeof t, "%u.%03u.%03u  %s%s%s   %s", mhz, khz, hz, m,
                  s[0] ? " " : "", s, ts);
         set(k.info, t);
     }
 
     /* reports and grid (STATE, NAME and the rest are on the MORE card) */
-    snprintf(t, sizeof t, "S[%s]", k.d.rst_sent[0] ? k.d.rst_sent : "-");
+    lv_snprintf(t, sizeof t, "S[%s]", k.d.rst_sent[0] ? k.d.rst_sent : "-");
     set(k.rst_s, t);
-    snprintf(t, sizeof t, "R[%s]", k.d.rst_rcvd[0] ? k.d.rst_rcvd : "-");
+    lv_snprintf(t, sizeof t, "R[%s]", k.d.rst_rcvd[0] ? k.d.rst_rcvd : "-");
     set(k.rst_r, t);
-    snprintf(t, sizeof t, "%s[%s]", tr(STR_QSO_GRID), k.d.grid[0] ? k.d.grid : "-");
+    lv_snprintf(t, sizeof t, "%s[%s]", tr(STR_QSO_GRID), k.d.grid[0] ? k.d.grid : "-");
     set(k.grid, t);
     set(k.state, "");
     set(k.name, "");
@@ -170,17 +170,17 @@ static void draw(void)
         const char *pname = tr_id(pn[k.d.path < QSO_PATH_N ? k.d.path : 0]);
 
         if (k.d.path == QSO_PATH_SAT && k.d.sat_name[0])
-            snprintf(t, sizeof t, "%s: %s %s   %s %s %s", tr(STR_QSO_PATH), pname, k.d.sat_name,
+            lv_snprintf(t, sizeof t, "%s: %s %s   %s %s %s", tr(STR_QSO_PATH), pname, k.d.sat_name,
                      tr(STR_QSO_PWR), k.d.pwr[0] ? k.d.pwr : "-", tr(STR_QSO_W));
         else
-            snprintf(t, sizeof t, "%s: %s   %s %s %s", tr(STR_QSO_PATH), pname,
+            lv_snprintf(t, sizeof t, "%s: %s   %s %s %s", tr(STR_QSO_PATH), pname,
                      tr(STR_QSO_PWR), k.d.pwr[0] ? k.d.pwr : "-", tr(STR_QSO_W));
         set(k.path_l, t);
     }
 
     dupe = draft_dupe();
     if (dupe) {
-        snprintf(t, sizeof t, "%s %08lu", tr(STR_QSO_DUPE), (unsigned long)k.date);
+        lv_snprintf(t, sizeof t, "%s %08lu", tr(STR_QSO_DUPE), (unsigned long)k.date);
         set(k.dupe, t);
     } else {
         set(k.dupe, "");
@@ -236,7 +236,7 @@ static void edit_done(const char *text)
         return;
     }
     if (dst) {
-        snprintf(dst, cap, "%s", text);
+        lv_snprintf(dst, cap, "%s", text);
         if (k.editing == ED_CALL || k.editing == ED_GRID)
             for (char *p = dst; *p; p++)
                 if (*p >= 'a' && *p <= 'z')
@@ -279,7 +279,7 @@ static void on_path(lv_event_t *e)
     (void)e;
     k.d.path = (k.d.path + 1) % QSO_PATH_N;
     if (k.d.path == QSO_PATH_SAT && !k.d.sat_name[0])
-        snprintf(k.d.sat_name, sizeof k.d.sat_name, "%s", "?");
+        lv_snprintf(k.d.sat_name, sizeof k.d.sat_name, "%s", "?");
     draw();
 }
 
@@ -319,7 +319,7 @@ static lv_obj_t *field_box(lv_obj_t *parent, int x, int y, int w, const char *la
     lv_obj_set_style_bg_color(b, ui_c(UI_PRESSED), LV_STATE_PRESSED);
     lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, 0);
-    snprintf(t, sizeof t, "%s %s", label, value[0] ? value : "-");
+    lv_snprintf(t, sizeof t, "%s %s", label, value[0] ? value : "-");
     l = ui_text(b, &ui_font_semi_14, UI_FG, t);
     lv_obj_align(l, LV_ALIGN_LEFT_MID, 8, 0);
     return b;
@@ -492,7 +492,7 @@ void qso_offer_from_radio(void)
         struct call_entry ce;
 
         if (call_log_count() > 0 && call_log_get(0, &ce) && ce.text[CALL_T_SRC][0])
-            snprintf(d.call, sizeof d.call, "%s", ce.text[CALL_T_SRC]);
+            lv_snprintf(d.call, sizeof d.call, "%s", ce.text[CALL_T_SRC]);
     }
     qso_offer(&d);
 }
