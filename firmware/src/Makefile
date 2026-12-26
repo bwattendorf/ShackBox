@@ -1323,7 +1323,7 @@ TESTS += dstar_msg
 export TEST_SRC_dstar_msg := $(TEST_SRC_dv_area)
 export TEST_SRC_scout := app/world_map.c app/sun.c $(LANG_SRC)
 export TEST_SRC_replay := $(LANG_SRC)
-export TEST_SRC_chirp_csv := $(LANG_SRC)
+export TEST_SRC_chirp_csv := $(LANG_SRC) drivers/tone_sql.c
 # test_pota_card: POTA's count and dupe check through shackbox-modes'
 # activator, its PC build when there (with sbx_pota_park_find), else
 # sim/fake_pota.c
@@ -1332,7 +1332,7 @@ export TEST_SRC_pota_card := $(if $(POTA_HOST_LIB),$(POTA_HOST_LIB) -lpthread -l
 # test_chirp_file: CHIRP.CSV imported through shackbox-modes' reader, its PC
 # build when there (with sbx_chirp_feed_in), else sim/fake_chirp.c
 CHIRP_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_chirp_feed_in' && echo $(SBX_MODES_HOST_LIB)))
-export TEST_SRC_chirp_file := $(LANG_SRC) $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LIB) -lpthread -ldl,sim/fake_chirp.c -DCHIRP_FAKE_LIB)
+export TEST_SRC_chirp_file := $(LANG_SRC) drivers/tone_sql.c $(if $(CHIRP_HOST_LIB),$(CHIRP_HOST_LIB) -lpthread -ldl,sim/fake_chirp.c -DCHIRP_FAKE_LIB)
 # test_acars_rx: the decoder's path through shackbox-modes' own ACARS
 # decoder, built for this PC (cargo build --release -p shackbox-ffi), next
 # to the ARM library by default; without it that part of the test says so
@@ -1448,9 +1448,10 @@ export TEST_SRC_fm_pre := dsp/keyer.c dsp/tonesq.c
 export TEST_SRC_nfm_meter := dsp/tonesq.c
 TESTS += tone_dsp
 export TEST_SRC_tone_dsp := dsp/keyer.c dsp/tonesq.c dsp/nfm.c dsp/agc.c
-# test_memory: MEMORY.CSV and MEMEXT.CSV (memory.c; the extras use the
-# CTCSS/DCS tables in drivers/tone_sql.c)
+# test_memory and test_mpad include memory.c, whose MEMEXT.CSV extras use
+# the CTCSS/DCS tables in drivers/tone_sql.c
 export TEST_SRC_memory := drivers/tone_sql.c
+export TEST_SRC_mpad := drivers/tone_sql.c
 # test_tone: the ARM's side (drivers/tone_sql.c), its tables against the SHARC's
 TESTS += tone
 export TEST_SRC_tone := dsp/tonesq.c dsp/filt.c

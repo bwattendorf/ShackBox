@@ -490,25 +490,24 @@ void memory_load(void)
  * MEMORY.CSV to catch up, and kept as they are on the next write. */
 static void memext_load(void)
 {
-    struct ext_job *e;
+    char *buf, *line, *nl;
     uint32_t dir, cluster, size;
-    char *line, *nl;
     int kept = 0, bad = 0, ch;
     struct mem_ch x;
 
     if (sdp_file_dir(SDF_MEMEXT, &dir) || fat_find_in(dir, MEMEXT_FILE, 0, &cluster, &size))
         return;                         /* none: the channels keep their defaults */
-    if (!heap_room(sizeof *e) || !(e = pvPortMalloc(sizeof *e))) {
+    if (!heap_room(EXT_MAX + 1) || !(buf = pvPortMalloc(EXT_MAX + 1))) {
         LOGW("%s: no room in the heap to read it", MEMEXT_FILE);
         return;
     }
-    if (size >= EXT_MAX || fat_load(cluster, size, (uint8_t *)e->old, EXT_MAX)) {
+    if (size >= EXT_MAX || fat_load(cluster, size, (uint8_t *)buf, EXT_MAX)) {
         LOGW("%s: too big, or not read", MEMEXT_FILE);
-        vPortFree(e);
+        vPortFree(buf);
         return;
     }
-    e->old[size] = 0;
-    for (line = e->old; *line; line = nl) {
+    buf[size] = 0;
+    for (line = buf; *line; line = nl) {
         char one[128];
         int n = 0;
 
@@ -542,11 +541,21 @@ static void memext_load(void)
         }
         taskEXIT_CRITICAL();
     }
-    vPortFree(e);
+    if (kept) {
+        taskENTER_CRITICAL();
+        chans_seq++;                    /* the list shows the extras */
+        taskEXIT_CRITICAL();
+    }
+    vPortFree(buf);
     if (bad)
         LOGW("%s: %d channels, %d lines skipped", MEMEXT_FILE, kept, bad);
     else
         LOGI("%s: %d channels", MEMEXT_FILE, kept);
+}
+
+void memory_reload_ext(void)
+{
+    memext_load();                      /* merge the file's extras; nothing saved */
 }
 
 static void save(void)

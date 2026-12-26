@@ -20,8 +20,8 @@
  * FM-N width -- are kept beside it, in \SHACKBOX\CONFIG\MEMEXT.CSV
  * (sd_paths.h SDF_MEMEXT), the same side table the CHIRP import writes.
  * A line of it counts only when its CH and FREQUENCY match the channel in
- * MEMORY.CSV, so the two files stay in step (docs/CHIRP.md,
- * firmware/docs/MEMEXT.md). The fields below hold what a recall applies
+ * MEMORY.CSV, so the two files stay in step (firmware/docs/CHIRP.md).
+ * The fields below hold what a recall applies
  * and a store captures; MEMEXT.CSV's own SKIP, receive-only mark and
  * COMMENT columns (the CHIRP import's) are not changed on this radio: a
  * channel the operator has not re-stored keeps its MEMEXT line as it was
@@ -96,5 +96,9 @@ int memory_ext_any(const struct mem_ch *c);
 void memory_load(void);                 /* once the card is open */
 void memory_poll(void);                 /* a change left alone a while: to the card */
 void memory_flush(void);                /* a change to the card now (switching off) */
+/* re-read MEMEXT.CSV into the channels' extras (after a CHIRP import wrote
+ * it): each line matching a channel's CH and FREQUENCY takes effect and is
+ * kept on the next write; the card's task only. Nothing is saved. */
+void memory_reload_ext(void);
 
 #endif

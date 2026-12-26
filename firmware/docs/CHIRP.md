@@ -50,9 +50,14 @@ it. `MEMEXT.CSV` beside it (`\SHACKBOX\CONFIG`) holds what a channel has
 besides frequency, mode and name, one line a channel, a line counting only
 while its CH and FREQUENCY match `MEMORY.CSV` (format in
 docs/cloud/chirp-import.md): duplex and offset, TX and RX tone or DCS,
-skip, narrow, the receive-only mark and the comment. The radio does not
-use those extras yet (no tone encoder, no repeater shift in a recall): a
-memory recall sets frequency and mode as before.
+skip, narrow, the receive-only mark and the comment. A memory recall now
+applies the repeater shift (duplex and offset), the CTCSS/DCS tone and
+squelch and the FM-N width (on FM and the digital voice modes, as the
+operator would set them by hand -- it keys nothing); the skip, the
+receive-only mark and the comment are kept in the file but the radio does
+not act on them. A WRITE on the radio captures the shift, tone and width
+and rewrites that channel's line (its comment dropped); channels not
+re-stored keep their line verbatim (memory.c, `memory_ext_*`).
 
 ## The format
 
@@ -89,10 +94,12 @@ the firmware's IMPORT no longer calls it, so the link leaves it out.)
 - The stock IC-705's own memory CSV (what CS-705 and the stock radio's SD
   card import/export write): its columns are not published; they will be
   taken from a file exported on the bench radio, never guessed.
-- Using the extras in `MEMEXT.CSV` on the air (tone encode/decode, repeater
-  shift and split on recall, refusing PTT on a receive-only channel with
-  its reason: tx_guard refuses out-of-band anyway); EXPORT writing them
-  back to CHIRP's columns.
+- Split duplex and the receive-only mark on recall (the shift, tone and
+  FM-N are used; split/off channels are kept but add no shift), refusing
+  PTT on a receive-only channel with its reason (tx_guard refuses
+  out-of-band anyway); EXPORT writing the extras back to CHIRP's own
+  columns (`CHIRP.CSV` still gets blank Duplex/Tone; the extras are in
+  `MEMEXT.CSV`).
 - The scanner's channel lists, and a live CI-V port for CHIRP, RT Systems
   and the like (CLAUDE.md, "Programming software").
 - A file exported by a real CHIRP (fixtures are hand-written).
