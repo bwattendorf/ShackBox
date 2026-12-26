@@ -1430,7 +1430,8 @@ Fix items among them are also in CLAUDE.md's Fix items):
 - Missing settings, most-used first: APRS beacon words on the radio (a
   SET key or SET > APRS; console only today), a fixed APRS position when
   there is no GPS fix, SmartBeaconing; FT8 manual even/odd slot and retry
-  count; WSPR TX offset and interval; hotspot TX frequency/offset (TX =
+  count (BUILT, job 02 of RC1_JOBS.md: `ft8 slot`, `ft8 tries`);
+  WSPR TX offset (BUILT, job 02: `wspr offset`) and interval; hotspot TX frequency/offset (TX =
   RX now), P25/NXDN networks, YSF room/DG-ID, static TG list, manual
   location, Wi-Fi network choice; Wi-Fi on-radio editor (console
   password, name, power save, TCI) and more than one network; POCSAG
@@ -1440,8 +1441,8 @@ Fix items among them are also in CLAUDE.md's Fix items):
   Doppler trim; voice memory names and repeat; KEYER text editing on the
   radio; sweep range and steps; D-STAR DR duplex/offset; Cabrillo header
   fields; DMM alarm limits; log level; CI-V transceive; USB audio level.
-  Also from the audit: RTTY TX macros and a CQ text; PSK125 (only
-  PSK31/63 on the page) and PSK TX macros; Hell FSK shift (fixed 245 Hz)
+  Also from the audit: RTTY TX macros and a CQ text; PSK125 (BUILT,
+  job 02: the MODE key now cycles 31/63/125) and PSK TX macros; Hell FSK shift (fixed 245 Hz)
   and Slow Hell; Olivia squelch / sync threshold; SSTV RX mode lock,
   slant/clock trim, a call-sign overlay on TX pictures; BBS welcome text,
   mailbox size, forwarding, a BBS call apart from the FT8 call; Winlink

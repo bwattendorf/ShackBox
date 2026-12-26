@@ -1801,8 +1801,9 @@ build). RTTY transmit: **Transmit: bench only**.
 
 #### PSK
 
-DIGITAL > PSK: PSK31 and PSK63 receive (the radio in USB or LSB). **MODE**
-(PSK31 or PSK63), **AFC**, **SQL**, **CLEAR**; IMD and quality shown.
+DIGITAL > PSK: PSK31, PSK63 and PSK125 receive (the radio in USB or LSB).
+**MODE** (PSK31, PSK63 or PSK125 in turn), **AFC**, **SQL**, **CLEAR**;
+IMD and quality shown.
 A card app (`PSK.BIN`), from `\IC-705\APPS`. Status: **PC-tested, radio check pending**.
 
 #### WSPR
@@ -2957,7 +2958,7 @@ earlier build). **Every transmit feature is open once Transmit is ON, and has no
 | CWSKIM | CW skimmer: signals in the passband, calls heard | **Receive only** |
 | WEFAX | HF weather-fax charts | **Receive only** |
 | JT9 | JT9 weak-signal receive (MSK144/FST4W not offered) | **Receive only** |
-| PSK | PSK31 / PSK63 receive | **Receive only** |
+| PSK | PSK31 / PSK63 / PSK125 receive | **Receive only** |
 | DPMR | dPMR calls heard | **Receive only** |
 | SAT | satellite passes: list, sky plot, Doppler-tuned downlink | **Receive only** in this release |
 | FOX | fox hunting, the hound's side (signal-strength trail) | **Receive only** |

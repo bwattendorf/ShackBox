@@ -40,7 +40,7 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | squelch, WPM lock, LOCK/Q | nowhere | | | | missing (ideas list) |
 | CW keyer | type, paddle reverse, iambic A/B, ratio, rise, side tone, BK-IN, delay | MENU > KEYER SET, FUNCTION, MULTI | radio_key's | S 412..420 (upstream) | radio.c | |
 | | KEY SPEED, pitch | MULTI | 20 WPM / 600 | S `key_wpm`, `cw_pitch` | radio.c | |
-| PSK | PSK31/63 | MODE | 31 | dig_cfg S 649 | RX, TX | PSK125 not built |
+| PSK | PSK31/63/125 | MODE | 31 | dig_cfg S 649 | RX, TX | PSK125 built (job 02): the MODE key cycles 31/63/125; byte 649 widened (1/2/3), old files keep 31/63 |
 | | carrier | waterfall / MULTI | 1000 Hz | dig_cfg S 650 | RX, TX | |
 | | AFC | key | ON | dig_cfg S 652 | RX | |
 | | squelch step | key | decoder's own | dig_cfg S 653 | RX | |
@@ -57,13 +57,13 @@ on a radio. A setting that is saved but read by nothing counts as a bug.
 | | my grid | SET > My Station, `ft8 grid` | "" (GPS grid) | S `ft8_grid` | FT8, WSPR, Winlink, CLOCK, SAT, RPT DIR | |
 | | TX offset | tap the waterfall scale, `ft8 offset` | 1500 Hz | **RAM** -> dig_cfg2 (built here) | ft8_tx | |
 | | FT8 / FT4 / JT65 | MODE key | FT8 | **RAM** -> dig_cfg2 (built here) | RX, TX | |
-| | even / odd slot | nowhere (automatic) | - | - | ft8_tx | a manual choice: missing |
-| | retries | nowhere | 5 (library) | - | | missing |
+| | CQ slot even / odd / auto | `ft8 slot`, FT8 page open | auto | **mode_cfg S 976 (built, job 02)** | ft8_tx (begin) | shapes a CQ only; answering keeps the turn opposite theirs |
+| | CQ tries | `ft8 tries N`, FT8 page open | 5 | **mode_cfg S 977 (built, job 02)** | ft8_tx (begin) | 1..5, fewer only; never above tx_guard's FT8 try limit |
 | | FT8 in Background | SET > Function | OFF | S `ft8_bg` | ft8_bg | |
 | JT9 | - | - | - | - | - | not in the firmware |
 | WSPR | call, grid | the FT8 ones | | S `ft8_call/grid` | wspr_tx | |
 | | reported power | nowhere: from Max TX Power | 40 dBm at 100 % | - | wspr_tx | right by design |
-| | TX offset | nowhere | 1500 | - | | missing (laptop: touches the TX audio frequency; left alone here) |
+| | TX offset | `wspr offset HZ`, WSPR page open | 1500 | **mode_cfg S 978 (built, job 02)** | wspr_tx (start) | 1400..1600 Hz (WSPR's window); only the tone offset of a press the operator makes |
 | APRS | call | the FT8 call | | S `ft8_call` | aprs_tx | |
 | | SSID | nowhere: APRS_TX_SSID 7 | 7 | - | aprs_tx | built here (dig_cfg2, page key not yet: console `aprs set`) |
 | | path | nowhere: "WIDE1-1,WIDE2-1" | | - | aprs_tx | built here (dig_cfg2) |
@@ -211,8 +211,13 @@ Bugs (saved but read by nothing, or not wired):
 
 Missing settings, most-used first (none needs a library change):
 
-- FT8: manual even/odd slot; retry count (fixed 5 in the library).
-- WSPR: TX offset (fixed 1500 Hz) and an interval/percentage.
+- FT8: manual even/odd slot and CQ try count: **built, job 02**
+  (`ft8 slot`, `ft8 tries`, mode_cfg S 976/977). Still missing: nothing
+  of these two.
+- WSPR: TX offset: **built, job 02** (`wspr offset`, mode_cfg S 978).
+  Still missing: an interval/percentage (left: it would start a
+  transmission on a timer, so it waits for the bench).
+- PSK125: **built, job 02** (the MODE key; dig_cfg byte 649 widened).
 - APRS: an on-radio page for SSID/path/symbol/comment (console only
   today: the APRS page has no free key; a SET key or SET > APRS menu);
   a fixed position when there is no GPS fix; SmartBeaconing.
@@ -248,6 +253,27 @@ Merge notes:
 - The file is 904 bytes with the header (buffer 1024; checked at build).
 - Nothing here ran on a radio. On the radio: change each, restart (warm
   and cold), check the page opens as left; `aprs` on the USB console.
+
+## Job 02 (rc1-02-mode-settings, 2026-12-26)
+
+A line-by-line pass of this file against the code for v1.0.0-rc.1. Built
+the named missing mode settings that fit job 02's bytes and are receive-
+side or shape only an operator-started transmission (docs/cloud/rc1-02-mode-settings.md):
+
+- FT8 CQ slot (even/odd/auto) and CQ tries: mode_cfg S 976/977, in ft8_tx's
+  begin(); set by `ft8 slot` / `ft8 tries` and restored at the FT8 page's
+  open. Tries only fewer than 5, never above tx_guard's limit.
+- WSPR TX offset: mode_cfg S 978, in wspr_tx's start(); `wspr offset HZ`,
+  restored at the WSPR page's open. 1400..1600 Hz.
+- PSK125: psk_dec gains the 125-baud path; the PSK page's MODE key cycles
+  31/63/125; dig_cfg byte 649 widened (old files keep 31/63).
+
+Stale lines above corrected to match the code. No transmit check, lock or
+default was changed; the FT8/WSPR settings only shape a transmission the
+operator starts on the page, behind gen_tx/tx_guard (both still bench-
+locked). Not in scope here (receive DV, voice pass / job 19, needs the
+radio): D-STAR numeric code squelch (only CSQL today, dv_set.c) and the
+P25 RX talk-group filter.
 
 ## Status
 
