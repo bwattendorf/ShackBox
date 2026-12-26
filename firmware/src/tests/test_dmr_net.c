@@ -369,7 +369,7 @@ static void t_after(void)
  * this time, the end and the header between them lost, no pause: the first
  * thing that tells is the second fragment of its embedded LC, in burst C.
  * A and B are out by then, not a frame more. With no stream number a voice
- * burst out of its place tells it at once: nothing is out */
+ * burst out of its place, or 200 ms with none, tells it at once: nothing is out */
 static void t_same(void)
 {
     int seen[2] = { 0 };
@@ -377,9 +377,13 @@ static void t_same(void)
     for (int none = 0; none < 2; none++)
         for (int stop = 1; stop <= 12; stop++)
             for (int at = 0; at < 6; at++)
-                for (int pause = 0; pause <= 120; pause += 60) {
+                for (int pause = 0; pause <= 360; pause += pause < 120 ? 60 : 120) {
                     struct talk a = clear_call(), e = enc_call();
                     int same_place = (stop + 5) % 6 + 1 == (at ? at : 6);
+                    int most = at ? 12 : 6;
+
+                    if (none && (!same_place || pause >= 240))
+                        most = 0;       /* out of its place, or 200 ms with no packet */
 
                     e.src = a.src;
                     if (none)
@@ -394,13 +398,65 @@ static void t_same(void)
                     CHECK_EQ(ids[1], CALL_GROUP | CALL_CRYPT);
                     terminator(&e);
                     run(1500);
-                    CHECK(heard[ENC] <= (none && !same_place ? 0 : at ? 12 : 6));
+                    CHECK(heard[ENC] <= most);
                     if (heard[ENC] > seen[none])
                         seen[none] = heard[ENC];
                     CHECK(heard[CLEAR] >= (none ? stop * 3 - 9 : stop * 3));
                 }
+    /* with no stream number and 200 ms with no packet, nor when its LC's
+     * place holds nothing of use: that is no word of its being clear */
+    for (int stop = 1; stop <= 12; stop++)
+        for (int pause = 180; pause <= 1200; pause += 60) {
+            struct talk a = clear_call(), e = enc_call();
+
+            e.src = a.src;
+            a.stream = e.stream = 0;
+            on_air = stop & 1;
+            fresh();
+            header(&a);
+            voice_(&a, 0, stop, 0);
+            run(pause);
+            voice_(&e, stop % 6, stop % 6 + 20, 99);
+            run(1500);
+            CHECK_EQ(heard[ENC], 0);
+        }
     printf("the same talker encrypted at once after a clear call, no end, no header: %d frames of it heard at most, %d with no stream number\n",
            seen[0], seen[1]);
+    on_air = 0;
+}
+
+/* ... and then not the end of that call but of a clear one, its headers lost
+ * too: it does not make clear what looked encrypted, however much of it came,
+ * its LC never whole */
+static void t_suspect(void)
+{
+    for (int none = 0; none < 2; none++)
+        for (int n = 3; n <= 24; n++) {
+            struct talk a = clear_call(), e = enc_call();
+
+            e.src = a.src;
+            if (none)
+                a.stream = 0;
+            e.stream = a.stream;
+            on_air = n & 1;
+            fresh();
+            header(&a);
+            voice_(&a, 0, 6, 0);
+            for (int i = 0; i < n; i++)
+                if (i % 6 == 4) {
+                    e.i += 3;
+                    if (none)
+                        voice1(&e, 4, 0);       /* its place, not its LC */
+                    else
+                        run(60);
+                } else {
+                    voice1(&e, i % 6, 1);
+                }
+            terminator(&a);
+            run(1500);
+            CHECK(heard[ENC] <= 6);
+            CHECK_EQ(heard[CLEAR], 18);
+        }
     on_air = 0;
 }
 
@@ -687,6 +743,7 @@ int main(void)
     t_late();
     t_after();
     t_same();
+    t_suspect();
     t_stall();
     t_changes();
     t_two();

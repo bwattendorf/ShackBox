@@ -272,8 +272,9 @@ sent: encrypted" (`HSW_PRIV`, "encrypted: not passed on" on the console).
 - the Privacy bit of the service options (0x40, 361-2 7.2.1) in the call's
   LC: its voice LC header, the embedded LC of each superframe (whole with
   burst E), its terminator;
-- a PI header burst (data type 0). That it is there is enough; what it
-  holds is not read.
+- a PI header burst (data type 0). That it is there is enough, whatever bit
+  errors left of what it holds; one whose type can not be read is known by
+  its contents. (The exception is below: a burst that is really another.)
 
 One of them is enough, and it holds to the call's end, whatever comes after.
 "Clear" is only taken from a voice LC header or a whole embedded LC, never
@@ -312,14 +313,48 @@ clear LC as it comes (`dmr_emb_cmp_*`, `modes/dmr_l2.c`):
 From that burst on the voice waits for the LC, up to 720 ms of it. If it is
 clear, all of it goes out, late; the LC still counts as the known one with 20
 of the 128 bits wrong and at most 1 of the 4 that the privacy bit changes in
-row 1 (or 8 and 2). A talker alias on RF makes a call wait the first time
-each of its blocks is seen, not after. What an encrypted call can still get
-out this way: bursts A and B, at worst 5 bursts on RF, 0.3 s; measured below.
+row 1 (or 8 and 2), but not once the voice looked like the same talker's
+encrypted. What an encrypted call can still get out this way: bursts A and B,
+at worst 5 bursts on RF, 0.3 s; measured below.
 
-A PI header burst whose CRC is wrong is no verdict: about 1 in 5000 headers of
-a clear call at 6 % bit errors reads as one. The hotspot waits until the
-call's LC says what it is. (A radio that marks its calls by a PI header alone,
-that burst damaged, looks clear, as with the burst lost.)
+**A talker alias on RF** makes a call wait the first time each of its blocks is
+seen, and not after. If a handheld sends several of them in a row with no LC
+between, the first time costs it what is over the 720 ms held. The same talker
+encrypted, right after his clear call on the very next burst, and beginning
+with those same blocks, sends the very same bits as the clear call would: until
+his LC comes nothing on the air tells them apart. Then 24 frames (0.5 s) of it
+get out instead of 6, with one block between two LCs. Only holding back every
+alias superframe of every clear call, 360 ms each time, would prevent it. It
+can not go on for longer than the clear call ever went without its LC: one
+block more in a row than that, and it is held.
+
+**Something in the LC's place that is no LC.** A clear call from a handheld
+that sends the same thing there in every superframe is known by that: its voice
+must follow its voice LC header burst for burst, and the second superframe must
+repeat the first (at most 4 of the 128 bits different). Nothing is lost, but the
+voice waits once, 540 ms. If it is something else each time, or a burst was not
+read before the voice, the network gets 39 frames (0.8 s) of the call and then
+nothing until an LC says clear. This is so on purpose: an encrypted call that
+only its lost PI header marks looks the same. All of this is from made-up
+bursts; it needs a check on the bench: **one clear call of more than 10 s from
+the DMR handheld has to reach the network whole.**
+
+**A PI header burst that is none.** With many bit errors a call's voice LC
+header or terminator can read as a PI header (1 in 4300 at 6 %). If what it
+holds passes as one of those two, the hotspot only waits until the call's LC
+says what it is. Every other PI header burst means encrypted, to the call's
+end; so 1 in 7000 headers of a clear call at 6 % bit errors (none in 400,000 at
+2 %) mutes it. Calls marked by a PI header alone, 2000 at each error rate:
+
+| wrong bits in the PI header burst | 0 to 3 % | 4 % | 5 % |
+|---|---|---|---|
+| calls that get out | 0 | 8 | 19 |
+
+**The end of a call from the handheld.** What is still held then goes out one
+frame every 10 ms, so converting it does not keep the receiver waiting. The call
+ends when the last one is out, up to 360 ms later. If another call starts before
+that, 12 of the frames left go out at once and the rest, 24 at most, is dropped.
+That takes a call whose last LCs were not read, and the next one at once after it.
 
 A call whose first clear frame comes late, or that stops being clear for a
 while, is relayed and converted from its next clear frame on. After 1.5 s
@@ -383,7 +418,7 @@ it is up to each maker how a radio marks it:
   "basic privacy" of some makers may do, looks exactly like a clear call.
   It is **not** detected: it is passed on, and sounds like noise.
 - A radio that says it only with a PI header is caught when that burst is
-  received. Lost, or joined later, the call looks clear.
+  received, damaged or not. Lost, or joined later, the call looks clear.
 - The PI bit of the EMB is not looked at: the standard once called it
   Privacy Indicator and now gives it another meaning (361-1 9.3.2).
 - A radio or network that sets the Privacy bit on clear calls is blocked;

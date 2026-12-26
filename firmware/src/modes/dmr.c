@@ -94,11 +94,23 @@ struct slot {
     uint8_t also[ALSO_N][9], pend[ALSO_N][9];   /* what the call sends in clear_lc's place now and then (a
                                                    talker alias, a position); pend: seen, not yet known as its */
     int also_n, pend_n;
+    int also_run, also_max;             /* superframes since its LC; the most that ever were between two of them */
+    /* a call whose LC's place holds something that is no LC, the same in
+     * every superframe. Only a call whose voice follows its headers burst for
+     * burst, from its first superframe on: nobody else can have sent it */
+    int chain;                          /* its headers, one straight after the other; the last one's burst */
+    uint32_t hdr_n;
+    enum { OWN_NO, OWN_1ST, OWN_2ND, OWN_KNOWN } own;   /* the superframe it is in, or: it is known */
+    uint8_t own_f[4][4], own_lcss[5];   /* its bursts B to E, F */
+    int own_n;                          /* those in so far */
+    dmr_emb_cmp own_cmp;                /* this superframe's against them */
 };
 
 #define HOLD_N 36               /* the frames held at most: two superframes, for a call that said it is clear */
 #define HOLD_NEW 18             /* ... and one, for a call that has not yet */
 #define HOLD_STEP 6             /* given at most with one burst, 3 of them its own: the transcoder's time */
+#define HOLD_CUT 12             /* ... of a call that is over, when the next one starts: the rest is not sent */
+#define HOLD_EACH (RATE / 100)  /* a frame of one that is over goes out each 10 ms: twice as fast as they came */
 /* for the hotspot, the timeslot played's: @n frames, the first @ok of them of
  * a call said to be clear */
 static struct { uint8_t f[HOLD_N][DMR_AMBE_BYTES]; int rd, n, ok; } held;
@@ -106,6 +118,8 @@ static struct { uint8_t f[HOLD_N][DMR_AMBE_BYTES]; int rd, n, ok; } held;
 static dmr_demod *const dmd = &dv_area.dmr.demod;     /* dv_area.h */
 static struct slot slots[2];
 static int playing;             /* the timeslot played; -1 none */
+static int closing;             /* its call is over, what is held of it still goes out: from close_t on */
+static uint32_t close_t;
 static int phase;               /* the timeslot of burst n: (n + phase) & 1 */
 static uint32_t burst_n;
 static uint32_t now;            /* samples since the start */
@@ -126,6 +140,16 @@ static void held_out(int max)
     }
 }
 
+/* the call played is over; @max of what is still held of it goes out, no more */
+static void play_end(int max)
+{
+    held_out(max);
+    held_drop();
+    playing = -1;
+    closing = 0;
+    dv_call_end();
+}
+
 static void call_end(int ts)
 {
     slots[ts].active = 0;
@@ -134,10 +158,12 @@ static void call_end(int ts)
         if (slots[ts].crypt)
             held.n = slots[ts].crypt > 0 ? 0 : held.ok;
         held.ok = held.n;
-        held_out(HOLD_N);
-        held_drop();
-        playing = -1;
-        dv_call_end();
+        if (held.n <= HOLD_STEP) {
+            play_end(HOLD_STEP);
+        } else {                /* converted all at once they would keep the receiver waiting */
+            closing = 1;
+            close_t = now;
+        }
     }
 }
 
@@ -153,9 +179,12 @@ static void call_start(int ts)
 
     s->last = now;
     if (!s->active) {
+        if (closing)
+            play_end(HOLD_CUT);
         s->active = 1;
         s->crypt = -1;
-        s->voiced = s->ids = s->sus = s->pend_n = 0;
+        s->voiced = s->ids = s->sus = s->pend_n = s->also_run = 0;
+        s->own = OWN_NO;
         cmp_reset(s);
         dmr_emb_lc_reset(&s->emb);
         dmr_stats.calls++;
@@ -176,7 +205,8 @@ static void doubt(int ts)
             held.ok = held.n;           /* the clear call's still */
         slots[ts].crypt = -1;
     }
-    slots[ts].sus = slots[ts].pend_n = 0;
+    slots[ts].sus = slots[ts].pend_n = slots[ts].also_run = 0;
+    slots[ts].own = OWN_NO;
     cmp_reset(&slots[ts]);
     dmr_emb_lc_reset(&slots[ts].emb);
     if (playing == ts && slots[ts].crypt < 0)
@@ -202,11 +232,15 @@ static void call_lc(int ts, const uint8_t *lc, int cc)
     if (priv > 0 || (priv == 0 && s->crypt < 0))
         s->crypt = priv;
     if (priv == 0) {
+        s->own = OWN_NO;                /* it does send its LC */
         if (!s->known || memcmp(s->clear_lc, lc, sizeof s->clear_lc)) {
             memcpy(s->clear_lc, lc, sizeof s->clear_lc);
             s->known = 1;
-            s->also_n = s->pend_n = 0;  /* another's */
+            s->also_n = s->pend_n = s->also_max = 0;    /* another's */
+        } else if (s->also_run > s->also_max) {
+            s->also_max = s->also_run;
         }
+        s->also_run = 0;
         for (int i = 0; i < s->pend_n; i++) {
             memmove(s->also[1], s->also[0], sizeof s->also - sizeof s->also[0]);
             memcpy(s->also[0], s->pend[i], sizeof s->also[0]);
@@ -263,12 +297,14 @@ static void call_lc(int ts, const uint8_t *lc, int cc)
         show_ids(ts);
 }
 
+#define OWN_WRONG 4             /* bits of the 128 that may differ from the superframe before for that */
+
 /* fragment @k (0 to 3: bursts B to E, 4: F, which has none) of the embedded
  * LC of a call known to be clear, its LC not read whole with it; @shift: its
  * EMB says it is another part of a superframe. Another's, or the same
  * talker's encrypted voice? Then it is held from this burst on (what is
  * still held from before is the clear call's), and given if its LC, whole or
- * as good as, says clear again */
+ * as good as (not once it looked like the encrypted one), says clear again */
 static void watch(int ts, int k, const uint8_t *frag, int shift, int cc)
 {
     struct slot *s = &slots[ts];
@@ -278,11 +314,15 @@ static void watch(int ts, int k, const uint8_t *frag, int shift, int cc)
         dmr_emb_cmp_add(&s->cmp[0], s->clear_lc, k, frag);
         other = dmr_emb_cmp_other(&s->cmp[0]);
         priv = dmr_emb_cmp_priv(&s->cmp[0]);
+        if (k == 3)
+            s->also_run = other ? s->also_run + 1 : 0;
         for (int i = 0; i < s->also_n; i++) {
             dmr_emb_cmp_add(&s->cmp[1 + i], s->also[i], k, frag);
-            if (!dmr_emb_cmp_other(&s->cmp[1 + i]))
-                other = priv = 0;       /* it is that */
+            if (!dmr_emb_cmp_other(&s->cmp[1 + i]) && s->also_run - (k == 3) < s->also_max)
+                other = priv = 0;       /* it is that, and no more of them in a row than it sends */
         }
+        if (s->own == OWN_KNOWN && !dmr_emb_cmp_other(&s->own_cmp))
+            other = priv = 0;
     } else {
         other = 0;
     }
@@ -298,8 +338,35 @@ static void watch(int ts, int k, const uint8_t *frag, int shift, int cc)
     if (s->sus && k == 4)
         s->sus = 2;                     /* from here on: its LC */
     s->sus_priv = s->sus && (s->sus_priv || priv);
-    if (s->sus && k == 3 && dmr_emb_cmp_same(&s->cmp[0]))
+    if (s->sus && !s->sus_priv && k == 3 && dmr_emb_cmp_same(&s->cmp[0]))
         call_lc(ts, s->clear_lc, cc);
+    if (k == 3 && s->crypt < 0 && s->own >= OWN_2ND && !s->sus_priv && s->own_cmp.n == 4 && s->own_cmp.all <= OWN_WRONG) {
+        s->crypt = s->sus = 0;          /* as in the superframe before it, straight after its header: its own */
+        s->own = OWN_KNOWN;
+    }
+}
+
+/* burst @k (as watch()) of a superframe, and what its EMB says of its place (@lcss; -1 no good EMB): kept in the
+ * call's first one, then compared with that. 1: the place is as in that one */
+static int own_place(struct slot *s, int k, const uint8_t *frag, int lcss)
+{
+    if (s->own == OWN_1ST) {
+        if (k < 4)
+            memcpy(s->own_f[k], frag, 4);
+        s->own_lcss[k] = (uint8_t)lcss;
+        s->own_n += lcss >= 0;
+    } else if (s->own) {
+        if (k < 4) {
+            if (k <= s->own_cmp.last)
+                dmr_emb_cmp_reset(&s->own_cmp);
+            s->own_cmp.last = (int8_t)k;
+            s->own_cmp.n++;
+            for (int i = 0; i < 4; i++)
+                s->own_cmp.all += (uint8_t)__builtin_popcount(frag[i] ^ s->own_f[k][i]);
+        }
+        return lcss == s->own_lcss[k];
+    }
+    return 0;
 }
 
 /* a PI header: the voice after it is encrypted, whatever the LC says */
@@ -307,6 +374,8 @@ static void call_pi(int ts)
 {
     struct slot *s = &slots[ts];
 
+    if (s->active && s->voiced)
+        call_end(ts);
     call_start(ts);
     s->crypt = 1;
     if (playing == ts && s->ids)
@@ -330,9 +399,8 @@ static void voice(int ts, const uint8_t *b)
     dv_speaker_only = 0;
     for (int f = 0; f < 3; f++) {
         if (held.n >= HOLD_N)
-            held_out(HOLD_N);
-        if (held.n >= HOLD_N || (slots[ts].crypt < 0 && !slots[ts].sus && held.n - held.ok >= HOLD_NEW)) {
-            held_out(HOLD_N);           /* full: the oldest goes */
+            held_out(1);                /* full: the oldest goes, out if it may */
+        if (held.n >= HOLD_N || (slots[ts].crypt < 0 && !slots[ts].sus && held.n - held.ok >= HOLD_NEW && !held.ok)) {
             held.rd = (held.rd + 1) % HOLD_N;
             held.n--;
         }
@@ -371,8 +439,12 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
         uint8_t cc, dt, lc[12];
 
         s->pos = -1;
-        if (!dmr_slot_type(b->bits, &cc, &dt))
+        if (!dmr_slot_type(b->bits, &cc, &dt)) {
+            /* too weak to say what it is; if what it holds is a PI header's, it is one */
+            if (ts_ok && s->active && dmr_bptc196(b->bits, lc) && dmr_crc_ccitt_check(lc, DMR_PI_MASK))
+                call_pi(ts);
             return;
+        }
         dvf_heard_code(DVF_DMR, cc);
         dvf_heard_ts(ts + 1);
         if (!ts_ok || !dvf_dmr_cc_ok(&dv_filter, cc)) {
@@ -385,6 +457,8 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
             dmr_stats.headers++;
             if (s->active && s->voiced)
                 call_end(ts);   /* another call: the last one's end was lost */
+            s->chain = !s->active || (s->chain && n - s->hdr_n == 2);
+            s->hdr_n = n;
             call_start(ts);
             call_lc(ts, lc, cc);
         } else if (dt == DMR_DT_TERMINATOR_LC && dmr_bptc196(b->bits, lc)
@@ -394,14 +468,14 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
             else if (s->sus && !s->sus_priv && !memcmp(lc, s->clear_lc, sizeof s->clear_lc))
                 s->crypt = 0;           /* it was the known clear call's voice all the time */
             call_end(ts);
-        } else if (dt == DMR_DT_PI_HEADER && !(dmr_bptc196(b->bits, lc) && dmr_crc_ccitt_check(lc, DMR_PI_MASK))) {
-            /* its slot type alone says it: some 1 in 5000 of a weak clear
-             * call's headers read as one. No verdict to the call's end:
-             * its LC has to say again what it is */
+        } else if (dt == DMR_DT_PI_HEADER && dmr_bptc196(b->bits, lc) && !dmr_crc_ccitt_check(lc, DMR_PI_MASK)
+                   && (dmr_full_lc_check(lc, DMR_MASK_VOICE_LC_HEADER) || dmr_full_lc_check(lc, DMR_MASK_TERMINATOR_LC))) {
+            /* a voice LC header or a terminator, its slot type misread (1 in
+             * 5000 of a weak call's): no verdict to the call's end, its LC
+             * has to say again what it is. Any other burst that says it is a
+             * PI header is one, whatever is left of what it holds */
             doubt(ts);
         } else if (dt == DMR_DT_PI_HEADER) {
-            if (s->active && s->voiced)
-                call_end(ts);
             call_pi(ts);
         }
         return;
@@ -428,7 +502,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
         uint8_t cc, pi, lcss, frag[4], lc[9];
         int whole = s->emb.n == 3;      /* this one would be the 4th fragment */
         int emb = dmr_emb(b->bits, &cc, &pi, &lcss) && (s->cc < 0 || cc == s->cc);
-        int lc_in = 0, shift = 0;
+        int lc_in = 0, shift = 0, own;
 
         dmr_embedded(b->bits, frag);
 
@@ -462,6 +536,11 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
                 return;
             }
         }
+        own = own_place(s, s->pos - 1, frag, emb ? lcss : -1);
+        if (s->own == OWN_KNOWN)
+            shift = emb && !own;
+        else if (!own && s->own == OWN_2ND)
+            s->own = OWN_NO;
         if (lc_in)
             cmp_reset(s);       /* it has said it */
         else if (s->active && (s->crypt == 0 || s->sus))
@@ -469,6 +548,16 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     } else if (b->sync == DMR_SYNC_NONE && (s->bad_emb || b->mse > A_MSE_MAX)) {
         s->pos = -1;            /* an A without its sync: not voice */
         return;
+    }
+    if (s->pos == 0) {
+        if (s->chain && !s->voiced && n - s->hdr_n == 2)
+            s->own = OWN_1ST;
+        else if (s->own == OWN_1ST && s->own_n == 5)
+            s->own = OWN_2ND;
+        else if (s->own != OWN_KNOWN)
+            s->own = OWN_NO;
+        s->own_n = 0;
+        dmr_emb_cmp_reset(&s->own_cmp);
     }
     dmr_stats.voice++;
     dmr_stats.last_mse = b->mse;
@@ -494,6 +583,7 @@ static void dmr_rx_start(void)
     if (playing >= 0)
         dv_call_end();
     playing = -1;
+    closing = 0;
     held_drop();
     phase = 0;
     burst_n = 0;
@@ -512,6 +602,11 @@ static void dmr_rx_samples(const int16_t *x, int n)
 
         if (slots[ts].active && now - slots[ts].last >= t)
             call_end(ts);
+    }
+    for (; closing && now - close_t >= HOLD_EACH; close_t += HOLD_EACH) {
+        held_out(1);
+        if (!held.ok)
+            play_end(0);
     }
     dv_call_tick(now / (RATE / 1000));
 }
