@@ -211,6 +211,26 @@ def main():
             ok(status == 0 and zipfile.ZipFile(root / "dist-given/ShackBox-0.5.0.zip").read(
                 "ShackBox-0.5.0/IC-705/FPGATEST.BIN") == fp.read_bytes(), "--fpgatest FILE: taken")
 
+            # JS8JSC.BIN, the JS8 app's dictionary: only when it is asked for, only the pinned one
+            jsc = write(root / "jsc/JS8JSC.BIN", b"made-up dictionary " + bytes(300))
+            write(root / "fw/card/JS8JSC.BIN", jsc.read_bytes())
+            saved_dict = release.JS8_DICT_SIZE, release.JS8_DICT_SHA256
+            status, err = run(["--version", "0.5.0", "--js8-dict", str(jsc), "--out", str(root / "dist-j0")])
+            ok(status == 2 and "not the JS8 dictionary" in err and not (root / "dist-j0").exists(),
+               "--js8-dict, not the pinned file: refused (%s)" % err[:200])
+            release.JS8_DICT_SIZE = len(jsc.read_bytes())
+            release.JS8_DICT_SHA256 = hashlib.sha256(jsc.read_bytes()).hexdigest()
+            try:
+                for more, want in ((["--js8-dict", str(jsc)], True), ([], False)):
+                    out = root / ("dist-j1%d" % want)
+                    status, err = run(["--version", "0.5.0", "--out", str(out)] + more)
+                    z = out / "ShackBox-0.5.0.zip"
+                    names = zipfile.ZipFile(z).namelist() if z.is_file() else []
+                    ok(status == 0 and ("ShackBox-0.5.0/IC-705/JS8JSC.BIN" in names) == want,
+                       "%s: JS8JSC.BIN %s the release (%s %s)" % (more[:1], "in" if want else "not in", status, err))
+            finally:
+                release.JS8_DICT_SIZE, release.JS8_DICT_SHA256 = saved_dict
+
             # the spare FPGA/VA3BPF.BIN, VA3BPF's original: optional, only its own pinned file
             orig = root / "orig/VA3BPF.BIN"
             status, err = run(["--version", "0.5.0", "--va3bpf", str(orig), "--out", str(root / "dist-sp")])
@@ -304,6 +324,8 @@ def main():
     notices = release.DOCS["THIRD_PARTY_NOTICES.txt"].read_text(encoding="utf-8")
     ok("FPGATEST.BIN" in notices and release.FPGATEST_SHA256 in notices and "The Open705 authors" in notices,
        "THIRD_PARTY_NOTICES.txt: FPGATEST.BIN, its SHA-256 and Open705's MIT notice")
+    ok("JS8JSC.BIN" in notices and release.JS8_DICT_SHA256 in notices and "JS8Call (Official)" in notices,
+       "THIRD_PARTY_NOTICES.txt: JS8JSC.BIN, its SHA-256 and its copyright lines")
     ok("VA3BPF.BIN" in notices and getattr(release, "VA3BPF_SHA256", "-") in notices,
        "THIRD_PARTY_NOTICES.txt: the spare FPGA/VA3BPF.BIN and its SHA-256")
     # every ported crate's own licence file, whole, and what the outside crates and FREEDV.BIN bring

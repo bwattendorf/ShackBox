@@ -773,6 +773,40 @@ def main():
             status, out = go_with(spare_release("rel-spare-bad-%d" % i, **kw), args(package=str(pkg), card=str(card10)))
             ok(status == 2 and why in out and everything(card10) == [],
                "%s: refused before the card is touched (%s %r)" % (what, status, out[-300:]))
+        # the JS8 app's dictionary: copied when the release has it, only the pinned one; without it as before
+        import release
+        ok((S.JS8_DICT, S.JS8_DICT_SHA256) == (release.JS8_DICT, release.JS8_DICT_SHA256),
+           "JS8JSC.BIN: release.py's pin")
+        jsc = b"made-up dictionary " + bytes(300)
+        saved_dict, S.JS8_DICT_SHA256 = S.JS8_DICT_SHA256, hashlib.sha256(jsc).hexdigest()
+
+        def dict_release(name, data=jsc, listed=jsc):
+            t = spare_release(name)
+            if data is not None:
+                write(t["card"] / "JS8JSC.BIN", data)
+            if listed is not None:
+                with open(t["sums"], "a") as f:
+                    f.write("%s  IC-705/JS8JSC.BIN\n" % hashlib.sha256(listed).hexdigest())
+            return t
+        for i, (what, data, listed, why) in enumerate((
+                ("the dictionary", jsc, jsc, None),
+                ("no dictionary", None, None, None),
+                ("a damaged dictionary", jsc + b"x", jsc, "does not match"),
+                ("another dictionary", b"other", b"other", "not the JS8 dictionary"),
+                ("a dictionary not in SHA256SUMS.txt", jsc, None, "does not match"),
+                ("a dictionary listed but missing", None, jsc, "JS8JSC.BIN is missing"))):
+            cardj = root / ("card-j%d" % i)
+            cardj.mkdir()
+            status, out = go_with(dict_release("rel-j%d" % i, data, listed), args(package=str(pkg), card=str(cardj)))
+            if why:
+                ok(status == 2 and why in out and everything(cardj) == [],
+                   "%s: refused before the card is touched (%s %r)" % (what, status, out[-300:]))
+            else:
+                f = cardj / "IC-705/JS8JSC.BIN"
+                ok(status == 0 and f.is_file() == (data is not None) and (data is None or f.read_bytes() == jsc)
+                   and ("JS8JSC.BIN: the JS8 app's dictionary" in out) == (data is not None),
+                   "%s: the card laid out (%s %r)" % (what, status, out[-300:]))
+        S.JS8_DICT_SHA256 = saved_dict
         # an FPGA.BIN the user already has on the card: left as it is, never deleted
         card8 = root / "card8"
         write(card8 / "IC-705/FPGA.BIN", b"the user's own stock FPGA.BIN")

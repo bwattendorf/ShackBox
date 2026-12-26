@@ -18,6 +18,9 @@ user unzips and runs shackbox-setup from (docs/INSTALL.md):
                                                        --card, else card/FPGA/VA3BPF.BIN if it is there;
                                                        optional, and only its pinned one
                                                        (release.VA3BPF_SHA256)
+    IC-705/JS8JSC.BIN                                  the JS8 app's dictionary: --js8-dict FILE, or
+                                                       JS8JSC.BIN in --card; optional, never taken unasked,
+                                                       and only the pinned one (release.JS8_DICT_SHA256)
     IC-705/SPLASH.BMP                                  only with --splash (your own picture)
     IC-705/APPS/NAME.BIN                               the apps: --app FILE, or APPS/ in --card
     shackbox-setup.py                                  makes 705SDB40.dat from the user's own Icom
@@ -42,6 +45,8 @@ card checks. Any refusal: no archive is written.
     --va3bpf FILE                          the spare FPGA/VA3BPF.BIN (default card/FPGA/VA3BPF.BIN if there,
                                            not in git: the FPGATEST.BIN asset of VA3BPF's Open705 v0.3.0
                                            release)
+    --js8-dict FILE                        JS8JSC.BIN, the JS8 app's dictionary (not in git: tools/js8jsc
+                                           makes it, docs/JS8.md); to ship a release without it, leave this out
     --self-check                           run tools/test_make_release.py
 
 Exit status: 0 written, 1 usage, 2 refused.
@@ -186,6 +191,7 @@ def main(argv=None):
     ap.add_argument("--fpgatest", help="FPGATEST.BIN, ShackBox's fixed2 FPGA (default: card/FPGATEST.BIN)")
     ap.add_argument("--va3bpf", help="VA3BPF's original FPGA, the spare FPGA/VA3BPF.BIN "
                                      "(default: card/FPGA/VA3BPF.BIN if there)")
+    ap.add_argument("--js8-dict", help="JS8JSC.BIN, the JS8 app's dictionary (default: none in the release)")
     ap.add_argument("--out", default=str(REPO / "dist"), help="where the archive goes (dist/)")
     ap.add_argument("--self-check", action="store_true", help="run tools/test_make_release.py")
     a = ap.parse_args(argv)

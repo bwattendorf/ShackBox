@@ -370,6 +370,41 @@ def main():
         finally:
             release.FPGATEST_SHA256, release.VA3BPF_SHA256 = saved_pins
 
+        # JS8JSC.BIN, the JS8 app's dictionary: optional, only the one the app itself takes, never unasked
+        ok(release.JS8_DICT == "JS8JSC.BIN"
+           and release.JS8_DICT_SHA256 == "174fe64bbdbcad5303ff48b644c06b9e9c1ff42acbbf1d09a1cb2d485535a667",
+           "the dictionary's pin: js8jsc's file of JS8Core 3d9fc411 (docs/JS8.md)")
+        head = (release.REPO / "src/app/js8_dict.h").read_text()
+        ok(re.search(r"define JS8_DICT_BYTES\s+%du\b" % release.JS8_DICT_SIZE, head)
+           and '"%s"' % release.JS8_DICT in (release.REPO / "src/fs/sd_paths.h").read_text(),
+           "the pin's size and the file's name: the app's own (js8_dict.h, sd_paths.h)")
+        jsc = write(root / "jsc/any-name.bin", b"made-up dictionary " + bytes(300))
+        bad = write(root / "jsc/bad.bin", b"made-up dictionarY " + bytes(300))
+        refused(good + [("JS8JSC.BIN", jsc, True)], "a made-up JS8JSC.BIN", "not the JS8 dictionary")
+        saved_dict = release.JS8_DICT_SIZE, release.JS8_DICT_SHA256
+        release.JS8_DICT_SIZE = len(jsc.read_bytes())
+        release.JS8_DICT_SHA256 = hashlib.sha256(jsc.read_bytes()).hexdigest()
+        try:
+            ok(release.check(good + [("JS8JSC.BIN", jsc, True)]) == [], "the pinned dictionary: taken")
+            refused(good + [("JS8JSC.BIN", bad, True)], "a damaged dictionary", "not the JS8 dictionary")
+            for what, more, want in (("--js8-dict", ["--js8-dict", str(jsc)], True), ("no --js8-dict", [], False)):
+                out = root / ("dist-jsc%d" % want)
+                with using(card, tools, docs, readme):
+                    status, err = run(["--version", "0.5.0", "--out", str(out)] + more)
+                z = out / "ShackBox-0.5.0-sdcard.zip"
+                names = zipfile.ZipFile(z).namelist() if z.is_file() else []
+                ok(status == 0 and ("ShackBox-0.5.0/IC-705/JS8JSC.BIN" in names) == want,
+                   "%s: the archive %s it (%s %s)" % (what, "has" if want else "is written without", status, err))
+                if want and names:
+                    ok("%s  IC-705/JS8JSC.BIN" % release.JS8_DICT_SHA256
+                       in zipfile.ZipFile(z).read("ShackBox-0.5.0/SHA256SUMS.txt").decode(), "... and its SHA-256")
+            with using(card, tools, docs, readme):
+                status, err = run(["--version", "0.5.0", "--js8-dict", str(bad), "--out", str(root / "dist-jscb")])
+            ok(status == 2 and "not the JS8 dictionary" in err and not (root / "dist-jscb").exists(),
+               "--js8-dict with a damaged file: refused, no archive (%s)" % status)
+        finally:
+            release.JS8_DICT_SIZE, release.JS8_DICT_SHA256 = saved_dict
+
     print("test_release: %d checks, %d failed" % (checks, failed))
     return 1 if failed else 0
 

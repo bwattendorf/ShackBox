@@ -49,7 +49,7 @@ work either way.
 Every file is checked before any is sent (its name; BOOT.BIN and APP.BIN
 their header and CRC, and their size against what the radio's put takes,
 from its "info"; an app its header, app block and CRC; FPGATEST.BIN and
-DSPPROG.BIN their size; never one of Icom's files: FPGA.BIN, *.DAT, an
+DSPPROG.BIN their size; JS8JSC.BIN its size and SHA-256; never one of Icom's files: FPGA.BIN, *.DAT, an
 update package, Icom's FPGA.BIN or DSPPROG.BIN by SHA-256), so that a
 refusal leaves the card as it was.
 
@@ -57,7 +57,7 @@ refusal leaves the card as it was.
 (build/card/IC-705, a release's IC-705, a card made by shackbox-setup, or
 the card's top with IC-705 in it): ShackBox's files in it (BOOT.BIN,
 APP.BIN, DSPPROG.BIN, WORLD.MAP, SPLASH.BMP, FPGATEST.BIN, LANG.TXT,
-LANG.FNT, IDS.BIN), APPS/*.BIN and SAT/TLE.TXT, SAT/SATS.TXT, and the
+LANG.FNT, IDS.BIN, JS8JSC.BIN), APPS/*.BIN and SAT/TLE.TXT, SAT/SATS.TXT, and the
 Morse trainer's training files beside IC-705 (SHACKBOX/MORSE/NAME.TXT:
 text only, at most 32768 bytes; never its own TRAINER.SET, PROGRESS.BIN,
 SCORES.TXT, nor the rest of SHACKBOX, your files), all checked
@@ -121,6 +121,11 @@ MORSE_OWN = {"TRAINER.SET", "PROGRESS.BIN", "SCORES.TXT", "MORSE.TMP"}
 # what ShackBox reads of these (src/fs/sd_paths.h SDP_FPGA_MAX, SDP_DSPPROG_MAX),
 # FPGATEST.BIN being VA3BPF's FPGA design: not ours to read, its size only
 SIZED = {"FPGATEST.BIN": 512 * 1024, "DSPPROG.BIN": 256 * 1024}
+# The JS8 app's dictionary: only the one it takes (tools/release.py JS8_DICT_SHA256,
+# src/app/js8_dict.h), 3.7 MB, so that a wrong one is not found out on the radio
+JS8_DICT = "JS8JSC.BIN"
+JS8_DICT_SIZE = 3748919
+JS8_DICT_SHA256 = "174fe64bbdbcad5303ff48b644c06b9e9c1ff42acbbf1d09a1cb2d485535a667"
 # Icom's files, never sent (tools/release.py: ICOM_PACKAGE_MAGIC, ICOM_SHA256;
 # src/remote/transfer.c refuses them too; tools/test_ic705_update.py checks they agree)
 ICOM_PACKAGE = b"D\x00wU"
@@ -418,6 +423,10 @@ def check_files(files, streams, sat=False, apps=False, morse=False):
         elif name in SIZED and not 0 < len(data) <= SIZED[name]:
             problems.append("%s (%s): %d bytes; ShackBox reads 1 to %d"
                             % (name, path, len(data), SIZED[name]))
+        elif name == JS8_DICT and (len(data) != JS8_DICT_SIZE
+                                   or hashlib.sha256(data).hexdigest() != JS8_DICT_SHA256):
+            problems.append("%s (%s): not the JS8 dictionary the app takes (%d bytes, SHA-256 %s)"
+                            % (name, path, JS8_DICT_SIZE, JS8_DICT_SHA256))
         elif name in SAT_FILES:
             if len(data) > SAT_FILES[name]:
                 problems.append("%s (%s): %d bytes; the SAT page takes at most %d"
@@ -445,8 +454,8 @@ def check_files(files, streams, sat=False, apps=False, morse=False):
 # --card: ShackBox's own files in \\IC-705 (src/fs/sd_paths.h), each sent
 # as itself; the order they go in (the programs last, BOOT.BIN the very last,
 # so a run cut short leaves the programs that were there)
-CARD_TOP = ["WORLD.MAP", "SPLASH.BMP", "LANG.TXT", "LANG.FNT", "IDS.BIN",
-            "FPGATEST.BIN", "DSPPROG.BIN", "APP.BIN", "BOOT.BIN"]
+CARD_TOP = ["WORLD.MAP", "JS8JSC.BIN", "SPLASH.BMP", "LANG.TXT", "LANG.FNT",
+            "IDS.BIN", "FPGATEST.BIN", "DSPPROG.BIN", "APP.BIN", "BOOT.BIN"]
 # never sent by --card, and said: made from the user's Icom package (they
 # stay on the card), setup's list, and the user's own files on a card
 # (tools/release.py PRIVATE_NAMES, PRIVATE_DIRS)

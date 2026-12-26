@@ -27,6 +27,7 @@ files are never sent, by name or content (the SHA-256s release.py knows).
 Prints "test_ic705_update: N checks, M failed" as the other tests do.
 """
 import contextlib
+import hashlib
 import io
 import os
 import struct
@@ -304,6 +305,24 @@ def cards(d):
                                                      "EEPR705.BIN", "SETTINGS.BIN")),
            "--card: what is not sent is said (%r)" % out)
         ok("9 files on the card, checked" in out, "--card: checked after (%r)" % out[-200:])
+
+    # the JS8 app's dictionary, when the folder has it: the pinned one, before the programs
+    import release
+    ok((U.JS8_DICT, U.JS8_DICT_SIZE, U.JS8_DICT_SHA256)
+       == (release.JS8_DICT, release.JS8_DICT_SIZE, release.JS8_DICT_SHA256), "JS8JSC.BIN: release.py's pin")
+    jsc = b"made-up dictionary " + bytes(300000)
+    saved = U.JS8_DICT_SIZE, U.JS8_DICT_SHA256
+    U.JS8_DICT_SIZE, U.JS8_DICT_SHA256 = len(jsc), hashlib.sha256(jsc).hexdigest()
+    (c / "JS8JSC.BIN").write_bytes(jsc)
+    order = []
+    card, stop, out = send(True, [], sat=True, apps=True, card=str(c), order=order)
+    ok(stop is None and set(card) == sent | {"JS8JSC.BIN"} and card.get("JS8JSC.BIN") == jsc
+       and order.index("JS8JSC.BIN") < order.index("APP.BIN"), "--card: JS8JSC.BIN sent, the programs after (%r)" % stop)
+    (c / "JS8JSC.BIN").write_bytes(jsc[:-1] + b"x")
+    card, stop, out = send(True, [], sat=True, apps=True, card=str(c))
+    ok(card == {} and "not the JS8 dictionary" in out, "--card: a damaged JS8JSC.BIN: nothing sent (%r)" % out[-200:])
+    (c / "JS8JSC.BIN").unlink()
+    U.JS8_DICT_SIZE, U.JS8_DICT_SHA256 = saved
 
     # all or nothing: each of these stops it before any file goes
     def refused(what, why, **kw):
