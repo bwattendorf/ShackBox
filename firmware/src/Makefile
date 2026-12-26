@@ -758,6 +758,10 @@ export TEST_SRC_radio_band := drivers/radio_band.c drivers/rx800.c
 export TEST_SRC_radio_band800 := -DSBX_RX800 drivers/radio_band.c drivers/rx800.c
 # test_nfm_voice: FM's speech high-pass for the speaker (dsp/nfm.c nfm_voice)
 TESTS += nfm_voice
+# test_dvref_cfg: the on-radio DVRef refresh settings decode (app/dvref_cfg.h,
+# job 05, pad_j05): the master OFF by default and on a damaged byte, the
+# enabled-list bits with the high bits dropped. Header only; no extra sources.
+TESTS += dvref_cfg
 # test_qso_resolve: winning-non-deleted resolution of the one logbook
 # (app/qso_resolve.c), used by AWARDS and the station page when they read
 # BOOK\LOG.ADI. The test includes the module directly; no extra sources.
