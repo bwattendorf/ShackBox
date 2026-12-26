@@ -27,16 +27,18 @@
 #include "tx_guard.h"
 #include "fdv.h"
 #include "fdv_run.h"
+#include "kit_qso.h"
 
 /* ------------------------------------------------------------ the screen */
 
 #define W 480
-#define KEY_W 110
+#define KEY_W 88
+#define KEY_GAP 6
 #define KEY_H 44
 #define TUNE_HZ 10                      /* the main dial: Hz a count */
 
-enum { K_700D, K_700E, K_1600, K_EXIT, K_N };
-static const char *const key_text[K_N] = { "700D", "700E", "1600", "EXIT" };
+enum { K_700D, K_700E, K_1600, K_LOG, K_EXIT, K_N };
+static const char *const key_text[K_N] = { "700D", "700E", "1600", "LOG", "EXIT" };
 
 static struct {
     lv_obj_t *mode, *air, *freq, *sync, *snr, *heard, *us, *tx, *note;
@@ -90,6 +92,17 @@ static void on_key(lv_event_t *e)
         leave_app();
         return;
     }
+    if (k == K_LOG) {
+        /* the call its text channel brought, if recent; else the call entry.
+         * The confirm card keys nothing: FreeDV TX is the operator's PTT. */
+        char heard[FDV_TEXT_LEN];
+        uint32_t heard_ms, now = xTaskGetTickCount() * portTICK_PERIOD_MS;
+
+        fdv_text_copy(&fdv_status, heard, &heard_ms);
+        kit_qso_log(heard[0] && now - heard_ms < 60000 ? heard : "",
+                    "FREEDV", radio_fdv_name(radio_fdv_mode()), "59", "59");
+        return;
+    }
     radio_set_fdv_mode(k);              /* K_700D.. are FDV_700D..: fdv.c opens it next */
 }
 
@@ -112,7 +125,7 @@ static void gui_build(lv_obj_t *scr)
         lv_obj_t *b = lv_button_create(scr), *l;
 
         lv_obj_set_size(b, KEY_W, KEY_H);
-        lv_obj_set_pos(b, 6 + k * (KEY_W + 8), 272 - KEY_H - 6);
+        lv_obj_set_pos(b, 6 + k * (KEY_W + KEY_GAP), 272 - KEY_H - 6);
         l = lv_label_create(b);
         lv_label_set_text(l, key_text[k]);
         lv_obj_center(l);
@@ -158,7 +171,7 @@ static void gui_tick(void)
     lv_snprintf(t, sizeof t, "Us %s (sent in the text channel)", s.my_call[0] ? s.my_call : "- (SET > My Station)");
     lv_label_set_text(u.us, t);
     lv_label_set_text(u.tx, tx_state());
-    for (int k = 0; k < K_EXIT; k++)
+    for (int k = 0; k <= K_1600; k++)   /* the three mode keys: the chosen one lit */
         lv_obj_set_style_bg_color(u.keys[k], lv_color_hex(k == m ? 0x2E6E86 : 0x30343C), 0);
     if (app_kit_radio_up() < 0)
         note("The DSP did not start: EXIT to ShackBox");

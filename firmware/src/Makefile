@@ -301,7 +301,7 @@ XARA_SRC := apps/xara/xara.c apps/xara/xara_tx.c apps/xara/xara_q.c apps/xara/xa
 # in RADIO_FDV, the modem's task (fdv_run.c) and its page; the kit with a
 # 1 MB FreeRTOS heap for codec2's malloc (fdv_kit.c), in its .bss
 FREEDV_SRC := apps/freedv/fdv_app.c apps/freedv/fdv_run.c apps/freedv/fdv_kit.c modes/dv_call.c \
-              vocoder/voc_up6.c vocoder/vmath.c $(FDV_SRC) \
+              vocoder/voc_up6.c vocoder/vmath.c apps/kit/kit_qso.c $(FDV_SRC) \
               $(KIT_STATION_OWN) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 # HAMCLOCK (apps/hamclock/hc_ui.h): the full-size world map (gray line, sun,
 # moon, our place, the card's stations) and the LOOKUP view of the card's
