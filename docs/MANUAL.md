@@ -3780,9 +3780,10 @@ contact (CONTEST), a park or summit contact (POTA), or a contact from one of
 the card apps (JT9 and the rest), ShackBox adds it to this one logbook as
 well as to that mode's own file, so your whole log is in one place. CONTEST,
 POTA and the other modes keep their own files and rules exactly as before.
-The entry card you fill in by hand, and the LOG page that browses, searches,
-edits, imports, exports and tidies the logbook, come in a later release. In
-`\SHACKBOX\LOGS\BOOK` you will find:
+The entry card you fill in by hand is built (see "The log entry card"
+below); the LOG page that browses, searches, edits, imports, exports and
+tidies the logbook comes in a later release. In `\SHACKBOX\LOGS\BOOK` you
+will find:
 
 - `LOG.ADI` — every contact, standard ADIF 3.1.8, one record a line ended
   `<EOR>`. **Any logging program reads it as it is**, so it doubles as your
@@ -3812,6 +3813,40 @@ is flagged "check time" and is not uploaded on its own until you confirm it.
 on the card; the radio never asks a time server you did not name, and asks
 at most once an hour.)
 
+#### The log entry card
+
+The entry card is one pop-up, the same from everywhere, that saves a
+contact to the one logbook with a single touch. It is filled in for you
+from the radio: your band, frequency, mode and the exact UTC time with
+where it came from (GPS, network, held or typed). You add the other
+station's **CALL** and, if you want, their **GRID**, the reports, and (on
+**MORE**) their name, state, county, IOTA, SOTA, SIG, park reference and a
+comment. The reports start at the usual value for the mode (59 for voice,
+599 for CW and data). **SAVE** writes the contact; it never keys or tunes
+the radio.
+
+**PATH** records how the contact was carried — **Direct**, **Via
+repeater**, **Internet** (a hotspot, reflector, room or Network Terminal)
+or **Satellite** (then its name) — and is preset from what the radio is
+doing (a repeater offset gives Repeater, Network Terminal gives Internet).
+It is saved as the ADIF `PROP_MODE`, so your logging program and the awards
+pages know a repeater or internet contact does not count the same as a
+direct one.
+
+If the same callsign is already in the log on this band, mode class and UTC
+day, the card shows **DUPE** — and still saves it, because it happened. If
+the radio has no time yet, the time field asks you to type the UTC time (it
+is marked so you can confirm it before it is uploaded). When the radio has
+Wi-Fi, you can type into the card's fields from the web keyboard page as
+well as on the screen.
+
+On the FT8 page, a callsign you have worked before (on that band and mode)
+is drawn dimmed, so you can see at a glance who is new.
+
+*This release builds the card and wires it to the USB console (`qso offer`)
+for testing; the one-touch LOG keys on each page (FT8, voice, CW, the DV
+history and the card apps) are added in the following releases.*
+
 Importing another log: drop an ADIF file (your own logger's export, or a
 LoTW report) in `\SHACKBOX\LOGS\IMPORT` and the LOG page's import reads it
 (the LOG page comes in a later release). A contact that matches one already
@@ -3820,9 +3855,30 @@ confirmations; nothing is duplicated. A LoTW confirmation is trusted only
 from a real LoTW report (one whose header says it came from LoTW), so a
 hand-made file cannot mark a contact confirmed by LoTW.
 
+Exporting for an upload: when the LOG page lands it will write your log out
+in the form each service wants, from the one logbook on the card, counting
+only the current version of each contact (an edited contact at its latest,
+a deleted one not at all):
+
+- a plain ADIF 3.1.8 file by date range, for any logger;
+- **for POTA** — one file per park and UTC day, with the station call, the
+  call worked, the date and time, band, mode and your park reference; the
+  export is refused with a plain message naming the field if a contact is
+  missing one it needs, rather than sending a bad file;
+- **for WWFF** — a file named `<call>@<reference><yyyymmdd>.adi` (the card's
+  short file names cannot hold that, so the radio writes a short name and
+  shows you the full name to rename the file to on your computer);
+- **for SOTA** — ADIF carrying your summit and the summit worked;
+- **for the ARRL's Logbook of the World** (TQSL) — only the contacts and
+  fields LoTW accepts: a contact through a repeater, the internet, EchoLink
+  or IRLP is left out, a propagation note LoTW does not know is dropped, and
+  a satellite contact is kept only with its satellite named.
+
 The logbook writing described above is in this release; the entry card, the
 LOG page and the awards and upload tools are not yet, and none of this has
-been tried on a radio.
+been tried on a radio. The export logic listed just above is built and
+tested on a PC (`crates/logbook`, `export`); its on-radio LOG page is not
+built.
 
 ---
 
@@ -3863,6 +3919,54 @@ defaults. Receive only: nothing here transmits.
 
 Status: **the rules engine is built and tested on a PC, not yet on a radio**;
 the on-radio awards page and log sync are being built separately (beta.4).
+
+#### Needed flags
+
+Turn **needed flags** on and ShackBox marks every station it decodes, spots
+or hears -- in the FT8/FT4 list, the CW skimmer, the POTA and SOTA spot
+lists, the D-STAR/DMR/C4FM last-heard and history rows, and on the entry
+card when you log a contact -- as one you still need, one you have worked,
+or one that counts for nothing, from the awards you turned on in
+`AWARDS.TXT`. It is **off by default** and, while on, uses about 29 kB of
+memory only for as long as it is on (nothing when off). It never transmits.
+
+The mark on the left of a row is a **letter**, a **bar shape** and a colour,
+so you can read it in sunlight, in grey-scale, and if you are colour-blind --
+the colour never carries the meaning on its own:
+
+| Letter | Meaning |
+|---|---|
+| `E` | a new DXCC entity |
+| `Z` | a new zone or continent (WAZ, WAC) |
+| `S` | a new US state (WAS) |
+| `G` | a new grid (VUCC, FFMA) |
+| `I` | a new island (IOTA) |
+| `X` | a new prefix (WPX) |
+| `P` / `T` | a new park (POTA) or summit (SOTA) |
+| `W` | a call you marked as wanted |
+| `Eb` `Em` `Sb` `Sm` | worked already, but new on this **b**and or **m**ode |
+| `S?` | maybe a new state (the state is a guess) |
+| `?` | worked before, not yet confirmed |
+| `-` | counts for nothing here (see why below) |
+| (blank) | worked and confirmed -- nothing needed |
+
+The bar shape: a **solid** bar is a brand new one, a **hollow** bar is new on
+a band or mode (or a guess), a **dotted** bar is worked-but-not-confirmed,
+and no bar means nothing is needed. Touch a row to see every award's answer
+in words, and, when a contact would not count, exactly why -- for example
+"via a repeater: counts for nothing", "digital voice counts as Phone, not
+Digital", "60 m: no ARRL award counts 60 m", or "satellite: counts only for
+the Satellite award". A station heard **through a repeater or a hotspot**
+shows `-` on every award, because such a contact counts for none of them.
+
+The alert sound (optional, off by default) plays a short two-tone for a
+brand new one and a single tick for new-on-a-band-or-mode. It never sounds
+while you are transmitting, never twice for the same call within ten
+minutes, and never for a guess.
+
+Status: **the flag engine and its text are built and tested on a PC, not
+yet on a radio**; the on-screen marks on each list, the "Awards I am working
+on" page and the alert tone are wired up in beta.4.
 
 ## 7. Troubleshooting, bug reports and FAQ
 

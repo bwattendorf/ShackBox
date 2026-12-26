@@ -2391,6 +2391,29 @@ enum str_id {
     STR_NETVOICE_PICK_NET,
     STR_NETVOICE_PICK_ROOM,
     STR_NETVOICE_NO_ROOMS,
+    STR_QSO_TITLE,
+    STR_QSO_CALL,
+    STR_QSO_SAVE,
+    STR_QSO_PATH,
+    STR_QSO_MORE,
+    STR_QSO_GRID,
+    STR_QSO_ST,
+    STR_QSO_NAME,
+    STR_QSO_PWR,
+    STR_QSO_W,
+    STR_QSO_DUPE,
+    STR_QSO_RST_S,
+    STR_QSO_RST_R,
+    STR_QSO_SET_TIME,
+    STR_QSO_UTC_TIME,
+    STR_QSO_UTC_DATE,
+    STR_QSO_PATH_DIRECT,
+    STR_QSO_PATH_RPT,
+    STR_QSO_PATH_INET,
+    STR_QSO_PATH_SAT,
+    STR_QSO_COUNTY,
+    STR_QSO_PARK,
+    STR_QSO_COMMENT,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -3278,7 +3301,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2386
+#define STR_N_BASE 2409
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5667,6 +5690,29 @@ enum str_id {
 #define STR_NETVOICE_PICK_NET_EN "Pick a network above, then a room."
 #define STR_NETVOICE_PICK_ROOM_EN "Touch a room to listen. Save the one you link to."
 #define STR_NETVOICE_NO_ROOMS_EN "No saved rooms yet. Link in DV GW, then Save room, or pick a network in DV GW SETUP."
+#define STR_QSO_TITLE_EN "Log contact"
+#define STR_QSO_CALL_EN "CALL"
+#define STR_QSO_SAVE_EN "SAVE"
+#define STR_QSO_PATH_EN "PATH"
+#define STR_QSO_MORE_EN "MORE"
+#define STR_QSO_GRID_EN "GR"
+#define STR_QSO_ST_EN "ST"
+#define STR_QSO_NAME_EN "NAME"
+#define STR_QSO_PWR_EN "PWR"
+#define STR_QSO_W_EN "W"
+#define STR_QSO_DUPE_EN "DUPE"
+#define STR_QSO_RST_S_EN "RST sent"
+#define STR_QSO_RST_R_EN "RST received"
+#define STR_QSO_SET_TIME_EN "set time"
+#define STR_QSO_UTC_TIME_EN "UTC time HHMMSS"
+#define STR_QSO_UTC_DATE_EN "UTC date YYYYMMDD"
+#define STR_QSO_PATH_DIRECT_EN "Direct"
+#define STR_QSO_PATH_RPT_EN "Via repeater"
+#define STR_QSO_PATH_INET_EN "Internet"
+#define STR_QSO_PATH_SAT_EN "Satellite"
+#define STR_QSO_COUNTY_EN "County"
+#define STR_QSO_PARK_EN "Park/ref"
+#define STR_QSO_COMMENT_EN "Comment"
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -8937,6 +8983,29 @@ static const char *const lang_key_names[STR_N] = {
     "NETVOICE_PICK_NET",
     "NETVOICE_PICK_ROOM",
     "NETVOICE_NO_ROOMS",
+    "QSO_TITLE",
+    "QSO_CALL",
+    "QSO_SAVE",
+    "QSO_PATH",
+    "QSO_MORE",
+    "QSO_GRID",
+    "QSO_ST",
+    "QSO_NAME",
+    "QSO_PWR",
+    "QSO_W",
+    "QSO_DUPE",
+    "QSO_RST_S",
+    "QSO_RST_R",
+    "QSO_SET_TIME",
+    "QSO_UTC_TIME",
+    "QSO_UTC_DATE",
+    "QSO_PATH_DIRECT",
+    "QSO_PATH_RPT",
+    "QSO_PATH_INET",
+    "QSO_PATH_SAT",
+    "QSO_COUNTY",
+    "QSO_PARK",
+    "QSO_COMMENT",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",

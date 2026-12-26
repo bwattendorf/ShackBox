@@ -501,8 +501,9 @@ before A. A page that sets a D-STAR route of its own with its frequency
 (DR, DV MEMORY) keeps that route; while the radio transmits, or is still
 tuning to a pick, that page changes nothing and says so (`Not while
 transmitting: pick it again after`). So do DR's DIRECT row, the CS page and
-the DV Modes page's transmit codes, which tune nowhere, while a channel is
-being set or left; on a channel theirs is a change by hand. The console's
+the DV Modes page's transmit codes and receive filters, and the SPLIT and
+dTX keys, which tune nowhere, while a channel is being set or left; on a
+channel theirs is a change by hand. The console's
 `tone` and `dup`, and the TONE, DUP and REV keys, the same: a change is
 made whole where it was read, or not at all, and it is said (`NOT changed: a
 code plug channel is being set or left; enter it again`). A width asked together with the new
@@ -512,9 +513,21 @@ until the last setting is back every key-up is refused (`code plug channel
 being set or left`), so none sees the new frequency with the old settings
 or the other way round. After `Load copy` (SET > SD Card: the settings are
 held until the radio is switched off and on) a channel is left all the
-same; no channel can be picked until then. Nothing is picked or left while
-the radio transmits. A pick the radio does not carry out puts everything back: on
-the channel before it if the radio is still there, else on the VFO.
+same; no channel can be picked until then. A page that had the radio when
+the copy was loaded (EMERGENCY, the scout, the sweep, the reference check,
+the DV repeater monitor) then ends on the operator's own VFO, not on the
+channel it began on, and key-ups are allowed again there by itself. One
+case waits for the operator: the radio refused a retune off a channel (DR,
+DV MEMORY), his own VFO is on that channel's frequency too, and a settings
+copy was loaded. The channel's rules, receive only as well, then stay until
+the dial is turned, and the screen names the channel until then. Nothing is picked or left while the radio transmits. A
+pick the radio does not carry out puts everything back: on the channel
+before it if the radio is still there, else on the VFO. The
+same for a retune off a channel: refused, the radio is on that channel
+still, by its rules (a page that had already left it, DR or DV MEMORY, goes
+back to the channel, all of it). A page that took the radio to other
+frequencies ends on the channel it began on; the operator tuning meanwhile
+ends that only when the radio has moved, not when it was asked to.
 
 **Away from it** the channel's rules are over, on the same frequency by
 the dial too: an ordinary VFO, under the band plan, Transmit ON/OFF, the

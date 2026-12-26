@@ -55,6 +55,7 @@
 #include "net_voice_ui.h"
 #include "world_ui.h"
 #include "pota_ui.h"
+#include "qso_entry.h"
 #include "scout_run.h"
 #include "scout_ui.h"
 #include "app_go.h"
@@ -3229,15 +3230,29 @@ static void fpga_say(int item)
     }
 }
 
+/* a note asked from another task (LVGL is the gui task's only) */
+static const char *volatile note_asked;
+
+void menu_ui_note_ask(const char *t)
+{
+    note_asked = t;
+}
+
 void menu_ui_update(int dv)
 {
     int a = asked;
+    const char *n = note_asked;
 
     pg.dv = dv;
     if (a) {
         asked = 0;
         open_asked((enum page)((a - 1) & 0xFF), (a - 1) >> 8);
     }
+    if (n) {
+        note_asked = 0;
+        menu_ui_note(n);
+    }
+    qso_entry_poll();                   /* `qso offer` / `qso close` (ui_cmd.c) */
     if (note && xTaskGetTickCount() - note_at > note_for) {
         lv_obj_delete(note);
         note = 0;

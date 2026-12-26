@@ -19,6 +19,7 @@
 #include "dv_tx.h"
 #include "dv_tx_cmd.h"
 #include "cp_tune.h"
+#include "menu_ui.h"
 
 #define LBL_X   10
 #define ANY_X   104
@@ -140,6 +141,19 @@ static void save(void)
     settings_set(&s);
 }
 
+/* not while a code plug channel is being set or left: its filters, or the
+ * VFO's, would go over a change made now (cp_tune.h). Said */
+static int not_now(void)
+{
+    int r = cp_tune_stay();
+
+    if (r) {
+        menu_ui_note(r == -2 ? tr(STR_CP_TRANSMITTING) : tr(STR_CP_PICK_BUSY));
+        dvmode_ui_update();
+    }
+    return r;
+}
+
 static int field_of(int row)
 {
     return modes[d.mode].field[row];
@@ -232,7 +246,7 @@ static void grp_done(const char *text)
 {
     char t[96], list[32];
 
-    if (!d.root || d.mode != DVMODE_DMR)
+    if (!d.root || d.mode != DVMODE_DMR || not_now())
         return;
     if (dvf_group_parse(&dv_filter, text)) {
         format(t, sizeof t, tr(STR_DVM_GROUP_REFUSED), text);
@@ -274,6 +288,8 @@ static void on_key(lv_event_t *e)
         return;
     f = field_of(row);
     d.pick = row;
+    if (k != K_VAL && not_now())
+        return;
     switch (k) {
     case K_ANY:
         dvf_set(&dv_filter, f, dvf_any(f));
@@ -409,7 +425,7 @@ void dvmode_ui_dial(int steps)
 {
     int f;
 
-    if (!d.root || d.pick < 0 || d.pick >= modes[d.mode].nf || !steps)
+    if (!d.root || d.pick < 0 || d.pick >= modes[d.mode].nf || !steps || not_now())
         return;
     f = field_of(d.pick);
     dvf_set(&dv_filter, f, dvf_step(f, dvf_get(&dv_filter, f), steps));

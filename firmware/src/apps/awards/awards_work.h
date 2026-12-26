@@ -49,6 +49,7 @@ struct aw_snap {
     uint32_t marker;                    /* contacts up to this number already exported */
     uint32_t to_export;                 /* numbered contacts above the marker */
     char log_src[40];                   /* where the main log was read from */
+    uint8_t log_truncated;              /* BOOK\LOG.ADI was too big to read whole: counts may be low */
     char err[48];                       /* a card error, for the screen */
 };
 

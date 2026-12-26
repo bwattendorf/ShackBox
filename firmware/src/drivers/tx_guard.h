@@ -694,7 +694,10 @@ int tx_guard_rx_page(void);
  *                       sets a route of its own with it)
  *   tx_guard_cp_away    the radio has left the channel, its settings not:
  *                       radio.c asks radio_cp_leave for them
- *   tx_guard_cp_left    they are back: on the VFO
+ *   tx_guard_cp_left    app/cp_tune.c, app/cp_kit.c, in radio_cp_leave:
+ *                       they are back: on the VFO, or with a pick under way
+ *                       still refused, but off that channel for good. Never
+ *                       while the channel's settings are in
  *   tx_guard_cp_back_mode  the mode for a request to @hz that names none:
  *                       the VFO's own when it leaves the channel, else @mode
  *   tx_guard_set_dial   drivers/radio.c set_at only: where the radio now

@@ -357,6 +357,7 @@ static void gui_task(void *arg)
         if (xTaskGetTickCount() - last >= pdMS_TO_TICKS(100)) {
             last += pdMS_TO_TICKS(100);
             display_ui_tick();          /* the backlight, as SET > Display says */
+            dv_send_badge();            /* the auto reply's ON badge, on every screen (LVGL: this task's only) */
             scout_run_poll();           /* Scout's hops and decodes, its page open or not (scout_run.h) */
             splash_poll();              /* the start screen, read from the card: shown, then gone */
             startup_cw_poll(now_ms());  /* SET > Display > Start-up Morse, once the radio is up (startup_cw.h) */
@@ -823,7 +824,6 @@ static void dsp_task(void *arg)
             gen_tx_poll();              /* the shared transmit path (gen_tx.h): moved on, fed, ended */
             sweep_poll();               /* the antenna sweep (sweep_tx.h): a step on, or its end */
             dv_send_poll(xTaskGetTickCount() * portTICK_PERIOD_MS);    /* D-STAR's memory send, auto reply */
-            dv_send_badge();            /* the auto reply's ON badge, on every screen */
             /* a code plug channel's frequency is not the VFO's (cp_tune.h) */
             if (radio.hz && ((tx_guard_cp_vfo() && (s.hz != radio.hz || s.mode != radio.mode + 1)) || s.af != radio.volume ||
                              s.bt_af != radio.bt_volume || s.rf != radio.rf_gain || s.sql != radio.sql ||
