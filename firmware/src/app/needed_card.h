@@ -1,15 +1,27 @@
 /* The remote (card) task's side of the needed flags (needed_card.c, see
- * docs/cloud/b4-log-needed.md). It keeps BOOK\NEEDED.BIN in step with the
- * logbook: load it, and when it is missing or was built for an older log,
- * rebuild it from BOOK\LOG.ADI -- the newest revision of each contact, a
- * deleted contact left out (the same rule as qso_resolve / crates/logbook)
- * -- and save it. Driven from main.c card_poll, like qso_log_poll.
+ * docs/cloud/b4-log-needed.md). It keeps the store and BOOK\NEEDED.BIN in
+ * step with the logbook. Driven from main.c card_poll, after qso_log_poll.
  *
- * The remote task's stack is 8 kB, so nothing big sits on it: the log and
- * the id table are lent from the heap for the rebuild and freed after. If
- * the heap cannot lend enough (a very large log on a radio low on RAM), the
- * store is left "not indexed" with a logged reason rather than a partial,
- * misleading index. Nothing here keys, tunes or touches the network.
+ * NEEDED.BIN says how many bytes of LOG.ADI it was built from, and a check
+ * value of the last of them. LOG.ADI only ever grows, so a file from the
+ * same log is good that far and only what came after is read; from another
+ * log, or damaged, or none: the whole log is read again.
+ *
+ * What the log's writer appends (qso_log_status's written count) is read
+ * back from the card and folded in within a poll or two: every kind of
+ * record, whoever logged it. A new contact is only added. An edit or a
+ * deletion takes something away, which only reading the whole log again can
+ * do: once, when the log has been quiet 30 s (5 min at most after the first);
+ * until then NEEDED.BIN is not written, so it never claims such a log.
+ *
+ * The whole log is read twice through an 8 kB window (qso_resolve.h), one
+ * window a poll: the first pass notes the edited and deleted contacts, the
+ * second folds in the newest revision of each contact, a deleted one left
+ * out. The heap lends the window, 12 bytes for each such contact (12 kB at
+ * first) and a second store, so the marks stay up meanwhile. A card error or
+ * no room leaves the log "not indexed", no marks, with the reason in the
+ * log, and it is tried again (10 s, then longer). Nothing here keys, tunes
+ * or touches the network.
  */
 #ifndef NEEDED_CARD_H
 #define NEEDED_CARD_H
@@ -20,26 +32,16 @@
  * the store is already good for the log. */
 void needed_card_poll(void);
 
-/* Ask for a load/rebuild at the next poll (the flags were turned on, or a
- * contact was logged and the store should be re-checked). */
+/* Any task: SET's switch was turned: act on it at the next poll. */
 void needed_card_recheck(void);
 
-/* The "Awards I flag" page picked a new set of awards (@mask, a bit per
- * SBX_NA_*). The remote task writes BOOK\AWARDS.TXT, tells the engine, and
- * rechecks -- off the GUI task, so a card write never blocks the screen. */
+/* Any task: the "Awards I flag" page picked a new set of awards (@mask, a
+ * bit per SBX_NA_*). The remote task tells the engine at the next poll and
+ * writes BOOK\AWARDS.TXT 2 s after the last pick. */
 void needed_card_set_awards(uint32_t mask);
 
-/* The awards currently flagged (the engine's mask, or BOOK\AWARDS.TXT, or
- * all when neither is set): what the page shows when it opens. */
+/* Any task, never the card: the awards picked, as BOOK\AWARDS.TXT had them
+ * when the card was opened; all of them when there is no such file. */
 uint32_t needed_card_awards(void);
-
-/* Pure core, shared with the host test: fold the winning, non-deleted
- * records of the ADIF journal @log[0..len) into the store, marking it good
- * through @log_id. @slots[0..nslots) is a caller-lent id table (struct
- * qso_rslot); it should hold more than the number of distinct contact ids.
- * Returns 1 if the id table overflowed (a contact may be counted twice;
- * none is ever lost), else 0. The store must be ON (needed_set_on). */
-int needed_card_fold(const uint8_t *log, uint32_t len, uint32_t log_id,
-                     void *slots, uint32_t nslots);
 
 #endif /* NEEDED_CARD_H */

@@ -5,7 +5,16 @@
  * only while the system is ON (freed when OFF, so OFF costs no RAM). Every
  * list asks needed_flag(); the mark is a LETTER and a SHAPE and a theme
  * colour, never colour alone. Nothing here keys, tunes or touches the
- * network; the card work is in needed_card.c. */
+ * network; the card work is in needed_card.c.
+ *
+ * Two tasks: the remote task (needed_card.c) makes, fills, replaces and
+ * frees the store; the screen's task asks it. g_lock lies over every use of
+ * the live store and over what is read with it (the awards, the date, the
+ * positions). It is never held over the card, the log or the heap, only for
+ * one answer or one contact added (well under a millisecond), so the screen
+ * waits at most LOCK_TICKS for it and otherwise shows no mark that once and
+ * asks again (needed_gen). A rebuild fills a second store while the first
+ * goes on answering, then the two are swapped. */
 #include "needed.h"
 
 #include <stdint.h>
@@ -13,11 +22,11 @@
 
 #include "shackbox_awards.h" /* sbx_award_qso, SBX_QSL_* */
 
-/* the firmware heap (FreeRTOS); the host test stands these in with malloc */
-extern void *pvPortMalloc(unsigned long n);
-extern void vPortFree(void *p);
-
 #if NEEDED_BUILD
+
+#include "FreeRTOS.h"
+#include "semphr.h"
+#include "heap_room.h"
 
 /* small helpers defined below, declared here so they may be used earlier */
 static unsigned long nd_dec(const char *s);
@@ -25,9 +34,24 @@ static void nd_copy(char *d, const char *s, int cap);
 
 /* ---------- the store ---------- */
 
+#define LOCK_TICKS pdMS_TO_TICKS(3) /* the screen's longest wait for one contact being added */
+#define MEMO_N 32                   /* row marks remembered: a list is drawn far oftener than it changes */
+
+/* a row's mark as last worked out, for the same question */
+struct memo {
+    uint32_t h1, h2; /* two hashes of the question; 0 0 empty */
+    char letter[6];
+};
+
+static SemaphoreHandle_t g_lock; /* made at the first ON, then kept */
 static void *g_work;         /* the lent store, or NULL when off */
+static void *g_build;        /* the store being filled: g_work, or a second one (the remote task's) */
+static struct memo *g_memo;  /* MEMO_N of them, lent with the store */
+static uint32_t g_memo_at;
+static volatile uint32_t g_gen = 1; /* the answers may have changed: counts */
+static volatile uint32_t g_missed;  /* a question met the lock: ask again */
 static uint32_t g_mask;      /* the awards that are on (bit per SBX_NA_*) */
-static int g_indexed;        /* 1: the store is loaded and good for the log */
+static volatile int g_indexed;        /* 1: the store is loaded and good for the log */
 static int g_home_known, g_here_known;
 static int32_t g_home_lat, g_home_lon, g_here_lat, g_here_lon;
 /* the UTC now a decode happens: a contact must carry a valid date/time or
@@ -35,74 +59,192 @@ static int32_t g_home_lat, g_home_lon, g_here_lat, g_here_lon;
  * sensible default lets flags work before the clock is set. */
 static uint32_t g_now_date = 20240101u, g_now_time = 120000u;
 
+/* the remote task's: until the screen's one answer is done */
+static int wr_lock(void)
+{
+    return !g_lock || xSemaphoreTake(g_lock, portMAX_DELAY) == pdTRUE;
+}
+
+/* the screen's: 1 with an indexed store to ask, 0 with none (or not now) */
+static int rd_lock(void)
+{
+    if (!g_lock || !g_indexed)
+        return 0;
+    if (xSemaphoreTake(g_lock, LOCK_TICKS) != pdTRUE) {
+        g_missed++;
+        return 0;
+    }
+    if (g_work && g_indexed && g_mask)
+        return 1;
+    xSemaphoreGive(g_lock);
+    return 0;
+}
+
+static void unlock(void)
+{
+    if (g_lock)
+        xSemaphoreGive(g_lock);
+}
+
+/* locked: every answer may be another one now */
+static void changed(void)
+{
+    if (g_memo)
+        memset(g_memo, 0, MEMO_N * sizeof *g_memo);
+    g_gen++;
+}
+
+uint32_t needed_gen(void) { return g_gen + g_missed; }
+
 void needed_set_now(uint32_t yyyymmdd, uint32_t hhmmss)
 {
-    if (yyyymmdd >= 19451101u)
+    if (!wr_lock())
+        return;
+    if (yyyymmdd >= 19451101u && yyyymmdd != g_now_date) {
         g_now_date = yyyymmdd;
+        changed();
+    }
     g_now_time = hhmmss;
+    unlock();
 }
 
 int needed_is_on(void) { return g_work != 0; }
 int needed_is_indexed(void) { return g_work != 0 && g_indexed; }
 uint32_t needed_awards_mask(void) { return g_mask; }
-void needed_set_awards(uint32_t m) { g_mask = m; }
+void needed_set_awards(uint32_t m)
+{
+    if (!wr_lock())
+        return;
+    if (g_mask != m) {
+        g_mask = m;
+        changed();
+    }
+    unlock();
+}
 
 void needed_set_home(int known, int32_t lat_e6, int32_t lon_e6)
 {
+    if (!wr_lock())
+        return;
     g_home_known = known ? 1 : 0;
     g_home_lat = lat_e6;
     g_home_lon = lon_e6;
+    changed();
+    unlock();
 }
 void needed_set_here(int known, int32_t lat_e6, int32_t lon_e6)
 {
+    if (!wr_lock())
+        return;
     g_here_known = known ? 1 : 0;
     g_here_lat = lat_e6;
     g_here_lon = lon_e6;
+    changed();
+    unlock();
+}
+
+/* an empty store from the heap, or NULL: no room */
+static void *new_store(void)
+{
+    uint32_t need = sbx_needed_work_size();
+    void *m = heap_room(need) ? pvPortMalloc(need) : 0;
+
+    if (m && sbx_needed_work_init(m, need) != 0) {
+        vPortFree(m);
+        m = 0;
+    }
+    return m;
+}
+
+static void free_store(void *m)
+{
+    if (!m)
+        return;
+    sbx_needed_work_done(m);
+    vPortFree(m);
+}
+
+/* a half-filled second store given back */
+static void drop_build(void)
+{
+    if (g_build != g_work)
+        free_store(g_build);
+    g_build = 0;
 }
 
 int needed_set_on(int on, uint32_t awards_mask)
 {
-    g_mask = awards_mask;
     if (!on) {
-        if (g_work) {
-            sbx_needed_work_done(g_work);
-            vPortFree(g_work);
-            g_work = 0;
-        }
+        void *w;
+        struct memo *m;
+
+        drop_build();
+        if (!wr_lock())
+            return needed_is_on();
+        w = g_work;                     /* out of the screen's sight first, */
+        m = g_memo;
+        g_work = 0;
+        g_memo = 0;
         g_indexed = 0;
+        g_mask = awards_mask;
+        changed();
+        unlock();
+        free_store(w);                  /* then freed */
+        if (m)
+            vPortFree(m);
         return 0;
     }
     if (!g_work) {
-        uint32_t need = sbx_needed_work_size();
-        void *m = pvPortMalloc(need);
-        if (!m)
-            return 0; /* no room: stay off, the caller greys the item */
-        if (sbx_needed_work_init(m, need) != 0) {
-            vPortFree(m);
+        void *w;
+
+        if (!g_lock && (!heap_room(256) || !(g_lock = xSemaphoreCreateMutex())))
+            return 0;                   /* no room: stay off */
+        if (!(w = new_store()))
             return 0;
-        }
-        g_work = m;
+        if (heap_room(MEMO_N * sizeof *g_memo) && (g_memo = pvPortMalloc(MEMO_N * sizeof *g_memo)))
+            memset(g_memo, 0, MEMO_N * sizeof *g_memo);     /* (without it: worked out each time) */
         g_indexed = 0; /* not good until a store is loaded or built */
+        g_work = w;
     }
+    needed_set_awards(awards_mask);
     return 1;
 }
 
 uint32_t needed_store_max_bytes(void) { return sbx_needed_max_bytes(); }
 
-int needed_store_load(const uint8_t *bytes, uint32_t len, uint32_t log_id)
+void needed_index_drop(void)
 {
     if (!g_work)
-        return 0;
-    if (sbx_needed_load(g_work, bytes, len) != 1) {
+        return;
+    drop_build();
+    if (!wr_lock())
+        return;
+    if (g_indexed) {
         g_indexed = 0;
+        changed();
+    }
+    unlock();
+}
+
+int needed_store_read(const uint8_t *bytes, uint32_t len, uint32_t *log_id, uint32_t *log_sum)
+{
+    needed_index_drop();                /* the screen lets go of it: read in place */
+    if (!g_work || sbx_needed_load(g_work, bytes, len) != 1)
         return 0;
-    }
-    /* a store is good only if it was built through the log we hold now */
-    if (sbx_needed_log_id(g_work) != log_id) {
-        g_indexed = 0;
-        return 0; /* stale: "log not indexed" until a re-index */
-    }
-    g_indexed = 1;
+    *log_id = sbx_needed_log_id(g_work);
+    *log_sum = sbx_needed_log_sum(g_work);
+    return 1;
+}
+
+int needed_store_load(const uint8_t *bytes, uint32_t len, uint32_t log_id)
+{
+    uint32_t id, sum;
+
+    /* a store is good only if it was built through the log we hold now;
+     * else stale: "log not indexed" until a re-index */
+    if (!needed_store_read(bytes, len, &id, &sum) || id != log_id)
+        return 0;
+    needed_index_done();
     return 1;
 }
 
@@ -113,13 +255,29 @@ int needed_store_save(uint8_t *out, uint32_t cap)
     return sbx_needed_save(g_work, out, cap);
 }
 
+void needed_store_stamp(uint32_t log_id, uint32_t log_sum)
+{
+    if (!g_work)
+        return;
+    sbx_needed_set_log_id(g_work, log_id);
+    sbx_needed_set_log_sum(g_work, log_sum);
+}
+
+uint32_t needed_store_full(void) { return g_work ? sbx_needed_full(g_work) : 0; }
+
 void needed_index_begin(uint32_t log_id)
 {
     if (!g_work)
         return;
-    sbx_needed_clear(g_work);
-    sbx_needed_set_log_id(g_work, log_id);
-    g_indexed = 0;
+    drop_build();
+    if (needed_is_indexed())
+        g_build = new_store();          /* the marks stay as they are meanwhile */
+    if (!g_build) {
+        needed_index_drop();            /* no room for two: blank until it is done */
+        sbx_needed_clear(g_work);
+        g_build = g_work;
+    }
+    sbx_needed_set_log_id(g_build, log_id);
 }
 
 /* ---------- ADIF -> a contact the rules understand ---------- */
@@ -305,21 +463,42 @@ void needed_index_add_adif(const char *adif, int n)
 {
     struct adif_bufs b;
     sbx_needed_contact c;
-    if (!g_work || !adif_parse(adif, n, &b))
+    if (!g_build || !adif_parse(adif, n, &b))
         return;
     fill_contact(&c, &b);
-    sbx_needed_add(g_work, &c);
+    sbx_needed_add(g_build, &c);        /* not the screen's yet: no lock */
 }
 
-void needed_index_done(void) { g_indexed = (g_work != 0); }
-
-void needed_after_save(const char *adif, int n, uint32_t id)
+void needed_index_done(void)
 {
-    if (!g_work || !g_indexed)
+    void *old = 0;
+
+    if (!g_work || !wr_lock())
         return;
-    needed_index_add_adif(adif, n);
-    if (id > sbx_needed_log_id(g_work))
-        sbx_needed_set_log_id(g_work, id);
+    if (g_build && g_build != g_work) {
+        old = g_work;
+        g_work = g_build;
+    }
+    g_build = 0;
+    g_indexed = 1;
+    changed();
+    unlock();
+    free_store(old);
+}
+
+void needed_after_save(const char *adif, int n)
+{
+    struct adif_bufs b;
+    sbx_needed_contact c;
+
+    if (!needed_is_indexed() || !adif_parse(adif, n, &b))
+        return;
+    fill_contact(&c, &b);
+    if (!wr_lock())
+        return;
+    sbx_needed_add(g_work, &c);
+    changed();
+    unlock();
 }
 
 /* ---------- the path a station was heard on ---------- */
@@ -448,7 +627,8 @@ static int bm_suffix_status(sbx_needed_contact *c, int family)
 static int top_reason(sbx_needed_contact *c)
 {
     /* the order reasons are shown in: path first, then mode/band, then the
-     * rest. A station that counts for any on-award gets no "-". */
+     * rest. A station that counts for any on-award gets no "-", nor does one
+     * whose entity or state is only not known (render). */
     static const int order[] = {SBX_REASON_VIA_REPEATER, SBX_REASON_VIA_LINK,
                                 SBX_REASON_DV_IS_PHONE, SBX_REASON_SIXTY_METERS,
                                 SBX_REASON_SAT_ONLY, SBX_REASON_HF,
@@ -564,28 +744,26 @@ static void render(struct needed_result *o, sbx_needed_contact *c,
         break;
     default: {
         int r = top_reason(c);
-        if (r != SBX_REASON_NONE) {
+        o->reason = r;
+        if (r != SBX_REASON_NONE && r != SBX_REASON_NOT_THIS_UNIT && r != SBX_REASON_STATE_NOT_KNOWN) {
             o->letter[0] = '-';
             o->letter[1] = 0;
             o->shape = NEEDED_SHAPE_NONE;
             o->colour = NEEDED_COL_GREY;
-            o->reason = r;
         }
         break;
     }
     }
 }
 
-void needed_flag(const char *call, const char *band, const char *mode,
-                 const char *submode, int path, const struct needed_extra *extra,
-                 struct needed_result *out)
+/* locked, on and indexed */
+static void answer(const char *call, const char *band, const char *mode,
+                   const char *submode, int path, const struct needed_extra *extra,
+                   struct needed_result *out)
 {
     sbx_needed_contact c;
     struct adif_bufs b;
     uint32_t flag = 0, more = 0, maybe = 0;
-    memset(out, 0, sizeof *out);
-    if (!g_work || !g_indexed || g_mask == 0)
-        return; /* off or not indexed: on=0, letter empty */
     cand_contact(&c, &b, call, band, mode, submode, path, extra);
     {
         int sure = (extra && extra->state_sure) || !(extra && extra->state && extra->state[0]);
@@ -599,6 +777,17 @@ void needed_flag(const char *call, const char *band, const char *mode,
     out->more = more;
     out->maybe = maybe;
     render(out, &c, extra);
+}
+
+void needed_flag(const char *call, const char *band, const char *mode,
+                 const char *submode, int path, const struct needed_extra *extra,
+                 struct needed_result *out)
+{
+    memset(out, 0, sizeof *out);
+    if (!nz(call) || !nz(band) || !rd_lock())
+        return; /* no amateur band, off or not indexed: on=0, letter empty */
+    answer(call, band, mode, submode, path, extra, out);
+    unlock();
 }
 
 /* ---------- words for a touched row / the entry card ---------- */
@@ -743,7 +932,7 @@ int needed_detail_text(const char *call, const char *band, const char *mode,
     int lines = 0, w = 0;
     if (cap)
         out[0] = 0;
-    if (!g_work || !g_indexed || cap < 2)
+    if (cap < 2 || !rd_lock())
         return 0;
     cand_contact(&c, &b, call, band, mode, submode, path, extra);
     for (a = 0; a < SBX_NA_COUNT; a++) {
@@ -766,6 +955,7 @@ int needed_detail_text(const char *call, const char *band, const char *mode,
         w = app(out, w, cap, "\n");
         lines++;
     }
+    unlock();
     return lines;
 }
 
@@ -857,19 +1047,61 @@ static int recently_sounded(const char *call, uint32_t now_ms)
     return 0;
 }
 
+/* a string into both hashes, its end too (FNV-1a and a second multiplier) */
+static void mix(struct memo *k, const char *s)
+{
+    do {
+        uint8_t ch = s ? (uint8_t)*s : 0;
+        k->h1 = (k->h1 ^ ch) * 16777619u;
+        k->h2 = (k->h2 + ch + 1u) * 2654435761u;
+        k->h2 ^= k->h2 >> 15;
+    } while (s && *s++);
+}
+
 int needed_mark(const char *call, const char *band, const char *mode,
                 const char *submode, int path, const struct needed_extra *extra,
                 char *out, uint32_t cap)
 {
-    struct needed_result rz;
-    int w = 0;
+    struct memo k = { 2166136261u, 1u, "" };
+    int w = 0, i = MEMO_N;
     if (!out || cap == 0)
         return 0;
     out[0] = 0;
-    needed_flag(call, band, mode, submode, path, extra, &rz);
-    if (!rz.on || !rz.letter[0])
+    if (!nz(call) || !nz(band) || !g_indexed)
         return 0;
-    w = app(out, w, cap, rz.letter);
+    mix(&k, call);
+    mix(&k, band);
+    mix(&k, mode);
+    mix(&k, submode);
+    if (extra) {
+        mix(&k, extra->grid);
+        mix(&k, extra->state);
+        mix(&k, extra->maybe_states);
+        mix(&k, extra->park);
+        mix(&k, extra->summit);
+        mix(&k, extra->iota);
+        k.h1 ^= (uint32_t)extra->dxcc << 8 | (uint32_t)(extra->state_sure != 0) << 1 | (uint32_t)(extra->wanted != 0);
+    }
+    k.h1 = (k.h1 ^ (uint32_t)path << 28) * 16777619u;
+    if (!rd_lock())
+        return 0;
+    if (g_memo)
+        for (i = 0; i < MEMO_N && (g_memo[i].h1 != k.h1 || g_memo[i].h2 != k.h2); i++)
+            ;
+    if (i < MEMO_N) {
+        k = g_memo[i];
+    } else {
+        struct needed_result rz;
+        memset(&rz, 0, sizeof rz);
+        answer(call, band, mode, submode, path, extra, &rz);
+        memcpy(k.letter, rz.letter, sizeof k.letter);
+        if (g_memo)
+            g_memo[g_memo_at++ % MEMO_N] = k;
+    }
+    unlock();
+    if (!k.letter[0])
+        return 0;
+    w = app(out, w, cap, k.letter);
     w = app(out, w, cap, " ");
     return w;
 }
@@ -1026,6 +1258,11 @@ uint32_t needed_store_max_bytes(void) { return 0; }
 void needed_index_begin(uint32_t id) { (void)id; }
 void needed_index_add_adif(const char *a, int n) { (void)a; (void)n; }
 void needed_index_done(void) {}
-void needed_after_save(const char *a, int n, uint32_t id) { (void)a; (void)n; (void)id; }
+void needed_after_save(const char *a, int n) { (void)a; (void)n; }
+void needed_index_drop(void) {}
+uint32_t needed_gen(void) { return 0; }
+int needed_store_read(const uint8_t *b, uint32_t n, uint32_t *id, uint32_t *sum) { (void)b; (void)n; (void)id; (void)sum; return 0; }
+void needed_store_stamp(uint32_t id, uint32_t sum) { (void)id; (void)sum; }
+uint32_t needed_store_full(void) { return 0; }
 
 #endif /* NEEDED_BUILD */

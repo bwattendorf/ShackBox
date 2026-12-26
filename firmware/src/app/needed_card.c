@@ -1,240 +1,508 @@
-/* See needed_card.h. The card owner's side of the needed flags. */
+/* See needed_card.h. The card owner's side of the needed flags: all of it
+ * runs in the remote task, a step a poll; the screen only leaves notes
+ * (g_recheck, the awards picked) and reads needed_card_awards(). */
+#define LOG_TAG "needed"
 #include "needed_card.h"
 
 #include <stdint.h>
 #include <string.h>
 
 #include "needed.h"
-#include "qso_resolve.h"
 
 #if NEEDED_BUILD
 
-#include "qso_log.h"     /* qso_log_status: the newest contact id */
+#include "FreeRTOS.h"
+#include "task.h"
+#include "errors.h"
+#include "fat.h"
+#include "heap_room.h"
+#include "log.h"
+#include "qso_log.h"     /* qso_log_status: records written */
+#include "qso_resolve.h"
 #include "qso_time.h"    /* qso_time_now: the UTC for a decode's date */
+#include "remote.h"      /* ic705_dir: 0 no card */
 #include "sd_paths.h"    /* SDP_BOOK, BOOK_LOG_FILE, BOOK_NEEDED_FILE, BOOK_AWARDS_FILE */
 #include "settings.h"    /* settings_get: the "Needed marks" switch */
-#include "fat.h"         /* sdp_find is in sd_paths.h; fat_load / fat_write here */
-#define LOG_TAG "needed"
-#include "log.h"         /* LOGI / LOGW */
 
-extern void *pvPortMalloc(unsigned long n);
-extern void vPortFree(void *p);
+uint32_t crc32(const void *data, uint32_t n);   /* lib.c */
 
-/* The most of LOG.ADI we read into the heap for one rebuild. A realistic
- * beta log is far smaller; a log larger than the heap can lend is left "not
- * indexed" with a logged reason (the streaming rebuild is the TODO). */
-#ifndef NC_LOG_CAP
-#define NC_LOG_CAP (256u * 1024u)
+#define WIN        8192u                /* the log's window: one a poll (a few ms) */
+#define SUM_BYTES  64u                  /* the log's bytes before our mark that are checked */
+#ifndef NC_IDS_MIN
+#define NC_IDS_MIN 1024u                /* contacts edited or deleted, 12 B each: grown when short */
 #endif
 #ifndef NC_IDS_MAX
-#define NC_IDS_MAX 8192u /* id-table slots at most (16 B each -> 128 kB) */
+#define NC_IDS_MAX 16384u
 #endif
+#define RETRY_MS   10000u               /* after a card error or no heap; doubled up to RETRY_MAX */
+#define RETRY_MAX  600000u
+#define REDO_MS    30000u               /* an edit or deletion: rebuilt once the log is quiet this long, */
+#define REDO_MAX   300000u              /* or this long after the first of them */
+#define SAVE_MS    20000u               /* NEEDED.BIN written once the log is quiet this long */
+#define AWARDS_MS  2000u                /* AWARDS.TXT: this long after the last tap */
+#define DATE       0x5D99               /* 2026-12-25: a file's date without a clock */
+#define ALL_AWARDS 0xFFFFFFFFu
 
-static int g_recheck = 1; /* check once at start */
-static uint32_t g_awards_pending;
-static int g_awards_dirty;
+/* ---- the screen's notes ---- */
+static volatile int g_recheck = 1;      /* look at the switch now, not in a second */
+static volatile uint32_t g_awards = ALL_AWARDS;     /* as picked, or as AWARDS.TXT has it */
+static volatile uint32_t g_awards_seq;  /* a pick: counts */
+
+/* ---- the remote task's ---- */
+enum job { J_NONE, J_IDS, J_FOLD, J_TAIL };
+
+static struct {
+    uint32_t dir;                       /* ic705_dir as last seen */
+    uint32_t awards_seen;               /* g_awards_seq as last seen, */
+    uint32_t awards_at;                 /* and when */
+    int awards_dirty;
+    uint32_t switch_at, clock_at;       /* the switch and the clock last looked at */
+    enum job job;
+    struct fat_reader rd;
+    struct qso_rstream rs;
+    uint32_t size;                      /* the log's size the job reads to */
+    uint8_t *win;
+    struct qso_rslot *slots;
+    uint32_t nslots;
+    int good;                           /* the store answers for the log up to @covered */
+    uint32_t covered;                   /* the end of the last whole record folded in */
+    uint32_t written;                   /* qso_log's count as last seen */
+    int grown;                          /* the log has more than that */
+    uint32_t grown_at;
+    int redo;                           /* an edit or a deletion: only a rebuild forgets the old one */
+    uint32_t redo_first;
+    int unsaved;
+    uint32_t saved_try;
+    int waiting;                        /* failed: again at retry_at */
+    uint32_t retry_at, retry_ms;
+} c;
+
+static uint32_t now_ms(void) { return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS); }
 
 void needed_card_recheck(void) { g_recheck = 1; }
+uint32_t needed_card_awards(void) { return g_awards; }
 
 void needed_card_set_awards(uint32_t mask)
 {
-    g_awards_pending = mask;
-    g_awards_dirty = 1;
-    g_recheck = 1;
+    g_awards = mask;
+    g_awards_seq++;
 }
 
-/* --- the pure fold (host-tested) --- */
+/* @n bytes from the heap if it has the room and its margin, else 0 */
+static void *take(uint32_t n)
+{
+    return heap_room(n) ? pvPortMalloc(n) : 0;
+}
 
-static void fold_one(const uint8_t *rec, uint32_t n, void *user)
+static void job_end(void)
+{
+    if (c.win)
+        vPortFree(c.win);
+    if (c.slots)
+        vPortFree(c.slots);
+    c.win = 0;
+    c.slots = 0;
+    c.job = J_NONE;
+}
+
+/* the marks go blank ("not indexed"), the reason is logged, again later */
+static void give_up(const char *what, const char *why)
+{
+    job_end();
+    needed_index_drop();
+    c.good = 0;
+    c.retry_ms = !c.retry_ms ? RETRY_MS : c.retry_ms * 2 > RETRY_MAX ? RETRY_MAX : c.retry_ms * 2;
+    c.waiting = 1;
+    c.retry_at = now_ms() + c.retry_ms;
+    LOGW("%s: %s: the log is not indexed, no marks; again in %lu s", what, why, (unsigned long)(c.retry_ms / 1000));
+}
+
+static int rd_log(void *user, uint32_t off, uint8_t *dst, uint32_t n)
+{
+    (void)user;
+    return fat_read_at(&c.rd, off, dst, n);
+}
+
+/* A check value of the log's last bytes before @end: the same log, longer,
+ * still has it; another log does not. 0 ok. */
+static int log_sum(uint32_t end, uint32_t *sum)
+{
+    uint32_t from = end > SUM_BYTES ? end - SUM_BYTES : 0, at = from & ~511u, n = c.rd.size - at;
+    uint8_t *b;
+    int r;
+
+    *sum = 0;
+    if (!end)
+        return 0;
+    if (end > c.rd.size)
+        return E_TOOBIG;
+    if (n > 1024)
+        n = 1024;
+    if (!(b = take(1024)))
+        return E_NOMEM;
+    if (!(r = fat_read_at(&c.rd, at, b, n)))
+        *sum = crc32(b + (from - at), end - from) | 1u;
+    vPortFree(b);
+    return r;
+}
+
+/* NEEDED.BIN into the store: 1 if it was built from this log (c.covered is
+ * how far), 0 if there is none, or it is not this log's */
+static int load_store(void)
+{
+    uint32_t dir, cl, size, room, end = 0, sum = 0, want;
+    uint8_t *b;
+    int ok;
+
+    if (sdp_find(SDP_BOOK, BOOK_NEEDED_FILE, &dir, &cl, &size) || !size || size > needed_store_max_bytes())
+        return 0;
+    room = (size + 511u) & ~511u;       /* fat_load reads whole sectors */
+    if (!(b = take(room)))
+        return 0;
+    ok = !fat_load(cl, size, b, room) && needed_store_read(b, size, &end, &sum);
+    vPortFree(b);
+    if (!ok || log_sum(end, &want) || sum != want)
+        return 0;
+    c.covered = end;
+    return 1;
+}
+
+static uint16_t file_date(uint16_t *time)
+{
+    uint32_t d, t;
+    char src;
+
+    *time = 0;
+    if (!qso_time_now(&d, &t, &src) || d < 19800101u || d > 21071231u)
+        return DATE;
+    *time = (uint16_t)((t / 10000) << 11 | (t / 100 % 100) << 5 | t % 100 / 2);
+    return (uint16_t)((d / 10000 - 1980) << 9 | (d / 100 % 100) << 5 | d % 100);
+}
+
+static int put_file(const char *name, const uint8_t *b, uint32_t n)
+{
+    uint32_t dir;
+    uint16_t time, date = file_date(&time);
+    int r = sdp_write_dir(SDP_BOOK, date, time, &dir);
+
+    if (!r)
+        r = fat_done(fat_write(dir, name, b, n, date, time));
+    if (r)
+        LOGW("%s not saved: %s", name, error_name(r));
+    return r;
+}
+
+/* the store to NEEDED.BIN, with how far into the log it goes */
+static void save_store(void)
+{
+    uint32_t dir, cl, size, sum, cap = needed_store_max_bytes();
+    uint8_t *b;
+    int n, r;
+
+    c.saved_try = now_ms();             /* not at once again, whatever comes of it */
+    if ((r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size))) {
+        if (r == E_NOFILE)
+            c.unsaved = 0;              /* no log: an empty store needs no file */
+        return;
+    }
+    fat_reader_open(&c.rd, cl, size);
+    if (log_sum(c.covered, &sum) || !(b = take(cap)))
+        return;
+    needed_store_stamp(c.covered, sum);
+    n = needed_store_save(b, cap);
+    if (n > 0 && !put_file(BOOK_NEEDED_FILE, b, (uint32_t)n))
+        c.unsaved = 0;
+    vPortFree(b);
+}
+
+/* ---- AWARDS.TXT ---- */
+
+static void awards_read(void)
+{
+    uint32_t dir, cl, size, room, seq = g_awards_seq, mask = ALL_AWARDS;
+    uint8_t *b;
+
+    if (sdp_find(SDP_BOOK, BOOK_AWARDS_FILE, &dir, &cl, &size) || !size || size > 4096u) {
+        g_awards = mask;
+        return;
+    }
+    room = (size + 511u) & ~511u;
+    if (!(b = take(room)))
+        return;
+    if (!fat_load(cl, size, b, room)) {
+        mask = needed_awards_load(b, size);
+        if (!mask && (size < 10 || memcmp(b, "# ShackBox", 10)))
+            mask = ALL_AWARDS;          /* nothing read, and not our "none picked" */
+        if (seq == g_awards_seq)        /* no pick meanwhile */
+            g_awards = mask;
+    }
+    vPortFree(b);
+}
+
+static void awards_turn(uint32_t now)
+{
+    if (c.awards_seen != g_awards_seq) {        /* a tap: the marks at once, the file later */
+        c.awards_seen = g_awards_seq;
+        c.awards_at = now;
+        c.awards_dirty = 1;
+        needed_set_awards(g_awards);
+    }
+    if (c.awards_dirty && c.dir && now - c.awards_at >= AWARDS_MS) {
+        uint8_t *b = take(1024);
+        int n = b ? needed_awards_save(g_awards, (char *)b, 1024) : 0;
+
+        c.awards_dirty = !b || (n > 0 && put_file(BOOK_AWARDS_FILE, b, (uint32_t)n));
+        c.awards_at = now + RETRY_MS;           /* not written: again in a while */
+        if (b)
+            vPortFree(b);
+    }
+}
+
+/* ---- the index ---- */
+
+static int start_pass(enum job j, uint32_t from)
+{
+    if (!c.win && !(c.win = take(WIN)))
+        return E_NOMEM;
+    if (j == J_IDS) {
+        if (c.slots)
+            vPortFree(c.slots);
+        if (!(c.slots = take(c.nslots * (uint32_t)sizeof *c.slots)))
+            return E_NOMEM;
+    }
+    c.job = j;
+    qso_rslv_start(&c.rs, from);
+    if (j == J_IDS)
+        memset(c.slots, 0, c.nslots * sizeof *c.slots);
+    return 0;
+}
+
+/* the whole log again, from its start (c.rd open, c.size its size) */
+static void start_rebuild(void)
+{
+    int r;
+
+    c.nslots = NC_IDS_MIN;
+    if ((r = start_pass(J_IDS, 0)))
+        give_up(BOOK_LOG_FILE, error_name(r));
+}
+
+/* the log opened: 0, E_NOFILE (none yet: nothing worked) or the card's error */
+static int open_log(void)
+{
+    uint32_t dir, cl, size;
+    int r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size);
+
+    if (r)
+        cl = size = 0;
+    fat_reader_open(&c.rd, cl, size);
+    c.size = size;
+    return r;
+}
+
+static void now_good(void)
+{
+    needed_index_done();
+    c.good = 1;
+    c.retry_ms = 0;
+}
+
+static void start(void)
+{
+    struct qso_log_status s;
+    int r;
+
+    qso_log_status(&s);
+    c.written = s.written;              /* what is written from here on is new */
+    c.grown = 0;
+    c.redo = 0;
+    if ((r = open_log()) && r != E_NOFILE) {
+        give_up(BOOK_LOG_FILE, error_name(r));
+        return;
+    }
+    if (load_store()) {
+        now_good();
+        c.unsaved = 0;
+        LOGI("%s loaded", BOOK_NEEDED_FILE);
+        c.grown = c.covered < c.size;   /* logged since it was saved */
+        c.grown_at = now_ms();
+        return;
+    }
+    if (!c.size) {                      /* no contact yet */
+        needed_index_begin(0);
+        c.covered = 0;
+        c.unsaved = 0;
+        now_good();
+        return;
+    }
+    start_rebuild();
+}
+
+/* a rebuild's record: the newest revision, not deleted */
+static void fold(const uint8_t *rec, uint32_t n, void *user)
 {
     (void)user;
     needed_index_add_adif((const char *)rec, (int)n);
 }
 
-int needed_card_fold(const uint8_t *log, uint32_t len, uint32_t log_id,
-                     void *slots, uint32_t nslots)
+/* a record new in the log. A new contact, or an edited one as it is now, is
+ * added; what an edit or deletion takes away only a rebuild can forget */
+static void tail_rec(const uint8_t *rec, uint32_t n, void *user)
 {
-    int overflow;
-    needed_index_begin(log_id);
-    overflow = qso_rslv_feed(log, len, (struct qso_rslot *)slots, nslots, fold_one, 0);
-    needed_index_done();
-    return overflow;
+    uint32_t id, rev;
+    int del;
+
+    (void)user;
+    if (qso_rec_id(rec, n, &id, &rev, &del) && (rev || del)) {
+        if (!c.redo)
+            c.redo_first = now_ms();
+        c.redo = 1;
+    } else {
+        del = 0;
+    }
+    if (!del)
+        needed_after_save((const char *)rec, (int)n);
 }
 
-/* --- the card glue --- */
+static void step(void)
+{
+    static const enum qso_rpass what[] = { [J_IDS] = QSO_R_REVISED, [J_FOLD] = QSO_R_EMIT, [J_TAIL] = QSO_R_ALL };
+    uint32_t full;
+    int r = qso_rslv_step(&c.rs, 0, rd_log, c.size, c.win, WIN, c.slots, c.nslots, what[c.job],
+                          c.job == J_TAIL ? tail_rec : fold, 0);
 
-/* the newest contact id the logbook holds now (0 none) */
-static uint32_t newest_id(void)
+    if (r < 0) {
+        give_up(BOOK_LOG_FILE, "the card could not be read");
+        return;
+    }
+    if (r)
+        return;                         /* more, next poll */
+    if (c.job == J_IDS) {
+        if (c.rs.flag & QSO_R_FULL && c.nslots * 4u <= NC_IDS_MAX &&
+            heap_room(c.nslots * 3u * sizeof *c.slots)) {
+            c.nslots *= 4u;             /* more edits than that: again with a larger table */
+            if ((r = start_pass(J_IDS, 0)))
+                give_up(BOOK_LOG_FILE, error_name(r));
+            return;
+        }
+        if (c.rs.flag & QSO_R_FULL)
+            LOGW("more than %lu edited or deleted contacts: the old copies of some count as worked",
+                 (unsigned long)c.nslots);
+        needed_index_begin(0);
+        start_pass(J_FOLD, 0);          /* (takes nothing) */
+        return;
+    }
+    if (c.rs.flag & QSO_R_BIG)
+        LOGW("%s: a record of more than %u bytes left out", BOOK_LOG_FILE, WIN - 516u);
+    c.covered = qso_rslv_end(&c.rs);
+    if (c.job == J_FOLD) {
+        now_good();
+        if ((full = needed_store_full()))
+            LOGW("a list is full (%lu): nothing on it is marked new any more", (unsigned long)full);
+        LOGI("%s indexed: %lu bytes", BOOK_LOG_FILE, (unsigned long)c.covered);
+        c.saved_try = now_ms() - SAVE_MS;       /* saved at the next turn */
+        c.grown_at = c.saved_try;
+    }
+    c.unsaved = 1;
+    job_end();
+}
+
+static void turn(uint32_t now)
 {
     struct qso_log_status s;
-    qso_log_status(&s);
-    return s.next_id ? s.next_id - 1u : 0u;
-}
+    int r;
 
-/* try to load BOOK\NEEDED.BIN and accept it only for @log_id; 1 if the
- * store is now good, 0 otherwise */
-static int try_load(uint32_t log_id)
-{
-    uint32_t dir, cl, size;
-    uint8_t *buf;
-    int ok;
-    if (sdp_find(SDP_BOOK, BOOK_NEEDED_FILE, &dir, &cl, &size) || !size ||
-        size > needed_store_max_bytes())
-        return 0;
-    buf = pvPortMalloc(size);
-    if (!buf)
-        return 0;
-    ok = (fat_load(cl, size, buf, size) == 0) && needed_store_load(buf, size, log_id) == 1;
-    vPortFree(buf);
-    return ok;
-}
-
-/* rebuild from BOOK\LOG.ADI and save BOOK\NEEDED.BIN; 1 if the store is
- * now good, 0 if it could not be built (left not indexed) */
-static int rebuild(uint32_t log_id)
-{
-    uint32_t dir, cl, size, nslots, tbytes, sbytes, bufsz;
-    uint8_t *buf;
-    struct qso_rslot *slots;
-    int save;
-
-    if (sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size))
-        return 0; /* no logbook yet: nothing to index (stays not indexed) */
-    if (size == 0) {
-        /* an empty log: an empty store that is still "good through" log 0 */
-        needed_index_begin(log_id);
-        needed_index_done();
-        return needed_is_indexed();
-    }
-    if (size > NC_LOG_CAP) {
-        LOGW("needed: log %lu B > %lu cap; not indexed (needs streaming rebuild)",
-             (unsigned long)size, (unsigned long)NC_LOG_CAP);
-        return 0;
-    }
-    /* one id-table slot per ~48 bytes of log, kept under ~70 % full */
-    nslots = size / 48u + 64u;
-    if (nslots > NC_IDS_MAX)
-        nslots = NC_IDS_MAX;
-    tbytes = nslots * (uint32_t)sizeof(struct qso_rslot);
-    /* one buffer serves the log read and then the saved store (far smaller) */
-    sbytes = needed_store_max_bytes();
-    bufsz = size > sbytes ? size : sbytes;
-    buf = pvPortMalloc(bufsz);
-    slots = pvPortMalloc(tbytes);
-    if (!buf || !slots) {
-        if (buf)
-            vPortFree(buf);
-        if (slots)
-            vPortFree(slots);
-        LOGW("needed: no heap to index the log (%lu + %lu B); not indexed",
-             (unsigned long)size, (unsigned long)tbytes);
-        return 0;
-    }
-    if (fat_load(cl, size, buf, size) != 0) {
-        vPortFree(buf);
-        vPortFree(slots);
-        return 0;
-    }
-    if (needed_card_fold(buf, size, log_id, slots, nslots))
-        LOGW("needed: many contacts; the index may over-count (id table full)");
-    /* save NEEDED.BIN (reuse the buffer: it was sized to hold the store) */
-    save = needed_store_save(buf, bufsz);
-    if (save > 0) {
-        if (sdp_write_dir(SDP_BOOK, 0, 0, &dir) == 0)
-            fat_write(dir, BOOK_NEEDED_FILE, buf, (uint32_t)save, 0, 0);
-        else
-            LOGW("needed: indexed, but BOOK folder not writable; not saved");
-    }
-    vPortFree(buf);
-    vPortFree(slots);
-    return needed_is_indexed();
-}
-
-/* the on-mask from BOOK\AWARDS.TXT (the "Awards I flag" page); all awards
- * when the file is missing or empty, so the marks work before the page is
- * ever opened */
-static uint32_t awards_mask(void)
-{
-    uint32_t dir, cl, size, mask = 0xFFFFFFFFu;
-    uint8_t *buf;
-    if (sdp_find(SDP_BOOK, BOOK_AWARDS_FILE, &dir, &cl, &size) || !size || size > 4096u)
-        return mask;
-    buf = pvPortMalloc(size);
-    if (!buf)
-        return mask;
-    if (fat_load(cl, size, buf, size) == 0)
-        mask = needed_awards_load(buf, size);
-    vPortFree(buf);
-    return mask ? mask : 0xFFFFFFFFu;
-}
-
-uint32_t needed_card_awards(void)
-{
-    if (needed_is_on())
-        return needed_awards_mask();
-    return awards_mask();
-}
-
-/* write BOOK\AWARDS.TXT for @mask (one award name a line, readable) */
-static void write_awards(uint32_t mask)
-{
-    uint32_t dir;
-    char buf[1024];
-    int n = needed_awards_save(mask, buf, sizeof buf);
-    if (n <= 0)
+    if (c.job) {
+        step();
         return;
-    if (sdp_write_dir(SDP_BOOK, 0, 0, &dir) == 0)
-        fat_write(dir, BOOK_AWARDS_FILE, (const uint8_t *)buf, (uint32_t)n, 0, 0);
-    else
-        LOGW("needed: BOOK folder not writable; awards not saved");
+    }
+    if (c.waiting && (int32_t)(now - c.retry_at) < 0)
+        return;
+    c.waiting = 0;
+    if (!c.good) {
+        start();
+        return;
+    }
+    qso_log_status(&s);
+    if (s.written != c.written) {       /* the log's one writer has appended */
+        c.written = s.written;
+        c.grown = 1;
+        c.grown_at = now;
+    }
+    if (c.grown) {                      /* the new records: read back as they are on the card */
+        c.grown = 0;
+        if ((r = open_log()) || c.size < c.covered || (r = start_pass(J_TAIL, c.covered)))
+            give_up(BOOK_LOG_FILE, r ? error_name(r) : "shorter than it was");
+        return;
+    }
+    if (c.redo) {
+        if (now - c.grown_at < REDO_MS && now - c.redo_first < REDO_MAX)
+            return;
+        c.redo = 0;
+        if ((r = open_log()))
+            give_up(BOOK_LOG_FILE, error_name(r));
+        else
+            start_rebuild();            /* the marks stay up as they are until it is done */
+        return;
+    }
+    if (c.unsaved && now - c.grown_at >= SAVE_MS && now - c.saved_try >= SAVE_MS)
+        save_store();
+}
+
+static void switch_off(void)
+{
+    job_end();
+    c.good = c.waiting = 0;
+    c.retry_ms = 0;
+    needed_set_on(0, g_awards);
 }
 
 void needed_card_poll(void)
 {
+    uint32_t now = now_ms(), date, time;
     struct settings st;
-    uint32_t date, time, log_id;
-    int want;
+    int look = g_recheck;
+    char src;
 
-    if (!g_recheck)
-        return;
-    if (g_awards_dirty) {               /* the page picked a new set of awards */
-        write_awards(g_awards_pending);
-        if (needed_is_on())
-            needed_set_awards(g_awards_pending);
-        g_awards_dirty = 0;
+    if (ic705_dir != c.dir) {           /* another card, or none: another log */
+        c.dir = ic705_dir;
+        job_end();
+        needed_index_drop();
+        c.good = c.waiting = 0;
+        c.retry_ms = 0;
+        if (c.dir && !c.awards_dirty)
+            awards_read();
+        look = 1;
     }
-    settings_get(&st);
-    want = st.needed_marks == NEEDED_SAVED_ON;
-    if (want && !needed_is_on()) {              /* turn the engine on: lend the heap */
-        if (!needed_set_on(1, awards_mask())) {
-            LOGW("needed: no heap to turn the flags on; off");
-            g_recheck = 0;
-            return;
+    awards_turn(now);
+    if (look || now - c.switch_at >= 1000u) {
+        g_recheck = 0;
+        c.switch_at = now;
+        settings_get(&st);
+        if (st.needed_marks != NEEDED_SAVED_ON) {
+            if (needed_is_on()) {
+                switch_off();
+                LOGI("marks OFF: the heap given back");
+            }
+        } else if (!needed_is_on() && (look || !c.waiting || (int32_t)(now - c.retry_at) >= 0)) {
+            c.clock_at = now - 60000u;
+            if (needed_set_on(1, g_awards)) {
+                c.waiting = 0;
+                LOGI("marks ON");
+            } else {
+                give_up("marks", "no room in the heap");
+            }
         }
-        LOGI("needed: flags ON");
-    } else if (!want && needed_is_on()) {       /* turn it off: give the heap back */
-        needed_set_on(0, 0);
-        LOGI("needed: flags OFF");
-        g_recheck = 0;
-        return;
     }
-    if (!needed_is_on()) {
-        g_recheck = 0;
+    if (!needed_is_on())
         return;
+    if (now - c.clock_at >= 60000u) {
+        c.clock_at = now;
+        if (qso_time_now(&date, &time, &src))
+            needed_set_now(date, time);
     }
-    if (qso_time_now(&date, &time, 0))          /* a valid clock: so a decode carries a date */
-        needed_set_now(date, time);
-    g_recheck = 0;
-    if (needed_is_indexed())
-        return;
-    log_id = newest_id();
-    if (try_load(log_id)) {
-        LOGI("needed: store loaded, good through contact %lu", (unsigned long)log_id);
-        return;
-    }
-    if (rebuild(log_id))
-        LOGI("needed: store rebuilt through contact %lu", (unsigned long)log_id);
-    /* else: left "not indexed"; the reason was logged */
+    if (c.dir)
+        turn(now);
 }
 
 #else /* !NEEDED_BUILD */
@@ -243,11 +511,5 @@ void needed_card_poll(void) {}
 void needed_card_recheck(void) {}
 void needed_card_set_awards(uint32_t mask) { (void)mask; }
 uint32_t needed_card_awards(void) { return 0; }
-int needed_card_fold(const uint8_t *log, uint32_t len, uint32_t log_id,
-                     void *slots, uint32_t nslots)
-{
-    (void)log; (void)len; (void)log_id; (void)slots; (void)nslots;
-    return 0;
-}
 
 #endif /* NEEDED_BUILD */

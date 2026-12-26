@@ -135,4 +135,9 @@ uint32_t needed_store_max_bytes(void) { return 0; }
 void needed_index_begin(uint32_t id) { (void)id; }
 void needed_index_add_adif(const char *a, int n) { (void)a; (void)n; }
 void needed_index_done(void) {}
-void needed_after_save(const char *a, int n, uint32_t id) { (void)a; (void)n; (void)id; }
+void needed_after_save(const char *a, int n) { (void)a; (void)n; }
+void needed_index_drop(void) {}
+uint32_t needed_gen(void) { return 0; }
+int needed_store_read(const uint8_t *b, uint32_t n, uint32_t *id, uint32_t *sum) { (void)b; (void)n; (void)id; (void)sum; return 0; }
+void needed_store_stamp(uint32_t id, uint32_t sum) { (void)id; (void)sum; }
+uint32_t needed_store_full(void) { return 0; }

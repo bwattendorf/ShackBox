@@ -17,11 +17,46 @@
 
 #ifndef NEEDED_NO_LIB
 
-/* the heap the module lends from: plain malloc here */
-void *pvPortMalloc(unsigned long n) { return malloc(n); }
-void vPortFree(void *p) { free(p); }
+/* the heap the module lends from, counted, and the lock (tests/host/rtos.h) */
+#include "rtos.h"
+#include "shackbox_needed.h"
+
+/* the other task, run in the middle of an answer (the store being read) */
+static void (*in_answer)(void);
+static int answers, adds;
+static int an_answer(void)
+{
+    void (*f)(void) = in_answer;
+
+    answers++;
+    in_answer = 0;
+    if (f)
+        f();
+    return 0;
+}
+#define sbx_needed_evaluate(...) (an_answer(), sbx_needed_evaluate(__VA_ARGS__))
+#define sbx_needed_add(...) (adds++, sbx_needed_add(__VA_ARGS__))
 
 #include "../app/needed.c"
+
+/* what the remote task may do at any moment: here while the screen's answer
+ * is half worked out. On the radio it waits; here its take fails at once, so
+ * nothing may have happened to the store */
+static int blocks_then, adds_then, freed_under, added_under, dropped_under;
+static void other_task(void)
+{
+    static const char late[] = "<CALL:6>ZL1ABC<QSO_DATE:8>20250601<TIME_ON:6>120000<BAND:3>20M<MODE:3>FT8<EOR>";
+    void *w = g_work;
+
+    blocks_then = host_heap_blocks;
+    adds_then = adds;
+    needed_after_save(late, sizeof late - 1);
+    added_under = adds != adds_then;
+    needed_index_drop();
+    dropped_under = !needed_is_indexed();
+    needed_set_on(0, 0);
+    freed_under = host_heap_blocks < blocks_then || g_work != w;
+}
 
 /* ---- a tiny ADIF record builder (made-up calls only) ---- */
 static char *fld(char *p, const char *tag, const char *val)
@@ -206,6 +241,111 @@ int main(void)
         CHECK(needed_is_indexed());
     }
 
+    /* (f2) the remote task switches it off, drops the index, adds a contact
+     *      in the middle of an answer: the store is not touched under it */
+    e = ex_dxcc(230);
+    in_answer = other_task;
+    needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
+    CHECK(!in_answer);
+    CHECK(!freed_under);
+    CHECK(!added_under);
+    CHECK(!dropped_under);
+    CHECK(r.on && r.flag == SBX_FLAG_NEW_ENTITY);
+    CHECK(needed_is_on() && needed_is_indexed());
+    {   /* and the other way about: a question while the remote task has the
+         * store gets no mark, does not wait for ever, and is asked again */
+        char m[8];
+        uint32_t g = needed_gen();
+
+        CHECK_EQ(xSemaphoreTake(g_lock, 0), pdTRUE);
+        needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
+        CHECK(!r.on);
+        CHECK_EQ(needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m), 0);
+        xSemaphoreGive(g_lock);
+        CHECK(needed_gen() != g);
+        CHECK_EQ(needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m), 2);
+    }
+
+    /* (f3) a list drawn again and again works a row out once, until something
+     *      changed; every part of the question counts */
+    {
+        char m[8];
+        int a0;
+        struct needed_extra g = ex_dxcc(230);
+
+        needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m);
+        a0 = answers;
+        for (int i = 0; i < 100; i++)
+            needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m);
+        CHECK_EQ(answers, a0);
+        CHECK_STR(m, "E ");
+        needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_REPEATER, &e, m, sizeof m);
+        CHECK_STR(m, "- ");
+        needed_mark("DL1ABC", "60M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m);
+        CHECK_STR(m, "- ");
+        g.dxcc = 291;
+        needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &g, m, sizeof m);
+        CHECK(m[0] != 'E' || m[1] != ' ');
+        needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m);
+        CHECK_STR(m, "E ");
+        {   /* the contact logged: the mark follows at once */
+            uint32_t was = needed_gen();
+            n = rec(adif, "DL1ABC", "20M", "FT8", 230, NULL, NULL);
+            needed_after_save(adif, n);
+            CHECK(needed_gen() != was);
+            needed_mark("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m);
+            CHECK(strcmp(m, "E ") != 0);
+        }
+    }
+
+    /* (f4) not known is not "counts for nothing": no entity known, no mark
+     *      (the words still say why); no amateur band, no answer */
+    {
+        char m[8];
+        struct needed_extra none;
+
+        memset(&none, 0, sizeof none);
+        needed_set_awards(1u << SBX_NA_DXCC_MIXED);
+        needed_flag("DL1ABC", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &none, &r);
+        CHECK(r.on && r.letter[0] == 0);
+        CHECK_EQ(r.reason, SBX_REASON_NOT_THIS_UNIT);
+        needed_set_awards(0xFFFFFFFFu);
+        needed_flag("DL1ABC", NULL, "FT8", NULL, NEEDED_PATH_DIRECT, &e, &r);
+        CHECK(!r.on);
+        CHECK_EQ(needed_mark("DL1ABC", NULL, "FT8", NULL, NEEDED_PATH_DIRECT, &e, m, sizeof m), 0);
+    }
+
+    /* (f5) a rebuild: the old answers until it is done; with no room for a
+     *      second store, blank until then */
+    needed_index_begin(200);
+    n = rec(adif, "JA1ABC", "20M", "FT8", 339, NULL, NULL);
+    needed_index_add_adif(adif, n);
+    CHECK(needed_is_indexed());
+    needed_flag("K1XYZ", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &(struct needed_extra){ .dxcc = 291 }, &r);
+    CHECK(r.on && r.flag != SBX_FLAG_NEW_ENTITY);       /* the USA, still worked */
+    needed_index_done();
+    needed_flag("K1XYZ", "20M", "FT8", NULL, NEEDED_PATH_DIRECT, &(struct needed_extra){ .dxcc = 291 }, &r);
+    CHECK(r.on && r.flag == SBX_FLAG_NEW_ENTITY);       /* only Japan in the new one */
+    {
+        int b0 = host_heap_blocks;
+
+        host_heap_largest = 1000;
+        needed_index_begin(200);
+        CHECK(!needed_is_indexed());
+        CHECK_EQ(host_heap_blocks, b0);
+        needed_index_drop();            /* a card error half way */
+        CHECK(!needed_is_indexed());
+        host_heap_largest = (size_t)-1;
+        needed_index_begin(200);
+        needed_index_done();
+        needed_index_begin(200);        /* good again, and one given up: nothing kept */
+        CHECK_EQ(host_heap_blocks, b0 + 1);
+        needed_index_drop();
+        CHECK_EQ(host_heap_blocks, b0);
+        CHECK(!needed_is_indexed());
+    }
+    CHECK_EQ(host_heap_full, 0);        /* never the malloc-failed hook: it stops the radio */
+
     /* (g) off gives the memory back and answers blank */
     needed_set_on(0, mask);
     CHECK(!needed_is_on());
@@ -302,6 +442,7 @@ int main(void)
     }
 
     needed_set_on(0, 0);
+    CHECK_EQ(host_heap_blocks, 1);      /* all given back but the lock */
     return check_done("test_needed");
 }
 
