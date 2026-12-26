@@ -1460,7 +1460,8 @@ SCAN's **SCANNER** key opens it and starts scanning.
   and shows NO SYNC. The mode found is tried first next time.
 - 824-849 and 869-894 MHz (US cellular) are never scanned: such a line in
   the file is skipped, and memory channels there are left out.
-- Encrypted calls are never decoded (only P25 flags encryption today).
+- Encrypted P25 and DMR calls are never decoded. DMR's are known by the
+  call's own mark; a few radios may not set it (see "DMR networks").
 - Leaving the page leaves the scanner running (a chip at the top of the
   main screen); touch the chip or press any key to stop it.
 - What was heard is logged to `\SHACKBOX\LOGS\SCANLOG.CSV`.
@@ -1634,11 +1635,21 @@ yet.** One DMR network at a time, or up to three with NETWORKS.
   (see [Network Terminal mode](#network-terminal-mode)).
 - Follow each network's own rules for hotspots.
 
-- **Encrypted DMR is not detected.** ShackBox does not look at a DMR call's
-  privacy bit: an encrypted call is relayed and played as it is, and sounds
-  like noise. This goes for calls from the network, and for your handheld's
-  calls to it. Do not use encryption on a handheld that talks to the
-  hotspot: amateur rules in most countries forbid it.
+- **Encrypted DMR calls are blocked**, from the network and from your
+  handheld: not sent on the air, not sent to the network, not played. The
+  call shows **ENC**, and for a handheld's call the page says "not sent:
+  encrypted".
+  - ShackBox can only see it if the call says so (its privacy bit, or a
+    privacy header). **Some radios' simple "basic privacy" may not say it.**
+    Such a call looks like any other: it is passed on, and sounds like
+    noise.
+  - Do not use encryption on a handheld that talks to the hotspot: amateur
+    rules in most countries forbid it.
+  - A normal call is not delayed. If ShackBox comes in after a call has
+    started, it stays silent for up to half a second, until the call has
+    said that it is not encrypted. A very weak signal can take longer, or
+    stay silent. This is also so when you just listen to DMR.
+  - Tested on a computer only, not yet with a real encrypted radio.
 - A network's call is ended after 4 minutes, so that one that never stops
   does not hold the channel.
 

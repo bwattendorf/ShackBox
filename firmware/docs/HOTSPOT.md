@@ -156,7 +156,8 @@ Per call, per direction:
 - Encrypted calls are not transcoded (their voice decodes to noise): a
   call the receiver marks encrypted (P25's encryption sync; told with the
   next IDs) is refused, or ended if it already began, "encrypted: not
-  transcoded" (`HSW_CRYPT`). A same-codec call passes as it is.
+  transcoded" (`HSW_CRYPT`). An encrypted DMR call is passed on in no way at
+  all, same codec or not: "Encrypted DMR calls", below.
 
 Memory: the decoder and encoder states are lent from the heap only while
 a transcoded call runs (6.4 to 22.9 KB a call, by pair; D-STAR AMBE ->
@@ -248,6 +249,71 @@ handheld of each mode through the hotspot to each network and back,
 listening to the result, every network's acceptance of a transcoded
 call (BrandMeister's cross-mode source rule above), P25 transmit through
 the feed, and the bench check of RF transmit (still locked).
+
+## Encrypted DMR calls
+
+An encrypted DMR call is never keyed on RF, never sent to a network, never
+decoded to the speaker and never converted. The call display and the call
+list say ENC, as for P25; for the handheld's call the DV GW page says "not
+sent: encrypted" (`HSW_PRIV`, "encrypted: not passed on" on the console).
+
+**How it is known** (ETSI TS 102 361-1 V2.5.1 and 361-2 V2.4.1):
+
+- the Privacy bit of the service options (0x40, 361-2 7.2.1) in the call's
+  LC: its voice LC header, the embedded LC of each superframe (whole with
+  burst E), its terminator;
+- a PI header burst (data type 0). That it is there is enough; what it
+  holds is not read.
+
+One of them is enough, and it holds to the call's end, whatever comes after.
+"Clear" is only taken from a voice LC header or a whole embedded LC, never
+from a terminator (its voice is over), a talker alias or a position.
+
+**A call is held until it says it is clear**, both ways:
+
+| call | cost to a clear call |
+|---|---|
+| from its header | none: 0 frames, 0 ms. The network's call begins with its first voice burst and not with the header, since a PI header can still follow it; the jitter buffer waits longer than that anyway |
+| network, joined late or its header lost | silent for 180 to 480 ms (3 to 8 bursts), then played from the last 360 ms held: 0 to 9 frames (180 ms) are lost, and the call runs up to 360 ms later than it would |
+| handheld, joined late or its header lost | silent for 240 ms (4 bursts) from the first burst A; those 12 frames are kept and caught up, none is lost |
+| no usable LC | shown, no sound, holds up nobody (network: shown after 12 bursts, 720 ms, or at its end). It is heard as soon as an LC says it is clear |
+
+Clear has to be said again when the voice may be another call's, whose start
+or end was lost: another stream, caller or destination, a header, 200 ms with
+no packet; for a server that gives no stream number (0), any missing burst;
+on RF, a burst A that is not where the superframe goes on. In a numbered
+stream a lost packet costs that packet alone.
+
+A weak handheld: an embedded LC with too many bit errors for its code still
+counts as clear when it is plainly the LC that said so before (20 of 128 bits
+wrong at most, 1 of the 16 that hold the privacy bit). Measured on the PC with
+noise added, a 29 s clear call, frames played before this change and with it:
+1458 and 1458 at a bit error rate of 3.4 %, 1455 and 1440 about 1 dB weaker,
+1338 and 1170 about 2 dB weaker. A call weaker than that, whose header was
+lost, can stay silent where before it was heard in pieces.
+
+**Found out during a call**: what is in the jitter buffer and on its way to
+RF is thrown away and the key-down is ended the way every hotspot call's is
+(`hs_air_cut`, then `hs_air_poll` lets go); the handheld's call to a network
+gets its terminator. Nothing new keys the radio.
+
+An encrypted call on one timeslot does not keep the radio from playing a
+clear one on the other. **DMR data** (CSBK, data headers, data blocks, idle)
+is as before: it is no call, and is neither played nor passed on.
+
+**What cannot be known.** The standard leaves privacy itself undefined, so
+it is up to each maker how a radio marks it:
+
+- A radio that sets no Privacy bit and sends no PI header, as the simple
+  "basic privacy" of some makers may do, looks exactly like a clear call.
+  It is **not** detected: it is passed on, and sounds like noise.
+- A radio that says it only with a PI header is caught when that burst is
+  received. Lost, or joined later, the call looks clear.
+- The PI bit of the EMB is not looked at: the standard once called it
+  Privacy Indicator and now gives it another meaning (361-1 9.3.2).
+- A radio or network that sets the Privacy bit on clear calls is blocked;
+  a server that sends voice with no LC at all is shown, not heard. Neither
+  was tried: no real radio, repeater or network was at hand.
 
 ## Settings (MENU > DV GW > SETUP; settings bytes 464..615, 412..563 on branch hotspot; docs/SETTINGS_MAP.md)
 

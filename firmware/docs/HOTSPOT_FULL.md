@@ -54,6 +54,8 @@ NOT TRIED ON A RADIO. Everything here is tested on the PC only.
      and SETUP's TG (DMR), our call (YSF), as BrandMeister asks of
      cross-mode traffic (docs/HOTSPOT.md);
    - P25 (IMBE), D-STAR to AMBE+2 nets, M17 to others: refused (`HSW_CODEC`).
+   An encrypted DMR call goes to no network (`HSW_PRIV`); its frames do not
+   leave the receiver (`modes/dmr.c`; docs/HOTSPOT.md "Encrypted DMR calls").
    An RF call is not a transmission on the air: no tx_guard here.
 3. **Network -> RF** (`app/hs_air.c`): a network call put on the air to
    the handheld ONLY by `radio_tx_ask_at(s, TXG_SRC_HOTSPOT, hz, mode)`, so radio.c's
@@ -65,7 +67,7 @@ NOT TRIED ON A RADIO. Everything here is tested on the PC only.
    console shuts it until the next start), RF TX off, Transmit OFF, the radio not in the TX MODE
    or not on FREQ, an RF call being received or the RF side's hang time
    (half duplex), Network Terminal talking. While keyed it lets go at the
-   network call's end, at Transmit OFF (radio.c also cuts at once), at the
+   network call's end, when a DMR or P25 call turns out to be encrypted, at Transmit OFF (radio.c also cuts at once), at the
    lock shutting, and at its TOT. The voice: the mode's own transmitter
    (`modes/*.c`) takes the network's frames (`modes/dv_feed.h`) in place of
    its encoder's, only while tx_guard says the hotspot keyed; the
