@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 19:00 ET. "Based on" comes from
+Checked against GitHub 2026-12-25, about 20:35 ET. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -12,7 +12,7 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | Branch | Based on | Status |
 |---|---|---|
 | `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (ebb34215): every transmit feature open, 100 %. Builds for the radio; full test 19.2 million checks, the one failure fixed; screen tests all pass. Not on a radio yet. Still to come: the code plug and online update fixes (on the laptop) and the jobs below |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (9b18f202): every transmit feature open, 100 %. Builds for the radio; full test 19.2 million checks, the one failure fixed; screen tests all pass. Not on a radio yet. Still to come: the code plug and online update fixes (on the laptop) and the jobs below |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
@@ -20,10 +20,10 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-log-tq8` | `beta4` | in RC-next |
 | `b4-log-awards-fix` | `b4-rc-next` | in RC-next |
 | `b4-log-store` | `b4-log-base` | in RC-next. Until `b4-log-app` lands, AWARDS and "worked before" do not see contacts logged by the card apps (**must be fixed before the release**) |
-| `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | running: pushed 3ce1fd34c at 18:49 ET, no report yet |
-| `b4-log-entry` | `b4-rc-next` | running: first push 1a434eaac at 18:49 ET, no report yet |
-| `b4-log-app` | `b4-rc-next` | **PARTLY done, must be continued** (9ddca320a, 18:55 ET): only the export formats (a PC library) are there. Missing: the LOG app itself, import, search, edit, tidy, and part 7, AWARDS and the station page reading `BOOK\LOG.ADI` (**must be in before the release**) |
-| `b4-log-needed` | `b4-rc-next` | branch made, no commits yet at 18:59 ET |
+| `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | decisions and upload page done (ad8c9a460), not merged. **Continue**: the certificate store and the LOG SEND screens |
+| `b4-log-entry` | `b4-rc-next` | first half in RC-next (the entry card). **Continue**: LOG keys on the pages, merge RC-next (9b18f202 or later) in first |
+| `b4-log-app` | `b4-rc-next` | export formats and the first part of part 7 in RC-next. **Continuing**: deleted contacts on the station page, logs over 2,700 contacts, then the LOG app (**part 7 must be done before the release**) |
+| `b4-log-needed` | `b4-rc-next` | first half in RC-next (the engine). **Continue**: marks on the lists, awards page, settings; merge RC-next (9b18f202 or later) in first |
 | `b4-log-upload` | `b4-rc-next` | hold until `b4-log-cert` is merged |
 
 The four logging jobs above are merged one at a time (planned: entry, app, needed, cert; the order may change with who finishes first). After each merge: page numbers, tiles, icons, app list and language files are checked for collisions, then a radio build.
