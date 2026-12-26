@@ -7,8 +7,8 @@
 //! for confirmed, so "new", "new on this band" and "new on this mode" are a
 //! few bit reads. VUCC and FFMA grids, POTA and SOTA references, IOTA
 //! groups and WPX prefixes are fixed-capacity lists. A list that fills sets
-//! the [`Needed::full`] flag; a "needed?" question against a full list then
-//! answers "maybe", never a wrong "new".
+//! its own bit in [`Needed::full`]; a "needed?" question against that list
+//! then never answers a wrong "new". The other lists go on answering.
 //!
 //! An all-zero area is an empty store (so caller-lent, zeroed memory needs
 //! no init). Everything is fixed size: [`core::mem::size_of`] of [`Needed`]
@@ -53,11 +53,20 @@ pub const VUCC_CAP: usize = 512;
 pub const FFMA_CAP: usize = 512;
 pub const REF_CAP: usize = 1024;
 pub const IOTA_CAP: usize = 128;
-pub const PFX_CAP: usize = 128;
+/// Prefixes run out first: 128 of them is a few hundred contacts.
+pub const PFX_CAP: usize = 1024;
+
+/// The bits of [`Needed::full`], one a list.
+pub const FULL_VUCC: u8 = 1;
+pub const FULL_FFMA: u8 = 2;
+pub const FULL_REFS: u8 = 4;
+pub const FULL_IOTA: u8 = 8;
+pub const FULL_PFX: u8 = 16;
 
 /// Format magic and version, written into every saved store.
 const MAGIC: u32 = 0x4e45_4431; // "NED1"
-const VERSION: u16 = 1;
+/// 2: 1024 prefixes, a full bit a list, the log's check value.
+const VERSION: u16 = 2;
 
 /// Reference kinds in the reference list.
 const REF_POTA_THEIR: u8 = 1;
@@ -100,8 +109,10 @@ struct IotaE {
 pub struct Needed {
     /// The log id this store is good through (the last contact folded in).
     pub log_id: u32,
-    /// A list overflowed: "needed?" answers for that kind are "maybe".
-    pub full: bool,
+    /// The caller's check value of the log this was built from (0 none).
+    pub log_sum: u32,
+    /// The lists that overflowed (`FULL_*`): no "new" from those.
+    pub full: u8,
     worked: [u32; WORDS],
     conf: [u32; WORDS],
     vucc_n: u16,
@@ -187,7 +198,8 @@ impl Needed {
     pub const fn new() -> Self {
         Needed {
             log_id: 0,
-            full: false,
+            log_sum: 0,
+            full: 0,
             worked: [0; WORDS],
             conf: [0; WORDS],
             vucc_n: 0,
@@ -224,7 +236,8 @@ impl Needed {
     /// caller's stack, and the radio's task has 8.
     pub fn clear(&mut self) {
         self.log_id = 0;
-        self.full = false;
+        self.log_sum = 0;
+        self.full = 0;
         self.worked.fill(0);
         self.conf.fill(0);
         self.vucc_n = 0;
@@ -282,7 +295,8 @@ impl Needed {
     fn grid_record_list(
         list: &mut [GridE],
         n: &mut u16,
-        full: &mut bool,
+        full: &mut u8,
+        full_bit: u8,
         grid: u16,
         band: u8,
         confirmed: bool,
@@ -302,7 +316,7 @@ impl Needed {
             };
             *n += 1;
         } else {
-            *full = true;
+            *full |= full_bit;
         }
     }
 
@@ -331,7 +345,7 @@ impl Needed {
             self.refs[self.refs_n as usize] = e;
             self.refs_n += 1;
         } else {
-            self.full = true;
+            self.full |= FULL_REFS;
         }
     }
 
@@ -352,7 +366,7 @@ impl Needed {
             };
             self.iota_n += 1;
         } else {
-            self.full = true;
+            self.full |= FULL_IOTA;
         }
     }
 
@@ -377,7 +391,7 @@ impl Needed {
             self.pfx[self.pfx_n as usize] = e;
             self.pfx_n += 1;
         } else {
-            self.full = true;
+            self.full |= FULL_PFX;
         }
     }
 
@@ -413,6 +427,7 @@ impl Needed {
                             &mut self.vucc,
                             &mut self.vucc_n,
                             &mut full,
+                            FULL_VUCC,
                             g,
                             b as u8,
                             conf,
@@ -427,6 +442,7 @@ impl Needed {
                             &mut self.ffma,
                             &mut self.ffma_n,
                             &mut full,
+                            FULL_FFMA,
                             g,
                             SLOT_BAND0 as u8,
                             conf,
@@ -574,7 +590,7 @@ impl Needed {
         w.u16(VERSION)?;
         w.u16(self.full as u16)?;
         w.u32(self.log_id)?;
-        w.u32(0)?; // reserved
+        w.u32(self.log_sum)?;
         for &x in &self.worked {
             w.u32(x)?;
         }
@@ -656,9 +672,9 @@ impl Needed {
     fn fill(&mut self, body: &[u8]) -> Option<()> {
         let mut r = Reader::new(body);
         r.skip(4 + 2)?; // magic, version
-        self.full = r.u16()? != 0;
+        self.full = r.u16()? as u8;
         self.log_id = r.u32()?;
-        r.skip(4)?; // reserved
+        self.log_sum = r.u32()?;
         for x in self.worked.iter_mut().chain(self.conf.iter_mut()) {
             *x = r.u32()?;
         }
@@ -811,7 +827,7 @@ mod tests {
     #[test]
     fn empty_is_all_zero() {
         let n = Needed::new();
-        assert!(!n.full);
+        assert_eq!(n.full, 0);
         assert_eq!(n.vucc_n, 0);
         assert_eq!(n.refs_n, 0);
     }

@@ -4,7 +4,7 @@
  * classify() is stateless: given a contact and an award variant it says
  * whether the contact counts, and if not, one stable reason code. The store
  * records the units worked and confirmed per award slot in memory the
- * caller lends (about 29 kB; sbx_needed_work_*), and saves and loads it as
+ * caller lends (about 38 kB; sbx_needed_work_*), and saves and loads it as
  * bytes with a version, the log id it is good through, and a CRC. evaluate()
  * gives the one flag to show for a candidate and how many more apply.
  *
@@ -138,6 +138,12 @@ void sbx_needed_work_done(void *work);
 void sbx_needed_clear(void *work);
 void sbx_needed_set_log_id(void *work, uint32_t id);
 uint32_t sbx_needed_log_id(void *work);
+/* The caller's own check value of that log, saved with the store. */
+void sbx_needed_set_log_sum(void *work, uint32_t sum);
+uint32_t sbx_needed_log_sum(void *work);
+/* The lists that ran out of room, a bit each (0 none): 1 VUCC grids, 2 FFMA
+ * grids, 4 references, 8 IOTA, 16 prefixes. A full list never says "new". */
+uint32_t sbx_needed_full(void *work);
 
 /* Fold a contact into the store (0 ok, -1 bad contact, -9 bad area). */
 int sbx_needed_add(void *work, const sbx_needed_contact *c);

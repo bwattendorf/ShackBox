@@ -1,7 +1,7 @@
 //! C interface for the award-rules engine (see `include/shackbox_needed.h`).
 //!
 //! The store lives in memory the caller lends (`sbx_needed_work_*`), about
-//! 29 kB; there is no static state. A contact is the same `SbxAwardQso` the
+//! 38 kB; there is no static state. A contact is the same `SbxAwardQso` the
 //! awards interface uses, wrapped in [`SbxNeededContact`] with the few extra
 //! things the rules need (cross-band, cross-mode, our position). The 32
 //! award variants fit in a `u32` on-mask. Integers, pointers and bytes
@@ -161,6 +161,35 @@ pub unsafe extern "C" fn sbx_needed_set_log_id(work: *mut c_void, id: u32) {
 pub unsafe extern "C" fn sbx_needed_log_id(work: *mut c_void) -> u32 {
     // SAFETY: as the caller promises.
     unsafe { on(work, 0, |s| s.log_id) }
+}
+
+/// Set / read the caller's check value of that log (saved with the store).
+///
+/// # Safety
+/// `work` is a store area; one task.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_needed_set_log_sum(work: *mut c_void, sum: u32) {
+    // SAFETY: as the caller promises.
+    unsafe { on(work, (), |s| s.log_sum = sum) }
+}
+
+/// # Safety
+/// `work` is a store area; one task.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_needed_log_sum(work: *mut c_void) -> u32 {
+    // SAFETY: as the caller promises.
+    unsafe { on(work, 0, |s| s.log_sum) }
+}
+
+/// The lists that ran out of room, a bit each (0 none): VUCC grids, FFMA
+/// grids, references, IOTA, prefixes. A full list never says "new".
+///
+/// # Safety
+/// `work` is a store area; one task.
+#[no_mangle]
+pub unsafe extern "C" fn sbx_needed_full(work: *mut c_void) -> u32 {
+    // SAFETY: as the caller promises.
+    unsafe { on(work, 0, |s| s.full as u32) }
 }
 
 /// Fold a contact into the store (every award it counts for). Call once per
