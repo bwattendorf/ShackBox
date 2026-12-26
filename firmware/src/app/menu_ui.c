@@ -8,6 +8,8 @@
 #include "stn_guard.h"
 #include "task.h"
 #include "apo.h"
+#include "capture.h"
+#include "errors.h"
 #include "sleep.h"
 #include "needed.h"
 #include "needed_card.h"
@@ -971,7 +973,6 @@ enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BA
 /* stock's rows this firmware has nothing behind yet: greyed */
 static const uint16_t func_not_yet[] = {
     [F_BEEP] = STR_MENU_BEEP_LEVEL,            /* no beep sound is made */
-    [F_CAPTURE] = STR_MENU_SCREEN_CAPTURE,     /* the console's screenshots only */
 #if !PSKREP_BUILD
     [F_PSKREP] = STR_MENU_PSKREPORTER,         /* not linked until there is RAM for it (pskrep.h) */
 #endif
@@ -2104,6 +2105,21 @@ static int func_row(int i, const char **name, char *t, int size)
         else
             lv_snprintf(t, size, tr(STR_MENU_OFF));
         return 0;
+    case F_CAPTURE: {                   /* save the screen to the card (capture.h) */
+        char nm[CAP_NAME_LEN + 1];
+        int r, st = capture_state(&r, nm, sizeof nm);
+
+        *name = tr(STR_MENU_SCREEN_CAPTURE);
+        if (st == CAP_BUSY)
+            lv_snprintf(t, size, "%s", tr(STR_MENU_CAP_SAVING));
+        else if (st == CAP_DONE && nm[0])
+            lv_snprintf(t, size, "%s", nm);
+        else if (st == CAP_FAILED)
+            lv_snprintf(t, size, "%s", error_name(r));
+        else
+            lv_snprintf(t, size, "%s", tr(STR_MENU_CAP_SAVE));
+        return 0;
+    }
     case F_TRANSMIT:                    /* the master switch: OFF unless turned on here (tx_enable.h) */
         *name = tr(STR_MENU_TRANSMIT);
         tx_enable_text(t, size);
@@ -2333,6 +2349,10 @@ static void func_open(int i)
         apo_min = apo_next(apo_min);
         s.apo_min = (uint8_t)apo_min;
         settings_set(&s);
+        break;
+    case F_CAPTURE:                     /* the remote task saves it; the row shows the result */
+        capture_ask();
+        menu_ui_note(tr(STR_MENU_CAP_SAVING));
         break;
     case F_TRANSMIT:                    /* the value only: tx_guard and radio.c do the checking */
         tx_enable_toggle(&s);

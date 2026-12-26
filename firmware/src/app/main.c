@@ -72,6 +72,7 @@
 #include "rpt_file.h"
 #include "rptdir_file.h"
 #include "kmem_file.h"
+#include "capture.h"
 #include "cfg_file.h"
 #include "dtmf.h"
 #include "sdcard.h"
@@ -919,6 +920,7 @@ static void card_poll(void)
     vmem_card_poll();                   /* MENU > DIGITAL > VOICE MEM: its files, when asked */
     kmem_file_poll();                   /* MENU > DIGITAL > KEYER: KEYER.TXT, when asked */
     cfg_file_poll();                    /* a page's \SHACKBOX\CONFIG file (PRESETS.TXT ...), when asked */
+    capture_poll();                     /* SET > Function > Screen Capture: the screen to the card, when asked (capture.h) */
 #ifdef SBX_BUGRPT
     bug_card_poll();                    /* SET > SD Card > Bug report, when asked (bug_card.h; BUGRPT=1 builds) */
 #endif

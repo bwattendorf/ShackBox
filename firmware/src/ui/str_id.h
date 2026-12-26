@@ -55,6 +55,8 @@ enum str_id {
     STR_VIEWPOP_SCOPE_VIEW,
     STR_MENU_BEEP_LEVEL,
     STR_MENU_SCREEN_CAPTURE,
+    STR_MENU_CAP_SAVE,
+    STR_MENU_CAP_SAVING,
     STR_MENU_MY_CALL_SIGN,
     STR_MENU_MY_CALL_NOTE_D,
     STR_MENU_DV_TX_MESSAGE,
@@ -3570,7 +3572,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2465
+#define STR_N_BASE 2467
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3623,6 +3625,8 @@ enum str_id {
 #define STR_VIEWPOP_SCOPE_VIEW_EN "SCOPE VIEW"
 #define STR_MENU_BEEP_LEVEL_EN "Beep Level"
 #define STR_MENU_SCREEN_CAPTURE_EN "Screen Capture"
+#define STR_MENU_CAP_SAVE_EN "touch: save a BMP"
+#define STR_MENU_CAP_SAVING_EN "saving to the card"
 #define STR_MENU_MY_CALL_SIGN_EN "My Call Sign"
 #define STR_MENU_MY_CALL_NOTE_D_EN "My Call Note (D-STAR)"
 #define STR_MENU_DV_TX_MESSAGE_EN "TX Message (D-STAR)"
@@ -7185,6 +7189,8 @@ static const char *const lang_key_names[STR_N] = {
     "VIEWPOP_SCOPE_VIEW",
     "MENU_BEEP_LEVEL",
     "MENU_SCREEN_CAPTURE",
+    "MENU_CAP_SAVE",
+    "MENU_CAP_SAVING",
     "MENU_MY_CALL_SIGN",
     "MENU_MY_CALL_NOTE_D",
     "MENU_DV_TX_MESSAGE",
