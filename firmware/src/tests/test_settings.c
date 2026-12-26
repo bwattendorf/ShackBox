@@ -1111,6 +1111,58 @@ static void test_transmit_left(void)
     CHECK_EQ(settings_copy_save(), 0);
     CHECK_EQ(settings_copy_load(), 0);
     CHECK_EQ(started_on(), 0);
+    /* files sent by put (settings_put): ON goes, the rest stays, good files
+       still; a damaged one, another's, a short old one: left as they are */
+    {
+        uint8_t f[20 + 348], g[sizeof f];
+
+        for (int i = 0; i < 348; i++)
+            old[i] = (uint8_t)(i * 7);
+        old[344] = TXG_SAVED_ON;
+        make_card();
+        put_file("SETTINGS.BIN", 60, old, 348, 1);
+        memcpy(f, file, sizeof f);
+        memcpy(g, f, sizeof f);
+        CHECK_EQ(settings_put(g, sizeof g), 1);
+        CHECK_EQ(g[20 + 344], 0);
+        g[20 + 344] = TXG_SAVED_ON;
+        CHECK(memcmp(f + 16, g + 16, 4) != 0);          /* only the byte and the CRC */
+        memcpy(g + 16, f + 16, 4);
+        CHECK(memcmp(f, g, sizeof f) == 0);
+        CHECK_EQ(settings_put(g, sizeof g), 1);
+        CHECK_EQ(settings_put(g, sizeof g), 0);         /* OFF already */
+        put_file("SETTINGS.BIN", 61, g + 20, 348, 1);
+        CHECK_EQ(started_on(), 0);
+        settings_get(&s);
+        CHECK_EQ(s.lcd_light, old[offsetof(struct settings, lcd_light)]);      /* the restore is one */
+        memcpy(g, f, sizeof f);
+        g[30] ^= 1;
+        CHECK_EQ(settings_put(g, sizeof g), 0);
+        CHECK_EQ(g[20 + 344], TXG_SAVED_ON);
+        for (int n = 0; n < (int)sizeof f; n++) {       /* cut short: no such file */
+            memcpy(g, f, sizeof f);
+            CHECK_EQ(settings_put(g, (uint32_t)n), 0);
+        }
+    }
+    /* Transmit's change to the card at the next poll, OFF or ON; another
+       change after SETTINGS_SAVE_DELAY_MS as ever; a write refused is tried
+       again, not for ever */
+    make_card();
+    CHECK_EQ(started_on(), 0);
+    for (int k = 0; k < 6; k++) {
+        settings_get(&s);
+        tx_guard_operator();
+        tx_enable_toggle(&s);
+        settings_set(&s);
+        settings_poll();                /* and the battery pulled */
+        CHECK_EQ(started_on(), !(k & 1));
+    }
+    settings_get(&s);
+    s.lcd_light ^= 1;
+    settings_set(&s);
+    settings_poll();
+    CHECK_EQ(dirty, 1);                 /* not yet */
+    CHECK_EQ(settings_save(), 0);
     /* no card, or none that reads: the defaults */
     restart();
     settings_get(&s);

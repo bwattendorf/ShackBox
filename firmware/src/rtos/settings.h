@@ -852,6 +852,11 @@ void settings_dv_call_migrate(struct settings *s);
  * it). 0 or an E_ code (E_NOFILE: no copy). */
 int settings_copy_save(void);
 int settings_copy_load(void);
+/* A file sent by the console's "put", @size bytes at @file, before it is
+ * written: a good settings file, whatever its name, has its Transmit turned
+ * OFF (1; the CRC made again), so that nobody away from the radio turns it
+ * ON through the card. The rest of it stays; anything else is left, 0. */
+int settings_put(uint8_t *file, uint32_t size);
 int settings_held(void);                /* 1: the copy was loaded, used at the next start */
 
 #endif

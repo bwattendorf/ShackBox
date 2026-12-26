@@ -62,6 +62,19 @@ static uint32_t kept_lo, kept_hi;
 #define KEPT_HI kept_hi
 #include "../remote/transfer.c"
 
+/* rtos/settings.c's, the radio's own (its file is test_settings.c's): what
+ * put does with it here; its rule is that test's */
+static int puts_seen, puts_off;
+int settings_put(uint8_t *file, uint32_t size)
+{
+    puts_seen++;
+    if (size < 20 || memcmp(file, "IC705SET", 8) || file[19] != 0xA7)
+        return 0;
+    file[19] = 0;
+    puts_off++;
+    return 1;
+}
+
 /* remote/guard.c (upstream's ee4b374): the radio receiving here; the
  * refusal while it transmits is test_guard's */
 int remote_may_leave(const char *what)
@@ -1079,6 +1092,26 @@ static void test_network_writes(const char *file, const char *mkfs, int kbytes)
     host_text_clear();
     cmd_rm(1, rm_argv);
     CHECK(host_text_has("ok WORLD.MAP deleted"));
+
+    /* a settings file with Transmit ON: written with it OFF, and said;
+       over the network and the cable alike, under any name */
+    for (int k = 0; k < 4; k++) {
+        const char *name = k & 2 ? "SETTINGS.BAK" : "SETTINGS.BIN";
+
+        host_local = k & 1;
+        memset(file_b, 0x11, 1200);
+        memcpy(file_b, "IC705SET", 8);
+        file_b[19] = 0xA7;
+        put(name, file_b, 1200, 0);
+        CHECK_EQ(puts_off, k + 1);
+        CHECK(host_text_has("Transmit is OFF in it as written"));
+        file_b[19] = 0;
+        CHECK(card_file_is(name, file_b, 1200));
+    }
+    puts_seen = 0;
+    put("SETTINGS.BIN", file_b, 1200, 0);
+    CHECK_EQ(puts_seen, 1);
+    CHECK(!host_text_has("Transmit is OFF"));
 
     remote_set_net_password(0);             /* the cable needs none */
     host_local = 1;

@@ -68,6 +68,12 @@ static uint8_t more[sizeof buf - HEADER - sizeof(struct settings) + 1];
 static uint32_t more_n;
 static int held;                        /* the copy loaded: no change taken until the next start */
 static int dirty;                       /* changed since the last save */
+/* SET > Function > Transmit changed: saved at the remote task's next turn,
+ * not SETTINGS_SAVE_DELAY_MS later (a battery pulled just after it was turned
+ * OFF must not bring it back ON); a write the card refuses is tried again.
+ * The tries left, 0 none */
+static int tx_tries;
+#define TX_SAVE_TRIES 5
 static TickType_t changed;              /* when, the last time */
 
 static uint32_t le(const uint8_t *p, int n)
@@ -185,7 +191,23 @@ void settings_load(void)
     taskEXIT_CRITICAL();
     settings_set(&s);
     dirty = 0;                          /* a start alone is not worth a write */
+    tx_tries = 0;
     ready = 1;
+}
+
+int settings_put(uint8_t *file, uint32_t size)
+{
+    uint8_t *tx = file + HEADER + offsetof(struct settings, tx_enable);
+    uint32_t n;
+
+    if (size < HEADER || memcmp(file, "IC705SET", 8) || (n = le(file + 10, 2)) + HEADER != size ||
+        crc32(file + HEADER, n) != le(file + 16, 4))
+        return 0;                       /* no settings file, or a damaged one: read as none */
+    if (n <= offsetof(struct settings, tx_enable) || !*tx)
+        return 0;
+    *tx = 0;
+    put_le(file + 16, crc32(file + HEADER, n), 4);
+    return 1;
 }
 
 int settings_ready(void)
@@ -198,7 +220,7 @@ int settings_save(void)
     int to = counts[1] < counts[0];     /* the older one */
     uint32_t count = (counts[to ^ 1] > counts[to] ? counts[to ^ 1] : counts[to]) + 1;
     struct settings s;
-    int r;
+    int r, tries;
 
     if (!loaded)
         return E_NOCARD;
@@ -207,9 +229,19 @@ int settings_save(void)
     if (settings_card && !held)
         settings_card(&s);              /* on a code plug channel: the operator's own */
     dirty = 0;                          /* a change from here on saves again */
+    tries = tx_tries;
+    tx_tries = 0;
     taskEXIT_CRITICAL();
-    if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0))))
+    if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0)))) {
+        taskENTER_CRITICAL();
+        if (tries > 1 && !tx_tries) {
+            tx_tries = tries - 1;
+            dirty = 1;
+            changed = xTaskGetTickCount();
+        }
+        taskEXIT_CRITICAL();
         return r;
+    }
     counts[to] = count;
     from = to;
     return 0;
@@ -296,8 +328,13 @@ void settings_read(size_t off, void *dst, size_t n)
 
 void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
 {
+    int tx;
+
     taskENTER_CRITICAL();
+    tx = now.tx_enable;
     if (!held && fn(&now, arg)) {
+        if (now.tx_enable != tx)
+            tx_tries = TX_SAVE_TRIES;
         settings_dv_call_follow(&now);  /* the DV call as settings_set leaves it */
         dirty = 1;
         changed = xTaskGetTickCount();
@@ -393,6 +430,8 @@ void settings_set(const struct settings *s)
            (settings_update's alone) */
         ch = now.cp_ch;
         crc = now.cp_crc;
+        if (now.tx_enable != s->tx_enable)
+            tx_tries = TX_SAVE_TRIES;
         if (s->cp_ch != ch)             /* from the other side of a pick or a leaving (another task's, between
                                            its get and its set): what they set stays, both ways */
             old = now;
@@ -412,13 +451,15 @@ void settings_poll(void)
 {
     int r;
 
-    if (!loaded || !dirty || xTaskGetTickCount() - changed < pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS))
+    if (!loaded || !dirty || (tx_tries != TX_SAVE_TRIES &&
+                              xTaskGetTickCount() - changed < pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS)))
         return;
     r = settings_save();
     if (r) {
         if (!failing)
             LOGW("not saved: %s", error_name(r));
-        dirty = 0;                      /* not again and again; switching off tries once more */
+        if (!tx_tries)                  /* (Transmit's change: tried again) */
+            dirty = 0;                  /* not again and again; switching off tries once more */
     }
     failing = r != 0;
 }
