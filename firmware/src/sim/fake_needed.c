@@ -32,7 +32,7 @@ int needed_detail_text(const char *c, const char *b, const char *m, const char *
     return 0;
 }
 
-int qso_needed_line(const char *c, const char *b, const char *m, const char *s,
+int needed_line(const char *c, const char *b, const char *m, const char *s,
                     int p, const struct needed_extra *e, int l, char *o, uint32_t cap)
 {
     (void)c; (void)b; (void)m; (void)s; (void)p; (void)e; (void)l;

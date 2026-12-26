@@ -255,7 +255,7 @@ int main(void)
     {
         char buf[128];
         e = ex_dxcc(230);
-        int w = qso_needed_line("DL1ABC", "20M", "FT8", NULL,
+        int w = needed_line("DL1ABC", "20M", "FT8", NULL,
                                 NEEDED_PATH_DIRECT, &e, 0, buf, sizeof buf);
         CHECK(w > 0);
         CHECK(strstr(buf, "new entity") != NULL);

@@ -137,7 +137,7 @@ int needed_detail_text(const char *call, const char *band, const char *mode,
 /* The entry card's one line under the call being logged: a short phrase
  * ("new entity", "worked, not confirmed", "via repeater: counts for
  * nothing", ...) in @lang, into @out. Returns the length. */
-int qso_needed_line(const char *call, const char *band, const char *mode,
+int needed_line(const char *call, const char *band, const char *mode,
                     const char *submode, int path, const struct needed_extra *extra,
                     int lang, char *out, uint32_t cap);
 

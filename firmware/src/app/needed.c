@@ -769,7 +769,7 @@ int needed_detail_text(const char *call, const char *band, const char *mode,
     return lines;
 }
 
-int qso_needed_line(const char *call, const char *band, const char *mode,
+int needed_line(const char *call, const char *band, const char *mode,
                     const char *submode, int path, const struct needed_extra *extra,
                     int lang, char *out, uint32_t cap)
 {
@@ -990,7 +990,7 @@ void needed_flag(const char *call, const char *band, const char *mode, const cha
 int needed_detail_text(const char *c, const char *b, const char *m, const char *s,
                        int p, const struct needed_extra *e, int l, char *o, uint32_t cap)
 { (void)c; (void)b; (void)m; (void)s; (void)p; (void)e; (void)l; if (cap) o[0] = 0; return 0; }
-int qso_needed_line(const char *c, const char *b, const char *m, const char *s,
+int needed_line(const char *c, const char *b, const char *m, const char *s,
                     int p, const struct needed_extra *e, int l, char *o, uint32_t cap)
 { (void)c; (void)b; (void)m; (void)s; (void)p; (void)e; (void)l; if (cap) o[0] = 0; return 0; }
 int needed_sound(int on, uint32_t f, const char *c, int tx, uint32_t t)
