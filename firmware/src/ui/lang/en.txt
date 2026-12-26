@@ -3855,6 +3855,7 @@ LOGSEND_WHY_WEB_LATE=The 5 minutes are over. Open it again when you are ready.
 LOGSEND_WHY_READ=That file could not be read.
 LOGSEND_WHY_BUSY=The last work is not over yet: try again in a moment.
 LOGSEND_WHY_PASSWORD=Wrong password, or the file is damaged. Try again.
+LOGSEND_WHY_NOT_KEYS=Not loaded: no certificate in this file belongs to its private key. Save it from TQSL again.
 LOGSEND_WHY_PHRASE_SHORT=12 characters or more, please.
 LOGSEND_WHY_PIN_SHORT=6 digits or more, please.
 LOGSEND_WHY_FILE_SHORT=The file's password is shorter than 12: choose PASSPHRASE.

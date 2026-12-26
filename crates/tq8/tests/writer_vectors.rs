@@ -124,6 +124,30 @@ fn writes_signed_contact_matching_openssl() {
     assert_eq!(find(&fs, b"DXCC"), Some(&b"291"[..]));
 }
 
+/// The certificate that goes into the file is looked at once more: on the
+/// card it is a file of its own (Cn.DER), and the key signs only for its own.
+#[test]
+fn a_certificate_of_another_key_signs_nothing() {
+    const OTHER_DER: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/other.der");
+    let mut s = Scratch::new();
+    let opened = p12::open(SHA256_P12, PASS, &mut s).unwrap();
+    let mut sink = VecSink(Vec::new());
+    let items = [Item {
+        loc: example_loc(),
+        contact: example_contact(),
+    }];
+    let r = build_lotw(
+        opened.key_der,
+        OTHER_DER,
+        "x",
+        &items,
+        &mut [0; 1],
+        &mut sink,
+    );
+    assert_eq!(r.map_err(|e| e.code()), Err(-19));
+    assert!(sink.0.is_empty());
+}
+
 #[test]
 fn two_locations_make_two_stations() {
     let mut s = Scratch::new();

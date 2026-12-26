@@ -101,6 +101,8 @@ pub enum Error {
     NumberTooBig,
     /// The caller asked for no more (the operator's STOP).
     Stopped,
+    /// No certificate here belongs to the private key.
+    NotTheKeysCert,
 }
 
 /// Asked now and then during the long sums (a password's rounds): `false`
@@ -135,6 +137,7 @@ impl Error {
             Error::OutputTooSmall => -16,
             Error::NumberTooBig => -17,
             Error::Stopped => -18,
+            Error::NotTheKeysCert => -19,
         }
     }
 }

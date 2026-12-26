@@ -3651,6 +3651,7 @@ enum str_id {
     STR_LOGSEND_WHY_READ,
     STR_LOGSEND_WHY_BUSY,
     STR_LOGSEND_WHY_PASSWORD,
+    STR_LOGSEND_WHY_NOT_KEYS,
     STR_LOGSEND_WHY_PHRASE_SHORT,
     STR_LOGSEND_WHY_PIN_SHORT,
     STR_LOGSEND_WHY_FILE_SHORT,
@@ -7328,6 +7329,7 @@ enum str_id {
 #define STR_LOGSEND_WHY_READ_EN "That file could not be read."
 #define STR_LOGSEND_WHY_BUSY_EN "The last work is not over yet: try again in a moment."
 #define STR_LOGSEND_WHY_PASSWORD_EN "Wrong password, or the file is damaged. Try again."
+#define STR_LOGSEND_WHY_NOT_KEYS_EN "Not loaded: no certificate in this file belongs to its private key. Save it from TQSL again."
 #define STR_LOGSEND_WHY_PHRASE_SHORT_EN "12 characters or more, please."
 #define STR_LOGSEND_WHY_PIN_SHORT_EN "6 digits or more, please."
 #define STR_LOGSEND_WHY_FILE_SHORT_EN "The file's password is shorter than 12: choose PASSPHRASE."
@@ -10999,6 +11001,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_WHY_READ",
     "LOGSEND_WHY_BUSY",
     "LOGSEND_WHY_PASSWORD",
+    "LOGSEND_WHY_NOT_KEYS",
     "LOGSEND_WHY_PHRASE_SHORT",
     "LOGSEND_WHY_PIN_SHORT",
     "LOGSEND_WHY_FILE_SHORT",

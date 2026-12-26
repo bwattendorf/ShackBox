@@ -634,6 +634,9 @@ pub fn build_lotw_each<'i, S: Sink>(
     }
     let key = crate::p12::rsa_from_pkcs8(key_der)?;
     let cert = crate::cert::parse(cert_der)?;
+    if !key.has_modulus(cert.rsa_n) {
+        return Err(Error::NotTheKeysCert);
+    }
     let mut w = TqWriter::new(sink);
     w.ident(ident)?;
     w.cert(cert_der)?;

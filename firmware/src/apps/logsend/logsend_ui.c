@@ -697,7 +697,7 @@ static void fields_over(void)
         return;
     }
     memset(u.load.file_pass, 0, sizeof u.load.file_pass);
-    ls_why(T(WHY_PASSWORD));
+    ls_why(u.job_r == SBX_TQ8_NOT_KEYS ? T(WHY_NOT_KEYS) : T(WHY_PASSWORD));
     go(SC_PASS);
 }
 

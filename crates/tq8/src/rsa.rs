@@ -73,6 +73,11 @@ impl RsaPrivate {
         self.k
     }
 
+    /// Is `n` (big-endian, as a certificate has it) this key's modulus?
+    pub fn has_modulus(&self, n: &[u8]) -> bool {
+        Big::from_be(n).is_ok_and(|n| eq(&n, &self.n))
+    }
+
     pub fn public(&self) -> RsaPublic {
         RsaPublic {
             n: self.n,

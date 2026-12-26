@@ -20,6 +20,8 @@ const EVERYKEY_P12: &[u8] =
     include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_everykey.p12");
 const SHORT_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_shortpass.p12");
 const Q0XYZ_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q0xyz_sha256.p12");
+const CHAIN_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_chain.p12");
+const OTHERS_P12: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_others.p12");
 const SIGNDATA1: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.txt");
 const SIGNDATA1_SIG: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/signdata1.sig");
 
@@ -90,6 +92,21 @@ fn seal_private_key_from_p12_roundtrips() {
 #[test]
 fn sha1_mac() {
     open_ok(SHA1_P12, PASS);
+}
+
+/// A .p12 may hold its authority's certificates too, and in any order: the
+/// key's own is taken, not the first. One that has only others is refused.
+#[test]
+fn the_certificate_is_the_keys_own() {
+    open_ok(CHAIN_P12, PASS);
+    let mut s = Scratch::new();
+    match p12::open(OTHERS_P12, PASS, &mut s) {
+        Err(e) => assert_eq!(e.code(), -19),
+        Ok(o) => panic!(
+            "took the certificate of {:?}",
+            cert::parse(o.cert_der).unwrap().subject_cn
+        ),
+    }
 }
 
 #[test]

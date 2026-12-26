@@ -3855,6 +3855,7 @@ LOGSEND_WHY_WEB_LATE=5分たちました。準備ができたらもう一度開�
 LOGSEND_WHY_READ=そのファイルを読めませんでした。
 LOGSEND_WHY_BUSY=前の処理を片付けています。少し待ってください。
 LOGSEND_WHY_PASSWORD=パスワードが違うか、ファイルが壊れています。
+LOGSEND_WHY_NOT_KEYS=読み込めません: このファイルには秘密鍵に合う証明書がありません。TQSLで保存し直してください。
 LOGSEND_WHY_PHRASE_SHORT=12文字以上にしてください。
 LOGSEND_WHY_PIN_SHORT=6桁以上にしてください。
 LOGSEND_WHY_FILE_SHORT=ファイルのパスワードが12文字未満です。「パスフレーズ」を選んでください。

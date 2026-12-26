@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3666 strings, 74387 bytes (the same text kept once) */
+/* 3667 strings, 74480 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -3072,6 +3072,7 @@ const char lang_en_pool[] =
     "That file could not be read." "\0"
     "The last work is not over yet: try again in a moment." "\0"
     "Wrong password, or the file is damaged. Try again." "\0"
+    "Not loaded: no certificate in this file belongs to its private key. Save it from TQSL again." "\0"
     "12 characters or more, please." "\0"
     "6 digits or more, please." "\0"
     "The file's password is shorter than 12: choose PASSPHRASE." "\0"
@@ -3398,9 +3399,9 @@ static const uint32_t lang_en_at[STR_N] = {
     71258, 918, 71326, 71343, 71403, 71493, 71548, 71636, 38430, 29083, 71669, 71675,
     71684, 71691, 71699, 71708, 71718, 71744, 71785, 71821, 71877, 71953, 71977, 72052,
     72111, 72158, 72230, 72360, 72375, 72383, 72397, 72542, 72559, 72575, 72587, 47989,
-    72729, 72762, 72789, 72836, 72938, 72972, 73016, 73074, 73103, 73157, 73208, 73239,
-    73265, 73324, 73364, 73461, 73525, 73589, 73688, 73741, 73794, 73891, 73929, 73985,
-    74044, 74133, 74176, 74212, 74268, 74315, 74358,
+    72729, 72762, 72789, 72836, 72938, 72972, 73016, 73074, 73103, 73157, 73208, 73301,
+    73332, 73358, 73417, 73457, 73554, 73618, 73682, 73781, 73834, 73887, 73984, 74022,
+    74078, 74137, 74226, 74269, 74305, 74361, 74408, 74451,
 };
 uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 
@@ -3861,10 +3862,10 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x81794750, 0xda4aa82e, 0xf002e5fa, 0x4281e839, 0x1d699f40, 0x09de2d03, 0x25f9727d, 0xb592a1b0,
     0x9b9f539a, 0x1d179a56, 0xd527e9e0, 0x428ba80c, 0x0afa5bee, 0xeeb2f6c7, 0x4b4220e2, 0x7068c647,
     0xc0eb7edf, 0x82b5e63e, 0x89cfa69d, 0x0df10d38, 0x3282cbfd, 0xb80287df, 0x7e1b0ec6, 0xf6b0ed31,
-    0x1b987a9f, 0x0cd452e0, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2, 0xc2b85393, 0x135b88e7, 0x3aa951b0,
-    0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c, 0xcceedbd2, 0x50d9298e, 0x23c120de,
-    0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df, 0xe60d21f1, 0x90f95c58, 0xedfc8f58,
-    0x3c636143, 0x80d6ebe8,
+    0x1b987a9f, 0x0cd452e0, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2, 0x1629abd1, 0xc2b85393, 0x135b88e7,
+    0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c, 0xcceedbd2, 0x50d9298e,
+    0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df, 0xe60d21f1, 0x90f95c58,
+    0xedfc8f58, 0x3c636143, 0x80d6ebe8,
 };
 
 /* the slots a loaded translation's table needs (lang.h LANG_MEM): the

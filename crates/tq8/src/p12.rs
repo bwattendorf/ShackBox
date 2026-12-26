@@ -257,6 +257,8 @@ pub fn classify_while(p12: &[u8], go: Go) -> Result<PwState> {
 }
 
 /// Open a `.p12` with `password` (raw ASCII; empty for a no-password file).
+/// Its certificate is the one of the private key, wherever it stands among
+/// others; with none of that key it is [`Error::NotTheKeysCert`].
 pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result<Opened<'a>> {
     open_while(p12, password, scratch, &always)
 }
@@ -296,7 +298,7 @@ pub fn open_while<'a>(
     let key = key.ok_or(Error::BadInput)?;
     // Second pass for that key's certificate (reuse `work`).
     let mut safe2 = Reader::new(pfx.authsafe).seq()?;
-    collect_cert(&mut safe2, password, scratch, go)?;
+    collect_cert(&mut safe2, password, scratch, &key, go)?;
 
     let cert_der = scratch
         .cert
@@ -411,10 +413,12 @@ fn find_key_in_safecontents(
     Ok(())
 }
 
+/// The certificate of `key` into `scratch.cert`.
 fn collect_cert(
     safe: &mut Reader,
     password: &[u8],
     scratch: &mut Scratch,
+    key: &RsaPrivate,
     go: Go,
 ) -> Result<()> {
     while !safe.is_empty() {
@@ -427,6 +431,7 @@ fn collect_cert(
                 contents,
                 &mut scratch.cert,
                 &mut scratch.cert_len,
+                key,
             )? {
                 return Ok(());
             }
@@ -438,19 +443,23 @@ fn collect_cert(
                 bags,
                 &mut scratch.cert,
                 &mut scratch.cert_len,
+                key,
             )? {
                 return Ok(());
             }
         }
     }
-    Err(Error::BadInput)
+    Err(Error::NotTheKeysCert)
 }
 
-/// Returns true and fills `cert_out` if a cert bag is found.
+/// Returns true and fills `cert_out` if the certificate of `key` is there.
+/// A file may have its authority's too, in any order; one that can not be
+/// read (another kind of key) is not it.
 fn find_cert_in_safecontents(
     contents: &[u8],
     cert_out: &mut [u8],
     cert_len: &mut usize,
+    key: &RsaPrivate,
 ) -> Result<bool> {
     let mut bags = Reader::new(contents).seq()?;
     while !bags.is_empty() {
@@ -466,6 +475,9 @@ fn find_cert_in_safecontents(
             }
             let mut c0 = cb.explicit(der::TAG_CTX0)?;
             let cert = c0.octet()?;
+            if !crate::cert::parse(cert).is_ok_and(|c| key.has_modulus(c.rsa_n)) {
+                continue;
+            }
             keep(cert_out, Some(cert))?;
             *cert_len = cert.len();
             return Ok(true);

@@ -585,6 +585,26 @@ static void given_up_reading(void)
     CHECK(!stub_shows("291"));
 }
 
+/* only others' certificates in the file: said so, not "wrong password" */
+static void not_the_keys(void)
+{
+    static uint8_t b[LOGSEND_P12_MAX] __attribute__((aligned(4)));
+    uint32_t n = test_file("q1abc_others.p12", b, sizeof b);
+
+    CHECK_EQ(fat_done(fat_write(0, "OTHERS.P12", b, n, 0x5D97, 0)), 0);
+    touch(T(KEY_LOAD_NEW));
+    touch(T(KEY_CARD));
+    touch("OTHERS.P12");
+    for (const char *p = "rhodeisland73"; *p; p++)
+        CHECK(secret_type(*p));
+    touch(tr(STR_ENTRY_ENT));
+    CHECK_EQ(u.sc, SC_PASS);
+    CHECK(stub_shows(T(WHY_NOT_KEYS)));
+    ui_popup_close_all();
+    by_exit();
+    CHECK_EQ(fat_done(fat_wipe(0, "OTHERS.P12")), 0);
+}
+
 static void wrong_ones(void)
 {
     /* a wrong password: said, that one wiped, asked again */
@@ -1538,6 +1558,8 @@ int main(void)
     wrong_ones();
     again();
     given_up_reading();
+    again();
+    not_the_keys();
     again();
     place();
     again();

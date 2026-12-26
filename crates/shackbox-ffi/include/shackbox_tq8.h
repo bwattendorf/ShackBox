@@ -39,6 +39,8 @@ int sbx_tq8_file_kind(const uint8_t *ptr, int len);
  * SBX_TQ8_STOPPED. Where one is asked for it may be 0: never stopped. */
 typedef int (*sbx_tq8_go)(void *ctx, int done);
 #define SBX_TQ8_STOPPED   (-18)
+/* no certificate in the file (or not the one given) belongs to the key */
+#define SBX_TQ8_NOT_KEYS  (-19)
 
 /* Does a .p12 need a password? SBX_TQ8_PW_NEEDED, SBX_TQ8_PW_NONE, or a
  * negative error code (e.g. the old Apple Keychain format). */
@@ -73,7 +75,9 @@ typedef struct {
     uint32_t issuer_org_len;
 } sbx_tq8_cert_info;
 
-/* Open a .p12 with `pass` and fill `out` . 0 on success, or a negative error code. The private key is never
+/* Open a .p12 with `pass` and fill `out` from the certificate of its
+ * private key (a file may hold others: SBX_TQ8_NOT_KEYS if it has only
+ * those). 0 on success, or a negative error code. The private key is never
  * exposed. Takes 12 kB of heap. */
 int sbx_tq8_p12_info(const uint8_t *p12, int p12_len,
                      const uint8_t *pass, int pass_len,
@@ -151,7 +155,8 @@ typedef struct {
  * if not 0, is called before each contact with @ctx and the number done: 0
  * stops the file (SBX_TQ8_STOPPED). No heap.
  * Returns the number signed (>= 0) with the .tq8 length in *@out_len, or a
- * negative code for a fatal problem (a key or cert that will not parse, a
+ * negative code for a fatal problem (a key or cert that will not parse,
+ * SBX_TQ8_NOT_KEYS: @cert_der is not that key's; a
  * non-ASCII field, or @out too small). */
 int sbx_tq8_build_lotw(const uint8_t *key_der, int key_der_len,
                        const uint8_t *cert_der, int cert_der_len,

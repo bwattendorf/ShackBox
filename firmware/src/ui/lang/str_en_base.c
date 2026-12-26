@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3666 strings, 46490 bytes (the same text kept once) */
+/* 3667 strings, 46490 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2437,7 +2437,7 @@ static const uint16_t lang_en_at[STR_N] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
 };
 uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 
@@ -2898,10 +2898,10 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0x81794750, 0xda4aa82e, 0xf002e5fa, 0x4281e839, 0x1d699f40, 0x09de2d03, 0x25f9727d, 0xb592a1b0,
     0x9b9f539a, 0x1d179a56, 0xd527e9e0, 0x428ba80c, 0x0afa5bee, 0xeeb2f6c7, 0x4b4220e2, 0x7068c647,
     0xc0eb7edf, 0x82b5e63e, 0x89cfa69d, 0x0df10d38, 0x3282cbfd, 0xb80287df, 0x7e1b0ec6, 0xf6b0ed31,
-    0x1b987a9f, 0x0cd452e0, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2, 0xc2b85393, 0x135b88e7, 0x3aa951b0,
-    0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c, 0xcceedbd2, 0x50d9298e, 0x23c120de,
-    0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df, 0xe60d21f1, 0x90f95c58, 0xedfc8f58,
-    0x3c636143, 0x80d6ebe8,
+    0x1b987a9f, 0x0cd452e0, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2, 0x1629abd1, 0xc2b85393, 0x135b88e7,
+    0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c, 0xcceedbd2, 0x50d9298e,
+    0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df, 0xe60d21f1, 0x90f95c58,
+    0xedfc8f58, 0x3c636143, 0x80d6ebe8,
 };
 
 /* the slots a loaded translation's table needs (lang.h LANG_MEM): the
