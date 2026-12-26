@@ -21,7 +21,7 @@
 #define DIG_FIRST 640                   /* app/dig_cfg.h DIG_CFG_FIRST */
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
-static uint8_t file[1024] __attribute__((aligned(4)));
+static uint8_t file[2048] __attribute__((aligned(4)));
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 
 static void make_card(void)
@@ -555,7 +555,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
     CHECK_EQ((int)offsetof(struct settings, bcl_on), 948);    /* Busy Lockout (tx_guard.h) */
     CHECK_EQ((int)offsetof(struct settings, dstar_tx_msg), 952);      /* D-STAR TX message, 20 characters */
-    CHECK_EQ((int)sizeof(struct settings), 972);        /* ... dstar_tx_msg 952..971 */
+    CHECK_EQ((int)sizeof(struct settings), 1036);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -940,7 +940,7 @@ static void test_copy(void)
     settings_set(&s);
     CHECK_EQ(settings_copy_save(), 0);
     CHECK_EQ(fat_find_in(ic705_dir, SETTINGS_COPY, 0, &cluster, &size), 0);
-    CHECK_EQ(size, HEADER + sizeof s);
+    CHECK_EQ(size, HEADER + 972);        /* nothing of the jobs' block in use: test_job_block */
 
     s.af = 22;                          /* changed and saved after the copy */
     settings_set(&s);
@@ -1227,7 +1227,7 @@ static void tx_row(void)
 /* the Transmit byte of \IC-705\@name; -1 none, or not a good file */
 static int says(const char *name)
 {
-    static uint8_t f[1024] __attribute__((aligned(4)));
+    static uint8_t f[2048] __attribute__((aligned(4)));
     uint32_t cluster, size;
 
     if (fat_find_in(ic705_dir, name, 0, &cluster, &size) || size > sizeof f || size <= HEADER + 344 ||
@@ -3735,11 +3735,113 @@ static void test_newer_tail(void)
     settings_load();
     CHECK_EQ(settings_save(), 0);
     CHECK_EQ(fat_find_in(ic705_dir, "SETTINGS.BAK", 0, &cluster, &size), 0);
-    CHECK_EQ((int)size, HEADER + (int)sizeof now);
+    CHECK_EQ((int)size, HEADER + 972);  /* the jobs' block all 0: not written (test_job_block) */
     /* the copy brings its own back */
     CHECK_EQ(settings_copy_load(), 0);
     CHECK_EQ(read_file(from, &missing), big);
     CHECK(!memcmp(buf + HEADER + sizeof s, d + sizeof s, (size_t)more));
+    put_version = 1;
+}
+
+/* the block kept for the jobs of docs/cloud/RC1_JOBS.md, 972..1035: 16
+ * lines of 4 bytes. 0 from every shorter file and copy; any value in it is
+ * harmless and kept; and while it is 0 from some line on, the file ends
+ * there, so beta.2..4 (buffer 1024) and what they wrote stay usable */
+static void test_job_block(void)
+{
+    enum { AT = 972, N = 16, OLD_BUF = 1024 };
+    static const int sizes[] = { 728, 864, 940, 971, 972, 973, 976, 1000, 1032 };
+    static uint8_t d[sizeof(struct settings)], copy[sizeof(struct settings)];
+    uint32_t cluster, size;
+    struct settings s;
+    int missing;
+
+#define AT_JOB(n) \
+    CHECK_EQ((int)offsetof(struct settings, pad_j##n), AT + 4 * (1##n - 101)); \
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j##n, 4)
+    /* a job puts its own fields' checks in place of its line */
+    AT_JOB(01);
+    AT_JOB(02);
+    AT_JOB(03);
+    AT_JOB(04);
+    AT_JOB(05);
+    AT_JOB(06);
+    AT_JOB(07);
+    AT_JOB(08);
+    AT_JOB(09);
+    AT_JOB(10);
+    AT_JOB(11);
+    AT_JOB(12);
+    AT_JOB(13);
+    AT_JOB(14);
+    AT_JOB(15);
+    AT_JOB(16);
+#undef AT_JOB
+    CHECK_EQ((int)offsetof(struct settings, pad942), 942);      /* still free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad942, 2);
+    CHECK_EQ((int)offsetof(struct settings, pad930), 930);
+    put_version = 3;
+    /* every shorter file, and a copy of its size, with 0xFF to its own end:
+       0 past it, also over a block in force */
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
+        for (int by_copy = 0; by_copy < 2; by_copy++) {
+            memset(d, 0, sizeof d);
+            for (int k = AT; k < sizes[i]; k++)
+                d[k] = 0xFF;
+            make_card();
+            restart();
+            if (!by_copy) {
+                put_file("SETTINGS.BIN", 40, d, sizes[i], 1);
+                settings_load();
+            } else {
+                settings_load();
+                settings_get(&s);
+                memset((uint8_t *)&s + AT, 0x77, sizeof s - AT);
+                settings_set(&s);
+                put_file(SETTINGS_COPY, 40, d, sizes[i], 1);
+                CHECK_EQ(settings_copy_load(), 0);
+            }
+            settings_get(&s);
+            for (int k = AT; k < (int)sizeof s; k++)
+                CHECK_EQ(((const uint8_t *)&s)[k], k < sizes[i] ? 0xFF : by_copy && sizes[i] < AT ? 0x77 : 0);
+            CHECK_EQ(s.tx_enable | s.web_ptt, 0);
+            CHECK_EQ(s.tx_max_pct, sizes[i] == 864);     /* beta.0's 0 is 1 % */
+        }
+    /* the last line in use @last (0 none): the file ends after it, both
+       files and the copy; what is in it comes back, damaged or not */
+    for (int last = 0; last <= N; last++)
+        for (int v = 1; v < 256; v += 127) {
+            make_card();
+            restart();
+            settings_load();
+            settings_get(&s);
+            s.af = 0x42;
+            if (last)
+                ((uint8_t *)&s)[AT + 4 * last - 1 - v % 4] = (uint8_t)v;
+            memcpy(copy, &s, sizeof s);
+            settings_set(&s);
+            CHECK_EQ(settings_save(), 0);
+            CHECK_EQ(settings_save(), 0);
+            CHECK_EQ(settings_copy_save(), 0);
+            for (int k = 0; k < 3; k++) {
+                CHECK_EQ(fat_find_in(ic705_dir, k == 2 ? SETTINGS_COPY : both[k], 0, &cluster, &size), 0);
+                CHECK_EQ((int)size, HEADER + AT + 4 * last);
+                if (last <= 8)
+                    CHECK(size <= OLD_BUF);         /* beta.2..4 read it whole */
+            }
+            restart();
+            settings_load();
+            settings_get(&s);
+            s.starts--;                 /* this start's */
+            CHECK(!memcmp(&s, copy, sizeof s));
+            /* the copy over a full block: the block as it was when copied */
+            memset((uint8_t *)&s + AT, 0x77, sizeof s - AT);
+            settings_set(&s);
+            CHECK_EQ(settings_copy_load(), 0);
+            settings_get(&s);
+            CHECK(!memcmp((uint8_t *)&s + AT, copy + AT, sizeof s - AT));
+            CHECK_EQ(read_file(from, &missing), AT + 4 * last);
+        }
     put_version = 1;
 }
 
@@ -4273,6 +4375,8 @@ int main(void)
     test_second_read_fails();
     make_card();
     test_newer_tail();
+    make_card();
+    test_job_block();
     make_card();
     test_flush();
     make_card();

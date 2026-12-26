@@ -3,8 +3,12 @@
 `\IC-705\SETTINGS.BIN` and `SETTINGS.BAK` (`src/rtos/settings.c`): a
 20-byte header (`"IC705SET"`, u16 version, u16 size, u32 count, u32
 CRC-32), then `struct settings` (`src/rtos/settings.h`). int17 writes
-**version 3**, 972 bytes of data (992 with the header; the file buffer is
-1024 bytes, checked at build time; 972 is a multiple of 4). Before xitbcl's
+**version 3**, 1036 bytes of data (1056 with the header; the file buffer is
+1536 bytes, checked at build time; 1036 is a multiple of 4). Of the jobs'
+block at its end, 972..1035, only what is in use is written: the file ends
+after the last 4-byte line that is not all 0, and with none in use it is
+beta.2 to beta.4's 972 (992 with the header), which reads the block 0 (see
+"Going back" below). Before xitbcl's
 bytes 940..971 (dTX, SPLIT, Busy Lockout, D-STAR's TX message) it wrote
 888 (908 with the header): such a file reads them 0, all OFF and no
 message; nor the tone squelch's 888..895 (branch ctcss, whose own
@@ -60,6 +64,22 @@ version 3: files of 864 or more read whole up to their own size, the rest 0.
 | 939..939 | the first-run setup wizard seen (`setup_done`, app/setup_wiz.h; SET > Setup Wizard): exactly `SETUP_DONE_SAVED` 0x5A seen (finished, skipped or left), anything else shows it once at the next start. Taken from the END of the free range so 900.. stay free. Only opens a page: never turns transmit on, changes the power or widens the band plan | setup-wizard (2026-12-24) | 0: not seen, so every older file shows the wizard once (`test_settings` `test_setup_done_byte`) |
 | 940..951 | dTX / XIT 940 (`dtx_on`, drivers/txfreq.h: exactly `TXF_SAVED_ON` 0x5A ON, anything else OFF; the RIT/dTX offset itself is not saved), SPLIT 941 (`split_on`, the same rule), padding 942..943, SPLIT's TX frequency 944..947 (`split_hz`, Hz; 0 or over 470 MHz not set; read only with SPLIT ON, and SPLIT turned on starts it at the shown frequency unless it is in the same band), SET > Function > Busy Lockout 948 (`bcl_on`, drivers/tx_guard.h: exactly `TXG_BCL_SAVED_ON` 0x5A ON; only refuses), padding 949..951 | xitbcl (2026-12-23, issues #119 and #121) | 0: dTX, SPLIT and Busy Lockout OFF, no split frequency (`test_settings` `test_xitbcl_bytes`) |
 | 952..971 | SET > DV My Station > TX Message 952..971 (`dstar_tx_msg`: D-STAR's 20-character slow-data message, printable ASCII, NUL or space padded, not NUL-ended when full) | xitbcl (2026-12-23, issue #123) | 0: no message (the slow data carries the header only, as before) |
+| 972..975 | kept for job 01 of docs/cloud/RC1_JOBS.md (`pad_j01`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 976..979 | kept for job 02 of docs/cloud/RC1_JOBS.md (`pad_j02`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 980..983 | kept for job 03 of docs/cloud/RC1_JOBS.md (`pad_j03`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 984..987 | kept for job 04 of docs/cloud/RC1_JOBS.md (`pad_j04`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 988..991 | kept for job 05 of docs/cloud/RC1_JOBS.md (`pad_j05`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 992..995 | kept for job 06 of docs/cloud/RC1_JOBS.md (`pad_j06`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 996..999 | kept for job 07 of docs/cloud/RC1_JOBS.md (`pad_j07`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1000..1003 | kept for job 08 of docs/cloud/RC1_JOBS.md (`pad_j08`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1004..1007 | kept for job 09 of docs/cloud/RC1_JOBS.md (`pad_j09`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1008..1011 | kept for job 10 of docs/cloud/RC1_JOBS.md (`pad_j10`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1012..1015 | kept for job 11 of docs/cloud/RC1_JOBS.md (`pad_j11`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1016..1019 | kept for job 12 of docs/cloud/RC1_JOBS.md (`pad_j12`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1020..1023 | kept for job 13 of docs/cloud/RC1_JOBS.md (`pad_j13`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1024..1027 | kept for job 14 of docs/cloud/RC1_JOBS.md (`pad_j14`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1028..1031 | kept for job 15 of docs/cloud/RC1_JOBS.md (`pad_j15`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
+| 1032..1035 | kept for job 16 of docs/cloud/RC1_JOBS.md (`pad_j16`): its fields replace this line, together 4 bytes; saved as 0, a damaged value harmless | b4-stockrest (2026-12-26) | 0 (`test_settings` `test_job_block`) |
 
 
 **Merge order for the bytes after 863 (2026-12-22):** rx800-fix keeps its
@@ -224,6 +244,20 @@ plan whatever the byte says.
   same, so going back to int16 keeps its settings (the int17-only ones are
   lost). Builds whose buffer was 512 bytes refuse it (too big) and start
   on their defaults, Transmit OFF.
+
+**Going back** from a build with the jobs' block: beta.0 to beta.4 have a
+1024-byte buffer and refuse a longer file (over 1004 bytes of data).
+
+- Nothing of the block in use, or only lines 01 to 08: they read the file
+  as before and, except beta.0, save the newer bytes back.
+- A line from 09 on in use (not 0): both files are refused, so the older
+  build starts on its defaults, Transmit OFF, and its saves replace the
+  files. Before going back, put those settings on their defaults, or keep a
+  copy of SETTINGS.BIN on the PC. Card apps built before this block do the
+  same: the apps of one release go together.
+
+Each job says in its own row what its line holds and that 0 is its default.
+942..943 and 930..931 stay free.
 
 Tests: `src/tests/test_settings.c` (every offset and the size;
 `test_pskrep_byte`: int17's 860-byte version 3 file, a full-size file of

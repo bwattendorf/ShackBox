@@ -756,6 +756,27 @@ struct settings {
      * NUL padded, not NUL-ended when all 20 are used; all 0 (every
      * shorter file, a reset): none sent */
     char dstar_tx_msg[20];
+    /* 972..1035 kept for the jobs of docs/cloud/RC1_JOBS.md, 4 bytes each,
+     * so that no two branches take the same: job NN's fields replace its
+     * own line, together 4 bytes, and no other. 0 (every file before it, a
+     * reset) must be the default, and any value harmless. The file ends
+     * after the last line in use (settings.c file_size) */
+    uint8_t pad_j01[4];                   /* 972..975: job 01 */
+    uint8_t pad_j02[4];                   /* 976..979: job 02 */
+    uint8_t pad_j03[4];                   /* 980..983: job 03 */
+    uint8_t pad_j04[4];                   /* 984..987: job 04 */
+    uint8_t pad_j05[4];                   /* 988..991: job 05 */
+    uint8_t pad_j06[4];                   /* 992..995: job 06 */
+    uint8_t pad_j07[4];                   /* 996..999: job 07 */
+    uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
+    uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
+    uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
+    uint8_t pad_j11[4];                   /* 1012..1015: job 11 */
+    uint8_t pad_j12[4];                   /* 1016..1019: job 12 */
+    uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
+    uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
+    uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
+    uint8_t pad_j16[4];                   /* 1032..1035: job 16 */
 };
 
 
