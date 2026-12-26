@@ -49,6 +49,9 @@ pub enum PwState {
 /// Caller-lent working memory for opening a `.p12`. About 12 kB.
 pub struct Scratch {
     work: [u8; 8192],
+    /// a decrypted SafeContents while its bags are read (one may be the
+    /// key): here, not on the caller's stack, which is 32 kB on the radio
+    bags: [u8; 8192],
     cert: [u8; 4096],
     cert_len: usize,
     key_der: [u8; 4096],
@@ -65,6 +68,7 @@ impl Scratch {
     pub const fn new() -> Self {
         Scratch {
             work: [0u8; 8192],
+            bags: [0u8; 8192],
             cert: [0u8; 4096],
             cert_len: 0,
             key_der: [0u8; 4096],
@@ -77,6 +81,7 @@ impl Scratch {
     /// caller that sealed `Opened::key_der` wipes it here (B5.7).
     pub fn wipe(&mut self) {
         self.work.fill(0);
+        self.bags.fill(0);
         self.cert.fill(0);
         self.cert_len = 0;
         self.key_der.fill(0);
@@ -292,6 +297,15 @@ pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result
     })
 }
 
+/// `from` at the start of `to`; an error if there is none, or no room.
+fn keep(to: &mut [u8], from: Option<&[u8]>) -> Result<()> {
+    let from = from.ok_or(Error::BadInput)?;
+    to.get_mut(..from.len())
+        .ok_or(Error::BadInput)?
+        .copy_from_slice(from);
+    Ok(())
+}
+
 fn collect_key(
     safe: &mut Reader,
     password: &[u8],
@@ -304,21 +318,26 @@ fn collect_key(
         if der::oid_is(oid, OID_DATA) {
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
             let contents = c0.octet()?;
-            find_key_in_safecontents(contents, password, scratch, out)?;
+            find_key_in_safecontents(
+                contents,
+                password,
+                &mut scratch.work,
+                &mut scratch.key_der,
+                &mut scratch.key_der_len,
+                out,
+            )?;
         } else if der::oid_is(oid, OID_ENCRYPTED) {
             // EncryptedData holding SafeContents; decrypt then scan. Parse
             // from a copy so `scratch` is free for the inner decryption.
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
-            let plain_len = decrypt_encrypted_data(&mut c0, password, scratch)?;
-            let mut tmp = [0u8; 8192];
-            {
-                let t = tmp.get_mut(..plain_len).ok_or(Error::BadInput)?;
-                t.copy_from_slice(scratch.work.get(..plain_len).ok_or(Error::BadInput)?);
-            }
+            let n = decrypt_encrypted_data(&mut c0, password, &mut scratch.work)?;
+            keep(&mut scratch.bags, scratch.work.get(..n))?;
             find_key_in_safecontents(
-                tmp.get(..plain_len).ok_or(Error::BadInput)?,
+                scratch.bags.get(..n).ok_or(Error::BadInput)?,
                 password,
-                scratch,
+                &mut scratch.work,
+                &mut scratch.key_der,
+                &mut scratch.key_der_len,
                 out,
             )?;
         }
@@ -332,7 +351,9 @@ fn collect_key(
 fn find_key_in_safecontents(
     contents: &[u8],
     password: &[u8],
-    scratch: &mut Scratch,
+    work: &mut [u8],
+    key_der: &mut [u8],
+    key_der_len: &mut usize,
     out: &mut Option<RsaPrivate>,
 ) -> Result<()> {
     let mut bags = Reader::new(contents).seq()?; // SEQUENCE OF SafeBag
@@ -345,36 +366,21 @@ fn find_key_in_safecontents(
             let mut epki = val.seq()?;
             let algid = epki.expect(der::TAG_SEQUENCE)?;
             let ct = epki.octet()?;
-            let plen = pbes2_decrypt(algid, password, ct, scratch)?;
-            let mut tmp = [0u8; 4096];
-            let t = tmp.get_mut(..plen).ok_or(Error::BadInput)?;
-            t.copy_from_slice(scratch.work.get(..plen).ok_or(Error::BadInput)?);
-            *out = Some(parse_pkcs8_rsa(t)?);
+            let plen = pbes2_decrypt(algid, password, ct, work)?;
+            let plain = work.get(..plen).ok_or(Error::BadInput)?;
+            *out = Some(parse_pkcs8_rsa(plain)?);
             // keep the plaintext PKCS#8 DER for sealing (Opened::key_der),
-            // then wipe the local copy and the work scratch
-            if let Some(dst) = scratch.key_der.get_mut(..plen) {
-                dst.copy_from_slice(t);
-                scratch.key_der_len = plen;
-            } else {
-                return Err(Error::BadInput);
-            }
-            for b in tmp.iter_mut() {
-                *b = 0;
-            }
-            for b in scratch.work.iter_mut() {
-                *b = 0;
-            }
+            // then wipe the work buffer
+            keep(key_der, Some(plain))?;
+            *key_der_len = plen;
+            work.fill(0);
             return Ok(());
         } else if der::oid_is(bid, OID_KEY_BAG) {
             // Unencrypted PKCS#8.
             let pk = val.rest();
             *out = Some(parse_pkcs8_rsa(pk)?);
-            if let Some(dst) = scratch.key_der.get_mut(..pk.len()) {
-                dst.copy_from_slice(pk);
-                scratch.key_der_len = pk.len();
-            } else {
-                return Err(Error::BadInput);
-            }
+            keep(key_der, Some(pk))?;
+            *key_der_len = pk.len();
             return Ok(());
         }
         // skip bagAttributes (SET) if present
@@ -392,16 +398,14 @@ fn collect_cert(safe: &mut Reader, password: &[u8], scratch: &mut Scratch) -> Re
         if der::oid_is(oid, OID_DATA) {
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
             let contents = c0.octet()?;
-            if find_cert_in_safecontents(contents, scratch)? {
+            if find_cert_in_safecontents(contents, &mut scratch.cert, &mut scratch.cert_len)? {
                 return Ok(());
             }
         } else if der::oid_is(oid, OID_ENCRYPTED) {
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
-            let plen = decrypt_encrypted_data(&mut c0, password, scratch)?;
-            let mut tmp = [0u8; 8192];
-            let t = tmp.get_mut(..plen).ok_or(Error::BadInput)?;
-            t.copy_from_slice(scratch.work.get(..plen).ok_or(Error::BadInput)?);
-            if find_cert_in_safecontents(t, scratch)? {
+            let n = decrypt_encrypted_data(&mut c0, password, &mut scratch.work)?;
+            let bags = scratch.work.get(..n).ok_or(Error::BadInput)?;
+            if find_cert_in_safecontents(bags, &mut scratch.cert, &mut scratch.cert_len)? {
                 return Ok(());
             }
         }
@@ -409,8 +413,12 @@ fn collect_cert(safe: &mut Reader, password: &[u8], scratch: &mut Scratch) -> Re
     Err(Error::BadInput)
 }
 
-/// Returns true and fills scratch.cert if a cert bag is found.
-fn find_cert_in_safecontents(contents: &[u8], scratch: &mut Scratch) -> Result<bool> {
+/// Returns true and fills `cert_out` if a cert bag is found.
+fn find_cert_in_safecontents(
+    contents: &[u8],
+    cert_out: &mut [u8],
+    cert_len: &mut usize,
+) -> Result<bool> {
     let mut bags = Reader::new(contents).seq()?;
     while !bags.is_empty() {
         let mut bag = bags.seq()?;
@@ -425,28 +433,17 @@ fn find_cert_in_safecontents(contents: &[u8], scratch: &mut Scratch) -> Result<b
             }
             let mut c0 = cb.explicit(der::TAG_CTX0)?;
             let cert = c0.octet()?;
-            if cert.len() > scratch.cert.len() {
-                return Err(Error::BadInput);
-            }
-            scratch
-                .cert
-                .get_mut(..cert.len())
-                .ok_or(Error::BadInput)?
-                .copy_from_slice(cert);
-            scratch.cert_len = cert.len();
+            keep(cert_out, Some(cert))?;
+            *cert_len = cert.len();
             return Ok(true);
         }
     }
     Ok(false)
 }
 
-/// Decrypt an EncryptedData `[0]`-wrapped content into scratch.work;
+/// Decrypt an EncryptedData `[0]`-wrapped content into `work`;
 /// returns the plaintext length.
-fn decrypt_encrypted_data(
-    c0: &mut Reader,
-    password: &[u8],
-    scratch: &mut Scratch,
-) -> Result<usize> {
+fn decrypt_encrypted_data(c0: &mut Reader, password: &[u8], work: &mut [u8]) -> Result<usize> {
     // content is an OCTET STRING wrapping the EncryptedData DER, OR the
     // EncryptedData SEQUENCE directly. OpenSSL wraps it in an OCTET STRING
     // only for the outer authSafe; here the [0] holds the EncryptedData
@@ -461,12 +458,12 @@ fn decrypt_encrypted_data(
     let algid = eci.expect(der::TAG_SEQUENCE)?;
     // [0] IMPLICIT encryptedContent (primitive context tag 0x80).
     let ct = eci.expect(0x80)?;
-    pbes2_decrypt(algid, password, ct, scratch)
+    pbes2_decrypt(algid, password, ct, work)
 }
 
-/// PBES2 decrypt `ct` with `password` (raw) into scratch.work; the
+/// PBES2 decrypt `ct` with `password` (raw) into `work`; the
 /// algorithm identifier is the DER content of the AlgId SEQUENCE.
-fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], scratch: &mut Scratch) -> Result<usize> {
+fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], work: &mut [u8]) -> Result<usize> {
     let mut a = Reader::new(algid);
     let oid = a.oid()?;
     if !der::oid_is(oid, OID_PBES2) {
@@ -528,10 +525,10 @@ fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], scratch: &mut Scratch
     let mut ivb = [0u8; 16];
     ivb.copy_from_slice(iv);
 
-    if ct.is_empty() || ct.len() > scratch.work.len() || !ct.len().is_multiple_of(16) {
+    if ct.is_empty() || ct.len() > work.len() || !ct.len().is_multiple_of(16) {
         return Err(Error::WrongPassword);
     }
-    let buf = scratch.work.get_mut(..ct.len()).ok_or(Error::BadInput)?;
+    let buf = work.get_mut(..ct.len()).ok_or(Error::BadInput)?;
     buf.copy_from_slice(ct);
     aes::cbc_decrypt(&aeskey, &ivb, buf)?;
     let plen = aes::pkcs7_unpad(buf)?;

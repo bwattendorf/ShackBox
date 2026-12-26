@@ -304,36 +304,19 @@ pub unsafe extern "C" fn sbx_tq8_p12_seal(
     let obuf = unsafe { core::slice::from_raw_parts_mut(out, out_cap as usize) };
 
     let mut scratch = Box::new(tq8::p12::Scratch::new());
-    // keep the plaintext key only on the stack, wiped below
-    let mut keybuf = [0u8; 4096];
-    let klen = {
-        let opened = match tq8::p12::open(p, fpw, &mut scratch) {
-            Ok(o) => o,
-            Err(e) => {
-                scratch.wipe();
-                return e.code();
-            }
-        };
-        let n = opened.key_der.len();
-        match keybuf.get_mut(..n) {
-            Some(dst) => dst.copy_from_slice(opened.key_der),
-            None => {
-                scratch.wipe();
-                return tq8::Error::BadInput.code();
-            }
+    let opened = match tq8::p12::open(p, fpw, &mut scratch) {
+        Ok(o) => o,
+        Err(e) => {
+            scratch.wipe();
+            return e.code();
         }
-        n
     };
-    scratch.wipe(); // the key_der copy in the scratch is now zeroed
     let (secret, _) = Secret::<128>::from_bytes(spw);
-    let r = match keybuf.get(..klen) {
-        Some(k) => match tq8::seal::seal(k, &secret, rounds, &salt, &iv, obuf) {
-            Ok(n) => n as c_int,
-            Err(e) => e.code(),
-        },
-        None => tq8::Error::BadInput.code(),
+    let r = match tq8::seal::seal(opened.key_der, &secret, rounds, &salt, &iv, obuf) {
+        Ok(n) => n as c_int,
+        Err(e) => e.code(),
     };
-    keybuf.fill(0); // wipe the plaintext key from the stack
+    scratch.wipe(); // the plaintext key's only copy
     r
 }
 
