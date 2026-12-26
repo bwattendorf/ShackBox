@@ -47,6 +47,15 @@ static void (*while_waiting)(void);     /* ... and what happens before it does *
 static int rnd_asked;
 
 enum kit_date_src kit_date(struct kit_date *out) { *out = date; return date_src; }
+static int on_usb = 1;                  /* the console's line came by the cable */
+int remote_local(void) { return on_usb; }
+int same_text(const char *a, const char *b) { return !strcmp(a, b); }
+/* logsend_app.c's, of which only its command runs here */
+void kit_wifi_start(void) {}
+void kit_wifi_card(void) {}
+void kit_wifi_leave(void) {}
+void kit_wifi_off(void) {}
+const struct kit_shell kit_page_shell;
 int kit_guard_mic(void) { return mic; }
 int kit_guard_card_in(void) { return card_in; }
 void kit_net_get(struct kit_net *n) { memset(n, 0, sizeof *n); n->on = wifi_on; n->joined = joined; }
@@ -72,7 +81,16 @@ void settings_read(size_t off, void *dst, size_t n)
 }
 void kit_logsend_set(int tag) { CHECK(tag >= 0 && tag < 256); set_flag = (uint8_t)tag; }
 static uint32_t utc_now;
-uint32_t kit_utc(void) { return utc_now; }
+static void (*at_utc)(void);            /* before the next one who asks for the time gets it */
+uint32_t kit_utc(void)
+{
+    void (*fn)(void) = at_utc;
+
+    at_utc = 0;
+    if (fn)
+        fn();
+    return utc_now;
+}
 static uint8_t ram[2 << 20] __attribute__((aligned(32)));      /* the app's RAM: searched with the rest */
 int app_kit_spans(struct app_kit_span *s, int max)
 {
@@ -196,6 +214,7 @@ int ls_job_over(void)
 static int worker_ms = 200, waited;           /* it takes so long; whoever waits for it waited so long */
 static int killed;
 int ls_job_kill(void) { killed++; return 0; }
+int ls_job_dead(void) { return killed != 0; }
 static void worker(void)
 {
     static int at_work;                 /* the others go on while it waits (while_waiting) */
@@ -581,7 +600,7 @@ static void put_log(int n);
 static int sta_there(void);
 static int counts(int waiting, int signed_, int doubt, int taken, int byhand);
 
-/* one the ARRL did not issue: said on CONFIRM, in the list and with it */
+/* one whose issuer does not name the ARRL: said on CONFIRM, in the list and with it */
 static void a_test_one(void)
 {
     static uint8_t b[LOGSEND_P12_MAX] __attribute__((aligned(4)));
@@ -1274,6 +1293,24 @@ static void stops(void)
         again();
     }
 
+    /* touched while the sending is being started, after the last look for it:
+     * put back, not lost */
+    to_send();
+    touch(T(SEND_KEY));
+    hold = 1;
+    type(file_pass, 1);
+    worker();                           /* signed */
+    at_utc = ls_send_stop;
+    hold = 0;
+    turn();
+    turn();
+    CHECK(!at_utc);
+    CHECK_EQ(srv.opened, opened);
+    CHECK(sta_has("|SIGNED|") && !sta_has("SENT"));
+    CHECK(stub_shows(T(E_STOPPED)) && counts(0, 3, 0, 0, 0));
+    old_card();
+    again();
+
     /* given up at its sums, SEND touched again: nothing is signed after all */
     to_send();
     touch(T(SEND_KEY));
@@ -1305,9 +1342,13 @@ static void stops(void)
     /* and with it at work already, a passphrase typed goes nowhere */
     hold = 1;
     CHECK_EQ(ls_job_start(ls_run_link), 0);
+    ls_run_pass("the one at work");
     type(file_pass, 1);
     CHECK_EQ(u.sc, SC_SEND);
-    CHECK(!ls_run_secret());
+    CHECK(stub_shows(T(S_WAIT)));
+    CHECK(ls_run_secret());             /* what the worker is at is not touched */
+    CHECK(left_of("the one at work", 15) != 0);
+    ls_run_wipe();
     check_gone(8070);
     pending = 0;
     hold = 0;
@@ -1472,7 +1513,21 @@ static void sending(void)
         check_gone(8180);
         CHECK(!ls_run_secret());
         CHECK(remote_secret());         /* its heap may have more: no memory is read any more */
+        /* BOOT.BIN is not there, so LOG SEND goes on: it does not promise that
+         * a moment helps, and does not wait for that work once more */
         turn();
+        CHECK(u.built && stub_shows(T(WHY_RESTART)));
+        CHECK(!logsend_ui_busy());
+        t0 = host_rtos_ticks;
+        logsend_ui_forget();
+        CHECK(host_rtos_ticks - t0 < 1000);
+        turn();
+        for (int i = 0; i < 2; i++) {
+            touch(T(SEND_KEY));
+            CHECK_EQ(u.sc, SC_SEND);
+            CHECK(stub_shows(T(WHY_RESTART)) && !stub_shows(T(WHY_BUSY)) && !stub_shows(T(S_WAIT)));
+            CHECK(!keys_open() && !ls_run_secret());
+        }
         worker_ms = 200;
         killed = 0;
         hold = 0;
@@ -1714,7 +1769,7 @@ static void linking(void)
      * words, and no key to a row that is ON already */
     srv.checked = 0;
     mod.err = -468;
-    mod.ca = "go_daddy_root_g2.der";
+    mod.ca = "shackbox_go_daddy_root_g2.der";
     mod.roots.on = mod.roots.there = 1;
     touch(T(KEY_LINK));
     turn();
@@ -1758,6 +1813,22 @@ static void linking(void)
     CHECK_EQ(srv.sent, 0);
     CHECK_EQ(u.sc, SC_SEND);
     CHECK(stub_shows(T(E_LINK)));
+    by_exit();
+    /* on the radio's own cable only: from the network it asks for nothing */
+    opened = srv.opened;
+    for (int usb = 0; usb < 2; usb++) {
+        char w[] = "link", *arg[] = { w };
+
+        on_usb = usb;
+        host_text_clear();
+        CHECK_EQ(app_def.commands[0].run(1, arg), CMD_OK);
+        CHECK_EQ(host_text_has("over USB only"), !usb);
+        turn();
+        turn();
+        CHECK_EQ(srv.opened, opened + usb);
+        CHECK_EQ(u.sc, usb ? SC_SEND : SC_LIST);
+    }
+    CHECK_EQ(srv.sent, 0);
     by_exit();
     /* not while a certificate is being loaded */
     touch(T(KEY_LOAD_NEW));

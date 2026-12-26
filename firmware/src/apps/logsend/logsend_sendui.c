@@ -141,7 +141,7 @@ static void begun(void)
 static int start(int what, void (*work)(void))
 {
     if (ls_job_busy()) {
-        ls_why(T(WHY_BUSY));
+        ls_why(ls_busy_why());
         return -1;
     }
     ls_run_with(kit_utc(), today(), s.on);
@@ -193,10 +193,16 @@ static void say(const char *t, int well)
     s.offer = 0;
 }
 
+/* why a touch does nothing while the worker is busy */
+static const char *wait_why(void)
+{
+    return ls_job_dead() ? ls_busy_why() : T(S_WAIT);
+}
+
 static void on_phrase(const char *text)
 {
     if (ls_job_busy()) {                /* the worker's: not written while it is at work */
-        say(T(S_WAIT), 0);
+        say(wait_why(), 0);
         ls_go(SC_SEND);
         return;
     }
@@ -243,7 +249,7 @@ static void on_send(lv_event_t *e)
     (void)e;
     begun();
     if (ls_job_busy())
-        say(T(S_WAIT), 0);
+        say(wait_why(), 0);
     else if (!s.on)
         say(T(S_OFF), 0);
     else if (v->state == LSV_NO_LOG && !v->signed_files && !v->due)
@@ -274,7 +280,7 @@ static void on_sign(lv_event_t *e)
     (void)e;
     begun();
     if (ls_job_busy())
-        say(T(S_WAIT), 0);
+        say(wait_why(), 0);
     else if (v->state == LSV_NO_LOG)
         ;
     else if (v->state != LSV_READY)
@@ -331,6 +337,9 @@ static const char *end_text(const struct ls_end *r)
     case LSE_CHANGED:
         lv_snprintf(b, sizeof b, T(E_CHANGED), r->file);
         return b;
+    case LSE_TEST_FILE:
+        lv_snprintf(b, sizeof b, T(E_TEST_FILE), r->file);
+        return b;
     case LSE_TEST: {
         char dir[40];
 
@@ -379,7 +388,7 @@ static void say_end(const struct ls_end *r)
     say(end_text(r), r->why == LSE_DONE || r->why == LSE_SIGNED || r->why == LSE_MARKED || r->why == LSE_ANEW ||
         r->why == LSE_LINK);
     s.offer = r->link.why >= LSL_ROOT && r->link.why <= LSL_SIGNER && r->link.roots == LSR_OFF;
-    if (!r->file[0] || r->why == LSE_GONE || r->why == LSE_CHANGED || r->why == LSE_TEST)
+    if (!r->file[0] || r->why == LSE_GONE || r->why == LSE_CHANGED || r->why == LSE_TEST || r->why == LSE_TEST_FILE)
         return;
     sdp_path(SDP_LOGS, SDP_AT_WRITE, dir, sizeof dir);
     n = (int)strlen(s.said);
@@ -430,7 +439,7 @@ void ls_send_link(void)
     begun();
     kit_net_get(&net);
     if (ls_job_busy())
-        say(T(S_WAIT), 0);
+        say(wait_why(), 0);
     else if (!net.on || !net.joined)
         say(T(L_NEED_WIFI), 0);
     else if (!kit_utc())

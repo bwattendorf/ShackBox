@@ -7,6 +7,7 @@
 #include <ucontext.h>
 #include "host.h"
 #include "FreeRTOS.h"
+#include "lib.h"
 
 typedef void *TaskHandle_t;
 typedef uint32_t StackType_t;
@@ -101,8 +102,27 @@ static __attribute__((no_sanitize("address"))) int left(void)
     return n;
 }
 
-static int asked, done_;
-static void on_card(void *arg) { asked++; CHECK(*(int *)arg == 7); }
+static int asked, done_, scratch, killing;
+int sbx_tq8_scratch_wipe(void)          /* the opened .p12's memory (crates/shackbox-ffi/tests/tq8_scratch.rs) */
+{
+    CHECK(suspended);                   /* the worker does not write to it any more */
+    return scratch++ ? 0 : 25000;
+}
+static void on_card(void *arg)
+{
+    asked++;
+    if (killing) {                      /* the card is at work for it: its stack is needed yet */
+        uint32_t t0 = host_rtos_ticks;
+
+        killing = 0;
+        CHECK_EQ(ls_job_kill(), -1);
+        CHECK(host_rtos_ticks - t0 >= 900 && host_rtos_ticks - t0 < 1500);
+        CHECK_EQ(scratch, 1);
+        CHECK(suspended && ls_job_dead());
+        CHECK(left() > 100);
+    }
+    CHECK(*(int *)arg == 7);
+}
 static void __attribute__((noinline)) deep(int wait)
 {
     volatile char b[LS_JOB_STACK * 4 - 4096];
@@ -117,10 +137,35 @@ static void __attribute__((noinline)) deep(int wait)
 static void work_(void) { deep(0); }
 static void work_and_wait(void) { deep(1); }
 
-int main(void)
+static void started(void)               /* the radio started anew */
 {
+    free(stack);
+    memset(card, 0, sizeof card);
+    job = 0;
+    card_task = 0;
+    over = dead = suspended = scratch = given = 0;
     ls_job_init();
     run();
+}
+
+int main(void)
+{
+    /* ended by force while the card is at work for it: -1, and nothing taken
+     * from under the card's hands; once that is done, all of it */
+    started();
+    CHECK_EQ(ls_job_start(work_and_wait), 0);
+    run();
+    CHECK(left() > 100);
+    killing = 1;
+    ls_card_poll();
+    CHECK(!killing);
+    CHECK_EQ(asked, 1);
+    CHECK_EQ(ls_job_kill(), 0);
+    CHECK_EQ(left(), 0);
+    CHECK(ls_job_busy() && ls_job_dead());
+    asked = done_ = told = 0;
+
+    started();
     CHECK(!ls_job_busy() && !ls_job_over());
 
     CHECK_EQ(ls_job_start(work_), 0);
@@ -158,12 +203,13 @@ int main(void)
 
     /* ended by force there: nothing left, never asked again, busy for good */
     CHECK_EQ(ls_job_kill(), 0);         /* none at work: nothing */
-    CHECK(!suspended);
+    CHECK(!suspended && !ls_job_dead() && !scratch);
     CHECK_EQ(ls_job_start(work_and_wait), 0);
     run();
     CHECK(left() > 100);
     CHECK_EQ(ls_job_kill(), 0);
-    CHECK(suspended);
+    CHECK(suspended && ls_job_dead());
+    CHECK_EQ(scratch, 1);
     CHECK_EQ(left(), 0);
     ls_card_poll();
     CHECK_EQ(asked, 2);

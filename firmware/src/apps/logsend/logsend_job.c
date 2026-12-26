@@ -5,6 +5,7 @@
 #include "app_kit.h"
 #include "log.h"
 #include "logsend_job.h"
+#include "shackbox_tq8.h"
 
 #if SIM
 static int over;
@@ -12,6 +13,7 @@ static int over;
 void ls_job_init(void) { }
 int ls_job_busy(void) { return 0; }
 int ls_job_kill(void) { return 0; }
+int ls_job_dead(void) { return 0; }
 
 int ls_job_start(void (*work)(void))
 {
@@ -31,7 +33,7 @@ void ls_card_turn(void) { }
 
 #else
 static void (*volatile job)(void);
-static volatile int over;
+static volatile int over, dead;
 static TaskHandle_t task, card_task;
 static uint8_t *stack_top;              /* the worker's: from its first frame down */
 
@@ -111,6 +113,8 @@ int ls_job_kill(void)
     if (!job || !stack_top)
         return 0;
     vTaskSuspend(task);
+    dead = 1;
+    sbx_tq8_scratch_wipe();
     taskENTER_CRITICAL();
     if (card[1].st == ASKED)
         card[1].st = IDLE;              /* not begun: it will not be */
@@ -125,6 +129,11 @@ int ls_job_kill(void)
     for (volatile uint8_t *p = stack_top - (LS_JOB_STACK * 4 - 512); p < stack_top; p++)
         *p = (uint8_t)FILL;
     return 0;
+}
+
+int ls_job_dead(void)
+{
+    return dead;
 }
 
 int ls_on_card(void (*fn)(void *arg), void *arg)

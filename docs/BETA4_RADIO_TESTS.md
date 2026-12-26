@@ -504,6 +504,9 @@ is never sent and asks for no passphrase; SIGN TO CARD makes `X......A.TQ8`,
 and the counts stay as they were. Then REMOVE it and load `q0xyz_form.p12`
 (the same password; made up too, but its issuer's names read as the ARRL's).
 **With that one never have both switches ON on a network with internet.**
+Before you remove the TEST certificate, once: on a PC change `ARRL 0` to
+`ARRL 1` in `C0.CRT` (`\SHACKBOX\CONFIG\TQ8`). The list must say "damaged" and
+SEND must find no certificate for the contacts. Change it back.
 
 13. The first SEND shows what is sent and to whom; both switches are OFF, and
     SEND with them OFF says so. SET > reset the settings: OFF again with the

@@ -24,10 +24,11 @@ int ls_job_busy(void);                  /* any task: 1 while one is at work */
 /* the gui task: 1 once, when the one started is over */
 int ls_job_over(void);
 /* any other task, when the app ends and one is still at work: it never runs
- * again, what was on its stack is overwritten, and ls_job_busy() stays 1
- * until the radio starts anew. What it had taken from the heap (the opened
- * .p12) is not reached. 0; -1 the card is at work for it: its stack left */
+ * again, what was on its stack and in the opened .p12's memory on the heap
+ * (which stays taken) is overwritten, and ls_job_busy() stays 1 until the
+ * radio starts anew. 0; -1 the card is at work for it: its stack left */
 int ls_job_kill(void);
+int ls_job_dead(void);                  /* any task: 1 after that */
 
 /* the gui task or the worker, each its own one at a time: @fn(@arg) done
  * by the remote task, and waited for. 0, or -1 when that task did not come round to it in LS_CARD_MS (then it is not

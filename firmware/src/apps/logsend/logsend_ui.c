@@ -67,6 +67,7 @@ static struct {
     int sc;
     volatile int built;
     struct cert_io io;                  /* the remote task's: ls_on_card() */
+    int dead_said;                      /* the screen is drawn since the worker was ended by force */
     const char *why, *why_now;          /* ls_why(): for the next screen, and this one's */
 
     /* the list: a few small files, read whole on entry */
@@ -197,6 +198,11 @@ int ls_why_line(int y, int w)
     return u.why_now ? ls_para(4, y, w, &ui_font_semi_12, UI_AMBER, u.why_now) : y;
 }
 
+const char *ls_busy_why(void)
+{
+    return ls_job_dead() ? T(WHY_RESTART) : T(WHY_BUSY);
+}
+
 static void return_key(void (*on)(lv_event_t *))
 {
     lv_obj_t *k = ui_box(u.root, KEY_X, UI_PAGE_RETURN_Y, KEY_W, UI_POPUP_RETURN_H);
@@ -287,7 +293,7 @@ static void card_list(void *arg)
 {
     (void)arg;
     cert_store_tidy(&u.io);             /* a removal the power cut is finished first */
-    u.n = cert_store_list(&u.io, u.recs, u.used, &u.list_err);
+    u.n = logsend_certs(&u.io, u.recs, u.used, 0, &u.list_err);
 }
 
 static void read_list(void)
@@ -547,7 +553,7 @@ static void on_web_go_on(lv_event_t *e)
 
     (void)e;
     if (ls_job_busy()) {
-        ls_why(T(WHY_BUSY));
+        ls_why(ls_busy_why());
         ls_again();
         return;
     }
@@ -685,14 +691,14 @@ static void work(int job)
     go(SC_WORK);
     if (ls_job_start(fn[job])) {        /* can not be: every way here asks first */
         u.sums = 0;
-        abandon(T(WHY_BUSY));
+        abandon(ls_busy_why());
     }
 }
 
 int ls_work(void (*work_)(void))
 {
     if (ls_job_busy()) {
-        ls_why(T(WHY_BUSY));
+        ls_why(ls_busy_why());
         return -1;
     }
     u.job = JOB_SEND;
@@ -911,7 +917,7 @@ static void on_file(lv_event_t *e)
     if (i < 0 || i >= u.n_files)
         return;
     if (ls_job_busy()) {                /* one given up is still at its sums */
-        ls_why(T(WHY_BUSY));
+        ls_why(ls_busy_why());
         ls_again();
         return;
     }
@@ -1287,8 +1293,9 @@ static void build_done(void)
 static void rebuild(void)
 {
     lv_obj_clean(u.root);
-    u.why_now = u.why;
+    u.why_now = ls_job_dead() ? T(WHY_RESTART) : u.why;     /* (BOOT.BIN could not be loaded after it) */
     u.why = 0;
+    u.dead_said = ls_job_dead();
     switch (u.sc) {
     case SC_LIST:     build_list();     break;
     case SC_DETAIL:   build_detail();   break;
@@ -1383,6 +1390,10 @@ void logsend_ui_update(void)
         job_over();
         return;
     }
+    if (ls_job_dead() && !u.dead_said) {
+        ls_again();
+        return;
+    }
     if ((u.sc == SC_LIST || u.sc == SC_SEND) && !ls_job_busy() && !keys_open() && ls_send_link_asked()) {
         ls_send_link();
         return;
@@ -1448,7 +1459,7 @@ void logsend_ui_card_poll(void)
 
 int logsend_ui_busy(void)
 {
-    return ls_job_busy() && (u.sums || ls_run_secret());
+    return ls_job_busy() && !ls_job_dead() && (u.sums || ls_run_secret());
 }
 
 /* any task: a password or a key is here, or may be: the console's "md"
@@ -1491,7 +1502,7 @@ void logsend_ui_forget(void)
         u.cancel = 1;
     ls_send_stop();
 #if !SIM
-    for (uint32_t t0 = now_ms(); at_secrets() && now_ms() - t0 < FORGET_MS;) {
+    for (uint32_t t0 = now_ms(); at_secrets() && !ls_job_dead() && now_ms() - t0 < FORGET_MS;) {
         ls_card_turn();
         vTaskDelay(pdMS_TO_TICKS(5));
     }
@@ -1586,7 +1597,7 @@ void logsend_ui_status(char *out, int size)
     int used[CERT_SLOTS], e = 0, n;
 
     cert_store_card_io(&io);
-    n = cert_store_list(&io, recs, used, &e);
+    n = logsend_certs(&io, recs, used, 0, &e);
     if (n < 0)
         lv_snprintf(out, (uint32_t)size, "LOG SEND: the card could not be read");
     else

@@ -834,6 +834,8 @@ enum str_id {
     STR_WLAN_ROOTS_KEY,
     STR_WLAN_ROOTS_THERE,
     STR_WLAN_ROOTS_REFUSED,
+    STR_WLAN_ROOTS_GAVE_UP,
+    STR_WLAN_ROOTS_AGAIN,
     STR_WLAN_ROOTS_WAIT,
     STR_WLAN_ROOTS_WHAT,
     STR_LOG_LOG_NOTHING_TO_CLEAR,
@@ -3285,6 +3287,7 @@ enum str_id {
     STR_LOGSEND_E_DAY,
     STR_LOGSEND_E_GONE,
     STR_LOGSEND_E_CHANGED,
+    STR_LOGSEND_E_TEST_FILE,
     STR_LOGSEND_E_CARD,
     STR_LOGSEND_E_SIGNED,
     STR_LOGSEND_E_TEST,
@@ -3658,6 +3661,7 @@ enum str_id {
     STR_LOGSEND_WHY_WEB_LATE,
     STR_LOGSEND_WHY_READ,
     STR_LOGSEND_WHY_BUSY,
+    STR_LOGSEND_WHY_RESTART,
     STR_LOGSEND_WHY_PASSWORD,
     STR_LOGSEND_WHY_NOT_KEYS,
     STR_LOGSEND_WHY_PHRASE_SHORT,
@@ -3688,7 +3692,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2455
+#define STR_N_BASE 2457
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -4520,6 +4524,8 @@ enum str_id {
 #define STR_WLAN_ROOTS_KEY_EN "CHANGE"
 #define STR_WLAN_ROOTS_THERE_EN "ON, %d of %d in the chip"
 #define STR_WLAN_ROOTS_REFUSED_EN "ON, not taken by the chip (%d)"
+#define STR_WLAN_ROOTS_GAVE_UP_EN "ON, given up after 3 tries (%d)"
+#define STR_WLAN_ROOTS_AGAIN_EN "Not all could be written. Tried again after OFF and ON here, or once the radio was off."
 #define STR_WLAN_ROOTS_WAIT_EN "ON, once WLAN is on"
 #define STR_WLAN_ROOTS_WHAT_EN "ON writes six public root certificates (6 kB) to the Wi-Fi chip's own storage, once, so it can check that a server is the real one: for LOG SEND and the Winlink gateway list. No check is turned off. OFF: none is used; those written stay there."
 #define STR_LOG_LOG_NOTHING_TO_CLEAR_EN "Log: nothing to clear"
@@ -6955,7 +6961,7 @@ enum str_id {
 #define STR_LOGSEND_NOTHING_EN "Nothing waiting. Log some contacts first."
 #define STR_LOGSEND_S_WAIT_EN "The log is still being read. Touch SEND again in a moment."
 #define STR_LOGSEND_S_OFF_EN "Not sent: switch Sending and LoTW ON first."
-#define STR_LOGSEND_S_TEST_EN "TEST certificate, not issued by the ARRL: SIGN TO CARD only. It is never sent."
+#define STR_LOGSEND_S_TEST_EN "TEST certificate (its issuer does not name the ARRL): SIGN TO CARD only. It is never sent."
 #define STR_LOGSEND_S_NO_LOOK_EN "Not sent: the log could not be read."
 #define STR_LOGSEND_S_LATER_EN "A file had no answer. It may go again an hour after it was sent; HELD has TRY AGAIN."
 #define STR_LOGSEND_S_NO_TIME_EN "Not now: the radio does not know the time. Let the GPS find it."
@@ -6971,6 +6977,7 @@ enum str_id {
 #define STR_LOGSEND_E_DAY_EN "Too many files today. Go on tomorrow."
 #define STR_LOGSEND_E_GONE_EN "%s is not on the card any more. Touch FILES: MARK AS SENT if you uploaded it yourself, else SIGN ANEW."
 #define STR_LOGSEND_E_CHANGED_EN "%s on the card is not the file that this radio signed, so it was not sent. Delete it from the card, then FILES, SIGN ANEW."
+#define STR_LOGSEND_E_TEST_FILE_EN "%s was signed with a TEST certificate, so it was not sent. Delete it from the card, then FILES, SIGN ANEW."
 #define STR_LOGSEND_E_CARD_EN "The card could not be read or written."
 #define STR_LOGSEND_E_SIGNED_EN "%d contacts signed, not sent."
 #define STR_LOGSEND_E_TEST_EN "%d contacts signed with a TEST certificate, to look at: %s\\%s\\%s on the card. It is never sent, and the contacts still wait."
@@ -7245,9 +7252,9 @@ enum str_id {
 #define STR_LOGSEND_F_SERIAL_EN "Serial"
 #define STR_LOGSEND_F_LOCATION_EN "Location"
 #define STR_LOGSEND_ISSUER_ARRL_EN "ARRL Logbook of the World"
-#define STR_LOGSEND_ISSUER_OTHER_EN "not the ARRL (a test certificate)"
-#define STR_LOGSEND_TEST_CERT_EN "TEST certificate: the ARRL did not issue it. What is signed with it stays on the card and is never sent."
-#define STR_LOGSEND_DAMAGED_EN "This certificate's record on the card can not be read. Its key is there, but nothing can be signed with it. Remove it, and load the certificate again."
+#define STR_LOGSEND_ISSUER_OTHER_EN "does not name the ARRL (a test certificate)"
+#define STR_LOGSEND_TEST_CERT_EN "TEST certificate: one whose issuer does not name the ARRL. What is signed with it stays on the card and is never sent."
+#define STR_LOGSEND_DAMAGED_EN "This certificate's record on the card can not be read, or does not fit the certificate. Nothing can be signed with it. Remove it, and load the certificate again."
 #define STR_LOGSEND_EXPIRED_EN "Ended on %s: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_RENEW_EN "%ld days left: renew it in TQSL, then load the new .p12."
 #define STR_LOGSEND_REMOVE_HINT_EN "REMOVE overwrites the sealed key and deletes it from the card."
@@ -7344,6 +7351,7 @@ enum str_id {
 #define STR_LOGSEND_WHY_WEB_LATE_EN "The 5 minutes are over. Open it again when you are ready."
 #define STR_LOGSEND_WHY_READ_EN "That file could not be read."
 #define STR_LOGSEND_WHY_BUSY_EN "The last work is not over yet: try again in a moment."
+#define STR_LOGSEND_WHY_RESTART_EN "The last work had to be ended by force. Restart the radio to go on here."
 #define STR_LOGSEND_WHY_PASSWORD_EN "Wrong password, or the file is damaged. Try again."
 #define STR_LOGSEND_WHY_NOT_KEYS_EN "Not loaded: no certificate in this file belongs to its private key. Save it from TQSL again."
 #define STR_LOGSEND_WHY_PHRASE_SHORT_EN "12 characters or more, please."
@@ -8200,6 +8208,8 @@ static const char *const lang_key_names[STR_N] = {
     "WLAN_ROOTS_KEY",
     "WLAN_ROOTS_THERE",
     "WLAN_ROOTS_REFUSED",
+    "WLAN_ROOTS_GAVE_UP",
+    "WLAN_ROOTS_AGAIN",
     "WLAN_ROOTS_WAIT",
     "WLAN_ROOTS_WHAT",
     "LOG_LOG_NOTHING_TO_CLEAR",
@@ -10651,6 +10661,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_E_DAY",
     "LOGSEND_E_GONE",
     "LOGSEND_E_CHANGED",
+    "LOGSEND_E_TEST_FILE",
     "LOGSEND_E_CARD",
     "LOGSEND_E_SIGNED",
     "LOGSEND_E_TEST",
@@ -11024,6 +11035,7 @@ static const char *const lang_key_names[STR_N] = {
     "LOGSEND_WHY_WEB_LATE",
     "LOGSEND_WHY_READ",
     "LOGSEND_WHY_BUSY",
+    "LOGSEND_WHY_RESTART",
     "LOGSEND_WHY_PASSWORD",
     "LOGSEND_WHY_NOT_KEYS",
     "LOGSEND_WHY_PHRASE_SHORT",

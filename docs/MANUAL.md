@@ -1269,7 +1269,9 @@ MAC Address and the Console's port. A change is written back to
 certificates (6 kB) to the Wi-Fi chip's own storage, once, so that the chip can
 check that a server is the real one. They are used for LOG SEND and for the
 Winlink gateway list, and turn no check off. The row then says how many are in
-the chip, or the number of the chip's error if it did not take them. OFF: none
+the chip, or the number of the chip's error if it did not take them. If the
+chip does not keep them, the radio stops writing after three tries; touch OFF
+and then ON, or switch the radio off and on, to let it try again. OFF: none
 is used; those already written stay in the chip. Status: **Not tested on the
 radio yet.**
 
@@ -4430,15 +4432,18 @@ You need the computer where TQSL holds your certificate, once.
    computer still has your certificate.
 
 Up to eight certificates fit (a club's, an old call). Touch one for its dates
-and for REMOVE. "Damaged" is one whose record on the card can not be read:
-REMOVE it, and load the certificate again. If you leave in the middle, pull the card, press PTT, or
+and for REMOVE. "Damaged" is one whose record on the card can not be read, or
+says something else than the certificate itself (its call, its entity or who
+issued it): nothing is signed with it. REMOVE it, and load the certificate
+again. If you leave in the middle, pull the card, press PTT, or
 touch nothing for five minutes, the radio forgets all of it and you start
 again.
 
-**A test certificate.** One that the ARRL did not issue is shown as a TEST
-certificate. You can try LOG SEND with it: SIGN TO CARD makes a file whose
+**A test certificate.** One whose issuer does not name the ARRL is shown as a
+TEST certificate. You can try LOG SEND with it: SIGN TO CARD makes a file whose
 name begins with X. It is never sent, and its contacts still wait for your
-real certificate.
+real certificate. The radio looks into each file before it sends it: one that
+was signed with a TEST certificate stays on the card, and the page says so.
 
 ### Sending your log
 

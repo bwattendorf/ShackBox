@@ -61,13 +61,26 @@ only when one waits) lists them, 32 at most, and those in doubt:
   any more: its contacts wait again. Nothing else brings them back, because
   the file may have been moved to a PC and uploaded there.
 
-## A certificate the ARRL did not issue
+## A certificate whose issuer does not name the ARRL
 
 It is a TEST certificate: said on CONFIRM, in the list and in its details. It
 signs to the card only. SEND refuses before the passphrase is asked for, and
 the file is `X261226A.TQ8`: in no journal, so nothing can send it, and its
 contacts still wait. It never takes a real certificate's place, and a real one
 signs whenever there is one.
+
+`Cn.CRT` on the card is a plain text with a line "ARRL 0" or "ARRL 1", and
+anybody can change it. So the certificate itself (`Cn.DER`) decides, three
+times:
+
+1. When the card is read (`logsend_certs`: the list, and SEND's look at the
+   log). Another issuer, call or entity in the text than in the certificate, and
+   the certificate is "damaged": it signs nothing, and can only be removed.
+2. In the signing, with the certificate that goes into the file (`sign`). It
+   must be the one that was looked at, or nothing is signed.
+3. Before a file is sent (`its_cert`). The certificate is taken out of the
+   signed file itself. If its issuer does not name the ARRL, the file is not
+   sent, whatever the card and `LOG.STA` say; the other files go.
 
 "The ARRL's" is by the issuer's names: the organisation "American Radio Relay
 League", or "ARRL" or "Logbook of the World" in the common name, and neither
@@ -86,10 +99,12 @@ shows if the names are still these.
 - "Restart", POWER and ShackBox's return ask for STOP and wait up to 3 s for
   the worker (`logsend_ui_forget`). If it does not end, it is suspended for
   good, its stack and the rest overwritten from outside, and the log says "the
-  worker did not end". What the library had taken from the heap in the middle
-  of its work (about 12 kB, the opened `.p12` or the key's numbers) is not
-  reached then: it stays in RAM until the memory is used again or the power
-  is off.
+  worker did not end". The library's working memory on the heap (25 kB, the
+  opened `.p12`) is overwritten too, without the heap's lock
+  (`sbx_tq8_scratch_wipe`). If the card was at work for the worker for more
+  than a second just then, its stack is left as it is.
+- If ShackBox can not be started after that (BOOT.BIN is not there), LOG SEND
+  goes on without a worker and says "Restart the radio".
 - 50,000 rounds seal a key (`SEAL_ROUNDS_C`, `apps/logsend/logsend_tq8.c`),
   and the number is in the file. A file that asks for more than 1,000,000 is
   refused.

@@ -75,6 +75,7 @@ void ls_send_demo(int kind);
 #endif
 
 /* FROM THE WEB PAGE (logsend_web.c, wifi/cert_web.h) */
+const char *ls_busy_why(void);          /* why nothing starts while the worker is busy: a moment, or for good */
 const char *ls_web_why_not(void);       /* why it can not be used now, in words; 0: it can */
 int ls_web_changed(void);               /* 1 if that is not what the last ls_web_why_not said */
 void ls_web_build(lv_event_cb_t go_on); /* WAITING FOR THE FILE, or that it came: CONTINUE */
