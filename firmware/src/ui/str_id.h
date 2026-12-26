@@ -3270,6 +3270,14 @@ enum str_id {
     STR_LOGBK_ADDED,
     STR_LOGBK_SKIPPED,
     STR_LOGBK_BADREC,
+    STR_LOGBK_NOTCHK,
+    STR_LOGBK_BACKUP,
+    STR_LOGBK_TIDY,
+    STR_LOGBK_BACKING_UP,
+    STR_LOGBK_TIDYING,
+    STR_LOGBK_BACKED_UP,
+    STR_LOGBK_TIDIED,
+    STR_LOGBK_JOB_FAIL,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -6646,6 +6654,14 @@ enum str_id {
 #define STR_LOGBK_ADDED_EN "Added"
 #define STR_LOGBK_SKIPPED_EN "skipped"
 #define STR_LOGBK_BADREC_EN "bad"
+#define STR_LOGBK_NOTCHK_EN "not checked (log too large)"
+#define STR_LOGBK_BACKUP_EN "BACKUP"
+#define STR_LOGBK_TIDY_EN "TIDY"
+#define STR_LOGBK_BACKING_UP_EN "Backing up..."
+#define STR_LOGBK_TIDYING_EN "Tidying..."
+#define STR_LOGBK_BACKED_UP_EN "Backed up"
+#define STR_LOGBK_TIDIED_EN "Tidied, contacts:"
+#define STR_LOGBK_JOB_FAIL_EN "Failed"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -10016,6 +10032,14 @@ static const char *const lang_key_names[STR_N] = {
     "LOGBK_ADDED",
     "LOGBK_SKIPPED",
     "LOGBK_BADREC",
+    "LOGBK_NOTCHK",
+    "LOGBK_BACKUP",
+    "LOGBK_TIDY",
+    "LOGBK_BACKING_UP",
+    "LOGBK_TIDYING",
+    "LOGBK_BACKED_UP",
+    "LOGBK_TIDIED",
+    "LOGBK_JOB_FAIL",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

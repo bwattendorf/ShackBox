@@ -65,6 +65,26 @@ int log_import_begin(void);
 uint32_t log_import_count(void);        /* contacts added */
 uint32_t log_import_skipped(void);      /* duplicates skipped */
 uint32_t log_import_bad(void);          /* records with no call */
+uint32_t log_import_unchecked(void);    /* kept but not dedup-checked (set full) */
+
+/* back up the one logbook: a verbatim dated copy (BOOK\Lyymmdd.ADI, dated
+ * from the newest contact) so nothing is lost before a tidy or an edit; the
+ * log is read, never changed. Watch log_edit_status() for LGE_DONE/LGE_FAIL. */
+int log_backup_begin(void);
+
+/* tidy the one logbook (docs/LOGGING_DESIGN.md C1.1): write the winning,
+ * non-deleted revisions to BOOK\LOG.NEW, check it, then rename LOG.ADI ->
+ * LOG.BAK and LOG.NEW -> LOG.ADI, so a power cut at any step leaves at least
+ * one whole file (recovery finishes it at the next start). The search caches
+ * (LOG.IDX, CALLS.IDX) are invalidated so they are never stale. Watch
+ * log_edit_status(); log_tidy_kept() is how many contacts the tidy wrote. */
+int log_tidy_begin(void);
+uint32_t log_tidy_kept(void);
+
+/* run at start (and when the app opens): finish an interrupted tidy or
+ * restore the backup so BOOK\LOG.ADI is whole, losing no contact. Returns a
+ * TDY_* action mask that was carried out (0 if nothing was needed). */
+int log_recover(void);
 
 /* search: set (or clear, @f NULL) the filter and re-list; the page shows only
  * matching contacts. The id table is re-used, so no extra scan of the card. */

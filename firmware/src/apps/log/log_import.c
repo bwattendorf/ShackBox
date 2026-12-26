@@ -20,9 +20,9 @@ int imp_seen(struct imp_slot *t, uint32_t n, uint32_t call_hash, int band, int c
     uint32_t h, i;
 
     if (!n)
-        return 0;
+        return IMP_FULL;            /* no table at all: nothing can be checked */
     if (!has_time)
-        return 0;                   /* no time: never a duplicate, never stored */
+        return IMP_NEW;             /* no time: never a duplicate, never stored */
     h = (call_hash * 2654435761u) % n;
     for (i = 0; i < n; i++) {
         struct imp_slot *s = &t[(h + i) % n];
@@ -33,11 +33,11 @@ int imp_seen(struct imp_slot *t, uint32_t n, uint32_t call_hash, int band, int c
             s->band = (int16_t)band;
             s->cls = (int16_t)cls;
             s->used = 1;
-            return 0;
+            return IMP_NEW;
         }
         if (s->call_hash == call_hash && s->band == (int16_t)band &&
             s->cls == (int16_t)cls && s_abs(stamp - s->stamp) <= WITHIN_30_MIN)
-            return 1;               /* the same contact within 30 minutes */
+            return IMP_DUP;         /* the same contact within 30 minutes */
     }
-    return 0;                       /* the table is full: keep the contact */
+    return IMP_FULL;                /* the table is full: kept, but not checked */
 }

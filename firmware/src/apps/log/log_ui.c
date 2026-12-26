@@ -63,7 +63,10 @@ static struct {
     uint32_t exp_from, exp_to;           /* the export date range (0 = open) */
     int exp_which;                       /* a date entry: 0 from, 1 to */
     int need_export;                     /* redraw the export rows */
+    int job;                             /* VIEW_IMPORT job: 0 import, 1 backup, 2 tidy */
 } u;
+
+enum { JOB_IMPORT, JOB_BACKUP, JOB_TIDY };
 
 static void set_key(int i, const char *label)
 {
@@ -95,10 +98,12 @@ static void refresh_keys(void)
         set_key(4, tr_id(STR_LOGBK_EXIT));
         break;
     case VIEW_TOOLS:
-        keys_shown(3);
+        keys_shown(5);
         set_key(0, tr_id(STR_LOGBK_EXPORT));
         set_key(1, tr_id(STR_LOGBK_IMPORT));
-        set_key(2, tr_id(STR_LOGBK_BACK));
+        set_key(2, tr_id(STR_LOGBK_BACKUP));
+        set_key(3, tr_id(STR_LOGBK_TIDY));
+        set_key(4, tr_id(STR_LOGBK_BACK));
         break;
     case VIEW_EXPORT:
         keys_shown(3);
@@ -255,8 +260,10 @@ static void show_view(void)
             lv_snprintf(t, sizeof t, "%s\n%s", tr_id(STR_LOGBK_DEL_ASK), u.sel.call);
             lv_label_set_text(u.dv, t);
             lv_label_set_text(u.foot, "");
-        } else {                            /* VIEW_IMPORT: progress / result */
-            lv_label_set_text(u.dv, tr_id(STR_LOGBK_IMPORTING));
+        } else {                            /* VIEW_IMPORT: a card job's progress */
+            lv_label_set_text(u.dv, tr_id(u.job == JOB_BACKUP ? STR_LOGBK_BACKING_UP :
+                                          u.job == JOB_TIDY ? STR_LOGBK_TIDYING :
+                                          STR_LOGBK_IMPORTING));
             lv_label_set_text(u.foot, "");
         }
     } else {
@@ -367,10 +374,21 @@ static void on_key(lv_event_t *e)
     case VIEW_TOOLS:
         if (k == 0) { u.view = VIEW_EXPORT; show_view(); }        /* EXPORT */
         else if (k == 1) {                                        /* IMPORT */
+            u.job = JOB_IMPORT;
             if (log_import_begin() == 0)
                 u.view = VIEW_IMPORT;
             show_view();
-        } else if (k == 2) { u.view = VIEW_LIST; show_view(); }   /* BACK */
+        } else if (k == 2) {                                      /* BACKUP */
+            u.job = JOB_BACKUP;
+            if (log_backup_begin() == 0)
+                u.view = VIEW_IMPORT;
+            show_view();
+        } else if (k == 3) {                                      /* TIDY */
+            u.job = JOB_TIDY;
+            if (log_tidy_begin() == 0)
+                u.view = VIEW_IMPORT;
+            show_view();
+        } else if (k == 4) { u.view = VIEW_LIST; show_view(); }   /* BACK */
         break;
     case VIEW_IMPORT:
         if (k == 0) { u.view = VIEW_LIST; show_view(); }          /* BACK */
@@ -552,19 +570,32 @@ void log_ui_update(void)
             lv_label_set_text(u.foot, tr_id(STR_LOGBK_EXP_FAIL));
         }
     }
-    /* an import finished: show added / skipped / bad, or that it failed */
+    /* a card job finished: import counts, backup/tidy done, or a failure */
     if (u.view == VIEW_IMPORT) {
         st = log_edit_status();
         if (st == LGE_DONE) {
             log_edit_clear();
-            lv_snprintf(t, sizeof t, "%s %lu, %lu %s, %lu %s",
-                        tr_id(STR_LOGBK_ADDED), (unsigned long)log_import_count(),
-                        (unsigned long)log_import_skipped(), tr_id(STR_LOGBK_SKIPPED),
-                        (unsigned long)log_import_bad(), tr_id(STR_LOGBK_BADREC));
-            lv_label_set_text(u.dv, t);
+            if (u.job == JOB_BACKUP) {
+                lv_label_set_text(u.dv, tr_id(STR_LOGBK_BACKED_UP));
+            } else if (u.job == JOB_TIDY) {
+                lv_snprintf(t, sizeof t, "%s %lu", tr_id(STR_LOGBK_TIDIED),
+                            (unsigned long)log_tidy_kept());
+                lv_label_set_text(u.dv, t);
+            } else {
+                int n = lv_snprintf(t, sizeof t, "%s %lu, %lu %s, %lu %s",
+                                    tr_id(STR_LOGBK_ADDED), (unsigned long)log_import_count(),
+                                    (unsigned long)log_import_skipped(), tr_id(STR_LOGBK_SKIPPED),
+                                    (unsigned long)log_import_bad(), tr_id(STR_LOGBK_BADREC));
+                if (log_import_unchecked())     /* the dedup set filled: warn */
+                    lv_snprintf(t + n, sizeof t - n, "\n%lu %s",
+                                (unsigned long)log_import_unchecked(),
+                                tr_id(STR_LOGBK_NOTCHK));
+                lv_label_set_text(u.dv, t);
+            }
         } else if (st == LGE_FAIL) {
             log_edit_clear();
-            lv_label_set_text(u.dv, tr_id(STR_LOGBK_IMP_FAIL));
+            lv_label_set_text(u.dv, tr_id(u.job == JOB_IMPORT ? STR_LOGBK_IMP_FAIL :
+                                          STR_LOGBK_JOB_FAIL));
         }
     }
 

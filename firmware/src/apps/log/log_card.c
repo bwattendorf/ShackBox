@@ -18,6 +18,7 @@
 #include "log_edit.h"
 #include "log_import.h"
 #include "log_search.h"
+#include "log_tidy.h"
 #include "qso_resolve.h"
 #include "sd_paths.h"
 #include "shackbox_logj.h"
@@ -26,6 +27,8 @@
 #define IMP_NAME 16
 
 #define WIN_BYTES 4096u                 /* the streaming window (whole sectors) */
+#define FLUSH_BYTES 65536u              /* fat_stream parts: a whole number of
+                                         * clusters (64 KB fits any cluster) */
 
 /* the lent RAM, kept across passes */
 static uint8_t *span_at;
@@ -34,6 +37,7 @@ static int span_got;
 
 /* the partition */
 static uint8_t *win;                    /* WIN_BYTES: the streaming window */
+static uint8_t *flush;                  /* FLUSH_BYTES: the fat_stream batch */
 static struct qso_rslot *slots;
 static uint32_t nslots;
 
@@ -43,9 +47,11 @@ static uint32_t book_cl, book_size;
 
 /* the scan */
 static int phase;
-enum { PH_IDLE, PH_START, PH_OPEN, PH_COUNT, PH_PAGE, PH_FIND, PH_WRITE, PH_EXPORT, PH_IMPORT };
+enum { PH_IDLE, PH_START, PH_OPEN, PH_COUNT, PH_PAGE, PH_FIND, PH_WRITE, PH_EXPORT,
+       PH_IMPORT, PH_BACKUP, PH_TIDY };
 static uint32_t want_top;               /* the view asked for */
 static int tbl_ready;                   /* the id table is built (filter re-use) */
+static int recovered;                   /* crash recovery has run this session */
 
 /* correct / delete: find the winning record, edit a copy, append the result */
 static struct log_edit draft;           /* the contact being corrected */
@@ -69,10 +75,13 @@ static struct qso_rslot *rslv_tab;      /* a smaller resolver table beside it */
 static uint32_t rslv_n;
 static uint32_t imp_max_id;             /* the highest id seen: new ones follow */
 static uint32_t imp_book_dir;           /* BOOK's directory, for appends */
-static uint32_t imp_done, imp_skip, imp_bad;
+static uint32_t imp_done, imp_skip, imp_bad, imp_unchk;
 static char imp_files[IMP_MAX_FILES][IMP_NAME];
 static int imp_nfiles;
 static int imp_err;
+
+/* tidy / backup */
+static uint32_t tidy_kept;              /* contacts the last tidy wrote to LOG.NEW */
 
 /* the search filter (off = plain browse) */
 static struct log_filter flt;
@@ -119,6 +128,56 @@ static void set_err(const char *what, int r)
     phase = PH_IDLE;
 }
 
+/* A batching writer over exp_fs. fat_stream parts must be a whole number of
+ * clusters except the last (fat.h), so record-sized adds are gathered into
+ * `flush` (FLUSH_BYTES, a whole number of clusters) and flushed in full
+ * chunks; slab_end adds the remainder as the last part and names the file.
+ * A failed fat_stream_add has already cancelled the chain (fat.h). */
+static uint32_t slab_n;
+static int slab_err;
+
+static void slab_begin(void)
+{
+    slab_n = 0;
+    slab_err = 0;
+    memset(&exp_fs, 0, sizeof exp_fs);
+}
+
+static void slab_add(const uint8_t *d, uint32_t m)
+{
+    if (slab_err)
+        return;
+    while (m) {
+        uint32_t room = FLUSH_BYTES - slab_n;
+        uint32_t k = m < room ? m : room;
+        int r;
+
+        memcpy(flush + slab_n, d, k);
+        slab_n += k;
+        d += k;
+        m -= k;
+        if (slab_n == FLUSH_BYTES) {            /* a full part (whole clusters) */
+            if ((r = fat_stream_add(&exp_fs, flush, FLUSH_BYTES))) {
+                slab_err = r;
+                return;
+            }
+            slab_n = 0;
+        }
+    }
+}
+
+/* 0 (the file is named), else the card error. */
+static int slab_end(uint32_t dir, const char *name)
+{
+    int r;
+
+    if (slab_err)
+        return slab_err;                        /* a failed add already cancelled */
+    if (slab_n && (r = fat_stream_add(&exp_fs, flush, slab_n)))
+        return r;                               /* the last part; it cancelled too */
+    return fat_done(fat_stream_end(&exp_fs, dir, name, 0, 0));
+}
+
 /* the export file name for a format */
 static const char *export_name(int fmt)
 {
@@ -156,16 +215,70 @@ static void export_emit(const uint8_t *rec, uint32_t n, void *user)
     }
     if (k == 0)
         return;                         /* out of range, or not in this file */
-    if (fat_stream_add(&exp_fs, exp_out, (uint32_t)k)) {
+    slab_add(exp_out, (uint32_t)k);
+    if (slab_err) {
         c->err = 1;
         return;
     }
     c->records++;
 }
 
-/* ---- import (whole log): build the dedup set, then append new contacts ---- */
+/* ---- tidy and backup (docs/LOGGING_DESIGN.md C1.1) ---- */
 
 static int book_fill(void *user, uint32_t off, uint8_t *dst, uint32_t n);
+
+/* a winning, non-deleted record: append it verbatim to the stream (LOG.NEW) */
+struct tidy_ctx {
+    uint32_t kept;
+    int err;
+};
+
+static void tidy_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    struct tidy_ctx *c = (struct tidy_ctx *)user;
+
+    if (c->err)
+        return;
+    slab_add(rec, n);
+    if (slab_err) {
+        c->err = 1;
+        return;
+    }
+    c->kept++;
+}
+
+/* count every record (QSO_R_ALL) of the file book_rd now reads */
+struct count_ctx {
+    uint32_t n;
+};
+
+static void count_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    (void)rec, (void)n;
+    ((struct count_ctx *)user)->n++;
+}
+
+/* the newest contact's QSO_DATE (for a backup file's name) */
+struct bk_ctx {
+    uint32_t max_date;
+};
+
+static void bk_date_cb(const struct sbx_logj_entry *e, void *user)
+{
+    struct bk_ctx *c = (struct bk_ctx *)user;
+
+    if (e->date > c->max_date)
+        c->max_date = e->date;
+}
+
+static void bk_date_emit(const uint8_t *rec, uint32_t n, void *user)
+{
+    uint8_t line[512];
+
+    sbx_logj_read(rec, n, line, sizeof line, 0, bk_date_cb, user, 0);
+}
+
+/* ---- import (whole log): build the dedup set, then append new contacts ---- */
 
 /* split the id-table region into a resolver table and the dedup set */
 static void import_mem(void)
@@ -200,7 +313,7 @@ static void imp_build_emit(const uint8_t *rec, uint32_t n, void *user)
 static void imp_file_emit(const uint8_t *rec, uint32_t n, void *user)
 {
     uint32_t h = 0;
-    int band = 0, cls = 0, kr, k, r;
+    int band = 0, cls = 0, kr, k, r, seen;
     int64_t stamp = 0;
 
     (void)user;
@@ -211,10 +324,13 @@ static void imp_file_emit(const uint8_t *rec, uint32_t n, void *user)
         imp_bad++;                              /* no call: skip and count */
         return;
     }
-    if (imp_seen(imp_tab, imp_n, h, band, cls, stamp, kr == 2)) {
+    seen = imp_seen(imp_tab, imp_n, h, band, cls, stamp, kr == 2);
+    if (seen == IMP_DUP) {
         imp_skip++;                             /* already in the log (or this file) */
         return;
     }
+    if (seen == IMP_FULL)
+        imp_unchk++;                            /* kept, but could not be checked */
     if (!log_edit_load(rec, n, &draft)) {
         imp_bad++;
         return;
@@ -249,7 +365,7 @@ static void import_step(void)
     uint32_t dir, cl, size;
     int r;
 
-    imp_done = imp_skip = imp_bad = 0;
+    imp_done = imp_skip = imp_bad = imp_unchk = 0;
     imp_err = 0;
     imp_max_id = 0;
     import_mem();
@@ -337,7 +453,7 @@ static void start_mem(void)
         }
         span_got = 1;
     }
-    if (!span_at || span_len < WIN_BYTES + 512u) {
+    if (!span_at || span_len < WIN_BYTES + FLUSH_BYTES + 512u) {
         snap.state = LGB_NOMEM;
         phase = PH_IDLE;
         return;
@@ -347,6 +463,9 @@ static void start_mem(void)
     win = at;
     at += WIN_BYTES;
     len -= WIN_BYTES;
+    flush = at;                                             /* the fat_stream batch */
+    at += FLUSH_BYTES;
+    len -= FLUSH_BYTES;
     pad = (uint32_t)((4u - ((uintptr_t)at & 3u)) & 3u);     /* align the id table */
     at += pad;
     len = len > pad ? len - pad : 0;
@@ -370,6 +489,10 @@ void log_poll(void)
 {
     switch (phase) {
     case PH_START:
+        if (!recovered) {                       /* finish an interrupted tidy first */
+            log_recover();
+            recovered = 1;
+        }
         start_mem();
         break;
     case PH_OPEN: {
@@ -484,25 +607,19 @@ void log_poll(void)
             phase = PH_IDLE;
             return;
         }
-        memset(&exp_fs, 0, sizeof exp_fs);
-        if (fat_stream_add(&exp_fs, hdr, (uint32_t)hn)) {
-            fat_stream_cancel(&exp_fs);
-            ed_state = LGE_FAIL;
-            phase = PH_IDLE;
-            return;
-        }
+        slab_begin();
+        slab_add(hdr, (uint32_t)hn);
         fat_reader_open(&book_rd, book_cl, book_size);     /* read the log while writing */
         qso_rslv_feed_stream(0, book_fill, book_size, win, WIN_BYTES, slots, nslots,
                              export_emit, &c);
-        if (c.err) {
-            fat_stream_cancel(&exp_fs);
+        if ((c.err && !slab_err) ||
+            (!slab_err && (r = sdp_write_dir(SDP_LOGS, 0, 0, &dir)))) {
+            fat_stream_cancel(&exp_fs);          /* a format/dir error: drop the chain */
             ed_state = LGE_FAIL;
             phase = PH_IDLE;
             return;
         }
-        if ((r = sdp_write_dir(SDP_LOGS, 0, 0, &dir)) ||
-            (r = fat_done(fat_stream_end(&exp_fs, dir, name, 0, 0)))) {
-            fat_stream_cancel(&exp_fs);
+        if (slab_err || (r = slab_end(dir, name))) {   /* a card error (already cancelled) */
             ed_state = LGE_FAIL;
             phase = PH_IDLE;
             return;
@@ -515,6 +632,112 @@ void log_poll(void)
     case PH_IMPORT:
         import_step();
         break;
+    case PH_BACKUP: {                           /* a verbatim dated copy of LOG.ADI */
+        struct bk_ctx bc = { 0 };
+        char name[13];
+        uint32_t dir, cl, size, off;
+        int r;
+
+        fat_reader_open(&book_rd, book_cl, book_size);   /* newest date -> the name */
+        qso_rslv_feed_stream(0, book_fill, book_size, win, WIN_BYTES, slots, nslots,
+                             bk_date_emit, &bc);
+        sdp_book_backup_name(name, bc.max_date);
+
+        slab_begin();                            /* a verbatim copy, batched */
+        fat_reader_open(&book_rd, book_cl, book_size);
+        for (off = 0; off < book_size && !slab_err;) {
+            uint32_t k = book_size - off;
+
+            if (k > WIN_BYTES)
+                k = WIN_BYTES;
+            if ((r = fat_read_at(&book_rd, off, win, k))) {
+                fat_stream_cancel(&exp_fs);
+                ed_state = LGE_FAIL;
+                phase = PH_IDLE;
+                return;
+            }
+            slab_add(win, k);
+            off += k;
+        }
+        if (slab_err || (r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size))) {
+            if (!slab_err)
+                fat_stream_cancel(&exp_fs);
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        if ((r = slab_end(dir, name))) {
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        ed_state = LGE_DONE;
+        phase = PH_IDLE;
+        break;
+    }
+    case PH_TIDY: {                             /* compact to LOG.NEW, check, rename */
+        struct tidy_ctx tc = { 0, 0 };
+        struct count_ctx cc = { 0 };
+        struct qso_rstream t;
+        uint32_t dir, cl, size;
+        int r, step;
+
+        slab_begin();                            /* 1) winning records -> LOG.NEW */
+        fat_reader_open(&book_rd, book_cl, book_size);
+        qso_rslv_feed_stream(0, book_fill, book_size, win, WIN_BYTES, slots, nslots,
+                             tidy_emit, &tc);
+        if (tc.err) {                            /* a card write failed (already cancelled) */
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        if ((r = sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size))) {
+            fat_stream_cancel(&exp_fs);
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        if ((r = slab_end(dir, BOOK_NEW_FILE))) {
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        /* 2) check LOG.NEW reads whole and holds exactly the kept records */
+        if ((r = sdp_find(SDP_BOOK, BOOK_NEW_FILE, &dir, &cl, &size)) || !size) {
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        fat_reader_open(&book_rd, cl, size);
+        qso_rslv_start(&t, 0);
+        do {
+            step = qso_rslv_step(&t, 0, book_fill, size, win, WIN_BYTES, 0, 0,
+                                 QSO_R_ALL, count_emit, &cc);
+        } while (step == 1);
+        if (step < 0 || cc.n != tc.kept) {       /* not whole: drop LOG.NEW, keep LOG.ADI */
+            fat_delete(dir, BOOK_NEW_FILE);
+            ed_state = LGE_FAIL;
+            phase = PH_IDLE;
+            return;
+        }
+        /* 3) rename: LOG.ADI -> LOG.BAK, LOG.NEW -> LOG.ADI (recovery finishes a cut) */
+        fat_delete(dir, BOOK_BAK_FILE);          /* rename does not overwrite */
+        if ((r = fat_rename(dir, BOOK_LOG_FILE, BOOK_BAK_FILE)) ||
+            (r = fat_rename(dir, BOOK_NEW_FILE, BOOK_LOG_FILE))) {
+            ed_state = LGE_FAIL;                  /* log_recover() puts LOG.ADI back */
+            phase = PH_IDLE;
+            return;
+        }
+        /* 4) the caches point at the old offsets now: drop them (never stale) */
+        fat_delete(dir, BOOK_IDX_FILE);
+        fat_delete(dir, BOOK_CALLS_FILE);
+        tidy_kept = tc.kept;
+        ed_state = LGE_DONE;
+        tbl_ready = 0;
+        snap.state = LGB_READING;
+        phase = PH_OPEN;
+        break;
+    }
     default:
         break;
     }
@@ -707,10 +930,74 @@ uint32_t log_import_bad(void)
     return imp_bad;
 }
 
+uint32_t log_import_unchecked(void)
+{
+    return imp_unchk;
+}
+
+/* back up the one logbook as a verbatim dated copy. 0 queued, -1 refused. */
+int log_backup_begin(void)
+{
+    if (phase != PH_IDLE || snap.state == LGB_READING || !tbl_ready || !book_size)
+        return -1;
+    ed_state = LGE_WRITING;
+    phase = PH_BACKUP;
+    return 0;
+}
+
+/* tidy the one logbook (compact winners, check, rename). 0 queued, -1 refused. */
+int log_tidy_begin(void)
+{
+    if (phase != PH_IDLE || snap.state == LGB_READING || !tbl_ready || !book_size)
+        return -1;
+    tidy_kept = 0;
+    ed_state = LGE_WRITING;
+    phase = PH_TIDY;
+    return 0;
+}
+
+uint32_t log_tidy_kept(void)
+{
+    return tidy_kept;
+}
+
+/* Finish an interrupted tidy, or restore the backup, so LOG.ADI is whole and
+ * no contact is lost. Pure recovery decision in log_tidy.c; here it reads
+ * which of the three files exist and carries out the renames/deletes. */
+int log_recover(void)
+{
+    uint32_t dir, cl, size;
+    int present = 0, act;
+
+    if (sdp_find(SDP_BOOK, BOOK_LOG_FILE, &dir, &cl, &size) == 0)
+        present |= TDY_ADI;
+    if (sdp_find(SDP_BOOK, BOOK_BAK_FILE, &dir, &cl, &size) == 0)
+        present |= TDY_BAK;
+    if (sdp_find(SDP_BOOK, BOOK_NEW_FILE, &dir, &cl, &size) == 0)
+        present |= TDY_NEW;
+    act = tidy_recover(present);
+    if (!act)
+        return 0;
+    if (sdp_write_dir(SDP_BOOK, 0, 0, &dir))    /* the BOOK folder (it exists) */
+        return 0;
+    if (act & TDY_DELETE_NEW)
+        fat_delete(dir, BOOK_NEW_FILE);
+    if (act & TDY_RENAME_NEW_TO_ADI)
+        fat_rename(dir, BOOK_NEW_FILE, BOOK_LOG_FILE);
+    if (act & TDY_RENAME_BAK_TO_ADI)
+        fat_rename(dir, BOOK_BAK_FILE, BOOK_LOG_FILE);
+    if (act & (TDY_RENAME_NEW_TO_ADI | TDY_RENAME_BAK_TO_ADI)) {
+        fat_delete(dir, BOOK_IDX_FILE);         /* the caches may be stale now */
+        fat_delete(dir, BOOK_CALLS_FILE);
+    }
+    return act;
+}
+
 int log_busy(void)
 {
     return phase == PH_WRITE || phase == PH_FIND || phase == PH_EXPORT ||
-           phase == PH_IMPORT || ed_state == LGE_WRITING;
+           phase == PH_IMPORT || phase == PH_BACKUP || phase == PH_TIDY ||
+           ed_state == LGE_WRITING;
 }
 
 void log_leaving(void)

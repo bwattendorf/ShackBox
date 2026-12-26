@@ -18,14 +18,24 @@ struct imp_slot {
     uint8_t used;
 };
 
+/* imp_seen's result. */
+enum {
+    IMP_NEW = 0,                /* not present: now stored (keep the contact) */
+    IMP_DUP = 1,                /* the same contact within 30 minutes (skip) */
+    IMP_FULL = 2,               /* the table is full: not checked (keep, warn) */
+};
+
 /* Empty the table (@n slots the caller lends). */
 void imp_reset(struct imp_slot *t, uint32_t n);
 
-/* Is a contact with this key already present (within 30 minutes)? If so
- * return 1 (a duplicate). Otherwise insert it and return 0 (a new contact).
- * @has_time 0 (the record has no usable time) never matches and is never
- * inserted: such a record is always kept. Returns 0 when the table is full
- * (the contact is kept; the caller may warn the dedup was not complete). */
+/* Is a contact with this key already present (within 30 minutes)?
+ *   IMP_DUP  a duplicate (within 30 minutes): the caller skips it.
+ *   IMP_NEW  not present: it is inserted; the caller keeps it.
+ *   IMP_FULL the table is full, so the contact could not be checked or
+ *            stored: the caller keeps it AND counts it as not checked, so
+ *            the screen can warn that at this size duplicates may get
+ *            through. @has_time 0 (no usable time) is never a duplicate and
+ *            never stored: it returns IMP_NEW (always kept). */
 int imp_seen(struct imp_slot *t, uint32_t n, uint32_t call_hash, int band, int cls,
              int64_t stamp, int has_time);
 

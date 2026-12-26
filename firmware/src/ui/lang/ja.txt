@@ -3318,6 +3318,14 @@ LOGBK_IMP_FAIL=読み込み失敗
 LOGBK_ADDED=追加
 LOGBK_SKIPPED=重複
 LOGBK_BADREC=不良
+LOGBK_NOTCHK=未確認（ログが大きすぎます）
+LOGBK_BACKUP=バックアップ
+LOGBK_TIDY=整理
+LOGBK_BACKING_UP=バックアップ中...
+LOGBK_TIDYING=整理中...
+LOGBK_BACKED_UP=バックアップ完了
+LOGBK_TIDIED=整理完了、交信数:
+LOGBK_JOB_FAIL=失敗
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ

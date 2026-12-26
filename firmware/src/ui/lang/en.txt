@@ -3314,6 +3314,14 @@ LOGBK_IMP_FAIL=Import failed
 LOGBK_ADDED=Added
 LOGBK_SKIPPED=skipped
 LOGBK_BADREC=bad
+LOGBK_NOTCHK=not checked (log too large)
+LOGBK_BACKUP=BACKUP
+LOGBK_TIDY=TIDY
+LOGBK_BACKING_UP=Backing up...
+LOGBK_TIDYING=Tidying...
+LOGBK_BACKED_UP=Backed up
+LOGBK_TIDIED=Tidied, contacts:
+LOGBK_JOB_FAIL=Failed
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=MESSAGES

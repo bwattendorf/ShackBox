@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3365 strings, 45827 bytes (the same text kept once) */
+/* 3373 strings, 45827 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2396,7 +2396,8 @@ const uint16_t lang_en_at[STR_N] = {
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0,
 };
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
@@ -2809,6 +2810,7 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xc8393c24, 0x46ef3345, 0x786a9e5c, 0xc8ba5a41, 0xe0127b12, 0x6305ea1b, 0x27bfe261, 0x38d1bf10,
     0x9e6f7137, 0x7469361a, 0x24f3fbf1, 0xd01b6724, 0xeb85b877, 0x3e2b1af6, 0xd96d99c8, 0x23437d33,
     0x9b6675cf, 0xc41a6372, 0x32e21482, 0xa6e9b47e, 0xdc143248, 0x7df6af0f, 0x9108d161, 0x565228b0,
+    0x589ebdbc, 0x0bd26c99, 0x73d5d503, 0xa5c4a904, 0xb2835e75, 0x1d6bcbc3, 0xcd3bd792, 0xcf7e26e3,
     0xcc0a4073, 0xee203cc1, 0xd3aaedcb, 0x5a54e4d9, 0xffabd7b8, 0xac4e410b, 0x6b7b36c2, 0xc84e76e9,
     0x3c66dc49, 0x16cd6b02, 0x6a0a0f72, 0xa24d4d83, 0x27e01bf4, 0x14fe7bac, 0xdd4d102b, 0x23d5f202,
     0xea427f63, 0x75cb9610, 0x415bf90a, 0xa06d8b04, 0xb7e1d1f1, 0xccf3fc45, 0xa4890198, 0x77f22026,

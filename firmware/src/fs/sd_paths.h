@@ -198,6 +198,8 @@
 #define CONTEST_FILE    "CONTEST.TXT"   /* contest_card.c (SDP_LOGS): the contest log, appended; CONTnnnn.TXT older logs */
 #define BOOK_LOG_FILE   "LOG.ADI"       /* qso_log.c (SDP_BOOK): the one whole-radio logbook, ADIF 3.1.8, appended; the only writer */
 #define BOOK_STA_FILE   "LOG.STA"       /* qso_log.c (SDP_BOOK): upload and confirmation status lines, appended */
+#define BOOK_NEW_FILE   "LOG.NEW"       /* the LOG app (SDP_BOOK): a tidy's new log (winning revisions), renamed to LOG.ADI when whole */
+#define BOOK_BAK_FILE   "LOG.BAK"       /* the LOG app (SDP_BOOK): LOG.ADI as it was before a tidy or a backup; never deleted by the radio */
 #define BOOK_IDX_FILE   "LOG.IDX"       /* the LOG app (SDP_BOOK, beta.4): the 16-byte search index cache (read here by qso_log) */
 #define BOOK_CALLS_FILE "CALLS.IDX"     /* the LOG app (SDP_BOOK, beta.4): the sorted worked-before call table cache (read here by qso_log) */
 #define BOOK_NEEDED_FILE "NEEDED.BIN"   /* needed_card.c (SDP_BOOK): the award worked/confirmed store, rebuilt from the log when stale */
@@ -380,6 +382,11 @@ int sdp_old_dir(int k, uint32_t *dir);
 /* the folder a new file of kind @k goes to: the new one if it is there,
  * else the old one, made (@date, @time) if missing, as before \SHACKBOX */
 int sdp_write_dir(int k, uint16_t date, uint16_t time, uint32_t *dir);
+/* The name of a dated logbook backup (SDP_BOOK) for the UTC date @yyyymmdd:
+ * "Lyymmdd.ADI" (8.3), or "LOGBKUP.ADI" if the date is 0/unknown. @out holds
+ * at least 13 bytes. The LOG app makes the backup; the name literal lives
+ * here so no other file spells a card name (tools/test_sd_paths.py). */
+void sdp_book_backup_name(char *out, uint32_t yyyymmdd);
 /* file @name of kind @k: in the new folder, else the old: its folder,
  * first cluster and size; E_NOFILE in neither */
 int sdp_find(int k, const char *name, uint32_t *dir, uint32_t *cluster, uint32_t *size);

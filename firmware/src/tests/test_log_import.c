@@ -105,6 +105,27 @@ int main(void)
         CHECK_EQ(sbx_logj_import_key(rec, (uint32_t)n, line, sizeof line, &h, &band, &cls, &stamp), 0);
     }
 
+    /* a full table: new keys past the capacity are kept but not checked
+     * (IMP_FULL), so counts can be high, never low (duplicates may slip in) */
+    {
+        struct imp_slot tiny[2];
+        uint32_t h;
+        int band, cls;
+        int64_t stamp;
+
+        imp_reset(tiny, 2);
+        band = 8;
+        cls = 3;
+        stamp = 100000;
+        h = 1001;
+        CHECK_EQ(imp_seen(tiny, 2, h, band, cls, stamp, 1), IMP_NEW);   /* slot 1 */
+        CHECK_EQ(imp_seen(tiny, 2, h + 1, band, cls, stamp, 1), IMP_NEW);  /* slot 2: full */
+        CHECK_EQ(imp_seen(tiny, 2, h + 2, band, cls, stamp, 1), IMP_FULL);  /* no room */
+        CHECK_EQ(imp_seen(tiny, 2, h, band, cls, stamp, 1), IMP_DUP);   /* still finds a dup */
+        /* a zero-slot table checks nothing */
+        CHECK_EQ(imp_seen(tiny, 0, h, band, cls, stamp, 1), IMP_FULL);
+    }
+
     return check_done("test_log_import");
 }
 #endif
