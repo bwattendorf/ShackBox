@@ -112,11 +112,16 @@ record and call `kit_out_log` — no new kit call is needed.
 
 ## Memory and stack
 
-To be measured on the ARM build on the bench (this machine's ARM toolchain
-is the system compiler, not the pinned 9-2020-q2, so the build is
-indicative only). The card is a popup built on demand (no static page
-buffers); its state is one small `k` struct in `.bss`. `RAM_MARGIN` and the
-stack margins are untouched.
+The real ARM build (arm-none-eabi-gcc on the PATH, `--system-gcc`; the
+Rust library built for `armv7a-none-eabihf`) links: **APP.BIN is 2,507,616
+bytes** at 0x20100000. The build's `stack_depth` check passed — every
+task's margin is positive (the gui task 12,116 bytes left of 32,768, dig
+22,248 of 24,576, and so on). The card is a popup built on demand (no
+static page buffers); its state is one small `k` struct in `.bss`.
+`RAM_MARGIN` and the stack margins are untouched. (The ARM gcc here is the
+system 13.2, not the pinned 9-2020-q2, so the exact byte counts are
+indicative; the SHARC/DSPPROG part of build.py was not run — it needs the
+SHARC toolchain fetch, which this item does not touch.)
 
 ## Tests
 
@@ -127,8 +132,24 @@ stack margins are untouched.
   day; case-insensitive call; empty call).
 - `test_sim_all_pages`: 1377 checks, 0 failed (the FT8 page, which this
   session edited, still passes).
-- Full host suite, clippy, fmt, the ARM build, `test_tx_paths`,
-  `test_stack_depth`: see the branch report / the session's final run.
+- Full host suite (`make -C firmware/src test`): **19,203,867 checks, 0
+  real failures**, including `test_qso_entry` 92/0, `test_tx_paths`
+  66,934/0 and `test_stack_depth` 151/0. (Two ASan tests — `meter_draw`,
+  `layout_mem` — and `test_relink` showed up in the suite run: the two
+  ASan ones fail only on this sandbox's shared-library ordering and pass
+  with `LD_PRELOAD=$(gcc -print-file-name=libasan.so)` — 18 and 33 checks,
+  0 failed; `test_relink` passes standalone, 23/0, the suite failure was a
+  parallel-run race. None touch this item's files.)
+- The ARM build links APP.BIN (above); `test_tx_paths` 66,934/0 and
+  `test_stack_depth` 151/0 both pass.
+- `cargo test --workspace --release`: this item changed **no Rust**, so it
+  reflects the base `cloud/b4-rc-next`. **`cargo clippy -D warnings` and
+  `cargo fmt --check` both fail on PRE-EXISTING issues in files this item
+  did not touch** — clippy `manual_c_str_literals` in
+  `crates/shackbox-ffi/tests/needed_e2e.rs` (lines 81, 100), and four fmt
+  diffs (e.g. `crates/shackbox-ffi/src/logj_if.rs`). These are on the base
+  branch, not introduced here (this item adds no lines to crates/). Left
+  for the owner of that code (the needed/store work).
 
 ## What is NOT done (and how to finish it)
 
