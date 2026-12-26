@@ -514,6 +514,18 @@ fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], scratch: &mut Scratch
 }
 
 /// Parse a PKCS#8 PrivateKeyInfo wrapping an RSAPrivateKey into an
+/// [`RsaPrivate`], the signer's key reader.
+///
+/// This is the public accessor the sender ([`crate::writer::build_lotw`])
+/// needs: [`seal::open`](crate::seal::open) returns exactly the PKCS#8 DER
+/// that [`Opened::key_der`] held, and this turns it back into the key that
+/// signs. It is the same parse `p12::open` does for the `.p12` key bag, so
+/// a key opened either way signs identically.
+pub fn rsa_from_pkcs8(pkcs8: &[u8]) -> Result<RsaPrivate> {
+    parse_pkcs8_rsa(pkcs8)
+}
+
+/// Parse a PKCS#8 PrivateKeyInfo wrapping an RSAPrivateKey into an
 /// [`RsaPrivate`].
 fn parse_pkcs8_rsa(pkcs8: &[u8]) -> Result<RsaPrivate> {
     let mut r = Reader::new(pkcs8);

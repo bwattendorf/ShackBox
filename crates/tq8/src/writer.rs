@@ -549,6 +549,77 @@ fn ascii_usize(b: &[u8]) -> Option<usize> {
     Some(n)
 }
 
+/// One contact to sign, with the station location it was made from. A
+/// batch is a slice of these (the sender groups a batch by certificate, so
+/// every item in one call signs with the same key and certificate).
+pub struct Item<'a> {
+    pub loc: Location<'a>,
+    pub contact: Contact<'a>,
+}
+
+/// Build one complete `.tq8` (gzip) for a batch of contacts that share one
+/// certificate, into `sink`. This is the sender's one entry point
+/// (docs/LOGGING_DESIGN.md C3): the upload app opens the sealed key file to
+/// its PKCS#8 DER with [`seal::open`](crate::seal::open), passes that as
+/// `key_der` and the public certificate DER as `cert_der`, and streams the
+/// result to the card file before it is sent.
+///
+/// `ident` is the `TQSL_IDENT` line's text. For item `i`, `outcomes[i]` is
+/// set to `0` if the contact was signed and written, or to a negative
+/// [`Error::code`] if the service's own refusals ([`check_contact`]) hold
+/// it (a bad call, a date outside the certificate, an unknown mode, a
+/// satellite contact missing its name, ...); a held contact writes nothing
+/// and the caller shows the reason. `outcomes` must be at least `items.len()`.
+///
+/// Returns the number of contacts signed (0 or more), or a negative
+/// [`Error`] for a fatal problem that stops the whole file: a key that will
+/// not parse, a certificate that will not parse, or a sink write error.
+/// `outcomes` is left untouched for items past a fatal error.
+pub fn build_lotw<S: Sink>(
+    key_der: &[u8],
+    cert_der: &[u8],
+    ident: &str,
+    items: &[Item],
+    outcomes: &mut [i32],
+    sink: &mut S,
+) -> Result<usize> {
+    if outcomes.len() < items.len() {
+        return Err(Error::OutputTooSmall);
+    }
+    let key = crate::p12::rsa_from_pkcs8(key_der)?;
+    let cert = crate::cert::parse(cert_der)?;
+    let mut w = TqWriter::new(sink);
+    w.ident(ident)?;
+    w.cert(cert_der)?;
+    let mut signed = 0usize;
+    for (i, it) in items.iter().enumerate() {
+        match w.contact(&key, &cert, &it.loc, &it.contact) {
+            Ok(()) => {
+                *outcomes.get_mut(i).ok_or(Error::OutputTooSmall)? = 0;
+                signed += 1;
+            }
+            // The service's own refusals (check_contact): the contact is
+            // held, nothing was written for it (contact() checks and signs
+            // before it writes anything), so the file stays valid and the
+            // rest carry on. Anything else -- a sink write that failed, a
+            // buffer too small -- is fatal and stops the whole file.
+            Err(
+                e @ (Error::BadCall
+                | Error::DateOutOfRange
+                | Error::CertNotValidNow
+                | Error::BadPropMode
+                | Error::SatMismatch
+                | Error::UnknownMode),
+            ) => {
+                *outcomes.get_mut(i).ok_or(Error::OutputTooSmall)? = e.code();
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    w.finish()?;
+    Ok(signed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
