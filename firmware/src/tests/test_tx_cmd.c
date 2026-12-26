@@ -126,6 +126,8 @@ const char *tx_guard_ceiling_text(void) { return "Max TX Power"; }
 int tx_guard_vdl_mv(int counts) { return counts * 19 + 400; }
 int tx_guard_max_power_batt(void) { return 50; }
 int tx_guard_temp_force(int counts, int local) { if (!local) return -1; forced = counts; return 0; }
+int tx_guard_delay_step(int group) { return group; }
+int tx_guard_delay_ms_of(int step) { return step ? 5 + 5 * step : 0; }
 static int volt = -2;                   /* the last tx_guard_supply_force; -2 none */
 int tx_guard_supply_force(int counts, int local) { if (!local) return -1; volt = counts; return 0; }
 
@@ -498,6 +500,7 @@ int main(void)
         a[1] = NULL;
         CHECK_EQ(cmd_tx(1, a), CMD_OK);
         CHECK(host_text_has("TEST: \"tx temp 600\""));
+        CHECK(host_text_has("TX Delay, ms: HF 0, 50 10, 70 15, 144 20, 430 25"));
         a[0] = w0;
         a[1] = w2;
         CHECK_EQ(cmd_tx(2, a), CMD_OK);

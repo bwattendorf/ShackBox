@@ -2864,6 +2864,19 @@ static void tx_on(void)
     }
     pin_set(4, P4_SCTXS, 1);
     delay_ms(2);
+    {   /* TX Delay: both transmit lines active, nothing sent yet (the SHARC's
+           transmit bit and the PA's bias come after it); then every latch
+           again, as before the bias */
+        int wait = tx_guard_delay_ms(radio_tx.hz);
+
+        if (wait > 0) {
+            delay_ms(wait < TX_GUARD_DELAY_MAX_MS ? wait : TX_GUARD_DELAY_MAX_MS);
+            tx_guard_beat();
+            if (tx_guard_latched() != TXG_OK || !tx_guard_enabled() ||
+                cp_refuses_now(tx_guard_keyed_src(), radio_tx.hz) != TXG_OK)
+                return;                 /* nothing sent (tx_poll ends it) */
+        }
+    }
     cmd(fpga_link_word00(1, 0x00000002 | dd));
     if (band <= HF_TOP_BAND) {
         relay_frame(rx_f24, 0x0200, 5);

@@ -520,6 +520,10 @@ static void guard_state(void)
         tx_guard_expert() ? "on" : "off", tx_guard_ptt_lock() ? "on" : "off", tx_guard_tot_min(),
         tx_guard_region_name(tx_guard_region()),
         tx_guard_held() == TXG_HOLD_NONE ? "no" : tx_guard_held() == TXG_HOLD_WAIT ? "waiting" : "until power-off");
+    say("TX Delay, ms: HF %d, 50 %d, 70 %d, 144 %d, 430 %d (0 OFF; SET > Function)\n",
+        tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_HF)), tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_50)),
+        tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_70)), tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_144)),
+        tx_guard_delay_ms_of(tx_guard_delay_step(TXG_DLY_430)));
     say("test FPGA: %s\n", tx_guard_test_fpga_state() == TXG_FPGA_STOCK ? "no (stock's)"
         : tx_guard_test_fpga_state() == TXG_FPGA_RELEASE ? "no (Open705's, the release's design)"
         : tx_guard_test_fpga_state() == TXG_FPGA_ALLOWED ? "running, transmit allowed on the screen"

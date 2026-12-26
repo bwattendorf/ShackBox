@@ -61,7 +61,7 @@ protections".
 | Supply too high (over 15.9 V) | Built, ours (not known what stock does): minimum drive at the first reading from 15.9 V, no transmit at the third, back under 15.5 V. Radio check pending (the voltage scale against a voltmeter) |
 | High SWR | There, more than stock: folded back, off over 5:1 |
 | PTT Lock, transmit only in the bands | There |
-| TX Delay for an amplifier | **Not there** (checked 2026-12-26): nothing holds the RF back after SEND. Needs a wait by band between the SEND line and the drive in tx_on, five settings bytes, a page and a scope check. Do not use an amplifier that needs one |
+| TX Delay for an amplifier | Built: SET > Function > TX Delay, OFF or 10 to 30 ms for HF, 50, 70, 144 and 430 MHz. **Which line the SEND socket follows is not proven: do not connect an amplifier before the scope check** (docs/BETA4_RADIO_TESTS.md section 6 G) |
 
 ### Fix: start picture missing from site cards
 

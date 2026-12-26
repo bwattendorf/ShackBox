@@ -243,6 +243,31 @@ These levels have not been set against a real microphone yet: check on the
 bench (dummy load, 1 %) that normal speech keys it, that the room's noise
 and the speaker do not, and that it lets go after the delay.
 
+### TX Delay, for an external amplifier: SET > Function > TX Delay
+
+**Status: built and tested on a computer only. Do not connect an amplifier
+yet:** we have not proven which of the radio's transmit lines the SEND socket
+follows, so check it on an oscilloscope first (into a dummy load, without
+the amplifier): the socket must switch before the RF starts, and the RF must
+stop before it switches back.
+
+An amplifier's relay needs time to switch over. If RF reaches it before,
+its contacts burn. TX Delay makes the radio switch its transmit lines first
+and wait 10, 15, 20, 25 or 30 ms before it sends anything. There is a row for
+each of **HF, 50, 70, 144 and 430** MHz; the band you transmit on decides.
+They are all **OFF** on a new install. Touch a row to step it.
+
+- Everything starts later by that time and nothing is cut off: the CW
+  keyer, the digital voice modes, FT8 and the others start after it. In
+  voice, begin to speak a moment after you press the PTT, as always.
+- With BK-IN, each time the radio goes back to transmit there is a new
+  delay before the first dot or dash.
+- The delay counts as transmitting for the time-out timer: no transmission
+  gets longer.
+- Going back to beta.4 or before: put every TX Delay row to OFF first. With
+  one on, the older version cannot read the settings and starts with its
+  own defaults, Transmit OFF.
+
 ### What else protects the transmitter
 
 These hold for every transmission, whatever page started it:
@@ -1127,6 +1152,7 @@ The rows, top to bottom:
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Busy Lockout | FM and DV: the PTT refused while the channel is busy, OFF by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Transmit: bench only |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
+| TX Delay HF, 50, 70, 144, 430 | A wait of 10 to 30 ms before the RF, for an external amplifier; OFF by default ([TX Delay](#tx-delay-for-an-external-amplifier-set--function--tx-delay)). No amplifier before the scope check | Tested on a computer only |
 | VOX Gain, Anti VOX, VOX Delay | VOX's settings ([VOX](#vox-the-vox-key)); VOX itself is the VOX key | Transmit: bench only |
 | **Auto TX minutes** | The automatic sources' watchdog (FT8, the CW keyer, RTTY, Web PTT): with no touch on the radio for this long they stop. 10 minutes by default; steps 1, 2, 3, 5, 10, 15, 20, 30, 45, 60 | Transmit: bench only |
 | TX Protection | Shows a latched SWR trip or fault, and clears it (let go of the PTT first) | Transmit: bench only |

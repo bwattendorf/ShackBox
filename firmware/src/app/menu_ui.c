@@ -955,6 +955,7 @@ static enum page menu_page(int m)
 
 /* FUNCTION's rows */
 enum { F_REF, F_AUTO_TS, F_APO, F_BEEP, F_CAPTURE, F_TRANSMIT, F_TX_MAX, F_TX_BATT, F_PTT_LOCK, F_BCL, F_TOT,
+       F_TX_DELAY, F_TX_DELAY_LAST = F_TX_DELAY + TXG_DLY_N - 1,    /* a row a band group (tx_guard.h) */
        F_VOX_GAIN, F_VOX_ANTI, F_VOX_DELAY,     /* VOX's (vox.h, #118); VOX itself: the VOX key */
        F_TX_AUTO, F_TXPROT, F_REGION, F_RDS, F_FT8_BG, F_FT8_LOGASK, F_SCOPE_ID,
        F_SSB_SHAPE, F_CW_SHAPE, F_REPLAY, F_CIV_USB, F_CIV_ADDR, F_USB_AUDIO, F_WEB_PTT, F_PSKREP, F_HEARD,
@@ -2088,6 +2089,15 @@ static int func_row(int i, const char **name, char *t, int size)
     struct settings s;
 
     settings_get(&s);
+    if (i >= F_TX_DELAY && i <= F_TX_DELAY_LAST) {
+        static char row[TXG_DLY_N][32];
+        int g = i - F_TX_DELAY;
+
+        lv_snprintf(row[g], sizeof row[g], tr(STR_MENU_TX_DELAY), tx_guard_delay_name(g));
+        *name = row[g];
+        tx_enable_delay_text(g, t, size);
+        return 0;
+    }
     switch (i) {
     case F_REF:
         *name = tr(STR_MENU_REF_ADJUST_2);           /* the reference's trim */
@@ -2321,6 +2331,16 @@ static void func_open(int i)
     struct settings s;
 
     settings_get(&s);
+    if (i >= F_TX_DELAY && i <= F_TX_DELAY_LAST) {      /* the value only: radio.c tx_on waits it */
+        int g = i - F_TX_DELAY, was = tx_guard_delay_step(g);
+
+        tx_enable_next_delay(&s, g);
+        settings_set(&s);
+        LOGW("TX Delay %s: %d ms (SET > Function)", tx_guard_delay_name(g), tx_guard_delay_ms_of(tx_guard_delay_step(g)));
+        if (!was)
+            menu_ui_note(tr(STR_MENU_TX_DELAY_NOTE));
+        return;
+    }
     switch (i) {
     case F_REF:
         want(P_REF);

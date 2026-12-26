@@ -167,6 +167,8 @@ enum str_id {
     STR_MENU_PTT_LOCK,
     STR_MENU_BUSY_LOCKOUT,
     STR_MENU_TIME_OUT_TIMER,
+    STR_MENU_TX_DELAY,
+    STR_MENU_TX_DELAY_NOTE,
     STR_MENU_VOX_GAIN,
     STR_MENU_ANTI_VOX,
     STR_MENU_VOX_DELAY,
@@ -3571,7 +3573,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2466
+#define STR_N_BASE 2468
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3736,6 +3738,8 @@ enum str_id {
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
 #define STR_MENU_BUSY_LOCKOUT_EN "Busy Lockout"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
+#define STR_MENU_TX_DELAY_EN "TX Delay %s"
+#define STR_MENU_TX_DELAY_NOTE_EN "TX Delay: check the SEND line on a scope\nbefore you connect an amplifier (manual)"
 #define STR_MENU_VOX_GAIN_EN "VOX Gain"
 #define STR_MENU_ANTI_VOX_EN "Anti VOX"
 #define STR_MENU_VOX_DELAY_EN "VOX Delay"
@@ -7299,6 +7303,8 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_PTT_LOCK",
     "MENU_BUSY_LOCKOUT",
     "MENU_TIME_OUT_TIMER",
+    "MENU_TX_DELAY",
+    "MENU_TX_DELAY_NOTE",
     "MENU_VOX_GAIN",
     "MENU_ANTI_VOX",
     "MENU_VOX_DELAY",

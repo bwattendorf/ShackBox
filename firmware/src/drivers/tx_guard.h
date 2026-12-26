@@ -1276,6 +1276,22 @@ void tx_guard_thermal(struct tx_guard_thermal *t);
 /* "ok", "power down (MIN)", "TOO HOT", "sensor fault", "not read" ... */
 const char *tx_guard_thermal_text(void);
 
+/* -- TX Delay (TX_SAFETY.md 1.8), for an external amplifier: with it the
+ * transmit lines (TRAS, SCTXS) are active at least that long before there is
+ * any RF. radio.c tx_on() waits it between SCTXS and the SHARC's transmit
+ * bit, on the way that keys, after tx_guard_may_key; then it asks every
+ * latch again. Which line the SEND socket follows is not proven
+ * (TX_SAFETY.md 1.8). By stock's band groups, off by default; the time-out
+ * and a transmission's length count from before it. */
+enum { TXG_DLY_HF, TXG_DLY_50, TXG_DLY_70, TXG_DLY_144, TXG_DLY_430, TXG_DLY_N };
+#define TX_GUARD_DELAY_MAX_MS 30
+int tx_guard_delay_ms_of(int step);     /* a saved step: 1..5 are 10 15 20 25 30 ms, anything else 0 (OFF) */
+int tx_guard_delay_group(uint32_t hz);  /* TXG_DLY_*, of the transmit frequency */
+const char *tx_guard_delay_name(int group);     /* "HF", "50" ... */
+void tx_guard_set_delay(int group, int step);
+int tx_guard_delay_step(int group);     /* 0..5 */
+int tx_guard_delay_ms(uint32_t hz);     /* 0 (OFF) .. TX_GUARD_DELAY_MAX_MS */
+
 /* -- the power source and the supply's voltage (TX_SAFETY.md 1.2): stock
  * gives 10 W on external DC and 5 W on the battery, and lowers the drive as
  * the supply sags. radio.c tx_poll gives both readings at every poll:

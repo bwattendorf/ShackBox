@@ -122,7 +122,29 @@ handle it"):
   stock's own conversion. `tx volt N` (USB console) puts in a made-up reading
   for this check alone, only while it is the higher; `tx volt off` or a
   restart ends it.
-- **Not there yet:** TX Delay for an external amplifier (1.8) is not built.
+- **TX Delay (the same; bench check pending):** stock's setting (1.8) by its
+  band groups, by the transmit frequency, OFF by default, 10 to 30 ms (the
+  steps of 5 ms are ours). `tx_on` waits it once both transmit lines are
+  active (TRAS and SCTXS) and before the SHARC's transmit bit and the PA's
+  bias, on the way that keys, after `tx_guard_may_key`; after it every latch,
+  the switch and the code plug are asked again, and if one says no nothing
+  has been sent. The watchdog is told before and after. The time-out and the
+  length of a transmission count from before it, so nothing gets longer. At
+  the end the bias goes off first, as always, and the lines after it.
+  - **Not proven: which of our lines the SEND socket follows.** No document
+    here names it. The delay holds whichever of the two it is (both are
+    active first), and is worth nothing if it is neither. An amplifier only
+    after the scope check in docs/BETA4_RADIO_TESTS.md section 6 G.
+  - What it does in each mode: everything starts later by the delay and
+    nothing is cut off, as the modulators and the keyer start from the
+    transmit bit or later. Voice: the first 30 ms at most of speech are not
+    sent (the key-up itself already takes longer). CW: the first element of
+    a key-up is late, not short; the rest of that over keeps its timing.
+    With BK-IN each new key-up has the delay again. DV: the frames start
+    after it and run unbroken. FT8, FT4, JT65, JS8, WSPR: later by at most
+    0.03 s in a slot that forgives far more. Packet and ARDOP: the turn-round
+    is longer by it. The antenna sweep: each of its steps is a key-up, up to
+    0.75 s in 25 steps. The hotspot too. No mode is left out.
 
 Sources and tags, in the style of Open705's own notes:
 
@@ -320,7 +342,7 @@ and whenever TX/RX changes.
 - **PTT Lock:** inhibits all transmission [DOC].
 - **TX Delay** per band (HF, 50, 70, 144, 430: OFF/10..30 ms): delays RF
   after keying so a slow external amplifier or relay is switched first [DOC;
-  strings at FW `0x20359EF0`...].
+  strings at FW `0x20359EF0`...]. Ours: SET > Function > TX Delay (top).
 
 ### 1.9 T/R switching (from Open705's emulator trace of stock, [O705 radio.c:1381-1405])
 
@@ -450,7 +472,7 @@ The ranking weighs likelihood × harm (to the radio, the load or the rules).
    ALC at key-up) [INF]. Small at 1 W, unknown at 10 W.
 9. **RF POWER display not wired, default 100 %** (operator error: wiring it
    up later silently gives 10 W).
-10. **AH-705 and external gear:** no TX Delay and no tuner handshake
+10. **AH-705 and external gear:** no TX Delay (built since: top) and no tuner handshake
     (external amp hot-switching; tuner relays arcing). Low likelihood until
     someone connects one.
 

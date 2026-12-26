@@ -3988,6 +3988,47 @@ static void supply_curve(void)
     tx_guard_keyed(0);
 }
 
+/* TX Delay: the steps, stock's band groups by the transmit frequency, and
+ * nothing but 0 or 10..30 ms from any value */
+static void tx_delay(void)
+{
+    static const struct { uint32_t hz; int g; } at[] = {
+        { 1800000, TXG_DLY_HF }, { 14200000, TXG_DLY_HF }, { 29700000, TXG_DLY_HF }, { 50000000, TXG_DLY_50 },
+        { 54000000, TXG_DLY_50 }, { 70000000, TXG_DLY_70 }, { 70500000, TXG_DLY_70 }, { 144000000, TXG_DLY_144 },
+        { 148000000, TXG_DLY_144 }, { 420000000, TXG_DLY_430 }, { 450000000, TXG_DLY_430 }, { 0, TXG_DLY_HF },
+        { 0xFFFFFFFFu, TXG_DLY_430 },
+    };
+    static const int ms[] = { 0, 10, 15, 20, 25, 30 };
+    static const char *const name[] = { "HF", "50", "70", "144", "430" };
+
+    for (int s = -300; s <= 300; s++)
+        CHECK_EQ(tx_guard_delay_ms_of(s), s >= 0 && s <= 5 ? ms[s] : 0);
+    CHECK_EQ(ms[5], TX_GUARD_DELAY_MAX_MS);
+    for (int g = 0; g < TXG_DLY_N; g++) {
+        CHECK_EQ(tx_guard_delay_step(g), 0);        /* off until set */
+        CHECK_STR(tx_guard_delay_name(g), name[g]);
+    }
+    for (unsigned i = 0; i < sizeof at / sizeof at[0]; i++) {
+        CHECK_EQ(tx_guard_delay_group(at[i].hz), at[i].g);
+        CHECK_EQ(tx_guard_delay_ms(at[i].hz), 0);
+    }
+    for (int g = 0; g < TXG_DLY_N; g++)
+        tx_guard_set_delay(g, g + 1);
+    for (unsigned i = 0; i < sizeof at / sizeof at[0]; i++)
+        CHECK_EQ(tx_guard_delay_ms(at[i].hz), ms[at[i].g + 1]);
+    for (int g = 0; g < TXG_DLY_N; g++)
+        for (int s = -300; s <= 300; s++) {
+            tx_guard_set_delay(g, s);
+            CHECK_EQ(tx_guard_delay_step(g), s >= 0 && s <= 5 ? s : 0);
+        }
+    tx_guard_set_delay(-1, 3);
+    tx_guard_set_delay(TXG_DLY_N, 3);
+    for (int g = -1; g <= TXG_DLY_N; g++)
+        CHECK_EQ(tx_guard_delay_step(g), 0);
+    CHECK_STR(tx_guard_delay_name(-1), "?");
+    CHECK_STR(tx_guard_delay_name(TXG_DLY_N), "?");
+}
+
 /* the supply too high (15.9 V, VDL 821): MIN at the first reading, refused
  * and cut at the third, back after three running under 801 */
 static void supply_too_high(void)
@@ -4024,14 +4065,16 @@ static void supply_too_high(void)
     /* refused, whoever asks; "tx clear" does not end it; every reading of
        801 and over starts the way back again */
     healthy();
+    tx_guard_note(n, sizeof n);
     for (int k = 0; k < 3; k++)
         supply(500, 830, TXG_PWR_DC);
+    CHECK_EQ(tx_guard_note(n, sizeof n), 0);    /* receiving: nothing was cut, so nothing is said until somebody keys */
     all_refused(TXG_SUPPLY_HIGH, __LINE__);
     CHECK_STR(tx_guard_why_text(TXG_SUPPLY_HIGH), "supply voltage too high");
     CHECK_EQ(tx_guard_clear(), 0);
     CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
     for (int k = 0; k < 20; k++) {
-        supply(500, k % 3 == 2 ? 801 + k : 800, TXG_PWR_DC);
+        supply(500, k % 3 == 2 ? 799 + k : 800, TXG_PWR_DC);
         CHECK_EQ(mic(), TXG_SUPPLY_HIGH);
         CHECK_EQ(tx_guard_drive_target(drv, 100, -1), drv[0]);
     }
@@ -4868,6 +4911,7 @@ int main(void)
     tot_real_overs();
     tot_mixed();
     supply_too_high();
+    tx_delay();
     temp_stale();
     temp_fed();
     temp_forced();

@@ -425,6 +425,44 @@ int tx_guard_set_max_power_batt(int pct)
     return 0;
 }
 
+/* ------------------------------------------------ TX Delay (tx_guard.h) */
+
+static uint8_t delay_step[TXG_DLY_N];
+
+int tx_guard_delay_ms_of(int step)
+{
+    return step >= 1 && step <= 5 ? 5 + 5 * step : 0;
+}
+
+int tx_guard_delay_group(uint32_t hz)
+{
+    return hz < 50000000u ? TXG_DLY_HF : hz < 60000000u ? TXG_DLY_50 : hz < 100000000u ? TXG_DLY_70
+        : hz < 300000000u ? TXG_DLY_144 : TXG_DLY_430;
+}
+
+const char *tx_guard_delay_name(int group)
+{
+    static const char *const name[TXG_DLY_N] = { "HF", "50", "70", "144", "430" };
+
+    return group >= 0 && group < TXG_DLY_N ? name[group] : "?";
+}
+
+void tx_guard_set_delay(int group, int step)
+{
+    if (group >= 0 && group < TXG_DLY_N)
+        delay_step[group] = tx_guard_delay_ms_of(step) ? (uint8_t)step : 0;
+}
+
+int tx_guard_delay_step(int group)
+{
+    return group >= 0 && group < TXG_DLY_N ? delay_step[group] : 0;
+}
+
+int tx_guard_delay_ms(uint32_t hz)
+{
+    return tx_guard_delay_ms_of(tx_guard_delay_step(tx_guard_delay_group(hz)));
+}
+
 int tx_guard_max_power_batt_of(int saved)
 {
     return saved >= 1 && saved <= TX_GUARD_BATT_MAX_PCT ? saved : TX_GUARD_BATT_MAX_PCT;

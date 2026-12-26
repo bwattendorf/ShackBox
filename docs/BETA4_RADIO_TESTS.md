@@ -221,7 +221,25 @@ voltmeter: **never put more than 15.0 V on the radio for this.** Max TX Power
 | 7 | `tx volt off` first each time, then the same while it is keyed by the PTT, the paddle, VOX, FT8 and a DV mode | each off; nothing keys again by itself |
 | 8 | `tx volt 900`, power off and on, `tx st` | no TEST line |
 
-Then Transmit OFF, `tx temp off`, `tx volt off`, the settings as they were.
+**G. TX Delay and the SEND socket.** Needs a two-channel oscilloscope and
+**no amplifier**. Our documents do not say how the SEND socket is wired:
+look its contacts and limits up in Icom's manual first. Channel 1: its line,
+with a small pull-up (5 V over 4.7 kohm) if it only switches to ground.
+Channel 2: the RF behind the attenuator, on a detector or directly on HF.
+Trigger on channel 1. Max TX Power (DC) 5 %, Transmit ON.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | All five rows OFF, 14.2 MHz CW, `tx on 1` | does channel 1 switch at all? **If not, stop: SEND is not driven by the lines we know; write it down, and no amplifier with this release** |
+| 2 | The same | write down the time from SEND to the first RF (about 12 ms is expected from the code), and at the end from the last RF to SEND off (RF first) |
+| 3 | TX Delay HF 10, 15, 20, 25, 30 ms, `tx on 1` at each | the time of step 2 and that much more; never less than the set value |
+| 4 | HF 30 ms, 50, 70, 144 and 430 OFF: 50.1, 145.0 and 433.0 MHz | the time of step 2: the HF row is not theirs. Then each with its own row at 30 ms |
+| 5 | HF 30 ms, step 3 again, the end of the transmission | RF gone before SEND goes back, as in step 2 |
+| 6 | HF 30 ms: CW by the paddle with BK-IN, 20 WPM; a CW memory; the mic PTT in USB; an FT8 call (into the dummy load); a DV mode by the PTT on 433.0 MHz (its row at 30 ms) | the first dot late and of full length; the memory's text complete; FT8 and the DV call decoded by the other receiver |
+| 7 | HF 30 ms, Time-Out Timer 1 min, hold the PTT | off at 60 s |
+| 8 | HF 30 ms, PTT, and SET > Function > Transmit OFF while it is keyed | off at once |
+
+Then every TX Delay row OFF, Transmit OFF, `tx temp off`, `tx volt off`, the settings as they were.
 
 ## 7. Code plug database
 

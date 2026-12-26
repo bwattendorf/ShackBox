@@ -73,6 +73,8 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
   stock's, no transmit from a supply of 15.9 V. SET > Function has a
   second ceiling, Max TX Power (Batt), and MENU > METER shows the final
   amplifier's temperature reading, with marks at the two levels.
+  New too: SET > Function > TX Delay, for an external amplifier. Do not
+  connect one before the scope check in the manual.
   **You need about 13 V at the DC jack for the full 10 W.** At 12 V the
   radio gives less, as it does with the stock firmware.
 - **The time-out timer** no longer starts again when a PTT bounces: let go
