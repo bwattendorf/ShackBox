@@ -124,6 +124,32 @@ simulator, the FAT card-image tests, and the ARM build.
    cert / bad login). A card/FAT-level fake and the per-service HTTP fakes
    go with the adapter on the laptop.
 
+## Open correctness gap: the certificate DER is not kept on the card
+
+`sbx_tq8_build_lotw` (and `writer::build_lotw`) **requires the certificate's
+X.509 DER** for the `tCERT` record of the `.tq8` (docs/LOGGING_DESIGN.md
+B4.2). The sealed store keeps only the sealed **key** (`Cn.SEA`) and the
+**public fields** (`Cn.CRT` = `cert_rec`: call, entity, dates, serial,
+profile); it does **not** keep the DER (`cert_store.{h,c}`,
+`cert_store_card.c`, and the load flow `logsend_load.c` / `cert_store_add`,
+which is given only the record and the sealed key). So on the radio the
+adapter can open the key but has no certificate DER to pass to
+`build_lotw`, and LoTW cannot actually be signed and sent yet.
+
+This was verified on `b70fbeaa` (nothing in `apps/logsend/` or `cert_store*`
+reads or writes a cert DER). It must be closed before the LoTW adapter can
+work, by keeping the DER at load time. Least-disruptive options:
+
+- a new per-slot file `Cn.DER` (public, unsealed — the certificate is not
+  secret), written from `opened.cert_der` when the certificate is loaded
+  (`logsend_load` / `cert_store_add` gains the DER), and read by the adapter
+  with an `io->read_cert_der`; or
+- seal the DER together with the key in `Cn.SEA` (changes the already-merged
+  seal format and the `sbx_tq8_p12_seal` FFI, so more disruptive).
+
+The first is recommended. It touches the merged certificate-loading code, so
+it is a coordinated change, not a drive-by.
+
 ## The exact next step (next firing / laptop)
 
 Build the adapter and the SEND screens, in this order, in an environment
