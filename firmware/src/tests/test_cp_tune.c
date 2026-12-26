@@ -161,6 +161,11 @@ void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
         gap();
 }
 
+int settings_held(void)
+{
+    return held;
+}
+
 /* the settings file as it would be written now (settings.c settings_save) */
 static struct settings on_card(void)
 {
@@ -206,7 +211,6 @@ static void cp_poll(void)
         gap();
         radio_cp_leave();
         gap();
-        tx_guard_cp_left();
         in_left = 0;
     }
     if (radio_cp_hand) {
@@ -233,10 +237,11 @@ static void radio_turn(void)
         } else if (tx_guard_cp_on(&c) && hz == c.hz && mode != c.mode) {
             radio_cp_hand = 1;
         }
+        gap();                          /* read, not there yet */
         if (hz != radio.hz || mode != radio.mode) {
             if (can_set)
                 set_at(hz, mode);
-            else {
+            else if (radio_want_seq == done) {
                 radio_want_hz = radio.hz;       /* not possible: back to what it is */
                 radio_want_mode = radio.mode;
             }
@@ -1603,11 +1608,21 @@ static void restart(void)
         CHECK_EQ(home_turn(), CPT_HOME_NONE);
         CHECK_EQ(cp_tune_homing(), c->ch);
         radio_tx_hold = 0;
-        held = 1;
-        CHECK_EQ(home_turn(), CPT_HOME_NONE);
         CHECK_EQ(key_up(), TXG_CP_WAIT);        /* still */
-        held = 0;
         CHECK_EQ(home_turn(), CPT_HOME_BACK);
+        /* the settings held (a copy loaded): no channel until the restart,
+           so his VFO, refused until the radio has seen to it */
+        start_with(&f);
+        plug[0] = *c;
+        held = 1;
+        CHECK_EQ(cp_tune_home_poll(), CPT_HOME_NONE);
+        CHECK_EQ(key_up(), TXG_CP_WAIT);
+        radio_turn();
+        CHECK_EQ(cp_tune_homing(), 0);
+        CHECK(tx_guard_cp_vfo());
+        CHECK_EQ(radio.hz, f.hz);
+        CHECK_EQ(key_up(), TXG_OK);
+        held = 0;
         /* the radio refuses it: his VFO */
         start_with(&f);
         plug[0] = *c;
@@ -2099,7 +2114,8 @@ static void home_from_a_gap(void)
         tune(MHZ(146.52), -1);
         CHECK(all_is(&me));
     }
-    /* the settings held as it comes back: refused without a gap, then home */
+    /* the settings held as it comes back (until the restart): refused without
+       a gap, then not the channel, not to be set now, but his VFO */
     pick_c(&rx);
     cp_tune_from(&gap_from);
     tune(MHZ(28.4), RADIO_CW);
@@ -2110,7 +2126,18 @@ static void home_from_a_gap(void)
     CHECK_EQ(cp_tune_home_poll(), CPT_HOME_NONE);
     on_drop = 0;
     CHECK_EQ(key_up(), TXG_CP_WAIT);
+    CHECK_EQ(radio.hz, MHZ(146.58));
+    radio_turn();
+    CHECK_EQ(radio.hz, MHZ(146.52));
+    CHECK(tx_guard_cp_vfo());
+    CHECK_EQ(key_up(), TXG_OK);
     held = 0;
+    /* not held: home */
+    pick_c(&rx);
+    cp_tune_from(&gap_from);
+    tune(MHZ(28.4), RADIO_CW);
+    CHECK_EQ(cp_tune_home(&gap_from, MHZ(146.58), RADIO_FM), 1);
+    radio_turn();
     CHECK_EQ(home_turn(), CPT_HOME_BACK);
     CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
 }
@@ -2528,6 +2555,744 @@ static void any_page(void)
     CHECK(borrow > 500 && both > 500 && back > 200 && refused > 500 && own_routes > 500);
 }
 
+/* a retune the radio refuses, just as a page ends: it is let go of nowhere
+ * but where it was before, or on a channel by its rules, and never for good */
+static struct cp_tune_way mid_way;
+static int mid_n;
+static void mid_home(void)
+{
+    if (radio.hz == MHZ(146.58) && !mid_n++)
+        CHECK_EQ(cp_tune_home(&mid_way, mid_way.c.rx_hz, RADIO_FM), 1);
+    CHECK(key_up() != TXG_OK);
+}
+
+static void settled(int why)
+{
+    CHECK_EQ(key_up(), why);
+    CHECK(tx_guard_cp_vfo() || (cp_tune_channel() != 0 && vfo_on));    /* the channel's settings in too, not its rules alone */
+    CHECK_EQ(tx_guard_cp_vfo() && vfo_on, 0);
+    CHECK(!cp_tune_homing());
+}
+
+/* a page begins in the instant a request was refused, before left() */
+static void mid_from(void)
+{
+    if (!mid_n && tx_guard_cp_failed()) {
+        cp_tune_from(&mid_way);
+        mid_n = 1;
+    }
+}
+
+/* the same, what it begins on being a receive-only channel still held: it
+ * ends there again, by that channel's rules. @how 0: DR's leaving refused,
+ * then a pick too; 1: a way home let go, refused, on its frequency already;
+ * 2: a way home refused, then let go, refused, on another channel */
+static void refused_begins(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = made(MHZ(146.58), 0, RADIO_FM);
+    static struct cp_tune_way first;
+
+    a.ch = 5;
+    rx.ch = 6;
+    for (int how = 0; how < 3; how++) {
+        struct settings me = mine();
+
+        pick_c(how == 2 ? &a : &rx);
+        if (how == 0) {
+            CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+            can_set = 0;
+            tune(MHZ(145.61), RADIO_DV);
+            CHECK_EQ(cp_tune(&a, 0), 0);
+        } else {
+            cp_tune_from(&first);
+            if (how == 1)
+                tune(MHZ(28.4), RADIO_CW);
+            else
+                pick_c(&rx);
+            can_set = how == 1;
+            CHECK_EQ(cp_tune_home(&first, first.hz, first.mode), 1);
+            radio_turn();
+            can_set = 0;
+            radio_request(MHZ(146.52), RADIO_FM);
+            cp_tune_home_poll();
+        }
+        CHECK_EQ(radio.hz, MHZ(146.58));
+        mid_n = 0;
+        between = mid_from;
+        radio_turn();
+        between = 0;
+        CHECK_EQ(mid_n, 1);
+        can_set = 1;
+        tune(MHZ(28.4), RADIO_CW);
+        for (int i = 0; i < 3; i++)             /* there: off every channel */
+            home_turn();
+        CHECK(tx_guard_cp_vfo());
+        CHECK(!cp_tune_homing());
+        if (!cp_tune_home(&mid_way, mid_way.hz, mid_way.mode))
+            radio_request(mid_way.hz, mid_way.mode);
+        for (int i = 0; i < 6; i++) {
+            home_turn();
+            CHECK(key_up() != TXG_OK);
+        }
+        CHECK_EQ(radio.hz, MHZ(146.58));
+        settled(TXG_CP_RX_ONLY);
+        CHECK_EQ(on_card().hz, MHZ(146.52));
+        tune(MHZ(146.52), -1);
+        CHECK(tx_guard_cp_vfo());
+        CHECK(all_is(&me));
+    }
+
+    /* a start's channel, not read yet as a page begins, and let go while the
+       page had the radio: read from the card as it ends, all of it */
+    struct settings s = mine();
+
+    s.cp_ch = 5;
+    s.cp_crc = cp_tune_crc(&a);
+    plug[0] = a;
+    saved = s;
+    plug_state = CPL_BUSY;
+    cp_tune_load(&s, 0);
+    home_turn();
+    memset(&mid_way, 0, sizeof mid_way);
+    cp_tune_from(&mid_way);
+    CHECK_EQ(mid_way.unread, 1);
+    tune(MHZ(28.4), RADIO_CW);
+    for (int i = 0; i < 3; i++)
+        home_turn();
+    CHECK(tx_guard_cp_vfo());
+    CHECK(!cp_tune_homing());
+    CHECK_EQ(cp_tune_home(&mid_way, mid_way.hz, mid_way.mode), 1);
+    for (int i = 0; i < 3; i++) {
+        home_turn();
+        CHECK_EQ(key_up(), TXG_CP_WAIT);        /* not read yet */
+    }
+    plug_state = CPL_DONE;
+    for (int i = 0; i < 4; i++)
+        home_turn();
+    CHECK_EQ(radio.hz, MHZ(146.94));
+    CHECK_EQ(radio.mode, RADIO_FM);
+    CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->tx_hz : 0, MHZ(146.34));
+    settled(TXG_OK);
+}
+
+static void refused_retunes(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = made(MHZ(146.58), 0, RADIO_FM);
+    struct settings me;
+
+    a.ch = 5;
+    rx.ch = 6;
+    power_on();
+    /* 1: on the receive-only channel, its rules not in force yet, as a page
+       ends that began on another; the operator tunes, refused */
+    mine();
+    pick_c(&a);
+    cp_tune_from(&mid_way);
+    tune(MHZ(28.4), RADIO_CW);
+    CHECK_EQ(cp_tune(&rx, 0), 0);
+    mid_n = 0;
+    between = mid_home;
+    radio_turn();
+    between = 0;
+    CHECK_EQ(mid_n > 0, 1);
+    can_set = 0;
+    radio_request(MHZ(146.52), RADIO_FM);
+    for (int i = 0; i < 6; i++) {
+        home_turn();
+        CHECK(key_up() != TXG_OK);
+    }
+    can_set = 1;
+    settled(TXG_CP_RX_ONLY);
+
+    /* 2: a page leaves the receive-only channel, refused; another borrows
+       the radio, before or after the next turn, and ends */
+    for (int late = 0; late < 2; late++) {
+        me = mine();
+        pick_c(&rx);
+        CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+        can_set = 0;
+        tune(MHZ(145.61), RADIO_DV);
+        CHECK_EQ(radio.hz, MHZ(146.58));
+        can_set = 1;
+        CHECK_EQ(cp_tune_leave(MHZ(145.25), RADIO_DV), -3);     /* nor set anything before it is settled */
+        CHECK_EQ(cp_tune_stay(), -3);
+        if (late)
+            home_turn();
+        cp_tune_from(&mid_way);
+        tune(MHZ(28.4), RADIO_CW);
+        if (!cp_tune_home(&mid_way, mid_way.hz, mid_way.mode))
+            radio_request(mid_way.hz, mid_way.mode);
+        for (int i = 0; i < 4; i++) {
+            home_turn();
+            CHECK(key_up() != TXG_OK || radio.hz != MHZ(146.58));
+        }
+        CHECK_EQ(radio.hz, MHZ(146.58));
+        settled(TXG_CP_RX_ONLY);
+        tune(MHZ(146.52), -1);
+        CHECK(all_is(&me));
+    }
+    /* nobody borrows it: on the channel again, all of it, by itself */
+    me = mine();
+    pick_c(&a);
+    CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+    can_set = 0;
+    tune(MHZ(145.61), RADIO_DV);
+    for (int i = 0; i < 3; i++)
+        home_turn();
+    can_set = 1;
+    settled(TXG_OK);
+    CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->ch : 0, 5);
+    CHECK_EQ(on_card().hz, MHZ(146.52));
+    tune(MHZ(146.52), -1);
+    CHECK(all_is(&me));
+
+    /* 4: DR leaves a start's channel, not read from the card yet, and
+       another page begins before the next turn: to a frequency there is */
+    for (int go = 0; go < 2; go++) {
+        struct settings s = mine();
+
+        s.cp_ch = 6;
+        s.cp_crc = cp_tune_crc(&rx);
+        plug[0] = rx;
+        saved = s;
+        plug_state = CPL_BUSY;
+        cp_tune_load(&s, 0);
+        CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+        if (go)
+            radio_request(MHZ(145.61), RADIO_DV);
+        cp_tune_from(&mid_way);
+        tune(MHZ(28.4), RADIO_CW);
+        plug_state = CPL_DONE;
+        if (!cp_tune_home(&mid_way, mid_way.hz, mid_way.mode))
+            radio_request(mid_way.hz, mid_way.mode);
+        CHECK(radio_want_hz != 0);
+        for (int i = 0; i < 4; i++)
+            home_turn();
+        CHECK_EQ(radio.hz, go ? MHZ(145.61) : MHZ(146.52));     /* where he went, or was */
+        CHECK(tx_guard_cp_vfo());
+        CHECK(!cp_tune_homing());
+    }
+
+    /* 5: a settings copy loaded while a page has the radio: no channel can
+       be set until the restart, so the VFO, by itself */
+    for (int how = 0; how < 4; how++) {
+        me = mine();
+        if (how == 2) {                         /* the VFO on the channel's own frequency */
+            tune(MHZ(146.58), -1);
+            me = saved;
+        }
+        pick_c(&rx);
+        cp_tune_from(&mid_way);
+        tune(MHZ(28.4), RADIO_CW);
+        held = 1;
+        CHECK_EQ(cp_tune_home(&mid_way, mid_way.hz, mid_way.mode), 1);
+        if (how == 1) {                         /* there already, and refused to leave */
+            radio_turn();
+            can_set = 0;
+            for (int i = 0; i < 3; i++) {
+                home_turn();
+                CHECK_EQ(key_up(), TXG_CP_WAIT);
+            }
+            can_set = 1;
+        }
+        for (int i = 0; i < 6; i++)
+            home_turn();
+        CHECK_EQ(radio.hz, how == 2 ? MHZ(146.58) : MHZ(146.52));
+        CHECK_EQ(radio.mode, RADIO_FM);
+        CHECK(tx_guard_cp_vfo());
+        settled(TXG_OK);
+        CHECK_EQ(radio_tone.ctcss, me.tone_ctcss - 1);
+        held = 0;
+    }
+}
+
+/* a start's channel not read yet as page 1 began; a receive-only channel
+ * picked meanwhile; page 1 ends, and before the radio has moved off that
+ * channel page 2 begins. It ends there by that channel's rules, never as the
+ * VFO. @how 0: the way home and the dial both refused, page 2 between the
+ * refusal and left(); 1: the same, page 2 right after the poll that let the
+ * way home go; 2: nothing refused, the channel's frequency asked for again
+ * before the radio's turn */
+static void unread_then_picked(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), rx = made(MHZ(146.58), 0, RADIO_FM);
+    static struct cp_tune_way first;
+
+    a.ch = 5;
+    rx.ch = 6;
+    for (int how = 0; how < 3; how++) {
+        struct settings s = mine();
+
+        s.cp_ch = 5;
+        s.cp_crc = cp_tune_crc(&a);
+        plug[0] = a;
+        saved = s;
+        plug_state = CPL_BUSY;
+        cp_tune_load(&s, 0);
+        home_turn();
+        memset(&first, 0, sizeof first);
+        memset(&mid_way, 0, sizeof mid_way);
+        cp_tune_from(&first);
+        tune(MHZ(28.4), RADIO_CW);
+        for (int i = 0; i < 3; i++)
+            home_turn();
+        CHECK_EQ(first.unread, 1);
+        pick_c(&rx);
+        CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+        can_set = how == 2;
+        CHECK_EQ(cp_tune_home(&first, first.hz, first.mode), 1);
+        if (how != 2)
+            radio_turn();
+        radio_request(how == 2 ? MHZ(146.58) : MHZ(147.5), RADIO_FM);
+        mid_n = 0;
+        if (how == 0) {
+            cp_tune_home_poll();
+            between = mid_from;
+            radio_turn();
+            between = 0;
+            CHECK_EQ(mid_n, 1);
+        } else {
+            if (how == 1)
+                radio_turn();
+            cp_tune_home_poll();
+            cp_tune_from(&mid_way);
+        }
+        CHECK_EQ(mid_way.c.ch, 6);
+        can_set = 1;
+        tune(MHZ(28.4), RADIO_CW);
+        for (int i = 0; i < 3; i++)
+            home_turn();
+        if (!cp_tune_home(&mid_way, mid_way.hz, mid_way.mode))
+            radio_request(mid_way.hz, mid_way.mode);
+        for (int i = 0; i < 6; i++) {
+            home_turn();
+            CHECK(key_up() != TXG_OK);
+        }
+        CHECK_EQ(radio.hz, MHZ(146.58));
+        settled(TXG_CP_RX_ONLY);
+        CHECK(on_card().hz != MHZ(146.58));
+        plug_state = CPL_DONE;
+        tune(MHZ(146.52), -1);
+        CHECK(tx_guard_cp_vfo());
+    }
+}
+
+/* DR's retune off a channel refused, the VFO on that channel's frequency
+ * under it, and a settings copy loaded: no channel can be set, nor is there
+ * another frequency to go to. The channel's rules stay, nothing is asked
+ * over and over, and he, or a page, tunes away as ever */
+static void held_on_its_frequency(void)
+{
+    struct sbx_cp_channel rx = made(MHZ(146.58), 0, RADIO_FM);
+
+    rx.ch = 6;
+    for (int how = 0; how < 3; how++) {
+        mine();
+        tune(MHZ(146.58), -1);
+        pick_c(&rx);
+        CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+        can_set = 0;
+        tune(MHZ(145.61), RADIO_DV);
+        can_set = 1;
+        if (how == 2) {                 /* no copy loaded: on the channel again, all of it */
+            for (int i = 0; i < 3; i++)
+                home_turn();
+            CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->ch : 0, 6);
+            settled(TXG_CP_RX_ONLY);
+            tune(MHZ(146.52), -1);
+            break;
+        }
+        held = 1;
+        requests = 0;
+        for (int i = 0; i < 100; i++) {
+            home_turn();
+            CHECK_EQ(key_up(), TXG_CP_RX_ONLY);
+        }
+        CHECK_EQ(cp_tune_channel() ? cp_tune_channel()->ch : 0, 6);     /* shown, whose rules they are */
+        CHECK(requests <= 3);
+        CHECK(!cp_tune_homing());
+        CHECK(!tx_guard_cp_waiting());
+        if (how) {
+            CHECK_EQ(cp_tune_leave(MHZ(146.52), RADIO_FM), 0);
+            tune(MHZ(146.52), RADIO_FM);
+        } else {
+            tune(MHZ(146.52), -1);
+        }
+        home_turn();
+        CHECK(tx_guard_cp_vfo());
+        settled(TXG_OK);
+        held = 0;
+    }
+    /* his VFO elsewhere: there, by itself */
+    mine();
+    pick_c(&rx);
+    CHECK_EQ(cp_tune_leave(MHZ(145.61), RADIO_DV), 0);
+    can_set = 0;
+    tune(MHZ(145.61), RADIO_DV);
+    can_set = 1;
+    held = 1;
+    for (int i = 0; i < 6; i++)
+        home_turn();
+    CHECK_EQ(radio.hz, MHZ(146.52));
+    CHECK(tx_guard_cp_vfo());
+    settled(TXG_OK);
+    held = 0;
+}
+
+/* a mode the radio refuses, on the frequency it is on, and the dial turned
+ * while it was being set: the dial's request is carried out, not written
+ * over by what the radio was on */
+static int late_n;
+static void late_dial(void)
+{
+    if (!late_n++)
+        radio_request(MHZ(146.52), RADIO_FM);
+}
+
+static void refused_then_dialled(void)
+{
+    struct sbx_cp_channel rx = made(MHZ(145.61), 0, RADIO_FM), dv = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+
+    rx.ch = 6;
+    dv.ch = 7;
+    mine();
+    pick_c(&rx);
+    CHECK_EQ(cp_tune(&dv, 0), 0);
+    can_set = late_n = 0;
+    between = late_dial;
+    radio_turn();
+    between = 0;
+    CHECK(late_n > 0);
+    CHECK_EQ(radio_want_hz, MHZ(146.52));
+    CHECK(key_up() != TXG_OK);          /* FM, on a D-STAR channel */
+    can_set = 1;
+    for (int i = 0; i < 3; i++)
+        home_turn();
+    CHECK_EQ(radio.hz, MHZ(146.52));
+    CHECK(tx_guard_cp_vfo());
+    settled(TXG_OK);
+}
+
+/* a page ends inside left(), as the radio leaves channel X: its way home, to
+ * another channel, waits from then on. X's rules go with X all the same: he
+ * tunes to X's very frequency, and is on his VFO there. X sends without a
+ * tone or a code, so nothing else would refuse it: on X's TX frequency */
+static struct cp_tune_way in_way;
+static int in_n;
+static void in_home(void)
+{
+    if (in_left && !vfo_on && !in_n) {
+        in_n = 1;
+        cp_tune_home(&in_way, in_way.hz, in_way.mode);
+    }
+}
+
+static void left_for_good(void)
+{
+    struct sbx_cp_channel w = made(MHZ(146.58), 0, RADIO_FM), x = made(14200000, 14210000, RADIO_USB);
+
+    w.ch = 9;
+    x.ch = 8;
+    for (int usb = 0; usb < 2; usb++) {
+        struct settings me = mine();
+
+        if (!usb) {
+            x = made(MHZ(146.94), MHZ(146.34), RADIO_FM);
+            x.ch = 8;
+        } else {
+            x = made(14200000, 14210000, RADIO_USB);
+            x.ch = 8;
+        }
+        pick_c(&w);
+        cp_tune_from(&in_way);
+        pick_c(&x);
+        in_n = 0;
+        between = in_home;
+        radio_request(MHZ(28.4), -1);
+        radio_turn();
+        between = 0;
+        CHECK_EQ(in_n, 1);
+        radio_request(x.rx_hz, x.mode);
+        for (int i = 0; i < 6; i++) {
+            struct tx_guard_cp_ch g;
+
+            home_turn();
+            CHECK(!tx_guard_cp_on(&g));
+        }
+        CHECK_EQ(radio.hz, x.rx_hz);
+        CHECK(tx_guard_cp_vfo());
+        CHECK_EQ(radio_tone.ctcss, me.tone_ctcss - 1);
+        CHECK(!cp_tune_homing());
+    }
+}
+
+/* a page's way home, to a start's channel not read yet, begun as the radio
+ * leaves channel X and given up before X is let go: X's settings still go */
+static void in_home_lost(void)
+{
+    if (!in_left)
+        return;
+    if (++in_n == 1) {
+        cp_tune_home(&in_way, in_way.hz, in_way.mode);
+    } else if (in_n == 2) {
+        plug_state = CPL_DONE;          /* read, and not there any more */
+        cp_tune_home_poll();
+    }
+}
+
+static void left_settings_too(void)
+{
+    struct sbx_cp_channel a = fm_tone(MHZ(146.94), MHZ(146.34), 1000), x = fm_tone(MHZ(146.76), MHZ(146.16), 1273);
+    struct settings me = mine(), s = me;
+
+    a.ch = 5;
+    x.ch = 6;
+    s.cp_ch = 5;
+    s.cp_crc = cp_tune_crc(&a);
+    memset(plug, 0, sizeof plug);
+    saved = s;
+    plug_state = CPL_BUSY;
+    cp_tune_load(&s, 0);
+    home_turn();
+    memset(&in_way, 0, sizeof in_way);
+    cp_tune_from(&in_way);
+    CHECK_EQ(in_way.unread, 1);
+    tune(MHZ(28.4), RADIO_CW);
+    for (int i = 0; i < 3; i++)
+        home_turn();
+    pick_c(&x);
+    in_n = 0;
+    between = in_home_lost;
+    radio_request(MHZ(147.5), RADIO_FM);
+    radio_turn();
+    between = 0;
+    CHECK(in_n >= 2);
+    for (int i = 0; i < 4; i++)
+        home_turn();
+    CHECK(tx_guard_cp_vfo());
+    CHECK_EQ(vfo_on, 0);
+    CHECK_EQ(radio_tone.ctcss, me.tone_ctcss - 1);      /* his, not X's 127.3 */
+    CHECK_EQ(cp_tune_stay(), 0);
+    CHECK_EQ(cp_tune_leave(MHZ(146.52), RADIO_FM), 0);
+    tune(MHZ(146.52), -1);
+    CHECK(all_is(&me));
+}
+
+/* up to five borrowers, picks, the operator's dial, DR's leaving, retunes
+ * refused at random, a copy loaded, all of it at any moment of the radio's
+ * turn too, on channels some of which share a frequency. A channel's
+ * frequency is keyed by that channel's rules only, but where he dialled it
+ * himself (every other round), and it always comes to rest: his VFO or a
+ * channel */
+#define POOL5 9
+static struct {
+    struct sbx_cp_channel pool[POOL5];
+    struct cp_tune_way way[5];
+    uint32_t dialled[80];
+    int dials, n_dialled, dialled_all, swaps;
+    int from[5];
+    int depth, bad, five, refused, keyed, on_ch, held_rounds, homes;
+    struct settings me;
+} b5;
+
+static int dialled5(uint32_t hz)
+{
+    for (int i = 0; i < b5.n_dialled; i++)
+        if (b5.dialled[i] == hz)
+            return 1;
+    return 0;
+}
+
+static uint32_t place5(void)
+{
+    static const uint32_t place[] = { MHZ(146.52), MHZ(147.5), MHZ(442.0), MHZ(50.2), 14250000 };
+
+    if (b5.dials && b5.n_dialled < 80 && rnd(4) == 0) {
+        b5.dialled_all++;
+        return b5.dialled[b5.n_dialled++] = b5.pool[rnd(POOL5)].rx_hz;
+    }
+    return place[rnd(5)];
+}
+
+/* the channel in force is the one the guard holds, all of it */
+static int by_its_rules(const struct tx_guard_cp_ch *g, uint32_t tx)
+{
+    const struct sbx_cp_channel *c = cp_tune_channel(), *p = 0;     /* none: he is not shown whose rules they are */
+
+    for (int k = 0; c && k < POOL5; k++)
+        if (b5.pool[k].ch == c->ch)
+            p = &b5.pool[k];
+    if (!p || !p->tx_hz || g->rx_only || radio.hz != g->hz || p->rx_hz != g->hz || tx != p->tx_hz)
+        return 0;
+    if (dialled5(radio.hz))             /* he may have asked for another mode on it, by hand */
+        return 1;
+    return radio.mode == p->mode && (p->mode != RADIO_FM || !p->tx_sq_kind ||
+           (radio_tone.mode == TONE_TONE && tone_ctcss_dhz[radio_tone.ctcss] == p->tx_sq_value));
+}
+
+static void look5(void)
+{
+    static const int srcs[] = { TXG_SRC_MIC, TXG_SRC_WEB, TXG_SRC_BEACON };
+    struct tx_guard_cp_ch g;
+    struct settings card = on_card();
+
+    for (int k = 0; k < POOL5; k++)
+        if (card.hz == b5.pool[k].rx_hz && !dialled5(card.hz))
+            b5.bad |= 8;                /* a start would have it as the VFO */
+
+    for (unsigned i = 0; i < sizeof srcs / sizeof srcs[0]; i++) {
+        uint32_t tx = 0;
+        int of_channel = 0;
+
+        tx_freq(srcs[i], &tx);
+        if (key_src(srcs[i]) != TXG_OK)
+            continue;
+        b5.keyed++;
+        for (int k = 0; k < POOL5; k++)
+            of_channel |= radio.hz == b5.pool[k].rx_hz || tx == b5.pool[k].rx_hz;
+        if (tx_guard_cp_on(&g)) {
+            b5.on_ch++;
+            if (tx != g.tx_hz || !by_its_rules(&g, tx))
+                b5.bad |= 2;
+        } else if (of_channel && !dialled5(radio.hz)) {
+            b5.bad |= 1;                /* a channel's frequency as the VFO */
+        } else if (vfo_on || radio_tone.ctcss != b5.me.tone_ctcss - 1) {
+            b5.bad |= 4;                /* the VFO with a channel's settings */
+        }
+    }
+}
+
+static void op5(int gui)
+{
+    int op = (int)rnd(16), k = (int)rnd(5), n = 0;
+
+    (void)gui;
+    if (op < 3) {
+        cp_tune(&b5.pool[rnd(POOL5)], 0);
+    } else if (op < 5) {
+        radio_request(place5(), rnd(2) ? -1 : RADIO_FM);
+    } else if (op == 5) {
+        uint32_t hz = place5();
+
+        if (!cp_tune_leave(hz, RADIO_FM))
+            radio_request(hz, RADIO_FM);
+    } else if (op < 9) {
+        if (!b5.from[k]) {
+            cp_tune_from(&b5.way[k]);
+            b5.from[k] = 1;
+            radio_request(place5(), RADIO_CW);
+        }
+        for (int i = 0; i < 5; i++)
+            n += b5.from[i];
+        b5.five += n == 5;
+    } else if (op < 12) {
+        if (b5.from[k] && !cp_tune_home(&b5.way[k], b5.way[k].hz, b5.way[k].mode))
+            radio_request(b5.way[k].hz, b5.way[k].mode);
+        b5.homes += b5.from[k];
+        b5.from[k] = 0;
+    } else if (op == 12) {
+        can_set = rnd(3) != 0;
+        b5.refused += !can_set;
+    } else {
+        if (rnd(12) == 0) {             /* another code plug: the channel changed, gone, or not read again yet */
+            b5.swaps++;
+            plug_state = rnd(2) ? CPL_DONE : CPL_BUSY;
+            if (rnd(3) == 0)
+                plug[0].tx_hz ^= 1000;
+            else if (rnd(4) == 0)
+                plug[0].ch = 0;
+        }
+        cp_tune_home_poll();
+    }
+}
+
+static void gap5(void)
+{
+    if (b5.depth)
+        return;
+    b5.depth = 1;
+    look5();
+    if (rnd(6) == 0)
+        op5(1);
+    look5();
+    b5.depth = 0;
+}
+
+static void five_borrowers(void)
+{
+    int rest = 0;
+
+    memset(&b5, 0, sizeof b5);
+    b5.pool[0] = fm_tone(MHZ(146.94), MHZ(146.34), 1000);
+    b5.pool[1] = made(MHZ(146.58), 0, RADIO_FM);
+    b5.pool[2] = made(MHZ(441.0), MHZ(441.0), RADIO_DMR);
+    b5.pool[2].code_a = 7;
+    b5.pool[2].dest_kind = SBX_CP_KIND_GROUP;
+    b5.pool[2].dest_id = 9;
+    b5.pool[3] = dstar(MHZ(145.61), MHZ(145.61), "Q1BBB", "", "");
+    b5.pool[4] = made(14200000, 14210000, RADIO_USB);
+    b5.pool[5] = made(MHZ(145.25), 0, RADIO_DV);
+    b5.pool[6] = made(MHZ(146.94), 0, RADIO_FM);        /* on another's frequency, with other rules */
+    b5.pool[7] = fm_tone(MHZ(146.94), MHZ(146.94), 1273);
+    b5.pool[8] = made(MHZ(145.61), 0, RADIO_FM);
+    for (int i = 0; i < POOL5; i++)
+        b5.pool[i].ch = (uint16_t)(20 + i);
+    for (int round = 0; round < 12000 && !b5.bad && !rest; round++) {
+        int hold = rnd(6) == 0 ? (int)rnd(40) : -1, n = 10 + (int)rnd(60), start = rnd(5) == 0, quiet = rnd(3) == 0;
+        struct settings s = mine();
+
+        b5.me = s;
+        b5.dials = round & 1;
+        b5.n_dialled = 0;
+        memset(b5.from, 0, sizeof b5.from);
+        if (start) {                    /* a start on a channel, not read yet */
+            const struct sbx_cp_channel *c = &b5.pool[rnd(3) ? rnd(2) : 6];
+
+            s.cp_ch = c->ch;
+            s.cp_crc = cp_tune_crc(c);
+            plug[0] = *c;
+            saved = s;
+            plug_state = CPL_BUSY;
+            cp_tune_load(&s, 0);
+        }
+        for (int i = 0; i < n && !b5.bad; i++) {
+            if (i == hold) {
+                held = 1;               /* until the restart */
+                b5.held_rounds++;
+            }
+            if (i == 8)
+                plug_state = CPL_DONE;
+            if (rnd(3) == 0) {
+                op5(0);
+            } else {
+                between = gap5;
+                radio_turn();
+                between = 0;
+            }
+            look5();
+        }
+        plug_state = CPL_DONE;
+        can_set = !quiet || held;       /* refused for good: at rest too, where the radio is */
+        for (int i = 0; i < 12; i++) {
+            home_turn();
+            look5();
+        }
+        rest |= tx_guard_cp_waiting() || cp_tune_homing() || (!tx_guard_cp_vfo() && !cp_tune_channel());
+        rest |= tx_guard_cp_vfo() && vfo_on ? 2 : 0;
+        rest |= !tx_guard_cp_vfo() && !vfo_on && !(held && vfo.hz == radio.hz) ? 4 : 0;    /* a channel's rules alone:
+                                           only with a copy loaded and his VFO there */
+        if (rest || b5.bad)
+            CHECK_EQ(round, -1);
+        held = 0;
+        can_set = 1;
+        for (int i = 0; i < 4; i++)
+            home_turn();
+    }
+    CHECK_EQ(b5.bad, 0);
+    CHECK_EQ(rest, 0);
+    CHECK(b5.five > 100 && b5.refused > 1000 && b5.held_rounds > 500 && b5.keyed > 10000 && b5.on_ch > 1000 && b5.homes > 5000 && b5.dialled_all > 5000 && b5.swaps > 1000);
+}
+
 /* tx_guard alone, each refusal asked by itself: a channel put, the dial
  * moved under it, a key-up with one thing not the channel's */
 static void guard_alone(void)
@@ -2612,12 +3377,19 @@ static void guard_alone(void)
     CHECK(tx_guard_cp_waiting());
     tx_guard_cp_drop();
     CHECK(tx_guard_cp_vfo());
-    c.rx_only = 1;                      /* off a channel as a pick begins: that leaving lets nothing go any more */
+    c.rx_only = 1;                      /* off a channel, a pick begun before that leaving is done */
     tx_guard_cp_put(&c);
     tx_guard_set_dial(c.hz + 5000);
     tx_guard_cp_pick();
     tx_guard_cp_left();
+    CHECK_EQ(tx_guard_cp_why(c.hz + 5000, RADIO_FM, 0), TXG_CP_WAIT);   /* the pick's end first */
     tx_guard_set_dial(c.hz);
+    CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_WAIT);
+    tx_guard_cp_drop();
+    CHECK(tx_guard_cp_vfo());           /* its settings went with it: back there by the dial, the VFO */
+    tx_guard_cp_put(&c);                /* the radio still on it: it stays, a pick under way or not */
+    tx_guard_cp_pick();
+    tx_guard_cp_left();
     tx_guard_cp_drop();
     CHECK_EQ(tx_guard_cp_why(c.hz, RADIO_FM, 0), TXG_CP_RX_ONLY);
 
@@ -2667,6 +3439,14 @@ int main(void)
     carried();
     any_order();
     any_page();
+    refused_retunes();
+    refused_begins();
+    unread_then_picked();
+    held_on_its_frequency();
+    left_for_good();
+    left_settings_too();
+    refused_then_dialled();
+    five_borrowers();
     CHECK_EQ(sets, 0);                          /* settings_update only, throughout */
     sbx_cp_done(mem);
     guard_alone();

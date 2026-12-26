@@ -27,6 +27,7 @@ static void left(void)
         radio_filter(f);
     else
         radio_mode_keep(RADIO_FM, f, -1);
+    tx_guard_cp_left();                 /* they are in force: on the VFO */
 }
 
 int cp_kit_load(const struct launch_in *in)
