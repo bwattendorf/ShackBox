@@ -148,6 +148,10 @@ APP_SRC += app/update.c app/upd_sweep.c app/update_cmd.c app/upd_net.c app/upd_r
 # web server (wifi/web.c POST /mic) forwards signed packets here; it only
 # buffers, it never keys (the web PTT keys, as for the radio microphone)
 APP_SRC += app/web_mic.c
+# "is this station needed?" flags (app/needed.c, docs/cloud/b4-log-needed.md):
+# the award-rules glue every list asks. Receive/display only; nothing keys
+# or touches the network (the store lives in heap only while flags are ON).
+APP_SRC += app/needed.c
 $(OUT)/obj/app/ui_cmd.o: CFLAGS += -DSBX_UPDATE
 UPD_SEQ ?= 0
 UPD_CHANNEL ?= 1
@@ -689,6 +693,12 @@ TESTS += battery_est
 # is transport only: it forwards signed packets to shackbox-modes behind
 # the web PTT gate, counts them, and never keys or asks to transmit
 TESTS += web_mic
+# test_needed: the needed-flags module (app/needed.c) over the library's PC
+# build: a prepared log, each list's letter and shape for a set of stations,
+# 60 m and the repeater/hotspot path all "-", the grey-scale test, a stale
+# store as "not indexed", the memory freed when off, the sound rules, and
+# the English and Japanese text for every reason. No library: it says so.
+TESTS += needed
 export TEST_SRC_nfm_distortion := dsp/tonesq.c
 # test_wwv_app: WWV.BIN's work (apps/wwv/wwv_rx.c): the kit's AM audio rung
 # and pushed to shackbox-modes' WWV/WWVH time-code decoder, and no request
@@ -1063,6 +1073,10 @@ TESTS += awards_app
 AWARDS_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_awards_add_adif' && echo $(SBX_MODES_HOST_LIB)))
 export TEST_SRC_awards_app := -Iapps/awards \
     $(if $(AWARDS_HOST_LIB),apps/awards/awards_work.c $(AWARDS_HOST_LIB) -lpthread -ldl,-DAWARDS_NO_LIB)
+# the needed-flags module links the award-rules engine (sbx_needed_*)
+NEEDED_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_needed_evaluate' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_needed := -I../../crates/shackbox-ffi/include \
+    $(if $(NEEDED_HOST_LIB),$(NEEDED_HOST_LIB) -lpthread -ldl,-DNEEDED_NO_LIB)
 # test_hc_stations: STATIONS.CSV into the HamClock app's station list
 TESTS += hc_stations
 export TEST_SRC_hc_stations := app/maiden.c app/world_st.c app/world_map.c app/sun.c app/hs_pos.c app/hs_core.c app/prefix.c app/prefix_tab.c apps/hamclock/hc_stations.c
