@@ -5,10 +5,16 @@
  * The rules live in shackbox-modes (crates/needed, shackbox_needed.h): this
  * is the radio glue. The store of what is already worked and confirmed is
  * kept in memory lent from the heap, ONLY while "needed flags" is ON (about
- * 29 kB; freed when OFF, so OFF costs no RAM). It is loaded from
+ * 38 kB; freed when OFF, so OFF costs no RAM). It is loaded from
  * BOOK\NEEDED.BIN and re-indexed from the logbook when that file is missing
  * or stale ("log not indexed" until then); the card work is needed_card.c,
  * driven by the remote task, so the GUI never blocks on the card.
+ *
+ * TASKS: needed_flag/mark/line/detail_text/gen and the is_ and mask readers
+ * are for any task; needed_sound is the GUI's. Everything that sets, fills,
+ * loads or saves is the remote task's alone. needed.c's lock keeps the two
+ * apart: the GUI waits a few milliseconds at most, for one contact being
+ * added, never for the card.
  *
  * needed_flag() is the one call every caller uses -- the FT8/FT4 decode
  * list, the CW skimmer, the POTA and SOTA spot lists, the D-STAR/DMR/C4FM
@@ -33,6 +39,12 @@
 #define NEEDED_BUILD 1
 #endif
 
+/* The settings byte value (settings.h needed_marks / needed_sound) that
+ * means ON: any other value is OFF (the default, a reset, every older
+ * file). Both default OFF, so a radio that never turns them on spends no
+ * RAM and makes no sound. */
+#define NEEDED_SAVED_ON 0x5A
+
 /* The path a contact was heard or made on. It sets the ADIF PROP_MODE the
  * rules read, so a contact through a land repeater or a hotspot/reflector
  * counts for nothing (every award is "-"). */
@@ -53,9 +65,13 @@ struct needed_extra {
     const char *park;         /* their POTA reference, or NULL */
     const char *summit;       /* their SOTA reference, or NULL */
     const char *iota;         /* "NA-001", or NULL */
-    uint16_t dxcc;            /* ADIF entity, 0 = not resolved (the caller may fill it from the awards table) */
+    uint16_t dxcc;            /* ADIF entity, 0 = not known: worked out from the call (dxcc.h) */
     int wanted;              /* 1 the operator marked this a wanted call */
 };
+
+/* needed_result.flag, after the engine's SBX_FLAG_*: the call's likely entity
+ * would be a new one, but it does not tell it surely ("E?") */
+#define NEEDED_FLAG_MAYBE_ENTITY 100
 
 /* How to draw the mark at the row's left edge. NEVER colour alone: the
  * letter(s) and the shape tell every flag apart in grey-scale. */
@@ -83,14 +99,14 @@ struct needed_result {
     uint32_t more;  /* how many further awards also flag this station */
     uint32_t maybe; /* when the state is a guess: how many candidate states would be new */
     int reason;     /* the SBX_REASON_* for the "-" (0 when the top flag counts) */
-    char letter[6]; /* the letter(s) to draw, NUL-terminated: "E", "Eb", "S", "S?", "?", "-", "" */
+    char letter[6]; /* the letter(s) to draw, NUL-terminated: "E", "Eb", "E?", "S", "S?", "?", "-", "" */
     int shape;      /* enum needed_shape */
     int colour;     /* enum needed_colour */
 };
 
 /* ---- the needed system's life (any task may read on/indexed) ---- */
 
-/* Turn the needed system on or off. ON lends ~29 kB from the heap and asks
+/* Turn the needed system on or off. ON lends ~38 kB from the heap and asks
  * the card owner to load or re-index the store; OFF gives the memory back
  * (so OFF costs no RAM). @awards_mask is the awards that are on (a bit per
  * SBX_NA_*, from needed_awards_load). Returns 1 on, 0 off (ON returns 0 and
@@ -100,6 +116,10 @@ int needed_is_on(void);        /* 1 if on and the memory is held */
 int needed_is_indexed(void);   /* 1 if the store is loaded and good for the log */
 void needed_set_awards(uint32_t awards_mask); /* change which awards are on */
 uint32_t needed_awards_mask(void);
+/* Changes whenever an answer may be another one than before (a contact
+ * logged, the store ready, the awards picked, on or off): a page that draws
+ * its marks only when its list changes asks this too. */
+uint32_t needed_gen(void);
 
 /* The operator's home position (microdegrees) for the distance rules (the
  * 50-mile VUCC and 200-km-in-own-country IOTA kind). @known 0 clears it. */
@@ -119,10 +139,23 @@ void needed_set_now(uint32_t yyyymmdd, uint32_t hhmmss);
  * "DSTAR", ...); @submode refines it (may be NULL); @path is where it was
  * heard (enum needed_path); @extra is what else is known (may be NULL).
  * Safe at any time: when the system is off or not indexed @out->on is 0 and
- * the letter is empty. Never keys or tunes; never touches the card. */
+ * the letter is empty; also with no @call or no amateur @band (NULL).
+ * Never keys or tunes; never touches the card. */
 void needed_flag(const char *call, const char *band, const char *mode,
                  const char *submode, int path, const struct needed_extra *extra,
                  struct needed_result *out);
+
+/* The short row prefix for a list: the flag's LETTER and a trailing space
+ * ("E ", "Eb ", "S ", "S? ", "? ", "- "), into @out (@cap bytes, always
+ * NUL-terminated when @cap > 0). The letter already tells every flag apart
+ * in grey-scale, so a list row needs only to prepend this. Empty (returns 0)
+ * when the system is off or not indexed, or the station is worked and
+ * confirmed, or what the awards ask of it is not known (no mark). The last
+ * few rows' marks are remembered, so a list may ask at every redraw. Same
+ * inputs as needed_flag; never keys or tunes. */
+int needed_mark(const char *call, const char *band, const char *mode,
+                const char *submode, int path, const struct needed_extra *extra,
+                char *out, uint32_t cap);
 
 /* ---- for a row the operator touches: the words for every award ---- */
 
@@ -184,22 +217,39 @@ int needed_award_checked(uint32_t award);                /* 1 checked, 0 strict,
  * @log_id is the newest contact number the logbook holds now. */
 int needed_store_load(const uint8_t *bytes, uint32_t len, uint32_t log_id);
 
+/* The same, but the caller judges: 1 read (still not indexed: then
+ * needed_index_done() says it is good) with the stamp it was saved with, 0
+ * refused. */
+int needed_store_read(const uint8_t *bytes, uint32_t len, uint32_t *log_id, uint32_t *log_sum);
+/* The stamp the next needed_store_save() writes: how far into the log the
+ * store goes, and a check value of the log there. */
+void needed_store_stamp(uint32_t log_id, uint32_t log_sum);
+/* The lists that ran out of room (sbx_needed_full), 0 none. */
+uint32_t needed_store_full(void);
+
 /* Save the store to @out (@cap bytes) for BOOK\NEEDED.BIN. Returns the
  * length, or -1 if it does not fit / the system is off. */
 int needed_store_save(uint8_t *out, uint32_t cap);
 uint32_t needed_store_max_bytes(void);
 
 /* Start a fresh index at @log_id (an empty store), then fold contacts in
- * log order with needed_index_add, and finish with needed_index_done. */
+ * log order with needed_index_add_adif, and finish with needed_index_done.
+ * A store that was good goes on answering until then, if the heap has room
+ * for two. */
 void needed_index_begin(uint32_t log_id);
 /* Fold one logged contact (one ADIF record, @n bytes ending <EOR>). */
 void needed_index_add_adif(const char *adif, int n);
-/* The index is complete: mark the store good for its log id. */
+/* The same, confirmed by the SBX_QSL_* in @qsl as well as by its own fields. */
+void needed_index_add_qsl(const char *adif, int n, int qsl);
+/* The index is complete: the store is good, the marks show. */
 void needed_index_done(void);
+/* Not good any more, or given up half way (a card error, another card): no
+ * marks until the next needed_index_done. */
+void needed_index_drop(void);
 
-/* Called by qso_log after a contact is saved: fold it into the store at
- * once (so the flags follow the new contact without a re-index). Does
- * nothing when the system is off. */
-void needed_after_save(const char *adif, int n, uint32_t id);
+/* A contact saved in the log since (needed_card.c finds it there once the
+ * log's writer has appended it): folded into the store at once, so the
+ * flags follow it without a re-index. Nothing while not indexed. */
+void needed_after_save(const char *adif, int n);
 
 #endif /* NEEDED_H */

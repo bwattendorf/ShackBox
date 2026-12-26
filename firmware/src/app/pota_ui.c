@@ -9,12 +9,15 @@
 #include "heap_room.h"
 #include "lang.h"
 #include "menu_ui.h"
+#include "needed.h"
+#include "needed_who.h"
 #include "popup.h"
 #include "pota.h"
 #include "pota_card.h"
 #include "pota_spot.h"
 #include "pota_ui.h"
 #include "qso_log.h"
+#include "qso_needed.h"
 #include "qso_time.h"
 #include "radio.h"
 #include "shackbox_logj.h"
@@ -720,7 +723,24 @@ static void draw_hunter(int64_t now)
         hide(u.row[r], 0);
         ui_tile_style(u.row[r], i == u.sel ? UI_TILE_CYAN : UI_TILE_NORMAL);
         lv_obj_set_style_radius(u.row[r], 3, 0);
-        lv_label_set_text(u.cell[r][0], s->call);
+        {                                 /* a NEEDED mark before the spot's call (needed.h) */
+            char mk[8], us[3], disp[POTA_CALL_MAX + 9];
+            struct needed_extra nx;
+            memset(&nx, 0, sizeof nx);
+            needed_who(&nx, s->call, us);
+            if (st.prog == POTA_PROG_SOTA)
+                nx.summit = s->ref;
+            else
+                nx.park = s->ref;
+            if (s->state[0]) {              /* the park's, and it is there */
+                nx.state = s->state;
+                nx.state_sure = 1;
+            }
+            needed_mark(s->call, qso_needed_band(s->hz), s->mode[0] ? s->mode : "SSB",
+                        NULL, NEEDED_PATH_DIRECT, &nx, mk, sizeof mk);
+            lv_snprintf(disp, sizeof disp, "%s%s", mk, s->call);
+            lv_label_set_text(u.cell[r][0], disp);
+        }
         lv_label_set_text(u.cell[r][1], s->ref);
         lv_snprintf(t, sizeof t, "%u.%03u.%u", (unsigned)(s->hz / 1000000), (unsigned)(s->hz / 1000 % 1000),
                     (unsigned)(s->hz / 100 % 10));

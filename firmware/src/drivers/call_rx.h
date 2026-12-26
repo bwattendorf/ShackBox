@@ -39,6 +39,7 @@ struct call {
     int x1, x2;                 /* DMR: timeslot, colour code; NXDN: RAN; P25: the NAC's bytes */
     char text[CALL_T_N][CALL_TEXT_MAX + 1];    /* by field; "" when not known */
     uint32_t start_ms, last_ms; /* when it began, when the DSP last spoke of it */
+    int net;                    /* it came over a network, not the air (CALL_POST_NET) */
 };
 
 void call_rx_word(uint32_t w);          /* a slot-0 word with bits 31..29 = 001 */
@@ -52,6 +53,7 @@ void call_rx_poll(uint32_t now_ms);     /* often: the clock, and timeouts */
  * ARM's own receivers (another task): handled by the next call_rx_poll().
  * 0 if the queue was full. */
 #define POST_MAX 60
+#define CALL_POST_NET 0x80      /* with the type: the hotspot's network said it, not a receiver */
 int call_rx_post(int type, const uint8_t *p, int n);
 
 /* the call now (active or the last one) into *out, and a count that

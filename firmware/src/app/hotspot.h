@@ -112,6 +112,9 @@ void hotspot_open(void);                /* the page opened: the task, the first 
 void hotspot_link(int on);              /* LINK */
 void hotspot_status(struct hs_status *s);       /* any task: a copy */
 int hotspot_air_busy(void);             /* any task: 1 a network call on the air (asked, on, ending) */
+/* any task: 1 while the hotspot joins RF and its network (RELAY on, or its
+ * calls sent on the air): a call heard on RF is then a hotspot user's */
+int hotspot_takes_rf(void);
 /* switching off, restarting: the unlink sent, the socket closed */
 void hotspot_off_wait(uint32_t ms);
 /* the page's settings (gui task): 0, or a note why not taken */

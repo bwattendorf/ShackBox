@@ -145,6 +145,10 @@ int call_rx_active(void) { return 0; }
 static int shown_flags = -1;           /* the call display's last IDs: CALL_GROUP, CALL_CRYPT */
 int call_rx_post(int type, const uint8_t *p, int n)
 {
+#ifndef HS_OLD
+    CHECK(type & CALL_POST_NET);        /* the hotspot's: from a network */
+    type &= ~CALL_POST_NET;
+#endif
     if (type == 3 && n > 1)              /* CI_IDS (drivers/call_rx.h) */
         shown_flags = p[1];
     return 1;

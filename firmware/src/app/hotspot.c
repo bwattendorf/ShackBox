@@ -664,7 +664,7 @@ static void post_mode(int type)
 {
     uint8_t m = CALL_DSTAR;
 
-    call_rx_post(type, &m, 1);
+    call_rx_post(type | CALL_POST_NET, &m, 1);
 }
 
 static const char *field_text(int f)
@@ -696,7 +696,7 @@ static void post_fields(void)
             p[2 + n] = (uint8_t)t[n];
             n++;
         }
-        if (!call_rx_post(CI_TEXT, p, 2 + n))
+        if (!call_rx_post(CI_TEXT | CALL_POST_NET, p, 2 + n))
             return;                     /* full: the rest next time */
         pending &= (uint8_t)~(1 << f);
     }
@@ -1508,6 +1508,11 @@ void hotspot_open(void)
     }
     web_set_hotspot(web_json);          /* /hotspot from now on, if the web server runs */
     LOGI("started; heap free %lu bytes", (unsigned long)xPortGetFreeHeapSize());
+}
+
+int hotspot_takes_rf(void)
+{
+    return cfg.on == 1 && (cfg.relay == 1 || cfg.rf_tx == 1);
 }
 
 void hotspot_link(int on)

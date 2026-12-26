@@ -117,7 +117,7 @@ fn full_store_never_says_a_false_new() {
         }
         s.add(&Contact::new(&a));
     }
-    assert!(s.full, "store should mark itself full");
+    assert!(s.full != 0, "store should mark itself full");
     let mut on = On::none();
     on.set(Vucc, true);
     // a grid that overflowed (was never stored) must not read as New
@@ -260,4 +260,34 @@ fn a_load_replaces_everything_and_a_count_past_capacity_changes_nothing() {
     let mut after = [0u8; 64 * 1024];
     assert_eq!(t.save(&mut after), Some(n));
     assert_eq!(buf[..n], after[..n]);
+}
+
+/// 128 prefixes used to be the end of every list's marks: one overflow bit
+/// for all of them, set by the first few hundred contacts.
+#[test]
+fn a_full_list_silences_itself_and_no_other() {
+    let mut s = Box::new(Needed::new());
+    s.log_sum = 0x1234_5678;
+    for i in 0..needed::store::PFX_CAP + 40 {
+        let (x, y, d) = (i / 260 % 26, i / 10 % 26, i % 10);
+        let call = [b'A' + x as u8, b'A' + y as u8, b'0' + d as u8, b'A', b'B'];
+        s.add(&Contact::new(&q(&call, b"20M", b"FT8")));
+        if i == 500 {
+            assert_eq!(s.full, 0, "500 prefixes fit");
+        }
+    }
+    assert_eq!(s.full, needed::store::FULL_PFX);
+    let mut a = q(b"N0AAA", b"2M", b"SSB");
+    a.base.grid.set_upper(b"EM12");
+    a.pota.set_upper(b"US-1234");
+    let mut buf = vec![0u8; Needed::max_bytes()];
+    let n = s.save(&mut buf).expect("fits");
+    let mut t = Box::new(Needed::new());
+    assert!(t.load(&buf[..n]));
+    assert_eq!((t.full, t.log_sum), (s.full, 0x1234_5678));
+    for s in [&s, &t] {
+        assert_ne!(s.status(&Contact::new(&a), Wpx), AwardStatus::New);
+        assert_eq!(s.status(&Contact::new(&a), Vucc), AwardStatus::New);
+        assert_eq!(s.status(&Contact::new(&a), PotaHunter), AwardStatus::New);
+    }
 }

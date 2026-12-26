@@ -256,6 +256,55 @@ int main(void)
         CHECK(maxid == 3, "the highest id is 3, got %u", maxid);
     }
 
+    /* The same a window at a time (app/needed_card.c, one window a poll):
+     * the pass of the edited and deleted only, whose table stays small, then
+     * the emitting one; and a start in the middle, on a record of the tail. */
+    {
+        static uint8_t card[8192];
+        struct card c = { card, 0, 0, 0, 0 };
+        uint8_t win[1024] __attribute__((aligned(4)));
+        struct qso_rslot sl[2];         /* ids 2 and 3: the edited and the deleted one, no other */
+        struct qso_rstream t;
+        struct seen ss;
+        uint32_t second, first;
+        int r, steps = 0;
+
+        len = 0;                        /* 20 more without a number before it, for a few windows */
+        for (int k = 0; k < 20; k++)
+            len += (uint32_t)snprintf((char *)card + len, 200,
+                "<CALL:5>N0ONE <QSO_DATE:8>20261225 <TIME_ON:6>1200%02d <BAND:3>80M <MODE:3>SSB <EOR>\r\n", k);
+        first = len;
+        memcpy(card + len, LOG, sizeof LOG - 1);
+        c.size = len += (uint32_t)(sizeof LOG - 1);
+        memset(sl, 0, sizeof sl);
+        memset(&ss, 0, sizeof ss);
+        qso_rslv_start(&t, 0);
+        while ((r = qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, sl, 2, QSO_R_REVISED, 0, 0)) == 1)
+            steps++;
+        CHECK(r == 0 && steps >= 1, "the first pass ends well in steps, got %d after %d", r, steps);
+        CHECK(!(t.flag & QSO_R_FULL), "two slots hold the two revised ids");
+        CHECK(c.reads <= (uint32_t)steps + 1, "one read a step, got %u in %d", c.reads, steps);
+        qso_rslv_start(&t, 0);
+        while ((r = qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, sl, 2, QSO_R_EMIT, collect, &ss)) == 1)
+            ;
+        CHECK(r == 0 && ss.n == 24 && ss.calls_w1aw == 1 && !ss.saw_k5xyz && !ss.saw_w9trn,
+              "steps: the same 4 and 20 records as whole, got %d (%d)", ss.n, r);
+        CHECK(qso_rslv_end(&t) == (uint32_t)(first + (strstr(LOG, "<CALL:5>W9TRN") - LOG)),
+              "it ends before the torn tail, got %u", qso_rslv_end(&t));
+
+        second = qso_rec_end(card, len, first);
+        memset(&ss, 0, sizeof ss);
+        qso_rslv_start(&t, second);
+        while ((r = qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, 0, 0, QSO_R_ALL, collect, &ss)) == 1)
+            ;
+        CHECK(r == 0 && ss.n == 6 && emitted_id(&ss, 1) == 0, "from its second record: 6 of 7, got %d", ss.n);
+        c.reads = 0;
+        c.bad = 1;
+        qso_rslv_start(&t, 0);
+        CHECK(qso_rslv_step(&t, &c, card_rd, len, win, sizeof win, 0, 0, QSO_R_ALL, collect, &ss) == -1,
+              "a card error is told from the end");
+    }
+
     if (fails) {
         printf("test_qso_resolve: %d checks failed\n", fails);
         return 1;

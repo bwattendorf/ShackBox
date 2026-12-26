@@ -8,10 +8,135 @@ reason — and the text the "Awards I am working on" page writes
 `firmware/src/app/qso_log.h` had landed there.
 
 **No radio. Nothing here was tried on a radio.** The flag engine, its text,
-the file formats and now the card owner that builds/loads BOOK\NEEDED.BIN
-are built and tested on a PC against the library's host build; the
-on-screen marks on each list and the on-radio pages are not wired yet (see
-"What is not done").
+the file formats, the card owner that builds/loads BOOK\NEEDED.BIN, the
+on-screen marks, the SET toggles, the "Awards I flag" page and the alert
+sound are built and tested on a PC against the library's host build and
+shown in the simulator; the radio build and the on-air behaviour are the
+laptop's and Bruce's (see "What is not done").
+
+## Reviewed and corrected on the laptop (2026-12-26)
+
+This section is how it is now; where the sessions below say otherwise, they
+are out of date.
+
+- **Two tasks, one store.** `needed.c` has a mutex over each use of the live
+  store. The screen waits 3 ms at most, then shows no mark that once and
+  draws again (`needed_gen()`). A rebuild fills a second store; the two are
+  swapped. The last 32 rows' marks are remembered.
+- **The log** (`needed_card.c`) is read through an 8 kB window, one a poll of
+  the remote task, any size. What the log's writer appends
+  (`qso_log_status().written`) is read back and folded in within a poll or
+  two, whoever logged it. An edit or a deletion: one rebuild once the log is
+  quiet for 30 s (5 min at most after the first).
+- **NEEDED.BIN** (version 2) holds how many bytes of `LOG.ADI` it covers and
+  a check value of the last 64 of them. The newest contact number no longer
+  decides: an edit or a deletion does not raise it. It is not written between
+  an edit and its rebuild.
+- **A card error or no heap**: no marks, the reason in the log, again after
+  10 s, then longer (10 min at most). A list or the table of edited contacts
+  that is full is said in the log.
+- **RX HISTORY**: `call_path.c` decides direct, repeater or network for the
+  mark and for LOG, from what was noted in the entry when the call came.
+- **The sound** goes through `morse_play_greet`; the best new decode of a
+  slot sounds, never those there when the page opens.
+- **Memory**: about 38 kB while on; while the whole log is read, 20 kB more
+  and a second store of 38 kB (without room for that the marks are blank
+  until it is done). Nothing but the mutex when off.
+
+- **Entity, zone, continent** (`dxcc.c`, `dxcc_tab.c` made by
+  `firmware/tools/mkdxcc.py` from the Country Files' `cty.csv`, MIT, without
+  its whole calls: 11.5 kB of flash). One look-up for the station heard and
+  for a logged contact without `DXCC`. An unsure entity: `E?` at most; in the
+  log it counts as worked for the likely entity (and the USA for an American
+  call), never as confirmed. A contact in an entity of several zones, zone not
+  known: all of them count as worked. So "new" is said too seldom, not falsely.
+- **State** (`needed_who.c`): the saved online record through `stn_ask()`
+  (one question a call a minute, only for calls it could help), or the POTA
+  spot's `locationDesc` when the park is in one state.
+- **LOG.STA**: read before the log in a rebuild; 2 bits a contact number
+  (32 kB at most, for 131,072 contacts; nothing without a confirmation in
+  it). The last line of a contact and service stands. A new confirmation asks
+  for one rebuild like an edit; other lines do not. `NEEDED.BIN` has 20 bytes
+  after the store: how far into LOG.STA, its check value, and the entity
+  table it was built with; a `NEEDED.BIN` without them is rebuilt.
+
+**Open:** no marks in the card apps (CW skimmer). An IOTA number is never
+known for a station heard. A confirmation is not tied to the contact's
+revision. The entity table is as old as the firmware: `mkdxcc.py` with a new
+`cty.csv` makes a new one, and the store is then rebuilt by itself.
+
+## Session 3 (continuation, 2026-12-25): the marks, settings, page and sound
+
+`origin/cloud/b4-log-entry` was merged first (it adds LOG keys to the same
+lists). Then, each its own commit, pushed after each step:
+
+- **`needed_mark()`** (needed.c/.h): the one-line row prefix — the engine's
+  letter (`E`, `Eb`, `S`, `S?`, `?`, `-`) and a space. The letter already
+  tells every flag apart in grey-scale, so a list row only prepends it.
+  `test_needed` +8 (166/0).
+- **The marks on the lists** (each the letter before the call):
+  - FT8/FT4 decode list (`ft8_ui.c`) — simulator picture confirms
+    `E 5B4XYZ`, `S? G4ABC`, `Eb VE3ABC`, `? K1ABC`, etc.
+  - POTA/SOTA spots (`pota_ui.c`) — the spot's park/summit reference.
+  - DV RX HISTORY (`call_ui.c`, avoid-list: one mark block + a small
+    ADIF-mode helper) — simulator picture confirms `S? LU1JKL`, `Eb VE3GHI`,
+    `? K1ABC`.
+  - The entry card's line came in with the merge (`qso_needed.c` →
+    `needed_line`).
+  The sim's `fake_needed.c` renders a deterministic cosmetic flag per call
+  so the pictures show the marks; the radio links the real engine.
+- **SET > Function > Needed Marks / Needed Sound** (both OFF by default),
+  settings bytes 901/902 (`NEEDED_SAVED_ON` 0x5A). The card owner reads the
+  switch each recheck and turns the engine on (lends the heap, loads
+  BOOK\AWARDS.TXT for the on-mask, all awards when it is missing) or off,
+  and sets the UTC. `test_settings` bytes + round-trip, `test_settings_bytes`
+  217/0. Simulator picture confirms both rows OFF.
+- **The "Awards I Flag" page** (SET > Function > Awards to Flag, `P_AWARDSEL`,
+  an IS_LIST page of the 32 awards, each ON/OFF, a tap flips it). On leave
+  the remote task writes BOOK\AWARDS.TXT and tells the engine. `test_menu_nav`
+  registers the page (9157/0). Simulator pictures confirm the list and a
+  toggle (DXCC CW off).
+- **The alert sound** on a new FT8/FT4 decode: the newest decode goes to
+  `needed_sound()` (silent while transmitting, a call at most once in ten
+  minutes, never a guess); a di-dah for a new one, a dit for new-on-
+  band/mode, through `morse_play` (the receive-side side tone, never a
+  transmit path — `test_tx_paths` 68067/0). OFF by default; the tones are
+  Bruce's to tune at the bench.
+- **English and Japanese** for every new SET row and the page title; the
+  award names come localized from the engine. `test_lang` 3503/0. (Japanese
+  pixel pictures need a card's LANG.TXT, which this cloud container cannot
+  make — no mkfs.fat; the JA strings are in ja.txt and verified by
+  test_lang. The EN pictures show the layout.)
+
+Checks after the work (host tests that need `mkfs.vfat` can't run in this
+container — a pre-existing limit, not a regression): test_needed 166/0,
+test_needed_card 13/0, test_menu_nav 9157/0, test_settings_bytes 217/0,
+test_lang 3503/0, test_gui_task 18/0, test_tx_paths 68067/0,
+test_stack_depth 151/0; `make sim` clean.
+
+### Not done this session, with the reason
+
+- **The CW skimmer mark, and the "words on touch" via the station page.**
+  Both are blocked by the same app-platform barrier, not by time: a card
+  app (`apps/cwskim`) is a separate image that links only the app kit, and
+  the station page (`stn_ui.c`) is in `KIT_STATION_SRC` — compiled into the
+  card apps too — while the needed engine and its store live in APP.BIN's
+  heap and need the logbook. There is no synchronous app→base query that
+  returns a string, so neither can call `needed_flag`/`needed_mark` without
+  new app-platform plumbing (a beta.4 app-kit feature). The entry card
+  already shows the needed line (the words) at log time; the mark letters
+  are the at-a-glance signal on the lists. For the FT8/POTA/RX-history
+  holds, the station page is the natural detail surface but is shared with
+  the card apps, so it stays for the app-kit work.
+- **The alert sound on the other lists** (POTA/SOTA, DV heard): wired on
+  FT8/FT4 only this session; the same `needed_sound()` call fits each list's
+  new-row path when added.
+- **Japanese pixel screenshots**: not producible in this container (no
+  mkfs.fat to make a card for LANG.TXT); the JA strings are present and
+  checked by test_lang.
+- **A streaming rebuild** for a logbook larger than the heap can lend
+  (still left "not indexed" with a logged reason).
+
 
 ## Session 2 (continuation, 2026-12-25): the card owner
 

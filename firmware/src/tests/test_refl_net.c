@@ -43,6 +43,8 @@ static uint8_t ids[10];
 static int ids_n, ended_n;
 int call_rx_post(int type, const uint8_t *p, int n)
 {
+    CHECK(type & CALL_POST_NET);
+    type &= ~CALL_POST_NET;
     if (type == CI_IDS && n == 10) {
         memcpy(ids, p, 10);
         ids_n++;

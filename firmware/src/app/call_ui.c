@@ -15,6 +15,10 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "call_log.h"
+#include "call_path.h"
+#include "duplex.h"
+#include "hotspot.h"
+#include "nt.h"
 #include "call_rx.h"
 #include "call_ui.h"
 #include "dials.h"
@@ -32,8 +36,11 @@
 #include "stn_heard.h"
 #include "theme.h"
 #include "lang.h"
+#include "needed.h"
+#include "needed_who.h"
 #include "radio.h"
 #include "qso_entry.h"
+#include "qso_needed.h"
 #ifdef SBX_FREEDV
 #include "../modes/fdv.h"
 #endif
@@ -69,6 +76,23 @@ static const char *mode_name(int mode)
     case CALL_NXDN96: return "NXDN";
     case CALL_FDV:    return "FreeDV";
     default:          return "?";
+    }
+}
+
+/* a call's ADIF mode for the NEEDED flags (needed.h): the mode the awards
+ * rules read, not the short on-screen name */
+static const char *needed_dv_mode(int mode)
+{
+    switch (mode) {
+    case CALL_DSTAR:  return "DSTAR";
+    case CALL_DMR:    return "DMR";
+    case CALL_YSF:    return "C4FM";
+    case CALL_P25:    return "P25";
+    case CALL_M17:    return "M17";
+    case CALL_NXDN48:
+    case CALL_NXDN96: return "NXDN";
+    case CALL_FDV:    return "FREEDV";
+    default:          return "FM";
     }
 }
 
@@ -146,6 +170,12 @@ static int radio_of(int mode)
     case CALL_NXDN48: return RADIO_NXDN48;
     default:          return RADIO_NXDN96;
     }
+}
+
+/* the repeater shift on @e's frequency in its mode, as the radio is set now */
+static int shift_on(const struct call_entry *e)
+{
+    return duplex_dir_at(radio_of(e->mode), e->hz, 0) != DUP_SIMPLEX;
 }
 
 /* the code plug's word on the caller (cp_call.h: its own contact, then
@@ -591,6 +621,7 @@ static struct {
     lv_obj_t *title, *count, *keys;
     struct {
         lv_obj_t *box, *ago, *mode, *caller, *name, *dst, *len;
+        int name_x;
     } row[ROWS];
     /* the details page */
     lv_obj_t *caller, *name, *place, *k[7], *v[7];
@@ -632,6 +663,7 @@ static void log_sel(void)
     qso_draft_init(&d);
     d.hz = e.hz;
     d.mode = radio_of(e.mode);
+    d.path = call_path_of(&e, shift_on(&e));    /* the call's, not the radio's now */
     lv_snprintf(d.call, sizeof d.call, "%s", e.text[CALL_T_SRC]);
     qso_offer(&d);
 }
@@ -770,6 +802,7 @@ static void page_build(int detail)
             lv_obj_add_event_cb(b, on_row, LV_EVENT_CLICKED, (void *)(intptr_t)r);
             stn_touch(b, STN_HOLD, pick_row, r);
             pg.row[r].box = b;
+            pg.row[r].name_x = C_NAME;
             pg.row[r].ago = cell(b, &ui_font_semi_14, UI_DIM, C_AGO, C_MODE - C_AGO - 4);
             pg.row[r].mode = cell(b, &ui_font_semi_14, UI_CYAN, C_MODE, C_CALLER - C_MODE - 4);
             pg.row[r].caller = cell(b, &ui_font_bold_16, UI_FG, C_CALLER, C_NAME - C_CALLER - 4);
@@ -813,6 +846,23 @@ static void page_build(int detail)
     }
 }
 
+/* row @r's name after its caller: a long call with its mark ("S? VE3ABC/MOB")
+ * is shown whole, and the name starts further right in that row */
+static void name_after(int r, const char *caller)
+{
+    lv_point_t p;
+    int x;
+
+    lv_text_get_size(&p, caller, &ui_font_bold_16, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    x = LV_CLAMP(C_NAME, C_CALLER + p.x + 8, C_DST - 46);
+    if (x == pg.row[r].name_x)
+        return;
+    pg.row[r].name_x = x;
+    lv_obj_set_width(pg.row[r].caller, x - C_CALLER - 4);
+    lv_obj_set_width(pg.row[r].name, C_DST - x - 6);
+    lv_obj_set_x(pg.row[r].name, x);
+}
+
 static void list_update(void)
 {
     char text[32];
@@ -839,7 +889,18 @@ static void list_update(void)
         ago(text, sizeof text, &e);
         set(pg.row[r].ago, text);
         set(pg.row[r].mode, mode_name(e.mode));
-        set(pg.row[r].caller, d.caller[0] ? d.caller : "?");
+        {                                 /* a NEEDED mark before the call (needed.h) */
+            char mk[8], us[3], disp[48];
+            struct needed_extra nx;
+            const char *who = d.caller[0] ? d.caller : "?";
+            lv_memzero(&nx, sizeof nx);
+            needed_who(&nx, who, us);
+            needed_mark(who, qso_needed_band(e.hz), needed_dv_mode(e.mode), NULL,
+                        qso_needed_path(qso_path_prop(call_path_of(&e, shift_on(&e)))), &nx, mk, sizeof mk);
+            lv_snprintf(disp, sizeof disp, "%s%s", mk, who);
+            set(pg.row[r].caller, disp);
+            name_after(r, disp);
+        }
         set(pg.row[r].name, d.place_msg ? d.place : d.name);
         set_colour(pg.row[r].name, d.place_msg ? UI_AMBER : UI_FG);
         set(pg.row[r].dst, d.dst);
@@ -1021,6 +1082,7 @@ void call_ui_update(uint32_t hz, int dv, int sig_db)
         if (!ended.have_ids && !ended.text[CALL_T_SRC][0])
             continue;                   /* nothing decoded of it: nothing to keep */
         call_log_make(&ended, hz, ended.start_ms == peak_of ? peak : -128, &e);
+        call_path_keep(&e, shift_on(&e), ended.net || nt_is_on() || hotspot_takes_rf());
         call_log_add(&e);
     }
 

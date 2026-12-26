@@ -78,9 +78,11 @@ static void speaker(int codec, const uint8_t *b, int n)
     spk_frames++;
 }
 void (*call_rx_frame)(int codec, const uint8_t *b, int n) = speaker;
-static int posts[8], posted_call;
+static int posts[8], posted_call, not_net;      /* not_net: posts not marked as the network's */
 int call_rx_post(int type, const uint8_t *p, int n)
 {
+    not_net += !(type & CALL_POST_NET);
+    type &= ~CALL_POST_NET;
     if (type >= 0 && type < 8)
         posts[type]++;
     if (type == CI_TEXT && n >= 2 + 6 && p[1] == CALL_T_SRC && !memcmp(p + 2, "N0CALL", 6))
@@ -530,7 +532,7 @@ static void talk_down(int net, const char *name, int muted)
     ambe_dec_init(&spk_ad);
     c2dec_init(&spk_cd);
     memset(posts, 0, sizeof posts);
-    posted_call = 0;
+    posted_call = not_net = 0;
     we_talk = muted;
     nt_enc_start(&e, nt_codec_of_net(net), &ae, &ce);
     nt_tx_begin(&tx, &t, 0x7777);
@@ -560,6 +562,7 @@ static void talk_down(int net, const char *name, int muted)
 
         CHECK(posts[CI_ALIVE] > 0);
         CHECK(posts[CI_END] > 0);
+        CHECK_EQ(not_net, 0);
         hs_net_heard(&hl);
         CHECK(hl.n >= 1);
         if (net == HSN_DMR) {

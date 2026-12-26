@@ -652,7 +652,17 @@ struct settings {
                                          * 0 OFF (the entry card asks; the default and
                                          * every older file). Read by app/ft8_ui.c; it
                                          * only logs a contact, never transmits */
-    uint8_t pad901[3];                  /* 901..903: free (901, 902: a branch not merged yet), saved as 0 */
+    uint8_t needed_marks;               /* 901 SET > Function "Needed marks" (app/needed.h):
+                                         * exactly NEEDED_SAVED_ON (0x5A) ON (flag needed
+                                         * stations on every list; lends ~29 kB from the
+                                         * heap while on); anything else OFF (the default,
+                                         * a reset, every older file): no mark, no RAM.
+                                         * Reads the logbook only; never transmits or tunes */
+    uint8_t needed_sound;               /* 902 SET > Function "Needed sound" (needed.h):
+                                         * exactly NEEDED_SAVED_ON (0x5A) ON (a short alert
+                                         * for a new one); anything else OFF (the default).
+                                         * Speaker only; never while transmitting */
+    uint8_t pad903[1];                  /* 903: free, saved as 0 */
     /* 904..911 the clock chip (app/utc_clock.h): its own time less UTC, in
      * seconds, as the GPS last showed it 904, and that UTC 908 (Unix
      * seconds). 908 outside 2025..2099 (0: every file before it, a reset):
