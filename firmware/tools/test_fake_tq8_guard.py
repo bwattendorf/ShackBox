@@ -42,10 +42,15 @@ others = [p for p in SRC.rglob("fake_tq8.c") if p != fake]
 ok(not others, "fake_tq8.c exists only under sim/ (%s)" % ", ".join(str(p) for p in others))
 
 # 2. no radio build file names it in a source list
+RUNNER = "rt test_fake_tq8_guard python3 ../tools/test_fake_tq8_guard.py; \\"
 for rel in ("Makefile", "apps/pages.mk"):
     txt = (SRC / rel).read_text(errors="replace")
     # the only acceptable mention would be a comment; there is none today
-    ok("fake_tq8" not in txt, "%s does not name fake_tq8 (radio sources)" % rel)
+    # (the one line of make test that runs this very check is not a source)
+    named = [l.strip() for l in txt.splitlines() if "fake_tq8" in l]
+    if rel == "Makefile":
+        named = [l for l in named if l != RUNNER]
+    ok(not named, "%s does not name fake_tq8 (radio sources)" % rel)
     # and the radio Makefile must not wildcard sim/*.c into a radio list
     if rel == "Makefile":
         ok(not re.search(r"(APP_SRC|BOOT_SRC|GUI|COMMON)\b[^\n]*\bsim/", txt),
