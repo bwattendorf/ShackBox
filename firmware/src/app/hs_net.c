@@ -42,6 +42,8 @@ struct hsn_link {
     struct ysfl ys;
     struct m17l mk;
     struct hs_rgate rg;                 /* P25 / NXDN: the call being gathered (hs_refl.h) */
+    uint8_t long_on;                    /* a call cut at HS_NET_CALL_MAX_MS still goes on: not heard */
+    uint32_t long_key, long_at;         /* which (call_key), its last packet */
 };
 /* the networks' state, lent from the heap at the first hs_net_init
    (hotspot_open: never freed; the hotspot task's alone) */
@@ -64,7 +66,7 @@ static struct {
     uint32_t src, dst;
     int group;
     char call[HS_CALL_LEN], room[HS_ROOM_LEN];
-    uint32_t alive_at;
+    uint32_t alive_at, start_ms;
     int sound;                          /* its voice comes with it; 0: P25/NXDN, only who is talking */
     int tail;                           /* it ended, its last frames still due: then end() */
     int crypt;                          /* P25: encrypted: shown, not played */
@@ -227,6 +229,21 @@ static void call_end(uint32_t now);
 static void call_done(void);
 static void tail_end(void);
 
+/* a packet of the selected link's that is not of the call on: 1 when it is
+ * of the one cut for its length (call_long), still going on. @key its
+ * stream or its talker, 0 not known */
+static int gone_on(uint32_t key, uint32_t now)
+{
+    if (!L->long_on)
+        return 0;
+    if (now - L->long_at >= HS_MF_LOST_MS || (key && L->long_key && key != L->long_key)) {
+        L->long_on = 0;                 /* it stopped, or this is another */
+        return 0;
+    }
+    L->long_at = now;
+    return 1;
+}
+
 /* a packet of voice (stream @stream) on the selected link, whose call is
  * not on: 1 its call may begin now, 0 it is not heard. With several
  * networks another's call, or the handheld's, turns it away to its end
@@ -256,6 +273,7 @@ static int may_begin(uint32_t stream, uint32_t now)
 /* its end, if it was turned away */
 static void refused_end(void)
 {
+    L->long_on = 0;
     if (hs_net_hooks && hs_net_hooks->refused_end)
         hs_net_hooks->refused_end(cur);
 }
@@ -293,7 +311,7 @@ static void call_begin(uint32_t now, uint32_t stream, int sound)
     c.stream = stream;
     c.sound = 0;
     c.quiet = no_voice();
-    c.data_at = now;
+    c.data_at = c.start_ms = now;
     if (net != HSN_P25)
         c.crypt = 0;
     hsj_init(&nm->jb, net == HSN_M17 ? 8 : net == HSN_P25 ? HS_IMBE_BITS : 9);
@@ -343,6 +361,21 @@ static void call_end(uint32_t now)
     publish_heard();
 }
 
+/* the call on has had its time (HS_NET_CALL_MAX_MS) */
+static void call_long(uint32_t now)
+{
+    int was = cur;
+
+    hs_net_select(c.link);
+    L->long_on = 1;
+    L->long_key = L->net == HSN_P25 || L->net == HSN_NXDN ? c.src : c.stream;
+    L->long_at = now;
+    LOGW("call: ended here after %d s, the rest of it is not heard", HS_NET_CALL_MAX_MS / 1000);
+    call_end(now);
+    hs_rg_reset(&L->rg);
+    hs_net_select(was);
+}
+
 /* the frames of the call that ended are out, or never will be */
 static void tail_end(void)
 {
@@ -382,7 +415,7 @@ static void dmr_in(const uint8_t *p, int n, uint32_t now)
         return;                         /* another stream: the one playing keeps the floor */
     r = hs_dmr_rx(d.burst, d.frame_type, d.dtype, f, &src, &dst, &group);
     if (!mine() && (r == HSD_HEADER || r == HSD_VOICE)) {
-        if (!may_begin(d.stream, now))
+        if (gone_on(d.stream ? d.stream : 1, now) || !may_begin(d.stream, now))
             return;
         c.src = d.src;                  /* the packet's own IDs: a late entry has them too */
         c.dst = d.dst;
@@ -405,6 +438,7 @@ static void ysf_in(const uint8_t *p, int n, uint32_t now)
     enum ysfn_kind k = ysfn_parse(p, n, room, &d);
     uint8_t v[5][9];
     int hdr = 0, term = 0, got;
+    uint32_t who;
 
     ysfl_heard(&L->ys, now, k, room);
     if (L->ys.state != YSFL_LINKED)
@@ -419,7 +453,10 @@ static void ysf_in(const uint8_t *p, int n, uint32_t now)
     if (k != YSFN_DATA)
         return;
     if (!mine()) {
-        if (!may_begin(1, now)) {
+        who = 1;                        /* it has no stream numbers: its talker's */
+        for (int i = 0; i < (int)sizeof d.src && d.src[i]; i++)
+            who = who * 31 + (uint8_t)d.src[i];
+        if (gone_on(who, now) || !may_begin(1, now)) {
             if (d.end)
                 refused_end();
             return;
@@ -429,7 +466,7 @@ static void ysf_in(const uint8_t *p, int n, uint32_t now)
         format(c.room, sizeof c.room, "%s", L->ys.room[0] ? L->ys.room : d.dst);
         c.src = c.dst = 0;
         c.group = 1;
-        call_begin(now, 1, 1);
+        call_begin(now, who, 1);
     }
     got = hs_ysf_rx(hs_ysf_rx_get(), d.frame, v, src, &hdr, &term);
     for (int i = 0; i < got; i++)
@@ -451,7 +488,7 @@ static void m17_in(const uint8_t *p, int n, uint32_t now)
     if (!mine()) {
         char src[10];
 
-        if (!may_begin(s.id, now))
+        if (gone_on(s.id ? s.id : 1, now) || !may_begin(s.id, now))
             return;
         hs_m17_src(s.lich, src);
         format(c.call, sizeof c.call, "%s", src);
@@ -596,6 +633,11 @@ static void refl_in(int is_p25, const uint8_t *p, int n, uint32_t now)
         hs_rg_reset(g);
     }
     if (!mine()) {
+        if (gone_on(ev.source, now)) {
+            if (ev.end)
+                refused_end();
+            return;
+        }
         if (hs_rg_hold(g, &ev, now) != HSRG_BEGIN) {
             if (ev.end)
                 refused_end();
@@ -673,6 +715,8 @@ void hs_net_play(uint32_t now)
     int net;
 
     refl_due(now);
+    if (c.on && now - c.start_ms >= HS_NET_CALL_MAX_MS)
+        call_long(now);
     net = call_net();
     /* a call with no frames (who is talking only): ended on the
      * reflector's stream-end or after it goes quiet, and its display closed */
@@ -747,6 +791,7 @@ void hs_net_configure(int n, const struct settings *s, const char *call, int wan
         if (mine())
             call_end(0);
         hs_rg_reset(&L->rg);
+        L->long_on = 0;
         L->net = n;
     }
     if (!call[0] && want) {
@@ -840,6 +885,7 @@ int hs_net_close_now(uint8_t *out)
     else if (net == HSN_NXDN)
         n = nxdnnet_close(out, HS_NET_OUT_MAX);
     hs_rg_reset(&L->rg);
+    L->long_on = 0;
     if (c.link == cur) {
         if (c.on)
             call_end(0);

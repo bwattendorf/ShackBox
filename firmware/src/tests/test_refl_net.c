@@ -577,6 +577,166 @@ static void t_to_reflector(void)
     hs_net_proven(HSN_P25, HS_TO_NET, 0);
 }
 
+/* ------------------------------------------ a call that never ends (4 minutes at most) */
+static uint8_t pk[80][HS_NET_OUT_MAX];
+static int pk_n[80], npk;
+static void keep(void *arg, const uint8_t *p, int n)
+{
+    (void)arg;
+    if (npk < 80)
+        memcpy(pk[npk], p, (unsigned)n), pk_n[npk++] = n;
+}
+
+/* a call's packets as the network relays them, made by our own sending side */
+static void packets(int net, uint32_t stream, const char *who, uint32_t src)
+{
+    static const struct { int call_mode, codec; } m[HSN_N] = {
+        [HSN_DMR] = { CALL_DMR, HSC_AMBE2 }, [HSN_YSF] = { CALL_YSF, HSC_AMBE2 }, [HSN_M17] = { CALL_M17, HSC_C2 },
+    };
+    struct nt_tx_ctx me = { .net = net, .call = "N0CALL", .src = 1234567, .dst = 91, .rptr = 123456701, .slot = 2, .cc = 1 };
+    struct hs_cfg k = { .on = 1, .rf_modes = HSM_ALL, .net = (uint8_t)net, .relay = 1 };
+    struct hs_floor fl;
+    struct hs_rf_ev e;
+    uint8_t f[9] = { 0 };
+
+    npk = 0;
+    hs_rf_ring_init(&ring);
+    hs_relay_init(&relay);
+    hs_floor_init(&fl, 3000);
+    hs_rf_put(&ring, HSE_BEGIN, m[net].call_mode, 0, 0, 0, 0);
+    hs_rf_put(&ring, HSE_IDS, CALL_GROUP, src, 91, 0, 0);
+    hs_rf_put(&ring, HSE_TEXT, CALL_T_SRC, 0, 0, (const uint8_t *)who, (int)strlen(who));
+    for (int i = 0; i < 90; i++) {
+        f[8] = m[net].codec == HSC_C2;
+        hs_rf_put(&ring, HSE_FRAME, m[net].codec, 0, 0, f, 9);
+        while (hs_rf_get(&ring, &e))
+            hs_relay_event(&relay, &e, &k, 1, &fl, now, &me, stream, keep, 0);
+    }
+    CHECK(npk > 12);
+}
+
+static int may_n, may_ok = 1;
+static int may(int l, uint32_t stream, uint32_t at)
+{
+    (void)l;
+    (void)stream;
+    (void)at;
+    may_n++;
+    return may_ok;
+}
+
+/* @ms of such a call from its frame @i on; the frame it is at then */
+static int goes_on(int net, int i, int ms)
+{
+    int per = net == HSN_DMR ? 60 : net == HSN_YSF ? 100 : net == HSN_M17 ? 40 : net == HSN_P25 ? 20 : 80;
+
+    for (; ms > 0; ms -= per, i++) {
+        if (L->net == HSN_P25 || L->net == HSN_NXDN) {  /* the reflector answers our polls */
+            uint8_t out[HS_NET_OUT_MAX];
+            int n = hs_net_step(now, 1, out);
+
+            if (n > 0)
+                hs_net_datagram(out, n, now);
+        }
+        if (net == HSN_P25) {
+            p25_part(i, i + 1, 4242, 10200, 0);         /* (its 20 ms) */
+        } else if (net == HSN_OFF) {
+            break;                      /* (nobody talks) */
+        } else if (net == HSN_NXDN) {
+            nxdn_frame(i, 0);           /* (its 80 ms) */
+        } else {
+            int at = i ? 7 + i % 6 : 0;                 /* the start once, then voice for ever */
+
+            hs_net_datagram(pk[at], pk_n[at], now);
+            run(per);
+        }
+    }
+    return i;
+}
+
+static void t_endless(void)
+{
+    static const int nets[] = { HSN_DMR, HSN_YSF, HSN_M17, HSN_P25, HSN_NXDN };
+    static struct hs_net_hooks h2;
+
+    h2 = hooks;
+    h2.may = may;
+    hs_net_hooks = &h2;
+    for (unsigned k = 0; k < sizeof nets / sizeof nets[0]; k++) {
+        int net = nets[k], i, n, voice = net != HSN_NXDN;
+
+        run(3000);
+        struct settings s;
+        const char *why;
+
+        memset(&s, 0, sizeof s);
+        s.hsx_net = (uint8_t)net;
+        hs_net_configure(net, &s, "N0CALL", 0, &why);
+        if (net == HSN_P25 || net == HSN_NXDN) {
+            uint32_t at;
+
+            s.hsx_tg = 91;
+            hs_net_configure(net, &s, "N0CALL", 1, &why);
+            for (int t = 0; t < 100 || (t < 1200 && hs_net_link(&why, &at) != 2); t++) {
+                run(100);               /* (silent since the test before: lost, then linked again) */
+                goes_on(HSN_OFF, 0, 1);
+            }
+            CHECK_EQ(hs_net_link(&why, &at), 2);
+        } else {
+            L->hb.state = HBL_LINKED;
+            L->ys.state = YSFL_LINKED;
+            L->mk.state = M17L_LINKED;
+            L->slot = 2;
+            packets(net, 0x4321, "N0CALL", 4242);
+        }
+        zero();
+        i = goes_on(net, 0, 230000);
+        CHECK_EQ(hs_net_active(), 1);           /* a long call: nothing wrong with it */
+        CHECK_EQ(h_end, 0);
+        CHECK_EQ(h_begin, voice);
+        i = goes_on(net, i, 12000);
+        if (hs_net_active() || h_end != voice || ended_n != 1)
+            printf("net %d: after 4 min 2 s still on: active %d, ends %d, display %d\n", net, hs_net_active(), h_end, ended_n);
+        CHECK_EQ(hs_net_active(), 0);           /* cut: the channel is free */
+        CHECK_EQ(hs_net_call_link(), -1);
+        CHECK_EQ(h_end, voice);
+        CHECK_EQ(ended_n, 1);
+        n = spk_n;
+        may_n = 0;
+        i = goes_on(net, i, 20000);             /* it goes on: it does not come back */
+        CHECK_EQ(hs_net_active(), 0);
+        CHECK_EQ(spk_n, n);
+        CHECK_EQ(h_begin, voice);
+        CHECK_EQ(may_n, 0);                     /* nor asks for the channel */
+        /* another call is heard at once; the endless one after its pause is a new one */
+        if (net == HSN_P25) {
+            p25_part(0, 40, 777, 10200, 0);
+        } else if (net != HSN_NXDN) {
+            packets(net, 0x9999, "N0CALL-7", 777);
+            goes_on(net, 0, 800);
+        }
+        CHECK_EQ(hs_net_active(), voice);
+        CHECK_EQ(h_begin, 2 * voice);
+        run(3000);
+        CHECK_EQ(hs_net_active(), 0);
+        goes_on(net, 0, 1000);
+        CHECK_EQ(hs_net_active(), 1);
+        run(3000);
+        /* cut, then its end, then the same talker again: a new call */
+        if (net == HSN_P25) {
+            zero();
+            goes_on(net, 0, 242000);
+            CHECK_EQ(hs_net_active(), 0);
+            p25_edge(18);
+            p25_part(0, 40, 4242, 10200, 0);
+            CHECK_EQ(hs_net_active(), 1);
+            CHECK_EQ(h_begin, 2);
+            run(3000);
+        }
+    }
+    hs_net_hooks = &hooks;
+}
+
 /* a reflector's P25 call to a P25 handheld: hs_air.c gives the transmitter
  * the 18-byte frame, only with the bench lock open */
 static int asks, keyed = -1;
@@ -634,6 +794,7 @@ int main(void)
     t_nxdn();
     t_to_reflector();
     t_to_air();
+    t_endless();
     return check_done("test_refl_net");
 }
 #endif

@@ -20,6 +20,10 @@
 #include "hs_multi.h"
 #include "settings.h"
 
+/* a network's call is shown and played for this long at most, then ended;
+ * the rest of that stream is ignored until it stops, so one that never
+ * ends shuts out neither the handheld nor the other networks */
+#define HS_NET_CALL_MAX_MS (4 * 60 * 1000)
 #define HS_NET_PKT_MAX 160              /* the longest datagram taken in (YSFD, 155) */
 #define HS_NET_OUT_MAX 304              /* the longest sent (RPTC, 302) */
 
