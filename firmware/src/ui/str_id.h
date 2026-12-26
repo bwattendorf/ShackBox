@@ -3239,6 +3239,23 @@ enum str_id {
     STR_LOGBK_FILTER,
     STR_LOGBK_BACK,
     STR_LOGBK_LOOK,
+    STR_LOGBK_CORRECT,
+    STR_LOGBK_DELETE,
+    STR_LOGBK_SAVE,
+    STR_LOGBK_DEL_ASK,
+    STR_LOGBK_YES,
+    STR_LOGBK_NO,
+    STR_LOGBK_SAVED,
+    STR_LOGBK_DELETED,
+    STR_LOGBK_WRERR,
+    STR_LOGBK_F_DATE,
+    STR_LOGBK_F_TIME,
+    STR_LOGBK_F_FREQ,
+    STR_LOGBK_F_MODE,
+    STR_LOGBK_F_SUBMODE,
+    STR_LOGBK_F_PARK,
+    STR_LOGBK_F_SUMMIT,
+    STR_LOGBK_F_WWFF,
     STR_MSG_TITLE_RG,
     STR_MSG_TITLE_ICS,
     STR_MSG_NEW_RG,
@@ -6583,7 +6600,24 @@ enum str_id {
 #define STR_LOGBK_UNCONF_EN "not confirmed"
 #define STR_LOGBK_FILTER_EN " [search]"
 #define STR_LOGBK_BACK_EN "BACK"
-#define STR_LOGBK_LOOK_EN "View only (correct and delete come with the log writer)"
+#define STR_LOGBK_LOOK_EN "Tap a field to correct it"
+#define STR_LOGBK_CORRECT_EN "CORRECT"
+#define STR_LOGBK_DELETE_EN "DELETE"
+#define STR_LOGBK_SAVE_EN "SAVE"
+#define STR_LOGBK_DEL_ASK_EN "Delete this contact?"
+#define STR_LOGBK_YES_EN "YES"
+#define STR_LOGBK_NO_EN "NO"
+#define STR_LOGBK_SAVED_EN "Saved as a new revision"
+#define STR_LOGBK_DELETED_EN "Deleted"
+#define STR_LOGBK_WRERR_EN "Write failed"
+#define STR_LOGBK_F_DATE_EN "Date"
+#define STR_LOGBK_F_TIME_EN "Time"
+#define STR_LOGBK_F_FREQ_EN "Freq Hz"
+#define STR_LOGBK_F_MODE_EN "Mode"
+#define STR_LOGBK_F_SUBMODE_EN "Submode"
+#define STR_LOGBK_F_PARK_EN "Park"
+#define STR_LOGBK_F_SUMMIT_EN "Summit"
+#define STR_LOGBK_F_WWFF_EN "WWFF"
 #define STR_MSG_TITLE_RG_EN "Radiogram"
 #define STR_MSG_TITLE_ICS_EN "ICS-213"
 #define STR_MSG_NEW_RG_EN "New radiogram"
@@ -9923,6 +9957,23 @@ static const char *const lang_key_names[STR_N] = {
     "LOGBK_FILTER",
     "LOGBK_BACK",
     "LOGBK_LOOK",
+    "LOGBK_CORRECT",
+    "LOGBK_DELETE",
+    "LOGBK_SAVE",
+    "LOGBK_DEL_ASK",
+    "LOGBK_YES",
+    "LOGBK_NO",
+    "LOGBK_SAVED",
+    "LOGBK_DELETED",
+    "LOGBK_WRERR",
+    "LOGBK_F_DATE",
+    "LOGBK_F_TIME",
+    "LOGBK_F_FREQ",
+    "LOGBK_F_MODE",
+    "LOGBK_F_SUBMODE",
+    "LOGBK_F_PARK",
+    "LOGBK_F_SUMMIT",
+    "LOGBK_F_WWFF",
     "MSG_TITLE_RG",
     "MSG_TITLE_ICS",
     "MSG_NEW_RG",

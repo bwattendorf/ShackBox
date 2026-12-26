@@ -143,3 +143,23 @@ int sbx_logj_read(const uint8_t *data, uint32_t len, uint8_t *line, uint32_t lin
         *skipped = 0;
     return 0;                           /* nothing parsed: the sim feeds all records */
 }
+
+/* The LOG app's correct/delete serialise a record with sbx_logj_write before
+ * appending it. The simulator keeps no real logbook, so this only needs to
+ * link and return a short, valid-looking record; the real serialiser (CRC and
+ * all) is exercised by tests/test_log_edit.c against the library. */
+int sbx_logj_write(const struct sbx_logj_entry *e, uint8_t *out, uint32_t cap)
+{
+    static const char rec[] = "<APP_SHACKBOX_ID:0>0<APP_SHACKBOX_REV:1>1<EOR>\r\n";
+    uint32_t n = 0;
+
+    (void)e;
+    if (!out)
+        return -1;
+    while (rec[n] && n + 1 < cap) {
+        out[n] = (uint8_t)rec[n];
+        n++;
+    }
+    out[n] = 0;
+    return (int)n;
+}

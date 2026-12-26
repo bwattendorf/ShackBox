@@ -3282,7 +3282,24 @@ LOGBK_SEARCH=Search: band, mode, confirmation
 LOGBK_UNCONF=not confirmed
 LOGBK_FILTER= [search]
 LOGBK_BACK=BACK
-LOGBK_LOOK=View only (correct and delete come with the log writer)
+LOGBK_LOOK=Tap a field to correct it
+LOGBK_CORRECT=CORRECT
+LOGBK_DELETE=DELETE
+LOGBK_SAVE=SAVE
+LOGBK_DEL_ASK=Delete this contact?
+LOGBK_YES=YES
+LOGBK_NO=NO
+LOGBK_SAVED=Saved as a new revision
+LOGBK_DELETED=Deleted
+LOGBK_WRERR=Write failed
+LOGBK_F_DATE=Date
+LOGBK_F_TIME=Time
+LOGBK_F_FREQ=Freq Hz
+LOGBK_F_MODE=Mode
+LOGBK_F_SUBMODE=Submode
+LOGBK_F_PARK=Park
+LOGBK_F_SUMMIT=Summit
+LOGBK_F_WWFF=WWFF
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=MESSAGES

@@ -3286,7 +3286,24 @@ LOGBK_SEARCH=検索: バンド・モード・確認
 LOGBK_UNCONF=未確認
 LOGBK_FILTER= [検索]
 LOGBK_BACK=戻る
-LOGBK_LOOK=表示のみ (訂正・削除はログ書き込み対応後)
+LOGBK_LOOK=項目をタップして訂正
+LOGBK_CORRECT=訂正
+LOGBK_DELETE=削除
+LOGBK_SAVE=保存
+LOGBK_DEL_ASK=この交信を削除しますか?
+LOGBK_YES=はい
+LOGBK_NO=いいえ
+LOGBK_SAVED=新しいリビジョンとして保存
+LOGBK_DELETED=削除しました
+LOGBK_WRERR=書き込み失敗
+LOGBK_F_DATE=日付
+LOGBK_F_TIME=時刻
+LOGBK_F_FREQ=周波数 Hz
+LOGBK_F_MODE=モード
+LOGBK_F_SUBMODE=サブモード
+LOGBK_F_PARK=パーク
+LOGBK_F_SUMMIT=サミット
+LOGBK_F_WWFF=WWFF
 
 # MESSAGES app (apps/messages): tile, UI and field labels
 NAV_DIGI_MESSAGES=メッセージ

@@ -195,7 +195,56 @@ next step, blocked on the kit write call. Verified for step 3:
 `test_tx_paths` 0, both sims link. ARM build + `test_stack_depth` are the
 laptop's.
 
-## Not done — the LOG card app (parts 3 edit, 4–6, 7, 8)
+### Correct and delete a contact (order steps 1–2) — DONE, pushed
+
+Both APPEND one record to `BOOK\LOG.ADI`; the file is never rewritten in
+place (docs/LOGGING_DESIGN.md C1.1). A correction is the whole record again
+at the next revision; a deletion is a record with `APP_SHACKBOX_DEL`. The
+highest revision wins, a winning deletion drops the contact. A card app
+reaches the card the way browse already does (`sdp_find` + `fat_append`,
+as `contest_card.c`), and serialises with `sbx_logj_write`; it does not use
+`qso_del`/`qso_save` (those are the base radio's, not on the kit).
+
+- `apps/log/log_edit.c`/`.h` — the pure edit core: load the winning record
+  into an editable `struct log_edit` (every field kept), `log_edit_get`/`set`
+  per field, `log_edit_record` (serialise at `rev+1`), `log_edit_delete_record`
+  (a deletion at `rev+1`), and `log_edit_fdesc` (the 15 editable fields:
+  call, date, time, freq, mode, submode, RST s/r, grid, name, state, park,
+  summit, WWFF, comment). The other fields ride along unchanged. Host-tested
+  (`tests/test_log_edit.c`, 38 checks, against the real `sbx_logj_*`): load →
+  correct call/grid/date → read back `rev+1`, changes applied, untouched and
+  "my" fields preserved, a valid CK; a deletion is `rev+1` with the DEL flag.
+- `apps/log/log_card.c` — two new phases: `PH_FIND` re-reads the winning
+  record for an id into the draft (the detail row has only a few fields);
+  `PH_WRITE` `fat_append`s the serialised record and re-reads the log. API:
+  `log_correct_begin`/`log_edit_draft`/`log_edit_status`/`log_correct_commit`,
+  `log_delete`, `log_edit_clear`. `log_busy` is true while a find or write is
+  in flight.
+- `apps/log/log_ui.c` — the detail view gains CORRECT and DELETE. CORRECT
+  opens an edit view: a field list (two pages via MORE), tap a field to type
+  it with `ui_entry_open` (the same on-screen keyboard the entry card uses),
+  SAVE writes the new revision. DELETE asks "Delete this contact?" with
+  YES/NO, then appends the deletion. Both return to the list, which re-reads.
+- `sim/fake_qso.c` — a minimal `sbx_logj_write` stub so `LOG-sim` links (the
+  simulator keeps no real logbook; the real serialiser is tested by the host
+  test). `apps/pages.mk`, `Makefile`, `ui/lang/*` — `log_edit.c`,
+  `test_log_edit`, and the `LOGBK_` field/screen strings (EN+JA).
+
+**TX_PWR is not carried on a correction**: a receive-only card app may not
+name a `tx` field (`tools/test_tx_paths.py`), so the LOG app cannot touch
+the ADIF `TX_PWR` member. Every other field is preserved; the earlier
+revision still holds `TX_PWR`. (A library-side edit FFI could carry it, if
+ever wanted.)
+
+Tested: `test_log_edit` 38/0, `test_log_browse` 15/0, `test_log_search`
+16/0, `test_menu_tiles` 629/0, `test_sd_paths` 242/0, `test_lang` 3525/0,
+`test_lang_font` 280/0, `test_gui_task` 18/0, `test_tx_paths` 70444/0;
+`LOG-sim` builds and opens, layout `fit` 0 faults. Not run in the cloud: the
+ARM build and `test_stack_depth` (no `arm-none-eabi-gcc`); a populated
+detail/edit/delete screenshot (the cloud sim cannot build a FAT card, so the
+list is empty and the row cannot be tapped) — that is the laptop's / step 7.
+
+## Not done — the LOG card app (parts 4–6, 7, 8)
 
 Remaining steps. Everything needed to build them efficiently is below.
 

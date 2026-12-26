@@ -1,16 +1,15 @@
-/* See log_ui.h. Three views on the one logbook: the browse list (newest
- * first), a search view that sets a filter (band, mode, confirmation), and a
- * detail view that shows one contact (tap a row). The card driver does the
- * card reads; this only draws a snapshot, moves the view and hands the driver
- * a filter. Call/date/park/summit search and "not sent" are in the engine
- * (log_search) but need the keyboard or the clock to drive, so they wait for
- * the entry card. Correcting and deleting a contact write the log, which a
- * card app does through the kit (no write call yet), so the detail view is
- * look-only for now. Receive side only: nothing keys or tunes. */
+/* See log_ui.h. Views on the one logbook: the browse list (newest first), a
+ * search view (band, mode, confirmation), a detail view (tap a row), an edit
+ * view that corrects a contact field by field, and a delete confirm. The card
+ * driver does the card reads and the appends; this draws a snapshot, moves the
+ * view, edits the draft and asks the driver to correct or delete. A correction
+ * is a new revision and a deletion is a deletion record: the file is never
+ * rewritten in place. Receive side only: nothing keys or tunes. */
 #include "log_ui.h"
 
 #include <string.h>
 
+#include "entry.h"
 #include "lang.h"
 #include "log_card.h"
 #include "popup.h"
@@ -23,36 +22,39 @@
 #define KEY_H  UI_POPUP_RETURN_H
 #define KEY_GAP 4
 #define NKEY   4
+#define EF_PAGE LOG_VIS                 /* edit fields shown at once (reuse the rows) */
 
-enum { VIEW_LIST, VIEW_SEARCH, VIEW_DETAIL };
+enum { VIEW_LIST, VIEW_SEARCH, VIEW_DETAIL, VIEW_EDIT, VIEW_DELASK };
 
-/* the bands offered in the search view: a band id (index into the ADIF band
- * table, as sbx_logj_band_id gives) and its plain name. -1 is "any". */
 static const struct { int id; const char *name; } BANDS[] = {
-    { -1, 0 },                          /* name = Any (from the string table) */
+    { -1, 0 },
     { 3, "160M" }, { 4, "80M" }, { 5, "60M" }, { 6, "40M" }, { 7, "30M" },
     { 8, "20M" }, { 9, "17M" }, { 10, "15M" }, { 11, "12M" }, { 12, "10M" },
     { 14, "6M" }, { 17, "2M" }, { 18, "1.25M" }, { 19, "70CM" },
 };
 #define NBANDS ((int)(sizeof BANDS / sizeof BANDS[0]))
 
-static const char *MODES[] = { 0, "CW", "PHONE", "IMAGE", "DATA" };  /* [0] = Any */
+static const char *MODES[] = { 0, "CW", "PHONE", "IMAGE", "DATA" };
 #define NMODES ((int)(sizeof MODES / sizeof MODES[0]))
 
 static struct {
     void (*exit)(void);
     int view;
-    lv_obj_t *head;                     /* the column header (list) */
-    lv_obj_t *row[LOG_VIS];
-    lv_obj_t *sv;                        /* the filter summary (search) */
-    lv_obj_t *dv;                        /* the contact detail (detail) */
-    lv_obj_t *foot;                     /* the state / position / hint line */
+    lv_obj_t *head;
+    lv_obj_t *row[LOG_VIS];             /* the browse list, and the edit field list */
+    lv_obj_t *sv;                        /* search summary */
+    lv_obj_t *dv;                        /* contact detail / delete question */
+    lv_obj_t *foot;
     lv_obj_t *key[NKEY], *key_lbl[NKEY];
     uint32_t shown_top, shown_total;
     int shown_state, shown_view;
-    struct log_filter pend;              /* the filter being edited in search */
-    int bandi;                           /* index into BANDS of pend.band */
-    struct log_row sel;                  /* the contact shown in the detail view */
+    struct log_filter pend;
+    int bandi;
+    struct log_row sel;                  /* the contact in detail / delete / edit */
+    int want_edit;                       /* waiting for the driver to load the draft */
+    int ef_top;                          /* first edit field shown (0 or EF_PAGE/2) */
+    int edit_field;                      /* the field a text entry is editing */
+    int need_fields;                     /* redraw the edit field list */
 } u;
 
 static void set_key(int i, const char *label)
@@ -60,40 +62,69 @@ static void set_key(int i, const char *label)
     lv_label_set_text(u.key_lbl[i], label);
 }
 
+static void keys_shown(int n)
+{
+    for (int i = 0; i < NKEY; i++) {
+        if (i < n)
+            lv_obj_clear_flag(u.key[i], LV_OBJ_FLAG_HIDDEN);
+        else
+            lv_obj_add_flag(u.key[i], LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 static void refresh_keys(void)
 {
-    for (int i = 0; i < NKEY; i++)
-        lv_obj_clear_flag(u.key[i], LV_OBJ_FLAG_HIDDEN);
-    if (u.view == VIEW_LIST) {
+    switch (u.view) {
+    case VIEW_LIST:
+        keys_shown(4);
         set_key(0, tr_id(STR_LOGBK_OLDER));
         set_key(1, tr_id(STR_LOGBK_NEWER));
         set_key(2, tr_id(STR_LOGBK_FIND));
         set_key(3, tr_id(STR_LOGBK_EXIT));
-    } else if (u.view == VIEW_SEARCH) {
+        break;
+    case VIEW_SEARCH:
+        keys_shown(4);
         set_key(0, tr_id(STR_LOGBK_BAND));
         set_key(1, tr_id(STR_LOGBK_MODE));
         set_key(2, tr_id(STR_LOGBK_CONF));
         set_key(3, tr_id(STR_LOGBK_APPLY));
-    } else {                             /* detail: only BACK */
-        for (int i = 0; i < 3; i++)
-            lv_obj_add_flag(u.key[i], LV_OBJ_FLAG_HIDDEN);
+        break;
+    case VIEW_DETAIL:
+        keys_shown(4);
+        set_key(0, tr_id(STR_LOGBK_CORRECT));
+        set_key(1, tr_id(STR_LOGBK_DELETE));
+        lv_obj_add_flag(u.key[2], LV_OBJ_FLAG_HIDDEN);
         set_key(3, tr_id(STR_LOGBK_BACK));
+        break;
+    case VIEW_EDIT:
+        keys_shown(4);
+        set_key(0, tr_id(STR_LOGBK_SAVE));
+        lv_obj_add_flag(u.key[1], LV_OBJ_FLAG_HIDDEN);
+        set_key(2, tr_id(STR_QSO_MORE));
+        set_key(3, tr_id(STR_LOGBK_BACK));
+        break;
+    case VIEW_DELASK:
+        keys_shown(4);
+        set_key(0, tr_id(STR_LOGBK_YES));
+        lv_obj_add_flag(u.key[1], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(u.key[2], LV_OBJ_FLAG_HIDDEN);
+        set_key(3, tr_id(STR_LOGBK_NO));
+        break;
+    default:
+        break;
     }
 }
 
-/* the search summary line: "BAND: 20M   MODE: CW   not confirmed: Y" */
 static void search_text(char *out, int cap)
 {
     const char *band = u.bandi == 0 ? tr_id(STR_LOGBK_ANY) : BANDS[u.bandi].name;
     const char *mode = u.pend.mode_class < 0 ? tr_id(STR_LOGBK_ANY)
                                              : MODES[u.pend.mode_class + 1];
     lv_snprintf(out, cap, "%s: %s   %s: %s   %s: %s",
-                tr_id(STR_LOGBK_BAND), band,
-                tr_id(STR_LOGBK_MODE), mode,
+                tr_id(STR_LOGBK_BAND), band, tr_id(STR_LOGBK_MODE), mode,
                 tr_id(STR_LOGBK_UNCONF), u.pend.unconfirmed ? "Y" : "-");
 }
 
-/* the detail view: one contact, a line per field */
 static void detail_text(const struct log_row *r, char *out, int cap)
 {
     int n = 0;
@@ -110,26 +141,49 @@ static void detail_text(const struct log_row *r, char *out, int cap)
     else
         n += lv_snprintf(out + n, cap - n, "%s\n", r->mode);
     n += lv_snprintf(out + n, cap - n, "%s: %s%s%s%s\n", tr_id(STR_LOGBK_CONF),
-                     r->conf ? "" : "-",
-                     r->conf & 1 ? "card " : "", r->conf & 2 ? "LoTW " : "",
-                     r->conf & 4 ? "eQSL" : "");
+                     r->conf ? "" : "-", r->conf & 1 ? "card " : "",
+                     r->conf & 2 ? "LoTW " : "", r->conf & 4 ? "eQSL" : "");
     if (r->id)
         n += lv_snprintf(out + n, cap - n, "#%lu  rev %lu",
                          (unsigned long)r->id, (unsigned long)r->rev);
     (void)n;
 }
 
+/* fill one edit-field row: "Call      K1ABC" */
+static void edit_row(int slot)
+{
+    int f = u.ef_top + slot;
+    const struct log_edit_fdesc *fd;
+    char val[48], line[80];
+
+    if (f >= LE_N) {
+        lv_label_set_text(u.row[slot], "");
+        return;
+    }
+    fd = log_edit_fdesc((enum log_edit_field)f);
+    log_edit_get(log_edit_draft(), (enum log_edit_field)f, val, sizeof val);
+    lv_snprintf(line, sizeof line, "%-9s %s", tr_id(fd->str_id), val);
+    lv_label_set_text(u.row[slot], line);
+}
+
+static void fill_edit_fields(void)
+{
+    for (int i = 0; i < EF_PAGE; i++)
+        edit_row(i);
+}
+
 static void show_view(void)
 {
     char t[160];
     int list = u.view == VIEW_LIST;
+    int rows_on = list || u.view == VIEW_EDIT;
 
     if (list)
         lv_obj_clear_flag(u.head, LV_OBJ_FLAG_HIDDEN);
     else
         lv_obj_add_flag(u.head, LV_OBJ_FLAG_HIDDEN);
     for (int i = 0; i < LOG_VIS; i++) {
-        if (list)
+        if (rows_on)
             lv_obj_clear_flag(u.row[i], LV_OBJ_FLAG_HIDDEN);
         else
             lv_obj_add_flag(u.row[i], LV_OBJ_FLAG_HIDDEN);
@@ -142,15 +196,47 @@ static void show_view(void)
     } else {
         lv_obj_add_flag(u.sv, LV_OBJ_FLAG_HIDDEN);
     }
-    if (u.view == VIEW_DETAIL) {
+    if (u.view == VIEW_DETAIL || u.view == VIEW_DELASK) {
         lv_obj_clear_flag(u.dv, LV_OBJ_FLAG_HIDDEN);
-        detail_text(&u.sel, t, sizeof t);
-        lv_label_set_text(u.dv, t);
-        lv_label_set_text(u.foot, tr_id(STR_LOGBK_LOOK));
+        if (u.view == VIEW_DETAIL) {
+            detail_text(&u.sel, t, sizeof t);
+            lv_label_set_text(u.dv, t);
+            lv_label_set_text(u.foot, "");
+        } else {
+            lv_snprintf(t, sizeof t, "%s\n%s", tr_id(STR_LOGBK_DEL_ASK), u.sel.call);
+            lv_label_set_text(u.dv, t);
+            lv_label_set_text(u.foot, "");
+        }
     } else {
         lv_obj_add_flag(u.dv, LV_OBJ_FLAG_HIDDEN);
     }
+    if (u.view == VIEW_EDIT) {
+        fill_edit_fields();
+        lv_label_set_text(u.foot, tr_id(STR_LOGBK_LOOK));
+    }
     refresh_keys();
+}
+
+/* a text entry finished: apply it to the field and redraw */
+static void edit_done(const char *text)
+{
+    if (text)
+        log_edit_set(log_edit_draft(), (enum log_edit_field)u.edit_field, text);
+    u.need_fields = 1;                   /* redraw on the next update (gui task) */
+}
+
+static void open_field(int f)
+{
+    const struct log_edit_fdesc *fd = log_edit_fdesc((enum log_edit_field)f);
+    char cur[48];
+
+    if (!fd)
+        return;
+    u.edit_field = f;
+    log_edit_get(log_edit_draft(), (enum log_edit_field)f, cur, sizeof cur);
+    ui_entry_open(tr_id(fd->str_id),
+                  fd->kind == LE_KIND_DIGITS ? UI_ENTRY_DIGITS : UI_ENTRY_CALL,
+                  cur, fd->max, edit_done);
 }
 
 static void on_row(lv_event_t *e)
@@ -158,12 +244,17 @@ static void on_row(lv_event_t *e)
     struct log_snap s;
     int i = (int)(intptr_t)lv_event_get_user_data(e);
 
+    if (u.view == VIEW_EDIT) {
+        if (u.ef_top + i < LE_N)
+            open_field(u.ef_top + i);
+        return;
+    }
     if (u.view != VIEW_LIST)
         return;
     log_snap_get(&s);
     if (s.state != LGB_READY || (uint32_t)i >= s.n)
         return;
-    u.sel = s.page[i];                   /* a copy: immune to a later re-read */
+    u.sel = s.page[i];
     u.view = VIEW_DETAIL;
     show_view();
 }
@@ -172,51 +263,64 @@ static void on_key(lv_event_t *e)
 {
     int k = (int)(intptr_t)lv_event_get_user_data(e);
 
-    if (u.view == VIEW_LIST) {
-        switch (k) {
-        case 0: log_scroll(LOG_VIS - 1); break;         /* OLDER */
-        case 1: log_scroll(-(LOG_VIS - 1)); break;      /* NEWER */
-        case 2:                                          /* FIND */
+    switch (u.view) {
+    case VIEW_LIST:
+        if (k == 0) log_scroll(LOG_VIS - 1);
+        else if (k == 1) log_scroll(-(LOG_VIS - 1));
+        else if (k == 2) {                               /* FIND */
             log_filter_get(&u.pend);
             u.bandi = 0;
             for (int i = 0; i < NBANDS; i++)
                 if (BANDS[i].id == u.pend.band) { u.bandi = i; break; }
             u.view = VIEW_SEARCH;
             show_view();
-            break;
-        case 3: u.exit(); break;                         /* EXIT */
-        default: break;
-        }
-        return;
-    }
-    if (u.view == VIEW_DETAIL) {
-        if (k == 3) {                                    /* BACK */
+        } else if (k == 3) u.exit();
+        break;
+    case VIEW_SEARCH:
+        if (k == 0) { u.bandi = (u.bandi + 1) % NBANDS; u.pend.band = BANDS[u.bandi].id; show_view(); }
+        else if (k == 1) { u.pend.mode_class = u.pend.mode_class + 1 >= NMODES - 1 ? -1 : u.pend.mode_class + 1; show_view(); }
+        else if (k == 2) { u.pend.unconfirmed = !u.pend.unconfirmed; show_view(); }
+        else if (k == 3) { log_search_set(&u.pend); u.view = VIEW_LIST; show_view(); }
+        break;
+    case VIEW_DETAIL:
+        if (k == 0) {                                    /* CORRECT */
+            if (log_correct_begin(u.sel.id) == 0)
+                u.want_edit = 1;                         /* wait for the draft (update) */
+        } else if (k == 1) {                             /* DELETE */
+            u.view = VIEW_DELASK;
+            show_view();
+        } else if (k == 3) {
             u.view = VIEW_LIST;
             show_view();
         }
-        return;
-    }
-    switch (k) {                                         /* search view */
-    case 0:                                              /* BAND cycle */
-        u.bandi = (u.bandi + 1) % NBANDS;
-        u.pend.band = BANDS[u.bandi].id;
-        show_view();
         break;
-    case 1:                                              /* MODE cycle */
-        u.pend.mode_class = u.pend.mode_class + 1 >= NMODES - 1 ? -1
-                                                               : u.pend.mode_class + 1;
-        show_view();
+    case VIEW_EDIT:
+        if (k == 0) {                                    /* SAVE */
+            if (log_correct_commit() != 0)
+                lv_label_set_text(u.foot, tr_id(STR_LOGBK_WRERR));
+            /* the update loop watches for LGE_DONE, then returns to the list */
+        } else if (k == 2) {                             /* MORE: page the fields */
+            u.ef_top = u.ef_top ? 0 : EF_PAGE / 2;
+            if (u.ef_top + EF_PAGE > LE_N && LE_N > EF_PAGE)
+                u.ef_top = LE_N - EF_PAGE;
+            fill_edit_fields();
+        } else if (k == 3) {                             /* BACK: drop the edit */
+            log_edit_clear();
+            u.view = VIEW_DETAIL;
+            show_view();
+        }
         break;
-    case 2:                                              /* CONF toggle */
-        u.pend.unconfirmed = !u.pend.unconfirmed;
-        show_view();
+    case VIEW_DELASK:
+        if (k == 0) {                                    /* YES */
+            log_delete(u.sel.id, u.sel.rev);
+            /* the update loop watches for LGE_DONE */
+        } else if (k == 3) {                             /* NO */
+            u.view = VIEW_DETAIL;
+            show_view();
+        }
         break;
-    case 3:                                              /* APPLY */
-        log_search_set(&u.pend);
-        u.view = VIEW_LIST;
-        show_view();
+    default:
         break;
-    default: break;
     }
 }
 
@@ -242,7 +346,6 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.shown_state = -1;
     u.shown_view = -1;
     log_filter_all(&u.pend);
-    u.bandi = 0;
 
     u.head = ui_text(root, &ui_font_semi_14, UI_FG, "DATE      TIME  CALL        FREQ     MODE");
     lv_obj_set_pos(u.head, LEFT, y);
@@ -251,7 +354,7 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         u.row[i] = ui_text(root, &ui_font_semi_14, UI_FG, "");
         lv_obj_set_pos(u.row[i], LEFT, y + i * ROW_H);
         lv_obj_set_size(u.row[i], LV_HOR_RES - 2 * LEFT, ROW_H);
-        lv_obj_add_flag(u.row[i], LV_OBJ_FLAG_CLICKABLE);   /* tap to see the contact */
+        lv_obj_add_flag(u.row[i], LV_OBJ_FLAG_CLICKABLE);
         lv_obj_add_event_cb(u.row[i], on_row, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
     u.sv = ui_text(root, &ui_font_semi_14, UI_FG, "");
@@ -268,21 +371,16 @@ void log_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     for (int i = 0; i < NKEY; i++)
         u.key[i] = key(root, i, LV_HOR_RES - (NKEY - i) * (KEY_W + KEY_GAP) - 6 + KEY_GAP);
     refresh_keys();
-    /* log_start() runs from the app's card_ready (the remote task) */
 }
 
-/* a contact into one list line: "26-12-20 1210 K2BBB     7.074  FT8  L" */
 static void row_text(const struct log_row *r, char *out, int cap)
 {
     char marks[4];
     int m = 0;
 
-    if (r->conf & 1)
-        marks[m++] = 'Q';               /* a card */
-    if (r->conf & 2)
-        marks[m++] = 'L';               /* LoTW */
-    if (r->conf & 4)
-        marks[m++] = 'E';               /* eQSL */
+    if (r->conf & 1) marks[m++] = 'Q';
+    if (r->conf & 2) marks[m++] = 'L';
+    if (r->conf & 4) marks[m++] = 'E';
     marks[m] = 0;
 
     if (r->freq_hz)
@@ -303,14 +401,43 @@ void log_ui_update(void)
 {
     struct log_snap s;
     char t[96];
+    int st;
 
-    if (u.view != u.shown_view) {       /* view just switched: redraw frame */
+    /* a correction's draft just loaded: open the edit view */
+    if (u.want_edit) {
+        st = log_edit_status();
+        if (st == LGE_READY) {
+            u.want_edit = 0;
+            u.ef_top = 0;
+            u.view = VIEW_EDIT;
+            u.shown_view = -1;          /* force the frame redraw below */
+        } else if (st == LGE_FAIL) {
+            u.want_edit = 0;
+        }
+    }
+    /* a correction or deletion finished: back to the list (it re-reads) */
+    if (u.view == VIEW_EDIT || u.view == VIEW_DELASK) {
+        st = log_edit_status();
+        if (st == LGE_DONE) {
+            log_edit_clear();
+            u.view = VIEW_LIST;
+            u.shown_view = -1;
+        } else if (st == LGE_FAIL && u.view == VIEW_EDIT) {
+            lv_label_set_text(u.foot, tr_id(STR_LOGBK_WRERR));
+        }
+    }
+
+    if (u.view != u.shown_view) {
         show_view();
         u.shown_view = u.view;
-        u.shown_state = -1;             /* force the list/foot redraw below */
+        u.shown_state = -1;
+    }
+    if (u.view == VIEW_EDIT && u.need_fields) {
+        u.need_fields = 0;
+        fill_edit_fields();
     }
     if (u.view != VIEW_LIST)
-        return;                          /* search/detail draw from keys, not snap */
+        return;
 
     log_snap_get(&s);
     if (s.state == u.shown_state && s.top == u.shown_top && s.total == u.shown_total &&
@@ -327,18 +454,10 @@ void log_ui_update(void)
     }
 
     switch (s.state) {
-    case LGB_READING:
-        lv_label_set_text(u.foot, tr_id(STR_LOGBK_READING));
-        break;
-    case LGB_NOLOG:
-        lv_label_set_text(u.foot, tr_id(STR_LOGBK_EMPTY));
-        break;
-    case LGB_NOMEM:
-        lv_label_set_text(u.foot, tr_id(STR_LOGBK_NOMEM));
-        break;
-    case LGB_ERROR:
-        lv_label_set_text(u.foot, s.err);
-        break;
+    case LGB_READING: lv_label_set_text(u.foot, tr_id(STR_LOGBK_READING)); break;
+    case LGB_NOLOG:   lv_label_set_text(u.foot, tr_id(STR_LOGBK_EMPTY)); break;
+    case LGB_NOMEM:   lv_label_set_text(u.foot, tr_id(STR_LOGBK_NOMEM)); break;
+    case LGB_ERROR:   lv_label_set_text(u.foot, s.err); break;
     case LGB_READY:
         if (!s.total)
             lv_label_set_text(u.foot, log_filter_on() ? tr_id(STR_LOGBK_SEARCH)
@@ -351,9 +470,7 @@ void log_ui_update(void)
             lv_label_set_text(u.foot, t);
         }
         break;
-    default:
-        lv_label_set_text(u.foot, "");
-        break;
+    default: lv_label_set_text(u.foot, ""); break;
     }
     u.shown_state = s.state;
     u.shown_top = s.top;
@@ -362,21 +479,19 @@ void log_ui_update(void)
 
 void log_ui_closed(void)
 {
+    log_edit_clear();
     log_leaving();
 }
 
 void log_ui_main(int steps)
 {
     if (u.view == VIEW_LIST && steps)
-        log_scroll(steps);              /* a detent a contact */
+        log_scroll(steps);
 }
 
 int log_ui_back(void)
 {
-    if (u.view != VIEW_LIST) {          /* leave the sub-view, not the app */
-        u.view = VIEW_LIST;
-        show_view();
-        return 1;
-    }
-    return 0;                           /* no sub-view: EXIT leaves the app */
+    if (u.view == VIEW_EDIT) { log_edit_clear(); u.view = VIEW_DETAIL; show_view(); return 1; }
+    if (u.view != VIEW_LIST) { u.view = VIEW_LIST; show_view(); return 1; }
+    return 0;
 }

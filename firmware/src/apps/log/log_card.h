@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include "log_browse.h"
+#include "log_edit.h"
 #include "log_search.h"
 
 #define LOG_VIS 10                      /* contacts shown at once */
@@ -37,6 +38,17 @@ void log_leaving(void);
 void log_snap_get(struct log_snap *s);  /* copy the snapshot (any task) */
 void log_scroll(int rows);              /* move the view by @rows (+ older, - newer) */
 void log_rescan(void);                  /* read the log again */
+
+/* correct a contact (append a new revision) and delete one (append a deletion
+ * record); never a rewrite in place. The status walks LE_FINDING -> LE_READY
+ * (edit the draft) -> LE_WRITING -> LE_DONE, or LE_FAIL. */
+enum { LGE_IDLE, LGE_FINDING, LGE_READY, LGE_WRITING, LGE_DONE, LGE_FAIL };
+int log_correct_begin(uint32_t id);     /* read the winning record into the draft */
+struct log_edit *log_edit_draft(void);  /* the draft the screen edits when READY */
+int log_edit_status(void);              /* LGE_* */
+void log_edit_clear(void);              /* leave the editor without saving */
+int log_correct_commit(void);           /* save the draft as a new revision */
+int log_delete(uint32_t id, uint32_t rev);  /* append a deletion record */
 
 /* search: set (or clear, @f NULL) the filter and re-list; the page shows only
  * matching contacts. The id table is re-used, so no extra scan of the card. */
