@@ -771,7 +771,10 @@ struct settings {
     uint8_t pad_j02[4];                   /* 976..979: job 02 */
     uint8_t pad_j03[4];                   /* 980..983: job 03 */
     uint8_t pad_j04[4];                   /* 984..987: job 04 */
-    uint8_t pad_j05[4];                   /* 988..991: job 05 */
+    /* 988..991: job 05 (the DVRef lists fetched by the radio, app/dvref_cfg.h) */
+    uint8_t dvref_auto;                   /* 988: DVREF_AUTO_ON is ON, anything else OFF */
+    uint8_t dvref_lists;                  /* 989: which lists, a bit each; 0 none */
+    uint8_t pad_j05r[2];                  /* 990..991: job 05 reserved (0) */
     uint8_t pad_j06[4];                   /* 992..995: job 06 */
     uint8_t pad_j07[4];                   /* 996..999: job 07 */
     uint8_t pad_j08[4];                   /* 1000..1003: job 08 */

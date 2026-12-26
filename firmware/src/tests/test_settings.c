@@ -3811,7 +3811,11 @@ static void test_job_block(void)
     AT_JOB(02);
     AT_JOB(03);
     AT_JOB(04);
-    AT_JOB(05);
+    /* job 05 (app/dvref_cfg.h) took its line: the DVRef refresh */
+    CHECK_EQ((int)offsetof(struct settings, dvref_auto), AT + 16);
+    CHECK_EQ((int)offsetof(struct settings, dvref_lists), AT + 17);
+    CHECK_EQ((int)offsetof(struct settings, pad_j05r), AT + 18);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j05r, 2);
     AT_JOB(06);
     AT_JOB(07);
     AT_JOB(08);
