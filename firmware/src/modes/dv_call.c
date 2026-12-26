@@ -34,6 +34,30 @@ void dv_call_voice(int codec, const uint8_t *b, int n)
         dv_call_relay(codec, b, n);
 }
 
+#define PAGES 8
+static struct dv_page pages[PAGES];
+static volatile uint32_t page_wr, page_rd;
+
+void dv_call_page(int m, int flags, uint32_t src, uint32_t dst)
+{
+    if (page_wr - page_rd >= PAGES)
+        return;
+    pages[page_wr % PAGES] = (struct dv_page){ src, dst, (uint8_t)m, (uint8_t)flags };
+    __asm__ volatile("" ::: "memory");  /* the entry in place before the count */
+    page_wr++;
+}
+
+int dv_call_paged(struct dv_page *out)
+{
+    if (page_rd == page_wr)
+        return 0;
+    __asm__ volatile("" ::: "memory");
+    *out = pages[page_rd % PAGES];
+    __asm__ volatile("" ::: "memory");
+    page_rd++;
+    return 1;
+}
+
 void dv_call_begin(int m)
 {
     if (active && m == mode)

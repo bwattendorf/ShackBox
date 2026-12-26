@@ -51,6 +51,15 @@ over Wi-Fi. **P25 reflectors have sound too** (new; checked against published ex
 DMR is the open digital-voice standard used by MOTOTRBO and other DMR
 radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE) converts the voice, so a DMR handheld can use a D-STAR, YSF or M17 network. **NET VOICE** is one page to pick a network and room. **Network Terminal** lets you talk to a network on the radio's own microphone, never on the air. RF transmit to a handheld is off until you turn it on, and has its own power setting (SETUP > LINKS > TX POWER), 1 % until you change it. **Encrypted DMR calls are blocked** by the hotspot both ways: shown as ENC and never sent on. On the radio's own speaker such a call goes quiet as soon as it is known. A radio whose "basic privacy" does not mark its calls can not be recognised. All of this is tested on a computer only.
 
+**Call alert:** when somebody calls your own call sign or ID, the radio tells
+you on any page: a note with who, mode and time, a short beep, CALL on the
+status bar until you have looked, and a list of who called. D-STAR (UR is your
+call), DMR private calls, P25 unit-to-unit, NXDN individual, M17, and YSF when
+the caller's radio really sends your call sign. The "Call Alert" button of a
+DMR handheld is each maker's own signal and is not shown. SET > Function >
+Call Alert: ON, NO BEEP, OFF. It never transmits. Tested on a computer only;
+see [docs/CALL_ALERT.md](CALL_ALERT.md).
+
 ## Other changes
 
 - Battery time-left estimate on SET > Battery (on battery only).

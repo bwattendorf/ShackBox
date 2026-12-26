@@ -198,6 +198,7 @@ enum str_id {
     STR_MENU_HEARD_MAP_NOTE,
     STR_MENU_NEEDED_MARKS,
     STR_MENU_NEEDED_SOUND,
+    STR_MENU_CALL_ALERT,
     STR_MENU_NEEDED_AWARDS,
     STR_MENU_NEEDED_AWARDS_ROW,
     STR_MENU_SOFT,
@@ -1370,6 +1371,17 @@ enum str_id {
     STR_CALL_CLEAR,
     STR_CALL_NONE,
     STR_CALL_CLEAR_2,
+    STR_CALLTO_IS_CALLING,
+    STR_CALLTO_SOMEBODY,
+    STR_CALLTO_YOU,
+    STR_CALLTO_MARK,
+    STR_CALLTO_TITLE,
+    STR_CALLTO_QUICK,
+    STR_CALLTO_ALERT_KEY,
+    STR_CALLTO_NO_BEEP,
+    STR_CALLTO_NONE,
+    STR_CALLTO_NOT_SET,
+    STR_CALLTO_NOT_SENDING,
     STR_CALL_RX_HISTORY_2,
     STR_CALL_MODE_2,
     STR_CALL_FDV_SYNC,
@@ -3570,7 +3582,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2465
+#define STR_N_BASE 2477
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3766,6 +3778,7 @@ enum str_id {
 #define STR_MENU_HEARD_MAP_NOTE_EN "Heard Map ON: the stations that reported your own call to wspr.live and PSKReporter are drawn on the CLOCK map over Wi-Fi; receive only, nothing transmits"
 #define STR_MENU_NEEDED_MARKS_EN "Needed Marks"
 #define STR_MENU_NEEDED_SOUND_EN "Needed Sound"
+#define STR_MENU_CALL_ALERT_EN "Call Alert"
 #define STR_MENU_NEEDED_AWARDS_EN "Awards I Flag"
 #define STR_MENU_NEEDED_AWARDS_ROW_EN "Awards to Flag"
 #define STR_MENU_SOFT_EN "SOFT"
@@ -4938,6 +4951,17 @@ enum str_id {
 #define STR_CALL_CLEAR_EN "CLEAR"
 #define STR_CALL_NONE_EN "none"
 #define STR_CALL_CLEAR_2_EN "CLEAR?"
+#define STR_CALLTO_IS_CALLING_EN "%s is calling you"
+#define STR_CALLTO_SOMEBODY_EN "Somebody"
+#define STR_CALLTO_YOU_EN "to you"
+#define STR_CALLTO_MARK_EN "CALL"
+#define STR_CALLTO_TITLE_EN "CALLS TO YOU"
+#define STR_CALLTO_QUICK_EN "Calls to You"
+#define STR_CALLTO_ALERT_KEY_EN "ALERT"
+#define STR_CALLTO_NO_BEEP_EN "NO BEEP"
+#define STR_CALLTO_NONE_EN "Nobody has called you since the radio was started."
+#define STR_CALLTO_NOT_SET_EN "Your call sign and IDs are not set: SET > My Station. Without them no call can be known as yours."
+#define STR_CALLTO_NOT_SENDING_EN "Calls to you: not while sending or armed to send"
 #define STR_CALL_RX_HISTORY_2_EN "RX HISTORY  %d / %d"
 #define STR_CALL_MODE_2_EN "Mode"
 #define STR_CALL_FDV_SYNC_EN "SYNC"
@@ -7328,6 +7352,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_HEARD_MAP_NOTE",
     "MENU_NEEDED_MARKS",
     "MENU_NEEDED_SOUND",
+    "MENU_CALL_ALERT",
     "MENU_NEEDED_AWARDS",
     "MENU_NEEDED_AWARDS_ROW",
     "MENU_SOFT",
@@ -8500,6 +8525,17 @@ static const char *const lang_key_names[STR_N] = {
     "CALL_CLEAR",
     "CALL_NONE",
     "CALL_CLEAR_2",
+    "CALLTO_IS_CALLING",
+    "CALLTO_SOMEBODY",
+    "CALLTO_YOU",
+    "CALLTO_MARK",
+    "CALLTO_TITLE",
+    "CALLTO_QUICK",
+    "CALLTO_ALERT_KEY",
+    "CALLTO_NO_BEEP",
+    "CALLTO_NONE",
+    "CALLTO_NOT_SET",
+    "CALLTO_NOT_SENDING",
     "CALL_RX_HISTORY_2",
     "CALL_MODE_2",
     "CALL_FDV_SYNC",

@@ -200,7 +200,7 @@ scan_start: memory_get radio_mode_ok
 scanner_list_from_mem: memory_get
 voice_set_next_filter: -
 stn_sending: stn_own_sending
-stn_pick_open: =stn_touch:3 text_pick
+stn_pick_open: =stn_touch:3 text_pick call_alert_ui.c:pick
 stn_ui_open: stn_heard_fill
 ui_layout_update: radio_ui.c:get
 layout.c:on_tap: radio_ui.c:act

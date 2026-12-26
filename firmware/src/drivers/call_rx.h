@@ -25,6 +25,7 @@
 #define CALL_GROUP 1            /* to a talk group */
 #define CALL_CRYPT 2            /* encrypted */
 #define CALL_ALL   4            /* to all */
+#define CALL_OTHER 8            /* NXDN: a call type that is none of these, nor to one unit */
 
 /* the text fields (callinfo.h's CI_T_*) */
 enum { CALL_T_SRC = 1, CALL_T_DST, CALL_T_SFX, CALL_T_RPT1, CALL_T_RPT2, CALL_T_MSG, CALL_T_ALIAS, CALL_T_N };

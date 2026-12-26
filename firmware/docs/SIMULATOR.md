@@ -122,6 +122,12 @@ a card of made-up people it makes itself (`tools/sim_station_card.py`). `stn
 page` in a script prints the page on show; in a card app's simulator `stn CALL`
 opens it. Nothing is fetched.
 
+`python3 tools/test_sim_call_alert.py [OUTDIR]` runs
+`sim/scripts/call_alert.txt` (docs/CALL_ALERT.md): made-up calls to a
+made-up station in each digital voice mode, a talk group, a reflector's
+room, the note over a page opened later and not while sending, the list, a
+caller's station page, NO BEEP and OFF.
+
 `python3 tools/test_sim_logsend.py [--ja LANG.FNT] [OUTDIR]` walks LOG
 SEND's certificate screens with a card in: the list empty, part filled and
 full, DETAILS, REMOVE, and a made-up certificate loaded touch by touch to
@@ -227,6 +233,7 @@ pictures every time.
 | `sub E\|J\|none` | the sub-CPU's region letter (and the EEPROM tag's), before 1 s (first in a script): `J` a Japanese radio, `none` it never reports (transmit held, app/radio_region.h); `E` by default |
 | `fox LAT LON`, `fox off` | a hidden transmitter at LAT LON (degrees) on the frequency tuned now (within 5 kHz), for MENU > DIGITAL > FOX: the S-meter and the scope from the GPS's distance to it (S9+40 at 10 m, 20 dB less a decade, +-3 dB; 20 dB less with ATT, and the RF gain's cut) |
 | `busy HZ [HZ ...]`, `busy none`, `busy all` | the squelch open only on those frequencies (Hz, as tuned), on none, or everywhere (the default: the made-up radio's squelch is always open) |
+| `callme MODE FROM [crypt] [net]`, `callme off` | the radio's own call and IDs set to made-up ones, and a call to them in `dstar`, `dmr`, `ysf`, `p25`, `nxdn` or `m17` from FROM (a call sign, or an ID in DMR, P25 and NXDN): the call alert |
 | `dvcall SRC DST [group] [crypt]`, `dvcall off` | a digital call (P25) being received while the radio is in a digital mode with its squelch open: its IDs, to a talkgroup, flagged encrypted; for SCAN > SCANNER and the call display |
 | `gps off`, `gps on` | the GPS switched off (no fix, no time) and on again |
 | `clockchip ok [SECONDS]`, `clockchip lost`, `clockchip gone` | the clock chip keeps UTC + SECONDS (0), has lost its time, or does not answer |

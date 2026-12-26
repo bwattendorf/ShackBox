@@ -24,6 +24,7 @@ ALLOWED = {
     "app/setup_ui.c": "the setup wizard's clock page: shown",
     "app/world_ui.c": "the world map's clocks and the sun: shown",
     "app/radio_ui.c": "the status bar's clock: shown",
+    "app/call_alert_ui.c": "when somebody called us: shown, on this radio's screen only",
     "app/hotspot.c": "when a call was heard: shown",
     "app/hotspot_ui.c": "a list's age in days: shown",
     "app/hc_feed.c": "the HamClock web page's clock: shown",

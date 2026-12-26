@@ -1,0 +1,122 @@
+# Call alert (docs/CALL_ALERT.md) with made-up calls: tools/test_sim_call_alert.py
+# runs it and reads the console's "call" after each "echo".
+wait 1500
+radio 145500000 DMR
+wait 500
+echo == a talk group
+dvcall 1234567 1000001 group
+wait 2500
+call
+callme off
+wait 300
+echo == dmr
+callme dmr 1234567
+wait 2500
+call
+shot call_note.png
+fit text
+echo == over a page opened since
+ui open SET
+wait 700
+shot call_note_page.png
+callme off
+wait 300
+echo == the same caller again
+callme dmr 1234567
+wait 2500
+call
+callme off
+wait 16000
+echo == the others
+callme dstar Q0ABC
+wait 2500
+callme off
+wait 300
+callme p25 7654321 crypt
+wait 2500
+callme off
+wait 300
+callme nxdn 1002
+wait 2500
+callme off
+wait 300
+callme m17 Q0LONG/P
+wait 2500
+callme off
+wait 300
+callme ysf Q0XYZ
+wait 2500
+callme off
+wait 300
+call
+echo == a room, not a call
+callme m17 Q0NET net
+wait 2500
+call
+callme off
+wait 16000
+shot call_mark.png
+fit text
+echo == the list, a caller's station page
+ui touch 182 11
+wait 500
+shot call_list.png
+fit text
+ui touch 200 94
+wait 1200
+shot call_station.png
+call
+ui key EXIT
+wait 500
+ui key EXIT
+wait 500
+call
+echo == a page over the list
+ui main
+wait 300
+ui key QUICK
+wait 300
+ui touch 250 180
+wait 300
+ui touch 250 180
+wait 500
+ui key MENU
+wait 500
+ui key EXIT
+wait 500
+shot call_menu.png
+ui open SET
+wait 500
+echo == while sending
+sending on
+wait 300
+callme dmr 7777
+wait 2500
+shot call_sending.png
+sending off
+wait 700
+shot call_after.png
+call
+callme off
+wait 300
+echo == no beep, then off
+ui touch 240 50
+wait 1000
+ui key EXIT
+wait 16000
+ui main
+ui key QUICK
+wait 300
+shot call_quick.png
+ui touch 250 180
+wait 300
+ui touch 250 180
+wait 500
+ui touch 40 256
+wait 300
+call
+ui touch 40 256
+wait 300
+callme dmr 8888
+wait 2500
+call

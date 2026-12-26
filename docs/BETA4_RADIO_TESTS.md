@@ -111,6 +111,29 @@ Receive only, Transmit OFF.
 | 6 | Card back, EXIT and start JS8, take the card out while it loads | "dictionary: card error" or "no dictionary file"; decoding goes on, nothing hangs |
 | 7 | A copy of the file cut short, or with one byte changed | "dictionary file damaged", never used; decoding goes on |
 
+## 5b. Call alert (receive only: docs/CALL_ALERT.md)
+
+Transmit OFF on the radio for all of it. The caller is a DMR handheld on low
+power into its own antenna, some metres away. In SET > DV My Station put a DMR
+ID; on the handheld program a private call contact with that ID. The console's
+`call` lists what was taken as a call to us. The other modes have no
+transmitter here: only what row 11 hears on a network.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | DMR on the main screen, same frequency, colour code and slot: a private call from the handheld | in about 1.5 s: the note (ID or call sign, DMR, time), one beep over the voice, CALL on the status bar between VOX and GPS; the voice does not break |
+| 2 | Listen to the beep at a low, a normal and a high AF volume | clearly heard, not too loud over the voice; it goes with the volume |
+| 3 | The radio in all of it | never keys (`tx st`: receiving, `transmit: OFF`) |
+| 4 | Touch the note | the station page of the caller; EXIT goes back; CALL is gone |
+| 5 | Again with SET open, with RX HISTORY, with CLOCK (3 minutes apart, or CLEAR the list between) | the note over each page of the radio; touches beside it still work |
+| 6 | Key the handheld 5 times within a minute | one note and one beep; the list counts x5 |
+| 7 | A talk group call | no alert |
+| 8 | A private call on the other time slot, and one while the talk group filter is on a group | no sound of the call, but the alert |
+| 9 | The handheld's own "Call Alert" button, if it has one | expected: nothing (a maker's own signal). Write down what `voc` and the log show |
+| 10 | NO BEEP, then OFF, then power off and on | silent note; nothing; the choice kept |
+| 11 | Hotspot linked: a private call from the network, if one can be made | the same alert, once |
+| 12 | A private call while the radio sends (a dummy load, at the bench only, on the owner's yes) | the note and the beep after the over, not in it |
+
 ## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX

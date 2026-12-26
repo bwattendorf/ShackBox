@@ -16,6 +16,7 @@
 #include "../drivers/vox.c"
 #include "../app/tx_enable.c"
 #include "../app/fpga_choice.c"
+#include "call_alert.h"
 #include "../drivers/tone_sql.c"
 
 #define DIG_FIRST 640                   /* app/dig_cfg.h DIG_CFG_FIRST */
@@ -69,6 +70,7 @@ static int cp_words(const struct settings *s)
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
+    v |= s->call_alert;                 /* 932: a real setting since 2026-12-26, 0 still "not set" */
     return v != 0;
 }
 
@@ -542,7 +544,9 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad930, 3);          /* 930..932, free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad930, 2);          /* 930..931, free */
+    CHECK_EQ((int)offsetof(struct settings, call_alert), 932);        /* SET > Function > Call Alert (call_alert.h) */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->call_alert, 1);
     CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
     CHECK_EQ((int)offsetof(struct settings, sleep_code), 934);        /* SET > Function: Sleep (app/sleep.h) */
     CHECK_EQ((int)offsetof(struct settings, dim_code), 935);
@@ -2035,6 +2039,49 @@ static void test_needed_bytes(void)
     settings_get(&s);
     CHECK_EQ(s.needed_marks, 0x5A);
     CHECK_EQ(s.needed_sound, 0x5A);
+}
+
+/* SET > Function's Call Alert (byte 932, app/call_alert.h): every older file
+ * and a reset read ON; the three choices saved and read back; only its own
+ * two values are not ON, whatever a damaged file has there; its neighbours
+ * and Transmit untouched */
+static void test_call_alert_byte(void)
+{
+    static const int sizes[] = { 0, 344, 728, 860, 930, 932, 933, 972 };
+    static const uint8_t saved[] = { CA_SAVED_OFF, CA_SAVED_QUIET, 0, 1, 0xFF, 0x5A };
+    static const int read_as[] = { CA_SET_OFF, CA_SET_QUIET, CA_SET_ON, CA_SET_ON, CA_SET_ON, CA_SET_ON };
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, sizes[i] <= 932 ? 0xFF : 0, sizeof old);    /* a file that ends before it; one with 0 there */
+        put_version = 3;
+        put_file("SETTINGS.BIN", 3300 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(ca_set_of(s.call_alert), CA_SET_ON);
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.call_alert, 0);
+    for (unsigned i = 0; i < sizeof saved; i++) {
+        int lang = s.lang_card, tx = s.tx_enable;
+
+        s.call_alert = saved[i];
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.call_alert, saved[i]);
+        CHECK_EQ(ca_set_of(s.call_alert), read_as[i]);
+        CHECK_EQ(s.lang_card, lang);
+        CHECK_EQ(s.tx_enable, tx);
+    }
 }
 
 /* MENU > DIGITAL > FIELD DAY's node and its last entry number (bytes
@@ -4201,7 +4248,8 @@ static void test_sleep_bytes(void)
     static const int sizes[] = { 728, 900, 934, 939, 940, 972 };
     struct settings s;
 
-    CHECK(offsetof(struct settings, pad930) + 3 == offsetof(struct settings, lang_card));
+    CHECK(offsetof(struct settings, pad930) + 2 == offsetof(struct settings, call_alert));
+    CHECK(offsetof(struct settings, call_alert) + 1 == offsetof(struct settings, lang_card));
     CHECK(offsetof(struct settings, lang_card) + 1 == offsetof(struct settings, sleep_code));
     CHECK(offsetof(struct settings, nap_gps) + 1 == offsetof(struct settings, setup_done));
     for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
@@ -4326,6 +4374,7 @@ int main(void)
     test_web_ptt();
     make_card();
     test_needed_bytes();
+    test_call_alert_byte();
     test_fd_last();
     make_card();
     test_pskrep_byte();

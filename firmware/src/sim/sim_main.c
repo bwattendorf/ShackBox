@@ -621,6 +621,28 @@ int sim_command(char *line)
         sim_dvcall(1, (uint32_t)atol(argv[1]), (uint32_t)atol(argv[2]), group, crypt);
         return 0;
     }
+    if (same_text(argv[0], "callme") && argc >= 2) {  /* callme dstar Q0ABC [crypt] [net]; callme off: call alert */
+        static const struct { const char *name; int mode; } M[] = {
+            { "dstar", CALL_DSTAR }, { "dmr", CALL_DMR }, { "ysf", CALL_YSF }, { "p25", CALL_P25 },
+            { "nxdn", CALL_NXDN96 }, { "m17", CALL_M17 },
+        };
+        int crypt = 0, net = 0;
+
+        if (same_text(argv[1], "off")) {
+            sim_dvcall(0, 0, 0, 0, 0);
+            return 0;
+        }
+        for (int i = 3; i < argc; i++) {
+            crypt |= same_text(argv[i], "crypt");
+            net |= same_text(argv[i], "net");
+        }
+        for (unsigned i = 0; argc >= 3 && i < sizeof M / sizeof M[0]; i++)
+            if (same_text(argv[1], M[i].name)) {
+                sim_callme(M[i].mode, argv[2], crypt, net);
+                return 0;
+            }
+        goto usage;
+    }
     if (same_text(argv[0], "detect") && (argc == 3 || argc == 4)) {   /* detect 3 1000 170 */
         sim_detect(atoi(argv[1]), atoi(argv[2]), argc == 4 ? atoi(argv[3]) : 0);
         return 0;

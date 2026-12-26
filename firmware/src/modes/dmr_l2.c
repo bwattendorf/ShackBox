@@ -529,6 +529,16 @@ bool dmr_crc_ccitt_check(const uint8_t d[12], uint16_t mask)
     return (crc16(&CRC16_DMR, d, 10) ^ mask) == (uint16_t)((d[10] << 8) | d[11]);
 }
 
+bool dmr_csbk_uu_v_req(const uint8_t d[12], uint32_t *dst, uint32_t *src)
+{
+    if (!dmr_crc_ccitt_check(d, DMR_MASK_CSBK) || d[0] != 0x84 || d[1] || d[3]) {
+        return false;
+    }
+    *dst = (uint32_t)d[4] << 16 | (uint32_t)d[5] << 8 | d[6];
+    *src = (uint32_t)d[7] << 16 | (uint32_t)d[8] << 8 | d[9];
+    return true;
+}
+
 uint32_t dmr_crc32(const uint8_t *d, int n)
 {
     // B.3.9: the octets in pairs, the second of each pair first
