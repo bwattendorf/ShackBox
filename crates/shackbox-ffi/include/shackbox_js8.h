@@ -77,7 +77,8 @@ int      sbx_js8_decode(void *mem, int i, struct sbx_js8_decode *out);  /* 0 or 
 int      sbx_js8_message(void *mem, int i, char *buf, uint32_t len);   /* length or -1 */
 
 /* Frames to send (13 bytes each: 12 characters and a NUL) and their types;
- * read NULL: no dictionary (only Normal sends text then). Count, or -1. */
+ * read NULL: no dictionary (only Normal sends text then). Count, or -1:
+ * also when any read failed, so that no frame is made from a part of it. */
 int      sbx_js8_frames(const char *mycall, const char *grid, const char *to,
                         const char *text, int submode, int flags,
                         sbx_js8_read_fn read, void *ctx,
