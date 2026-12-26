@@ -10,7 +10,8 @@
  * what the sites served on 2026-12-17 (docs/POTA_SOTA.md):
  *   POTA  api.pota.app/spot/activator: an array of objects with
  *         "activator", "reference", "frequency" (kHz, a string: "14062"),
- *         "mode", "spotTime" ("2026-12-17T14:15:00", UTC, no zone)
+ *         "mode", "spotTime" ("2026-12-17T14:15:00", UTC, no zone),
+ *         "locationDesc" ("US-CT"; a park in two states: "US-CT,US-NY")
  *   SOTA  api-db2.sota.org.uk/api/spots/...: an array of objects with
  *         "activatorCallsign", "associationCode" + "summitCode" ("W1",
  *         "AM-001"), "frequency" (MHz, a string: "14.062"), "mode",
@@ -35,6 +36,7 @@ struct pota_spot {
     char mode[POTA_MODE_MAX + 1];
     int64_t t;                          /* UTC, seconds since 1970; 0 not known */
     uint8_t prog;                       /* POTA_PROG_* */
+    char state[3];                      /* POTA: the US state the park is in, "" not known or in more than one */
 };
 
 struct pota_spots {
