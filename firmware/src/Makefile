@@ -828,6 +828,12 @@ export TEST_SRC_logsend_load := apps/logsend/logsend_load.c app/cert_logic.c
 # scripted fake server, bad-login stops the service, no secret written
 TESTS += logsend_queue
 export TEST_SRC_logsend_queue := apps/logsend/logsend_queue.c
+# test_logsend_send: the sending side (apps/logsend/logsend_send.c): secrets
+# wiped on every way out, each record service's request builder and answer
+# reader driven by a fake server, the LOG.STA states a send writes, no secret
+# written. -Werror on implicit declarations (the radio compiler is strict)
+TESTS += logsend_send
+export TEST_SRC_logsend_send := apps/logsend/logsend_send.c apps/logsend/logsend_queue.c -Iwifi -Werror=implicit-function-declaration
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
