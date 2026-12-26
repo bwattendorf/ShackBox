@@ -772,7 +772,7 @@ export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c
 # test_cert_recv: the certificate web upload window and its RAM buffer
 TESTS += cert_recv
-export TEST_SRC_cert_recv := wifi/cert_recv.c
+export TEST_SRC_cert_recv := app/cert_recv.c
 # test_cert_logic: the LOG SEND certificate screens' decisions
 TESTS += cert_logic
 export TEST_SRC_cert_logic := app/cert_logic.c -I../../crates/shackbox-ffi/include

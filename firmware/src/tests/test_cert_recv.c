@@ -1,10 +1,10 @@
-/* The certificate upload window (wifi/cert_recv.c, docs/LOGGING_DESIGN.md
+/* The certificate upload window (app/cert_recv.c, docs/LOGGING_DESIGN.md
  * B5.1): a file is taken ONLY while the operator has the LOAD screen open
  * (a 5-minute window), ONE file, 16 kB at most, in RAM, and the buffer is
  * wiped when it is done, cancelled, timed out or the page closes. No real
  * certificate: made-up bytes. */
 #include "host.h"
-#include "../wifi/cert_recv.h"
+#include "../app/cert_recv.h"
 
 static struct cert_recv R;
 

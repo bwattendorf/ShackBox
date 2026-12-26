@@ -1,0 +1,38 @@
+# LOGSEND.BIN (docs/LOGGING_DESIGN.md B5): LOG SEND, the LoTW certificate
+# manager, receive side only -- nothing keys, tunes or is ever sent to a
+# service (sending the signed log is a separate app). The simulator's card
+# has no TQ8 folder yet, so the list starts empty; LOAD NEW shows where a
+# .p12 can come from, HELP the TQSL steps, FROM THE WEB PAGE the 5-minute
+# upload window. crates/tq8 is not in the simulator, so the deeper seal
+# screens are checked on the radio (docs/cloud/b4-log-cert.md).
+#   src/build/sim/LOGSEND-sim -o OUT sim/scripts/app_logsend.txt
+wait 1200
+ui page
+fit
+shot logsend_1_list_empty.png
+# LOAD NEW: where is the file? (B5.4 step 1)
+ui touch 432 63
+wait 600
+fit
+shot logsend_2_load_where.png
+# HELP: how to get the .p12 out of TQSL (B5.2)
+ui touch 432 157
+wait 500
+fit
+shot logsend_3_help.png
+ui key EXIT
+wait 400
+# FROM THE WEB PAGE: the waiting screen, the upload window open
+ui touch 432 63
+wait 400
+ui touch 114 87
+wait 600
+fit
+shot logsend_4_web_wait.png
+ui key EXIT
+wait 300
+ui key EXIT
+wait 300
+logsend
+ui key EXIT
+wait 800
