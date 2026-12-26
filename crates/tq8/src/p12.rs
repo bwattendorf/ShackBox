@@ -16,6 +16,7 @@ use crate::der::{self, Reader};
 use crate::pbkdf2::{self, Hash};
 use crate::rsa::RsaPrivate;
 use crate::{sha1, sha256, Error, Result};
+use core::sync::atomic::{compiler_fence, Ordering};
 
 // OIDs.
 const OID_DATA: &str = "1.2.840.113549.1.7.1";
@@ -80,6 +81,17 @@ impl Scratch {
         self.cert_len = 0;
         self.key_der.fill(0);
         self.key_der_len = 0;
+        // the zeros are not left out, though nothing reads them again
+        core::hint::black_box(&mut *self);
+        compiler_fence(Ordering::SeqCst);
+    }
+}
+
+/// A scratch is never given up with the key in it: on the heap (the C
+/// interface's, `sbx_tq8_p12_info`) the freed block would still hold it.
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        self.wipe();
     }
 }
 
@@ -93,6 +105,19 @@ pub struct Opened<'a> {
     pub key: RsaPrivate,
     pub cert_der: &'a [u8],
     pub key_der: &'a [u8],
+}
+
+/// The most rounds a file may ask for: OpenSSL (so TQSL) writes 2,048. A
+/// damaged count must not keep the radio at its sums for hours; this many
+/// is about a minute there.
+const MAX_ROUNDS: u32 = 1_000_000;
+
+fn rounds(r: &mut Reader) -> Result<u32> {
+    let n = r.u32()?;
+    if n > MAX_ROUNDS {
+        return Err(Error::BadDer);
+    }
+    Ok(n)
 }
 
 struct Pfx<'a> {
@@ -137,7 +162,7 @@ fn parse_pfx(p12: &[u8]) -> Result<Pfx<'_>> {
     }
     let mac_digest = di.octet()?;
     let mac_salt = mac.octet()?;
-    let mac_iter = if mac.is_empty() { 1 } else { mac.u32()? };
+    let mac_iter = if mac.is_empty() { 1 } else { rounds(&mut mac)? };
 
     Ok(Pfx {
         authsafe,
@@ -453,7 +478,7 @@ fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], scratch: &mut Scratch
     }
     let mut kp = kdf.seq()?; // PBKDF2-params
     let salt = kp.octet()?;
-    let iter = kp.u32()?;
+    let iter = rounds(&mut kp)?;
     // optional keyLength INTEGER, optional prf AlgId.
     let mut prf = Hash::Sha1; // default for PBKDF2
     while !kp.is_empty() {

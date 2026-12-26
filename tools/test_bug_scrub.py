@@ -373,7 +373,23 @@ def test_cert_files_fail_and_drop():
                       "the sealed key bytes survived in %s" % n)
 
 
+
+def test_places_are_dropped():
+    """LOG SEND's LOCS.TXT is where the operator lives: dropped whole."""
+    with tempfile.TemporaryDirectory() as d:
+        build_fixture(d, include_forbidden=False)
+        with open(os.path.join(d, "LOCS.TXT"), "w") as f:
+            f.write("LOC Home\nGRID FN42ab\nSTATE MA\nCNTY Madeupshire\n")
+        zp = os.path.join(d, "clean.zip")
+        b.process(d, out_zip=zp)
+        zf = zipfile.ZipFile(zp)
+        for n in zf.namelist():
+            check(os.path.basename(n).upper() != "LOCS.TXT", "LOCS.TXT is dropped")
+            check(b"Madeupshire" not in zf.read(n), "the county survived in %s" % n)
+
+
 def main():
+    test_places_are_dropped()
     test_cert_files_fail_and_drop()
     test_scrub_removes_all_secrets()
     test_report_counts()

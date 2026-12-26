@@ -454,3 +454,26 @@ its lowest and the dummy load on:
 21. **No readings.** Channel 27 (FREE), console `fm status off`: refused,
    `cannot tell if the channel is free (SQL)`. `fm status on`: keys.
 22. Transmit OFF again.
+
+## 8. LOG SEND: loading a certificate (receive only)
+
+A made-up certificate on the card: `q0xyz_keyspass.p12` from
+`tools/shackbox-tq8/testdata`, its password `QTH FN42 4 LOWLANDS`. Transmit
+OFF. Nothing is sent to any service.
+
+1. Wi-Fi ON: MENU > DIGITAL > LOG SEND, LOAD NEW, ON THE CARD, the file, the
+   password, YES, the place, PASSPHRASE twice. DONE comes; note the seconds
+   from the last ENT (5 to 10 expected) and that the screen and the clock go
+   on meanwhile.
+2. DELETE: the `.P12` is gone from the card. The list shows Q0XYZ.
+3. Wi-Fi OFF, the power off and on: the same again. SEAL says that the
+   module is started for a moment; it takes some seconds more, and Wi-Fi is
+   still OFF after (no address, no name on the network).
+4. At the password half typed: EXIT, MENU, the card pulled, the microphone's
+   key pressed, five minutes of nothing. Each goes back to the list with its
+   reason and asks for everything again.
+5. With the GPS's time in: CONFIRM does not say that the date is not known.
+   Without it: it does, and YES is still there.
+6. REMOVE twice: Q0XYZ is gone, and still gone after the power was off.
+7. `get` of the `.P12`, and of `C0.SEA` and `C0.CRT` in
+   `\SHACKBOX\CONFIG\TQ8`, over USB: refused.

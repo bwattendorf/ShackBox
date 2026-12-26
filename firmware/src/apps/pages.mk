@@ -173,8 +173,13 @@ WINLINK_STACK := ardop_task app/ardop.c:STACK 2048
 # separate app). The gui task (logsend_ui_*) is the default page_calls.
 LOGSEND_PAGE := apps/logsend/logsend_app.c apps/logsend/logsend_ui.c \
                 apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c \
+                apps/logsend/logsend_job.c apps/logsend/logsend_loc.c \
                 app/cert_store.c app/cert_store_card.c app/cert_logic.c app/cert_flow.c \
-                app/cert_recv.c
+                app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat_wipe.c \
+                apps/kit/kit_random.c $(KIT_WIFI_SRC)
+# its own task: the .p12's reader and the sealing (crates/tq8), a second or
+# more of sums and 12 kB of buffers on the stack
+LOGSEND_STACK := ls_task apps/logsend/logsend_job.h:LS_JOB_STACK 2048
 
 # the net finder and calendar (apps/nets): the net list on the card, what is
 # on now and next, a touch tunes. No decoder task, no transmit, receive only.

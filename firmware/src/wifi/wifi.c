@@ -67,6 +67,10 @@ static int restart_needed;              /* a fatal event: stop and start again *
 static uint32_t lost_at;                /* when to join again: 0 not waiting */
 static uint32_t rssi_at, check_at;
 static int rx_stat_on;
+/* wifi_random()'s: asked by another task, answered by this one */
+enum { RND_IDLE, RND_ASKED, RND_AT_WORK, RND_DONE, RND_GIVEN_UP };
+static volatile int rnd_state, rnd_n, rnd_result;
+static uint8_t rnd_buf[WIFI_RANDOM_MAX];
 static int con_listening;               /* the network console as last shown */
 static uint32_t con_client;
 
@@ -299,7 +303,20 @@ static void name_on_network(void)
         LOGW("mDNS: %d", r);
 }
 
-static void start(void)
+/* the module started for its random numbers alone, Wi-Fi OFF: what stock's
+ * settings in it may do by themselves (join a saved network, look for
+ * networks) is stopped; for this start only (not persistent) */
+static void stay_quiet(void)
+{
+    _u32 none = 0;
+
+    sl_WlanPolicySet(SL_WLAN_POLICY_CONNECTION, SL_WLAN_CONNECTION_POLICY(0, 0, 0, 0), NULL, 0);
+    sl_WlanPolicySet(SL_WLAN_POLICY_SCAN, SL_WLAN_DISABLE_SCAN, (_u8 *)&none, sizeof none);
+    sl_WlanDisconnect();                /* an error when it was in none: all right */
+}
+
+/* @quiet: for its random numbers alone (random_serve): no network, no name */
+static void start(int quiet)
 {
     SlDeviceVersion_t v;
     _u8 opt8, persistent = 0;
@@ -314,7 +331,7 @@ static void start(void)
             break;
         sl_Stop(0);                     /* the driver's state too: else "already started" */
         nwp_power(0);
-        if (tries == 2) {
+        if (tries == 2 || (quiet && off_asked)) {
             set_state(WIFI_FAILED);
             if (role == NWP_START_TIMEOUT)
                 say_msg("the module does not answer: Wi-Fi off (wifi on: try again)");
@@ -335,6 +352,10 @@ static void start(void)
     /* first of all: nothing from here on into the module's flash */
     if (sl_DeviceSet(SL_DEVICE_GENERAL, SL_DEVICE_GENERAL_PERSISTENT, 1, &persistent) < 0)
         LOGW("could not make the settings non-persistent");
+    if (quiet) {
+        stay_quiet();
+        return;
+    }
     ps_set = -1;                        /* the task sets POWER_SAVE */
     /* every event to us: a mask left in the NWP's flash would hide the
      * joining's (cleared until the next start only: not persistent) */
@@ -484,6 +505,43 @@ static void scan(void)
         LOGI("scan: %d networks", st.scan_n);
 }
 
+/* wifi_random()'s bytes. The module as it runs; else started for them and
+ * off again, without a network (Wi-Fi OFF stays OFF: WIFI.TXT and cfg.on
+ * are as they were) */
+static void random_serve(void)
+{
+    int mine = 0, r = WIFI_RANDOM_NO_MODULE, n;
+
+    taskENTER_CRITICAL();
+    n = rnd_state == RND_ASKED ? rnd_n : 0;
+    if (n)
+        rnd_state = RND_AT_WORK;
+    taskEXIT_CRITICAL();
+    if (!n)
+        return;
+    if (!running && !off_asked && !napping) {
+        mine = 1;
+        start(1);
+    }
+    if (running)
+        r = nwp_random(rnd_buf, n) ? WIFI_RANDOM_NO_ANSWER : WIFI_RANDOM_OK;
+    if (mine) {
+        stop(off_asked == 2);
+        restart_needed = 0;
+    }
+    taskENTER_CRITICAL();
+    if (rnd_state == RND_GIVEN_UP) {    /* nobody waits any more */
+        memset(rnd_buf, 0, sizeof rnd_buf);
+        rnd_state = RND_IDLE;
+    } else {
+        rnd_result = r;
+        rnd_state = RND_DONE;
+    }
+    taskEXIT_CRITICAL();
+    LOGI("random bytes: %s%s", r == WIFI_RANDOM_OK ? "given" : r == WIFI_RANDOM_NO_ANSWER ? "none came"
+         : "the module did not start", mine ? " (Wi-Fi is off: started for them, off again)" : "");
+}
+
 static void wifi_task(void *arg)
 {
     /* runs shackbox-modes' code (built hard-float: VFP, NEON), the web PTT's login and keying, HamClock's feed and the other pages served; without
@@ -498,11 +556,13 @@ static void wifi_task(void *arg)
         int want = cfg.on && !off_asked && !napping, busy, tci, tci_pass;
 
         if (want && !running && st.state != WIFI_FAILED)
-            start();
+            start(0);
         if ((!want || restart_needed) && (running || st.state != WIFI_OFF)) {
             stop(off_asked == 2);
             restart_needed = 0;
         }
+        if (rnd_state == RND_ASKED)
+            random_serve();
         if (!running) {
             connect_asked = scan_asked = 0;
             st.scanning = 0;                /* none will come */
@@ -712,6 +772,39 @@ void wifi_off_wait(uint32_t ms)
 void wifi_leave_wait(uint32_t ms)
 {
     off_wait(2, ms);
+}
+
+int wifi_random(uint8_t *out, int n, uint32_t ms)
+{
+    int r = WIFI_RANDOM_LATE, asked;
+
+    memset(out, 0, (unsigned)n);
+    if (n < 1 || n > WIFI_RANDOM_MAX)
+        return WIFI_RANDOM_NO_ANSWER;
+    taskENTER_CRITICAL();
+    asked = rnd_state == RND_IDLE;
+    if (asked) {
+        rnd_n = n;
+        rnd_state = RND_ASKED;
+    }
+    taskEXIT_CRITICAL();
+    if (!asked)
+        return WIFI_RANDOM_LATE;
+    nwp_wake();
+    for (uint32_t t0 = now_ms(); rnd_state != RND_DONE && now_ms() - t0 < ms;)
+        vTaskDelay(pdMS_TO_TICKS(10));
+    taskENTER_CRITICAL();
+    if (rnd_state == RND_DONE) {
+        r = rnd_result;
+        if (r == WIFI_RANDOM_OK)
+            memcpy(out, rnd_buf, (unsigned)n);
+        memset(rnd_buf, 0, sizeof rnd_buf);
+        rnd_state = RND_IDLE;
+    } else {                            /* not begun: forgotten; at work: its end throws them away */
+        rnd_state = rnd_state == RND_ASKED ? RND_IDLE : RND_GIVEN_UP;
+    }
+    taskEXIT_CRITICAL();
+    return r;
 }
 
 /* ------------------------------------------------------------ WIFI.TXT */

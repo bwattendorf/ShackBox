@@ -351,7 +351,7 @@ NWRSAME_SRC := apps/nwrsame/nwrsame_app.c apps/nwrsame/same_run.c $(RXKIT_SRC) $
 # ALE (apps/ale/ale_run.h): 2G ALE receive, the heard-stations list
 ALE_SRC := apps/ale/ale_app.c apps/ale/ale_run.c $(RXKIT_SRC) $(KIT_SRC)
 # The apps that are ShackBox's own pages: the kit's page and what they share
-PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
+PAGE_KIT := apps/kit/app_kit_big.c apps/kit/kit_page.c apps/kit/kit_guard.c apps/kit/kit_scope.c apps/kit/kit_qso.c apps/rxkit/rx_clock.c \
             app/theme_card.c app/lang_card.c app/tz_clock.c app/tz.c app/tz_tab.c app/timeset.c app/page_mem.c \
             $(wildcard ui/*.c ui/fonts/*.c) $(filter-out apps/kit/app_kit.c,$(KIT_SRC))
 $(OUT)/obj/apps/%.o: CFLAGS += $(PAGE_INC)
@@ -823,6 +823,28 @@ export TEST_SRC_cert_store := app/cert_store.c
 # out, and reads a .p12's fields into a store record (apps/logsend/logsend_load.c)
 TESTS += logsend_load
 export TEST_SRC_logsend_load := apps/logsend/logsend_load.c app/cert_logic.c
+# test_cert_card: that store on a FAT card image: a power cut at every write, the wipe
+TESTS += cert_card
+export TEST_SRC_cert_card := app/cert_store.c
+# test_log_locs: the logbook's station locations (app/log_locs.c)
+TESTS += log_locs
+export TEST_SRC_log_locs := app/log_locs.c
+# test_logsend_flow: LOG SEND's whole LOAD flow with the library's PC build, on
+# a card image: the passwords gone on every way out, the dates, the random
+# numbers refused, the wipes
+TESTS += logsend_flow
+LOGSEND_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_tq8_p12_seal' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_logsend_flow := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Isim/include -I$(LVGL) -Iui -Itests -Iapp -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_loc.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/kit/kit_random.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/cert_recv.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c fs/fat.c fs/fat_wipe.c fs/sd_paths.c ui/entry.c ui/popup.c ui/lang.c ui/str_en.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+# test_entry: the entry popup's secret kind, with ui/popup.c and stand-ins for
+# LVGL (tests/host/lv_stub.h): masked, out of the web's reach, wiped
+TESTS += entry
+export TEST_SRC_entry := -DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -Itests ui/lang.c ui/str_en.c
+# test_kit_random: random bytes for a key, good ones or none (apps/kit/kit_random.c, #included)
+TESTS += kit_random
+export TEST_SRC_kit_random := -Iapps/kit
+# test_kit_guard: the date good enough to refuse a certificate by (apps/kit/kit_guard.c, #included)
+TESTS += kit_guard
+export TEST_SRC_kit_guard := -Iapps/kit -Iapp
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net

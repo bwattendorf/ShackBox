@@ -291,3 +291,8 @@ void ui_entry_open_secret(const char *title, const char *initial, int max,
 {
     open_core(title, UI_ENTRY_CALL, initial, max, done, 1);     /* masked and never mirrored (entry.h) */
 }
+
+void ui_entry_open_secret_digits(const char *title, int max, void (*done)(const char *text))
+{
+    open_core(title, UI_ENTRY_DIGITS, "", max, done, 1);        /* a PIN: as the passphrase's */
+}

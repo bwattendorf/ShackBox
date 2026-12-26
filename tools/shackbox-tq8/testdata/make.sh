@@ -17,6 +17,7 @@ cd "$(dirname "$0")"
 PASS=rhodeisland73
 LONGPASS=correct-horse-battery-staple-correct-horse-battery-staple-73!!
 SHORTPASS=x
+KEYSPASS="QTH FN42 4 LOWLANDS"
 
 # ARRL extension OIDs (public): callSign .1, QSONotBefore .2, QSONotAfter
 # .3, dxccEntity .4.
@@ -79,6 +80,10 @@ mk_p12 k1abc_shortpass.p12 "$SHORTPASS"
 # The former-call certificate, for the "two certificates, pick one" test.
 openssl pkcs12 -export -inkey ee.key -in ee_former.crt -name Q0XYZ \
   -passout "pass:$PASS" -out q0xyz_sha256.p12 2>/dev/null
+# The same with a password the radio's own keys can type (capitals, digits,
+# / - space), for firmware/src/tests/test_logsend_flow.c and the radio test.
+openssl pkcs12 -export -inkey ee.key -in ee_former.crt -name Q0XYZ \
+  -passout "pass:$KEYSPASS" -out q0xyz_keyspass.p12 2>/dev/null
 
 # --- wrong-kind files for the file-kind test -------------------------------
 # A gzip file (stands in for a .tq8 / backup).

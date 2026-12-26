@@ -17,7 +17,7 @@
 #include "cert_store.h"                 /* struct cert_rec */
 
 /* Give the sealer @n fresh random bytes: 0, or non-zero on failure. Set by
- * the app at start (kit/NWP true RNG on the radio; a test one in the sim). */
+ * the page (logsend_ui.c: kit_random.h, the Wi-Fi module's generator). */
 void logsend_set_random(int (*fn)(uint8_t *out, int n));
 
 /* 1 if a random source is set (so SC_SEAL can offer to seal). */

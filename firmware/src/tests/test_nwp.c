@@ -69,6 +69,51 @@ void tiDriverSpawnCallback(void)
 }
 _SlNonOsRetVal_t _SlNonOsHandleSpawnTask(void) { return 0; }
 
+/* the module's true random numbers: 4 bytes an asking, and what can go
+ * wrong at the @rnd_bad'th */
+static int rnd_asked, rnd_bad, rnd_error, rnd_short;
+
+_i16 sl_NetUtilGet(const _u16 option, const _u32 id, _u8 *values, _u16 *len)
+{
+    CHECK_EQ(option, SL_NETUTIL_TRUE_RANDOM);
+    CHECK_EQ(*len, 4);
+    rnd_asked++;
+    for (int i = 0; i < 4; i++)
+        values[i] = (_u8)(rnd_asked * 16 + i);
+    if (rnd_asked == rnd_bad) {
+        if (rnd_short)
+            *len = 2;
+        return (_i16)rnd_error;
+    }
+    return 0;
+}
+
+static void random_bytes(void)
+{
+    uint8_t b[12];
+
+    rnd_asked = 0;
+    memset(b, 0xEE, sizeof b);
+    CHECK_EQ(nwp_random(b, 8), 0);
+    CHECK_EQ(rnd_asked, 2);
+    CHECK_EQ(b[0], 0x10);
+    CHECK_EQ(b[7], 0x23);
+    CHECK_EQ(b[8], 0xEE);                       /* no byte past @n */
+    rnd_asked = 0;
+    CHECK_EQ(nwp_random(b, 6), 0);              /* not a multiple of 4 */
+    CHECK_EQ(b[5], 0x21);
+    CHECK_EQ(b[8], 0xEE);
+
+    rnd_asked = 0;                              /* an error, and a short answer: none at all */
+    rnd_bad = 2;
+    rnd_error = -100;
+    CHECK_EQ(nwp_random(b, 8), -1);
+    rnd_asked = 0;
+    rnd_error = 0;
+    rnd_short = 1;
+    CHECK_EQ(nwp_random(b, 8), -1);
+}
+
 int main(void)
 {
     /* answers at once and late (but in time): the role */
@@ -101,5 +146,6 @@ int main(void)
     rtos_ms = 0;
     CHECK_EQ(nwp_start(NWP_START_MS), -2018);
     CHECK_EQ(rtos_ms, 0);
+    random_bytes();
     return check_done("test_nwp");
 }

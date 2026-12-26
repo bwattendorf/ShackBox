@@ -18,15 +18,6 @@ static int str_eq(const char *a, const char *b)
     return 1;
 }
 
-/* copy @src up to @cap-1 bytes (stop at NUL), NUL-end */
-static void str_copy(char *dst, const char *src, int cap)
-{
-    int i;
-    for (i = 0; i < cap - 1 && src[i]; i++)
-        dst[i] = src[i];
-    dst[i] = 0;
-}
-
 /* parse a signed decimal from @p[0..n); *@out the value, returns bytes used */
 static int parse_int(const char *p, int n, int32_t *out)
 {

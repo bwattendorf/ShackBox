@@ -37,6 +37,8 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
  * those. @done gets the typed text; the caller wipes it after sealing. */
 void ui_entry_open_secret(const char *title, const char *initial, int max,
                           void (*done)(const char *text));
+/* the same with the digits' keys: a PIN */
+void ui_entry_open_secret_digits(const char *title, int max, void (*done)(const char *text));
 
 /* After ui_entry_open, for the popup just opened: @watch is called with
  * the text now and after every key, until the popup closes. What it puts

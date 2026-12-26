@@ -38,8 +38,8 @@ MENU_NOT_YET=%s: 未対応
 - **Empty text:** `KEY=` shows the English.
 - **Line ends and size:** CR LF or LF, and an optional byte-order mark. A
   line may be at most 480 bytes, and the whole file at most 256 KB.
-- **Room:** a translation may have up to 88 KB of text (`LANG_ARENA`
-  in `src/ui/lang.h`, each string's bytes plus one). The English is about
+- **Room:** a translation may have up to 112 KB of text (`LANG_ARENA`
+  in `src/ui/lang.h`, each string's bytes plus one; a cap, not memory taken). The English is about
   18 KB key by key, and Japanese runs about 1.3 to 1.8 times that.
 - **Memory:** with no file, none. With one, the radio reads it twice:
   first to count what it needs, then into heap memory of just that size,
@@ -52,7 +52,7 @@ MENU_NOT_YET=%s: 未対応
   table (`STR_N_BASE` strings, `lang_str_n` in `str_en_base.c`), a card app
   the whole one (`STR_N`, in `str_en.c`); the apps' words sort last so the
   base ids are a block at the front. `tools/lang.py gen` prints how close
-  the base table is to its limit (`LANG_ARENA / 8`, checked at build time
+  the base table is to its limit (`LANG_BASE_TABLE_MAX`, checked at build time
   in `lang.c` and by `test_lang_card`), so a new app's words see it coming.
 
 ## How to translate
@@ -267,7 +267,8 @@ is one file for both: ShackBox reads the apps' lines but shows English for
 them (their English is empty in the base table, so they are passed over,
 not counted as bad), and a card app shows them translated. This keeps
 ShackBox's loaded table small although every app's words are in the one
-file — the point of the `LANG_ARENA / 8` limit `test_lang_card` guards.
+file — the point of the limits `lang.c` (`LANG_BASE_TABLE_MAX`) and
+`test_lang_card` guard.
 `tools/test_lang.py` fails if ShackBox's own sources use a text that only
 an app has, and checks that every app key really sorts past `STR_N_BASE`.
 `en.txt` and `apps.txt` stay append-only; `gen` does the sorting, so a new

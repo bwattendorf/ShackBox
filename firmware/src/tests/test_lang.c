@@ -109,7 +109,7 @@ static void table(void)
     for (unsigned i = 0; i < STR_N; i++) {
         CHECK(lang_str(i) == lang_en(i));               /* nothing loaded: English */
         CHECK(!lang_en(i)[0] == (i == STR_NONE));       /* no other empty English */
-        CHECK(lang_en_at[i] < sizeof lang_en_pool);
+        CHECK(lang_en_off(i) < sizeof lang_en_pool);
         CHECK(key_id(lang_key_names[i], strlen(lang_key_names[i])) == (i ? (int)i : -1));
     }
     for (unsigned i = 0; i < STR_N - 1; i++)            /* no two the same */

@@ -36,7 +36,8 @@ APPS = os.path.join(REPO, "src", "ui", "lang", "apps.txt")
 
 LINE_MAX = 480          # lang.h LANG_LINE_MAX: a line's bytes, its end not counted
 KEY_MAX = 40            # lang.h LANG_KEY_MAX
-ARENA = 88 * 1024       # lang.h LANG_ARENA: the translation's text, each string's NUL counted
+ARENA = 112 * 1024      # lang.h LANG_ARENA: the translation's text, each string's NUL counted
+BASE_TABLE = 11 * 1024  # lang.h LANG_BASE_TABLE_MAX: ShackBox's own table
 EN_LINE_MAX = 300       # an English line, so a translation has room to be longer
 
 KEY = re.compile(r"[A-Z0-9_]+")
@@ -299,8 +300,8 @@ def generate(table, base_n, is_base):
             pool.append(t)
             off += len(t.encode()) + 1
         at.append(where[t])
-    if off > 0xFFFF:
-        raise ValueError("the English is over 64 KB: lang_en_at needs 32 bits")
+    if is_base and off > 0xFFFF:
+        raise ValueError("ShackBox's own English is over 64 KB: its lang_en_at needs 32 bits")
     c = ["/* The built-in English (lang.h): made by tools/lang.py gen from",
          " * ui/lang/en.txt. Do not edit; change en.txt and run it again. */",
          '#include "lang.h"', "",
@@ -308,10 +309,13 @@ def generate(table, base_n, is_base):
          "const char lang_en_pool[] ="]
     c += ["    %s \"\\0\"" % c_literal(t) for t in pool]
     c[-1] += ";"
-    c += ["", "const uint16_t lang_en_at[STR_N] = {"]
+    # 16 bits in ShackBox's own (2 bytes a string of its RAM); the whole
+    # table, a card app's, passed 64 KB of text on 2026-12-26
+    c += ["", "static const uint%d_t lang_en_at[STR_N] = {" % (16 if is_base else 32)]
     c += ["    " + ", ".join(str(a) for a in at[i:i + 12]) + "," for i in range(0, n + 1, 12)]
     hashes = [fnv1a(k) for k, _ in table]
-    c += ["};", "", "/* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */",
+    c += ["};", "uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }",
+          "", "/* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */",
           "const uint32_t lang_key_hash[STR_N - 1] = {"]
     c += ["    " + ", ".join("0x%08x" % k for k in hashes[i:i + 8]) + "," for i in range(0, n, 8)]
     c += ["};", "",
@@ -376,8 +380,8 @@ def cmd_gen(check):
 def base_room(base_n):
     """a line on how close ShackBox's own table is to its limit, so the next
     app's words see it coming (lang.h LANG_MEM(0) = STR_N_BASE * 4, the test
-    test_lang_card asks it stay under LANG_ARENA / 8)"""
-    tbl, limit = base_n * 4, ARENA // 8
+    test_lang_card asks it stay small; lang.c, under LANG_BASE_TABLE_MAX)"""
+    tbl, limit = base_n * 4, BASE_TABLE
     return ("ShackBox's table is %d of the %d bytes allowed (%d%%); room for about %d more base strings"
             % (tbl, limit, tbl * 100 // limit, (limit - tbl) // 4))
 

@@ -31,8 +31,11 @@
  * online update's page came (66 KB with it), and room for strings still to
  * come (docs/LANGUAGES.md). 63 KB until then, under 64 KB for the table's
  * 16-bit offsets; 32-bit since (2 bytes more a string, in the heap only
- * while a translation is in use). */
-#define LANG_ARENA     (88 * 1024)
+ * while a translation is in use). 112 KB since LOG SEND's screens
+ * (2026-12-26: 95 KB of Japanese). It is a cap, not a size: ShackBox keeps
+ * its own words only, a card app has the whole file in its 1 MB heap. */
+#define LANG_ARENA     (112 * 1024)
+#define LANG_BASE_TABLE_MAX (11 * 1024) /* ShackBox's own table at the most (lang.c) */
 /* the memory a translation with @text bytes of text takes: its table (an
  * offset a string) and its text; taken from the heap only when there is
  * one (app/lang_card.c), none at all with no file. The table has a slot a
@@ -64,7 +67,9 @@ static inline const char *lang_str_(unsigned id, const char *en)
 
 /* the built-in English, generated (str_en.c) */
 extern const char lang_en_pool[];
-extern const uint16_t lang_en_at[STR_N];
+/* where string @id (under STR_N) begins in it: the table's own file's, whose offsets are 16
+ * bits in ShackBox's (RAM) and 32 in the whole one, over 64 KB of text */
+uint32_t lang_en_off(unsigned id);
 extern const uint32_t lang_key_hash[STR_N - 1]; /* the keys' FNV-1a hashes, id 1 first */
 const char *lang_en(unsigned id);
 

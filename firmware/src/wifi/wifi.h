@@ -104,6 +104,26 @@ int wifi_clients(void);                 /* any task: 1 a network console or TCI 
 void wifi_off_wait(uint32_t ms);        /* switching off: the module stopped, as stock */
 void wifi_leave_wait(uint32_t ms);      /* "boot", "restart": stopped, left powered */
 
+/* @n (WIFI_RANDOM_MAX at most) bytes from the module's true random number
+ * generator into @out, for a key: asked of the Wi-Fi task and waited for,
+ * @ms at most (any task but that one, one at a time). Wi-Fi on: the running
+ * module gives them, joined or not. Wi-Fi OFF: the module is started for
+ * this alone and switched off again; it is asked for no network, no scan
+ * and no name, and what stock's settings may have told it to do at its
+ * start is stopped as the first thing (it can not be stopped sooner).
+ * A module that will not start is tried three times (start()), 40 s in
+ * all; one that is well answers in 1 to 2 s. Never anything but the
+ * module's own bytes: any other end is not 0 and @out all zeros. */
+enum {
+    WIFI_RANDOM_OK,
+    WIFI_RANDOM_NO_MODULE,              /* it did not start (or the radio goes off) */
+    WIFI_RANDOM_NO_ANSWER,              /* it gave no bytes, or too few */
+    WIFI_RANDOM_LATE                    /* nothing in @ms, or asked by two tasks */
+};
+#define WIFI_RANDOM_MAX 64
+#define WIFI_RANDOM_MS  45000
+int wifi_random(uint8_t *out, int n, uint32_t ms);
+
 /* the console's "wifi" (ui_cmd.c) */
 void wifi_say_status(void);
 

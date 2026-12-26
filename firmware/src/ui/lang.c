@@ -8,7 +8,7 @@ _Static_assert(LANG_ARENA < 0x7FFFFFFF, "at[] holds 32-bit offsets");
  * text: the same limit test_lang_card checks, caught here at build time so
  * a new app's words that would break it fail to compile (run
  * tools/lang.py gen to see how much room is left) */
-_Static_assert((uint32_t)STR_N_BASE * 4u < (uint32_t)LANG_ARENA / 8u,
+_Static_assert((uint32_t)STR_N_BASE * 4u < LANG_BASE_TABLE_MAX,
                "the base string table outgrew LANG_ARENA/8: move more pages' words to a card app "
                "(ui/lang/apps.txt) or drop unused keys; see docs/LANGUAGES.md");
 /* the translation in use, in the memory lang_begin() was given: */
@@ -18,7 +18,7 @@ static volatile int active;
 
 const char *lang_en(unsigned id)
 {
-    return id < STR_N ? lang_en_pool + lang_en_at[id] : "";
+    return id < STR_N ? lang_en_pool + lang_en_off(id) : "";
 }
 
 const char *lang_str(unsigned id)
@@ -32,7 +32,7 @@ const char *lang_str(unsigned id)
      * app) */
     if (active && id < lang_str_n && at[id])
         return text + at[id] - 1;
-    return lang_en_pool + lang_en_at[id];
+    return lang_en_pool + lang_en_off(id);
 }
 
 int lang_active(void)

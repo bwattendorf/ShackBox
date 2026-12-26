@@ -8,13 +8,20 @@
  * Nothing here parses ADIF, reaches a network, keys or tunes.
  *
  * The folder is made on demand; a read of an absent store is simply "no
- * certificates". A wipe overwrites the file with zeros (up to CS_ZCAP, which
- * covers a sealed 1024-bit key and a Cn.CRT record) and then deletes it. */
+ * certificates". A wipe overwrites the file's own sectors with zeros and then
+ * deletes it (fat_wipe.h: a fat_write() of zeros would only leave the old
+ * bytes in clusters given back).
+ *
+ * A slot is a certificate only when both files are there and Cn.SEA begins as
+ * a sealed key does (crates/tq8 seal.rs): a wipe or a replace that a power cut
+ * stopped half way (its key goes first) does not list as one whose key is
+ * gone. */
 #define LOG_TAG "certst"
 #include "cert_store.h"
 
 #include "errors.h"
 #include "fat.h"
+#include "fat_wipe.h"
 #include "lib.h"
 #include "log.h"
 #include "sd_paths.h"
@@ -36,7 +43,9 @@ static int cs_dir(int make, uint32_t *dir)
     if (make) {
         if ((r = sdp_write_dir(SDP_CONFIG, CS_DATE, 0, &cfg)))
             return r;
-        return fat_mkdir(cfg, CS_DIR, CS_DATE, 0, dir);
+        /* 8 pairs of files, "." and "..", and the one written beside an old
+         * one: more than a 512-byte cluster's 16 (fat.c makes no folder longer) */
+        return fat_mkdir_n(cfg, CS_DIR, 32, CS_DATE, 0, dir);
     }
     if ((r = sdp_new_dir(SDP_CONFIG, &cfg)) && (r = sdp_old_dir(SDP_CONFIG, &cfg)))
         return r;
@@ -55,6 +64,29 @@ static void cs_name(char *name, int slot, int which)
     format(name, 12, "C%d.%s", slot, which == CERT_WHICH_SEA ? "SEA" : "CRT");
 }
 
+/* 1: slot's Cn.SEA is there and begins as a sealed key; 0 not; -1 the card */
+static int cs_has_key(uint32_t dir, int slot)
+{
+    static uint32_t sec[512 / 4];
+    const uint8_t *b = (const uint8_t *)sec;
+    struct fat_reader rd;
+    uint32_t cl, size;
+    char name[12];
+    int r;
+
+    cs_name(name, slot, CERT_WHICH_SEA);
+    if ((r = fat_find_in(dir, name, 0, &cl, &size)) == E_NOFILE)
+        return 0;
+    if (r)
+        return -1;
+    if (size < 4 || size > CS_ZCAP)
+        return 0;
+    fat_reader_open(&rd, cl, size);
+    if (fat_read_at(&rd, 0, (uint8_t *)sec, 4))
+        return -1;
+    return b[0] == 'S' && b[1] == 'B' && b[2] == 'X' && b[3] == 'K';
+}
+
 static int cs_read_crt(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t *len)
 {
     uint32_t dir, cl, size;
@@ -71,17 +103,20 @@ static int cs_read_crt(void *ctx, int slot, uint8_t *buf, uint32_t cap, uint32_t
         return CERT_IO_NONE;
     if (r)
         return -1;
-    if (size > cap)
+    if (!size || size > cap || size > CS_ZCAP)
+        return CERT_IO_NONE;            /* not one of ours: the slot counts as free */
+    if ((r = cs_has_key(dir, slot)) <= 0)
+        return r ? -1 : CERT_IO_NONE;
+    if (fat_load(cl, size, (uint8_t *)cs_buf, sizeof cs_buf))   /* whole sectors: @buf is shorter than one */
         return -1;
-    if (fat_load(cl, size, buf, cap))
-        return -1;
+    memcpy(buf, cs_buf, size);
     *len = size;
     return CERT_IO_OK;
 }
 
 static int cs_wipe(void *ctx, int slot, int which)
 {
-    uint32_t dir, cl, size, z;
+    uint32_t dir;
     char name[12];
     int r;
 
@@ -90,25 +125,18 @@ static int cs_wipe(void *ctx, int slot, int which)
         return 0;                       /* nothing there to wipe */
     if (r)
         return -1;
+    /* its own sectors zeros, then deleted (B5.5/B5.7). A card may keep old
+     * data in places a program cannot reach; the file's own passphrase is
+     * the real guard. */
     cs_name(name, slot, which);
-    if ((r = fat_find_in(dir, name, 0, &cl, &size)) == E_NOFILE)
-        return 0;                       /* already gone */
-    if (r)
-        return -1;
-    /* zeros over the bytes we can reach, then delete (B5.5/B5.7). A card may
-     * keep old data in places a program cannot reach; the file's own
-     * passphrase is the real guard. */
-    z = size < CS_ZCAP ? size : CS_ZCAP;
-    memset(cs_buf, 0, z);
-    if (z && (r = fat_done(fat_write(dir, name, (const uint8_t *)cs_buf, z, CS_DATE, 0))))
-        return -1;
-    r = fat_done(fat_delete(dir, name));
+    r = fat_wipe(dir, name);
     return (r == 0 || r == E_NOFILE) ? 0 : -1;
 }
 
 static int cs_put(void *ctx, int slot, int which, const uint8_t *buf, uint32_t len)
 {
-    uint32_t dir;
+    static uint8_t cs_back[CS_ZCAP] __attribute__((aligned(4)));
+    uint32_t dir, cl, size;
     char name[12];
     int r;
 
@@ -118,8 +146,17 @@ static int cs_put(void *ctx, int slot, int which, const uint8_t *buf, uint32_t l
     if ((r = cs_dir(1, &dir)))
         return -1;
     cs_name(name, slot, which);
-    memcpy(cs_buf, buf, len);       /* into the aligned scratch for fat_write */
+    /* what a power cut left of an older one there: gone first, not only
+     * given back */
+    if ((r = fat_wipe(dir, name)) && r != E_NOFILE && r != E_TOOBIG)
+        return -1;                      /* (E_TOOBIG: a file of that name, but none of ours) */
+    memcpy(cs_buf, buf, len);           /* into the aligned scratch for fat_write */
     if (fat_done(fat_write(dir, name, (const uint8_t *)cs_buf, len, CS_DATE, 0)))
+        return -1;
+    /* read back: cert_store_add() wipes the certificate this one replaces
+     * next, and itself reads only the Cn.CRT again */
+    if (fat_find_in(dir, name, 0, &cl, &size) || size != len ||
+        fat_load(cl, size, cs_back, sizeof cs_back) || memcmp(cs_back, buf, len))
         return -1;
     return 0;
 }

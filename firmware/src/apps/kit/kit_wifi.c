@@ -1,5 +1,6 @@
 /* Wi-Fi in a card app: see kit_wifi.h */
 #include "kit_wifi.h"
+#include "kit_random.h"
 #include "kit_status.h"
 #include "netcon.h"
 #include "remote.h"
@@ -32,6 +33,17 @@ void kit_wifi_leave(void)
 void kit_wifi_off(void)
 {
     wifi_off_wait(3000);
+}
+
+/* kit_random.h's one source on the radio */
+int kit_random_source(uint8_t *out, int n, uint32_t ms)
+{
+    switch (wifi_random(out, n, ms)) {
+    case WIFI_RANDOM_OK:        return KIT_RANDOM_OK;
+    case WIFI_RANDOM_NO_MODULE: return KIT_RANDOM_NO_MODULE;
+    case WIFI_RANDOM_LATE:      return KIT_RANDOM_LATE;
+    default:                    return KIT_RANDOM_NO_ANSWER;
+    }
 }
 
 void kit_net_get(struct kit_net *out)
