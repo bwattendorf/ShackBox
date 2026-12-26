@@ -380,7 +380,13 @@ struct settings {
      * (its login's RPTC, rounded to 0.0001 degree), when the GPS has a fix;
      * anything else, the default and every older file: none (0, 0) */
     uint8_t hsx_pos;
-    uint8_t pad614[2];                  /* to the struct's 4-byte end: saved as 0 */
+    /* 614: exactly HSX_RF_AUTO (0x5A): the hotspot finds the handheld's RF
+     * mode by itself (SETUP > RF > RF MODE: AUTO), stepping the one
+     * receiver through the enabled modes between calls (app/hs_auto.c).
+     * Anything else, the default and every older file: FIXED (the operator
+     * sets the RF mode by hand, as the hotspot has always worked). */
+    uint8_t hsx_rf_auto;
+    uint8_t pad615;                     /* to the struct's 4-byte end: saved as 0 */
     /* SET > Voice Modes (app/voice_set.h, docs/SETTINGS_VOICE.md), bytes
      * 616..634 (450..468 on cloud/settings-voice, with named padding
      * 400..449 there; renumbered past the hotspot's bytes in int16,
@@ -714,6 +720,7 @@ static inline int settings_hw_wdt_on(const struct settings *s)
  * branch's byte and no older file (hs-transcode's own had 1 at 864) can
  * turn on a path that puts transcoded calls on the air */
 #define HSX_XCODE_ON 0x5A
+#define HSX_RF_AUTO 0x5A                /* hsx_rf_auto: AUTO; else FIXED */
 #define HSX_TG_PRIVATE 0x80000000u      /* older firmware reads it as out of range: none */
 static inline uint32_t settings_hsx_tg_id(const struct settings *s)
 {
@@ -726,6 +733,10 @@ static inline int settings_hsx_tg_private(const struct settings *s)
 static inline int settings_hsx_xcode_on(const struct settings *s)
 {
     return s->hsx_xcode == HSX_XCODE_ON;
+}
+static inline int settings_hsx_rf_auto(const struct settings *s)
+{
+    return s->hsx_rf_auto == HSX_RF_AUTO;
 }
 
 /* byte 933 (lang_card): the card's language chosen, exactly this value */

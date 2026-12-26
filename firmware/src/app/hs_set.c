@@ -187,6 +187,7 @@ void hs_set_cfg(const struct settings *s, int on, int unlocked, struct hs_cfg *c
     c->rf_tx_mode = (uint8_t)hs_set_tx_mode(s);
     c->tx_unlocked = unlocked == 1;
     c->xcode = settings_hsx_xcode_on(s);
+    c->rf_auto = (uint8_t)settings_hsx_rf_auto(s);
 }
 
 void hs_set_next(struct settings *s, int f)

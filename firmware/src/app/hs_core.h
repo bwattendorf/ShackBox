@@ -65,6 +65,7 @@ struct hs_cfg {
     uint8_t rf_tx_mode;                 /* HSM_*: the mode they go on the air in */
     uint8_t tx_unlocked;                /* 1: the bench lock is open (hotspot_tx.h) */
     uint8_t xcode;                      /* 1: other-codec pairs transcoded (hs_xcode.h); else refused */
+    uint8_t rf_auto;                    /* 1: the RF mode is found automatically (hs_auto.h); else FIXED */
 };
 
 enum hs_how { HSR_NONE, HSR_SAME, HSR_REFRAME, HSR_TRANSCODE };
