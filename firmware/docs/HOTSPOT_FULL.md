@@ -56,13 +56,13 @@ NOT TRIED ON A RADIO. Everything here is tested on the PC only.
    - P25 (IMBE), D-STAR to AMBE+2 nets, M17 to others: refused (`HSW_CODEC`).
    An RF call is not a transmission on the air: no tx_guard here.
 3. **Network -> RF** (`app/hs_air.c`): a network call put on the air to
-   the handheld ONLY by `radio_tx_ask(s, TXG_SRC_HOTSPOT)`, so radio.c's
+   the handheld ONLY by `radio_tx_ask_at(s, TXG_SRC_HOTSPOT, hz, mode)`, so radio.c's
    tx_guard decides at key-up (Transmit ON, Max TX Power cap, band plan and
    the cellular block, region, SWR trip, watchdog, TOT) and every limit of
    the source holds (2 min a call, 60 an hour, 10 calls in a row with no
    RF call heard). Before asking, the hotspot itself refuses when: the
-   bench lock is shut (`GEN_TX_BENCH_HOTSPOT 0` and no `hotspot unlock` on
-   the USB console), RF TX off, Transmit OFF, the radio not in the TX MODE
+   lock is shut (open at power-on since 2026-12-25; `hotspot lock` on the
+   console shuts it until the next start), RF TX off, Transmit OFF, the radio not in the TX MODE
    or not on FREQ, an RF call being received or the RF side's hang time
    (half duplex), Network Terminal talking. While keyed it lets go at the
    network call's end, at Transmit OFF (radio.c also cuts at once), at the

@@ -1561,7 +1561,8 @@ duplex: one call at a time.
   over Wi-Fi (type its SERVER and PORT, and for NXDN a TG; no server list
   is shipped) and HEARD/RECENT show who is talking.
   - **P25 has sound**, from the reflector to the speaker, and to a P25
-    handheld when RF TX is on. Encrypted calls are shown but never played.
+    handheld when RF TX is on. A call is heard only once it has said that
+    it is not encrypted; encrypted calls are shown but never played.
     A handheld's call is **not sent to a P25 reflector** yet: some bytes
     of those packets are not explained anywhere, so it says "not proven on
     this network yet". The sound is checked on the computer, not yet with
@@ -1632,6 +1633,14 @@ yet.** One DMR network at a time, or up to three with NETWORKS.
 - Several networks: give each server its own `DMR_PASSWORD@server=` line
   (see [Network Terminal mode](#network-terminal-mode)).
 - Follow each network's own rules for hotspots.
+
+- **Encrypted DMR is not detected.** ShackBox does not look at a DMR call's
+  privacy bit: an encrypted call is relayed and played as it is, and sounds
+  like noise. This goes for calls from the network, and for your handheld's
+  calls to it. Do not use encryption on a handheld that talks to the
+  hotspot: amateur rules in most countries forbid it.
+- A network's call is ended after 4 minutes, so that one that never stops
+  does not hold the channel.
 
 ##### Parrot: hear yourself first
 
@@ -3256,9 +3265,11 @@ has its own locks:
 - **More than one DMR network:** give each server its own line,
   `DMR_PASSWORD@master.example.net=...`, with the server's name exactly as
   in SETUP. A line without a server, and the password typed in SETUP, are
-  sent only to the server they were first used with. Change SERVER and the
+  sent only to the first server (name and port) they were sent to. Make sure
+  SERVER is right before you turn LINK on. Change SERVER and the
   page says "no password for this server": type PASSWORD again, or add that
-  server's line. Nothing changes for one server.
+  server's line. Nothing changes for one server. A password has 4 to 23
+  characters.
 - **Private calls and parrots:** in SETUP's TG, or a saved NET VOICE room,
   add a P to the number for a private call: `9990P`. Some networks' parrot
   (it plays your call back) wants a private call, some a talk group call

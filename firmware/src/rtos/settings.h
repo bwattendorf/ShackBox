@@ -661,7 +661,7 @@ struct settings {
     int32_t rtc_off;
     uint32_t rtc_off_at;
     /* 912..920 which server the hotspot's DMR passwords are for
-     * (app/hs_pass.h): fingerprints (of its name, not of a password) of the
+     * (app/hs_pass.h): fingerprints (of its name and port, not of a password) of the
      * typed one's 912 and HOTSPOT.TXT's DMR_PASSWORD='s 916, 0 not bound
      * yet; and the network SERVER was set for 920, 0 not known. All 0 in
      * every older file: its passwords stay its present server's */

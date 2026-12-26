@@ -403,14 +403,19 @@ SETUP's third page, LINKS: RF MODE (FIXED, or AUTO: the hotspot finds the
 handheld's mode) and NETWORKS (1 to 3 at once; the second and third are
 HOTSPOT.TXT's `NET2=` and `NET3=` lines). Off by default: docs/HOTSPOT_AUTO.md.
 
-## TRANSMIT LOCKED
+## Transmit
 
-`src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 0`. A network call is never
-put on the air (hs_route_net gives HSW_TX_LOCKED; test_hs_core checks the
-constant) unless the USB console's `hotspot unlock` opened it (until
-restart, never saved; `hotspot lock` shuts it, and a call on the air
-ends). Unlocked, app/hs_air.c asks `radio_tx_ask(s, TXG_SRC_HOTSPOT)`
-and tx_guard decides at key-up: automatic, 2 min a call, 10 calls in a
+`src/app/hotspot_tx.h`: `GEN_TX_BENCH_HOTSPOT 1`, the owner's decision of
+2026-12-25: the hotspot's own lock is open at power-on. A network call
+still goes on the air only with SET > Function > Transmit ON (OFF at every
+power-on) and RF TX ON. The console's `hotspot lock` shuts the lock until
+the next start (a call on the air ends, hs_route_net gives HSW_TX_LOCKED),
+`hotspot unlock` (USB only) opens it. app/hs_air.c asks
+`radio_tx_ask_at(s, TXG_SRC_HOTSPOT, hz, mode)` with the frequency and mode
+it checked: radio.c drops the request if the radio is anywhere else at the
+moment of keying (drivers/tx_ask.h). The hotspot never replaces another's
+waiting request, asks its stop at every poll until the transmitter is off,
+and never stops another's transmission. tx_guard decides at key-up: automatic, 2 min a call, 10 calls in a
 row with nobody heard on RF, 60 an hour (docs/TX_WATCHDOG.md). Bruce
 (2026-12-18): after the bench check it may key unattended with those
 limits; with the lock open and RF TX on, tx_guard's operator-idle stop

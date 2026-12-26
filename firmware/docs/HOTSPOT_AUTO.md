@@ -136,13 +136,20 @@ the page, the log and the console's `hotspot` say why.
 ### Which server a password goes to
 
 A DMR login sends a salted hash of the password, which its receiver could
-try passwords against. So each goes only to its own server
+try passwords against. So each goes only to its own server, the host and
+the port both
 (`app/hs_pass.c`, `tests/test_hs_pass.c`):
 
 - `DMR_PASSWORD@server=` is that server's, on any network.
 - `DMR_PASSWORD=` without a server, and the PASSWORD typed in SETUP, are
   for network 1, and for one server: the one it was typed for, or (the
-  line) the first DMR server the radio logged in to with it.
+  line) the **first DMR server it is sent to**. It is that server's before
+  the packet leaves, whether the server then takes it or not: so with a
+  wrong SERVER at first, use a `DMR_PASSWORD@server=` line, or type
+  PASSWORD, once SERVER is right. The console's log says "login not sent"
+  if it could not be kept for one server.
+- A password has 4 to 23 characters. A shorter one is not used ("password
+  under 4 characters"): the log could not hide it.
 - **An old settings file or HOTSPOT.TXT works as it is**: they belong to
   the server that file already has.
 - **SERVER changed** (SETUP, LIST or a NET VOICE room): neither goes to the
@@ -157,20 +164,29 @@ try passwords against. So each goes only to its own server
 
 1. DMR with a talk group: the DMR network whose TG it is, else the one whose
    PREFIX it begins with. A private call: only a network whose TG is that ID.
+   A talk group or prefix of a network that is **not linked** goes nowhere:
+   the page says "NET2 has this TG, not linked". It is not sent to network 1
+   as a talk group there. A private call to an ID that is nobody's TG goes on
+   to the next rules.
 2. The first network of the handheld's own mode.
 3. The DEFAULT network, converted if XCODE is on and the codecs differ.
 
 **One call at a time.** Whoever is first has the channel for the call and
 the hang time. Every other call, from the handheld or another network, is
 turned away to its end: never kept for later, never begun in its middle.
-Nothing goes from one network to another.
+Nothing goes from one network to another. A network's call has the channel
+for 4 minutes at most, with one network too: then it is ended and the rest
+of it ignored until it stops, so a stream that never ends shuts nobody out.
 
 **P25 and NXDN reflectors among them.** A P25 reflector's call is a call as
-any other: heard, and it has the channel. An encrypted one is shown as
-encrypted, never played or sent on RF, and holds up nobody (one joined in
-its middle waits up to 0.36 s, until a frame says whether it is). When it is
-found out only after it began (the frames that say so were lost), it stops
-there and lets the channel go after the hang time. NXDN's is shown without sound and
+any other, but it is heard, sent on RF or converted only once it has said
+that it is **clear**: its algorithm record, one frame in 18 (0.36 s), says
+0x80. The service options alone are not enough. From its start nothing is
+lost: the frames before are kept and played then. One that has not said it
+by its end, or not yet, is only shown, and holds up nobody; so a call under
+0.3 s is not heard. One that says it is encrypted is shown so and never
+played. One that says so only later stops there: what is still in the
+buffers, also on its way to RF, is thrown away. NXDN's is shown without sound and
 holds up nobody. Sending to a P25 reflector is off until it is proven
 (docs/HOTSPOT.md), and there is nothing to send to an NXDN one with: until
 then a P25 or NXDN handheld's call goes on as if that network were not
@@ -180,7 +196,7 @@ the DEFAULT takes no calls, and the page says why.
 **What cannot be together** (refused, with the reason): two D-STAR links
 (DExtra answers go to one port), two P25 or two NXDN links (the library has
 one session of each), two DEFAULTs, the same TG twice, the same server and
-port twice. Network Terminal talks to network 1 only.
+port twice (no port is the network's usual one). Network Terminal talks to network 1 only.
 
 **Sockets.** The Wi-Fi chip has 16 sockets in all (`SL_MAX_SOCKETS`). A
 network takes one. The rest can use 18 at the very worst (web server 1 + 8,

@@ -1,4 +1,5 @@
 /* A ShackBox page as an app: see kit_page.h */
+#include <string.h>
 #include "FreeRTOS.h"
 #include "task.h"
 #include "app_kit.h"

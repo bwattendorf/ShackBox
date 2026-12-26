@@ -113,7 +113,8 @@ The DMR network password: `\SHACKBOX\CONFIG\HOTSPOT.TXT`, a line
 it takes the place of the one typed in DV GW SETUP when present.
 `DMR_PASSWORD@host=...` is that server's alone (nt_core.h `nt_pass_for`): its
 own line first; the one without a server, and SETUP's, belong to one server
-(`app/hs_pass.c`, docs/HOTSPOT_AUTO.md) and go to no other; a line that
+(`app/hs_pass.c`, docs/HOTSPOT_AUTO.md: the first they are sent to, host
+and port) and go to no other; a line that
 cannot be taken means no login there, never another server's password. Masked on
 the screen (stars), registered with `log_secret(LOG_SECRET_HOTSPOT)`, never
 logged, never on the console or the web page. The Homebrew protocol is UDP
