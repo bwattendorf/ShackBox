@@ -1491,6 +1491,7 @@ test:
 	rt test_c_math python3 ../tools/c_math.py --self-test; \
 	rt test_audio_rate python3 ../tools/test_audio_rate.py; \
 	rt test_apps_page python3 ../tools/test_apps_page.py; \
+	rt test_fake_tq8_guard python3 ../tools/test_fake_tq8_guard.py; \
 	rt test_fdv_heap python3 ../tools/test_fdv_heap.py; \
 	rt test_fdv_text_readers python3 ../tools/test_fdv_text_readers.py; \
 	rt test_wifi_settings_wipe python3 ../tools/test_wifi_settings_wipe.py; \
