@@ -56,8 +56,9 @@ int sbx_tq8_file_kind(const uint8_t *p, int len)
     return SBX_TQ8_KIND_UNKNOWN;
 }
 
-int sbx_tq8_p12_password_state(const uint8_t *p, int len)
+int sbx_tq8_p12_password_state(const uint8_t *p, int len, sbx_tq8_go go, void *ctx)
 {
+    (void)go, (void)ctx;
     if (!p || len < 0)
         return -1;
     if (tagged(p, len, "SBXFAKEP12NOPASS"))
@@ -66,11 +67,12 @@ int sbx_tq8_p12_password_state(const uint8_t *p, int len)
 }
 
 int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int pass_len,
-                     sbx_tq8_cert_info *out)
+                     sbx_tq8_cert_info *out, sbx_tq8_go go, void *ctx)
 {
     const char *cn = "ARRL Logbook of the World";
     unsigned i;
 
+    (void)go, (void)ctx;
     if (!p12 || p12_len < 0 || !out)
         return -1;
     if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
@@ -98,12 +100,14 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len, const uint8_t *pass, int p
  * sender needs the DER for the .tq8 tCERT record (B4.2); here it is a short
  * fixed blob so the LOAD flow can store a Cn.DER and the screens can walk. */
 int sbx_tq8_p12_cert_der(const uint8_t *p12, int p12_len, const uint8_t *pass,
-                         int pass_len, uint8_t *out, int out_cap)
+                         int pass_len, uint8_t *out, int out_cap, sbx_tq8_go go, void *ctx)
 {
     static const uint8_t der[] = {
         0x30, 0x82, 0x00, 0x10, 'S', 'B', 'X', 'F', 'A', 'K', 'E', 'C',
         'E', 'R', 'T', 0x00
     };
+
+    (void)go, (void)ctx;
     if (!p12 || p12_len < 0 || !out || out_cap < 0)
         return -1;
     if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
@@ -146,10 +150,11 @@ int sbx_tq8_p12_seal(const uint8_t *p12, int p12_len,
                      const uint8_t *file_pass, int file_pass_len,
                      const uint8_t *seal_pass, int seal_pass_len,
                      uint32_t rounds, const uint8_t *salt, const uint8_t *iv,
-                     uint8_t *out, int out_cap)
+                     uint8_t *out, int out_cap, sbx_tq8_go go, void *ctx)
 {
     static const uint8_t fake_key[128] = { 0x30, 0x82 };    /* a stand-in key DER */
 
+    (void)go, (void)ctx;
     (void)file_pass; (void)file_pass_len; (void)seal_pass; (void)seal_pass_len;
     (void)rounds; (void)salt; (void)iv;
     if (sbx_tq8_file_kind(p12, p12_len) != SBX_TQ8_KIND_P12)
@@ -158,10 +163,11 @@ int sbx_tq8_p12_seal(const uint8_t *p12, int p12_len,
 }
 
 int sbx_tq8_open_seal(const uint8_t *sealed, int sealed_len, const uint8_t *pass, int pass_len,
-                      uint8_t *out, int out_cap)
+                      uint8_t *out, int out_cap, sbx_tq8_go go, void *ctx)
 {
     int n;
 
+    (void)go, (void)ctx;
     (void)pass; (void)pass_len;
     if (!sealed || sealed_len < 8 || memcmp(sealed, "SBXKSIM\0", 8) != 0)
         return -21;

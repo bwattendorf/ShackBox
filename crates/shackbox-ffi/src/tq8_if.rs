@@ -18,6 +18,15 @@ use alloc::boxed::Box;
 use core::ffi::c_int;
 use tq8::secret::Secret;
 
+/// Asked by the long sums (a password's rounds), some thirty times a second
+/// on the radio: 0 ends them (-18). It is called with the caller's `ctx`; what
+/// it is told besides is of no use here (0). May be null.
+pub type SbxTq8Go = Option<extern "C" fn(ctx: *mut core::ffi::c_void, done: c_int) -> c_int>;
+
+fn goes_on(go: SbxTq8Go, ctx: *mut core::ffi::c_void) -> bool {
+    go.map_or(true, |f| f(ctx, 0) != 0)
+}
+
 /// File-kind codes from [`sbx_tq8_file_kind`].
 pub const SBX_TQ8_KIND_P12: c_int = 0;
 pub const SBX_TQ8_KIND_TQ6: c_int = 1;
@@ -64,11 +73,16 @@ pub unsafe extern "C" fn sbx_tq8_file_kind(ptr: *const u8, len: c_int) -> c_int 
 /// # Safety
 /// `ptr` points to `len` readable bytes.
 #[no_mangle]
-pub unsafe extern "C" fn sbx_tq8_p12_password_state(ptr: *const u8, len: c_int) -> c_int {
+pub unsafe extern "C" fn sbx_tq8_p12_password_state(
+    ptr: *const u8,
+    len: c_int,
+    go: SbxTq8Go,
+    ctx: *mut core::ffi::c_void,
+) -> c_int {
     let Some(b) = slice(ptr, len) else {
         return -1;
     };
-    match tq8::p12::classify(b) {
+    match tq8::p12::classify_while(b, &|| goes_on(go, ctx)) {
         Ok(tq8::p12::PwState::NeedPassword) => SBX_TQ8_PW_NEEDED,
         Ok(tq8::p12::PwState::NoPassword) => SBX_TQ8_PW_NONE,
         Err(e) => e.code(),
@@ -100,6 +114,10 @@ pub struct SbxTq8CertInfo {
     pub qso_to_y: u16,
     pub qso_to_m: u8,
     pub qso_to_d: u8,
+    // the issuer's organisation: the ARRL stands in it (its common name is
+    // the authority's own name)
+    pub issuer_org: [u8; 64],
+    pub issuer_org_len: u32,
 }
 
 /// Open a `.p12` with `pass` and fill `out` with the certificate's public
@@ -115,6 +133,8 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
     pass: *const u8,
     pass_len: c_int,
     out: *mut SbxTq8CertInfo,
+    go: SbxTq8Go,
+    ctx: *mut core::ffi::c_void,
 ) -> c_int {
     let (Some(p), Some(pw)) = (slice(p12, p12_len), slice(pass, pass_len)) else {
         return -1;
@@ -123,7 +143,7 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
         return -1;
     }
     let mut scratch = Box::new(tq8::p12::Scratch::new());
-    let opened = match tq8::p12::open(p, pw, &mut scratch) {
+    let opened = match tq8::p12::open_while(p, pw, &mut scratch, &|| goes_on(go, ctx)) {
         Ok(o) => o,
         Err(e) => return e.code(),
     };
@@ -153,13 +173,19 @@ pub unsafe extern "C" fn sbx_tq8_p12_info(
         qso_to_y: info.qso_not_after.map(|d| d.y).unwrap_or(0),
         qso_to_m: info.qso_not_after.map(|d| d.m).unwrap_or(0),
         qso_to_d: info.qso_not_after.map(|d| d.d).unwrap_or(0),
+        issuer_org: [0; 64],
+        issuer_org_len: 0,
     };
-    {
-        let n = info.issuer_cn.len().min(63); // leave room for a NUL in C
-        if let (Some(dst), Some(src)) = (o.issuer.get_mut(..n), info.issuer_cn.get(..n)) {
+    // leave room for a NUL in C
+    for (to, len, from) in [
+        (&mut o.issuer, &mut o.issuer_len, info.issuer_cn),
+        (&mut o.issuer_org, &mut o.issuer_org_len, info.issuer_o),
+    ] {
+        let n = from.len().min(63);
+        if let (Some(dst), Some(src)) = (to.get_mut(..n), from.get(..n)) {
             dst.copy_from_slice(src);
         }
-        o.issuer_len = n as u32;
+        *len = n as u32;
     }
     if let Some(call) = info.call {
         let n = call.len().min(16);
@@ -193,6 +219,8 @@ pub unsafe extern "C" fn sbx_tq8_p12_cert_der(
     pass_len: c_int,
     out: *mut u8,
     out_cap: c_int,
+    go: SbxTq8Go,
+    ctx: *mut core::ffi::c_void,
 ) -> c_int {
     let (Some(p), Some(pw)) = (slice(p12, p12_len), slice(pass, pass_len)) else {
         return -1;
@@ -201,7 +229,7 @@ pub unsafe extern "C" fn sbx_tq8_p12_cert_der(
         return -1;
     }
     let mut scratch = Box::new(tq8::p12::Scratch::new());
-    let opened = match tq8::p12::open(p, pw, &mut scratch) {
+    let opened = match tq8::p12::open_while(p, pw, &mut scratch, &|| goes_on(go, ctx)) {
         Ok(o) => o,
         Err(e) => return e.code(),
     };
@@ -286,6 +314,8 @@ pub unsafe extern "C" fn sbx_tq8_p12_seal(
     iv: *const u8,
     out: *mut u8,
     out_cap: c_int,
+    go: SbxTq8Go,
+    ctx: *mut core::ffi::c_void,
 ) -> c_int {
     let (Some(p), Some(fpw), Some(spw)) = (
         slice(p12, p12_len),
@@ -304,7 +334,7 @@ pub unsafe extern "C" fn sbx_tq8_p12_seal(
     let obuf = unsafe { core::slice::from_raw_parts_mut(out, out_cap as usize) };
 
     let mut scratch = Box::new(tq8::p12::Scratch::new());
-    let opened = match tq8::p12::open(p, fpw, &mut scratch) {
+    let opened = match tq8::p12::open_while(p, fpw, &mut scratch, &|| goes_on(go, ctx)) {
         Ok(o) => o,
         Err(e) => {
             scratch.wipe();
@@ -312,7 +342,15 @@ pub unsafe extern "C" fn sbx_tq8_p12_seal(
         }
     };
     let (secret, _) = Secret::<128>::from_bytes(spw);
-    let r = match tq8::seal::seal(opened.key_der, &secret, rounds, &salt, &iv, obuf) {
+    let r = match tq8::seal::seal_while(
+        opened.key_der,
+        &secret,
+        rounds,
+        &salt,
+        &iv,
+        obuf,
+        &|| goes_on(go, ctx),
+    ) {
         Ok(n) => n as c_int,
         Err(e) => e.code(),
     };
@@ -333,6 +371,8 @@ pub unsafe extern "C" fn sbx_tq8_open_seal(
     pass_len: c_int,
     out: *mut u8,
     out_cap: c_int,
+    go: SbxTq8Go,
+    ctx: *mut core::ffi::c_void,
 ) -> c_int {
     let (Some(sl), Some(pw)) = (slice(sealed, sealed_len), slice(pass, pass_len)) else {
         return -1;
@@ -343,7 +383,7 @@ pub unsafe extern "C" fn sbx_tq8_open_seal(
     // SAFETY: `out` has `out_cap` writable bytes.
     let obuf = unsafe { core::slice::from_raw_parts_mut(out, out_cap as usize) };
     let (secret, _) = Secret::<128>::from_bytes(pw);
-    match tq8::seal::open(sl, &secret, obuf) {
+    match tq8::seal::open_while(sl, &secret, obuf, &|| goes_on(go, ctx)) {
         Ok(n) => n as c_int,
         Err(e) => e.code(),
     }
@@ -472,7 +512,7 @@ pub unsafe extern "C" fn sbx_tq8_build_lotw(
     out: *mut u8,
     out_cap: c_int,
     out_len: *mut c_int,
-    go: Option<extern "C" fn(ctx: *mut core::ffi::c_void, done: c_int) -> c_int>,
+    go: SbxTq8Go,
     ctx: *mut core::ffi::c_void,
 ) -> c_int {
     let (Some(key), Some(cert), Some(id)) = (
@@ -754,7 +794,7 @@ mod send_tests {
             sbx_tq8_p12_cert_der(
                 P12.as_ptr(), P12.len() as c_int,
                 PASS.as_ptr(), PASS.len() as c_int,
-                out.as_mut_ptr(), out.len() as c_int,
+                out.as_mut_ptr(), out.len() as c_int, None, core::ptr::null_mut(),
             )
         };
         assert!(n > 0);
@@ -764,10 +804,61 @@ mod send_tests {
             sbx_tq8_p12_cert_der(
                 P12.as_ptr(), P12.len() as c_int,
                 b"wrong".as_ptr(), 5,
-                out.as_mut_ptr(), out.len() as c_int,
+                out.as_mut_ptr(), out.len() as c_int, None, core::ptr::null_mut(),
             )
         };
         assert!(bad < 0);
+    }
+
+    /// The issuer's organisation and name, and the caller's STOP, through
+    /// the C interface.
+    #[test]
+    fn issuer_and_stop_ffi() {
+        const FORM: &[u8] = include_bytes!("../../../tools/shackbox-tq8/testdata/q1abc_form.p12");
+        extern "C" fn stop(ctx: *mut core::ffi::c_void, _: c_int) -> c_int {
+            let asked = unsafe { &mut *(ctx as *mut c_int) };
+            *asked += 1;
+            0
+        }
+        let mut info = core::mem::MaybeUninit::<SbxTq8CertInfo>::uninit();
+        let mut asked: c_int = 0;
+        let r = unsafe {
+            sbx_tq8_p12_info(
+                FORM.as_ptr(), FORM.len() as c_int, PASS.as_ptr(), PASS.len() as c_int,
+                info.as_mut_ptr(), None, core::ptr::null_mut(),
+            )
+        };
+        assert_eq!(r, 0);
+        let i = unsafe { info.assume_init() };
+        assert_eq!(&i.issuer_org[..i.issuer_org_len as usize], b"American Radio Relay League");
+        assert_eq!(&i.issuer[..i.issuer_len as usize], b"Made up by ShackBox, of no authority");
+        let ctx = &mut asked as *mut c_int as *mut core::ffi::c_void;
+        let mut out = vec![0u8; 4096];
+        let mut info = core::mem::MaybeUninit::<SbxTq8CertInfo>::uninit();
+        let (salt, iv) = ([1u8; 16], [2u8; 16]);
+        let (p, pl, w, wl) = (FORM.as_ptr(), FORM.len() as c_int, PASS.as_ptr(), PASS.len() as c_int);
+        let (o, ol) = (out.as_mut_ptr(), out.len() as c_int);
+        let mut sealed = vec![0u8; 4096];
+        let n = unsafe {
+            sbx_tq8_p12_seal(
+                p, pl, w, wl, w, wl, 50_000, salt.as_ptr(), iv.as_ptr(), sealed.as_mut_ptr(), 4096,
+                None, core::ptr::null_mut(),
+            )
+        };
+        assert!(n > 0);
+        for r in unsafe {
+            [
+                sbx_tq8_p12_password_state(p, pl, Some(stop), ctx),
+                sbx_tq8_p12_info(p, pl, w, wl, info.as_mut_ptr(), Some(stop), ctx),
+                sbx_tq8_p12_cert_der(p, pl, w, wl, o, ol, Some(stop), ctx),
+                sbx_tq8_p12_seal(p, pl, w, wl, w, wl, 50_000, salt.as_ptr(), iv.as_ptr(), o, ol, Some(stop), ctx),
+                sbx_tq8_open_seal(sealed.as_ptr(), n, w, wl, o, ol, Some(stop), ctx),
+            ]
+        } {
+            assert_eq!(r, -18);
+        }
+        assert_eq!(asked, 5);
+        assert!(out.iter().all(|&b| b == 0));
     }
 
     #[test]

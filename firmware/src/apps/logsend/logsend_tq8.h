@@ -19,6 +19,9 @@
 /* Give the sealer @n fresh random bytes: 0, or non-zero on failure. Set by
  * the page (logsend_ui.c: kit_random.h, the Wi-Fi module's generator). */
 void logsend_set_random(int (*fn)(uint8_t *out, int n));
+/* asked during the long sums of all below: 0 (nobody wants the result any
+ * more) ends them at once, with SBX_TQ8_STOPPED */
+void logsend_set_go(int (*go)(void *ctx, int done));
 
 /* 1 if a random source is set (so SC_SEAL can offer to seal). */
 int logsend_have_random(void);

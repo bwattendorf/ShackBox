@@ -564,6 +564,27 @@ static void every_way_out(void)
     }
 }
 
+static uint32_t test_file(const char *name, uint8_t *to, uint32_t size);
+
+/* nobody waits any more: the sums of the file's password end at once */
+static void given_up_reading(void)
+{
+    CHECK_EQ(u.sc, SC_LIST);
+    touch(T(KEY_LOAD_NEW));
+    touch(T(KEY_CARD));
+    touch("Q0XYZ.P12");
+    hold = 1;
+    type(file_pass, 1);
+    CHECK_EQ(u.sc, SC_WORK);
+    u.cancel = 1;
+    worker();
+    CHECK_EQ(u.job_r, SBX_TQ8_STOPPED);
+    hold = 0;
+    turn();
+    check_gone(5100);
+    CHECK(!stub_shows("291"));
+}
+
 static void wrong_ones(void)
 {
     /* a wrong password: said, that one wiped, asked again */
@@ -692,8 +713,8 @@ static void sealed_and_deleted(void)
     CHECK_EQ(fat_find_in(tq8, "C0.SEA", 0, &cl, &size), 0);
     CHECK(size && size <= sizeof sea);
     CHECK_EQ(fat_load(cl, size, sea, sizeof sea), 0);
-    CHECK(sbx_tq8_open_seal(sea, (int)size, (const uint8_t *)phrase, sizeof phrase - 1, key_der, sizeof key_der) < 0);
-    n = sbx_tq8_open_seal(sea, (int)size, (const uint8_t *)file_pass, sizeof file_pass - 1, key_der, sizeof key_der);
+    CHECK(sbx_tq8_open_seal(sea, (int)size, (const uint8_t *)phrase, sizeof phrase - 1, key_der, sizeof key_der, 0, 0) < 0);
+    n = sbx_tq8_open_seal(sea, (int)size, (const uint8_t *)file_pass, sizeof file_pass - 1, key_der, sizeof key_der, 0, 0);
     CHECK(n > 500);
     /* past the modulus: that is no secret, and in C0.DER */
     for (int i = 176; i + 16 <= n; i += 16)
@@ -911,7 +932,7 @@ static void find_key(void)
     uint32_t n;
 
     CHECK_EQ(cert_store_card_key(0, k, 2048, &n), 0);
-    CHECK(sbx_tq8_open_seal(k, (int)n, (const uint8_t *)file_pass, sizeof file_pass - 1, k + 2048, 2048) > 500);
+    CHECK(sbx_tq8_open_seal(k, (int)n, (const uint8_t *)file_pass, sizeof file_pass - 1, k + 2048, 2048, 0, 0) > 500);
     memcpy(piece, k + 2048 + 220, 24);          /* past the modulus, which is no secret */
     memset(k, 0, 4096);
     free(k);
@@ -1515,6 +1536,8 @@ int main(void)
     dates();
     again();
     wrong_ones();
+    again();
+    given_up_reading();
     again();
     place();
     again();

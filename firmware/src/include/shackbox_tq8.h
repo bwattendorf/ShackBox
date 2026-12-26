@@ -34,9 +34,15 @@ extern "C" {
 /* Name a file by content: a SBX_TQ8_KIND_* value, or -1 for bad args. */
 int sbx_tq8_file_kind(const uint8_t *ptr, int len);
 
+/* Asked by the long sums (a password's rounds), some thirty times a second
+ * on the radio, with the caller's @ctx: 0 ends them, and the function gives
+ * SBX_TQ8_STOPPED. Where one is asked for it may be 0: never stopped. */
+typedef int (*sbx_tq8_go)(void *ctx, int done);
+#define SBX_TQ8_STOPPED   (-18)
+
 /* Does a .p12 need a password? SBX_TQ8_PW_NEEDED, SBX_TQ8_PW_NONE, or a
  * negative error code (e.g. the old Apple Keychain format). */
-int sbx_tq8_p12_password_state(const uint8_t *ptr, int len);
+int sbx_tq8_p12_password_state(const uint8_t *ptr, int len, sbx_tq8_go go, void *ctx);
 
 /* A certificate's public fields. */
 typedef struct {
@@ -62,13 +68,17 @@ typedef struct {
     uint16_t qso_to_y;
     uint8_t  qso_to_m;
     uint8_t  qso_to_d;
+    /* the issuer's organisation, as `issuer` above */
+    uint8_t  issuer_org[64];
+    uint32_t issuer_org_len;
 } sbx_tq8_cert_info;
 
-/* Open a .p12 with `pass` and fill `out`. 0 on success, or a negative
- * error code. The private key is never exposed. Takes 12 kB of heap. */
+/* Open a .p12 with `pass` and fill `out` . 0 on success, or a negative error code. The private key is never
+ * exposed. Takes 12 kB of heap. */
 int sbx_tq8_p12_info(const uint8_t *p12, int p12_len,
                      const uint8_t *pass, int pass_len,
-                     sbx_tq8_cert_info *out);
+                     sbx_tq8_cert_info *out,
+                     sbx_tq8_go go, void *ctx);
 
 /* Copy the public X.509 certificate DER out of a .p12 opened with `pass`
  * into `out`; returns the DER length or a negative error. The certificate
@@ -76,7 +86,8 @@ int sbx_tq8_p12_info(const uint8_t *p12, int p12_len,
  * sender needs it for the .tq8 tCERT record (B4.2). */
 int sbx_tq8_p12_cert_der(const uint8_t *p12, int p12_len,
                          const uint8_t *pass, int pass_len,
-                         uint8_t *out, int out_cap);
+                         uint8_t *out, int out_cap,
+                         sbx_tq8_go go, void *ctx);
 
 /* The sealed-file size for a plain_len-byte key. */
 size_t sbx_tq8_sealed_len(size_t plain_len);
@@ -100,13 +111,15 @@ int sbx_tq8_p12_seal(const uint8_t *p12, int p12_len,
                      const uint8_t *seal_pass, int seal_pass_len,
                      uint32_t rounds,
                      const uint8_t *salt, const uint8_t *iv,
-                     uint8_t *out, int out_cap);
+                     uint8_t *out, int out_cap,
+                     sbx_tq8_go go, void *ctx);
 
 /* Open a sealed file under `pass` into `out`; returns the key length or a
  * negative error code (a wrong passphrase or damage is one code). */
 int sbx_tq8_open_seal(const uint8_t *sealed, int sealed_len,
                       const uint8_t *pass, int pass_len,
-                      uint8_t *out, int out_cap);
+                      uint8_t *out, int out_cap,
+                      sbx_tq8_go go, void *ctx);
 
 /* --- Sending the signed log (cloud/b4-log-upload) ---------------------- */
 
@@ -146,8 +159,7 @@ int sbx_tq8_build_lotw(const uint8_t *key_der, int key_der_len,
                        const sbx_tq8_item *items, int n_items,
                        int32_t *outcomes,
                        uint8_t *out, int out_cap, int *out_len,
-                       int (*go)(void *ctx, int done), void *ctx);
-#define SBX_TQ8_STOPPED (-18)
+                       sbx_tq8_go go, void *ctx);
 
 /* Build the multipart/form-data body (one `upfile` part,
  * application/octet-stream, named @filename) around @content into @out.

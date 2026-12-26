@@ -15,7 +15,7 @@ use crate::aes;
 use crate::der::{self, Reader};
 use crate::pbkdf2::{self, Hash};
 use crate::rsa::RsaPrivate;
-use crate::{sha1, sha256, Error, Result};
+use crate::{always, sha1, sha256, Error, Go, Result};
 use core::sync::atomic::{compiler_fence, Ordering};
 
 // OIDs.
@@ -212,23 +212,24 @@ fn hmac_hash(h: Hash, key: &[u8], data: &[u8]) -> ([u8; 32], usize) {
 }
 
 /// Does the MAC match this BMP password?
-fn mac_matches(pfx: &Pfx, bmp_pw: &[u8]) -> bool {
+fn mac_matches(pfx: &Pfx, bmp_pw: &[u8], go: Go) -> Result<bool> {
     let dlen = pfx.mac_hash.digest_len();
     let mut key = [0u8; 32];
-    if pbkdf2::p12_kdf(
+    match pbkdf2::p12_kdf(
         pfx.mac_hash,
         pbkdf2::ID_MAC,
         bmp_pw,
         pfx.mac_salt,
         pfx.mac_iter,
         &mut key[..dlen],
-    )
-    .is_err()
-    {
-        return false;
+        go,
+    ) {
+        Ok(()) => {}
+        Err(Error::Stopped) => return Err(Error::Stopped),
+        Err(_) => return Ok(false),
     }
     let (got, n) = hmac_hash(pfx.mac_hash, &key[..dlen], pfx.authsafe);
-    n == pfx.mac_digest.len() && ct_eq(&got[..n], pfx.mac_digest)
+    Ok(n == pfx.mac_digest.len() && ct_eq(&got[..n], pfx.mac_digest))
 }
 
 fn ct_eq(a: &[u8], b: &[u8]) -> bool {
@@ -238,13 +239,18 @@ fn ct_eq(a: &[u8], b: &[u8]) -> bool {
 /// Classify a file: does it need a password, is it the old form, or not a
 /// `.p12` at all? Checks the MAC against an empty password (both ways).
 pub fn classify(p12: &[u8]) -> Result<PwState> {
+    classify_while(p12, &always)
+}
+
+/// [`classify`], ended by `go`.
+pub fn classify_while(p12: &[u8], go: Go) -> Result<PwState> {
     if find_sub(p12, &LEGACY_3DES) || find_sub(p12, &LEGACY_RC2) {
         return Err(Error::OldFormatP12);
     }
     let pfx = parse_pfx(p12)?;
     // Empty password, both ways OpenSSL writes one: truly empty, and the
     // bare two-byte terminator.
-    if mac_matches(&pfx, &[]) || mac_matches(&pfx, &[0, 0]) {
+    if mac_matches(&pfx, &[], go)? || mac_matches(&pfx, &[0, 0], go)? {
         return Ok(PwState::NoPassword);
     }
     Ok(PwState::NeedPassword)
@@ -252,6 +258,16 @@ pub fn classify(p12: &[u8]) -> Result<PwState> {
 
 /// Open a `.p12` with `password` (raw ASCII; empty for a no-password file).
 pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result<Opened<'a>> {
+    open_while(p12, password, scratch, &always)
+}
+
+/// [`open`], ended by `go`.
+pub fn open_while<'a>(
+    p12: &[u8],
+    password: &[u8],
+    scratch: &'a mut Scratch,
+    go: Go,
+) -> Result<Opened<'a>> {
     if password.iter().any(|&b| b > 0x7f) {
         return Err(Error::NonAsciiPassword);
     }
@@ -263,10 +279,10 @@ pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result
     // MAC first.
     let mut bmpbuf = [0u8; 2 * MAX_PASSWORD + 2];
     let ok = if password.is_empty() {
-        mac_matches(&pfx, &[]) || mac_matches(&pfx, &[0, 0])
+        mac_matches(&pfx, &[], go)? || mac_matches(&pfx, &[0, 0], go)?
     } else {
         let n = bmp(password, &mut bmpbuf)?;
-        mac_matches(&pfx, &bmpbuf[..n])
+        mac_matches(&pfx, &bmpbuf[..n], go)?
     };
     if !ok {
         return Err(Error::WrongPassword);
@@ -276,12 +292,12 @@ pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result
     let mut key: Option<RsaPrivate> = None;
     let mut safe = Reader::new(pfx.authsafe).seq()?; // SEQUENCE OF ContentInfo
                                                      // First pass: find and decrypt the private key (needs `work`).
-    collect_key(&mut safe, password, scratch, &mut key)?;
-    // Second pass for the certificate (reuse `work`).
-    let mut safe2 = Reader::new(pfx.authsafe).seq()?;
-    collect_cert(&mut safe2, password, scratch)?;
-
+    collect_key(&mut safe, password, scratch, &mut key, go)?;
     let key = key.ok_or(Error::BadInput)?;
+    // Second pass for that key's certificate (reuse `work`).
+    let mut safe2 = Reader::new(pfx.authsafe).seq()?;
+    collect_cert(&mut safe2, password, scratch, go)?;
+
     let cert_der = scratch
         .cert
         .get(..scratch.cert_len)
@@ -311,6 +327,7 @@ fn collect_key(
     password: &[u8],
     scratch: &mut Scratch,
     out: &mut Option<RsaPrivate>,
+    go: Go,
 ) -> Result<()> {
     while !safe.is_empty() {
         let mut ci = safe.seq()?;
@@ -325,12 +342,13 @@ fn collect_key(
                 &mut scratch.key_der,
                 &mut scratch.key_der_len,
                 out,
+                go,
             )?;
         } else if der::oid_is(oid, OID_ENCRYPTED) {
             // EncryptedData holding SafeContents; decrypt then scan. Parse
             // from a copy so `scratch` is free for the inner decryption.
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
-            let n = decrypt_encrypted_data(&mut c0, password, &mut scratch.work)?;
+            let n = decrypt_encrypted_data(&mut c0, password, &mut scratch.work, go)?;
             keep(&mut scratch.bags, scratch.work.get(..n))?;
             find_key_in_safecontents(
                 scratch.bags.get(..n).ok_or(Error::BadInput)?,
@@ -339,6 +357,7 @@ fn collect_key(
                 &mut scratch.key_der,
                 &mut scratch.key_der_len,
                 out,
+                go,
             )?;
         }
         if out.is_some() {
@@ -355,6 +374,7 @@ fn find_key_in_safecontents(
     key_der: &mut [u8],
     key_der_len: &mut usize,
     out: &mut Option<RsaPrivate>,
+    go: Go,
 ) -> Result<()> {
     let mut bags = Reader::new(contents).seq()?; // SEQUENCE OF SafeBag
     while !bags.is_empty() {
@@ -366,7 +386,7 @@ fn find_key_in_safecontents(
             let mut epki = val.seq()?;
             let algid = epki.expect(der::TAG_SEQUENCE)?;
             let ct = epki.octet()?;
-            let plen = pbes2_decrypt(algid, password, ct, work)?;
+            let plen = pbes2_decrypt(algid, password, ct, work, go)?;
             let plain = work.get(..plen).ok_or(Error::BadInput)?;
             *out = Some(parse_pkcs8_rsa(plain)?);
             // keep the plaintext PKCS#8 DER for sealing (Opened::key_der),
@@ -391,21 +411,34 @@ fn find_key_in_safecontents(
     Ok(())
 }
 
-fn collect_cert(safe: &mut Reader, password: &[u8], scratch: &mut Scratch) -> Result<()> {
+fn collect_cert(
+    safe: &mut Reader,
+    password: &[u8],
+    scratch: &mut Scratch,
+    go: Go,
+) -> Result<()> {
     while !safe.is_empty() {
         let mut ci = safe.seq()?;
         let oid = ci.oid()?;
         if der::oid_is(oid, OID_DATA) {
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
             let contents = c0.octet()?;
-            if find_cert_in_safecontents(contents, &mut scratch.cert, &mut scratch.cert_len)? {
+            if find_cert_in_safecontents(
+                contents,
+                &mut scratch.cert,
+                &mut scratch.cert_len,
+            )? {
                 return Ok(());
             }
         } else if der::oid_is(oid, OID_ENCRYPTED) {
             let mut c0 = ci.explicit(der::TAG_CTX0)?;
-            let n = decrypt_encrypted_data(&mut c0, password, &mut scratch.work)?;
+            let n = decrypt_encrypted_data(&mut c0, password, &mut scratch.work, go)?;
             let bags = scratch.work.get(..n).ok_or(Error::BadInput)?;
-            if find_cert_in_safecontents(bags, &mut scratch.cert, &mut scratch.cert_len)? {
+            if find_cert_in_safecontents(
+                bags,
+                &mut scratch.cert,
+                &mut scratch.cert_len,
+            )? {
                 return Ok(());
             }
         }
@@ -443,7 +476,12 @@ fn find_cert_in_safecontents(
 
 /// Decrypt an EncryptedData `[0]`-wrapped content into `work`;
 /// returns the plaintext length.
-fn decrypt_encrypted_data(c0: &mut Reader, password: &[u8], work: &mut [u8]) -> Result<usize> {
+fn decrypt_encrypted_data(
+    c0: &mut Reader,
+    password: &[u8],
+    work: &mut [u8],
+    go: Go,
+) -> Result<usize> {
     // content is an OCTET STRING wrapping the EncryptedData DER, OR the
     // EncryptedData SEQUENCE directly. OpenSSL wraps it in an OCTET STRING
     // only for the outer authSafe; here the [0] holds the EncryptedData
@@ -458,12 +496,18 @@ fn decrypt_encrypted_data(c0: &mut Reader, password: &[u8], work: &mut [u8]) -> 
     let algid = eci.expect(der::TAG_SEQUENCE)?;
     // [0] IMPLICIT encryptedContent (primitive context tag 0x80).
     let ct = eci.expect(0x80)?;
-    pbes2_decrypt(algid, password, ct, work)
+    pbes2_decrypt(algid, password, ct, work, go)
 }
 
 /// PBES2 decrypt `ct` with `password` (raw) into `work`; the
 /// algorithm identifier is the DER content of the AlgId SEQUENCE.
-fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], work: &mut [u8]) -> Result<usize> {
+fn pbes2_decrypt(
+    algid: &[u8],
+    password: &[u8],
+    ct: &[u8],
+    work: &mut [u8],
+    go: Go,
+) -> Result<usize> {
     let mut a = Reader::new(algid);
     let oid = a.oid()?;
     if !der::oid_is(oid, OID_PBES2) {
@@ -517,10 +561,10 @@ fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], work: &mut [u8]) -> R
     }
 
     // Derive the AES-256 key.
-    let mut aeskey = [0u8; 32];
+    let mut aeskey = Zeroed([0u8; 32]);
     match prf {
-        Hash::Sha1 => pbkdf2::pbkdf2_hmac_sha1(password, salt, iter, &mut aeskey)?,
-        Hash::Sha256 => pbkdf2::pbkdf2_hmac_sha256(password, salt, iter, &mut aeskey)?,
+        Hash::Sha1 => pbkdf2::pbkdf2_hmac_sha1(password, salt, iter, &mut aeskey.0, go)?,
+        Hash::Sha256 => pbkdf2::pbkdf2_hmac_sha256(password, salt, iter, &mut aeskey.0, go)?,
     }
     let mut ivb = [0u8; 16];
     ivb.copy_from_slice(iv);
@@ -530,12 +574,19 @@ fn pbes2_decrypt(algid: &[u8], password: &[u8], ct: &[u8], work: &mut [u8]) -> R
     }
     let buf = work.get_mut(..ct.len()).ok_or(Error::BadInput)?;
     buf.copy_from_slice(ct);
-    aes::cbc_decrypt(&aeskey, &ivb, buf)?;
-    let plen = aes::pkcs7_unpad(buf)?;
-    for b in aeskey.iter_mut() {
-        *b = 0;
+    aes::cbc_decrypt(&aeskey.0, &ivb, buf)?;
+    aes::pkcs7_unpad(buf)
+}
+
+/// A key worked out here: zeros on every way out.
+struct Zeroed([u8; 32]);
+
+impl Drop for Zeroed {
+    fn drop(&mut self) {
+        self.0.fill(0);
+        core::hint::black_box(&mut *self);
+        compiler_fence(Ordering::SeqCst);
     }
-    Ok(plen)
 }
 
 /// Parse a PKCS#8 PrivateKeyInfo wrapping an RSAPrivateKey into an

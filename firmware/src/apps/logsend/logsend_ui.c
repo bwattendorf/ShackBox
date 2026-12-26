@@ -40,6 +40,7 @@
 #include "sd_paths.h"
 #include "secret_kbd.h"
 #include "settings.h"
+#include "shackbox_tq8.h"
 #include "theme.h"
 
 #define KEY_X   LS_KEY_X
@@ -630,6 +631,13 @@ static int random_in(uint8_t *out, int n)
         return -1;
     }
     return 0;
+}
+
+/* the long sums go on only while somebody waits for them */
+static int wanted(void *ctx, int done)
+{
+    (void)ctx, (void)done;
+    return !u.cancel;
 }
 
 static void job_seal(void)
@@ -1298,6 +1306,7 @@ void logsend_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     u.exit = exit;
     cert_store_card_io(&u.io);
     logsend_set_random(random_in);
+    logsend_set_go(wanted);
     u.built = 1;
     go(SC_LIST);
 }

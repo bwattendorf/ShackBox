@@ -390,6 +390,32 @@ static void good(const char *type, int kb)
 
 /* ---- the ways it goes wrong ---- */
 
+#include <signal.h>
+#include <sys/time.h>
+static void on_alarm(int s) { (void)s; ls_run_stop(); }
+
+/* STOP while the passphrase is worked at ends that too: a sealed file may
+ * ask for a million rounds, about two minutes on the radio */
+static void stopped_opening(void)
+{
+    struct itimerval t = { { 0, 0 }, { 0, 20000 } };
+    struct timeval a, b;
+
+    seal_rounds = 1000000;
+    fresh("-F 16", 16384, 3);
+    seal_rounds = 50000;
+    signal(SIGALRM, on_alarm);
+    gettimeofday(&a, 0);
+    setitimer(ITIMER_REAL, &t, 0);
+    CHECK_EQ(sign_(PHRASE), LSE_STOPPED);
+    gettimeofday(&b, 0);
+    CHECK((b.tv_sec - a.tv_sec) * 1000 + (b.tv_usec - a.tv_usec) / 1000 < 150);
+    signal(SIGALRM, SIG_DFL);
+    CHECK_EQ(ls_view()->signed_files, 0);
+    CHECK_EQ(book_text("LOG.STA"), -1);
+    CHECK_EQ(sign_(PHRASE), LSE_SIGNED);        /* and such a file opens, if it is waited for */
+}
+
 static void to_sign(int n)
 {
     fresh("-F 16", 16384, n);
@@ -911,7 +937,7 @@ static void secrets(void)
 
     fresh("-F 16", 16384, 2);
     CHECK_EQ(cert_store_card_key(ls_view()->slot, sealed, sizeof sealed, &n), 0);
-    CHECK(sbx_tq8_open_seal(sealed, (int)n, (const uint8_t *)PHRASE, sizeof PHRASE - 1, key_seen, sizeof key_seen) > 400);
+    CHECK(sbx_tq8_open_seal(sealed, (int)n, (const uint8_t *)PHRASE, sizeof PHRASE - 1, key_seen, sizeof key_seen, 0, 0) > 400);
     CHECK_EQ(sign_(PHRASE), LSE_SIGNED);
     srv.on_byte = at_first_byte;
     CHECK_EQ(send_(), LSE_DONE);
@@ -1015,6 +1041,7 @@ int main(void)
     held();
     good("-F 16", 16384);
     good("-F 32 -s 1", 40960);
+    stopped_opening();
     wrong();
     many();
     cuts("-F 16", 16384);

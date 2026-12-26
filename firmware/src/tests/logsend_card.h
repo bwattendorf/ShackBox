@@ -150,6 +150,7 @@ static void read_testdata(const char *name, uint8_t *to, int cap, int *n)
     if (f)
         fclose(f);
 }
+static uint32_t seal_rounds = 50000;
 static int cert_load(const char *p12, const char *call, const char *place, int with_der)
 {
     static uint8_t file[8192], sealed[2048], der_[2048];
@@ -158,10 +159,10 @@ static int cert_load(const char *p12, const char *call, const char *place, int w
     int n, k, d, slot;
 
     read_testdata(p12, file, sizeof file, &n);
-    k = sbx_tq8_p12_seal(file, n, (const uint8_t *)"rhodeisland73", 13, (const uint8_t *)PHRASE, sizeof PHRASE - 1, 50000,
-                         (const uint8_t *)"0123456789abcdef", (const uint8_t *)"fedcba9876543210", sealed, sizeof sealed);
+    k = sbx_tq8_p12_seal(file, n, (const uint8_t *)"rhodeisland73", 13, (const uint8_t *)PHRASE, sizeof PHRASE - 1, seal_rounds,
+                         (const uint8_t *)"0123456789abcdef", (const uint8_t *)"fedcba9876543210", sealed, sizeof sealed, 0, 0);
     CHECK(k > 0);
-    d = sbx_tq8_p12_cert_der(file, n, (const uint8_t *)"rhodeisland73", 13, der_, sizeof der_);
+    d = sbx_tq8_p12_cert_der(file, n, (const uint8_t *)"rhodeisland73", 13, der_, sizeof der_, 0, 0);
     CHECK(d > 0);
     memset(&r, 0, sizeof r);
     CHECK_EQ(logsend_read_fields(file, (uint32_t)n, "rhodeisland73", place, &r), 0);

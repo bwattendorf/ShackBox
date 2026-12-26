@@ -7,7 +7,10 @@
 //! is only for the file's MAC key (and the old-form PBE the reader
 //! refuses). All of it writes into a caller's buffer; no allocation.
 
-use crate::{sha1, sha256, Error, Result};
+use crate::{sha1, sha256, Error, Go, Result};
+
+/// How many rounds between two looks for a STOP: some 30 ms on the radio.
+const LOOK: u32 = 256;
 
 /// Which hash a derivation uses.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,13 +118,25 @@ impl Prf<32> for HmacSha256 {
 }
 
 /// PBKDF2 with HMAC-SHA-1, writing `out.len()` bytes.
-pub fn pbkdf2_hmac_sha1(password: &[u8], salt: &[u8], rounds: u32, out: &mut [u8]) -> Result<()> {
-    pbkdf2(&HmacSha1::new(password), salt, rounds, out)
+pub fn pbkdf2_hmac_sha1(
+    password: &[u8],
+    salt: &[u8],
+    rounds: u32,
+    out: &mut [u8],
+    go: Go,
+) -> Result<()> {
+    pbkdf2(&HmacSha1::new(password), salt, rounds, out, go)
 }
 
 /// PBKDF2 with HMAC-SHA-256, writing `out.len()` bytes.
-pub fn pbkdf2_hmac_sha256(password: &[u8], salt: &[u8], rounds: u32, out: &mut [u8]) -> Result<()> {
-    pbkdf2(&HmacSha256::new(password), salt, rounds, out)
+pub fn pbkdf2_hmac_sha256(
+    password: &[u8],
+    salt: &[u8],
+    rounds: u32,
+    out: &mut [u8],
+    go: Go,
+) -> Result<()> {
+    pbkdf2(&HmacSha256::new(password), salt, rounds, out, go)
 }
 
 /// RFC 8018 section 5.2.
@@ -130,6 +145,7 @@ fn pbkdf2<const N: usize>(
     salt: &[u8],
     rounds: u32,
     out: &mut [u8],
+    go: Go,
 ) -> Result<()> {
     if rounds == 0 {
         return Err(Error::BadInput);
@@ -138,7 +154,10 @@ fn pbkdf2<const N: usize>(
         let i = u32::try_from(i + 1).map_err(|_| Error::BadInput)?;
         let mut u = prf.mac(&[salt, &i.to_be_bytes()]);
         let mut t = u;
-        for _ in 1..rounds {
+        for r in 1..rounds {
+            if r % LOOK == 0 && !go() {
+                return Err(Error::Stopped);
+            }
             u = prf.mac(&[&u]);
             for (tb, ub) in t.iter_mut().zip(u.iter()) {
                 *tb ^= *ub;
@@ -178,6 +197,7 @@ pub fn p12_kdf(
     salt: &[u8],
     rounds: u32,
     out: &mut [u8],
+    go: Go,
 ) -> Result<()> {
     if rounds == 0 || out.len() > MAX_OUT {
         return Err(Error::BadInput);
@@ -218,7 +238,10 @@ pub fn p12_kdf(
         }
         let mut a = [0u8; 32];
         hash.digest(hin.get(..V + i_len).ok_or(Error::BadInput)?, &mut a);
-        for _ in 1..rounds {
+        for r in 1..rounds {
+            if r % LOOK == 0 && !go() {
+                return Err(Error::Stopped);
+            }
             let mut na = [0u8; 32];
             hash.digest(a.get(..u).ok_or(Error::BadInput)?, &mut na);
             a = na;
@@ -289,6 +312,7 @@ fn add_v(block: &mut [u8], b: &[u8; V]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::always;
 
     fn h2(b: &[u8]) -> [u8; 128] {
         let mut out = [0u8; 128];
@@ -312,19 +336,19 @@ mod tests {
     #[test]
     fn rfc6070_1() {
         let mut out = [0u8; 20];
-        pbkdf2_hmac_sha1(b"password", b"salt", 1, &mut out).unwrap();
+        pbkdf2_hmac_sha1(b"password", b"salt", 1, &mut out, &always).unwrap();
         eq(&out, "0c60c80f961f0e71f3a9b524af6012062fe037a6");
     }
     #[test]
     fn rfc6070_2() {
         let mut out = [0u8; 20];
-        pbkdf2_hmac_sha1(b"password", b"salt", 2, &mut out).unwrap();
+        pbkdf2_hmac_sha1(b"password", b"salt", 2, &mut out, &always).unwrap();
         eq(&out, "ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957");
     }
     #[test]
     fn rfc6070_4096() {
         let mut out = [0u8; 20];
-        pbkdf2_hmac_sha1(b"password", b"salt", 4096, &mut out).unwrap();
+        pbkdf2_hmac_sha1(b"password", b"salt", 4096, &mut out, &always).unwrap();
         eq(&out, "4b007901b765489abead49d926f721d065a429c1");
     }
     #[test]
@@ -335,6 +359,7 @@ mod tests {
             b"saltSALTsaltSALTsaltSALTsaltSALTsalt",
             4096,
             &mut out,
+            &always,
         )
         .unwrap();
         eq(&out, "3d2eec4fe41c849b80c8d83662c0e44a8b291a964cf2f07038");
@@ -344,13 +369,13 @@ mod tests {
     #[test]
     fn sha256_vec1() {
         let mut out = [0u8; 64];
-        pbkdf2_hmac_sha256(b"passwd", b"salt", 1, &mut out).unwrap();
+        pbkdf2_hmac_sha256(b"passwd", b"salt", 1, &mut out, &always).unwrap();
         eq(&out[..16], "55ac046e56e3089fec1691c22544b605");
     }
     #[test]
     fn sha256_vec2() {
         let mut out = [0u8; 64];
-        pbkdf2_hmac_sha256(b"Password", b"NaCl", 80000, &mut out).unwrap();
+        pbkdf2_hmac_sha256(b"Password", b"NaCl", 80000, &mut out, &always).unwrap();
         eq(&out[..16], "4ddcd8f60b98be21830cee5ef22701f9");
     }
 
@@ -378,7 +403,7 @@ mod tests {
     fn rounds_zero_refused() {
         let mut out = [0u8; 20];
         assert_eq!(
-            pbkdf2_hmac_sha1(b"p", b"s", 0, &mut out),
+            pbkdf2_hmac_sha1(b"p", b"s", 0, &mut out, &always),
             Err(Error::BadInput)
         );
     }
@@ -391,12 +416,12 @@ mod tests {
         let mut a = [0u8; 32];
         let mut b = [0u8; 32];
         let pw = b"\x00a\x00b\x00c\x00\x00"; // "abc" as BMPString
-        p12_kdf(Hash::Sha256, ID_MAC, pw, b"\x01\x02\x03\x04", 2048, &mut a).unwrap();
-        p12_kdf(Hash::Sha256, ID_MAC, pw, b"\x01\x02\x03\x04", 2048, &mut b).unwrap();
+        p12_kdf(Hash::Sha256, ID_MAC, pw, b"\x01\x02\x03\x04", 2048, &mut a, &always).unwrap();
+        p12_kdf(Hash::Sha256, ID_MAC, pw, b"\x01\x02\x03\x04", 2048, &mut b, &always).unwrap();
         assert_eq!(a, b);
         // A different diversifier gives different bytes.
         let mut c = [0u8; 32];
-        p12_kdf(Hash::Sha256, ID_KEY, pw, b"\x01\x02\x03\x04", 2048, &mut c).unwrap();
+        p12_kdf(Hash::Sha256, ID_KEY, pw, b"\x01\x02\x03\x04", 2048, &mut c, &always).unwrap();
         assert_ne!(a, c);
     }
 }

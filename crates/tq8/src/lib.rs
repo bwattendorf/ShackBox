@@ -103,6 +103,15 @@ pub enum Error {
     Stopped,
 }
 
+/// Asked now and then during the long sums (a password's rounds): `false`
+/// ends them with [`Error::Stopped`].
+pub type Go<'a> = &'a dyn Fn() -> bool;
+
+/// Never stopped.
+pub fn always() -> bool {
+    true
+}
+
 /// A fixed, stable integer for each [`Error`], for the C interface and the
 /// host tool. Never reused or renumbered.
 impl Error {

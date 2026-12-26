@@ -27,7 +27,8 @@ use crate::aes;
 use crate::pbkdf2;
 use crate::secret::Secret;
 use crate::sha256;
-use crate::{Error, Result};
+use crate::{always, Error, Go, Result};
+use core::sync::atomic::{compiler_fence, Ordering};
 
 const MAGIC: [u8; 4] = *b"SBXK";
 const VERSION: u8 = 1;
@@ -38,11 +39,11 @@ const MAC_LEN: usize = 32;
 /// radio; the caller may choose more).
 pub const MIN_ROUNDS: u32 = 50_000;
 
-/// The most rounds a sealed file may claim, so a damaged or hostile file
-/// cannot make the radio spin forever deriving before the HMAC check (a
-/// legitimate seal uses tens of thousands; at ~1 s per 50,000 on the
-/// radio, this cap is a few minutes, well past any real choice).
-pub const MAX_ROUNDS: u32 = 4_000_000;
+/// The most rounds a sealed file may claim: a damaged or hostile one must
+/// not keep the radio at its sums before the HMAC says so. At the 5 to 7 s
+/// worked out for 50,000 on the radio this is about two minutes, and the
+/// operator's STOP is looked for all the while (`open_while`).
+pub const MAX_ROUNDS: u32 = 1_000_000;
 
 /// Largest plaintext key this seals (a PKCS#8 RSA key is well under this).
 pub const MAX_PLAIN: usize = 4096;
@@ -53,21 +54,41 @@ pub const fn sealed_len(plain_len: usize) -> usize {
     HDR + padded + MAC_LEN
 }
 
-fn derive<const N: usize>(
-    pass: &Secret<N>,
-    salt: &[u8; 16],
-    rounds: u32,
-) -> Result<([u8; 32], [u8; 32])> {
-    let mut dk = [0u8; 64];
-    pbkdf2::pbkdf2_hmac_sha256(pass.bytes(), salt, rounds, &mut dk)?;
-    let mut enc = [0u8; 32];
-    let mut mac = [0u8; 32];
-    enc.copy_from_slice(dk.get(..32).ok_or(Error::BadInput)?);
-    mac.copy_from_slice(dk.get(32..).ok_or(Error::BadInput)?);
-    for b in dk.iter_mut() {
-        *b = 0;
+/// The two keys of a sealed file: zeros again on every way out of `seal`
+/// and `open`, whichever error it is.
+struct Keys {
+    enc: [u8; 32],
+    mac: [u8; 32],
+}
+
+impl Keys {
+    fn wipe(&mut self) {
+        self.enc.fill(0);
+        self.mac.fill(0);
+        core::hint::black_box(&mut *self);
+        compiler_fence(Ordering::SeqCst);
     }
-    Ok((enc, mac))
+}
+
+impl Drop for Keys {
+    fn drop(&mut self) {
+        self.wipe();
+    }
+}
+
+fn derive<const N: usize>(pass: &Secret<N>, salt: &[u8; 16], rounds: u32, go: Go) -> Result<Keys> {
+    let mut k = Keys {
+        enc: [0u8; 32],
+        mac: [0u8; 32],
+    };
+    // PBKDF2's first 32 bytes are one block of it, the next 32 another
+    let mut dk = Secret::<64>::zeros(64);
+    pbkdf2::pbkdf2_hmac_sha256(pass.bytes(), salt, rounds, dk.bytes_mut(), go)?;
+    k.enc
+        .copy_from_slice(dk.bytes().get(..32).ok_or(Error::BadInput)?);
+    k.mac
+        .copy_from_slice(dk.bytes().get(32..).ok_or(Error::BadInput)?);
+    Ok(k)
 }
 
 /// Seal `plain` (the private key) under `pass` into `out`; returns the
@@ -80,6 +101,20 @@ pub fn seal<const N: usize>(
     iv: &[u8; 16],
     out: &mut [u8],
 ) -> Result<usize> {
+    seal_while(plain, pass, rounds, salt, iv, out, &always)
+}
+
+/// [`seal`], ended by `go`.
+#[allow(clippy::too_many_arguments)]
+pub fn seal_while<const N: usize>(
+    plain: &[u8],
+    pass: &Secret<N>,
+    rounds: u32,
+    salt: &[u8; 16],
+    iv: &[u8; 16],
+    out: &mut [u8],
+    go: Go,
+) -> Result<usize> {
     if !(MIN_ROUNDS..=MAX_ROUNDS).contains(&rounds) {
         return Err(Error::RoundsTooLow);
     }
@@ -90,7 +125,7 @@ pub fn seal<const N: usize>(
     if out.len() < total {
         return Err(Error::OutputTooSmall);
     }
-    let (mut enc, mut mac) = derive(pass, salt, rounds)?;
+    let keys = derive(pass, salt, rounds, go)?;
 
     // header
     out.get_mut(0..4)
@@ -116,30 +151,36 @@ pub fn seal<const N: usize>(
         .copy_from_slice(plain);
     let ctlen = aes::pkcs7_pad(ct_region, plain.len())?;
     let ctbuf = out.get_mut(HDR..HDR + ctlen).ok_or(Error::BadInput)?;
-    aes::cbc_encrypt(&enc, iv, ctbuf)?;
+    aes::cbc_encrypt(&keys.enc, iv, ctbuf)?;
     out.get_mut(42..46)
         .ok_or(Error::BadInput)?
         .copy_from_slice(&(ctlen as u32).to_be_bytes());
 
     // MAC over everything before it
     let mac_off = HDR + ctlen;
-    let tag = sha256::hmac_sha256(&mac, &[out.get(..mac_off).ok_or(Error::BadInput)?]);
+    let tag = sha256::hmac_sha256(
+        &keys.mac,
+        &[out.get(..mac_off).ok_or(Error::BadInput)?],
+    );
     out.get_mut(mac_off..mac_off + MAC_LEN)
         .ok_or(Error::OutputTooSmall)?
         .copy_from_slice(&tag);
-
-    for b in enc.iter_mut() {
-        *b = 0;
-    }
-    for b in mac.iter_mut() {
-        *b = 0;
-    }
     Ok(mac_off + MAC_LEN)
 }
 
 /// Open a sealed file with `pass`, writing the key into `out`; returns its
 /// length. The HMAC is checked before any decryption.
 pub fn open<const N: usize>(sealed: &[u8], pass: &Secret<N>, out: &mut [u8]) -> Result<usize> {
+    open_while(sealed, pass, out, &always)
+}
+
+/// [`open`], ended by `go`.
+pub fn open_while<const N: usize>(
+    sealed: &[u8],
+    pass: &Secret<N>,
+    out: &mut [u8],
+    go: Go,
+) -> Result<usize> {
     if sealed.len() < HDR + 16 + MAC_LEN {
         return Err(Error::BadInput);
     }
@@ -163,42 +204,22 @@ pub fn open<const N: usize>(sealed: &[u8], pass: &Secret<N>, out: &mut [u8]) -> 
         return Err(Error::BadInput);
     }
 
-    let (mut enc, mut mac) = derive(pass, &salt, rounds)?;
+    let keys = derive(pass, &salt, rounds, go)?;
 
     // HMAC first.
     let want = sealed
         .get(mac_off..mac_off + MAC_LEN)
         .ok_or(Error::BadInput)?;
-    let got = sha256::hmac_sha256(&mac, &[sealed.get(..mac_off).ok_or(Error::BadInput)?]);
-    let ok = sha256_same(&got, want);
-    if !ok {
-        for b in enc.iter_mut() {
-            *b = 0;
-        }
-        for b in mac.iter_mut() {
-            *b = 0;
-        }
+    let got = sha256::hmac_sha256(&keys.mac, &[sealed.get(..mac_off).ok_or(Error::BadInput)?]);
+    if !sha256_same(&got, want) {
         return Err(Error::WrongPassword);
     }
 
     // Decrypt into `out`.
-    if out.len() < ctlen {
-        for b in enc.iter_mut() {
-            *b = 0;
-        }
-        return Err(Error::OutputTooSmall);
-    }
     let region = out.get_mut(..ctlen).ok_or(Error::OutputTooSmall)?;
     region.copy_from_slice(sealed.get(HDR..mac_off).ok_or(Error::BadInput)?);
-    aes::cbc_decrypt(&enc, &iv, region)?;
-    let plen = aes::pkcs7_unpad(region)?;
-    for b in enc.iter_mut() {
-        *b = 0;
-    }
-    for b in mac.iter_mut() {
-        *b = 0;
-    }
-    Ok(plen)
+    aes::cbc_decrypt(&keys.enc, &iv, region)?;
+    aes::pkcs7_unpad(region)
 }
 
 fn sha256_same(a: &[u8; 32], b: &[u8]) -> bool {
@@ -224,6 +245,78 @@ mod tests {
         let mut out = [0u8; 256];
         let m = open(&sealed[..n], &pass(), &mut out).unwrap();
         assert_eq!(&out[..m], plain);
+    }
+
+    /// Sealed by the layout at the top of this file, worked out by hand with
+    /// the pieces: what a radio wrote yesterday still opens.
+    #[test]
+    fn the_layout() {
+        let (salt, iv) = ([7u8; 16], [9u8; 16]);
+        let mut dk = [0u8; 64];
+        pbkdf2::pbkdf2_hmac_sha256(pass().bytes(), &salt, MIN_ROUNDS, &mut dk, &always).unwrap();
+        let mut sealed = [0u8; 256];
+        let n = seal(b"0123456789", &pass(), MIN_ROUNDS, &salt, &iv, &mut sealed).unwrap();
+        assert_eq!(n, 46 + 16 + 32);
+        assert_eq!(&sealed[..10], b"SBXK\x01\x00\x00\x00\xc3\x50");
+        assert_eq!(
+            sha256::hmac_sha256(&dk[32..], &[&sealed[..62]]),
+            sealed[62..94]
+        );
+        let mut ct = [0u8; 16];
+        ct.copy_from_slice(&sealed[46..62]);
+        let mut enc = [0u8; 32];
+        enc.copy_from_slice(&dk[..32]);
+        aes::cbc_decrypt(&enc, &iv, &mut ct).unwrap();
+        assert_eq!(&ct, b"0123456789\x06\x06\x06\x06\x06\x06");
+    }
+
+    /// The two keys are zeros when they are given up, by whatever error.
+    #[test]
+    fn dropped_keys_are_zeros() {
+        assert!(core::mem::needs_drop::<Keys>());
+        let mut k = Keys {
+            enc: [0xA5; 32],
+            mac: [0x5A; 32],
+        };
+        k.wipe();
+        assert_eq!((k.enc, k.mac), ([0; 32], [0; 32]));
+    }
+
+    /// STOP during the rounds ends them, well before the last.
+    #[test]
+    fn stopped_at_its_sums() {
+        use core::cell::Cell;
+        let asked = Cell::new(0u32);
+        let go = || {
+            asked.set(asked.get() + 1);
+            asked.get() < 3
+        };
+        let (salt, iv) = ([7u8; 16], [9u8; 16]);
+        let mut sealed = [0u8; 256];
+        let r = seal_while(b"k", &pass(), MIN_ROUNDS, &salt, &iv, &mut sealed, &go);
+        assert_eq!(r, Err(Error::Stopped));
+        assert_eq!((asked.get(), sealed), (3, [0u8; 256]));
+        let n = seal(b"k", &pass(), MIN_ROUNDS, &salt, &iv, &mut sealed).unwrap();
+        asked.set(0);
+        let mut out = [0u8; 256];
+        let r = open_while(&sealed[..n], &pass(), &mut out, &go);
+        assert_eq!(r, Err(Error::Stopped));
+        assert_eq!((asked.get(), out), (3, [0u8; 256]));
+    }
+
+    /// A count over the most is refused before any sum.
+    #[test]
+    fn rounds_ceiling_enforced() {
+        assert_eq!(MAX_ROUNDS, 1_000_000);
+        let never = || panic!("at its sums");
+        let mut sealed = [0u8; 256];
+        let n = seal(b"k", &pass(), MIN_ROUNDS, &[0; 16], &[0; 16], &mut sealed).unwrap();
+        sealed[6..10].copy_from_slice(&(MAX_ROUNDS + 1).to_be_bytes());
+        let mut out = [0u8; 256];
+        let r = open_while(&sealed[..n], &pass(), &mut out, &never);
+        assert_eq!(r, Err(Error::RoundsTooLow));
+        let r = seal_while(b"k", &pass(), MAX_ROUNDS + 1, &[0; 16], &[0; 16], &mut out, &never);
+        assert_eq!(r, Err(Error::RoundsTooLow));
     }
 
     #[test]

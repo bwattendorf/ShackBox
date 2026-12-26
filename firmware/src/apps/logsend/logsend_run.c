@@ -597,6 +597,13 @@ static int go_on(void *ctx, int n)
     return !stop;
 }
 
+/* ... in the passphrase's sums */
+static int opening(void *ctx, int n)
+{
+    (void)ctx, (void)n;
+    return !stop;
+}
+
 static void stamp(struct ls_sta_file *f)
 {
     struct timeset_tm t;
@@ -665,8 +672,10 @@ static int sign(void)
     if (open >= LS_FILES)
         return LSE_FULL;
     key_n = sbx_tq8_open_seal(k.sealed, (int)k.n, (const uint8_t *)secret.pass, (int)strlen(secret.pass), secret.key,
-                              sizeof secret.key);
+                              sizeof secret.key, opening, 0);
     gone(secret.pass, sizeof secret.pass);
+    if (key_n == SBX_TQ8_STOPPED)
+        return LSE_STOPPED;
     if (key_n <= 0)
         return LSE_PASS;
     at(LSP_SIGN, (uint32_t)rows);
