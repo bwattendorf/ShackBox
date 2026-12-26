@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 01:45 ET on 2026-12-26. "Based on" comes from
+Checked against GitHub 2026-12-25, about 03:20 ET on 2026-12-26. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -12,7 +12,7 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | Branch | Based on | Status |
 |---|---|---|
 | `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (473ac1c6): every transmit feature open, 100 %; the online update and the first half of the logging work, with the needed marks, are in. Builds for the radio with 41 apps; full test 43.0 million checks, 0 failed. The radio on the bench runs the version before these (9b18f202), receive proven after a real power-on. Not proven yet: transmit at full power, the hotspot with a real handheld and network, the online update on a radio |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (5da385e1): every transmit feature open, 100 %; the online update and the first half of the logging work, with the needed marks, are in. Builds for the radio with 41 apps; full test 43.0 million checks, 0 failed. The radio on the bench runs the version before these (9b18f202), receive proven after a real power-on. Not proven yet: transmit at full power, the hotspot with a real handheld and network, the online update on a radio |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
@@ -23,7 +23,7 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | running: the store policy pushed (393c4fb3), then the certificate store and the LOG SEND screens; not merged |
 | `b4-log-entry` | `b4-rc-next` | merged up to 29c2e6f3. Step 1 of the second half (the time of the press) is pushed (fee507dd), not merged. **To continue**: steps 2 to 6, the LOG keys in the card apps |
 | `b4-log-app` | `b4-rc-next` | merged up to 8c82b3cd (the LOG app opens and lists; AWARDS and the station page read the one logbook). **Continuing**: search (pushed, not merged), correct, delete, export, import, backup |
-| `b4-log-needed` | `b4-rc-next` | in RC-next, repaired on the laptop (one lock for the store, large logs, contacts logged while the marks are on, repeater and hotspot calls). The laptop is adding country, zone and state marks and the confirmations; nothing more for the cloud here |
+| `b4-log-needed` | `b4-rc-next` | in RC-next, repaired on the laptop (one lock for the store, large logs, contacts logged while the marks are on, repeater and hotspot calls). Country, zone and state marks and confirmations from LOG.STA are in too, not tried on a radio; nothing more for the cloud here |
 | `b4-log-upload` | `b4-rc-next` | hold until `b4-log-cert` is merged |
 
 The four logging jobs above are merged one at a time (planned: entry, app, needed, cert; the order may change with who finishes first). After each merge: page numbers, tiles, icons, app list and language files are checked for collisions, then a radio build.
@@ -49,13 +49,13 @@ The four logging jobs above are merged one at a time (planned: entry, app, neede
 | `b4-rc-docs` | `b4-rc` | in RC-next, corrected: the transmit features ship open |
 | `b4-dv-lab` | `b4-rc-next` | in RC-next: the hotspot chain works against a private test network on a PC, all six networks |
 | `b4-mmdvm-modem` | `b4-rc-next` | pushed; **not going into the release**: Bruce wants the radio to be the hotspot itself, not a modem for a Raspberry Pi |
-| `b4-hotspot-auto` | `b4-rc-next` + `b4-dv-lab` | finished; wired into the radio on the laptop (settings, LINKS page, task; full test clean). Being merged with the P25 reflector sound and the clock chip, then a transmit review; not in RC-next yet |
+| `b4-hotspot-auto` | `b4-rc-next` + `b4-dv-lab` | finished; wired into the radio on the laptop (settings, LINKS page, task; full test clean). Merged on the laptop with the P25 reflector sound, the clock chip and a password for each server (full test clean); in an independent transmit review now, not in RC-next yet |
 
 On the laptop, finished but not merged: faster DMR/YSF/NXDN to D-STAR voice conversion (waits
 for its timing on the radio); the time from the radio's clock chip; P25 reflector sound. NXDN
 reflector sound waits for a recording by Bruce.
 
-For every job that continues: merge `cloud/b4-rc-next` (473ac1c6 or later) first. It has a fix in
+For every job that continues: merge `cloud/b4-rc-next` (5da385e1 or later) first. It has a fix in
 `app/qso_resolve.c`: the last part of a log was not read before.
 
 Standing notes:
