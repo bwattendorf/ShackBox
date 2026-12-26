@@ -872,6 +872,14 @@ NET, with search; a pick fills SERVER/PORT (or REFL/HOST for DExtra), never
 a password. First the PC tool (tools/dvdir_fetch.py) builds the file; the
 radio's own Wi-Fi refresh comes once its TLS is proven on the radio.
 
+On-radio refresh planner (RC1, rc1-05-pskrep-lists, cloud): the picking
+and the one-per-six-hours limit are built in crates/dvdir (refresh.rs, 7
+host tests) -- which of the five DVRef lists (YSF/DMR/M17/P25/NXDN) is due,
+a failed try waiting its six hours too. OFF by default in a job-05
+settings byte (app/dvref_cfg.h, byte 988; byte 989 the enabled lists). The
+Wi-Fi HTTPS fetch, the rebuild of DVDIR.BIN and the SET row that drives
+the planner are the laptop/radio step (docs/cloud/rc1-05-pskrep-lists.md).
+
 Room picker on every network (2026-12-24, cloud-rest; not on a radio): the
 one LIST page, a table row a kind (app/dvdir_pick.c). DMR: masters (SERVER,
 PORT) and talk groups (the TG on the master SETUP has; the slot as set:
@@ -1706,7 +1714,14 @@ Status: Planned.
 
 ### PSKReporter spotting
 
-Status: In progress.
+Status: In progress. FT8/FT4/JT65/WSPR are wired and PC-tested; RC1
+(rc1-05-pskrep-lists) added item (6)'s glue for JT9 and the free-text
+modes (PSK/RTTY/Olivia/CW): pskrep_jt9() (a WSJT-X message, its grid) and
+pskrep_text() (a certain call only -- after "DE", or a "CQ <call>"
+opening; no grid from free text), host-tested in test_pskrep (504 checks
+with the library). Not wired into pskrep_run.c yet: JT9 is a card app and
+the free-text pages feed a screen, so connecting them is the app-kit /
+laptop step (docs/cloud/rc1-05-pskrep-lists.md).
 
 - PSKReporter spotting (Bruce, 2026-12-20; cloud/pskreporter,
   docs/cloud/pskreporter.md on that branch): report what ShackBox's own

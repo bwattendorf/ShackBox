@@ -30,8 +30,10 @@
 #![cfg_attr(not(test), no_std)]
 
 pub mod parse;
+pub mod refresh;
 
 pub use parse::{LineError, Parser};
+pub use refresh::{List, Planner};
 
 /// Longest name kept (bytes): a reflector/master name or a repeater call.
 pub const NAME_LEN: usize = 24;
