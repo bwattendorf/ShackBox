@@ -238,6 +238,7 @@ and pushed. The one change of plan: XARA was dropped.
   rule is for that GPL app only. JS8Call's GPL source is never read or copied.
   JS8's app_room floor was corrected from XARA's 6.5 MiB HF2300 heap to its
   own 2 MiB (its receiver needs ≤1.6 MB) to fit the card (Bruce, 2026-12-26).
+  Since then it asks for the receiver and the JSC dictionary (docs/JS8.md).
 - **Step 3 (PSK, RTTY, Olivia, Hell): done.** `stn_touch` now records the
   last call tapped in the RX text (`stn_last_text_call`); PSK/RTTY/Olivia
   fill the card with it, Hell (a strip, no callsigns) opens the call entry.

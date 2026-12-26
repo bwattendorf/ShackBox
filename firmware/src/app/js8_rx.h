@@ -37,6 +37,12 @@ struct js8_sub {
 };
 extern const struct js8_sub js8_subs[JS8_SUBS];
 
+/* the receiver's biggest need, sbx_js8_size of Slow, 100..3100 Hz, the
+ * audio kept, and some over: the app's room is checked against it at the
+ * link (src/Makefile, JS8.BIN), and it against the library in
+ * tests/test_js8_dict.c */
+#define JS8_RX_MOST   1640000u
+
 #define JS8_LINES     12                /* the page's list: the newest kept */
 #define JS8_LINE_TEXT 112
 

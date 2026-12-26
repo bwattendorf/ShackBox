@@ -207,7 +207,9 @@ is app/app_go.c). APP.BIN keeps 33,056 bytes free with the launcher page
   the biggest span), so every speed runs with the slot's audio kept
   (three passes). The dictionary, when the card has it, takes 3.7 MB more:
   the other spans, then the end of the biggest, always leaving the
-  receiver what Slow needs (1.63 MB). The decode time on the ARM is not measured yet.
+  receiver what Slow needs (1.63 MB). JS8.BIN's link fails unless both fit
+  (`app_room.py`, 5,393,015 bytes, not counting the 720,896 after BOOT.BIN
+  that an app may not get). The decode time on the ARM is not measured yet.
 - Screen (app/js8_ui.c): SPEED, OFFSET (MULTI 10 Hz a step), CLEAR, TX,
   STOP, EXIT; the frames heard, newest at the bottom. English only in the
   app; the launcher page has English and Japanese.

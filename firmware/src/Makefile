@@ -414,15 +414,20 @@ $(eval $(call image,apps/MAP.BIN,$(call objs,$(MAP_SRC)),apps/kit/app.ld,0x20010
 # js8_task's stack against the library's deepest (setting it up is over 9 KB,
 # a decode about 15): it was 8 KB once and hung at the start (2026-12-25).
 # Core's slice_error_fail, a panic, calls itself: only its own frame counted
+# The LOG key's callbacks and its card's (apps/kit/kit_qso.c), which LVGL
+# calls by pointers: the deepest of them on top of the gui task's deepest
+JS8_CARD := on_log,on_save,on_call,note_gone,card_closed
 JS8_STOP = `$(NM) $(OUT)/apps/JS8.elf | grep -o "_R[^ ]*slice_error_fail[_a-z]*" | sort -u | paste -sd,`
 $(OUT)/apps/JS8.BIN: LDLIBS := $(call sbx_lib,JS8) -Wl,--no-warn-mismatch $(LDLIBS)
-# JS8's receiver needs only 0.2-1.6 MB (js8_rx), not XARA's 6.5 MiB HF2300
-# heap the default app_room floor assumes, so its need is its own: 2 MiB,
-# above the largest speed's, with room for the LOG confirm card's call entry.
+# What it lends must hold the largest speed's receiver and the JSC dictionary
+# together, without the bytes after BOOT.BIN, which it may not get. The LOG
+# card, its call entry and the tasks' stacks are in the program, not in this.
 $(eval $(call image,apps/JS8.BIN,$(sort $(call objs,$(JS8_SRC))),apps/kit/app.ld,0x20010400,\
-    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf --need 2097152 && \
+    @python3 ../tools/app_room.py $(NM) $(OUT)/apps/JS8.elf --need app/js8_rx.h:JS8_RX_MOST+app/js8_dict.h:JS8_DICT_BYTES+app/js8_dict.h:JS8_DICT_EDGES --no-gap && \
      python3 ../tools/stage_mem.py $(NM) $(STAGE_MEM_H) --app $(OUT)/apps/JS8.elf && \
      $(call app_stacks,JS8,gui_build gui_tick on_input) && \
+     python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf gui_task apps/kit/app_kit.c:APP_KIT_GUI_STACK 3072 \
+       --deep refr_obj=16$(comma)value=33 --via $(JS8_CARD) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf js8_task apps/js8/js8_app.c:STACK \
        4096 --via push12k$(comma)js8_dict_read --stop $(JS8_STOP) && \
      python3 ../tools/stack_depth.py $(OBJDUMP) $(OUT)/apps/JS8.elf kit_tx_task apps/kit/kit_tx.h:KIT_TX_STACK \
@@ -1533,6 +1538,7 @@ test:
 	rt "test_lang.py" python3 ../tools/test_lang.py; \
 	rt "test_lang_font.py" python3 ../tools/test_lang_font.py; \
 	rt test_tr_choice python3 ../tools/test_tr_choice.py; \
+	rt test_app_room python3 ../tools/test_app_room.py; \
 	rt test_app_port python3 ../tools/test_app_port.py; \
 	rt test_app_exit python3 ../tools/test_app_exit.py; \
 	rt test_format_subset python3 ../tools/test_format_subset.py; \

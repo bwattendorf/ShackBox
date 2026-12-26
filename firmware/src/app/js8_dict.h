@@ -28,6 +28,7 @@
  * environment */
 #define JS8_DICT_BYTES 3748919u
 #define JS8_DICT_CRC   0x3BEFC5E4u      /* CRC-32 of the whole file */
+#define JS8_DICT_EDGES (4u * 1024u)     /* what its parts lose at the spans' ends (whole sectors, aligned) */
 #define JS8_DICT_CHUNK (32u * 512u)     /* read a turn of the remote task */
 
 enum js8_dict_state {

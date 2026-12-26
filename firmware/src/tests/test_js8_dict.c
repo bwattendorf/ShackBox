@@ -20,6 +20,7 @@
 #include "errors.h"
 #include "fat.h"
 #include "js8_mini.h"
+#include "js8_rx.h"
 #include "lang.h"
 #include "shackbox_js8.h"
 
@@ -154,6 +155,40 @@ static void sharing(void)
     make(1000);
     CHECK_EQ(js8_dict_lend(spans, 3, 1, 600001), 600001);
     CHECK_EQ(js8_dict_state(), JS8_DICT_WAIT);
+}
+
+/* what src/Makefile asks of the app's room (app_room.py --need) is enough:
+ * that many bytes in the spans an app surely gets, badly aligned, hold the
+ * real dictionary beside the receiver's biggest need */
+static void the_apps_room(void)
+{
+    const uint32_t stage = 786432, high = 94208;
+    struct js8_dict_mem m[3] = {
+        { (uint8_t *)0x20206001, JS8_RX_MOST + JS8_DICT_BYTES + JS8_DICT_EDGES - stage - high },
+        { (uint8_t *)0x20900001, stage }, { (uint8_t *)0x209D1001, high },
+    };
+
+    fresh();
+    file_n = JS8_DICT_BYTES;            /* only shared out, never read here */
+    CHECK(js8_dict_lend(m, 3, 0, JS8_RX_MOST) >= JS8_RX_MOST);
+    CHECK_EQ(js8_dict_state(), JS8_DICT_WAIT);
+    fresh();
+    m[0].len -= 2 * JS8_DICT_EDGES;     /* and not much less is */
+    CHECK_EQ(js8_dict_lend(m, 3, 0, JS8_RX_MOST), m[0].len);
+    CHECK_EQ(js8_dict_state(), JS8_DICT_ROOM);
+#ifndef JS8_FAKE_LIB
+    {
+        uint32_t need = 0;
+
+        for (int i = 0; i < JS8_SUBS; i++) {
+            uint32_t n = sbx_js8_size(js8_subs[i].lib, 100, 3100, 1);
+
+            need = n > need ? n : need;
+        }
+        printf("the receiver's biggest need: %u bytes (JS8_RX_MOST %u)\n", need, JS8_RX_MOST);
+        CHECK(need > 0 && need <= JS8_RX_MOST && JS8_RX_MOST - need < 32768);
+    }
+#endif
 }
 
 static void loading(void)
@@ -415,6 +450,7 @@ int main(void)
 {
     the_real_file();
     sharing();
+    the_apps_room();
     loading();
     bad_cards();
     words();
