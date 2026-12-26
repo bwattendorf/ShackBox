@@ -93,6 +93,7 @@ int tx_guard_held(void) { return 0; }
 uint32_t tx_guard_idle_ms(void) { return 0; }
 int tx_guard_latched(void) { return 0; }
 int tx_guard_max_power(void) { return 100; }
+int tx_guard_hotspot_power(void) { return 1; }
 int tx_guard_power(int pct) { return pct; }
 int tx_guard_ptt_lock(void) { return 0; }
 int tx_guard_radio_jp(void) { return 0; }
