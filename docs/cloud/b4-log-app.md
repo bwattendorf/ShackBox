@@ -74,12 +74,43 @@ with a direct host-gcc line; `test_tx_paths` 0 failed. Not run here: the ARM
 build and `test_stack_depth` (no `arm-none-eabi-gcc`), and any test needing
 `mkfs.vfat`.
 
-## Not done — the LOG card app (parts 1–4, 6, 8, and the Register commit)
+### LOG card app — step 1: browse + registration (DONE, pushed)
 
-The on-radio LOG card app (`firmware/src/apps/log/`) is **not built**. It is
-a large multi-screen LVGL app that must be screenshot-verified in English and
-Japanese; it is the next work. Everything needed to build it efficiently is
-below.
+The LOG card app exists (`firmware/src/apps/log/`) and opens from MENU >
+DIGITAL > LOG, in the "what it counts for" section beside AWARDS, with its
+own icon (a bound ledger: `I_LOG`). It shows the one logbook newest first, a
+screen at a time, with the winning revision of each contact and never a
+deleted one; MAIN scrolls, OLDER/NEWER page, EXIT leaves.
+
+- `apps/log/log_browse.c`/`.h` — the pure core: parse one ADIF record into a
+  display row (`sbx_logj_read`), and a file-order window of the winning,
+  non-deleted records a resolve pass feeds. Host-tested
+  (`tests/test_log_browse.c`, 13 checks): deleted never shown, edit once at
+  its latest, newest-first paging.
+- `apps/log/log_card.c`/`.h` — the card driver (remote task): streams
+  BOOK\LOG.ADI with `qso_rslv_*_stream` (never the whole log in RAM; the id
+  table carved from the app's span), counts the winning total, and fills a
+  10-row page snapshot for the view. More ids than the table holds marks the
+  page "+". Nothing is written here.
+- `apps/log/log_ui.c`/`.h`, `log_app.c` — the kit page and app_def.
+
+Register LOG (one commit, added lines): `build.py` APPS (`LOG.BIN`,
+`sbx_logj_read`), `sd_paths.h` `SDP_APP_LOG`, `menu_nav.h` `P_LOGBOOK`
+(`P_LOG` was taken by the RX-history page) and `MENU_DIGI_N` 62→63,
+`menu_nav.c` (what-text, section row, name), `app_tiles.c`, `menu_ui.c`
+(`I_LOG` + its drawing + `digi_icon`), `pages.mk` (`PAGE_APPS`, `LOG_PAGE`,
+`-Iapps/log`), `apps.txt` (`LOGBK_` prefix → LOG; `LOG_` was taken),
+`en.txt`/`ja.txt` (+ `lang.py gen` → `str_id.h`/`str_en.c`), `Makefile`
+(`test_log_browse`). Verified: `test_menu_tiles` 0 failed, `test_sd_paths`
+0, `test_lang` 0, `test_gui_task` 0, `test_tx_paths` 0, both sims link
+(LOG-sim). The ARM build + `test_stack_depth` are the laptop's (no
+`arm-none-eabi-gcc` here). Not yet: a browse screenshot with a real log in
+the sim (the sim's fake card has no BOOK\LOG.ADI, so browse shows "No
+contacts yet"); a real on-radio browse.
+
+## Not done — the LOG card app (parts 2–6, 7, 8)
+
+Remaining steps. Everything needed to build them efficiently is below.
 
 ### Kit card-app shape (copy AWARDS)
 

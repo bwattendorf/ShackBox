@@ -77,6 +77,7 @@ const struct menu_digi menu_digi_modes[MENU_DIGI_N] = {
     { STR_NAV_DIGI_DXC, STR_NAV_DIGI_DXC_WHAT, P_DXC },
     { STR_NAV_DIGI_CUBESAT, STR_NAV_DIGI_CUBESAT_WHAT, P_CUBESAT },
     { STR_NAV_DIGI_AWARDS, STR_NAV_DIGI_AWARDS_WHAT, P_AWARDS },
+    { STR_NAV_DIGI_LOG, STR_NAV_DIGI_LOG_WHAT, P_LOGBOOK },
     { STR_NAV_DIGI_MESSAGES, STR_NAV_DIGI_MESSAGES_WHAT, P_MESSAGES },
     { STR_NAV_DIGI_NETS, STR_NAV_DIGI_NETS_WHAT, P_NETS },
     { STR_NAV_DIGI_WWV, STR_NAV_DIGI_WWV_WHAT, P_WWV },
@@ -101,7 +102,7 @@ const uint8_t menu_digi_tiles[MENU_DIGI_PAGES][MENU_TILES] = {
     /* MENU_DIGI_DV: digital voice, and the repeaters it is heard on */
     { P_FREEDV, P_DPMR, P_NETVOICE, P_DR, P_RPTDIR, P_P25TRUNK, P_NONE, P_NONE, P_NONE, P_NONE },
     /* where to go, what is on, and what it counts for */
-    { P_MAP, P_ROUTE, P_PROP, P_DXC, P_AWARDS, P_MESSAGES, P_NETS, P_BEACONS, P_NONE, P_NONE },
+    { P_MAP, P_ROUTE, P_PROP, P_DXC, P_AWARDS, P_LOGBOOK, P_MESSAGES, P_NETS, P_BEACONS, P_NONE },
 };
 const uint16_t menu_digi_groups[MENU_DIGI_PAGES] = {
     STR_NAV_DIGI_GROUP_DECODERS, STR_NAV_DIGI_GROUP_DATA, STR_NAV_DIGI_GROUP_FIELD, STR_NAV_DIGI_GROUP_TOOLS,
@@ -265,6 +266,7 @@ const char *menu_nav_name(enum page p)
         [P_P25TRUNK] = "P25 TRUNK",
         [P_PACKET] = "PACKET",
         [P_AWARDS] = "AWARDS",
+        [P_LOGBOOK] = "LOG",
         [P_MESSAGES] = "MESSAGES",
         [P_NETS] = "NETS",
         [P_WWV] = "WWV",

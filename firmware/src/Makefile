@@ -723,6 +723,12 @@ TESTS += nfm_voice
 # (app/qso_resolve.c), used by AWARDS and the station page when they read
 # BOOK\LOG.ADI. The test includes the module directly; no extra sources.
 TESTS += qso_resolve
+# test_log_browse: LOG.BIN's browse core (apps/log/log_browse.c) over the
+# library's ADIF parse: the one logbook resolved, newest-first windowing.
+TESTS += log_browse
+LOG_HOST_LIB := $(if $(wildcard $(SBX_MODES_HOST_LIB)),$(shell nm $(SBX_MODES_HOST_LIB) 2>/dev/null | grep -q ' T sbx_logj_read' && echo $(SBX_MODES_HOST_LIB)))
+export TEST_SRC_log_browse := -Iapps/log \
+    $(if $(LOG_HOST_LIB),apps/log/log_browse.c app/qso_resolve.c $(LOG_HOST_LIB) -lpthread -ldl,-DLOG_BROWSE_NO_LIB)
 export TEST_SRC_nfm_voice := dsp/tonesq.c
 # test_dig_half under UBSan: a negative sample shifted left is undefined in C
 # (found by the simulator's SAN=1 build, dig_half.c's middle tap)
