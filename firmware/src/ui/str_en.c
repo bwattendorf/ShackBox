@@ -2,7 +2,7 @@
  * ui/lang/en.txt. Do not edit; change en.txt and run it again. */
 #include "lang.h"
 
-/* 3392 strings, 62962 bytes (the same text kept once) */
+/* 3540 strings, 68952 bytes (the same text kept once) */
 const char lang_en_pool[] =
     "" "\0"
     "English" "\0"
@@ -2838,9 +2838,146 @@ const char lang_en_pool[] =
     "from the GPS fix" "\0"
     "from grid %s" "\0"
     "Waiting for UTC from the GPS" "\0"
-    "%s  slot %d/18  %d s" "\0";
+    "%s  slot %d/18  %d s" "\0"
+    "step %d of 6" "\0"
+    "LOAD NEW" "\0"
+    "REMOVE" "\0"
+    "REMOVE?" "\0"
+    "ON THE CARD" "\0"
+    "FROM THE WEB PAGE" "\0"
+    "HELP" "\0"
+    "TYPE IT" "\0"
+    "YES, MINE" "\0"
+    "PASSPHRASE" "\0"
+    "PIN ANYWAY" "\0"
+    "SAME AS THE FILE" "\0"
+    "DELETE (best)" "\0"
+    "KEEP" "\0"
+    "CERTIFICATES" "\0"
+    "No certificate loaded yet." "\0"
+    "Load the .p12 file that TQSL saves on your computer: touch LOAD NEW." "\0"
+    "All 8 places are taken: remove a certificate before loading another." "\0"
+    "Touch one for its details. Locked: the passphrase is asked when you send." "\0"
+    "DXCC %ld" "\0"
+    "ended %s !" "\0"
+    "%ld days left %s" "\0"
+    "QSOs to %s" "\0"
+    "to %s" "\0"
+    "%s to %s" "\0"
+    "no end" "\0"
+    "Call sign" "\0"
+    "DXCC entity" "\0"
+    "Valid" "\0"
+    "Issued by" "\0"
+    "Serial" "\0"
+    "Location" "\0"
+    "ARRL Logbook of the World" "\0"
+    "not the ARRL (a test certificate)" "\0"
+    "Ended on %s: renew it in TQSL, then load the new .p12." "\0"
+    "%ld days left: renew it in TQSL, then load the new .p12." "\0"
+    "REMOVE overwrites the sealed key and deletes it from the card." "\0"
+    "Touch REMOVE? to delete it from this card. It stays valid at the ARRL. If someone may have copied it, tell the ARRL." "\0"
+    "LOAD A CERTIFICATE" "\0"
+    "a .p12 on the card: in its top folder, SHACKBOX or CONFIG" "\0"
+    "phone or computer on this Wi-Fi" "\0"
+    "You need the .p12 file that TQSL saves: Save Callsign Certificate to File." "\0"
+    "WAITING FOR THE FILE" "\0"
+    "On a phone or computer on this Wi-Fi open the radio's web page, /cert, and choose your .p12 file." "\0"
+    "The password is NOT typed there. You type it here." "\0"
+    "Open for %lu s more. The return key stops it." "\0"
+    "GET THE .p12 FROM TQSL" "\0"
+    "1. In TQSL open Callsign Certificates and click your call." "\0"
+    "2. Menu Callsign Certificate: Save Callsign Certificate to File." "\0"
+    "3. TQSL asks for a password: type one, do not leave it blank." "\0"
+    "4. Copy the .p12 to this card and load it here." "\0"
+    "This radio's keys type CAPITAL letters, digits, / - and space, 24 at most. Choose a password in TQSL from those." "\0"
+    "Once it is loaded, let the radio delete the .p12 from the card." "\0"
+    "No .p12 file on the card." "\0"
+    "Copy the .p12 that TQSL saves to the card's top folder, to SHACKBOX or to SHACKBOX, CONFIG." "\0"
+    "%lu bytes" "\0"
+    "Touch your .p12." "\0"
+    "There are more than fit here: move yours to a card with fewer." "\0"
+    "NOT THE RIGHT FILE" "\0"
+    "This is the certificate the ARRL sent you. It has no private key." "\0"
+    "This is a request to the ARRL, not a certificate." "\0"
+    "This is a signed log or a TQSL backup, not a certificate." "\0"
+    "The radio needs the .p12 file that TQSL saves." "\0"
+    "This was saved in TQSL's old format. Turn that preference off and save it again." "\0"
+    "This .p12 has no password: load it from the card, not from the web page." "\0"
+    "Not a certificate file." "\0"
+    "In TQSL use Save Callsign Certificate to File to get the .p12." "\0"
+    "Load it into TQSL on the computer that made the request, then save a .p12 there." "\0"
+    "PASSWORD OF THE FILE" "\0"
+    "The password you typed in TQSL when you saved the .p12." "\0"
+    "This file has no password: just touch ENT. Anyone with the card could have copied it, so delete it at the end." "\0"
+    "Typed on the radio only: the web keyboard is off and the screen shows stars." "\0"
+    "IS THIS YOUR CERTIFICATE?" "\0"
+    "Not loaded: it ended on %s and today is %s (%s). Renew it in TQSL, then load the new .p12." "\0"
+    "Not loaded: it is valid from %s and today is %s (%s). Load it then." "\0"
+    "GPS, a while ago" "\0"
+    "Date not known (no GPS yet): the dates are not checked now." "\0"
+    "It is for %s; your station call is %s. Only contacts logged as %s will be signed with it." "\0"
+    "One for this call is loaded already: this replaces it." "\0"
+    "One for this call is loaded already, and all 8 places are taken: remove that one first." "\0"
+    "WHERE ARE YOU TRANSMITTING FROM?" "\0"
+    "STATE" "\0"
+    "PROVINCE" "\0"
+    "COUNTY" "\0"
+    "CQ ZONE" "\0"
+    "ITU ZONE" "\0"
+    "GRID: GPS" "\0"
+    "The grid is from the GPS." "\0"
+    "The grid is the one of SET > My Station." "\0"
+    "No grid yet: touch GRID to type it." "\0"
+    "Without the state the other station gets no WAS credit." "\0"
+    "Look at each one, touch it to change it, then SAVE. Kept on this card only." "\0"
+    "PROTECT IT ON THIS CARD" "\0"
+    "12 or more characters: four or five plain words. Safe if the card is lost." "\0"
+    "6 or more digits. Quick, but NOT safe if the card is lost." "\0"
+    "The .p12's own password, if it has 12 or more." "\0"
+    "It is asked when you send to LoTW. Nothing brings a forgotten one back." "\0"
+    "A computer can try every PIN in minutes. If you lose the card, treat the certificate as stolen and tell the ARRL. PIN ANYWAY: go on." "\0"
+    "NEW PASSPHRASE" "\0"
+    "NEW PIN" "\0"
+    "TYPE IT AGAIN" "\0"
+    "Wi-Fi is OFF. Its module gives the random numbers, so it is switched on for a moment: it joins no network, but it may send briefly as it starts." "\0"
+    "READING THE FILE" "\0"
+    "SEALING THE KEY" "\0"
+    "A moment..." "\0"
+    "Random numbers from the Wi-Fi module, then the sums: some seconds, up to a minute if the module is slow to start. The return key gives it up." "\0"
+    "The certificate for %s is ready." "\0"
+    "Valid to %s. Location: %s." "\0"
+    "Locked: the passphrase is asked when you send." "\0"
+    "Delete %s from the card? The radio keeps its own sealed copy, and TQSL on your computer still has it." "\0"
+    "Removed: its key was overwritten." "\0"
+    "Not removed: the card could not be written." "\0"
+    "Not in this version. Put the .p12 on the card." "\0"
+    "That file could not be read." "\0"
+    "The last one is still being put away: try again in a moment." "\0"
+    "Wrong password, or the file is damaged. Try again." "\0"
+    "12 characters or more, please." "\0"
+    "6 digits or more, please." "\0"
+    "The file's password is shorter than 12: choose PASSPHRASE." "\0"
+    "The two were not the same. Start again." "\0"
+    "Not sealed: the Wi-Fi module did not start, and only it can give good random numbers. Try again." "\0"
+    "Not sealed: the Wi-Fi module gave no random numbers. Try again." "\0"
+    "Not sealed: the Wi-Fi module did not answer in time. Try again." "\0"
+    "Not sealed: what the Wi-Fi module gave is not random. Switch the radio off and on, then try again." "\0"
+    "Not sealed: the key could not be read from the file." "\0"
+    "Not saved: all 8 places are taken. Remove one first." "\0"
+    "Not saved: the card could not be written. The old certificate, if there was one, is still there." "\0"
+    "The .p12 was overwritten and deleted." "\0"
+    "The .p12 could NOT be deleted: delete it on a computer." "\0"
+    "Stopped: the microphone key was pressed. Nothing was kept." "\0"
+    "Stopped: the card was taken out. Nothing was kept. Put it back and start LOG SEND again." "\0"
+    "Stopped after 5 minutes. Nothing was kept." "\0"
+    "The saved places could not be read." "\0"
+    "The place was not saved: the card could not be written." "\0"
+    "8 places are the most: use one of their names." "\0"
+    "That is not a right value: left as it was." "\0"
+    "The GPS has no position yet." "\0";
 
-const uint16_t lang_en_at[STR_N] = {
+static const uint32_t lang_en_at[STR_N] = {
     0, 1, 9, 14, 20, 24, 28, 32, 87, 157, 264, 349,
     353, 357, 363, 372, 377, 383, 388, 394, 398, 405, 413, 421,
     432, 445, 461, 475, 480, 485, 500, 514, 520, 525, 528, 531,
@@ -3123,8 +3260,22 @@ const uint16_t lang_en_at[STR_N] = {
     62363, 62374, 62388, 62406, 62412, 62428, 62439, 62447, 62457, 62473, 62478, 62488,
     14803, 62506, 22076, 62519, 62526, 62533, 62546, 25965, 58529, 62557, 62562, 62568,
     62575, 62589, 62603, 62625, 62644, 47050, 62648, 62673, 62762, 9, 62791, 62798,
-    62802, 62810, 22393, 62814, 62846, 62882, 62899, 62912, 62941,
+    62802, 62810, 22393, 62814, 62846, 62882, 62899, 62912, 62941, 62962, 62975, 62984,
+    62991, 62999, 63011, 63029, 63034, 63042, 8553, 63052, 7618, 63063, 63074, 63091,
+    63105, 915, 63110, 63123, 63150, 63219, 63288, 58913, 63362, 63371, 63382, 63399,
+    63410, 63416, 63425, 63432, 63442, 28838, 63454, 63460, 63470, 63477, 63486, 63512,
+    63546, 63601, 63658, 63721, 63838, 63857, 63915, 39007, 63947, 64022, 64043, 64141,
+    64192, 64238, 64261, 64320, 64385, 64447, 64495, 64608, 62999, 64672, 64698, 64790,
+    64800, 64817, 64880, 64899, 64965, 65015, 65073, 65120, 65201, 65274, 65298, 65361,
+    65442, 65463, 65519, 65630, 65707, 65733, 65824, 918, 65892, 65909, 65969, 66059,
+    66114, 66202, 38075, 28728, 66235, 66241, 66250, 66257, 66265, 66274, 66284, 66310,
+    66351, 66387, 66443, 66519, 66543, 66618, 66677, 66724, 66796, 66929, 66944, 66952,
+    66966, 67111, 67128, 67144, 67156, 47634, 67298, 67331, 67358, 67405, 67507, 67541,
+    67585, 67632, 67661, 67722, 67773, 67804, 67830, 67889, 67929, 68026, 68090, 68154,
+    68253, 68306, 68359, 68456, 68494, 68550, 68609, 68698, 68741, 68777, 68833, 68880,
+    68923,
 };
+uint32_t lang_en_off(unsigned id) { return lang_en_at[id]; }
 
 /* the keys' FNV-1a hashes, in id order from 1 (STR_NONE has none) */
 const uint32_t lang_key_hash[STR_N - 1] = {
@@ -3552,6 +3703,25 @@ const uint32_t lang_key_hash[STR_N - 1] = {
     0xa165c506, 0xa09f55e8, 0x8e13de7a, 0xba782f55, 0x98533dcd, 0x56fe25bc, 0xcf7fc812, 0x19fa4950,
     0xc352a5e5, 0xf717f385, 0xa772c1bc, 0xa5e614d9, 0xed6ba194, 0x85a507fe, 0x35e11aba, 0x938596c3,
     0xaa6b4f6c, 0x79bc8b6d, 0x529d78ab, 0x2d5e8851, 0x3af54dab, 0x9bfe26a0, 0x0f3d0817, 0x6d99461f,
+    0xd468c286, 0xea2580c1, 0x92919b94, 0x699cbd8c, 0xb8b365fa, 0x5ce82792, 0x73b3a5a7, 0x51b8026c,
+    0x909233c7, 0xe8c46fc1, 0xe00cbef9, 0x8fb53013, 0x86875e29, 0xf8d5d212, 0x5ec3b0cf, 0xbc597105,
+    0x97f629ce, 0xca2aa995, 0xc0ee105f, 0x5d00af46, 0xb23a1000, 0xd9583c4c, 0x7199f81f, 0xa128a782,
+    0x1cf31733, 0xefb278f8, 0x55a1be27, 0xcab2824c, 0x4336ea4c, 0x6d574a59, 0xb293ebdb, 0xef569974,
+    0xf35b3bf1, 0x4babcad7, 0xa6679a50, 0x0b03f14f, 0x1b01152c, 0xcaa59e9d, 0xf09c2122, 0xa7f540b5,
+    0x644da0c1, 0x19ee9524, 0x3335025c, 0x631daa69, 0xc109021f, 0x45aee931, 0xc8879b37, 0xb17f996d,
+    0xd94c060f, 0x8f738ab3, 0x74f9051c, 0x47595c8e, 0x641856fe, 0x6058c92b, 0x6158cabe, 0x6258cc51,
+    0x6358cde4, 0x21dd487c, 0x8c930036, 0x184752c7, 0x47eb8971, 0xc411c074, 0xdc17f63a, 0x334fb870,
+    0x54c3717a, 0x0f3d6ec6, 0xc0d8efc3, 0xc1d8f156, 0xb728c524, 0x475e0d16, 0x6ee68875, 0x10fd0e29,
+    0x8ec8e84a, 0x230474c9, 0xf502f38d, 0x5b810aa0, 0xaf35c8dc, 0x1abb3ddc, 0xe6f4ca63, 0xfac96e45,
+    0x6f7ace2a, 0x08ae465b, 0x7820c70b, 0xe6db5ed6, 0x7e0d3d80, 0x2b354c5b, 0x81811eac, 0x3d89b150,
+    0x5527ab9f, 0xb52be0d4, 0x1671b91b, 0x82935a78, 0xd1ed0ecb, 0x028470f5, 0xf0d53f77, 0x4e04d095,
+    0xd42fad10, 0xda119a00, 0x81794750, 0xda4aa82e, 0xf002e5fa, 0x4281e839, 0x1d699f40, 0x09de2d03,
+    0x25f9727d, 0xb592a1b0, 0x9b9f539a, 0x1d179a56, 0xd527e9e0, 0x428ba80c, 0x0afa5bee, 0xeeb2f6c7,
+    0x4b4220e2, 0x7068c647, 0xc0eb7edf, 0x82b5e63e, 0x89cfa69d, 0x0df10d38, 0x3282cbfd, 0xb80287df,
+    0x7e1b0ec6, 0xf6b0ed31, 0x1b987a9f, 0x20568b41, 0xe7ea5937, 0x48f6e01e, 0x802e6cf2, 0xc2b85393,
+    0x135b88e7, 0x3aa951b0, 0x7f0f29c6, 0x7063053e, 0xf8522018, 0x443f304e, 0xb73d257c, 0xcceedbd2,
+    0x50d9298e, 0x23c120de, 0xd3dba26c, 0x47d37086, 0x3110898e, 0x1678c4c2, 0x3b6895df, 0xe60d21f1,
+    0x90f95c58, 0xedfc8f58, 0x3c636143, 0x80d6ebe8,
 };
 
 /* the slots a loaded translation's table needs (lang.h LANG_MEM): the

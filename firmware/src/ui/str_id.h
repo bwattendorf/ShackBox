@@ -3398,6 +3398,154 @@ enum str_id {
     STR_BEACONS_FROM_GRID,
     STR_BEACONS_WAIT_UTC,
     STR_BEACONS_SLOT,
+    STR_LOGSEND_STEP,
+    STR_LOGSEND_KEY_LOAD_NEW,
+    STR_LOGSEND_KEY_REMOVE,
+    STR_LOGSEND_KEY_REMOVE_SURE,
+    STR_LOGSEND_KEY_CARD,
+    STR_LOGSEND_KEY_WEB,
+    STR_LOGSEND_KEY_HELP,
+    STR_LOGSEND_KEY_TYPE,
+    STR_LOGSEND_KEY_MINE,
+    STR_LOGSEND_KEY_SAVE,
+    STR_LOGSEND_KEY_PHRASE,
+    STR_LOGSEND_KEY_PIN,
+    STR_LOGSEND_KEY_PIN_SURE,
+    STR_LOGSEND_KEY_SAME,
+    STR_LOGSEND_KEY_DELETE,
+    STR_LOGSEND_KEY_KEEP,
+    STR_LOGSEND_KEY_OK,
+    STR_LOGSEND_LIST_TITLE,
+    STR_LOGSEND_LIST_NONE,
+    STR_LOGSEND_LIST_NONE_HOW,
+    STR_LOGSEND_LIST_FULL,
+    STR_LOGSEND_LIST_HINT,
+    STR_LOGSEND_CARD_ERROR,
+    STR_LOGSEND_ROW_ENTITY,
+    STR_LOGSEND_ROW_ENDED,
+    STR_LOGSEND_ROW_LEFT,
+    STR_LOGSEND_ROW_QSOS,
+    STR_LOGSEND_ROW_TO,
+    STR_LOGSEND_SPAN,
+    STR_LOGSEND_NO_END,
+    STR_LOGSEND_F_CALL,
+    STR_LOGSEND_F_ENTITY,
+    STR_LOGSEND_F_QSOS,
+    STR_LOGSEND_F_VALID,
+    STR_LOGSEND_F_ISSUER,
+    STR_LOGSEND_F_SERIAL,
+    STR_LOGSEND_F_LOCATION,
+    STR_LOGSEND_ISSUER_ARRL,
+    STR_LOGSEND_ISSUER_OTHER,
+    STR_LOGSEND_EXPIRED,
+    STR_LOGSEND_RENEW,
+    STR_LOGSEND_REMOVE_HINT,
+    STR_LOGSEND_REMOVE_SURE,
+    STR_LOGSEND_LOAD_TITLE,
+    STR_LOGSEND_LOAD_CARD,
+    STR_LOGSEND_LOAD_WEB,
+    STR_LOGSEND_LOAD_WEB_NOT,
+    STR_LOGSEND_LOAD_NEED,
+    STR_LOGSEND_WEB_TITLE,
+    STR_LOGSEND_WEB_HOW,
+    STR_LOGSEND_WEB_NO_PASS,
+    STR_LOGSEND_WEB_LEFT,
+    STR_LOGSEND_HELP_TITLE,
+    STR_LOGSEND_HELP_1,
+    STR_LOGSEND_HELP_2,
+    STR_LOGSEND_HELP_3,
+    STR_LOGSEND_HELP_4,
+    STR_LOGSEND_HELP_KEYS,
+    STR_LOGSEND_HELP_CARD,
+    STR_LOGSEND_CARD_TITLE,
+    STR_LOGSEND_CARD_NONE,
+    STR_LOGSEND_CARD_NONE_HOW,
+    STR_LOGSEND_CARD_BYTES,
+    STR_LOGSEND_CARD_TAP,
+    STR_LOGSEND_CARD_MORE,
+    STR_LOGSEND_LOOK_TITLE,
+    STR_LOGSEND_LOOK_TQ6,
+    STR_LOGSEND_LOOK_TQ5,
+    STR_LOGSEND_LOOK_GZIP,
+    STR_LOGSEND_LOOK_PEM,
+    STR_LOGSEND_LOOK_OLD,
+    STR_LOGSEND_LOOK_NO_PASS,
+    STR_LOGSEND_LOOK_UNKNOWN,
+    STR_LOGSEND_LOOK_DO,
+    STR_LOGSEND_LOOK_DO_TQ6,
+    STR_LOGSEND_PASS_TITLE,
+    STR_LOGSEND_PASS_WHAT,
+    STR_LOGSEND_PASS_NONE,
+    STR_LOGSEND_PASS_ONLY_HERE,
+    STR_LOGSEND_CONFIRM_TITLE,
+    STR_LOGSEND_REFUSE_EXPIRED,
+    STR_LOGSEND_REFUSE_NOT_YET,
+    STR_LOGSEND_DATE_GPS,
+    STR_LOGSEND_DATE_HELD,
+    STR_LOGSEND_NO_DATE,
+    STR_LOGSEND_OTHER_CALL,
+    STR_LOGSEND_REPLACE,
+    STR_LOGSEND_REPLACE_FULL,
+    STR_LOGSEND_LOC_TITLE,
+    STR_LOGSEND_LOC_NAME,
+    STR_LOGSEND_LOC_GRID,
+    STR_LOGSEND_LOC_STATE,
+    STR_LOGSEND_LOC_PROVINCE,
+    STR_LOGSEND_LOC_COUNTY,
+    STR_LOGSEND_LOC_CQZ,
+    STR_LOGSEND_LOC_ITUZ,
+    STR_LOGSEND_LOC_FROM_GPS,
+    STR_LOGSEND_LOC_GRID_GPS,
+    STR_LOGSEND_LOC_GRID_STATION,
+    STR_LOGSEND_LOC_GRID_NONE,
+    STR_LOGSEND_LOC_NO_STATE,
+    STR_LOGSEND_LOC_CHECK,
+    STR_LOGSEND_SEAL_TITLE,
+    STR_LOGSEND_SEAL_PHRASE,
+    STR_LOGSEND_SEAL_PIN,
+    STR_LOGSEND_SEAL_SAME,
+    STR_LOGSEND_SEAL_ASKED,
+    STR_LOGSEND_SEAL_PIN_WARN,
+    STR_LOGSEND_SEAL_NEW,
+    STR_LOGSEND_SEAL_NEW_PIN,
+    STR_LOGSEND_SEAL_AGAIN,
+    STR_LOGSEND_WIFI_OFF,
+    STR_LOGSEND_WORK_READ,
+    STR_LOGSEND_WORK_SEAL,
+    STR_LOGSEND_WORK_WAIT,
+    STR_LOGSEND_WORK_SEAL_HOW,
+    STR_LOGSEND_DONE_TITLE,
+    STR_LOGSEND_DONE_READY,
+    STR_LOGSEND_DONE_VALID,
+    STR_LOGSEND_DONE_LOCKED,
+    STR_LOGSEND_DONE_DELETE,
+    STR_LOGSEND_WHY_REMOVED,
+    STR_LOGSEND_WHY_NOT_REMOVED,
+    STR_LOGSEND_WHY_NO_WEB,
+    STR_LOGSEND_WHY_READ,
+    STR_LOGSEND_WHY_BUSY,
+    STR_LOGSEND_WHY_PASSWORD,
+    STR_LOGSEND_WHY_PHRASE_SHORT,
+    STR_LOGSEND_WHY_PIN_SHORT,
+    STR_LOGSEND_WHY_FILE_SHORT,
+    STR_LOGSEND_WHY_NO_MATCH,
+    STR_LOGSEND_WHY_RND_MODULE,
+    STR_LOGSEND_WHY_RND_NONE,
+    STR_LOGSEND_WHY_RND_LATE,
+    STR_LOGSEND_WHY_RND_SAME,
+    STR_LOGSEND_WHY_SEAL,
+    STR_LOGSEND_WHY_FULL,
+    STR_LOGSEND_WHY_SAVE,
+    STR_LOGSEND_WHY_DELETED,
+    STR_LOGSEND_WHY_NOT_DELETED,
+    STR_LOGSEND_WHY_MIC,
+    STR_LOGSEND_WHY_CARD_OUT,
+    STR_LOGSEND_WHY_LATE,
+    STR_LOGSEND_WHY_LOCS_READ,
+    STR_LOGSEND_WHY_LOCS_WRITE,
+    STR_LOGSEND_WHY_LOCS_FULL,
+    STR_LOGSEND_WHY_LOC_BAD,
+    STR_LOGSEND_WHY_NO_FIX,
     STR_N
 };
 
@@ -6801,6 +6949,154 @@ enum str_id {
 #define STR_BEACONS_FROM_GRID_EN "from grid %s"
 #define STR_BEACONS_WAIT_UTC_EN "Waiting for UTC from the GPS"
 #define STR_BEACONS_SLOT_EN "%s  slot %d/18  %d s"
+#define STR_LOGSEND_STEP_EN "step %d of 6"
+#define STR_LOGSEND_KEY_LOAD_NEW_EN "LOAD NEW"
+#define STR_LOGSEND_KEY_REMOVE_EN "REMOVE"
+#define STR_LOGSEND_KEY_REMOVE_SURE_EN "REMOVE?"
+#define STR_LOGSEND_KEY_CARD_EN "ON THE CARD"
+#define STR_LOGSEND_KEY_WEB_EN "FROM THE WEB PAGE"
+#define STR_LOGSEND_KEY_HELP_EN "HELP"
+#define STR_LOGSEND_KEY_TYPE_EN "TYPE IT"
+#define STR_LOGSEND_KEY_MINE_EN "YES, MINE"
+#define STR_LOGSEND_KEY_SAVE_EN "SAVE"
+#define STR_LOGSEND_KEY_PHRASE_EN "PASSPHRASE"
+#define STR_LOGSEND_KEY_PIN_EN "PIN"
+#define STR_LOGSEND_KEY_PIN_SURE_EN "PIN ANYWAY"
+#define STR_LOGSEND_KEY_SAME_EN "SAME AS THE FILE"
+#define STR_LOGSEND_KEY_DELETE_EN "DELETE (best)"
+#define STR_LOGSEND_KEY_KEEP_EN "KEEP"
+#define STR_LOGSEND_KEY_OK_EN "OK"
+#define STR_LOGSEND_LIST_TITLE_EN "CERTIFICATES"
+#define STR_LOGSEND_LIST_NONE_EN "No certificate loaded yet."
+#define STR_LOGSEND_LIST_NONE_HOW_EN "Load the .p12 file that TQSL saves on your computer: touch LOAD NEW."
+#define STR_LOGSEND_LIST_FULL_EN "All 8 places are taken: remove a certificate before loading another."
+#define STR_LOGSEND_LIST_HINT_EN "Touch one for its details. Locked: the passphrase is asked when you send."
+#define STR_LOGSEND_CARD_ERROR_EN "The card could not be read."
+#define STR_LOGSEND_ROW_ENTITY_EN "DXCC %ld"
+#define STR_LOGSEND_ROW_ENDED_EN "ended %s !"
+#define STR_LOGSEND_ROW_LEFT_EN "%ld days left %s"
+#define STR_LOGSEND_ROW_QSOS_EN "QSOs to %s"
+#define STR_LOGSEND_ROW_TO_EN "to %s"
+#define STR_LOGSEND_SPAN_EN "%s to %s"
+#define STR_LOGSEND_NO_END_EN "no end"
+#define STR_LOGSEND_F_CALL_EN "Call sign"
+#define STR_LOGSEND_F_ENTITY_EN "DXCC entity"
+#define STR_LOGSEND_F_QSOS_EN "QSOs"
+#define STR_LOGSEND_F_VALID_EN "Valid"
+#define STR_LOGSEND_F_ISSUER_EN "Issued by"
+#define STR_LOGSEND_F_SERIAL_EN "Serial"
+#define STR_LOGSEND_F_LOCATION_EN "Location"
+#define STR_LOGSEND_ISSUER_ARRL_EN "ARRL Logbook of the World"
+#define STR_LOGSEND_ISSUER_OTHER_EN "not the ARRL (a test certificate)"
+#define STR_LOGSEND_EXPIRED_EN "Ended on %s: renew it in TQSL, then load the new .p12."
+#define STR_LOGSEND_RENEW_EN "%ld days left: renew it in TQSL, then load the new .p12."
+#define STR_LOGSEND_REMOVE_HINT_EN "REMOVE overwrites the sealed key and deletes it from the card."
+#define STR_LOGSEND_REMOVE_SURE_EN "Touch REMOVE? to delete it from this card. It stays valid at the ARRL. If someone may have copied it, tell the ARRL."
+#define STR_LOGSEND_LOAD_TITLE_EN "LOAD A CERTIFICATE"
+#define STR_LOGSEND_LOAD_CARD_EN "a .p12 on the card: in its top folder, SHACKBOX or CONFIG"
+#define STR_LOGSEND_LOAD_WEB_EN "phone or computer on this Wi-Fi"
+#define STR_LOGSEND_LOAD_WEB_NOT_EN "not in this version"
+#define STR_LOGSEND_LOAD_NEED_EN "You need the .p12 file that TQSL saves: Save Callsign Certificate to File."
+#define STR_LOGSEND_WEB_TITLE_EN "WAITING FOR THE FILE"
+#define STR_LOGSEND_WEB_HOW_EN "On a phone or computer on this Wi-Fi open the radio's web page, /cert, and choose your .p12 file."
+#define STR_LOGSEND_WEB_NO_PASS_EN "The password is NOT typed there. You type it here."
+#define STR_LOGSEND_WEB_LEFT_EN "Open for %lu s more. The return key stops it."
+#define STR_LOGSEND_HELP_TITLE_EN "GET THE .p12 FROM TQSL"
+#define STR_LOGSEND_HELP_1_EN "1. In TQSL open Callsign Certificates and click your call."
+#define STR_LOGSEND_HELP_2_EN "2. Menu Callsign Certificate: Save Callsign Certificate to File."
+#define STR_LOGSEND_HELP_3_EN "3. TQSL asks for a password: type one, do not leave it blank."
+#define STR_LOGSEND_HELP_4_EN "4. Copy the .p12 to this card and load it here."
+#define STR_LOGSEND_HELP_KEYS_EN "This radio's keys type CAPITAL letters, digits, / - and space, 24 at most. Choose a password in TQSL from those."
+#define STR_LOGSEND_HELP_CARD_EN "Once it is loaded, let the radio delete the .p12 from the card."
+#define STR_LOGSEND_CARD_TITLE_EN "ON THE CARD"
+#define STR_LOGSEND_CARD_NONE_EN "No .p12 file on the card."
+#define STR_LOGSEND_CARD_NONE_HOW_EN "Copy the .p12 that TQSL saves to the card's top folder, to SHACKBOX or to SHACKBOX, CONFIG."
+#define STR_LOGSEND_CARD_BYTES_EN "%lu bytes"
+#define STR_LOGSEND_CARD_TAP_EN "Touch your .p12."
+#define STR_LOGSEND_CARD_MORE_EN "There are more than fit here: move yours to a card with fewer."
+#define STR_LOGSEND_LOOK_TITLE_EN "NOT THE RIGHT FILE"
+#define STR_LOGSEND_LOOK_TQ6_EN "This is the certificate the ARRL sent you. It has no private key."
+#define STR_LOGSEND_LOOK_TQ5_EN "This is a request to the ARRL, not a certificate."
+#define STR_LOGSEND_LOOK_GZIP_EN "This is a signed log or a TQSL backup, not a certificate."
+#define STR_LOGSEND_LOOK_PEM_EN "The radio needs the .p12 file that TQSL saves."
+#define STR_LOGSEND_LOOK_OLD_EN "This was saved in TQSL's old format. Turn that preference off and save it again."
+#define STR_LOGSEND_LOOK_NO_PASS_EN "This .p12 has no password: load it from the card, not from the web page."
+#define STR_LOGSEND_LOOK_UNKNOWN_EN "Not a certificate file."
+#define STR_LOGSEND_LOOK_DO_EN "In TQSL use Save Callsign Certificate to File to get the .p12."
+#define STR_LOGSEND_LOOK_DO_TQ6_EN "Load it into TQSL on the computer that made the request, then save a .p12 there."
+#define STR_LOGSEND_PASS_TITLE_EN "PASSWORD OF THE FILE"
+#define STR_LOGSEND_PASS_WHAT_EN "The password you typed in TQSL when you saved the .p12."
+#define STR_LOGSEND_PASS_NONE_EN "This file has no password: just touch ENT. Anyone with the card could have copied it, so delete it at the end."
+#define STR_LOGSEND_PASS_ONLY_HERE_EN "Typed on the radio only: the web keyboard is off and the screen shows stars."
+#define STR_LOGSEND_CONFIRM_TITLE_EN "IS THIS YOUR CERTIFICATE?"
+#define STR_LOGSEND_REFUSE_EXPIRED_EN "Not loaded: it ended on %s and today is %s (%s). Renew it in TQSL, then load the new .p12."
+#define STR_LOGSEND_REFUSE_NOT_YET_EN "Not loaded: it is valid from %s and today is %s (%s). Load it then."
+#define STR_LOGSEND_DATE_GPS_EN "GPS"
+#define STR_LOGSEND_DATE_HELD_EN "GPS, a while ago"
+#define STR_LOGSEND_NO_DATE_EN "Date not known (no GPS yet): the dates are not checked now."
+#define STR_LOGSEND_OTHER_CALL_EN "It is for %s; your station call is %s. Only contacts logged as %s will be signed with it."
+#define STR_LOGSEND_REPLACE_EN "One for this call is loaded already: this replaces it."
+#define STR_LOGSEND_REPLACE_FULL_EN "One for this call is loaded already, and all 8 places are taken: remove that one first."
+#define STR_LOGSEND_LOC_TITLE_EN "WHERE ARE YOU TRANSMITTING FROM?"
+#define STR_LOGSEND_LOC_NAME_EN "PLACE"
+#define STR_LOGSEND_LOC_GRID_EN "GRID"
+#define STR_LOGSEND_LOC_STATE_EN "STATE"
+#define STR_LOGSEND_LOC_PROVINCE_EN "PROVINCE"
+#define STR_LOGSEND_LOC_COUNTY_EN "COUNTY"
+#define STR_LOGSEND_LOC_CQZ_EN "CQ ZONE"
+#define STR_LOGSEND_LOC_ITUZ_EN "ITU ZONE"
+#define STR_LOGSEND_LOC_FROM_GPS_EN "GRID: GPS"
+#define STR_LOGSEND_LOC_GRID_GPS_EN "The grid is from the GPS."
+#define STR_LOGSEND_LOC_GRID_STATION_EN "The grid is the one of SET > My Station."
+#define STR_LOGSEND_LOC_GRID_NONE_EN "No grid yet: touch GRID to type it."
+#define STR_LOGSEND_LOC_NO_STATE_EN "Without the state the other station gets no WAS credit."
+#define STR_LOGSEND_LOC_CHECK_EN "Look at each one, touch it to change it, then SAVE. Kept on this card only."
+#define STR_LOGSEND_SEAL_TITLE_EN "PROTECT IT ON THIS CARD"
+#define STR_LOGSEND_SEAL_PHRASE_EN "12 or more characters: four or five plain words. Safe if the card is lost."
+#define STR_LOGSEND_SEAL_PIN_EN "6 or more digits. Quick, but NOT safe if the card is lost."
+#define STR_LOGSEND_SEAL_SAME_EN "The .p12's own password, if it has 12 or more."
+#define STR_LOGSEND_SEAL_ASKED_EN "It is asked when you send to LoTW. Nothing brings a forgotten one back."
+#define STR_LOGSEND_SEAL_PIN_WARN_EN "A computer can try every PIN in minutes. If you lose the card, treat the certificate as stolen and tell the ARRL. PIN ANYWAY: go on."
+#define STR_LOGSEND_SEAL_NEW_EN "NEW PASSPHRASE"
+#define STR_LOGSEND_SEAL_NEW_PIN_EN "NEW PIN"
+#define STR_LOGSEND_SEAL_AGAIN_EN "TYPE IT AGAIN"
+#define STR_LOGSEND_WIFI_OFF_EN "Wi-Fi is OFF. Its module gives the random numbers, so it is switched on for a moment: it joins no network, but it may send briefly as it starts."
+#define STR_LOGSEND_WORK_READ_EN "READING THE FILE"
+#define STR_LOGSEND_WORK_SEAL_EN "SEALING THE KEY"
+#define STR_LOGSEND_WORK_WAIT_EN "A moment..."
+#define STR_LOGSEND_WORK_SEAL_HOW_EN "Random numbers from the Wi-Fi module, then the sums: some seconds, up to a minute if the module is slow to start. The return key gives it up."
+#define STR_LOGSEND_DONE_TITLE_EN "DONE"
+#define STR_LOGSEND_DONE_READY_EN "The certificate for %s is ready."
+#define STR_LOGSEND_DONE_VALID_EN "Valid to %s. Location: %s."
+#define STR_LOGSEND_DONE_LOCKED_EN "Locked: the passphrase is asked when you send."
+#define STR_LOGSEND_DONE_DELETE_EN "Delete %s from the card? The radio keeps its own sealed copy, and TQSL on your computer still has it."
+#define STR_LOGSEND_WHY_REMOVED_EN "Removed: its key was overwritten."
+#define STR_LOGSEND_WHY_NOT_REMOVED_EN "Not removed: the card could not be written."
+#define STR_LOGSEND_WHY_NO_WEB_EN "Not in this version. Put the .p12 on the card."
+#define STR_LOGSEND_WHY_READ_EN "That file could not be read."
+#define STR_LOGSEND_WHY_BUSY_EN "The last one is still being put away: try again in a moment."
+#define STR_LOGSEND_WHY_PASSWORD_EN "Wrong password, or the file is damaged. Try again."
+#define STR_LOGSEND_WHY_PHRASE_SHORT_EN "12 characters or more, please."
+#define STR_LOGSEND_WHY_PIN_SHORT_EN "6 digits or more, please."
+#define STR_LOGSEND_WHY_FILE_SHORT_EN "The file's password is shorter than 12: choose PASSPHRASE."
+#define STR_LOGSEND_WHY_NO_MATCH_EN "The two were not the same. Start again."
+#define STR_LOGSEND_WHY_RND_MODULE_EN "Not sealed: the Wi-Fi module did not start, and only it can give good random numbers. Try again."
+#define STR_LOGSEND_WHY_RND_NONE_EN "Not sealed: the Wi-Fi module gave no random numbers. Try again."
+#define STR_LOGSEND_WHY_RND_LATE_EN "Not sealed: the Wi-Fi module did not answer in time. Try again."
+#define STR_LOGSEND_WHY_RND_SAME_EN "Not sealed: what the Wi-Fi module gave is not random. Switch the radio off and on, then try again."
+#define STR_LOGSEND_WHY_SEAL_EN "Not sealed: the key could not be read from the file."
+#define STR_LOGSEND_WHY_FULL_EN "Not saved: all 8 places are taken. Remove one first."
+#define STR_LOGSEND_WHY_SAVE_EN "Not saved: the card could not be written. The old certificate, if there was one, is still there."
+#define STR_LOGSEND_WHY_DELETED_EN "The .p12 was overwritten and deleted."
+#define STR_LOGSEND_WHY_NOT_DELETED_EN "The .p12 could NOT be deleted: delete it on a computer."
+#define STR_LOGSEND_WHY_MIC_EN "Stopped: the microphone key was pressed. Nothing was kept."
+#define STR_LOGSEND_WHY_CARD_OUT_EN "Stopped: the card was taken out. Nothing was kept. Put it back and start LOG SEND again."
+#define STR_LOGSEND_WHY_LATE_EN "Stopped after 5 minutes. Nothing was kept."
+#define STR_LOGSEND_WHY_LOCS_READ_EN "The saved places could not be read."
+#define STR_LOGSEND_WHY_LOCS_WRITE_EN "The place was not saved: the card could not be written."
+#define STR_LOGSEND_WHY_LOCS_FULL_EN "8 places are the most: use one of their names."
+#define STR_LOGSEND_WHY_LOC_BAD_EN "That is not a right value: left as it was."
+#define STR_LOGSEND_WHY_NO_FIX_EN "The GPS has no position yet."
 
 /* the keys' names, for the host tests only (not in the firmware) */
 #ifdef LANG_KEY_NAMES
@@ -10198,6 +10494,154 @@ static const char *const lang_key_names[STR_N] = {
     "BEACONS_FROM_GRID",
     "BEACONS_WAIT_UTC",
     "BEACONS_SLOT",
+    "LOGSEND_STEP",
+    "LOGSEND_KEY_LOAD_NEW",
+    "LOGSEND_KEY_REMOVE",
+    "LOGSEND_KEY_REMOVE_SURE",
+    "LOGSEND_KEY_CARD",
+    "LOGSEND_KEY_WEB",
+    "LOGSEND_KEY_HELP",
+    "LOGSEND_KEY_TYPE",
+    "LOGSEND_KEY_MINE",
+    "LOGSEND_KEY_SAVE",
+    "LOGSEND_KEY_PHRASE",
+    "LOGSEND_KEY_PIN",
+    "LOGSEND_KEY_PIN_SURE",
+    "LOGSEND_KEY_SAME",
+    "LOGSEND_KEY_DELETE",
+    "LOGSEND_KEY_KEEP",
+    "LOGSEND_KEY_OK",
+    "LOGSEND_LIST_TITLE",
+    "LOGSEND_LIST_NONE",
+    "LOGSEND_LIST_NONE_HOW",
+    "LOGSEND_LIST_FULL",
+    "LOGSEND_LIST_HINT",
+    "LOGSEND_CARD_ERROR",
+    "LOGSEND_ROW_ENTITY",
+    "LOGSEND_ROW_ENDED",
+    "LOGSEND_ROW_LEFT",
+    "LOGSEND_ROW_QSOS",
+    "LOGSEND_ROW_TO",
+    "LOGSEND_SPAN",
+    "LOGSEND_NO_END",
+    "LOGSEND_F_CALL",
+    "LOGSEND_F_ENTITY",
+    "LOGSEND_F_QSOS",
+    "LOGSEND_F_VALID",
+    "LOGSEND_F_ISSUER",
+    "LOGSEND_F_SERIAL",
+    "LOGSEND_F_LOCATION",
+    "LOGSEND_ISSUER_ARRL",
+    "LOGSEND_ISSUER_OTHER",
+    "LOGSEND_EXPIRED",
+    "LOGSEND_RENEW",
+    "LOGSEND_REMOVE_HINT",
+    "LOGSEND_REMOVE_SURE",
+    "LOGSEND_LOAD_TITLE",
+    "LOGSEND_LOAD_CARD",
+    "LOGSEND_LOAD_WEB",
+    "LOGSEND_LOAD_WEB_NOT",
+    "LOGSEND_LOAD_NEED",
+    "LOGSEND_WEB_TITLE",
+    "LOGSEND_WEB_HOW",
+    "LOGSEND_WEB_NO_PASS",
+    "LOGSEND_WEB_LEFT",
+    "LOGSEND_HELP_TITLE",
+    "LOGSEND_HELP_1",
+    "LOGSEND_HELP_2",
+    "LOGSEND_HELP_3",
+    "LOGSEND_HELP_4",
+    "LOGSEND_HELP_KEYS",
+    "LOGSEND_HELP_CARD",
+    "LOGSEND_CARD_TITLE",
+    "LOGSEND_CARD_NONE",
+    "LOGSEND_CARD_NONE_HOW",
+    "LOGSEND_CARD_BYTES",
+    "LOGSEND_CARD_TAP",
+    "LOGSEND_CARD_MORE",
+    "LOGSEND_LOOK_TITLE",
+    "LOGSEND_LOOK_TQ6",
+    "LOGSEND_LOOK_TQ5",
+    "LOGSEND_LOOK_GZIP",
+    "LOGSEND_LOOK_PEM",
+    "LOGSEND_LOOK_OLD",
+    "LOGSEND_LOOK_NO_PASS",
+    "LOGSEND_LOOK_UNKNOWN",
+    "LOGSEND_LOOK_DO",
+    "LOGSEND_LOOK_DO_TQ6",
+    "LOGSEND_PASS_TITLE",
+    "LOGSEND_PASS_WHAT",
+    "LOGSEND_PASS_NONE",
+    "LOGSEND_PASS_ONLY_HERE",
+    "LOGSEND_CONFIRM_TITLE",
+    "LOGSEND_REFUSE_EXPIRED",
+    "LOGSEND_REFUSE_NOT_YET",
+    "LOGSEND_DATE_GPS",
+    "LOGSEND_DATE_HELD",
+    "LOGSEND_NO_DATE",
+    "LOGSEND_OTHER_CALL",
+    "LOGSEND_REPLACE",
+    "LOGSEND_REPLACE_FULL",
+    "LOGSEND_LOC_TITLE",
+    "LOGSEND_LOC_NAME",
+    "LOGSEND_LOC_GRID",
+    "LOGSEND_LOC_STATE",
+    "LOGSEND_LOC_PROVINCE",
+    "LOGSEND_LOC_COUNTY",
+    "LOGSEND_LOC_CQZ",
+    "LOGSEND_LOC_ITUZ",
+    "LOGSEND_LOC_FROM_GPS",
+    "LOGSEND_LOC_GRID_GPS",
+    "LOGSEND_LOC_GRID_STATION",
+    "LOGSEND_LOC_GRID_NONE",
+    "LOGSEND_LOC_NO_STATE",
+    "LOGSEND_LOC_CHECK",
+    "LOGSEND_SEAL_TITLE",
+    "LOGSEND_SEAL_PHRASE",
+    "LOGSEND_SEAL_PIN",
+    "LOGSEND_SEAL_SAME",
+    "LOGSEND_SEAL_ASKED",
+    "LOGSEND_SEAL_PIN_WARN",
+    "LOGSEND_SEAL_NEW",
+    "LOGSEND_SEAL_NEW_PIN",
+    "LOGSEND_SEAL_AGAIN",
+    "LOGSEND_WIFI_OFF",
+    "LOGSEND_WORK_READ",
+    "LOGSEND_WORK_SEAL",
+    "LOGSEND_WORK_WAIT",
+    "LOGSEND_WORK_SEAL_HOW",
+    "LOGSEND_DONE_TITLE",
+    "LOGSEND_DONE_READY",
+    "LOGSEND_DONE_VALID",
+    "LOGSEND_DONE_LOCKED",
+    "LOGSEND_DONE_DELETE",
+    "LOGSEND_WHY_REMOVED",
+    "LOGSEND_WHY_NOT_REMOVED",
+    "LOGSEND_WHY_NO_WEB",
+    "LOGSEND_WHY_READ",
+    "LOGSEND_WHY_BUSY",
+    "LOGSEND_WHY_PASSWORD",
+    "LOGSEND_WHY_PHRASE_SHORT",
+    "LOGSEND_WHY_PIN_SHORT",
+    "LOGSEND_WHY_FILE_SHORT",
+    "LOGSEND_WHY_NO_MATCH",
+    "LOGSEND_WHY_RND_MODULE",
+    "LOGSEND_WHY_RND_NONE",
+    "LOGSEND_WHY_RND_LATE",
+    "LOGSEND_WHY_RND_SAME",
+    "LOGSEND_WHY_SEAL",
+    "LOGSEND_WHY_FULL",
+    "LOGSEND_WHY_SAVE",
+    "LOGSEND_WHY_DELETED",
+    "LOGSEND_WHY_NOT_DELETED",
+    "LOGSEND_WHY_MIC",
+    "LOGSEND_WHY_CARD_OUT",
+    "LOGSEND_WHY_LATE",
+    "LOGSEND_WHY_LOCS_READ",
+    "LOGSEND_WHY_LOCS_WRITE",
+    "LOGSEND_WHY_LOCS_FULL",
+    "LOGSEND_WHY_LOC_BAD",
+    "LOGSEND_WHY_NO_FIX",
 };
 #endif
 

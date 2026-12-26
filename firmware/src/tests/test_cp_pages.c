@@ -28,7 +28,7 @@ static const struct rpt rpts[2] = {
 };
 const struct rpt *rpt_file_list(int *n) { *n = 2; return rpts; }
 int rpt_file_state(void) { return RPT_F_OK; }
-const char *lang_str(unsigned id) { return &lang_en_pool[lang_en_at[id < STR_N ? id : 0]]; }
+const char *lang_str(unsigned id) { return &lang_en_pool[lang_en_off(id < STR_N ? id : 0)]; }
 const char *memory_mode_name(int mode) { (void)mode; return "DV"; }
 int lv_snprintf(char *b, size_t n, const char *f, ...)
 {
