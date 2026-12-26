@@ -20,6 +20,8 @@ struct fake {
     int nops;
     int fail_at;                /* op number to fail (-1 none) */
     int opn;
+    int stop_after;             /* a "power cut": apply this many mutating ops, then fail the rest with no change (-1 = never) */
+    int applied;                /* mutating ops applied so far */
 };
 
 static void logop(struct fake *f, const char *s)
@@ -60,6 +62,9 @@ static int fk_wipe(void *ctx, int slot, int which)
     logop(f, line);
     if (f->fail_at == f->opn++)
         return -5;
+    if (f->stop_after >= 0 && f->applied >= f->stop_after)
+        return -9;              /* a power cut: nothing more is written */
+    f->applied++;
     if (which == CERT_WHICH_SEA) {
         memset(f->sea[slot], 0, SLOT_CAP);
         f->sea_len[slot] = 0;
@@ -78,6 +83,9 @@ static int fk_put(void *ctx, int slot, int which, const uint8_t *buf, uint32_t l
     logop(f, line);
     if (f->fail_at == f->opn++)
         return -5;
+    if (f->stop_after >= 0 && f->applied >= f->stop_after)
+        return -9;              /* a power cut: nothing more is written */
+    f->applied++;
     if (len > SLOT_CAP)
         return -6;
     if (which == CERT_WHICH_SEA) {
@@ -94,6 +102,7 @@ static void fake_init(struct fake *f, struct cert_io *io)
 {
     memset(f, 0, sizeof *f);
     f->fail_at = -1;
+    f->stop_after = -1;
     io->read_crt = fk_read;
     io->wipe = fk_wipe;
     io->put = fk_put;
@@ -190,33 +199,81 @@ int main(void)
         CHECK(cert_store_free_slot(&io) == 1);
     }
 
-    /* ---- replace: the SAME call+entity reuses slot 0, OLD files wiped
-     *      with zeros BEFORE the new ones are written ---- */
+    /* ---- replace: the SAME call+entity. The NEW certificate is written to
+     *      a FREE slot, read back, and only THEN the old slot is wiped, so a
+     *      power cut never leaves the call with no usable certificate ---- */
     {
         struct cert_rec r2 = rec("Q0ABC", 291, "999", "Park");
         uint8_t sealed[20];
         memset(sealed, 0xBB, sizeof sealed);
         f.nops = 0;                     /* fresh op log */
         int slot = cert_store_add(&io, &r2, sealed, sizeof sealed);
-        CHECK(slot == 0);               /* reused, not a new slot */
+        CHECK(slot == 1);               /* a new free slot, not the old one */
+        int ps = op_after(&f, 0, "put 1 SEA");
+        int pc = op_after(&f, 0, "put 1 CRT");
         int ws = op_after(&f, 0, "wipe 0 SEA");
         int wc = op_after(&f, 0, "wipe 0 CRT");
-        int ps = op_after(&f, 0, "put 0 SEA");
-        int pc = op_after(&f, 0, "put 0 CRT");
-        CHECK(ws >= 0 && wc >= 0 && ps >= 0 && pc >= 0);
-        /* both wipes come before both puts (zeros over the old first) */
-        CHECK(ws < ps && ws < pc && wc < ps && wc < pc);
-        CHECK(ps < pc);                 /* SEA before CRT */
-        /* the new values are in place */
+        CHECK(ps >= 0 && pc >= 0 && ws >= 0 && wc >= 0);
+        CHECK(ps < pc);                 /* new key before new record */
+        /* the OLD slot is wiped only AFTER the new is fully written */
+        CHECK(pc < ws && pc < wc);
+        CHECK(ws < wc);                 /* the old key first */
+        /* only the new certificate remains, in slot 1 */
         struct cert_rec recs[CERT_SLOTS];
         int used[CERT_SLOTS], e = 0;
         CHECK(cert_store_list(&io, recs, used, &e) == 1);
-        CHECK(!strcmp(recs[0].serial, "999") && !strcmp(recs[0].profile, "Park"));
-        CHECK(f.sea_len[0] == 20);
+        CHECK(!used[0] && used[1]);
+        CHECK(!strcmp(recs[1].serial, "999") && !strcmp(recs[1].profile, "Park"));
+        /* put it back in slot 0 for the remove test below */
+        fake_init(&f, &io);
+        {
+            uint8_t s2[20];
+            memset(s2, 0xBB, sizeof s2);
+            CHECK(cert_store_add(&io, &r2, s2, sizeof s2) == 0);
+        }
+    }
+
+    /* ---- power cut at ANY step of a replace leaves old OR new usable,
+     *      never neither (the core crash-safety requirement) ---- */
+    {
+        struct cert_rec r2 = rec("Q0ABC", 291, "777", "Field");
+        uint8_t sealed[16];
+        int k;
+        memset(sealed, 0xEE, sizeof sealed);
+        for (k = 0; k <= 5; k++) {
+            /* a fresh card holding the OLD Q0ABC in slot 0 */
+            struct cert_rec old = rec("Q0ABC", 291, "111", "Home");
+            uint8_t crt[CERT_REC_MAX];
+            int n;
+            fake_init(&f, &io);
+            n = cert_rec_write(&old, crt, sizeof crt);
+            memcpy(f.crt[0], crt, (unsigned)n); f.crt_len[0] = (uint32_t)n;
+            memset(f.sea[0], 0x11, 16);        f.sea_len[0] = 16;
+            /* cut the power after k mutating writes */
+            f.stop_after = k;
+            cert_store_add(&io, &r2, sealed, sizeof sealed);
+            /* whatever happened, some slot still holds a complete,
+             * readable certificate for Q0ABC */
+            int good = 0, s;
+            for (s = 0; s < CERT_SLOTS; s++) {
+                struct cert_rec got;
+                if (f.crt_len[s] && f.sea_len[s] &&
+                    cert_rec_parse(f.crt[s], f.crt_len[s], &got) == 0 &&
+                    !strcmp((char *)got.f.call, "Q0ABC"))
+                    good = 1;
+            }
+            CHECK(good);
+            if (!good)
+                printf("  cut after %d mutating ops: NEITHER usable\n", k);
+        }
     }
 
     /* ---- remove: SEA (the key) then CRT, each zeros-then-deleted ---- */
     {
+        uint8_t sealed[20];
+        fake_init(&f, &io);
+        memset(sealed, 0xBB, sizeof sealed);
+        CHECK(cert_store_add(&io, &r, sealed, sizeof sealed) == 0);
         f.nops = 0;
         CHECK(cert_store_remove(&io, 0) == 0);
         int ws = op_after(&f, 0, "wipe 0 SEA");
@@ -228,7 +285,8 @@ int main(void)
         CHECK(cert_store_list(&io, recs, used, &e) == 0);
     }
 
-    /* ---- full store: 8 distinct, the 9th distinct is refused ---- */
+    /* ---- full store: 8 distinct, the 9th distinct is refused; a replace
+     *      needs a free slot too, so it is also refused when full ---- */
     fake_init(&f, &io);
     {
         uint8_t sealed[8];
@@ -242,9 +300,10 @@ int main(void)
         CHECK(cert_store_free_slot(&io) == -1);
         struct cert_rec r9 = rec("Q0ZZZ", 200, "1", "Home");
         CHECK(cert_store_add(&io, &r9, sealed, sizeof sealed) == CERT_ADD_FULL);
-        /* but replacing an existing call still works when full */
+        /* a replace when full is refused (no free slot to stage the new):
+         * the app asks the operator to remove one first */
         struct cert_rec r3 = rec("Q0AB3", 103, "7", "Home");
-        CHECK(cert_store_add(&io, &r3, sealed, sizeof sealed) == 3);
+        CHECK(cert_store_add(&io, &r3, sealed, sizeof sealed) == CERT_ADD_FULL);
     }
 
     /* ---- a card error partway is reported, not a crash ---- */

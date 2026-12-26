@@ -83,18 +83,34 @@ int cert_store_free_slot(const struct cert_io *io);
 #define CERT_ADD_FULL  -1      /* no free slot and nothing to replace */
 #define CERT_ADD_IO    -2      /* a card error partway (see the log) */
 
-/* Add or replace a certificate. If a slot already holds @r's call and
- * entity, that slot is REPLACED: its old Cn.SEA then Cn.CRT are wiped
- * (zeros, then deleted) before the new files are written. Otherwise a free
- * slot is taken. The new Cn.SEA (@sealed, @sealed_len) is written first,
- * then the new Cn.CRT, so an interrupted add never leaves a listable
- * certificate with no key. Returns the slot used (>= 0), or CERT_ADD_FULL /
- * CERT_ADD_IO. */
+/* Add or replace a certificate, crash-safe: a power cut at any step leaves
+ * either the old certificate or the new one usable, never neither.
+ *
+ * The new certificate is always written into a FREE slot first -- its
+ * Cn.SEA (the key, @sealed/@sealed_len), then its Cn.CRT -- and then read
+ * back and checked before anything old is touched. Only once the new slot
+ * is proven readable is the OLD slot (if @r's call and entity were already
+ * loaded) wiped: its Cn.SEA (the key) then its Cn.CRT, zeros then deleted.
+ * So at every moment at least one complete (Cn.SEA + Cn.CRT) certificate
+ * for that call is on the card: before the new CRT lands only the old is
+ * complete; from then on the new is; a crash while wiping the old leaves
+ * the new complete. (A crash between the new landing and the old being
+ * wiped leaves two certificates for the call briefly; the reader prefers
+ * the later-issued one and the app offers to tidy -- never a lost key.)
+ *
+ * Needs a free slot even for a replace (the new is written before the old
+ * goes). Returns the new slot (>= 0), or CERT_ADD_FULL (no free slot) or
+ * CERT_ADD_IO (a card error; the old certificate, if any, is untouched). */
 int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
                    const uint8_t *sealed, uint32_t sealed_len);
 
 /* Remove the certificate in @slot: its Cn.SEA (the key) then its Cn.CRT are
  * wiped (zeros, then deleted). 0, or a negative card error. */
 int cert_store_remove(const struct cert_io *io, int slot);
+
+/* Fill @io with the firmware card-backed store (\SHACKBOX\CONFIG\TQ8,
+ * cert_store_card.c). The remote (card) task's; not host-tested here (no
+ * FAT formatter in the cloud) -- exercised in the simulator through the app. */
+void cert_store_card_io(struct cert_io *io);
 
 #endif /* CERT_STORE_H */

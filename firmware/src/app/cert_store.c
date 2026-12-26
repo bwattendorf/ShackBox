@@ -81,7 +81,7 @@ int cert_rec_write(const struct cert_rec *r, uint8_t *out, uint32_t cap)
 
     if (off <= 0 || (uint32_t)off > cap)
         return -1;
-    lib_memcpy(out, tmp, (unsigned)off);
+    memcpy(out, tmp, (unsigned)off);
     return off;
 }
 
@@ -128,7 +128,7 @@ int cert_rec_parse(const uint8_t *data, uint32_t len, struct cert_rec *r)
     int ll, vl;
     char tmp[64];
 
-    lib_memset(r, 0, sizeof *r);
+    memset(r, 0, sizeof *r);
     r->f.dxcc = -1;
 
     while (next_line(data, len, &at, &line, &ll)) {
@@ -155,11 +155,11 @@ int cert_rec_parse(const uint8_t *data, uint32_t len, struct cert_rec *r)
             r->f.issuer_is_arrl = a ? 1 : 0;
         } else if (key_is(line, ll, "SER", &v, &vl)) {
             int c = vl < CERT_SERIAL_MAX - 1 ? vl : CERT_SERIAL_MAX - 1;
-            lib_memcpy(r->serial, v, (unsigned)c);
+            memcpy(r->serial, v, (unsigned)c);
             r->serial[c] = 0;
         } else if (key_is(line, ll, "PROF", &v, &vl)) {
             int c = vl < CERT_PROFILE_MAX - 1 ? vl : CERT_PROFILE_MAX - 1;
-            lib_memcpy(r->profile, v, (unsigned)c);
+            memcpy(r->profile, v, (unsigned)c);
             r->profile[c] = 0;
         }
     }
@@ -233,34 +233,52 @@ int cert_store_add(const struct cert_io *io, const struct cert_rec *r,
                    const uint8_t *sealed, uint32_t sealed_len)
 {
     uint8_t crt[CERT_REC_MAX];
-    int slot, n;
+    struct cert_rec check;
+    int old, new_slot, n;
 
-    slot = cert_store_find(io, (const char *)r->f.call, r->f.dxcc);
-    if (slot == -2)
+    old = cert_store_find(io, (const char *)r->f.call, r->f.dxcc);
+    if (old == -2)
         return CERT_ADD_IO;
-    if (slot >= 0) {
-        /* replace: zeros over the OLD files first (B5.5 Replace, B5.7) */
-        if (io->wipe(io->ctx, slot, CERT_WHICH_SEA) < 0)
-            return CERT_ADD_IO;
-        if (io->wipe(io->ctx, slot, CERT_WHICH_CRT) < 0)
-            return CERT_ADD_IO;
-    } else {
-        slot = cert_store_free_slot(io);
-        if (slot == -2)
-            return CERT_ADD_IO;
-        if (slot < 0)
-            return CERT_ADD_FULL;
-    }
-    /* the key first, the public record last, so an interrupted add never
-     * leaves a listable certificate with no key */
-    if (io->put(io->ctx, slot, CERT_WHICH_SEA, sealed, sealed_len) < 0)
+
+    /* always write the new certificate into a FREE slot first */
+    new_slot = cert_store_free_slot(io);
+    if (new_slot == -2)
+        return CERT_ADD_IO;
+    if (new_slot < 0)
+        return CERT_ADD_FULL;           /* a replace needs a free slot too */
+
+    /* the key first, then the public record: an interrupted write leaves
+     * the new slot without a Cn.CRT (so it does not list) while the old is
+     * still whole */
+    if (io->put(io->ctx, new_slot, CERT_WHICH_SEA, sealed, sealed_len) < 0)
         return CERT_ADD_IO;
     n = cert_rec_write(r, crt, sizeof crt);
-    if (n < 0)
+    if (n < 0) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);    /* tidy the orphan key */
         return CERT_ADD_IO;
-    if (io->put(io->ctx, slot, CERT_WHICH_CRT, crt, (uint32_t)n) < 0)
+    }
+    if (io->put(io->ctx, new_slot, CERT_WHICH_CRT, crt, (uint32_t)n) < 0) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CRT);
+        io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
         return CERT_ADD_IO;
-    return slot;
+    }
+
+    /* check the new slot is readable before touching the old one */
+    if (slot_rec(io, new_slot, &check) != 1) {
+        io->wipe(io->ctx, new_slot, CERT_WHICH_CRT);
+        io->wipe(io->ctx, new_slot, CERT_WHICH_SEA);
+        return CERT_ADD_IO;
+    }
+
+    /* now the new certificate is complete and proven: wipe the old one,
+     * key first (B5.5 Replace, B5.7). A crash here leaves the new whole. */
+    if (old >= 0 && old != new_slot) {
+        if (io->wipe(io->ctx, old, CERT_WHICH_SEA) < 0)
+            return CERT_ADD_IO;
+        if (io->wipe(io->ctx, old, CERT_WHICH_CRT) < 0)
+            return CERT_ADD_IO;
+    }
+    return new_slot;
 }
 
 int cert_store_remove(const struct cert_io *io, int slot)
