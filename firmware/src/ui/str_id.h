@@ -2414,6 +2414,7 @@ enum str_id {
     STR_QSO_COUNTY,
     STR_QSO_PARK,
     STR_QSO_COMMENT,
+    STR_QSO_LOG,
     STR_RTTY_SHIFT,
     STR_RTTY_BAUD,
     STR_RTTY_REV,
@@ -3301,7 +3302,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2409
+#define STR_N_BASE 2410
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -5713,6 +5714,7 @@ enum str_id {
 #define STR_QSO_COUNTY_EN "County"
 #define STR_QSO_PARK_EN "Park/ref"
 #define STR_QSO_COMMENT_EN "Comment"
+#define STR_QSO_LOG_EN "LOG"
 #define STR_RTTY_SHIFT_EN "SHIFT"
 #define STR_RTTY_BAUD_EN "BAUD"
 #define STR_RTTY_REV_EN "REV"
@@ -9006,6 +9008,7 @@ static const char *const lang_key_names[STR_N] = {
     "QSO_COUNTY",
     "QSO_PARK",
     "QSO_COMMENT",
+    "QSO_LOG",
     "RTTY_SHIFT",
     "RTTY_BAUD",
     "RTTY_REV",
