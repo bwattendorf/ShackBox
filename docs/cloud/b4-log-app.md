@@ -1,212 +1,161 @@
 # cloud/b4-log-app — the LOG card app
 
-Order: the LOG card app (see/search/correct/import/export/look after the one
-logbook), a card app on the kit with its own icon, in its menu section.
-Base: `origin/cloud/b4-rc-next`. No radio in this session; nothing here has
-been tried on a radio.
+Order: the LOG card app (see / search / correct / import / export / look
+after the one logbook BOOK\LOG.ADI), a card app on the kit with its own icon,
+in its menu section. Base: `origin/cloud/b4-rc-next`. No radio in this
+session; nothing here has been tried on a radio. The simulator builds with
+system gcc headless (`make -C firmware/src sim SDL=0`, writes PNGs); the ARM
+build and `test_stack_depth` are the laptop's at merge. The host C tests that
+need shackbox-modes link `target/release/libshackbox_modes.a`, built here with
+`cargo build --release -p shackbox-ffi`.
 
-## What this session built
+## Done and pushed
 
-The **export logic** for the LOG app's part 5, as a pure, allocation-free,
-host-tested library module. This is the data heart of the app's export: the
-on-radio LOG page, once built, loops over the tidied records and calls into
-this to write each upload file.
+### Part 5 — export logic (`crates/logbook::export`)
 
-### Files
+Pure, allocation-free, host-tested (`crates/logbook/tests/export.rs`, 16
+tests). `Format = Full | Pota | Wwff | Sota | Tqsl`; `write_record`,
+`write_header`, `pota_required` (+`PotaField`), `wwff_filename`, `in_range`.
+TQSL uses the existing `service_mode`/`lotw_prop`/`lotw_sat_ok`. Driven by
+`crate::merge` (Resolver + keep) so an edit exports at its latest revision
+and a delete not at all.
 
-- `crates/logbook/src/export.rs` (new) — the export module.
-- `crates/logbook/src/lib.rs` — one line: `pub mod export;`.
-- `crates/logbook/tests/export.rs` (new) — 16 tests.
-- `docs/MANUAL.md` — a paragraph in "The one logbook on the card" listing
-  the export formats (flagged PC-only, no LOG page yet).
+### Part 7 — AWARDS and the station page read BOOK\LOG.ADI (RELEASE BLOCKER)
 
-### What `export` does
+Wired and, after the laptop's review, the six follow-up fixes are in.
 
-`Format` = `Full | Pota | Wwff | Sota | Tqsl`. `write_record(rec, format,
-my_call, out)` writes one ADIF record (ending `<EOR>` + newline) into a
-caller-lent buffer and returns `Written::Bytes(n)`, `Written::Skipped` (not
-for this format), or `Written::TooSmall` (nothing written — never a part
-record, never a panic; the writer mirrors `journal.rs`'s bounded writer).
+`firmware/src/app/qso_resolve.c`/`.h` — winning-non-deleted resolution of the
+one logbook (highest `APP_SHACKBOX_REV` of an id wins; a deletion of that id
+drops it; an unnumbered record is always kept), the same rule
+`crates/logbook::merge` uses. It offers: a buffer pass pair
+(`qso_rslv_scan`/`qso_rslv_keep`/`qso_rslv_feed`); a **streaming** pair
+(`qso_rslv_scan_stream`/`qso_rslv_feed_stream`) that reads the card twice
+through a small window and never holds the log whole; a public record
+iterator (`qso_rec_end`) and id reader (`qso_rec_id`); and the cross-file
+"count once" signature set (`qso_seen`). Compiled as its own file (in
+`APP_SRC` and `AWARDS_PAGE`), not `#include`d. Host-tested
+(`tests/test_qso_resolve.c`): new / edited / deleted / doubled / torn-tail /
+overflow, a field value that contains `"<EOR>"`, the streaming path with a
+partial-record carry, the seen-set, and the iterator/id reader.
 
-- **Full** — plain ADIF 3.1.8, every field the contact holds.
-  `write_header(Format::Full, out)` writes an ADIF 3.1.8 header.
-- **POTA** — the fields a POTA upload needs. `pota_required(rec, my_call)`
-  returns the first missing field (`PotaField`) so the app refuses the whole
-  export with a plain reason; the app groups by `(my_pota_ref, date)` and
-  writes one file per park and UTC day.
-- **WWFF** — the WWFF `MY_SIG`/`SIG` references. `wwff_filename(call, ref,
-  day, out)` builds the ideal `<call>@<reference><yyyymmdd>.adi` name.
-- **SOTA** — `MY_SOTA_REF` and `SOTA_REF`.
-- **TQSL** — only what LoTW takes: `service_mode()` None → the contact is
-  left out; `lotw_prop()` ExcludeContact (RPT/INTERNET/ECH/IRL) → left out,
-  Drop (LOS/GWAVE) → the `PROP_MODE` field dropped; `lotw_sat_ok()` false →
-  `PROP_MODE`/`SAT_NAME` dropped, so `SAT` is kept only with its name.
+- **AWARDS** (`apps/awards/awards_card.c`, `awards_work.c`): the one logbook
+  is **streamed** from the card (`do_booklog`), its id table carved from the
+  app's own span and sized from the file, so 50,000 contacts resolve right.
+  Every log (BOOK, APPLOG, POTA day files, the emergency log) is fed through
+  `aw_core_feed_once`, which skips a record whose `(call, band, mode group,
+  UTC day)` signature was already fed, so a contact in more than one file
+  **counts once**. The export (`EXPORT.ADI`) now carries the one logbook's
+  numbered contacts above the marker — BOOK streamed and filtered in C
+  (`qso_rec_id`, `id > marker`, winning/non-deleted) — not just APPLOG.
+  `log_truncated` (the page's `"+"`) is set only when a log really does not
+  fit. `crates/awards` is NOT edited (the dedup and the BOOK export are in
+  our own `awards_work.c` / `awards_card.c`; a crate change would only be
+  needed for a streaming export inside the crate, which we avoided).
+  Host-tested in `tests/test_awards_app.c` (count-once per old file,
+  deduping-off). The full bilingual `log_truncated` note replaces the `"+"`
+  with the LOG strings in the Register commit.
+- **Station page** (`app/stn_card.c` `next_log`/`feed_book_resolved`): the one
+  logbook's tail is now resolved — streamed from the card twice and only the
+  winning, non-deleted record of each contact fed to `stn_log` — so a deleted
+  contact is **not** shown as worked and an edit shows its latest call and
+  band. Its id table (`w->book_slot`, `STN_BOOK_IDS` ≈ 12 kB) is in the
+  transient `work` heap; `RAM_MARGIN` and stack margins are untouched (the
+  laptop's ARM build + `test_stack_depth` should confirm). Tested in
+  `tests/test_stn_card.c` (`test_book_revisions`), which compiles and links
+  here but needs `mkfs.vfat` to run (the laptop/CI has it); the resolution
+  logic itself is covered by `test_qso_resolve`.
 
-Edits and deletes: export is driven by `crate::merge` (`Resolver` + `keep`),
-so an edited contact exports at its winning revision and a deleted one not
-at all. A test ties the two together.
+The old unwired `app/log_merge.c`/`.h` and `tests/test_log_merge.c` were
+removed (consolidated onto `qso_resolve`).
 
-`in_range(date, from, to)` is the inclusive date-range test (a 0 bound is
-open) for the date-range exports.
+Built headless (SDL=0): `AWARDS-sim` and `shackbox-sim` link clean. `make`'s
+`test-*` targets shell out to the ARM CC, so the host tests above were run
+with a direct host-gcc line; `test_tx_paths` 0 failed. Not run here: the ARM
+build and `test_stack_depth` (no `arm-none-eabi-gcc`), and any test needing
+`mkfs.vfat`.
 
-### Exact test results (this session, on the host)
+## Not done — the LOG card app (parts 1–4, 6, 8, and the Register commit)
 
-- `cargo test -p logbook --test export` — **16 passed, 0 failed** (debug).
-- `cargo test -p logbook --release` — the whole crate (export included)
-  **passed, 0 failed**.
-- `cargo clippy -p logbook --all-targets -- -D warnings` — clean.
-- `cargo fmt -p logbook -- --check` — clean (only the new files; an
-  unrelated pre-existing fmt drift in `tests/record_fields.rs` was left
-  untouched).
-- `cargo check --workspace` — **compiles, exit 0** (my addition breaks
-  nothing; the module is a leaf nothing else yet calls).
+The on-radio LOG card app (`firmware/src/apps/log/`) is **not built**. It is
+a large multi-screen LVGL app that must be screenshot-verified in English and
+Japanese; it is the next work. Everything needed to build it efficiently is
+below.
 
-### Memory / stack
+### Kit card-app shape (copy AWARDS)
 
-Pure library, allocation-free, no `.bss` of its own: it writes into a buffer
-the caller lends (the LOG app's own card-sector / record buffer). Adds no
-firmware RAM or stack use in this session (no C app built yet). Not measured
-on a radio.
+`app_def` with `.shell = &kit_page_shell`, `.page = &page` (a `struct
+kit_page` with `build`/`update`/`closed`/`main_dial`/`multi`/`push`/`back`),
+and the card driver hooks `.card_ready` / `.card_poll` / `.card_busy` /
+`.leaving`. Mirror `apps/awards/awards_app.c` + `awards_card.c` +
+`awards_ui.c` (a card driver phase machine polled from `card_poll`, a snapshot
+the UI reads). Card access is `sdp_find`/`fat_reader`/`fat_read_at` as in
+`awards_card.c`. Lent RAM via `app_kit_spans` (see `start_mem` there). The
+streaming resolver (`qso_rslv_*_stream`, `qso_rec_end`, `qso_rec_id`) is ready
+for the browse/tidy/rebuild passes.
 
-### Kit calls / settings added
+### Registration checklist (one "Register LOG" commit — added lines only)
 
-None. No app-kit call, no settings byte, no FFI, no firmware C, no change to
-any shared/registered list (`build.py` APPS, `pages.mk`, `app_tiles.c`,
-`menu_nav.c`, icons, page numbers, language files, simulator page list,
-`sd_paths`, `card_folders.txt`, the root `Cargo.toml` members, or
-`shackbox-ffi`). So there is nothing to put in a "Register LOG" commit yet.
+- `firmware/build.py` APPS tuple: `("LOG.BIN", None, "the LOG app")` — `None`
+  for the library symbol, like `PSK.BIN` (browse uses no shackbox-modes call).
+- `fs/sd_paths.h`: `#define SDP_APP_LOG "LOG.BIN"`.
+- `app/menu_nav.h`: add `P_LOG` to the page-id enum (near `P_BEACONS`).
+- `app/app_tiles.c`: `{ P_LOG, SDP_APP_LOG, STR_NAV_DIGI_LOG },`.
+- `app/menu_nav.c`: the what-text row `{ STR_NAV_DIGI_LOG,
+  STR_NAV_DIGI_LOG_WHAT, P_LOG }`, the name `[P_LOG] = "LOG"`, and put `P_LOG`
+  in the right MENU-2 section row (with `P_AWARDS` — logging tools).
+- `apps/pages.mk`: add `LOG` to `PAGE_APPS`, a `LOG_PAGE :=` list
+  (`apps/log/log_app.c apps/log/log_card.c apps/log/log_ui.c app/qso_resolve.c`),
+  a `LOG_STACK` line if the card driver gets its own task, and `-Iapps/log`.
+  (`qso_resolve.c` is already a standalone file; list it, never `#include` it.)
+- `ui/lang/en.txt` and `ui/lang/ja.txt`: `NAV_DIGI_LOG`, `NAV_DIGI_LOG_WHAT`,
+  and every `LOG_*` screen string (English and Japanese), then run
+  `python3 firmware/tools/lang.py gen` to regenerate `ui/str_en.c` /
+  `ui/str_id.h` (do NOT hand-edit those — they are generated).
+- The per-app **icon** (order, 2026-12-25: a distinct icon, its own section,
+  a test fails for no/shared icon). Find the icon registry the icon/section
+  test checks (search the tools for that test) and add LOG's own glyph; group
+  LOG under the logging/tools section.
+- Add the AWARDS `log_truncated` bilingual note string here too (replacing the
+  `"+"` placeholder in `awards_ui.c`).
 
-## What is NOT done (and why)
+### The screens (parts 1–6)
 
-The on-radio LOG **card app itself is not built** this session. The order's
-parts 1–4, 6, 7, 8 (browse through the index, search, edit/delete via the
-writer, streaming ADIF import, backup/tidy/rebuild caches, the AWARDS and
-station-page read-also edits, the LVGL screens in English and Japanese, the
-icon and menu-section wiring, the simulator screenshots) are not started.
+1. **Browse** (part 2): newest-first, a screen at a time, 50,000 contacts,
+   never the whole log in RAM. `LOG.IDX` (`BOOK_IDX_FILE`, 16-byte entries,
+   `logbook::index` format) is the LOG app's own cache to **write** (qso_log
+   reads it). Gotcha: an `IndexEntry` stores offset/call_hash/date/minute/band/
+   class/flags but **NOT id or rev**, so it cannot resolve edits by itself —
+   to show only winning revisions, read each candidate record (by its offset)
+   for its id/rev (`qso_rec_id`) and skip ids already shown while walking
+   newest→oldest, with a bounded "seen ids" set (`qso_seen`). Columns: date,
+   time, call, band, mode, path mark, upload/confirmation letters (the entry
+   flags give conf; upload state is from `LOG.STA`). If `LOG.IDX` is
+   missing/stale (`sbx_logj_index_check`), rebuild it (part 6) first.
+2. **Search** (part 3 of the order's list): by call, date range, band, mode,
+   not-confirmed, not-sent, park, summit — over the index plus `LOG.STA`.
+3. **Edit / delete**: through the main program's writer — `qso_save`
+   (a new revision) and `qso_del` (a deletion record) in `app/qso_log.c`; never
+   rewrite the file in place. The smallest kit/app call for it, with a test.
+4. **Export screens**: on top of `crates/logbook::export`. This needs that
+   module reachable from C — add FFI (`sbx_logj_export_*` in
+   `crates/shackbox-ffi`, a Register-commit shared list) wrapping
+   `export::write_record`/`write_header`/`pota_required`/`wwff_filename`, or
+   re-drive it. Formats and rules already done in the crate. (AWARDS already
+   writes its own EXPORT.ADI of the one logbook in C via the resolver; the LOG
+   app's export screens add the POTA/WWFF/SOTA/TQSL formats and a date range.)
+5. **Import** from `\SHACKBOX\LOGS\IMPORT` (4 kB at a time): "whole log" and
+   "awards only"; skip+report a bad record by line; the same file twice adds
+   nothing (match rule = `cloud/b4-log-core`'s). Offer old `APPLOG.ADI`, POTA
+   day files, CONTEST exports once.
+6. **Backup / tidy / rebuild**: dated copy; tidy via `LOG.NEW`→check→rename
+   (`qso_rslv_*`, same winning/non-deleted rule as the export); rebuild
+   `LOG.IDX`, `CALLS.IDX`, and the "needed" store.
 
-Reasons, honestly:
+### Radio test steps (when the app exists)
 
-- **No radio and no ARM toolchain** here (`arm-none-eabi-gcc` is absent), so
-  `python3 firmware/build.py` (the real radio build) cannot run, and an
-  LVGL card app cannot be iterated on with screenshots and verified. Only
-  system gcc (host/simulator C tests) and cargo are available.
-- **Sibling branches not yet merged.** The order says `cloud/b4-log-entry`
-  and `cloud/b4-log-needed` run from the same base and "expect one to be
-  merged first"; the app builds on their pieces (the entry writer path and
-  the "needed" store). Racing ahead to build the C app on top of unmerged
-  sibling work would conflict and likely break.
-- Building ~2000 lines of unverifiable LVGL C and claiming it works would
-  break the project rule against presenting partial behaviour as working.
-
-So this session delivered the one large, self-contained, fully host-tested,
-non-duplicating piece the app needs — the export formatting — and stopped
-there rather than half-build the UI.
-
-### Checks the "Finish" list asks for that did NOT run here
-
-A check that did not run is not a pass:
-
-- `make -C firmware/src test` (host C tests) — **not run** (no firmware C was
-  touched; unaffected by this change).
-- `python3 firmware/build.py` (ARM build with all apps) — **cannot run**
-  here (no ARM toolchain; `--system-gcc` still needs the pinned build set
-  up).
-- the simulator's all-pages test — **not run** (no new page added).
-- `test_tx_paths`, `test_stack_depth` — **not run** (no transmit path and no
-  task/stack touched; both unaffected).
-- `cargo test --workspace --release` — the first-compile exceeded the 2 min
-  shell limit; instead the `logbook` crate was tested in release (passed)
-  and `cargo check --workspace` confirmed the whole workspace compiles.
-
-## Steps to test on the radio (for the export piece, once the LOG app exists)
-
-There is no radio-testable piece yet — the export logic has no on-radio
-caller. When the LOG app's export screen is built on top of this:
-
-1. Log a few made-up contacts (K1ABC etc.) across POTA, SOTA, WWFF and plain
-   modes, including an edit and a delete of one.
-2. Export each format; copy the files off the card.
-3. Read each back in a desktop logger (and for TQSL, run it through the
-   ARRL's TQSL) and confirm: the edited contact appears once at its latest
-   values, the deleted one is absent, POTA refuses with a named field when
-   one is missing, the WWFF file's intended name matches, SOTA carries both
-   summit refs, and TQSL leaves out repeater/internet contacts and unpaired
-   SAT while keeping SAT-with-name.
-
-## Next, to finish the order
-
-Build the LOG card app (`firmware/src/apps/log/`) on the kit, copying the
-shape of `firmware/src/apps/navtex`: browse through `LOG.IDX` a screen at a
-time (never the whole log in RAM — the index is read a sector at a time and
-each entry is `logbook::index::IndexEntry`, 16 bytes), search, edit/delete
-through the main program's `qso_save`/`qso_del`, streaming import from
-`\SHACKBOX\LOGS\IMPORT`, this export module for part 5, and
-backup/tidy/rebuild (tidy uses the same `Resolver` + `keep` this export
-does). Then the AWARDS app and station page must also read `BOOK\LOG.ADI`
-(order part 7), counting each contact once across the old files. Register the
-app's shared-list lines (icon, section, page number, language, simulator,
-FFI) in one "Register LOG" commit. Each with failing-first tests and
-simulator screenshots in English and Japanese.
-
-## Later session — step 1 (part 7) resolution core
-
-Step 1 of the order (AWARDS `awards_card.c` and the station page
-`stn_card.c`/`next_log` read `BOOK\LOG.ADI`: newest revision only, a deleted
-contact does not count, a copy in an old file counts once, a too-big log is
-said on the page) was started by building its decision core first, as a
-pure, host-tested C module — the awards engine (`crates/awards`, which must
-not be edited) streams raw ADIF and does NOT resolve a contact's revisions,
-deletions or duplicates, so that resolution has to live in the C driver.
-
-### Files (this session)
-
-- `firmware/src/app/log_merge.c` / `.h` (new) — the resolver. It works on
-  `(id, rev, deleted)` events (which a driver pulls from each ADIF record
-  with `sbx_logj_read`), over memory the caller lends:
-  - two passes: `lm_note` over every record of every file (learn each id's
-    winning revision and whether it is a deletion), then `lm_keep` per record
-    (1 if this is the record to count — the winning revision, not a deletion,
-    not already taken, so a copy counts once);
-  - an unnumbered record (`id == 0`) is its own contact, kept unless it is a
-    deletion;
-  - a deletion wins at an equal revision; a later non-deletion revision
-    revives a contact;
-  - `lm_overflow` is set when more ids are met than the lent buffer holds, so
-    the reader can say "too big to count in full" instead of a wrong total;
-  - `lm_seen(id)` lets a reader skip an id already met in an earlier file.
-- `firmware/src/Makefile` — one `TESTS += log_merge` block (host test).
-- `firmware/src/tests/test_log_merge.c` (new) — 30 checks, failing-first.
-
-### Exact test result (this session, host gcc)
-
-```
-test_log_merge   30 checks, 0 failed
-```
-
-Pure C, no FFI, no card, no radio; allocation-free over a lent buffer. Not
-run on a radio; made-up ids only.
-
-### NOT done this session, and why
-
-- **The driver wiring is not done.** `awards_card.c` still reads the old
-  `APPLOG.ADI` (plus POTA/emergency logs) and `stn_card.c`'s `next_log`
-  still reads the old per-app files; neither reads `BOOK\LOG.ADI` yet, and
-  the "too big" line is not on either page.
-- **It could not be verified here.** Wiring the drivers needs
-  `sbx_logj_read` (the Rust modes FFI). This cloud box has no built
-  `libshackbox_modes.a` (host or ARM) and no `arm-none-eabi-gcc` staged, and
-  the simulator links neither that lib nor a `sbx_logj_read` fake, so a
-  wired `awards_card.c`/`stn_card.c` can be neither host-tested
-  (`test_awards_app` needs the lib), sim-built, nor ARM-built here. Pushing
-  that wiring unverified would risk the branch. The laptop (with the modes
-  lib and a radio) is where the wiring and its tests belong.
-- Steps 2–7 (the LOG card app, edit/delete, export screens, import, backup/
-  tidy/rebuild, English/Japanese + icon + Register LOG + simulator pictures)
-  are not started.
-
-Next step: wire `log_merge` into `awards_card.c` (read `BOOK\LOG.ADI`, two
-passes, dedup the old files by `lm_seen`, feed only `lm_keep` winners to
-`aw_core_feed`, a `too_big` flag from `lm_overflow` on `aw_snap` and an
-`awards_ui` line) and into `stn_card.c`'s `next_log` (newest non-deleted
-record per call), with failing-first tests against the real modes lib — on
-the laptop.
+Log made-up contacts (K1ABC …) across POTA/SOTA/WWFF/plain incl. an edit and a
+delete; browse newest-first on a 50k-record card (memory stays bounded); search
+each field; edit and delete survive a restart; import twice (no dupes); export
+each format and read it back; tidy with a simulated cut at each step; damaged
+files give a plain message; AWARDS and the station page show the BOOK contacts
+and the "too big" note.

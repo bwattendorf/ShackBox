@@ -45,4 +45,61 @@ int qso_rslv_feed(const uint8_t *log, uint32_t len,
                   void (*emit)(const uint8_t *rec, uint32_t n, void *user),
                   void *user);
 
+/* The one logbook can be 11 MB (50,000 contacts): too big for any buffer, so
+ * it is resolved by reading the card twice through a small window. @rd reads
+ * @n bytes at card offset @off into @dst (both multiples of 512, as
+ * fat_read_at does), returning 0 on success or non-zero on a card error
+ * (streaming then stops, keeping what it has). @size is the file's real
+ * length in bytes; bytes a sector holds past @size are ignored. @win
+ * (@wincap bytes, a multiple of 512, larger than the biggest record) is the
+ * caller's sliding window; @slots the id table, sized from the file so it
+ * does not overflow. The same bytes must come back on the second pass. */
+typedef int (*qso_rd512)(void *user, uint32_t off, uint8_t *dst, uint32_t n);
+
+/* Pass one, streamed: note every record's id/rev/del into @slots. Returns 1
+ * if the table overflowed or a record was larger than the window (the count
+ * may then be low), else 0. */
+int qso_rslv_scan_stream(void *user, qso_rd512 rd, uint32_t size,
+                         uint8_t *win, uint32_t wincap,
+                         struct qso_rslot *slots, uint32_t nslots);
+
+/* Pass two, streamed: re-read the file and call @emit(rec, n, euser) for each
+ * winning, non-deleted record (its bytes live in @win only until @emit
+ * returns). Returns 1 if a record was larger than the window, else 0. */
+int qso_rslv_feed_stream(void *user, qso_rd512 rd, uint32_t size,
+                         uint8_t *win, uint32_t wincap,
+                         const struct qso_rslot *slots, uint32_t nslots,
+                         void (*emit)(const uint8_t *rec, uint32_t n, void *euser),
+                         void *euser);
+
+/* The end (exclusive) of the ADIF record beginning at @s in @log[0..len),
+ * just past its <EOR> and any trailing CR/LF; 0 if no complete record is
+ * left (a torn tail). Fields are walked by their declared length, so a
+ * "<EOR>" inside a field value is data. Lets a caller step records of any
+ * buffer (the dedup feed walks each log file this way). */
+uint32_t qso_rec_end(const uint8_t *log, uint32_t len, uint32_t s);
+
+/* Read one record's APP_SHACKBOX_ID/REV/DEL (walking fields by length).
+ * Returns 1 if it has an id (@id/@rev/@del filled), 0 if unnumbered. Lets the
+ * export pick numbered contacts above a marker. @id/@rev/@del may be NULL. */
+int qso_rec_id(const uint8_t *rec, uint32_t n, uint32_t *id, uint32_t *rev, int *del);
+
+/* A set of 32-bit QSO signatures ((call, band, mode group, UTC day), the
+ * same dupe key the entry card shows), open-addressed in memory the caller
+ * lends, for counting one contact once across several log files. */
+struct qso_seen {
+    uint32_t *slots;    /* @words entries, 0 = empty */
+    uint32_t words;
+    uint32_t used;
+};
+
+/* Start empty over @mem[0..words) (each word a slot). */
+void qso_seen_reset(struct qso_seen *s, uint32_t *mem, uint32_t words);
+
+/* 1 if @sig was not there (now remembered), 0 if it was already present, or
+ * if the set is full and @sig is new (a full set simply stops deduping, so
+ * counts can be high, never low). Signature 0 is mapped to a fixed non-zero
+ * value so it is stored like any other. */
+int qso_seen_add(struct qso_seen *s, uint32_t sig);
+
 #endif
