@@ -69,6 +69,10 @@ void sbx_upd_progress_in(void *w, uint32_t *d, uint32_t *t) { *d = *t = 0; }
 #endif
 
 void vTaskDelay(uint32_t ticks);
+static int sched_held;                  /* vTaskSuspendAll: main.c's app_switch_off */
+#define taskSCHEDULER_NOT_STARTED 1
+#define taskSCHEDULER_RUNNING 2
+#define xTaskGetSchedulerState() (sched_held ? 0 : taskSCHEDULER_RUNNING)
 #define StackType_t uint32_t
 #define uxTaskGetStackHighWaterMark(t) 610u     /* words */
 #include "../fs/fat.c"
@@ -1613,6 +1617,7 @@ void vTaskDelete(void *t)
 }
 void vTaskDelay(uint32_t ticks)
 {
+    CHECK(!sched_held);                 /* FreeRTOS's assert: the crash screen, not off */
     paused++;
 }
 static int fed;                         /* the watchdog fed while the console waits */
