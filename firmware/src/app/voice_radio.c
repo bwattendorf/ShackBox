@@ -5,6 +5,7 @@
 #include "radio_region.h"
 #include "rx_dsp.h"
 #include "settings.h"
+#include "tx_guard.h"
 #include "voice_radio.h"
 #include "voice_set.h"
 
@@ -66,9 +67,21 @@ static int put_take(struct settings *s, void *arg)
     return t->took = voice_set_take(s, t->req, &t->mode);
 }
 
+/* on the VFO, or on a code plug channel: while one is being set or left the
+ * settings are one's already and the radio the other's still (cp_tune.c), so
+ * the filter it is on is not what they keep */
+static int settled(void)
+{
+    struct tx_guard_cp_ch c;
+
+    return tx_guard_cp_vfo() || tx_guard_cp_on(&c);
+}
+
+/* asked again in settings_update's one step: the GUI task may leave the
+ * channel between the look and here */
 static int put_track(struct settings *s, void *arg)
 {
-    return voice_set_track(s, (const struct voice_now *)arg);
+    return settled() && voice_set_track(s, (const struct voice_now *)arg);
 }
 
 void voice_radio_poll(void)
@@ -110,7 +123,7 @@ void voice_radio_poll(void)
     /* what the radio is on now, chosen however (the screen, CI-V, here):
      * kept, once no change is waiting for radio_poll */
     if (radio.rx && radio.hz && radio_want_filter < 0 && radio_filter_before < 0 &&
-        radio_want_agc < 0 && radio_want_nb < 0 && radio_want_nr < 0 && radio_want_notch < 0) {
+        radio_want_agc < 0 && radio_want_nb < 0 && radio_want_nr < 0 && radio_want_notch < 0 && settled()) {
         struct voice_now n = {
             .mode = radio.mode, .filter = radio.filter, .agc = radio.agc,
             .agc_ok = radio_func_ok(RADIO_FUNC_AGC, radio.mode),
