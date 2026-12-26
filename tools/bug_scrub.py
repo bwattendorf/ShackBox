@@ -52,11 +52,21 @@ OPTIONAL = ("INFO.TXT", "LOG.TXT", "SETTINGS.BIN", "CARDLIST.TXT",
 # either all secret or of no use in a bug report. Matched by name, any case.
 FORBIDDEN_NAMES = ("WIFI.TXT", "HOTSPOT.TXT", "WINLINK.TXT")
 # ...plus these name patterns: the EEPROM backups (EEPR705/706.BIN and the
-# dated A/B<YYMMDD>.BIN copies) and any Icom .DAT package.
+# dated A/B<YYMMDD>.BIN copies), any Icom .DAT package, and any logbook
+# certificate file (docs/LOGGING_DESIGN.md B5.7): the loaded .p12, the sealed
+# private key (CONFIG\TQ8\*.SEA) and its record (*.CRT). A bug bundle that
+# holds one is REFUSED (validate() fails), not just scrubbed, so a tester
+# cannot attach a private key to a public issue by accident.
 FORBIDDEN_PATTERNS = (
     re.compile(r"(?i)^EEPR\d{3}\.BIN$"),
     re.compile(r"(?i)^[AB]\d{6}\.BIN$"),
     re.compile(r"(?i)^.+\.DAT$"),
+)
+# The certificate file kinds (also forbidden; see is_cert_file).
+CERT_PATTERNS = (
+    re.compile(r"(?i)^.+\.P12$"),
+    re.compile(r"(?i)^.+\.SEA$"),
+    re.compile(r"(?i)^.+\.CRT$"),
 )
 
 # Extensions we treat as text (everything else is sniffed; see is_text_bytes).
@@ -88,6 +98,11 @@ _GPS_PAIR = re.compile(r"[-+]?\d{1,3}\.\d{4,}\s*,\s*[-+]?\d{1,3}\.\d{4,}")
 # A Maidenhead grid of 6 or 8 characters. The first four (field + square,
 # e.g. FN42) are coarse enough to keep; the rest pins a home down, so drop it.
 _GRID = re.compile(r"\b([A-R]{2}\d{2})([a-x]{2}(?:\d{2})?)\b")
+# A mention of a logbook certificate in a text listing (CARDLIST.TXT from an
+# older build): the CONFIG\TQ8 folder or a .p12/.sea/.crt file name. The
+# folder and files themselves are dropped; this clears a stray reference.
+_CERTREF = re.compile(r"(?i)(?:[\\/][^\s\\/]*)*[\\/]?TQ8[\\/][^\s]*"
+                      r"|\b[^\s\\/]+\.(?:P12|SEA|CRT)\b")
 
 MIN_SWEEP = 4  # don't backstop-sweep values shorter than this (too noisy)
 
@@ -179,14 +194,20 @@ class Scrubber:
             self._hit("grid", mt.group(2))   # drop only the fine part
             return mt.group(1)
 
+        def certref(mt):
+            self._hit("cert", mt.group(0))
+            return REDACTED
+
         # MAC / Bluetooth addresses before USB ids (both use hex), IPv6 before
-        # IPv4, then the coordinate pair, then the grid suffix.
+        # IPv4, then the coordinate pair, the grid suffix, and a certificate
+        # path or file name in a listing.
         s = _MAC.sub(mac, s)
         s = _IPV6.sub(ipv6, s)
         s = _IPV4.sub(ipv4, s)
         s = _USB_ID.sub(usb, s)
         s = _GPS_PAIR.sub(gpspair, s)
         s = _GRID.sub(grid, s)
+        s = _CERTREF.sub(certref, s)
         return s
 
     def sweep_bytes(self, data):
@@ -207,11 +228,20 @@ class Scrubber:
 
 # --- file helpers -------------------------------------------------------------
 
+def is_cert_file(name):
+    """A logbook certificate file (.p12, .sea, .crt): its private key or
+    record must never be in a shared bundle (docs/LOGGING_DESIGN.md B5.7)."""
+    base = os.path.basename(name)
+    return any(p.match(base) for p in CERT_PATTERNS)
+
+
 def is_forbidden(name):
     base = os.path.basename(name).upper()
     if base in FORBIDDEN_NAMES:
         return True
-    return any(p.match(base) for p in FORBIDDEN_PATTERNS)
+    if any(p.match(base) for p in FORBIDDEN_PATTERNS):
+        return True
+    return is_cert_file(name)
 
 
 def is_text_name(name):
@@ -266,13 +296,17 @@ def validate(names, version_text):
     if version_text is None and "VERSION.TXT" not in missing:
         notes.append("VERSION.TXT present but could not be read as text")
     forbidden = sorted(n for n in names if is_forbidden(n))
-    ok = (not missing) and version_ok
+    certs = sorted(n for n in names if is_cert_file(n))
+    # A certificate file in the bundle FAILS validation (not merely a scrub):
+    # a private key must never reach a public issue.
+    ok = (not missing) and version_ok and not certs
     return {
         "ok": ok,
         "missing": missing,
         "version": version,
         "version_ok": version_ok,
         "forbidden_present": forbidden,
+        "cert_present": certs,
         "notes": notes,
     }
 
@@ -524,6 +558,9 @@ def format_report(result, report):
                      % ", ".join(result["missing"]))
     else:
         lines.append("  required files: all present")
+    if result.get("cert_present"):
+        lines.append("  A LOGBOOK CERTIFICATE FILE is in the bundle; NEVER "
+                     "share it: %s" % ", ".join(result["cert_present"]))
     if result["forbidden_present"]:
         lines.append("  files that must not be shared, found: %s"
                      % ", ".join(sorted(result["forbidden_present"])))
@@ -544,6 +581,7 @@ def format_report(result, report):
             ("serial", "serial numbers"),
             ("gps", "GPS positions"),
             ("grid", "grid squares trimmed to 4 chars"),
+            ("cert", "certificate references removed"),
             ("dropped_file", "files dropped (never shared)"),
         ]
         any_redacted = False

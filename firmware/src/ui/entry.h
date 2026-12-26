@@ -27,6 +27,17 @@ enum ui_entry_kind { UI_ENTRY_CALL, UI_ENTRY_DIGITS };
 void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initial, int max,
                    void (*done)(const char *text));
 
+/* A RADIO-ONLY secret, for a passphrase (the LoTW certificate's, B5.7): the
+ * field shows '*' for every character, and the web keyboard is shut out of
+ * this popup entirely -- ui_entry_web_open/title/text are empty and every web
+ * key is refused -- so the secret is never mirrored to a phone or PC, never in
+ * a screen picture of the field, and (as nothing writes it) never in a log,
+ * the bug bundle, `get` or a backup. The keys are the call-sign set (A..Z,
+ * 0..9, / - space): the ham is told in LOAD > HELP to pick a passphrase from
+ * those. @done gets the typed text; the caller wipes it after sealing. */
+void ui_entry_open_secret(const char *title, const char *initial, int max,
+                          void (*done)(const char *text));
+
 /* After ui_entry_open, for the popup just opened: @watch is called with
  * the text now and after every key, until the popup closes. What it puts
  * into @note (@size bytes) is shown in the title's place, in *@colour

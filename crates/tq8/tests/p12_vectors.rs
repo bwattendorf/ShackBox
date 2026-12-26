@@ -42,6 +42,49 @@ fn default_sha256_mac() {
     open_ok(SHA256_P12, PASS);
 }
 
+// The radio's load (LOG SEND, docs/LOGGING_DESIGN.md B5.4 step 6): open the
+// .p12 and seal the private key under a radio passphrase, then open the seal
+// and get exactly the same PKCS#8 key DER back. This is what sbx_tq8_p12_seal
+// does in one call; cloud/b4-log-upload opens the seal to sign.
+#[test]
+fn seal_private_key_from_p12_roundtrips() {
+    use tq8::secret::Secret;
+
+    let mut s = Scratch::new();
+    let opened = p12::open(SHA256_P12, PASS, &mut s).expect("should open");
+    // the key bag's DER is present and parses as the same key that signs
+    assert!(!opened.key_der.is_empty());
+    let mut der = [0u8; 4096];
+    let dlen = opened.key_der.len();
+    der[..dlen].copy_from_slice(opened.key_der);
+    drop(opened);
+    s.wipe();
+    // after wipe the scratch holds no plaintext key any more
+    // (a fresh open would refill it; here we only proved the DER we kept).
+
+    let (phrase, _) = Secret::<64>::from_bytes(b"four plain words here");
+    let mut sealed = [0u8; 4096 + 128];
+    let n = tq8::seal::seal(
+        &der[..dlen],
+        &phrase,
+        tq8::seal::MIN_ROUNDS,
+        &[7u8; 16],
+        &[9u8; 16],
+        &mut sealed,
+    )
+    .expect("seals the key");
+    assert_eq!(n, tq8::seal::sealed_len(dlen));
+
+    let mut back = [0u8; 4096];
+    let m = tq8::seal::open(&sealed[..n], &phrase, &mut back).expect("opens the seal");
+    assert_eq!(m, dlen);
+    assert_eq!(&back[..m], &der[..dlen]); // the sealed key is byte-for-byte the key DER
+
+    // a wrong passphrase does not open it
+    let (wrong, _) = Secret::<64>::from_bytes(b"not the passphrase");
+    assert!(tq8::seal::open(&sealed[..n], &wrong, &mut back).is_err());
+}
+
 #[test]
 fn sha1_mac() {
     open_ok(SHA1_P12, PASS);

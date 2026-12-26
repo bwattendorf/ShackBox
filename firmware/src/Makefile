@@ -807,6 +807,22 @@ export TEST_SRC_fox_log := -Iapps/fox -fsanitize=address,undefined -fno-sanitize
 export TEST_SRC_voc_bench := -ffp-contract=off -Ivocoder $(wildcard vocoder/ambe_*.c) vocoder/vmath.c vocoder/voc_bench.c
 # test_transfer: the apps' check, for put's APPS\NAME.BIN, and SHA-256 (Icom's files)
 export TEST_SRC_transfer := lib/app_image.c app/sha256.c remote/settings_put.c
+# test_cert_recv: the certificate web upload window and its RAM buffer
+TESTS += cert_recv
+export TEST_SRC_cert_recv := app/cert_recv.c
+# test_cert_logic: the LOG SEND certificate screens' decisions
+TESTS += cert_logic
+export TEST_SRC_cert_logic := app/cert_logic.c -I../../crates/shackbox-ffi/include
+# test_cert_flow: the CERTIFICATES flow (confirm checks, list rows, renewal note)
+TESTS += cert_flow
+export TEST_SRC_cert_flow := app/cert_flow.c app/cert_logic.c
+# test_cert_store: the on-card certificate store policy (add, replace, remove)
+TESTS += cert_store
+export TEST_SRC_cert_store := app/cert_store.c
+# test_logsend_load: the LOG SEND load session wipes every secret on each way
+# out, and reads a .p12's fields into a store record (apps/logsend/logsend_load.c)
+TESTS += logsend_load
+export TEST_SRC_logsend_load := apps/logsend/logsend_load.c app/cert_logic.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
@@ -1533,6 +1549,7 @@ test:
 	rt test_c_math python3 ../tools/c_math.py --self-test; \
 	rt test_audio_rate python3 ../tools/test_audio_rate.py; \
 	rt test_apps_page python3 ../tools/test_apps_page.py; \
+	rt test_fake_tq8_guard python3 ../tools/test_fake_tq8_guard.py; \
 	rt test_fdv_heap python3 ../tools/test_fdv_heap.py; \
 	rt test_fdv_text_readers python3 ../tools/test_fdv_text_readers.py; \
 	rt test_wifi_settings_wipe python3 ../tools/test_wifi_settings_wipe.py; \
@@ -1541,6 +1558,7 @@ test:
 	rt test_lo_settled python3 ../tools/test_lo_settled.py; \
 	rt test_tone_wiring python3 ../tools/test_tone_wiring.py; \
 	rt "test_web_ptt_login" node ../tools/test_web_ptt_login.js; \
+	rt test_cert_page node ../tools/test_cert_page.js; \
 	rt test_web_station node ../tools/test_web_station.js; \
 	rt test_hotspot_text python3 ../tools/test_hotspot_text.py; \
 	rt test_dv_lab_py python3 ../tools/test_dv_lab_py.py; \

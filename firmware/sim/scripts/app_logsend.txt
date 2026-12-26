@@ -1,0 +1,65 @@
+# LOGSEND.BIN (docs/LOGGING_DESIGN.md B5): LOG SEND, the LoTW certificate
+# manager, receive side only -- nothing keys, tunes or is ever sent to a
+# service (sending the signed log is a separate app). Every screen of B5.4 is
+# shot here. The deeper LOAD screens are driven by the sim-only "logsend demo"
+# command (never in a radio build, apps/logsend/logsend_app.c), which injects a
+# MADE-UP certificate so the flow can be walked without a card or web server;
+# the simulator here has no card (no mkfs.fat), so the list, DETAILS, REMOVE and
+# the store write to DONE are shot on a laptop with a card (docs/cloud/b4-log-cert.md).
+#   src/build/sim/LOGSEND-sim -o OUT sim/scripts/app_logsend.txt
+wait 1200
+ui page
+fit
+shot logsend_1_list.png
+# LOAD A CERTIFICATE: where is the file? (B5.4 step 1)
+logsend demo w
+wait 400
+fit
+shot logsend_2_load_where.png
+# HELP: how to get the .p12 out of TQSL (B5.2)
+logsend demo h
+wait 400
+fit
+shot logsend_3_help.png
+# FROM THE WEB PAGE: the 5-minute upload window
+logsend demo f
+wait 400
+fit
+shot logsend_4_web_wait.png
+# ON THE CARD: the file finder (no card here, so "none found")
+logsend demo d
+wait 400
+fit
+shot logsend_5_card.png
+# NOT THE RIGHT FILE: a .tq6 (B5.4 step 2, B5.5)
+logsend demo b
+wait 400
+fit
+shot logsend_6_look.png
+# PASSWORD OF THE FILE: the radio-only keyboard (step 3)
+logsend demo c
+wait 400
+fit
+shot logsend_7_password.png
+# IS THIS YOUR CERTIFICATE? (step 4)
+logsend demo good
+wait 400
+fit
+shot logsend_8_confirm.png
+# WHERE ARE YOU TRANSMITTING FROM? the station location (step 5)
+logsend demo l
+wait 400
+fit
+shot logsend_9_location.png
+# PROTECT IT ON THIS CARD: passphrase / PIN (step 6)
+logsend demo s
+wait 400
+fit
+shot logsend_10_seal.png
+# back out, the console status line, EXIT hands back to ShackBox
+logsend demo w
+ui key EXIT
+wait 300
+logsend
+ui key EXIT
+wait 800

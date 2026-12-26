@@ -156,6 +156,7 @@ enum icon {
     I_DSC,                              /* DSC: a life-buoy (a ring with four lashings): marine distress */
     I_NETVOICE,                         /* NET VOICE: a globe with sound waves and a small mic (voice over a network) */
     I_LOG,                              /* LOG: a bound ledger, ruled entry rows, a tick column (the one logbook) */
+    I_LOGSEND,                          /* LOG SEND: a certificate page with a wax seal and its ribbon */
 };
 
 static lv_layer_t *ilayer;
@@ -740,6 +741,15 @@ static void draw_digi_icon(enum icon ic)
         rect(30, 7, 3, 3, 0, 1);        /* the confirmation ticks */
         rect(30, 13, 3, 3, 0, 1);
         rect(30, 19, 3, 3, 0, 1);
+        break;
+    case I_LOGSEND:                     /* a certificate: a page, a wax seal and its ribbon */
+        rect(6, 2, 24, 23, 2, 0);       /* the certificate page */
+        ln(10, 8, 26, 8, 1);            /* lines of text */
+        ln(10, 12, 26, 12, 1);
+        ln(10, 16, 20, 16, 1);
+        arc(13, 24, 5, 0, 360, 2);      /* the wax seal */
+        ln(10, 28, 9, 33, 2);           /* the ribbon tails */
+        ln(16, 28, 17, 33, 2);
         break;
     default:                            /* stacked cards, as MENU's DIGITAL */
         rect(10, 0, 26, 18, 2, 0);
@@ -1763,6 +1773,7 @@ static enum icon digi_icon(enum page p)
     case P_POTA: return I_TREE;
     case P_AWARDS: return I_AWARD;
     case P_LOGBOOK: return I_LOG;
+    case P_LOGSEND: return I_LOGSEND;
     case P_SCOUT: return I_LENS;
     case P_FOX: return I_COMPASS;
     case P_RPTDIR: return I_TOWER;

@@ -50,6 +50,8 @@ pub struct Scratch {
     work: [u8; 8192],
     cert: [u8; 4096],
     cert_len: usize,
+    key_der: [u8; 4096],
+    key_der_len: usize,
 }
 
 impl Default for Scratch {
@@ -64,15 +66,33 @@ impl Scratch {
             work: [0u8; 8192],
             cert: [0u8; 4096],
             cert_len: 0,
+            key_der: [0u8; 4096],
+            key_der_len: 0,
         }
+    }
+
+    /// Zero every buffer, above all the plaintext private-key DER
+    /// (`key_der`). Call once the opened material is no longer needed; a
+    /// caller that sealed `Opened::key_der` wipes it here (B5.7).
+    pub fn wipe(&mut self) {
+        self.work.fill(0);
+        self.cert.fill(0);
+        self.cert_len = 0;
+        self.key_der.fill(0);
+        self.key_der_len = 0;
     }
 }
 
-/// An opened `.p12`: the private key (copied, self-contained) and the
-/// certificate DER (borrowed from the scratch buffer).
+/// An opened `.p12`: the private key (copied, self-contained), the
+/// certificate DER and the private-key PKCS#8 DER, both borrowed from the
+/// scratch buffer. `key_der` is the plaintext key as the `.p12` key bag
+/// held it; sealing it (and opening the seal, then `parse_pkcs8_rsa`) is
+/// how the radio keeps a key (B5.3). It is secret: wipe the scratch
+/// (`Scratch::wipe`) once done.
 pub struct Opened<'a> {
     pub key: RsaPrivate,
     pub cert_der: &'a [u8],
+    pub key_der: &'a [u8],
 }
 
 struct Pfx<'a> {
@@ -233,7 +253,15 @@ pub fn open<'a>(p12: &[u8], password: &[u8], scratch: &'a mut Scratch) -> Result
         .cert
         .get(..scratch.cert_len)
         .ok_or(Error::BadInput)?;
-    Ok(Opened { key, cert_der })
+    let key_der = scratch
+        .key_der
+        .get(..scratch.key_der_len)
+        .ok_or(Error::BadInput)?;
+    Ok(Opened {
+        key,
+        cert_der,
+        key_der,
+    })
 }
 
 fn collect_key(
@@ -294,7 +322,14 @@ fn find_key_in_safecontents(
             let t = tmp.get_mut(..plen).ok_or(Error::BadInput)?;
             t.copy_from_slice(scratch.work.get(..plen).ok_or(Error::BadInput)?);
             *out = Some(parse_pkcs8_rsa(t)?);
-            // wipe the plaintext key copy and the scratch
+            // keep the plaintext PKCS#8 DER for sealing (Opened::key_der),
+            // then wipe the local copy and the work scratch
+            if let Some(dst) = scratch.key_der.get_mut(..plen) {
+                dst.copy_from_slice(t);
+                scratch.key_der_len = plen;
+            } else {
+                return Err(Error::BadInput);
+            }
             for b in tmp.iter_mut() {
                 *b = 0;
             }
@@ -306,6 +341,12 @@ fn find_key_in_safecontents(
             // Unencrypted PKCS#8.
             let pk = val.rest();
             *out = Some(parse_pkcs8_rsa(pk)?);
+            if let Some(dst) = scratch.key_der.get_mut(..pk.len()) {
+                dst.copy_from_slice(pk);
+                scratch.key_der_len = pk.len();
+            } else {
+                return Err(Error::BadInput);
+            }
             return Ok(());
         }
         // skip bagAttributes (SET) if present

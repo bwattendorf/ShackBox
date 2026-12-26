@@ -30,6 +30,17 @@ static char title_text[40];
 static int opened;                      /* popups so far */
 static int popup;                       /* the one all this is of (ui_popup_id) */
 static uint8_t is_open, kind_now, web_enter_ok;     /* for the web keyboard (ui_entry_web_*) */
+static uint8_t secret;                  /* a radio-only passphrase: masked, never mirrored */
+static uint8_t ent_closing;             /* ENT is closing the popup: its @done still needs the text */
+
+/* Zero the typed text (and the one '_'-slot byte past it) so a radio-only
+ * passphrase (B5.7) never lingers in this module's static buffer. Safe for a
+ * plain entry too. */
+static void wipe_text(void)
+{
+    lib_memset(text, 0, sizeof text);
+    len = 0;
+}
 
 static void show(void)
 {
@@ -37,7 +48,7 @@ static void show(void)
     int i;
 
     for (i = 0; i < len; i++)
-        b[i] = text[i];
+        b[i] = secret ? '*' : text[i];  /* a passphrase is shown masked */
     if (len < max_len)
         b[i++] = '_';
     b[i] = 0;
@@ -58,7 +69,14 @@ static void closed(void)
 {
     if (ui_popup_has(popup))
         return;                         /* an older one, shut under it (ui_popup_close_id) */
-    is_open = web_enter_ok = 0;
+    /* On ENT, press() keeps the text for its @done callback and wipes it
+     * itself right after; on every OTHER way out -- the return key, a touch
+     * outside, EXIT (radio_ui.c), a popup replaced under it -- a radio-only
+     * passphrase is wiped from RAM here and now (B5.7). */
+    if (secret && !ent_closing)
+        wipe_text();
+    secret = 0;
+    is_open = web_enter_ok = 0;         /* the web-ENT mark is cleared at every close */
     done_cb = 0;
     watch_cb = 0;
     title_lbl = 0;
@@ -95,11 +113,18 @@ static void press(int k)
 {
     if (k == '\n') {                    /* ENT: the text, and closed */
         void (*cb)(const char *) = done_cb;
+        int was_secret = secret;
 
         text[len] = 0;
+        ent_closing = 1;                /* closed() leaves the text for @cb */
         ui_popup_close();               /* done_cb cleared by closed() */
+        ent_closing = 0;
         if (cb)
             cb(text);
+        /* the passphrase is wiped once @cb has copied/sealed it (B5.7); an
+         * entry @cb opened has the text for itself, and wiped the rest */
+        if (was_secret && !is_open)
+            wipe_text();
         return;
     }
     if (k == '\b') {
@@ -116,9 +141,12 @@ static void on_key(lv_event_t *e)
     press((int)(intptr_t)lv_event_get_user_data(e));
 }
 
+/* A secret (passphrase) popup is radio-only: the web keyboard sees no popup
+ * at all, so its title and text never leave the radio and no web key reaches
+ * it (entry.h, docs/LOGGING_DESIGN.md B5.7). */
 int ui_entry_web_open(void)
 {
-    return is_open;
+    return is_open && !secret;
 }
 
 void ui_entry_web_enter_ok(void)
@@ -128,17 +156,17 @@ void ui_entry_web_enter_ok(void)
 
 int ui_entry_web_enter_is_ok(void)
 {
-    return is_open && web_enter_ok;
+    return is_open && web_enter_ok && !secret;
 }
 
 const char *ui_entry_web_title(void)
 {
-    return is_open ? title_text : "";
+    return (is_open && !secret) ? title_text : "";
 }
 
 const char *ui_entry_web_text(void)
 {
-    if (!is_open)
+    if (!is_open || secret)
         return "";
     text[len] = 0;
     return text;
@@ -146,7 +174,7 @@ const char *ui_entry_web_text(void)
 
 int ui_entry_web_key(int k)
 {
-    if (!is_open)
+    if (!is_open || secret)
         return 0;
     if (k == 0x1B) {                    /* the return key's: closed without */
         ui_popup_close();
@@ -176,18 +204,21 @@ static void key(lv_obj_t *card, int x, int y, int w, int h, const char *label, i
     lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
 }
 
-void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initial, int max,
-                   void (*done)(const char *text))
+static void open_core(const char *title, enum ui_entry_kind kind, const char *initial, int max,
+                      void (*done)(const char *text), int is_secret)
 {
     static const char *const rows[4] = { "1234567890", "QWERTYUIOP", "ASDFGHJKL/", "ZXCVBNM-" };
     lv_obj_t *card, *box;
     char b[2] = { 0, 0 };
 
     max_len = max > UI_ENTRY_MAX ? UI_ENTRY_MAX : max;
-    for (len = 0; initial && initial[len] && len < max_len; len++)
-        text[len] = initial[len];
+    secret = 0;                         /* an entry shut by this push must not wipe @initial */
     card = ui_popup_push(X, Y, W, H, title, closed);
     popup = ui_popup_id();
+    secret = is_secret ? 1 : 0;         /* after the push: closed() clears it */
+    for (len = 0; initial && initial[len] && len < max_len; len++)
+        text[len] = initial[len];       /* @initial may be @text itself */
+    lib_memset(text + len, 0, sizeof text - (unsigned)len);     /* nothing of an older one stays */
     is_open = 1;
     opened = opened < 0x7FFFFFFF ? opened + 1 : 1;
     kind_now = (uint8_t)kind;
@@ -246,4 +277,17 @@ void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initi
         ui_popup_place_return(LEFT + 8 * GX, TOP + 4 * GY, GX + KW, KH);   /* the last two */
     }
     show();
+}
+
+void ui_entry_open(const char *title, enum ui_entry_kind kind, const char *initial, int max,
+                   void (*done)(const char *text))
+{
+    web_enter_ok = 0;                   /* the web-ENT mark is cleared at every open */
+    open_core(title, kind, initial, max, done, 0);
+}
+
+void ui_entry_open_secret(const char *title, const char *initial, int max,
+                          void (*done)(const char *text))
+{
+    open_core(title, UI_ENTRY_CALL, initial, max, done, 1);     /* masked and never mirrored (entry.h) */
 }

@@ -1,0 +1,74 @@
+/* LOG SEND glue to the tq8 C interface: see logsend_tq8.h. */
+#include "logsend_tq8.h"
+
+#include "cert_logic.h"
+#include "lib.h"
+#include "logsend_load.h"
+#include "shackbox_tq8.h"
+
+#define SEAL_ROUNDS_C 50000u            /* tq8 MIN_ROUNDS; ~1 s on the radio (B5.3) */
+
+static int (*rngf)(uint8_t *out, int n);
+
+void logsend_set_random(int (*fn)(uint8_t *out, int n))
+{
+    rngf = fn;
+}
+
+int logsend_have_random(void)
+{
+    return rngf != 0;
+}
+
+int logsend_look(const uint8_t *p12, uint32_t len, int from_card)
+{
+    int kind = sbx_tq8_file_kind(p12, (int)len);
+    int pw = SBX_TQ8_PW_NEEDED, old_format = 0;
+
+    if (kind == SBX_TQ8_KIND_P12) {
+        pw = sbx_tq8_p12_password_state(p12, (int)len);
+        if (pw < 0) {                   /* the old Apple-Keychain .p12 */
+            old_format = 1;
+            pw = SBX_TQ8_PW_NEEDED;
+        }
+    }
+    return cert_file_message(kind, pw, old_format, from_card);
+}
+
+int logsend_read_fields(const uint8_t *p12, uint32_t len,
+                        const char *pass, const char *profile,
+                        struct cert_rec *out)
+{
+    sbx_tq8_cert_info info;
+    int r;
+
+    r = sbx_tq8_p12_info(p12, (int)len, (const uint8_t *)pass, (int)strlen(pass), &info);
+    if (r < 0)
+        return r;                       /* a wrong password or damage */
+    if (logsend_rec_from_info(&info, profile, out) < 0)
+        return -1;
+    return 0;
+}
+
+int logsend_seal(const uint8_t *p12, uint32_t len,
+                 const char *file_pass, const char *seal_pass,
+                 uint8_t *out, uint32_t cap)
+{
+    uint8_t salt[16], iv[16];
+    int n;
+
+    if (!rngf)
+        return LOGSEND_SEAL_NORNG;
+    if (rngf(salt, sizeof salt) || rngf(iv, sizeof iv))
+        return LOGSEND_SEAL_NORNG;
+    n = sbx_tq8_p12_seal(p12, (int)len,
+                         (const uint8_t *)file_pass, (int)strlen(file_pass),
+                         (const uint8_t *)seal_pass, (int)strlen(seal_pass),
+                         SEAL_ROUNDS_C, salt, iv, out, (int)cap);
+    /* wipe the salt and IV; they are not secret but cost nothing to clear */
+    memset(salt, 0, sizeof salt);
+    memset(iv, 0, sizeof iv);
+    if (n > 0 && (uint32_t)n > cap)
+        return LOGSEND_SEAL_BIG;
+    return n;
+}

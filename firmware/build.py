@@ -157,6 +157,7 @@ APPS = (
     # ShackBox's own pages (src/apps/pages.mk)
     ("AWARDS.BIN", "sbx_awards_add_adif", "the award tracker"),
     ("LOG.BIN", "sbx_logj_read", "the one logbook browser"),
+    ("LOGSEND.BIN", "sbx_tq8_p12_info", "the LoTW certificate manager"),
     ("NAVTEX.BIN", "sbx_navtex_work_init", "the NAVTEX receiver"),
     ("ACARS.BIN", "sbx_acars_init", "the ACARS receiver"),
     ("SELCAL.BIN", "sbx_selcal_init", "the SELCAL receiver"),

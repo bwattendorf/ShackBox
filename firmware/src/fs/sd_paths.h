@@ -61,6 +61,7 @@
 #define SDP_APP_P25TRUNK "P25TRUNK.BIN" /* APPS\P25TRUNK.BIN: the P25 Phase 1 trunk follower (apps/p25trunk), receive only */
 #define SDP_APP_AWARDS  "AWARDS.BIN"    /* APPS\AWARDS.BIN: the AWARDS page (apps/awards); its picture on APPS */
 #define SDP_APP_LOG     "LOG.BIN"       /* APPS\LOG.BIN: the LOG page (apps/log): the one logbook, browse/search/export */
+#define SDP_APP_LOGSEND "LOGSEND.BIN"   /* APPS\LOGSEND.BIN: LOG SEND (apps/logsend): load the LoTW certificate; never transmits */
 #define SDP_APP_MESSAGES "MESSAGES.BIN" /* APPS\MESSAGES.BIN: the message forms app (apps/messages); its picture on APPS */
 /* MESSAGES.BIN's folder (apps/messages/msg_store.c): its own folder in
  * \SHACKBOX, made by the app if missing (not a kind: only the app reads
@@ -235,6 +236,7 @@
 #define SDP_D_POCSAG    "POCSAG"
 #define SDP_D_AIS       "AIS"
 #define SDP_D_CONFIG    "CONFIG"        /* the files you edit on a PC (enum sdp_file) */
+#define SDP_D_TQ8       "TQ8"           /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed LoTW certificates (cert_store_card.c) */
 #define SDP_D_LOGS      "LOGS"          /* the logs: SCANLOG.CSV, and the folders below */
 #define SDP_D_DMM       "DMM"           /* in LOGS: the meter's day logs */
 #define SDP_D_POTA      "POTA"          /* in LOGS: POTA/SOTA's ADIF logs, the self-spot queue, the spot lists */
@@ -314,6 +316,7 @@ enum sdp_kind {                         /* each a folder in \SHACKBOX (or its LO
     SDP_DSC,                            /* \SHACKBOX\DSC; \IC-705\DSC */
     SDP_BOOK,                           /* \SHACKBOX\LOGS\BOOK; \IC-705\BOOK (new) */
     SDP_IMPORT,                         /* \SHACKBOX\LOGS\IMPORT; \IC-705\IMPORT (new) */
+    SDP_TQ8,                            /* \SHACKBOX\CONFIG\TQ8: LOG SEND's sealed certificates (new) */
     SDP_KINDS
 };
 
