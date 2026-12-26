@@ -215,25 +215,22 @@ static int stream(void *user, qso_rd512 rd, uint32_t size, uint8_t *win,
                   void *euser)
 {
     uint32_t pos = 0;       /* next 512-aligned card offset to read */
-    uint32_t carry = 0;     /* unconsumed partial-record bytes at win[0] */
+    uint32_t carry = 0;     /* unconsumed partial-record bytes at win[base] */
+    uint32_t base = 0;      /* 0..3: so that win + base + carry, where the
+                               card reads to, is 4-byte aligned (drivers/sd.h) */
     int flag = 0;
 
     for (;;) {
-        uint32_t room = ((wincap - carry) / 512u) * 512u;
+        uint32_t room = ((wincap - base - carry) / 512u) * 512u;
         uint32_t left = pos < size ? size - pos : 0;
-        uint32_t want = left > room ? room : left;
-        uint32_t valid;
-        want = ((want + 511u) / 512u) * 512u;   /* whole sectors */
-        if (want > room)
-            want = room;
-        valid = 0;
-        if (want && pos < size) {
-            if (rd(user, pos, win + carry, want))
-                return flag;                    /* a card error: stop */
-            valid = left < want ? left : want;  /* bytes within the file */
+        uint32_t want = left > room ? room : left;  /* the last part ends with the
+                                                       file: fat_read_at refuses more */
+        if (want) {
+            if (rd(user, pos, win + base + carry, want))
+                return 1;                       /* a card error: the count is low, said */
             pos += want;
         }
-        uint32_t have = carry + valid, s = 0, e;
+        uint32_t have = base + carry + want, s = base, e;
         while ((e = rec_end(win, have, s)) != 0) {
             if (build) {
                 int has_id, del;
@@ -250,14 +247,15 @@ static int stream(void *user, qso_rd512 rd, uint32_t size, uint8_t *win,
             if (pos >= size)
                 break;                          /* at end: a torn tail, done */
             carry = have - s;
-            if (carry + 512u > wincap) {        /* a record bigger than the window */
+            base = (4u - (carry & 3u)) & 3u;
+            if (base + carry + 512u > wincap) { /* a record bigger than the window */
                 flag = 1;
-                carry = 0;                      /* drop it and read on */
+                carry = base = 0;               /* drop it and read on */
             } else {
-                memmove(win, win + s, carry);
+                memmove(win + base, win + s, carry);
             }
         } else {
-            carry = 0;
+            carry = base = 0;
             if (pos >= size)
                 break;
         }

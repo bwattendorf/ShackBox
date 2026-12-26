@@ -630,6 +630,7 @@ static void test_book_revisions(void)
     struct stn_q q = { 0 };
     struct stn_info i;
 
+    make_card();                        /* a new one: no other log's "there is more" */
     /* BOOK\LOG.ADI, one ADIF record per line (no CK needed here):
      *  K7AAA (id 7) logged, then deleted  -> not worked
      *  K7BBB (id 8) logged                -> worked once

@@ -202,6 +202,10 @@ static void start_mem(void)
     }
     at = span_at + work_sz;
     len = span_len - work_sz;
+    while ((uintptr_t)at & 3u) {        /* the card reads into it (drivers/sd.h) */
+        at++;
+        len--;
+    }
     scratch = at;
     at += SCRATCH_BYTES;
     len -= SCRATCH_BYTES;

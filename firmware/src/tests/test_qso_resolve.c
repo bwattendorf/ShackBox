@@ -76,21 +76,26 @@ static int emitted_id(const struct seen *s, int id)
     return c;
 }
 
-/* A card stand-in for the streaming path: whole-sector reads (off and n are
- * multiples of 512) out of a padded memory buffer, as fat_read_at does. */
+/* A card stand-in for the streaming path, as strict as the radio's:
+ * fat_read_at refuses a part past the file's end and an offset inside a
+ * sector, sd_read needs 4-byte aligned memory; whole sectors are written. */
 struct card {
     const uint8_t *buf;
     uint32_t size;
     uint32_t reads;
+    uint32_t bad;                       /* the read that fails, 0 none */
+    uint32_t refused;
 };
 
 static int card_rd(void *user, uint32_t off, uint8_t *dst, uint32_t n)
 {
     struct card *c = user;
-    if ((off % 512u) || (n % 512u))
-        return 1;                       /* the reader is sector-aligned */
     c->reads++;
-    memcpy(dst, c->buf + off, n);       /* buf is padded to a whole sector */
+    if ((off % 512u) || off > c->size || n > c->size - off || ((uintptr_t)dst & 3u) || c->reads == c->bad) {
+        c->refused++;
+        return 1;
+    }
+    memcpy(dst, c->buf + off, (n + 511u) / 512u * 512u);    /* buf is padded to a whole sector */
     return 0;
 }
 
@@ -163,13 +168,13 @@ int main(void)
         static uint8_t card[4096];
         struct card c;
         struct seen ss;
-        uint8_t win[1024];              /* a window far smaller than the log */
+        uint8_t win[1024] __attribute__((aligned(4)));  /* a window far smaller than the log */
         struct qso_rslot sl[64];
         memset(card, 0, sizeof card);
         memcpy(card, LOG, len);
         c.buf = card;
         c.size = len;
-        c.reads = 0;
+        c.reads = c.bad = c.refused = 0;
         memset(&ss, 0, sizeof ss);
         int ov = qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
         qso_rslv_feed_stream(&c, card_rd, c.size, win, sizeof win, sl, 64, collect, &ss);
@@ -183,6 +188,40 @@ int main(void)
         CHECK(emitted_id(&ss, 0) == 2, "stream: both unnumbered kept, got %d", emitted_id(&ss, 0));
         CHECK(!ss.saw_w9trn, "stream: torn tail left out");
         CHECK(ss.n == 4, "stream: 4 records emitted, got %d", ss.n);
+    }
+
+    /* Every length of file and of record: 40 numbered contacts whose
+     * comments shift every record's place, read through the window as the
+     * card gives them, must all come; and a card error must be said. */
+    {
+        static uint8_t card[16384] __attribute__((aligned(4)));
+        static uint8_t win[2048] __attribute__((aligned(4)));
+        struct qso_rslot sl[64];
+        uint32_t bad = 0, refused = 0, unsaid = 0;
+        for (uint32_t extra = 0; extra < 130; extra++) {
+            struct card c = { card, 0, 0, 0, 0 };
+            struct seen ss;
+            memset(card, 0, sizeof card);
+            memset(&ss, 0, sizeof ss);
+            for (int k = 1; k <= 40; k++) {
+                uint32_t pad = (extra * 7u + (uint32_t)k * 13u) % 150u;
+                c.size += (uint32_t)snprintf((char *)card + c.size, sizeof card - c.size,
+                    "<CALL:5>K1ABC<COMMENT:%u>%0*d<APP_SHACKBOX_ID:%d>%d<APP_SHACKBOX_REV:1>0<EOR>\r\n",
+                    pad + 1, (int)pad + 1, 0, k > 9 ? 2 : 1, k);
+            }
+            int ov = qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+            uint32_t reads = c.reads;
+            ov |= qso_rslv_feed_stream(&c, card_rd, c.size, win, sizeof win, sl, 64, collect, &ss);
+            bad += ov != 0 || ss.n != 40;
+            refused += c.refused;
+            for (uint32_t k = 1; k <= reads; k++) {
+                c.reads = 0;
+                c.bad = k;
+                unsaid += !qso_rslv_scan_stream(&c, card_rd, c.size, win, sizeof win, sl, 64);
+            }
+        }
+        CHECK(!bad && !refused, "stream: %u of 130 files wrong, %u reads the card refuses", bad, refused);
+        CHECK(!unsaid, "stream: %u card errors not said", unsaid);
     }
 
     /* The signature set (count a contact once across files). */
