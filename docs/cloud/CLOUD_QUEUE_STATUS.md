@@ -2,7 +2,7 @@
 
 ## beta.4, the release candidate (kept up to date by the laptop)
 
-Checked against GitHub 2026-12-25, about 20:35 ET. "Based on" comes from
+Checked against GitHub 2026-12-25, about 23:20 ET. "Based on" comes from
 Bruce's list; for every branch on GitHub it was checked in Git.
 Status: **in RC** = merged in `cloud/b4-rc`; **in RC-next** = merged in
 `cloud/b4-rc-next` only; **pushed** = finished, with a report, not merged;
@@ -12,7 +12,7 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | Branch | Based on | Status |
 |---|---|---|
 | `b4-rc` | `b4-merge-2` + `b4-laptop` + the finished branches | the first release candidate (4c73ddaa); kept as it is for the cloud jobs testing it. Its full test: 19.2 million checks, 12 failed (4 tests), all fixed in RC-next |
-| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (9b18f202): every transmit feature open, 100 %. Builds for the radio; full test 19.2 million checks, the one failure fixed; screen tests all pass. Not on a radio yet. Still to come: the code plug and online update fixes (on the laptop) and the jobs below |
+| `b4-rc-next` | `b4-rc` + `b4-log-base` | **the release candidate now** (d2c313c0): every transmit feature open, 100 %; the online update and the first half of the logging work are in. Builds for the radio with 41 apps; full test 42.9 million checks, 0 failed. The radio on the bench runs the version before these (9b18f202), receive proven after a real power-on. Not proven yet: transmit at full power, the hotspot with a real handheld and network, the online update on a radio |
 | `b4-laptop` | `beta4` | in RC |
 | `b4-log-base` | `b4-integration` + the three log libraries | in RC-next |
 | `b4-log-core` | `beta4` | in RC-next |
@@ -20,10 +20,10 @@ the branch exists, no report yet; **not on GitHub** = no branch yet.
 | `b4-log-tq8` | `beta4` | in RC-next |
 | `b4-log-awards-fix` | `b4-rc-next` | in RC-next |
 | `b4-log-store` | `b4-log-base` | in RC-next. Until `b4-log-app` lands, AWARDS and "worked before" do not see contacts logged by the card apps (**must be fixed before the release**) |
-| `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | decisions and upload page done (ad8c9a460), not merged. **Continue**: the certificate store and the LOG SEND screens |
-| `b4-log-entry` | `b4-rc-next` | first half in RC-next (the entry card). **Continue**: LOG keys on the pages, merge RC-next (9b18f202 or later) in first |
-| `b4-log-app` | `b4-rc-next` | export formats and the first part of part 7 in RC-next. **Continuing**: deleted contacts on the station page, logs over 2,700 contacts, then the LOG app (**part 7 must be done before the release**) |
-| `b4-log-needed` | `b4-rc-next` | first half in RC-next (the engine). **Continue**: marks on the lists, awards page, settings; merge RC-next (9b18f202 or later) in first |
+| `b4-log-cert` | `b4-log-base`, then `b4-rc-next` | running: the store policy pushed (393c4fb3), then the certificate store and the LOG SEND screens; not merged |
+| `b4-log-entry` | `b4-rc-next` | merged up to 29c2e6f3 (LOG on the main screen, FT8, RX HISTORY, CW skimmer). **Continuing** (started 22:35): LOG keys in the other apps |
+| `b4-log-app` | `b4-rc-next` | merged up to 8c82b3cd (the LOG app opens and lists; AWARDS and the station page read the one logbook). **Continuing**: search (pushed, not merged), correct, delete, export, import, backup |
+| `b4-log-needed` | `b4-rc-next` | merged up to c1df997c. **Continuing**: marks on the lists, awards page, settings; must merge `b4-log-entry` again. A log over 256 kB is not read whole yet: use the streaming reader |
 | `b4-log-upload` | `b4-rc-next` | hold until `b4-log-cert` is merged |
 
 The four logging jobs above are merged one at a time (planned: entry, app, needed, cert; the order may change with who finishes first). After each merge: page numbers, tiles, icons, app list and language files are checked for collisions, then a radio build.
@@ -36,7 +36,7 @@ The four logging jobs above are merged one at a time (planned: entry, app, neede
 | `b4-rc-plan` | `b4-integration` | in RC |
 | `b4-review-update` | `b4-integration` | report-only; in RC |
 | `b4-ui-deep` | `b4-integration` | in RC-next; no UI faults found (107 pages, 8025 inputs) |
-| `b4-update-fix` | `b4-integration` | in RC-next. A second safety review found more to fix (the automatic way back); being fixed on the laptop. **No update is signed yet** |
+| `b4-update-fix` | `b4-integration` | in RC-next with a second fix round and its safety reviews passed. **No update is signed until the 7 radio points in `update-radio.md` pass** |
 | `b4-review-digi` | `b4-aprs-tx` | report-only; findings fixed by `b4-digi-fix` |
 | `b4-review-roots` | `b4-wifi-roots` | report-only; findings fixed by `b4-roots-fix` |
 | `b4-digi-fix` | `b4-aprs-tx` | in RC-next |
@@ -49,7 +49,14 @@ The four logging jobs above are merged one at a time (planned: entry, app, neede
 | `b4-rc-docs` | `b4-rc` | in RC-next, corrected: the transmit features ship open |
 | `b4-dv-lab` | `b4-rc-next` | in RC-next: the hotspot chain works against a private test network on a PC, all six networks |
 | `b4-mmdvm-modem` | `b4-rc-next` | pushed; **not going into the release**: Bruce wants the radio to be the hotspot itself, not a modem for a Raspberry Pi |
-| `b4-hotspot-auto` | `b4-rc-next` + `b4-dv-lab` | ready to start from 18:10 ET (Bruce's phone): the hotspot follows the handheld's mode by itself, several networks at once, with cross-mode |
+| `b4-hotspot-auto` | `b4-rc-next` + `b4-dv-lab` | finished (820de9d2): the logic for automatic mode, several networks and cross-mode. The laptop is wiring it into the radio (settings, pages, task); not merged |
+
+On the laptop, not merged yet: the hotspot wiring (above); faster DMR/YSF/NXDN to
+D-STAR voice conversion; the time from the radio's clock chip at power-on; sound from
+P25 and NXDN reflectors (only if a permitted description or our own recording gives the format).
+
+For every job that continues: merge `cloud/b4-rc-next` (d2c313c0 or later) first. It has a fix in
+`app/qso_resolve.c`: the last part of a log was not read before.
 
 Standing notes:
 
@@ -63,7 +70,7 @@ Standing notes:
    `b4-rc-test` and `b4-rc-txreview` are read and anything serious is fixed.
 4. Every feature goes into this release; after that, bug fixes only
    (Bruce, 2026-12-25). Nothing merges to `master` or `beta4` by itself.
-5. No update is signed before the online update passes its next safety review.
+5. No update is signed before the online update passes its points on the radio.
 6. Logging: `b4-log-base` is already merged in `b4-rc-next`. Finished logging
    branches land there, `b4-log-store` before its four dependents. The
    `test_lang_card` failure exists on `b4-log-base` only.
