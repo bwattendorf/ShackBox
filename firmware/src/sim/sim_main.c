@@ -116,6 +116,7 @@
 #include "shackbox_lookup.h"
 #include "keys.h"
 #include "morse_play.h"
+#include "needed.h"
 
 
 /* ------------------------------------------------------------- the card */
@@ -523,6 +524,17 @@ int sim_command(char *line)
 
         fake_ft8q_done();
         sim_step();
+        return 0;
+    }
+    if (same_text(argv[0], "needsound")) {              /* needsound: SET's Needed Sound ON; needsound ?: what it played */
+        struct settings st;
+
+        if (argc == 1) {
+            settings_get(&st);
+            st.needed_sound = NEEDED_SAVED_ON;
+            settings_set(&st);
+        }
+        fprintf(stderr, "sim: needed sound %lu\n", (unsigned long)morse_play_stats.texts);
         return 0;
     }
     if (same_text(argv[0], "dvheard") && argc >= 2) {  /* dvheard K1ABC [RPT1 [RPT2]]: a D-STAR call ended (RX HISTORY) */

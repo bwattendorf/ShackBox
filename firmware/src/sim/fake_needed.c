@@ -107,8 +107,11 @@ int needed_line(const char *c, const char *b, const char *m, const char *s,
 
 int needed_sound(int on, uint32_t f, const char *c, int tx, uint32_t t)
 {
-    (void)on; (void)f; (void)c; (void)tx; (void)t;
-    return 0;
+    (void)c; (void)t;
+    if (!on || tx)
+        return NEEDED_SOUND_NONE;
+    return f == SBX_FLAG_NEW_ENTITY || f == SBX_FLAG_NEW_STATE ? NEEDED_SOUND_NEW
+           : f == SBX_FLAG_NEW_ENTITY_BM ? NEEDED_SOUND_BM : NEEDED_SOUND_NONE;
 }
 
 uint32_t needed_awards_load(const uint8_t *t, uint32_t n) { (void)t; (void)n; return g_mask; }
