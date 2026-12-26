@@ -1,7 +1,7 @@
 /* The TCI server (tci_server.h): SimpleLink's sockets for tci.c, and the
  * radio as tci.c sees it. The Wi-Fi task alone calls it (netcon_poll), as
  * it does the web page; the radio is reached as the web page reaches it,
- * by radio_request and the receive audio web.c keeps. */
+ * by a request to the radio task and the receive audio web.c keeps. */
 #define LOG_TAG "tci"
 #include "FreeRTOS.h"
 #include "task.h"
@@ -69,32 +69,14 @@ static void get(struct tci_radio *r)
     r->dbm_x10 = r->meter_valid ? ((r->hz < 30000000 ? -73 : -93) + radio_smeter_db(s)) * 10 : 0;
 }
 
-/* The mode last asked of the radio, and when. A request takes the radio
- * task a moment; a client's modulation then vfo come together: built on
- * radio.mode alone, the vfo would ask for the old mode back. (The other
- * way round radio_request_mode has the frequency just asked.) */
-#define ASKED_MS 1000
-static uint32_t asked_at;
-static int asked_mode = -1;             /* none yet */
-
-static void asked(int mode)
-{
-    asked_mode = mode;
-    asked_at = now_ms();
-}
-
-/* the mode the radio is in, or is about to be; asked for by name only if it
- * is not the one there: a frequency alone leaves a code plug channel in the
- * VFO's own (radio.c) */
+/* A client's modulation then vfo come together, before the radio task's
+ * turn: radio_request_hz has the mode just asked, by name; the other way
+ * round radio_request_mode has the frequency. No mode named by the client:
+ * none asked, so a code plug channel is left in the VFO's own (radio.c),
+ * and a mode chosen on the radio meanwhile stays */
 static int tune(uint32_t hz)
 {
-    int mode = asked_mode >= 0 && now_ms() - asked_at < ASKED_MS ? asked_mode : radio.mode;
-
-    if (transmitting() || !radio_can_tune(hz) || !radio_mode_ok(mode, hz))
-        return 0;
-    asked(mode);
-    radio_request(hz, mode != radio.mode ? mode : -1);
-    return 1;
+    return !transmitting() && radio_request_hz(hz);
 }
 
 /* where the radio is, or is about to be, as it is asked: not where this
@@ -104,12 +86,8 @@ static int mode(const char *name)
     if (transmitting())
         return 0;
     for (unsigned i = 0; i < sizeof settable / sizeof settable[0]; i++)
-        if (!strcmp(name, settable[i].name)) {
-            if (!radio_request_mode(settable[i].mode))
-                return 0;
-            asked(settable[i].mode);
-            return 1;
-        }
+        if (!strcmp(name, settable[i].name))
+            return radio_request_mode(settable[i].mode, -1);
     return 0;
 }
 

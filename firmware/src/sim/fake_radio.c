@@ -740,13 +740,33 @@ void radio_request(uint32_t hz, int mode)
     radio_want_seq++;
 }
 
-int radio_request_mode(int mode)        /* as radio.c */
+/* as radio.c */
+static unsigned want_done, named_seq;
+
+int radio_request_mode(int mode, int f)
 {
     uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
 
     if (!hz || !radio_mode_ok(mode, hz))
         return 0;
     radio_request(hz, mode);
+    named_seq = radio_want_seq;
+    if (f >= 0) {
+        radio_want_filter = f;
+        radio_cp_hand = 1;
+    }
+    return 1;
+}
+
+int radio_request_hz(uint32_t hz)
+{
+    int named = radio_want_seq != want_done && named_seq == radio_want_seq;
+
+    if (!radio_can_tune(hz) || !radio_mode_ok(named ? radio_want_mode : radio.mode, hz))
+        return 0;
+    radio_request(hz, named ? radio_want_mode : -1);
+    if (named)
+        named_seq = radio_want_seq;
     return 1;
 }
 
@@ -786,7 +806,7 @@ static void requests(void)
                    tx_guard_cp_named(radio_want_hz, mode, radio_want_seq)) {
             radio_cp_hand = 1;
         }
-        done = radio_want_seq;
+        done = want_done = radio_want_seq;
         if ((radio_want_hz != radio.hz || mode != radio.mode) && radio_set(radio_want_hz, mode) < 0 && radio_want_seq == done) {
             radio_want_hz = radio.hz;
             radio_want_mode = radio.mode;

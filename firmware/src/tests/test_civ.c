@@ -19,28 +19,24 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
+#include "radio.h"
+/* another task's turn right after civ.c's request */
+static void (*after_mode)(void);
+#define radio_request_mode(mode, f) (after_mode ? asked_then(mode, f) : (radio_request_mode)(mode, f))
+static int asked_then(int mode, int f);
 #include "../app/civ.c"
+#undef radio_request_mode
 #include "../app/civ_usb.c"
 
 /* ------------------------------------------------- the radio, stood in for */
 
 struct radio_state radio;
 struct radio_tx_state radio_tx;
-volatile uint32_t radio_want_hz;
-volatile int radio_want_mode = -1;
-volatile int radio_want_filter = -1;
-volatile int radio_cp_hand;             /* a code plug channel changed by hand (radio.h) */
-static int requests;                    /* radio_request() calls */
-static uint32_t req_hz;
-static int req_mode;
+#include "radio_req.h"                  /* radio.c's own requests */
+#define requests ((int)radio_want_seq)  /* the calls since fresh() */
+#define req_hz radio_want_hz
+#define req_mode radio_want_mode
 static int dv_ok;                       /* the digital voice modes' program there */
-
-void radio_request(uint32_t hz, int mode)
-{
-    requests++;
-    req_hz = radio_want_hz = hz;
-    req_mode = radio_want_mode = mode;
-}
 
 /* a model of radio_band.c's radio_can_tune (tested there itself, in both
  * builds): 30 kHz up to but not including 470 MHz, a hole modelled; with
@@ -65,14 +61,13 @@ int radio_mode_ok(int mode, uint32_t hz)
     return RADIO_MODE_DV(mode) ? dv_ok : 1;
 }
 
-int radio_request_mode(int mode)        /* as radio.c, in one step */
+static int asked_then(int mode, int f)
 {
-    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+    int r = radio_request_mode(mode, f);
 
-    if (!hz || !radio_mode_ok(mode, hz))
-        return 0;
-    radio_request(hz, mode);
-    return 1;
+    if (after_mode)
+        after_mode();
+    return r;
 }
 
 /* another task's turn, while a command is worked out */
@@ -140,10 +135,10 @@ static void fresh(void)
     civ_init(&c, CIV_ADDR_DEFAULT, pc);
     got_n = 0;
     room = 1 << 30;
-    requests = 0;
+    radio_want_seq = want_done = named_seq = 0;
     radio_want_hz = 0;
     radio_want_mode = -1;
-    radio_want_filter = -1;
+    radio_want_filter = radio_filter_before = -1;
     radio_cp_hand = 0;
     radio.hz = 14074000;
     radio.mode = RADIO_USB;
@@ -480,6 +475,73 @@ static void he_leaves(void)
     radio_want_hz = radio.hz = 146520000;
     radio_want_mode = radio.mode = RADIO_FM;
     meanwhile = 0;
+}
+
+/* the mode, then the frequency, before the radio's turn: both; once it has
+ * been there, and for a mode somebody else asked, the frequency alone */
+static void test_mode_then_freq(void)
+{
+    static const uint8_t f7075[] = { 0xFE, 0xFE, 0xA4, 0xE0, 0x05, 0x00, 0x50, 0x07, 0x07, 0x00, 0xFD };
+
+    fresh();                                                            /* on USB */
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x03, 0x03, 0xFD);              /* CW FIL3 */
+    feed(f7075, sizeof f7075);
+    REPLIED(OK_FRAME, OK_FRAME);
+    CHECK_EQ(req_hz, 7075000);
+    CHECK_EQ(req_mode, RADIO_CW);
+    CHECK(radio_want_filter == 2 || radio_filter_before == 2);          /* its filter not lost either */
+    feed(f7075, sizeof f7075);                                          /* and again, still not taken */
+    CHECK_EQ(req_mode, RADIO_CW);
+    req_turn();
+    CHECK_EQ(radio.mode, RADIO_CW);
+    feed(f7075, sizeof f7075);                                          /* the radio in it: none named */
+    CHECK_EQ(req_mode, -1);
+    req_turn();
+    radio.mode = RADIO_LSB;                                             /* and one chosen on the radio since stays */
+    feed(f7075, sizeof f7075);
+    CHECK_EQ(req_mode, -1);
+    /* a code plug pick on its way (radio_request with its mode): not CI-V's */
+    fresh();
+    radio_request(146940000, RADIO_FM);
+    feed(f7075, sizeof f7075);
+    CHECK_EQ(req_hz, 7075000);
+    CHECK_EQ(req_mode, -1);
+    /* nor one CI-V asked before it */
+    fresh();
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x03, 0xFD);
+    radio_request(146940000, RADIO_FM);
+    feed(f7075, sizeof f7075);
+    CHECK_EQ(req_mode, -1);
+    /* where the mode just asked cannot be: NG, nothing asked */
+    fresh();
+    dv_ok = 1;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x17, 0xFD);                    /* DV */
+    dv_ok = 0;
+    got_n = 0;
+    feed(f7075, sizeof f7075);
+    REPLIED(NG_FRAME);
+    CHECK_EQ(requests, 1);
+}
+
+/* the operator's own tuning as soon as CI-V's mode is asked (the first
+ * moment another task may run): the filter that came with the mode is not
+ * taken for his */
+static void he_tunes(void)
+{
+    after_mode = 0;
+    radio_request(146520000, RADIO_FM);
+}
+
+static void test_filter_with_mode(void)
+{
+    fresh();
+    after_mode = he_tunes;
+    FEED(0xFE, 0xFE, 0xA4, 0xE0, 0x06, 0x03, 0x03, 0xFD);              /* CW FIL3 */
+    REPLIED(OK_FRAME);
+    CHECK(!after_mode);
+    CHECK_EQ(req_hz, 146520000);
+    CHECK_EQ(req_mode, RADIO_FM);
+    CHECK_EQ(radio_want_filter, -1);                                    /* asked before: for where the radio was */
 }
 
 static void test_set(void)
@@ -1001,6 +1063,8 @@ int main(void)
     test_frames();
     test_read();
     test_set();
+    test_mode_then_freq();
+    test_filter_with_mode();
     test_rx800_cellular();
     test_transmit_refused();
     test_service_refused();

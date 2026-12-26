@@ -147,7 +147,10 @@ extern volatile uint32_t radio_want_hz;
 extern volatile int radio_want_mode;    /* -1: the mode it is in */
 extern volatile unsigned radio_want_seq;
 void radio_request(uint32_t hz, int mode);  /* any task; -1: keep the mode */
-int radio_request_mode(int mode);       /* any task: @mode where the radio is, or is about to be; 0: not there */
+int radio_request_mode(int mode, int f);        /* any task: @mode where the radio is, or is about to be, and its
+                                           filter (-1: as kept); 0: not there */
+int radio_request_hz(uint32_t hz);      /* any task: @hz, in a mode radio_request_mode asked and not taken yet, else as
+                                           it is (-1); 0: not there */
 extern volatile int radio_want_volume;
 extern volatile int radio_want_bt_volume;
 extern volatile int radio_audio_out;

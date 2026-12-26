@@ -2099,6 +2099,8 @@ static void rx_retune(uint32_t rx_hz)
 volatile uint32_t radio_want_hz;
 volatile int radio_want_mode = -1;
 volatile unsigned radio_want_seq;
+static volatile unsigned want_done;     /* the last radio_poll() took */
+static volatile unsigned named_seq;     /* the last with a mode asked by name alone (radio_request_mode), or its frequency since */
 volatile int radio_want_volume = -1;
 volatile int radio_want_bt_volume = -1;
 volatile int radio_want_rf_gain = -1;
@@ -3673,14 +3675,41 @@ void radio_request(uint32_t hz, int mode)
 }
 
 /* the mode alone: read and asked in one step, so a frequency the radio
- * leaves meanwhile (a receive-only code plug channel's) is not asked again */
-int radio_request_mode(int mode)
+ * leaves meanwhile (a receive-only code plug channel's) is not asked again;
+ * and with it the filter @f (-1: none), so another task's request between
+ * the two does not get it */
+int radio_request_mode(int mode, int f)
 {
     uint32_t irq = pins_irq_off(), hz = radio_want_hz ? radio_want_hz : radio.hz;
     int ok = hz && radio_mode_ok(mode, hz);
 
-    if (ok)
+    if (ok) {
         radio_request(hz, mode);
+        named_seq = radio_want_seq;
+        if (f >= 0) {
+            radio_want_filter = f;      /* radio_poll(): after the mode */
+            radio_cp_hand = 1;          /* on a code plug channel: its own until the next pick */
+        }
+    }
+    pins_irq_restore(irq);
+    return ok;
+}
+
+/* the frequency alone, one step too: a mode asked by name just before that
+ * radio_poll() has not taken yet goes with it. Nobody else's (a code plug
+ * pick's, on its way), and none once the radio is in it: what was chosen
+ * since stays */
+int radio_request_hz(uint32_t hz)
+{
+    uint32_t irq = pins_irq_off();
+    int named = radio_want_seq != want_done && named_seq == radio_want_seq;
+    int ok = radio_can_tune(hz) && radio_mode_ok(named ? radio_want_mode : radio.mode, hz);
+
+    if (ok) {
+        radio_request(hz, named ? radio_want_mode : -1);
+        if (named)
+            named_seq = radio_want_seq;
+    }
     pins_irq_restore(irq);
     return ok;
 }
@@ -3757,7 +3786,7 @@ void radio_poll(void)
         uint32_t hz, req = pins_irq_off();      /* one request's values, all of them */
         int mode;
 
-        done = radio_want_seq;
+        done = want_done = radio_want_seq;
         __asm__ volatile("dmb" ::: "memory");
         hz = radio_want_hz;
         mode = radio_want_mode;

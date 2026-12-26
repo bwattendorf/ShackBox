@@ -1170,30 +1170,33 @@ def main():
            "%s tunes behind radio_request()" % name)
         tunes = len(re.findall(r"\bradio_request\s*\(", s))
         if name == "app/civ.c":
-            ok(tunes == 1 and len(re.findall(r"\bradio_request_mode\s*\(", s)) == 1,
-               "civ.c: radio_request() once, the frequency, radio_request_mode() once, the mode (got %d)" % tunes)
-            ok(len(re.findall(r"\bradio_want_filter\s*=", s)) == 1, "civ.c: the filter asked for once")
+            ok(tunes == 0 and len(re.findall(r"\bradio_request_hz\s*\(", s)) == 1 and len(re.findall(r"\bradio_request_mode\s*\(", s)) == 1,
+               "civ.c: radio_request_hz() once, the frequency, radio_request_mode() once, the mode and its filter (got %d others)" % tunes)
+            ok(not re.search(r"\bradio_want_|\bradio_cp_hand\b", s), "civ.c: the filter only with its mode, in one step")
             ok(len(re.findall(r"\bradio_tx\b", s)) == 1 and re.search(r"\bradio_tx\.on\s*\?", s) is not None,
                "civ.c: radio_tx read once, its .on, for 1C 00 (transmitting?)")
             ok(re.findall(r"\busb_tx_\w+", s) == ["usb_tx_cat_ptt"]
                and re.search(r"n == 2 && d\[0\] == 0x00 && d\[1\] <= 0x01 && usb_tx_cat_ptt\(d\[1\]\) == 0\)", s) is not None,
                "civ.c: usb_tx_cat_ptt() once, for 1C 00 01/00 only, OK only when PC TX takes it")
         else:
-            ok(tunes == 0 and "radio_request_mode" not in s, "%s tunes (only civ.c may)" % name)
+            ok(tunes == 0 and "radio_request_" not in s, "%s tunes (only civ.c may)" % name)
     civ_c = strip_comments((root / "app/civ.c").read_text()) if (root / "app/civ.c").exists() else ""
     b = body(civ_c, "set_freq")
-    i = b.find("radio_request(")
-    ok(i > 0 and b.find("radio_mode_ok(") >= 0 and b.find("radio_mode_ok(") < i,
-       "civ.c set_freq(): radio_mode_ok() before radio_request()")
+    ok(re.search(r"if\s*\(!radio_can_tune\(\(uint32_t\)hz\) \|\| !radio_request_hz\(\(uint32_t\)hz\)\)\s*return -1;", b) is not None
+       and not re.search(r"\bradio\.mode\b|\bradio_want_mode\b", b),
+       "civ.c set_freq(): radio_request_hz(), which asks radio_mode_ok() first, no mode of its own")
     # the mode alone: the frequency never read before and asked for after (one
     # the operator has left meanwhile); radio_mode_ok() in the same step
     b = body(civ_c, "set_mode")
-    ok("radio_request(" not in b and re.search(r"if\s*\(!radio_request_mode\(mode\)\)\s*return -1;", b) is not None
+    ok("radio_request(" not in b and re.search(r"if\s*\(!radio_request_mode\(mode, f\)\)\s*return -1;", b) is not None
        and not re.search(r"\bradio_want_hz\b|\bradio\.hz\b", b), "civ.c set_mode(): radio_request_mode(), no frequency of its own")
     tci_c = strip_comments((root / "wifi/tci_server.c").read_text(encoding="utf-8"))
     b = body(tci_c, "mode")
-    ok("radio_request(" not in b and re.search(r"if\s*\(!radio_request_mode\(settable\[i\]\.mode\)\)\s*return 0;", b) is not None
+    ok("radio_request(" not in b and re.search(r"return radio_request_mode\(settable\[i\]\.mode, -1\);", b) is not None
        and not re.search(r"\bradio_want_hz\b|\bradio\.hz\b", b), "tci_server.c mode(): radio_request_mode(), no frequency of its own")
+    ok(re.search(r"^\{?\s*return !transmitting\(\) && radio_request_hz\(hz\);\s*\}?$", body(tci_c, "tune").strip()) is not None
+       and not re.search(r"\bradio_request\(|\bradio_want_(?:hz|mode|filter)\s*=(?!=)", tci_c),
+       "tci_server.c tune(): radio_request_hz(), no mode of its own")
     ok(body(civ_c, "set_freq").find("radio_can_tune(") >= 0, "civ.c set_freq(): inside radio_can_tune()")
     usb_c = strip_comments((root / "drivers/usb.c").read_text())
     ok(not re.search(r'#include\s+"(radio|tx_guard|tx_enable|rf|sublink)\.h"', usb_c)
@@ -1976,9 +1979,21 @@ def main():
                  r"\{\s*radio_cp_hand = 1;\s*\}", rp) is not None and len(re.findall(r"tx_guard_cp_named\(", radio)) == 1,
        "radio_poll(): by hand is a mode asked by name on the channel, or on the one a pick is taking the radio to")
     ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\), hz = radio_want_hz \? radio_want_hz : radio\.hz;\s*int ok = hz && radio_mode_ok\(mode, hz\);\s*"
-                 r"if\s*\(ok\)\s*radio_request\(hz, mode\);\s*pins_irq_restore\(irq\);\s*return ok;\s*\}?$",
-                 body(rc, "radio_request_mode").strip()) is not None, "radio_request_mode(): the frequency read and asked in one step")
-    ok(re.search(r"req = pins_irq_off\(\);\s*int mode;\s*done = radio_want_seq;[^;]*;\s*hz = radio_want_hz;\s*mode = radio_want_mode;\s*"
+                 r"if\s*\(ok\)\s*\{\s*radio_request\(hz, mode\);\s*named_seq = radio_want_seq;\s*if\s*\(f >= 0\)\s*\{\s*radio_want_filter = f;\s*"
+                 r"radio_cp_hand = 1;\s*\}\s*\}\s*pins_irq_restore\(irq\);\s*return ok;\s*\}?$",
+                 body(rc, "radio_request_mode").strip()) is not None, "radio_request_mode(): the frequency read, the mode and its filter asked in one step")
+    ok(re.search(r"^\{?\s*uint32_t irq = pins_irq_off\(\);\s*int named = radio_want_seq != want_done && named_seq == radio_want_seq;\s*"
+                 r"int ok = radio_can_tune\(hz\) && radio_mode_ok\(named \? radio_want_mode : radio\.mode, hz\);\s*"
+                 r"if\s*\(ok\)\s*\{\s*radio_request\(hz, named \? radio_want_mode : -1\);\s*if\s*\(named\)\s*named_seq = radio_want_seq;\s*\}\s*"
+                 r"pins_irq_restore\(irq\);\s*return ok;\s*\}?$", body(rc, "radio_request_hz").strip()) is not None
+       and re.findall(r"\bnamed_seq = [^;]*;", rc) == ["named_seq = radio_want_seq;"] * 2,
+       "radio_request_hz(): only a mode asked by name and not taken yet goes with a frequency")
+    # tests/host/radio_req.h, what test_civ and test_tci_server run, is these word for word
+    req_h = strip_comments((root / "tests/host/radio_req.h").read_text(encoding="utf-8"))
+    for f in ("radio_request", "radio_request_mode", "radio_request_hz"):
+        a, b = ("".join(body(t, f).replace('__asm__ volatile("dmb" ::: "memory");', "").split()) for t in (rc, req_h))
+        ok(a and a == b, "tests/host/radio_req.h %s(): radio.c's" % f)
+    ok(re.search(r"req = pins_irq_off\(\);\s*int mode;\s*done = want_done = radio_want_seq;[^;]*;\s*hz = radio_want_hz;\s*mode = radio_want_mode;\s*"
                  r"pins_irq_restore\(req\);", rp) is not None, "radio_poll(): a request read in one step")
     rw = body(rc, "rx800_watch")
     ok(re.search(r"irq = pins_irq_off\(\);\s*if\s*\(radio_want_seq == done\)\s*\{\s*radio_want_hz = radio\.hz;\s*radio_want_mode = radio\.mode;\s*\}\s*"
