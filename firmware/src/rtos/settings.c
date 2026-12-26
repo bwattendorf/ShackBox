@@ -65,9 +65,12 @@ static volatile int ready;              /* ... and the settings hold what it had
 static int from = -1;                   /* names[] it came from; -1 the defaults */
 static uint32_t counts[2];              /* each file's count, 0 if none or bad */
 static int says_on[2];                  /* each file is good and has Transmit left ON, as last read or written here */
-static uint8_t buf[1024] __attribute__((aligned(4)));  /* one file (the header and the struct): whole sectors */
-/* an older program (buffer 512) refuses a file this one saves: it starts on
- * its defaults, Transmit OFF (docs/SETTINGS_MAP.md) */
+static uint8_t buf[1536] __attribute__((aligned(4)));  /* one file (the header and the struct): whole sectors */
+/* an older program refuses a file over its own buffer (512; 1024 from beta.0
+ * to beta.4): it starts on its defaults, Transmit OFF (docs/SETTINGS_MAP.md).
+ * So the jobs' block (settings.h, from JOBS on) is written only as far as it
+ * is in use: none of it, and those read the file as before */
+#define JOBS    (offsetof(struct settings, dstar_tx_msg) + sizeof ((struct settings *)0)->dstar_tx_msg)    /* 972 */
 _Static_assert(HEADER + sizeof(struct settings) <= sizeof buf, "a settings file fits buf");
 /* what the file loaded had after this program's struct (a newer program's
  * fields; ShackBox and its card apps share the file): saved back as it was */
@@ -152,17 +155,31 @@ static void keep_beta0_power(struct settings *s, int n)
         s->tx_max_pct = 1;
 }
 
+/* how much of @s is written: past JOBS nothing that is 0 to the end (what a
+ * shorter file reads as); all of it with a newer program's fields after it */
+static uint32_t file_size(const struct settings *s)
+{
+    const uint8_t *p = (const uint8_t *)s;
+    uint32_t n = sizeof *s;
+
+    while (!more_n && n > JOBS && !(p[n - 1] | p[n - 2] | p[n - 3] | p[n - 4]))
+        n -= 4;
+    return n;
+}
+
 /* @s, counted @count, into buf as a file; its size */
 static uint32_t make_file(const struct settings *s, uint32_t count)
 {
+    uint32_t n = file_size(s);
+
     memcpy(buf, "IC705SET", 8);
     put_le(buf + 8, VERSION, 2);
-    put_le(buf + 10, sizeof *s + more_n, 2);
+    put_le(buf + 10, n + more_n, 2);
     put_le(buf + 12, count, 4);
-    memcpy(buf + HEADER, s, sizeof *s);
-    memcpy(buf + HEADER + sizeof *s, more, more_n);
-    put_le(buf + 16, crc32(buf + HEADER, sizeof *s + more_n), 4);
-    return HEADER + sizeof *s + more_n;
+    memcpy(buf + HEADER, s, n);
+    memcpy(buf + HEADER + n, more, more_n);
+    put_le(buf + 16, crc32(buf + HEADER, n + more_n), 4);
+    return HEADER + n + more_n;
 }
 
 void settings_load(void)
@@ -308,6 +325,8 @@ int settings_copy_load(void)
         uint32_t starts = s.starts;     /* counted here, not in the copy */
 
         memcpy(&s, buf + HEADER, n < (int)sizeof s ? n : (int)sizeof s);
+        if (n >= (int)JOBS && n < (int)sizeof s)
+            memset((uint8_t *)&s + n, 0, sizeof s - n);     /* not written: 0 (file_size) */
         s.starts = starts;
     }
     keep_more(n);

@@ -226,7 +226,7 @@ Most of these are **card apps**: their program files live in
 **`\IC-705\APPS\`** (for example `\IC-705\APPS\NAVTEX.BIN`) and the setup
 tool copies them there. They open from their tile in the section above and
 return to that section on EXIT. Beta.3 shipped seven (JS8, JT9, CWSKIM,
-WEFAX, XARA, HAMCLOCK, FREEDV); the beta.4 release candidate makes card
+WEFAX, XARA, HAMCLOCK, FREEDV); v1.0.0-rc.1 makes card
 apps of the rest (NAVTEX, ACARS, FOX, SAT, MORSE, POCSAG, AIS, DPMR, HELL,
 ARDOP, WINLINK, WLGW, WEATHER, OLIVIA, PSK, RTTY, SSTV, DSC, SELCAL,
 NWRSAME, ALE, CUBESAT, PACKET, WWV, P25TRUNK, MAP, ROUTE, PROP, DXC,

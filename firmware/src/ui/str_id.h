@@ -163,6 +163,7 @@ enum str_id {
     STR_MENU_GPS_OFF_ASLEEP,
     STR_MENU_TRANSMIT,
     STR_MENU_MAX_TX_POWER,
+    STR_MENU_MAX_TX_POWER_BATT,
     STR_MENU_PTT_LOCK,
     STR_MENU_BUSY_LOCKOUT,
     STR_MENU_TIME_OUT_TIMER,
@@ -197,6 +198,7 @@ enum str_id {
     STR_MENU_HEARD_MAP_NOTE,
     STR_MENU_NEEDED_MARKS,
     STR_MENU_NEEDED_SOUND,
+    STR_MENU_CALL_ALERT,
     STR_MENU_NEEDED_AWARDS,
     STR_MENU_NEEDED_AWARDS_ROW,
     STR_MENU_SOFT,
@@ -1266,6 +1268,21 @@ enum str_id {
     STR_HOTSPOT_TX_LOCKED_BENCH_CHECK,
     STR_HOTSPOT_RF_TX_ON,
     STR_HOTSPOT_RF_TX_OFF,
+    STR_HOTSPOT_RFW,
+    STR_HOTSPOT_RFW_TX_OFF,
+    STR_HOTSPOT_RFW_NO_FREQ,
+    STR_HOTSPOT_RFW_MOVED,
+    STR_HOTSPOT_RFW_BUSY,
+    STR_HOTSPOT_RFW_BAND,
+    STR_HOTSPOT_RFW_SWR,
+    STR_HOTSPOT_RFW_HOT,
+    STR_HOTSPOT_RFW_BATT,
+    STR_HOTSPOT_RFW_SUPPLY,
+    STR_HOTSPOT_RFW_LIMIT,
+    STR_HOTSPOT_RFW_PTT_LOCK,
+    STR_HOTSPOT_RFW_RX_PAGE,
+    STR_HOTSPOT_RFW_CHANNEL,
+    STR_HOTSPOT_RFW_GUARD,
     STR_HOTSPOT_HOST,
     STR_HOTSPOT_SETUP,
     STR_HOTSPOT_SETUP_TITLE,
@@ -1362,6 +1379,17 @@ enum str_id {
     STR_CALL_CLEAR,
     STR_CALL_NONE,
     STR_CALL_CLEAR_2,
+    STR_CALLTO_IS_CALLING,
+    STR_CALLTO_SOMEBODY,
+    STR_CALLTO_YOU,
+    STR_CALLTO_MARK,
+    STR_CALLTO_TITLE,
+    STR_CALLTO_QUICK,
+    STR_CALLTO_ALERT_KEY,
+    STR_CALLTO_NO_BEEP,
+    STR_CALLTO_NONE,
+    STR_CALLTO_NOT_SET,
+    STR_CALLTO_NOT_SENDING,
     STR_CALL_RX_HISTORY_2,
     STR_CALL_MODE_2,
     STR_CALL_FDV_SYNC,
@@ -3692,7 +3720,7 @@ enum str_id {
  * base ids are 0..STR_N_BASE-1 and the apps' STR_N_BASE..STR_N-1.
  * ShackBox's APP.BIN keeps a translation table of only STR_N_BASE slots
  * (lang.h LANG_MEM, lang_str_n); a card app keeps the whole STR_N. */
-#define STR_N_BASE 2457
+#define STR_N_BASE 2485
 
 /* the English, for gcc's format checks (tr() in lang.h); not stored */
 #define STR_NONE_EN ""
@@ -3852,7 +3880,8 @@ enum str_id {
 #define STR_MENU_BT_OFF_ASLEEP_EN "BT Off Asleep (Batt)"
 #define STR_MENU_GPS_OFF_ASLEEP_EN "GPS Off Asleep (Batt)"
 #define STR_MENU_TRANSMIT_EN "Transmit"
-#define STR_MENU_MAX_TX_POWER_EN "Max TX Power"
+#define STR_MENU_MAX_TX_POWER_EN "Max TX Power (DC)"
+#define STR_MENU_MAX_TX_POWER_BATT_EN "Max TX Power (Batt)"
 #define STR_MENU_PTT_LOCK_EN "PTT Lock"
 #define STR_MENU_BUSY_LOCKOUT_EN "Busy Lockout"
 #define STR_MENU_TIME_OUT_TIMER_EN "Time-Out Timer"
@@ -3887,6 +3916,7 @@ enum str_id {
 #define STR_MENU_HEARD_MAP_NOTE_EN "Heard Map ON: the stations that reported your own call to wspr.live and PSKReporter are drawn on the CLOCK map over Wi-Fi; receive only, nothing transmits"
 #define STR_MENU_NEEDED_MARKS_EN "Needed Marks"
 #define STR_MENU_NEEDED_SOUND_EN "Needed Sound"
+#define STR_MENU_CALL_ALERT_EN "Call Alert"
 #define STR_MENU_NEEDED_AWARDS_EN "Awards I Flag"
 #define STR_MENU_NEEDED_AWARDS_ROW_EN "Awards to Flag"
 #define STR_MENU_SOFT_EN "SOFT"
@@ -4956,6 +4986,21 @@ enum str_id {
 #define STR_HOTSPOT_TX_LOCKED_BENCH_CHECK_EN "TX locked (bench check first)"
 #define STR_HOTSPOT_RF_TX_ON_EN "RF TX ON: network calls go on the air"
 #define STR_HOTSPOT_RF_TX_OFF_EN "RF TX OFF (SETUP > RF)"
+#define STR_HOTSPOT_RFW_EN "RF TX: %s"
+#define STR_HOTSPOT_RFW_TX_OFF_EN "Transmit is OFF (SET > Function)"
+#define STR_HOTSPOT_RFW_NO_FREQ_EN "no FREQ set (SETUP)"
+#define STR_HOTSPOT_RFW_MOVED_EN "the radio is off the hotspot FREQ or mode"
+#define STR_HOTSPOT_RFW_BUSY_EN "the channel was busy"
+#define STR_HOTSPOT_RFW_BAND_EN "outside the amateur band"
+#define STR_HOTSPOT_RFW_SWR_EN "high SWR (latched)"
+#define STR_HOTSPOT_RFW_HOT_EN "PA temperature"
+#define STR_HOTSPOT_RFW_BATT_EN "battery empty (no DC)"
+#define STR_HOTSPOT_RFW_SUPPLY_EN "supply voltage too low"
+#define STR_HOTSPOT_RFW_LIMIT_EN "transmit limit reached"
+#define STR_HOTSPOT_RFW_PTT_LOCK_EN "PTT Lock is on"
+#define STR_HOTSPOT_RFW_RX_PAGE_EN "a receive-only page is open"
+#define STR_HOTSPOT_RFW_CHANNEL_EN "not on this code plug channel"
+#define STR_HOTSPOT_RFW_GUARD_EN "refused by the transmit guard"
 #define STR_HOTSPOT_HOST_EN "HOST"
 #define STR_HOTSPOT_SETUP_EN "SETUP"
 #define STR_HOTSPOT_SETUP_TITLE_EN "Hotspot network. My Call, DMR ID: SET > My Station"
@@ -5052,6 +5097,17 @@ enum str_id {
 #define STR_CALL_CLEAR_EN "CLEAR"
 #define STR_CALL_NONE_EN "none"
 #define STR_CALL_CLEAR_2_EN "CLEAR?"
+#define STR_CALLTO_IS_CALLING_EN "%s is calling you"
+#define STR_CALLTO_SOMEBODY_EN "Somebody"
+#define STR_CALLTO_YOU_EN "to you"
+#define STR_CALLTO_MARK_EN "CALL"
+#define STR_CALLTO_TITLE_EN "CALLS TO YOU"
+#define STR_CALLTO_QUICK_EN "Calls to You"
+#define STR_CALLTO_ALERT_KEY_EN "ALERT"
+#define STR_CALLTO_NO_BEEP_EN "NO BEEP"
+#define STR_CALLTO_NONE_EN "Nobody has called you since the radio was started."
+#define STR_CALLTO_NOT_SET_EN "Your call sign and IDs are not set: SET > My Station. Without them no call can be known as yours."
+#define STR_CALLTO_NOT_SENDING_EN "Calls to you: not while sending or armed to send"
 #define STR_CALL_RX_HISTORY_2_EN "RX HISTORY  %d / %d"
 #define STR_CALL_MODE_2_EN "Mode"
 #define STR_CALL_FDV_SYNC_EN "SYNC"
@@ -7537,6 +7593,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_GPS_OFF_ASLEEP",
     "MENU_TRANSMIT",
     "MENU_MAX_TX_POWER",
+    "MENU_MAX_TX_POWER_BATT",
     "MENU_PTT_LOCK",
     "MENU_BUSY_LOCKOUT",
     "MENU_TIME_OUT_TIMER",
@@ -7571,6 +7628,7 @@ static const char *const lang_key_names[STR_N] = {
     "MENU_HEARD_MAP_NOTE",
     "MENU_NEEDED_MARKS",
     "MENU_NEEDED_SOUND",
+    "MENU_CALL_ALERT",
     "MENU_NEEDED_AWARDS",
     "MENU_NEEDED_AWARDS_ROW",
     "MENU_SOFT",
@@ -8640,6 +8698,21 @@ static const char *const lang_key_names[STR_N] = {
     "HOTSPOT_TX_LOCKED_BENCH_CHECK",
     "HOTSPOT_RF_TX_ON",
     "HOTSPOT_RF_TX_OFF",
+    "HOTSPOT_RFW",
+    "HOTSPOT_RFW_TX_OFF",
+    "HOTSPOT_RFW_NO_FREQ",
+    "HOTSPOT_RFW_MOVED",
+    "HOTSPOT_RFW_BUSY",
+    "HOTSPOT_RFW_BAND",
+    "HOTSPOT_RFW_SWR",
+    "HOTSPOT_RFW_HOT",
+    "HOTSPOT_RFW_BATT",
+    "HOTSPOT_RFW_SUPPLY",
+    "HOTSPOT_RFW_LIMIT",
+    "HOTSPOT_RFW_PTT_LOCK",
+    "HOTSPOT_RFW_RX_PAGE",
+    "HOTSPOT_RFW_CHANNEL",
+    "HOTSPOT_RFW_GUARD",
     "HOTSPOT_HOST",
     "HOTSPOT_SETUP",
     "HOTSPOT_SETUP_TITLE",
@@ -8736,6 +8809,17 @@ static const char *const lang_key_names[STR_N] = {
     "CALL_CLEAR",
     "CALL_NONE",
     "CALL_CLEAR_2",
+    "CALLTO_IS_CALLING",
+    "CALLTO_SOMEBODY",
+    "CALLTO_YOU",
+    "CALLTO_MARK",
+    "CALLTO_TITLE",
+    "CALLTO_QUICK",
+    "CALLTO_ALERT_KEY",
+    "CALLTO_NO_BEEP",
+    "CALLTO_NONE",
+    "CALLTO_NOT_SET",
+    "CALLTO_NOT_SENDING",
     "CALL_RX_HISTORY_2",
     "CALL_MODE_2",
     "CALL_FDV_SYNC",

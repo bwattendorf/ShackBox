@@ -27,6 +27,15 @@ int radio_wfm_mono;                     /* radio.c's: the 66 word's bit 1 */
 volatile int radio_ssb_tbw = PASSBAND_TBW_MID;  /* radio.c's: SSB's 22 word's low byte */
 volatile int radio_want_passband;       /* radio.c's: the passband words again */
 
+/* tx_guard.c's: on the VFO, on a code plug channel, or one being set or left */
+enum { CP_VFO, CP_ON, CP_BETWEEN };
+static int cp_state;
+
+int tx_guard_cp_settled(void)
+{
+    return cp_state != CP_BETWEEN;
+}
+
 /* radio_region.c's: decided (or not yet), the US plan or not */
 static struct radio_region region = { .state = 1 };
 static int region_us = 1;
@@ -110,20 +119,24 @@ void radio_funcs(int nb, int nr, int notch)
     sent_funcs++;
 }
 
-/* radio.c's radio_set, as far as this needs: the mode's kept filter / AGC */
-static void radio_go(uint32_t hz, int mode)
+int radio_mode_filter(int mode)
 {
     int n = radio_filter_count(mode);
 
+    if (!n)
+        return -1;
+    if (keep_filter[mode] && radio_filter_ok(mode, keep_filter[mode] - 1))
+        return keep_filter[mode] - 1;
+    return mode == RADIO_FM || n < 2 ? 0 : n - 2;
+}
+
+/* radio.c's radio_set, as far as this needs: the mode's kept filter / AGC */
+static void radio_go(uint32_t hz, int mode)
+{
     radio.hz = hz;
     radio.mode = mode;
     radio.rx = 1;
-    if (!n)
-        radio.filter = -1;
-    else if (keep_filter[mode] && radio_filter_ok(mode, keep_filter[mode] - 1))
-        radio.filter = keep_filter[mode] - 1;
-    else
-        radio.filter = mode == RADIO_FM ? 0 : n - 2;
+    radio.filter = radio_mode_filter(mode);
     radio.agc = !radio_func_ok(RADIO_FUNC_AGC, mode) ? RADIO_AGC_FAST
               : keep_agc[mode] ? keep_agc[mode] - 1 : RADIO_AGC_MID;
 }
@@ -161,8 +174,15 @@ void settings_set(const struct settings *s)
     set = *s;
 }
 
+static void (*before_update)(void);     /* the GUI task's turn, before the one step */
 void settings_update(int (*fn)(struct settings *s, void *arg), void *arg)
 {
+    if (before_update) {
+        void (*f)(void) = before_update;
+
+        before_update = 0;
+        f();
+    }
     struct settings s;
 
     other_saves();
@@ -972,6 +992,49 @@ static void test_layout(void)
     CHECK((int)offsetof(struct settings, vs_wfm_mono) >= 728);  /* the second pass: past the data modes' */
 }
 
+/* a page leaves a narrow FM channel of the code plug (cp_tune_leave): the
+ * VFO's settings are back, the radio is on the channel until its turn */
+static void he_leaves(void)
+{
+    cp_state = CP_BETWEEN;
+    set.vs_filter[RADIO_FM] = 3;
+}
+
+static void channel_left(void)
+{
+    for (int late = 0; late < 2; late++) {
+        memset(&set, 0, sizeof set);
+        start(146580000, RADIO_FM);
+        cp_state = CP_ON;               /* the channel's own settings: kept as on the VFO */
+        radio_filter(1);
+        voice_radio_poll();
+        CHECK_EQ(set.vs_filter[RADIO_FM], 2);
+        if (late) {                     /* in the middle of the poll, a change on its way to be kept */
+            radio_filter(0);
+            before_update = he_leaves;
+        } else {
+            he_leaves();
+        }
+        voice_radio_poll();
+        CHECK(!before_update);
+        CHECK_EQ(set.vs_filter[RADIO_FM], 3);
+        voice_radio_poll();
+        CHECK_EQ(set.vs_filter[RADIO_FM], 3);
+        radio_mode_keep(RADIO_FM, 2, -1);       /* the retune, the VFO's own width with it */
+        radio_go(146520000, RADIO_FM);
+        cp_state = CP_VFO;
+        voice_radio_poll();
+        CHECK_EQ(set.vs_filter[RADIO_FM], 3);
+        radio.filter = 1;               /* on another than FM keeps now: put back by another task while the
+                                           radio tuned (cp_tune_leave) */
+        voice_radio_poll();
+        CHECK_EQ(set.vs_filter[RADIO_FM], 3);
+        radio_filter(1);                /* and his FILTER key kept again */
+        voice_radio_poll();
+        CHECK_EQ(set.vs_filter[RADIO_FM], 2);
+    }
+}
+
 int main(void)
 {
     test_layout();
@@ -992,5 +1055,6 @@ int main(void)
     test_tpf();
     test_monitor();
     test_nothing_else();
+    channel_left();
     return check_done("test_voice_set");
 }

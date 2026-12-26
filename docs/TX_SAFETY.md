@@ -64,10 +64,56 @@ handle it"):
   the true power at low power, 160 m runs a little over 10 W, 80 m and
   12 m run low, and the 70 cm second harmonic (-52 dBc) is to be
   measured again on a UHF-rated load.
-- **Not there yet:** no supply-voltage limiter (stock's battery 5 W curve,
-  4.6), and the PA temperature hook does not act (its reading has not been
-  found, 4.4). The SWR fold-back and trip and the PA protection below
-  are what guard the PA at full power.
+- **PA temperature (built 2026-12-26; host-tested, radio check pending):**
+  stock's two steps (1.3) from THML, the reading stock itself uses, given to
+  `tx_guard_temp_feed` at every poll. 531 and over: the drive at MIN (stock
+  scales it by a byte instead; MIN is lower). 598 and over, or the sensor
+  open or shorted: every keying refused, a transmission cut by the normal
+  way down. Back only under 371, on three readings in a row. A reading no
+  good sensor gives puts the drive at MIN at once and counts as a bad sensor
+  at the third (0.3 s in transmit), and three good ones end that: one false
+  reading neither frees a hot PA nor locks a warm radio. A restart (opening
+  a card app is one) forgets the heat flags, so a first reading of 371 or
+  over starts at MIN until under it. THML is asked for ten times a second in
+  transmit and twice in receive. **A reading counts only while new ones
+  come** (the number of reports is watched, not the value, and each is as old
+  as its arrival, not as the look that finds it): none since the
+  start, refused; none for 2 s, MIN; none for 5 s, refused and cut; back
+  after three new ones.
+- **Battery or external DC (the same):** 50 % (the table's 5 W point) at
+  most unless the charger says DC, and said so in the last 3 s, and the
+  PA's supply (VDL) is fresh and over stock's 5 W threshold, and the
+  radio's thresholds were read. USB, no answer and not known count as the
+  battery. DC lost in a transmission lowers the drive in the same poll that
+  sees it: VDL falls at the next reading, 0.1 s at most in transmit. It stays
+  lowered until that transmission ends from the second such VDL on, or from
+  the charger's own word (once a second); one VDL alone holds nothing. A
+  charger poll that failed to read VBUS is not counted: the 3 s cover it. RF
+  POWER itself is kept as set (under Max TX Power); the ceiling is asked at
+  every drive. A second
+  setting, **Max TX Power (Batt)** (byte 922, 1..50 %), can only lower it.
+- **Supply voltage (the same):** stock's curve and filter (1.2) in the
+  drive's own steps, from the radio's thresholds. At or under the lowest:
+  drive 0 at once, refused, and a transmission cut at its third such reading,
+  running or not (a flat battery comes back each time the drive goes down).
+  Thresholds not read or not plausible: 5 W at most. **Note:** at 12 to
+  12.5 V under load the curve gives less than 10 W, as stock's does.
+- **Time-out timer:** ends every source (tested for each). A PTT (mic or
+  Bluetooth) goes on counting where the PTT stopped until the transmitter
+  has been off for 1 s at a time. VOX, the key or an automatic source keyed
+  between neither starts that time again nor adds its own to it. The key's
+  and VOX's own overs start at 0: their pauses are Morse's and speech's.
+  After a time-out the PTT must stay let go for 1 s, so a PTT that flaps cannot
+  start it again.
+- **The bench check without heat:** `tx temp N` (USB console) puts a
+  made-up THML in place of the real one only while it is the hotter; `tx
+  temp off` or a restart ends it. `tx st` and `tx guard` say the reading,
+  the source, the ceiling and why.
+- **Not there yet:** nothing acts on a supply that is too high (over
+  15.9 V; what stock does is not known). Proposed: refuse to key, and cut,
+  at VDL 821 counts (15.9 V) and over on three readings running, once the
+  scale has been checked against a voltmeter. TX Delay for an external
+  amplifier (1.8) is not built.
 
 Sources and tags, in the style of Open705's own notes:
 
@@ -146,8 +192,10 @@ the IF level [OPEN].
 
 - **Input:** the Vd value at G+0x29E, which is also the Vd meter, meter
   index 6, the only TX meter also shown while receiving
-  ([FW 0x200B5C08, 0x200B4D4C]). Where it is read was not traced. It is
-  probably the sub-CPU's VIN reading [INF]. It is filtered with hysteresis:
+  ([FW 0x200B5C08, 0x200B4D4C]). It is the sub-CPU's **VDL**, block bytes
+  0x29/0x2A, raw: stock's link parser puts hi x 128 + lo there
+  ([FW 0x201215B4, 0x20121BBC], traced 2026-12-26), and the limiter compares
+  it with the thresholds unscaled. Bruce's radio read 674 (13.1 V). It is filtered with hysteresis:
   it follows a falling reading at once and a rising one only once it is 20
   counts higher (**[FW 0x20062574]**).
 - **Thresholds:** four bytes in the EEPROM calibration block, struct
@@ -179,9 +227,11 @@ the IF level [OPEN].
 **[FW 0x20060788]**, called from [FW 0x200D3A08]. It runs every 10th pass
 and whenever TX/RX changes.
 
-- **Input:** G+0x2A0 (`0x203E1D30+0xA0`), a 10-bit reading. It is probably
-  the thermistor THML that the sub-CPU reads, powered through `TEMP_PWS` (sub
-  register 2 bit 2) [INF; O705 docs/ic705/IO_MAP.md]. Higher counts mean
+- **Input:** G+0x2A0 (`0x203E1D30+0xA0`), a 10-bit reading: the thermistor
+  **THML** that the sub-CPU reads, block bytes 0x2B/0x2C, raw
+  ([FW 0x201215B4, 0x20121BBC], traced 2026-12-26), powered through `TEMP_PWS` (sub
+  register 2 bit 2) [O705 docs/ic705/IO_MAP.md]. Bruce's radio reads 91 to
+  96 cool. Higher counts mean
   hotter [INF from the table's order].
 - **Sensor check:** a reading of **≥ 983 or ≤ 6** (open or short) sets
   `0x203806F6` bit 0, "Temp Sensor Defective". The drive target is then 0:
@@ -305,8 +355,8 @@ partial, **A** absent.
 | PA bias | p | From EEPROM per group; no group means no bias, hence no PA [radio.c:1533-1543, 1667-1677]. Console `tx bias F D` sets **any** value [dsp_cmd.c:318-327]. Bias goes off first at key-down [radio.c:1787-1788]. |
 | RF POWER on screen | misleading | MULTI's RF POWER shows `s.rf_power`, **default 100 %**, but it is **not connected** to `radio_tx_power` (still 10 %) [app/radio_ui.c:523, 549-553, 604]. If someone wires it up without care, power jumps to 10 W. |
 | **SWR** | A (meter only) | `radio_tx_gamma()` / `radio_tx_swr_x10()` port stock's formula [radio.c:1586-1627], read every poll while transmitting [radio.c:1826-1850], shown on the meters and the SWR page. **Nothing acts on it.** |
-| **PA temperature** | A | Not read. The meter page says "TEMP not read" [app/meter_ui.c:224]. TEMP_PWS is kept on (sub reg 2 = 0x04) [radio.c:821-843], so the sensor has power, but its reading's place in the sub block is unknown. |
-| **Supply voltage** | p (meter) | `read_vd()` = AN7 × 9.189 mV [radio.c:1658-1664], every second in RX and at each TX meter pass. **Not used to limit power.** It is also suspect: AN7 through 0.359 to a 3.3 V ADC saturates at about 9.2 V, so it **cannot show 13.8 V**. The meter would read wrong on external DC (check on the bench). |
+| **PA temperature** | A (built since: top of this file) | Not read. The meter page says "TEMP not read" [app/meter_ui.c:224]. TEMP_PWS is kept on (sub reg 2 = 0x04) [radio.c:821-843], so the sensor has power, but its reading's place in the sub block is unknown. |
+| **Supply voltage** | p (meter; built since: top of this file) | `read_vd()` = AN7 × 9.189 mV [radio.c:1658-1664], every second in RX and at each TX meter pass. **Not used to limit power.** It is also suspect: AN7 through 0.359 to a 3.3 V ADC saturates at about 9.2 V, so it **cannot show 13.8 V**. The meter would read wrong on external DC (check on the bench). |
 | Drain current | p (meter) | `radio_tx_id_ma()` is one linear point [radio.c:1651-1654]. No over-current trip. |
 | **ALC** | p (meter) | ALCL from the sub-CPU [radio.c:1840-1849]. No software loop. Our SHARC drives FM/CW at 0.25 FS, about 8× into the hardware ALC; SSB peaks at 0.03 FS, AM carrier 0.015 [dsp/tx.c:52-55, 12-15]. **SSB has no limiter**: mic audio × `MIC_GAIN` 10 [dsp/tx.c:62] can push peaks into the ALC, whose attack time is unknown (splatter risk). |
 | **Out-of-band TX inhibit** | **A** | `tx_poll()` keys wherever the receiver is (`radio.rx`), with **no band-edge check** [radio.c:1903-1922]. Receive coverage (`radio_can_tune` [radio.c:264-271]) is TX coverage. The PA has bias wherever `bias_group()` ≥ 0: **every HF frequency 30 kHz–30 MHz, 108–200 MHz (airband, marine, public safety), 400–470 MHz (including 406 MHz EPIRB)**. 30–74.8 MHz is not tunable today, so 6 m is unreachable. |
@@ -467,6 +517,9 @@ over-1 W test.
 
 ### 4.4 Temperature two-step (stock's levels)
 
+(Built 2026-12-26, top of this file; the bench steps now are in
+docs/BETA4_RADIO_TESTS.md, "Stock's transmit protections".)
+
 - **First step:** find the THML reading in the sub-CPU reply block. Log
   `radio_tx.sub_rx` / `sub_tx` [radio.c:1914, 1951] at power-on (cold) and
   after 2 min of key-down into the dummy load at 1 W; the byte pair that
@@ -500,6 +553,8 @@ over-1 W test.
   With PTT lock on, the mic PTT gives nothing.
 
 ### 4.6 Supply-voltage limiter (stock's curve)
+
+(Built 2026-12-26 from VDL, top of this file.)
 
 - **Logic:**
   - Read the four thresholds from EEPROM `0x3FE33/34/8D/8E` with stock's
@@ -574,8 +629,9 @@ over-1 W test.
 
 ## 5. What could not be confirmed
 
-- Where G+0x29E (Vd) and G+0x2A0 (temperature) are filled. The sub-CPU
-  (`aux2`) and stock's SHARC program were not analysed.
+- Stock's SHARC program was not analysed. (Where G+0x29E, Vd, and G+0x2A0,
+  temperature, are filled was open until 2026-12-26: 1.2, 1.3.)
+- How many degrees THML's counts are, and how warm the PA gets in use.
 - Whether the hardware folds power back on high REFL. This needs the
   service manual's PA/APC schematic or a careful measurement: at 0.5 W,
   dummy load vs an open stub, compare FORL and ALCL.

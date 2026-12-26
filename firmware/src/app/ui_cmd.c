@@ -43,6 +43,7 @@
 #include "dials.h"
 #include "keys.h"
 #include "call_log.h"
+#include "call_alert_ui.h"
 #include "call_ui.h"
 #include "menu_ui.h"
 #include "popup.h"
@@ -275,6 +276,7 @@ static int cmd_call(int argc, char **argv)
         (unsigned)call_rx_stats.messages, (unsigned)call_rx_stats.bad, (unsigned)call_rx_stats.lost,
         (unsigned)call_rx_stats.calls);
     say("show %s; history %d calls\n", call_ui_show_name(call_ui_show()), call_log_count());
+    call_alert_say();
     return CMD_OK;
 }
 

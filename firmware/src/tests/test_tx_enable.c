@@ -443,6 +443,60 @@ static void menu_rows(void)
  * more; at every ceiling the peak only rises with it (and the measured
  * gain table: the peak's RF, p31 (L / 1024)^2 mW, is at most ALC_INTO^2
  * over the ceiling's power, 100 mW a percent). */
+/* Max TX Power (Batt): its byte, its row; the DC row shows the ceiling now */
+static void menu_batt(void)
+{
+    static const uint8_t cal[4] = { 130, 118, 66, 59 }, want[] = { 1, 2, 5, 10, 25, 50, 1 };
+    struct settings s;
+    char t[32];
+
+    if (TX_GUARD_POWER_MAX_PCT < 100)
+        return;                         /* a TXCAP bench build: its cap is below */
+    for (int b = 0; b < 256; b++) {
+        fresh(0);
+        memset(&s, 0, sizeof s);
+        s.tx_max_batt_pct = (uint8_t)b;
+        tx_guard_set_max_power_batt(7);
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_max_power_batt(), b >= 1 && b <= 50 ? b : 50);
+        CHECK_EQ(tx_guard_max_power(), 100);
+        CHECK_EQ(tx_guard_enabled(), 0);
+    }
+    fresh(0);
+    memset(&s, 0, sizeof s);
+    tx_enable_load(&s);
+    for (unsigned i = 0; i < sizeof want; i++) {
+        tx_enable_next_batt(&s);
+        CHECK_EQ(s.tx_max_batt_pct, want[i]);
+        CHECK_EQ(tx_guard_max_power_batt(), want[i]);
+        CHECK_EQ(s.tx_max_pct, 0);
+        CHECK_EQ(s.tx_enable, 0);
+    }
+    /* on the battery the DC row says what is in force */
+    fresh(0);
+    CHECK_EQ(tx_guard_supply_cal(cal), 1);
+    tx_guard_supply_feed(10, 1u << 16 | 700, 0, TXG_PWR_DC, 1, 0);
+    tx_enable_max_text(t, sizeof t);
+    CHECK_STR(t, "100%");
+    tx_enable_batt_text(t, sizeof t);
+    CHECK_STR(t, "50%");
+    tx_guard_supply_feed(10, 2u << 16 | 420, 0, TXG_PWR_BATTERY, 2, 0);
+    tx_enable_max_text(t, sizeof t);
+    CHECK_STR(t, "100% (50% max)");
+    tx_guard_set_max_power_batt(10);
+    tx_enable_max_text(t, sizeof t);
+    CHECK_STR(t, "100% (10% max)");
+    tx_enable_batt_text(t, sizeof t);
+    CHECK_STR(t, "10%");
+    tx_guard_set_max_power(5);          /* an operator's low one is never loosened by the battery's */
+    tx_enable_max_text(t, sizeof t);
+    CHECK_STR(t, "5%");
+    tx_enable_batt_text(t, sizeof t);
+    CHECK_STR(t, "10% (5% max)");
+    CHECK_EQ(tx_guard_ceiling(), 5);
+    tx_guard_init();
+}
+
 static void alc_peak_capped(void)
 {
     fresh(1);                           /* the default: 100 % */
@@ -793,6 +847,7 @@ static void handover_carry(void)
 
 int main(void)
 {
+    menu_batt();
     power_on();
     refused_while_off();
     allowed_when_on();

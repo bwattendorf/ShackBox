@@ -55,7 +55,7 @@
 #define SZ_V1KEEP 424           /* the layout every build before int16 shared */
 
 static uint8_t image[16 << 20];                 /* mkfs.vfat writes it, 16 MB */
-static uint8_t file[1024] __attribute__((aligned(4)));
+static uint8_t file[2048] __attribute__((aligned(4)));
 
 static void make_card(void)
 {
@@ -373,7 +373,7 @@ static void test_damaged_and_short(void)
     CHECK(tx_guard_max_power() <= tx_guard_ceiling());
     check_tail_features_off(&s, "short 500-byte v3");
 
-    /* oversize (over the 1024-byte buffer): rejected, the defaults */
+    /* oversize (over the 1536-byte buffer): rejected, the defaults */
     memcpy(file, "IC705SET", 8);
     put_le(file + 8, 3, 2);
     put_le(file + 10, 2000, 2);

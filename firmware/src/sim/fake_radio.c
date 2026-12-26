@@ -67,6 +67,7 @@ volatile int radio_vd_mv = 7800;        /* the supply: 7.8 V, as a charged batte
 volatile int radio_sub_cmd = -1, radio_sub_reg = -1, radio_sub_val;
 volatile const char *radio_tx_refused;
 volatile int radio_tx_refused_band;
+volatile int radio_tx_hotspot_why;
 volatile unsigned radio_tx_refusals;
 volatile const char *radio_tx_tripped;
 volatile unsigned radio_tx_trips;
@@ -739,6 +740,36 @@ void radio_request(uint32_t hz, int mode)
     radio_want_seq++;
 }
 
+/* as radio.c */
+static unsigned want_done, named_seq;
+
+int radio_request_mode(int mode, int f)
+{
+    uint32_t hz = radio_want_hz ? radio_want_hz : radio.hz;
+
+    if (!hz || !radio_mode_ok(mode, hz))
+        return 0;
+    radio_request(hz, mode);
+    named_seq = radio_want_seq;
+    if (f >= 0) {
+        radio_want_filter = f;
+        radio_cp_hand = 1;
+    }
+    return 1;
+}
+
+int radio_request_hz(uint32_t hz)
+{
+    int named = radio_want_seq != want_done && named_seq == radio_want_seq;
+
+    if (!radio_can_tune(hz) || !radio_mode_ok(named ? radio_want_mode : radio.mode, hz))
+        return 0;
+    radio_request(hz, named ? radio_want_mode : -1);
+    if (named)
+        named_seq = radio_want_seq;
+    return 1;
+}
+
 /* as radio.c: what a PTT would send, of a code plug channel's */
 static uint32_t cp_id_now(void)
 {
@@ -760,9 +791,11 @@ static void cp_poll(void)
 /* as radio_poll(): what was asked, done */
 static void requests(void)
 {
-    static unsigned done;
+    static unsigned done, therm;
     int v;
 
+    therm = therm >= 0xFFFF ? 1 : therm + 1;
+    tx_guard_temp_feed(0, (uint32_t)therm << 16 | 96, 0);  /* a cool PA, always read (radio.c tx_poll) */
     if (radio_want_seq != done) {
         int mode = radio_want_mode;
         struct tx_guard_cp_ch c;
@@ -771,15 +804,16 @@ static void requests(void)
             mode = tx_guard_cp_back_mode(radio_want_hz, radio.mode);
             if (!radio_mode_ok(mode, radio_want_hz))
                 mode = radio.mode;
-        } else if (tx_guard_cp_on(&c) && radio_want_hz == c.hz && mode != c.mode) {
+        } else if ((tx_guard_cp_on(&c) && radio_want_hz == c.hz && mode != c.mode) ||
+                   tx_guard_cp_named(radio_want_hz, mode, radio_want_seq)) {
             radio_cp_hand = 1;
         }
-        done = radio_want_seq;
+        done = want_done = radio_want_seq;
         if ((radio_want_hz != radio.hz || mode != radio.mode) && radio_set(radio_want_hz, mode) < 0 && radio_want_seq == done) {
             radio_want_hz = radio.hz;
             radio_want_mode = radio.mode;
         }
-        tx_guard_cp_tuned(done);        /* as radio.c radio_poll */
+        tx_guard_cp_tuned(done, radio.mode);    /* as radio.c radio_poll */
     }
     if (tx_guard_cp_away() || tx_guard_cp_failed())
         cp_poll();
@@ -927,12 +961,38 @@ void sim_dvcall(int on, uint32_t src, uint32_t dst, int group, int crypt)
     sim_call.flags = (group ? CALL_GROUP : 0) | (crypt ? CALL_CRYPT : 0);
 }
 
+void sim_callme(int mode, const char *from, int crypt, int net)
+{
+    static struct settings s;
+    uint32_t id = (uint32_t)atol(from);
+
+    settings_get(&s);
+    format(s.my_call, sizeof s.my_call, "Q0ME");
+    s.dv_call_own = 1;                  /* not SET > My Station's */
+    s.dmr_id = s.p25_id = 1000001;
+    s.nxdn_id = 1001;
+    settings_set(&s);
+    sim_dvcall(1, id, mode == CALL_NXDN96 || mode == CALL_NXDN48 ? 1001 : 1000001, 0, crypt);
+    sim_call.mode = mode;
+    sim_call.net = (uint8_t)net;
+    if (mode == CALL_DSTAR || mode == CALL_YSF || mode == CALL_M17) {
+        sim_call.have_ids = 0;
+        sim_call.src = sim_call.dst = 0;
+        format(sim_call.text[CALL_T_SRC], sizeof sim_call.text[0], "%s", from);
+        format(sim_call.text[CALL_T_DST], sizeof sim_call.text[0], "Q0ME");
+    }
+}
+
 uint32_t call_rx_get(struct call *out)
 {
+    uint32_t now = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+
+    if (sim_call.active && !sim_call.start_ms)
+        sim_call.start_ms = now;        /* the same for as long as the call goes on */
     *out = sim_call;
     if (sim_call.active)                /* going on now, on a digital channel with its squelch open */
         out->active = RADIO_MODE_DV(radio.mode) && radio.squelch_open,
-        out->start_ms = out->last_ms = (uint32_t)xTaskGetTickCount() * portTICK_PERIOD_MS;
+        out->last_ms = now;
     return 1;
 }
 

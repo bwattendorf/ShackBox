@@ -1,6 +1,6 @@
-# The app platform (beta.4)
+# The app platform (v1.0)
 
-ShackBox is one program (APP.BIN) in 6 MB of RAM. Beta.4 moves pages out of
+ShackBox is one program (APP.BIN) in 6 MB of RAM. V1.0 moves pages out of
 it into **card apps**: programs of their own that ShackBox starts from the
 card and that hand back when they end. Two reasons:
 

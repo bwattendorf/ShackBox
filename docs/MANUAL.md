@@ -1,17 +1,17 @@
 # ShackBox operator's manual
 
 For owners of the Icom IC-705. This manual covers **ShackBox
-v0.6.0-beta.4, the release candidate** (December 2026). It describes
+v1.0.0-rc.1 "First Contact", the first release candidate** (December 2026). It describes
 what that release does, in plain words, page by page. Where something is
 not finished, or has only been tried on a computer, it says so. What is new
 in this release is in [New in this release](#new-in-this-release), and what
 does not work yet is in [Known issues](#known-issues). The release notes
-are `docs/release/v0.6.0-beta.4.md` in the ShackBox repository.
+are `docs/release/v1.0.0-rc.1.md` in the ShackBox repository.
 
-In beta.4 almost every page is a **card app** (a file
-in `\IC-705\APPS`); see [Card apps in beta.4](#card-apps-in-beta4-overview)
-for the list and [Coming card apps](#coming-card-apps-beta4-work-in-progress)
-for the newest ones. **Every transmit feature is open in this release:** see [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you use one. Anything marked as beta.4 work has only been tested on a computer and has not been tried on a radio.
+Almost every page is a **card app** (a file
+in `\IC-705\APPS`); see [Card apps](#card-apps-overview)
+for the list and [The newest card apps](#the-newest-card-apps)
+for the newest ones. **Every transmit feature is open in this release:** see [Turning transmit on](#turning-transmit-on-at-your-own-risk) before you use one. Anything marked as new in this release has only been tested on a computer and has not been tried on a radio.
 
 Examples use made-up call signs (N0CALL, K1ABC), made-up park and summit
 references and made-up frequencies. Nothing in this manual is anyone's real
@@ -100,7 +100,7 @@ the feature has not been used for real; "coming" means it is in the
 release but has only been tested on a PC (host tests, the screen
 simulator). Transmit always starts **OFF**. Max TX Power now starts at
 **100 %** (full power, 10 W) on a new install; a value you saved before is
-kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
+kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power-dc).
 
 | What | State | In short |
 |---|---|---|
@@ -155,6 +155,9 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
   you can turn it ON, on the radio itself: MENU > SET > Function >
   Transmit, touch the row so it reads ON. From then on the radio remembers
   it, ON or OFF, over a power-off and a restart. Max TX Power is kept too.
+  The setting is on the SD card: move the card to another IC-705 with
+  ShackBox and it is ON there too. That radio still waits for a touch, or
+  its own PTT or key. Turn Transmit OFF before you lend or swap a card.
 - **Nothing starts to transmit by itself after a power-on**, whatever you
   left ON. Until you have touched a key, the screen or a dial, only the
   microphone's PTT, a Bluetooth PTT and the key work. Everything automatic
@@ -171,10 +174,10 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
   menu, so no page can get around it. Nothing you import or a PC sends
   (CHIRP files, CI-V, the web page) can turn it on.
 
-### Max transmit power: SET > Function > Max TX Power
+### Max transmit power: SET > Function > Max TX Power (DC)
 
 - A ceiling, in percent, that no feature and no knob can go above, RF
-  POWER included.
+  POWER included; only the SWR sweep has its own (below).
 - It starts at **100 %** (full power, the radio's 10 W) on a new install
   or after a settings reset (Bruce's decision, 2026-12-24). A value you set
   before is kept: if you had 1 % from an earlier beta, step it up yourself.
@@ -186,6 +189,15 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
   [Bench results](#bench-results-for-this-release)): the radio's Po meter
   reads high at low power, 160 m gives a little over 10 W, 80 m and 12 m
   give less.
+- **RF POWER** (MULTI) stays as you set it when you unplug the DC: while the
+  radio sends less, the popup says so beside it ("50% max").
+- **The SWR sweep** uses its own 5 %, whatever these two rows say, a lower
+  1 % too. The heat, supply voltage and SWR protections below hold for it
+  as for everything else.
+- **Max TX Power (Batt)**, the row below, is the same for when the radio is
+  not on external DC: 1, 2, 5, 10, 25, 50 %. 50 % is 5 W and the most there
+  is on the battery. The lower of the two rows holds there. While something
+  holds the power lower than a row says, the row shows it: `100% (50% max)`.
 - Keep your bench SDR far enough away, or attenuated, that its front end is
   not overloaded.
 
@@ -238,10 +250,34 @@ These hold for every transmission, whatever page started it:
 - **SWR trip.** Over 3:1 the drive folds back to minimum for the rest of
   the transmission; over 5:1 the transmitter is cut and stays off
   (latched) until you clear it at SET > Function > TX Protection.
+- **Heat.** The final amplifier (PA) has a temperature sensor. Hot, the
+  power goes to minimum. Too hot, or the sensor broken, or not read for 5
+  seconds, transmit goes off: "PA temperature", "PA temperature sensor" or
+  "PA temperature not read". It comes back by itself once the amplifier has
+  cooled well down or is read again; TX Protection cannot clear it. MENU >
+  METER shows the reading as TEMP. It is the sensor's own number, not
+  degrees: about 90 when cool. The marks are at 531 (minimum power) and 598
+  (off), and it must fall under 371 to be free again. A radio that is still
+  warm (371 or more) when it starts, or when you open or leave a card app,
+  sends at minimum power until it is under 371.
+- **Battery or external DC.** 10 W only on external DC. On the battery, on
+  USB power, or when the radio cannot tell, 5 W at most. Pull the DC plug
+  while you transmit and the power drops at once; plug it in and the full
+  power is back at your next transmission.
+- **Low supply voltage.** As on the stock radio, the power goes down as the
+  voltage under load falls: full power needs about 13 V, near 12 V you get
+  about 8 W or less, and when it is too low the radio does not transmit ("supply
+  voltage too low"). A battery so flat that it gives way three times in one
+  transmission ends it. The exact voltages are set in each radio at the
+  factory; the USB console's `tx st` shows yours.
 - **PA protection** (from Open705): too much reflected power or PA current
   folds the drive back, or ends the transmission.
 - **Time-out timer.** 3 minutes by default (1 to 30 minutes at SET >
-  Function > Time-Out Timer).
+  Function > Time-Out Timer; it cannot be turned off). After it has ended a
+  transmission, let go of the PTT for a second before you press it again. A
+  PTT pressed again within a second of letting go goes on with the same
+  time, also when VOX or the key sent in between; the pauses of CW and VOX
+  do not add up.
 - **Watchdogs.** If the radio's task stops while keyed, the transmitter is
   turned off within about 0.4 s. Automatic sources (FT8, the keyer, RTTY,
   the web page) have their own limits on key-down time and on how many
@@ -1080,7 +1116,8 @@ The rows, top to bottom:
 | Auto Power OFF | Switches off after a time with no use | Tested on the radio (earlier build) |
 | Beep Level, Screen Capture | Greyed: "not yet" | - |
 | **Transmit** | The master transmit switch, OFF until you turn it on, then kept as you left it ([Safety first](#2-safety-first)) | Transmit: bench only |
-| **Max TX Power** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
+| **Max TX Power (DC)** | The power ceiling: 100 % on a new install (a saved value is kept); steps 1, 2, 5, 10, 25, 50, 100 % | Transmit: bench only |
+| **Max TX Power (Batt)** | The ceiling without external DC: 50 % (5 W) at most and by default; steps 1, 2, 5, 10, 25, 50 % | Tested on a computer only |
 | PTT Lock | While ON, the mic, Bluetooth PTT and the key jack key nothing. OFF at every start | Tested on the radio (earlier build) |
 | Busy Lockout | FM and DV: the PTT refused while the channel is busy, OFF by default ([FM repeaters](#fm-repeaters-duplex-tones-split-and-busy-lockout)) | Transmit: bench only |
 | Time-Out Timer | 3 minutes by default, 1 to 30 | Tested on the radio (earlier build) |
@@ -1112,6 +1149,7 @@ The rows, top to bottom:
 | **Sleep** | OFF (the default), 1, 2, 5, 10, 30 min: the backlight off after that long with no input ([Power save](#power-save-sleep-dim-modules-off)) | PC-tested, radio check pending |
 | **Backlight Dim** | OFF (the default), 15, 30, 60 s: the backlight at its darkest after that long | PC-tested, radio check pending |
 | **Wi-Fi / BT / GPS Off Asleep (Batt)** | Each OFF (the default) or ON: that module off while the radio sleeps on its battery and nothing uses it | PC-tested, radio check pending |
+| **Call Alert** | A digital voice call addressed to your own call sign or ID: ON (note, beep, list), NO BEEP or OFF. ON by default ([Calls to you](#calls-to-you-call-alert)). It never transmits | PC-tested, radio check pending |
 
 All of these are saved in `SETTINGS.BIN` except PTT Lock and VOX (OFF at every
 start), Web PTT's ON (OFF at every start until you turn it on again) and TX
@@ -1513,13 +1551,16 @@ current one, **CLEAR** removes one (SURE?). Kept in
 #### METER
 
 MENU > METER: the meters. Po, SWR, ALC and ID read while transmitting; the
-page marks which work now (RX only, TX only). Status: **Tested on the
-radio** (earlier build).
+page marks which work now (RX only, TX only). TEMP is the final amplifier's
+sensor, in its own numbers, with marks where the power goes down and where
+transmit stops ([What else protects the
+transmitter](#what-else-protects-the-transmitter)). Status: **Tested on the
+radio** (earlier build); TEMP on a computer only.
 
 #### SWR
 
 MENU > SWR: the SWR and output power of the last transmission ("No
-transmission since power-on" until then). **START** sweeps the band and draws the SWR; **STOP** ends it. **The sweep transmits**, at 5 % of full power at most, and needs Transmit ON. STEP and BAR say "not yet". Status: the page **Tested on the
+transmission since power-on" until then). **START** sweeps the band and draws the SWR; **STOP** ends it. **The sweep transmits**, at its own 5 % of full power whatever the Max TX Power rows say, and needs Transmit ON. STEP and BAR say "not yet". Status: the page **Tested on the
 radio** (earlier build); the sweep: **Transmit: bench only**.
 
 #### AUDIO
@@ -1561,6 +1602,33 @@ MENU > CD, or QUICK > RX History: the last 100 digital voice calls (mode,
 caller, name or message, to whom, how long, how long ago). Touch one for
 DETAIL, hold one (or **STATION**) for [its station page](#who-is-this-station); CLEAR empties the list. Kept in `\SHACKBOX\CONFIG\CALLLOG.BIN`.
 Status: **Tested on the radio** (earlier build).
+
+#### Calls to you (call alert)
+
+When somebody calls **your** call sign or ID in a digital voice mode, a note
+comes up over whatever page is open ("Q0ABC is calling you", the mode and the
+time), with a short beep, and **CALL** stays on the status bar until you have
+looked. Touch the note for the caller's [station page](#who-is-this-station);
+touch CALL, or QUICK > Calls to You, for the last 6 callers. Calls off the air
+and over the hotspot count alike. SET > Function > Call Alert: ON (by
+default), NO BEEP or OFF. **It never transmits and never answers.**
+
+| Mode | You are told of |
+|---|---|
+| D-STAR | a call with your call sign in UR |
+| DMR | a private call to your DMR ID. Not the "Call Alert" button of a handheld: each maker sends its own and it is not in the published standard |
+| P25 | a unit-to-unit call to your ID. Not P25's own call alert message (not decoded) |
+| NXDN | an individual call to your ID |
+| M17 | a call to your call sign, off the air |
+| YSF | a call to your call sign, off the air; most Fusion radios send ALL, so seldom |
+| dPMR, FreeDV | nothing: no address of yours to compare |
+
+Set your call sign and IDs first (SET > My Station, SET > DV My Station).
+Talk group calls are not calls to you. A caller who keys again and again
+beeps once; there are at most 5 beeps in 10 minutes. An encrypted call shows
+only that it came. While a card app runs there is no alert. More:
+[docs/CALL_ALERT.md](CALL_ALERT.md). Status: **PC-tested, radio check
+pending**.
 
 #### DV A-RPLY
 
@@ -2775,7 +2843,7 @@ same frequency, mode and page. **RELOAD** reads the folder again. More apps
 than fit: turn **MULTI**. Nothing is written to the radio's flash: an app is
 loaded into memory each time.
 
-**Pages that are apps (beta.4).** NAVTEX, ACARS, FOX and SAT are now files of
+**Pages that are apps.** NAVTEX, ACARS, FOX and SAT are now files of
 their own in `\IC-705\APPS`. Their tiles are where they were: touch one and
 the page opens after a few seconds, while the radio loads it; EXIT comes back
 to the tile. Every other app in the release has its tile too: XARA in DIGITAL 2,
@@ -2901,9 +2969,9 @@ MHz P25 systems most agencies use; a VHF/UHF P25 trunked system in range is
 needed. Check the law where you are (see
 [Band and legal notes](#band-and-legal-notes)). Status: **PC-tested, radio
 check pending** — not yet tried on a radio or against a real system.
-#### Card apps in beta.4 (overview)
+#### Card apps (overview)
 
-In beta.4 almost every page is a **card app**: a file `APPS\NAME.BIN` in
+Almost every page is a **card app**: a file `APPS\NAME.BIN` in
 `\IC-705\APPS`, loaded into memory when you open it, with its own icon and
 its tile in the menu section it belongs to. A missing card file shows the
 tile dimmed ("not installed"), never a dead key; EXIT comes back to the
@@ -2946,10 +3014,10 @@ earlier build). **Every transmit feature is open once Transmit is ON, and has no
 | FREEDV | FreeDV HF digital voice (codec2) | Receive; **transmit bench only** |
 | XARA | XARA ARQ modem (VARA-compatible, free speeds) | Receive; **transmit bench only** |
 
-#### Coming card apps (beta.4 work in progress)
+#### The newest card apps
 
-These apps are part of the beta.4 app-platform work. Each is now a **card
-app in the beta.4 release candidate** — it has its own tile and icon in the
+These apps are new in this release. Each is a **card
+app** — it has its own tile and icon in the
 menu section it belongs to and is in the firmware build's app list — but
 each has been **tested on a computer only** (host tests and the screen
 simulator), and **none of them has been tried on a radio**. Treat
@@ -3018,7 +3086,7 @@ installed", never a dead key.
   FM path gives. **Receive and monitor only; the transmitting terminal is
   not built.** *PC-tested only; not on a radio.*
 
-Three more beta.4 items are not card apps but belong with this work:
+Three more new items are not card apps but belong with this work:
 
 - **Battery time left** (branch `cloud/b4-battery`). On **SET > Battery**,
   about how long the pack will last ("~2 h 10 m"), worked out from the
@@ -4067,7 +4135,7 @@ English or Japanese. WAZ, WPX, IOTA and USA-CA use strict, not-yet-verified
 defaults. Receive only: nothing here transmits.
 
 Status: **the rules engine is built and tested on a PC, not yet on a radio**;
-the on-radio awards page and log sync are being built separately (beta.4).
+the AWARDS app shows it, the LOG app keeps the logbook and LOG SEND signs it for LoTW.
 
 #### Needed flags
 
@@ -4279,7 +4347,7 @@ Use the beta bug form on GitHub:
 
 Include:
 
-- The **version** (as v0.6.0-beta.4) and the lines from **SET > Others** (ShackBox
+- The **version** (as v1.0.0-rc.1) and the lines from **SET > Others** (ShackBox
   build, radio firmware, region).
 - Your radio: IC-705 E or J model, and Icom's firmware version.
 - The mode, band and frequency.

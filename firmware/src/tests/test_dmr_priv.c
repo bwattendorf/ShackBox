@@ -1194,6 +1194,101 @@ static void t_like(void)
     }
 }
 
+/* what the call alert is told of beside the call shown: dv_call_paged() */
+static int paged(uint32_t *src, uint32_t *dst, int *fl)
+{
+    struct dv_page p;
+    int n = 0;
+
+    while (dv_call_paged(&p)) {
+        CHECK_EQ(p.mode, DV_MODE_DMR);
+        *src = p.src;
+        *dst = p.dst;
+        *fl = p.flags;
+        n++;
+    }
+    return n;
+}
+
+static void t_page(void)
+{
+    struct talk a = clear_, b = clear_;
+    uint8_t req[10] = { 0x84, 0, 0, 0, 0, 0x12, 0x34, 0, 0x56, 0x78 }, info[12];
+    uint32_t src = 0, dst = 0;
+    int fl = 0;
+
+    /* the presence check: told of, no call begun, nothing played or shown */
+    fresh();
+    while (paged(&src, &dst, &fl))
+        ;
+    dmr_crc_ccitt_make(req, DMR_MASK_CSBK, info);
+    data(DMR_DT_CSBK, info);
+    CHECK_EQ(paged(&src, &dst, &fl), 1);
+    CHECK_EQ(dst, 0x1234);
+    CHECK_EQ(src, 0x5678);
+    CHECK_EQ(fl, 0);
+    CHECK_EQ(begins, 0);
+    CHECK_EQ(spk_n, 0);
+    info[6] ^= 1;                       /* its CRC wrong */
+    data(DMR_DT_CSBK, info);
+    CHECK_EQ(paged(&src, &dst, &fl), 0);
+    for (int k = 0; k < 4; k++) {       /* another opcode, a maker's own, protected, not the last block */
+        uint8_t q[10];
+
+        memcpy(q, req, sizeof q);
+        if (k == 1)
+            q[1] = 0x10;
+        else
+            q[0] = k == 0 ? 0x85 : k == 2 ? 0xC4 : 0x04;
+        dmr_crc_ccitt_make(q, DMR_MASK_CSBK, info);
+        data(DMR_DT_CSBK, info);
+        CHECK_EQ(paged(&src, &dst, &fl), 0);
+    }
+    /* a private call that is played: the call display's, not here */
+    fresh();
+    a.flco = DMR_FLCO_UNIT;
+    a.dst = 4321;
+    header(&a);
+    voice_part(&a, 0, 12, 0);
+    CHECK_EQ(ids_dst, 4321);
+    CHECK_EQ(paged(&src, &dst, &fl), 0);
+    terminator(&a);
+    /* the same with a talk group filter: not played, told of */
+    fresh();
+    dv_filter.dmr_tg = 91;
+    a.i = 0;
+    header(&a);
+    voice_part(&a, 0, 12, 0);
+    dv_filter.dmr_tg = 0;
+    CHECK_EQ(begins, 0);
+    CHECK(paged(&src, &dst, &fl) >= 1);
+    CHECK_EQ(dst, 4321);
+    CHECK_EQ(src, a.src);
+    /* on the timeslot that is not played */
+    fresh();
+    header(&b);
+    slot = 1;
+    a.i = 0;
+    header(&a);
+    slot = 0;
+    CHECK_EQ(ids_dst, b.dst);
+    CHECK_EQ(paged(&src, &dst, &fl), 1);
+    CHECK_EQ(dst, 4321);
+    /* ... and a group call there: nobody's page */
+    fresh();
+    header(&b);
+    slot = 1;
+    b.dst = 92;
+    header(&b);
+    slot = 0;
+    CHECK_EQ(paged(&src, &dst, &fl), 0);
+    /* the ring full: the rest dropped, nothing written past it */
+    for (int k = 0; k < 40; k++)
+        dv_call_page(DV_MODE_DMR, 0, (uint32_t)k, 1);
+    CHECK_EQ(paged(&src, &dst, &fl), 8);
+    CHECK_EQ(src, 7);
+}
+
 int main(void)
 {
 #ifndef OLD
@@ -1218,5 +1313,6 @@ int main(void)
     t_data();
     t_air();
     t_noise();
+    t_page();
     return check_done("test_dmr_priv");
 }

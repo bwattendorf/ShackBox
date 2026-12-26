@@ -37,7 +37,7 @@ into a dummy load, with deviation and spectrum measured on an SDR or
 spectrum analyser. ShackBox test builds have been keyed on the bench, into
 a dummy load (December 2026): the switch refused while OFF, the Max TX
 Power ceiling held, transmissions ended on time, and the signal was
-measured on a tinySA. In beta.4
+measured on a tinySA. In v1.0.0-rc.1
 **every transmit feature is open once Transmit is ON, and most have never
 been measured on a radio** (see
 [Transmit safety](#transmit-safety)). Read
@@ -311,15 +311,15 @@ through automatically every night by the [nightly test](#tools-and-testing).
 All of these are in **MENU > DIGITAL**. Each page takes its memory when it
 opens and gives it back when it closes (see [Memory](#memory)).
 
-From beta.4 most of them are card apps, a program each in `\IC-705\APPS`.
+Since v1.0.0-rc.1 most of them are card apps, a program each in `\IC-705\APPS`.
 Beta.3 shipped seven (JS8, JT9, CW SKIM, WEFAX, XARA, HAMCLOCK, FREEDV);
-the beta.4 release candidate adds the rest: RTTY, PSK, Olivia, Hell, SSTV,
+v1.0.0-rc.1 adds the rest: RTTY, PSK, Olivia, Hell, SSTV,
 NAVTEX, ACARS, SAT, FOX, AIS, POCSAG, dPMR, MORSE, WEATHER, ARDOP, WINLINK,
 WL GW, DSC, SELCAL, NWR SAME, ALE, CUBESAT, PACKET, WWV, P25 TRUNK, MAP,
 ROUTE, PROP, DX CLUSTER, AWARDS, MESSAGES, NETS and BEACONS. The tile
 starts the app, and EXIT comes back to the tiles; ShackBox itself, with
 FT8, WSPR, the hotspot and Wi-Fi's pages, does not run meanwhile. "ON
-RADIO" below was seen with the page inside ShackBox: **as a beta.4 card app,
+RADIO" below was seen with the page inside ShackBox: **as a v1.0.0-rc.1 card app,
 none of them has run on a radio yet**.
 
 <p align="center">
@@ -390,6 +390,7 @@ warning at the top).
 | Feature | Status | Notes |
 |---|---|---|
 | D-STAR, DMR, YSF, P25, NXDN, M17 | from Open705 | Open705 reports receive and low-power transmit (into a dummy load) working. Not re-tested on ShackBox builds. ShackBox adds per-mode receive filters (SET > DV Modes). |
+| Call alert (SET > Function > Call Alert) | **PC-TESTED** (radio check pending), **RX ONLY** | A call to your own call sign or ID in D-STAR, DMR (private call), P25, NXDN, M17 or YSF: a note on any page, a beep, a mark until seen and a list of callers. Never answers by itself. See [docs/CALL_ALERT.md](docs/CALL_ALERT.md). |
 | MENU > CS | **PC-TESTED** (in the firmware) | D-STAR UR, R1, R2, MY and the note, set and saved. |
 | MENU > DV MEMORY | **PC-TESTED** (in the firmware) | Your repeater list from `RPT.CSV` (written on a PC); USE sets R1/R2 and tunes the receiver. Nothing transmits. |
 | MENU > DV A-RPLY | **PC-TESTED** (in the firmware) | The auto-reply choice is kept, and who called you is shown. Reply transmit is not built. |
@@ -455,7 +456,7 @@ bridge, which needs checking against a wattmeter.
 | Guard | What it does |
 |---|---|
 | Transmit switch (newer test build) | SET > Function > Transmit: OFF until you turn it ON on the radio, then kept as you left it. A new install, a settings reset, settings from an older version, a damaged settings file or no card: OFF. Max TX Power is kept. While it is OFF the guard refuses every keying path and the screen says "transmit is off" instead of keying; a transmission in progress is cut when it goes OFF. Host-tested, including a check of every transmit path in the sources, and **checked on the radio** on the bench (December 2026): refused while OFF, and a key-up cut within a few milliseconds of turning it OFF. |
-| Max TX Power (newer test build) | SET > Function > Max TX Power: a ceiling in percent of RF POWER that no feature or knob goes above, 100 % (full power) on a new install; a saved value is kept. Host-tested and **checked on the radio** on the bench (December 2026): at 1 %, setting RF POWER to 50 % did not raise the output. Power by band is not yet calibrated ([Bench results](docs/MANUAL.md#bench-results-for-this-release)). |
+| Max TX Power (newer test build) | SET > Function > Max TX Power: a ceiling in percent of RF POWER that no feature or knob goes above (only the SWR sweep has its own 5 %), 100 % (full power) on a new install; a saved value is kept. Host-tested and **checked on the radio** on the bench (December 2026): at 1 %, setting RF POWER to 50 % did not raise the output. Power by band is not yet calibrated ([Bench results](docs/MANUAL.md#bench-results-for-this-release)). |
 | A touch since the start | After every power-on or restart, only the microphone's PTT, a Bluetooth PTT and the key keep working at once, and only with a fresh press: held while the radio starts, they key nothing. Everything automatic or remote (the digital modes, beacons, the digipeater, the hotspot, Web PTT, PC TX, VOX, the console) is refused until you have touched the radio, and none of them starts itself again. PC-tested, radio check pending. |
 | Test FPGA (newer test build) | This release's Open705 design, known by its SHA-256, transmits as stock's does. With any other `FPGATEST.BIN` every keying is refused until you allow it at SET > Function > TX on Test FPGA, asked again at every start. Please do not allow it on the air: such a design is not measured, and VA3BPF's original leaves a weak copy on the other sideband. |
 | Band-plan allow-list | Transmit is refused unless the whole emission lies inside an allocation of the plan in force (SET > Function > TX Band Plan). The US plan is a programmer's reading of 47 CFR 97.301/97.303 (70 cm starts at 430 MHz unless you are known to be south of Line A); the Japan, UK, EU (CEPT) and Narrowest plans do the same with theirs, and each is also kept inside the stock IC-705's own plan for that region. On HF, SSB and digital emissions must fit on both sides of the carrier until the HF sideband has been checked. Only a radio whose destination code ShackBox knows gets the US plan (so far one US radio); **every other export radio gets the Narrowest plan** (for example 80 m is 3.500-3.540 MHz and 2 m is 144-146 MHz); Japanese radios keep Japan's. A wider plan only from the USB console with Transmit OFF (`tx region us`, `uk`, `eu` or `jp`). PC-tested, radio check pending. The plans do not know your licence class: keep to your own licence. 4 m (70 MHz) is in the UK plan only, locked until bench-checked. |
@@ -466,7 +467,8 @@ bridge, which needs checking against a wattmeter.
 | PTT Lock | SET > Function > PTT Lock: while ON, the microphone, Bluetooth PTT and the key jack (BK-IN, the paddle) key nothing. It is not saved: **OFF at every start**. Transmit OFF and Max TX Power still hold the microphone back. |
 | Network Terminal | TERM never keys the radio: its PTT goes to the network over Wi-Fi only, behind its own USB-console switch, Transmit ON and a 3-minute talk limit (a network PTT still goes out on real reflectors). |
 | Transmit features | All open once Transmit is ON (Bruce, 2026-12-25): FT8 and the other digital modes, the BBS, beacons and digipeater, the SWR sweep, DTMF SEND, SSTV send, VOICE MEM's SEND, Web PTT, PC TX and the hotspot. Most have never been measured on a radio: dummy load first. The ones that send by themselves stay off until turned on. The USB console can shut one until the next start (`gen_tx lock NAME`). AUTO TUNE and sending PICTUREs are not built. |
-| PA temperature | A hook for stock's two-step protection is in place, but the temperature reading has not been found yet, so it does not act. |
+| PA temperature | Stock's two steps, from the PA's own sensor: hot, the drive goes to minimum; too hot, a sensor fault, or no reading for 5 seconds, transmit goes off and stays off until it is cool or read again. PC-tested, radio check pending. |
+| Battery and external DC | 5 W at most unless the radio is on external DC (USB power counts as the battery); pulling the DC plug lowers a transmission at once. Less power as the supply sags and none when it is too low, by the radio's own factory thresholds. SET > Function has a ceiling for each: Max TX Power (DC) and Max TX Power (Batt). PC-tested, radio check pending. |
 
 ### Turning transmit on (at your own risk)
 
@@ -528,13 +530,13 @@ static library for the radio's Cortex-A9.
 | `vara` | VARA HF receive-only monitor | **PC-TESTED** on real recordings, **RX ONLY** |
 | `detect` | Guesses the mode of a signal from 6 s of audio (CW, RTTY, AFSK, Hell, FT8, PSK31, WSPR, SSTV). It only suggests; it never switches mode or transmits. | **PC-TESTED** |
 | `audio` | One receive-audio feed fanned out to several decoders at their own rates | **ON RADIO** (FT8 receive takes its 12 kHz through it) |
-| `logbook` | QSO records, ADIF 3 export and import, dupe check, POTA activation count | **PC-TESTED** (no logbook screen yet) |
+| `logbook` | QSO records, ADIF 3 export and import, dupe check, POTA activation count | **PC-TESTED** (used by the LOG app) |
 | `contest` | Contest logging on top of `logbook`: exchange checks, live dupe and new-multiplier checks, score and rate, merging several stations' logs into one dupe list, ARRL Field Day 2026 rules (classes, power multiplier, bonus points) and Cabrillo 3.0 export. See [docs/cloud/contest.md](docs/cloud/contest.md) | **PC-TESTED**; no screen, no networked logging yet |
 | `emergency` | Emergency mode logic: the quick-press start with a confirm screen (no transmit item exists), the operator's net list from a card file (nothing preset), a net log with ADIF, a battery-time estimate, ICS-213 messages as text. See [docs/EMERGENCY.md](docs/EMERGENCY.md) | **PC-TESTED**; the firmware page is not in the test build yet |
 | `antenna` | SWR sweep logic with the radio's own bridge | **PC-TESTED**, **TX LOCKED** (refuses everything until ranges are added); see [docs/ANTENNA_ANALYZER.md](docs/ANTENNA_ANALYZER.md) |
 | `pota` | POTA activator: the 10-count and POTA's dupe rule, two-fers, park to park, ADIF per park per day, park file lookup. See [docs/cloud/pota-activator.md](docs/cloud/pota-activator.md) | **PC-TESTED** (used by the firmware's POTA page) |
 | `chirp` | CHIRP generic CSV reader: tones, DCS, duplex and offsets, out-of-band transmit marked receive-only. See [docs/cloud/chirp-import.md](docs/cloud/chirp-import.md) | **PC-TESTED** (used by MEMORY > CHIRP); no file from a real CHIRP yet |
-| `awards` | DXCC (ADIF entity list), WAS, VUCC, POTA and SOTA progress from the log; log sync file formats. See [docs/LOGSYNC.md](docs/LOGSYNC.md) | **PC-TESTED**; no screen, no network code |
+| `awards` | DXCC (ADIF entity list), WAS, VUCC, POTA and SOTA progress from the log; log sync file formats. See [docs/LOGSYNC.md](docs/LOGSYNC.md) | **PC-TESTED** (used by the AWARDS app) |
 | `netfinder` | Net list, CSV import and export, next and on-now, reminders, time zones. See [docs/cloud/net-finder.md](docs/cloud/net-finder.md) | **PC-TESTED**; made-up nets only, no screen |
 | `sotaspot` | SOTA summit references, spot request and spot list, offline queue. See [docs/cloud/sota-spot.md](docs/cloud/sota-spot.md) | **PC-TESTED**; no network code: nothing connects to SOTA until the SOTA team approves |
 | `morse_trainer` | Morse trainer: generator, echo, Koch, game, QSO copy check, book reader | **PC-TESTED** (used by the firmware's MORSE page, not yet on a radio) |
@@ -658,7 +660,7 @@ checked (see their rows above); nothing else here has run on a radio yet.
 | Morse book page | **COMING** (web page, PC only) | `web/morsebook.html`: turns an EPUB, PDF, HTML or text file into the plain `.TXT` the BOOK view plays. Runs in your browser, offline. Not on shackbox.app yet. |
 | Theme editor page | **COMING** (web page, PC only) | `web/theme-editor.html`: edit a theme's colours and the main-screen layout in the browser, with the radio's own checks. Not on shackbox.app yet. |
 | Online update, radio side | **COMING** (built, off) | Checks, downloads, verifies and installs signed card files, with rollback; card files only, never flash or EEPROM. Not in the normal build, and no release key is set, so it does nothing yet ([docs/cloud/update-radio.md](docs/cloud/update-radio.md)). |
-| Awards and log sync | **COMING** (library only) | DXCC (the ADIF entity list ships), WAS, VUCC, POTA and SOTA from the log; LoTW, QRZ and Club Log file formats. No network code, no screen yet ([docs/LOGSYNC.md](docs/LOGSYNC.md)). |
+| Awards, logbook and LoTW | **PC-TESTED** (card apps, not yet on a radio) | AWARDS: DXCC, WAS, VUCC, POTA and SOTA from the log. LOG: one logbook for every mode. LOG SEND: signs the log on the radio with your own LoTW certificate and writes the signed file to the card, to upload from a PC. QRZ, eQSL, Club Log, HamQTH and Wavelog can not be sent to yet ([docs/LOGSYNC.md](docs/LOGSYNC.md)) |
 | Net finder | **COMING** (library only) | A net list with CSV import and export, what is on now and next, and reminders. No screen yet. |
 | SOTA spotting | **COMING** (library only, offline) | Summit references, spot requests and the spot list, a queue for when Wi-Fi is down. **Nothing connects to SOTA** until the SOTA team approves ShackBox. |
 | Porting layer | **COMING** (groundwork) | [docs/PORTING.md](docs/PORTING.md) lists the IC-705-specific places; the transmit band tables moved behind a per-radio file with no change in behaviour. |

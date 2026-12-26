@@ -6,6 +6,7 @@
 #include "meters.h"
 #include "popup.h"
 #include "radio.h"
+#include "tx_guard.h"
 #include "theme.h"
 #include "meter_ui.h"
 #include "lang.h"
@@ -34,7 +35,7 @@ static const struct {
     [R_VD] = { "VD", UIR_CYAN, 1001 },
     [R_ID] = { "ID", UIR_CYAN, 751 },    /* 3 A */
     [R_IBAT] = { "IBAT", UIR_CYAN, 751 },
-    [R_TEMP] = { "TEMP", UIR_CYAN, 1001 },
+    [R_TEMP] = { "TEMP", UIR_CYAN, TX_GUARD_TEMP_STOP - 1 },    /* no transmit from here up */
 };
 
 static struct {
@@ -82,6 +83,18 @@ void meter_ui_build(lv_obj_t *root, int top, void (*exit)(void))
         lv_obj_set_style_bg_opa(m.peak[i], LV_OPA_COVER, 0);
         lv_obj_set_style_bg_color(m.peak[i], ui_c(UI_FG), 0);
         lv_obj_add_flag(m.peak[i], LV_OBJ_FLAG_HIDDEN);
+        if (i == R_TEMP) {              /* stock's two levels: power down, no transmit (tx_guard.h) */
+            static const struct { short at; uint8_t colour; } mark[2] = {
+                { TX_GUARD_TEMP_DOWN, UIR_AMBER }, { TX_GUARD_TEMP_STOP, UIR_RED },
+            };
+
+            for (int j = 0; j < 2; j++) {
+                lv_obj_t *k2 = ui_box(bar, mark[j].at * BAR_W / METERS_FULL, 0, 2, BAR_HT);
+
+                lv_obj_set_style_bg_opa(k2, LV_OPA_COVER, 0);
+                lv_obj_set_style_bg_color(k2, ui_c(ui_th[mark[j].colour]), 0);
+            }
+        }
         m.val[i] = ui_text(root, &ui_font_bold_16, UI_FG, "");
         lv_obj_set_pos(m.val[i], VAL_X, y + 2);
         meters_peak_reset(&m.held[i]);
@@ -191,5 +204,13 @@ void meter_ui_update(void)
     /* out of the battery, the charger's ADC (once a second, charger_poll) */
     v = charger.ok ? charger.idchg_ma : -1;
     show(R_IBAT, meters_amp_pos(v), meters_milli_text(t, sizeof t, v, 2, "A"), UI_FG, now);
-    show(R_TEMP, -1, tr(STR_METER_NOT_READ), UI_FAINT, now);
+    {   /* the PA's thermistor, in its own counts (how many degrees they are is not known): higher is hotter */
+        struct tx_guard_thermal h;
+
+        tx_guard_thermal(&h);
+        format(t, sizeof t, "%d", h.counts);
+        show(R_TEMP, h.counts > METERS_FULL ? METERS_FULL : h.counts,
+             h.counts < 0 || h.late == 2 ? tr(STR_METER_NOT_READ) : t,
+             h.counts < 0 || h.late == 2 ? UI_FAINT : h.stop ? UI_RED : h.down ? UI_AMBER : UI_FG, now);
+    }
 }

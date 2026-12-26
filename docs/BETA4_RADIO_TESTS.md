@@ -111,6 +111,29 @@ Receive only, Transmit OFF.
 | 6 | Card back, EXIT and start JS8, take the card out while it loads | "dictionary: card error" or "no dictionary file"; decoding goes on, nothing hangs |
 | 7 | A copy of the file cut short, or with one byte changed | "dictionary file damaged", never used; decoding goes on |
 
+## 5b. Call alert (receive only: docs/CALL_ALERT.md)
+
+Transmit OFF on the radio for all of it. The caller is a DMR handheld on low
+power into its own antenna, some metres away. In SET > DV My Station put a DMR
+ID; on the handheld program a private call contact with that ID. The console's
+`call` lists what was taken as a call to us. The other modes have no
+transmitter here: only what row 11 hears on a network.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | DMR on the main screen, same frequency, colour code and slot: a private call from the handheld | in about 1.5 s: the note (ID or call sign, DMR, time), one beep over the voice, CALL on the status bar between VOX and GPS; the voice does not break |
+| 2 | Listen to the beep at a low, a normal and a high AF volume | clearly heard, not too loud over the voice; it goes with the volume |
+| 3 | The radio in all of it | never keys (`tx st`: receiving, `transmit: OFF`) |
+| 4 | Touch the note | the station page of the caller; EXIT goes back; CALL is gone |
+| 5 | Again with SET open, with RX HISTORY, with CLOCK (3 minutes apart, or CLEAR the list between) | the note over each page of the radio; touches beside it still work |
+| 6 | Key the handheld 5 times within a minute | one note and one beep; the list counts x5 |
+| 7 | A talk group call | no alert |
+| 8 | A private call on the other time slot, and one while the talk group filter is on a group | no sound of the call, but the alert |
+| 9 | The handheld's own "Call Alert" button, if it has one | expected: nothing (a maker's own signal). Write down what `voc` and the log show |
+| 10 | NO BEEP, then OFF, then power off and on | silent note; nothing; the choice kept |
+| 11 | Hotspot linked: a private call from the network, if one can be made | the same alert, once |
+| 12 | A private call while the radio sends (a dummy load, at the bench only, on the owner's yes) | the note and the beep after the over, not in it |
+
 ## 6. Transmit, at the bench only
 
 Not for the first evening. Into a dummy load through the attenuator, Max TX
@@ -134,6 +157,79 @@ have keyed a plain carrier.
 | 7 | JS8, PSK, RTTY, OLIVIA, HELL, SSTV and FREEDV, one of them sending (or the PTT held): LOG | "Stop sending first", no card; STOP works |
 | 8 | The same apps receiving: open LOG (once with a call, once without, so that the keyboard opens), then press the PTT | the card or the keyboard shuts at once with the same note; nothing is in the log; after the PTT is let go LOG opens again |
 | 9 | JS8 in Fast, no JS8JSC.BIN on the card: send a line of text | "this message cannot be sent in this speed"; the radio does not key, not even for a moment |
+
+### Stock's transmit protections (heat, battery and DC, the time-out)
+
+Built 2026-12-26 (docs/TX_SAFETY.md, top), so far tested on a computer only.
+The operator there, the radio into the 50 W 50 dB attenuator, the tinySA
+behind it, the USB console open with `log` running. 146.520 MHz FM. Set
+SET > Function > Max TX Power (DC) to 1 % for A and D. `tx st` prints four
+lines at its end: PA temperature, power source, supply limits, ceiling now.
+Do the parts in the order they stand here: A, B, E, C, D (heat and full
+power last, when the rest is known to work).
+
+**A. Readings, receiving.**
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Power on, `tx st` at once and again after 5 s | PA temperature about 90 to 100 counts, never more than about 700 ms old, `ok`. "supply limits (the radio's own)" with four voltages: **write them down**. If it says "not read ... 5 W at most", stop: the thresholds are not where we think |
+| 2 | A voltmeter on the DC lead, `tx st` | `power source: DC`, the voltage within about 0.3 V of the meter |
+| 3 | **No USB cable** (with one in, DC out reads `USB`): the console over Wi-Fi. DC plug out, wait 2 s, `tx st`; USB cable in, `tx st`; cable out, DC in, wait 3 s, `tx st` | `battery`; `USB`; `DC`. Ceiling 50 %, "on the battery"; with Max TX Power (DC) at 100 %, its row reads `100% (50% max)`; back on DC without the bracket |
+| 4 | MENU > METER | TEMP shows the same number as `tx st`, a short bar, an amber mark past the middle and a red one right of it |
+| 5 | Leave it receiving 10 minutes, change pages, open a card app | no "PA temperature not read" in the log |
+| 6 | Bluetooth off, receiving: `tx sub 2 00` (takes the thermistor's supply away), `tx st` after 3 s, PTT; then `tx sub 2 04`, `tx st` after 3 s | the reading goes to an end of its scale, "the sensor open or shorted", the PTT refused with "PA temperature sensor"; then `ok` again by itself. **If it goes to neither end, write the number down**: then a broken sensor is not seen on this radio |
+| 7 | On the battery (no DC), RF POWER on the MULTI popup at 100 %, turn it one step down and up; DC in | `100%` with "50% max" beside it; on DC still 100 %, without it |
+
+**B. The made-up reading (no heat). Max TX Power (DC) 10 %, Transmit ON.**
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | `tx temp 530`, `tx on 5` | keys at normal power |
+| 2 | `tx temp 531`, `tx on 5`, look at the tinySA | about 0.1 W; the note "TX power held at MIN: PA temperature" |
+| 3 | `tx temp 400`, `tx on 5` | still minimum power (it comes back under 371) |
+| 4 | `tx temp 300`, wait 2 s, `tx on 5` | normal power (each step down here needs three readings, 1.5 s in receive) |
+| 5 | `tx on 20`, and while it transmits `tx temp 598` | off within a tenth of a second; log `TX cut: PA temperature (598 counts ...)`; the note; the TX mark gone from the top bar |
+| 6 | Mic PTT, then `tx clear`, then SET > Function > TX Protection | refused, "PA temperature"; neither clears it |
+| 7 | `tx temp 371`, wait 2 s, PTT; `tx temp 370`, wait 2 s, PTT | refused; keys |
+| 8 | `tx temp 983`, wait 2 s, PTT; `tx temp off`, wait 2 s, PTT | refused, "PA temperature sensor"; keys |
+| 9 | `tx temp 50`, `tx st` | the real reading, not 50: a cooler one is not taken |
+| 10 | `tx temp 700`, power off and on, `tx st` | no TEST line |
+| 11 | `tx temp off` first each time, then `tx temp 598` while it is keyed by: the paddle (BK-IN), VOX, FT8, a DV mode by the PTT, the SWR sweep | each off at once with "PA temperature"; the paddle and the PTT key nothing more until let go; VOX is OFF; FT8 and the sweep do not go on; every one refused while 598 stands |
+
+**E. The time-out.** Max TX Power (DC) 1 %, SET > Function > Time-Out Timer
+1 min.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | Hold the mic PTT | off at 60 s, log `TX cut: time-out timer`, "time-out timer" on the screen |
+| 2 | Go on holding, 10 s | stays off |
+| 3 | Let go and press again within half a second | refused |
+| 4 | Let go for 2 s, press | keys |
+| 5 | Press 20 s, let go for a moment (under a second), press again, and so on | off after 60 s of transmitting in all, not 60 s after the last press |
+| 6 | Time-Out Timer 3 min (the default). CW with the paddle, BK-IN, for 5 minutes, about 20 WPM with normal pauses | never cut |
+| 7 | The same with the BK-IN delay at its longest (13.0) | cut only if it never drops to receive for 3 minutes; say so if it is cut otherwise |
+
+**C. A real warming check.** Max TX Power (DC) 50 %, on DC. `tx st`, then
+`tx on 30` four times with 10 s between, `tx st` after each, then every
+minute for 5 minutes. Write down the counts and the time. Expect: they rise
+while it transmits and fall after. **Stop at 450, and stop if they do not
+rise at all or fall while it transmits** (then the reading is not the PA's,
+and the protection cannot be trusted). Do not go for 531.
+
+**D. DC pulled while transmitting.** Max TX Power (DC) 100 %, Max TX Power
+(Batt) 50 %, RF POWER 100 %, the battery at least half full. 10 W is
++40 dBm, so about -10 dBm at the tinySA behind 50 dB; 5 W is 3 dB less.
+
+| # | Do | Expect |
+|---|---|---|
+| 1 | `tx on 5` on DC, `tx st` | the drive and the power. Under 13 V at the jack less than 10 W is right: `tx st` says the ceiling and the voltage |
+| 2 | `tx on 15`, pull the DC plug at 5 s | the power falls to 5 W or less at once (watch the trace); the note "TX power lowered: no external DC: 5 W at most"; it goes on transmitting |
+| 3 | The same, the plug back in at 10 s | stays at 5 W until that transmission ends; the next one has full power |
+| 4 | On the battery, Max TX Power (Batt) 10 %, `tx on 5` | about 1 W |
+| 5 | A variable supply at 12.0, 12.5 and 13.0 V **under load**, FM, `tx on 5`, `tx st` | the power goes up with the voltage, steady at each, no jumping. Write the three down |
+| 6 | The same three in USB with speech or two tones, the tinySA at 10 kHz span | look for splatter: the ALC's peak follows the ceiling, not the supply's curve, so at 12.0 V the PA is driven for more than it can give. **If the skirts grow as the voltage goes down, write it down: then the ALC's peak must follow the curve too** |
+
+Then Transmit OFF, `tx temp off`, the settings as they were.
 
 ## 7. Code plug database
 

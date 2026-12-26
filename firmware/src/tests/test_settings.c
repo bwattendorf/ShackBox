@@ -16,12 +16,13 @@
 #include "../drivers/vox.c"
 #include "../app/tx_enable.c"
 #include "../app/fpga_choice.c"
+#include "call_alert.h"
 #include "../drivers/tone_sql.c"
 
 #define DIG_FIRST 640                   /* app/dig_cfg.h DIG_CFG_FIRST */
 
 static uint8_t image[16 << 20];         /* mkfs.vfat writes it, 16 MB */
-static uint8_t file[1024] __attribute__((aligned(4)));
+static uint8_t file[2048] __attribute__((aligned(4)));
 static uint8_t zeros[64 * 512] __attribute__((aligned(4)));
 
 static void make_card(void)
@@ -63,11 +64,13 @@ static int cp_words(const struct settings *s)
     int v = s->cp_ch != 0 || s->cp_crc != 0;
 
     v |= s->hsx_tx_pct;
-    for (unsigned i = 0; i < sizeof s->pad922; i++)
-        v |= s->pad922[i];
+    v |= s->logsend_set;
+    v |= s->tx_max_batt_pct;            /* 922: a real setting since 2026-12-26, 0 still "not set" */
+    v |= s->wifi_roots;
     v |= s->rtc_off != 0 || s->rtc_off_at != 0;
     for (unsigned i = 0; i < sizeof s->pad930; i++)
         v |= s->pad930[i];
+    v |= s->call_alert;                 /* 932: a real setting since 2026-12-26, 0 still "not set" */
     return v != 0;
 }
 
@@ -533,14 +536,18 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, hsx_pass_srv), 912);
     CHECK_EQ((int)offsetof(struct settings, hsx_card_srv), 916);
     CHECK_EQ((int)offsetof(struct settings, hsx_host_net), 920);
-    CHECK_EQ((int)offsetof(struct settings, logsend_set), 921);
-    CHECK_EQ((int)offsetof(struct settings, pad922), 922);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad922, 1);
+    CHECK_EQ((int)offsetof(struct settings, logsend_set), 921);         /* LOG SEND's: never the power's */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->logsend_set, 1);
+    CHECK_EQ((int)offsetof(struct settings, tx_max_batt_pct), 922);     /* Max TX Power (Batt) */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->tx_max_batt_pct, 1);
     CHECK_EQ((int)offsetof(struct settings, wifi_roots), 923);
+    CHECK_EQ((int)sizeof ((struct settings *)0)->wifi_roots, 1);
     CHECK_EQ((int)offsetof(struct settings, cp_crc), 924);    /* the code plug channel the radio is on (cp_tune.h) */
     CHECK_EQ((int)offsetof(struct settings, cp_ch), 928);
     CHECK_EQ((int)offsetof(struct settings, pad930), 930);
-    CHECK_EQ((int)sizeof ((struct settings *)0)->pad930, 3);          /* 930..932, free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad930, 2);          /* 930..931, free */
+    CHECK_EQ((int)offsetof(struct settings, call_alert), 932);        /* SET > Function > Call Alert (call_alert.h) */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->call_alert, 1);
     CHECK_EQ((int)offsetof(struct settings, lang_card), 933); /* SET > Display > Language (lang_card.h) */
     CHECK_EQ((int)offsetof(struct settings, sleep_code), 934);        /* SET > Function: Sleep (app/sleep.h) */
     CHECK_EQ((int)offsetof(struct settings, dim_code), 935);
@@ -553,7 +560,7 @@ static void test_layouts(void)
     CHECK_EQ((int)offsetof(struct settings, split_hz), 944);  /* SPLIT's TX frequency */
     CHECK_EQ((int)offsetof(struct settings, bcl_on), 948);    /* Busy Lockout (tx_guard.h) */
     CHECK_EQ((int)offsetof(struct settings, dstar_tx_msg), 952);      /* D-STAR TX message, 20 characters */
-    CHECK_EQ((int)sizeof(struct settings), 972);        /* ... dstar_tx_msg 952..971 */
+    CHECK_EQ((int)sizeof(struct settings), 1036);       /* ... dstar_tx_msg 952..971, the jobs' block 972..1035 */
     CHECK_EQ((int)sizeof(struct settings) % 4, 0);
     CHECK(HEADER + sizeof(struct settings) <= sizeof buf);     /* a file still fits settings.c's buffer */
     {
@@ -938,7 +945,7 @@ static void test_copy(void)
     settings_set(&s);
     CHECK_EQ(settings_copy_save(), 0);
     CHECK_EQ(fat_find_in(ic705_dir, SETTINGS_COPY, 0, &cluster, &size), 0);
-    CHECK_EQ(size, HEADER + sizeof s);
+    CHECK_EQ(size, HEADER + 972);        /* nothing of the jobs' block in use: test_job_block */
 
     s.af = 22;                          /* changed and saved after the copy */
     settings_set(&s);
@@ -1225,7 +1232,7 @@ static void tx_row(void)
 /* the Transmit byte of \IC-705\@name; -1 none, or not a good file */
 static int says(const char *name)
 {
-    static uint8_t f[1024] __attribute__((aligned(4)));
+    static uint8_t f[2048] __attribute__((aligned(4)));
     uint32_t cluster, size;
 
     if (fat_find_in(ic705_dir, name, 0, &cluster, &size) || size > sizeof f || size <= HEADER + 344 ||
@@ -1397,6 +1404,8 @@ static void test_transmit_files(void)
     make_card();
 }
 
+static void test_batt_power(void);
+
 /* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
  * file saved before them, of every size a layout has had (316, 320 and
  * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
@@ -1469,6 +1478,8 @@ static void test_transmit_off(void)
     CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
     test_transmit_left();
     test_transmit_files();
+    test_batt_power();
+    put_version = 1;
     /* v0.6.0-beta.0's file (864 bytes): its 0 meant 1 %, and stays 1 %, as
      * a start's file and as a copy; what its owner chose is kept; a later
      * file's 0 (972 bytes, beta.2 and 3) is the default */
@@ -1501,6 +1512,91 @@ static void test_transmit_off(void)
     /* the default itself: 100 % (Bruce, 2026-12-24: full power for the
      * v0.6.0 release; 1 % before) */
     CHECK_EQ(TX_GUARD_MAX_POWER_DEFAULT, 100);
+}
+
+/* Max TX Power (Batt), byte 922: free and 0 in every file before it; those
+ * shorter, of any size and fill, and a reset read the default, 5 W; a
+ * damaged byte too; what was saved comes back from either file, and the DC
+ * one's byte is not touched */
+static void test_batt_power(void)
+{
+    static const int sizes[] = { 0, 344, 864, 896, 912, 920, 921, 922 };
+    static uint8_t f[sizeof(struct settings)];
+    struct settings s;
+
+    put_version = 3;                    /* the layout that has the byte */
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++)
+        for (int fill = 0; fill < 2; fill++) {
+            memset(f, fill ? 0xFF : 0, sizeof f);
+            make_card();
+            put_file("SETTINGS.BIN", 7, f, sizes[i], 3);
+            restart();
+            settings_load();
+            settings_get(&s);
+            CHECK_EQ(s.tx_max_batt_pct, 0);
+            tx_guard_set_max_power_batt(3);
+            tx_enable_load(&s);
+            CHECK_EQ(tx_guard_max_power_batt(), 50);
+        }
+    for (int b = 0; b < 256; b++) {     /* every byte, in the start's file and in the copy */
+        int want = b >= 1 && b <= 50 ? b : 50;
+
+        memset(f, 0, sizeof f);
+        f[922] = (uint8_t)b;
+        f[921] = (uint8_t)~b;           /* the neighbours' bytes are never read as this one */
+        f[923] = (uint8_t)(b + 7);
+        f[345] = 25;
+        make_card();
+        put_file(b & 1 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
+        restart();
+        settings_load();
+        settings_get(&s);
+        tx_enable_load(&s);
+        CHECK_EQ(tx_guard_max_power_batt(), want);
+        CHECK_EQ(tx_guard_max_power(), 25);
+        CHECK_EQ(tx_guard_tot_of(b), b >= 1 && b <= 30 ? b : 3);
+    }
+    for (int at = 921; at <= 923; at += 2)          /* 921 is LOG SEND's tag, 923 the Root certificates row's: no
+                                                       value of either is a power, whether 922 is not set or set */
+        for (int b = 0; b < 256; b++)
+            for (int set = 0; set <= 5; set += 5) {
+                memset(f, 0, sizeof f);
+                f[at] = (uint8_t)b;
+                f[922] = (uint8_t)set;
+                make_card();
+                put_file(b & 2 ? "SETTINGS.BIN" : "SETTINGS.BAK", 9, f, sizeof f, 3);
+                restart();
+                settings_load();
+                settings_get(&s);
+                CHECK_EQ(s.logsend_set, at == 921 ? b : 0);
+                CHECK_EQ(s.wifi_roots, at == 923 ? b : 0);
+                CHECK_EQ(s.tx_max_batt_pct, set);
+                tx_enable_load(&s);
+                CHECK_EQ(tx_guard_max_power_batt(), set ? 5 : 50);
+                CHECK_EQ(tx_guard_max_power(), 100);
+            }
+    CHECK_EQ(tx_guard_max_power_batt_of(0x5a), 50);     /* and in 922 itself it is none */
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_max_power_batt(), 50);
+    tx_enable_next_batt(&s);            /* chosen, saved, read back */
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    tx_enable_next_batt(&s);
+    settings_set(&s);
+    CHECK_EQ(settings_save(), 0);
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.tx_max_batt_pct, 2);
+    CHECK_EQ(s.tx_max_pct, 0);
+    tx_enable_load(&s);
+    CHECK_EQ(tx_guard_max_power_batt(), 2);
+    CHECK_EQ(tx_guard_max_power(), 100);
+    make_card();
 }
 
 /* the chip's watchdog (byte 349): every file saved before it, of every
@@ -1948,6 +2044,49 @@ static void test_needed_bytes(void)
     settings_get(&s);
     CHECK_EQ(s.needed_marks, 0x5A);
     CHECK_EQ(s.needed_sound, 0x5A);
+}
+
+/* SET > Function's Call Alert (byte 932, app/call_alert.h): every older file
+ * and a reset read ON; the three choices saved and read back; only its own
+ * two values are not ON, whatever a damaged file has there; its neighbours
+ * and Transmit untouched */
+static void test_call_alert_byte(void)
+{
+    static const int sizes[] = { 0, 344, 728, 860, 930, 932, 933, 972 };
+    static const uint8_t saved[] = { CA_SAVED_OFF, CA_SAVED_QUIET, 0, 1, 0xFF, 0x5A };
+    static const int read_as[] = { CA_SET_OFF, CA_SET_QUIET, CA_SET_ON, CA_SET_ON, CA_SET_ON, CA_SET_ON };
+    static uint8_t old[sizeof(struct settings)];
+    struct settings s;
+
+    for (int i = 0; i < (int)(sizeof sizes / sizeof sizes[0]); i++) {
+        memset(old, sizes[i] <= 932 ? 0xFF : 0, sizeof old);    /* a file that ends before it; one with 0 there */
+        put_version = 3;
+        put_file("SETTINGS.BIN", 3300 + i, old, sizes[i], 1);
+        put_file("SETTINGS.BAK", 0, "", 0, 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(ca_set_of(s.call_alert), CA_SET_ON);
+    }
+    make_card();
+    restart();
+    settings_load();
+    settings_get(&s);
+    CHECK_EQ(s.call_alert, 0);
+    for (unsigned i = 0; i < sizeof saved; i++) {
+        int lang = s.lang_card, tx = s.tx_enable;
+
+        s.call_alert = saved[i];
+        settings_set(&s);
+        CHECK_EQ(settings_save(), 0);
+        restart();
+        settings_load();
+        settings_get(&s);
+        CHECK_EQ(s.call_alert, saved[i]);
+        CHECK_EQ(ca_set_of(s.call_alert), read_as[i]);
+        CHECK_EQ(s.lang_card, lang);
+        CHECK_EQ(s.tx_enable, tx);
+    }
 }
 
 /* MENU > DIGITAL > FIELD DAY's node and its last entry number (bytes
@@ -3648,11 +3787,113 @@ static void test_newer_tail(void)
     settings_load();
     CHECK_EQ(settings_save(), 0);
     CHECK_EQ(fat_find_in(ic705_dir, "SETTINGS.BAK", 0, &cluster, &size), 0);
-    CHECK_EQ((int)size, HEADER + (int)sizeof now);
+    CHECK_EQ((int)size, HEADER + 972);  /* the jobs' block all 0: not written (test_job_block) */
     /* the copy brings its own back */
     CHECK_EQ(settings_copy_load(), 0);
     CHECK_EQ(read_file(from, &missing), big);
     CHECK(!memcmp(buf + HEADER + sizeof s, d + sizeof s, (size_t)more));
+    put_version = 1;
+}
+
+/* the block kept for the jobs of docs/cloud/RC1_JOBS.md, 972..1035: 16
+ * lines of 4 bytes. 0 from every shorter file and copy; any value in it is
+ * harmless and kept; and while it is 0 from some line on, the file ends
+ * there, so beta.2..4 (buffer 1024) and what they wrote stay usable */
+static void test_job_block(void)
+{
+    enum { AT = 972, N = 16, OLD_BUF = 1024 };
+    static const int sizes[] = { 728, 864, 940, 971, 972, 973, 976, 1000, 1032 };
+    static uint8_t d[sizeof(struct settings)], copy[sizeof(struct settings)];
+    uint32_t cluster, size;
+    struct settings s;
+    int missing;
+
+#define AT_JOB(n) \
+    CHECK_EQ((int)offsetof(struct settings, pad_j##n), AT + 4 * (1##n - 101)); \
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad_j##n, 4)
+    /* a job puts its own fields' checks in place of its line */
+    AT_JOB(01);
+    AT_JOB(02);
+    AT_JOB(03);
+    AT_JOB(04);
+    AT_JOB(05);
+    AT_JOB(06);
+    AT_JOB(07);
+    AT_JOB(08);
+    AT_JOB(09);
+    AT_JOB(10);
+    AT_JOB(11);
+    AT_JOB(12);
+    AT_JOB(13);
+    AT_JOB(14);
+    AT_JOB(15);
+    AT_JOB(16);
+#undef AT_JOB
+    CHECK_EQ((int)offsetof(struct settings, pad942), 942);      /* still free */
+    CHECK_EQ((int)sizeof ((struct settings *)0)->pad942, 2);
+    CHECK_EQ((int)offsetof(struct settings, pad930), 930);
+    put_version = 3;
+    /* every shorter file, and a copy of its size, with 0xFF to its own end:
+       0 past it, also over a block in force */
+    for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
+        for (int by_copy = 0; by_copy < 2; by_copy++) {
+            memset(d, 0, sizeof d);
+            for (int k = AT; k < sizes[i]; k++)
+                d[k] = 0xFF;
+            make_card();
+            restart();
+            if (!by_copy) {
+                put_file("SETTINGS.BIN", 40, d, sizes[i], 1);
+                settings_load();
+            } else {
+                settings_load();
+                settings_get(&s);
+                memset((uint8_t *)&s + AT, 0x77, sizeof s - AT);
+                settings_set(&s);
+                put_file(SETTINGS_COPY, 40, d, sizes[i], 1);
+                CHECK_EQ(settings_copy_load(), 0);
+            }
+            settings_get(&s);
+            for (int k = AT; k < (int)sizeof s; k++)
+                CHECK_EQ(((const uint8_t *)&s)[k], k < sizes[i] ? 0xFF : by_copy && sizes[i] < AT ? 0x77 : 0);
+            CHECK_EQ(s.tx_enable | s.web_ptt, 0);
+            CHECK_EQ(s.tx_max_pct, sizes[i] == 864);     /* beta.0's 0 is 1 % */
+        }
+    /* the last line in use @last (0 none): the file ends after it, both
+       files and the copy; what is in it comes back, damaged or not */
+    for (int last = 0; last <= N; last++)
+        for (int v = 1; v < 256; v += 127) {
+            make_card();
+            restart();
+            settings_load();
+            settings_get(&s);
+            s.af = 0x42;
+            if (last)
+                ((uint8_t *)&s)[AT + 4 * last - 1 - v % 4] = (uint8_t)v;
+            memcpy(copy, &s, sizeof s);
+            settings_set(&s);
+            CHECK_EQ(settings_save(), 0);
+            CHECK_EQ(settings_save(), 0);
+            CHECK_EQ(settings_copy_save(), 0);
+            for (int k = 0; k < 3; k++) {
+                CHECK_EQ(fat_find_in(ic705_dir, k == 2 ? SETTINGS_COPY : both[k], 0, &cluster, &size), 0);
+                CHECK_EQ((int)size, HEADER + AT + 4 * last);
+                if (last <= 8)
+                    CHECK(size <= OLD_BUF);         /* beta.2..4 read it whole */
+            }
+            restart();
+            settings_load();
+            settings_get(&s);
+            s.starts--;                 /* this start's */
+            CHECK(!memcmp(&s, copy, sizeof s));
+            /* the copy over a full block: the block as it was when copied */
+            memset((uint8_t *)&s + AT, 0x77, sizeof s - AT);
+            settings_set(&s);
+            CHECK_EQ(settings_copy_load(), 0);
+            settings_get(&s);
+            CHECK(!memcmp((uint8_t *)&s + AT, copy + AT, sizeof s - AT));
+            CHECK_EQ(read_file(from, &missing), AT + 4 * last);
+        }
     put_version = 1;
 }
 
@@ -4012,7 +4253,8 @@ static void test_sleep_bytes(void)
     static const int sizes[] = { 728, 900, 934, 939, 940, 972 };
     struct settings s;
 
-    CHECK(offsetof(struct settings, pad930) + 3 == offsetof(struct settings, lang_card));
+    CHECK(offsetof(struct settings, pad930) + 2 == offsetof(struct settings, call_alert));
+    CHECK(offsetof(struct settings, call_alert) + 1 == offsetof(struct settings, lang_card));
     CHECK(offsetof(struct settings, lang_card) + 1 == offsetof(struct settings, sleep_code));
     CHECK(offsetof(struct settings, nap_gps) + 1 == offsetof(struct settings, setup_done));
     for (unsigned i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
@@ -4137,6 +4379,7 @@ int main(void)
     test_web_ptt();
     make_card();
     test_needed_bytes();
+    test_call_alert_byte();
     test_fd_last();
     make_card();
     test_pskrep_byte();
@@ -4186,6 +4429,8 @@ int main(void)
     test_second_read_fails();
     make_card();
     test_newer_tail();
+    make_card();
+    test_job_block();
     make_card();
     test_flush();
     make_card();

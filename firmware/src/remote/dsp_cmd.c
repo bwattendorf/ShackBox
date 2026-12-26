@@ -471,6 +471,37 @@ int cmd_rxcheck(int argc, char **argv)
     return CMD_OK;
 }
 
+/* the PA's temperature, the power source and the ceiling now, with why
+ * (drivers/tx_guard.h); for "tx guard", "tx st" and "tx temp" */
+static void readings_state(void)
+{
+    static const char *const power[] = { "battery", "USB", "DC" };
+    struct tx_guard_thermal t;
+    struct tx_guard_supply s;
+
+    tx_guard_thermal(&t);
+    tx_guard_supply(&s);
+    say("PA temperature: %d counts, %lu ms old: %s (531 power down, 598 off, back under 371)\n", t.counts,
+        (unsigned long)t.age_ms, tx_guard_thermal_text());
+    if (t.forced >= 0)
+        say("  TEST: \"tx temp %d\" in force where it is the hotter; the sensor reads %d; \"tx temp off\" or a restart ends it\n",
+            t.forced, t.real);
+    say("power source: %s; supply %d.%02d V (VDL %d)%s\n",
+        s.power >= 0 && s.power <= 2 ? power[s.power] : "not known (the charger does not answer)",
+        s.vdl_mv < 0 ? 0 : s.vdl_mv / 1000, s.vdl_mv < 0 ? 0 : s.vdl_mv % 1000 / 10, s.vdl,
+        s.none ? ", TOO LOW to transmit" : "");
+    if (s.cal)
+        say("supply limits (the radio's own): full power from %d.%d V, 5 W at %d.%d..%d.%d V, none at %d.%d V\n",
+            tx_guard_vdl_mv(s.th[0]) / 1000, tx_guard_vdl_mv(s.th[0]) % 1000 / 100,
+            tx_guard_vdl_mv(s.th[2]) / 1000, tx_guard_vdl_mv(s.th[2]) % 1000 / 100,
+            tx_guard_vdl_mv(s.th[1]) / 1000, tx_guard_vdl_mv(s.th[1]) % 1000 / 100,
+            tx_guard_vdl_mv(s.th[3]) / 1000, tx_guard_vdl_mv(s.th[3]) % 1000 / 100);
+    else
+        say("supply limits: not read from the radio's EEPROM, or not plausible: 5 W at most\n");
+    say("ceiling now: %d%% RF POWER, by: %s (Max TX Power: DC %d%%, battery %d%%)\n", tx_guard_ceiling(),
+        tx_guard_ceiling_text(), tx_guard_max_power(), tx_guard_max_power_batt());
+}
+
 /* "tx guard": the safeguards' state (drivers/tx_guard.h) */
 static void guard_state(void)
 {
@@ -494,6 +525,7 @@ static void guard_state(void)
             tx_guard_idle_ms() >= (uint32_t)tx_guard_auto_min() * 60000u ? "stopped, touch a key" : "armed",
             (unsigned long)(tx_guard_idle_ms() / 1000), tx_guard_auto_min());
     say("4 m bench check: %s (docs/TX_4M.md)\n", tx_guard_bench4m_on() ? "ON, at most 1 %, the operator's own keying" : "off");
+    readings_state();
 }
 
 /* raw drive and bias: only in expert mode, and only from USB */
@@ -793,6 +825,8 @@ int cmd_tx(int argc, char **argv)
 
         if (tx_guard_clear())
             say("tx clear: not now; let go of the PTT and let the transmitter stop\n");
+        else if (tx_guard_latched() != TXG_OK)  /* heat, its sensor, the supply: they end by themselves */
+            say("tx clear: %s: not a latch, it ends by itself (\"tx guard\")\n", tx_guard_why_text(tx_guard_latched()));
         else if (was != TXG_OK)
             say("tx clear: %s cleared\n", tx_guard_why_text(was));
         else
@@ -807,6 +841,25 @@ int cmd_tx(int argc, char **argv)
         else if (argc == 2)
             return CMD_USAGE;
         say("PTT Lock %s\n", tx_guard_ptt_lock() ? "on: the mic and BT PTT key nothing" : "off");
+        return CMD_OK;
+    }
+    if (argc >= 1 && argc <= 2 && same_text(argv[0], "temp")) {     /* the bench check of the PA's heat protection */
+        if (argc == 2) {
+            int off = same_text(argv[1], "off"), v = -1;
+
+            if (!off)
+                v = (int)parse_number(argv[1], 10, &ok);
+            if (!off && (!ok || v < 0 || v > 1023))
+                return CMD_USAGE;
+            if (tx_guard_temp_force(v, remote_local())) {
+                say("tx temp: refused; the USB console only\n");
+                return CMD_OK;
+            }
+            LOGW("PA temperature: %s (\"tx temp\", a test; it can only make transmit stricter)",
+                 off ? "the sensor's again" : "a made-up reading");
+            delay_ms(50);               /* the radio task takes it at its next poll */
+        }
+        readings_state();
         return CMD_OK;
     }
     if (argc >= 1 && argc <= 2 && same_text(argv[0], "tot")) {      /* the time-out timer */
@@ -926,10 +979,14 @@ int cmd_tx(int argc, char **argv)
 
         if (!ok || v < 0 || v > 100)
             return CMD_USAGE;
-        if (v != tx_guard_power(v))
+        if (v > tx_guard_max_power()) {
             say("power %d%% asked: held at the ceiling, %d%% (SET > Function > Max TX Power, build cap %d%%)\n",
-                v, tx_guard_power(v), TX_GUARD_POWER_MAX_PCT);
-        radio_tx_power = tx_guard_power(v);
+                v, tx_guard_max_power(), TX_GUARD_POWER_MAX_PCT);
+            v = tx_guard_max_power();
+        }
+        if (v != tx_guard_power(v))     /* every drive is held to it (tx_guard_drive_target); not kept */
+            say("power %d%% set; at most %d%% goes out now: %s\n", v, tx_guard_power(v), tx_guard_ceiling_text());
+        radio_tx_power = v;
         radio_tx_drive = -1;            /* the drive from the power table */
     } else if (argc == 2 && same_text(argv[0], "comp")) {
         /* COMP by hand (not saved): off, or on at level 0..10 */
@@ -1049,6 +1106,7 @@ int cmd_tx(int argc, char **argv)
     for (int i = 0; i < 24; i++)
         say(" %02x", sublink_regs()[0x20 + i]);
     say("\n");
+    readings_state();
     return CMD_OK;
 }
 

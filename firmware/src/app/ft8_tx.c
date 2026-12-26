@@ -673,7 +673,7 @@ int ft8_cmd(int argc, char **argv)
         ft8_tx_status(st, sizeof st);
         say("FT8 TX %s; call %s, grid %s, offset %d Hz, power %d %%\n%s\n",
             ft8_tx_locked() ? "locked" : "UNLOCKED", call[0] ? call : "(none)", grid[0] ? grid : "(none)",
-            t.offset_hz, radio_tx_power, st);
+            t.offset_hz, tx_guard_power(radio_tx_power), st);
     }
     return CMD_OK;
 }

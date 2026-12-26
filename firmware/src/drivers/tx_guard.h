@@ -38,7 +38,7 @@ enum tx_guard_why {
     TXG_PTT_LOCK,                       /* PTT Lock on: the mic and BT PTT do nothing */
     TXG_FAULT,                          /* forced off (the radio task stopped beating): latched */
     TXG_TIME_OUT,                       /* the time-out timer stopped it: until the PTT is let go */
-    TXG_HOT,                            /* the PA's temperature (or its sensor): until it cools */
+    TXG_HOT,                            /* the PA's temperature: until it cools */
     TXG_NO_OPERATOR,                    /* automatic: no operator touch for a while; until one */
     TXG_NO_REPLY,                       /* automatic: its tries used with no reply; until one, or a touch */
     TXG_BUDGET,                         /* automatic: its key-ups for this hour used */
@@ -61,6 +61,9 @@ enum tx_guard_why {
     TXG_CP_TELL,                        /* ... its transmit rule: the radio cannot tell (SQL open, not listened yet) */
     TXG_HELD_START,                     /* the PTT or the key held since the start: let go, then press (tx_guard_ptt, _key) */
     TXG_CARD_WORK,                      /* an online update is changing the card (tx_guard_card_work) */
+    TXG_TEMP_SENSOR,                    /* the PA's temperature sensor open or shorted: until it reads again */
+    TXG_TEMP_STALE,                     /* the PA's temperature not read (since the start, or for a while) */
+    TXG_SUPPLY,                         /* the supply's voltage under the radio's lowest threshold */
     TXG_WHY_N
 };
 /* "outside the amateur band" and so on, for the log and the screen */
@@ -535,6 +538,12 @@ int tx_guard_tries(int src);
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* what tx_guard_may_key(TXG_SRC_MIC, ...) would answer now, only looked at:
+ * no note, nothing counted, nothing granted (the screen's TX mark, any
+ * task: drivers/radio.c radio_tx_possible). @id: what a PTT would send now,
+ * as tx_guard_cp_sends takes it. It keys nothing and allows nothing. One
+ * function asks both (tx_guard.c key_why): a rule for a key-up goes there */
+int tx_guard_ptt_why(uint32_t hz, int mode, int digital, uint32_t id);
 /* tx_guard_may_key's refusals of @src so far (a count, wrapping), and the
  * last one's why into *@why (TXG_OK: none yet). Any task: a page that
  * asked for a transmission learns why the radio task refused it (the
@@ -747,7 +756,9 @@ int tx_guard_rx_page(void);
  *                       still refused, but off that channel for good. Never
  *                       while the channel's settings are in
  *   tx_guard_cp_back_mode  the mode for a request to @hz that names none:
- *                       the VFO's own when it leaves the channel, else @mode
+ *                       the VFO's own when it leaves the channel, the
+ *                       channel's when it is a pick's frequency and the
+ *                       pick not carried out yet, else @mode
  *   tx_guard_set_dial   drivers/radio.c set_at only: where the radio now
  *                       is, as shown
  *   tx_guard_cp_sends   drivers/radio.c only, before a key-up is asked:
@@ -758,14 +769,28 @@ int tx_guard_rx_page(void);
  *   tx_guard_cp_hand    drivers/radio.c only: changed by hand on the
  *                       channel: @mode, what a key-up sends now (@id), and
  *                       the color code a DMR one sends (@cc, -1 not known:
- *                       then COLOR CODE FREE refuses)
+ *                       then COLOR CODE FREE refuses). Nothing where a page's
+ *                       leaving was refused: the VFO's settings are in
  *   tx_guard_cp_around  drivers/duplex.c only: SIMPLEX chosen by hand
+ *                       (not the VFO's, back in on a channel by
+ *                       tx_guard_cp_leave and the radio not gone)
+ *   tx_guard_cp_named   drivers/radio.c radio_poll only: @mode asked by
+ *                       name for @hz (@done its radio_want_seq). 1: a pick
+ *                       of @hz was not carried out yet: that channel, @mode
+ *                       chosen by hand on it (tx_guard_cp_hand must follow)
  *   tx_guard_cp_tuned   drivers/radio.c radio_poll only: a request
- *                       carried out or refused (its radio_want_seq)
+ *                       carried out or refused (its radio_want_seq), the
+ *                       radio in @mode: a pick is carried out only on the
+ *                       channel's frequency and in its mode. One coming
+ *                       back to a channel (@home) with its mode refused
+ *                       there: on it, but receive only (never the VFO on a
+ *                       frequency he did not tune to)
  *   tx_guard_cp_at      on a channel, and @hz is its frequency: *@c it
  *   tx_guard_cp_on      on a channel now (the screen): *@c it
  *   tx_guard_cp_vfo     on the operator's own VFO, nothing under way: what
  *                       is set is his to save
+ *   tx_guard_cp_settled on either, and the settings in are that one's (not
+ *                       while one is set or left, or its leaving refused)
  *   tx_guard_cp_waiting a pick under way, or a channel to come back to
  *   tx_guard_cp_why     a key-up from where the radio is, transmitting on
  *                       @tx_hz: TXG_OK or why not (radio.c tx_poll cuts on
@@ -784,6 +809,7 @@ struct tx_guard_cp_ch {
     uint8_t rule;                       /* TXG_CP_ALWAYS.. */
     uint8_t cc;                         /* the color code a DMR key-up sends; TXG_CP_CC_NONE not known */
     uint8_t back;                       /* the VFO's own mode, RADIO_* + 1; 0 none */
+    uint8_t home;                       /* a pick that comes back to it: the radio was brought to @hz for it */
 };
 void tx_guard_cp_pick(void);
 void tx_guard_cp_channel(const struct tx_guard_cp_ch *c);
@@ -801,10 +827,12 @@ void tx_guard_set_dial(uint32_t shown);
 void tx_guard_cp_sends(uint32_t id);
 void tx_guard_cp_hand(int mode, uint32_t id, int cc);
 void tx_guard_cp_around(int on);
-void tx_guard_cp_tuned(unsigned done);
+int tx_guard_cp_named(uint32_t hz, int mode, unsigned done);
+void tx_guard_cp_tuned(unsigned done, int mode);
 int tx_guard_cp_at(uint32_t hz, struct tx_guard_cp_ch *c);
 int tx_guard_cp_on(struct tx_guard_cp_ch *c);
 int tx_guard_cp_vfo(void);
+int tx_guard_cp_settled(void);
 int tx_guard_cp_waiting(void);
 int tx_guard_cp_why(uint32_t tx_hz, int mode, int digital);
 enum { TXG_AIR_UNKNOWN, TXG_AIR_FREE, TXG_AIR_BUSY };
@@ -833,7 +861,7 @@ int tx_guard_fdv_locked(void);
  * the transmitter off (radio_tx_force_off) and TXG_FAULT is latched. */
 /* The time-out timer, as stock's (TX_SAFETY.md 1.8): a transmission
  * that lasts tx_guard_tot_min() minutes is stopped, and keying stays
- * refused (TXG_TIME_OUT) until the PTT is let go. 1..30 minutes, 3 by
+ * refused (TXG_TIME_OUT) until the PTT is let go (for a second, below). 1..30 minutes, 3 by
  * default; SET > Function > Time-Out Timer keeps it in the settings.
  * Console "tx on" (30 s) and FT8 (14 s) have shorter limits of their
  * own, and tx_guard_rules[] holds every source to its own limit here
@@ -843,6 +871,18 @@ int tx_guard_fdv_locked(void);
 int tx_guard_tot_min(void);
 /* @min 1..30 (0: the default; above 30: 30) */
 void tx_guard_set_tot(int min);
+/* the saved byte as the minutes: 1..30 as it is, anything else (0: every
+ * older file, a reset; a damaged byte) the default. It is never off */
+int tx_guard_tot_of(int saved);
+/* A PTT that flaps (a worn cable, a bounce) must not start the timer again
+ * and again: a PTT's key-up (mic, Bluetooth) goes on counting where the
+ * PTT's last one stopped until the transmitter has been off for
+ * TX_GUARD_TOT_REST_MS at a time. Another source (VOX, the key, an automatic
+ * one) keyed between neither starts it again nor adds its own time; its own
+ * timer starts at 0. And once the timer has stopped one, the
+ * PTT must stay let go for as long before anything keys. The time is
+ * tx_guard_clock's (every poll). */
+#define TX_GUARD_TOT_REST_MS 1000
 /* The radio task, every poll while keyed: @ms since the last call. TXG_OK,
  * or TXG_TIME_OUT once the time is up (and from then on while keyed). */
 int tx_guard_elapse(uint32_t ms);
@@ -953,7 +993,8 @@ int tx_guard_set_max_power(int pct);
 /* the saved byte as the setting: 1..100 as it is, anything else
  * TX_GUARD_MAX_POWER_DEFAULT */
 int tx_guard_max_power_of(int saved);
-/* the ceiling in force, percent: the lower of the two above */
+/* the ceiling in force, percent: the lower of the two above; and, unless
+ * the radio is on external DC, the battery's (tx_guard_supply_feed below) */
 int tx_guard_ceiling(void);
 /* The hotspot's own ceiling, DV GW > SETUP > LINKS > TX POWER (Bruce,
  * 2026-12-26: "the hotspot should be 1% power", "we should be able to
@@ -1036,7 +1077,7 @@ int tx_guard_set_expert(int on, int local);
 /* May a console "tx" or "ft8" word run on this link? Anything that keys the
  * transmitter, unlocks a transmit mode or writes raw values to the sub-CPU
  * ("on", "unlock", "sub", "subcmd", "flash", "drive", "bias", "level",
- * "power", "ref", "bench4m") needs the USB console (local = 1): nobody on Wi-Fi or
+ * "power", "ref", "bench4m", "temp") needs the USB console (local = 1): nobody on Wi-Fi or
  * Bluetooth can key the radio through the console. Stopping and reading
  * ("off", "lock", "guard", "st", "clear", ...) work from any link. 1 = yes.
  * The one way to key from Wi-Fi is the web page's PTT (app/web_ptt.h,
@@ -1166,14 +1207,13 @@ int tx_guard_sweep_clear_swr(void);
  *   under 371 clear; 371..530 as it was (hysteresis); 531..597 power
  *   down; 598 and over transmit inhibited; 983 and over or 6 and under
  *   the sensor open or shorted: inhibited.
- * A HOOK ONLY: where the reading is (the sub-CPU's block, THML) is not
- * known yet (TX_SAFETY.md 4.4 says how to find it), so nothing calls
- * tx_guard_temp() and these never act. Once it is found, the radio task
- * feeds it every poll; keying is then refused while inhibited (TXG_HOT),
- * and the drive held at MIN while powered down (stock scales RF POWER by
- * a calibration byte instead; MIN is the cautious stand-in). A transmission
- * under way must also be cut when tx_guard_hot() turns on (to be wired
- * with the reading). */
+ * The reading is the sub-CPU's THML (block bytes 0x2B, 0x2C), stock's own
+ * source [FW 0x201215B4 on, 0x200B4C84]. radio.c tx_poll gives it to
+ * tx_guard_temp_feed at every poll, in receive and in transmit. Inhibited,
+ * every keying is refused (TXG_HOT, TXG_TEMP_SENSOR) and a transmission is
+ * cut by tx_poll; powered down, the drive is MIN (stock scales RF POWER by
+ * a calibration byte instead; MIN is the cautious stand-in). Both end only
+ * under 371, by themselves: tx_guard_clear leaves them. */
 #define TX_GUARD_TEMP_CLEAR 371
 #define TX_GUARD_TEMP_DOWN  531
 #define TX_GUARD_TEMP_STOP  598
@@ -1182,6 +1222,124 @@ int tx_guard_sweep_clear_swr(void);
 /* a reading: the level now, 0 clear .. 3 inhibited, -1 the sensor bad */
 int tx_guard_temp(int counts);
 int tx_guard_hot(void);                 /* transmit inhibited by temperature */
+/* The feed. @ms since the last call; @word the reading as sublink.h gives
+ * it: how many came so far (1..65535, round) << 16 | its 10 bits, 0 none
+ * yet; @age how long ago this one came, ms (a radio task that was away finds
+ * one that came early in the gap: it is as old as it is). The count is what says a reading is NEW: the same value again with
+ * another count is fresh, the same count is not, however right its value
+ * still looks. The rules (the numbers are ours; stock trusts its link):
+ *   - none since the start (1023, "no sample yet", is none until a good one
+ *     came): every keying refused, TXG_TEMP_STALE. The first one ends it;
+ *   - none for TX_GUARD_TEMP_OLD_MS: the drive at MIN;
+ *   - none for TX_GUARD_TEMP_LOST_MS: refused, and a transmission cut;
+ *   - both of these end after TX_GUARD_TEMP_FRESH new readings, none of
+ *     them late, so a link that comes and goes does not flap the drive.
+ * radio.c asks for a reading every 100 ms in transmit and every 500 ms in
+ * receive, so 4 in receive, 20 in transmit, are missed before the first
+ * step.
+ * One reading alone is not trusted to loosen, nor to lock the radio:
+ *   - 531 and 598 act at the first reading, always; the flags end only after
+ *     TX_GUARD_TEMP_COOL readings under 371 in a row;
+ *   - a reading no good sensor gives: the drive at MIN at once; the sensor
+ *     bad (refused, cut) at the TX_GUARD_TEMP_BADth with no run of as many
+ *     good ones between, 0.3 s in transmit; the first ever: at once. As many
+ *     good ones in a row end both, and the heat is then what they say (a 1023
+ *     by itself sets no heat flag);
+ *   - the first good one since the start at 371 or over: the drive at MIN
+ *     until under it. A restart (a card app is one) forgets the flags, and
+ *     the PA may have been too hot just before.
+ * Until the first feed none of this holds (the host tests; tx_poll
+ * feeds before it asks anything, tools/test_tx_paths.py). */
+#define TX_GUARD_TEMP_OLD_MS  2000
+#define TX_GUARD_TEMP_LOST_MS 5000
+#define TX_GUARD_TEMP_FRESH   3
+#define TX_GUARD_TEMP_COOL    3
+#define TX_GUARD_TEMP_BAD     3
+void tx_guard_temp_feed(uint32_t ms, uint32_t word, uint32_t age);
+/* The bench check of all that, without heating the PA ("tx temp N", USB
+ * console only): a reading of @counts (0..1023) taken instead of the real
+ * one ONLY while it is the hotter of the two and the real one is good; so
+ * it can only make transmit stricter. -1: off again. In RAM, gone at every
+ * start. 0 done, -1 refused (not @local, or no such reading). */
+int tx_guard_temp_force(int counts, int local);
+struct tx_guard_thermal {
+    int counts;                         /* the reading in force; -1 none since the start */
+    int real;                           /* the sensor's own; -1 none */
+    int forced;                         /* -1 none */
+    int down, stop;                     /* powered down; inhibited */
+    int bad;                            /* the sensor open or shorted */
+    int late;                           /* 0 fresh, 1 the drive at MIN for it, 2 refused */
+    uint32_t age_ms;                    /* since the last new reading */
+};
+void tx_guard_thermal(struct tx_guard_thermal *t);
+/* "ok", "power down (MIN)", "TOO HOT", "sensor fault", "not read" ... */
+const char *tx_guard_thermal_text(void);
+
+/* -- the power source and the supply's voltage (TX_SAFETY.md 1.2): stock
+ * gives 10 W on external DC and 5 W on the battery, and lowers the drive as
+ * the supply sags. radio.c tx_poll gives both readings at every poll:
+ *   @word   the sub-CPU's VDL, the PA's supply, as THML's above (block 0x29,
+ *           0x2A): the reading stock's own limiter takes [FW 0x201215B4 on ->
+ *           G+0x29E -> 0x200625A8], volts = counts * 3300 / 1023 / 170.9 + 0.4
+ *   @power  charger_power() (TXG_PWR_* = CHARGER_ON_*), -1 when the charger
+ *           did not answer; @polls how many good polls it has had;
+ *   @age, @power_age  how long ago each came, ms.
+ * External DC is believed only while ALL of these hold: the charger said DC,
+ * at most TX_GUARD_PWR_OLD_MS ago; VDL is fresh and over the threshold under
+ * which stock gives 5 W; the radio's thresholds were read. Anything else
+ * (the battery, USB, no answer, not known) counts as the battery: at most
+ * TX_GUARD_BATT_MAX_PCT, the drive table's 5 W point, and the operator's
+ * own battery ceiling. DC lost in a transmission lowers its drive at once,
+ * and it stays the battery's until that transmission ends: DC coming back
+ * raises nothing before the next key-up. One VDL alone (of the transmission)
+ * that external DC does not give lowers the drive at once as well, but only
+ * until the next one; the second is a loss. So a loss acts at the first
+ * reading after it, at most 0.1 s in transmit, and stays from the second.
+ * The curve, in the drive's own steps, on whatever drive was asked (stock's,
+ * [FW 0x200624C4]): the lower the filtered VDL, the lower the drive; at or
+ * under the lowest threshold 0, and TXG_SUPPLY (a transmission: at its
+ * TX_GUARD_SUPPLY_LOWth such reading, running or not: a flat battery comes
+ * back each time the drive goes down). VDL follows a falling reading at
+ * once, a rising one only once it is 20 counts higher. */
+enum { TXG_PWR_BATTERY, TXG_PWR_USB, TXG_PWR_DC };
+#define TX_GUARD_BATT_MAX_PCT 50        /* 5 W on the drive table (service manual 5-4) */
+#define TX_GUARD_PWR_OLD_MS   3000      /* the charger is asked once a second */
+#define TX_GUARD_VDL_OLD_MS   2000
+#define TX_GUARD_VDL_STEP     20        /* the filter's */
+#define TX_GUARD_VDL_FULL     1020      /* the end of the scale (1023: no sample): not known */
+#define TX_GUARD_SUPPLY_LOW   3
+#define TX_GUARD_DC_MISS      2
+void tx_guard_supply_feed(uint32_t ms, uint32_t word, uint32_t age, int power, unsigned polls, uint32_t power_age);
+/* the radio's own thresholds, 0.1 V each: @b[0] EEPROM 0x3FE33 no limit at
+ * and over, [1] 0x3FE34 5 W at and under, [2] 0x3FE8D 5 W down to here, [3]
+ * 0x3FE8E none at and under. 0: not read. Not read, or not in their order
+ * between 5.0 and 15.0 V: 0 is not taken, and 5 W is the most. 1 taken */
+int tx_guard_supply_cal(const uint8_t *b);
+int tx_guard_vdl_of(int tenths);        /* 0.1 V as VDL counts (stock's conversion) */
+int tx_guard_vdl_mv(int counts);        /* and back, mV */
+/* the most the supply allows of a drive @d on the table @t */
+uint8_t tx_guard_supply_drive(const uint8_t *t, uint8_t d);
+struct tx_guard_supply {
+    int power;                          /* TXG_PWR_* as last told; -1 not known */
+    int dc;                             /* 1: external DC believed, over 5 W allowed */
+    int kept;                           /* 1: lost in this transmission: the battery's until it ends */
+    int vdl, vdl_mv;                    /* the last reading; -1 none */
+    int level;                          /* the filtered one, counts; -1 none */
+    int cal;                            /* 1: the thresholds are the radio's */
+    int th[4];                          /* them, counts, as tx_guard_supply_cal's order */
+    int none;                           /* TXG_SUPPLY now */
+};
+void tx_guard_supply(struct tx_guard_supply *s);
+/* Max TX Power on the battery (stock's "Max TX Power (Battery Pack)"),
+ * percent of RF POWER, 1..TX_GUARD_BATT_MAX_PCT, that at power-on and for a
+ * saved byte of 0 or out of range. It can only lower: the ceiling on the
+ * battery is the lowest of it, Max TX Power (the DC one) and 5 W. */
+int tx_guard_max_power_batt(void);
+int tx_guard_set_max_power_batt(int pct);       /* 0 done; -1 out of range, nothing changed */
+int tx_guard_max_power_batt_of(int saved);
+/* what holds tx_guard_ceiling() where it is, in words ("Max TX Power",
+ * "on the battery", "no answer from the charger: as on the battery" ...) */
+const char *tx_guard_ceiling_text(void);
 
 /* -- the screen: a new note since the last call (any task, one reader: the
  * gui task) copied into @out, 1; 0 none */

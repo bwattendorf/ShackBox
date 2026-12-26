@@ -15,9 +15,9 @@
 struct radio_state radio = { .hz = 145500000, .rx = 1, .mode = RADIO_FM, .smeter = 0x100 };
 struct radio_tx_state radio_tx;
 volatile int radio_want_tx, radio_tx_hold;
-void radio_request(uint32_t hz, int m) { (void)hz, (void)m; }
 int radio_can_tune(uint32_t hz) { return hz >= 30000 && hz <= 470000000; }
 int radio_mode_ok(int m, uint32_t hz) { (void)m, (void)hz; return 1; }
+#include "radio_req.h"                  /* radio.c's own requests */
 int radio_smeter_db(int m) { (void)m; return 0; }
 uint32_t web_audio_count(void) { return 0; }
 int16_t web_audio_at(uint32_t i) { (void)i; return 0; }
@@ -85,10 +85,74 @@ static void turn(void)
     host_rtos_ticks += 20;
 }
 
+/* a client's vfo and modulation, as they are asked of the radio */
+static void asks(void)
+{
+    CHECK_EQ(mode("usb"), 1);           /* nothing asked before: where the radio is */
+    CHECK_EQ(radio_want_hz, 145500000);
+    CHECK_EQ(radio_want_mode, RADIO_USB);
+    CHECK_EQ(tune(14074000), 1);        /* together, the radio at neither yet: the mode just asked, by name */
+    CHECK_EQ(radio_want_hz, 14074000);
+    CHECK_EQ(radio_want_mode, RADIO_USB);
+    CHECK_EQ(mode("cw"), 1);            /* and the other way round: the frequency just asked */
+    CHECK_EQ(radio_want_hz, 14074000);
+    CHECK_EQ(radio_want_mode, RADIO_CW);
+    req_turn();
+    CHECK_EQ(radio.hz, 14074000);
+    CHECK_EQ(radio.mode, RADIO_CW);
+    CHECK_EQ(tune(146940000), 1);       /* the mode it is in: none named */
+    CHECK_EQ(radio_want_mode, -1);
+    req_turn();
+    radio_request(146520000, RADIO_FM); /* the operator tunes away from there, then the client's modulation */
+    CHECK_EQ(mode("nfm"), 1);
+    CHECK_EQ(radio_want_hz, 146520000);
+    CHECK_EQ(radio_want_mode, RADIO_FM);
+    unsigned requests = radio_want_seq;
+    CHECK_EQ(mode("dsb"), 0);           /* none of the radio's */
+    radio_tx.on = 1;
+    CHECK_EQ(mode("usb"), 0);
+    CHECK_EQ(tune(14074000), 0);
+    radio_tx.on = 0;
+    CHECK_EQ(requests, radio_want_seq);
+}
+
+/* a client that names no mode and sends vfo again and again, 200 ms apart,
+ * on a DMR channel of the code plug: every one a frequency alone (the
+ * channel is left in the VFO's own mode), whatever the radio is in by then;
+ * and a mode chosen on the radio meanwhile stays */
+static void vfo_alone(void)
+{
+    radio.mode = RADIO_DMR;
+    req_turn();
+    want_done = radio_want_seq;
+    for (int i = 0; i < 10; i++) {
+        CHECK_EQ(tune(446000000 + 1000 * (uint32_t)i), 1);
+        CHECK_EQ(radio_want_mode, -1);
+        req_turn();
+        if (i == 0)
+            radio.mode = RADIO_FM;      /* radio.c: off the channel, the VFO's own */
+        if (i == 5)
+            radio.mode = RADIO_AM;      /* the operator's hand */
+        CHECK_EQ(radio.mode, i < 5 ? RADIO_FM : RADIO_AM);
+        host_rtos_ticks += 200;
+    }
+    /* one named once, long since taken: not asked again either */
+    CHECK_EQ(mode("usb"), 1);
+    req_turn();
+    radio.mode = RADIO_LSB;             /* by hand, within the second */
+    host_rtos_ticks += 200;
+    CHECK_EQ(tune(14200000), 1);
+    CHECK_EQ(radio_want_mode, -1);
+    req_turn();
+}
+
 int main(void)
 {
     size_t used0 = host_heap_used, one = sizeof(struct tci_client);
     int blocks0 = host_heap_blocks;
+
+    asks();
+    vfo_alone();
 
     /* the state is the heap's: none until a client comes */
     CHECK(one > 16384);

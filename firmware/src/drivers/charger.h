@@ -18,7 +18,8 @@ struct charger_state {
     int vbat_mv, vsys_mv, vbus_mv;      /* its ADC */
     int iin_ma;                         /* its ADC: from the source */
     uint16_t status;                    /* ChargerStatus as last read: CHARGER_* */
-    unsigned polls;                     /* charger_poll()s so far: a new reading */
+    unsigned polls;                     /* charger_poll()s so far that read the source: a new reading */
+    uint32_t at;                        /* ticks() at the last of them */
 };
 #define CHARGER_FAST    (1u << 10)      /* IN_FCHRG: fast charge */
 #define CHARGER_PRE     (1u << 9)       /* IN_PCHRG: pre-charge */

@@ -107,8 +107,9 @@ int cp_tune_dup_rev(int mode, uint32_t to, int dir, unsigned now);      /* duple
 /* the radio task (radio.c radio_tx_dv): what a key-up by @src in DV mode
  * @mode would send now, as the code plug's channels say it (dv_tx_sends;
  * D-STAR dr_id). 0 not a channel's: a reply to a caller (the hotspot's own
- * frames: radio.c does not ask) */
-uint32_t cp_tune_sends(int mode, int src);
+ * frames: radio.c does not ask). @look: 0 the radio task's, 1 the TX
+ * mark's (the GUI task): each its own buffer */
+uint32_t cp_tune_sends(int mode, int src, int look);
 /* the radio task (radio.c radio_tx_cc): the color code a DMR key-up would
  * send now (dv_tx_effective), the one COLOR CODE FREE listens for */
 int cp_tune_sends_cc(void);

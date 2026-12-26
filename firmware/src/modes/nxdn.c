@@ -97,10 +97,9 @@ static void message(const uint8_t *msg, int len)
     if ((msg[0] & 0x3F) == NXDN_MSG_TX_REL) {
         call_end();
     } else {
-        /* the VCALL: its call type 0 broadcast, 1 group, 4 individual */
         call_begin();
         dvf_heard_ids(DVF_NXDN, type == 1, src, dst);
-        dv_call_ids(type == 1 ? DV_F_GROUP : type == 0 ? DV_F_ALL : 0, src, dst, ran < 0 ? 0 : ran, 0);
+        dv_call_ids(dv_nxdn_flags(type), src, dst, ran < 0 ? 0 : ran, 0);
     }
 }
 

@@ -690,7 +690,11 @@ struct settings {
      * this radio wrote last: LOG SEND's switches on a card count only while
      * the file has the same one; 0, or another: they are all OFF */
     uint8_t logsend_set;
-    uint8_t pad922[1];                  /* 922: kept for b4-txsafe's Max TX Power (Batt); saved as 0 */
+    /* 922 SET > Function > Max TX Power (battery): percent 1..50 (5 W); 0
+     * (every older file, a reset) or anything else 50, the most there is
+     * on the battery whatever is saved (drivers/tx_guard.h
+     * tx_guard_max_power_batt_of) */
+    uint8_t tx_max_batt_pct;
     /* 923: SET > WLAN Set > Root certificates: WIFI_ROOTS_ON: public root
      * certificates written to the Wi-Fi module's storage and used for the
      * links that must be checked (wifi/wifi_roots.h). Anything else OFF (the
@@ -704,7 +708,13 @@ struct settings {
      * never takes them from its copy, a settings copy loaded neither */
     uint32_t cp_crc;
     uint16_t cp_ch;
-    uint8_t pad930[3];                  /* 930..932: free, saved as 0 */
+    uint8_t pad930[2];                  /* 930..931: free, saved as 0 */
+    /* 932 SET > Function > Call Alert (app/call_alert.h ca_set_of): exactly
+     * CA_SAVED_OFF (0xA0) OFF, exactly CA_SAVED_QUIET (0xA1) shown and
+     * listed without the beep, anything else (0: every file before it, a
+     * reset) ON. The screen and the speaker only: never transmits. Taken
+     * from the end of the free range, as 933 was */
+    uint8_t call_alert;
     /* 933 SET > Display > Language (app/lang_card.h): exactly
      * LANG_SAVED_CARD (0x5A) the card's LANG.TXT at the next start;
      * anything else (every file before it, a reset, another branch's
@@ -758,6 +768,27 @@ struct settings {
      * NUL padded, not NUL-ended when all 20 are used; all 0 (every
      * shorter file, a reset): none sent */
     char dstar_tx_msg[20];
+    /* 972..1035 kept for the jobs of docs/cloud/RC1_JOBS.md, 4 bytes each,
+     * so that no two branches take the same: job NN's fields replace its
+     * own line, together 4 bytes, and no other. 0 (every file before it, a
+     * reset) must be the default, and any value harmless. The file ends
+     * after the last line in use (settings.c file_size) */
+    uint8_t pad_j01[4];                   /* 972..975: job 01 */
+    uint8_t pad_j02[4];                   /* 976..979: job 02 */
+    uint8_t pad_j03[4];                   /* 980..983: job 03 */
+    uint8_t pad_j04[4];                   /* 984..987: job 04 */
+    uint8_t pad_j05[4];                   /* 988..991: job 05 */
+    uint8_t pad_j06[4];                   /* 992..995: job 06 */
+    uint8_t pad_j07[4];                   /* 996..999: job 07 */
+    uint8_t pad_j08[4];                   /* 1000..1003: job 08 */
+    uint8_t pad_j09[4];                   /* 1004..1007: job 09 */
+    uint8_t pad_j10[4];                   /* 1008..1011: job 10 */
+    uint8_t pad_j11[4];                   /* 1012..1015: job 11 */
+    uint8_t pad_j12[4];                   /* 1016..1019: job 12 */
+    uint8_t pad_j13[4];                   /* 1020..1023: job 13 */
+    uint8_t pad_j14[4];                   /* 1024..1027: job 14 */
+    uint8_t pad_j15[4];                   /* 1028..1031: job 15 */
+    uint8_t pad_j16[4];                   /* 1032..1035: job 16 */
 };
 
 

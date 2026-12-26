@@ -1284,6 +1284,10 @@ static int set_at(uint32_t shown, uint32_t hz, int mode)
     front_end(band, hz);
     if (mode != radio.mode || band != radio.band || !radio.rx)
         mode_words(mode, band);
+    else if (mode == RADIO_FM && radio.filter != filter_of(mode)) {
+        cmd(0x01845E51);                        /* its width changed in FM (radio_mode_keep: a code plug channel */
+        filter_words(mode, filter_of(mode));    /* left): the DSP's too */
+    }
     radio.band = band;
     radio.mode = mode;
     radio.filter = filter_of(mode);
@@ -1362,17 +1366,50 @@ int radio_tune(uint32_t hz)
 }
 
 /* a filter (0 the widest) in the mode the radio is in; each mode keeps its own */
-void radio_filter(int f)
+static int filter_can(int mode, int f)
 {
-    int mode = radio.mode;
+    return radio.rx && radio_filter_ok(mode, f) && radio_func_ok(RADIO_FUNC_FILTER, mode);
+}
 
-    if (!radio.rx || !radio_filter_ok(mode, f) || !radio_func_ok(RADIO_FUNC_FILTER, mode))
-        return;
-    mode_filter[mode] = (uint8_t)(f + 1);
+/* the DSP's; what the mode keeps is not touched */
+static void filter_now(int mode, int f)
+{
     cmd(0x01845E51);                    /* muted while the DSP changes */
     filter_words(mode, f);
     cmd(audio_word(radio.squelch_open));
     radio.filter = f;
+}
+
+void radio_filter(int f)
+{
+    int mode = radio.mode;
+
+    if (!filter_can(mode, f))
+        return;
+    mode_filter[mode] = (uint8_t)(f + 1);
+    filter_now(mode, f);
+}
+
+/* radio_poll()'s: the filter asked, once the request @done it came with is
+ * carried out. Taken and kept in one step: a page may leave a code plug
+ * channel at any moment, and the width it puts back for the VFO is not to
+ * be the channel's again (radio_mode_keep) */
+static void filter_take(unsigned done)
+{
+    uint32_t irq = pins_irq_off();
+    int mode = radio.mode, f = -1;
+
+    if (radio_want_seq == done) {
+        f = radio_want_filter >= 0 ? radio_want_filter : radio_filter_before;
+        radio_want_filter = radio_filter_before = -1;
+        if (f >= 0 && filter_can(mode, f))
+            mode_filter[mode] = (uint8_t)(f + 1);
+        else
+            f = -1;
+    }
+    pins_irq_restore(irq);
+    if (f >= 0)
+        filter_now(mode, f);
 }
 
 /* AGC FAST / MID / SLOW in the mode the radio is in; FM and WFM: FAST only */
@@ -2003,6 +2040,22 @@ void radio_sub_apply(void)
             asked = ticks();
             sublink_write(12, &all, 1);
         }
+    } else if (sublink_stats()->received > 0) {
+        /* in receive (and with "tx readings off"): the PA's temperature and
+           supply twice a second, so tx_guard knows them before a key-up and
+           sees the PA cool (tx_guard.h tx_guard_temp_feed). A link that
+           does not acknowledge costs up to 0.1 s a frame: every 2 s then */
+        static uint32_t asked;
+        static int dead;
+        static const uint8_t both = SUBLINK_ASK_VDL_THML;
+
+        if (ticks() - asked >= (dead ? 2000u : 500u) * TICKS_PER_MS) {
+            unsigned acked = sublink_stats()->acked;
+
+            asked = ticks();
+            sublink_write(12, &both, 1);
+            dead = sublink_stats()->acked == acked;
+        }
     }
     if (sub_resend) {                   /* 1 Hz up now, back on the next call */
         sub_resend = 0;
@@ -2095,6 +2148,9 @@ static void rx_retune(uint32_t rx_hz)
 volatile uint32_t radio_want_hz;
 volatile int radio_want_mode = -1;
 volatile unsigned radio_want_seq;
+static volatile unsigned want_done;     /* the last radio_poll() took */
+static volatile unsigned named_seq;     /* the last with a mode asked by name alone (radio_request_mode), or its frequency since */
+static volatile unsigned hz_seq;        /* the one that named radio_want_hz */
 volatile int radio_want_volume = -1;
 volatile int radio_want_bt_volume = -1;
 volatile int radio_want_rf_gain = -1;
@@ -2438,6 +2494,14 @@ static uint16_t cal_swr[5][4];
  * stock's self-test reads. UHF: 141 and 936 [HW]. */
 #define CAL_ALC 0x3FD87
 static uint16_t cal_alc[5][2];
+
+/* The supply voltage's thresholds, 0.1 V each (TX_SAFETY.md 1.2): two and
+ * two, the full power's and 5 W's, then 5 W's lower one and none's
+ * [FW 0x200625A8]. tx_guard_supply_cal checks them; not read: 5 W at most */
+#define CAL_VD_HI 0x3FE33
+#define CAL_VD_LO 0x3FE8D
+_Static_assert((int)TXG_PWR_BATTERY == (int)CHARGER_ON_BATTERY && (int)TXG_PWR_USB == (int)CHARGER_ON_USB &&
+               (int)TXG_PWR_DC == (int)CHARGER_ON_DC, "tx_guard's power sources are the charger's");
 int radio_tx_fidv = -1, radio_tx_didv = -1;
 
 static void tx_calibration(void)
@@ -2462,6 +2526,13 @@ static void tx_calibration(void)
         if (eeprom_read(CAL_ALC, w, 20) == 0)
             for (int i = 0; i < 10; i++)
                 cal_alc[i / 2][i % 2] = (uint16_t)(w[2 * i] | w[2 * i + 1] << 8);
+    }
+    {
+        uint8_t v[4];
+        int bad = eeprom_read(CAL_VD_HI, v, 2) || eeprom_read(CAL_VD_LO, v + 2, 2);
+
+        if (!tx_guard_supply_cal(bad ? 0 : v))
+            LOGW("supply thresholds: %s; 5 W at most", bad ? "the EEPROM did not answer" : "not plausible");
     }
     if (eeprom_read(CAL_BIAS, b, sizeof b)) {
         LOGW("PA bias: the EEPROM did not answer; no bias, no PA");
@@ -2915,17 +2986,18 @@ static int ptt_poll(uint32_t now)
  * Station: "MY CALL", "DMR ID" ...), 0 if nothing; 0 as a pointer: no
  * check (BOOT.BIN). A transmission asked for then is not started. */
 const char *(*radio_tx_check)(int mode, int src);
-uint32_t (*radio_tx_dv)(int mode, int src);
+uint32_t (*radio_tx_dv)(int mode, int src, int look);
 
 /* what a key-up by @src would send now, for tx_guard, when the code plug
  * channel the radio is on says (tx_guard.h tx_guard_cp_sends): in FM the
  * tone or DCS code and the width, here; in a DV mode what the app says; the
- * hotspot's is its network's, never a channel's */
-static uint32_t cp_id_now(int src, int digital)
+ * hotspot's is its network's, never a channel's. @look: the screen's TX
+ * mark asks (the GUI task), not the radio task */
+static uint32_t cp_id_now(int src, int digital, int look)
 {
     if (radio.mode == RADIO_FM)
         return tone_tx_id(&radio_tone, radio.filter != 0, digital);
-    return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) && radio_tx_dv ? radio_tx_dv(radio.mode, src) : 0;
+    return src != TXG_SRC_HOTSPOT && RADIO_MODE_DV(radio.mode) && radio_tx_dv ? radio_tx_dv(radio.mode, src, look) : 0;
 }
 
 static void cp_sends_now(int src)
@@ -2933,7 +3005,7 @@ static void cp_sends_now(int src)
     struct tx_guard_cp_ch c;
 
     if (tx_guard_cp_on(&c))
-        tx_guard_cp_sends(cp_id_now(src, radio_tx_digital));
+        tx_guard_cp_sends(cp_id_now(src, radio_tx_digital, 0));
 }
 
 /* the transmission by @src on @hz: refused by the code plug channel now,
@@ -2949,6 +3021,22 @@ void (*volatile radio_cp_leave)(void);
 uint32_t (*volatile radio_dmr_cc)(int *cc);
 int (*volatile radio_tx_cc)(void);
 
+/* a change by hand to be taken now: not while a request or a filter waits
+ * for radio_poll(), which may be the very change (asked in the middle of a
+ * turn), or the channel would be held to what was sent before it. One step:
+ * another change with its filter may come at any moment. Each turn takes
+ * all that was asked before it, so the change waits for the next at most */
+static int hand_take(void)
+{
+    uint32_t irq = pins_irq_off();
+    int now = radio_cp_hand && radio_want_seq == want_done && radio_want_filter < 0 && radio_filter_before < 0;
+
+    if (now)
+        radio_cp_hand = 0;
+    pins_irq_restore(irq);
+    return now;
+}
+
 /* a code plug channel, while nothing is keyed: left (the radio is on
  * another frequency) or a pick not carried out, so the operator's own
  * settings are put back before the next key-up is asked; or changed by hand (tx_guard.h) */
@@ -2957,9 +3045,8 @@ static void cp_poll(void)
     if ((tx_guard_cp_away() || tx_guard_cp_failed()) && radio_cp_leave) {
         radio_cp_leave();               /* it tells tx_guard once they are (tx_guard_cp_left) */
     }
-    if (radio_cp_hand) {
-        radio_cp_hand = 0;
-        tx_guard_cp_hand(radio.mode, cp_id_now(TXG_SRC_MIC, 0), radio_tx_cc ? radio_tx_cc() : -1);
+    if (hand_take()) {
+        tx_guard_cp_hand(radio.mode, cp_id_now(TXG_SRC_MIC, 0, 0), radio_tx_cc ? radio_tx_cc() : -1);
     }
 }
 
@@ -2991,6 +3078,7 @@ void (*volatile radio_net_poll)(void);
 volatile const char *radio_tx_refused;  /* the last thing missing */
 volatile unsigned radio_tx_refusals;    /* times a transmission was refused */
 volatile int radio_tx_refused_band;     /* 1: refused for the frequency, radio_tx_refused says why */
+volatile int radio_tx_hotspot_why;      /* radio.h */
 
 /* Where this radio has a transmit path: radio_tx_path_at (radio_band.c;
  * none from 200 to 400 MHz, none from 470 MHz up). */
@@ -3005,8 +3093,16 @@ static int battery_empty(void)
 
 int radio_tx_possible(void)
 {
-    return radio.rx && radio_tx_path_at(radio.hz) && !battery_empty() &&
-           !(radio_tx_check && radio_tx_check(radio.mode, TXG_SRC_MIC));    /* the operator's PTT */
+    struct duplex_tx dtx;
+    uint32_t tx_hz;
+
+    /* what tx_poll asks of the operator's PTT, only looked at. The PTT is
+       Network Terminal's while that has it: it keys nothing here */
+    if (!radio.rx || radio_net_ptt || battery_empty() || radio_tx_freq(TXG_SRC_MIC, &tx_hz, &dtx) != TXF_OK ||
+        !radio_tx_path_at(tx_hz) || (dtx.dir != DUP_SIMPLEX && (!dtx.ok || radio_band_of(tx_hz) != radio.band)) ||
+        (radio_tx_check && radio_tx_check(radio.mode, TXG_SRC_MIC)))
+        return 0;
+    return tx_guard_ptt_why(tx_hz, radio.mode, radio_tx_digital, cp_id_now(TXG_SRC_MIC, radio_tx_digital, 1)) == TXG_OK;
 }
 
 /* The PA's protection, ours (stock's ARM does its own; we found no
@@ -3122,6 +3218,8 @@ int radio_tx_ask_at(int seconds, int src, uint32_t hz, int mode)
         want_src = radio_want_tx < 0 ? TXG_SRC_AUTO : src;
         want_at_hz = hz;
         want_at_mode = mode;
+        if (seconds > 0)
+            radio_tx_hotspot_why = TXG_OK;
     }
     irqs_back(c);
     return put;
@@ -3156,6 +3254,28 @@ static int take_ask(int *src)
     return want;
 }
 
+/* the PA's temperature and the power source in the log, when what they
+ * allow changes */
+static void tx_readings_log(void)
+{
+    static int down = -1, stop, late, dc, none;
+    struct tx_guard_thermal t;
+    struct tx_guard_supply s;
+
+    tx_guard_thermal(&t);
+    tx_guard_supply(&s);
+    if (down >= 0 && t.down == down && t.stop == stop && t.late == late && s.dc == dc && s.none == none)
+        return;
+    if (down >= 0 && (t.stop > stop || t.late > late || s.none > none || t.down > down))   /* not the start's "none yet" */
+        LOGW("TX: PA temperature %d counts (sensor %d%s), %s", t.counts, t.real,
+             t.forced >= 0 ? ", tested by \"tx temp\"" : "", tx_guard_thermal_text());
+    else
+        LOGI("TX: PA temperature %d counts, %s", t.counts, tx_guard_thermal_text());
+    LOGI("TX: %s, supply %d mV (VDL %d)%s: at most %d%% RF POWER, %s", s.dc ? "external DC" : "as on the battery",
+         s.vdl_mv, s.vdl, s.none ? ", TOO LOW" : "", tx_guard_ceiling(), tx_guard_ceiling_text());
+    down = t.down, stop = t.stop, late = t.late, dc = s.dc, none = s.none;
+}
+
 /* radio_poll()'s part: 1 while transmitting (the rest waits) */
 static int tx_poll(void)
 {
@@ -3169,6 +3289,7 @@ static int tx_poll(void)
     static int by_vox;                  /* VOX (#118, drivers/vox.h): the mic's level */
     static int vox_lvl_sent;            /* the SHARC's levels asked for (VOX_LVL_ON_WORD) */
     uint32_t step_ms = 0;               /* since the last poll */
+    uint32_t thml, vdl;                 /* the sub-CPU's: the PA's temperature, its supply */
     int vox_st;
     int cw_want = 0;
 
@@ -3191,6 +3312,13 @@ static int tx_poll(void)
         tx_ms += d / TICKS_PER_MS;
         step_ms = d / TICKS_PER_MS;
     }
+    /* the PA's temperature and the power source, before anything is asked
+       of tx_guard: how old each is counts too (tx_guard.h) */
+    thml = sublink_thml(), vdl = sublink_vdl();     /* each before its age (sublink.h) */
+    tx_guard_temp_feed(step_ms, thml, sublink_thml_age());
+    tx_guard_supply_feed(step_ms, vdl, sublink_vdl_age(), charger.ok ? charger_power() : -1, charger.polls,
+                         (ticks() - charger.at) / TICKS_PER_MS);
+    tx_readings_log();
     /* VOX (#118, drivers/vox.h): ON only by the operator, OFF at every
        start; Transmit OFF or a mode it may not key in turns it OFF; the
        SHARC's levels asked for while it is ON; then its answer for this
@@ -3397,6 +3525,8 @@ static int tx_poll(void)
             radio_tx_refusals++;
             LOGW("TX refused: %s", tx_guard_why_text(why));
         }
+        if (asked && asked_src == TXG_SRC_HOTSPOT && want > 0 && !radio_tx.on && !by_ptt && !by_key && !by_vox)
+            radio_tx_hotspot_why = missing && why == TXG_LOCKED ? TXG_OK : why;     /* for its page (hs_air.h); who we are: hs_air's own words */
         if (by_vox && want > 0 && !radio_tx.on && why != TXG_OK)
             vox_off(tx_guard_why_text(why));    /* VOX refused (the TX frequency's refusals too): OFF, the operator turns it on again */
         if (want > 0 && !radio_tx.on && radio.rx && why == TXG_OK) {
@@ -3516,6 +3646,18 @@ static int tx_poll(void)
            already off; the rest of the stop here */
         LOGW("TX cut: SWR above 5:1 (the interrupt's check); latched: let go of PTT, then \"tx clear\"");
         tx_cut = 1;
+    }
+    if (!tx_cut) {                      /* the PA too hot, how hot not known, or its supply too low */
+        int w = tx_guard_latched();
+
+        if (w == TXG_HOT || w == TXG_TEMP_SENSOR || w == TXG_TEMP_STALE || w == TXG_SUPPLY) {
+            struct tx_guard_thermal t;
+
+            tx_guard_thermal(&t);
+            LOGW("TX cut: %s (%d counts, %lu ms old; VDL %d)", tx_guard_why_text(w), t.counts,
+                 (unsigned long)t.age_ms, (int)(sublink_vdl() & 0x3FF));
+            tx_cut = 1;
+        }
     }
     tx_meters();
     {   /* SWR from this pass's FORL and REFL: fold back, or off (tx_guard.h) */
@@ -3651,7 +3793,50 @@ void radio_request(uint32_t hz, int mode)
     radio_want_mode = mode;
     __asm__ volatile("dmb" ::: "memory");
     radio_want_seq++;
+    hz_seq = radio_want_seq;
     pins_irq_restore(irq);
+}
+
+/* the mode alone: read and asked in one step, so a frequency the radio
+ * leaves meanwhile (a receive-only code plug channel's) is not asked again;
+ * and with it the filter @f (-1: none), so another task's request between
+ * the two does not get it */
+int radio_request_mode(int mode, int f)
+{
+    uint32_t irq = pins_irq_off(), hz = radio_want_hz ? radio_want_hz : radio.hz;
+    unsigned from = hz_seq;
+    int ok = hz && radio_mode_ok(mode, hz);
+
+    if (ok) {
+        radio_request(hz, mode);
+        named_seq = radio_want_seq;
+        hz_seq = from;                  /* still that one's frequency: not possible there, not asked again */
+        if (f >= 0) {
+            radio_want_filter = f;      /* radio_poll(): after the mode */
+            radio_cp_hand = 1;          /* on a code plug channel: its own until the next pick */
+        }
+    }
+    pins_irq_restore(irq);
+    return ok;
+}
+
+/* the frequency alone, one step too: a mode asked by name just before that
+ * radio_poll() has not taken yet goes with it. Nobody else's (a code plug
+ * pick's, on its way), and none once the radio is in it: what was chosen
+ * since stays */
+int radio_request_hz(uint32_t hz)
+{
+    uint32_t irq = pins_irq_off();
+    int named = radio_want_seq != want_done && named_seq == radio_want_seq;
+    int ok = radio_can_tune(hz) && radio_mode_ok(named ? radio_want_mode : radio.mode, hz);
+
+    if (ok) {
+        radio_request(hz, named ? radio_want_mode : -1);
+        if (named)
+            named_seq = radio_want_seq;
+    }
+    pins_irq_restore(irq);
+    return ok;
 }
 
 #ifdef SBX_RX800
@@ -3708,6 +3893,20 @@ static void xfc_poll(void)
     }
 }
 
+/* radio_poll()'s: the request @done could not be carried out */
+static void request_refused(unsigned done)
+{
+    uint32_t irq = pins_irq_off();      /* no task's request between the look and the values */
+
+    if (radio_want_seq == done) {
+        radio_want_hz = radio.hz;       /* not possible: back to what it is */
+        radio_want_mode = radio.mode;
+    } else if ((int)(done - hz_seq) >= 0) {
+        radio_want_hz = radio.hz;       /* a mode asked meanwhile, for where this one went: for where it is */
+    }                                   /* else one asked meanwhile: that one next */
+    pins_irq_restore(irq);
+}
+
 void radio_poll(void)
 {
     static unsigned done;
@@ -3726,7 +3925,7 @@ void radio_poll(void)
         uint32_t hz, req = pins_irq_off();      /* one request's values, all of them */
         int mode;
 
-        done = radio_want_seq;
+        done = want_done = radio_want_seq;
         __asm__ volatile("dmb" ::: "memory");
         hz = radio_want_hz;
         mode = radio_want_mode;
@@ -3735,19 +3934,12 @@ void radio_poll(void)
             mode = tx_guard_cp_back_mode(hz, radio.mode);
             if (!radio_mode_ok(mode, hz))
                 mode = radio.mode;
-        } else if (tx_guard_cp_on(&c) && hz == c.hz && mode != c.mode) {
+        } else if ((tx_guard_cp_on(&c) && hz == c.hz && mode != c.mode) || tx_guard_cp_named(hz, mode, done)) {
             radio_cp_hand = 1;          /* another mode chosen on the channel */
         }
-        if ((hz != radio.hz || mode != radio.mode) && radio_set(hz, mode) < 0) {
-            uint32_t irq = pins_irq_off();      /* no task's request between the look and the values */
-
-            if (radio_want_seq == done) {
-                radio_want_hz = radio.hz;       /* not possible: back to what it is */
-                radio_want_mode = radio.mode;
-            }                           /* else one asked meanwhile: that one next */
-            pins_irq_restore(irq);
-        }
-        tx_guard_cp_tuned(done);        /* a code plug pick carried out, or not (tx_guard.h) */
+        if ((hz != radio.hz || mode != radio.mode) && radio_set(hz, mode) < 0)
+            request_refused(done);
+        tx_guard_cp_tuned(done, radio.mode);    /* a code plug pick carried out, or not (tx_guard.h) */
     }
     if (tx_guard_cp_away() || tx_guard_cp_failed())     /* off the channel, however: the operator's own settings now */
         cp_poll();
@@ -3806,10 +3998,7 @@ void radio_poll(void)
         }
     }
     /* filter, AGC, P.AMP, NB/NR/notch: taken once, then -1 again */
-    if (radio_want_seq == done && ((v = radio_want_filter) >= 0 || (v = radio_filter_before) >= 0)) {
-        radio_want_filter = radio_filter_before = -1;   /* one asked with a request: once it is carried out */
-        radio_filter(v);
-    }
+    filter_take(done);
     if ((v = radio_want_agc) >= 0) {
         radio_want_agc = -1;
         radio_agc(v);

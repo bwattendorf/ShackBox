@@ -1,12 +1,12 @@
-# What's new in ShackBox beta.4 (for the operator)
+# What's new in ShackBox v1.0.0-rc.1 "First Contact" (for the operator)
 
-Plain words for a ham, most useful first. This is the beta.4 **release
+Plain words for a ham, most useful first. This is the v1.0.0-rc.1 **release
 candidate**: a lot is new, but almost none of it has been tried on a radio
 yet, so treat it as "try it and tell us", not "it works". Back up first
 (see [docs/BACKUP.md](BACKUP.md)); hold POWER at switch-on to go back to
 stock.
 
-Full detail: the release notes, [docs/release/v0.6.0-beta.4.md](release/v0.6.0-beta.4.md),
+Full detail: the release notes, [docs/release/v1.0.0-rc.1.md](release/v1.0.0-rc.1.md),
 and the manual, [docs/MANUAL.md](MANUAL.md).
 
 ## The big change: pages are now "card apps"
@@ -25,7 +25,7 @@ back to where you were. What this means for you:
 ## New pages and apps since beta.3
 
 Beta.3 already had XARA, HAMCLOCK, FREEDV, JS8, WEFAX, JT9 and the CW
-skimmer as card apps. Beta.4 adds many more. Receive-only unless noted:
+skimmer as card apps. This release adds many more. Receive-only unless noted:
 
 - **Decoders:** NAVTEX, ACARS (airband), AIS (ships), POCSAG (pagers),
   DSC (marine calls), SELCAL (airband), NWR SAME (NOAA Weather Radio
@@ -51,6 +51,15 @@ over Wi-Fi. **P25 reflectors have sound too** (new; checked against published ex
 DMR is the open digital-voice standard used by MOTOTRBO and other DMR
 radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE) converts the voice, so a DMR handheld can use a D-STAR, YSF or M17 network. **NET VOICE** is one page to pick a network and room. **Network Terminal** lets you talk to a network on the radio's own microphone, never on the air. RF transmit to a handheld is off until you turn it on, and has its own power setting (SETUP > LINKS > TX POWER), 1 % until you change it. **Encrypted DMR calls are blocked** by the hotspot both ways: shown as ENC and never sent on. On the radio's own speaker such a call goes quiet as soon as it is known. A radio whose "basic privacy" does not mark its calls can not be recognised. All of this is tested on a computer only.
 
+**Call alert:** when somebody calls your own call sign or ID, the radio tells
+you on any page: a note with who, mode and time, a short beep, CALL on the
+status bar until you have looked, and a list of who called. D-STAR (UR is your
+call), DMR private calls, P25 unit-to-unit, NXDN individual, M17, and YSF when
+the caller's radio really sends your call sign. The "Call Alert" button of a
+DMR handheld is each maker's own signal and is not shown. SET > Function >
+Call Alert: ON, NO BEEP, OFF. It never transmits. Tested on a computer only;
+see [docs/CALL_ALERT.md](CALL_ALERT.md).
+
 ## Other changes
 
 - Battery time-left estimate on SET > Battery (on battery only).
@@ -63,8 +72,19 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
   first minute. After three bad starts in a row, the next start puts the old
   version back by itself. Tested on a computer only, so keep a card reader
   at hand; the manual says what to do if the old version does not come back.
-- Beta.4 is meant to be the first *signed* online update (a maintainer
+- This release is meant to be the first *signed* online update (a maintainer
   step, not something you do).
+
+- **More of the stock radio's transmit protections** (tested on a computer
+  only): 5 W at most on the battery, and on USB power; less power when the
+  supply sags; minimum power when the final amplifier is hot, and no
+  transmit when it is too hot, until it has cooled. SET > Function has a
+  second ceiling, Max TX Power (Batt), and MENU > METER shows the final
+  amplifier's temperature reading, with marks at the two levels.
+  **You need about 13 V at the DC jack for the full 10 W.** At 12 V the
+  radio gives less, as it does with the stock firmware.
+- **The time-out timer** no longer starts again when a PTT bounces: let go
+  for a second.
 
 ## Known limits (please read)
 
@@ -78,6 +98,10 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
   from away (beacons, the digipeater, the hotspot, the digital modes, Web
   PTT, PC TX, VOX) waits for a touch on the radio and must be started again
   by hand. A PTT or key held while the radio starts keys nothing.
+- **The Transmit setting is on the SD card.** Move the card to another
+  IC-705 with ShackBox and Transmit is ON there too, if it was ON here.
+  That radio still keys nothing by itself until somebody touches it or uses
+  its own PTT or key. Turn Transmit OFF before you lend or swap a card.
 - **No "TX on Test FPGA" question for this release's FPGA design.** Only
   the file that comes with the release, known by its SHA-256, is allowed to
   transmit without asking. Any other `FPGATEST.BIN` keeps the "TEST FPGA"
@@ -87,9 +111,11 @@ radios; ShackBox speaks DMR and is not a Motorola product. **Cross-mode** (XCODE
 - Every transmit feature — including
   the APRS beacon and digipeater, the keyboard modes and the hotspot — is **open once Transmit is ON, and most have never been measured on a radio**. Try each first with Transmit ON only
   at SET > Function > Transmit, into a dummy load, at low power.
-- **No general logbook and no log sending (LoTW/Club Log/etc.) in this
-  release.** AWARDS and POTA read your log and can write an ADIF file for
-  you to upload from a PC; nothing in ShackBox uploads for you yet.
+- **Logbook and LoTW are new.** The LOG app keeps one logbook for every
+  mode. LOG SEND signs it on the radio with your own LoTW certificate and
+  writes the signed file to the card; upload that file from a PC on the
+  LoTW web site. Tested on a computer only. QRZ, eQSL, Club Log, HamQTH and
+  Wavelog can not be sent to in this release.
 - **Max TX Power starts at 100 % (about 10 W)** on a new install; set it low
   for any first test. Power is not yet calibrated.
 - **Most radios start on the Narrowest transmit band plan.** Widen it from

@@ -115,6 +115,17 @@ void tx_guard_test_fpga(int running) { guard_fpga = running; }
 int tx_guard_test_fpga_state(void) { return 0; }
 int tx_guard_tot_min(void) { return 0; }
 const char *tx_guard_why_text(int why) { return "?"; }
+/* the PA's temperature and the supply, as told below ("tx temp") */
+static struct tx_guard_thermal therm = { .counts = 92, .real = 92, .forced = -1, .age_ms = 40 };
+static struct tx_guard_supply sup = { .power = TXG_PWR_DC, .dc = 1, .vdl = 645, .vdl_mv = 12575, .cal = 1 };
+static int forced = -2;                 /* the last tx_guard_temp_force; -2 none */
+void tx_guard_thermal(struct tx_guard_thermal *t) { *t = therm; }
+void tx_guard_supply(struct tx_guard_supply *s) { *s = sup; }
+const char *tx_guard_thermal_text(void) { return "ok"; }
+const char *tx_guard_ceiling_text(void) { return "Max TX Power"; }
+int tx_guard_vdl_mv(int counts) { return counts * 19 + 400; }
+int tx_guard_max_power_batt(void) { return 50; }
+int tx_guard_temp_force(int counts, int local) { if (!local) return -1; forced = counts; return 0; }
 
 /* ------------------------------------------- the rest dsp_cmd.c links */
 
@@ -458,5 +469,46 @@ int main(void)
         CHECK(last_note[0] != 0);               /* with some text */
     }
 
+    /* "tx temp": the reading, and a made-up one (tx_guard decides) */
+    {
+        char w0[] = "temp", w1[] = "600", w2[] = "off", w3[] = "1024", w4[] = "x", w5[] = "-3", *a[3] = { w0, NULL, NULL };
+
+        host_text_clear();
+        CHECK_EQ(cmd_tx(1, a), CMD_OK);
+        CHECK_EQ(forced, -2);
+        CHECK(host_text_has("PA temperature: 92 counts, 40 ms old: ok"));
+        CHECK(host_text_has("power source: DC; supply 12.57 V (VDL 645)"));
+        CHECK(host_text_has("ceiling now: 100% RF POWER, by: Max TX Power (Max TX Power: DC 100%, battery 50%)"));
+        CHECK(!host_text_has("TEST"));
+        a[1] = w1;
+        CHECK_EQ(cmd_tx(2, a), CMD_OK);
+        CHECK_EQ(forced, 600);
+        therm.forced = 600;
+        a[1] = w3;
+        CHECK_EQ(cmd_tx(2, a), CMD_USAGE);
+        a[1] = w4;
+        CHECK_EQ(cmd_tx(2, a), CMD_USAGE);
+        a[1] = w5;
+        CHECK_EQ(cmd_tx(2, a), CMD_USAGE);
+        CHECK_EQ(forced, 600);
+        host_text_clear();
+        a[0] = (char[]){ "guard" };
+        a[1] = NULL;
+        CHECK_EQ(cmd_tx(1, a), CMD_OK);
+        CHECK(host_text_has("TEST: \"tx temp 600\""));
+        a[0] = w0;
+        a[1] = w2;
+        CHECK_EQ(cmd_tx(2, a), CMD_OK);
+        CHECK_EQ(forced, -1);
+        /* the charger silent, the thresholds not read, too low: said */
+        sup.power = -1, sup.cal = 0, sup.none = 1;
+        host_text_clear();
+        a[0] = (char[]){ "st" };
+        a[1] = NULL;
+        CHECK_EQ(cmd_tx(1, a), CMD_OK);
+        CHECK(host_text_has("the charger does not answer"));
+        CHECK(host_text_has("TOO LOW to transmit"));
+        CHECK(host_text_has("5 W at most"));
+    }
     return check_done("test_tx_cmd");
 }

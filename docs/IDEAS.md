@@ -38,6 +38,31 @@ in CLAUDE.md as well, word for word.
 
 
 
+### Stock's transmit protections, all of them (release blocker)
+
+Bruce, 2026-12-26: "verify the transmit safeties that are in stock firmware
+are in here like transmit total time and temp shutoff. Also transmit power
+on battery vs external power". Status: Fixing (branch b4-txsafe). To be
+right, tested and seen on the radio BEFORE the release. What stock does and
+where it was read: docs/TX_SAFETY.md part 1.
+
+"Built" below: on b4-txsafe, tested on a computer only (2026-12-26); each is
+to be seen on the radio, docs/BETA4_RADIO_TESTS.md, "Stock's transmit
+protections".
+
+| Stock's protection | ShackBox on 2026-12-26 |
+|---|---|
+| Time-out timer | There: 1 to 30 min, 3 by default; not offered OFF. Tested for every source; a flapping PTT no longer starts it again. To be seen on the radio |
+| PA temperature: power down at 531, no transmit at 598, back under 371 | Built: fed at every poll, in receive too; no transmit either when the reading stops coming. The reading is THML, bytes 2B/2C of the sub-CPU's block (docs/ic705/SUBCPU.md 4.2, 8); Bruce's radio reads 91 to 96 cool |
+| Temperature sensor open or shorted: no transmit | Built, the same |
+| 5 W at most on the battery, 10 W on 13.8 V | Built: 5 W unless external DC is certain (USB and "not known" count as the battery); DC pulled lowers a transmission at once |
+| Less power as the supply sags, none when it is too low | Built: stock's curve, from the radio's own thresholds; besides no transmit at 2 % battery and under |
+| Max TX Power for the battery and for DC, one each | Built: Max TX Power (DC) and (Batt), SET > Function |
+| Supply too high (over 15.9 V) | Not built. Not known what stock does. Proposal: no transmit from 15.9 V; Bruce to decide |
+| High SWR | There, more than stock: folded back, off over 5:1 |
+| PTT Lock, transmit only in the bands | There |
+| TX Delay for an amplifier | **Not there** (checked 2026-12-26): nothing holds the RF back after SEND. Needs a wait by band between the SEND line and the drive in tx_on, five settings bytes, a page and a scope check. Do not use an amplifier that needs one |
+
 ### Fix: start picture missing from site cards
 
 Found by Bruce on his radio, 2026-12-23 (issue #110): no start picture at
@@ -713,6 +738,44 @@ Status: In progress.
   on FM/D-STAR/DMR decoded by a second radio, page closed or Wi-Fi lost
   mid-over stops within 300 ms, Transmit OFF mid-over, far-end level and
   delay; path B on DExtra, DMR, YSF, M17 with the radio never keying.
+
+### Call alert: somebody is calling you, in every digital voice mode
+
+Status: Built (v1.0.0-rc.1, tested on a computer, radio check pending):
+docs/CALL_ALERT.md says what alerts in each mode and what can not be known.
+Not built, still ideas: a list of friends to alert for when the call is not to
+you, an ON/OFF for each mode, the call back set up at one touch (today: the
+caller's station page), a DMR maker's own "call alert" page, P25's call alert
+message, dPMR (needs an own-ID setting), a beep level (the radio has none yet),
+the alert in the Network Terminal checked on a real network.
+Asked by Bruce, 2026-12-26:
+"the alert feature which I do know is in dstar where it will notify if
+somebody is looking for you, we should see if that can be in other dv
+modes". Receive only: it never answers by itself.
+
+Wanted: a call addressed to your own call or ID, on RF, on the hotspot or in
+the Network Terminal, gives a beep (its level, or silent), a box on any page
+with who, mode, channel or room and time, and a mark on the top bar until it
+is seen; a list of missed calls; one touch opens the caller's station page
+or sets the call back up (keying stays with the PTT). Each mode ON or OFF, a
+list of calls to alert for even when the call is not to you (friends), a
+quiet time, and one alert per caller in some minutes.
+
+There today: D-STAR knows a call to you (app/dv_set.c, dv_to_me) and uses it
+for the call sign squelch and the auto reply; no alert, no missed list.
+
+What tells that the call is for you (each to be checked in the published
+specification or on the air before it is built):
+
+| Mode | The sign | Expected |
+|---|---|---|
+| D-STAR | UR is your call | Sure: decoded today |
+| M17 | the destination is your call | Sure: it is in every call's header |
+| DMR | a private call to your DMR ID | Sure. The "call alert" page some makers send is their own: research |
+| NXDN | an individual call to your ID | Likely |
+| P25 | a unit to unit call to your ID | Likely; its call alert message: research |
+| dPMR | the called ID is yours | Likely |
+| YSF | the destination call; most radios send ALL | Seldom useful; DG-ID and the caller's name instead |
 
 ### AllStar Link node
 
@@ -1875,6 +1938,10 @@ Status: Planned.
   drivers and a screen layout, not a rewrite. Themes must allow other
   screen sizes. Document the per-radio interface in docs/PORTING.md when it
   takes shape.
+  Also asked for (Bruce and Nick, 2026-12-26): the IC-7300MK2 (HF, 50 and,
+  in some versions, 70 MHz). Nick says it is close to the IC-705; not
+  checked: which processor, DSP and FPGA it has, and its update file's
+  format, come first. After the release, behind the IC-9700 and the IC-7110.
 
 ## Radio and bench test log
 

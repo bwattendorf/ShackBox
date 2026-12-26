@@ -374,7 +374,7 @@ static void to_guard(const struct save *v, uint32_t id)
     const struct sbx_cp_channel *c = v->c;
     struct tx_guard_cp_ch g = {
         .hz = c->rx_hz, .tx_hz = c->tx_hz, .id = id, .mode = c->mode, .cc = c->code_a, .back = (uint8_t)(vfo_mode + 1),
-        .rx_only = v->tx_off || (v->ns & CPT_N_PARTS),
+        .rx_only = v->tx_off || (v->ns & CPT_N_PARTS), .home = homing,
         .rule = c->tx_rule == SBX_CP_RULE_ALWAYS ? TXG_CP_ALWAYS
               : c->tx_rule == SBX_CP_RULE_CC_FREE && c->mode == RADIO_DMR ? TXG_CP_CC_FREE : TXG_CP_FREE,
     };
@@ -424,14 +424,16 @@ static int put_all(struct settings *s, void *arg)
     return 1;
 }
 
-uint32_t cp_tune_sends(int mode, int src)
+uint32_t cp_tune_sends(int mode, int src, int look)
 {
-    static struct settings s;           /* 1 KB: not on the radio task's stack */
+    static struct settings of[2];       /* 1 KB each, not on a stack: the radio task's, and the GUI task's, which
+                                           asks for the TX mark and may do so in the middle of the other */
+    struct settings *s = &of[look != 0];
 
     if (!RADIO_MODE_DV(mode) || src == TXG_SRC_DVREPLY)
         return 0;                       /* a reply goes to its caller's call: never a channel's */
-    settings_get(&s);
-    return mode == RADIO_DV ? dr_id(s.dv_ur, s.dv_r1, s.dv_r2) : dv_tx_sends(mode, &s);
+    settings_get(s);
+    return mode == RADIO_DV ? dr_id(s->dv_ur, s->dv_r1, s->dv_r2) : dv_tx_sends(mode, s);
 }
 
 int cp_tune_sends_cc(void)
@@ -446,7 +448,8 @@ int cp_tune_sends_cc(void)
 
 int cp_tune_keying(void)
 {
-    return radio_tx.on || radio_tx_hold || radio_want_tx > 0 || gen_tx_now() != 0;
+    /* tx_guard's from before radio.c's tx_on, which takes its time, to after tx_off */
+    return radio_tx.on || tx_guard_keyed_now() || radio_tx_hold || radio_want_tx > 0 || gen_tx_now() != 0;
 }
 
 /* a channel as it was picked: another file's, or one changed in it, is not
@@ -704,10 +707,11 @@ int cp_tune_leave(uint32_t hz, int mode)
     f = fm_filter(&vfo);
     put_back(&vfo, &vfo_acc);
     cur.ch = 0;
-    if (mode == RADIO_FM)
-        radio_want_filter = f;
-    else
-        radio_mode_keep(RADIO_FM, f, -1);
+    taskENTER_CRITICAL();
+    radio_want_filter = radio_filter_before = -1;       /* one asked on the channel, not taken yet: not the VFO's */
+    taskEXIT_CRITICAL();
+    radio_mode_keep(RADIO_FM, f, -1);   /* at once, FM's by the retune (radio.c set_at): asked with it, one that comes
+                                           before the radio's turn would lose it */
     return 0;
 }
 
@@ -827,10 +831,28 @@ void cp_tune_forget(void)
     settings_update(put_none, 0);
 }
 
+/* on a channel of @hz, or a pick of one under way */
+static int picked_at(uint32_t hz)
+{
+    struct tx_guard_cp_ch g;
+    int r;
+
+    taskENTER_CRITICAL();
+    r = vfo_on && (tx_guard_cp_on(&g) ? g.hz == hz
+                   : tx_guard_cp_waiting() && !tx_guard_cp_failed() && cur.ch && cur.rx_hz == hz);
+    taskEXIT_CRITICAL();
+    return r;
+}
+
 int cp_tune_home(const struct cp_tune_way *w, uint32_t hz, int mode)
 {
     if (w->to && hz == w->at) {         /* a channel's frequency, but on its way off it */
         radio_request(w->to, w->to_mode);
+        return 1;
+    }
+    if (!w->c.ch && picked_at(hz)) {    /* begun on the VFO, and a channel picked there since: it stays, the mode as
+                                           it is on it. The VFO's from before is not one chosen by hand on it */
+        radio_request(hz, -1);
         return 1;
     }
     if (!w->c.ch || (hz != w->c.rx_hz && (!w->at || hz != w->at)))

@@ -147,6 +147,10 @@ extern volatile uint32_t radio_want_hz;
 extern volatile int radio_want_mode;    /* -1: the mode it is in */
 extern volatile unsigned radio_want_seq;
 void radio_request(uint32_t hz, int mode);  /* any task; -1: keep the mode */
+int radio_request_mode(int mode, int f);        /* any task: @mode where the radio is, or is about to be, and its
+                                           filter (-1: as kept); 0: not there */
+int radio_request_hz(uint32_t hz);      /* any task: @hz, in a mode radio_request_mode asked and not taken yet, else as
+                                           it is (-1); 0: not there */
 extern volatile int radio_want_volume;
 extern volatile int radio_want_bt_volume;
 extern volatile int radio_audio_out;
@@ -407,14 +411,16 @@ extern const char *(*radio_tx_check)(int mode, int src);
 /* the app: what a key-up by tx_guard source @src in DV mode @mode would
  * send now (app/cp_tune.h cp_tune_sends), 0 not known; a code plug
  * channel's key-up is held to it (tx_guard.h tx_guard_cp_sends). Not set
- * (the apps): never as such a channel says */
-extern uint32_t (*radio_tx_dv)(int mode, int src);
+ * (the apps): never as such a channel says. @look: 0 the radio task's,
+ * 1 the screen's TX mark, from the GUI task, maybe in the middle of it */
+extern uint32_t (*radio_tx_dv)(int mode, int src, int look);
 /* On a code plug channel (tx_guard.h "A code plug channel"):
  *   radio_cp_hand   set to 1 by whoever changes, for the operator, what a
  *                   key-up sends (the tone, the FM filter, a DV code or
  *                   destination, D-STAR's route), once it is set: the
  *                   channel's from then on, until the next pick. Nothing
- *                   on the VFO. The radio task takes it once not keyed
+ *                   on the VFO. The radio task takes it once not keyed, and
+ *                   no request or filter waits (it may be the change)
  *   radio_cp_leave  the radio task calls it when the radio has left the
  *                   channel, or a pick was not carried out: the operator's
  *                   own settings back (app/cp_tune.c; app/cp_kit.c)
@@ -437,8 +443,15 @@ extern void (*volatile radio_net_poll)(void);
 extern volatile const char *radio_tx_refused;
 extern volatile int radio_tx_refused_band;  /* 1: radio_tx_refused is the whole reason */
 extern volatile unsigned radio_tx_refusals;
-/* 1 if a transmission asked for now would start: a transmit path at the
- * frequency, the battery not empty (or DC), who we are set (radio_tx_check) */
+/* why the hotspot's last ask to transmit (radio_tx_ask_at) was not keyed:
+ * TXG_*, 0 not refused, not looked at yet, or not known */
+extern volatile int radio_tx_hotspot_why;
+/* 1 if the operator's PTT would key now (the screen's TX mark; any task,
+ * nothing is asked of the transmitter): a transmit path at the transmit
+ * frequency, the battery not empty (or DC), who we are set (radio_tx_check),
+ * the PTT not Network Terminal's, and tx_guard's yes: Transmit ON, the
+ * region, the band plan, the mode, the code plug channel, PTT Lock, the
+ * latches, Busy Lockout (tx_guard_ptt_why) */
 int radio_tx_possible(void);
 /* a transmission the PA's protection ended (too much current; a high SWR
  * only folds the power back): why ("PA 3.5 A"), and a count for the

@@ -55,6 +55,7 @@
 #include "FreeRTOS.h"
 #include "band_popup.h"
 #include "call_log.h"
+#include "call_alert_ui.h"
 #include "call_ui.h"
 #include "task.h"
 #include "dials.h"
@@ -640,11 +641,14 @@ static void multi_values(void)
         case M_RF_POWER:
             it->name = tr(STR_RADIO_RF_POWER);
             format(it->left, sizeof it->left, "%s", power_band(tuned()));
-            {   /* what transmits: held at SET > Function > Max TX Power (tx_guard.h) */
-                int pct = tx_guard_power(s.rf_power);
+            {   /* as set, under SET > Function > Max TX Power; and the most
+                   that transmits now when less (the battery, tx_guard.h) */
+                int most = tx_guard_max_power(), pct = s.rf_power < most ? s.rf_power : most;
 
+                it->level = tx_guard_power(pct);
+                if (it->level < pct)
+                    format(it->left, sizeof it->left, "%d%% max", it->level);
                 format(it->value, sizeof it->value, "%d%%", pct);
-                it->level = pct;
             }
             it->amber = true;
             break;
@@ -716,7 +720,7 @@ static void multi_adjust(int k, int steps)
         return;                         /* nothing reads it yet: it stays as it is */
     multi_settings(&s);
     switch (multi_places[multi_mode][k]) {
-    case M_RF_POWER:  s.rf_power = clamp(s.rf_power + steps, 0, tx_guard_ceiling()); break;    /* Max TX Power */
+    case M_RF_POWER:  s.rf_power = clamp(s.rf_power + steps, 0, tx_guard_max_power()); break;    /* as set: what holds it now (the battery) is not saved */
     case M_MIC_GAIN:  s.mic_gain = clamp(s.mic_gain + steps, 0, 100); break;
     case M_COMP:      s.comp = clamp(s.comp + steps, 0, 10); break;
     case M_KEY_SPEED: s.key_wpm = cw_key_wpm_clamp(s.key_wpm + steps); break;    /* SEND's range (cw_key.h) */
@@ -1462,7 +1466,7 @@ static void tx_warning(void)
         } else {
             lv_snprintf(a, sizeof a, tr(STR_RADIO_PA_A_POWER_REDUCED), ma / 1000, ma % 1000 / 100);
         }
-        watts(w1, sizeof w1, radio_tx_power * 100);         /* RF POWER of 10 W */
+        watts(w1, sizeof w1, tx_guard_power(radio_tx_power) * 100);     /* RF POWER of 10 W, as held */
         if (po >= 0) {
             watts(w2, sizeof w2, po);
             lv_snprintf(b, sizeof b, "%s  ->  %s", w1, w2);
@@ -2731,6 +2735,8 @@ int radio_ui_input(const struct input_event *e)
         replay_stop();
         return 1;
     }
+    if (call_alert_input(e))            /* CALLS TO YOU, over any page */
+        return 1;
     if (menu_ui_input(e))               /* a MENU / SET / QUICK page open: its keys */
         return 1;
     if (call_ui_input(e))               /* a history page open: the dial and EXIT are its */
@@ -3256,6 +3262,7 @@ void radio_ui_update(void)
 #ifdef SBX_FREEDV
     call_ui_fdv(radio.rx && RADIO_MODE_FDV(radio.mode));
 #endif
+    call_alert_update(rx_hz());         /* somebody called us: the note, the beep, the mark */
 }
 
 void radio_ui_demo(int on)
