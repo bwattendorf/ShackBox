@@ -109,11 +109,13 @@ struct hs_air_me {
 
 struct hs_air;
 #define HS_AIR_FRAME 18                 /* bytes of the longest frame taken (P25's IMBE) */
-#define HS_AIR_NET_FRAME 9              /* bytes of a network frame in the ring (AMBE+2, D-STAR; Codec 2's 8) */
+#define HS_AIR_NET_FRAME 11             /* bytes a network frame takes in the ring: IMBE's 11 (hs_refl.h) ... */
+#define HS_AIR_NET_9     9              /* ... the other codecs' (AMBE+2, D-STAR; Codec 2's 8 and 1) */
 
 /* the transcoding hook (the voc task; hs_xcode.h hs_xc_air): a frame of
- * the network's codec @in, @n bytes (HS_AIR_NET_FRAME: a codec with a
- * longer frame takes it as lost, never reads past it; @in 0: the call's
+ * the network's codec @in, @n bytes (HS_AIR_NET_9; IMBE HS_AIR_FRAME, its
+ * error correction put back: a codec with a longer frame than given takes
+ * it as lost, never reads past it; @in 0: the call's
  * end, flush) -> one of the radio's in @out (HS_AIR_FRAME bytes): its
  * length, 0 none yet, or -HSA_XC_* stopped. A new call is a new a->calls;
  * its memory is a->xc_mem. */

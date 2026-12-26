@@ -1,0 +1,496 @@
+/* P25 and NXDN reflectors through the hotspot's receive path (app/hs_net.c)
+ * with the library's own parsers, no socket: the frames the speaker gets,
+ * who is shown, the network -> RF hooks, encrypted and broken calls, and
+ * NXDN with no voice until a layout is known. */
+#include "host.h"
+#include "rtos.h"
+#include "imbe.h"
+#include "../app/hs_net.c"
+#include "../app/hs_relay.h"
+#include "tx_guard.h"
+#include "../app/hs_air.h"
+#include "../app/hs_xcode.h"
+
+#ifdef HSN_NO_LIB
+int main(void)
+{
+    printf("test_refl_net: skipped (no shackbox-modes PC build)\n");
+    CHECK(1);
+    return check_done("test_refl_net");
+}
+#else
+
+struct gps_state gps;
+int nt_talking(void) { return 0; }
+const char *hs_card_dmr_pass(const char *host) { (void)host; return 0; }
+void log_secret(int slot, const char *t) { (void)slot; (void)t; }
+
+static uint32_t now = 1000;
+static int spk_n, spk_codec, spk_len;
+static uint8_t spk[400][18];
+static void speaker(int codec, const uint8_t *b, int n)
+{
+    spk_codec = codec;
+    spk_len = n;
+    if (spk_n < 400 && n <= 18)
+        memcpy(spk[spk_n], b, (unsigned)n);
+    spk_n++;
+}
+void (*call_rx_frame)(int codec, const uint8_t *b, int n) = speaker;
+static uint8_t ids[10];
+static int ids_n, ended_n;
+int call_rx_post(int type, const uint8_t *p, int n)
+{
+    if (type == CI_IDS && n == 10) {
+        memcpy(ids, p, 10);
+        ids_n++;
+    }
+    ended_n += type == CI_END;
+    return 1;
+}
+int call_rx_active(void) { return 0; }
+
+/* the network -> RF hooks, counted */
+static int h_begin, h_frames, h_end, h_take;
+static uint32_t h_src, h_dst;
+static void hb(const char *call, uint32_t src, uint32_t dst, int priv)
+{
+    (void)call;
+    CHECK_EQ(priv, 0);
+    h_begin++;
+    h_src = src;
+    h_dst = dst;
+}
+static int hf(const uint8_t *f) { (void)f; h_frames++; return h_take; }
+static void he(void) { h_end++; }
+static const struct hs_net_hooks hooks = { hb, hf, he };
+
+static void zero(void)
+{
+    spk_n = ids_n = ended_n = h_begin = h_frames = h_end = 0;
+    memset(ids, 0, sizeof ids);
+}
+
+static void run(int ms)
+{
+    for (int t = 0; t < ms; t += 5) {
+        now += 5;
+        hs_net_play(now);
+    }
+}
+
+static uint8_t v_of(int i, int k) { return (uint8_t)(i * 7 + k * 3 + 1); }
+
+/* frames [from, to) of a P25 call by @src to @tg, 20 ms each; @skip a
+ * place left out, @crypt its service options */
+static void p25_part(int from, int to, uint32_t src, uint32_t tg, int crypt)
+{
+    uint8_t v[11], p[32];
+
+    for (int i = from; i < to; i++) {
+        int n;
+
+        for (int k = 0; k < 11; k++)
+            v[k] = v_of(i, k);
+        n = sbx_p25_build(i % 18, v, src, tg, p, sizeof p);
+        if (i % 18 == 2 && crypt)
+            p[3] |= 0x40;
+        if (i % 18 == 14 && crypt)
+            p[1] = 0xAA;
+        hs_net_datagram(p, n, now);
+        run(20);
+    }
+}
+
+static void p25_edge(int what)
+{
+    uint8_t p[32];
+    int n = sbx_p25_build(what, 0, 0, 0, p, sizeof p);
+
+    hs_net_datagram(p, n, now);
+}
+
+static void link(int net, int tg)
+{
+    struct settings s;
+    const char *why;
+    uint8_t out[HS_NET_OUT_MAX];
+    uint32_t at;
+    int n;
+
+    memset(&s, 0, sizeof s);
+    s.hsx_net = (uint8_t)net;
+    s.hsx_tg = (uint16_t)tg;
+    hs_net_configure(net, &s, "N0CALL", 1, &why);
+    CHECK_EQ(why[0], 0);
+    n = hs_net_step(now, 1, out);
+    if (hs_net_link(&why, &at) != 2)
+        hs_net_datagram(out, n, now);   /* the reflector's answer: the poll back */
+    CHECK_EQ(hs_net_link(&why, &at), 2);
+}
+
+/* the speaker's frame @i is the P25 frame @want, its error correction put back */
+static int is_frame(int i, int want)
+{
+    uint8_t v[11], f[18];
+
+    for (int k = 0; k < 11; k++)
+        v[k] = v_of(want, k);
+    hs_imbe_unpack(v, f);
+    return !memcmp(spk[i], f, 18);
+}
+
+static void t_p25(void)
+{
+    struct hs_heard_list hl;
+    int ok = 1;
+
+    link(HSN_P25, 0);
+    /* a whole call: every frame once, in order; the talker and group shown */
+    zero();
+    p25_edge(-1);
+    p25_part(0, 40, 4242, 10200, 0);
+    CHECK_EQ(hs_net_active(), 1);
+    p25_edge(18);
+    p25_edge(18);                       /* the end twice: no second call */
+    run(1500);
+    CHECK_EQ(spk_n, 40);
+    CHECK_EQ(spk_codec, 3);
+    CHECK_EQ(spk_len, 18);
+    for (int i = 0; i < 40; i++)
+        ok &= is_frame(i, i);
+    CHECK(ok);
+    CHECK_EQ(ids[0], CALL_P25);
+    CHECK_EQ(ids[1], CALL_GROUP);
+    CHECK_EQ(ids[2] << 16 | ids[3] << 8 | ids[4], 4242);
+    CHECK_EQ(ids[5] << 16 | ids[6] << 8 | ids[7], 10200);
+    CHECK_EQ(ended_n, 1);
+    CHECK_EQ(hs_net_active(), 0);
+    CHECK_EQ(h_begin, 1);
+    CHECK_EQ(h_src, 4242);
+    CHECK_EQ(h_dst, 10200);
+    CHECK_EQ(h_frames, 40);
+    CHECK_EQ(h_end, 1);
+    hs_net_heard(&hl);
+    CHECK_EQ(hl.n, 1);
+    CHECK_EQ(hl.h[0].id, 4242);
+    CHECK_EQ(hl.h[0].dst, 10200);
+    CHECK_EQ(hl.h[0].mode, HSM_P25);
+    CHECK_EQ(hl.h[0].active, 0);
+
+    /* on the air: not played as well */
+    zero();
+    h_take = 1;
+    p25_part(0, 20, 4242, 10200, 0);
+    p25_edge(18);
+    run(1500);
+    CHECK_EQ(h_frames, 20);
+    CHECK_EQ(spk_n, 0);
+    h_take = 0;
+
+    /* joined in the middle: all its frames, with the name */
+    zero();
+    p25_part(6, 40, 555, 7, 0);
+    p25_edge(18);
+    run(1500);
+    CHECK_EQ(spk_n, 34);
+    CHECK(is_frame(0, 6));
+    CHECK_EQ(h_src, 555);
+
+    /* its end lost: over after the silence, and the next call is a new one */
+    zero();
+    p25_part(0, 18, 4242, 10200, 0);
+    run(3000);
+    CHECK_EQ(hs_net_active(), 0);
+    CHECK_EQ(ended_n, 1);
+    CHECK_EQ(h_end, 1);
+    p25_part(0, 18, 99, 10200, 0);
+    p25_edge(18);
+    run(1500);
+    CHECK_EQ(h_begin, 2);
+    CHECK_EQ(h_src, 99);
+    /* another talker with no end before him */
+    zero();
+    p25_part(0, 10, 4242, 10200, 0);
+    p25_part(0, 10, 4343, 10200, 0);
+    p25_edge(18);
+    run(1500);
+    CHECK_EQ(h_begin, 2);
+    CHECK_EQ(h_end, 2);
+    CHECK_EQ(h_src, 4343);
+
+    /* encrypted: shown as that, never played, never to the RF side */
+    zero();
+    p25_part(0, 40, 4242, 10200, 1);
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(spk_n, 0);
+    CHECK_EQ(h_begin, 0);
+    CHECK_EQ(h_end, 0);
+    CHECK_EQ(ids[1], CALL_GROUP | CALL_CRYPT);
+    CHECK_EQ(ended_n, 1);
+    /* found out only later (joined after the link control): it stops */
+    zero();
+    p25_part(3, 14, 4242, 10200, 0);
+    CHECK(h_begin == 1);
+    p25_part(14, 36, 4242, 10200, 1);
+    {
+        int n = spk_n;
+
+        CHECK(n <= 11);
+        CHECK_EQ(h_end, 1);
+        p25_part(36, 54, 4242, 10200, 1);
+        CHECK_EQ(spk_n, n);
+    }
+    p25_edge(18);
+    run(2500);
+    CHECK_EQ(h_begin, 1);
+    CHECK_EQ(h_end, 1);
+    CHECK_EQ(ended_n, 1);
+    CHECK_EQ(hs_net_active(), 0);
+
+    /* records not as described: who is talking still shown, nothing played */
+    zero();
+    for (int i = 0; i < 20; i++) {
+        uint8_t p[24] = { 0x66, 0x00, 0x12, 0x34 };
+
+        hs_net_datagram(p, 5 + i % 9, now);     /* 5..13 bytes: not a voice record */
+        run(20);
+    }
+    CHECK_EQ(hs_net_active(), 1);
+    p25_edge(18);
+    run(1500);
+    CHECK_EQ(spk_n, 0);
+    CHECK_EQ(h_begin, 0);
+    CHECK_EQ(ids[3] << 8 | ids[4], 0x1234);
+    CHECK_EQ(ended_n, 1);
+
+    /* junk of every length and first byte: no crash, never a stuck call */
+    {
+        uint32_t x = 99;
+        uint8_t p[HS_NET_PKT_MAX];
+
+        for (int k = 0; k < 20000; k++) {
+            int n = (int)((x = x * 1103515245u + 12345u) >> 16) % (HS_NET_PKT_MAX + 1);
+
+            for (int i = 0; i < n; i++)
+                p[i] = (uint8_t)((x = x * 1103515245u + 12345u) >> 16);
+            if (n && p[0] == 0xF0)
+                p[0] = 0x62;
+            if (n && k % 3)
+                p[0] = (uint8_t)(0x5E + k % 26);
+            hs_net_datagram(p, n, now);
+            run(5);
+        }
+        run(4000);
+        CHECK_EQ(hs_net_active(), 0);
+    }
+}
+
+static void nxdn_frame(int i, int end)
+{
+    uint8_t d[43] = { 'N', 'X', 'D', 'N', 'D', 0x01, 0x02, 0, 91, 1 };
+
+    for (int k = 10; k < 43; k++)
+        d[k] = (uint8_t)(i * 5 + k);
+    if (end)
+        d[9] |= 0x08;
+    hs_net_datagram(d, 43, now);
+    run(80);
+}
+
+static void t_nxdn(void)
+{
+    struct sbx_nxdn_layout l = { .frames = 4, .bits = 49, .first_bit = { 80, 136, 192, 248 } };
+    uint8_t d49[49], f9[9];
+
+    link(HSN_NXDN, 91);
+    /* where its voice is, is not known: shown, silent, never to RF */
+    CHECK_EQ(sbx_nxdn_voice_known(), 0);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_FROM_NET), -1);
+    zero();
+    for (int i = 0; i < 10; i++)
+        nxdn_frame(i, i == 9);
+    run(1500);
+    CHECK_EQ(spk_n, 0);
+    CHECK_EQ(h_begin, 0);
+    CHECK_EQ(ids[0], CALL_NXDN48);
+    CHECK_EQ(ids[3] << 8 | ids[4], 0x0102);
+    CHECK_EQ(ids[7], 91);
+    CHECK_EQ(ended_n, 1);
+    /* with a (made-up) layout the rest of the way is there */
+    CHECK_EQ(sbx_nxdn_set_layout(&l), 0);
+    CHECK_EQ(hs_net_init(), 0);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_FROM_NET), HSM_NXDN);
+    link(HSN_NXDN, 91);
+    zero();
+    for (int i = 0; i < 10; i++)
+        nxdn_frame(i, i == 9);
+    run(1500);
+    CHECK_EQ(spk_n, 40);
+    CHECK_EQ(spk_codec, 1);
+    CHECK_EQ(spk_len, 9);
+    CHECK_EQ(h_begin, 1);
+    CHECK_EQ(h_src, 0x0102);
+    for (int b = 0; b < 49; b++) {      /* the third frame of datagram 1: bytes 24.. */
+        int at = 192 + b;
+
+        d49[b] = (uint8_t)((1 * 5 + at / 8) & 0xFF) >> (7 - at % 8) & 1;
+    }
+    ambe_encode_frame(d49, f9);
+    CHECK_EQ(memcmp(spk[6], f9, 9), 0);
+    CHECK_EQ(sbx_nxdn_set_layout(0), 0);
+    CHECK_EQ(hs_net_init(), 0);
+    CHECK_EQ(hs_net_voice(HSN_NXDN, HS_FROM_NET), -1);
+}
+
+/* the other way: a P25 handheld's call through the tap's ring and the
+ * relay into reflector datagrams, read back by the library */
+static struct sbx_hsn_event got[64];
+static int got_len[64], got_n;
+static uint8_t got_first[64];
+static void collect(void *arg, const uint8_t *p, int n)
+{
+    (void)arg;
+    if (got_n >= 64)
+        return;
+    got_len[got_n] = n;
+    got_first[got_n] = p[0];
+    sbx_p25_on_packet(now, p, n, &got[got_n++]);
+}
+
+static struct hs_relay relay;
+static struct hs_rf_ring ring;
+
+static void rf_call(int mode, int codec, int frames, uint32_t src, uint32_t dst, int flags, const struct nt_tx_ctx *me)
+{
+    struct hs_cfg c = { .on = 1, .rf_modes = HSM_ALL, .net = HSN_P25, .relay = 1 };
+    struct hs_floor fl;
+    struct hs_rf_ev e;
+    uint8_t v[11], f[18];
+
+    got_n = 0;
+    hs_rf_ring_init(&ring);
+    hs_relay_init(&relay);
+    hs_floor_init(&fl, 3000);
+    hs_rf_put(&ring, HSE_BEGIN, mode, 0, 0, 0, 0);
+    hs_rf_put(&ring, HSE_IDS, flags, src, dst, 0, 0);
+    for (int i = 0; i < frames; i++) {
+        for (int k = 0; k < 11; k++)
+            v[k] = v_of(i, k);
+        hs_imbe_unpack(v, f);
+        if (i % 3 == 0)
+            f[2] ^= 0x10;               /* a bit error from the air: corrected */
+        hs_rf_put(&ring, HSE_FRAME, codec, 0, 0, f, codec == HSC_IMBE ? 18 : 9);
+    }
+    hs_rf_put(&ring, HSE_END, 0, 0, 0, 0, 0);
+    while (hs_rf_get(&ring, &e))
+        hs_relay_event(&relay, &e, &c, 1, &fl, now += 20, me, 1, collect, 0);
+}
+
+static void t_to_reflector(void)
+{
+    struct nt_tx_ctx me = { .net = HSN_P25, .call = "N0CALL", .src = 1234567, .dst = 10200 };
+    struct hs_cfg c = { .on = 1, .rf_modes = HSM_ALL, .net = HSN_P25, .relay = 1, .xcode = 1 };
+    int ok = 1;
+
+    link(HSN_P25, 0);
+    /* as it ships: not one packet, and the page says why */
+    rf_call(CALL_P25, HSC_IMBE, 20, 4242, 777, CALL_GROUP, &me);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(relay.why, HSW_NOT_PROVEN);
+    CHECK_EQ(hs_xtap_want(&c, 1), HS_XTAP_ON);  /* and nothing transcoded for it */
+    /* opened for a bench test */
+    hs_net_proven(HSN_P25, HS_TO_NET, 1);
+    CHECK_EQ(hs_xtap_want(&c, 1) & 0xFF, HSC_IMBE);
+    rf_call(CALL_P25, HSC_IMBE, 40, 4242, 777, CALL_GROUP, &me);
+    CHECK_EQ(got_n, 42);
+    CHECK_EQ(got_len[0], 10);           /* the start, 40 frames, the end */
+    CHECK_EQ(got_len[41], 1);
+    CHECK_EQ(got[41].end, 1);
+    for (int i = 0; i < 40; i++) {
+        const struct sbx_hsn_event *g = &got[1 + i];
+
+        ok &= g->slot == i % 18 && g->voice_n == 1 && g->end == 0;
+        for (int k = 0; k < 11; k++)
+            ok &= g->voice[0][k] == v_of(i, k);
+        ok &= g->source == (i % 18 == 4 ? 4242u : 0) && g->dest == (i % 18 == 3 ? 777u : 0);
+    }
+    CHECK(ok);
+    /* no IDs from the handheld: ours; a unit to unit call: not sent */
+    rf_call(CALL_P25, HSC_IMBE, 6, 0, 0, CALL_GROUP, &me);
+    CHECK_EQ(got[5].source, 1234567);
+    CHECK_EQ(got[4].dest, 10200);
+    rf_call(CALL_P25, HSC_IMBE, 6, 4242, 777, 0, &me);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(relay.why, HSW_NO_ID);
+    me.dst = 0;                         /* no talk group anywhere */
+    rf_call(CALL_P25, HSC_IMBE, 6, 4242, 0, CALL_GROUP, &me);
+    CHECK_EQ(relay.why, HSW_NO_ID);
+    /* another codec without XCODE: refused */
+    rf_call(CALL_DMR, HSC_AMBE2, 6, 4242, 777, CALL_GROUP, &me);
+    CHECK_EQ(got_n, 0);
+    CHECK_EQ(relay.why, HSW_CODEC);
+    hs_net_proven(HSN_P25, HS_TO_NET, 0);
+}
+
+/* a reflector's P25 call to a P25 handheld: hs_air.c gives the transmitter
+ * the 18-byte frame, only with the bench lock open */
+static int asks, keyed = -1;
+static void ask(int s, int src) { (void)s; (void)src; asks++; }
+static int keyed_src(void) { return keyed; }
+static int tx_enabled(void) { return 1; }
+
+static void t_to_air(void)
+{
+    static const struct hs_air_ops ops = { ask, keyed_src, tx_enabled };
+    static struct hs_air a;
+    struct hs_air_me me = { "N0CALL", 1, 438500000u, 60 };
+    struct hs_air_radio rd = { .mode = HSM_P25, .hz = 438500000u };
+    struct hs_air_call k = { "", "", 4242, 777, 0 };
+    struct hs_cfg c = { .on = 1, .rf_modes = HSM_ALL, .net = HSN_P25, .rf_tx = 1, .rf_tx_mode = HSM_P25 };
+    struct hs_floor fl;
+    uint8_t v[11], f[HS_AIR_FRAME + 2], want[18];
+
+    hs_air_init(&a);
+    hs_floor_init(&fl, 3000);
+    CHECK_EQ(hs_air_begin(&a, &c, &rd, &me, &fl, &k, &ops, now), HSA_ROUTE);
+    CHECK_EQ(a.route_why, HSW_TX_LOCKED);
+    CHECK_EQ(asks, 0);
+    c.tx_unlocked = 1;
+    CHECK_EQ(hs_air_begin(&a, &c, &rd, &me, &fl, &k, &ops, now), HSA_OK);
+    CHECK_EQ(asks, 1);
+    CHECK_EQ(a.codec, HSC_IMBE);
+    CHECK_EQ(a.feed.src_id, 4242);
+    for (int i = 0; i < 6; i++) {
+        for (int j = 0; j < 11; j++)
+            v[j] = v_of(i, j);
+        hs_air_frame(&a, v, &fl, now);
+    }
+    keyed = TXG_SRC_HOTSPOT;
+    hs_air_poll(&a, &c, &rd, &me, &fl, &ops, now);
+    for (int i = 0; i < 6; i++) {
+        memset(f, 0xEE, sizeof f);
+        CHECK_EQ(hs_air_take(&a, HSC_IMBE, f), 1);
+        for (int j = 0; j < 11; j++)
+            v[j] = v_of(i, j);
+        hs_imbe_unpack(v, want);
+        CHECK_EQ(memcmp(f, want, 18), 0);
+        CHECK_EQ(f[18], 0xEE);          /* no byte more */
+    }
+    CHECK_EQ(hs_air_take(&a, HSC_IMBE, f), 0);
+}
+
+int main(void)
+{
+    hs_net_hooks = &hooks;
+    CHECK_EQ(hs_net_init(), 0);
+    CHECK_EQ(hs_net_voice(HSN_P25, HS_FROM_NET), HSM_P25);
+    CHECK_EQ(hs_net_voice(HSN_P25, HS_TO_NET), -1);     /* not shown to be right */
+    t_p25();
+    t_nxdn();
+    t_to_reflector();
+    t_to_air();
+    return check_done("test_refl_net");
+}
+#endif

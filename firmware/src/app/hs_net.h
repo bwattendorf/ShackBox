@@ -4,7 +4,8 @@
  * (settings hsx_net) is one of them. Receive only in this firmware:
  * a call on the network is played (the jitter buffer, hs_frame.h, to the
  * vocoder as the radio's own receiver's frames: codec 1 AMBE+2 for DMR and
- * YSF, codec 4 Codec 2 for M17), shown on the call display and RX
+ * YSF, codec 4 Codec 2 for M17, codec 3 IMBE for a P25 reflector; an NXDN
+ * reflector's call only shown: where its voice is, is not published), shown on the call display and RX
  * HISTORY (call_rx_post), and kept in the heard list (hs_core.h) the
  * hotspot page and the CLOCK page's map show. Sent: the login and
  * keep-alives only. Nothing here keys the transmitter.
@@ -69,7 +70,8 @@ void hs_net_where(char *out, int size);
 
 /* The hotspot's network -> RF path (hotspot.c, hs_air.h): told of each
  * network call (its caller's call or IDs; @priv a private DMR call), each
- * frame as it falls due (9 bytes; Codec 2 8 and the play byte) and its
+ * frame as it falls due (9 bytes; Codec 2 8 and the play byte; P25's IMBE
+ * 11, hs_refl.h; only a call with a voice is told of at all) and its
  * end. frame() returns 1 when the frame went to the air (then not played
  * on the speaker). The hotspot task's own: set once. */
 struct hs_net_hooks {

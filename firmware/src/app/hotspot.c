@@ -1059,6 +1059,22 @@ int cmd_hotspot(int argc, char **argv)
         say("hotspot RF TX %s\n", hotspot_tx_unlocked() ? "UNLOCKED (until restart)" : "locked");
         return CMD_OK;
     }
+    if (argc >= 1 && same_text(argv[0], "p25send")) {
+        /* a handheld's call to a P25 reflector: not shown to be right on a
+           real one yet (hs_core.h hs_net_voice), so only for a bench test,
+           never saved. Keys nothing: packets to the network */
+        int on = argc >= 2 && same_text(argv[1], "on");
+
+        if (on && !remote_local()) {
+            say("hotspot p25send: refused (the USB console only)\n");
+            return CMD_OK;
+        }
+        if (argc >= 2)
+            hs_net_proven(HSN_P25, HS_TO_NET, on);
+        say("RF -> P25 reflector: %s\n", hs_net_voice(HSN_P25, HS_TO_NET) < 0 ? "off (not proven)" :
+            "ON for a test, NOT PROVEN (until restart)");
+        return CMD_OK;
+    }
     hotspot_status(&s);
     udp_peer_info(&u);
     if (!s.started) {

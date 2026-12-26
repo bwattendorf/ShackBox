@@ -3,6 +3,7 @@
 #include "tx_guard.h"
 #include "hotspot_tx.h"
 #include "hs_core.h"
+#include "hs_refl.h"
 #include "hs_air.h"
 
 /* the switch at power-on (hotspot_tx.h), then "hotspot lock|unlock": never saved */
@@ -140,7 +141,7 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     if (rd->other_tx)
         return refuse(a, HSA_BUSY);
     if (r.how == HSR_TRANSCODE) {       /* the transcoder's memory taken here, before any ask */
-        int from = hs_codec_of(hs_net_mode(cfg->net)), to = hs_codec_of(r.to_mode);
+        int from = hs_codec_of(hs_net_voice(cfg->net, HS_FROM_NET)), to = hs_codec_of(r.to_mode);
         uint16_t pair = (uint16_t)(from << 8 | to);
 
         /* the last call's still held (the voc task was inside its last
@@ -176,7 +177,7 @@ int hs_air_begin(struct hs_air *a, const struct hs_cfg *cfg, const struct hs_air
     a->feed.priv = c->priv == 1;
     a->feed.cc = me->cc <= 15 ? me->cc : 1;
     a->codec = (uint8_t)hs_codec_of(r.to_mode);
-    a->net_codec = (uint8_t)hs_codec_of(hs_net_mode(cfg->net));
+    a->net_codec = (uint8_t)hs_codec_of(hs_net_voice(cfg->net, HS_FROM_NET));
     a->xc_on = r.how == HSR_TRANSCODE;
     a->xc_why = 0;
     a->xc_done = 0;
@@ -204,7 +205,7 @@ void hs_air_frame(struct hs_air *a, const uint8_t *f, struct hs_floor *fl, uint3
         a->dropped++;
         return;
     }
-    memcpy(a->ring[a->wr % HS_AIR_RING], f, HS_AIR_NET_FRAME);
+    memcpy(a->ring[a->wr % HS_AIR_RING], f, a->net_codec == HSC_IMBE ? HS_AIR_NET_FRAME : HS_AIR_NET_9);
     __asm__ volatile("" ::: "memory");  /* the frame before the index */
     a->wr++;
     a->frames++;
@@ -215,11 +216,29 @@ void hs_air_end(struct hs_air *a)
     a->net_ended = 1;
 }
 
+/* the ring's next frame into @f (HS_AIR_FRAME bytes) as the radio's codec
+ * takes it: its bytes (the voc task; the ring is not empty) */
+static int ring_get(struct hs_air *a, uint8_t *f)
+{
+    const uint8_t *r = a->ring[a->rd % HS_AIR_RING];
+    int n = HS_AIR_NET_9;
+
+    if (a->net_codec == HSC_IMBE) {
+        hs_imbe_unpack(r, f);           /* its error correction put back */
+        n = HS_AIR_FRAME;
+    } else {
+        memcpy(f, r, HS_AIR_NET_9);
+    }
+    __asm__ volatile("" ::: "memory");
+    a->rd++;
+    return n;
+}
+
 /* a transcoded call's next frame (the voc task) */
 static int take_xc(struct hs_air *a, uint8_t *f)
 {
-    uint8_t in[HS_AIR_NET_FRAME];
-    int r;
+    uint8_t in[HS_AIR_FRAME];
+    int r, n;
 
     if (a->xc_why || !a->xc)
         return 0;                       /* stopped: hs_air_poll lets go */
@@ -234,10 +253,8 @@ static int take_xc(struct hs_air *a, uint8_t *f)
         a->underruns++;
         return 0;
     }
-    memcpy(in, a->ring[a->rd % HS_AIR_RING], sizeof in);
-    __asm__ volatile("" ::: "memory");
-    a->rd++;
-    r = a->xc(a, in, (int)sizeof in, f);
+    n = ring_get(a, in);
+    r = a->xc(a, in, n, f);
     if (r < 0) {
         a->xc_why = (uint8_t)(-r == HSA_XC_MEM ? HSA_XC_MEM : HSA_XC_SLOW);
         return 0;
@@ -251,9 +268,7 @@ static int take_plain(struct hs_air *a, uint8_t *f)
         a->underruns++;
         return 0;
     }
-    memcpy(f, a->ring[a->rd % HS_AIR_RING], HS_AIR_NET_FRAME);
-    __asm__ volatile("" ::: "memory");
-    a->rd++;
+    ring_get(a, f);
     return 1;
 }
 

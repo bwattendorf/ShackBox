@@ -100,17 +100,27 @@ M17 transmitters.)
 
 ## Not done, and why
 
-- P25 and NXDN networks: no published description of the frames inside
-  the reflectors' packets was found (Vexillum's references give the link
-  packets and say the voice payload is opaque; TIA-102.BAHA, P25's DFSI,
-  is not freely published). The GPL sources that define them may not be
-  read. NXDN and P25 handhelds still work on the RF side; NXDN reaches DMR
-  and YSF networks by reframing.
+- **NXDN networks have no sound**, either way: no published description of
+  where the voice is in the reflector's 43-byte packet was found
+  (Vexillum's reference calls it opaque), and the GPL sources that define
+  it may not be read. The parser, the player and the tests are there; one
+  line is missing, `LAYOUT` in `crates/hsnet/src/nxdn.rs`, and
+  `tools/dv_capture.py` finds it from a recording (docs/HS_NETWORKS.md).
+  NXDN handhelds still work on the RF side and reach DMR and YSF networks
+  by reframing.
+- **Sending to a P25 network** is built but closed (`SEND_PROVEN` false in
+  `crates/hsnet/src/p25.rs`; the screen says "not proven on this network
+  yet"). The voice records are published (docs/PROVENANCE.md) and P25
+  receives with sound, but nothing says what bytes 1 to 9 of records 62 and
+  6B, the tails of 63 and 6C and the headers mean. For a test with an echo
+  reflector of one's own, `hotspot p25send on` at the USB console opens it
+  until power-off or `hotspot p25send off`. It sends network packets only
+  and keys nothing.
 - D-STAR DPlus (REF) and DCS: no published description found; DExtra
   stays the D-STAR network.
 - YSF's FCS rooms: no published description found.
-- P25 has no network, so a P25 handheld reaches the others only through
-  XCODE (below).
+- P25's network takes no calls yet, so a P25 handheld reaches the others
+  only through XCODE (below).
 
 ## Transcoding (XCODE, `app/hs_xcode.c`)
 

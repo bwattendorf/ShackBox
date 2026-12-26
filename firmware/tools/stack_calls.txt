@@ -106,18 +106,16 @@ bbs_cmd.c:find: %store
 
 # ------------------------------------------------------------ the hotspot
 hotspot_task: voc_cmd.c:frame_in                # an echoed frame (call_rx_frame)
-hs_net.c:call_begin: %net_hooks
+hs_net.c:sound_on: %net_hooks
+hs_net.c:refl_in: %net_hooks
 hs_net.c:call_end: %net_hooks
 hs_net_play: %net_hooks voc_cmd.c:frame_in
 hs_air_begin: %air_ops xc_take
 hs_air_init: %air_ops vPortFree
 hs_air_poll: %air_ops
 xc_give_back: vPortFree
-nt_tx.c:dmrd: count_send                        # nt.c gives it, and nt_send to it
-nt_tx.c:dsvt_voice: count_send
-nt_tx.c:m17_packet: count_send
-nt_tx_frame: count_send
-nt_tx.c:ysfd: count_send
+nt_tx.c:out: count_send                         # nt.c gives it, and nt_send to it
+nt_tx.c:p25_packet: sbx_p25_build count_send    # hs_net_init sets nt_tx_p25_build
 count_send: nt_send
 udp_peer_poll: rx_in
 

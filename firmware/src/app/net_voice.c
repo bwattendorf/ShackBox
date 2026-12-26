@@ -46,7 +46,7 @@ int nv_net_hs(int net)
 
 int nv_net_has_sound(int net)
 {
-    return nv_net_hs(net) >= 0 && net != NV_P25 && net != NV_NXDN;
+    return nv_net_hs(net) >= 0 && net != NV_NXDN;      /* (hs_core.h hs_net_voice) */
 }
 
 int nv_net_needs_dmr_id(int net)
