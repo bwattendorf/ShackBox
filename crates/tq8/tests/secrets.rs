@@ -85,3 +85,24 @@ fn artifacts_do_not_leak_secrets() {
     assert_eq!(format!("{phrase:?}"), "***");
     assert_eq!(format!("{phrase}"), "***");
 }
+
+/// A scratch that held an opened key is zeros when it is given up, whatever
+/// the caller forgot: the C interface keeps it on the heap.
+#[test]
+fn a_dropped_scratch_is_zeros() {
+    use core::mem::{size_of, MaybeUninit};
+    let mut place = MaybeUninit::<Scratch>::uninit();
+    let at = place.as_mut_ptr();
+    // SAFETY: a place of our own, written, used and dropped once; its bytes
+    // are read after the drop (arrays of u8 and two usize, no padding).
+    let left = unsafe {
+        at.write(Scratch::new());
+        assert!(p12::open(P12, PASS, &mut *at).is_ok());
+        let held = core::slice::from_raw_parts(at as *const u8, size_of::<Scratch>());
+        assert!(held.iter().filter(|&&b| b != 0).count() > 1000);
+        core::ptr::drop_in_place(at);
+        let held = core::slice::from_raw_parts(at as *const u8, size_of::<Scratch>());
+        held.iter().filter(|&&b| b != 0).count()
+    };
+    assert_eq!(left, 0);
+}

@@ -206,3 +206,23 @@ fn random_corruptions_never_panic() {
         }
     }
 }
+
+/// A round count that would take hours is refused at once, before any sums.
+#[test]
+fn a_huge_round_count_is_refused() {
+    // the MAC's count is the file's last INTEGER: 2,048, made 0x7fffffff
+    let mut f = SHA256_P12.to_vec();
+    assert_eq!(f.split_off(f.len() - 4), [0x02, 0x02, 0x08, 0x00]);
+    let end = f.len() + 4;
+    let mac = (0..f.len())
+        .rev()
+        .find(|&i| f[i] == 0x30 && i + 2 + f[i + 1] as usize == end)
+        .expect("macData");
+    f[mac + 1] += 2;
+    assert_eq!(f[..2], [0x30, 0x82]);
+    let len = u16::from_be_bytes([f[2], f[3]]) + 2;
+    f[2..4].copy_from_slice(&len.to_be_bytes());
+    f.extend_from_slice(&[0x02, 0x04, 0x7f, 0xff, 0xff, 0xff]);
+    let mut s = Scratch::new();
+    assert!(matches!(p12::open(&f, PASS, &mut s), Err(Error::BadDer)));
+}
