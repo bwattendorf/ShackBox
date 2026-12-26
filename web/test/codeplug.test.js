@@ -187,6 +187,36 @@ t('Icom repeater list export as Rust', () => {
   assert.ok(whys.every((w) => w >= 40), 'Icom round trip refused a row: ' + whys.join(','));
 });
 
+t('Icom memory CSV export as Rust', () => {
+  const book = new cp.Book();
+  cp.load(ownFiles(), book, opts, () => {});
+  const csv = cp.icomMemWrite(book);
+  sameText('own.icommem.csv', csv, golden('own.icommem.csv'));
+  // round trip: re-import through our own importer refuses nothing
+  const b2 = new cp.Book();
+  const whys = [];
+  const sink = new cp.Sink((p) => whys.push(p.why));
+  cp.icomMem(csv, b2, opts, sink);
+  b2.finish(sink);
+  assert.ok(whys.every((w) => w >= 40), 'Icom memory round trip refused a row: ' + whys.join(','));
+});
+
+t('Yaesu FTM-6000 ADMS export as Rust', () => {
+  const book = new cp.Book();
+  cp.load(ownFiles(), book, opts, () => {});
+  const csv = cp.admsWrite(book);
+  sameText('own.adms.csv', csv, golden('own.adms.csv'));
+  // no Yaesu importer: check the documented shape (19 fields a line, last 0)
+  const lines = csv.split('\r\n').filter((l) => l.length);
+  assert.ok(lines.length > 0, 'ADMS export has lines');
+  lines.forEach((l, i) => {
+    const fields = l.split(',');
+    assert.strictEqual(fields.length, 19, 'line ' + i + ' has 19 fields: ' + l);
+    assert.strictEqual(fields[0], String(i + 1), 'channel numbered from 1');
+    assert.strictEqual(fields[18], '0', 'line ' + i + ' ends in zero');
+  });
+});
+
 t('export report as Rust', () => {
   const book = new cp.Book();
   cp.load(ownFiles(), book, opts, () => {});
