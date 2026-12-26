@@ -28,6 +28,11 @@ struct log_row {
     uint8_t conf;       /* confirmations: 1 card, 2 LoTW, 4 eQSL */
 };
 
+#include "shackbox_logj.h"
+
+/* Fill @out from a parsed entry. 1 if it has a call (a contact), 0 if not. */
+int log_row_from_entry(const struct sbx_logj_entry *e, struct log_row *out);
+
 /* Fill @out from one ADIF record @rec[0..n). 1 if it has a call (a contact),
  * 0 if not (a deletion record or junk: the caller skips it). */
 int log_row_parse(const uint8_t *rec, uint32_t n, struct log_row *out);
@@ -48,9 +53,13 @@ struct log_win {
 void log_win_reset(struct log_win *w, struct log_row *rows, uint32_t want,
                    uint32_t lo, uint32_t hi);
 
+/* Count @row and, if its file-order number is in [lo, hi), keep it. The
+ * caller has already decided @row belongs (parsed, and passed any filter). */
+void log_win_put(struct log_win *w, const struct log_row *row);
+
 /* A qso_resolve emit callback (void (*)(const uint8_t *, uint32_t, void *)):
- * @user is a struct log_win. Counts the record and, if its file-order number
- * is in [lo, hi), parses it into the next row. */
+ * @user is a struct log_win. Parses the record and, if it is a contact,
+ * counts and windows it (browse, no filter). */
 void log_win_emit(const uint8_t *rec, uint32_t n, void *user);
 
 #endif

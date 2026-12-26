@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 #include "log_browse.h"
+#include "log_search.h"
 
 #define LOG_VIS 10                      /* contacts shown at once */
 
@@ -36,5 +37,11 @@ void log_leaving(void);
 void log_snap_get(struct log_snap *s);  /* copy the snapshot (any task) */
 void log_scroll(int rows);              /* move the view by @rows (+ older, - newer) */
 void log_rescan(void);                  /* read the log again */
+
+/* search: set (or clear, @f NULL) the filter and re-list; the page shows only
+ * matching contacts. The id table is re-used, so no extra scan of the card. */
+void log_search_set(const struct log_filter *f);
+void log_filter_get(struct log_filter *f);      /* the current filter */
+int log_filter_on(void);                        /* 1 when a search is active */
 
 #endif
