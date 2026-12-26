@@ -35,5 +35,33 @@ else:
         check('qso: call="K1ABC"' in out, "the call is not on the card")
         check(out.count('qso: open="0"') == 1, "the card did not close")
         check((pathlib.Path(d) / "qso_entry.png").exists(), "no picture")
+        # the main screen's LOG key: FUNCTION > LOG opens the card from the radio
+        r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_funckey.txt")], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        out = r.stdout + r.stderr
+        check(r.returncode == 0, "FUNCTION > LOG: the simulator ended with %d" % r.returncode)
+        check('qso: open="1"' in out, "FUNCTION > LOG did not open the card:\n" + out[-800:])
+        check('mode="FM"' in out, "FUNCTION > LOG: the card is not the radio's mode")
+        check((pathlib.Path(d) / "qso_funckey.png").exists(), "no FUNCTION > LOG picture")
+        # the RX HISTORY LOG key: a received call into the card
+        r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_history.txt")], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        out = r.stdout + r.stderr
+        check(r.returncode == 0, "RX HISTORY LOG: the simulator ended with %d" % r.returncode)
+        check('qso: open="1"' in out, "RX HISTORY LOG did not open the card:\n" + out[-800:])
+        check('qso: call="K1ABC"' in out, "RX HISTORY LOG: the call is not on the card")
+        check('submode="DSTAR"' in out, "RX HISTORY LOG: the DV kind is not the submode")
+        check((pathlib.Path(d) / "qso_history.png").exists(), "no RX HISTORY LOG picture")
+        # the FT8 LOG at 73: a finished contact offered on the card, mode FT8
+        r = subprocess.run([str(SIM), "-v", "-o", d, str(REPO / "sim/scripts/qso_ft8.txt")], cwd=REPO,
+                           capture_output=True, text=True, timeout=120)
+        out = r.stdout + r.stderr
+        check(r.returncode == 0, "FT8 LOG: the simulator ended with %d" % r.returncode)
+        check('qso: open="1"' in out, "FT8 LOG did not open the card:\n" + out[-800:])
+        check('qso: call="K1ABC"' in out, "FT8 LOG: the call is not on the card")
+        check('mode="FT8"' in out, "FT8 LOG: the ADIF mode is not FT8")
+        check('rst="-06/+02"' in out, "FT8 LOG: the reports are not from the contact")
+        check('grid="FN31"' in out, "FT8 LOG: the grid is not from the contact")
+        check((pathlib.Path(d) / "qso_ft8.png").exists(), "no FT8 LOG picture")
 print("test_sim_qso: %d checks, %d failed" % (checks, failed))
 sys.exit(1 if failed else 0)

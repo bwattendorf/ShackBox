@@ -1,0 +1,12 @@
+# the FT8 LOG at 73 (ft8_ui.c): a finished FT8 contact offered on the entry
+# card (SET > Function "log FT8 without asking" OFF, the default), filled
+# with the call, grid, both reports and the slot's frequency.
+radio 14074000 USB
+wait 400
+ui open FT8
+wait 800
+ft8done
+wait 600
+qso page
+shot qso_ft8.png
+qso close

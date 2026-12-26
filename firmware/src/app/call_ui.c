@@ -33,6 +33,7 @@
 #include "theme.h"
 #include "lang.h"
 #include "radio.h"
+#include "qso_entry.h"
 #ifdef SBX_FREEDV
 #include "../modes/fdv.h"
 #endif
@@ -618,6 +619,23 @@ static void page_close(void)
     pg.root = 0;
 }
 
+/* the one-touch entry card (qso_entry.c) for the row chosen: its call, the
+ * frequency and mode it was heard on, the DV kind as the submode; keys
+ * nothing. The GUI task's (the history page is). */
+static void log_sel(void)
+{
+    struct call_entry e;
+    struct qso_draft d;
+
+    if (!call_log_get(pg.sel, &e))
+        return;
+    qso_draft_init(&d);
+    d.hz = e.hz;
+    d.mode = radio_of(e.mode);
+    lv_snprintf(d.call, sizeof d.call, "%s", e.text[CALL_T_SRC]);
+    qso_offer(&d);
+}
+
 static void page_build(int detail);
 
 /* Going to another page waits for the next update: a touch's handler must
@@ -650,7 +668,11 @@ static void on_key(int i)
         stn_pick_open(pick_sel, 0);
         return;
     }
-    if (pg.detail) {                    /* <  >  ...  STATION  BACK */
+    if (i == 2 && call_log_count()) {   /* LOG: the chosen call into the one-touch entry card */
+        log_sel();
+        return;
+    }
+    if (pg.detail) {                    /* <  >  LOG  ...  STATION  BACK */
         if (i == 0)
             list_move(-1);
         else if (i == 1)
@@ -659,13 +681,9 @@ static void on_key(int i)
             go(W_LIST);
         return;
     }
-    switch (i) {                        /* up  down  DETAIL  CLEAR  STATION  BACK */
+    switch (i) {                        /* up  down  LOG  CLEAR  STATION  BACK */
     case 0: list_move(-1); break;
     case 1: list_move(1); break;
-    case 2:
-        if (call_log_count())
-            go(W_DETAIL);
-        break;
     case 3:
         if (pg.clear_at && xTaskGetTickCount() - pg.clear_at < pdMS_TO_TICKS(CLEAR_MS)) {
             call_log_clear();
@@ -763,7 +781,7 @@ static void page_build(int detail)
         ui_softkeys_set(pg.keys, 1, "\xE2\x96\xBC", 0, false);    /* down */
         ui_softkeys_font(pg.keys, 0, &ui_font_bold_28);
         ui_softkeys_font(pg.keys, 1, &ui_font_bold_28);
-        ui_softkeys_set(pg.keys, 2, tr(STR_CALL_DETAIL), 0, false);
+        ui_softkeys_set(pg.keys, 2, tr(STR_QSO_LOG), 0, false);  /* the row double-tapped still opens DETAIL */
         ui_softkeys_set(pg.keys, 3, tr(STR_CALL_CLEAR), 0, false);
         ui_softkeys_set(pg.keys, 4, tr(STR_STN_INFO_KEY), 0, false);
         ui_softkeys_return(pg.keys, 5);       /* BACK */
@@ -788,10 +806,9 @@ static void page_build(int detail)
         ui_softkeys_font(pg.keys, 0, &ui_font_bold_28);
         ui_softkeys_font(pg.keys, 1, &ui_font_bold_28);
         ui_softkeys_set(pg.keys, 4, tr(STR_STN_INFO_KEY), 0, false);
-        for (int i = 2; i < 4; i++) {
-            ui_softkeys_set(pg.keys, i, "", 0, false);
-            ui_softkeys_enable(pg.keys, i, false);
-        }
+        ui_softkeys_set(pg.keys, 2, tr(STR_QSO_LOG), 0, false);  /* this call into the entry card */
+        ui_softkeys_set(pg.keys, 3, "", 0, false);
+        ui_softkeys_enable(pg.keys, 3, false);
         ui_softkeys_return(pg.keys, 5);       /* BACK */
     }
 }

@@ -15,6 +15,9 @@
 #include "page_mem.h"
 #include "popup.h"
 #include "qso_log.h"
+#include "qso_entry.h"
+#include "qso_time.h"
+#include "shackbox_ft8q.h"
 #include "radio.h"
 #include "radio_ui.h"
 #include "settings.h"
@@ -770,6 +773,48 @@ static void slot_bar(void)
     set_if(f.sb_info, f.info_shown, t);
 }
 
+/* the ADIF mode for the page's mode (ft8_rx_mode): FT8, FT4 or JT65 */
+static const char *ft8_adif_mode(int m)
+{
+    return m == FT8_M_FT4 ? "FT4" : m == FT8_M_JT65 ? "JT65" : "FT8";
+}
+
+/* A finished FT8/FT4 contact (the sequencer reached 73): offer it on the
+ * one-touch entry card, or, when SET > Function "log FT8 without asking" is
+ * on, log it at once. Keys nothing. The GUI task's (ft8_ui_update). */
+static void ft8_log_done_poll(void)
+{
+    struct settings s;
+    uint32_t date = 0, time = 0, freq;
+    char src = 'M';
+
+    if (!sbx_ft8q_done_waiting() || qso_entry_is_open())
+        return;                         /* nothing finished, or the card is still up */
+    freq = tuned_hz() + (uint32_t)ft8_tx_offset();
+    qso_time_now(&date, &time, &src);
+    settings_get(&s);
+    if (s.ft8_log_ask) {                /* "without asking": straight to the log */
+        sbx_ft8q_log_done(date, time, freq);    /* kept pending if the log is busy */
+        return;
+    }
+    {                                   /* ask: the card, filled from the contact */
+        struct qso_draft d;
+        char call[16], grid[8], sent[8], rcvd[8];
+
+        if (!sbx_ft8q_result(call, sizeof call, grid, sizeof grid, sent, rcvd))
+            return;
+        qso_draft_init(&d);
+        d.hz = freq;
+        lv_snprintf(d.adif_mode, sizeof d.adif_mode, "%s", ft8_adif_mode(ft8_rx_mode()));
+        lv_snprintf(d.call, sizeof d.call, "%s", call);
+        lv_snprintf(d.grid, sizeof d.grid, "%s", grid);
+        lv_snprintf(d.rst_sent, sizeof d.rst_sent, "%s", sent);
+        lv_snprintf(d.rst_rcvd, sizeof d.rst_rcvd, "%s", rcvd);
+        qso_offer(&d);
+        sbx_ft8q_done_drop();           /* the card has it now: not offered again */
+    }
+}
+
 void ft8_ui_update(void)
 {
     char t[64], me[FT8_CALL_MAX + 1], grid[8];
@@ -780,6 +825,7 @@ void ft8_ui_update(void)
     if (!f.root)
         return;
     ft8_tx_poll();                      /* keys at our slot's start */
+    ft8_log_done_poll();                /* a finished contact to the log or the card */
     if (tuned_hz() != f.hz_shown) {
         uint32_t hz = f.hz_shown = tuned_hz();
 

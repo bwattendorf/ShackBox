@@ -122,6 +122,43 @@ static void test_to_entry(void)
     CHECK_EQ(e.tsrc, 'H');
 }
 
+/* adif_mode: a data mode (FT8) the radio has no RADIO_* for overrides the
+ * radio mode's ADIF mode on the card and in the record; empty falls back */
+static void test_adif_mode(void)
+{
+    struct qso_draft d;
+    struct sbx_logj_entry e;
+    const char *m, *s;
+
+    memset(&d, 0, sizeof d);
+    d.mode = RADIO_USB;
+    qso_draft_mode(&d, &m, &s);         /* empty: the radio mode */
+    CHECK_STR(m, "SSB");
+    CHECK_STR(s, "USB");
+
+    memcpy(d.adif_mode, "FT8", 4);      /* set: used in place of the radio mode */
+    qso_draft_mode(&d, &m, &s);
+    CHECK_STR(m, "FT8");
+    CHECK_STR(s, "");
+
+    memcpy(d.call, "K1ABC", 6);
+    memcpy(d.rst_sent, "-06", 4);
+    memcpy(d.rst_rcvd, "+02", 4);
+    memcpy(d.grid, "FN31", 5);
+    qso_draft_to_entry(&d, 20261102, 182500, 'G', 0, &e);
+    CHECK_STR(e.mode, "FT8");           /* not SSB/USB */
+    CHECK(e.submode == 0);
+    CHECK_STR(e.rst_sent, "-06");
+    CHECK_STR(e.rst_rcvd, "+02");
+    CHECK_STR(e.grid, "FN31");
+
+    memcpy(d.adif_mode, "MFSK", 5);     /* a submode carried too */
+    memcpy(d.adif_submode, "FT4", 4);
+    qso_draft_mode(&d, &m, &s);
+    CHECK_STR(m, "MFSK");
+    CHECK_STR(s, "FT4");
+}
+
 static void test_path_from_flags(void)
 {
     CHECK_EQ(qso_path_from_flags(0, 0, 0), QSO_PATH_DIRECT);
@@ -180,6 +217,7 @@ int main(void)
     test_path_prop();
     test_defaults();
     test_to_entry();
+    test_adif_mode();
     test_path_from_flags();
     test_band_class();
     test_dupe();

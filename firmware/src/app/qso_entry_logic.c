@@ -66,13 +66,23 @@ static const char *orn(const char *s)
     return s && s[0] ? s : 0;
 }
 
+void qso_draft_mode(const struct qso_draft *d, const char **mode, const char **submode)
+{
+    if (d->adif_mode[0]) {
+        *mode = d->adif_mode;
+        *submode = d->adif_submode;
+        return;
+    }
+    qso_mode_adif(d->mode, mode, submode);
+}
+
 void qso_draft_to_entry(const struct qso_draft *d, uint32_t date, uint32_t time, char tsrc,
                         const char *station, struct sbx_logj_entry *e)
 {
     const char *mode, *submode;
 
     memset(e, 0, sizeof *e);
-    qso_mode_adif(d->mode, &mode, &submode);
+    qso_draft_mode(d, &mode, &submode);
     e->call = orn(d->call);
     e->date = date;
     e->time = time;

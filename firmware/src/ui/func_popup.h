@@ -6,7 +6,7 @@
  *   [ COMP   ]
  *   [ ON 5   ]                                 [return]
  *
- * four tiles a row, the popup as tall as its rows (one or two)
+ * four tiles a row, the popup as tall as its rows (one to three)
  * at the bottom of the screen, over the scope, so the frequency stays in
  * sight.
  *
@@ -20,7 +20,7 @@
 #include <stdbool.h>
 #include "lvgl.h"
 
-#define UI_FUNC_MAX 8                   /* two rows of four */
+#define UI_FUNC_MAX 12                  /* up to three rows of four */
 
 struct ui_func_item {
     const char *name;                   /* "P.AMP" */
