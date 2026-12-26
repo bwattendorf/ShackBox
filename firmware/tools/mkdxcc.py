@@ -42,8 +42,8 @@ NONE = ["4U"]                                           # the UN's: each station
 # are by call): no zone, but for the call areas that lie in one (the WAZ map).
 # European Russia and Italy have their exceptions in the file.
 MANY = {291, 1, 150, 15, 318, 13}
-AREA = {"VO1": 5, "VO2": 2, "VY0": 2, "VY1": 1, "VY2": 5}
-for _p in ("VA", "VE"):                                 # VE2 is in 2 and 5
+AREA = {"VO1": 5, "VO2": 2, "VY0": 0, "VY1": 1, "VY2": 5}
+for _p in ("VA", "VE"):                                 # VE2 is in 2 and 5, VY0 in 1 and 2
     AREA.update({_p + d: z for d, z in zip("13456789", (5, 4, 4, 4, 4, 3, 1, 5))})
 AREA.update({"VK" + d: 29 if d in "68" else 30 for d in "12345678"})
 LIKELY, US = 0x10, 0x20

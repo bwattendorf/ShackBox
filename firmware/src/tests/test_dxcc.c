@@ -55,6 +55,7 @@ int main(void)
         { "UA9ABC/3", 0, "54 likely 16 EU" },
         { "VE3ABC/7", 0, "1 sure 3 NA" }, { "VE3ABC", 0, "1 sure 4 NA" },
         { "VE2ABC", 0, "1 sure 0 NA" }, { "VO2AB", 0, "1 sure 2 NA" },  /* Quebec is in two zones */
+        { "VY0ABC", 0, "1 sure 0 NA" }, { "VE8ABC", 0, "1 sure 1 NA" }, /* Nunavut too: 1 west of 102 W, 2 east */
         { "VK2ABC", 0, "150 sure 30 OC" }, { "BY1ABC", 0, "318 sure 0 AS" },
         { "VE0ABC", 0, "1 likely 0 NA" },               /* a ship's */
         /* series divided by the call only, or with stations elsewhere */
