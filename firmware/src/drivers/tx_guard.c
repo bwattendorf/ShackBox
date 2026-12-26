@@ -1523,6 +1523,36 @@ int tx_guard_may_key(int src, uint32_t hz, int mode, int digital)
     return why;
 }
 
+/* the same questions in the same order as above for TXG_SRC_MIC
+ * (tests/test_tx_guard.c ptt_mark holds the two together) */
+int tx_guard_ptt_why(uint32_t hz, int mode, int digital, uint32_t id)
+{
+    uint32_t was;
+    int chan, why;
+
+    taskENTER_CRITICAL();
+    was = cp.id;
+    cp.id = id;                         /* for this one question: the radio task's own is put back */
+    chan = tx_guard_cp_why(hz, mode, digital);
+    cp.id = was;
+    taskEXIT_CRITICAL();
+    why = !tx_enabled ? TXG_TX_OFF
+        : hold != TXG_HOLD_NONE ? TXG_REGION
+        : test_fpga && !test_fpga_ok ? TXG_TEST_FPGA
+        : tx_guard_rx_only_mode(mode) ? TXG_RX_ONLY
+        : digital && tx_guard_dsb_mode(mode) ? TXG_DSB_DATA
+        : rx_page ? TXG_RX_PAGE
+        : chan != TXG_OK ? chan
+        : mode == RADIO_FDV && tx_guard_fdv_locked() ? TXG_LOCKED
+        : ptt_lock ? TXG_PTT_LOCK
+        : tx_guard_latched();
+    if (why == TXG_OK)
+        why = tx_guard_freq(hz, mode, digital);
+    if (why == TXG_OK && bcl_on && bcl_busy && (mode == RADIO_FM || RADIO_MODE_DV(mode)))
+        why = TXG_BUSY;
+    return why == TXG_OK ? cp_rule(mode) : why;
+}
+
 int tx_guard_keyed_src(void)
 {
     return st.keyed ? au.keyed_src : -1;

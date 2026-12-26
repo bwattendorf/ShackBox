@@ -1700,8 +1700,9 @@ def main():
     # the transmit rule: after every other check, only a yes into a no; not
     # looked at while keyed (radio.c cuts by tx_guard_cp_why alone)
     ok(re.search(r"why = TXG_BUSY;\s*if\s*\(why == TXG_OK\)\s*why = cp_rule\(mode\);\s*if\s*\(why != TXG_OK\)", mk) is not None
-       and len(re.findall(r"\bcp_rule\(", guard)) == 2,
-       "tx_guard_may_key(): the channel's transmit rule last, asked only of a yes, and nowhere else")
+       and len(re.findall(r"\bcp_rule\(", guard)) == 3 and re.search(
+           r"why = TXG_BUSY;\s*return why == TXG_OK \? cp_rule\(mode\) : why;\s*\}?$", body(guard, "tx_guard_ptt_why").strip()) is not None,
+       "tx_guard_may_key(): the channel's transmit rule last, asked only of a yes, and nowhere else (but the TX mark, the same)")
     cr = body(guard, "cp_rule")
     ok(re.search(r"if\s*\(!tx_guard_cp_at\(cp\.dial, &c\) \|\| c\.rule == TXG_CP_ALWAYS\)\s*return TXG_OK;", cr) is not None
        and re.search(r"case TXG_AIR_FREE: return TXG_OK;\s*case TXG_AIR_BUSY: return cc \? TXG_CP_CC : TXG_BUSY;\s*"
@@ -2291,6 +2292,24 @@ def main():
        ["radio.mode, TXG_SRC_MIC",
         "radio.mode, by_key ? TXG_SRC_KEY : by_vox ? TXG_SRC_VOX : !by_ptt ? asked_src : ptt_src == 2 ? TXG_SRC_BT : TXG_SRC_MIC"],
        "radio.c: radio_tx_check for the source that keys (as tx_guard_may_key's), the PTT's for radio_tx_possible")
+    # the screen's TX mark: grey unless the PTT would key now, by all tx_poll
+    # asks (tests/test_tx_guard.c ptt_mark: tx_guard_ptt_why is may_key's
+    # answer); a look only: no note, no count, no key-up, and no decision
+    # to key is made from it
+    pos = body(rc0, "radio_tx_possible")
+    ok(all(w in pos for w in ("!radio.rx", "radio_net_ptt", "battery_empty()", "radio_tx_freq(TXG_SRC_MIC, &tx_hz, &dtx) != TXF_OK",
+                              "!radio_tx_path_at(tx_hz)", "dtx.dir != DUP_SIMPLEX && (!dtx.ok || radio_band_of(tx_hz) != radio.band)",
+                              "radio_tx_check(radio.mode, TXG_SRC_MIC)"))
+       and re.search(r"return tx_guard_ptt_why\(tx_hz, radio\.mode, radio_tx_digital, cp_id_now\(TXG_SRC_MIC, radio_tx_digital\)\) == TXG_OK;", pos)
+       is not None and pos.count("return") == 2 and not re.search(r"radio_tx_refus|\bcmd\(|radio_want|LOG", pos),
+       "radio_tx_possible(): the PTT's own way, tx_guard's answer last, on the transmit frequency")
+    pw = body(strip_comments((root / "drivers/tx_guard.c").read_text()), "tx_guard_ptt_why")
+    ok(not re.search(r"note_set|refused|\bau\.|\bst\.|\bsw\.", pw) and re.findall(r"\bcp\.\w+ = [^;]*;", pw) == ["cp.id = id;", "cp.id = was;"]
+       and pw.find("taskENTER_CRITICAL()") < pw.find("cp.id = id;") < pw.find("cp.id = was;") < pw.find("taskEXIT_CRITICAL()"),
+       "tx_guard_ptt_why(): looks, changes nothing")
+    ok(sorted(p.relative_to(root).as_posix() for p, t in files.items() if "tests" not in p.parts
+              and re.search(r"\btx_guard_ptt_why\s*\(", t) and p.suffix == ".c") == ["drivers/radio.c", "drivers/tx_guard.c"]
+       and len(re.findall(r"\bradio_tx_possible\s*\(", rc0)) == 1, "tx_guard_ptt_why: the TX mark's alone")
     drc = strip_comments((root / "app/dr.c").read_text())
     blk = body(drc, "dr_tx_block")
     ok(re.search(r"if\s*\(acc\.offset_hz\)\s*return DR_TX_DUPLEX", blk) is not None,

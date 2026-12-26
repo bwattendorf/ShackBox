@@ -517,6 +517,11 @@ int tx_guard_tries(int src);
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* what tx_guard_may_key(TXG_SRC_MIC, ...) would answer now, only looked at:
+ * no note, nothing counted, nothing granted (the screen's TX mark, any
+ * task: drivers/radio.c radio_tx_possible). @id: what a PTT would send now,
+ * as tx_guard_cp_sends takes it. It keys nothing and allows nothing */
+int tx_guard_ptt_why(uint32_t hz, int mode, int digital, uint32_t id);
 /* tx_guard_may_key's refusals of @src so far (a count, wrapping), and the
  * last one's why into *@why (TXG_OK: none yet). Any task: a page that
  * asked for a transmission learns why the radio task refused it (the

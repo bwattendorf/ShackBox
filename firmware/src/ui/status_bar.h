@@ -3,9 +3,10 @@
  *
  *   TX [62] DC        gps wifi bt phones stereo TEST FPGA  usb sd  12:34
  *
- * "TX" always, in a frame: red receiving, white on red transmitting,
- * grey where the radio may not transmit (tx_ok 0: the band, the
- * battery, who we are not set). The battery: its
+ * "TX" always, in a frame: white on red transmitting; red while the PTT
+ * would key now; grey while it would not, whatever the reason (tx_ok 0:
+ * Transmit OFF first, the band, the mode, a receive-only channel, the
+ * battery, who we are not set: radio_tx_possible). The battery: its
  * charge in it, a percentage or four bars (SET > Battery), a bolt while
  * it charges; amber at 15 % and under, red at 5 % and under (blinking:
  * batt_dim every other half second); a red cross with no battery. After
@@ -38,7 +39,7 @@ struct ui_status {
     bool tx;                            /* transmitting */
     bool fpga_test;                     /* on Open705's test FPGA (radio_fpga_ours): "TEST FPGA" */
     bool fpga_tx_refused;               /* and transmit on it not allowed: the tag amber */
-    bool tx_ok;                         /* a transmission would start here (radio_tx_possible) */
+    bool tx_ok;                         /* the PTT would key now (radio_tx_possible) */
     int batt_pct;                       /* the battery's charge, 0..100; < 0 unknown */
     bool batt_none;                     /* no battery */
     bool batt_charging;

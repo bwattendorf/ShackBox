@@ -3013,8 +3013,16 @@ static int battery_empty(void)
 
 int radio_tx_possible(void)
 {
-    return radio.rx && radio_tx_path_at(radio.hz) && !battery_empty() &&
-           !(radio_tx_check && radio_tx_check(radio.mode, TXG_SRC_MIC));    /* the operator's PTT */
+    struct duplex_tx dtx;
+    uint32_t tx_hz;
+
+    /* what tx_poll asks of the operator's PTT, only looked at. The PTT is
+       Network Terminal's while that has it: it keys nothing here */
+    if (!radio.rx || radio_net_ptt || battery_empty() || radio_tx_freq(TXG_SRC_MIC, &tx_hz, &dtx) != TXF_OK ||
+        !radio_tx_path_at(tx_hz) || (dtx.dir != DUP_SIMPLEX && (!dtx.ok || radio_band_of(tx_hz) != radio.band)) ||
+        (radio_tx_check && radio_tx_check(radio.mode, TXG_SRC_MIC)))
+        return 0;
+    return tx_guard_ptt_why(tx_hz, radio.mode, radio_tx_digital, cp_id_now(TXG_SRC_MIC, radio_tx_digital)) == TXG_OK;
 }
 
 /* The PA's protection, ours (stock's ARM does its own; we found no
