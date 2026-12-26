@@ -14,7 +14,20 @@
  *   - the call is over with its terminator, or with no voice burst for
  *     CALL_TIMEOUT (LOST_TIMEOUT once its superframe is lost).
  * Each voice burst's three AMBE+2 frames go to the vocoder (modes.h
- * dv_voice, codec 1).
+ * dv_voice, codec 1), once the call's own data say its voice is clear:
+ *   - its voice LC header says so before the first of them: no delay;
+ *   - joined late (or its header lost), the embedded LC of its first
+ *     superframe, whole with burst E: the frames until then are held, the
+ *     last 360 ms of them, and played as fast as they are taken after;
+ *   - encrypted (the LC's privacy bit, or a PI header): not a frame of it is
+ *     played, or given to the hotspot, to its end; the call is shown as that.
+ * What a call said does not count for the voice after a break (its place in
+ * the superframe lost, a data burst): that may be another's, whose end or
+ * start was not received, and has to say it again: a whole LC, or one with
+ * more errors than its code corrects that is still plainly the LC that said
+ * it before (dmr_emb_lc_like: a weak call would stay silent). A terminator
+ * can say "encrypted", not "clear": its call's voice is over. The PI bit of
+ * the EMB is not looked at: the standard now gives it another meaning.
  *
  * Transmitting: a mobile's direct call (MS sourced syncs, as a DMR
  * simplex radio sends), timeslot TX_TS, colour code TX_CC, a group call
@@ -60,7 +73,18 @@ struct slot {
     int cc;                     /* the voice's colour code; -1 not yet */
     dmr_emb_lc emb;
     uint32_t last;              /* the last voice burst or header (now) */
+    int crypt;                  /* the call: 1 encrypted (to its end), 0 said to be clear, -1 not said */
+    int voiced;                 /* a voice burst of it is in */
+    int odd;                    /* the burst before: no good EMB, and it does not look like voice */
+    int ids, group, ids_cc;     /* its LC is in: whose it is */
+    uint32_t src, dst;
+    int known;                  /* clear_lc: the last LC received whole that said clear (any call's) */
+    uint8_t clear_lc[9];
 };
+
+#define HOLD_N 18               /* the frames held until the call says it is clear: a superframe */
+#define HOLD_STEP 6             /* given at most with one burst, 3 of them its own: the vocoder's time */
+static struct { uint8_t f[HOLD_N][DMR_AMBE_BYTES]; int rd, n; } held;   /* the timeslot played's */
 
 static dmr_demod *const dmd = &dv_area.dmr.demod;     /* dv_area.h */
 static struct slot slots[2];
@@ -69,11 +93,25 @@ static int phase;               /* the timeslot of burst n: (n + phase) & 1 */
 static uint32_t burst_n;
 static uint32_t now;            /* samples since the start */
 
+/* up to @max of the held frames to the vocoder */
+static void held_out(int max)
+{
+    while (held.n && max-- > 0) {
+        if (dv_voice)
+            dv_voice(1, held.f[held.rd], DMR_AMBE_BYTES);
+        held.rd = (held.rd + 1) % HOLD_N;
+        held.n--;
+    }
+}
+
 static void call_end(int ts)
 {
     slots[ts].active = 0;
     slots[ts].pos = -1;
     if (playing == ts) {
+        if (slots[ts].crypt == 0)
+            held_out(HOLD_N);
+        held.n = 0;
         playing = -1;
         dv_call_end();
     }
@@ -86,13 +124,34 @@ static void call_start(int ts)
     s->last = now;
     if (!s->active) {
         s->active = 1;
+        s->crypt = -1;
+        s->voiced = s->ids = 0;
+        dmr_emb_lc_reset(&s->emb);
         dmr_stats.calls++;
         if (playing < 0 && !dvf_dmr_tg_on(&dv_filter)) {   /* else: its LC first */
             playing = ts;
+            held.n = 0;
             dvf_heard_pass(DVF_DMR, 1);
             dv_call_begin(DV_MODE_DMR);
         }
     }
+}
+
+/* the voice from here on may be another call's: "clear" has to be said again */
+static void doubt(int ts)
+{
+    if (slots[ts].crypt == 0)
+        slots[ts].crypt = -1;
+    dmr_emb_lc_reset(&slots[ts].emb);
+    if (playing == ts && slots[ts].crypt < 0)
+        held.n = 0;
+}
+
+static void show_ids(int ts)
+{
+    const struct slot *s = &slots[ts];
+
+    dv_call_ids((s->group ? DV_F_GROUP : 0) | (s->crypt == 1 ? DV_F_CRYPT : 0), s->src, s->dst, ts + 1, s->ids_cc);
 }
 
 /* an LC of timeslot ts's call (a voice LC header, or the embedded LC):
@@ -100,9 +159,16 @@ static void call_start(int ts)
  * that group, or no longer if not; shown, when it is the call played */
 static void call_lc(int ts, const uint8_t *lc, int cc)
 {
+    struct slot *s = &slots[ts];
     dmr_lc_t l;
-    int group;
+    int group, priv = dmr_lc_privacy(lc);
 
+    if (priv > 0 || (priv == 0 && s->crypt < 0))
+        s->crypt = priv;
+    if (priv == 0 && lc != s->clear_lc) {
+        memcpy(s->clear_lc, lc, sizeof s->clear_lc);
+        s->known = 1;
+    }
     dmr_lc_parse(lc, &l);
     if (l.flco != DMR_FLCO_GROUP && l.flco != DMR_FLCO_UNIT)
         return;                 /* not a voice call's LC */
@@ -113,29 +179,64 @@ static void call_lc(int ts, const uint8_t *lc, int cc)
             dvf_heard_pass(DVF_DMR, 0);
             if (playing == ts) {
                 playing = -1;
+                held.n = 0;
                 dv_call_end();
             }
             return;
         }
-        if (playing < 0 && slots[ts].active) {
+        if (playing < 0 && s->active) {
             playing = ts;
+            held.n = 0;
             dvf_heard_pass(DVF_DMR, 1);
             dv_call_begin(DV_MODE_DMR);
         }
     }
-    if (playing != ts)
-        return;
-    dv_call_ids(group ? DV_F_GROUP : 0, l.src, l.dst, ts + 1, cc);
+    if (playing >= 0 && playing != ts && slots[playing].crypt == 1 && s->crypt == 0 && s->active) {
+        playing = ts;           /* the other timeslot's call, encrypted, gives way to a clear one */
+        held.n = 0;
+        dv_call_end();
+        dvf_heard_pass(DVF_DMR, 1);
+        dv_call_begin(DV_MODE_DMR);
+    }
+    s->ids = 1;
+    s->group = group;
+    s->ids_cc = cc;
+    s->src = l.src;
+    s->dst = l.dst;
+    if (playing == ts)
+        show_ids(ts);
 }
 
-static void voice(const uint8_t *b)
+/* a PI header: the voice after it is encrypted, whatever the LC says */
+static void call_pi(int ts)
+{
+    struct slot *s = &slots[ts];
+
+    call_start(ts);
+    s->crypt = 1;
+    if (playing == ts && s->ids)
+        show_ids(ts);           /* else with its LC, the embedded one at the latest */
+}
+
+/* a voice burst of the call played (timeslot @ts) */
+static void voice(int ts, const uint8_t *b)
 {
     uint8_t ambe[3][DMR_AMBE_BYTES];
 
+    if (slots[ts].crypt == 1) {
+        held.n = 0;
+        return;
+    }
     dmr_voice_frames(b, ambe);
-    for (int f = 0; f < 3; f++)
-        if (dv_voice)
-            dv_voice(1, ambe[f], DMR_AMBE_BYTES);
+    for (int f = 0; f < 3; f++) {
+        if (held.n == HOLD_N) {         /* full: the oldest goes */
+            held.rd = (held.rd + 1) % HOLD_N;
+            held.n--;
+        }
+        memcpy(held.f[(held.rd + held.n++) % HOLD_N], ambe[f], DMR_AMBE_BYTES);
+    }
+    if (slots[ts].crypt == 0)
+        held_out(HOLD_STEP);
 }
 
 static void on_burst(void *ctx, const dmr_burst_t *b)
@@ -178,11 +279,19 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
         if (dt == DMR_DT_VOICE_LC_HEADER && dmr_bptc196(b->bits, lc)
             && dmr_full_lc_check(lc, DMR_MASK_VOICE_LC_HEADER)) {
             dmr_stats.headers++;
+            if (s->active && s->voiced)
+                call_end(ts);   /* another call: the last one's end was lost */
             call_start(ts);
             call_lc(ts, lc, cc);
         } else if (dt == DMR_DT_TERMINATOR_LC && dmr_bptc196(b->bits, lc)
                    && dmr_full_lc_check(lc, DMR_MASK_TERMINATOR_LC) && s->active) {
+            if (dmr_lc_privacy(lc) > 0)
+                call_lc(ts, lc, cc);    /* shown as that; what is still held is not played */
             call_end(ts);
+        } else if (dt == DMR_DT_PI_HEADER) {
+            if (s->active && s->voiced)
+                call_end(ts);
+            call_pi(ts);
         }
         return;
     }
@@ -193,6 +302,8 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
             return;             /* the timeslot not listened to */
         if (s->pos < 0)
             s->cc = -1;
+        if (s->voiced && (s->pos != 5 || s->odd))
+            doubt(ts);          /* not where the superframe goes on */
         s->pos = 0;
         s->bad_emb = 0;
         if (dv_filter.dmr_cc < 0)
@@ -204,6 +315,7 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     }
     if (s->pos > 0) {
         uint8_t cc, pi, lcss, frag[4], lc[9];
+        int whole = s->emb.n == 3;      /* this one would be the 4th fragment */
         int emb = dmr_emb(b->bits, &cc, &pi, &lcss) && (s->cc < 0 || cc == s->cc);
 
         if (emb) {
@@ -223,6 +335,9 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
             if (dmr_emb_lc_add(&s->emb, lcss, frag, lc)) {
                 call_start(ts);
                 call_lc(ts, lc, cc);
+            } else if (whole && lcss == DMR_LCSS_LAST && s->active && s->crypt < 0 && s->known
+                       && dmr_emb_lc_like(&s->emb, s->clear_lc)) {
+                call_lc(ts, s->clear_lc, cc);
             }
         } else {
             dmr_stats.bad_emb++;
@@ -237,10 +352,12 @@ static void on_burst(void *ctx, const dmr_burst_t *b)
     }
     dmr_stats.voice++;
     dmr_stats.last_mse = b->mse;
+    s->odd = s->bad_emb && b->mse > A_MSE_MAX;
     if (s->active) {
         s->last = now;
+        s->voiced = 1;
         if (playing == ts)
-            voice(b->bits);
+            voice(ts, b->bits);
     }
 }
 
@@ -251,11 +368,13 @@ static void dmr_rx_start(void)
     for (int ts = 0; ts < 2; ts++) {
         slots[ts].pos = -1;
         slots[ts].cc = -1;
+        slots[ts].crypt = -1;
         dmr_emb_lc_reset(&slots[ts].emb);
     }
     if (playing >= 0)
         dv_call_end();
     playing = -1;
+    held.n = 0;
     phase = 0;
     burst_n = 0;
     now = 0;

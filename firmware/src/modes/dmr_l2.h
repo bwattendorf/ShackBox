@@ -106,6 +106,15 @@ typedef struct {
     uint32_t dst, src;
 } dmr_lc_t;
 void dmr_lc_parse(const uint8_t lc[9], dmr_lc_t *out);
+// [IC-705] What a Full LC says of its call's voice: 1 encrypted (the privacy bit of the service options, TS 102 361-2 7.2.1), 0 clear,
+// -1 nothing: not a voice call's LC (a talker alias, a position), or one with the Protect Flag (9.3.10), not to be trusted
+#define DMR_OPT_PRIVACY 0x40
+#define DMR_LC_PROTECT  0x80 // its first byte
+int dmr_lc_privacy(const uint8_t lc[9]);
+// [IC-705] The 128 bits last gathered in e (its 4th fragment just in, dmr_emb_lc_add() false: too many errors) are
+// those of lc all the same: 20 of them wrong at most, and at most 1 of the 16 that hold the service options' upper bits
+// (the privacy bit would change 4 or more of those)
+bool dmr_emb_lc_like(const dmr_emb_lc *e, const uint8_t lc[9]);
 
 
 /* ---- transmit: a burst's fields encoded (the same layout) ---- */

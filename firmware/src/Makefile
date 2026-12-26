@@ -875,6 +875,10 @@ export TEST_SRC_scanner_auto := $(TEST_SRC_dv_area) app/scanner_found.c
 export TEST_SRC_dv_tx_air := $(TEST_SRC_dv_area)
 TESTS += dv_feed_air
 export TEST_SRC_dv_feed_air := $(TEST_SRC_dv_area)
+# test_dmr_priv: an encrypted DMR call in the radio's receiver (modes/dmr.c,
+# #included): no frame of it to the vocoder or the hotspot, whatever is lost
+TESTS += dmr_priv
+export TEST_SRC_dmr_priv := $(filter-out modes/dmr.c,$(TEST_SRC_dv_area))
 # test_dv_send: D-STAR's memory send and auto reply, with tx_guard's own decisions
 export TEST_SRC_dv_send := drivers/tx_guard.c
 export TEST_SRC_dextra := modes/dstar_core.c modes/crc.c
