@@ -10,6 +10,7 @@ static int over;
 
 void ls_job_init(void) { }
 int ls_job_busy(void) { return 0; }
+int ls_job_kill(void) { return 0; }
 
 int ls_job_start(void (*work)(void))
 {
@@ -25,11 +26,13 @@ int ls_on_card(void (*fn)(void *arg), void *arg)
 }
 
 void ls_card_poll(void) { }
+void ls_card_turn(void) { }
 
 #else
 static void (*volatile job)(void);
 static volatile int over;
-static TaskHandle_t task;
+static TaskHandle_t task, card_task;
+static uint8_t *stack_top;              /* the worker's: from its first frame down */
 
 /* what the sums left on the stack (the opened key was on it) overwritten:
  * a frame as deep as the stack check lets the deepest call go. It is
@@ -49,6 +52,9 @@ static void __attribute__((noinline)) scrub(void)
 static void ls_task(void *arg)
 {
     TickType_t t0;
+    uint32_t here;
+
+    stack_top = (uint8_t *)&here;
 
     (void)arg;
     /* crates/tq8 is built hard-float: without this its VFP registers are
@@ -97,6 +103,25 @@ static struct {
     void *arg;
 } card[2];
 
+int ls_job_kill(void)
+{
+    if (!job || !stack_top)
+        return 0;
+    vTaskSuspend(task);
+    taskENTER_CRITICAL();
+    if (card[1].st == ASKED)
+        card[1].st = IDLE;              /* not begun: it will not be */
+    taskEXIT_CRITICAL();
+    for (int i = 0; i < 200 && card[1].st == AT_WORK; i++)
+        vTaskDelay(pdMS_TO_TICKS(5));   /* its argument is on that stack */
+    if (card[1].st == AT_WORK)
+        return -1;
+    /* the lowest 512 bytes are inside the margin the stack check keeps */
+    for (volatile uint8_t *p = stack_top - (LS_JOB_STACK * 4 - 512); p < stack_top; p++)
+        *p = (uint8_t)FILL;
+    return 0;
+}
+
 int ls_on_card(void (*fn)(void *arg), void *arg)
 {
     int i = xTaskGetCurrentTaskHandle() == task;
@@ -121,8 +146,15 @@ int ls_on_card(void (*fn)(void *arg), void *arg)
     return 0;
 }
 
+void ls_card_turn(void)
+{
+    if (xTaskGetCurrentTaskHandle() == card_task)
+        ls_card_poll();
+}
+
 void ls_card_poll(void)
 {
+    card_task = xTaskGetCurrentTaskHandle();
     for (int i = 0; i < 2; i++) {
         int go;
 

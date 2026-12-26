@@ -857,6 +857,10 @@ export TEST_SRC_kit_guard := -Iapps/kit -Iapp
 # twice, no secret on the wire or left in RAM
 TESTS += logsend_run
 export TEST_SRC_logsend_run := $(if $(LOGSEND_HOST_LIB),-DLV_CONF_INCLUDE_SIMPLE -Isim/include -I$(LVGL) -Iui -DTQ8_TESTDATA=$(abspath ../../tools/shackbox-tq8/testdata) -Itests -Iapp -Iwifi -Iapps/kit -Iapps/logsend -I../../crates/shackbox-ffi/include apps/logsend/logsend_queue.c apps/logsend/logsend_load.c apps/logsend/logsend_tq8.c apps/logsend/logsend_rows.c app/cert_store.c app/cert_store_card.c app/cert_flow.c app/cert_logic.c app/log_locs.c app/log_locs_card.c app/dxcc.c app/dxcc_tab.c app/qso_resolve.c app/timeset.c fs/fat_wipe.c $(LOGSEND_HOST_LIB) -lpthread -ldl,-DLOGSEND_NO_LIB)
+# test_logsend_job: LOG SEND's worker on a stack that is searched when it is
+# over, or ended by force: nothing of the opened key is left on it
+TESTS += logsend_job
+export TEST_SRC_logsend_job := -Iapps/logsend
 # test_logsend_queue: the upload queue's gate and never-sent decision (C4.2),
 # the LOG.STA state machine (SENT before / DONE after, a cut leaves SENT), a
 # scripted fake server, bad-login stops the service, no secret written

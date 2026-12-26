@@ -14,6 +14,7 @@
  * the microphone's key pressed, POWER, "exit" and "restart" of the console
  * (wipe_flow, abandon, logsend_ui_forget); those of the sending are
  * logsend_run.c's, and go the same ways. */
+#define LOG_TAG "logsend"
 #include "FreeRTOS.h"
 #include "task.h"
 
@@ -30,6 +31,7 @@
 #include "kit_random.h"
 #include "kit_wifi.h"
 #include "lib.h"
+#include "log.h"
 #include "logsend_in.h"
 #include "logsend_job.h"
 #include "logsend_load.h"
@@ -1432,11 +1434,24 @@ int logsend_ui_busy(void)
 }
 
 /* any task: a password or a key is here, or may be: the console's "md"
- * reads no memory then (remote/debug.c) */
+ * reads no memory then (remote/debug.c). Whatever the worker is at: its
+ * stack is overwritten before it says that it is over */
 int remote_secret(void)
 {
-    return holding() || logsend_ui_busy();
+    return holding() || ls_job_busy();
 }
+
+/* the worker has something of a secret, or may have: not a look at the log
+ * or a sending (the key went before), nor a seal that waits for its random
+ * numbers (it has read none, and will not: random_in) */
+static int at_secrets(void)
+{
+    return ls_job_busy() && (u.job == JOB_SEND ? ls_send_signing() : u.job != JOB_SEAL || u.sums);
+}
+
+/* STOP is looked for many times a second in all the long sums, so the worker
+ * is over within one signature's time or a file's on the card */
+#define FORGET_MS 3000
 
 void logsend_ui_forget(void)
 {
@@ -1448,13 +1463,28 @@ void logsend_ui_forget(void)
      * wiped with them) and the rest; it comes round every 5 ms */
     if (u.built) {
         u.forget = 1;
-        for (int i = 0; i < 60 && u.forget; i++)
+        for (int i = 0; i < 60 && u.forget; i++) {
+            ls_card_turn();             /* (the gui task may be waiting for the card) */
             vTaskDelay(pdMS_TO_TICKS(5));
+        }
     }
 #endif
     if (ls_job_busy() || u.job != JOB_NONE)
         u.cancel = 1;
+    ls_send_stop();
+#if !SIM
+    for (uint32_t t0 = now_ms(); at_secrets() && now_ms() - t0 < FORGET_MS;) {
+        ls_card_turn();
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    if (at_secrets()) {                 /* it never runs again: what it had is overwritten here */
+        int r = ls_job_kill();
+
+        LOGW("the worker did not end in %d ms: ended by force%s", FORGET_MS, r ? ", the card still at work for it" : "");
+    }
+#endif
     wipe_now();                         /* and whatever the worker kept */
+    ls_run_wipe();
     cert_web_close();
 }
 

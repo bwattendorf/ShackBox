@@ -64,6 +64,7 @@ void ls_send_enter(void);               /* the list's SEND key */
 void ls_send_build(int sc);
 void ls_send_update(int sc);            /* every turn */
 void ls_send_over(int dropped);         /* its work is over; @dropped: nobody waits for it */
+int ls_send_signing(void);              /* any task: its work now is the signing (the passphrase, the key) */
 void ls_send_stop(void);                /* no more; the passphrase and the key gone now, or with the worker */
 int ls_send_on(void);                   /* any task: 1 if LoTW's sending is switched ON */
 void ls_send_ask_link(void);            /* any task (the console): CHECK LINK, at the screen's next turn */

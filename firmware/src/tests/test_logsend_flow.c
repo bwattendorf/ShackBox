@@ -175,6 +175,7 @@ uint32_t cert_web_take(uint8_t *out, uint32_t size)
 /* the worker: its work is done when the test says so */
 static void (*pending)(void);
 static int is_over, hold;
+int ls_job_kill(void);
 void ls_job_init(void) {}
 int ls_job_busy(void) { return pending != 0; }
 int ls_job_start(void (*fn)(void))
@@ -192,15 +193,20 @@ int ls_job_over(void)
     is_over = 0;
     return r;
 }
+static int worker_ms = 200, waited;           /* it takes so long; whoever waits for it waited so long */
+static int killed;
+int ls_job_kill(void) { killed++; return 0; }
 static void worker(void)
 {
     static int at_work;                 /* the others go on while it waits (while_waiting) */
 
-    if (!pending || at_work)
+    if (!pending || at_work || killed)
         return;
     at_work = 1;
     pending();
+    CHECK(remote_secret());             /* its stack is not overwritten yet: the console reads no memory */
     at_work = 0;
+    waited = 0;
     pending = 0;
     is_over = 1;
 }
@@ -217,6 +223,7 @@ int ls_on_card(void (*fn)(void *), void *arg)
     return 0;
 }
 void ls_card_poll(void) {}
+void ls_card_turn(void) {}
 
 /* the screen's task, some turns of it */
 static void turn(void)
@@ -232,6 +239,9 @@ static void turn(void)
 static void vTaskDelay(TickType_t t)    /* logsend_ui_forget waits: the screen goes on */
 {
     host_rtos_ticks += t;
+    waited += (int)t;
+    if (waited >= worker_ms)
+        worker();
     logsend_ui_update();
 }
 
@@ -530,12 +540,14 @@ static void every_way_out(void)
         } else {
             ways[w]();
         }
+        if (ways[w] == by_power)
+            check_gone(900 + w);                /* when it is back, not some time later: the program ends then */
         hold = 0;
+        if (!u.built)
+            logsend_ui_forget();                /* app_kit's leaving comes after the page closed */
         worker();
         if (u.built)
             turn();
-        else
-            logsend_ui_forget();                /* app_kit's leaving comes after the page closed */
         CHECK(u.sc != SC_CONFIRM);
         check_gone(1000 + w);
         again();
@@ -1295,17 +1307,44 @@ static void sending(void)
         } else {
             ways[w]();
         }
+        if (ways[w] == by_power) {
+            check_gone(8050 + w);
+            no_key(8050 + w);
+        }
         hold = 0;
-        worker();
-        if (u.built)
-            turn();
-        else
+        if (!u.built) {
             logsend_ui_forget();
+            check_gone(8060 + w);
+        }
+        worker();
         turn();
         check_gone(8100 + w);
         no_key(8100 + w);
         CHECK_EQ(srv.opened, 0);
         CHECK(!sta_there());
+        again();
+    }
+
+    /* the worker hangs: "restart" goes on after a while, with nothing left */
+    {
+        uint32_t t0;
+
+        to_send();
+        touch(T(SEND_KEY));
+        hold = 1;
+        type(file_pass, 1);
+        worker_ms = 1 << 30;
+        t0 = host_rtos_ticks;
+        logsend_ui_forget();
+        CHECK_EQ(killed, 1);
+        CHECK(host_rtos_ticks - t0 >= 3000 && host_rtos_ticks - t0 < 4000);
+        check_gone(8180);
+        CHECK(!ls_run_secret());
+        CHECK(remote_secret());         /* its heap may have more: no memory is read any more */
+        turn();
+        worker_ms = 200;
+        killed = 0;
+        hold = 0;
         again();
     }
 

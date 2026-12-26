@@ -129,12 +129,16 @@ static int start(int what, void (*work)(void))
     ls_run_with(kit_utc(), today(), s.on);
     if (s.stopped)                      /* it came since the last job looked for it: not lost */
         ls_run_stop();
-    if (ls_work(work))
+    s.at = what;                        /* before it begins: ls_send_signing() */
+    if (ls_work(work)) {
+        s.at = AT_NOTHING;
         return -1;
-    s.at = what;
+    }
     s.line_phase = -1;
     return 0;
 }
+
+int ls_send_signing(void) { return s.at == AT_SIGN; }
 
 static void look(void)
 {
