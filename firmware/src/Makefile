@@ -823,6 +823,11 @@ export TEST_SRC_cert_store := app/cert_store.c
 # out, and reads a .p12's fields into a store record (apps/logsend/logsend_load.c)
 TESTS += logsend_load
 export TEST_SRC_logsend_load := apps/logsend/logsend_load.c app/cert_logic.c
+# test_logsend_queue: the upload queue's gate and never-sent decision (C4.2),
+# the LOG.STA state machine (SENT before / DONE after, a cut leaves SENT), a
+# scripted fake server, bad-login stops the service, no secret written
+TESTS += logsend_queue
+export TEST_SRC_logsend_queue := apps/logsend/logsend_queue.c
 # test_web_guard: Host, Origin, the password compare (wifi/web_guard.h)
 TESTS += web_guard
 TESTS += md_net
