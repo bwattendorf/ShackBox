@@ -211,6 +211,18 @@ static void test_transmit_on(void)
     CHECK_EQ(unit_tx_on, 0);
     CHECK_EQ(unit_card_work, 1);        /* and nothing keys until then */
     CHECK(back_to_r1(1));
+    /* that start cut off at one of its writes: mended by a later one,
+       Transmit ON at each that does not restart */
+    for (int k = 0; k < 60; k += 4) {
+        updated(1);
+        for (int i = 0; i < UPD_TRIAL_BOOTS; i++)
+            start();
+        start_with(k, -1);
+        for (int i = 0; i < 3 && !back_to_r1(1); i++)
+            start();
+        CHECK(back_to_r1(1));
+        CHECK(fsck_q(1));
+    }
     /* the page's GO BACK with Transmit ON: refused as before */
     updated(1);
     start();
@@ -1406,9 +1418,6 @@ int main(void)
     test_confirm();
     test_two_trials();
     test_lost_writes(0, 0);
-    tx_saved = 1;                       /* the same with Transmit left ON */
-    test_lost_writes(0, 0);
-    tx_saved = 0;
     test_lost_writes(0, 1);
     test_lost_writes(1, 0);
     test_lost_writes(1, 1);
