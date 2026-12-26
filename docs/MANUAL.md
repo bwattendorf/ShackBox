@@ -150,7 +150,8 @@ kept. See [Max transmit power](#max-transmit-power-set--function--max-tx-power).
 
 - **Transmit** is the master switch. It is **OFF** on a new
   install, after a settings reset, after an update from an older version,
-  and when the settings on the card are damaged or there is no card. Only
+  and when one of the two settings files on the card is damaged or missing,
+  or there is no card. Only
   you can turn it ON, on the radio itself: MENU > SET > Function >
   Transmit, touch the row so it reads ON. From then on the radio remembers
   it, ON or OFF, over a power-off and a restart. Max TX Power is kept too.
@@ -1064,7 +1065,7 @@ back to SET on its own row.
 
 ShackBox saves its settings to `\IC-705\SETTINGS.BIN` (and `SETTINGS.BAK`,
 written in turn) about 5 s after your last change, and when it switches
-off; a change of Transmit at once. Pulling the battery loses only a change
+off; a change of Transmit at once, to both files. Pulling the battery loses only a change
 of the last few seconds.
 
 #### SET > Function
@@ -4207,15 +4208,18 @@ ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
 newer good one; if neither is good, it starts with the defaults
 (Transmit OFF, Max TX Power 100 %: set it lower before any bench test). It saves a change about 5 s after the last one, and
 SET > Function > Transmit at once, so a crash or a battery pull loses only
-the last seconds' changes, not the file. To restore:
+the last seconds' changes, not the file. **Transmit starts ON only if both
+files are there, good, and say ON**; turned OFF, it is written to both. To
+restore:
 
 - **SET > SD Card > Load copy**, if you made one with **Save copy**
   (`\IC-705\SETBAK.BIN`). Then switch off and on.
 - Or, with the radio off, copy `SETTINGS.BIN` and `SETTINGS.BAK` back to
   `\IC-705\` from your own copy of the card.
-  A file from another radio, or an old copy, brings its own Transmit with
-  it: look at SET > Function > Transmit after the first start. (Sent with
-  the console's `put` instead of a card reader, it always arrives OFF.)
+  The two from another radio, or an old copy of both, bring their own
+  Transmit with them: look at SET > Function > Transmit after the first
+  start. (One of the two alone starts OFF; sent with the console's `put`
+  instead of a card reader, a file always arrives OFF.)
 
 **Report it**
 

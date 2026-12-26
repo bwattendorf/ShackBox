@@ -3,7 +3,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "host.h"
+#define dirty fat_dirty                 /* its own: the two "static int dirty" would be one here */
 #include "../fs/fat.c"
+#undef dirty
 #include "fat_fail.h"
 #include "../rtos/settings.c"
 #include "passband.h"
@@ -1049,6 +1051,12 @@ static int started_on(void)
  * power-off, OFF too; OFF with no file, with a damaged one (even when the
  * other of the two files, older, says ON), with a card that does not read,
  * and from a copy */
+static int put_tx(struct settings *s, void *off)
+{
+    s->tx_enable = *(int *)off ? 0 : TXG_SAVED_ON;
+    return 1;
+}
+
 static void test_transmit_left(void)
 {
     struct settings s;
@@ -1073,8 +1081,9 @@ static void test_transmit_left(void)
     CHECK_EQ(started_on(), 0);
     CHECK_EQ(started_on(), 0);
 
-    /* one good file saying ON alone (the other never written): ON; the
-       other there and not good, whichever it is: OFF */
+    /* one good file saying ON alone: OFF (until 2026-12-26's second review
+       it was ON: test_transmit_files); the other there and not good,
+       whichever it is: OFF */
     memset(old, 0, sizeof old);
     old[344] = TXG_SAVED_ON;
     memset(bad, 0xA7, sizeof bad);
@@ -1083,6 +1092,8 @@ static void test_transmit_left(void)
 
         make_card();
         put_file(good, 40, old, 348, 1);
+        CHECK_EQ(started_on(), 0);
+        put_file(broken, 41, old, 348, 1);      /* both */
         CHECK_EQ(started_on(), 1);
         put_file(broken, 41, old, 348, 0);      /* a wrong CRC */
         CHECK_EQ(started_on(), 0);
@@ -1098,7 +1109,7 @@ static void test_transmit_left(void)
         put_file(good, 40, old, 348, 0);        /* it alone, damaged */
         CHECK_EQ(started_on(), 0);
     }
-    /* the newer good one counts */
+    /* two good ones: ON only if both say so */
     old[344] = 0;
     make_card();
     put_file("SETTINGS.BIN", 51, old, 348, 1);
@@ -1106,6 +1117,8 @@ static void test_transmit_left(void)
     put_file("SETTINGS.BAK", 50, old, 348, 1);
     CHECK_EQ(started_on(), 0);
     put_file("SETTINGS.BAK", 52, old, 348, 1);
+    CHECK_EQ(started_on(), 0);
+    put_file("SETTINGS.BIN", 51, old, 348, 1);
     CHECK_EQ(started_on(), 1);
     /* a copy loaded (from another radio, from before): never ON by it */
     CHECK_EQ(settings_copy_save(), 0);
@@ -1120,6 +1133,7 @@ static void test_transmit_left(void)
             old[i] = (uint8_t)(i * 7);
         old[344] = TXG_SAVED_ON;
         make_card();
+        put_file("SETTINGS.BAK", 59, old, 348, 1);
         put_file("SETTINGS.BIN", 60, old, 348, 1);
         memcpy(f, file, sizeof f);
         memcpy(g, f, sizeof f);
@@ -1194,6 +1208,193 @@ static void test_transmit_left(void)
     make_card();
 }
 
+/* the row touched, and the remote task's next turns */
+static void tx_row(void)
+{
+    struct settings s;
+
+    settings_get(&s);
+    tx_guard_operator();
+    tx_enable_toggle(&s);
+    settings_set(&s);
+    settings_poll();
+}
+
+/* the Transmit byte of \IC-705\@name; -1 none, or not a good file */
+static int says(const char *name)
+{
+    static uint8_t f[1024] __attribute__((aligned(4)));
+    uint32_t cluster, size;
+
+    if (fat_find_in(ic705_dir, name, 0, &cluster, &size) || size > sizeof f || size <= HEADER + 344 ||
+        fat_load(cluster, size, f, sizeof f) || crc32(f + HEADER, size - HEADER) != le(f + 16, 4))
+        return -1;
+    return f[HEADER + 344];
+}
+
+static const char *const both[2] = { "SETTINGS.BIN", "SETTINGS.BAK" };
+
+/* the card as it is, then without either file, and with a file that says
+ * OFF put over either (@count, a low one too): never ON by what is left.
+ * @on: the start it gives untouched */
+static void nothing_brings_it_back(int on)
+{
+    static uint8_t kept[sizeof image];
+    static uint8_t off[348];
+
+    memcpy(kept, image, sizeof image);
+    for (int how = 0; how < 7; how++) {
+        memcpy(image, kept, sizeof image);
+        cache_valid = 0;
+        if (how == 0)
+            CHECK_EQ(started_on(), on);
+        if (how == 1 || how == 2) {
+            fat_delete(ic705_dir, both[how - 1]);
+            CHECK_EQ(started_on(), 0);
+        }
+        if (how >= 3) {
+            put_file(both[how & 1], how < 5 ? 1 : 1000000, off, sizeof off, 1);
+            CHECK_EQ(started_on(), 0);
+        }
+    }
+    memcpy(image, kept, sizeof image);
+    cache_valid = 0;
+}
+
+/* The two files (the second review, 2026-12-26): the older one, written
+ * before the operator turned Transmit OFF, must never bring it back ON,
+ * whatever is deleted ("rm") or written ("put") on the card, and wherever
+ * the power goes. */
+static void test_transmit_files(void)
+{
+    static uint8_t before[sizeof image];
+    struct settings s;
+
+    /* ON by hand, OFF by hand: no file says ON; from either file's turn */
+    for (int turn = 0; turn < 4; turn++) {
+        make_card();
+        CHECK_EQ(started_on(), 0);
+        for (int k = 0; k < turn; k++)
+            CHECK_EQ(settings_save(), 0);
+        tx_row();
+        nothing_brings_it_back(1);
+        started_on();
+        CHECK_EQ(settings_save(), 0);
+        nothing_brings_it_back(1);
+        started_on();
+        tx_row();
+        CHECK(says("SETTINGS.BIN") != TXG_SAVED_ON);
+        CHECK(says("SETTINGS.BAK") != TXG_SAVED_ON);
+        nothing_brings_it_back(0);
+    }
+    /* the power cut at each write of: 0 turning ON, 1 turning OFF, 2 and 3
+       another setting's save with it ON and OFF */
+    for (int what = 0; what < 4; what++) {
+        long total = 0;
+        int done = 0, ons = 0;
+
+        make_card();
+        started_on();
+        CHECK_EQ(settings_save(), 0);
+        CHECK_EQ(settings_save(), 0);
+        if (what == 1 || what == 2)
+            tx_row();
+        memcpy(before, image, sizeof image);
+        for (long k = 0; !done; k++) {
+            int on;
+
+            memcpy(image, before, sizeof image);
+            cache_valid = 0;
+            CHECK_EQ(started_on(), what == 1 || what == 2);
+            host_card_cut_after(k);
+            if (what < 2) {
+                tx_row();
+            } else {
+                settings_get(&s);
+                s.lcd_light ^= 1;
+                settings_set(&s);
+                settings_save();
+            }
+            total = host_card_writes();
+            done = total <= k;
+            host_card_cut_after(-1);
+            cache_valid = 0;
+            on = started_on();
+            ons += on;
+            if (what == 2)
+                CHECK_EQ(on, 1);        /* left ON: stays, with no write of it */
+            if (what == 3)
+                CHECK_EQ(on, 0);
+            if (done)
+                CHECK_EQ(on, what == 0 || what == 2);
+            nothing_brings_it_back(on);
+        }
+        printf("test_settings: a power cut at each of %ld writes of %s: ON after %d\n", total,
+               what == 0 ? "Transmit turned ON" : what == 1 ? "Transmit turned OFF" :
+               what == 2 ? "another change, Transmit ON" : "another change, Transmit OFF", ons);
+    }
+    /* no write more for the other settings: one file a save */
+    for (int on = 0; on < 2; on++) {
+        make_card();
+        started_on();
+        if (on)
+            tx_row();
+        for (int k = 0; k < 4; k++) {
+            uint32_t was[2] = { counts[0], counts[1] };
+
+            settings_get(&s);
+            s.lcd_light ^= 1;
+            settings_set(&s);
+            CHECK_EQ(settings_save(), 0);
+            CHECK_EQ((was[0] != counts[0]) + (was[1] != counts[1]), 1);
+        }
+        CHECK_EQ(started_on(), on);
+    }
+    /* the second file's write refused: OFF from the first on, the other
+       tried again until no file says ON */
+    make_card();
+    started_on();
+    tx_row();
+    CHECK_EQ(started_on(), 1);
+    settings_get(&s);
+    tx_guard_operator();
+    tx_enable_toggle(&s);
+    settings_set(&s);
+    {
+        long one;
+
+        memcpy(before, image, sizeof image);
+        host_card_cut_after(-1);
+        settings_poll();
+        one = host_card_writes() / 2;
+        memcpy(image, before, sizeof image);
+        cache_valid = 0;
+        started_on();
+        tx_guard_operator();
+        settings_get(&s);
+        tx_enable_toggle(&s);
+        settings_set(&s);
+        host_card_cut_after(one);
+        settings_poll();
+        host_card_cut_after(-1);
+        CHECK_EQ(says("SETTINGS.BIN") == TXG_SAVED_ON || says("SETTINGS.BAK") == TXG_SAVED_ON, 1);
+        CHECK_EQ(dirty, 1);
+        host_rtos_ticks += pdMS_TO_TICKS(SETTINGS_SAVE_DELAY_MS);
+        settings_poll();
+        CHECK(says("SETTINGS.BIN") != TXG_SAVED_ON && says("SETTINGS.BAK") != TXG_SAVED_ON);
+        CHECK_EQ(dirty, 0);
+    }
+    /* settings_update (another task's one field) saves it at once too */
+    for (int k = 0; k < 2; k++) {
+        settings_update(put_tx, &k);
+        CHECK_EQ(dirty, 1);
+        settings_poll();
+        CHECK_EQ(dirty, 0);
+        CHECK_EQ(started_on(), !k);
+    }
+    make_card();
+}
+
 /* SET > Function > Transmit and Max TX Power (bytes 344, 345): every
  * file saved before them, of every size a layout has had (316, 320 and
  * 344 the layouts before rx_soft, fil_preset and Transmit), even with 0xFF
@@ -1265,6 +1466,7 @@ static void test_transmit_off(void)
     CHECK_EQ(tx_guard_enabled(), 0);
     CHECK_EQ(tx_guard_max_power(), TX_GUARD_MAX_POWER_DEFAULT);
     test_transmit_left();
+    test_transmit_files();
     /* v0.6.0-beta.0's file (864 bytes): its 0 meant 1 %, and stays 1 %, as
      * a start's file and as a copy; what its owner chose is kept; a later
      * file's 0 (972 bytes, beta.2 and 3) is the default */

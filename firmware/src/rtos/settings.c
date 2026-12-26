@@ -8,6 +8,12 @@
  *   16  u32 crc32       of the data
  *   20  data            struct settings
  *
+ * SET > Function > Transmit is ON at a start only if both files are there,
+ * good, and say so: the older one is the state before the last change, and
+ * must not bring ON back when the newer one is deleted, damaged or written
+ * over from outside. So a change of it writes both, one after the other
+ * (the first is the one that counts from then on); any other change one.
+ *
  * Saved when the program stops, and SETTINGS_SAVE_DELAY_MS after the last
  * change (a knob turned): a few writes, not one a step, to spare the card.
  * SETTINGS_COPY, a third file of the same layout, is written and read
@@ -58,6 +64,7 @@ static int loaded;                      /* the card was read: saving is possible
 static volatile int ready;              /* ... and the settings hold what it had (settings_ready) */
 static int from = -1;                   /* names[] it came from; -1 the defaults */
 static uint32_t counts[2];              /* each file's count, 0 if none or bad */
+static int says_on[2];                  /* each file is good and has Transmit left ON, as last read or written here */
 static uint8_t buf[1024] __attribute__((aligned(4)));  /* one file (the header and the struct): whole sectors */
 /* an older program (buffer 512) refuses a file this one saves: it starts on
  * its defaults, Transmit OFF (docs/SETTINGS_MAP.md) */
@@ -75,6 +82,11 @@ static int dirty;                       /* changed since the last save */
 static int tx_tries;
 #define TX_SAVE_TRIES 5
 static TickType_t changed;              /* when, the last time */
+
+static int left_on(const struct settings *s)
+{
+    return s->tx_enable == TXG_SAVED_ON;
+}
 
 static uint32_t le(const uint8_t *p, int n)
 {
@@ -156,7 +168,7 @@ static uint32_t make_file(const struct settings *s, uint32_t count)
 void settings_load(void)
 {
     struct settings s = now;            /* the defaults under what is read */
-    int n, missing, damaged = 0;
+    int n, missing;
 
     if (!ic705_dir)
         return;
@@ -165,7 +177,8 @@ void settings_load(void)
     for (int i = 0; i < 2; i++) {
         n = read_file(i, &missing);
         counts[i] = n >= 0 ? le(buf + 12, 4) : 0;
-        damaged |= n < 0 && !missing;
+        says_on[i] = n > (int)offsetof(struct settings, tx_enable) &&
+                     left_on((const struct settings *)(const void *)(buf + HEADER));
     }
     if (counts[0] || counts[1]) {
         from = counts[1] > counts[0];
@@ -176,11 +189,11 @@ void settings_load(void)
             keep_beta0_power(&s, n);
         }
     }
-    /* a file there but not good: it may have been the newer one, saved with
-       Transmit OFF; the other one's "left ON" is not taken (Bruce,
-       2026-12-26: a damaged file starts with Transmit OFF) */
-    if (damaged && s.tx_enable == TXG_SAVED_ON) {
-        LOGW("a settings file is damaged: Transmit OFF");
+    /* ON only if both files say so (above). One missing or damaged may have
+       been the newer one, saved with Transmit OFF (Bruce, 2026-12-26: a
+       damaged file starts with Transmit OFF) */
+    if (left_on(&s) && !(says_on[0] && says_on[1])) {
+        LOGW("only one good settings file has Transmit ON: OFF");
         s.tx_enable = 0;
     }
     settings_dv_call_migrate(&s);       /* an older file's DV call kept or made to follow */
@@ -198,6 +211,19 @@ void settings_load(void)
 int settings_ready(void)
 {
     return ready;
+}
+
+/* a write of Transmit's change refused: again in SETTINGS_SAVE_DELAY_MS,
+ * @tries more times at most */
+static void tx_again(int tries)
+{
+    taskENTER_CRITICAL();
+    if (tries > 0 && !tx_tries) {
+        tx_tries = tries;
+        dirty = 1;
+        changed = xTaskGetTickCount();
+    }
+    taskEXIT_CRITICAL();
 }
 
 int settings_save(void)
@@ -218,17 +244,26 @@ int settings_save(void)
     tx_tries = 0;
     taskEXIT_CRITICAL();
     if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count), DATE, 0)))) {
-        taskENTER_CRITICAL();
-        if (tries > 1 && !tx_tries) {
-            tx_tries = tries - 1;
-            dirty = 1;
-            changed = xTaskGetTickCount();
-        }
-        taskEXIT_CRITICAL();
+        says_on[to] = 0;                /* not known: written again before it counts */
+        tx_again(tries - 1);
         return r;
     }
     counts[to] = count;
     from = to;
+    says_on[to] = left_on(&s);
+    /* the other one too when its Transmit is another: above. Not done, it
+       is no error of this save: OFF holds with one, ON not until both */
+    to ^= 1;
+    if (says_on[to] != left_on(&s)) {
+        if ((r = fat_done(fat_write(ic705_dir, names[to], buf, make_file(&s, count + 1), DATE, 0)))) {
+            LOGW("%s not saved: %s; Transmit's change is in one file only", names[to], error_name(r));
+            tx_again(tries ? tries - 1 : TX_SAVE_TRIES - 1);
+            return 0;
+        }
+        counts[to] = count + 1;
+        from = to;
+        says_on[to] = left_on(&s);
+    }
     return 0;
 }
 

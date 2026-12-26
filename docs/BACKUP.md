@@ -85,12 +85,13 @@ replace the program files (`BOOT.BIN`, `APP.BIN`, `DSPPROG.BIN`,
 
 ## Restoring
 
-- **ShackBox settings:** copy your saved `SETTINGS.BIN` (or
-  `MEMORY.CSV`) back into `\IC-705\` with the radio off. A settings file
+- **ShackBox settings:** copy your saved `SETTINGS.BIN` and `SETTINGS.BAK`
+  (or `MEMORY.CSV`) back into `\IC-705\` with the radio off. A settings file
   from an older ShackBox is read as it is; settings added since start at
-  their defaults. **SET > Function > Transmit comes back with it**: the
-  file does not know which radio it came from, so a card or a file from
-  another radio with Transmit ON turns it ON here too (nothing keys by
+  their defaults. **SET > Function > Transmit comes back with the two of
+  them** (one alone starts OFF): the files do not know which radio they
+  came from, so a card or both files from another radio with Transmit ON
+  turn it ON here too (nothing keys by
   itself before you touch the radio, but the PTT and the key work). Look
   at that row after the first start. A settings file sent over USB or the
   network (`put`, `ic705_update.py`), and SET > SD Card > Load copy, always

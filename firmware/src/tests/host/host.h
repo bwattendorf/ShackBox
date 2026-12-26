@@ -47,6 +47,11 @@ int host_card_read_failed(void);
  * dying card, as the simulator's "card writefail" asks (sim/sim_common.c).
  * host_card(): off. */
 void host_card_all_write_fail(int on);
+/* The power goes after @n more writes: the later ones reach nothing (and
+ * fail). -1, or host_card(): never. host_card_writes(): the writes since
+ * the last call of either */
+void host_card_cut_after(long n);
+long host_card_writes(void);
 /* Every read fails (@on 1): a card pulled or gone bad mid-use, as the
  * simulator's "card readfail" asks. host_card(): off. */
 void host_card_all_read_fail(int on);

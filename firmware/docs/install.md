@@ -482,15 +482,18 @@ ShackBox keeps two copies of its settings on the card, `SETTINGS.BIN` and
 newer good one; if neither is good, it starts with the defaults
 (Transmit OFF, Max TX Power 100 %). It saves a change about 5 s after the last one, and
 SET > Function > Transmit at once, so a crash or a battery pull loses only
-the last seconds' changes, not the file. To restore:
+the last seconds' changes, not the file. **Transmit starts ON only if both
+files are there, good, and say ON**; turned OFF, it is written to both. To
+restore:
 
 - **SET > SD Card > Load copy**, if you made one with **Save copy**
   (`\IC-705\SETBAK.BIN`). Then switch off and on.
 - Or, with the radio off, copy `SETTINGS.BIN` and `SETTINGS.BAK` back to
   `\IC-705\` from your own copy of the card.
-  A file from another radio, or an old copy, brings its own Transmit with
-  it: look at SET > Function > Transmit after the first start. (Sent with
-  the console's `put` instead of a card reader, it always arrives OFF.)
+  The two from another radio, or an old copy of both, bring their own
+  Transmit with them: look at SET > Function > Transmit after the first
+  start. (One of the two alone starts OFF; sent with the console's `put`
+  instead of a card reader, a file always arrives OFF.)
 
 **Report it**
 
