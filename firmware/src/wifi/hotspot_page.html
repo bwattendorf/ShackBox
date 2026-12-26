@@ -3,7 +3,7 @@
 <title>IC-705 hotspot</title>
 <style>
 body{margin:12px;background:#10141c;color:#ebebeb;font:14px/1.4 Consolas,monospace}
-h1{font-size:15px;margin:0 0 8px}.d{color:#96a0af}#cur{color:#6c6;min-height:1.4em;margin:6px 0}
+h1{font-size:15px;margin:0 0 8px}.d{color:#96a0af}#link{white-space:pre-wrap}#cur{color:#6c6;min-height:1.4em;margin:6px 0}
 table{border-collapse:collapse}td,th{padding:2px 12px 2px 0;text-align:left;white-space:nowrap}th{color:#96a0af;font-weight:normal}
 .c{cursor:pointer;text-decoration:underline}#stn{display:none;white-space:pre-wrap;border:1px solid #96a0af;padding:8px;margin:8px 0}
 </style></head><body>
@@ -20,6 +20,7 @@ function show(j){
   let l=j.link+'  '+j.ref+' '+j.mod;
   if(j.link==='linked')l+='  for '+Math.floor(j.for/60)+':'+String(j.for%60).padStart(2,'0');
   if(j.why&&j.link!=='linked')l+='  ('+j.why+')';
+  if(j.rf)l+='\nRF TX: '+j.rf;
   $('link').textContent=l;
   const c=j.cur;
   $('cur').textContent=c?'ON AIR  '+call(c)+'  UR '+c.ur+'  '+c.r1+' / '+c.r2+'  '+c.dur+' s  '+c.msg:'';

@@ -69,6 +69,8 @@ struct hs_status {
     int wifi_on;                        /* the Wi-Fi switch (the hotspot never turns it on) */
     uint32_t my_ip;                     /* the radio's address while connected, else 0 */
     int web;                            /* the web server is up: http://my_ip/hotspot */
+    const char *rf_why;                 /* RF TX ON: why the last network call was not on the air (hs_air_said); "" it was */
+    uint8_t rf_air, rf_sub;             /* the same as hs_air.h's HSA_* (0 none) and its sub, for the page's own words */
     int have_last;
     struct hs_call last;                /* the last call heard, or the one now */
     int recent_n;

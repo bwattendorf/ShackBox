@@ -31,6 +31,7 @@
 #include "timeset.h"
 #include "utc_clock.h"
 #include "tx_guard.h"
+#include "hs_air.h"
 
 #define LBL_X   10
 #define VAL_X   66
@@ -947,6 +948,8 @@ void hotspot_ui_build(lv_obj_t *root, int top, void (*exit)(void))
     }
     p.web = text(LBL_X, top + 150, &ui_font_semi_12, UI_DIM, "");
     p.rf_tx = text(LBL_X, top + 166, &ui_font_bold_16, UI_AMBER, "");
+    lv_label_set_long_mode(p.rf_tx, LV_LABEL_LONG_DOT);    /* a reason too long for it: never under the keys */
+    lv_obj_set_size(p.rf_tx, KEY_X - LBL_X - 4, 18);
     p.term = text(LBL_X, top + 184, &ui_font_semi_14, UI_FG, "");
     p.term_why = text(LBL_X, top + 202, &ui_font_semi_12, UI_DIM, "");
     p.k_link_t = key(0, on_link, 0, &p.k_link);
@@ -993,6 +996,55 @@ static void call_line(char *t, int size, const struct hs_call *c)
         lv_snprintf(t, size, "%s /%s", c->my[0] ? c->my : "?", c->sfx);
     else
         lv_snprintf(t, size, "%s", c->my[0] ? c->my : tr(STR_HOTSPOT_NO_HEADER_YET));
+}
+
+/* RF TX ON: why the last network call was not on the air ("RF TX: No P25
+ * ID: SET > DV My Station"), 0 nothing to say. The reasons not in this list
+ * in the words of the log (hs_air_said) */
+static int rf_why_line(char *t, int size, const struct hs_status *s)
+{
+    static const uint16_t id[HSM_N] = { STR_MENU_MY_CALL, STR_MENU_DMR_ID, STR_MENU_MY_CALL, STR_MENU_P25_ID,
+                                        STR_MENU_NXDN_ID, STR_MENU_MY_CALL };       /* HSM_* */
+    char c[64];
+    const char *w = s->rf_why;
+
+    if (!s->rf_air || !w)
+        return 0;
+    switch (s->rf_air) {
+    case HSA_NO_ID:
+        if (s->rf_sub < HSM_N) {
+            lv_snprintf(c, sizeof c, tr(STR_RADIO_NO_SET_DV_MY), tr_id(id[s->rf_sub]));
+            w = c;
+        }
+        break;
+    case HSA_TX_OFF:    w = tr(STR_HOTSPOT_RFW_TX_OFF); break;
+    case HSA_NO_FREQ:   w = tr(STR_HOTSPOT_RFW_NO_FREQ); break;
+    case HSA_OFF_FREQ: case HSA_RADIO_MODE:
+        w = tr(STR_HOTSPOT_RFW_MOVED); break;
+    case HSA_RF_BUSY: case HSA_TERMINAL: case HSA_BUSY: case HSA_FLOOR:
+        w = tr(STR_HOTSPOT_RFW_BUSY); break;
+    case HSA_REFUSED:                   /* radio.c's and tx_guard's own */
+        switch (s->rf_sub) {
+        case TXG_OK:            w = tr(STR_HOTSPOT_RFW_GUARD); break;
+        case TXG_TX_OFF:        w = tr(STR_HOTSPOT_RFW_TX_OFF); break;
+        case TXG_OUT_OF_BAND:   w = tr(STR_HOTSPOT_RFW_BAND); break;
+        case TXG_HIGH_SWR:      w = tr(STR_HOTSPOT_RFW_SWR); break;
+        case TXG_HOT:           w = tr(STR_HOTSPOT_RFW_HOT); break;
+        case TXG_BATTERY:       w = tr(STR_HOTSPOT_RFW_BATT); break;
+        case TXG_BUDGET: case TXG_TOO_SOON: case TXG_NO_REPLY:
+            w = tr(STR_HOTSPOT_RFW_LIMIT); break;
+        case TXG_PTT_LOCK:      w = tr(STR_HOTSPOT_RFW_PTT_LOCK); break;
+        case TXG_BUSY:          w = tr(STR_HOTSPOT_RFW_BUSY); break;
+        case TXG_RX_PAGE:       w = tr(STR_HOTSPOT_RFW_RX_PAGE); break;
+        case TXG_CP_RX_ONLY: case TXG_CP_WAIT: case TXG_CP_NOT: case TXG_CP_CC: case TXG_CP_TELL:
+            w = tr(STR_HOTSPOT_RFW_CHANNEL); break;
+        default: break;
+        }
+        break;
+    default: break;
+    }
+    lv_snprintf(t, size, tr(STR_HOTSPOT_RFW), w);
+    return 1;
 }
 
 void hotspot_ui_update(void)
@@ -1152,7 +1204,7 @@ void hotspot_ui_update(void)
 
             settings_get(&st);
             lv_label_set_text(p.rf_tx, !hotspot_tx_unlocked() ? tr(STR_HOTSPOT_TX_LOCKED_BENCH_CHECK)
-                              : st.hsx_rf_tx == 1 ? tr(STR_HOTSPOT_RF_TX_ON) : tr(STR_HOTSPOT_RF_TX_OFF));
+                              : st.hsx_rf_tx == 1 ? rf_why_line(t, sizeof t, &s) ? t : tr(STR_HOTSPOT_RF_TX_ON) : tr(STR_HOTSPOT_RF_TX_OFF));
             memset(&st, 0, sizeof st);  /* the password in it */
         }
         lv_label_set_text(p.k_term_t, n.on ? tr(STR_HOTSPOT_TERM_ON) : tr(STR_HOTSPOT_TERM_OFF));

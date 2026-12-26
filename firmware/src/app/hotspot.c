@@ -241,7 +241,12 @@ static int ask(int seconds, int src, uint32_t hz, int mode)
     return radio_tx_ask_at(seconds, src, hz, mode);     /* hs_air.c asks only with TXG_SRC_HOTSPOT */
 }
 
-static const struct hs_air_ops air_ops = { ask, tx_guard_keyed_src, tx_guard_enabled };
+static int ask_refused(void)
+{
+    return radio_tx_hotspot_why;
+}
+
+static const struct hs_air_ops air_ops = { ask, tx_guard_keyed_src, tx_guard_enabled, ask_refused };
 
 static void radio_now(struct hs_air_radio *r)
 {
@@ -275,8 +280,8 @@ static void air_ask(int link, const struct hs_air_call *c)
     if (why == HSA_OK)
         LOGW("network call on the air (TXG_SRC_HOTSPOT asked, %d s at most)", air_me.tot_s);
     else if (cfg.rf_tx == 1)
-        LOGI("network call not on the air: %s%s%s", hs_air_why_text(why), why == HSA_ROUTE ? ": " : "",
-             why == HSA_ROUTE ? hs_why_text(lent->air.route_why) : "");
+        LOGI("network call not on the air: %s", why == HSA_BUSY ? hs_air_why_text(why)
+             : hs_air_said(&lent->air, tx_guard_why_text(lent->air.sub)));
 }
 
 /* a network call (DExtra's stream or hs_net's) on @link: to the air too, if
@@ -301,7 +306,7 @@ static void air_begin(int link, const char *call, const char *sfx, uint32_t src,
     k = cfg_of(link);
     radio_now(&r);
     if (hs_tune_owned(&lent->tune) && hs_route_net(&k).why == HSW_OK && tx_guard_enabled() && air_me.rx_hz &&
-        r.hz == air_me.rx_hz && !r.rf_busy && !r.nt_talking && !r.other_tx && !hs_air_busy(&lent->air) &&
+        r.hz == air_me.rx_hz && !(air_me.lacks & HSM_BIT(k.rf_tx_mode)) && !r.rf_busy && !r.nt_talking && !r.other_tx && !hs_air_busy(&lent->air) &&
         !hs_tune_go(&lent->tune, k.rf_tx_mode, air_tick_ms)) {
         lent->wait.on = 1;
         lent->wait.link = link;
@@ -1125,6 +1130,7 @@ static void configure(uint32_t now)
     air_me.cc = s.hsx_cc >= 1 && s.hsx_cc <= 15 ? s.hsx_cc : 1;
     air_me.rx_hz = s.hsx_rx_hz;
     air_me.tot_s = hs_set_tot_s(&s);
+    air_me.lacks = hs_air_lacks(s.my_call, s.dmr_id, s.nxdn_id, s.p25_id);
     fl.hang_ms = lent->mf.hang_ms = hs_set_hang_ms(&s);
     /* the networks (hs_nets.h): one, unless SETUP's NETWORKS says more */
     count = hs_nets_count(&s);
@@ -1332,6 +1338,7 @@ static void show(uint32_t now)
 {
     const struct hs_run *k = &lent->k[0];
     struct hotspot_nets *t = &lent->nets;
+    uint8_t w;
 
     lent->work.link = k->link;
     memcpy(lent->work.ref, k->ref, sizeof lent->work.ref);
@@ -1343,6 +1350,11 @@ static void show(uint32_t now)
     lent->work.polls = k->polls;
     lent->work.linked_s = k->link == HS_LINKED ? (now - k->linked_at) / 1000 : 0;
     lent->work.lost = lent->ds.lost;
+    /* why the last network call was not on the air, while RF TX is ON */
+    w = lent->air.why;
+    lent->work.rf_air = cfg.rf_tx == 1 && w != HSA_SENT && w != HSA_STOPPED ? w : HSA_OK;
+    lent->work.rf_sub = lent->air.sub;
+    lent->work.rf_why = lent->work.rf_air ? hs_air_said(&lent->air, tx_guard_why_text(lent->air.sub)) : "";
     for (int i = 0; i < HS_LINK_N; i++) {
         struct hotspot_net *o = &t->l[i];
 
@@ -1746,12 +1758,11 @@ int cmd_hotspot(int argc, char **argv)
             cfg.relay == 1 ? "on" : "off", (unsigned long)r->calls, (unsigned long)r->sent,
             (unsigned long)r->refused, r->why ? hs_why_text(r->why) : "-", (unsigned long)r->frames,
             (unsigned long)lent->ring.lost);
-        say("net -> RF: RF TX %s, %s, %s; calls %lu, keyed %lu, refused %lu, frames %lu, underruns %lu; last: %s%s%s\n",
+        say("net -> RF: RF TX %s, %s, %s; calls %lu, keyed %lu, refused %lu, frames %lu, underruns %lu; last: %s\n",
             cfg.rf_tx == 1 ? "on" : "off", hotspot_tx_unlocked() ? "UNLOCKED" : "locked",
             a->state == HSA_IDLE ? "idle" : a->state == HSA_ASKED ? "asked" : a->state == HSA_ON ? "ON THE AIR" : "ending",
             (unsigned long)a->calls, (unsigned long)a->keyed, (unsigned long)a->refused, (unsigned long)a->frames,
-            (unsigned long)a->underruns, hs_air_why_text(a->why), a->why == HSA_ROUTE ? ": " : "",
-            a->why == HSA_ROUTE ? hs_why_text(a->route_why) : "");
+            (unsigned long)a->underruns, hs_air_said(a, tx_guard_why_text(a->sub)));
         say("XCODE %s: RF -> net %lu calls (%lu refused, %lu too slow), net -> RF %lu calls (%lu refused, "
             "%lu too slow); lent now %lu bytes\n", cfg.xcode == 1 ? "on" : "off",
             (unsigned long)lent->xtap.slot.calls, (unsigned long)lent->xtap.slot.refused,

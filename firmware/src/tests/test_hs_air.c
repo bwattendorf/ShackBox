@@ -190,6 +190,90 @@ static void t_cut(void)
 
 /* the place that was checked goes with the ask, and radio.c keys there or
  * not at all (tx_ask.h, its tx_poll) */
+static int guard_why;                    /* radio.c's reason for the last ask */
+static int refused(void) { return guard_why; }
+static const char *guard_text(int why) { return why == TXG_OUT_OF_BAND ? "outside the amateur band" : "other"; }
+
+/* no call or ID of ours for the mode: said before the channel, the
+ * transcoder or the radio is asked, by its name; and radio.c's own reason
+ * for one it did not key */
+static void t_why(void)
+{
+    static const struct { int mode, net; const char *said; } m[] = {
+        { HSM_P25, HSN_P25, "no P25 ID (SET > DV My Station)" },
+        { HSM_NXDN, HSN_DMR, "no NXDN ID (SET > DV My Station)" },
+        { HSM_DMR, HSN_DMR, "no DMR ID (SET > DV My Station)" },
+        { HSM_YSF, HSN_YSF, "no MY CALL (SET > DV My Station)" },
+        { HSM_M17, HSN_M17, "no MY CALL (SET > DV My Station)" },
+        { HSM_DSTAR, HSN_DEXTRA, "no MY CALL (SET > DV My Station)" },
+    };
+    static const struct hs_air_ops with = { ask, keyed_src, tx_enabled, refused };
+    struct hs_floor fl;
+    struct hs_air_call k = caller();
+    struct hs_air_me who = me;
+    struct hs_air_radio rd;
+    struct hs_cfg c;
+
+    CHECK_EQ(hs_air_lacks("W1BAW", 1, 1, 1), 0);
+    CHECK_EQ(hs_air_lacks("", 0, 0, 0), HSM_ALL);
+    CHECK_EQ(hs_air_lacks("", 1, 1, 1), HSM_BIT(HSM_DSTAR) | HSM_BIT(HSM_YSF) | HSM_BIT(HSM_M17));
+    CHECK_EQ(hs_air_lacks("W1BAW", 0, 1, 1), HSM_BIT(HSM_DMR));
+    CHECK_EQ(hs_air_lacks("W1BAW", 1, 0, 1), HSM_BIT(HSM_NXDN));
+    CHECK_EQ(hs_air_lacks("W1BAW", 1, 1, 0), HSM_BIT(HSM_P25));
+    for (unsigned i = 0; i < sizeof m / sizeof m[0]; i++) {
+        c = cfg_of(m[i].net, 1, 1);
+        c.rf_tx_mode = (uint8_t)m[i].mode;
+        rd = radio_in(m[i].mode);
+        hs_floor_init(&fl, 3000);
+        hs_air_init(&ax);
+        reset();
+        who.lacks = (uint8_t)HSM_BIT(m[i].mode);
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &who, &fl, &k, &with, 1000), HSA_NO_ID);
+        CHECK_STR(hs_air_said(&ax, guard_text(ax.sub)), m[i].said);
+        CHECK_EQ(asks, 0);
+        CHECK_EQ(ax.state, HSA_IDLE);
+        CHECK_EQ(hs_floor_owner(&fl, 1000), HS_SIDE_NONE);
+        rd = radio_in(-1);              /* also where the radio is not in the mode yet: not brought there for it */
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &who, &fl, &k, &with, 1000), HSA_NO_ID);
+        who.lacks = (uint8_t)(HSM_ALL & ~HSM_BIT(m[i].mode));   /* another mode's missing: nothing to it */
+        rd = radio_in(m[i].mode);
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &who, &fl, &k, &with, 1000), HSA_OK);
+    }
+    /* transcoded: its memory is not taken either */
+    c = cfg_of(HSN_M17, 1, 1);
+    c.xcode = 1;
+    rd = radio_in(HSM_DMR);
+    hs_floor_init(&fl, 3000);
+    memset(&ax, 0, sizeof ax);
+    ax.xc = xc;
+    ax.xc_take = xc_take;
+    ax.xc_give = xc_give;
+    who.lacks = HSM_BIT(HSM_DMR);
+    CHECK_EQ(hs_air_begin(&ax, &c, &rd, &who, &fl, &k, &with, 1000), HSA_NO_ID);
+    CHECK(ax.xc_mem == 0);
+    /* radio.c's reason, when it did not key; none known: as before */
+    c = cfg_of(HSN_DMR, 1, 1);
+    for (int i = 0; i < 2; i++) {
+        guard_why = i ? TXG_OUT_OF_BAND : TXG_OK;
+        hs_floor_init(&fl, 3000);
+        reset();
+        CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &with, 5000), HSA_OK);
+        hs_air_poll(&ax, &c, &rd, &me, &fl, &with, 5000 + HS_AIR_REFUSED_MS);
+        CHECK_EQ(ax.why, HSA_REFUSED);
+        CHECK_STR(hs_air_said(&ax, guard_text(ax.sub)), i ? "outside the amateur band" : "refused by the transmit guard");
+    }
+    /* the route's reason, and the others in their own words */
+    c = cfg_of(HSN_DMR, 1, 0);
+    CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &with, 9000), HSA_ROUTE);
+    CHECK_STR(hs_air_said(&ax, guard_text(ax.sub)), hs_why_text(HSW_TX_LOCKED));
+    c = cfg_of(HSN_DMR, 1, 1);
+    tx_on = 0;
+    CHECK_EQ(hs_air_begin(&ax, &c, &rd, &me, &fl, &k, &with, 9000), HSA_TX_OFF);
+    CHECK_STR(hs_air_said(&ax, guard_text(ax.sub)), "Transmit is OFF");
+    reset();
+    hs_air_init(&ax);
+}
+
 static void t_place(void)
 {
     struct hs_floor fl;
@@ -626,6 +710,7 @@ int main(void)
     CHECK_EQ(hs_air_own_header(-1), 0);
     CHECK_EQ(hs_air_own_header(TXG_SRC_N), 0);
     t_cut();
+    t_why();
     t_place();
     t_stop_again();
     t_late_key();

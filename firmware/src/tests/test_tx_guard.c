@@ -3432,6 +3432,165 @@ static void hotspot_power(void)
         CHECK_EQ(tx_guard_hotspot_power_of(b), b >= 1 && b <= 100 ? b : 1);
 }
 
+/* the screen's TX mark (tx_guard_ptt_why): in every state the answer
+ * tx_guard_may_key gives the hand mic's PTT, and nothing changed by asking */
+static int mark_said;                   /* TXG_*s seen, a bit each */
+
+static void mark_same(int line)
+{
+    static const uint32_t hz[] = { MHZ(3.8), MHZ(7.1), MHZ(14.25), MHZ(28.5), MHZ(70.2), MHZ(146.52), MHZ(155.1), MHZ(300),
+                                   MHZ(446), MHZ(460), 0 };
+    char t[80];
+    int n0, w0, n1, w1;
+
+    for (unsigned i = 0; i < sizeof hz / sizeof hz[0]; i++)
+        for (int mode = 0; mode <= RADIO_FDV; mode++)
+            for (int digital = 0; digital < 2; digital++) {
+                int a, b;
+
+                while (tx_guard_note(t, sizeof t))
+                    ;
+                n0 = (int)tx_guard_refusals(TXG_SRC_MIC, &w0);
+                a = tx_guard_ptt_why(hz[i], mode, digital, 0);
+                n1 = (int)tx_guard_refusals(TXG_SRC_MIC, &w1);
+                CHECK(n0 == n1 && w0 == w1 && !tx_guard_note(t, sizeof t));
+                b = tx_guard_may_key(TXG_SRC_MIC, hz[i], mode, digital);
+                if (a != b)
+                    CHECK_EQ(line, 0);          /* the state it was asked in */
+                CHECK_EQ(a, b);
+                if (a < 31)
+                    mark_said |= 1 << a;
+            }
+}
+
+static void ptt_mark(void)
+{
+    struct tx_guard_cp_ch c = { .hz = MHZ(146.52), .tx_hz = MHZ(146.52), .id = 77, .mode = RADIO_FM, .back = RADIO_FM + 1 };
+
+    tx_guard_init();                    /* as at power-on: Transmit OFF */
+    tx_guard_set_enabled(0);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_TX_OFF);
+    mark_same(__LINE__);
+    CHECK_EQ(mark_said, 1 << TXG_TX_OFF);
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_OK);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(155.1), RADIO_FM, 0, 0), TXG_OUT_OF_BAND);
+    mark_same(__LINE__);
+    tx_guard_set_ptt_lock(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_PTT_LOCK);
+    mark_same(__LINE__);
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_rx_page(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_RX_PAGE);
+    mark_same(__LINE__);
+    tx_guard_set_rx_page(0);
+    tx_guard_set_rx_only(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(14.25), RADIO_USB, 0, 0), TXG_RX_ONLY);
+    mark_same(__LINE__);
+    tx_guard_set_rx_only(0);
+    tx_guard_set_dsb(1);
+    mark_same(__LINE__);
+    tx_guard_set_dsb(0);
+    tx_guard_set_bcl(1);
+    tx_guard_set_busy(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_BUSY);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(14.25), RADIO_USB, 0, 0), TXG_OK);
+    mark_same(__LINE__);
+    tx_guard_set_busy(0);
+    tx_guard_set_bcl(0);
+    for (int open = 0; open < 2; open++) {
+        tx_guard_set_fdv_open(open);
+        mark_same(__LINE__);
+    }
+    tx_guard_set_fdv_open(GEN_TX_BENCH_FDV);
+    /* a code plug channel: on it, receive only, by its rule, what is sent; being set */
+    tx_guard_set_dial(c.hz);
+    tx_guard_cp_put(&c);
+    tx_guard_cp_sends(c.id);
+    CHECK_EQ(tx_guard_ptt_why(c.tx_hz, RADIO_FM, 0, c.id), TXG_OK);
+    CHECK_EQ(tx_guard_ptt_why(c.tx_hz, RADIO_FM, 0, 5), TXG_CP_NOT);    /* another tone */
+    CHECK_EQ(tx_guard_ptt_why(c.tx_hz, RADIO_FM, 0, 0), TXG_CP_NOT);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, c.tx_hz, RADIO_FM, 0), TXG_OK);      /* the radio task's own is as it was */
+    tx_guard_cp_sends(0);               /* not told yet: the mark knows, asked with it */
+    CHECK_EQ(tx_guard_ptt_why(c.tx_hz, RADIO_FM, 0, c.id), TXG_OK);
+    CHECK_EQ(tx_guard_may_key(TXG_SRC_MIC, c.tx_hz, RADIO_FM, 0), TXG_CP_NOT);
+    mark_same(__LINE__);
+    c.rule = TXG_CP_FREE;
+    tx_guard_cp_put(&c);
+    for (int air = TXG_AIR_FREE; air <= TXG_AIR_BUSY; air++) {
+        tx_guard_set_air(air, air);
+        CHECK_EQ(tx_guard_ptt_why(c.tx_hz, RADIO_FM, 0, c.id) == TXG_OK, air == TXG_AIR_FREE);
+        mark_same(__LINE__);
+    }
+    c.rx_only = 1;
+    tx_guard_cp_put(&c);
+    CHECK_EQ(tx_guard_ptt_why(c.hz, RADIO_FM, 0, c.id), TXG_CP_RX_ONLY);
+    mark_same(__LINE__);
+    tx_guard_cp_pick();
+    CHECK_EQ(tx_guard_ptt_why(c.hz, RADIO_FM, 0, c.id), TXG_CP_WAIT);
+    mark_same(__LINE__);
+    /* waiting for the region; not told by the radio (stuck till power-off) */
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_hold(TXG_HOLD_WAIT);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_REGION);
+    mark_same(__LINE__);
+    /* an online update at work; before the test FPGA's refusal */
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_card_work(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_CARD_WORK);
+    mark_same(__LINE__);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_CARD_WORK);
+    mark_same(__LINE__);
+    tx_guard_card_work(0);
+    /* the PTT held since the start, till it is let go; the key's own hold is
+       not the PTT's; no touch since the start: the PTT may key all the same */
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    st.ptt_told = 0;                    /* as at power-on */
+    tx_guard_ptt(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_HELD_START);
+    mark_same(__LINE__);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_OK);
+    st.key_told = st.key_open = 0;
+    tx_guard_key(1);
+    au.hand = 0;
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_OK);
+    mark_same(__LINE__);
+    /* the test FPGA not allowed; the time-out till the PTT is let go; a fault */
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_test_fpga(1);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_TEST_FPGA);
+    mark_same(__LINE__);
+    init_transmit_on();
+    tx_guard_set_ptt_lock(0);
+    tx_guard_set_tot(1);
+    tx_guard_ptt(1);
+    tx_guard_keyed(1);
+    run_for(65000);
+    tx_guard_keyed(0);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_TIME_OUT);
+    mark_same(__LINE__);
+    tx_guard_ptt(0);
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_OK);
+    tx_guard_keyed(1);
+    for (int i = 0; i < TX_GUARD_WATCH_TICKS + 2; i++)
+        tx_guard_watch();
+    CHECK_EQ(tx_guard_ptt_why(MHZ(146.52), RADIO_FM, 0, 0), TXG_FAULT);
+    mark_same(__LINE__);
+    for (int w = 0; w < 31; w++)        /* each was met */
+        if (w == TXG_OK || w == TXG_TX_OFF || w == TXG_OUT_OF_BAND || w == TXG_NO_MODE || w == TXG_LOCKED || w == TXG_REGION ||
+            w == TXG_PTT_LOCK || w == TXG_RX_ONLY || w == TXG_RX_PAGE || w == TXG_DSB_DATA || w == TXG_BUSY ||
+            w == TXG_CP_RX_ONLY || w == TXG_CP_WAIT || w == TXG_CP_NOT || w == TXG_CARD_WORK || w == TXG_HELD_START || w == TXG_TEST_FPGA || w == TXG_TIME_OUT || w == TXG_FAULT)
+            CHECK(mark_said >> w & 1);
+    tx_guard_init();
+}
+
 int main(void)
 {
     hotspot_power();
@@ -3486,5 +3645,6 @@ int main(void)
     auto_limits();
     watchdog_bbs_auto_exception();
     hotspot_unattended();
+    ptt_mark();
     return check_done("test_tx_guard");
 }

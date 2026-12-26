@@ -535,6 +535,12 @@ int tx_guard_tries(int src);
  * screen's note). TXG_OK also makes @src the next key-up's
  * (tx_guard_keyed), for its key-down limit. */
 int tx_guard_may_key(int src, uint32_t hz, int mode, int digital);
+/* what tx_guard_may_key(TXG_SRC_MIC, ...) would answer now, only looked at:
+ * no note, nothing counted, nothing granted (the screen's TX mark, any
+ * task: drivers/radio.c radio_tx_possible). @id: what a PTT would send now,
+ * as tx_guard_cp_sends takes it. It keys nothing and allows nothing. One
+ * function asks both (tx_guard.c key_why): a rule for a key-up goes there */
+int tx_guard_ptt_why(uint32_t hz, int mode, int digital, uint32_t id);
 /* tx_guard_may_key's refusals of @src so far (a count, wrapping), and the
  * last one's why into *@why (TXG_OK: none yet). Any task: a page that
  * asked for a transmission learns why the radio task refused it (the
@@ -747,7 +753,9 @@ int tx_guard_rx_page(void);
  *                       still refused, but off that channel for good. Never
  *                       while the channel's settings are in
  *   tx_guard_cp_back_mode  the mode for a request to @hz that names none:
- *                       the VFO's own when it leaves the channel, else @mode
+ *                       the VFO's own when it leaves the channel, the
+ *                       channel's when it is a pick's frequency and the
+ *                       pick not carried out yet, else @mode
  *   tx_guard_set_dial   drivers/radio.c set_at only: where the radio now
  *                       is, as shown
  *   tx_guard_cp_sends   drivers/radio.c only, before a key-up is asked:
@@ -760,12 +768,25 @@ int tx_guard_rx_page(void);
  *                       the color code a DMR one sends (@cc, -1 not known:
  *                       then COLOR CODE FREE refuses)
  *   tx_guard_cp_around  drivers/duplex.c only: SIMPLEX chosen by hand
+ *                       (not the VFO's, back in on a channel by
+ *                       tx_guard_cp_leave and the radio not gone)
+ *   tx_guard_cp_named   drivers/radio.c radio_poll only: @mode asked by
+ *                       name for @hz (@done its radio_want_seq). 1: a pick
+ *                       of @hz was not carried out yet: that channel, @mode
+ *                       chosen by hand on it (tx_guard_cp_hand must follow)
  *   tx_guard_cp_tuned   drivers/radio.c radio_poll only: a request
- *                       carried out or refused (its radio_want_seq)
+ *                       carried out or refused (its radio_want_seq), the
+ *                       radio in @mode: a pick is carried out only on the
+ *                       channel's frequency and in its mode. One coming
+ *                       back to a channel (@home) with its mode refused
+ *                       there: on it, but receive only (never the VFO on a
+ *                       frequency he did not tune to)
  *   tx_guard_cp_at      on a channel, and @hz is its frequency: *@c it
  *   tx_guard_cp_on      on a channel now (the screen): *@c it
  *   tx_guard_cp_vfo     on the operator's own VFO, nothing under way: what
  *                       is set is his to save
+ *   tx_guard_cp_settled on either, and the settings in are that one's (not
+ *                       while one is set or left, or its leaving refused)
  *   tx_guard_cp_waiting a pick under way, or a channel to come back to
  *   tx_guard_cp_why     a key-up from where the radio is, transmitting on
  *                       @tx_hz: TXG_OK or why not (radio.c tx_poll cuts on
@@ -784,6 +805,7 @@ struct tx_guard_cp_ch {
     uint8_t rule;                       /* TXG_CP_ALWAYS.. */
     uint8_t cc;                         /* the color code a DMR key-up sends; TXG_CP_CC_NONE not known */
     uint8_t back;                       /* the VFO's own mode, RADIO_* + 1; 0 none */
+    uint8_t home;                       /* a pick that comes back to it: the radio was brought to @hz for it */
 };
 void tx_guard_cp_pick(void);
 void tx_guard_cp_channel(const struct tx_guard_cp_ch *c);
@@ -801,10 +823,12 @@ void tx_guard_set_dial(uint32_t shown);
 void tx_guard_cp_sends(uint32_t id);
 void tx_guard_cp_hand(int mode, uint32_t id, int cc);
 void tx_guard_cp_around(int on);
-void tx_guard_cp_tuned(unsigned done);
+int tx_guard_cp_named(uint32_t hz, int mode, unsigned done);
+void tx_guard_cp_tuned(unsigned done, int mode);
 int tx_guard_cp_at(uint32_t hz, struct tx_guard_cp_ch *c);
 int tx_guard_cp_on(struct tx_guard_cp_ch *c);
 int tx_guard_cp_vfo(void);
+int tx_guard_cp_settled(void);
 int tx_guard_cp_waiting(void);
 int tx_guard_cp_why(uint32_t tx_hz, int mode, int digital);
 enum { TXG_AIR_UNKNOWN, TXG_AIR_FREE, TXG_AIR_BUSY };

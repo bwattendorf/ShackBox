@@ -148,10 +148,11 @@ Mode codes: 00 LSB, 01 USB, 02 AM, 03 CW, 04 RTTY, 05 FM, 06 WFM, 07 CW-R,
 17 DV. DMR, YSF, P25, M17 and NXDN have no Icom code; they are received
 through FM's front end and read as FM (05).
 
-Setting goes through `radio_request()`, the receive tuning the pages use
-(SCAN, ACARS, SAT): the radio task does it, inside the band records the
-receiver has, the mode kept unless 06 says otherwise; the filter through
-`radio_want_filter`, as the FILTER popup.
+Setting goes through `radio_request_hz()` and `radio_request_mode()`, the
+receive tuning the pages use (SCAN, ACARS, SAT): the radio task does it,
+inside the band records the receiver has, the mode kept unless 06 says
+otherwise. 06 then 05 before the radio task's turn: both; the filter goes
+in one step with its mode.
 
 **Refused (NG), always:** PTT (1C 00 xx) unless PC TX's CAT is on, any
 other value of it, the tuner (1C 01),
@@ -222,6 +223,6 @@ None of this has run on the radio. To check, with CI-V USB ON:
   is 384 bytes or shorter and reads OFF, A4h.
 - Tests: `src/tests/test_civ.c`, `test_usb_desc.c`, `test_settings.c`;
   `tools/test_tx_paths.py` (CI-V names no transmit entry point and no
-  setting, tunes by `radio_request()` alone; USB's DTR and RTS reach no
-  radio code); `tools/test_ic705_update.py` (the console, not the CI-V
+  setting, tunes by `radio_request_hz()` and `radio_request_mode()`
+  alone; USB's DTR and RTS reach no radio code); `tools/test_ic705_update.py` (the console, not the CI-V
   port).
